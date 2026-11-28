@@ -202,7 +202,8 @@ func fitsBody(env Envelope) bool {
 			env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.InReplyTo == "" &&
 			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax
 	}
-	if !fitsName(env.To.Workroom) || len(env.Args) > 0 || env.Hops != 0 || env.Spent != 0 {
+	// 届かなかった結果の先を行う送り手へのキャンセルの知らせは、送り手が利用者ならワークルームが無い
+	if !(fitsName(env.To.Workroom) || (env.Cancel != "" && env.Undelivered && env.To.Workroom == "")) || len(env.Args) > 0 || env.Hops != 0 || env.Spent != 0 {
 		return false
 	}
 	if env.Cancel != "" {
@@ -238,6 +239,9 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	}
 	if env.InReplyTo != "" {
 		return h.receiveReply(env)
+	}
+	if env.Cancel != "" && env.Undelivered && h.notApproved(env) {
+		return MessageSent{OK: true, Queued: true}
 	}
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
 	records, err := h.records()
