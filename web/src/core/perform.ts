@@ -309,7 +309,6 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
   } as Performed<Id, S>
 }
 
-// matomezu ペイロード p の送り先と返事・届かなかった結果の先が、その印を持つレシーバーでなければ（レシーバー宛てなら、封筒の id が空でも）、AI への説明
 // アクション id のプラグイン（名前空間の無い土台のアクションは空）
 const pluginOf = (id: string): string => splitId(id).owner ?? ""
 
@@ -321,6 +320,7 @@ function receivesFromPlugin(action: ActionDef, plugin: string): boolean {
   return plugin === own || (from !== "own" && from.includes(plugin))
 }
 
+// matomezu ペイロード p の送り先と返事・届かなかった結果の先が、その印を持つレシーバーでなければ（レシーバー宛てなら、封筒の id が空でも）、AI への説明
 function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
   const not = (to: ReceiverDestination | undefined, receives: Receives): string | null =>
     to === undefined || catalog.actions.get(to.receiver)?.receives === receives

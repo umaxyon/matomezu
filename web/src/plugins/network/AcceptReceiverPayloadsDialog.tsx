@@ -1,4 +1,4 @@
-// ほかのホストから届いたプラグイン宛ての 1 通（レシーバー宛ての 1 通）を受けるようにする確かめ: ホスト（名前と利用者名）と、何が変わるかの一言、
+// ほかのホストから届いたレシーバー宛ての 1 通を受けるようにする確かめ: ホスト（名前と利用者名）と、何が変わるかの一言、
 // キャンセル・受ける。ホストが居なくなっていれば、すぐ閉じる
 import { type DialogProps, useActions, useMessages } from "../../plugin-api/ui"
 import { HostConfirm } from "./HostConfirm"
