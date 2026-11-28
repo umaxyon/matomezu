@@ -285,7 +285,7 @@ type delivery struct {
 	unrallied bool
 	// reply は、返事を受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへは運ばない。receiver.go）
 	reply *engine.ReceiverDestination
-	limit     int // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
+	limit int // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
 }
 
 // senderHeld は、参加者 participant が送り手になれるなら、その参加者のレコード。なれなければ断る答え（h.mu を持って呼ぶ）
