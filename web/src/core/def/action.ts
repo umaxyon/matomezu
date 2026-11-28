@@ -2,7 +2,7 @@
 // run は新しい値と結果（作ったものの id など）を返す純粋な関数。対象に合わなければ null を返して断る
 
 import { z } from "zod"
-import { type Actor, isAI } from "../actor"
+import { type Actor, isUser } from "../actor"
 import type { PageAnnotations } from "../annotation"
 import type { ActionExtras, SubjectId, SubjectTable } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
@@ -551,10 +551,10 @@ export type AttachFor<T extends ActionTarget> = T extends "page"
   ? { attach?: { books?: never } }
   : { attach?: { pages?: never } }
 
-// 利用者が直している物（編集ロック）を変えるか消すとき、断るアクションか: AI が頼んだアクションと、lockedForUser のアクション（ホストのエンジンが読む）。
+// 利用者が直している物（編集ロック）を変えるか消すとき、断るアクションか: 利用者でない者（AI・ペアリングしたホスト）が頼んだアクションと、lockedForUser のアクション（ホストのエンジンが読む）。
 // フォローステップが応じて変えた物は、これによらず断る（engine/host-perform.ts）
 export const stopsOnEditLock = (action: Pick<ActionDef, "lockedForUser"> | undefined, actor: Actor): boolean =>
-  isAI(actor) || action?.lockedForUser === true
+  !isUser(actor) || action?.lockedForUser === true
 
 // target から run の対象の型を、args の形から引数の型を決め、id は書いた文字のまま残す
 export function defineAction<

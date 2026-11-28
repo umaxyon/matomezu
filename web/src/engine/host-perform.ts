@@ -162,6 +162,7 @@ export function perform(of: Assembled, input: Input): Output {
   const records = restoreRecords(input.records)
   const counters = restoreCounters(input.counters)
   const actor = actorOfWire(input.actor)
+  if (!actor) return { ok: false, reason: "refused", detail: "the actor is of a kind this host does not know" }
   const source = hostSource(records)
   const tables = read.library
   const world = { ...tables, settings, annotations, records, counters, ...(source ? { source } : {}) }

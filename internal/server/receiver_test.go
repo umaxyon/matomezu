@@ -310,3 +310,21 @@ func TestReceiverRefusals(t *testing.T) {
 		t.Fatalf("the AI's actions = %s", catalog)
 	}
 }
+
+// ペアリングしたホストが行う頼みは、エンジンにアクター paired-host として渡り、利用者だけの項目を変えられない（利用者が行えば変えられる）
+func TestPairedHostIsNotTheUser(t *testing.T) {
+	t.Parallel()
+	hub, _ := receiverWorld(t)
+	set := performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":[]}}`), nil)
+	if got := hub.actorOfHeld(Perform{pairedHost: "h1"}); got == nil || *got != (engine.Actor{Kind: "paired-host", Host: "h1"}) {
+		t.Fatalf("the actor of a paired host = %+v", got)
+	}
+	byHost := set
+	byHost.pairedHost = "h1"
+	if out, err := hub.Perform(byHost); err != nil || out.OK {
+		t.Fatalf("a paired host sets a user-only setting = %+v, %v", out, err)
+	}
+	if out, err := hub.Perform(set); err != nil || !out.OK {
+		t.Fatalf("the user sets it = %+v, %v", out, err)
+	}
+}

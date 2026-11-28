@@ -220,6 +220,7 @@ test("matomezu が出す名前", () => {
     "isAI",
     "isAdminActor",
     "isLight",
+    "isPairedHost",
     "isPaletteName",
     "isReceiverPayload",
     "isUser",

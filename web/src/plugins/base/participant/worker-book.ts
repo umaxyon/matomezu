@@ -1,7 +1,7 @@
 // ワーカーブック: ワークルームの作業の資料のブック（tickets-history の中の 1 冊）を引く workKey と名前と、それを書ける者を決める認可ステップ。
 // 作業中なら、取り組んでいる物（workroomWork が答えるレコード。チケットなど）の物。空きか、答える種類が無ければ、ワークルーム自身の物
 
-import { type Actor, isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import { type Actor, isUser, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { PermissionInput } from "../../../core/def/permission"
 import { backyardBookOf, rowsWithin } from "../../../core/entries"
@@ -56,11 +56,11 @@ export function foundWorkerBookOf(folders: Folders, key: WorkKey): FoundWorkerBo
   return book === undefined ? NO_WORKER_BOOK : { book, pages: rowsWithin(folders, book).pages }
 }
 
-// AI の行う者 actor がアクション action で、バックヤードのブック entry を書けるか: tickets-history のブックなら、自分のワークルームのワーカーブック（workKey が同じ）だけ。
+// 利用者でない行う者 actor がアクション action で、バックヤードのブック entry を書けるか: tickets-history のブックなら、自分のワークルームのワーカーブック（workKey が同じ）だけ。
 // リフレッシュリクエストのアクション（refresh-request）は、自分のワークルームの引継ぎ対象チケット（ワークルームのレコードの handoffTarget）のワーカーブックにも書ける（引継ぎページ）。
 // ほかのバックヤードのブックと、利用者は止めない
 function writable(input: PermissionInput, actor: Actor, action: string, entry: BackyardEntry | undefined): boolean {
-  if (!entry || entry.backyard !== TICKETS_HISTORY.id || !isAI(actor)) return true
+  if (!entry || entry.backyard !== TICKETS_HISTORY.id || isUser(actor)) return true
   const room = workroomOfActor(actor)
   if (room === NO_WORKROOM) return false
   if (sameWorkKey(workerBookOf(input.catalog, input.read, room).workKey, entry.workKey)) return true
