@@ -352,7 +352,7 @@ func replySent(done Performed) MessageSent {
 
 // 承認を待つかもしれない 1 通: ほかのホストのワークルームへ運んだ、届かなかった結果の先を書いた 1 通は、送り先のホストで承認待ちのまま終わったら
 // （キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
-// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えはメモリだけで、起動し直すと消え、awaitingMax 件を超えたら古い物から忘れる
+// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えはメモリだけで、起動し直すと消え、approvalWaitsMax 件を超えたら古い物から忘れる
 
 // approvalWaitsMax は、承認を待つかもしれない 1 通を覚えておく数
 const approvalWaitsMax = 1000
@@ -364,7 +364,7 @@ func approvalWaitKey(hostID, id string) string { return hostID + "\x00" + id }
 func approvalWaitHost(k string) string { host, _, _ := strings.Cut(k, "\x00"); return host }
 
 // receiveNotApproved は、ほかのホストから届いた、承認待ちのまま終わったことを知らせる封筒 env を受ける: 覚えた 1 通なら、その届かなかった結果の先を理由 cancelled で行って真を返す。
-// 覚えていなければ偽（送り手の AI がいれば、キャンセルの知らせとして知らせる）（h.mu を持たずに呼ぶ）
+// 覚えていなければ、送り手が利用者なら真（何もしない）、AI なら偽（キャンセルの知らせとして、その AI に知らせる）（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveNotApproved(env Envelope) bool {
 	k := approvalWaitKey(env.From.Host, env.Cancel)
 	h.mu.Lock()

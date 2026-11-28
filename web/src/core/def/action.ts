@@ -133,7 +133,7 @@ export interface ReceiverDestination {
   on?: string
 }
 
-// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。届いた 1 通に返すなら ctx.received.from.hostId）。省けばこのホスト
+// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。省けばこのホスト
 export interface AtHost {
   hostId?: string
 }
@@ -180,7 +180,7 @@ export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
 
 // レシーバーが受けた 1 通の、送り手（利用者か、ワークルームの AI〈ワークルームの名前〉か、常駐〈届かなかった結果。いつもこのホストの常駐〉）。
-// hostId は、ほかのホストから届いた物だけが持つ、そのペアリングしたホストの id（返すときは、そのまま送り先の hostId に書く）
+// hostId は、ほかのホストから届いた物だけが持つ、そのペアリングしたホストの id（そのホストへ返すには、レシーバーが hostId をレコードに残し、このホストの利用者か AI のアクションで送る）
 export type PayloadSender =
   | { kind: "user"; hostId?: string }
   | { kind: "ai"; workroom: string; hostId?: string }
@@ -206,7 +206,7 @@ export type Receives = "messages" | "undelivered"
 
 // レシーバーに送ってよいプラグイン: own は同じプラグインだけ、プラグインの id の並びは、その並びと同じプラグイン、any はどのプラグインでも。
 // 送ったプラグインは、そのレシーバーを名指した 1 通（送り先・返事を受けるレシーバー・届かなかった結果の先）を返したアクションのプラグイン。
-// ほかのホストから届いた物は、さらに利用者がそのホストの「プラグイン宛ての 1 通」を受けるにしたときだけ届く
+// ほかのホストから届いた物は、さらに利用者がそのホストからのレシーバー宛ての 1 通を受ける（receiverPayloads）にしたときだけ届く
 export type ReceivesFrom = "own" | readonly string[] | "any"
 
 // レコードが対象のアクションが、宛先の 1 件のほかに変えるレコード 1 件（record は新しいレコードか、消すなら removed）。
