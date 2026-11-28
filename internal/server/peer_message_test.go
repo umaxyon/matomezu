@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -37,10 +38,19 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	waitFor(t, "the request on B", func() bool { return len(requestsOf(b)) == 1 })
 	userDoes(t, b, "@matomezu/network:pairing-accept", requestsOf(b)[0].ID)
 	waitFor(t, "accepted", func() bool { return pairingPhase(a) == "accepted" })
-	a.CheckPeers()
+	// 1 度の問いは、重いと答えが間に合わず届かないとされるので、つながるまで問い直す
+	asked := time.Time{}
 	waitFor(t, "both connected", func() bool {
 		pa, pb := a.HostPeers().Paired, b.HostPeers().Paired
-		return len(pa) == 1 && pa[0].State == PeerConnected && pa[0].Label == "b" && len(pb) == 1 && pb[0].State == PeerConnected && pb[0].Label == "a"
+		if len(pa) == 1 && pa[0].State == PeerConnected && pa[0].Label == "b" && len(pb) == 1 && pb[0].State == PeerConnected && pb[0].Label == "a" {
+			return true
+		}
+		if time.Since(asked) > 500*time.Millisecond {
+			a.CheckPeers()
+			b.CheckPeers()
+			asked = time.Now()
+		}
+		return false
 	})
 	return as, bs, a, b
 }
