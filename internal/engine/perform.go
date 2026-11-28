@@ -53,6 +53,7 @@ type Actor struct {
 	Kind     string `json:"kind"`
 	Workroom string `json:"workroom,omitempty"`
 	As       string `json:"as,omitempty"` // ビジターなら "visitor"（ワークルームは持たない。core の WireActor）
+	Host     string `json:"host,omitempty"` // ペアリングしたホスト（Kind "paired-host"）なら、そのホストの id
 }
 
 // On はアクションの宛先: ブックか、ページか、レコード（対象の定義が足した種類のデータ）のどれか

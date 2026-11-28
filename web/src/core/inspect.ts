@@ -2,7 +2,7 @@
 // 口はこの inspect 1 つで、問い合わせの種類（kind）ごとに調べ方を足す。
 // ステップ（steps）は見る順に並べ、最初に値のあったステップで決まる（決まった後のステップも並べる）。ステップの出どころは文ではなくデータで返す
 
-import { type Actor, canAct, isAI, isVisitor, USER } from "./actor"
+import { type Actor, canAct, isUser, isVisitor, USER } from "./actor"
 import { findBinder, findPage, foundPage, NO_BINDER, pagesOf } from "./book"
 import type { ActionId, SubjectId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
@@ -316,7 +316,7 @@ function userSettingSteps(
   return {
     userOnly: known.map(id => ({
       from: { source: "userSetting", id, field: "userOnly" },
-      value: isAI(actor) && catalog.userSettings.get(id)?.userOnly ? false : null,
+      value: !isUser(actor) && catalog.userSettings.get(id)?.userOnly ? false : null,
     })),
     fixed: known.map(id => ({
       from: { source: "controlCenter", id: center.id, field: "fixedUserSettings", setting: id },
@@ -341,7 +341,7 @@ function action(
   if (!def) return decide([known])
   const userOnly: Step<boolean> = {
     from: { source: "action", id: def.id, field: "userOnly" },
-    value: def.userOnly && isAI(q.actor) ? false : null,
+    value: def.userOnly && !isUser(q.actor) ? false : null,
   }
   const participation: Step<boolean> = {
     from: { source: "participation", id: def.id, because: isVisitor(q.actor) ? "visitor" : "not-joined" },

@@ -1,5 +1,5 @@
 // 郵便箱: 郵便のレコードの種類（対象の定義 mail）と、郵便を 1 通足すアクションが使う処理（上限を守って古い郵便を消す）
-import { type Actor, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import { type Actor, isAI, isPairedHost, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, AIEditTicketChange, RecordRead } from "../../../core/def/action"
 import { inOrder } from "../../../core/record-keys"
 import { NO_RECORD, RECORDS_MAX, type Records } from "../../../core/records"
@@ -99,7 +99,7 @@ function overLimit(mailbox: readonly MailKeys[]): readonly string[] {
 
 // 郵便を 1 通足すアクション（mail-send・proposal-send）が返す物: 足す郵便（id と届いた順の番号を振り、送り手が AI か利用者かを行った者から決める）と、上限を守るために消す古い郵便と、
 // 消す郵便の種類が答えた AI 編集チケットの変え方（removed.ts。足す郵便のアクションが返す aiEditTickets に入れる）。
-// 今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。番号を受け取れなければ null
+// ペアリングしたホストが行ったときも null。今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。番号を受け取れなければ null
 export function mailAdded(
   ctx: ActionContext,
   mail: Omit<Mail, "id" | "order" | "sender" | "senderKind">,
@@ -108,7 +108,8 @@ export function mailAdded(
   others: readonly { id: string; record: "removed" }[]
   aiEditTickets: readonly AIEditTicketChange[]
 } | null {
-  if (!ctx.number) return null
+  // ペアリングしたホストは郵便を送らない（送り手の種類は AI か利用者だけ）
+  if (!ctx.number || isPairedHost(ctx.actor)) return null
   const mailbox: MailKeys[] = inOrder(keyRowsIn(ctx, MAIL.id), { key: "order", dir: "asc" }).map(m => ({
     id: m.id,
     seen: m.keys.seenAt !== undefined,
@@ -122,7 +123,7 @@ export function mailAdded(
     ...mail,
     id,
     order: ctx.number(MAIL_ORDER_SCOPE),
-    senderKind: ctx.actor.kind,
+    senderKind: isAI(ctx.actor) ? "ai" : "user",
     ...(sender ? { sender } : {}),
   }
   const dropped = overLimit([...mailbox, { id, seen: false }])
