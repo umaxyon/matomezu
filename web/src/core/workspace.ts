@@ -11,7 +11,7 @@ import { unheldIn } from "./folders-books"
 import { inTrash, NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
 import type { LibraryAndBooks } from "./library"
 import type { ItemPage } from "./placed"
-import type { BinderEntry, Book } from "./schema/book"
+import type { BinderEntry, Book, BookMeta } from "./schema/book"
 import {
   askedOutermostOf,
   closeBook,
@@ -180,17 +180,29 @@ export function togglePlacing(
 }
 
 // ステージに、開いているブックのページを開く
-export function showPage(catalog: CoreCatalog, ws: Workspace, stage: string, book: Book, page: string): Workspace {
+export function showPage(catalog: CoreCatalog, ws: Workspace, stage: string, book: BookMeta, page: string): Workspace {
   return mapStage(ws, stage, s => openPage(catalog, s, book, page))
 }
 
 // ステージに、開いているブックのバインダを開く（中の最初のページ。空ならバインダ）
-export function showBinder(catalog: CoreCatalog, ws: Workspace, stage: string, book: Book, binder: string): Workspace {
+export function showBinder(
+  catalog: CoreCatalog,
+  ws: Workspace,
+  stage: string,
+  book: BookMeta,
+  binder: string,
+): Workspace {
   return mapStage(ws, stage, s => openBinder(catalog, s, book, binder))
 }
 
 // ステージ stage で、開いているブック book の参照エントリ reference を開く（stage.ts の openReference）
-export function showReference(ws: Workspace, stage: string, book: Book, reference: string, chosen?: string): Workspace {
+export function showReference(
+  ws: Workspace,
+  stage: string,
+  book: BookMeta,
+  reference: string,
+  chosen?: string,
+): Workspace {
   return mapStage(ws, stage, s => openReference(s, book, reference, chosen))
 }
 

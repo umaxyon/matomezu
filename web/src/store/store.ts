@@ -17,7 +17,7 @@ import { fail, matomezuError, type Problem, problem } from "../core/errors"
 import { type Folder, homeOver, type Library, type PageRow, type TableChanges } from "../core/folders"
 import { recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
-import { outsideBinderIn, outsidePageIn } from "../core/folders-tree"
+import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
 import { deepFreeze } from "../core/freeze"
 import { heldEntriesIn } from "../core/held"
@@ -34,7 +34,7 @@ import {
   rowChangesOf,
 } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
-import { openablePage } from "../core/library"
+import { openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform"
 import { performIn } from "../core/perform-world"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
@@ -47,7 +47,7 @@ import {
   NO_PAGE,
   NOTHING_OPENED,
   openBook,
-  openedBook,
+  openedBookMeta,
   openedEntry,
   openedPage,
   openOutsideBinder,
@@ -1010,7 +1010,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
     },
     showBookStage: (bookId, page) => {
-      const book = getState().books[bookId]
+      const book = openableBookMetaIn(getState(), bookId)
       if (!book) return NO_STAGE
       const { win, stage } = shownBook(getState().window, catalog, book)
       if (win !== getState().window) commit({ window: win })
@@ -1020,7 +1020,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     showOutsidePageStage: id => {
       const { pages, folders, window } = getState()
-      const page = outsidePageIn({ pages, folders }, id)
+      const page = outsidePageMetaIn({ pages, folders }, id)
       if (!page) return NO_STAGE
       const { win, stage } = shownOutsidePage(window, catalog, page)
       if (win !== window) commit({ window: win })
@@ -1028,7 +1028,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     openOutsidePage: (stage, id) => {
       const { pages, folders } = getState()
-      const page = outsidePageIn({ pages, folders }, id)
+      const page = outsidePageMetaIn({ pages, folders }, id)
       if (!page || !inWindow(stage)) return NO_STAGE
       withWindow(win =>
         makeCurrent(
@@ -1040,7 +1040,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     showOutsideBinderStage: (id, page) => {
       const { pages, folders, window } = getState()
-      const binder = outsideBinderIn({ pages, folders }, id)
+      const binder = outsideBinderMetaIn({ pages, folders }, id)
       if (!binder) return NO_STAGE
       const { win, stage } = shownOutsideBinder(window, catalog, binder, page)
       if (win !== window) commit({ window: win })
@@ -1048,7 +1048,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     openOutsideBinder: (stage, id, page) => {
       const { pages, folders } = getState()
-      const binder = outsideBinderIn({ pages, folders }, id)
+      const binder = outsideBinderMetaIn({ pages, folders }, id)
       if (!binder || !inWindow(stage)) return NO_STAGE
       withWindow(win =>
         makeCurrent(
@@ -1123,7 +1123,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     closeStage: id => withStageScreen(id, ws => close(ws, id)),
     focusStage: id => withStageScreen(id, ws => focus(ws, id)),
     openBook: (stage, bookId) => {
-      const book = getState().books[bookId]
+      const book = openableBookMetaIn(getState(), bookId)
       // ブックを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1134,12 +1134,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openPage: (stage, page) => {
-      const { books, window, pages, folders } = getState()
+      const { window, pages, folders } = getState()
       const opened = stageIn(window, stage)?.opened
       const at = openedEntry(opened)
       // ブックの外のバインダを開いたステージでは、そのバインダの中のページへ替える
       if (at?.kind === "binder") {
-        const binder = outsideBinderIn({ pages, folders }, at.id)
+        const binder = outsideBinderMetaIn({ pages, folders }, at.id)
         if (binder?.lineup.some(p => p.id === page)) actions.openOutsideBinder(stage, binder.id, page)
         return
       }
@@ -1148,7 +1148,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         if (at.id === page) actions.closePrintPreview(stage)
         return
       }
-      const book = openedBook(books, opened)
+      const book = openedBookMeta({ pages, folders }, opened)
       // ページを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1159,8 +1159,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openReference: (stage, reference, chosen) => {
-      const { books, window } = getState()
-      const book = openedBook(books, stageIn(window, stage)?.opened)
+      const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
       // 参照エントリを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1171,8 +1170,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openBinder: (stage, binder) => {
-      const { books, window } = getState()
-      const book = openedBook(books, stageIn(window, stage)?.opened)
+      const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
       // バインダを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1183,7 +1181,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openPageById: (stage, page) => {
-      const at = openablePage(getState(), page)
+      const at = openablePageMeta(getState(), page)
       if (!at) return
       const { kind, id } = at.outermost
       if (openedEntry(stageIn(getState().window, stage)?.opened)?.id === id) actions.openPage(stage, page)
@@ -1405,7 +1403,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         if (kept !== now.window) commit({ window: kept })
         return
       }
-      const win = placeAt(catalog, now.books, { pages: now.pages, folders: now.folders }, now.window, address)
+      const win = placeAt(catalog, { pages: now.pages, folders: now.folders }, now.window, address)
       const placed = defs.catalog.store.pluginStates
       // 場所の値で、画面の場所に入れる宣言の値を丸ごと置き換える（形に合わない値・宣言の無い id・入れない宣言の id は落とし、入れない宣言の値は残す。空になったステージの組は持たない）
       const stages: Record<string, Readonly<Record<string, unknown>>> = {}

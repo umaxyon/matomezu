@@ -4,7 +4,7 @@
 import type { CoreCatalog } from "../core/core-catalog"
 import { type PluginStateRead, stateRead } from "../core/def/plugin-state"
 import { isHeld, isOpenRole, type Library, type TableChanges } from "../core/folders"
-import { libraryOf, unheldIn } from "../core/folders-books"
+import { holdsContents, libraryOf } from "../core/folders-books"
 import { rowChanges } from "../core/folders-changes"
 import { withRowsPatched } from "../core/folders-restore"
 import { NO_OUTERMOST, outermostOf } from "../core/folders-tree"
@@ -107,7 +107,7 @@ export function createUnseenChanges(deps: {
   let unseenUnheld: UnseenUnheld[] = []
   // 見えているブックスクリーンのステージのどれかが outermost を開いていて、その中身を持っているか
   const openedNow = (outermost: string) =>
-    unheldIn(getState(), outermost).length === 0 &&
+    holdsContents(getState(), outermost) &&
     shownBookScreens(deps.catalog(), getState().window)
       .flatMap(s => s.stages.stages)
       .some(st => openedEntry(st.opened)?.id === outermost)

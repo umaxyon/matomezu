@@ -18,6 +18,7 @@ import { Slot } from "../../../ui/Slot"
 import { StageScope } from "../../../ui/scope"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useMatomezuState, useStoreActions } from "../../../ui/store-context"
+import { useHoldsContents } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { PressClosedContext, useOpenedRightSidePanel, useSidePanelSliding } from "../right-side-panel/hooks"
 import { RevealAndRestore } from "../right-side-panel/RevealAndRestore"
@@ -102,12 +103,15 @@ function scrollbarWidth(): number {
 }
 
 // ステージの列の中身。中の物の描いている場所を、そのステージにする（ui/scope.tsx）。
-// 印刷プレビューの間は、ステージの中身のほか（上・下の行と角）を出さない（中身の操作の道具を出さないため）
+// 印刷プレビューの間は、ステージの中身のほか（上・下の行と角）を出さない（中身の操作の道具を出さないため）。
+// 開いている物の中身が届くまでも、ステージの中身のほかを出さない（ステージも中身を描かない）
 function StageColumn({ stage }: { stage: string }) {
-  const inPreview = useMatomezuState(s => {
+  const previewed = useMatomezuState(s => {
     const st = stageIn(s.window, stage)
     return !!st && previewing(st)
   })
+  const held = useHoldsContents(stage)
+  const inPreview = previewed || !held
   return (
     <StageScope stage={stage}>
       {!inPreview && (

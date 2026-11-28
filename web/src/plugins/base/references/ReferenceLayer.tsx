@@ -1,12 +1,12 @@
 // 参照エントリのレイヤー（スロット book-layers に置くウィジェット）: ステージが参照エントリを開いている間（core/stage.ts の openedReference）、指す先のページを、
 // 指す先のブックの見た目で、倍率 1 の紙の座標に見るだけで描く（ステージの外で見るだけに描くページ。ui/scope.tsx の PageScope。中からは何も行えず、ポインタも受けない）。
-// 描いた広さはステージに知らせ（ずらす量の範囲と、全体を収める倍率はそれで決まる）、指す先が見えない・空のバインダなら、表示領域の真ん中に No Data を出して広さを捨てる。
+// 描いた広さはステージに知らせ（ずらす量の範囲と、全体を収める倍率はそれで決まる）、指す先が見えない・空のバインダなら、表示領域の真ん中に No Data を出して広さを捨てる（指す先の中身がまだ届いていないだけなら、届くまで何も描かない）。
 // 開いている間は、ステージのどこを右クリックしても（ほかの物が自分のメニューを開いたときを除く）、ページタブと同じ参照エントリのメニュー reference-context を開く
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { findReference } from "../../../core/book"
 import type { Size } from "../../../core/geom"
-import { openablePage } from "../../../core/library"
+import { openablePage, openablePageMeta } from "../../../core/library"
 import { referencePage } from "../../../core/references"
 import { NO_REFERENCE, NO_STAGE, openedReference } from "../../../core/stage"
 import { paperOrigin } from "../../../core/viewport"
@@ -33,17 +33,20 @@ export function ReferenceLayer() {
     useShallow(s => {
       const book = o === NO_REFERENCE ? undefined : s.books[o.outermost.id]
       const ref = o === NO_REFERENCE || !book ? undefined : findReference(book, o.reference)
-      const at = o !== NO_REFERENCE && ref ? openablePage(s, referencePage(s, ref, o.chosen)) : undefined
-      return { outermost: at?.outermost.id ?? null, page: at?.page ?? null }
+      const id = o !== NO_REFERENCE && ref ? referencePage(s, ref, o.chosen) : undefined
+      const at = id === undefined ? undefined : openablePage(s, id)
+      // 指す先は在るが、その中身がまだ届いていない（届くまで何も描かない。無い物とは分ける）
+      const waiting = !at && id !== undefined && openablePageMeta(s, id) !== undefined
+      return { outermost: at?.outermost.id ?? null, page: at?.page ?? null, waiting }
     }),
   )
   const report = useCallback((size: Size) => setReferenceArea(size), [setReferenceArea])
-  const none = o !== NO_REFERENCE && (!found.outermost || !found.page)
+  const none = o !== NO_REFERENCE && !found.waiting && (!found.outermost || !found.page)
   const drawn = useStageMenu(o === NO_REFERENCE ? undefined : o.reference)
   useLayoutEffect(() => {
     if (none) setReferenceArea(null)
   }, [none, setReferenceArea])
-  if (stage === NO_STAGE || o === NO_REFERENCE || pan === NO_STAGE) return null
+  if (stage === NO_STAGE || o === NO_REFERENCE || pan === NO_STAGE || found.waiting) return null
   const { outermost, page } = found
   if (!outermost || !page)
     return (

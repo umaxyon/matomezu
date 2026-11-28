@@ -15,15 +15,17 @@ import {
   isUnreadableRole,
   type Library,
   namesHomeOrFolder,
+  type PageMeta,
   type Pages,
   pageIn,
+  pageMetaOf,
   TOP_FOLDERS,
   TOP_IDS,
   TRASH_ID,
   UNREADABLE_ID,
   unreadableFolderOf,
 } from "./folders"
-import { binderEntryOf, binderMetaOf, recordsOf } from "./folders-books"
+import { binderEntryOf, binderMetaOf, bookMetaOf, recordsOf } from "./folders-books"
 import type { ItemPage } from "./placed"
 import type { BinderEntry, BinderMeta, Book, BookMeta } from "./schema/book"
 
@@ -245,8 +247,8 @@ export function permissionFoldersOf(folders: Folders, entry: string): Folder[] {
 }
 
 // ブックの外のページ page を、そのページそのもので問うときの相手（そのページと、認可ステップに見せるフォルダの列）
-export const outsideAsked = (folders: Folders, page: ItemPage): { page: ItemPage; folders: Folder[] } => ({
-  page,
+export const outsideAsked = (folders: Folders, page: PageMeta): { page: PageMeta; folders: Folder[] } => ({
+  page: pageMetaOf(page),
   folders: permissionFoldersOf(folders, page.id),
 })
 
@@ -296,6 +298,19 @@ export function atOutsidePagePlace(folders: Folders, page: string): boolean {
 // ステージで開ける、ブックの外のページ: id がページで、そのステージエントリがそのページ自身（ブックにもバインダにも入っていない）で、ゴミ箱の中でない。当たらなければ undefined
 export function outsidePageIn(library: Library, id: string): ItemPage | undefined {
   return atOutsidePagePlace(library.folders, id) ? pageIn(library.pages, id) : undefined
+}
+
+// ステージで開ける id のブックの、ブックメタ（ブックのフォルダで、ゴミ箱の中でない。中身を持っていないページが在っても組む。当たらなければ undefined）。開くのは、これで足りる
+export function openableBookMetaIn(library: Library, id: string): BookMeta | undefined {
+  return library.folders[id]?.folderRole === "book" && !inTrash(library.folders, id)
+    ? bookMetaOf(library, id)
+    : undefined
+}
+
+// outsidePageIn のページの、ページメタ（中身を持っていないページも。当たらなければ undefined）。開くのは、これで足りる
+export function outsidePageMetaIn(library: Library, id: string): PageMeta | undefined {
+  const row = library.pages[id]
+  return row && atOutsidePagePlace(library.folders, id) ? pageMetaOf(row) : undefined
 }
 
 // ステージで開ける、ブックの外のバインダ: id がバインダで、そのステージエントリがそのバインダ自身（ブックに入っていない）で、ゴミ箱の中でなく、中のページが全部表に在る。
