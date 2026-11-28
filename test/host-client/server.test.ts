@@ -4,7 +4,7 @@ import { pagesOf } from "../../web/src/core/book"
 import { BROKEN, HOME_ID, isHeld, pageMetaRowOf, TRASH_ID } from "../../web/src/core/folders"
 import { recordsOf } from "../../web/src/core/folders-books"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
-import type { Book } from "../../web/src/core/schema/book"
+import type { AnyPage, Book } from "../../web/src/core/schema/book"
 import { NOTHING_OPENED, openedEntry } from "../../web/src/core/stage"
 import { NOT_INSIDE, PURGED } from "../../web/src/core/unreadable"
 import { screenOf } from "../../web/src/core/window"
@@ -12,7 +12,7 @@ import { OFFLINE_MS, QUIET_MS } from "../../web/src/host-client/link-watch"
 import { openClient } from "../../web/src/host-client/open"
 import { type Events, NoServer, serverClient } from "../../web/src/host-client/server"
 import { NO_DENIED_BY, NO_REFUSAL_KIND } from "../../web/src/store/actions"
-import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
+import { drawingPage, IMAGE, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, showCenter, worldRows } from "../support"
 
@@ -51,7 +51,7 @@ const removedOf = (book: Book) => ({
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、
 // read は読まれたときの答えの status、log はログを送られたときの答えの status、data は読まれたときに返す世界。待ち（later）は tick で進める。
 // 知らせのつながりは、つなぐたびに新しく作り（opened は作った数、closed は閉じた数）、emit と fail は最後に作ったつながりに送る
-// hold は、窓が中身を持つ物を名乗るか。answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）
+// hold は、窓が中身を持つ物を名乗るか。answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）。answer.assetPages は、アセットを指すページを頼まれたときの答え
 function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: null }, { hold = false } = {}) {
   const sent: Record<string, unknown>[] = []
   const answer: {
@@ -60,6 +60,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     log: () => number
     tickets: () => number | null
     hold: (entries: readonly string[]) => { status: number; pages: unknown[] } | null
+    assetPages: (asset: string) => { status: number; pages: unknown[] }
     data: unknown
   } = {
     perform: () => 200,
@@ -67,6 +68,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     log: () => 200,
     tickets: () => 200,
     hold: () => ({ status: 200, pages: [] }),
+    assetPages: () => ({ status: 200, pages: [] }),
     data,
   }
   let timers: { run: () => void; ms: number }[] = []
@@ -113,6 +115,10 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
           const held = answer.hold(JSON.parse(String(init?.body)).entries)
           if (held === null) throw new TypeError("Failed to fetch")
           return new Response(JSON.stringify({ pages: held.pages }), { status: held.status })
+        }
+        if (url === "api/asset-pages") {
+          const found = answer.assetPages(JSON.parse(String(init?.body)).asset)
+          return new Response(JSON.stringify({ pages: found.pages }), { status: found.status })
         }
         if (url === "api/ai-edit-tickets") {
           const status = answer.tickets()
@@ -534,6 +540,28 @@ test("中身を持ったら行う事は、ステージの開いている物の�
   s2.store.actions.openBook(at, "b1")
   await flush()
   expect(ran).toEqual(["b1", "b2"])
+})
+
+test("アセットを指すページは、常駐に中身ごと引いてもらって中身を持つ行として入れ、窓の表から探す。常駐が断っても、窓が持つページから探す", async () => {
+  const asset = "a".repeat(64)
+  const image = testPage(IMAGE, "i1", { asset, width: 3, height: 3 })
+  const rows = dataOf([b1With("x"), testBook("b3", "B3", [image as AnyPage])])
+  const s = fakeServer({ ...rows, settings: null }, { hold: true })
+  s.answer.hold = entries => ({
+    status: 200,
+    pages: rows.pages.filter(p => entries.includes(p.id === "i1" ? "b3" : "b1")),
+  })
+  const c = await connected(s, {
+    assetsHost: { put: bytes => s.host.putAsset(bytes), url: id => id, pages: a => s.host.assetPages(a) },
+  })
+  await flush()
+  expect(heldOf(c.store, "i1")).toBe(false)
+  expect(await c.store.assetPages(asset)).toEqual([])
+  s.answer.assetPages = a => ({ status: 200, pages: rows.pages.filter(p => p.id === "i1" && a === asset) })
+  expect(await c.store.assetPages(asset)).toEqual(["i1"])
+  expect(heldOf(c.store, "i1")).toBe(true)
+  s.answer.assetPages = () => ({ status: 500, pages: [] })
+  expect(await c.store.assetPages(asset)).toEqual(["i1"])
 })
 
 test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {

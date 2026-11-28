@@ -5,7 +5,7 @@ import { createStore } from "zustand/vanilla"
 import { USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
-import { NO_ASSET_URL } from "../core/assets"
+import { NO_ASSET_URL, pagesUsingAsset } from "../core/assets"
 import { findReference, readLibrary } from "../core/book"
 import { bulkActionOf, entersLibraryHistory, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId } from "../core/catalog"
@@ -14,7 +14,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
-import { type Folder, homeOver, type Library, type PageRow, type TableChanges } from "../core/folders"
+import { type Folder, homeOver, isHeld, type Library, type PageRow, type TableChanges } from "../core/folders"
 import { holdsContents, recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
 import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
@@ -1404,6 +1404,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return await options.assetsHost.put(bytes)
     },
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
+    assetPages: async asset => {
+      // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）
+      await options.assetsHost?.pages?.(asset).catch(() => undefined)
+      return pagesUsingAsset(catalog, Object.values(getState().pages).filter(isHeld), asset)
+    },
     command: options.command ?? "matomezu",
     purgeUnreadable: async id => {
       if (!options.unreadableHost) fail("E406")

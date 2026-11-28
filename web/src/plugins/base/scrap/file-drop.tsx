@@ -94,6 +94,7 @@ function useFilePlace(place: (drop: FileDrop) => void): {
   const naming = useReadNaming()
   const text = useT()
   const files = useFileAsset()
+  const instance = useInstance()
 
   // ファイル 1 枚から、ページを作るか在る物を使う。そのページの id（できなければ訳を知らせて NO_PAGE）
   const pageOf = async (file: File): Promise<string | typeof NO_PAGE> => {
@@ -104,8 +105,10 @@ function useFilePlace(place: (drop: FileDrop) => void): {
     }
     const put = await files.put(file, maker)
     if (put === NO_ASSET) return NO_PAGE
+    // 同じアセットを指すページを、窓が中身を持たないページからも探す（常駐に引いてもらってから）
+    const using = await instance.assetPages(put.asset)
     const state = read()
-    const same = Object.keys(state.pages).find(id => {
+    const same = using.find(id => {
       const at = openablePage(state, id)
       return at !== undefined && at.page.type === maker.type && maker.same(at.page, put)
     })
@@ -120,7 +123,11 @@ function useFilePlace(place: (drop: FileDrop) => void): {
     const done = perform(PAGE_CREATE.id, { type: maker.type, ...made, title, folder: into[0] })
     // 書庫が対象のアクションは常駐へ送ることがあるので、そのときは常駐の答えを待つ
     const finished = done.ok && "confirmed" in done ? await done.confirmed : done
-    if (finished.ok) return finished.result.page
+    if (finished.ok) {
+      // 作ったページは、窓が中身を持たない所に入るので、置くスクラップを組むために中身を引く
+      if (!openablePage(read(), finished.result.page)) await instance.assetPages(put.asset)
+      return finished.result.page
+    }
     files.refuse(file, kit.message("It could not be made"))
     return NO_PAGE
   }
