@@ -76,7 +76,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		if c.wakes != nil {
 			var got []string
 			waitFor(t, c.name, func() bool {
-				got = append(got, wakes(b, b.OpenWakesWith("200", "", WakeLimits{}))...)
+				got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
 				return len(got) >= len(c.wakes)
 			})
 			if !slices.Equal(got, c.wakes) {
@@ -105,7 +105,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}
 	var told []string
 	waitFor(t, "the AI is told", func() bool {
-		told = append(told, wakes(a, a.OpenWakesWith("100", "", WakeLimits{}))...)
+		told = append(told, wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{}))...)
 		return len(told) > 0
 	})
 	if len(told) != 1 || !strings.HasPrefix(told[0], `matomezu: "the payload you sent to the workroom だれもいない on host b was not delivered (no-recipient: `) {
@@ -113,7 +113,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}
 	var fromAI []string
 	waitFor(t, "from the AI", func() bool {
-		fromAI = append(fromAI, wakes(b, b.OpenWakesWith("200", "", WakeLimits{}))...)
+		fromAI = append(fromAI, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
 		return len(fromAI) > 0
 	})
 	b.mu.Lock()
@@ -165,7 +165,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		if c.wake != "" {
 			var got []string
 			waitFor(t, c.id, func() bool {
-				got = append(got, wakes(b, b.OpenWakesWith("200", "", WakeLimits{}))...)
+				got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
 				return len(got) > 0
 			})
 			if p, ok := pendingOn("届いた"); !slices.Equal(got, []string{c.wake}) || !ok || p.SenderHostName != "a" {
@@ -201,7 +201,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}
 	var got []string
 	waitFor(t, "the question", func() bool {
-		got = append(got, wakes(b, b.OpenWakesWith("200", "", WakeLimits{}))...)
+		got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
 		return len(got) > 0
 	})
 	if !slices.Equal(got, []string{`matomezu from the user on host "a": "いくつ？" (replyTo "q1")`}) {
