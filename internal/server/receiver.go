@@ -74,11 +74,14 @@ type pendingReceive struct {
 	failed      *Performed // 行う前に届けられないと決まった 1 通の、その理由（行わずに、届かなかった結果の先だけを行う）
 }
 
-// replyWait は、返事を待つ AI 宛ての 1 通の、返事を受けるレシーバーと、受けた参加者の id
+// replyWait は、返事を待つ AI 宛ての 1 通の、返事を受けるレシーバーと、受けた参加者の id。
+// ほかのホストとの間の 1 通なら peer がそのホスト id で、送ったホストでは受けた参加者が無く（返事は封筒で届く。peer_payload.go）、
+// 受けたホストでは返事を受けるレシーバーが無い（返事を封筒で送り返す）
 type replyWait struct {
 	to        engine.ReceiverDestination
 	recipient string
 	plugin    string // 返事を受けるレシーバーを書いた 1 通を返したアクションのプラグイン
+	peer      string
 }
 
 // receiveAll は、レシーバー宛ての 1 通 rs を前から順に行う（行った run が返したレシーバー宛ては後ろに足す。h.mu を持たずに呼ぶ）
@@ -150,10 +153,15 @@ func receivePerform(to engine.ReceiverDestination, args json.RawMessage, partici
 
 // replyBody は、AI 宛ての 1 通 d の、届く 1 行の本文。返事を受けるレシーバーがあれば、送り先の参加者の返事を待つ物として覚え、封筒の id を添える（h.mu を持って呼ぶ）
 func (h *Hub) replyBody(d delivery) string {
-	if d.reply == nil {
+	switch {
+	case d.reply != nil:
+		h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, recipient: d.to, plugin: d.plugin})
+	case d.peer != "" && d.envelope.Reply:
+		// ほかのホストのアクションが返事を待つ 1 通: 返事はそのホストへ封筒で送り返す
+		h.keepReplyHeld(d.envelope.ID, replyWait{recipient: d.to, peer: d.peer})
+	default:
 		return quote(d.envelope.Text)
 	}
-	h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, recipient: d.to, plugin: d.plugin})
 	return quote(d.envelope.Text) + " (replyTo " + quote(d.envelope.ID) + ")"
 }
 
@@ -180,7 +188,7 @@ func (h *Hub) forgetReplyHeld(id string) {
 	h.replyOrder = slices.DeleteFunc(h.replyOrder, func(o string) bool { return o == id })
 }
 
-// dropGoneRepliesHeld は、受けた参加者が退室した、返事を待つ 1 通を忘れる（行き場が無いので。h.mu を持って呼ぶ）
+// dropGoneRepliesHeld は、受けた参加者が退室した、返事を待つ 1 通を忘れる（行き場が無いので。ほかのホストの参加者が受けた物は、ペアリングを解いたときに忘れる。h.mu を持って呼ぶ）
 func (h *Hub) dropGoneRepliesHeld() {
 	if len(h.replies) == 0 {
 		return
@@ -196,7 +204,7 @@ func (h *Hub) dropGoneRepliesHeld() {
 		}
 	}
 	for id, w := range h.replies {
-		if !joined[w.recipient] {
+		if w.recipient != "" && !joined[w.recipient] {
 			h.forgetReplyHeld(id)
 		}
 	}
@@ -226,6 +234,18 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 	}
 	h.forgetReplyHeld(req.ReplyTo)
 	h.mu.Unlock()
+	if w.peer != "" {
+		sent := h.replyToHost(w.peer, roomName(rooms, sender.Workroom), req)
+		h.mu.Lock()
+		if sent.OK {
+			// 返事できたので、その 1 通の承認待ちは知らせずに消す（ほかのホストの AI へ送ったときと同じ。pending_message.go）
+			h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.SenderHost == w.peer })
+		} else {
+			h.keepReplyHeld(req.ReplyTo, w)
+		}
+		h.mu.Unlock()
+		return sent, nil
+	}
 	done, more := h.receiveOne(pendingReceive{envelope: newEnvelopeID(), to: w.to, args: req.Args, participant: req.Participant, plugin: w.plugin,
 		from: engine.PayloadSender{Kind: "ai", Workroom: roomName(rooms, sender.Workroom)}, inReplyTo: req.ReplyTo})
 	h.receiveAll(more)

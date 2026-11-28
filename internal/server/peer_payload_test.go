@@ -4,14 +4,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // pairedReceiverWorlds は、ペアリングした 2 つのホスト（a・b）の両方に ex16 を足して有効にし、b のワークルーム「s2」に AI（ホスト 200）を入れた世界。
 // a の窓が送る 1 通を数えるかぞえの id と、b の参加者の id
-func pairedReceiverWorlds(t *testing.T) (a, b *Hub, tallyID, s2 string) {
+func pairedReceiverWorlds(t *testing.T) (a, b *Hub, bURL, tallyID, s2 string) {
 	t.Helper()
 	_, bs, a, b := pairedWorlds(t)
 	for _, h := range []*Hub{a, b} {
@@ -26,13 +28,13 @@ func pairedReceiverWorlds(t *testing.T) (a, b *Hub, tallyID, s2 string) {
 	if out, err := a.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
 		t.Fatalf("make a tally = %+v, %v", out, err)
 	}
-	return a, b, tallies(a)[0], s2
+	return a, b, bs.URL, tallies(a)[0], s2
 }
 
 // ほかのホストへの matomezu ペイロード: 送ったバルクは運び終わるのを待たずに答え、運べなかった 1 通は送ったホストで届かなかった結果の先を行う（理由は決めた物だけ）
 func TestPayloadsAcrossHosts(t *testing.T) {
 	t.Parallel()
-	a, b, id, s2 := pairedReceiverWorlds(t)
+	a, b, bURL, id, s2 := pairedReceiverWorlds(t)
 	bID := b.selfHostID()
 	undelivered := fmt.Sprintf(`"undelivered":{"receiver":"ex16:tally-undelivered","on":%q}`, id)
 	cases := []struct {
@@ -126,6 +128,42 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}
 	if n, _ := tally(t, b, bTally); n != 3 { // r3 と、ほかのホストへ送ろうとした r5 は断られて数えない
 		t.Fatalf("b counted %d", n)
+	}
+	// 返事: 返事を受けるレシーバーを書いた 1 通は、受けた AI が 1 回だけ返せ、送ったホストで、返したホストを行う者にしてそのレシーバーを行う（受けるかの設定に関わらない）
+	ask := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"q1","text":"いくつ？","replyReceiver":{"receiver":"ex16:tally-receive","on":%q}}]`, bID, id)
+	if out, err := a.Perform(fromWindow(ask, id)); err != nil || !out.OK {
+		t.Fatalf("ask = %+v, %v", out, err)
+	}
+	var got []string
+	waitFor(t, "the question", func() bool {
+		got = append(got, wakes(b, b.OpenWakesWith("200", "", WakeLimits{}))...)
+		return len(got) > 0
+	})
+	if !slices.Equal(got, []string{`matomezu from the user on host "a": "いくつ？" (replyTo "q1")`}) {
+		t.Fatalf("question = %q", got)
+	}
+	reply := func() MessageSent {
+		body, _ := json.Marshal(map[string]any{"replyTo": "q1", "args": map[string]int{"n": 5}})
+		answer, _ := call(t, "POST", bURL+"/api/ai/message", string(body), map[string]string{aiwire.ParticipantHeader: s2})
+		var sent MessageSent
+		if err := json.Unmarshal([]byte(answer), &sent); err != nil {
+			t.Fatalf("reply = %s", answer)
+		}
+		return sent
+	}
+	if sent := reply(); !sent.OK {
+		t.Fatalf("reply = %+v", sent)
+	}
+	_, log := tally(t, a, id)
+	if last := log[len(log)-1]; !strings.HasPrefix(last, "ai:s2:") || !strings.HasSuffix(last, ":q1@"+bID) {
+		t.Fatalf("a's log = %q", log)
+	}
+	if sent := reply(); sent.OK || sent.Reason != "no-reply-wait" { // 返せたら、その 1 通の承認待ちも消える（下の pending）
+		t.Fatalf("second reply = %+v", sent)
+	}
+	// 待っていない 1 通への返事の封筒は、受けるかの設定を通らずにレシーバーを行う道にならない
+	if sent := a.receiveReply(Envelope{ID: "x1", From: Address{Host: bID, Workroom: "s2"}, InReplyTo: "w1", Args: json.RawMessage(`{"n":1}`)}); sent.Reason != "no-reply-wait" {
+		t.Fatalf("forged reply = %+v", sent)
 	}
 	// 届かなかった結果の理由は、決めた物だけ
 	for wire, r := range undeliveredReasons {
