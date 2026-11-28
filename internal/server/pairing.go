@@ -45,7 +45,12 @@ type pairedHostRecord struct {
 	Requests          string `json:"requests"`   // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
 	Listed            string `json:"listed"`     // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
 	RallyLimit        int    `json:"rallyLimit"` // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
+	// ReceiverPayloads は、そのホストから届いたレシーバー宛ての 1 通を受けるか（receiverPayloadsAccepted なら受ける。ほかは受けない）
+	ReceiverPayloads string `json:"receiverPayloads"`
 }
+
+// ペアリングしたホストの receiverPayloads の、受ける値（core/def/subject.ts の PAIRED_HOST_RECEIVER_PAYLOADS）
+const receiverPayloadsAccepted = "accepted"
 
 // ペアリングしたホストの requests の値（core/def/subject.ts の PAIRED_HOST_REQUESTS）
 const (

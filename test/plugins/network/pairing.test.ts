@@ -63,6 +63,7 @@ test("受け入れると、頼みが消えて、頼みの名前のままペア�
       requests: "ask-user",
       listed: "listed",
       rallyLimit: 15,
+      receiverPayloads: "not-accepted",
     },
   ])
 })
@@ -105,6 +106,17 @@ test("requests は既定で ask-user で、利用者だけが替えられる", (
   expect(h.act(USER, "paired-host-requests-set", { requests: "other" }, on).ok).toBe(false)
   expect(h.act(USER, "paired-host-requests-set", { requests: "as-user" }, on).ok).toBe(true)
   expect(h.all(PAIRED_HOST.id)[0]?.requests).toBe("as-user")
+})
+
+test("receiverPayloads は既定で not-accepted で、利用者だけが替えられる", () => {
+  const h = host()
+  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const on = { record: put.result?.pairedHost as string }
+  expect(h.all(PAIRED_HOST.id)[0]?.receiverPayloads).toBe("not-accepted")
+  expect(h.act(AI, "paired-host-receiver-payloads-set", { receiverPayloads: "accepted" }, on).ok).toBe(false)
+  expect(h.act(USER, "paired-host-receiver-payloads-set", { receiverPayloads: "other" }, on).ok).toBe(false)
+  expect(h.act(USER, "paired-host-receiver-payloads-set", { receiverPayloads: "accepted" }, on).ok).toBe(true)
+  expect(h.all(PAIRED_HOST.id)[0]?.receiverPayloads).toBe("accepted")
 })
 
 test("listed は既定で listed で、利用者だけが替えられる", () => {

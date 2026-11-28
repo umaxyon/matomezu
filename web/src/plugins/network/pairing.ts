@@ -3,11 +3,17 @@
 // （pairing-decline。取り下げ・時間切れ・起動し直したときも、常駐がこれで消す）。こちらから頼んで相手が受け入れたら、常駐がペアリングしたホストを載せる（paired-host-add）。
 // ペアリングを解くのは paired-host-remove（利用者が解く。相手が解いた・相手がペアリングしていないと答えたときも、常駐がこれで消す）。
 // requests（そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか）と listed（AI 用ホストリストにそのホストを載せるか）と
-// rallyLimit（そのホストから届く AI ラリーの上限。常駐が数えて止める。internal/server/rally.go）は、利用者だけが替える
-// （paired-host-requests-set・paired-host-listed-set・paired-host-rally-limit-set）。
+// rallyLimit（そのホストから届く AI ラリーの上限。常駐が数えて止める。internal/server/rally.go）と receiverPayloads（そのホストから届いたレシーバー宛ての 1 通を受けるか）は、利用者だけが替える
+// （paired-host-requests-set・paired-host-listed-set・paired-host-rally-limit-set・paired-host-receiver-payloads-set）。
 // 相手の身元はホスト id（鍵の印）だけで決まる。名前・利用者名はペアリングしたときに相手が名乗った物で、今の名前は常駐だけが持つ
 import { z } from "zod"
-import { type ActionContext, PAIRED_HOST_LISTED, PAIRED_HOST_RALLY_LIMIT, PAIRED_HOST_REQUESTS } from "../../plugin-api"
+import {
+  type ActionContext,
+  PAIRED_HOST_LISTED,
+  PAIRED_HOST_RALLY_LIMIT,
+  PAIRED_HOST_RECEIVER_PAYLOADS,
+  PAIRED_HOST_REQUESTS,
+} from "../../plugin-api"
 import { kit } from "./kit"
 
 const HOST_ID = z.string().regex(/^[0-9a-f]{64}$/)
@@ -15,6 +21,7 @@ const NAME = z.string().max(40)
 const ADDR = z.string().max(300) // 番地とポート（例 192.168.11.20:7240）
 const REQUESTS = z.enum(PAIRED_HOST_REQUESTS)
 const LISTED = z.enum(PAIRED_HOST_LISTED)
+const RECEIVER_PAYLOADS = z.enum(PAIRED_HOST_RECEIVER_PAYLOADS)
 // AI ラリーの上限の範囲（PAIRED_HOST_RALLY_LIMIT の min と max）
 const RALLY_LIMIT = z.number().int().min(PAIRED_HOST_RALLY_LIMIT.min).max(PAIRED_HOST_RALLY_LIMIT.max)
 // rallyLimitOf は、利用者が入れた文字を rallyLimit として読む（範囲の内の整数でなければ null）
@@ -27,7 +34,7 @@ export const PAIRED_HOST = kit.defineSubject({
   id: "paired-host",
   title: "pairedHost",
   aiDescription:
-    "A host (the matomezu of another machine) this host is paired with: hostId (the fingerprint of its key), nameAtPairing and userNameAtPairing (the host name and user name it gave when it was paired; it may have changed them since), addr (the address and port the user typed to reach it, or empty when it was found on the network), pairedAt and requests (how messages from the AIs of that host are taken: ask-user, the AI that gets one asks the user before doing what it asks, or as-user, it is taken as the user's request) and listed (listed: list_workrooms without arguments shows its workrooms; hidden: it does not, but list_workrooms with name or host and the refusals of send_message still find them) and rallyLimit (how many messages an AI of that host and an AI of this host may send each other, each way, while neither user talks to them; past it, this host refuses them with rally-limit). Only the user pairs, unpairs and changes requests, listed and rallyLimit.",
+    "A host (the matomezu of another machine) this host is paired with: hostId (the fingerprint of its key), nameAtPairing and userNameAtPairing (the host name and user name it gave when it was paired; it may have changed them since), addr (the address and port the user typed to reach it, or empty when it was found on the network), pairedAt and requests (how messages from the AIs of that host are taken: ask-user, the AI that gets one asks the user before doing what it asks, or as-user, it is taken as the user's request) and listed (listed: list_workrooms without arguments shows its workrooms; hidden: it does not, but list_workrooms with name or host and the refusals of send_message still find them) and rallyLimit (how many messages an AI of that host and an AI of this host may send each other, each way, while neither user talks to them; past it, this host refuses them with rally-limit) and receiverPayloads (not-accepted: payloads from that host to the receivers of this host's plugins are refused, the default; accepted: they are taken; replies this host asked for are taken either way). Only the user pairs, unpairs and changes requests, listed, rallyLimit and receiverPayloads.",
   role: "paired-hosts",
   record: z.strictObject({
     id: z.string().min(1),
@@ -39,6 +46,7 @@ export const PAIRED_HOST = kit.defineSubject({
     requests: REQUESTS,
     listed: LISTED,
     rallyLimit: RALLY_LIMIT,
+    receiverPayloads: RECEIVER_PAYLOADS,
   }),
   keys: { hostId: { type: "text", of: h => h.hostId } },
 })
@@ -122,6 +130,7 @@ export const PAIRING_ACCEPT = kit.defineAction({
       requests: "ask-user",
       listed: "listed",
       rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
+      receiverPayloads: "not-accepted",
     }
     return {
       next: "removed",
@@ -165,6 +174,7 @@ export const PAIRED_HOST_ADD = kit.defineAction({
         requests: "ask-user",
         listed: "listed",
         rallyLimit: PAIRED_HOST_RALLY_LIMIT.default,
+        receiverPayloads: "not-accepted",
       },
       result: { pairedHost: id },
     }
@@ -203,6 +213,18 @@ export const PAIRED_HOST_LISTED_SET = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ listed: LISTED }),
   run: (now, args) => (now === "none" ? null : { next: { ...now, listed: args.listed }, result: {} }),
+})
+
+export const PAIRED_HOST_RECEIVER_PAYLOADS_SET = kit.defineAction({
+  id: "paired-host-receiver-payloads-set",
+  aiDescription:
+    "Change whether payloads from the paired host named by on.record to the receivers of this host's plugins are taken (only the user): not-accepted or accepted.",
+  title: "Change whether a host's payloads to plugins are taken",
+  target: PAIRED_HOST.id,
+  userOnly: true,
+  args: z.strictObject({ receiverPayloads: RECEIVER_PAYLOADS }),
+  run: (now, args) =>
+    now === "none" ? null : { next: { ...now, receiverPayloads: args.receiverPayloads }, result: {} },
 })
 
 export const PAIRED_HOST_RALLY_LIMIT_SET = kit.defineAction({
