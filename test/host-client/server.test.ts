@@ -619,6 +619,21 @@ test("開いていない物の中身を一時に頼むと、名乗りに足し�
   expect(read).toEqual(["q1", "b1"])
 })
 
+test("一時に頼んだ物が届いて行う事の 1 つが投げても、残りも行い、どれも手放す", async () => {
+  const { store, holds } = await holdingWindow()
+  const read: string[] = []
+  store.actions.withContentsOf(["b2"], () => {
+    throw new Error("落ちた")
+  })
+  store.actions.withContentsOf(["b2"], () => read.push("2 つ目"))
+  expect(store.state.getState().askedContents).toEqual(["b2", "b2"])
+  await flush().catch(() => {})
+  expect(read).toEqual(["2 つ目"])
+  expect(store.state.getState().askedContents).toEqual([])
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1"]])
+})
+
 test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {
   // 最初の名乗りの答えのあと、b2 を開いた名乗りが断られる
   const s = await holdingWindow(c => {

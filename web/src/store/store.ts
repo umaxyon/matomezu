@@ -308,7 +308,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
     }
   }
-  // 一時に中身を頼んで、全部持ったら行う事（entries は頼んだステージエントリ。行ったら askedContents から外す）
+  // 一時に中身を頼んで、全部持ったら行う事（entries は頼んだステージエントリ。行う前に askedContents から外す）
   let askedWaits: { entries: readonly string[]; run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void }[] =
     []
   const heldPageOf = (page: string) => openablePage(getState(), page)?.page ?? NO_PAGE
@@ -316,11 +316,15 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const ready = askedWaits.filter(w => w.entries.every(id => holdsContents(getState(), id)))
     if (ready.length === 0) return
     askedWaits = askedWaits.filter(w => !ready.includes(w))
+    releaseAsked(ready.flatMap(w => w.entries))
+    // 1 つが投げても、残りは行う（投げた物は、表を変えた呼び手を止めないように、あとで投げ直す）
     for (const w of ready) {
       try {
         w.run(heldPageOf)
-      } finally {
-        releaseAsked(w.entries)
+      } catch (e) {
+        queueMicrotask(() => {
+          throw e
+        })
       }
     }
   }
