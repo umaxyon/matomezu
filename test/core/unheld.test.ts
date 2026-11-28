@@ -7,6 +7,7 @@ import { withChanges } from "../../web/src/core/folders-changes"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { deadReferences } from "../../web/src/core/references"
 import type { AnyPage } from "../../web/src/core/schema/book"
+import { followLibrary, NO_STAGES_LEFT, newWorkspace } from "../../web/src/core/workspace"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "../support"
 
@@ -104,4 +105,16 @@ test("中身を持っていないページは在る物として読む: ほかの
   expect(deadReferences(now)).toEqual({})
   // 持っているブックのページを直すアクションは、ほかのブックが中身を持っていなくても行える
   expect(run(world, "page-update", { title: "新" }, { page: "b1" }).ok).toBe(true)
+})
+
+test("開いているブックの中身をまだ持っていなくても、ステージは無くなったとせず、そのままにする（ゴミ箱の中なら閉じる）", () => {
+  const world = start()
+  const ws = newWorkspace(CORE_CATALOG, libraryOf(world).B!)
+  const unheld = start("b1")
+  expect(followLibrary(CORE_CATALOG, ws, { ...unheld, books: libraryOf(unheld) })).toBe(ws)
+  const trashed = run(world, "entry-trash", { entry: "B" }, {})
+  if (!trashed.ok) throw new Error(JSON.stringify(trashed))
+  const was = withChanges(world, trashed.changes!)
+  const now = { ...was, pages: { ...was.pages, b1: pageMetaRowOf(was.pages.b1!) } }
+  expect(followLibrary(CORE_CATALOG, ws, { ...now, books: libraryOf(now) })).toBe(NO_STAGES_LEFT)
 })
