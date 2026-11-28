@@ -747,16 +747,7 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
         })
         .catch(() => null)
       if (!res?.ok) fail("E420", { status: res ? `${res.status}` : "no answer" })
-      const answer = ASSET_PAGES_ANSWER.parse(await res.json())
-      // 中身を持つ行として入れる（次の名乗りの答えで、名乗った物の外ならページメタに戻る）
-      for (const p of answer.pages) {
-        heldPages?.add(p.id)
-        if (replaces(confirmed.pages.get(p.id), p.page, p.version))
-          confirmed.pages.set(p.id, { row: p.page, version: p.version })
-        changed(p.id)
-      }
-      show()
-      return answer.pages.map(p => p.id)
+      return ASSET_PAGES_ANSWER.parse(await res.json()).pages
     },
     visible: () => net.visible(),
     putAsset: async bytes => {

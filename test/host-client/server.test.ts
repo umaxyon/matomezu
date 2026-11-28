@@ -577,14 +577,14 @@ test("中身を持ったら行う事は、ステージの開いている物の�
   expect(ran).toEqual(["b1", "b2"])
 })
 
-test("アセットを指すページは、常駐に中身ごと引いてもらって中身を持つ行として入れ、窓の表から探す。常駐が断っても、窓が持つページから探す", async () => {
+test("アセットを指すページは、常駐に id を引いてもらう（窓の表は変えない）。常駐が断ったら、窓が中身を持つページから探す", async () => {
   const asset = "a".repeat(64)
   const image = testPage(IMAGE, "i1", { asset, width: 3, height: 3 })
   const rows = dataOf([b1With("x"), testBook("b3", "B3", [image as AnyPage])])
   const s = fakeServer({ ...rows, settings: null }, { hold: true })
   s.answer.hold = entries => ({
     status: 200,
-    pages: rows.pages.filter(p => entries.includes(p.id === "i1" ? "b3" : "b1")),
+    pages: rows.pages.filter(p => entries.includes(p.id) || entries.includes(p.id === "i1" ? "b3" : "b1")),
   })
   const c = await connected(s, {
     assetsHost: { put: bytes => s.host.putAsset(bytes), url: id => id, pages: a => s.host.assetPages(a) },
@@ -592,11 +592,16 @@ test("アセットを指すページは、常駐に中身ごと引いてもら�
   await flush()
   expect(heldOf(c.store, "i1")).toBe(false)
   expect(await c.store.assetPages(asset)).toEqual([])
-  s.answer.assetPages = a => ({ status: 200, pages: rows.pages.filter(p => p.id === "i1" && a === asset) })
+  s.answer.assetPages = a => ({ status: 200, pages: a === asset ? ["i1"] : [] })
   expect(await c.store.assetPages(asset)).toEqual(["i1"])
-  expect(heldOf(c.store, "i1")).toBe(true)
+  expect(heldOf(c.store, "i1")).toBe(false)
   s.answer.assetPages = () => ({ status: 500, pages: [] })
-  expect(await c.store.assetPages(asset)).toEqual(["i1"])
+  expect(await c.store.assetPages(asset)).toEqual([])
+  // 中身を一時に持てば、同じ物か比べられる
+  const seen: unknown[] = []
+  c.store.actions.withContentsOf(["i1"], pageOf => seen.push(pageOf("i1") === "none" ? "none" : "i1"))
+  await flush()
+  expect(seen).toEqual(["i1"])
 })
 
 test("開いていない物の中身を一時に頼むと、名乗りに足して中身を取り、届いたら行って手放す。持っていれば今すぐ行う", async () => {

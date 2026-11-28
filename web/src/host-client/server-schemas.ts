@@ -193,7 +193,7 @@ export const HOLD_ANSWER = z.object({
   pages: z.array(z.object({ id: z.string(), page: z.unknown(), version: z.number().int() })),
 })
 // POST /api/asset-pages の答え: アセットを指すページ（中身ごと）
-export const ASSET_PAGES_ANSWER = HOLD_ANSWER
+export const ASSET_PAGES_ANSWER = z.object({ pages: z.array(z.string()) })
 export const ChangedSchema = z.object({
   pages: z.array(rowSchema("page")),
   folders: z.array(rowSchema("folder")),

@@ -34,8 +34,8 @@ func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool
 	return pages, true
 }
 
-// AssetPages は、アセット asset を指すページの行（中身ごと。{"id", "page", "version"}。id の順）。窓が中身を持たないページからも、落としたファイルと同じ物を探すため
-func (h *Hub) AssetPages(asset string) ([]map[string]any, error) {
+// AssetPages は、アセット asset を指すページの id（id の順）。窓が中身を持たないページからも、落としたファイルと同じ物を探すため（中身は、窓が名乗って取る）
+func (h *Hub) AssetPages(asset string) ([]string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	ids := slices.Sorted(maps.Keys(h.pages))
@@ -47,10 +47,10 @@ func (h *Hub) AssetPages(asset string) ([]map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	pages := make([]map[string]any, 0, len(using))
+	pages := make([]string, 0, len(using))
 	for _, id := range using {
-		if r, ok := h.pages[id]; ok {
-			pages = append(pages, map[string]any{"id": id, "page": r.body, "version": r.version})
+		if _, ok := h.pages[id]; ok {
+			pages = append(pages, id)
 		}
 	}
 	return pages, nil
