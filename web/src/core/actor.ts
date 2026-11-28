@@ -9,7 +9,7 @@ export type Workroom = "none" | "visitor" | { readonly id: string }
 export type Actor =
   | { readonly kind: "user" }
   | { readonly kind: "ai"; readonly workroom: Workroom }
-  | { readonly kind: "paired-host"; readonly host: string }
+  | { readonly kind: "paired-host"; readonly hostId: string }
 
 export const USER: Actor = { kind: "user" }
 // 参加が確定した AI の例（入っているワークルームの id は "room"）と、確定していない AI
@@ -17,7 +17,7 @@ export const AI: Actor = { kind: "ai", workroom: { id: "room" } }
 export const AI_NOT_JOINED: Actor = { kind: "ai", workroom: "none" }
 export const AI_VISITOR: Actor = { kind: "ai", workroom: "visitor" }
 // ペアリングしたホストの例（ホストの id は "host"）
-export const PAIRED_HOST: Actor = { kind: "paired-host", host: "host" }
+export const PAIRED_HOST: Actor = { kind: "paired-host", hostId: "host" }
 
 export const isAI = (actor: Actor): actor is Extract<Actor, { kind: "ai" }> => actor.kind === "ai"
 export const isUser = (actor: Actor): actor is Extract<Actor, { kind: "user" }> => actor.kind === "user"
@@ -38,12 +38,12 @@ export const workroomOfActor = (actor: Actor): string =>
 export type WireActor =
   | { kind: "user" }
   | { kind: "ai"; workroom?: string; as?: "visitor" }
-  | { kind: "paired-host"; host: string }
+  | { kind: "paired-host"; hostId: string }
 
 // 外から来るアクターを読む。無ければ利用者で、知らない種類とホストの id の無いペアリングしたホストは null（行わずに断る）
 export const actorOfWire = (wire: WireActor | undefined): Actor | null => {
   if (wire === undefined || wire.kind === "user") return USER
-  if (wire.kind === "paired-host") return wire.host ? { kind: "paired-host", host: wire.host } : null
+  if (wire.kind === "paired-host") return wire.hostId ? { kind: "paired-host", hostId: wire.hostId } : null
   if (wire.kind !== "ai") return null
   if (wire.as === "visitor") return AI_VISITOR
   return wire.workroom ? { kind: "ai", workroom: { id: wire.workroom } } : AI_NOT_JOINED

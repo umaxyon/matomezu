@@ -349,7 +349,7 @@ func (h *Hub) remember(key string, done Performed) {
 // actorOfHeld は、行う者を決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
 func (h *Hub) actorOfHeld(p Perform) *engine.Actor {
 	if p.pairedHost != "" {
-		return &engine.Actor{Kind: "paired-host", Host: p.pairedHost}
+		return &engine.Actor{Kind: "paired-host", HostID: p.pairedHost}
 	}
 	if p.By == "ai" {
 		return h.actorOfParticipantHeld(p.Participant)
