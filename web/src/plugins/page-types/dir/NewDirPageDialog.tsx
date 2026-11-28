@@ -14,7 +14,7 @@ export function NewDirPageDialog({ args, onClose }: DialogProps<NewPageDialogArg
   const [name, setName] = useState<string | null>(null) // null はページ名と同じ
   if (lineup === NO_LINEUP) return null
   const create = () => {
-    if (addPage({ type: DIR.id, title, fields: { root: { name: name ?? title } } })) onClose()
+    addPage({ type: DIR.id, title, fields: { root: { name: name ?? title } } }, onClose)
   }
   return (
     <Dialog title={t("New directory diagram")} onClose={onClose}>

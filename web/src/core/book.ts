@@ -518,13 +518,13 @@ function metaBookRowsOf(
 
 // ブックの並び（ページタブの順。1 つはページか、1 つのタイプのページだけを入れるバインダ）
 export function lineupOf(book: StageLineup): readonly LineupEntry[]
-export function lineupOf(book: BookMeta): BookMeta["lineup"]
-export function lineupOf(book: StageLineup | BookMeta): BookMeta["lineup"] {
+export function lineupOf(book: Pick<BookMeta, "id" | "lineup">): BookMeta["lineup"]
+export function lineupOf(book: Pick<BookMeta, "id" | "lineup">): BookMeta["lineup"] {
   return book.lineup
 }
 
 // 並び entries の名前（並びの順。参照エントリは名前を持たないので入らない。名前の重なりは、これを比べる）
-export const ownTitlesOf = (entries: readonly (LineupEntry | ItemPage)[]): string[] =>
+export const ownTitlesOf = (entries: readonly (BookMeta["lineup"][number] | Page)[]): string[] =>
   entries.flatMap(e => (e.kind === "reference" ? [] : [e.title]))
 
 // このブックが持つページを、並びの順に（バインダの中のページも、バインダの所に続けて）
@@ -582,8 +582,10 @@ export function siblingsOf(book: StageLineup, id: string): readonly LineupEntry[
 }
 
 // バインダ binder の中のページを、並びの順に（バインダが無ければ空）
-export const pagesIn = (book: StageLineup, binder: string): readonly ItemPage[] => {
-  const found = findBinder(book, binder)
+export function pagesIn(book: StageLineup, binder: string): readonly ItemPage[]
+export function pagesIn(book: Pick<BookMeta, "id" | "lineup">, binder: string): readonly Page[]
+export function pagesIn(book: Pick<BookMeta, "id" | "lineup">, binder: string): readonly Page[] {
+  const found = findBinder(book as BookMeta, binder)
   return found === NO_BINDER ? [] : found.lineup
 }
 

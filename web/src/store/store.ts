@@ -34,9 +34,10 @@ import {
   rowChangesOf,
 } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
-import { openablePageMeta } from "../core/library"
+import { openablePage, openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform"
 import { performIn } from "../core/perform-world"
+import type { ItemPage } from "../core/placed"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
@@ -307,17 +308,46 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
     }
   }
+  // 一時に中身を頼んで、全部持ったら行う事（entries は頼んだステージエントリ。行ったら askedContents から外す）
+  let askedWaits: { entries: readonly string[]; run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void }[] =
+    []
+  const heldPageOf = (page: string) => openablePage(getState(), page)?.page ?? NO_PAGE
+  const runAskedWaits = () => {
+    const ready = askedWaits.filter(w => w.entries.every(id => holdsContents(getState(), id)))
+    if (ready.length === 0) return
+    askedWaits = askedWaits.filter(w => !ready.includes(w))
+    for (const w of ready) {
+      try {
+        w.run(heldPageOf)
+      } finally {
+        releaseAsked(w.entries)
+      }
+    }
+  }
+  // 頼んだ数だけ並べた askedContents から、entries を 1 つずつ外す
+  const releaseAsked = (entries: readonly string[]) => {
+    const left = [...getState().askedContents]
+    for (const id of entries) {
+      const at = left.indexOf(id)
+      if (at >= 0) left.splice(at, 1)
+    }
+    setState({ askedContents: left })
+  }
   state.subscribe((now, was) => {
-    if (heldWaits.size > 0 && (now.window !== was.window || now.pages !== was.pages || now.folders !== was.folders))
-      runHeldWaits()
+    const tables = now.pages !== was.pages || now.folders !== was.folders
+    if (heldWaits.size > 0 && (now.window !== was.window || tables)) runHeldWaits()
+    if (askedWaits.length > 0 && tables) runAskedWaits()
   })
   // 窓が中身を持つステージエントリ（core/held.ts）。窓と表と機能台帳が替わったときだけ決め直す
   let heldWas: { key: readonly unknown[]; entries: readonly string[] } | undefined
   const heldEntries = (): readonly string[] => {
     const now = getState()
-    const key = [catalog, now.window, now.pages, now.folders, now.books]
-    if (!heldWas || key.some((k, i) => k !== heldWas?.key[i]))
-      heldWas = { key, entries: heldEntriesIn(catalog, now, now.window) }
+    const key = [catalog, now.window, now.pages, now.folders, now.books, now.askedContents]
+    if (!heldWas || key.some((k, i) => k !== heldWas?.key[i])) {
+      const opened = heldEntriesIn(catalog, now, now.window)
+      const asked = [...new Set(now.askedContents)].filter(id => !opened.includes(id))
+      heldWas = { key, entries: asked.length === 0 ? opened : [...opened, ...asked] }
+    }
     return heldWas.entries
   }
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
@@ -1102,6 +1132,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         return
       }
       heldWaits.set(stage, { entry, run })
+    },
+    withContentsOf: (entries, run) => {
+      if (entries.every(id => holdsContents(getState(), id))) return run(heldPageOf)
+      askedWaits.push({ entries, run })
+      setState({ askedContents: [...getState().askedContents, ...entries] })
     },
     showBook: (bookId, page) => actions.showBookStage(bookId, page) !== NO_STAGE,
     setScreenProps: (at, props) => {

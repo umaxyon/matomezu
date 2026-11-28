@@ -9,13 +9,12 @@ import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { refusalMessage } from "../utils"
+import { whenAnswered } from "../utils/performed"
 import { titleTaken } from "../utils/refusal"
 import { ENTRY_RENAME, FOLDER_CREATE } from "./entry-move"
 import { useReadNaming } from "./hooks"
 
-type Refused = { ok: false; reason: string; permission?: string; kind?: string }
-
-// 名前の入力Form。submit が行い、断られたら断りを返す（行えたら null）。断りは、入力Formの下に出す
+// 名前の入力Form。submit が行い、その答えを返す。行えたら閉じ、断られたら断りを入力Formの下に出す（常駐へ送ったなら、常駐の答えで）
 function NameForm({
   label,
   button,
@@ -28,7 +27,7 @@ function NameForm({
   button: string
   initial: string
   refusedAs: Parameters<typeof kit.message>[0] // 断りの理由が無いときの文言
-  submit(title: string): Refused | null
+  submit(title: string): Parameters<typeof whenAnswered<unknown>>[0]
   onDone(): void
 }) {
   const t = useMessages(kit)
@@ -41,11 +40,12 @@ function NameForm({
       submit={button}
       ready={title.trim() !== "" && title.trim() !== initial}
       onSubmit={() => {
-        const refused = submit(title)
-        if (!refused) return onDone()
-        setProblem(
-          titleTaken(refused) ? t("The name is taken") : anyT(refusalMessage(catalog, refused, kit.message(refusedAs))),
-        )
+        whenAnswered(submit(title), done => {
+          if (done.ok) return onDone()
+          setProblem(
+            titleTaken(done) ? t("The name is taken") : anyT(refusalMessage(catalog, done, kit.message(refusedAs))),
+          )
+        })
       }}
     >
       <Field label={label}>
@@ -78,10 +78,7 @@ export function LibraryNewFolderDialog({ args, onClose }: DialogProps<{ into: st
         initial=""
         refusedAs="Could not create"
         onDone={onClose}
-        submit={title => {
-          const done = perform(FOLDER_CREATE.id, { title, into: args.into })
-          return done.ok ? null : done
-        }}
+        submit={title => perform(FOLDER_CREATE.id, { title, into: args.into })}
       />
     </Dialog>
   )
@@ -107,10 +104,7 @@ export function LibraryRenameDialog({ args, onClose }: DialogProps<{ entry: stri
         initial={was}
         refusedAs="Could not rename"
         onDone={onClose}
-        submit={title => {
-          const done = perform(ENTRY_RENAME.id, { entry: args.entry, title })
-          return done.ok ? null : done
-        }}
+        submit={title => perform(ENTRY_RENAME.id, { entry: args.entry, title })}
       />
     </Dialog>
   )

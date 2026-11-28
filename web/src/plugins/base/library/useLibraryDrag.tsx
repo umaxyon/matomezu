@@ -7,7 +7,7 @@ import { entriesIn } from "../../../core/entries"
 import { HOME_ID, type Library, TRASH_ID } from "../../../core/folders"
 import { useCommand } from "../../../ui/commands"
 import { useCatalog, useReadState } from "../../../ui/store-context"
-import { useAllowed, useAllowedOn } from "../../../ui/view-hooks"
+import { useActions, useAllowed, useAllowedOn } from "../../../ui/view-hooks"
 import { DRAG_START } from "../utils"
 import { LIBRARY_ENTRY_MOVE, LIBRARY_TREE_SCOPE } from "./commands"
 import {
@@ -94,6 +94,7 @@ export function useLibraryDrag(root: RefObject<HTMLElement | null>, unfold: (id:
   const catalog = useCatalog().core
   const naming = useReadNaming()
   const move = useCommand(LIBRARY_ENTRY_MOVE.id).run
+  const { withContentsOf } = useActions()
   const [drag, setDrag] = useState<LibraryDrag | null>(null)
   const [asking, setAsking] = useState<AskingMove | null>(null)
   // 始める前に、動かす・ゴミ箱に入れるアクションを行えるか聞く（どちらも行えなければ、始めない）。落とす所ごとに、その引数で行えるか（ロックなど）も聞き、行えない所は落とす所にしない
@@ -114,14 +115,20 @@ export function useLibraryDrag(root: RefObject<HTMLElement | null>, unfold: (id:
   useEffect(() => () => stop.current?.(), [])
 
   const [clearing, setClearing] = useState<ClearingMove | null>(null)
-  // 離した時点の書庫で、名前の重なりと、設定の項目の値が消えるかを読み直す。どちらかが在れば確かめる（両方なら、名前の重なりの確かめに値が消える事も出す）
+  // 離した時点の書庫で、名前の重なりと、設定の項目の値が消えるかを読み直す。どちらかが在れば確かめる（両方なら、名前の重なりの確かめに値が消える事も出す）。
+  // 値はページとバインダの中身に在るので、動かすのがページかバインダなら、その中身を持ってから読む（ブックとフォルダは、ブックやバインダの中へ入らない）
   const drop = (entry: string, to: Drop) => {
     if (to.to !== "folder") return live.current.move({ entry, to })
-    const clash = moveClashOf(read(), entry, to, naming())
-    const clears = clearsOutermostSettings(read(), entry, to, naming())
-    if (clash) setAsking({ entry, into: to.into, index: to.index, clash, clears })
-    else if (clears) setClearing({ entry, to })
-    else live.current.move({ entry, to })
+    const decide = () => {
+      const clash = moveClashOf(read(), entry, to, naming())
+      const clears = clearsOutermostSettings(read(), entry, to, naming())
+      if (clash) setAsking({ entry, into: to.into, index: to.index, clash, clears })
+      else if (clears) setClearing({ entry, to })
+      else live.current.move({ entry, to })
+    }
+    const row = read().folders[entry]
+    if (row === undefined || row.folderRole === "binder") withContentsOf([entry], decide)
+    else decide()
   }
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {

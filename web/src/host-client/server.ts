@@ -194,6 +194,8 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
   const confirmed: { pages: Rows; folders: Rows } = { pages: new Map(), folders: new Map() }
   // 中身を持つページの id（常駐が最後に決めた物。null なら名乗っていない: 全部のページを中身ごと持つ）
   let heldPages: Set<string> | null = null
+  // 名乗りを送ってから答えまでに、常駐が中身ごと知らせたページ（答えに無くても、ページメタに戻さない。知らせの方が答えより先に届くことがある。送っていなければ null）
+  let heldWhileAsking: Set<string> | null = null
   // 置き場所から読んだページの行 row を、中身を持たないページならページメタだけの行にする
   const heldRowOf = (id: string, row: unknown): unknown =>
     heldPages === null || heldPages.has(id) || namesPageMetaRow(row) ? row : pageMetaRowOf(row as PageRow)
@@ -476,8 +478,13 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
       }
       for (const p of e.pages) {
         // 常駐が中身ごと知らせたページは、中身を持つ物に入れる（名乗ったステージエントリに足されたページなど）
-        if (p.removed || namesPageMetaRow(p.page)) heldPages?.delete(p.id)
-        else heldPages?.add(p.id)
+        if (p.removed || namesPageMetaRow(p.page)) {
+          heldPages?.delete(p.id)
+          heldWhileAsking?.delete(p.id)
+        } else {
+          heldPages?.add(p.id)
+          heldWhileAsking?.add(p.id)
+        }
         put("page", confirmed.pages, p.id, p.page, p.version, p.removed === true)
       }
       for (const f of e.folders) put("folder", confirmed.folders, f.id, f.folder, f.version, f.removed === true)
@@ -805,9 +812,11 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
         const now = JSON.stringify(entries)
         if (heldAs?.client === client && heldAs.entries === now) return
         holding = true
+        heldWhileAsking = new Set()
         const as = client
         const settled = (ok: boolean) => {
           holding = false
+          heldWhileAsking = null
           if (!ok) stuckAs = as
           tellHeld()
         }
@@ -822,15 +831,20 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
             const answer = HOLD_ANSWER.parse(await res.json())
             // 答えの前につなぎ直した: 新しいつながりで名乗り直す
             if (as !== client) return settled(true)
-            heldPages = new Set(answer.pages.map(p => p.id))
+            heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
             for (const p of answer.pages) {
               if (replaces(confirmed.pages.get(p.id), p.page, p.version))
                 confirmed.pages.set(p.id, { row: p.page, version: p.version })
               changed(p.id)
             }
-            for (const [id, have] of confirmed.pages)
-              if (!heldPages.has(id) && !namesPageMetaRow(have.row))
-                confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
+            // 答えを待つ間に窓が持つ物を変えた（URL の場所を当てはめたなど）なら、中身はページメタに戻さず、次の名乗りの答えで戻す
+            // （戻すと、次の答えまで開いたステージが消える。戻さない間に常駐がページメタだけを知らせたページは、知らせで戻る）
+            const current = JSON.stringify(next.heldEntries()) === now
+            for (const [id, have] of confirmed.pages) {
+              if (heldPages.has(id) || namesPageMetaRow(have.row)) continue
+              if (current) confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
+              else heldPages.add(id)
+            }
             heldAs = { client: as, entries: now }
             show()
             settled(true)

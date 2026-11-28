@@ -28,7 +28,7 @@ import {
 import type { BackyardEntries } from "./def/permission"
 import { clashedSystemFolder, IN_BACKYARD, type Naming, TITLE_TAKEN, titleClashes } from "./entries"
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./folders"
-import { libraryOf, withBinderEntry } from "./folders-books"
+import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
 import { idsIn, skipping } from "./ids"
 import {
@@ -319,8 +319,10 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   if (kept) return { ok: false, reason: "denied", ...kept }
   const before = libraryOf(was)
   const after = libraryOf(next)
-  // ブックのフォルダは、どれもブックに組める（並びのエントリの中身が、書庫に在る）
-  if (!Object.values(next.folders).every(f => f.folderRole !== "book" || f.id in after)) return refused
+  // ブックのフォルダは、どれもブックに組める（並びのエントリの中身が、書庫に在る。窓が中身を持たないブックも、ページメタで確かめる。
+  // 中身を持たないブックは before にも after にも入らないので、下の確かめは、窓では中身を持つブックだけを見る。ブックの外のバインダに行うアクションは、ほかのブックを変えない）
+  if (!Object.values(next.folders).every(f => f.folderRole !== "book" || bookMetaOf(next, f.id) !== undefined))
+    return refused
   // 変わった書庫ホーム・ゴミ箱・フォルダの行は、形に合う
   const shaped = Object.values(next.folders).every(
     f => !isOpenRole(f.folderRole) || was.folders[f.id] === f || homeOrFolderHolds(f),

@@ -38,7 +38,7 @@ function NewPageForm({ to, type, onDone }: { to: NewPage; type: string; onDone: 
       ready={title.trim() !== ""}
       onSubmit={() => {
         const named = newBinder ? { title: titles.page } : { title }
-        if (to.add({ type, ...named, ...paper.patch, ...into })) onDone()
+        to.add({ type, ...named, ...paper.patch, ...into }, onDone)
       }}
     >
       <Field label={t(newBinder ? "Name" : "Page name")}>

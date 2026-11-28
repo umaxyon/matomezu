@@ -8,6 +8,7 @@ import type { DialogProps } from "../../../ui/plugin"
 import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { whenAnswered } from "../utils/performed"
 import { titleTaken } from "../utils/refusal"
 import type { BOOK_CREATE } from "./book-create"
 import { useCreateBook } from "./useCreateBook"
@@ -21,7 +22,7 @@ export function NewBookDialog({ onClose }: DialogProps) {
   )
 }
 
-// 名前を決めて作る入力Form。create が作って開く（結果を返す。作る所が無ければ null）
+// 名前を決めて作る入力Form。create が作って開く（答えを返す。作る所が無ければ null）
 export function NewBookForm({
   onDone,
   create: createAndOpen,
@@ -38,8 +39,9 @@ export function NewBookForm({
       ready={title.trim() !== ""}
       onSubmit={() => {
         const done = createAndOpen({ title })
-        if (done?.ok) onDone()
-        else setTaken(done !== null && titleTaken(done))
+        if (done === null) return setTaken(false)
+        // 常駐へ送ったなら、常駐の答えで閉じるか断りを出す
+        whenAnswered(done, settled => (settled.ok ? onDone() : setTaken(titleTaken(settled))))
       }}
     >
       <Field label={t("Book name")}>

@@ -60,6 +60,8 @@ export interface MatomezuState {
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
+  // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf。頼んだ数だけ並ぶ。heldEntries に入り、済んだら外す）
+  askedContents: readonly string[]
   lastWindow: boolean // この窓が、最後にフォーカスされた窓か（ホストクライアントが、常駐のレコードの知らせに添えられた値で入れる）
   // ステージエントリの id → 画面の履歴（この画面で利用者が行ったアクションだけ。読み直すと消える）。画面の履歴の段がいくつかのステージエントリを変えたら、その全部に同じ画面の履歴の段が入る
   history: Readonly<Record<string, History>>
@@ -463,6 +465,7 @@ export function initialState(
     hostStatus: null,
     hostPeers: null,
     pendingMessages: [],
+    askedContents: [],
     lastWindow: false,
     history: {},
     pluginValues: NO_PLUGIN_STATES,
