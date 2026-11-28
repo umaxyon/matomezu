@@ -191,7 +191,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		}
 		h.deliver(e)
 	}
-	h.carryLater(toHosts) // ほかのホストへは、ホストごとの行列で、答えを待たずに運ぶ（peer_payload.go）
+	h.carryLaterHeld(toHosts) // ほかのホストへは、ホストごとの行列で、答えを待たずに運ぶ（peer_payload.go）
 	for _, e := range hostEnvelopes {
 		h.deliverHost(e)
 	}

@@ -363,7 +363,7 @@ type delivery struct {
 	fromUser bool   // 送り手が画面の利用者か（AI ラリーに数えず、送り先の AI ラリーの数を 0 に戻す）
 	// unrallied は、レシーバーの run が、行った AI 自身に返した物か（AI とレシーバーの往復は、AI ラリーに数えない）
 	unrallied bool
-	// reply は、返事を受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへは運ばない。receiver.go）
+	// reply は、返事を受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへは返事を待つかだけを運ぶ。receiver.go）
 	reply  *engine.ReceiverDestination
 	plugin string // その 1 通を返したアクションのプラグイン（返事を受けるレシーバーの Received.plugin）
 	limit  int    // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）

@@ -194,6 +194,9 @@ func (h *Hub) peerMessage(w http.ResponseWriter, r *http.Request) {
 // fitsBody は、封筒の中身が形に合うか: レシーバー宛てはレシーバーと送ったプラグインがあり、本文もワークルームも無く、段数と数が上限まで（peer_payload.go）。
 // ほかは送り先のワークルームがあり、AI 間メッセージは本文があり、キャンセルの知らせの本文は、取り消した本文の頭（gistMax 字と … まで。pending_message.go）
 func fitsBody(env Envelope) bool {
+	if env.InReplyTo != "" {
+		return len(env.InReplyTo) <= envelopeIDMax && env.Receiver == nil && env.Sender != "user" && env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.Plugin == "" && env.Hops == 0 && env.Spent == 0
+	}
 	if env.Receiver != nil {
 		return env.Receiver.Receiver != "" && len(env.Receiver.Receiver) <= envelopeIDMax && len(env.Receiver.On) <= envelopeIDMax && env.Plugin != "" && len(env.Plugin) <= envelopeIDMax &&
 			env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.InReplyTo == "" &&
@@ -232,6 +235,9 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	}
 	if env.Receiver != nil {
 		return h.receiveFromHost(e, env)
+	}
+	if env.InReplyTo != "" {
+		return h.receiveReply(env)
 	}
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
 	records, err := h.records()
@@ -285,6 +291,12 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 // 捨て（返事の送り先をもう引けない）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。通り道に貸している行も同じにする
 // （渡せなければ行列に戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
+	// ペアリングを解いたホストとの間の、返事を待つ 1 通も忘れる（receiver.go）
+	for id, w := range h.replies {
+		if w.peer != "" && !known[w.peer] {
+			h.forgetReplyHeld(id)
+		}
+	}
 	for id, q := range h.wakeQueue {
 		kept := q[:0]
 		for _, it := range q {

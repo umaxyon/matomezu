@@ -119,13 +119,16 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	if m.To.Receiver != "" {
 		env.Receiver = &engine.ReceiverDestination{Receiver: m.To.Receiver, On: m.To.On}
 		env.Args = m.Args
-	} else if sender.Kind == "ai" {
-		env.Rally = h.rallyCountSent(from, m.To.HostID, m.To.Workroom)
+	} else {
+		env.Reply = m.ReplyReceiver != nil
+		if sender.Kind == "ai" {
+			env.Rally = h.rallyCountSent(from, m.To.HostID, m.To.Workroom)
+		}
 	}
 	if len(mustJSON(env)) > envelopeBodyMax {
 		return delivery{}, &Performed{OK: false, Reason: "refused", Detail: "the payload to host " + label + " is too large to send"}
 	}
-	return delivery{envelope: env, from: from, toHost: m.To.HostID, host: label, failed: failed, plugin: m.Plugin}, nil
+	return delivery{envelope: env, from: from, toHost: m.To.HostID, host: label, failed: failed, plugin: m.Plugin, reply: m.ReplyReceiver}, nil
 }
 
 // receiveFromHost は、ほかのホストから届いたレシーバー宛ての封筒 env を、そのペアリングしたホストを行う者にして行い、最初のレシーバーの答えを返す
@@ -152,10 +155,16 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	return MessageSent{OK: true}
 }
 
-// carryLater は、ほかのホストへ運ぶ 1 通 ds を、ホストごとの行列に入れる（行列が一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）
-func (h *Hub) carryLater(ds []delivery) {
+// carryLaterHeld は、ほかのホストへ運ぶ 1 通 ds を、ホストごとの行列に入れる（行列が一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）。
+// 返事を受けるレシーバーを書いた物は、運ぶ前に、そのホストから返事を待つ物として覚える（運べなければ忘れる。h.mu を持って呼ぶ）
+func (h *Hub) carryLaterHeld(ds []delivery) {
 	if len(ds) == 0 {
 		return
+	}
+	for _, d := range ds {
+		if d.reply != nil {
+			h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, plugin: d.plugin, peer: d.toHost})
+		}
 	}
 	q := &h.hostQueues
 	q.mu.Lock()
@@ -222,8 +231,15 @@ func (h *Hub) carryOne(d delivery) {
 	}
 }
 
-// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、その届かなかった結果の先を行う。書いていなければ常駐のログに残す（h.mu を持たずに呼ぶ）
+// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残す（h.mu を持たずに呼ぶ）
 func (h *Hub) notCarried(d delivery, why Performed) {
+	if d.reply != nil {
+		h.mu.Lock()
+		if w, ok := h.replies[d.envelope.ID]; ok && w.peer == d.toHost {
+			h.forgetReplyHeld(d.envelope.ID)
+		}
+		h.mu.Unlock()
+	}
 	if d.failed == nil {
 		fmt.Fprintln(os.Stderr, stamp(), "the payload", d.envelope.ID, "to host", d.host, "was not delivered:", why.Reason, why.Detail)
 		return
@@ -232,4 +248,72 @@ func (h *Hub) notCarried(d delivery, why Performed) {
 	r.failed = &why
 	_, more := h.receiveOne(r)
 	h.receiveAll(more)
+}
+
+// replyToHost は、ほかのホスト hostID のアクションが返事を待つ 1 通 req.ReplyTo へ、ワークルーム room の AI が返事（引数 req.Args）を封筒で送り返し、
+// そのホストで返事を受けたレシーバーの答えを返す（h.mu を持たずに呼ぶ）
+func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
+	e := h.entrance.Load()
+	if e == nil {
+		return MessageSent{Reason: "host-closed", Detail: "this host does not connect to other hosts now (the user's setting is off); the reply was not sent"}
+	}
+	_, label, ok := e.peers.pairedRecord(hostID)
+	if !ok {
+		return MessageSent{Reason: "unknown-host", Detail: "the host that waits for the reply is not paired with this host any more; the reply was not sent"}
+	}
+	c, base, ok := h.peerTarget(e, hostID)
+	if !ok {
+		return MessageSent{Reason: "unreachable", Detail: "where host " + label + " listens is not known yet; the reply was not sent"}
+	}
+	env := Envelope{
+		ID:        newEnvelopeID(),
+		From:      Address{Host: e.config.Identity.HostID, Workroom: room},
+		To:        Address{Host: hostID},
+		SentAt:    storage.Stamp(time.Now()),
+		Sender:    "ai",
+		Args:      req.Args,
+		InReplyTo: req.ReplyTo,
+	}
+	if len(mustJSON(env)) > envelopeBodyMax {
+		return MessageSent{Reason: "refused", Detail: "the reply is too large to send to host " + label}
+	}
+	return h.carryEnvelope(e, c, hostID, label, base, env)
+}
+
+// receiveReply は、ほかのホストの AI が、こちらのアクションが返事を待つ 1 通へ送り返した返事の封筒 env を、返事を受けるレシーバーで行い、その答えを返す。
+// こちらがそのホストから返事を待つ 1 通にだけ受ける（そのホストの receiverPayloads に関わらない）。レシーバーが断ったら、もう一度返せるように覚えを戻す。
+// 同じ封筒が二度届いたら、前の答えを返す（h.mu を持たずに呼ぶ）
+func (h *Hub) receiveReply(env Envelope) MessageSent {
+	host := env.From.Host
+	r := pendingReceive{envelope: env.ID, args: env.Args, pairedHost: host, inReplyTo: env.InReplyTo,
+		from: engine.PayloadSender{Kind: "ai", Workroom: env.From.Workroom, HostID: host}}
+	h.mu.Lock()
+	if done, ok := h.performed[receiveKey("envelope", r)]; ok {
+		h.mu.Unlock()
+		return replySent(done)
+	}
+	w, ok := h.replies[env.InReplyTo]
+	if !ok || w.peer != host || w.recipient != "" {
+		h.mu.Unlock()
+		return MessageSent{Reason: "no-reply-wait", Detail: "no message from this host waits for a reply with that replyTo (a message takes one reply)"}
+	}
+	h.forgetReplyHeld(env.InReplyTo)
+	h.mu.Unlock()
+	r.to, r.plugin = w.to, w.plugin
+	done, more := h.receiveOne(r)
+	go h.receiveAll(more)
+	if !done.OK {
+		h.mu.Lock()
+		h.keepReplyHeld(env.InReplyTo, w)
+		h.mu.Unlock()
+	}
+	return replySent(done)
+}
+
+// replySent は、返事を受けたレシーバーの答え done を、返事を送った AI への答えにする
+func replySent(done Performed) MessageSent {
+	if !done.OK {
+		return MessageSent{Reason: done.Reason, Detail: done.Detail}
+	}
+	return MessageSent{OK: true, Result: done.Result}
 }
