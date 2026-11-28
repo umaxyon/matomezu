@@ -1,9 +1,9 @@
 // 書庫の右クリックのメニューから呼ぶ、画像のプラグインのコマンド（スクリーンから呼ぶコマンド）。受け取る物は、書庫のメニューと同じ形（右クリックした物 entry か、何も無い所のメニューのフォルダ folder）。
 // 画像を取り込む: 画像のフォルダかその下のフォルダで、取り込むダイアログ（ファイルを選ぶ窓）を開く。画像のフォルダの外では出さない
 // スクラップを作る: 右クリックした画像のページの、画像全体を倍率 1 で見るスクラップをスクラップトレイに入れる（base の scrap-cut）。画像のフォルダの外のページには出さない
-import { NO_PAGE, type ScreenCommandContext } from "../../../plugin-api"
-import { refusalMessage, type Scrap, wholeScrapOf } from "../../base"
-import { IMAGE, IMPORT_IMAGES_DIALOG, inImages } from "./image"
+import { foldersOver, NO_PAGE, type ScreenCommandContext } from "../../../plugin-api"
+import { refusalMessage, wholeScrapOf } from "../../base"
+import { IMAGE, IMPORT_IMAGES_DIALOG, inImages, underImages } from "./image"
 import { kit } from "./kit"
 
 type Named = ({ entry: string } | { folder: string }) & object
@@ -34,12 +34,11 @@ export const IMPORT_IMAGES = kit.defineScreenCommand({
   accepts: (ctx, named) => intoOf(ctx, named) !== "",
 })
 
-// 右クリックした物から作るスクラップ（開ける画像のページでなければ null。画像のページは画像のフォルダとその下にだけ在る: in-images）
-function scrapOfEntry(ctx: ScreenCommandContext, named: Named | undefined): Scrap | null {
+// 右クリックした物が画像のページなら、その id（でなければ null）。画像のフォルダとその下には、画像のページとフォルダだけが在る（in-images）ので、
+// 窓が中身を持たないページも、表の置き場所で見分ける
+function imagePageOf(ctx: ScreenCommandContext, named: Named | undefined): string | null {
   const id = named && "entry" in named ? named.entry : undefined
-  if (id === undefined) return null
-  const page = ctx.pageOf(id)
-  return page === NO_PAGE || page.type !== IMAGE.id ? null : wholeScrapOf(ctx.catalog, id, page)
+  return id !== undefined && !(id in ctx.folders) && underImages(foldersOver(ctx.folders, id)) ? id : null
 }
 
 export const SCRAP_MAKE = kit.defineScreenCommand({
@@ -47,15 +46,20 @@ export const SCRAP_MAKE = kit.defineScreenCommand({
   title: "Make a scrap",
   performs: [SCRAP_CUT],
   run: (ctx, a, named: Named | undefined) => {
-    const scrap = scrapOfEntry(ctx, named)
-    if (!scrap) return
-    const done = a.perform(SCRAP_CUT, scrap)
-    a.showToast(
-      done.ok
-        ? { kind: "success", message: kit.message("Put in the scrap tray") }
-        : { kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("Make a scrap")) },
-    )
+    const id = imagePageOf(ctx, named)
+    if (id === null) return
+    // スクラップの範囲は画像の大きさ（ページの中身）で決めるので、開いていないページの中身を取ってから作る
+    a.withContentsOf([id], pageOf => {
+      const page = pageOf(id)
+      if (page === NO_PAGE || page.type !== IMAGE.id) return
+      const done = a.perform(SCRAP_CUT, wholeScrapOf(ctx.catalog, id, page))
+      a.showToast(
+        done.ok
+          ? { kind: "success", message: kit.message("Put in the scrap tray") }
+          : { kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("Make a scrap")) },
+      )
+    })
   },
   when: () => true,
-  accepts: (ctx, named) => scrapOfEntry(ctx, named) !== null,
+  accepts: (ctx, named) => imagePageOf(ctx, named) !== null,
 })

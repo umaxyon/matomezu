@@ -6,9 +6,10 @@
 import { useMemo } from "react"
 import { lineupOf, ownTitlesOf, pagesIn } from "../../../core/book"
 import { freeTitle, titlesIn } from "../../../core/entries"
-import { outsideBinderIn } from "../../../core/folders-tree"
+import { bookMetaOf } from "../../../core/folders-books"
+import { outsideBinderMetaIn } from "../../../core/folders-tree"
 import type { ArgsOf } from "../../../core/perform"
-import type { StageLineup } from "../../../core/schema/book"
+import type { BookMeta, StageLineup } from "../../../core/schema/book"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-context"
@@ -25,11 +26,11 @@ import { useAddPage } from "./useAddPage"
 export const NO_LINEUP = "none"
 
 export interface NewPage {
-  lineup: StageLineup | typeof NO_LINEUP // 紙の規定と選択肢を出す並び（ブックか、ブックの外のバインダ 1 つの並び。書庫ホームとフォルダは空の並び）。作る先が無ければ NO_LINEUP
+  lineup: Pick<BookMeta, "id" | "lineup"> | typeof NO_LINEUP // 紙の規定と選択肢を出す並び（ブックか、ブックの外のバインダ 1 つの並び。書庫ホームとフォルダは空の並び）。作る先が無ければ NO_LINEUP
   place: PaperPlace // 並びの中の入れる所（今あるバインダ・新しいバインダ・並び）
   // 初めに入れておく名前（作る先の名前と重ならない）: page はページ、binder は新しく作るバインダ
   titles: { page: string; binder: string }
-  add(args: ArgsOf<typeof PAGE_ADD.id>): boolean // 作れたか
+  add(args: ArgsOf<typeof PAGE_ADD.id>, then: () => void): void // 作れたら then を呼ぶ（常駐へ送ったなら、常駐の答えで）
 }
 
 export function useNewPage(args: NewPageDialogArgs): NewPage {
@@ -38,8 +39,9 @@ export function useNewPage(args: NewPageDialogArgs): NewPage {
   const { folder } = args
   const shownBook = useBook()
   const staged = shownBook === NO_BOOK ? null : shownBook
-  const book = useMatomezuState(s => (folder === undefined ? null : (s.books[folder] ?? null)))
-  const binder = useMatomezuState(s => (folder === undefined ? null : (outsideBinderIn(s, folder) ?? null)))
+  // 書庫のフォルダに作るときは、窓が中身を持たない物にも作れるよう、ブックメタとバインダのメタで紙を選ぶ（紙と向きはページメタに在る）
+  const book = useMatomezuState(s => (folder === undefined ? null : (bookMetaOf(s, folder) ?? null)))
+  const binder = useMatomezuState(s => (folder === undefined ? null : (outsideBinderMetaIn(s, folder) ?? null)))
   const held = useMatomezuState(s => (folder === undefined ? null : (s.folders[folder] ?? null)))
   const read = useReadState()
   const naming = useReadNaming()
@@ -66,6 +68,9 @@ export function useNewPage(args: NewPageDialogArgs): NewPage {
       page: nextPageTitle(lineup ?? none, t, place === "new-binder" ? [] : (inBinder ?? taken())),
       binder: freeTitle(type ? t(type.title) : "", taken()),
     },
-    add: page => (folder === undefined ? addToStage(page) : create(folder, page)),
+    add: (page, then) => {
+      if (folder !== undefined) return create(folder, page, made => made && then())
+      if (addToStage(page)) then()
+    },
   }
 }

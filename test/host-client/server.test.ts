@@ -505,6 +505,41 @@ test("名乗りの答えを待つ間に開く物が変わったら、答えの�
   expect(heldOf(store, "p1")).toBe(true)
 })
 
+test("名乗りの答えを待つ間に持つ物を増やしたら、その答えでは中身をページメタに戻さず、次の答えで戻す（開いたステージが消えない）", async () => {
+  const lost: boolean[] = []
+  const { store, holds } = await holdingWindow(c => {
+    // 最初の答え（b1 だけ）が届く前に、b2 を開いて持つ物を増やす（URL の場所を当てはめたときと同じ）
+    expect(c.store.actions.showBook("b2")).toBe(true)
+    c.store.state.subscribe(() => lost.push(!heldOf(c.store, "q1")))
+  })
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1", "b2"]])
+  expect(lost.includes(true)).toBe(false)
+  // 次の名乗りで b2 を手放せば、その答えで戻す
+  const b2Screen = store.state
+    .getState()
+    .window.screens.find(sc =>
+      (sc.stages?.stages ?? []).some(st => st.opened !== NOTHING_OPENED && st.opened.outermost.id === "b2"),
+    )
+  store.actions.closeScreen(b2Screen!.id)
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1"]])
+  expect(heldOf(store, "q1")).toBe(false)
+})
+
+test("名乗りの答えより先に、常駐が中身ごと知らせたページは、答えに無くてもページメタに戻さない（知らせと答えは別の道で届く）", async () => {
+  const { store, emit, answer, fail } = await holdingWindow()
+  // 次の名乗りの答えを常駐が決めた後に q1 が変わって中身ごと知らされ、その知らせが答えより先に届く
+  answer.hold = () => {
+    emit("changed", { pages: [{ id: "q1", page: drawingPage("q1"), version: 5 }], folders: [], books: ["b2"] })
+    return { status: 200, pages: holdRows.pages.filter(p => p.id === "p1") }
+  }
+  fail()
+  emit("hello", { client: "c2" })
+  await flush()
+  expect(heldOf(store, "q1")).toBe(true)
+})
+
 test("中身を持たないブックも開け、開くと常駐に名乗り、答えで中身を持つ", async () => {
   const { store, holds } = await holdingWindow()
   expect(heldOf(store, "q1")).toBe(false)
@@ -562,6 +597,26 @@ test("アセットを指すページは、常駐に中身ごと引いてもら�
   expect(heldOf(c.store, "i1")).toBe(true)
   s.answer.assetPages = () => ({ status: 500, pages: [] })
   expect(await c.store.assetPages(asset)).toEqual(["i1"])
+})
+
+test("開いていない物の中身を一時に頼むと、名乗りに足して中身を取り、届いたら行って手放す。持っていれば今すぐ行う", async () => {
+  const { store, holds } = await holdingWindow()
+  expect(heldOf(store, "q1")).toBe(false)
+  const read: string[] = []
+  store.actions.withContentsOf(["b2"], pageOf => {
+    const page = pageOf("q1")
+    read.push(page === "none" ? "none" : page.id)
+  })
+  expect(read).toEqual([])
+  await flush()
+  expect(read).toEqual(["q1"])
+  expect(holds()).toContainEqual(["c1", ["b1", "b2"]])
+  // 行ったら手放す（次の名乗りの答えで、ページメタに戻る）
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1"]])
+  expect(heldOf(store, "q1")).toBe(false)
+  store.actions.withContentsOf(["b1"], () => read.push("b1"))
+  expect(read).toEqual(["q1", "b1"])
 })
 
 test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {

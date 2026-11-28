@@ -95,6 +95,32 @@ test("中身を持っていないページがどこかにあれば、書庫が�
   expect(run(start(), "entry-trash", { entry: "o1" }).ok).toBe(true)
 })
 
+test("ブックの外のバインダが宛先のアクションは、ほかのブックの中身を持っていなくても、画面で行える（中身を持たないブックはページメタで組めるかを見る）", () => {
+  const library = libraryWith(
+    [testBook("B", "B", [drawingPage("b1")])],
+    [
+      testBinder(
+        "x1",
+        "説明",
+        SLIDE,
+        testPage(SLIDE, "s1", { title: "1" }) as AnyPage,
+        testPage(SLIDE, "s2", { title: "2" }) as AnyPage,
+      ),
+    ],
+  )
+  const world = (...unheld: string[]): World => {
+    const pages = { ...library.pages }
+    for (const id of unheld) pages[id] = pageMetaRowOf(pages[id]!)
+    return { ...library, pages, settings: {}, annotations: {}, records: {}, counters: {} }
+  }
+  const moved = (w: World) => run(w, "page-move", { page: "s2", index: 0 }, { book: "x1" })
+  const held = moved(world())
+  expect(held.ok).toBe(true)
+  expect(moved(world("b1"))).toEqual(held)
+  // バインダの中のページの中身を持っていなければ、needs-rows
+  expect(moved(world("s1"))).toMatchObject({ ok: false, reason: "needs-rows" })
+})
+
 test("中身を持っていないページは在る物として読む: ほかのブックから指せて、参照エントリは外れない", () => {
   const world = start("a1")
   const done = run(world, "reference-add", { of: { kind: "page", id: "a1" } }, { book: "B" })
