@@ -505,6 +505,7 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
               act,
               actions: e.actions ?? [],
               ...(e.library ? { library: e.library } : {}),
+              pages: e.pages.map(p => p.id),
             }
           : undefined,
       )

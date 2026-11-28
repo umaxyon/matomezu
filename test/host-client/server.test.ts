@@ -204,11 +204,11 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
 const flush = () => Bun.sleep(1)
 
 // 常駐から読んで作った store。最初の知らせ hello を先に送る
-async function connected(server = fakeServer()) {
+async function connected(server = fakeServer(), options: Parameters<typeof newStore>[0] = {}) {
   const loading = server.host.load()
   server.emit("hello", { client: "c1" })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk) })
+  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk), ...options })
   const stop = server.host.connect(store)
   return { ...server, store, stop }
 }
@@ -463,10 +463,13 @@ const p1Held = (store: ReturnType<typeof newStore>) => isHeld(store.state.getSta
 
 // 中身を持つ物を名乗る窓の試し: ブック b1（ページ p1）と b2（ページ q1）を読み、b1 を開く。常駐は名乗られた物の中のページだけを返す
 // （ready の前に、最初の名乗りの答えを待たずにしておく事）
-async function holdingWindow(ready: (c: Awaited<ReturnType<typeof connected>>) => void = () => {}) {
+async function holdingWindow(
+  ready: (c: Awaited<ReturnType<typeof connected>>) => void = () => {},
+  options: Parameters<typeof newStore>[0] = {},
+) {
   const s = fakeServer({ ...holdRows, settings: null }, { hold: true })
   s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
-  const c = await connected(s)
+  const c = await connected(s, options)
   ready(c)
   await flush()
   return c
@@ -526,6 +529,27 @@ test("読み直した世界でも、中身を持たないページはページ�
   expect(heldOf(s.store, "q1")).toBe(false)
   s.emit("changed", { pages: [{ id: "q1", page: recordsOf(b2Rows).pages[0], version: 2 }], folders: [], books: ["b2"] })
   expect(heldOf(s.store, "q1")).toBe(true)
+})
+
+test("中身を持たないブックへの AI の変更は、画面の履歴に入れず、そのブックを開いて見えたら、見えたとだけ知らせる", async () => {
+  const outcomes: unknown[] = []
+  const s = await holdingWindow(undefined, { aiEditTicket: t => outcomes.push(t) })
+  const q1 = recordsOf(b2Rows).pages[0]!
+  s.emit("changed", {
+    pages: [{ id: "q1", page: pageMetaRowOf({ ...q1, title: "AI" }), version: 2 }],
+    folders: [],
+    books: ["b2"],
+    by: "ai",
+    act: "a1",
+    actions: ["@matomezu/paper:item-place"],
+    client: "other",
+  })
+  expect(outcomes).toEqual([])
+  // 中身が届いてから開く
+  s.emit("changed", { pages: [{ id: "q1", page: { ...q1, title: "AI" }, version: 2 }], folders: [], books: ["b2"] })
+  expect(s.store.actions.showBook("b2")).toBe(true)
+  expect(outcomes).toEqual([{ act: "a1", places: ["q1"], outcome: "seen" }])
+  expect(s.store.state.getState().history.b2?.undo ?? []).toEqual([])
 })
 
 test("名乗らない窓は、常駐に名乗らない", async () => {

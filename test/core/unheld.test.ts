@@ -112,7 +112,7 @@ test("開いているブックの中身をまだ持っていなくても、ス�
   const ws = newWorkspace(CORE_CATALOG, libraryOf(world).B!)
   const unheld = start("b1")
   expect(followLibrary(CORE_CATALOG, ws, { ...unheld, books: libraryOf(unheld) })).toBe(ws)
-  const trashed = run(world, "entry-trash", { entry: "B" }, {})
+  const trashed = run(world, "entry-trash", { entry: "B" })
   if (!trashed.ok) throw new Error(JSON.stringify(trashed))
   const was = withChanges(world, trashed.changes!)
   const now = { ...was, pages: { ...was.pages, b1: pageMetaRowOf(was.pages.b1!) } }

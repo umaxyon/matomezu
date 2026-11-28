@@ -242,6 +242,7 @@ export interface ForeignChange {
   act: string
   actions: readonly string[]
   library?: ForeignLibraryRows
+  pages?: readonly string[] // 知らせが変えた・消したページの id（中身を持たないページは、行の前と後で変わりが見えないので、これで知る）
 }
 // ページ・フォルダ 1 つの、前と後（常駐が知らせた値。無い側は none）
 export type RowSides = { before?: unknown; after?: unknown }
