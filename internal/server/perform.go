@@ -183,9 +183,15 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
 	h.dropGonePendingHeld()                    // 受け手が退室した承認待ちは、知らせずに消す（pending_message.go）
 	h.dropGoneRepliesHeld()                    // 受けた参加者が退室した、返事を待つ 1 通も消す（receiver.go）
+	var toHosts []delivery
 	for _, e := range envelopes {
+		if e.toHost != "" {
+			toHosts = append(toHosts, e)
+			continue
+		}
 		h.deliver(e)
 	}
+	h.carryLater(toHosts) // ほかのホストへは、ホストごとの行列で、答えを待たずに運ぶ（peer_payload.go）
 	for _, e := range hostEnvelopes {
 		h.deliverHost(e)
 	}
