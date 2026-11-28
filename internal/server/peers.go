@@ -224,7 +224,7 @@ func (h *Hub) listenWSLProxy(e *hostEntrance) {
 		return
 	}
 	switch {
-	case e.srv != nil && (!link.Listening() || e.wslServed != e.srv):
+	case e.srv != nil && (!link.ListenAsked() || e.wslServed != e.srv):
 		ln, err := link.Listen(e.status.Port, h.advert(e))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "hosts: could not ask the WSL proxy to listen:", err)
@@ -233,7 +233,7 @@ func (h *Hub) listenWSLProxy(e *hostEntrance) {
 		srv := e.srv
 		e.wslServed = srv
 		go func() { _ = srv.ServeTLS(ln, "", "") }() // 受け口を閉じたら戻る（入口の止まりとは扱わない）
-	case e.srv == nil && link.Listening():
+	case e.srv == nil && link.ListenAsked():
 		link.Unlisten()
 		e.wslServed = nil
 	}

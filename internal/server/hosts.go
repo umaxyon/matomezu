@@ -59,7 +59,7 @@ type HostStatus struct {
 	Addrs      []string   `json:"addrs,omitempty"` // 待ち受けアドレスの番地（開いているときだけ）
 	WSL        bool       `json:"wsl,omitempty"`
 	Failed     HostFailed `json:"failed,omitempty"` // 開けなかった理由（開こうとして開けなかったときだけ）
-	// WSLProxy は WSLプロキシの様子、WSLProxyAddrs は WSLプロキシの待ち受けアドレスの番地（立てる WSL で、入口が開いているときだけ）
+	// WSLProxy は WSLプロキシの様子（立てる WSL で、つなぐが入のあいだ）、WSLProxyAddrs は WSLプロキシの待ち受けアドレスの番地（running のときだけ）
 	WSLProxy      peer.WSLProxyState `json:"wslProxy,omitempty"`
 	WSLProxyAddrs []string           `json:"wslProxyAddrs,omitempty"`
 	// Firewall は、ファイアウォールの規則の様子（規則を読み書きでき、つなぐが入のときだけ）
@@ -82,7 +82,7 @@ type hostEntrance struct {
 	user        string         // mDNS で知らせている利用者名
 	wslRestarts int            // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
 	wslRunning  time.Time      // WSLプロキシと最後に版を確かめ合った時刻
-	wslNoProxy  bool           // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。分かるまでと、立て直しの間は偽
+	wslNoProxy  bool           // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
 	wslServed   *http.Server   // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
 	fwMu        sync.Mutex     // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
 	fwFailed    bool           // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
@@ -568,10 +568,14 @@ func (h *Hub) stoppedHostEntrance(e *hostEntrance, srv *http.Server) {
 	was := e.status
 	e.closeSrv(h)
 	e.status.Open, e.status.Addrs, e.status.Failed = false, nil, HostListen
+	h.listenWSLProxy(e) // 開き直さずに、WSLプロキシに待つのをやめるよう頼む（開け閉めのループを kick すると開き直す）
 	now := e.status
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
 	h.followReverse(e)
+	if was.WSLProxy == peer.WSLProxyRunning && now.WSLProxy != peer.WSLProxyRunning {
+		h.tellPeers()
+	}
 }
 
 func sameHostStatus(a, b HostStatus) bool {

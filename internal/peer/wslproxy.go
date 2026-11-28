@@ -493,7 +493,8 @@ type WSLProxyOptions struct {
 	Loopback bool
 	OnChange func(s Sighting, gone bool) // WSLプロキシが見つけたホストの知らせ（Beacon の onChange と同じ）
 	// OnState は、WSLプロキシの答えで様子が変わったとき（addrs は Windows の待ち受けアドレスの番地。running のときだけ）。
-	// Listen・Unlisten が自分で替えた様子は知らせない（呼んだ側が State を読む）
+	// Listen・Unlisten が自分で替えた様子は知らせない（呼んだ側が State を読む）。読みの goroutine から呼ぶので、OnState が待つ鍵を持ったまま、
+	// WSLプロキシの答えを待つ物（Firewall）を呼ばない（答えを読む goroutine が OnState で止まっていて、詰まる）
 	OnState func(st WSLProxyState, addrs []string)
 }
 
@@ -528,8 +529,8 @@ func (l *WSLProxyLink) Addrs() []string {
 	return l.addrs
 }
 
-// Listening は、待ち始める頼みを送ったあとか（やめる頼みを送るまで。待てなかったときも）
-func (l *WSLProxyLink) Listening() bool {
+// ListenAsked は、待ち始める頼みを送ったあとか（やめる頼みを送るまで。待てなかったときも）
+func (l *WSLProxyLink) ListenAsked() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.ln != nil
