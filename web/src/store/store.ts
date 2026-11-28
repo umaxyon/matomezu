@@ -20,6 +20,7 @@ import { settledOn, withChanges } from "../core/folders-changes"
 import { outsideBinderIn, outsidePageIn } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
 import { deepFreeze } from "../core/freeze"
+import { heldEntriesIn } from "../core/held"
 import {
   changesByCause,
   HISTORY_LIMIT,
@@ -294,6 +295,15 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       checkSeen()
   })
   const { getState, setState } = store
+  // 窓が中身を持つステージエントリ（core/held.ts）。窓と表と機能台帳が替わったときだけ決め直す
+  let heldWas: { key: readonly unknown[]; entries: readonly string[] } | undefined
+  const heldEntries = (): readonly string[] => {
+    const now = getState()
+    const key = [catalog, now.window, now.pages, now.folders, now.books]
+    if (!heldWas || key.some((k, i) => k !== heldWas?.key[i]))
+      heldWas = { key, entries: heldEntriesIn(catalog, now, now.window) }
+    return heldWas.entries
+  }
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
@@ -1358,6 +1368,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       checkSeen()
     },
     checkSeen,
+    heldEntries,
     clipboardEvent,
     search: query => options.search?.(query) ?? Promise.resolve(NO_WIDE_SEARCH_HITS),
     copyText: async text => {

@@ -7,7 +7,8 @@
 import type { ItemId, ToolId } from "./catalog"
 import type { CoreCatalog } from "./core-catalog"
 import { fail } from "./errors"
-import { NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
+import { unheldIn } from "./folders-books"
+import { inTrash, NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
 import type { LibraryAndBooks } from "./library"
 import type { ItemPage } from "./placed"
 import type { BinderEntry, Book } from "./schema/book"
@@ -229,6 +230,7 @@ export const NO_STAGES_LEFT = "no-stages-left"
 
 // 書庫が変わったとき（now は今の、ブックの一覧とページとフォルダの表。before は変わる前のそれら）: 開いていた物が無くなったステージは閉じ（1 つも残らなければ NO_STAGES_LEFT）、
 // 残った物には合わせる。無くなったとするのは、ブックが一覧に無い・ブックの外のページやバインダが開ける物でなくなった（core/folders-tree.ts の outsidePageIn・outsideBinderIn）とき。
+// 中身をまだ持っていないページがあるだけの物（ゴミ箱の外）は、無くなったとせず、中身が届くまでそのままにする。
 // ただし、開いているページが一覧のブックの中か、ブックの外のバインダの中へ移されたなら、閉じずに、移った先のページとして開いた形にする。
 // 参照エントリを開いているステージは、指す先が変わったことにも合わせる（stage.ts の followReference）
 export function followLibrary(
@@ -248,6 +250,7 @@ export function followLibrary(
   const held = (s: Stage): Book | ItemPage | BinderEntry | "none" | undefined => {
     if (s.opened === NOTHING_OPENED) return "none"
     const { kind, id } = s.opened.outermost
+    if (unheldIn(now, id).length > 0 && !inTrash(now.folders, id)) return "none"
     if (kind === "book") return books[id]
     const here = kind === "page" ? outsidePageIn(now, id) : outsideBinderIn(now, id)
     const page = shownPageId(s.opened)

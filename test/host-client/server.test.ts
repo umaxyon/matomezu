@@ -51,19 +51,22 @@ const removedOf = (book: Book) => ({
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、
 // read は読まれたときの答えの status、log はログを送られたときの答えの status、data は読まれたときに返す世界。待ち（later）は tick で進める。
 // 知らせのつながりは、つなぐたびに新しく作り（opened は作った数、closed は閉じた数）、emit と fail は最後に作ったつながりに送る
-function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: null }) {
+// hold は、窓が中身を持つ物を名乗るか。answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）
+function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: null }, { hold = false } = {}) {
   const sent: Record<string, unknown>[] = []
   const answer: {
     perform: () => number | null
     read: () => number
     log: () => number
     tickets: () => number | null
+    hold: (entries: readonly string[]) => { status: number; pages: unknown[] } | null
     data: unknown
   } = {
     perform: () => 200,
     read: () => 200,
     log: () => 200,
     tickets: () => 200,
+    hold: () => ({ status: 200, pages: [] }),
     data,
   }
   let timers: { run: () => void; ms: number }[] = []
@@ -93,60 +96,69 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
       },
     }
   }
-  const host = serverClient({
-    fetch: async (url, init) => {
-      if (
-        url === "api/perform" ||
-        url === "api/view" ||
-        url === "api/warnings" ||
-        url === "api/log" ||
-        url === "api/ai-edit-tickets"
-      )
-        sent.push({ url, ...JSON.parse(String(init?.body)) })
-      if (url === "api/data") reads++
-      if (url === "api/ai-edit-tickets") {
-        const status = answer.tickets()
-        if (status === null) throw new TypeError("Failed to fetch")
-        return new Response("{}", { status })
-      }
-      if (url === "api/perform") {
-        const status = answer.perform()
-        if (status === null) throw new TypeError("Failed to fetch")
-        return new Response("{}", { status })
-      }
-      const status = url === "api/data" ? answer.read() : url === "api/log" ? answer.log() : 200
-      return new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
+  const host = serverClient(
+    {
+      fetch: async (url, init) => {
+        if (
+          url === "api/perform" ||
+          url === "api/view" ||
+          url === "api/warnings" ||
+          url === "api/log" ||
+          url === "api/ai-edit-tickets" ||
+          url === "api/hold"
+        )
+          sent.push({ url, ...JSON.parse(String(init?.body)) })
+        if (url === "api/data") reads++
+        if (url === "api/hold") {
+          const held = answer.hold(JSON.parse(String(init?.body)).entries)
+          if (held === null) throw new TypeError("Failed to fetch")
+          return new Response(JSON.stringify({ pages: held.pages }), { status: held.status })
+        }
+        if (url === "api/ai-edit-tickets") {
+          const status = answer.tickets()
+          if (status === null) throw new TypeError("Failed to fetch")
+          return new Response("{}", { status })
+        }
+        if (url === "api/perform") {
+          const status = answer.perform()
+          if (status === null) throw new TypeError("Failed to fetch")
+          return new Response("{}", { status })
+        }
+        const status = url === "api/data" ? answer.read() : url === "api/log" ? answer.log() : 200
+        return new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
+      },
+      events,
+      focused: () => true,
+      visible: () => true,
+      onVisible: () => () => {},
+      onFocus: l => {
+        focus = l
+        return () => {}
+      },
+      importModule: async url => ({ default: { id: url } }),
+      addStyle: () => {},
+      reload: carry => {
+        reloads++
+        carries.push(carry)
+      },
+      carried: () => {
+        const kept = carried
+        carried = undefined
+        return kept
+      },
+      later: (run, ms) => {
+        made.set(ms, (made.get(ms) ?? 0) + 1)
+        const timer = { run, ms }
+        timers.push(timer)
+        return () => {
+          timers = timers.filter(t => t !== timer)
+        }
+      },
+      newKey: () => `k${++keys}`,
+      now: () => clock,
     },
-    events,
-    focused: () => true,
-    visible: () => true,
-    onVisible: () => () => {},
-    onFocus: l => {
-      focus = l
-      return () => {}
-    },
-    importModule: async url => ({ default: { id: url } }),
-    addStyle: () => {},
-    reload: carry => {
-      reloads++
-      carries.push(carry)
-    },
-    carried: () => {
-      const kept = carried
-      carried = undefined
-      return kept
-    },
-    later: (run, ms) => {
-      made.set(ms, (made.get(ms) ?? 0) + 1)
-      const timer = { run, ms }
-      timers.push(timer)
-      return () => {
-        timers = timers.filter(t => t !== timer)
-      }
-    },
-    newKey: () => `k${++keys}`,
-    now: () => clock,
-  })
+    { hold },
+  )
   const emit = (name: string, v: unknown) => listeners.get(name)?.(JSON.stringify(v))
   // ms 以下の待ちを全部進める（黙って切れたとみる QUIET_MS の待ちは、言われたときだけ）
   const tick = (ms = QUIET_MS - 1) => {
@@ -156,6 +168,8 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
   }
   const performs = () => sent.filter(x => x.url === "api/perform")
   const tickets = () => sent.filter(x => x.url === "api/ai-edit-tickets").map(({ url: _, ...ticket }) => ticket)
+  // 名乗った窓の id と、中身を持つステージエントリ
+  const holds = () => sent.filter(x => x.url === "api/hold").map(x => [x.client, x.entries])
   // 常駐のログに送った行（窓の id と文）
   const logged = () =>
     sent.filter(x => x.url === "api/log").flatMap(x => (x.lines as { text: string }[]).map(l => [x.client, l.text]))
@@ -165,6 +179,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     answer,
     performs,
     tickets,
+    holds,
     logged,
     emit,
     tick,
@@ -445,6 +460,79 @@ const p1MetaChanged = (version: number) => ({
   books: ["b1"],
 })
 const p1Held = (store: ReturnType<typeof newStore>) => isHeld(store.state.getState().pages.p1!)
+
+// 中身を持つ物を名乗る窓の試し: ブック b1（ページ p1）と b2（ページ q1）を読み、b1 を開く。常駐は名乗られた物の中のページだけを返す
+// （ready の前に、最初の名乗りの答えを待たずにしておく事）
+async function holdingWindow(ready: (c: Awaited<ReturnType<typeof connected>>) => void = () => {}) {
+  const s = fakeServer({ ...holdRows, settings: null }, { hold: true })
+  s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
+  const c = await connected(s)
+  ready(c)
+  await flush()
+  return c
+}
+const b2Rows = testBook("b2", "B2", [drawingPage("q1")])
+const holdRows = dataOf([b1With("x"), b2Rows])
+const bookOfPage = (id: string) => (id === "q1" ? "b2" : "b1")
+const heldOf = (store: ReturnType<typeof newStore>, id: string) => isHeld(store.state.getState().pages[id]!)
+
+test("名乗る窓は、開いている物を常駐に名乗り、答えに無いページの中身をページメタだけにする", async () => {
+  const { store, holds } = await holdingWindow()
+  expect(holds()).toEqual([["c1", ["b1"]]])
+  expect(heldOf(store, "p1")).toBe(true)
+  expect(heldOf(store, "q1")).toBe(false)
+  expect(itemsOf(store)).toEqual(["x"])
+})
+
+test("名乗りの答えを待つ間に開く物が変わったら、答えのあとに最新の組を名乗る", async () => {
+  // b2 は別のブックスクリーンに開く（b1 も開いたまま）
+  const { store, holds } = await holdingWindow(c => expect(c.store.actions.showBook("b2")).toBe(true))
+  await flush()
+  expect(holds()).toEqual([
+    ["c1", ["b1"]],
+    ["c1", ["b1", "b2"]],
+  ])
+  expect(heldOf(store, "q1")).toBe(true)
+  expect(heldOf(store, "p1")).toBe(true)
+})
+
+test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {
+  // 最初の名乗りの答えのあと、b2 を開いた名乗りが断られる
+  const s = await holdingWindow(c => {
+    c.answer.hold = () => ({ status: 404, pages: [] })
+    c.store.actions.showBook("b2")
+  })
+  await flush()
+  expect(s.holds().length).toBe(2)
+  // 窓が変わっても、同じつながりでは送らない
+  s.store.actions.showBook("b1")
+  await flush()
+  expect(s.holds().length).toBe(2)
+  s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
+  s.fail()
+  s.emit("hello", { client: "c2" })
+  await flush()
+  expect(s.holds().at(-1)).toEqual(["c2", ["b1", "b2"]])
+  expect(heldOf(s.store, "q1")).toBe(true)
+})
+
+test("読み直した世界でも、中身を持たないページはページメタだけにし、常駐が中身ごと知らせたページは中身を持つ", async () => {
+  const s = await holdingWindow()
+  s.answer.hold = () => null
+  s.fail()
+  s.emit("hello", { client: "c2" })
+  await flush()
+  expect(s.reads()).toBe(2)
+  expect(heldOf(s.store, "q1")).toBe(false)
+  s.emit("changed", { pages: [{ id: "q1", page: recordsOf(b2Rows).pages[0], version: 2 }], folders: [], books: ["b2"] })
+  expect(heldOf(s.store, "q1")).toBe(true)
+})
+
+test("名乗らない窓は、常駐に名乗らない", async () => {
+  const { holds } = await connected()
+  await flush()
+  expect(holds()).toEqual([])
+})
 
 test("ページメタだけの知らせは、版が新しいときだけ中身を置き換え、中身を持つ行は、同じ版のページメタだけの行を置き換える", async () => {
   const { store, emit } = await connected()
