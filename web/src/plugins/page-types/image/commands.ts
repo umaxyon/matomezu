@@ -1,9 +1,9 @@
 // 書庫の右クリックのメニューから呼ぶ、画像のプラグインのコマンド（スクリーンから呼ぶコマンド）。受け取る物は、書庫のメニューと同じ形（右クリックした物 entry か、何も無い所のメニューのフォルダ folder）。
 // 画像を取り込む: 画像のフォルダかその下のフォルダで、取り込むダイアログ（ファイルを選ぶ窓）を開く。画像のフォルダの外では出さない
 // スクラップを作る: 右クリックした画像のページの、画像全体を倍率 1 で見るスクラップをスクラップトレイに入れる（base の scrap-cut）。画像のフォルダの外のページには出さない
-import { foldersOver, NO_PAGE, type ScreenCommandContext } from "../../../plugin-api"
+import { NO_PAGE, type ScreenCommandContext } from "../../../plugin-api"
 import { refusalMessage, wholeScrapOf } from "../../base"
-import { IMAGE, IMPORT_IMAGES_DIALOG, inImages, underImages } from "./image"
+import { IMAGE, IMPORT_IMAGES_DIALOG, inImages } from "./image"
 import { kit } from "./kit"
 
 type Named = ({ entry: string } | { folder: string }) & object
@@ -34,11 +34,11 @@ export const IMPORT_IMAGES = kit.defineScreenCommand({
   accepts: (ctx, named) => intoOf(ctx, named) !== "",
 })
 
-// 右クリックした物が画像のページなら、その id（でなければ null）。画像のフォルダとその下には、画像のページとフォルダだけが在る（in-images）ので、
-// 窓が中身を持たないページも、表の置き場所で見分ける
+// 右クリックした物が画像のページなら、その id（でなければ null。窓が中身を持たないページも、ページメタのタイプで見分ける）
 function imagePageOf(ctx: ScreenCommandContext, named: Named | undefined): string | null {
   const id = named && "entry" in named ? named.entry : undefined
-  return id !== undefined && !(id in ctx.folders) && underImages(foldersOver(ctx.folders, id)) ? id : null
+  const meta = id !== undefined ? ctx.pageMeta(id) : NO_PAGE
+  return id !== undefined && meta !== NO_PAGE && meta.type === IMAGE.id ? id : null
 }
 
 export const SCRAP_MAKE = kit.defineScreenCommand({
