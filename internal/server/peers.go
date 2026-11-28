@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/firewall"
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
@@ -179,18 +180,12 @@ type hostBeacon interface {
 	Close()
 }
 
-// startBeacon は、入口を開いたときに mDNS で知らせ始める。HostConfig の WSLProxy があれば WSLプロキシを立ててそれごしに、
-// 無ければ Discover のときだけこのホストで（e.mu を持って呼ぶ。srv は WSLプロキシ専用の受け口も答える入口）
-func (h *Hub) startBeacon(e *hostEntrance, port int, srv *http.Server) {
-	ad := peer.Advert{HostID: e.config.Identity.HostID, Protocol: int(e.proto.Load()), Port: port, Name: e.status.Name, UserName: h.userName()}
-	if e.config.WSLProxy != nil {
-		h.startWSLProxy(e, ad, srv)
+// startBeacon は、入口を開いたときに mDNS で知らせ始める（Discover のときだけ。e.mu を持って呼ぶ）。NAT の WSL では WSLプロキシが名乗る（listenWSLProxy）
+func (h *Hub) startBeacon(e *hostEntrance) {
+	if e.config.WSLProxy != nil || !e.config.Discover {
 		return
 	}
-	if !e.config.Discover {
-		return
-	}
-	b, err := peer.StartBeacon(ad, func(s peer.Sighting, gone bool) { h.sighted(e, s, gone) })
+	b, err := peer.StartBeacon(h.advert(e), func(s peer.Sighting, gone bool) { h.sighted(e, s, gone) })
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: mDNS could not start:", err)
 		return
@@ -200,12 +195,65 @@ func (h *Hub) startBeacon(e *hostEntrance, port int, srv *http.Server) {
 	e.peers.mu.Unlock()
 }
 
-// startWSLProxy は、WSLプロキシを立て、専用の受け口も srv で答える。様子は立ったあとで知らせる（e.mu を持って呼ぶ。待たない）
-func (h *Hub) startWSLProxy(e *hostEntrance, ad peer.Advert, srv *http.Server) {
+// advert は、mDNS で名乗る中身（e.mu を持って呼ぶ）
+func (h *Hub) advert(e *hostEntrance) peer.Advert {
+	return peer.Advert{HostID: e.config.Identity.HostID, Protocol: int(e.proto.Load()), Port: e.status.Port, Name: e.status.Name, UserName: h.userName()}
+}
+
+// followWSLProxy は、NAT の WSL で、つなぐが入のあいだ WSLプロキシを立てておく（e.mu を持って呼ぶ。開け閉めのループだけが呼ぶ）。
+// 立たない・止まって立て直しを使い切ったら、利用者の［立て直す］か、つなぐの入れ直しを待つ
+func (h *Hub) followWSLProxy(e *hostEntrance, connect bool) {
+	if e.config.WSLProxy == nil {
+		return
+	}
+	if !connect {
+		h.stopBeacon(e)
+		e.wslNoProxy, e.wslRestarts, e.wslRunning, e.wslServed = false, 0, time.Time{}, nil
+		return
+	}
+	if e.wslLink() == nil && (e.status.WSLProxy == "" || e.status.WSLProxy == peer.WSLProxyStarting) {
+		h.startWSLProxy(e)
+	}
+}
+
+// listenWSLProxy は、入口が開いている間だけ、WSLプロキシに Windows の LAN で待つよう頼む（e.mu を持って呼ぶ。開け閉めのループだけが呼ぶ）。
+// 来た接続は、頼むたびに作る専用の受け口で入口の srv が答える
+func (h *Hub) listenWSLProxy(e *hostEntrance) {
+	link := e.wslLink()
+	if link == nil || !link.State().Ready() {
+		return
+	}
+	switch {
+	case e.srv != nil && (!link.Listening() || e.wslServed != e.srv):
+		ln, err := link.Listen(e.status.Port, h.advert(e))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "hosts: could not ask the WSL proxy to listen:", err)
+			return
+		}
+		srv := e.srv
+		e.wslServed = srv
+		go func() { _ = srv.ServeTLS(ln, "", "") }() // 受け口を閉じたら戻る（入口の止まりとは扱わない）
+	case e.srv == nil && link.Listening():
+		link.Unlisten()
+		e.wslServed = nil
+	}
+	e.status.WSLProxy, e.status.WSLProxyAddrs = link.State(), link.Addrs()
+}
+
+// wslLink は、今の WSLプロキシ（e.mu を持って呼ぶ。立てていなければ nil）
+func (e *hostEntrance) wslLink() *peer.WSLProxyLink {
+	e.peers.mu.Lock()
+	defer e.peers.mu.Unlock()
+	link, _ := e.peers.beacon.(*peer.WSLProxyLink)
+	return link
+}
+
+// startWSLProxy は、WSLプロキシを立てる。様子は立ったあとで知らせる（e.mu を持って呼ぶ。待たない）
+func (h *Hub) startWSLProxy(e *hostEntrance) {
 	var link *peer.WSLProxyLink
 	ready := make(chan struct{})
 	link, err := peer.StartWSLProxy(peer.WSLProxyOptions{
-		Port: ad.Port, Advert: ad, Launch: e.config.WSLProxy, Discover: e.config.Discover, Loopback: e.config.Loopback,
+		Launch: e.config.WSLProxy, Discover: e.config.Discover, Loopback: e.config.Loopback,
 		OnChange: func(s peer.Sighting, gone bool) { h.sighted(e, s, gone) },
 		OnState: func(st peer.WSLProxyState, addrs []string) {
 			<-ready
@@ -215,14 +263,43 @@ func (h *Hub) startWSLProxy(e *hostEntrance, ad peer.Advert, srv *http.Server) {
 	close(ready)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: the WSL proxy could not start:", err)
-		e.status.WSLProxy = peer.WSLProxyUnavailable
+		e.status.WSLProxy, e.wslNoProxy = peer.WSLProxyUnavailable, true
 		return
 	}
-	go func() { _ = srv.ServeTLS(link.Listener(), "", "") }() // 受け口を閉じたら戻る（入口の止まりとは扱わない）
-	e.status.WSLProxy = link.State()
+	e.status.WSLProxy, e.status.WSLProxyAddrs = link.State(), nil
 	e.peers.mu.Lock()
 	e.peers.beacon = link
 	e.peers.mu.Unlock()
+}
+
+// wslRules は、WSLプロキシに頼んで Windows のファイアウォールの規則を読み書きする物（NAT の WSL）。WSLプロキシが終わったら peer.ErrWSLProxyClosed
+type wslRules struct{ link *peer.WSLProxyLink }
+
+func (r wslRules) Read() (firewall.Reading, error) {
+	raw, err := r.link.Firewall("read", 0, 0)
+	if err != nil {
+		return firewall.Reading{}, err
+	}
+	var rd firewall.Reading
+	if err := json.Unmarshal(raw, &rd); err != nil {
+		return firewall.Reading{}, fmt.Errorf("the firewall rules from the WSL proxy: %w", err)
+	}
+	return rd, nil
+}
+
+func (r wslRules) Allow(port int) error {
+	_, err := r.link.Firewall("allow", port, 0)
+	return err
+}
+
+func (r wslRules) Deny(port int) error {
+	_, err := r.link.Firewall("deny", port, 0)
+	return err
+}
+
+func (r wslRules) Move(from, to int) error {
+	_, err := r.link.Firewall("move", from, to)
+	return err
 }
 
 // wslRestartWaits は、待ち始めたあとで終わった WSLプロキシを立て直すまでの間（回ごと。使い切ったら立て直さず、利用者の［立て直す］を待つ）。
@@ -232,29 +309,31 @@ var wslRestartWaits = []time.Duration{2 * time.Second, 10 * time.Second, 30 * ti
 // wslSteady は、WSLプロキシがこれだけ続けて動いてから終わったら、立て直しの数を数え直す間（すぐ終わる物は使い切って止まり、まれに終わる物はいつまでも立て直す）
 var wslSteady = time.Minute
 
-// wslProxyState は、WSLプロキシの様子が変わったとき: 今の入口の WSLプロキシなら様子を書き、窓に知らせる。
-// 終わったら、WSLプロキシの見つけたホストも消えているので、ほかのホストの一覧も知らせる。待ち始めたあとで終わったら、間を置いて立て直す（そのあいだは starting）
+// wslProxyState は、WSLプロキシの答えで様子が変わったとき: 今の WSLプロキシの今の様子なら書き、窓に知らせ、開け閉めし直す。
+// 版を確かめ合ったら規則を読み直し、立たないと分かったら許可を見ずに開く。終わったら、WSLプロキシの見つけたホストも消えているので、
+// ほかのホストの一覧も知らせる。版を確かめ合ったあとで終わったら、間を置いて立て直す（そのあいだは starting。規則の様子は持ち越す）
 func (h *Hub) wslProxyState(e *hostEntrance, link *peer.WSLProxyLink, st peer.WSLProxyState, addrs []string) {
 	e.mu.Lock()
-	e.peers.mu.Lock()
-	current := e.peers.beacon == hostBeacon(link)
-	e.peers.mu.Unlock()
-	if !current {
+	if e.wslLink() != link || link.State() != st {
 		e.mu.Unlock()
 		return
 	}
 	was := e.status
-	if st == peer.WSLProxyRunning {
-		e.wslRunning = time.Now()
-	}
-	if st == peer.WSLProxyStopped && !e.wslRunning.IsZero() && time.Since(e.wslRunning) >= wslSteady {
-		e.wslRestarts = 0
-	}
-	if st == peer.WSLProxyStopped && e.wslRestarts < len(wslRestartWaits) {
-		wait := wslRestartWaits[e.wslRestarts]
-		e.wslRestarts++
-		st = peer.WSLProxyStarting
-		time.AfterFunc(wait, func() { h.restartWSLProxy(e, link) })
+	switch st {
+	case peer.WSLProxyNotListening:
+		e.wslNoProxy, e.wslRunning, e.fwReread = false, time.Now(), true
+	case peer.WSLProxyUnavailable, peer.WSLProxyUpdateWindows, peer.WSLProxyUpdateThis:
+		e.wslNoProxy = true
+	case peer.WSLProxyStopped:
+		if !e.wslRunning.IsZero() && time.Since(e.wslRunning) >= wslSteady {
+			e.wslRestarts = 0
+		}
+		if e.wslRestarts < len(wslRestartWaits) {
+			wait := wslRestartWaits[e.wslRestarts]
+			e.wslRestarts++
+			st = peer.WSLProxyStarting
+			time.AfterFunc(wait, func() { h.restartWSLProxy(e, link) })
+		}
 	}
 	e.status.WSLProxy, e.status.WSLProxyAddrs = st, addrs
 	now := e.status
@@ -263,24 +342,21 @@ func (h *Hub) wslProxyState(e *hostEntrance, link *peer.WSLProxyLink, st peer.WS
 	if st != peer.WSLProxyStarting && st != peer.WSLProxyRunning {
 		h.tellPeers()
 	}
+	h.kickHostEntrance()
 }
 
-// restartWSLProxy は、終わった WSLプロキシ old を立て直す（入口が開いたままで、old がまだ今の物のときだけ）
+// restartWSLProxy は、終わった WSLプロキシ old を外し、開け閉めのループに立て直させる（old がまだ今の物のときだけ。つなぐを切ったら外れている）
 func (h *Hub) restartWSLProxy(e *hostEntrance, old *peer.WSLProxyLink) {
 	e.mu.Lock()
-	e.peers.mu.Lock()
-	current := e.peers.beacon == hostBeacon(old)
-	e.peers.mu.Unlock()
-	if e.closed || e.srv == nil || !current {
+	if e.closed || e.wslLink() != old {
 		e.mu.Unlock()
 		return
 	}
-	was := e.status
-	h.stopBeacon(e)
-	h.startBeacon(e, e.status.Port, e.srv)
-	now := e.status
+	e.peers.mu.Lock()
+	e.peers.beacon = nil
+	e.peers.mu.Unlock()
 	e.mu.Unlock()
-	h.tellHostStatus(was, now)
+	h.kickHostEntrance()
 }
 
 // wslRestartable は、利用者の［立て直す］で立て直せる WSLプロキシの様子か（立たなかった・止まった。Windows の側を直したあとで試せるように）。
@@ -293,28 +369,30 @@ func wslRestartable(st peer.WSLProxyState) bool {
 	return false
 }
 
-// RestartWSLProxy は、立たなかったか、立て直しを使い切って止まった WSLプロキシを立て直す（利用者が［立て直す］を押したとき）
+// RestartWSLProxy は、立たなかったか、立て直しを使い切って止まった WSLプロキシを立て直す（利用者が［立て直す］を押したとき）。
+// 立つか分かるまで、開いている入口は開いたまま（立たないと分かった様子を持ち越す）
 func (h *Hub) RestartWSLProxy() error {
 	e := h.entrance.Load()
 	if e == nil {
 		return errors.New("there is no entrance for other hosts")
 	}
 	e.mu.Lock()
-	if e.closed || e.srv == nil || !wslRestartable(e.status.WSLProxy) {
+	if e.closed || e.config.WSLProxy == nil || !wslRestartable(e.status.WSLProxy) {
 		e.mu.Unlock()
 		return errors.New("the WSL proxy is starting or running")
 	}
 	was := e.status
 	e.wslRestarts = 0
 	h.stopBeacon(e)
-	h.startBeacon(e, e.status.Port, e.srv)
+	e.status.WSLProxy = peer.WSLProxyStarting
 	now := e.status
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
+	h.kickHostEntrance()
 	return nil
 }
 
-// stopBeacon は、「いなくなる」を知らせて止める（入口を閉じたとき。e.mu を持って呼ぶ）
+// stopBeacon は、「いなくなる」を知らせて止める（入口を閉じたとき。NAT の WSL では WSLプロキシを終わらせる。e.mu を持って呼ぶ）
 func (h *Hub) stopBeacon(e *hostEntrance) {
 	e.peers.mu.Lock()
 	b := e.peers.beacon
@@ -332,6 +410,6 @@ func (h *Hub) updateBeacon(e *hostEntrance) {
 	b := e.peers.beacon
 	e.peers.mu.Unlock()
 	if b != nil {
-		b.Update(peer.Advert{HostID: e.config.Identity.HostID, Protocol: int(e.proto.Load()), Port: e.status.Port, Name: e.status.Name, UserName: h.userName()})
+		b.Update(h.advert(e))
 	}
 }

@@ -59,6 +59,7 @@ export function NetworkCategory() {
   return (
     <>
       <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id]} />
+      <WslProxyNote status={status} />
       <FirewallSetting status={status} asking={firewallAsking} setAsking={setFirewallAsking} />
       {status.open && firewallAsking !== "deny" && (
         <div className={styles.rows}>
@@ -82,8 +83,10 @@ export function NetworkCategory() {
         </p>
       )}
       {status.failed === "listen" && <p className={styles.note}>{t("Could not open the entrance for other hosts")}</p>}
-      <WslProxyNote status={status} />
-      {status.wsl && status.port !== NO_PORT && status.wslProxy !== "running" && <WslGuide port={status.port} />}
+      {status.wsl &&
+        status.port !== NO_PORT &&
+        status.wslProxy !== "running" &&
+        status.wslProxy !== "not-listening" && <WslGuide port={status.port} />}
     </>
   )
 }
@@ -183,13 +186,14 @@ const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } a
 // ［立て直す］を出す WSLプロキシの様子（立たなかった・止まった。Windows の側を直したあとで試せるように）
 const RESTARTABLE: ReadonlySet<string> = new Set(["stopped", "unavailable", "update-windows", "update-this", "listen"])
 
-// WSLプロキシの札: 稼働中か非稼働かと、「？」に今の様子の訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］
+// WSLプロキシの札: 稼働中か非稼働かと、「？」に今の様子の訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］。
+// 許可する前（LAN で待っていない）は出さない（利用者が決めるのは許可するかだけ）。ファイアウォールの行はこの札の下
 function WslProxyNote({ status }: { status: HostEntrance }) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
   const [failed, setFailed] = useState(false)
-  if (status.wslProxy === NO_WSL_PROXY) return null
+  if (status.wslProxy === NO_WSL_PROXY || status.wslProxy === "not-listening") return null
   const label = t(status.wslProxy === "running" ? "WSL proxy running" : "WSL proxy not running")
   const port = status.port === NO_PORT ? "" : status.port
   const why = {
