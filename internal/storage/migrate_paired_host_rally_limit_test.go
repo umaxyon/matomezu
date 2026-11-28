@@ -24,9 +24,9 @@ func TestPairedHostRallyLimitIsAdded(t *testing.T) {
 		return b
 	}
 	want := map[string]string{
-		`SELECT body FROM rec_2 WHERE id = 'h1'`:   `{"id":"h1","rallyLimit":15}`,
-		`SELECT body FROM rec_2 WHERE id = 'h2'`:   `{"id":"h2","rallyLimit":7}`,
-		`SELECT body FROM records WHERE id = 'h3'`: `{"id":"h3","rallyLimit":15}`,
+		`SELECT body FROM rec_2 WHERE id = 'h1'`:   `{"id":"h1","rallyLimit":15,"receiverPayloads":"not-accepted"}`,
+		`SELECT body FROM rec_2 WHERE id = 'h2'`:   `{"id":"h2","rallyLimit":7,"receiverPayloads":"not-accepted"}`,
+		`SELECT body FROM records WHERE id = 'h3'`: `{"id":"h3","rallyLimit":15,"receiverPayloads":"not-accepted"}`,
 		`SELECT body FROM records WHERE id = 'o1'`: `{"id":"o1"}`,
 	}
 	for q, w := range want {

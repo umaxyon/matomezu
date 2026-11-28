@@ -269,6 +269,40 @@ test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの
   expect(requests()).toBe("ask-user")
 })
 
+test("詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1 通」: 受けるに替えるのは確かめのダイアログを通してから替わり（キャンセルなら替わらない）、受けないへはすぐ戻る", () => {
+  const { store, connect } = open()
+  connect()
+  act(() => {
+    store.actions.perform("@matomezu/network:paired-host-add", {
+      hostId: B,
+      nameAtPairing: "win-lan",
+      userNameAtPairing: "taro",
+      addr: "",
+    })
+  })
+  fireEvent.click(screen.getByRole("button", { name: /^つながっていない ?win-lan$/ }))
+  const taken = () =>
+    (Object.values(store.state.getState().records[PAIRED_HOST.id] ?? {})[0] as { receiverPayloads?: string })
+      ?.receiverPayloads
+  const refuse = () => screen.getByRole("radio", { name: "受けない" }) as HTMLInputElement
+  const accept = () => screen.getByRole("radio", { name: "受ける" }) as HTMLInputElement
+  expect(screen.getByText("win-lanから届いたプラグイン宛ての 1 通:")).toBeTruthy()
+  expect(refuse().checked).toBe(true)
+  fireEvent.click(accept())
+  const confirm = () => screen.getByRole("dialog", { name: "このホストから届いたプラグイン宛ての 1 通を受ける" })
+  expect(within(confirm()).getByText(/^win-lanが、こちらのプラグインのレシーバーを動かし/)).toBeTruthy()
+  fireEvent.click(within(confirm()).getByRole("button", { name: "キャンセル" }))
+  expect(taken()).toBe("not-accepted")
+  fireEvent.click(accept())
+  fireEvent.click(within(confirm()).getByRole("button", { name: "受ける" }))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(taken()).toBe("accepted")
+  expect(accept().checked).toBe(true)
+  fireEvent.click(refuse())
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(taken()).toBe("not-accepted")
+})
+
 test("詳しい所の目: 押すと AI 用ホストリストから隠し（行に薄い斜線の入った目）、もう一度押すと載せる", () => {
   const { store, connect } = open()
   connect()
