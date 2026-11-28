@@ -1,8 +1,10 @@
 // 郵便の行き先（ブック・ページ・物）の今の場所（開くときに探す。無ければ「行き先がありません」と出す）。ブックとページは、ページとフォルダの表で探す（中身を持っていなくても）
 
 import { anchorIds } from "../../../core/annotation"
+import { pagesOf } from "../../../core/book"
 import { isHeld, type Library, pageIn } from "../../../core/folders"
-import { openableBook, openablePageRow, pageIdsIn } from "../utils/page-row"
+import { openableBookMetaIn } from "../../../core/folders-tree"
+import { openablePageRow } from "../utils/page-row"
 import type { Mail } from "./mail"
 
 // 郵便の行き先の今の場所: ブック book（ページを指す郵便なら、そのページが今在るブック）と、ページ page と物 ids（郵便のまま）
@@ -17,12 +19,13 @@ export function mailPlace(m: Mail, from: Library): MailPlace | typeof GONE | nul
   const to = m.to
   if (!to) return null
   const at = to.page ? openablePageRow(from, to.page)?.outermost : undefined
-  const book = to.page ? (at?.kind === "book" ? at.id : undefined) : openableBook(from, to.book) ? to.book : undefined
+  const meta = to.page ? undefined : openableBookMetaIn(from, to.book)
+  const book = to.page ? (at?.kind === "book" ? at.id : undefined) : meta?.id
   if (book === undefined) return GONE
   const place = { ...to, book }
   if (!to.ids) return place
   // 物は、行き先のページの中で探す（ページを言わない郵便は、ブックのどのページでも）
-  const pages = to.page ? [to.page] : pageIdsIn(from, book)
+  const pages = meta ? pagesOf(meta).map(p => p.id) : to.page ? [to.page] : []
   if (
     pages.some(id => {
       const row = from.pages[id]
