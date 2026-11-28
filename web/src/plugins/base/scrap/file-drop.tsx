@@ -118,7 +118,9 @@ function useFilePlace(place: (drop: FileDrop) => void): {
     const made = maker.page(file, put, key => text(key))
     const title = freeTitle(made.title, titlesIn(state, into[1], naming()))
     const done = perform(PAGE_CREATE.id, { type: maker.type, ...made, title, folder: into[0] })
-    if (done.ok) return (done.result as { page: string }).page
+    // 書庫が対象のアクションは常駐へ送ることがあるので、そのときは常駐の答えを待つ
+    const finished = done.ok && "confirmed" in done ? await done.confirmed : done
+    if (finished.ok) return finished.result.page
     files.refuse(file, kit.message("It could not be made"))
     return NO_PAGE
   }
