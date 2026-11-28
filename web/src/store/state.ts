@@ -117,6 +117,7 @@ export type FirewallState = "allowed" | "absent" | "ineffective"
 // port-in-use は Windows でそのポートがほかに使われている、listen は Windows で待てない（そのほか）、stopped は待ち始めたあとで終わり、立て直しも使い切った
 export type WslProxyState =
   | "starting"
+  | "not-listening"
   | "running"
   | "unavailable"
   | "update-windows"

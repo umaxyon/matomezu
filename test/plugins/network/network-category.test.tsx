@@ -123,6 +123,31 @@ test("NAT の WSL では WSLプロキシの札を出す。稼働中は Windows �
   expect(within(panel()).getByRole("button", { name: "別のポートにする" })).toBeTruthy()
 })
 
+test("NAT の WSL で許可する前（WSLプロキシが LAN で待っていない）は、WSLプロキシの札と WSL の手引きを出さず、ファイアウォールの行だけを出す。許可したあとは、札の下にファイアウォールの行、その下に待ち受けアドレス", () => {
+  const { panel, setStatus } = openNetwork()
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  setStatus({ wsl: true, open: false, connect: true, wslProxy: "not-listening", firewall: "absent" })
+  expect(within(panel()).getByRole("radio", { name: "matomezu を許可する" })).toBeTruthy()
+  expect(within(panel()).queryByText("WSLプロキシ非稼働")).toBeNull()
+  expect(within(panel()).queryByText("WSLプロキシ稼働中")).toBeNull()
+  setStatus({ wsl: true, open: true, port: 41234, connect: true, wslProxy: "not-listening", firewall: "allowed" }) // 許可して、待ち始めの答えを待つ間
+  expect(within(panel()).queryByText("相手からも見つけられるようにするには")).toBeNull()
+  setStatus({
+    wsl: true,
+    open: true,
+    port: 41234,
+    connect: true,
+    wslProxy: "running",
+    wslProxyAddrs: ["192.168.1.20"],
+    firewall: "allowed",
+  })
+  const text = panel().textContent ?? ""
+  const badge = text.indexOf("WSLプロキシ稼働中")
+  const row = text.indexOf("ファイアウォール設定")
+  const addr = text.indexOf("192.168.1.20:41234")
+  expect(badge >= 0 && badge < row && row < addr).toBe(true)
+})
+
 test("覚えたポートが使われていれば［別のポートにする］を出し、確かめのダイアログで頼む。どちらで閉じても「ネットワーク」に戻る", async () => {
   const asked: unknown[] = []
   const store = createMatomezu({

@@ -3,6 +3,7 @@ package peer
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"strconv"
@@ -39,12 +40,12 @@ func TestReadWSLHeader(t *testing.T) {
 }
 
 // inProcessProxy は、RunWSLProxy をこのプロセスの中で走らせる WSLProxyLaunch。done は RunWSLProxy が戻ったら閉じる
-func inProcessProxy(done chan struct{}) WSLProxyLaunch {
+func inProcessProxy(done chan struct{}, fw WSLProxyFirewall) WSLProxyLaunch {
 	return func() (WSLProxyProcess, error) {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
 		go func() {
-			_ = RunWSLProxy(inR, outW)
+			_ = RunWSLProxy(inR, outW, fw)
 			_ = outW.Close()
 			_ = inR.Close()
 			close(done)
@@ -75,21 +76,27 @@ func waitState(t *testing.T, states chan WSLProxyState, want WSLProxyState) {
 	}
 }
 
-// WSLプロキシの口へつないだ相手の番地が、WSL の受け口で RemoteAddr として見え、中身はそのまま両方の向きに流れる。閉じたら WSLプロキシも終わる
-func TestWSLProxyForwards(t *testing.T) {
-	port := freePort(t)
-	states := make(chan WSLProxyState, 4)
+// startInProcess は、このプロセスの中の WSLプロキシを立て、版を確かめ合うまで待つ
+func startInProcess(t *testing.T, fw WSLProxyFirewall) (*WSLProxyLink, chan WSLProxyState, chan struct{}) {
+	t.Helper()
+	states := make(chan WSLProxyState, 8)
 	done := make(chan struct{})
-	link, err := StartWSLProxy(WSLProxyOptions{Port: port, Launch: inProcessProxy(done), Loopback: true,
+	link, err := StartWSLProxy(WSLProxyOptions{Launch: inProcessProxy(done, fw), Loopback: true,
 		OnState: func(st WSLProxyState, _ []string) { states <- st }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitState(t, states, WSLProxyRunning)
+	t.Cleanup(link.Close)
+	waitState(t, states, WSLProxyNotListening)
+	return link, states, done
+}
 
+// echoThrough は、port へつないで流した物が受け口 ln の側で折り返り、相手の番地が RemoteAddr に見えるか確かめる
+func echoThrough(t *testing.T, ln net.Listener, port int) {
+	t.Helper()
 	seen := make(chan string, 1)
 	go func() {
-		c, err := link.Listener().Accept()
+		c, err := ln.Accept()
 		if err != nil {
 			return
 		}
@@ -113,6 +120,38 @@ func TestWSLProxyForwards(t *testing.T) {
 	if from := <-seen; from != c.LocalAddr().String() {
 		t.Fatalf("RemoteAddr = %s, want %s", from, c.LocalAddr())
 	}
+}
+
+// 版を確かめ合っただけでは LAN で待たない。待ち始めると、WSLプロキシの口へつないだ相手の番地が WSL の受け口で RemoteAddr として見え、
+// 中身はそのまま両方の向きに流れる。やめると口は閉じ、また待ち始められる。閉じたら WSLプロキシも終わる
+func TestWSLProxyForwards(t *testing.T) {
+	port := freePort(t)
+	link, states, done := startInProcess(t, nil)
+	if c, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(port)); err == nil {
+		c.Close()
+		t.Fatal("the WSL proxy listened before it was asked")
+	}
+	ln, err := link.Listen(port, Advert{HostID: "wsl"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, states, WSLProxyRunning)
+	echoThrough(t, ln, port)
+
+	link.Unlisten()
+	if link.State() != WSLProxyNotListening || link.Listening() {
+		t.Fatalf("after Unlisten: %s, listening %v", link.State(), link.Listening())
+	}
+	if _, err := ln.Accept(); err == nil {
+		t.Fatal("the listener for the old listen still accepts")
+	}
+	waitClosed(t, port)
+	ln, err = link.Listen(port, Advert{HostID: "wsl"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, states, WSLProxyRunning)
+	echoThrough(t, ln, port)
 
 	link.Close()
 	select {
@@ -120,6 +159,20 @@ func TestWSLProxyForwards(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the WSL proxy did not stop when its stdin closed")
 	}
+}
+
+// waitClosed は、port で誰も待たなくなるまで待つ
+func waitClosed(t *testing.T, port int) {
+	t.Helper()
+	for range 100 {
+		c, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(port))
+		if err != nil {
+			return
+		}
+		c.Close()
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the WSL proxy still listens")
 }
 
 // 頭の行の無い接続と合い言葉の違う接続は、受け口が渡さない
@@ -171,8 +224,8 @@ func TestWSLListenerRefuses(t *testing.T) {
 	}
 }
 
-// scriptedProxy は、決めた行を返す偽の WSLプロキシ。WSL が送った行は sent に入る
-func scriptedProxy(lines []string, sent chan string, keep bool) WSLProxyLaunch {
+// scriptedProxy は、out の行を返す偽の WSLプロキシ（out を閉じると終わる）。WSL が送った行は sent に入る
+func scriptedProxy(out chan string, sent chan string) WSLProxyLaunch {
 	return func() (WSLProxyProcess, error) {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
@@ -186,48 +239,68 @@ func scriptedProxy(lines []string, sent chan string, keep bool) WSLProxyLaunch {
 			_ = outW.Close()
 		}()
 		go func() {
-			for _, l := range lines {
+			for l := range out {
 				_, _ = io.WriteString(outW, l+"\n")
 			}
-			if !keep {
-				_ = outW.Close()
-			}
+			_ = outW.Close()
 		}()
 		return WSLProxyProcess{Stdin: inW, Stdout: outR}, nil
 	}
 }
 
+func lines(keep bool, ls ...string) chan string {
+	out := make(chan string, len(ls)+8)
+	for _, l := range ls {
+		out <- l
+	}
+	if !keep {
+		close(out)
+	}
+	return out
+}
+
 func TestWSLProxyStates(t *testing.T) {
 	cases := []struct {
-		name  string
-		lines []string
-		keep  bool
-		want  WSLProxyState
+		name string
+		out  chan string
+		want []WSLProxyState
 	}{
-		{"missing", []string{"'matomezu' is not recognized"}, false, WSLProxyUnavailable},
-		{"old", nil, false, WSLProxyUnavailable},
-		{"newer Windows", []string{`{"v":2,"failed":"version"}`}, true, WSLProxyUpdateThis},
-		{"older Windows", []string{`{"v":0}`, `{"v":-1,"failed":"version"}`}, true, WSLProxyUpdateWindows},
-		{"ended", []string{`{"v":1,"ready":true}`}, false, WSLProxyStopped},
+		{"missing", lines(false, "'matomezu' is not recognized"), []WSLProxyState{WSLProxyUnavailable}},
+		{"old", lines(false), []WSLProxyState{WSLProxyUnavailable}},
+		{"newer Windows", lines(true, `{"v":3,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
+		{"older Windows", lines(true, `{"v":0}`, `{"v":1,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
+		{"ended", lines(false, `{"v":2}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			states := make(chan WSLProxyState, 4)
-			link, err := StartWSLProxy(WSLProxyOptions{Port: 1, Launch: scriptedProxy(c.lines, nil, c.keep), Loopback: true,
+			link, err := StartWSLProxy(WSLProxyOptions{Launch: scriptedProxy(c.out, nil), Loopback: true,
 				OnState: func(st WSLProxyState, _ []string) { states <- st }})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer link.Close()
-			if c.want == WSLProxyStopped {
-				waitState(t, states, WSLProxyRunning)
+			for _, want := range c.want {
+				waitState(t, states, want)
 			}
-			waitState(t, states, c.want)
 		})
 	}
 }
 
-// WSLプロキシが見つけたホストは Found に寿命つきで入り、「いなくなる」で消える。名乗りの替えと問いは行で WSLプロキシへ送る
+func sentLine(t *testing.T, sent chan string) string {
+	t.Helper()
+	select {
+	case l := <-sent:
+		return l
+	case <-time.After(5 * time.Second):
+		t.Fatal("no line was sent")
+		return ""
+	}
+}
+
+// 最初の行は版と mDNS の有無だけ。待ち始める頼みに、ポート・合い言葉・受け口の番地・名乗る中身を載せる。
+// 待つあいだに見つけたホストは Found に寿命つきで入り、「いなくなる」で消え、やめると全部消える。名乗りの替えと問いは行で WSLプロキシへ送る。
+// 前の待ち始める頼みへの答えは捨てる
 func TestWSLProxySightings(t *testing.T) {
 	seen := func(id string, gone bool) string {
 		b, _ := json.Marshal(wslFromProxy{Sighting: &wslSeen{Sighting: Sighting{HostID: id, Name: id, Addr: "192.168.1.9", Port: 7300}, Life: 120, Gone: gone}})
@@ -235,17 +308,40 @@ func TestWSLProxySightings(t *testing.T) {
 	}
 	sent := make(chan string, 8)
 	changes := make(chan bool, 4)
-	lines := []string{`{"v":1,"ready":true}`, seen("mac", false), seen("pc", false), seen("pc", true)}
-	link, err := StartWSLProxy(WSLProxyOptions{Port: 1, Loopback: true, Launch: scriptedProxy(lines, sent, true),
-		OnChange: func(_ Sighting, gone bool) { changes <- gone }})
+	states := make(chan WSLProxyState, 4)
+	out := lines(true, `{"v":2}`)
+	link, err := StartWSLProxy(WSLProxyOptions{Loopback: true, Launch: scriptedProxy(out, sent),
+		OnChange: func(_ Sighting, gone bool) { changes <- gone },
+		OnState:  func(st WSLProxyState, _ []string) { states <- st }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer link.Close()
-	var start WSLProxyStart
-	if err := json.Unmarshal([]byte(<-sent), &start); err != nil || start.V != WSLProxyVersion || start.Secret == "" || len(start.Targets) == 0 {
-		t.Fatalf("start = %+v, %v", start, err)
+	if l := sentLine(t, sent); l != `{"v":2,"discover":false,"loopback":true}` {
+		t.Fatalf("start = %s", l)
 	}
+	waitState(t, states, WSLProxyNotListening)
+	if _, err := link.Listen(7300, Advert{HostID: "wsl"}); err != nil {
+		t.Fatal(err)
+	}
+	var first wslToProxy
+	if err := json.Unmarshal([]byte(sentLine(t, sent)), &first); err != nil || first.Listen == nil || first.Listen.Port != 7300 ||
+		first.Listen.Secret == "" || len(first.Listen.Targets) == 0 || first.Listen.Advert.HostID != "wsl" {
+		t.Fatalf("listen = %+v, %v", first.Listen, err)
+	}
+	if _, err := link.Listen(7301, Advert{HostID: "wsl"}); err != nil {
+		t.Fatal(err)
+	}
+	sentLine(t, sent)
+	out <- `{"listened":{"id":` + strconv.Itoa(first.Listen.ID) + `,"failed":"port-in-use"}}`
+	out <- `{"listened":{"id":` + strconv.Itoa(first.Listen.ID+1) + `,"addrs":["192.168.1.2"]}}`
+	waitState(t, states, WSLProxyRunning)
+	if a := link.Addrs(); len(a) != 1 || a[0] != "192.168.1.2" {
+		t.Fatalf("Addrs = %v", a)
+	}
+	out <- seen("mac", false)
+	out <- seen("pc", false)
+	out <- seen("pc", true)
 	for i, want := range []bool{false, false, true} {
 		if gone := <-changes; gone != want {
 			t.Fatalf("change %d: gone = %v", i, gone)
@@ -256,41 +352,114 @@ func TestWSLProxySightings(t *testing.T) {
 	}
 	link.Query()
 	link.Update(Advert{HostID: "wsl", Name: "renamed"})
-	if l := <-sent; !strings.Contains(l, `"query":true`) {
+	if l := sentLine(t, sent); !strings.Contains(l, `"query":true`) {
 		t.Fatalf("query line = %s", l)
 	}
-	if l := <-sent; !strings.Contains(l, `"renamed"`) {
+	if l := sentLine(t, sent); !strings.Contains(l, `"renamed"`) {
 		t.Fatalf("update line = %s", l)
+	}
+	link.Unlisten()
+	if l := sentLine(t, sent); l != `{"unlisten":true}` {
+		t.Fatalf("unlisten line = %s", l)
+	}
+	if f := link.Found(); len(f) != 0 {
+		t.Fatalf("Found after Unlisten = %+v", f)
 	}
 }
 
-// WSLプロキシは、待つポートがほかに使われていれば port-in-use と言って終わる
+// WSLプロキシは、待つポートがほかに使われていれば port-in-use と答え、終わらない（別のポートで待ち直せる）
 func TestWSLProxyPortInUse(t *testing.T) {
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer taken.Close()
-	states := make(chan WSLProxyState, 4)
-	done := make(chan struct{})
-	link, err := StartWSLProxy(WSLProxyOptions{Port: taken.Addr().(*net.TCPAddr).Port, Launch: inProcessProxy(done), Loopback: true,
-		OnState: func(st WSLProxyState, _ []string) { states <- st }})
+	link, states, _ := startInProcess(t, nil)
+	if _, err := link.Listen(taken.Addr().(*net.TCPAddr).Port, Advert{}); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, states, WSLProxyPortInUse)
+	port := freePort(t)
+	ln, err := link.Listen(port, Advert{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer link.Close()
-	waitState(t, states, WSLProxyPortInUse)
-	<-done
+	waitState(t, states, WSLProxyRunning)
+	echoThrough(t, ln, port)
+}
+
+// fakeRules は、WSLプロキシが読み書きする規則の代わり。Allow は hold が閉じるまで返らない（UAC の答えを待つ代わり）
+type fakeRules struct {
+	hold    chan struct{}
+	allowed chan int
+}
+
+func (f *fakeRules) Read() (json.RawMessage, error) { return json.RawMessage(`{"active":[]}`), nil }
+func (f *fakeRules) Allow(port int) error {
+	f.allowed <- port
+	<-f.hold
+	return nil
+}
+func (f *fakeRules) Deny(int) error      { return errors.New("denied") }
+func (f *fakeRules) Move(int, int) error { return nil }
+
+// 規則の読み書きは WSLプロキシの側で行い、答えを頼みごとに返す。UAC の答えを待つあいだも、ほかの頼みは通る。
+// 答える前に WSLプロキシが終わったら、待っている頼みは ErrWSLProxyClosed で返る
+func TestWSLProxyFirewall(t *testing.T) {
+	fw := &fakeRules{hold: make(chan struct{}), allowed: make(chan int, 1)}
+	link, states, _ := startInProcess(t, fw)
+	if r, err := link.Firewall("read", 0, 0); err != nil || string(r) != `{"active":[]}` {
+		t.Fatalf("read = %s, %v", r, err)
+	}
+	if _, err := link.Firewall("deny", 7300, 0); err == nil || err.Error() != "denied" {
+		t.Fatalf("deny = %v", err)
+	}
+	allowed := make(chan error, 1)
+	go func() {
+		_, err := link.Firewall("allow", 7300, 0)
+		allowed <- err
+	}()
+	if p := <-fw.allowed; p != 7300 {
+		t.Fatalf("allowed port %d", p)
+	}
+	if _, err := link.Firewall("read", 0, 0); err != nil {
+		t.Fatalf("read while asking: %v", err)
+	}
+	if _, err := link.Listen(freePort(t), Advert{}); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, states, WSLProxyRunning)
+	link.Close()
+	select {
+	case err := <-allowed:
+		if !errors.Is(err, ErrWSLProxyClosed) {
+			t.Fatalf("allow after the end = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the waiting ask did not return")
+	}
+	close(fw.hold)
+	if _, err := link.Firewall("read", 0, 0); !errors.Is(err, ErrWSLProxyClosed) {
+		t.Fatalf("read after the end = %v", err)
+	}
+}
+
+// 規則の無い OS の WSLプロキシは、読み書きの頼みにエラーで答える
+func TestWSLProxyWithoutFirewall(t *testing.T) {
+	link, _, _ := startInProcess(t, nil)
+	if _, err := link.Firewall("read", 0, 0); err == nil || errors.Is(err, ErrWSLProxyClosed) {
+		t.Fatalf("read = %v", err)
+	}
 }
 
 // WSLプロキシは、版の違う最初の行には自分の版と version を返して終わる
 func TestWSLProxyRefusesAnotherVersion(t *testing.T) {
 	var out strings.Builder
-	if err := RunWSLProxy(strings.NewReader(`{"v":99,"port":1}`+"\n"), &out); err == nil {
+	if err := RunWSLProxy(strings.NewReader(`{"v":99}`+"\n"), &out, nil); err == nil {
 		t.Fatal("no error")
 	}
 	var m wslFromProxy
-	if err := json.Unmarshal([]byte(out.String()), &m); err != nil || m.V != WSLProxyVersion || m.Failed != "version" || m.Ready {
+	if err := json.Unmarshal([]byte(out.String()), &m); err != nil || m.V != WSLProxyVersion || m.Failed != "version" {
 		t.Fatalf("answer = %q, %v", out.String(), err)
 	}
 }
