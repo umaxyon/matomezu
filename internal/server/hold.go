@@ -34,6 +34,28 @@ func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool
 	return pages, true
 }
 
+// AssetPages は、アセット asset を指すページの行（中身ごと。{"id", "page", "version"}。id の順）。窓が中身を持たないページからも、落としたファイルと同じ物を探すため
+func (h *Hub) AssetPages(asset string) ([]map[string]any, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	ids := slices.Sorted(maps.Keys(h.pages))
+	bodies := make([]json.RawMessage, len(ids))
+	for i, id := range ids {
+		bodies[i] = h.pages[id].body
+	}
+	using, err := h.engine.AssetPages(bodies, asset)
+	if err != nil {
+		return nil, err
+	}
+	pages := make([]map[string]any, 0, len(using))
+	for _, id := range using {
+		if r, ok := h.pages[id]; ok {
+			pages = append(pages, map[string]any{"id": id, "page": r.body, "version": r.version})
+		}
+	}
+	return pages, nil
+}
+
 // holds は、窓 c が、ページ page の中身を持つか: 名乗っていないか、ページか、それを入れているフォルダのどれかを名乗った（h.mu を持って呼ぶ）
 func (h *Hub) holds(c *client, page string) bool {
 	if c.holding == nil || c.holding[page] {

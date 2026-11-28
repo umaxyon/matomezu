@@ -234,3 +234,35 @@ func TestAIImportsAnAsset(t *testing.T) {
 		t.Fatalf("/api/ai/assets = %d %s", code, body)
 	}
 }
+
+// 落としたファイルと同じアセットを指すページは、書庫の全部から中身ごと引ける（指すページが無ければ空）
+func TestAssetPagesFindsThePagesThatPointToAnAsset(t *testing.T) {
+	t.Parallel()
+	h, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	used, err := h.ImportAsset(rasterBytes(t, "png", 3, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := h.ImportAsset(rasterBytes(t, "png", 5, 5))
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(map[string]any{"folder": imagesFolder(t, h), "type": "@matomezu/image:image", "fields": map[string]any{"asset": used.Asset, "width": used.Width, "height": used.Height}})
+	out, err := h.Perform(performOne("@matomezu/base:page-create", args, nil))
+	if err != nil || !out.OK {
+		t.Fatalf("page-create: %v %+v", err, out)
+	}
+	pages, err := h.AssetPages(used.Asset)
+	if err != nil || len(pages) != 1 {
+		t.Fatalf("asset pages = %v, %v", pages, err)
+	}
+	var page struct {
+		Asset string `json:"asset"`
+	}
+	if err := json.Unmarshal(pages[0]["page"].(json.RawMessage), &page); err != nil || page.Asset != used.Asset {
+		t.Fatalf("page = %s, %v", pages[0]["page"], err)
+	}
+	if none, err := h.AssetPages(other.Asset); err != nil || len(none) != 0 {
+		t.Fatalf("asset pages of an unused asset = %v, %v", none, err)
+	}
+}

@@ -50,6 +50,7 @@ type Engine struct {
 	updateCheck  func(string) bool
 	hostSettings func(string) string
 	assetsInUse  func(string) string
+	assetPages   func(string, string) string
 	pageUsers    func(string, string, string) string
 	needs        func(string, string) string
 	roles        func() string
@@ -160,6 +161,7 @@ func New() (*Engine, error) {
 		{"matomezuUpdateCheck", &e.updateCheck},
 		{"matomezuHostSettings", &e.hostSettings},
 		{"matomezuAssetsInUse", &e.assetsInUse},
+		{"matomezuAssetPages", &e.assetPages},
 		{"matomezuPageUsers", &e.pageUsers},
 		{"matomezuCheckRecords", &e.records},
 		{"matomezuRunOnceActions", &e.once},

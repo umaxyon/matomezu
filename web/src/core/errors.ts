@@ -158,6 +158,7 @@ export const ERRORS = {
   E417: "the server could not take the image: {status}",
   E418: "this window has no server to ask what uses pages",
   E419: "the server could not tell what uses the pages: {status}",
+  E420: "the server could not tell which pages show the asset: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
