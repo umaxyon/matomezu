@@ -97,6 +97,20 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if out, err := a.Perform(byAI); err != nil || !out.OK {
 		t.Fatalf("by AI = %+v, %v", out, err)
 	}
+	// AI が送り手で、届かなかった結果の先を書いていない 1 通が届かなければ、その AI に常駐メッセージで知らせる
+	lost := fromWindow(fmt.Sprintf(`[{"to":{"workroom":"だれもいない","hostId":%q},"text":"t"}]`, bID), id)
+	lost.Client, lost.By, lost.Participant = "", "ai", s1
+	if out, err := a.Perform(lost); err != nil || !out.OK {
+		t.Fatalf("lost = %+v, %v", out, err)
+	}
+	var told []string
+	waitFor(t, "the AI is told", func() bool {
+		told = append(told, wakes(a, a.OpenWakesWith("100", "", WakeLimits{}))...)
+		return len(told) > 0
+	})
+	if len(told) != 1 || !strings.HasPrefix(told[0], `matomezu: "the payload you sent to the workroom だれもいない on host b was not delivered (no-recipient: `) {
+		t.Fatalf("told = %q", told)
+	}
 	var fromAI []string
 	waitFor(t, "from the AI", func() bool {
 		fromAI = append(fromAI, wakes(b, b.OpenWakesWith("200", "", WakeLimits{}))...)
