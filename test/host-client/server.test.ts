@@ -515,6 +515,27 @@ test("中身を持たないブックも開け、開くと常駐に名乗り、�
   expect(heldOf(store, "q1")).toBe(true)
 })
 
+test("中身を持ったら行う事は、ステージの開いている物の中身が届いてから行い、届く前に開いている物が替われば行わない", async () => {
+  const { store } = await holdingWindow()
+  const ran: string[] = []
+  // b2 を開いたステージで待つ（中身はまだ）。持っている b1 のステージなら今すぐ
+  const b2 = store.actions.showBookStage("b2")
+  store.actions.whenContentsHeld(b2, () => ran.push("first"))
+  store.actions.whenContentsHeld(b2, () => ran.push("b2"))
+  const b1 = store.actions.showBookStage("b1")
+  store.actions.whenContentsHeld(b1, () => ran.push("b1"))
+  expect(ran).toEqual(["b1"])
+  await flush()
+  expect(ran).toEqual(["b1", "b2"])
+  // 届く前に開いている物が替わったら行わない
+  const s2 = await holdingWindow()
+  const at = s2.store.actions.showBookStage("b2")
+  s2.store.actions.whenContentsHeld(at, () => ran.push("dropped"))
+  s2.store.actions.openBook(at, "b1")
+  await flush()
+  expect(ran).toEqual(["b1", "b2"])
+})
+
 test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {
   // 最初の名乗りの答えのあと、b2 を開いた名乗りが断られる
   const s = await holdingWindow(c => {

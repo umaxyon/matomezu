@@ -15,7 +15,7 @@ import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/de
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
 import { type Folder, homeOver, type Library, type PageRow, type TableChanges } from "../core/folders"
-import { recordsOf } from "../core/folders-books"
+import { holdsContents, recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
 import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
@@ -295,6 +295,22 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       checkSeen()
   })
   const { getState, setState } = store
+  // 中身を持ったら行う事（ステージの id ごと。entry は頼んだときにそのステージが開いていた物）。窓か表が替わるたびに確かめる
+  const heldWaits = new Map<string, { entry: string; run: () => void }>()
+  const runHeldWaits = () => {
+    for (const [stage, wait] of [...heldWaits]) {
+      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
+      if (entry !== wait.entry) heldWaits.delete(stage)
+      else if (holdsContents(getState(), entry)) {
+        heldWaits.delete(stage)
+        wait.run()
+      }
+    }
+  }
+  state.subscribe((now, was) => {
+    if (heldWaits.size > 0 && (now.window !== was.window || now.pages !== was.pages || now.folders !== was.folders))
+      runHeldWaits()
+  })
   // 窓が中身を持つステージエントリ（core/held.ts）。窓と表と機能台帳が替わったときだけ決め直す
   let heldWas: { key: readonly unknown[]; entries: readonly string[] } | undefined
   const heldEntries = (): readonly string[] => {
@@ -1076,6 +1092,16 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (to.binder !== undefined) actions.openBinder(at, to.binder)
       if (to.reference !== undefined) actions.openReference(at, to.reference)
       return at
+    },
+    whenContentsHeld: (stage, run) => {
+      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
+      if (entry === undefined) return
+      if (holdsContents(getState(), entry)) {
+        heldWaits.delete(stage)
+        run()
+        return
+      }
+      heldWaits.set(stage, { entry, run })
     },
     showBook: (bookId, page) => actions.showBookStage(bookId, page) !== NO_STAGE,
     setScreenProps: (at, props) => {
