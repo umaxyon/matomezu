@@ -812,5 +812,10 @@ func postPeer(ctx context.Context, c *http.Client, addr string, body, out any) (
 		reply.reason = refusal.Reason
 		return reply, nil
 	}
-	return reply, json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(out)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(out); err != nil {
+		return reply, err
+	}
+	// 終わりまで読んでから閉じる。B は答えを書いたあと、A が受けたか（つなぎが切れていないか）を確かめてから終わるので、先に閉じると受けていないと見て、受け入れたペアリングを消す
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return reply, nil
 }
