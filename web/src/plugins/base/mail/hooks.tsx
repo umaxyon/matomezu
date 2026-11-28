@@ -31,7 +31,7 @@ export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
   const bringBird = useSetBirdVisitAt()
   return useCallback(
     (target, mail) => {
-      const to = placeNow(mail, read().books)
+      const to = placeNow(mail, read())
       if (!to) return
       actions.showStage(target)
       if (openedEntry(stageIn(read().window, target)?.opened)?.id !== to.book) actions.openBook(target, to.book)
