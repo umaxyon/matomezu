@@ -517,7 +517,11 @@ function metaBookRowsOf(
 }
 
 // ブックの並び（ページタブの順。1 つはページか、1 つのタイプのページだけを入れるバインダ）
-export const lineupOf = (book: StageLineup): readonly LineupEntry[] => book.lineup
+export function lineupOf(book: StageLineup): readonly LineupEntry[]
+export function lineupOf(book: BookMeta): BookMeta["lineup"]
+export function lineupOf(book: StageLineup | BookMeta): BookMeta["lineup"] {
+  return book.lineup
+}
 
 // 並び entries の名前（並びの順。参照エントリは名前を持たないので入らない。名前の重なりは、これを比べる）
 export const ownTitlesOf = (entries: readonly (LineupEntry | ItemPage)[]): string[] =>
@@ -728,7 +732,7 @@ export function addReference<B extends StageLineup>(
 }
 
 // id の参照エントリ（無ければ undefined）
-export const findReference = (book: StageLineup, id: string): ReferenceEntry | undefined =>
+export const findReference = (book: StageLineup | BookMeta, id: string): ReferenceEntry | undefined =>
   referencesOf(book).find(r => r.id === id)
 
 // id の参照エントリを並びから除く（指す先には触らない）
@@ -750,8 +754,8 @@ const lineupIds = (book: StageLineup): string[] => [
 ]
 
 // ブックの参照エントリを、並びの順に
-export const referencesOf = (book: StageLineup): readonly ReferenceEntry[] =>
-  book.lineup.flatMap(e => (e.kind === "reference" ? [e] : []))
+export const referencesOf = (book: StageLineup | BookMeta): readonly ReferenceEntry[] =>
+  (book.lineup as BookMeta["lineup"]).flatMap(e => (e.kind === "reference" ? [e] : []))
 
 // タイプのページで使えるアイテム（タイプの候補。データに置ける・引けるのはこの中だけ）
 export function allowedItems(catalog: CoreCatalog, page: Pick<Page, "type">): readonly string[] {

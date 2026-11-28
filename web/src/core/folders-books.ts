@@ -116,6 +116,9 @@ export function unheldIn({ pages, folders }: Library, id: string): string[] {
   return folder.lineup.flatMap(r => (r.kind === "reference" ? [] : unheldIn({ pages, folders }, r.id)))
 }
 
+// ステージエントリ id（ブック・ブックの外のページ・ブックの外のバインダ）の中身を、全部持っているか。ステージは、持つまで中身を描かない
+export const holdsContents = (library: Library, id: string): boolean => unheldIn(library, id).length === 0
+
 // バインダ folder を、中のページごと組んだエントリ（中のページが表に 1 枚でも無いか、中身を持っていなければ undefined）
 export function binderEntryOf(pages: Pages, folder: BinderFolder): BinderEntry | undefined {
   const parts = folder.lineup.map(r => heldRow(pages, r.id))

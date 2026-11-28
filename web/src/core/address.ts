@@ -7,12 +7,11 @@
 
 import type { CoreCatalog } from "./core-catalog"
 import { arrangementValueOf } from "./def/screen-arrangement"
-import type { Library } from "./folders"
-import { NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
+import type { Library, PageMeta } from "./folders"
+import { NO_OUTERMOST, openableBookMetaIn, outermostOf, outsideBinderMetaIn, outsidePageMetaIn } from "./folders-tree"
 import type { Point } from "./geom"
-import type { ItemPage } from "./placed"
 import { sameData } from "./same"
-import type { BinderEntry, Book } from "./schema/book"
+import type { BinderMeta } from "./schema/book"
 import {
   NO_PAGE,
   NO_REFERENCE,
@@ -176,11 +175,11 @@ export function moved(a: Address, b: Address, pushes: ReadonlySet<string> = new 
 
 // 場所 place が、書庫 library で開けるブックの外のページか、開けるブックの外のバインダの中のページを名指していれば、そのページか、そのバインダ
 // （ブックを名指す場所・ページを名指さない場所は undefined）
-function outsideAt(library: Library, place: StagePlace): ItemPage | BinderEntry | undefined {
+function outsideAt(library: Library, place: StagePlace): PageMeta | BinderMeta | undefined {
   if (place.outermost !== NO_OUTERMOST || place.page === null) return undefined
   const o = outermostOf(library, place.page)
   if (o === NO_OUTERMOST || o.kind === "book") return undefined
-  return o.kind === "page" ? outsidePageIn(library, o.id) : outsideBinderIn(library, o.id)
+  return o.kind === "page" ? outsidePageMetaIn(library, o.id) : outsideBinderMetaIn(library, o.id)
 }
 
 // ブックを名指さずページを名指す場所 place の、そのページが書庫 library でブックの中に在れば、そのブックを名指す場所（ブックの外のページだった物が、ブックの中へ移されたあと）。
@@ -193,14 +192,9 @@ function inBookNow(library: Library, place: StagePlace): StagePlace {
 
 // ステージ stage に、場所 place を当てはめる（ブックもページも名指さない場所は何も開かず、ブックを名指さずページを名指す場所は、ブックの外のページか、そのページを入れているブックの外のバインダを開く。
 // ブックの無いページは開かず、開けたものに倍率とずらす量を戻す。ステージが開いていたページをそのまま開くなら、広さ area と origin は保つ）
-function placed(
-  catalog: CoreCatalog,
-  books: Readonly<Record<string, Book>>,
-  library: Library,
-  stage: Stage,
-  place: StagePlace,
-): Stage {
-  const book = place.outermost === NO_OUTERMOST ? undefined : books[place.outermost]
+// 開くのは、ブックメタとページメタで足りる（中身を持っていない物も開く）
+function placed(catalog: CoreCatalog, library: Library, stage: Stage, place: StagePlace): Stage {
+  const book = place.outermost === NO_OUTERMOST ? undefined : openableBookMetaIn(library, place.outermost)
   const outside = outsideAt(library, place)
   // 表示領域の大きさ（URL には書かない）はステージのまま
   const fresh = { ...newStage(stage.id), view: stage.view }
@@ -237,13 +231,7 @@ function placed(
 // ステージを並べるスクリーンが場所に 1 枚も無ければ、今のうちいちばん最近カレントにした 1 枚を、後ろに残す）。カレントにした順は場所のとおり。
 // ステージを並べるスクリーンのステージは、左から同じ番号のものを使い回し、足りなければ足す（MAX_STAGES まで）。無いブック・書庫 library で開けないブックの外のページを名指すステージは開かず（全部がそうなら、そのスクリーンも開かない）。
 // 場所にステージが無ければ、そのスクリーンのステージは今のまま。場所にスクリーンが無ければ、窓は今のまま。プラグイン状態は当てはめない（store の locate が当てはめる）
-export function placeAt(
-  catalog: CoreCatalog,
-  books: Readonly<Record<string, Book>>,
-  library: Library,
-  win: WindowState,
-  address: Address,
-): WindowState {
+export function placeAt(catalog: CoreCatalog, library: Library, win: WindowState, address: Address): WindowState {
   if (address.screens.length === 0) return win
   let issued = win.issued
   let issuedScreens = win.issuedScreens
@@ -263,7 +251,7 @@ export function placeAt(
     const named = (place.stages?.places ?? []).slice(0, MAX_STAGES).map(p => inBookNow(library, p))
     const places = named.filter(p =>
       p.outermost !== NO_OUTERMOST
-        ? books[p.outermost] !== undefined
+        ? openableBookMetaIn(library, p.outermost) !== undefined
         : p.page === null || outsideAt(library, p) !== undefined,
     )
     if (named.length > 0 && places.length === 0) continue
@@ -273,7 +261,7 @@ export function placeAt(
       continue
     }
     const base = was?.stages
-    const stages = places.map((p, i) => placed(catalog, books, library, base?.stages[i] ?? newStage(`s${++issued}`), p))
+    const stages = places.map((p, i) => placed(catalog, library, base?.stages[i] ?? newStage(`s${++issued}`), p))
     const wanted = named[Math.min(Math.max(0, place.stages?.current ?? 0), named.length - 1)]
     const current = stages[Math.max(0, wanted ? places.indexOf(wanted) : 0)] as Stage
     const share = Math.min(1 - MIN_SHARE, Math.max(MIN_SHARE, place.stages?.share ?? 0.5))

@@ -5,7 +5,7 @@ import { BROKEN, HOME_ID, isHeld, pageMetaRowOf, TRASH_ID } from "../../web/src/
 import { recordsOf } from "../../web/src/core/folders-books"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import type { Book } from "../../web/src/core/schema/book"
-import { openedEntry } from "../../web/src/core/stage"
+import { NOTHING_OPENED, openedEntry } from "../../web/src/core/stage"
 import { NOT_INSIDE, PURGED } from "../../web/src/core/unreadable"
 import { screenOf } from "../../web/src/core/window"
 import { OFFLINE_MS, QUIET_MS } from "../../web/src/host-client/link-watch"
@@ -497,6 +497,22 @@ test("名乗りの答えを待つ間に開く物が変わったら、答えの�
   ])
   expect(heldOf(store, "q1")).toBe(true)
   expect(heldOf(store, "p1")).toBe(true)
+})
+
+test("中身を持たないブックも開け、開くと常駐に名乗り、答えで中身を持つ", async () => {
+  const { store, holds } = await holdingWindow()
+  expect(heldOf(store, "q1")).toBe(false)
+  expect(store.actions.showBook("b2")).toBe(true)
+  const opened = store.state
+    .getState()
+    .window.screens.flatMap(sc => sc.stages?.stages ?? [])
+    .map(st => st.opened)
+  expect(
+    opened.some(o => o !== NOTHING_OPENED && o.outermost.id === "b2" && o.kind === "page" && o.page === "q1"),
+  ).toBe(true)
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1", "b2"]])
+  expect(heldOf(store, "q1")).toBe(true)
 })
 
 test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {

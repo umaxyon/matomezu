@@ -29,7 +29,7 @@ import { idsIn } from "./ids"
 import type { KeyBinding } from "./keys"
 import { backyardEntryIn, inputFor, type WithFolders } from "./permission-input"
 import type { WithSource } from "./record-source"
-import type { BinderEntry, Book, BookMeta } from "./schema/book"
+import type { BinderMeta, BookMeta } from "./schema/book"
 
 // ステップの出どころ
 export type Source =
@@ -132,9 +132,9 @@ export function actionQuery(
 // ステージで開いている物（ステージエントリ）のうち、問う相手になる物: ブック（book）か、ブックの外のページ（そのページ page と、認可ステップに見せるフォルダの列 folders）
 // ブックの外のバインダを開いているなら、開いているページと、そのバインダ（binder。中のページごと。ブックが対象のアクションは、core/perform-permit.ts の openedAnswer がバインダで問う）
 export type AskedOutermost =
-  | { book: Book }
+  | { book: BookMeta }
   | Pick<AskedPage, "page" | "folders">
-  | (Pick<AskedPage, "page" | "folders"> & { binder: BinderEntry })
+  | (Pick<AskedPage, "page" | "folders"> & { binder: BinderMeta })
 
 // アクション action を、開いている物 on の所 where を変える物として問う（アクションの対象は見ない。ブックの外のページの所は、その中の物 ids だけ）
 export function openedQuery(action: string, on: AskedOutermost, where?: Where): Query {
