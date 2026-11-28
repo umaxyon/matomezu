@@ -121,6 +121,9 @@ export interface FrameActions {
   openOutsideBinder(stage: string, binder: string, page?: string): string
   // 開く物 to を、ステージ stage で開いて（stage が NO_STAGE なら窓に出して。showBookStage・showOutsidePageStage・showOutsideBinderStage）、開いたステージの id を返す（開けなければ NO_STAGE）
   openToStage(to: OpenTo, stage: string): string
+  // ステージ stage が開いている物の中身を、窓が全部持ったら run を行う（持っていれば今すぐ。開いたあとの続きで、中身を読む事〈見せる・選ぶ・印刷プレビュー〉に使う）。
+  // 届く前に、そのステージの開いている物が替わるか、ステージが無くなったら行わない。同じステージには、最後に頼んだ物だけを行う
+  whenContentsHeld(stage: string, run: () => void): void
   makeScreenCurrent(id: string): void // 開いているスクリーン id をカレントスクリーンにする（見せるかはスクリーンアレンジメントが決める。退いた物の中は残す）
   showStage(id: string): void // ステージ id をカレントにし、それを並べているスクリーンをカレントスクリーンにする（そのステージを見せる）
   // ステージ stage をカレントにして右に何も開いていないステージを足し、足したステージの id を返す（足せなければ NO_STAGE）。ほかは split と同じ
