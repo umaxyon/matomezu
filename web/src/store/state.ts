@@ -339,8 +339,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（ホストが無ければ NO_ASSET_URL）。base のフック useAssetUrl を通して使う
   assetUrl(id: string): string
-  // アセット asset を指すページの id（窓の表の、中身を持つページから。ホストが在れば、先に書庫の全部から中身ごと引いてもらって表に入れる）。
-  // 落としたファイルと同じ物を探すのに使う（プラグインに渡す actions には入れない）。ホストが答えなければ、窓が持つページだけから探す
+  // アセット asset を指すページの id（ホストが在れば、書庫の全部からホストに引いてもらう。ホストが無いか答えなければ、窓の表の中身を持つページから）。
+  // 落としたファイルと同じ物を探すのに使う（プラグインに渡す actions には入れない。中身は withContentsOf で取る）
   assetPages(asset: string): Promise<readonly string[]>
   // 利用者が端末で打つ matomezu の名前（Windows で npm の .cmd なら matomezu.cmd）。base のフック useMatomezuCommand を通して使う（プラグインに渡す actions には入れない）
   readonly command: string
@@ -537,7 +537,11 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   clipboardEventWaitMs?: number
   // アセット（画像のバイト列）をホストに置く口と、中身を読む URL。無ければ、置くと投げ（E416）、URL は NO_ASSET_URL
   // pages は、アセットを指すページを書庫の全部から中身ごと引いてもらい、窓の表に入れる口（無ければ、窓の表から探すだけ）
-  assetsHost?: { put(bytes: Blob): Promise<AssetPut>; url(id: string): string; pages?(asset: string): Promise<unknown> }
+  assetsHost?: {
+    put(bytes: Blob): Promise<AssetPut>
+    url(id: string): string
+    pages?(asset: string): Promise<readonly string[]>
+  }
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・ワークルームの AI に更新を頼むのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; ask(workroom: string): Promise<boolean> }

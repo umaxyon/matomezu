@@ -235,7 +235,7 @@ func TestAIImportsAnAsset(t *testing.T) {
 	}
 }
 
-// 落としたファイルと同じアセットを指すページは、書庫の全部から中身ごと引ける（指すページが無ければ空）
+// 落としたファイルと同じアセットを指すページは、書庫の全部から id で引ける（指すページが無ければ空）
 func TestAssetPagesFindsThePagesThatPointToAnAsset(t *testing.T) {
 	t.Parallel()
 	h, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
@@ -252,15 +252,15 @@ func TestAssetPagesFindsThePagesThatPointToAnAsset(t *testing.T) {
 	if err != nil || !out.OK {
 		t.Fatalf("page-create: %v %+v", err, out)
 	}
+	var made struct {
+		Page string `json:"page"`
+	}
+	if err := json.Unmarshal(out.Result, &made); err != nil {
+		t.Fatal(err)
+	}
 	pages, err := h.AssetPages(used.Asset)
-	if err != nil || len(pages) != 1 {
-		t.Fatalf("asset pages = %v, %v", pages, err)
-	}
-	var page struct {
-		Asset string `json:"asset"`
-	}
-	if err := json.Unmarshal(pages[0]["page"].(json.RawMessage), &page); err != nil || page.Asset != used.Asset {
-		t.Fatalf("page = %s, %v", pages[0]["page"], err)
+	if err != nil || len(pages) != 1 || pages[0] != made.Page {
+		t.Fatalf("asset pages = %v, %v (made %s)", pages, err, made.Page)
 	}
 	if none, err := h.AssetPages(other.Asset); err != nil || len(none) != 0 {
 		t.Fatalf("asset pages of an unused asset = %v, %v", none, err)

@@ -54,7 +54,7 @@ export interface HostClient {
   movedIfOff(ids: readonly string[]): Promise<readonly MovedIfOff[] | typeof BROKEN>
   // ページ ids のそれぞれを使っている見える所のページを、常駐に引いてもらう（完全に消す前の確かめ）。常駐が断るか（200 でない）つながらなければ E419 を投げる
   pageUsers(ids: readonly string[]): Promise<PageUsers>
-  // アセット asset を指すページを、常駐に書庫の全部から中身ごと引いてもらい、窓の表に中身を持つ行として入れて、その id を返す（落としたファイルと同じ物探し）。
+  // アセット asset を指すページの id を、常駐に書庫の全部から引いてもらう（落としたファイルと同じ物探し。窓の表は変えない）。
   // 常駐が断るか（200 でない）つながらなければ E420 を投げる
   assetPages(asset: string): Promise<readonly string[]>
   // 新しい版を今確かめるのを頼む（結果は知らせでも入る）。常駐が断るか（200 でない）つながらなければ E410 を投げる

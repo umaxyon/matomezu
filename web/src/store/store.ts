@@ -1445,8 +1445,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
     assetPages: async asset => {
       // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）
-      await options.assetsHost?.pages?.(asset).catch(() => undefined)
-      return pagesUsingAsset(catalog, Object.values(getState().pages).filter(isHeld), asset)
+      const found = await options.assetsHost?.pages?.(asset).catch(() => undefined)
+      return found ?? pagesUsingAsset(catalog, Object.values(getState().pages).filter(isHeld), asset)
     },
     command: options.command ?? "matomezu",
     purgeUnreadable: async id => {
