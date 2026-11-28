@@ -178,7 +178,7 @@ func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 		t.Fatalf("remove = %+v, %v", out, err)
 	}
 	hub.mu.Lock()
-	left := len(hub.replies) + len(hub.replyOrder)
+	left := len(hub.replies.byKey) + len(hub.replies.order)
 	hub.mu.Unlock()
 	if left != 0 {
 		t.Fatalf("replies after the recipient left = %d", left)

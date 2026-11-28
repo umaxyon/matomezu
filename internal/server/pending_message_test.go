@@ -41,7 +41,7 @@ func remoteDelivery(to, id, text string) delivery {
 		peer:     "H2",
 		host:     "h2",
 		limit:    rallyLimitDefault,
-		envelope: Envelope{ID: id, From: Address{Host: "H2", Workroom: "ひよこ"}, To: Address{Host: "H1", Workroom: "すずめ"}, Text: text},
+		envelope: Envelope{ID: id, From: Address{Host: "H2", Workroom: "ひよこ"}, To: Address{Host: "H1", Workroom: "すずめ"}, Text: text, Sender: "ai"},
 	}
 }
 

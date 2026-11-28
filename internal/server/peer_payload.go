@@ -8,7 +8,7 @@ package server
 import (
 	"fmt"
 	"os"
-	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -26,19 +26,31 @@ type hostQueues struct {
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 }
 
-// undeliveredReasons は、ほかのホストへの 1 通が届かなかったときに、届かなかった結果の先へ渡す理由。運ぶときの答えの理由を、この表で決めた物にする（無い物は refused）
+// 届かなかった結果の理由（届かなかった結果の先へ渡す物は、このどれか）
+const (
+	reasonNotAccepted = "not-accepted" // 受けるホストの利用者が、そのホストからのプラグイン宛てを受けない
+	reasonRefused     = "refused"
+	reasonUnreachable = "unreachable"
+	reasonNoAnswer    = "no-answer"
+	reasonNoRecipient = "no-recipient"
+	reasonRallyLimit  = "rally-limit"
+	reasonHopLimit    = "hop-limit"
+	reasonCancelled   = "cancelled" // 承認待ちのまま終わった
+)
+
+// undeliveredReasons は、ほかのホストへ運ぶときの答えの理由 → 届かなかった結果の理由（無い物は refused）
 var undeliveredReasons = map[string]string{
-	"not-accepted":      "not-accepted",
-	"refused":           "refused",
-	"unreachable":       "unreachable",
-	"no-answer":         "no-answer",
-	"no-recipient":      "no-recipient",
-	"unknown-recipient": "no-recipient",
-	"rally-limit":       "rally-limit",
-	"hop-limit":         "hop-limit",
-	"unknown-host":      "unreachable",
-	"protocol-mismatch": "unreachable",
-	"host-closed":       "unreachable",
+	"not-accepted":      reasonNotAccepted,
+	"refused":           reasonRefused,
+	"unreachable":       reasonUnreachable,
+	"no-answer":         reasonNoAnswer,
+	"no-recipient":      reasonNoRecipient,
+	"unknown-recipient": reasonNoRecipient,
+	"rally-limit":       reasonRallyLimit,
+	"hop-limit":         reasonHopLimit,
+	"unknown-host":      reasonUnreachable,
+	"protocol-mismatch": reasonUnreachable,
+	"host-closed":       reasonUnreachable,
 }
 
 // undeliveredReason は、運ぶときの答えの理由 reason の、届かなかった結果の理由
@@ -46,7 +58,7 @@ func undeliveredReason(reason string) string {
 	if r, ok := undeliveredReasons[reason]; ok {
 		return r
 	}
-	return "refused"
+	return reasonRefused
 }
 
 // pairedRecord は、ペアリングしたホスト hostID のレコードとホストエイリアス（ペアリングしていなければ ok が偽）
@@ -81,11 +93,11 @@ func (f *pairedFrom) id() string {
 func (h *Hub) pairedFromHeld(hostID string, sc sendChain) (*pairedFrom, *Performed) {
 	e := h.entrance.Load()
 	if sc.from == nil || e == nil {
-		return nil, &Performed{OK: false, Reason: "refused", Detail: "another host sends payloads only from a receiver"}
+		return nil, &Performed{OK: false, Reason: reasonRefused, Detail: "another host sends payloads only from a receiver"}
 	}
 	r, label, ok := e.peers.pairedRecord(hostID)
 	if !ok {
-		return nil, &Performed{OK: false, Reason: "refused", Detail: "the host that sent the payload is not paired with this host any more"}
+		return nil, &Performed{OK: false, Reason: reasonRefused, Detail: "the host that sent the payload is not paired with this host any more"}
 	}
 	return &pairedFrom{hostID: hostID, label: label, sender: *sc.from, asUser: r.Requests == requestsAsUser, limit: rallyLimitOf(r)}, nil
 }
@@ -94,18 +106,18 @@ func (h *Hub) pairedFromHeld(hostID string, sc sendChain) (*pairedFrom, *Perform
 // 運べなかったときに行う届かなかった結果の先は failed（無ければ nil）。今運べないと分かれば、その理由を返す（h.mu を持って呼ぶ）
 func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSender, from, fromRoom string, byPairedHost bool, failed *pendingReceive, now time.Time) (delivery, *Performed) {
 	if byPairedHost {
-		return delivery{}, &Performed{OK: false, Reason: "refused", Detail: "a receiver run for a payload from another host sends payloads only within this host, so the payload to host " + m.To.HostID + " cannot be sent"}
+		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: "a receiver run for a payload from another host sends payloads only within this host, so the payload to host " + m.To.HostID + " cannot be sent"}
 	}
 	e := h.entrance.Load()
 	if e == nil {
-		return delivery{}, &Performed{OK: false, Reason: "unreachable", Detail: "this host does not connect to other hosts now (the user's setting is off), so the payload to host " + m.To.HostID + " cannot be sent"}
+		return delivery{}, &Performed{OK: false, Reason: reasonUnreachable, Detail: "this host does not connect to other hosts now (the user's setting is off), so the payload to host " + m.To.HostID + " cannot be sent"}
 	}
 	_, label, ok := e.peers.pairedRecord(m.To.HostID)
 	if !ok {
-		return delivery{}, &Performed{OK: false, Reason: "refused", Detail: "no paired host has the id " + m.To.HostID + ", so the payload to it cannot be sent"}
+		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: "no paired host has the id " + m.To.HostID + ", so the payload to it cannot be sent"}
 	}
 	if m.To.Receiver == "" && !fitsName(m.To.Workroom) {
-		return delivery{}, &Performed{OK: false, Reason: "no-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters, so the payload to host %s cannot be sent", workroomNameMax, label)}
+		return delivery{}, &Performed{OK: false, Reason: reasonNoRecipient, Detail: fmt.Sprintf("no workroom has a name longer than %d characters, so the payload to host %s cannot be sent", workroomNameMax, label)}
 	}
 	env := Envelope{
 		ID:          id,
@@ -127,7 +139,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 		}
 	}
 	if len(mustJSON(env)) > envelopeBodyMax {
-		return delivery{}, &Performed{OK: false, Reason: "refused", Detail: "the payload to host " + label + " is too large to send"}
+		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: "the payload to host " + label + " is too large to send"}
 	}
 	return delivery{envelope: env, from: from, toHost: m.To.HostID, host: label, failed: failed, plugin: m.Plugin, reply: m.ReplyReceiver}, nil
 }
@@ -141,13 +153,10 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 		return MessageSent{Reason: "refused", Detail: "this host is not paired with the host that sent the payload"}
 	}
 	if r.ReceiverPayloads != receiverPayloadsAccepted {
-		return MessageSent{Reason: "not-accepted", Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
+		return MessageSent{Reason: reasonNotAccepted, Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
 	}
 	spent := env.Spent
 	from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
-	if from.Kind == "" {
-		from.Kind = "ai"
-	}
 	done, more := h.receiveOne(pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin})
 	go h.receiveAll(more)
 	if !done.OK {
@@ -167,7 +176,7 @@ func (h *Hub) carryLaterHeld(ds []delivery) {
 			h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, plugin: d.plugin, peer: d.toHost})
 		}
 		if d.failed != nil && d.envelope.Receiver == nil {
-			h.keepAwaitingHeld(d)
+			h.approvalWaits.keep(approvalWaitKey(d.toHost, d.envelope.ID), *d.failed, approvalWaitsMax)
 		}
 	}
 	q := &h.hostQueues
@@ -178,7 +187,7 @@ func (h *Hub) carryLaterHeld(ds []delivery) {
 	}
 	for _, d := range ds {
 		if len(q.waiting[d.toHost]) >= hostQueueMax {
-			go h.notCarried(d, Performed{OK: false, Reason: "unreachable", Detail: fmt.Sprintf("more than %d payloads wait to be carried to host %s", hostQueueMax, d.host)})
+			go h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: fmt.Sprintf("more than %d payloads wait to be carried to host %s", hostQueueMax, d.host)})
 			continue
 		}
 		q.waiting[d.toHost] = append(q.waiting[d.toHost], d)
@@ -212,12 +221,12 @@ func (h *Hub) carryQueue(hostID string) {
 func (h *Hub) carryOne(d delivery) {
 	e := h.entrance.Load()
 	if e == nil {
-		h.notCarried(d, Performed{OK: false, Reason: "unreachable", Detail: "this host does not connect to other hosts now (the user's setting is off)"})
+		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: "this host does not connect to other hosts now (the user's setting is off)"})
 		return
 	}
 	c, base, ok := h.peerTarget(e, d.toHost)
 	if !ok {
-		h.notCarried(d, Performed{OK: false, Reason: "unreachable", Detail: "where host " + d.host + " listens is not known"})
+		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: "where host " + d.host + " listens is not known"})
 		return
 	}
 	sent := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
@@ -238,10 +247,10 @@ func (h *Hub) carryOne(d delivery) {
 // notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事と承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残す（h.mu を持たずに呼ぶ）
 func (h *Hub) notCarried(d delivery, why Performed) {
 	h.mu.Lock()
-	if w, ok := h.replies[d.envelope.ID]; ok && d.reply != nil && w.peer == d.toHost {
-		h.forgetReplyHeld(d.envelope.ID)
+	if w, ok := h.replies.get(d.envelope.ID); ok && d.reply != nil && w.peer == d.toHost {
+		h.replies.forget(d.envelope.ID)
 	}
-	h.forgetAwaitingHeld(awaitingKey(d.toHost, d.envelope.ID))
+	h.approvalWaits.forget(approvalWaitKey(d.toHost, d.envelope.ID))
 	h.mu.Unlock()
 	if d.failed == nil {
 		fmt.Fprintln(os.Stderr, stamp(), "the payload", d.envelope.ID, "to host", d.host, "was not delivered:", why.Reason, why.Detail)
@@ -295,12 +304,13 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 		h.mu.Unlock()
 		return replySent(done)
 	}
-	w, ok := h.replies[env.InReplyTo]
+	w, ok := h.replies.get(env.InReplyTo)
 	if !ok || w.peer != host || w.recipient != "" {
 		h.mu.Unlock()
 		return MessageSent{Reason: "no-reply-wait", Detail: "no message from this host waits for a reply with that replyTo (a message takes one reply)"}
 	}
-	h.forgetReplyHeld(env.InReplyTo)
+	h.replies.forget(env.InReplyTo)
+	h.approvalWaits.forget(approvalWaitKey(host, env.InReplyTo)) // 返事が来たので、承認待ちのまま終わる事はもう無い
 	h.mu.Unlock()
 	r.to, r.plugin = w.to, w.plugin
 	done, more := h.receiveOne(r)
@@ -325,58 +335,27 @@ func replySent(done Performed) MessageSent {
 // （キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
 // 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えはメモリだけで、起動し直すと消え、awaitingMax 件を超えたら古い物から忘れる
 
-// awaitingMax は、承認を待つかもしれない 1 通を覚えておく数
-const awaitingMax = 1000
+// approvalWaitsMax は、承認を待つかもしれない 1 通を覚えておく数
+const approvalWaitsMax = 1000
 
-// approvalWaits は、承認を待つかもしれない 1 通の覚え（awaitingKey → 届かなかった結果の先）と、入れた順
-type approvalWaits struct {
-	byKey map[string]pendingReceive
-	order []string
-}
+// approvalWaitKey は、ホスト hostID へ運んだ封筒 id の、承認を待つかもしれない 1 通の覚えの鍵（approvalWaitHost で、ホスト id を取り出せる）
+func approvalWaitKey(hostID, id string) string { return hostID + "\x00" + id }
 
-// awaitingKey は、ホスト hostID へ運んだ封筒 id の覚えの鍵
-func awaitingKey(hostID, id string) string { return hostID + "\x00" + id }
+// approvalWaitHost は、覚えの鍵 k のホスト id
+func approvalWaitHost(k string) string { host, _, _ := strings.Cut(k, "\x00"); return host }
 
-// keepAwaitingHeld は、ほかのホストのワークルームへ運ぶ 1 通 d の、届かなかった結果の先を覚える（h.mu を持って呼ぶ）
-func (h *Hub) keepAwaitingHeld(d delivery) {
-	a := &h.approvalWaits
-	if a.byKey == nil {
-		a.byKey = map[string]pendingReceive{}
-	}
-	k := awaitingKey(d.toHost, d.envelope.ID)
-	h.forgetAwaitingHeld(k)
-	a.byKey[k] = *d.failed
-	a.order = append(a.order, k)
-	for len(a.order) > awaitingMax {
-		delete(a.byKey, a.order[0])
-		a.order = a.order[1:]
-	}
-}
-
-// forgetAwaitingHeld は、覚え k を忘れる（h.mu を持って呼ぶ）
-func (h *Hub) forgetAwaitingHeld(k string) {
-	a := &h.approvalWaits
-	if _, ok := a.byKey[k]; !ok {
-		return
-	}
-	delete(a.byKey, k)
-	a.order = slices.DeleteFunc(a.order, func(o string) bool { return o == k })
-}
-
-// notApproved は、ほかのホストから届いた、承認待ちのまま終わったことを知らせる封筒 env を受ける: 覚えた 1 通なら、その届かなかった結果の先を理由 cancelled で行って真を返す。
+// receiveNotApproved は、ほかのホストから届いた、承認待ちのまま終わったことを知らせる封筒 env を受ける: 覚えた 1 通なら、その届かなかった結果の先を理由 cancelled で行って真を返す。
 // 覚えていなければ偽（送り手の AI がいれば、キャンセルの知らせとして知らせる）（h.mu を持たずに呼ぶ）
-func (h *Hub) notApproved(env Envelope) bool {
-	k := awaitingKey(env.From.Host, env.Cancel)
+func (h *Hub) receiveNotApproved(env Envelope) bool {
+	k := approvalWaitKey(env.From.Host, env.Cancel)
 	h.mu.Lock()
-	r, ok := h.approvalWaits.byKey[k]
-	if ok {
-		h.forgetAwaitingHeld(k)
-	}
+	r, ok := h.approvalWaits.get(k)
+	h.approvalWaits.forget(k)
 	h.mu.Unlock()
 	if !ok {
 		return env.To.Workroom == ""
 	}
-	r.failed = &Performed{OK: false, Reason: "cancelled", Detail: "the payload waited for the approval of the user of the receiving host, and was not approved"}
+	r.failed = &Performed{OK: false, Reason: reasonCancelled, Detail: "the payload waited for the approval of the user of the receiving host, and was not approved"}
 	go func() {
 		_, more := h.receiveOne(r)
 		h.receiveAll(more)

@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -166,31 +165,11 @@ func (h *Hub) replyBody(d delivery) string {
 }
 
 // keepReplyHeld は、返事を待つ 1 通を覚える（repliesMax 件まで。古い物から忘れる。h.mu を持って呼ぶ）
-func (h *Hub) keepReplyHeld(id string, w replyWait) {
-	if h.replies == nil {
-		h.replies = map[string]replyWait{}
-	}
-	h.forgetReplyHeld(id)
-	h.replies[id] = w
-	h.replyOrder = append(h.replyOrder, id)
-	for len(h.replyOrder) > repliesMax {
-		delete(h.replies, h.replyOrder[0])
-		h.replyOrder = h.replyOrder[1:]
-	}
-}
-
-// forgetReplyHeld は、返事を待つ 1 通 id を忘れる（h.mu を持って呼ぶ）
-func (h *Hub) forgetReplyHeld(id string) {
-	if _, ok := h.replies[id]; !ok {
-		return
-	}
-	delete(h.replies, id)
-	h.replyOrder = slices.DeleteFunc(h.replyOrder, func(o string) bool { return o == id })
-}
+func (h *Hub) keepReplyHeld(id string, w replyWait) { h.replies.keep(id, w, repliesMax) }
 
 // dropGoneRepliesHeld は、受けた参加者が退室した、返事を待つ 1 通を忘れる（行き場が無いので。ほかのホストの参加者が受けた物は、ペアリングを解いたときに忘れる。h.mu を持って呼ぶ）
 func (h *Hub) dropGoneRepliesHeld() {
-	if len(h.replies) == 0 {
+	if len(h.replies.byKey) == 0 {
 		return
 	}
 	records, err := h.participantsHeld()
@@ -203,11 +182,7 @@ func (h *Hub) dropGoneRepliesHeld() {
 			joined[r.ID] = true
 		}
 	}
-	for id, w := range h.replies {
-		if w.recipient != "" && !joined[w.recipient] {
-			h.forgetReplyHeld(id)
-		}
-	}
+	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.recipient != "" && !joined[w.recipient] })
 }
 
 // replyTo は、参加者 req.Participant が、封筒 req.ReplyTo に返事する（引数 req.Args で、返事を受けるレシーバーをその AI が行う）。
@@ -227,12 +202,12 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 		h.mu.Unlock()
 		return *refused, nil
 	}
-	w, ok := h.replies[req.ReplyTo]
+	w, ok := h.replies.get(req.ReplyTo)
 	if !ok || w.recipient != req.Participant {
 		h.mu.Unlock()
 		return MessageSent{Reason: "no-reply-wait", Detail: "no message to you waits for a reply with that replyTo (a message takes one reply)"}, nil
 	}
-	h.forgetReplyHeld(req.ReplyTo)
+	h.replies.forget(req.ReplyTo)
 	h.mu.Unlock()
 	if w.peer != "" {
 		sent := h.replyToHost(w.peer, roomName(rooms, sender.Workroom), req)

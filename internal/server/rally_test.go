@@ -66,7 +66,7 @@ func TestRallyFromAnotherHostCountsBothSides(t *testing.T) {
 	peerFrom := func(rally int) bool {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		return h.deliver(delivery{to: "P", peer: "H", host: "behoma", limit: 2, envelope: Envelope{ID: newEnvelopeID(), From: Address{Host: "H", Workroom: "w"}, Text: "t", Rally: rally}})
+		return h.deliver(delivery{to: "P", peer: "H", host: "behoma", limit: 2, envelope: Envelope{ID: newEnvelopeID(), From: Address{Host: "H", Workroom: "w"}, Text: "t", Rally: rally, Sender: "ai"}})
 	}
 	for _, c := range []struct {
 		rally int

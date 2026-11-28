@@ -255,6 +255,7 @@ func (h *Hub) sendCancelToHost(p pendingMessage) {
 		To:     Address{Host: p.SenderHost, Workroom: p.SenderRoom},
 		Text:   gistOf(p.Body), // 送り手のホストは送った本文を持たないので、どの 1 通かを示す頭を運ぶ
 		SentAt: storage.Stamp(time.Now()),
+		Sender: "ai", // 送り手は、取り消された 1 通の受け手の AI
 		Cancel: p.ID,
 		// 送り手のホストは、届かなかった結果の先を行い、送り手の AI には知らせない
 		Undelivered: p.undelivered,
