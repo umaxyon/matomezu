@@ -139,8 +139,8 @@ func TestWSLProxyForwards(t *testing.T) {
 	echoThrough(t, ln, port)
 
 	link.Unlisten()
-	if link.State() != WSLProxyNotListening || link.Listening() {
-		t.Fatalf("after Unlisten: %s, listening %v", link.State(), link.Listening())
+	if link.State() != WSLProxyNotListening || link.ListenAsked() {
+		t.Fatalf("after Unlisten: %s, listening %v", link.State(), link.ListenAsked())
 	}
 	if _, err := ln.Accept(); err == nil {
 		t.Fatal("the listener for the old listen still accepts")

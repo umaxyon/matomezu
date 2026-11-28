@@ -332,7 +332,9 @@ func TestTheWSLProxyListensOnlyWhileAllowed(t *testing.T) {
 func TestTheWSLProxyTellsWhenItCannotStart(t *testing.T) {
 	t.Parallel()
 	f := newFakeWSLProxy()
-	f.first = func(int) (string, bool) { return `'matomezu' is not recognized as an internal or external command`, true }
+	f.first = func(int) (string, bool) {
+		return `'matomezu' is not recognized as an internal or external command`, true
+	}
 	h := connectWSLHost(t, f)
 	f.started(t)
 	s := waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyUnavailable && s.Open })
@@ -411,7 +413,7 @@ func TestARequestThroughTheWSLProxyComesFromTheHeaderAddress(t *testing.T) {
 	})
 }
 
-// running のあとで WSLプロキシが終わると、様子は stopped になり、入口は開いたまま、WSLプロキシの見つけたホストは消えて窓に知らせる
+// running のあとで WSLプロキシが終わると、WSLプロキシの見つけたホストは消えて窓に知らせる
 func TestTheWSLProxyEndingDropsItsSightings(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間（パッケージの変数）を替える")
 	seen, _ := json.Marshal(map[string]any{"sighting": map[string]any{"HostID": "mac", "Protocol": peer.Protocol, "Name": "mac", "Addr": "192.0.2.9", "Port": 7300, "life": 120}})
@@ -433,12 +435,27 @@ func TestTheWSLProxyEndingDropsItsSightings(t *testing.T) {
 			t.Fatal("the window was not told the host list without the sighting")
 		}
 	}
-	s := waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyStopped })
-	if !s.Open {
-		t.Fatalf("the entrance closed: %+v", s)
-	}
 	if found := h.HostPeers().Found; len(found) != 0 {
 		t.Fatalf("found = %+v", found)
+	}
+}
+
+// WSL の入口がひとりでに止まったら（閉じたのでなく）、開き直さずに、WSLプロキシに待つのと名乗るのをやめるよう頼む
+func TestTheWSLProxyStopsListeningWhenTheEntranceStops(t *testing.T) {
+	t.Parallel()
+	f := newFakeWSLProxy()
+	h, _, _ := openWSLHost(t, f)
+	waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyRunning })
+	e := h.entrance.Load()
+	e.mu.Lock()
+	e.ln.Close()
+	e.mu.Unlock()
+	if a := f.waitAsk(t); !a.Unlisten {
+		t.Fatalf("ask after the entrance stopped = %+v", a)
+	}
+	s := waitHost(t, h, func(s HostStatus) bool { return !s.Open })
+	if s.Failed != HostListen || s.WSLProxy != peer.WSLProxyNotListening || s.WSLProxyAddrs != nil {
+		t.Fatalf("stopped = %+v", s)
 	}
 }
 
