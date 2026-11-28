@@ -70,6 +70,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 		Text:   req.Text,
 		SentAt: storage.Stamp(now),
 		Rally:  rally,
+		Sender: "ai",
 	}
 	sent := h.carryEnvelope(e, c, target.HostID, req.Host, base, env)
 	if sent.OK {
@@ -212,10 +213,10 @@ func fitsBody(env Envelope) bool {
 	return env.Text != "" && utf8.RuneCountInString(env.Text) <= messageTextMax
 }
 
-// fitsSender は、封筒の送り手が形に合うか: AI（Sender が空か ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
+// fitsSender は、封筒の送り手が形に合うか: AI（ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
 func fitsSender(env Envelope) bool {
 	switch env.Sender {
-	case "", "ai":
+	case "ai":
 		return fitsName(env.From.Workroom)
 	case "user":
 		return env.From.Workroom == "" && env.Cancel == ""
@@ -240,7 +241,7 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	if env.InReplyTo != "" {
 		return h.receiveReply(env)
 	}
-	if env.Cancel != "" && env.Undelivered && h.notApproved(env) {
+	if env.Cancel != "" && env.Undelivered && h.receiveNotApproved(env) {
 		return MessageSent{OK: true, Queued: true}
 	}
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
@@ -295,12 +296,9 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 // 捨て（返事の送り先をもう引けない）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。通り道に貸している行も同じにする
 // （渡せなければ行列に戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
-	// ペアリングを解いたホストとの間の、返事を待つ 1 通も忘れる（receiver.go）
-	for id, w := range h.replies {
-		if w.peer != "" && !known[w.peer] {
-			h.forgetReplyHeld(id)
-		}
-	}
+	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れる（receiver.go・peer_payload.go）
+	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })
+	h.approvalWaits.forgetIf(func(k string, _ pendingReceive) bool { return !known[approvalWaitHost(k)] })
 	for id, q := range h.wakeQueue {
 		kept := q[:0]
 		for _, it := range q {

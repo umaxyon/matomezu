@@ -41,8 +41,8 @@ type Envelope struct {
 	Rally  int     `json:"rally,omitempty"` // ほかのホストへ送る物の、送り手の AI の利用者トリガートークの後に、その送り先へ送った何通目か（rally.go。載せないホストもある）
 	// Cancel は、ほかのホストへ運ぶ、キャンセルの知らせの封筒だけが持つ: 送り先（送り手の AI）が送った封筒の、利用者がキャンセルした id。Text はその本文の頭（pending_message.go）
 	Cancel string `json:"cancel,omitempty"`
-	// ここからは matomezu ペイロードを運ぶ封筒の値（peer_payload.go）。Sender が user なら送り手はそのホストの利用者で、From.Workroom は空
-	Sender string `json:"sender,omitempty"`
+	// Sender は送り手の種類（ai か user。どの封筒も書く）。user なら送り手はそのホストの利用者で、From.Workroom は空。ここから下は matomezu ペイロードを運ぶ封筒の値（peer_payload.go）
+	Sender string `json:"sender"`
 	// Receiver は、レシーバー宛ての封筒の送り先のレシーバー（To.Workroom は空）で、Args はその引数。返事の封筒（InReplyTo）も Args に返事の引数を持つ
 	Receiver *engine.ReceiverDestination `json:"receiver,omitempty"`
 	Args     json.RawMessage             `json:"args,omitempty"`
@@ -246,6 +246,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			To:     Address{Host: self, Workroom: m.To.Workroom},
 			Text:   m.Text,
 			SentAt: storage.Stamp(now),
+			Sender: sender.Kind,
 		}}
 		if fromHost != nil {
 			// そのホストから届いた物と同じに届ける（そのホストの利用者からの物は AI ラリーに数えない）
@@ -346,6 +347,7 @@ func (h *Hub) sendHeld(records []participantRecord, rooms []workroomRecord, req 
 		To:     Address{Host: self, Workroom: to.Name},
 		Text:   req.Text,
 		SentAt: storage.Stamp(now),
+		Sender: "ai",
 	}}) {
 		return sendDecision{sent: rallyRefusal(to.Name, rallyLocalLimit)}
 	}
@@ -361,7 +363,7 @@ type delivery struct {
 	peer     string // 送り手のホスト id（同じホストの中なら空）
 	asUser   bool   // 利用者の頼みの印を付けるか（送り手のホストの requests が as-user か、送り手がこのホストの管理者か利用者。管理者のレシーバーが行った AI 自身へ送る物には付けない）
 	fromUser bool   // 送り手が画面の利用者か（AI ラリーに数えず、送り先の AI ラリーの数を 0 に戻す）
-	// unrallied は、レシーバーの run が、行った AI 自身に返した物か（AI とレシーバーの往復は、AI ラリーに数えない）
+	// unrallied は、AI ラリーに数えない物か: レシーバーの run が、行った AI 自身に返した物（AI とレシーバーの往復）と、ほかのホストの利用者が送り手の物
 	unrallied bool
 	// reply は、返事を受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへは返事を待つかだけを運ぶ。receiver.go）
 	reply  *engine.ReceiverDestination
@@ -411,15 +413,7 @@ func (h *Hub) deliver(d delivery) bool {
 	}
 	if d.fromUser {
 		h.markSeenHeld(e.ID)
-		if records, err := h.participantsHeld(); err == nil {
-			joined := map[string]bool{}
-			for _, r := range records {
-				if r.accepted() {
-					joined[r.ID] = true
-				}
-			}
-			h.rallyReset(d.to, joined)
-		}
+		h.rallyResetHeld(d.to)
 		head := userPayloadHead()
 		body := h.replyBody(d)
 		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true})
@@ -427,6 +421,10 @@ func (h *Hub) deliver(d delivery) bool {
 	}
 	if !d.unrallied && !h.rallyPasses(d) {
 		return false
+	}
+	if d.peer != "" && e.Sender == "user" {
+		// ほかのホストの利用者が送り手の物も、届いたら送り先の AI ラリーの数を 0 に戻す（利用者が手を入れたとみなす）
+		h.rallyResetHeld(d.to)
 	}
 	h.markSeenHeld(e.ID)
 	head := messageHead(e.From.Workroom, d.asUser)

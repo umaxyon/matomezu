@@ -134,12 +134,12 @@ export interface ReceiverDestination {
 }
 
 // 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。届いた 1 通に返すなら ctx.received.from.hostId）。省けばこのホスト
-export interface OnHost {
+export interface AtHost {
   hostId?: string
 }
 
 // matomezu ペイロードの送り先: どこかのホストの、ワークルームか、レシーバー
-export type Destination = (WorkroomDestination | ReceiverDestination) & OnHost
+export type Destination = (WorkroomDestination | ReceiverDestination) & AtHost
 
 // 送り先に届けられないときの扱い: refuse はアクションバルクごと断り、skip はその 1 通を送らないだけにする（送らなかったことは返さない）。
 // このホストの中の送り先にだけ書ける（ほかのホストに届いたかは、バルクを書いたあとに分かるので）
@@ -149,11 +149,11 @@ export type NoRecipient = "refuse" | "skip"
 // ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても知らせない
 type WhenUndelivered<To> =
   | { to: To & { hostId?: undefined }; noRecipient?: NoRecipient; undelivered?: never }
-  | { to: To & OnHost; noRecipient?: never; undelivered?: never }
-  | { to: To & OnHost; noRecipient?: never; undelivered: ReceiverDestination }
+  | { to: To & AtHost; noRecipient?: never; undelivered?: never }
+  | { to: To & AtHost; noRecipient?: never; undelivered: ReceiverDestination }
 
 // レコードが対象のアクションが送る matomezu ペイロード 1 通。送り手は行った者で、ここには書かない。
-// 返せるのは、行う者が利用者か、ワークルームに入っている AI のときだけ。常駐は、アクションバルクが通ったときだけ送る。
+// 返せるのは、行う者が利用者か、ワークルームに入っている AI か、レシーバーを行うペアリングしたホストのときだけ（ペアリングしたホストの送り手は受けた 1 通の送り手）。常駐は、アクションバルクが通ったときだけ送る。
 // 利用者が画面で行ったアクションが送った物には、利用者の頼みの印が付く（常駐が利用者として行うアクションは送れない）。
 // 届けられないとき（ワークルーム宛てなら、参加の確定したほかの参加者がいない・AI ラリーの上限を超える。レシーバー宛てなら、段数の上限を超える）、
 // noRecipient が refuse（省いたとき）ならバルクごと断り（no-recipient・rally-limit・hop-limit）、skip ならその 1 通を送らないだけにする。
