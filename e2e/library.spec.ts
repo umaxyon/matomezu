@@ -515,7 +515,7 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
     await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 2 })
     await page.mouse.move(b.x + b.width * at.x, b.y + b.height * at.y, { steps: 4 })
   }
-  expect(await names()).toEqual(["ドラッグの箱", "ドラッグ ア", "ドラッグ イ"])
+  await expect.poll(names).toEqual(["ドラッグの箱", "ドラッグ ア", "ドラッグ イ"])
 
   // 少し動かしただけでは掴まない（選ぶだけ）。2 回押しで中へ入るのも、そのまま
   await icon("ドラッグ イ").hover()
@@ -525,14 +525,14 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   await page.mouse.move(first.x + 22, first.y + 21)
   await page.mouse.up()
   await expect(icon("ドラッグ イ")).toHaveAttribute("aria-pressed", "true")
-  expect(await names()).toEqual(["ドラッグの箱", "ドラッグ ア", "ドラッグ イ"])
+  await expect.poll(names).toEqual(["ドラッグの箱", "ドラッグ ア", "ドラッグ イ"])
 
   // アイコンの間へ: イ を、箱の前へ。掴んだ行は薄くなり、落とす所に線が出る
   await dragTo(icon("ドラッグ イ"), icon("ドラッグの箱"), { x: 0.1, y: 0.5 })
   await expect(icon("ドラッグ イ")).toHaveAttribute("data-dragging", "true")
   await expect(icon("ドラッグの箱")).toHaveAttribute("data-drop", "before")
   await page.mouse.up()
-  expect(await names()).toEqual(["ドラッグ イ", "ドラッグの箱", "ドラッグ ア"])
+  await expect.poll(names).toEqual(["ドラッグ イ", "ドラッグの箱", "ドラッグ ア"])
   // 落としたあとの click で、落とした先の行を選んだり開いたりしない（選んでいた イ のまま）
   await expect(icon("ドラッグ イ")).toHaveAttribute("aria-pressed", "true")
   await expect(icon("ドラッグの箱")).toHaveAttribute("aria-pressed", "false")
@@ -541,7 +541,7 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   await dragTo(icon("ドラッグ イ"), icon("ドラッグの箱"), { x: 0.1, y: 0.5 })
   await expect(home.locator("[data-drop]")).toHaveCount(0)
   await page.mouse.up()
-  expect(await names()).toEqual(["ドラッグ イ", "ドラッグの箱", "ドラッグ ア"])
+  await expect.poll(names).toEqual(["ドラッグ イ", "ドラッグの箱", "ドラッグ ア"])
 
   // Escape で取り消す
   await dragTo(icon("ドラッグ ア"), icon("ドラッグ イ"), { x: 0.1, y: 0.5 })
@@ -549,13 +549,13 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   await page.keyboard.press("Escape")
   await expect(home.locator("[data-drop], [data-dragging]")).toHaveCount(0)
   await page.mouse.up()
-  expect(await names()).toEqual(["ドラッグ イ", "ドラッグの箱", "ドラッグ ア"])
+  await expect.poll(names).toEqual(["ドラッグ イ", "ドラッグの箱", "ドラッグ ア"])
 
   // フォルダの上（中へ）: イ を箱の中へ。行に色が付く
   await dragTo(icon("ドラッグ イ"), icon("ドラッグの箱"), { x: 0.5, y: 0.5 })
   await expect(icon("ドラッグの箱")).toHaveAttribute("data-drop", "into")
   await page.mouse.up()
-  expect(await names()).toEqual(["ドラッグの箱", "ドラッグ ア"])
+  await expect.poll(names).toEqual(["ドラッグの箱", "ドラッグ ア"])
 
   // 名前が重なる: ア を、ツリーの箱の行へ（中に ア が在る）。番号を付けて入る
   await dragTo(icon("ドラッグ ア"), tree.getByRole("button", { name: "ドラッグの箱", exact: true }), { x: 0.5, y: 0.5 })
@@ -564,7 +564,7 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   await expect(asked).toContainText("同じ名前があります")
   await expect(asked).toContainText("ドラッグ ア 2")
   await asked.getByRole("button", { name: "番号を付ける" }).click()
-  expect(await names()).toEqual(["ドラッグの箱"])
+  await expect.poll(names).toEqual(["ドラッグの箱"])
 
   // ツリーの、中をしまっている行の上で少し待つと、中が出る。その中の行の間へ落とす（ア 2 を、イ の前へ）
   await icon("ドラッグの箱").dblclick()
