@@ -244,7 +244,20 @@ func (h *Hub) carryOne(d delivery) {
 	}
 }
 
-// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事と承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残す（h.mu を持たずに呼ぶ）
+// notCarriedText は、ほかのホストへの 1 通 d が届かなかった（理由 why）ことを、送り手の AI に知らせる文
+func notCarriedText(d delivery, why Performed) string {
+	to := "the workroom " + d.envelope.To.Workroom
+	if d.envelope.Receiver != nil {
+		to = "the receiver " + d.envelope.Receiver.Receiver
+	}
+	text := "the payload you sent to " + to + " on host " + d.host + " was not delivered (" + why.Reason
+	if why.Detail != "" {
+		text += ": " + why.Detail
+	}
+	return text + "); matomezu does not send it again"
+}
+
+// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事と承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残し、送り手が AI ならその AI に常駐メッセージで知らせる（h.mu を持たずに呼ぶ）
 func (h *Hub) notCarried(d delivery, why Performed) {
 	h.mu.Lock()
 	if w, ok := h.replies.get(d.envelope.ID); ok && d.reply != nil && w.peer == d.toHost {
@@ -254,6 +267,12 @@ func (h *Hub) notCarried(d delivery, why Performed) {
 	h.mu.Unlock()
 	if d.failed == nil {
 		fmt.Fprintln(os.Stderr, stamp(), "the payload", d.envelope.ID, "to host", d.host, "was not delivered:", why.Reason, why.Detail)
+		if d.from != "" {
+			// 送り手が AI なら、その AI に知らせる（このホストの中の送り先なら、断りが返るのと同じに、届かなかった事を知れるように）
+			h.mu.Lock()
+			h.enqueueWake(wakeItem{participant: d.from, kind: wakeHost, line: hostLine(notCarriedText(d, why))})
+			h.mu.Unlock()
+		}
 		return
 	}
 	r := *d.failed
