@@ -328,3 +328,30 @@ func TestPairedHostIsNotTheUser(t *testing.T) {
 		t.Fatalf("the user sets it = %+v, %v", out, err)
 	}
 }
+
+// ワークルーム宛ての 1 通も、undelivered を書けば、届けられないときにバルクを止めず、届かなかった結果の先を行う（理由は no-recipient。ほかの 1 通は届く）。
+// undelivered と noRecipient を一緒に書いた物と、undelivered があって id の無い物は断る
+func TestWorkroomPayloadUndelivered(t *testing.T) {
+	t.Parallel()
+	hub, _ := receiverWorld(t)
+	if out, err := hub.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
+		t.Fatalf("make a tally = %+v, %v", out, err)
+	}
+	id := tallies(hub)[0]
+	lost := fmt.Sprintf(`[{"to":{"workroom":"だれもいない"},"id":"w1","text":"your move","undelivered":{"receiver":"ex16:tally-undelivered","on":%q}},{"to":{"receiver":"ex16:tally-receive","on":%q},"id":"r1","args":{"n":2}}]`, id, id)
+	if out, err := hub.Perform(fromWindow(lost, id)); err != nil || !out.OK {
+		t.Fatalf("send to nobody with undelivered = %+v, %v", out, err)
+	}
+	if n, log := tally(t, hub, id); n != 2 || !slices.Contains(log, "undelivered:w1:no-recipient") {
+		t.Fatalf("after the undelivered one = %d %q", n, log)
+	}
+	for _, bad := range []string{
+		fmt.Sprintf(`[{"to":{"workroom":"だれもいない"},"id":"w2","text":"t","noRecipient":"skip","undelivered":{"receiver":"ex16:tally-undelivered","on":%q}}]`, id),
+		fmt.Sprintf(`[{"to":{"workroom":"だれもいない"},"text":"t","undelivered":{"receiver":"ex16:tally-undelivered","on":%q}}]`, id),
+		`[{"to":{"workroom":"すずめ","hostId":""},"text":"t"}]`,
+	} {
+		if out, _ := hub.Perform(fromWindow(bad, id)); out.OK {
+			t.Fatalf("%s = %+v", bad, out)
+		}
+	}
+}
