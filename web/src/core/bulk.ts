@@ -2,7 +2,7 @@
 // 画面の行い直し（store の receive）と常駐のエンジンが、ここの performBulk で行う（画面がその場で行うのは、アクション 1 つずつの performIn）
 
 import { type Annotations, withAnnotations } from "./annotation"
-import type { ActionContext, ActionOn, AIEditTicketChange, Payload, RefreshRequest } from "./def/action"
+import type { ActionContext, ActionOn, AIEditTicketChange, RefreshRequest, SentPayload } from "./def/action"
 import type { HostMessage } from "./def/follow-step"
 import type { Folder, PageRow, TableChanges } from "./folders"
 import { withChanges } from "./folders-changes"
@@ -106,7 +106,7 @@ export type PerformedBulk<R = never> =
       records?: readonly RecordChange[]
       counters?: Counters
       aiEditTickets?: readonly BulkTicketChange[]
-      payloads?: readonly Payload[]
+      payloads?: readonly SentPayload[]
       refreshRequest?: RefreshRequest // バルクの中のアクションが返したリフレッシュリクエスト（1 つまで）
       // records のうち、フォローステップが応じて変えたレコード（バルクの中のどのアクションで応じたかを問わない）
       followed?: readonly { subject: string; id: string }[]
@@ -136,7 +136,7 @@ export function performBulk<R extends { ok: false } = never>(
   let records: RecordChange[] = []
   let counters: Counters | undefined
   const tickets: BulkTicketChange[] = []
-  const payloads: Payload[] = []
+  const payloads: SentPayload[] = []
   let refresh: RefreshRequest | undefined
   const hostMessages: HostMessage[] = []
   const followed = new Map<string, { subject: string; id: string }>()

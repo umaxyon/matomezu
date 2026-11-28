@@ -63,12 +63,15 @@ type pendingReceive struct {
 	fromWindow  bool
 	spent       *int
 	undelivered *engine.ReceiverDestination
+	plugin      string     // その 1 通を返したアクションのプラグイン
+	failed      *Performed // 行う前に届けられないと決まった 1 通の、その理由（行わずに、届かなかった結果の先だけを行う）
 }
 
 // replyWait は、返事を待つ AI 宛ての 1 通の、返事を受けるレシーバーと、受けた参加者の id
 type replyWait struct {
 	to        engine.ReceiverDestination
 	recipient string
+	plugin    string // 返事を受けるレシーバーを書いた 1 通を返したアクションのプラグイン
 }
 
 // receiveAll は、レシーバー宛ての 1 通 rs を前から順に行う（行った run が返したレシーバー宛ては後ろに足す。h.mu を持たずに呼ぶ）
@@ -79,12 +82,20 @@ func (h *Hub) receiveAll(rs []pendingReceive) {
 	}
 }
 
-// receiveOne は、レシーバー宛ての 1 通 r を行い、結果と、その run が返したレシーバー宛ての 1 通を返す。断られたら、届かなかった結果の先を行う（h.mu を持たずに呼ぶ）
+// receiveOne は、レシーバー宛ての 1 通 r を行い、結果と、その run が返したレシーバー宛ての 1 通を返す。断られたら、届かなかった結果の先を行う。
+// 行う前に届けられないと決まった 1 通（failed。ワークルーム宛ても）は、行わずに届かなかった結果の先だけを行う（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
-	c := chain{received: &engine.Received{Envelope: r.envelope, From: r.from, InReplyTo: r.inReplyTo}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
-	done, more, err := h.performOnce(receivePerform(r.to, r.args, r.participant, c, "envelope:"+r.envelope))
-	if err != nil {
-		done = Performed{OK: false, Reason: "refused", Detail: err.Error()}
+	var done Performed
+	var more []pendingReceive
+	if r.failed != nil {
+		done = *r.failed
+	} else {
+		c := chain{received: &engine.Received{Envelope: r.envelope, From: r.from, InReplyTo: r.inReplyTo, Plugin: r.plugin}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
+		var err error
+		done, more, err = h.performOnce(receivePerform(r.to, r.args, r.participant, c, "envelope:"+r.envelope))
+		if err != nil {
+			done = Performed{OK: false, Reason: "refused", Detail: err.Error()}
+		}
 	}
 	if done.OK || r.undelivered == nil {
 		return done, more
@@ -94,7 +105,7 @@ func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
 		result["detail"] = done.Detail
 	}
 	args, _ := json.Marshal(result)
-	uc := chain{received: &engine.Received{Envelope: newEnvelopeID(), From: engine.PayloadSender{Kind: "matomezu"}}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
+	uc := chain{received: &engine.Received{Envelope: newEnvelopeID(), From: engine.PayloadSender{Kind: "matomezu"}, Plugin: r.plugin}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
 	told, umore, err := h.performOnce(receivePerform(*r.undelivered, args, r.participant, uc, "undelivered:"+r.envelope))
 	if err != nil || !told.OK {
 		fmt.Fprintf(os.Stderr, "%s the undelivered result of the envelope %s was not received by %s: %s %v\n", stamp(), r.envelope, r.undelivered.Receiver, told.Reason, err)
@@ -126,7 +137,7 @@ func (h *Hub) replyBody(d delivery) string {
 	if d.reply == nil {
 		return quote(d.envelope.Text)
 	}
-	h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, recipient: d.to})
+	h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, recipient: d.to, plugin: d.plugin})
 	return quote(d.envelope.Text) + " (replyTo " + quote(d.envelope.ID) + ")"
 }
 
@@ -199,7 +210,7 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 	}
 	h.forgetReplyHeld(req.ReplyTo)
 	h.mu.Unlock()
-	done, more := h.receiveOne(pendingReceive{envelope: newEnvelopeID(), to: w.to, args: req.Args, participant: req.Participant,
+	done, more := h.receiveOne(pendingReceive{envelope: newEnvelopeID(), to: w.to, args: req.Args, participant: req.Participant, plugin: w.plugin,
 		from: engine.PayloadSender{Kind: "ai", Workroom: roomName(rooms, sender.Workroom)}, inReplyTo: req.ReplyTo})
 	h.receiveAll(more)
 	if !done.OK {

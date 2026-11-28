@@ -122,9 +122,10 @@ type HostMessage struct {
 	Text     string `json:"text"`
 }
 
-// Destination は、matomezu ペイロードの送り先: このホストの、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
+// Destination は、matomezu ペイロードの送り先: ホスト HostID（空ならこのホスト）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
 // レシーバー Receiver（アクションの id）をレコード On に行う物（On が空なら、レコードを作る形で行う）
 type Destination struct {
+	HostID      string `json:"hostId,omitempty"`
 	Workroom    string `json:"workroom,omitempty"`
 	Participant string `json:"participant,omitempty"`
 	Receiver    string `json:"receiver,omitempty"`
@@ -146,6 +147,7 @@ type Payload struct {
 	ID            string               `json:"id,omitempty"`
 	Args          json.RawMessage      `json:"args,omitempty"`
 	Undelivered   *ReceiverDestination `json:"undelivered,omitempty"`
+	Plugin        string               `json:"plugin"` // それを返したアクションのプラグイン（core が添える）
 }
 
 // Received は、レシーバーを、届いた 1 通から行うときの、その 1 通（core の Received）
@@ -153,12 +155,14 @@ type Received struct {
 	Envelope  string        `json:"envelope"`
 	From      PayloadSender `json:"from"`
 	InReplyTo string        `json:"inReplyTo,omitempty"`
+	Plugin    string        `json:"plugin"` // そのレシーバーを名指した 1 通を返したアクションのプラグイン
 }
 
-// PayloadSender は、レシーバーが受けた 1 通の送り手（Kind は user・ai・matomezu。ai なら Workroom にワークルームの名前）
+// PayloadSender は、レシーバーが受けた 1 通の送り手（Kind は user・ai・matomezu。ai なら Workroom にワークルームの名前。ほかのホストから届いた物は HostID にそのホストの id）
 type PayloadSender struct {
 	Kind     string `json:"kind"`
 	Workroom string `json:"workroom,omitempty"`
+	HostID   string `json:"hostId,omitempty"`
 }
 
 // RowChange は、変わったページ・フォルダ 1 つ（Row は新しい本文。無くなったなら Removed）
