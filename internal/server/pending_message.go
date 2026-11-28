@@ -224,7 +224,8 @@ func (h *Hub) CancelPending(id string) bool {
 // sendCancelToHost は、ほかのホストの送り手へ、承認待ち p をキャンセルしたことを封筒で運ぶ（2 度まで試す。届かなくても、こちらの動きは変えず、常駐のログに残す）
 func (h *Hub) sendCancelToHost(p pendingMessage) {
 	e := h.entrance.Load()
-	if e == nil {
+	// 送り手がそのホストの利用者なら、知らせる AI がいない
+	if e == nil || p.SenderRoom == "" {
 		return
 	}
 	c, base, ok := h.peerTarget(e, p.SenderHost)

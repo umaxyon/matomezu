@@ -33,7 +33,10 @@ export function PendingMessageDialog({ args, onClose }: DialogProps<{ message: s
       },
     )
   }
-  const sender = t("{room} on host {host}", { room: message.senderRoom, host: message.senderHostName })
+  // 送り手のワークルームが無ければ、送り手はそのホストの利用者
+  const sender = message.senderRoom
+    ? t("{room} on host {host}", { room: message.senderRoom, host: message.senderHostName })
+    : t("The user on host {host}", { host: message.senderHostName })
   return (
     <Dialog title={t("Message waiting for approval")} width={520} onClose={onClose}>
       <p className={styles.sender}>{t("Sender: {name}", { name: sender })}</p>

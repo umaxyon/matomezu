@@ -41,6 +41,22 @@ type Envelope struct {
 	Rally  int     `json:"rally,omitempty"` // ほかのホストへ送る物の、送り手の AI の利用者トリガートークの後に、その送り先へ送った何通目か（rally.go。載せないホストもある）
 	// Cancel は、ほかのホストへ運ぶ、キャンセルの知らせの封筒だけが持つ: 送り先（送り手の AI）が送った封筒の、利用者がキャンセルした id。Text はその本文の頭（pending_message.go）
 	Cancel string `json:"cancel,omitempty"`
+	// ここからは matomezu ペイロードを運ぶ封筒の値（peer_payload.go）。Sender が user なら送り手はそのホストの利用者で、From.Workroom は空
+	Sender string `json:"sender,omitempty"`
+	// Receiver は、レシーバー宛ての封筒の送り先のレシーバー（To.Workroom は空）で、Args はその引数。返事の封筒（InReplyTo）も Args に返事の引数を持つ
+	Receiver *engine.ReceiverDestination `json:"receiver,omitempty"`
+	Args     json.RawMessage             `json:"args,omitempty"`
+	// Plugin は、その 1 通を返したアクションのプラグイン（受けるレシーバーの Received.plugin）
+	Plugin string `json:"plugin,omitempty"`
+	// Hops と Spent は、レシーバーの鎖の段数と、鎖の元の頼みから送るまでに行うと決めたレシーバーの数（受けたホストが引き継ぐ）
+	Hops  int `json:"hops,omitempty"`
+	Spent int `json:"spent,omitempty"`
+	// Reply は、受けた AI がこの 1 通に返事できるか（返事を受けるレシーバーは送り手のホストが覚える）
+	Reply bool `json:"reply,omitempty"`
+	// InReplyTo は、返事の封筒だけが持つ: 返事した元の封筒の id
+	InReplyTo string `json:"inReplyTo,omitempty"`
+	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
+	Undelivered bool `json:"undelivered,omitempty"`
 }
 
 // MessageRequest は AI 間メッセージを送る頼み。Participant は呼び出しに付いていた参加の id
@@ -154,7 +170,24 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			return nil
 		}
 		if m.To.HostID != "" {
-			return nil, nil, &Performed{OK: false, Reason: "refused", Detail: "payloads to another host are not carried yet"}
+			id := m.ID
+			if id == "" {
+				id = newEnvelopeID()
+			}
+			var failed *pendingReceive
+			if m.Undelivered != nil {
+				failed = &pendingReceive{envelope: id, participant: participant, from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent, undelivered: m.Undelivered, plugin: m.Plugin}
+			}
+			d, why := h.toHostHeld(m, id, sender, from, roomName(rooms, fromRoom), failed, now)
+			if why != nil {
+				why.Detail += "; nothing was changed"
+				if refused := unsent(*why); refused != nil {
+					return nil, nil, refused
+				}
+				continue
+			}
+			envelopes = append(envelopes, d)
+			continue
 		}
 		if m.To.Receiver != "" {
 			over := ""
@@ -307,6 +340,9 @@ type delivery struct {
 	reply  *engine.ReceiverDestination
 	plugin string // その 1 通を返したアクションのプラグイン（返事を受けるレシーバーの Received.plugin）
 	limit  int    // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
+	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったときに行う届かなかった結果の先（peer_payload.go）
+	toHost string
+	failed *pendingReceive
 }
 
 // senderHeld は、参加者 participant が送り手になれるなら、その参加者のレコード。なれなければ断る答え（h.mu を持って呼ぶ）
