@@ -571,6 +571,7 @@ test("matomezu/ui が出す名前", () => {
     "usePageProblems",
     "usePageTheme",
     "usePageThemes",
+    "usePairedHosts",
     "usePaperControls",
     "usePaperDrag",
     "usePerform",

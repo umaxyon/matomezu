@@ -148,5 +148,17 @@ export const useHostPeers = (): HostPeers | typeof NO_HOST_PEERS => {
   return useMemo(() => (peers ? peersOf(peers) : NO_HOST_PEERS), [peers])
 }
 
+// ペアリングしたホスト 1 つ: matomezu ペイロードの送り先に書く id と、ホストエイリアス（画面に出す名前）
+export interface PairedHostChoice {
+  readonly hostId: string
+  readonly alias: string
+}
+
+// ペアリングしたホストの一覧（ペイロードの送り先を選ぶため。常駐がまだ知らせていなければ空）
+export const usePairedHosts = (): readonly PairedHostChoice[] => {
+  const peers = useMatomezuState(s => s.hostPeers)
+  return useMemo(() => (peers?.paired ?? []).map(p => ({ hostId: p.hostId, alias: p.label })), [peers])
+}
+
 // ほかのホストについてホストに頼む（様子は useHostPeers に入る）
 export const useAskHosts = (): ((request: HostRequest) => Promise<void>) => useInstance().askHosts
