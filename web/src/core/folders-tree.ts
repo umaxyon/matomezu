@@ -23,9 +23,9 @@ import {
   UNREADABLE_ID,
   unreadableFolderOf,
 } from "./folders"
-import { binderEntryOf, recordsOf } from "./folders-books"
+import { binderEntryOf, binderMetaOf, recordsOf } from "./folders-books"
 import type { ItemPage } from "./placed"
-import type { BinderEntry, Book } from "./schema/book"
+import type { BinderEntry, BinderMeta, Book, BookMeta } from "./schema/book"
 
 // ブックとバインダの行から、木の決まりに要る所だけを読む形
 const LooseFolderSchema = z.looseObject({
@@ -223,17 +223,18 @@ export function rowsLibraryOf(rows: readonly unknown[], pages: Readonly<Record<s
 }
 
 // ブック book を分けたフォルダの表（同じブックには同じ表を返す）
-const foldersKept = new WeakMap<Book, Folders>()
-function foldersIn(book: Book): Folders {
+const foldersKept = new WeakMap<BookMeta, Folders>()
+function foldersIn(book: BookMeta): Folders {
   const kept = foldersKept.get(book)
   if (kept) return kept
-  const made = Object.fromEntries(recordsOf(book).folders.map(f => [f.id, f]))
+  // フォルダの行は、ページの中身を読まずに分ける（ブックメタも同じ形に分かれる）
+  const made = Object.fromEntries(recordsOf(book as Book).folders.map(f => [f.id, f]))
   foldersKept.set(book, made)
   return made
 }
 
 // ブック book の中のページ page を入れているフォルダの列（近い順）
-export const foldersOverIn = (book: Book, page: string): Folder[] => foldersOver(foldersIn(book), page)
+export const foldersOverIn = (book: BookMeta, page: string): Folder[] => foldersOver(foldersIn(book), page)
 
 // エントリ entry を入れているフォルダのうち、認可ステップに見せる列（近い順）: バインダとブックまで（書庫ホーム・ゴミ箱・ほかのフォルダの手前で止める。
 // ブックの外のページなら、入れているバインダだけか空）
@@ -302,6 +303,12 @@ export function outsidePageIn(library: Library, id: string): ItemPage | undefine
 export function outsideBinderIn({ pages, folders }: Library, id: string): BinderEntry | undefined {
   const row = folders[id]
   return row?.folderRole === "binder" && atOutsideBinderPlace(folders, id) ? binderEntryOf(pages, row) : undefined
+}
+
+// id のブックの外のバインダの、中のページをページメタだけにしたエントリ（中身を持っていないページが在っても組む。無ければ undefined）
+export function outsideBinderMetaIn({ pages, folders }: Library, id: string): BinderMeta | undefined {
+  const row = folders[id]
+  return row?.folderRole === "binder" && atOutsideBinderPlace(folders, id) ? binderMetaOf(pages, row) : undefined
 }
 
 // バインダ id が、ステージで開けるブックの外のバインダの置き場所に在るか: ブックに入っておらず、ゴミ箱の中でない。フォルダの表だけで決める（中のページの行が在るかは見ない）

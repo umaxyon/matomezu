@@ -286,11 +286,19 @@ export const isHeld = (row: PageRow): row is AnyPage => !("unheld" in row)
 
 // ページメタのフィールドの名前（常駐も、ページメタだけを窓に送るとき、ホストのエンジンからこれを読んで使う）
 export const META_KEYS = Object.keys(PageSchema.shape) as (keyof PageMeta)[]
-// 行 row のページメタだけの行（中身を持っていない行に替える）
-export function pageMetaRowOf(row: PageRow): PageMetaRow {
+// ページ row のページメタ（中身と、持っていない印を落とした物。同じページには同じ値を返す）
+const metaKept = new WeakMap<object, PageMeta>()
+export function pageMetaOf(row: PageMeta): PageMeta {
+  const kept = metaKept.get(row)
+  if (kept) return kept
   const meta: Record<string, unknown> = {}
   for (const k of META_KEYS) if (row[k] !== undefined) meta[k] = row[k]
-  return { ...(meta as PageMeta), unheld: true }
+  metaKept.set(row, meta as PageMeta)
+  return meta as PageMeta
+}
+// 行 row のページメタだけの行（中身を持っていない行に替える）
+export function pageMetaRowOf(row: PageRow): PageMetaRow {
+  return { ...pageMetaOf(row), unheld: true }
 }
 const PageMetaRowSchema = PageSchema.extend({ unheld: z.literal(true) })
 // 置き場所から読んだままの行 raw が、中身を持っていない行を名乗るか（形は確かめない）

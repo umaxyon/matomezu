@@ -9,7 +9,7 @@ import type { PermissionCheck } from "../../../core/def/permission"
 import { problem } from "../../../core/errors"
 import type { ItemPage } from "../../../core/placed"
 import { sameData } from "../../../core/same"
-import type { Book } from "../../../core/schema/book"
+import type { Book, BookMeta } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { setField } from "../utils/fields"
 
@@ -153,12 +153,12 @@ function pageKeeps(c: Extract<PermissionCheck, { kind: "page" }>): boolean {
 }
 
 // フォルダで問う問いの所 where が名指すページがロックされているか（名指さない・そのブックに無ければ、されていない）
-const pageLockedAt = (folder: Book, where: Where | undefined) => {
+const pageLockedAt = (folder: BookMeta, where: Where | undefined) => {
   const found = where?.page === undefined ? NO_PAGE : findPage(folder, where.page)
   return found !== NO_PAGE && found.page.locked === true
 }
 // ページ id がロックされているか（そのブックに無ければ、されていない）
-const lockedIn = (folder: Book, id: string) => {
+const lockedIn = (folder: BookMeta, id: string) => {
   const found = findPage(folder, id)
   return found !== NO_PAGE && found.page.locked === true
 }
