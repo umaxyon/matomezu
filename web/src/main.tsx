@@ -10,6 +10,7 @@ import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
+import { serverClient } from "./host-client/server"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
@@ -27,7 +28,8 @@ loadFonts()
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = UI_MODULES
 const root = document.getElementById("root")
 if (!root) fail("E202")
-const opened = await openClient()
+// 窓は、中身を持つ物を常駐に名乗る（開いていないページの中身は、ページメタだけを持つ）
+const opened = await openClient(() => serverClient(undefined, { hold: true }))
 const { client, loaded } = opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT)
 const store = createMatomezu({
   plugins: BUILTIN_UI,
