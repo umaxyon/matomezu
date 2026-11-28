@@ -44,11 +44,17 @@ type sendChain struct {
 	inReceiver bool // レシーバーの run が返したか
 	hops       int  // レシーバーの run なら、受けた 1 通の段数
 	spent      *int // 鎖の元の頼みから、ここまでに行うと決めたレシーバーの数（元の頼みでは nil で、payloadDeliveries が作る）
+	// from は、レシーバーの run なら、受けた 1 通の送り手（ペアリングしたホストが行うレシーバーの run が返した物は、この送り手から送った物とみなす）
+	from *engine.PayloadSender
 }
 
 // next は、バルクを窓から行ったか（byWindow）と鎖 c から、そのバルクが送る物の鎖の値を決める
 func (c chain) next(byWindow bool) sendChain {
-	return sendChain{byWindow: byWindow || c.fromWindow, inReceiver: c.received != nil, hops: c.hops, spent: c.spent}
+	sc := sendChain{byWindow: byWindow || c.fromWindow, inReceiver: c.received != nil, hops: c.hops, spent: c.spent}
+	if c.received != nil {
+		sc.from = &c.received.From
+	}
+	return sc
 }
 
 // pendingReceive は、あとで行うレシーバー宛ての 1 通
@@ -57,6 +63,7 @@ type pendingReceive struct {
 	to          engine.ReceiverDestination
 	args        json.RawMessage
 	participant string // 送り手の AI の参加者の id（利用者なら空）
+	pairedHost  string // ほかのホストから届いた 1 通の鎖なら、そのホスト id（行う者はそのペアリングしたホスト）
 	from        engine.PayloadSender
 	inReplyTo   string
 	hops        int
@@ -92,7 +99,7 @@ func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
 	} else {
 		c := chain{received: &engine.Received{Envelope: r.envelope, From: r.from, InReplyTo: r.inReplyTo, Plugin: r.plugin}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
 		var err error
-		done, more, err = h.performOnce(receivePerform(r.to, r.args, r.participant, c, "envelope:"+r.envelope))
+		done, more, err = h.performOnce(receivePerform(r.to, r.args, r.participant, r.pairedHost, c, receiveKey("envelope", r)))
 		if err != nil {
 			done = Performed{OK: false, Reason: "refused", Detail: err.Error()}
 		}
@@ -106,15 +113,23 @@ func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
 	}
 	args, _ := json.Marshal(result)
 	uc := chain{received: &engine.Received{Envelope: newEnvelopeID(), From: engine.PayloadSender{Kind: "matomezu"}, Plugin: r.plugin}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
-	told, umore, err := h.performOnce(receivePerform(*r.undelivered, args, r.participant, uc, "undelivered:"+r.envelope))
+	told, umore, err := h.performOnce(receivePerform(*r.undelivered, args, r.participant, r.pairedHost, uc, receiveKey("undelivered", r)))
 	if err != nil || !told.OK {
 		fmt.Fprintf(os.Stderr, "%s the undelivered result of the envelope %s was not received by %s: %s %v\n", stamp(), r.envelope, r.undelivered.Receiver, told.Reason, err)
 	}
 	return done, append(more, umore...)
 }
 
-// receivePerform は、レシーバー to を、引数 args で、送り手（AI なら参加者 participant、空なら利用者）が鎖 c の 1 通から行う頼み（番号 key）
-func receivePerform(to engine.ReceiverDestination, args json.RawMessage, participant string, c chain, key string) Perform {
+// receiveKey は、レシーバー宛ての 1 通 r を行う頼みの番号（kind:封筒の id。ほかのホストから届いた鎖なら kind:ホスト id:封筒の id。同じ id の 1 通は二度行わない）
+func receiveKey(kind string, r pendingReceive) string {
+	if r.pairedHost != "" {
+		return kind + ":" + r.pairedHost + ":" + r.envelope
+	}
+	return kind + ":" + r.envelope
+}
+
+// receivePerform は、レシーバー to を、引数 args で、送り手（AI なら参加者 participant、ほかのホストから届いた鎖ならそのホスト pairedHost、どちらも空なら利用者）が鎖 c の 1 通から行う頼み（番号 key）
+func receivePerform(to engine.ReceiverDestination, args json.RawMessage, participant, pairedHost string, c chain, key string) Perform {
 	var on *engine.On
 	if to.On != "" {
 		on = &engine.On{Record: to.On}
@@ -129,6 +144,7 @@ func receivePerform(to engine.ReceiverDestination, args json.RawMessage, partici
 		p.By = "ai"
 		p.Participant = participant
 	}
+	p.pairedHost = pairedHost
 	return p
 }
 

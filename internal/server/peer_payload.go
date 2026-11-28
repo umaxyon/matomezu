@@ -59,9 +59,42 @@ func (ps *peerState) pairedRecord(hostID string) (r pairedHostRecord, label stri
 	return r, ps.labelsLocked()[hostID], true
 }
 
+// pairedFrom は、ペアリングしたホストが行ったレシーバーの run が返した物の送り手: そのホスト（id とホストエイリアス）と、受けた 1 通の送り手、
+// そのホストの requests が as-user か、そのホストから届く AI ラリーの上限
+type pairedFrom struct {
+	hostID, label string
+	sender        engine.PayloadSender
+	asUser        bool
+	limit         int
+}
+
+// id は、送り手のホスト id（ペアリングしたホストでなければ空）
+func (f *pairedFrom) id() string {
+	if f == nil {
+		return ""
+	}
+	return f.hostID
+}
+
+// pairedFromHeld は、ペアリングしたホスト hostID が行ったレシーバーの run（鎖 sc）が返した物の送り手。レシーバーの run でないか、もうペアリングしていなければ断る（h.mu を持って呼ぶ）
+func (h *Hub) pairedFromHeld(hostID string, sc sendChain) (*pairedFrom, *Performed) {
+	e := h.entrance.Load()
+	if sc.from == nil || e == nil {
+		return nil, &Performed{OK: false, Reason: "refused", Detail: "another host sends payloads only from a receiver"}
+	}
+	r, label, ok := e.peers.pairedRecord(hostID)
+	if !ok {
+		return nil, &Performed{OK: false, Reason: "refused", Detail: "the host that sent the payload is not paired with this host any more"}
+	}
+	return &pairedFrom{hostID: hostID, label: label, sender: *sc.from, asUser: r.Requests == requestsAsUser, limit: rallyLimitOf(r)}, nil
+}
+
 // toHostHeld は、ほかのホスト m.To.HostID のワークルームへ運ぶ 1 通（封筒の id は id）を作る。送り手は sender（AI なら参加者 from で、ワークルームの名前 fromRoom）、
 // 運べなかったときに行う届かなかった結果の先は failed（無ければ nil）。今運べないと分かれば、その理由を返す（h.mu を持って呼ぶ）
-func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSender, from, fromRoom string, failed *pendingReceive, now time.Time) (delivery, *Performed) {
+func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSender, from, fromRoom string, byPairedHost bool, failed *pendingReceive, now time.Time) (delivery, *Performed) {
+	if byPairedHost {
+		return delivery{}, &Performed{OK: false, Reason: "refused", Detail: "a receiver run for a payload from another host sends payloads only within this host, so the payload to host " + m.To.HostID + " cannot be sent"}
+	}
 	e := h.entrance.Load()
 	if e == nil {
 		return delivery{}, &Performed{OK: false, Reason: "unreachable", Detail: "this host does not connect to other hosts now (the user's setting is off), so the payload to host " + m.To.HostID + " cannot be sent"}
@@ -70,7 +103,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	if !ok {
 		return delivery{}, &Performed{OK: false, Reason: "refused", Detail: "no paired host has the id " + m.To.HostID + ", so the payload to it cannot be sent"}
 	}
-	if !fitsName(m.To.Workroom) {
+	if m.To.Receiver == "" && !fitsName(m.To.Workroom) {
 		return delivery{}, &Performed{OK: false, Reason: "no-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters, so the payload to host %s cannot be sent", workroomNameMax, label)}
 	}
 	env := Envelope{
@@ -83,13 +116,40 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 		Plugin:      m.Plugin,
 		Undelivered: failed != nil,
 	}
-	if sender.Kind == "ai" {
+	if m.To.Receiver != "" {
+		env.Receiver = &engine.ReceiverDestination{Receiver: m.To.Receiver, On: m.To.On}
+		env.Args = m.Args
+	} else if sender.Kind == "ai" {
 		env.Rally = h.rallyCountSent(from, m.To.HostID, m.To.Workroom)
 	}
 	if len(mustJSON(env)) > envelopeBodyMax {
 		return delivery{}, &Performed{OK: false, Reason: "refused", Detail: "the payload to host " + label + " is too large to send"}
 	}
 	return delivery{envelope: env, from: from, toHost: m.To.HostID, host: label, failed: failed, plugin: m.Plugin}, nil
+}
+
+// receiveFromHost は、ほかのホストから届いたレシーバー宛ての封筒 env を、そのペアリングしたホストを行う者にして行い、最初のレシーバーの答えを返す
+// （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ not-accepted で断る（h.mu を持たずに呼ぶ）
+func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
+	host := env.From.Host
+	r, label, ok := e.peers.pairedRecord(host)
+	if !ok {
+		return MessageSent{Reason: "refused", Detail: "this host is not paired with the host that sent the payload"}
+	}
+	if r.ReceiverPayloads != receiverPayloadsAccepted {
+		return MessageSent{Reason: "not-accepted", Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
+	}
+	spent := env.Spent
+	from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
+	if from.Kind == "" {
+		from.Kind = "ai"
+	}
+	done, more := h.receiveOne(pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin})
+	go h.receiveAll(more)
+	if !done.OK {
+		return MessageSent{Reason: done.Reason, Detail: done.Detail}
+	}
+	return MessageSent{OK: true}
 }
 
 // carryLater は、ほかのホストへ運ぶ 1 通 ds を、ホストごとの行列に入れる（行列が一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）
