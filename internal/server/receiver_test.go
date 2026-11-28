@@ -316,7 +316,7 @@ func TestPairedHostIsNotTheUser(t *testing.T) {
 	t.Parallel()
 	hub, _ := receiverWorld(t)
 	set := performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":[]}}`), nil)
-	if got := hub.actorOfHeld(Perform{pairedHost: "h1"}); got == nil || *got != (engine.Actor{Kind: "paired-host", Host: "h1"}) {
+	if got := hub.actorOfHeld(Perform{pairedHost: "h1"}); got == nil || *got != (engine.Actor{Kind: "paired-host", HostID: "h1"}) {
 		t.Fatalf("the actor of a paired host = %+v", got)
 	}
 	byHost := set

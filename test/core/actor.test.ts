@@ -37,7 +37,7 @@ test('外から来た印は、"ai" なら AI、無ければ利用者', () => {
 })
 
 test("ペアリングしたホストはホストの id を持って来て、書けるが利用者でも AI でもない。ホストの id が無い物と知らない種類は null", () => {
-  expect(wired({ kind: "paired-host", host: "h1" })).toEqual({ kind: "paired-host", host: "h1" })
+  expect(wired({ kind: "paired-host", hostId: "h1" })).toEqual({ kind: "paired-host", hostId: "h1" })
   expect([isPairedHost(PAIRED_HOST), isUser(PAIRED_HOST), isAI(PAIRED_HOST), canAct(PAIRED_HOST)]).toEqual([
     true,
     false,
@@ -45,7 +45,7 @@ test("ペアリングしたホストはホストの id を持って来て、書�
     true,
   ])
   expect([isVisitor(PAIRED_HOST), workroomOfActor(PAIRED_HOST)]).toEqual([false, NO_WORKROOM])
-  expect(actorOfWire({ kind: "paired-host", host: "" })).toBeNull()
+  expect(actorOfWire({ kind: "paired-host", hostId: "" })).toBeNull()
   expect(actorOfWire({ kind: "robot" } as unknown as Parameters<typeof actorOfWire>[0])).toBeNull()
 })
 
