@@ -70,5 +70,16 @@ export type Book = StageLineup & {
   locked?: true
 } & SettingFields<OutermostSettingId>
 
+// ブックメタ: ページをページメタだけで組んだブック（バインダは中のページをページメタだけに、参照エントリはそのまま）。ブックはブックメタとしても渡せる
+export type BookMeta = {
+  id: string
+  lineup: readonly (Page | BinderMeta | ReferenceEntry)[]
+  title: string
+  locked?: true
+} & SettingFields<OutermostSettingId>
+
+// バインダのエントリの、中のページをページメタだけにした物（ブックメタの並びのバインダ）
+export type BinderMeta = Omit<BinderEntry, "lineup"> & { lineup: readonly Page[] }
+
 export type { Page } from "./page"
 export { PageSchema } from "./page"

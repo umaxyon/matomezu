@@ -28,7 +28,9 @@ import { type ItemPage, pageHolds, slideOf, walkShapes } from "./placed"
 import type {
   AnyPage,
   BinderEntry,
+  BinderMeta,
   Book,
+  BookMeta,
   LineupEntry,
   OutermostSettings,
   Page,
@@ -522,8 +524,13 @@ export const ownTitlesOf = (entries: readonly (LineupEntry | ItemPage)[]): strin
   entries.flatMap(e => (e.kind === "reference" ? [] : [e.title]))
 
 // このブックが持つページを、並びの順に（バインダの中のページも、バインダの所に続けて）
-export const pagesOf = (book: StageLineup): readonly ItemPage[] =>
-  book.lineup.flatMap((e): readonly ItemPage[] => (e.kind === "page" ? [e] : e.kind === "binder" ? e.lineup : []))
+export function pagesOf(book: StageLineup): readonly ItemPage[]
+export function pagesOf(book: BookMeta): readonly PageMeta[]
+export function pagesOf(book: StageLineup | BookMeta): readonly PageMeta[] {
+  return (book.lineup as BookMeta["lineup"]).flatMap((e): readonly PageMeta[] =>
+    e.kind === "page" ? [e] : e.kind === "binder" ? e.lineup : [],
+  )
+}
 
 // ブックのバインダを、並びの順に
 export const bindersOf = (book: StageLineup): readonly BinderEntry[] =>
@@ -539,8 +546,16 @@ export const NO_PAGE = "none"
 export function findPage(
   book: StageLineup,
   id: string,
-): { page: ItemPage; binder: BinderEntry | typeof NO_BINDER } | typeof NO_PAGE {
-  for (const e of book.lineup) {
+): { page: ItemPage; binder: BinderEntry | typeof NO_BINDER } | typeof NO_PAGE
+export function findPage(
+  book: BookMeta,
+  id: string,
+): { page: PageMeta; binder: BinderMeta | typeof NO_BINDER } | typeof NO_PAGE
+export function findPage(
+  book: StageLineup | BookMeta,
+  id: string,
+): { page: PageMeta; binder: object | typeof NO_BINDER } | typeof NO_PAGE {
+  for (const e of book.lineup as BookMeta["lineup"]) {
     if (e.kind === "page") {
       if (e.id === id) return { page: e, binder: NO_BINDER }
     } else if (e.kind === "binder") {
@@ -569,8 +584,11 @@ export const pagesIn = (book: StageLineup, binder: string): readonly ItemPage[] 
 }
 
 // id のバインダ（無ければ NO_BINDER）
-export const findBinder = (book: StageLineup, id: string): BinderEntry | typeof NO_BINDER =>
-  bindersOf(book).find(f => f.id === id) ?? NO_BINDER
+export function findBinder(book: StageLineup, id: string): BinderEntry | typeof NO_BINDER
+export function findBinder(book: BookMeta, id: string): BinderMeta | typeof NO_BINDER
+export function findBinder(book: StageLineup | BookMeta, id: string): object | typeof NO_BINDER {
+  return (book.lineup as BookMeta["lineup"]).find(e => e.kind === "binder" && e.id === id) ?? NO_BINDER
+}
 
 // 並びのページを 1 枚ずつ f で替える（バインダの中も。f が undefined を返したページは除く）
 function mapPages<B extends StageLineup>(book: B, f: (page: AnyPage) => AnyPage | undefined): B {
