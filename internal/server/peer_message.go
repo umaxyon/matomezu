@@ -184,15 +184,24 @@ func (h *Hub) peerMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	self := h.selfHostID()
-	if env.ID == "" || env.From.Host != fromHost || self == "" || env.To.Host != self || !fitsSender(env) || !fitsName(env.To.Workroom) || !fitsBody(env) {
+	if env.ID == "" || len(env.ID) > envelopeIDMax || env.From.Host != fromHost || self == "" || env.To.Host != self || !fitsSender(env) || !fitsBody(env) {
 		http.Error(w, "bad envelope", http.StatusBadRequest)
 		return
 	}
 	writeJSON(w, h.receiveEnvelope(env))
 }
 
-// fitsBody は、封筒の中身が形に合うか: AI 間メッセージは本文があり、キャンセルの知らせの本文は、取り消した本文の頭（gistMax 字と … まで。pending_message.go）
+// fitsBody は、封筒の中身が形に合うか: レシーバー宛てはレシーバーと送ったプラグインがあり、本文もワークルームも無く、段数と数が上限まで（peer_payload.go）。
+// ほかは送り先のワークルームがあり、AI 間メッセージは本文があり、キャンセルの知らせの本文は、取り消した本文の頭（gistMax 字と … まで。pending_message.go）
 func fitsBody(env Envelope) bool {
+	if env.Receiver != nil {
+		return env.Receiver.Receiver != "" && len(env.Receiver.Receiver) <= envelopeIDMax && len(env.Receiver.On) <= envelopeIDMax && env.Plugin != "" && len(env.Plugin) <= envelopeIDMax &&
+			env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.InReplyTo == "" &&
+			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax
+	}
+	if !fitsName(env.To.Workroom) || len(env.Args) > 0 || env.Hops != 0 || env.Spent != 0 {
+		return false
+	}
 	if env.Cancel != "" {
 		return utf8.RuneCountInString(env.Text) <= gistMax+1 && len(env.Cancel) <= envelopeIDMax
 	}
@@ -220,6 +229,9 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	e := h.entrance.Load()
 	if e == nil {
 		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
+	}
+	if env.Receiver != nil {
+		return h.receiveFromHost(e, env)
 	}
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
 	records, err := h.records()
