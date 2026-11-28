@@ -130,6 +130,7 @@ type Hub struct {
 	rallies          map[rallyKey]int          // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped   map[rallyKey]bool         // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
 	ralliesSent      map[rallySentKey]int      // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
+	approvalWaits    approvalWaits             // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（peer_payload.go）
 	hostQueues       hostQueues                // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
 	pending          []pendingMessage          // 承認待ちの AI 間メッセージ（届いた順。メモリだけ。pending_message.go）
 	next             int

@@ -8,6 +8,7 @@ package server
 import (
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -165,6 +166,9 @@ func (h *Hub) carryLaterHeld(ds []delivery) {
 		if d.reply != nil {
 			h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, plugin: d.plugin, peer: d.toHost})
 		}
+		if d.failed != nil && d.envelope.Receiver == nil {
+			h.keepAwaitingHeld(d)
+		}
 	}
 	q := &h.hostQueues
 	q.mu.Lock()
@@ -231,15 +235,14 @@ func (h *Hub) carryOne(d delivery) {
 	}
 }
 
-// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残す（h.mu を持たずに呼ぶ）
+// notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事と承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残す（h.mu を持たずに呼ぶ）
 func (h *Hub) notCarried(d delivery, why Performed) {
-	if d.reply != nil {
-		h.mu.Lock()
-		if w, ok := h.replies[d.envelope.ID]; ok && w.peer == d.toHost {
-			h.forgetReplyHeld(d.envelope.ID)
-		}
-		h.mu.Unlock()
+	h.mu.Lock()
+	if w, ok := h.replies[d.envelope.ID]; ok && d.reply != nil && w.peer == d.toHost {
+		h.forgetReplyHeld(d.envelope.ID)
 	}
+	h.forgetAwaitingHeld(awaitingKey(d.toHost, d.envelope.ID))
+	h.mu.Unlock()
 	if d.failed == nil {
 		fmt.Fprintln(os.Stderr, stamp(), "the payload", d.envelope.ID, "to host", d.host, "was not delivered:", why.Reason, why.Detail)
 		return
@@ -316,4 +319,67 @@ func replySent(done Performed) MessageSent {
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}
 	}
 	return MessageSent{OK: true, Result: done.Result}
+}
+
+// 承認を待つかもしれない 1 通: ほかのホストのワークルームへ運んだ、届かなかった結果の先を書いた 1 通は、送り先のホストで承認待ちのまま終わったら
+// （キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
+// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えはメモリだけで、起動し直すと消え、awaitingMax 件を超えたら古い物から忘れる
+
+// awaitingMax は、承認を待つかもしれない 1 通を覚えておく数
+const awaitingMax = 1000
+
+// approvalWaits は、承認を待つかもしれない 1 通の覚え（awaitingKey → 届かなかった結果の先）と、入れた順
+type approvalWaits struct {
+	byKey map[string]pendingReceive
+	order []string
+}
+
+// awaitingKey は、ホスト hostID へ運んだ封筒 id の覚えの鍵
+func awaitingKey(hostID, id string) string { return hostID + "\x00" + id }
+
+// keepAwaitingHeld は、ほかのホストのワークルームへ運ぶ 1 通 d の、届かなかった結果の先を覚える（h.mu を持って呼ぶ）
+func (h *Hub) keepAwaitingHeld(d delivery) {
+	a := &h.approvalWaits
+	if a.byKey == nil {
+		a.byKey = map[string]pendingReceive{}
+	}
+	k := awaitingKey(d.toHost, d.envelope.ID)
+	h.forgetAwaitingHeld(k)
+	a.byKey[k] = *d.failed
+	a.order = append(a.order, k)
+	for len(a.order) > awaitingMax {
+		delete(a.byKey, a.order[0])
+		a.order = a.order[1:]
+	}
+}
+
+// forgetAwaitingHeld は、覚え k を忘れる（h.mu を持って呼ぶ）
+func (h *Hub) forgetAwaitingHeld(k string) {
+	a := &h.approvalWaits
+	if _, ok := a.byKey[k]; !ok {
+		return
+	}
+	delete(a.byKey, k)
+	a.order = slices.DeleteFunc(a.order, func(o string) bool { return o == k })
+}
+
+// notApproved は、ほかのホストから届いた、承認待ちのまま終わったことを知らせる封筒 env を受ける: 覚えた 1 通なら、その届かなかった結果の先を理由 cancelled で行って真を返す。
+// 覚えていなければ偽（送り手の AI がいれば、キャンセルの知らせとして知らせる）（h.mu を持たずに呼ぶ）
+func (h *Hub) notApproved(env Envelope) bool {
+	k := awaitingKey(env.From.Host, env.Cancel)
+	h.mu.Lock()
+	r, ok := h.approvalWaits.byKey[k]
+	if ok {
+		h.forgetAwaitingHeld(k)
+	}
+	h.mu.Unlock()
+	if !ok {
+		return env.To.Workroom == ""
+	}
+	r.failed = &Performed{OK: false, Reason: "cancelled", Detail: "the payload waited for the approval of the user of the receiving host, and was not approved"}
+	go func() {
+		_, more := h.receiveOne(r)
+		h.receiveAll(more)
+	}()
+	return true
 }

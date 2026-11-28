@@ -161,13 +161,27 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if sent := reply(); sent.OK || sent.Reason != "no-reply-wait" { // 返せたら、その 1 通の承認待ちも消える（下の pending）
 		t.Fatalf("second reply = %+v", sent)
 	}
+	// 承認待ちのまま終わった 1 通（ここではキャンセル）は、届かなかった結果の先を書いていれば、送ったホストでそれを理由 cancelled で行う
+	wait := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"c1","text":"待つ",%s}]`, bID, undelivered)
+	if out, err := a.Perform(fromWindow(wait, id)); err != nil || !out.OK {
+		t.Fatalf("c1 = %+v, %v", out, err)
+	}
+	waitFor(t, "c1 waits", func() bool {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return slices.ContainsFunc(b.pendingListHeld(), func(p PendingMessage) bool { return p.ID == "c1" })
+	})
+	if !b.CancelPending("c1") {
+		t.Fatal("c1 is not pending")
+	}
+	waitFor(t, "c1 cancelled", func() bool { _, log := tally(t, a, id); return slices.Contains(log, "undelivered:c1:cancelled") })
 	// 待っていない 1 通への返事の封筒は、受けるかの設定を通らずにレシーバーを行う道にならない
 	if sent := a.receiveReply(Envelope{ID: "x1", From: Address{Host: bID, Workroom: "s2"}, InReplyTo: "w1", Args: json.RawMessage(`{"n":1}`)}); sent.Reason != "no-reply-wait" {
 		t.Fatalf("forged reply = %+v", sent)
 	}
 	// 届かなかった結果の理由は、決めた物だけ
 	for wire, r := range undeliveredReasons {
-		if !slices.Contains([]string{"not-accepted", "refused", "unreachable", "no-answer", "no-recipient", "rally-limit", "hop-limit"}, r) {
+		if !slices.Contains([]string{"not-accepted", "refused", "unreachable", "no-answer", "no-recipient", "rally-limit", "hop-limit", "cancelled"}, r) {
 			t.Fatalf("%s gives %s", wire, r)
 		}
 	}

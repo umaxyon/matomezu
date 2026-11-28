@@ -45,6 +45,8 @@ type pendingMessage struct {
 	PendingMessage
 	toRoom string   // 送り先（受け手）のワークルームの名前
 	rally  rallyKey // AI ラリーの向き（承認・キャンセルで、その数を 0 に戻す。rally.go）
+	// undelivered は、送り手のホストが、承認されずに終わったら（キャンセル・上限で捨てる・受け手が抜ける）届かなかった結果の先を行うか（peer_payload.go）
+	undelivered bool
 }
 
 // newPending は、届いた AI 間メッセージ d の承認待ち 1 件を作る
@@ -60,8 +62,9 @@ func newPending(d delivery) pendingMessage {
 			Body:           d.envelope.Text,
 			At:             storage.Stamp(time.Now()),
 		},
-		toRoom: d.envelope.To.Workroom,
-		rally:  k,
+		toRoom:      d.envelope.To.Workroom,
+		rally:       k,
+		undelivered: d.envelope.Undelivered,
 	}
 }
 
@@ -142,6 +145,7 @@ func (h *Hub) addPendingHeld(d delivery) {
 		for i, p := range h.pending {
 			if p.Receiver == d.to {
 				h.pending = append(h.pending[:i], h.pending[i+1:]...)
+				h.tellUndeliveredLater(p)
 				break
 			}
 		}
@@ -174,8 +178,20 @@ func (h *Hub) dropGonePendingHeld() {
 			joined[r.ID] = true
 		}
 	}
-	if len(h.takePendingHeld(func(p pendingMessage) bool { return !joined[p.Receiver] })) > 0 {
+	gone := h.takePendingHeld(func(p pendingMessage) bool { return !joined[p.Receiver] })
+	for _, p := range gone {
+		h.tellUndeliveredLater(p)
+	}
+	if len(gone) > 0 {
 		h.tellPendingHeld()
+	}
+}
+
+// tellUndeliveredLater は、知らせずに消した承認待ち p の送り手のホストが、届かなかった結果の先を行うなら、キャンセルの知らせの封筒で知らせる
+// （常駐の鍵を放したところで運ぶ。届かなかった結果の先を行わないなら、何も送らない）
+func (h *Hub) tellUndeliveredLater(p pendingMessage) {
+	if p.undelivered {
+		go h.sendCancelToHost(p)
 	}
 }
 
@@ -224,8 +240,8 @@ func (h *Hub) CancelPending(id string) bool {
 // sendCancelToHost は、ほかのホストの送り手へ、承認待ち p をキャンセルしたことを封筒で運ぶ（2 度まで試す。届かなくても、こちらの動きは変えず、常駐のログに残す）
 func (h *Hub) sendCancelToHost(p pendingMessage) {
 	e := h.entrance.Load()
-	// 送り手がそのホストの利用者なら、知らせる AI がいない
-	if e == nil || p.SenderRoom == "" {
+	// 送り手がそのホストの利用者なら、知らせる AI がいない（届かなかった結果の先を行うなら、それに知らせる）
+	if e == nil || (p.SenderRoom == "" && !p.undelivered) {
 		return
 	}
 	c, base, ok := h.peerTarget(e, p.SenderHost)
@@ -240,6 +256,8 @@ func (h *Hub) sendCancelToHost(p pendingMessage) {
 		Text:   gistOf(p.Body), // 送り手のホストは送った本文を持たないので、どの 1 通かを示す頭を運ぶ
 		SentAt: storage.Stamp(time.Now()),
 		Cancel: p.ID,
+		// 送り手のホストは、届かなかった結果の先を行い、送り手の AI には知らせない
+		Undelivered: p.undelivered,
 	}
 	body := mustJSON(env)
 	var err error
