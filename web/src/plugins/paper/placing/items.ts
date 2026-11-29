@@ -18,6 +18,7 @@ import {
   walkShapes,
 } from "../../../plugin-api"
 import {
+  allRectsOf,
   CANNOT_PLACE,
   type CANNOT_RESIZE,
   childOrigin,
@@ -171,9 +172,10 @@ export function nearestReparent(
   return stepToward(at, target, p => reparentedAt(catalog, page, item, parent, p) !== CANNOT_PLACE)
 }
 
-// 入れる先の上でドラッグを離したとき、入れる at（紙の上）: 離した所 at から、同じ高さのまま、入れる先の子の領域の左端（ページなら紙の左端）へ
-// 1px ずつ（stepToward と同じ歩み）寄せた所のうち、ほかの形を押さずに入れられる最初の所。無ければ、押す形がいちばん少ない所の、いちばん左
-// （左が足りなくても左へ詰め、右の形を押す量を減らす）。どこにも入れられなければ null
+// 入れる先の上でドラッグを離したとき、入れる at（紙の上）。離した所 at で押す形が無ければ、そこ。あれば、押す形より離した形の真ん中が右なら右、
+// 左なら左へ、同じ高さのまま 1px ずつ（400 歩まで）寄せて、ほかの形を押さずに入れられる最初の所。
+// 無ければ、その向きの所のうち、押す形がいちばん少ない所の、いちばん先（足りなくても詰めて、押す量を減らす）。どこにも入れられなければ null。
+// 左の端は入れる先の子の領域の左端（ページなら紙の左端）、右の端は入れる先の右端（ページなら紙の右端）まで入る所
 export function leastPushReparent(
   catalog: CoreCatalog,
   page: ItemPage,
@@ -183,22 +185,44 @@ export function leastPushReparent(
 ): Point | null {
   const found = findShape(page, item)
   const into = parent !== PAGE_ITSELF ? findShape(page, parent) : NO_ITEM
-  if (found === NO_ITEM || (parent !== PAGE_ITSELF && into === NO_ITEM)) return null
+  const size = found !== NO_ITEM ? placedSize(catalog, found.shape) : NO_SIZE
+  if (found === NO_ITEM || size === NO_SIZE || (parent !== PAGE_ITSELF && into === NO_ITEM)) return null
+  const outer = into !== NO_ITEM ? placedSize(catalog, into.shape) : NO_SIZE
+  const paper = frameOf(catalog, page, PAGE_ITSELF)
   const left = Math.min(into !== NO_ITEM ? into.at.x + childOrigin(catalog, into.shape).x : 0, at.x)
+  const edge =
+    into !== NO_ITEM ? into.at.x + (outer !== NO_SIZE ? outer.w : 0) : paper !== NO_FRAME ? paper.paper.w : at.x
+  const right = Math.max(at.x, Math.min(edge - size.w, at.x + 400))
   const free = subtreeOf(page, item)
   const grows = new Set([
     ...ancestorsOf(page, item),
     ...(into !== NO_ITEM ? [into.shape.id, ...ancestorsOf(page, into.shape.id)] : []),
   ])
-  let best: { at: Point; pushed: number } | null = null
-  const steps = Math.min(400, Math.ceil(at.x - left))
-  for (let i = 0; i <= steps; i++) {
-    const p = { x: Math.round(steps === 0 ? at.x : at.x + (left - at.x) * (i / steps)), y: Math.round(at.y) }
+  const pushedAt = (p: Point): readonly string[] | null => {
     const next = reparentedAt(catalog, page, item, parent, p)
-    if (next === CANNOT_PLACE) continue
-    const pushed = movedShapes(catalog, page, next, free, grows).length
-    if (pushed === 0) return p
-    if (!best || pushed <= best.pushed) best = { at: p, pushed }
+    return next === CANNOT_PLACE ? null : movedShapes(catalog, page, next, free, grows)
+  }
+  const here = pushedAt(at)
+  if (here?.length === 0) return at
+  // 押す形の真ん中と、離した形の真ん中を比べて、先に探す向き
+  const rects = allRectsOf(catalog, page)
+  const hit = (here ?? []).flatMap(id => rects.get(id) ?? [])
+  const hitMiddle = hit.length > 0 ? hit.reduce((n, r) => n + r.x + r.w / 2, 0) / hit.length : at.x + size.w / 2
+  const end = at.x + size.w / 2 >= hitMiddle ? right : left
+  const walk = (to: number) => {
+    const steps = Math.min(400, Math.ceil(Math.abs(to - at.x)))
+    return Array.from({ length: steps + 1 }, (_, i) => ({
+      x: Math.round(steps === 0 ? at.x : at.x + (to - at.x) * (i / steps)),
+      y: Math.round(at.y),
+    }))
+  }
+  const tries = walk(end)
+  const calm = tries.find(p => pushedAt(p)?.length === 0)
+  if (calm) return calm
+  let best: { at: Point; pushed: number } | null = null
+  for (const p of tries) {
+    const pushed = pushedAt(p)?.length
+    if (pushed !== undefined && (!best || pushed <= best.pushed)) best = { at: p, pushed }
   }
   return best?.at ?? null
 }
