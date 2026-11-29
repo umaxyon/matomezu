@@ -32,6 +32,7 @@ export const SUBJECT_ROLE_FIELDS = {
     "userNameAtPairing",
     "addr",
     "pairedAt",
+    "lastConnectedAt",
     "requests",
     "listed",
     "rallyLimit",
