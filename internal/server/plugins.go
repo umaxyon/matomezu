@@ -17,6 +17,7 @@ import (
 // PluginFiles は画面に配る追加プラグイン 1 つ
 type PluginFiles struct {
 	ID       string
+	Version  string // プラグインの版（matomezu.json の version）
 	UI       []byte // 画面で import() する JS（ES モジュール）
 	CSS      []byte // 無ければ nil
 	Disabled bool   // 利用者が有効にしていない（画面も、名乗りと文言だけで組む）
@@ -142,7 +143,8 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	h.plugins = next
 	h.disabled = h.engine.Disabled()
-	if enabled := h.engine.Enabled(); !slices.Equal(enabled, h.enabled) {
+	// ビルトインプラグインの版（常駐の版）は動いている間は変わらないので、比べる物には入れない（同じ id で版だけ違う追加プラグインへの入れ替えも知らせる）
+	if enabled := h.enabledLocked(h.engine.Enabled(), ""); !slices.Equal(enabled, h.enabled) {
 		h.enabled = enabled
 		h.tellPluginsChanged(nil)
 	}
@@ -167,13 +169,35 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	return nil
 }
 
+// enabledLocked は、有効のプラグイン ids の id と版: 追加プラグインは matomezu.json の version、ビルトインプラグインは builtin（h.mu を持って呼ぶ）
+func (h *Hub) enabledLocked(ids []string, builtin string) []EnabledPlugin {
+	out := make([]EnabledPlugin, len(ids))
+	for i, id := range ids {
+		out[i] = EnabledPlugin{ID: id, Version: builtin}
+		if j := slices.IndexFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id }); j >= 0 {
+			out[i].Version = h.plugins[j].Manifest.Version
+		}
+	}
+	return out
+}
+
+// EnabledPlugins は、このホストの有効のプラグインの id と版（ペアリングしたホストに答える物。ビルトインプラグインの版は常駐の版なので、SetBuild の前は ok が偽）
+func (h *Hub) EnabledPlugins() (enabled []EnabledPlugin, ok bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.build == nil {
+		return nil, false
+	}
+	return h.enabledLocked(h.engine.Enabled(), h.build.Version), true
+}
+
 // Plugins は画面に配る追加プラグインと、変わるたびに進む版
 func (h *Hub) Plugins() ([]PluginFiles, int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	files := make([]PluginFiles, len(h.plugins))
 	for i, b := range h.plugins {
-		files[i] = PluginFiles{ID: b.Manifest.ID, UI: b.UI, CSS: b.CSS, Disabled: slices.Contains(h.disabled, b.Manifest.ID)}
+		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, UI: b.UI, CSS: b.CSS, Disabled: slices.Contains(h.disabled, b.Manifest.ID)}
 	}
 	return files, h.pluginsVersion
 }

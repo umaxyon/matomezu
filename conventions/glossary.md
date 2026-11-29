@@ -45,6 +45,7 @@
 | 無効のプラグイン | 組み込んだまま、部品を組まない追加プラグイン（組み方は「プラグイン」の「動的に取り込む」）。足したときは無効で、利用者が設定で有効にする。外す（組み込みから除く）とは別 |
 | 開発者プロジェクト | 追加プラグインを作るプロジェクト。matomezu の中（このリポジトリ）は含まない。利用者のローカルの Claude が作るときの作業の場所も同じ |
 | プラグイン API | 追加プラグインとビルトインプラグインが使ってよい名前と型の約束。入口は `matomezu`・`matomezu/ui`・`matomezu/catalog` |
+| プラグインの版 | プラグインそのものの版。追加プラグインは `matomezu.json` の `version`、ビルトインプラグインは matomezu の版。常駐間通信プロトコルの版・プラグイン API の版（`pluginApi`）・データの形の番号（dataVersion）・定義の `version` とは別 |
 | `plugin-modules` | 追加プラグインが借りる、import の名前から実物を引く表（`web/src/plugin-modules`） |
 | `matomezu/testing` | 開発者プロジェクトのテストで、ビルトインプラグインと自分のプラグインで matomezu を丸ごと組む入口（`web/src/testing`） |
 
