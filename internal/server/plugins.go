@@ -142,6 +142,10 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	h.plugins = next
 	h.disabled = h.engine.Disabled()
+	if enabled := h.engine.Enabled(); !slices.Equal(enabled, h.enabled) {
+		h.enabled = enabled
+		h.tellPluginsChanged(nil)
+	}
 	h.loadSystemFolderTitles()
 	// 読めない物を移し、読めるようになった物を戻す（窓は plugins の知らせで読み直すので、窓には知らせない）。そのあとのブックを確かめ直す
 	moved, returned := h.settleLibrary(true)
