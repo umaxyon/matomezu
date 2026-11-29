@@ -1,9 +1,9 @@
-// クエスチョンのページのタイプ: 問い 1 つがページ 1 枚で、いつもクエスチョン（このタイプのバインダ）に入る。AI だけが書く（base の認可ステップ question-by-ai が、答えの形を書いたタイプとして守る）。
+// クエスチョンのページのタイプ: クエスチョンのページ 1 枚が 1 つの質問で、いつもクエスチョン（このタイプのバインダ）に入る。AI だけが書く（base の認可ステップ question-by-ai が、答えの形を書いたタイプとして守る）。
 // 名前が問いの見出し、フィールドが質問文と選択肢（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
 import { z } from "zod"
 import type { ItemPage } from "../../../plugin-api"
-import { DOCUMENT_THEME_TYPE, PAPER_IDS } from "../../base"
+import { DOCUMENT_THEME_TYPE, NO_ANSWER, PAPER_IDS } from "../../base"
 import { CHOICES, pageFieldsInput, QUESTION_TEXT, type QuestionChoices } from "./fields"
 import { kit } from "./kit"
 
@@ -38,7 +38,7 @@ export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
 
 // 答え answer が、ページ page の今の選択肢に合わない理由（合えば null。答えが無くても送れる）
 function answerProblem(page: ItemPage, answer: unknown): string | null {
-  if (answer === undefined) return null
+  if (answer === NO_ANSWER) return null
   const { chosen } = answer as Answer
   if (!chosen) return null
   const choices = choicesOf(page)
@@ -69,7 +69,7 @@ export const QUESTION = kit.definePageType({
   id: "question",
   version: 1,
   title: "Question",
-  grouping: "binder", // 1 回の問い（クエスチョン）が 1 つのバインダ
+  grouping: "binder", // バインダがクエスチョン（問うたびにアンサーシートが 1 件できる）
   pageFieldsInput,
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:a4", orientation: "portrait" },
   fields: {
