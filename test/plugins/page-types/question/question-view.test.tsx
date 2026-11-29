@@ -87,7 +87,7 @@ test("サブミットしたシートは、答えを読むだけで見せ、選�
     settledAt: AT,
   }
   setup({ s1: sent })
-  expect(screen.getByText("送りました")).toBeTruthy()
+  expect(screen.getByText("サブミットしました")).toBeTruthy()
   const right = screen.getByRole("button", { name: /右/ }) as HTMLButtonElement
   expect(right.getAttribute("aria-pressed")).toBe("true")
   expect(right.disabled).toBe(true)
