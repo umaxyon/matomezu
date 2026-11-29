@@ -16,7 +16,7 @@ export const UNPAIR_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id
 // ペアリングしたホスト pairedHost（レコードの id）からの頼みを、利用者の頼みとして受けるようにする確かめ（詳しい所の「〈ホスト〉から届いた指示」でユーザーを選ぶと開く）
 export const AS_USER_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "as-user" })
 
-// ペアリングしたホスト pairedHost（レコードの id）から届いたレシーバー宛ての 1 通を受けるようにする確かめ（詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1 通」で受けるを選ぶと開く）
+// ペアリングしたホスト pairedHost（レコードの id）のプラグインメッセージを許可する確かめ（詳しい所の「プラグインメッセージを許可する」で「はい」を選ぶと開く）
 export const ACCEPT_RECEIVER_PAYLOADS_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({
   id: "accept-receiver-payloads",
 })

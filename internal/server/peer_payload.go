@@ -28,7 +28,7 @@ type hostQueues struct {
 
 // 届かなかった結果の理由（届かなかった結果の先へ渡す物は、このどれか）
 const (
-	reasonNotAccepted = "not-accepted" // 受けるホストの利用者が、そのホストからのプラグイン宛てを受けない
+	reasonNotAccepted = "not-accepted" // 受けるホストの利用者が、そのホストのプラグインメッセージを許可していない
 	reasonRefused     = "refused"
 	reasonUnreachable = "unreachable"
 	reasonNoAnswer    = "no-answer"
