@@ -252,7 +252,7 @@ export const PAPER_MOVE = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// 付け替えの道具のドラッグを離したとき: 形 item を、画面の上で動いた量 by だけ動かした所で、形 parent の中へ入れる（null はページへ出す）。
+// 形 1 つのドラッグを、入れる先の上で離したとき: 形 item を、画面の上で動いた量 by だけ動かした所で、形 parent の中へ入れる（null はページへ出す）。
 // 今と同じ親なら、その中で動かすだけ（item-move。収まる一番近い所へ寄せる）。入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ寄せ、入れられる一番近い所へ入れる（nearestReparent）。どこにも入れられなければ何もしない
 export const PAPER_REPARENT = kit.defineCommand({
   id: "paper-reparent",
