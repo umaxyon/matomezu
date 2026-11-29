@@ -17,7 +17,6 @@ import {
   NO_HOST_STATUS,
   NO_PORT,
   NO_WSL_PROXY,
-  Notice,
   SettingRow,
   Switch,
   TextAround,
@@ -26,7 +25,7 @@ import {
   useAskHosts,
   useCopyText,
   useHostStatus,
-  useLacksUserName,
+  useUserNameGuard,
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
@@ -289,18 +288,17 @@ function Waiting({ label }: { label: string }) {
 export function ConnectHostsSetting({ label, value, onChange }: UserSettingControlProps<boolean>) {
   const t = useMessages(kit)
   const status = useHostStatus()
-  const lacks = useLacksUserName()
-  const [told, setTold] = useState(false)
+  const { guard, notice } = useUserNameGuard()
   const on = value === true
   const waiting = status !== NO_HOST_STATUS && status.connect !== on
-  const change = (next: boolean) => (lacks({ [CONNECT_HOSTS.id]: next }) ? setTold(true) : onChange(next))
+  const change = (next: boolean) => guard({ [CONNECT_HOSTS.id]: next }, () => onChange(next))
   return (
     <SettingRow label={label}>
       <span className={styles.firewall}>
         <Switch label={label} checked={on} onChange={change} />
         {waiting ? <Waiting label={t("Waiting for the server")} /> : null}
       </span>
-      {told ? <Notice message={t("Enter a user name")} close={t("Close")} onClose={() => setTold(false)} /> : null}
+      {notice}
     </SettingRow>
   )
 }

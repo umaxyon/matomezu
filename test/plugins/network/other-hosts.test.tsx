@@ -43,7 +43,7 @@ function open() {
     fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
   }
   const peers = (paired: PeerLive[], pairing?: HostPairing) =>
-    act(() => store.setHostPeers({ paired, found: [], ...(pairing ? { pairing } : {}) }))
+    act(() => store.setHostPeers({ paired, found: [], requests: [], ...(pairing ? { pairing } : {}) }))
   return { store, asked, connect, peers }
 }
 
@@ -65,6 +65,8 @@ test("「ほかのホスト」の節は、つなぐが入のときだけ出し�
       addr: "",
     })
   })
+  // 常駐は、ペアリングしたホストをつながる前から様子に載せる
+  peers([{ hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "unreachable" }])
   const row = () => screen.getByRole("button", { name: /^つながっていない ?taro$/ })
   expect(within(row()).getByRole("img", { name: "つながっていない" })).toBeTruthy()
   peers([{ hostId: B, label: "taro@win-lan2 BBBB", userLabel: "taro", state: "connected", name: "win-lan2" }])
@@ -97,7 +99,7 @@ test("「ほかのホスト」の節は、つなぐが入のときだけ出し�
 test("ホストをつなぐ: 頼んでいる様子ごとに、待つ所（接続確認コード）か、うまくいかなかった理由を出す。× はやめると同じ", () => {
   const { asked, connect, peers } = open()
   connect()
-  const base = { addr: "192.168.11.20:7240", name: "win-lan", hostId: B }
+  const base = { addr: "192.168.11.20:7240", name: "win-lan", hostId: B, label: "win-lan BBBB" }
   const cases: [HostPairing, string][] = [
     [{ ...base, phase: "waiting", code: "482913" }, "win-lan BBBB が受け入れるのを待っています"],
     [{ ...base, phase: "declined" }, "win-lan BBBB が断りました"],
@@ -162,6 +164,12 @@ test("届いた頼みはしおりとダイアログに出し、断ると消え�
   })
   fireEvent.click(screen.getByRole("button", { name: "ほかのホストからつなぐ頼みが届きました" }))
   const dialog = screen.getByRole("dialog", { name: "ほかのホストからつなぐ頼みが届きました" })
+  // 出す名前は常駐が組んで渡す（届くまではホスト名）
+  expect(within(dialog).getByText("masa-wsl")).toBeTruthy()
+  const [request] = Object.keys(store.state.getState().records[PAIRING_REQUEST.id] ?? {})
+  act(() =>
+    store.setHostPeers({ paired: [], found: [], requests: [{ request: request ?? "", label: "masa@masa-wsl BBBB" }] }),
+  )
   expect(within(dialog).getByText("masa@masa-wsl BBBB")).toBeTruthy()
   expect(within(dialog).getByText("482 913")).toBeTruthy()
   fireEvent.click(within(dialog).getByRole("button", { name: "断る" }))
@@ -201,6 +209,8 @@ test("ホストの行の ▸ で開くと、相手のワークルームの写し
       addr: "",
     })
   })
+  // 常駐は、ペアリングしたホストをつながる前から様子に載せる
+  peers([{ hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "unreachable" }])
   const caret = () => screen.getByRole("button", { name: "taro@win-lan BBBB のワークルーム" })
   fireEvent.click(caret())
   expect(caret().getAttribute("aria-expanded")).toBe("true")
@@ -233,7 +243,7 @@ test("ホストの行の ▸ で開くと、相手のワークルームの写し
 })
 
 test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの指示に替えるのは確かめのダイアログを通してから替わり（キャンセルなら替わらない）、聞くへはすぐ戻る", () => {
-  const { store, connect } = open()
+  const { store, connect, peers } = open()
   connect()
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
@@ -243,6 +253,8 @@ test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの
       addr: "",
     })
   })
+  // 常駐は、ペアリングしたホストをつながる前から様子に載せる
+  peers([{ hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "unreachable" }])
   fireEvent.click(screen.getByRole("button", { name: /^つながっていない ?taro$/ }))
   const requests = () =>
     (Object.values(store.state.getState().records[PAIRED_HOST.id] ?? {})[0] as { requests?: string } | undefined)
@@ -275,7 +287,7 @@ test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの
 })
 
 test("詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1 通」: 受けるに替えるのは確かめのダイアログを通してから替わり（キャンセルなら替わらない）、受けないへはすぐ戻る", () => {
-  const { store, connect } = open()
+  const { store, connect, peers } = open()
   connect()
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
@@ -285,6 +297,8 @@ test("詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1
       addr: "",
     })
   })
+  // 常駐は、ペアリングしたホストをつながる前から様子に載せる
+  peers([{ hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "unreachable" }])
   fireEvent.click(screen.getByRole("button", { name: /^つながっていない ?taro$/ }))
   const taken = () =>
     (Object.values(store.state.getState().records[PAIRED_HOST.id] ?? {})[0] as { receiverPayloads?: string })
@@ -309,7 +323,7 @@ test("詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1
 })
 
 test("詳しい所の目: 押すと AI 用ホストリストから隠し（行に薄い斜線の入った目）、もう一度押すと載せる", () => {
-  const { store, connect } = open()
+  const { store, connect, peers } = open()
   connect()
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
@@ -319,6 +333,8 @@ test("詳しい所の目: 押すと AI 用ホストリストから隠し（行�
       addr: "",
     })
   })
+  // 常駐は、ペアリングしたホストをつながる前から様子に載せる
+  peers([{ hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "unreachable" }])
   fireEvent.click(screen.getByRole("button", { name: /^つながっていない ?taro$/ }))
   const listed = () =>
     (Object.values(store.state.getState().records[PAIRED_HOST.id] ?? {})[0] as { listed?: string } | undefined)?.listed

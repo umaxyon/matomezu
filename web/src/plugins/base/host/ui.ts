@@ -102,6 +102,7 @@ export interface HostPairing {
   hostId: string | typeof NOT_TOLD
   name: string | typeof NOT_TOLD
   userName: string | typeof NOT_TOLD
+  label: string | typeof NOT_TOLD // 出す名前（常駐が組む。相手が名乗ってから）
   code: string | typeof NOT_TOLD // 接続確認コード
   reason: string | typeof NOT_TOLD // refused のわけ（self・busy・protocol など）
 }
@@ -111,13 +112,21 @@ export interface FoundHost {
   hostId: string
   name: string | typeof NOT_TOLD
   userName: string | typeof NOT_TOLD
+  label: string | typeof NOT_TOLD // 出す名前（常駐が組む。ホスト名を名乗っていなければ NOT_TOLD）
   addr: string
+}
+
+// プラグインに渡す、受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
+export interface PairingRequestLabel {
+  request: string
+  label: string
 }
 
 // プラグインに渡す、ほかのホストの様子
 export interface HostPeers {
   paired: readonly PeerLive[]
   found: readonly FoundHost[]
+  requests: readonly PairingRequestLabel[]
   pairing: HostPairing | typeof NO_PAIRING
 }
 
@@ -137,7 +146,13 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     name: told(l.name),
     userName: told(l.userName),
   })),
-  found: p.found.map((f: GivenFound) => ({ ...f, name: told(f.name), userName: told(f.userName) })),
+  found: p.found.map((f: GivenFound) => ({
+    ...f,
+    name: told(f.name),
+    userName: told(f.userName),
+    label: told(f.label),
+  })),
+  requests: p.requests,
   pairing: p.pairing
     ? {
         phase: p.pairing.phase,
@@ -145,6 +160,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
         hostId: told(p.pairing.hostId),
         name: told(p.pairing.name),
         userName: told(p.pairing.userName),
+        label: told(p.pairing.label),
         code: told(p.pairing.code),
         reason: told(p.pairing.reason),
       }

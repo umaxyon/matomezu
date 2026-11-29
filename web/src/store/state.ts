@@ -150,12 +150,19 @@ export interface PeerLive {
   userName?: string
 }
 
-// mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。addr は待ち受けアドレス（番地:ポート）
+// mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）
 export interface FoundHost {
   hostId: string
   name: string
   userName: string
+  label: string
   addr: string
+}
+
+// 受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
+export interface PairingRequestLabel {
+  request: string
+  label: string
 }
 
 // このホストが頼んでいるペアリングの様子: asking は相手に届けている所、waiting は相手の利用者の答えを待っている所（code は接続確認コード）、
@@ -166,14 +173,16 @@ export interface HostPairing {
   hostId?: string
   name?: string
   userName?: string
+  label?: string // 出す名前（常駐が組む。相手が名乗ってから）
   code?: string
   reason?: string
 }
 
-// ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・頼んでいるペアリング
+// ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・受け付け中のペアリングの頼みに出す名前・頼んでいるペアリング
 export interface HostPeers {
   paired: readonly PeerLive[]
   found: readonly FoundHost[]
+  requests: readonly PairingRequestLabel[]
   pairing?: HostPairing
 }
 

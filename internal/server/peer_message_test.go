@@ -495,6 +495,14 @@ func TestPairedHostLabelsAlwaysHaveTheKeyHeadAndRowNamesOnlyWhenTheyRepeat(t *te
 	check("heads repeat",
 		map[string]string{a: "alice@desk 7F3A0", d: "alice@desk 7F3A9", b: "alice@desk C41E1"},
 		map[string]string{a: "alice 7F3A0", d: "alice 7F3A9", b: "alice C41E1"})
+	// ペアリングの前のホストに出す名前も同じ形で、頭はペアリングしたホストと重なっても 4 字
+	for _, x := range []struct{ name, userName, id, want string }{
+		{"desk", "alice", d, "alice@desk 7F3A"}, {"mac", "", c, "mac 9B20"}, {"", "alice", a, ""}, {"desk", "alice", "", ""},
+	} {
+		if got := hostLabel(x.name, x.userName, x.id); got != x.want {
+			t.Errorf("hostLabel(%q, %q) = %q, want %q", x.name, x.userName, got, x.want)
+		}
+	}
 	delete(ps.known, d)
 	// 今の組に利用者名が無ければ、ペアリングしたときの利用者名に戻らない
 	ps.live[b].Name, ps.live[b].UserName = "linux", ""

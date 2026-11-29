@@ -360,6 +360,15 @@ func aliasName(name, userName string) string {
 	return userName + "@" + name
 }
 
+// hostLabel は、ペアリングの前のホスト（見つけた・頼んでいる・頼まれた）に出す名前: ホストエイリアスと同じ形で、鍵の印の頭は 4 字（ペアリングしたホストとの重なりは見ない）。
+// ホスト名 name かホスト id hostID が分からなければ空
+func hostLabel(name, userName, hostID string) string {
+	if name == "" || hostID == "" {
+		return ""
+	}
+	return withKeyHeads(map[string]string{hostID: aliasName(name, userName)}, true)[hostID]
+}
+
 // withKeyHeads は、ホスト id → 名前 names に、空白と鍵の印の頭を添える（always なら全部に、でなければ同じ名前が 2 つ以上の物だけ）。頭は 4 字から、同じ名前の間でどれも違うまで伸ばす
 func withKeyHeads(names map[string]string, always bool) map[string]string {
 	same := map[string][]string{} // 名前 → その名前のホスト id
