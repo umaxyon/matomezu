@@ -99,33 +99,31 @@ export function PairedHostDetail({ id }: { id: string }) {
           </TextAround>
         </span>
       </div>
-      <div className={styles.requests}>
-        <span className={styles.requestsHead}>{t("Payloads to plugins from {name}:", { name: row.label })}</span>
-        <span className={styles.requestsLine}>
-          <Choices
-            label={t("Whether payloads to plugins from this host are taken")}
-            value={record.receiverPayloads}
-            options={[
-              {
-                value: "not-accepted" as const,
-                label: t("Not accepted"),
-                icon: <ChoiceText>{t("Not accepted")}</ChoiceText>,
-                disabled: !canReceive,
-              },
-              {
-                value: "accepted" as const,
-                label: t("Accepted"),
-                icon: <ChoiceText>{t("Accepted")}</ChoiceText>,
-                disabled: !canReceive,
-              },
-            ]}
-            onChange={v =>
-              v === "accepted"
-                ? openDialog(ACCEPT_RECEIVER_PAYLOADS_DIALOG.id, { pairedHost: id })
-                : perform(PAIRED_HOST_RECEIVER_PAYLOADS_SET.id, { receiverPayloads: "not-accepted" }, { record: id })
-            }
-          />
-        </span>
+      <div className={styles.allow}>
+        <span className={styles.requestsHead}>{t("Allow plugin messages:")}</span>
+        <Choices
+          label={t("Whether plugin messages from this host are allowed")}
+          value={record.receiverPayloads}
+          options={[
+            {
+              value: "not-accepted" as const,
+              label: t("Do not allow"),
+              icon: <ChoiceText>{t("No choice")}</ChoiceText>,
+              disabled: !canReceive,
+            },
+            {
+              value: "accepted" as const,
+              label: t("Allow"),
+              icon: <ChoiceText>{t("Yes choice")}</ChoiceText>,
+              disabled: !canReceive,
+            },
+          ]}
+          onChange={v =>
+            v === "accepted"
+              ? openDialog(ACCEPT_RECEIVER_PAYLOADS_DIALOG.id, { pairedHost: id })
+              : perform(PAIRED_HOST_RECEIVER_PAYLOADS_SET.id, { receiverPayloads: "not-accepted" }, { record: id })
+          }
+        />
       </div>
       <span className={styles.unpair}>
         <Tip text={t("Unpair")} side="above">

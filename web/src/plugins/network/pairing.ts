@@ -219,7 +219,7 @@ export const PAIRED_HOST_RECEIVER_PAYLOADS_SET = kit.defineAction({
   id: "paired-host-receiver-payloads-set",
   aiDescription:
     "Change whether payloads from the paired host named by on.record to the receivers of this host's plugins are taken (only the user): not-accepted or accepted.",
-  title: "Change whether a host's payloads to plugins are taken",
+  title: "Change whether a host's plugin messages are allowed",
   target: PAIRED_HOST.id,
   userOnly: true,
   args: z.strictObject({ receiverPayloads: RECEIVER_PAYLOADS }),

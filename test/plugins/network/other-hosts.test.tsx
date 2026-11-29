@@ -286,7 +286,7 @@ test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの
   expect(requests()).toBe("ask-user")
 })
 
-test("詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1 通」: 受けるに替えるのは確かめのダイアログを通してから替わり（キャンセルなら替わらない）、受けないへはすぐ戻る", () => {
+test("詳しい所の「プラグインメッセージを許可する」: はいに替えるのは確かめのダイアログを通してから替わり（キャンセルなら替わらない）、いいえへはすぐ戻る", () => {
   const { store, connect, peers } = open()
   connect()
   act(() => {
@@ -303,17 +303,17 @@ test("詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1
   const taken = () =>
     (Object.values(store.state.getState().records[PAIRED_HOST.id] ?? {})[0] as { receiverPayloads?: string })
       ?.receiverPayloads
-  const refuse = () => screen.getByRole("radio", { name: "受けない" }) as HTMLInputElement
-  const accept = () => screen.getByRole("radio", { name: "受ける" }) as HTMLInputElement
-  expect(screen.getByText("taro@win-lan BBBBから届いたプラグイン宛ての 1 通:")).toBeTruthy()
+  const refuse = () => screen.getByRole("radio", { name: "許可しない" }) as HTMLInputElement
+  const accept = () => screen.getByRole("radio", { name: "許可する" }) as HTMLInputElement
+  expect(screen.getByText("プラグインメッセージを許可する:")).toBeTruthy()
   expect(refuse().checked).toBe(true)
   fireEvent.click(accept())
-  const confirm = () => screen.getByRole("dialog", { name: "このホストから届いたプラグイン宛ての 1 通を受ける" })
+  const confirm = () => screen.getByRole("dialog", { name: "このホストのプラグインメッセージを許可する" })
   expect(within(confirm()).getByText(/^taro@win-lan BBBBが、こちらのプラグインのレシーバーを動かし/)).toBeTruthy()
   fireEvent.click(within(confirm()).getByRole("button", { name: "キャンセル" }))
   expect(taken()).toBe("not-accepted")
   fireEvent.click(accept())
-  fireEvent.click(within(confirm()).getByRole("button", { name: "受ける" }))
+  fireEvent.click(within(confirm()).getByRole("button", { name: "許可する" }))
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(taken()).toBe("accepted")
   expect(accept().checked).toBe(true)

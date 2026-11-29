@@ -220,23 +220,20 @@ export const NETWORK_MESSAGES = defineMessages({
     en: "Change whether a host is on the host list for AIs",
     ja: "ホストを AI 用ホストリストに載せるかを変える",
   },
-  "Change whether a host's payloads to plugins are taken": {
-    en: "Change whether a host's payloads to plugins are taken",
-    ja: "ホストから届いたプラグイン宛ての 1 通を受けるかを変える",
+  "Change whether a host's plugin messages are allowed": {
+    en: "Change whether a host's plugin messages are allowed",
+    ja: "ホストのプラグインメッセージを許可するかを変える",
   },
-  "Payloads to plugins from {name}:": {
-    en: "Payloads to plugins from {name}:",
-    ja: "{name}から届いたプラグイン宛ての 1 通:",
+  "Allow plugin messages:": { en: "Allow plugin messages:", ja: "プラグインメッセージを許可する:" },
+  "Whether plugin messages from this host are allowed": {
+    en: "Whether plugin messages from this host are allowed",
+    ja: "このホストのプラグインメッセージを許可するか",
   },
-  "Whether payloads to plugins from this host are taken": {
-    en: "Whether payloads to plugins from this host are taken",
-    ja: "このホストから届いたプラグイン宛ての 1 通を受けるか",
-  },
-  "Not accepted": { en: "Refuse", ja: "受けない" },
-  Accepted: { en: "Accept", ja: "受ける" },
-  "Take payloads to plugins from this host": {
-    en: "Take payloads to plugins from this host",
-    ja: "このホストから届いたプラグイン宛ての 1 通を受ける",
+  "No choice": { en: "No", ja: "いいえ" },
+  "Yes choice": { en: "Yes", ja: "はい" },
+  "Allow plugin messages from this host": {
+    en: "Allow plugin messages from this host",
+    ja: "このホストのプラグインメッセージを許可する",
   },
   "{name} runs the receivers of your plugins, which change your records. It cannot do what only you do": {
     en: "{name} runs the receivers of your plugins, which change your records. It cannot do what only you do",
