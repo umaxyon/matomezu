@@ -1,8 +1,9 @@
 // ゴミ箱: 書庫ホームかフォルダの直下のエントリをゴミ箱に入れる entry-trash（入っていたフォルダから外し、ゴミ箱の並びへ入れる。フォルダとブックは中身ごと）、
 // 戻す entry-restore（元いたフォルダへ。無ければ、その上のフォルダをたどる）、消す entry-purge と、ゴミ箱を空にする trash-empty（書庫から消す。戻せない）。
+// 消す・空にすると、消えたクエスチョン（バインダ）のアンサーシートも同じ書き込みで消す。
 // 戻す・消す・空にするのは利用者だけ（userOnly）。ロック中のブック・ロック中のページを持つブックは（フォルダごとでも）、認可ステップ lock が止める
 import { z } from "zod"
-import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
+import { type ActionContext, CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
 import {
   isMoveRefusal,
   removedEntry,
@@ -13,7 +14,9 @@ import {
 } from "../../../core/entries"
 import type { Folders, Library } from "../../../core/folders"
 import type { Books } from "../../../core/library"
+import { RECORDS_MAX } from "../../../core/records"
 import type { Book } from "../../../core/schema/book"
+import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet"
 import { kit } from "../kit"
 import {
   isNotOverwritten,
@@ -44,6 +47,15 @@ function purged(library: Library, ids: readonly string[]): Library | null {
     next = done
   }
   return next
+}
+
+// 書庫 library から next へで消えたバインダ（クエスチョン）の、アンサーシートを消す変え方（行き場の無いシートを残さない）
+function sheetsGone(library: Library, next: Library, ctx: Pick<ActionContext, "find">) {
+  const sheets = (ctx.find?.(ANSWER_SHEET.id, []) ?? []) as readonly AnswerSheet[]
+  return sheets
+    .filter(s => library.folders[s.binder] !== undefined && next.folders[s.binder] === undefined)
+    .slice(0, RECORDS_MAX)
+    .map(s => ({ subject: ANSWER_SHEET.id, id: s.id, record: "removed" as const }))
 }
 
 export const ENTRY_TRASH = kit.defineAction({
@@ -109,10 +121,12 @@ export const ENTRY_PURGE = kit.defineAction({
   target: "library",
   userOnly: true,
   permissionScope: { entries: "entries", where: "all-pages" },
+  readsSubjects: () => [ANSWER_SHEET.id],
+  writes: [ANSWER_SHEET.id],
   args: z.strictObject({ entries: z.array(z.string().min(1)).min(1) }),
-  run: (library, args) => {
+  run: (library, args, ctx) => {
     const next = purged(library, args.entries)
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {}, others: sheetsGone(library, next, ctx) } : null
   },
 })
 
@@ -124,12 +138,14 @@ export const TRASH_EMPTY = kit.defineAction({
   target: "library",
   userOnly: true,
   permissionScope: "unknown", // 何を消すかは、行う前の引数からは言えない
+  readsSubjects: () => [ANSWER_SHEET.id],
+  writes: [ANSWER_SHEET.id],
   args: z.strictObject({}),
-  run: library => {
+  run: (library, _args, ctx) => {
     const next = purged(
       library,
       trashRefsOf(library.folders).map(r => r.id),
     )
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {}, others: sheetsGone(library, next, ctx) } : null
   },
 })

@@ -526,6 +526,7 @@ test("matomezu/ui が出す名前", () => {
     "useAtCornerBubble",
     "useBodyGrips",
     "useBook",
+    "useBookById",
     "useBookOpenChoice",
     "useBrowserBack",
     "useClickOrDouble",
