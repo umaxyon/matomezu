@@ -61,7 +61,7 @@ test("移った物は、数と訳ごとの数（多い順に 3 行、残りは�
   const center = s.window.order.at(-1) as string
   expect(s.window.screens.some(x => x.def === LIBRARY_SCREEN.id)).toBe(false)
   expect(pluginValueOf(s.pluginValues, center, LIBRARY_FOLDER)).toBe(UNREADABLE_ID)
-  expect(pluginValueOf(s.pluginValues, center, CONTENT_AREA)).toBe("library")
+  expect(pluginValueOf(s.pluginValues, center, CONTENT_AREA)).toBe("@matomezu/control-center:library-area")
   expect(screen.queryByText("読めない物が 9 件移りました")).toBeNull()
   redraw()
   expect(screen.queryByText("読めない物が 9 件移りました")).toBeNull()

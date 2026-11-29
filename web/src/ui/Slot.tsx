@@ -37,3 +37,8 @@ export function KindSlot<S extends SlotId>({ name, kind, props }: { name: S; kin
   const View = useKindView(name, kind) as ((props: object) => ReactNode) | typeof NO_KIND_VIEW
   return View === NO_KIND_VIEW ? null : <View {...(props as object)} />
 }
+
+// スロット name に UI マッピングが置いたウィジェットの id を、並びの順に（置かれた物の定義を useUiCatalog の widgets で読み、1 つずつ包んで描くウィジェットが使う）
+export function useSlotWidgetIds(name: SlotId): readonly string[] {
+  return useLayout().slots[name] ?? []
+}

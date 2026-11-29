@@ -1,8 +1,8 @@
-// コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と、コンテンツエリア（プロジェクト・書庫・郵便箱の画面を重ねて、出す方を替える）。
-// 左の列の利用者パネルと参加者の一覧の間には スロット side、参加者の一覧の下にはスロット below-participants（選んでいる物を渡す）、プロジェクトの画面の上のタスクボードの置き場にはスロット projects に置かれたウィジェットが入る（タスクボードなど）。
-// プロジェクトと郵便箱の画面は上に置き、下にワークルームの枠を 1 つ置く（二つの画面を替えても、枠は動かずに上だけが替わる。書庫の画面の間は、枠が下へ退く）。書庫と郵便箱は最大化できる。最大化の間（書庫・郵便箱の最大化と、中身が名乗った最大化）は、枠が出ていく（retreatOf）。
-// コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無ければプロジェクト）。選んでいる物（ワークルーム・ビジター・ほかの種類のどれか 1 つ）も画面の場所に入る（PICKED。履歴には積まない）。書庫・郵便箱の最大化は、このスクリーンの中だけ
-import { useState } from "react"
+// コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と、コンテンツエリア（スロット content-areas に置かれた画面を重ねて、出す方を替える。プロジェクト・書庫・郵便箱など）。
+// 左の列の利用者パネルと参加者の一覧の間には スロット side、参加者の一覧の下にはスロット below-participants（選んでいる物を渡す）に置かれたウィジェットが入る。
+// ワークルームの枠を残す画面（contentArea.frame が workroom）は上に置き、下にワークルームの枠を 1 つ置く（その画面どうしを替えても、枠は動かずに上だけが替わる。枠を退かせる画面の間は、枠が下へ退く）。画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
+// コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無いか、その画面が置かれていなければプロジェクト。プロジェクトも無ければ並びの最初）。選んでいる物（ワークルーム・ビジター・ほかの種類のどれか 1 つ）も画面の場所に入る（PICKED。履歴には積まない）
+import { type ReactNode, useState } from "react"
 import { NO_RECORD, NO_STATE } from "../../plugin-api"
 import {
   NO_KIND,
@@ -12,39 +12,31 @@ import {
   usePluginState,
   useRecord,
   useSetPluginState,
+  useSlotWidgetIds,
+  useUiCatalog,
 } from "../../plugin-api/ui"
-import { Panel, useControlCenterMaximized, useVisitorRows, useWorkroomRows } from "../base/ui"
-import {
-  CONTENT_AREA,
-  type ContentArea,
-  LIBRARY_MAXIMIZED,
-  MAILBOX_MAXIMIZED,
-  PARTICIPANT_KIND,
-  PICKED,
-  type Picked,
-  WORKROOM_KIND,
-} from "./control-center"
+import { ControlCenterMaximizeScope, useControlCenterMaximized, useVisitorRows, useWorkroomRows } from "../base/ui"
+import { CONTENT_AREA, PARTICIPANT_KIND, PICKED, type Picked, WORKROOM_KIND } from "./control-center"
 import { kit } from "./kit"
-import { LibraryArea } from "./LibraryArea"
-import { MailboxArea } from "./MailboxArea"
 import { ParticipantListView } from "./ParticipantListView"
 import { pickedRow, retreatOf } from "./rows"
 import styles from "./Screen.module.css"
 import { ScreenPane } from "./ScreenPane"
-import { BELOW_PARTICIPANTS, PICKED_DETAIL, PROJECTS, SIDE } from "./slots"
-import { UserPanel } from "./UserPanel"
+import { BELOW_PARTICIPANTS, CONTENT_AREA_EXTRA, CONTENT_AREAS, PICKED_DETAIL, PROJECTS_AREA, SIDE } from "./slots"
+import { type ContentAreaTile, UserPanel } from "./UserPanel"
 import { WorkroomView } from "./WorkroomView"
 
 export function ControlCenterScreen() {
-  const screen = usePluginState(kit, CONTENT_AREA)
+  const shownId = usePluginState(kit, CONTENT_AREA)
   const setContentArea = useSetPluginState(kit, CONTENT_AREA)
-  const setScreen = (to: ContentArea) => setContentArea(to)
-  const maximized = usePluginState(kit, LIBRARY_MAXIMIZED) === true
-  const mailboxMaximized = usePluginState(kit, MAILBOX_MAXIMIZED) === true
-  const retreat = retreatOf(screen, { library: maximized, mailbox: mailboxMaximized }, useControlCenterMaximized())
-  const setLibraryMaximized = useSetPluginState(kit, LIBRARY_MAXIMIZED)
-  const setMaximized = (on: boolean) => setLibraryMaximized(on)
-  const setMailboxMaximized = useSetPluginState(kit, MAILBOX_MAXIMIZED)
+  const { widgets } = useUiCatalog()
+  const areas = useSlotWidgetIds(CONTENT_AREAS).flatMap(id => {
+    const w = widgets.get(id)
+    const area = w?.[CONTENT_AREA_EXTRA]
+    return w && area ? [{ ...area, id, View: w.view as () => ReactNode }] : []
+  })
+  const current = areas.find(a => a.id === shownId) ?? areas.find(a => a.id === PROJECTS_AREA) ?? areas[0]
+  const retreat = retreatOf(current?.frame ?? "workroom", useControlCenterMaximized())
   const chosen = usePluginState(kit, PICKED)
   const rows = useWorkroomRows()
   const visitors = useVisitorRows()
@@ -54,41 +46,37 @@ export function ControlCenterScreen() {
   const detail = useOtherPicked(chosen)
   // 最初の表示では滑り込ませず、画面を替えたあとから滑り込ませる
   const [switched, setSwitched] = useState(false)
-  const show = (to: ContentArea) => {
-    if (to === screen) return
+  const show = (to: string) => {
+    if (to === current?.id) return
     setSwitched(true)
-    setScreen(to)
+    setContentArea(to)
   }
+  const tiles: ContentAreaTile[] = areas.map(a => ({ id: a.id, title: a.title, icon: a.icon }))
   return (
     <div className={styles.screen}>
       <div className={styles.layout}>
         <div className={styles.left} data-max={retreat.left} aria-hidden={retreat.left} inert={retreat.left}>
-          <UserPanel screen={screen} onShow={show} />
+          <UserPanel areas={tiles} shown={current?.id} onShow={show} />
           <Slot name={SIDE} props={{}} />
           <ParticipantListView />
           <Slot name={BELOW_PARTICIPANTS} props={{ picked: chosen }} />
         </div>
         <div className={styles.content} data-max={retreat.left}>
-          <ScreenPane shown={screen === "projects"} slideIn={switched}>
-            <div className={styles.overRoom}>
-              <Panel recess className={styles.aboveRoom} data-max={retreat.workroom} data-boards-area>
-                <Slot name={PROJECTS} props={{}} />
-              </Panel>
-            </div>
-          </ScreenPane>
-          <ScreenPane shown={screen === "library"} slideIn={switched}>
-            <LibraryArea maximized={maximized} onToggleMaximize={() => setMaximized(!maximized)} />
-          </ScreenPane>
-          <ScreenPane shown={screen === "mailbox"} slideIn={switched}>
-            <div className={styles.overRoom}>
-              <MailboxArea
-                className={styles.aboveRoom}
-                retreat={retreat.workroom}
-                maximized={mailboxMaximized}
-                onToggleMaximize={() => setMailboxMaximized(!mailboxMaximized)}
-              />
-            </div>
-          </ScreenPane>
+          {areas.map(({ id, frame, View }) => (
+            <ScreenPane key={id} shown={id === current?.id} slideIn={switched}>
+              <ControlCenterMaximizeScope shown={id === current?.id}>
+                {frame === "workroom" ? (
+                  <div className={styles.overRoom}>
+                    <div className={styles.aboveRoom} data-max={retreat.workroom}>
+                      <View />
+                    </div>
+                  </div>
+                ) : (
+                  <View />
+                )}
+              </ControlCenterMaximizeScope>
+            </ScreenPane>
+          ))}
           <WorkroomView row={picked} visitor={visitor} detail={detail} hidden={retreat.workroom} />
         </div>
       </div>

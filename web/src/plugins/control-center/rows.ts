@@ -1,7 +1,6 @@
 // 参加者の一覧の行の名前の下（見た目でない所で決める）: 準備中は（準備中）、空室と参加済みは スロット workroom-row-line に置かれたウィジェットが出す（空室かを渡す）
 import type { NO_STATE } from "../../plugin-api"
 import { NO_OCCUPANT, NOT_CALLED, NOT_REQUESTED, type WorkroomRow } from "../base"
-import type { ContentArea } from "./control-center"
 
 export type RowDetail = "empty" | "preparing" | "slot"
 
@@ -97,24 +96,14 @@ export type LastAccess = "called" | "preparing" | "none"
 export const lastAccessOf = (row: Pick<WorkroomRow, "calledAt" | "state">): LastAccess =>
   row.calledAt !== NOT_CALLED ? "called" : row.state === "preparing" ? "preparing" : "none"
 
-// 枠（左の列・ワークルームの枠）が画面の外へ退くか。コンテンツエリアに出している画面と、その最大化と、中身が名乗った最大化（useControlCenterMaximized）から決める。
-// 左の列は、書庫・郵便箱を出してそれを最大化している間と、プロジェクトの画面を出して中身が最大化している間に退く。
-// ワークルームの枠は、郵便箱の最大化とプロジェクトの中身の最大化の間と、書庫を出している間に退く（枠を下に置くのはプロジェクトと郵便箱の画面だけ）。
-// コンテンツエリアに出していない画面の最大化は、枠を動かさない（ブラウザの戻るで画面が替わっても、枠が退いたまま戻れなくなるのを防ぐ）
+// 枠（左の列・ワークルームの枠）が画面の外へ退くか。コンテンツエリアに出している画面の、ワークルームの枠の置き方（contentArea.frame）と、画面いっぱいを使う名乗り（useControlCenterMaximized）から決める。
+// 左の列は、画面いっぱいを使う間に退く。ワークルームの枠は、それに加えて、枠を退かせる画面（書庫など）を出している間に退く。
+// コンテンツエリアに出していない画面の名乗りは数えない（枠が隠した物を ControlCenterMaximizeScope で包む。ブラウザの戻るで画面が替わっても、枠が退いたまま戻れなくなるのを防ぐ）
 export interface Retreat {
   left: boolean
   workroom: boolean
 }
 
-export function retreatOf(
-  shown: ContentArea,
-  maximized: { readonly library: boolean; readonly mailbox: boolean },
-  contentMaximized: boolean,
-): Retreat {
-  const area = (shown === "library" && maximized.library) || (shown === "mailbox" && maximized.mailbox)
-  const projects = shown === "projects" && contentMaximized
-  return {
-    left: area || projects,
-    workroom: projects || shown === "library" || (shown === "mailbox" && maximized.mailbox),
-  }
+export function retreatOf(frame: "workroom" | "retreat", maximized: boolean): Retreat {
+  return { left: maximized, workroom: maximized || frame === "retreat" }
 }

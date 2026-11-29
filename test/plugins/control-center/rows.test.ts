@@ -53,7 +53,7 @@ test("選んだワークルームは id で引き、無くなっていれば選�
 })
 
 test("コンテンツエリアに出す画面は、値が無ければプロジェクト", () => {
-  expect(CONTENT_AREA.default).toBe("projects")
+  expect(CONTENT_AREA.default).toBe("@matomezu/control-center:projects-area")
 })
 
 test("最終アクセスの出し方は、呼ばれた時刻があればそれ、無ければ準備中か、なし", () => {
@@ -63,15 +63,11 @@ test("最終アクセスの出し方は、呼ばれた時刻があればそれ�
   expect(lastAccessOf(row("empty"))).toBe("none")
 })
 
-test("枠が退くのは、コンテンツエリアに出している画面の最大化のときだけ。書庫の最大化は左の列だけ（ワークルームの枠は書庫を出している間いつも退く）、郵便箱の最大化と中身の最大化は左の列とワークルームの枠。コンテンツエリアに出していない画面の最大化は動かさない", () => {
-  const none = { library: false, mailbox: false }
-  expect(retreatOf("library", { ...none, library: true }, false)).toEqual({ left: true, workroom: true })
-  expect(retreatOf("mailbox", { ...none, mailbox: true }, false)).toEqual({ left: true, workroom: true })
-  expect(retreatOf("projects", none, true)).toEqual({ left: true, workroom: true })
-  expect(retreatOf("projects", { ...none, library: true }, false)).toEqual({ left: false, workroom: false }) // 書庫を最大化したまま、戻るでプロジェクトの画面がコンテンツエリアに出た
-  expect(retreatOf("mailbox", { ...none, library: true }, false)).toEqual({ left: false, workroom: false }) // 書庫の最大化のまま、郵便箱がコンテンツエリアに出た
-  expect(retreatOf("library", none, true)).toEqual({ left: false, workroom: true }) // プロジェクトの画面の最大化のまま、書庫がコンテンツエリアに出た（ワークルームの枠は書庫の間いつも退く）
-  expect(retreatOf("projects", none, false)).toEqual({ left: false, workroom: false })
+test("枠が退くのは、コンテンツエリアに出している画面が画面いっぱいを使うと名乗っている間（左の列とワークルームの枠）と、ワークルームの枠を退かせる画面（書庫）を出している間（ワークルームの枠だけ）", () => {
+  expect(retreatOf("retreat", true)).toEqual({ left: true, workroom: true }) // 書庫の最大化
+  expect(retreatOf("workroom", true)).toEqual({ left: true, workroom: true }) // 郵便箱の最大化・プロジェクトの中身の最大化
+  expect(retreatOf("retreat", false)).toEqual({ left: false, workroom: true }) // 書庫を出している
+  expect(retreatOf("workroom", false)).toEqual({ left: false, workroom: false })
 })
 
 const ready = (
