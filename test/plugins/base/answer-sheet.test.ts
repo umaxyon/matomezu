@@ -10,7 +10,7 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet, OPEN_ANSWER_SHEET } from "../../../web/src/plugins/base/answer-sheet"
-import { SLIDE, testBinder, testBook, testPage } from "../../lineup"
+import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
 // スライドのページのタイプに、答えの形（文字。"gone" は消えた選択肢、答えが無ければ答えていない）を書いた機能台帳
@@ -30,9 +30,16 @@ const CATALOG: CoreCatalog = {
 
 type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown; aiEditTickets?: unknown }
 
+// b2 には、答えの形を書いていないタイプのバインダ（バインダに入れるタイプがスライドのほかに無いので、図面のバインダを手で置く）
 function world() {
   const book = testBook("b1", "B", [testBinder("q", "Q", SLIDE, testPage(SLIDE, "q1"), testPage(SLIDE, "q2"))])
-  let w: World = { ...libraryWith([book]), settings: {}, annotations: {}, records: {}, counters: {} }
+  let w: World = {
+    ...libraryWith([book, testBook("b2", "B2", [testBinder("d", "D", DRAWING, drawingPage("d1"))])]),
+    settings: {},
+    annotations: {},
+    records: {},
+    counters: {},
+  }
   let n = 0
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string } | { book: string }) => {
     const done = performIn(w, `@matomezu/base:${action}`, args, on, {
@@ -89,20 +96,32 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
   expect(answer(id, "q1", "C").ok).toBe(false)
 })
 
-test("開くのを断る: ワークルームに入っていない者・答えの形を書いていないバインダ・答えているシートのあるバインダ", () => {
-  const { act, open } = world()
+test("開くのを断る: ワークルームに入っていない者・答えの形を書いていないバインダ・答えているシートのあるバインダ（開いた AI には取り下げを、ほかの AI には待つよう言う）", () => {
+  const { act, ai, open } = world()
   expect(act(USER, "answer-sheet-open", { book: "b1", binder: "q" }).ok).toBe(false)
-  expect(act({ kind: "ai", workroom: { id: "nobody" } }, "answer-sheet-open", { book: "b1", binder: "none" }).ok).toBe(
-    false,
-  )
-  expect(open().ok).toBe(true)
-  expect(open()).toMatchObject({ ok: false, detail: expect.stringContaining("answer-sheet-withdraw") })
+  expect(act(ai, "answer-sheet-open", { book: "b2", binder: "d" })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("take no answers"),
+  })
+  const id = open().result?.sheet as string
+  expect(open()).toMatchObject({ ok: false, detail: expect.stringContaining(`${id} you opened`) })
+  // ほかのワークルームの AI には、待つよう言う
+  const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
+  expect(act({ kind: "ai", workroom: { id: other } }, "answer-sheet-open", { book: "b1", binder: "q" })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("another workroom"),
+  })
 })
 
-test("答えを断る: バインダの外のページ・形に合わない答え・今の問いに合わない答え。答えを書かなければ消す", () => {
-  const { open, answer, sheet } = world()
+test("答えを断る: シートのでないブック・バインダの外のページ・形に合わない答え・今の問いに合わない答え。答えを書かなければ消す", () => {
+  const { act, open, answer, sheet } = world()
   const id = open().result?.sheet as string
+  expect(act(USER, "answer-sheet-answer", { book: "b2", page: "q1", answer: "A" }, { record: id }).ok).toBe(false)
   expect(answer(id, "p9", "A").ok).toBe(false)
+  expect(act(USER, "answer-sheet-answer", { book: "b1", page: "q1", answer: 1 }, { record: id })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("not in the shape"),
+  })
   expect(answer(id, "q1", "gone")).toMatchObject({ ok: false, detail: "that choice is gone" })
   expect(answer(id, "q1", "A").ok).toBe(true)
   expect(answer(id, "q1").ok).toBe(true)
@@ -147,9 +166,13 @@ test("取り下げ: 答えていなければすぐ取り下がって開き直せ
   act(ai, "answer-sheet-withdraw", {}, { record: second })
   expect(settle(second, "withdrawn")).toMatchObject({ ok: true, aiEditTickets: [{ key: second, outcome: "closed" }] })
   expect(sheet(second)).toMatchObject({ state: "withdrawn", answers: {} })
+  expect(act(ai, "answer-sheet-withdraw", {}, { record: second })).toMatchObject({
+    ok: false,
+    detail: "the sheet is already withdrawn",
+  })
 })
 
-test("答えているシートのあるバインダは、ブックごとゴミ箱に入れても、バインダを消しても止まる。決着したら消せる", () => {
+test("答えているシートのあるバインダは、ブックごとゴミ箱に入れても、バインダを消しても、ほかのブックへ動かしても止まる。決着したら消せる", () => {
   const { act, open, settle } = world()
   const id = open().result?.sheet as string
   expect(act(USER, "entry-trash", { entry: "b1" })).toMatchObject({
@@ -162,6 +185,11 @@ test("答えているシートのあるバインダは、ブックごとゴミ�
     reason: "denied",
     permission: OPEN_ANSWER_SHEET.id,
   })
-  settle(id, "cancelled")
-  expect(act(USER, "binder-remove", { binder: "q" }, { book: "b1" }).ok).toBe(true)
+  expect(act(USER, "entry-move", { entry: "q", into: "b2" })).toMatchObject({
+    ok: false,
+    reason: "denied",
+    permission: OPEN_ANSWER_SHEET.id,
+  })
+  expect(settle(id, "cancelled")).toMatchObject({ ok: true })
+  expect(act(USER, "binder-remove", { binder: "q" }, { book: "b1" })).toMatchObject({ ok: true })
 })
