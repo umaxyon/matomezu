@@ -35,7 +35,7 @@ import { kit } from "../kit"
 import { ITEM_MOVE, ITEM_PLACE, ITEM_REMOVE, ITEM_REPARENT, ITEM_RESIZE, ITEM_UPDATE } from "./actions"
 import { NO_FREE_SPOT } from "./crowd"
 import type { Came } from "./drag"
-import { nearestMove, nearestReparent, placeTarget, placingShape, stretchedBy } from "./items"
+import { calmReparent, nearestMove, nearestReparent, placeTarget, placingShape, stretchedBy } from "./items"
 
 // 置こうとしているアイテムの左上（紙の上）。ポインタ（表示領域の左上から）を PLACE_OFFSET だけ戻した所を、toPaperAt で紙の上の点に直す
 // 貼ったファイルを置く所: ステージの上の点 pointer が、ステージ stage の描く広さ（伸びるページなら印刷区画を並べた広さ）の紙の上なら pointer、外なら NO_PAPER（最初の空きに置く）
@@ -253,7 +253,7 @@ export const PAPER_MOVE = kit.defineCommand({
 })
 
 // 形 1 つのドラッグを、入れる先の上で離したとき: 形 item を、画面の上で動いた量 by だけ動かした所で、形 parent の中へ入れる（null はページへ出す）。
-// 今と同じ親なら、その中で動かすだけ（item-move。収まる一番近い所へ寄せる）。入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ寄せ、入れられる一番近い所へ入れる（nearestReparent）。どこにも入れられなければ何もしない
+// 今と同じ親なら、その中で動かすだけ（item-move。収まる一番近い所へ寄せる）。ほかの形を押してしまうなら、まず同じ高さで左へ、押さずに入れられる所を探す（calmReparent）。無ければ押して入れる。入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ寄せ、入れられる一番近い所へ入れる（nearestReparent）。どこにも入れられなければ何もしない
 export const PAPER_REPARENT = kit.defineCommand({
   id: "paper-reparent",
   performs: [ITEM_REPARENT.id, ITEM_MOVE.id],
@@ -272,7 +272,10 @@ export const PAPER_REPARENT = kit.defineCommand({
       return
     }
     const asked = { x: found.at.x + by.x, y: found.at.y + by.y }
-    const at = nearestReparent(ctx.catalog, page, args.item, args.parent, asked) || asked
+    const at =
+      calmReparent(ctx.catalog, page, args.item, args.parent, asked) ||
+      nearestReparent(ctx.catalog, page, args.item, args.parent, asked) ||
+      asked
     const parent = args.parent === PAGE_ITSELF ? null : args.parent // アクションの引数では、ページそのものは null
     a.perform(ITEM_REPARENT.id, { item: args.item, parent, at, crowd: "push" }, on)
   },

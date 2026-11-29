@@ -42,6 +42,7 @@ import {
   tidyPage,
   toData,
 } from "../../base"
+import { ancestorsOf, movedShapes } from "./crowd"
 import { type Came, clampBy, dragRects, dropManyRects, dropRects, track } from "./drag"
 
 // 位置の引き算に出る浮動小数点の誤差（99.99999999999999 など）を落とした量（線の手直しの点に足すので、整数の点が整数のままになる）
@@ -168,6 +169,30 @@ export function nearestReparent(
       ? { x: into.at.x + childOrigin(catalog, into.shape).x, y: into.at.y + childOrigin(catalog, into.shape).y }
       : found.at
   return stepToward(at, target, p => reparentedAt(catalog, page, item, parent, p) !== CANNOT_PLACE)
+}
+
+// 入れる先の上でドラッグを離したとき、ほかの形を押さずに入れられる at（紙の上）: 離した所 at から、同じ高さのまま、
+// 入れる先の子の領域の左端（ページなら紙の左端）へ 1px ずつ寄せて、最初にほかの形を動かさずに入れられる所。無ければ null（押して入れる）
+export function calmReparent(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  item: string,
+  parent: ShapeParent,
+  at: Point,
+): Point | null {
+  const found = findShape(page, item)
+  const into = parent !== PAGE_ITSELF ? findShape(page, parent) : NO_ITEM
+  if (found === NO_ITEM || (parent !== PAGE_ITSELF && into === NO_ITEM)) return null
+  const left = into !== NO_ITEM ? into.at.x + childOrigin(catalog, into.shape).x : 0
+  const free = subtreeOf(page, item)
+  const grows = new Set([
+    ...ancestorsOf(page, item),
+    ...(into !== NO_ITEM ? [into.shape.id, ...ancestorsOf(page, into.shape.id)] : []),
+  ])
+  return stepToward(at, { x: Math.min(left, at.x), y: at.y }, p => {
+    const next = reparentedAt(catalog, page, item, parent, p)
+    return next !== CANNOT_PLACE && movedShapes(catalog, page, next, free, grows).length === 0
+  })
 }
 
 // 点 from から to へ向けて 1px ずつ（大きい方の軸で数えた歩数。400 まで）寄せて、最初に fits を通す点（from から試す）
