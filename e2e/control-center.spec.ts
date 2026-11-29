@@ -228,7 +228,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   expect(told).toContain("(as your user's request)")
 })
 
-test("起動し直さないと更新が入らない参加者は、枠に「更新あり」の行が出て、クリアのダイアログには送れない訳が出る。ほかの参加者には出ない", async ({
+test("起動し直さないと更新が入らない参加者は、枠の王冠の左に上向きの矢印が出て、乗せると訳が出る。クリアのダイアログには送れない訳が出る。ほかの参加者には出ない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -239,13 +239,15 @@ test("起動し直さないと更新が入らない参加者は、枠に「更�
     headers: aiAuth(),
     data: { sessionId: "s-sub_b", pendingUpdate: "restart", installed: "r1/m1" },
   })
+  const arrow = roomPanel(page).getByRole("img", { name: "matomezu更新 要AIセッション再起動" })
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
-  await expect(roomPanel(page)).not.toContainText("更新あり:")
+  await expect(arrow).toHaveCount(0)
   await row(page, "sub_b").getByRole("button", { name: "sub_b", exact: true }).click()
-  await expect(roomPanel(page)).toContainText("更新あり:要AIセッション再起動")
-  await roomPanel(page).getByRole("button", { name: "要AIセッション再起動" }).click()
-  await expect(page.getByRole("note")).toContainText("claude本体を止めて再起動してください")
-  await page.keyboard.press("Escape")
+  const bubble = roomPanel(page).getByText("要AIセッション再起動", { exact: true })
+  await expect(bubble).toBeHidden()
+  await arrow.hover()
+  await expect(bubble).toBeVisible()
+  await expect(roomPanel(page).getByText("matomezu更新", { exact: true })).toBeVisible()
   await roomPanel(page).getByRole("button", { name: "クリア" }).click()
   const dialog = page.getByRole("dialog", { name: "コンテキストをクリアする指示を送りますか？" })
   await expect(dialog).toContainText("更新がセッションに未反映のため送れません。要再起動。")
