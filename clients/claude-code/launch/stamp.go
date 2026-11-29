@@ -132,14 +132,11 @@ func HookStamps(data []byte) (Stamps, bool) {
 	return Stamps{}, false
 }
 
-// flagValue は、コマンドの行を空白で分けた fields の、引数 name の値（name の次の語か、name=値。無ければ空）
+// flagValue は、コマンドの行を空白で分けた fields の、引数 name の値（name の次の語。無ければ空）
 func flagValue(fields []string, name string) string {
 	for i, f := range fields {
 		if f == name && i+1 < len(fields) {
 			return fields[i+1]
-		}
-		if v, ok := strings.CutPrefix(f, name+"="); ok {
-			return v
 		}
 	}
 	return ""

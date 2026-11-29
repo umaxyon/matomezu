@@ -13,9 +13,9 @@ export interface PluginStamps {
   restart: string
 }
 
-// 印の引数の名前（stamp.go の ReloadStampFlag・RestartStampFlag と同じ）
-const RELOAD_FLAG = "--reload-stamp"
-const RESTART_FLAG = "--restart-stamp"
+// 印の引数の名前（stamp.go の ReloadStampFlag・RestartStampFlag と同じ。テストが見張る）
+export const RELOAD_FLAG = "--reload-stamp"
+export const RESTART_FLAG = "--restart-stamp"
 // 印に入れない一番上のフォルダ（Go のパッケージ）と、restart の印に入れるフォルダ
 const SKIPPED = new Set(["launch"])
 const RESTART_DIRS = new Set(["monitors"])
@@ -35,7 +35,7 @@ function files(dir: string, under = ""): string[] {
 
 // withoutFlag は、引数の並び args から、値を取る引数 flag とその値を外す
 const withoutFlag = (args: string[], flag: string) =>
-  args.flatMap((a, i) => (a === flag || args[i - 1] === flag || a.startsWith(`${flag}=`) ? [] : [a]))
+  args.flatMap((a, i) => (a === flag || args[i - 1] === flag ? [] : [a]))
 
 // promptHook は、hooks.json の行 command が、印を受ける話しかけのフック（matomezu claude-code hook prompt）か
 const promptHook = (command: string) => /\bclaude-code hook prompt\b/.test(command)

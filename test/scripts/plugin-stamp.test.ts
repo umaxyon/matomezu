@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pluginStamps, stampPlugin } from "../../scripts/plugin-stamp"
+import { pluginStamps, RELOAD_FLAG, RESTART_FLAG, stampPlugin } from "../../scripts/plugin-stamp"
 
 const copy = () => {
   const dir = mkdtempSync(join(tmpdir(), "plugin-stamp-"))
@@ -35,4 +35,14 @@ test("stampPlugin writes the stamps the hook reads", () => {
   const moved = pluginStamps(dir, "b1")
   expect(moved.reload).toBe(s.reload)
   expect(moved.restart).not.toBe(s.restart)
+})
+
+// 印の引数の名前は、比べる側（stamp.go の定数）と、受けるコマンドの引数（clients.go の kong の名前）と同じ
+test("the stamp flag names match the Go side", () => {
+  const stamp = readFileSync("clients/claude-code/launch/stamp.go", "utf8")
+  expect(stamp).toContain(`ReloadStampFlag  = "${RELOAD_FLAG}"`)
+  expect(stamp).toContain(`RestartStampFlag = "${RESTART_FLAG}"`)
+  const clients = readFileSync("cmd/matomezu/clients.go", "utf8")
+  expect(clients).toContain(`name:"${RELOAD_FLAG.slice(2)}"`)
+  expect(clients).toContain(`name:"${RESTART_FLAG.slice(2)}"`)
 })

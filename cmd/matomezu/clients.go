@@ -199,11 +199,18 @@ type claudePromptCmd struct {
 // Run は、ターンの始まりを知らせ、待つアノテーションを添える
 func (c claudePromptCmd) Run() error {
 	claudeDev()
-	hookPrompt(hookHost(claudelaunch.HooksSendHost), claudelaunch.HookSetsTitle, claudelaunch.Woken, claudelaunch.ChatThread, c.Refreshable, c.update())
+	hookPrompt(promptClient{
+		host:        hookHost(claudelaunch.HooksSendHost),
+		titled:      claudelaunch.HookSetsTitle,
+		woken:       claudelaunch.Woken,
+		thread:      claudelaunch.ChatThread,
+		refreshable: c.Refreshable,
+		update:      c.update(),
+	})
 	return nil
 }
 
-// update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら By が空）
+// update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら Fix が空）
 func (c claudePromptCmd) update() updateReport {
 	installed, ok := claudelaunch.InstalledStamps(claudelaunch.ConfigDir(), os.Getenv(claudelaunch.PluginRootEnv))
 	if !ok {
@@ -211,7 +218,7 @@ func (c claudePromptCmd) update() updateReport {
 	}
 	switch u := claudelaunch.CompareStamps(claudelaunch.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, installed, c.Reloadable); u {
 	case claudelaunch.UpdateReload, claudelaunch.UpdateRestart:
-		return updateReport{By: string(u), Installed: installed.Key()}
+		return updateReport{Fix: string(u), Installed: installed.Key()}
 	default:
 		return updateReport{}
 	}
@@ -337,7 +344,7 @@ type codexPromptCmd struct{}
 // Run は、ターンの始まりを知らせ、待つアノテーションを添える
 func (codexPromptCmd) Run() error {
 	codexDev()
-	hookPrompt(hookHost(codexlaunch.HooksSendHost), codexlaunch.HookSetsTitle, nil, nil, false, updateReport{})
+	hookPrompt(promptClient{host: hookHost(codexlaunch.HooksSendHost), titled: codexlaunch.HookSetsTitle})
 	return nil
 }
 
@@ -370,22 +377,32 @@ func (c opencodeMCPCmd) Run() error {
 	return m.Run()
 }
 
-// hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（host は AI のプログラムのプロセス id、分からなければ空。
-// titled は、答えに会話の題名 sessionTitle を書くか。woken は、フックが --woken を渡せない AI のプログラムが、裏の知らせで始まったターンを入力から見分ける物。渡せるなら nil。
-// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物。読めない AI のプログラムは nil。
-// refreshable は、フックを呼んだプラグインが、リフレッシュリクエストを受けて会話を空にすると名乗ったか（プラグインがフックの引数で渡す）。
-// update は、会話が読み込んだプラグインが今入っている物より古いかの知らせ（その AI の事情で比べる。比べない AI は空）
-func hookPrompt(host string, titled bool, woken func(prompt string) bool, thread func(host, session string) string, refreshable bool, update updateReport) {
+// promptClient は、話しかけのフックの、AI のプログラムごとの事情（無い物はゼロ値）
+type promptClient struct {
+	host   string // AI のプログラムのプロセス id（分からなければ空）
+	titled bool   // 答えに会話の題名 sessionTitle を書くか
+	// woken は、フックが --woken を渡せない AI のプログラムが、裏の知らせで始まったターンを入力から見分ける物（渡せるなら nil）
+	woken func(prompt string) bool
+	// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物（読めない AI のプログラムは nil）
+	thread func(host, session string) string
+	// refreshable は、フックを呼んだプラグインが、リフレッシュリクエストを受けて会話を空にすると名乗ったか（プラグインがフックの引数で渡す）
+	refreshable bool
+	// update は、会話が読み込んだプラグインが今入っている物より古いかの知らせ（その AI の事情で比べる。比べない AI は空）
+	update updateReport
+}
+
+// hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（c は AI のプログラムごとの事情）
+func hookPrompt(c promptClient) {
 	hook := stdinHook()
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
-	hook.Host = host
-	hook.Titled = titled
-	hook.Woken = hook.Woken || (woken != nil && woken(hook.Prompt))
+	hook.Host = c.host
+	hook.Titled = c.titled
+	hook.Woken = hook.Woken || (c.woken != nil && c.woken(hook.Prompt))
 	hook.Rename = renameAdeWorkspace
-	hook.Thread = thread
-	hook.Refreshable = refreshable
-	hook.Update = update
+	hook.Thread = c.thread
+	hook.Refreshable = c.refreshable
+	hook.Update = c.update
 	talked(os.Stdout, hook, notes.String(), formatHook, runningAPI("api/ai/talked"))
 }
 

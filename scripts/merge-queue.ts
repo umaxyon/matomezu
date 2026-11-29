@@ -561,12 +561,13 @@ async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
 
 const sameArgs = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-// 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替える。止めるのは pid で、起動は別のプロセス
-async function replaceResident(main: string, addr: string): Promise<string> {
-  if (portOf(addr) === "") return "常駐の入れ替えが要る（main の .dev-home に立っている常駐が無い）"
+// 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替え、したことの 1 行 said と、新しい本体を置けたか placed を返す。止めるのは pid で、起動は別のプロセス
+async function replaceResident(main: string, addr: string): Promise<{ said: string; placed: boolean }> {
+  let placed = false
+  if (portOf(addr) === "") return { said: "常駐の入れ替えが要る（main の .dev-home に立っている常駐が無い）", placed }
   const pid = listener(addr)
   const old = pid === undefined ? undefined : residentOf(pid)
-  if (!old) return `常駐の入れ替えが要る（${addr} に MATOMEZU_HOME の分かる常駐が無い）`
+  if (!old) return { said: `常駐の入れ替えが要る（${addr} に MATOMEZU_HOME の分かる常駐が無い）`, placed }
   const bin = resolve(old.cwd, old.argv[0] ?? "")
   execFileSync("go", ["build", "-o", `${bin}.new`, "./cmd/matomezu"], { cwd: main, stdio: "ignore" })
   const log = join(old.home, "server.log")
@@ -575,9 +576,12 @@ async function replaceResident(main: string, addr: string): Promise<string> {
     if (current !== undefined) {
       process.kill(current, "SIGTERM")
       if (!(await waitFor(() => !alive(current) && listener(addr) === undefined, 30_000)))
-        return `常駐 ${current} が止まらない`
+        return { said: `常駐 ${current} が止まらない`, placed }
     }
-    if (existsSync(`${bin}.new`)) renameSync(`${bin}.new`, bin)
+    if (existsSync(`${bin}.new`)) {
+      renameSync(`${bin}.new`, bin)
+      placed = true
+    }
     const from = existsSync(log) ? statSync(log).size : 0
     const fd = openSync(log, "a")
     spawn("setsid", ["nohup", ...old.argv], {
@@ -587,16 +591,18 @@ async function replaceResident(main: string, addr: string): Promise<string> {
       stdio: ["ignore", fd, fd],
     }).unref()
     closeSync(fd)
-    if (!(await waitFor(() => listener(addr) !== undefined, 30_000))) return "常駐が起動しない（server.log を見る）"
+    if (!(await waitFor(() => listener(addr) !== undefined, 30_000)))
+      return { said: "常駐が起動しない（server.log を見る）", placed }
     const up = listener(addr)
     const now = up === undefined ? undefined : residentOf(up)
     // 止めた隙にほかのセッションが別の引数で起動した常駐なら、止めて立て直す
     if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home) continue
     const added = readFileSync(log, "utf8").slice(from)
-    if (/is not added/.test(added)) return `常駐 ${now.pid} を起動した。server.log に「is not added」がある`
-    return `常駐を入れ替えた（pid ${now.pid}）`
+    if (/is not added/.test(added))
+      return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed }
+    return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed }
   }
-  return `常駐を ${MAX_STARTS} 回立て直しても同じ引数で起動しなかった`
+  return { said: `常駐を ${MAX_STARTS} 回立て直しても同じ引数で起動しなかった`, placed }
 }
 
 function pluginCache(main: string): string | undefined {
@@ -640,10 +646,9 @@ async function rebuild(o: Options, from: string, to: string): Promise<string[]> 
   if (need.web) await step("web/dist のビルド", "web", ["bun", "run", "build"])
   const built = need.go
     ? await guard("常駐の入れ替え", async () => {
-        const said = await replaceResident(o.main, o.addr)
+        const { said, placed } = await replaceResident(o.main, o.addr)
         done.push(said)
-        // 新しい本体を置けなかった（常駐が無い・止まらない）
-        return !/^常駐の入れ替えが要る|が止まらない$/.test(said)
+        return placed
       })
     : true
   // 本体が変わってもプラグインの印（本体の印を含む）が変わるので、写しを入れ直す。本体を作り直せなければ、新しい引数を古い本体が読まないように入れ直さない
@@ -662,7 +667,9 @@ async function rebuild(o: Options, from: string, to: string): Promise<string[]> 
       const copy = mkdtempSync(join(tmpdir(), "matomezu-plugin-"))
       try {
         cpSync(join(o.main, "clients/claude-code"), copy, { recursive: true })
-        stampPlugin(copy, devBuild(o.main))
+        // 本体の印が読めなければ印を書かない（比べる側は分からないとして何も知らせない）
+        const build = devBuild(o.main)
+        if (build) stampPlugin(copy, build)
         return await step("プラグインのキャッシュの入れ直し", "plugin", [
           "rsync",
           "-a",

@@ -440,7 +440,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(req.Candidates) == 0 {
-		told, err := o.Hub.NoteUpdate(req.SessionID, req.PendingUpdate, req.Installed, !req.Woken && !lent)
+		told, err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed, !req.Woken && !lent)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
