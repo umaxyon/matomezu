@@ -7,9 +7,9 @@ package launch
 // フックは自分の行の印（会話が読み込んだ物）と、今入っているプラグインの hooks.json の行の印を比べる。
 //
 // 今入っているプラグインの場所は、Claude Code の installed_plugins.json（設定のフォルダの plugins の下）の installPath から引く。
-// 公式に決まった中身ではない（2026-11 の Claude Code 2.1 の形: {"plugins": {"<id>": [{"scope", "installPath", ...}]}}）。
+// 公式に決まった中身ではない（形: {"plugins": {"<id>": [{"scope", "installPath", ...}]}}）。
 // 読めない・形が違う・範囲が重なって 1 つに決まらないときは、分からないとして何も知らせない。
-// CLAUDE_PLUGIN_ROOT（フックのプロセスの環境。会話が読み込んだ版の場所）は、installed_plugins.json に無いとき（--plugin-dir）だけ使う。
+// PluginRootEnv（フックのプロセスの環境。会話が読み込んだ版の場所）は、installed_plugins.json に無いとき（--plugin-dir）だけ使う。
 // matomezu update は別の版のフォルダに入れるので、会話が読み込んだ場所を見ても古いことに気づけないため
 
 import (
@@ -48,7 +48,7 @@ func (s Stamps) Key() string {
 
 // CompareStamps は、会話が読み込んだ印 loaded を、今入っている印 installed と比べる。
 // reloadable は、会話の mod が自分で /reload-plugins を打てると名乗ったか（話しかけのフックの --reloadable）。
-// 今入っている側に印が無ければ分からない（印を書かずに入れたプラグイン）。読み込んだ側に印が無ければ、印を書く前の古いプラグイン
+// 今入っている側に印が無ければ分からない（印を書かずに入れたプラグイン）。読み込んだ側に印が無ければ、印の無いプラグインを読み込んだ会話（起動し直さないと比べられない）
 func CompareStamps(loaded, installed Stamps, reloadable bool) PluginUpdate {
 	switch {
 	case installed.Reload == "" || installed.Restart == "":
