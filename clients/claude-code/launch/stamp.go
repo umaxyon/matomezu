@@ -7,7 +7,7 @@ package launch
 // フックは自分の行の印（会話が読み込んだ物）と、今入っているプラグインの hooks.json の行の印を比べる。
 //
 // 今入っているプラグインの場所は、matomezu の marketplace が directory なら、Claude Code の known_marketplaces.json（設定のフォルダの plugins の下）のその path から引く
-// （会話はキャッシュでなくその path から読み込む。開発の会話にフックが渡す引数を記録して確かめた。開発の path は git の中の clients/claude-code で印が無いので、何も知らせない）。
+// （会話はキャッシュでなくその path から読み込む）。
 // directory でなければ installed_plugins.json の installPath（キャッシュ）から引く。
 // どちらも公式に決まった中身ではない（形: {"matomezu": {"source": {"source": "directory", "path"}, ...}} と {"plugins": {"<id>": [{"scope", "installPath", ...}]}}）。
 // 読めない・形が違う・範囲が重なって 1 つに決まらないときは、分からないとして何も知らせない。
