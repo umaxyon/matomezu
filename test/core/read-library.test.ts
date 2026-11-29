@@ -7,7 +7,7 @@ import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { warningText } from "../../web/src/core/warnings"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, worldRows } from "../support"
+import { CORE_CATALOG, OFF_CATALOG, worldRows } from "../support"
 
 const UNKNOWN = "@foo/stamps:board"
 const stranger = (id: string, title = id, type = UNKNOWN) => ({ ...drawingPage(id), type, title }) as never as AnyPage
@@ -61,6 +61,17 @@ test("機能台帳に無いアイテムを持つブックの外のページは�
   expect(warnings.map(warningText)).toEqual([
     "W007 @foo/stamps: page x1 (一): it has @foo/stamps:stamp, not in the catalog (kept as they are)",
     "W007 @foo/stamps: page x2 (二): it has @foo/stamps:seal, @foo/stamps:mark, not in the catalog (kept as they are)",
+  ])
+})
+
+test("無効のプラグインのアイテムは W007 にしない。外したプラグインの物と混ざれば、外した物だけを挙げ、その持ち主の warning にする", () => {
+  const box = (id: string, item: string) => ({ id, item, x: 0, y: 0, props: {} })
+  const outside = [
+    drawingPage("y1", { title: "一", items: [box("a", "@ex/off:stamp")] } as never),
+    drawingPage("y2", { title: "二", items: [box("b", "@ex/off:seal"), box("c", "@foo/stamps:mark")] } as never),
+  ]
+  expect(checkOutsidePages(OFF_CATALOG, outside).map(w => [w.code, w.plugin, w.params])).toEqual([
+    ["W007", "@foo/stamps", { kind: "page", id: "y2", title: "二", missing: "@foo/stamps:mark" }],
   ])
 })
 

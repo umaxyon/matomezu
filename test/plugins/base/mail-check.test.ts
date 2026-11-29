@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { checkRecords } from "../../../web/src/core/records"
 import { checkMail, type Mail, mailsInOrder } from "../../../web/src/plugins/base/mail/mail"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG, OFF_CATALOG } from "../../support"
 
 const MAIL = "@matomezu/base:mail"
 let order = 0
@@ -23,6 +23,11 @@ test("郵便は、種類が機能台帳にあり、形と props がその形に�
   expect(checkMail(CORE_CATALOG, letter("m3", { title: "" })).map(w => w.code)).toEqual(["W023"])
   const { order: _, ...noOrder } = letter("m4", { title: "題", body: "" })
   expect(checkMail(CORE_CATALOG, noOrder).map(w => w.code)).toEqual(["W023"])
+})
+
+test("無効のプラグインの種類の郵便は W022 にしない。外したプラグインの種類はする", () => {
+  expect(checkMail(OFF_CATALOG, letter("m5", {}, "@ex/off:letter"))).toEqual([])
+  expect(checkMail(OFF_CATALOG, letter("m6", {}, "@ex/x:gone")).map(w => w.code)).toEqual(["W022"])
 })
 
 test("残した郵便のレコードの効かない物は、郵便の warning にする（W022・W023。W025 にはしない）。データには手を付けない", () => {
