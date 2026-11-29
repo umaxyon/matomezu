@@ -295,9 +295,9 @@ export {
   SettingRow,
   TextSettingControl,
   UserSettings,
-  useLacksUserName,
   useOpenSettings,
   useUserName,
+  useUserNameGuard,
 } from "./settings/ui"
 export {
   BodyField,

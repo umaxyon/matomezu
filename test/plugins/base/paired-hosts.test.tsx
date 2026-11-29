@@ -24,6 +24,7 @@ test("常駐が知らせたペアリングしたホストを、id とホスト�
         { hostId: "h2", label: "mac", userLabel: "mac", state: "unreachable" },
       ],
       found: [],
+      requests: [],
     }),
   )
   expect(hosts.result.current).toEqual([

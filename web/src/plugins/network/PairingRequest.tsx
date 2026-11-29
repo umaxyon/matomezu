@@ -9,12 +9,14 @@ import {
   type Bookmark,
   Dialog,
   LETTER_ICON,
+  NO_HOST_PEERS,
   useArrivalMarquee,
+  useHostPeers,
   useOpenDialogInRecentStage,
   useShowBookmarks,
 } from "../base/ui"
 import { PAIRING_REQUEST_DIALOG } from "./dialogs"
-import { aliasOf, ipOf } from "./hosts"
+import { ipOf } from "./hosts"
 import { kit } from "./kit"
 import styles from "./Pairing.module.css"
 import { Code } from "./PairingDialog"
@@ -57,13 +59,15 @@ export function PairingRequestDialog({ args, onClose }: DialogProps<{ request: s
     if (perform(action, {}, on).ok) onClose()
   }
   const ip = request === NO_RECORD ? "" : ipOf(request.addr)
+  // 出す名前は常駐が組む（届くまではホスト名）
+  const peers = useHostPeers()
+  const label = peers === NO_HOST_PEERS ? undefined : peers.requests.find(r => r.request === args.request)?.label
   return (
     <Dialog title={t(TITLE)} width={440} onClose={onClose}>
       {request !== NO_RECORD ? (
         <>
           <p className={styles.request}>
-            <span className={styles.name}>{aliasOf(request.name, request.userName, request.hostId)}</span>{" "}
-            <span className={styles.ip}>{ip}</span>
+            <span className={styles.name}>{label ?? request.name}</span> <span className={styles.ip}>{ip}</span>
           </p>
           <Code code={request.code} />
           <div className={styles.buttons}>

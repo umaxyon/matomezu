@@ -70,7 +70,6 @@ export const NETWORK_MESSAGES = defineMessages({
   "Asking {name}": { en: "Asking {name}", ja: "{name} に頼んでいます" },
   "Waiting for {name} to accept": { en: "Waiting for {name} to accept", ja: "{name} が受け入れるのを待っています" },
   Close: { en: "Close", ja: "閉じる" },
-  "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
   "Try again": { en: "Try again", ja: "やり直す" },
   "{name} declined": { en: "{name} declined", ja: "{name} が断りました" },
   "Time ran out before it was accepted": {

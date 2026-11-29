@@ -1,8 +1,12 @@
 // 利用者の設定のフック
+import { type ReactNode, useState } from "react"
 import { NO_NAME } from "../../../core/entries"
 import { type Settings, userSetting } from "../../../core/settings"
+import { useMessages } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
 import { useSettings } from "../../../ui/view-hooks"
+import { Notice } from "../dialog-host/Confirm"
+import { kit } from "../kit"
 import { lacksUserName, USER_NAME } from "./user-settings"
 
 // 利用者名（設定カテゴリ「全体」の項目「ユーザー名」の、空でない値。無ければ NO_NAME で、出す側が「あなた」と出す）
@@ -11,10 +15,18 @@ export function useUserName(): string | typeof NO_NAME {
   return typeof name === "string" && name.trim() !== "" ? name.trim() : NO_NAME
 }
 
-// 利用者の設定を patch（項目の id → 値。undefined は既定に戻す）のとおりに変えると、ほかのホストとつなぐのに利用者名が空になるか（lacksUserName）を答える関数。
-// 利用者の設定を変えるアクションが断るので、ビューは送る前に聞いて止める
-export function useLacksUserName(): (patch: Settings) => boolean {
+// 利用者の設定を変える前の止め: guard(patch, go) は、利用者の設定を patch（項目の id → 値。undefined は既定に戻す）のとおりに変えると
+// ほかのホストとつなぐのに利用者名が空になる（lacksUserName）なら、go を呼ばずに「ユーザー名を入力してください」を出す。notice はその知らせ（出していなければ null）。
+// 利用者の設定を変えるアクションが断るので、ビューは送る前に止める
+export function useUserNameGuard(): { guard: (patch: Settings, go: () => void) => void; notice: ReactNode } {
+  const t = useMessages(kit)
   const catalog = useCatalog().core
   const { values } = useSettings()
-  return patch => lacksUserName(catalog, { ...values, ...patch })
+  const [told, setTold] = useState(false)
+  const guard = (patch: Settings, go: () => void) =>
+    lacksUserName(catalog, { ...values, ...patch }) ? setTold(true) : go()
+  const notice = told ? (
+    <Notice message={t("Enter a user name")} close={t("Close")} onClose={() => setTold(false)} />
+  ) : null
+  return { guard, notice }
 }
