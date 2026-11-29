@@ -1512,11 +1512,20 @@ func TestTouchedIsWhenABookWasOpenedOrWritten(t *testing.T) {
 	if got := touched(); got["b0"] != first["b0"] || got["b1"] != first["b1"] {
 		t.Fatalf("kept on screen = %v; want %v", got, first)
 	}
-	// 一度消えてまた出たら、開き直した
-	view(3, "b0")
-	time.Sleep(5 * time.Millisecond)
-	view(4, "b0", "b1")
-	if got := touched(); got["b1"] <= first["b1"] || got["b0"] != first["b0"] {
+	// 一度消えてまた出たら、開き直した。時刻は新しい方を残すので、時計が戻った（WSL が時計を合わせ直すなど）ときは、前の時刻を過ぎるまで出し直す
+	seq := 3
+	var got map[string]string
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		view(seq, "b0")
+		time.Sleep(5 * time.Millisecond)
+		view(seq+1, "b0", "b1")
+		seq += 2
+		if got = touched(); got["b1"] > first["b1"] || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if got["b1"] <= first["b1"] || got["b0"] != first["b0"] {
 		t.Fatalf("shown again = %v; was %v", got, first)
 	}
 }
