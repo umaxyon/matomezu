@@ -62,6 +62,30 @@ func TestInstalledStamps(t *testing.T) {
 	if got, ok := InstalledStamps(config, loaded); !ok || got != (Stamps{"r2", "m1"}) {
 		t.Fatalf("with installed_plugins.json = %v %v", got, ok)
 	}
+	// directory の marketplace なら、会話が読み込むその path を見る（キャッシュの installPath は見ない）
+	source := filepath.Join(t.TempDir(), "claude-code")
+	hooks(source, "matomezu claude-code hook prompt --reload-stamp=r3 --restart-stamp=m1")
+	known := func(kind, path string) {
+		body := `{"matomezu":{"source":{"source":` + strconv.Quote(kind) + `,"path":` + strconv.Quote(path) + `}}}`
+		if err := os.WriteFile(filepath.Join(config, "plugins", "known_marketplaces.json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	known("directory", source)
+	if got, ok := InstalledStamps(config, loaded); !ok || got != (Stamps{"r3", "m1"}) {
+		t.Fatalf("with a directory marketplace = %v %v", got, ok)
+	}
+	known("github", source)
+	if got, ok := InstalledStamps(config, loaded); !ok || got != (Stamps{"r2", "m1"}) {
+		t.Fatalf("with a marketplace that is not a directory = %v %v", got, ok)
+	}
+	// 開発の path（git の中の clients/claude-code）には印が無いので、分からないとして何も知らせない
+	known("directory", source)
+	hooks(source, "matomezu claude-code hook prompt --refreshable --reloadable")
+	if _, ok := InstalledStamps(config, loaded); ok {
+		t.Fatal("a directory marketplace without stamps was read")
+	}
+	known("github", source)
 	hooks(installed, "matomezu claude-code hook prompt")
 	if _, ok := InstalledStamps(config, loaded); ok {
 		t.Fatal("an installed hooks.json without stamps was read")

@@ -442,13 +442,9 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(req.Candidates) == 0 {
-		told, err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed, !req.Woken && !lent)
-		if err != nil {
+		if err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
-		}
-		if told != "" {
-			done.ForAI = strings.TrimSpace(done.ForAI + "\n" + told)
 		}
 		if req.PartMismatch != nil {
 			done.PartMismatchSeen = true

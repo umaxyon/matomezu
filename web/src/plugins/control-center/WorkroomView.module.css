@@ -36,7 +36,7 @@
   --crown-pad: 2px; /* 王冠のボタンの、絵の周りの余白 */
   --edge-gap: 8px; /* 右の縦の罫線から、王冠の絵の右端と退室のボタンの右端までの距離 */
   position: relative;
-  /* 幅は、鳥・ワークルーム名（上限 20 字）・王冠が入る幅に、情報の行（matomezu更新の行など）が 1 行に収まる分の 10px を足して決める
+  /* 幅は、鳥・ワークルーム名（上限 20 字）・王冠が入る幅に、10px を足して決める
      （20ch は名前の字で測るので、字の大きさと太さを名前にそろえる） */
   flex: none;
   display: flex;
@@ -53,17 +53,44 @@
   align-items: center;
   gap: 8px;
 }
-/* 王冠は列の右端に置き、絵の右端を右の縦の罫線から --edge-gap に置く（列の右の余白にはみ出させる）。名前の長さでは動かさない */
+/* 王冠は列の右端に置き、絵の右端を右の縦の罫線から --edge-gap に置く（列の右の余白にはみ出させる）。名前の長さでは動かさない。
+   起動し直しが要るときの矢印は、名前が残りの幅を取るので王冠のすぐ左に付く */
 .head > :last-child {
   flex: none;
-  margin-left: auto;
   margin-right: calc(var(--edge-gap) - var(--info-pad-right) - var(--crown-pad));
 }
 .name {
+  flex: 1;
   min-width: 0;
   font-size: 13px;
   font-weight: 600;
   overflow-wrap: anywhere; /* 字の幅が広い字体でも王冠を押し出さず、折り返す */
+}
+/* 起動し直しが要るときの矢印: 金色と元の色を 2 秒ごとに行き来する（コントロールセンターの巣箱と同じ） */
+.pendingUpdate {
+  display: flex;
+  animation: 2s ease-in-out infinite alternate;
+  animation-name: glow;
+}
+@keyframes glow {
+  to {
+    color: var(--skin-palette-warn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pendingUpdate {
+    animation: none;
+    color: var(--skin-palette-warn);
+  }
+}
+.pendingUpdate svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 .crown {
   display: flex;
@@ -103,13 +130,4 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere; /* ブランチの名前は長さを決められないので折り返す */
-}
-/* matomezu の更新が会話に入っていない（起動し直しが要る）行 */
-.facts .pendingUpdate {
-  color: var(--skin-warn);
-}
-/* 折り返しても（？）が文字の後ろに付く */
-.facts .pendingUpdate > button {
-  margin-left: 4px;
-  vertical-align: middle;
 }
