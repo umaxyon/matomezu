@@ -812,3 +812,19 @@ func TestChecksALibraryWithNoPages(t *testing.T) {
 		t.Fatalf("a library of the home alone has a warning: %q", line)
 	}
 }
+
+// ページメタだけの行のバルクには、ページにもフォルダにも行の鍵を付けない（本物の行の覚えと、そこから組んだブックを追い出さない）
+func TestPageMetaBulksTakeNoRowKeys(t *testing.T) {
+	t.Parallel()
+	pages, folders := rows(book)
+	in := Input{Pages: pages, Folders: folders}
+	withRowKeys(&in)
+	if len(in.PageKeys) != len(pages) || len(in.FolderKeys) != len(folders) {
+		t.Fatalf("keys of real rows = %v, %v", in.PageKeys, in.FolderKeys)
+	}
+	meta := Input{Pages: pages, Folders: folders, MetaPages: true}
+	withRowKeys(&meta)
+	if meta.PageKeys != nil || meta.FolderKeys != nil {
+		t.Fatalf("keys of a page meta bulk = %v, %v", meta.PageKeys, meta.FolderKeys)
+	}
+}

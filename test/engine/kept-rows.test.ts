@@ -1,7 +1,7 @@
 // ホストのエンジンが、行の鍵で前に受けた行を使い回すこと（engine/kept-rows.ts）と、使い回した行を書き換えずに同じ答えを返すこと
 
 import { expect, test } from "bun:test"
-import { HOME_ID } from "../../web/src/core/folders"
+import { HOME_ID, type PageRow, pageMetaRowOf } from "../../web/src/core/folders"
 import { deepFreeze } from "../../web/src/core/freeze"
 import { perform } from "../../web/src/engine/host-perform"
 import { KEPT, keptRows, withKeptRows } from "../../web/src/engine/kept-rows"
@@ -92,4 +92,24 @@ test("ブックの確かめも、アクションを行うときと同じ行の�
   const folders = withKeptRows(KEPT.folders, copy.folders, given.folderKeys)
   expect(pages.every((p, i) => p !== copy.pages[i])).toBe(true)
   expect(folders.every((f, i) => f !== copy.folders[i])).toBe(true)
+})
+
+test("ページメタだけの行で行っても、前に受けた本物の行の覚えは追い出さない", () => {
+  const real = inputOf(BULKS.フォルダを作る ?? [])
+  expect(perform(ASSEMBLED, real).ok).toBe(true)
+  const at = real.pages.findIndex(p => (p as { id?: unknown }).id === "p1")
+  const key = real.pageKeys[at] as string
+  expect(KEPT.pages.byKey.has(key)).toBe(true)
+  const meta = {
+    ...real,
+    actions: [{ now: NOW, action: "@matomezu/base:settings-set", args: { values: {}, only: "unset" } }],
+    pages: real.pages.map(p => pageMetaRowOf(p as PageRow)),
+    // 常駐は、ページメタだけの行のバルクには、ページにもフォルダにも鍵を付けない（engine/perform.go の withRowKeys）
+    pageKeys: undefined,
+    folderKeys: undefined,
+    metaPages: true,
+  }
+  expect(perform(ASSEMBLED, meta).ok).toBe(true)
+  expect(KEPT.pages.byKey.has(key)).toBe(true)
+  expect(KEPT.pages.keyOf.get("p1")).toBe(key)
 })

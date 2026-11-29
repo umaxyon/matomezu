@@ -404,11 +404,16 @@ func (h *Hub) rowsUnder(id string) []string {
 // rowsOf は、ブック・バインダ・ページ ids のページとフォルダの本文（エンジンに渡す。ページならその行。ブックとバインダなら、そのフォルダ・その下のバインダ・その中のページ。
 // バインダでないフォルダの中へは降りない。h.mu を持って呼ぶ）
 func (h *Hub) rowsOf(ids []string) (pages, folders []json.RawMessage) {
+	return h.rowsOfWith(ids, func(_ string, body json.RawMessage) json.RawMessage { return body })
+}
+
+// rowsOfWith は rowsOf と同じ行を、ページの行だけ page（ページの id と本文から、渡す行を答える）で替えて返す（h.mu を持って呼ぶ）
+func (h *Hub) rowsOfWith(ids []string, page func(id string, body json.RawMessage) json.RawMessage) (pages, folders []json.RawMessage) {
 	pages, folders = []json.RawMessage{}, []json.RawMessage{}
 	var walk func(id string)
 	walk = func(id string) {
 		if p, ok := h.pages[id]; ok {
-			pages = append(pages, p.body)
+			pages = append(pages, page(id, p.body))
 			return
 		}
 		f, ok := h.folders[id]

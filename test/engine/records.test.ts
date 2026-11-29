@@ -5,7 +5,7 @@ import "../../web/src/engine/engine"
 const MAIL = "@matomezu/base:mail"
 const engine = globalThis as unknown as {
   matomezuPerform(input: string): string
-  matomezuRecordNeeds(action: string, args: string): string
+  matomezuActionNeeds(action: string, args: string): string
   matomezuAiRows(kind: string, records: string): string
 }
 const letter = (n: number, seen = false) => ({
@@ -58,14 +58,16 @@ test("エンジンの編集ロックは、変えるレコードの全部にか�
   expect(send({ [MAIL]: ["m2"] })).toMatchObject({ ok: true })
 })
 
-test("RecordNeeds は対象の種類（ほかに読むレコードは、行う間に読み口から引く）と、readsBooks が引数から答えた読むブックの id を返す（引数が合わなければ空）", () => {
+test("ActionNeeds は対象の種類（ほかに読むレコードは、行う間に読み口から引く）と、readsBooks が引数から答えた読むブックの id を返す（引数が合わなければ空）", () => {
   const needs = (action: string, args: unknown) =>
-    JSON.parse(engine.matomezuRecordNeeds(action, args === undefined ? "" : JSON.stringify(args)))
+    JSON.parse(engine.matomezuActionNeeds(action, args === undefined ? "" : JSON.stringify(args)))
   const proposal = { from: "a", title: "t", book: "b1", changes: [{ action: "x", args: {} }] }
-  expect(needs("@matomezu/base:proposal-send", proposal)).toEqual({ subject: MAIL, books: ["b1"] })
-  expect(needs("@matomezu/base:proposal-send", { book: "b1" })).toEqual({ subject: MAIL, books: [] })
-  expect(needs("@matomezu/base:mail-seen", {})).toEqual({ subject: MAIL, books: [] })
-  expect(needs("@matomezu/base:book-create", undefined)).toEqual({ subject: null, books: [] })
+  expect(needs("@matomezu/base:proposal-send", proposal)).toEqual({ subject: MAIL, books: ["b1"], names: false })
+  expect(needs("@matomezu/base:proposal-send", { book: "b1" })).toEqual({ subject: MAIL, books: [], names: false })
+  expect(needs("@matomezu/base:mail-seen", {})).toEqual({ subject: MAIL, books: [], names: false })
+  expect(needs("@matomezu/base:book-create", undefined)).toEqual({ subject: null, books: [], names: false })
+  // 利用者の設定が対象のアクションは、書庫から名前だけを読む
+  expect(needs("@matomezu/base:settings-set", { values: {} })).toEqual({ subject: null, books: [], names: true })
 })
 
 test("AiRows は受けた順のまま、郵便の一覧の行（種類が添えるフィールドと題。中身は見せない）を返す", () => {
