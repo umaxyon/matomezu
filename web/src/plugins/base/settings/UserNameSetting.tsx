@@ -9,7 +9,7 @@ import { USER_NAME } from "./user-settings"
 export function UserNameSetting(props: UserSettingControlProps<string>) {
   const t = useMessages(kit)
   const { guard, notice } = useUserNameGuard()
-  const onReset = () => guard({ [USER_NAME.id]: undefined }, props.onReset)
+  const onReset = () => guard({ [USER_NAME.id]: null }, props.onReset)
   return (
     <>
       <TextSettingControl {...props} onReset={onReset} placeholder={t("You")} />
