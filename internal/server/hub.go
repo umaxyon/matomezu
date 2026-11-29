@@ -169,6 +169,8 @@ type Hub struct {
 	aiEditTickets  []AIEditTicket       // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
 	// 今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語。read_folder の名前。起動したときとプラグインが変わったときに読み直す）
 	systemFolderTitles map[string]string
+	// AI ごとの部品が、それを動かす matomezu より新しいと AI に伝えたセッション → 伝えた食い違い（part_mismatch.go）
+	partMismatchTold map[string]string
 }
 
 // Build は、常駐の版と、書くデータの形の番号と、配る画面の印（WebPrint。無ければ空）。窓は開いたときの物と、つなぎ直したときの物を比べ、違えば読み直しを促す

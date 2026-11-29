@@ -31,7 +31,7 @@ func TestInstallerFor(t *testing.T) {
 	}
 }
 
-// fakeUpdater は、呼んだコマンドを並べて覚える updater
+// fakeUpdater は、呼んだコマンドを並べて覚える updater。PATH には /bin/matomezu だけがあり、版を聞かれた物は 2.0.0 と答える
 func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) (*updater, *[]string, *bytes.Buffer) {
 	var ran []string
 	out := &bytes.Buffer{}
@@ -43,6 +43,7 @@ func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) 
 			}
 			return "", errors.New("not found")
 		},
+		findAll: func(string) []string { return []string{"/bin/matomezu"} },
 		run: func(name string, args ...string) error {
 			ran = append(ran, strings.Join(append([]string{name}, args...), " "))
 			return nil
@@ -73,6 +74,7 @@ func TestUpdateRunsTheInstallerThenThePluginsThenTheServer(t *testing.T) {
 	want := []string{
 		"npm install -g matomezu@latest",
 		"/bin/matomezu version",
+		"/bin/matomezu version",
 		"/bin/matomezu plugin install claude",
 		"opencode plugin add matomezu-opencode@2.0.0",
 		"restart the server",
@@ -100,5 +102,35 @@ func TestWithoutVoltaImages(t *testing.T) {
 	in := strings.Join([]string{"/home/a/.volta/tools/image/node/20.17.0/bin", "/home/a/.volta/bin", "/usr/bin"}, sep)
 	if got, want := withoutVoltaImages(in), strings.Join([]string{"/home/a/.volta/bin", "/usr/bin"}, sep); got != want {
 		t.Fatalf("got %q; want %q", got, want)
+	}
+}
+
+func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *testing.T) {
+	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true, "claude": true}, map[string]bool{"claude": true}, false)
+	u.findAll = func(string) []string { return []string{"/old/bin/matomezu", "/bin/matomezu", "/broken/matomezu"} }
+	output := u.output
+	u.output = func(name string, args ...string) (string, error) {
+		switch name {
+		case "/old/bin/matomezu":
+			return "1.0.0", nil
+		case "/broken/matomezu":
+			return "", errors.New("broken")
+		}
+		return output(name, args...)
+	}
+	if err := u.update("/usr/local/lib/node_modules/matomezu", "1.0.0"); err == nil {
+		t.Fatal("updated")
+	}
+	for _, r := range *ran {
+		if strings.Contains(r, "plugin install") {
+			t.Fatalf("installed a plugin: %q", *ran)
+		}
+	}
+	if (*ran)[len(*ran)-1] != "restart the server" {
+		t.Fatalf("ran %q", *ran)
+	}
+	want := "環境にバージョンの違うmatomezuが複数みつかりました。全てupdateしてください:\n  /old/bin/matomezu update   (1.0.0)\n  /bin/matomezu update   (2.0.0)\n"
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("out = %s", out)
 	}
 }
