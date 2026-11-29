@@ -28,6 +28,11 @@
 .name {
   font-weight: 600;
 }
+.when {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--skin-text-muted);
+}
 .ip {
   margin-left: auto;
   font-family: monospace;

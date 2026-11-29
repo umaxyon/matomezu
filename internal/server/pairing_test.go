@@ -289,3 +289,44 @@ func TestLeftoverRequestsAreRemovedAtStart(t *testing.T) {
 		t.Fatal("the leftover request stays")
 	}
 }
+
+// ペアリングすると、両方のホストのレコードに最後につながった時刻が入る
+func TestPairingWritesLastConnected(t *testing.T) {
+	t.Parallel()
+	a, b, _, _ := pair(t)
+	for _, h := range []*Hub{a, b} {
+		if r := h.pairedHostRecords(); len(r) != 1 || r[0].LastConnectedAt == "" {
+			t.Fatalf("paired %+v", r)
+		}
+	}
+}
+
+// つながったと確かめると、最後につながった時刻が connectedStampEvery より古ければ、役のアクションで今に書き直す。新しければ書かない
+func TestConnectedRewritesAStaleLastConnected(t *testing.T) {
+	t.Parallel()
+	a, _, _, bs := pair(t)
+	rec := a.pairedHostRecords()[0]
+	const old = "2026-11-01T00:00:00.000Z"
+	if out, err := a.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/network:paired-host-connected-mark", Args: json.RawMessage(`{}`), On: &engine.On{Record: rec.ID}, Now: old}}}); err != nil || !out.OK {
+		t.Fatal(err, out)
+	}
+	a.noteConnected(bs.HostID)
+	fresh := a.pairedHostRecords()[0].LastConnectedAt
+	if fresh <= old {
+		t.Fatalf("not rewritten: %s", fresh)
+	}
+	a.noteConnected(bs.HostID)
+	if got := a.pairedHostRecords()[0].LastConnectedAt; got != fresh {
+		t.Fatalf("rewritten again: %s, was %s", got, fresh)
+	}
+	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
+	for last, due := range map[string]bool{
+		"2026-11-29T08:30:00.000Z": false,
+		"2026-11-29T08:00:00.000Z": true,
+		"":                         true,
+	} {
+		if got := connectedStampDue(last, now); got != due {
+			t.Errorf("%q: got %v, want %v", last, got, due)
+		}
+	}
+}

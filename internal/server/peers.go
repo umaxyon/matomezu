@@ -124,7 +124,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	}
 	switch {
 	case err == nil:
-		l.State, l.LastSeen, l.Name, l.UserName = PeerConnected, stamp(), hello.Name, hello.UserName
+		l.State, l.Name, l.UserName = PeerConnected, hello.Name, hello.UserName
 		if host, _, splitErr := net.SplitHostPort(addr); direct && splitErr == nil && hello.Port > 0 {
 			l.Addr = net.JoinHostPort(host, strconv.Itoa(hello.Port))
 		}
@@ -137,6 +137,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	ps.mu.Unlock()
 	h.tellPeers()
 	if err == nil {
+		h.noteConnected(r.HostID)
 		h.refetchRooms(e, r.HostID)
 	}
 }

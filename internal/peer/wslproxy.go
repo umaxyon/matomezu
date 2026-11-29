@@ -1,7 +1,7 @@
 package peer
 
 // WSLプロキシ: NAT の WSL の常駐が、ほかのホストとつなぐあいだ Windows で立てる matomezu（matomezu wsl-proxy）。
-// WSL に頼まれて Windows のファイアウォールの規則を読み書きし（UAC は Windows に出る）、頼まれたら Windows の LAN の口で待つ。
+// WSL に頼まれて Windows のファイアウォールの規則を読み書きし（UAC は Windows に出る）、ポートが Windows で空いているか確かめ、頼まれたら Windows の LAN の口で待つ。
 // 来た接続は TLS を解かずに WSL の常駐の WSLプロキシ専用の受け口へ流す。流す前に頭の 1 行（合い言葉と元の相手の番地）を送る。
 // 待つあいだは、Windows の LAN で WSL の代わりに mDNS で名乗り、見つけたホストを WSL へ返す。
 // WSL とのやり取りは WSLプロキシの標準入力と標準出力の JSON の行で、最初の行どうしで版を確かめ合う。標準入力が閉じたら終わる
@@ -26,7 +26,7 @@ import (
 )
 
 // WSLProxyVersion は、WSL と WSLプロキシの間のやり取りの版（行の形を変えたら上げる）
-const WSLProxyVersion = 2
+const WSLProxyVersion = 3
 
 const (
 	wslHeaderPrefix = "MZWP"           // 頭の行の印（版は最初の行で確かめ合う）
@@ -60,11 +60,18 @@ type wslFirewallAsk struct {
 	To   int    `json:"to,omitempty"`
 }
 
+// wslPortFreeAsk は、ポートが Windows で空いているか確かめる頼み
+type wslPortFreeAsk struct {
+	ID   int `json:"id"`
+	Port int `json:"port"`
+}
+
 // wslToProxy は、最初の行のあとに WSL が送る行
 type wslToProxy struct {
 	Listen   *wslListenAsk   `json:"listen,omitempty"`
 	Unlisten bool            `json:"unlisten,omitempty"` // 待つのと mDNS をやめる（規則の読み書きは続ける）
 	Firewall *wslFirewallAsk `json:"firewall,omitempty"`
+	PortFree *wslPortFreeAsk `json:"portFree,omitempty"`
 	Update   *Advert         `json:"update,omitempty"` // 名乗る中身を替える
 	Query    bool            `json:"query,omitempty"`  // mDNS で今すぐ問う
 }
@@ -83,12 +90,19 @@ type wslFirewallDone struct {
 	Err     string          `json:"err,omitempty"`
 }
 
+// wslPortFreeDone は、ポートが Windows で空いているか確かめた答え
+type wslPortFreeDone struct {
+	ID   int  `json:"id"`
+	Free bool `json:"free"`
+}
+
 // wslFromProxy は、WSLプロキシが送る行。最初の行は V だけか、版が合わなければ V と Failed。そのあとは頼みの答えと、見つけたホストの行
 type wslFromProxy struct {
 	V        int              `json:"v,omitempty"`
 	Failed   string           `json:"failed,omitempty"` // version
 	Listened *wslListened     `json:"listened,omitempty"`
 	Firewall *wslFirewallDone `json:"firewall,omitempty"`
+	PortFree *wslPortFreeDone `json:"portFree,omitempty"`
 	Sighting *wslSeen         `json:"sighting,omitempty"`
 }
 
@@ -166,6 +180,9 @@ func RunWSLProxy(in io.Reader, out io.Writer, fw WSLProxyFirewall) error {
 		if l.Firewall != nil {
 			go p.firewall(fw, *l.Firewall) // UAC の答えを待つあいだも、ほかの行を読む
 		}
+		if l.PortFree != nil {
+			p.write(wslFromProxy{PortFree: &wslPortFreeDone{ID: l.PortFree.ID, Free: portFree(p.bind(), l.PortFree.Port)}})
+		}
 		if l.Update != nil && p.beacon != nil {
 			p.beacon.Update(*l.Update)
 		}
@@ -185,15 +202,18 @@ type wslProxy struct {
 	beacon *Beacon
 }
 
+// bind は、LAN で待つ番地（空いているかの確かめも同じ番地で bind する）。Windows の 0.0.0.0:P は、WSL の localhost 転送が取る 127.0.0.1:P とぶつからない
+func (p *wslProxy) bind() string {
+	if p.start.Loopback {
+		return "127.0.0.1"
+	}
+	return ""
+}
+
 // listen は、LAN で待ち始め、名乗り始めて答える（待っていれば、やめて待ち直す）
 func (p *wslProxy) listen(l wslListenAsk) {
 	p.unlisten()
-	bind := ""
-	if p.start.Loopback {
-		bind = "127.0.0.1"
-	}
-	// Windows の 0.0.0.0:P は、WSL の localhost 転送が取る 127.0.0.1:P とぶつからない
-	ln, err := net.Listen("tcp4", net.JoinHostPort(bind, strconv.Itoa(l.Port)))
+	ln, err := net.Listen("tcp4", net.JoinHostPort(p.bind(), strconv.Itoa(l.Port)))
 	if err != nil {
 		failed := WSLProxyListen
 		if portTaken(err) {
@@ -477,10 +497,10 @@ type WSLProxyLink struct {
 	mu       sync.Mutex
 	found    map[string]Sighting
 	state    WSLProxyState
-	addrs    []string     // Windows の待ち受けアドレスの番地（running のときだけ）
-	ln       *wslListener // 待ち始める頼みを送ってからの専用の受け口（待っていなければ nil）
-	listenID int          // 最後に送った、待ち始める頼み・やめる頼みの番号（古い答えを捨てる）
-	asks     map[int]chan wslFirewallDone
+	addrs    []string                  // Windows の待ち受けアドレスの番地（running のときだけ）
+	ln       *wslListener              // 待ち始める頼みを送ってからの専用の受け口（待っていなければ nil）
+	listenID int                       // 最後に送った、待ち始める頼み・やめる頼みの番号（古い答えを捨てる）
+	asks     map[int]chan wslFromProxy // 答えを待っている頼み（規則の読み書き・空いているかの確かめ）
 	askID    int
 	closed   bool
 	stop     context.CancelFunc
@@ -506,7 +526,7 @@ func StartWSLProxy(o WSLProxyOptions) (*WSLProxyLink, error) {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	l := &WSLProxyLink{stdin: proc.Stdin, loopback: o.Loopback, onChange: o.OnChange, onState: o.OnState,
-		found: map[string]Sighting{}, asks: map[int]chan wslFirewallDone{}, state: WSLProxyStarting, stop: stop}
+		found: map[string]Sighting{}, asks: map[int]chan wslFromProxy{}, state: WSLProxyStarting, stop: stop}
 	if err := l.send(WSLProxyStart{V: WSLProxyVersion, Discover: o.Discover, Loopback: o.Loopback}); err != nil {
 		l.Close()
 		return nil, err
@@ -602,30 +622,57 @@ func (l *WSLProxyLink) Unlisten() {
 // Firewall は、Windows のファイアウォールの規則を読み書きするよう頼み、答えを待つ（op は read・allow・deny・move。allow・deny・move は UAC の答えまで）。
 // 読んだ中身は WSLプロキシの側の形のまま返す。WSLプロキシが終わったら ErrWSLProxyClosed
 func (l *WSLProxyLink) Firewall(op string, port, to int) (json.RawMessage, error) {
+	m, err := l.ask(func(id int) wslToProxy {
+		return wslToProxy{Firewall: &wslFirewallAsk{ID: id, Op: op, Port: port, To: to}}
+	})
+	if err != nil {
+		return nil, err
+	}
+	if m.Firewall == nil {
+		return nil, errors.New("the WSL proxy did not answer the firewall ask")
+	}
+	if m.Firewall.Err != "" {
+		return nil, errors.New(m.Firewall.Err)
+	}
+	return m.Firewall.Reading, nil
+}
+
+// PortFree は、port が Windows で空いているか（WSLプロキシが LAN で待つ番地に bind できるか。listen しないので、ファイアウォールのダイアログを出さない）。
+// WSLプロキシが終わったら ErrWSLProxyClosed
+func (l *WSLProxyLink) PortFree(port int) (bool, error) {
+	m, err := l.ask(func(id int) wslToProxy { return wslToProxy{PortFree: &wslPortFreeAsk{ID: id, Port: port}} })
+	if err != nil {
+		return false, err
+	}
+	if m.PortFree == nil {
+		return false, errors.New("the WSL proxy did not answer the port ask")
+	}
+	return m.PortFree.Free, nil
+}
+
+// ask は、番号を付けた頼みを送り、同じ番号の答えの行を待つ。WSLプロキシが終わったら ErrWSLProxyClosed
+func (l *WSLProxyLink) ask(line func(id int) wslToProxy) (wslFromProxy, error) {
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()
-		return nil, ErrWSLProxyClosed
+		return wslFromProxy{}, ErrWSLProxyClosed
 	}
 	l.askID++
 	id := l.askID
-	answer := make(chan wslFirewallDone, 1)
+	answer := make(chan wslFromProxy, 1)
 	l.asks[id] = answer
 	l.mu.Unlock()
-	if err := l.send(wslToProxy{Firewall: &wslFirewallAsk{ID: id, Op: op, Port: port, To: to}}); err != nil {
+	if err := l.send(line(id)); err != nil {
 		l.mu.Lock()
 		delete(l.asks, id)
 		l.mu.Unlock()
-		return nil, ErrWSLProxyClosed
+		return wslFromProxy{}, ErrWSLProxyClosed
 	}
-	done, ok := <-answer
+	m, ok := <-answer
 	if !ok {
-		return nil, ErrWSLProxyClosed
+		return wslFromProxy{}, ErrWSLProxyClosed
 	}
-	if done.Err != "" {
-		return nil, errors.New(done.Err)
-	}
-	return done.Reading, nil
+	return m, nil
 }
 
 func (l *WSLProxyLink) send(v any) error {
@@ -682,7 +729,9 @@ func (l *WSLProxyLink) read(ctx context.Context, out io.Reader) {
 		case m.Listened != nil:
 			l.listened(*m.Listened)
 		case m.Firewall != nil:
-			l.answered(*m.Firewall)
+			l.answered(m.Firewall.ID, m)
+		case m.PortFree != nil:
+			l.answered(m.PortFree.ID, m)
 		case m.Sighting != nil:
 			l.sighted(m.Sighting)
 		}
@@ -711,11 +760,11 @@ func (l *WSLProxyLink) listened(m wslListened) {
 	l.setState(st, m.Addrs, func() bool { return m.ID == l.listenID && l.ln != nil })
 }
 
-// answered は、規則を読み書きした答えを、待っている頼みへ渡す
-func (l *WSLProxyLink) answered(m wslFirewallDone) {
+// answered は、頼みの答えの行を、番号 id で待っている頼みへ渡す
+func (l *WSLProxyLink) answered(id int, m wslFromProxy) {
 	l.mu.Lock()
-	answer := l.asks[m.ID]
-	delete(l.asks, m.ID)
+	answer := l.asks[id]
+	delete(l.asks, id)
 	l.mu.Unlock()
 	if answer != nil {
 		answer <- m

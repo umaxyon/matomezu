@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,10 +33,16 @@ type proxyFirewallAsk struct {
 	To   int
 }
 
+type proxyPortFreeAsk struct {
+	ID   int
+	Port int
+}
+
 type proxyAsk struct {
 	Listen   *proxyListen
 	Unlisten bool
 	Firewall *proxyFirewallAsk
+	PortFree *proxyPortFreeAsk
 }
 
 // fakeWSLProxy は、WSLプロキシの代わり: 最初の行を start に渡して first の行を返し、待ち始める・やめる頼みを asked に渡して答え、
@@ -44,6 +51,7 @@ type proxyAsk struct {
 type fakeWSLProxy struct {
 	first     func(n int) (line string, end bool) // 立てた回数 n（1 から）ごとの最初の答え（nil なら版だけ答えて動く）
 	listened  func(k int) string                  // 待ち始める k 回目（立て直しを通して 1 から）の失敗（"" なら待つ）
+	taken     func(port int) bool                 // Windows でほかに使われているポートか（nil なら全部空いている）
 	after     []string                            // 待ち始めたあとに返す行
 	fw        *fakeFirewall
 	dropAllow atomic.Bool // 次の許可の頼みで、規則を作ってから答えずに終わる（UAC の途中で終わった代わり）
@@ -55,6 +63,7 @@ type fakeWSLProxy struct {
 	mu        sync.Mutex
 	n         int
 	listens   int
+	probed    []int // 空いているか確かめたポート（順に）
 }
 
 func newFakeWSLProxy() *fakeWSLProxy {
@@ -67,7 +76,7 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 	f.n++
 	n := f.n
 	f.mu.Unlock()
-	first, end := `{"v":2}`, false
+	first, end := `{"v":3}`, false
 	if f.first != nil {
 		first, end = f.first(n)
 	}
@@ -110,6 +119,8 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 				f.asked <- a
 			case a.Firewall != nil:
 				go f.answerFirewall(*a.Firewall, write, outW)
+			case a.PortFree != nil:
+				f.answerPortFree(*a.PortFree, write)
 			}
 		}
 		_ = outW.Close()
@@ -140,6 +151,22 @@ func (f *fakeWSLProxy) answerListen(l proxyListen, write func(string)) {
 			write(l)
 		}
 	}
+}
+
+func (f *fakeWSLProxy) answerPortFree(a proxyPortFreeAsk, write func(string)) {
+	f.mu.Lock()
+	f.probed = append(f.probed, a.Port)
+	f.mu.Unlock()
+	free := f.taken == nil || !f.taken(a.Port)
+	b, _ := json.Marshal(map[string]any{"portFree": map[string]any{"id": a.ID, "free": free}})
+	write(string(b))
+}
+
+// probes は、空いているか確かめたポート（順に）
+func (f *fakeWSLProxy) probes() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.probed)
 }
 
 func (f *fakeWSLProxy) answerFirewall(a proxyFirewallAsk, write func(string), out *io.PipeWriter) {
@@ -465,7 +492,7 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間（パッケージの変数）を替える")
 	quickRestarts(t, 20*time.Millisecond, 20*time.Millisecond)
 	f := newFakeWSLProxy()
-	f.first = func(n int) (string, bool) { return `{"v":2}`, n != 1 && n != 8 }
+	f.first = func(n int) (string, bool) { return `{"v":3}`, n != 1 && n != 8 }
 	h, _, _ := openWSLHost(t, f)
 	closed := watchHostStatus(t, h, func(s HostStatus) bool { return !s.Open })
 	f.endEach <- struct{}{}
@@ -496,8 +523,8 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	}
 }
 
-// Windows でポートが使われていたら、［別のポートにする］で規則を空いている番号へ付け替え（UAC 1 回）、WSL の入口ごと別の番号で開き直して、
-// WSLプロキシにもその番号で待ち直すよう頼む
+// Windows でポートが使われていたら、［別のポートにする］で規則を Windows でも空いている番号へ付け替え（UAC 1 回）、WSL の入口ごと別の番号で開き直して、
+// WSLプロキシにもその番号で待ち直すよう頼む。WSL では空いていても Windows で使われている番号は選ばない
 func TestRepickingThePortForTheWSLProxy(t *testing.T) {
 	t.Parallel()
 	f := newFakeWSLProxy()
@@ -507,8 +534,13 @@ func TestRepickingThePortForTheWSLProxy(t *testing.T) {
 		}
 		return ""
 	}
+	var repicking atomic.Bool
+	var takenOnWindows atomic.Int64 // 付け替えで最初に確かめた番号
+	f.taken = func(port int) bool { return repicking.Load() && takenOnWindows.CompareAndSwap(0, int64(port)) }
 	h, s, _ := openWSLHost(t, f)
 	waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyPortInUse })
+	before := len(f.probes())
+	repicking.Store(true)
 	if err := h.RepickHostPort(); err != nil {
 		t.Fatal(err)
 	}
@@ -516,6 +548,9 @@ func TestRepickingThePortForTheWSLProxy(t *testing.T) {
 	now := waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyRunning })
 	if a.Listen == nil || !now.Open || now.Port == s.Port || a.Listen.Port != now.Port || now.Firewall != firewall.Allowed {
 		t.Fatalf("before %d, now %+v, the WSL proxy was asked %+v", s.Port, now, a.Listen)
+	}
+	if p := f.probes()[before:]; len(p) != 2 || now.Port == int(takenOnWindows.Load()) || p[1] != now.Port {
+		t.Fatalf("probed %v (taken on Windows %d), now on %d", p, takenOnWindows.Load(), now.Port)
 	}
 	if elevated, _ := f.fw.count(); elevated != 2 {
 		t.Fatalf("UAC came up %d times, want 2 (allow and move)", elevated)

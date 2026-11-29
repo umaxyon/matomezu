@@ -88,7 +88,6 @@ export interface PeerLive {
   userLabel: string // 参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える。画面だけ）
   state: PeerState
   workrooms: readonly PeerWorkroom[] // 相手のワークルームの一覧の写し（つながっていなければ空）
-  lastSeen: string | typeof NOT_TOLD // 最後につながった時刻
   addr: string | typeof NOT_TOLD // 確かめた待ち受けアドレス（番地:ポート）
   reverseOnly: boolean // 相手が張ったリバース接続でだけつながっている（こちらから相手の待ち受けアドレスへは届かない）
   name: string | typeof NOT_TOLD // 今のホスト名
@@ -140,7 +139,6 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     userLabel: l.userLabel,
     state: l.state,
     workrooms: l.workrooms ?? [],
-    lastSeen: told(l.lastSeen),
     addr: told(l.addr),
     reverseOnly: l.reverseOnly === true,
     name: told(l.name),
