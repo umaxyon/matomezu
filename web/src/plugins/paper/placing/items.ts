@@ -174,7 +174,7 @@ export function nearestReparent(
 
 // 入れる先の上でドラッグを離したとき、入れる at（紙の上）。離した所 at で押す形が無ければ、そこ。あれば、押す形より離した形の真ん中が右なら右、
 // 左なら左へ、同じ高さのまま 1px ずつ（400 歩まで）寄せて、ほかの形を押さずに入れられる最初の所。
-// 無ければ、その向きの所のうち、押す形がいちばん少ない所の、いちばん先（足りなくても詰めて、押す量を減らす）。どこにも入れられなければ null。
+// 無ければ、上下にずらした所（calmAround）。それも無ければ、その向きの所のうち、押す形の数、押す量の順に少ない所（足りなくても詰めて、押す量を減らす）。どこにも入れられなければ null。
 // 左の端は入れる先の子の領域の左端（ページなら紙の左端）、右の端は入れる先の右端（ページなら紙の右端）まで入る所
 export function leastPushReparent(
   catalog: CoreCatalog,
@@ -223,12 +223,21 @@ export function leastPushReparent(
   if (calm) return calm
   const around = calmAround(catalog, page, item, parent, at, size, end >= at.x, pushedAt)
   if (around) return around
-  let best: { at: Point; pushed: number } | null = null
-  for (const p of tries) {
-    const pushed = pushedAt(p)?.length
-    if (pushed !== undefined && (!best || pushed <= best.pushed)) best = { at: p, pushed }
-  }
-  return best?.at ?? null
+  // 押す形の数・押す量の和が小さい順、同じなら離した所に近い順
+  const scored = tries.flatMap(p => {
+    const next = reparentedAt(catalog, page, item, parent, p)
+    if (next === CANNOT_PLACE) return []
+    const moved = movedShapes(catalog, page, next, free, grows)
+    const after = allRectsOf(catalog, next)
+    const amount = moved.reduce((n, id) => {
+      const r = rects.get(id)
+      const q = after.get(id)
+      return n + (r && q ? Math.abs(q.x - r.x) + Math.abs(q.y - r.y) : 0)
+    }, 0)
+    return [{ at: p, count: moved.length, amount: Math.round(amount), far: Math.abs(p.x - at.x) }]
+  })
+  scored.sort((a, b) => a.count - b.count || a.amount - b.amount || a.far - b.far)
+  return scored[0]?.at ?? null
 }
 
 // 同じ高さに押さずに入れる所が無いとき、上下にもずらして探す所: 入れる先の兄弟の辺に沿う（右・左の辺の外、上・下の辺の外）x と y の組のうち、
