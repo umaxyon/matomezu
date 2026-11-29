@@ -103,7 +103,7 @@ export interface SubjectDef<
   check?(record: unknown, catalog: CoreCatalog): readonly Warning[]
   // 索引キー（名前 → 宣言）。保存が中身とは別に持ち、中身を開けずに探すのに使う
   keys?: Ks
-  // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない）。aiListed は目次に載せるか（無ければ載せる）
+  // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）。aiListed は目次に載せるか（無ければ載せる）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // 一覧の既定の目次に載せるか（when。そのレコードと、その指す先（refers）だけ ctx.record で読める）と、載せない物が何か（unlisted。英語。actions の対象の定義で AI に見せる）。
   // 載せない物は、read_records の unlisted で取れる。aiList（索引キーで探す一覧）とは一緒に書けない

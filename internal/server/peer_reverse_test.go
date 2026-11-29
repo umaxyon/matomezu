@@ -39,7 +39,7 @@ func natWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	}{{a, "a"}, {b, "b"}} {
 		saved := 0
 		testHost(t, w.h, 0, &saved)
-		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`"}`)
+		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`","@matomezu/base:user-name":"u`+w.name+`"}`)
 		s := waitHost(t, w.h, func(s HostStatus) bool { return s.Open })
 		if w.h == b {
 			bStatus = s
@@ -76,10 +76,10 @@ func TestAHostBehindNATIsReachedOverItsReverseConnection(t *testing.T) {
 		pb := b.HostPeers().Paired
 		return len(pb) == 1 && len(pb[0].Workrooms) == 1 && pb[0].Workrooms[0].Name == "s1"
 	})
-	if sent := sendTo(t, bs.URL, s2, "a", "s1", "やあ"); !sent.OK {
+	if sent := sendTo(t, bs.URL, s2, aliasIn(t, b), "s1", "やあ"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s2" on host "b": "やあ"` {
+	if got := wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s2" on host "`+aliasIn(t, a)+`": "やあ"` {
 		t.Fatalf("wakes = %q", got)
 	}
 	userDoes(t, b, "@matomezu/network:paired-host-remove", b.pairedHostRecords()[0].ID)

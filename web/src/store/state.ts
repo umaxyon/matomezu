@@ -132,10 +132,11 @@ export type WslProxyState =
 // ペアリングしたホストの、常駐だけが持つ様子: state はつながりの様子（確かめた時点で）、lastSeen は最後につながった時刻、addr は待ち受けアドレス（番地:ポート）、
 // reverseOnly は相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）、
 // name と userName は相手の今のホスト名と利用者名（つながったときに聞いた物）、
-// label はホストエイリアス（常駐が決める。同じ名前のホストがあれば鍵の印の頭（違うまで伸ばす）を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）
+// label はホストエイリアス（常駐が組む。利用者名@ホスト名とホスト id の頭）、userLabel は参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）
 export interface PeerLive {
   hostId: string
   label: string
+  userLabel: string
   state: "connected" | "unreachable" | "key-mismatch" | "update-this" | "update-that"
   workrooms?: readonly {
     name: string
@@ -149,12 +150,19 @@ export interface PeerLive {
   userName?: string
 }
 
-// mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。addr は待ち受けアドレス（番地:ポート）
+// mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）
 export interface FoundHost {
   hostId: string
   name: string
   userName: string
+  label: string
   addr: string
+}
+
+// 受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
+export interface PairingRequestLabel {
+  request: string
+  label: string
 }
 
 // このホストが頼んでいるペアリングの様子: asking は相手に届けている所、waiting は相手の利用者の答えを待っている所（code は接続確認コード）、
@@ -165,14 +173,16 @@ export interface HostPairing {
   hostId?: string
   name?: string
   userName?: string
+  label?: string // 出す名前（常駐が組む。相手が名乗ってから）
   code?: string
   reason?: string
 }
 
-// ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・頼んでいるペアリング
+// ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・受け付け中のペアリングの頼みに出す名前・頼んでいるペアリング
 export interface HostPeers {
   paired: readonly PeerLive[]
   found: readonly FoundHost[]
+  requests: readonly PairingRequestLabel[]
   pairing?: HostPairing
 }
 

@@ -20,10 +20,11 @@ test("常駐が知らせたペアリングしたホストを、id とホスト�
   act(() =>
     store.setHostPeers({
       paired: [
-        { hostId: "h1", label: "win-lan", state: "connected" },
-        { hostId: "h2", label: "mac", state: "unreachable" },
+        { hostId: "h1", label: "win-lan", userLabel: "win-lan", state: "connected" },
+        { hostId: "h2", label: "mac", userLabel: "mac", state: "unreachable" },
       ],
       found: [],
+      requests: [],
     }),
   )
   expect(hosts.result.current).toEqual([

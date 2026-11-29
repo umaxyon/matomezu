@@ -206,6 +206,7 @@ export {
   useThemeVars,
   useUpdateStatus,
   useUserName,
+  useUserNameGuard,
   useVisitorRows,
   useWideSearch,
   useWideSearchPanel,

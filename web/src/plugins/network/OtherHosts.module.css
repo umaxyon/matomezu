@@ -172,10 +172,6 @@
 .title .dot {
   margin: 0 2px 0 4px;
 }
-.user {
-  font-weight: 400;
-  color: var(--skin-text-muted);
-}
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;

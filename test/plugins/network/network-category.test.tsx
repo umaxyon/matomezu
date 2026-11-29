@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { userSetting } from "../../../web/src/core/settings"
+import { SETTINGS_SET, USER_NAME } from "../../../web/src/plugins/base/settings"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "../../../web/src/plugins/network"
 import { shownHostKey } from "../../../web/src/plugins/network/NetworkCategory"
@@ -15,8 +16,9 @@ afterEach(cleanup)
 
 const HOST_ID = "7f3a91c20b5ed4a8".padEnd(64, "0")
 
-function openNetwork() {
+function openNetwork({ userName = "alice" }: { userName?: string } = {}) {
   const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  if (userName) store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: userName } })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
@@ -67,6 +69,30 @@ test("つなぐを入にし、入口が開くと、待ち受けアドレス（�
   expect(within(panel()).getByText("ほかのホストを待つ入口を開けませんでした")).toBeTruthy()
   fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
   expect(within(panel()).queryByText("ほかのホストを待つ入口を開けませんでした")).toBeNull()
+})
+
+test("ユーザー名が空なら、つなぐを入にせず「ユーザー名を入力してください」を出す。つなぐ間はユーザー名を空にできず、入れた文字は保存してある名前に戻る", () => {
+  const { panel, value } = openNetwork({ userName: "" })
+  const notice = () => screen.queryByRole("alertdialog", { name: "ユーザー名を入力してください" })
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  expect(value(CONNECT_HOSTS.id)).toBe(false)
+  expect(notice()).toBeTruthy()
+  fireEvent.click(within(notice() as HTMLElement).getByRole("button", { name: "閉じる" }))
+  expect(notice()).toBeNull()
+  fireEvent.click(screen.getByRole("tab", { name: "全体" }))
+  const name = () =>
+    within(screen.getByRole("tabpanel", { name: "全体" })).getByLabelText("ユーザー名") as HTMLInputElement
+  fireEvent.change(name(), { target: { value: "alice" } })
+  fireEvent.blur(name())
+  fireEvent.click(screen.getByRole("tab", { name: "ネットワーク" }))
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  expect(value(CONNECT_HOSTS.id)).toBe(true)
+  fireEvent.click(screen.getByRole("tab", { name: "全体" }))
+  fireEvent.change(name(), { target: { value: " " } })
+  fireEvent.blur(name())
+  expect(notice()).toBeTruthy()
+  expect(value(USER_NAME.id)).toBe("alice")
+  expect(name().value).toBe("alice")
 })
 
 test("WSL で動いていて、つなぐが入でポートが決まっていれば、このホストからつなぐ案内と、相手からも見つけられるようにする手引きを出す", () => {
@@ -162,6 +188,7 @@ test("覚えたポートが使われていれば［別のポートにする］�
       },
     },
   })
+  store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: "alice" } })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
@@ -215,6 +242,7 @@ test("WSLプロキシが止まれば［立て直す］で立て直しを頼み�
       },
     },
   })
+  store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: "alice" } })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
@@ -272,6 +300,7 @@ test("Windows で直に動くときは、つなぐの下にファイアウォー
       },
     },
   })
+  store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: "alice" } })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
