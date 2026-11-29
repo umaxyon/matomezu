@@ -59,9 +59,11 @@ export function byOf(actor: Actor, ctx: Records): By | null {
   const id = workroomOfActor(actor)
   if (id === NO_WORKROOM) return null
   const room = workroomOf(ctx, id)
-  if (!room) return null
-  return {
-    kind: "ai",
-    workroom: { id: room.id, name: room.name, bird: room.bird, ...(room.palette ? { palette: room.palette } : {}) },
-  }
+  return room ? byRoom(room) : null
 }
+
+// ワークルーム room の AI を書いた者として写した物（そのときの名前・鳥・配色）
+export const byRoom = (room: RecordOf<typeof WORKROOM_SUBJECT>): By => ({
+  kind: "ai",
+  workroom: { id: room.id, name: room.name, bird: room.bird, ...(room.palette ? { palette: room.palette } : {}) },
+})
