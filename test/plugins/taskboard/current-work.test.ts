@@ -444,8 +444,8 @@ test("作業が替わった知らせは、前のチケットの今を言う: 消
   )
   // 作業中のレーンから出た（レーンは名前と id で言う）
   const t2 = add({ name: "二", lane: doing, assignees: [a] })
-  const lanes = ((world().records[A("project")] ?? {})[project] as Project).lanes
-  const todoName = lanes.flatMap(l => (l.kind === "lane" && l.id === todo ? [l.name] : []))[0]
+  const p = world().records[A("project")]?.[project] as Project | undefined
+  const todoName = p?.lanes.flatMap(l => (l.kind === "lane" && l.id === todo ? [l.name] : []))[0]
   expect(toAdmin(user("ticket-update", { lane: todo }, { record: t2 }))).toContain(
     `T-0002 二 is not completed: it is in lane "${todoName}" (${todo}), which is not a working lane.`,
   )
