@@ -1,4 +1,4 @@
-// ペアリングしたホストの様子のダイアログ（詳しい所の歯車から開く）: つながっているか・最後につながった時刻（常駐間通信プロトコルの版が合わないときは、その下に一言）、待ち受けアドレス、鍵の印（覚えた鍵と合わない相手が答えたときは、その横に一言）、
+// ペアリングしたホストの様子のダイアログ（詳しい所の歯車から開く）: つながっているか・つながっていなければ最後につながった時刻（常駐間通信プロトコルの版が合わないときは、その下に一言）、待ち受けアドレス、鍵の印（覚えた鍵と合わない相手が答えたときは、その横に一言）、
 // そのホストから届く AI ラリーの回数制限（利用者が替える）。
 // ホストが居なくなっていれば、すぐ閉じる
 import { type DialogProps, useMessages } from "../../plugin-api/ui"
@@ -25,11 +25,11 @@ export function PairedHostInfoDialog({ args, onClose }: DialogProps<{ pairedHost
               <dd>
                 <span className={styles.dot} data-connected={row.live?.state === "connected"} />
                 {row.live?.state === "connected" ? t("Connected") : t("Not connected")}
-                {row.live && row.live.lastSeen !== NOT_TOLD ? (
+                {row.live?.state === "connected" ? null : (
                   <span className={styles.seen}>
-                    {t("Last connected")} <Elapsed at={row.live.lastSeen} />
+                    {t("Last connected")} <Elapsed at={row.record.lastConnectedAt} />
                   </span>
-                ) : null}
+                )}
                 <ProtocolWarning live={row.live} className={styles.warnBelow} block />
               </dd>
               <dt>{t("Listening at")}</dt>
