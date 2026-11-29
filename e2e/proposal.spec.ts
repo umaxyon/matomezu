@@ -1,8 +1,17 @@
 // 変更提案郵便: 利用者が直している箱を AI が変えようとして断られ（being-edited）、変更を郵便で送る。利用者は郵便箱で郵便を選び、「場所を示す」で郵便箱を開いたまま
 // 上の段で箱を見て、「反映」を押すと箱が変わり、選んだ郵便と受信トレイの行に「反映済み」が出る（読み直しても両方が残る）。ほかの窓でその箱を直している間は、反映を断ってトーストで知らせる
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, startingAtFirstBook, test } from "./fixtures"
+import {
+  BOOK_SCREEN_URL,
+  CONTROL_CENTER_URL,
+  expect,
+  joinedAiAuth,
+  type Page,
+  startingAtFirstBook,
+  test,
+} from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { addBox, items } from "./helpers/paper"
+import { storedRecords } from "./helpers/stored"
 
 const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" })
 const letter = (page: Page) => mailboxPane(page).locator("article")
@@ -127,4 +136,53 @@ test("コントロールセンターでしおりを押すと、コンテンツ�
   await letter(page).getByRole("button", { name: "場所を示す" }).click()
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(1)
   await expect(page.locator("[data-mail-bird]")).toBeVisible()
+})
+
+test("宛先のブックを開いていない窓で反映が断られると、送ったあとに変わった物だけを変わった物として残す", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const at = await ready(page)
+  await addBox(page, 200, 200, "一")
+  await addBox(page, 500, 300, "二")
+  const box = async (caption: string) => (await items(page).filter({ hasText: caption }).getAttribute("data-item"))!
+  const one = await box("一")
+  const two = await box("二")
+  const update = (item: string, caption: string) => ({
+    action: "@matomezu/paper:item-update",
+    args: { item, props: { caption } },
+    on: { page: at.page },
+  })
+  const sent = await aiPerform(page, {
+    action: "@matomezu/base:proposal-send",
+    args: {
+      from: "E51",
+      title: "二つ直す",
+      book: at.book,
+      page: at.page,
+      changes: [update(one, "甲"), update(two, "乙")],
+    },
+  })
+  expect(sent).toMatchObject({ ok: true })
+  // 送ったあとに、一つ目の箱だけが変わる
+  expect(await aiPerform(page, update(one, "三"))).toMatchObject({ ok: true })
+  // ブックを開いていない窓（コントロールセンターだけ）の郵便箱で反映する
+  await page.goto(CONTROL_CENTER_URL)
+  await page.bringToFront()
+  await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
+  const panes = mailboxPane(page).locator("visible=true")
+  await panes
+    .getByRole("listitem")
+    .getByRole("button", { name: /二つ直す/ })
+    .first()
+    .click()
+  await panes.locator("article").getByRole("button", { name: "反映", exact: true }).click()
+  await expect(page.getByRole("alert").filter({ hasText: "送られたあとに変わっています" })).toBeVisible()
+  await expect
+    .poll(async () =>
+      (await storedRecords<{ props?: { changed?: string[] } }>(page.request, "@matomezu/base:mail"))
+        .map(r => r.props?.changed)
+        .filter(c => c),
+    )
+    .toEqual([[one]])
 })

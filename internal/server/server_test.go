@@ -633,6 +633,9 @@ func TestPerformTellsEveryScreen(t *testing.T) {
 		t.Fatalf("a hello = %s", got)
 	}
 	next(t, b)
+	for _, c := range []string{"c1", "c2"} {
+		send(t, "POST", s.URL+"/api/hold", `{"client":"`+c+`","entries":["b1"]}`, nil)
+	}
 	code, body := postPerform(t, s.URL, `{"action":"@matomezu/paper:item-place","args":{"item":"@matomezu/box:shape-nest-box","at":{"x":1,"y":2}},"on":{"page":"p1"},"lang":"ja","ids":["k1"],"client":"c1","seq":7}`)
 	if code != 200 || body != `{"ok":true,"result":{"item":"k1","at":{"x":1,"y":2}}}` {
 		t.Fatalf("perform = %d %s", code, body)
@@ -731,6 +734,8 @@ func TestPerformOnAPage(t *testing.T) {
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
 	a := listen(t, s.URL)
 	next(t, a)
+	// 窓は b1 の中身を持つと名乗る（名乗った物のページだけを中身ごと知らせる）
+	send(t, "POST", s.URL+"/api/hold", `{"client":"c1","entries":["b1"]}`, nil)
 	perform := func(action, args, on string) string {
 		_, got := postPerform(t, s.URL, `{"action":"@matomezu/base:`+action+`","args":`+args+`,"on":`+on+`,"lang":"ja","now":"2026-10-29T00:00:00.000Z"}`)
 		return got
@@ -2075,5 +2080,44 @@ func TestTheAIAddsAPageToANewWorkerBookInTheBackyard(t *testing.T) {
 	_, second := send(t, "POST", s.URL+"/api/ai/perform", strings.Replace(add, "memo", "memo 2", 1), ai)
 	if !strings.Contains(second, `"book":"`+done.Result.Book+`"`) {
 		t.Fatalf("second worker-page-add = %s, want the book %s", second, done.Result.Book)
+	}
+}
+
+// GET /api/data に窓の id を添えると、その窓が中身を持たないページはページメタだけの行、名乗った物のページは中身ごと。id が無ければ全部を中身ごと
+func TestDataForAWindowGivesPageMetaOutsideWhatItHolds(t *testing.T) {
+	t.Parallel()
+	s := newServer(t, nil)
+	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
+	a := listen(t, s.URL)
+	next(t, a)
+	p1 := func(query string) string {
+		t.Helper()
+		_, data := send(t, "GET", s.URL+"/api/data"+query, "", nil)
+		var got struct {
+			Pages []struct {
+				ID   string          `json:"id"`
+				Page json.RawMessage `json:"page"`
+			} `json:"pages"`
+		}
+		if err := json.Unmarshal([]byte(data), &got); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range got.Pages {
+			if p.ID == "p1" {
+				return string(p.Page)
+			}
+		}
+		t.Fatalf("no p1 in %s", data)
+		return ""
+	}
+	if got := p1("?client=c1"); !strings.Contains(got, `"unheld":true`) {
+		t.Fatalf("p1 before holding = %s", got)
+	}
+	send(t, "POST", s.URL+"/api/hold", `{"client":"c1","entries":["b1"]}`, nil)
+	if got := p1("?client=c1"); strings.Contains(got, `"unheld"`) {
+		t.Fatalf("p1 after holding b1 = %s", got)
+	}
+	if got := p1(""); strings.Contains(got, `"unheld"`) {
+		t.Fatalf("p1 without a window = %s", got)
 	}
 }
