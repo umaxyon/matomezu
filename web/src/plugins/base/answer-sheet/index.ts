@@ -18,10 +18,12 @@ import { keyRowsIn } from "../utils/key-rows"
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // 1 ページの答えの形（書いたページのタイプのバインダだけを、クエスチョンにしてアンサーシートを開ける）。schema は答えの値の形、
-    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば null）。答えるときとサブミットするときに確かめる
+    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば null）。答えるときとサブミットするときに確かめる。
+    // aiAnswer は、サブミットで AI に送る答えの形（選んだ選択肢の id に文を添えるなど、ページを読み直さずに分かる形。無ければ答えのまま）。答えの無いページには呼ばない
     answer?: {
       schema: z.ZodType
       problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null
+      aiAnswer?(page: ItemPage, answer: unknown): unknown
     }
   }
 }
@@ -171,11 +173,21 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
   },
 })
 
+// ページ page の答え answer を、AI に送る形にした物（タイプが aiAnswer を書いていなければ答えのまま）
+const aiAnswerOf = (catalog: CoreCatalog, page: ItemPage, answer: unknown): unknown => {
+  const def = answerOf(catalog, page)
+  return def?.aiAnswer ? def.aiAnswer(page, answer) : answer
+}
+
 // 問うた AI へ送る、サブミットした答えの文（英語）
-const submittedText = (sheet: AnswerSheet, pages: readonly ItemPage[]): string =>
+const submittedText = (catalog: CoreCatalog, sheet: AnswerSheet, pages: readonly ItemPage[]): string =>
   `The user submitted answer sheet ${sheet.id} (the question is binder ${sheet.binder} in book ${sheet.book}). ` +
   `The answers, one for each question page in order: ${JSON.stringify(
-    pages.map(p => ({ page: p.id, title: p.title, ...(p.id in sheet.answers ? { answer: sheet.answers[p.id] } : {}) })),
+    pages.map(p => ({
+      page: p.id,
+      title: p.title,
+      ...(p.id in sheet.answers ? { answer: aiAnswerOf(catalog, p, sheet.answers[p.id]) } : {}),
+    })),
   )}`
 
 export const ANSWER_SHEET_SETTLE = kit.defineAction({
@@ -210,7 +222,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
       next: closed,
       result: {},
       aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
-      payloads: [{ to: { workroom: name }, text: submittedText(sheet, found.pages) }],
+      payloads: [{ to: { workroom: name }, text: submittedText(ctx.catalog, sheet, found.pages) }],
     }
   },
 })

@@ -390,7 +390,15 @@ export {
 // 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
-export { addPageIn, type PageFieldsWay, pageFieldsWay } from "./pages"
+export {
+  addPageIn,
+  CANNOT_WRITE,
+  type NewPageArgs,
+  type NewPageResult,
+  type PageFieldsWay,
+  pageAddedTo,
+  pageFieldsWay,
+} from "./pages"
 export {
   adminWorkroom,
   aiUiText,
@@ -420,8 +428,11 @@ export {
   VISITOR_JOINED_MESSAGE,
   type VisitorRow,
   visitorName,
+  type WorkerBookEdit,
   type WorkroomRow,
   type WorkroomState,
+  withWorkerBook,
+  workerBookReadsOf,
   workroomActivitiesFrom,
   workTitleIn,
 } from "./participant"

@@ -11,7 +11,7 @@ import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { MY_WORKDESK } from "../library/system-folders"
-import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, withNewPage } from "../pages/page-add"
+import { CANNOT_WRITE, describeNewPage, NEW_PAGE_ARGS, type NewPageResult, withNewPage } from "../pages/page-add"
 import { readerIn } from "./activity"
 import { workerBookOf, workerBookReadsOf } from "./worker-book"
 
@@ -48,13 +48,45 @@ export function withWorkerPage(
   page: z.output<typeof PAGE_ARGS>,
   ctx: ActionContext,
 ): { next: Library; result: NewPageResult & { book: string } } | null {
+  const done = editWorkerBook(
+    library,
+    workKey,
+    title,
+    ctx,
+    book => withNewPage(ctx.catalog, book, page, ctx) ?? CANNOT_WRITE,
+  )
+  return done === CANNOT_WRITE ? null : { next: done.next, result: { book: done.book, ...done.result } }
+}
+
+// ワーカーブックを変える edit: ブック book を変えたブックと、アクションに返す結果（変えられなければ CANNOT_WRITE）
+export type WorkerBookEdit<R> = (book: Book) => { book: Book; result: R } | typeof CANNOT_WRITE
+
+// 書庫 library の、ワークルーム room のワーカーブック（今の作業のブック。無ければ、そのブックの名前と workKey を付けて同じ書き込みで作る）を edit で変えた書庫と、
+// そのブックの id と edit の結果（edit が断る・作るブックが空なら CANNOT_WRITE）。読む物はアクションの readsSubjects に workerBookReadsOf を書く
+export function withWorkerBook<R>(
+  library: Library,
+  room: string,
+  ctx: ActionContext,
+  edit: WorkerBookEdit<R>,
+): { next: Library; book: string; result: R } | typeof CANNOT_WRITE {
+  const { workKey, title } = workerBookOf(ctx.catalog, readerIn(ctx), room)
+  return editWorkerBook(library, workKey, title, ctx, edit)
+}
+
+function editWorkerBook<R>(
+  library: Library,
+  workKey: WorkKey,
+  title: string,
+  ctx: ActionContext,
+  edit: WorkerBookEdit<R>,
+): { next: Library; book: string; result: R } | typeof CANNOT_WRITE {
   const found = backyardBookOf(library, TICKETS_HISTORY.id, workKey)
   const book: Book | undefined = found ? bookOf(library, found) : { id: ctx.newId(), title, lineup: [] }
-  if (!book || (!found && (book.id in library.folders || book.id in library.pages))) return null
-  const made = withNewPage(ctx.catalog, book, page, ctx)
-  if (!made) return null
+  if (!book || (!found && (book.id in library.folders || book.id in library.pages))) return CANNOT_WRITE
+  const made = edit(book)
+  if (made === CANNOT_WRITE || (!found && made.book.lineup.length === 0)) return CANNOT_WRITE
   const added = withBook(library, made.book)
   const next = found ? added : placedInBackyard(added, book.id, TICKETS_HISTORY.id, workKey)
-  if (typeof next === "string") return null
-  return { next, result: { book: book.id, ...made.result } }
+  if (typeof next === "string") return CANNOT_WRITE
+  return { next, book: book.id, result: made.result }
 }
