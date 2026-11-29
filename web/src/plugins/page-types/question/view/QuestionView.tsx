@@ -3,8 +3,16 @@
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［キャンセル］はこのクエスチョン全部をやめる。
 // 答えているシートが無ければ（まだ問われていない・送った・キャンセルした・取り下げた）、シートの答えを読むだけで見せる
 import { useEffect, useState } from "react"
-import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE } from "../../../../plugin-api"
-import { useActions, useCommand, useMessages, useRecords, useShownBook, useShownPage } from "../../../../plugin-api/ui"
+import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
+import {
+  useActions,
+  useAllowedOn,
+  useCommand,
+  useMessages,
+  useRecords,
+  useShownBook,
+  useShownPage,
+} from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET } from "../../../base"
 import { ActionButton, ScrapView } from "../../../base/ui"
 import { pressed, written } from "../answering"
@@ -17,10 +25,10 @@ const PAGE_OPEN = "@matomezu/base:page-open"
 const ANSWER = "@matomezu/base:answer-sheet-answer"
 const SETTLE = "@matomezu/base:answer-sheet-settle"
 
-// クエスチョン（バインダ）のうち、描くのに使う物
+// クエスチョン（バインダ）の id と、その中のページ（並びの順）
 interface BinderEntry {
   id: string
-  lineup: readonly ItemPage[]
+  pages: readonly ItemPage[]
 }
 
 export function QuestionView() {
@@ -30,7 +38,8 @@ export function QuestionView() {
   const found = findPage(book, page.id)
   if (found === NO_PAGE || found.binder === NO_BINDER) return null
   // ページが替われば、問いの画面に戻す（確かめの画面かは、ページごとに持つ）
-  return <Question key={page.id} book={book.id} binder={found.binder} page={page} />
+  const binder = { id: found.binder.id, pages: pagesIn(book, found.binder.id) }
+  return <Question key={page.id} book={book.id} binder={binder} page={page} />
 }
 
 function Question({ book, binder, page }: { book: string; binder: BinderEntry; page: ItemPage }) {
@@ -88,12 +97,19 @@ function Asked({
   const t = useMessages(kit)
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
-  const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
+  const answering = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
+  // 答えを書けるか（行えなければ、押す・書くを始めない）
+  const allowed = useAllowedOn(
+    ANSWER,
+    { book, page: page.id },
+    answering === NO_ANSWER_SHEET ? undefined : { record: answering.id },
+  ).ok
+  const open = allowed ? answering : NO_ANSWER_SHEET
   const answer = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
   const choices = choicesOf(page)
   const scrap = (page.items ?? []).find(i => i.item === SCRAP_BOX)
-  const at = binder.lineup.findIndex(p => p.id === page.id)
-  const last = at === binder.lineup.length - 1
+  const at = binder.pages.findIndex(p => p.id === page.id)
+  const last = at === binder.pages.length - 1
   const [text, setText] = useState(answer.text ?? "")
   useEffect(() => setText(answer.text ?? ""), [answer.text])
   const put = (next: Answer | undefined) => {
@@ -101,14 +117,14 @@ function Asked({
     actions.perform(ANSWER, { book, page: page.id, answer: next }, { record: open.id })
   }
   const go = (to: number) => {
-    const next = binder.lineup[to]
+    const next = binder.pages[to]
     if (next) openPage.run(next.id)
   }
   return (
     <>
       <header className={styles.head}>
         <span className={styles.count}>
-          {at + 1} / {binder.lineup.length}
+          {at + 1} / {binder.pages.length}
         </span>
         <span className={styles.title}>{page.title}</span>
       </header>
@@ -190,13 +206,14 @@ function Review({
   const openPage = useCommand(PAGE_OPEN)
   const settle = (outcome: "submitted" | "cancelled") =>
     actions.perform(SETTLE, { book, outcome }, { record: sheet.id })
+  const canSettle = useAllowedOn(SETTLE, { book, outcome: "submitted" }, { record: sheet.id }).ok
   return (
     <>
       <header className={styles.head}>
         <span className={styles.title}>{t("Check your answers")}</span>
       </header>
       <ul className={styles.review}>
-        {binder.lineup.map(p => {
+        {binder.pages.map(p => {
           const answer = answerIn(sheet.answers[p.id])
           const labels = (choicesOf(p)?.options ?? []).filter(o => answer.chosen?.includes(o.id)).map(o => o.label)
           const none = labels.length === 0 && !answer.text
@@ -215,7 +232,11 @@ function Review({
                 <span className={styles.rowAnswer}>
                   {none
                     ? t("Not answered")
-                    : [labels.join("、"), answer.text && `「${answer.text}」`].filter(Boolean).join("　")}
+                    : answer.text && labels.length > 0
+                      ? t("{chosen} “{text}”", { chosen: labels.join(t(", ")), text: answer.text })
+                      : answer.text
+                        ? t("“{text}”", { text: answer.text })
+                        : labels.join(t(", "))}
                 </span>
               </button>
             </li>
@@ -223,12 +244,12 @@ function Review({
         })}
       </ul>
       <footer className={styles.buttons}>
-        <ActionButton danger onClick={() => settle("cancelled")}>
+        <ActionButton danger disabled={!canSettle} onClick={() => settle("cancelled")}>
           {t("Cancel")}
         </ActionButton>
         <span className={styles.gap} />
         <ActionButton onClick={back}>{t("Back")}</ActionButton>
-        <ActionButton primary onClick={() => settle("submitted")}>
+        <ActionButton primary disabled={!canSettle} onClick={() => settle("submitted")}>
           {t("Submit")}
         </ActionButton>
       </footer>

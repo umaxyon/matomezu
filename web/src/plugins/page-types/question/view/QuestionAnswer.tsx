@@ -1,4 +1,4 @@
-// クエスチョンのページ 1 枚とその答えを、読むだけに縮めて描くビュー（taskboard のチケットスクリーンの右の枠が、プレゼンテーションのビューの定義の answerView で並べる）:
+// クエスチョンのページ 1 枚とその答えを、読むだけに縮めて描くビュー（taskboard のチケットスクリーンの右の枠が、プレゼンテーションのビューの定義の taskboard の拡張ポイント answer-view で並べる）:
 // 名前・質問文・選択肢（選んだ物に印、推しには ★。問い直しで無くなった選択肢を選んでいれば、その印を薄く）・図（小さく）・書いた文。答えていなければ、全体を薄くして「答えていない」
 import type { ItemPage } from "../../../../plugin-api"
 import { useMessages } from "../../../../plugin-api/ui"
@@ -45,7 +45,7 @@ export function QuestionAnswer({ page, answer }: { page: ItemPage; answer: unkno
           <ScrapView scrap={scrap.props as Parameters<typeof ScrapView>[0]["scrap"]} />
         </div>
       )}
-      {given.text && <p className={styles.written}>「{given.text}」</p>}
+      {given.text && <p className={styles.written}>{t("“{text}”", { text: given.text })}</p>}
     </div>
   )
 }
