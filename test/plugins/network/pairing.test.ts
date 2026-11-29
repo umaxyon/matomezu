@@ -153,8 +153,8 @@ test("つながったと記すと、最後につながった時刻だけが今�
   const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
   const id = put.result?.pairedHost as string
   h.later("2026-11-29T09:00:00.000Z")
-  expect(h.act(AI, "paired-host-connected", {}, { record: id }).ok).toBe(false)
-  expect(h.act(USER, "paired-host-connected", {}, { record: id }).ok).toBe(true)
+  expect(h.act(AI, "paired-host-connected-mark", {}, { record: id }).ok).toBe(false)
+  expect(h.act(USER, "paired-host-connected-mark", {}, { record: id }).ok).toBe(true)
   expect(h.all(PAIRED_HOST.id)).toMatchObject([
     { pairedAt: "2026-11-23T00:00:00.000Z", lastConnectedAt: "2026-11-29T09:00:00.000Z" },
   ])
@@ -166,7 +166,7 @@ test("常駐が行う役は、5 つとも network のアクションが名乗る
     "remove-pairing-request": N("pairing-decline"),
     "add-paired-host": N("paired-host-add"),
     "remove-paired-host": N("paired-host-remove"),
-    "mark-paired-host-connected": N("paired-host-connected"),
+    "mark-paired-host-connected": N("paired-host-connected-mark"),
   })
 })
 
