@@ -316,23 +316,12 @@ func (h *Hub) checkOutsidePages(ids []string) error {
 // 読めない物のフォルダに移ったブックは確かめない（1 冊ずつの warning にせず、読めない物の warning W032 にまとめる。h.mu を持って呼ぶ）
 func (h *Hub) checkBooks(ids []string) error {
 	shown := slices.DeleteFunc(slices.Clone(ids), h.inUnreadable)
-	found, err := h.engine.CheckBooks(h.bookBodies(shown))
+	found, err := h.engine.CheckBooks(h.rowsOf(shown))
 	if err != nil {
 		return err
 	}
 	h.recordWarnings(ids, found)
 	return nil
-}
-
-// bookBodies は、ids のブックの本文（メモリに無いブックは飛ばす。h.mu を持って呼ぶ）
-func (h *Hub) bookBodies(ids []string) []json.RawMessage {
-	bodies := make([]json.RawMessage, 0, len(ids))
-	for _, id := range ids {
-		if e, ok := h.books[id]; ok {
-			bodies = append(bodies, e.body)
-		}
-	}
-	return bodies
 }
 
 // Data は設定とアノテーション（ページの id → 並び）。ページとフォルダは Tables

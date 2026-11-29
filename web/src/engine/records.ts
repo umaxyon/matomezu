@@ -7,6 +7,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
+import { readsOnlyNames } from "../core/perform-world"
 import { type Condition, type KeyValues, keyValuesOf } from "../core/record-keys"
 import type { RecordSource } from "../core/record-source"
 import { REMOVED, type RecordChange, restoreRecords } from "../core/records"
@@ -202,8 +203,8 @@ export function subjectRolesOf(of: Assembled): string {
   )
 }
 
-// engine.ts の matomezuRecordNeeds の中身
-export function recordNeedsOf(of: Assembled, action: string, args: string): string {
+// engine.ts の matomezuActionNeeds の中身
+export function actionNeedsOf(of: Assembled, action: string, args: string): string {
   const def = of.catalog.core.actions.get(action)
   const subject = def && of.catalog.core.subjects.has(def.target) ? def.target : null
   const books = (() => {
@@ -214,5 +215,6 @@ export function recordNeedsOf(of: Assembled, action: string, args: string): stri
   return JSON.stringify({
     subject,
     books,
+    names: readsOnlyNames(def?.target),
   })
 }
