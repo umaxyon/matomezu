@@ -231,3 +231,34 @@ test.describe("スライドに置くスクラップ", () => {
     expect(Math.abs(grown.width / grown.height - box.width / box.height)).toBeLessThan(0.03)
   })
 })
+
+test.describe("開いていないページのスクラップ", () => {
+  test.use({
+    books: [
+      [
+        testBook("scrap-from", "元", [drawingPage("scrap-from-page")]),
+        testBook("scrap-other", "ほか", [drawingPage("scrap-other-page")]),
+      ],
+      {},
+    ],
+  })
+
+  test("切り抜き元のページをどこにも開いていない窓でも、スクラップトレイに元のページの中身が見える", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.goto(bookScreenUrl("scrap-from"))
+    await addBox(page, 200, 150, "元の箱")
+    const empty = await onPaper(page, 700, 500)
+    await page.mouse.click(empty.x, empty.y, { button: "right" })
+    await page.getByRole("menu").getByRole("menuitem", { name: "スクラップを切り抜く" }).click()
+    const cut = page.getByRole("dialog", { name: "スクラップを切り抜く" })
+    await cut.getByRole("button", { name: "トレイに入れる" }).click()
+    await expect(leftPanel(page).locator("[data-scrap-row]")).toHaveCount(1)
+    // ほかのブックだけを開いた窓で、スクラップトレイを開く
+    await page.goto(bookScreenUrl("scrap-other"))
+    await openScrapTray(page)
+    const row = leftPanel(page).locator("[data-scrap-row]")
+    await expect(row.locator('[data-scrap="shown"]')).toContainText("元の箱")
+  })
+})
