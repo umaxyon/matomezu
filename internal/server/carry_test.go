@@ -152,6 +152,42 @@ func TestResumeFollowsTheNewProgram(t *testing.T) {
 	}
 }
 
+// Desktop の会話の切り替えのあとの CLI の立て直し: 同じ CLI のフックで会話を移した参加者（送り先エッジは古い CLI のまま）は、
+// 新しい CLI がその会話の通り道を開いたとき、送り先エッジがその通り道に移り、溜まっていた知らせが流れる。退室の見張りの印は消える。
+// ほかの会話の参加者と、今も届く通り道がある参加者は移さない
+func TestALineOfTheBoundConversationTakesTheWakeTarget(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := claudeIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	kept := claudeIn(t, s.URL, "LK", "700", "S7", "つばめ")
+	keptLine := hub.OpenWakesWith("700", "", "S7", WakeLimits{})
+	defer hub.CloseWakes(keptLine)
+	old := hub.OpenWakesWith("200", "", "S1", WakeLimits{})
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"200"}`)
+	if n := noteOf(hub, b); n.SessionID != "S2" || n.WakeHost != "200" || n.WakeSession != "S1" {
+		t.Fatalf("carried = %+v", n)
+	}
+	hub.CloseWakes(old)
+	noticeOf(t, s.URL, a)
+	if sent, _ := sendMessage(t, s.URL, a, "すずめ", "起きて"); !sent.OK {
+		t.Fatalf("sent = %+v", sent)
+	}
+	if got := wakes(hub, hub.OpenWakesWith("300", "", "S2", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "起きて") {
+		t.Fatalf("wakes = %q", got)
+	}
+	if n := noteOf(hub, b); n.WakeHost != "300" || n.WakeSession != "S2" || n.Host != "300" || n.SessionPid != "" {
+		t.Fatalf("followed = %+v", n)
+	}
+	hub.CloseWakes(hub.OpenWakesWith("800", "", "S7", WakeLimits{}))
+	if n := noteOf(hub, kept); n.WakeHost != "700" || n.SessionPid != "700" {
+		t.Fatalf("moved while a line reaches: %+v", n)
+	}
+	if n := noteOf(hub, a); n.SessionID != "SA" || n.WakeHost != "100" {
+		t.Fatalf("the sender moved: %+v", n)
+	}
+}
+
 // 同じセッション名の受け入れ済みの参加者がいても、その会話が終わっていれば退室させて新しい要求を受ける（already-participating のまま止めない）
 func TestJoinBySessionNameOfAnEndedSessionAsksAgain(t *testing.T) {
 	t.Parallel()

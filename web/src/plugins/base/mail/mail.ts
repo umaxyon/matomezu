@@ -4,7 +4,7 @@
 // 既読は 2 つ: 郵便そのものを見た時点 seenAt と、郵便が示した物（行き先）を見た時点 visitedAt
 import { z } from "zod"
 import type { Actor } from "../../../core/actor"
-import type { CoreCatalog } from "../../../core/core-catalog"
+import { type CoreCatalog, ofDisabledPlugin } from "../../../core/core-catalog"
 import { splitId } from "../../../core/names"
 import { type Warning, warning } from "../../../core/warnings"
 import { BIRD_IDS } from "../birds"
@@ -48,14 +48,14 @@ export const SENT_BODY_MAX = 300
 // 番号を振る区切りの名前（郵便は利用者に 1 つの並びなので、区切りは 1 つ）
 export const MAIL_ORDER_SCOPE = "mail"
 
-// 郵便 1 通の効かない所（種類が機能台帳に無い W022・形が合わない W023）の warning。データには手を付けない（画面は題を「郵便」として出す）。
+// 郵便 1 通の効かない所（種類が機能台帳に無い W022。無効のプラグインの種類は除く・形が合わない W023）の warning。データには手を付けない（画面は題を「郵便」として出す）。
 // 対象の定義 mail の check に書き、アクションの結果の確かめ（core/perform-checks.ts）と、残したレコードの確かめ（core/records.ts の checkRecords）が呼ぶ
 export function checkMail(catalog: CoreCatalog, record: unknown): Warning[] {
   const m = (typeof record === "object" && record !== null ? record : {}) as Partial<Record<keyof Mail, unknown>>
   const kind = typeof m.mail === "string" ? m.mail : ""
   const owner = splitId(kind).owner ?? ""
   const def = catalog.mails.get(kind)
-  if (!def) return [warning("W022", owner, { id: String(m.id), mail: kind })]
+  if (!def) return ofDisabledPlugin(catalog, kind) ? [] : [warning("W022", owner, { id: String(m.id), mail: kind })]
   return MailSchema.safeParse(m).success && def.props.safeParse(m.props).success
     ? []
     : [warning("W023", owner, { id: String(m.id), mail: kind })]
