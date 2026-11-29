@@ -1142,6 +1142,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       askedWaits.push({ entries, run })
       setState({ askedContents: [...getState().askedContents, ...entries] })
     },
+    holdContents: entries => {
+      setState({ askedContents: [...getState().askedContents, ...entries] })
+      let held = true
+      return () => {
+        if (held) releaseAsked(entries)
+        held = false
+      }
+    },
     showBook: (bookId, page) => actions.showBookStage(bookId, page) !== NO_STAGE,
     setScreenProps: (at, props) => {
       const screen = screenAt(getState().window, at)

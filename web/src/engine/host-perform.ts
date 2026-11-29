@@ -27,6 +27,7 @@ import { type Counters, type RecordChange, restoreCounters, restoreRecords } fro
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
 import type { Assembled } from "../store/plugin"
+import { keptRows, withKeptRows } from "./kept-rows"
 import { hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
@@ -47,6 +48,8 @@ export interface Input {
   actions: readonly WireBulkAction[] // アクションバルク（順に行い、全部通るか全部断る。AI の頼みは 1 つ）
   pages?: unknown[]
   folders?: unknown[]
+  pageKeys?: readonly string[] // pages と同じ順の、行の鍵（常駐が本文から作る指紋。同じ鍵の行は前に受けた物を使い回す）
+  folderKeys?: readonly string[] // folders と同じ順の、行の鍵
   settings: unknown
   annotations?: Readonly<Record<string, unknown>> // 要るブックのページのアノテーション（ページの id → 並び）
   counters?: unknown // 番号を振る種類の、区切りごとの次の番号（種類の id → 区切り → 次の番号。対象がその種類のアクションのとき）
@@ -148,13 +151,20 @@ function refusal(catalog: CoreCatalog, done: Exclude<PerformedIn, { ok: true }>)
   return { ok: false, reason: done.reason, ...kind, detail: AI_REFUSALS[done.reason] }
 }
 
+// 常駐から受けた行の覚え（ページとフォルダ）
+const KEPT = { pages: keptRows(), folders: keptRows() }
+
 export function perform(of: Assembled, input: Input): Output {
   const { controlCenter } = of
   const catalog = of.catalog.core
   const settings = restoreSettings(input.settings)
   const langFor = (l: string | undefined) =>
     l ? detectLang([l], [...catalog.languages.keys()]) : langOf(catalog, settings, "en")
-  const read = readLibrary(catalog, input.pages ?? [], input.folders ?? [])
+  const read = readLibrary(
+    catalog,
+    withKeptRows(KEPT.pages, input.pages ?? [], input.pageKeys),
+    withKeptRows(KEPT.folders, input.folders ?? [], input.folderKeys),
+  )
   const books = Object.fromEntries(read.books.map(b => [b.id, b]))
   const annotations = Object.fromEntries(
     Object.entries(input.annotations ?? {}).map(([page, list]) => [page, restoreAnnotations(list)]),
