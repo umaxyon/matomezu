@@ -29,24 +29,31 @@ const (
 const restartUpdateText = "matomezu was updated after this conversation started, and the update has not reached this conversation. " +
 	"Tell the user, in the user's language: restart this AI program (stop it and start it again) so the update takes effect."
 
-// pendingRestart は、参加者の会話が、起動し直さないと部品の更新が入らないか（自分で読み直せる分も、1 度読み直して効かなければ起動し直しが要る）
-func (n participantNote) pendingRestart() bool {
-	switch n.Update {
-	case updateByRestart:
-		return true
-	case updateByReload:
-		return n.ReloadFailedFor != "" && n.ReloadFailedFor == n.UpdateInstalled
-	default:
-		return false
-	}
+// clientUpdate は、結んだ会話の AI ごとの部品が古いときの様子。Installed（今入っている物の印）が変われば作り直す
+type clientUpdate struct {
+	Fix       string `json:"fix"`                 // 直し方（updateByReload か updateByRestart）
+	Installed string `json:"installed,omitempty"` // 一緒に届いた、今入っている物の印
+	Reloaded  bool   `json:"reloaded,omitempty"`  // 部品に読み直すと答えた（同じ印には 1 度だけ答える）
+	// StaleAfterReload は、読み直すと答えたあと、まだ自分で読み直せる分が古いと届いた数（2 で読み直しが効かないと見る。
+	// 1 度目は、読み直しの最中に割り込んだ話しかけの古いフックかもしれない）
+	StaleAfterReload int  `json:"staleAfterReload,omitempty"`
+	Told             bool `json:"told,omitempty"` // 起動し直しが要ると AI に伝えた（同じ印には 1 度だけ伝える）
 }
 
-// NoteUpdate は、会話のセッション session に結んだ参加者の部品の古さを、フックが添えた by（直し方。古くなければ空）と installed で置き換える。
-// userTalked（利用者が話しかけたターン）で、起動し直しが要り、その installed をまだ伝えていなければ、AI に伝える文を返す（ほかは空）
-func (h *Hub) NoteUpdate(session, by, installed string, userTalked bool) (string, error) {
-	if by != updateByReload && by != updateByRestart {
-		by, installed = "", ""
+// reloadFailsAt は、読み直したあとに古いと届いて、読み直しが効かないと見る数
+const reloadFailsAt = 2
+
+// pendingRestart は、起動し直さないと部品の更新が入らないか（自分で読み直せる分も、読み直して効かなければ起動し直しが要る。u が nil なら古くない）
+func (u *clientUpdate) pendingRestart() bool {
+	if u == nil {
+		return false
 	}
+	return u.Fix == updateByRestart || u.Fix == updateByReload && u.StaleAfterReload >= reloadFailsAt
+}
+
+// NoteClientUpdate は、会話のセッション session に結んだ参加者の部品の古さを、フックが添えた fix（直し方。古くなければ空）と installed で置き換える。
+// userTalked（利用者が話しかけたターン）で、起動し直しが要り、その installed をまだ伝えていなければ、AI に伝える文を返す（ほかは空）
+func (h *Hub) NoteClientUpdate(session, fix, installed string, userTalked bool) (string, error) {
 	id := h.joinedOfSession(session)
 	if id == "" {
 		return "", nil
@@ -54,40 +61,48 @@ func (h *Hub) NoteUpdate(session, by, installed string, userTalked bool) (string
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	was := h.participantNotes[id]
-	n := was
-	n.Update = by
-	n.UpdateInstalled = installed
-	if by == "" {
-		n.ReloadedFor = ""
-		n.ReloadStaleFor = ""
-		n.ReloadFailedFor = ""
-		n.UpdateToldFor = ""
-	}
-	// 読み直すと答えたあとに、同じ印でまだ古いと 2 度届いた: 読み直しが効かなかった（1 度目は、読み直しの最中に割り込んだ話しかけの古いフックかもしれない）
-	stale := by == updateByReload && installed != "" && n.ReloadedFor == installed
-	if stale && n.ReloadStaleFor != installed {
-		n.ReloadStaleFor = installed
-	} else if stale && n.ReloadFailedFor != installed {
-		n.ReloadFailedFor = installed
-		fmt.Fprintf(os.Stderr, "%s the AI program of %s reloaded matomezu's plugin but still reports it old (%s); it now needs a restart\n", stamp(), id, installed)
+	var next *clientUpdate
+	if fix == updateByReload || fix == updateByRestart {
+		u := clientUpdate{Installed: installed}
+		if was.ClientUpdate != nil && was.ClientUpdate.Installed == installed {
+			u = *was.ClientUpdate
+		}
+		u.Fix = fix
+		if fix == updateByReload && u.Reloaded && u.StaleAfterReload < reloadFailsAt {
+			u.StaleAfterReload++
+			if u.StaleAfterReload == reloadFailsAt {
+				fmt.Fprintf(os.Stderr, "%s the AI program of %s reloaded matomezu's plugin but still reports it old (%s); it now needs a restart\n", stamp(), id, installed)
+			}
+		}
+		next = &u
 	}
 	text := ""
-	if n.pendingRestart() && userTalked && n.UpdateToldFor != installed {
-		n.UpdateToldFor = installed
+	if next.pendingRestart() && userTalked && !next.Told {
+		next.Told = true
 		text = restartUpdateText
 	}
-	if n == was {
+	if sameClientUpdate(was.ClientUpdate, next) {
 		return text, nil
 	}
+	n := was
+	n.ClientUpdate = next
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
 		h.participantNotes[id] = was
 		return "", err
 	}
-	if n.pendingRestart() != was.pendingRestart() {
+	if next.pendingRestart() != was.ClientUpdate.pendingRestart() {
 		h.announceLive(id)
 	}
 	return text, nil
+}
+
+// sameClientUpdate は、a と b が同じ様子か（どちらも nil なら同じ）
+func sameClientUpdate(a, b *clientUpdate) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 // TakeReload は、会話のセッション session に結んだ参加者の部品が、今自分で読み直すか（自分で読み直せる分だけが古く、その installed にまだ答えていなければ。答えたら覚える）
@@ -98,12 +113,14 @@ func (h *Hub) TakeReload(session string) (bool, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	n := h.participantNotes[id]
-	if n.Update != updateByReload || n.ReloadedFor == n.UpdateInstalled {
+	was := h.participantNotes[id]
+	if was.ClientUpdate == nil || was.ClientUpdate.Fix != updateByReload || was.ClientUpdate.Reloaded {
 		return false, nil
 	}
-	was := n
-	n.ReloadedFor = n.UpdateInstalled
+	u := *was.ClientUpdate
+	u.Reloaded = true
+	n := was
+	n.ClientUpdate = &u
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
 		h.participantNotes[id] = was

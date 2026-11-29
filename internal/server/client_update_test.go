@@ -66,6 +66,9 @@ func TestPluginUpdateRestartIsToldOnTheUsersTurn(t *testing.T) {
 	s, hub := joinWorld(t, joinStore(t))
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","woken":true,"pendingUpdate":"restart","installed":"r1/m2"}`, nil); strings.Contains(got, "restart this AI program") {
+		t.Fatalf("talked on a woken turn told the restart: %s", got)
+	}
 	got, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","pendingUpdate":"restart","installed":"r1/m2"}`, nil)
 	if !strings.Contains(got, "restart this AI program") {
 		t.Fatalf("talked = %s", got)

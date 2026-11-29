@@ -88,43 +88,60 @@ func (c *watchCmd) Run() error {
 			_ = watchOnce(s, c.query(), alive, d)
 		}
 		time.Sleep(watchRetry)
-		if exe.replaced() {
+		if target, ok := exe.replacedBy(installedExecutable(exe.path)); ok {
 			d.close()
-			reexec(exe.path)
+			restartWatch(target)
 			// 起動し直せなかった: 今の本体のまま続け、同じファイルでは試し直さない
-			exe = startedExecutable()
+			exe = executableAt(target)
 		}
 	}
 	return nil
 }
 
-// executable は、起動したときの実行ファイルの場所と、そのときのファイル（場所が無ければ空）
+// executable は、実行ファイルの場所と、見たときのファイル（読めなければ info が nil）
 type executable struct {
 	path string
 	info os.FileInfo
 }
 
-// startedExecutable は、このプロセスの実行ファイル（matomezu update や開発の取り込みが、同じ場所に新しい本体を置くのを見分けるため）
+// executableAt は、場所 path の今の実行ファイル
+func executableAt(path string) executable {
+	info, err := os.Stat(path)
+	if err != nil {
+		return executable{path: path}
+	}
+	return executable{path: path, info: info}
+}
+
+// startedExecutable は、このプロセスの実行ファイル（場所が分からなければ空）
 func startedExecutable() executable {
 	path, err := os.Executable()
 	if err != nil {
 		return executable{}
 	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return executable{}
-	}
-	return executable{path: path, info: info}
+	return executableAt(path)
 }
 
-// replaced は、起動したときの場所に、別の実行ファイルが置かれたか（つなぎ直す前に見て、新しい本体で起動し直す。
-// AI のプログラムは monitor を起動し直さないので、自分で入れ替わる）
-func (e executable) replaced() bool {
-	if e.info == nil {
-		return false
+// installedExecutable は、今入っている本体の場所（リリースは、npm の入口が写した今の版。開発は、起動した場所 started。
+// matomezu update は別の版のフォルダに、開発の取り込みは同じ場所に、新しい本体を置く）
+func installedExecutable(started string) string {
+	if exe, _, ok := installed(); ok {
+		return exe
 	}
-	now, err := os.Stat(e.path)
-	return err == nil && !os.SameFile(e.info, now)
+	return started
+}
+
+// replacedBy は、今入っている本体 target が、このプロセスの実行ファイル e と別のファイルなら、target と真（AI のプログラムは monitor を起動し直さないので、
+// watch はつなぎ直す前にこれを見て、自分で新しい本体に入れ替わる）
+func (e executable) replacedBy(target string) (string, bool) {
+	if e.info == nil || target == "" {
+		return "", false
+	}
+	now, err := os.Stat(target)
+	if err != nil || os.SameFile(e.info, now) {
+		return "", false
+	}
+	return target, true
 }
 
 // deliverer は、引数で決めた渡し方
