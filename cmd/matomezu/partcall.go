@@ -143,18 +143,22 @@ func (c partCall) newerPart() *server.PartMismatch {
 
 // partVersion は、AI のプログラムが部品の行に渡した部品の場所から読んだ、部品の版（その AI の事情で読めなければ空）
 func partVersion(program string) string {
-	if program != "claude-code" {
-		return ""
+	var envs []string
+	manifest := ""
+	switch program {
+	case "claude-code":
+		envs, manifest = []string{claudelaunch.PluginRootEnv}, claudelaunch.ManifestDir
+	case "codex":
+		envs, manifest = codexlaunch.PluginRootEnvs, codexlaunch.ManifestDir
 	}
-	root := os.Getenv(claudelaunch.PluginRootEnv)
-	if root == "" {
-		return ""
+	for _, env := range envs {
+		if root := os.Getenv(env); root != "" {
+			if v, err := pluginVersion(filepath.Join(root, manifest, "plugin.json")); err == nil {
+				return v
+			}
+		}
 	}
-	v, err := pluginVersion(filepath.Join(root, claudelaunch.ManifestDir, "plugin.json"))
-	if err != nil {
-		return ""
-	}
-	return v
+	return ""
 }
 
 // partFailed は、部品が呼んだ行 args を読めなかったときに、原因の部品と直し方を出し、終える値を返す（err は読めなかった訳。hook はフックの入力を読む）
