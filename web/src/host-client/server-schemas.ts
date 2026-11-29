@@ -185,6 +185,7 @@ export const DataSchema = z.object({
         wake: z.literal("reaches").optional(),
         contextUse: CONTEXT_USE.optional(),
         refreshable: z.literal(true).optional(),
+        pendingUpdate: z.literal("restart").optional(),
       }),
     )
     .optional(),
@@ -245,6 +246,7 @@ export const ParticipantLiveSchema = z.object({
   wake: z.literal("reaches").optional(),
   contextUse: CONTEXT_USE.optional(),
   refreshable: z.literal(true).optional(),
+  pendingUpdate: z.literal("restart").optional(),
 })
 export const TouchedSchema = z.object({ book: z.string(), at: z.string() })
 export const AnnotationsSchema = z.object({ page: z.string(), annotations: z.unknown() })

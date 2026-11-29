@@ -21,6 +21,7 @@
 //   7. 入った差分で、bun install・web/dist のビルド・Go の常駐の入れ替え・Claude Code のプラグインのキャッシュの入れ直しを決めて行う
 // 終わりに、入った物・外した物・重ねたときだけ落ちた物・push・作り直した物を数行で出し、ブランチごとに 1 行を HISTORY に足す。全部が入り push もできれば 0 で終わる
 import { execFileSync, spawn, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import {
   appendFileSync,
   closeSync,
@@ -28,15 +29,19 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   openSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
+import { stampPlugin } from "./plugin-stamp"
 
 export type Candidate = { name: string; sha: string }
 // why は作り直せなかったときのログ
@@ -633,26 +638,57 @@ async function rebuild(o: Options, from: string, to: string): Promise<string[]> 
     })
   if (need.install && !(await step("bun install", "install", ["bun", "install", "--frozen-lockfile"]))) return done
   if (need.web) await step("web/dist のビルド", "web", ["bun", "run", "build"])
-  if (need.go)
-    await guard("常駐の入れ替え", async () => {
-      done.push(await replaceResident(o.main, o.addr))
-      return true
-    })
-  if (need.plugin)
+  const built = need.go
+    ? await guard("常駐の入れ替え", async () => {
+        const said = await replaceResident(o.main, o.addr)
+        done.push(said)
+        // 新しい本体を置けなかった（常駐が無い・止まらない）
+        return !/^常駐の入れ替えが要る|が止まらない$/.test(said)
+      })
+    : true
+  // 本体が変わってもプラグインの印（本体の印を含む）が変わるので、写しを入れ直す。本体を作り直せなければ、新しい引数を古い本体が読まないように入れ直さない
+  if (need.plugin || need.go)
     await guard("プラグインの入れ直し", async () => {
+      if (!built) {
+        done.push("プラグインの入れ直しをしない（新しい本体を置けなかった）")
+        return false
+      }
       const cache = pluginCache(o.main)
-      if (cache)
-        return step("プラグインのキャッシュの入れ直し", "plugin", [
+      if (!cache) {
+        done.push("プラグインの入れ直しが要る（キャッシュが無い）")
+        return false
+      }
+      // 印を書いた写しを外で作ってから移す（使われているキャッシュに印の無い hooks.json が見える隙を作らない）
+      const copy = mkdtempSync(join(tmpdir(), "matomezu-plugin-"))
+      try {
+        cpSync(join(o.main, "clients/claude-code"), copy, { recursive: true })
+        stampPlugin(copy, devBuild(o.main))
+        return await step("プラグインのキャッシュの入れ直し", "plugin", [
           "rsync",
           "-a",
           "--delete",
-          "clients/claude-code/",
+          `${copy}/`,
           `${cache}/`,
         ])
-      done.push("プラグインの入れ直しが要る（キャッシュが無い）")
-      return false
+      } finally {
+        rmSync(copy, { recursive: true, force: true })
+      }
     })
   return done
+}
+
+// devBuild は、開発の本体（main の .dev-home の実行ファイル。無ければ PATH の matomezu）の中身の印（読めなければ空。プラグインの印に入れる）
+function devBuild(main: string): string {
+  try {
+    const dev = join(main, ".dev-home", "matomezu")
+    const found = existsSync(dev) ? dev : execFileSync("sh", ["-c", "command -v matomezu"], { encoding: "utf8" }).trim()
+    return createHash("sha256")
+      .update(readFileSync(realpathSync(found)))
+      .digest("hex")
+      .slice(0, 16)
+  } catch {
+    return ""
+  }
 }
 
 function ensureQueue(main: string, queue: string): void {

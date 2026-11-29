@@ -67,22 +67,34 @@ type participantNote struct {
 	Refreshable     bool   `json:"refreshable,omitempty"`     // 結んだ会話の AI のプログラムが、会話を空にできると名乗った（話しかけのフックが添える。refresh.go）
 	RefreshDue      string `json:"refreshDue,omitempty"`      // 受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
 	RefreshLent     string `json:"refreshLent,omitempty"`     // 部品に渡した RefreshDue（空にしたあとの会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
+	Update          string `json:"update,omitempty"`          // 結んだ会話の AI ごとの部品が古いときの直し方（updateByReload か updateByRestart。古くなければ空。話しかけのフックが届くたびに置き換える。client_update.go）
+	UpdateInstalled string `json:"updateInstalled,omitempty"` // Update と一緒に届いた、今入っている部品の印
+	ReloadedFor     string `json:"reloadedFor,omitempty"`     // 部品に読み直すと答えた UpdateInstalled（同じ印には 1 度だけ答える）
+	ReloadStaleFor  string `json:"reloadStaleFor,omitempty"`  // 読み直すと答えたあと、1 度まだ古いと届いた UpdateInstalled（読み直しの最中に割り込んだ話しかけかもしれないので、まだ決めない）
+	ReloadFailedFor string `json:"reloadFailedFor,omitempty"` // 読み直すと答えたあと、2 度まだ古いと届いた UpdateInstalled（読み直しが効かない。起動し直しが要る）
+	UpdateToldFor   string `json:"updateToldFor,omitempty"`   // 起動し直しが要ると AI に伝えた UpdateInstalled（同じ印には 1 度だけ伝える）
 }
 
-// live は、窓に知らせる参加者の様子（モデルとブランチと、会話を空にできると名乗ったか。空は省く）
+// live は、窓に知らせる参加者の様子（モデルとブランチと、会話を空にできると名乗ったかと、起動し直さないと部品の更新が入らないか。空は省く）
 func (n participantNote) live() participantLive {
-	return participantLive{Model: n.Model, Branch: n.Branch, Refreshable: n.Refreshable}
+	l := participantLive{Model: n.Model, Branch: n.Branch, Refreshable: n.Refreshable}
+	if n.pendingRestart() {
+		l.PendingUpdate = updateByRestart
+	}
+	return l
 }
 
 // participantLive は、窓に知らせる参加者 1 人の様子（Wake は、起こす知らせを渡せる通り道がつながっていれば engine.WakeReaches。ほかは省く。
 // ContextUse は、結ばれたセッションの今のコンテキストの量。分からなければ noContextUse で、省く。
-// Refreshable は、結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ省く）
+// Refreshable は、結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ省く）。
+// PendingUpdate は、結んだ会話が起動し直さないと AI ごとの部品の更新が入らないなら updateByRestart（ほかは省く。client_update.go）
 type participantLive struct {
-	Model       string     `json:"model,omitempty"`
-	Branch      string     `json:"branch,omitempty"`
-	Wake        string     `json:"wake,omitempty"`
-	ContextUse  contextUse `json:"contextUse,omitzero"`
-	Refreshable bool       `json:"refreshable,omitempty"`
+	Model         string     `json:"model,omitempty"`
+	Branch        string     `json:"branch,omitempty"`
+	Wake          string     `json:"wake,omitempty"`
+	ContextUse    contextUse `json:"contextUse,omitzero"`
+	Refreshable   bool       `json:"refreshable,omitempty"`
+	PendingUpdate string     `json:"pendingUpdate,omitempty"`
 }
 
 // liveLocked は、参加者 id の窓に知らせる様子（コンテキストの量は、結ばれたセッションの物。h.mu を持って呼ぶ）

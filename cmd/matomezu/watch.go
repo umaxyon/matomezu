@@ -82,13 +82,49 @@ func (c *watchCmd) Run() error {
 	alive := c.alive()
 	d := c.deliverer(os.Stdout)
 	defer d.close()
+	exe := startedExecutable()
 	for alive() {
 		if s := runningServer(); s != nil {
 			_ = watchOnce(s, c.query(), alive, d)
 		}
 		time.Sleep(watchRetry)
+		if exe.replaced() {
+			d.close()
+			reexec(exe.path)
+			// 起動し直せなかった: 今の本体のまま続け、同じファイルでは試し直さない
+			exe = startedExecutable()
+		}
 	}
 	return nil
+}
+
+// executable は、起動したときの実行ファイルの場所と、そのときのファイル（場所が無ければ空）
+type executable struct {
+	path string
+	info os.FileInfo
+}
+
+// startedExecutable は、このプロセスの実行ファイル（matomezu update や開発の取り込みが、同じ場所に新しい本体を置くのを見分けるため）
+func startedExecutable() executable {
+	path, err := os.Executable()
+	if err != nil {
+		return executable{}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return executable{}
+	}
+	return executable{path: path, info: info}
+}
+
+// replaced は、起動したときの場所に、別の実行ファイルが置かれたか（つなぎ直す前に見て、新しい本体で起動し直す。
+// AI のプログラムは monitor を起動し直さないので、自分で入れ替わる）
+func (e executable) replaced() bool {
+	if e.info == nil {
+		return false
+	}
+	now, err := os.Stat(e.path)
+	return err == nil && !os.SameFile(e.info, now)
 }
 
 // deliverer は、引数で決めた渡し方
