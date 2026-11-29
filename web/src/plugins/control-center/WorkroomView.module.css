@@ -1,15 +1,6 @@
-/* プロジェクトと郵便箱の画面（ScreenPane）の上に重ね、画面を替えても動かない */
+/* フッタフレームいっぱいに描く（置き場と退き方は画面の側が決める） */
 .room {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--room-height);
-  transition: transform var(--motion) ease;
-}
-.room[data-max="true"] {
-  transform: translateY(calc(100% + var(--off-screen)));
+  height: 100%;
 }
 /* 空室の枠。削除のボタンの置き場（右下）の基準 */
 .empty {

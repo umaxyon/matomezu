@@ -6,7 +6,7 @@ import { kit } from "./kit"
 export const SIDE = kit.name("side")
 // 左の列の、参加者の一覧の下に並べるウィジェットを置くスロット（ほかのホストなど）。選んでいる物（PICKED。無ければ NO_STATE）を受け取る
 export const BELOW_PARTICIPANTS = kit.name("below-participants")
-// 右の下の枠に、選んでいる物を描くウィジェットを置くスロット。ワークルームとビジターのほかの種類のうち、選んだ物の種類を名乗る（forKind）1 つだけを描く。そのレコードの id を受け取る
+// フッタフレームのワークルームの詳しい所（workroom-footer）に、選んでいる物を描くウィジェットを置くスロット。ワークルームとビジターのほかの種類のうち、選んだ物の種類を名乗る（forKind）1 つだけを描く。そのレコードの id を受け取る
 export const PICKED_DETAIL = kit.name("picked-detail")
 // プロジェクトの画面の上の領域に置くウィジェットを置くスロット（タスクボードなど）。何も受け取らない
 export const PROJECTS = kit.name("projects")
@@ -14,12 +14,16 @@ export const PROJECTS = kit.name("projects")
 export const WORKROOM_COLUMNS = kit.name("workroom-columns")
 // 参加者の一覧の、参加済みの行の下の 1 行に出すウィジェットを置くスロット（今のタスクなど）。その行のワークルームの id と、管理者かを受け取る
 export const WORKROOM_ROW_LINE = kit.name("workroom-row-line")
-// コンテンツエリアに出す画面のウィジェットを置くスロット（プロジェクト・書庫・郵便箱など）。置いた順に、利用者パネルにボタンを並べる（ウィジェットの定義の contentArea）。
-// 出している 1 つだけが見え、ほかは描いたまま隠す（隠した物の中の、画面いっぱいを使う名乗りは数えない）。何も受け取らない
+// コンテンツエリアに出す画面のウィジェットを置くスロット（プロジェクト・書庫・郵便箱など）。置いた順に、利用者パネルにボタンを並べる（ウィジェットの定義の content-area-tile）。
+// 出している 1 つだけが見え、ほかは描いたまま隠す（隠した物の中の、画面いっぱいを使う名乗りは数えない）。フッタフレームを出す画面はメインフレームに、出さない画面はコンテンツエリアの全部に描く。何も受け取らない
 export const CONTENT_AREAS = kit.name("content-areas")
 // コントロールセンターがスロット content-areas に置く画面のウィジェットの id（プラグイン状態 content-area の値になる）
 export const PROJECTS_AREA = kit.name("projects-area")
 export const LIBRARY_AREA = kit.name("library-area")
 export const MAILBOX_AREA = kit.name("mailbox-area")
-// スロット content-areas に置くウィジェットの定義に書き足すフィールドの名前（WidgetExtras。中身は ui.tsx の ContentAreaDef）
-export const CONTENT_AREA_EXTRA = kit.name("content-area")
+// スロット content-areas に置くウィジェットの定義に書き足すフィールドの名前（WidgetExtras。中身は ui.tsx の ContentAreaTile）
+export const CONTENT_AREA_TILE = kit.name("content-area-tile")
+// フッタフレームの中身のウィジェットを置くスロット。コンテンツエリアに出している画面の定義の footer が名指す 1 つを描く。何も受け取らない
+export const FOOTER_FRAMES = kit.name("footer-frames")
+// コントロールセンターがスロット footer-frames に置く、選んでいる物の詳しい所のウィジェットの id
+export const WORKROOM_FOOTER = kit.name("workroom-footer")

@@ -250,8 +250,29 @@ test("一覧でプロジェクトをつまみで入れ替えても、チェッ�
     rows.evaluateAll(els =>
       els.map(e => `${e.getAttribute("data-project")}:${(e.querySelector("input") as HTMLInputElement).checked}`),
     )
+  await expect(rows).toHaveCount((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length)
   const before = await state()
-  await rows.nth(1).locator("span").first().dragTo(rows.nth(0))
+  // 行の位置が落ち着いてから（足したばかりのプロジェクトで並びが描き直される間につかまない）、つまみを先頭の行の上へ運ぶ。先頭の手前に印が出てから離す
+  const handle = rows.nth(1).locator("span").first()
+  let last = ""
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify([await handle.boundingBox(), await rows.nth(0).boundingBox()])
+        const same = now === last
+        last = now
+        return same
+      },
+      { intervals: [100] },
+    )
+    .toBe(true)
+  const from = (await handle.boundingBox())!
+  const over = (await rows.nth(0).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(over.x + over.width / 2, over.y + 2, { steps: 8 })
+  await expect(rows.nth(0)).toHaveAttribute("data-drop", "before")
+  await page.mouse.up()
   // 入れ替わっても、各プロジェクトのチェックの有無はそのまま
   await expect.poll(async () => (await state()).slice().sort()).toEqual(before.slice().sort())
   await expect.poll(async () => (await state())[0]).toBe(before[1])

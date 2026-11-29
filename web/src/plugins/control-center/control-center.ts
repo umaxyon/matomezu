@@ -62,9 +62,9 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
 })
 
 // 選んでいる物（画面の場所に入れるプラグイン状態。スクリーン 1 枚ごとの値で、履歴には積まない）: 種類の id（kind）とレコードの id。どれか 1 つだけを選ぶ。
-// ワークルーム（base の workroom）とビジター（base の participant）は右の下の枠にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
+// ワークルーム（base の workroom）とビジター（base の participant）はフッタフレームのワークルームの詳しい所にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
 // ほかのプラグインは、宣言の id で書く（ほかのホストの行など）。選んだ物が無くなれば、選んでいないのと同じ
-// 右の下の枠にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
+// フッタフレームのワークルームの詳しい所にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
 export const WORKROOM_KIND = "@matomezu/base:workroom"
 export const PARTICIPANT_KIND = "@matomezu/base:participant"
 const PICKED_SCHEMA = z.object({ kind: z.string().min(1), id: z.string().min(1) })

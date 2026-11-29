@@ -74,6 +74,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/control-center:library-area",
       "@matomezu/control-center:projects-area",
     ],
+    "@matomezu/control-center:footer-frames": ["@matomezu/control-center:workroom-footer"],
     "@matomezu/control-center:projects": ["@matomezu/taskboard:taskboard"],
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],

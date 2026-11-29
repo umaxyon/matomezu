@@ -64,8 +64,27 @@
 .overRoom {
   position: relative;
 }
-/* ワークルームの枠を残す画面（contentArea.frame が workroom。プロジェクト・郵便箱など）の置き場（下のワークルームの枠の高さを除いた全部）。
-   置いた画面が全部を使う。画面いっぱいを使う名乗りでワークルームの枠が退く間は、下の端まで広がる */
+/* フッタフレーム: 画面（ScreenPane）の上に重ね、同じフッタを名指す画面どうしを替えても動かない。出さない間と、画面いっぱいを使う間は下へ退く */
+.footer {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--room-height);
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--motion) ease;
+}
+.footer > * {
+  flex: 1;
+  min-height: 0;
+}
+.footer[data-max="true"] {
+  transform: translateY(calc(100% + var(--off-screen)));
+}
+/* フッタフレームを出す画面（定義の footer を書いた物。プロジェクト・郵便箱など）の置き場、メインフレーム（フッタフレームの高さを除いた全部）。
+   置いた画面が全部を使う。画面いっぱいを使う名乗りでフッタフレームが退く間は、下の端まで広がる */
 .aboveRoom {
   position: absolute;
   inset: 0 0 calc(var(--room-height) + var(--gap)) 0;
