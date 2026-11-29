@@ -2,6 +2,7 @@ package peer
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -138,15 +139,16 @@ func RequestHost(r *http.Request) (string, bool) {
 const notPaired = "not-paired"
 
 // Pinned は、常駐間通信プロトコルの版が proto で、ペアリングしたホスト（known が true と答えるホスト id）の頼みだけを h に通す包み。
+// known には頼みの context を渡す（答えを決めるまで待つ known は、頼みが切れたら戻る）。
 // 版を先に見る（版の違う相手には、ペアリングしていないとも答えない。相手がそれで自分の側を消さないため）
-func Pinned(proto int, known func(hostID string) bool, h http.HandlerFunc) http.HandlerFunc {
+func Pinned(proto int, known func(ctx context.Context, hostID string) bool, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := RequestHost(r)
 		switch {
 		case !ok:
 			http.Error(w, notPaired, http.StatusForbidden)
 		case !sameProtocol(w, r, proto):
-		case !known(id):
+		case !known(r.Context(), id):
 			http.Error(w, notPaired, http.StatusForbidden)
 		default:
 			h(w, r)

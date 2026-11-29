@@ -160,6 +160,7 @@ type peerState struct {
 	mu       sync.Mutex // h.mu を持ったまま取らない（常駐の鍵を放してから写しを読む）
 	incoming map[string]*incomingPairing
 	outgoing *HostPairing
+	moved    chan struct{} // outgoing を替えるか変えるたびに閉じて作り直す（pairedHostOrWait が待つ）
 	cancel   context.CancelFunc
 	live     map[string]*PeerLive
 	known    map[string]pairedHostRecord // ペアリングしたホスト（ホスト id ごと。kickPeers が引き直す）
@@ -181,7 +182,7 @@ type peerState struct {
 
 func newPeerState() *peerState {
 	return &peerState{
-		incoming: map[string]*incomingPairing{}, live: map[string]*PeerLive{}, known: map[string]pairedHostRecord{}, dropping: map[string]bool{}, kick: make(chan struct{}, 1),
+		incoming: map[string]*incomingPairing{}, live: map[string]*PeerLive{}, known: map[string]pairedHostRecord{}, dropping: map[string]bool{}, kick: make(chan struct{}, 1), moved: make(chan struct{}),
 		reverseIn: map[string]*http.Client{}, reverseOut: map[string]*reverseDial{},
 		rooms:  localRooms{epoch: newEnvelopeID(), rows: map[string]roomEntry{}},
 		copies: map[string]*peerCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
@@ -216,7 +217,7 @@ func (h *Hub) pairingRequestRecords() []pairingRequestRecord {
 	return out
 }
 
-// isPairedHost は、hostID がペアリングしたホストか（Pinned の包みが使う）
+// isPairedHost は、hostID がペアリングしたホストか
 func (h *Hub) isPairedHost(hostID string) bool {
 	for _, r := range h.pairedHostRecords() {
 		if r.HostID == hostID {
@@ -224,6 +225,44 @@ func (h *Hub) isPairedHost(hostID string) bool {
 		}
 	}
 	return false
+}
+
+// pairedHostOrWait は、hostID がペアリングしたホストか（Pinned の包みが使う）。こちらが hostID に頼んだペアリングの答えを待っている間は、
+// 答えを決めずに、その頼みが終わるか ctx が切れるまで待つ。相手は受け入れたときに先に記録を書いて答えるので、こちらが記録を書くまでに
+// 相手から届いた頼みに「ペアリングしていない」と答えると、相手は記録を消してしまうため。
+// askPairing は記録を書いてから様子を変えるので、様子を見てから記録を見る（様子が待っていなければ、書いた記録はもう見える）
+func (h *Hub) pairedHostOrWait(ctx context.Context, hostID string) bool {
+	if h.isPairedHost(hostID) {
+		return true
+	}
+	for {
+		e := h.entrance.Load()
+		if e == nil {
+			return false
+		}
+		ps := e.peers
+		ps.mu.Lock()
+		p, moved := ps.outgoing, ps.moved
+		waiting := p != nil && p.Phase == "waiting" && p.HostID == hostID
+		ps.mu.Unlock()
+		if h.isPairedHost(hostID) {
+			return true
+		}
+		if !waiting {
+			return false
+		}
+		select {
+		case <-moved:
+		case <-ctx.Done():
+			return false
+		}
+	}
+}
+
+// movedLocked は、outgoing を替えたか変えたことを、待っている pairedHostOrWait に知らせる（ps.mu を持って呼ぶ）
+func (ps *peerState) movedLocked() {
+	close(ps.moved)
+	ps.moved = make(chan struct{})
 }
 
 // performHostRole は、役 pick のアクションを利用者として行う（名乗るアクションが無ければ断り）
@@ -744,6 +783,7 @@ func (h *Hub) StartPairing(addr string, manual bool) error {
 	}
 	ps.cancel = cancel
 	ps.outgoing = &HostPairing{Phase: "asking", Addr: addr}
+	ps.movedLocked()
 	mine := ps.outgoing
 	ps.mu.Unlock()
 	h.tellPeers()
@@ -764,6 +804,7 @@ func (h *Hub) EndPairing() {
 		ps.cancel = nil
 	}
 	ps.outgoing = nil
+	ps.movedLocked()
 	ps.mu.Unlock()
 	h.tellPeers()
 }
@@ -777,6 +818,7 @@ func (h *Hub) setPairing(e *hostEntrance, mine *HostPairing, change func(*HostPa
 		return
 	}
 	change(mine)
+	ps.movedLocked()
 	ps.mu.Unlock()
 	h.tellPeers()
 }
