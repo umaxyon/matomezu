@@ -1,6 +1,16 @@
 // base（ほかのプラグインが読んでよいプラグイン）: ステージ（分割・閉じる）・道具の切り替え（回転ボタンと、長押しで出すアイコン）・置くのの取り消し・ダイアログと右クリックのメニューを閉じる・ブックを開く・ページ・紙・利用者の設定（言語・スキン・キーバインド・文字の色）・標準のテーマ・スキン（ダーク・ライト）と、その既定のキーバインド。
 // 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（ui.tsx）がここのコマンドを呼ぶ
 import { defineBuiltin } from "../../store/plugin"
+// 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
+import {
+  ANSWER_SHEET,
+  ANSWER_SHEET_ANSWER,
+  ANSWER_SHEET_KEEP,
+  ANSWER_SHEET_OPEN,
+  ANSWER_SHEET_SETTLE,
+  ANSWER_SHEET_WITHDRAW,
+  OPEN_ANSWER_SHEET,
+} from "./answer-sheet"
 import {
   BOOK_SETTINGS,
   BOOK_SETTINGS_DIALOG,
@@ -111,7 +121,6 @@ import {
   STANDARD,
   STICKY,
 } from "./looks"
-// 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
   MAIL,
@@ -607,6 +616,11 @@ export const BASE = defineBuiltin(
       PROPOSAL_SEND,
       PROPOSAL_APPLY,
       PROPOSAL_SETTLE,
+      ANSWER_SHEET_OPEN,
+      ANSWER_SHEET_ANSWER,
+      ANSWER_SHEET_SETTLE,
+      ANSWER_SHEET_WITHDRAW,
+      ANSWER_SHEET_KEEP,
       MARK_ADD,
       MARK_READ,
       MARK_REMOVE,
@@ -656,13 +670,13 @@ export const BASE = defineBuiltin(
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL],
-    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS],
+    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, OPEN_ANSWER_SHEET],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS],
     backyards: [TICKETS_HISTORY],
     followSteps: [FOLLOW_WORKROOM_BOOK, FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORK_CHANGED],
     mails: [MAIL_LETTER, MAIL_PROPOSAL],
-    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP],
+    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
@@ -935,6 +949,11 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-send": typeof PROPOSAL_SEND
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
+    "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
+    "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
+    "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
+    "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
+    "@matomezu/base:answer-sheet-keep": typeof ANSWER_SHEET_KEEP
     "@matomezu/base:mark-add": typeof MARK_ADD
     "@matomezu/base:mark-read": typeof MARK_READ
     "@matomezu/base:mark-remove": typeof MARK_REMOVE
@@ -961,6 +980,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:lock": typeof LOCK
     "@matomezu/base:worker-book": typeof WORKER_BOOK
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
+    "@matomezu/base:open-answer-sheet": typeof OPEN_ANSWER_SHEET
     "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
   }
   interface AnnotationTable {
@@ -989,6 +1009,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:admin-mark": typeof ADMIN_MARK
     "@matomezu/base:mail": typeof MAIL
     "@matomezu/base:scrap": typeof SCRAP
+    "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
   }
   interface MailTable {
     "@matomezu/base:letter": typeof MAIL_LETTER
