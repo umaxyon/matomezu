@@ -35,7 +35,7 @@ interface ItemProps {
     cancel(e: PointerEvent<HTMLDivElement>): void
   }
   selected: boolean
-  dropTarget: boolean // 付け替えの道具のドラッグで離すと入る先か、置こうとしている間に押すと入る先か
+  dropTarget: boolean // ドラッグで離すと入る先か、置こうとしている間に押すと入る先か
   shift: Point | null // ドラッグ中にずらして描く量（紙の上）
   dragged: readonly string[] // ドラッグで動かしているアイテム
   resizing: string | null // 大きさを変えているアイテム

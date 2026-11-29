@@ -129,14 +129,14 @@ test("動かすのは画面の上で動いた量を倍率で割った量。は�
   expect(page(store).items![0]).toMatchObject({ x: 0, y: 30 })
 })
 
-test("道具は選択・付け替え・ハンドの順に回り、替えると置こうとしていたアイテムを取り消す", () => {
+test("道具は選択・ハンドの順に回り、替えると置こうとしていたアイテムを取り消す", () => {
   const store = ready()
   store.actions.togglePlacing("s1", "@matomezu/box:shape-nest-box")
-  const tools = [1, 2, 3].map(() => {
+  const tools = [1, 2].map(() => {
     store.actions.command("s1", "@matomezu/base:tool-next")
     return toolAt(store)
   })
-  expect(tools).toEqual(["@matomezu/paper:reparent", "@matomezu/base:hand", "@matomezu/base:select"])
+  expect(tools).toEqual(["@matomezu/base:hand", "@matomezu/base:select"])
   expect(screenOf(store.state.getState().window).stages[0]!.placing).toBe(NO_PLACING)
 })
 

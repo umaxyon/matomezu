@@ -151,7 +151,7 @@ export function reparentedAt(
   })
 }
 
-// 付け替えの道具を離したとき、入れる所 at（紙の上）に入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ 1px ずつ寄せて、
+// 入れる先の上でドラッグを離したとき、入れる所 at（紙の上）に入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ 1px ずつ寄せて、
 // 最初に入れられる at。無ければ null
 export function nearestReparent(
   catalog: CoreCatalog,
@@ -206,7 +206,7 @@ function innermostAt(
 
 const nests = (catalog: CoreCatalog, item: string) => catalog.items.get(item)?.capabilities.includes("nests") === true
 
-// 付け替えの道具で形 id を落とす先: 紙の上の点 at の下で一番内側の、子を持てる形の id（id と、その子孫は除く）。無ければ null（ページ）
+// ドラッグで形 id を落とす先: 紙の上の点 at の下で一番内側の、子を持てる形の id（id と、その子孫は除く）。無ければ null（ページ）
 export function dropTarget(catalog: CoreCatalog, page: ItemPage, id: string, at: Point): string | null {
   const own = subtreeOf(page, id)
   return innermostAt(catalog, page, at, s => !own.has(s.shape.id) && nests(catalog, s.shape.item))?.shape.id ?? null
