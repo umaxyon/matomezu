@@ -20,7 +20,7 @@ import {
 } from "../base/ui"
 import { PICKED_STATE } from "./control-center-ids"
 import { CLEAN_UP_HOSTS_DIALOG, PAIRING_DIALOG } from "./dialogs"
-import { hostRows } from "./hosts"
+import { hostRows, notConnected } from "./hosts"
 import { EyeHiddenIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
@@ -67,7 +67,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
               <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v6h-6" />
             </LineIcon>
           </IconButton>
-          {rows.some(r => r.live?.state !== "connected") ? (
+          {notConnected(rows).length > 0 ? (
             <IconButton
               small
               label={t("Clean up hosts that are not connected")}
