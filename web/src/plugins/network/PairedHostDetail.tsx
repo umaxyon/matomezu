@@ -37,7 +37,6 @@ export function PairedHostDetail({ id }: { id: string }) {
     <div className={styles.detail}>
       <h2 className={styles.title}>
         {row.label}
-        {row.userName ? <span className={styles.user}>{t("({name})", { name: row.userName })}</span> : null}
         <span
           className={styles.dot}
           data-connected={row.live?.state === "connected"}

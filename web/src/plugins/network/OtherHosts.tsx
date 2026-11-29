@@ -1,5 +1,5 @@
 // コントロールセンターの「ほかのホスト」の節（スロット below-participants に置く。「ホストとつなぐ」が入のときだけ）: 見出しの右に［↻］（つながりを確かめ直し、ワークルームの写しを取り直す）と［＋］（ホストをつなぐのダイアログ）、
-// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、ホストエイリアス、AI 用ホストリストから隠したホストは右に薄い斜線の入った目）。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
+// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、利用者名（重なればホスト id の頭を添える）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目）。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
 // ▸ を押すと行を開き、相手のワークルームの行（名前と作業中・空き、AI が生きていなければ薄くして応答なし。常駐が持つ相手の一覧の写しから。見るだけ）を出す。つながっていなければ「つながっていません」だけ。
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
 import { useEffect, useState } from "react"
@@ -12,7 +12,6 @@ import {
   IconButton,
   LineIcon,
   NO_HOST_PEERS,
-  NOT_TOLD,
   Panel,
   type PeerLive,
   useAskHosts,
@@ -42,7 +41,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
   const { openDialog } = useActions()
   const setById = useSetPluginStateById()
   const records = useRecords(PAIRED_HOST.id, { where: [] })
-  const rows = hostRows(records, pairedOf(useHostPeers()), NOT_TOLD)
+  const rows = hostRows(records, pairedOf(useHostPeers()))
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const toggle = (id: string) =>
     setOpened(now => {
@@ -104,7 +103,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   role="img"
                   aria-label={row.live?.state === "connected" ? t("Connected") : t("Not connected")}
                 />
-                <span className={styles.name}>{row.label}</span>
+                <span className={styles.name}>{row.userLabel}</span>
                 {row.record.listed === "hidden" ? (
                   <span className={styles.hidden} role="img" aria-label={t("Hidden from the host list for AIs")}>
                     <EyeHiddenIcon size={12} />

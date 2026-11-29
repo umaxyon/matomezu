@@ -297,6 +297,7 @@ export {
   UserSettings,
   useOpenSettings,
   useUserName,
+  useUserNameGuard,
 } from "./settings/ui"
 export {
   BodyField,
