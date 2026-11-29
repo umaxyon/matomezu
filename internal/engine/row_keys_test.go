@@ -7,6 +7,7 @@ import (
 
 // 行の鍵は行と同じ順に並び、同じ本文なら同じ鍵、本文が変われば別の鍵になる
 func TestRowKeysFollowBodies(t *testing.T) {
+	t.Parallel()
 	a := json.RawMessage(`{"id":"p1","title":"前"}`)
 	b := json.RawMessage(`{"id":"p2","title":"前"}`)
 	changed := json.RawMessage(`{"id":"p1","title":"後"}`)
