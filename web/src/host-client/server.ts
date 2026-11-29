@@ -153,21 +153,23 @@ const browserNet: Net = {
 }
 
 // 参加者の様子のうち、空でない物（モデルもブランチもコンテキストの量も無く、起こす知らせを渡せる matomezu watch もつながっておらず、
-// 会話を空にできるとも名乗っていなければ undefined）
+// 会話を空にできるとも名乗っておらず、起動し直さないと AI ごとの部品の更新が入らないのでもなければ undefined）
 const liveOf = (v: {
   model?: string | undefined
   branch?: string | undefined
   wake?: "reaches" | undefined
   contextUse?: ContextUse | undefined
   refreshable?: true | undefined
+  pendingUpdate?: "restart" | undefined
 }): ParticipantLive | undefined =>
-  v.model || v.branch || v.wake || v.contextUse || v.refreshable
+  v.model || v.branch || v.wake || v.contextUse || v.refreshable || v.pendingUpdate
     ? {
         ...(v.model ? { model: v.model } : {}),
         ...(v.branch ? { branch: v.branch } : {}),
         ...(v.wake ? { wake: v.wake } : {}),
         ...(v.contextUse ? { contextUse: v.contextUse } : {}),
         ...(v.refreshable ? { refreshable: v.refreshable } : {}),
+        ...(v.pendingUpdate ? { pendingUpdate: v.pendingUpdate } : {}),
       }
     : undefined
 

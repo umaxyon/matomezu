@@ -123,3 +123,10 @@ test("その名前で入りたいと頼んでいる要求中の参加者がい�
     ["c", "2026-11-17T02:00:00.000Z"],
   ])
 })
+
+test("起動し直さないと更新が入らないと知らされた参加者の行だけが restart を持ち、ほかと空室は none", () => {
+  const rows = workroomRows(input({ live: { pa: { pendingUpdate: "restart" } } }))
+  expect(rows.find(r => r.room.id === "a")?.pendingUpdate).toBe("restart")
+  expect(rows.find(r => r.room.id === "b")?.pendingUpdate).toBe("none")
+  expect(rows.find(r => r.room.id === "c")?.pendingUpdate).toBe("none")
+})

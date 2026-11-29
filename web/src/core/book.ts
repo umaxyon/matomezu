@@ -1,7 +1,7 @@
 // ブックの操作（データを書き換えず、新しい値を返す）。
 // ブックの並び（lineup）を読む・書くのは、ここの関数だけ（ほかは book.lineup を直に歩かない。ページとバインダの持ち方が変わっても、呼ぶ側を変えないため）
 
-import { type CoreCatalog, pageType } from "./core-catalog"
+import { type CoreCatalog, ofDisabledPlugin, pageType } from "./core-catalog"
 import { placeOf } from "./entries"
 import {
   type AnyEntryRef,
@@ -330,7 +330,8 @@ function readBook(catalog: CoreCatalog, raw: unknown): BookRead {
   return lineupHolds(catalog, book) ? { book, inner } : { code: "W006" }
 }
 
-// ステージエントリ holders（ブック。ブックの外のページだけなら空）とページ pages が持つ、機能台帳に無いアイテム（どの深さの子の形も）と設定の項目の id（重ねずに、見つけた順）
+// ステージエントリ holders（ブック。ブックの外のページだけなら空）とページ pages が持つ、機能台帳に無いアイテム（どの深さの子の形も）と設定の項目の id（重ねずに、見つけた順）。
+// 無効のプラグインの物は除く
 function missingIn(catalog: CoreCatalog, holders: readonly object[], pages: readonly ItemPage[]): string[] {
   const found = new Set<string>()
   const settingsOf = (o: object) => Object.keys((o as { settings?: object }).settings ?? {})
@@ -341,7 +342,7 @@ function missingIn(catalog: CoreCatalog, holders: readonly object[], pages: read
     for (const { shape } of walkShapes(page)) if (!catalog.items.has(shape.item)) found.add(shape.item)
     for (const s of slideOf(page)) if (!catalog.items.has(s.item)) found.add(s.item)
   }
-  return [...found]
+  return [...found].filter(id => !ofDisabledPlugin(catalog, id))
 }
 
 // 機能台帳に無い物の id missing の warning W007（無ければ空。最初の物の持ち主のプラグインの warning）。params（ブックかブックの外のページの id と名前）を添える

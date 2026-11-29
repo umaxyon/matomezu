@@ -38,6 +38,7 @@ const row = (state: WorkroomRow["state"], admin = false, id = "a"): WorkroomRow 
   activity: "unknown",
   contextUse: NO_CONTEXT_USE,
   refreshable: false,
+  pendingUpdate: "none",
 })
 
 test("一覧の下の 1 行は、空室と準備中だけ文字で出し、参加済みはスロットに任せる", () => {
