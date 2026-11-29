@@ -195,8 +195,8 @@ func (h *Hub) SetBuild(b Build) {
 	h.build = &b
 }
 
-// NewHub は置き場所から世界を読む
-func NewHub(store storage.Storage, eng *engine.Engine) (*Hub, error) {
+// NewHub は置き場所から世界を読む。added は、立つときから足す追加プラグイン（書庫を整え、確かめる前に組む。組めない物は足さずに、理由をログに書く）
+func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) (*Hub, error) {
 	settings, err := store.Settings(user)
 	if err != nil {
 		return nil, err
@@ -246,6 +246,7 @@ func NewHub(store storage.Storage, eng *engine.Engine) (*Hub, error) {
 	if err := h.loadRecords(); err != nil {
 		return nil, err
 	}
+	h.startPlugins(added)
 	if err := h.loadRoles(); err != nil {
 		return nil, err
 	}

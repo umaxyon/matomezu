@@ -8,6 +8,7 @@ import { type PerformedIn, performIn, permittedIn, type World } from "../../web/
 import { checkRecords, RECORDS_MAX, REMOVED, withCounters, withRecords } from "../../web/src/core/records"
 import { BUILTIN } from "../../web/src/plugins"
 import { assemble, defineBuiltin, type Plugin } from "../../web/src/store/plugin"
+import { OFF_CATALOG } from "../support"
 
 const CARD = "@ex/rec:card"
 const CENTER = "@ex/rec:center"
@@ -279,6 +280,14 @@ test("残したレコードを確かめ、種類が機能台帳に無い・形�
     "@ex/gone:thing": { t1: { id: "t1" } },
   }).map(w => w.code)
   expect(lines).toEqual(["W025", "W024"])
+})
+
+test("無効のプラグインの種類のレコードは warning にしない。外したプラグインの種類のレコードはする", () => {
+  const lines = checkRecords(OFF_CATALOG, {
+    "@ex/off:thing": { t1: { id: "t1" } },
+    "@ex/gone:thing": { t2: { id: "t2" } },
+  }).map(w => [w.code, w.params.id])
+  expect(lines).toEqual([["W024", "t2"]])
 })
 
 test("参加が確定していない AI（理由は not-joined）とビジター（理由は visitor）は、レコードが対象のアクションを断られる。確定した AI と利用者は行える", () => {
