@@ -1,10 +1,11 @@
 // コントロールセンターのプラグインの見た目: コントロールセンターがカレントスクリーンのときの画面と、コンテンツエリアに出す画面（プロジェクト・書庫・郵便箱）と、退室の確認のダイアログ。
 // 画面は横断検索の左サイドパネルを開くので、それが開けるスロットを opens に書く。フッタフレームのワークルームの詳しい所は、選んだ物の種類ごとのスロットとワークルームの枠の列を開く。郵便箱の画面は選んだ郵便の下のボタンのスロットを開き、書庫の画面（LibraryView）が開く右クリックのメニューは contextMenus に書く
 import type { ReactNode } from "react"
-import type { MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
+import type { CommandId, MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
+import { LIBRARY_AREA_SHOW, MAILBOX_AREA_SHOW, PROJECTS_AREA_SHOW } from "./commands"
 import {
   CONTROL_CENTER_SCREEN,
   type Picked,
@@ -50,7 +51,12 @@ export const PROJECTS_AREA_WIDGET = defineWidget({
   id: PROJECTS_AREA,
   slots: [CONTENT_AREAS],
   opens: [PROJECTS],
-  [CONTENT_AREA_TILE]: { title: kit.message("Projects"), icon: <ProjectIcon />, footer: WORKROOM_FOOTER },
+  [CONTENT_AREA_TILE]: {
+    title: kit.message("Projects"),
+    icon: <ProjectIcon />,
+    footer: WORKROOM_FOOTER,
+    command: PROJECTS_AREA_SHOW.id,
+  },
   view: ProjectsArea,
 })
 
@@ -58,7 +64,7 @@ export const LIBRARY_AREA_WIDGET = defineWidget({
   id: LIBRARY_AREA,
   slots: [CONTENT_AREAS],
   contextMenus: [...LIBRARY_CONTEXT_MENUS],
-  [CONTENT_AREA_TILE]: { title: kit.message("Library"), icon: <LibraryIcon /> },
+  [CONTENT_AREA_TILE]: { title: kit.message("Library"), icon: <LibraryIcon />, command: LIBRARY_AREA_SHOW.id },
   view: LibraryArea,
 })
 
@@ -74,13 +80,19 @@ export const MAILBOX_AREA_WIDGET = defineWidget({
   id: MAILBOX_AREA,
   slots: [CONTENT_AREAS],
   opens: [MAIL_ACTIONS],
-  [CONTENT_AREA_TILE]: { title: kit.message("Mailbox"), icon: <MailIcon />, footer: WORKROOM_FOOTER },
+  [CONTENT_AREA_TILE]: {
+    title: kit.message("Mailbox"),
+    icon: <MailIcon />,
+    footer: WORKROOM_FOOTER,
+    command: MAILBOX_AREA_SHOW.id,
+  },
   view: MailboxArea,
 })
 
 // スロット content-areas に置く物の、利用者パネルのボタンの名前（文言の鍵）と絵と、フッタフレームに出すウィジェット（スロット footer-frames に置いた物の id。書かなければフッタフレームを出さず、コンテンツエリアの全部を使う）。
+// command は、その画面に替えるコマンド（書けば、ボタンの吹き出しにそのコマンドに効いているキーを添える）。
 // 画面いっぱいを使う間（最大化）は、useControlCenterMaximize で名乗る（左の列とフッタフレームが退く）
-export type ContentAreaTile = { title: MessageKey; icon: ReactNode; footer?: WidgetId }
+export type ContentAreaTile = { title: MessageKey; icon: ReactNode; footer?: WidgetId; command?: CommandId }
 
 export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
   widgets: [

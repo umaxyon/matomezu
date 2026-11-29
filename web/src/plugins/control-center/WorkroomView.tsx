@@ -14,7 +14,7 @@ import {
   visitorName,
   type WorkroomRow,
 } from "../base"
-import { CrownIcon, Elapsed, HelpButton, IconButton, Panel, Tip, useWorkroomActions, VisitorIcon } from "../base/ui"
+import { CrownIcon, Elapsed, IconButton, Panel, Tip, useWorkroomActions, VisitorIcon } from "../base/ui"
 import { BIRD_SIZE, Bird } from "./Bird"
 import { type Picked, REFRESH_ASK_DIALOG, VISITOR_LEAVE_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
 import { ClearIcon, LeaveIcon, TrashIcon } from "./icons"
@@ -91,6 +91,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
         <div className={styles.head}>
           <Bird row={row} />
           <span className={styles.name}>{row.room.name}</span>
+          <PendingUpdate pending={row.pendingUpdate} />
           <Tip text={row.admin ? t("Administrator") : t("Make administrator")}>
             <button
               type="button"
@@ -129,7 +130,6 @@ function Occupied({ row }: { row: WorkroomRow }) {
           <dt>{t("Environment:")}</dt>
           <dd>{participant !== NO_OCCUPANT ? participant.env : ""}</dd>
           <AiUiFact aiUi={row.aiUi} />
-          <PendingUpdateFact pending={row.pendingUpdate} />
         </dl>
         <span className={styles.leave}>
           {participant !== NO_OCCUPANT ? (
@@ -203,18 +203,19 @@ function AiUiFact({ aiUi }: { aiUi: string | typeof NO_AI_UI }) {
   )
 }
 
-// PendingUpdateFact は、参加者の会話が起動し直さないと matomezu の更新が入らないときの行（直し方を（？）に。ほかは行ごと出さない）
-function PendingUpdateFact({ pending }: { pending: WorkroomRow["pendingUpdate"] }) {
+// PendingUpdate は、参加者の会話が起動し直さないと matomezu の更新が入らないときに王冠の左に出す上向きの矢印（金色と元の色を行き来する。ほかは出さない）
+function PendingUpdate({ pending }: { pending: WorkroomRow["pendingUpdate"] }) {
   const t = useMessages(kit)
   if (pending === "none") return null
+  const text = t("matomezu update, AI session restart needed")
   return (
-    <>
-      <dt>{t("matomezu update:")}</dt>
-      <dd className={styles.pendingUpdate}>
-        {t("AI session restart needed")}
-        <HelpButton text={t("How to restart the AI session")} label={t("AI session restart needed")} />
-      </dd>
-    </>
+    <Tip text={text}>
+      <span className={styles.pendingUpdate} role="img" aria-label={text.replace("\n", " ")}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+        </svg>
+      </span>
+    </Tip>
   )
 }
 
