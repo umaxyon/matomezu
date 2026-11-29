@@ -336,13 +336,19 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     expect(done.records).toEqual([{ subject: WORKROOM, id: "r2", record: room("r2", { work: roomKey("r2") }) }])
   })
 
-  test("引継ぎ対象チケットも今の作業も無い・そのレコードが消えたなら、理由を添えて断る。利用者には行えない", () => {
-    expect(askOnWork(false)).toMatchObject({
+  test("引継ぎ対象チケットも今の作業も無ければ、ワークルーム自身のワーカーブックに書き、文はワークルームの名前で呼ぶ", () => {
+    const done = askOnWork(false)
+    expect(lineupOf(done)).toEqual(["p1", expect.any(String)])
+    if (!done.ok) throw new Error("refused")
+    expect(done.records ?? []).toEqual([])
+    expect(done.refreshRequest?.text).toContain("The handoff page of your workroom r1 is page")
+  })
+
+  test("引継ぎ対象チケットのレコードが消えたなら、空にせずに続けよと添えて断る。利用者には行えない", () => {
+    expect(ask({ gone: true })).toMatchObject({
       ok: false,
-      detail: expect.stringContaining("neither a handoff target nor a current work"),
+      detail: expect.stringMatching(/is gone.*go on with the rest of what you were asked/),
     })
-    expect(ask({ target: false })).toMatchObject({ ok: false, detail: expect.stringContaining("neither") })
-    expect(ask({ gone: true })).toMatchObject({ ok: false, detail: expect.stringContaining("is gone") })
     const byUser = performIn(
       {
         ...yardWorld(),
