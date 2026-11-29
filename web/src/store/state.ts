@@ -129,7 +129,7 @@ export type WslProxyState =
   | "listen"
   | "stopped"
 
-// ペアリングしたホストの、常駐だけが持つ様子: state はつながりの様子（確かめた時点で）、lastSeen は最後につながった時刻、addr は待ち受けアドレス（番地:ポート）、
+// ペアリングしたホストの、常駐だけが持つ様子: state はつながりの様子（確かめた時点で）、addr は待ち受けアドレス（番地:ポート）、
 // reverseOnly は相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）、
 // name と userName は相手の今のホスト名と利用者名（つながったときに聞いた物）、
 // label はホストエイリアス（常駐が組む。利用者名@ホスト名とホスト id の頭）、userLabel は参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）
@@ -143,7 +143,6 @@ export interface PeerLive {
     activity: "working" | "idle" | "unknown"
     alive: "alive" | "lapsed" | "unknown" // そこにいる AI が生きているか（分からなければ unknown）
   }[]
-  lastSeen?: string
   addr?: string
   reverseOnly?: boolean
   name?: string

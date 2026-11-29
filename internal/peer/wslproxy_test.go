@@ -267,9 +267,9 @@ func TestWSLProxyStates(t *testing.T) {
 	}{
 		{"missing", lines(false, "'matomezu' is not recognized"), []WSLProxyState{WSLProxyUnavailable}},
 		{"old", lines(false), []WSLProxyState{WSLProxyUnavailable}},
-		{"newer Windows", lines(true, `{"v":3,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
-		{"older Windows", lines(true, `{"v":0}`, `{"v":1,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
-		{"ended", lines(false, `{"v":2}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
+		{"newer Windows", lines(true, `{"v":4,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
+		{"older Windows", lines(true, `{"v":0}`, `{"v":2,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
+		{"ended", lines(false, `{"v":3}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -309,7 +309,7 @@ func TestWSLProxySightings(t *testing.T) {
 	sent := make(chan string, 8)
 	changes := make(chan bool, 4)
 	states := make(chan WSLProxyState, 4)
-	out := lines(true, `{"v":2}`)
+	out := lines(true, `{"v":3}`)
 	link, err := StartWSLProxy(WSLProxyOptions{Loopback: true, Launch: scriptedProxy(out, sent),
 		OnChange: func(_ Sighting, gone bool) { changes <- gone },
 		OnState:  func(st WSLProxyState, _ []string) { states <- st }})
@@ -317,7 +317,7 @@ func TestWSLProxySightings(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer link.Close()
-	if l := sentLine(t, sent); l != `{"v":2,"discover":false,"loopback":true}` {
+	if l := sentLine(t, sent); l != `{"v":3,"discover":false,"loopback":true}` {
 		t.Fatalf("start = %s", l)
 	}
 	waitState(t, states, WSLProxyNotListening)
@@ -386,6 +386,34 @@ func TestWSLProxyPortInUse(t *testing.T) {
 	}
 	waitState(t, states, WSLProxyRunning)
 	echoThrough(t, ln, port)
+}
+
+// WSLプロキシは、ポートがほかに使われていれば空いていないと答え、空いていれば空いていると答える。確かめたポートは押さえたままにしない。
+// 終わったら ErrWSLProxyClosed
+func TestWSLProxyPortFree(t *testing.T) {
+	taken, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	link, states, _ := startInProcess(t, nil)
+	if free, err := link.PortFree(taken.Addr().(*net.TCPAddr).Port); err != nil || free {
+		t.Fatalf("a taken port: free %v, %v", free, err)
+	}
+	port := freePort(t)
+	if free, err := link.PortFree(port); err != nil || !free {
+		t.Fatalf("a free port: free %v, %v", free, err)
+	}
+	ln, err := link.Listen(port, Advert{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, states, WSLProxyRunning)
+	echoThrough(t, ln, port)
+	link.Close()
+	if _, err := link.PortFree(port); !errors.Is(err, ErrWSLProxyClosed) {
+		t.Fatalf("after the end = %v", err)
+	}
 }
 
 // fakeRules は、WSLプロキシが読み書きする規則の代わり。Allow は hold が閉じるまで返らない（UAC の答えを待つ代わり）

@@ -118,7 +118,6 @@ export const HostPeersSchema = z.object({
           }),
         )
         .optional(),
-      lastSeen: z.string().optional(),
       addr: z.string().optional(),
       reverseOnly: z.boolean().optional(),
       name: z.string().optional(),

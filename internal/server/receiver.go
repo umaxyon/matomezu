@@ -230,6 +230,10 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 		h.mu.Unlock()
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}, nil
 	}
+	// 返事できたので、その 1 通の承認待ちは知らせずに消す（ペアリングしたホストが行ったレシーバーが送った 1 通。pending_message.go）
+	h.mu.Lock()
+	h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.Receiver == req.Participant })
+	h.mu.Unlock()
 	return MessageSent{OK: true, Result: done.Result}, nil
 }
 
