@@ -40,7 +40,7 @@ func TestRefreshRequestIsKeptOnlyForARefreshableAI(t *testing.T) {
 		t.Fatalf("ticket-start = %s", got)
 	}
 	refresh := `{"action":"@matomezu/base:refresh-request","args":{"type":"@matomezu/markdown:markdown","title":"handoff"}}`
-	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.Contains(got, "has not told matomezu") {
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.Contains(got, "has not told matomezu") || !strings.Contains(got, "go on with the rest") {
 		t.Fatalf("refresh-request before the announcement = %s", got)
 	}
 	if got, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil); got == "" {
