@@ -23,7 +23,7 @@ import type { TokenDef } from "../core/def/theme"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
 import type { LanguagePackDef, MessageSetDef } from "../core/i18n/messages"
 import { normalizeKey } from "../core/keys"
-import { isOwnedBy, splitId } from "../core/names"
+import { isOwnedBy, PLUGIN_ID_MAX, splitId } from "../core/names"
 import { type AutoSkin, autoSkin } from "../core/skin"
 import { writtenValues } from "../core/theme"
 import { type Warning, warning } from "../core/warnings"
@@ -214,6 +214,7 @@ export function assemble(
   auto: Partial<Record<Scheme, string>> = {},
 ): Assembled {
   for (const p of plugins) {
+    if (p.id.length > PLUGIN_ID_MAX) fail("E323", { plugin: p.id, max: PLUGIN_ID_MAX })
     if (p.checks !== undefined && !isBuiltin(p)) fail("E308", { plugin: p.id })
     if (p.normalizeSteps !== undefined && !isBuiltin(p)) fail("E310", { plugin: p.id })
     if (p.controlCenters !== undefined && !isBuiltin(p)) fail("E311", { plugin: p.id })

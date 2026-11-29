@@ -122,6 +122,8 @@ export const HostPeersSchema = z.object({
       reverseOnly: z.boolean().optional(),
       name: z.string().optional(),
       userName: z.string().optional(),
+      acceptsPluginMessages: z.boolean().optional(),
+      enabledPlugins: z.array(z.string()).optional(),
     }),
   ),
   found: z.array(
