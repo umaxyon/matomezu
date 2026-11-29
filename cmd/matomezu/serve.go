@@ -21,6 +21,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/server"
 	"github.com/umaxyon/matomezu/internal/storage"
 	"github.com/umaxyon/matomezu/web"
@@ -103,7 +104,18 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	hub, err := server.NewHub(store, eng)
+	// 追加プラグインは、書庫を開く前に変換して渡す（立つときの確かめから、追加プラグインの物を機能台帳に入れて行う）。
+	// 変換できないか台帳アセンブルで食い違う追加プラグインは外して立て、理由をログに残す（ほかのブックまで開けなくしない）
+	var added []*plugin.Bundle
+	for _, dir := range c.Plugin {
+		b, err := plugin.Build(dir, eng.Modules())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
+			continue
+		}
+		added = append(added, b)
+	}
+	hub, err := server.NewHub(store, eng, added...)
 	if err != nil {
 		return err
 	}
@@ -137,12 +149,6 @@ func (c *serveCmd) Run() error {
 			}
 		}
 	}()
-	// 変換できないか台帳アセンブルで食い違う追加プラグインは外して立て、理由をログに残す（ほかのブックまで開けなくしない）
-	for _, dir := range c.Plugin {
-		if _, err := hub.LinkPlugin(dir); err != nil {
-			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
-		}
-	}
 	if err := setHost(hub, h); err != nil {
 		return err
 	}
