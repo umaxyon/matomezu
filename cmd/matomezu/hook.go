@@ -101,6 +101,15 @@ type hookInput struct {
 	Thread func(host, session string) string `json:"-"`
 	// Refreshable は、AI のプログラムが会話を空にできる（プラグインの部品がリフレッシュリクエストを受けて空にする。話しかけに添えて名乗る）
 	Refreshable bool `json:"-"`
+	// Update は、会話が読み込んだ AI ごとの部品が、今入っている物より古いかの知らせ（話しかけに添える。分からない・古くないなら By が空）
+	Update updateReport `json:"-"`
+}
+
+// updateReport は、会話が読み込んだ AI ごとの部品（プラグイン）が、今入っている物より古いかの知らせ。
+// By は直し方（reload: 会話の部品が自分で読み直す、restart: 起動し直さないと入らない。古くない・分からないなら空）、Installed は今入っている物の印（同じ更新を 2 度数えないため）
+type updateReport struct {
+	By        string
+	Installed string
 }
 
 // eventName は、フックの出力に書くイベント名（入力のイベント名。無ければ UserPromptSubmit）
@@ -237,6 +246,10 @@ func askTalked(hook hookInput, api hookAPI) talkReply {
 	if hook.Refreshable {
 		first["refreshable"] = true
 	}
+	if hook.Update.By != "" {
+		first["pendingUpdate"] = hook.Update.By
+		first["installed"] = hook.Update.Installed
+	}
 	body, _ := json.Marshal(first)
 	out, err := api(body)
 	if err != nil || json.Unmarshal(out, &reply) != nil {
@@ -355,6 +368,22 @@ func workTitle(hook hookInput, api hookAPI) {
 		return
 	}
 	hook.Rename(hook.Cwd, reply.WorkTitle)
+}
+
+// reloadDue は、セッション session の会話の AI ごとの部品が今自分で読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・届かなければ何も出さない）
+func reloadDue(out io.Writer, session string, api hookAPI) {
+	if api == nil || session == "" {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"sessionId": session})
+	got, err := api(body)
+	var reply struct {
+		Reload bool `json:"reload"`
+	}
+	if err != nil || json.Unmarshal(got, &reply) != nil || !reply.Reload {
+		return
+	}
+	fmt.Fprintln(out, "reload")
 }
 
 // refreshDue は、セッション session の AI が受けたリフレッシュリクエストの、空にしたあとに打つ文を常駐に訊いて 1 行出す（無い・届かなければ何も出さない）

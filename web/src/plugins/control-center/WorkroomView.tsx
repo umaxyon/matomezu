@@ -1,4 +1,5 @@
-// 右の下のワークルームの枠: 選んでいる参加者の鳥・名前・管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）・情報（最終アクセス・ブランチ（あれば）・model・os・インターフェース（あれば））・カレントチケット・チケット履歴。
+// 右の下のワークルームの枠: 選んでいる参加者の鳥・名前・管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）・情報（最終アクセス・ブランチ（あれば）・model・os・インターフェース（あれば）・
+// matomezu の更新（起動し直さないと会話に入らないときだけ。（？）に直し方））・カレントチケット・チケット履歴。
 // 情報の列の右下に、引継ぎページを書いて会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columnsに置かれたウィジェットの列（カレントチケット・チケット履歴など）が並ぶ。
 // ワークルームとビジターのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く。ビジターを選んでいれば、ビジターの印・呼び名・（ビジター（読むだけ））・情報と、右下に外すアイコン（確かめのダイアログを開く）
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../plugin-api/ui"
@@ -13,7 +14,7 @@ import {
   visitorName,
   type WorkroomRow,
 } from "../base"
-import { CrownIcon, Elapsed, IconButton, Panel, Tip, useWorkroomActions, VisitorIcon } from "../base/ui"
+import { CrownIcon, Elapsed, HelpButton, IconButton, Panel, Tip, useWorkroomActions, VisitorIcon } from "../base/ui"
 import { BIRD_SIZE, Bird } from "./Bird"
 import { type Picked, REFRESH_ASK_DIALOG, VISITOR_LEAVE_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
 import { ClearIcon, LeaveIcon, TrashIcon } from "./icons"
@@ -128,6 +129,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
           <dt>{t("Environment:")}</dt>
           <dd>{participant !== NO_OCCUPANT ? participant.env : ""}</dd>
           <AiUiFact aiUi={row.aiUi} />
+          <PendingUpdateFact pending={row.pendingUpdate} />
         </dl>
         <span className={styles.leave}>
           {participant !== NO_OCCUPANT ? (
@@ -197,6 +199,21 @@ function AiUiFact({ aiUi }: { aiUi: string | typeof NO_AI_UI }) {
     <>
       <dt>{t("Interface:")}</dt>
       <dd>{aiUiText(aiUi, tt)}</dd>
+    </>
+  )
+}
+
+// PendingUpdateFact は、参加者の会話が起動し直さないと matomezu の更新が入らないときの行（直し方を（？）に。ほかは行ごと出さない）
+function PendingUpdateFact({ pending }: { pending: WorkroomRow["pendingUpdate"] }) {
+  const t = useMessages(kit)
+  if (pending === "none") return null
+  return (
+    <>
+      <dt>{t("matomezu update:")}</dt>
+      <dd className={styles.pendingUpdate}>
+        {t("AI session restart needed")}
+        <HelpButton text={t("How to restart the AI session")} label={t("AI session restart needed")} />
+      </dd>
     </>
   )
 }

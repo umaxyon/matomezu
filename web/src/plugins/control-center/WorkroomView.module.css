@@ -103,3 +103,12 @@
   min-width: 0;
   overflow-wrap: anywhere; /* ブランチの名前は長さを決められないので折り返す */
 }
+/* matomezu の更新が会話に入っていない（起動し直しが要る）行 */
+.facts .pendingUpdate {
+  color: var(--skin-warn);
+}
+/* 折り返しても（？）が文字の後ろに付く */
+.facts .pendingUpdate > button {
+  margin-left: 4px;
+  vertical-align: middle;
+}
