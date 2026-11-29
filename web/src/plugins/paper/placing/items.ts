@@ -171,9 +171,10 @@ export function nearestReparent(
   return stepToward(at, target, p => reparentedAt(catalog, page, item, parent, p) !== CANNOT_PLACE)
 }
 
-// 入れる先の上でドラッグを離したとき、ほかの形を押さずに入れられる at（紙の上）: 離した所 at から、同じ高さのまま、
-// 入れる先の子の領域の左端（ページなら紙の左端）へ 1px ずつ寄せて、最初にほかの形を動かさずに入れられる所。無ければ null（押して入れる）
-export function calmReparent(
+// 入れる先の上でドラッグを離したとき、入れる at（紙の上）: 離した所 at から、同じ高さのまま、入れる先の子の領域の左端（ページなら紙の左端）へ
+// 1px ずつ（stepToward と同じ歩み）寄せた所のうち、ほかの形を押さずに入れられる最初の所。無ければ、押す形がいちばん少ない所の、いちばん左
+// （左が足りなくても左へ詰め、右の形を押す量を減らす）。どこにも入れられなければ null
+export function leastPushReparent(
   catalog: CoreCatalog,
   page: ItemPage,
   item: string,
@@ -183,16 +184,23 @@ export function calmReparent(
   const found = findShape(page, item)
   const into = parent !== PAGE_ITSELF ? findShape(page, parent) : NO_ITEM
   if (found === NO_ITEM || (parent !== PAGE_ITSELF && into === NO_ITEM)) return null
-  const left = into !== NO_ITEM ? into.at.x + childOrigin(catalog, into.shape).x : 0
+  const left = Math.min(into !== NO_ITEM ? into.at.x + childOrigin(catalog, into.shape).x : 0, at.x)
   const free = subtreeOf(page, item)
   const grows = new Set([
     ...ancestorsOf(page, item),
     ...(into !== NO_ITEM ? [into.shape.id, ...ancestorsOf(page, into.shape.id)] : []),
   ])
-  return stepToward(at, { x: Math.min(left, at.x), y: at.y }, p => {
+  let best: { at: Point; pushed: number } | null = null
+  const steps = Math.min(400, Math.ceil(at.x - left))
+  for (let i = 0; i <= steps; i++) {
+    const p = { x: Math.round(steps === 0 ? at.x : at.x + (left - at.x) * (i / steps)), y: Math.round(at.y) }
     const next = reparentedAt(catalog, page, item, parent, p)
-    return next !== CANNOT_PLACE && movedShapes(catalog, page, next, free, grows).length === 0
-  })
+    if (next === CANNOT_PLACE) continue
+    const pushed = movedShapes(catalog, page, next, free, grows).length
+    if (pushed === 0) return p
+    if (!best || pushed <= best.pushed) best = { at: p, pushed }
+  }
+  return best?.at ?? null
 }
 
 // 点 from から to へ向けて 1px ずつ（大きい方の軸で数えた歩数。400 まで）寄せて、最初に fits を通す点（from から試す）
