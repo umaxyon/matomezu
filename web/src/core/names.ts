@@ -4,6 +4,9 @@ import { fail } from "./errors"
 
 export const NAME = /^[a-z][a-z0-9-]*$/
 
+// プラグインの id の長さの上限（npm のパッケージ名と同じ。ペアリングしたホストに伝える並びも、これを超える id を落とす）
+export const PLUGIN_ID_MAX = 214
+
 // プラグイン P の名前 N の本当の id
 export type Owned<P extends string, N extends string> = `${P}:${N}`
 
