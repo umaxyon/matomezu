@@ -633,6 +633,9 @@ func TestPerformTellsEveryScreen(t *testing.T) {
 		t.Fatalf("a hello = %s", got)
 	}
 	next(t, b)
+	for _, c := range []string{"c1", "c2"} {
+		send(t, "POST", s.URL+"/api/hold", `{"client":"`+c+`","entries":["b1"]}`, nil)
+	}
 	code, body := postPerform(t, s.URL, `{"action":"@matomezu/paper:item-place","args":{"item":"@matomezu/box:shape-nest-box","at":{"x":1,"y":2}},"on":{"page":"p1"},"lang":"ja","ids":["k1"],"client":"c1","seq":7}`)
 	if code != 200 || body != `{"ok":true,"result":{"item":"k1","at":{"x":1,"y":2}}}` {
 		t.Fatalf("perform = %d %s", code, body)
@@ -731,6 +734,8 @@ func TestPerformOnAPage(t *testing.T) {
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
 	a := listen(t, s.URL)
 	next(t, a)
+	// 窓は b1 の中身を持つと名乗る（名乗った物のページだけを中身ごと知らせる）
+	send(t, "POST", s.URL+"/api/hold", `{"client":"c1","entries":["b1"]}`, nil)
 	perform := func(action, args, on string) string {
 		_, got := postPerform(t, s.URL, `{"action":"@matomezu/base:`+action+`","args":`+args+`,"on":`+on+`,"lang":"ja","now":"2026-10-29T00:00:00.000Z"}`)
 		return got

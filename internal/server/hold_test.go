@@ -49,7 +49,7 @@ func placeOnBoth(t *testing.T, hub *Hub) {
 	}
 }
 
-// 中身を持つ物を名乗った窓には、その中のページだけを中身ごと、ほかのページはページメタだけ（unheld）で知らせる。名乗っていない窓には全部を中身ごと
+// 中身を持つ物を名乗った窓には、その中のページだけを中身ごと、ほかのページはページメタだけ（unheld）で知らせる。何も名乗っていない窓には全部をページメタだけ
 func TestChangedSendsPageMetaToAWindowThatDoesNotHoldThePage(t *testing.T) {
 	t.Parallel()
 	hub, _, c := bulkHub(t, heldOther)
@@ -68,9 +68,9 @@ func TestChangedSendsPageMetaToAWindowThatDoesNotHoldThePage(t *testing.T) {
 	if _, items := got["q1"]["items"]; items || string(got["q1"]["unheld"]) != "true" || string(got["q1"]["title"]) != `"Q"` {
 		t.Fatalf("q1 = %v; want the page meta", got["q1"])
 	}
-	all := changedPages(t, other)
-	if _, held := all["q1"]["items"]; !held {
-		t.Fatalf("q1 to a window that named nothing = %v", all["q1"])
+	none := changedPages(t, other)
+	if string(none["p1"]["unheld"]) != "true" || string(none["q1"]["unheld"]) != "true" {
+		t.Fatalf("pages to a window that named nothing = %v", none)
 	}
 }
 

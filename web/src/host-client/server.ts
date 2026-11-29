@@ -182,8 +182,7 @@ function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
   }
 }
 
-// hold は、窓が中身を持つ物を常駐に名乗るか（名乗らなければ、常駐は全部のページを中身ごと知らせる）
-export function serverClient(net: Net = browserNet, { hold = false }: { hold?: boolean } = {}): HostClient {
+export function serverClient(net: Net = browserNet): HostClient {
   // 確かめた世界のページとフォルダ（id → 置き場所から読んだままの中身と版）
   type Rows = Map<string, { row: unknown; version: number }>
   // 届いた行 row（版 version）で、持っている行 have を置き換えるか: 版が新しいか、同じ版で、持っているのがページメタだけの行で、届いたのが中身を持つ行
@@ -294,7 +293,7 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
     try {
       // 名乗る窓は窓の id を添え、中身を持たないページをページメタだけで受ける（まだ名乗っていなければ、何も中身を持たない窓として）
       const res = await net
-        .fetch(hold && client ? `api/data?client=${encodeURIComponent(client)}` : "api/data")
+        .fetch(client ? `api/data?client=${encodeURIComponent(client)}` : "api/data")
         .catch(() => null)
       if (!res || res.status === 404) throw new NoServer()
       if (!res.ok) fail("E401", { status: `${res.status}` })
@@ -802,7 +801,7 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
       let stuckAs = ""
       let holding = false
       const tellHeld = () => {
-        if (!hold || holding || !client || stuckAs === client) return
+        if (holding || !client || stuckAs === client) return
         const entries = next.heldEntries()
         const now = JSON.stringify(entries)
         if (heldAs?.client === client && heldAs.entries === now) return
