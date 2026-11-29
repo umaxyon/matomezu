@@ -497,9 +497,9 @@ type WSLProxyLink struct {
 	mu       sync.Mutex
 	found    map[string]Sighting
 	state    WSLProxyState
-	addrs    []string     // Windows の待ち受けアドレスの番地（running のときだけ）
-	ln       *wslListener // 待ち始める頼みを送ってからの専用の受け口（待っていなければ nil）
-	listenID int          // 最後に送った、待ち始める頼み・やめる頼みの番号（古い答えを捨てる）
+	addrs    []string                  // Windows の待ち受けアドレスの番地（running のときだけ）
+	ln       *wslListener              // 待ち始める頼みを送ってからの専用の受け口（待っていなければ nil）
+	listenID int                       // 最後に送った、待ち始める頼み・やめる頼みの番号（古い答えを捨てる）
 	asks     map[int]chan wslFromProxy // 答えを待っている頼み（規則の読み書き・空いているかの確かめ）
 	askID    int
 	closed   bool
