@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -69,9 +70,8 @@ func (h *Hub) holds(c *client, page string) bool {
 	return false
 }
 
-// pagesFor は、窓 c に知らせるページの行 notices（rowNotice の形）: 中身を持たないページは、ページメタだけ（{"id", "page": ページメタだけの行, "version"}。消したページはそのまま）。
-// metas は、ページの id ごとの、ページメタだけの行（窓の間で分け合い、無ければ作って足す）。h.mu を持って呼ぶ
-func (h *Hub) pagesFor(c *client, notices []map[string]any, metas map[string]json.RawMessage) []map[string]any {
+// pagesFor は、窓 c に知らせるページの行 notices（rowNotice の形）: 中身を持たないページは、ページメタだけ（{"id", "page": ページメタだけの行, "version"}。消したページはそのまま）。h.mu を持って呼ぶ
+func (h *Hub) pagesFor(c *client, notices []map[string]any) []map[string]any {
 	if c.holding == nil {
 		return notices
 	}
@@ -83,24 +83,34 @@ func (h *Hub) pagesFor(c *client, notices []map[string]any, metas map[string]jso
 			out[i] = n
 			continue
 		}
-		meta, made := metas[id]
-		if !made {
-			var err error
-			if meta, err = h.engine.PageMetaRow(body); err != nil {
-				fmt.Fprintln(os.Stderr, stamp(), "the page meta of", id, "cannot be made:", err)
-				meta = body
-			}
-			metas[id] = meta
-		}
-		out[i] = map[string]any{"id": id, "page": meta, "version": n["version"]}
+		out[i] = map[string]any{"id": id, "page": h.pageMeta(id, body), "version": n["version"]}
 	}
 	return out
+}
+
+// pageMeta は、ページ id の本文 body の、ページメタだけの行。表の行が同じ本文なら、行に覚えた物を使い、無ければ作って行に覚える
+// （作れなければ本文のまま。h.mu を持って呼ぶ）
+func (h *Hub) pageMeta(id string, body json.RawMessage) json.RawMessage {
+	r, ok := h.pages[id]
+	same := ok && bytes.Equal(r.body, body)
+	if same && r.meta != nil {
+		return r.meta
+	}
+	meta, err := h.engine.PageMetaRow(body)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, stamp(), "the page meta of", id, "cannot be made:", err)
+		return body
+	}
+	if same {
+		r.meta = meta
+		h.pages[id] = r
+	}
+	return meta
 }
 
 // broadcastChanged は、changed の知らせ event を、窓ごとに、中身を持たないページをページメタだけにして送る（h.mu を持って呼ぶ）
 func (h *Hub) broadcastChanged(event map[string]any) {
 	pages, _ := event["pages"].([]map[string]any)
-	metas := map[string]json.RawMessage{}
 	for _, c := range h.clients {
 		if c.holding == nil {
 			h.send(c, "changed", event)
@@ -110,7 +120,7 @@ func (h *Hub) broadcastChanged(event map[string]any) {
 		for k, v := range event {
 			own[k] = v
 		}
-		own["pages"] = h.pagesFor(c, pages, metas)
+		own["pages"] = h.pagesFor(c, pages)
 		h.send(c, "changed", own)
 	}
 }

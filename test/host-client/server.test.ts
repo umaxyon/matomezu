@@ -71,6 +71,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     assetPages: () => ({ status: 200, pages: [] }),
     data,
   }
+  const dataUrls: string[] = [] // 読んだ api/data の URL
   let timers: { run: () => void; ms: number }[] = []
   const made = new Map<number, number>() // 待ちの長さ → 作った数
   let clock = 0 // 壁時計（待ちとは別に、pass で進める。スリープの間に待ちが進まないのを真似る）
@@ -110,7 +111,10 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
           url === "api/hold"
         )
           sent.push({ url, ...JSON.parse(String(init?.body)) })
-        if (url === "api/data") reads++
+        if (url.startsWith("api/data")) {
+          reads++
+          dataUrls.push(url)
+        }
         if (url === "api/hold") {
           const held = answer.hold(JSON.parse(String(init?.body)).entries)
           if (held === null) throw new TypeError("Failed to fetch")
@@ -130,7 +134,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
           if (status === null) throw new TypeError("Failed to fetch")
           return new Response("{}", { status })
         }
-        const status = url === "api/data" ? answer.read() : url === "api/log" ? answer.log() : 200
+        const status = url.startsWith("api/data") ? answer.read() : url === "api/log" ? answer.log() : 200
         return new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
       },
       events,
@@ -191,6 +195,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     tick,
     fail: () => onError(),
     reads: () => reads,
+    dataUrls: () => dataUrls,
     opened: () => opened,
     closed: () => closed,
     waiting: (ms: number) => timers.filter(t => t.ms === ms).length,
@@ -538,6 +543,25 @@ test("名乗りの答えより先に、常駐が中身ごと知らせたペー�
   emit("hello", { client: "c2" })
   await flush()
   expect(heldOf(store, "q1")).toBe(true)
+})
+
+test("名乗る窓は窓の id を添えて読む。つなぎ直して、名乗りの答えが読み直しより先に来ても、開いている物は中身のまま", async () => {
+  const s = await holdingWindow()
+  expect(s.dataUrls()).toEqual(["api/data?client=c1"])
+  // 常駐は、名乗った b1 のページを中身ごと、ほかをページメタだけで返す
+  s.answer.data = {
+    ...holdRows,
+    pages: holdRows.pages.map(p => (p.id === "q1" ? { ...p, page: pageMetaRowOf(p.page as AnyPage) } : p)),
+    settings: null,
+  }
+  s.fail()
+  s.emit("hello", { client: "c2" })
+  await flush()
+  expect(s.dataUrls().at(-1)).toBe("api/data?client=c2")
+  expect(s.holds().at(-1)).toEqual(["c2", ["b1"]])
+  expect(heldOf(s.store, "p1")).toBe(true)
+  expect(itemsOf(s.store)).toEqual(["x"])
+  expect(heldOf(s.store, "q1")).toBe(false)
 })
 
 test("中身を持たないブックも開け、開くと常駐に名乗り、答えで中身を持つ", async () => {

@@ -346,9 +346,10 @@ test("書庫の大きさ: ブックを増やしながら、小さなブックを
       expect(put.ok()).toBe(true)
     }
     const page = await newPage()
+    // 窓が開くときに受けた /api/data（名乗る窓は窓の id を添え、中身を持たないページをページメタだけで受ける）
+    const read = page.waitForResponse(r => new URL(r.url()).pathname === "/api/data")
     const openMs = await open(page, one(target), 10 + 9)
-    // /api/data は画面 cookie を要るので、開いた窓の口で読む
-    const data = await page.request.get("/api/data")
+    const data = await read
     expect(data.ok()).toBe(true)
     const dataBytes = (await data.body()).length
     const cdp = await page.context().newCDPSession(page)
