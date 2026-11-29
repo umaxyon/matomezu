@@ -1,5 +1,6 @@
 // スクラップの中を描く部品: スクラップ（scrap.ts。指すページの id・見る範囲・倍率）を、置いたときの大きさ（scrapSize）の枠に描く。ページを、そのページのブックの見た目で、見るだけに描く
 // （ステージの外で、見るだけに描くページ。ui/scope.tsx）。指す先のページが無ければ No Data、スクラップをたどって同じページに戻ったら輪の印を描く（どちらも灰色の枠）。
+// 指す先のページを開いていなければ、描いている間はその中身を持ち（holdContents）、届くまでは何も書かない灰色の枠を描く。
 // 範囲は可変ページの中身の位置で持つ（中身を右・下へずらしたら、ずらした分だけ先を描く）
 import {
   type ComponentType,
@@ -7,6 +8,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -14,12 +16,13 @@ import {
 import { useShallow } from "zustand/react/shallow"
 import { pageType } from "../../../core/core-catalog"
 import type { Size } from "../../../core/geom"
-import { openablePage } from "../../../core/library"
+import { openablePage, openablePageMeta } from "../../../core/library"
 import type { ItemPage } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import { useMessages } from "../../../ui/i18n"
 import { PageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import { useActions } from "../../../ui/view-hooks"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { kit } from "../kit"
 import { paperSize } from "../place/grow"
@@ -37,7 +40,7 @@ export interface ScrapViewProps {
   zoom?: number // 枠を描く所の倍率（ステージの倍率など。中の物が画面の上で一定に描く線などに使う。無ければ 1）
 }
 
-export type ScrapState = "shown" | "none" | "loop"
+export type ScrapState = "shown" | "none" | "loop" | "waiting"
 
 export function ScrapView({ scrap, zoom = 1 }: ScrapViewProps) {
   const { page: pageId, area, scale } = scrap
@@ -52,7 +55,12 @@ export function ScrapView({ scrap, zoom = 1 }: ScrapViewProps) {
     }),
   )
   const { outermost, page } = found
-  const state: ScrapState = !outermost || !page ? "none" : traced.includes(pageId) ? "loop" : "shown"
+  // 指す先のページを入れているステージエントリ（ページメタから引く。中身を持っていなくても分かる）
+  const entry = useMatomezuState(s => openablePageMeta(s, pageId)?.outermost.id ?? null)
+  const { holdContents } = useActions()
+  useEffect(() => (entry ? holdContents([entry]) : undefined), [entry, holdContents])
+  const state: ScrapState =
+    !outermost || !page ? (entry ? "waiting" : "none") : traced.includes(pageId) ? "loop" : "shown"
   const placed = scrapSize(scrap)
   const frame = { width: placed.w, height: placed.h }
   const space = outermost && page ? scrapSpaceOf(catalog, page) : undefined
@@ -61,8 +69,8 @@ export function ScrapView({ scrap, zoom = 1 }: ScrapViewProps) {
   const inner = useMemo(() => [...traced, pageId], [traced, pageId])
   if (state !== "shown" || !outermost || !page || !size || !paper)
     return (
-      <div className={`${styles.frame} ${styles.empty}`} data-scrap={state === "loop" ? "loop" : "none"} style={frame}>
-        {state === "loop" ? <LoopMark /> : t("No Data")}
+      <div className={`${styles.frame} ${styles.empty}`} data-scrap={state === "shown" ? "none" : state} style={frame}>
+        {state === "loop" ? <LoopMark /> : state === "waiting" ? null : t("No Data")}
       </div>
     )
   const at = areaOnPage(area, space?.shift ?? { x: 0, y: 0 })
