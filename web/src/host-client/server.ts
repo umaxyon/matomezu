@@ -292,7 +292,10 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
     const during: During = { ids: new Set(), replays: [] }
     reading.add(during)
     try {
-      const res = await net.fetch("api/data").catch(() => null)
+      // 名乗る窓は窓の id を添え、中身を持たないページをページメタだけで受ける（まだ名乗っていなければ、何も中身を持たない窓として）
+      const res = await net
+        .fetch(hold && client ? `api/data?client=${encodeURIComponent(client)}` : "api/data")
+        .catch(() => null)
       if (!res || res.status === 404) throw new NoServer()
       if (!res.ok) fail("E401", { status: `${res.status}` })
       take(DataSchema.parse(await res.json()), during)

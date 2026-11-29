@@ -92,3 +92,54 @@ func TestHoldAgainChangesWhatIsSentWhole(t *testing.T) {
 		t.Fatal("hold by an unknown window was taken")
 	}
 }
+
+// screenPages は ScreenRows(client) のページ（id → 行）
+func screenPages(t *testing.T, hub *Hub, client string) map[string]map[string]json.RawMessage {
+	t.Helper()
+	pages, _, _ := hub.ScreenRows(client)
+	got := map[string]map[string]json.RawMessage{}
+	for _, p := range pages {
+		var row map[string]json.RawMessage
+		if err := json.Unmarshal(p.Body, &row); err != nil {
+			t.Fatal(err)
+		}
+		got[p.ID] = row
+	}
+	return got
+}
+
+// 窓の id を添えて読むと、名乗った物のページは中身ごと、ほかはページメタだけ。名乗る前に読んだ窓は何も中身を持たない窓になり、知らせもページメタだけになる。
+// 名乗りが先に届いても、読むのは名乗りを上書きしない
+func TestScreenRowsForAWindowSendsPageMetaOutsideWhatItHolds(t *testing.T) {
+	t.Parallel()
+	hub, _, c := bulkHub(t, heldOther)
+	first := screenPages(t, hub, c.id)
+	if string(first["p1"]["unheld"]) != "true" || string(first["q1"]["unheld"]) != "true" {
+		t.Fatalf("before holding = %v", first)
+	}
+	placeOnBoth(t, hub)
+	if got := changedPages(t, c); string(got["p1"]["unheld"]) != "true" {
+		t.Fatalf("a window that read with its id got p1 = %v", got["p1"])
+	}
+	hub.Hold(c.id, []string{"b1"})
+	got := screenPages(t, hub, c.id)
+	if _, held := got["p1"]["items"]; !held || got["p1"]["unheld"] != nil {
+		t.Fatalf("p1 = %v; want the whole page", got["p1"])
+	}
+	if _, items := got["q1"]["items"]; items || string(got["q1"]["unheld"]) != "true" {
+		t.Fatalf("q1 = %v; want the page meta", got["q1"])
+	}
+}
+
+// 窓の id が無いか知らない窓なら、全部のページを中身ごと読む
+func TestScreenRowsWithoutAKnownWindowSendsEveryPageWhole(t *testing.T) {
+	t.Parallel()
+	hub, _, _ := bulkHub(t, heldOther)
+	for _, client := range []string{"", "nobody"} {
+		for id, row := range screenPages(t, hub, client) {
+			if row["unheld"] != nil {
+				t.Fatalf("client %q: %s = %v", client, id, row)
+			}
+		}
+	}
+}
