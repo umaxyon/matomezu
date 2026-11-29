@@ -107,8 +107,8 @@ type PeerLive struct {
 	UserName    string    `json:"userName,omitempty"`
 	Workrooms   []RoomRow `json:"workrooms,omitempty"` // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
 	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id（つながっていて、写しのあるときだけ。無ければ分からない）
-	AcceptsPluginMessages *bool    `json:"acceptsPluginMessages,omitempty"`
-	EnabledPlugins        []string `json:"enabledPlugins,omitempty"`
+	AcceptsPluginMessages *bool     `json:"acceptsPluginMessages,omitempty"`
+	EnabledPlugins        *[]string `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか
 }
 
 // newPeerLive は、まだつながっていない、ペアリングしたホスト id の様子
@@ -435,8 +435,8 @@ func (h *Hub) HostPeers() HostPeers {
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)
 			if p := ps.pluginsOfLocked(id); p != nil {
-				accepts := p.accepts
-				l.AcceptsPluginMessages, l.EnabledPlugins = &accepts, slices.Clone(p.enabled)
+				accepts, enabled := p.accepts, slices.Clone(p.enabled)
+				l.AcceptsPluginMessages, l.EnabledPlugins = &accepts, &enabled
 			}
 		}
 		out.Paired = append(out.Paired, l)

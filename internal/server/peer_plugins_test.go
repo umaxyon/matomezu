@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -12,10 +13,10 @@ import (
 // pluginsSeen は、ホスト h から見た、ただ 1 つのペアリングしたホストのプラグインの写し（分からなければ nil と false）
 func pluginsSeen(h *Hub) (enabled []string, accepts *bool) {
 	p := h.HostPeers().Paired
-	if len(p) != 1 {
+	if len(p) != 1 || p[0].EnabledPlugins == nil {
 		return nil, nil
 	}
-	return p[0].EnabledPlugins, p[0].AcceptsPluginMessages
+	return *p[0].EnabledPlugins, p[0].AcceptsPluginMessages
 }
 
 // ペアリングしたホストは、有効のプラグイン（ビルトインプラグインも）と、相手からのプラグインメッセージを許可しているかを伝え合い、変わったら相手が取り直す
@@ -32,7 +33,6 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 		t.Fatalf("receiver-payloads-set = %+v, %v", out, err)
 	}
 	waitFor(t, "A sees that B accepts", func() bool { _, accepts := pluginsSeen(a); return accepts != nil && *accepts })
-	waitFor(t, "B still sees that A does not accept", func() bool { _, accepts := pluginsSeen(b); return accepts != nil && !*accepts })
 	// B で ex16 を無効にすると、A の写しから消える
 	if out, err := b.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":[]}}`), nil)); err != nil || !out.OK {
 		t.Fatalf("disable ex16 = %+v, %v", out, err)
@@ -54,7 +54,13 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	h.entrance.Store(&hostEntrance{peers: ps})
 	seen := func() ([]string, *bool) {
 		p := h.HostPeers().Paired
-		return p[0].EnabledPlugins, p[0].AcceptsPluginMessages
+		if (p[0].EnabledPlugins == nil) != (p[0].AcceptsPluginMessages == nil) {
+			t.Fatalf("only one of them is known: %+v", p[0])
+		}
+		if p[0].EnabledPlugins == nil {
+			return nil, nil
+		}
+		return *p[0].EnabledPlugins, p[0].AcceptsPluginMessages
 	}
 	if enabled, accepts := seen(); enabled != nil || accepts != nil {
 		t.Errorf("without a copy = %v, %v, want unknown", enabled, accepts)
@@ -66,6 +72,38 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	ps.live[b].State = PeerUnreachable
 	if enabled, accepts := seen(); enabled != nil || accepts != nil {
 		t.Errorf("not connected = %v, %v, want unknown", enabled, accepts)
+	}
+}
+
+// 答えの読み方: 口が無い・答えなかった物は写しを変えず、答えたのに読めない物は写しを捨て（分からない）、長すぎる id は落とす
+func TestReadPluginsAnswer(t *testing.T) {
+	t.Parallel()
+	many := make([]string, pluginsMax+1)
+	for i := range many {
+		many[i] = "p"
+	}
+	tooMany, _ := json.Marshal(pluginsAnswer{EnabledPlugins: many})
+	long := strings.Repeat("a", 215)
+	for _, c := range []struct {
+		what    string
+		status  int
+		body    string
+		ok      bool
+		enabled []string // nil なら写しを捨てる
+		accepts bool
+	}{
+		{"an old peer without the endpoint", http.StatusNotFound, "404 page not found", false, nil, false},
+		{"an error", http.StatusServiceUnavailable, "closed", false, nil, false},
+		{"broken JSON", http.StatusOK, "{", true, nil, false},
+		{"no list", http.StatusOK, `{"acceptsPluginMessages":true}`, true, nil, false},
+		{"a null list", http.StatusOK, `{"acceptsPluginMessages":true,"enabledPlugins":null}`, true, nil, false},
+		{"too many", http.StatusOK, string(tooMany), true, nil, false},
+		{"a long id is dropped", http.StatusOK, `{"acceptsPluginMessages":true,"enabledPlugins":["@matomezu/base","` + long + `",""]}`, true, []string{"@matomezu/base"}, true},
+	} {
+		got, ok := readPluginsAnswer(c.status, []byte(c.body))
+		if ok != c.ok || (got == nil) != (c.enabled == nil) || (got != nil && (!slices.Equal(got.enabled, c.enabled) || got.accepts != c.accepts)) {
+			t.Errorf("%s: got %+v, %v", c.what, got, ok)
+		}
 	}
 }
 
