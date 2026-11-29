@@ -192,7 +192,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     have.version < version ||
     (have.version === version && namesPageMetaRow(have.row) && !namesPageMetaRow(row))
   const confirmed: { pages: Rows; folders: Rows } = { pages: new Map(), folders: new Map() }
-  // 中身を持つページの id（常駐が最後に決めた物。null なら名乗っていない: 全部のページを中身ごと持つ）
+  // 中身を持つページの id（常駐が最後に決めた物。null なら、名乗りの答えをまだ受けていない: 届いた行をそのまま持つ。窓の id を添えて読んだ行は、常駐がもうページメタだけにしている）
   let heldPages: Set<string> | null = null
   // 名乗りを送ってから答えまでに、常駐が中身ごと知らせたページ（答えに無くても、ページメタに戻さない。知らせの方が答えより先に届くことがある。送っていなければ null）
   let heldWhileAsking: Set<string> | null = null
@@ -291,7 +291,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     const during: During = { ids: new Set(), replays: [] }
     reading.add(during)
     try {
-      // 名乗る窓は窓の id を添え、中身を持たないページをページメタだけで受ける（まだ名乗っていなければ、何も中身を持たない窓として）
+      // 窓の id があれば添え、中身を持たないページをページメタだけで受ける（まだ名乗っていなければ、何も中身を持たない窓として）。id が無ければ全部を中身ごと
       const res = await net
         .fetch(client ? `api/data?client=${encodeURIComponent(client)}` : "api/data")
         .catch(() => null)
