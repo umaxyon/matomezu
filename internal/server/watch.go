@@ -154,10 +154,14 @@ const wakeQueueMax = 50
 const wakeRetry = 10 * time.Second
 
 // OpenWakesWith は、プロセス id host（その範囲の印 hostSpace、立てたときのセッション id session）の AI の、起こす知らせの通り道を、受け取る側が名乗った流し方 limits でつなぐ。
-// 溜まっていた知らせがあれば合図する
+// その会話に結ばれた参加者で、届く通り道の無い者の送り先エッジを、この通り道に移す（followLine）。溜まっていた知らせがあれば合図する
 func (h *Hub) OpenWakesWith(host, hostSpace, session string, limits WakeLimits) *wakeLine {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	records, err := h.participantsHeld()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "could not read the participants for the wake line:", err)
+	}
 	h.wakeLineSeq++
 	w := &wakeLine{id: h.wakeLineSeq, program: aiProgram{host, hostSpace}, session: session, limits: limits, ready: make(chan struct{}, 1), closed: make(chan struct{})}
 	if host != "" && session != "" {
@@ -166,11 +170,41 @@ func (h *Hub) OpenWakesWith(host, hostSpace, session string, limits WakeLimits) 
 	if h.wakeLines == nil {
 		h.wakeLines = map[*wakeLine]struct{}{}
 	}
+	followed := h.followLineLocked(records, w)
 	h.wakeLines[w] = struct{}{}
 	w.ready <- struct{}{}
 	logWake("line %d opened: host %q, session %q", w.id, host, session)
 	h.noteWakesLocked()
+	if followed {
+		if err := h.putParticipantNotes(); err != nil {
+			fmt.Fprintln(os.Stderr, "could not save the wake targets moved to line", w.id, ":", err)
+		}
+	}
 	return w
+}
+
+// followLineLocked は、これから開く通り道 w の会話（立てたときのセッション id）に結ばれた、参加（要求）中で準備中でない参加者のうち、今届く通り道の無い者の送り先エッジを、
+// w の AI のプログラムとセッション id に移す。Claude Desktop は会話を切り替えたあと CLI ごと立て直し（--resume）、見張りも新しい CLI のプロセス id で開き直すが、
+// 同じ CLI のフックで会話を移した参加者は送り先エッジが古い CLI のまま残る（followHost）ので、次のターンや MCP の呼び出しを待たずに届くようにする。
+// w のプロセス id かセッション id が空なら何もしない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
+func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
+	if w.program.Host == "" || w.session == "" {
+		return false
+	}
+	changed := false
+	for _, s := range records {
+		n := h.participantNotes[s.ID]
+		if !s.sitting() || !n.ready() || n.SessionID != w.session || w.reaches(n) || h.wakeReachKept(s.ID) {
+			continue
+		}
+		n.Host, n.HostSpace = w.program.Host, w.program.Space
+		n.WakeHost, n.WakeHostSpace, n.WakeSession = w.program.Host, w.program.Space, w.session
+		n.SessionPid, n.SessionPidSpace = "", ""
+		h.participantNotes[s.ID] = n
+		logWake("participant %s is reached at host %q, space %q, session %q (line %d)", s.ID, w.program.Host, w.program.Space, w.session, w.id)
+		changed = true
+	}
+	return changed
 }
 
 // CloseWakes は、起こす知らせの通り道を外し、貸していた知らせを戻す
