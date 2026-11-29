@@ -279,6 +279,12 @@ test("追加プラグインはノーマライズステップを持てない（E3
   expect(() => assemble([...BUILTIN, { id: "extra", normalizeSteps: [step] }])).toThrow(/E310|only built-in/)
 })
 
+test("プラグインの id は 214 字まで（E323。ビルトインプラグインも）", () => {
+  expect(() => assemble([...BUILTIN, { id: "a".repeat(214) }])).not.toThrow()
+  expect(() => assemble([...BUILTIN, { id: "a".repeat(215) }])).toThrow(/E323|longer than 214/)
+  expect(() => assemble([...BUILTIN, { id: `@matomezu/${"a".repeat(205)}` }])).toThrow(/E323|longer than 214/)
+})
+
 test("追加プラグインは台帳アセンブルのときの確かめを持てない（E308）", () => {
   expect(() => assemble([...BUILTIN, { id: "extra", checks: [() => []] }])).toThrow(/E308|only built-in/)
 })

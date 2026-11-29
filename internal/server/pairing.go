@@ -106,6 +106,9 @@ type PeerLive struct {
 	Name        string    `json:"name,omitempty"`        // 相手の今のホスト名
 	UserName    string    `json:"userName,omitempty"`
 	Workrooms   []RoomRow `json:"workrooms,omitempty"` // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
+	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id（つながっていて、写しのあるときだけ。無ければ分からない）
+	AcceptsPluginMessages *bool     `json:"acceptsPluginMessages,omitempty"`
+	EnabledPlugins        *[]string `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか
 }
 
 // newPeerLive は、まだつながっていない、ペアリングしたホスト id の様子
@@ -169,8 +172,8 @@ type peerState struct {
 	reverseGen int                     // 入口を閉じるたびに 1 つ進める（閉じる前に受け始めたリバース接続を、閉じたあとで預からない）
 	// ワークルームの一覧（peer_rooms.go）
 	rooms      localRooms           // 自分の一覧
-	copies     map[string]*roomCopy // ペアリングしたホスト id → 相手の一覧の写し
-	fetching   map[string]int       // ペアリングしたホスト id → 取り直しの様子
+	copies     map[string]*peerCopy // ペアリングしたホスト id → 相手の写し（つながりが切れたら捨てる）
+	fetching   map[string]int       // 取り直しの鍵（fetchOnce）→ 取り直しの様子
 	roomsKick  chan struct{}
 	lapseTimer *time.Timer // 自分の一覧の作り直しの予約（参加の有効時間が過ぎる時点。peer_rooms.go の scheduleLapseLocked）
 	roomSeq    uint64      // 一覧の行の様子が変わった順の通し番号（自分の一覧と写しで共に使う。このホストの中だけの物）
@@ -181,7 +184,7 @@ func newPeerState() *peerState {
 		incoming: map[string]*incomingPairing{}, live: map[string]*PeerLive{}, known: map[string]pairedHostRecord{}, dropping: map[string]bool{}, kick: make(chan struct{}, 1),
 		reverseIn: map[string]*http.Client{}, reverseOut: map[string]*reverseDial{},
 		rooms:  localRooms{epoch: newEnvelopeID(), rows: map[string]roomEntry{}},
-		copies: map[string]*roomCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
+		copies: map[string]*peerCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
 	}
 }
 
@@ -352,8 +355,17 @@ func (h *Hub) followPeers(e *hostEntrance) {
 		delete(ps.live, id)
 		delete(ps.copies, id)
 	}
+	var accepting []string // プラグインメッセージの許可が変わったホスト（知らせるのは、新しい known を入れてから。相手が取り直して古い値を読まない）
+	for id, r := range now {
+		if was, ok := ps.known[id]; ok && was.ReceiverPayloads != r.ReceiverPayloads {
+			accepting = append(accepting, id)
+		}
+	}
 	ps.known = now
 	ps.mu.Unlock()
+	if len(accepting) > 0 {
+		h.tellPluginsChanged(accepting)
+	}
 	known, asUser := ps.pairedAndAsUser()
 	h.mu.Lock()
 	h.followPeerLines(known, asUser)
@@ -419,9 +431,13 @@ func (h *Hub) HostPeers() HostPeers {
 			l = *x
 		}
 		l.Label, l.UserLabel = labels[id], userLabels[id]
-		l.Workrooms, l.ReverseOnly = nil, false
+		l.Workrooms, l.ReverseOnly, l.AcceptsPluginMessages, l.EnabledPlugins = nil, false, nil, nil
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)
+			if p := ps.pluginsOfLocked(id); p != nil {
+				accepts, enabled := p.accepts, slices.Clone(p.enabled)
+				l.AcceptsPluginMessages, l.EnabledPlugins = &accepts, &enabled
+			}
 		}
 		out.Paired = append(out.Paired, l)
 	}
@@ -658,6 +674,7 @@ func (h *Hub) sawPeer(ps *peerState, id, addr, name, userName string) {
 	h.noteConnected(id)
 	if e := h.entrance.Load(); e != nil && e.peers == ps {
 		go h.refetchRooms(e, id)
+		go h.refetchPlugins(e, id)
 	}
 }
 

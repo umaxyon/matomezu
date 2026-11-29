@@ -1,0 +1,20 @@
+# AI ごとの部品（matomezu が配る Claude Code と Codex の部品）が、PATH の matomezu を呼ぶ行（matomezu の後ろ）。
+# 出した部品の行は、後の版の matomezu でも動かなければならないので、ここから消さない。部品の行を変えたら、新しい行を足す（partcall_test.go）。
+# <id> などの <...> は、部品が実行のときに入れる値
+claude-code mcp
+claude-code mcp --reload-stamp=<stamp>
+claude-code watch
+claude-code watch --via mod
+claude-code refresh-due --session <id>
+claude-code reload-due --session <id>
+claude-code hook permission
+claude-code hook context-use
+claude-code hook prompt --refreshable --reloadable
+claude-code hook prompt --refreshable --reloadable --reload-stamp=<stamp> --restart-stamp=<stamp>
+claude-code hook model
+claude-code hook stop
+codex mcp
+codex hook prompt
+codex hook model
+codex hook context-use
+codex hook stop
