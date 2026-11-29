@@ -187,18 +187,18 @@ const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } a
 const RESTARTABLE: ReadonlySet<string> = new Set(["stopped", "unavailable", "update-windows", "update-this", "listen"])
 
 // WSLプロキシの札: 稼働中か非稼働かと、「？」に今の様子の訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］。
-// 許可する前（LAN で待っていない）は出さない（利用者が決めるのは許可するかだけ）。ファイアウォールの行はこの札の下
+// 立てている間（待つことは「ホストとつなぐ」の回る印が伝える）と、許可する前（利用者が決めるのは許可するかだけ）は出さない。ファイアウォールの行はこの札の下
 function WslProxyNote({ status }: { status: HostEntrance }) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
   const [failed, setFailed] = useState(false)
-  if (status.wslProxy === NO_WSL_PROXY || status.wslProxy === "not-listening") return null
+  if (status.wslProxy === NO_WSL_PROXY || status.wslProxy === "starting" || status.wslProxy === "not-listening")
+    return null
   const label = t(status.wslProxy === "running" ? "WSL proxy running" : "WSL proxy not running")
   const port = status.port === NO_PORT ? "" : status.port
   const why = {
     running: t("Windows forwards the access to WSL"),
-    starting: t("Starting the WSL proxy on Windows"),
     unavailable: t("Install matomezu on Windows for the WSL proxy"),
     "update-windows": t("Match the versions of matomezu for the WSL proxy"),
     "update-this": t("Match the versions of matomezu for the WSL proxy"),
