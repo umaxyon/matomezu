@@ -2082,3 +2082,42 @@ func TestTheAIAddsAPageToANewWorkerBookInTheBackyard(t *testing.T) {
 		t.Fatalf("second worker-page-add = %s, want the book %s", second, done.Result.Book)
 	}
 }
+
+// GET /api/data に窓の id を添えると、その窓が中身を持たないページはページメタだけの行、名乗った物のページは中身ごと。id が無ければ全部を中身ごと
+func TestDataForAWindowGivesPageMetaOutsideWhatItHolds(t *testing.T) {
+	t.Parallel()
+	s := newServer(t, nil)
+	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
+	a := listen(t, s.URL)
+	next(t, a)
+	p1 := func(query string) string {
+		t.Helper()
+		_, data := send(t, "GET", s.URL+"/api/data"+query, "", nil)
+		var got struct {
+			Pages []struct {
+				ID   string          `json:"id"`
+				Page json.RawMessage `json:"page"`
+			} `json:"pages"`
+		}
+		if err := json.Unmarshal([]byte(data), &got); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range got.Pages {
+			if p.ID == "p1" {
+				return string(p.Page)
+			}
+		}
+		t.Fatalf("no p1 in %s", data)
+		return ""
+	}
+	if got := p1("?client=c1"); !strings.Contains(got, `"unheld":true`) {
+		t.Fatalf("p1 before holding = %s", got)
+	}
+	send(t, "POST", s.URL+"/api/hold", `{"client":"c1","entries":["b1"]}`, nil)
+	if got := p1("?client=c1"); strings.Contains(got, `"unheld"`) {
+		t.Fatalf("p1 after holding b1 = %s", got)
+	}
+	if got := p1(""); strings.Contains(got, `"unheld"`) {
+		t.Fatalf("p1 without a window = %s", got)
+	}
+}
