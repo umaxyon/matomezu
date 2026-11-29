@@ -28,5 +28,16 @@ export const hostRows = <L extends LiveName>(records: readonly PairedHost[], liv
     }
   })
 
+// つながっていないホストの行（片付けの候補）
+export const notConnected = <L extends { state: string }>(rows: readonly HostRow<L>[]): HostRow<L>[] =>
+  rows.filter(r => r.live?.state !== "connected")
+
+// 片付けで前もって選んでおく、最後につながってからの長さ
+const STALE_AFTER = 7 * 24 * 60 * 60 * 1000
+
+// 行のうち、時刻 now（ミリ秒）に最後につながってから STALE_AFTER より経った物のレコードの id
+export const staleIds = (rows: readonly HostRow<unknown>[], now: number): string[] =>
+  rows.filter(r => now - Date.parse(r.record.lastConnectedAt) > STALE_AFTER).map(r => r.record.id)
+
 // 番地:ポートの番地だけ（IPv6 の角括弧も外す）
 export const ipOf = (addr: string): string => addr.slice(0, addr.lastIndexOf(":")).replace(/^\[|\]$/g, "")
