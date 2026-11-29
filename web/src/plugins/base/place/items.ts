@@ -281,26 +281,10 @@ export function removeItems(
 }
 
 // ページの形 id の、一番上の祖先（ページの形）の id。ページの形なら自分。無ければ null
-function rootOf(page: ItemPage, id: string): string | null {
+export function rootOf(page: ItemPage, id: string): string | null {
   const found = findShape(page, id)
   if (found === NO_ITEM) return null
   return found.parent === PAGE_ITSELF ? id : rootOf(page, found.parent)
-}
-
-// ページのどの深さの形 id も f の返す形に置き換え、変えたあとの一番上の祖先の大きさで、近づきすぎたページの形を押してどける（縮めない。replacePushing）。
-// f が NO_ITEM を返せば子孫ごと除く（祖先は縮むだけなので押さない）。無い形・はみ出す・押した相手が紙に収まらないなら CANNOT_PLACE
-export function replaceShapePushing(
-  catalog: CoreCatalog,
-  page: ItemPage,
-  id: string,
-  f: (shape: PlacedShape) => PlacedShape | typeof NO_ITEM,
-): ItemPage | typeof CANNOT_PLACE {
-  const root = rootOf(page, id)
-  if (root === null) return CANNOT_PLACE
-  const next = replaceShape(page, id, f)
-  if (next === NO_ITEM) return CANNOT_PLACE
-  const grown = shapesOf(next).find(s => s.id === root)
-  return grown ? replacePushing(catalog, page, grown, false) : tidyPage(catalog, next)
 }
 
 // ページの形 a と b の組が、間隔の下限（gapOf。線でつないだあとなど）より近ければ、a はそのままで b の側をどける

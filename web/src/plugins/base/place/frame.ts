@@ -9,10 +9,12 @@ import {
   NO_ITEM,
   PAGE_ITSELF,
   type PlacedShape,
+  replaceShape,
   type ShapeParent,
+  shapesOf,
 } from "../../../core/placed"
 import { roomOf } from "./grow"
-import { CANNOT_PLACE, gapOf, replaceShapePushing } from "./items"
+import { CANNOT_PLACE, gapOf, replacePushing, rootOf, tidyPage } from "./items"
 import { NEST_PADDING, NO_SHAPE_DEF, NO_SIZE, placedSize, rectsOf, shapeDefOf } from "./placed"
 import { GAP, inPaper, newClash, planPlace, pushFrom, tooClose } from "./push"
 
@@ -159,4 +161,26 @@ export function freeSpotIn(
     if (!sibs.some(r => tooClose(rect, r, GAP)) && fits(at)) return at
   }
   return NO_SPOT
+}
+
+// ページのどの深さの形 id も f の返す形に置き換え、近づきすぎた相手を押してどける（縮めない）。子の形なら、親の中で兄弟を押し、育った親が
+// その親の中で兄弟を押す、を一番上の祖先まで続け（frame.ts の replaceChild）、一番上の祖先はページの形を押す（replacePushing）。
+// f が NO_ITEM を返せば子孫ごと除く（祖先は縮むだけなので押さない）。無い形・はみ出す・押した相手が紙に収まらないなら CANNOT_PLACE
+export function replaceShapePushing(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  id: string,
+  f: (shape: PlacedShape) => PlacedShape | typeof NO_ITEM,
+): ItemPage | typeof CANNOT_PLACE {
+  const root = rootOf(page, id)
+  if (root === null) return CANNOT_PLACE
+  const found = findShape(page, id)
+  if (found !== NO_ITEM && found.parent !== PAGE_ITSELF) {
+    const changed = f(found.shape)
+    if (changed !== NO_ITEM) return replaceChild(catalog, page, changed)
+  }
+  const next = replaceShape(page, id, f)
+  if (next === NO_ITEM) return CANNOT_PLACE
+  const grown = shapesOf(next).find(s => s.id === root)
+  return grown ? replacePushing(catalog, page, grown, false) : tidyPage(catalog, next)
 }
