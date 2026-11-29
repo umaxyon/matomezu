@@ -31,7 +31,7 @@ import { KEPT, withKeptRows } from "./kept-rows"
 import { hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
-// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books。書庫から名前だけを読むアクションだけのバルクなら、ページはページメタだけの行で metaPages）、
+// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
 // ids は振る id のもと（画面で先に行ったときの値。尽きたら randomUUID）
 // アクションバルクの中のアクション 1 つ
 interface WireBulkAction {
@@ -50,8 +50,10 @@ export interface Input {
   folders?: unknown[]
   pageKeys?: readonly string[] // pages と同じ順の、行の鍵（常駐が本文から作る指紋。同じ鍵の行は前に受けた物を使い回す）
   folderKeys?: readonly string[] // folders と同じ順の、行の鍵
-  // pages がページメタだけの行か（書庫から名前だけを読むアクションだけのバルク）。そうなら、画面の窓と同じに、中身を持たない行として書庫に入れる（行の鍵は付かない）
-  metaPages?: boolean
+  // 名前を見るためだけに渡す行: ページメタだけの行と、それらを持つブック・バインダの行（書庫から名前だけを読むアクションだけのバルクの書庫の全部と、宛先の隣のブック・バインダ）。
+  // 画面の窓と同じに、中身を持たない行として書庫に入れる（鍵が無いので覚えない）
+  metaPages?: readonly unknown[]
+  metaFolders?: readonly unknown[]
   settings: unknown
   annotations?: Readonly<Record<string, unknown>> // 要るブックのページのアノテーション（ページの id → 並び）
   counters?: unknown // 番号を振る種類の、区切りごとの次の番号（種類の id → 区切り → 次の番号。対象がその種類のアクションのとき）
@@ -159,11 +161,12 @@ export function perform(of: Assembled, input: Input): Output {
   const settings = restoreSettings(input.settings)
   const langFor = (l: string | undefined) =>
     l ? detectLang([l], [...catalog.languages.keys()]) : langOf(catalog, settings, "en")
+  const metaGiven = (input.metaPages?.length ?? 0) + (input.metaFolders?.length ?? 0) > 0
   const read = readLibrary(
     catalog,
-    withKeptRows(KEPT.pages, input.pages ?? [], input.pageKeys),
-    withKeptRows(KEPT.folders, input.folders ?? [], input.folderKeys),
-    input.metaPages ? { metaRows: true } : {},
+    [...withKeptRows(KEPT.pages, input.pages ?? [], input.pageKeys), ...(input.metaPages ?? [])],
+    [...withKeptRows(KEPT.folders, input.folders ?? [], input.folderKeys), ...(input.metaFolders ?? [])],
+    metaGiven ? { metaRows: true } : {},
   )
   const books = Object.fromEntries(read.books.map(b => [b.id, b]))
   const annotations = Object.fromEntries(
@@ -224,8 +227,8 @@ export function perform(of: Assembled, input: Input): Output {
     id => atOutsidePagePlace(tables.folders, id) || atOutsideBinderPlace(tables.folders, id),
   )
   const restoring = binned.restored.filter(id => id in next)
-  // ページメタだけの行で行ったなら、ブックは組めない（changed に入らない）ので、変わった行を持つブックを、行の置き場所から引く
-  const unbuilt = input.metaPages ? booksHolding(after, done.changes) : []
+  // ページメタだけの行で渡したブックは組めない（changed に入らない）ので、変わった行を持つブックを、行の置き場所からも引く
+  const unbuilt = metaGiven ? booksHolding(after, done.changes) : []
   const notice = [
     shiftNotice(books, changed, tables, after),
     followedNotice(done.followed ?? []),

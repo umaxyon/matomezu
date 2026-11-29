@@ -103,11 +103,13 @@ test("ページメタだけの行で行っても、前に受けた本物の行�
   const meta = {
     ...real,
     actions: [{ now: NOW, action: "@matomezu/base:settings-set", args: { values: {}, only: "unset" } }],
-    pages: real.pages.map(p => pageMetaRowOf(p as PageRow)),
-    // 常駐は、ページメタだけの行のバルクには、ページにもフォルダにも鍵を付けない（engine/perform.go の withRowKeys）
-    pageKeys: undefined,
-    folderKeys: undefined,
-    metaPages: true,
+    // 名前を見るためだけの行は、鍵の無い metaPages・metaFolders で受ける（ブックの行も。書庫ホームなどは鍵付きの folders のまま）
+    pages: [],
+    pageKeys: [],
+    folders: real.folders.filter(f => (f as { folderRole?: unknown }).folderRole === "home"),
+    folderKeys: real.folderKeys.filter((_, i) => (real.folders[i] as { folderRole?: unknown }).folderRole === "home"),
+    metaPages: real.pages.map(p => pageMetaRowOf(p as PageRow)),
+    metaFolders: real.folders.filter(f => (f as { folderRole?: unknown }).folderRole !== "home"),
   }
   expect(perform(ASSEMBLED, meta).ok).toBe(true)
   expect(KEPT.pages.byKey.has(key)).toBe(true)

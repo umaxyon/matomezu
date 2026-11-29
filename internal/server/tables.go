@@ -352,11 +352,18 @@ func (h *Hub) openRowsAbove(ids []string) []json.RawMessage {
 	return out
 }
 
-// neighborRows は、エントリ ids のそれぞれと同じ書庫ホーム・フォルダに直に入っている、ほかのエントリの行の本文（ページの行と、フォルダの行。
-// 中へは降りない。もう渡す物 passed・passed から書庫の一番上までのフォルダ（openRowsAbove が渡す）と、ゴミ箱に直に入っている物の隣は入れない。重ねない。エンジンが、同じフォルダの中の名前の重なりを確かめるのに使う。
+// neighbors は、隣のエントリの行（neighborRows）: ブックの外のページとフォルダの行と、ブック・バインダの名前を見るためだけの行（metaRowsOf）
+type neighbors struct {
+	pages, folders, metaPages, metaFolders []json.RawMessage
+}
+
+// neighborRows は、エントリ ids のそれぞれと同じ書庫ホーム・フォルダに直に入っている、ほかのエントリの行の本文（ブックの外のページの行と、フォルダの行と、
+// ブック・バインダは名前を見るためだけの行。ブックやバインダは中のページの行が無いと組めず、書庫の表から落ちて名前の重なりを見落とすので、ページメタだけの行で中ごと渡す。
+// フォルダの中へは降りない。もう渡す物 passed・passed から書庫の一番上までのフォルダ（openRowsAbove が渡す）と、ゴミ箱に直に入っている物の隣は入れない。重ねない。エンジンが、同じフォルダの中の名前の重なりを確かめるのに使う。
 // h.mu を持って呼ぶ）
-func (h *Hub) neighborRows(ids, passed []string) (pages, folders []json.RawMessage) {
-	pages, folders = []json.RawMessage{}, []json.RawMessage{}
+func (h *Hub) neighborRows(ids, passed []string) (near neighbors) {
+	pages, folders := []json.RawMessage{}, []json.RawMessage{}
+	shown := []string{} // 名前を見るためだけに渡す、隣のブックとバインダ
 	seen := map[string]bool{}
 	for _, id := range passed {
 		seen[id] = true
@@ -376,12 +383,16 @@ func (h *Hub) neighborRows(ids, passed []string) (pages, folders []json.RawMessa
 			seen[e] = true
 			if p, page := h.pages[e]; page {
 				pages = append(pages, p.body)
-			} else if f, folder := h.folders[e]; folder {
+			} else if f, folder := h.folders[e]; folder && f.isOpen() {
 				folders = append(folders, f.body)
+			} else if folder {
+				shown = append(shown, e)
 			}
 		}
 	}
-	return pages, folders
+	near.pages, near.folders = pages, folders
+	near.metaPages, near.metaFolders = h.metaRowsOf(shown)
+	return near
 }
 
 // rowsUnder は、ブック id のフォルダと、その下のページとバインダの id の全部（バインダでないフォルダの中へは降りない。h.mu を持って呼ぶ）
