@@ -43,13 +43,13 @@ import {
   systemFolderTitlesOf,
 } from "./library"
 import {
+  actionNeedsOf,
   aiRecordsOf,
   aiRowsOf,
   keysOf,
   kindsOf,
   parentsOf,
   recordBooksOf,
-  recordNeedsOf,
   searchTextsOf,
   subjectRolesOf,
   unlistedOf,
@@ -118,10 +118,10 @@ let lastAdded: readonly Plugin[] = []
 ;(globalThis as { matomezuReadSettings?: (settings: string) => string }).matomezuReadSettings = settings =>
   JSON.stringify(aiSettings(assembled.catalog.core, restoreSettings(JSON.parse(settings))))
 
-// 残したブックを今の機能台帳で確かめ、warning のあるブック（ブックごと読めない W005・W006・読めないページを持つ W027〜W029、一部に無い物がある W007）の
+// 置き場所から読んだままのページとフォルダの行（と行の鍵）から組んだブックを今の機能台帳で確かめ、warning のあるブック（ブックごと読めない W005・W006・読めないページを持つ W027〜W029、一部に無い物がある W007）の
 // id・番号・warning の 1 行・文に埋める値（params）と、ブックごと読めないか（unreadable）を返す（常駐が一覧に持ち、読めないブックは画面にも渡す）
-;(globalThis as { matomezuCheckBooks?: (books: string) => string }).matomezuCheckBooks = books =>
-  checkBookLines(assembled, books)
+;(globalThis as { matomezuCheckBooks?: (rows: string) => string }).matomezuCheckBooks = rows =>
+  checkBookLines(assembled, rows)
 
 // ブックの外のページを今の機能台帳で確かめ、読めるが機能台帳に無い物を持つページ（W007）の id → warning の 1 行を返す（常駐が一覧に持つ）
 ;(globalThis as { matomezuCheckOutsidePages?: (pages: string) => string }).matomezuCheckOutsidePages = pages =>
@@ -346,12 +346,12 @@ let lastAdded: readonly Plugin[] = []
 ;(globalThis as { matomezuVisitorJoinedText?: (settings: string) => string }).matomezuVisitorJoinedText = settings =>
   visitorJoinedText(assembled, settings)
 
-// アクションがレコードを対象にするとき、常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、読むだけのブックの id（アクションの readsBooks が引数 args〈JSON〉から答えた物。
-// 引数が形に合わなければ空）。常駐が、行う前にどのレコードとブックを渡すかを決めるのに引く
-;(globalThis as { matomezuRecordNeeds?: (action: string, args: string) => string }).matomezuRecordNeeds = (
+// アクションを行うのに常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、読むだけのブックの id（アクションの readsBooks が引数 args〈JSON〉から答えた物。
+// 引数が形に合わなければ空）と、書庫からは名前だけを読むか（names。そうならページはページメタだけの行で渡せる）。常駐が、行う前にどのレコードとブックを渡すかを決めるのに引く
+;(globalThis as { matomezuActionNeeds?: (action: string, args: string) => string }).matomezuActionNeeds = (
   action,
   args,
-) => recordNeedsOf(assembled, action, args)
+) => actionNeedsOf(assembled, action, args)
 
 // アノテーションの並びから、期限（種類の expiresAt）が時点 now より前の物を除く（kept の id の物は除かない。利用者が直している物）。常駐が時間で消す
 ;(
