@@ -13,7 +13,7 @@ import { ANSWER_SHEET, ANSWERING_BINDER, type AnswerSheet } from "../../../web/s
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
-// スライドのページのタイプに、答えの形（文字。"gone" は消えた選択肢、答えが無ければ答えていない）を書いた機能台帳
+// スライドのページのタイプに、答えの形（文字。"gone" は消えた選択肢、答えが無ければ答えていない。AI には頭にページの id を付けて送る）を書いた機能台帳
 const slide = CORE_CATALOG.pageTypes.get(SLIDE)
 if (!slide) throw new Error("no slide")
 const CATALOG: CoreCatalog = {
@@ -24,6 +24,7 @@ const CATALOG: CoreCatalog = {
       schema: z.string(),
       problem: (_c, page, answer) =>
         answer === undefined ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : null,
+      aiAnswer: (page, answer) => `${page.id}:${answer}`,
     },
   }),
 }
@@ -94,7 +95,7 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
   const sent = settle(id, "submitted")
   expect(sent).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "closed" }] })
   expect(sent.payloads).toEqual([
-    { to: { workroom: "椿" }, text: expect.stringContaining(`"page":"q2","title":"ページ 1","answer":"B"`) },
+    { to: { workroom: "椿" }, text: expect.stringContaining(`"page":"q2","title":"ページ 1","answer":"q2:B"`) },
   ])
   expect(sheet(id)).toMatchObject({ state: "submitted", settledAt: expect.any(String) })
   // 閉じたシートは、もう答えも送りもできない

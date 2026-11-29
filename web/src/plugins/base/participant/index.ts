@@ -112,9 +112,9 @@ export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
 export { REFRESH_REQUEST_ID } from "./refresh-request-id"
 export { FOLLOW_WORK_CHANGED } from "./work-change"
 export { leftTitleIn, SESSION_RENAME, workTitleIn } from "./work-title"
-export { type FoundWorkerBook, NO_WORKER_BOOK, WORKER_BOOK } from "./worker-book"
+export { type FoundWorkerBook, NO_WORKER_BOOK, WORKER_BOOK, workerBookReadsOf } from "./worker-book"
 export { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK, WORK_SUBJECTS_CHECK } from "./worker-book-follow"
-export { WORKER_PAGE_ADD } from "./worker-page-add"
+export { WORKER_PAGE_ADD, type WorkerBookEdit, withWorkerBook } from "./worker-page-add"
 export { WORKER_PAGE_TITLE } from "./worker-page-title"
 
 // データの型（画面の見た目は、ここから読む）
