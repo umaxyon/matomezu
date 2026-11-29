@@ -24,9 +24,9 @@ type cli struct {
 	Talked       talkedCmd        `cmd:"" help:"Tell the server the user talked to AI, for an AI's hook that passes the hook's JSON on stdin (the notes AI has read start their expiry; the session is tied to the participant who joined from it, and a participant who just joined is welcomed in the hook's JSON). Prints --context when there is nothing else to say, and does nothing when the server is not running."`
 	Watch        watchCmd         `cmd:"" help:"Print one line for each thing the user did on the screen that should wake AI (such as accepting AI's request to join), for an AI's background monitor. Waits for the server and reconnects; prints nothing else."`
 	Model        modelCmd         `cmd:"" help:"Tell the server the model of AI's session, for an AI's hook (SessionStart or PostModelSwitch) that passes the hook's JSON on stdin (model or to_model). Does nothing when the JSON has no model or the server is not running."`
-	ClaudeCode   claudeCodeCmd    `cmd:"" name:"claude-code" help:"Commands that matomezu's Claude Code plugin runs (its MCP, hooks and monitor)."`
-	Codex        codexCmd         `cmd:"" help:"Commands that matomezu's Codex plugin runs (its MCP, hooks, and the command that hands wake notices to a Codex conversation)."`
-	Opencode     opencodeCmd      `cmd:"" help:"Commands that matomezu's opencode plugin runs (its MCP, and the command that hands wake notices to an opencode conversation)."`
+	ClaudeCode   claudeCodeCmd    `cmd:"" name:"claude-code" part:"" help:"Commands that matomezu's Claude Code plugin runs (its MCP, hooks and monitor)."`
+	Codex        codexCmd         `cmd:"" part:"" help:"Commands that matomezu's Codex plugin runs (its MCP, hooks, and the command that hands wake notices to a Codex conversation)."`
+	Opencode     opencodeCmd      `cmd:"" part:"" help:"Commands that matomezu's opencode plugin runs (its MCP, and the command that hands wake notices to an opencode conversation)."`
 	PluginPath   pluginPathCmd    `cmd:"" name:"plugin-path" help:"Print the folder of matomezu's plugin for an AI program, to add it from (such as claude plugin marketplace add)."`
 	Plugin       pluginCmd        `cmd:"" help:"Manage matomezu plugins for AI clients."`
 	PluginRemove pluginRemoveCmd  `cmd:"" name:"plugin-remove" help:"Before removing matomezu (npm uninstall -g matomezu): stop the server and remove matomezu's plugin from the AI programs (Claude Code, Codex and opencode). Your books are kept."`
@@ -39,8 +39,14 @@ type cli struct {
 type versionCmd struct{}
 
 func main() {
-	ctx := kong.Parse(&cli{}, cliOptions()...)
-	if err := ctx.Run(); err != nil {
+	parser := kong.Must(&cli{}, cliOptions()...)
+	args, call := partArgs(parser.Model, os.Args[1:])
+	ctx, err := parser.Parse(args)
+	if err != nil && call.program != "" {
+		os.Exit(partFailed(call, os.Args[1:], err, stdinHook, os.Stdout, os.Stderr))
+	}
+	parser.FatalIfErrorf(err)
+	if err := ctx.Run(call); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
