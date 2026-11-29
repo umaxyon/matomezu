@@ -410,6 +410,23 @@ var performOnSchema = map[string]any{
 	"additionalProperties": false,
 }
 
+// fillSchema は actions の 1 つの fill の形（行う前に、前のアクションの結果を args か on に入れる）
+var fillSchema = map[string]any{
+	"type":        "array",
+	"minItems":    1,
+	"description": "Before this action is done, put what an earlier action of this list returned into its args or on. Each: result, the number of that action (counted from 0, before this one); path, where in its result (keys joined by dots, a number for a place in a list; without it, the whole result), such as page for {\"page\": …}; into, where to put it: args. and the place in args (keys joined by dots; the places on the way are made), or on.book, on.page or on.record (an id). For example {\"into\": \"on.page\", \"result\": 0, \"path\": \"page\"} does this action on the page action 0 made.",
+	"items": map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"into":   map[string]any{"type": "string", "minLength": 1},
+			"result": map[string]any{"type": "integer", "minimum": 0},
+			"path":   map[string]any{"type": "string"},
+		},
+		"required":             []string{"into", "result"},
+		"additionalProperties": false,
+	},
+}
+
 var performSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
@@ -420,13 +437,14 @@ var performSchema = map[string]any{
 			"type":        "array",
 			"minItems":    1,
 			"maxItems":    aiwire.BulkMax,
-			"description": "In place of action, args and on: actions to perform in this order, all done or none (if one is refused, nothing changes). Each sees what the ones before it changed. In args (not in on), {\"$result\": n} stands for the result of the action n of this list (counted from 0, before this one), and {\"$result\": n, \"path\": \"page\"} for a value in it (keys joined by dots; a number for a place in a list), such as the id of what that action made; any object with the key $result in args is taken so.",
+			"description": "In place of action, args and on: actions to perform in this order, all done or none (if one is refused, nothing changes). Each sees what the ones before it changed, and with fill takes what an earlier one returned (such as the id of what it made).",
 			"items": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"action": map[string]any{"type": "string", "description": "The action's id."},
 					"args":   map[string]any{"type": "object", "description": "The action's arguments."},
 					"on":     performOnSchema,
+					"fill":   fillSchema,
 				},
 				"required":             []string{"action", "args"},
 				"additionalProperties": false,
