@@ -16,7 +16,7 @@ import {
 import { roomOf } from "./grow"
 import { CANNOT_PLACE, gapOf, replacePushing, rootOf, tidyPage } from "./items"
 import { NEST_PADDING, NO_SHAPE_DEF, NO_SIZE, placedSize, rectsOf, shapeDefOf } from "./placed"
-import { GAP, inPaper, newClash, planPlace, pushFrom, tooClose } from "./push"
+import { GAP, inPaper, newClash, placePlans, pushFrom, tooClose } from "./push"
 
 // 子の領域の大きさ（右と下へ限りが無い）
 export const CHILD_AREA: Size = { w: Number.POSITIVE_INFINITY, h: Number.POSITIVE_INFINITY }
@@ -103,7 +103,7 @@ export function settleChildren(catalog: CoreCatalog, shape: PlacedShape): Placed
 }
 
 // 形 shape を、形 parent の子の領域に置いたページ（at は親の左上から。子の領域より左や上なら、子の領域の左上へ寄せる）。
-// 重なった子は右へ、駄目なら下へ押す（紙に置くときと同じ。縮めない）。無い親・紙に収まらないなら CANNOT_PLACE
+// 重なった子は右へ、駄目なら（親が紙に収まらないときも）下へ押す（紙に置くときと同じ）。無い親・紙に収まらないなら CANNOT_PLACE
 export function placeChild(
   catalog: CoreCatalog,
   page: ItemPage,
@@ -115,9 +115,12 @@ export function placeChild(
   const size = placedSize(catalog, shape)
   if (frame === NO_FRAME || size === NO_SIZE) return CANNOT_PLACE
   const rect = { x: Math.max(0, at.x - frame.origin.x), y: Math.max(0, at.y - frame.origin.y), ...size }
-  const after = planPlace(frame.rects, shape.id, rect, frame.paper, undefined, gapOf(catalog, page))
-  if (!after) return CANNOT_PLACE
-  return commitChildren(catalog, page, { ...frame, parent }, after, [shape])
+  // 押し方を順に試し、親が育って紙に収まる最初の物（右へ押して親が紙からはみ出すなら、下へ押す）
+  for (const after of placePlans(frame.rects, shape.id, rect, frame.paper, undefined, gapOf(catalog, page))) {
+    const next = commitChildren(catalog, page, { ...frame, parent }, after, [shape])
+    if (next !== CANNOT_PLACE) return next
+  }
+  return CANNOT_PLACE
 }
 
 // 子の形を next に置き換え、近づきすぎた兄弟を親の中で押してどけたページ（縮めない）。子の領域より左や上・押せない・紙に収まらないなら CANNOT_PLACE
