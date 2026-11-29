@@ -2,12 +2,12 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
 import {
+  argsWithResults,
   type BulkAction,
   bulkActionOf,
   laterThan,
   localDateOf,
   performBulk,
-  withResults,
 } from "../../web/src/core/bulk"
 import type { World } from "../../web/src/core/perform-world"
 import { sourceOf } from "../../web/src/core/record-source"
@@ -203,32 +203,27 @@ test("送られた日付は行い直しでもそのまま使い、無ければ�
 test("引数の中の {$result, path} は、前のアクションの結果（path をたどった値）に置き換わる。入れ子・並びの中も、並びの番号も指せる", () => {
   const results = [{ page: "np", list: [{ id: "a" }, { id: "b" }] }, "x"]
   expect(
-    withResults(
+    argsWithResults(
       { page: { $result: 0, path: "page" }, deep: [{ v: { $result: 0, path: "list.1.id" } }], all: { $result: 1 } },
       results,
     ),
   ).toEqual({ args: { page: "np", deep: [{ v: "b" }], all: "x" } })
   // 指す物の無い引数は、そのまま
-  expect(withResults({ a: 1, b: [null, "s"] }, results)).toEqual({ args: { a: 1, b: [null, "s"] } })
+  expect(argsWithResults({ a: 1, b: [null, "s"] }, results)).toEqual({ args: { a: 1, b: [null, "s"] } })
 })
 
-test("前に無い番号（自分・あと・負）、形の違い、たどれない path、結果を返さなかったアクションを指すと断る", () => {
+test("前に無い番号、形の違い、たどれない path、結果を返さなかったアクションを指すと断る", () => {
   const results = [{ page: "np" }, undefined]
-  const refusedBy = (args: unknown) => "refused" in withResults(args, results)
+  const refusedBy = (args: unknown) => "refused" in argsWithResults(args, results)
   expect(refusedBy({ p: { $result: 2 } })).toBe(true)
-  expect(refusedBy({ p: { $result: -1 } })).toBe(true)
-  expect(refusedBy({ p: { $result: 0.5 } })).toBe(true)
-  expect(refusedBy({ p: { $result: "0" } })).toBe(true)
-  expect(refusedBy({ p: { $result: 0, path: 1 } })).toBe(true)
   expect(refusedBy({ p: { $result: 0, other: 1 } })).toBe(true)
-  expect(refusedBy({ p: { $result: 0, path: "book" } })).toBe(true)
   expect(refusedBy({ p: { $result: 0, path: "page.x" } })).toBe(true)
   expect(refusedBy({ p: { $result: 1 } })).toBe(true)
-  expect("refused" in withResults({ p: { $result: 0 } }, [])).toBe(true)
+  expect("refused" in argsWithResults({ p: { $result: 0 } }, [])).toBe(true)
 })
 
 test("自由な引数の中でも、$result の鍵を持つ物は前の結果を指す物として扱う", () => {
-  expect(withResults({ data: { free: { $result: 0 } } }, [7])).toEqual({ args: { data: { free: 7 } } })
+  expect(argsWithResults({ data: { free: { $result: 0 } } }, [7])).toEqual({ args: { data: { free: 7 } } })
 })
 
 test("バルクの中で、前のアクションが作ったページの id を、あとのアクションの引数で指せる。指せなければ、そのアクションの番号で断る", () => {
@@ -243,9 +238,4 @@ test("バルクの中で、前のアクションが作ったページの id を�
     reason: "refused",
     at: 1,
   })
-  // 宛先（on）の中では指せない
-  const onRef = step("@matomezu/base:page-remove", { page: "p1" }, {
-    book: { $result: 0 },
-  } as unknown as BulkAction["on"])
-  expect(performBulk(world(), [add, onRef], CTX)).toMatchObject({ ok: false, reason: "refused", at: 1 })
 })

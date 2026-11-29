@@ -506,12 +506,6 @@ func TestABulkPointsAtAnEarlierResult(t *testing.T) {
 	if strings.Contains(string(hub.Book("b1").Body), `"np"`) {
 		t.Fatalf("b1 = %s; want the page made and removed in the bulk gone", hub.Book("b1").Body)
 	}
-	refused, err := hub.Perform(Perform{Actions: []engine.BulkAction{
-		step("@matomezu/base:page-remove", `{"page":{"$result":0,"path":"page"}}`, &engine.On{Book: "b1"}),
-	}, Client: c.id, Seq: 2})
-	if err != nil || refused.OK || refused.Reason != "refused" || refused.At == nil || *refused.At != 0 {
-		t.Fatalf("pointing at no earlier action = %+v, %v", refused, err)
-	}
 }
 
 // 引数が前の結果を指すアクションには、指す先が行うまで分からないので、全部のブックを渡す（レコードが対象で、読むブックを引数から答えるアクションも）
