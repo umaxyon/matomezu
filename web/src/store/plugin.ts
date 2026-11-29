@@ -146,12 +146,19 @@ type TypeActionsCheck<P> = [WrongTypeActions<P>] extends [never]
 
 // 無効にしたプラグイン: 名乗り（id・名前・概要）と文言だけを残し、定義の部品は全部外した物（組むのは名乗りと文言だけなので、アクション・種類・キーなどは台帳に入らない）。
 // 外す（組み込みから除く）のとは違い、プラグインは組み込まれたまま、設定の「プラグイン」に並ぶ
-export const withoutParts = <P extends Plugin>(p: P): Plugin => ({
-  id: p.id,
-  ...(p.title ? { title: p.title } : {}),
-  ...(p.description ? { description: p.description } : {}),
-  ...(p.messages ? { messages: p.messages } : {}),
-})
+// 無効の印を付ける（台帳アセンブルが読み、機能台帳の disabledPlugins に記す）
+export const withoutParts = <P extends Plugin>(p: P): Plugin =>
+  ({
+    id: p.id,
+    ...(p.title ? { title: p.title } : {}),
+    ...(p.description ? { description: p.description } : {}),
+    ...(p.messages ? { messages: p.messages } : {}),
+    [DISABLED]: true,
+  }) as Plugin
+
+// 無効の印（withoutParts だけが付ける。見た目の側で広げ直しても残るよう、プラグインのフィールドに置く）
+const DISABLED = Symbol("disabled")
+const isDisabled = (p: Plugin): boolean => (p as { [DISABLED]?: boolean })[DISABLED] === true
 
 // プラグインを書く入口。id の頭と、形とページのタイプが名指すダイアログの受ける値を型で確かめる（台帳アセンブルでも確かめる）
 export const definePlugin = <const P extends Plugin>(
@@ -268,14 +275,17 @@ export function assemble(
     if (pr.keyScope !== undefined && scopeCommands.get(pr.keyScope) === "screen")
       problems.push(problem("E072", { id: pr.id, scope: pr.keyScope }))
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
-  const catalog = buildCoreCatalog({
-    ...(Object.fromEntries(partsOf("core").map(k => [k, all(k)])) as unknown as Pick<CoreCatalogParts, CorePart>),
-    messages: plugins.flatMap(p => (p.messages ? [p.messages] : [])),
-    languages: plugins.flatMap(p => p.languages ?? []),
-    tokens: plugins.flatMap(p => p.tokens ?? []),
-    normalizeSteps: plugins.flatMap(p => p.normalizeSteps ?? []),
-    followSteps: plugins.flatMap(p => (p.followSteps ?? []).map(step => ({ plugin: p.id, step }))),
-  })
+  const catalog = buildCoreCatalog(
+    {
+      ...(Object.fromEntries(partsOf("core").map(k => [k, all(k)])) as unknown as Pick<CoreCatalogParts, CorePart>),
+      messages: plugins.flatMap(p => (p.messages ? [p.messages] : [])),
+      languages: plugins.flatMap(p => p.languages ?? []),
+      tokens: plugins.flatMap(p => p.tokens ?? []),
+      normalizeSteps: plugins.flatMap(p => p.normalizeSteps ?? []),
+      followSteps: plugins.flatMap(p => (p.followSteps ?? []).map(step => ({ plugin: p.id, step }))),
+    },
+    new Set(plugins.filter(isDisabled).map(p => p.id)),
+  )
   // コマンドの名前も文言の表から引く。ビルトインプラグインの台帳アセンブルのときの確かめもかける（warning は store 台帳に残す）
   const checked = plugins.filter(isBuiltin).flatMap(p => (p.checks ?? []).flatMap(check => check(catalog)))
   const untitled = [
