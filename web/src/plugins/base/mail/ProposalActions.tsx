@@ -59,15 +59,18 @@ function Proposal({ mail, showPlace, props }: MailActionsProps & { props: Propos
       })
       return
     }
-    const book = read().books[props.book]
-    const changed = book ? proposalChanged(book, props.snapshot) : snapshotIds(props.snapshot)
-    actions.perform(PROPOSAL_SETTLE.id, { outcome: "failed", changed }, { record: mail.id })
-    actions.showToast({
-      kind: "warn",
-      message: kit.message("Could not apply"),
-      detail: {
-        message: changed.length > 0 ? kit.message("Changed after it was sent") : kit.message("A change was refused"),
-      },
+    // 郵便箱はステージの外なので、宛先のブックの中身は一時に取ってから比べる
+    actions.withContentsOf([props.book], () => {
+      const book = read().books[props.book]
+      const changed = book ? proposalChanged(book, props.snapshot) : snapshotIds(props.snapshot)
+      actions.perform(PROPOSAL_SETTLE.id, { outcome: "failed", changed }, { record: mail.id })
+      actions.showToast({
+        kind: "warn",
+        message: kit.message("Could not apply"),
+        detail: {
+          message: changed.length > 0 ? kit.message("Changed after it was sent") : kit.message("A change was refused"),
+        },
+      })
     })
   }
   return (
