@@ -12,6 +12,8 @@ import { readerOf, sourceOf } from "../../../core/record-source"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
 import {
+  aiFormerWorkIn,
+  aiFormerWorkReadsOf,
   aiWorkroomIdleIn,
   type WorkroomWork,
   workRecordNameReadsOf,
@@ -26,11 +28,12 @@ import { WORKROOM } from "./workroom"
 // 管理者の印の種類（index.ts の ADMIN_MARK。index.ts がこのファイルを読むので名前で引く）
 const ADMIN_MARK_ID = kit.name("admin-mark")
 
-// 作業を答えるのに読む種類と、作業の名前と、空きのワークルームの AI に添える文が読む種類（どれも全部。ワークルームごとに答えを決めるため）
+// 作業を答えるのに読む種類と、作業の名前と、作業でなくなった作業のレコードの今を言う句と、空きのワークルームの AI に添える文が読む種類（どれも全部。ワークルームごとに答えを決めるため）
 const readsOf = (catalog: CoreCatalog): string[] => [
   ...new Set([
     ...workroomWorkReadsOf(catalog),
     ...workRecordNameReadsOf(catalog),
+    ...aiFormerWorkReadsOf(catalog),
     ...[...catalog.subjects.values()].flatMap(s => s.aiWorkroomIdleReads ?? []),
   ]),
 ]
@@ -69,8 +72,17 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       const idle = now.kind === "idle" ? aiWorkroomIdleIn(ctx.catalog, read, room.data.id) : ""
       const from = was ? title(was) : ""
       const to = key ? title(key) : ""
-      hostMessages.push({ workroom: room.data.id, text: workChangeText(now, from, to, idle) })
-      rooms.push({ id: room.data.id, name: room.data.name, line: adminLine(room.data.name, from, to) })
+      // 前の作業の今を言う 1 文（前の作業が無い・言う種類が無ければ空）
+      const former = (called: string) => {
+        const said = was ? aiFormerWorkIn(ctx.catalog, read, was, room.data.id, called) : ""
+        return said ? ` ${from} ${said}` : ""
+      }
+      hostMessages.push({ workroom: room.data.id, text: workChangeText(now, from, to, idle, former("your workroom")) })
+      rooms.push({
+        id: room.data.id,
+        name: room.data.name,
+        line: adminLine(room.data.name, from, to, former(room.data.name)),
+      })
     }
     const admin = adminRoomOf(
       read.find(ADMIN_MARK_ID, []).flatMap(m => {
@@ -92,21 +104,24 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
   },
 }
 
-// 管理者への知らせの、ワークルーム name の 1 文（from は替わる前の作業の名前、to は今の作業の名前。空きなら空）
-function adminLine(name: string, from: string, to: string): string {
-  if (!to) return `${name}: ${from ? `${from} ended` : "its work ended"}, no current work now.`
-  return from ? `${name}: from ${from} to ${to}.` : `${name}: now ${to}.`
+// 管理者への知らせの、ワークルーム name の文（from は替わる前の作業の名前、to は今の作業の名前。空きなら空）。
+// former は前の作業の今を言う文（頭に空白。無ければ空）。前の作業が終わったか残ったかは former だけが言う
+function adminLine(name: string, from: string, to: string, former: string): string {
+  if (!to) return `${name}: it has no current work now${from ? ` (it was ${from})` : ""}.${former}`
+  return from
+    ? `${name}: its current work changed from ${from} to ${to}.${former}`
+    : `${name}: its current work is now ${to}.`
 }
 
 // 作業が now に替わったときの AI への文。from は替わる前の作業の名前（空きから替わったなら空）、to は今の作業の名前（空きなら空）、
-// idle は空きになったワークルームの AI に添える文（aiWorkroomIdle。無ければ空）。作業から離れたなら、このターンでは次の作業を始めないよう添える
+// idle は空きになったワークルームの AI に添える文（aiWorkroomIdle。無ければ空）、former は前の作業の今を言う文（頭に空白。無ければ空）。作業から離れたなら、このターンでは次の作業を始めないよう添える
 // （会話を空にできる AI のプログラムは、ターンの終わりに引継ぎページを書かせて空にする。handoffDueIn）
-function workChangeText(now: WorkroomWork, from: string, to: string, idle: string): string {
+function workChangeText(now: WorkroomWork, from: string, to: string, idle: string, former: string): string {
   const desk = `read_folder with folder "${MY_WORKDESK}"`
   const head =
     now.kind === "idle"
-      ? `${from ? `${from} ended` : "Your current work ended"}: your workroom has no current work now.${idle ? ` ${idle}` : ""} Your workdesk now shows your workroom's own worker book: read it (${desk}).`
-      : `${from ? `Your current work changed from ${from} to ${to}.` : `Your current work is now ${to}.`} Read it: read_records with kind "${now.key.subject}" and id "${now.key.id}". Then read your worker book (the book of your current work): ${desk}. To write to the user about this work (to consult or to ask), add a page to that worker book with worker-page-add instead of making a book with book-create.`
+      ? `Your workroom has no current work now${from ? ` (it was ${from})` : ""}.${former}${idle ? ` ${idle}` : ""} Your workdesk now shows your workroom's own worker book: read it (${desk}).`
+      : `${from ? `Your current work changed from ${from} to ${to}.${former}` : `Your current work is now ${to}.`} Read it: read_records with kind "${now.key.subject}" and id "${now.key.id}". Then read your worker book (the book of your current work): ${desk}. To write to the user about this work (to consult or to ask), add a page to that worker book with worker-page-add instead of making a book with book-create.`
   if (!from) return head
   return `${head} Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write the handoff page of ${from} with ${REFRESH_REQUEST_ID}, and your conversation is cleared.`
 }
