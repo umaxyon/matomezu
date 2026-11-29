@@ -58,7 +58,7 @@ const TYPED = "書き足した字 abc def ghi" // ソースのペインに 1 字
 const LIBRARY_TICKETS = [0, 200, 400] // 参加者の AI のワークルームが担当のチケットの数（前の段に足して増やす）
 const LIBRARY_BOOKS = 20 // 書庫ホームに並べるブックの数
 
-const SIZE_BOOKS = [0, 100, 200] // 書庫の大きさで置くブックの数（前の段に足して増やす）
+const SIZE_BOOKS = [0, 65, 100, 200] // 書庫の大きさで置くブックの数（前の段に足して増やす）
 const SIZE_ITEMS = 100 // そのブックのページ 1 枚の箱の数
 
 const results: {
@@ -357,12 +357,17 @@ test("書庫の大きさ: ブックを増やしながら、小さなブックを
     const heap = (await cdp.send("Runtime.getHeapUsage")) as { usedSize: number }
     const folderMs = await folderMade(page, `大きさのフォルダ ${books}`)
     await page.close()
+    // もう 1 つの窓を開くまで（足したブックを、常駐がもう確かめた後）
+    const again = await newPage()
+    const againMs = await open(again, one(target), 10 + 9)
+    await again.close()
     results.size.push({
       books,
       openMs,
       dataKB: Math.round(dataBytes / 1024),
       heapMB: Math.round(heap.usedSize / 1024 / 102.4) / 10,
       folderMs,
+      againMs,
     })
   }
 })
@@ -496,13 +501,21 @@ test.afterAll(({ browserName }) => {
     console.log(`\n書庫の大きさ（置いたブックは 1 冊に箱 ${SIZE_ITEMS} のページ 1 枚。開くのは箱 10 のブック）`)
     console.table(
       results.size.map(d => {
-        const r = d as { books: number; openMs: number; dataKB: number; heapMB: number; folderMs: number }
+        const r = d as {
+          books: number
+          openMs: number
+          dataKB: number
+          heapMB: number
+          folderMs: number
+          againMs: number
+        }
         return {
           ブック: r.books,
           "開くまで ms": r.openMs,
           "/api/data KB": r.dataKB,
           "JS ヒープ MB": r.heapMB,
           "フォルダが出るまで ms": r.folderMs,
+          "もう 1 つ開くまで ms": r.againMs,
         }
       }),
     )
