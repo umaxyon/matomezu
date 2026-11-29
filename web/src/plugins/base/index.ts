@@ -4,11 +4,10 @@ import { defineBuiltin } from "../../store/plugin"
 import {
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
-  ANSWER_SHEET_KEEP,
   ANSWER_SHEET_OPEN,
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
-  OPEN_ANSWER_SHEET,
+  ANSWERING_BINDER,
 } from "./answer-sheet"
 import {
   BOOK_SETTINGS,
@@ -620,7 +619,6 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
-      ANSWER_SHEET_KEEP,
       MARK_ADD,
       MARK_READ,
       MARK_REMOVE,
@@ -670,7 +668,7 @@ export const BASE = defineBuiltin(
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL],
-    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, OPEN_ANSWER_SHEET],
+    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, ANSWERING_BINDER],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS],
     backyards: [TICKETS_HISTORY],
@@ -953,7 +951,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
-    "@matomezu/base:answer-sheet-keep": typeof ANSWER_SHEET_KEEP
     "@matomezu/base:mark-add": typeof MARK_ADD
     "@matomezu/base:mark-read": typeof MARK_READ
     "@matomezu/base:mark-remove": typeof MARK_REMOVE
@@ -980,7 +977,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:lock": typeof LOCK
     "@matomezu/base:worker-book": typeof WORKER_BOOK
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
-    "@matomezu/base:open-answer-sheet": typeof OPEN_ANSWER_SHEET
+    "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
   }
   interface AnnotationTable {

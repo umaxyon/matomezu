@@ -1,14 +1,14 @@
-// アンサーシート: 問いのバインダ（AI が書く見せ方）に、利用者が答えを貯める入れ物。1 回問うごとに 1 件で、送ると問うたワークルームへ答えが届く。
-// 開く answer-sheet-open（AI）・答える answer-sheet-answer（利用者）・送るかキャンセルか取り下げに応じる answer-sheet-settle（利用者）・
-// 取り下げる answer-sheet-withdraw（問うた AI。利用者が答え始めていれば頼みにする）・取り下げの頼みを断って答え続ける answer-sheet-keep（利用者）
+// アンサーシート: クエスチョン（答えの形を書いたページのタイプのバインダ。AI が書く）に、利用者が答えを貯める入れ物。1 回問うごとに 1 件で、サブミットすると問うたワークルームへ答えが届く。
+// 開く answer-sheet-open（AI）・答える answer-sheet-answer（利用者）・サブミットかキャンセル answer-sheet-settle（利用者）・
+// 取り下げる answer-sheet-withdraw（問うた AI。利用者が答え始める前だけ）。答えている間のクエスチョンは、認可ステップ answering-binder が守る
 import { z } from "zod"
-import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import { isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { bindersOf, findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
 import type { PermissionCheck, PermissionInput } from "../../../core/def/permission"
 import type { ItemPage } from "../../../core/placed"
-import type { StageLineup } from "../../../core/schema/book"
+import type { BinderEntry, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
 import { readerIn } from "../participant/activity"
@@ -17,8 +17,8 @@ import { keyRowsIn } from "../utils/key-rows"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
-    // 1 ページの答えの形（書いたページのタイプのバインダだけに、アンサーシートを開ける）。schema は答えの値の形、
-    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば null）。答えるときと送るときに確かめる
+    // 1 ページの答えの形（書いたページのタイプのバインダだけを、クエスチョンにしてアンサーシートを開ける）。schema は答えの値の形、
+    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば null）。答えるときとサブミットするときに確かめる
     answer?: {
       schema: z.ZodType
       problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null
@@ -26,17 +26,16 @@ declare module "../../../core/catalog" {
   }
 }
 
-// 答えている・送った・キャンセルした・取り下げた
+// 答えている・サブミットした・キャンセルした・取り下げた
 const STATES = ["answering", "submitted", "cancelled", "withdrawn"] as const
 
 const AnswerSheetSchema = z.strictObject({
   id: z.string().min(1),
-  book: z.string().min(1), // 問いのバインダが入っているブック
-  binder: z.string().min(1),
-  workroom: z.string().min(1), // 問うたワークルームの id（送るときに、今の名前で送る）
+  book: z.string().min(1), // クエスチョンが入っているブック
+  binder: z.string().min(1), // クエスチョン
+  workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
   state: z.enum(STATES),
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え
-  withdrawAsked: z.string().optional(), // 問うた AI が取り下げを頼んだ時点（利用者が答え始めていたとき。応じるか断るまで）
   openedAt: z.string(),
   settledAt: z.string().optional(),
 })
@@ -46,9 +45,9 @@ export const ANSWER_SHEET = kit.defineSubject({
   id: "answer-sheet",
   title: "Answer sheet",
   aiDescription:
-    "The user's answers to a binder of questions, one for each time it is asked (open one with answer-sheet-open). You cannot read it: the answers come to you as a message when the user submits them.",
+    "The user's answers to a question (a binder of question pages), one for each time it is asked (open one with answer-sheet-open). You cannot read it: the answers come to you as a message when the user submits them.",
   record: AnswerSheetSchema,
-  // 問うたワークルーム（送るときに今の名前を引く）
+  // 問うたワークルーム（サブミットするときに今の名前を引く）
   refers: s => [{ subject: WORKROOM.id, id: s.workroom }],
   keys: {
     binder: { type: "text", of: s => s.binder },
@@ -69,7 +68,7 @@ export function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unkn
   return def.problem?.(catalog, page, answer) ?? null
 }
 
-// ブック book の中の、答えの形を書いたページのタイプのバインダ binder のページ（そのバインダが無いか、答えの形を書いていなければ理由）
+// ブック book の中の、クエスチョン binder のページ（そのバインダが無いか、答えの形を書いたタイプのバインダでなければ理由）
 function questionPages(catalog: CoreCatalog, book: StageLineup, binder: string): readonly ItemPage[] | string {
   const found = findBinder(book, binder)
   if (found === NO_BINDER) return `there is no binder ${binder} in book ${book.id}`
@@ -89,7 +88,7 @@ const BOOK = z.string().min(1)
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
   aiDescription:
-    "Open an answer sheet on a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet before). To ask again after changing the questions, withdraw the open sheet first (answer-sheet-withdraw). Returns the sheet's id. Refused while the binder has a sheet the user has not settled, and when you are not in a workroom.",
+    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet before). While the sheet is open, the question cannot leave its book and you cannot change its pages. To change the questions, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
   title: "Open an answer sheet",
   target: ANSWER_SHEET.id,
   // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）
@@ -111,8 +110,8 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
       return {
         declined:
           open.keys.workroom === room
-            ? `the binder has answer sheet ${open.id} you opened, which the user has not settled: withdraw it (answer-sheet-withdraw on that record) to ask again`
-            : `the binder has answer sheet ${open.id} another workroom opened, which the user has not settled: wait until the user settles it`,
+            ? `the binder has answer sheet ${open.id} you opened, which the user has not submitted or cancelled: withdraw it (answer-sheet-withdraw on that record) to ask again`
+            : `the binder has answer sheet ${open.id} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
       }
     const id = ctx.newId()
     const next: AnswerSheet = {
@@ -132,7 +131,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   },
 })
 
-// シート sheet の、ブック book の中の問いのページ（book がシートのブックでなければ null、ブックかバインダが無ければ理由）
+// シート sheet の、ブック book の中のクエスチョンのページ（book がシートのブックでなければ null、ブックかバインダが無ければ理由）
 function sheetPages(
   ctx: ActionContext,
   sheet: AnswerSheet,
@@ -152,7 +151,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
   title: "Answer a question",
   target: ANSWER_SHEET.id,
   userOnly: true,
-  // 問いのバインダが入っているブック（画面が渡す。シートのブックと違えば断る）
+  // クエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
   readsBooks: args => [args.book],
   args: z.strictObject({ book: BOOK, page: z.string().min(1), answer: z.unknown().optional() }),
   run: (now, args, ctx) => {
@@ -161,7 +160,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
     const found = sheetPages(ctx, sheet, args.book)
     if (!found || "declined" in found) return found
     const page = found.pages.find(p => p.id === args.page)
-    if (!page) return { declined: `page ${args.page} is not a question of the sheet` }
+    if (!page) return { declined: `page ${args.page} is not a question page of the sheet` }
     if (args.answer === undefined) {
       const { [args.page]: _gone, ...answers } = sheet.answers
       return { next: { ...sheet, answers }, result: {} }
@@ -172,32 +171,27 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
   },
 })
 
-// 問うた AI へ送る文（英語）
+// 問うた AI へ送る、サブミットした答えの文（英語）
 const submittedText = (sheet: AnswerSheet, pages: readonly ItemPage[]): string =>
-  `The user submitted answer sheet ${sheet.id} (the questions are binder ${sheet.binder} in book ${sheet.book}). ` +
+  `The user submitted answer sheet ${sheet.id} (the question is binder ${sheet.binder} in book ${sheet.book}). ` +
   `The answers, one for each question page in order: ${JSON.stringify(
     pages.map(p => ({ page: p.id, title: p.title, ...(p.id in sheet.answers ? { answer: sheet.answers[p.id] } : {}) })),
   )}`
-const withdrawnText = (sheet: AnswerSheet): string =>
-  `The user agreed to withdraw answer sheet ${sheet.id} (binder ${sheet.binder} in book ${sheet.book}); its answers are gone. You can open a new one on the binder.`
-const keptText = (sheet: AnswerSheet): string =>
-  `The user keeps answering answer sheet ${sheet.id} (binder ${sheet.binder} in book ${sheet.book}) instead of withdrawing it. Wait for the answers.`
 
 export const ANSWER_SHEET_SETTLE = kit.defineAction({
   id: "answer-sheet-settle",
   aiDescription:
-    "Done by the user's screen when the user settles the answer sheet named by on.record (only the user): submitted sends the answers to the workroom that asked (refused when an answer does not fit the questions as they are now, and when the workroom or its AI is gone: the answers stay, and the user can submit later or cancel), cancelled closes it without sending, withdrawn agrees to the withdrawal its AI asked for and sends that.",
+    "Done by the user's screen when the user settles the answer sheet named by on.record (only the user): submitted sends the answers to the workroom that asked (refused when an answer does not fit the questions as they are now, and when the workroom is gone: the answers stay, and the user can submit later or cancel), cancelled closes it without sending.",
   title: "Settle an answer sheet",
   target: ANSWER_SHEET.id,
   userOnly: true,
-  // 問いのバインダが入っているブック（画面が渡す。シートのブックと違えば断る）
+  // クエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
   readsBooks: args => [args.book],
-  args: z.strictObject({ book: BOOK, outcome: z.enum(["submitted", "cancelled", "withdrawn"]) }),
+  args: z.strictObject({ book: BOOK, outcome: z.enum(["submitted", "cancelled"]) }),
   run: (now, args, ctx) => {
     const sheet = answering(now)
     if (!sheet) return null
-    const { withdrawAsked: _asked, ...rest } = sheet
-    const closed: AnswerSheet = { ...rest, state: args.outcome, settledAt: ctx.now }
+    const closed: AnswerSheet = { ...sheet, state: args.outcome, settledAt: ctx.now }
     if (args.outcome === "cancelled")
       return {
         next: closed,
@@ -205,17 +199,6 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
         aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "failed" as const }],
       }
     const name = workroomName(ctx, sheet.workroom)
-    if (args.outcome === "withdrawn") {
-      if (!sheet.withdrawAsked) return { declined: "its AI has not asked to withdraw it" }
-      return {
-        next: { ...closed, answers: {} },
-        result: {},
-        aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
-        ...(name
-          ? { payloads: [{ to: { workroom: name }, text: withdrawnText(sheet), noRecipient: "skip" as const }] }
-          : {}),
-      }
-    }
     if (!name) return { declined: "the workroom that asked is gone: the sheet can only be cancelled" }
     const found = sheetPages(ctx, sheet, args.book)
     if (!found || "declined" in found) return found
@@ -235,7 +218,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
 export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   id: "answer-sheet-withdraw",
   aiDescription:
-    "Withdraw an answer sheet you opened (on.record, the id answer-sheet-open returned) that the user has not settled, such as to ask again after changing the questions. When the user has not answered any question yet, it is withdrawn at once (returns withdrawn: true; you can open a new one in the same call). When the user has started answering, the user is asked instead (returns withdrawn: false), and a message tells you later: the user withdrew it, keeps answering, or submitted the answers. When the user cancels the sheet, no message comes. Refused when the sheet is already settled.",
+    "Withdraw an answer sheet you opened (on.record, the id answer-sheet-open returned), such as to change the questions and ask again: you can withdraw it, change the question's pages and open a new sheet in one call. Refused once the user has started answering it (wait for the answers then; when the user cancels it, no message comes), and when it is already submitted, cancelled or withdrawn.",
   title: "Withdraw an answer sheet",
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),
@@ -245,59 +228,43 @@ export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is already ${now.state}` }
     if (Object.keys(sheet.answers).length > 0)
-      return { next: { ...sheet, withdrawAsked: ctx.now }, result: { withdrawn: false } }
+      return { declined: "the user has started answering it: wait for the answers" }
     return {
       next: { ...sheet, state: "withdrawn" as const, settledAt: ctx.now },
-      result: { withdrawn: true },
+      result: {},
       aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
     }
   },
 })
 
-export const ANSWER_SHEET_KEEP = kit.defineAction({
-  id: "answer-sheet-keep",
-  aiDescription:
-    "Done by the user's screen when the user turns down the withdrawal the AI asked for on the answer sheet named by on.record and keeps answering (only the user); its AI is told.",
-  title: "Keep answering",
-  target: ANSWER_SHEET.id,
-  userOnly: true,
-  args: z.strictObject({}),
-  run: (now, _args, ctx) => {
-    const sheet = answering(now)
-    if (!sheet?.withdrawAsked) return null
-    const { withdrawAsked: _asked, ...kept } = sheet
-    const name = workroomName(ctx, sheet.workroom)
-    return {
-      next: kept,
-      result: {},
-      ...(name ? { payloads: [{ to: { workroom: name }, text: keptText(sheet), noRecipient: "skip" as const }] } : {}),
-    }
-  },
-})
+// バインダ binder のページの id の並び
+const pageIds = (binder: BinderEntry): string => binder.lineup.map(p => p.id).join("\n")
 
-// 確かめ c が、利用者が答えているシートのバインダを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか
-function keepsOpenSheets(c: PermissionCheck, input: PermissionInput): boolean {
+// 確かめ c が、利用者が答えているシートのクエスチョンを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか。
+// AI なら、そのページ（並びと中身）も変えていないか
+function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind !== "folder" || !c.before) return true
-  const after =
-    c.after && c.changes.place !== "trashed" ? new Set(bindersOf(c.after).map(b => b.id)) : new Set<string>()
-  return bindersOf(c.before)
-    .map(b => b.id)
-    .filter(b => !after.has(b))
-    .every(
-      binder =>
-        input.read.find(ANSWER_SHEET.id, [
-          { key: "binder", eq: binder },
-          { key: "state", eq: "answering" },
-        ]).length === 0,
-    )
+  const after = c.after && c.changes.place !== "trashed" ? c.after : undefined
+  const changed = new Set(c.changes.pages.map(p => p.id))
+  return bindersOf(c.before).every(before => {
+    const open = input.read.find(ANSWER_SHEET.id, [
+      { key: "binder", eq: before.id },
+      { key: "state", eq: "answering" },
+    ])
+    if (open.length === 0) return true
+    const found = after ? findBinder(after, before.id) : NO_BINDER
+    if (found === NO_BINDER) return false
+    if (!isAI(c.actor)) return true
+    return pageIds(before) === pageIds(found) && !before.lineup.some(p => changed.has(p.id))
+  })
 }
 
-export const OPEN_ANSWER_SHEET = kit.definePermission({
-  id: "open-answer-sheet",
-  title: "A binder being answered cannot be removed",
+export const ANSWERING_BINDER = kit.definePermission({
+  id: "answering-binder",
+  title: "A question being answered stays as it is",
   aiDescription:
-    "the binder has an answer sheet the user has not settled; the user submits or cancels it first (the AI that asked can withdraw it with answer-sheet-withdraw)",
+    "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages. Withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
   readsSubjects: () => [ANSWER_SHEET.id],
   denies: () => false,
-  keeps: keepsOpenSheets,
+  keeps: keepsAnswering,
 })
