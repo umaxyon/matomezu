@@ -13,7 +13,7 @@ import { overlaid, sourceOf } from "./record-source"
 import { type Counters, REMOVED, type RecordChange, withCounters, withRecords } from "./records"
 import type { Settings } from "./settings"
 
-// バルクの中のアクション 1 つ: アクションと引数と宛先と、それに前の結果を入れるフィル、そのアクションの id の振り方・時点・日付・言語
+// バルクの中のアクション 1 つ: アクションと引数と宛先と、それに前の結果を入れる fill、そのアクションの id の振り方・時点・日付・言語
 export interface BulkAction {
   action: string
   args: unknown
@@ -68,7 +68,7 @@ export function bulkActionOf(
   }
 }
 
-// フィル: バルクの中のアクションの引数か宛先に、行う前に、前のアクションの結果を入れる指図。result 番目（0 から。そのアクションより前）のアクションが返した結果
+// fill の 1 つ: バルクの中のアクションの引数か宛先に、行う前に、前のアクションの結果を入れる指図。result 番目（0 から。そのアクションより前）のアクションが返した結果
 // （path が有れば、そこを . で区切ってたどった値。並びの中は番号で指す）を、into（args. のあとに . で区切った場所か、on.book・on.page・on.record）に入れる。
 // 行うときに振る id（作ったバインダなど）を、あとのアクションに渡すため
 export interface BulkFill {

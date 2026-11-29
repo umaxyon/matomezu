@@ -193,7 +193,7 @@ test("送られた日付は行い直しでもそのまま使い、無ければ�
   })
 })
 
-test("フィルは、前のアクションの結果（path をたどった値）を、引数の場所（入れ子・並びの中も）か宛先に入れる", () => {
+test("fill は、前のアクションの結果（path をたどった値）を、引数の場所（入れ子・並びの中も）か宛先に入れる", () => {
   const results = [{ page: "np", list: [{ id: "a" }, { id: "b" }] }, "x"]
   expect(
     filled(
@@ -208,7 +208,7 @@ test("フィルは、前のアクションの結果（path をたどった値）
       results,
     ),
   ).toEqual({ args: { keep: 1, deep: [{ v: "b" }], page: "np", made: { all: "x" } }, on: { page: "np" } })
-  // フィルが無ければ、そのまま
+  // fill が無ければ、そのまま
   const args = { $result: 0 }
   expect(filled(args, undefined, [], results)).toEqual({ args, on: undefined })
 })
