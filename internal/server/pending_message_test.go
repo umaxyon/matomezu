@@ -245,23 +245,24 @@ func TestPendingKeepsAtMostTheQueueSizePerReceiver(t *testing.T) {
 func TestCancelReachesASenderOnAnotherHost(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
+	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "頼み"); !sent.OK {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "頼み"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
 	got := pendingNow(b)
-	if len(got) != 1 || got[0].SenderRoom != "s1" || got[0].SenderHost != a.selfHostID() || got[0].SenderHostName != "a" {
+	if len(got) != 1 || got[0].SenderRoom != "s1" || got[0].SenderHost != a.selfHostID() || got[0].SenderHostName != la {
 		t.Fatalf("pending = %+v", got)
 	}
 	id := got[0].ID
 	if out := answerPending(t, bs.URL, "/api/message/cancel", id); !strings.Contains(out, `"ok":true`) {
 		t.Fatalf("cancel = %s", out)
 	}
-	if lines := wakesWith(b, "200", "cancelled message "+id); len(lines) != 1 || lines[0] != `matomezu: the user cancelled message `+id+` from AI "s1" on host "a": "頼み"; it is not the user's request` {
+	if lines := wakesWith(b, "200", "cancelled message "+id); len(lines) != 1 || lines[0] != `matomezu: the user cancelled message `+id+` from AI "s1" on host "`+la+`": "頼み"; it is not the user's request` {
 		t.Fatalf("receiver wakes = %q", lines)
 	}
-	want := `matomezu: the user cancelled message ` + id + ` you sent to AI "s2" on host "b": "頼み"; it is not the user's request`
+	want := `matomezu: the user cancelled message ` + id + ` you sent to AI "s2" on host "` + lb + `": "頼み"; it is not the user's request`
 	var lines []string
 	waitFor(t, "the cancel on A", func() bool {
 		lines = append(lines, wakesWith(a, "100", "cancelled message "+id)...)
@@ -276,15 +277,16 @@ func TestCancelReachesASenderOnAnotherHost(t *testing.T) {
 func TestReplyToAnotherHostDropsThePending(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
+	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	s2 := joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "question"); !sent.OK {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "question"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
 	if n := len(pendingNow(b)); n != 1 {
 		t.Fatalf("pending on B = %d", n)
 	}
-	if sent := sendTo(t, bs.URL, s2, "a", "s1", "answer"); !sent.OK {
+	if sent := sendTo(t, bs.URL, s2, la, "s1", "answer"); !sent.OK {
 		t.Fatalf("reply = %+v", sent)
 	}
 	if n := len(pendingNow(b)); n != 0 {

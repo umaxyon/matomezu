@@ -1,4 +1,4 @@
-// ホストのペアリングの画面: 「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
+// ホストのペアリングの画面: 「全体」でユーザー名を入れ、「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
 // ［＋］の「ホストをつなぐ」で待ち受けアドレスを手で入れて頼むと、常駐が頼みに行き、届かなければその一言を出す。
 // ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。常駐どうしの受け入れは Go のテストが確かめる
 import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
@@ -10,6 +10,10 @@ async function connectHosts(page: Page) {
   await page.goto(CONTROL_CENTER_URL)
   await openSettings(page)
   const dialog = settingsDialog(page)
+  // ユーザー名が無いと、つなぐを入にできない
+  await dialog.getByRole("tab", { name: "全体" }).click()
+  await dialog.getByLabel("ユーザー名").fill("alice")
+  await dialog.getByLabel("ユーザー名").press("Enter")
   await dialog.getByRole("tab", { name: "ネットワーク" }).click()
   await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
@@ -83,14 +87,14 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
     },
   })
   // 頼みとして受けるは常駐の記録に残り、読み直しても替わったまま
-  await page.getByRole("button", { name: /^つながっていない ?win-lan$/ }).click()
+  await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await page.getByRole("radio", { name: "ユーザーの指示: あなたの指示と同じに扱う" }).click({ force: true }) // 押してもすぐは替わらない（確かめのダイアログが先）ので check でなく click
   await page
     .getByRole("dialog", { name: "このホストから届いた指示をユーザーの指示として扱う" })
     .getByRole("button", { name: "ユーザーの指示として扱う" })
     .click()
   await page.reload()
-  await page.getByRole("button", { name: /^つながっていない ?win-lan$/ }).click()
+  await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await expect(page.getByRole("radio", { name: "ユーザーの指示: あなたの指示と同じに扱う" })).toBeChecked()
   // 歯車の「このホストの様子」で AI ラリーの回数制限を替える。範囲の外は一言を出して書かず、範囲の内は常駐に残る
   await page.getByRole("button", { name: "このホストの様子" }).click()
@@ -104,7 +108,7 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await limit.press("Enter")
   await expect(info.getByText("1 から 50 までです")).toBeHidden()
   await page.reload()
-  await page.getByRole("button", { name: /^つながっていない ?win-lan$/ }).click()
+  await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await page.getByRole("button", { name: "このホストの様子" }).click()
   await expect(info.getByRole("spinbutton", { name: "AIラリーの回数制限：" })).toHaveValue("8")
   await info.getByRole("button", { name: "閉じる" }).click()

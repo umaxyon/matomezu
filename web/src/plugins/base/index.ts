@@ -634,6 +634,7 @@ export const BASE = defineBuiltin(
       BACKGROUND_PRINT,
     ],
     userSettings: [
+      USER_NAME,
       LANG,
       SKIN,
       KEYS,
@@ -649,7 +650,6 @@ export const BASE = defineBuiltin(
       SOFT_BREAK,
       SHOW_UNREADABLE_FOLDER,
       UPDATE_CHECK,
-      USER_NAME,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
     papers: PAPERS,

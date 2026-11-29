@@ -35,6 +35,7 @@ func pairedReceiverWorlds(t *testing.T) (a, b *Hub, aURL, bURL, tallyID, s2 stri
 func TestPayloadsAcrossHosts(t *testing.T) {
 	t.Parallel()
 	a, b, aURL, bURL, id, s2 := pairedReceiverWorlds(t)
+	la := aliasIn(t, b)
 	bID := b.selfHostID()
 	// pendingOn は、b の承認待ちのうち本文が body の物
 	pendingOn := func(body string) (PendingMessage, bool) {
@@ -58,7 +59,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}{
 		{name: "the user's payload to a workroom on the other host",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":"やあ"}]`, bID), ok: true,
-			wakes: []string{`matomezu from the user on host "a": "やあ"`}, pending: "やあ"},
+			wakes: []string{`matomezu from the user on host "` + la + `": "やあ"`}, pending: "やあ"},
 		{name: "nobody is in the workroom on the other host",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"だれもいない","hostId":%q},"id":"w1","text":"t",%s}]`, bID, undelivered), ok: true,
 			log: "undelivered:w1:no-recipient"},
@@ -86,7 +87,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		if c.log != "" {
 			waitFor(t, c.name, func() bool { _, log := tally(t, a, id); return slices.Contains(log, c.log) })
 		}
-		if p, ok := pendingOn(c.pending); c.pending != "" && (!ok || p.Receiver != s2 || p.SenderRoom != "" || p.SenderHostName != "a") {
+		if p, ok := pendingOn(c.pending); c.pending != "" && (!ok || p.Receiver != s2 || p.SenderRoom != "" || p.SenderHostName != la) {
 			t.Fatalf("%s: pending = %+v %v", c.name, p, ok)
 		}
 	}
@@ -108,7 +109,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		told = append(told, wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{}))...)
 		return len(told) > 0
 	})
-	if len(told) != 1 || !strings.HasPrefix(told[0], `matomezu: "the payload you sent to the workroom だれもいない on host b was not delivered (no-recipient: `) {
+	if len(told) != 1 || !strings.HasPrefix(told[0], `matomezu: "the payload you sent to the workroom だれもいない on host `+aliasIn(t, a)+` was not delivered (no-recipient: `) {
 		t.Fatalf("told = %q", told)
 	}
 	var fromAI []string
@@ -119,7 +120,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	b.mu.Lock()
 	rallied := b.rallies[rallyKey{fromHost: a.selfHostID(), fromRoom: "s1", to: s2}]
 	b.mu.Unlock()
-	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "a": "AIから"`}) || rallied != 1 {
+	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `": "AIから"`}) || rallied != 1 {
 		t.Fatalf("from the AI = %q, rallied %d", fromAI, rallied)
 	}
 	// レシーバー宛て: 受ける側の利用者が受けるにするまでは not-accepted。受けるにすると、そのペアリングしたホストを行う者にしてレシーバーを行い、
@@ -150,7 +151,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}{
 		{id: "r2", n: 2, next: `[]`, bLog: "user::r2:@" + aID},
 		{id: "r3", n: -1, next: `[]`, aLog: "undelivered:r3:refused"},
-		{id: "r4", n: 1, next: `[{"to":{"workroom":"s2"},"text":"届いた"}]`, bLog: "user::r4:@" + aID, wake: `matomezu from the user on host "a": "届いた"`},
+		{id: "r4", n: 1, next: `[{"to":{"workroom":"s2"},"text":"届いた"}]`, bLog: "user::r4:@" + aID, wake: `matomezu from the user on host "` + la + `": "届いた"`},
 		{id: "r5", n: 1, next: fmt.Sprintf(`[{"to":{"workroom":"s1","hostId":%q},"text":"返す"}]`, aID), aLog: "undelivered:r5:refused"},
 	} {
 		if out, err := a.Perform(fromWindow(toB(c.id, c.n, c.next), id)); err != nil || !out.OK {
@@ -168,7 +169,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 				got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
 				return len(got) > 0
 			})
-			if p, ok := pendingOn("届いた"); !slices.Equal(got, []string{c.wake}) || !ok || p.SenderHostName != "a" {
+			if p, ok := pendingOn("届いた"); !slices.Equal(got, []string{c.wake}) || !ok || p.SenderHostName != la {
 				t.Fatalf("%s: wakes = %q, pending %+v %v", c.id, got, p, ok)
 			}
 		}
@@ -204,7 +205,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
 		return len(got) > 0
 	})
-	if !slices.Equal(got, []string{`matomezu from the user on host "a": "いくつ？" (replyTo "q1")`}) {
+	if !slices.Equal(got, []string{`matomezu from the user on host "` + la + `": "いくつ？" (replyTo "q1")`}) {
 		t.Fatalf("question = %q", got)
 	}
 	reply := func() MessageSent {

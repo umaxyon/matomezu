@@ -5,7 +5,7 @@ import type { SettingDef } from "../../../core/def/setting"
 import { problem } from "../../../core/errors"
 import type { Lang } from "../../../core/i18n/i18n"
 import { KeyChangesSchema, NO_KEY_CHANGES } from "../../../core/keys"
-import { settingSchema } from "../../../core/settings"
+import { connectHostsOn, type Settings, settingSchema, userNameOf } from "../../../core/settings"
 import { kit } from "../kit"
 
 declare module "../../../core/catalog" {
@@ -54,6 +54,11 @@ export const KEYS = kit.defineSetting({
   default: NO_KEY_CHANGES,
   role: "keys",
 })
+
+// lacksUserName は、利用者の設定 settings が、ほかのホストとつなぐ（role connect-hosts）が入なのに利用者名（role user-name）が空か。
+// ほかのホストは利用者名でこのホストを見分けるので、利用者の設定を変えるアクションはこの設定を書かず、画面は送る前に止める
+export const lacksUserName = (catalog: CoreCatalog, settings: Settings): boolean =>
+  connectHostsOn(catalog, settings) && userNameOf(catalog, settings) === ""
 
 // 言語の項目で選んでいる言語パック: 選んだパックか、選んでいない・使えなければ今の言語 lang のパック
 export function shownLanguagePack(catalog: CoreCatalog, settings: Readonly<Record<string, unknown>>, lang: Lang) {

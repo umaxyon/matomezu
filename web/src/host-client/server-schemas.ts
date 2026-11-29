@@ -107,6 +107,7 @@ export const HostPeersSchema = z.object({
     z.object({
       hostId: z.string(),
       label: z.string(),
+      userLabel: z.string(),
       state: z.enum(["connected", "unreachable", "key-mismatch", "update-this", "update-that"]),
       workrooms: z
         .array(
@@ -124,7 +125,10 @@ export const HostPeersSchema = z.object({
       userName: z.string().optional(),
     }),
   ),
-  found: z.array(z.object({ hostId: z.string(), name: z.string(), userName: z.string(), addr: z.string() })),
+  found: z.array(
+    z.object({ hostId: z.string(), name: z.string(), userName: z.string(), label: z.string(), addr: z.string() }),
+  ),
+  requests: z.array(z.object({ request: z.string(), label: z.string() })),
   pairing: z
     .object({
       phase: z.enum([
@@ -141,6 +145,7 @@ export const HostPeersSchema = z.object({
       hostId: z.string().optional(),
       name: z.string().optional(),
       userName: z.string().optional(),
+      label: z.string().optional(),
       code: z.string().optional(),
       reason: z.string().optional(),
     })
