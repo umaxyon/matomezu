@@ -27,16 +27,14 @@ export function WorkroomView({
   row,
   visitor,
   detail,
-  hidden,
 }: {
   row: WorkroomRow | undefined
   visitor: VisitorRow | undefined
   detail: Picked | undefined
-  hidden: boolean
 }) {
   const t = useMessages(kit)
   return (
-    <Panel className={styles.room} data-max={hidden} aria-hidden={hidden} inert={hidden} data-workroom-panel>
+    <Panel className={styles.room} data-workroom-panel>
       {detail ? (
         <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
       ) : visitor ? (

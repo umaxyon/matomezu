@@ -86,7 +86,17 @@ export const HostStatusSchema = z.object({
   wsl: z.boolean().optional(),
   failed: z.enum(["port-in-use", "listen"]).optional(),
   wslProxy: z
-    .enum(["starting", "running", "unavailable", "update-windows", "update-this", "port-in-use", "listen", "stopped"])
+    .enum([
+      "starting",
+      "not-listening",
+      "running",
+      "unavailable",
+      "update-windows",
+      "update-this",
+      "port-in-use",
+      "listen",
+      "stopped",
+    ])
     .optional(),
   wslProxyAddrs: z.array(z.string()).optional(),
   firewall: z.enum(["allowed", "absent", "ineffective"]).optional(),

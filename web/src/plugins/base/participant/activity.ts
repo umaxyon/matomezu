@@ -40,6 +40,13 @@ declare module "../../../core/catalog" {
     aiWorkroomIdle?(workroom: string, read: RecordReader): string | undefined
     // aiWorkroomIdle が読む種類
     aiWorkroomIdleReads?: readonly string[]
+    // ワークルーム workroom の作業でなくなった作業のレコード key が、今どうなっているかを言う AI に見せる英語の句（頭に作業の名前を付けて 1 文になる。
+    // 例「is completed (it is in the done lane).」「was removed.」）。called は句の中でそのワークルームを呼ぶ名前（例: ワークルームの名前、your workroom）。
+    // 作業が替わった知らせに添える（work-change.ts）。key の種類が workroomWorkSubjects に無ければ呼ばない。
+    // read はレコードの読み口で、読めるのは aiFormerWorkReads に書いた種類だけ（ほかは none と空）
+    aiFormerWork?(key: WorkKey, workroom: string, called: string, read: RecordReader): string
+    // aiFormerWork が読む種類
+    aiFormerWorkReads?: readonly string[]
     // workroomWork が答える作業のレコードの種類（key の種類）。どれも completesWork と workRecordName を持つ（台帳アセンブルが確かめる。E133）。
     // ここに無い種類を答えたら、その作業のワーカーブックは作らず、ワークルーム自身のブックを使う
     workroomWorkSubjects?: readonly string[]
@@ -114,6 +121,26 @@ export const aiWorkroomIdleIn = (catalog: CoreCatalog, read: RecordReader, workr
       return text ? [text] : []
     })
     .join(" ")
+
+// 機能台帳 catalog で、作業でなくなった作業のレコードの今を言うのに読む種類（どの種類の aiFormerWorkReads も合わせた物）
+export const aiFormerWorkReadsOf = (catalog: CoreCatalog): readonly string[] => [
+  ...new Set([...catalog.subjects.values()].flatMap(s => (s.aiFormerWork ? (s.aiFormerWorkReads ?? []) : []))),
+]
+
+// 読み口 read から、ワークルーム workroom の作業でなくなった作業のレコード key の今を言う句: key の種類を workroomWorkSubjects に持つ種類の
+// aiFormerWork の答え（機能台帳の並びで先の物。無ければ空）。called は句の中でワークルームを呼ぶ名前。その aiFormerWorkReads の種類だけを読ませる
+export function aiFormerWorkIn(
+  catalog: CoreCatalog,
+  read: RecordReader,
+  key: WorkKey,
+  workroom: string,
+  called: string,
+): string {
+  for (const s of catalog.subjects.values())
+    if (s.aiFormerWork && s.workroomWorkSubjects?.includes(key.subject))
+      return s.aiFormerWork(key, workroom, called, narrowed(read, s.aiFormerWorkReads ?? []))
+  return ""
+}
 
 // 読み口 source から、ワークルーム workroom の作業を答える（workroomWorkIn。読むのは workroomWorkReads に書いた種類だけ）
 export const workroomWorkFrom = (

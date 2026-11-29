@@ -29,6 +29,7 @@ export {
   type CodeSpan,
   ColorPicker,
   Confirm,
+  ControlCenterMaximizeScope,
   type CornerStatusProps,
   CrownIcon,
   controlClass,
