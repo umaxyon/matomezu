@@ -5,6 +5,7 @@ import {
   type ActionContext,
   type Actor,
   isAI,
+  isUser,
   NO_RECORD,
   NO_WORKROOM,
   type RecordOf,
@@ -53,9 +54,10 @@ export const workroomsOf = (ctx: Records): { id: string; name: string }[] =>
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
     .map(w => ({ id: w.id, name: w.name }))
 
-// 行った者を写す。入っているワークルームを確かめられない AI は null（参加が確定していない AI とビジターは、参加を頼む役のほかのアクションを断られるので来ない）
+// 行った者を写す。入っているワークルームを確かめられない AI と、ペアリングしたホストは null（参加が確定していない AI とビジターは、参加を頼む役のほかのアクションを断られるので来ない）
 export function byOf(actor: Actor, ctx: Records): By | null {
-  if (!isAI(actor)) return { kind: "user" }
+  if (isUser(actor)) return { kind: "user" }
+  if (!isAI(actor)) return null
   const id = workroomOfActor(actor)
   if (id === NO_WORKROOM) return null
   const room = workroomOf(ctx, id)

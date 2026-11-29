@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -37,10 +38,19 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	waitFor(t, "the request on B", func() bool { return len(requestsOf(b)) == 1 })
 	userDoes(t, b, "@matomezu/network:pairing-accept", requestsOf(b)[0].ID)
 	waitFor(t, "accepted", func() bool { return pairingPhase(a) == "accepted" })
-	a.CheckPeers()
+	// 1 度の問いは、重いと答えが間に合わず届かないとされるので、つながるまで問い直す
+	asked := time.Time{}
 	waitFor(t, "both connected", func() bool {
 		pa, pb := a.HostPeers().Paired, b.HostPeers().Paired
-		return len(pa) == 1 && pa[0].State == PeerConnected && pa[0].Label == "b" && len(pb) == 1 && pb[0].State == PeerConnected && pb[0].Label == "a"
+		if len(pa) == 1 && pa[0].State == PeerConnected && pa[0].Label == "b" && len(pb) == 1 && pb[0].State == PeerConnected && pb[0].Label == "a" {
+			return true
+		}
+		if time.Since(asked) > 500*time.Millisecond {
+			a.CheckPeers()
+			b.CheckPeers()
+			asked = time.Now()
+		}
+		return false
 	})
 	return as, bs, a, b
 }
@@ -169,7 +179,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	good := Envelope{ID: "e1", From: Address{Host: a.selfHostID(), Workroom: "s1"}, To: Address{Host: bID, Workroom: "s2"}, Text: "hi"}
+	good := Envelope{ID: "e1", From: Address{Host: a.selfHostID(), Workroom: "s1"}, To: Address{Host: bID, Workroom: "s2"}, Text: "hi", Sender: "ai"}
 	forged := good
 	forged.From.Host = strings.Repeat("c", 64)
 	elsewhere := good
@@ -181,7 +191,18 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 	empty.ID, empty.Text = "e3", ""
 	longCancel := good
 	longCancel.ID, longCancel.Text, longCancel.Cancel = "e4", "", strings.Repeat("x", envelopeIDMax+1)
-	for name, env := range map[string]Envelope{"forged": forged, "elsewhere": elsewhere, "cancel with a long text": cancelWithText, "empty": empty, "long cancel": longCancel} {
+	// 送り手の種類は ai か user（user ならワークルームが無い）だけ。matomezu を名乗る封筒は、届かなかった結果を偽れるので断る
+	noSender, byMatomezu, userInRoom := good, good, good
+	noSender.ID, noSender.Sender = "e5", ""
+	byMatomezu.ID, byMatomezu.Sender = "e6", "matomezu"
+	userInRoom.ID, userInRoom.Sender = "e7", "user"
+	// レシーバー宛ては、ワークルームも本文も持たない。返事の封筒はレシーバーを持たない
+	toReceiverInRoom := good
+	toReceiverInRoom.ID, toReceiverInRoom.Text, toReceiverInRoom.Receiver, toReceiverInRoom.Plugin = "e8", "", &engine.ReceiverDestination{Receiver: "ex16:tally-receive"}, "ex16"
+	replyWithReceiver := toReceiverInRoom
+	replyWithReceiver.ID, replyWithReceiver.To.Workroom, replyWithReceiver.Plugin, replyWithReceiver.InReplyTo = "e9", "", "", "q1"
+	for name, env := range map[string]Envelope{"forged": forged, "elsewhere": elsewhere, "cancel with a long text": cancelWithText, "empty": empty, "long cancel": longCancel,
+		"no sender": noSender, "by matomezu": byMatomezu, "the user in a workroom": userInRoom, "a receiver in a workroom": toReceiverInRoom, "a reply with a receiver": replyWithReceiver} {
 		if got := post(env); got != http.StatusBadRequest {
 			t.Fatalf("%s = %d", name, got)
 		}

@@ -1,7 +1,7 @@
 // ロック: ロック中のブック・ページは利用者も AI も変えられない（認可ステップ lock が止める）。外せるのは利用者だけ
 
 import { expect, test } from "bun:test"
-import { type Actor, AI, USER } from "../../../web/src/core/actor"
+import { type Actor, AI, PAIRED_HOST, USER } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
 import type { MessageKey } from "../../../web/src/core/catalog"
 import { changesOf } from "../../../web/src/core/changes"
@@ -58,7 +58,7 @@ test("ロック中のページは変えられず消せない。ほかのペー�
   expect(actions.perform("@matomezu/base:page-remove", { page: first }, { book: "b1" }).ok).toBe(true)
 })
 
-test("AI はロックを掛けられるが外せない（userOnly のアクションは断る）", () => {
+test("AI とペアリングしたホストはロックを掛けられるが外せない（userOnly のアクションは断る）", () => {
   const { state } = newStore()
   const ctx = (actor: Actor = USER) => ({
     catalog: CORE_CATALOG,
@@ -85,6 +85,7 @@ test("AI はロックを掛けられるが外せない（userOnly のアクシ�
   }
   expect(run("@matomezu/base:book-lock", AI).ok).toBe(true)
   expect(run("@matomezu/base:book-unlock", AI)).toEqual({ ok: false, reason: "not-allowed" })
+  expect(run("@matomezu/base:book-unlock", PAIRED_HOST)).toEqual({ ok: false, reason: "not-allowed" })
   expect(run("@matomezu/base:book-unlock").ok).toBe(true)
 })
 
@@ -109,7 +110,7 @@ test("変える所を言わないアクションは、行う前にはページ�
   // ロックの印を外せるのは、利用者の、掛け外しのアクションだけ
   const unlocked = { ...before, lineup: [drawingPage("p1", { title: "1" })] }
   const unlock = CORE_CATALOG.actions.get("@matomezu/base:page-unlock")!
-  const kept = (by: typeof action, actor: typeof USER | typeof AI) =>
+  const kept = (by: typeof action, actor: Actor) =>
     LOCK.keeps!({
       kind: "folder",
       action: by,
@@ -121,6 +122,7 @@ test("変える所を言わないアクションは、行う前にはページ�
     })
   expect(kept(unlock, USER)).toBe(true)
   expect(kept(unlock, AI)).toBe(false)
+  expect(kept(unlock, PAIRED_HOST)).toBe(false)
   expect(kept(action, USER)).toBe(false)
 })
 

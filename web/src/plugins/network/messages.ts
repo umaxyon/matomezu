@@ -225,6 +225,28 @@ export const NETWORK_MESSAGES = defineMessages({
     en: "Change whether a host is on the host list for AIs",
     ja: "ホストを AI 用ホストリストに載せるかを変える",
   },
+  "Change whether a host's payloads to plugins are taken": {
+    en: "Change whether a host's payloads to plugins are taken",
+    ja: "ホストから届いたプラグイン宛ての 1 通を受けるかを変える",
+  },
+  "Payloads to plugins from {name}:": {
+    en: "Payloads to plugins from {name}:",
+    ja: "{name}から届いたプラグイン宛ての 1 通:",
+  },
+  "Whether payloads to plugins from this host are taken": {
+    en: "Whether payloads to plugins from this host are taken",
+    ja: "このホストから届いたプラグイン宛ての 1 通を受けるか",
+  },
+  "Not accepted": { en: "Refuse", ja: "受けない" },
+  Accepted: { en: "Accept", ja: "受ける" },
+  "Take payloads to plugins from this host": {
+    en: "Take payloads to plugins from this host",
+    ja: "このホストから届いたプラグイン宛ての 1 通を受ける",
+  },
+  "{name} runs the receivers of your plugins, which change your records. It cannot do what only you do": {
+    en: "{name} runs the receivers of your plugins, which change your records. It cannot do what only you do",
+    ja: "{name}が、こちらのプラグインのレシーバーを動かし、こちらの記録を書き換えられるようになります。利用者だけの操作はできません",
+  },
   "Workrooms of this host on the host list for AIs": {
     en: "Workrooms of this host on the host list for AIs",
     ja: "AI 用ホストリストに載せるこのホストのワークルーム",
