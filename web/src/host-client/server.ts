@@ -182,8 +182,7 @@ function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
   }
 }
 
-// hold は、窓が中身を持つ物を常駐に名乗るか（名乗らなければ、常駐は全部のページを中身ごと知らせる）
-export function serverClient(net: Net = browserNet, { hold = false }: { hold?: boolean } = {}): HostClient {
+export function serverClient(net: Net = browserNet): HostClient {
   // 確かめた世界のページとフォルダ（id → 置き場所から読んだままの中身と版）
   type Rows = Map<string, { row: unknown; version: number }>
   // 届いた行 row（版 version）で、持っている行 have を置き換えるか: 版が新しいか、同じ版で、持っているのがページメタだけの行で、届いたのが中身を持つ行
@@ -193,7 +192,7 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
     have.version < version ||
     (have.version === version && namesPageMetaRow(have.row) && !namesPageMetaRow(row))
   const confirmed: { pages: Rows; folders: Rows } = { pages: new Map(), folders: new Map() }
-  // 中身を持つページの id（常駐が最後に決めた物。null なら名乗っていない: 全部のページを中身ごと持つ）
+  // 中身を持つページの id（常駐が最後に決めた物。null なら、名乗りの答えをまだ受けていない: 届いた行をそのまま持つ。窓の id を添えて読んだ行は、常駐がもうページメタだけにしている）
   let heldPages: Set<string> | null = null
   // 名乗りを送ってから答えまでに、常駐が中身ごと知らせたページ（答えに無くても、ページメタに戻さない。知らせの方が答えより先に届くことがある。送っていなければ null）
   let heldWhileAsking: Set<string> | null = null
@@ -292,7 +291,10 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
     const during: During = { ids: new Set(), replays: [] }
     reading.add(during)
     try {
-      const res = await net.fetch("api/data").catch(() => null)
+      // 窓の id があれば添え、中身を持たないページをページメタだけで受ける（まだ名乗っていなければ、何も中身を持たない窓として）。id が無ければ全部を中身ごと
+      const res = await net
+        .fetch(client ? `api/data?client=${encodeURIComponent(client)}` : "api/data")
+        .catch(() => null)
       if (!res || res.status === 404) throw new NoServer()
       if (!res.ok) fail("E401", { status: `${res.status}` })
       take(DataSchema.parse(await res.json()), during)
@@ -799,7 +801,7 @@ export function serverClient(net: Net = browserNet, { hold = false }: { hold?: b
       let stuckAs = ""
       let holding = false
       const tellHeld = () => {
-        if (!hold || holding || !client || stuckAs === client) return
+        if (holding || !client || stuckAs === client) return
         const entries = next.heldEntries()
         const now = JSON.stringify(entries)
         if (heldAs?.client === client && heldAs.entries === now) return
