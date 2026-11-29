@@ -114,11 +114,13 @@ export interface HostStatus {
 // ineffective は許可しようとしたがつなげない（UAC が通らない・PC の設定で効かない など。理由は分けない）
 export type FirewallState = "allowed" | "absent" | "ineffective"
 
-// WSLプロキシ（NAT の WSL の常駐が Windows で立てる matomezu）の様子: starting は立てている（終わって立て直しを待つ間も）、running は Windows の LAN で待っている、
+// WSLプロキシ（NAT の WSL の常駐が Windows で立てる matomezu）の様子: starting は立てている（終わって立て直しを待つ間も）、
+// not-listening は版を確かめ合ったが Windows の LAN で待っていない（許可する前。規則は読み書きできる）、running は Windows の LAN で待っている、
 // unavailable は立たない（Windows に matomezu が無い・古い）、update-windows・update-this はやり取りの版が合わない（古い方を更新する）、
-// port-in-use は Windows でそのポートがほかに使われている、listen は Windows で待てない（そのほか）、stopped は待ち始めたあとで終わり、立て直しも使い切った
+// port-in-use は Windows でそのポートがほかに使われている、listen は Windows で待てない（そのほか）、stopped は版を確かめ合ったあとで終わり、立て直しも使い切った
 export type WslProxyState =
   | "starting"
+  | "not-listening"
   | "running"
   | "unavailable"
   | "update-windows"
