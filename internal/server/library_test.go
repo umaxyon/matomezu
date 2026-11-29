@@ -121,6 +121,49 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 	}
 }
 
+// 利用者の設定が対象のアクション（書庫から名前だけを読む）だけのバルクには、全部のブックをページメタだけの行で渡し、アノテーションは渡さない。
+// ほかのアクションと混ざったバルクには、本物の行の全部を渡す
+func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
+	t.Parallel()
+	_, hub := newServerOn(t, Options{}, libraryStore(t, true))
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	inputs := func(steps ...engine.BulkAction) engine.Input {
+		t.Helper()
+		in := engine.Input{Actions: steps}
+		if err := hub.performInputs(&in); err != nil {
+			t.Fatal(err)
+		}
+		return in
+	}
+	ids := func(rows []json.RawMessage) []string {
+		out := []string{}
+		for _, r := range rows {
+			var head struct{ ID string }
+			_ = json.Unmarshal(r, &head)
+			out = append(out, head.ID)
+		}
+		return out
+	}
+	settings := step("@matomezu/base:settings-set", `{"values":{"@matomezu/base:lang":"matomezu:ja"},"only":"unset"}`, nil)
+	names := inputs(settings)
+	if !names.MetaPages || len(names.Annotations) != 0 || !slices.Equal(ids(names.Pages), []string{"p1", "s1"}) {
+		t.Fatalf("a settings bulk = meta %v, pages %v, annotations %v", names.MetaPages, ids(names.Pages), names.Annotations)
+	}
+	for _, p := range names.Pages {
+		if !strings.Contains(string(p), `"unheld":true`) {
+			t.Fatalf("a page of a settings bulk = %s", p)
+		}
+	}
+	if got := ids(names.Folders); len(got) < 5 || !slices.Equal(got[:5], []string{"b1", "b2", "f1", storage.HomeID, storage.TrashID}) || got[len(got)-1] != ticketsHistoryYard {
+		t.Fatalf("the folders of a settings bulk = %v", got)
+	}
+	mixed := inputs(settings, step("@matomezu/base:page-update", `{"title":"x"}`, &engine.On{Page: "p1"}))
+	if mixed.MetaPages || !slices.Equal(ids(mixed.Pages), []string{"p1", "s1"}) || strings.Contains(string(mixed.Pages[0]), `"unheld"`) {
+		t.Fatalf("a mixed bulk = meta %v, pages %v", mixed.MetaPages, ids(mixed.Pages))
+	}
+}
+
 // 上へたどるフォルダが輪になっていても、通ったフォルダで止まる
 func TestFoldersAboveStopOnALoop(t *testing.T) {
 	t.Parallel()

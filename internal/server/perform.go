@@ -210,6 +210,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 // （バックヤードは、バックヤードにまだ無いブックを作って置くアクションのため）
 func (h *Hub) performInputs(in *engine.Input) error {
 	all := false
+	names := 0     // 書庫から名前だけを読むアクションの数（バルクの全部がそうなら、ページはページメタだけの行で渡す）
 	yards := false // レコードが対象のアクションがある（フォローステップがバックヤードの中のブックを引くので、バックヤードの行も渡す）
 	books := []string{}
 	entries := []string{} // 宛先のページがブックに入っていないときの、渡すエントリ（そのページか、それを持つバインダ）
@@ -221,11 +222,13 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		}
 	}
 	for i, step := range in.Actions {
-		needs, err := h.engine.RecordNeeds(step.Action, step.Args)
+		needs, err := h.engine.ActionNeeds(step.Action, step.Args)
 		if err != nil {
 			return err
 		}
 		switch {
+		case needs.Names:
+			names++
 		case needs.Subject != "":
 			for _, id := range needs.Books {
 				add(id)
@@ -261,6 +264,11 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		}
 	}
 	in.Annotations = map[string]json.RawMessage{}
+	if names == len(in.Actions) {
+		h.namesInputs(in)
+		return nil
+	}
+	all = all || names > 0
 	if all {
 		order := slices.DeleteFunc(slices.Clone(h.order), h.inUnreadable)
 		in.Pages, in.Folders = h.rowsOf(append(order, h.entriesNotInBooks()...))
@@ -361,6 +369,16 @@ func (h *Hub) actorOfHeld(p Perform) *engine.Actor {
 		return h.actorOfParticipantHeld(p.Participant)
 	}
 	return nil
+}
+
+// namesInputs は、書庫から名前だけを読むアクションだけのバルクに、エンジンへ渡す書庫を in に入れる（h.mu を持って呼ぶ）: 全部のブックと、ブックに入っていないページとバインダの全部の行
+// （ページはページメタだけの行。ゴミ箱の中の物も）と、書庫ホーム・ゴミ箱・フォルダ・バックヤードの全部。ブックごと読めないブックは、渡さない（本物の行で渡しても、エンジンが書庫の表から外す）。
+// ページの中身とアノテーションは渡さない
+func (h *Hub) namesInputs(in *engine.Input) {
+	order := slices.DeleteFunc(slices.Clone(h.order), func(id string) bool { return h.inUnreadable(id) || h.bookWarnings[id].Unreadable })
+	in.MetaPages = true
+	in.Pages, in.Folders = h.rowsOfWith(append(order, h.entriesNotInBooks()...), h.pageMeta)
+	in.Folders = append(append(in.Folders, h.openRows()...), h.backyardRows()...)
 }
 
 // addNeededInputs は、エンジンが needs-rows で答えた物 ids（ブックか、参照エントリの指す先）の行を in に足す（指す先は referredEntry で決めた物）。

@@ -16,7 +16,7 @@ import {
 } from "../core/def/action"
 import type { HostMessage } from "../core/def/follow-step"
 import { binnedBetween } from "../core/entries"
-import { type Library, NO_CHANGES, pageIn } from "../core/folders"
+import { type Library, NO_CHANGES, pageIn, type TableChanges } from "../core/folders"
 import { bookOf, libraryOf } from "../core/folders-books"
 import { createdOn, withChanges } from "../core/folders-changes"
 import { atOutsideBinderPlace, atOutsidePagePlace, bookIdOf, outsideBinderIn } from "../core/folders-tree"
@@ -31,7 +31,7 @@ import { KEPT, withKeptRows } from "./kept-rows"
 import { hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
-// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuRecordNeeds の books）、
+// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books。書庫から名前だけを読むアクションだけのバルクなら、ページはページメタだけの行で metaPages）、
 // ids は振る id のもと（画面で先に行ったときの値。尽きたら randomUUID）
 // アクションバルクの中のアクション 1 つ
 interface WireBulkAction {
@@ -50,6 +50,8 @@ export interface Input {
   folders?: unknown[]
   pageKeys?: readonly string[] // pages と同じ順の、行の鍵（常駐が本文から作る指紋。同じ鍵の行は前に受けた物を使い回す）
   folderKeys?: readonly string[] // folders と同じ順の、行の鍵
+  // pages がページメタだけの行か（書庫から名前だけを読むアクションだけのバルク）。そうなら、画面の窓と同じに、中身を持たない行として書庫に入れる（行の鍵は付かない）
+  metaPages?: boolean
   settings: unknown
   annotations?: Readonly<Record<string, unknown>> // 要るブックのページのアノテーション（ページの id → 並び）
   counters?: unknown // 番号を振る種類の、区切りごとの次の番号（種類の id → 区切り → 次の番号。対象がその種類のアクションのとき）
@@ -161,6 +163,7 @@ export function perform(of: Assembled, input: Input): Output {
     catalog,
     withKeptRows(KEPT.pages, input.pages ?? [], input.pageKeys),
     withKeptRows(KEPT.folders, input.folders ?? [], input.folderKeys),
+    input.metaPages ? { metaRows: true } : {},
   )
   const books = Object.fromEntries(read.books.map(b => [b.id, b]))
   const annotations = Object.fromEntries(
@@ -221,6 +224,8 @@ export function perform(of: Assembled, input: Input): Output {
     id => atOutsidePagePlace(tables.folders, id) || atOutsideBinderPlace(tables.folders, id),
   )
   const restoring = binned.restored.filter(id => id in next)
+  // ページメタだけの行で行ったなら、ブックは組めない（changed に入らない）ので、変わった行を持つブックを、行の置き場所から引く
+  const unbuilt = input.metaPages ? booksHolding(after, done.changes) : []
   const notice = [
     shiftNotice(books, changed, tables, after),
     followedNotice(done.followed ?? []),
@@ -236,7 +241,7 @@ export function perform(of: Assembled, input: Input): Output {
     pages: rowChanges(changes.pages),
     folders: rowChanges(changes.folders),
     created: createdOn(tables, changes),
-    books: [...new Set([...changed.map(b => b.id), ...removed, ...trashingBooks, ...restoring])],
+    books: [...new Set([...changed.map(b => b.id), ...unbuilt, ...removed, ...trashingBooks, ...restoring])],
     trashing: [...trashingBooks, ...trashingPages],
     ...(done.library ? { library: done.library } : {}),
     ...(done.settings ? { settings: done.settings } : {}),
@@ -328,4 +333,13 @@ function followedNotice(followed: readonly { subject: string; id: string }[]): s
   return followed.length
     ? `Follow steps changed these records along with it: ${followed.map(f => `${f.subject} ${f.id}`).join(", ")}.`
     : null
+}
+
+// 変わった行 changes（ページとフォルダ）を持つブックの id（行がブックそのものなら、そのブック）。置き場所は、行った後の書庫 after で見る
+function booksHolding(after: Library, changes: TableChanges | undefined): string[] {
+  const ids = [...Object.keys(changes?.folders ?? {}), ...Object.keys(changes?.pages ?? {})]
+  return ids.flatMap(id => {
+    const book = after.folders[id]?.folderRole === "book" ? id : bookIdOf(after.folders, id)
+    return book === undefined ? [] : [book]
+  })
 }
