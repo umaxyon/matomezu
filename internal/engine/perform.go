@@ -36,10 +36,12 @@ type Input struct {
 	// エンジンは同じ鍵の行を前に読んだ物で使い回し、変わらない行から組んだブックを確かめ直さない）
 	PageKeys   []string `json:"pageKeys,omitempty"`
 	FolderKeys []string `json:"folderKeys,omitempty"`
-	// MetaPages なら、Pages はページメタだけの行（書庫から名前だけを読むアクションだけのバルク。ActionNeeds の Names）。エンジンは中身を持たない行として書庫に入れ、
-	// ページにもフォルダにも行の鍵を付けない（前に受けた本物の行の覚えと、そこから組んだブックを、ページメタの行で追い出さない。withRowKeys）
-	MetaPages bool            `json:"metaPages,omitempty"`
-	Settings  json.RawMessage `json:"settings"`
+	// MetaPages と MetaFolders は、名前を見るためだけに渡す行: ページメタだけの行と、それらを持つブック・バインダの行（書庫から名前だけを読むアクションだけのバルク〈ActionNeeds の Names〉の書庫の全部と、
+	// 宛先の隣のブック・バインダ。Pages・Folders と id が重ならない）。エンジンは中身を持たない行として書庫に入れる（画面の窓と同じ）。行の鍵は付けない
+	// （エンジンは鍵の付いた行と、そこから組んだブックを覚えるので、ページメタの行から組んだ物で、本物の行から組んだ物を追い出さないため）
+	MetaPages   []json.RawMessage `json:"metaPages,omitempty"`
+	MetaFolders []json.RawMessage `json:"metaFolders,omitempty"`
+	Settings    json.RawMessage   `json:"settings"`
 	// Annotations は Pages のページのアノテーション（ページの id → 並び。アノテーションの有るページの分）
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
 	// Records は対象の定義が足した種類のレコード（種類の id → id → レコード。アクションごとの宛先のレコードの和）。Counters は対象の種類の、区切り → 次の番号（アクションごとの対象の種類の和）
@@ -227,7 +229,7 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 	if seconds == 0 {
 		seconds = DefaultTimeoutSec
 	}
-	withRowKeys(&in)
+	in.PageKeys, in.FolderKeys = rowKeys(in.Pages), rowKeys(in.Folders)
 	b, err := json.Marshal(in)
 	if err != nil {
 		return Output{}, err
@@ -255,15 +257,6 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 		return Output{}, err
 	}
 	return out, nil
-}
-
-// withRowKeys は、in の行に行の鍵を付ける。ページメタだけの行のバルク（MetaPages）には、フォルダの行にも付けない
-// （エンジンは覚えたフォルダの行に、そこから組んだブックも覚えるので、ページメタの行から組んだブックで、本物の行から組んだ物を追い出さないため）
-func withRowKeys(in *Input) {
-	in.PageKeys, in.FolderKeys = nil, nil
-	if !in.MetaPages {
-		in.PageKeys, in.FolderKeys = rowKeys(in.Pages), rowKeys(in.Folders)
-	}
 }
 
 // rowKeys は、行の並び rows と同じ順の、本文のバイト列のハッシュ（中身は読まない）
