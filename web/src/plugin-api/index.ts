@@ -112,7 +112,7 @@ export type { ThemeDef } from "../core/def/theme"
 export { themeVar } from "../core/def/theme"
 export { freeTitle, IN_BACKYARD, NO_NAME, TITLE_TAKEN } from "../core/entries"
 export { enumValuesOf } from "../core/enum"
-export type { BackyardEntry, BinderFolder, BookFolder, EntryRef, Folder, WorkKey } from "../core/folders"
+export type { BackyardEntry, BinderFolder, BookFolder, EntryRef, Folder, PageMeta, WorkKey } from "../core/folders"
 // 書庫ホームとゴミ箱の id（どのマシンでも同じ）
 export { HOME_ID, TRASH_ID } from "../core/folders"
 // ステージエントリが無いときの値（useOutermostOf）・エントリを入れているフォルダの列
