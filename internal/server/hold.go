@@ -10,7 +10,7 @@ import (
 )
 
 // 窓が中身を持つ物: 窓は、中身を持つステージエントリを名乗る（POST /api/hold）。常駐は、名乗った窓には、その中のページだけを中身ごと知らせ、
-// ほかのページはページメタだけにして知らせる（changed の pages）。名乗っていない窓には、全部を中身ごと知らせる
+// ほかのページはページメタだけにして知らせる（changed の pages）。まだ名乗っていない窓は、何も中身を持たない
 
 // Hold は、窓 id が中身を持つステージエントリを entries にし、その中の全部のページの行（中身ごと。{"id", "page", "version"}）を返す
 // （名乗りと行を同じ排他で決めるので、返した行より後の変更は、中身ごと知らせる）。知らない窓なら ok が false
@@ -57,9 +57,9 @@ func (h *Hub) AssetPages(asset string) ([]string, error) {
 	return pages, nil
 }
 
-// holds は、窓 c が、ページ page の中身を持つか: 名乗っていないか、ページか、それを入れているフォルダのどれかを名乗った（h.mu を持って呼ぶ）
+// holds は、窓 c が、ページ page の中身を持つか: ページか、それを入れているフォルダのどれかを名乗った（h.mu を持って呼ぶ）
 func (h *Hub) holds(c *client, page string) bool {
-	if c.holding == nil || c.holding[page] {
+	if c.holding[page] {
 		return true
 	}
 	for _, at := range h.foldersAbove(page) {
@@ -72,9 +72,6 @@ func (h *Hub) holds(c *client, page string) bool {
 
 // pagesFor は、窓 c に知らせるページの行 notices（rowNotice の形）: 中身を持たないページは、ページメタだけ（{"id", "page": ページメタだけの行, "version"}。消したページはそのまま）。h.mu を持って呼ぶ
 func (h *Hub) pagesFor(c *client, notices []map[string]any) []map[string]any {
-	if c.holding == nil {
-		return notices
-	}
 	out := make([]map[string]any, len(notices))
 	for i, n := range notices {
 		id, _ := n["id"].(string)
@@ -112,10 +109,6 @@ func (h *Hub) pageMeta(id string, body json.RawMessage) json.RawMessage {
 func (h *Hub) broadcastChanged(event map[string]any) {
 	pages, _ := event["pages"].([]map[string]any)
 	for _, c := range h.clients {
-		if c.holding == nil {
-			h.send(c, "changed", event)
-			continue
-		}
 		own := make(map[string]any, len(event))
 		for k, v := range event {
 			own[k] = v

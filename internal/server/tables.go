@@ -478,16 +478,13 @@ func (h *Hub) Tables() ([]storage.Page, []storage.Folder) {
 }
 
 // ScreenRows は、窓が読む全部のページとフォルダ（Tables と同じ）と、そのときの読めないブック（unreadableBooks）を、ずれない組で返す。
-// client が知っている窓なら、まだ名乗っていなければ何も中身を持たない窓にしてから、中身を持たないページをページメタだけにする（hold.go。名乗りと同じ排他で決める）。
+// client が知っている窓なら、その窓が中身を持たないページをページメタだけにする（hold.go。名乗りと同じ排他で決める）。
 // client が空か知らない窓なら、全部を中身ごと
 func (h *Hub) ScreenRows(client string) ([]storage.Page, []storage.Folder, []map[string]any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	pages, folders := h.tables()
 	if c, ok := h.clients[client]; ok {
-		if c.holding == nil {
-			c.holding = map[string]bool{}
-		}
 		for i, p := range pages {
 			if !h.holds(c, p.ID) {
 				pages[i].Body = h.pageMeta(p.ID, p.Body)
