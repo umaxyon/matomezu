@@ -1,6 +1,6 @@
 // 書庫の右クリックのメニューから呼ぶ、画像のプラグインのコマンド（スクリーンから呼ぶコマンド）。受け取る物は、書庫のメニューと同じ形（右クリックした物 entry か、何も無い所のメニューのフォルダ folder）。
 // 画像を取り込む: 画像のフォルダかその下のフォルダで、取り込むダイアログ（ファイルを選ぶ窓）を開く。画像のフォルダの外では出さない
-// スクラップを作る: 右クリックした画像のページの、画像全体を倍率 1 で見るスクラップをスクラップトレイに入れる（base の scrap-cut）。画像のフォルダの外のページには出さない
+// スクラップを作る: 右クリックした画像のページの、画像全体を倍率 1 で見るスクラップをスクラップトレイに入れる（base の scrap-cut）。画像のタイプでないページには出さない
 import { NO_PAGE, type ScreenCommandContext } from "../../../plugin-api"
 import { refusalMessage, wholeScrapOf } from "../../base"
 import { IMAGE, IMPORT_IMAGES_DIALOG, inImages } from "./image"

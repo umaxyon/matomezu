@@ -536,7 +536,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   // キーで待たせたクリップボードを使うコマンドが、ブラウザのクリップボードのイベントを待つ長さ（ミリ秒）。無ければ次のタイマーまで
   clipboardEventWaitMs?: number
   // アセット（画像のバイト列）をホストに置く口と、中身を読む URL。無ければ、置くと投げ（E416）、URL は NO_ASSET_URL
-  // pages は、アセットを指すページを書庫の全部から中身ごと引いてもらい、窓の表に入れる口（無ければ、窓の表から探すだけ）
+  // pages は、アセットを指すページの id を書庫の全部からホストに引いてもらう口（窓の表は変えない。無ければ、窓の表の中身を持つページから探す）
   assetsHost?: {
     put(bytes: Blob): Promise<AssetPut>
     url(id: string): string
