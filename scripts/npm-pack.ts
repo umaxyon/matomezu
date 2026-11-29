@@ -1,6 +1,7 @@
 // 利用者に配る npm のパッケージを作り、あれば内部の npm レジストリ（Verdaccio）に出す。
 // bun scripts/npm-pack.ts --out <作る先のフォルダ> [--version <版>] [--publish <publish 用の .npmrc>] [--target linux-x64]...
 // 版は、無ければ時刻から決める（内部のレジストリで試す版）。--publish を付けると、publish してから latest をその版にする。
+// ただし --target で一部の OS だけを出すときは、dist-tag partial で出して latest を動かさない（入れるときは版を書く: npm install -g matomezu@<版>）。
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
 // 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）。
 import { chmodSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -14,6 +15,7 @@ import {
   opencodePackageJson,
   platformPackageJson,
   platformPackageName,
+  publishTags,
   TARGETS,
   withPluginVersion,
 } from "./npm-pack/manifest"
@@ -87,12 +89,29 @@ console.log(`built ${version} in ${out}`)
 if (npmrc) {
   const registry = readFileSync(npmrc, "utf8").match(/^registry=(.+)$/m)?.[1]
   if (!registry) throw new Error(`${npmrc} has no registry=`)
+  const { tag, latest } = publishTags(targets)
   const publish = (dir: string) =>
-    run(["npm", "publish", dir, "--userconfig", npmrc, "--registry", registry, "--tag", "lab", "--access", "public"])
+    run(["npm", "publish", dir, "--userconfig", npmrc, "--registry", registry, "--tag", tag, "--access", "public"])
   for (const t of targets) await publish(join(out, `cli-${t.os}-${t.cpu}`))
   await publish(main)
   await publish(opencode)
-  for (const name of ["matomezu", "matomezu-opencode", ...targets.map(platformPackageName)])
-    await run(["npm", "dist-tag", "add", `${name}@${version}`, "latest", "--userconfig", npmrc, "--registry", registry])
-  console.log(`published ${version} to ${registry}`)
+  if (latest) {
+    for (const name of ["matomezu", "matomezu-opencode", ...targets.map(platformPackageName)])
+      await run([
+        "npm",
+        "dist-tag",
+        "add",
+        `${name}@${version}`,
+        "latest",
+        "--userconfig",
+        npmrc,
+        "--registry",
+        registry,
+      ])
+    console.log(`published ${version} to ${registry} as latest`)
+  } else {
+    const names = targets.map(t => `${t.os}-${t.cpu}`).join(", ")
+    console.log(`published ${version} to ${registry} as ${tag} (only ${names}; latest is not moved)`)
+    console.log(`install it with: npm install -g matomezu@${version}`)
+  }
 }

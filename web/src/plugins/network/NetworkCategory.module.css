@@ -72,7 +72,7 @@
   align-items: center;
   gap: 6px;
 }
-/* ファイアウォールの行（matomezuを［許可する｜許可しない］と、赤い行） */
+/* ファイアウォールの行（matomezuを［許可する｜許可しない］と、その下の注意の行・赤い行） */
 .firewall {
   display: flex;
   align-items: center;
@@ -81,6 +81,10 @@
 .danger {
   margin: 0;
   color: var(--skin-danger);
+}
+.warn {
+  margin: 0;
+  color: var(--skin-warn);
 }
 
 /* ファイアウォールの許可・取り消しで、Windows の応え（UAC と規則の読み直し）を待つ間に回る印 */

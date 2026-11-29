@@ -1,20 +1,31 @@
 // コントロールセンターの枠を退かせる（左の列などを画面の外へ出し、画面いっぱいを使う）ことの、中身と枠の受け渡し。
 // 中身（タスクボードなど。枠を読めない別のプラグイン）は、画面いっぱいを使っている間 useControlCenterMaximize(true) で名乗り、枠は useControlCenterMaximized() で読む。
-// 名乗った物が消えれば（外れた・プラグインを外した）、自然に解ける。名乗りの持ち方は maximize-state.ts
-import { useEffect, useId } from "react"
+// 名乗った物が消えれば（外れた・プラグインを外した）、自然に解ける。名乗りの持ち方は maximize-state.ts。
+// 枠は、描いたまま隠している中身を ControlCenterMaximizeScope の shown を false にして包む。その中の名乗りは数えない（隠れた中身の最大化で枠が退き、戻れなくなるのを防ぐ）
+import { createContext, type ReactNode, useContext, useEffect, useId } from "react"
 import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { kit } from "../kit"
 import { MAXIMIZERS } from "./maximize-state"
 
-// 画面いっぱいを使っている間 active を true にする（枠が退く）
+// 中身が見えているか（包まなければ見えている）
+const Shown = createContext(true)
+
+// 枠が中身を包み、見えているか（shown）を知らせる。見えていない中身の名乗りは数えない
+export function ControlCenterMaximizeScope({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return <Shown.Provider value={shown}>{children}</Shown.Provider>
+}
+
+// 画面いっぱいを使っている間 active を true にする（枠が退く）。見えていない中身の名乗りは数えない
 export function useControlCenterMaximize(active: boolean): void {
   const id = useId()
   const update = useUpdatePluginState(kit, MAXIMIZERS)
+  const shown = useContext(Shown)
+  const on = active && shown
   useEffect(() => {
-    if (!active) return
+    if (!on) return
     update(now => [...now.filter(x => x !== id), id])
     return () => update(now => now.filter(x => x !== id))
-  }, [active, id, update])
+  }, [on, id, update])
 }
 
 // 画面いっぱいを使っている物があるか（枠が退くか）

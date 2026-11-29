@@ -59,6 +59,7 @@ export function NetworkCategory() {
   return (
     <>
       <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id]} />
+      <WslProxyNote status={status} />
       <FirewallSetting status={status} asking={firewallAsking} setAsking={setFirewallAsking} />
       {status.open && firewallAsking !== "deny" && (
         <div className={styles.rows}>
@@ -82,13 +83,16 @@ export function NetworkCategory() {
         </p>
       )}
       {status.failed === "listen" && <p className={styles.note}>{t("Could not open the entrance for other hosts")}</p>}
-      <WslProxyNote status={status} />
-      {status.wsl && status.port !== NO_PORT && status.wslProxy !== "running" && <WslGuide port={status.port} />}
+      {status.wsl &&
+        status.port !== NO_PORT &&
+        status.wslProxy !== "running" &&
+        status.wslProxy !== "not-listening" && <WslGuide port={status.port} />}
     </>
   )
 }
 
-// ファイアウォールの行: ［許可する｜許可しない］と、公衆 LAN での許可を勧めない赤い行。許可しようとしてつなげなければ、理由を分けずに 1 行。
+// ファイアウォールの行: ［許可する｜許可しない］と、公衆 LAN での許可を勧めない注意の行。許可しようとしてつなげなければ、理由を分けずに赤い 1 行を
+// 切り替えのすぐ下（注意の行の上）に出す。
 // 押すと UAC が出て、答えるまで切り替えを押せない（押した側を見せておく）。効かない様子は「許可しない」の側に置き、押せば試し直す
 // 取り消しを頼んでいる間は、待ち受けアドレスを出さない（もう受けないので、コピーさせない）
 type FirewallAsking = "allow" | "deny" | "none"
@@ -143,10 +147,10 @@ function FirewallSetting({
           {busy ? <Waiting label={t("Waiting for Windows")} /> : null}
         </span>
       </SettingRow>
-      <p className={styles.danger}>{t("Allowing on a public LAN is not recommended")}</p>
       {status.firewall === "ineffective" && !busy && (
         <p className={styles.danger}>{t("The allowance cannot take effect. Ask the person in charge")}</p>
       )}
+      <p className={styles.warn}>{t("Allowing on a public LAN is not recommended")}</p>
       {failed && <p className={styles.danger}>{t("Could not ask the server")}</p>}
     </div>
   )
@@ -183,18 +187,19 @@ const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } a
 // ［立て直す］を出す WSLプロキシの様子（立たなかった・止まった。Windows の側を直したあとで試せるように）
 const RESTARTABLE: ReadonlySet<string> = new Set(["stopped", "unavailable", "update-windows", "update-this", "listen"])
 
-// WSLプロキシの札: 稼働中か非稼働かと、「？」に今の様子の訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］
+// WSLプロキシの札: 稼働中か非稼働かと、「？」に今の様子の訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］。
+// 立てている間（待つことは「ホストとつなぐ」の回る印が伝える）と、許可する前（利用者が決めるのは許可するかだけ）は出さない。ファイアウォールの行はこの札の下
 function WslProxyNote({ status }: { status: HostEntrance }) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
   const [failed, setFailed] = useState(false)
-  if (status.wslProxy === NO_WSL_PROXY) return null
+  if (status.wslProxy === NO_WSL_PROXY || status.wslProxy === "starting" || status.wslProxy === "not-listening")
+    return null
   const label = t(status.wslProxy === "running" ? "WSL proxy running" : "WSL proxy not running")
   const port = status.port === NO_PORT ? "" : status.port
   const why = {
     running: t("Windows forwards the access to WSL"),
-    starting: t("Starting the WSL proxy on Windows"),
     unavailable: t("Install matomezu on Windows for the WSL proxy"),
     "update-windows": t("Match the versions of matomezu for the WSL proxy"),
     "update-this": t("Match the versions of matomezu for the WSL proxy"),

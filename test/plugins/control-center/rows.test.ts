@@ -13,7 +13,10 @@ import {
 } from "../../../web/src/plugins/base"
 import { CONTENT_AREA } from "../../../web/src/plugins/control-center/control-center"
 import {
+  footerOf,
   lastAccessOf,
+  NO_FOOTER,
+  namesPlacedFooter,
   orderHeld,
   orderRows,
   pickedRow,
@@ -53,7 +56,7 @@ test("選んだワークルームは id で引き、無くなっていれば選�
 })
 
 test("コンテンツエリアに出す画面は、値が無ければプロジェクト", () => {
-  expect(CONTENT_AREA.default).toBe("projects")
+  expect(CONTENT_AREA.default).toBe("@matomezu/control-center:projects-area")
 })
 
 test("最終アクセスの出し方は、呼ばれた時刻があればそれ、無ければ準備中か、なし", () => {
@@ -63,15 +66,11 @@ test("最終アクセスの出し方は、呼ばれた時刻があればそれ�
   expect(lastAccessOf(row("empty"))).toBe("none")
 })
 
-test("枠が退くのは、コンテンツエリアに出している画面の最大化のときだけ。書庫の最大化は左の列だけ（ワークルームの枠は書庫を出している間いつも退く）、郵便箱の最大化と中身の最大化は左の列とワークルームの枠。コンテンツエリアに出していない画面の最大化は動かさない", () => {
-  const none = { library: false, mailbox: false }
-  expect(retreatOf("library", { ...none, library: true }, false)).toEqual({ left: true, workroom: true })
-  expect(retreatOf("mailbox", { ...none, mailbox: true }, false)).toEqual({ left: true, workroom: true })
-  expect(retreatOf("projects", none, true)).toEqual({ left: true, workroom: true })
-  expect(retreatOf("projects", { ...none, library: true }, false)).toEqual({ left: false, workroom: false }) // 書庫を最大化したまま、戻るでプロジェクトの画面がコンテンツエリアに出た
-  expect(retreatOf("mailbox", { ...none, library: true }, false)).toEqual({ left: false, workroom: false }) // 書庫の最大化のまま、郵便箱がコンテンツエリアに出た
-  expect(retreatOf("library", none, true)).toEqual({ left: false, workroom: true }) // プロジェクトの画面の最大化のまま、書庫がコンテンツエリアに出た（ワークルームの枠は書庫の間いつも退く）
-  expect(retreatOf("projects", none, false)).toEqual({ left: false, workroom: false })
+test("枠が退くのは、コンテンツエリアに出している画面が画面いっぱいを使うと名乗っている間（左の列とフッタフレーム）と、フッタフレームを出さない画面（書庫）を出している間（フッタフレームだけ）", () => {
+  expect(retreatOf(false, true)).toEqual({ left: true, footer: true }) // 書庫の最大化
+  expect(retreatOf(true, true)).toEqual({ left: true, footer: true }) // 郵便箱の最大化・プロジェクトの中身の最大化
+  expect(retreatOf(false, false)).toEqual({ left: false, footer: true }) // 書庫を出している
+  expect(retreatOf(true, false)).toEqual({ left: false, footer: false })
 })
 
 const ready = (
@@ -151,4 +150,16 @@ test("作業の様子を答える種類が無ければ（unknown）、作業中�
 test("並びを止めている間は、止めた時の並びのまま。新しく出た行は最後", () => {
   const rows = [row("ready", false, "a"), row("ready", false, "b"), row("ready", false, "c")]
   expect(orderHeld(rows, ["c", "a"]).map(r => r.room.id)).toEqual(["c", "a", "b"])
+})
+
+test("フッタフレームに描くフッタは、出している画面が名指して置かれている物。名指さない画面の間は前のまま、最初から名指さなければ並びの最初", () => {
+  const placed = ["w", "r"]
+  expect(footerOf("r", placed, NO_FOOTER)).toBe("r")
+  expect(footerOf(undefined, placed, "r")).toBe("r") // 書庫に替えても、退いていくフッタはそのまま
+  expect(footerOf(undefined, placed, NO_FOOTER)).toBe("w")
+  expect(footerOf("gone", placed, "r")).toBe("r") // 置かれていないフッタを名指したら、名指さないのと同じ
+  expect(footerOf(undefined, [], NO_FOOTER)).toBe(NO_FOOTER)
+  expect(namesPlacedFooter("w", placed)).toBe(true)
+  expect(namesPlacedFooter("gone", placed)).toBe(false)
+  expect(namesPlacedFooter(undefined, placed)).toBe(false)
 })

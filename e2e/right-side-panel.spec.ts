@@ -6,6 +6,7 @@ import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, settled } from "./helpers/paper"
 import { splitWith } from "./helpers/split"
 import { fromMenu } from "./helpers/stage-menu"
+import { picker, pickTool } from "./helpers/tool-picker"
 
 const items = (page: Page) => page.locator("[data-item]")
 // 隠した列も数えるので、役割ではなく名前で探す
@@ -84,10 +85,9 @@ test("外を押しても閉じない（伝言を出している間）。ステ�
   const tool = async (name: string) => {
     await page.mouse.move(paper.x + 40, paper.y + 500)
     await page.mouse.down({ button: "right" })
-    const picker = page.getByRole("toolbar", { name: "ツールの切り替え" })
-    await expect(picker).toBeVisible()
+    await expect(picker(page)).toBeVisible()
     await page.mouse.up({ button: "right" })
-    await picker.getByRole("button", { name }).click()
+    await pickTool(page, name)
   }
   await tool("ハンドツール")
   await expect(panel(page)).toContainText("二つ目")
@@ -121,10 +121,9 @@ test("開いたステージのページが替わるか、分けると閉じる�
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.move(paper.x + 40, paper.y + 500)
   await page.mouse.down({ button: "right" })
-  const picker = page.getByRole("toolbar", { name: "ツールの切り替え" })
-  await expect(picker).toBeVisible()
+  await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
-  await picker.getByRole("button", { name: "ハンドツール" }).click()
+  await pickTool(page, "ハンドツール")
   await icon.click()
   await expect(panel(page)).toContainText("見てほしい")
   await addFromTabs(page)
