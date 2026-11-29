@@ -69,6 +69,7 @@ import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt, use
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
+  ancestorsOf,
   type Came,
   dragging,
   dropTarget,
@@ -467,6 +468,9 @@ function PageItems({
   }
 
   // 形 1 つと、その中の子の形（子は親の左上からの位置で、親の中に描く）
+  // 離すと入る先とその祖先（ドラッグ中も薄くしない）
+  const dropInto = typeof target === "string" ? target : into !== PAGE_ITSELF ? into : null
+  const holding = new Set(dropInto ? [dropInto, ...ancestorsOf(page, dropInto)] : [])
   const render = (item: PlacedShape, shift: Point | null): ReactNode => (
     <Item
       key={item.id}
@@ -498,6 +502,7 @@ function PageItems({
       }}
       selected={stage.selection.includes(item.id)}
       dropTarget={target === item.id || into === item.id}
+      holdsDropTarget={holding.has(item.id)}
       shift={shift}
       dragged={dragged}
       resizing={resizing}
