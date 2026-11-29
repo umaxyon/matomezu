@@ -2,7 +2,7 @@ import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { onPaper } from "./helpers/paper"
 import { backToBook, openSettings } from "./helpers/settings"
 import { openWith, splitWith } from "./helpers/split"
-import { picker, pickerSettled, pickTool } from "./helpers/tool-picker"
+import { picker, pickTool } from "./helpers/tool-picker"
 
 async function longPress(page: Page, at: { x: number; y: number }) {
   await page.mouse.move(at.x, at.y)
@@ -22,7 +22,6 @@ test("紙の上で右ボタンを長押しすると、ポインタの近くに�
   await expect(picker(page).locator(":scope > button")).toHaveCount(3) // 道具 3 つ（ミニマップのボタンは無い）
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
   // 横並びでポインタの上。組の初めの道具（選択）が真ん中で、付け替え・ハンドが左右
-  await pickerSettled(page)
   const middle = (await picker(page).getByRole("button", { name: "選択ツール" }).boundingBox())!
   expect(middle.y + middle.height).toBeLessThan(at.y)
   expect(Math.abs(middle.x + middle.width / 2 - at.x)).toBeLessThan(30)
@@ -42,6 +41,32 @@ test("紙の上で右ボタンを長押しすると、ポインタの近くに�
     .toBeGreaterThanOrEqual(0)
   expect((await tip.boundingBox())!.y).toBeLessThan(at.y)
   await pickTool(page, "ハンドツール")
+  await expect(picker(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "ハンドツール" })).toBeVisible()
+})
+
+test("広がる前に左クリックしても、ポインタの所なら閉じるだけで道具は替わらず、アイコンの定位置ならその道具になる", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  const at = await onPaper(page, 400, 300)
+  // 広がり始める前で止めて、開いてすぐの様子にする
+  const freeze = () =>
+    picker(page).evaluate(el => {
+      for (const a of el.getAnimations({ subtree: true })) a.pause()
+    })
+  await longPress(page, at)
+  await page.mouse.up({ button: "right" })
+  await freeze()
+  await page.mouse.click(at.x, at.y)
+  await expect(picker(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "選択ツール" })).toBeVisible()
+
+  await longPress(page, at)
+  await page.mouse.up({ button: "right" })
+  await freeze()
+  const hand = (await picker(page).getByRole("button", { name: "ハンドツール" }).boundingBox())!
+  await page.mouse.click(hand.x + hand.width / 2, hand.y + hand.height / 2)
   await expect(picker(page)).toHaveCount(0)
   await expect(page.getByRole("button", { name: "ハンドツール" })).toBeVisible()
 })
