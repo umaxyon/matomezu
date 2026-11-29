@@ -1,0 +1,79 @@
+// クエスチョンのビュー: 答えているシートがあれば、選択肢を押すと答えがシートに貯まり、［次へ］で次の問いへ、最後の問いのあとは答えを確かめる画面になる。
+// 答えていない問いは「答えていない」と出し、［キャンセル］でシートを閉じると、読むだけの画面に戻る。シートが無ければ「まだ問われていません」と出し、押せない
+import { afterEach, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { ANSWER_SHEET } from "../../../../web/src/plugins/page-types/question/answering"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../../web/src/store/create"
+import { MatomezuProvider } from "../../../../web/src/ui/store-context"
+import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
+import { testBinder, testBook, testPage } from "../../../lineup"
+import { showFirstBook, worldRows } from "../../../support"
+
+afterEach(cleanup)
+
+const QUESTION = "@matomezu/question:question"
+const SHEET = ANSWER_SHEET
+const AT = "2026-11-30T00:00:00.000Z"
+
+const first = testPage(QUESTION, "p1", {
+  title: "配置",
+  orientation: "portrait",
+  question: "一覧の列はどちらに？",
+  choices: {
+    pick: "one",
+    options: [
+      { id: "o1", label: "左" },
+      { id: "o2", label: "右", recommended: true },
+    ],
+  },
+} as never)
+const second = testPage(QUESTION, "p2", {
+  title: "名前",
+  orientation: "portrait",
+  question: "この物の名前は？",
+} as never)
+const BOOK = testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, first, second)])
+
+function setup(sheets: Record<string, object>) {
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
+  act(() => store.receive({ ...worldRows([BOOK]), settings: {}, records: { [SHEET]: sheets } }, []))
+  showFirstBook(store)
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  const sheet = () => store.state.getState().records[SHEET]?.s1 as { state: string; answers: Record<string, unknown> }
+  return { sheet }
+}
+
+const answering = {
+  s1: { id: "s1", book: "b1", binder: "q1", workroom: "r1", state: "answering", answers: {}, openedAt: AT },
+}
+
+test("選択肢を押すと答えがシートに貯まり、［次へ］で次の問い、最後の問いのあとは答えを確かめる画面。キャンセルで閉じる", () => {
+  const { sheet } = setup(answering)
+  expect(screen.getByText("一覧の列はどちらに？")).toBeTruthy()
+  expect(screen.getByText("1 / 2")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /右/ }))
+  expect(sheet().answers).toEqual({ p1: { chosen: ["o2"] } })
+  expect(screen.getByRole("button", { name: /右/ }).getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(screen.getByText("この物の名前は？")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(screen.getByText("答えを確かめる")).toBeTruthy()
+  expect(screen.getByText("答えていない")).toBeTruthy()
+  expect(screen.getByRole("button", { name: "サブミット" })).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
+  expect(sheet().state).toBe("cancelled")
+  expect(screen.getByText("キャンセルしました")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
+})
+
+test("シートが無ければ「まだ問われていません」と出し、選択肢は押せない", () => {
+  setup({})
+  expect(screen.getByText("まだ問われていません")).toBeTruthy()
+  expect((screen.getByRole("button", { name: /左/ }) as HTMLButtonElement).disabled).toBe(true)
+})

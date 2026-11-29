@@ -11,3 +11,16 @@ export const QUESTION_PLUGIN = defineBuiltin(
     actions: [QUESTION_ASK],
   }),
 )
+
+declare module "../../../core/catalog" {
+  interface PageTypeTable {
+    "@matomezu/question:question": typeof QUESTION
+  }
+  interface PresentationTable {
+    "@matomezu/question:question": typeof QUESTION_PRESENTATION
+  }
+  interface ActionTable {
+    "@matomezu/question:question-ask": typeof QUESTION_ASK
+  }
+  interface MessageTable extends Readonly<typeof kit.messages> {}
+}
