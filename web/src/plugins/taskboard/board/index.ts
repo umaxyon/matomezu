@@ -1,16 +1,25 @@
-// タスクボードの画面の状態（窓の中だけ。読み直すと消える）: レーンごとの並べ方・タスクボードとレーンの最大化・鳥のチケットカードへの立ち寄り
+// タスクボードの画面の状態: レーンごとの並べ方（画面の場所に入り、読み直しても残る）・タスクボードとレーンの最大化・鳥のチケットカードへの立ち寄り（この 2 つは窓の中だけ。読み直すと消える）
+import { z } from "zod"
 import { kit } from "../kit"
 import type { Maximized } from "./maximize"
-import type { SortRules } from "./sort"
+import { SORT_KEYS } from "./sort"
 import type { CardVisit } from "./visit"
 
+// 1 つのレーンの並べ方: 項目を並びの順に全部 1 つずつ（並べ方の吹き出しが、5 つの項目が揃っている事を前提に並びを入れ替える）
+const SORT_RULES = z
+  .array(z.object({ key: z.enum(SORT_KEYS), desc: z.boolean(), on: z.boolean() }))
+  .refine(rules => rules.length === SORT_KEYS.length && new Set(rules.map(r => r.key)).size === SORT_KEYS.length)
+  .readonly()
 // レーンごとの並べ方: プロジェクトの id → レーンの id（未分類は unsorted）→ 並べ方（無ければ既定）
-type LaneSorts = Readonly<Record<string, Readonly<Record<string, SortRules>>>>
+const LANE_SORTS_SCHEMA = z.record(z.string(), z.record(z.string(), SORT_RULES).readonly()).readonly()
 // 並べ方を変えたレーンが無いときの値
-const NO_LANE_SORTS: LaneSorts = {}
-export const LANE_SORTS = kit.definePluginStateOf<LaneSorts>()({
+const NO_LANE_SORTS = {}
+// 画面の場所に入れるが、並べ方を変えても履歴には積まない（戻るで並べ方だけが戻らないように）
+export const LANE_SORTS = kit.definePluginState({
   id: "lane-sorts",
   scope: "window",
+  schema: LANE_SORTS_SCHEMA,
+  address: "replace",
   default: NO_LANE_SORTS,
 })
 
