@@ -1,4 +1,4 @@
-// 常駐のエンジンが、行の鍵で前に受けた行を使い回すこと（engine/kept-rows.ts）と、使い回した行を書き換えずに同じ答えを返すこと
+// ホストのエンジンが、行の鍵で前に受けた行を使い回すこと（engine/kept-rows.ts）と、使い回した行を書き換えずに同じ答えを返すこと
 
 import { expect, test } from "bun:test"
 import { HOME_ID } from "../../web/src/core/folders"
