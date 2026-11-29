@@ -2,7 +2,7 @@
 // 外から読む入口は plugin-entry（matomezu）。名前の一覧は test/plugin-api.test.ts
 
 export type { Actor } from "../core/actor"
-export { isAI, isUser, isVisitor, NO_WORKROOM, workroomOfActor } from "../core/actor"
+export { isAI, isPairedHost, isUser, isVisitor, NO_WORKROOM, workroomOfActor } from "../core/actor"
 export type { Anchors, Annotation, PageAnnotations } from "../core/annotation"
 export { NO_ASSET_URL } from "../core/assets"
 export type { PageInto } from "../core/book"
@@ -100,7 +100,12 @@ export type { PresentationDef } from "../core/def/presentation"
 export { NOT_SET, type SettingDef, settingOr } from "../core/def/setting"
 export type { SkinDef } from "../core/def/skin"
 export type { SubjectDef } from "../core/def/subject"
-export { PAIRED_HOST_LISTED, PAIRED_HOST_RALLY_LIMIT, PAIRED_HOST_REQUESTS } from "../core/def/subject"
+export {
+  PAIRED_HOST_LISTED,
+  PAIRED_HOST_RALLY_LIMIT,
+  PAIRED_HOST_RECEIVER_PAYLOADS,
+  PAIRED_HOST_REQUESTS,
+} from "../core/def/subject"
 export type { SystemFolderDef } from "../core/def/system-folder"
 export type { TextColorDef } from "../core/def/text-color"
 export type { ThemeDef } from "../core/def/theme"

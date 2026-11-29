@@ -5,6 +5,7 @@
         "hooks": [
           {
             "type": "command",
+            "statusMessage": "matomezu: Check for messages and notes",
             "command": "if command -v matomezu >/dev/null 2>&1; then exec matomezu codex hook prompt; else echo '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}'; fi",
             "commandWindows": "$m = Get-Command matomezu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { & $m.Source codex hook prompt } else { '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}' }"
           }
@@ -16,6 +17,7 @@
         "hooks": [
           {
             "type": "command",
+            "statusMessage": "matomezu: Report the session model",
             "command": "if command -v matomezu >/dev/null 2>&1; then exec matomezu codex hook model; else echo '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}'; fi",
             "commandWindows": "$m = Get-Command matomezu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { & $m.Source codex hook model } else { '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}' }"
           }
@@ -27,6 +29,7 @@
         "hooks": [
           {
             "type": "command",
+            "statusMessage": "matomezu: Report context usage after tool calls",
             "command": "if command -v matomezu >/dev/null 2>&1; then exec matomezu codex hook context-use; else echo '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}'; fi",
             "commandWindows": "$m = Get-Command matomezu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { & $m.Source codex hook context-use } else { '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}' }"
           }
@@ -38,6 +41,7 @@
         "hooks": [
           {
             "type": "command",
+            "statusMessage": "matomezu: Update the Orca workspace title",
             "command": "if command -v matomezu >/dev/null 2>&1; then exec matomezu codex hook stop; else echo '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}'; fi",
             "commandWindows": "$m = Get-Command matomezu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { & $m.Source codex hook stop } else { '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}' }"
           }
@@ -49,6 +53,7 @@
         "hooks": [
           {
             "type": "command",
+            "statusMessage": "matomezu: Report context usage after compaction",
             "command": "if command -v matomezu >/dev/null 2>&1; then exec matomezu codex hook context-use; else echo '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}'; fi",
             "commandWindows": "$m = Get-Command matomezu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { & $m.Source codex hook context-use } else { '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}' }"
           }

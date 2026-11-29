@@ -1,11 +1,13 @@
 // ネットワークのプラグインの見た目: 設定カテゴリ「ネットワーク」と、ホスト名の項目のビュー、コントロールセンターの「ほかのホスト」の節と詳しい所、
-// ペアリングのダイアログ（頼む側・届いた頼み）、ペアリングしたホストの様子のダイアログ、届いた頼みのしおりと見張り、別のポートにする確かめ、頼みとして受ける確かめ
+// ペアリングのダイアログ（頼む側・届いた頼み）、ペアリングしたホストの様子のダイアログ、届いた頼みのしおりと見張り、別のポートにする確かめ、頼みとして受ける確かめ、レシーバー宛ての 1 通を受ける確かめ
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { defineBookmarks, defineSettingsCategory } from "../base/ui"
 import { NETWORK_PLUGIN } from "."
+import { AcceptReceiverPayloadsDialog } from "./AcceptReceiverPayloadsDialog"
 import { AsUserDialog } from "./AsUserDialog"
 import { BELOW_PARTICIPANTS, PICKED_DETAIL } from "./control-center-ids"
 import {
+  ACCEPT_RECEIVER_PAYLOADS_DIALOG,
   AS_USER_DIALOG,
   PAIRED_HOST_INFO_DIALOG,
   PAIRING_DIALOG,
@@ -65,6 +67,7 @@ export const NETWORK_UI = definePluginUi(NETWORK_PLUGIN, {
     [PAIRING_REQUEST_DIALOG.id]: PairingRequestDialog,
     [UNPAIR_DIALOG.id]: UnpairDialog,
     [AS_USER_DIALOG.id]: AsUserDialog,
+    [ACCEPT_RECEIVER_PAYLOADS_DIALOG.id]: AcceptReceiverPayloadsDialog,
     [PAIRED_HOST_INFO_DIALOG.id]: PairedHostInfoDialog,
   },
 })

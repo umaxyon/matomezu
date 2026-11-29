@@ -34,6 +34,8 @@ type Perform struct {
 	ended bool
 	// chain は、レシーバーを届いた 1 通から行う頼みの、その 1 通と鎖（receiver.go。ほかの頼みでは空）
 	chain chain
+	// pairedHost は、ペアリングしたホストから届いた 1 通でレシーバーを行う頼みの、そのホストの id（行う者はペアリングしたホスト。ほかの頼みでは空）
+	pairedHost string
 }
 
 // performOne は、アクション 1 つのバルクの頼み
@@ -115,8 +117,8 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.ack(p, done)
 		return done, nil, nil
 	}
-	// AI のアクションは、窓に出ているステージエントリ（ブックと、ブックの外のページ）をゴミ箱に入れない（AI は利用者に聞く）
-	if p.By == "ai" && h.trashesShown(out.Trashing) {
+	// AI とペアリングしたホストのアクションは、窓に出ているステージエントリ（ブックと、ブックの外のページ）をゴミ箱に入れない（AI は利用者に聞く）
+	if (p.By == "ai" || p.pairedHost != "") && h.trashesShown(out.Trashing) {
 		done = Performed{OK: false, Reason: "open-on-screen"}
 		h.remember(p.Key, done)
 		h.ack(p, done)
@@ -181,9 +183,15 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
 	h.dropGonePendingHeld()                    // 受け手が退室した承認待ちは、知らせずに消す（pending_message.go）
 	h.dropGoneRepliesHeld()                    // 受けた参加者が退室した、返事を待つ 1 通も消す（receiver.go）
+	var toHosts []delivery
 	for _, e := range envelopes {
+		if e.toHost != "" {
+			toHosts = append(toHosts, e)
+			continue
+		}
 		h.deliver(e)
 	}
+	h.carryLaterHeld(toHosts) // ほかのホストへは、ホストごとの行列で、答えを待たずに運ぶ（peer_payload.go）
 	for _, e := range hostEnvelopes {
 		h.deliverHost(e)
 	}
@@ -344,8 +352,11 @@ func (h *Hub) remember(key string, done Performed) {
 	}
 }
 
-// actorOfHeld は、ワークルームをアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
+// actorOfHeld は、行う者を決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
 func (h *Hub) actorOfHeld(p Perform) *engine.Actor {
+	if p.pairedHost != "" {
+		return &engine.Actor{Kind: "paired-host", HostID: p.pairedHost}
+	}
 	if p.By == "ai" {
 		return h.actorOfParticipantHeld(p.Participant)
 	}
