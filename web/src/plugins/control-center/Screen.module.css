@@ -64,13 +64,19 @@
 .overRoom {
   position: relative;
 }
-/* プロジェクトと郵便箱の画面の中身の置き場（下のワークルームの枠の高さを除いた全部。プロジェクトはタスクボードの物が入る）。
-   最大化でワークルームの枠が退く間は、下の端まで広がる */
+/* ワークルームの枠を残す画面（contentArea.frame が workroom。プロジェクト・郵便箱など）の置き場（下のワークルームの枠の高さを除いた全部）。
+   置いた画面が全部を使う。画面いっぱいを使う名乗りでワークルームの枠が退く間は、下の端まで広がる */
 .aboveRoom {
   position: absolute;
   inset: 0 0 calc(var(--room-height) + var(--gap)) 0;
+  display: flex;
+  flex-direction: column;
   transition: bottom var(--motion) ease;
 }
 .aboveRoom[data-max="true"] {
   bottom: 0;
+}
+.aboveRoom > * {
+  flex: 1;
+  min-height: 0;
 }
