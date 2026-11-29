@@ -173,7 +173,7 @@ func New() (*Engine, error) {
 		{"matomezuSubjectRoles", &e.roles},
 		{"matomezuAiRecords", &e.aiRecords},
 		{"matomezuRecordBooks", &e.recordBooks},
-		{"matomezuRecordNeeds", &e.needs},
+		{"matomezuActionNeeds", &e.needs},
 		{"matomezuJoinedText", &e.joinedMsg},
 		{"matomezuVisitorJoinedText", &e.visitorMsg},
 		{"matomezuWorkTitle", &e.workTitle},
