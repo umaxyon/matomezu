@@ -46,7 +46,7 @@ func TestInstalledStamps(t *testing.T) {
 	config := t.TempDir()
 	installed := filepath.Join(t.TempDir(), "0.3.0")
 	loaded := filepath.Join(t.TempDir(), "0.2.0")
-	hooks(installed, "matomezu claude-code hook prompt --reload-stamp r2 --restart-stamp m1")
+	hooks(installed, "matomezu claude-code hook prompt --reload-stamp=r2 --restart-stamp=m1")
 	hooks(loaded, "matomezu claude-code hook prompt --reload-stamp r1 --restart-stamp m1")
 
 	if got, ok := InstalledStamps(config, loaded); !ok || got != (Stamps{"r1", "m1"}) {
