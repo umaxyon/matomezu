@@ -1,5 +1,5 @@
-// ほかのホストから届いたレシーバー宛ての 1 通を受けるようにする確かめ: ホスト（名前と利用者名）と、何が変わるかの一言、
-// キャンセル・受ける。ホストが居なくなっていれば、すぐ閉じる
+// ほかのホストのプラグインメッセージ（レシーバー宛ての 1 通）を許可する確かめ: ホストと、何が変わるかの一言、
+// キャンセル・許可する。ホストが居なくなっていれば、すぐ閉じる
 import { type DialogProps, useActions, useMessages } from "../../plugin-api/ui"
 import { HostConfirm } from "./HostConfirm"
 import { kit } from "./kit"
@@ -11,13 +11,13 @@ export function AcceptReceiverPayloadsDialog({ args, onClose }: DialogProps<{ pa
   return (
     <HostConfirm
       pairedHost={args.pairedHost}
-      title={t("Take payloads to plugins from this host")}
+      title={t("Allow plugin messages from this host")}
       text={name =>
         t("{name} runs the receivers of your plugins, which change your records. It cannot do what only you do", {
           name,
         })
       }
-      confirm={t("Accepted")}
+      confirm={t("Allow")}
       onConfirm={() =>
         perform(PAIRED_HOST_RECEIVER_PAYLOADS_SET.id, { receiverPayloads: "accepted" }, { record: args.pairedHost }).ok
       }
