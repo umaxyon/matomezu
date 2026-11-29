@@ -84,7 +84,8 @@ export type PeerState = GivenPeers["paired"][number]["state"]
 // プラグインに渡す、ペアリングしたホスト 1 つの様子（常駐だけが持つ物）
 export interface PeerLive {
   hostId: string
-  label: string // ホストエイリアス（常駐が決める。届く行と AI の send_message の host と同じ）
+  label: string // ホストエイリアス（常駐が組む。届く行と AI の send_message の host と同じ）
+  userLabel: string // 参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える。画面だけ）
   state: PeerState
   workrooms: readonly PeerWorkroom[] // 相手のワークルームの一覧の写し（つながっていなければ空）
   lastSeen: string | typeof NOT_TOLD // 最後につながった時刻
@@ -101,6 +102,7 @@ export interface HostPairing {
   hostId: string | typeof NOT_TOLD
   name: string | typeof NOT_TOLD
   userName: string | typeof NOT_TOLD
+  label: string | typeof NOT_TOLD // 出す名前（常駐が組む。相手が名乗ってから）
   code: string | typeof NOT_TOLD // 接続確認コード
   reason: string | typeof NOT_TOLD // refused のわけ（self・busy・protocol など）
 }
@@ -110,13 +112,21 @@ export interface FoundHost {
   hostId: string
   name: string | typeof NOT_TOLD
   userName: string | typeof NOT_TOLD
+  label: string | typeof NOT_TOLD // 出す名前（常駐が組む。ホスト名を名乗っていなければ NOT_TOLD）
   addr: string
+}
+
+// プラグインに渡す、受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
+export interface PairingRequestLabel {
+  request: string
+  label: string
 }
 
 // プラグインに渡す、ほかのホストの様子
 export interface HostPeers {
   paired: readonly PeerLive[]
   found: readonly FoundHost[]
+  requests: readonly PairingRequestLabel[]
   pairing: HostPairing | typeof NO_PAIRING
 }
 
@@ -127,6 +137,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
   paired: p.paired.map(l => ({
     hostId: l.hostId,
     label: l.label,
+    userLabel: l.userLabel,
     state: l.state,
     workrooms: l.workrooms ?? [],
     lastSeen: told(l.lastSeen),
@@ -135,7 +146,13 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     name: told(l.name),
     userName: told(l.userName),
   })),
-  found: p.found.map((f: GivenFound) => ({ ...f, name: told(f.name), userName: told(f.userName) })),
+  found: p.found.map((f: GivenFound) => ({
+    ...f,
+    name: told(f.name),
+    userName: told(f.userName),
+    label: told(f.label),
+  })),
+  requests: p.requests,
   pairing: p.pairing
     ? {
         phase: p.pairing.phase,
@@ -143,6 +160,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
         hostId: told(p.pairing.hostId),
         name: told(p.pairing.name),
         userName: told(p.pairing.userName),
+        label: told(p.pairing.label),
         code: told(p.pairing.code),
         reason: told(p.pairing.reason),
       }

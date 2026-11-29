@@ -89,6 +89,7 @@ type HostPairing struct {
 	HostID   string `json:"hostId,omitempty"`
 	Name     string `json:"name,omitempty"`
 	UserName string `json:"userName,omitempty"`
+	Label    string `json:"label,omitempty"` // 出す名前（hostLabel。相手が名乗ってから）
 	Code     string `json:"code,omitempty"`
 	Reason   string `json:"reason,omitempty"` // refused の理由（peer.PairingRefusal）
 }
@@ -96,7 +97,8 @@ type HostPairing struct {
 // PeerLive は、ペアリングしたホストの、常駐だけが持つ様子
 type PeerLive struct {
 	HostID      string    `json:"hostId"`
-	Label       string    `json:"label"` // ホストエイリアス（labelsLocked。届く行・send_message の host・画面に同じ物を使う）
+	Label       string    `json:"label"`     // ホストエイリアス（labelsLocked。届く行・send_message の host・画面の詳しい所に同じ物を使う）
+	UserLabel   string    `json:"userLabel"` // 参加者リストの行に出す名前（userLabelsLocked。画面だけ）
 	State       PeerState `json:"state"`
 	LastSeen    string    `json:"lastSeen,omitempty"`    // 最後につながった時刻
 	Addr        string    `json:"addr,omitempty"`        // 待ち受けアドレス（番地:ポート）
@@ -133,14 +135,22 @@ type FoundHost struct {
 	HostID   string `json:"hostId"`
 	Name     string `json:"name"`
 	UserName string `json:"userName"`
-	Addr     string `json:"addr"` // 番地:ポート
+	Label    string `json:"label"` // 出す名前（hostLabel。ホスト名を名乗っていなければ空）
+	Addr     string `json:"addr"`  // 番地:ポート
+}
+
+// PairingRequestLabel は、受け付け中のペアリングの頼み 1 つに出す名前（頼みのレコードには組んだ名前を書かない）
+type PairingRequestLabel struct {
+	Request string `json:"request"` // ペアリングの頼みのレコードの id
+	Label   string `json:"label"`   // hostLabel
 }
 
 // HostPeers は、ほかのホストの様子（窓に host-peers で知らせる）
 type HostPeers struct {
-	Paired  []PeerLive   `json:"paired"`
-	Found   []FoundHost  `json:"found"`
-	Pairing *HostPairing `json:"pairing,omitempty"`
+	Paired   []PeerLive            `json:"paired"`
+	Found    []FoundHost           `json:"found"`
+	Requests []PairingRequestLabel `json:"requests"`
+	Pairing  *HostPairing          `json:"pairing,omitempty"`
 }
 
 type peerState struct {
@@ -395,19 +405,19 @@ func (ps *peerState) addrLocked(r pairedHostRecord) string {
 func (h *Hub) HostPeers() HostPeers {
 	e := h.entrance.Load()
 	if e == nil {
-		return HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}}
+		return HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}, Requests: []PairingRequestLabel{}}
 	}
 	ps := e.peers
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
-	out := HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}}
-	labels := ps.labelsLocked()
+	out := HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}, Requests: []PairingRequestLabel{}}
+	labels, userLabels := ps.labelsLocked(), ps.userLabelsLocked()
 	for id := range ps.known {
 		l := *newPeerLive(id)
 		if x := ps.live[id]; x != nil {
 			l = *x
 		}
-		l.Label = labels[id]
+		l.Label, l.UserLabel = labels[id], userLabels[id]
 		l.Workrooms, l.ReverseOnly = nil, false
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)
@@ -420,11 +430,21 @@ func (h *Hub) HostPeers() HostPeers {
 			if _, paired := ps.known[s.HostID]; paired || s.Protocol != int(e.proto.Load()) {
 				continue
 			}
-			out.Found = append(out.Found, FoundHost{HostID: s.HostID, Name: s.Name, UserName: s.UserName, Addr: net.JoinHostPort(s.Addr, strconv.Itoa(s.Port))})
+			out.Found = append(out.Found, FoundHost{
+				HostID: s.HostID, Name: s.Name, UserName: s.UserName, Label: hostLabel(s.Name, s.UserName, s.HostID),
+				Addr: net.JoinHostPort(s.Addr, strconv.Itoa(s.Port)),
+			})
 		}
 	}
+	for from, in := range ps.incoming {
+		if in.request != "" && in.request != requestPutting {
+			out.Requests = append(out.Requests, PairingRequestLabel{Request: in.request, Label: hostLabel(clipName(in.commit.Name), clipName(in.commit.UserName), from)})
+		}
+	}
+	slices.SortFunc(out.Requests, func(a, b PairingRequestLabel) int { return cmpString(a.Request, b.Request) })
 	if ps.outgoing != nil {
 		p := *ps.outgoing
+		p.Label = hostLabel(p.Name, p.UserName, p.HostID)
 		out.Pairing = &p
 	}
 	return out
@@ -576,6 +596,7 @@ func (h *Hub) pairingReveal(w http.ResponseWriter, r *http.Request, e *hostEntra
 	ps.mu.Lock()
 	in.request = put.Request
 	ps.mu.Unlock()
+	h.tellPeers() // 頼みに出す名前を窓に渡す
 	h.kickPeers() // 載せるまでに利用者が答えていても拾う
 	var outcome peer.PairingOutcome
 	select {
@@ -587,6 +608,7 @@ func (h *Hub) pairingReveal(w http.ResponseWriter, r *http.Request, e *hostEntra
 	ps.mu.Lock()
 	delete(ps.incoming, from)
 	ps.mu.Unlock()
+	h.tellPeers()
 	if outcome == "" || outcome == peer.PairingTimedOut {
 		h.dropPairingRequest(put.Request)
 		if outcome == "" {

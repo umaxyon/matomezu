@@ -86,6 +86,15 @@ func TestPairingAcceptedPutsBothSides(t *testing.T) {
 	if !strings.HasPrefix(r.Addr, "127.0.0.1:") || r.Addr != addrOf(as) {
 		t.Fatalf("request addr %q, A listens at %q", r.Addr, addrOf(as))
 	}
+	// 頼んだ側と頼まれた側の窓に出す名前は常駐が組む（頼みのレコードには書かない）
+	head := func(id string) string { return strings.ToUpper(id[:4]) }
+	if want := "win-lan-user@win-lan " + head(bs.HostID); p.Label != want {
+		t.Errorf("pairing label %q, want %q", p.Label, want)
+	}
+	waitFor(t, "B tells the request's label", func() bool {
+		q := b.HostPeers().Requests
+		return len(q) == 1 && q[0].Request == r.ID && q[0].Label == "masa-wsl-user@masa-wsl "+head(as.HostID)
+	})
 	userDoes(t, b, "@matomezu/network:pairing-accept", r.ID)
 	waitFor(t, "A is told", func() bool { return pairingPhase(a) == "accepted" })
 	aPaired, bPaired := a.pairedHostRecords(), b.pairedHostRecords()

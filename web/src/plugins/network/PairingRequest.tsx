@@ -9,7 +9,9 @@ import {
   type Bookmark,
   Dialog,
   LETTER_ICON,
+  NO_HOST_PEERS,
   useArrivalMarquee,
+  useHostPeers,
   useOpenDialogInRecentStage,
   useShowBookmarks,
 } from "../base/ui"
@@ -57,16 +59,15 @@ export function PairingRequestDialog({ args, onClose }: DialogProps<{ request: s
     if (perform(action, {}, on).ok) onClose()
   }
   const ip = request === NO_RECORD ? "" : ipOf(request.addr)
+  // 出す名前は常駐が組む（届くまではホスト名）
+  const peers = useHostPeers()
+  const label = peers === NO_HOST_PEERS ? undefined : peers.requests.find(r => r.request === args.request)?.label
   return (
     <Dialog title={t(TITLE)} width={440} onClose={onClose}>
       {request !== NO_RECORD ? (
         <>
           <p className={styles.request}>
-            <span className={styles.name}>{request.name}</span>
-            {request.userName ? (
-              <span className={styles.muted}>{t("({name})", { name: request.userName })}</span>
-            ) : null}{" "}
-            <span className={styles.ip}>{ip}</span>
+            <span className={styles.name}>{label ?? request.name}</span> <span className={styles.ip}>{ip}</span>
           </p>
           <Code code={request.code} />
           <div className={styles.buttons}>

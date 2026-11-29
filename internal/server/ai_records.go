@@ -56,17 +56,26 @@ func (h *Hub) recordBooks(kind string, ids []string) (map[string][]engine.Backya
 	return out, nil
 }
 
+// hiddenKindRefusal は、在るが AI に見せない種類 kind（aiBrief を書かない種類）の read_records の断り（AI に返す英語の文）
+func hiddenKindRefusal(kind string) string {
+	return fmt.Sprintf("the kind %s is not shown to AI (its plugin gives it no aiBrief), so its records cannot be listed or read; they are named only in the args or the on of its actions", kind)
+}
+
 // AIRecords は、AI に見せる種類のレコードを、取り方 q で返す。refusal は取り方が合わないときの断る理由（AI に返す英語の文）。
 // 全文（ID・IDs）には、AI に見せるバックヤードのそのレコードの物のブックを books に添える（在る物だけ。IDs はレコードの id ごと）。
-// AI に見せない種類・無い種類・無いレコード（ID のとき）は ok が false。
+// AI に見せない種類は refusal で断り（hiddenKindRefusal）、無い種類・無いレコード（ID のとき）は ok が false。
 // 一覧の既定の並びを持つ種類（aiList）は、置き場所の索引キーで探して並べ、返す件数だけ中身を読む（{"kind","records","total","older"}。
 // total は条件に合う全部の数、older は返した中で最後の物より後ろの数）。持たない種類は、全部を読んでエンジンが並べる（100 行まで。{"kind","records","total"}）
 func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok bool, err error) {
 	h.mu.Lock()
 	kind, known := h.kinds[q.Kind]
 	h.mu.Unlock()
-	if !known || !kind.AI {
+	if !known {
 		return nil, "", false, nil
+	}
+	// 在るが AI に見せない種類（aiBrief を書かない種類）は、無い種類とは分けて断る（外の作り手が、アクションの対象には出るのに読めない訳に気づけるように）
+	if !kind.AI {
+		return nil, hiddenKindRefusal(q.Kind), true, nil
 	}
 	if q.Unlisted != "" && q.Unlisted != "hide" && q.Unlisted != "include" && q.Unlisted != "only" {
 		return nil, "unlisted is hide, include or only", true, nil

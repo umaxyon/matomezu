@@ -486,7 +486,7 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	stopsAfter(3) // 4 回目が［立て直す］、5・6 回目が立て直し
 	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":false}`)
 	waitHost(t, h, func(s HostStatus) bool { return !s.Open && s.WSLProxy == "" })
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	for range 2 { // 7 回目はつなぐを入れ直して立てた物、8 回目がその立て直し
 		f.started(t)
 	}

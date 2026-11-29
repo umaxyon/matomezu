@@ -109,16 +109,12 @@ function Choose({ onCancel }: { onCancel: () => void }) {
 }
 
 function FoundRow({ host, checked, onPick }: { host: FoundHost; checked: boolean; onPick: () => void }) {
-  const t = useMessages(kit)
   const ip = ipOf(host.addr)
   return (
     <li>
       <label className={styles.foundRow}>
         <input type="radio" name="host" checked={checked} onChange={onPick} />
-        <span className={styles.name}>{host.name === NOT_TOLD ? ip : host.name}</span>
-        {host.userName === NOT_TOLD ? null : (
-          <span className={styles.muted}>{t("({name})", { name: host.userName })}</span>
-        )}
+        <span className={styles.name}>{host.label === NOT_TOLD ? ip : host.label}</span>
         <span className={styles.ip}>{ip}</span>
       </label>
     </li>
@@ -138,7 +134,7 @@ function Asked({ pairing, onClose }: { pairing: HostPairing; onClose: () => void
     setById(PICKED_STATE, { kind: PAIRED_HOST.id, id: paired.id }, { screenDef: CONTROL_CENTER_SCREEN })
     onClose()
   }, [accepted, paired, setById, onClose])
-  const name = pairing.name === NOT_TOLD ? pairing.addr : pairing.name
+  const name = pairing.label === NOT_TOLD ? pairing.addr : pairing.label
   if (pairing.phase === "asking" || pairing.phase === "waiting" || pairing.phase === "accepted")
     return (
       <>
