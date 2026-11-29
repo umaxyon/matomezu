@@ -388,6 +388,9 @@ test("今の作業が替わると、同じ書き込みでワークルームの�
   expect(ended).toContain('read_folder with folder "my-workdesk"')
   expect(roomRecord().work).toBeUndefined()
   expect(roomRecord().handoffTarget).toEqual({ subject: TICKET.id, id: t1 })
+  // 離れた作業を後から消すと、同じ書き込みで引継ぎ対象チケットからも外れる
+  user("ticket-remove", {}, { record: t1 })
+  expect(roomRecord().handoffTarget).toBeUndefined()
 })
 
 test("今の作業が替わると、管理者のワークルームにも、替わったワークルームの全部を 1 通にまとめて知らせる。管理者のワークルームの替わりは載せない。完了の知らせはこれだけ", () => {
@@ -451,10 +454,15 @@ test("作業が替わった知らせは、前のチケットの今を言う: 消
   )
   // 消した（名前は読めないので id で言う）
   const t3 = add({ name: "三", lane: doing, assignees: [a] })
-  expect(toAdmin(user("ticket-remove", {}, { record: t3 }))).toContain(`(it was ${t3}). ${t3} was removed.`)
+  const removed = user("ticket-remove", {}, { record: t3 })
+  expect(toAdmin(removed)).toContain(`(it was ${t3}). ${t3} was removed.`)
+  // 消した作業は引継ぎ対象チケットにならないので、AI には止まって引継ぎページを書けと言わない
+  expect(toA(removed)).toContain(`${t3} was removed.`)
+  expect(toA(removed)).not.toContain("@matomezu/base:refresh-request")
+  expect(world().records[WORKROOM.id]?.[a]).not.toHaveProperty("handoffTarget")
 })
 
-test("引継ぎページの頼み: 引継ぎ対象チケットがあり、そのレコードが在れば refresh-request を頼む文。無い・レコードが消えたなら空", () => {
+test("引継ぎページの頼み: 引継ぎ対象チケットがあれば refresh-request を頼む文。無い・そのチケットを消したなら空", () => {
   const { act, user, room, doing, add, world } = board()
   const a = room("ひよこ")
   const due = () => handoffDueIn(CORE_CATALOG, sourceOf(world().records as Records), a)
