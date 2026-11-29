@@ -12,7 +12,7 @@ export interface HostRow<L> {
   record: PairedHost
   live: L | undefined
   // ホストエイリアス（選んだときの詳しい所・ダイアログの頭に出す）と、参加者リストの行に出す名前。どちらも常駐が組む。
-  // 常駐の様子がまだ届いていなければ、どちらもペアリングしたときのホスト名
+  // 常駐の様子がまだ届いていなければ（入口を開け閉めしている間は届くのが遅れる）、ペアリングしたときのホスト名と、行はペアリングしたときの利用者名（無ければホスト名）
   label: string
   userLabel: string
 }
@@ -24,7 +24,7 @@ export const hostRows = <L extends LiveName>(records: readonly PairedHost[], liv
       record,
       live: l,
       label: l?.label || record.nameAtPairing,
-      userLabel: l?.userLabel || record.nameAtPairing,
+      userLabel: l?.userLabel || record.userNameAtPairing || record.nameAtPairing,
     }
   })
 
