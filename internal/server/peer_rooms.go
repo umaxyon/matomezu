@@ -14,7 +14,6 @@ package server
 //	  手元の印が今の起動の物で、since からの変わりを覚えていれば（直近 roomHistoryMax 回分）差分、ほかは全部
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -287,25 +286,9 @@ func (h *Hub) refreshRooms(e *hostEntrance) {
 	if len(l.history) > roomHistoryMax {
 		l.history = l.history[1:]
 	}
-	var targets []string
-	for id := range ps.known {
-		if lv := ps.live[id]; lv != nil && lv.State == PeerConnected {
-			targets = append(targets, id)
-		}
-	}
+	targets := ps.connectedLocked(nil)
 	ps.mu.Unlock()
-	body := mustJSON(d)
-	for _, id := range targets {
-		c, base, ok := h.peerTarget(e, id)
-		if !ok {
-			continue
-		}
-		resp, err := c.Post(base+"/peer/v1/workrooms", "application/json", bytes.NewReader(body))
-		if err != nil {
-			continue
-		}
-		resp.Body.Close()
-	}
+	h.postToPeers(e, targets, "/peer/v1/workrooms", mustJSON(d))
 }
 
 // lapseMargin は、参加の有効時間が過ぎる時点から、一覧を作り直すまでの余り（過ぎる前に作り直さないため）
@@ -404,7 +387,7 @@ func (h *Hub) peerRoomsPost(w http.ResponseWriter, r *http.Request) {
 	}
 	ps := e.peers
 	ps.mu.Lock()
-	c := ps.copies[from]
+	c := ps.roomCopyLocked(from)
 	applied := c != nil && c.epoch == d.Epoch && c.version == d.From
 	if applied {
 		ps.applyChangesLocked(c.rows, d.Changes)
@@ -433,33 +416,66 @@ func fitChanges(changes []roomChange) bool {
 	return true
 }
 
-// refetchRooms は、ペアリングしたホスト hostID の一覧を取り直す（相手ごとに 1 つだけ。取り直している間にまた頼まれたら、終わってからもう 1 度）
+// refetchRooms は、ペアリングしたホスト hostID の一覧を取り直す（fetchOnce）
 func (h *Hub) refetchRooms(e *hostEntrance, hostID string) {
 	ps := e.peers
-	ps.mu.Lock()
-	if ps.fetching[hostID] != fetchIdle {
-		ps.fetching[hostID] = fetchAgain
-		ps.mu.Unlock()
-		return
-	}
-	for {
-		ps.fetching[hostID] = fetchBusy
+	ps.fetchOnce("workrooms "+hostID, func() {
+		ps.mu.Lock()
 		_, paired := ps.known[hostID]
 		epoch, since := "", 0
-		if c := ps.copies[hostID]; c != nil {
+		if c := ps.roomCopyLocked(hostID); c != nil {
 			epoch, since = c.epoch, c.version
 		}
 		ps.mu.Unlock()
 		if paired {
 			h.fetchRooms(e, hostID, epoch, since)
 		}
+	})
+}
+
+// fetchOnce は、鍵 key の取り直し fetch を 1 つずつ行う（取り直している間にまた頼まれたら、終わってからもう 1 度。ps.mu を持たずに呼ぶ）
+func (ps *peerState) fetchOnce(key string, fetch func()) {
+	ps.mu.Lock()
+	if ps.fetching[key] != fetchIdle {
+		ps.fetching[key] = fetchAgain
+		ps.mu.Unlock()
+		return
+	}
+	for {
+		ps.fetching[key] = fetchBusy
+		ps.mu.Unlock()
+		fetch()
 		ps.mu.Lock()
-		if ps.fetching[hostID] != fetchAgain {
-			delete(ps.fetching, hostID)
+		if ps.fetching[key] != fetchAgain {
+			delete(ps.fetching, key)
 			ps.mu.Unlock()
 			return
 		}
 	}
+}
+
+// peerCopy は、ペアリングしたホスト 1 つの写し（まだ取っていない物は nil）
+type peerCopy struct {
+	rooms   *roomCopy
+	plugins *pluginCopy // peer_plugins.go
+}
+
+// copyLocked は、ペアリングしたホスト hostID の写しの入れ物（無ければ作る。ps.mu を持って呼ぶ）
+func (ps *peerState) copyLocked(hostID string) *peerCopy {
+	c := ps.copies[hostID]
+	if c == nil {
+		c = &peerCopy{}
+		ps.copies[hostID] = c
+	}
+	return c
+}
+
+// roomCopyLocked は、ペアリングしたホスト hostID の一覧の写し（無ければ nil。ps.mu を持って呼ぶ）
+func (ps *peerState) roomCopyLocked(hostID string) *roomCopy {
+	if c := ps.copies[hostID]; c != nil {
+		return c.rooms
+	}
+	return nil
 }
 
 // 相手ごとの取り直しの様子
@@ -491,7 +507,7 @@ func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
 		ps.mu.Unlock()
 		return
 	}
-	cp := ps.copies[hostID]
+	cp := ps.roomCopyLocked(hostID)
 	switch {
 	case a.Full:
 		now := map[string]roomState{}
@@ -504,8 +520,7 @@ func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
 		if cp != nil {
 			was = cp.rows
 		}
-		cp = &roomCopy{epoch: a.Epoch, version: a.Version, rows: ps.noteRowsLocked(was, now)}
-		ps.copies[hostID] = cp
+		ps.copyLocked(hostID).rooms = &roomCopy{epoch: a.Epoch, version: a.Version, rows: ps.noteRowsLocked(was, now)}
 	case cp != nil && cp.epoch == a.Epoch && cp.version == since:
 		ps.applyChangesLocked(cp.rows, a.Changes)
 		cp.version = a.Version
@@ -516,7 +531,7 @@ func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
 
 // roomsOfLocked は、ペアリングしたホスト hostID の写しの行（名前の順。写しが無ければ nil。ps.mu を持って呼ぶ）
 func (ps *peerState) roomsOfLocked(hostID string) []RoomRow {
-	c := ps.copies[hostID]
+	c := ps.roomCopyLocked(hostID)
 	if c == nil {
 		return nil
 	}
@@ -695,7 +710,7 @@ func (h *Hub) pairedRoomsNow() []pairedRooms {
 		p := pairedRooms{hostID: id, label: labels[id], listed: r.Listed != hostHidden, rows: []orderedRoom{}}
 		if l := ps.live[id]; l != nil && l.State == PeerConnected {
 			p.connected = true
-			if c := ps.copies[id]; c != nil {
+			if c := ps.roomCopyLocked(id); c != nil {
 				p.rows = entriesOf(c.rows)
 			}
 		}

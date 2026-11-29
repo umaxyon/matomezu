@@ -252,8 +252,8 @@ func TestPairedHostsKeepCopiesOfEachOthersWorkrooms(t *testing.T) {
 	ps := a.entrance.Load().peers
 	ps.mu.Lock()
 	for _, c := range ps.copies {
-		c.version = -5
-		delete(c.rows, "s2")
+		c.rooms.version = -5
+		delete(c.rooms.rows, "s2")
 	}
 	ps.mu.Unlock()
 	joinedIn(t, bs.URL, "LD", "400", "SD", "s4")

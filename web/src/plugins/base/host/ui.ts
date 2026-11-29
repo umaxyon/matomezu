@@ -68,13 +68,15 @@ export const NO_HOST_PEERS = "none"
 export const NO_PAIRING = "none"
 // 常駐がまだ知らない・相手が名乗っていない文字列の値（名前・番地・時刻・接続確認コードなど）
 export const NOT_TOLD: unique symbol = Symbol("not told")
+// ペアリングしたホストから聞いていない値（つながっていない・まだ取っていない・相手が古い版で答えない）。PeerLive の acceptsPluginMessages・enabledPlugins
+export const PEER_UNKNOWN = "unknown"
 
 // ほかのホストのワークルーム 1 つ（相手の一覧の写し）: 名前と作業の様子（作業中・空き。答える種類が相手に無ければ unknown）と、
 // そこにいる AI が生きているか（生きている・生きていない。相手が古い版で答えなければ unknown）
 export interface PeerWorkroom {
   name: string
-  activity: "working" | "idle" | "unknown"
-  alive: "alive" | "lapsed" | "unknown"
+  activity: "working" | "idle" | typeof PEER_UNKNOWN
+  alive: "alive" | "lapsed" | typeof PEER_UNKNOWN
 }
 
 // ペアリングしたホストとのつながりの様子（確かめた時点の物）: key-mismatch は覚えた鍵と合わない相手が答えた、
@@ -92,6 +94,8 @@ export interface PeerLive {
   reverseOnly: boolean // 相手が張ったリバース接続でだけつながっている（こちらから相手の待ち受けアドレスへは届かない）
   name: string | typeof NOT_TOLD // 今のホスト名
   userName: string | typeof NOT_TOLD
+  acceptsPluginMessages: boolean | typeof PEER_UNKNOWN // 相手が、このホストからのプラグインメッセージを許可しているか
+  enabledPlugins: readonly string[] | typeof PEER_UNKNOWN // 相手の有効のプラグインの id（ビルトインプラグインも）
 }
 
 // プラグインに渡す、このホストから頼んでいるペアリングの様子
@@ -129,6 +133,12 @@ export interface HostPeers {
   pairing: HostPairing | typeof NO_PAIRING
 }
 
+// ホストが渡すペアリングしたホスト l の、相手のプラグインの様子（常駐は両方を渡すか、両方とも渡さない）
+const pluginsOf = (l: GivenPeers["paired"][number]): Pick<PeerLive, "acceptsPluginMessages" | "enabledPlugins"> =>
+  l.acceptsPluginMessages === undefined || l.enabledPlugins === undefined
+    ? { acceptsPluginMessages: PEER_UNKNOWN, enabledPlugins: PEER_UNKNOWN }
+    : { acceptsPluginMessages: l.acceptsPluginMessages, enabledPlugins: l.enabledPlugins }
+
 const told = (s: string | undefined): string | typeof NOT_TOLD => (s === undefined || s === "" ? NOT_TOLD : s)
 
 // ホストが渡すほかのホストの様子 p の、プラグインに渡す形
@@ -143,6 +153,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     reverseOnly: l.reverseOnly === true,
     name: told(l.name),
     userName: told(l.userName),
+    ...pluginsOf(l),
   })),
   found: p.found.map((f: GivenFound) => ({
     ...f,
@@ -171,16 +182,18 @@ export const useHostPeers = (): HostPeers | typeof NO_HOST_PEERS => {
   return useMemo(() => (peers ? peersOf(peers) : NO_HOST_PEERS), [peers])
 }
 
-// ペアリングしたホスト 1 つ: matomezu ペイロードの送り先に書く id と、ホストエイリアス（画面に出す名前）
+// ペアリングしたホスト 1 つ: matomezu ペイロードの送り先に書く id と、ホストエイリアス（画面に出す名前）と、相手のプラグインの様子（送る前に相手が受けられるかを見る）
 export interface PairedHostChoice {
   readonly hostId: string
   readonly alias: string
+  readonly acceptsPluginMessages: PeerLive["acceptsPluginMessages"] // 相手が、このホストからのプラグインメッセージを許可しているか
+  readonly enabledPlugins: PeerLive["enabledPlugins"] // 相手の有効のプラグインの id（自分のプラグインが相手にあるかを見る）
 }
 
 // ペアリングしたホストの一覧（ペイロードの送り先を選ぶため。常駐がまだ知らせていなければ空）
 export const usePairedHosts = (): readonly PairedHostChoice[] => {
   const peers = useMatomezuState(s => s.hostPeers)
-  return useMemo(() => (peers?.paired ?? []).map(p => ({ hostId: p.hostId, alias: p.label })), [peers])
+  return useMemo(() => (peers?.paired ?? []).map(p => ({ hostId: p.hostId, alias: p.label, ...pluginsOf(p) })), [peers])
 }
 
 // ほかのホストについてホストに頼む（様子は useHostPeers に入る）

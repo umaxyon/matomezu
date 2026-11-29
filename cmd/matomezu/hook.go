@@ -103,6 +103,8 @@ type hookInput struct {
 	Refreshable bool `json:"-"`
 	// Update は、会話が読み込んだ AI ごとの部品が、今入っている物より古いかの知らせ（話しかけに添える。分からない・古くないなら Fix が空）
 	Update updateReport `json:"-"`
+	// PartMismatch は、AI ごとの部品が、それを動かすこの matomezu より新しい事（話しかけに添える。常駐が受けなければ、フックが自分で AI に伝える。新しくなければ nil）
+	PartMismatch *server.PartMismatch `json:"-"`
 }
 
 // updateReport は、会話が読み込んだ AI ごとの部品（プラグイン）が、今入っている物より古いかの知らせ。
@@ -151,6 +153,8 @@ type talkReply struct {
 	ForAI     string `json:"forAi"`     // 知らせで始まったターンなら、AI に伝える文
 	WorkTitle string `json:"workTitle"` // 作業名（セッション名に書く。書かないなら空）
 	LeftTitle string `json:"leftTitle"` // ワークルームから外れた会話のセッション名（セッション名だけに書き、ADE のワークスペースの表示名には書かない。書かないなら空）
+	// PartMismatchSeen は、常駐が添えた partMismatch を受けた（伝える文は ForAI に入る。受けなければフックが伝える）
+	PartMismatchSeen bool `json:"partMismatchSeen"`
 }
 
 const (
@@ -181,6 +185,9 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	var reply talkReply
 	if api != nil {
 		reply = askTalked(hook, api)
+	}
+	if hook.PartMismatch != nil && !reply.PartMismatchSeen {
+		context = strings.TrimSpace(context + "\n" + hook.PartMismatch.Text())
 	}
 	var say, ai []string
 	if reply.ForAI != "" {
@@ -249,6 +256,9 @@ func askTalked(hook hookInput, api hookAPI) talkReply {
 	if hook.Update.Fix != "" {
 		first["pendingUpdate"] = hook.Update.Fix
 		first["installed"] = hook.Update.Installed
+	}
+	if hook.PartMismatch != nil {
+		first["partMismatch"] = hook.PartMismatch
 	}
 	body, _ := json.Marshal(first)
 	out, err := api(body)
