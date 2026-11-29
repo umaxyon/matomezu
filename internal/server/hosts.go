@@ -319,7 +319,7 @@ func (h *Hub) repickWithFirewall(e *hostEntrance) error {
 	}
 	from := e.config.Port
 	e.mu.Unlock()
-	to, err := freePort()
+	to, err := freePortAlso(windowsPortFree(rules))
 	if err != nil {
 		return err
 	}
@@ -468,16 +468,24 @@ func (e *hostEntrance) readFirewall(rules firewall.Rules) (firewall.State, bool)
 	return firewall.Decide(r, port, failed), true
 }
 
-// rulePort は、規則を付ける入口のポート。まだ覚えていなければ、空いている番号を取って覚える（LAN で待つ前に規則を作るため。e.mu を持たずに呼ぶ）
+// rulePort は、規則を付ける入口のポート。まだ覚えていなければ、空いている番号を取って覚える（LAN で待つ前に規則を作るため。e.mu を持たずに呼ぶ）。
+// NAT の WSL では Windows でも空いているか WSLプロキシに確かめるので、そのあいだは e.mu を放す。そのあいだにほかが覚えたら、その番号
 func (e *hostEntrance) rulePort() (int, error) {
+	e.mu.Lock()
+	if e.config.Port != 0 {
+		defer e.mu.Unlock()
+		return e.config.Port, nil
+	}
+	free := windowsPortFree(e.rules())
+	e.mu.Unlock()
+	port, err := freePortAlso(free)
+	if err != nil {
+		return 0, err
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.config.Port != 0 {
 		return e.config.Port, nil
-	}
-	port, err := freePort()
-	if err != nil {
-		return 0, err
 	}
 	e.keepPort(port)
 	return port, nil
@@ -491,6 +499,40 @@ func (e *hostEntrance) keepPort(port int) {
 		}
 	}
 	e.config.Port = port
+}
+
+// windowsPortFree は、NAT の WSL で、ポートが Windows で空いているか WSLプロキシに確かめる物（rules が WSLプロキシの規則のときだけ。ほかは nil）
+func windowsPortFree(rules firewall.Rules) func(port int) (bool, error) {
+	if r, ok := rules.(wslRules); ok {
+		return r.link.PortFree
+	}
+	return nil
+}
+
+// freePortTries は、freePortAlso が Windows で塞がった番号を取り直す上限
+const freePortTries = 20
+
+// freePortAlso は、このホストで空いていて、free が空いていると答える番号（NAT の WSL では、WSL と Windows の両方で空いている番号。free が nil なら freePort）。
+// freePortTries 回取っても塞がっていれば、最後に取った番号。free が答えられなければ（WSLプロキシが終わった）、そのとき取った番号
+func freePortAlso(free func(port int) (bool, error)) (int, error) {
+	return pickPort(freePort, free, freePortTries)
+}
+
+// pickPort は、pick で取った番号を free に確かめ、空いていなければ tries 回まで取り直す（freePortAlso の中身。テストは pick と free を差し替える）
+func pickPort(pick func() (int, error), free func(port int) (bool, error), tries int) (int, error) {
+	port, err := pick()
+	if err != nil || free == nil {
+		return port, err
+	}
+	for i := 1; ; i++ {
+		ok, err := free(port)
+		if err != nil || ok || i >= tries {
+			return port, nil
+		}
+		if port, err = pick(); err != nil {
+			return 0, err
+		}
+	}
 }
 
 // freePort は、空いているポートの番号（127.0.0.1 で取るので、LAN で待たず、ダイアログを出さない）

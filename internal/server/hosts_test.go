@@ -2,9 +2,11 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -241,5 +243,48 @@ func TestRepickingTheHostPortOpensOnAFreeOne(t *testing.T) {
 	}
 	if err := h.RepickHostPort(); err == nil {
 		t.Fatal("repicked an open entrance")
+	}
+}
+
+// 番号は、空いていると答えられるまで取り直す。上限まで取っても塞がっていれば最後に取った番号、答えられなければそのとき取った番号。
+// 確かめる物が無ければ、取った番号をそのまま使う
+func TestPickPort(t *testing.T) {
+	t.Parallel()
+	errClosed := errors.New("closed")
+	cases := []struct {
+		name   string
+		taken  int   // 初めのいくつが塞がっているか
+		fail   bool  // 確かめると誤りを返す
+		none   bool  // 確かめる物が無い
+		want   int   // 使う番号
+		probed []int // 確かめた番号
+	}{
+		{"free at once", 0, false, false, 1, []int{1}},
+		{"taken twice", 2, false, false, 3, []int{1, 2, 3}},
+		{"all taken", 9, false, false, 3, []int{1, 2, 3}},
+		{"cannot ask", 0, true, false, 1, []int{1}},
+		{"nothing to ask", 0, false, true, 1, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			next := 0
+			pick := func() (int, error) { next++; return next, nil }
+			var probed []int
+			var free func(int) (bool, error)
+			if !c.none {
+				free = func(port int) (bool, error) {
+					probed = append(probed, port)
+					if c.fail {
+						return false, errClosed
+					}
+					return port > c.taken, nil
+				}
+			}
+			got, err := pickPort(pick, free, 3)
+			if err != nil || got != c.want || !slices.Equal(probed, c.probed) {
+				t.Fatalf("port %d, %v, probed %v; want %d, probed %v", got, err, probed, c.want, c.probed)
+			}
+		})
 	}
 }
