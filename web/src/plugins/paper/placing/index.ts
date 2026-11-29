@@ -23,6 +23,7 @@ export {
   PAPER_PASTE_AT,
   PAPER_PASTE_CLIPBOARD,
 } from "./copy-paste"
+export { ancestorsOf } from "./crowd"
 export { type Came, DIRS, type Dir } from "./drag"
 export { dragging, dropTarget, movableTogether, type PlaceTarget, placeTarget, placingShape, trackDrag } from "./items"
 export {
