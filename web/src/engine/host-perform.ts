@@ -27,7 +27,7 @@ import { type Counters, type RecordChange, restoreCounters, restoreRecords } fro
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
 import type { Assembled } from "../store/plugin"
-import { keptRows, withKeptRows } from "./kept-rows"
+import { KEPT, withKeptRows } from "./kept-rows"
 import { hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
@@ -150,9 +150,6 @@ function refusal(catalog: CoreCatalog, done: Exclude<PerformedIn, { ok: true }>)
     return { ok: false, reason: done.reason, ...kind, ...mark, detail: done.detail }
   return { ok: false, reason: done.reason, ...kind, detail: AI_REFUSALS[done.reason] }
 }
-
-// 常駐から受けた行の覚え（ページとフォルダ）
-const KEPT = { pages: keptRows(), folders: keptRows() }
 
 export function perform(of: Assembled, input: Input): Output {
   const { controlCenter } = of

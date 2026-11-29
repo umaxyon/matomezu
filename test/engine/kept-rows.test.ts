@@ -4,7 +4,8 @@ import { expect, test } from "bun:test"
 import { HOME_ID } from "../../web/src/core/folders"
 import { deepFreeze } from "../../web/src/core/freeze"
 import { perform } from "../../web/src/engine/host-perform"
-import { keptRows, withKeptRows } from "../../web/src/engine/kept-rows"
+import { KEPT, keptRows, withKeptRows } from "../../web/src/engine/kept-rows"
+import { checkBookLines } from "../../web/src/engine/library"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble } from "../../web/src/store/plugin"
 import { drawingPage, testBook } from "../lineup"
@@ -80,3 +81,15 @@ for (const [name, actions] of Object.entries(BULKS))
       before,
     )
   })
+
+test("ブックの確かめも、アクションを行うときと同じ行の覚えを使う（確かめたブックの行は、アクションの側で前に読んだ物に替わる）", () => {
+  const rows = worldRows([testBook("c1", "確", [drawingPage("q1")])])
+  const keys = (list: readonly unknown[]) => list.map(r => `check:${JSON.stringify(r)}`)
+  const given = { ...rows, pageKeys: keys(rows.pages), folderKeys: keys(rows.folders) }
+  expect(JSON.parse(checkBookLines(ASSEMBLED, JSON.stringify(given)))).toEqual([])
+  const copy = structuredClone(rows)
+  const pages = withKeptRows(KEPT.pages, copy.pages, given.pageKeys)
+  const folders = withKeptRows(KEPT.folders, copy.folders, given.folderKeys)
+  expect(pages.every((p, i) => p !== copy.pages[i])).toBe(true)
+  expect(folders.every((f, i) => f !== copy.folders[i])).toBe(true)
+})
