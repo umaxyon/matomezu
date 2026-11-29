@@ -135,7 +135,7 @@ export function BodyPanes({
 }
 
 // アンサーシートを開いた枠（右の領域の上に重ねる）: クエスチョンの名前・問うた AI の鳥・開いた時刻・様子と、閉じるボタン。
-// 下に、クエスチョンのページを順に、番号と、そのページのプレゼンテーションのビューの定義の answerView（無ければページの名前だけ）で縦に並べる。
+// 下に、クエスチョンのページを順に、番号と、そのページのプレゼンテーションのビューの定義の ANSWER_VIEW（無ければページの名前だけ）で縦に並べる。
 // 答えている間は［答える］で、ブックのクエスチョンを開く（ここでは答えない）
 export function AnswerSheetSide({
   bubble,
@@ -158,7 +158,7 @@ export function AnswerSheetSide({
         <span className={styles.bandTitle}>{t("「{title}」", { title })}</span>
         {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
-          {whenOf(sheet.openedAt)} {t(SHEET_STATES[sheet.state as keyof typeof SHEET_STATES] ?? "Cancelled")}
+          {whenOf(sheet.openedAt)} {t(SHEET_STATES[sheet.state])}
         </span>
         <span className={styles.bandEnd}>
           <button type="button" className={styles.close} onClick={onClose}>

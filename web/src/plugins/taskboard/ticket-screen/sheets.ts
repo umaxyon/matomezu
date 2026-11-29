@@ -3,19 +3,20 @@ import { type Book, findBinder, NO_BINDER, NO_BOOK } from "../../../plugin-api"
 import type { AnswerSheet } from "../../base"
 import type { HistoryRow } from "./view"
 
-// 履歴に出すシート 1 件: シートと、そのクエスチョン（バインダ）の名前
+// 履歴に出すシート 1 件: シート（取り下げていない物）と、そのクエスチョン（バインダ）の名前
 export interface SheetBubble {
-  sheet: AnswerSheet
+  sheet: AnswerSheet & { state: keyof typeof SHEET_STATES }
   title: string
 }
 
 // シート sheets のうち、ブック book（チケットのワーカーブック）に今在るクエスチョンの、取り下げていない物
 export function sheetBubbles(sheets: readonly AnswerSheet[], book: Book | typeof NO_BOOK): SheetBubble[] {
   if (book === NO_BOOK) return []
-  return sheets.flatMap(sheet => {
-    if (sheet.state === "withdrawn" || sheet.book !== book.id) return []
+  return sheets.flatMap((sheet): SheetBubble[] => {
+    const { state } = sheet
+    if (state === "withdrawn" || sheet.book !== book.id) return []
     const binder = findBinder(book, sheet.binder)
-    return binder === NO_BINDER ? [] : [{ sheet, title: binder.title }]
+    return binder === NO_BINDER ? [] : [{ sheet: { ...sheet, state }, title: binder.title }]
   })
 }
 

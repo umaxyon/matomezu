@@ -17,7 +17,7 @@ import {
 } from "../../../plugin-api/ui"
 import { ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
 import { BookIcon, LockToggle, useRecordEditLock, useShowBook, useWorkerBook, WorkerBookPages } from "../../base/ui"
-import { type By, WORKROOM_SUBJECT } from "../by"
+import { type By, byRoom, WORKROOM_SUBJECT } from "../by"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { BodyIcon } from "../icons"
 import { kit } from "../kit"
@@ -69,9 +69,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const workroomNames = useMemo(() => Object.fromEntries(workrooms.map(w => [w.id, w.name])), [workrooms])
   const birdOf = (room: string): By | undefined => {
     const w = workrooms.find(r => r.id === room)
-    return w
-      ? { kind: "ai", workroom: { id: w.id, name: w.name, bird: w.bird, ...(w.palette ? { palette: w.palette } : {}) } }
-      : undefined
+    return w ? byRoom(w) : undefined
   }
   const { perform } = useActions()
   // 画面の状態は、開いたスクリーン 1 枚ごと（閉じると消えるので、開くたびに初めに戻る）

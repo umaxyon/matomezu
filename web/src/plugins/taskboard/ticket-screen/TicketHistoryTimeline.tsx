@@ -78,7 +78,7 @@ function SheetRow({
       <QuestionBadge />
       <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
         <span className={styles.bubbleText}>
-          {t("「{title}」 {state}", { title, state: t(SHEET_STATES[sheet.state as keyof typeof SHEET_STATES]) })}
+          {t("「{title}」 {state}", { title, state: t(SHEET_STATES[sheet.state]) })}
         </span>
       </button>
       {by && <WriterBird by={by} />}
