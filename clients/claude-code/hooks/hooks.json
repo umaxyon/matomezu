@@ -9,7 +9,7 @@
     ],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
     "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "matomezu claude-code hook prompt --refreshable" }] }
+      { "hooks": [{ "type": "command", "command": "matomezu claude-code hook prompt --refreshable --reloadable" }] }
     ],
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook model" }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook stop" }] }],
