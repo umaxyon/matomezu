@@ -289,3 +289,26 @@ func TestLeftoverRequestsAreRemovedAtStart(t *testing.T) {
 		t.Fatal("the leftover request stays")
 	}
 }
+
+// ペアリングすると、両方のホストのレコードに最後につながった時刻が入る。書き直すのは、前の値から connectedStampEvery より経ったときだけ
+func TestPairingWritesLastConnected(t *testing.T) {
+	t.Parallel()
+	a, b, _, _ := pair(t)
+	for _, h := range []*Hub{a, b} {
+		r := h.pairedHostRecords()
+		if len(r) != 1 || r[0].LastConnectedAt == "" {
+			t.Fatalf("paired %+v", r)
+		}
+	}
+	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
+	for last, due := range map[string]bool{
+		"2026-11-29T08:30:00.000Z": false,
+		"2026-11-29T08:00:00.000Z": true,
+		"2026-11-20T00:00:00.000Z": true,
+		"":                         true,
+	} {
+		if got := connectedStampDue(last, now); got != due {
+			t.Errorf("%q: got %v, want %v", last, got, due)
+		}
+	}
+}

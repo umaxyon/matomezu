@@ -9,6 +9,7 @@ const record = (id: string, hostId: string, name: string, userName: string) => (
   userNameAtPairing: userName,
   addr: "",
   pairedAt: "2026-11-23T00:00:00.000Z",
+  lastConnectedAt: "2026-11-23T00:00:00.000Z",
   requests: "ask-user" as const,
   listed: "listed" as const,
   rallyLimit: 15,
