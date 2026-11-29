@@ -36,12 +36,13 @@
   --crown-pad: 2px; /* 王冠のボタンの、絵の周りの余白 */
   --edge-gap: 8px; /* 右の縦の罫線から、王冠の絵の右端と退室のボタンの右端までの距離 */
   position: relative;
-  /* 幅は、鳥・ワークルーム名（上限 20 字）・王冠が入る幅で決める（20ch は名前の字で測るので、字の大きさと太さを名前にそろえる） */
+  /* 幅は、鳥・ワークルーム名（上限 20 字）・王冠が入る幅に、情報の行（matomezu更新の行など）が 1 行に収まる分の 10px を足して決める
+     （20ch は名前の字で測るので、字の大きさと太さを名前にそろえる） */
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: calc(22px + 8px + 21ch + 8px + 26px);
+  width: calc(22px + 8px + 21ch + 8px + 26px + 10px);
   padding-right: var(--info-pad-right);
   border-right: 1px solid var(--skin-border);
   font-size: 13px;
