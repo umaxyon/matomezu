@@ -3,6 +3,7 @@
 import { z } from "zod"
 import { settingSchema } from "../../../core/settings"
 import { kit } from "../kit"
+import { lacksUserName } from "./user-settings"
 
 export const SETTINGS_SET = kit.defineAction({
   id: "settings-set",
@@ -48,6 +49,10 @@ export const SETTINGS_SET = kit.defineAction({
       }
       next[id] = parsed.data
     }
+    if (lacksUserName(ctx.catalog, next))
+      return {
+        declined: "the user name is empty while this host connects with other hosts; the user enters a user name first",
+      }
     return { next, result: {} }
   },
 })

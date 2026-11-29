@@ -107,6 +107,7 @@ export const HostPeersSchema = z.object({
     z.object({
       hostId: z.string(),
       label: z.string(),
+      userLabel: z.string().catch(""),
       state: z.enum(["connected", "unreachable", "key-mismatch", "update-this", "update-that"]),
       workrooms: z
         .array(

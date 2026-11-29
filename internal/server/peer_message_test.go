@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	}{{a, "a", &aStatus}, {b, "b", &bStatus}} {
 		saved := 0
 		testHost(t, w.h, 0, &saved)
-		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`"}`)
+		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`","@matomezu/base:user-name":"u`+w.name+`"}`)
 		*w.s = waitHost(t, w.h, func(s HostStatus) bool { return s.Open })
 	}
 	_ = a.StartPairing(addrOf(bStatus), true)
@@ -42,7 +43,7 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	asked := time.Time{}
 	waitFor(t, "both connected", func() bool {
 		pa, pb := a.HostPeers().Paired, b.HostPeers().Paired
-		if len(pa) == 1 && pa[0].State == PeerConnected && pa[0].Label == "b" && len(pb) == 1 && pb[0].State == PeerConnected && pb[0].Label == "a" {
+		if len(pa) == 1 && pa[0].State == PeerConnected && strings.HasPrefix(pa[0].Label, "ub@b ") && len(pb) == 1 && pb[0].State == PeerConnected && strings.HasPrefix(pb[0].Label, "ua@a ") {
 			return true
 		}
 		if time.Since(asked) > 500*time.Millisecond {
@@ -53,6 +54,16 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 		return false
 	})
 	return as, bs, a, b
+}
+
+// aliasIn は、ホスト h から見た、ただ 1 つのペアリングしたホストのホストエイリアス
+func aliasIn(t *testing.T, h *Hub) string {
+	t.Helper()
+	paired := h.HostPeers().Paired
+	if len(paired) != 1 {
+		t.Fatalf("paired hosts = %+v", paired)
+	}
+	return paired[0].Label
 }
 
 // sendTo は、参加の id from の AI として、ホスト host のワークルーム to に送る
@@ -70,13 +81,14 @@ func sendTo(t *testing.T, srv, from, host, to, text string) MessageSent {
 // ペアリングしたホストの AI へ送ると、受けたホストの参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら印が付く
 func TestAMessageGoesToAPairedHost(t *testing.T) {
 	t.Parallel()
-	as, bs, _, b := pairedWorlds(t)
+	as, bs, a, b := pairedWorlds(t)
+	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "やあ"); !sent.OK || !sent.Queued {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); !sent.OK || !sent.Queued {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "a": "やあ"` {
+	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "やあ"` {
 		t.Fatalf("wakes = %q", got)
 	}
 	// B の利用者が A からの頼みを as-user にすると、そのあとに届く行に印が付く
@@ -85,10 +97,10 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 		t.Fatalf("requests-set = %+v, %v", out, err)
 	}
 	waitFor(t, "B knows as-user", func() bool { _, asUser, _ := b.entrance.Load().peers.labelOf(rec.HostID); return asUser })
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "頼み"); !sent.OK {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "頼み"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "a" (as your user's request): "頼み"` {
+	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" (as your user's request): "頼み"` {
 		t.Fatalf("wakes = %q", got)
 	}
 }
@@ -96,7 +108,8 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 // 行列に残っている印つきの行は、利用者が ask-user に戻すと印が外れ、ペアリングを解くと捨てる
 func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 	t.Parallel()
-	as, bs, _, b := pairedWorlds(t)
+	as, bs, a, b := pairedWorlds(t)
+	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	rec := b.pairedHostRecords()[0]
@@ -110,15 +123,15 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 		})
 	}
 	set("as-user")
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "頼み"); !sent.OK {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "頼み"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
 	set("ask-user")
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "a": "頼み"` {
+	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "頼み"` {
 		t.Fatalf("wakes = %q", got)
 	}
 	// ペアリングを解いたら、そのホストから届いてまだ渡していない行は捨てる（返事の送り先をもう引けない）
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "もう 1 つ"); !sent.OK {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "もう 1 つ"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
 	if out, err := b.Perform(performOne("@matomezu/network:paired-host-remove", json.RawMessage(`{}`), &engine.On{Record: rec.ID})); err != nil || !out.OK {
@@ -142,12 +155,13 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 func TestMessagesToOtherHostsAreRefused(t *testing.T) {
 	t.Parallel()
 	as, bs, a, _ := pairedWorlds(t)
+	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	for _, c := range []struct{ host, to, reason, detail string }{
-		{"c", "s2", "unknown-host", "the paired hosts are: b"},
-		{"b", "s3", "unknown-recipient", "you can send to: s2"},
-		{"b", strings.Repeat("長", workroomNameMax+1), "unknown-recipient", "no workroom has a name longer than"},
+		{"c", "s2", "unknown-host", "the paired hosts are: " + lb},
+		{lb, "s3", "unknown-recipient", "you can send to: s2"},
+		{lb, strings.Repeat("長", workroomNameMax+1), "unknown-recipient", "no workroom has a name longer than"},
 	} {
 		if sent := sendTo(t, as.URL, s1, c.host, c.to, "hi"); sent.OK || sent.Reason != c.reason || !strings.Contains(sent.Detail, c.detail) {
 			t.Fatalf("to %s on %s = %+v", c.to, c.host, sent)
@@ -155,7 +169,7 @@ func TestMessagesToOtherHostsAreRefused(t *testing.T) {
 	}
 	setHostSettings(t, a, `{"@matomezu/network:connect-hosts":false}`)
 	waitHost(t, a, func(s HostStatus) bool { return !s.Open })
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "hi"); sent.OK || sent.Reason != "host-closed" {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "hi"); sent.OK || sent.Reason != "host-closed" {
 		t.Fatalf("closed = %+v", sent)
 	}
 }
@@ -271,6 +285,7 @@ func TestChangesSince(t *testing.T) {
 func TestAIListsTheWorkroomsOfPairedHosts(t *testing.T) {
 	t.Parallel()
 	as, bs, a, _ := pairedWorlds(t)
+	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	waitFor(t, "A sees s2", func() bool { _, ok := roomsSeen(a)["s2"]; return ok })
@@ -279,14 +294,14 @@ func TestAIListsTheWorkroomsOfPairedHosts(t *testing.T) {
 		return got
 	}
 	if got := read(""); !strings.Contains(got, `"workrooms":[{"name":"s1","activity":`) ||
-		!strings.Contains(got, `"hosts":[{"name":"b","connected":true,"workrooms":[{"name":"s2","activity":`) {
+		!strings.Contains(got, `"hosts":[{"name":"`+lb+`","connected":true,"workrooms":[{"name":"s2","activity":`) {
 		t.Fatalf("own = %s", got)
 	}
 	// s2 は呼ばれていないので、生きていない
-	if got := read("?host=b"); !strings.Contains(got, `"host":"b","connected":true,"workrooms":[{"name":"s2","activity":"idle","alive":"lapsed"`) || !strings.Contains(got, `"more":0`) {
+	if got := read("?host=" + url.QueryEscape(lb)); !strings.Contains(got, `"host":"`+lb+`","connected":true,"workrooms":[{"name":"s2","activity":"idle","alive":"lapsed"`) || !strings.Contains(got, `"more":0`) {
 		t.Fatalf("b = %s", got)
 	}
-	if got := read("?host=c"); !strings.Contains(got, `"reason":"unknown-host"`) || !strings.Contains(got, "the paired hosts are: b") {
+	if got := read("?host=c"); !strings.Contains(got, `"reason":"unknown-host"`) || !strings.Contains(got, "the paired hosts are: "+lb) {
 		t.Fatalf("c = %s", got)
 	}
 }
@@ -296,6 +311,7 @@ func TestAIListsTheWorkroomsOfPairedHosts(t *testing.T) {
 func TestAIFindsAWorkroomBeyondTheOverview(t *testing.T) {
 	t.Parallel()
 	as, bs, a, _ := pairedWorlds(t)
+	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	names := []string{"w1", "w2", "w3", "w4", "w5", "w6", "win_note"}
 	for i, n := range names {
@@ -313,14 +329,14 @@ func TestAIFindsAWorkroomBeyondTheOverview(t *testing.T) {
 	if h := (*over.Hosts)[0]; len(h.Workrooms) != 5 || h.More != 2 {
 		t.Fatalf("overview of b = %+v", h)
 	}
-	if got := read("?name=win_note"); !strings.Contains(got, `"found":[{"host":"b","name":"win_note","activity":`) {
+	if got := read("?name=win_note"); !strings.Contains(got, `"found":[{"host":"`+lb+`","name":"win_note","activity":`) {
 		t.Fatalf("name = %s", got)
 	}
-	if sent, _ := sendMessage(t, as.URL, s1, "win_note", "図を"); sent.Reason != "unknown-recipient" || !strings.Contains(sent.Detail, "a workroom named win_note is on the paired host b") {
+	if sent, _ := sendMessage(t, as.URL, s1, "win_note", "図を"); sent.Reason != "unknown-recipient" || !strings.Contains(sent.Detail, "a workroom named win_note is on the paired host "+lb) {
 		t.Fatalf("sent = %+v", sent)
 	}
 	var page workroomsPage
-	if err := json.Unmarshal([]byte(read("?host=b&offset=5")), &page); err != nil || len(page.Workrooms) != 2 || page.Workrooms[0].Name != "w6" || page.More != 0 || page.Next != nil {
+	if err := json.Unmarshal([]byte(read("?host="+url.QueryEscape(lb)+"&offset=5")), &page); err != nil || len(page.Workrooms) != 2 || page.Workrooms[0].Name != "w6" || page.More != 0 || page.Next != nil {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
 	for _, q := range []string{"?name=win_note&host=b", "?name=win_note&offset=0"} {
@@ -338,13 +354,13 @@ func TestAIFindsAWorkroomBeyondTheOverview(t *testing.T) {
 		t.Fatalf("listed-set = %+v, %v", out, err)
 	}
 	waitFor(t, "A hides b", func() bool { return strings.Contains(read(""), `"hosts":[]`) })
-	if got := read("?name=win_note"); !strings.Contains(got, `"host":"b"`) {
+	if got := read("?name=win_note"); !strings.Contains(got, `"host":"`+lb+`"`) {
 		t.Fatalf("name when hidden = %s", got)
 	}
-	if got := read("?host=b"); !strings.Contains(got, `"name":"win_note"`) {
+	if got := read("?host=" + url.QueryEscape(lb)); !strings.Contains(got, `"name":"win_note"`) {
 		t.Fatalf("host when hidden = %s", got)
 	}
-	if sent, _ := sendMessage(t, as.URL, s1, "win_note", "図を"); !strings.Contains(sent.Detail, "on the paired host b") {
+	if sent, _ := sendMessage(t, as.URL, s1, "win_note", "図を"); !strings.Contains(sent.Detail, "on the paired host "+lb) {
 		t.Fatalf("sent when hidden = %+v", sent)
 	}
 }
@@ -442,39 +458,49 @@ func TestRoomRowsKeepTheOrderOfChanges(t *testing.T) {
 	}
 }
 
-// ホストエイリアスは今の名前（つながったときに聞いた物。無ければペアリングしたときの名前）で、同じ名前が 2 つ以上あるときだけ鍵の印の頭（4 字から、違うまで）を添える
-func TestPairedHostLabelsAddTheKeyHeadOnlyWhenNamesRepeat(t *testing.T) {
+// ホストエイリアスは今の利用者名とホスト名の組（無ければペアリングしたときの組）にいつも鍵の印の頭を添え、行の名前は利用者名（無ければホスト名）で重なったときだけ頭を添える
+func TestPairedHostLabelsAlwaysHaveTheKeyHeadAndRowNamesOnlyWhenTheyRepeat(t *testing.T) {
 	t.Parallel()
 	a, b, c := "7f3a"+strings.Repeat("0", 60), "c41e"+strings.Repeat("1", 60), "9b20"+strings.Repeat("2", 60)
 	ps := &peerState{
 		known: map[string]pairedHostRecord{
-			a: {HostID: a, NameAtPairing: "win-lan"},
-			b: {HostID: b, NameAtPairing: "old"},
+			a: {HostID: a, NameAtPairing: "desk", UserNameAtPairing: "alice"},
+			b: {HostID: b, NameAtPairing: "old", UserNameAtPairing: "bob"},
 			c: {HostID: c, NameAtPairing: "mac"},
 		},
-		live: map[string]*PeerLive{b: {Name: "win-lan"}},
+		live: map[string]*PeerLive{b: {Name: "desk", UserName: "alice"}},
 	}
-	got := ps.labelsLocked()
-	want := map[string]string{a: "win-lan · 7F3A", b: "win-lan · C41E", c: "mac"}
-	for id, w := range want {
-		if got[id] != w {
-			t.Errorf("label of %s = %q, want %q", id[:4], got[id], w)
+	check := func(what string, want, wantRow map[string]string) {
+		t.Helper()
+		got, rows := ps.labelsLocked(), ps.userLabelsLocked()
+		for id, w := range want {
+			if got[id] != w {
+				t.Errorf("%s: label of %s = %q, want %q", what, id[:4], got[id], w)
+			}
+			if rows[id] != wantRow[id] {
+				t.Errorf("%s: row name of %s = %q, want %q", what, id[:4], rows[id], wantRow[id])
+			}
 		}
 	}
-	if r, _ := ps.byLabel("win-lan · C41E"); r == nil || r.HostID != b {
+	// 利用者名を名乗らない相手はホスト名と頭だけ。行の名前は、重なったときだけ頭を添える
+	check("names repeat",
+		map[string]string{a: "alice@desk 7F3A", b: "alice@desk C41E", c: "mac 9B20"},
+		map[string]string{a: "alice 7F3A", b: "alice C41E", c: "mac"})
+	if r, _ := ps.byLabel("alice@desk C41E"); r == nil || r.HostID != b {
 		t.Errorf("byLabel did not find the host by its label: %v", r)
 	}
-	// 頭 4 字まで同じなら、違うまで伸ばす
+	// 組んだ名前と頭 4 字が同じなら、違うまで伸ばす
 	d := "7f3a9" + strings.Repeat("3", 59)
-	ps.known[d] = pairedHostRecord{HostID: d, NameAtPairing: "win-lan"}
-	if got := ps.labelsLocked(); got[a] != "win-lan · 7F3A0" || got[d] != "win-lan · 7F3A9" || got[b] != "win-lan · C41E1" {
-		t.Errorf("labels when the heads repeat = %v", got)
-	}
+	ps.known[d] = pairedHostRecord{HostID: d, NameAtPairing: "desk", UserNameAtPairing: "alice"}
+	check("heads repeat",
+		map[string]string{a: "alice@desk 7F3A0", d: "alice@desk 7F3A9", b: "alice@desk C41E1"},
+		map[string]string{a: "alice 7F3A0", d: "alice 7F3A9", b: "alice C41E1"})
 	delete(ps.known, d)
-	ps.live[b].Name = "linux"
-	if got := ps.labelsLocked(); got[a] != "win-lan" || got[b] != "linux" {
-		t.Errorf("labels after the name changed = %v", got)
-	}
+	// 今の組に利用者名が無ければ、ペアリングしたときの利用者名に戻らない
+	ps.live[b].Name, ps.live[b].UserName = "linux", ""
+	check("the name changed",
+		map[string]string{a: "alice@desk 7F3A", b: "linux C41E"},
+		map[string]string{a: "alice", b: "linux"})
 }
 
 // 確かに届いていないと言えるのは、つなげなかった・鍵が合わなかった・TLS を結べなかった・ペアリングしていないと答えた・相手が受けなかったと答えたときだけ
@@ -508,7 +534,7 @@ func reopenWithProtocol(t *testing.T, h *Hub, proto int) {
 	waitHost(t, h, func(s HostStatus) bool { return !s.Open })
 	e := h.entrance.Load()
 	e.proto.Store(int64(proto))
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Open })
 }
 
@@ -537,14 +563,15 @@ func TestAHostWithAnotherProtocolIsNotConnected(t *testing.T) {
 // 常駐間通信プロトコルの版の合わないホストへは送らず、protocol-mismatch で、どちらを更新するかを言う
 func TestAMessageToAHostWithAnotherProtocolIsRefused(t *testing.T) {
 	t.Parallel()
-	as, bs, _, b := pairedWorlds(t)
+	as, bs, a, b := pairedWorlds(t)
+	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	s2 := joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	reopenWithProtocol(t, b, peer.Protocol+1)
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "やあ"); sent.OK || sent.Reason != "protocol-mismatch" || !strings.Contains(sent.Detail, "update this host") {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.OK || sent.Reason != "protocol-mismatch" || !strings.Contains(sent.Detail, "update this host") {
 		t.Fatalf("sent from the older = %+v", sent)
 	}
-	if sent := sendTo(t, bs.URL, s2, "a", "s1", "やあ"); sent.OK || sent.Reason != "protocol-mismatch" || !strings.Contains(sent.Detail, "update host a ") {
+	if sent := sendTo(t, bs.URL, s2, la, "s1", "やあ"); sent.OK || sent.Reason != "protocol-mismatch" || !strings.Contains(sent.Detail, "update host "+la+" ") {
 		t.Fatalf("sent from the newer = %+v", sent)
 	}
 	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 0 {

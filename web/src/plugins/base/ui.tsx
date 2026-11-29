@@ -295,6 +295,7 @@ export {
   SettingRow,
   TextSettingControl,
   UserSettings,
+  useLacksUserName,
   useOpenSettings,
   useUserName,
 } from "./settings/ui"

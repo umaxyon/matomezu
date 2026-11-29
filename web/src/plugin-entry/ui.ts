@@ -174,6 +174,7 @@ export {
   useHostStatus,
   useImportAsset,
   useInPlaceInput,
+  useLacksUserName,
   useLeftSidePanel,
   useMailboxScreen,
   useMarkdownDocument,
