@@ -3,7 +3,7 @@
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
 import { useMemo, useState } from "react"
-import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD } from "../../../plugin-api"
+import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, pagesIn } from "../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
@@ -40,6 +40,9 @@ import styles from "./TicketScreen.module.css"
 import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
 import { useBodyUpdateLine } from "./useBodyUpdateLine"
 import { historyRows, whenOf } from "./view"
+
+// ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
+const NO_WORK_BOOK_ID = ""
 
 export function TicketScreen() {
   const t = useMessages(kit)
@@ -88,10 +91,9 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const found = useWorkerBook(useMemo(() => ({ subject: TICKET.id, id }), [id]))
   const workPages = found === NO_WORKER_BOOK ? [] : found.pages
   // ワーカーブックのクエスチョンのアンサーシート
-  const workBook = useBookById(found === NO_WORKER_BOOK ? "" : found.book)
-  const sheets = useRecords(ANSWER_SHEET.id, {
-    where: [{ key: "book", eq: found === NO_WORKER_BOOK ? "" : found.book }],
-  })
+  const workBookId = found === NO_WORKER_BOOK ? NO_WORK_BOOK_ID : found.book
+  const workBook = useBookById(workBookId)
+  const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
   const shower = useShowBook()
 
   const edit = (patch: {
@@ -108,6 +110,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const bubbles = sheetBubbles(sheets, workBook)
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
   const shownBinder = shown && workBook !== NO_BOOK ? findBinder(workBook, shown.sheet.binder) : NO_BINDER
+  const shownPages = shown && workBook !== NO_BOOK ? pagesIn(workBook, shown.sheet.binder) : []
   const assignees = assigneesOf(ticket, workrooms)
   return (
     <OpenChoiceHost>
@@ -233,9 +236,9 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             {shown && shownBinder !== NO_BINDER ? (
               <AnswerSheetSide
                 bubble={shown}
-                pages={shownBinder.lineup}
+                pages={shownPages}
                 by={birdOf(shown.sheet.workroom)}
-                onAnswer={() => shower.full(shown.sheet.book, shownBinder.lineup[0]?.id)}
+                onAnswer={() => shower.full(shown.sheet.book, shownPages[0]?.id)}
                 onClose={() => set({ sheet: undefined })}
               />
             ) : null}
