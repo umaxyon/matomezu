@@ -9,7 +9,8 @@ package server
 //	installed: 今入っている物の印（同じ更新を 2 度数えないため。中身は AI の事情で、常駐は照らすだけ）
 //
 // 読み直すと答えるのは、同じ installed に 1 度だけ。読み直したのに、そのあとの話しかけが 2 度続けてまだ同じ installed で reload を言うなら
-// （1 度目は、読み直しの最中に割り込んだ話しかけかもしれない）、比べ方が当たっていないので、もう読み直させず、起動し直しが要ると見る。起動し直しが要る間は、窓に pendingUpdate: "restart" を知らせ、利用者が話しかけたターンに AI に 1 度だけ伝える（同じ installed には 1 度）
+// （1 度目は、読み直しの最中に割り込んだ話しかけかもしれない）、比べ方が当たっていないので、もう読み直させず、起動し直しが要ると見る。起動し直しが要る間は、窓に pendingUpdate: "restart" を知らせる。
+// AI には伝えない。知らせは窓の参加者のカードだけ
 //
 //	POST /api/ai/reload-due {"sessionId"} そのセッションの部品が今読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く）
 
@@ -25,10 +26,6 @@ const (
 	updateByRestart = "restart"
 )
 
-// restartUpdateText は、起動し直さないと部品の更新が入らないときに、利用者が話しかけたターンに AI に 1 度だけ伝える文
-const restartUpdateText = "matomezu was updated after this conversation started, and the update has not reached this conversation. " +
-	"Tell the user, in the user's language: restart this AI program (stop it and start it again) so the update takes effect."
-
 // clientUpdate は、結んだ会話の AI ごとの部品が古いときの様子。Installed（今入っている物の印）が変われば作り直す
 type clientUpdate struct {
 	Fix       string `json:"fix"`                 // 直し方（updateByReload か updateByRestart）
@@ -36,8 +33,7 @@ type clientUpdate struct {
 	Reloaded  bool   `json:"reloaded,omitempty"`  // 部品に読み直すと答えた（同じ印には 1 度だけ答える）
 	// StaleAfterReload は、読み直すと答えたあと、まだ自分で読み直せる分が古いと届いた数（2 で読み直しが効かないと見る。
 	// 1 度目は、読み直しの最中に割り込んだ話しかけの古いフックかもしれない）
-	StaleAfterReload int  `json:"staleAfterReload,omitempty"`
-	Told             bool `json:"told,omitempty"` // 起動し直しが要ると AI に伝えた（同じ印には 1 度だけ伝える）
+	StaleAfterReload int `json:"staleAfterReload,omitempty"`
 }
 
 // reloadFailsAt は、読み直したあとに古いと届いて、読み直しが効かないと見る数
@@ -51,12 +47,11 @@ func (u *clientUpdate) pendingRestart() bool {
 	return u.Fix == updateByRestart || u.Fix == updateByReload && u.StaleAfterReload >= reloadFailsAt
 }
 
-// NoteClientUpdate は、会話のセッション session に結んだ参加者の部品の古さを、フックが添えた fix（直し方。古くなければ空）と installed で置き換える。
-// userTalked（利用者が話しかけたターン）で、起動し直しが要り、その installed をまだ伝えていなければ、AI に伝える文を返す（ほかは空）
-func (h *Hub) NoteClientUpdate(session, fix, installed string, userTalked bool) (string, error) {
+// NoteClientUpdate は、会話のセッション session に結んだ参加者の部品の古さを、フックが添えた fix（直し方。古くなければ空）と installed で置き換える
+func (h *Hub) NoteClientUpdate(session, fix, installed string) error {
 	id := h.joinedOfSession(session)
 	if id == "" {
-		return "", nil
+		return nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -76,25 +71,20 @@ func (h *Hub) NoteClientUpdate(session, fix, installed string, userTalked bool) 
 		}
 		next = &u
 	}
-	text := ""
-	if next.pendingRestart() && userTalked && !next.Told {
-		next.Told = true
-		text = restartUpdateText
-	}
 	if sameClientUpdate(was.ClientUpdate, next) {
-		return text, nil
+		return nil
 	}
 	n := was
 	n.ClientUpdate = next
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
 		h.participantNotes[id] = was
-		return "", err
+		return err
 	}
 	if next.pendingRestart() != was.ClientUpdate.pendingRestart() {
 		h.announceLive(id)
 	}
-	return text, nil
+	return nil
 }
 
 // sameClientUpdate は、a と b が同じ様子か（どちらも nil なら同じ）
