@@ -3,7 +3,7 @@
 // （pairing-decline。取り下げ・時間切れ・起動し直したときも、常駐がこれで消す）。こちらから頼んで相手が受け入れたら、常駐がペアリングしたホストを載せる（paired-host-add）。
 // ペアリングを解くのは paired-host-remove（利用者が解く。相手が解いた・相手がペアリングしていないと答えたときも、常駐がこれで消す）。
 // requests（そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか）と listed（AI 用ホストリストにそのホストを載せるか）と
-// rallyLimit（そのホストから届く AI ラリーの上限。常駐が数えて止める。internal/server/rally.go）と receiverPayloads（そのホストから届いたレシーバー宛ての 1 通を受けるか）は、利用者だけが替える
+// rallyLimit（そのホストから届く AI ラリーの上限。常駐が数えて止める。internal/server/rally.go）と receiverPayloads（そのホストのプラグインメッセージを許可するか）は、利用者だけが替える
 // （paired-host-requests-set・paired-host-listed-set・paired-host-rally-limit-set・paired-host-receiver-payloads-set）。
 // 相手の身元はホスト id（鍵の印）だけで決まる。名前・利用者名はペアリングしたときに相手が名乗った物で、今の名前は常駐だけが持つ
 import { z } from "zod"
