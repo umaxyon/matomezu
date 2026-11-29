@@ -8,13 +8,9 @@ import { bookOf } from "../../../../web/src/core/folders-books"
 import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import { withCounters, withRecords } from "../../../../web/src/core/records"
-import type { Plugin } from "../../../../web/src/plugin-api"
-import { defineBuiltin } from "../../../../web/src/plugin-api/builtin"
-import { BUILTIN } from "../../../../web/src/plugins"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
 import { MAIL } from "../../../../web/src/plugins/base/mail"
-import { CONTROL_CENTER } from "../../../../web/src/plugins/control-center/control-center"
-import { QUESTION_PLUGIN } from "../../../../web/src/plugins/page-types/question"
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
 import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
@@ -22,14 +18,8 @@ import { sequence } from "../../../support"
 
 const QUESTION = "@matomezu/question:question"
 const ASK = "@matomezu/question:question-ask"
-// 組み込みのコントロールセンターが許すアクションに、question-ask を足したコントロールセンター
-const CENTER = "@test/question:center"
-const TEST_CENTER = {
-  id: "@test/question",
-  controlCenters: [{ ...CONTROL_CENTER, id: CENTER, actions: [...CONTROL_CENTER.actions, ASK] }],
-} as unknown as Plugin
-const CATALOG = assemble([...BUILTIN, QUESTION_PLUGIN, defineBuiltin(TEST_CENTER as never)], CENTER).catalog.core
-const CTX = { catalog: CATALOG, controlCenter: CENTER as never, lang: "ja" as const }
+const CATALOG = assemble(BUILTIN).catalog.core
+const CTX = { catalog: CATALOG, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" as const }
 
 type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown }
 

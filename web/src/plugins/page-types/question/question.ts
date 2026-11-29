@@ -16,7 +16,19 @@ const ANSWER = z.strictObject({
   chosen: z.array(z.string().min(1)).min(1).optional(), // 選んだ選択肢の id
   text: z.string().optional(), // 書いた文
 })
-type Answer = z.output<typeof ANSWER>
+export type Answer = z.output<typeof ANSWER>
+
+// ページ page の質問文（無ければ空）
+export const questionOf = (page: ItemPage): string => {
+  const parsed = QUESTION_TEXT.safeParse((page as { question?: unknown }).question)
+  return parsed.success ? parsed.data : ""
+}
+
+// 答え answer の形に合う物（合わなければ空の答え）
+export const answerIn = (answer: unknown): Answer => {
+  const parsed = ANSWER.safeParse(answer)
+  return parsed.success ? parsed.data : {}
+}
 
 // ページ page の選択肢（無ければ undefined）
 export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
@@ -66,7 +78,7 @@ export const QUESTION = kit.definePageType({
   },
   items: { allowed: [SCRAP_BOX] },
   holds,
-  actions: {},
+  actions: { without: ["@matomezu/base:page-add"] }, // クエスチョンのページを作るのは question-ask（ページを足す一覧にも出さない）
   theme: "@matomezu/base:standard",
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: QUESTION_PRESENTATION.id,
