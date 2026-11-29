@@ -2,8 +2,7 @@ import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { onPaper } from "./helpers/paper"
 import { backToBook, openSettings } from "./helpers/settings"
 import { openWith, splitWith } from "./helpers/split"
-
-const picker = (page: Page) => page.getByRole("toolbar", { name: "ツールの切り替え" })
+import { picker, pickerSettled, pickTool } from "./helpers/tool-picker"
 
 async function longPress(page: Page, at: { x: number; y: number }) {
   await page.mouse.move(at.x, at.y)
@@ -23,6 +22,7 @@ test("紙の上で右ボタンを長押しすると、ポインタの近くに�
   await expect(picker(page).locator(":scope > button")).toHaveCount(3) // 道具 3 つ（ミニマップのボタンは無い）
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
   // 横並びでポインタの上。組の初めの道具（選択）が真ん中で、付け替え・ハンドが左右
+  await pickerSettled(page)
   const middle = (await picker(page).getByRole("button", { name: "選択ツール" }).boundingBox())!
   expect(middle.y + middle.height).toBeLessThan(at.y)
   expect(Math.abs(middle.x + middle.width / 2 - at.x)).toBeLessThan(30)
@@ -41,7 +41,7 @@ test("紙の上で右ボタンを長押しすると、ポインタの近くに�
     })
     .toBeGreaterThanOrEqual(0)
   expect((await tip.boundingBox())!.y).toBeLessThan(at.y)
-  await picker(page).getByRole("button", { name: "ハンドツール" }).click()
+  await pickTool(page, "ハンドツール")
   await expect(picker(page)).toHaveCount(0)
   await expect(page.getByRole("button", { name: "ハンドツール" })).toBeVisible()
 })
@@ -72,7 +72,7 @@ test("付け替えを押すと付け替えになる。Escape・離れる・外�
   const at = await onPaper(page, 400, 300)
   await longPress(page, at)
   await page.mouse.up({ button: "right" })
-  await picker(page).getByRole("button", { name: "付け替えツール" }).click()
+  await pickTool(page, "付け替えツール")
   await expect(picker(page)).toHaveCount(0)
   await expect(page.getByRole("button", { name: "付け替えツール" })).toBeVisible()
 
@@ -108,7 +108,7 @@ test("分けて別の図面を開いても、道具は左右で同じ。左で�
   const left = (await page.getByRole("img", { name: "紙" }).first().boundingBox())!
   await longPress(page, { x: left.x + 200, y: left.y + 200 })
   await page.mouse.up({ button: "right" })
-  await picker(page).getByRole("button", { name: "ハンドツール" }).click()
+  await pickTool(page, "ハンドツール")
   await expect(stages.nth(0)).toHaveAttribute("data-tool", "@matomezu/base:hand")
   await expect(stages.nth(1)).toHaveAttribute("data-tool", "@matomezu/base:hand")
   await expect(page.getByRole("button", { name: "ハンドツール" })).toHaveCount(2)
