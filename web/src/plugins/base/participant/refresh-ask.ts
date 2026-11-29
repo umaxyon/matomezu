@@ -9,7 +9,7 @@ import { WORKROOM } from "./workroom"
 // 頼まれた AI に送る文（AI に見せる英語）
 const REFRESH_ASK_TEXT =
   `At a good point in your work, use the action ${REFRESH_REQUEST_ID} to write the handoff page ` +
-  "(into the worker book of your handoff target, or of your current work when there is none) and have your conversation cleared."
+  "(into the worker book of your handoff target, or of your worker book when there is none) and have your conversation cleared."
 
 export const REFRESH_ASK = kit.defineAction({
   id: "refresh-ask",
