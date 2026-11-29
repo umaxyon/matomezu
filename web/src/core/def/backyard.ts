@@ -7,6 +7,8 @@ export interface BackyardDef extends BackyardExtras {
   id: string // 本当の id（例: @matomezu/base:tickets-history）
   // 中のブックを、そのブックの workKey が指すレコードの全文（read_records）に添えて AI に見せるか（書いた物だけ。一覧には出さない）
   aiShown?: true
+  // 中に新しいブックを、持ち主のほかのプラグインのアクションも作れるか（書いた物だけ。無ければ持ち主のアクションだけが作る。書けるかは、持ち主の認可ステップが決める）
+  othersMakeBooks?: true
 }
 
 export function defineBackyard<const Id extends string>(def: BackyardDef & { id: Id }): BackyardDef & { id: Id } {

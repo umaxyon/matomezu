@@ -327,7 +327,7 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   )
   if (!shaped) return refused
   if (!systemFoldersKept(ctx.catalog, was, next)) return refused
-  const breach = backyardBreach(action, was, next)
+  const breach = backyardBreach(ctx.catalog, action, was, next)
   if (breach) return inBackyard(breach)
   // 行う前から在るページとバインダのタイプも、変えない（ブックの中と外の間を動いても）
   const typesKept = keepsTypesIn(was, next)

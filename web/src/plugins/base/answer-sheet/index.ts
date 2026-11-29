@@ -1,12 +1,13 @@
 // アンサーシート: クエスチョン（答えの形を書いたページのタイプのバインダ。AI が書く）に、利用者が答えを貯める入れ物。1 回問うごとに 1 件で、サブミットすると問うたワークルームへ答えが届く。
 // 開く answer-sheet-open（AI）・答える answer-sheet-answer（利用者）・サブミットかキャンセル answer-sheet-settle（利用者）・
-// 取り下げる answer-sheet-withdraw（問うた AI。利用者が答え始める前だけ）。答えている間のクエスチョンは、認可ステップ answering-binder が守る
+// 取り下げる answer-sheet-withdraw（問うた AI。利用者が答え始める前だけ）。答えている間のクエスチョンは、認可ステップ answering-binder が守る。
+// クエスチョンのページは AI だけが書く（利用者は作れず、名前・中身も変えられない。置き場所だけ動かせる）ことは、認可ステップ question-by-ai が守る
 import { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
-import { bindersOf, findBinder, NO_BINDER, pagesIn } from "../../../core/book"
+import { bindersOf, findBinder, findPage, NO_BINDER, NO_PAGE, pagesIn } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
-import type { PermissionCheck, PermissionInput } from "../../../core/def/permission"
+import type { PermissionCheck, PermissionInput, PermissionQuery } from "../../../core/def/permission"
 import type { ItemPage } from "../../../core/placed"
 import type { BinderEntry, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -279,4 +280,62 @@ export const ANSWERING_BINDER = kit.definePermission({
   readsSubjects: () => [ANSWER_SHEET.id],
   denies: () => false,
   keeps: keepsAnswering,
+})
+
+// タイプ type が答えの形を書いているか（そのタイプのページは AI だけが書く）
+const takesAnswers = (catalog: CoreCatalog, type: string | undefined): boolean =>
+  type !== undefined && catalog.pageTypes.get(type)?.answer !== undefined
+
+// 行う前: 利用者が、答えの形を書いたタイプのページを作る・中身を変える・名前を変えるか（置き場所を変える・消すだけなら止めない）
+function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean {
+  if (q.kind === "record" || isAI(q.actor)) return false
+  if (q.kind === "place")
+    return q.entry.kind === "page" && "made" in q.entry && takesAnswers(input.catalog, q.entry.pageType)
+  // アノテーション（付箋など）は、クエスチョンのページにも付けられる
+  if (q.kind === "page")
+    return q.action.target !== "annotations" && takesAnswers(input.catalog, q.page.type) && q.where?.entry !== "place"
+  const where = q.where
+  if (!where) return false
+  if (where.creates !== undefined && takesAnswers(input.catalog, where.creates)) return true
+  // エントリは、名前を変えるときだけ止める（動かす・消すはよい。写すのは、タイプがページの複製を書かないので止まる）
+  if (where.entriesChange !== "title" || !where.entries) return false
+  return where.entries.some(id => {
+    const page = findPage(q.folder, id)
+    if (page !== NO_PAGE) return takesAnswers(input.catalog, page.page.type)
+    const binder = findBinder(q.folder, id)
+    return binder !== NO_BINDER && takesAnswers(input.catalog, binder.pageType)
+  })
+}
+
+// 行った後: 利用者が、答えの形を書いたタイプのページの名前・中身を変えて（ほかの所から動かしてきた物も）いないか、そのタイプのバインダの名前を変えていないか
+function keepsUserQuestion(c: PermissionCheck, input: PermissionInput): boolean {
+  if (c.kind === "record" || c.kind === "place" || isAI(c.actor)) return true
+  const rewritten = (p: { change: string; fields: readonly string[]; items: readonly string[] }) =>
+    (p.change === "changed" || p.change === "movedIn") && (p.fields.length > 0 || p.items.length > 0)
+  if (c.kind === "page") return !(c.after && takesAnswers(input.catalog, c.after.type) && rewritten(c.change))
+  const after = c.after
+  if (!after) return true
+  const pagesKept = c.changes.pages.every(p => {
+    if (!rewritten(p)) return true
+    const found = findPage(after, p.id)
+    return found === NO_PAGE || !takesAnswers(input.catalog, found.page.type)
+  })
+  const before = c.before
+  const namesKept =
+    !before ||
+    bindersOf(after).every(b => {
+      if (!takesAnswers(input.catalog, b.pageType)) return true
+      const was = findBinder(before, b.id)
+      return was === NO_BINDER || was.title === b.title
+    })
+  return pagesKept && namesKept
+}
+
+export const QUESTION_BY_AI = kit.definePermission({
+  id: "question-by-ai",
+  title: "Only an AI writes a question",
+  aiDescription:
+    "pages whose page type takes answers (question pages) are written only by an AI: the user cannot make them or change their names and contents, only move them",
+  denies: deniesUserQuestion,
+  keeps: keepsUserQuestion,
 })

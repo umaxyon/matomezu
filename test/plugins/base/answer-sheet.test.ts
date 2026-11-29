@@ -9,7 +9,12 @@ import { withChanges } from "../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { ANSWER_SHEET, ANSWERING_BINDER, type AnswerSheet } from "../../../web/src/plugins/base/answer-sheet"
+import {
+  ANSWER_SHEET,
+  ANSWERING_BINDER,
+  type AnswerSheet,
+  QUESTION_BY_AI,
+} from "../../../web/src/plugins/base/answer-sheet"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -190,12 +195,26 @@ test("答えているシートのあるクエスチョンは、ブックごと�
   expect(act(USER, "binder-remove", { binder: "q" }, { book: "b1" })).toMatchObject({ ok: true })
 })
 
-test("答えているシートのあるクエスチョンのページは、AI が変えられない（利用者は変えられる）。取り下げたあとは AI も変えられる", () => {
+test("答えているシートのあるクエスチョンのページは、AI が変えられない。取り下げたあとは AI も変えられる", () => {
   const { act, ai, open } = world()
   const id = open().result?.sheet as string
   const rename = (actor: Actor, title: string) => act(actor, "page-update", { title }, { page: "q1" })
   expect(rename(ai, "AI")).toMatchObject({ ok: false, reason: "denied", permission: ANSWERING_BINDER.id })
-  expect(rename(USER, "利用者").ok).toBe(true)
   act(ai, "answer-sheet-withdraw", {}, { record: id })
   expect(rename(ai, "AI").ok).toBe(true)
+})
+
+test("答えの形を書いたタイプのページは、利用者が作れず、名前も中身も変えられない（消すはできる）。AI はできる", () => {
+  const { act, ai } = world()
+  const add = (actor: Actor) =>
+    act(actor, "page-add", { type: SLIDE, title: "足す", into: { binder: "q" } }, { book: "b1" })
+  const denied = { ok: false, reason: "denied", permission: QUESTION_BY_AI.id }
+  expect(add(USER)).toMatchObject(denied)
+  expect(act(USER, "page-add", { type: SLIDE, into: { newBinder: "新" } }, { book: "b1" })).toMatchObject(denied)
+  expect(act(USER, "page-update", { title: "利用者" }, { page: "q1" })).toMatchObject(denied)
+  expect(act(USER, "binder-update", { binder: "q", title: "改名" }, { book: "b1" })).toMatchObject(denied)
+  expect(act(USER, "page-remove", { page: "q2" }, { book: "b1" }).ok).toBe(true)
+  expect(add(ai).ok).toBe(true)
+  expect(act(ai, "page-update", { title: "AI" }, { page: "q1" }).ok).toBe(true)
+  expect(act(ai, "binder-update", { binder: "q", title: "改名" }, { book: "b1" }).ok).toBe(true)
 })
