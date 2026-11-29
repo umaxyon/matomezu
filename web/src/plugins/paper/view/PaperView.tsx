@@ -471,6 +471,8 @@ function PageItems({
   // 離すと入る先とその祖先（ドラッグ中も薄くしない）
   const dropInto = typeof target === "string" ? target : into !== PAGE_ITSELF ? into : null
   const holding = new Set(dropInto ? [dropInto, ...ancestorsOf(page, dropInto)] : [])
+  // ドラッグで動かしている形の祖先（手前に出す）
+  const lifting = new Set(dragged.flatMap(id => ancestorsOf(page, id)))
   const render = (item: PlacedShape, shift: Point | null): ReactNode => (
     <Item
       key={item.id}
@@ -503,6 +505,7 @@ function PageItems({
       selected={stage.selection.includes(item.id)}
       dropTarget={target === item.id || into === item.id}
       holdsDropTarget={holding.has(item.id)}
+      holdsDragged={lifting.has(item.id)}
       shift={shift}
       dragged={dragged}
       resizing={resizing}

@@ -40,6 +40,7 @@ interface ItemProps {
   selected: boolean
   dropTarget: boolean // ドラッグで離すと入る先か、置こうとしている間に押すと入る先か
   holdsDropTarget: boolean // 離すと入る先か、その祖先か（薄くしない）
+  holdsDragged: boolean // ドラッグで動かしている形の祖先か（薄くせず、手前に出す。動かしている形が兄弟の形の下にもぐらないよう）
   shift: Point | null // ドラッグ中にずらして描く量（紙の上）
   dragged: readonly string[] // ドラッグで動かしているアイテム
   resizing: string | null // 大きさを変えているアイテム
@@ -94,6 +95,7 @@ export function Item({
   selected,
   dropTarget,
   holdsDropTarget,
+  holdsDragged,
   shift,
   dragged,
   resizing,
@@ -117,7 +119,7 @@ export function Item({
         : resizing && item.id !== resizing
           ? "faded"
           : undefined
-  const look = lookAbove || (wanted === "faded" && holdsDropTarget) ? undefined : wanted
+  const look = lookAbove || (wanted === "faded" && (holdsDropTarget || holdsDragged)) ? undefined : wanted
   const ui = useUiCatalog().items.get(item.item)
   const size = placedSize(catalog, item)
   const View = ui?.view as ((p: ItemViewProps<PlacedShape["props"]>) => ReactNode) | undefined
@@ -142,6 +144,7 @@ export function Item({
       data-selected={selected}
       data-drop-target={dropTarget}
       data-look={look}
+      data-holds-dragged={holdsDragged}
       style={{
         left: item.x,
         top: item.y,
