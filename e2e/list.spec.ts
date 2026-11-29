@@ -3,6 +3,7 @@ import { footerMenuTool } from "./helpers/footer-menu"
 import { afterFrames } from "./helpers/frames"
 import { addList, addRow } from "./helpers/list"
 import { addBox, zoomOf } from "./helpers/paper"
+import { picker, pickTool } from "./helpers/tool-picker"
 
 test("ツールボックスのリストで置くと、キャプションの見出しと「＋」の行だけのリストが出る。「＋」で行を足し、ダブルクリックで行を変え、右クリックや編集のダイアログの「行を削除」で消す", async ({
   page,
@@ -262,10 +263,9 @@ test("行を押して動かすと行のドラッグになり、行の間に光�
   // ハンドツールの間は行を運ばず、紙がずれる
   await page.mouse.move(paper.x + 400, paper.y + 600)
   await page.mouse.down({ button: "right" })
-  const picker = page.getByRole("toolbar", { name: "ツールの切り替え" })
-  await expect(picker).toBeVisible()
+  await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
-  await picker.getByRole("button", { name: "ハンドツール" }).click()
+  await pickTool(page, "ハンドツール")
   const before = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   const two = (await rows(first).nth(1).boundingBox())!
   await drag({ x: two.x + 40, y: two.y + 10 }, { x: two.x + 40, y: two.y - 60 }, async () => {
