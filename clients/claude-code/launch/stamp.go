@@ -3,7 +3,7 @@ package launch
 // 会話が読み込んだプラグインと、今入っているプラグインの見比べ。
 // 動いている Claude Code の会話は、起動したときの hooks.json のコマンドの行・mod・monitor・MCP の引数を使い続ける（プラグインのファイルを入れ替えても変わらない）。
 // プラグインを入れる側（scripts/plugin-stamp.ts。開発の取り込みとリリースの包み）が、入れる写しの hooks.json の話しかけのフックの行に
-// --reload-stamp（/reload-plugins で入る分の印）と --restart-stamp（monitor の分の印。起動し直さないと入らない）を書く。
+// --reload-stamp=（/reload-plugins で入る分の印）と --restart-stamp=（monitor の分の印。起動し直さないと入らない）を書く。
 // フックは自分の行の印（会話が読み込んだ物）と、今入っているプラグインの hooks.json の行の印を比べる。
 //
 // 今入っているプラグインの場所は、Claude Code の installed_plugins.json（設定のフォルダの plugins の下）の installPath から引く。
@@ -132,9 +132,13 @@ func HookStamps(data []byte) (Stamps, bool) {
 	return Stamps{}, false
 }
 
-// flagValue は、コマンドの行を空白で分けた fields の、引数 name の値（name の次の語。無ければ空）
+// flagValue は、コマンドの行を空白で分けた fields の、引数 name の値（name=値 か、name の次の語。無ければ空）。
+// プラグインを入れる側は name=値 で書く（その引数を知らない古い本体が、値を位置引数と取り違えずに読み飛ばせるように）
 func flagValue(fields []string, name string) string {
 	for i, f := range fields {
+		if v, ok := strings.CutPrefix(f, name+"="); ok {
+			return v
+		}
 		if f == name && i+1 < len(fields) {
 			return fields[i+1]
 		}

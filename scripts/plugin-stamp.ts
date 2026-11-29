@@ -13,7 +13,8 @@ export interface PluginStamps {
   restart: string
 }
 
-// 印の引数の名前（stamp.go の ReloadStampFlag・RestartStampFlag と同じ。テストが見張る）
+// 印の引数の名前（stamp.go の ReloadStampFlag・RestartStampFlag と同じ。テストが見張る）。値は --名前=値 の 1 語で書く
+// （その引数を知らない古い本体が、値を位置引数と取り違えずに読み飛ばせるように）
 export const RELOAD_FLAG = "--reload-stamp"
 export const RESTART_FLAG = "--restart-stamp"
 // 印に入れない一番上のフォルダ（Go のパッケージ）と、restart の印に入れるフォルダ
@@ -35,7 +36,7 @@ function files(dir: string, under = ""): string[] {
 
 // withoutFlag は、引数の並び args から、値を取る引数 flag とその値を外す
 const withoutFlag = (args: string[], flag: string) =>
-  args.flatMap((a, i) => (a === flag || args[i - 1] === flag ? [] : [a]))
+  args.flatMap((a, i) => (a === flag || args[i - 1] === flag || a.startsWith(`${flag}=`) ? [] : [a]))
 
 // promptHook は、hooks.json の行 command が、印を受ける話しかけのフック（matomezu claude-code hook prompt）か
 const promptHook = (command: string) => /\bclaude-code hook prompt\b/.test(command)
@@ -47,7 +48,7 @@ export function stampHooks(text: string, stamps?: PluginStamps): string {
     for (const h of group.hooks ?? []) {
       if (typeof h.command !== "string" || !promptHook(h.command)) continue
       const args = withoutFlag(withoutFlag(h.command.split(/\s+/).filter(Boolean), RELOAD_FLAG), RESTART_FLAG)
-      if (stamps) args.push(RELOAD_FLAG, stamps.reload, RESTART_FLAG, stamps.restart)
+      if (stamps) args.push(`${RELOAD_FLAG}=${stamps.reload}`, `${RESTART_FLAG}=${stamps.restart}`)
       h.command = args.join(" ")
     }
   return `${JSON.stringify(file, null, 2)}\n`
@@ -59,7 +60,7 @@ export function stampMcp(text: string, stamps?: PluginStamps): string {
   const server = file.mcpServers?.matomezu
   if (server?.args) {
     const args = withoutFlag(server.args, RELOAD_FLAG)
-    if (stamps) args.push(RELOAD_FLAG, stamps.reload)
+    if (stamps) args.push(`${RELOAD_FLAG}=${stamps.reload}`)
     server.args = args
   }
   return `${JSON.stringify(file, null, 2)}\n`
