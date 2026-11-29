@@ -75,6 +75,21 @@ test("一覧でタスクボードを出し入れし、レーンにチケット�
   await expect(page.getByText("優先度").first()).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(target.getByRole("button", { name: "並べ方" })).toHaveAttribute("aria-expanded", "false")
+
+  // 並べ方は画面の場所に入り、読み直しても残る: id を昇順にすると並びが逆になり、読み直しても逆のまま
+  const order = () => target.locator("[data-card]").evaluateAll(els => els.map(e => e.getAttribute("data-card")))
+  const descending = await order()
+  await target.getByRole("button", { name: "並べ方" }).click()
+  await page.getByRole("button", { name: "idの向き" }).click()
+  await expect(page.getByRole("button", { name: "idの向き" })).toHaveText("昇順 ↑")
+  await expect.poll(order).toEqual(descending.slice().reverse())
+  await page.keyboard.press("Escape")
+  await expect.poll(() => page.url()).toContain("lane-sorts")
+  await page.reload()
+  await expect(target.locator("[data-card]").first()).toBeVisible()
+  await expect.poll(order).toEqual(descending.slice().reverse())
+  await target.getByRole("button", { name: "並べ方" }).click()
+  await expect(page.getByRole("button", { name: "idの向き" })).toHaveText("昇順 ↑")
 })
 
 test("担当の 2 人目のチケットでも、作業中のレーンへ入れると現在のタスクに出て、ボードで見るを押すと、出ていないタスクボードが出て、鳥がチケットカードに立ち寄り、色が付いて、飛び去ると消える", async ({
