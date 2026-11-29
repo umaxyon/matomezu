@@ -37,6 +37,7 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   activity: "unknown",
   contextUse: NO_CONTEXT_USE,
   refreshable: false,
+  pendingUpdate: "none",
   ...over,
 })
 

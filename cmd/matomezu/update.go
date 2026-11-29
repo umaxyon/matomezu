@@ -131,7 +131,7 @@ func (u updater) update(packageDir, from string) error {
 	if from == to {
 		fmt.Fprintf(u.out, "matomezu %s is the newest.\n", to)
 	} else {
-		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. AI conversations that are open keep the old version until you restart them.\n", from, to)
+		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. Open Claude Code conversations load the update themselves after their next turn (the matomezu screen shows the ones that need a restart). Restart the other open AI conversations.\n", from, to)
 	}
 	return errors.Join(failures...)
 }

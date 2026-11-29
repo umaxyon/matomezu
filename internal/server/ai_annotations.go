@@ -396,6 +396,9 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		ChatThread string `json:"chatThread"`
 		// Refreshable は、AI のプログラムが会話を空にできると名乗った（その部品がリフレッシュリクエストを受けて空にする。refresh.go）
 		Refreshable bool `json:"refreshable"`
+		// PendingUpdate は、会話が読み込んだ AI ごとの部品が古いときの直し方（reload か restart。古くなければ無い）、Installed は今入っている部品の印（client_update.go）
+		PendingUpdate string `json:"pendingUpdate"`
+		Installed     string `json:"installed"`
 	}
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
@@ -434,6 +437,16 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		if err := o.Hub.NoteRefreshable(req.SessionID); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
+		}
+	}
+	if len(req.Candidates) == 0 {
+		told, err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed, !req.Woken && !lent)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if told != "" {
+			done.ForAI = strings.TrimSpace(done.ForAI + "\n" + told)
 		}
 	}
 	if lent {
