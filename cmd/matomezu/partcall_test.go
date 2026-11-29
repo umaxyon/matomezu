@@ -157,7 +157,7 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 	}
 }
 
-// 人が打つコマンドは、知らない引数を今までどおり断る
+// 人が打つコマンドは、知らない引数を断る
 func TestPartArgsLeaveOtherCommands(t *testing.T) {
 	if _, err := parsePart(t, []string{"version", "--x-future=1"}); err == nil {
 		t.Fatal("version took an unknown flag")
