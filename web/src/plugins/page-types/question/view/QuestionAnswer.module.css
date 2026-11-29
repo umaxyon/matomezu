@@ -1,0 +1,80 @@
+/* クエスチョンのページ 1 枚とその答え（スクリーンの上に描くので、スキンの色で描く） */
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--skin-text);
+}
+.answer[data-unanswered] {
+  opacity: 0.55;
+}
+.head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.title {
+  font-weight: bold;
+}
+.none {
+  font-size: 12px;
+  color: var(--skin-text-muted);
+}
+.text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.choice {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--skin-text-muted);
+}
+.choice[data-chosen] {
+  color: var(--skin-text);
+  font-weight: bold;
+}
+.choice[data-gone] {
+  opacity: 0.55;
+  font-weight: normal;
+}
+.mark {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--skin-border-strong);
+  border-radius: 2px;
+}
+.mark[data-pick="one"] {
+  border-radius: 50%;
+}
+.choice[data-chosen] .mark {
+  border-color: var(--skin-accent);
+  background: var(--skin-accent);
+}
+.recommended {
+  color: var(--skin-accent);
+}
+/* 図: 小さく、図の比のまま */
+.scrap {
+  position: relative;
+  width: 100%;
+  max-width: 240px;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.written {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

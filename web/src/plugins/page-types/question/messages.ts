@@ -18,4 +18,5 @@ export const QUESTION_MESSAGES = defineMessages({
   "Check your answers": { en: "Check your answers", ja: "答えを確かめる" },
   "Not answered": { en: "Not answered", ja: "答えていない" },
   Submit: { en: "Submit", ja: "サブミット" },
+  "A choice no longer asked": { en: "A choice no longer asked", ja: "今は無い選択肢" },
 })

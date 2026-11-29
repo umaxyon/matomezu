@@ -69,6 +69,11 @@ export function useBook(): Book | typeof NO_BOOK {
   return useMatomezuState(s => bookOf(s, scope) ?? NO_BOOK)
 }
 
+// 書庫の id のブック（無いブック・ゴミ箱のブックなら NO_BOOK）。開いていないブックの中身を読むのに使う
+export function useBookById(id: string): Book | typeof NO_BOOK {
+  return useMatomezuState(s => s.books[id] ?? NO_BOOK)
+}
+
 // 描くページのステージエントリが、ブックの外のバインダなら、そのバインダ（中のページごと。ブックやブックの外のページを開いている・何も開いていなければ NO_OUTSIDE_BINDER）
 export function useOutsideBinder(): BinderEntry | typeof NO_OUTSIDE_BINDER {
   const scope = useScope()

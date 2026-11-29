@@ -22,7 +22,6 @@ import {
   TOPIC_BODY,
   TOPIC_COMPLETE,
   TOPIC_PLAN,
-  TOPIC_QUESTION,
   TOPIC_STATUS,
 } from "./ticket-history"
 import { TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
@@ -32,7 +31,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
   kit.plugin({
     subjects: [PROJECT, TICKET, HISTORY, CURRENT_WORK],
     enums: [HISTORY_TOPIC],
-    enumValues: [TOPIC_STATUS, TOPIC_PLAN, TOPIC_QUESTION, TOPIC_BODY, TOPIC_COMPLETE],
+    enumValues: [TOPIC_STATUS, TOPIC_PLAN, TOPIC_BODY, TOPIC_COMPLETE],
     actions: [
       PROJECT_ADD,
       PROJECT_UPDATE,
@@ -70,7 +69,6 @@ declare module "../../core/catalog" {
   interface EnumValueTable {
     "@matomezu/taskboard:topic-status": typeof TOPIC_STATUS
     "@matomezu/taskboard:topic-plan": typeof TOPIC_PLAN
-    "@matomezu/taskboard:topic-question": typeof TOPIC_QUESTION
     "@matomezu/taskboard:topic-body": typeof TOPIC_BODY
     "@matomezu/taskboard:topic-complete": typeof TOPIC_COMPLETE
   }

@@ -11,8 +11,8 @@ export const HISTORY_TOPIC = kit.defineEnum({
   id: "history-topic",
   title: "history topic",
   aiDescription:
-    "The topics of the lines of a ticket's history, such as a status report, a plan and a question. ticket-history-add takes the id of one of them as its topic.",
-  value: z.strictObject({ color: z.enum(PALETTE), asksUser: z.boolean().optional(), textless: z.boolean().optional() }), // 題を描く色の役割と、利用者への質問か（質問は、見せる側が押せる吹き出しにする）、行に文を持たなくてよいか（持たない題の行の文は、見せる側が題から決める）
+    "The topics of the lines of a ticket's history, such as a status report and a plan. ticket-history-add takes the id of one of them as its topic. To ask the user a question, use question-ask instead.",
+  value: z.strictObject({ color: z.enum(PALETTE), textless: z.boolean().optional() }), // 題を描く色の役割と、行に文を持たなくてよいか（持たない題の行の文は、見せる側が題から決める）
 })
 
 // 列挙 history-topic の値の data の形
@@ -31,13 +31,6 @@ export const TOPIC_PLAN = kit.defineEnumValue({
   title: "topic plan",
   aiDescription: "A plan: what will be done and how, before doing it.",
   data: { color: "secondary" },
-})
-export const TOPIC_QUESTION = kit.defineEnumValue({
-  id: "topic-question",
-  enum: HISTORY_TOPIC.id,
-  title: "topic question",
-  aiDescription: "A question to the user that blocks or changes the work.",
-  data: { color: "warn", asksUser: true },
 })
 
 export const TOPIC_BODY = kit.defineEnumValue({

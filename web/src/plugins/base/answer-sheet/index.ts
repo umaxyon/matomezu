@@ -54,6 +54,7 @@ export const ANSWER_SHEET = kit.defineSubject({
   refers: s => [{ subject: WORKROOM.id, id: s.workroom }],
   keys: {
     binder: { type: "text", of: s => s.binder },
+    book: { type: "text", of: s => s.book },
     state: { type: "text", of: s => s.state },
     workroom: { type: "text", of: s => s.workroom },
   },

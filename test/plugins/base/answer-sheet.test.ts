@@ -5,6 +5,7 @@ import { expect, test } from "bun:test"
 import { z } from "zod"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
+import { TRASH_ID } from "../../../web/src/core/folders"
 import { withChanges } from "../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { withCounters, withRecords } from "../../../web/src/core/records"
@@ -41,9 +42,13 @@ type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown
 
 // b2 には、答えの形を書いていないタイプのバインダ（バインダに入れるタイプがスライドのほかに無いので、図面のバインダを手で置く）
 function world() {
-  const book = testBook("b1", "B", [testBinder("q", "Q", SLIDE, testPage(SLIDE, "q1"), testPage(SLIDE, "q2"))])
+  const book = testBook("b1", "B", [
+    testBinder("q", "Q", SLIDE, testPage(SLIDE, "q1", { title: "Q1" }), testPage(SLIDE, "q2", { title: "Q2" })),
+  ])
+  const library = libraryWith([book, testBook("b2", "B2", [testBinder("d", "D", DRAWING, drawingPage("d1"))])])
   let w: World = {
-    ...libraryWith([book, testBook("b2", "B2", [testBinder("d", "D", DRAWING, drawingPage("d1"))])]),
+    ...library,
+    folders: { ...library.folders, [TRASH_ID]: { folderRole: "trash", id: TRASH_ID, lineup: [] } },
     settings: {},
     annotations: {},
     records: {},
@@ -103,7 +108,7 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
   const sent = settle(id, "submitted")
   expect(sent).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "closed" }] })
   expect(sent.payloads).toEqual([
-    { to: { workroom: "椿" }, text: expect.stringContaining(`"page":"q2","title":"ページ 1","answer":"q2:B"`) },
+    { to: { workroom: "椿" }, text: expect.stringContaining(`"page":"q2","title":"Q2","answer":"q2:B"`) },
   ])
   expect(sheet(id)).toMatchObject({ state: "submitted", settledAt: expect.any(String) })
   // 閉じたシートは、もう答えも送りもできない
@@ -235,4 +240,23 @@ test("クエスチョンのシートのうち画面に見せるのは、一番�
   expect(latestAnswerSheet([])).toBe(NO_ANSWER_SHEET)
   const later = at("s2", "2026-11-30T01:00:00.000Z")
   expect(latestAnswerSheet([later, at("s1", "2026-11-30T00:00:00.000Z")])).toBe(later)
+})
+
+test("ゴミ箱から完全に消すと、消えたクエスチョンのシートも同じ書き込みで消える（ゴミ箱に入れただけなら残る）", () => {
+  const { act, sheet, open, settle } = world()
+  const id = open().result?.sheet as string
+  settle(id, "cancelled")
+  expect(act(USER, "entry-trash", { entry: "b1" }).ok).toBe(true)
+  expect(sheet(id)).toMatchObject({ state: "cancelled" })
+  expect(act(USER, "entry-purge", { entries: ["b1"] }).ok).toBe(true)
+  expect(sheet(id)).toBeUndefined()
+})
+
+test("ゴミ箱を空にしても、消えたクエスチョンのシートが消える", () => {
+  const { act, sheet, open, settle } = world()
+  const id = open().result?.sheet as string
+  settle(id, "cancelled")
+  act(USER, "entry-trash", { entry: "b1" })
+  expect(act(USER, "trash-empty", {}).ok).toBe(true)
+  expect(sheet(id)).toBeUndefined()
 })

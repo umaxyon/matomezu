@@ -62,10 +62,10 @@ test("履歴の行を足すと、書いた者（アクターの写し）と時�
   expect(as(ai(id), LOG, { ticket, topic: A("topic-status"), text: "進んでいます" }).ok).toBe(true)
   expect(as(ai(id), LOG, { ticket, topic: "nothing", text: "x" }).ok).toBe(false)
   expect(as(ai(id), LOG, { ticket: "nothing", topic: A("topic-plan"), text: "x" }).ok).toBe(false)
-  expect(user(A(LOG), { ticket, topic: A("topic-question"), text: "どちらですか" }).ok).toBe(true)
+  expect(user(A(LOG), { ticket, topic: A("topic-plan"), text: "こう進めます" }).ok).toBe(true)
   const lines = table(HISTORY.id)
   expect(lines).toHaveLength(1) // as() は store に写さないので、利用者の 1 行だけが入る
-  expect(lines[0]).toMatchObject({ ticket, topic: A("topic-question"), by: { kind: "user" } })
+  expect(lines[0]).toMatchObject({ ticket, topic: A("topic-plan"), by: { kind: "user" } })
   expect((table(TICKET.id)[0] as { updatedAt: string }).updatedAt).toBe(before)
 })
 
@@ -146,19 +146,12 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
   expect(byUser.payloads).toBeUndefined()
 })
 
-test("履歴の題は列挙 history-topic の値（状況・プラン・質問・本文更新・完了）。値の data は色の役割で、質問だけ利用者への質問（asksUser）、本文更新と完了だけ文を持たない（textless）", () => {
+test("履歴の題は列挙 history-topic の値（状況・プラン・本文更新・完了。利用者への質問は題でなくクエスチョン）。値の data は色の役割で、本文更新と完了だけ文を持たない（textless）", () => {
   const values = [...CORE_CATALOG.enumValues.values()].filter(v => v.enum === HISTORY_TOPIC.id)
-  expect(values.map(v => v.id)).toEqual([
-    A("topic-status"),
-    A("topic-plan"),
-    A("topic-question"),
-    A("topic-body"),
-    A("topic-complete"),
-  ])
+  expect(values.map(v => v.id)).toEqual([A("topic-status"), A("topic-plan"), A("topic-body"), A("topic-complete")])
   expect(values.map(v => v.data)).toEqual([
     { color: "primary" },
     { color: "secondary" },
-    { color: "warn", asksUser: true },
     { color: "muted", textless: true },
     { color: "success", textless: true },
   ])
