@@ -322,6 +322,7 @@ export {
   BOOK_SCREEN,
   type BookOpenChoiceOptions,
   type BookShower,
+  ControlCenterMaximizeScope,
   SCREEN_FOOTER,
   type ScreenSplit,
   useBookOpenChoice,

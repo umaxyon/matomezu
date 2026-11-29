@@ -1,6 +1,7 @@
-// コントロールセンターのプラグインの見た目: コントロールセンターがカレントスクリーンのときの画面と、退室の確認のダイアログ。
-// 画面は郵便箱の画面（選んだ郵便の下のボタンのスロット）と横断検索の左サイドパネルを開くので、それらが開けるスロットを opens に書く。書庫の画面（LibraryView）が開く右クリックのメニューは contextMenus に書く
-import type { NO_STATE } from "../../plugin-api"
+// コントロールセンターのプラグインの見た目: コントロールセンターがカレントスクリーンのときの画面と、コンテンツエリアに出す画面（プロジェクト・書庫・郵便箱）と、退室の確認のダイアログ。
+// 画面は横断検索の左サイドパネルを開くので、それが開けるスロットを opens に書く。フッタフレームのワークルームの詳しい所は、選んだ物の種類ごとのスロットとワークルームの枠の列を開く。郵便箱の画面は選んだ郵便の下のボタンのスロットを開き、書庫の画面（LibraryView）が開く右クリックのメニューは contextMenus に書く
+import type { ReactNode } from "react"
+import type { MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
@@ -11,32 +12,84 @@ import {
   VISITOR_LEAVE_DIALOG,
   WORKROOM_LEAVE_DIALOG,
 } from "./control-center"
+import { LibraryIcon, MailIcon, ProjectIcon } from "./icons"
 import { kit } from "./kit"
+import { LibraryArea } from "./LibraryArea"
+import { MailboxArea } from "./MailboxArea"
+import { ProjectsArea } from "./ProjectsArea"
 import { RefreshAskDialog } from "./RefreshAskDialog"
 import { ControlCenterScreen } from "./Screen"
-import { BELOW_PARTICIPANTS, PICKED_DETAIL, PROJECTS, SIDE, WORKROOM_COLUMNS, WORKROOM_ROW_LINE } from "./slots"
+import {
+  BELOW_PARTICIPANTS,
+  CONTENT_AREA_TILE,
+  CONTENT_AREAS,
+  FOOTER_FRAMES,
+  LIBRARY_AREA,
+  MAILBOX_AREA,
+  PICKED_DETAIL,
+  PROJECTS,
+  PROJECTS_AREA,
+  SIDE,
+  WORKROOM_COLUMNS,
+  WORKROOM_FOOTER,
+  WORKROOM_ROW_LINE,
+} from "./slots"
 import { VisitorLeaveDialog } from "./VisitorLeaveDialog"
+import { WorkroomFooter } from "./WorkroomFooter"
 import { WorkroomLeaveDialog } from "./WorkroomLeaveDialog"
 
 export const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
   id: kit.name("screen"),
   slots: [CONTROL_CENTER_SCREEN.id],
-  opens: [
-    MAIL_ACTIONS,
-    ...WIDE_SEARCH_OPENS,
-    SIDE,
-    BELOW_PARTICIPANTS,
-    PICKED_DETAIL,
-    PROJECTS,
-    WORKROOM_COLUMNS,
-    WORKROOM_ROW_LINE,
-  ],
-  contextMenus: [...LIBRARY_CONTEXT_MENUS],
+  opens: [...WIDE_SEARCH_OPENS, SIDE, BELOW_PARTICIPANTS, CONTENT_AREAS, FOOTER_FRAMES, WORKROOM_ROW_LINE],
   view: ControlCenterScreen,
 })
 
+// コンテンツエリアに出す画面（スロット content-areas に置く。並びは既定の UI マッピングで、郵便箱・書庫・プロジェクト）
+export const PROJECTS_AREA_WIDGET = defineWidget({
+  id: PROJECTS_AREA,
+  slots: [CONTENT_AREAS],
+  opens: [PROJECTS],
+  [CONTENT_AREA_TILE]: { title: kit.message("Projects"), icon: <ProjectIcon />, footer: WORKROOM_FOOTER },
+  view: ProjectsArea,
+})
+
+export const LIBRARY_AREA_WIDGET = defineWidget({
+  id: LIBRARY_AREA,
+  slots: [CONTENT_AREAS],
+  contextMenus: [...LIBRARY_CONTEXT_MENUS],
+  [CONTENT_AREA_TILE]: { title: kit.message("Library"), icon: <LibraryIcon /> },
+  view: LibraryArea,
+})
+
+// フッタフレームに出す、選んでいる物の詳しい所（スロット footer-frames に置く）
+export const WORKROOM_FOOTER_WIDGET = defineWidget({
+  id: WORKROOM_FOOTER,
+  slots: [FOOTER_FRAMES],
+  opens: [PICKED_DETAIL, WORKROOM_COLUMNS],
+  view: WorkroomFooter,
+})
+
+export const MAILBOX_AREA_WIDGET = defineWidget({
+  id: MAILBOX_AREA,
+  slots: [CONTENT_AREAS],
+  opens: [MAIL_ACTIONS],
+  [CONTENT_AREA_TILE]: { title: kit.message("Mailbox"), icon: <MailIcon />, footer: WORKROOM_FOOTER },
+  view: MailboxArea,
+})
+
+// スロット content-areas に置く物の、利用者パネルのボタンの名前（文言の鍵）と絵と、フッタフレームに出すウィジェット（スロット footer-frames に置いた物の id。書かなければフッタフレームを出さず、コンテンツエリアの全部を使う）。
+// 画面いっぱいを使う間（最大化）は、useControlCenterMaximize で名乗る（左の列とフッタフレームが退く）
+export type ContentAreaTile = { title: MessageKey; icon: ReactNode; footer?: WidgetId }
+
 export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
-  widgets: [CONTROL_CENTER_SCREEN_WIDGET],
+  widgets: [
+    CONTROL_CENTER_SCREEN_WIDGET,
+    PROJECTS_AREA_WIDGET,
+    LIBRARY_AREA_WIDGET,
+    MAILBOX_AREA_WIDGET,
+    WORKROOM_FOOTER_WIDGET,
+  ],
   dialogViews: {
     [WORKROOM_LEAVE_DIALOG.id]: WorkroomLeaveDialog,
     [VISITOR_LEAVE_DIALOG.id]: VisitorLeaveDialog,
@@ -48,12 +101,21 @@ declare module "../../core/catalog" {
   interface SlotTable {
     "@matomezu/control-center:side": Record<string, never> // 左の列の、利用者パネルと参加者の一覧の間（何も受け取らない）
     "@matomezu/control-center:below-participants": { picked: Picked | typeof NO_STATE } // 左の列の、参加者の一覧の下（選んでいる物を受け取る。選んでいなければ NO_STATE）
-    "@matomezu/control-center:picked-detail": { id: string } // 右の下の枠（選んでいる物の種類を名乗る 1 つだけ。そのレコードの id を受け取る）
+    "@matomezu/control-center:picked-detail": { id: string } // フッタフレームのワークルームの詳しい所（選んでいる物の種類を名乗る 1 つだけ。そのレコードの id を受け取る）
     "@matomezu/control-center:projects": Record<string, never> // プロジェクトの画面の上の領域（何も受け取らない）
+    "@matomezu/control-center:content-areas": Record<string, never> // コンテンツエリアに出す画面（何も受け取らない。出している 1 つのほかは描いたまま隠す）
+    "@matomezu/control-center:footer-frames": Record<string, never> // フッタフレームの中身（何も受け取らない。出している画面が名指す 1 つを描く）
     "@matomezu/control-center:workroom-columns": { workroom: string } // ワークルームの枠の、情報の列の右に並べる列（選んでいるワークルームの id を受け取る）
     "@matomezu/control-center:workroom-row-line": { workroom: string; admin: boolean; empty: boolean } // 参加者の一覧の、参加済みと空室の行の名前の下（その行のワークルームの id と、管理者か・空室かを受け取る。行は何行でもよい。中のボタンは押しを受け、ほかの所の押しは下の、行を選ぶボタンへ通る）
   }
   interface WidgetTable {
     "@matomezu/control-center:screen": typeof CONTROL_CENTER_SCREEN_WIDGET
+    "@matomezu/control-center:projects-area": typeof PROJECTS_AREA_WIDGET
+    "@matomezu/control-center:library-area": typeof LIBRARY_AREA_WIDGET
+    "@matomezu/control-center:mailbox-area": typeof MAILBOX_AREA_WIDGET
+    "@matomezu/control-center:workroom-footer": typeof WORKROOM_FOOTER_WIDGET
+  }
+  interface WidgetExtras {
+    "@matomezu/control-center:content-area-tile"?: ContentAreaTile // スロット content-areas に置く物（ContentAreaTile）
   }
 }
