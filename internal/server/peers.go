@@ -138,6 +138,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	h.tellPeers()
 	if err == nil {
 		h.noteConnected(r.HostID)
+		go h.refetchPlugins(e, r.HostID)
 		h.refetchRooms(e, r.HostID)
 	}
 }

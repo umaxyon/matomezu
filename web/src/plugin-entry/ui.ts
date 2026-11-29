@@ -105,6 +105,7 @@ export {
   type PageSettingsDialogViewProps,
   type PairedHostChoice,
   type PaperValue,
+  PEER_UNKNOWN,
   type PeerLive,
   type PeerState,
   PendingBalloon,
