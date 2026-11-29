@@ -217,8 +217,8 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		if err != nil {
 			return err
 		}
-		// 引数が前の結果を指すなら、指す先の id は行うまで分からないので、全部
-		if refersToResult(step.Args) {
+		// フィルがあれば、入れる id は行うまで分からないので、全部
+		if len(step.Fill) > 0 {
 			all = true
 		}
 		switch {
@@ -298,36 +298,6 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		}
 	}
 	return nil
-}
-
-// refersToResult は、引数 args（JSON）の中に、バルクの前のアクションの結果を指す物（"$result" の鍵を持つ物。web/src/core/bulk.ts の argsWithResults）が在るか
-func refersToResult(args json.RawMessage) bool {
-	var v any
-	if len(args) == 0 || json.Unmarshal(args, &v) != nil {
-		return false
-	}
-	var walk func(any) bool
-	walk = func(v any) bool {
-		switch x := v.(type) {
-		case map[string]any:
-			if _, ok := x["$result"]; ok {
-				return true
-			}
-			for _, y := range x {
-				if walk(y) {
-					return true
-				}
-			}
-		case []any:
-			for _, y := range x {
-				if walk(y) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	return walk(v)
 }
 
 // ack は、アクションバルクを送った窓に行い終えたことを知らせる。行えたなら、アクションごとの結果（results。バルクの順）と、書庫の履歴に入る分の前と後（library）も添える

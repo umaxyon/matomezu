@@ -491,14 +491,20 @@ func TestPlanWritesStopsOnARepeatedChange(t *testing.T) {
 	}
 }
 
-// 常駐の道でも、バルクの中の前のアクションが作ったページの id を、あとのアクションの引数で指せる（{"$result": 番号, "path": …}）
-func TestABulkPointsAtAnEarlierResult(t *testing.T) {
+// filling は、手順 a にフィル fills を足した物
+func filling(a engine.BulkAction, fills ...engine.Fill) engine.BulkAction {
+	a.Fill = fills
+	return a
+}
+
+// 常駐の道でも、バルクの中の前のアクションが作ったページの id を、フィルで、あとのアクションの宛先と引数に入れられる
+func TestABulkFillsFromAnEarlierResult(t *testing.T) {
 	t.Parallel()
 	hub, _, c := bulkHub(t)
 	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/base:page-add", `{"type":"@matomezu/drawing:drawing"}`, &engine.On{Book: "b1"}, "np"),
-		step("@matomezu/base:page-update", `{"title":"足した"}`, &engine.On{Page: "np"}),
-		step("@matomezu/base:page-remove", `{"page":{"$result":0,"path":"page"}}`, &engine.On{Book: "b1"}),
+		filling(step("@matomezu/base:page-update", `{"title":"足した"}`, nil), engine.Fill{Into: "on.page", Result: 0, Path: "page"}),
+		filling(step("@matomezu/base:page-remove", `{}`, &engine.On{Book: "b1"}), engine.Fill{Into: "args.page", Result: 0, Path: "page"}),
 	}, Client: c.id, Seq: 1})
 	if err != nil || !done.OK {
 		t.Fatalf("bulk = %+v, %v", done, err)
@@ -508,14 +514,14 @@ func TestABulkPointsAtAnEarlierResult(t *testing.T) {
 	}
 }
 
-// 引数が前の結果を指すアクションには、指す先が行うまで分からないので、全部のブックを渡す（レコードが対象で、読むブックを引数から答えるアクションも）
-func TestAStepPointingAtAResultGetsAllBooks(t *testing.T) {
+// フィルのあるアクションには、入れる id が行うまで分からないので、全部のブックを渡す（レコードが対象で、読むブックを引数から答えるアクションも）
+func TestAStepWithFillGetsAllBooks(t *testing.T) {
 	t.Parallel()
 	other := `{"id":"b2","title":"U","lineup":[{"kind":"page","id":"q1","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape"}]}`
 	hub, _, _ := bulkHub(t, other)
 	in := engine.Input{Actions: []engine.BulkAction{
 		step("@matomezu/base:mail-send", `{"from":"x","title":"t"}`, nil),
-		step("@matomezu/base:proposal-send", `{"from":"x","title":"t","book":{"$result":0,"path":"mail"},"changes":[]}`, nil),
+		filling(step("@matomezu/base:proposal-send", `{"from":"x","title":"t","changes":[]}`, nil), engine.Fill{Into: "args.book", Result: 0, Path: "mail"}),
 	}}
 	hub.mu.Lock()
 	err := hub.performInputs(&in)
@@ -525,5 +531,27 @@ func TestAStepPointingAtAResultGetsAllBooks(t *testing.T) {
 	}
 	if ids := idsOf(in.Pages); !slices.Contains(ids, "p1") || !slices.Contains(ids, "q1") {
 		t.Fatalf("pages to the engine = %v; want those of every book", ids)
+	}
+}
+
+// AI が並べたアクションのフィルは、AI の道（/api/ai/perform）でも落ちずに行う前に当たる
+func TestAIBulkKeepsItsFill(t *testing.T) {
+	t.Parallel()
+	hub, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+boxed+`,"base":0}`, nil)
+	body := `{"actions":[` +
+		`{"action":"@matomezu/base:page-add","args":{"type":"@matomezu/drawing:drawing"},"on":{"book":"b1"}},` +
+		`{"action":"@matomezu/base:page-update","args":{"title":"足した"},"fill":[{"into":"on.page","result":0,"path":"page"}]}]}`
+	_, got := send(t, "POST", s.URL+"/api/ai/perform", body, writerAI(t, s.URL))
+	var done struct {
+		OK      bool
+		Results []struct{ Page string }
+	}
+	if json.Unmarshal([]byte(got), &done) != nil || !done.OK || len(done.Results) != 2 {
+		t.Fatalf("bulk = %s", got)
+	}
+	book := string(hub.Book("b1").Body)
+	if !strings.Contains(book, `"id":"`+done.Results[0].Page+`"`) || !strings.Contains(book, `"title":"足した"`) {
+		t.Fatalf("b1 = %s; want the page made, with its title", book)
 	}
 }
