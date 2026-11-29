@@ -1,4 +1,4 @@
-// クリックとダブルクリックを分けるフック: 1 回目を待つ間に押した物の外が押されたら、待っているクリックを捨てる。押した物の中の 2 回目は今までどおりダブルクリック
+// クリックとダブルクリックを分けるフック: 1 回目を待つ間に押した物の外が押されたら、待っているクリックを捨てる。押した物の中の 2 回目はダブルクリック
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
 import { renderHook } from "@testing-library/react"
 import type { MouseEvent } from "react"
