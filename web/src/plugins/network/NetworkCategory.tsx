@@ -91,7 +91,8 @@ export function NetworkCategory() {
   )
 }
 
-// ファイアウォールの行: ［許可する｜許可しない］と、公衆 LAN での許可を勧めない赤い行。許可しようとしてつなげなければ、理由を分けずに 1 行。
+// ファイアウォールの行: ［許可する｜許可しない］と、公衆 LAN での許可を勧めない注意の行。許可しようとしてつなげなければ、理由を分けずに赤い 1 行を
+// 切り替えのすぐ下（注意の行の上）に出す。
 // 押すと UAC が出て、答えるまで切り替えを押せない（押した側を見せておく）。効かない様子は「許可しない」の側に置き、押せば試し直す
 // 取り消しを頼んでいる間は、待ち受けアドレスを出さない（もう受けないので、コピーさせない）
 type FirewallAsking = "allow" | "deny" | "none"
@@ -146,10 +147,10 @@ function FirewallSetting({
           {busy ? <Waiting label={t("Waiting for Windows")} /> : null}
         </span>
       </SettingRow>
-      <p className={styles.danger}>{t("Allowing on a public LAN is not recommended")}</p>
       {status.firewall === "ineffective" && !busy && (
         <p className={styles.danger}>{t("The allowance cannot take effect. Ask the person in charge")}</p>
       )}
+      <p className={styles.warn}>{t("Allowing on a public LAN is not recommended")}</p>
       {failed && <p className={styles.danger}>{t("Could not ask the server")}</p>}
     </div>
   )
