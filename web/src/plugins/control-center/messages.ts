@@ -34,7 +34,7 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Model:": { en: "Model:", ja: "model:" },
   "Environment:": { en: "Environment:", ja: "os:" },
   "Interface:": { en: "Interface:", ja: "インターフェース:" },
-  "matomezu update:": { en: "matomezu update:", ja: "matomezu更新:" },
+  "Update:": { en: "Update:", ja: "更新あり:" },
   "AI session restart needed": { en: "AI session restart needed", ja: "要AIセッション再起動" },
   "How to restart the AI session": {
     en: "Stop the AI program (such as claude) and start it again",

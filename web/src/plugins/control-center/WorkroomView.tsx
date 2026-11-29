@@ -209,7 +209,7 @@ function PendingUpdateFact({ pending }: { pending: WorkroomRow["pendingUpdate"] 
   if (pending === "none") return null
   return (
     <>
-      <dt>{t("matomezu update:")}</dt>
+      <dt>{t("Update:")}</dt>
       <dd className={styles.pendingUpdate}>
         {t("AI session restart needed")}
         <HelpButton text={t("How to restart the AI session")} label={t("AI session restart needed")} />
