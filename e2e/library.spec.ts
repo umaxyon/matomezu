@@ -891,8 +891,11 @@ test("書庫で、ブックの中のページを右クリックのメニュー�
   await expect(row).toHaveCount(0)
   await page.keyboard.press("Control+z")
   await expect(row).toHaveCount(1)
-  // 選んで Delete
+  // 選んで Delete（クリックで出る「開く／分割で開く」は閉じる）
   await row.click()
+  await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
   await page.keyboard.press("Delete")
   await dialog.getByRole("button", { name: "削除" }).click()
   await expect(row).toHaveCount(0)
