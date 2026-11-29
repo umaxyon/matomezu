@@ -8,6 +8,7 @@ import { backyardBookOf, rowsWithin } from "../../../core/entries"
 import type { BackyardEntry, Folders } from "../../../core/folders"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
+import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { workRecordNameOf, workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf } from "./activity"
@@ -32,13 +33,20 @@ export function workerBookOf(
   workroom: string,
 ): { workKey: WorkKey; title: string } {
   const work = workroomWorkIn(catalog, read, workroom)
-  if (work !== "unknown" && work.kind === "working" && ownsWorkerBook(catalog, work.key.subject))
-    return { workKey: work.key, title: workRecordNameOf(catalog, read, work.key)?.label ?? work.key.id }
-  const room = read.record(WORKROOM.id, workroom) as { name?: unknown }
-  return {
-    workKey: { subject: WORKROOM.id, id: workroom },
-    title: typeof room?.name === "string" ? room.name : workroom,
+  const workKey =
+    work !== "unknown" && work.kind === "working" && ownsWorkerBook(catalog, work.key.subject)
+      ? work.key
+      : { subject: WORKROOM.id, id: workroom }
+  return { workKey, title: workerBookTitleOf(catalog, read, workKey) }
+}
+
+// workKey が key のワーカーブックの名前（ワークルームならその名前、作業のレコードなら短く呼ぶ名前。引けなければ id）
+function workerBookTitleOf(catalog: CoreCatalog, read: RecordReader, key: WorkKey): string {
+  if (key.subject === WORKROOM.id) {
+    const room = read.record(WORKROOM.id, key.id) as { name?: unknown }
+    return typeof room?.name === "string" ? room.name : key.id
   }
+  return workRecordNameOf(catalog, read, key)?.label ?? key.id
 }
 
 // ワーカーブックがまだ無い（初めてページを足すときに作る）
@@ -71,6 +79,7 @@ function writable(input: PermissionInput, actor: Actor, action: string, entry: B
 }
 
 // ワーカーブック: tickets-history のブック（とその中のページ）を書けるのは、そのブックがワーカーブックのワークルームの AI と、利用者だけ（ほかの AI は読むだけ）。
+// 新しく作るブックは、名前がその workKey のワーカーブックの名前でなければ止める。
 // アノテーションはブックの中身ではないので止めない（ほかの AI も伝言とマークに答えられる）。行った後は、前と後のどちらの側も確かめる
 export const WORKER_BOOK = kit.definePermission({
   id: "worker-book",
@@ -86,5 +95,17 @@ export const WORKER_BOOK = kit.definePermission({
     (c.kind !== "page" && c.kind !== "folder") ||
     c.action.target === "annotations" ||
     (writable(input, c.actor, c.action.id, c.backyardEntry.before) &&
-      writable(input, c.actor, c.action.id, c.backyardEntry.after)),
+      writable(input, c.actor, c.action.id, c.backyardEntry.after) &&
+      (c.kind !== "folder" || namedRight(input, c.before, c.after, c.backyardEntry.after))),
 })
+
+// 新しく作った tickets-history のブック after（前 before は無い）の名前が、その workKey のワーカーブックの名前か（ほかのプラグインのアクションも作れるので、名前のずれを残さない）
+function namedRight(
+  input: PermissionInput,
+  before: Book | undefined,
+  after: Book | undefined,
+  entry: BackyardEntry | undefined,
+): boolean {
+  if (before || !after || !entry || entry.backyard !== TICKETS_HISTORY.id) return true
+  return after.title === workerBookTitleOf(input.catalog, input.read, entry.workKey)
+}
