@@ -205,7 +205,7 @@ func (c claudePromptCmd) Run() error {
 
 // update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら By が空）
 func (c claudePromptCmd) update() updateReport {
-	installed, ok := claudelaunch.InstalledStamps(claudelaunch.ConfigDir(), os.Getenv("CLAUDE_PLUGIN_ROOT"))
+	installed, ok := claudelaunch.InstalledStamps(claudelaunch.ConfigDir(), os.Getenv(claudelaunch.PluginRootEnv))
 	if !ok {
 		return updateReport{}
 	}
