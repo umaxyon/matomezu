@@ -22,6 +22,8 @@ import (
 type row struct {
 	body    json.RawMessage
 	version int64
+	// meta は、ページの行の、ページメタだけの行（中身を持たない窓に渡すときに作って覚える。本文を替えると行ごと替わるので、古い物は残らない）
+	meta json.RawMessage
 }
 
 // folderRow は、フォルダの 1 行と、その役（folderRole）と lineup の id だけのエントリの id（覚えるときに 1 度だけ読む）
@@ -64,7 +66,7 @@ func entryRef(role string, entry json.RawMessage) (kind, id string, ok bool) {
 
 // newFolderRow は、フォルダの本文 body を覚える形にする
 func newFolderRow(body json.RawMessage, version int64) folderRow {
-	f := folderRow{row: row{body, version}, role: storage.RoleOf(body)}
+	f := folderRow{row: row{body: body, version: version}, role: storage.RoleOf(body)}
 	for _, e := range lineupOf(body) {
 		if _, id, ok := entryRef(f.role, e); ok {
 			f.entries = append(f.entries, id)
@@ -151,7 +153,7 @@ func (h *Hub) loadTables() error {
 	}
 	h.pages = map[string]row{}
 	for _, p := range pages {
-		h.pages[p.ID] = row{p.Body, p.Version}
+		h.pages[p.ID] = row{body: p.Body, version: p.Version}
 	}
 	h.folders = map[string]folderRow{}
 	for _, f := range folders {
@@ -475,11 +477,20 @@ func (h *Hub) Tables() ([]storage.Page, []storage.Folder) {
 	return h.tables()
 }
 
-// ScreenRows は、窓が読む全部のページとフォルダ（Tables と同じ）と、そのときの読めないブック（unreadableBooks）を、ずれない組で返す
-func (h *Hub) ScreenRows() ([]storage.Page, []storage.Folder, []map[string]any) {
+// ScreenRows は、窓が読む全部のページとフォルダ（Tables と同じ）と、そのときの読めないブック（unreadableBooks）を、ずれない組で返す。
+// client が知っている窓なら、その窓が中身を持たないページをページメタだけにする（hold.go。名乗りと同じ排他で決める）。
+// client が空か知らない窓なら、全部を中身ごと
+func (h *Hub) ScreenRows(client string) ([]storage.Page, []storage.Folder, []map[string]any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	pages, folders := h.tables()
+	if c, ok := h.clients[client]; ok {
+		for i, p := range pages {
+			if !h.holds(c, p.ID) {
+				pages[i].Body = h.pageMeta(p.ID, p.Body)
+			}
+		}
+	}
 	return pages, folders, h.unreadableBooks()
 }
 
