@@ -265,6 +265,7 @@ export {
   NOT_FAILED,
   NOT_TOLD,
   type PairedHostChoice,
+  PEER_UNKNOWN,
   type PeerLive,
   type PeerState,
   useAskHosts,
