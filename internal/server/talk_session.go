@@ -36,6 +36,8 @@ type SessionTalk struct {
 	ForAI     string    `json:"forAi,omitempty"`     // AI にだけ伝える英語の文: 前の会話から移した参加者（carriedText）と、ターンの入力が通り道に貸した知らせの文（WokenBy）なら wokenText
 	WorkTitle string    `json:"workTitle,omitempty"` // 作業名（WorkTitle。書かないなら空）
 	LeftTitle string    `json:"leftTitle,omitempty"` // ワークルームから外れたセッションに 1 度だけ書く名前（セッション名だけに書き、ADE のワークスペースの表示名には書かない。departure.go）
+	// PartMismatchSeen は、添えられた partMismatch を常駐が受けた（伝えるかは常駐が決め、伝える文は ForAI に入る。受けない古い常駐なら、フックがその場で伝える。part_mismatch.go）
+	PartMismatchSeen bool `json:"partMismatchSeen,omitempty"`
 }
 
 // wokenText は、ターンの入力が通り道に貸した知らせの文（幾つかを改行でつないだ物も。知らせが利用者の入力の道で届いた）ときに AI に伝える文。入力だけでは利用者の言葉と見分けが付かないので、ハーネスの側から添える

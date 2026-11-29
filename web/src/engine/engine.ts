@@ -107,6 +107,12 @@ let lastAdded: readonly Plugin[] = []
     ),
   ])
 
+// 有効のプラグインの id（ビルトインプラグインと、無効で組んでいない追加プラグイン。今の組の物）。ペアリングしたホストに伝える
+;(globalThis as { matomezuEnabledPlugins?: () => string }).matomezuEnabledPlugins = () =>
+  JSON.stringify(
+    [...BUILTIN, ...lastAdded].map(p => p.id).filter(id => !assembled.catalog.core.disabledPlugins.has(id)),
+  )
+
 ;(globalThis as { matomezuModuleNames?: () => string }).matomezuModuleNames = () =>
   JSON.stringify({ engine: Object.keys(MODULES), ui: UI_NAMES })
 

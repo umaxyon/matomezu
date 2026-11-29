@@ -438,3 +438,29 @@ func TestTalkedCarriesTheHostSpace(t *testing.T) {
 		t.Errorf("hostSpace without a host = %q", got)
 	}
 }
+
+// 部品のほうが新しいとき、常駐が受けたなら常駐に任せ（1 度だけ伝えるのは常駐）、受けない古い常駐や常駐が無いときはフックが自分で AI に伝える
+func TestTalkedTellsThePartMismatchWhenTheServerDoesNot(t *testing.T) {
+	m := &server.PartMismatch{Program: "Claude Code", Exe: "/old/matomezu", Version: "0.3.1", Remove: "claude plugin uninstall matomezu@matomezu"}
+	var out bytes.Buffer
+	talked(&out, hookInput{SessionID: "S1", PartMismatch: m}, "", formatHook, nil)
+	if !strings.Contains(out.String(), "/old/matomezu update") {
+		t.Fatalf("without a server: %q", out.String())
+	}
+	var sent string
+	seen := func(body []byte) ([]byte, error) {
+		sent = string(body)
+		return []byte(`{"partMismatchSeen":true}`), nil
+	}
+	out.Reset()
+	talked(&out, hookInput{SessionID: "S1", PartMismatch: m}, "", formatHook, seen)
+	if out.String() != "" || !strings.Contains(sent, `"partMismatch":{"program":"Claude Code"`) {
+		t.Fatalf("seen: out %q, sent %q", out.String(), sent)
+	}
+	old := func([]byte) ([]byte, error) { return []byte(`{}`), nil }
+	out.Reset()
+	talked(&out, hookInput{SessionID: "S1", PartMismatch: m}, "", formatHook, old)
+	if !strings.Contains(out.String(), "/old/matomezu update") {
+		t.Fatalf("an old server: %q", out.String())
+	}
+}
