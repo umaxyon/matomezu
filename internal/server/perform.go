@@ -300,7 +300,7 @@ func (h *Hub) performInputs(in *engine.Input) error {
 	return nil
 }
 
-// refersToResult は、引数 args（JSON）の中に、バルクの前のアクションの結果を指す物（"$result" の鍵を持つ物。web/src/core/bulk.ts の withResults）が在るか
+// refersToResult は、引数 args（JSON）の中に、バルクの前のアクションの結果を指す物（"$result" の鍵を持つ物。web/src/core/bulk.ts の argsWithResults）が在るか
 func refersToResult(args json.RawMessage) bool {
 	var v any
 	if len(args) == 0 || json.Unmarshal(args, &v) != nil {

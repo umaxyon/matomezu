@@ -66,12 +66,11 @@ export function bulkActionOf(
 }
 
 // 前の結果を指す引数: アクションの引数の中に {"$result": 番号, "path": "binder"} と書くと、行う前に、そのバルクの中の番号のアクションが返した結果
-// （path が有れば、そこを . で区切ってたどった値。並びの中は番号で指す）に置き換える。行うときに振る id（作ったバインダなど）を、あとのアクションに渡すため。
-// 宛先（on）の中では指せない
+// （path が有れば、そこを . で区切ってたどった値。並びの中は番号で指す）に置き換える。行うときに振る id（作ったバインダなど）を、あとのアクションに渡すため
 export const RESULT_REF = "$result"
 
 // args の中の前の結果を指す物を、results（前のアクションの結果）で置き換えた値。指す先が無ければ、AI に見せる断りの文
-export function withResults(args: unknown, results: readonly unknown[]): { args: unknown } | { refused: string } {
+export function argsWithResults(args: unknown, results: readonly unknown[]): { args: unknown } | { refused: string } {
   let refused: string | undefined
   const walk = (v: unknown): unknown => {
     if (refused !== undefined || v === null || typeof v !== "object") return v
@@ -195,15 +194,8 @@ export function performBulk<R extends { ok: false } = never>(
   const libraryPages: Record<string, RowChange<PageRow>> = {}
   const libraryFolders: Record<string, RowChange<Folder>> = {}
   for (const [i, step] of steps.entries()) {
-    const resolved = withResults(step.args, results)
+    const resolved = argsWithResults(step.args, results)
     if ("refused" in resolved) return { ok: false, reason: "refused", detail: resolved.refused, at: i }
-    if (step.on && Object.values(step.on).some(v => v !== null && typeof v === "object"))
-      return {
-        ok: false,
-        reason: "refused",
-        detail: `on takes ids only (${RESULT_REF} can point at an earlier result only in args)`,
-        at: i,
-      }
     const done = performIn(
       { ...now, source: overlaid(ctx.catalog, base, written) },
       step.action,
