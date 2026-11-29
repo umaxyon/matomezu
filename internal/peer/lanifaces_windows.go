@@ -6,8 +6,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// lanInterfaces は、既定のゲートウェイのある口の番号（net.Interface.Index）。
-// 読めない・ゲートウェイのある口が 1 つも無い（ルーターの無い LAN）ときは nil で、絞らない
+// lanInterfaces は、既定のゲートウェイのあるインターフェースの番号（net.Interface.Index）。
+// 読めない・ゲートウェイのあるインターフェースが 1 つも無い（ルーターの無い LAN）ときは nil で、絞らない
 func lanInterfaces() map[int]bool {
 	size := uint32(15000)
 	for range 3 {

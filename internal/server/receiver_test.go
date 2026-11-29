@@ -178,7 +178,7 @@ func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 		t.Fatalf("remove = %+v, %v", out, err)
 	}
 	hub.mu.Lock()
-	left := len(hub.replies) + len(hub.replyOrder)
+	left := len(hub.replies.byKey) + len(hub.replies.order)
 	hub.mu.Unlock()
 	if left != 0 {
 		t.Fatalf("replies after the recipient left = %d", left)
@@ -308,5 +308,50 @@ func TestReceiverRefusals(t *testing.T) {
 	catalog := string(hub.AICatalog([]string{"ex16:tally-receive", "ex16:tally-undelivered"}))
 	if !strings.Contains(catalog, `"receives":"messages"`) || !strings.Contains(catalog, `"unknown":["ex16:tally-undelivered"]`) {
 		t.Fatalf("the AI's actions = %s", catalog)
+	}
+}
+
+// ペアリングしたホストが行う頼みは、エンジンにアクター paired-host として渡り、利用者だけの項目を変えられない（利用者が行えば変えられる）
+func TestPairedHostIsNotTheUser(t *testing.T) {
+	t.Parallel()
+	hub, _ := receiverWorld(t)
+	set := performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":[]}}`), nil)
+	if got := hub.actorOfHeld(Perform{pairedHost: "h1"}); got == nil || *got != (engine.Actor{Kind: "paired-host", HostID: "h1"}) {
+		t.Fatalf("the actor of a paired host = %+v", got)
+	}
+	byHost := set
+	byHost.pairedHost = "h1"
+	if out, err := hub.Perform(byHost); err != nil || out.OK {
+		t.Fatalf("a paired host sets a user-only setting = %+v, %v", out, err)
+	}
+	if out, err := hub.Perform(set); err != nil || !out.OK {
+		t.Fatalf("the user sets it = %+v, %v", out, err)
+	}
+}
+
+// ワークルーム宛ての 1 通も、undelivered を書けば、届けられないときにバルクを止めず、届かなかった結果の先を行う（理由は no-recipient。ほかの 1 通は届く）。
+// undelivered と noRecipient を一緒に書いた物と、undelivered があって id の無い物は断る
+func TestWorkroomPayloadUndelivered(t *testing.T) {
+	t.Parallel()
+	hub, _ := receiverWorld(t)
+	if out, err := hub.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
+		t.Fatalf("make a tally = %+v, %v", out, err)
+	}
+	id := tallies(hub)[0]
+	lost := fmt.Sprintf(`[{"to":{"workroom":"だれもいない"},"id":"w1","text":"your move","undelivered":{"receiver":"ex16:tally-undelivered","on":%q}},{"to":{"receiver":"ex16:tally-receive","on":%q},"id":"r1","args":{"n":2}}]`, id, id)
+	if out, err := hub.Perform(fromWindow(lost, id)); err != nil || !out.OK {
+		t.Fatalf("send to nobody with undelivered = %+v, %v", out, err)
+	}
+	if n, log := tally(t, hub, id); n != 2 || !slices.Contains(log, "undelivered:w1:no-recipient") {
+		t.Fatalf("after the undelivered one = %d %q", n, log)
+	}
+	for _, bad := range []string{
+		fmt.Sprintf(`[{"to":{"workroom":"だれもいない"},"id":"w2","text":"t","noRecipient":"skip","undelivered":{"receiver":"ex16:tally-undelivered","on":%q}}]`, id),
+		fmt.Sprintf(`[{"to":{"workroom":"だれもいない"},"text":"t","undelivered":{"receiver":"ex16:tally-undelivered","on":%q}}]`, id),
+		`[{"to":{"workroom":"すずめ","hostId":""},"text":"t"}]`,
+	} {
+		if out, _ := hub.Perform(fromWindow(bad, id)); out.OK {
+			t.Fatalf("%s = %+v", bad, out)
+		}
 	}
 }

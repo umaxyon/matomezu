@@ -16,7 +16,7 @@ import { useMessages } from "../../../ui/i18n"
 import { Slot } from "../../../ui/Slot"
 import { useStageId } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useStoreActions } from "../../../ui/store-context"
-import { useStage } from "../../../ui/view-hooks"
+import { useHoldsContents, useStage } from "../../../ui/view-hooks"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { CornersProvider } from "../corner-status/corner"
 import { kit } from "../kit"
@@ -53,6 +53,7 @@ function StageBody({ id }: { id: string }) {
   const pans = stage !== NO_STAGE && stage.pans // ドラッグで紙をずらすか（紙をずらす道具の間と、印刷プレビューの間）
   const inPreview = stage !== NO_STAGE && stage.mode === "print-preview"
   const keeps = !inPreview && keepsPan(catalog, tool) // 紙をずらさない道具か
+  const held = useHoldsContents(id) // 開いている物の中身が届くまでは、中身を描かない
   const { focusStage, resizeStage, panStageBy } = useStoreActions()
   const wheelZoom = useCommand(ZOOM_WHEEL.id)
   const t = useMessages(kit)
@@ -135,7 +136,11 @@ function StageBody({ id }: { id: string }) {
       onPointerCancel={endDrag}
       onWheel={onWheel}
     >
-      {stage.opened !== NOTHING_OPENED ? <BookContent stage={id} previewing={inPreview} /> : <EmptyStage stage={id} />}
+      {stage.opened === NOTHING_OPENED ? (
+        <EmptyStage stage={id} />
+      ) : held ? (
+        <BookContent stage={id} previewing={inPreview} />
+      ) : null}
     </section>
   )
 }

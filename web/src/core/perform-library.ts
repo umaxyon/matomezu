@@ -5,8 +5,8 @@ import type { CoreCatalog } from "./core-catalog"
 import type { ActionContext, ActionDef, EntryWhere, LibraryTargets, Where } from "./def/action"
 import type { PlaceEntry, PlaceEntryKind, PlaceFolder, PlacePermissionCheck } from "./def/permission"
 import { binnedBetween, type EntryKind, isWithin } from "./entries"
-import { type Folder, type Folders, isOpenRole, type Library, type PageRow } from "./folders"
-import { bookOf, libraryOf } from "./folders-books"
+import { type Folder, type Folders, isOpenRole, type Library, type PageMeta, type PageRow } from "./folders"
+import { bookMetaOf, libraryOf } from "./folders-books"
 import { bookIdOf, foldersOver, inTrash, isKeptSystemFolder, permissionFoldersOf, systemFolderOf } from "./folders-tree"
 import type { AskedPage, AskedPlace } from "./inspect"
 import { splitId } from "./names"
@@ -19,13 +19,12 @@ import {
   placeChangeOf,
 } from "./perform-checks"
 import { inputFor } from "./permission-input"
-import type { ItemPage } from "./placed"
 import { deadReferences, newReferencesHold } from "./references"
-import type { BinderEntry, Book, ReferenceEntry, StageLineup } from "./schema/book"
+import type { BinderMeta, Book, BookMeta, ReferenceEntry, StageLineup } from "./schema/book"
 
 // 書庫が対象のアクションの、行う前に問う相手: ブック book とその中の所 where か、ページそのもの（ブックの外のページか作るページ。core/inspect.ts の AskedPage）か、
 // 置き場所（書庫のフォルダに入れる・作る物。core/inspect.ts の AskedPlace）
-export type LibraryAsk = { book: Book; where: Where } | { page: AskedPage } | { place: AskedPlace }
+export type LibraryAsk = { book: BookMeta; where: Where } | { page: AskedPage } | { place: AskedPlace }
 // エントリから出した問う相手（ブックは id）
 type EntryAsk = { book: string; where: Where } | { page: AskedPage } | { place: AskedPlace }
 
@@ -125,8 +124,8 @@ function asksOfEntry(library: Library, entry: string, how: EntryWhere, into?: st
   return [...outsidePageAsk(library, entry, how), ...enters]
 }
 
-// 作るページを問う、タイプ type の空のページ（問うためだけの物。紙と向きはタイプの規定の既定）。タイプが機能台帳に無ければ undefined
-function newPageOf(catalog: CoreCatalog, type: string): ItemPage | undefined {
+// 作るページを問う、タイプ type のページメタ（問うためだけの物。紙と向きはタイプの規定の既定）。タイプが機能台帳に無ければ undefined
+function newPageOf(catalog: CoreCatalog, type: string): PageMeta | undefined {
   const def = catalog.pageTypes.get(type)
   if (!def) return undefined
   return {
@@ -140,7 +139,7 @@ function newPageOf(catalog: CoreCatalog, type: string): ItemPage | undefined {
 }
 
 // 書庫が対象のアクションが変える物 targets（許可スコープから出した物）を、書庫 library で行う前に問う相手の並び（書庫に無いブックには問わない。
-// 作るブックは空のブック NEW_BOOK、作るページはそのタイプの空のページで問う）
+// 作るブックは空のブック NEW_BOOK、作るページはそのタイプのページメタで問う）
 export function libraryAsksOf(catalog: CoreCatalog, library: Library, targets: LibraryTargets): LibraryAsk[] {
   const pages = (targets.pages ?? []).flatMap((p): EntryAsk[] => {
     const into =
@@ -168,8 +167,8 @@ export function libraryAsksOf(catalog: CoreCatalog, library: Library, targets: L
   ]
   const found = named.flatMap((a): LibraryAsk[] => {
     if (!("book" in a)) return [a]
-    // 名指したブックだけを組む（書庫の全部のブックは組まない）
-    const book = bookOf(library, a.book)
+    // 名指したブックだけを、ブックメタで組む（書庫の全部のブックは組まない。中身を持っていないブックにも問う）
+    const book = bookMetaOf(library, a.book)
     return book ? [{ book, where: a.where }] : []
   })
   return targets.creates.some(c => c.kind === "book") ? [...found, { book: NEW_BOOK, where: {} }] : found
@@ -177,11 +176,11 @@ export function libraryAsksOf(catalog: CoreCatalog, library: Library, targets: L
 
 // ブックが対象のアクションを、ブックの外のバインダ binder（中のページごと）に行う前に問う相手: アクションが変える所 where（許可スコープから出した所。分からなければ無い）を、
 // ページそのものに直す。丸ごと変えるページ（page）と、どのページも変える（allPages）・バインダをエントリとして名指した（entries にバインダの id）ときの中のページの全部は、そのページで問う。
-// エントリとして名指したページ（動かす・複製する。そのページの中身は変えない）は、置き場所だけを変える物として問い、作るページは、そのタイプの空のページで問う。
+// エントリとして名指したページ（動かす・複製する。そのページの中身は変えない）は、置き場所だけを変える物として問い、作るページは、そのタイプのページメタで問う。
 // 所が無いか、名指した物がバインダの中に無ければ、何にも問わない。folders は、中のページの認可ステップに見せるフォルダの列（どのページも同じ。core/folders-tree.ts の permissionFoldersOf）
 export function binderAsksOf(
   catalog: CoreCatalog,
-  binder: BinderEntry,
+  binder: BinderMeta,
   folders: readonly Folder[],
   where: Where | undefined,
 ): AskedPage[] {

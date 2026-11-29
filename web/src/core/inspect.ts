@@ -2,8 +2,8 @@
 // 口はこの inspect 1 つで、問い合わせの種類（kind）ごとに調べ方を足す。
 // ステップ（steps）は見る順に並べ、最初に値のあったステップで決まる（決まった後のステップも並べる）。ステップの出どころは文ではなくデータで返す
 
-import { type Actor, canAct, isAI, isVisitor, USER } from "./actor"
-import { findBinder, findPage, foundPage, NO_BINDER, pagesOf } from "./book"
+import { type Actor, canAct, isUser, isVisitor, USER } from "./actor"
+import { findBinder, findPage, foundPage, NO_BINDER, NO_PAGE, pagesOf } from "./book"
 import type { ActionId, SubjectId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import {
@@ -22,14 +22,14 @@ import type { ControlCenterDef } from "./def/control-center"
 import type { PageTypeDef } from "./def/page-type"
 import type { PageWhere, PermissionQuery, PlaceEntry, PlaceFolder, Referred } from "./def/permission"
 import type { SubjectDef } from "./def/subject"
-import type { Folder } from "./folders"
+import { type Folder, type PageMeta, pageMetaOf } from "./folders"
+import { bookMetaFrom } from "./folders-books"
 import { foldersOverIn } from "./folders-tree"
 import { idsIn } from "./ids"
 import type { KeyBinding } from "./keys"
 import { backyardEntryIn, inputFor, type WithFolders } from "./permission-input"
-import type { ItemPage } from "./placed"
 import type { WithSource } from "./record-source"
-import type { BinderEntry, Book } from "./schema/book"
+import type { BinderMeta, BookMeta } from "./schema/book"
 
 // ステップの出どころ
 export type Source =
@@ -71,7 +71,7 @@ export type Query =
   {
     kind: "action"
     action: string
-    book?: Book
+    book?: BookMeta
     settings?: readonly string[]
     where?: Where
     actor: Actor
@@ -92,14 +92,14 @@ export interface AskedPlace {
 
 // ページそのもので問うときの、ページと、認可ステップに見せるフォルダの列と、所（core/def/permission.ts の PagePermissionQuery）
 export interface AskedPage {
-  page: ItemPage
+  page: PageMeta
   folders: readonly Folder[]
   where?: PageWhere
 }
 
 // ctx は行う文脈（コントロールセンターと、在れば core が持たせたレコードの読み口と書庫のフォルダ。認可ステップの読み口とバックヤードに使う）
 // id のバインダが入れるページのタイプ（バインダが無ければ undefined）
-function typeOfBinder(book: Book, id: string): string | undefined {
+function typeOfBinder(book: BookMeta, id: string): string | undefined {
   const binder = findBinder(book, id)
   return binder === NO_BINDER ? undefined : binder.pageType
 }
@@ -132,9 +132,9 @@ export function actionQuery(
 // ステージで開いている物（ステージエントリ）のうち、問う相手になる物: ブック（book）か、ブックの外のページ（そのページ page と、認可ステップに見せるフォルダの列 folders）
 // ブックの外のバインダを開いているなら、開いているページと、そのバインダ（binder。中のページごと。ブックが対象のアクションは、core/perform-permit.ts の openedAnswer がバインダで問う）
 export type AskedOutermost =
-  | { book: Book }
+  | { book: BookMeta }
   | Pick<AskedPage, "page" | "folders">
-  | (Pick<AskedPage, "page" | "folders"> & { binder: BinderEntry })
+  | (Pick<AskedPage, "page" | "folders"> & { binder: BinderMeta })
 
 // アクション action を、開いている物 on の所 where を変える物として問う（アクションの対象は見ない。ブックの外のページの所は、その中の物 ids だけ）
 export function openedQuery(action: string, on: AskedOutermost, where?: Where): Query {
@@ -171,7 +171,7 @@ function typeSteps(def: ActionDef, type: PageTypeDef): Step<boolean>[] {
 // - アノテーションが対象で所が無い: ブックのどれかのページのタイプで使えるか（結び付く物のページごとの確かめは、行った後。core/annotation.ts）
 // - ページが対象で、どのページも変える所（allPages）: ブックのどのページのタイプでも使えるか
 // - ほか（ブック自身が対象・所がページを決めない）: タイプに依らない付く先（ブックが対象なら attach の books、ページが対象なら pages）だけで決める
-function placeSteps(catalog: CoreCatalog, def: ActionDef, book: Book, where: Where | undefined): Step<boolean>[] {
+function placeSteps(catalog: CoreCatalog, def: ActionDef, book: BookMeta, where: Where | undefined): Step<boolean>[] {
   const at = typesAt(catalog, def, book, where)
   if (at === "missing") return [{ from: { source: "action", id: def.id, field: "run" }, value: true }]
   const onPage = def.target === "page"
@@ -194,7 +194,7 @@ function placeSteps(catalog: CoreCatalog, def: ActionDef, book: Book, where: Whe
 function typesAt(
   catalog: CoreCatalog,
   def: ActionDef,
-  book: Book,
+  book: BookMeta,
   where: Where | undefined,
 ): { types: PageTypeDef[]; need: "every" | "some" } | "missing" | null {
   // 許可スコープが "book" のアクションは、問う側が所を添えても、ページのタイプでは決めない（画面と perform で答えが割れないように）
@@ -250,15 +250,17 @@ function permissionSteps(catalog: CoreCatalog, q: PermissionQuery, ctx: object):
 // ほかは、ブックで問う
 function permissionQuery(
   def: ActionDef,
-  book: Book,
+  book: BookMeta,
   where: Where | undefined,
   actor: Actor,
   ctx: object,
 ): PermissionQuery {
-  const page = isOnPage(def.target) && where?.page !== undefined ? foundPage(findPage(book, where.page)) : undefined
+  const meta = bookMetaFrom(book)
+  const found = isOnPage(def.target) && where?.page !== undefined ? findPage(meta, where.page) : NO_PAGE
+  const page = found === NO_PAGE ? undefined : found.page
   const entry = backyardEntryIn(ctx, book.id)
   const backyardEntry = entry ? { backyardEntry: entry } : {}
-  if (!page) return { kind: "folder", action: def, folder: book, actor, ...(where ? { where } : {}), ...backyardEntry }
+  if (!page) return { kind: "folder", action: def, folder: meta, actor, ...(where ? { where } : {}), ...backyardEntry }
   const ids = where?.ids
   return {
     kind: "page",
@@ -316,7 +318,7 @@ function userSettingSteps(
   return {
     userOnly: known.map(id => ({
       from: { source: "userSetting", id, field: "userOnly" },
-      value: isAI(actor) && catalog.userSettings.get(id)?.userOnly ? false : null,
+      value: !isUser(actor) && catalog.userSettings.get(id)?.userOnly ? false : null,
     })),
     fixed: known.map(id => ({
       from: { source: "controlCenter", id: center.id, field: "fixedUserSettings", setting: id },
@@ -341,7 +343,7 @@ function action(
   if (!def) return decide([known])
   const userOnly: Step<boolean> = {
     from: { source: "action", id: def.id, field: "userOnly" },
-    value: def.userOnly && isAI(q.actor) ? false : null,
+    value: def.userOnly && !isUser(q.actor) ? false : null,
   }
   const participation: Step<boolean> = {
     from: { source: "participation", id: def.id, because: isVisitor(q.actor) ? "visitor" : "not-joined" },
@@ -353,7 +355,11 @@ function action(
     : place
       ? permissionSteps(catalog, { kind: "place", action: def, ...place, actor: q.actor }, ctx)
       : page
-        ? permissionSteps(catalog, { kind: "page", action: def, ...page, actor: q.actor }, ctx)
+        ? permissionSteps(
+            catalog,
+            { kind: "page", action: def, ...page, page: pageMetaOf(page.page), actor: q.actor },
+            ctx,
+          )
         : record && catalog.subjects.has(def.target)
           ? permissionSteps(
               catalog,

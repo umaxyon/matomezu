@@ -41,6 +41,22 @@ type Envelope struct {
 	Rally  int     `json:"rally,omitempty"` // ほかのホストへ送る物の、送り手の AI の利用者トリガートークの後に、その送り先へ送った何通目か（rally.go。載せないホストもある）
 	// Cancel は、ほかのホストへ運ぶ、キャンセルの知らせの封筒だけが持つ: 送り先（送り手の AI）が送った封筒の、利用者がキャンセルした id。Text はその本文の頭（pending_message.go）
 	Cancel string `json:"cancel,omitempty"`
+	// Sender は送り手の種類（ai か user。どの封筒も書く）。user なら送り手はそのホストの利用者で、From.Workroom は空。ここから下は matomezu ペイロードを運ぶ封筒の値（peer_payload.go）
+	Sender string `json:"sender"`
+	// Receiver は、レシーバー宛ての封筒の送り先のレシーバー（To.Workroom は空）で、Args はその引数。返事の封筒（InReplyTo）も Args に返事の引数を持つ
+	Receiver *engine.ReceiverDestination `json:"receiver,omitempty"`
+	Args     json.RawMessage             `json:"args,omitempty"`
+	// Plugin は、その 1 通を返したアクションのプラグイン（受けるレシーバーの Received.plugin）
+	Plugin string `json:"plugin,omitempty"`
+	// Hops と Spent は、レシーバーの鎖の段数と、鎖の元の頼みから送るまでに行うと決めたレシーバーの数（受けたホストが引き継ぐ）
+	Hops  int `json:"hops,omitempty"`
+	Spent int `json:"spent,omitempty"`
+	// Reply は、受けた AI がこの 1 通に返事できるか（返事を受けるレシーバーは送り手のホストが覚える）
+	Reply bool `json:"reply,omitempty"`
+	// InReplyTo は、返事の封筒だけが持つ: 返事した元の封筒の id
+	InReplyTo string `json:"inReplyTo,omitempty"`
+	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
+	Undelivered bool `json:"undelivered,omitempty"`
 }
 
 // MessageRequest は AI 間メッセージを送る頼み。Participant は呼び出しに付いていた参加の id
@@ -104,11 +120,20 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	if sc.spent == nil {
 		sc.spent = new(int)
 	}
-	fromUser := actor == nil || actor.Kind != "ai"
+	// ペアリングしたホストが行ったレシーバーの run が返した物は、受けた 1 通の送り手（そのホストの利用者か AI）から送った物とみなし、
+	// ワークルーム宛ては、そのホストから届いた物と同じに、そのホストの requests・承認待ち・AI ラリーに従う。送れるのは、このホストの中だけ
+	var fromHost *pairedFrom
+	if actor != nil && actor.Kind == "paired-host" {
+		var refused *Performed
+		if fromHost, refused = h.pairedFromHeld(actor.HostID, sc); refused != nil {
+			return nil, nil, refused
+		}
+	}
+	fromUser := fromHost == nil && (actor == nil || actor.Kind != "ai")
 	if fromUser && !sc.byWindow {
 		return nil, nil, &Performed{OK: false, Reason: "refused", Detail: "only the user on a screen or an AI whose request to join was accepted sends payloads"}
 	}
-	if !fromUser && actor.Workroom == "" {
+	if fromHost == nil && !fromUser && actor.Workroom == "" {
 		return nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
 	}
 	records, err := h.participantsHeld()
@@ -122,7 +147,9 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	occupant := h.occupants(records)
 	from, fromRoom, asUser := "", "", true
 	sender := engine.PayloadSender{Kind: "user"}
-	if !fromUser {
+	if fromHost != nil {
+		asUser, sender = fromHost.asUser, fromHost.sender
+	} else if !fromUser {
 		from = occupant[actor.Workroom]
 		if from == "" {
 			return nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
@@ -136,11 +163,27 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	var receives []pendingReceive
 	ahead := map[string]int{} // 送り先の参加者ごとの、このバルクで先に送る数
 	for _, m := range payloads {
-		if m.To.Receiver != "" {
-			hops := 0
-			if sc.inReceiver {
-				hops = sc.hops + 1
+		hops := 0
+		if sc.inReceiver {
+			hops = sc.hops + 1
+		}
+		r := pendingReceive{envelope: m.ID, participant: participant, pairedHost: fromHost.id(), from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent,
+			undelivered: m.Undelivered, plugin: m.Plugin}
+		// 届けられないとき: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。skip は送らない。ほかはバルクを断る
+		unsent := func(why Performed) *Performed {
+			switch {
+			case m.Undelivered != nil:
+				why.Detail = strings.TrimSuffix(why.Detail, "; nothing was changed")
+				f := r
+				f.failed = &why
+				receives = append(receives, f)
+			case m.NoRecipient == "skip":
+			default:
+				return &why
 			}
+			return nil
+		}
+		if m.To.Receiver != "" {
 			over := ""
 			switch {
 			case hops > hopLimit:
@@ -149,36 +192,74 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 				over = receivesMaxDetail(m.To.Receiver)
 			}
 			if over != "" {
-				if m.NoRecipient == "skip" {
-					continue
+				if refused := unsent(Performed{OK: false, Reason: "hop-limit", Detail: over}); refused != nil {
+					return nil, nil, refused
 				}
-				return nil, nil, &Performed{OK: false, Reason: "hop-limit", Detail: over}
+				continue
 			}
-			receives = append(receives, pendingReceive{envelope: m.ID, to: engine.ReceiverDestination{Receiver: m.To.Receiver, On: m.To.On}, args: m.Args,
-				participant: participant, from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent, undelivered: m.Undelivered})
+		}
+		if m.To.HostID != "" {
+			if r.envelope == "" {
+				r.envelope = newEnvelopeID()
+			}
+			var failed *pendingReceive
+			if m.Undelivered != nil {
+				f := r
+				failed = &f
+			}
+			d, why := h.toHostHeld(m, r.envelope, sender, from, roomName(rooms, fromRoom), fromHost != nil, failed, now)
+			if why != nil {
+				why.Detail += "; nothing was changed"
+				if refused := unsent(*why); refused != nil {
+					return nil, nil, refused
+				}
+				continue
+			}
+			if m.To.Receiver != "" {
+				// ほかのホストのレシーバーはそのホストで行うので、段数と、ここまでに行うと決めたレシーバーの数（この 1 通を足す）を封筒に載せて引き継ぐ
+				*sc.spent++
+				d.envelope.Hops, d.envelope.Spent = hops, *sc.spent+len(receives)
+			}
+			envelopes = append(envelopes, d)
+			continue
+		}
+		if m.To.Receiver != "" {
+			r.to, r.args = engine.ReceiverDestination{Receiver: m.To.Receiver, On: m.To.On}, m.Args
+			receives = append(receives, r)
 			continue
 		}
 		room := roomIDByName(rooms, m.To.Workroom)
 		to := occupant[room]
 		if room == "" || (room == fromRoom && !sc.inReceiver) || to == "" || (m.To.Participant != "" && m.To.Participant != to) {
-			if m.NoRecipient == "skip" {
-				continue
+			if refused := unsent(Performed{OK: false, Reason: "no-recipient", Detail: "no other AI has joined the workroom " + m.To.Workroom + " now, so the payload to it cannot be sent; nothing was changed"}); refused != nil {
+				return nil, nil, refused
 			}
-			return nil, nil, &Performed{OK: false, Reason: "no-recipient", Detail: "no other AI has joined the workroom " + m.To.Workroom + " now, so the payload to it cannot be sent; nothing was changed"}
+			continue
 		}
-		d := delivery{to: to, from: from, asUser: asUser && to != from, fromUser: fromUser, unrallied: to == from, reply: m.ReplyReceiver, envelope: Envelope{
-			ID:     newEnvelopeID(),
+		id := m.ID
+		if id == "" {
+			id = newEnvelopeID()
+		}
+		d := delivery{to: to, from: from, asUser: asUser && to != from, fromUser: fromUser, unrallied: to == from, reply: m.ReplyReceiver, plugin: m.Plugin, envelope: Envelope{
+			ID:     id,
 			From:   Address{Host: self, Workroom: roomName(rooms, fromRoom)},
 			To:     Address{Host: self, Workroom: m.To.Workroom},
 			Text:   m.Text,
 			SentAt: storage.Stamp(now),
+			Sender: sender.Kind,
 		}}
-		if !fromUser && to != from && h.rallyOver(d, ahead[to]) {
+		if fromHost != nil {
+			// そのホストから届いた物と同じに届ける（そのホストの利用者からの物は AI ラリーに数えない）
+			d.peer, d.host, d.limit, d.asUser, d.unrallied = fromHost.hostID, fromHost.label, fromHost.limit, fromHost.asUser, sender.Kind == "user"
+			d.envelope.From = Address{Host: fromHost.hostID, Workroom: sender.Workroom}
+		}
+		if !fromUser && !d.unrallied && h.rallyOver(d, ahead[to]) {
 			h.rallyStop(d)
-			if m.NoRecipient == "skip" {
-				continue
+			_, limit := rallyOf(d)
+			if refused := unsent(Performed{OK: false, Reason: "rally-limit", Detail: rallyStoppedDetail(m.To.Workroom, limit) + "; nothing was changed"}); refused != nil {
+				return nil, nil, refused
 			}
-			return nil, nil, &Performed{OK: false, Reason: "rally-limit", Detail: rallyStoppedDetail(m.To.Workroom, rallyLocalLimit) + "; nothing was changed"}
+			continue
 		}
 		ahead[to]++
 		envelopes = append(envelopes, d)
@@ -266,6 +347,7 @@ func (h *Hub) sendHeld(records []participantRecord, rooms []workroomRecord, req 
 		To:     Address{Host: self, Workroom: to.Name},
 		Text:   req.Text,
 		SentAt: storage.Stamp(now),
+		Sender: "ai",
 	}}) {
 		return sendDecision{sent: rallyRefusal(to.Name, rallyLocalLimit)}
 	}
@@ -281,11 +363,15 @@ type delivery struct {
 	peer     string // 送り手のホスト id（同じホストの中なら空）
 	asUser   bool   // 利用者の頼みの印を付けるか（送り手のホストの requests が as-user か、送り手がこのホストの管理者か利用者。管理者のレシーバーが行った AI 自身へ送る物には付けない）
 	fromUser bool   // 送り手が画面の利用者か（AI ラリーに数えず、送り先の AI ラリーの数を 0 に戻す）
-	// unrallied は、レシーバーの run が、行った AI 自身に返した物か（AI とレシーバーの往復は、AI ラリーに数えない）
+	// unrallied は、AI ラリーに数えない物か: レシーバーの run が、行った AI 自身に返した物（AI とレシーバーの往復）と、ほかのホストの利用者が送り手の物
 	unrallied bool
-	// reply は、返事を受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへは運ばない。receiver.go）
-	reply *engine.ReceiverDestination
-	limit     int // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
+	// reply は、返事を受けるレシーバー（このホストのアクションが返した、replyReceiver を書いた matomezu ペイロードだけ。封筒には載せず、ほかのホストへは返事を待つかだけを運ぶ。receiver.go）
+	reply  *engine.ReceiverDestination
+	plugin string // その 1 通を返したアクションのプラグイン（返事を受けるレシーバーの Received.plugin）
+	limit  int    // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
+	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったときに行う届かなかった結果の先（peer_payload.go）
+	toHost string
+	failed *pendingReceive
 }
 
 // senderHeld は、参加者 participant が送り手になれるなら、その参加者のレコード。なれなければ断る答え（h.mu を持って呼ぶ）
@@ -327,15 +413,7 @@ func (h *Hub) deliver(d delivery) bool {
 	}
 	if d.fromUser {
 		h.markSeenHeld(e.ID)
-		if records, err := h.participantsHeld(); err == nil {
-			joined := map[string]bool{}
-			for _, r := range records {
-				if r.accepted() {
-					joined[r.ID] = true
-				}
-			}
-			h.rallyReset(d.to, joined)
-		}
+		h.rallyResetHeld(d.to)
 		head := userPayloadHead()
 		body := h.replyBody(d)
 		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true})
@@ -343,6 +421,10 @@ func (h *Hub) deliver(d delivery) bool {
 	}
 	if !d.unrallied && !h.rallyPasses(d) {
 		return false
+	}
+	if d.peer != "" && e.Sender == "user" {
+		// ほかのホストの利用者が送り手の物も、届いたら送り先の AI ラリーの数を 0 に戻す（利用者が手を入れたとみなす）
+		h.rallyResetHeld(d.to)
 	}
 	h.markSeenHeld(e.ID)
 	head := messageHead(e.From.Workroom, d.asUser)

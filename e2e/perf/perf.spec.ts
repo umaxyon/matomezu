@@ -4,7 +4,8 @@
 // - アクション: AI の入口から item-place と line-connect を 300 まで重ね、1 回の perform の時間を 100 ずつに分けて測る
 // - 書庫から開く: 参加者の AI（用意の口が置く 1 人）と、その担当のチケット 0・200・400 枚、書庫ホームにブック 20 冊を置き、コントロールセンターの書庫でブックを 2 回押して開くまでの
 //   操作の応答（INP が見る、押してから次の絵が出るまで）と長い処理を測る（書庫の行ごとに出す作業机の計算が、担当のチケットの数で重くならないか）
-// - 書庫の大きさ: 箱 100 のページを持つブックを 0・100・200 冊と増やし、それぞれで小さなブックを開くまでと、/api/data の大きさと、開いたあとの JS ヒープ（ガベージコレクションの後）を測る
+// - 書庫の大きさ: 箱 100 のページを持つブックを 0・100・200 冊と増やし、それぞれで小さなブックを開くまでと、/api/data の大きさと、開いたあとの JS ヒープ（ガベージコレクションの後）と、
+//   書庫の画面でフォルダを作って行が出るまで（書庫の操作は、窓が中身を持たない物が在れば常駐の答えを待って出る）を測る
 // - マークダウン: 原文 1000・3000・5000 行のページを左右に並べて開き直すまで・ソースのペインの末尾と先頭に書く・ソースのペインをホイールでスクロールする（描いた文書が付いて行く）のを測る
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -314,7 +315,20 @@ test("書庫から開く: 参加者の AI の担当のチケットを増やし�
   }
 })
 
-test("書庫の大きさ: ブックを増やしながら、小さなブックを開くまでと /api/data の大きさと JS ヒープを測る", async ({
+// 最初の画面から開いた書庫の画面の「フォルダ新規作成」で名前 title のフォルダを作り、作成を押してから書庫ホームにその行が出るまでの時間（ms。窓が中身を持たない物が在れば、常駐の答えを待って出る）
+async function folderMade(page: Page, title: string) {
+  await page.goto("/")
+  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await page.getByRole("button", { name: "フォルダ新規作成" }).click()
+  await page.getByRole("dialog").getByRole("textbox").fill(title)
+  const made = page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: title })
+  const start = Date.now()
+  await page.getByRole("dialog").getByRole("button", { name: "作成" }).click()
+  await made.waitFor()
+  return Date.now() - start
+}
+
+test("書庫の大きさ: ブックを増やしながら、小さなブックを開くまでと /api/data の大きさと JS ヒープと、フォルダを作って出るまでを測る", async ({
   newPage,
   request,
 }) => {
@@ -340,12 +354,14 @@ test("書庫の大きさ: ブックを増やしながら、小さなブックを
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("HeapProfiler.collectGarbage")
     const heap = (await cdp.send("Runtime.getHeapUsage")) as { usedSize: number }
+    const folderMs = await folderMade(page, `大きさのフォルダ ${books}`)
     await page.close()
     results.size.push({
       books,
       openMs,
       dataKB: Math.round(dataBytes / 1024),
       heapMB: Math.round(heap.usedSize / 1024 / 102.4) / 10,
+      folderMs,
     })
   }
 })
@@ -479,8 +495,14 @@ test.afterAll(({ browserName }) => {
     console.log(`\n書庫の大きさ（置いたブックは 1 冊に箱 ${SIZE_ITEMS} のページ 1 枚。開くのは箱 10 のブック）`)
     console.table(
       results.size.map(d => {
-        const r = d as { books: number; openMs: number; dataKB: number; heapMB: number }
-        return { ブック: r.books, "開くまで ms": r.openMs, "/api/data KB": r.dataKB, "JS ヒープ MB": r.heapMB }
+        const r = d as { books: number; openMs: number; dataKB: number; heapMB: number; folderMs: number }
+        return {
+          ブック: r.books,
+          "開くまで ms": r.openMs,
+          "/api/data KB": r.dataKB,
+          "JS ヒープ MB": r.heapMB,
+          "フォルダが出るまで ms": r.folderMs,
+        }
       }),
     )
   }

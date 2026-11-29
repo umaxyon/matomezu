@@ -163,13 +163,15 @@ func TestTheHostEntranceTellsWhenItStops(t *testing.T) {
 	e.mu.Lock()
 	e.ln.Close()
 	e.mu.Unlock()
-	if s := waitHost(t, h, func(s HostStatus) bool { return !s.Open }); s.Failed != HostListen {
-		t.Fatalf("stopped = %+v", s)
-	}
+	// 様子は窓への知らせで確かめる。入口を用意したときと設定を変えたときの開け閉めの頼みが重なると、残った頼みが止まったあとで設定のとおりに開き直し、開いていない様子はすぐ消える
 	for {
 		select {
 		case ev := <-w.ch:
-			if ev.name == "host-status" {
+			var s HostStatus
+			if ev.name == "host-status" && json.Unmarshal(ev.data, &s) == nil && !s.Open {
+				if s.Failed != HostListen {
+					t.Fatalf("stopped = %+v", s)
+				}
 				return
 			}
 		case <-time.After(5 * time.Second):

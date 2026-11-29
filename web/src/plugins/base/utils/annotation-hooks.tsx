@@ -76,7 +76,7 @@ export function usePerformOrToast(
     action: string,
     args: unknown,
     on: { page: string },
-  ) => { ok: boolean; result?: unknown }
+  ) => { ok: boolean; result?: unknown; confirmed?: Promise<{ ok: boolean; result?: unknown }> }
   const catalog = useCoreCatalog()
   const { showToast } = useActions()
   const shownPage = usePage()
@@ -85,6 +85,13 @@ export function usePerformOrToast(
     const on = page ?? drawn
     // 宛先のページが無ければ行わず、断りの理由の無い断りと同じに知らせる
     const done = on === undefined ? null : perform(action, args, { page: on })
+    // 常駐へ送ったなら、結果はまだ無い（常駐が断れば、そのときトーストに出す）
+    if (done?.ok && done.confirmed) {
+      void done.confirmed.then(d => {
+        if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d as never, refused) })
+      })
+      return {}
+    }
     if (done?.ok) return (done.result as object | undefined) ?? {}
     showToast({ kind: "warn", message: done ? refusalMessage(catalog, done as never, refused) : refused })
     return false

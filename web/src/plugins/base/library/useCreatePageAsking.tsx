@@ -45,23 +45,24 @@ export function useCreatePageAskingIn(): {
       const holder = library.folders[folder]
       const there = holder && titledIn(library, holder, args.title, naming())
       if (!holder || !there) {
-        done(create(folder, args))
+        create(folder, args, done)
         return
       }
       setAsking({ folder, args, there, numbered: freeTitle(args.title, titlesIn(library, holder, naming())), done })
     })
-  const answer = (made: () => boolean) => {
+  // 選んだとおりに作り、作れたかを頼んだ所に返す（make は作れたかで done を呼ぶ）
+  const answer = (make: (done: (made: boolean) => void) => void) => {
     if (!asking) return
     setAsking(null)
-    asking.done(made())
+    make(asking.done)
   }
   const confirm = asking && (
     <CreateClashConfirm
       folder={asking.folder}
       asking={asking}
-      onNumber={() => answer(() => create(asking.folder, { ...asking.args, title: asking.numbered }))}
-      onReplace={() => answer(() => create(asking.folder, { ...asking.args, replaces: asking.there.id }))}
-      onCancel={() => answer(() => false)}
+      onNumber={() => answer(done => create(asking.folder, { ...asking.args, title: asking.numbered }, done))}
+      onReplace={() => answer(done => create(asking.folder, { ...asking.args, replaces: asking.there.id }, done))}
+      onCancel={() => answer(done => done(false))}
     />
   )
   return { create: ask, confirm }
