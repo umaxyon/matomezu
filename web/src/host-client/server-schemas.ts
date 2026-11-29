@@ -69,6 +69,9 @@ export const ASSET_PUT = z.discriminatedUnion("ok", [
 ]) satisfies z.ZodType<AssetPut>
 
 // 新しい版の確かめの結果（常駐の update.go の UpdateStatus）
+// 有効のプラグイン 1 つ（id と版）。GET api/data の enabledPlugins と、ペアリングしたホストの enabledPlugins
+const EnabledPluginSchema = z.object({ id: z.string(), version: z.string() })
+
 export const UpdateStatusSchema = z.object({
   state: z.enum(["unchecked", "current", "newer", "dev"]),
   version: z.string(),
@@ -123,7 +126,7 @@ export const HostPeersSchema = z.object({
       name: z.string().optional(),
       userName: z.string().optional(),
       acceptsPluginMessages: z.boolean().optional(),
-      enabledPlugins: z.array(z.string()).optional(),
+      enabledPlugins: z.array(EnabledPluginSchema).optional(),
     }),
   ),
   found: z.array(
@@ -168,8 +171,17 @@ export const DataSchema = z.object({
   records: z.unknown().optional(),
   counters: z.unknown().optional(),
   plugins: z
-    .array(z.object({ id: z.string(), ui: z.string(), css: z.string().optional(), disabled: z.boolean().optional() }))
+    .array(
+      z.object({
+        id: z.string(),
+        version: z.string(),
+        ui: z.string(),
+        css: z.string().optional(),
+        disabled: z.boolean().optional(),
+      }),
+    )
     .optional(),
+  enabledPlugins: z.array(EnabledPluginSchema).optional(),
   touched: z.record(z.string(), z.string()).optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
   participantCalls: z.record(z.string(), z.string()).optional(),

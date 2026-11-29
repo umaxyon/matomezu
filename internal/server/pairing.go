@@ -106,9 +106,9 @@ type PeerLive struct {
 	Name        string    `json:"name,omitempty"`        // 相手の今のホスト名
 	UserName    string    `json:"userName,omitempty"`
 	Workrooms   []RoomRow `json:"workrooms,omitempty"` // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
-	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id（つながっていて、写しのあるときだけ。無ければ分からない）
-	AcceptsPluginMessages *bool     `json:"acceptsPluginMessages,omitempty"`
-	EnabledPlugins        *[]string `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか
+	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id と版（つながっていて、写しのあるときだけ。無ければ分からない）
+	AcceptsPluginMessages *bool            `json:"acceptsPluginMessages,omitempty"`
+	EnabledPlugins        *[]EnabledPlugin `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか
 }
 
 // newPeerLive は、まだつながっていない、ペアリングしたホスト id の様子
