@@ -1,5 +1,5 @@
-// アンサーシート（base の種類 answer-sheet）: AI が答えの形を書いたページのタイプのバインダに開き、利用者が答えを貯めて送る・キャンセルする。
-// 問うた AI は取り下げられ、利用者が答え始めていれば頼みになる
+// アンサーシート（base の種類 answer-sheet）: AI がクエスチョン（答えの形を書いたページのタイプのバインダ）に開き、利用者が答えを貯めてサブミット・キャンセルする。
+// 問うた AI は、利用者が答え始める前だけ取り下げられる。答えている間のクエスチョンは、ブックから無くせず、AI が変えられない
 
 import { expect, test } from "bun:test"
 import { z } from "zod"
@@ -9,7 +9,7 @@ import { withChanges } from "../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { ANSWER_SHEET, type AnswerSheet, OPEN_ANSWER_SHEET } from "../../../web/src/plugins/base/answer-sheet"
+import { ANSWER_SHEET, ANSWERING_BINDER, type AnswerSheet } from "../../../web/src/plugins/base/answer-sheet"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -41,7 +41,12 @@ function world() {
     counters: {},
   }
   let n = 0
-  const act = (actor: Actor, action: string, args: unknown, on?: { record: string } | { book: string }) => {
+  const act = (
+    actor: Actor,
+    action: string,
+    args: unknown,
+    on?: { record: string } | { book: string } | { page: string },
+  ) => {
     const done = performIn(w, `@matomezu/base:${action}`, args, on, {
       catalog: CATALOG,
       controlCenter: BUILTIN_CONTROL_CENTER as never,
@@ -76,7 +81,7 @@ function world() {
   return { act, ai, room, sheet, open, answer, settle }
 }
 
-test("AI が開くと、答えているシートができ、AI 編集チケットが開く。答えると貯まり、送ると問うたワークルームの今の名前へ答えが届いてチケットが閉じる", () => {
+test("AI が開くと、答えているシートができ、AI 編集チケットが開く。答えると貯まり、サブミットすると問うたワークルームの今の名前へ答えが届いてチケットが閉じる", () => {
   const { act, room, sheet, open, answer, settle } = world()
   const opened = open()
   expect(opened).toMatchObject({ ok: true, aiEditTickets: [{ book: "b1", outcome: "open" }] })
@@ -128,7 +133,7 @@ test("答えを断る: シートのでないブック・バインダの外のペ
   expect(sheet(id).answers).toEqual({})
 })
 
-test("送るのを断る: 答えていない問いがある・問うたワークルームが無い（キャンセルはでき、チケットは失敗になる）", () => {
+test("サブミットを断る: 答えていないクエスチョンのページがある・問うたワークルームが無い（キャンセルはでき、チケットは失敗になる）", () => {
   const { act, room, open, answer, settle, sheet } = world()
   const id = open().result?.sheet as string
   answer(id, "q1", "A")
@@ -140,56 +145,56 @@ test("送るのを断る: 答えていない問いがある・問うたワーク
   expect(sheet(id).state).toBe("cancelled")
 })
 
-test("取り下げ: 答えていなければすぐ取り下がって開き直せる。答え始めていれば頼みになり、利用者が応じるか、断って答え続ける。問うた AI のほかは取り下げられない", () => {
-  const { act, ai, open, answer, settle, sheet } = world()
+test("取り下げ: 答え始める前なら取り下がり、開き直せる。答え始めていれば・閉じていれば断る。問うた AI のほかは取り下げられない", () => {
+  const { act, ai, open, answer, sheet } = world()
   const first = open().result?.sheet as string
   expect(act({ kind: "ai", workroom: { id: "other" } }, "answer-sheet-withdraw", {}, { record: first }).ok).toBe(false)
   expect(act(ai, "answer-sheet-withdraw", {}, { record: first })).toMatchObject({
     ok: true,
-    result: { withdrawn: true },
+    aiEditTickets: [{ key: first, outcome: "closed" }],
   })
   expect(sheet(first).state).toBe("withdrawn")
-  const second = open().result?.sheet as string
-  answer(second, "q1", "A")
-  expect(act(ai, "answer-sheet-withdraw", {}, { record: second })).toMatchObject({
-    ok: true,
-    result: { withdrawn: false },
-  })
-  expect(sheet(second)).toMatchObject({ state: "answering", withdrawAsked: expect.any(String) })
-  const kept = act(USER, "answer-sheet-keep", {}, { record: second })
-  expect(kept.payloads).toEqual([
-    { to: { workroom: "桜" }, text: expect.stringContaining("keeps answering"), noRecipient: "skip" },
-  ])
-  expect(sheet(second).withdrawAsked).toBeUndefined()
-  // 頼まれていなければ、応じられない
-  expect(settle(second, "withdrawn").ok).toBe(false)
-  act(ai, "answer-sheet-withdraw", {}, { record: second })
-  expect(settle(second, "withdrawn")).toMatchObject({ ok: true, aiEditTickets: [{ key: second, outcome: "closed" }] })
-  expect(sheet(second)).toMatchObject({ state: "withdrawn", answers: {} })
-  expect(act(ai, "answer-sheet-withdraw", {}, { record: second })).toMatchObject({
+  expect(act(ai, "answer-sheet-withdraw", {}, { record: first })).toMatchObject({
     ok: false,
     detail: "the sheet is already withdrawn",
   })
+  const second = open().result?.sheet as string
+  answer(second, "q1", "A")
+  expect(act(ai, "answer-sheet-withdraw", {}, { record: second })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("started answering"),
+  })
+  expect(sheet(second)).toMatchObject({ state: "answering", answers: { q1: "A" } })
 })
 
-test("答えているシートのあるバインダは、ブックごとゴミ箱に入れても、バインダを消しても、ほかのブックへ動かしても止まる。決着したら消せる", () => {
+test("答えているシートのあるクエスチョンは、ブックごとゴミ箱に入れても、バインダを消しても、ほかのブックへ動かしても止まる。キャンセルしたら消せる", () => {
   const { act, open, settle } = world()
   const id = open().result?.sheet as string
   expect(act(USER, "entry-trash", { entry: "b1" })).toMatchObject({
     ok: false,
     reason: "denied",
-    permission: OPEN_ANSWER_SHEET.id,
+    permission: ANSWERING_BINDER.id,
   })
   expect(act(USER, "binder-remove", { binder: "q" }, { book: "b1" })).toMatchObject({
     ok: false,
     reason: "denied",
-    permission: OPEN_ANSWER_SHEET.id,
+    permission: ANSWERING_BINDER.id,
   })
   expect(act(USER, "entry-move", { entry: "q", into: "b2" })).toMatchObject({
     ok: false,
     reason: "denied",
-    permission: OPEN_ANSWER_SHEET.id,
+    permission: ANSWERING_BINDER.id,
   })
   expect(settle(id, "cancelled")).toMatchObject({ ok: true })
   expect(act(USER, "binder-remove", { binder: "q" }, { book: "b1" })).toMatchObject({ ok: true })
+})
+
+test("答えているシートのあるクエスチョンのページは、AI が変えられない（利用者は変えられる）。取り下げたあとは AI も変えられる", () => {
+  const { act, ai, open } = world()
+  const id = open().result?.sheet as string
+  const rename = (actor: Actor, title: string) => act(actor, "page-update", { title }, { page: "q1" })
+  expect(rename(ai, "AI")).toMatchObject({ ok: false, reason: "denied", permission: ANSWERING_BINDER.id })
+  expect(rename(USER, "利用者").ok).toBe(true)
+  act(ai, "answer-sheet-withdraw", {}, { record: id })
+  expect(rename(ai, "AI").ok).toBe(true)
 })

@@ -4,12 +4,11 @@ import { defineMessages } from "../../../core/i18n/messages"
 export const ANSWER_SHEET_MESSAGES = defineMessages({
   "Answer sheet": { en: "Answer sheet", ja: "アンサーシート" },
   "Open an answer sheet": { en: "Open an answer sheet", ja: "アンサーシートを開く" },
-  "Answer a question": { en: "Answer a question", ja: "問いに答える" },
-  "Settle an answer sheet": { en: "Settle an answer sheet", ja: "アンサーシートの結果を残す" },
+  "Answer a question": { en: "Answer a question", ja: "クエスチョンのページに答える" },
+  "Settle an answer sheet": { en: "Settle an answer sheet", ja: "アンサーシートをサブミットかキャンセルする" },
   "Withdraw an answer sheet": { en: "Withdraw an answer sheet", ja: "アンサーシートを取り下げる" },
-  "A binder being answered cannot be removed": {
-    en: "A binder being answered cannot be removed",
-    ja: "答えている途中のバインダは消せません",
+  "A question being answered stays as it is": {
+    en: "A question being answered stays as it is",
+    ja: "答えている途中のクエスチョンは、そのまま置く",
   },
-  "Keep answering": { en: "Keep answering", ja: "続けて答える" },
 })
