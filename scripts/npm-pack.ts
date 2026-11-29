@@ -19,6 +19,7 @@ import {
   TARGETS,
   withPluginVersion,
 } from "./npm-pack/manifest"
+import { stampPlugin } from "./plugin-stamp"
 
 const arg = (name: string) => {
   const at = process.argv.indexOf(name)
@@ -73,6 +74,8 @@ writeFileSync(join(main, "bin", "matomezu.js"), binEntry)
 chmodSync(join(main, "bin", "matomezu.js"), 0o755)
 // プラグイン。中の Go のパッケージ（.go のあるフォルダ）は本体の実行ファイルに組み込むので入れない
 cpSync("clients/claude-code", join(main, "plugin"), { recursive: true, filter: notGoPackage })
+// 会話が読み込んだプラグインの古さを見る印（本体の印は版）
+stampPlugin(join(main, "plugin"), version)
 cpSync("clients/codex", join(main, "codex-plugin"), { recursive: true, filter: notGoPackage })
 for (const pluginJson of [
   join(main, "plugin", ".claude-plugin", "plugin.json"),
