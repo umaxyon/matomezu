@@ -13,6 +13,8 @@ import {
   ANSWER_SHEET,
   ANSWERING_BINDER,
   type AnswerSheet,
+  latestAnswerSheet,
+  NO_ANSWER_SHEET,
   QUESTION_BY_AI,
 } from "../../../web/src/plugins/base/answer-sheet"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
@@ -217,4 +219,19 @@ test("答えの形を書いたタイプのページは、利用者が作れず�
   expect(add(ai).ok).toBe(true)
   expect(act(ai, "page-update", { title: "AI" }, { page: "q1" }).ok).toBe(true)
   expect(act(ai, "binder-update", { binder: "q", title: "改名" }, { book: "b1" }).ok).toBe(true)
+})
+
+test("クエスチョンのシートのうち画面に見せるのは、一番あとに開いた物（決着した物も残る）。無ければ NO_ANSWER_SHEET", () => {
+  const at = (id: string, openedAt: string): AnswerSheet => ({
+    id,
+    book: "b",
+    binder: "q",
+    workroom: "r",
+    state: "submitted",
+    answers: {},
+    openedAt,
+  })
+  expect(latestAnswerSheet([])).toBe(NO_ANSWER_SHEET)
+  const later = at("s2", "2026-11-30T01:00:00.000Z")
+  expect(latestAnswerSheet([later, at("s1", "2026-11-30T00:00:00.000Z")])).toBe(later)
 })

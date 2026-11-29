@@ -52,6 +52,7 @@ const names = (m: object) => Object.keys(m).sort()
 
 test("matomezu が出す名前", () => {
   expect(names(api)).toEqual([
+    "ANSWER_SHEET",
     "ANY_PAGE_TYPE",
     "AlignSchema",
     "AnchorsArg",
@@ -86,6 +87,7 @@ test("matomezu が出す名前", () => {
     "NO_AI_PLACED",
     "NO_AI_UI",
     "NO_ANCHORS",
+    "NO_ANSWER_SHEET",
     "NO_AREA",
     "NO_ASSET_URL",
     "NO_BINDER",
@@ -231,6 +233,7 @@ test("matomezu が出す名前", () => {
     "joinMessages",
     "keepApart",
     "lastAnchor",
+    "latestAnswerSheet",
     "lineupOf",
     "minSize",
     "moveEntry",
