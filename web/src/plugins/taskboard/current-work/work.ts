@@ -6,7 +6,7 @@ import { z } from "zod"
 import type { ActionContext, RecordRead } from "../../../plugin-api"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
-import { inWorkingLane } from "../project/project"
+import { inDoneLane, inWorkingLane, UNSORTED } from "../project/project"
 import type { TicketLike } from "../ticket/current"
 import { ticketLabel } from "../ticket/label"
 import { TICKET, type Ticket } from "../ticket/ticket"
@@ -154,6 +154,19 @@ export const CURRENT_WORK = kit.defineSubject({
     )
     return current ? { kind: "working", key: { subject: TICKET.id, id: current.ticket.id } } : { kind: "idle" }
   },
+  // カレントチケットでなくなったチケットの今: 消した、完了した、担当から外れた、作業中のレーンに無い、まだカレントチケットになれる、の先に当たる物
+  aiFormerWorkReads: [TICKET.id, PROJECT.id],
+  aiFormerWork: (key, workroom, called, read) => {
+    const ticket = parsed(TICKET.record, read.record(TICKET.id, key.id))
+    if (!ticket) return "was removed."
+    const project = parsed(PROJECT.record, read.record(PROJECT.id, ticket.project))
+    if (project && inDoneLane(project, ticket.lane)) return "is completed (it is in the done lane)."
+    if (!ticket.assignees.includes(workroom)) return `is not completed: ${called} is no longer its assignee.`
+    if (!project) return "is not completed: its project was removed."
+    if (!inWorkingLane(project, ticket.lane))
+      return `is not completed: it is in ${laneText(project, ticket.lane)}, which is not a working lane.`
+    return `is not completed: it is still assigned to ${called} in a working lane.`
+  },
   // カレントチケットの無いワークルームの AI に、担当で作業中のレーンにあるチケットが残っていれば、それを知らせる
   aiWorkroomIdle: (workroom, read) => {
     const tickets = read.find(TICKET.id, ASSIGNED).flatMap(r => {
@@ -165,6 +178,13 @@ export const CURRENT_WORK = kit.defineSubject({
 })
 
 export type CurrentWork = z.output<typeof CURRENT_WORK.record>
+
+// プロジェクト project のレーン lane を AI に見せる言い方（名前と id。未分類の行ならそう言う）
+function laneText(project: Project, lane: string): string {
+  if (lane === UNSORTED) return "the unsorted row"
+  const found = project.lanes.find(l => l.kind === "lane" && l.id === lane)
+  return found?.kind === "lane" ? `lane "${found.name}" (${lane})` : `lane ${lane}`
+}
 
 // ワークルーム workroom のカレントチケット（無ければ undefined）。work はそのワークルームのカレントワーク（無ければ undefined）、ticketOf と projectOf はチケットとプロジェクトを id で引く
 export function currentTicketOf<T extends TicketLike & { id: string }>(

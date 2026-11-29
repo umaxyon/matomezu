@@ -405,12 +405,12 @@ test("今の作業が替わると、管理者のワークルームにも、替�
   const done = act(ai(b), "ticket-complete", {}, { record: t1 }) as Done & { payloads?: unknown }
   expect(done.payloads).toBeUndefined()
   expect(toAdmin(done)).toEqual([
-    "The current work of workrooms changed: あ: T-0001 一 ended, no current work now. い: T-0001 一 ended, no current work now.",
+    "The current work of workrooms changed: あ: it has no current work now (it was T-0001 一). T-0001 一 is completed (it is in the done lane). い: it has no current work now (it was T-0001 一). T-0001 一 is completed (it is in the done lane).",
   ])
   const t2 = add({ name: "二", lane: doing, assignees: [a] })
   const t3 = add({ name: "三" })
   expect(toAdmin(act(ai(a), "ticket-start", {}, { record: t3 }))).toEqual([
-    "The current work of workrooms changed: あ: from T-0002 二 to T-0003 三.",
+    "The current work of workrooms changed: あ: its current work changed from T-0002 二 to T-0003 三. T-0002 二 is not completed: it is still assigned to あ in a working lane.",
   ])
   // 管理者のワークルームだけが替わったときは送らない
   expect(toAdmin(act(ai(admin), "ticket-start", {}, { record: t2 }))).toEqual([])
@@ -418,6 +418,40 @@ test("今の作業が替わると、管理者のワークルームにも、替�
   user("@matomezu/base:admin-set", { workroom: "none" }, { record: "admin" })
   const none = user("ticket-complete", {}, { record: t3 }) as Done & { hostMessages?: { workroom: string }[] }
   expect(none.hostMessages?.map(m => m.workroom)).toEqual([a])
+})
+
+test("作業が替わった知らせは、前のチケットの今を言う: 消した・完了した・担当から外れた・作業中のレーンに無い・まだカレントチケットになれる", () => {
+  const { act, user, room, project, doing, todo, add, world } = board()
+  const admin = room("管理")
+  const a = room("あ")
+  user("@matomezu/base:admin-set", { workroom: admin })
+  const sent = (d: Done) => (d as Done & { hostMessages?: { workroom: string; text: string }[] }).hostMessages ?? []
+  const toAdmin = (d: Done) => sent(d).find(m => m.workroom === admin)?.text ?? ""
+  const toA = (d: Done) => sent(d).find(m => m.workroom === a)?.text ?? ""
+  // 作業中のレーンに残したまま抜けた（AI 自身への文は your workroom と呼ぶ）
+  const t1 = add({ name: "一", lane: doing, assignees: [a] })
+  const left = act(ai(a), "ticket-leave", {}, { record: t1 })
+  expect(toAdmin(left)).toContain(
+    "あ: it has no current work now (it was T-0001 一). T-0001 一 is not completed: it is still assigned to あ in a working lane.",
+  )
+  expect(toA(left)).toContain(
+    "Your workroom has no current work now (it was T-0001 一). T-0001 一 is not completed: it is still assigned to your workroom in a working lane.",
+  )
+  // 担当から外れた
+  act(ai(a), "ticket-start", {}, { record: t1 })
+  expect(toAdmin(user("ticket-update", { assignees: [] }, { record: t1 }))).toContain(
+    "T-0001 一 is not completed: あ is no longer its assignee.",
+  )
+  // 作業中のレーンから出た（レーンは名前と id で言う）
+  const t2 = add({ name: "二", lane: doing, assignees: [a] })
+  const lanes = ((world().records[A("project")] ?? {})[project] as Project).lanes
+  const todoName = lanes.flatMap(l => (l.kind === "lane" && l.id === todo ? [l.name] : []))[0]
+  expect(toAdmin(user("ticket-update", { lane: todo }, { record: t2 }))).toContain(
+    `T-0002 二 is not completed: it is in lane "${todoName}" (${todo}), which is not a working lane.`,
+  )
+  // 消した（名前は読めないので id で言う）
+  const t3 = add({ name: "三", lane: doing, assignees: [a] })
+  expect(toAdmin(user("ticket-remove", {}, { record: t3 }))).toContain(`(it was ${t3}). ${t3} was removed.`)
 })
 
 test("引継ぎページの頼み: 引継ぎ対象チケットがあり、そのレコードが在れば refresh-request を頼む文。無い・レコードが消えたなら空", () => {
