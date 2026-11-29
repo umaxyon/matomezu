@@ -249,6 +249,7 @@ func TestRepickingTheHostPortOpensOnAFreeOne(t *testing.T) {
 // 番号は、空いていると答えられるまで取り直す。上限まで取っても塞がっていれば最後に取った番号、答えられなければそのとき取った番号。
 // 確かめる物が無ければ、取った番号をそのまま使う
 func TestPickPort(t *testing.T) {
+	t.Parallel()
 	errClosed := errors.New("closed")
 	cases := []struct {
 		name   string
@@ -266,6 +267,7 @@ func TestPickPort(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			next := 0
 			pick := func() (int, error) { next++; return next, nil }
 			var probed []int
