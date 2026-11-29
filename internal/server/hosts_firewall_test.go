@@ -124,12 +124,12 @@ func TestTheHostEntranceOpensOnlyWhileTheFirewallAllows(t *testing.T) {
 	saved := 0
 	f := newFakeFirewall()
 	firewallHost(t, h, 0, &saved, f)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	if s := waitHost(t, h, func(s HostStatus) bool { return s.Firewall != "" }); s.Open || s.Firewall != firewall.Absent || saved == 0 {
 		t.Fatalf("not allowed = %+v, saved %d", s, saved)
 	}
 	// 立ったとき・設定を変えたときは UAC を出さず、読み直しもしない
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"x"}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u","@matomezu/network:host-name":"x"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Name == "x" })
 	if elevated, reads := f.count(); elevated != 0 || reads != 1 {
 		t.Fatalf("before pressing: %d UAC, %d reads", elevated, reads)
@@ -164,7 +164,7 @@ func TestTheHostEntranceShowsWhenTheFirewallCannotAllow(t *testing.T) {
 	f := newFakeFirewall()
 	f.refuse = true
 	firewallHost(t, h, 0, &saved, f)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Firewall == firewall.Absent })
 	if err := h.SetFirewall(true); err != nil {
 		t.Fatal(err)
@@ -195,7 +195,7 @@ func TestTheHostEntranceStaysOpenWhenTheRulesCannotBeRemoved(t *testing.T) {
 	saved := 0
 	f := newFakeFirewall()
 	firewallHost(t, h, 0, &saved, f)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Firewall == firewall.Absent })
 	if err := h.SetFirewall(true); err != nil {
 		t.Fatal(err)
@@ -225,7 +225,7 @@ func TestRepickingTheHostPortMovesTheFirewallRules(t *testing.T) {
 	f.allowed[kept] = true
 	f.refuse = true
 	firewallHost(t, h, kept, &saved, f)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Failed == HostPortInUse && s.Firewall == firewall.Allowed })
 	if err := h.RepickHostPort(); err != nil {
 		t.Fatal(err)
@@ -260,7 +260,7 @@ func TestAnOldReadingDoesNotOverwriteTheFirewallChange(t *testing.T) {
 	saved := 0
 	f := newFakeFirewall()
 	firewallHost(t, h, 0, &saved, f)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Firewall == firewall.Absent })
 	hold := make(chan struct{})
 	f.set(func(f *fakeFirewall) { f.hold = hold })

@@ -19,7 +19,7 @@ import {
   useHostStatus,
 } from "../base/ui"
 import { CONTROL_CENTER_SCREEN, PICKED_STATE } from "./control-center-ids"
-import { ipOf } from "./hosts"
+import { aliasOf, ipOf } from "./hosts"
 import { kit } from "./kit"
 import styles from "./Pairing.module.css"
 import { PAIRED_HOST } from "./pairing"
@@ -109,16 +109,16 @@ function Choose({ onCancel }: { onCancel: () => void }) {
 }
 
 function FoundRow({ host, checked, onPick }: { host: FoundHost; checked: boolean; onPick: () => void }) {
-  const t = useMessages(kit)
   const ip = ipOf(host.addr)
   return (
     <li>
       <label className={styles.foundRow}>
         <input type="radio" name="host" checked={checked} onChange={onPick} />
-        <span className={styles.name}>{host.name === NOT_TOLD ? ip : host.name}</span>
-        {host.userName === NOT_TOLD ? null : (
-          <span className={styles.muted}>{t("({name})", { name: host.userName })}</span>
-        )}
+        <span className={styles.name}>
+          {host.name === NOT_TOLD
+            ? ip
+            : aliasOf(host.name, host.userName === NOT_TOLD ? "" : host.userName, host.hostId)}
+        </span>
         <span className={styles.ip}>{ip}</span>
       </label>
     </li>
@@ -138,7 +138,10 @@ function Asked({ pairing, onClose }: { pairing: HostPairing; onClose: () => void
     setById(PICKED_STATE, { kind: PAIRED_HOST.id, id: paired.id }, { screenDef: CONTROL_CENTER_SCREEN })
     onClose()
   }, [accepted, paired, setById, onClose])
-  const name = pairing.name === NOT_TOLD ? pairing.addr : pairing.name
+  const name =
+    pairing.name === NOT_TOLD || pairing.hostId === NOT_TOLD
+      ? pairing.addr
+      : aliasOf(pairing.name, pairing.userName === NOT_TOLD ? "" : pairing.userName, pairing.hostId)
   if (pairing.phase === "asking" || pairing.phase === "waiting" || pairing.phase === "accepted")
     return (
       <>

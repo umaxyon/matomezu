@@ -23,7 +23,6 @@ export const NETWORK_MESSAGES = defineMessages({
   },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   Copy: { en: "Copy", ja: "コピー" },
-  "({name})": { en: "({name})", ja: "（{name}）" },
   "Other hosts": { en: "Other hosts", ja: "ほかのホスト" },
   "Pair with a host": { en: "Pair with a host", ja: "ホストをつなぐ" },
   "No paired hosts": { en: "No paired hosts", ja: "ペアリングしたホストはありません" },
@@ -71,6 +70,7 @@ export const NETWORK_MESSAGES = defineMessages({
   "Asking {name}": { en: "Asking {name}", ja: "{name} に頼んでいます" },
   "Waiting for {name} to accept": { en: "Waiting for {name} to accept", ja: "{name} が受け入れるのを待っています" },
   Close: { en: "Close", ja: "閉じる" },
+  "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
   "Try again": { en: "Try again", ja: "やり直す" },
   "{name} declined": { en: "{name} declined", ja: "{name} が断りました" },
   "Time ran out before it was accepted": {

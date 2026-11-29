@@ -30,7 +30,7 @@ export const USER_SETTING_VIEWS = {
 
 export { ChoiceSetting } from "./ChoiceSetting"
 export { defineSettingsCategory, GENERAL_CATEGORY, KEYS_CATEGORY, PLUGINS_CATEGORY } from "./categories"
-export { useUserName } from "./hooks"
+export { useLacksUserName, useUserName } from "./hooks"
 export { SETTINGS_ICONS } from "./icons"
 export { useOpenSettings } from "./open-settings"
 export { SettingRow } from "./SettingRow"

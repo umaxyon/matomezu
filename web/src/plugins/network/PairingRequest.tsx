@@ -14,7 +14,7 @@ import {
   useShowBookmarks,
 } from "../base/ui"
 import { PAIRING_REQUEST_DIALOG } from "./dialogs"
-import { ipOf } from "./hosts"
+import { aliasOf, ipOf } from "./hosts"
 import { kit } from "./kit"
 import styles from "./Pairing.module.css"
 import { Code } from "./PairingDialog"
@@ -62,10 +62,7 @@ export function PairingRequestDialog({ args, onClose }: DialogProps<{ request: s
       {request !== NO_RECORD ? (
         <>
           <p className={styles.request}>
-            <span className={styles.name}>{request.name}</span>
-            {request.userName ? (
-              <span className={styles.muted}>{t("({name})", { name: request.userName })}</span>
-            ) : null}{" "}
+            <span className={styles.name}>{aliasOf(request.name, request.userName, request.hostId)}</span>{" "}
             <span className={styles.ip}>{ip}</span>
           </p>
           <Code code={request.code} />

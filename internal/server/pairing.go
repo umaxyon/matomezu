@@ -96,7 +96,8 @@ type HostPairing struct {
 // PeerLive は、ペアリングしたホストの、常駐だけが持つ様子
 type PeerLive struct {
 	HostID      string    `json:"hostId"`
-	Label       string    `json:"label"` // ホストエイリアス（labelsLocked。届く行・send_message の host・画面に同じ物を使う）
+	Label       string    `json:"label"`     // ホストエイリアス（labelsLocked。届く行・send_message の host・画面の詳しい所に同じ物を使う）
+	UserLabel   string    `json:"userLabel"` // 参加者リストの行に出す名前（userLabelsLocked。画面だけ）
 	State       PeerState `json:"state"`
 	LastSeen    string    `json:"lastSeen,omitempty"`    // 最後につながった時刻
 	Addr        string    `json:"addr,omitempty"`        // 待ち受けアドレス（番地:ポート）
@@ -401,13 +402,13 @@ func (h *Hub) HostPeers() HostPeers {
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
 	out := HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}}
-	labels := ps.labelsLocked()
+	labels, userLabels := ps.labelsLocked(), ps.userLabelsLocked()
 	for id := range ps.known {
 		l := *newPeerLive(id)
 		if x := ps.live[id]; x != nil {
 			l = *x
 		}
-		l.Label = labels[id]
+		l.Label, l.UserLabel = labels[id], userLabels[id]
 		l.Workrooms, l.ReverseOnly = nil, false
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)

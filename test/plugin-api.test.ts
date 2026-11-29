@@ -551,6 +551,7 @@ test("matomezu/ui が出す名前", () => {
     "useInPlaceInput",
     "useItem",
     "useKindView",
+    "useLacksUserName",
     "useLatestPan",
     "useLayoutWarnings",
     "useLeftSidePanel",
