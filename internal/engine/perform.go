@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,9 +30,13 @@ type Input struct {
 	// 一覧のアクションか、宛先が置き場所に無いアクションを含むなら、全部のブックと、ブックに入っていないページとバインダの全部）。
 	// Folders には、ブックとバインダの行の後ろに、それらから書庫の一番上（書庫ホームか、ゴミ箱の中のブックならゴミ箱）までの、書庫ホーム・ゴミ箱・フォルダの行
 	// （ブックごとに近い順。全部のときは、書庫ホーム・ゴミ箱と、ほかのフォルダの全部を id の順に）も入る
-	Pages    []json.RawMessage `json:"pages"`
-	Folders  []json.RawMessage `json:"folders"`
-	Settings json.RawMessage   `json:"settings"`
+	Pages   []json.RawMessage `json:"pages"`
+	Folders []json.RawMessage `json:"folders"`
+	// PageKeys と FolderKeys は、Pages と Folders と同じ順の、行の鍵（本文のバイト列のハッシュ。Perform が付ける。
+	// エンジンは同じ鍵の行を前に読んだ物で使い回し、変わらない行から組んだブックを確かめ直さない）
+	PageKeys   []string        `json:"pageKeys,omitempty"`
+	FolderKeys []string        `json:"folderKeys,omitempty"`
+	Settings   json.RawMessage `json:"settings"`
 	// Annotations は Pages のページのアノテーション（ページの id → 並び。アノテーションの有るページの分）
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
 	// Records は対象の定義が足した種類のレコード（種類の id → id → レコード。アクションごとの宛先のレコードの和）。Counters は対象の種類の、区切り → 次の番号（アクションごとの対象の種類の和）
@@ -216,6 +222,7 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 	if seconds == 0 {
 		seconds = DefaultTimeoutSec
 	}
+	in.PageKeys, in.FolderKeys = rowKeys(in.Pages), rowKeys(in.Folders)
 	b, err := json.Marshal(in)
 	if err != nil {
 		return Output{}, err
@@ -243,6 +250,16 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 		return Output{}, err
 	}
 	return out, nil
+}
+
+// rowKeys は、行の並び rows と同じ順の、本文のバイト列のハッシュ（中身は読まない）
+func rowKeys(rows []json.RawMessage) []string {
+	keys := make([]string, len(rows))
+	for i, r := range rows {
+		sum := sha256.Sum256(r)
+		keys[i] = hex.EncodeToString(sum[:16])
+	}
+	return keys
 }
 
 // RunOnceActions は、常駐が初めて起動したときに 1 度だけ行うアクション（runsOnceAtStart）の id の並び
