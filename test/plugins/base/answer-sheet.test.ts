@@ -14,6 +14,7 @@ import {
   ANSWERING_BINDER,
   type AnswerSheet,
   latestAnswerSheet,
+  NO_ANSWER,
   NO_ANSWER_SHEET,
   QUESTION_BY_AI,
 } from "../../../web/src/plugins/base/answer-sheet"
@@ -30,7 +31,7 @@ const CATALOG: CoreCatalog = {
     answer: {
       schema: z.string(),
       problem: (_c, page, answer) =>
-        answer === undefined ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : null,
+        answer === NO_ANSWER ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : null,
       aiAnswer: (page, answer) => `${page.id}:${answer}`,
     },
   }),

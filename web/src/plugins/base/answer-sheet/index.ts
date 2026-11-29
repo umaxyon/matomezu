@@ -23,7 +23,7 @@ declare module "../../../core/catalog" {
     // aiAnswer は、サブミットで AI に送る答えの形（選んだ選択肢の id に文を添えるなど、ページを読み直さずに分かる形。無ければ答えのまま）。答えの無いページには呼ばない
     answer?: {
       schema: z.ZodType
-      problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null
+      problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null // 答えていないページには answer に NO_ANSWER を渡す
       aiAnswer?(page: ItemPage, answer: unknown): unknown
     }
   }
@@ -69,6 +69,9 @@ export function latestAnswerSheet(sheets: readonly AnswerSheet[]): AnswerSheet |
   return latest
 }
 
+// 答えていないページの答え（タイプの answer.problem に渡す）
+export const NO_ANSWER: unique symbol = Symbol("no answer")
+
 // ページのタイプが答えの形を書いていれば、その形
 const answerOf = (catalog: CoreCatalog, page: ItemPage) => catalog.pageTypes.get(page.type)?.answer
 
@@ -78,7 +81,7 @@ export function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unkn
   if (!def) return `page ${page.id} takes no answer`
   if (answer !== undefined && !def.schema.safeParse(answer).success)
     return `the answer to page ${page.id} is not in the shape its page type takes`
-  return def.problem?.(catalog, page, answer) ?? null
+  return def.problem?.(catalog, page, answer === undefined ? NO_ANSWER : answer) ?? null
 }
 
 // ブック book の中の、クエスチョン binder のページ（そのバインダが無いか、答えの形を書いたタイプのバインダでなければ理由）
