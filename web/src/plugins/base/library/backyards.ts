@@ -2,4 +2,5 @@
 
 import { kit } from "../kit"
 
-export const TICKETS_HISTORY = kit.defineBackyard({ id: "tickets-history", aiShown: true })
+// 中のブック（ワーカーブック）は、ほかのプラグインのアクションも作れる（クエスチョンの question-ask など。base の withWorkerBook で作る。書けるかは認可ステップ worker-book が決める）
+export const TICKETS_HISTORY = kit.defineBackyard({ id: "tickets-history", aiShown: true, othersMakeBooks: true })

@@ -11,4 +11,5 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
     en: "A question being answered stays as it is",
     ja: "答えている途中のクエスチョンは、そのまま置く",
   },
+  "Only an AI writes a question": { en: "Only an AI writes a question", ja: "クエスチョンは AI だけが書く" },
 })

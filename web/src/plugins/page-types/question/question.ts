@@ -1,0 +1,75 @@
+// クエスチョンのページのタイプ: 問い 1 つがページ 1 枚で、いつもクエスチョン（このタイプのバインダ）に入る。AI だけが書く（base の認可ステップ question-by-ai が、答えの形を書いたタイプとして守る）。
+// 名前が問いの見出し、フィールドが質問文と選択肢（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
+// 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
+import { z } from "zod"
+import type { ItemPage } from "../../../plugin-api"
+import { DOCUMENT_THEME_TYPE, PAPER_IDS } from "../../base"
+import { CHOICES, pageFieldsInput, QUESTION_TEXT, type QuestionChoices } from "./fields"
+import { kit } from "./kit"
+
+export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
+
+// クエスチョンのプレゼンテーション: ステージに紙を置かず、ビューが問いを描く
+export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false })
+
+const ANSWER = z.strictObject({
+  chosen: z.array(z.string().min(1)).min(1).optional(), // 選んだ選択肢の id
+  text: z.string().optional(), // 書いた文
+})
+type Answer = z.output<typeof ANSWER>
+
+// ページ page の選択肢（無ければ undefined）
+export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
+  const parsed = CHOICES.safeParse((page as { choices?: unknown }).choices)
+  return parsed.success ? parsed.data : undefined
+}
+
+// 答え answer が、ページ page の今の選択肢に合わない理由（合えば null。答えが無くても送れる）
+function answerProblem(page: ItemPage, answer: unknown): string | null {
+  if (answer === undefined) return null
+  const { chosen } = answer as Answer
+  if (!chosen) return null
+  const choices = choicesOf(page)
+  if (!choices) return `page ${page.id} has no choices to pick`
+  if (choices.pick === "one" && chosen.length > 1) return `page ${page.id} takes one choice`
+  if (new Set(chosen).size !== chosen.length) return `a choice of page ${page.id} is picked twice`
+  const gone = chosen.find(id => !choices.options.some(o => o.id === id))
+  return gone === undefined ? null : `choice ${gone} is not on page ${page.id} any more`
+}
+
+// AI に送る答え: 選んだ選択肢に、その文を添える
+function aiAnswer(page: ItemPage, answer: unknown): unknown {
+  const { chosen, text } = answer as Answer
+  const options = choicesOf(page)?.options ?? []
+  return {
+    ...(chosen ? { chosen: chosen.map(id => ({ id, label: options.find(o => o.id === id)?.label })) } : {}),
+    ...(text === undefined ? {} : { text }),
+  }
+}
+
+// スクラップボックスは 1 つまで
+const holds = (page: object): boolean => {
+  const items = (page as { items?: readonly unknown[] }).items
+  return (items?.length ?? 0) <= 1
+}
+
+export const QUESTION = kit.definePageType({
+  id: "question",
+  version: 1,
+  title: "Question",
+  grouping: "binder", // 1 回の問い（クエスチョン）が 1 つのバインダ
+  pageFieldsInput,
+  paper: { allowed: PAPER_IDS, default: "@matomezu/base:a4", orientation: "portrait" },
+  fields: {
+    question: QUESTION_TEXT.describe("The question"),
+    choices: CHOICES.describe("The choices, each with its id (none: the user only writes an answer)").optional(),
+  },
+  items: { allowed: [SCRAP_BOX] },
+  holds,
+  actions: {},
+  theme: "@matomezu/base:standard",
+  themeTypes: [DOCUMENT_THEME_TYPE],
+  presentation: QUESTION_PRESENTATION.id,
+  tokens: [],
+  answer: { schema: ANSWER, problem: (_catalog, page, answer) => answerProblem(page, answer), aiAnswer },
+})

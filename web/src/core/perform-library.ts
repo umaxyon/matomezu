@@ -379,14 +379,16 @@ export function systemFoldersKept(catalog: CoreCatalog, was: Library, now: Libra
 export const NEW_BOOK: Book = { id: "new-book", title: "new book", lineup: [] }
 
 // 書庫が was から now に変わる間に、バックヤードの決まりを守らない訳（守れば null）: バックヤードに在るブックは名前を変えない（持ち主は名前でなく workKey で引く）。
-// バックヤードに新しく作るブックは、そのバックヤードの持ち主のプラグインのアクションだけが作る（読めない物のフォルダから戻す物は、前から在るので作るでない）
-export function backyardBreach(action: ActionDef, was: Library, now: Library): string | null {
+// バックヤードに新しく作るブックは、そのバックヤードの持ち主のプラグインのアクションだけが作る（読めない物のフォルダから戻す物は、前から在るので作るでない）。
+// 定義に othersMakeBooks を書いたバックヤードには、ほかのプラグインのアクションも作れる
+export function backyardBreach(catalog: CoreCatalog, action: ActionDef, was: Library, now: Library): string | null {
   for (const row of Object.values(now.folders)) {
     if (row.folderRole !== "backyard") continue
     for (const ref of row.lineup) {
       const before = was.folders[ref.id]
       if (!before) {
-        if (splitId(row.backyard).owner !== splitId(action.id).owner)
+        const open = catalog.backyards.get(row.backyard)?.othersMakeBooks === true
+        if (!open && splitId(row.backyard).owner !== splitId(action.id).owner)
           return "only the plugin that owns a backyard makes books in it"
         continue
       }

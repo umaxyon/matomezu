@@ -8,6 +8,7 @@ import {
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
+  QUESTION_BY_AI,
 } from "./answer-sheet"
 import {
   BOOK_SETTINGS,
@@ -679,7 +680,7 @@ export const BASE = defineBuiltin(
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL],
-    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, ANSWERING_BINDER],
+    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, ANSWERING_BINDER, QUESTION_BY_AI],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS],
     backyards: [TICKETS_HISTORY],
@@ -989,6 +990,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-book": typeof WORKER_BOOK
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
+    "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
     "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
   }
   interface AnnotationTable {
