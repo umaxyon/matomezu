@@ -1,4 +1,5 @@
 // base の文言（各フォルダの文言を集めたもの）
+import { ANSWER_SHEET_MESSAGES } from "./answer-sheet/messages"
 import { BIRDS_MESSAGES } from "./birds/messages"
 import { BOOK_LOOK_MESSAGES } from "./book-look/messages"
 import { BOOK_NEW_MESSAGES } from "./book-new/messages"
@@ -62,6 +63,7 @@ export const BASE_MESSAGES = joinMessages(
   RIGHT_SIDE_PANEL_MESSAGES,
   LEFT_SIDE_PANEL_MESSAGES,
   MAIL_MESSAGES,
+  ANSWER_SHEET_MESSAGES,
   BOOKMARK_MESSAGES,
   SCRAP_MESSAGES,
   WIDE_SEARCH_MESSAGES,
