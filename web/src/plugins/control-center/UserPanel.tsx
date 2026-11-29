@@ -26,15 +26,15 @@ const UPDATE_CATEGORY = "@matomezu/base:settings-update"
 
 type Tile = { label: string; icon: ReactNode; onClick: () => void; pressed: boolean }
 
-// コンテンツエリアの画面のボタン 1 つ（ウィジェットの id と、定義の contentArea の名前と絵）
-export type ContentAreaTile = { id: string; title: MessageKey; icon: ReactNode }
+// コンテンツエリアの画面のボタン 1 つ（ウィジェットの id と、定義の content-area-tile の名前と絵）
+export type ContentAreaButton = { id: string; title: MessageKey; icon: ReactNode }
 
 export function UserPanel({
   areas,
   shown,
   onShow,
 }: {
-  areas: readonly ContentAreaTile[]
+  areas: readonly ContentAreaButton[]
   shown: string | undefined
   onShow: (to: string) => void
 }) {
