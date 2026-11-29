@@ -32,9 +32,7 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 		t.Fatalf("receiver-payloads-set = %+v, %v", out, err)
 	}
 	waitFor(t, "A sees that B accepts", func() bool { _, accepts := pluginsSeen(a); return accepts != nil && *accepts })
-	if _, accepts := pluginsSeen(b); accepts == nil || *accepts {
-		t.Errorf("B should still see that A does not accept: %v", accepts)
-	}
+	waitFor(t, "B still sees that A does not accept", func() bool { _, accepts := pluginsSeen(b); return accepts != nil && !*accepts })
 	// B で ex16 を無効にすると、A の写しから消える
 	if out, err := b.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":[]}}`), nil)); err != nil || !out.OK {
 		t.Fatalf("disable ex16 = %+v, %v", out, err)
@@ -48,24 +46,25 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 // 写しの無い相手（古い版で口が無い・まだ取っていない）と、つながっていない相手のプラグインは、分からない（画面に渡さない）
 func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	t.Parallel()
-	_, _, a, _ := pairedWorlds(t)
-	waitFor(t, "A has a copy", func() bool { enabled, _ := pluginsSeen(a); return enabled != nil })
-	ps := a.entrance.Load().peers
-	var id string
-	ps.mu.Lock()
-	for k := range ps.known {
-		id = k
+	b := "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+	ps := newPeerState()
+	ps.known[b] = pairedHostRecord{HostID: b, NameAtPairing: "desk"}
+	ps.live[b] = &PeerLive{HostID: b, State: PeerConnected}
+	h := &Hub{}
+	h.entrance.Store(&hostEntrance{peers: ps})
+	seen := func() ([]string, *bool) {
+		p := h.HostPeers().Paired
+		return p[0].EnabledPlugins, p[0].AcceptsPluginMessages
 	}
-	ps.copies[id].plugins = nil
-	ps.mu.Unlock()
-	if enabled, accepts := pluginsSeen(a); enabled != nil || accepts != nil {
+	if enabled, accepts := seen(); enabled != nil || accepts != nil {
 		t.Errorf("without a copy = %v, %v, want unknown", enabled, accepts)
 	}
-	ps.mu.Lock()
-	ps.copies[id].plugins = &pluginCopy{accepts: true, enabled: []string{"x"}}
-	ps.live[id].State = PeerUnreachable
-	ps.mu.Unlock()
-	if enabled, accepts := pluginsSeen(a); enabled != nil || accepts != nil {
+	ps.copyLocked(b).plugins = &pluginCopy{accepts: true, enabled: []string{"x"}}
+	if enabled, accepts := seen(); len(enabled) != 1 || accepts == nil || !*accepts {
+		t.Errorf("with a copy = %v, %v", enabled, accepts)
+	}
+	ps.live[b].State = PeerUnreachable
+	if enabled, accepts := seen(); enabled != nil || accepts != nil {
 		t.Errorf("not connected = %v, %v, want unknown", enabled, accepts)
 	}
 }
