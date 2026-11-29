@@ -65,6 +65,58 @@ export function bulkActionOf(
   }
 }
 
+// 前の結果を指す引数: アクションの引数の中に {"$result": 番号, "path": "binder"} と書くと、行う前に、そのバルクの中の番号のアクションが返した結果
+// （path が有れば、そこを . で区切ってたどった値。並びの中は番号で指す）に置き換える。行うときに振る id（作ったバインダなど）を、あとのアクションに渡すため。
+// 宛先（on）の中では指せない
+export const RESULT_REF = "$result"
+
+// args の中の前の結果を指す物を、results（前のアクションの結果）で置き換えた値。指す先が無ければ、AI に見せる断りの文
+export function withResults(args: unknown, results: readonly unknown[]): { args: unknown } | { refused: string } {
+  let refused: string | undefined
+  const walk = (v: unknown): unknown => {
+    if (refused !== undefined || v === null || typeof v !== "object") return v
+    if (Array.isArray(v)) return v.map(walk)
+    const o = v as Record<string, unknown>
+    if (!(RESULT_REF in o)) return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, walk(x)]))
+    const at = o[RESULT_REF]
+    const path = o.path
+    const extra = Object.keys(o).filter(k => k !== RESULT_REF && k !== "path")
+    if (
+      typeof at !== "number" ||
+      !Number.isInteger(at) ||
+      (path !== undefined && typeof path !== "string") ||
+      extra.length > 0
+    ) {
+      refused = `${RESULT_REF} takes the number of an earlier action in the bulk and an optional path (a string)`
+      return v
+    }
+    if (at < 0 || at >= results.length) {
+      refused = `${RESULT_REF} ${at} is not an earlier action in the bulk (it can point at 0 to ${results.length - 1})`
+      if (results.length === 0) refused = `${RESULT_REF} ${at}: the first action of a bulk has no earlier result`
+      return v
+    }
+    let got: unknown = results[at]
+    for (const key of path === undefined || path === "" ? [] : path.split(".")) {
+      const next =
+        got !== null && typeof got === "object" && Object.hasOwn(got, key)
+          ? (got as Record<string, unknown>)[key]
+          : undefined
+      if (next === undefined) {
+        refused = `the result of action ${at} has no ${path}`
+        return v
+      }
+      got = next
+    }
+    if (got === undefined) {
+      refused = `action ${at} returned no result`
+      return v
+    }
+    return got
+  }
+  const out = walk(args)
+  return refused === undefined ? { args: out } : { refused }
+}
+
 type Done = Extract<PerformedIn, { ok: true }>
 type NotDone = Exclude<PerformedIn, { ok: true }>
 
@@ -143,13 +195,28 @@ export function performBulk<R extends { ok: false } = never>(
   const libraryPages: Record<string, RowChange<PageRow>> = {}
   const libraryFolders: Record<string, RowChange<Folder>> = {}
   for (const [i, step] of steps.entries()) {
-    const done = performIn({ ...now, source: overlaid(ctx.catalog, base, written) }, step.action, step.args, step.on, {
-      ...ctx,
-      ...(step.lang ? { lang: step.lang } : {}),
-      newId: () => step.newId(),
-      now: step.now,
-      today: step.today,
-    })
+    const resolved = withResults(step.args, results)
+    if ("refused" in resolved) return { ok: false, reason: "refused", detail: resolved.refused, at: i }
+    if (step.on && Object.values(step.on).some(v => v !== null && typeof v === "object"))
+      return {
+        ok: false,
+        reason: "refused",
+        detail: `on takes ids only (${RESULT_REF} can point at an earlier result only in args)`,
+        at: i,
+      }
+    const done = performIn(
+      { ...now, source: overlaid(ctx.catalog, base, written) },
+      step.action,
+      resolved.args,
+      step.on,
+      {
+        ...ctx,
+        ...(step.lang ? { lang: step.lang } : {}),
+        newId: () => step.newId(),
+        now: step.now,
+        today: step.today,
+      },
+    )
     if (!done.ok) return { ...done, at: i }
     const after: World = {
       ...(done.changes ? withChanges(now, done.changes) : now),
