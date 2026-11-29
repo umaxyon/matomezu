@@ -2,7 +2,7 @@
 // プロジェクトの画面にしてから（書庫・郵便箱の画面ではタスクボードが隠れているため）、ワークルームの鳥をチケットカードへ見に行かせる。
 // 画面の替えはコントロールセンターのコードを読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む（同じ値なら何も起きない）
 import { useRecords, useSetPluginState, useSetPluginStateById } from "../../../plugin-api/ui"
-import { CONTENT_AREA_STATE, CONTROL_CENTER_SCREEN } from "../control-center-ids"
+import { CONTENT_AREA_STATE, CONTROL_CENTER_SCREEN, PROJECTS_AREA } from "../control-center-ids"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { CARD_VISIT } from "."
@@ -25,7 +25,7 @@ export function useBoardVisit(workroom: string, ticket: string, project: string)
   return {
     can: canVisit(shown, project, settings.canChange),
     visit: () => {
-      setPluginStateById(CONTENT_AREA_STATE, "projects", { screenDef: CONTROL_CENTER_SCREEN })
+      setPluginStateById(CONTENT_AREA_STATE, PROJECTS_AREA, { screenDef: CONTROL_CENTER_SCREEN })
       setVisit({ seq: Date.now(), ticket, workroom, phase: "seeking" })
     },
   }

@@ -88,7 +88,11 @@ function pair(visible: () => boolean = () => true, now?: () => string) {
       here.setPluginState(LIBRARY_FOLDER.id, center, folders[0])
       here.setPluginState(LIBRARY_UNFOLDED.id, center, folders)
     }
-    here.setPluginState(CONTENT_AREA, center, folders ? "library" : "projects")
+    here.setPluginState(
+      CONTENT_AREA,
+      center,
+      folders ? "@matomezu/control-center:library-area" : "@matomezu/control-center:projects-area",
+    )
   }
   // ブックスクリーンを、見えているスクリーンに戻す
   const showBook = () =>
@@ -363,7 +367,7 @@ test("書庫を出す事と、開くフォルダを替える事を 1 度に行�
   here.actions.makeScreenCurrent(center)
   await foreign({ by: "ai", act: "1", actions: [RENAME] }, renamed(there, "AI の名前"))
   here.setPluginStates([
-    [CONTENT_AREA, center, "library"],
+    [CONTENT_AREA, center, "@matomezu/control-center:library-area"],
     [LIBRARY_FOLDER.id, center, "b2"],
     [LIBRARY_UNFOLDED.id, center, []],
   ])

@@ -15,7 +15,7 @@ import {
 import { ChoiceText, MultiChoices, useWideSearch, WIDE_SEARCH_LIMIT_MAX, type WideSearchModeProps } from "../../base/ui"
 import { orderedProjects, PRIORITIES, shownProjects, VOLUMES } from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
-import { CONTENT_AREA_STATE, CONTROL_CENTER_SCREEN } from "../control-center-ids"
+import { CONTENT_AREA_STATE, CONTROL_CENTER_SCREEN, PROJECTS_AREA } from "../control-center-ids"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { TICKET } from "../ticket"
@@ -119,7 +119,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const wasActive = useRef(active)
   useEffect(() => {
     if (active && !wasActive.current)
-      setPluginStateById(CONTENT_AREA_STATE, "projects", { screenDef: CONTROL_CENTER_SCREEN })
+      setPluginStateById(CONTENT_AREA_STATE, PROJECTS_AREA, { screenDef: CONTROL_CENTER_SCREEN })
     wasActive.current = active
   }, [active, setPluginStateById])
   // 絞りに合うチケットのプロジェクトと、選びで指したプロジェクトは、出すタスクボードに足す（利用者の設定。絞りを外しても戻さない）
