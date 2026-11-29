@@ -75,8 +75,8 @@ export const PEER_UNKNOWN = "unknown"
 // そこにいる AI が生きているか（生きている・生きていない。相手が古い版で答えなければ unknown）
 export interface PeerWorkroom {
   name: string
-  activity: "working" | "idle" | "unknown"
-  alive: "alive" | "lapsed" | "unknown"
+  activity: "working" | "idle" | typeof PEER_UNKNOWN
+  alive: "alive" | "lapsed" | typeof PEER_UNKNOWN
 }
 
 // ペアリングしたホストとのつながりの様子（確かめた時点の物）: key-mismatch は覚えた鍵と合わない相手が答えた、
@@ -133,6 +133,12 @@ export interface HostPeers {
   pairing: HostPairing | typeof NO_PAIRING
 }
 
+// ホストが渡すペアリングしたホスト l の、相手のプラグインの様子（常駐は両方を渡すか、両方とも渡さない）
+const pluginsOf = (l: GivenPeers["paired"][number]): Pick<PeerLive, "acceptsPluginMessages" | "enabledPlugins"> =>
+  l.acceptsPluginMessages === undefined || l.enabledPlugins === undefined
+    ? { acceptsPluginMessages: PEER_UNKNOWN, enabledPlugins: PEER_UNKNOWN }
+    : { acceptsPluginMessages: l.acceptsPluginMessages, enabledPlugins: l.enabledPlugins }
+
 const told = (s: string | undefined): string | typeof NOT_TOLD => (s === undefined || s === "" ? NOT_TOLD : s)
 
 // ホストが渡すほかのホストの様子 p の、プラグインに渡す形
@@ -147,8 +153,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     reverseOnly: l.reverseOnly === true,
     name: told(l.name),
     userName: told(l.userName),
-    acceptsPluginMessages: l.acceptsPluginMessages ?? PEER_UNKNOWN,
-    enabledPlugins: l.enabledPlugins ?? PEER_UNKNOWN,
+    ...pluginsOf(l),
   })),
   found: p.found.map((f: GivenFound) => ({
     ...f,
@@ -188,16 +193,7 @@ export interface PairedHostChoice {
 // ペアリングしたホストの一覧（ペイロードの送り先を選ぶため。常駐がまだ知らせていなければ空）
 export const usePairedHosts = (): readonly PairedHostChoice[] => {
   const peers = useMatomezuState(s => s.hostPeers)
-  return useMemo(
-    () =>
-      (peers?.paired ?? []).map(p => ({
-        hostId: p.hostId,
-        alias: p.label,
-        acceptsPluginMessages: p.acceptsPluginMessages ?? PEER_UNKNOWN,
-        enabledPlugins: p.enabledPlugins ?? PEER_UNKNOWN,
-      })),
-    [peers],
-  )
+  return useMemo(() => (peers?.paired ?? []).map(p => ({ hostId: p.hostId, alias: p.label, ...pluginsOf(p) })), [peers])
 }
 
 // ほかのホストについてホストに頼む（様子は useHostPeers に入る）

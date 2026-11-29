@@ -20,9 +20,9 @@ import (
 )
 
 const (
-	pluginsBodyMax = 256 << 10 // 受ける答えの本文の上限（バイト）
-	pluginsMax     = 500       // 受ける有効のプラグインの id の数の上限
-	pluginIDMax    = 214       // プラグインの id の長さの上限（UTF-16 の単位。core/names.ts の PLUGIN_ID_MAX と同じ）。超える id は落とす
+	pluginsBodyMax = 1 << 20 // 受ける答えの本文の上限（バイト。pluginsMax 件の pluginIDMax の id が UTF-8 で収まる大きさ）
+	pluginsMax     = 500     // 受ける有効のプラグインの id の数の上限
+	pluginIDMax    = 214     // プラグインの id の長さの上限（UTF-16 の単位。core/names.ts の PLUGIN_ID_MAX と同じ）。超える id は落とす
 )
 
 // pluginsAnswer は、GET /peer/v1/plugins の答え
@@ -35,6 +35,20 @@ type pluginsAnswer struct {
 type pluginCopy struct {
 	accepts bool     // 相手が、このホストからのプラグインメッセージを許可している
 	enabled []string // 相手の有効のプラグインの id
+}
+
+// readPluginsAnswer は、GET /peer/v1/plugins の答え（状態 status・本文 body）の写し（pluginIDMax を超える id は落とす）。
+// 口が無い（古い版）・答えなかった物は ok が false で、写しを変えない。答えたのに読めない物（形が違う・並びが無い・多すぎる）は nil で、写しを捨てる
+func readPluginsAnswer(status int, body []byte) (got *pluginCopy, ok bool) {
+	if status != http.StatusOK {
+		return nil, false
+	}
+	var a pluginsAnswer
+	if json.Unmarshal(body, &a) != nil || a.EnabledPlugins == nil || len(a.EnabledPlugins) > pluginsMax {
+		return nil, true
+	}
+	enabled := slices.DeleteFunc(slices.Clone(a.EnabledPlugins), func(id string) bool { return !fitsPluginID(id) })
+	return &pluginCopy{accepts: a.AcceptsPluginMessages, enabled: enabled}, true
 }
 
 // fitsPluginID は、id が受けるプラグインの id か（空でなく、JS の文字列の長さで pluginIDMax まで）
@@ -71,7 +85,7 @@ func (h *Hub) peerPluginsPost(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// refetchPlugins は、ペアリングしたホスト hostID のプラグインを取り直し、写しを直して窓に知らせる（fetchOnce。答えが読めなければ写しを変えない）
+// refetchPlugins は、ペアリングしたホスト hostID のプラグインを取り直し、写しを直して窓に知らせる（fetchOnce。readPluginsAnswer）
 func (h *Hub) refetchPlugins(e *hostEntrance, hostID string) {
 	ps := e.peers
 	ps.fetchOnce("plugins "+hostID, func() {
@@ -91,18 +105,17 @@ func (h *Hub) refetchPlugins(e *hostEntrance, hostID string) {
 		}
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, pluginsBodyMax))
 		resp.Body.Close()
-		var a pluginsAnswer
-		if resp.StatusCode != http.StatusOK || json.Unmarshal(b, &a) != nil || len(a.EnabledPlugins) > pluginsMax {
+		got, ok := readPluginsAnswer(resp.StatusCode, b)
+		if !ok {
 			return
 		}
-		got := &pluginCopy{accepts: a.AcceptsPluginMessages, enabled: slices.DeleteFunc(slices.Clone(a.EnabledPlugins), func(id string) bool { return !fitsPluginID(id) })}
 		ps.mu.Lock()
 		l := ps.live[hostID]
 		if _, still := ps.known[hostID]; !still || l == nil || l.State != PeerConnected {
 			ps.mu.Unlock()
 			return
 		}
-		ps.copyLocked(hostID).plugins = got
+		ps.copyLocked(hostID).plugins = got // 読めない答えなら nil（分からない）
 		ps.mu.Unlock()
 		h.tellPeers()
 	})
