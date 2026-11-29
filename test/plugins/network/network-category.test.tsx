@@ -315,7 +315,10 @@ test("Windows で直に動くときは、つなぐの下にファイアウォー
   expect(within(panel()).queryByText("192.168.1.10:41234")).toBeNull()
   await act(async () => answer())
   setStatus({ firewall: "ineffective", connect: true })
-  expect(within(panel()).getByText("許可が有効にできません。責任者に問い合わせてください")).toBeTruthy()
+  // 効かない赤い行は、切り替えのすぐ下（公衆 LAN の注意の行の上）
+  const ineffective = within(panel()).getByText("許可が有効にできません。責任者に問い合わせてください")
+  const publicLan = within(panel()).getByText("公衆LANでの許可は推奨しません")
+  expect(ineffective.compareDocumentPosition(publicLan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(deny().checked).toBe(true)
   expect(allow().disabled).toBe(false)
 })
