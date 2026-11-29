@@ -11,6 +11,9 @@ export interface KeptRows {
 
 export const keptRows = (): KeptRows => ({ byKey: new Map(), keyOf: new Map() })
 
+// 常駐から受けた行の覚え（ページとフォルダ）。アクションを行うときもブックを確かめるときも、これ 1 つを使う
+export const KEPT = { pages: keptRows(), folders: keptRows() }
+
 // 行の並び rows を、同じ順の鍵の並び keys で、kept に覚えた物に替えた並び（覚えに無い行は、覚えてからそのまま使う）
 export function withKeptRows(kept: KeptRows, rows: readonly unknown[], keys: readonly string[] | undefined): unknown[] {
   if (!keys || keys.length !== rows.length) return [...rows]

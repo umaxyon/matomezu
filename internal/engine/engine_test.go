@@ -572,7 +572,7 @@ func TestCheckBooksSaysWhetherABookIsUnreadable(t *testing.T) {
 	noType := json.RawMessage(`{"id":"x1","title":"S","lineup":[{"kind":"page","id":"p1","type":"@foo/stamps:board","title":"P","paper":"@matomezu/base:a4","orientation":"landscape"},{"kind":"page","id":"p3","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape","items":[]}]}`)
 	star := json.RawMessage(`{"id":"y1","title":"T","lineup":[{"kind":"page","id":"p2","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"s","item":"@foo/stars:star","x":1,"y":1,"props":{}}]}]}`)
 	broken := json.RawMessage(`{"id":"z1","title":"U","lineup":"no"}`)
-	found, err := e.CheckBooks([]json.RawMessage{noType, star, broken})
+	found, err := e.CheckBooks(nil, []json.RawMessage{noType, star, broken})
 	if err != nil {
 		t.Fatal(err)
 	}

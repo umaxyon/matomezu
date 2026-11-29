@@ -1,10 +1,11 @@
 // ホストのエンジンが、行の鍵で前に受けた行を使い回すこと（engine/kept-rows.ts）と、使い回した行を書き換えずに同じ答えを返すこと
 
 import { expect, test } from "bun:test"
-import { HOME_ID } from "../../web/src/core/folders"
+import { HOME_ID, type PageRow, pageMetaRowOf } from "../../web/src/core/folders"
 import { deepFreeze } from "../../web/src/core/freeze"
 import { perform } from "../../web/src/engine/host-perform"
-import { keptRows, withKeptRows } from "../../web/src/engine/kept-rows"
+import { KEPT, keptRows, withKeptRows } from "../../web/src/engine/kept-rows"
+import { checkBookLines } from "../../web/src/engine/library"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble } from "../../web/src/store/plugin"
 import { drawingPage, testBook } from "../lineup"
@@ -80,3 +81,37 @@ for (const [name, actions] of Object.entries(BULKS))
       before,
     )
   })
+
+test("ブックの確かめも、アクションを行うときと同じ行の覚えを使う（確かめたブックの行は、アクションの側で前に読んだ物に替わる）", () => {
+  const rows = worldRows([testBook("c1", "確", [drawingPage("q1")])])
+  const keys = (list: readonly unknown[]) => list.map(r => `check:${JSON.stringify(r)}`)
+  const given = { ...rows, pageKeys: keys(rows.pages), folderKeys: keys(rows.folders) }
+  expect(JSON.parse(checkBookLines(ASSEMBLED, JSON.stringify(given)))).toEqual([])
+  const copy = structuredClone(rows)
+  const pages = withKeptRows(KEPT.pages, copy.pages, given.pageKeys)
+  const folders = withKeptRows(KEPT.folders, copy.folders, given.folderKeys)
+  expect(pages.every((p, i) => p !== copy.pages[i])).toBe(true)
+  expect(folders.every((f, i) => f !== copy.folders[i])).toBe(true)
+})
+
+test("ページメタだけの行で行っても、前に受けた本物の行の覚えは追い出さない", () => {
+  const real = inputOf(BULKS.フォルダを作る ?? [])
+  expect(perform(ASSEMBLED, real).ok).toBe(true)
+  const at = real.pages.findIndex(p => (p as { id?: unknown }).id === "p1")
+  const key = real.pageKeys[at] as string
+  expect(KEPT.pages.byKey.has(key)).toBe(true)
+  const meta = {
+    ...real,
+    actions: [{ now: NOW, action: "@matomezu/base:settings-set", args: { values: {}, only: "unset" } }],
+    // 名前を見るためだけの行は、鍵の無い metaPages・metaFolders で受ける（ブックの行も。書庫ホームなどは鍵付きの folders のまま）
+    pages: [],
+    pageKeys: [],
+    folders: real.folders.filter(f => (f as { folderRole?: unknown }).folderRole === "home"),
+    folderKeys: real.folderKeys.filter((_, i) => (real.folders[i] as { folderRole?: unknown }).folderRole === "home"),
+    metaPages: real.pages.map(p => pageMetaRowOf(p as PageRow)),
+    metaFolders: real.folders.filter(f => (f as { folderRole?: unknown }).folderRole !== "home"),
+  }
+  expect(perform(ASSEMBLED, meta).ok).toBe(true)
+  expect(KEPT.pages.byKey.has(key)).toBe(true)
+  expect(KEPT.pages.keyOf.get("p1")).toBe(key)
+})
