@@ -194,7 +194,8 @@ func (p aiPlugin) installBundled(executable string) error {
 	if err != nil {
 		return err
 	}
-	if found && !sameFile(source, dir) {
+	// 別の matomezu（PATH にある、同じ版の別の入れ物）が登録した置き場所なら、その置き場所のまま入れる
+	if found && !sameFile(source, dir) && !sameBundledVersion(source, p.manifest, bundled) {
 		return fmt.Errorf("%s has a matomezu marketplace registered from another source. To switch to the bundled plugin, remove that registration first", p.program)
 	}
 	if found && installed == bundled {
@@ -229,6 +230,12 @@ func (p aiPlugin) installBundled(executable string) error {
 		fmt.Println(claudelaunch.RestartDesktopMessage)
 	}
 	return nil
+}
+
+// sameBundledVersion は、置き場所のフォルダ source のプラグインの版が bundled か（manifest はプラグインの名乗りのフォルダ。読めなければ偽）
+func sameBundledVersion(source, manifest, bundled string) bool {
+	v, err := pluginVersion(filepath.Join(source, manifest, "plugin.json"))
+	return err == nil && v == bundled
 }
 
 func pluginVersion(path string) (string, error) {
