@@ -490,3 +490,46 @@ func TestPlanWritesStopsOnARepeatedChange(t *testing.T) {
 		t.Fatalf("two subjects = %v", err)
 	}
 }
+
+// 常駐の道でも、バルクの中の前のアクションが作ったページの id を、あとのアクションの引数で指せる（{"$result": 番号, "path": …}）
+func TestABulkPointsAtAnEarlierResult(t *testing.T) {
+	t.Parallel()
+	hub, _, c := bulkHub(t)
+	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/base:page-add", `{"type":"@matomezu/drawing:drawing"}`, &engine.On{Book: "b1"}, "np"),
+		step("@matomezu/base:page-update", `{"title":"足した"}`, &engine.On{Page: "np"}),
+		step("@matomezu/base:page-remove", `{"page":{"$result":0,"path":"page"}}`, &engine.On{Book: "b1"}),
+	}, Client: c.id, Seq: 1})
+	if err != nil || !done.OK {
+		t.Fatalf("bulk = %+v, %v", done, err)
+	}
+	if strings.Contains(string(hub.Book("b1").Body), `"np"`) {
+		t.Fatalf("b1 = %s; want the page made and removed in the bulk gone", hub.Book("b1").Body)
+	}
+	refused, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/base:page-remove", `{"page":{"$result":0,"path":"page"}}`, &engine.On{Book: "b1"}),
+	}, Client: c.id, Seq: 2})
+	if err != nil || refused.OK || refused.Reason != "refused" || refused.At == nil || *refused.At != 0 {
+		t.Fatalf("pointing at no earlier action = %+v, %v", refused, err)
+	}
+}
+
+// 引数が前の結果を指すアクションには、指す先が行うまで分からないので、全部のブックを渡す（レコードが対象で、読むブックを引数から答えるアクションも）
+func TestAStepPointingAtAResultGetsAllBooks(t *testing.T) {
+	t.Parallel()
+	other := `{"id":"b2","title":"U","lineup":[{"kind":"page","id":"q1","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape"}]}`
+	hub, _, _ := bulkHub(t, other)
+	in := engine.Input{Actions: []engine.BulkAction{
+		step("@matomezu/base:mail-send", `{"from":"x","title":"t"}`, nil),
+		step("@matomezu/base:proposal-send", `{"from":"x","title":"t","book":{"$result":0,"path":"mail"},"changes":[]}`, nil),
+	}}
+	hub.mu.Lock()
+	err := hub.performInputs(&in)
+	hub.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := idsOf(in.Pages); !slices.Contains(ids, "p1") || !slices.Contains(ids, "q1") {
+		t.Fatalf("pages to the engine = %v; want those of every book", ids)
+	}
+}

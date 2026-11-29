@@ -420,7 +420,7 @@ var performSchema = map[string]any{
 			"type":        "array",
 			"minItems":    1,
 			"maxItems":    aiwire.BulkMax,
-			"description": "In place of action, args and on: actions to perform in this order, all done or none (if one is refused, nothing changes). Each sees what the ones before it changed.",
+			"description": "In place of action, args and on: actions to perform in this order, all done or none (if one is refused, nothing changes). Each sees what the ones before it changed. In args (not in on), {\"$result\": n} stands for the result of the action n of this list (counted from 0, before this one), and {\"$result\": n, \"path\": \"page\"} for a value in it (keys joined by dots; a number for a place in a list), such as the id of what that action made; any object with the key $result in args is taken so.",
 			"items": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
