@@ -491,13 +491,13 @@ func TestPlanWritesStopsOnARepeatedChange(t *testing.T) {
 	}
 }
 
-// filling は、手順 a にフィル fills を足した物
+// filling は、手順 a に fill の fills を足した物
 func filling(a engine.BulkAction, fills ...engine.Fill) engine.BulkAction {
 	a.Fill = fills
 	return a
 }
 
-// 常駐の道でも、バルクの中の前のアクションが作ったページの id を、フィルで、あとのアクションの宛先と引数に入れられる
+// 常駐の道でも、バルクの中の前のアクションが作ったページの id を、fill で、あとのアクションの宛先と引数に入れられる
 func TestABulkFillsFromAnEarlierResult(t *testing.T) {
 	t.Parallel()
 	hub, _, c := bulkHub(t)
@@ -514,7 +514,7 @@ func TestABulkFillsFromAnEarlierResult(t *testing.T) {
 	}
 }
 
-// フィルのあるアクションには、入れる id が行うまで分からないので、全部のブックを渡す（レコードが対象で、読むブックを引数から答えるアクションも）
+// fill のあるアクションには、入れる id が行うまで分からないので、全部のブックを渡す（レコードが対象で、読むブックを引数から答えるアクションも）
 func TestAStepWithFillGetsAllBooks(t *testing.T) {
 	t.Parallel()
 	other := `{"id":"b2","title":"U","lineup":[{"kind":"page","id":"q1","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape"}]}`
@@ -534,7 +534,7 @@ func TestAStepWithFillGetsAllBooks(t *testing.T) {
 	}
 }
 
-// AI が並べたアクションのフィルは、AI の道（/api/ai/perform）でも落ちずに行う前に当たる
+// AI が並べたアクションの fill は、AI の道（/api/ai/perform）でも落ちずに行う前に当たる
 func TestAIBulkKeepsItsFill(t *testing.T) {
 	t.Parallel()
 	hub, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))

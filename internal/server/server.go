@@ -785,7 +785,7 @@ func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
 	}{done, done.Results, done.At})
 }
 
-// aiBulkActions は、AI が並べたアクションの、アクション・引数・宛先・フィルだけ（画面の値の id・時点・言語は AI から受けない）
+// aiBulkActions は、AI が並べたアクションの、アクション・引数・宛先・fill だけ（画面の値の id・時点・言語は AI から受けない）
 func aiBulkActions(given []engine.BulkAction) []engine.BulkAction {
 	out := make([]engine.BulkAction, len(given))
 	for i, a := range given {

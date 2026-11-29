@@ -37,7 +37,7 @@ interface WireBulkAction {
   action: string
   args: unknown
   on?: ActionOn
-  fill?: BulkFill[] // 前の結果を入れるフィル（AI が並べたときだけ）
+  fill?: BulkFill[] // 前の結果を入れる fill（AI が並べたときだけ）
   lang?: string // 画面で先に行ったときの言語。無ければ（AI が頼んだときなど）設定の言語の項目で決める
   ids?: string[]
   now?: string // 画面で先に行った時点。無ければ（AI が頼んだときなど）ホストが決めて渡す。それも無ければここで決める

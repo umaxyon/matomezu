@@ -217,7 +217,7 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		if err != nil {
 			return err
 		}
-		// フィルがあれば、入れる id は行うまで分からないので、全部
+		// fill があれば、入れる id は行うまで分からないので、全部
 		if len(step.Fill) > 0 {
 			all = true
 		}
