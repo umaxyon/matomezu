@@ -1,7 +1,7 @@
 // リフレッシュリクエストのアクション（refresh-request）: AI が、ワークルームのレコードの引継ぎ対象チケット handoffTarget のワーカーブック
 // （無ければ、ワークルームが今使うワーカーブック。作業のレコードの物か、ワークルーム自身の物）の最後に引継ぎページを足し、
 // このターンの終わりに会話を空にするよう頼む（リフレッシュリクエストを返す）。
-// 引継ぎ対象チケットに書けたら、ワークルームの引継ぎ対象チケットを外す（今使うワーカーブックに書いたときは、ワークルームのレコードを変えない）。
+// 書けたら、ワークルームの引継ぎ対象チケットを外す（無ければ、ワークルームのレコードを変えない）。
 // 引継ぎページを足すのと頼むのが 1 つのアクションなので、書かずに空にすることは無い。空にできると名乗っていない参加者の頼みは、常駐が断る。
 // 引継ぎ対象チケットがある間は、ターンの終わりに AI のプログラムの部品が止めて書かせる（handoffDueIn の文を常駐が渡す）。
 // 引継ぎ対象チケットに書いて空にしたあとの会話は、利用者に、作業を替えるときに一緒に出した指示をもう一度出してもらう
@@ -21,16 +21,12 @@ import { WORKROOM } from "./workroom"
 const workSubjectsOf = (catalog: CoreCatalog): string[] =>
   [...catalog.subjects.entries()].flatMap(([id, s]) => (s.completesWork ? [id] : []))
 
-// 断ったときに AI に続けて言う、空にならない会話での動き方（AI に見せる英語）
-const GO_ON =
-  "Your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared."
-
 // ワークルームのレコード record から引継ぎ対象チケットを外した物
 const withoutHandoff = <T extends { handoffTarget?: unknown }>({ handoffTarget: _, ...kept }: T) => kept
 
 export const REFRESH_REQUEST = kit.defineAction({
   id: "refresh-request",
-  aiDescription: `Write the handoff page and have your conversation cleared at the end of this turn. The page (the same arguments as worker-page-add, without workroom; a markdown page fits) is added at the end of the worker book of your handoff target (handoffTarget in your workroom's record: the work your workroom had before its current work), or of your worker book (the one read_folder with folder ${MY_WORKDESK} shows: of your current work, or your workroom's own while you have none) when there is no handoff target: write the state so far (what you were asked, what you found, what is left). After the conversation is cleared, the new conversation is told to read that page and your workdesk; when the page went to your handoff target, it is also told to ask the user to give again any instructions given together with the change of work. While your workroom has a handoff target, you are asked for this at the end of each turn. When the page goes to your handoff target, your workroom's handoff target is cleared, so it is written once. Returns what worker-page-add returns. Refused when the record of your handoff target is gone, and when your AI program cannot have its conversation cleared from matomezu; then your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared.`,
+  aiDescription: `Write the handoff page and have your conversation cleared at the end of this turn. The page (the same arguments as worker-page-add, without workroom; a markdown page fits) is added at the end of the worker book of your handoff target (handoffTarget in your workroom's record: the work your workroom had before its current work), or of your worker book (the one read_folder with folder ${MY_WORKDESK} shows: of your current work, or your workroom's own while you have none) when there is no handoff target: write the state so far (what you were asked, what you found, what is left). After the conversation is cleared, the new conversation is told to read that page and your workdesk; when the page went to your handoff target, it is also told to ask the user to give again any instructions given together with the change of work. While your workroom has a handoff target, you are asked for this at the end of each turn. When the page goes to your handoff target, your workroom's handoff target is cleared, so it is written once. Returns what worker-page-add returns. Refused when your AI program cannot have its conversation cleared from matomezu; then your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared.`,
   title: "Write the handoff page and refresh the conversation",
   target: "library",
   permissionScope: "unknown",
@@ -44,11 +40,9 @@ export const REFRESH_REQUEST = kit.defineAction({
     const read = readerIn(ctx)
     const parsed = WORKROOM.record.safeParse(read.record(WORKROOM.id, room))
     const record = parsed.success ? parsed.data : undefined
-    const target = record?.handoffTarget
-    if (target && read.record(target.subject, target.id) === "none")
-      return {
-        declined: `the record of your handoff target is gone, so its worker book cannot have a handoff page. ${GO_ON}`,
-      }
+    // レコードが無い引継ぎ対象チケット（作業のプラグインを止めた間など）は、無いのと同じに扱い、書けたら外す
+    const kept = record?.handoffTarget
+    const target = kept && read.record(kept.subject, kept.id) !== "none" ? kept : undefined
     const own = workerBookOf(ctx.catalog, read, room)
     const workKey = target ?? own.workKey
     const done = withWorkerPage(
@@ -69,7 +63,7 @@ export const REFRESH_REQUEST = kit.defineAction({
       : readIt
     return {
       ...done,
-      ...(target && record ? { others: [{ subject: WORKROOM.id, id: room, record: withoutHandoff(record) }] } : {}),
+      ...(kept && record ? { others: [{ subject: WORKROOM.id, id: room, record: withoutHandoff(record) }] } : {}),
       refreshRequest: { text },
     }
   },
