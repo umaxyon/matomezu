@@ -64,6 +64,8 @@ export interface WindowActions {
   // run には、その時のページの中身を読む pageOf を渡す（コマンドの ctx.pageOf と同じ。呼んだ時の ctx は、届く前の写し）。
   // 開いていない物の中身を読む事（書庫の行から作るスクラップ・ブックの外のページを動かす前の確かめなど）に使う
   withContentsOf(entries: readonly string[], run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void): void
+  // ステージエントリ entries の中身を、開かずに、返した関数を呼ぶまで持つ（描くのに開いていない物の中身を使うビューが、描いている間だけ持つ。スクラップトレイの絵など）
+  holdContents(entries: readonly string[]): () => void
   closeDialog(): void
   // 開いているダイアログの下書きを置く（NO_DIALOG_PREVIEW で消す）。ダイアログを閉じると下書きも消える
   previewDialog(preview: DialogPreview | typeof NO_DIALOG_PREVIEW): void
@@ -262,6 +264,7 @@ export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   perform: () => ({ ok: false, reason: "no-book" }),
   performConfirmed: async () => ({ ok: false, reason: "no-book" }),
   withContentsOf: NOTHING,
+  holdContents: () => NOTHING,
   closeDialog: NOTHING,
   previewDialog: NOTHING,
   submitDialog: NOTHING,
@@ -298,6 +301,7 @@ export const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   perform: true,
   performConfirmed: true,
   withContentsOf: true,
+  holdContents: true,
   closeDialog: true,
   previewDialog: true,
   submitDialog: true,

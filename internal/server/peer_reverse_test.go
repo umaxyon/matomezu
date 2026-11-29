@@ -112,12 +112,12 @@ func TestAReverseConnectionComesBackAndClosesWithTheEntrance(t *testing.T) {
 	})
 	setHostSettings(t, b, `{"@matomezu/network:connect-hosts":false}`)
 	waitHost(t, b, func(s HostStatus) bool { return !s.Open })
-	ps.mu.Lock()
-	in, out := len(ps.reverseIn), len(ps.reverseOut)
-	ps.mu.Unlock()
-	if in != 0 || out != 0 {
-		t.Fatalf("B still keeps %d taken and %d dialing", in, out)
-	}
+	// 様子が閉じたと書いてから張るのをやめる（applyHostEntrance の followReverse）ので、閉じたと見えたあとも少し残る
+	waitFor(t, "B keeps no reverse connections", func() bool {
+		ps.mu.Lock()
+		defer ps.mu.Unlock()
+		return len(ps.reverseIn) == 0 && len(ps.reverseOut) == 0
+	})
 	waitFor(t, "A sees B gone", func() bool {
 		pa := a.HostPeers().Paired
 		return len(pa) == 1 && pa[0].State != PeerConnected
