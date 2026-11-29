@@ -348,6 +348,7 @@ import {
 } from "./window"
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
+export { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET } from "./answer-sheet"
 export {
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,

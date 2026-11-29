@@ -3,7 +3,8 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
-import { ANSWER_SHEET } from "../../../../web/src/plugins/page-types/question/answering"
+import { ANSWER_SHEET } from "../../../../web/src/plugins/base"
+import { QUESTION as QUESTION_TYPE } from "../../../../web/src/plugins/page-types/question/question"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { MatomezuProvider } from "../../../../web/src/ui/store-context"
@@ -13,8 +14,8 @@ import { showFirstBook, worldRows } from "../../../support"
 
 afterEach(cleanup)
 
-const QUESTION = "@matomezu/question:question"
-const SHEET = ANSWER_SHEET
+const QUESTION = QUESTION_TYPE.id
+const SHEET = ANSWER_SHEET.id
 const AT = "2026-11-30T00:00:00.000Z"
 
 const first = testPage(QUESTION, "p1", {
@@ -76,4 +77,20 @@ test("シートが無ければ「まだ問われていません」と出し、�
   setup({})
   expect(screen.getByText("まだ問われていません")).toBeTruthy()
   expect((screen.getByRole("button", { name: /左/ }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test("サブミットしたシートは、答えを読むだけで見せ、選択肢も書く所も変えられない", () => {
+  const sent = {
+    ...answering.s1,
+    state: "submitted",
+    answers: { p1: { chosen: ["o2"], text: "右がよい" } },
+    settledAt: AT,
+  }
+  setup({ s1: sent })
+  expect(screen.getByText("送りました")).toBeTruthy()
+  const right = screen.getByRole("button", { name: /右/ }) as HTMLButtonElement
+  expect(right.getAttribute("aria-pressed")).toBe("true")
+  expect(right.disabled).toBe(true)
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).readOnly).toBe(true)
+  expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
 })

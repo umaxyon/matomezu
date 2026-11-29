@@ -5,8 +5,9 @@
 import { useEffect, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE } from "../../../../plugin-api"
 import { useActions, useCommand, useMessages, useRecords, useShownBook, useShownPage } from "../../../../plugin-api/ui"
+import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET } from "../../../base"
 import { ActionButton, ScrapView } from "../../../base/ui"
-import { ANSWER_SHEET, type AnswerSheet, NO_SHEET, pressed, shownSheet, written } from "../answering"
+import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, questionOf, SCRAP_BOX } from "../question"
 import styles from "./QuestionView.module.css"
@@ -33,15 +34,15 @@ export function QuestionView() {
 }
 
 function Question({ book, binder, page }: { book: string; binder: BinderEntry; page: ItemPage }) {
-  const sheets = useRecords(ANSWER_SHEET, { where: [{ key: "binder", eq: binder.id }] })
-  const sheet = shownSheet(sheets)
+  const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "binder", eq: binder.id }] })
+  const sheet = latestAnswerSheet(sheets)
   const [reviewing, setReviewing] = useState(false)
-  const open = sheet !== NO_SHEET && sheet.state === "answering" ? sheet : NO_SHEET
+  const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
   return (
     <div className={styles.question}>
       <div className={styles.sheet}>
         <SheetState sheet={sheet} />
-        {reviewing && open !== NO_SHEET ? (
+        {reviewing && open !== NO_ANSWER_SHEET ? (
           <Review book={book} binder={binder} sheet={open} back={() => setReviewing(false)} />
         ) : (
           <Asked book={book} binder={binder} page={page} sheet={sheet} review={() => setReviewing(true)} />
@@ -52,11 +53,11 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
 }
 
 // シートの様子の 1 行（答えている間は出さない）
-function SheetState({ sheet }: { sheet: AnswerSheet | typeof NO_SHEET }) {
+function SheetState({ sheet }: { sheet: AnswerSheet | typeof NO_ANSWER_SHEET }) {
   const t = useMessages(kit)
-  if (sheet !== NO_SHEET && sheet.state === "answering") return null
+  if (sheet !== NO_ANSWER_SHEET && sheet.state === "answering") return null
   const text =
-    sheet === NO_SHEET
+    sheet === NO_ANSWER_SHEET
       ? t("Not asked yet")
       : sheet.state === "submitted"
         ? t("Submitted")
@@ -64,7 +65,7 @@ function SheetState({ sheet }: { sheet: AnswerSheet | typeof NO_SHEET }) {
           ? t("Cancelled")
           : t("Withdrawn by the AI")
   return (
-    <p className={styles.state} data-state={sheet === NO_SHEET ? "none" : sheet.state}>
+    <p className={styles.state} data-state={sheet === NO_ANSWER_SHEET ? "none" : sheet.state}>
       {text}
     </p>
   )
@@ -81,14 +82,14 @@ function Asked({
   book: string
   binder: BinderEntry
   page: ItemPage
-  sheet: AnswerSheet | typeof NO_SHEET
+  sheet: AnswerSheet | typeof NO_ANSWER_SHEET
   review: () => void
 }) {
   const t = useMessages(kit)
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
-  const open = sheet !== NO_SHEET && sheet.state === "answering" ? sheet : NO_SHEET
-  const answer = answerIn(sheet === NO_SHEET ? undefined : sheet.answers[page.id])
+  const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
+  const answer = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
   const choices = choicesOf(page)
   const scrap = (page.items ?? []).find(i => i.item === SCRAP_BOX)
   const at = binder.lineup.findIndex(p => p.id === page.id)
@@ -96,7 +97,7 @@ function Asked({
   const [text, setText] = useState(answer.text ?? "")
   useEffect(() => setText(answer.text ?? ""), [answer.text])
   const put = (next: Answer | undefined) => {
-    if (open === NO_SHEET) return
+    if (open === NO_ANSWER_SHEET) return
     actions.perform(ANSWER, { book, page: page.id, answer: next }, { record: open.id })
   }
   const go = (to: number) => {
@@ -122,7 +123,7 @@ function Asked({
                   type="button"
                   className={styles.choice}
                   aria-pressed={chosen}
-                  disabled={open === NO_SHEET}
+                  disabled={open === NO_ANSWER_SHEET}
                   onClick={() => put(pressed(answer, o.id, choices.pick))}
                 >
                   <span className={styles.mark} data-pick={choices.pick} aria-hidden="true" />
@@ -147,13 +148,13 @@ function Asked({
         aria-label={t("Other answer or note")}
         placeholder={t("Other answer or note")}
         value={text}
-        readOnly={open === NO_SHEET}
+        readOnly={open === NO_ANSWER_SHEET}
         onChange={e => setText(e.target.value)}
         onBlur={() => {
           if (text !== (answer.text ?? "")) put(written(answer, text))
         }}
       />
-      {open !== NO_SHEET && (
+      {open !== NO_ANSWER_SHEET && (
         <footer className={styles.buttons}>
           <ActionButton
             danger

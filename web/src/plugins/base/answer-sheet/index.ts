@@ -59,6 +59,16 @@ export const ANSWER_SHEET = kit.defineSubject({
   },
 })
 
+// 一番あとに開いたシートが無いとき（クエスチョンがまだ問われていない）
+export const NO_ANSWER_SHEET = "no-answer-sheet"
+
+// クエスチョンのシート sheets のうち、一番あとに開いた物（決着したシートも残すので、問い直すたびに増える。画面はこれを見せる）
+export function latestAnswerSheet(sheets: readonly AnswerSheet[]): AnswerSheet | typeof NO_ANSWER_SHEET {
+  let latest: AnswerSheet | typeof NO_ANSWER_SHEET = NO_ANSWER_SHEET
+  for (const sheet of sheets) if (latest === NO_ANSWER_SHEET || sheet.openedAt >= latest.openedAt) latest = sheet
+  return latest
+}
+
 // ページのタイプが答えの形を書いていれば、その形
 const answerOf = (catalog: CoreCatalog, page: ItemPage) => catalog.pageTypes.get(page.type)?.answer
 

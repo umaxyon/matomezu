@@ -170,21 +170,20 @@ test("答えは選んだ選択肢の id と書いた文。消えた選択肢・�
   )
 })
 
-test("利用者はクエスチョンのページを作れず、AI は page-update で質問文と選択肢を直せる（選択肢には新しい id が振られる）", () => {
+test("クエスチョンのページは page-add では AI も作れず（作るのは question-ask）、AI は page-update で質問文と選択肢を直せる（選択肢には新しい id が振られる）", () => {
   const { act, ai, book } = world()
   const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as {
     book: string
     binder: string
     pages: [string]
   }
-  expect(
-    act(
-      USER,
-      "@matomezu/base:page-add",
-      { type: QUESTION, fields: { question: "?" }, into: { binder: asked.binder } },
-      { book: asked.book },
-    ),
-  ).toMatchObject({ ok: false, reason: "denied" })
+  const added = act(
+    ai,
+    "@matomezu/base:page-add",
+    { type: QUESTION, fields: { question: "?" }, into: { binder: asked.binder } },
+    { book: asked.book },
+  )
+  expect(added.ok).toBe(false)
   const choices = { pick: "many", options: [{ label: "甲" }, { label: "乙" }] }
   expect(
     act(ai, "@matomezu/base:page-update", { fields: { question: "どれ？", choices } }, { page: asked.pages[0] }).ok,
