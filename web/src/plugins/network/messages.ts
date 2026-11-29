@@ -163,6 +163,15 @@ export const NETWORK_MESSAGES = defineMessages({
   "Decline a pairing request": { en: "Decline a pairing request", ja: "ペアリングの頼みを断る" },
   "Put a paired host": { en: "Put a paired host", ja: "ペアリングしたホストを載せる" },
   "Unpair a host": { en: "Unpair a host", ja: "ペアリングを解く" },
+  "Write that a host is connected": { en: "Write that a host is connected", ja: "ホストがつながったと記す" },
+  "Clean up hosts that are not connected": {
+    en: "Clean up hosts that are not connected",
+    ja: "つながらないホストを片付ける",
+  },
+  "Every paired host is connected": {
+    en: "Every paired host is connected",
+    ja: "ペアリングしたホストはみなつながっています",
+  },
   "Workrooms of {name}": { en: "Workrooms of {name}", ja: "{name} のワークルーム" },
   "Not connected now": { en: "Not connected", ja: "つながっていません" },
   "No AI is in a workroom": { en: "No AI is in a workroom", ja: "AI のいるワークルームはありません" },

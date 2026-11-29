@@ -1,4 +1,4 @@
-// ペアリングのアクション: 頼みを載せる・受け入れる（頼みを消し、ペアリングしたホストを同じ書き込みで載せる）・断る・ペアリングしたホストを載せる・解く。
+// ペアリングのアクション: 頼みを載せる・受け入れる（頼みを消し、ペアリングしたホストを同じ書き込みで載せる）・断る・ペアリングしたホストを載せる・解く・つながったと記す。
 // どれも利用者だけが行え、同じホスト id の物は 2 つ載らない。常駐が行う役は、役ごとに 1 つのアクションが名乗る
 import { expect, test } from "bun:test"
 import { z } from "zod"
@@ -19,13 +19,14 @@ const B = "b".repeat(64)
 function host() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
   let n = 0
+  let now = "2026-11-23T00:00:00.000Z"
   const act = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
     const done = performIn(w, N(action), args, on, {
       catalog: CORE_CATALOG,
       controlCenter: BUILTIN_CONTROL_CENTER as never,
       lang: "ja",
       newId: () => `n${++n}`,
-      now: "2026-11-23T00:00:00.000Z",
+      now,
       today: "2026-11-23",
       actor,
     }) as PerformedIn
@@ -39,7 +40,10 @@ function host() {
   }
   const all = (kind: typeof PAIRED_HOST.id | typeof PAIRING_REQUEST.id) =>
     Object.values(w.records[kind] ?? {}) as Record<string, string | number>[]
-  return { act, all }
+  const later = (at: string) => {
+    now = at
+  }
+  return { act, all, later }
 }
 
 const request = { hostId: B, name: "win-lan", userName: "taro", addr: "192.168.11.20:7240", code: "482913" }
@@ -60,6 +64,7 @@ test("受け入れると、頼みが消えて、頼みの名前のままペア�
       userNameAtPairing: "taro",
       addr: "",
       pairedAt: "2026-11-23T00:00:00.000Z",
+      lastConnectedAt: "2026-11-23T00:00:00.000Z",
       requests: "ask-user",
       listed: "listed",
       rallyLimit: 15,
@@ -143,12 +148,25 @@ test("rallyLimit は既定で 15 で、利用者だけが 1 から 50 までに�
   expect(h.all(PAIRED_HOST.id)[0]?.rallyLimit).toBe(1)
 })
 
-test("常駐が行う役は、4 つとも network のアクションが名乗る", () => {
+test("つながったと記すと、最後につながった時刻だけが今になる。AI は行えない", () => {
+  const h = host()
+  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const id = put.result?.pairedHost as string
+  h.later("2026-11-29T09:00:00.000Z")
+  expect(h.act(AI, "paired-host-connected-mark", {}, { record: id }).ok).toBe(false)
+  expect(h.act(USER, "paired-host-connected-mark", {}, { record: id }).ok).toBe(true)
+  expect(h.all(PAIRED_HOST.id)).toMatchObject([
+    { pairedAt: "2026-11-23T00:00:00.000Z", lastConnectedAt: "2026-11-29T09:00:00.000Z" },
+  ])
+})
+
+test("常駐が行う役は、5 つとも network のアクションが名乗る", () => {
   expect(hostActions(CORE_CATALOG)).toEqual({
     "add-pairing-request": N("pairing-request-add"),
     "remove-pairing-request": N("pairing-decline"),
     "add-paired-host": N("paired-host-add"),
     "remove-paired-host": N("paired-host-remove"),
+    "mark-paired-host-connected": N("paired-host-connected-mark"),
   })
 })
 

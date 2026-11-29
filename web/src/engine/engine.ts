@@ -265,7 +265,7 @@ let lastAdded: readonly Plugin[] = []
 ;(globalThis as { matomezuEndActions?: () => string }).matomezuEndActions = () =>
   JSON.stringify(endActions(assembled.catalog.core))
 
-// ほかのホストに応じて常駐が利用者として行うアクション（runsBetweenHosts）の、役ごとの id（常駐が、ホストどうしの入口で使う）
+// ペアリングと、ペアリングしたホストとのつながりについて常駐が利用者として行うアクション（runsBetweenHosts）の、役ごとの id（常駐が、ホストどうしの入口で使う）
 ;(globalThis as { matomezuHostActions?: () => string }).matomezuHostActions = () =>
   JSON.stringify(hostActions(assembled.catalog.core))
 

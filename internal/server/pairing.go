@@ -42,9 +42,10 @@ type pairedHostRecord struct {
 	NameAtPairing     string `json:"nameAtPairing"`
 	UserNameAtPairing string `json:"userNameAtPairing"`
 	Addr              string `json:"addr"`
-	Requests          string `json:"requests"`   // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
-	Listed            string `json:"listed"`     // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
-	RallyLimit        int    `json:"rallyLimit"` // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
+	LastConnectedAt   string `json:"lastConnectedAt"` // 最後に確かめてつながっていた時刻（noteConnected が書き直す）
+	Requests          string `json:"requests"`        // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
+	Listed            string `json:"listed"`          // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
+	RallyLimit        int    `json:"rallyLimit"`      // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
 	// ReceiverPayloads は、そのホストから届いたレシーバー宛ての 1 通を受けるか（receiverPayloadsAccepted なら受ける。ほかは受けない）
 	ReceiverPayloads string `json:"receiverPayloads"`
 }
@@ -100,7 +101,6 @@ type PeerLive struct {
 	Label       string    `json:"label"`     // ホストエイリアス（labelsLocked。届く行・send_message の host・画面の詳しい所に同じ物を使う）
 	UserLabel   string    `json:"userLabel"` // 参加者リストの行に出す名前（userLabelsLocked。画面だけ）
 	State       PeerState `json:"state"`
-	LastSeen    string    `json:"lastSeen,omitempty"`    // 最後につながった時刻
 	Addr        string    `json:"addr,omitempty"`        // 待ち受けアドレス（番地:ポート）
 	ReverseOnly bool      `json:"reverseOnly,omitempty"` // 相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）
 	Name        string    `json:"name,omitempty"`        // 相手の今のホスト名
@@ -244,10 +244,11 @@ func (h *Hub) performHostRole(pick func(engine.HostActions) string, args any, on
 	return h.Perform(performOne(action, b, target))
 }
 
-func addPairingRequest(a engine.HostActions) string    { return a.AddPairingRequest }
-func removePairingRequest(a engine.HostActions) string { return a.RemovePairingRequest }
-func addPairedHost(a engine.HostActions) string        { return a.AddPairedHost }
-func removePairedHost(a engine.HostActions) string     { return a.RemovePairedHost }
+func addPairingRequest(a engine.HostActions) string       { return a.AddPairingRequest }
+func removePairingRequest(a engine.HostActions) string    { return a.RemovePairingRequest }
+func addPairedHost(a engine.HostActions) string           { return a.AddPairedHost }
+func removePairedHost(a engine.HostActions) string        { return a.RemovePairedHost }
+func markPairedHostConnected(a engine.HostActions) string { return a.MarkPairedHostConnected }
 
 // dropPairedHost は、ホスト hostID のペアリングしたホストを、常駐として消す（相手には知らせない）
 func (h *Hub) dropPairedHost(ps *peerState, hostID, why string) {
@@ -645,7 +646,7 @@ func (h *Hub) sawPeer(ps *peerState, id, addr, name, userName string) {
 		l = newPeerLive(id)
 		ps.live[id] = l
 	}
-	l.State, l.LastSeen = PeerConnected, stamp()
+	l.State = PeerConnected
 	if addr != "" {
 		l.Addr = addr
 	}
@@ -654,8 +655,33 @@ func (h *Hub) sawPeer(ps *peerState, id, addr, name, userName string) {
 	}
 	ps.mu.Unlock()
 	h.tellPeers()
+	h.noteConnected(id)
 	if e := h.entrance.Load(); e != nil && e.peers == ps {
 		go h.refetchRooms(e, id)
+	}
+}
+
+// 最後につながった時刻を書き直すのは、前の値からこれだけ過ぎたときだけ（確かめのたびにレコードを書かない）
+const connectedStampEvery = time.Hour
+
+// connectedStampDue は、最後につながった時刻 last を now に書き直す時か（connectedStampEvery より古いか、読めない値）
+func connectedStampDue(last string, now time.Time) bool {
+	at, err := time.Parse(time.RFC3339Nano, last)
+	return err != nil || now.Sub(at) >= connectedStampEvery
+}
+
+// noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: レコードの最後につながった時刻が connectedStampEvery より古ければ、今に書き直す（ps.mu を持たずに呼ぶ）
+func (h *Hub) noteConnected(id string) {
+	for _, r := range h.pairedHostRecords() {
+		if r.HostID != id {
+			continue
+		}
+		if !connectedStampDue(r.LastConnectedAt, time.Now()) {
+			return
+		}
+		if done, err := h.performHostRole(markPairedHostConnected, map[string]any{}, r.ID); err != nil || !done.OK {
+			fmt.Fprintln(os.Stderr, "hosts: could not write that the paired host is connected:", err, done.Detail)
+		}
 	}
 }
 
@@ -805,7 +831,7 @@ func (h *Hub) askPairing(ctx context.Context, e *hostEntrance, mine *HostPairing
 		return
 	}
 	e.peers.mu.Lock()
-	e.peers.live[other] = &PeerLive{HostID: other, State: PeerConnected, LastSeen: stamp(), Addr: addr, Name: hello.Name, UserName: hello.UserName}
+	e.peers.live[other] = &PeerLive{HostID: other, State: PeerConnected, Addr: addr, Name: hello.Name, UserName: hello.UserName}
 	e.peers.mu.Unlock()
 	fail("accepted", "")
 }
