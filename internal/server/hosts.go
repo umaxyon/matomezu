@@ -32,7 +32,8 @@ type HostConfig struct {
 	WSL        bool            // WSL で動いているか（画面が案内を出す）
 	Discover   bool            // 入口を開いているあいだ mDNS で知らせ、見つける（テストは同じ網に出さないよう切る）
 	Loopback   bool            // 127.0.0.1 だけで待つ（テストは同じ網に出さないよう付ける）
-	// WSLProxy は、入口を開いたときに WSLプロキシを立てる物（NAT の WSL のときだけ。ほかは nil）。立てたら、mDNS は WSLプロキシごしにする
+	// WSLProxy は、ほかのホストとつなぐあいだ WSLプロキシを立てる物（NAT の WSL のときだけ。ほかは nil）。
+	// 立ったら、規則の読み書き・Windows の LAN で待つこと・mDNS は WSLプロキシごしにし、許可している間だけ開く
 	WSLProxy peer.WSLProxyLaunch
 	// Firewall は、Windows のファイアウォールの規則を読み書きする物（Windows で直に動くときだけ。ほかは nil）。あれば、許可している間だけ開く
 	Firewall firewall.Rules
@@ -58,10 +59,10 @@ type HostStatus struct {
 	Addrs      []string   `json:"addrs,omitempty"` // 待ち受けアドレスの番地（開いているときだけ）
 	WSL        bool       `json:"wsl,omitempty"`
 	Failed     HostFailed `json:"failed,omitempty"` // 開けなかった理由（開こうとして開けなかったときだけ）
-	// WSLProxy は WSLプロキシの様子、WSLProxyAddrs は WSLプロキシの待ち受けアドレスの番地（立てる WSL で、入口が開いているときだけ）
+	// WSLProxy は WSLプロキシの様子（立てる WSL で、つなぐが入のあいだ）、WSLProxyAddrs は WSLプロキシの待ち受けアドレスの番地（running のときだけ）
 	WSLProxy      peer.WSLProxyState `json:"wslProxy,omitempty"`
 	WSLProxyAddrs []string           `json:"wslProxyAddrs,omitempty"`
-	// Firewall は、ファイアウォールの規則の様子（Firewall を渡され、つなぐが入のときだけ）
+	// Firewall は、ファイアウォールの規則の様子（規則を読み書きでき、つなぐが入のときだけ）
 	Firewall firewall.State `json:"firewall,omitempty"`
 	// Connect は、入口がどちらの「ほかのホストとつなぐ」に合わせ終えたか（画面は、設定と違う間、待つ印を出す。Windows では規則を読み終えるまで）
 	Connect bool `json:"connect,omitempty"`
@@ -79,14 +80,16 @@ type hostEntrance struct {
 	closed      bool           // CloseHostEntrance のあとは開かない
 	peers       *peerState     // ペアリングとペアリングしたホストの様子（pairing.go）
 	user        string         // mDNS で知らせている利用者名
-	wslRestarts int            // WSLプロキシが終わって続けて立て直した回数（入口を開いたとき・［立て直す］・しばらく動いたあとで数え直す）
-	wslRunning  time.Time      // WSLプロキシが最後に待ち始めた時刻
+	wslRestarts int            // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
+	wslRunning  time.Time      // WSLプロキシと最後に版を確かめ合った時刻
+	wslNoProxy  bool           // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
+	wslServed   *http.Server   // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
 	fwMu        sync.Mutex     // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
 	fwFailed    bool           // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
 	fwState     firewall.State // 最後に読んで決めた規則の様子（"" はまだ読んでいない）。開け閉めはこれを使い、読み直すのは要るときだけ
 	fwReread    bool           // 次の開け閉めで規則を読み直す（画面がネットワークを開いたとき）
 	fwGen       uint64         // 規則を変えるたびに進める。変える前に始めた読みが、変えたあとの様子を上書きしないため
-	lan         atomic.Bool    // ほかのホストへ頼みに行ってよいか（つなぐが入で、Firewall があれば許可している間。開け閉めが決める）
+	lan         atomic.Bool    // ほかのホストへ頼みに行ってよいか（つなぐが入で、規則を見るときは許可している間。開け閉めが決める）
 	proto       atomic.Int64   // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
 }
 
@@ -181,7 +184,15 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		fmt.Fprintln(os.Stderr, "hosts: could not read the settings:", err)
 		return
 	}
-	if s.Connect && e.config.Firewall != nil {
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return
+	}
+	was := e.status
+	h.followWSLProxy(e, s.Connect)
+	e.mu.Unlock()
+	if s.Connect {
 		e.refreshFirewall()
 	}
 	e.mu.Lock()
@@ -189,16 +200,19 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		e.mu.Unlock()
 		return
 	}
-	was := e.status
-	fw := firewall.State("")
-	if s.Connect && e.config.Firewall != nil {
-		fw = e.fwState
-	} else {
+	if !s.Connect {
 		e.fwState = "" // つなぐを入れ直したら読み直す
 	}
+	fw := firewall.State("")
+	if s.Connect && e.rules() != nil {
+		fw = e.fwState
+	}
 	e.status.Firewall = fw
-	e.status.Connect = s.Connect
-	allowed := e.config.Firewall == nil || fw == firewall.Allowed
+	gated := e.gated()
+	allowed := !gated || e.fwState == firewall.Allowed
+	// 規則を読み終えるまで（WSLプロキシが版を確かめ合うまでも）、画面は待つ印を出す
+	waiting := gated && fw == "" && (e.config.Firewall != nil || e.status.WSLProxy == peer.WSLProxyStarting || e.status.WSLProxy.Ready())
+	e.status.Connect = s.Connect && !waiting
 	e.lan.Store(s.Connect && allowed)
 	name := s.Name
 	if name == "" {
@@ -211,44 +225,76 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 	case s.Connect && allowed && e.srv == nil:
 		e.open(h)
 	case (!s.Connect || !allowed) && e.srv != nil:
-		e.srv.Close()
-		e.srv, e.handler = nil, nil
-		h.stopBeacon(e)
+		e.closeSrv(h)
 		go h.EndPairing()
 		e.status.Open, e.status.Port, e.status.Addrs, e.status.Failed = false, 0, nil, ""
+	case s.Connect && allowed && e.config.Port != 0 && e.status.Port != e.config.Port: // 規則を付け替えたポートで開き直す
+		e.closeSrv(h)
+		e.open(h)
 	case s.Connect && allowed && renamed:
 		h.updateBeacon(e)
 	case !s.Connect || !allowed:
 		e.status.Port, e.status.Failed = 0, ""
 	}
+	h.listenWSLProxy(e)
 	now := e.status
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
 	if was.Open != now.Open {
 		h.followReverse(e)
 	}
+	if was.WSLProxy == peer.WSLProxyRunning && now.WSLProxy != peer.WSLProxyRunning {
+		h.tellPeers() // WSLプロキシの見つけたホストは消えている
+	}
+}
+
+// gated は、規則で許可している間だけ LAN でやり取りするか（e.mu を持って呼ぶ）。
+// NAT の WSL では、WSLプロキシが立たないと分かった間は掛けない（規則を読めず、許可を押せないため）。立つかまだ分からない間と、立て直しの間は掛ける
+func (e *hostEntrance) gated() bool {
+	return e.config.Firewall != nil || (e.config.WSLProxy != nil && !e.wslNoProxy)
+}
+
+// rules は、今読み書きできる規則（e.mu を持って呼ぶ。無ければ nil）。NAT の WSL では、WSLプロキシが版を確かめ合って動いている間だけ
+func (e *hostEntrance) rules() firewall.Rules {
+	if e.config.Firewall != nil {
+		return e.config.Firewall
+	}
+	if link := e.wslLink(); link != nil && link.State().Ready() {
+		return wslRules{link}
+	}
+	return nil
+}
+
+// closeSrv は、入口を閉じ、mDNS も止める（e.mu を持って呼ぶ）。WSLプロキシは止めない（待つのをやめるよう頼むのは listenWSLProxy）
+func (e *hostEntrance) closeSrv(h *Hub) {
+	e.srv.Close()
+	e.srv, e.handler = nil, nil
+	if e.config.WSLProxy == nil {
+		h.stopBeacon(e)
+	}
 }
 
 // RepickHostPort は、覚えたポートがほかに使われているとき（このホストでも、WSLプロキシの待つ Windows でも）、空いている番号を取り直して開き、
-// その番号を覚える（利用者が［別のポートにする］を確かめたとき）。WSLプロキシも、取り直した番号で立て直す
+// その番号を覚える（利用者が［別のポートにする］を確かめたとき）。WSLプロキシにも、取り直した番号で待ち直すよう頼む
 func (h *Hub) RepickHostPort() error {
 	e := h.entrance.Load()
 	if e == nil {
 		return errors.New("there is no entrance for other hosts")
 	}
-	if e.config.Firewall != nil {
+	e.mu.Lock()
+	rules := e.rules()
+	e.mu.Unlock()
+	if rules != nil {
 		return h.repickWithFirewall(e)
 	}
 	e.mu.Lock()
-	if e.closed || (e.status.Failed != HostPortInUse && e.status.WSLProxy != peer.WSLProxyPortInUse) {
+	if e.closed || e.status.Failed != HostPortInUse {
 		e.mu.Unlock()
 		return errors.New("the kept port is not taken")
 	}
 	was := e.status
 	if e.srv != nil {
-		e.srv.Close()
-		e.srv, e.handler = nil, nil
-		h.stopBeacon(e)
+		e.closeSrv(h)
 	}
 	e.config.Port = 0
 	e.open(h)
@@ -256,16 +302,18 @@ func (h *Hub) RepickHostPort() error {
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
 	h.followReverse(e)
+	h.kickHostEntrance()
 	return nil
 }
 
-// repickWithFirewall は、Windows のファイアウォールの規則を空いている番号へ付け替え（UAC 1 回）、そろったらその番号を覚えて開く。
+// repickWithFirewall は、Windows のファイアウォールの規則を空いている番号へ付け替え（UAC 1 回）、そろったらその番号を覚えて開く（開いていれば開き直す）。
 // そろわなければポートは変えず、許可が効かない様子にする
 func (h *Hub) repickWithFirewall(e *hostEntrance) error {
 	e.fwMu.Lock()
 	defer e.fwMu.Unlock()
 	e.mu.Lock()
-	if e.closed || e.status.Failed != HostPortInUse {
+	rules := e.rules()
+	if e.closed || rules == nil || (e.status.Failed != HostPortInUse && e.status.WSLProxy != peer.WSLProxyPortInUse) {
 		e.mu.Unlock()
 		return errors.New("the kept port is not taken")
 	}
@@ -275,8 +323,11 @@ func (h *Hub) repickWithFirewall(e *hostEntrance) error {
 	if err != nil {
 		return err
 	}
-	moved := e.config.Firewall.Move(from, to)
-	r, read := e.config.Firewall.Read()
+	moved := rules.Move(from, to)
+	r, read := rules.Read()
+	if h.lostWSLProxy(e, moved, read) {
+		return nil
+	}
 	ok := moved == nil && read == nil && firewall.Decide(r, to, false) == firewall.Allowed
 	e.mu.Lock()
 	if ok {
@@ -292,25 +343,34 @@ func (h *Hub) repickWithFirewall(e *hostEntrance) error {
 // 許可して規則がそろわなければ、許可が効かない様子にする。取り消せなければ、読んだ規則のまま（許可のまま）
 func (h *Hub) SetFirewall(allow bool) error {
 	e := h.entrance.Load()
-	if e == nil || e.config.Firewall == nil {
+	if e == nil {
 		return errors.New("there is no firewall to set")
 	}
 	e.fwMu.Lock()
 	defer e.fwMu.Unlock()
+	e.mu.Lock()
+	rules := e.rules()
+	e.mu.Unlock()
+	if rules == nil {
+		return errors.New("there is no firewall to set")
+	}
 	port, err := e.rulePort()
 	if err != nil {
 		return err
 	}
 	var done error
 	if allow {
-		done = e.config.Firewall.Allow(port)
+		done = rules.Allow(port)
 	} else {
-		done = e.config.Firewall.Deny(port)
+		done = rules.Deny(port)
+	}
+	r, read := rules.Read()
+	if h.lostWSLProxy(e, done, read) {
+		return nil
 	}
 	if done != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not change the firewall rules:", done)
 	}
-	r, read := e.config.Firewall.Read()
 	failed := allow && (done != nil || read != nil || firewall.Decide(r, port, false) != firewall.Allowed)
 	e.mu.Lock()
 	e.changedFirewall(failed, r, read)
@@ -332,10 +392,25 @@ func (e *hostEntrance) changedFirewall(failed bool, r firewall.Reading, read err
 	e.fwState = firewall.Decide(r, e.config.Port, failed)
 }
 
+// lostWSLProxy は、頼みの途中で WSLプロキシが終わって運べなかったか（errs のどれか）。運べなかったら、規則の様子を変えずに、
+// 立ち直ったら読み直すよう覚える（Windows では、昇格した PowerShell が走り切って規則ができていることがある。許可が効かない様子にしない）
+func (h *Hub) lostWSLProxy(e *hostEntrance, errs ...error) bool {
+	for _, err := range errs {
+		if errors.Is(err, peer.ErrWSLProxyClosed) {
+			e.mu.Lock()
+			e.fwReread = true
+			e.mu.Unlock()
+			h.kickHostEntrance()
+			return true
+		}
+	}
+	return false
+}
+
 // rereadFirewall は、次の開け閉めで規則を読み直すよう知らせる（待たない）
 func (h *Hub) rereadFirewall() {
 	e := h.entrance.Load()
-	if e == nil || e.config.Firewall == nil {
+	if e == nil || (e.config.Firewall == nil && e.config.WSLProxy == nil) {
 		return
 	}
 	e.mu.Lock()
@@ -344,17 +419,23 @@ func (h *Hub) rereadFirewall() {
 	h.kickHostEntrance()
 }
 
-// refreshFirewall は、まだ読んでいないか読み直しを頼まれていれば、規則を読んで様子を覚える（e.mu を持たずに呼ぶ。読むのに 1〜2 秒かかる）。
-// 読むあいだに規則を変えたら（fwGen が進んだら）、読んだ物は捨てる
+// refreshFirewall は、規則を読み書きでき、まだ読んでいないか読み直しを頼まれていれば、規則を読んで様子を覚える（e.mu を持たずに呼ぶ。読むのに 1〜2 秒かかる）。
+// 読むあいだに規則を変えたら（fwGen が進んだら）、読んだ物は捨てる。WSLプロキシが終わって読めなければ、前の様子のまま（立ち直ったら読み直す）
 func (e *hostEntrance) refreshFirewall() {
 	e.mu.Lock()
-	need, gen := e.fwState == "" || e.fwReread, e.fwGen
-	e.fwReread = false
+	rules := e.rules()
+	need, gen := rules != nil && (e.fwState == "" || e.fwReread), e.fwGen
+	if need {
+		e.fwReread = false
+	}
 	e.mu.Unlock()
 	if !need {
 		return
 	}
-	st := e.readFirewall()
+	st, ok := e.readFirewall(rules)
+	if !ok {
+		return
+	}
 	e.mu.Lock()
 	if e.fwGen == gen {
 		e.fwState = st
@@ -362,22 +443,29 @@ func (e *hostEntrance) refreshFirewall() {
 	e.mu.Unlock()
 }
 
-// readFirewall は、規則を読んで、入口のポートについての様子を決める（e.mu を持たずに呼ぶ）。読めなければ効かない様子
-func (e *hostEntrance) readFirewall() firewall.State {
+// readFirewall は、規則を読んで、入口のポートについての様子を決める（e.mu を持たずに呼ぶ）。読めなければ効かない様子。
+// WSLプロキシが終わって読めなかったら、偽を返す
+func (e *hostEntrance) readFirewall(rules firewall.Rules) (firewall.State, bool) {
 	port, err := e.rulePort()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not pick a port:", err)
-		return firewall.Ineffective
+		return firewall.Ineffective, true
 	}
-	r, err := e.config.Firewall.Read()
+	r, err := rules.Read()
+	if errors.Is(err, peer.ErrWSLProxyClosed) {
+		e.mu.Lock()
+		e.fwReread = true
+		e.mu.Unlock()
+		return "", false
+	}
 	e.mu.Lock()
 	failed := e.fwFailed
 	e.mu.Unlock()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not read the firewall rules:", err)
-		return firewall.Ineffective
+		return firewall.Ineffective, true
 	}
-	return firewall.Decide(r, port, failed)
+	return firewall.Decide(r, port, failed), true
 }
 
 // rulePort は、規則を付ける入口のポート。まだ覚えていなければ、空いている番号を取って覚える（LAN で待つ前に規則を作るため。e.mu を持たずに呼ぶ）
@@ -467,8 +555,7 @@ func (e *hostEntrance) open(h *Hub) {
 		h.stoppedHostEntrance(e, srv)
 	}()
 	e.status.Open, e.status.Port, e.status.Addrs, e.status.Failed = true, port, peer.ReachableAddrs(), ""
-	e.wslRestarts, e.wslRunning = 0, time.Time{}
-	h.startBeacon(e, port, srv)
+	h.startBeacon(e)
 }
 
 // stoppedHostEntrance は、入口の srv が自分で止まったとき（閉じたのでなく）、開いていない様子にして窓に知らせる。つなぐを入れ直せば開き直す
@@ -479,13 +566,16 @@ func (h *Hub) stoppedHostEntrance(e *hostEntrance, srv *http.Server) {
 		return
 	}
 	was := e.status
-	e.srv, e.handler = nil, nil
-	h.stopBeacon(e)
+	e.closeSrv(h)
 	e.status.Open, e.status.Addrs, e.status.Failed = false, nil, HostListen
+	h.listenWSLProxy(e) // 開き直さずに、WSLプロキシに待つのをやめるよう頼む（開け閉めのループを kick すると開き直す）
 	now := e.status
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
 	h.followReverse(e)
+	if was.WSLProxy == peer.WSLProxyRunning && now.WSLProxy != peer.WSLProxyRunning {
+		h.tellPeers()
+	}
 }
 
 func sameHostStatus(a, b HostStatus) bool {

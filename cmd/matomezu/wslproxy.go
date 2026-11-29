@@ -1,25 +1,46 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"sync"
 
+	"github.com/umaxyon/matomezu/internal/firewall"
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
 type wslProxyCmd struct{}
 
 func (wslProxyCmd) Run() error {
-	return peer.RunWSLProxy(os.Stdin, os.Stdout)
+	var fw peer.WSLProxyFirewall
+	if rules := firewall.ForThisOS(); rules != nil {
+		fw = proxyFirewall{rules}
+	}
+	return peer.RunWSLProxy(os.Stdin, os.Stdout, fw)
 }
+
+// proxyFirewall は、WSLプロキシが WSL に代わって読み書きする規則（読んだ中身は JSON にして WSL へ運ぶ）
+type proxyFirewall struct{ rules firewall.Rules }
+
+func (f proxyFirewall) Read() (json.RawMessage, error) {
+	r, err := f.rules.Read()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(r)
+}
+
+func (f proxyFirewall) Allow(port int) error    { return f.rules.Allow(port) }
+func (f proxyFirewall) Deny(port int) error     { return f.rules.Deny(port) }
+func (f proxyFirewall) Move(from, to int) error { return f.rules.Move(from, to) }
 
 // wslProxyDir は、cmd.exe を起こすフォルダ（WSL のフォルダのままだと、cmd.exe が UNC のパスを断って Windows のフォルダへ替えた旨を出す）
 const wslProxyDir = "/mnt/c"
 
-// launchWSLProxy は、Windows の matomezu を WSLプロキシとして立てる（NAT の WSL の常駐が、ホストどうしの入口を開いたとき）。
+// launchWSLProxy は、Windows の matomezu を WSLプロキシとして立てる（NAT の WSL の常駐が、ほかのホストとつなぐとき）。
 // 標準入力を閉じると終わる（WSL の側が閉じると、cmd.exe と npm などの .cmd の入口を通しても、Windows の matomezu の標準入力まで閉じが届く）。
 // Windows に matomezu が無い・古いときは、何か言って終わる（標準出力は最初の行の無いまま閉じる）
 func launchWSLProxy() (peer.WSLProxyProcess, error) {

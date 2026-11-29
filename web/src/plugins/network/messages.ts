@@ -120,10 +120,6 @@ export const NETWORK_MESSAGES = defineMessages({
     en: "Make the versions of matomezu on Windows and WSL the same, and the WSL proxy runs and opens matomezu to your LAN",
     ja: "Windows側とWSL側のmatomezuのバージョンを合わせると中継プロキシが稼働し、LAN内にmatomezuが公開されます",
   },
-  "Starting the WSL proxy on Windows": {
-    en: "Starting the WSL proxy on Windows",
-    ja: "Windows側で中継プロキシを立てています",
-  },
   "The WSL proxy on Windows stopped": {
     en: "The WSL proxy on Windows stopped",
     ja: "Windows側の中継プロキシが止まりました",
