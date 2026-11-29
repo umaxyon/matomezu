@@ -307,7 +307,7 @@ func TestConnectedRewritesAStaleLastConnected(t *testing.T) {
 	a, _, _, bs := pair(t)
 	rec := a.pairedHostRecords()[0]
 	const old = "2026-11-01T00:00:00.000Z"
-	if out, err := a.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/network:paired-host-connected", Args: json.RawMessage(`{}`), On: &engine.On{Record: rec.ID}, Now: old}}}); err != nil || !out.OK {
+	if out, err := a.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/network:paired-host-connected-mark", Args: json.RawMessage(`{}`), On: &engine.On{Record: rec.ID}, Now: old}}}); err != nil || !out.OK {
 		t.Fatal(err, out)
 	}
 	a.noteConnected(bs.HostID)

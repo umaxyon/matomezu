@@ -3,7 +3,7 @@ import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { HOST_ROLES } from "../../web/src/core/hosts"
 import { BUILTIN_PARTS } from "../support"
 
-// ほかのホストに応じて常駐が行うアクション（runsBetweenHosts）は、役ごとに 1 つのアクションだけが名乗り（2 つ目は E081）、利用者だけが行うアクションに限る（でなければ E082）
+// ペアリングと、ペアリングしたホストとのつながりについて常駐が行うアクション（runsBetweenHosts）は、役ごとに 1 つのアクションだけが名乗り（2 つ目は E081）、利用者だけが行うアクションに限る（でなければ E082）
 const codesOf = (parts: typeof BUILTIN_PARTS): string[] => {
   try {
     buildCoreCatalog(parts)

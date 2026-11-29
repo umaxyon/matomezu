@@ -15,7 +15,7 @@ import { kit } from "./kit"
 import {
   PAIRED_HOST,
   PAIRED_HOST_ADD,
-  PAIRED_HOST_CONNECTED,
+  PAIRED_HOST_CONNECTED_MARK,
   PAIRED_HOST_LISTED_SET,
   PAIRED_HOST_RALLY_LIMIT_SET,
   PAIRED_HOST_RECEIVER_PAYLOADS_SET,
@@ -49,7 +49,7 @@ export const NETWORK_PLUGIN = defineBuiltin(
       PAIRING_DECLINE,
       PAIRED_HOST_ADD,
       PAIRED_HOST_REMOVE,
-      PAIRED_HOST_CONNECTED,
+      PAIRED_HOST_CONNECTED_MARK,
       PAIRED_HOST_REQUESTS_SET,
       PAIRED_HOST_LISTED_SET,
       PAIRED_HOST_RECEIVER_PAYLOADS_SET,
@@ -80,7 +80,7 @@ declare module "../../core/catalog" {
     "@matomezu/network:pairing-decline": typeof PAIRING_DECLINE
     "@matomezu/network:paired-host-add": typeof PAIRED_HOST_ADD
     "@matomezu/network:paired-host-remove": typeof PAIRED_HOST_REMOVE
-    "@matomezu/network:paired-host-connected": typeof PAIRED_HOST_CONNECTED
+    "@matomezu/network:paired-host-connected-mark": typeof PAIRED_HOST_CONNECTED_MARK
     "@matomezu/network:paired-host-requests-set": typeof PAIRED_HOST_REQUESTS_SET
     "@matomezu/network:paired-host-listed-set": typeof PAIRED_HOST_LISTED_SET
     "@matomezu/network:paired-host-receiver-payloads-set": typeof PAIRED_HOST_RECEIVER_PAYLOADS_SET

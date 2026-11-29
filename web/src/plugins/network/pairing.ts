@@ -2,7 +2,7 @@
 // 頼みは、ほかのホストから届いたときに常駐が載せ（pairing-request-add）、利用者が受け入れる（pairing-accept。頼みを消し、ペアリングしたホストを載せる）か断る
 // （pairing-decline。取り下げ・時間切れ・起動し直したときも、常駐がこれで消す）。こちらから頼んで相手が受け入れたら、常駐がペアリングしたホストを載せる（paired-host-add）。
 // ペアリングを解くのは paired-host-remove（利用者が解く。相手が解いた・相手がペアリングしていないと答えたときも、常駐がこれで消す）。
-// lastConnectedAt（最後に確かめてつながっていた時刻）は、ペアリングしたときに書き、そのあとは常駐が、つながったと確かめたときに書き直す（paired-host-connected）。
+// lastConnectedAt（最後に確かめてつながっていた時刻）は、ペアリングしたときに書き、そのあとは常駐が、つながったと確かめたときに書き直す（paired-host-connected-mark）。
 // requests（そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか）と listed（AI 用ホストリストにそのホストを載せるか）と
 // rallyLimit（そのホストから届く AI ラリーの上限。常駐が数えて止める。internal/server/rally.go）と receiverPayloads（そのホストのプラグインメッセージを許可するか）は、利用者だけが替える
 // （paired-host-requests-set・paired-host-listed-set・paired-host-rally-limit-set・paired-host-receiver-payloads-set）。
@@ -197,8 +197,8 @@ export const PAIRED_HOST_REMOVE = kit.defineAction({
   run: now => (now === "none" ? null : { next: "removed", result: {} }),
 })
 
-export const PAIRED_HOST_CONNECTED = kit.defineAction({
-  id: "paired-host-connected",
+export const PAIRED_HOST_CONNECTED_MARK = kit.defineAction({
+  id: "paired-host-connected-mark",
   aiDescription:
     "Write that the paired host named by on.record is connected now, as its lastConnectedAt (only matomezu does this, when it finds the host connected).",
   title: "Write that a host is connected",
