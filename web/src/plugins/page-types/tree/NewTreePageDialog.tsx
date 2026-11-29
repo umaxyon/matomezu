@@ -22,13 +22,15 @@ export function NewTreePageDialog({ args, onClose }: DialogProps<NewPageDialogAr
   if (lineup === NO_LINEUP) return null
   const inherited = settingValue(catalog, NO_HOLDER, GROW) // 書かないときの向き（設定の項目の既定）
   const create = () => {
-    const added = addPage({
-      type: TREE.id,
-      title,
-      ...(grow ? { settings: { [GROW.id]: grow } } : {}),
-      fields: { root: { caption } },
-    })
-    if (added) onClose()
+    addPage(
+      {
+        type: TREE.id,
+        title,
+        ...(grow ? { settings: { [GROW.id]: grow } } : {}),
+        fields: { root: { caption } },
+      },
+      onClose,
+    )
   }
   return (
     <Dialog title={t("New tree")} onClose={onClose}>

@@ -4,13 +4,18 @@
 // 右下にペアリングを解くアイコン（ワークルームの退室・ビジターの外すと同じ置き方。押すと確かめのダイアログ）
 import { useActions, useAllowedOn, useMessages } from "../../plugin-api/ui"
 import { Choices, ChoiceText, GearIcon, IconButton, TextAround, Tip } from "../base/ui"
-import { AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "./dialogs"
+import { ACCEPT_RECEIVER_PAYLOADS_DIALOG, AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "./dialogs"
 import { usePairedHostRow } from "./HostDialog"
 import { EyeHiddenIcon, EyeIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
 import { ProtocolWarning } from "./ProtocolWarning"
-import { PAIRED_HOST_LISTED_SET, PAIRED_HOST_REMOVE, PAIRED_HOST_REQUESTS_SET } from "./pairing"
+import {
+  PAIRED_HOST_LISTED_SET,
+  PAIRED_HOST_RECEIVER_PAYLOADS_SET,
+  PAIRED_HOST_REMOVE,
+  PAIRED_HOST_REQUESTS_SET,
+} from "./pairing"
 
 export function PairedHostDetail({ id }: { id: string }) {
   const t = useMessages(kit)
@@ -18,6 +23,11 @@ export function PairedHostDetail({ id }: { id: string }) {
   const row = usePairedHostRow(id)
   const canRemove = useAllowedOn(PAIRED_HOST_REMOVE.id, {}, { record: id }).ok
   const canSet = useAllowedOn(PAIRED_HOST_REQUESTS_SET.id, { requests: "ask-user" }, { record: id }).ok
+  const canReceive = useAllowedOn(
+    PAIRED_HOST_RECEIVER_PAYLOADS_SET.id,
+    { receiverPayloads: "not-accepted" },
+    { record: id },
+  ).ok
   const canList = useAllowedOn(PAIRED_HOST_LISTED_SET.id, { listed: "listed" }, { record: id }).ok
   if (!row) return null
   const record = row.record
@@ -88,6 +98,34 @@ export function PairedHostDetail({ id }: { id: string }) {
               }
             />
           </TextAround>
+        </span>
+      </div>
+      <div className={styles.requests}>
+        <span className={styles.requestsHead}>{t("Payloads to plugins from {name}:", { name: row.label })}</span>
+        <span className={styles.requestsLine}>
+          <Choices
+            label={t("Whether payloads to plugins from this host are taken")}
+            value={record.receiverPayloads}
+            options={[
+              {
+                value: "not-accepted" as const,
+                label: t("Not accepted"),
+                icon: <ChoiceText>{t("Not accepted")}</ChoiceText>,
+                disabled: !canReceive,
+              },
+              {
+                value: "accepted" as const,
+                label: t("Accepted"),
+                icon: <ChoiceText>{t("Accepted")}</ChoiceText>,
+                disabled: !canReceive,
+              },
+            ]}
+            onChange={v =>
+              v === "accepted"
+                ? openDialog(ACCEPT_RECEIVER_PAYLOADS_DIALOG.id, { pairedHost: id })
+                : perform(PAIRED_HOST_RECEIVER_PAYLOADS_SET.id, { receiverPayloads: "not-accepted" }, { record: id })
+            }
+          />
         </span>
       </div>
       <span className={styles.unpair}>

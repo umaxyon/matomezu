@@ -133,6 +133,7 @@ test("matomezu が出す名前", () => {
     "PAGE_THEME",
     "PAIRED_HOST_LISTED",
     "PAIRED_HOST_RALLY_LIMIT",
+    "PAIRED_HOST_RECEIVER_PAYLOADS",
     "PAIRED_HOST_REQUESTS",
     "PALETTE",
     "PAPER_IDS",
@@ -220,6 +221,7 @@ test("matomezu が出す名前", () => {
     "isAI",
     "isAdminActor",
     "isLight",
+    "isPairedHost",
     "isPaletteName",
     "isReceiverPayload",
     "isUser",
@@ -321,6 +323,7 @@ test("matomezu が出す名前", () => {
     "unpinPage",
     "visitorName",
     "walkShapes",
+    "whenAnswered",
     "whenPerformed",
     "wholeScrapOf",
     "widenForCaption",
@@ -570,6 +573,7 @@ test("matomezu/ui が出す名前", () => {
     "usePageProblems",
     "usePageTheme",
     "usePageThemes",
+    "usePairedHosts",
     "usePaperControls",
     "usePaperDrag",
     "usePerform",
@@ -963,6 +967,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "libraryHistory",
     "outsideBinder",
     "page",
+    "pageMeta",
     "pageOf",
     "pageTitle",
     "pluginState",
@@ -1068,6 +1073,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "togglePlacing",
     "unsplit",
     "updatePluginState",
+    "withContentsOf",
     "zoomStage",
   ])
   // useActions の操作は、そこから updatePluginState と resetPluginState を除いた物（store の素の操作のうち、ほかのスクリーン・ステージを名指す FrameActions と、
@@ -1089,6 +1095,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "showStage",
     "splitStage",
     "tryPerform",
+    "whenContentsHeld",
   ])
 })
 

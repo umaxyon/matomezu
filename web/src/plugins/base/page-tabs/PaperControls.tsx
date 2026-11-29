@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react"
 import { NO_PAGE } from "../../../core/book"
 import { pageType } from "../../../core/core-catalog"
 import type { GrowChoice, Orientation } from "../../../core/def/paper"
-import type { Page, StageLineup } from "../../../core/schema/book"
+import type { BookMeta, Page } from "../../../core/schema/book"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
@@ -127,7 +127,11 @@ function usePaperForm(
 }
 
 // ページを作るダイアログの紙の入力Form: 並び lineup（ブックか、ブックの外のバインダ 1 つの並び）の所 place（紙をそろえる相手が決まる）に足す、タイプ type のページ。タイプの規定の既定から始める
-export function usePaperControls(lineup: StageLineup | typeof NO_LINEUP, type: string, place: PaperPlace = "lineup") {
+export function usePaperControls(
+  lineup: Pick<BookMeta, "id" | "lineup"> | typeof NO_LINEUP,
+  type: string,
+  place: PaperPlace = "lineup",
+) {
   const catalog = useCatalog().core
   const known = lineup !== NO_LINEUP
   return usePaperForm(

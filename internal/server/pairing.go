@@ -45,7 +45,12 @@ type pairedHostRecord struct {
 	Requests          string `json:"requests"`   // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
 	Listed            string `json:"listed"`     // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
 	RallyLimit        int    `json:"rallyLimit"` // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
+	// ReceiverPayloads は、そのホストから届いたレシーバー宛ての 1 通を受けるか（receiverPayloadsAccepted なら受ける。ほかは受けない）
+	ReceiverPayloads string `json:"receiverPayloads"`
 }
+
+// ペアリングしたホストの receiverPayloads の、受ける値（core/def/subject.ts の PAIRED_HOST_RECEIVER_PAYLOADS）
+const receiverPayloadsAccepted = "accepted"
 
 // ペアリングしたホストの requests の値（core/def/subject.ts の PAIRED_HOST_REQUESTS）
 const (
@@ -812,5 +817,10 @@ func postPeer(ctx context.Context, c *http.Client, addr string, body, out any) (
 		reply.reason = refusal.Reason
 		return reply, nil
 	}
-	return reply, json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(out)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(out); err != nil {
+		return reply, err
+	}
+	// 終わりまで読んでから閉じる。B は答えを書いたあと、A が受けたか（つなぎが切れていないか）を確かめてから終わるので、先に閉じると受けていないと見て、受け入れたペアリングを消す
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return reply, nil
 }

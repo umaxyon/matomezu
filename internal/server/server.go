@@ -30,6 +30,8 @@
 //	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）  … 画面から
 //	POST /api/hold        {"client", "entries"} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）。{"pages": [{"id", "page", "version"}]}（その中の全部のページ。中身ごと）か、
 //	                      知らない窓なら 404。名乗った後の changed は、その中のページだけを中身ごと、ほかをページメタだけにする  … 画面から
+//	POST /api/asset-pages {"asset"} アセット asset を指すページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も。hold.go）。{"pages": [ページの id]}（中身は、窓が名乗って取る）。
+//	                      落としたファイルと同じアセットを指すページを、窓の持つ表でなく書庫の全部から引く。答えられなければ 500  … 画面から
 //
 // AI の入口（MCP。internal/mcp）は合言葉で通す:
 //
@@ -160,6 +162,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/assets/{id}", o.screen(o.serveAsset))
 	mux.Handle("POST /api/view", o.screen(o.view))
 	mux.Handle("POST /api/hold", o.screen(o.hold))
+	mux.Handle("POST /api/asset-pages", o.screen(o.assetPages))
 	mux.Handle("POST /api/warnings", o.screen(o.warnings))
 	mux.Handle("POST /api/log", o.screen(o.windowLog))
 	mux.Handle("POST /api/ai-edit-tickets", o.screen(o.aiEditTicket))
@@ -599,6 +602,21 @@ func (o Options) hold(w http.ResponseWriter, r *http.Request) {
 	pages, ok := o.Hub.Hold(req.Client, req.Entries)
 	if !ok {
 		http.Error(w, "unknown client", http.StatusNotFound)
+		return
+	}
+	writeJSON(w, map[string]any{"pages": pages})
+}
+
+func (o Options) assetPages(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Asset string `json:"asset"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	pages, err := o.Hub.AssetPages(req.Asset)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, map[string]any{"pages": pages})

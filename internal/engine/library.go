@@ -254,6 +254,12 @@ func (e *Engine) PageUsers(pages, folders []json.RawMessage, targets []string) (
 	return out, err
 }
 
+// AssetPages は、ページの行の全部 pages のうち、アセット asset を指すページの id（並びの順。core/assets.ts の pagesUsingAsset）
+func (e *Engine) AssetPages(pages []json.RawMessage, asset string) (ids []string, err error) {
+	err = e.checked(pages, func(s string) string { return e.assetPages(s, asset) }, &ids)
+	return ids, err
+}
+
 // AssetsInUse は、ページの行の全部 pages が指すアセット（ページのタイプが答える。core/assets.ts）
 func (e *Engine) AssetsInUse(pages []json.RawMessage) (out AssetsInUse, err error) {
 	err = e.checked(pages, func(s string) string { return e.assetsInUse(s) }, &out)

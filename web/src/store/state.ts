@@ -60,6 +60,8 @@ export interface MatomezuState {
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
+  // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf。頼んだ数だけ並ぶ。heldEntries に入り、済んだら外す）
+  askedContents: readonly string[]
   lastWindow: boolean // この窓が、最後にフォーカスされた窓か（ホストクライアントが、常駐のレコードの知らせに添えられた値で入れる）
   // ステージエントリの id → 画面の履歴（この画面で利用者が行ったアクションだけ。読み直すと消える）。画面の履歴の段がいくつかのステージエントリを変えたら、その全部に同じ画面の履歴の段が入る
   history: Readonly<Record<string, History>>
@@ -253,6 +255,7 @@ export interface ForeignChange {
   act: string
   actions: readonly string[]
   library?: ForeignLibraryRows
+  pages?: readonly string[] // 知らせが変えた・消したページの id（中身を持たないページは、行の前と後で変わりが見えないので、これで知る）
 }
 // ページ・フォルダ 1 つの、前と後（常駐が知らせた値。無い側は none）
 export type RowSides = { before?: unknown; after?: unknown }
@@ -323,6 +326,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   ): void
   // まだ見ていない画面の履歴の段が見えたかを確かめ直す（窓が見えるようになったとき。ホストクライアントだけが使う。プラグインに渡す actions には入れない）
   checkSeen(): void
+  // 窓が中身を持つステージエントリの id（core/held.ts の heldEntriesIn。ホストクライアントが常駐に名乗る。プラグインに渡す actions には入れない）
+  heldEntries(): readonly string[]
   // ブラウザのクリップボードのイベント（use。copy と cut はどちらも書く）が来たら呼ぶ: 待たせているコマンドがあれば、運ぶ物 transfer を常駐 host（窓の源）のクリップボードとして渡して行い、
   // 行ったか返す（ホストクライアントだけが使う。プラグインに渡す actions には入れない）
   clipboardEvent(use: ClipboardUse, transfer: ClipTransfer, host: string): boolean
@@ -336,6 +341,9 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（ホストが無ければ NO_ASSET_URL）。base のフック useAssetUrl を通して使う
   assetUrl(id: string): string
+  // アセット asset を指すページの id（ホストが在れば、書庫の全部からホストに引いてもらう。ホストが無いか答えなければ、窓の表の中身を持つページから）。
+  // 落としたファイルと同じ物を探すのに使う（プラグインに渡す actions には入れない。中身は withContentsOf で取る）
+  assetPages(asset: string): Promise<readonly string[]>
   // 利用者が端末で打つ matomezu の名前（Windows で npm の .cmd なら matomezu.cmd）。base のフック useMatomezuCommand を通して使う（プラグインに渡す actions には入れない）
   readonly command: string
   // 読めない物のフォルダの直下の物 id を完全に消すのをホストに頼む（アクションでなく、画面の履歴に入らない。変わった行はホストの知らせで入る）。
@@ -468,6 +476,7 @@ export function initialState(
     hostStatus: null,
     hostPeers: null,
     pendingMessages: [],
+    askedContents: [],
     lastWindow: false,
     history: {},
     pluginValues: NO_PLUGIN_STATES,
@@ -529,7 +538,12 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   // キーで待たせたクリップボードを使うコマンドが、ブラウザのクリップボードのイベントを待つ長さ（ミリ秒）。無ければ次のタイマーまで
   clipboardEventWaitMs?: number
   // アセット（画像のバイト列）をホストに置く口と、中身を読む URL。無ければ、置くと投げ（E416）、URL は NO_ASSET_URL
-  assetsHost?: { put(bytes: Blob): Promise<AssetPut>; url(id: string): string }
+  // pages は、アセットを指すページの id を書庫の全部からホストに引いてもらう口（窓の表は変えない。無ければ、窓の表の中身を持つページから探す）
+  assetsHost?: {
+    put(bytes: Blob): Promise<AssetPut>
+    url(id: string): string
+    pages?(asset: string): Promise<readonly string[]>
+  }
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・ワークルームの AI に更新を頼むのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; ask(workroom: string): Promise<boolean> }

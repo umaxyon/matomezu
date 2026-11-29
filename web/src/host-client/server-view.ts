@@ -91,9 +91,11 @@ export function showIn(instance: MatomezuInstance, show: z.infer<typeof ShowSche
         : { to: "book", book: show.book, ...page }
   const stage =
     show.stage === undefined && !show.split ? actions.openToStage(to, NO_STAGE) : placedStage(instance, show, to)
-  if (stage === NO_STAGE) return
-  if (show.to === "book" && show.mode === "print-preview" && state.getState().books[show.book])
-    actions.openPrintPreview(stage)
+  if (stage === NO_STAGE || show.to !== "book" || show.mode !== "print-preview") return
+  // 印刷プレビューは、ページの中身で紙を並べるので、中身が届いてから
+  actions.whenContentsHeld(stage, () => {
+    if (state.getState().books[show.book]) actions.openPrintPreview(stage)
+  })
 }
 
 // 開く物 to を、言われたステージ（split なら、分けて右にできたステージ）に出して、出したステージを答える（出せなければ NO_STAGE）

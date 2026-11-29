@@ -2,6 +2,7 @@
 // 常駐がその設定でホストどうしの入口を開け閉めする（internal/server/hosts.go）
 import { defineBuiltin } from "../../plugin-api/builtin"
 import {
+  ACCEPT_RECEIVER_PAYLOADS_DIALOG,
   AS_USER_DIALOG,
   PAIRED_HOST_INFO_DIALOG,
   PAIRING_DIALOG,
@@ -15,6 +16,7 @@ import {
   PAIRED_HOST_ADD,
   PAIRED_HOST_LISTED_SET,
   PAIRED_HOST_RALLY_LIMIT_SET,
+  PAIRED_HOST_RECEIVER_PAYLOADS_SET,
   PAIRED_HOST_REMOVE,
   PAIRED_HOST_REQUESTS_SET,
   PAIRING_ACCEPT,
@@ -47,6 +49,7 @@ export const NETWORK_PLUGIN = defineBuiltin(
       PAIRED_HOST_REMOVE,
       PAIRED_HOST_REQUESTS_SET,
       PAIRED_HOST_LISTED_SET,
+      PAIRED_HOST_RECEIVER_PAYLOADS_SET,
       PAIRED_HOST_RALLY_LIMIT_SET,
     ],
     dialogs: [
@@ -55,6 +58,7 @@ export const NETWORK_PLUGIN = defineBuiltin(
       PAIRING_REQUEST_DIALOG,
       UNPAIR_DIALOG,
       AS_USER_DIALOG,
+      ACCEPT_RECEIVER_PAYLOADS_DIALOG,
       PAIRED_HOST_INFO_DIALOG,
     ],
   }),
@@ -74,6 +78,7 @@ declare module "../../core/catalog" {
     "@matomezu/network:paired-host-remove": typeof PAIRED_HOST_REMOVE
     "@matomezu/network:paired-host-requests-set": typeof PAIRED_HOST_REQUESTS_SET
     "@matomezu/network:paired-host-listed-set": typeof PAIRED_HOST_LISTED_SET
+    "@matomezu/network:paired-host-receiver-payloads-set": typeof PAIRED_HOST_RECEIVER_PAYLOADS_SET
     "@matomezu/network:paired-host-rally-limit-set": typeof PAIRED_HOST_RALLY_LIMIT_SET
   }
   interface DialogTable {
@@ -82,6 +87,7 @@ declare module "../../core/catalog" {
     "@matomezu/network:pairing-request": typeof PAIRING_REQUEST_DIALOG
     "@matomezu/network:unpair": typeof UNPAIR_DIALOG
     "@matomezu/network:as-user": typeof AS_USER_DIALOG
+    "@matomezu/network:accept-receiver-payloads": typeof ACCEPT_RECEIVER_PAYLOADS_DIALOG
     "@matomezu/network:paired-host-info": typeof PAIRED_HOST_INFO_DIALOG
   }
   interface UserSettingTable {

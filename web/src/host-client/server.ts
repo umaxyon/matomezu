@@ -16,7 +16,7 @@
 
 import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
-import { BROKEN, namesPageMetaRow } from "../core/folders"
+import { BROKEN, namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/unreadable"
 import type { Warning } from "../core/warnings"
@@ -40,10 +40,12 @@ import {
   AckSchema,
   AnnotationsSchema,
   ASK_UPDATE_ANSWER,
+  ASSET_PAGES_ANSWER,
   ASSET_PUT,
   ChangedSchema,
   DataSchema,
   HelloSchema,
+  HOLD_ANSWER,
   HostPeersSchema,
   HostStatusSchema,
   MESSAGE_ANSWER,
@@ -180,7 +182,8 @@ function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
   }
 }
 
-export function serverClient(net: Net = browserNet): HostClient {
+// hold は、窓が中身を持つ物を常駐に名乗るか（名乗らなければ、常駐は全部のページを中身ごと知らせる）
+export function serverClient(net: Net = browserNet, { hold = false }: { hold?: boolean } = {}): HostClient {
   // 確かめた世界のページとフォルダ（id → 置き場所から読んだままの中身と版）
   type Rows = Map<string, { row: unknown; version: number }>
   // 届いた行 row（版 version）で、持っている行 have を置き換えるか: 版が新しいか、同じ版で、持っているのがページメタだけの行で、届いたのが中身を持つ行
@@ -190,6 +193,13 @@ export function serverClient(net: Net = browserNet): HostClient {
     have.version < version ||
     (have.version === version && namesPageMetaRow(have.row) && !namesPageMetaRow(row))
   const confirmed: { pages: Rows; folders: Rows } = { pages: new Map(), folders: new Map() }
+  // 中身を持つページの id（常駐が最後に決めた物。null なら名乗っていない: 全部のページを中身ごと持つ）
+  let heldPages: Set<string> | null = null
+  // 名乗りを送ってから答えまでに、常駐が中身ごと知らせたページ（答えに無くても、ページメタに戻さない。知らせの方が答えより先に届くことがある。送っていなければ null）
+  let heldWhileAsking: Set<string> | null = null
+  // 置き場所から読んだページの行 row を、中身を持たないページならページメタだけの行にする
+  const heldRowOf = (id: string, row: unknown): unknown =>
+    heldPages === null || heldPages.has(id) || namesPageMetaRow(row) ? row : pageMetaRowOf(row as PageRow)
   let settings: unknown
   let unreadableBooks: readonly Warning[] | undefined // 常駐が読めないと決めたブック（読んだか知らされた物。行と組で store に渡す）
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
@@ -293,6 +303,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   // 読んだ世界を入れる。読んでいる間に届いた知らせの方が新しければ、そちらを残す
   const take = (data: z.infer<typeof DataSchema>, { ids: during, replays }: During) => {
     const takeRows = (what: string, rows: Rows, read: readonly { id: string; row: unknown; version: number }[]) => {
+      const pages = rows === confirmed.pages
       const have = new Set(read.map(r => r.id))
       for (const id of [...rows.keys()])
         if (!have.has(id) && !during.has(id)) {
@@ -304,7 +315,8 @@ export function serverClient(net: Net = browserNet): HostClient {
         if (during.has(r.id) && !now) continue
         if (now && now.version < r.version)
           logLine(`took ${what} ${r.id} v${r.version}; the window had v${now.version}`)
-        if (replaces(now, r.row, r.version)) rows.set(r.id, { row: r.row, version: r.version })
+        const row = pages ? heldRowOf(r.id, r.row) : r.row
+        if (replaces(now, row, r.version)) rows.set(r.id, { row, version: r.version })
         else if (now && now.version > r.version)
           logLine(`kept ${what} ${r.id} v${now.version}; the server has v${r.version}`)
       }
@@ -465,7 +477,17 @@ export function serverClient(net: Net = browserNet): HostClient {
           logLine(`kept ${what} ${id} v${have.version}; the notice had v${version}`)
         changed(id)
       }
-      for (const p of e.pages) put("page", confirmed.pages, p.id, p.page, p.version, p.removed === true)
+      for (const p of e.pages) {
+        // 常駐が中身ごと知らせたページは、中身を持つ物に入れる（名乗ったステージエントリに足されたページなど）
+        if (p.removed || namesPageMetaRow(p.page)) {
+          heldPages?.delete(p.id)
+          heldWhileAsking?.delete(p.id)
+        } else {
+          heldPages?.add(p.id)
+          heldWhileAsking?.add(p.id)
+        }
+        put("page", confirmed.pages, p.id, p.page, p.version, p.removed === true)
+      }
       for (const f of e.folders) put("folder", confirmed.folders, f.id, f.folder, f.version, f.removed === true)
       noticed(() => {
         if (e.unreadableBooks) unreadableBooks = e.unreadableBooks
@@ -492,6 +514,7 @@ export function serverClient(net: Net = browserNet): HostClient {
               act,
               actions: e.actions ?? [],
               ...(e.library ? { library: e.library } : {}),
+              pages: e.pages.map(p => p.id),
             }
           : undefined,
       )
@@ -715,6 +738,17 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (!res?.ok) fail("E419", { status: res ? `${res.status}` : "no answer" })
       return PAGE_USERS_ANSWER.parse(await res.json())
     },
+    assetPages: async asset => {
+      const res = await net
+        .fetch("api/asset-pages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ asset }),
+        })
+        .catch(() => null)
+      if (!res?.ok) fail("E420", { status: res ? `${res.status}` : "no answer" })
+      return ASSET_PAGES_ANSWER.parse(await res.json()).pages
+    },
     visible: () => net.visible(),
     putAsset: async bytes => {
       const res = await net
@@ -759,11 +793,66 @@ export function serverClient(net: Net = browserNet): HostClient {
           .catch(() => {})
       }
       tell(net.focused())
+      // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り、
+      // stuckAs は送れなかったつながりの client（次の hello で送り直す）
+      let heldAs: { client: string; entries: string } | null = null
+      let stuckAs = ""
+      let holding = false
+      const tellHeld = () => {
+        if (!hold || holding || !client || stuckAs === client) return
+        const entries = next.heldEntries()
+        const now = JSON.stringify(entries)
+        if (heldAs?.client === client && heldAs.entries === now) return
+        holding = true
+        heldWhileAsking = new Set()
+        const as = client
+        const settled = (ok: boolean) => {
+          holding = false
+          heldWhileAsking = null
+          if (!ok) stuckAs = as
+          tellHeld()
+        }
+        void net
+          .fetch("api/hold", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ client: as, entries }),
+          })
+          .then(async res => {
+            if (!res.ok) return settled(false)
+            const answer = HOLD_ANSWER.parse(await res.json())
+            // 答えの前につなぎ直した: 新しいつながりで名乗り直す
+            if (as !== client) return settled(true)
+            heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
+            for (const p of answer.pages) {
+              if (replaces(confirmed.pages.get(p.id), p.page, p.version))
+                confirmed.pages.set(p.id, { row: p.page, version: p.version })
+              changed(p.id)
+            }
+            // 答えを待つ間に窓が持つ物を変えた（URL の場所を当てはめたなど）なら、中身はページメタに戻さず、次の名乗りの答えで戻す
+            // （戻すと、次の答えまで開いたステージが消える。戻さない間に常駐がページメタだけを知らせたページは、知らせで戻る）
+            const current = JSON.stringify(next.heldEntries()) === now
+            for (const [id, have] of confirmed.pages) {
+              if (heldPages.has(id) || namesPageMetaRow(have.row)) continue
+              if (current) confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
+              else heldPages.add(id)
+            }
+            heldAs = { client: as, entries: now }
+            show()
+            settled(true)
+          })
+          .catch(() => settled(false))
+      }
+      tellHeld()
       retell = () => {
         told = ""
         tell(net.focused())
+        tellHeld()
       }
-      const stopView = next.state.subscribe(() => tell(false))
+      const stopView = next.state.subscribe(() => {
+        tell(false)
+        tellHeld()
+      })
       const stopFocus = net.onFocus(() => {
         checkQuiet()
         tell(true)

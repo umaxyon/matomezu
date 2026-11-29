@@ -21,7 +21,7 @@ import {
 } from "./def/action"
 import type { Referred } from "./def/permission"
 import type { Library } from "./folders"
-import { outsideBinderIn, permissionFoldersOf } from "./folders-tree"
+import { outsideBinderMetaIn, permissionFoldersOf } from "./folders-tree"
 import {
   type AskedOutermost,
   type AskedPage,
@@ -40,7 +40,7 @@ import { isRecordTarget } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
 import { referredOf } from "./refs"
-import type { Book } from "./schema/book"
+import type { Book, BookMeta } from "./schema/book"
 
 // 宛先のページが、どのブックにも入っていない印
 export const NOT_IN_BOOK = "none"
@@ -64,7 +64,7 @@ export function permits(
       ? settingsScopeOf(action.permissionScope as AnySettingsScope, args.data)
       : undefined
   const asking = (
-    book: Book | undefined,
+    book: BookMeta | undefined,
     where: Where | undefined,
     record?: { record: unknown; refs: readonly Referred[] },
     page?: AskedPage,
@@ -119,7 +119,7 @@ export function permits(
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK) {
     // ブックの外のバインダは、アクションが変える所を、中のページそのものに直して問う（どれかで止められれば止める。何にも問わない所なら、行う者だけで決まる）
     const { library, binder: id } = subject as BinderOutsideBook
-    const binder = outsideBinderIn(library, id)
+    const binder = outsideBinderMetaIn(library, id)
     if (!binder) return { ok: false, reason: "not-allowed" }
     const folders = permissionFoldersOf(library.folders, binder.lineup[0]?.id ?? id)
     const scope = action.permissionScope as AnyPermissionScope | undefined

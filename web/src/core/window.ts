@@ -9,9 +9,8 @@ import type { CoreCatalog } from "./core-catalog"
 import { arrangementValueOf, NO_ARRANGEMENT_VALUE } from "./def/screen-arrangement"
 import { fail } from "./errors"
 import type { LibraryAndBooks } from "./library"
-import type { ItemPage } from "./placed"
 import { sameData } from "./same"
-import type { BinderEntry, Book } from "./schema/book"
+import type { BinderMeta, Book, BookMeta, Page } from "./schema/book"
 import {
   NO_STAGE,
   NOTHING_OPENED,
@@ -254,7 +253,7 @@ export function bookScreenShowing(win: Pick<WindowState, "screens" | "order">, b
 
 // ブック book を窓に出した窓と、出したステージの id: book を開いているブックスクリーンが在れば、それをカレントスクリーンにする
 // （book を開いているステージをカレントに。カレントのステージが開いていれば、それ）。無ければ、新しいブックスクリーンで開き、開いたままにする枚数を超えた分を閉じる
-export function shownBook(win: WindowState, catalog: CoreCatalog, book: Book): { win: WindowState; stage: string } {
+export function shownBook(win: WindowState, catalog: CoreCatalog, book: BookMeta): { win: WindowState; stage: string } {
   return shown(win, catalog, book.id, s => openBook(catalog, s, book))
 }
 
@@ -262,7 +261,7 @@ export function shownBook(win: WindowState, catalog: CoreCatalog, book: Book): {
 export function shownOutsidePage(
   win: WindowState,
   catalog: CoreCatalog,
-  page: ItemPage,
+  page: Page,
 ): { win: WindowState; stage: string } {
   return shown(win, catalog, page.id, s => openOutsidePage(catalog, s, page))
 }
@@ -271,7 +270,7 @@ export function shownOutsidePage(
 export function shownOutsideBinder(
   win: WindowState,
   catalog: CoreCatalog,
-  binder: BinderEntry,
+  binder: BinderMeta,
   page?: string,
 ): { win: WindowState; stage: string } {
   const out = shown(win, catalog, binder.id, s => openOutsideBinder(catalog, s, binder, page))

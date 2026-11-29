@@ -101,6 +101,21 @@ func (h *Hub) rallyCountSent(from, host, room string) int {
 	return h.ralliesSent[k]
 }
 
+// rallyResetHeld は、参加者 participant の AI ラリーの数を、今の受け入れ済みの参加者で 0 に戻す（rallyReset。h.mu を持って呼ぶ）
+func (h *Hub) rallyResetHeld(participant string) {
+	records, err := h.participantsHeld()
+	if err != nil {
+		return
+	}
+	joined := map[string]bool{}
+	for _, r := range records {
+		if r.accepted() {
+			joined[r.ID] = true
+		}
+	}
+	h.rallyReset(participant, joined)
+}
+
 // rallyReset は、参加者 participant に利用者トリガートークがあったので、その参加者が送り手か送り先の AI ラリーの数を 0 に戻す。
 // 止めた印は残し、次に届くときに送り先へまた届くことを知らせる。もう受け入れ済みでない参加者の数と印は捨てる（joined は受け入れ済みの参加者の id）（h.mu を持って呼ぶ）
 func (h *Hub) rallyReset(participant string, joined map[string]bool) {

@@ -9,6 +9,7 @@ export const TREE = "@matomezu/tree:tree"
 export const DIR = "@matomezu/dir:dir"
 export const MARKDOWN = "@matomezu/markdown:markdown"
 export const SLIDE = "@matomezu/slide-page:slide"
+export const IMAGE = "@matomezu/image:image"
 
 // ページの手本に書けるフィールド。アイテムは、機能台帳に無い物や一部のフィールドだけの物も置けるよう、形を問わない（読めるかはテストが確かめる）
 type PageRest<T extends PageTypeId> = Partial<Omit<PageOf<T>, "kind" | "type" | "id" | "items">> & {

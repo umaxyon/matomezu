@@ -7,7 +7,7 @@ import (
 
 // ReachableAddrs は、このマシンの、ほかのマシンから届きうる IPv4 の番地（ループバックとリンクローカルを除く。並びは番地の順）。
 // ホストどうしの入口がどこで待っているかを画面に見せ、mDNS で名乗るのに使う。
-// Windows では、既定のゲートウェイのある口だけにする（Hyper-V の仮想の口 vEthernet の Default Switch・WSL は LAN から届かない）
+// Windows では、既定のゲートウェイのあるインターフェースだけにする（Hyper-V の仮想のインターフェース vEthernet の Default Switch・WSL は LAN から届かない）
 func ReachableAddrs() []string {
 	ifaces, err := net.Interfaces()
 	if err != nil {

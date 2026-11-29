@@ -3,7 +3,9 @@
 // 受信トレイは INBOX_ROWS 通ずつ出し、下の帯で新しい方・古い方の範囲へ送る（範囲はこの見た目だけが持ち、履歴に積まない。外から選ばれた郵便が範囲の外なら、その範囲を出す）。
 // チェックはタブと範囲ごとで、タブか範囲を替えると外れる。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
+
 import { useState } from "react"
+import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { screenOfStage } from "../../../core/window"
 import { NO_STAGE } from "../../../store/dialogs"
@@ -252,8 +254,7 @@ function Reader({ mail }: { mail: Mail }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const shown = shownOf(catalog, mail, t)
-  const books = useMatomezuState(s => s.books)
-  const place = mailPlace(mail, books)
+  const place = useMatomezuState(useShallow(s => mailPlace(mail, s)))
   const to = place === GONE ? undefined : (place ?? undefined)
   const open = useOpenPlace(mail)
   const kindView = useKindView(MAIL_ACTIONS, mail.mail)
@@ -310,7 +311,7 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
   const showPlace = useShowMailPlaceAt()
   const choices = (stages && openChoices(stages, start)) ?? WINDOW_CHOICES
   const run = (choice: OpenChoice) => {
-    const to = placeNow(mail, read().books)
+    const to = placeNow(mail, read())
     if (!to) return
     if (start !== NO_STAGE && choice === "split") actions.split(start)
     const ws = start === NO_STAGE ? undefined : screenOfStage(read().window, start)?.stages

@@ -5,6 +5,7 @@ import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
 import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import type { PermissionDef, PermissionQuery } from "../../web/src/core/def/permission"
+import { pageMetaOf } from "../../web/src/core/folders"
 import { actionQuery, inspect } from "../../web/src/core/inspect"
 import { DRAWING, drawingPage, testBinder, testBook } from "../lineup"
 import { CORE_CATALOG } from "../support"
@@ -35,7 +36,8 @@ const asked = (action: string, where?: Parameters<typeof actionQuery>[3]) => {
 test("ページが対象のアクションは、宛先のページと、入れているフォルダの列（バインダ → ブック）で問う。フォルダは中身の id だけを持つ", () => {
   const q = asked("@matomezu/paper:item-remove", { page: "s1", ids: ["i1"] })
   if (q?.kind !== "page") throw new Error("kind page で問うはず")
-  expect(q.page).toBe(inBinder)
+  // 問いのページはページメタ（中身は入らない）
+  expect(q.page).toEqual(pageMetaOf(inBinder))
   expect(q.folders.map(f => [f.folderRole, f.id])).toEqual([
     ["binder", "f1"],
     ["book", "b1"],

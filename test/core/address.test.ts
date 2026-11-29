@@ -1,6 +1,7 @@
 // 画面の場所（core/address.ts）: 見ているものから場所を出し、場所を当てはめ、移動したかを見分ける
 import { expect, test } from "bun:test"
 import { type Address, addressOf, moved, placeAt, type StagePlace } from "../../web/src/core/address"
+import { pageMetaRowOf } from "../../web/src/core/folders"
 import { NO_OUTERMOST } from "../../web/src/core/folders-tree"
 import { NO_AREA, NO_ORIGIN, openedEntry, setArea, setStart } from "../../web/src/core/stage"
 import { ZOOM_MAX, ZOOM_MIN } from "../../web/src/core/viewport"
@@ -34,7 +35,6 @@ test("場所を当てはめると、そのとおりにステージを開いて�
   const { catalog, state } = store
   const win = placeAt(
     catalog.core,
-    state.getState().books,
     state.getState(),
     state.getState().window,
     at(
@@ -74,8 +74,7 @@ test("無いブックを名指すステージは開かない。全部がそう�
     pan: { x: 0, y: 0 },
     states: {},
   })
-  const on = (address: Address) =>
-    placeAt(catalog.core, state.getState().books, state.getState(), state.getState().window, address)
+  const on = (address: Address) => placeAt(catalog.core, state.getState(), state.getState().window, address)
   const one = on(at([place("gone"), place("b3")], 0))
   expect(screenOf(one).stages.map(s => openedEntry(s.opened)?.id)).toEqual(["b3"])
   expect(recentBookScreen(on(at([place("gone")])))).toBeUndefined()
@@ -88,7 +87,6 @@ test("場所の倍率は、範囲に収める（URL から 0・負・極端な�
     screenOf(
       placeAt(
         catalog.core,
-        state.getState().books,
         state.getState(),
         state.getState().window,
         at(
@@ -145,12 +143,12 @@ test("場所のスクリーンを、その id のまま開き、場所に無い�
     { id: "c7", def: CENTER, props: { extra: 1 }, states: {} },
   ]
   const address = { ...base, screens: [...base.screens, ...more], order: ["c1", "c2", "c5"] }
-  const win = placeAt(catalog.core, state.getState().books, state.getState(), state.getState().window, address)
+  const win = placeAt(catalog.core, state.getState(), state.getState().window, address)
   expect(win.screens.map(s => s.id)).toEqual(["c1", "c2", "c5"])
   expect(win.order).toEqual(["c1", "c2", "c5"])
   expect(win.issuedScreens).toBe(5)
   // 場所に無くなったスクリーンは閉じる（最初から開いているスクリーンとブックスクリーンは、場所に無くても残る）
-  const back = placeAt(catalog.core, state.getState().books, state.getState(), win, {
+  const back = placeAt(catalog.core, state.getState(), win, {
     ...base,
     screens: [base.screens[1]!],
     order: ["c2"],
@@ -165,7 +163,6 @@ test("場所を当てはめたステージは、ずらす量が 0 でも、あ�
   const ws = screenOf(
     placeAt(
       catalog.core,
-      state.getState().books,
       state.getState(),
       state.getState().window,
       at(
@@ -203,11 +200,11 @@ test("場所はスクリーンアレンジメントの値を持つ。当ては�
     arrangement: "@matomezu/base:split-rows",
     arrangementValue: { screens: ["c1", "c2"] },
   }
-  const win = placeAt(catalog.core, state.getState().books, state.getState(), state.getState().window, split)
+  const win = placeAt(catalog.core, state.getState(), state.getState().window, split)
   expect(win.arrangement).toBe("@matomezu/base:split-rows")
   expect(win.arrangementValue).toEqual({ screens: ["c1", "c2"] })
   expect(addressOf(win).arrangementValue).toEqual({ screens: ["c1", "c2"] })
-  const wrong = placeAt(catalog.core, state.getState().books, state.getState(), win, {
+  const wrong = placeAt(catalog.core, state.getState(), win, {
     ...split,
     arrangementValue: { screens: 3 },
   })
@@ -226,7 +223,6 @@ test("場所を当てはめても、開いていたページをそのまま開�
     screenOf(
       placeAt(
         catalog.core,
-        state.getState().books,
         state.getState(),
         state.getState().window,
         at([{ outermost: "b1", page, binder: null, reference: null, zoom: 0.5, pan: { x: 0, y: 0 }, states: {} }]),
@@ -243,4 +239,19 @@ test("場所を当てはめても、開いていたページをそのまま開�
   const opened = placedAt(next)
   expect(opened).toMatchObject({ page: next })
   expect(opened).toMatchObject({ area: NO_AREA, origin: NO_ORIGIN })
+})
+
+test("中身を持っていないブックを名指す場所も、そのブックとページを開く（開くのは表とページメタで足りる）", () => {
+  const { catalog, state } = newStore()
+  const now = state.getState()
+  const pages = Object.fromEntries(Object.entries(now.pages).map(([id, row]) => [id, pageMetaRowOf(row)]))
+  const win = placeAt(
+    catalog.core,
+    { pages, folders: now.folders },
+    now.window,
+    at([{ outermost: "b1", page: "p1", binder: null, reference: null, zoom: 1, pan: { x: 0, y: 0 }, states: {} }]),
+  )
+  const opened = win.screens.find(s => s.id === "c2")?.stages?.stages[0]?.opened
+  expect(openedEntry(opened)?.id).toBe("b1")
+  expect(opened && opened !== "none" && opened.kind === "page" ? opened.page : null).toBe("p1")
 })

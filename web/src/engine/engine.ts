@@ -6,7 +6,7 @@
 // 計算は同じフォルダの役割ごとのファイルにあり、ここは台帳アセンブルの結果（assembled）を渡して呼ぶ。常駐が呼ぶ口（globalThis に置く matomezu で始まる関数）は、全部ここに置く
 
 import { talkActions } from "../core/annotation"
-import { assetsInUse } from "../core/assets"
+import { assetsInUse, pagesUsingAsset } from "../core/assets"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions } from "../core/hosts"
 import { endActions, joinActions } from "../core/participant"
@@ -130,6 +130,12 @@ let lastAdded: readonly Plugin[] = []
 // ページの行の全部が指すアセットの id と、全部のページで答えられたか（{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
 ;(globalThis as { matomezuAssetsInUse?: (pages: string) => string }).matomezuAssetsInUse = pages =>
   JSON.stringify(assetsInUse(assembled.catalog.core, JSON.parse(pages) as unknown[]))
+
+// ページの行の全部 pages のうち、アセット asset を指すページの id（JSON の並び。core/assets.ts）。落としたファイルと同じアセットを指すページを、画面から頼まれて引く
+;(globalThis as { matomezuAssetPages?: (pages: string, asset: string) => string }).matomezuAssetPages = (
+  pages,
+  asset,
+) => JSON.stringify(pagesUsingAsset(assembled.catalog.core, JSON.parse(pages) as unknown[], asset))
 
 // ページを使っている所（core/page-users.ts）: ページ targets（JSON の並び）のそれぞれを使っている、見える所のページ。書庫の行の全部 pages・folders から引く。
 // 使っている物はスクラップ（base の scrapUsersOf）。常駐が、完全に消す前の確かめに画面から頼まれて呼ぶ

@@ -264,11 +264,13 @@ export {
   NO_WSL_PROXY,
   NOT_FAILED,
   NOT_TOLD,
+  type PairedHostChoice,
   type PeerLive,
   type PeerState,
   useAskHosts,
   useHostPeers,
   useHostStatus,
+  usePairedHosts,
 } from "./host/ui"
 export type { RightSidePanelOpen } from "./right-side-panel/ui"
 export {

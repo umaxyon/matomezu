@@ -1,6 +1,15 @@
 // スライドのコマンド: 画面の操作（置く・動かす・大きさを変える・項目を変える・消す）から、スライドのアクション（slide プラグイン）を呼ぶ。
 // 位置と大きさは、プレゼンテーションが決めた紙の上の px で受け取る。置けたら置くのをやめ、置いたアイテムを選ぶ
-import { type ItemId, NO_PAPER, NO_PLACING, NOTHING_OPENED, type Point, type Rect, slideOf } from "../../../plugin-api"
+import {
+  type ItemId,
+  NO_PAPER,
+  NO_PLACING,
+  NOTHING_OPENED,
+  type Point,
+  type Rect,
+  SENT_TO_HOST,
+  slideOf,
+} from "../../../plugin-api"
 import { hasOpenedPage, writesSize } from "../../base"
 
 import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
@@ -55,7 +64,8 @@ export const SLIDE_PUT = kit.defineCommand({
       return
     }
     a.stopPlacing()
-    a.select([(done.result as { item: string }).item])
+    // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
+    if (done.result !== SENT_TO_HOST) a.select([done.result.item])
   },
   when: ctx => hasOpenedPage(ctx) && ctx.stage.placing !== NO_PLACING,
 })
@@ -81,7 +91,8 @@ export const SLIDE_DROP = kit.defineCommand({
       a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
       return
     }
-    a.select([(done.result as { item: string }).item])
+    // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
+    if (done.result !== SENT_TO_HOST) a.select([done.result.item])
   },
   when: hasOpenedPage,
 })

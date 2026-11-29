@@ -13,6 +13,7 @@ const record = (id: string, hostId: string, name: string) => ({
   requests: "ask-user" as const,
   listed: "listed" as const,
   rallyLimit: 15,
+  receiverPayloads: "not-accepted" as const,
 })
 
 test("出す名前は常駐のホストエイリアス、名前は常駐の様子の今の名前を使い、様子が無ければペアリングしたときの名前", () => {

@@ -34,9 +34,12 @@ const (
 	workroomNameMax = 20       // ワークルームの名前の上限（字。base の WORKROOM_NAME_MAX と同じ。送る前と、届く封筒で確かめる）
 )
 
-// remoteMessageHead は、ほかのホストの AI からの知らせの頭（from は送り手のワークルーム名、host は送り手のホストエイリアス、asUser は印を付けるか）
+// remoteMessageHead は、ほかのホストの AI からの知らせの頭（from は送り手のワークルーム名で、空なら送り手はそのホストの利用者。host は送り手のホストエイリアス、asUser は印を付けるか）
 func remoteMessageHead(from, host string, asUser bool) string {
 	head := "matomezu from AI " + quote(from) + " on host " + quote(host)
+	if from == "" {
+		head = "matomezu from the user on host " + quote(host)
+	}
 	if asUser {
 		head += " " + asUserMark
 	}
@@ -67,37 +70,45 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 		Text:   req.Text,
 		SentAt: storage.Stamp(now),
 		Rally:  rally,
+		Sender: "ai",
 	}
+	sent := h.carryEnvelope(e, c, target.HostID, req.Host, base, env)
+	if sent.OK {
+		// 受け手が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go）
+		h.mu.Lock()
+		h.dropRepliedHeld(func(p pendingMessage) bool {
+			return p.Receiver == fromID && p.SenderHost == target.HostID && p.SenderRoom == req.To
+		})
+		h.mu.Unlock()
+	}
+	return sent
+}
+
+// carryEnvelope は、ホスト hostID（ホストエイリアス label）の頼む先 base へ封筒 env を運び、答えを返す。答えが無ければ同じ封筒をもう 1 回送り、
+// 届いていないと確かに言える失敗は unreachable・unknown-host・protocol-mismatch、2 回とも答えが無ければ no-answer（h.mu を持たずに呼ぶ）
+func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base string, env Envelope) MessageSent {
 	body := mustJSON(env)
 	var sent MessageSent
 	var err error
 	for try := 0; try < 2; try++ {
-		sent, err = h.postEnvelope(e, c, target.HostID, base, body)
+		sent, err = h.postEnvelope(e, c, hostID, base, body)
 		if err == nil || notSent(err) {
 			break
 		}
 	}
 	switch {
 	case err == nil:
-		if sent.OK {
-			// 受け手が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go）
-			h.mu.Lock()
-			h.dropRepliedHeld(func(p pendingMessage) bool {
-				return p.Receiver == fromID && p.SenderHost == target.HostID && p.SenderRoom == req.To
-			})
-			h.mu.Unlock()
-		}
 		return sent
 	case errors.Is(err, peer.ErrNotPaired):
-		return MessageSent{Reason: "unknown-host", Detail: "host " + req.Host + " is not paired with this host any more; the message was not sent"}
+		return MessageSent{Reason: "unknown-host", Detail: "host " + label + " is not paired with this host any more; the message was not sent"}
 	case errors.As(err, new(peer.ProtocolMismatchError)):
-		return h.protocolRefused(e, target.HostID, req.Host, err)
+		return h.protocolRefused(e, hostID, label, err)
 	case errors.As(err, new(answeredError)):
-		return MessageSent{Reason: "unreachable", Detail: "host " + req.Host + " did not take the message (" + err.Error() + "); the message was not sent"}
+		return MessageSent{Reason: "unreachable", Detail: "host " + label + " did not take the message (" + err.Error() + "); the message was not sent"}
 	case notSent(err):
-		return MessageSent{Reason: "unreachable", Detail: "host " + req.Host + " could not be reached; the message was not sent"}
+		return MessageSent{Reason: "unreachable", Detail: "host " + label + " could not be reached; the message was not sent"}
 	default:
-		return MessageSent{Reason: "no-answer", Detail: "host " + req.Host + " did not answer, twice; the message may have arrived, so do not send it again before you hear from that AI"}
+		return MessageSent{Reason: "no-answer", Detail: "host " + label + " did not answer, twice; the message may have arrived, so do not send it again before you hear from that AI"}
 	}
 }
 
@@ -174,20 +185,43 @@ func (h *Hub) peerMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	self := h.selfHostID()
-	if env.ID == "" || env.From.Host != fromHost || self == "" || env.To.Host != self ||
-		!fitsName(env.From.Workroom) || !fitsName(env.To.Workroom) || !fitsBody(env) {
+	if env.ID == "" || len(env.ID) > envelopeIDMax || env.From.Host != fromHost || self == "" || env.To.Host != self || !fitsSender(env) || !fitsBody(env) {
 		http.Error(w, "bad envelope", http.StatusBadRequest)
 		return
 	}
 	writeJSON(w, h.receiveEnvelope(env))
 }
 
-// fitsBody は、封筒の中身が形に合うか: AI 間メッセージは本文があり、キャンセルの知らせの本文は、取り消した本文の頭（gistMax 字と … まで。pending_message.go）
+// fitsBody は、封筒の中身が形に合うか: レシーバー宛てはレシーバーと送ったプラグインがあり、本文もワークルームも無く、段数と数が上限まで（peer_payload.go）。
+// ほかは送り先のワークルームがあり、AI 間メッセージは本文があり、キャンセルの知らせの本文は、取り消した本文の頭（gistMax 字と … まで。pending_message.go）
 func fitsBody(env Envelope) bool {
+	if env.InReplyTo != "" {
+		return len(env.InReplyTo) <= envelopeIDMax && env.Receiver == nil && env.Sender != "user" && env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.Plugin == "" && env.Hops == 0 && env.Spent == 0
+	}
+	if env.Receiver != nil {
+		return env.Receiver.Receiver != "" && len(env.Receiver.Receiver) <= envelopeIDMax && len(env.Receiver.On) <= envelopeIDMax && env.Plugin != "" && len(env.Plugin) <= envelopeIDMax &&
+			env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.InReplyTo == "" &&
+			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax
+	}
+	// 届かなかった結果の先を行う送り手へのキャンセルの知らせは、送り手が利用者ならワークルームが無い
+	if !(fitsName(env.To.Workroom) || (env.Cancel != "" && env.Undelivered && env.To.Workroom == "")) || len(env.Args) > 0 || env.Hops != 0 || env.Spent != 0 {
+		return false
+	}
 	if env.Cancel != "" {
 		return utf8.RuneCountInString(env.Text) <= gistMax+1 && len(env.Cancel) <= envelopeIDMax
 	}
 	return env.Text != "" && utf8.RuneCountInString(env.Text) <= messageTextMax
+}
+
+// fitsSender は、封筒の送り手が形に合うか: AI（ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
+func fitsSender(env Envelope) bool {
+	switch env.Sender {
+	case "ai":
+		return fitsName(env.From.Workroom)
+	case "user":
+		return env.From.Workroom == "" && env.Cancel == ""
+	}
+	return false
 }
 
 // envelopeIDMax は、キャンセルの知らせが載せる封筒の id の長さの上限（バイト。newEnvelopeID の作る id より十分長い）
@@ -201,6 +235,15 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	if e == nil {
 		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
 	}
+	if env.Receiver != nil {
+		return h.receiveFromHost(e, env)
+	}
+	if env.InReplyTo != "" {
+		return h.receiveReply(env)
+	}
+	if env.Cancel != "" && env.Undelivered && h.receiveNotApproved(env) {
+		return MessageSent{OK: true, Queued: true}
+	}
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
 	records, err := h.records()
 	if err != nil {
@@ -210,7 +253,8 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	if err != nil {
 		return MessageSent{Reason: "unknown-recipient", Detail: err.Error()}
 	}
-	open, found, queued := h.receiveHeld(records, rooms, delivery{envelope: env, host: label, peer: env.From.Host, asUser: asUser, limit: limit})
+	// 送り手がそのホストの利用者なら、AI ラリーに数えない
+	open, found, queued := h.receiveHeld(records, rooms, delivery{envelope: env, host: label, peer: env.From.Host, asUser: asUser, limit: limit, unrallied: env.Sender == "user"})
 	if found {
 		if !queued.OK {
 			return rallyRefusal(env.To.Workroom, limit)
@@ -252,6 +296,9 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 // 捨て（返事の送り先をもう引けない）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。通り道に貸している行も同じにする
 // （渡せなければ行列に戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
+	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れる（receiver.go・peer_payload.go）
+	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })
+	h.approvalWaits.forgetIf(func(k string, _ pendingReceive) bool { return !known[approvalWaitHost(k)] })
 	for id, q := range h.wakeQueue {
 		kept := q[:0]
 		for _, it := range q {
