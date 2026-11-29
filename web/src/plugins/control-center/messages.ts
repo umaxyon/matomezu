@@ -34,6 +34,16 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Model:": { en: "Model:", ja: "model:" },
   "Environment:": { en: "Environment:", ja: "os:" },
   "Interface:": { en: "Interface:", ja: "インターフェース:" },
+  "matomezu update:": { en: "matomezu update:", ja: "matomezu更新:" },
+  "AI session restart needed": { en: "AI session restart needed", ja: "要AIセッション再起動" },
+  "How to restart the AI session": {
+    en: "Stop the AI program (such as claude) and start it again",
+    ja: "claude本体を止めて再起動してください",
+  },
+  "The update is not in the session": {
+    en: "The update has not reached this session, so it cannot be sent. Restart needed.",
+    ja: "更新がセッションに未反映のため送れません。要再起動。",
+  },
   None: { en: "None", ja: "なし" },
   Preparing: { en: "Preparing", ja: "準備中" },
   Leave: { en: "Leave", ja: "退室" },
