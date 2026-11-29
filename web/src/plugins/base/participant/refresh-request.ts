@@ -14,7 +14,7 @@ import { readerIn, workRecordNameOf, workRecordNameReadsOf, workTitleOf } from "
 import { REFRESH_REQUEST_ID } from "./refresh-request-id"
 import { workerBookReadsOf } from "./worker-book"
 import { PAGE_ARGS, withWorkerPage } from "./worker-page-add"
-import { WORKROOM } from "./workroom"
+import { WORKROOM, workroomIn } from "./workroom"
 
 // 作業のレコードになれる種類（completesWork を持つ種類。引継ぎ対象チケットのレコードが在るかを読む）
 const workSubjectsOf = (catalog: CoreCatalog): string[] =>
@@ -35,17 +35,17 @@ export const REFRESH_REQUEST = kit.defineAction({
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
     const read = readerIn(ctx)
-    const record = WORKROOM.record.safeParse(read.record(WORKROOM.id, room))
-    const target = record.success ? (record.data.handoffTarget ?? record.data.work) : undefined
-    if (!record.success || !target)
+    const record = workroomIn(read, room)
+    const target = record ? (record.handoffTarget ?? record.work) : undefined
+    if (!record || !target)
       return {
         declined:
           "your workroom has neither a handoff target nor a current work, so there is no worker book for the handoff page",
       }
     if (read.record(target.subject, target.id) === "none")
       return { declined: "the record of that work is gone, so its worker book cannot have a handoff page" }
-    const fromHandoff = record.data.handoffTarget !== undefined
-    const { handoffTarget: _, ...kept } = record.data
+    const fromHandoff = record.handoffTarget !== undefined
+    const { handoffTarget: _, ...kept } = record
     const done = withWorkerPage(
       library,
       target,

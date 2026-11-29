@@ -3,7 +3,7 @@
 // 取り下げる answer-sheet-withdraw（問うた AI。利用者が答え始めていれば頼みにする）・取り下げの頼みを断って答え続ける answer-sheet-keep（利用者）
 import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
-import { findBinder, NO_BINDER } from "../../../core/book"
+import { bindersOf, findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
 import type { PermissionCheck, PermissionInput } from "../../../core/def/permission"
@@ -11,7 +11,8 @@ import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
-import { freshId } from "../utils/ids"
+import { readerIn } from "../participant/activity"
+import { workroomIn } from "../participant/workroom"
 import { keyRowsIn } from "../utils/key-rows"
 
 declare module "../../../core/catalog" {
@@ -52,6 +53,7 @@ export const ANSWER_SHEET = kit.defineSubject({
   keys: {
     binder: { type: "text", of: s => s.binder },
     state: { type: "text", of: s => s.state },
+    workroom: { type: "text", of: s => s.workroom },
   },
 })
 
@@ -72,22 +74,15 @@ function questionPages(catalog: CoreCatalog, book: StageLineup, binder: string):
   const found = findBinder(book, binder)
   if (found === NO_BINDER) return `there is no binder ${binder} in book ${book.id}`
   if (!catalog.pageTypes.get(found.pageType)?.answer) return `the pages of binder ${binder} take no answers`
-  return found.lineup
+  return pagesIn(book, binder)
 }
-
-const sheetOf = (now: AnswerSheet | "none"): AnswerSheet | undefined => (now === "none" ? undefined : now)
 
 // 利用者が答えている途中のシート（閉じた物は変えない）
-const answering = (now: AnswerSheet | "none"): AnswerSheet | undefined => {
-  const sheet = sheetOf(now)
-  return sheet?.state === "answering" ? sheet : undefined
-}
+const answering = (now: AnswerSheet | "none"): AnswerSheet | undefined =>
+  now !== "none" && now.state === "answering" ? now : undefined
 
 // 問うたワークルームの今の名前（無ければ undefined）
-const workroomName = (ctx: ActionContext, id: string): string | undefined => {
-  const room = WORKROOM.record.safeParse(ctx.record?.(WORKROOM.id, id))
-  return room.success ? room.data.name : undefined
-}
+const workroomName = (ctx: ActionContext, id: string): string | undefined => workroomIn(readerIn(ctx), id)?.name
 
 const BOOK = z.string().min(1)
 
@@ -109,16 +104,17 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     if (!book) return { declined: `there is no book ${args.book}` }
     const pages = questionPages(ctx.catalog, book, args.binder)
     if (typeof pages === "string") return { declined: pages }
-    const sheets = keyRowsIn(ctx, ANSWER_SHEET.id)
-    if (sheets.some(s => s.keys.binder === args.binder && s.keys.state === "answering"))
+    const open = keyRowsIn(ctx, ANSWER_SHEET.id).find(
+      s => s.keys.binder === args.binder && s.keys.state === "answering",
+    )
+    if (open)
       return {
         declined:
-          "the binder has an answer sheet the user has not settled (withdraw it with answer-sheet-withdraw to ask again)",
+          open.keys.workroom === room
+            ? `the binder has answer sheet ${open.id} you opened, which the user has not settled: withdraw it (answer-sheet-withdraw on that record) to ask again`
+            : `the binder has answer sheet ${open.id} another workroom opened, which the user has not settled: wait until the user settles it`,
       }
-    const id = freshId(
-      ctx.newId,
-      sheets.map(s => s.id),
-    )
+    const id = ctx.newId()
     const next: AnswerSheet = {
       id,
       book: args.book,
@@ -136,7 +132,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   },
 })
 
-// 答えているシートの、ブックの中の問いのページ（シートが閉じている・ブックが違う・バインダが無ければ undefined か理由）
+// シート sheet の、ブック book の中の問いのページ（book がシートのブックでなければ null、ブックかバインダが無ければ理由）
 function sheetPages(
   ctx: ActionContext,
   sheet: AnswerSheet,
@@ -239,14 +235,15 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
 export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   id: "answer-sheet-withdraw",
   aiDescription:
-    "Withdraw an answer sheet you opened (on.record, the id answer-sheet-open returned) that the user has not settled, such as to ask again after changing the questions. When the user has not answered any question yet, it is withdrawn at once (returns withdrawn: true; you can open a new one in the same call). When the user has started answering, the user is asked instead (returns withdrawn: false): a message tells you later whether the user withdrew it or keeps answering.",
+    "Withdraw an answer sheet you opened (on.record, the id answer-sheet-open returned) that the user has not settled, such as to ask again after changing the questions. When the user has not answered any question yet, it is withdrawn at once (returns withdrawn: true; you can open a new one in the same call). When the user has started answering, the user is asked instead (returns withdrawn: false), and a message tells you later: the user withdrew it, keeps answering, or submitted the answers. When the user cancels the sheet, no message comes. Refused when the sheet is already settled.",
   title: "Withdraw an answer sheet",
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
+    if (now === "none") return null
+    if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
     const sheet = answering(now)
-    if (!sheet) return null
-    if (workroomOfActor(ctx.actor) !== sheet.workroom) return { declined: "only the AI that asked can withdraw it" }
+    if (!sheet) return { declined: `the sheet is already ${now.state}` }
     if (Object.keys(sheet.answers).length > 0)
       return { next: { ...sheet, withdrawAsked: ctx.now }, result: { withdrawn: false } }
     return {
@@ -278,15 +275,13 @@ export const ANSWER_SHEET_KEEP = kit.defineAction({
   },
 })
 
-// ブック book の並びに直に入っているバインダの id
-const bindersOf = (book: StageLineup): readonly string[] =>
-  book.lineup.flatMap(e => (e.kind === "binder" ? [e.id] : []))
-
 // 確かめ c が、利用者が答えているシートのバインダを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか
 function keepsOpenSheets(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind !== "folder" || !c.before) return true
-  const after = c.after && c.changes.place !== "trashed" ? new Set(bindersOf(c.after)) : new Set<string>()
+  const after =
+    c.after && c.changes.place !== "trashed" ? new Set(bindersOf(c.after).map(b => b.id)) : new Set<string>()
   return bindersOf(c.before)
+    .map(b => b.id)
     .filter(b => !after.has(b))
     .every(
       binder =>

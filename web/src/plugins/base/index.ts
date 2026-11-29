@@ -1,7 +1,6 @@
 // base（ほかのプラグインが読んでよいプラグイン）: ステージ（分割・閉じる）・道具の切り替え（回転ボタンと、長押しで出すアイコン）・置くのの取り消し・ダイアログと右クリックのメニューを閉じる・ブックを開く・ページ・紙・利用者の設定（言語・スキン・キーバインド・文字の色）・標準のテーマ・スキン（ダーク・ライト）と、その既定のキーバインド。
 // 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（ui.tsx）がここのコマンドを呼ぶ
 import { defineBuiltin } from "../../store/plugin"
-// 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import {
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
@@ -121,6 +120,7 @@ import {
   STANDARD,
   STICKY,
 } from "./looks"
+// 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
   MAIL,
