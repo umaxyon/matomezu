@@ -1,6 +1,7 @@
 // ホストのペアリングの画面: 「全体」でユーザー名を入れ、「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
 // ［＋］の「ホストをつなぐ」で待ち受けアドレスを手で入れて頼むと、常駐が頼みに行き、届かなければその一言を出す。
-// ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。常駐どうしの受け入れは Go のテストが確かめる
+// ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。つながらないホストは、見出しの片付けのアイコンのダイアログで選んでまとめて解く。
+// 常駐どうしの受け入れは Go のテストが確かめる
 import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { openSettings, settingsDialog } from "./helpers/settings"
 
@@ -117,4 +118,37 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await expect(page.getByRole("img", { name: "AI 用ホストリストから隠しています" })).toBeVisible()
   await page.reload()
   await expect(page.getByRole("img", { name: "AI 用ホストリストから隠しています" })).toBeVisible()
+})
+
+test("つながらないホストを片付けるダイアログは、7 日より前につながった物にチェックを付けて開き、［解く］でチェックした物だけを解く", async ({
+  page,
+}) => {
+  await connectHosts(page)
+  // つながっていないホストが無いうちは、片付けのアイコンは出ない
+  await expect(page.getByRole("button", { name: "つながらないホストを片付ける" })).toBeHidden()
+  const add = (hostId: string, userName: string, now: string) =>
+    page.request.post("/api/perform", {
+      data: {
+        actions: [
+          {
+            action: "@matomezu/network:paired-host-add",
+            args: { hostId, nameAtPairing: "box", userNameAtPairing: userName, addr: "192.0.2.1:7240" },
+            lang: "ja",
+            now,
+          },
+        ],
+      },
+    })
+  await add("a1c9".repeat(16), "old", "2026-11-01T00:00:00.000Z")
+  await add("b2d8".repeat(16), "new", new Date().toISOString())
+  await page.getByRole("button", { name: "つながらないホストを片付ける" }).click()
+  const dialog = page.getByRole("dialog", { name: "つながらないホストを片付ける" })
+  const old = dialog.getByRole("checkbox", { name: /old@box/ })
+  const fresh = dialog.getByRole("checkbox", { name: /new@box/ })
+  await expect(old).toBeChecked()
+  await expect(fresh).not.toBeChecked()
+  await dialog.getByRole("button", { name: "解く" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("button", { name: /^つながっていない ?old$/ })).toBeHidden()
+  await expect(page.getByRole("button", { name: /^つながっていない ?new$/ })).toBeVisible()
 })
