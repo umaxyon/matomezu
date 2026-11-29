@@ -69,6 +69,12 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:screen": ["@matomezu/control-center:screen"],
     "@matomezu/taskboard:ticket-screen": ["@matomezu/taskboard:ticket-screen-view"],
     "@matomezu/control-center:side": ["@matomezu/taskboard:project-list"],
+    "@matomezu/control-center:content-areas": [
+      "@matomezu/control-center:mailbox-area",
+      "@matomezu/control-center:library-area",
+      "@matomezu/control-center:projects-area",
+    ],
+    "@matomezu/control-center:footer-frames": ["@matomezu/control-center:workroom-footer"],
     "@matomezu/control-center:projects": ["@matomezu/taskboard:taskboard"],
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],

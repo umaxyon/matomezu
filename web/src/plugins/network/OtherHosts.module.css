@@ -121,7 +121,7 @@
   border-color: var(--skin-accent);
   background: var(--skin-accent);
 }
-/* 右の下の枠の、ホストの詳しい所 */
+/* フッタフレームの、ホストの詳しい所 */
 .detail {
   position: relative;
   display: flex;
