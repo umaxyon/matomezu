@@ -87,7 +87,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	// 今のプラグインでブックを確かめられるかを見る。確かめられなければ、エンジンを前の組に戻す（h.plugins と warning の一覧は前のまま）。
 	// warning の一覧に持つのは、読めない物を移したあと（移す物を 1 冊ずつの warning にしない）
-	if _, err := h.engine.CheckBooks(h.bookBodies(h.order)); err != nil {
+	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
 		if _, back := h.engine.UseFor(h.plugins, h.settingsForPlugins()); back != nil {
 			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
 		}

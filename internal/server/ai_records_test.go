@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// AI は、見せる種類（aiBrief のある対象）のレコードを、一覧（where で絞る）か 1 件で読める。見せない種類・無いレコードは 404
+// AI は、見せる種類（aiBrief のある対象）のレコードを、一覧（where で絞る）か 1 件で読める。無い種類・無いレコードは 404、在るが見せない種類は 400 で見せない種類だと断る
 func TestAIReadsRecords(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
@@ -64,9 +64,15 @@ func TestAIReadsRecords(t *testing.T) {
 	if _, got = send(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&id=t1", "", ai); !strings.Contains(got, `"record":{`) || !strings.Contains(got, `"name":"first"`) {
 		t.Fatalf("one ticket = %s", got)
 	}
-	for _, q := range []string{"kind=@matomezu/base:participant", "kind=nothing", "kind=" + ticket + "&id=nothing"} {
-		if code, _ := send(t, "GET", s.URL+"/api/ai/records?"+q, "", ai); code != 404 {
-			t.Fatalf("%s = %d", q, code)
+	for _, q := range []string{"kind=nothing", "kind=" + ticket + "&id=nothing"} {
+		if code, got := send(t, "GET", s.URL+"/api/ai/records?"+q, "", ai); code != 404 || !strings.Contains(got, "there is no such kind or record") {
+			t.Fatalf("%s = %d %s", q, code, got)
+		}
+	}
+	// 在るが AI に見せない種類（aiBrief の無い種類）は、無い種類とは分けて、見せない種類だと断る（一覧でも 1 件でも）
+	for _, q := range []string{"kind=@matomezu/base:participant", "kind=@matomezu/base:participant&id=p1"} {
+		if code, got := send(t, "GET", s.URL+"/api/ai/records?"+q, "", ai); code != 400 || !strings.Contains(got, "the kind @matomezu/base:participant is not shown to AI (its plugin gives it no aiBrief)") {
+			t.Fatalf("%s = %d %s", q, code, got)
 		}
 	}
 	if code, _ := send(t, "GET", s.URL+"/api/ai/records", "", ai); code != 400 {
