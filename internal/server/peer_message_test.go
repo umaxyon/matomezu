@@ -458,7 +458,7 @@ func TestRoomRowsKeepTheOrderOfChanges(t *testing.T) {
 	}
 }
 
-// ホストエイリアスは今の利用者名とホスト名の組（無ければペアリングしたときの組）にいつも鍵の印の頭を添え、行の名前は利用者名（無ければホスト名）で重なったときだけ頭を添える
+// ホストエイリアスは今の利用者名とホスト名の組（無ければペアリングしたときの組）にいつもホスト id の頭を添え、行の名前は利用者名（無ければホスト名）で重なったときだけ頭を添える
 func TestPairedHostLabelsAlwaysHaveTheKeyHeadAndRowNamesOnlyWhenTheyRepeat(t *testing.T) {
 	t.Parallel()
 	a, b, c := "7f3a"+strings.Repeat("0", 60), "c41e"+strings.Repeat("1", 60), "9b20"+strings.Repeat("2", 60)

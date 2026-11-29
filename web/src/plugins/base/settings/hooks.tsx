@@ -15,7 +15,7 @@ export function useUserName(): string | typeof NO_NAME {
   return typeof name === "string" && name.trim() !== "" ? name.trim() : NO_NAME
 }
 
-// 利用者の設定を変える前の止め: guard(patch, go) は、利用者の設定を patch（項目の id → 値。undefined は既定に戻す）のとおりに変えると
+// 利用者の設定を変える前の止め: guard(patch, go) は、利用者の設定を patch（項目の id → 値。null は既定に戻す。settings-set と同じ）のとおりに変えると
 // ほかのホストとつなぐのに利用者名が空になる（lacksUserName）なら、go を呼ばずに「ユーザー名を入力してください」を出す。notice はその知らせ（出していなければ null）。
 // 利用者の設定を変えるアクションが断るので、ビューは送る前に止める
 export function useUserNameGuard(): { guard: (patch: Settings, go: () => void) => void; notice: ReactNode } {
@@ -23,8 +23,12 @@ export function useUserNameGuard(): { guard: (patch: Settings, go: () => void) =
   const catalog = useCatalog().core
   const { values } = useSettings()
   const [told, setTold] = useState(false)
-  const guard = (patch: Settings, go: () => void) =>
-    lacksUserName(catalog, { ...values, ...patch }) ? setTold(true) : go()
+  const guard = (patch: Settings, go: () => void) => {
+    const next: Record<string, unknown> = { ...values, ...patch }
+    for (const [id, value] of Object.entries(patch)) if (value === null) delete next[id]
+    if (lacksUserName(catalog, next)) setTold(true)
+    else go()
+  }
   const notice = told ? (
     <Notice message={t("Enter a user name")} close={t("Close")} onClose={() => setTold(false)} />
   ) : null

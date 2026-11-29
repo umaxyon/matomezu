@@ -85,7 +85,7 @@ export type PeerState = GivenPeers["paired"][number]["state"]
 export interface PeerLive {
   hostId: string
   label: string // ホストエイリアス（常駐が組む。届く行と AI の send_message の host と同じ）
-  userLabel: string // 参加者リストの行に出す名前（常駐が組む。利用者名で、重なれば鍵の印の頭を添える。画面だけ）
+  userLabel: string // 参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える。画面だけ）
   state: PeerState
   workrooms: readonly PeerWorkroom[] // 相手のワークルームの一覧の写し（つながっていなければ空）
   lastSeen: string | typeof NOT_TOLD // 最後につながった時刻
