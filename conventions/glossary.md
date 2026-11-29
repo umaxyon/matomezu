@@ -31,7 +31,7 @@
 | peer | コードで、ほかのホスト（ペアリングしたホストと、同じ LAN で見つけた、まだペアリングしていないホスト）を指す名前（`HostPeers`・`PeerLive`）。Go のパッケージ `peer` は、ホストどうしのつなぎの部品 |
 | matomezu 保管庫フォルダ | 利用者ごと・OS（WSL は distro）ごとに 1 つの、ホストが使うフォルダ（`internal/home`） |
 | WSL と Windows の相手の常駐 | matomezu 保管庫フォルダが使うと覚えた、同じマシンのもう片方の OS（Windows と WSL）で動く常駐。2 つの OS で 1 つのホストを使う形で、ペアリングしたホスト・peer とは別物。「相手の常駐」と略してよい。コードでは `counterpart`（`home.Counterpart`） |
-| WSLプロキシ | NAT の WSL で動くホストが、ホストどうしの入口を開いている間、Windows で立てる matomezu（`matomezu wsl-proxy`）。そのホストの代わりに、Windows の LAN でホストどうしの入口を受けて流し、同じ LAN のホストを見つける知らせ（mDNS）で名乗る。WSL と Windows の相手の常駐とは別物 |
+| WSLプロキシ | NAT の WSL で動くホストが、ほかのホストとつなぐ間、Windows で立てる matomezu（`matomezu wsl-proxy`）。そのホストの代わりに、Windows のファイアウォールの規則を読み書きし、Windows の LAN でホストどうしの入口を受けて流し、同じ LAN のホストを見つける知らせ（mDNS）で名乗り、見つける。WSL と Windows の相手の常駐とは別物 |
 | ホストクライアント | 画面の中で、ホストとブラウザ（URL・履歴・クリップボード・印刷など）に頼む口（`web/src/host-client`。`HostClient`） |
 | ホストのエンジン | ホストの goja で、画面と同じアクションを行う入口（`web/src/engine`） |
 
