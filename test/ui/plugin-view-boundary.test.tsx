@@ -8,12 +8,13 @@ import { NO_PAGE } from "../../web/src/core/stage"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
 import { SheetContent } from "../../web/src/plugins/base/print-preview/SheetLayers"
+import { EnabledPluginsSetting } from "../../web/src/plugins/base/settings/EnabledPluginsSetting"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { defineWidget, placeAdded } from "../../web/src/ui/layout"
-import { type AnyPluginUi, assembleUi, definePluginUi } from "../../web/src/ui/plugin"
+import { type AnyPluginUi, assembleUi, definePluginUi, NO_HELP } from "../../web/src/ui/plugin"
 import { PluginViewBoundary } from "../../web/src/ui/plugin-view-boundary"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { usePage } from "../../web/src/ui/view-hooks"
@@ -167,6 +168,36 @@ describe("描くときに投げたプラグインの物", () => {
     })
     expect(screen.getByText("second page")).toBeTruthy()
     expect(screen.queryByText("notesでエラーが起きました")).toBeNull()
+  })
+})
+
+describe("設定のプラグインの行", () => {
+  test("この窓で描く所が止まった追加プラグインの行に、警告を出す", () => {
+    const plugins = [
+      ...BUILTIN_UI,
+      definePluginUi(definePlugin({ id: "w" }), {
+        widgets: [defineWidget({ id: "w:boom", slots: ["root"], place: "root", view: Boom })],
+      }),
+      definePluginUi(definePlugin({ id: "v" }), {}),
+    ]
+    const instance = createMatomezu({ plugins, partial: true, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
+    render(
+      <MatomezuProvider instance={instance} layout={placeAdded(DEFAULT_LAYOUT, instance.plugins)}>
+        <WindowRoot />
+        <EnabledPluginsSetting
+          label="プラグイン"
+          help={NO_HELP}
+          value={["w", "v"]}
+          onChange={() => {}}
+          onReset={() => {}}
+        />
+      </MatomezuProvider>,
+    )
+    const warned = screen.getAllByText("⚠ この画面で、描くときにエラーが起きました（読み直すと消えます）")
+    expect(warned.length).toBe(1)
+    expect(warned[0]!.closest("label")?.textContent).toContain("w")
+    expect(warned[0]!.closest("label")?.textContent).not.toContain("v ")
+    takeStoppedViews()
   })
 })
 

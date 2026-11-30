@@ -1,6 +1,14 @@
 // プラグインの描く物が描くときに投げた例外を受け止め、その所だけを止める（ほかの画面と操作は動くまま）。
 // 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、画面を読み直すまで描き直さない
-import { Component, type ComponentType, createContext, type ReactNode, useContext, useEffect } from "react"
+import {
+  Component,
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+} from "react"
 import { splitId } from "../core/names"
 import styles from "./plugin-view-boundary.module.css"
 
@@ -41,8 +49,40 @@ const toConsole: Log = (text, ...more) => console.error(text, ...more)
 export interface StoppedViews {
   log: Log
   mark(plugin: string): { title: string; line: string }
+  plugins: StoppedPlugins
 }
 export const StoppedViewsContext = createContext<StoppedViews | null>(null)
+
+// この窓で、描く所が止まったプラグイン（窓ごとに覚え、読み直すと消える。設定のプラグインの行が警告を出す）
+export interface StoppedPlugins {
+  add(plugin: string): void
+  subscribe(listener: () => void): () => void
+  get(): ReadonlySet<string>
+}
+export function createStoppedPlugins(): StoppedPlugins {
+  let plugins: ReadonlySet<string> = new Set()
+  const listeners = new Set<() => void>()
+  return {
+    add: plugin => {
+      if (plugins.has(plugin)) return
+      plugins = new Set([...plugins, plugin])
+      for (const l of listeners) l()
+    },
+    subscribe: listener => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    get: () => plugins,
+  }
+}
+const NO_PLUGINS: ReadonlySet<string> = new Set()
+const NO_STOPPED_PLUGINS: StoppedPlugins = { add: () => {}, subscribe: () => () => {}, get: () => NO_PLUGINS }
+
+// この窓で、描く所が止まったプラグイン（止まると描き直す）
+export function useStoppedPlugins(): ReadonlySet<string> {
+  const plugins = useContext(StoppedViewsContext)?.plugins ?? NO_STOPPED_PLUGINS
+  return useSyncExternalStore(plugins.subscribe, plugins.get)
+}
 
 // 描く物（開いたページなど）。変わると、止めた所をもう一度描いてみる（同じビューが別の物を描くとき、前の物で止めたままにしない）
 export const StoppedViewSubject = createContext<unknown>(undefined)
@@ -69,11 +109,13 @@ export function PluginViewBoundary({
   children: ReactNode
 }) {
   const origin = { ...given, plugin: given.plugin ?? splitId(given.id).owner ?? given.id }
+  const views = useContext(StoppedViewsContext)
   return (
     <Boundary
       origin={origin}
       fallback={fallback === undefined ? <StoppedMark plugin={origin.plugin} /> : fallback}
-      log={useContext(StoppedViewsContext)?.log ?? toConsole}
+      log={views?.log ?? toConsole}
+      onStop={plugin => views?.plugins.add(plugin)}
       subject={useContext(StoppedViewSubject)}
     >
       {children}
@@ -82,7 +124,10 @@ export function PluginViewBoundary({
 }
 
 type BoundaryState = { stopped: boolean; subject: unknown }
-class Boundary extends Component<BoundaryProps & { log: Log; subject: unknown }, BoundaryState> {
+class Boundary extends Component<
+  BoundaryProps & { log: Log; onStop: (plugin: string) => void; subject: unknown },
+  BoundaryState
+> {
   override state: BoundaryState = { stopped: false, subject: this.props.subject }
   static getDerivedStateFromProps(props: { subject: unknown }, state: BoundaryState): Partial<BoundaryState> | null {
     return props.subject === state.subject ? null : { stopped: false, subject: props.subject }
@@ -92,6 +137,7 @@ class Boundary extends Component<BoundaryProps & { log: Log; subject: unknown },
   }
   override componentDidCatch(error: unknown) {
     logStoppedView(this.props.log, this.props.origin, error)
+    this.props.onStop(this.props.origin.plugin)
   }
   override render() {
     return this.state.stopped ? this.props.fallback : this.props.children
