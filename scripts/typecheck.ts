@@ -39,15 +39,12 @@ function check(project: string): Promise<Checked> {
 // 同時に流す数は、tsc 1 つが 1 コアと 1〜2GB を使うので、コアの半分まで
 export async function checkAll(projects: string[], width = Math.max(1, Math.floor(availableParallelism() / 2))) {
   const results: Checked[] = []
-  let next = 0
+  const queue = [...projects]
   const worker = async () => {
-    while (next < projects.length) {
-      const project = projects[next++]!
-      results.push(await check(project))
-    }
+    for (let project = queue.shift(); project !== undefined; project = queue.shift()) results.push(await check(project))
   }
   await Promise.all(Array.from({ length: Math.min(width, projects.length) }, worker))
-  return projects.map(p => results.find(r => r.project === p)!)
+  return projects.flatMap(p => results.filter(r => r.project === p))
 }
 
 if (import.meta.main) {
