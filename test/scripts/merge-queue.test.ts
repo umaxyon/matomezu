@@ -14,13 +14,17 @@ import {
   errorLines,
   fastForward,
   GENERATED,
+  gather,
   git,
   goFailures,
   historyLine,
   playwrightFailures,
   pushMain,
   type Regenerate,
+  type Report,
   rebuildsFor,
+  reportFor,
+  resultOf,
   runStep,
   type Stacked,
   type Step,
@@ -578,4 +582,49 @@ test("main を進めるロックは 1 本ずつで、先に持った物が放す
   release()
   await Promise.all([first, second])
   expect(order).toEqual(["first", "first done", "second"])
+})
+
+test("ロックを取った回は、並んでいるほかの頼みを、並んだ順に一緒に重ねる（自分・結果の書いてある頼み・同じブランチの頼みは除く）", () => {
+  const common = mkdtempSync(join(tmpdir(), "merge-queue-gather-"))
+  dirs.push(common)
+  mkdirSync(join(common, "merge-queue", "requests"), { recursive: true })
+  const req = (pid: number, branch: string) => ({
+    branch,
+    sha: String(pid).repeat(40),
+    worktree: `/w/${pid}`,
+    pid,
+    at: `2026-01-01T00:00:0${7 - pid}Z`,
+  })
+  writeFileSync(resultOf(common, 3), "{}")
+  const queued = [
+    req(1, "feat/me"),
+    req(2, "feat/a"),
+    req(3, "feat/done"),
+    req(4, "feat/mine"),
+    req(5, "feat/a"),
+    req(6, "feat/b"),
+  ]
+  const got = gather(common, resultOf(common, 1), [{ name: "feat/mine", sha: "x" }], queued)
+  expect(got.map(g => g.candidate.name)).toEqual(["feat/b", "feat/a"])
+  expect(got.map(g => g.result)).toEqual([resultOf(common, 6), resultOf(common, 5)])
+})
+
+test("一緒に流した頼みには、そのブランチの行き先と作り直して解いた物だけを返し、行き先の無いブランチは main-side にする", () => {
+  const report: Report = {
+    outcomes: [
+      { name: "feat/a", sha: "1", kind: "merged" },
+      { name: "feat/b", sha: "2", kind: "failed", base: "m", logs: "/l", why: ["unit"] },
+    ],
+    regenerated: [{ name: "feat/a", sha: "1" }],
+    flaky: [],
+    pushed: { ok: true },
+    rebuilt: ["web"],
+  }
+  expect(reportFor(report, [{ name: "feat/b", sha: "2" }])).toEqual({
+    ...report,
+    outcomes: report.outcomes.slice(1),
+    regenerated: [],
+  })
+  expect(reportFor(report, [{ name: "feat/a", sha: "1" }]).regenerated).toEqual([{ name: "feat/a", sha: "1" }])
+  expect(reportFor(report, [{ name: "feat/c", sha: "9" }]).outcomes.map(o => o.kind)).toEqual(["main-side"])
 })
