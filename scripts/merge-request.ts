@@ -7,6 +7,7 @@
 //   3. 並んでいる印（requestsDir の下の <pid>.json）を置く。restart-subs は印のある worktree のサブを起動し直さない
 //   4. main の worktree の scripts/merge-queue.ts を --push で流す。このスクリプトとは切り離すので、待つ間にこれが止められても、
 //      キューは終わりまで流れ、履歴（merge-queue.ts の HISTORY）に残る。キューのロックで 1 本ずつ並ぶ
+//      前の回がロックを取った時に並んでいれば、その回に一緒に重ねて流され、結果はその回が書く
 //   5. キューの結果を出し、外されたら次にする事を添える。印を消す。
 //      入った物（2 でも 4 でも）が指摘改善事例を変えていたら、main_manager に知らせるよう添える
 // 入れば 0、外されれば 1、並べなければ 2 で終わる
@@ -17,7 +18,6 @@ import {
   existsSync,
   mkdirSync,
   openSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -33,44 +33,13 @@ import {
   type Outcome,
   pushMain,
   queueDir,
+  queuedRequests,
   type Report,
+  type Request,
+  requestsDir,
   unreadByTestsBetween,
   withMainLock,
 } from "./merge-queue"
-
-// 並んでいる印。pid はこのスクリプトのプロセス
-export type Request = { branch: string; sha: string; worktree: string; pid: number; at: string }
-
-export const requestsDir = (common: string) => join(queueDir(common), "requests")
-
-// pid が使い回されたほかのプロセスを、並んでいると見ない
-const alive = (pid: number) => {
-  try {
-    return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("merge-request.ts")
-  } catch {
-    return false
-  }
-}
-
-// 並んでいる印のファイル（<pid>.json）。同じ置き場の結果とログは印でない
-const MARK = /^\d+\.json$/
-
-// 並んでいる頼み。プロセスの無い印は消す
-export function queuedRequests(common: string, isAlive = alive): Request[] {
-  const dir = requestsDir(common)
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter(f => MARK.test(f))
-    .flatMap(f => {
-      const path = join(dir, f)
-      try {
-        const r = JSON.parse(readFileSync(path, "utf8")) as Request
-        if (isAlive(r.pid)) return [r]
-      } catch {}
-      rmSync(path, { force: true })
-      return []
-    })
-}
 
 export type Situation = {
   branch: string | undefined
@@ -222,6 +191,8 @@ async function request(): Promise<number> {
   const result = join(requestsDir(common), `${process.pid}.result`)
   const out = join(requestsDir(common), `${process.pid}.log`)
   const me: Request = { branch, sha, worktree: dir, pid: process.pid, at: new Date().toISOString() }
+  // pid が使い回されていれば、止められた前の頼みの結果が残っている。一緒に流された物と取り違えないよう、並ぶ前に消す
+  rmSync(result, { force: true })
   writeFileSync(mark, JSON.stringify(me))
   try {
     console.log(`並んだ: ${branch} ${sha.slice(0, 8)}`)
