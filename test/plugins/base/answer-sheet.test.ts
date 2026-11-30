@@ -92,7 +92,27 @@ function world() {
     )
   const settle = (id: string, outcome: string) =>
     act(USER, "answer-sheet-settle", { book: "b1", outcome }, { record: id })
-  return { act, ai, room, sheet, open, answer, settle }
+  // 決着したシートを n 件、クエスチョン q に足す（テストの用意）
+  const settled = (n: number) => {
+    const sheets = Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [
+        `old${i}`,
+        {
+          id: `old${i}`,
+          book: "b1",
+          binder: "q",
+          workroom: room,
+          state: "cancelled",
+          answers: {},
+          openedAt: "2026-11-28T00:00:00.000Z",
+          settledAt: "2026-11-28T00:00:00.000Z",
+        },
+      ]),
+    )
+    w = { ...w, records: { ...w.records, [ANSWER_SHEET.id]: { ...w.records[ANSWER_SHEET.id], ...sheets } } }
+  }
+  const count = () => Object.keys(w.records[ANSWER_SHEET.id] ?? {}).length
+  return { act, ai, room, sheet, open, answer, settle, settled, count }
 }
 
 test("AI が開くと、答えているシートができ、AI 編集チケットが開く。答えると貯まり、サブミットすると問うたワークルームの今の名前へ答えが届いてチケットが閉じる", () => {
@@ -259,4 +279,21 @@ test("ゴミ箱を空にしても、消えたクエスチョンのシートが�
   act(USER, "entry-trash", { entry: "b1" })
   expect(act(USER, "trash-empty", {}).ok).toBe(true)
   expect(sheet(id)).toBeUndefined()
+})
+
+test("ブックの中でクエスチョンを消すと、決着したシートも同じ書き込みで消える（core が boundEntry で消す）", () => {
+  const { act, sheet, open, settle } = world()
+  const id = open().result?.sheet as string
+  settle(id, "cancelled")
+  const removed = act(USER, "binder-remove", { binder: "q" }, { book: "b1" })
+  expect(removed, JSON.stringify(removed)).toMatchObject({ ok: true })
+  expect(sheet(id)).toBeUndefined()
+})
+
+test("結び付くシートは、RECORDS_MAX を超えても 1 回の書き込みで全部消える", () => {
+  const { act, settled, count } = world()
+  settled(300)
+  expect(count()).toBe(300)
+  expect(act(USER, "binder-remove", { binder: "q" }, { book: "b1" }).ok).toBe(true)
+  expect(count()).toBe(0)
 })

@@ -40,7 +40,16 @@ import { brokenIn } from "./perform-library"
 import { NOT_IN_BOOK, type PermitContext, type Permitted, permitted } from "./perform-permit"
 import { FOLDERS, type WithFolders } from "./permission-input"
 import type { ItemPage } from "./placed"
-import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type WithSource } from "./record-source"
+import {
+  find,
+  type RecordSource,
+  readerOf,
+  readFrom,
+  SOURCE,
+  sourceIn,
+  sourceOf,
+  type WithSource,
+} from "./record-source"
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
 import { deadReferences, newReferencesHold, unreadTargets } from "./references"
 import { sameData } from "./same"
@@ -144,6 +153,40 @@ function noRecord(
 // ブックが対象なら on のブックか、ブックの外のバインダで（ゴミ箱の中の物は無いものとして断る。ブックにだけ行えるアクションは、バインダを断る）、ページとアノテーションが対象なら on のページを持っているブックで（ブックの外のページなら、そのページで）行い、ブックの id を変えたら断る。同じ値の設定は変わらなかったとみなす。
 // ブックが変わったら、無くなった物をそのページのアノテーションのアンカーから外し（core/annotation.ts の prune）、無くなったページと、一覧から無くなったブックのページと、ゴミ箱に入ったページのアノテーションは消す
 export function performIn(
+  world: World,
+  id: string,
+  args: unknown,
+  on: ActionOn | undefined,
+  given: Omit<ActionContext, "naming">,
+): PerformedIn {
+  const done = performed(world, id, args, on, given)
+  return done.ok ? withBoundGone(given.catalog, world, done) : done
+}
+
+// 行った結果 done に、完全に消えたページ・フォルダ（バインダ・ブックも）に結び付くレコード（対象の定義の boundEntry）を消す変わりを足した物。
+// 同じ書き込みで消し、RECORDS_MAX にもフォローステップにも数えない。done がもう変えているレコードは、そのまま
+function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<PerformedIn, { ok: true }>): PerformedIn {
+  const gone = [...Object.entries(done.changes?.pages ?? {}), ...Object.entries(done.changes?.folders ?? {})].flatMap(
+    ([id, row]) => (row === REMOVED ? [id] : []),
+  )
+  const bound = [...catalog.subjects.values()].filter(s => s.boundEntry !== undefined)
+  if (gone.length === 0 || bound.length === 0) return done
+  const source = world.source ?? sourceOf(world.records)
+  const had = new Set((done.records ?? []).map(c => `${c.subject}\n${c.id}`))
+  const removed: RecordChange[] = []
+  for (const s of bound)
+    for (const entry of gone)
+      for (const id of Object.keys(find(catalog, source, s.id, [{ key: s.boundEntry as string, eq: entry }], true))) {
+        const key = `${s.id}\n${id}`
+        if (had.has(key)) continue
+        had.add(key)
+        removed.push({ subject: s.id, id, record: REMOVED })
+      }
+  return removed.length === 0 ? done : { ...done, records: [...(done.records ?? []), ...removed] }
+}
+
+// performIn の本体（結び付くレコードを足す前）
+function performed(
   world: World,
   id: string,
   args: unknown,

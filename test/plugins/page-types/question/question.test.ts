@@ -222,3 +222,13 @@ test("答えている途中のクエスチョンが在るワーカーブック�
   const again = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
   expect(again.ok).toBe(true)
 })
+
+test("決着したシートのクエスチョンが在るワーカーブックは、ワークルームを消すとフォローステップが消し、シートも同じ書き込みで消える", () => {
+  const { act, ai, room, sheet } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as { book: string; binder: string }
+  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
+    ?.sheet as string
+  act(USER, "@matomezu/base:answer-sheet-settle", { book: asked.book, outcome: "cancelled" }, { record: id })
+  expect(act(USER, "@matomezu/base:workroom-remove", {}, { record: room }).ok).toBe(true)
+  expect(sheet(id)).toBeUndefined()
+})

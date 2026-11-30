@@ -2,6 +2,7 @@
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
 import { aiAuth, CONTROL_CENTER_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { storedRecords } from "./helpers/stored"
 
 // 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -500,4 +501,26 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(page.getByRole("button", { name: /右/ }).first()).toBeVisible()
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+})
+
+test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = await member(page, "たずね")
+  await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "配置の相談", questions: [{ title: "名前", question: "この物の名前は？" }] },
+    },
+    ai,
+  )
+  const { book, binder } = asked.result as { book: string; binder: string }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  const sheet = (opened.result as { sheet: string }).sheet
+  await perform(page, "@matomezu/base:answer-sheet-settle", { book, outcome: "cancelled" }, { record: sheet })
+  expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
+  expect((await perform(page, "@matomezu/base:binder-remove", { binder }, { book })).ok).toBe(true)
+  expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)
 })
