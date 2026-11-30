@@ -12,19 +12,24 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
 )
+
+// versionPattern は、プラグインの版の形: semver 2.0.0（https://semver.org の正規表現。頭に v を付けない）
+var versionPattern = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`)
 
 // ManifestFile は、フォルダに置くプラグインの説明のファイルの名前
 const ManifestFile = "matomezu.json"
 
 // Manifest は、コードを動かす前に読むプラグインの説明
 type Manifest struct {
-	ID     string `json:"id"`     // プラグインの id（engine の default の id と同じ）
-	Engine string `json:"engine"` // ホストのエンジンで動かす入口（フォルダからのパス）
-	UI     string `json:"ui"`     // 画面で読む入口（フォルダからのパス）
+	ID      string `json:"id"`      // プラグインの id（engine の default の id と同じ）
+	Version string `json:"version"` // プラグインの版（semver の形。versionPattern）
+	Engine  string `json:"engine"`  // ホストのエンジンで動かす入口（フォルダからのパス）
+	UI      string `json:"ui"`      // 画面で読む入口（フォルダからのパス）
 	// 【ユーザー指示】作ったときのプラグイン API の版。プラグインを配ったあと、本体の版と合うかを確かめるためのフィールドで、外の作り手が書く約束（matomezu.json の形）の一部。
 	// 比べる相手のプラグイン API の版と、合わないときの扱いは決めていないので、ホストは読むだけで比べない。使う所が無くても、要らない物として消さない
 	PluginAPI string `json:"pluginApi,omitempty"`
@@ -82,10 +87,13 @@ func readManifest(dir string) (Manifest, error) {
 	if err := dec.Decode(&m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
-	for name, v := range map[string]string{"id": m.ID, "engine": m.Engine, "ui": m.UI} {
+	for name, v := range map[string]string{"id": m.ID, "version": m.Version, "engine": m.Engine, "ui": m.UI} {
 		if v == "" {
 			return m, fmt.Errorf("plugin %s: %s needs %q", dir, ManifestFile, name)
 		}
+	}
+	if !versionPattern.MatchString(m.Version) {
+		return m, fmt.Errorf("plugin %s: %s: version %q is not a semver version (such as 1.2.0)", dir, ManifestFile, m.Version)
 	}
 	for _, entry := range []string{m.Engine, m.UI} {
 		if filepath.IsAbs(entry) || !filepath.IsLocal(entry) {

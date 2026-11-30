@@ -17,6 +17,7 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
   // 追加プラグインの有効・無効の設定（EnabledPluginsSetting.tsx）
   "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
+  "{id} v{version}": { en: "{id} v{version}", ja: "{id} v{version}" },
   "No added plugins": { en: "No plugins have been added", ja: "追加したプラグインはありません" },
   "Disable the plugin?": { en: "Disable the plugin?", ja: "プラグインを無効にしますか？" },
   "Disabling {plugin} makes these unreadable. They move to the unreadable folder": {
