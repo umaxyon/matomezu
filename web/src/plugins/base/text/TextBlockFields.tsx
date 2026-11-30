@@ -1,5 +1,5 @@
 // 文字の領域の入力Formのコンポーネント: キャプション（と寄せ）・区切り線・本文（と寄せ。装飾できる）を、別々のコンポーネントにする（並べ方は使うダイアログが決める）。
-// どれも文字の項目の下書き text を受け、変えた下書きを onChange で返す。区切り線は本文が空の間は押せず、本文を書き始めると入る。本文は BODY_MAX 字まで
+// どれも文字の項目の下書き text を受け、変えた下書きを onChange で返す。区切り線は、ruleNeedsBody（本文があるときだけ線を引く物。リストの行）なら本文が空の間は押せず、本文を書き始めると入る。本文は BODY_MAX 字まで
 import type { ReactNode } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { Choices, controlClass, Field, rowClass, Switch } from "../dialog-host/FormParts"
@@ -56,7 +56,15 @@ export function CaptionField<T extends Pick<TextDraft, "caption" | "captionAlign
   )
 }
 
-export function DividerField<T extends TextDraft>({ text, onChange }: { text: T; onChange: (text: T) => void }) {
+export function DividerField<T extends TextDraft>({
+  text,
+  onChange,
+  ruleNeedsBody = false,
+}: {
+  text: T
+  onChange: (text: T) => void
+  ruleNeedsBody?: boolean
+}) {
   const t = useMessages(kit)
   return (
     <div className={rowClass}>
@@ -64,7 +72,7 @@ export function DividerField<T extends TextDraft>({ text, onChange }: { text: T;
       <Switch
         label={t("Divider")}
         checked={text.rule}
-        disabled={text.body === ""}
+        disabled={ruleNeedsBody && text.body === ""}
         onChange={rule => onChange({ ...text, rule })}
       />
     </div>
@@ -76,10 +84,12 @@ export function BodyField<T extends TextDraft>({
   text,
   onChange,
   rows,
+  ruleNeedsBody = false,
 }: {
   text: T
   onChange: (text: T) => void
   rows: number
+  ruleNeedsBody?: boolean
 }) {
   const t = useMessages(kit)
   const aligns = useAligns()
@@ -102,7 +112,9 @@ export function BodyField<T extends TextDraft>({
           rows={rows}
           maxLength={BODY_MAX}
           value={text.body}
-          onChange={body => onChange({ ...text, body, rule: text.body === "" && body !== "" ? true : text.rule })}
+          onChange={body =>
+            onChange({ ...text, body, rule: ruleNeedsBody && text.body === "" && body !== "" ? true : text.rule })
+          }
         />
       )}
     </Field>

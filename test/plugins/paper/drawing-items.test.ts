@@ -64,7 +64,7 @@ test("置くときに渡した項目を箱に入れ、書かなかった項目�
       y: 50,
       w: 64,
       h: 64,
-      props: { caption: "見出し", rule: true, body: "本文", captionAlign: "center", bodyAlign: "left" },
+      props: { caption: "見出し", rule: false, body: "本文", captionAlign: "center", bodyAlign: "left" },
     },
   ])
   const bad = store.actions.perform(
@@ -183,7 +183,7 @@ test("箱の編集は書いた項目だけを変え、位置・大きさと id �
       y: 20,
       w: 64,
       h: 64,
-      props: { caption: "後", rule: true, body: "本文", captionAlign: "center", bodyAlign: "left" },
+      props: { caption: "後", rule: false, body: "本文", captionAlign: "center", bodyAlign: "left" },
     },
   ])
   const bad = store.actions.perform("@matomezu/paper:item-update", { item: "n1", props: { text: "x" } }, { page: "p1" })
