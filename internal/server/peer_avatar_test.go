@@ -20,18 +20,18 @@ func TestAvatarReachesThePairedHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	setHostSettings(t, b, `{"@matomezu/base:avatar":"`+info.Asset+`","@matomezu/base:user-name":"b-renamed"}`)
-	waitFor(t, "A keeps B's avatar and name", func() bool {
+	// 窓に見せる様子は、レコードが変わったあと followPeers が読み直して追う（待たない）ので、それも待つ
+	waitFor(t, "A keeps B's avatar and name, and tells the windows", func() bool {
 		r := a.pairedHostRecords()[0]
-		return r.Avatar == info.Asset && r.UserName == "b-renamed"
+		return r.Avatar == info.Asset && r.UserName == "b-renamed" && a.HostPeers().Paired[0].Avatar == info.Asset
 	})
 	if got, err := a.Asset(info.Asset); err != nil || got == nil {
 		t.Fatalf("A has not put the picture: %v", err)
 	}
-	if got := a.HostPeers().Paired[0].Avatar; got != info.Asset {
-		t.Fatalf("A tells the windows the avatar %q", got)
-	}
 	setHostSettings(t, b, `{"@matomezu/base:avatar":null}`)
-	waitFor(t, "A drops B's avatar", func() bool { return a.pairedHostRecords()[0].Avatar == "" })
+	waitFor(t, "A drops B's avatar", func() bool {
+		return a.pairedHostRecords()[0].Avatar == "" && a.HostPeers().Paired[0].Avatar == ""
+	})
 }
 
 // 相手が答えた id と違う画像が届いたら、レコードには前の値を残す。古い版の相手（avatar を答えない）は、アバターが無いと読む
