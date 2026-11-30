@@ -11,6 +11,7 @@ export {
   AvatarView,
   BirdFaceView,
   BirdWalk,
+  BlocksView,
   BOOK_SCREEN,
   BOOKMARKS,
   BodyField,
