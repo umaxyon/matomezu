@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, posix, resolve } from "node:path"
+import { e2eEntries, e2eReads, importsIn } from "../../scripts/e2e-reads"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
 // 単体のテストの置き場: test の直下は全体を見張るテストだけ。test/<クレート> はそのクレート（かその置き場の手伝い）を、test/plugins/<置き場> はそのプラグインを、test/scripts は scripts のスクリプトを、test/clients/<AI の名前> はその AI ごとの部品を読む
@@ -67,17 +68,6 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
 // e2e が相対で読む test/ のファイルも、その先まで同じに見る
 test("e2e は web/src の値を読まない（型は読んでよい。e2e が読む test/ のファイルが読む物も見る）", () => {
   const TEST = join(ROOT, "test")
-  const importsOf = (path: string, text: string) =>
-    [
-      ...text.matchAll(
-        // 1 つの文の中だけ: 名前の並び（{ … } は行をまたいでよい）か、行の中の名前のあとの from。副作用だけの import と import() も拾う
-        /^(import|export)\s+(type\s+)?(?:[\w*\s,]*\{[^}"']*\}|[^\n"'{]*?)\s*from\s*["']([^"']+)["']|^import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']/gm,
-      ),
-    ].map(m => ({
-      typeOnly: m[3] !== undefined && m[2] !== undefined,
-      to: m[3] ?? m[4] ?? m[5]!,
-      path,
-    }))
   const withTs = (p: string) => (existsSync(p) ? p : ([".ts", ".tsx"].map(e => p + e).find(existsSync) ?? p))
   const seen = new Set<string>()
   const queue = filesUnder(join(ROOT, "e2e"))
@@ -87,7 +77,7 @@ test("e2e は web/src の値を読まない（型は読んでよい。e2e が読
     const path = queue.pop()!
     if (seen.has(path)) continue
     seen.add(path)
-    for (const i of importsOf(path, readFileSync(path, "utf8"))) {
+    for (const i of importsIn(readFileSync(path, "utf8"))) {
       if (!i.to.startsWith(".")) continue
       const target = resolve(dirname(path), i.to)
       if (slashed(target).startsWith(`${slashed(SRC)}/`)) {
@@ -100,6 +90,21 @@ test("e2e は web/src の値を読まない（型は読んでよい。e2e が読
   expect(seen.has(join(TEST, "lineup.ts"))).toBe(true)
   expect(typeReads).toBeGreaterThan(0)
   expect(offenders).toEqual([])
+})
+
+// 取り込みのキューは、差分が e2e の読まない物だけなら e2e を流さない。e2e が読む物は、相対の import とリポジトリからのパスの文字列を辿って決める（scripts/e2e-reads.ts）。
+// パスを切れ切れに組む（join("test", …)）と辿れず、その物を直した回に e2e が黙って外れる
+test("e2e が test/・scripts/ の物を読むときは、辿れる形（相対の import か、リポジトリからのパスの文字列）で読む", () => {
+  const split = e2eEntries(ROOT).flatMap(path =>
+    [...readFileSync(path, "utf8").matchAll(/["'`](?:\.\.\/)*(?:test|scripts)["'`]\s*[,)+]/g)].map(
+      m => `${relative(ROOT, path)}: ${m[0]}`,
+    ),
+  )
+  expect(split).toEqual([])
+  // 辿りが空振りしていない（e2e の常駐を作るスクリプトと、追加プラグインの見本を拾う）
+  const reads = e2eReads(ROOT)
+  expect(reads.has("scripts/e2e-build.ts")).toBe(true)
+  expect([...reads].some(p => p.startsWith("test/added-plugins/ex2/"))).toBe(true)
 })
 
 // 決まった時間だけ待つ代わりに: 画面の様子が変わるのを待つ（expect・expect.poll）。起きないはずの事は、e2e/helpers/frames.ts の afterFrames の後で確かめる。

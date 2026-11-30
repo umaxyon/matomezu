@@ -32,6 +32,7 @@ func versionOf(enabled []EnabledPlugin, id string) string {
 // ビルトインプラグインの版は常駐の版。同じ id で版だけ違う追加プラグインに入れ替えても知らせる
 func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	t.Parallel()
+	network(t)
 	a, b, _, _, _, _ := pairedReceiverWorlds(t)
 	// 重いと、つながるまでに問い直した確かめが遅れて届かないとされ、A の写しを捨てる（問い直すまで取り直さない）。
 	// 知らせと取り直しも上限を過ぎると捨てるので、最初の写しはつながりを確かめ直しながら待つ（つながった確かめは写しを取り直す）
@@ -77,6 +78,7 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 // 写しの無い相手（古い版で口が無い・まだ取っていない）と、つながっていない相手のプラグインは、分からない（画面に渡さない）
 func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	t.Parallel()
+	network(t)
 	b := "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
 	ps := newPeerState()
 	ps.known[b] = pairedHostRecord{HostID: b, Name: "desk"}
@@ -109,6 +111,7 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 // 答えの読み方: 口が無い・答えなかった物は写しを変えず、答えたのに読めない物は写しを捨て（分からない）、id か版が長すぎる・空の物は落とす
 func TestReadPluginsAnswer(t *testing.T) {
 	t.Parallel()
+	network(t)
 	many := make([]EnabledPlugin, pluginsMax+1)
 	for i := range many {
 		many[i] = EnabledPlugin{ID: "p", Version: "1.0.0"}
@@ -145,6 +148,7 @@ func TestReadPluginsAnswer(t *testing.T) {
 // 受けるプラグインの id は、JS の文字列の長さで 214 まで
 func TestFitsPluginID(t *testing.T) {
 	t.Parallel()
+	network(t)
 	for _, c := range []struct {
 		id   string
 		want bool

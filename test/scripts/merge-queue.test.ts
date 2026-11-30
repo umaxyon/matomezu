@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import {
@@ -12,12 +12,18 @@ import {
   candidateOf,
   collect,
   errorLines,
+  FULL_RUN,
+  FULL_RUN_EVERY_MS,
   fastForward,
+  fullRunDue,
   GENERATED,
   gather,
   git,
   goFailures,
   historyLine,
+  type NetTouch,
+  netTouchOf,
+  type Plan,
   playwrightFailures,
   pushMain,
   type Regenerate,
@@ -30,6 +36,7 @@ import {
   type Step,
   type StepResult,
   stack,
+  stepsFor,
   succeeded,
   summary,
   UNREAD_BY_TESTS,
@@ -562,6 +569,79 @@ test.skipIf(noFlock)("テストのあと main がほかの物で進んでいれ�
   expect(runs).toBe(2)
   expect(a.kind).toBe("merged")
 })
+
+test("e2e は、どれも中身の直しで、テストの読まない md か e2e の読まない scripts/・test/ の物なら流さない", () => {
+  const reads = new Set(["scripts/e2e-build.ts", "test/lineup.ts"])
+  const none: NetTouch = () => false
+  const e2e = (diff: string) => stepsFor(diff, reads, none).e2e
+  expect(e2e("")).toBe(false)
+  expect(e2e("M\tscripts/merge-queue.ts\nM\ttest/scripts/merge-queue.test.ts\nM\tdocs/a.md")).toBe(false)
+  expect(e2e("M\tscripts/e2e-build.ts")).toBe(true)
+  expect(e2e("M\ttest/lineup.ts")).toBe(true)
+  expect(e2e("M\tweb/src/ui/a.ts")).toBe(true)
+  expect(e2e("M\tinternal/server/a.go")).toBe(true)
+  expect(e2e("M\te2e/a.spec.ts")).toBe(true)
+  expect(e2e("A\tscripts/new.ts")).toBe(true)
+  expect(e2e("R100\tscripts/a.ts\tscripts/b.ts")).toBe(true)
+})
+
+test("ペアやホストをまたぐテストは、印の付いたテストのファイルか、その Go のテストが確かめるファイルか、internal/peer が変わったら流す", () => {
+  const d = tmp()
+  const put = (rel: string, text: string) => {
+    mkdirSync(dirname(join(d, rel)), { recursive: true })
+    writeFileSync(join(d, rel), text)
+  }
+  put("internal/server/peer_test.go", "func TestX(t *testing.T) {\n\tt.Parallel()\n\tnetwork(t)\n}\n")
+  put("internal/server/book_test.go", "func TestY(t *testing.T) {\n\tt.Parallel()\n}\n")
+  put("e2e/pairing.spec.ts", 'test("a", { tag: "@net" }, async () => {})\n')
+  put("e2e/book.spec.ts", 'test("b", async () => {})\n')
+  const touch = netTouchOf(d)
+  const net = (diff: string) => stepsFor(diff, new Set(), touch).net
+  expect(net("M\tinternal/server/peer_test.go")).toBe(true)
+  expect(net("M\tinternal/server/peer.go")).toBe(true)
+  expect(net("D\tinternal/peer/mdns.go")).toBe(true)
+  expect(net("M\te2e/pairing.spec.ts")).toBe(true)
+  expect(net("R100\tinternal/server/old.go\tinternal/server/peer.go")).toBe(true)
+  expect(net("M\tinternal/server/book.go\nM\tinternal/server/book_test.go\nM\te2e/book.spec.ts")).toBe(false)
+})
+
+test("全部を流すのは、全部を流して通った記録が無いか、そこから 5 時間がたったあと", () => {
+  const d = tmp()
+  const at = new Date("2026-12-01T00:00:00Z")
+  expect(fullRunDue(d, at)).toBe(true)
+  writeFileSync(join(d, FULL_RUN), at.toISOString())
+  expect(fullRunDue(d, new Date(at.getTime() + FULL_RUN_EVERY_MS - 1))).toBe(false)
+  expect(fullRunDue(d, new Date(at.getTime() + FULL_RUN_EVERY_MS))).toBe(true)
+})
+
+test.skipIf(noFlock)(
+  "全部を流す回が通ったら始まりの時刻を残し、5 時間のうちは差分で選ぶ。落ちた回は残さない",
+  async () => {
+    const r = repo()
+    const logs = tmp()
+    const plans: Plan[] = []
+    const record = (results: StepResult[]) => async (_q: string, _l: string, plan: Plan) => {
+      plans.push(plan)
+      return results
+    }
+    const t0 = new Date("2026-12-01T00:00:00Z")
+    const failed: StepResult[] = [{ step: "fake", ok: false, failures: [], log: "", rerun: "none" }]
+    const b1 = r.branch("b1", "scripts/x.ts", "1\n")
+    expect((await attempt({ main: r.main, queue: r.queue, logs }, [b1], record(failed), () => t0)).kind).toBe("failed")
+    expect(existsSync(join(logs, FULL_RUN))).toBe(false)
+    expect((await attempt({ main: r.main, queue: r.queue, logs }, [b1], record(passed), () => t0)).kind).toBe("merged")
+    expect(readFileSync(join(logs, FULL_RUN), "utf8")).toBe(t0.toISOString())
+    const b2 = r.branch("b2", "scripts/y.ts", "2\n")
+    const later = new Date(t0.getTime() + 60_000)
+    await attempt({ main: r.main, queue: r.queue, logs }, [b2], record(passed), () => later)
+    expect(plans).toEqual([
+      { e2e: true, net: true, full: true },
+      { e2e: true, net: true, full: true },
+      { e2e: false, net: false, full: false },
+    ])
+    expect(readFileSync(join(logs, FULL_RUN), "utf8")).toBe(t0.toISOString())
+  },
+)
 
 test.skipIf(noFlock)("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
   const { main } = repo()

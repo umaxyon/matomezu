@@ -10,6 +10,7 @@ import (
 // B がアバターと利用者名を変えると、知らせを受けた A が hello を頼み直して画像を取り、ペアリングしたホストのレコードに書く。B がアバターを外すと、A のレコードからも外れる
 func TestAvatarReachesThePairedHost(t *testing.T) {
 	t.Parallel()
+	network(t)
 	a, b, _, _ := pair(t)
 	waitFor(t, "both connected", func() bool {
 		pa, pb := a.HostPeers().Paired, b.HostPeers().Paired
@@ -37,6 +38,7 @@ func TestAvatarReachesThePairedHost(t *testing.T) {
 // 相手が答えた id と違う画像が届いたら、レコードには前の値を残す。古い版の相手（avatar を答えない）は、アバターが無いと読む
 func TestKeepPeerAvatarKeepsTheOldOneWhenThePictureDiffers(t *testing.T) {
 	t.Parallel()
+	network(t)
 	h := emptyHub(t)
 	png := rasterBytes(t, "png", 2, 2)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(png) }))

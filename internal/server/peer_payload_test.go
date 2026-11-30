@@ -34,6 +34,7 @@ func pairedReceiverWorlds(t *testing.T) (a, b *Hub, aURL, bURL, tallyID, s2 stri
 // ほかのホストへの matomezu ペイロード: 送ったバルクは運び終わるのを待たずに答え、運べなかった 1 通は送ったホストで届かなかった結果の先を行う（理由は決めた物だけ）
 func TestPayloadsAcrossHosts(t *testing.T) {
 	t.Parallel()
+	network(t)
 	a, b, aURL, bURL, id, s2 := pairedReceiverWorlds(t)
 	la := aliasIn(t, b)
 	bID := b.selfHostID()
