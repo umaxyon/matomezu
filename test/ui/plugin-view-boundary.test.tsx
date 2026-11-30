@@ -7,12 +7,14 @@ import { HOME_ID } from "../../web/src/core/folders"
 import { NO_PAGE } from "../../web/src/core/stage"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
+import { SheetContent } from "../../web/src/plugins/base/print-preview/SheetLayers"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { defineWidget, placeAdded } from "../../web/src/ui/layout"
 import { type AnyPluginUi, assembleUi, definePluginUi } from "../../web/src/ui/plugin"
+import { PluginViewBoundary } from "../../web/src/ui/plugin-view-boundary"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { usePage } from "../../web/src/ui/view-hooks"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
@@ -149,6 +151,66 @@ describe("描くときに投げたプラグインの物", () => {
     })
     expect(screen.getByText("second page")).toBeTruthy()
     expect(screen.queryByText("notesでエラーが起きました")).toBeNull()
+  })
+})
+
+describe("ほかのプラグインの描く物を描く所", () => {
+  test("印刷区画のビューが投げたら、その所にプレゼンテーションを出したプラグインの印を出す", () => {
+    const look = definePresentation({ id: "notes:note" })
+    const note = definePageType({
+      id: "notes:note",
+      version: 1,
+      title: "@matomezu/drawing:Drawing",
+      grouping: "none",
+      paper: { allowed: ["@matomezu/base:a4"], default: "@matomezu/base:a4", orientation: "landscape" },
+      items: { allowed: [] },
+      actions: {},
+      theme: "@matomezu/base:standard",
+      themeTypes: ["@matomezu/base:diagram"],
+      presentation: look.id,
+      tokens: [],
+    })
+    const plugins = [
+      ...BUILTIN_UI,
+      definePluginUi(definePlugin({ id: "notes", pageTypes: [note], presentations: [look] }), {
+        presentationViews: { "notes:note": { view: () => null, printSheet: Boom } },
+      }),
+    ]
+    const instance = createMatomezu({ plugins, partial: true, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
+    render(
+      <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
+        <SheetContent
+          page={{ id: "p1", type: "notes:note" } as never}
+          column={0}
+          row={0}
+          paper={{ w: 100, h: 100 }}
+          measured={undefined}
+          zoom={1}
+        />
+      </MatomezuProvider>,
+    )
+    expect(screen.getByText("notesでエラーが起きました")).toBeTruthy()
+    expect(takeStoppedViews()).toEqual([
+      `matomezu: a plugin's view stopped: notes @matomezu/base:print-sheet notes:note: boom`,
+    ])
+  })
+
+  test("止めた物のプラグインを書かなければ、id の持ち主を出す", () => {
+    const instance = createMatomezu({
+      plugins: BUILTIN_UI,
+      partial: true,
+      controlCenter: BUILTIN_CONTROL_CENTER,
+      lang: "ja",
+    })
+    render(
+      <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
+        <PluginViewBoundary origin={{ kind: "w:tile", id: "@ex/game:area" }}>
+          <Boom />
+        </PluginViewBoundary>
+      </MatomezuProvider>,
+    )
+    expect(screen.getByText("@ex/gameでエラーが起きました")).toBeTruthy()
+    expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: @ex/game w:tile @ex/game:area: boom`])
   })
 })
 

@@ -2,7 +2,7 @@
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
 import { type CommandId, type MessageKey, NO_NAME } from "../../plugin-api"
-import { useCommand, useMessages, useT, useUiCatalog } from "../../plugin-api/ui"
+import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../plugin-api/ui"
 import {
   AvatarView,
   Band,
@@ -52,7 +52,12 @@ export function UserPanel({
   const tiles: Tile[] = [
     ...areas.map(a => ({
       label: translate(a.title),
-      icon: a.icon,
+      // コンテンツエリアを置くプラグインの絵が投げたら、絵を出さない（名前は tip と aria-label に残る）
+      icon: (
+        <PluginViewBoundary origin={{ kind: kit.name("content-area-tile"), id: a.id }} fallback={null}>
+          {a.icon}
+        </PluginViewBoundary>
+      ),
       onClick: () => onShow(a.id),
       pressed: a.id === shown,
       command: a.command,
