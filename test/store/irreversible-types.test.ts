@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { irreversibleRowsIn } from "../../web/src/core/history"
 import type { Book } from "../../web/src/core/schema/book"
 import { BUILTIN } from "../../web/src/plugins"
-import { holdsIrreversible } from "../../web/src/plugins/base/library/irreversible"
+import { holdsQuestion } from "../../web/src/plugins/base/library/irreversible"
 import { QUESTION } from "../../web/src/plugins/page-types/question/question"
 import { assemble } from "../../web/src/store/plugin"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
@@ -39,6 +39,19 @@ test("クエスチョンを消しても画面の履歴の段は増えず、前�
   expect(undo()).toBe(1)
   store.actions.command("s1", "@matomezu/base:undo")
   expect(now().lineup.map(e => e.id)).toEqual([])
+})
+
+test("同じアクションバルクでクエスチョンを消せば、前に行ったアクションの変更も画面の履歴に入らない", async () => {
+  const { store, now, undo } = ready(book())
+  store.actions.perform(
+    "@matomezu/base:page-add",
+    { type: SLIDE, title: "s", into: { newBinder: "S" } },
+    { book: "b1" },
+  )
+  store.actions.perform("@matomezu/base:binder-remove", { binder: "q1" }, { book: "b1" })
+  await Promise.resolve()
+  store.receive({ ...worldRows([now()]), settings: {} }, [])
+  expect(undo()).toBe(0)
 })
 
 test("AI がクエスチョンのページを直した変更は、まだ見ていない画面の履歴の段にならない", () => {
@@ -88,7 +101,7 @@ test("追加プラグインは戻せないタイプの決めを持てない（E3
 })
 
 test("消す物が戻せないタイプを持つか: 中のバインダも見て、ほかのタイプだけなら持たない", () => {
-  const catalog = { irreversibleTypes: new Set([Q]) }
+  const catalog = newStore({ books: [] }).catalog.core
   const library = {
     pages: { p1: { kind: "page", id: "p1", type: Q }, p2: { kind: "page", id: "p2", type: SLIDE } },
     folders: {
@@ -97,8 +110,8 @@ test("消す物が戻せないタイプを持つか: 中のバインダも見て
       q1: { folderRole: "binder", id: "q1", pageType: Q, lineup: [{ kind: "page", id: "p1" }] },
     },
   } as never
-  expect(holdsIrreversible(catalog, library, "b1")).toBe(true)
-  expect(holdsIrreversible(catalog, library, "q1")).toBe(true)
-  expect(holdsIrreversible(catalog, library, "b2")).toBe(false)
-  expect(holdsIrreversible(catalog, library, "none")).toBe(false)
+  expect(holdsQuestion(catalog, library, "b1")).toBe(true)
+  expect(holdsQuestion(catalog, library, "q1")).toBe(true)
+  expect(holdsQuestion(catalog, library, "b2")).toBe(false)
+  expect(holdsQuestion(catalog, library, "none")).toBe(false)
 })
