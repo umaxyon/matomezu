@@ -87,6 +87,14 @@ func cleanup(t *testing.T, f func()) {
 // serial は、ほかのテストと並べないテストの印。何もしない。why に並べない訳を書く（test/rules が、Test 関数の最初の文が t.Parallel() か serial かを見張る）
 func serial(_ *testing.T, why string) {}
 
+// network は、ペアやホストをまたぐテストの印。最初の文（t.Parallel() か serial）のすぐあとに置く。
+// MATOMEZU_TEST_SKIP_NET=1 のとき（取り込みのキューの普段の回）は流さない。キューは、印の付いたファイルかその対象を直した回と、全部を流す回に流す
+func network(t *testing.T) {
+	if os.Getenv("MATOMEZU_TEST_SKIP_NET") == "1" {
+		t.Skip("crosses hosts: the merge queue runs it when pairing changes or in a full run")
+	}
+}
+
 func newServer(t *testing.T, stop func()) *httptest.Server {
 	return newServerWith(t, Options{Stop: stop})
 }
