@@ -57,6 +57,7 @@ import {
   openPicker,
   openPrintPreview,
   panBy,
+  previewEditing,
   resetView,
   resize,
   select,
@@ -1307,6 +1308,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     stopPlacing: id => withStageScreen(id, ws => mapStage(ws, id, s => stopPlacing(s))),
     select: (id, ids) => withStageScreen(id, ws => mapStage(ws, id, s => select(s, ids))),
     setEditing: (id, editing) => withStageScreen(id, ws => mapStage(ws, id, s => setEditing(s, editing))),
+    previewEditing: (id, draft) => withStageScreen(id, ws => mapStage(ws, id, s => previewEditing(s, draft))),
     // 道具のアイコンを開けたら、右クリックのメニューを閉じる（同時に開かない）
     openPicker: (id, at) => {
       const { window: win, contextMenu } = getState()
