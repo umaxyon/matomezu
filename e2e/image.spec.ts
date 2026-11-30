@@ -7,7 +7,7 @@ import { dropFiles } from "./helpers/files"
 import { panel } from "./helpers/note"
 import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
@@ -101,7 +101,7 @@ test("画像のページの印刷は、画像を読み終えるまで印刷の�
   await (await picked).setFiles([{ name: "待つ.png", mimeType: "image/png", buffer: PNG }])
   await home.getByRole("button", { name: "画像", exact: true }).dblclick()
   await page.getByRole("list", { name: "画像 の中身" }).getByRole("button", { name: "待つ", exact: true }).dblclick()
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   await expect(panel(page)).toContainText("印刷プレビュー")
   const print = panel(page).getByRole("button", { name: "印刷", exact: true })
   await expect(page.locator("[data-sheet]")).toHaveCount(1)

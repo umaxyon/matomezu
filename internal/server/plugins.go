@@ -38,6 +38,7 @@ func (h *Hub) startPlugins(added []*plugin.Bundle) {
 			continue
 		}
 		fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", b.Dir, err)
+		h.noteDropped(b.Dir, b.Manifest.ID, err)
 		if _, back := h.engine.UseFor(used, h.settingsForPlugins()); back != nil {
 			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
 		}
@@ -143,6 +144,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	h.plugins = next
 	h.disabled = h.engine.Disabled()
+	h.forgetDroppedOf(next)
 	// ビルトインプラグインの版（常駐の版）は動いている間は変わらないので、比べる物には入れない（同じ id で版だけ違う追加プラグインへの入れ替えも知らせる）
 	if enabled := h.enabledLocked(h.engine.Enabled(), ""); !slices.Equal(enabled, h.enabled) {
 		h.enabled = enabled

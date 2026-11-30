@@ -1,11 +1,11 @@
 // 左サイドパネルと送信トレイの e2e の補助
 import { expect, type Page } from "@playwright/test"
-import { fromMenu } from "./stage-menu"
+import { pickFromMenu } from "./stage-menu"
 
 export const leftPanel = (page: Page) => page.getByRole("complementary", { name: "左サイドパネル" })
 
 export async function openLeftPanel(page: Page) {
-  await (await fromMenu(page, "左サイドパネルを開く")).click()
+  await pickFromMenu(page, "左サイドパネルを開く")
   await expect(leftPanel(page)).toBeVisible()
 }
 

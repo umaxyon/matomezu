@@ -1,0 +1,129 @@
+package server
+
+// プラグインごとの問題: 設定画面の追加プラグインの行に出す物（立つときに読めずに外した追加プラグイン・そのプラグインの定義のせいで読めない物の数・定義の warning のあるプラグイン）。
+// 外した物は立っている間ずっと成り立つので、warning W035 の 1 行と一緒に持つ（ログと AI の actions には、その 1 行が出る）。
+// 動いている常駐への入れ替えの失敗は、前の組が残る一度きりの出来事なので持たない（頼んだ相手に断りを返す）
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/umaxyon/matomezu/internal/plugin"
+)
+
+// droppedPlugin は、立つときに読めずに外した追加プラグイン 1 つ: 名乗った id（matomezu.json が読めないか、id の決まりに合わなければ空）・フォルダ・warning W035 の 1 行（エンジンが文にできなければ空）
+type droppedPlugin struct {
+	id   string
+	dir  string
+	line string
+}
+
+// NoteDropped は、立つときに変換できずに外した追加プラグインのフォルダ dir と訳 reason を覚える（cmd が NewHub のあとに呼ぶ）
+func (h *Hub) NoteDropped(dir string, reason error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.noteDropped(dir, plugin.ManifestID(dir), reason)
+}
+
+// noteDropped は、外した追加プラグインを覚える（h.mu を持って呼ぶか、窓が無い立つときに呼ぶ）
+func (h *Hub) noteDropped(dir, id string, reason error) {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	line := ""
+	n, err := json.Marshal([]map[string]any{{
+		"code":   "W035",
+		"plugin": id,
+		"params": map[string]string{"dir": dir, "reason": reason.Error()},
+	}})
+	if err == nil {
+		var lines []string
+		if lines, err = h.engine.WarningLines(n); err == nil && len(lines) == 1 {
+			line = lines[0]
+		}
+	}
+	if line == "" {
+		fmt.Fprintln(os.Stderr, "engine: could not write the warning of a dropped plugin:", err)
+	}
+	h.dropped = append(h.dropped, droppedPlugin{id: id, dir: dir, line: line})
+}
+
+// forgetDroppedOf は、足した追加プラグイン used と同じフォルダの、外した物の覚えを消す（同じフォルダを足し直せたら、もう外れていない。h.mu を持って呼ぶ）。
+// 同じ id の別のフォルダ（同じプラグインの別の版）が足してあっても、外した物は外したまま
+func (h *Hub) forgetDroppedOf(used []*plugin.Bundle) {
+	h.dropped = slices.DeleteFunc(h.dropped, func(d droppedPlugin) bool {
+		return slices.ContainsFunc(used, func(b *plugin.Bundle) bool { return b.Dir == d.dir })
+	})
+}
+
+// PluginProblems は、プラグインごとの問題（GET /api/data の pluginProblems）。利用者が無効にしたプラグインの物は除く
+// （無効のプラグインは、その定義が台帳に無いので読めない物の持ち主になるが、行に問題は出さない。定義の warning は、定義を外して組むので出ない）
+type PluginProblems struct {
+	Dropped []DroppedPlugin     `json:"dropped"`
+	Owners  map[string][]string `json:"owners"` // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
+	Warned  []string            `json:"warned"` // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
+}
+
+// DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）
+type DroppedPlugin struct {
+	ID     string `json:"id,omitempty"`
+	Folder string `json:"folder"`
+}
+
+// windowWarnedCodes は、窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット）
+var windowWarnedCodes = []string{"W016", "W017"}
+
+// windowWarnedOf は、窓が送った warning（{code, plugin, params} の並び）のうち、定義の一部が効いていない物のプラグイン
+func windowWarnedOf(warnings json.RawMessage) []string {
+	var list []struct {
+		Code   string `json:"code"`
+		Plugin string `json:"plugin"`
+	}
+	if json.Unmarshal(warnings, &list) != nil {
+		return nil
+	}
+	var out []string
+	for _, w := range list {
+		if w.Plugin != "" && slices.Contains(windowWarnedCodes, w.Code) && !slices.Contains(out, w.Plugin) {
+			out = append(out, w.Plugin)
+		}
+	}
+	return out
+}
+
+// pluginProblems は、今のプラグインごとの問題（h.mu を持って呼ぶ）
+func (h *Hub) pluginProblems() PluginProblems {
+	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}}
+	for i, d := range h.dropped {
+		out.Dropped[i] = DroppedPlugin{ID: d.id, Folder: filepath.Base(d.dir)}
+	}
+	for id, owners := range h.unreadableOwners {
+		if kept := slices.DeleteFunc(slices.Clone(owners), func(p string) bool { return slices.Contains(h.disabled, p) }); len(kept) > 0 {
+			out.Owners[id] = kept
+		}
+	}
+	add := func(ids []string) {
+		for _, id := range ids {
+			if !slices.Contains(out.Warned, id) && !slices.Contains(h.disabled, id) {
+				out.Warned = append(out.Warned, id)
+			}
+		}
+	}
+	add(h.engine.Warned())
+	clients := slices.Sorted(maps.Keys(h.windowWarned))
+	for _, c := range clients {
+		add(h.windowWarned[c])
+	}
+	return out
+}
+
+// PluginProblems は、今のプラグインごとの問題
+func (h *Hub) PluginProblems() PluginProblems {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.pluginProblems()
+}

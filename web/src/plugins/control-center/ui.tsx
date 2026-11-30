@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import type { CommandId, MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
-import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, WIDE_SEARCH_OPENS } from "../base/ui"
+import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, MAIL_MARK, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
 import { LIBRARY_AREA_SHOW, MAILBOX_AREA_SHOW, PROJECTS_AREA_SHOW } from "./commands"
 import {
@@ -79,7 +79,7 @@ export const WORKROOM_FOOTER_WIDGET = defineWidget({
 export const MAILBOX_AREA_WIDGET = defineWidget({
   id: MAILBOX_AREA,
   slots: [CONTENT_AREAS],
-  opens: [MAIL_ACTIONS],
+  opens: [MAIL_ACTIONS, MAIL_MARK],
   [CONTENT_AREA_TILE]: {
     title: kit.message("Mailbox"),
     icon: <MailIcon />,

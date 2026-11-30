@@ -1,9 +1,9 @@
 import { expect, type Page } from "@playwright/test"
-import { footerMenuTool } from "./footer-menu"
+import { pickFooterMenuTool } from "./footer-menu"
 
 // リストを置こうとして紙の (x, y) で押し、追加のダイアログでキャプションを入れて追加する
 export async function addList(page: Page, caption: string) {
-  await (await footerMenuTool(page, "リスト")).click()
+  await pickFooterMenuTool(page, "リスト")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
   const dialog = page.getByRole("dialog", { name: "リストの追加" })

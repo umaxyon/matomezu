@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { assigneesOf } from "../../../web/src/plugins/taskboard/ticket/assignees"
-import { viewOf } from "../../../web/src/plugins/taskboard/ticket-screen"
+import { knowledgePatch, viewOf } from "../../../web/src/plugins/taskboard/ticket-screen"
 import {
   dayHeading,
   FILED,
@@ -84,4 +84,14 @@ test("履歴の行の文の出どころ: 起票・本文更新の行は題から
   expect(rowTextSource(row("@x/y:topic-review", ""), true)).toBe("topic")
   expect(rowTextSource(row("@x/y:topic-review", "文"), true)).toBe("text")
   expect(rowTextSource(row("@x/y:topic-review", ""), false)).toBe("text")
+})
+
+test("ナレッジのボタンを押すと、重ねて開いていたクエスチョンを引っ込める。右が替わるときは最大化も解き、何も替わらなければ変えない", () => {
+  const view = { ticket: "t1", mode: "rendered-only", side: "body", maximized: true, sheet: "s1" } as const
+  // 本文を出したままクエスチョンを開いていて、［本文］を押す: クエスチョンだけ引っ込め、最大化はそのまま
+  expect(knowledgePatch(view, "body")).toEqual({ sheet: undefined })
+  // ［作業ブック］を押す: 右を替え、クエスチョンを引っ込め、最大化を解く
+  expect(knowledgePatch(view, "work-book")).toEqual({ side: "work-book", maximized: false, sheet: undefined })
+  // クエスチョンを開いていなければ、今と同じボタンは何も変えない
+  expect(knowledgePatch({ ...view, sheet: undefined }, "body")).toBeUndefined()
 })

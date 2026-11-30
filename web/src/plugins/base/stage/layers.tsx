@@ -8,6 +8,7 @@ import type { ResolvedPaper } from "../../../core/paper"
 import { areaOf, NO_PAGE, NO_PAPER, NO_STAGE, NOTHING_OPENED, openedPage, paperOf } from "../../../core/stage"
 import type { StageView } from "../../../core/workspace"
 import { useMessages } from "../../../ui/i18n"
+import { StoppedViewSubject } from "../../../ui/plugin-view-boundary"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { useActions, usePage, useStage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
@@ -99,7 +100,12 @@ export function BookContentLayer() {
   if (opened === NO_PAGE) return null
   const presentation = pageType(catalog, opened.type).presentation
   const View = (views.get(presentation) ?? fail("E109", { kind: "presentation", id: presentation })).view
-  const content = <PaperNotice stage={stage} paper={opened.paper} view={<View />} />
+  // 止めたプレゼンテーションのビューは、ページを替えるともう一度描いてみる
+  const content = (
+    <StoppedViewSubject.Provider value={opened.page}>
+      <PaperNotice stage={stage} paper={opened.paper} view={<View />} />
+    </StoppedViewSubject.Provider>
+  )
   if (stage.edits !== "slide") return content
   return (
     <div className={styles.dimmed} data-content-dimmed data-content-hidden={hidden}>

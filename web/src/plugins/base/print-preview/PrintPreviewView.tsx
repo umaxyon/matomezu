@@ -18,6 +18,7 @@ import { stageIn } from "../../../core/window"
 import type { MatomezuState } from "../../../store/state"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
+import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { PageScope, useStageId } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useReadState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { useStage, useStagePan } from "../../../ui/view-hooks"
@@ -105,7 +106,10 @@ function PrintPreviewBody({ id }: { id: string }) {
   const stage = useStage() // パンの量を読まない（ずらす量は useStagePan だけが読む）
   const t = useMessages(kit)
   const catalog = useCatalog().core
-  const views = useUiCatalog().presentationViews
+  const ui = useUiCatalog()
+  const views = ui.presentationViews
+  // 測るだけのビューが投げて止まったページ（測らないページとして、測る前の大きさで印刷区画を並べる）
+  const [stoppedMeasures, setStoppedMeasures] = useState<ReadonlySet<string>>(new Set())
   const shownEntry = usePreviewed()
   // 刷る物（参照エントリは指す先の物に置き換えた物）。ページを持つステージエントリは、置き換えたページなら指す先の物
   const { printed: previewed, referred } = usePrinted(shownEntry)
@@ -138,11 +142,12 @@ function PrintPreviewBody({ id }: { id: string }) {
   const measuring = useMemo(
     () =>
       pages.flatMap(p => {
-        const Measure = views.get(pageType(catalog, p.type).presentation)?.printMeasure
+        const presentation = pageType(catalog, p.type).presentation
+        const Measure = views.get(presentation)?.printMeasure
         const paper = paperSize(catalog, p)
-        return Measure ? [{ page: p, paper, Measure }] : []
+        return Measure && !stoppedMeasures.has(p.id) ? [{ page: p, paper, Measure, presentation }] : []
       }),
-    [views, pages, catalog],
+    [views, pages, catalog, stoppedMeasures],
   )
   const measured = useMemo(
     () => new Map(measuring.map(({ page }) => [page.id, measures[page.id]?.rows ?? ("pending" as const)])),
@@ -245,10 +250,21 @@ function PrintPreviewBody({ id }: { id: string }) {
   const measuringViews = measuring.length > 0 && (
     <div ref={measureBox} className={styles.measure} aria-hidden="true">
       <Printing>
-        {measuring.map(({ page: p, paper, Measure }) => (
+        {measuring.map(({ page: p, paper, Measure, presentation }) => (
           // 測るページを、ステージの外で見るだけに描くページとして描く
           <PageScope key={p.id} outermost={entryOf(p.id)} page={p.id} zoom={1}>
-            <Measure page={p} paper={paper} report={reporterOf(p.id)} />
+            <PluginViewBoundary
+              origin={{
+                plugin: ui.presentationOwners.get(presentation) ?? presentation,
+                kind: kit.name("print-measure"),
+                id: presentation,
+              }}
+              fallback={
+                <OnStopped run={() => setStoppedMeasures(was => (was.has(p.id) ? was : new Set([...was, p.id])))} />
+              }
+            >
+              <Measure page={p} paper={paper} report={reporterOf(p.id)} />
+            </PluginViewBoundary>
           </PageScope>
         ))}
       </Printing>

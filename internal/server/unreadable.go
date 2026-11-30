@@ -75,6 +75,7 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
 		return nil, 0
 	}
 	h.settleWarning = ""
+	h.unreadableOwners = done.Owners
 	for _, m := range done.Moved {
 		fmt.Fprintln(os.Stderr, "moved to the unreadable folder:", m.ID, m.Code)
 	}

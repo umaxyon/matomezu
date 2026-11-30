@@ -8,6 +8,7 @@ import type { StartupCause, StartupError, StartupFixOutcome } from "../../../web
 import { defineLayout } from "../../../web/src/ui/layout"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
+import { takeStoppedViews } from "../../stopped-views"
 
 afterEach(cleanup)
 
@@ -84,19 +85,14 @@ test("直せたあと（窓を読み直す間）は押せないまま", async ()
   expect(screen.queryByRole("alert")).toBeNull()
 })
 
-test("起動エラーの画面に出す物を渡していない窓で描くと E214", () => {
+test("起動エラーの画面に出す物を渡していない窓で描くと E214 で止まる", () => {
   const instance = createMatomezu({ plugins: BUILTIN_UI, lang: "ja" })
-  const quiet = console.error
-  console.error = () => {}
-  try {
-    expect(() =>
-      render(
-        <MatomezuProvider instance={instance} layout={LAYOUT} warnings={[]}>
-          <WindowRoot />
-        </MatomezuProvider>,
-      ),
-    ).toThrow(expect.objectContaining({ code: "E214" }))
-  } finally {
-    console.error = quiet
-  }
+  render(
+    <MatomezuProvider instance={instance} layout={LAYOUT} warnings={[]}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  const stopped = takeStoppedViews()
+  expect(stopped).toHaveLength(1)
+  expect(stopped[0]).toContain("E214")
 })

@@ -135,13 +135,16 @@ type Hub struct {
 	hostQueues       hostQueues                         // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
 	pending          []pendingMessage                   // 承認待ちの AI 間メッセージ（届いた順。メモリだけ。pending_message.go）
 	next             int
-	actionNow        time.Time        // 前に、時点の無いアクションに入れた時点（Perform。時計が後ろへ戻っても、これより後にする）
-	ticks            int64            // フォーカスの順を振る数
-	viewed           chan struct{}    // 窓が見ているものを知らせたら閉じて、作り直す（WaitWindow）
-	plugins          []*plugin.Bundle // 足した追加プラグイン（plugins.go）
-	pluginsVersion   int64            // 追加プラグインが変わるたびに進む
-	disabled         []string         // 利用者が有効にしていない追加プラグインの id（エンジンが無効で組んだ物）
-	enabled          []EnabledPlugin  // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
+	actionNow        time.Time           // 前に、時点の無いアクションに入れた時点（Perform。時計が後ろへ戻っても、これより後にする）
+	ticks            int64               // フォーカスの順を振る数
+	viewed           chan struct{}       // 窓が見ているものを知らせたら閉じて、作り直す（WaitWindow）
+	plugins          []*plugin.Bundle    // 足した追加プラグイン（plugins.go）
+	dropped          []droppedPlugin     // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
+	unreadableOwners map[string][]string // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（書庫を整えるたびに組む。plugin_problems.go）
+	windowWarned     map[string][]string // 窓ごとの、その窓が見つけた定義の warning（置けなかったウィジェット）のあるプラグイン（plugin_problems.go）
+	pluginsVersion   int64               // 追加プラグインが変わるたびに進む
+	disabled         []string            // 利用者が有効にしていない追加プラグインの id（エンジンが無効で組んだ物）
+	enabled          []EnabledPlugin     // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
 	bookWarnings map[string]engine.BookWarning
@@ -242,7 +245,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, touched: touched, performed: map[string]Performed{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, performed: map[string]Performed{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}
