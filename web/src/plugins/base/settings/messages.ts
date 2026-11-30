@@ -19,6 +19,10 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
   "{id} v{version}": { en: "{id} v{version}", ja: "{id} v{version}" },
   "No added plugins": { en: "No plugins have been added", ja: "追加したプラグインはありません" },
+  "⚠ An error occurred while drawing on this screen (it goes away when you reload)": {
+    en: "⚠ An error occurred while drawing on this screen (it goes away when you reload)",
+    ja: "⚠ この画面で、描くときにエラーが起きました（読み直すと消えます）",
+  },
   "Disable the plugin?": { en: "Disable the plugin?", ja: "プラグインを無効にしますか？" },
   "Disabling {plugin} makes these unreadable. They move to the unreadable folder": {
     en: "Disabling {plugin} makes these unreadable. They move to the unreadable folder",
