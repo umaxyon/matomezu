@@ -60,6 +60,7 @@ export interface MatomezuState {
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPlugins: HostPlugins | null // このホストのプラグインの版（常駐が組む。ホストクライアントが知らせる。無ければ null）
+  stoppedPlugins: ReadonlySet<string> // この窓で、描く所が止まったプラグイン（窓ごとに覚え、読み直すと消える。設定のプラグインの行が警告を出す）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
   // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf・holdContents。頼んだ数だけ並ぶ。heldEntries に入り、済んだら・手放したら外す）
   askedContents: readonly string[]
@@ -414,6 +415,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setHostPeers(peers: HostPeers): void
   // このホストのプラグインの版（hostPlugins）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostPlugins(plugins: HostPlugins): void
+  // 描く所が止まったプラグイン plugins を stoppedPlugins に足す。描く所を包む枠（ui/plugin-view-boundary.tsx）だけが使う（プラグインに渡す actions には入れない）
+  addStoppedPlugins(plugins: readonly string[]): void
   // 承認待ちの AI 間メッセージを入れる（pendingMessages）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setPendingMessages(messages: readonly PendingMessage[]): void
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
@@ -509,6 +512,7 @@ export function initialState(
     hostStatus: null,
     hostPeers: null,
     hostPlugins: null,
+    stoppedPlugins: new Set(),
     pendingMessages: [],
     askedContents: [],
     lastWindow: false,

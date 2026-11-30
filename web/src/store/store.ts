@@ -1568,6 +1568,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setHostStatus: hostStatus => setState({ hostStatus }),
     setHostPeers: hostPeers => setState({ hostPeers }),
     setHostPlugins: hostPlugins => setState({ hostPlugins }),
+    addStoppedPlugins: plugins => {
+      const { stoppedPlugins } = getState()
+      if (plugins.every(p => stoppedPlugins.has(p))) return
+      setState({ stoppedPlugins: new Set([...stoppedPlugins, ...plugins]) })
+    },
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
     answerMessage: async (id, answer) => {
       if (!options.messageHost) fail("E414")

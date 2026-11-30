@@ -1,6 +1,6 @@
 // インスタンス（store・プラグインの見た目・UI マッピング）を画面の木に配る入れ物と、読む口・操作・表を取り出すフック
 
-import { createContext, type ReactNode, useContext, useMemo, useState } from "react"
+import { createContext, type ReactNode, useContext, useMemo } from "react"
 import { useStore } from "zustand"
 import type { NO_CONTROL_CENTER } from "../core/def/action"
 import { fail, matomezuError, problem } from "../core/errors"
@@ -11,7 +11,7 @@ import type { Catalog, Plugin } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
 import { checkLayout, type LayoutDef, skipAbsent } from "./layout"
 import { type AnyPluginUi, assembleUi, type UiCatalog } from "./plugin"
-import { createStoppedPlugins, type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
+import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
 interface MatomezuContext {
   store: MatomezuInstance
@@ -68,12 +68,11 @@ export function MatomezuProvider({
 // 止めた所の記録を残す所と、印の文（言語が変われば作り直す）を、プラグインの描く物を包む所（ui/plugin-view-boundary.tsx）に置く
 function StoppedViewsProvider({ instance, children }: { instance: MatomezuInstance; children: ReactNode }) {
   const lang = useStore(instance.state, s => s.lang)
-  const [plugins] = useState(createStoppedPlugins)
   const value = useMemo((): StoppedViews => {
     const { messages } = instance.catalog.core
     return {
       log: instance.log,
-      plugins,
+      stop: plugins => instance.addStoppedPlugins(plugins),
       mark: plugin => {
         const title = instance.plugins.find(p => p.id === plugin)?.title
         return {
@@ -84,7 +83,7 @@ function StoppedViewsProvider({ instance, children }: { instance: MatomezuInstan
         }
       },
     }
-  }, [instance, lang, plugins])
+  }, [instance, lang])
   return <StoppedViewsContext.Provider value={value}>{children}</StoppedViewsContext.Provider>
 }
 

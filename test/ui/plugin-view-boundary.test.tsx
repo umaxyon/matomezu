@@ -199,6 +199,19 @@ describe("設定のプラグインの行", () => {
     expect(warned[0]!.closest("label")?.textContent).not.toContain("v ")
     takeStoppedViews()
   })
+
+  test("いくつものプラグインの物を合わせて描く所が止まったら、どのプラグインも止まったと覚える", () => {
+    const instance = createMatomezu({ plugins: BUILTIN_UI, partial: true, controlCenter: BUILTIN_CONTROL_CENTER })
+    render(
+      <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
+        <PluginViewBoundary origin={{ plugin: "a b", kind: "widget", id: "a:x b:y" }} fallback={null}>
+          <Boom />
+        </PluginViewBoundary>
+      </MatomezuProvider>,
+    )
+    expect([...instance.state.getState().stoppedPlugins]).toEqual(["a", "b"])
+    takeStoppedViews()
+  })
 })
 
 describe("ほかのプラグインの描く物を描く所", () => {
