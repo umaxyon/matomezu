@@ -540,6 +540,65 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
 })
 
+test("クエスチョンの図の「元のページを開く」で「分割で開く」を選ぶと、同じブックのステージを分けて、右に元のページを開く", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = await member(page, "たずね")
+  await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
+  const first = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "下書き", questions: [{ title: "a", question: "a" }] },
+    },
+    ai,
+  )
+  const { book } = first.result as { book: string }
+  const drawn = await aiPerform(
+    page,
+    {
+      action: "@matomezu/base:page-add",
+      args: { type: "@matomezu/markdown:markdown", title: "画面の配置" },
+      on: { book },
+    },
+    ai,
+  )
+  const figure = (drawn.result as { page: string }).page
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: {
+        title: "配置の相談",
+        questions: [
+          { title: "一覧の列", question: "どちらに？", scrap: { page: figure, area: { x: 0, y: 0, w: 400, h: 200 } } },
+        ],
+      },
+    },
+    ai,
+  )
+  const { binder } = asked.result as { binder: string }
+  await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(open(ticket))
+  await page
+    .getByRole("region", { name: "チケット" })
+    .first()
+    .getByRole("button", { name: "「配置の相談」 答えています" })
+    .click()
+  await page.getByRole("region", { name: "クエスチョン" }).getByRole("button", { name: "答える" }).click()
+  await page.getByRole("menuitem", { name: "開く", exact: true }).click()
+  await expect(page.getByText("「画面の配置」から")).toBeVisible()
+  await page.getByRole("button", { name: /元のページを開く/ }).click()
+  await page.getByRole("menuitem", { name: "分割で開く" }).click()
+  // 左のステージにクエスチョンが残り、右のステージに元のページが開く
+  await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
+  await expect(page.getByRole("button", { name: "ソースだけ" })).toBeVisible()
+})
+
 test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
