@@ -50,6 +50,7 @@ export const BUILTIN_UI = [
 export const DEFAULT_LAYOUT = defineLayout({
   id: "default",
   slots: {
+    stopped: ["@matomezu/base:stopped-mark"],
     root: [
       "@matomezu/base:window",
       "@matomezu/base:dialog-host",

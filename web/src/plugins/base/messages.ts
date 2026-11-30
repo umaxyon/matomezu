@@ -31,6 +31,7 @@ import { SETTINGS_MESSAGES } from "./settings/messages"
 import { STAGE_MESSAGES } from "./stage/messages"
 import { ASK_MESSAGES } from "./stand/messages"
 import { STARTUP_ERROR_MESSAGES } from "./startup-error/messages"
+import { STOPPED_MARK_MESSAGES } from "./stopped-mark/messages"
 import { TEXT_MESSAGES } from "./text/messages"
 import { TOOL_PICKER_MESSAGES } from "./tool-picker/messages"
 import { TOOL_SWITCH_MESSAGES } from "./tool-switch/messages"
@@ -83,5 +84,6 @@ export const BASE_MESSAGES = joinMessages(
   HISTORY_MESSAGES,
   OPEN_GUIDE_MESSAGES,
   STARTUP_ERROR_MESSAGES,
+  STOPPED_MARK_MESSAGES,
   UPDATE_MESSAGES,
 )

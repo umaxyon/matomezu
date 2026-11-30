@@ -27,6 +27,10 @@ test("参加者がいるワークルームの作業机の下に、AI が足し�
   const desk = page.getByRole("list", { name: "e2e の中身" })
   await expect(desk.getByRole("button")).toHaveCount(1)
   await desk.getByRole("button").click()
+  // 押した行の「開く／分割で開く」の吹き出しが出るのを待って閉じる（出る前の dblclick は、遅れて出る吹き出しに焦点を取られる）
+  await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "ページ新規作成" })).toBeDisabled()
   await page.screenshot({ path: "test-results/workdesk-library.png" })
   await desk.getByRole("button").dblclick()

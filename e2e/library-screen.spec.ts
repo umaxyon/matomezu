@@ -1,7 +1,7 @@
 // 書庫のスクリーン: 「画面を分割」で、ブックスクリーンを左右に分けつつ窓の下半分に書庫のスクリーンを出し、選んだブックを右の空のステージに開く。
 // 選ばずに閉じる・書庫のスクリーンの外を押すと、空のステージも閉じて分割をやめる。ブラウザの戻る 1 回で、分ける前に戻る。窓が低いときは書庫のスクリーンだけを窓いっぱいに出す。
 import { BOOK_SCREEN_URL, bookScreenUrl, expect, type Page, test } from "./fixtures"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 const library = (page: Page) => page.getByRole("list", { name: "書庫 の中身" })
 const stageNames = (page: Page) =>
@@ -10,7 +10,7 @@ const stageNames = (page: Page) =>
 async function split(page: Page) {
   await page.goto(BOOK_SCREEN_URL)
   await page.bringToFront()
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   await expect(library(page)).toBeVisible()
   await expect(stageNames(page)).toHaveCount(2)
 }
@@ -30,7 +30,7 @@ test("選ばずに「閉じる」・書庫のスクリーンの外を押すと�
   await expect(library(page)).toHaveCount(0)
   await expect(stageNames(page)).toHaveCount(1)
   // もう一度分けて、上のブックスクリーンを押す
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   await expect(library(page)).toBeVisible()
   await page.mouse.click(300, 200)
   await expect(library(page)).toHaveCount(0)
@@ -60,7 +60,7 @@ test("窓が低いときは、書庫のスクリーンだけを窓いっぱい�
   await page.setViewportSize({ width: 1280, height: 700 })
   await page.goto(BOOK_SCREEN_URL)
   await page.bringToFront()
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   await expect(library(page)).toBeVisible()
   await expect(stageNames(page)).toHaveCount(0)
   await library(page).getByRole("button", { name: "残課題" }).dblclick()
