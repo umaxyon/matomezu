@@ -32,19 +32,9 @@ import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./fold
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
 import { idsIn, skipping } from "./ids"
+import { broken, brokenPage, brokenRecord, normalized, normalizedPage } from "./mediator"
 import { splitId } from "./names"
-import {
-  broken,
-  brokenPage,
-  brokenRecord,
-  isRecordTarget,
-  librarySettles,
-  normalized,
-  normalizedPage,
-  outsidePagesSettle,
-  recordSettles,
-  settles,
-} from "./perform-checks"
+import { isRecordTarget, librarySettles, outsidePagesSettle, recordSettles, settles } from "./perform-checks"
 import { backyardBreach, brokenIn, normalizedLibrary, systemFoldersKept } from "./perform-library"
 import { type Denied, NOT_IN_BOOK, permits } from "./perform-permit"
 import { backyardEntryIn } from "./permission-input"

@@ -27,7 +27,8 @@ import { bookMetaFrom } from "./folders-books"
 import { foldersOverIn } from "./folders-tree"
 import { idsIn } from "./ids"
 import type { KeyBinding } from "./keys"
-import { backyardEntryIn, inputFor, type WithFolders } from "./permission-input"
+import { followedWrites, permissionSteps } from "./mediator"
+import { backyardEntryIn, type WithFolders } from "./permission-input"
 import type { WithSource } from "./record-source"
 import type { BinderMeta, BookMeta } from "./schema/book"
 
@@ -238,14 +239,6 @@ export const decidedByPlace = (answer: Inspected<boolean>): boolean =>
 // タイプ type でアクションを使えるか（typeSteps で決まる答え）
 export const typeAllows = (def: ActionDef, type: PageTypeDef): boolean => decide(typeSteps(def, type)).value === true
 
-// 認可ステップ: 表の並びで、止めるなら false（許すことはしないので、ほかは null）
-function permissionSteps(catalog: CoreCatalog, q: PermissionQuery, ctx: object): Step<boolean>[] {
-  return [...catalog.permissions.values()].map(p => ({
-    from: { source: "permission", id: p.id },
-    value: p.denies(q, inputFor(catalog, ctx, p)) ? false : null,
-  }))
-}
-
 // 認可ステップへの行う前の問い: ページ・アノテーションが対象で、宛先のページが分かっていれば、そのページと、入れているフォルダの列で問う。
 // ほかは、ブックで問う
 function permissionQuery(
@@ -283,15 +276,8 @@ const allowsSubject = (center: ControlCenterDef, target: string): boolean =>
 // アクションの writes の種類と、アクションが変える種類に応じるフォローステップが書く種類（その先に応じる物も）が全部許されているか
 // （コントロールセンターの actions に並べたアクションも、変える別の種類は許されていなければ使えない）
 function allowsWrites(catalog: CoreCatalog, center: ControlCenterDef, def: ActionDef): boolean {
-  const changed = new Set<string>([def.target, ...(def.writes ?? [])])
-  const writes = new Set<string>(def.writes ?? [])
-  for (const { step, watched } of catalog.followSteps)
-    if (watched.some(w => changed.has(w)))
-      for (const s of step.writes) {
-        changed.add(s)
-        writes.add(s)
-      }
-  return [...writes].every(s => allowsSubject(center, s))
+  const writes = [...(def.writes ?? []), ...followedWrites(catalog, [def.target, ...(def.writes ?? [])])]
+  return writes.every(s => allowsSubject(center, s))
 }
 
 // コントロールセンターがアクションを許すかのステップ

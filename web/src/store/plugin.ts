@@ -11,24 +11,22 @@ import {
   type PartDefTable,
   partsOf,
 } from "../core/catalog"
-import {
-  buildCoreCatalog,
-  type CatalogCheckDef,
-  type CoreCatalog,
-  type CoreCatalogParts,
-  type IrreversibleTypeDef,
-} from "../core/core-catalog"
+import { buildCoreCatalog, type CatalogCheckDef, type CoreCatalog, type CoreCatalogParts } from "../core/core-catalog"
 import { NO_CONTROL_CENTER } from "../core/def/action"
-import type { FollowStepDef } from "../core/def/follow-step"
 import type { ShapeAddArgs, ShapeEditArgs } from "../core/def/item"
 import type { LibraryAppearanceDef } from "../core/def/library-appearance"
-import type { NormalizeStepDef } from "../core/def/normalize-step"
 import type { PluginStateDef } from "../core/def/plugin-state"
 import type { Scheme } from "../core/def/skin"
 import type { TokenDef } from "../core/def/theme"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
 import type { LanguagePackDef, MessageSetDef } from "../core/i18n/messages"
 import { normalizeKey } from "../core/keys"
+import {
+  type BuiltinOnlyParts,
+  builtinOnlyBreach,
+  type MediatedPluginParts,
+  mediatedPartsOf,
+} from "../core/mediator/assemble"
 import { isOwnedBy, PLUGIN_ID_MAX, splitId } from "../core/names"
 import { type AutoSkin, autoSkin } from "../core/skin"
 import { writtenValues } from "../core/theme"
@@ -63,10 +61,7 @@ export type PluginParts = { readonly [K in Part]?: readonly PartDefTable[K][] } 
   keys?: readonly KeyDef[] // 既定のキーバインド（kit.defineKey。結べるのは自分のコマンドだけ。store/keys.ts）
   tokens?: readonly TokenDef[] // プラグインが持つテーマキー（そのプラグインのいくつものアイテムが共に使う。一つのアイテムだけが使うものはアイテムに書く）
   checks?: readonly CatalogCheckDef[] // 台帳アセンブルのときの確かめ（ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E308 で止める）
-  normalizeSteps?: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts。ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E310 で止める）
-  followSteps?: readonly FollowStepDef[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
-  irreversibleTypes?: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（core/core-catalog.ts。ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E324 で止める）
-}
+} & MediatedPluginParts // プラグインをまたぐ決まりの並び（core/mediator/table.ts。ビルトインプラグインだけの物は、definePlugin の型と台帳アセンブルで止める）
 
 export type Plugin = PluginParts & {
   id: string // npm のパッケージ名。足す物の id は、どれも「この id:名前」（pluginKit が頭を付ける。core/names.ts）
@@ -173,7 +168,7 @@ export const definePlugin = <const P extends Plugin>(
     PrefixCheck<P> &
     ShapeDialogCheck<P> &
     PageDialogCheck<P> &
-    TypeActionsCheck<P> & { checks?: never; normalizeSteps?: never; irreversibleTypes?: never },
+    TypeActionsCheck<P> & { checks?: never } & BuiltinOnlyParts,
 ): P => plugin
 
 // ビルトインプラグインが台帳アセンブルのときの確かめ（checks）を書くための型と、問題と warning の作り方、テーマキーに書かれた値の引き方（plugin-api/builtin が出し直す）
@@ -223,8 +218,8 @@ export function assemble(
   for (const p of plugins) {
     if (p.id.length > PLUGIN_ID_MAX) fail("E323", { plugin: p.id, max: PLUGIN_ID_MAX })
     if (p.checks !== undefined && !isBuiltin(p)) fail("E308", { plugin: p.id })
-    if (p.normalizeSteps !== undefined && !isBuiltin(p)) fail("E310", { plugin: p.id })
-    if (p.irreversibleTypes !== undefined && !isBuiltin(p)) fail("E324", { plugin: p.id })
+    const breach = builtinOnlyBreach(p, isBuiltin(p))
+    if (breach) fail(breach, { plugin: p.id })
     if (p.controlCenters !== undefined && !isBuiltin(p)) fail("E311", { plugin: p.id })
     if (p.backyards !== undefined && !isBuiltin(p)) fail("E319", { plugin: p.id })
     for (const d of p.userSettings ?? []) if (d.role && !isBuiltin(p)) fail("E309", { plugin: p.id, id: d.id })
@@ -291,9 +286,7 @@ export function assemble(
       messages: plugins.flatMap(p => (p.messages ? [p.messages] : [])),
       languages: plugins.flatMap(p => p.languages ?? []),
       tokens: plugins.flatMap(p => p.tokens ?? []),
-      normalizeSteps: plugins.flatMap(p => p.normalizeSteps ?? []),
-      followSteps: plugins.flatMap(p => (p.followSteps ?? []).map(step => ({ plugin: p.id, step }))),
-      irreversibleTypes: plugins.flatMap(p => p.irreversibleTypes ?? []),
+      ...mediatedPartsOf(plugins),
     },
     new Set(plugins.filter(isDisabled).map(p => p.id)),
   )

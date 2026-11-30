@@ -1,0 +1,63 @@
+// メディエーターが持つ、プラグインをまたぐ決まりの宣言の表。プラグインが書く並び・core 台帳の定義の種類・定義のフィールドのうち、
+// またぐ決まりの物はここに載せる（メディエーターの外の土台と常駐のエンジンは、ここに載った宣言を読まない。test/rules/architecture.test.ts が見張る）
+
+import type { FollowStepDef } from "../def/follow-step"
+import type { NormalizeStepDef } from "../def/normalize-step"
+import type { PageTypeDef } from "../def/page-type"
+
+export const MEDIATED = {
+  // またぐ決まりを書く、core 台帳の定義の種類
+  parts: ["permissions"],
+  // プラグインが書く、またぐ決まりの並び。builtinOnly は、追加プラグインが書いたときに台帳アセンブルが止める error の番号
+  plugin: [
+    { key: "normalizeSteps", builtinOnly: "E310" },
+    { key: "followSteps", builtinOnly: null },
+    { key: "irreversibleTypes", builtinOnly: "E324" },
+  ],
+  // またぐ決まりを書く、定義のフィールド
+  fields: [
+    { part: "subjects", field: "boundEntry" },
+    { part: "subjects", field: "writableBy" },
+    { part: "backyards", field: "othersMakeBooks" },
+  ],
+} as const
+
+// 戻せないタイプの決め: ページのタイプの定義 type を受け、そのタイプが戻せないタイプなら true。戻せないタイプのバインダとページを作る・変える・完全に消す
+// アクションバルクの変わりは、画面の履歴に入らない（メディエーターの irreversibleRowsIn）
+export type IrreversibleTypeDef = (type: PageTypeDef) => boolean
+
+// フォローステップ 1 つと、それを持つプラグインの id
+export interface PluginFollowStep {
+  plugin: string
+  step: FollowStepDef
+}
+
+// 台帳に並べたフォローステップ: 見る種類を、台帳にある種類の id に解いた物 watched を添える
+export interface CatalogFollowStep extends PluginFollowStep {
+  watched: readonly string[]
+}
+
+// プラグインが書く、またぐ決まりの並び
+export interface MediatedPluginParts {
+  normalizeSteps?: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts。ビルトインプラグインだけ）
+  followSteps?: readonly FollowStepDef[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
+  irreversibleTypes?: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（ビルトインプラグインだけ）
+}
+
+// 追加プラグインが書けない並び（definePlugin の型で止める）
+export type BuiltinOnlyParts = { normalizeSteps?: never; irreversibleTypes?: never }
+
+// core 台帳の定義の組に入る、またぐ決まりの並び
+export interface MediatedParts {
+  normalizeSteps: readonly NormalizeStepDef[] // ノーマライズステップ（並びの順にかける）
+  followSteps: readonly PluginFollowStep[] // フォローステップと、それを持つプラグインの id
+  irreversibleTypes: readonly IrreversibleTypeDef[] // 戻せないタイプの決め
+}
+
+// core 台帳に入る、またぐ決まりの表
+export interface MediatedCatalog {
+  normalizeSteps: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts）
+  // フォローステップ（core/def/follow-step.ts）。見る種類が台帳にある物だけを、依る順（ある種類を書くステップが、それを見るステップより先）に並べた物
+  followSteps: readonly CatalogFollowStep[]
+  irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
+}

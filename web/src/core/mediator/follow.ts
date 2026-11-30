@@ -1,11 +1,13 @@
 // フォローステップを当てる所（core/def/follow-step.ts）。レコードが対象のアクションが変えたレコードに、台帳の並び（依る順）でフォローステップを応じさせ、
 // 応じた変わりを、アクションの変わりに重ねる（同じ種類と id は、あとの物）。バックヤードの中に行う事と常駐メッセージは、応じた順に集める
-import type { ActionContext, ActionDef } from "./def/action"
-import type { BackyardFollow, FollowContext, FollowedChange, HostMessage } from "./def/follow-step"
-import { brokenRecord, recordSettles } from "./perform-checks"
-import { overlaid, type RecordSource, readsFrom, SOURCE } from "./record-source"
-import { NO_RECORD, RECORDS_MAX, REMOVED, type RecordChange } from "./records"
-import { sameData } from "./same"
+import type { CoreCatalog } from "../core-catalog"
+import type { ActionContext, ActionDef } from "../def/action"
+import type { BackyardFollow, FollowContext, FollowedChange, HostMessage } from "../def/follow-step"
+import { recordSettles } from "../perform-checks"
+import { overlaid, type RecordSource, readsFrom, SOURCE } from "../record-source"
+import { NO_RECORD, RECORDS_MAX, REMOVED, type RecordChange } from "../records"
+import { sameData } from "../same"
+import { brokenRecord } from "./permission"
 
 // 応じた結果: アクションの変わりと応じた変わりを合わせた並び（アクションの物が先）と、そのうち応じた変わりの種類と id と、
 // バックヤードの中に行う事 backyard と、送る常駐メッセージ hostMessages（どちらも応じた順）
@@ -127,4 +129,17 @@ export function followChanges(
     backyard,
     hostMessages,
   }
+}
+
+// 種類 changed（アクションが変える種類）に応じるフォローステップが書く種類（その先に応じる物も。台帳の並びが依る順なので、1 回なめれば足りる）
+export function followedWrites(catalog: CoreCatalog, changed: readonly string[]): readonly string[] {
+  const seen = new Set(changed)
+  const writes = new Set<string>()
+  for (const { step, watched } of catalog.followSteps)
+    if (watched.some(w => seen.has(w)))
+      for (const s of step.writes) {
+        seen.add(s)
+        writes.add(s)
+      }
+  return [...writes]
 }

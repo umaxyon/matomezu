@@ -22,6 +22,7 @@ import { createdOn, withChanges } from "../core/folders-changes"
 import { atOutsideBinderPlace, atOutsidePagePlace, bookIdOf, outsideBinderIn } from "../core/folders-tree"
 import { detectLang } from "../core/i18n/i18n"
 import { changedIn } from "../core/ids"
+import { refusalOf } from "../core/mediator"
 import type { PerformedIn, World } from "../core/perform-world"
 import { type Counters, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
 import type { Book } from "../core/schema/book"
@@ -125,7 +126,7 @@ function refusal(catalog: CoreCatalog, done: Exclude<PerformedIn, { ok: true }>)
   if ("permission" in done)
     return {
       ...done,
-      detail: `by ${done.permission}: ${catalog.permissions.get(done.permission)?.aiDescription ?? AI_REFUSALS.denied}`,
+      detail: `by ${done.permission}: ${refusalOf(catalog, done.permission) ?? AI_REFUSALS.denied}`,
     }
   if ("because" in done && done.because === "not-joined")
     return {

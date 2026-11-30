@@ -1,6 +1,6 @@
 // 戻せないタイプ（base はクエスチョンのタイプ）: そのバインダとページを作る・変える・完全に消す変わりは画面の履歴に入らない。前の段は残り、ゴミ箱へ動くだけなら当たらない
 import { expect, test } from "bun:test"
-import { irreversibleRowsIn } from "../../web/src/core/history"
+import { irreversibleRowsIn } from "../../web/src/core/mediator"
 import type { Book } from "../../web/src/core/schema/book"
 import { BUILTIN } from "../../web/src/plugins"
 import { holdsQuestion } from "../../web/src/plugins/base/library/irreversible"
