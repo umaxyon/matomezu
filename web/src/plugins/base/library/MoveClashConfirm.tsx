@@ -30,6 +30,7 @@ export function MoveClashConfirm({ asking, onDone }: { asking: AskingMove; onDon
       numbered={clash.numbered}
       blocked={replaceBlockedOf(clash, allowed)}
       notes={clears ? [t("Its print settings go back to the defaults")] : undefined}
+      replaces={clash.replaces}
       onNumber={() => {
         onDone()
         move({ entry, to: { to: "folder", into, index }, how: "number" })

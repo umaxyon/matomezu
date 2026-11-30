@@ -16,6 +16,7 @@ import { DRAWING_UI } from "./page-types/drawing/ui"
 import { FLOWCHART_UI } from "./page-types/flowchart/ui"
 import { IMAGE_UI } from "./page-types/image/ui"
 import { MARKDOWN_UI } from "./page-types/markdown/ui"
+import { QUESTION_UI } from "./page-types/question/ui"
 import { SLIDE_PAGE_UI } from "./page-types/slide-page/ui"
 import { TREE_UI } from "./page-types/tree/ui"
 import { PAPER_UI } from "./paper/ui"
@@ -38,6 +39,7 @@ export const BUILTIN_UI = [
   TREE_UI,
   DIR_UI,
   MARKDOWN_UI,
+  QUESTION_UI,
   SLIDE_PAGE_UI,
   IMAGE_UI,
   TASKBOARD_UI,
@@ -143,7 +145,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-ticket",
       "@matomezu/base:wide-search-full-text",
     ],
-    "@matomezu/base:wide-search-openers": [
+    "@matomezu/base:record-openers": [
       "@matomezu/taskboard:wide-search-open-ticket",
       "@matomezu/taskboard:wide-search-open-history",
     ],
@@ -215,6 +217,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/base:scrap-cut",
       "@matomezu/base:page-settings",
+    ],
+    "@matomezu/question:question-context": [
+      "@matomezu/base:stage-split",
+      "@matomezu/base:stage-close",
+      "@matomezu/base:book-screen-close",
     ],
     "@matomezu/markdown:pane-context": [
       "@matomezu/base:stage-split",

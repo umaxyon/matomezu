@@ -399,6 +399,8 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		// PendingUpdate は、会話が読み込んだ AI ごとの部品が古いときの直し方（reload か restart。古くなければ無い）、Installed は今入っている部品の印（client_update.go）
 		PendingUpdate string `json:"pendingUpdate"`
 		Installed     string `json:"installed"`
+		// PartMismatch は、AI ごとの部品が、それを動かす matomezu より新しい事（part_mismatch.go。新しくなければ無い）
+		PartMismatch *PartMismatch `json:"partMismatch"`
 	}
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
@@ -443,6 +445,12 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		if err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
+		}
+		if req.PartMismatch != nil {
+			done.PartMismatchSeen = true
+			if told := o.Hub.NotePartMismatch(req.SessionID, *req.PartMismatch, !req.Woken && !lent); told != "" {
+				done.ForAI = strings.TrimSpace(done.ForAI + "\n" + told)
+			}
 		}
 	}
 	if lent {

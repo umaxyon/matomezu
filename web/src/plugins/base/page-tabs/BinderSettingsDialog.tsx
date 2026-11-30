@@ -18,6 +18,7 @@ import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, rowClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { ENTRY_RENAME } from "../library/entry-move"
+import { useIrreversibleNote } from "../library/useIrreversibleNote"
 import { BINDER_REMOVE, BINDER_UPDATE } from "../pages/binders"
 import type { BinderSettingsArgs } from "."
 import { binderSettingsSteps, NO_LINEUP, openedLineup } from "./opened-lineup"
@@ -46,6 +47,7 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
     book !== NO_BOOK
   const removable = useAllowedOn(BINDER_REMOVE.id, { binder: args.binder }, on).ok
   const [confirming, setConfirming] = useState(false)
+  const irreversible = useIrreversibleNote(args.binder)
   const perform = usePerform()
   if (lineup === NO_LINEUP || binder === NO_BINDER || !type) return null
   const papers = pageType(catalog, binder.pageType).paper.allowed
@@ -108,6 +110,7 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
         {confirming && (
           <Confirm
             message={t("The {type} and its pages will be deleted", { type: t(type.title) })}
+            detail={irreversible ? [irreversible] : undefined}
             ok={t("Delete")}
             cancel={t("Cancel")}
             onOk={remove}

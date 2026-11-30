@@ -1,5 +1,5 @@
 // 書庫から、ブックやバインダの中の物を消す前に確かめるダイアログ（アクション entry-remove）: 書くことはブックスクリーンのページ・バインダの削除のダイアログと同じ。
-// 消した物は書庫の画面の履歴で戻せる。断られたら、トーストで知らせて開いたままにする
+// 消した物は書庫の画面の履歴で戻せる（クエスチョンを持つ物は戻せないので、そう添える）。断られたら、トーストで知らせて開いたままにする
 import { useState } from "react"
 import { placeOf, titleOf } from "../../../core/entries"
 import { useMessages } from "../../../ui/i18n"
@@ -10,6 +10,7 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { ENTRY_REMOVE } from "./entry-remove"
 import { useReadNaming } from "./hooks"
+import { useIrreversibleNote } from "./useIrreversibleNote"
 import { useLibraryPerform } from "./useLibraryPerform"
 
 export function LibraryRemoveDialog({ args, onClose }: DialogProps<{ entry: string }>) {
@@ -18,6 +19,7 @@ export function LibraryRemoveDialog({ args, onClose }: DialogProps<{ entry: stri
   const read = useReadState()
   const naming = useReadNaming()
   const perform = useLibraryPerform()
+  const irreversible = useIrreversibleNote(args.entry)
   // 開いたときの名前と、バインダならそのページのタイプの題名（消す物が無ければ undefined）
   const [shown] = useState(() => {
     const s = read()
@@ -55,6 +57,7 @@ export function LibraryRemoveDialog({ args, onClose }: DialogProps<{ entry: stri
             : t("The {type} and its pages will be deleted", { type })
         }`}
       </p>
+      {irreversible && <p>{irreversible}</p>}
     </Dialog>
   )
 }

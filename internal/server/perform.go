@@ -226,6 +226,10 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		if err != nil {
 			return err
 		}
+		// fill があれば、入れる id は行うまで分からないので、全部
+		if len(step.Fill) > 0 {
+			all = true
+		}
 		switch {
 		case needs.Names:
 			names++

@@ -417,12 +417,12 @@ test("タイプがページに足すフィールド（fields）は、そのタ�
   ])
 })
 
-test("付け替えの道具は図面の道具の組だけにあり、フローチャートの組は選択とハンド（形が子を持たない）", () => {
+test("図面とフローチャートの道具の組は選択とハンド", () => {
   const toolsOf = (type: string) => {
     const set = BUILTIN_PARTS.pageTypes.find(t => t.id === type)!.tools
     return BUILTIN_PARTS.toolSets.find(s => s.id === set)!.tools
   }
-  expect(toolsOf("@matomezu/drawing:drawing")).toContain("@matomezu/paper:reparent")
+  expect(toolsOf("@matomezu/drawing:drawing")).toEqual(["@matomezu/base:select", "@matomezu/base:hand"])
   expect(toolsOf("@matomezu/flowchart:flowchart")).toEqual(["@matomezu/base:select", "@matomezu/base:hand"])
 })
 

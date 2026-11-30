@@ -57,7 +57,7 @@
   outline: 2px solid var(--theme-accent);
   outline-offset: 2px;
 }
-/* 付け替えの道具のドラッグで、離すと入る先の形 */
+/* ドラッグで、離すと入る先の形 */
 .item[data-drop-target="true"] {
   outline: 2px dashed var(--theme-accent);
   outline-offset: 2px;
@@ -72,8 +72,12 @@
   z-index: 1;
   opacity: 0.85;
 }
+/* 動かしているアイテムの祖先も手前に置く（子は親の中で描くので、親ごと手前に出さないと、親の後に描く兄弟の下にもぐる） */
+.item[data-holds-dragged="true"] {
+  z-index: 1;
+}
 .item[data-look="faded"] {
-  opacity: 0.4;
+  opacity: 0.6;
 }
 /* 大きさを変えるためにつかめる所（印は出さず、ポインタの形だけを変える）。辺は細長く、角は小さな四角 */
 .grip {

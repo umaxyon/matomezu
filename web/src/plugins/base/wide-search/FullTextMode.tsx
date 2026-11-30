@@ -3,15 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { WideSearchAnswer, WideSearchHit } from "../../../core/wide-search"
 import { useMessages, useT } from "../../../ui/i18n"
-import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { NO_RECORD_PARENT, type RecordOpened, type RecordRef, useRecordOpener } from "../record-open/hooks"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { highlightParts } from "./highlight"
 import { useWideSearch } from "./hooks"
-import { openerOf } from "./openers"
-import { WIDE_SEARCH_OPENERS, type WideSearchModeProps } from "./slots"
-import type { WideSearchOpened } from "./ui"
+import type { WideSearchModeProps } from "./slots"
 import styles from "./WideSearch.module.css"
 
 const WAIT_MS = 250
@@ -90,9 +88,7 @@ export function FullTextMode({ term }: WideSearchModeProps) {
 function HitRow({ hit, words }: { hit: WideSearchHit; words: string }) {
   const t = useT()
   const catalog = useCoreCatalog()
-  const placed: readonly string[] = useLayout().slots[WIDE_SEARCH_OPENERS] ?? []
-  const widgets = useUiCatalog().widgets
-  const opener = openerOf(placed, widgets, hit.kind)
+  const opener = useRecordOpener(hit.kind)
   const kind = catalog.subjects.get(hit.kind)
   const label = opener?.useLabel ? (
     <LabelOf useLabel={opener.useLabel} hit={hit} words={words} />
@@ -128,7 +124,7 @@ function OpenableRow({
   hit,
   children,
 }: {
-  open: () => (hit: WideSearchHit) => WideSearchOpened
+  open: () => (ref: RecordRef) => RecordOpened
   hit: WideSearchHit
   children: React.ReactNode
 }) {
@@ -142,7 +138,7 @@ function OpenableRow({
         type="button"
         className={styles.row}
         onClick={e => {
-          const opened = open(hit)
+          const opened = open(refOf(hit))
           if (opened === "opened") return
           setAsked({ choices: opened, at: e.detail === 0 ? belowOf(e.currentTarget) : { x: e.clientX, y: e.clientY } })
         }}
@@ -160,12 +156,12 @@ function LabelOf({
   hit,
   words,
 }: {
-  useLabel: () => (hit: WideSearchHit) => string | undefined
+  useLabel: () => (ref: RecordRef) => string | undefined
   hit: WideSearchHit
   words: string
 }) {
   const label = useLabel()
-  return <Marked text={label(hit) ?? hit.label ?? ""} words={words} />
+  return <Marked text={label(refOf(hit)) ?? hit.label ?? ""} words={words} />
 }
 
 // 入力の言葉に当たった所を赤字（skin の danger の色）にして出す
@@ -186,3 +182,6 @@ function Marked({ text, words }: { text: string; words: string }) {
     </>
   )
 }
+
+// 横断検索の当たり hit が指すレコード（親が在れば親も）
+const refOf = (hit: WideSearchHit): RecordRef => ({ kind: hit.kind, id: hit.id, of: hit.of ?? NO_RECORD_PARENT })

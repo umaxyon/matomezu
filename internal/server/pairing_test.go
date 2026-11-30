@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -251,6 +252,91 @@ func TestAHostThatAnswersNotPairedIsRemoved(t *testing.T) {
 	waitFor(t, "B forgot", func() bool { return len(b.pairedHostRecords()) == 0 })
 	a.CheckPeers()
 	waitFor(t, "A removes it", func() bool { return len(a.pairedHostRecords()) == 0 })
+}
+
+// こちらが頼んだペアリングの答えを待つ間は、その相手がペアリングしたホストかを決めずに待つ。頼みが終わるか、頼みの context が切れたら決める
+func TestThePairedHostWaitsForTheAnswerItAwaits(t *testing.T) {
+	t.Parallel()
+	other := strings.Repeat("c", 64)
+	for _, c := range []struct {
+		name string
+		end  func(h *Hub, e *hostEntrance, mine *HostPairing)
+		ctx  time.Duration
+		want bool
+	}{
+		{"accepted", func(h *Hub, e *hostEntrance, mine *HostPairing) {
+			if out, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "nameAtPairing": "o", "userNameAtPairing": "", "addr": ""}, ""); err != nil || !out.OK {
+				t.Errorf("put = %+v %v", out, err)
+			}
+			h.setPairing(e, mine, func(p *HostPairing) { p.Phase = "accepted" })
+		}, 0, true},
+		{"refused", func(h *Hub, e *hostEntrance, mine *HostPairing) {
+			h.setPairing(e, mine, func(p *HostPairing) { p.Phase = "refused" })
+		}, 0, false},
+		{"ended", func(h *Hub, _ *hostEntrance, _ *HostPairing) { h.EndPairing() }, 0, false},
+		{"the ask is gone", nil, 50 * time.Millisecond, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h, _ := openHost(t, "a")
+			e := h.entrance.Load()
+			mine := &HostPairing{Phase: "waiting", HostID: other}
+			e.peers.mu.Lock()
+			e.peers.outgoing = mine
+			e.peers.movedLocked()
+			e.peers.mu.Unlock()
+			ctx := t.Context()
+			if c.ctx > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, c.ctx)
+				defer cancel()
+			}
+			got := make(chan bool, 1)
+			go func() { got <- h.pairedHostOrWait(ctx, other) }()
+			if c.end != nil {
+				c.end(h, e, mine)
+			}
+			select {
+			case g := <-got:
+				if g != c.want {
+					t.Fatalf("paired = %v, want %v", g, c.want)
+				}
+				if c.ctx > 0 && ctx.Err() == nil {
+					t.Fatal("answered before the ask was gone")
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("no answer")
+			}
+		})
+	}
+}
+
+// 受け入れた相手からの確かめが、こちらが記録を書くより先に届いても、相手はペアリングを消さない
+func TestTheAccepterKeepsThePairingWhileTheAskerWrites(t *testing.T) {
+	t.Parallel()
+	a, b, _, bs := pair(t)
+	ea := a.entrance.Load()
+	mine := &HostPairing{Phase: "waiting", HostID: bs.HostID}
+	ea.peers.mu.Lock()
+	ea.peers.outgoing = mine
+	ea.peers.movedLocked()
+	ea.peers.mu.Unlock()
+	rec := a.pairedHostRecords()[0]
+	a.dropPairedHost(ea.peers, bs.HostID, "for the test")
+	waitFor(t, "A forgot", func() bool { return len(a.pairedHostRecords()) == 0 })
+	checked := make(chan struct{})
+	go func() {
+		defer close(checked)
+		b.checkPeer(b.entrance.Load(), b.pairedHostRecords()[0], "")
+	}()
+	if out, err := a.performHostRole(addPairedHost, map[string]any{"hostId": bs.HostID, "nameAtPairing": rec.NameAtPairing, "userNameAtPairing": "", "addr": rec.Addr}, ""); err != nil || !out.OK {
+		t.Fatalf("put = %+v %v", out, err)
+	}
+	a.setPairing(ea, mine, func(p *HostPairing) { p.Phase = "accepted" })
+	<-checked
+	if len(b.pairedHostRecords()) != 1 {
+		t.Fatal("B dropped the pairing")
+	}
 }
 
 // ペアリングしていない相手は Pinned の口に通らず、「ペアリングしていない」と答える。ペアリングの頼みの口は commit が無ければ reveal を断る

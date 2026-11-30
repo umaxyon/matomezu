@@ -1,4 +1,5 @@
 // ワーカーブックの認可ステップ（base の worker-book）: tickets-history のブックを書けるのは、そのブックがワーカーブックのワークルームの AI と利用者だけ。
+// 新しく作るワーカーブックは、名前がその workKey のワーカーブックの名前でなければ止める。
 // ステップは宣言した種類のレコードだけを読む口と、ブックのバックヤードの印と workKey を受ける（core が行う文脈の世界から渡す）
 import { describe, expect, test } from "bun:test"
 import { type Actor, AI, AI_NOT_JOINED, AI_VISITOR, USER } from "../../../web/src/core/actor"
@@ -78,6 +79,23 @@ describe("認可ステップを直に問う", () => {
     const idle = { kind: "ai", workroom: { id: "idle" } } as const
     expect([denies(idle, entry(WORKROOM, "idle")), denies(idle, entry("t", "t1"))]).toEqual([false, true])
     expect([denies(idle), denies(idle, entry("t", "t1", "@x/y:yard"))]).toEqual([false, false])
+  })
+
+  test("新しく作るワーカーブックは、名前がその workKey のワーカーブックの名前（引けなければ id）でなければ止まる。利用者も同じ", () => {
+    const made = (title: string, actor: Actor) =>
+      WORKER_BOOK.keeps?.(
+        {
+          kind: "folder",
+          action,
+          before: undefined,
+          after: testBook("b2", title, []),
+          changes: { gone: false, place: "same", added: true, fields: [], lineup: false, pages: [] },
+          backyardEntry: { after: entry("t", "t1") },
+          actor,
+        },
+        input,
+      )
+    expect([made("t1", AI), made("T1", AI), made("t1", USER), made("ほか", USER)]).toEqual([true, false, true, false])
   })
 
   test("読むのは、ワークルームの作業を答える種類が宣言した種類とワークルームだけ", () => {
@@ -344,11 +362,13 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     expect(done.refreshRequest?.text).toContain("The handoff page of your workroom r1 is page")
   })
 
-  test("引継ぎ対象チケットのレコードが消えたなら、空にせずに続けよと添えて断る。利用者には行えない", () => {
-    expect(ask({ gone: true })).toMatchObject({
-      ok: false,
-      detail: expect.stringMatching(/is gone.*go on with the rest of what you were asked/),
-    })
+  test("引継ぎ対象チケットのレコードが消えたなら、無いのと同じに今のワーカーブックに書き、引継ぎ対象チケットを外す。利用者には行えない", () => {
+    const done = ask({ gone: true })
+    if (!done.ok) throw new Error("refused")
+    expect(lineupOf(done)).toBeUndefined()
+    expect(done.records).toEqual([{ subject: WORKROOM, id: "r2", record: room("r2") }])
+    expect(done.refreshRequest?.text).toContain("The handoff page of your workroom r2 is page")
+    expect(done.refreshRequest?.text).not.toContain("given again")
     const byUser = performIn(
       {
         ...yardWorld(),

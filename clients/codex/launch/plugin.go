@@ -14,6 +14,10 @@ import (
 const PluginID = "matomezu@matomezu"
 const ManifestDir = ".codex-plugin"
 
+// PluginRootEnvs は、Codex がプラグインのフックと MCP のプロセスに渡す、プラグインの場所の環境変数（前の物ほど先に見る）。
+// 公式に決まった物ではなく、Codex の実行ファイルの中に見える名前（Claude Code のプラグインと同じ名前も渡す）。無ければ部品の版を読まない
+var PluginRootEnvs = []string{"PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"}
+
 var ListPlugins = []string{"plugin", "list", "--marketplace", "matomezu", "--json"}
 var ListMarketplaces = []string{"plugin", "marketplace", "list", "--json"}
 var InstallPlugin = []string{"plugin", "add", PluginID}
