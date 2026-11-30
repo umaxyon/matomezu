@@ -127,10 +127,14 @@
   font: inherit;
   resize: vertical;
 }
+/* ボタンの行: ボタン（base の ActionButton）はスキンの色で描くので、ページのテーマの地の上で読めるよう、字と縁と押せる色をテーマの色にする */
 .buttons {
   display: flex;
   gap: 8px;
   align-items: center;
+  --skin-text: var(--theme-text);
+  --skin-border: var(--theme-line);
+  --skin-btn-hover: color-mix(in srgb, var(--theme-text) 8%, transparent);
 }
 .gap {
   flex: 1;
