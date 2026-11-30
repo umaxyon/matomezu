@@ -117,5 +117,4 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "A page's name cannot start with the book's name",
     ja: "ページ名をブック名で始めることは出来ません",
   },
-  "Go to {kind} “{name}”": { en: "Go to {kind} “{name}”", ja: "{kind}「{name}」へ" },
 })

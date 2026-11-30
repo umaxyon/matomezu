@@ -62,7 +62,7 @@
 - スクリーンの描き方は、スクリーンの定義の id と同じ名前のスロットに置くウィジェット。スクリーンアレンジメントの描き方も、その定義の id と同じ名前のスロットに置くウィジェットで、スクリーンを置く所に `ScreenView` を描く（スクリーンの中を自分で描かない）
 - 郵便の種類ごとの、郵便箱の画面で選んだ郵便の下のボタンは、スロット `@matomezu/base:mail-actions` に置くウィジェット（`defineMailActions`）にする
 - 横断検索のモードは、スロット `@matomezu/base:wide-search-modes` に置くウィジェット（`defineWideSearchMode`）にする
-- 種類ごとのレコードの開き方は、スロット `@matomezu/base:record-openers` に置くウィジェット（`defineRecordOpener`）で名乗る。このスロットは窓の根（`@matomezu/base:window`）が開ける
+- 種類ごとのレコードの開き方は、スロット `@matomezu/base:record-openers` に置くウィジェット（`defineRecordOpener`）で名乗る
 - 種類（対象の定義・郵便・アノテーションなど、定義が足す種類）ごとに何かを名乗るウィジェットは、ウィジェット定義の `forKind` にその種類を書く。名乗れるのは種類の持ち主のプラグインだけ（違えば台帳アセンブルの error）
 - ブックの見た目の重なりは、スロット `@matomezu/base:book-layers` に置くウィジェット（レイヤー）で描く。並べた順に下から重ねる。紙の座標で描くレイヤーは `PaperFrame` の中に描く。ページの `slide` のレイヤーは、ページの `items` のレイヤーの下に置く
 - 印刷区画 1 つの中（印刷プレビュー・印刷と、ステージの外でページを描く所）の重なりは、スロット `@matomezu/base:sheet-layers` に置くウィジェット（レイヤー）で描く。並べた順に下から重ねる。`printSheet` で描くページの中身も、`sheet-layers` の 1 つのレイヤー。ページの `slide` のレイヤーは、ページの `items` のレイヤーの下に置く

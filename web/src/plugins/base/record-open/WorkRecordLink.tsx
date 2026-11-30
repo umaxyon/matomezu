@@ -3,29 +3,17 @@
 // ワーカーブックでない・作業のレコードの名前が引けない（レコードが無い・種類が名前を答えない）・その種類の開き方が置かれていなければ、何も描かない
 import { useCallback, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
-import { backyardEntryOf } from "../../../core/entries"
-import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages, useT } from "../../../ui/i18n"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { workRecordNameOf, workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
+import { bookWorkOf } from "../participant/activity"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { NO_RECORD_PARENT, type RecordOpener, type RecordRef, useRecordOpener } from "./hooks"
 import styles from "./WorkRecordLink.module.css"
 
 export function WorkRecordLink({ book }: { book: string }) {
   const catalog = useCatalog().core
-  const found = useMatomezuState(
-    useShallow(s => {
-      const entry = backyardEntryOf(s.folders, book)
-      if (!entry) return { subject: "", id: "", title: "" }
-      const read = readerOf(catalog, sourceOf(s.records), workRecordNameReadsOf(catalog))
-      const name = workRecordNameOf(catalog, read, entry.workKey)
-      return name
-        ? { subject: entry.workKey.subject, id: entry.workKey.id, title: workRecordTitleOf(name) }
-        : { subject: "", id: "", title: "" }
-    }),
-  )
+  const found = useMatomezuState(useShallow(s => bookWorkOf(catalog, s.folders, s.records, book)))
   const opener = useRecordOpener(found.subject)
   if (found.subject === "" || !opener) return null
   return <Link opener={opener} to={{ kind: found.subject, id: found.id, of: NO_RECORD_PARENT }} title={found.title} />

@@ -23,6 +23,7 @@ import { OUTBOX_MESSAGES } from "./outbox/messages"
 import { PAGE_MESSAGES } from "./page-tabs/messages"
 import { PARTICIPANT_MESSAGES } from "./participant/messages"
 import { PRINT_PREVIEW_MESSAGES } from "./print-preview/messages"
+import { RECORD_OPEN_MESSAGES } from "./record-open/messages"
 import { RIGHT_SIDE_PANEL_MESSAGES } from "./right-side-panel/messages"
 import { SCRAP_MESSAGES } from "./scrap/messages"
 import { SEARCH_MESSAGES } from "./search/messages"
@@ -67,6 +68,7 @@ export const BASE_MESSAGES = joinMessages(
   BOOKMARK_MESSAGES,
   SCRAP_MESSAGES,
   WIDE_SEARCH_MESSAGES,
+  RECORD_OPEN_MESSAGES,
   PARTICIPANT_MESSAGES,
   BIRDS_MESSAGES,
   MARKDOWN_DOCUMENT_MESSAGES,
