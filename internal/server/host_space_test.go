@@ -11,7 +11,6 @@ import (
 // どちらかの印が分からなければ、プロセス id だけで見て移す
 func TestRebindingByHostLooksAtTheSpace(t *testing.T) {
 	t.Parallel()
-	network(t)
 	s, hub := joinWorld(t, joinStore(t))
 	id := joinedID(t, s.URL, `{"ai":"claude","model":"opus","env":"linux","link":"L2"}`)
 	acceptRoom(t, s.URL, id, "すずめ")
@@ -32,7 +31,6 @@ func TestRebindingByHostLooksAtTheSpace(t *testing.T) {
 // 同じプログラムは、プロセス id が分かって等しく、範囲の印が食い違わない物（どちらかの印が分からなければ食い違わない）
 func TestProgramIsTheSameProcessInASpaceThatDoesNotDiffer(t *testing.T) {
 	t.Parallel()
-	network(t)
 	for _, c := range []struct {
 		name string
 		p, q aiProgram
@@ -54,7 +52,6 @@ func TestProgramIsTheSameProcessInASpaceThatDoesNotDiffer(t *testing.T) {
 // join と呼び出しのヘッダの範囲の印は、プロセス id と一緒に参加者の記録に書く。同じプロセス id で印を添えない呼び出しは、分かっている印を消さない
 func TestJoinAndCallsWriteTheHostSpace(t *testing.T) {
 	t.Parallel()
-	network(t)
 	s, hub := joinWorld(t, joinStore(t))
 	got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"claude","model":"opus","env":"wsl-linux","link":"L1"}`, map[string]string{aiwire.HostHeader: "100", aiwire.HostSpaceHeader: "WSL", aiwire.HostSessionHeader: "S1"})
 	var joined Joined
@@ -85,7 +82,6 @@ func TestJoinAndCallsWriteTheHostSpace(t *testing.T) {
 // 参加の id を失った呼び出しを、セッション id が当たらずプロセス id で引くとき、範囲の印が食い違う参加者は引かない
 func TestTheParticipantOfACallByHostLooksAtTheSpace(t *testing.T) {
 	t.Parallel()
-	network(t)
 	s, hub := joinWorld(t, joinStore(t))
 	id := joinedID(t, s.URL, `{"ai":"claude","model":"opus","env":"linux","link":"L2"}`)
 	acceptRoom(t, s.URL, id, "すずめ")
@@ -101,7 +97,6 @@ func TestTheParticipantOfACallByHostLooksAtTheSpace(t *testing.T) {
 // 結ばれた会話のフックが、同じプロセス id でも範囲の違うプログラムから来たら、送り先エッジをそのプログラムに移す。同じプログラムなら、記録に無かった印だけ書き足す
 func TestFollowingTheHostLooksAtTheSpace(t *testing.T) {
 	t.Parallel()
-	network(t)
 	s, hub := joinWorld(t, joinStore(t))
 	id := joinFrom(t, s.URL, "L2", "100")
 	acceptRoom(t, s.URL, id, "すずめ")

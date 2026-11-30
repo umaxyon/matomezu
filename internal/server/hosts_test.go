@@ -257,7 +257,6 @@ func TestRepickingTheHostPortOpensOnAFreeOne(t *testing.T) {
 // 確かめる物が無ければ、取った番号をそのまま使う
 func TestPickPort(t *testing.T) {
 	t.Parallel()
-	network(t)
 	errClosed := errors.New("closed")
 	cases := []struct {
 		name   string
