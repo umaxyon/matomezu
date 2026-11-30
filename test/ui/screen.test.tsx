@@ -515,7 +515,7 @@ test("一部のプラグインが無いブックは開け、知らない形は�
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
-test("内包ボックスの子は親の中に描き、子に付いた線も描く。押すと一番内側の子だけを選び、ダブルクリックで子の編集のダイアログを開く", () => {
+test("内包ボックスの子は親の中に描き、子に付いた線も描く。押すと一番内側の子だけを選び、ダブルクリックは子を選ぶ（その場で書く箱は、ダイアログを開かない）", () => {
   const box = (id: string, x: number, y: number, w: number, h: number, shapes?: unknown[]) => ({
     id,
     item: "@matomezu/box:shape-nest-box",
@@ -552,8 +552,8 @@ test("内包ボックスの子は親の中に描き、子に付いた線も描�
   expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual(["b"])
   fireEvent.pointerUp(item("b"), { button: 0, pointerId: 2 })
   fireEvent.doubleClick(item("c"))
-  expect(screen.getByRole("dialog")).toBeTruthy()
-  expect(store.state.getState().dialog).toMatchObject({ id: "@matomezu/box:box-edit", args: { item: "c" } })
+  expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual(["c"])
+  expect(screen.queryByRole("dialog")).toBeNull()
 })
 
 test("本文のあるデータを選ぶと本文の列の端につまみが出て（中央寄せは左右、左寄せは右だけ）、ドラッグで本文の幅を書く", () => {

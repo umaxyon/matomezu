@@ -22,6 +22,12 @@ export const BOX_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "box-
 export const BOX_BLOCKS_KEY_SCOPE = kit.defineKeyScope({ id: "blocks", title: "Box", commandsFrom: "stage" })
 export const BOX_BLOCKS_SCOPE = BOX_BLOCKS_KEY_SCOPE.id
 
+// ブロックをその場で書く間の、その場の編集の名前（in-place.ts）: 選んだ 1 つのブロックを書く・＋文追加で一番下に足すブロックを書く・置いた直後の箱の最初のブロックを書く。
+// 足すブロックを書く間は、箱を選んでいる
+export const BLOCK_WRITE = kit.name("block-write")
+export const ADDED_WRITE = kit.name("added-write")
+export const PLACED_WRITE = kit.name("placed-write")
+
 export const BoxPropsSchema = z
   .strictObject({
     theme: z.string().min(1).optional(), // 箱に当てるテーマの id（無ければページのテーマ）
@@ -88,6 +94,8 @@ const BOX_BASE = {
   toolbox: true,
   props: BoxPropsSchema,
   content: BOX_CONTENT,
+  // 置いたら、空の箱の最初のブロックを書き始める
+  "@matomezu/paper:in-place": { added: PLACED_WRITE },
   size: BOX_SIZE, // 幅の既定と、置いたときの一番低い高さ
   min: BOX_MIN,
   sizeOf: (box: BoxShape) => {

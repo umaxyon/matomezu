@@ -57,7 +57,7 @@ export function placeAt(toPaperAt: (p: Point) => Point | typeof NO_PAPER, pointe
 type PlaceRun = Parameters<Parameters<typeof kit.defineCommand>[0]["run"]>
 type Placing = { item: string; props: Readonly<Record<string, unknown>> | typeof NO_PROPS }
 
-// 置いたアイテム placed（アイテム item）を選ぶ。その場で書く形（"@matomezu/paper:in-place"）なら、その場の編集の added を始める
+// 置いたアイテム placed（アイテム item）を選ぶ。その場で書く形（紙の in-place を持つ形）なら、その場の編集の added を始める
 function choosePlaced(ctx: PlaceRun[0], a: PlaceRun[1], placed: string, item: string): void {
   a.select([placed])
   const inPlace = inPlaceOf(ctx.catalog, item)

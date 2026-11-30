@@ -1,0 +1,187 @@
+// 箱のブロックをその場で書く: ダブルクリック・Enter・＋文追加・置いたときに書き始め、Escape で書いた字のまま終え、Tab・Shift+Tab で巡る。
+// 書いている間は下書きで箱を描き（下の形を押して見せる）、収まらない字は受け付けない
+import { afterEach, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, render } from "@testing-library/react"
+import { pagesOf } from "../../../../web/src/core/book"
+import type { ItemPage } from "../../../../web/src/core/placed"
+import { pageWithDraft } from "../../../../web/src/core/shown-draft"
+import { editingDraftOf, editingOf, NO_EDITING_DRAFT } from "../../../../web/src/core/stage"
+import { screenOf } from "../../../../web/src/core/window"
+import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { PLACE_OFFSET } from "../../../../web/src/plugins/base"
+import { ADDED_WRITE, BLOCK_WRITE, PLACED_WRITE } from "../../../../web/src/plugins/items/box/box"
+import { settledDraft } from "../../../../web/src/plugins/paper/placing/draft"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../../web/src/store/create"
+import { MatomezuProvider } from "../../../../web/src/ui/store-context"
+import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
+import { blocksOf, NEST_BOX } from "../../../boxes"
+import { drawingPage, testBook } from "../../../lineup"
+import { placedOf, savedRows, showFirstBook } from "../../../support"
+import { writeRich } from "../../../ui/rich-input"
+
+afterEach(cleanup)
+
+type Shown = { id: string; x: number; y: number; w?: number; h?: number; blocks?: { id: string; text: string }[] }
+
+function renderBox(items: readonly object[] = []) {
+  const book = testBook("n1", "箱", [
+    drawingPage("p1", {
+      title: "P",
+      items: [
+        { id: "a", item: NEST_BOX, x: 40, y: 40, w: 200, h: 60, props: {}, blocks: blocksOf("a", "一", "二") },
+        ...items,
+      ],
+    }),
+  ])
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    books: [],
+    saved: savedRows([book]),
+    lang: "ja",
+    plugins: BUILTIN_UI,
+  })
+  showFirstBook(store)
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  act(() => store.actions.openBook("s1", "n1"))
+  const stage = () => screenOf(store.state.getState().window).stages[0]!
+  const page = () => pagesOf(store.state.getState().books.n1!)[0]! as ItemPage
+  const shape = (id: string) => page().items!.find(i => i.id === id) as unknown as Shown
+  const texts = (id = "a") => (shape(id)?.blocks ?? []).map(b => b.text)
+  const input = () => document.querySelector<HTMLElement>('[aria-label="ブロックを書く"]')
+  const block = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+  const key = (k: string, shift = false) => act(() => void fireEvent.keyDown(input()!, { key: k, shiftKey: shift }))
+  const write = (text: string) => act(() => writeRich(input()!, text))
+  return { store, stage, page, shape, texts, input, block, key, write }
+}
+
+test("ブロックをダブルクリックすると、そのブロックを書く。Escape で書いた字のまま終え、ブロックを選んだまま", () => {
+  const { stage, texts, input, block, key, write } = renderBox()
+  expect(input()).toBeNull()
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  expect(stage().selection).toEqual(["a-b1"])
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+  expect(input()?.textContent).toBe("二")
+  write("二つ目")
+  key("Escape")
+  expect(texts()).toEqual(["一", "二つ目"])
+  expect(editingOf(stage())).toBe("none")
+  expect(stage().selection).toEqual(["a-b1"])
+  expect(input()).toBeNull()
+})
+
+test("ブロックを選んで Enter を押すと書き始める。箱だけを選んでいるときの Enter は何もしない", () => {
+  const { store, stage, input, block } = renderBox()
+  act(() => store.actions.select("s1", ["a"]))
+  const list = block("a-b0").parentElement!
+  list.focus()
+  act(() => void fireEvent.keyDown(list, { key: "Enter" }))
+  expect(editingOf(stage())).toBe("none")
+  act(() => store.actions.select("s1", ["a-b0"]))
+  act(() => void fireEvent.keyDown(list, { key: "Enter" }))
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+  expect(input()?.textContent).toBe("一")
+})
+
+test("Tab で書いた字のまま次のブロックへ、最後からは最初へ移る。Shift+Tab は前へ、最初からは最後へ", () => {
+  const { stage, texts, block, key, write } = renderBox()
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  write("X")
+  key("Tab")
+  expect(texts()).toEqual(["一", "X"])
+  expect(stage().selection).toEqual(["a-b0"])
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+  write("Y")
+  key("Tab", true)
+  expect(texts()).toEqual(["Y", "X"])
+  expect(stage().selection).toEqual(["a-b1"])
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+})
+
+test("書いて空にしたブロックは消え、箱を選ぶ", () => {
+  const { stage, texts, block, key, write } = renderBox()
+  act(() => void fireEvent.doubleClick(block("a-b0")))
+  write("")
+  key("Escape")
+  expect(texts()).toEqual(["二"])
+  expect(stage().selection).toEqual(["a"])
+})
+
+test("＋文追加で一番下に足すブロックを書き、書けば足してそのブロックを選ぶ。空のまま終えれば何も足さない", () => {
+  const { store, stage, shape, texts, input, key, write } = renderBox()
+  act(() => store.actions.select("s1", ["a"]))
+  const add = () => fireEvent.click([...document.querySelectorAll("button")].find(b => b.textContent === "＋文追加")!)
+  act(() => void add())
+  expect(editingOf(stage())).toBe(ADDED_WRITE)
+  expect(input()).not.toBeNull()
+  key("Escape")
+  expect(texts()).toEqual(["一", "二"])
+  act(() => store.actions.select("s1", ["a"]))
+  act(() => void add())
+  write("三")
+  key("Escape")
+  expect(texts()).toEqual(["一", "二", "三"])
+  expect(stage().selection).toEqual([shape("a").blocks![2]!.id])
+})
+
+test("書いている間は、書いている字で箱を伸ばした下書きを描き、下の形を押して見せる。書き終えたページは、その見え方と同じ", () => {
+  const below = { id: "c", item: NEST_BOX, x: 40, y: 120, w: 200, h: 60, props: {}, blocks: blocksOf("c", "下") }
+  const { store, stage, page, shape, block, key, write } = renderBox([below])
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  write("二\n二\n二\n二\n二")
+  const draft = editingDraftOf(stage())
+  expect(draft).not.toBe(NO_EDITING_DRAFT)
+  expect(shape("a").h).toBe(60) // データは変えない
+  const shown = settledDraft(store.catalog.core, page(), pageWithDraft(page(), draft as never))
+  const grown = shown.items!.find(i => i.id === "a") as unknown as Shown
+  const pushed = shown.items!.find(i => i.id === "c") as unknown as Shown
+  expect(grown.h!).toBeGreaterThan(60)
+  expect(pushed.y).toBeGreaterThan(120)
+  key("Escape")
+  expect(shape("a")).toMatchObject({ h: grown.h, blocks: grown.blocks })
+  expect(shape("c").y).toBe(pushed.y)
+})
+
+test("箱が紙に収まらなくなる字は受け付けない", () => {
+  const { stage, texts, input, block, key, write } = renderBox()
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  write(Array.from({ length: 200 }, () => "行").join("\n"))
+  expect(input()?.textContent).toBe("二")
+  key("Escape")
+  expect(texts()).toEqual(["一", "二"])
+  expect(editingOf(stage())).toBe("none")
+})
+
+test("箱を置くと、選んで最初のブロックを書き始める。何も書かずに終えると箱は残らず、元に戻すのは置く前", async () => {
+  const { store, stage, page, texts, input, key, write } = renderBox()
+  const place = () => {
+    act(() => store.actions.togglePlacing("s1", NEST_BOX))
+    const p = placedOf(stage())
+    const at = { x: 300, y: 300 }
+    const pointer = { x: p.x + at.x * p.zoom + PLACE_OFFSET.x, y: p.y + at.y * p.zoom + PLACE_OFFSET.y }
+    act(() => void store.actions.command("s1", "@matomezu/paper:paper-place", pointer))
+    return stage().selection[0]!
+  }
+  const steps = () => act(async () => {}) // 画面の履歴の段を閉じる
+  const placed = place()
+  await steps()
+  expect(page().items).toHaveLength(2)
+  expect(editingOf(stage())).toBe(PLACED_WRITE)
+  expect(input()).not.toBeNull()
+  key("Escape")
+  expect(page().items).toHaveLength(1)
+  expect(page().items!.some(i => i.id === placed)).toBe(false)
+  await steps()
+  const again = place()
+  await steps()
+  write("新しい")
+  key("Escape")
+  await steps()
+  expect(texts(again)).toEqual(["新しい"])
+  act(() => void store.actions.command("s1", "@matomezu/base:undo"))
+  expect(page().items).toHaveLength(1) // 置いたのと書いたのは 1 段
+})

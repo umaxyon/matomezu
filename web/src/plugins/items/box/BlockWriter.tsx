@@ -1,0 +1,90 @@
+// 箱のブロックをその場で書く入力Form（in-place.ts の、書いている間だけ描く）: 複数行（Enter は改行）。書いている字は BOX_DRAFT に置き、
+// 書いている字で箱がどうなるか（actions.ts の writingDraft）を、その場の編集の下書きにする（紙は下書きを重ねて描き、下の形を押して見せる）。
+// 箱が収まらなくなる字（下の形が押せない）は受け付けない。書いている間は、箱にも編集ロックを掛ける（ブロックには選んでいる物として掛かる）。
+// 入力Formとバーの外を押したら、選びが替わるより先に、書いた字のまま終える
+
+import { type Ref, useEffect, useRef } from "react"
+import { findShape, NO_ITEM, NO_PAGE } from "../../../plugin-api"
+import { useActions, useCoreCatalog, useMessages, usePage } from "../../../plugin-api/ui"
+import { type Block, NO_DRAFT } from "../../base"
+import { RichInput, type RichInputHandle, useEditLock, useInPlaceInput } from "../../base/ui"
+import { writingDraft } from "./actions"
+import { BOX_BAR_ATTR } from "./BoxBars"
+import styles from "./BoxView.module.css"
+import type { BoxShape } from "./box"
+import { BOX_DRAFT, BOX_WRITE_END, BOX_WRITE_KEY_SCOPE } from "./in-place"
+import { kit } from "./kit"
+
+// まだ無いブロックを書いている間、下書きの並びの一番下に置くブロックの id（ブロックの id には使わない形）
+export const NEW_BLOCK_ID = kit.name("new-block")
+
+export function BlockWriter({
+  box,
+  block,
+  draftKey,
+  editor,
+}: {
+  box: string
+  block: string // 書くブロックの id（まだ無いブロックなら NEW_BLOCK_ID）
+  draftKey: string // BOX_DRAFT の target（ブロックを書くならブロックの、足すブロックなら箱の id）
+  editor?: Ref<RichInputHandle>
+}) {
+  const t = useMessages(kit)
+  const catalog = useCoreCatalog()
+  const page = usePage()
+  const { previewEditing } = useActions()
+  const input = useInPlaceInput(kit, BOX_DRAFT, {
+    target: draftKey,
+    active: true,
+    keyScope: BOX_WRITE_KEY_SCOPE.id,
+    commit: BOX_WRITE_END.id,
+    multiline: true,
+  })
+  useEditLock(page === NO_PAGE ? "" : page.id, page === NO_PAGE ? [] : [box])
+  const found = page === NO_PAGE ? NO_ITEM : findShape(page, box)
+  const blocks: readonly Block[] = found === NO_ITEM ? [] : ((found.shape as BoxShape).blocks ?? [])
+  const adding = block === NEW_BLOCK_ID
+  const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
+  const text = input.text === NO_DRAFT ? initial : input.text
+
+  // 字 next で書いたときの下書き（収まらなければ null）
+  const draftWith = (next: string) => {
+    if (page === NO_PAGE) return null
+    const written = adding
+      ? [...blocks, { id: NEW_BLOCK_ID, text: next, align: "left" as const }]
+      : blocks.map(b => (b.id === block ? { ...b, text: next } : b))
+    return writingDraft(catalog, page, box, written)
+  }
+
+  // 入力Formとバーの外を押したら、選びが替わるより先に書き終える
+  const field = useRef<HTMLDivElement | null>(null)
+  const settle = useRef(input.settle)
+  settle.current = input.settle
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const at = e.target instanceof Element ? e.target : null
+      if (at && (field.current?.contains(at) || at.closest(`[${BOX_BAR_ATTR}]`))) return
+      settle.current()
+    }
+    document.addEventListener("pointerdown", down, true)
+    return () => document.removeEventListener("pointerdown", down, true)
+  }, [])
+
+  return (
+    <div ref={field} className={styles.writer}>
+      <RichInput
+        {...input.input}
+        {...(editor ? { ref: editor } : {})}
+        value={text}
+        label={t("Write block")}
+        className={styles.writerInput}
+        accepts={next => draftWith(next) !== null}
+        onChange={next => {
+          input.input.onChange(next)
+          const draft = draftWith(next)
+          if (draft) previewEditing(draft)
+        }}
+      />
+    </div>
+  )
+}
