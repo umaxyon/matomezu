@@ -1,5 +1,5 @@
-// メディエーターが持つ、プラグインをまたぐ決まりの宣言の表。プラグインが書く並びと core 台帳の定義の種類のうち、
-// またぐ決まりの物はここに載せる（定義のフィールドは fields.ts。メディエーターの外の土台・ホストクライアント・ホストのエンジンは、ここに載った宣言を読まない。test/rules/architecture.test.ts が見張る）
+// メディエーターが持つ、プラグインをまたぐ決まりの宣言の表（定義のフィールドの分は fields.ts）。プラグインが書く並びと core 台帳の定義の種類のうち、
+// またぐ決まりの物はここに載せる（メディエーターの外の土台・ホストクライアント・ホストのエンジンは、ここに載った宣言を読まない。test/rules/architecture.test.ts が見張る）
 
 import type { CorePart } from "../catalog"
 import type { CoreCatalogParts } from "../core-catalog"

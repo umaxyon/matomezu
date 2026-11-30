@@ -1,5 +1,5 @@
 // 定義のフィールドの分け方: core の定義の種類ごとに、フィールドがまたぐ決まり（mediated）か、そうでない（plain）か。
-// 定義にフィールドを足したら、ここに書かないと型の error になる（拡張ポイントに書き足したフィールドは除く）。mediated のフィールドは、メディエーターの外の土台とエンジンが名前で読まない（test/rules が見張る）
+// 定義にフィールドを足したら、ここに書かないと型の error になる（拡張ポイントに書き足したフィールドは除く）。mediated のフィールドは、メディエーターの外の土台・ホストクライアント・ホストのエンジンが名前で読まない（test/rules が見張る）
 // 認可ステップ（permissions）は種類ごとまたぐ決まりなので、ここに載せない
 import type {
   ActionExtras,
@@ -7,6 +7,7 @@ import type {
   BackyardExtras,
   ConnectorItemExtras,
   ControlCenterExtras,
+  CorePart,
   EnumExtras,
   EnumValueExtras,
   LanguagePackExtras,
@@ -210,3 +211,7 @@ export const DEF_FIELDS = {
 export const MEDIATED_FIELDS: readonly { part: string; field: string }[] = Object.entries(DEF_FIELDS).flatMap(
   ([part, fields]) => Object.entries(fields).flatMap(([field, how]) => (how === m ? [{ part, field }] : [])),
 )
+
+// core の定義の種類を足したら、ここに載せないと型の error になる（items は shapeItems・connectorItems に分けて載せる）
+const kindsCovered: Exclude<CorePart, "permissions" | "items"> extends keyof Kinds ? true : never = true
+void kindsCovered
