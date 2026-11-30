@@ -108,3 +108,9 @@ test("クエスチョンのページを 1 枚だけ消すダイアログは、�
   openPage("p2")
   expect((screen.getByRole("button", { name: "削除" }) as HTMLButtonElement).disabled).toBe(true)
 })
+
+test("クエスチョンを開いている間は、ページ一覧を出さない", () => {
+  setup({})
+  expect(screen.getByText("一覧の列はどちらに？")).toBeTruthy()
+  expect(screen.queryByRole("navigation", { name: "ページ一覧" })).toBeNull()
+})
