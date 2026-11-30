@@ -3,7 +3,7 @@
 
 import type { CorePart } from "../catalog"
 import type { CoreCatalogParts } from "../core-catalog"
-import type { FollowStepDef } from "../def/follow-step"
+import type { EntryFollowStepDef, FollowStepDef } from "../def/follow-step"
 import type { NormalizeStepDef } from "../def/normalize-step"
 import type { PageTypeDef } from "../def/page-type"
 
@@ -29,21 +29,29 @@ export const MEDIATED_KEYS = Object.keys(MEDIATED.plugin) as MediatedKey[]
 // アクションバルクの変わりは、画面の履歴に入らない（メディエーターの irreversibleRowsIn）
 export type IrreversibleTypeDef = (type: PageTypeDef) => boolean
 
-// フォローステップ 1 つと、それを持つプラグインの id
+// フォローステップ 1 つ（レコードを見る物か、ブック・ページを見る物）と、それを持つプラグインの id
 export interface PluginFollowStep {
   plugin: string
-  step: FollowStepDef
+  step: FollowStepDef | EntryFollowStepDef
 }
 
-// 台帳に並べたフォローステップ: 見る種類を、台帳にある種類の id に解いた物 watched を添える
-export interface CatalogFollowStep extends PluginFollowStep {
+// 台帳に並べた、レコードを見るフォローステップ: 見る種類を、台帳にある種類の id に解いた物 watched を添える
+export interface CatalogFollowStep {
+  plugin: string
+  step: FollowStepDef
   watched: readonly string[]
+}
+
+// 台帳に並べた、ブック・ページを見るフォローステップ
+export interface CatalogEntryFollowStep {
+  plugin: string
+  step: EntryFollowStepDef
 }
 
 // プラグインが書く、またぐ決まりの並び
 export interface MediatedPluginParts {
   normalizeSteps?: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts。ビルトインプラグインだけ）
-  followSteps?: readonly FollowStepDef[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
+  followSteps?: readonly (FollowStepDef | EntryFollowStepDef)[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
   irreversibleTypes?: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（ビルトインプラグインだけ）
 }
 
@@ -64,6 +72,8 @@ export interface MediatedCatalog {
   normalizeSteps: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts）
   // フォローステップ（core/def/follow-step.ts）。見る種類が台帳にある物だけを、依る順（ある種類を書くステップが、それを見るステップより先）に並べた物
   followSteps: readonly CatalogFollowStep[]
+  // ブック・ページを見るフォローステップ（定義の並び。レコードを見るステップより先に当てる）
+  entryFollowSteps: readonly CatalogEntryFollowStep[]
   irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
 }
 
