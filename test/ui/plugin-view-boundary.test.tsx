@@ -106,6 +106,22 @@ describe("描くときに投げたプラグインの物", () => {
     expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: w dialog w:shot: boom`])
   })
 
+  test("右クリックのメニューの自分の行を出すフックが投げたら、その行を出さず、ほかに行が無ければメニューを閉じる", () => {
+    const instance = renderWith(
+      definePluginUi(definePlugin({ id: "w" }), {
+        contextMenuRows: {
+          "w:menu": () => {
+            throw new Error("boom")
+          },
+        },
+      } as never),
+    )
+    act(() => instance.actions.openContextMenu("s1", "w:menu", undefined, { x: 0, y: 0 }))
+    expect(instance.state.getState().contextMenu).toBeNull()
+    expect(screen.queryByRole("menu")).toBeNull()
+    expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: w contextMenuRows w:menu: boom`])
+  })
+
   test("プレゼンテーションのビューが 1 つのページで止まっても、ほかのページに替えると描く", () => {
     const look = definePresentation({ id: "notes:note" })
     const note = definePageType({
