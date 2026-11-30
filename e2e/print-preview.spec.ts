@@ -40,7 +40,7 @@ test("印刷プレビューを開くと、中身のあるページの印刷区�
     const first = (await sheets(page).first().boundingBox())!
     expect(Math.abs(first.width - (stage.width - 48))).toBeLessThan(stage.width * 0.01 + 1)
   }).toPass()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.keyboard.press("Escape")
   await expect(preview(page)).toHaveCount(0)
   await expect(page.getByRole("tab")).toHaveCount(2)
