@@ -377,6 +377,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   unreadableNotice?: UnreadableNotice
   // 起動エラーの画面に出す物（作ったときに渡したもの。起動を止めた窓のほかは無い）。base のフック useStartupError を通して使う
   startupError?: StartupError
+  // 調べるための記録を残す（作ったときに渡した log。無ければコンソールにだけ出す）。土台だけが使う（プラグインに渡す actions には入れない）
+  log(text: string, ...more: unknown[]): void
   // 今の画面の場所（開いているブック・ページ・倍率・ずらす量・分割と、画面の場所に入れるプラグイン状態。core/address.ts・plugin-state.ts）。ホストクライアントだけが使う
   address(): Address
   // 画面の場所を address にする（core/address.ts の placeAt と、画面の場所に入れるプラグイン状態）。
@@ -576,6 +578,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   reloadWindow?: () => void // 窓を読み込み直す。無ければ何もしない
   windowTitle?: () => string // 今の窓のタイトル。無ければ空
   startupError?: StartupError // 起動エラーの画面に出す物（起動を止めた窓だけが渡す）
+  log?: (text: string, ...more: unknown[]) => void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す。無ければコンソールにだけ出す
   unreadableNotice?: UnreadableNotice // 窓を開く前に知らされた、読めない物のフォルダへ移った・戻った物（ホストクライアントが運んだ物）
 }
 

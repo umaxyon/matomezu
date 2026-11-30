@@ -1490,6 +1490,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setWindowTitle: title => options.setWindowTitle?.(title),
     windowTitle: () => options.windowTitle?.() ?? "",
     ...(options.startupError ? { startupError: options.startupError } : {}),
+    log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     ...(options.unreadableNotice ? { unreadableNotice: options.unreadableNotice } : {}),
     address: () => addressNow(),
     locate: address => {

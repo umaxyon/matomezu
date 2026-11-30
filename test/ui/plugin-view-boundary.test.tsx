@@ -24,7 +24,7 @@ const Boom = (): never => {
   throw new Error("boom")
 }
 
-function renderWith(plugin: AnyPluginUi) {
+function renderWith(plugin: AnyPluginUi, log?: (text: string, ...more: unknown[]) => void) {
   const plugins = [...BUILTIN_UI, plugin]
   const instance = createMatomezu({
     plugins,
@@ -32,6 +32,7 @@ function renderWith(plugin: AnyPluginUi) {
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
     lang: "ja",
+    ...(log ? { log } : {}),
   })
   showFirstBook(instance)
   render(
@@ -43,7 +44,7 @@ function renderWith(plugin: AnyPluginUi) {
 }
 
 describe("描くときに投げたプラグインの物", () => {
-  test("投げたウィジェットだけを止め、同じスロットのほかのウィジェットと画面は描く", () => {
+  test("投げたウィジェットだけを止めて印を出し、同じスロットのほかのウィジェットと画面は描く", () => {
     const Ping = () => <p>ping</p>
     renderWith(
       definePluginUi(definePlugin({ id: "w" }), {
@@ -54,11 +55,13 @@ describe("描くときに投げたプラグインの物", () => {
       }),
     )
     expect(screen.getByText("ping")).toBeTruthy()
+    expect(screen.getByText("⚠ 表示できません")).toBeTruthy()
+    expect(screen.getByText("wでエラーが起きました")).toBeTruthy()
     expect(screen.getAllByRole("tablist").length).toBeGreaterThan(0)
     expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: w widget w:boom: boom`])
   })
 
-  test("投げたプレゼンテーションのビューだけを止め、ページの外の画面は描く", () => {
+  test("投げたプレゼンテーションのビューだけを止めて印を出し、ページの外の画面は描く", () => {
     const look = definePresentation({ id: "notes:note" })
     const note = definePageType({
       id: "notes:note",
@@ -81,6 +84,7 @@ describe("描くときに投げたプラグインの物", () => {
     act(() => {
       createBookIn(instance, "s1", { into: HOME_ID, title: "メモ", page: { type: "notes:note" } as never })
     })
+    expect(screen.getByText("notesでエラーが起きました")).toBeTruthy()
     expect(screen.getAllByRole("tablist").length).toBeGreaterThan(0)
     expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: notes presentation notes:note: boom`])
   })
@@ -91,9 +95,20 @@ describe("描くときに投げたプラグインの物", () => {
         dialogViews: { "w:shot": Boom },
       }),
     )
-    act(() => instance.actions.openDialog("s1", "w:shot" as never))
+    act(() => instance.actions.openDialog("s1", "w:shot" as never, undefined as never))
     expect(instance.state.getState().dialog).toBeNull()
     expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: w dialog w:shot: boom`])
+  })
+
+  test("止めた事は、インスタンスに渡した log に残す", () => {
+    const lines: string[] = []
+    renderWith(
+      definePluginUi(definePlugin({ id: "w" }), {
+        widgets: [defineWidget({ id: "w:boom", slots: ["root"], place: "root", view: Boom })],
+      }),
+      (text, error) => lines.push(`${text}: ${(error as Error).message}`),
+    )
+    expect(lines).toEqual([`matomezu: a plugin's view stopped: w widget w:boom: boom`])
   })
 
   test("止めたときは、受け取った物から決めた物を描く", () => {
