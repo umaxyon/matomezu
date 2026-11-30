@@ -23,6 +23,31 @@
 .block[data-align="right"] {
   text-align: right;
 }
+/* 列の幅を変えるつまみ（列の端） */
+.grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.grip[data-block-grip="left"] {
+  left: -5px;
+}
+.grip[data-block-grip="right"] {
+  right: -5px;
+}
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--theme-accent) 70%, transparent);
+}
 /* 区切り線: 線の上下に間をとり、形の中いっぱいに引く */
 .rule {
   position: absolute;

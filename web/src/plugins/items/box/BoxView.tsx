@@ -3,15 +3,18 @@
 // 箱にテーマ（theme）を当てていれば、そのテーマの箱のテーマキー（塗り・線・文字・角の丸み・影・角の折り返し）で描く。ページのタイプが使えないテーマならページのテーマのまま。
 // 色（color）があれば、塗りと文字のテーマキーをその色で上書きする（paint.ts）。
 // ブロックは 2 段で選ぶ（select.ts）: 箱かそのブロックを選んでいる間に、ブロックを押して動かさずに離すと、そのブロックを選ぶ（押すことは紙へも渡し、箱を運べる）。
+// 箱だけを選んでいる間は箱のバーを、箱のブロックを 1 つだけ選んでいる間はブロックのバー（BoxBars.tsx）と、ブロックの列の幅を変えるつまみを出す。
 // ブロックにはアンカーを付ける（そばにスタンドを立て、伝言やマークを付けられる）。押すと並びに焦点が入り、選んだブロックを Delete・Backspace で消せる
 
 import { type CSSProperties, type PointerEvent, useRef } from "react"
 import { type ItemProps, NO_STAGE } from "../../../plugin-api"
-import { type ItemViewProps, useActions, useStage } from "../../../plugin-api/ui"
-import { type Block, DRAG_START } from "../../base"
+import { type ItemViewProps, useActions, useCommand, useStage } from "../../../plugin-api/ui"
+import { type Block, DRAG_START, FULL_WIDTH } from "../../base"
 import { BlocksView, modPressed, NO_THEME, useAnchorRef, useThemeVars } from "../../base/ui"
+import { BlockBar, BoxBar } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import { type BOX, BOX_BLOCKS_SCOPE, BOX_TOKENS } from "./box"
+import { BOX_SET_BLOCK } from "./commands"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
 import { boxTextArea, vAlignOf } from "./size"
@@ -42,6 +45,7 @@ export function BoxView({
   const selection = at === NO_STAGE ? [] : at.selection
   const pans = at !== NO_STAGE && at.pans
   const press = useRef<Press | null>(null)
+  const setBlock = useCommand(BOX_SET_BLOCK.id)
   const ids = blocks.map(b => b.id)
   const blockAttrs = (block: string) => ({
     ref: anchor(block),
@@ -65,12 +69,15 @@ export function BoxView({
       select([block])
     },
   })
+  const vAlign = vAlignOf(props.vAlign, blocks, hasChildren)
+  const only = selection.length === 1 ? selection[0] : undefined
+  const chosen = blocks.find(b => b.id === only)
   return (
     <div className={styles.frame} style={vars} data-theme={theme}>
       <div
         className={styles.box}
         style={paintVars(props.color) as CSSProperties}
-        data-valign={vAlignOf(props.vAlign, blocks, hasChildren)}
+        data-valign={vAlign}
         data-color={props.color}
       >
         <BlocksView
@@ -79,8 +86,14 @@ export function BoxView({
           lineColor="var(--box-line)"
           blockAttrs={blockAttrs}
           attrs={{ "data-key-scope": BOX_BLOCKS_SCOPE, tabIndex: -1 }}
+          {...(chosen && setBlock.enabled ? { grips: chosen.id } : {})}
+          onWidth={(block, width) =>
+            setBlock.run({ box: id, block, props: { width: width === FULL_WIDTH ? null : width } })
+          }
         />
       </div>
+      {only === id && <BoxBar box={id} vAlign={vAlign} />}
+      {chosen && <BlockBar box={id} block={chosen} />}
     </div>
   )
 }

@@ -322,6 +322,7 @@ test("matomezu が出す名前", () => {
     "splitWords",
     "stagePageId",
     "stretchOf",
+    "stringifyRich",
     "survivesRenewedIds",
     "textColorId",
     "textColorRef",
