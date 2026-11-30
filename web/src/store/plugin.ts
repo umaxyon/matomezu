@@ -11,7 +11,13 @@ import {
   type PartDefTable,
   partsOf,
 } from "../core/catalog"
-import { buildCoreCatalog, type CatalogCheckDef, type CoreCatalog, type CoreCatalogParts } from "../core/core-catalog"
+import {
+  buildCoreCatalog,
+  type CatalogCheckDef,
+  type CoreCatalog,
+  type CoreCatalogParts,
+  type IrreversibleTypeDef,
+} from "../core/core-catalog"
 import { NO_CONTROL_CENTER } from "../core/def/action"
 import type { FollowStepDef } from "../core/def/follow-step"
 import type { ShapeAddArgs, ShapeEditArgs } from "../core/def/item"
@@ -59,6 +65,7 @@ export type PluginParts = { readonly [K in Part]?: readonly PartDefTable[K][] } 
   checks?: readonly CatalogCheckDef[] // 台帳アセンブルのときの確かめ（ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E308 で止める）
   normalizeSteps?: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts。ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E310 で止める）
   followSteps?: readonly FollowStepDef[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
+  irreversibleTypes?: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（core/core-catalog.ts。ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E323 で止める）
 }
 
 export type Plugin = PluginParts & {
@@ -159,7 +166,7 @@ export const definePlugin = <const P extends Plugin>(
     PrefixCheck<P> &
     ShapeDialogCheck<P> &
     PageDialogCheck<P> &
-    TypeActionsCheck<P> & { checks?: never; normalizeSteps?: never },
+    TypeActionsCheck<P> & { checks?: never; normalizeSteps?: never; irreversibleTypes?: never },
 ): P => plugin
 
 // ビルトインプラグインが台帳アセンブルのときの確かめ（checks）を書くための型と、問題と warning の作り方、テーマキーに書かれた値の引き方（plugin-api/builtin が出し直す）
@@ -209,6 +216,7 @@ export function assemble(
   for (const p of plugins) {
     if (p.checks !== undefined && !isBuiltin(p)) fail("E308", { plugin: p.id })
     if (p.normalizeSteps !== undefined && !isBuiltin(p)) fail("E310", { plugin: p.id })
+    if (p.irreversibleTypes !== undefined && !isBuiltin(p)) fail("E323", { plugin: p.id })
     if (p.controlCenters !== undefined && !isBuiltin(p)) fail("E311", { plugin: p.id })
     if (p.backyards !== undefined && !isBuiltin(p)) fail("E319", { plugin: p.id })
     for (const d of p.userSettings ?? []) if (d.role && !isBuiltin(p)) fail("E309", { plugin: p.id, id: d.id })
@@ -275,6 +283,7 @@ export function assemble(
     tokens: plugins.flatMap(p => p.tokens ?? []),
     normalizeSteps: plugins.flatMap(p => p.normalizeSteps ?? []),
     followSteps: plugins.flatMap(p => (p.followSteps ?? []).map(step => ({ plugin: p.id, step }))),
+    irreversibleTypes: plugins.flatMap(p => p.irreversibleTypes ?? []),
   })
   // コマンドの名前も文言の表から引く。ビルトインプラグインの台帳アセンブルのときの確かめもかける（warning は store 台帳に残す）
   const checked = plugins.filter(isBuiltin).flatMap(p => (p.checks ?? []).flatMap(check => check(catalog)))

@@ -26,6 +26,7 @@ import {
   type History,
   type HistoryStep,
   insertStep,
+  irreversibleRowsIn,
   LIBRARY_HISTORY,
   NO_HISTORY,
   putBackStep,
@@ -341,7 +342,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return
     }
     void answer.then(a => {
-      if (a.ok && was.sentFrom !== undefined && a.library) putSentLibraryStep(was, a.library)
+      if (
+        a.ok &&
+        was.sentFrom !== undefined &&
+        a.library &&
+        irreversibleRowsIn(catalog, librarySidesOf(a.library)).length === 0
+      )
+        putSentLibraryStep(was, a.library)
       was.settle?.(a)
       if (!a.ok) dropRefused(was)
     })
@@ -564,11 +571,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       next.books = both.books
       next.trash = both.trash
       const target = catalog.actions.get(id)?.target
+      // 戻せないタイプの物を作る・変える・消す変わりは、画面の履歴に入れない
+      const irreversible = irreversibleRowsIn(catalog, rowChangesOf({ pages, folders }, done.changes)).length > 0
       if (target === "library" || target === "settings") {
         next.window = followLibraryIn(window, catalog, { books: both.books, ...tables }, { books, pages, folders })
-        // 画面の履歴に入れないアクション（戻す・やり直す・ゴミ箱から消すなど）が消した物は、その前の値を画面の履歴の段に残さないので捨てる。
+        // 画面の履歴に入れないアクション（戻す・やり直す・ゴミ箱から消すなど）と、戻せないタイプの物を作る・消す変わりが消した物は、
+        // その前の値を画面の履歴の段に残さないので捨てる。
         // 設定が対象のアクションが変える書庫（言語を初めて選んで付けた番号）も、常駐が書庫を整えるときと同じく、画面の履歴に入れない
-        if (target === "settings" || !entersLibraryHistory(catalog.actions.get(id)))
+        if (target === "settings" || !entersLibraryHistory(catalog.actions.get(id)) || irreversible)
           dropOverwritten({ pages, folders }, tables)
         else recordLibrary({ pages, folders }, done.changes)
       } else {
@@ -576,7 +586,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         // その分は、消した側の段に寄せる。changesByCause）
         const caused = changesByCause({ pages, folders }, tables, done.changes)
         const changed = Object.keys(caused)
-        const recorded = catalog.actions.get(id)?.history !== false
+        const recorded = catalog.actions.get(id)?.history !== false && !irreversible
         if (recorded)
           for (const [outermost, c] of Object.entries(caused))
             record(outermost, { pages, folders }, done.changes, c.also)

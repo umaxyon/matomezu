@@ -240,6 +240,7 @@ function RestoreClash({
       name={name}
       numbered={plan.numbered}
       blocked={replaceBlockedOf(plan, allowed)}
+      replaces={plan.replaces}
       onNumber={() => onChoose("number")}
       onReplace={() => onChoose("replace")}
       onCancel={() => onChoose("cancel")}
