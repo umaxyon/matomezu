@@ -30,7 +30,7 @@ import {
   toolOf,
   unsplit,
 } from "../../web/src/core/workspace"
-import { drawingPage, testBook } from "../lineup"
+import { drawingPage, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, openedPageOf } from "../support"
 
 // ページもフォルダも無い表
@@ -143,12 +143,13 @@ describe("workspace", () => {
   })
 
   describe("その場の編集と、認可ステップで替わる道具", () => {
-    const box = { id: "a", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: "a", body: "" } }
-    const open = testBook("b2", "箱", [drawingPage("q1", { items: [box] })])
+    const TREE = "@matomezu/tree:tree" as const
+    const tree = (id: string) => testPage(TREE, id, { root: { id: "a", caption: "根" } })
+    const open = testBook("b2", "木", [tree("q1")])
     const locked = { ...open, locked: true as const }
-    // 付け替えの道具（行うアクションがあり、ロックで止められる）で、箱をその場で編集している
-    const reparenting = setTool(CORE_CATALOG, newWorkspace(CORE_CATALOG, open), "s1", "@matomezu/paper:reparent")
-    const editing = mapStage(reparenting, "s1", s => setEditing(select(s, ["a"]), "test:edit"))
+    // ツリーの編集の道具（行うアクションがあり、ロックで止められる）で、ノードをその場で編集している
+    const toolEditing = setTool(CORE_CATALOG, newWorkspace(CORE_CATALOG, open), "s1", "@matomezu/tree:edit")
+    const editing = mapStage(toolEditing, "s1", s => setEditing(select(s, ["a"]), "test:edit"))
     const stage = (w: ReturnType<typeof newWorkspace>) => w.stages[0]!
 
     test("ロックで今の道具が使えなくなり組の次の道具になると、その場の編集を終える", () => {
@@ -161,7 +162,7 @@ describe("workspace", () => {
     })
 
     test("道具が替わらなければ、その場の編集は続く", () => {
-      const renamed = { ...open, title: "箱 2" }
+      const renamed = { ...open, title: "木 2" }
       expect(stage(followBook(CORE_CATALOG, editing, renamed, open)).editing).toBe("test:edit")
     })
 
@@ -177,7 +178,7 @@ describe("workspace", () => {
     })
 
     test("開いているブックの外のページがロックされて道具が替わっても、その場の編集を終える。替わらなければ続く", () => {
-      const o1 = drawingPage("o1", { items: [box] })
+      const o1 = tree("o1")
       const tables = (page: typeof o1): LibraryAndBooks => ({
         books: {},
         pages: { o1: page },
@@ -186,7 +187,7 @@ describe("workspace", () => {
         },
       })
       const opened = mapStage(newWorkspace(CORE_CATALOG, null), "s1", s => openOutsidePage(CORE_CATALOG, s, o1))
-      const outside = mapStage(setTool(CORE_CATALOG, opened, "s1", "@matomezu/paper:reparent"), "s1", s =>
+      const outside = mapStage(setTool(CORE_CATALOG, opened, "s1", "@matomezu/tree:edit"), "s1", s =>
         setEditing(select(s, ["a"]), "test:edit"),
       )
       const follow = (page: typeof o1) => {

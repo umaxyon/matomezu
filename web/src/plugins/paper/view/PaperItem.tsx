@@ -1,18 +1,15 @@
 // 紙のビューに置いたアイテム 1 つ: 結んだビューで描き（ビューの無いアイテムは枠だけ）、ドラッグ中の見た目・子の形・つなぐもののビューが重ねる物・大きさを変えるつかむ所を添える。
 // ポインタの操作は、押した所の一番内側の形だけが受ける
-import type { MouseEvent, PointerEvent, ReactNode } from "react"
+import { createContext, type MouseEvent, type PointerEvent, type ReactNode, useContext } from "react"
 import type { CoreCatalog, PlacedShape, Point } from "../../../plugin-api"
-import {
-  type ItemViewProps,
-  KEEP_ALL,
-  useCoreCatalog,
-  useShapeMarks,
-  useTokenScope,
-  useUiCatalog,
-} from "../../../plugin-api/ui"
+import { type ItemViewProps, useCoreCatalog, useShapeMarks, useTokenScope, useUiCatalog } from "../../../plugin-api/ui"
 import { type Edges, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, stretchOf } from "../../base"
 import { useAnchorRef } from "../../base/ui"
+import { dragLook } from "../placing/shown"
 import styles from "./PaperView.module.css"
+
+// 祖先の形が、ドラッグ中の見た目（薄く・透かし）を持っているか（子の形は、祖先に掛かった濃さをもう一度掛けない）
+const LookAbove = createContext(false)
 
 // 形のビューに渡す中身: 形の定義の content に宣言したフィールドの名前 → その値
 function contentOf(catalog: CoreCatalog, item: PlacedShape): Readonly<Record<string, unknown>> {
@@ -35,7 +32,9 @@ interface ItemProps {
     cancel(e: PointerEvent<HTMLDivElement>): void
   }
   selected: boolean
-  dropTarget: boolean // 付け替えの道具のドラッグで離すと入る先か、置こうとしている間に押すと入る先か
+  dropTarget: boolean // ドラッグで離すと入る先か、置こうとしている間に押すと入る先か
+  holdsDropTarget: boolean // 離すと入る先か、その祖先か（薄くしない）
+  holdsDragged: boolean // ドラッグで動かしている形の祖先か（薄くせず、手前に出す。動かしている形が兄弟の形の下にもぐらないよう）
   shift: Point | null // ドラッグ中にずらして描く量（紙の上）
   dragged: readonly string[] // ドラッグで動かしているアイテム
   resizing: string | null // 大きさを変えているアイテム
@@ -89,6 +88,8 @@ export function Item({
   onStretch,
   selected,
   dropTarget,
+  holdsDropTarget,
+  holdsDragged,
   shift,
   dragged,
   resizing,
@@ -97,19 +98,14 @@ export function Item({
   const catalog = useCoreCatalog()
   const marks = useShapeMarks()
   const anchor = useAnchorRef() // アイテムにアンカーを付ける（そばにスタンドを立てられる）
-  // ドラッグ中の見た目: つなぐもののビューが薄くするよう求めた形は薄く。動かすアイテムは透かし、大きさを変えているアイテムはそのまま、ほかは薄く
-  const look =
-    marks.keep !== KEEP_ALL
-      ? marks.keep.has(item.id)
-        ? undefined
-        : "faded"
-      : dragged.length > 0
-        ? dragged.includes(item.id)
-          ? "lifted"
-          : "faded"
-        : resizing && item.id !== resizing
-          ? "faded"
-          : undefined
+  const lookAbove = useContext(LookAbove)
+  const look = dragLook(item.id, {
+    keep: marks.keep,
+    dragged,
+    resizing,
+    above: lookAbove,
+    holds: holdsDropTarget || holdsDragged,
+  })
   const ui = useUiCatalog().items.get(item.item)
   const size = placedSize(catalog, item)
   const View = ui?.view as ((p: ItemViewProps<PlacedShape["props"]>) => ReactNode) | undefined
@@ -134,6 +130,7 @@ export function Item({
       data-selected={selected}
       data-drop-target={dropTarget}
       data-look={look}
+      data-holds-dragged={holdsDragged}
       style={{
         left: item.x,
         top: item.y,
@@ -156,7 +153,7 @@ export function Item({
       ) : (
         <div className={styles.unknownItem} />
       )}
-      {nested}
+      <LookAbove.Provider value={lookAbove || look !== undefined}>{nested}</LookAbove.Provider>
       {overlays}
       {stretchable &&
         grips.map(g => (

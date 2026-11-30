@@ -468,12 +468,15 @@ func TestTheWSLProxyEndingDropsItsSightings(t *testing.T) {
 	}
 }
 
-// WSL の入口がひとりでに止まったら（閉じたのでなく）、開き直さずに、WSLプロキシに待つのと名乗るのをやめるよう頼む
+// WSL の入口がひとりでに止まったら（閉じたのでなく）、開き直さずに、WSLプロキシに待つのと名乗るのをやめるよう頼み、窓に知らせる。
+// 止まる前に頼んだ開け閉めは止まったあとで開き直すので、窓に知らせた止まった様子を見る
 func TestTheWSLProxyStopsListeningWhenTheEntranceStops(t *testing.T) {
 	t.Parallel()
 	f := newFakeWSLProxy()
 	h, _, _ := openWSLHost(t, f)
 	waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyRunning })
+	c := h.Join()
+	cleanup(t, func() { h.Leave(c) })
 	e := h.entrance.Load()
 	e.mu.Lock()
 	e.ln.Close()
@@ -481,9 +484,20 @@ func TestTheWSLProxyStopsListeningWhenTheEntranceStops(t *testing.T) {
 	if a := f.waitAsk(t); !a.Unlisten {
 		t.Fatalf("ask after the entrance stopped = %+v", a)
 	}
-	s := waitHost(t, h, func(s HostStatus) bool { return !s.Open })
-	if s.Failed != HostListen || s.WSLProxy != peer.WSLProxyNotListening || s.WSLProxyAddrs != nil {
-		t.Fatalf("stopped = %+v", s)
+	for deadline := time.After(5 * time.Second); ; {
+		select {
+		case ev := <-c.ch:
+			var s HostStatus
+			if ev.name != "host-status" || json.Unmarshal(ev.data, &s) != nil || s.Open {
+				continue
+			}
+			if s.Failed != HostListen || s.WSLProxy != peer.WSLProxyNotListening || s.WSLProxyAddrs != nil {
+				t.Fatalf("stopped = %+v", s)
+			}
+			return
+		case <-deadline:
+			t.Fatal("the window was not told the entrance stopped")
+		}
 	}
 }
 

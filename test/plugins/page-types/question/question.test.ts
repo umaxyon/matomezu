@@ -1,0 +1,234 @@
+// クエスチョン（@matomezu/question）: question-ask が AI のワーカーブックにクエスチョンを作り、同じバルクで図のページ・アンサーシート・郵便を並べられる。
+// 答えの形（選んだ選択肢の id と書いた文）と、AI に送るときに選択肢の文を添えること。ページのフィールドの受け方
+import { expect, test } from "bun:test"
+import { type Actor, USER } from "../../../../web/src/core/actor"
+import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../../web/src/core/book"
+import { type BulkAction, performBulk } from "../../../../web/src/core/bulk"
+import { bookOf } from "../../../../web/src/core/folders-books"
+import { withChanges } from "../../../../web/src/core/folders-changes"
+import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
+import { withCounters, withRecords } from "../../../../web/src/core/records"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
+import { MAIL } from "../../../../web/src/plugins/base/mail"
+import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
+import { assemble } from "../../../../web/src/store/plugin"
+import { yardWorld } from "../../../backyard"
+import { sequence } from "../../../support"
+
+const QUESTION = "@matomezu/question:question"
+const ASK = "@matomezu/question:question-ask"
+const CATALOG = assemble(BUILTIN).catalog.core
+const CTX = { catalog: CATALOG, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" as const }
+
+type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown }
+
+// tickets-history にワークルーム r1 のワーカーブック b1 が在る世界に、利用者がワークルームを足し（ワーカーブックはまだ無い）、行う口を添えた物
+function world() {
+  let w: World = yardWorld()
+  const ids = sequence("n")
+  const apply = (done: PerformedIn) => {
+    if (done.ok)
+      w = {
+        ...w,
+        ...(done.changes ? withChanges(w, done.changes) : {}),
+        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
+        counters: withCounters(w.counters, done.counters),
+      }
+    return done
+  }
+  const ctx = (actor: Actor) => ({
+    ...CTX,
+    newId: ids,
+    now: "2026-11-30T00:00:00.000Z",
+    today: "2026-11-30",
+    actor,
+  })
+  const act = (
+    actor: Actor,
+    action: string,
+    args: unknown,
+    on?: { record: string } | { book: string } | { page: string },
+  ) => apply(performIn(w, action, args, on, ctx(actor))) as Done
+  const bulk = (actor: Actor, steps: readonly Omit<BulkAction, "newId" | "now" | "today">[]) => {
+    const done = performBulk(
+      w,
+      steps.map(s => ({ ...s, newId: ids, now: "2026-11-30T00:00:00.000Z", today: "2026-11-30" })),
+      { ...CTX, actor },
+    )
+    if (done.ok) apply(done as unknown as PerformedIn)
+    return done
+  }
+  const room = act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const ai: Actor = { kind: "ai", workroom: { id: room } }
+  const book = (id: string) => {
+    const found = bookOf(w, id)
+    if (!found) throw new Error(`no book ${id}`)
+    return found
+  }
+  const sheet = (id: string) => w.records[ANSWER_SHEET.id]?.[id] as AnswerSheet
+  return { act, bulk, ai, room, book, sheet, records: () => w.records }
+}
+
+const ONE = {
+  title: "配置",
+  question: "一覧の列はどちらに？",
+  choices: { pick: "one", options: [{ label: "左" }, { label: "右", recommended: true }] },
+}
+const NAME = { title: "名前", question: "この物の名前は？" }
+
+test("図のページ・question-ask・answer-sheet-open・郵便を 1 回のバルクで並べると、ワーカーブックが無ければ一緒に作り、図を映すクエスチョンにシートが開く", () => {
+  const { bulk, ai, book, sheet, records } = world()
+  const done = bulk(ai, [
+    { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "図" } },
+    {
+      action: ASK,
+      args: {
+        title: "相談",
+        questions: [{ ...ONE, scrap: { page: "x", area: { x: 0, y: 0, w: 200, h: 100 } } }, NAME],
+      },
+      fill: [{ into: "args.questions.0.scrap.page", result: 0, path: "page" }],
+    },
+    {
+      action: "@matomezu/base:answer-sheet-open",
+      args: {},
+      fill: [
+        { into: "args.book", result: 1, path: "book" },
+        { into: "args.binder", result: 1, path: "binder" },
+      ],
+    },
+    {
+      action: "@matomezu/base:mail-send",
+      args: { from: "桜", title: "相談" },
+      fill: [{ into: "args.to.book", result: 1, path: "book" }],
+    },
+  ])
+  if (!done.ok) throw new Error(`${done.reason} at ${done.at}: ${JSON.stringify(done)}`)
+  const [figure, asked, opened] = done.results as [
+    { page: string; book: string },
+    { book: string; binder: string; pages: string[] },
+    { sheet: string },
+  ]
+  expect(asked.book).toBe(figure.book)
+  const b = book(asked.book)
+  const binder = findBinder(b, asked.binder)
+  if (binder === NO_BINDER) throw new Error("no binder")
+  expect(binder).toMatchObject({ title: "相談", pageType: QUESTION })
+  expect(binder.lineup.map(p => p.id)).toEqual(asked.pages)
+  const first = findPage(b, asked.pages[0] as string)
+  if (first === NO_PAGE) throw new Error("no page")
+  expect(first.page).toMatchObject({ title: "配置", question: "一覧の列はどちらに？", choices: { pick: "one" } })
+  expect(first.page.items).toEqual([
+    expect.objectContaining({
+      item: "@matomezu/scrap:shape-scrap-box",
+      props: expect.objectContaining({ page: figure.page }),
+    }),
+  ])
+  expect(sheet(opened.sheet)).toMatchObject({ book: asked.book, binder: asked.binder, state: "answering" })
+  expect(Object.keys(records()[MAIL.id] ?? {})).toHaveLength(1)
+})
+
+test("ワーカーブックが在れば、その最後にクエスチョンを足す。問いは 5 つまで", () => {
+  const { act } = world()
+  const r1: Actor = { kind: "ai", workroom: { id: "r1" } }
+  const done = act(r1, ASK, { title: "相談", questions: [NAME] })
+  expect(done).toMatchObject({ ok: true, result: { book: "b1" } })
+  const many = Array.from({ length: MAX_QUESTIONS + 1 }, (_, i) => ({ ...NAME, title: `問い ${i}` }))
+  expect(act(r1, ASK, { title: "多い", questions: many }).ok).toBe(false)
+})
+
+test("答えは選んだ選択肢の id と書いた文。消えた選択肢・択一で 2 つ・選択肢の無い問いへの選択は断り、答えの無い問いのまま送れる。AI には選択肢の文を添えて届く", () => {
+  const { act, ai, book } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE, NAME] }).result as {
+    book: string
+    binder: string
+    pages: [string, string]
+  }
+  const opened = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder })
+  const id = opened.result?.sheet as string
+  const found = findPage(book(asked.book), asked.pages[0])
+  if (found === NO_PAGE) throw new Error("no page")
+  const [left, right] = (found.page as unknown as { choices: { options: { id: string }[] } }).choices.options as [
+    { id: string },
+    { id: string },
+  ]
+  const answer = (page: string, value: unknown) =>
+    act(USER, "@matomezu/base:answer-sheet-answer", { book: asked.book, page, answer: value }, { record: id })
+  expect(answer(asked.pages[0], { chosen: [left.id, right.id] }).ok).toBe(false)
+  expect(answer(asked.pages[0], { chosen: ["gone"] }).ok).toBe(false)
+  expect(answer(asked.pages[1], { chosen: [left.id] }).ok).toBe(false)
+  expect(answer(asked.pages[0], { chosen: [right.id], text: "右がよい" }).ok).toBe(true)
+  const sent = act(
+    USER,
+    "@matomezu/base:answer-sheet-settle",
+    { book: asked.book, outcome: "submitted" },
+    { record: id },
+  )
+  expect(sent.ok).toBe(true)
+  expect(JSON.stringify(sent.payloads)).toContain(
+    JSON.stringify(JSON.stringify({ chosen: [{ id: right.id, label: "右" }], text: "右がよい" })).slice(1, -1),
+  )
+})
+
+test("クエスチョンのページは page-add では AI も作れず（作るのは question-ask）、AI は page-update で質問文と選択肢を直せる（選択肢には新しい id が振られる）", () => {
+  const { act, ai, book } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as {
+    book: string
+    binder: string
+    pages: [string]
+  }
+  const added = act(
+    ai,
+    "@matomezu/base:page-add",
+    { type: QUESTION, fields: { question: "?" }, into: { binder: asked.binder } },
+    { book: asked.book },
+  )
+  expect(added.ok).toBe(false)
+  const choices = { pick: "many", options: [{ label: "甲" }, { label: "乙" }] }
+  expect(
+    act(ai, "@matomezu/base:page-update", { fields: { question: "どれ？", choices } }, { page: asked.pages[0] }).ok,
+  ).toBe(true)
+  const found = findPage(book(asked.book), asked.pages[0])
+  if (found === NO_PAGE) throw new Error("no page")
+  expect(found.page).toMatchObject({
+    question: "どれ？",
+    choices: { pick: "many", options: [{ label: "甲" }, { label: "乙" }] },
+  })
+  expect(
+    act(
+      ai,
+      "@matomezu/base:page-update",
+      { fields: { choices: { pick: "one", options: [{ label: "同" }, { label: "同" }] } } },
+      { page: asked.pages[0] },
+    ).ok,
+  ).toBe(false)
+})
+
+test("答えている途中のクエスチョンが在るワーカーブックは、ワークルームを消しても消えず、きっかけの操作ごと断る。決着すれば消せる", () => {
+  const { act, ai, room, book } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as { book: string; binder: string }
+  const opened = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder })
+  const id = opened.result?.sheet as string
+  const removed = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
+  expect(removed).toMatchObject({ ok: false, reason: "denied", permission: "@matomezu/base:answering-binder" })
+  expect(book(asked.book).id).toBe(asked.book)
+  const settled = act(
+    USER,
+    "@matomezu/base:answer-sheet-settle",
+    { book: asked.book, outcome: "cancelled" },
+    { record: id },
+  )
+  expect(settled.ok).toBe(true)
+  const again = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
+  expect(again.ok).toBe(true)
+})
+
+test("決着したシートのクエスチョンが在るワーカーブックは、ワークルームを消すとフォローステップが消し、シートも同じ書き込みで消える", () => {
+  const { act, ai, room, sheet } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as { book: string; binder: string }
+  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
+    ?.sheet as string
+  act(USER, "@matomezu/base:answer-sheet-settle", { book: asked.book, outcome: "cancelled" }, { record: id })
+  expect(act(USER, "@matomezu/base:workroom-remove", {}, { record: room }).ok).toBe(true)
+  expect(sheet(id)).toBeUndefined()
+})

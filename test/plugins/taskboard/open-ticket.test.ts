@@ -1,4 +1,4 @@
-// チケットを開く道: チケットカード・横断検索の当たりの開き方と、「分割で開く」の入れる所
+// チケットを開く道: チケットカード・レコードの開き方と、「分割で開く」の入れる所
 import { expect, test } from "bun:test"
 import { BOOK_SCREEN } from "../../../web/src/plugins/base/ui"
 import { TICKET_SCREEN } from "../../../web/src/plugins/taskboard/ticket-screen"

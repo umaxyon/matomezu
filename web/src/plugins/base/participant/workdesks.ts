@@ -11,7 +11,7 @@ import { originalPalette } from "./birds"
 import { workerBookIn } from "./my-workdesk"
 import { adminRoomOf } from "./rows"
 import { foundWorkerBookOf, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
-import { WORKROOM } from "./workroom"
+import { WORKROOM, workroomIn } from "./workroom"
 
 // 作業机 1 つ: ワークルーム room の id・名前 title・鳥 bird と配色 palette、ワーカーブックの名前 bookTitle と、実のブックの id book（まだ無ければ undefined）
 export interface Workdesk {
@@ -40,8 +40,8 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
     })
     .sort((a, b) => a.at.localeCompare(b.at) || a.room.localeCompare(b.room))
   const rooms = joined.flatMap(({ room }): Workroom[] => {
-    const r = WORKROOM.record.safeParse(read.record(WORKROOM.id, room))
-    return r.success && r.data.id === room ? [r.data] : []
+    const r = workroomIn(read, room)
+    return r ? [r] : []
   })
   const admin = adminRoomOf(read.record(ADMIN_MARK.id, "admin") as { workroom: string } | undefined, rooms)
   const ordered = [...rooms.filter(r => r.id === admin), ...rooms.filter(r => r.id !== admin)]

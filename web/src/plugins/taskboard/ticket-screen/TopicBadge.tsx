@@ -1,4 +1,4 @@
-// チケット履歴の題のバッヂ: 題の名前を、題の色の役割の字と、その色を薄く敷いた地で見せる。起票の行は FILED（画面が足した行で、色は success）。
+// チケット履歴の題のバッヂ: 題の名前を、題の色の役割の字と、その色を薄く敷いた地で見せる。起票の行は FILED（画面が足した行で、色は success）。アンサーシートの行は「クエスチョン」。
 // 題が列挙 history-topic に無くなっていれば、色を付けず、題の id の終わりを名前にする
 import { enumValuesOf } from "../../../plugin-api"
 import { useCoreCatalog, useMessages, useT } from "../../../plugin-api/ui"
@@ -25,6 +25,16 @@ export function useTopicName(topic: string): string {
 export function TopicBadge({ topic }: { topic: string }) {
   const color = topicColor(topic, useTopicData(topic))
   const name = useTopicName(topic)
+  return <Badge name={name} color={color} />
+}
+
+// アンサーシートの行のバッヂ（「クエスチョン」。色は warn）
+export function QuestionBadge() {
+  const t = useMessages(kit)
+  return <Badge name={t("Question")} color="warn" />
+}
+
+function Badge({ name, color }: { name: string; color: string | undefined }) {
   return (
     <span className={styles.topic} style={color ? { color: `var(--skin-palette-${color})` } : undefined}>
       {name}

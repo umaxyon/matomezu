@@ -60,7 +60,6 @@ test("選択の道具で箱をドラッグすると動き、何も無い所を�
   await expect(box).toHaveAttribute("data-selected", "false")
 
   await page.getByRole("button", { name: "選択ツール" }).click()
-  await page.getByRole("button", { name: "付け替えツール" }).click()
   const paper = page.getByRole("img", { name: "紙" })
   const p0 = (await paper.boundingBox())!
   await page.mouse.move(after.x + 20, after.y + 20)
@@ -84,7 +83,6 @@ test("ハンドの道具の間は、紙の外でも箱の上でもポインタ�
       .evaluate(el => getComputedStyle(el).cursor)
   expect(await cursor("[data-item]")).not.toBe("grab")
   await page.getByRole("button", { name: "選択ツール" }).click()
-  await page.getByRole("button", { name: "付け替えツール" }).click()
   const stage = 'section[data-tool="@matomezu/base:hand"]'
   for (const selector of [stage, `${stage} [data-item]`, `${stage} [data-item] *`])
     expect(await cursor(selector)).toBe("grab")
@@ -97,7 +95,7 @@ test("ハンドの道具の間は、紙の外でも箱の上でもポインタ�
   expect(await cursor(`${stage} [data-item]`)).toBe("grab")
 })
 
-test("追加のダイアログは見出しの右にキャンセルと追加を並べ、キャンセルでは置かない。区切り線は本文を書くと押せて入り、Enter で追加する", async ({
+test("追加のダイアログは見出しの右にキャンセルと追加を並べ、キャンセルでは置かない。区切り線は初めは切れていて、本文が無くても入れられ、Enter で追加する", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -120,17 +118,17 @@ test("追加のダイアログは見出しの右にキャンセルと追加を�
   await (await footerMenuTool(page, "箱")).click()
   await page.mouse.click(at.x, at.y)
   const rule = dialog.getByRole("switch", { name: "区切り線" })
-  await expect(rule).toBeDisabled()
-  await dialog.getByLabel("本文", { exact: true }).fill("一行目\n二行目")
-  await expect(rule).toHaveAttribute("aria-checked", "true")
-  await rule.click()
   await expect(rule).toHaveAttribute("aria-checked", "false")
+  await dialog.getByLabel("本文", { exact: true }).fill("一行目\n二行目")
+  await expect(rule).toHaveAttribute("aria-checked", "false")
+  await dialog.getByLabel("本文", { exact: true }).fill("")
+  await rule.click()
+  await expect(rule).toHaveAttribute("aria-checked", "true")
   await dialog.getByLabel("キャプション", { exact: true }).fill("見出し")
   await dialog.getByLabel("キャプション", { exact: true }).press("Enter")
   await expect(dialog).toBeHidden()
   await expect(items(page)).toHaveCount(1)
-  await expect(items(page).locator("hr")).toHaveCount(0)
-  await expect(items(page)).toContainText("一行目")
+  await expect(items(page).locator("hr")).toHaveCount(1) // 本文が無くても区切り線を引く
 })
 
 test("選択の道具で箱をダブルクリックすると、今の中身の入った編集のダイアログが開き、確定で変わり、キャンセルでは変わらない", async ({
@@ -150,6 +148,7 @@ test("選択の道具で箱をダブルクリックすると、今の中身の�
   await box.dblclick()
   await dialog.getByLabel("キャプション", { exact: true }).fill("後")
   await dialog.getByLabel("本文", { exact: true }).fill("本文")
+  await dialog.getByRole("switch", { name: "区切り線" }).click()
   await dialog.getByRole("button", { name: "確定" }).click()
   await expect(dialog).toBeHidden()
   await expect(box).toContainText("後")

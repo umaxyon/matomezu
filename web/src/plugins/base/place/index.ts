@@ -13,6 +13,7 @@ export {
   NO_SPOT,
   placeChild,
   replaceChild,
+  replaceShapePushing,
   settleChildren,
   toData,
 } from "./frame"
@@ -44,7 +45,6 @@ export {
   placeItem,
   removeItems,
   replacePushing,
-  replaceShapePushing,
   shapeThemeFits,
   shownRects,
   tidyPage,

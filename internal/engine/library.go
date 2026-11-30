@@ -128,6 +128,8 @@ type Settled struct {
 	Added    []Added     `json:"added,omitempty"`
 	Numbered []Numbered  `json:"numbered,omitempty"`
 	Warning  string      `json:"warning,omitempty"`
+	// 完全に消えるページ・フォルダに結び付くレコード（対象の定義の boundEntry）を消す変わり。行の変わりと同じ書き込みで書く
+	Records []RecordChange `json:"records,omitempty"`
 }
 
 // SettleLibrary は、置き場所の行の全部（pages・folders）で、書庫を今の機能台帳に合わせて整える行の変わり: 読めない物を読めない物のフォルダへ移し、読めるようになった物を在った所へ戻し、
@@ -220,7 +222,8 @@ type MovedUnit struct {
 
 // PurgedRows は、読めない物のフォルダの直下の物 id を完全に消す行の変わり（その中の物の行も。ほかのフォルダも持つ行は消さない）と、そのあとの warning W032 の 1 行。
 // 直下に無ければ found が false（core/unreadable.ts の purgedRows）
-func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string) (out Settled, found bool, err error) {
+// src はレコードを引く口（消えるエントリに結び付くレコードを引く。nil なら引かない）
+func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string, src Source) (out Settled, found bool, err error) {
 	p, err := json.Marshal(append([]json.RawMessage{}, pages...))
 	if err != nil {
 		return out, false, err
@@ -231,6 +234,8 @@ func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string) (out Se
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.source = src
+	defer func() { e.source = nil }()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("engine: %v", r)
