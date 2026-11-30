@@ -1,4 +1,4 @@
-// 設定の追加プラグインの行に出す問題: 常駐が組んだ持ち主で、手元の読めない物のフォルダの物を数える
+// 設定画面の追加プラグインの行に出す問題: 常駐が組んだ持ち主で、手元の読めない物のフォルダの物を数える
 
 import { expect, test } from "bun:test"
 import type { UnreadableItem } from "../../../web/src/core/folders-unreadable"

@@ -162,7 +162,7 @@ export interface EnabledPlugin {
 }
 
 // このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）、
-// problems は設定の追加プラグインの行に出す問題（常駐が送らなければ無い）。
+// problems は設定画面の追加プラグインの行に出す問題（常駐が送らなければ無い）。
 // どれも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない（problems の読めない物は、手元の読めない物のフォルダにある物だけ数える）
 export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
@@ -170,7 +170,7 @@ export interface HostPlugins {
   problems?: PluginProblems
 }
 
-// 設定の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
+// 設定画面の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
 // 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン（利用者が無効にしたプラグインの物は入らない）
 export interface PluginProblems {
   dropped: readonly { id?: string; folder: string }[]

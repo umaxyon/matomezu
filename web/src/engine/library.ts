@@ -172,7 +172,7 @@ function warningLineOf(written: unknown, folders: readonly unknown[]): string {
 }
 
 // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（core/unreadable-owners.ts。持ち主の分からない物は入れない）。
-// 常駐が書庫を整えたあとの行 pageRows・folderRows で組み、設定の追加プラグインの行が、窓の手元の読めない物のフォルダの物を数えるのに使う
+// 常駐が書庫を整えたあとの行 pageRows・folderRows で組み、設定画面の追加プラグインの行が、窓の手元の読めない物のフォルダの物を数えるのに使う
 export function unreadableOwnersOf(
   catalog: CoreCatalog,
   pageRows: readonly unknown[],
@@ -202,7 +202,7 @@ function applied(
   return [...byId.values()]
 }
 
-// 定義の warning（台帳アセンブルが見つけた物）のあるプラグインの id（設定の追加プラグインの行に「定義の一部が効いていない」を出す）
+// 定義の warning（台帳アセンブルが見つけた物）のあるプラグインの id（設定画面の追加プラグインの行に「定義の一部が効いていない」を出す）
 export const warnedPluginsOf = (catalog: Catalog): string[] => [
   ...new Set(warningsOf(catalog).flatMap(n => (n.plugin === "" ? [] : [n.plugin]))),
 ]
