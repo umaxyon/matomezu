@@ -1,4 +1,4 @@
-// 追加プラグインの有効・無効（利用者の設定の項目 enabled-plugins）のビュー: 入れた追加プラグインごとの行に、有効のスイッチと、プラグインが名乗った名前（無ければ id）・id・概要。
+// 追加プラグインの有効・無効（利用者の設定の項目 enabled-plugins）のビュー: 入れた追加プラグインごとの行に、有効のスイッチと、プラグインが名乗った名前（無ければ id）・id と版（v を付ける。常駐がまだ知らせていなければ出さない）・概要。
 // 無効にするとき、そのプラグインが無いと読めなくなる物が在れば、件数と在る所（ブック・フォルダごと。多ければ先頭の 5 か所と、ほかの数）を出して確かめる
 
 import { useState } from "react"
@@ -6,7 +6,7 @@ import { settingOr } from "../../../core/def/setting"
 import { BROKEN } from "../../../core/folders"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
-import { useInstance, useReadState } from "../../../ui/store-context"
+import { useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
 import { rowClass, Section } from "../dialog-host/FormParts"
@@ -31,6 +31,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const t = useMessages(kit)
   const added = addedPluginsOf(useInstance().plugins)
   const enabled = settingOr(value, NO_PLUGINS)
+  const versions = useMatomezuState(s => s.hostPlugins?.versions)
   const movedIfOff = useMovedIfOff()
   const read = useReadState()
   const naming = useReadNaming()
@@ -66,7 +67,10 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           <input type="checkbox" checked={enabled.includes(p.id)} onChange={e => void change(p.id, e.target.checked)} />
           <span>
             {p.title ? <strong>{t(p.title)} </strong> : null}
-            <small>{p.id}</small>
+            <small>
+              {p.id}
+              {versions?.[p.id] ? ` v${versions[p.id]}` : null}
+            </small>
             {p.description ? (
               <>
                 <br />
