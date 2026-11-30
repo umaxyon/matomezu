@@ -150,6 +150,7 @@ function DropZone({ onFile }: { onFile: (file: File | undefined) => void }) {
         onDragOver={e => {
           if (!takes(e)) return
           e.preventDefault()
+          e.stopPropagation() // 受けるので上へ伝えない（伝えると、WindowRoot が受けない物として止める）
           e.dataTransfer.dropEffect = "copy"
           setOver(true)
         }}
