@@ -27,7 +27,12 @@ export const SCREENS_WIDGET = defineWidget({
 })
 
 export { WINDOW_ICONS } from "./icons"
-export { ControlCenterMaximizeScope, useControlCenterMaximize, useControlCenterMaximized } from "./maximize"
+export {
+  ControlCenterMaximizeScope,
+  useContentAreaShown,
+  useControlCenterMaximize,
+  useControlCenterMaximized,
+} from "./maximize"
 export { useShowControlCenter } from "./show-control-center"
 export { BOOK_SCREEN, SCREEN_FOOTER } from "./slots"
 export { type BookOpenChoiceOptions, useBookOpenChoice } from "./useBookOpenChoice"
