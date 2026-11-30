@@ -1,6 +1,6 @@
 // プラグインの描く物が描くときに投げた例外を受け止め、その所だけを止める（ほかの画面と操作は動くまま）。
 // 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、画面を読み直すまで描き直さない
-import { Component, type ComponentType, type ErrorInfo, type ReactNode } from "react"
+import { Component, type ComponentType, type ErrorInfo, type ReactNode, useEffect } from "react"
 
 // 止めた物: 出したプラグイン（差し替えたなら差し替えたプラグイン）・種類・id
 export interface ViewOrigin {
@@ -58,4 +58,10 @@ export function guardNode(origin: ViewOrigin, node: ReactNode): ReactNode {
       {node}
     </PluginViewBoundary>
   )
+}
+
+// 止めたダイアログは開いたままにせず、すぐ閉じる（枠と Esc はビューの側にあるので、残すと見えないダイアログがキーと編集のロックを持ち続ける）
+export function CloseStopped({ onClose }: { onClose: () => void }) {
+  useEffect(() => onClose(), [onClose])
+  return null
 }
