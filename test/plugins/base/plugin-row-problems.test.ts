@@ -1,0 +1,37 @@
+// 設定の追加プラグインの行に出す問題: 常駐が組んだ持ち主で、手元の読めない物のフォルダの物を数える
+
+import { expect, test } from "bun:test"
+import type { UnreadableItem } from "../../../web/src/core/folders-unreadable"
+import { droppedRowsOf, rowProblemsOf } from "../../../web/src/plugins/base/settings/enabled-plugins"
+import type { PluginProblems } from "../../../web/src/store/state"
+
+const item = (id: string, kind: string): UnreadableItem =>
+  ({ id, row: {}, ref: { entry: { kind, id }, code: "W027" } }) as unknown as UnreadableItem
+
+const PROBLEMS: PluginProblems = {
+  dropped: [{ id: "@foo/stamps", folder: "stamps-old" }, { folder: "broken" }, { id: "@foo/gone", folder: "gone" }],
+  owners: { p1: ["@foo/stamps"], p2: ["@foo/stamps", "@foo/art"], b1: ["@foo/art"], purged: ["@foo/stamps"] },
+  warned: ["@foo/art"],
+}
+
+test("手元の読めない物のフォルダにある物だけ数え、全部がページかも分かる", () => {
+  const here = [item("p1", "page"), item("p2", "page"), item("b1", "binder")]
+  expect(rowProblemsOf("@foo/stamps", PROBLEMS, here, [])).toEqual({
+    unreadable: { count: 2, pages: true },
+    warned: false,
+  })
+  expect(rowProblemsOf("@foo/art", PROBLEMS, here, [])).toEqual({
+    unreadable: { count: 2, pages: false },
+    warned: true,
+  })
+  expect(rowProblemsOf("@foo/none", PROBLEMS, here, ["@foo/none"])).toEqual({ unreadable: null, warned: true })
+  expect(rowProblemsOf("@foo/stamps", undefined, here, [])).toEqual({ unreadable: null, warned: false })
+})
+
+test("外した行: 同じ id の行が動いていればフォルダの名前を添え、数はそちらの行に出す", () => {
+  expect(droppedRowsOf(PROBLEMS, ["@foo/stamps"])).toEqual([
+    { name: "@foo/stamps", folder: "stamps-old", counted: null },
+    { name: "broken", folder: null, counted: null },
+    { name: "@foo/gone", folder: null, counted: "@foo/gone" },
+  ])
+})
