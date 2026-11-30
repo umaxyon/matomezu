@@ -117,6 +117,7 @@ type Hub struct {
 	heardModels      map[string]heardModel             // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（model.go。残さない）
 	heardContexts    map[string]heardContext           // セッション id → フックが知らせた今のコンテキストの量（context_use.go。残さない）
 	clients          map[string]*client
+	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）
 	programSessions  map[startedProgram]programSessions // 通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。残さない）
 	wakeQueue        map[string][]wakeItem              // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）
@@ -245,7 +246,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, performed: map[string]Performed{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, performed: map[string]Performed{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}
