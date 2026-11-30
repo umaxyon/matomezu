@@ -2,7 +2,7 @@
 //
 // フォルダには matomezu.json（Manifest）を置き、入口を 2 つ指す: engine（React なし。プラグインを default で出す）と ui（見た目を結んだプラグインを default で出す）。
 // 追加プラグインが借りる名前（plugin-modules の表の名前。matomezu・react など）は取り込まず、
-// 動いている matomezu が globalThis.__matomezuModules に置いた実物から取り出す形にする。表に無い名前の import は error。
+// 動いている matomezu が globalThis.__matomezuModules に置いた実物から取り出す形にする。表に無い名前の import と、借りる物が出していない名前の import は error。
 // 変換は Go に組み込んだ esbuild で行うので、利用者が esbuild を別に入れる必要は無い。
 package plugin
 
@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
@@ -39,10 +41,10 @@ type Bundle struct {
 	CSS      []byte // 画面で読む CSS（無ければ nil）
 }
 
-// Modules は借りる名前。Engine はホストのエンジンの表、UI は画面の表の名前
+// Modules は借りる名前と、それぞれが出している名前。Engine はホストのエンジンの表、UI は画面の表
 type Modules struct {
-	Engine []string `json:"engine"`
-	UI     []string `json:"ui"`
+	Engine map[string][]string `json:"engine"`
+	UI     map[string][]string `json:"ui"`
 }
 
 // Build は dir の追加プラグインを変換する
@@ -96,7 +98,7 @@ func readManifest(dir string) (Manifest, error) {
 }
 
 // build は入口 1 つを変換し、出したファイルを拡張子ごとに返す
-func build(dir, entry string, format api.Format, borrow []string) (map[string][]byte, error) {
+func build(dir, entry string, format api.Format, borrow map[string][]string) (map[string][]byte, error) {
 	path := filepath.Join(dir, entry)
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("plugin %s: no %s", dir, entry)
@@ -115,6 +117,11 @@ func build(dir, entry string, format api.Format, borrow []string) (map[string][]
 		AbsWorkingDir: dir,
 	})
 	if len(r.Errors) > 0 {
+		for i, m := range r.Errors {
+			if g := noExport.FindStringSubmatch(m.Text); g != nil {
+				r.Errors[i].Text = fmt.Sprintf("%q has no %q in this matomezu", g[1], g[2])
+			}
+		}
 		msgs := api.FormatMessages(r.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage})
 		return nil, fmt.Errorf("plugin %s: %s", dir, strings.TrimSpace(strings.Join(msgs, "")))
 	}
@@ -125,12 +132,20 @@ func build(dir, entry string, format api.Format, borrow []string) (map[string][]
 	return out, nil
 }
 
-// borrowing は、借りる名前の import を globalThis.__matomezuModules から取り出す形にし、ほかのパッケージの import を error にする
-func borrowing(names []string) api.Plugin {
-	known := map[string]bool{}
-	for _, n := range names {
-		known[n] = true
+// noExport は、借りる物が出していない名前を import したときの esbuild の文
+var noExport = regexp.MustCompile(`^No matching export in "matomezu-modules:([^"]+)" for import "([^"]+)"$`)
+
+// identifier は、export const { … } に書ける名前
+var identifier = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
+
+// borrowing は、借りる名前の import を globalThis.__matomezuModules から取り出す形にし、ほかのパッケージの import を error にする。
+// 借りる物は出している名前だけを export する ES モジュールにするので、出していない名前の import は esbuild が変換のときに断る
+func borrowing(modules map[string][]string) api.Plugin {
+	names := make([]string, 0, len(modules))
+	for n := range modules {
+		names = append(names, n)
 	}
+	sort.Strings(names)
 	return api.Plugin{
 		Name: "matomezu-modules",
 		Setup: func(pb api.PluginBuild) {
@@ -138,14 +153,23 @@ func borrowing(names []string) api.Plugin {
 				if filepath.IsAbs(a.Path) {
 					return api.OnResolveResult{}, nil
 				}
-				if !known[a.Path] {
+				if _, ok := modules[a.Path]; !ok {
 					return api.OnResolveResult{}, errors.New(unknownImport(a.Path, names))
 				}
 				return api.OnResolveResult{Path: a.Path, Namespace: "matomezu-modules"}, nil
 			})
 			pb.OnLoad(api.OnLoadOptions{Filter: `.*`, Namespace: "matomezu-modules"}, func(a api.OnLoadArgs) (api.OnLoadResult, error) {
 				name, _ := json.Marshal(a.Path)
-				js := fmt.Sprintf("module.exports = globalThis.__matomezuModules[%s]", name)
+				var exports []string
+				for _, e := range modules[a.Path] {
+					if e != "default" && identifier.MatchString(e) {
+						exports = append(exports, e)
+					}
+				}
+				js := fmt.Sprintf("const m = globalThis.__matomezuModules[%s]\nexport default m\n", name)
+				if len(exports) > 0 {
+					js += fmt.Sprintf("export const { %s } = m\n", strings.Join(exports, ", "))
+				}
 				return api.OnLoadResult{Contents: &js, Loader: api.LoaderJS}, nil
 			})
 		},

@@ -24,7 +24,8 @@ import {
   userNameOf,
 } from "../core/settings"
 import { warningText } from "../core/warnings"
-import { MODULES, UI_NAMES } from "../plugin-modules"
+import { MODULES } from "../plugin-modules"
+import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
@@ -113,8 +114,13 @@ let lastAdded: readonly Plugin[] = []
     [...BUILTIN, ...lastAdded].map(p => p.id).filter(id => !assembled.catalog.core.disabledPlugins.has(id)),
   )
 
+// 追加プラグインが借りる名前ごとの、出している名前の一覧（ホストが変換で確かめる）。画面の表は React を持たないので、作るときに埋め込む
+const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuModuleNames?: () => string }).matomezuModuleNames = () =>
-  JSON.stringify({ engine: Object.keys(MODULES), ui: UI_NAMES })
+  JSON.stringify({
+    engine: Object.fromEntries(Object.entries(MODULES).map(([name, m]) => [name, Object.keys(m).sort()])),
+    ui: UI_EXPORTS,
+  })
 
 ;(globalThis as { matomezuUse?: (added: readonly Plugin[], settings?: string) => string }).matomezuUse = use
 

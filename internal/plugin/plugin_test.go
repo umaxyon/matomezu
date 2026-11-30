@@ -7,9 +7,17 @@ import (
 	"testing"
 )
 
+// 例のプラグインが借りる名前（本物の一覧は engine.js が持つ。internal/engine と internal/server のテストが本物で変換する）
+var matomezuExports = []string{"addPageIn", "createBookIn", "defineMessages", "definePlugin", "NO_ITEM", "NO_PAGE", "pagesOf", "pluginKit", "settingOr", "z"}
+
 var modules = Modules{
-	Engine: []string{"matomezu"},
-	UI:     []string{"matomezu", "matomezu/ui", "react", "react/jsx-runtime"},
+	Engine: map[string][]string{"matomezu": matomezuExports},
+	UI: map[string][]string{
+		"matomezu":          matomezuExports,
+		"matomezu/ui":       {"usePerform", "usePageById", "useItem", "definePluginUi", "defineWidget", "Dialog", "useCommand", "useMessages", "useUserSetting"},
+		"react":             {"useState"},
+		"react/jsx-runtime": {"Fragment", "jsx", "jsxs"},
+	},
 }
 
 func TestBuildsAnExamplePluginBorrowingTheModules(t *testing.T) {
@@ -58,10 +66,21 @@ func write(t *testing.T, files map[string]string) string {
 const manifest = `{ "id": "x", "engine": "index.ts", "ui": "ui.tsx" }`
 
 func TestRefusesImportsThatAreNotBorrowed(t *testing.T) {
+	// 借りる物が出していない名前は、見た目の側でも変換のときに断る
+	dir := write(t, map[string]string{
+		"matomezu.json": manifest,
+		"index.ts":      "export default { id: \"x\" }\n",
+		"ui.tsx":        "import { useNothing } from \"matomezu/ui\"\nexport default { v: useNothing }\n",
+	})
+	if _, err := Build(dir, modules); err == nil || !strings.Contains(err.Error(), `"matomezu/ui" has no "useNothing" in this matomezu`) {
+		t.Fatalf("err = %v", err)
+	}
+
 	cases := map[string]string{
 		`import { z } from "zod"`:            `import { z } from "matomezu"`,
 		`import { x } from "left-pad"`:       `"left-pad" cannot be imported`,
-		`import { useT } from "matomezu/ui"`: `"matomezu/ui" cannot be imported`, // index.ts は見た目を読まない
+		`import { useT } from "matomezu/ui"`: `"matomezu/ui" cannot be imported`,             // index.ts は見た目を読まない
+		`import { nothing } from "matomezu"`: `"matomezu" has no "nothing" in this matomezu`, // 動いている matomezu が出していない名前
 	}
 	for line, want := range cases {
 		dir := write(t, map[string]string{
