@@ -100,6 +100,7 @@ export const ERRORS = {
   E132: "system folders {first} and {second} have the same title {title} in {lang}",
   E133: "subject {id}: workroomWorkSubjects has {ref}, which is not in the catalog or lacks completesWork or workRecordName (the worker book of a work record is cleaned up through completesWork and named through workRecordName)",
   E134: "pageType {id}: slide has {ref}, which does not have the capability {capability}",
+  E135: "subject {id}: boundEntry is {key}, which is not one of its keys",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

@@ -58,6 +58,8 @@ export const ANSWER_SHEET = kit.defineSubject({
     state: { type: "text", of: s => s.state },
     workroom: { type: "text", of: s => s.workroom },
   },
+  // クエスチョン（バインダ）が完全に消えたら、そのシートも core が同じ書き込みで消す
+  boundEntry: "binder",
 })
 
 // 一番あとに開いたシートが無いとき（クエスチョンがまだ問われていない）
