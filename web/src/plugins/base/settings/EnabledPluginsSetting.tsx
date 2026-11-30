@@ -10,7 +10,13 @@ import { currentScreen } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
-import { useInstance, useLayoutWarnings, useMatomezuState, useReadState } from "../../../ui/store-context"
+import {
+  useInstance,
+  useLayoutWarnings,
+  useMatomezuState,
+  useReadState,
+  useStoreActions,
+} from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
 import { rowClass, Section } from "../dialog-host/FormParts"
@@ -97,11 +103,14 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     hostProblems,
     added.map(p => p.id),
   )
-  // 読めない物のフォルダを開く（コントロールセンターなど、書庫の画面を中に描くスクリーンの上なら、その画面を出す値を入れてから。UnreadableNotice と同じ）
+  // 読めない物のフォルダを開く（設定のダイアログを閉じ、コントロールセンターなど、書庫の画面を中に描くスクリーンの上なら、その画面を出す値を入れてから。UnreadableNotice と同じ）
   const runOpen = useCommand(LIBRARY_UNREADABLE_OPEN.id).run
   const putInside = usePutViewInside(LIBRARY_SCREEN.id)
   const current = useMatomezuState(s => currentScreen(s.window).def)
+  const { closeDialog } = useStoreActions()
+  // 設定のダイアログは閉じてから開く（読めない物のフォルダが後ろに隠れない）
   const openUnreadable = () => {
+    closeDialog()
     putInside(current)
     runOpen()
   }
@@ -153,7 +162,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     <Section title={label}>
       {added.length === 0 && dropped.length === 0 ? <p>{t("No added plugins")}</p> : null}
       {added.map(p => (
-        <label key={p.id} className={rowClass}>
+        <label key={p.id} className={`${rowClass} ${styles.row}`}>
           <input type="checkbox" checked={enabled.includes(p.id)} onChange={e => void change(p.id, e.target.checked)} />
           <span>
             {p.title ? <strong>{t(p.title)} </strong> : null}
@@ -171,7 +180,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       {dropped.map((d, i) => (
         // 外した物は id が無いか重なりうるので、並びの順で見分ける
         // biome-ignore lint/suspicious/noArrayIndexKey: 外した物の並びは、窓を開いている間は変わらない
-        <label key={i} className={rowClass}>
+        <label key={i} className={`${rowClass} ${styles.row}`}>
           <input type="checkbox" checked={false} disabled />
           <span>
             <small>{d.folder === null ? d.name : t("{name} ({folder})", { name: d.name, folder: d.folder })}</small>

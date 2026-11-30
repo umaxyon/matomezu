@@ -1,0 +1,37 @@
+import { BOOK_SCREEN_URL, expect, test } from "../fixtures"
+import { openSettings, settingsDialog } from "../helpers/settings"
+
+// 設定の追加プラグインの行の問題: 立つときに読めずに外した追加プラグイン（ex17 は matomezu.json の版が形に合わない）は、押せないスイッチの行に訳の短い文を出し、
+// そのプラグインのタイプのページが読めない物のフォルダにあれば、数と［開く］を出す
+
+const page = (id: string, type: string) => ({
+  kind: "page",
+  id,
+  type,
+  title: id,
+  paper: "@matomezu/base:a4",
+  orientation: "landscape",
+  items: [],
+})
+test.use({
+  hostArgs: ["--plugin", "test/added-plugins/ex2", "--plugin", "test/added-plugins/ex17"],
+  books: [{ id: "book-1", title: "ブック", lineup: [page("flow-p1", "ex2:flow"), page("stamp-p1", "ex17:board")] }],
+})
+
+test("立つときに外した追加プラグインは、押せないスイッチの行に外した訳と、読めない物のフォルダにあるページの数を出し、［開く］で読めない物のフォルダを開く", async ({
+  page: window,
+}) => {
+  await window.goto(BOOK_SCREEN_URL)
+  await openSettings(window)
+  const dialog = settingsDialog(window)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
+  const row = dialog.locator("label", { has: window.getByText("ex17", { exact: true }) })
+  await expect(row.getByRole("checkbox")).toBeDisabled()
+  await expect(row).toContainText("⚠ 起動のときに読めなかったので外しました")
+  await expect(row).toContainText("⚠ このプラグインのページ 1 枚が読めない物のフォルダにあります")
+  // 動いている ex2 の行には問題が出ない
+  await expect(dialog.locator("label", { hasText: "ex2" })).not.toContainText("⚠")
+  await row.getByRole("button", { name: "開く" }).click()
+  await expect(settingsDialog(window)).toBeHidden()
+  await expect(window.getByText("stamp-p1")).toBeVisible()
+})
