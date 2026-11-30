@@ -4,6 +4,7 @@ import "./scrollbar/ui" // 窓の中の全部のスクロールバーを細く�
 import type { Point } from "../../core/geom"
 import { definePluginUi } from "../../ui/plugin"
 import { BASE } from "."
+import { QUESTION_MAIL_MARK } from "./answer-sheet/ui"
 import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
@@ -31,7 +32,7 @@ import {
   PAGE_PLACE,
   UNREADABLE_NOTICE,
 } from "./library/ui"
-import type { MailActionsProps } from "./mail/ui"
+import type { MailActionsProps, MailMarkProps } from "./mail/ui"
 import {
   MAIL_BOOKMARKS,
   MAIL_LAYER,
@@ -39,6 +40,7 @@ import {
   MAILBOX_BUTTON,
   MAILBOX_SCREEN_VIEW,
   PROPOSAL_ACTIONS,
+  PROPOSAL_MARK,
 } from "./mail/ui"
 import { MARK_ICON, MARK_LAYER } from "./mark/ui"
 import { FOLDED_NOTE_STATUS, NOTE_ICON, NOTE_LAYER, NOTE_PANEL, NOTE_READ_NOTICE, READ_NOTE_STATUS } from "./note/ui"
@@ -173,9 +175,14 @@ export {
 export { LockToggle } from "./lock/ui"
 export {
   defineMailActions,
+  defineMailMark,
   MAIL_ACTIONS,
+  MAIL_MARK,
   type MailActionsProps,
   MailboxView,
+  MailMarkLabel,
+  type MailMarkProps,
+  type MailMarkTone,
   useMailboxScreen,
 } from "./mail/ui"
 export {
@@ -416,6 +423,8 @@ export const BASE_UI = definePluginUi(BASE, {
     BOOK_PLACE,
     WORKER_BIRDS,
     PROPOSAL_ACTIONS,
+    PROPOSAL_MARK,
+    QUESTION_MAIL_MARK,
     FULL_TEXT_MODE,
     WIDE_SEARCH_TAB,
     MAIL_LAYER,
@@ -464,6 +473,7 @@ declare module "../../core/catalog" {
   interface SlotTable {
     "@matomezu/base:screen-footer": Record<string, never> // ステージを並べないスクリーンがカレントの間だけの下の行（何も受け取らない）
     "@matomezu/base:mail-actions": MailActionsProps // 郵便箱の画面の選んだ郵便の下に並べる、その種類のボタンなど
+    "@matomezu/base:mail-mark": MailMarkProps // 郵便箱の画面の受信トレイの行に添える、その種類の印
     "@matomezu/base:wide-search-modes": WideSearchModeProps // 横断検索のタブに並べるモード（入力の下のパネル）
     "@matomezu/base:record-openers": Record<string, never> // 種類ごとの、レコードの開き方（何も描かない。窓の根が開ける）
     "@matomezu/base:stage-top": Record<string, never>
@@ -547,6 +557,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:book-place": typeof BOOK_PLACE
     "@matomezu/base:worker-birds": typeof WORKER_BIRDS
     "@matomezu/base:proposal-actions": typeof PROPOSAL_ACTIONS
+    "@matomezu/base:proposal-mark": typeof PROPOSAL_MARK
+    "@matomezu/base:question-mail-mark": typeof QUESTION_MAIL_MARK
     "@matomezu/base:wide-search-full-text": typeof FULL_TEXT_MODE
     "@matomezu/base:wide-search": typeof WIDE_SEARCH_TAB
     "@matomezu/base:mail-layer": typeof MAIL_LAYER

@@ -97,6 +97,7 @@ type ActionNeeds struct {
 	Subject string   `json:"subject"`
 	Books   []string `json:"books"`
 	Names   bool     `json:"names"`
+	Counted []string `json:"counted"` // 番号の表を渡す種類（対象の種類と writes の種類のうち、番号を振る物）
 }
 
 // Output はアクションバルクを行った結果。断ったときは OK が false で Reason に理由、Detail に AI への説明（認可ステップが止めた denied なら、Permission にそのステップの id）、

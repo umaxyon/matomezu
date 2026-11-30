@@ -116,6 +116,7 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:footer-menu-book-tools is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:right-side-panel is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:mail-actions is not opened by any placed widget",
+      "E211 layout no-stages: slot @matomezu/base:mail-mark is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:bookmarks is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:wide-search-modes is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:record-openers is not opened by any placed widget",
