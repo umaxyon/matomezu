@@ -106,11 +106,18 @@ func (c *serveCmd) Run() error {
 	}
 	// 追加プラグインは、書庫を開く前に変換して渡す（立つときの確かめから、追加プラグインの物を機能台帳に入れて行う）。
 	// 変換できないか台帳アセンブルで食い違う追加プラグインは外して立て、理由をログに残す（ほかのブックまで開けなくしない）
+	// 外した物は常駐が覚え、設定画面の追加プラグインの行と AI の actions の warning に出す
 	var added []*plugin.Bundle
+	type notBuilt struct {
+		dir string
+		err error
+	}
+	var dropped []notBuilt
 	for _, dir := range c.Plugin {
 		b, err := plugin.Build(dir, eng.Modules())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
+			dropped = append(dropped, notBuilt{dir, err})
 			continue
 		}
 		added = append(added, b)
@@ -118,6 +125,9 @@ func (c *serveCmd) Run() error {
 	hub, err := server.NewHub(store, eng, added...)
 	if err != nil {
 		return err
+	}
+	for _, d := range dropped {
+		hub.NoteDropped(d.dir, d.err)
 	}
 	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS)})
 	hub.SetCommand(typedName("matomezu"))

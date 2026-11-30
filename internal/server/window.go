@@ -71,6 +71,7 @@ func (h *Hub) drop(c *client) {
 		h.windowsGoneAt = time.Now()
 	}
 	delete(h.windowWarnings, c.id)
+	delete(h.windowWarned, c.id)
 	close(c.ch)
 }
 
