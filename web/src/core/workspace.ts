@@ -15,6 +15,7 @@ import type { BinderEntry, Book, BookMeta } from "./schema/book"
 import {
   askedOutermostOf,
   closeBook,
+  type Editing,
   followInto,
   followOutsideBinder,
   followOutsidePage,
@@ -31,6 +32,7 @@ import {
   openReference,
   type Placing,
   type Stage,
+  type StageEditing,
   type StageMode,
   setEditing,
   shownPageId,
@@ -301,7 +303,8 @@ export function emptied(ws: Workspace): Workspace {
 // それがドラッグで紙をずらす道具か（pans。そのあいだ、ビューはアイテムを選んだり動かしたりしない）。
 // 紙をずらす量（pan）は入れない（パンのたびに図を描き直さないため。読むのは matomezu/ui の useStagePan・useLatestPan）。
 // 表示領域の大きさ・道具のアイコンなど、中の状態は見せない（matomezu/ui の useStage）
-export type StageView = Pick<Stage, "opened" | "zoom" | "selection" | "editing" | "placing" | "edits"> & {
+export type StageView = Pick<Stage, "opened" | "zoom" | "selection" | "placing" | "edits"> & {
+  editing: Editing // その場の編集の名前（下書きは見せない）
   mode: StageMode["kind"] // 編集の間か、印刷プレビューの間か
   tool: ToolId | typeof NO_TOOL // 今の道具（ページのタイプが道具を使わない・使える道具が無ければ NO_TOOL）
   pans: boolean // 紙をずらす道具か（印刷プレビューの間は、いつもずらす）
@@ -309,10 +312,13 @@ export type StageView = Pick<Stage, "opened" | "zoom" | "selection" | "editing" 
 
 export function stageView(
   catalog: CoreCatalog,
-  stage: Pick<Stage, "opened" | "mode" | "zoom" | "selection" | "editing" | "placing" | "edits">,
+  stage: Pick<Stage, "opened" | "mode" | "zoom" | "selection" | "placing" | "edits"> & {
+    editing: Editing | StageEditing
+  },
   tool: ToolId | null,
 ): StageView {
-  const { opened, zoom, selection, editing, placing, edits } = stage
+  const { opened, zoom, selection, placing, edits } = stage
+  const editing = typeof stage.editing === "string" ? stage.editing : stage.editing.name
   const mode = stage.mode.kind
   return {
     opened,

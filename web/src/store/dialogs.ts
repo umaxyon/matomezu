@@ -2,6 +2,7 @@
 // 画面に出すダイアログは 1 つだけで、どれを出すかは id、どこから開いたかは stage、何について開いたかは args で決まる
 import type { DialogExtras, DialogId, DialogTable } from "../core/catalog"
 import type { ShapeAddArgs, ShapeEditArgs, ShapeItemDef } from "../core/def/item"
+import type { ShownDraft } from "../core/shown-draft"
 import { NO_STAGE } from "../core/stage"
 
 declare const ARGS: unique symbol
@@ -83,13 +84,5 @@ export interface OpenedDialog {
 // 開いているダイアログの preview の、下書きを置いていないときの値（previewDialog に渡すと、置いた下書きを消す）
 export const NO_DIALOG_PREVIEW = "none"
 
-// ダイアログの下書き: ステージエントリ outermost（ブックか、ブックの外のページ）のアイテム item の項目に props を重ねて描く（データは変えない。この窓の中だけ）。
-// item が無く page があればそのページの、どちらも無ければブックの、設定の項目の変更が props（項目の id → 値。null は消す）
-// content があれば、アイテムの中身のフィールド（フィールドの名前 → 値。リストの行など）をそれに替えて描く
-export interface DialogPreview {
-  outermost: string
-  item?: string
-  page?: string
-  props: Readonly<Record<string, unknown>>
-  content?: Readonly<Record<string, unknown>>
-}
+// ダイアログの下書き: ステージエントリ outermost（ブックか、ブックの外のページ）に重ねる下書き（core/shown-draft.ts。データは変えない。この窓の中だけ）
+export type DialogPreview = ShownDraft & { outermost: string }

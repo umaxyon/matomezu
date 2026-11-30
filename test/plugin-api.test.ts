@@ -1085,6 +1085,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "performConfirmed",
     "pressKey",
     "previewDialog",
+    "previewEditing",
     "replaceHistory",
     "requestBack",
     "requestPrint",
