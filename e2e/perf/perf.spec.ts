@@ -20,6 +20,7 @@ import {
   test,
   urlStages,
 } from "../fixtures"
+import { TO_TEXT_END, TO_TEXT_START } from "../helpers/keys"
 import { storedRecords } from "../helpers/stored"
 import { BOX_SIZE, boxAt, dirBook, gridBook, markdownBook, namedGridBook, PAGE, treeBook } from "./books"
 import { awaitItems, installProbe, readyAt, startRecording, stopRecording } from "./probe"
@@ -391,18 +392,18 @@ for (const n of MARKDOWN_LINES) {
     const openMs = Date.now() - started
     await page.waitForTimeout(500)
     await field.click()
-    await page.keyboard.press("ControlOrMeta+End")
+    await page.keyboard.press(TO_TEXT_END)
     let since = await startRecording(page)
     await page.keyboard.type(TYPED)
     await page.waitForTimeout(200)
     const typed = measured(await stopRecording(page, since))
     // 先頭に書くと、後ろの全部のブロックの原文の中の位置がずれる
-    await page.keyboard.press("ControlOrMeta+Home")
+    await page.keyboard.press(TO_TEXT_START)
     since = await startRecording(page)
     await page.keyboard.type(TYPED)
     await page.waitForTimeout(200)
     const typedAtTop = measured(await stopRecording(page, since))
-    await page.keyboard.press("ControlOrMeta+Home")
+    await page.keyboard.press(TO_TEXT_START)
     const source = (await page.getByRole("region", { name: "ソース" }).boundingBox())!
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
     since = await startRecording(page)

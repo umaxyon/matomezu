@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
+import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { StageScope } from "../../../ui/scope"
 import { useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
@@ -64,7 +65,12 @@ function Opened({ open, width }: { open: LeftSidePanelHeld; width: string | numb
                 onClick={() => setTab(id)}
               >
                 {title ? tr(title) : id}
-                {useCount && <TabCount use={useCount} />}
+                {useCount && (
+                  // 数を読むフックが投げたら、そのタブの数を出さない
+                  <PluginViewBoundary origin={{ kind: kit.name("left-side-panel-count"), id }} fallback={null}>
+                    <TabCount use={useCount} />
+                  </PluginViewBoundary>
+                )}
               </button>
             )
           })}

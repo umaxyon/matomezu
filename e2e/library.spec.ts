@@ -4,6 +4,7 @@ import type { Locator } from "@playwright/test"
 import { drawingPage, testBook } from "../test/lineup"
 import { BOOK_SCREEN_DEF, expect, joinedAiAuth, test, urlCurrentScreen, urlStages } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { keyLabel } from "./helpers/keys"
 import { storedBook, storedBooks } from "./helpers/stored"
 
 test("書庫でフォルダへ入るとパンくずが伸び、ブラウザの戻るで前のフォルダへ戻る。ブックを 2 回押すと新しいブックスクリーンで開く", async ({
@@ -192,15 +193,15 @@ test("ゴミ箱から上書きで戻すと、前から在った物が消える�
   await taken.getByRole("button", { name: "上書き" }).click()
   await expect(row).toHaveCount(0)
   // クリックせずに、そのまま Ctrl+Z: 戻した物はゴミ箱へ、消えた物は元の所へ
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(row).toHaveCount(1)
   // やり直すと、もう一度上書きの後
   // 選んでいた行がやり直しで消えても、キーは効き続ける
   await row.getByRole("button").first().click()
-  await page.keyboard.press("Control+Shift+z")
+  await page.keyboard.press("ControlOrMeta+Shift+z")
   await expect(row).toHaveCount(0)
   await expect.poll(async () => await storedBook(page.request, fresh)).toBeUndefined()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(row).toHaveCount(1)
   // AI がロックできるように、前から在った方が常駐に戻るのを待つ（上の、常駐から消えるのを待つ所と合わせて、順を決める）
   await expect.poll(async () => (await storedBook(page.request, fresh))?.id).toBe(fresh)
@@ -247,7 +248,7 @@ test("AI が書庫で変えた名前は、その入れ物のフォルダを見�
   await expect(inside.getByRole("button", { name: "AI が付けた名前" })).toBeVisible()
   // 書庫の中に焦点を置いて Ctrl+Z: 見えた方が戻る。見せていないフォルダの中の変更は、戻らない
   await inside.getByRole("button", { name: "AI が付けた名前" }).click()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(inside.getByRole("button", { name: "見える前の名前" })).toBeVisible()
   await expect.poll(async () => (await storedBook(page.request, seen))?.title).toBe("見える前の名前")
   expect((await storedBook(page.request, unseen))?.title).toBe("AI が見えない所で付けた名前")
@@ -256,7 +257,7 @@ test("AI が書庫で変えた名前は、その入れ物のフォルダを見�
   await home.getByRole("button", { name: "見せない所" }).dblclick()
   const other = page.getByRole("list", { name: "見せない所 の中身" })
   await other.getByRole("button", { name: "AI が見えない所で付けた名前" }).click()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(other.getByRole("button", { name: "見えない前の名前" })).toBeVisible()
   await expect.poll(async () => (await storedBook(page.request, unseen))?.title).toBe("見えない前の名前")
 })
@@ -289,7 +290,7 @@ test("書庫の右の枠の上のボタンで、元に戻す・やり直すが�
   await expect(inside.getByRole("button", { name: "ボタンの後の名前" })).toBeVisible()
   // 押せなくなったボタンに焦点が残っていても、キーは効き続ける
   await expect(redo).toHaveAttribute("aria-disabled", "true")
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(inside.getByRole("button", { name: "ボタンの前の名前" })).toBeVisible()
   await redo.click()
   await expect(inside.getByRole("button", { name: "ボタンの後の名前" })).toBeVisible()
@@ -368,7 +369,7 @@ test("書庫の「フォルダ新規作成」で開いているフォルダに�
   await inside.getByRole("button", { name: "ブックの隣", exact: true }).click()
   await page.keyboard.press("Delete")
   await expect(inside.getByRole("button", { name: "ブックの隣", exact: true })).toHaveCount(0)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(inside.getByRole("button", { name: "ブックの隣", exact: true })).toBeVisible()
 
   // 何も無い所を押すと、選んでいる行が外れ、Delete は何もしない
@@ -473,7 +474,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await pageRow.click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "開くEnter",
-    "分割で開くCtrl+Enter",
+    `分割で開く${keyLabel("Mod+Enter")}`,
     "名前の変更…F2",
     "複製",
     "参照を置く…",
@@ -592,7 +593,7 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   await page.mouse.up()
   await expect(inside.getByRole("button")).toHaveText(["ドラッグ ア", "ドラッグ ア 2"])
   await inside.getByRole("button", { name: "ドラッグ ア", exact: true }).click()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(inside.getByRole("button")).toHaveText(["ドラッグ ア", "ドラッグ ア 2", "ドラッグ イ"])
 
   // 書庫ホームで何も選ばずに、ゴミ箱の行へ落としても入る
@@ -889,7 +890,7 @@ test("書庫で、ブックの中のページを右クリックのメニュー�
   await expect(dialog).toContainText("消す試しのページ: ページと中身が消えます")
   await dialog.getByRole("button", { name: "削除" }).click()
   await expect(row).toHaveCount(0)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(row).toHaveCount(1)
   // 選んで Delete（クリックで出る「開く／分割で開く」は閉じる）
   await row.click()
@@ -899,7 +900,7 @@ test("書庫で、ブックの中のページを右クリックのメニュー�
   await page.keyboard.press("Delete")
   await dialog.getByRole("button", { name: "削除" }).click()
   await expect(row).toHaveCount(0)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(row).toHaveCount(1)
 })
 

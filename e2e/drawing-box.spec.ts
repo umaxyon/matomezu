@@ -1,5 +1,6 @@
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { footerMenuTool, pickFooterMenuTool } from "./helpers/footer-menu"
+import { keyLabel, TO_TEXT_END, TO_TEXT_START } from "./helpers/keys"
 import { addBodyBox, addBox, confirmBox, items, onPaper, zoomOf } from "./helpers/paper"
 import { BODY, coreWidthOf } from "./text-widths"
 
@@ -7,7 +8,7 @@ test("箱のツールを押すとポインタに点線の箱が付き、紙の�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   await expect(await footerMenuTool(page, "箱")).toHaveAttribute("aria-pressed", "true")
   const at = await onPaper(page, 200, 150)
   await page.mouse.move(at.x, at.y)
@@ -29,7 +30,7 @@ test("箱のツールを押すとポインタに点線の箱が付き、紙の�
 
 test("紙からはみ出す所では点線の箱が薄くなり、押しても置かない。Escape で取り消す", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 5, 5)
   await page.mouse.move(at.x, at.y)
   await expect(page.locator("[data-fits]")).toHaveAttribute("data-fits", "false")
@@ -102,7 +103,7 @@ test("箱を置くと、すぐ最初のブロックを書く。何も書かず�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
   await expect(writer(page)).toBeFocused()
@@ -126,7 +127,7 @@ test("ブロックをダブルクリックすると、そのブロックを書�
   await box.locator("[data-block]").dblclick()
   await expect(writer(page)).toBeFocused()
   await expect(writer(page)).toHaveText("前")
-  await page.keyboard.press("End")
+  await page.keyboard.press(TO_TEXT_END)
   await page.keyboard.type("と後")
   await page.keyboard.press("Escape")
   await expect(writer(page)).toBeHidden()
@@ -138,7 +139,7 @@ test("選んだ箱は Delete で消える。書いている間の Delete は字�
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "消す")
   await items(page).locator("[data-block]").dblclick()
-  await page.keyboard.press("Home")
+  await page.keyboard.press(TO_TEXT_START)
   await page.keyboard.press("Delete")
   await page.keyboard.press("Escape")
   await expect(items(page)).toHaveText("す")
@@ -166,8 +167,8 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
   const menu = page.getByRole("menu")
   await expect(menu.getByRole("menuitem")).toHaveText([
     "設定",
-    "切り取りCtrl+X",
-    "コピーCtrl+C",
+    `切り取り${keyLabel("Mod+X")}`,
+    `コピー${keyLabel("Mod+C")}`,
     "貼り付け",
     "削除Delete",
     "AIに伝言",
@@ -191,7 +192,7 @@ test("書いている間の Enter は改行、Tab で次のブロックへ（最
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
   await page.keyboard.type("一")
@@ -319,7 +320,7 @@ test("書いて長くすると、20 字が見える幅まで箱が右へ広が�
   const box = page.locator("[data-item]")
   const before = (await box.boundingBox())!
   await box.locator("[data-block]").dblclick()
-  await page.keyboard.press("End")
+  await page.keyboard.press(TO_TEXT_END)
   await page.keyboard.type("あいうえおかきくけこさしすせそたちつ")
   await page.keyboard.press("Escape")
   await expect.poll(async () => (await box.boundingBox())!.width).toBeGreaterThan(before.width * 2)

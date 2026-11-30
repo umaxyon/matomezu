@@ -4,9 +4,8 @@
 import { z } from "zod"
 import { PARTS, partsOf } from "./catalog"
 import { HEX } from "./color"
-import type { CatalogFollowStep, CoreCatalogParts, PluginFollowStep } from "./core-catalog"
+import type { CoreCatalogParts } from "./core-catalog"
 import { attachedTo, BASE_TARGETS, changesBookOnly } from "./def/action"
-import type { FollowStepDef } from "./def/follow-step"
 import type { SettingRole } from "./def/setting"
 import { SUBJECT_ROLE_FIELDS, SUBJECT_ROLE_VALUES } from "./def/subject"
 import { THEME_TOKENS } from "./def/theme"
@@ -14,6 +13,7 @@ import { enumValuesOf } from "./enum"
 import { type Problem, problem } from "./errors"
 import { type Messages, translate } from "./i18n/i18n"
 import { CORE_MESSAGES, LANGUAGES, type Lang } from "./i18n/messages"
+import { mediatedProblems, mediatedWarnings } from "./mediator/assemble"
 import { splitId } from "./names"
 import { PageSchema } from "./schema/page"
 import { writtenValues } from "./theme"
@@ -78,16 +78,10 @@ export function coreWarnings(parts: CoreCatalogParts): Warning[] {
       .map(a => warning("W012", splitId(tool.id).owner ?? "", { tool: tool.id, action: a })),
   )
   const enums = byId(parts.enums)
-  const subjectIds = new Set(parts.subjects.map(d => d.id))
   return [
     ...tools,
     ...shadeWarnings(parts),
-    // 見る種類をメソッドで指したステップは、答える種類が無くても warning を出さない（その種類を持つプラグインを入れない組み合わせは普通にある）
-    ...parts.followSteps.flatMap(f =>
-      typeof f.step.watches === "string" && !subjectIds.has(f.step.watches)
-        ? [warning("W034", f.plugin, { plugin: f.plugin, kind: f.step.watches })]
-        : [],
-    ),
+    ...mediatedWarnings(parts),
     ...parts.enumValues
       .filter(v => !enums.has(v.enum))
       .map(v => warning("W026", splitId(v.id).owner ?? "", { id: v.id, enum: v.enum })),
@@ -187,7 +181,6 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   const staged = parts.screens.filter(d => d.stages)
   for (const d of staged.slice(1)) problems.push(problem("E055", { id: d.id, other: staged[0]?.id ?? "" }))
   const subjects = new Set<string>(parts.subjects.map(s => s.id))
-  const subjectDefs = new Map(parts.subjects.map(s => [s.id, s]))
   for (const s of parts.subjects)
     if (!(s.record.shape.id instanceof z.ZodString)) problems.push(problem("E045", { id: s.id }))
   const roleOwner = new Map<string, string>()
@@ -214,44 +207,19 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   // レシーバーは、レコードが対象のアクションだけ（型は never で防ぐが、動的に取り込むプラグインは型を通らない）
   for (const a of parts.actions)
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
-  // 送ってよいプラグインは、レシーバーだけが書く
-  for (const a of parts.actions)
-    if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
-  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類。writes は、台帳にある種類で、対象でなく、番号を振る種類でない
+  // アクションの writes は、台帳にある種類で、対象でない。書庫が対象のアクションの writes は、番号を振る種類でない（番号を受け取る口が無い。書ける種類かは mediatedProblems が見る）
   const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   for (const a of parts.actions) {
-    const owner = splitId(a.id).owner
-    for (const ref of [a.target, ...(a.writes ?? [])]) {
-      const def = subjectDefs.get(ref)
-      if (def && splitId(ref).owner !== owner && !(owner !== null && def.writableBy?.includes(owner)))
-        problems.push(problem("E058", { id: a.id, ref }))
-    }
     for (const ref of a.writes ?? []) {
       if (!subjects.has(ref)) problems.push(problem("E056", { id: a.id, ref }))
       else if (ref === a.target) problems.push(problem("E057", { id: a.id, target: a.target }))
-      else if (numbered.has(ref)) problems.push(problem("E059", { id: a.id, ref }))
+      else if (a.target === "library" && numbered.has(ref)) problems.push(problem("E059", { id: a.id, ref }))
     }
-    if (a.lockSwitch && (a.writes?.length ?? 0) > 0) problems.push(problem("E060", { id: a.id }))
   }
-  // フォローステップが書く種類は、台帳にある、自分のプラグインの、番号を振らない種類。自分に返ってくる鎖は作らない
-  for (const { plugin, step } of parts.followSteps)
-    for (const ref of step.writes) {
-      if (!subjects.has(ref) || numbered.has(ref)) problems.push(problem("E079", { plugin, ref }))
-      else if (splitId(ref).owner !== plugin) problems.push(problem("E078", { plugin, ref }))
-    }
-  // フォローステップが中を書くバックヤードは、台帳にある、自分のプラグインが定義したバックヤード
-  const backyards = new Set(parts.backyards.map(d => d.id))
-  for (const { plugin, step } of parts.followSteps)
-    for (const ref of step.backyards ?? [])
-      if (!backyards.has(ref) || splitId(ref).owner !== plugin) problems.push(problem("E320", { plugin, ref }))
-  const loop = followLoop(parts)
-  if (loop) problems.push(problem("E080", { loop: loop.join(" -> ") }))
+  problems.push(...mediatedProblems(parts))
   for (const s of parts.subjects) if (s.aiListed && s.aiList) problems.push(problem("E061", { id: s.id }))
   for (const s of parts.subjects) if (s.aiRow && !s.aiList) problems.push(problem("E076", { id: s.id }))
   for (const s of parts.subjects) if (s.aiOrder && s.aiList) problems.push(problem("E077", { id: s.id }))
-  for (const s of parts.subjects)
-    if (s.boundEntry !== undefined && !(s.boundEntry in (s.keys ?? {})))
-      problems.push(problem("E135", { id: s.id, key: s.boundEntry }))
   for (const c of parts.controlCenters) {
     for (const id of c.actions) if (!actions.has(id)) problems.push(problem("E041", { id: c.id, ref: id }))
     for (const id of c.subjects === "all" ? [] : (c.subjects ?? []))
@@ -362,65 +330,4 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     }
   }
   return problems
-}
-
-// フォローステップ step が見る種類の、台帳 parts にある物の id（名前で指したならその種類、メソッドで指したならそのメソッドを持つ種類の全部）
-export function watchedOf(parts: CoreCatalogParts, step: FollowStepDef): readonly string[] {
-  const { watches } = step
-  if (typeof watches === "string") return parts.subjects.some(d => d.id === watches) ? [watches] : []
-  return parts.subjects.filter(d => d[watches.having] !== undefined).map(d => d.id)
-}
-
-// フォローステップの依る向き: ステップ i が書く種類を見るステップの並び（i が先に当たる）
-function followNext(parts: CoreCatalogParts): number[][] {
-  const steps = parts.followSteps
-  const watched = steps.map(f => watchedOf(parts, f.step))
-  return steps.map(({ step }) =>
-    steps.flatMap((_, j) => (watched[j]?.some(w => (step.writes as readonly string[]).includes(w)) ? [j] : [])),
-  )
-}
-
-// フォローステップの、自分に返ってくる鎖（見る種類の並び。最初と最後が同じ）。無ければ null
-function followLoop(parts: CoreCatalogParts): string[] | null {
-  const next = followNext(parts)
-  const state: ("open" | "done" | undefined)[] = []
-  const path: number[] = []
-  const visit = (i: number): number[] | null => {
-    if (state[i] === "done") return null
-    if (state[i] === "open") return [...path.slice(path.indexOf(i)), i]
-    state[i] = "open"
-    path.push(i)
-    for (const j of next[i] ?? []) {
-      const found = visit(j)
-      if (found) return found
-    }
-    path.pop()
-    state[i] = "done"
-    return null
-  }
-  for (const i of parts.followSteps.keys()) {
-    const found = visit(i)
-    if (found) return found.map(j => watchedOf(parts, (parts.followSteps[j] as PluginFollowStep).step).join("|"))
-  }
-  return null
-}
-
-// フォローステップを当てる順: 見る種類が台帳にある物だけを、ある種類を書くステップが、それを見るステップより先になるように並べる（それ以外の順は定義の並びから決まる）。
-// 見る種類を台帳の id に解いた物を添える。輪は checkCoreCatalog が断ってから呼ぶ
-export function followOrder(parts: CoreCatalogParts): readonly CatalogFollowStep[] {
-  const next = followNext(parts)
-  const done = new Set<number>()
-  const order: number[] = []
-  const visit = (i: number) => {
-    if (done.has(i)) return
-    done.add(i)
-    for (const j of next[i] ?? []) visit(j)
-    order.push(i)
-  }
-  for (const i of parts.followSteps.keys()) visit(i)
-  return order
-    .reverse()
-    .flatMap(i => parts.followSteps[i] ?? [])
-    .map(f => ({ ...f, watched: watchedOf(parts, f.step) }))
-    .filter(f => f.watched.length > 0)
 }

@@ -139,10 +139,42 @@ const READS = action("card-reads", {
     result: { records: ctx.records, keys: ctx.keys },
   })) as never,
 })
+// メモを作り、writes に書いた番号を振る種類（カード）にも番号付きのカードを 1 枚作る。of の種類の番号を受け取る（番号を振らない種類なら E136）
+const NOTE_CARD = action("note-card", {
+  target: NOTE,
+  writes: [CARD],
+  args: z.strictObject({ label: z.string(), of: z.string() }),
+  run: ((
+    _now: unknown,
+    args: { label: string; of: string },
+    ctx: { newId(): string; numberOf(subject: string, scope: string): number },
+  ) => {
+    const card = ctx.newId()
+    return {
+      next: { id: ctx.newId(), card },
+      others: [{ subject: CARD, id: card, record: { id: card, label: args.label, no: ctx.numberOf(args.of, "all") } }],
+      result: {},
+    }
+  }) as never,
+})
 const EX = {
   id: "@ex/rec",
   subjects: [SUBJECT, NOTES],
-  actions: [ADD, RENAME, REID, BAD, REMOVE, SAME_ID, MANY, MANY_NOTES, MANY_UNREAD, READS, NOTE_READ, NOTE_ON],
+  actions: [
+    ADD,
+    RENAME,
+    REID,
+    BAD,
+    REMOVE,
+    SAME_ID,
+    MANY,
+    MANY_NOTES,
+    MANY_UNREAD,
+    READS,
+    NOTE_READ,
+    NOTE_ON,
+    NOTE_CARD,
+  ],
   controlCenters: [{ id: CENTER, actions: [], subjects: [CARD as never, NOTE as never] }],
 } as unknown as Plugin
 const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], CENTER).catalog.core
@@ -187,6 +219,21 @@ test("レコードを作ると、新しい 1 件を返す。番号は常駐の�
   const second = run(world, "card-add", { label: "b" }, undefined, ["c2"])
   expect(second).toMatchObject({ ok: true, records: [{ id: "c2", record: { no: 2 } }] })
   expect(second.ok && second.counters).toEqual({ [CARD]: { all: 3 } })
+})
+
+test("writes に書いた番号を振る種類にも、宛先の種類のアクションが番号を受け取れ、進めた番号はその種類の表に返る。番号を振らない種類の番号を求めれば E136", () => {
+  const first = run(empty, "note-card", { label: "a", of: CARD })
+  expect(first).toMatchObject({
+    ok: true,
+    records: [
+      { subject: NOTE, id: "c2", record: { id: "c2", card: "c1" } },
+      { subject: CARD, id: "c1", record: { id: "c1", label: "a", no: 1 } },
+    ],
+  })
+  expect(first.ok && first.counters).toEqual({ [CARD]: { all: 2 } })
+  const second = run(apply(empty, first), "card-add", { label: "b" }, undefined, ["c3"])
+  expect(second).toMatchObject({ ok: true, records: [{ id: "c3", record: { no: 2 } }] })
+  expect(() => run(empty, "note-card", { label: "a", of: NOTE })).toThrow(/E136/)
 })
 
 test("同じ入力なら同じ結果（番号も）", () => {
@@ -623,13 +670,14 @@ test("コントロールセンターが writes の種類を許していなけれ
   expect(ask("card-many-notes", listed)).toMatchObject({ ok: false, reason: "not-allowed" })
 })
 
-test("定義の組の確かめ: writes が種類でない・宛先そのもの・番号を振る種類、別のプラグインの種類を宛先か writes にする、ロックの切り替えが writes を持つ、は error", () => {
+test("定義の組の確かめ: writes が種類でない・宛先そのもの・書庫が対象で番号を振る種類、別のプラグインの種類を宛先か writes にする、ロックの切り替えが writes を持つ、は error", () => {
   const broken = (actions: ActionDef[]) => () =>
     assemble([...BUILTIN, defineBuiltin({ ...EX, actions } as never)], CENTER)
   const w = (id: string, over: Record<string, unknown>) => action(id, { run: (() => null) as never, ...over })
   expect(broken([w("a", { writes: ["@ex/rec:nothing"] })])).toThrow(/E056/)
   expect(broken([w("a", { writes: [CARD] })])).toThrow(/E057/)
-  expect(broken([w("a", { target: NOTE_ID, writes: [CARD] })])).toThrow(/E059/)
+  expect(broken([w("a", { target: NOTE_ID, writes: [CARD] })])).not.toThrow()
+  expect(broken([w("a", { target: "library", writes: [CARD] })])).toThrow(/E059/)
   expect(broken([w("a", { writes: ["@matomezu/base:mail"] })])).toThrow(/E058/)
   expect(broken([w("a", { target: "@matomezu/base:mail", writes: [] })])).toThrow(/E058/)
   expect(broken([w("a", { writes: [NOTE_ID], lockSwitch: true })])).toThrow(/E060/)

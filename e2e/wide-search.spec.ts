@@ -62,10 +62,10 @@ test("コントロールセンターで Ctrl+Shift+F を押すと横断検索が
   await page.goto(CONTROL_CENTER_URL)
   const words = panel(page).getByRole("textbox", { name: "検索する言葉" })
   await expect(page.getByRole("button", { name: "横断検索" })).toBeVisible()
-  await page.keyboard.press("Control+Shift+F")
+  await page.keyboard.press("ControlOrMeta+Shift+F")
   await expect(words).toBeFocused()
   await expect(page.getByRole("button", { name: "横断検索" })).toHaveAttribute("aria-pressed", "true")
-  await page.keyboard.press("Control+Shift+F")
+  await page.keyboard.press("ControlOrMeta+Shift+F")
   await expect(words).toHaveCount(0)
 })
 
@@ -75,13 +75,13 @@ test("開き直すと、チケットモードが残した言葉が検索する�
   const words = panel(page).getByRole("textbox", { name: "検索する言葉" })
   // ボードが出るまでは、画面がキーを受けていない
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
-  await page.keyboard.press("Control+Shift+F")
+  await page.keyboard.press("ControlOrMeta+Shift+F")
   await words.fill(word)
   // ボードが絞られてから閉じる（絞りの言葉が残る）
   await expect(page.locator(`[data-card="${other}"]`)).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(words).toHaveCount(0)
-  await page.keyboard.press("Control+Shift+F")
+  await page.keyboard.press("ControlOrMeta+Shift+F")
   await expect(words).toHaveValue(word)
   await expect(words).toBeFocused()
   await expect

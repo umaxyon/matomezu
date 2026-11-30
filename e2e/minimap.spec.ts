@@ -162,9 +162,9 @@ test("右ボタンの長押しのミニマップの下の帯で拡大縮小す�
   await expect(map).toHaveCount(0)
   const at = { x: p.x + 300, y: p.y + 200 }
   await page.mouse.move(at.x, at.y)
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.wheel(0, -100)
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   // 幅と同じく、紙の点の位置も動き終わるまで待つ
   await expect.poll(width).toBeCloseTo(p.width * WHEEL_100, 0)
   await expect.poll(async () => (at.x - (await paper(page).boundingBox())!.x) / WHEEL_100).toBeCloseTo(at.x - p.x, 0)
@@ -196,9 +196,9 @@ test("拡大縮小はなめらかに移り、途中でもポインタの下の�
       }),
     )
   })
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.wheel(0, -100)
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   const mid = await page.evaluate(() => (window as unknown as MidOfZoom).midOfZoom)
   expect(mid.width).toBeGreaterThan(p.width + 1)
   expect(mid.width).toBeLessThan(p.width * WHEEL_100 - 1)

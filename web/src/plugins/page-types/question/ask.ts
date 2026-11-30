@@ -34,9 +34,13 @@ const ARGS = z.strictObject({
   questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
 })
 
+// 参加した AI に、参加を伝える文で先に伝える（base の aiJoinedHint）: 利用者に問うときは、いつもこのアクションとアンサーシートで問う
+const JOINED_HINT = `Whenever you ask the user something (anything about your current work included), ask with ${kit.name("question-ask")} and an answer sheet, not with your AI program's own tool for asking the user.`
+
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
-  aiDescription: `Ask the user: make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}], and send the user a mail (mail-send) pointing at the first question page to tell them, with fill [{"into": "args.to.book", "result": 0, "path": "book"}, {"into": "args.to.page", "result": 0, "path": "pages.0"}]. A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  aiJoinedHint: JOINED_HINT,
+  aiDescription: `Ask the user (always ask the user with this, not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",

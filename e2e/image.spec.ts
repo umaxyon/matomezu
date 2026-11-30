@@ -7,7 +7,7 @@ import { dropFiles } from "./helpers/files"
 import { panel } from "./helpers/note"
 import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
@@ -101,7 +101,7 @@ test("画像のページの印刷は、画像を読み終えるまで印刷の�
   await (await picked).setFiles([{ name: "待つ.png", mimeType: "image/png", buffer: PNG }])
   await home.getByRole("button", { name: "画像", exact: true }).dblclick()
   await page.getByRole("list", { name: "画像 の中身" }).getByRole("button", { name: "待つ", exact: true }).dblclick()
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   await expect(panel(page)).toContainText("印刷プレビュー")
   const print = panel(page).getByRole("button", { name: "印刷", exact: true })
   await expect(page.locator("[data-sheet]")).toHaveCount(1)
@@ -181,7 +181,7 @@ async function pasteFiles(page: Page, files: readonly { name: string; type: stri
     },
     files.map(f => ({ name: f.name, type: f.type, b64: f.bytes.toString("base64") })),
   )
-  await page.keyboard.press("Control+v")
+  await page.keyboard.press("ControlOrMeta+v")
 }
 
 test.describe("画像のファイルを落として置く", () => {
@@ -220,7 +220,7 @@ test.describe("画像のファイルを落として置く", () => {
     // 取り消すと、置いたスクラップだけが消える（取り込んだ画像のページは「画像」に残る）
     const empty = await onPaper(page, 600, 450)
     await page.mouse.click(empty.x, empty.y)
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await expect(placed).toHaveCount(0)
 
     // 同じ画像・別の画像・画像でない物をいっしょに落とす: 画像は右へずらして置き、画像でない物は訳を知らせて飛ばす

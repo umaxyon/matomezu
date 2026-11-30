@@ -9,6 +9,7 @@ import {
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
   QUESTION_BY_AI,
+  QUESTION_MAIL,
   QUESTION_TYPES,
 } from "./answer-sheet"
 import {
@@ -141,7 +142,7 @@ import {
   MAILBOX_SCREEN,
   MAILBOX_SCREEN_CLOSE,
   MAILBOX_SCREEN_EXPAND,
-  type MAILBOX_SENDER_TAB,
+  type MAILBOX_TAB,
   MAILBOX_UNREAD,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
@@ -714,7 +715,7 @@ export const BASE = defineBuiltin(
       FOLLOW_HANDOFF_GONE,
       FOLLOW_WORK_CHANGED,
     ],
-    mails: [MAIL_LETTER, MAIL_PROPOSAL],
+    mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL],
     subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
@@ -1055,6 +1056,7 @@ declare module "../../core/catalog" {
   interface MailTable {
     "@matomezu/base:letter": typeof MAIL_LETTER
     "@matomezu/base:proposal": typeof MAIL_PROPOSAL
+    "@matomezu/base:question-mail": typeof QUESTION_MAIL
   }
   interface ToolTable {
     "@matomezu/base:select": typeof SELECT_TOOL
@@ -1211,7 +1213,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
-    "@matomezu/base:mailbox-sender-tab": typeof MAILBOX_SENDER_TAB
+    "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
     "@matomezu/base:note-birds": typeof NOTE_BIRDS
     "@matomezu/base:mark-picker": typeof MARK_PICKER
     "@matomezu/base:mark-arriving": typeof MARK_ARRIVING

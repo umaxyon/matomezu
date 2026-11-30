@@ -18,9 +18,9 @@ import {
 import { kit } from "../kit"
 import { closeInLowerRow, expandLowerRow, openInLowerRow } from "../window/lower-row"
 import { MAIL_SEEN } from "./actions"
-import { inboxOf, pickMoved } from "./inbox"
+import { inboxOf, inboxTabOf, pickMoved } from "./inbox"
 import { type Mail, mailsInOrder } from "./mail"
-import { MAILBOX_PICKED, MAILBOX_SENDER_TAB } from "./states"
+import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
 import { MAIL } from "./subject"
 
 export const MAILBOX_SCREEN = kit.defineScreen({
@@ -58,7 +58,7 @@ export const MAILBOX_OPEN = kit.defineScreenCommand({
       resetPluginStateAtOf(a)(screen, MAILBOX_PICKED)
       return
     }
-    write(screen, MAILBOX_SENDER_TAB, () => mail.senderKind)
+    write(screen, MAILBOX_TAB, () => inboxTabOf(mail))
     write(screen, MAILBOX_PICKED, () => mail.id)
     if (!mail.seenAt) a.perform(MAIL_SEEN.id, {}, { record: mail.id })
   },
@@ -73,7 +73,7 @@ export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
   performs: [MAIL_SEEN.id],
   run: (ctx, a, { to }: { to: "up" | "down" }) => {
     const mailbox = mailsInOrder(ctx.read.find(MAIL.id, []))
-    const rows = inboxOf(mailbox, ctx.pluginState(MAILBOX_SENDER_TAB))
+    const rows = inboxOf(mailbox, ctx.pluginState(MAILBOX_TAB))
     const next = pickMoved(rows, ctx.pluginState(MAILBOX_PICKED), to)
     if (next === NO_STATE) return
     a.updatePluginState(MAILBOX_PICKED, () => next)

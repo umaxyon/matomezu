@@ -2,18 +2,19 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { checkBooks, checkOutsidePages } from "../core/book"
-import { boundRemovals } from "../core/bound-entry"
 import type { CoreCatalog } from "../core/core-catalog"
 import { namingOf } from "../core/entries"
 import { BROKEN, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
 import { rowsHoldTree } from "../core/folders-tree"
-import { rawBooksOf } from "../core/folders-unreadable"
+import { outsideUnreadable, rawBooksOf, rowsById } from "../core/folders-unreadable"
 import { translate } from "../core/i18n/i18n"
+import { boundRemovals } from "../core/mediator"
 import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
 import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/unreadable"
+import { unreadableOwners } from "../core/unreadable-owners"
 import { type Warning, warning, warningText } from "../core/warnings"
-import type { Assembled } from "../store/plugin"
+import { type Assembled, type Catalog, warningsOf } from "../store/plugin"
 import { KEPT, withKeptRows } from "./kept-rows"
 import { hostSource } from "./records"
 import { type RowChange, rowChanges } from "./wire"
@@ -69,22 +70,30 @@ function recordThere(subject: string, id: string): boolean | undefined {
 // engine.ts の matomezuSettleLibrary の中身
 export function settleLibraryOf(of: Assembled, pages: string, folders: string, settings: string, now: string): string {
   const catalog = of.catalog.core
-  const done = settleLibrary(catalog, JSON.parse(pages) as unknown[], JSON.parse(folders) as unknown[], {
+  const pageRows = JSON.parse(pages) as unknown[]
+  const folderRows = JSON.parse(folders) as unknown[]
+  const done = settleLibrary(catalog, pageRows, folderRows, {
     naming: namingOf(catalog, restoreSettings(JSON.parse(settings))),
     now,
     newId: () => crypto.randomUUID(),
     hasRecord: recordThere,
   })
   if (done === BROKEN) return JSON.stringify({ broken: true })
+  const { writes } = done
   return JSON.stringify({
-    ...rowWrites(done.writes),
+    ...rowWrites(writes),
     ...boundRecordsOf(catalog, done.writes),
     moved: done.moved.map(u => ({ id: u.element.id, code: u.code, ...(u.type === undefined ? {} : { type: u.type }) })),
     returned: done.returned,
     purged: done.purged,
     added: done.added,
     numbered: done.numbered.map(n => ({ id: n.id, title: n.title })),
-    warning: warningLineOf(done.writes.folders[UNREADABLE_ID], JSON.parse(folders) as unknown[]),
+    warning: warningLineOf(writes.folders[UNREADABLE_ID], JSON.parse(folders) as unknown[]),
+    owners: unreadableOwnersOf(
+      catalog,
+      applied(pageRows, writes.pages, writes.removedPages),
+      applied(folderRows, writes.folders, writes.removedFolders),
+    ),
   })
 }
 
@@ -141,7 +150,7 @@ export function purgedRowsOf(of: Assembled, pages: string, folders: string, id: 
   })
 }
 
-// 書く行の変わり writes で完全に消えるページ・フォルダに結び付くレコード（core/bound-entry.ts）を消す変わり（常駐が同じ書き込みで書く。無ければ空の組）
+// 書く行の変わり writes で完全に消えるページ・フォルダに結び付くレコード（core/mediator/bound-entry.ts）を消す変わり（常駐が同じ書き込みで書く。無ければ空の組）
 function boundRecordsOf(catalog: CoreCatalog, writes: RowWrites): { records?: readonly RecordChange[] } {
   const source = hostSource({})
   const records = source ? boundRemovals(catalog, source, [...writes.removedPages, ...writes.removedFolders]) : []
@@ -161,3 +170,39 @@ function warningLineOf(written: unknown, folders: readonly unknown[]): string {
   const found = folder === BROKEN ? undefined : unreadableWarning(folder)
   return found ? warningText(found) : ""
 }
+
+// 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（core/unreadable-owners.ts。持ち主の分からない物は入れない）。
+// 常駐が書庫を整えたあとの行 pageRows・folderRows で組み、設定画面の追加プラグインの行が、窓の手元の読めない物のフォルダの物を数えるのに使う
+export function unreadableOwnersOf(
+  catalog: CoreCatalog,
+  pageRows: readonly unknown[],
+  folderRows: readonly unknown[],
+): Record<string, string[]> {
+  const pageOf = rowsById(pageRows)
+  const out: Record<string, string[]> = {}
+  for (const item of outsideUnreadable(pageRows, folderRows).unreadable) {
+    if (item.ref === BROKEN) continue
+    const owners = unreadableOwners(catalog, { kind: item.ref.entry.kind, code: item.ref.code, row: item.row }, id =>
+      pageOf.get(id),
+    )
+    if (owners.size > 0) out[item.id] = [...owners]
+  }
+  return out
+}
+
+// 行 rows に、書く行の変わり（足す・替える行 puts と消す id gone）を当てた行
+function applied(
+  rows: readonly unknown[],
+  puts: Readonly<Record<string, unknown>>,
+  gone: readonly string[],
+): unknown[] {
+  const byId = new Map(rows.map(r => [(r as { id: string }).id, r]))
+  for (const [id, r] of Object.entries(puts)) byId.set(id, r)
+  for (const id of gone) byId.delete(id)
+  return [...byId.values()]
+}
+
+// 定義の warning（台帳アセンブルが見つけた物）のあるプラグインの id（設定画面の追加プラグインの行に「定義の一部が効いていない」を出す）
+export const warnedPluginsOf = (catalog: Catalog): string[] => [
+  ...new Set(warningsOf(catalog).flatMap(n => (n.plugin === "" ? [] : [n.plugin]))),
+]
