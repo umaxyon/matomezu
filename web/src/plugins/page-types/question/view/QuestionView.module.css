@@ -17,7 +17,13 @@
   gap: 14px;
 }
 /* シートの様子の 1 行（まだ問われていない・送った・キャンセルした・取り下げた） */
+/* 様子の行: 左に様子、右に作業のレコードへのリンク（リンクはスキンの強調の色で描くので、テーマの強調の色にする） */
 .state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  --skin-accent: var(--theme-accent);
   margin: 0;
   padding: 6px 10px;
   border: 1px solid var(--theme-line);

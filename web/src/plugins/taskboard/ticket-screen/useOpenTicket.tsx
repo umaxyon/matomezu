@@ -7,13 +7,13 @@
 // - beside: 「分割で開く」。分けていれば、もう片方の段に入れ（そこにあった物は閉じる）、分けていなければ上に入れて分ける
 // 分けられない（窓が低い）ときは、どれも全画面で開く
 import { useMessages, useScreens } from "../../../plugin-api/ui"
-import { BOOK_SCREEN, useScreenSplit, type WideSearchOpened } from "../../base/ui"
+import { BOOK_SCREEN, type RecordOpened, useScreenSplit } from "../../base/ui"
 import { kit } from "../kit"
 import { TICKET_SCREEN } from "."
 
 export interface TicketOpener {
   card(ticket: string): void
-  hit(ticket: string): WideSearchOpened // 横断検索の当たり: 開いたか、開き方を選ばせる物の並び
+  hit(ticket: string): RecordOpened // レコードの開き方（横断検索の当たり・作業のレコードへのリンク）: 開いたか、開き方を選ばせる物の並び
   here(ticket: string): void
   beside(ticket: string): void
   shown(ticket: string): boolean // そのチケットを上下に分けて見せているか
@@ -23,7 +23,7 @@ export interface TicketOpener {
 // 一緒に並べるチケットスクリーンの枚数
 const PAIR = 2
 
-// チケットカード・横断検索の当たりの開き方: close（分けて見せているので閉じる）・full（全画面で開く）・replace（今のチケットスクリーンの中身を替える）・
+// チケットカード・レコードの開き方（横断検索の当たり・作業のレコードへのリンク）の開き方: close（分けて見せているので閉じる）・full（全画面で開く）・replace（今のチケットスクリーンの中身を替える）・
 // in-place（分けた並びの、起点の代わりに入れる）・after（起点の下に入れて分ける）
 export type CardWay = "close" | "full" | "replace" | "in-place" | "after"
 export function cardWay(here: string, shown: boolean, inSplit: boolean): CardWay {
@@ -33,7 +33,7 @@ export function cardWay(here: string, shown: boolean, inSplit: boolean): CardWay
   return inSplit ? "in-place" : "after"
 }
 
-// 横断検索の当たりの開き方: show（分けて見せているので、その段をカレントにする）・rows（「上に開く／下に開く」を選ばせる）・
+// レコードの開き方: show（分けて見せているので、その段をカレントにする）・rows（「上に開く／下に開く」を選ばせる）・
 // choose（「開く／分割で開く」を選ばせる）・card（カードと同じ）
 export type HitWay = "show" | "rows" | "choose" | "card"
 export function hitWay(here: string, shown: boolean, inSplit: boolean, tall: boolean): HitWay {
