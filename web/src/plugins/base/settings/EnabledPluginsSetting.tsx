@@ -10,14 +10,9 @@ import { currentScreen } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
-import {
-  useInstance,
-  useLayoutWarnings,
-  useMatomezuState,
-  useReadState,
-  useStoreActions,
-} from "../../../ui/store-context"
+import { useInstance, useLayoutWarnings, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
+import { DIALOG_CLOSE } from "../dialog-host"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
 import { rowClass, Section } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -107,7 +102,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const runOpen = useCommand(LIBRARY_UNREADABLE_OPEN.id).run
   const putInside = usePutViewInside(LIBRARY_SCREEN.id)
   const current = useMatomezuState(s => currentScreen(s.window).def)
-  const { closeDialog } = useStoreActions()
+  const closeDialog = useCommand(DIALOG_CLOSE.id).run
   // 設定のダイアログは閉じてから開く（読めない物のフォルダが後ろに隠れない）
   const openUnreadable = () => {
     closeDialog()
