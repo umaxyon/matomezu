@@ -1,0 +1,6 @@
+// レコードの開き方の文言
+import { defineMessages } from "../../../core/i18n/messages"
+
+export const RECORD_OPEN_MESSAGES = defineMessages({
+  "Go to {kind} “{name}”": { en: "Go to {kind} “{name}”", ja: "{kind}「{name}」へ" },
+})

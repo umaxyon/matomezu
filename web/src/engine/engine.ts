@@ -413,7 +413,7 @@ let lastAdded: readonly Plugin[] = []
   pages,
   folders,
   id,
-) => purgedRowsOf(pages, folders, id)
+) => purgedRowsOf(assembled, pages, folders, id)
 
 // 常駐が呼ぶ口: JSON の文字列で受けて返す
 ;(globalThis as { matomezuPerform?: (input: string) => string }).matomezuPerform = input =>

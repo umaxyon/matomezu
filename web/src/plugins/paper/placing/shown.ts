@@ -53,3 +53,31 @@ export function slidShapes(page: ItemPage, shiftOf: (item: PlacedShape) => Point
   }
   return slid
 }
+
+// ドラッグ中・大きさを変えている間の、形 id の見た目（無ければ undefined）。
+// つなぐもののビューが残すよう求めた形（keep。"all" なら求めていない）のほかは薄く。動かす形 dragged は透かし、大きさを変えている形 resizing はそのまま、ほかは薄く。
+// 薄くしない形（holds。入る先とその祖先、動かしている形の祖先）は薄くしない。祖先が見た目を持っていれば（above）、子は持たない（濃さを重ねない）
+export function dragLook(
+  id: string,
+  s: {
+    keep: ReadonlySet<string> | "all"
+    dragged: readonly string[]
+    resizing: string | null
+    above: boolean
+    holds: boolean
+  },
+): "lifted" | "faded" | undefined {
+  const wanted =
+    s.keep !== "all"
+      ? s.keep.has(id)
+        ? undefined
+        : "faded"
+      : s.dragged.length > 0
+        ? s.dragged.includes(id)
+          ? "lifted"
+          : "faded"
+        : s.resizing && id !== s.resizing
+          ? "faded"
+          : undefined
+  return s.above || (wanted === "faded" && s.holds) ? undefined : wanted
+}

@@ -15,7 +15,7 @@ import { readerIn, workRecordNameOf, workRecordNameReadsOf, workTitleOf } from "
 import { REFRESH_REQUEST_ID } from "./refresh-request-id"
 import { workerBookOf, workerBookReadsOf } from "./worker-book"
 import { PAGE_ARGS, withWorkerPage } from "./worker-page-add"
-import { WORKROOM } from "./workroom"
+import { WORKROOM, workroomIn } from "./workroom"
 
 // 作業のレコードになれる種類（completesWork を持つ種類。引継ぎ対象チケットのレコードが在るかを読む）
 const workSubjectsOf = (catalog: CoreCatalog): string[] =>
@@ -38,8 +38,7 @@ export const REFRESH_REQUEST = kit.defineAction({
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
     const read = readerIn(ctx)
-    const parsed = WORKROOM.record.safeParse(read.record(WORKROOM.id, room))
-    const record = parsed.success ? parsed.data : undefined
+    const record = workroomIn(read, room)
     // レコードが無い引継ぎ対象チケット（作業のプラグインを止めた間など）は、無いのと同じに扱い、書けたら外す
     const kept = record?.handoffTarget
     const target = kept && read.record(kept.subject, kept.id) !== "none" ? kept : undefined

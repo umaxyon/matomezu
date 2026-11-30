@@ -15,6 +15,7 @@ import { DRAWING_PLUGIN } from "./page-types/drawing"
 import { FLOWCHART_PLUGIN } from "./page-types/flowchart"
 import { IMAGE_PLUGIN } from "./page-types/image"
 import { MARKDOWN_PLUGIN } from "./page-types/markdown"
+import { QUESTION_PLUGIN } from "./page-types/question"
 import { SLIDE_PAGE_PLUGIN } from "./page-types/slide-page"
 import { TREE_PLUGIN } from "./page-types/tree"
 import { PAPER_PLUGIN } from "./paper"
@@ -37,6 +38,7 @@ export const BUILTIN = [
   TREE_PLUGIN,
   DIR_PLUGIN,
   MARKDOWN_PLUGIN,
+  QUESTION_PLUGIN,
   SLIDE_PAGE_PLUGIN,
   IMAGE_PLUGIN,
   TASKBOARD_PLUGIN,

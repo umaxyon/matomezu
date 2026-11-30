@@ -2,6 +2,16 @@
 // 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（ui.tsx）がここのコマンドを呼ぶ
 import { defineBuiltin } from "../../store/plugin"
 import {
+  ANSWER_SHEET,
+  ANSWER_SHEET_ANSWER,
+  ANSWER_SHEET_OPEN,
+  ANSWER_SHEET_SETTLE,
+  ANSWER_SHEET_WITHDRAW,
+  ANSWERING_BINDER,
+  QUESTION_BY_AI,
+  QUESTION_TYPES,
+} from "./answer-sheet"
+import {
   BOOK_SETTINGS,
   BOOK_SETTINGS_DIALOG,
   BOOK_UPDATE,
@@ -341,6 +351,7 @@ import {
 } from "./window"
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
+export { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER, NO_ANSWER_SHEET } from "./answer-sheet"
 export {
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,
@@ -384,7 +395,15 @@ export {
 // 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
-export { addPageIn, type PageFieldsWay, pageFieldsWay } from "./pages"
+export {
+  addPageIn,
+  CANNOT_WRITE,
+  type NewPageArgs,
+  type NewPageResult,
+  type PageFieldsWay,
+  pageAddedTo,
+  pageFieldsWay,
+} from "./pages"
 export {
   adminWorkroom,
   aiUiText,
@@ -414,8 +433,11 @@ export {
   VISITOR_JOINED_MESSAGE,
   type VisitorRow,
   visitorName,
+  type WorkerBookEdit,
   type WorkroomRow,
   type WorkroomState,
+  withWorkerBook,
+  workerBookReadsOf,
   workroomActivitiesFrom,
   workTitleIn,
 } from "./participant"
@@ -609,6 +631,10 @@ export const BASE = defineBuiltin(
       PROPOSAL_SEND,
       PROPOSAL_APPLY,
       PROPOSAL_SETTLE,
+      ANSWER_SHEET_OPEN,
+      ANSWER_SHEET_ANSWER,
+      ANSWER_SHEET_SETTLE,
+      ANSWER_SHEET_WITHDRAW,
       MARK_ADD,
       MARK_READ,
       MARK_REMOVE,
@@ -659,7 +685,7 @@ export const BASE = defineBuiltin(
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL],
-    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS],
+    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, ANSWERING_BINDER, QUESTION_BY_AI],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS],
     backyards: [TICKETS_HISTORY],
@@ -671,7 +697,7 @@ export const BASE = defineBuiltin(
       FOLLOW_WORK_CHANGED,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL],
-    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP],
+    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
@@ -686,6 +712,7 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
+    irreversibleTypes: [QUESTION_TYPES],
     commands: [
       SCRAP_CUT_COMMAND,
       SCRAP_OPEN_ORIGINAL,
@@ -945,6 +972,10 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-send": typeof PROPOSAL_SEND
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
+    "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
+    "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
+    "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
+    "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
     "@matomezu/base:mark-add": typeof MARK_ADD
     "@matomezu/base:mark-read": typeof MARK_READ
     "@matomezu/base:mark-remove": typeof MARK_REMOVE
@@ -971,6 +1002,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:lock": typeof LOCK
     "@matomezu/base:worker-book": typeof WORKER_BOOK
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
+    "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
+    "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
     "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
   }
   interface AnnotationTable {
@@ -999,6 +1032,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:admin-mark": typeof ADMIN_MARK
     "@matomezu/base:mail": typeof MAIL
     "@matomezu/base:scrap": typeof SCRAP
+    "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
   }
   interface MailTable {
     "@matomezu/base:letter": typeof MAIL_LETTER

@@ -4,7 +4,8 @@
 // base は自分では決めず、対象の定義に書いた workroomWork に答えさせる（カレントワークを持つプラグインなど）。答える種類が無ければ unknown。
 // 作業のレコードの名前（番号と名前）は、そのレコードの種類の定義に書いた workRecordName に答えさせる
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { WorkKey } from "../../../core/folders"
+import { backyardEntryOf } from "../../../core/entries"
+import type { Folders, WorkKey } from "../../../core/folders"
 import { type RecordReader, type RecordSource, readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import { NO_RECORD } from "../../../core/records"
@@ -181,4 +182,18 @@ export function workroomActivityOf(
 ): WorkroomActivity | "unknown" {
   const work = workroomWorkOf(catalog, records, workroom)
   return work === "unknown" ? work : work.kind
+}
+
+// ブックの作業のレコード: ワーカーブックの作業のレコードの種類・id と、短く呼ぶ名前（例: チケットの番号の見せ方）
+export type BookWork = { readonly subject: string; readonly id: string; readonly label: string }
+// ワーカーブックでない・作業のレコードの名前が引けないときの、ブックの作業のレコード
+export const NO_BOOK_WORK: BookWork = { subject: "", id: "", label: "" }
+
+// ブック book が作業のレコードのワーカーブックなら、その作業のレコード（名前が引けなければ NO_BOOK_WORK）
+export function bookWorkOf(catalog: CoreCatalog, folders: Folders, records: Records, book: string): BookWork {
+  const entry = backyardEntryOf(folders, book)
+  if (!entry) return NO_BOOK_WORK
+  const read = readerOf(catalog, sourceOf(records), workRecordNameReadsOf(catalog))
+  const name = workRecordNameOf(catalog, read, entry.workKey)
+  return name ? { subject: entry.workKey.subject, id: entry.workKey.id, label: name.label } : NO_BOOK_WORK
 }
