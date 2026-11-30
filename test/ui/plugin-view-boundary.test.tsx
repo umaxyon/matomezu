@@ -13,7 +13,7 @@ import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
-import { defineWidget, placeAdded } from "../../web/src/ui/layout"
+import { defineWidget, type LayoutDef, placeAdded } from "../../web/src/ui/layout"
 import { type AnyPluginUi, assembleUi, definePluginUi, NO_HELP } from "../../web/src/ui/plugin"
 import { PluginViewBoundary } from "../../web/src/ui/plugin-view-boundary"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
@@ -168,6 +168,43 @@ describe("描くときに投げたプラグインの物", () => {
     })
     expect(screen.getByText("second page")).toBeTruthy()
     expect(screen.queryByText("notesでエラーが起きました")).toBeNull()
+  })
+})
+
+describe("止めた所の印（スロット stopped）", () => {
+  test("印のウィジェットが投げたら、印の印は出さず、ほかの印は描く", () => {
+    const Ping = () => <p>ping</p>
+    const instance = createMatomezu({
+      plugins: [
+        ...BUILTIN_UI,
+        definePluginUi(definePlugin({ id: "w" }), {
+          widgets: [
+            defineWidget({ id: "w:boom", slots: ["root"], place: "root", view: Boom }),
+            defineWidget({ id: "w:bad-mark", slots: ["stopped"], view: Boom }),
+            defineWidget({ id: "w:ping-mark", slots: ["stopped"], view: Ping }),
+          ],
+        }),
+      ],
+      partial: true,
+      controlCenter: BUILTIN_CONTROL_CENTER,
+      lang: "ja",
+    })
+    const layout = {
+      id: "marks",
+      slots: { root: ["w:boom"], stopped: ["w:bad-mark", "w:ping-mark"] },
+      menus: {},
+    } as unknown as LayoutDef
+    render(
+      <MatomezuProvider instance={instance} layout={layout}>
+        <WindowRoot />
+      </MatomezuProvider>,
+    )
+    expect(screen.getAllByText("ping").length).toBe(1)
+    expect(screen.queryByText("⚠ 表示できません")).toBeNull()
+    expect(takeStoppedViews().sort()).toEqual([
+      "matomezu: a plugin's view stopped: w widget w:bad-mark: boom",
+      "matomezu: a plugin's view stopped: w widget w:boom: boom",
+    ])
   })
 })
 

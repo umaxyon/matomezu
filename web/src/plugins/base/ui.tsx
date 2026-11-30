@@ -81,6 +81,7 @@ import {
   STAND_LAYER,
 } from "./stage/ui"
 import { STARTUP_ERROR } from "./startup-error/ui"
+import { STOPPED_MARK } from "./stopped-mark/ui"
 import { TOAST_HOST } from "./toast-host/ui"
 import { TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
@@ -408,6 +409,7 @@ export const BASE_UI = definePluginUi(BASE, {
     EDIT_LOCK,
     OPEN_GUIDE,
     STARTUP_ERROR,
+    STOPPED_MARK,
     UNREADABLE_NOTICE,
     PAGE_PLACE,
     BOOK_PLACE,
@@ -538,6 +540,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:edit-lock": typeof EDIT_LOCK
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
     "@matomezu/base:startup-error": typeof STARTUP_ERROR
+    "@matomezu/base:stopped-mark": typeof STOPPED_MARK
     "@matomezu/base:unreadable-notice": typeof UNREADABLE_NOTICE
     "@matomezu/base:page-place": typeof PAGE_PLACE
     "@matomezu/base:book-place": typeof BOOK_PLACE

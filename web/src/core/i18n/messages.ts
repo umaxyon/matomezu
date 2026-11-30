@@ -45,9 +45,6 @@ export const MESSAGES = defineMessages({
   "While a dialog is open": { ja: "ダイアログが開いている間" },
   "While a context menu is open": { ja: "右クリックのメニューが開いている間" },
   "While the tool icons are open": { ja: "道具のアイコンが開いている間" },
-  // 描くときに投げて止めた所の印（ui/plugin-view-boundary.tsx）
-  "⚠ Cannot be shown": { ja: "⚠ 表示できません" },
-  "An error occurred in {plugin}": { ja: "{plugin}でエラーが起きました" },
 })
 
 // 土台の文言の組
