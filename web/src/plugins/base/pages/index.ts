@@ -2,7 +2,7 @@
 // ページタブ・ページ一覧・ダイアログとそれを開くコマンドは page-tabs/
 export { addPageIn } from "./add-page"
 export { BINDER_DUPLICATE, BINDER_MOVE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
-export { PAGE_ADD } from "./page-add"
+export { CANNOT_WRITE, type NewPageArgs, type NewPageResult, PAGE_ADD, pageAddedTo } from "./page-add"
 export { PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-duplicate"
 export { type PageFieldsWay, pageFieldsWay } from "./page-fields"
 export { PAGE_MOVE } from "./page-move"

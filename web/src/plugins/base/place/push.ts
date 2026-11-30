@@ -205,15 +205,23 @@ export function planPlace(
   floors: Floors = new Map(),
   gap: Gap = evenGap,
 ): Map<string, Rect> | null {
+  return placePlans(before, id, rect, paper, floors, gap)[0] ?? null
+}
+
+// planPlace が試す順（右へ押す・下へ押す・縮めて右へ・縮めて下へ）の、収まる並びの全部。
+// 子の領域のように右と下へ限りが無いところでは、どれも収まるので、親が紙に収まるかで選ぶ側（frame.ts の placeChild）が順に試す
+export function placePlans(
+  before: Rects,
+  id: string,
+  rect: Rect,
+  paper: Size,
+  floors: Floors = new Map(),
+  gap: Gap = evenGap,
+): Map<string, Rect>[] {
   const sources = new Map([[id, rect]])
   const ways = (["x", "y"] as const).map(axis => () => ({ axis, ahead: true }))
-  for (const way of ways) {
-    const done = settled(before, push(before, sources, paper, way, gap), gap)
-    if (done) return done
-  }
-  for (const way of ways) {
-    const done = settled(before, pushShrinking(before, sources, paper, floors, way, gap), gap)
-    if (done) return done
-  }
-  return null
+  return [
+    ...ways.map(way => settled(before, push(before, sources, paper, way, gap), gap)),
+    ...ways.map(way => settled(before, pushShrinking(before, sources, paper, floors, way, gap), gap)),
+  ].filter(plan => plan !== null)
 }

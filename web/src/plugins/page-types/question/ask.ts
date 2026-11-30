@@ -1,0 +1,77 @@
+// 利用者に問う question-ask（AI だけ）: 問うた AI のワーカーブックに、クエスチョン（クエスチョンのページのバインダ）を 1 回で作る（ワーカーブックが無ければ同じ書き込みで作る）。
+// 問いは 5 つまで。図は、同じワーカーブックのほかのページ（図面など）の一部を、問いごとに 1 つのスクラップボックスで映す（映すだけなので、図を直すときは元のページを直す）。
+// 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる
+import { z } from "zod"
+import { findPage, NO_PAGE, NO_WORKROOM, putPage, workroomOfActor } from "../../../plugin-api"
+import { CANNOT_WRITE, type NewPageResult, pageAddedTo, withWorkerBook, workerBookReadsOf } from "../../base"
+import { NEW_CHOICES, QUESTION_TEXT } from "./fields"
+import { kit } from "./kit"
+import { QUESTION, SCRAP_BOX } from "./question"
+
+export const MAX_QUESTIONS = 5
+
+const SCRAP = z
+  .strictObject({
+    page: z.string().min(1).describe("The id of the page to show a part of (draw it first, in your worker book)"),
+    area: z
+      .strictObject({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
+      .describe("The part shown, in that page's own pixels (x and y from its top-left)"),
+    scale: z.number().positive().describe("How much it is enlarged (1 without it)").optional(),
+  })
+  .describe(
+    "A figure for the question: a live view of a part of another page (nothing is copied, so change that page to change the figure)",
+  )
+
+const QUESTION_ARGS = z.strictObject({
+  title: z.string().trim().min(1).describe("A short heading of the question"),
+  question: QUESTION_TEXT.describe("The question"),
+  choices: NEW_CHOICES.optional(),
+  scrap: SCRAP.optional(),
+})
+
+const ARGS = z.strictObject({
+  title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
+  questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
+})
+
+export const QUESTION_ASK = kit.defineAction({
+  id: "question-ask",
+  aiDescription: `Ask the user: make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}], and send the user a mail (mail-send, to that book) to tell them. A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  title: "Ask the user",
+  target: "library",
+  permissionScope: "unknown",
+  readsSubjects: workerBookReadsOf,
+  args: ARGS,
+  run: (library, args, ctx) => {
+    const room = workroomOfActor(ctx.actor)
+    if (room === NO_WORKROOM) return null
+    const done = withWorkerBook(library, room, ctx, book => {
+      let next = book
+      let binder: string | undefined
+      const pages: string[] = []
+      for (const q of args.questions) {
+        const into = binder === undefined ? { newBinder: args.title } : { binder }
+        const fields = { question: q.question, ...(q.choices ? { choices: q.choices } : {}) }
+        const made: { book: typeof next; result: NewPageResult } | typeof CANNOT_WRITE = pageAddedTo(
+          ctx.catalog,
+          next,
+          { type: QUESTION.id, title: q.title, fields, into },
+          ctx,
+        )
+        if (made === CANNOT_WRITE) return CANNOT_WRITE
+        next = made.book
+        binder ??= made.result.binder
+        pages.push(made.result.page)
+        if (q.scrap) {
+          const found = findPage(next, made.result.page)
+          if (found === NO_PAGE) return CANNOT_WRITE
+          const props = { page: q.scrap.page, area: q.scrap.area, scale: q.scrap.scale ?? 1 }
+          next = putPage(next, { ...found.page, items: [{ id: ctx.newId(), item: SCRAP_BOX, x: 0, y: 0, props }] })
+        }
+      }
+      return binder === undefined ? CANNOT_WRITE : { book: next, result: { binder, pages } }
+    })
+    if (done === CANNOT_WRITE) return null
+    return { next: done.next, result: { book: done.book, ...done.result } }
+  },
+})

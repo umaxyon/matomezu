@@ -5,7 +5,7 @@ import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
-import { BASE_UI, defineAnnotationIcon, defineMailActions, defineWideSearchOpener } from "../../web/src/plugins/base/ui"
+import { BASE_UI, defineAnnotationIcon, defineMailActions, defineRecordOpener } from "../../web/src/plugins/base/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
@@ -151,14 +151,14 @@ describe("見た目のプラグイン", () => {
     expect(assembleUi(BUILTIN_UI).enumValueIcons.has("@matomezu/drawing:node-icon")).toBe(true)
   })
 
-  test("種類の持ち主のプラグインだけが、その種類の横断検索の開き方を名乗れる（持ち主が違えば E312、同じなら通る）", () => {
+  test("種類の持ち主のプラグインだけが、その種類のレコードの開き方を名乗れる（持ち主が違えば E312、同じなら通る）", () => {
     const opener = (id: string, kind: string) =>
-      defineWideSearchOpener({ id: id as never, kind, useOpen: () => () => "opened" as const })
+      defineRecordOpener({ id: id as never, kind, useOpen: () => () => "opened" as const })
     const other = definePluginUi(definePlugin({ id: "icons" }), {
       widgets: [opener("icons:open-ticket", "@matomezu/taskboard:ticket")],
     })
     expect(thrown(() => assembleUi([...BUILTIN_UI, other]))).toMatchObject({ code: "E312" })
-    // forKind を書かずに名乗る物は、引かれない（wide-search-openers.test.ts）。forKind に他の種類を書けば、defineWidget で直接書いても E312
+    // forKind を書かずに名乗る物は、引かれない（record-openers.test.ts）。forKind に他の種類を書けば、defineWidget で直接書いても E312
     const raw = definePluginUi(definePlugin({ id: "icons" }), {
       widgets: [
         defineWidget({

@@ -70,7 +70,7 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
 		h.holdSettleFailure("broken", nil)
 		return nil, 0
 	}
-	if err := h.writeUnreadable(done.Pages, done.Folders, quiet); err != nil {
+	if err := h.writeUnreadable(done.Pages, done.Folders, done.Records, quiet); err != nil {
 		h.holdSettleFailure("write", err)
 		return nil, 0
 	}
@@ -145,24 +145,24 @@ func (h *Hub) PageUsers(ids []string) (engine.PageUsers, error) {
 // 直下に無ければ false（h.mu を持って呼ぶ）
 func (h *Hub) purgeUnreadable(id string) (bool, error) {
 	pages, folders := h.allRows()
-	done, found, err := h.engine.PurgedRows(pages, folders, id)
+	done, found, err := h.engine.PurgedRows(pages, folders, id, recordSource{h})
 	if err != nil || !found {
 		return false, err
 	}
-	if err := h.writeUnreadable(done.Pages, done.Folders, false); err != nil {
+	if err := h.writeUnreadable(done.Pages, done.Folders, done.Records, false); err != nil {
 		return false, err
 	}
 	holdLine(&h.unreadableWarning, done.Warning)
 	return true, nil
 }
 
-// writeUnreadable は、書庫を整える（settleLibrary）・読めない物を消す行の変わり pages・folders を、perform と同じ書き込みで 1 回に書く（触れた時刻は残さない。quiet なら窓に知らせない）。
+// writeUnreadable は、書庫を整える（settleLibrary）・読めない物を消す行の変わり pages・folders と、消えるエントリに結び付くレコードを消す変わり records を、perform と同じ書き込みで 1 回に書く（触れた時刻は残さない。quiet なら窓に知らせない）。
 // 変わるブック（並びを変えたブック・消すブック）は組み直して確かめ直し、消すページのアノテーションも消す（h.mu を持って呼ぶ）
-func (h *Hub) writeUnreadable(pages, folders []engine.RowChange, quiet bool) error {
+func (h *Hub) writeUnreadable(pages, folders []engine.RowChange, records []engine.RecordChange, quiet bool) error {
 	if len(pages) == 0 && len(folders) == 0 {
 		return nil
 	}
-	out := engine.Output{OK: true, Pages: pages, Folders: folders, Annotations: map[string]json.RawMessage{}}
+	out := engine.Output{OK: true, Pages: pages, Folders: folders, Records: records, Annotations: map[string]json.RawMessage{}}
 	for _, c := range folders {
 		if f, ok := h.folders[c.ID]; ok && f.isBook() {
 			out.Books = append(out.Books, c.ID)

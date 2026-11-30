@@ -1,8 +1,13 @@
-// 横断検索（タスクボード側）の見た目: 「チケット」のモードと、チケット・チケット履歴の横断検索の当たりの開き方
+// 横断検索（タスクボード側）の見た目: 「チケット」のモードと、チケット・チケット履歴のレコードの開き方（横断検索の当たりと、作業のレコードへのリンクが引く）
 
-import type { WideSearchHit } from "../../../plugin-api"
 import { useRecords } from "../../../plugin-api/ui"
-import { defineWideSearchMode, defineWideSearchOpener, type WideSearchOpened } from "../../base/ui"
+import {
+  defineRecordOpener,
+  defineWideSearchMode,
+  NO_RECORD_PARENT,
+  type RecordOpened,
+  type RecordRef,
+} from "../../base/ui"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { TICKET } from "../ticket"
@@ -17,37 +22,37 @@ export const TICKET_MODE = defineWideSearchMode({
   view: TicketMode,
 })
 
-// チケットスクリーンでチケットを開く関数を返すフック（当たった物がチケット履歴なら、その親のチケット）。開き方は useOpenTicket の hit
-const useOpenHit = (ticketOf: (hit: WideSearchHit) => string | undefined) => {
+// チケットスクリーンでチケットを開く関数を返すフック（開くレコードがチケット履歴なら、その親のチケット）。開き方は useOpenTicket の hit
+const useOpenHit = (ticketOf: (ref: RecordRef) => string | undefined) => {
   const opener = useOpenTicket()
-  return (hit: WideSearchHit): WideSearchOpened => {
-    const ticket = ticketOf(hit)
+  return (ref: RecordRef): RecordOpened => {
+    const ticket = ticketOf(ref)
     return ticket === undefined ? "opened" : opener.hit(ticket)
   }
 }
 
-// 横断検索の当たりの名前: 当たったチケット（チケット履歴の当たりは親のチケット）の「番号の見せ方 名前」。画面の持つチケットとプロジェクトから作る（無ければホストの label）
-const useTicketLabel = (ticketOf: (hit: WideSearchHit) => string | undefined) => {
+// レコードの名前: チケット（チケット履歴は親のチケット）の「番号の見せ方 名前」。画面の持つチケットとプロジェクトから作る（無ければ引いた側の持つ名前）
+const useTicketLabel = (ticketOf: (ref: RecordRef) => string | undefined) => {
   const tickets = useRecords(TICKET.id, { where: [] })
   const projects = useRecords(PROJECT.id, { where: [] })
-  return (hit: WideSearchHit) => {
-    const ticket = tickets.find(t => t.id === ticketOf(hit))
+  return (ref: RecordRef) => {
+    const ticket = tickets.find(t => t.id === ticketOf(ref))
     if (ticket === undefined) return undefined
     const project = projects.find(p => p.id === ticket.project)
     return `${ticketLabel(project?.prefix ?? "", ticket.number)} ${ticket.name}`
   }
 }
 
-export const TICKET_OPENER = defineWideSearchOpener({
+export const TICKET_OPENER = defineRecordOpener({
   id: kit.name("wide-search-open-ticket"),
   kind: TICKET.id,
-  useOpen: () => useOpenHit(hit => hit.id),
-  useLabel: () => useTicketLabel(hit => hit.id),
+  useOpen: () => useOpenHit(ref => ref.id),
+  useLabel: () => useTicketLabel(ref => ref.id),
 })
 
-export const HISTORY_OPENER = defineWideSearchOpener({
+export const HISTORY_OPENER = defineRecordOpener({
   id: kit.name("wide-search-open-history"),
   kind: HISTORY.id,
-  useOpen: () => useOpenHit(hit => hit.of?.id),
-  useLabel: () => useTicketLabel(hit => hit.of?.id),
+  useOpen: () => useOpenHit(ref => (ref.of === NO_RECORD_PARENT ? undefined : ref.of.id)),
+  useLabel: () => useTicketLabel(ref => (ref.of === NO_RECORD_PARENT ? undefined : ref.of.id)),
 })

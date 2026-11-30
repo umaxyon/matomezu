@@ -1,12 +1,13 @@
 // チケットスクリーン: コントロールセンターの画面の上に全体を覆って重なる（スクリーンの重ね場所が右から滑り込ませる）。左にチケットの枠（番号・タグ・名前・起票日時と最終更新・担当・優先度・ナレッジ・履歴）、
 // 右に本文（マークダウン）。本文は最初からプレビューで出ていて、ナレッジの「本文」で出し入れし、4 つの並べ方（編集・縦分割・横分割・プレビュー）を切り替える。本文の最大化で、左の枠は戻るボタンだけに畳む。
-// チケット履歴の質問を押すと、質問の枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
+// 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
-import { useMemo, useState } from "react"
-import { NO_RECORD } from "../../../plugin-api"
+import { useEffect, useMemo, useState } from "react"
+import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, pagesIn } from "../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
+  useBookById,
   useMessages,
   usePluginState,
   useRecord,
@@ -14,9 +15,9 @@ import {
   useScreen,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { NO_WORKER_BOOK } from "../../base"
+import { ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
 import { BookIcon, LockToggle, useRecordEditLock, useShowBook, useWorkerBook, WorkerBookPages } from "../../base/ui"
-import { WORKROOM_SUBJECT } from "../by"
+import { type By, byRoom, WORKROOM_SUBJECT } from "../by"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { BodyIcon } from "../icons"
 import { kit } from "../kit"
@@ -31,13 +32,17 @@ import { TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } fr
 import { AssigneeBirds } from "./AssigneeBirds"
 import { BackBar } from "./BackBar"
 import { OpenChoiceHost } from "./OpenChoice"
+import { sheetBubbles, timelineOf } from "./sheets"
 import { TagPicker } from "./TagPicker"
 import { Fact, NameField, StepSlider } from "./TicketFacts"
 import { TicketHistoryTimeline } from "./TicketHistoryTimeline"
 import styles from "./TicketScreen.module.css"
-import { BodyPanes, QuestionView, Side } from "./TicketSide"
+import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
 import { useBodyUpdateLine } from "./useBodyUpdateLine"
-import { type HistoryRow, historyRows, whenOf } from "./view"
+import { historyRows, whenOf } from "./view"
+
+// ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
+const NO_WORK_BOOK_ID = ""
 
 export function TicketScreen() {
   const t = useMessages(kit)
@@ -65,7 +70,11 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const lines = useRecords(HISTORY.id, { where: [] })
   const workrooms = useRecords(WORKROOM_SUBJECT, { where: [] })
   const workroomNames = useMemo(() => Object.fromEntries(workrooms.map(w => [w.id, w.name])), [workrooms])
-  const { perform } = useActions()
+  const birdOf = (room: string): By | undefined => {
+    const w = workrooms.find(r => r.id === room)
+    return w ? byRoom(w) : undefined
+  }
+  const { perform, holdContents } = useActions()
   // 画面の状態は、開いたスクリーン 1 枚ごと（閉じると消えるので、開くたびに初めに戻る）
   const now = usePluginState(kit, TICKET_SCREEN_STATE)
   const update = useUpdatePluginState(kit, TICKET_SCREEN_STATE)
@@ -81,6 +90,13 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   // このチケットのワーカーブック（ページが在るときだけ「作業ブック」を押せる）
   const found = useWorkerBook(useMemo(() => ({ subject: TICKET.id, id }), [id]))
   const workPages = found === NO_WORKER_BOOK ? [] : found.pages
+  // ワーカーブックのクエスチョンのアンサーシート
+  const workBookId = found === NO_WORKER_BOOK ? NO_WORK_BOOK_ID : found.book
+  const workBook = useBookById(workBookId)
+  const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
+  // シートが在れば、描いている間はワーカーブックの中身を持つ（吹き出しのクエスチョンの名前と、右の枠の問いを描くのに使う）
+  const asked = sheets.length > 0
+  useEffect(() => (asked ? holdContents([workBookId]) : undefined), [asked, workBookId, holdContents])
   const shower = useShowBook()
 
   const edit = (patch: {
@@ -94,7 +110,10 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const tagChoices =
     project !== NO_RECORD ? project.tags.filter(tag => tag.enabled && !ticket.tags.includes(tag.id)) : []
   const rows = historyRows(ticket, lines)
-  const question = rows.find(r => r.id === view.question)
+  const bubbles = sheetBubbles(sheets, workBook)
+  const shown = bubbles.find(b => b.sheet.id === view.sheet)
+  const shownBinder = shown && workBook !== NO_BOOK ? findBinder(workBook, shown.sheet.binder) : NO_BINDER
+  const shownPages = shown && workBook !== NO_BOOK ? pagesIn(workBook, shown.sheet.binder) : []
   const assignees = assigneesOf(ticket, workrooms)
   return (
     <OpenChoiceHost>
@@ -185,10 +204,11 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             <div className={styles.historyScroll}>
               <TicketHistoryTimeline
                 ticket={id}
-                rows={rows}
-                openQuestion={view.question}
-                onOpenQuestion={(row: HistoryRow) => set({ question: row.id })}
+                entries={timelineOf(rows, bubbles)}
+                openSheet={view.sheet}
+                onOpenSheet={sheet => set({ sheet })}
                 workroomNames={workroomNames}
+                birdOf={birdOf}
               />
             </div>
           </div>
@@ -215,8 +235,15 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             </div>
             {found !== NO_WORKER_BOOK ? <WorkerBookPages found={found} keepHere /> : null}
           </Side>
-          <Side open={question !== undefined} title={t("Question")} className={styles.question}>
-            {question ? <QuestionView ticket={id} row={question} onClose={() => set({ question: undefined })} /> : null}
+          <Side open={shown !== undefined} title={t("Question")} className={styles.question}>
+            {shown && shownBinder !== NO_BINDER ? (
+              <AnswerSheetSide
+                bubble={shown}
+                pages={shownPages}
+                by={birdOf(shown.sheet.workroom)}
+                onClose={() => set({ sheet: undefined })}
+              />
+            ) : null}
           </Side>
         </div>
       </section>

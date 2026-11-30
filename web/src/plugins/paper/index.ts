@@ -30,13 +30,12 @@ import {
   PAPER_SELECT_ALL,
   PAPER_STATES,
 } from "./placing"
-import { PAPER_TOOLS, REPARENT_TOOL } from "./tools"
+import { PAPER_TOOLS } from "./tools"
 
 export const PAPER_PLUGIN = defineBuiltin(
   kit.plugin({
     presentations: [PAPER],
     pluginStates: PAPER_STATES,
-    tools: [REPARENT_TOOL],
     toolSets: [PAPER_TOOLS],
     actions: [ITEM_PLACE, ITEM_PASTE, ITEM_MOVE, ITEM_UPDATE, ITEM_RESIZE, ITEM_REMOVE, ITEM_REPARENT],
     commands: [
@@ -65,9 +64,6 @@ declare module "../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/paper:clip": typeof CLIP_STATE
-  }
-  interface ToolTable {
-    "@matomezu/paper:reparent": typeof REPARENT_TOOL
   }
   interface ToolSetTable {
     "@matomezu/paper:paper": typeof PAPER_TOOLS

@@ -17,7 +17,7 @@ func reverseHost(t *testing.T, b *Identity, proto int, known func(string) bool) 
 	t.Helper()
 	accepted = make(chan net.Conn, 1)
 	mux := http.NewServeMux()
-	mux.Handle("POST "+ReversePath, Pinned(proto, known, func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST "+ReversePath, Pinned(proto, func(_ context.Context, id string) bool { return known(id) }, func(w http.ResponseWriter, r *http.Request) {
 		if conn, err := AcceptReverse(w, r); err == nil {
 			accepted <- conn
 		}

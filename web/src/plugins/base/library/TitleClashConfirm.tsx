@@ -8,6 +8,7 @@ import { NO_PERMISSION } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import type { ReplaceBlocked } from "./entries"
+import { useIrreversibleNote } from "./useIrreversibleNote"
 
 export function TitleClashConfirm({
   folder,
@@ -15,6 +16,7 @@ export function TitleClashConfirm({
   numbered,
   blocked,
   notes,
+  replaces,
   onNumber,
   onReplace,
   onCancel,
@@ -24,12 +26,14 @@ export function TitleClashConfirm({
   numbered: string // 番号を付けた名前
   blocked: ReplaceBlocked | null
   notes?: readonly string[] // 続けて出す行（入れると起きる、ほかの事）
+  replaces?: string // 上書きすると消える物の id（クエスチョンを持てば、元に戻せないと添える）
   onNumber(): void
   onReplace(): void
   onCancel(): void
 }) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
+  const irreversible = useIrreversibleNote(replaces)
   const why = (b: ReplaceBlocked): string => {
     if (b.by === "permission") {
       const step = b.permission === NO_PERMISSION ? undefined : catalog.permissions.get(b.permission)
@@ -49,7 +53,11 @@ export function TitleClashConfirm({
         t('With a number it will be "{name}"', { name: numbered }),
         ...(blocked
           ? [t("Cannot replace: {reason}", { reason: why(blocked) })]
-          : [t("Replacing deletes what was there and everything in it"), t("(It does not go to the trash)")]),
+          : [
+              t("Replacing deletes what was there and everything in it"),
+              t("(It does not go to the trash)"),
+              ...(irreversible ? [irreversible] : []),
+            ]),
         ...(notes ?? []),
       ]}
       ok={t("Add a number")}

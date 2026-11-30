@@ -20,6 +20,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/base:page-create",
     "@matomezu/base:page-create-over",
     "@matomezu/base:worker-page-add",
+    "@matomezu/question:question-ask",
     "@matomezu/base:refresh-request",
     "@matomezu/base:entry-trash",
     "@matomezu/base:entry-restore",

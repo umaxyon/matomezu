@@ -72,9 +72,12 @@ export const dayHeading = (key: string, lang: string): string => {
   )
 }
 
-// 新しい順の行を、日ごとにまとめる（並びはそのまま）
-export function groupByDay(rows: readonly HistoryRow[], timeZone?: string): { day: string; items: HistoryRow[] }[] {
-  const days: { day: string; items: HistoryRow[] }[] = []
+// 新しい順の物（at を持つ）を、日ごとにまとめる（並びはそのまま）
+export function groupByDay<T extends { at: string }>(
+  rows: readonly T[],
+  timeZone?: string,
+): { day: string; items: T[] }[] {
+  const days: { day: string; items: T[] }[] = []
   for (const row of rows) {
     const day = dayKey(row.at, timeZone)
     const last = days[days.length - 1]

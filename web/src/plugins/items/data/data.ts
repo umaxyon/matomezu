@@ -45,7 +45,7 @@ export const SORTS = ["none", "desc", "asc"] as const
 export const TEXT_ATS = ["top", "bottom", "none"] as const
 
 export const DataPropsSchema = z.strictObject({
-  ...textProps("center"), // キャプション・区切り線・本文と寄せ（キャプションは中央寄せ）
+  ...textProps("center", false), // キャプション・区切り線・本文と寄せ（キャプションは中央寄せ）
   textAt: z
     .enum(TEXT_ATS)
     .default("top")

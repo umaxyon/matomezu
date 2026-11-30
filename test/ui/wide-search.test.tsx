@@ -15,7 +15,7 @@ afterEach(cleanup)
 const TICKET = "@matomezu/taskboard:ticket"
 const HISTORY = "@matomezu/taskboard:ticket-history"
 const MODES = "@matomezu/base:wide-search-modes"
-const OPENERS = "@matomezu/base:wide-search-openers"
+const OPENERS = "@matomezu/base:record-openers"
 const at = "2026-01-01T00:00:00.000Z"
 const by = { kind: "user" }
 

@@ -33,19 +33,19 @@ export const bodyText = () =>
 // 文字の項目の形（既定を付ける前）。使う側が既定を付ける（キャプションの寄せの既定は形ごとに違う）
 export const textFields = () => ({
   caption: z.string(),
-  rule: z.boolean(), // キャプションと本文の間の区切り線（本文があるときだけ引く）
+  rule: z.boolean(), // キャプションの下の区切り線（本文が無くても引くかは形ごと。リストの行は本文があるときだけ）
   body: bodyText(),
   captionAlign: AlignSchema, // キャプションの寄せ
   bodyAlign: AlignSchema, // 本文の寄せ
 })
 type TextFields = ReturnType<typeof textFields>
 
-// 文字の項目に既定を付けた形（キャプションの寄せの既定は captionAlign、本文は左）
-export const textProps = (captionAlign: Align) => {
+// 文字の項目に既定を付けた形（キャプションの寄せの既定は captionAlign、区切り線は rule、本文は左）
+export const textProps = (captionAlign: Align, rule: boolean) => {
   const f = textFields()
   return {
     caption: f.caption.default(""),
-    rule: f.rule.default(true),
+    rule: f.rule.default(rule),
     body: f.body.default(""),
     captionAlign: f.captionAlign.default(captionAlign),
     bodyAlign: f.bodyAlign.default("left"),
