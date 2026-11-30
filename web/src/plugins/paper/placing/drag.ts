@@ -15,6 +15,7 @@
 
 import type { Point, Rect, Size } from "../../../plugin-api"
 import { type Axis, apart, evenGap, type Gap, inPaper, LEN, newClash, tooClose } from "../../base"
+import { edgeLines, nearestOf } from "./spots"
 
 export type Dir = "left" | "right" | "up" | "down"
 export const DIRS = ["left", "right", "up", "down"] as const
@@ -168,20 +169,9 @@ function nearestClear(now: Rects, id: string, m: Rect, swapped: readonly string[
   const others = [...now].filter(([o]) => o !== id)
   const clashes = (r: Rect) => others.some(([o, x]) => tooClose(r, x, gap(id, o)))
   if (!others.some(([o, r]) => !swapped.includes(o) && tooClose(m, r, gap(id, o)))) return m
-  const xs = [m.x, ...others.flatMap(([o, r]) => [r.x - gap(id, o) - m.w, r.x + r.w + gap(id, o)])]
-  const ys = [m.y, ...others.flatMap(([o, r]) => [r.y - gap(id, o) - m.h, r.y + r.h + gap(id, o)])]
-  let best: Rect | null = null
-  let far = Number.POSITIVE_INFINITY
-  for (const x of xs)
-    for (const y of ys) {
-      const d = Math.hypot(x - m.x, y - m.y)
-      if (d >= far) continue
-      const r = { ...m, x, y }
-      if (!inPaper(r, paper) || clashes(r)) continue
-      best = r
-      far = d
-    }
-  return best
+  const { xs, ys } = edgeLines(others, m, o => gap(id, o))
+  const at = nearestOf([m.x, ...xs], [m.y, ...ys], m, p => inPaper({ ...m, ...p }, paper) && !clashes({ ...m, ...p }))
+  return at && { ...m, ...at }
 }
 
 // 動かすアイテム ids の外接の四角が、紙 paper（左上は 0,0）からはみ出さないよう、動かす量 by を軸ごとに切り詰めた量

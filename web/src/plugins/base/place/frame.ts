@@ -175,13 +175,13 @@ export function replaceShapePushing(
   id: string,
   f: (shape: PlacedShape) => PlacedShape | typeof NO_ITEM,
 ): ItemPage | typeof CANNOT_PLACE {
-  const root = rootOf(page, id)
-  if (root === null) return CANNOT_PLACE
   const found = findShape(page, id)
   if (found !== NO_ITEM && found.parent !== PAGE_ITSELF) {
     const changed = f(found.shape)
     if (changed !== NO_ITEM) return replaceChild(catalog, page, changed)
   }
+  const root = rootOf(page, id)
+  if (root === null) return CANNOT_PLACE
   const next = replaceShape(page, id, f)
   if (next === NO_ITEM) return CANNOT_PLACE
   const grown = shapesOf(next).find(s => s.id === root)

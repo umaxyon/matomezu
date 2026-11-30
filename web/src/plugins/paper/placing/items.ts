@@ -45,6 +45,7 @@ import {
 } from "../../base"
 import { ancestorsOf, movedShapes } from "./crowd"
 import { type Came, clampBy, dragRects, dropManyRects, dropRects, track } from "./drag"
+import { edgeLines, MAX_STEPS, nearestOf, stepsToward } from "./spots"
 
 // 位置の引き算に出る浮動小数点の誤差（99.99999999999999 など）を落とした量（線の手直しの点に足すので、整数の点が整数のままになる）
 const noiseless = (v: number): number => Math.round(v * 1e6) / 1e6
@@ -118,7 +119,7 @@ export function moveItems(
 }
 
 // moveItems が収まらないとき（CANNOT_PLACE）、画面のドラッグを離したときの動かす量: by を紙の端まで切り詰め（clampBy）、それでも収まらなければ、
-// 始めの位置へ 1px ずつ（大きい方の軸で数えた歩数。400 まで）戻して、最初に収まる量（stepToward）。決まった手順なので同じ入力なら同じ結果。収まる量が無ければ null
+// 始めの位置へ 1px ずつ（大きい方の軸で数えた歩数。MAX_STEPS まで）戻して、最初に収まる量（stepToward）。決まった手順なので同じ入力なら同じ結果。収まる量が無ければ null
 export function nearestMove(
   catalog: CoreCatalog,
   page: ItemPage,
@@ -173,7 +174,7 @@ export function nearestReparent(
 }
 
 // 入れる先の上でドラッグを離したとき、入れる at（紙の上）。離した所 at で押す形が無ければ、そこ。あれば、押す形より離した形の真ん中が右なら右、
-// 左なら左へ、同じ高さのまま 1px ずつ（400 歩まで）寄せて、ほかの形を押さずに入れられる最初の所と、上下にもずらした所（calmAround）のうち、
+// 左なら左へ、同じ高さのまま 1px ずつ（MAX_STEPS 歩まで）寄せて、ほかの形を押さずに入れられる最初の所と、上下にもずらした所（calmAround）のうち、
 // 離した所に近い方。どちらも無ければ、その向きの所のうち、押す形の数、押す量の順に少ない所（足りなくても詰めて、押す量を減らす）。どこにも入れられなければ null。
 // 左の端は入れる先の子の領域の左端（ページなら紙の左端）、右の端は入れる先の右端（ページなら紙の右端）まで入る所
 export function leastPushReparent(
@@ -192,58 +193,56 @@ export function leastPushReparent(
   const left = Math.min(into !== NO_ITEM ? into.at.x + childOrigin(catalog, into.shape).x : 0, at.x)
   const edge =
     into !== NO_ITEM ? into.at.x + (outer !== NO_SIZE ? outer.w : 0) : paper !== NO_FRAME ? paper.paper.w : at.x
-  const right = Math.max(at.x, Math.min(edge - size.w, at.x + 400))
+  const right = Math.max(at.x, Math.min(edge - size.w, at.x + MAX_STEPS))
   const free = subtreeOf(page, item)
   const grows = new Set([
     ...ancestorsOf(page, item),
     ...(into !== NO_ITEM ? [into.shape.id, ...ancestorsOf(page, into.shape.id)] : []),
   ])
-  const pushedAt = (p: Point): readonly string[] | null => {
-    const next = reparentedAt(catalog, page, item, parent, p)
-    return next === CANNOT_PLACE ? null : movedShapes(catalog, page, next, free, grows)
+  // 点ごとの、入れたページと押した形（同じ点を何度も試すので、とっておく）
+  const tried = new Map<string, { next: ItemPage; moved: readonly string[] } | null>()
+  const tryAt = (p: Point) => {
+    const key = `${p.x},${p.y}`
+    if (!tried.has(key)) {
+      const next = reparentedAt(catalog, page, item, parent, p)
+      tried.set(key, next === CANNOT_PLACE ? null : { next, moved: movedShapes(catalog, page, next, free, grows) })
+    }
+    return tried.get(key) ?? null
   }
-  const here = pushedAt(at)
-  if (here?.length === 0) return at
+  const here = tryAt(at)
+  if (here?.moved.length === 0) return at
   // 押す形の真ん中と、離した形の真ん中を比べて、探す向き（押す形のうち、離した形と縦の範囲が重なる、横に並ぶ形で比べる。無ければ押す形の全部）
   const rects = allRectsOf(catalog, page)
-  const pushed = (here ?? []).flatMap(id => rects.get(id) ?? [])
+  const pushed = (here?.moved ?? []).flatMap(id => rects.get(id) ?? [])
   const beside = pushed.filter(r => r.y < at.y + size.h && at.y < r.y + r.h)
   const hit = beside.length > 0 ? beside : pushed
   const hitMiddle = hit.length > 0 ? hit.reduce((n, r) => n + r.x + r.w / 2, 0) / hit.length : at.x + size.w / 2
-  const end = at.x + size.w / 2 >= hitMiddle ? right : left
-  const walk = (to: number) => {
-    const steps = Math.min(400, Math.ceil(Math.abs(to - at.x)))
-    return Array.from({ length: steps + 1 }, (_, i) => ({
-      x: Math.round(steps === 0 ? at.x : at.x + (to - at.x) * (i / steps)),
-      y: Math.round(at.y),
-    }))
-  }
-  const tries = walk(end)
+  const toRight = at.x + size.w / 2 >= hitMiddle
+  const tries = stepsToward(at, { x: toRight ? right : left, y: at.y })
   // 同じ高さの所と、上下にずらした所のうち、離した所に近い方
-  const calm = tries.find(p => pushedAt(p)?.length === 0)
-  const around = calmAround(catalog, page, item, parent, at, size, end >= at.x, pushedAt)
+  const calm = tries.find(p => tryAt(p)?.moved.length === 0)
+  const around = calmAround(catalog, page, item, parent, at, size, toRight, tryAt)
   const far = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y)
   const near = [calm, around].filter(p => p !== undefined && p !== null).sort((a, b) => far(a) - far(b))[0]
   if (near) return near
   // 押す形の数・押す量の和が小さい順、同じなら離した所に近い順
   const scored = tries.flatMap(p => {
-    const next = reparentedAt(catalog, page, item, parent, p)
-    if (next === CANNOT_PLACE) return []
-    const moved = movedShapes(catalog, page, next, free, grows)
-    const after = allRectsOf(catalog, next)
-    const amount = moved.reduce((n, id) => {
+    const done = tryAt(p)
+    if (!done) return []
+    const after = allRectsOf(catalog, done.next)
+    const amount = done.moved.reduce((n, id) => {
       const r = rects.get(id)
       const q = after.get(id)
       return n + (r && q ? Math.abs(q.x - r.x) + Math.abs(q.y - r.y) : 0)
     }, 0)
-    return [{ at: p, count: moved.length, amount: Math.round(amount), far: Math.abs(p.x - at.x) }]
+    return [{ at: p, count: done.moved.length, amount: Math.round(amount), far: Math.abs(p.x - at.x) }]
   })
   scored.sort((a, b) => a.count - b.count || a.amount - b.amount || a.far - b.far)
   return scored[0]?.at ?? null
 }
 
 // 上下にもずらして探す、押さずに入れる所: 入れる先の兄弟の辺に沿う（右・左の辺の外、上・下の辺の外）x と y の組のうち、
-// 離した所 at の右（right）か左の側で、ほかの形を押さず、入れる先が at に入れたときより育たない、at にいちばん近い所。無ければ null
+// 離した所 at の右（toRight）か左の側で、ほかの形を押さず、入れる先が at に入れたときより育たない、at にいちばん近い所。無ければ null
 function calmAround(
   catalog: CoreCatalog,
   page: ItemPage,
@@ -251,8 +250,8 @@ function calmAround(
   parent: ShapeParent,
   at: Point,
   size: Size,
-  right: boolean,
-  pushedAt: (p: Point) => readonly string[] | null,
+  toRight: boolean,
+  tryAt: (p: Point) => { next: ItemPage; moved: readonly string[] } | null,
 ): Point | null {
   const frame = frameOf(catalog, page, parent)
   if (frame === NO_FRAME) return null
@@ -260,48 +259,32 @@ function calmAround(
   const base = into !== NO_ITEM ? into.at : { x: 0, y: 0 }
   const origin = { x: base.x + frame.origin.x, y: base.y + frame.origin.y }
   const gap = gapOf(catalog, page)
-  const others = [...frame.rects].filter(([id]) => id !== item)
-  const xs = [
-    at.x,
-    origin.x,
-    ...others.flatMap(([id, r]) => [origin.x + r.x + r.w + gap(item, id), origin.x + r.x - gap(item, id) - size.w]),
-  ]
-  const ys = [
-    at.y,
-    origin.y,
-    ...others.flatMap(([id, r]) => [origin.y + r.y + r.h + gap(item, id), origin.y + r.y - gap(item, id) - size.h]),
-  ]
+  const lines = edgeLines(
+    [...frame.rects].filter(([id]) => id !== item),
+    size,
+    o => gap(item, o),
+    origin,
+  )
   const sizeAt = (p: Point): Size | null => {
-    if (into === NO_ITEM) return null
-    const next = reparentedAt(catalog, page, item, parent, p)
-    const grown = next !== CANNOT_PLACE ? findShape(next, into.shape.id) : NO_ITEM
+    const done = into !== NO_ITEM ? tryAt(p) : null
+    const grown = done && into !== NO_ITEM ? findShape(done.next, into.shape.id) : NO_ITEM
     const s = grown !== NO_ITEM ? placedSize(catalog, grown.shape) : NO_SIZE
     return s !== NO_SIZE ? s : null
   }
   const limit = sizeAt(at)
-  const spots = xs
-    .filter(x => x >= origin.x && (right ? x >= at.x : x <= at.x))
-    .flatMap(x => ys.filter(y => y >= origin.y).map(y => ({ x, y }))) // 辺に沿わせた所は丸めない（丸めると間隔の下限を割る）
-    .sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))
-  return (
-    spots.find(p => {
-      if (pushedAt(p)?.length !== 0) return false
-      if (!limit) return true
-      const s = sizeAt(p)
-      return s !== null && s.w <= limit.w && s.h <= limit.h
-    }) ?? null
-  )
+  const xs = [at.x, origin.x, ...lines.xs].filter(x => x >= origin.x && (toRight ? x >= at.x : x <= at.x))
+  const ys = [at.y, origin.y, ...lines.ys].filter(y => y >= origin.y)
+  return nearestOf(xs, ys, at, p => {
+    if (tryAt(p)?.moved.length !== 0) return false
+    if (!limit) return true
+    const s = sizeAt(p)
+    return s !== null && s.w <= limit.w && s.h <= limit.h
+  })
 }
 
-// 点 from から to へ向けて 1px ずつ（大きい方の軸で数えた歩数。400 まで）寄せて、最初に fits を通す点（from から試す）
+// 点 from から to へ向けて 1px ずつ（大きい方の軸で数えた歩数。MAX_STEPS まで）寄せて、最初に fits を通す点（from から試す）
 export function stepToward(from: Point, to: Point, fits: (p: Point) => boolean): Point | null {
-  const steps = Math.min(400, Math.ceil(Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))))
-  for (let i = 0; i <= steps; i++) {
-    const k = steps === 0 ? 0 : i / steps
-    const p = { x: Math.round(from.x + (to.x - from.x) * k), y: Math.round(from.y + (to.y - from.y) * k) }
-    if (fits(p)) return p
-  }
-  return null
+  return stepsToward(from, to).find(fits) ?? null
 }
 
 // 形 id と、その子孫の id
@@ -333,6 +316,28 @@ const nests = (catalog: CoreCatalog, item: string) => catalog.items.get(item)?.c
 export function dropTarget(catalog: CoreCatalog, page: ItemPage, id: string, at: Point): string | null {
   const own = subtreeOf(page, id)
   return innermostAt(catalog, page, at, s => !own.has(s.shape.id) && nests(catalog, s.shape.item))?.shape.id ?? null
+}
+
+// 入れずに、今の親の中で動かす（reparentTarget）
+export const STAY: unique symbol = Symbol("stay")
+
+// ドラッグで形 id を、紙の上の点 at で離したときに入れる先（dropTarget。ページなら PAGE_ITSELF）。今の親と同じ・無い形なら STAY
+export function reparentTarget(catalog: CoreCatalog, page: ItemPage, id: string, at: Point): ShapeParent | typeof STAY {
+  const found = findShape(page, id)
+  const under = dropTarget(catalog, page, id, at) ?? PAGE_ITSELF
+  return found !== NO_ITEM && under !== found.parent ? under : STAY
+}
+
+// ドラッグ中の見た目で、薄くしない形（入る先 into とその祖先。ページなら無し）と、手前に出す形（動かしている形 dragged の祖先）
+export function dragHolders(
+  page: ItemPage,
+  into: ShapeParent,
+  dragged: readonly string[],
+): { holding: ReadonlySet<string>; lifting: ReadonlySet<string> } {
+  return {
+    holding: new Set(into !== PAGE_ITSELF ? [into, ...ancestorsOf(page, into)] : []),
+    lifting: new Set(dragged.flatMap(id => ancestorsOf(page, id))),
+  }
 }
 
 // 大きさ size の形を、親 parent（PAGE_ITSELF はページ）の中に置ける空きの左上（item-place の at と同じく、親があれば親の左上から）。

@@ -148,8 +148,8 @@ describe("workspace", () => {
     const open = testBook("b2", "木", [tree("q1")])
     const locked = { ...open, locked: true as const }
     // ツリーの編集の道具（行うアクションがあり、ロックで止められる）で、ノードをその場で編集している
-    const reparenting = setTool(CORE_CATALOG, newWorkspace(CORE_CATALOG, open), "s1", "@matomezu/tree:edit")
-    const editing = mapStage(reparenting, "s1", s => setEditing(select(s, ["a"]), "test:edit"))
+    const toolEditing = setTool(CORE_CATALOG, newWorkspace(CORE_CATALOG, open), "s1", "@matomezu/tree:edit")
+    const editing = mapStage(toolEditing, "s1", s => setEditing(select(s, ["a"]), "test:edit"))
     const stage = (w: ReturnType<typeof newWorkspace>) => w.stages[0]!
 
     test("ロックで今の道具が使えなくなり組の次の道具になると、その場の編集を終える", () => {
