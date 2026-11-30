@@ -57,9 +57,9 @@ test("キーで重なり順を変えられ、元に戻せる", async ({ page }) 
   await page.goto(BOOK_SCREEN_URL)
   const p = await at(page, 130, 300)
   await page.mouse.click(p.x, p.y)
-  await page.keyboard.press("Control+Alt+]")
+  await page.keyboard.press("ControlOrMeta+Alt+]")
   await expect.poll(() => order(page)).toEqual(["e2", "e1", "e3"])
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect.poll(() => order(page)).toEqual(["e1", "e2", "e3"])
 })
 
@@ -87,7 +87,7 @@ test("ドラッグ枠と Ctrl+クリック（Mac は Command）で複数を選�
   expect((await topOf(page, "e1")) - before[0]!).toBeGreaterThan(30)
   expect((await topOf(page, "e2")) - before[1]!).toBeGreaterThan(30)
   expect(await topOf(page, "e3")).toBeCloseTo(before[2]!, 0)
-  await page.keyboard.press("Control+z") // 2 つとも、1 回で戻る
+  await page.keyboard.press("ControlOrMeta+z") // 2 つとも、1 回で戻る
   await expect.poll(async () => [await topOf(page, "e1"), await topOf(page, "e2")]).toEqual([before[0], before[1]])
   // 全体の枠の縁をつかんでも、選んだ物が一緒に動く
   const edge = (await page.locator('[data-group-edge="top"]').boundingBox())!
@@ -96,12 +96,12 @@ test("ドラッグ枠と Ctrl+クリック（Mac は Command）で複数を選�
   await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 60 * grab.z, { steps: 6 })
   await page.mouse.up()
   expect((await topOf(page, "e1")) - before[0]!).toBeGreaterThan(30)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect.poll(async () => [await topOf(page, "e1"), await topOf(page, "e2")]).toEqual([before[0], before[1]])
   // 重なり順は選んだ物どうしの前後を保って全部に効き、元に戻すは 1 回
-  await page.keyboard.press("Control+Alt+Shift+]")
+  await page.keyboard.press("ControlOrMeta+Alt+Shift+]")
   await expect.poll(() => order(page)).toEqual(["e3", "e1", "e2"])
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect.poll(() => order(page)).toEqual(["e1", "e2", "e3"])
   // 複数を選んでいて、動かさずに離すと、押した物だけを選ぶ
   const only = await at(page, 130, 300)
@@ -186,7 +186,7 @@ test.describe("線の端点", () => {
     const after = (await page.locator('[data-item="l1"]').boundingBox())!
     expect(after.width).toBeGreaterThan(before.width + 30)
     expect(after.height).toBeGreaterThan(before.height + 30)
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await expect
       .poll(async () => Math.round((await page.locator('[data-item="l1"]').boundingBox())!.width))
       .toBe(Math.round(before.width))
