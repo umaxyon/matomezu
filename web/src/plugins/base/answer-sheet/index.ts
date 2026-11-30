@@ -307,7 +307,11 @@ export const ANSWERING_BINDER = kit.definePermission({
 const takesAnswers = (catalog: CoreCatalog, type: string | undefined): boolean =>
   type !== undefined && catalog.pageTypes.get(type)?.answer !== undefined
 
-// 行う前: 利用者が、答えの形を書いたタイプのページを作る・中身を変える・名前を変えるか（置き場所を変える・消すだけなら止めない）
+// ページを 1 枚消すアクション（バインダの中のページも名指せる物）
+const REMOVES_ONE: ReadonlySet<string> = new Set([kit.name("page-remove"), kit.name("entry-remove")])
+
+// 行う前: 利用者が、答えの形を書いたタイプのページを作る・中身を変える・名前を変える・1 枚だけ消すか（置き場所を変える・バインダごと消すなら止めない）
+
 function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean {
   if (q.kind === "record" || isAI(q.actor)) return false
   if (q.kind === "place")
@@ -318,7 +322,18 @@ function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean
   const where = q.where
   if (!where) return false
   if (where.creates !== undefined && takesAnswers(input.catalog, where.creates)) return true
-  // エントリは、名前を変えるときだけ止める（動かす・消すはよい。写すのは、タイプがページの複製を書かないので止まる）
+  // クエスチョンのページを 1 枚だけ消す（ブックの page-remove と、書庫の entry-remove）は止める。バインダごとなら消せる
+  if (REMOVES_ONE.has(q.action.id)) {
+    const named = [...(where.page !== undefined ? [where.page] : []), ...(where.entries ?? [])]
+    if (
+      named.some(id => {
+        const page = findPage(q.folder, id)
+        return page !== NO_PAGE && takesAnswers(input.catalog, page.page.type)
+      })
+    )
+      return true
+  }
+  // ほかのエントリの変え方は、名前を変えるときだけ止める（動かす・バインダごと消すはよい。写すのは、タイプがページの複製を書かないので止まる）
   if (where.entriesChange !== "title" || !where.entries) return false
   return where.entries.some(id => {
     const page = findPage(q.folder, id)

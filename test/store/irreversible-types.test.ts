@@ -112,6 +112,7 @@ test("消す物が戻せないタイプを持つか: 中のバインダも見て
   } as never
   expect(holdsQuestion(catalog, library, "b1")).toBe(true)
   expect(holdsQuestion(catalog, library, "q1")).toBe(true)
+  expect(holdsQuestion(catalog, library, "p1")).toBe(false)
   expect(holdsQuestion(catalog, library, "b2")).toBe(false)
   expect(holdsQuestion(catalog, library, "none")).toBe(false)
 })
@@ -127,6 +128,8 @@ test("利用者はクエスチョンのページを 1 枚だけ消せない（�
     ),
   ])
   const { store } = ready(two)
-  expect(store.actions.perform("@matomezu/base:page-remove", { page: "p2" }, { book: "b1" }).ok).toBe(false)
+  const denied = { ok: false, reason: "denied", permission: "@matomezu/base:question-by-ai" }
+  expect(store.actions.perform("@matomezu/base:page-remove", { page: "p2" }, { book: "b1" })).toMatchObject(denied)
+  expect(store.actions.perform("@matomezu/base:entry-remove", { entry: "p2" })).toMatchObject(denied)
   expect(store.actions.perform("@matomezu/base:binder-remove", { binder: "q1" }, { book: "b1" }).ok).toBe(true)
 })

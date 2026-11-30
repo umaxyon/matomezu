@@ -48,7 +48,8 @@ function setup(sheets: Record<string, object>) {
   )
   const sheet = () => store.state.getState().records[SHEET]?.s1 as { state: string; answers: Record<string, unknown> }
   const open = (binder: string) => act(() => store.actions.openDialog("s1", "@matomezu/base:binder-delete", { binder }))
-  return { sheet, open }
+  const openPage = (page: string) => act(() => store.actions.openDialog("s1", "@matomezu/base:page-delete", { page }))
+  return { sheet, open, openPage }
 }
 
 const answering = {
@@ -100,4 +101,10 @@ test("クエスチョンを消すダイアログは、答えごと消えて元�
   const { open } = setup({})
   open("q1")
   expect(screen.getByText("クエスチョンは答えごと消え、元に戻せません")).toBeTruthy()
+})
+
+test("クエスチョンのページを 1 枚だけ消すダイアログは、削除を押せない", () => {
+  const { openPage } = setup({})
+  openPage("p2")
+  expect((screen.getByRole("button", { name: "削除" }) as HTMLButtonElement).disabled).toBe(true)
 })
