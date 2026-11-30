@@ -354,7 +354,9 @@ function PageItems({
     // 動かせないとき（認可ステップが止めるなど、コマンドを押せない。親の違う形が混じっている）は選ぶだけ
     const movable = move.enabled && opened && movableTogether(catalog, page, items)
     if (!movable && press.release === null) return
-    e.currentTarget.setPointerCapture(e.pointerId)
+    // 押した所（形の中の物）で捕まえる。離す・ダブルクリックは押した所に届き、形へは浮き上がって届く（形のビューが中の物ごとに受ける）
+    const at = e.target instanceof Element ? e.target : e.currentTarget
+    at.setPointerCapture(e.pointerId)
     drag.current = {
       pointer: e.pointerId,
       start: { x: e.clientX, y: e.clientY },
