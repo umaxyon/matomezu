@@ -126,11 +126,11 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
       seen.add(d.id)
     }
   }
-  // ブックの設定の項目と利用者の設定の項目は、同じ id を持たない。role と userOnly は利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ
+  // ブックの設定の項目と利用者の設定の項目は、同じ id を持たない。role・userOnly・assetsOf は利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ
   for (const d of parts.userSettings)
     if (settings.has(d.id)) problems.push(problem("E001", { kind: PARTS.settings.label, id: d.id }))
   for (const d of parts.settings)
-    for (const field of ["role", "userOnly"] as const)
+    for (const field of ["role", "userOnly", "assetsOf"] as const)
       if (d[field] !== undefined) problems.push(problem("E036", { id: d.id, field }))
   const roles = new Map<SettingRole, string>()
   for (const d of parts.userSettings) {

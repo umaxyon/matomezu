@@ -255,6 +255,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ペアリングしたホストに、lastConnectedAt（最後に確かめてつながっていた時刻）を足す（Go の移し替え。migrate_paired_host_last_connected.go）
 	`SELECT 1;`,
+	// ペアリングしたホストの nameAtPairing・userNameAtPairing を name・userName（最後に聞いた名前）にする（Go の移し替え。migrate_paired_host_names.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -284,6 +286,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	46: addPairedHostReceiverPayloads,
 	47: offConnectHostsWithoutUserName,
 	48: addPairedHostLastConnected,
+	49: renamePairedHostNames,
 }
 
 type sqliteStorage struct {

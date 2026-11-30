@@ -80,6 +80,7 @@ type hostEntrance struct {
 	closed      bool           // CloseHostEntrance のあとは開かない
 	peers       *peerState     // ペアリングとペアリングしたホストの様子（pairing.go）
 	user        string         // mDNS で知らせている利用者名
+	avatar      string         // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
 	wslRestarts int            // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
 	wslRunning  time.Time      // WSLプロキシと最後に版を確かめ合った時刻
 	wslNoProxy  bool           // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
@@ -93,7 +94,7 @@ type hostEntrance struct {
 	proto       atomic.Int64   // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
 }
 
-// SetHostEntrance は、ホストどうしの入口の用意を渡し、設定に合わせて開け閉めし始める（立ったときに 1 度呼ぶ）
+// SetHostEntrance は、ホストどうしの入口の用意を渡し、設定に合わせて開け閉めし始める（立ったときに 1 度、SetBuild のあとに呼ぶ。相手に答えるビルトインプラグインの版は常駐の版）
 func (h *Hub) SetHostEntrance(c HostConfig) {
 	e := &hostEntrance{config: c, kick: make(chan struct{}, 1), done: make(chan struct{}), peers: newPeerState()}
 	e.proto.Store(int64(peer.Protocol))
@@ -220,7 +221,11 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 	}
 	e.status.Name = name
 	renamed := was.Name != name || e.user != s.UserName
-	e.user = s.UserName
+	// 開いている入口で名前かアバターが変わったら、つながっているペアリングしたホストに知らせる（相手が hello を頼み直す。peer_avatar.go）
+	if e.srv != nil && (renamed || e.avatar != s.Avatar) {
+		h.tellHelloChanged(e)
+	}
+	e.user, e.avatar = s.UserName, s.Avatar
 	switch {
 	case s.Connect && allowed && e.srv == nil:
 		e.open(h)

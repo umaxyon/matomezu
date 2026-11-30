@@ -60,8 +60,8 @@ test("受け入れると、頼みが消えて、頼みの名前のままペア�
     {
       id: done.result?.pairedHost as string,
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
       pairedAt: "2026-11-23T00:00:00.000Z",
       lastConnectedAt: "2026-11-23T00:00:00.000Z",
@@ -75,12 +75,8 @@ test("受け入れると、頼みが消えて、頼みの名前のままペア�
 
 test("ペアリング済みのホストからの頼みは受け入れられず、断ると頼みだけが消える", () => {
   const h = host()
-  expect(h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" }).ok).toBe(
-    true,
-  )
-  expect(h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" }).ok).toBe(
-    false,
-  )
+  expect(h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" }).ok).toBe(true)
+  expect(h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" }).ok).toBe(false)
   const put = h.act(USER, "pairing-request-add", request)
   const on = { record: put.result?.request as string }
   expect(h.act(USER, "pairing-accept", {}, on).detail).toContain("paired already")
@@ -91,10 +87,10 @@ test("ペアリング済みのホストからの頼みは受け入れられず�
 
 test("ペアリングを解くと消える。AI はどのアクションも行えない", () => {
   const h = host()
-  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const put = h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" })
   for (const [action, args] of [
     ["pairing-request-add", request],
-    ["paired-host-add", { hostId: "c".repeat(64), nameAtPairing: "w", userNameAtPairing: "", addr: "" }],
+    ["paired-host-add", { hostId: "c".repeat(64), name: "w", userName: "", addr: "" }],
   ] as const)
     expect(h.act(AI, action, args).ok).toBe(false)
   expect(h.act(AI, "paired-host-remove", {}, { record: put.result?.pairedHost as string }).ok).toBe(false)
@@ -104,7 +100,7 @@ test("ペアリングを解くと消える。AI はどのアクションも行�
 
 test("requests は既定で ask-user で、利用者だけが替えられる", () => {
   const h = host()
-  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const put = h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" })
   const on = { record: put.result?.pairedHost as string }
   expect(h.all(PAIRED_HOST.id)[0]?.requests).toBe("ask-user")
   expect(h.act(AI, "paired-host-requests-set", { requests: "as-user" }, on).ok).toBe(false)
@@ -115,7 +111,7 @@ test("requests は既定で ask-user で、利用者だけが替えられる", (
 
 test("receiverPayloads は既定で not-accepted で、利用者だけが替えられる", () => {
   const h = host()
-  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const put = h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" })
   const on = { record: put.result?.pairedHost as string }
   expect(h.all(PAIRED_HOST.id)[0]?.receiverPayloads).toBe("not-accepted")
   expect(h.act(AI, "paired-host-receiver-payloads-set", { receiverPayloads: "accepted" }, on).ok).toBe(false)
@@ -126,7 +122,7 @@ test("receiverPayloads は既定で not-accepted で、利用者だけが替え�
 
 test("listed は既定で listed で、利用者だけが替えられる", () => {
   const h = host()
-  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const put = h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" })
   const on = { record: put.result?.pairedHost as string }
   expect(h.all(PAIRED_HOST.id)[0]?.listed).toBe("listed")
   expect(h.act(AI, "paired-host-listed-set", { listed: "hidden" }, on).ok).toBe(false)
@@ -137,7 +133,7 @@ test("listed は既定で listed で、利用者だけが替えられる", () =>
 
 test("rallyLimit は既定で 15 で、利用者だけが 1 から 50 までに替えられる", () => {
   const h = host()
-  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const put = h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" })
   const on = { record: put.result?.pairedHost as string }
   expect(h.all(PAIRED_HOST.id)[0]?.rallyLimit).toBe(15)
   expect(h.act(AI, "paired-host-rally-limit-set", { rallyLimit: 3 }, on).ok).toBe(false)
@@ -150,7 +146,7 @@ test("rallyLimit は既定で 15 で、利用者だけが 1 から 50 までに�
 
 test("つながったと記すと、最後につながった時刻だけが今になる。AI は行えない", () => {
   const h = host()
-  const put = h.act(USER, "paired-host-add", { hostId: B, nameAtPairing: "w", userNameAtPairing: "", addr: "" })
+  const put = h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" })
   const id = put.result?.pairedHost as string
   h.later("2026-11-29T09:00:00.000Z")
   expect(h.act(AI, "paired-host-connected-mark", {}, { record: id }).ok).toBe(false)
@@ -158,6 +154,20 @@ test("つながったと記すと、最後につながった時刻だけが今�
   expect(h.all(PAIRED_HOST.id)).toMatchObject([
     { pairedAt: "2026-11-23T00:00:00.000Z", lastConnectedAt: "2026-11-29T09:00:00.000Z" },
   ])
+})
+
+test("つながったと記すとき、聞いた名前とアバターを書き直す。アバターの空は、アバターを外す", () => {
+  const h = host()
+  const put = h.act(USER, "paired-host-add", { hostId: B, name: "w", userName: "", addr: "" })
+  const on = { record: put.result?.pairedHost as string }
+  const avatar = "c".repeat(64)
+  expect(h.act(USER, "paired-host-connected-mark", { name: "w2", userName: "taro", avatar }, on).ok).toBe(true)
+  expect(h.all(PAIRED_HOST.id)).toMatchObject([{ name: "w2", userName: "taro", avatar }])
+  expect(h.act(USER, "paired-host-connected-mark", {}, on).ok).toBe(true)
+  expect(h.all(PAIRED_HOST.id)).toMatchObject([{ name: "w2", userName: "taro", avatar }])
+  expect(h.act(USER, "paired-host-connected-mark", { avatar: "not an asset" }, on).ok).toBe(false)
+  expect(h.act(USER, "paired-host-connected-mark", { avatar: "" }, on).ok).toBe(true)
+  expect(h.all(PAIRED_HOST.id)[0]).not.toHaveProperty("avatar")
 })
 
 test("常駐が行う役は、5 つとも network のアクションが名乗る", () => {

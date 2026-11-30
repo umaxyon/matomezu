@@ -1,4 +1,4 @@
-// コントロールセンターの「あなた」: 設定の「ユーザー名」があればその名前、空なら「あなた」
+// コントロールセンターの「あなた」: 設定の「ユーザー名」があればその名前、空なら「あなた」（名前は全体設定の頭の行の［変える］のダイアログで変える）
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
@@ -11,10 +11,12 @@ afterEach(cleanup)
 
 function setUserName(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
-  const name = within(screen.getByRole("tabpanel", { name: "全体" })).getByLabelText("ユーザー名") as HTMLInputElement
+  fireEvent.click(within(screen.getByRole("tabpanel", { name: "全体" })).getByRole("button", { name: "変える" }))
+  const dialog = screen.getByRole("dialog", { name: "ユーザー名とアバター" })
+  const name = within(dialog).getByLabelText("ユーザー名") as HTMLInputElement
   expect(name.placeholder).toBe("あなた")
   fireEvent.change(name, { target: { value: text } })
-  fireEvent.blur(name)
+  fireEvent.click(within(dialog).getByRole("button", { name: "確定" }))
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
 }
 

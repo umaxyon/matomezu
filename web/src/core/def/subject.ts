@@ -28,8 +28,8 @@ export const SUBJECT_ROLE_FIELDS = {
   "paired-hosts": [
     "id",
     "hostId",
-    "nameAtPairing",
-    "userNameAtPairing",
+    "name",
+    "userName",
     "addr",
     "pairedAt",
     "lastConnectedAt",
@@ -37,6 +37,7 @@ export const SUBJECT_ROLE_FIELDS = {
     "listed",
     "rallyLimit",
     "receiverPayloads",
+    "avatar",
   ],
   "pairing-requests": ["id", "hostId", "name", "userName", "addr", "code", "requestedAt"],
 } as const
@@ -124,6 +125,9 @@ export interface SubjectDef<
   // この種類を宛先か writes に書いてよい、ほかのプラグインの id の並び（持ち主が許す。書かなければ、ほかのどのプラグインにも許さない。同じプラグインのアクションは書かなくてよい）
   writableBy?: readonly string[]
   numbered?: true // レコードに番号を振る種類。アクションは ctx.number(区切り)（writes に書いたアクションは ctx.numberOf(種類, 区切り)）で次の番号を受け取る（常駐が決める。区切りごとに連番で、使い回さない）
+  // レコード 1 件が指すアセットの id（レコードがアセットを指す種類だけが書く。ビルトインプラグインの種類だけが持つ。core/assets.ts）。
+  // 常駐が、指されないアセットを消すのに数える。レコードの形は読む前に確かめない（形の合わないレコードは投げてよい）
+  assetsOf?(record: unknown): readonly string[]
 }
 
 // AI に見せる種類か（aiBrief を書いた種類。read_records の一覧・アクションの一覧・断りの直し方に出す）

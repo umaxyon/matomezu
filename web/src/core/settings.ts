@@ -90,6 +90,17 @@ export function userNameOf(catalog: CoreCatalog, settings: Settings): string {
   return typeof name === "string" ? name.trim() : ""
 }
 
+// アバター: role が avatar の項目の値が指すアセットの id（項目の assetsOf が答える。無ければ空）。ほかのホストに見せる
+export function avatarOf(catalog: CoreCatalog, settings: Settings): string {
+  const def = catalog.roles.get("avatar")
+  if (!def?.assetsOf) return ""
+  try {
+    return def.assetsOf(userSetting(catalog, settings, def.id))[0] ?? ""
+  } catch {
+    return ""
+  }
+}
+
 // AI 用ホストリストに載せる、このホストのワークルーム: 全部（all）か、様子が最近変わった物だけ（recent）。role が listed-workrooms の項目の値（無いか形に合わなければ all）
 export const LISTED_WORKROOMS = ["all", "recent"] as const
 export function listedWorkroomsOf(catalog: CoreCatalog, settings: Settings): (typeof LISTED_WORKROOMS)[number] {

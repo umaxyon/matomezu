@@ -3,6 +3,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { bookScreenUrl, expect, test } from "./fixtures"
+import { dropFiles } from "./helpers/files"
 import { panel } from "./helpers/note"
 import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
@@ -163,28 +164,6 @@ test.describe("画像のページのスクラップ", () => {
   })
 })
 
-// 要素 target の、画面の点 at に、ファイル files を外から落とす（OS のファイルのドラッグの代わりに、ファイルを持つ DataTransfer で dragover と drop を起こす）
-async function dropFiles(
-  page: Page,
-  target: Locator,
-  at: { x: number; y: number },
-  files: readonly { name: string; type: string; bytes: Buffer }[],
-  drops = true,
-) {
-  const data = await page.evaluateHandle(
-    fs => {
-      const dt = new DataTransfer()
-      for (const f of fs)
-        dt.items.add(new File([Uint8Array.from(atob(f.b64), c => c.charCodeAt(0))], f.name, { type: f.type }))
-      return dt
-    },
-    files.map(f => ({ name: f.name, type: f.type, b64: f.bytes.toString("base64") })),
-  )
-  const init = { dataTransfer: data, clientX: at.x, clientY: at.y, bubbles: true }
-  await target.dispatchEvent("dragover", init)
-  if (drops) await target.dispatchEvent("drop", init)
-}
-
 // Ctrl+V で、files を OS のクリップボードから貼ったことにする（ブラウザの paste のイベントを、files を運ぶ物に替える。テストからは OS のクリップボードにファイルを置けない）
 async function pasteFiles(page: Page, files: readonly { name: string; type: string; bytes: Buffer }[]) {
   await page.evaluate(
@@ -202,7 +181,7 @@ async function pasteFiles(page: Page, files: readonly { name: string; type: stri
     },
     files.map(f => ({ name: f.name, type: f.type, b64: f.bytes.toString("base64") })),
   )
-  await page.keyboard.press("Control+v")
+  await page.keyboard.press("ControlOrMeta+v")
 }
 
 test.describe("画像のファイルを落として置く", () => {
@@ -241,7 +220,7 @@ test.describe("画像のファイルを落として置く", () => {
     // 取り消すと、置いたスクラップだけが消える（取り込んだ画像のページは「画像」に残る）
     const empty = await onPaper(page, 600, 450)
     await page.mouse.click(empty.x, empty.y)
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await expect(placed).toHaveCount(0)
 
     // 同じ画像・別の画像・画像でない物をいっしょに落とす: 画像は右へずらして置き、画像でない物は訳を知らせて飛ばす

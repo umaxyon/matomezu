@@ -1,6 +1,7 @@
 // ホストどうしの入口の見た目の部品: 入口の様子・ほかのホストの様子のフックと、ほかのホストについてホストに頼むフック
 import { useMemo } from "react"
 import type {
+  EnabledPlugin,
   FoundHost as GivenFound,
   HostPairing as GivenPairing,
   HostPeers as GivenPeers,
@@ -8,8 +9,9 @@ import type {
   HostStatus,
 } from "../../../store/state"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
+import { NO_AVATAR } from "../settings/user-settings"
 
-export type { HostRequest } from "../../../store/state"
+export type { EnabledPlugin, HostRequest } from "../../../store/state"
 
 // ホストどうしの入口の様子がまだ届いていないときの値（useHostStatus）
 export const NO_HOST_STATUS = "none"
@@ -94,8 +96,9 @@ export interface PeerLive {
   reverseOnly: boolean // 相手が張ったリバース接続でだけつながっている（こちらから相手の待ち受けアドレスへは届かない）
   name: string | typeof NOT_TOLD // 今のホスト名
   userName: string | typeof NOT_TOLD
+  avatar: string | typeof NO_AVATAR // 相手のアバターのアセットの id（AvatarView の asset に渡す）
   acceptsPluginMessages: boolean | typeof PEER_UNKNOWN // 相手が、このホストからのプラグインメッセージを許可しているか
-  enabledPlugins: readonly string[] | typeof PEER_UNKNOWN // 相手の有効のプラグインの id（ビルトインプラグインも）
+  enabledPlugins: readonly EnabledPlugin[] | typeof PEER_UNKNOWN // 相手の有効のプラグインの id と版（ビルトインプラグインも。その版は相手の matomezu の版）
 }
 
 // プラグインに渡す、このホストから頼んでいるペアリングの様子
@@ -153,6 +156,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     reverseOnly: l.reverseOnly === true,
     name: told(l.name),
     userName: told(l.userName),
+    avatar: l.avatar || NO_AVATAR,
     ...pluginsOf(l),
   })),
   found: p.found.map((f: GivenFound) => ({
@@ -186,15 +190,33 @@ export const useHostPeers = (): HostPeers | typeof NO_HOST_PEERS => {
 export interface PairedHostChoice {
   readonly hostId: string
   readonly alias: string
+  readonly avatar: string | typeof NO_AVATAR // 相手のアバターのアセットの id（AvatarView の asset に渡す）
   readonly acceptsPluginMessages: PeerLive["acceptsPluginMessages"] // 相手が、このホストからのプラグインメッセージを許可しているか
-  readonly enabledPlugins: PeerLive["enabledPlugins"] // 相手の有効のプラグインの id（自分のプラグインが相手にあるかを見る）
+  readonly enabledPlugins: PeerLive["enabledPlugins"] // 相手の有効のプラグインの id と版（自分のプラグインが相手にあるか、版が同じかを見る。useEnabledPlugins と見比べる）
 }
 
 // ペアリングしたホストの一覧（ペイロードの送り先を選ぶため。常駐がまだ知らせていなければ空）
 export const usePairedHosts = (): readonly PairedHostChoice[] => {
   const peers = useMatomezuState(s => s.hostPeers)
-  return useMemo(() => (peers?.paired ?? []).map(p => ({ hostId: p.hostId, alias: p.label, ...pluginsOf(p) })), [peers])
+  return useMemo(
+    () =>
+      (peers?.paired ?? []).map(p => ({
+        hostId: p.hostId,
+        alias: p.label,
+        avatar: p.avatar || NO_AVATAR,
+        ...pluginsOf(p),
+      })),
+    [peers],
+  )
 }
+
+// 常駐がまだ知らせていないときの、このホストの有効のプラグイン（無し）
+const NO_ENABLED: readonly EnabledPlugin[] = []
+
+// このホストの有効のプラグインの id と版（ビルトインプラグインも。その版は matomezu の版）。ペアリングしたホストに伝える物と同じで、usePairedHosts の enabledPlugins と見比べる。
+// 版が違うときにどうするかは、読んだプラグインが決める。常駐がまだ知らせていなければ空
+export const useEnabledPlugins = (): readonly EnabledPlugin[] =>
+  useMatomezuState(s => s.hostPlugins?.enabled ?? NO_ENABLED)
 
 // ほかのホストについてホストに頼む（様子は useHostPeers に入る）
 export const useAskHosts = (): ((request: HostRequest) => Promise<void>) => useInstance().askHosts
