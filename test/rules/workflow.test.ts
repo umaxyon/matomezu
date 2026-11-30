@@ -204,6 +204,25 @@ describe("テストの用意の手段", () => {
     expect(loose).toEqual([])
   })
 
+  // 取り込みのキューは、行がそのまま crossesHosts(t) のテストを印と見る（scripts/merge-queue.ts の netTouchOf・netTestsOf）。形がずれると黙って印でなくなる
+  test("ホストをまたぐテストの印 crossesHosts(t) は、Test 関数の 2 つ目の文に、その形のまま 1 つだけ置く", () => {
+    const tests = goAll.filter(f => f.rel.endsWith("_test.go"))
+    const bad = tests.flatMap(f =>
+      [...f.text.matchAll(/^func (Test\w+)\(t \*testing\.T\) \{\n([\s\S]*?)^\}$/gm)].flatMap(([, name, body]) => {
+        const lines = (body ?? "").split("\n")
+        const marks = lines.filter(l => l.includes("crossesHosts"))
+        if (marks.length === 0) return []
+        const statements = lines.map(l => l.trim()).filter(l => l !== "" && !l.startsWith("//"))
+        return marks.length === 1 && marks[0] === "\tcrossesHosts(t)" && statements[1] === "crossesHosts(t)"
+          ? []
+          : [`${f.rel}: ${name}`]
+      }),
+    )
+    // 落ちたら: crossesHosts(t) を、最初の文（t.Parallel() か serial）のすぐ次の行に、その形のまま置く
+    expect(bad).toEqual([])
+    expect(tests.some(f => /^\tcrossesHosts\(t\)$/m.test(f.text))).toBe(true)
+  })
+
   test("テストを並べるパッケージでは t.Cleanup を使わず、cleanup(t, f) を使う（testing が並べるテストの Cleanup の関数を全部済むまで放さず、常駐が残る）", () => {
     const used = parallelTests.flatMap(f =>
       f.text
