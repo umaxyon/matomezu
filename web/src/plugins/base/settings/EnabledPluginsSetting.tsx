@@ -32,6 +32,9 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const added = addedPluginsOf(useInstance().plugins)
   const enabled = settingOr(value, NO_PLUGINS)
   const versions = useMatomezuState(s => s.hostPlugins?.versions)
+  // プラグイン id の行に出す id と版（版を常駐がまだ知らせていなければ id だけ）
+  const versionOf = (id: string, version: string | undefined) =>
+    version === undefined ? id : t("{id} v{version}", { id, version })
   const movedIfOff = useMovedIfOff()
   const read = useReadState()
   const naming = useReadNaming()
@@ -67,10 +70,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           <input type="checkbox" checked={enabled.includes(p.id)} onChange={e => void change(p.id, e.target.checked)} />
           <span>
             {p.title ? <strong>{t(p.title)} </strong> : null}
-            <small>
-              {p.id}
-              {versions?.[p.id] ? ` v${versions[p.id]}` : null}
-            </small>
+            <small>{versionOf(p.id, versions?.[p.id])}</small>
             {p.description ? (
               <>
                 <br />

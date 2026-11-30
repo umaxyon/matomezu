@@ -68,10 +68,10 @@ export const ASSET_PUT = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-image"]) }),
 ]) satisfies z.ZodType<AssetPut>
 
-// 新しい版の確かめの結果（常駐の update.go の UpdateStatus）
 // 有効のプラグイン 1 つ（id と版）。GET api/data の enabledPlugins と、ペアリングしたホストの enabledPlugins
 const EnabledPluginSchema = z.object({ id: z.string(), version: z.string() })
 
+// 新しい版の確かめの結果（常駐の update.go の UpdateStatus）
 export const UpdateStatusSchema = z.object({
   state: z.enum(["unchecked", "current", "newer", "dev"]),
   version: z.string(),
