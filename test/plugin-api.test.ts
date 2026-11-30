@@ -108,6 +108,7 @@ test("matomezu が出す名前", () => {
     "NO_DIALOG",
     "NO_DIALOG_PREVIEW",
     "NO_DRAFT",
+    "NO_EDITING_DRAFT",
     "NO_EXTENT",
     "NO_FRAME",
     "NO_GROW",

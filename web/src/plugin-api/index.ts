@@ -140,10 +140,13 @@ export {
 export { NO_RECORD } from "../core/records"
 export type { Book, StageLineup } from "../core/schema/book"
 export { LISTED_WORKROOMS, type WakeReach } from "../core/settings"
+export type { ShownDraft } from "../core/shown-draft"
 export {
   areaOf,
   binderOf,
+  type Editing,
   NO_AREA,
+  NO_EDITING_DRAFT,
   NO_ORIGIN,
   NO_PAGE_TYPE,
   NO_PAPER,

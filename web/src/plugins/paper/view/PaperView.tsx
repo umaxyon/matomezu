@@ -92,6 +92,7 @@ import {
   sweptSelection,
   trackDrag,
 } from "../placing"
+import { inPlaceOf } from "../placing/actions"
 import { settledDraft } from "../placing/draft"
 import { shiftedBy, shownShape, slidShapes } from "../placing/shown"
 import { Item } from "./PaperItem"
@@ -513,7 +514,8 @@ function PageItems({
       onDoubleClick={() => {
         if (pans || stage.placing !== NO_PLACING) return
         select([item.id])
-        edit.run({ item: item.id })
+        // その場で書く形は、ダブルクリックでダイアログを開かない
+        if (!inPlaceOf(catalog, item.item)) edit.run({ item: item.id })
       }}
       onContextMenu={e => {
         if (stage.placing !== NO_PLACING) return
