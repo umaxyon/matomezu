@@ -228,6 +228,7 @@ export {
   type RecordOpened,
   type RecordOpener,
   type RecordRef,
+  useBookWork,
   WorkRecordLink,
 } from "./record-open/ui"
 export { type FileDrop, ScrapForm, ScrapView, type ScrapViewProps, useFileDrop, useFilePasteAt } from "./scrap/ui"

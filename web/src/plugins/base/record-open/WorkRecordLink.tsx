@@ -7,14 +7,20 @@ import { useMessages, useT } from "../../../ui/i18n"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { bookWorkOf } from "../participant/activity"
+import { type BookWork, bookWorkOf } from "../participant/activity"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { NO_RECORD_PARENT, openerOrigin, type RecordOpener, type RecordRef, useRecordOpener } from "./hooks"
 import styles from "./WorkRecordLink.module.css"
 
-export function WorkRecordLink({ book }: { book: string }) {
+// ブック book が作業のレコードのワーカーブックなら、その作業のレコードの種類・id・短く呼ぶ名前（例: M-0106）。
+// ワーカーブックでない・名前が引けなければ、subject が空
+export function useBookWork(book: string): BookWork {
   const catalog = useCatalog().core
-  const found = useMatomezuState(useShallow(s => bookWorkOf(catalog, s.folders, s.records, book)))
+  return useMatomezuState(useShallow(s => bookWorkOf(catalog, s.folders, s.records, book)))
+}
+
+export function WorkRecordLink({ book }: { book: string }) {
+  const found = useBookWork(book)
   const opener = useRecordOpener(found.subject)
   if (found.subject === "" || !opener) return null
   // 種類の開き方のフックが投げたら、リンクを出さない
