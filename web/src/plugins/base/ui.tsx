@@ -312,6 +312,7 @@ export {
   useUserNameGuard,
 } from "./settings/ui"
 export {
+  BlocksView,
   BodyField,
   CaptionField,
   DividerField,
