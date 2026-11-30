@@ -236,6 +236,7 @@ test("plugin-modules は入口と React だけを読み、ホストのエンジ�
   const own = sources.filter(f => crateOf(f.rel) === "plugin-modules")
   const bad = own.flatMap(f =>
     importsOf(f)
+      .filter(t => !t.startsWith("plugin-modules/"))
       .filter(t => !MODULES_ALLOWED.includes(t === "plugin-entry/index" ? "plugin-entry" : t))
       .map(t => `${f.rel} → ${t}`),
   )
@@ -248,6 +249,20 @@ test("plugin-modules は入口と React だけを読み、ホストのエンジ�
     )
   expect(own.length).toBeGreaterThan(0)
   expect([...bad, ...readers]).toEqual([])
+})
+
+// 画面の表（React を読む）の名前の一覧は、ホストのエンジンを作るときにマクロで埋め込む。普通に読むと、エンジンに React が入る
+test("ホストのエンジンは plugin-modules/exports をマクロとしてだけ読む", () => {
+  const bad = sources
+    .filter(f => importsOf(f).includes("plugin-modules/exports"))
+    .filter(
+      f =>
+        !/import\s*\{[^}]*\}\s*from\s*["'][./]*plugin-modules\/exports["']\s*with\s*\{\s*type:\s*["']macro["']\s*\}/.test(
+          f.text,
+        ),
+    )
+    .map(f => f.rel)
+  expect(bad).toEqual([])
 })
 
 // 土台に、プラグインしか使わない処理を置かない（プラグインだけが使う物は base が持つ）。プラグイン API が出し直すだけの物も、土台の中で使っていなければ当たる。
