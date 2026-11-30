@@ -10,9 +10,9 @@ async function threeBoxes(page: Page) {
 
 // Ctrl を押したまま (x, y) を押す
 async function ctrlClick(page: Page, at: { x: number; y: number }) {
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.click(at.x, at.y)
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
 }
 
 const center = async (page: Page, i: number) => {
@@ -65,12 +65,12 @@ test("選択の道具で何も無い所からドラッグすると四角が出�
   const c = (await items(page).nth(2).boundingBox())!
   await page.mouse.click(c.x + 10, c.y + 10)
   const around = await onPaper(page, 60, 220)
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.move(around.x, around.y)
   await page.mouse.down()
   await page.mouse.move(a.x + 10, a.y + 130, { steps: 5 })
   await page.mouse.up()
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   await expect(page.locator('[data-item][data-selected="true"]')).toHaveCount(2)
   await expect(items(page).nth(0)).toHaveAttribute("data-selected", "true")
   await expect(items(page).nth(2)).toHaveAttribute("data-selected", "true")
