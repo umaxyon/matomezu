@@ -17,6 +17,7 @@ import {
   userSetting,
 } from "../../web/src/core/settings"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { PAIRED_HOST } from "../../web/src/plugins/network"
 import { assemble, type Plugin } from "../../web/src/store/plugin"
 import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
 
@@ -112,9 +113,12 @@ test("アバターは利用者だけが変え、AI の読む設定にも出さ�
   expect(aiSettings(CORE_CATALOG, avatar)).not.toHaveProperty("@matomezu/base:avatar")
 })
 
-test("追加プラグインの項目はアセットを指せない（assetsOf はビルトインプラグインの利用者の設定の項目だけ）", () => {
+test("追加プラグインの項目と種類はアセットを指せない（assetsOf はビルトインプラグインの利用者の設定の項目と種類だけ）", () => {
   const bad: Plugin = { id: "@ex/a", userSettings: [{ ...OPEN, id: "@ex/a:picture", assetsOf: () => [] }] }
   expect(() => assemble([...BUILTIN, bad])).toThrow("E325")
+  const { role: _, ...thing } = PAIRED_HOST
+  const badSubject: Plugin = { id: "@ex/a", subjects: [{ ...thing, id: "@ex/a:thing" }] }
+  expect(() => assemble([...BUILTIN, badSubject])).toThrow("E325")
 })
 
 test("選択肢の名前（optionTitles）の文言の鍵が文言に無ければ、台帳アセンブルで誤り", () => {

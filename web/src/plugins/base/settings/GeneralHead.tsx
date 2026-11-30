@@ -12,12 +12,13 @@ import { AvatarView } from "./AvatarView"
 import { SETTINGS_SET } from "./actions"
 import { SETTINGS_SET_COMMAND } from "./commands"
 import styles from "./GeneralHead.module.css"
-import { useUserName } from "./hooks"
+import { useAvatar, useUserName } from "./hooks"
 import { AVATAR, USER_NAME } from "./user-settings"
 
 export function GeneralHead() {
   const t = useMessages(kit)
   const name = useUserName()
+  const avatar = useAvatar()
   const set = useCommand(SETTINGS_SET_COMMAND.id)
   const allowed = useAllowed(SETTINGS_SET.id, { settings: [USER_NAME.id, AVATAR.id] })
   const enabled = set.enabled && allowed.ok
@@ -27,7 +28,7 @@ export function GeneralHead() {
     <>
       <div className={styles.head} data-disabled={!enabled || undefined}>
         <button type="button" className={styles.face} aria-label={t("Avatar")} disabled={!enabled} onClick={show}>
-          <AvatarView size={40} />
+          <AvatarView asset={avatar} size={40} />
         </button>
         <button type="button" className={styles.name} disabled={!enabled} onClick={show}>
           {name === NO_NAME ? t("You") : name}
