@@ -322,7 +322,7 @@ func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 	}
 }
 
-// labelsLocked は、ペアリングしたホストのホストエイリアス（ホスト id → ホストエイリアス）: 今の利用者名とホスト名（つながったときに聞いた組。無ければペアリングしたときの組）に、
+// labelsLocked は、ペアリングしたホストのホストエイリアス（ホスト id → ホストエイリアス）: 今の利用者名とホスト名（つながったときに聞いた組。無ければレコードが持つ最後に聞いた組）に、
 // ホスト id の頭をいつも添える（4 字から、組んだ名前の同じホストの間でどれも違うまで伸ばす。例 alice@desk 7F3A）。届く行・send_message の host・画面の詳しい所に、同じホストエイリアスを使う（ps.mu を持って呼ぶ）
 func (ps *peerState) labelsLocked() map[string]string {
 	return withKeyHeads(ps.namesLocked(aliasName), true)
@@ -339,11 +339,11 @@ func (ps *peerState) userLabelsLocked() map[string]string {
 	}), false)
 }
 
-// namesLocked は、ペアリングしたホストごとに、今のホスト名と利用者名の組（つながって聞いた組。無ければペアリングしたときの組）から compose で組んだ名前（ps.mu を持って呼ぶ）
+// namesLocked は、ペアリングしたホストごとに、今のホスト名と利用者名の組（つながって聞いた組。無ければレコードが持つ最後に聞いた組）から compose で組んだ名前（ps.mu を持って呼ぶ）
 func (ps *peerState) namesLocked(compose func(name, userName string) string) map[string]string {
 	names := map[string]string{}
 	for id, r := range ps.known {
-		name, userName := r.NameAtPairing, r.UserNameAtPairing
+		name, userName := r.Name, r.UserName
 		if l := ps.live[id]; l != nil && l.Name != "" {
 			name, userName = l.Name, l.UserName
 		}

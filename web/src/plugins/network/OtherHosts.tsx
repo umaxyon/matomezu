@@ -1,12 +1,14 @@
 // コントロールセンターの「ほかのホスト」の節（スロット below-participants に置く。「ホストとつなぐ」が入のときだけ）: 見出しの右に［↻］（つながりを確かめ直し、ワークルームの写しを取り直す）と、
 // つながっていないホストがあるときだけ片付けのアイコン（つながらないホストを片付けるダイアログ）と、［＋］（ホストをつなぐのダイアログ）、
-// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、利用者名（重なればホスト id の頭を添える）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目）。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
+// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、相手のアバター（無ければ人の絵）、利用者名（重なればホスト id の頭を添える）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目）。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
 // ▸ を押すと行を開き、相手のワークルームの行（名前と作業中・空き、AI が生きていなければ薄くして応答なし。常駐が持つ相手の一覧の写しから。見るだけ）を出す。つながっていなければ「つながっていません」だけ。
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
 import { useEffect, useState } from "react"
 import { NO_STATE } from "../../plugin-api"
 import { useActions, useMessages, useRecords, useSetPluginStateById, useSettings } from "../../plugin-api/ui"
+import { NO_AVATAR } from "../base"
 import {
+  AvatarView,
   Band,
   ChevronIcon,
   type HostPeers,
@@ -26,6 +28,9 @@ import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
 import { PAIRED_HOST } from "./pairing"
 import { CONNECT_HOSTS } from "./settings"
+
+// 行のアバターの大きさ（上の参加者リストの鳥と同じ。px）
+const AVATAR_SIZE = 22
 
 // ペアリングしたホストの様子（まだ届いていなければ空）
 export const pairedOf = (peers: HostPeers | typeof NO_HOST_PEERS): readonly PeerLive[] =>
@@ -113,6 +118,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   role="img"
                   aria-label={row.live?.state === "connected" ? t("Connected") : t("Not connected")}
                 />
+                <AvatarView asset={row.record.avatar ?? NO_AVATAR} size={AVATAR_SIZE} />
                 <span className={styles.name}>{row.userLabel}</span>
                 {row.record.listed === "hidden" ? (
                   <span className={styles.hidden} role="img" aria-label={t("Hidden from the host list for AIs")}>

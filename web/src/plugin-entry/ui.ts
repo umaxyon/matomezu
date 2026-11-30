@@ -163,6 +163,7 @@ export {
   useAskRefresh,
   useAssetUrl,
   useAtCornerBubble,
+  useAvatar,
   useBodyGrips,
   useBookOpenChoice,
   useCloseLeftSidePanel,

@@ -99,7 +99,7 @@ func TestPairingAcceptedPutsBothSides(t *testing.T) {
 	userDoes(t, b, "@matomezu/network:pairing-accept", r.ID)
 	waitFor(t, "A is told", func() bool { return pairingPhase(a) == "accepted" })
 	aPaired, bPaired := a.pairedHostRecords(), b.pairedHostRecords()
-	if len(aPaired) != 1 || aPaired[0].HostID != bs.HostID || aPaired[0].Addr != addrOf(bs) || aPaired[0].NameAtPairing != "win-lan" {
+	if len(aPaired) != 1 || aPaired[0].HostID != bs.HostID || aPaired[0].Addr != addrOf(bs) || aPaired[0].Name != "win-lan" {
 		t.Fatalf("A paired %+v", aPaired)
 	}
 	if len(bPaired) != 1 || bPaired[0].HostID != as.HostID || bPaired[0].Addr != "" {
@@ -265,7 +265,7 @@ func TestThePairedHostWaitsForTheAnswerItAwaits(t *testing.T) {
 		want bool
 	}{
 		{"accepted", func(h *Hub, e *hostEntrance, mine *HostPairing) {
-			if out, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "nameAtPairing": "o", "userNameAtPairing": "", "addr": ""}, ""); err != nil || !out.OK {
+			if out, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "name": "o", "userName": "", "addr": ""}, ""); err != nil || !out.OK {
 				t.Errorf("put = %+v %v", out, err)
 			}
 			h.setPairing(e, mine, func(p *HostPairing) { p.Phase = "accepted" })
@@ -329,7 +329,7 @@ func TestTheAccepterKeepsThePairingWhileTheAskerWrites(t *testing.T) {
 		defer close(checked)
 		b.checkPeer(b.entrance.Load(), b.pairedHostRecords()[0], "")
 	}()
-	if out, err := a.performHostRole(addPairedHost, map[string]any{"hostId": bs.HostID, "nameAtPairing": rec.NameAtPairing, "userNameAtPairing": "", "addr": rec.Addr}, ""); err != nil || !out.OK {
+	if out, err := a.performHostRole(addPairedHost, map[string]any{"hostId": bs.HostID, "name": rec.Name, "userName": "", "addr": rec.Addr}, ""); err != nil || !out.OK {
 		t.Fatalf("put = %+v %v", out, err)
 	}
 	a.setPairing(ea, mine, func(p *HostPairing) { p.Phase = "accepted" })
@@ -396,12 +396,12 @@ func TestConnectedRewritesAStaleLastConnected(t *testing.T) {
 	if out, err := a.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/network:paired-host-connected-mark", Args: json.RawMessage(`{}`), On: &engine.On{Record: rec.ID}, Now: old}}}); err != nil || !out.OK {
 		t.Fatal(err, out)
 	}
-	a.noteConnected(bs.HostID)
+	a.noteConnected(bs.HostID, nil)
 	fresh := a.pairedHostRecords()[0].LastConnectedAt
 	if fresh <= old {
 		t.Fatalf("not rewritten: %s", fresh)
 	}
-	a.noteConnected(bs.HostID)
+	a.noteConnected(bs.HostID, nil)
 	if got := a.pairedHostRecords()[0].LastConnectedAt; got != fresh {
 		t.Fatalf("rewritten again: %s, was %s", got, fresh)
 	}
