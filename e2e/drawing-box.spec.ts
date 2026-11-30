@@ -1,5 +1,5 @@
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { footerMenuTool, pickFooterMenuTool } from "./helpers/footer-menu"
 import { keyLabel } from "./helpers/keys"
 import { addBodyBox, addBox, confirmBox, items, onPaper, zoomOf } from "./helpers/paper"
 import { BODY, coreWidthOf } from "./text-widths"
@@ -8,7 +8,7 @@ test("箱のツールを押すとポインタに点線の箱が付き、紙の�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   await expect(await footerMenuTool(page, "箱")).toHaveAttribute("aria-pressed", "true")
   const at = await onPaper(page, 200, 150)
   await page.mouse.move(at.x, at.y)
@@ -30,7 +30,7 @@ test("箱のツールを押すとポインタに点線の箱が付き、紙の�
 
 test("紙からはみ出す所では点線の箱が薄くなり、押しても置かない。Escape で取り消す", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 5, 5)
   await page.mouse.move(at.x, at.y)
   await expect(page.locator("[data-fits]")).toHaveAttribute("data-fits", "false")
@@ -100,7 +100,7 @@ test("追加のダイアログは見出しの右にキャンセルと追加を�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
   const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
@@ -116,7 +116,7 @@ test("追加のダイアログは見出しの右にキャンセルと追加を�
   await expect(items(page)).toHaveCount(0)
   await expect(await footerMenuTool(page, "箱")).toHaveAttribute("aria-pressed", "false")
 
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   await page.mouse.click(at.x, at.y)
   const rule = dialog.getByRole("switch", { name: "区切り線" })
   await expect(rule).toHaveAttribute("aria-checked", "false")
@@ -212,7 +212,7 @@ test("キーはキーバインドの表で効く: 本文のテキストFormの E
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
   const dialog = page.getByRole("dialog", { name: "ボックスの追加" })

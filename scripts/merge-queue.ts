@@ -11,6 +11,8 @@
 //   1. リポジトリに 1 つのロック（flock）を取る。ff と作り直しが終わるまで持つ
 //   2. ブランチを SHA に直し、main の上に順に重ねる。マージのコミットのはじめの親はブランチ（main にはマージのコミットを作らない）。
 //      衝突したブランチは外して残りで続ける。サブのブランチの ref は動かさない。
+//      --result と --push で頼まれた回（merge-request.ts）は、ロックを取った時に並んでいるほかの頼みも、自分の後ろに並んだ順に重ね、
+//      結果をそれぞれの --result に書く。一緒に流された頼みの回は、ロックを取ると結果が書いてあるので、それを出して終わる
 //      ソースから作る engine.js は、衝突したのがそれだけのときと、両側が変えてきれいにマージできたときに作り直して重ねる
 //   3. lint → typecheck → bun test → go test を流し、どれも通れば e2e。落ちたテストがあれば外す。
 //      落ちたテストは 1 回だけ流し直し、その結果（通れば揺れの疑い）を添えて返す。原因を調べて直すのは、頼んだブランチの側。
@@ -31,6 +33,7 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   realpathSync,
@@ -72,6 +75,71 @@ export function git(dir: string, ...args: string[]): string {
 export const commonDir = (dir: string) => resolve(dir, git(dir, "rev-parse", "--git-common-dir"))
 // キューのログ・HISTORY・merge-request.ts の印の置き場
 export const queueDir = (common: string) => join(common, "merge-queue")
+// merge-request.ts が並んでいる印（requestsDir の下の <pid>.json）。pid は merge-request.ts のプロセス
+export type Request = { branch: string; sha: string; worktree: string; pid: number; at: string }
+
+export const requestsDir = (common: string) => join(queueDir(common), "requests")
+
+// pid が使い回されたほかのプロセスを、並んでいると見ない
+const requesting = (pid: number) => {
+  try {
+    return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("merge-request.ts")
+  } catch {
+    return false
+  }
+}
+
+// 並んでいる印のファイル（<pid>.json）。同じ置き場の結果とログは印でない
+const MARK = /^\d+\.json$/
+
+// 並んでいる頼み。プロセスの無い印は消す
+export function queuedRequests(common: string, isAlive = requesting): Request[] {
+  const dir = requestsDir(common)
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter(f => MARK.test(f))
+    .flatMap(f => {
+      const path = join(dir, f)
+      try {
+        const r = JSON.parse(readFileSync(path, "utf8")) as Request
+        if (isAlive(r.pid)) return [r]
+      } catch {}
+      for (const leftover of [path, path.replace(/\.json$/, ".result"), path.replace(/\.json$/, ".log")])
+        rmSync(leftover, { force: true })
+      return []
+    })
+}
+
+// 頼みの結果のファイル（merge-request.ts が --result で渡す）
+export const resultOf = (common: string, pid: number) => join(requestsDir(common), `${pid}.result`)
+
+export type Gathered = { candidate: Candidate; result: string }
+
+// ロックを取った時に並んでいるほかの頼み（own はこの回の結果のファイル）。一緒に重ねて流し、結果はそれぞれのファイルに書く。
+// 自分の後ろに、並んだ順に重ねる。結果が書いてある頼みは、前の回が一緒に流した物。この回の候補と同じブランチの頼みは重ねない
+export function gather(common: string, own: string, mine: Candidate[], queued = queuedRequests(common)): Gathered[] {
+  const names = new Set(mine.map(c => c.name))
+  const out: Gathered[] = []
+  for (const r of [...queued].sort((x, y) => x.at.localeCompare(y.at))) {
+    const result = resultOf(common, r.pid)
+    if (resolve(result) === resolve(own) || existsSync(result) || names.has(r.branch)) continue
+    names.add(r.branch)
+    out.push({ candidate: { name: r.branch, sha: r.sha }, result })
+  }
+  return out
+}
+
+// 1 つの頼みに返す結果。行き先と作り直して解いた物はその頼みのブランチの物だけ（push・作り直し・揺れは回の物）。
+// 行き先の付かなかったブランチ（回が途中で止まった）は main-side にする
+export function reportFor(r: Report, mine: Candidate[]): Report {
+  const same = (a: Candidate) => (b: Candidate) => a.name === b.name && a.sha === b.sha
+  const outcomes = mine.flatMap((c): Outcome[] => {
+    const got = r.outcomes.filter(same(c))
+    return got.length > 0 ? got : [{ ...c, kind: "main-side", why: "回が途中で止まり、行き先が付かなかった" }]
+  })
+  return { ...r, outcomes, regenerated: r.regenerated.filter(g => mine.some(same(g))) }
+}
+
 // キューを 1 本ずつにするロック。restart-subs.ts も取る
 export const queueLock = (common: string) => join(common, "merge-queue.lock")
 
@@ -905,8 +973,19 @@ async function main(argv: string[]): Promise<number> {
     console.error(`${options.main} は main を checkout していない（--main で main の worktree を渡す）`)
     return 2
   }
-  const o: Options = { ...options, logs: queueDir(commonDir(options.main)) }
-  const candidates = branches.map(b => candidateOf(o.main, b))
+  const common = commonDir(options.main)
+  const o: Options = { ...options, logs: queueDir(common) }
+  if (o.result && existsSync(o.result)) {
+    const report = JSON.parse(readFileSync(o.result, "utf8")) as Report
+    console.log("前の回が一緒に流した")
+    for (const line of summary(report)) console.log(line)
+    return succeeded(report) ? 0 : 1
+  }
+  const mine = branches.map(b => candidateOf(o.main, b))
+  const others = o.result && o.push ? gather(common, o.result, mine) : []
+  if (others.length > 0)
+    console.log(`一緒に流す: ${others.map(g => `${g.candidate.name} ${short(g.candidate.sha)}`).join("、")}`)
+  const candidates = [...mine, ...others.map(g => g.candidate)]
   ensureQueue(o.main, o.queue)
   const start = git(o.main, "rev-parse", "refs/heads/main")
 
@@ -922,9 +1001,11 @@ async function main(argv: string[]): Promise<number> {
   const at = new Date()
   mkdirSync(o.logs, { recursive: true })
   for (const out of outcomes) appendFileSync(join(o.logs, HISTORY), `${historyLine(out, at)}\n`)
-  if (o.result) writeFileSync(o.result, JSON.stringify(report))
-  for (const line of summary(report)) console.log(line)
-  return succeeded(report) ? 0 : 1
+  for (const g of others) writeFileSync(g.result, JSON.stringify(reportFor(report, [g.candidate])))
+  const own = others.length > 0 ? reportFor(report, mine) : report
+  if (o.result) writeFileSync(o.result, JSON.stringify(own))
+  for (const line of summary(own)) console.log(line)
+  return succeeded(own) ? 0 : 1
 }
 
 // ロックの中で動かし直す（スクリプトが落ちても flock が外す）

@@ -33,3 +33,10 @@ export const TICKET_SCREEN_STATE = kit.definePluginStateOf<TicketScreenState>()(
 // チケット ticket の画面の状態: 今の値がそのチケットの物でなければ、初めの形（本文はプレビューだけで出している）
 export const viewOf = (now: TicketScreenState | typeof NO_STATE, ticket: string): TicketScreenState =>
   now !== NO_STATE && now.ticket === ticket ? now : { ticket, mode: "rendered-only", side: "body", maximized: false }
+
+// ナレッジのボタンを押したあとの、画面の状態の変え方（変えなくてよければ undefined）: 右を side にし、重ねて開いていたクエスチョン（sheet）は引っ込める。
+// 右が替わるときは、本文の最大化も解く
+export function knowledgePatch(view: TicketScreenState, side: KnowledgeSide): Partial<TicketScreenState> | undefined {
+  if (view.side !== side) return { side, maximized: false, sheet: undefined }
+  return view.sheet !== undefined ? { sheet: undefined } : undefined
+}

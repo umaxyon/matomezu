@@ -2,7 +2,7 @@
 // 受け入れるは、ワークルームの名前・鳥・配色を決めるダイアログを開き、決めるとコントロールセンターの参加者リストに出る。断ると何も残さず、AI の次の呼び出しで断られたと分かる。
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
 import { aiAuth, BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 const JOINED = "ワークルームに入れます"
 const REQUEST = "AI エージェントから参加要求が届きました"
@@ -107,7 +107,7 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
     .poll(() => participants(page))
     .toMatchObject([{ id: made.participant, state: "joined", workroom: "ひよこ", bird: "buncho", palette: "pink" }])
   // センターの参加者の一覧に出る（フックが参加を伝えるまでは準備中。鳥も薄くなる）
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   const row = page.getByRole("listitem").filter({ hasText: "ひよこ" })
   await expect(row).toContainText("（準備中）")
   await expect(row.locator("[data-preparing=true]")).toHaveCount(1)
@@ -134,7 +134,7 @@ test("セッション id を join で運ぶ AI（フックの無い AI）は、�
   await openRequest(page).then(d => d.getByRole("button", { name: "受け入れる" }).click())
   await page.getByRole("dialog", { name: JOINED }).getByRole("button", { name: "受け入れる" }).click()
   await closeWelcome(page)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   const row = page.getByRole("listitem").filter({ hasText: "codex" })
   await expect(row).toContainText("（空き）")
   await row.getByRole("button", { name: "codex", exact: true }).click()
@@ -156,7 +156,7 @@ test("フックが知らせた会話のコンテキストの量は、参加者�
   await openRequest(page).then(d => d.getByRole("button", { name: "受け入れる" }).click())
   await page.getByRole("dialog", { name: JOINED }).getByRole("button", { name: "受け入れる" }).click()
   await closeWelcome(page)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   const row = page.getByRole("listitem").filter({ hasText: "context" })
   const bar = row.locator("[data-context-use]")
   await expect(row).toContainText("（空き）")
@@ -211,7 +211,7 @@ test("参加要求のしおりは封筒で、郵便箱には出ず、受け入�
   await page.goto(BOOK_SCREEN_URL)
   await join(page, "e2e-link-4", "a")
   await expect(page.getByRole("button", { name: REQUEST }).locator("svg")).toBeVisible()
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   const pane = page.getByRole("region", { name: "郵便箱" })
   await expect(pane).toBeVisible()
   await expect(pane.getByRole("listitem")).toHaveCount(0)
@@ -320,7 +320,7 @@ test("生きていない参加者のワークルームの名前で頼むと、�
   await expect
     .poll(() => participants(page))
     .toMatchObject([{ id: next.participant, state: "joined", workroom: "ひよこ", sessionName: "新" }])
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(page.getByRole("listitem").filter({ hasText: "ひよこ" })).toHaveCount(1)
 })
 
@@ -390,7 +390,7 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
     data: { actions: [{ action: "@matomezu/base:admin-set", args: { workroom: "none" }, on: { record: "admin" } }] },
   })
   expect(await noAdmin.json()).toMatchObject({ ok: true })
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   const names = () => page.locator("[data-workroom]").evaluateAll(els => els.map(e => e.textContent ?? ""))
   const order = async () => (await names()).map(t => (t.includes("あいう") ? "あいう" : "かきく"))
   // 常駐に残った時刻（呼ばれた時刻と参加した時刻の新しいほう）の新しい順。マシンの時計は合わせ直しで後ろへ戻ることがあり、
@@ -472,7 +472,7 @@ test("ビジター: as visitor で頼むと参加要求のダイアログにそ�
   })
 
   // センターの一覧の下にビジターの節。選ぶと右に情報、外すと消える
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   const row = page.locator(`[data-visitor="${made.participant}"]`)
   await expect(row).toContainText("claude / 見学")
   await row.getByRole("button").click()

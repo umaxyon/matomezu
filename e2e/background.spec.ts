@@ -5,7 +5,7 @@ import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { footerMenuTool } from "./helpers/footer-menu"
 import { addBox, items, onPaper } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 
 const backdrop = {
   id: "bg1",
@@ -29,7 +29,7 @@ test.use({
 const bg = (page: Page) => page.locator('[data-item="bg1"]')
 
 async function enter(page: Page) {
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await expect(band(page)).toBeVisible()
 }
 
@@ -67,7 +67,7 @@ test("「コンテンツを隠す」を押している間は中身を描かず�
   await enter(page)
   await band(page).getByRole("button", { name: "コンテンツを隠す" }).click()
   await expect(page.locator('[data-content-hidden="true"]')).toHaveCount(1)
-  await (await fromMenu(page, "背景を編集")).click() // もう一度押すと出る
+  await pickFromMenu(page, "背景を編集") // もう一度押すと出る
   await expect(band(page)).toHaveCount(0)
   await expect(page.locator("[data-content-dimmed]")).toHaveCount(0)
   await enter(page)
@@ -91,7 +91,7 @@ test("印刷プレビューには、中身の載ったページにだけ背景�
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 600, 400, "中身の箱")
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   await expect(page.locator("[data-sheet]")).toHaveCount(1) // 背景だけのページ 2 は並べない
   await expect(page.locator("[data-sheet] svg").first()).toBeVisible() // 背景の楕円
   await page.keyboard.press("Escape")
@@ -99,7 +99,7 @@ test("印刷プレビューには、中身の載ったページにだけ背景�
   await enter(page)
   await page.getByRole("button", { name: "必ず" }).click()
   await band(page).getByRole("button", { name: "終了" }).click()
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   await expect(page.locator("[data-sheet]")).toHaveCount(2)
 })
 
