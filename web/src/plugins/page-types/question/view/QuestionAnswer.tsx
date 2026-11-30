@@ -7,6 +7,7 @@ import { ScrapView } from "../../../base/ui"
 import { kit } from "../kit"
 import { answerIn, choicesOf, questionOf, SCRAP_BOX } from "../question"
 import styles from "./QuestionAnswer.module.css"
+import { QuestionText } from "./QuestionText"
 
 export function QuestionAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
   const t = useMessages(kit)
@@ -22,7 +23,7 @@ export function QuestionAnswer({ page, answer }: { page: ItemPage; answer: unkno
         <span className={styles.title}>{page.title}</span>
         {none && <span className={styles.none}>{t("Not answered")}</span>}
       </div>
-      <p className={styles.text}>{questionOf(page)}</p>
+      <QuestionText className={styles.text} text={questionOf(page)} />
       {options.length > 0 && (
         <ul className={styles.choices}>
           {options.map(o => (
