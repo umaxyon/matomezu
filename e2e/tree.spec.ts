@@ -47,7 +47,7 @@ test("編集の間にフッタメニューのミニマップを押すと、ハ�
   page,
 }) => {
   await treeBook(page)
-  const trigger = page.locator('button[aria-haspopup="menu"]').first()
+  const trigger = page.locator('[data-book-name] button[aria-haspopup="menu"]').first()
   const seen = page.locator("[data-minimap=footer-menu] [data-minimap-seen]")
   // 四角をつかんで dy だけ縦にドラッグする
   const drag = async (dy: number) => {

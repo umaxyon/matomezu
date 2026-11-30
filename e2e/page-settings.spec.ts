@@ -40,7 +40,7 @@ test("紙の右クリックの「ブックの設定」で名前を変えると�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  const trigger = page.locator('button[aria-haspopup="menu"]').first()
+  const trigger = page.locator('[data-book-name] button[aria-haspopup="menu"]').first()
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ブックの設定" }).click()

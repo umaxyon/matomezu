@@ -71,7 +71,7 @@ test("選択の道具で親をドラッグすると子もついて動き、子�
   await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
 })
 
-test("箱の編集のダイアログで縦の位置の「下」を押すと、子を持つ親のキャプションが子の下に出る。もう一度押すと自動に戻り、上に出る。子がある間は真ん中を押せない", async ({
+test("箱のバーの縦の位置で「下」を選ぶと、子を持つ親のブロックが子の下に出る。「上」で上に戻る。子がある間の「真ん中」は上に出る", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -81,50 +81,25 @@ test("箱の編集のダイアログで縦の位置の「下」を押すと、�
   const child = (await item(page, "子").boundingBox())!
   await drag(page, "子", parent.x + parent.width / 2 - child.x - 10, parent.y + parent.height / 2 - child.y - 10)
   await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
-  const edit = async () => {
-    const caption = (await item(page, "親").getByText("親", { exact: true }).boundingBox())!
-    await page.mouse.dblclick(caption.x + 4, caption.y + caption.height / 2)
-    const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-    // 子がある間は、真ん中は押せない
-    await expect(dialog.getByRole("radio", { name: "真ん中" })).toBeDisabled()
-    await dialog.getByRole("group", { name: "縦の位置" }).getByTitle("下").click()
-    await dialog.getByRole("button", { name: "確定" }).click()
-    await expect(dialog).toBeHidden()
+  const captionTop = async () => (await item(page, "親").getByText("親", { exact: true }).boundingBox())!.y
+  const childTop = async () => (await item(page, "子").boundingBox())!.y
+  const choose = async (name: string) => {
+    // 選んでいない間だけ押す（選んだ箱を押すと、ブロックを選ぶ）
+    if ((await item(page, "親").getAttribute("data-selected")) !== "true") {
+      const caption = (await item(page, "親").getByText("親", { exact: true }).boundingBox())!
+      await page.mouse.click(caption.x + 4, caption.y + caption.height / 2)
+      await expect(item(page, "親")).toHaveAttribute("data-selected", "true")
+    }
+    const bar = page.getByRole("toolbar", { name: "ボックスを変える" })
+    await bar.getByRole("button", { name: "縦の位置" }).click()
+    await bar.getByRole("menuitemradio", { name }).click()
   }
-  const captionTop = async () => (await item(page, "親").getByText("親", { exact: true }).boundingBox())!.y
-  const childTop = async () => (await item(page, "子").boundingBox())!.y
-  await edit()
-  await expect(item(page, "親").locator('[data-valign="bottom"]').first()).toBeVisible()
-  expect(await captionTop()).toBeGreaterThan(await childTop())
-  await edit()
-  await expect(item(page, "親").locator('[data-valign="top"]').first()).toBeVisible()
-  expect(await captionTop()).toBeLessThan(await childTop())
-})
-
-test("編集のダイアログで縦の位置の「下」を押すと、決める前から子の領域と文字が入れ替わって見え、キャンセルで元に戻る", async ({
-  page,
-}) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 100, 100, "親")
-  await addBox(page, 500, 100, "子")
-  const parent = (await item(page, "親").boundingBox())!
-  const child = (await item(page, "子").boundingBox())!
-  await drag(page, "子", parent.x + parent.width / 2 - child.x - 10, parent.y + parent.height / 2 - child.y - 10)
-  await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
-  const childTop = async () => (await item(page, "子").boundingBox())!.y
-  const captionTop = async () => (await item(page, "親").getByText("親", { exact: true }).boundingBox())!.y
-  const before = await childTop()
-  const caption = (await item(page, "親").getByText("親", { exact: true }).boundingBox())!
-  await page.mouse.dblclick(caption.x + 4, caption.y + caption.height / 2)
-  const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-  await dialog.getByRole("group", { name: "縦の位置" }).getByTitle("下").click()
-  // 下書き: 子は上がり、キャプションは子の下
-  await expect.poll(childTop).toBeLessThan(before)
-  expect(await captionTop()).toBeGreaterThan(await childTop())
-  await dialog.getByRole("button", { name: "キャンセル" }).click()
-  await expect(dialog).toBeHidden()
-  await expect.poll(childTop).toBe(before)
-  expect(await captionTop()).toBeLessThan(await childTop())
+  await choose("下")
+  await expect.poll(async () => (await captionTop()) > (await childTop())).toBe(true)
+  await choose("上")
+  await expect.poll(async () => (await captionTop()) < (await childTop())).toBe(true)
+  await choose("真ん中")
+  await expect.poll(async () => (await captionTop()) < (await childTop())).toBe(true)
 })
 
 test("箱の道具で内包ボックスの上へ持っていくと入る先に枠が出て、押すとその中に置く", async ({ page }) => {

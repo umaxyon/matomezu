@@ -9,7 +9,7 @@ import { fromMenu, menuOf } from "./helpers/stage-menu"
 
 test("下の行のどこに乗せても、ブックの名前のメニューがせり上がり、下の行から離れると下がる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  const trigger = page.locator('button[aria-haspopup="menu"]').first()
+  const trigger = page.locator('[data-book-name] button[aria-haspopup="menu"]').first()
   // ページタブの右の空いた所に乗せる（名前のボタンには乗せない）
   const tabs = (await page.getByRole("tablist").first().boundingBox())!
   await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)

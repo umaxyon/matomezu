@@ -4,8 +4,7 @@ import { BOOK_SCREEN_URL, bookScreenUrl, expect, type Page, test } from "./fixtu
 import { fromMenu } from "./helpers/stage-menu"
 
 const library = (page: Page) => page.getByRole("list", { name: "書庫 の中身" })
-const stageNames = (page: Page) =>
-  page.locator('button[aria-haspopup="menu"]:not([aria-label="ページを足す"])').locator("visible=true")
+const stageNames = (page: Page) => page.locator('[data-book-name] button[aria-haspopup="menu"]').locator("visible=true")
 
 async function split(page: Page) {
   await page.goto(BOOK_SCREEN_URL)

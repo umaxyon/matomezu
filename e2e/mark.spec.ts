@@ -24,8 +24,8 @@ test("箱の右クリックの「AIに示す」で 5 つの種類を選ぶスタ
   await pickMark(page, box, "ツナギドリ")
   const bird = page.getByRole("button", { name: "ツナギドリ" })
   await expect(bird).toHaveCount(1)
-  // 足元は箱の上の辺のあたり
-  const b = (await box.boundingBox())!
+  // 足元は、押したブロックの上の辺のあたり（箱の中の字を押すと、そのブロックに付ける）
+  const b = (await box.locator("[data-block]").boundingBox())!
   const w = (await bird.boundingBox())!
   expect(Math.abs(w.y + w.height - b.y)).toBeLessThan(12)
   await bird.click()

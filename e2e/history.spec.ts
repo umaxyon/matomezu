@@ -113,15 +113,19 @@ async function aiReady(page: Page) {
     entry: { id: string }
     page: string
   }
-  // AI が箱の名前を書き換える（箱は、ページに最初に置いた物）
-  const rename = async (caption: string) => {
+  // AI が箱の最初のブロックの字を書き換える（箱は、ページに最初に置いた物）
+  const rename = async (text: string) => {
     const read = (await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json()) as {
       book: { lineup: unknown[] }
     }
-    const item = pageIn<{ items: { id: string }[] }>(read.book, shown)!.items[0]!.id
+    const box = pageIn<{ items: { id: string; blocks: { id: string }[] }[] }>(read.book, shown)!.items[0]!
     await page.request.post("/api/ai/perform", {
       headers: ai,
-      data: { action: "@matomezu/paper:item-update", args: { item, props: { caption } }, on: { page: shown } },
+      data: {
+        action: "@matomezu/box:block-update",
+        args: { box: box.id, block: box.blocks[0]!.id, props: { text } },
+        on: { page: shown },
+      },
     })
   }
   const undone = async () =>
@@ -137,33 +141,10 @@ async function scroll(page: Page, dy: number) {
 }
 
 test("見えている箱を AI が書き換えたら、Ctrl+Z はまず AI の変更を戻し、次に自分の操作を戻す", async ({ page }) => {
-  const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
-  await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
-  const {
-    entry: { id: book },
-    page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
-    entry: { id: string }
-    page: string
-  }
+  const { rename } = await aiReady(page)
   await addBox(page, 200, 150, "自分")
   await expect(items(page)).toHaveText("自分")
-  const read = (await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json()) as {
-    book: { lineup: unknown[] }
-  }
-  const item = pageIn<{ items: { id: string }[] }>(read.book, shown)!.items[0]!.id
-  await page.request.post("/api/ai/perform", {
-    headers: ai,
-    data: {
-      action: "@matomezu/paper:item-update",
-      args: { item, props: { caption: "AI" } },
-      on: { page: shown },
-    },
-  })
+  await rename("AI")
   await expect(items(page)).toHaveText("AI")
   await page.keyboard.press("Control+z")
   await expect(items(page)).toHaveText("自分")

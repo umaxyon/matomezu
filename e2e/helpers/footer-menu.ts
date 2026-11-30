@@ -14,5 +14,8 @@ export async function footerMenu(page: Page, i = 0) {
   await settled(page, row)
   const tabs = (await row.boundingBox())!
   await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
-  await expect(page.locator('button[aria-haspopup="menu"]').nth(i)).toHaveAttribute("aria-expanded", "true")
+  await expect(page.locator('[data-book-name] button[aria-haspopup="menu"]').nth(i)).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  )
 }
