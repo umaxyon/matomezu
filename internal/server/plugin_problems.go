@@ -7,11 +7,11 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
@@ -60,11 +60,12 @@ func (h *Hub) forgetDroppedOf(used []*plugin.Bundle) {
 	})
 }
 
-// PluginProblems は、プラグインごとの問題（画面の口が答える物）
+// PluginProblems は、プラグインごとの問題（GET /api/data の pluginProblems）。利用者が無効にしたプラグインの物は除く
+// （無効のプラグインは、その定義が台帳に無いので読めない物の持ち主になるが、行に問題は出さない。定義の warning は、定義を外して組むので出ない）
 type PluginProblems struct {
-	Dropped    []DroppedPlugin          `json:"dropped"`
-	Unreadable []engine.UnreadableOwned `json:"unreadable"`
-	Warned     []string                 `json:"warned"`
+	Dropped []DroppedPlugin     `json:"dropped"`
+	Owners  map[string][]string `json:"owners"` // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
+	Warned  []string            `json:"warned"` // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
 }
 
 // DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）
@@ -73,28 +74,56 @@ type DroppedPlugin struct {
 	Folder string `json:"folder"`
 }
 
-// PluginProblems は、今のプラグインごとの問題。全部の行を見るので、行を写してから h.mu を離して引く
-func (h *Hub) PluginProblems() (PluginProblems, error) {
-	h.mu.Lock()
-	pages, folders := h.allRows()
-	dropped := make([]DroppedPlugin, len(h.dropped))
+// windowWarnedCodes は、窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット）
+var windowWarnedCodes = []string{"W016", "W017"}
+
+// windowWarnedOf は、窓が送った warning（{code, plugin, params} の並び）のうち、定義の一部が効いていない物のプラグイン
+func windowWarnedOf(warnings json.RawMessage) []string {
+	var list []struct {
+		Code   string `json:"code"`
+		Plugin string `json:"plugin"`
+	}
+	if json.Unmarshal(warnings, &list) != nil {
+		return nil
+	}
+	var out []string
+	for _, w := range list {
+		if w.Plugin != "" && slices.Contains(windowWarnedCodes, w.Code) && !slices.Contains(out, w.Plugin) {
+			out = append(out, w.Plugin)
+		}
+	}
+	return out
+}
+
+// pluginProblems は、今のプラグインごとの問題（h.mu を持って呼ぶ）
+func (h *Hub) pluginProblems() PluginProblems {
+	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}}
 	for i, d := range h.dropped {
-		dropped[i] = DroppedPlugin{ID: d.id, Folder: filepath.Base(d.dir)}
+		out.Dropped[i] = DroppedPlugin{ID: d.id, Folder: filepath.Base(d.dir)}
 	}
-	disabled := slices.Clone(h.disabled)
-	h.mu.Unlock()
-	got, err := h.engine.PluginProblems(pages, folders)
-	if err != nil {
-		return PluginProblems{}, err
+	for id, owners := range h.unreadableOwners {
+		if kept := slices.DeleteFunc(slices.Clone(owners), func(p string) bool { return slices.Contains(h.disabled, p) }); len(kept) > 0 {
+			out.Owners[id] = kept
+		}
 	}
-	// 利用者が無効にしたプラグインは、その定義が台帳に無いので読めない物の持ち主になるが、行に問題は出さない
-	// （定義の warning は、無効のプラグインは定義を外して組むので出ない）
-	got.Unreadable = slices.DeleteFunc(got.Unreadable, func(u engine.UnreadableOwned) bool { return slices.Contains(disabled, u.Plugin) })
-	if got.Unreadable == nil {
-		got.Unreadable = []engine.UnreadableOwned{}
+	add := func(ids []string) {
+		for _, id := range ids {
+			if !slices.Contains(out.Warned, id) && !slices.Contains(h.disabled, id) {
+				out.Warned = append(out.Warned, id)
+			}
+		}
 	}
-	if got.Warned == nil {
-		got.Warned = []string{}
+	add(h.engine.Warned())
+	clients := slices.Sorted(maps.Keys(h.windowWarned))
+	for _, c := range clients {
+		add(h.windowWarned[c])
 	}
-	return PluginProblems{Dropped: dropped, Unreadable: got.Unreadable, Warned: got.Warned}, nil
+	return out
+}
+
+// PluginProblems は、今のプラグインごとの問題
+func (h *Hub) PluginProblems() PluginProblems {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.pluginProblems()
 }

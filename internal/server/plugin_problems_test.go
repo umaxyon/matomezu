@@ -40,10 +40,7 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	}
 	h.NoteDropped(dir, buildErr)
 
-	got, err := h.PluginProblems()
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := h.PluginProblems()
 	want := []DroppedPlugin{{ID: "@foo/broken", Folder: "broken"}, {ID: "@foo/stamps", Folder: "stamps"}}
 	if !slices.Equal(got.Dropped, want) {
 		t.Fatalf("dropped = %+v, want %+v", got.Dropped, want)
@@ -81,11 +78,7 @@ func TestDroppedPluginOfTheSameIDStaysDropped(t *testing.T) {
 	}
 	dropped := func() []DroppedPlugin {
 		t.Helper()
-		got, err := h.PluginProblems()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return got.Dropped
+		return h.PluginProblems().Dropped
 	}
 	want := []DroppedPlugin{{ID: "ex13", Folder: "ex13-old"}}
 	if got := dropped(); !slices.Equal(got, want) {
@@ -114,10 +107,7 @@ func TestDroppedPluginIsForgottenWhenItsFolderIsAdded(t *testing.T) {
 	if _, err := h.LinkPlugin(dir); err != nil {
 		t.Fatal(err)
 	}
-	got, err := h.PluginProblems()
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := h.PluginProblems()
 	if len(got.Dropped) != 0 || slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W035") }) {
 		t.Fatalf("dropped = %+v, warnings = %v", got.Dropped, h.Warnings())
 	}
@@ -141,19 +131,33 @@ func TestDisabledPluginHasNoProblems(t *testing.T) {
 	var made struct{ Book string }
 	_ = json.Unmarshal(do("@matomezu/base:book-create", `{"title":"F"}`, nil), &made)
 	do("@matomezu/base:page-add", `{"type":"ex2:flow","title":"P"}`, &engine.On{Book: made.Book})
-	unreadable := func() []engine.UnreadableOwned {
-		t.Helper()
-		got, err := h.PluginProblems()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return got.Unreadable
-	}
 	do("@matomezu/base:settings-set", `{"values":{"`+enabledPluginsSetting+`":[]}}`, nil)
 	if files, _ := h.Plugins(); len(files) != 1 || !files[0].Disabled {
 		t.Fatalf("plugins = %+v", files)
 	}
-	if got := unreadable(); len(got) != 0 {
-		t.Fatalf("unreadable while disabled = %+v", got)
+	if h.mu.Lock(); len(h.unreadableOwners) != 1 {
+		t.Fatalf("owners kept = %v, want the page of ex2", h.unreadableOwners)
+	}
+	h.mu.Unlock()
+	if got := h.PluginProblems().Owners; len(got) != 0 {
+		t.Fatalf("owners while disabled = %+v", got)
+	}
+}
+
+// 窓が見つけた置けなかったウィジェット（W016・W017）のプラグインも、定義の一部が効いていない物。窓が切れたら消える
+func TestWindowWarnedPlugins(t *testing.T) {
+	t.Parallel()
+	_, h := newServerOn(t, Options{}, joinStore(t))
+	c := h.Join()
+	w := `[{"code":"W016","plugin":"acme","params":{"widget":"acme:w","target":"acme:x","slot":"top"}},{"code":"W010","plugin":"other","params":{"layout":"l","kind":"widget","id":"other:w"}}]`
+	if ok, err := h.SetWindowWarnings(c.id, json.RawMessage(w)); !ok || err != nil {
+		t.Fatalf("set = %v %v", ok, err)
+	}
+	if got := h.PluginProblems().Warned; !slices.Equal(got, []string{"acme"}) {
+		t.Fatalf("warned = %v", got)
+	}
+	h.Leave(c)
+	if got := h.PluginProblems().Warned; len(got) != 0 {
+		t.Fatalf("warned after the window left = %v", got)
 	}
 }
