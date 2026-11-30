@@ -9,7 +9,7 @@ import { stageIn } from "../../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
-import { definePlugin, withoutParts } from "../../web/src/store/plugin"
+import { assemble, definePlugin, type Plugin, withoutParts } from "../../web/src/store/plugin"
 import { pageOf, savedRows, shown } from "../support"
 
 // 取り込んだ追加プラグインの見本: 自分のページのタイプとアクション（core/catalog.ts には書き足さない）
@@ -110,7 +110,7 @@ test("check が投げた追加プラグインも食い違いとして E317 を�
   expect(instance.catalog.core.actions.has("notes:rename")).toBe(false)
 })
 
-test("無効にしたプラグインは、名乗り（id・名前・概要）と文言だけを残し、定義の部品は全部外す", () => {
+test("無効にしたプラグインは、名乗り（id・名前・概要）と文言だけを残し、定義の部品は全部外す。組むと、機能台帳の無効のプラグインに入る", () => {
   const kit = pluginKit("@ex/off", { Name: { en: "Name", ja: "名前" }, About: { en: "About", ja: "概要" } })
   const plugin = kit.plugin({ title: "Name", description: "About", keys: [] })
   const off = withoutParts(plugin)
@@ -119,4 +119,6 @@ test("無効にしたプラグインは、名乗り（id・名前・概要）と
   expect(off.description as string).toBe("@ex/off:About")
   expect(off.messages).toBe(plugin.messages)
   expect("keys" in off).toBe(false)
+  const { core } = assemble([...BUILTIN, off, { id: "@ex/on" } as Plugin]).catalog
+  expect([...core.disabledPlugins]).toEqual(["@ex/off"])
 })

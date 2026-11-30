@@ -9,6 +9,7 @@ import {
   opencodePackageJson,
   platformPackageJson,
   platformPackageName,
+  publishTags,
   TARGETS,
   withPluginVersion,
 } from "../../scripts/npm-pack/manifest"
@@ -60,4 +61,11 @@ test("opencode のプラグインは、本体と同じ版の別のパッケー�
     for (const m of readFileSync(join(dir, f), "utf8").matchAll(/from "\.\/([^"]+)"/g))
       expect(OPENCODE_FILES).toContain(`${m[1]}.ts`)
   }
+})
+
+test("全部の OS を出すときだけ latest を動かし、一部の OS だけのときは partial で出して latest を動かさない", () => {
+  expect(publishTags(TARGETS)).toEqual({ tag: "lab", latest: true })
+  expect(publishTags([...TARGETS].reverse())).toEqual({ tag: "lab", latest: true })
+  expect(publishTags(TARGETS.filter(t => t.os === "darwin"))).toEqual({ tag: "partial", latest: false })
+  expect(publishTags(TARGETS.slice(1))).toEqual({ tag: "partial", latest: false })
 })

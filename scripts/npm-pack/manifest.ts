@@ -21,6 +21,13 @@ export const exeName = (t: Target) => (t.os === "win32" ? "matomezu.exe" : "mato
 /** 利用者向けの版（0.1.0 など）と区別できる、内部の npm レジストリで試す版。時刻から決めるので、publish のたびに新しくなる */
 export const labVersion = (now: Date) => `0.0.0-lab.${now.toISOString().replace(/\D/g, "").slice(2, 14)}`
 
+/** publish するときの dist-tag。全部の OS と CPU を出すときだけ lab で出して latest をその版にする。
+ * 一部だけ（--target で絞った）のときは partial で出して latest を動かさない（動かすと、出していない OS では latest が入らなくなる） */
+export const publishTags = (targets: Target[]) => {
+  const all = TARGETS.every(t => targets.some(x => x.os === t.os && x.cpu === t.cpu))
+  return all ? { tag: "lab", latest: true } : { tag: "partial", latest: false }
+}
+
 export const platformPackageJson = (t: Target, version: string) => ({
   name: platformPackageName(t),
   version,
@@ -80,7 +87,13 @@ let bin
 try {
   bin = require.resolve(\`\${pkg}/bin/\${exe}\`)
 } catch {
-  console.error(\`matomezu: \${pkg} is not installed (this OS or CPU is not supported, or optional dependencies were skipped)\`)
+  // 入った版の optionalDependencies にこの OS と CPU のパッケージが無ければ、その版にはこの OS の実行ファイルが無い（一部の OS だけで出した版か、この OS か CPU を配っていない）
+  const me = require(path.join(__dirname, "..", "package.json"))
+  if (pkg in (me.optionalDependencies || {}))
+    console.error(\`matomezu: \${pkg} is not installed (optional dependencies were skipped, or it failed to install)\`)
+  else
+    console.error(\`matomezu: matomezu \${me.version} has no executable for \${process.platform}-\${process.arch} (\${pkg} is not in this version: it was published for other OSes only, or this OS or CPU is not supported)\`)
+  console.error("matomezu: install the newest version again with: npm install -g matomezu@latest")
   process.exit(1)
 }
 // 一時の名前に書いてから改名する（同時に何本動いても、半分だけ書かれた物を動かさない）

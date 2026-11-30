@@ -1,4 +1,4 @@
-import type { CoreCatalog } from "./core-catalog"
+import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
 import { splitId } from "./names"
 import { type Warning, warning } from "./warnings"
 
@@ -70,11 +70,12 @@ export function withRecords(records: Records, changes: readonly RecordChange[]):
 }
 
 // 残したレコードを今の機能台帳で確かめ、効かないレコード（種類が機能台帳に無い W024・形が合わない W025）の warning を返す。データには手を付けない。
-// 形のほかの確かめ（対象の定義の check）を書いた種類は、その warning を返す（郵便は W022・W023）
+// 形のほかの確かめ（対象の定義の check）を書いた種類は、その warning を返す（郵便は W022・W023）。無効のプラグインの種類のレコードには出さない
 export function checkRecords(catalog: CoreCatalog, records: Records): Warning[] {
   return Object.entries(records).flatMap(([subject, table]) => {
     const owner = splitId(subject).owner ?? ""
     const def = catalog.subjects.get(subject)
+    if (!def && ofDisabledPlugin(catalog, subject)) return []
     return Object.entries(table).flatMap(([id, record]) => {
       if (!def) return [warning("W024", owner, { id, subject })]
       if (def.check) return def.check(record, catalog)

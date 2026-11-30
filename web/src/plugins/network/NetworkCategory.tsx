@@ -25,6 +25,7 @@ import {
   useAskHosts,
   useCopyText,
   useHostStatus,
+  useUserNameGuard,
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
@@ -287,14 +288,17 @@ function Waiting({ label }: { label: string }) {
 export function ConnectHostsSetting({ label, value, onChange }: UserSettingControlProps<boolean>) {
   const t = useMessages(kit)
   const status = useHostStatus()
+  const { guard, notice } = useUserNameGuard()
   const on = value === true
   const waiting = status !== NO_HOST_STATUS && status.connect !== on
+  const change = (next: boolean) => guard({ [CONNECT_HOSTS.id]: next }, () => onChange(next))
   return (
     <SettingRow label={label}>
       <span className={styles.firewall}>
-        <Switch label={label} checked={on} onChange={onChange} />
+        <Switch label={label} checked={on} onChange={change} />
         {waiting ? <Waiting label={t("Waiting for the server")} /> : null}
       </span>
+      {notice}
     </SettingRow>
   )
 }

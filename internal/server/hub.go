@@ -141,6 +141,7 @@ type Hub struct {
 	plugins          []*plugin.Bundle // 足した追加プラグイン（plugins.go）
 	pluginsVersion   int64            // 追加プラグインが変わるたびに進む
 	disabled         []string         // 利用者が有効にしていない追加プラグインの id（エンジンが無効で組んだ物）
+	enabled          []string         // 有効のプラグインの id（ペアリングしたホストに知らせた物。変わったら知らせる）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
 	bookWarnings map[string]engine.BookWarning
@@ -169,6 +170,8 @@ type Hub struct {
 	aiEditTickets  []AIEditTicket       // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
 	// 今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語。read_folder の名前。起動したときとプラグインが変わったときに読み直す）
 	systemFolderTitles map[string]string
+	// AI ごとの部品が、それを動かす matomezu より新しいと AI に伝えたセッション → 伝えた食い違い（part_mismatch.go）
+	partMismatchTold map[string]string
 }
 
 // Build は、常駐の版と、書くデータの形の番号と、配る画面の印（WebPrint。無ければ空）。窓は開いたときの物と、つなぎ直したときの物を比べ、違えば読み直しを促す
@@ -195,8 +198,8 @@ func (h *Hub) SetBuild(b Build) {
 	h.build = &b
 }
 
-// NewHub は置き場所から世界を読む
-func NewHub(store storage.Storage, eng *engine.Engine) (*Hub, error) {
+// NewHub は置き場所から世界を読む。added は、立つときから足す追加プラグイン（書庫を整え、確かめる前に組む。組めない物は足さずに、理由をログに書く）
+func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) (*Hub, error) {
 	settings, err := store.Settings(user)
 	if err != nil {
 		return nil, err
@@ -246,6 +249,7 @@ func NewHub(store storage.Storage, eng *engine.Engine) (*Hub, error) {
 	if err := h.loadRecords(); err != nil {
 		return nil, err
 	}
+	h.startPlugins(added)
 	if err := h.loadRoles(); err != nil {
 		return nil, err
 	}
@@ -316,23 +320,12 @@ func (h *Hub) checkOutsidePages(ids []string) error {
 // 読めない物のフォルダに移ったブックは確かめない（1 冊ずつの warning にせず、読めない物の warning W032 にまとめる。h.mu を持って呼ぶ）
 func (h *Hub) checkBooks(ids []string) error {
 	shown := slices.DeleteFunc(slices.Clone(ids), h.inUnreadable)
-	found, err := h.engine.CheckBooks(h.bookBodies(shown))
+	found, err := h.engine.CheckBooks(h.rowsOf(shown))
 	if err != nil {
 		return err
 	}
 	h.recordWarnings(ids, found)
 	return nil
-}
-
-// bookBodies は、ids のブックの本文（メモリに無いブックは飛ばす。h.mu を持って呼ぶ）
-func (h *Hub) bookBodies(ids []string) []json.RawMessage {
-	bodies := make([]json.RawMessage, 0, len(ids))
-	for _, id := range ids {
-		if e, ok := h.books[id]; ok {
-			bodies = append(bodies, e.body)
-		}
-	}
-	return bodies
 }
 
 // Data は設定とアノテーション（ページの id → 並び）。ページとフォルダは Tables

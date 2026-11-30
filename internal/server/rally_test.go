@@ -124,7 +124,8 @@ func TestRallyLimitOfAPairedHost(t *testing.T) {
 // 送り手の利用者が送り手の AI に話しかけたら、送り手のホストが封筒に載せる数が戻るので、また届き、送り先にはその事を先に知らせる
 func TestRallyBetweenPairedHosts(t *testing.T) {
 	t.Parallel()
-	as, bs, _, b := pairedWorlds(t)
+	as, bs, a, b := pairedWorlds(t)
+	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	rec := b.pairedHostRecords()[0]
@@ -133,19 +134,19 @@ func TestRallyBetweenPairedHosts(t *testing.T) {
 	}
 	waitFor(t, "B knows the limit", func() bool { _, _, limit := b.entrance.Load().peers.labelOf(rec.HostID); return limit == 2 })
 	for i := range 2 {
-		if sent := sendTo(t, as.URL, s1, "b", "s2", "hi"); !sent.OK {
+		if sent := sendTo(t, as.URL, s1, lb, "s2", "hi"); !sent.OK {
 			t.Fatalf("message %d = %+v", i+1, sent)
 		}
 	}
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "over"); sent.OK || sent.Reason != "rally-limit" {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "over"); sent.OK || sent.Reason != "rally-limit" {
 		t.Fatalf("over the limit = %+v", sent)
 	}
 	got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))
-	if len(got) != 3 || !strings.Contains(got[2], "stopped the exchange") || !strings.Contains(got[2], `host a`) {
+	if len(got) != 3 || !strings.Contains(got[2], "stopped the exchange") || !strings.Contains(got[2], "host "+aliasIn(t, b)) {
 		t.Fatalf("wakes = %q", got)
 	}
 	call(t, "POST", as.URL+"/api/ai/talked", `{"sessionId":"SA","prompt":"続けて"}`, nil)
-	if sent := sendTo(t, as.URL, s1, "b", "s2", "again"); !sent.OK {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "again"); !sent.OK {
 		t.Fatalf("after the sender's user talked = %+v", sent)
 	}
 	got = wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))

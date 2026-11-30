@@ -1556,9 +1556,17 @@ test("ほかのホストの様子の知らせは store に入れ、頼みはそ�
   const s = await connected()
   const peers = {
     paired: [
-      { hostId: "b".repeat(64), label: "win-lan", state: "connected", addr: "192.168.11.20:7240", name: "win-lan" },
+      {
+        hostId: "b".repeat(64),
+        label: "win-lan",
+        userLabel: "win-lan",
+        state: "connected",
+        addr: "192.168.11.20:7240",
+        name: "win-lan",
+      },
     ],
     found: [],
+    requests: [],
     pairing: { phase: "waiting", addr: "192.168.11.20:7240", code: "482913" },
   }
   s.emit("host-peers", peers)

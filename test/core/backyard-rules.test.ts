@@ -1,4 +1,4 @@
-// バックヤードの決まりを core が守る: 中のブックは名前を変えない。中にブックを新しく作れるのは、持ち主のプラグインのアクションだけ（どちらも in-backyard で断る）
+// バックヤードの決まりを core が守る: 中のブックは名前を変えない。中にブックを新しく作れるのは、持ち主のプラグインのアクションだけ（othersMakeBooks を書いたバックヤードは、ほかのプラグインのアクションも。どちらも in-backyard で断る）
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
@@ -27,7 +27,7 @@ test("バックヤードのブックは、書庫が対象のアクションで�
   expect(update).toMatchObject({ ok: false, reason: "refused", kind: "in-backyard" })
 })
 
-test("バックヤードに新しいブックを作れるのは、持ち主のプラグインのアクションだけ", () => {
+test("バックヤードに新しいブックを作れるのは、持ち主のプラグインのアクションだけ。othersMakeBooks を書いたバックヤードには、ほかのプラグインのアクションも作れる", () => {
   const w = yardWorld()
   const was: Library = { pages: w.pages, folders: w.folders }
   const now = placedInBackyard(
@@ -36,9 +36,14 @@ test("バックヤードに新しいブックを作れるのは、持ち主の�
     TICKETS_HISTORY.id,
     roomKey("r9"),
   ) as Library
-  const by = (id: string) => backyardBreach({ id } as ActionDef, was, now)
+  const closed: CoreCatalog = {
+    ...CORE_CATALOG,
+    backyards: new Map(CORE_CATALOG.backyards).set(TICKETS_HISTORY.id, { id: TICKETS_HISTORY.id }),
+  }
+  const by = (id: string, catalog: CoreCatalog = closed) => backyardBreach(catalog, { id } as ActionDef, was, now)
   expect(by("@matomezu/base:worker-page-add")).toBeNull()
   expect(by("@matomezu/taskboard:x")).toBe("only the plugin that owns a backyard makes books in it")
+  expect(by("@matomezu/taskboard:x", CORE_CATALOG)).toBeNull()
 })
 
 test("書庫が対象のアクションは、readsSubjects に書いた種類のレコードだけを ctx.record と ctx.find で読む（ほかは none と空）", () => {

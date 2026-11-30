@@ -1,5 +1,5 @@
 // ペアリングしたホストの詳しい所（スロット picked-detail に置き、種類 paired-host を名乗る）: 題にホスト名（利用者名）、● つながっているか、
-// 目（AI 用ホストリストに載せる・隠すを替える）、歯車（待ち受けアドレス・鍵の印・最後につながった時刻のダイアログ）。覚えた鍵と合わない相手が答えたときと、常駐間通信プロトコルの版が合わないときは、題の下に一言。
+// 目（AI 用ホストリストに載せる・隠すを替える）、歯車（待ち受けアドレス・鍵の印・つながっていなければ最後につながった時刻のダイアログ）。覚えた鍵と合わない相手が答えたときと、常駐間通信プロトコルの版が合わないときは、題の下に一言。
 // 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」（ユーザーに替えるときは確かめのダイアログ）。
 // 右下にペアリングを解くアイコン（ワークルームの退室・ビジターの外すと同じ置き方。押すと確かめのダイアログ）
 import { useActions, useAllowedOn, useMessages } from "../../plugin-api/ui"
@@ -37,7 +37,6 @@ export function PairedHostDetail({ id }: { id: string }) {
     <div className={styles.detail}>
       <h2 className={styles.title}>
         {row.label}
-        {row.userName ? <span className={styles.user}>{t("({name})", { name: row.userName })}</span> : null}
         <span
           className={styles.dot}
           data-connected={row.live?.state === "connected"}
@@ -100,33 +99,31 @@ export function PairedHostDetail({ id }: { id: string }) {
           </TextAround>
         </span>
       </div>
-      <div className={styles.requests}>
-        <span className={styles.requestsHead}>{t("Payloads to plugins from {name}:", { name: row.label })}</span>
-        <span className={styles.requestsLine}>
-          <Choices
-            label={t("Whether payloads to plugins from this host are taken")}
-            value={record.receiverPayloads}
-            options={[
-              {
-                value: "not-accepted" as const,
-                label: t("Not accepted"),
-                icon: <ChoiceText>{t("Not accepted")}</ChoiceText>,
-                disabled: !canReceive,
-              },
-              {
-                value: "accepted" as const,
-                label: t("Accepted"),
-                icon: <ChoiceText>{t("Accepted")}</ChoiceText>,
-                disabled: !canReceive,
-              },
-            ]}
-            onChange={v =>
-              v === "accepted"
-                ? openDialog(ACCEPT_RECEIVER_PAYLOADS_DIALOG.id, { pairedHost: id })
-                : perform(PAIRED_HOST_RECEIVER_PAYLOADS_SET.id, { receiverPayloads: "not-accepted" }, { record: id })
-            }
-          />
-        </span>
+      <div className={styles.allow}>
+        <span className={styles.requestsHead}>{t("Allow plugin messages:")}</span>
+        <Choices
+          label={t("Whether plugin messages from this host are allowed")}
+          value={record.receiverPayloads}
+          options={[
+            {
+              value: "not-accepted" as const,
+              label: t("Do not allow"),
+              icon: <ChoiceText>{t("No choice")}</ChoiceText>,
+              disabled: !canReceive,
+            },
+            {
+              value: "accepted" as const,
+              label: t("Allow"),
+              icon: <ChoiceText>{t("Yes choice")}</ChoiceText>,
+              disabled: !canReceive,
+            },
+          ]}
+          onChange={v =>
+            v === "accepted"
+              ? openDialog(ACCEPT_RECEIVER_PAYLOADS_DIALOG.id, { pairedHost: id })
+              : perform(PAIRED_HOST_RECEIVER_PAYLOADS_SET.id, { receiverPayloads: "not-accepted" }, { record: id })
+          }
+        />
       </div>
       <span className={styles.unpair}>
         <Tip text={t("Unpair")} side="above">

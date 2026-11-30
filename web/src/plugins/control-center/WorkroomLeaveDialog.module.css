@@ -13,6 +13,13 @@
 .warn p {
   margin: 0;
 }
+/* 送れない訳と（？）を 1 行に並べる（会話を空にする指示の確かめ） */
+.warn .warnLine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--skin-warn);
+}
 .room {
   display: inline-flex;
   align-items: center;

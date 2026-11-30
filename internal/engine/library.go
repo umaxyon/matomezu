@@ -16,9 +16,27 @@ type BookWarning struct {
 	Params map[string]string `json:"params"`
 }
 
-// CheckBooks はブックを今の機能台帳で確かめ、warning のあるものを返す（データには手を付けない）
-func (e *Engine) CheckBooks(books []json.RawMessage) (out []BookWarning, err error) {
-	err = e.checked(books, func(s string) string { return e.check(s) }, &out)
+// CheckBooks は、置き場所から読んだままのページの行 pages とフォルダの行 folders から組んだブック（folders のうちブックの物）を今の機能台帳で確かめ、
+// warning のあるものを返す（データには手を付けない）。行には Perform と同じ行の鍵を付けて渡すので、エンジンは前に受けた同じ行から組んだブックを確かめ直さない
+func (e *Engine) CheckBooks(pages, folders []json.RawMessage) (out []BookWarning, err error) {
+	rows := struct {
+		Pages      []json.RawMessage `json:"pages"`
+		Folders    []json.RawMessage `json:"folders"`
+		PageKeys   []string          `json:"pageKeys"`
+		FolderKeys []string          `json:"folderKeys"`
+	}{append([]json.RawMessage{}, pages...), append([]json.RawMessage{}, folders...), rowKeys(pages), rowKeys(folders)}
+	b, err := json.Marshal(rows)
+	if err != nil {
+		return nil, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("engine: %v", r)
+		}
+	}()
+	err = json.Unmarshal([]byte(e.check(string(b))), &out)
 	return out, err
 }
 
@@ -110,6 +128,8 @@ type Settled struct {
 	Added    []Added     `json:"added,omitempty"`
 	Numbered []Numbered  `json:"numbered,omitempty"`
 	Warning  string      `json:"warning,omitempty"`
+	// 完全に消えるページ・フォルダに結び付くレコード（対象の定義の boundEntry）を消す変わり。行の変わりと同じ書き込みで書く
+	Records []RecordChange `json:"records,omitempty"`
 }
 
 // SettleLibrary は、置き場所の行の全部（pages・folders）で、書庫を今の機能台帳に合わせて整える行の変わり: 読めない物を読めない物のフォルダへ移し、読めるようになった物を在った所へ戻し、
@@ -202,7 +222,8 @@ type MovedUnit struct {
 
 // PurgedRows は、読めない物のフォルダの直下の物 id を完全に消す行の変わり（その中の物の行も。ほかのフォルダも持つ行は消さない）と、そのあとの warning W032 の 1 行。
 // 直下に無ければ found が false（core/unreadable.ts の purgedRows）
-func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string) (out Settled, found bool, err error) {
+// src はレコードを引く口（消えるエントリに結び付くレコードを引く。nil なら引かない）
+func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string, src Source) (out Settled, found bool, err error) {
 	p, err := json.Marshal(append([]json.RawMessage{}, pages...))
 	if err != nil {
 		return out, false, err
@@ -213,6 +234,8 @@ func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string) (out Se
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.source = src
+	defer func() { e.source = nil }()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("engine: %v", r)

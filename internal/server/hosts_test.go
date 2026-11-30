@@ -2,9 +2,11 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -88,7 +90,7 @@ func TestTheHostEntranceFollowsTheSetting(t *testing.T) {
 	w := h.Join()
 	<-w.ch // hello
 
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"Masa の Mac"}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u","@matomezu/network:host-name":"Masa の Mac"}`)
 	s := waitHost(t, h, func(s HostStatus) bool { return s.Open })
 	if s.Port == 0 || saved != s.Port || s.Name != "Masa の Mac" || s.HostID != id.HostID {
 		t.Fatalf("open = %+v (saved %d)", s, saved)
@@ -118,7 +120,7 @@ func TestTheHostEntranceFollowsTheSetting(t *testing.T) {
 		t.Fatal("the entrance still listens after it was turned off")
 	}
 
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	if s = waitHost(t, h, func(s HostStatus) bool { return s.Open }); s.Port != port {
 		t.Fatalf("reopened on %d, kept %d", s.Port, port)
 	}
@@ -135,7 +137,7 @@ func TestTheHostEntranceDoesNotTakeAnotherPortWhenTheKeptOneIsTaken(t *testing.T
 	h := emptyHub(t)
 	saved := 0
 	testHost(t, h, kept, &saved)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	s := waitHost(t, h, func(s HostStatus) bool { return s.Failed != "" })
 	if s.Open || s.Failed != HostPortInUse || s.Port != kept || saved != 0 {
 		t.Fatalf("taken = %+v, saved %d", s, saved)
@@ -143,7 +145,7 @@ func TestTheHostEntranceDoesNotTakeAnotherPortWhenTheKeptOneIsTaken(t *testing.T
 	taken.Close()
 	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":false}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Failed == "" })
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	if s = waitHost(t, h, func(s HostStatus) bool { return s.Open }); s.Port != kept {
 		t.Fatalf("reopened = %+v, kept %d", s, kept)
 	}
@@ -155,7 +157,7 @@ func TestTheHostEntranceTellsWhenItStops(t *testing.T) {
 	h := emptyHub(t)
 	saved := 0
 	testHost(t, h, 0, &saved)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Open })
 	w := h.Join()
 	<-w.ch // hello
@@ -190,7 +192,7 @@ func TestAICannotTurnOnTheHostEntrance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"@matomezu/network:connect-hosts":true}}`), nil)
+	p := performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}}`), nil)
 	p.By, p.Participant = "ai", ai
 	if out, err := h.Perform(p); err != nil || out.OK || !strings.Contains(out.Detail, "only by the user") {
 		t.Fatalf("the AI's settings-set = %+v, %v", out, err)
@@ -207,7 +209,7 @@ func TestTheHostEntranceStaysClosedAfterCloseHostEntrance(t *testing.T) {
 	h := emptyHub(t)
 	saved := 0
 	testHost(t, h, 0, &saved)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	port := waitHost(t, h, func(s HostStatus) bool { return s.Open }).Port
 	h.CloseHostEntrance()
 	setHostSettings(t, h, `{"@matomezu/network:host-name":"again"}`)
@@ -230,7 +232,7 @@ func TestRepickingTheHostPortOpensOnAFreeOne(t *testing.T) {
 	h := emptyHub(t)
 	saved := 0
 	testHost(t, h, kept, &saved)
-	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true}`)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Failed == HostPortInUse })
 	if err := h.RepickHostPort(); err != nil {
 		t.Fatal(err)
@@ -241,5 +243,48 @@ func TestRepickingTheHostPortOpensOnAFreeOne(t *testing.T) {
 	}
 	if err := h.RepickHostPort(); err == nil {
 		t.Fatal("repicked an open entrance")
+	}
+}
+
+// 番号は、空いていると答えられるまで取り直す。上限まで取っても塞がっていれば最後に取った番号、答えられなければそのとき取った番号。
+// 確かめる物が無ければ、取った番号をそのまま使う
+func TestPickPort(t *testing.T) {
+	t.Parallel()
+	errClosed := errors.New("closed")
+	cases := []struct {
+		name   string
+		taken  int   // 初めのいくつが塞がっているか
+		fail   bool  // 確かめると誤りを返す
+		none   bool  // 確かめる物が無い
+		want   int   // 使う番号
+		probed []int // 確かめた番号
+	}{
+		{"free at once", 0, false, false, 1, []int{1}},
+		{"taken twice", 2, false, false, 3, []int{1, 2, 3}},
+		{"all taken", 9, false, false, 3, []int{1, 2, 3}},
+		{"cannot ask", 0, true, false, 1, []int{1}},
+		{"nothing to ask", 0, false, true, 1, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			next := 0
+			pick := func() (int, error) { next++; return next, nil }
+			var probed []int
+			var free func(int) (bool, error)
+			if !c.none {
+				free = func(port int) (bool, error) {
+					probed = append(probed, port)
+					if c.fail {
+						return false, errClosed
+					}
+					return port > c.taken, nil
+				}
+			}
+			got, err := pickPort(pick, free, 3)
+			if err != nil || got != c.want || !slices.Equal(probed, c.probed) {
+				t.Fatalf("port %d, %v, probed %v; want %d, probed %v", got, err, probed, c.want, c.probed)
+			}
+		})
 	}
 }

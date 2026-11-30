@@ -16,10 +16,13 @@ export const UNPAIR_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id
 // ペアリングしたホスト pairedHost（レコードの id）からの頼みを、利用者の頼みとして受けるようにする確かめ（詳しい所の「〈ホスト〉から届いた指示」でユーザーを選ぶと開く）
 export const AS_USER_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "as-user" })
 
-// ペアリングしたホスト pairedHost（レコードの id）から届いたレシーバー宛ての 1 通を受けるようにする確かめ（詳しい所の「〈ホスト〉から届いたプラグイン宛ての 1 通」で受けるを選ぶと開く）
+// ペアリングしたホスト pairedHost（レコードの id）のプラグインメッセージを許可する確かめ（詳しい所の「プラグインメッセージを許可する」で「はい」を選ぶと開く）
 export const ACCEPT_RECEIVER_PAYLOADS_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({
   id: "accept-receiver-payloads",
 })
 
 // ペアリングしたホスト pairedHost（レコードの id）の様子: 待ち受けアドレス・鍵の印・最後につながった時刻（詳しい所の歯車から開く）
 export const PAIRED_HOST_INFO_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "paired-host-info" })
+
+// つながらないホストを片付ける（「ほかのホスト」の見出しの右のアイコンから開く）: つながっていないペアリングしたホストを選んで、まとめてペアリングを解く
+export const CLEAN_UP_HOSTS_DIALOG = kit.defineDialog({ id: "clean-up-hosts" })

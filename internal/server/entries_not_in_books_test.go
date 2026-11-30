@@ -100,12 +100,14 @@ func TestRowsNotInBooksGoToTheEngine(t *testing.T) {
 			t.Fatalf("the entry of %s = %q; want %q", page, got, want)
 		}
 	}
+	var metaFolders []string // 最後に問うたバルクの、名前を見るためだけに渡したブック・バインダの行
 	inputs := func(steps ...engine.BulkAction) (pages, folders, annotated []string) {
 		t.Helper()
 		in := engine.Input{Actions: steps}
 		if err := hub.performInputs(&in); err != nil {
 			t.Fatal(err)
 		}
+		metaFolders = idsOf(in.MetaFolders)
 		// 用意に無いシステムフォルダ（機能台帳に合わせて足した物）の行は数えない
 		folders = slices.DeleteFunc(idsOf(in.Folders), func(id string) bool {
 			return strings.Contains(string(hub.folders[id].body), `"systemFolder"`)
@@ -129,13 +131,16 @@ func TestRowsNotInBooksGoToTheEngine(t *testing.T) {
 
 	pages, folders, annotated = inputs(update("n1a"))
 	same("pages for n1a", pages, []string{"n1a", "n1b"})
-	same("folders for n1a", folders, []string{"n1", "d1", storage.HomeID, "b1", "d2"})
+	same("folders for n1a", folders, []string{"n1", "d1", storage.HomeID, "d2"})
+	// 隣のブック b1 は、名前を見るためだけの行で、中のページごと渡る
+	same("meta folders for n1a", metaFolders, []string{"b1"})
 	same("annotations for n1a", annotated, []string{"n1b"})
 
 	// ブックのページと並べても、同じ行は 1 度だけ渡る
 	pages, folders, annotated = inputs(update("g1"), update("p1"), update("n1b"), update("n1a"), update("g1"))
 	same("pages for g1, p1 and n1", pages, []string{"p1", "g1", "n1a", "n1b"})
-	same("folders for g1, p1 and n1", folders, []string{"b1", "n1", "d1", storage.HomeID, "d2", "b2"})
+	same("folders for g1, p1 and n1", folders, []string{"b1", "n1", "d1", storage.HomeID, "d2"})
+	same("meta folders for g1, p1 and n1", metaFolders, []string{"b2", "f1"})
 	same("annotations for g1, p1 and n1", annotated, []string{"g1", "n1b"})
 
 	for _, page := range []string{"t1", "tn1", "dt1"} {

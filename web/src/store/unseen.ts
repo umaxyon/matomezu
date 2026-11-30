@@ -15,6 +15,7 @@ import {
   HISTORY_LIMIT,
   type HistoryStep,
   insertStep,
+  irreversibleRowsIn,
   LIBRARY_HISTORY,
   NO_HISTORY,
   type RowChange,
@@ -222,7 +223,9 @@ export function createUnseenChanges(deps: {
       pages: of(rows.pages, was.pages, to.pages),
       folders: of(rows.folders, was.folders, to.folders),
     }
+    // 何も変えていない段と、戻せないタイプの物を作る・変える・消す段は入れない
     if (Object.keys(step.pages).length + Object.keys(step.folders).length === 0) return
+    if (irreversibleRowsIn(deps.catalog(), step).length > 0) return
     // 常駐が AI 編集チケットに入れるのは、変えたページと、ブック・バインダ（書庫ホーム・ゴミ箱・フォルダは入れない）
     const ticketed = (id: string) => !isOpenRole((to.folders[id] ?? was.folders[id])?.folderRole ?? "folder")
     const places = [...Object.keys(step.pages), ...Object.keys(step.folders).filter(ticketed)]
@@ -295,6 +298,8 @@ export function createUnseenChanges(deps: {
       also,
       ...rowChangesOf(was, changes),
     }
+    // 戻せないタイプの物を作る・変える・消す段は入れない（その段ごと。一部の行だけ外すと、並びの参照だけが残る）
+    if (irreversibleRowsIn(deps.catalog(), step).length > 0) return
     const places = [...Object.keys(changes.pages), ...Object.keys(changes.folders)]
     unseen = [...unseen.filter(u => u !== over), { step, act: change.act, outermost, places }]
   }

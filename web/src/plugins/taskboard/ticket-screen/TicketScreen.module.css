@@ -1,4 +1,4 @@
-/* 重ね場所（スクリーンの枠）の全面に出る。左のチケットの枠と、右の領域（本文の枠と、その上に重ねる質問の枠）。地は奥の面 */
+/* 重ね場所（スクリーンの枠）の全面に出る。左のチケットの枠と、右の領域（本文の枠と、その上に重ねるクエスチョンの枠）。地は奥の面 */
 .screen {
   --ticket-width: 450px;
   --ticket-folded-width: 40px; /* 本文を最大化して、戻る・巣箱のボタンだけにした幅 */
@@ -34,10 +34,10 @@
 .alone {
   flex: 1;
 }
-/* 右の領域: 本文の枠と、その上に重ねる質問の枠。閉じている間は右へ出る */
+/* 右の領域: 本文の枠と、その上に重ねるクエスチョンの枠。閉じている間は右へ出る */
 .right {
   position: relative;
-  overflow: hidden; /* 閉じて右へ出ている質問の枠が、画面の横スクロールを作らない */
+  overflow: hidden; /* 閉じて右へ出ているクエスチョンの枠が、画面の横スクロールを作らない */
   display: flex;
   flex: 1;
   min-width: 0;
@@ -74,13 +74,36 @@
 .bandEnd {
   margin-left: auto;
 }
-.questionText {
+/* アンサーシートの枠: クエスチョンのページを番号つきで縦に並べる */
+.answers {
+  list-style: none;
   margin: 0;
-  padding: 16px 20px;
-  font-size: 14px;
-  line-height: 1.7;
-  white-space: pre-wrap;
+  padding: 12px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   overflow: auto;
+}
+.answerRow {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  column-gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--skin-border);
+}
+.answerCount {
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--skin-text-muted);
+}
+.answerTitle {
+  font-size: 13px;
+  font-weight: bold;
+}
+.answerButtons {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 20px 16px;
 }
 .band {
   flex: none;

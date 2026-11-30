@@ -1,6 +1,8 @@
-// チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・質問の吹き出し）を見せ、名前・本文・優先度を直すと反映し、
+// チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
-import { CONTROL_CENTER_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiAuth, CONTROL_CENTER_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiPerform } from "./helpers/ai"
+import { storedRecords } from "./helpers/stored"
 
 // 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -42,17 +44,35 @@ async function setup(page: Page) {
     topic: "@matomezu/taskboard:topic-status",
     text: "調べています",
   })
-  await perform(page, "@matomezu/taskboard:ticket-history-add", {
-    ticket,
-    topic: "@matomezu/taskboard:topic-question",
-    text: "どちらの画面ですか",
-  })
   return { project, ticket }
 }
 
-test("URL でチケットを開くと、チケットの枠と本文が右から出る。チケット履歴の質問を押すと質問の枠が出て、閉じられる", async ({
-  page,
-}) => {
+// AI を 1 人参加させ、ワークルーム name に受け入れる。AI の入口に付けるヘッダを返す
+async function member(page: Page, name: string) {
+  const joined = (await (
+    await page.request.post("/api/ai/join", {
+      headers: aiAuth(),
+      data: {
+        ai: "claude",
+        model: "opus-5",
+        env: "wsl-linux",
+        sessionName: name,
+        link: `link-${name}`,
+        sessionId: `s-${name}`,
+      },
+    })
+  ).json()) as { participant: string }
+  const made = await perform(page, "@matomezu/base:workroom-add", { name, bird: "buncho" })
+  await perform(
+    page,
+    "@matomezu/base:participant-accept",
+    { workroom: made.result?.workroom ?? "" },
+    { record: joined.participant },
+  )
+  return { ...aiAuth(), "X-Matomezu-Participant": joined.participant }
+}
+
+test("URL でチケットを開くと、チケットの枠と本文が右から出る。チケット履歴の行は押せない", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
   await page.goto(open(ticket))
@@ -65,7 +85,7 @@ test("URL でチケットを開くと、チケットの枠と本文が右から�
   const size = page.viewportSize()
   expect(box?.height ?? 0).toBeGreaterThan((size?.height ?? 0) - 60)
   await expect(page.locator("footer").getByRole("button", { name: "コントロールセンター" })).toHaveCount(0)
-  // 閉じて右へ出ている質問の枠が、チケットスクリーンを包むスクロールの枠に横スクロールを作らない
+  // 閉じて右へ出ているクエスチョンの枠が、チケットスクリーンを包むスクロールの枠に横スクロールを作らない
   const wide = await screen.evaluate(el => {
     for (let e = el.parentElement; e; e = e.parentElement) {
       const x = getComputedStyle(e).overflowX
@@ -83,15 +103,9 @@ test("URL でチケットを開くと、チケットの枠と本文が右から�
       : -1
   })
   expect(gap).toBe(0)
-  // チケット履歴: 起票の行・状況・質問（吹き出し）
+  // チケット履歴: 起票の行・状況（行は押せない）
   await expect(screen.getByText("チケットを起票しました")).toBeVisible()
   await expect(screen.getByText("調べています")).toBeVisible()
-  await screen.getByRole("button", { name: "どちらの画面ですか" }).click()
-  const question = page.getByRole("region", { name: "質問" })
-  await expect(question.getByText("どちらの画面ですか").last()).toBeVisible()
-  await question.getByRole("button", { name: "閉じる" }).click()
-  await expect(page.getByRole("region", { name: "質問", includeHidden: false })).toHaveCount(0)
-  // 質問だけが吹き出し（押せる）で、状況の行は押せない
   await expect(screen.getByRole("button", { name: "調べています" })).toHaveCount(0)
   // 帯の巣箱（コントロールセンターへ）で閉じる
   // 閉じるときは右へ滑り出る（最初から右に描いて、動かずに消えない）: 押した直後に、見出しは画面の中にあり、右へ動いている
@@ -436,4 +450,77 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   await closer.click()
   await expect(row.getByRole("button", { name: "開く" })).toHaveAttribute("aria-expanded", "false")
   await expect.poll(async () => (await row.boundingBox())?.height ?? 0).toBe(closedHeight)
+})
+
+test("チケットのワーカーブックのクエスチョンは、履歴に名前と様子の吹き出しで出て、押すと右に問いと答えが並ぶ。答えているときは［答える］の「開く／分割で開く」でブックのクエスチョンを開く", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = await member(page, "たずね")
+  const started = await aiPerform(
+    page,
+    { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } },
+    ai,
+  )
+  expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: {
+        title: "配置の相談",
+        questions: [
+          {
+            title: "配置",
+            question: "一覧の列はどちらに？",
+            choices: { pick: "one", options: [{ label: "左" }, { label: "右", recommended: true }] },
+          },
+          { title: "名前", question: "この物の名前は？" },
+        ],
+      },
+    },
+    ai,
+  )
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, binder } = asked.result as { book: string; binder: string }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+
+  // 分けて開ける高さの窓
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(open(ticket))
+  const screen = page.getByRole("region", { name: "チケット" }).first()
+  await screen.getByRole("button", { name: "「配置の相談」 答えています" }).click()
+  const side = page.getByRole("region", { name: "クエスチョン" })
+  await expect(side.getByText("一覧の列はどちらに？")).toBeVisible()
+  await expect(side.getByText("この物の名前は？")).toBeVisible()
+  await expect(side.getByText("答えていない").first()).toBeVisible()
+  // ［答える］は「開く／分割で開く」を聞き、分割で開くと、チケットスクリーンを残してブックのクエスチョン（最初の問い）を開く
+  await side.getByRole("button", { name: "答える" }).click()
+  await page.getByRole("menuitem", { name: "分割で開く" }).click()
+  await expect(page.getByRole("button", { name: /右/ }).first()).toBeVisible()
+  await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+})
+
+test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = await member(page, "たずね")
+  await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "配置の相談", questions: [{ title: "名前", question: "この物の名前は？" }] },
+    },
+    ai,
+  )
+  const { book, binder } = asked.result as { book: string; binder: string }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  const sheet = (opened.result as { sheet: string }).sheet
+  await perform(page, "@matomezu/base:answer-sheet-settle", { book, outcome: "cancelled" }, { record: sheet })
+  expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
+  expect((await perform(page, "@matomezu/base:binder-remove", { binder }, { book })).ok).toBe(true)
+  expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)
 })

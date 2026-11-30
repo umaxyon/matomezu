@@ -96,6 +96,7 @@ function CreateClashConfirm({
       name={asking.args.title}
       numbered={asking.numbered}
       blocked={replaceBlockedOf({ overwrite: asking.there.kind === made ? "ok" : "kind" }, allowed)}
+      replaces={asking.there.id}
       onNumber={onNumber}
       onReplace={onReplace}
       onCancel={onCancel}

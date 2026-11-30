@@ -16,6 +16,7 @@ import (
 	codexlaunch "github.com/umaxyon/matomezu/clients/codex/launch"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
 	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
+	"github.com/umaxyon/matomezu/internal/server"
 )
 
 // devPort は、利用者がポートを選んでいない開発の保管庫（.dev-home）の常駐が待つポート
@@ -41,9 +42,21 @@ func selfExecutable() string {
 // claudeCodeCmd は、Claude Code のプラグインが呼ぶコマンドの組
 type claudeCodeCmd struct {
 	MCP        claudeMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for Claude Code (with the development server when the project is the matomezu repository)."`
-	Hook       claudeHookCmd       `cmd:"" help:"Claude Code's hooks."`
+	Hook       claudeHookCmd       `cmd:"" hook:"" help:"Claude Code's hooks."`
 	Watch      claudeWatchCmd      `cmd:"" help:"Claude Code's monitor: print one line for each thing that should wake this session (with --via mod, for the plugin's mod in Claude Desktop, which submits each line as a prompt)."`
 	RefreshDue claudeRefreshDueCmd `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: print the text to submit after clearing the conversation when the session's AI asked to have its conversation refreshed (refresh-request), or nothing."`
+	ReloadDue  claudeReloadDueCmd  `cmd:"" name:"reload-due" help:"For the plugin's mod at the end of a turn: print reload when the session's plugin is older than the installed one and /reload-plugins brings the update, or nothing."`
+}
+
+type claudeReloadDueCmd struct {
+	Session string `required:"" help:"The session id."`
+}
+
+// Run は、ターンの終わりに、セッションの会話が読み込んだプラグインを今読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・常駐が立っていなければ何も出さない）
+func (c claudeReloadDueCmd) Run() error {
+	claudeDev()
+	reloadDue(os.Stdout, c.Session, runningAPI("api/ai/reload-due"))
+	return nil
 }
 
 type claudeRefreshDueCmd struct {
@@ -76,7 +89,10 @@ func claudeProjectDir() string {
 	return d
 }
 
-type claudeMCPCmd struct{}
+type claudeMCPCmd struct {
+	// ReloadStamp は、プラグインを入れる側が .mcp.json の引数に書いた印（読まない。印が変わると、/reload-plugins が MCP のプロセスを新しい本体で立て直す）
+	ReloadStamp string `name:"reload-stamp" help:"The stamp the plugin's installer writes, so that /reload-plugins starts this MCP again when the plugin or matomezu changed (not read)."`
+}
 
 // Run は、Claude Code の MCP を出す
 func (claudeMCPCmd) Run() error {
@@ -174,13 +190,40 @@ func claudeContextUse(hook hookInput) (contextUse, bool) {
 type claudePromptCmd struct {
 	// Refreshable は、フックを呼ぶプラグインが、リフレッシュリクエストを受けて会話を空にする部品（mod）を持つ（プラグインの hooks.json が渡す。同じ版のプラグインが名乗りと空にする事を揃えて持つ）
 	Refreshable bool `help:"The plugin calling this hook clears the conversation on a refresh request (its mod), so tell matomezu the session can be refreshed."`
+	// Reloadable は、フックを呼ぶプラグインの mod が、ターンの終わりに matomezu claude-code reload-due を訊いて、自分で /reload-plugins を打つ（名乗りと読み直す事を同じ版のプラグインが揃えて持つ）
+	Reloadable bool `help:"The plugin calling this hook reloads itself (its mod runs /reload-plugins when matomezu claude-code reload-due says so)."`
+	// ReloadStamp・RestartStamp は、プラグインを入れる側が、入れた写しの hooks.json に書いた印（会話が読み込んだ物。claudelaunch.CompareStamps）
+	ReloadStamp  string `name:"reload-stamp" help:"The stamp of what /reload-plugins loads, written by the plugin's installer (compared with the installed plugin's)."`
+	RestartStamp string `name:"restart-stamp" help:"The stamp of what only a restart loads (the monitor), written by the plugin's installer."`
 }
 
 // Run は、ターンの始まりを知らせ、待つアノテーションを添える
-func (c claudePromptCmd) Run() error {
+func (c claudePromptCmd) Run(call partCall) error {
 	claudeDev()
-	hookPrompt(hookHost(claudelaunch.HooksSendHost), claudelaunch.HookSetsTitle, claudelaunch.Woken, claudelaunch.ChatThread, c.Refreshable)
+	hookPrompt(promptClient{
+		mismatch:    call.newerPart(),
+		host:        hookHost(claudelaunch.HooksSendHost),
+		titled:      claudelaunch.HookSetsTitle,
+		woken:       claudelaunch.Woken,
+		thread:      claudelaunch.ChatThread,
+		refreshable: c.Refreshable,
+		update:      c.update(),
+	})
 	return nil
+}
+
+// update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら Fix が空）
+func (c claudePromptCmd) update() updateReport {
+	installed, ok := claudelaunch.InstalledStamps(claudelaunch.ConfigDir(), os.Getenv(claudelaunch.PluginRootEnv))
+	if !ok {
+		return updateReport{}
+	}
+	switch u := claudelaunch.CompareStamps(claudelaunch.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, installed, c.Reloadable); u {
+	case claudelaunch.UpdateReload, claudelaunch.UpdateRestart:
+		return updateReport{Fix: string(u), Installed: installed.Key()}
+	default:
+		return updateReport{}
+	}
 }
 
 type claudeModelCmd struct{}
@@ -227,7 +270,7 @@ func (c claudeWatchCmd) Run() error {
 // codexCmd は、Codex のプラグインが呼ぶコマンドの組
 type codexCmd struct {
 	MCP     codexMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Codex, and hand wake notices to its conversations (with the development server when the plugin was installed from the matomezu repository)."`
-	Hook    codexHookCmd    `cmd:"" help:"Codex's hooks."`
+	Hook    codexHookCmd    `cmd:"" hook:"" help:"Codex's hooks."`
 	Deliver deliverCodexCmd `cmd:"" help:"Hand a wake notice to a Codex conversation through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the app-server does not have that conversation, 1 when it failed."`
 }
 
@@ -301,9 +344,9 @@ func codexContextUse(hook hookInput) (contextUse, bool) {
 type codexPromptCmd struct{}
 
 // Run は、ターンの始まりを知らせ、待つアノテーションを添える
-func (codexPromptCmd) Run() error {
+func (codexPromptCmd) Run(call partCall) error {
 	codexDev()
-	hookPrompt(hookHost(codexlaunch.HooksSendHost), codexlaunch.HookSetsTitle, nil, nil, false)
+	hookPrompt(promptClient{host: hookHost(codexlaunch.HooksSendHost), titled: codexlaunch.HookSetsTitle, mismatch: call.newerPart()})
 	return nil
 }
 
@@ -336,20 +379,35 @@ func (c opencodeMCPCmd) Run() error {
 	return m.Run()
 }
 
-// hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（host は AI のプログラムのプロセス id、分からなければ空。
-// titled は、答えに会話の題名 sessionTitle を書くか。woken は、フックが --woken を渡せない AI のプログラムが、裏の知らせで始まったターンを入力から見分ける物。渡せるなら nil。
-// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物。読めない AI のプログラムは nil。
-// refreshable は、フックを呼んだプラグインが、リフレッシュリクエストを受けて会話を空にすると名乗ったか（プラグインがフックの引数で渡す））
-func hookPrompt(host string, titled bool, woken func(prompt string) bool, thread func(host, session string) string, refreshable bool) {
+// promptClient は、話しかけのフックの、AI のプログラムごとの事情（無い物はゼロ値）
+type promptClient struct {
+	host   string // AI のプログラムのプロセス id（分からなければ空）
+	titled bool   // 答えに会話の題名 sessionTitle を書くか
+	// woken は、フックが --woken を渡せない AI のプログラムが、裏の知らせで始まったターンを入力から見分ける物（渡せるなら nil）
+	woken func(prompt string) bool
+	// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物（読めない AI のプログラムは nil）
+	thread func(host, session string) string
+	// refreshable は、フックを呼んだプラグインが、リフレッシュリクエストを受けて会話を空にすると名乗ったか（プラグインがフックの引数で渡す）
+	refreshable bool
+	// update は、会話が読み込んだプラグインが今入っている物より古いかの知らせ（その AI の事情で比べる。比べない AI は空）
+	update updateReport
+	// mismatch は、部品が、それを動かすこの matomezu より新しい事（partCall.newerPart。新しくない・分からないなら nil）
+	mismatch *server.PartMismatch
+}
+
+// hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（c は AI のプログラムごとの事情）
+func hookPrompt(c promptClient) {
 	hook := stdinHook()
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
-	hook.Host = host
-	hook.Titled = titled
-	hook.Woken = hook.Woken || (woken != nil && woken(hook.Prompt))
+	hook.Host = c.host
+	hook.Titled = c.titled
+	hook.Woken = hook.Woken || (c.woken != nil && c.woken(hook.Prompt))
 	hook.Rename = renameAdeWorkspace
-	hook.Thread = thread
-	hook.Refreshable = refreshable
+	hook.Thread = c.thread
+	hook.Refreshable = c.refreshable
+	hook.Update = c.update
+	hook.PartMismatch = c.mismatch
 	talked(os.Stdout, hook, notes.String(), formatHook, runningAPI("api/ai/talked"))
 }
 

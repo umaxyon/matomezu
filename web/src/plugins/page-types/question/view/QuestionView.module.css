@@ -1,0 +1,162 @@
+/* ステージいっぱいの入れ物（中を上下にスクロールする） */
+.question {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  cursor: default;
+}
+/* 問いの列: 読みやすい幅で真ん中に */
+.sheet {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* シートの様子の 1 行（まだ問われていない・送った・キャンセルした・取り下げた） */
+.state {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--theme-line);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.state[data-state="submitted"] {
+  border-color: var(--theme-accent);
+  color: var(--theme-accent);
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.count {
+  font-size: 13px;
+  color: var(--theme-hint);
+}
+.title {
+  font-size: 16px;
+  font-weight: bold;
+}
+.text {
+  margin: 0;
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+.choices,
+.review {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* 選択肢: 押せる行。印・名前（推しには ★）・説明 */
+.choice {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.choice:disabled {
+  cursor: default;
+}
+.choice[aria-pressed="true"] {
+  border-color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px var(--theme-accent);
+}
+.mark {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--theme-line);
+  border-radius: 3px;
+}
+.mark[data-pick="one"] {
+  border-radius: 50%;
+}
+.choice[aria-pressed="true"] .mark {
+  border-color: var(--theme-accent);
+  background: radial-gradient(var(--theme-accent) 45%, transparent 50%);
+}
+.choice[aria-pressed="true"] .mark[data-pick="many"] {
+  background: var(--theme-accent);
+}
+.label {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.recommended {
+  font-size: 12px;
+  color: var(--theme-accent);
+}
+.description {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--theme-hint);
+}
+/* 図: 横は列の幅まで縮め、縦は図の比のまま */
+.scrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--theme-line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.write {
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1px solid var(--theme-line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.gap {
+  flex: 1;
+}
+/* 確かめの行: 押すとその問いに戻る */
+.row {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row[data-unanswered] {
+  opacity: 0.55;
+}
+.rowTitle {
+  font-weight: bold;
+  flex: none;
+}
+.rowAnswer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
