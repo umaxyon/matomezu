@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,5 +57,46 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	}
 	if files, _ := h.Plugins(); len(files) != 0 {
 		t.Fatalf("plugins = %+v", files)
+	}
+}
+
+// 同じ id の別の版を 2 つ渡して立つと、あとの物は外す。組み直しても（設定の変更など）外したまま覚えている
+func TestDroppedPluginOfTheSameIDStaysDropped(t *testing.T) {
+	t.Parallel()
+	const dir = "../../test/added-plugins/ex13"
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := plugin.Build(dir, eng.Modules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := *b
+	old.Dir = "/plugins/ex13-old"
+	h, err := NewHub(joinStore(t), eng, b, &old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dropped := func() []DroppedPlugin {
+		t.Helper()
+		got, err := h.PluginProblems()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Dropped
+	}
+	want := []DroppedPlugin{{ID: "ex13", Folder: "ex13-old"}}
+	if got := dropped(); !slices.Equal(got, want) {
+		t.Fatalf("dropped = %+v, want %+v", got, want)
+	}
+	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex13"]}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("enable ex13 = %+v, %v", out, err)
+	}
+	if files, _ := h.Plugins(); len(files) != 1 || files[0].Disabled {
+		t.Fatalf("plugins = %+v", files)
+	}
+	if got := dropped(); !slices.Equal(got, want) {
+		t.Fatalf("dropped after enabling = %+v, want %+v", got, want)
 	}
 }
