@@ -1,4 +1,4 @@
-// ほかのホストの行: 出す名前は常駐が組んだホストエイリアスと行の名前で、様子がまだ無ければペアリングしたときのホスト名と、行は利用者名（無ければホスト名）
+// ほかのホストの行: 出す名前は常駐が組んだホストエイリアスと行の名前で、様子がまだ無ければレコードが持つ最後に聞いたホスト名と、行は利用者名（無ければホスト名）
 import { expect, test } from "bun:test"
 import { hostRows, ipOf, notConnected, staleIds } from "../../../web/src/plugins/network/hosts"
 
@@ -16,7 +16,7 @@ const record = (id: string, hostId: string, name: string, userName: string) => (
   receiverPayloads: "not-accepted" as const,
 })
 
-test("出す名前は常駐が組んだ物を使い、様子が無ければペアリングしたときのホスト名と、行は利用者名", () => {
+test("出す名前は常駐が組んだ物を使い、様子が無ければレコードが持つ最後に聞いたホスト名と、行は利用者名", () => {
   const rows = hostRows(
     [
       record("p1", "c41e".repeat(16), "old", "bob"),
