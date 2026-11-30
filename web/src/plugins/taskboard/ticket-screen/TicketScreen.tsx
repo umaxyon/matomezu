@@ -238,7 +238,6 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 bubble={shown}
                 pages={shownPages}
                 by={birdOf(shown.sheet.workroom)}
-                onAnswer={() => shower.full(shown.sheet.book, shownPages[0]?.id)}
                 onClose={() => set({ sheet: undefined })}
               />
             ) : null}

@@ -451,7 +451,7 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   await expect.poll(async () => (await row.boundingBox())?.height ?? 0).toBe(closedHeight)
 })
 
-test("チケットのワーカーブックのクエスチョンは、履歴に名前と様子の吹き出しで出て、押すと右に問いと答えが並ぶ。答えているときは［答える］でブックのクエスチョンを開く", async ({
+test("チケットのワーカーブックのクエスチョンは、履歴に名前と様子の吹き出しで出て、押すと右に問いと答えが並ぶ。答えているときは［答える］の「開く／分割で開く」でブックのクエスチョンを開く", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -486,6 +486,8 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
   expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
 
+  // 分けて開ける高さの窓
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(open(ticket))
   const screen = page.getByRole("region", { name: "チケット" }).first()
   await screen.getByRole("button", { name: "「配置の相談」 答えています" }).click()
@@ -493,7 +495,9 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   await expect(side.getByText("一覧の列はどちらに？")).toBeVisible()
   await expect(side.getByText("この物の名前は？")).toBeVisible()
   await expect(side.getByText("答えていない").first()).toBeVisible()
-  // ［答える］で、ブックのクエスチョン（最初の問い）を開く
+  // ［答える］は「開く／分割で開く」を聞き、分割で開くと、チケットスクリーンを残してブックのクエスチョン（最初の問い）を開く
   await side.getByRole("button", { name: "答える" }).click()
+  await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(page.getByRole("button", { name: /右/ }).first()).toBeVisible()
+  await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
 })
