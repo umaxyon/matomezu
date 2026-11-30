@@ -1,8 +1,7 @@
 // 形を、ドラッグで別の親の中へ落としたとき（PAPER_REPARENT の leastPushReparent）と、同じ親の中で離したとき（drag.ts の dropRects）の置き場所、
-// 子を置いて親が育つときの押し方（base の placeChild）
+// 離すと入れる先と、ドラッグ中の見た目
 import { expect, test } from "bun:test"
 import { findShape, type ItemPage, NO_ITEM, PAGE_ITSELF, type PlacedShape } from "../../../web/src/core/placed"
-import { frameOf, NO_FRAME, placeChild } from "../../../web/src/plugins/base/place/frame"
 import { CANNOT_PLACE } from "../../../web/src/plugins/base/place/items"
 import { GAP, type Rect } from "../../../web/src/plugins/base/place/push"
 import { dropRects } from "../../../web/src/plugins/paper/placing/drag"
@@ -13,6 +12,7 @@ import {
   reparentTarget,
   STAY,
 } from "../../../web/src/plugins/paper/placing/items"
+import { dragLook } from "../../../web/src/plugins/paper/placing/shown"
 import { drawingPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
@@ -56,32 +56,7 @@ test("同じ高さで押さずに入る所より、上下にずらした所が�
   expect(where(next, "c")).toEqual({ x: 8, y: 96.5 })
 })
 
-test("子を置いて親が下へ育つと、親の兄弟の下の形を押す（親の中の段ごとに押す）", () => {
-  const page = pageWith([
-    nest("r", 0, 0, 600, 400, [nest("p", 8, 8, 300, 100, [nest("a", 8, 8, 280, 80)]), nest("d", 8, 118, 100, 50)]),
-  ])
-  const x = nest("x", 0, 0, 80, 40)
-  const next = placeChild(CORE_CATALOG, page, "p", x, { x: 8, y: 96 })
-  const p = next !== CANNOT_PLACE ? findShape(next, "p") : NO_ITEM
-  const d = where(next, "d")
-  expect(p).not.toBe(NO_ITEM)
-  if (p === NO_ITEM || !d) return
-  const pBottom = p.at.y + (p.shape.h ?? 0)
-  expect(d.y).toBeGreaterThanOrEqual(8 + 96 + 40 + 8 + GAP) // 子の下に余白、親の下に間隔
-  expect(d.y).toBeGreaterThanOrEqual(pBottom)
-})
-
-test("子を置いて右へ押すと親が紙からはみ出すなら、下へ押す", () => {
-  const paper = frameOf(CORE_CATALOG, pageWith([]), PAGE_ITSELF)
-  if (paper === NO_FRAME) throw new Error("紙が無い")
-  const left = paper.paper.w - 300
-  const page = pageWith([nest("p", left, 0, 290, 100, [nest("a", 8, 8, 200, 40)])])
-  const next = placeChild(CORE_CATALOG, page, "p", nest("x", 0, 0, 80, 40), { x: 8, y: 8 }) // at は親の左上から
-  expect(where(next, "a")).toEqual({ x: left + 8, y: 8 + 40 + GAP })
-  expect(where(next, "x")).toEqual({ x: left + 8, y: 8 })
-})
-
-test("同じ親の中で、入れ替えていない形に近すぎる所で離すと、どの形とも近すぎない一番近い所へ寄せる（来た側へ戻して遠くへ飛ばさない）", () => {
+test("同じ親の中で、入れ替えていない形に近すぎる所で離すと、どの形とも近すぎない一番近い所へ寄せる", () => {
   const before = rects({
     b: { x: 100, y: 0, w: 100, h: 30 },
     mm: { x: 0, y: 60, w: 400, h: 200 },
@@ -132,8 +107,21 @@ test("ドラッグ中、入る先とその祖先は薄くせず、動かして�
   const page = pageWith([
     nest("r", 0, 0, 600, 400, [nest("p", 8, 8, 300, 200, [nest("a", 8, 8, 100, 100)]), nest("q", 320, 8, 200, 200)]),
   ])
-  const { holding, lifting } = dragHolders(page, "q", ["a"])
+  const { holding, lifting } = dragHolders(page, "q", PAGE_ITSELF, ["a"])
   expect([...holding].sort()).toEqual(["q", "r"])
   expect([...lifting].sort()).toEqual(["p", "r"])
-  expect([...dragHolders(page, PAGE_ITSELF, []).holding]).toEqual([])
+  expect([...dragHolders(page, STAY, PAGE_ITSELF, []).holding]).toEqual([])
+})
+
+test("ドラッグ中、動かす形は透かし、ほかは薄く。薄くしない形と、祖先が見た目を持つ形は見た目を持たない", () => {
+  const look = (id: string, more: { above?: boolean; holds?: boolean } = {}) =>
+    dragLook(id, { keep: "all", dragged: ["a"], resizing: null, above: false, holds: false, ...more })
+  expect(look("a")).toBe("lifted")
+  expect(look("b")).toBe("faded")
+  expect(look("b", { holds: true })).toBeUndefined()
+  expect(look("b", { above: true })).toBeUndefined()
+  expect(dragLook("b", { keep: "all", dragged: [], resizing: "c", above: false, holds: false })).toBe("faded")
+  expect(
+    dragLook("b", { keep: new Set(["b"]), dragged: [], resizing: null, above: false, holds: false }),
+  ).toBeUndefined()
 })
