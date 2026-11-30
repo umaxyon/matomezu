@@ -63,3 +63,21 @@ test("子を持つ内包ボックスの縦の位置を下にする下書きは�
   const child = (shapeOf(settled, "b1").shape as unknown as { shapes: { y: number }[] }).shapes[0]
   expect(child?.y).toBeLessThan(list.y)
 })
+
+test("下書きで育った形は、確定したときと同じく、近づきすぎる下の形を押して見せる（ほかの下書きは残す）", () => {
+  const below = {
+    id: "s2",
+    item: "@matomezu/box:shape-box",
+    x: 40,
+    y: 300,
+    w: 300,
+    h: 80,
+    props: {},
+    blocks: blocksOf("s2", "下"),
+  }
+  const two = { ...page, items: [...(page.items ?? []), below] } as unknown as ItemPage
+  const draft = replaceShape(two, "b1", s => ({ ...s, h: 300 }) as PlacedShape) as ItemPage
+  const settled = settledDraft(CORE_CATALOG, two, draft)
+  expect(shapeOf(settled, "b1").shape.h).toBe(300)
+  expect(shapeOf(settled, "s2").shape.y).toBeGreaterThanOrEqual(40 + 300)
+})
