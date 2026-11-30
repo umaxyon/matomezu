@@ -1,7 +1,7 @@
 // クエスチョンのビュー: 答えているシートがあれば、選択肢を押すと答えがシートに貯まり、［次へ］で次の問いへ、最後の問いのあとは答えを確かめる画面になる。
 // 答えていない問いは「答えていない」と出し、［キャンセル］でシートを閉じると、読むだけの画面に戻る。シートが無ければ「まだ問われていません」と出し、押せない
 import { afterEach, expect, test } from "bun:test"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET } from "../../../../web/src/plugins/base"
 import { QUESTION as QUESTION_TYPE } from "../../../../web/src/plugins/page-types/question/question"
@@ -73,6 +73,7 @@ test("選択肢を押すと答えがシートに貯まり、［次へ］で次�
   expect(sheet().state).toBe("cancelled")
   expect(screen.getByText("キャンセルしました")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
+  expect(screen.queryByText("この物の名前は？")).toBeNull()
 })
 
 test("シートが無ければ「まだ問われていません」と出し、選択肢は押せない", () => {
@@ -81,7 +82,7 @@ test("シートが無ければ「まだ問われていません」と出し、�
   expect((screen.getByRole("button", { name: /左/ }) as HTMLButtonElement).disabled).toBe(true)
 })
 
-test("サブミットしたシートは、答えを読むだけで見せ、選択肢も書く所も変えられない", () => {
+test("サブミットしたシートは、問いを出さず「回答済み」だけを出す（ワーカーブックでなければ、作業のレコードへのリンクも出さない）", () => {
   const sent = {
     ...answering.s1,
     state: "submitted",
@@ -89,14 +90,23 @@ test("サブミットしたシートは、答えを読むだけで見せ、選�
     settledAt: AT,
   }
   setup({ s1: sent })
-  expect(screen.getByText("サブミットしました")).toBeTruthy()
-  const right = screen.getByRole("button", { name: /右/ }) as HTMLButtonElement
-  expect(right.getAttribute("aria-pressed")).toBe("true")
-  expect(right.disabled).toBe(true)
-  expect((screen.getByRole("textbox") as HTMLTextAreaElement).readOnly).toBe(true)
-  expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
-  // ワーカーブックでないブックのクエスチョンには、作業のレコードへのリンクを出さない
+  expect(screen.getByText("回答済み")).toBeTruthy()
+  expect(screen.queryByText("一覧の列はどちらに？")).toBeNull()
+  expect(screen.queryByRole("textbox")).toBeNull()
   expect(screen.queryByRole("button", { name: /」へ/ })).toBeNull()
+})
+
+test("問いの並びは、答えた問いに ✓ を付け、答えている間は最後に「確かめる」を出す。押すと確かめの画面", () => {
+  setup(answering)
+  const outline = screen.getByRole("navigation", { name: "問い" })
+  const row = (name: string) => within(outline).getByRole("button", { name: new RegExp(name) })
+  expect(row("配置").getAttribute("aria-current")).toBe("step")
+  expect(row("配置").textContent).not.toContain("✓")
+  fireEvent.click(screen.getByRole("button", { name: /右/ }))
+  expect(row("配置").textContent).toContain("✓")
+  fireEvent.click(within(outline).getByRole("button", { name: /確かめる/ }))
+  expect(screen.getByText("答えを確かめる")).toBeTruthy()
+  expect(row("配置").getAttribute("aria-current")).toBeNull()
 })
 
 test("クエスチョンを消すダイアログは、答えごと消えて元に戻せないと添える", () => {
