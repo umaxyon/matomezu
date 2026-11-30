@@ -340,9 +340,9 @@ test("伝言を書いている間に AI が付ける先の物を消すと、右�
   const panel = page.getByRole("complementary", { name: "右サイドパネル" })
   await page.locator(`[data-item="${one}"]`).click({ button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.locator(`[data-item="${two}"]`).click()
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   const text = panel.getByLabel("伝言", { exact: true })
   await text.fill("書きかけ")
   const remove = (item: string) =>
