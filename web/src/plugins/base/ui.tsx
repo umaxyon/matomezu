@@ -306,6 +306,7 @@ export {
   SettingRow,
   TextSettingControl,
   UserSettings,
+  useAvatar,
   useOpenSettings,
   useUserName,
   useUserNameGuard,

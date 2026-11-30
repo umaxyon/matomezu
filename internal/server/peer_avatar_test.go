@@ -27,22 +27,25 @@ func TestAvatarReachesThePairedHost(t *testing.T) {
 	if got, err := a.Asset(info.Asset); err != nil || got == nil {
 		t.Fatalf("A has not put the picture: %v", err)
 	}
+	if got := a.HostPeers().Paired[0].Avatar; got != info.Asset {
+		t.Fatalf("A tells the windows the avatar %q", got)
+	}
 	setHostSettings(t, b, `{"@matomezu/base:avatar":null}`)
 	waitFor(t, "A drops B's avatar", func() bool { return a.pairedHostRecords()[0].Avatar == "" })
 }
 
 // 相手が答えた id と違う画像が届いたら、レコードには前の値を残す。古い版の相手（avatar を答えない）は、アバターが無いと読む
-func TestAvatarOfKeepsTheOldOneWhenThePictureDiffers(t *testing.T) {
+func TestKeepPeerAvatarKeepsTheOldOneWhenThePictureDiffers(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
 	png := rasterBytes(t, "png", 2, 2)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(png) }))
 	defer srv.Close()
 	was, told := strings.Repeat("a", 64), strings.Repeat("b", 64)
-	if got := h.avatarOf(srv.Client(), srv.URL, was, told); got != was {
-		t.Fatalf("avatarOf = %s, want the old one", got)
+	if got := h.keepPeerAvatar(srv.Client(), srv.URL, was, told); got != was {
+		t.Fatalf("keepPeerAvatar = %s, want the old one", got)
 	}
-	if got := h.avatarOf(srv.Client(), srv.URL, was, ""); got != "" {
-		t.Fatalf("avatarOf = %s, want none", got)
+	if got := h.keepPeerAvatar(srv.Client(), srv.URL, was, ""); got != "" {
+		t.Fatalf("keepPeerAvatar = %s, want none", got)
 	}
 }

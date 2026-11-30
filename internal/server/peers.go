@@ -140,7 +140,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	ps.mu.Unlock()
 	h.tellPeers()
 	if err == nil {
-		h.noteConnected(r.HostID, &peerHeard{hello.Name, hello.UserName, h.avatarOf(c, base, r.Avatar, hello.Avatar)})
+		h.noteConnected(r.HostID, &peerHeard{hello.Name, hello.UserName, h.keepPeerAvatar(c, base, r.Avatar, hello.Avatar)})
 		go h.refetchPlugins(e, r.HostID)
 		h.refetchRooms(e, r.HostID)
 	}
