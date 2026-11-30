@@ -533,7 +533,7 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
   await page.getByRole("button", { name: "次へ" }).click()
   await expect(link).toHaveCount(0)
   await page.getByRole("button", { name: "サブミット" }).click()
-  await expect(page.getByText("サブミットしました", { exact: true })).toBeVisible()
+  await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
   // チケットスクリーンは分けて開いたまま在るので、選ばせずにそれを見せる（開き方は横断検索の当たりと同じ、チケットの開き方）
   await link.click()
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)

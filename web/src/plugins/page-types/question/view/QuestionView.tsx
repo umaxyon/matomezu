@@ -1,9 +1,10 @@
 // クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
 // 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［キャンセル］はこのクエスチョン全部をやめる。
-// 答えているシートが無ければ（まだ問われていない・送った・キャンセルした・取り下げた）、シートの答えを読むだけで見せる。
-// 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）。
-// サブミットしたら、様子の行の右に、クエスチョンの在るワーカーブックの作業のレコードへのリンク（base の WorkRecordLink）を出す
+// まだ問われていなければ、問いを読むだけで見せる。決着したら（送った・キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
+// （送ったら、クエスチョンの在るワーカーブックの作業のレコードへのリンク（base の WorkRecordLink）も。答えはチケットスクリーンで見る）。
+// 中身は読む幅の列（最大の幅で真ん中に寄せる）に描く。ビューが広ければ列の左に問いの並び、狭ければ上に進み具合の線を出す（CSS のコンテナクエリ）。
+// 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）
 import { type MouseEvent, useEffect, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
 import {
@@ -17,10 +18,11 @@ import {
   useShownPage,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET } from "../../../base"
-import { ActionButton, ScrapView, WorkRecordLink } from "../../../base/ui"
+import { ActionButton, ScrapView, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
+import { answered } from "./answered"
 import styles from "./QuestionView.module.css"
 
 // ページを開くコマンドと、アンサーシートに答えを書く・決着させるアクション（base）
@@ -56,38 +58,110 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
     if (e.target instanceof HTMLTextAreaElement) return
     openMenu(e, {})
   }
+  const settled = sheet !== NO_ANSWER_SHEET && sheet.state !== "answering"
+  const checking = reviewing && open !== NO_ANSWER_SHEET
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div className={styles.question} onContextMenu={menu}>
-      <div className={styles.sheet}>
-        <SheetState book={book} sheet={sheet} />
-        {reviewing && open !== NO_ANSWER_SHEET ? (
-          <Review book={book} binder={binder} sheet={open} back={() => setReviewing(false)} />
-        ) : (
-          <Asked book={book} binder={binder} page={page} sheet={sheet} review={() => setReviewing(true)} />
-        )}
+      {settled ? (
+        <Settled book={book} sheet={sheet} />
+      ) : (
+        <div className={styles.column}>
+          <Outline
+            binder={binder}
+            page={page}
+            sheet={open}
+            checking={checking}
+            review={open === NO_ANSWER_SHEET ? undefined : () => setReviewing(true)}
+          />
+          {checking ? (
+            <Review book={book} binder={binder} sheet={open} back={() => setReviewing(false)} />
+          ) : (
+            <Asked book={book} binder={binder} page={page} sheet={open} review={() => setReviewing(true)} />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 決着したシートの様子（真ん中に）。送ったら、ブック book の作業のレコード（チケットなど）へのリンクも
+function Settled({ book, sheet }: { book: string; sheet: AnswerSheet }) {
+  const t = useMessages(kit)
+  const text =
+    sheet.state === "submitted"
+      ? t("Submitted")
+      : sheet.state === "cancelled"
+        ? t("Cancelled")
+        : t("Withdrawn by the AI")
+  return (
+    <div className={styles.settled} data-state={sheet.state}>
+      <div className={styles.settledBody}>
+        <span className={styles.settledMark} aria-hidden="true">
+          {sheet.state === "submitted" ? "✓" : "–"}
+        </span>
+        <p className={styles.settledText}>{text}</p>
+        {sheet.state === "submitted" ? <WorkRecordLink book={book} /> : null}
       </div>
     </div>
   )
 }
 
-// シートの様子の 1 行（答えている間は出さない）。サブミットしたら、右にブック book の作業のレコード（チケットなど）へのリンクを出す
-function SheetState({ book, sheet }: { book: string; sheet: AnswerSheet | typeof NO_ANSWER_SHEET }) {
+// 問いの並び（広いビューで列の左）と進み具合の線（狭いビューで上）。答えた問いには ✓。押すとその問いへ。答えている間は、最後に「確かめる」
+function Outline({
+  binder,
+  page,
+  sheet,
+  checking,
+  review,
+}: {
+  binder: BinderEntry
+  page: ItemPage
+  sheet: AnswerSheet | typeof NO_ANSWER_SHEET
+  checking: boolean
+  review: (() => void) | undefined
+}) {
   const t = useMessages(kit)
-  if (sheet !== NO_ANSWER_SHEET && sheet.state === "answering") return null
-  const text =
-    sheet === NO_ANSWER_SHEET
-      ? t("Not asked yet")
-      : sheet.state === "submitted"
-        ? t("Submitted")
-        : sheet.state === "cancelled"
-          ? t("Cancelled")
-          : t("Withdrawn by the AI")
+  const openPage = useCommand(PAGE_OPEN)
+  const done = (p: ItemPage) => sheet !== NO_ANSWER_SHEET && answered(sheet.answers[p.id])
   return (
-    <p className={styles.state} data-state={sheet === NO_ANSWER_SHEET ? "none" : sheet.state}>
-      <span>{text}</span>
-      {sheet !== NO_ANSWER_SHEET && sheet.state === "submitted" ? <WorkRecordLink book={book} /> : null}
-    </p>
+    <>
+      <nav className={styles.outline} aria-label={t("Questions")}>
+        <ol className={styles.outlineList}>
+          {binder.pages.map((p, i) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                className={styles.outlineRow}
+                aria-current={!checking && p.id === page.id ? "step" : undefined}
+                data-done={done(p) || undefined}
+                onClick={() => openPage.run(p.id)}
+              >
+                <span className={styles.outlineMark} aria-hidden="true">
+                  {done(p) ? "✓" : i + 1}
+                </span>
+                <span className={styles.outlineTitle}>{p.title}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        {review && (
+          <button
+            type="button"
+            className={styles.outlineCheck}
+            aria-current={checking ? "step" : undefined}
+            onClick={review}
+          >
+            {t("Check")} →
+          </button>
+        )}
+      </nav>
+      <div className={styles.steps} aria-hidden="true">
+        {binder.pages.map(p => (
+          <i key={p.id} data-now={(!checking && p.id === page.id) || undefined} data-done={done(p) || undefined} />
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -102,13 +176,13 @@ function Asked({
   book: string
   binder: BinderEntry
   page: ItemPage
-  sheet: AnswerSheet | typeof NO_ANSWER_SHEET
+  sheet: AnswerSheet | typeof NO_ANSWER_SHEET // 答えているシート（無ければ、まだ問われていない）
   review: () => void
 }) {
   const t = useMessages(kit)
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
-  const answering = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
+  const answering = sheet
   // 答えを書けるか（行えなければ、押す・書くを始めない）
   const allowed = useAllowedOn(
     ANSWER,
@@ -133,54 +207,54 @@ function Asked({
   }
   return (
     <>
-      <header className={styles.head}>
-        <span className={styles.count}>
-          {at + 1} / {binder.pages.length}
-        </span>
-        <span className={styles.title}>{page.title}</span>
-      </header>
-      <p className={styles.text}>{questionOf(page)}</p>
-      {choices && (
-        <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
-          {choices.options.map(o => {
-            const chosen = answer.chosen?.includes(o.id) === true
-            return (
-              <li key={o.id}>
-                <button
-                  type="button"
-                  className={styles.choice}
-                  aria-pressed={chosen}
-                  disabled={open === NO_ANSWER_SHEET}
-                  onClick={() => put(pressed(answer, o.id, choices.pick))}
-                >
-                  <span className={styles.mark} data-pick={choices.pick} aria-hidden="true" />
-                  <span className={styles.label}>
-                    {o.label}
-                    {o.recommended && <span className={styles.recommended}>★ {t("Recommended")}</span>}
-                  </span>
-                  {o.description && <span className={styles.description}>{o.description}</span>}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {scrap && (
-        <div className={styles.scrap}>
-          <ScrapView scrap={scrap.props as Parameters<typeof ScrapView>[0]["scrap"]} />
-        </div>
-      )}
-      <textarea
-        className={styles.write}
-        aria-label={t("Other answer or note")}
-        placeholder={t("Other answer or note")}
-        value={text}
-        readOnly={open === NO_ANSWER_SHEET}
-        onChange={e => setText(e.target.value)}
-        onBlur={() => {
-          if (text !== (answer.text ?? "")) put(written(answer, text))
-        }}
-      />
+      <div className={styles.main}>
+        {sheet === NO_ANSWER_SHEET && <p className={styles.state}>{t("Not asked yet")}</p>}
+        <header className={styles.head}>
+          <span className={styles.count}>
+            {at + 1} / {binder.pages.length}
+          </span>
+        </header>
+        <h2 className={styles.title}>{page.title}</h2>
+        <p className={styles.text}>{questionOf(page)}</p>
+        {scrap && <Figure book={book} scrap={scrap.props as Parameters<typeof ScrapView>[0]["scrap"]} />}
+        {choices && (
+          <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
+            {choices.options.map(o => {
+              const chosen = answer.chosen?.includes(o.id) === true
+              return (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    className={styles.choice}
+                    aria-pressed={chosen}
+                    disabled={open === NO_ANSWER_SHEET}
+                    onClick={() => put(pressed(answer, o.id, choices.pick))}
+                  >
+                    <span className={styles.mark} data-pick={choices.pick} aria-hidden="true" />
+                    <span className={styles.label}>
+                      {o.label}
+                      {o.recommended && <span className={styles.badge}>★ {t("Recommended")}</span>}
+                    </span>
+                    {o.description && <span className={styles.description}>{o.description}</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <textarea
+          className={styles.write}
+          aria-label={t("Other answer or note")}
+          placeholder={t("Other answer or note")}
+          value={text}
+          readOnly={open === NO_ANSWER_SHEET}
+          onChange={e => setText(e.target.value)}
+          onBlur={() => {
+            if (text !== (answer.text ?? "")) put(written(answer, text))
+          }}
+        />
+        {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}
+      </div>
       {open !== NO_ANSWER_SHEET && (
         <footer className={styles.buttons}>
           <ActionButton
@@ -220,40 +294,45 @@ function Review({
   const canSettle = useAllowedOn(SETTLE, { book, outcome: "submitted" }, { record: sheet.id }).ok
   return (
     <>
-      <header className={styles.head}>
-        <span className={styles.title}>{t("Check your answers")}</span>
-      </header>
-      <ul className={styles.review}>
-        {binder.pages.map(p => {
-          const answer = answerIn(sheet.answers[p.id])
-          const labels = (choicesOf(p)?.options ?? []).filter(o => answer.chosen?.includes(o.id)).map(o => o.label)
-          const none = labels.length === 0 && !answer.text
-          return (
-            <li key={p.id}>
-              <button
-                type="button"
-                className={styles.row}
-                data-unanswered={none || undefined}
-                onClick={() => {
-                  back()
-                  openPage.run(p.id)
-                }}
-              >
-                <span className={styles.rowTitle}>{p.title}</span>
-                <span className={styles.rowAnswer}>
-                  {none
-                    ? t("Not answered")
-                    : answer.text && labels.length > 0
-                      ? t("{chosen} “{text}”", { chosen: labels.join(t(", ")), text: answer.text })
-                      : answer.text
-                        ? t("“{text}”", { text: answer.text })
-                        : labels.join(t(", "))}
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      <div className={styles.main}>
+        <h2 className={styles.title}>{t("Check your answers")}</h2>
+        <p className={styles.hint}>{t("Press a row to go back to its question")}</p>
+        <ul className={styles.review}>
+          {binder.pages.map(p => {
+            const answer = answerIn(sheet.answers[p.id])
+            const labels = (choicesOf(p)?.options ?? []).filter(o => answer.chosen?.includes(o.id)).map(o => o.label)
+            const none = labels.length === 0 && !answer.text
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={styles.row}
+                  data-unanswered={none || undefined}
+                  onClick={() => {
+                    back()
+                    openPage.run(p.id)
+                  }}
+                >
+                  <span className={styles.rowMark} aria-hidden="true">
+                    {none ? "" : "✓"}
+                  </span>
+                  <span className={styles.rowTitle}>{p.title}</span>
+                  <span className={styles.rowEdit}>{none ? t("Answer") : t("Edit")}</span>
+                  <span className={styles.rowAnswer}>
+                    {none
+                      ? t("Not answered")
+                      : answer.text && labels.length > 0
+                        ? t("{chosen} “{text}”", { chosen: labels.join(t(", ")), text: answer.text })
+                        : answer.text
+                          ? t("“{text}”", { text: answer.text })
+                          : labels.join(t(", "))}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
       <footer className={styles.buttons}>
         <ActionButton danger disabled={!canSettle} onClick={() => settle("cancelled")}>
           {t("Cancel")}
@@ -265,5 +344,33 @@ function Review({
         </ActionButton>
       </footer>
     </>
+  )
+}
+
+// 問いの図と、その元のページ（同じブック book の、図を取ったページ）。元のページを押すと「開く／分割で開く」を選ぶ。元のページが無くなっていれば、押せない
+function Figure({ book, scrap }: { book: string; scrap: Parameters<typeof ScrapView>[0]["scrap"] }) {
+  const t = useMessages(kit)
+  const shown = useShownBook()
+  const found = shown === NO_BOOK ? NO_PAGE : findPage(shown, scrap.page)
+  const choice = useBookOpenChoice({ book, page: scrap.page })
+  return (
+    <figure className={styles.figure}>
+      <div className={styles.scrap}>
+        <ScrapView scrap={scrap} />
+      </div>
+      <figcaption className={styles.source}>
+        {found === NO_PAGE ? (
+          <span className={styles.sourceFrom}>{t("The original page is gone")}</span>
+        ) : (
+          <>
+            <span className={styles.sourceFrom}>{t("From “{page}”", { page: found.page.title })}</span>
+            <button type="button" className={styles.sourceLink} onClick={choice.onClick}>
+              {t("Open the original page")} →
+            </button>
+            {choice.bubble}
+          </>
+        )}
+      </figcaption>
+    </figure>
   )
 }
