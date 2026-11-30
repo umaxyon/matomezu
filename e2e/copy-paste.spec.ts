@@ -12,14 +12,14 @@ test("箱を選んで Ctrl+C・Ctrl+V で貼ると箱が増えて貼った箱が
   const box = (await items(page).first().boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(items(page).first()).toHaveAttribute("data-selected", "true")
-  await page.keyboard.press("Control+c")
-  await page.keyboard.press("Control+v")
+  await page.keyboard.press("ControlOrMeta+c")
+  await page.keyboard.press("ControlOrMeta+v")
   await expect(items(page)).toHaveCount(2)
   await expect(page.locator('[data-item][data-selected="true"]')).toHaveCount(1)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(items(page)).toHaveCount(1)
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await page.keyboard.press("Control+d")
+  await page.keyboard.press("ControlOrMeta+d")
   await expect(items(page)).toHaveCount(2)
 })
 
@@ -45,7 +45,7 @@ test("メニューから写した箱を、別のタブで Ctrl+V で貼る", asy
   await expect(items(other)).toHaveCount(1)
   const box = (await items(other).first().boundingBox())!
   await other.mouse.click(box.x + 400, box.y + 200)
-  await other.keyboard.press("Control+v")
+  await other.keyboard.press("ControlOrMeta+v")
   await expect(items(other)).toHaveCount(2)
 })
 
@@ -54,8 +54,8 @@ test("箱を Ctrl+X で切り取って、Ctrl+V で貼る", async ({ page }) => 
   await addBox(page, 100, 150)
   const box = (await items(page).first().boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await page.keyboard.press("Control+x")
+  await page.keyboard.press("ControlOrMeta+x")
   await expect(items(page)).toHaveCount(0)
-  await page.keyboard.press("Control+v")
+  await page.keyboard.press("ControlOrMeta+v")
   await expect(items(page)).toHaveCount(1)
 })

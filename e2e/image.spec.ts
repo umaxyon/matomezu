@@ -181,7 +181,7 @@ async function pasteFiles(page: Page, files: readonly { name: string; type: stri
     },
     files.map(f => ({ name: f.name, type: f.type, b64: f.bytes.toString("base64") })),
   )
-  await page.keyboard.press("Control+v")
+  await page.keyboard.press("ControlOrMeta+v")
 }
 
 test.describe("画像のファイルを落として置く", () => {
@@ -220,7 +220,7 @@ test.describe("画像のファイルを落として置く", () => {
     // 取り消すと、置いたスクラップだけが消える（取り込んだ画像のページは「画像」に残る）
     const empty = await onPaper(page, 600, 450)
     await page.mouse.click(empty.x, empty.y)
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await expect(placed).toHaveCount(0)
 
     // 同じ画像・別の画像・画像でない物をいっしょに落とす: 画像は右へずらして置き、画像でない物は訳を知らせて飛ばす
