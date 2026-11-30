@@ -3,9 +3,7 @@ import { defineMessages } from "../../../plugin-api"
 
 export const BOX_MESSAGES = defineMessages({
   Box: { en: "Box", ja: "箱" },
-  "Add box": { en: "Add box", ja: "ボックスの追加" },
   Cancel: { en: "Cancel", ja: "キャンセル" },
-  Add: { en: "Add", ja: "追加" },
   "Edit box": { en: "Edit box", ja: "ボックスの編集" },
   OK: { en: "OK", ja: "確定" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
@@ -16,4 +14,8 @@ export const BOX_MESSAGES = defineMessages({
   Top: { en: "Top", ja: "上" },
   Middle: { en: "Middle", ja: "真ん中" },
   Bottom: { en: "Bottom", ja: "下" },
+  "Add block": { en: "Add block", ja: "ブロックの追加" },
+  "Update block": { en: "Update block", ja: "ブロックの変更" },
+  "Remove blocks": { en: "Remove blocks", ja: "ブロックの削除" },
+  "Move block": { en: "Move block", ja: "ブロックの移動" },
 })

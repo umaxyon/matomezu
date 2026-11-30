@@ -56,7 +56,7 @@ const map = () => {
     act(() => {
       r = instance.actions.perform(
         "@matomezu/paper:item-place",
-        { item: "@matomezu/box:shape-box", at: { x, y: 40 }, props: { caption: `箱${x}` } },
+        { item: "@matomezu/box:shape-box", at: { x, y: 40 } },
         { page: page().id },
       )
     })

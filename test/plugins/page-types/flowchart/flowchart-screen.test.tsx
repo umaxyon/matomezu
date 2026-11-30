@@ -7,6 +7,7 @@ import { rectsOf } from "../../../../web/src/plugins/base"
 import { ownSettings } from "../../../../web/src/plugins/base/book-settings"
 import { linesOf } from "../../../../web/src/plugins/items/line/placed"
 import { ALIGN_MARGIN } from "../../../../web/src/plugins/page-types/flowchart/actions"
+import { BOX, placeBox } from "../../../boxes"
 import { flowchart } from "./support"
 
 afterEach(cleanup)
@@ -25,11 +26,23 @@ test("流れの向きはページの設定で、既定は下へ。右へに変�
   expect(ownSettings(page())).toMatchObject({ "@matomezu/flowchart:flow-direction": "right" })
 })
 
+// 名前 label の形 item を置く（箱はブロックで、ほかの形はキャプションで名前を持つ）
+function placeNamed(
+  store: ReturnType<typeof flowchart>["store"],
+  item: string,
+  at: { x: number; y: number },
+  label: string,
+  page: string,
+) {
+  if (item === BOX) return placeBox(store, { item, at }, label, { page })
+  return store.actions.perform("@matomezu/paper:item-place", { item, at, props: { caption: label } } as never, { page })
+}
+
 // 開始 → 処理 → 分岐 → (Yes) 終了 / (No) 処理 2 の流れを置き、線でつなぐ（端は固定して引く）
 function chart(f: ReturnType<typeof flowchart>) {
   const { store, page } = f
   const place = (item: string, x: number, y: number, caption: string) =>
-    store.actions.perform("@matomezu/paper:item-place", { item, at: { x, y }, props: { caption } }, { page: page().id })
+    placeNamed(store, item, { x, y }, caption, page().id)
   act(() => {
     place("@matomezu/shape:shape-rounded", 20, 20, "開始")
     place("@matomezu/box:shape-box", 300, 120, "処理")
@@ -189,11 +202,7 @@ function charts(f: ReturnType<typeof flowchart>, n: number) {
         ["@matomezu/shape:shape-rounded", 20],
         ["@matomezu/box:shape-box", 200],
       ] as const)
-        store.actions.perform(
-          "@matomezu/paper:item-place",
-          { item, at: { x: 20 + i * 140, y: y + (i % 2) * 300 }, props: { caption: `c${i}` } },
-          { page: page().id },
-        )
+        placeNamed(store, item, { x: 20 + i * 140, y: y + (i % 2) * 300 }, `c${i}`, page().id)
     }
   })
   const ids = shapesOf(page()).map(s => s.id)

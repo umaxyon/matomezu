@@ -68,31 +68,21 @@ const items = [
     exitAt: 0.6297,
     enterAt: 0.1303,
   }),
-  S(
-    "796ba4d819",
-    518.4596577305947,
-    431.2473840200773,
-    "@matomezu/box:shape-nest-box",
-    142,
-    64,
-    { caption: "mainのコンテキスト", rule: true, body: "", captionAlign: "center", bodyAlign: "left" },
-    [
+  {
+    ...S("796ba4d819", 518.4596577305947, 431.2473840200773, "@matomezu/box:shape-nest-box", 142, 64, {}, [
       S("538f2d5d3a", 33.95700237315185, 28, "@matomezu/art:shape-db", 73, 80, {
         caption: "全件データ",
         color: "#f4b8b8",
       }),
-    ],
-  ),
-  S(
-    "c585cfbc31",
-    522,
-    628,
-    "@matomezu/box:shape-nest-box",
-    142,
-    64,
-    { caption: "sub1のコンテキスト", rule: true, body: "", captionAlign: "center", bodyAlign: "left" },
-    [S("2ecb224dac", 33, 29, "@matomezu/art:shape-db", 73, 80, { caption: "全件データ", color: "#f4b8b8" })],
-  ),
+    ]),
+    blocks: [{ id: "796ba4d819-b0", text: "**mainのコンテキスト**", align: "center" }],
+  },
+  {
+    ...S("c585cfbc31", 522, 628, "@matomezu/box:shape-nest-box", 142, 64, {}, [
+      S("2ecb224dac", 33, 29, "@matomezu/art:shape-db", 73, 80, { caption: "全件データ", color: "#f4b8b8" }),
+    ]),
+    blocks: [{ id: "c585cfbc31-b0", text: "**sub1のコンテキスト**", align: "center" }],
+  },
   L("505bf85fae", "5a1930dfb5", "796ba4d819", { endHead: "arrow", exitAt: 0.3925, enterAt: 0.9262 }),
   L("5c03fa8cc0", "796ba4d819", "e6a849e362", { route: "straight", endHead: "arrow", exitAt: 0.3343, enterAt: 0.8846 }),
   L("db1f3eb628", "63c963bb4a", "c585cfbc31", { endHead: "arrow", exitAt: 0.375, enterAt: 0.895 }),

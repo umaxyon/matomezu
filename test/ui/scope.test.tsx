@@ -51,7 +51,7 @@ const box = (id: string, x: number) => ({
   y: 40,
   w: 160,
   h: 80,
-  props: { caption: id },
+  props: {},
 })
 
 const drawing = (id: string, settings?: PageOf<typeof DRAWING>["settings"]) =>
@@ -167,7 +167,7 @@ function probeOf(seen: { now: Seen | null }) {
       allowed,
       done:
         seen.now?.done ??
-        perform("@matomezu/paper:item-update", { item: "a", props: { caption: "変えた" } } as never, { page: "px" }),
+        perform("@matomezu/paper:item-update", { item: "a", props: { color: "#336699" } } as never, { page: "px" }),
       command: fit.shown,
       screenCommand: settings.shown,
       menu,

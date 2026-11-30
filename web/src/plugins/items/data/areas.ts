@@ -1,8 +1,8 @@
-// データの枠の中の領域: 枠線の内側に、文字の領域（キャプションと本文。base の文字の塊）と、表やグラフを描く所を上下に並べる。
+// データの枠の中の領域: 枠線の内側に、文字の領域（キャプションと本文。base のキャプションと本文）と、表やグラフを描く所を上下に並べる。
 // 文字の領域は textAt が top なら上、bottom なら下で、none のときとキャプションも本文も無いときは出さない。
 // 文字の領域の高さは本文を全部出した高さで、描く所が CONTENT_MIN より低くなるなら、本文を収まる行まで切る
 import type { Size } from "../../../plugin-api"
-import { blockEmpty, captionTextWidth, TEXT_LOOK, textBlock, textBlockHeight } from "../../base"
+import { captionBodyEmpty, captionBodyHeight, captionBodyLayout, captionTextWidth, TEXT_LOOK } from "../../base"
 import type { DataProps } from "./data"
 
 // 枠の寸法（px）。DataItemView.module.css と同じ値にする
@@ -21,7 +21,7 @@ export const captionWidthOf = (caption: string): number => captionTextWidth(capt
 
 // 文字の領域を出すか
 export const textShown = (p: Pick<DataProps, "textAt" | "caption" | "body">): boolean =>
-  p.textAt !== "none" && !blockEmpty(p)
+  p.textAt !== "none" && !captionBodyEmpty(p)
 
 export interface DataAreas {
   text: { inner: number; least: number; maxH: number; height: number } | null // 文字の領域（出さなければ null。height は余白を含む）
@@ -36,7 +36,7 @@ export function areasOf(props: DataProps, size: Size): DataAreas {
   if (!textShown(props)) return { text: null, content: { w, h }, contentTop: true }
   const inner = innerOf(size.w)
   const maxH = Math.max(h - CONTENT_MIN - 2 * F.padY, 0)
-  const height = textBlock(props, inner, LEAST, maxH).height + 2 * F.padY
+  const height = captionBodyLayout(props, inner, LEAST, maxH).height + 2 * F.padY
   return {
     text: { inner, least: LEAST, maxH, height },
     content: { w, h: Math.max(h - height, 0) },
@@ -46,4 +46,4 @@ export function areasOf(props: DataProps, size: Size): DataAreas {
 
 // 幅 w の枠で、本文を全部出した文字の領域の高さ（余白を含む。出さなければ 0）
 export const textAreaHeight = (props: DataProps, w: number): number =>
-  textShown(props) ? textBlockHeight(props, innerOf(w), LEAST) + 2 * F.padY : 0
+  textShown(props) ? captionBodyHeight(props, innerOf(w), LEAST) + 2 * F.padY : 0

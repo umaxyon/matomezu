@@ -12,6 +12,7 @@ import { PRINT_READY_STATE } from "../../../web/src/plugins/base/print-preview/p
 import { printLaid as printDir } from "../../../web/src/plugins/page-types/dir/print"
 import { printLaid as printTree } from "../../../web/src/plugins/page-types/tree/print"
 import { isEnabled, isShown } from "../../../web/src/store/commands"
+import { boxLabel, placeBox } from "../../boxes"
 import { DIR, drawingPage, FLOWCHART, TREE, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, newStore } from "../../support"
 
@@ -23,11 +24,7 @@ const bookOf = (store: ReturnType<typeof newStore>) => store.state.getState().bo
 function previewing() {
   const store = newStore()
   store.actions.resizeStage("s1", { w: 1400, h: 1000 })
-  store.actions.perform(
-    "@matomezu/paper:item-place",
-    { item: BOX, at: { x: 40, y: 40 }, props: { caption: "箱" } },
-    { page: "p1" },
-  )
+  store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: "p1" })
   expect(store.actions.command("s1", "@matomezu/base:print-preview-open")).toBe(true)
   return store
 }
@@ -90,20 +87,15 @@ test("印刷区画に載っているか: 形は掛かっている印刷区画の
   const store = newStore()
   const done = store.actions.perform("@matomezu/base:page-update", { grows: "right-down" }, { page: "p1" })
   expect(done.ok).toBe(true)
-  const place = (x: number, caption: string) =>
-    store.actions.perform(
-      "@matomezu/paper:item-place",
-      { item: BOX, at: { x, y: 40 }, props: { caption }, crowd: "push" },
-      { page: "p1" },
-    )
+  const place = (x: number, label: string) =>
+    placeBox(store, { item: BOX, at: { x, y: 40 }, crowd: "push" }, label, { page: "p1" })
   const book = () => store.state.getState().books.b1 as Book
   const filled = () => [...(filledSheets(store.catalog.core, pagesOf(book())[0]!) ?? [])].sort()
   const paperW = paperSize(store.catalog.core, pagesOf(book())[0]!)!.w
   expect(place(40, "一").ok).toBe(true)
   expect(filled()).toEqual(["0,0"])
   // 1 つ目の印刷区画の右の端から少しだけはみ出す箱は、1 つ目と 2 つ目の印刷区画の両方に載り、またいだ箱として挙がる
-  const box = (caption: string) =>
-    pagesOf(book())[0]!.items!.find(i => (i.props as { caption?: string }).caption === caption)!
+  const box = (label: string) => pagesOf(book())[0]!.items!.find(i => boxLabel(i) === label)!
   const w = (placedSize(store.catalog.core, box("一") as never) as { w: number }).w
   expect(place(paperW - w + 10, "少し").ok).toBe(true)
   expect(filled()).toEqual(["0,0", "1,0"])

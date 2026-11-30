@@ -6,6 +6,7 @@ import { HOME_ID } from "../../web/src/core/folders"
 import { defineMessages } from "../../web/src/core/i18n/messages"
 import { currentScreen, screenOf } from "../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { AREA_LOOK } from "../../web/src/plugins/items/data/areas"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
@@ -13,6 +14,7 @@ import type { StoreOptions } from "../../web/src/store/state"
 import { definePluginUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
+import { blocksOf } from "../boxes"
 import { drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { savedRows, settleIn, showFirstBook } from "../support"
@@ -521,7 +523,8 @@ test("内包ボックスの子は親の中に描き、子に付いた線も描�
     y,
     w,
     h,
-    props: { caption: id },
+    props: {},
+    blocks: blocksOf(id, id),
     ...(shapes ? { shapes } : {}),
   })
   const book = testBook("n1", "内包", [
@@ -549,20 +552,21 @@ test("内包ボックスの子は親の中に描き、子に付いた線も描�
   expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual(["b"])
   fireEvent.pointerUp(item("b"), { button: 0, pointerId: 2 })
   fireEvent.doubleClick(item("c"))
-  const dialog = screen.getByRole("dialog")
-  expect(within(dialog).getByDisplayValue("c")).toBeTruthy()
+  expect(screen.getByRole("dialog")).toBeTruthy()
+  expect(store.state.getState().dialog).toMatchObject({ id: "@matomezu/box:box-edit", args: { item: "c" } })
 })
 
-test("本文のある箱を選ぶと本文の列の端につまみが出て（中央寄せは左右、左寄せは右だけ）、ドラッグで本文の幅を書く", () => {
+test("本文のあるデータを選ぶと本文の列の端につまみが出て（中央寄せは左右、左寄せは右だけ）、ドラッグで本文の幅を書く", () => {
   const box = (id: string, x: number, captionAlign: string) => ({
     id,
-    item: "@matomezu/box:shape-nest-box",
+    item: "@matomezu/data:shape-data",
     x,
     y: 40,
     w: 220,
-    h: 140,
+    h: 240,
     props: { caption: "見出し", rule: true, body: "本文の幅を縮めるための長い文です。", captionAlign },
   })
+  const inner = 220 - 2 * (AREA_LOOK.border + AREA_LOOK.padX)
   const book = testBook("w1", "幅", [
     drawingPage("p1", { title: "P", items: [box("c", 40, "center"), box("l", 400, "left")] }),
   ])
@@ -585,8 +589,8 @@ test("本文のある箱を選ぶと本文の列の端につまみが出て（�
   fireEvent.pointerMove(grip, { pointerId: 2, clientX: 260 })
   fireEvent.pointerUp(grip, { pointerId: 2, clientX: 260 })
   const placed = pagesOf(store.state.getState().books.w1!)[0]!.items![1]!
-  expect(placed.props).toMatchObject({ bodyWidth: 220 - 18 - 40 })
-  expect(item("l").querySelector<HTMLElement>("hr")?.style.width).toBe(`${220 - 18 - 40}px`) // 区切り線も本文の列の幅
+  expect(placed.props).toMatchObject({ bodyWidth: inner - 40 })
+  expect(item("l").querySelector<HTMLElement>("hr")?.style.width).toBe(`${inner - 40}px`) // 区切り線も本文の列の幅
 })
 
 test("紙の右クリックのメニューの「画面を分割」で分割し、分割している間は同じ所に「ステージを閉じる」が出て、右クリックした側のステージを閉じる", () => {

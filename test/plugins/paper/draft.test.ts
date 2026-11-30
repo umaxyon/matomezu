@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { type ItemPage, type PlacedShape, replaceShape } from "../../../web/src/core/placed"
 import { settledDraft } from "../../../web/src/plugins/paper/placing/draft"
+import { blocksOf } from "../../boxes"
 import { CORE_CATALOG, shapeOf } from "../../support"
 
 // ダイアログの下書きを重ねたページの整え（paper の settledDraft）: 下書きで変わった形は、どの深さの子でも形の整えに通す
@@ -29,7 +30,8 @@ const page = {
       y: 40,
       w: 300,
       h: 240,
-      props: { caption: "箱" },
+      props: {},
+      blocks: blocksOf("b1", "箱"),
       shapes: [list],
     },
   ],
@@ -51,7 +53,7 @@ test("下書きで何も変わらなければ、ページをそのまま返す",
 })
 
 test("子を持つ内包ボックスの縦の位置を下にする下書きは、整えに前の箱を渡し、子が上へずれる", () => {
-  const before = replaceShape(page, "b1", s => ({ ...s, props: { ...s.props, body: "" } }) as PlacedShape) as ItemPage
+  const before = page
   const draft = replaceShape(
     before,
     "b1",

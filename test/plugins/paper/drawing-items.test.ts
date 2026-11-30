@@ -30,22 +30,22 @@ const toolAt = (store: ReturnType<typeof newStore>, stage = "s1") =>
 
 const ready = () => sizedStore()
 
-test("箱を置こうとして紙の上で押すと、置くのをやめ、置き方を渡して追加のダイアログを開く（まだ置かない）。置き方は押した所に置いて選び、断られれば断りの文を返す", () => {
+test("追加のダイアログを持つ形（リスト）を置こうとして紙の上で押すと、置くのをやめ、置き方を渡して追加のダイアログを開く（まだ置かない）。置き方は押した所に置いて選び、断られれば断りの文を返す", () => {
   const store = ready()
-  store.actions.togglePlacing("s1", "@matomezu/box:shape-nest-box")
+  store.actions.togglePlacing("s1", "@matomezu/list:shape-list")
   expect(store.actions.command("s1", PAPER_PLACE.id, pointerFor(store, { x: 100, y: 50 }))).toBe(true)
   expect(page(store).items).toBeUndefined()
   const dialog = store.state.getState().dialog
-  expect(dialog).toMatchObject({ id: "@matomezu/box:nest-box-add", stage: "s1", args: { page: "p1" } })
+  expect(dialog).toMatchObject({ id: "@matomezu/list:list-add", stage: "s1", args: { page: "p1" } })
   expect(screenOf(store.state.getState().window).stages[0]).toMatchObject({ placing: NO_PLACING })
   expect(toolAt(store)).toBe("@matomezu/base:select")
   const { place } = dialog!.args as ShapeAddArgs
   expect(place({ caption: 1 })).toContain("Does not fit on the paper")
   expect(page(store).items).toBeUndefined()
-  expect(place({ caption: "箱" })).toBeNull()
-  const [box] = page(store).items ?? []
-  expect(box).toMatchObject({ x: 100, y: 50, props: { caption: "箱" } })
-  expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual([box!.id])
+  expect(place({ caption: "買う物" })).toBeNull()
+  const [list] = page(store).items ?? []
+  expect(list).toMatchObject({ x: 100, y: 50, props: { caption: "買う物" } })
+  expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual([list!.id])
 })
 
 test("置くときに渡した項目を箱に入れ、書かなかった項目は既定。形に合わない項目なら置かない", () => {
@@ -53,7 +53,7 @@ test("置くときに渡した項目を箱に入れ、書かなかった項目�
   const at = { x: 100, y: 50 }
   store.actions.perform(
     "@matomezu/paper:item-place",
-    { item: "@matomezu/box:shape-nest-box", at, props: { caption: "見出し", body: "本文" } },
+    { item: "@matomezu/box:shape-nest-box", at, props: { color: "#336699" } },
     { page: "p1" },
   )
   expect(page(store).items).toEqual([
@@ -64,7 +64,7 @@ test("置くときに渡した項目を箱に入れ、書かなかった項目�
       y: 50,
       w: 64,
       h: 64,
-      props: { caption: "見出し", rule: false, body: "本文", captionAlign: "center", bodyAlign: "left" },
+      props: { color: "#336699" },
     },
   ])
   const bad = store.actions.perform(
@@ -166,12 +166,12 @@ test("箱の編集は書いた項目だけを変え、位置・大きさと id �
   const at = { x: 10, y: 20 }
   store.actions.perform(
     "@matomezu/paper:item-place",
-    { item: "@matomezu/box:shape-nest-box", at, props: { caption: "前" } },
+    { item: "@matomezu/box:shape-nest-box", at, props: { color: "#336699" } },
     { page: "p1" },
   )
   const done = store.actions.perform(
     "@matomezu/paper:item-update",
-    { item: "n1", props: { caption: "後", body: "本文" } },
+    { item: "n1", props: { vAlign: "bottom" } },
     { page: "p1" },
   )
   expect(done.ok).toBe(true)
@@ -183,7 +183,7 @@ test("箱の編集は書いた項目だけを変え、位置・大きさと id �
       y: 20,
       w: 64,
       h: 64,
-      props: { caption: "後", rule: false, body: "本文", captionAlign: "center", bodyAlign: "left" },
+      props: { color: "#336699", vAlign: "bottom" },
     },
   ])
   const bad = store.actions.perform("@matomezu/paper:item-update", { item: "n1", props: { text: "x" } }, { page: "p1" })

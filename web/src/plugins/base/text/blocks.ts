@@ -4,7 +4,7 @@
 // 寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（BlocksView）はこの値のとおりに描く。文字の幅と折り返しは text.ts（画面でも常駐でも同じ行になる）
 
 import { z } from "zod"
-import { type BodyColumn, FULL_WIDTH } from "./block"
+import { type BodyColumn, FULL_WIDTH } from "./caption-body"
 import { clampRich, parseRich, plainOf, type RichLine, type Run, richWidth, wrapRich } from "./rich"
 import { type Align, AlignSchema, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
 
