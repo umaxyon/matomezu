@@ -6,6 +6,14 @@
 .block {
   position: absolute;
 }
+/* 選んでいるブロック（リストの行と同じ印） */
+.block[data-selected="true"] {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 1px;
+}
+.blocks:focus {
+  outline: none;
+}
 .block[data-align="left"] {
   text-align: left;
 }
