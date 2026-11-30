@@ -166,6 +166,7 @@ export {
   useAvatar,
   useBodyGrips,
   useBookOpenChoice,
+  useBookWork,
   useCloseLeftSidePanel,
   useCloseRightSidePanel,
   useContentAreaShown,
