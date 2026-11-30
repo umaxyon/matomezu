@@ -256,6 +256,7 @@ var migrations = []string{
 	// ペアリングしたホストに、lastConnectedAt（最後に確かめてつながっていた時刻）を足す（Go の移し替え。migrate_paired_host_last_connected.go）
 	`SELECT 1;`,
 	// ペアリングしたホストの nameAtPairing・userNameAtPairing を name・userName（最後に聞いた名前）にする（Go の移し替え。migrate_paired_host_names.go）
+	`SELECT 1;`, // 箱の文字（キャプション・本文）を、ブロックの並びにする（Go の移し替え。migrate_box_blocks.go）
 	`SELECT 1;`,
 }
 
@@ -287,6 +288,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	47: offConnectHostsWithoutUserName,
 	48: addPairedHostLastConnected,
 	49: renamePairedHostNames,
+	50: boxesToBlocks,
 }
 
 type sqliteStorage struct {
