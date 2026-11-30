@@ -19,9 +19,9 @@ test("紙の上で右ボタンを長押しすると、ポインタの近くに�
   await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
   await expect(page.getByRole("menu")).toHaveCount(0)
-  await expect(picker(page).locator(":scope > button")).toHaveCount(3) // 道具 3 つ（ミニマップのボタンは無い）
+  await expect(picker(page).locator(":scope > button")).toHaveCount(2) // 道具 2 つ（ミニマップのボタンは無い）
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
-  // 横並びでポインタの上。組の初めの道具（選択）が真ん中で、付け替え・ハンドが左右
+  // 横並びでポインタの上。組の初めの道具（選択）が真ん中の前の方（2 つなので左）で、ハンドが右
   await pickerSettled(page)
   const middle = (await picker(page).getByRole("button", { name: "選択ツール" }).boundingBox())!
   expect(middle.y + middle.height).toBeLessThan(at.y)
@@ -65,17 +65,9 @@ test("短い右クリックはメニューを出す。押している間に動�
   await expect(page.getByRole("menu")).toBeVisible()
 })
 
-test("付け替えを押すと付け替えになる。Escape・離れる・外を押すと閉じる。Space で開いて、もう一度 Space で閉じる", async ({
-  page,
-}) => {
+test("Escape・離れる・外を押すと閉じる。Space で開いて、もう一度 Space で閉じる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   const at = await onPaper(page, 400, 300)
-  await longPress(page, at)
-  await page.mouse.up({ button: "right" })
-  await pickTool(page, "付け替えツール")
-  await expect(picker(page)).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "付け替えツール" })).toBeVisible()
-
   await longPress(page, at)
   await page.mouse.up({ button: "right" })
   await page.keyboard.press("Escape")
