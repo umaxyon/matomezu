@@ -147,6 +147,14 @@
   gap: 6px;
   font-size: 13px;
 }
+/* 「プラグインメッセージを許可する: ［いいえ｜はい］」（文言と選ぶボタンを 1 行に） */
+.allow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
 .requestsHead {
   color: var(--skin-text-muted);
 }
@@ -171,10 +179,6 @@
 }
 .title .dot {
   margin: 0 2px 0 4px;
-}
-.user {
-  font-weight: 400;
-  color: var(--skin-text-muted);
 }
 .facts {
   display: grid;

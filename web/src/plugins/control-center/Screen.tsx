@@ -3,7 +3,7 @@
 // コンテンツエリアの下にはフッタフレームを 1 つ置き、出している画面の定義の footer が名指す物（スロット footer-frames に置いたウィジェット）を描く。フッタフレームを出す画面はその上のメインフレームに描き、
 // 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
 // コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無いか、その画面が置かれていなければプロジェクト。プロジェクトも無ければ並びの最初）
-import { type ReactNode, useRef, useState } from "react"
+import { type ReactNode, useRef } from "react"
 import { Slot, usePluginState, useSetPluginState, useSlotWidgetIds, useUiCatalog } from "../../plugin-api/ui"
 import { ControlCenterMaximizeScope, useControlCenterMaximized } from "../base/ui"
 import { CONTENT_AREA, PICKED } from "./control-center"
@@ -26,7 +26,7 @@ export function ControlCenterScreen() {
     const tile = w?.[CONTENT_AREA_TILE]
     if (!w || !tile) return []
     const footer = namesPlacedFooter(tile.footer, footers) ? tile.footer : undefined
-    return [{ id, title: tile.title, icon: tile.icon, footer, View: w.view as () => ReactNode }]
+    return [{ id, title: tile.title, icon: tile.icon, command: tile.command, footer, View: w.view as () => ReactNode }]
   })
   const current = areas.find(a => a.id === shownId) ?? areas.find(a => a.id === PROJECTS_AREA) ?? areas[0]
   const retreat = retreatOf(current?.footer !== undefined, useControlCenterMaximized())
@@ -35,14 +35,15 @@ export function ControlCenterScreen() {
   drawn.current = footerOf(current?.footer, footers, drawn.current)
   const footerId = drawn.current
   const Footer = footerId === NO_FOOTER ? undefined : (widgets.get(footerId)?.view as (() => ReactNode) | undefined)
-  // 最初の表示では滑り込ませず、画面を替えたあとから滑り込ませる
-  const [switched, setSwitched] = useState(false)
+  // 最初の表示では滑り込ませず、画面を替えたあとから滑り込ませる（ボタンでもキーでも。出した画面が最初の物から替わったら、あとはずっと滑り込ませる）
+  const first = useRef(current?.id)
+  const switched = useRef(false)
+  if (current?.id !== first.current) switched.current = true
   const show = (to: string) => {
     if (to === current?.id) return
-    setSwitched(true)
     setContentArea(to)
   }
-  const buttons: ContentAreaButton[] = areas.map(a => ({ id: a.id, title: a.title, icon: a.icon }))
+  const buttons: ContentAreaButton[] = areas.map(a => ({ id: a.id, title: a.title, icon: a.icon, command: a.command }))
   return (
     <div className={styles.screen}>
       <div className={styles.layout}>
@@ -54,7 +55,7 @@ export function ControlCenterScreen() {
         </div>
         <div className={styles.content} data-max={retreat.left}>
           {areas.map(({ id, footer, View }) => (
-            <ScreenPane key={id} shown={id === current?.id} slideIn={switched}>
+            <ScreenPane key={id} shown={id === current?.id} slideIn={switched.current}>
               <ControlCenterMaximizeScope shown={id === current?.id}>
                 {footer !== undefined ? (
                   <div className={styles.overRoom}>

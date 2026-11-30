@@ -175,7 +175,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const { closePicker } = useStoreActions()
   const setTool = useCommand(TOOL_SET.id)
   const [hover, setHover] = useState<number | null>(null)
-  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const faces = useRef<(HTMLSpanElement | null)[]>([])
   const mapRef = useRef<HTMLDivElement>(null)
   const stage = opened?.id
   const asked = opened?.picker?.at ?? null
@@ -211,10 +211,11 @@ function Picker({ last }: { last: { current: Point | null } }) {
     }
   }, [placed, closePicker])
 
-  // アイコンはポインタの位置から、回りながら定位置へ広がる。ミニマップは、アイコンが広がり終わる頃に浮かび上がる
+  // アイコンの見た目はポインタの位置から、回りながら定位置へ広がる。押せる所は初めから定位置のまま動かない
+  // （広がる前に押しても、ポインタの所なら外を押したことになる）。ミニマップは、アイコンが広がり終わる頃に浮かび上がる
   useLayoutEffect(() => {
     if (!placed) return
-    buttons.current.forEach((el, i) => {
+    faces.current.forEach((el, i) => {
       const slot = placed.layout.slots[i]
       if (!el || !slot || typeof el.animate !== "function") return
       const dx = placed.at.x - (slot.x + ICON / 2)
@@ -268,9 +269,6 @@ function Picker({ last }: { last: { current: Point | null } }) {
         return (
           <button
             key={tool}
-            ref={el => {
-              buttons.current[i] = el
-            }}
             type="button"
             className={styles.button}
             aria-label={t(toolDef(catalog, tool).title)}
@@ -281,7 +279,14 @@ function Picker({ last }: { last: { current: Point | null } }) {
             onPointerMove={() => setHover(i)}
             onPointerLeave={() => setHover(null)}
           >
-            {toolIcons.get(tool)}
+            <span
+              ref={el => {
+                faces.current[i] = el
+              }}
+              className={styles.face}
+            >
+              {toolIcons.get(tool)}
+            </span>
           </button>
         )
       })}

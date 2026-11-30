@@ -10,6 +10,9 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   Library: { en: "Library", ja: "書庫" },
   Projects: { en: "Projects", ja: "プロジェクト" },
   "Wide search": { en: "Wide search", ja: "横断検索" },
+  "Show mailbox": { en: "Show mailbox", ja: "郵便箱を出す" },
+  "Show library": { en: "Show library", ja: "書庫を出す" },
+  "Show projects": { en: "Show projects", ja: "プロジェクトを出す" },
   Workrooms: { en: "Workrooms / participants", ja: "ワークルーム/参加者" },
   "No workrooms": { en: "No workrooms", ja: "ワークルームはありません" },
   Visitors: { en: "Visitors", ja: "ビジター" },
@@ -34,6 +37,18 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Model:": { en: "Model:", ja: "model:" },
   "Environment:": { en: "Environment:", ja: "os:" },
   "Interface:": { en: "Interface:", ja: "インターフェース:" },
+  "matomezu update, AI session restart needed": {
+    en: "matomezu update\nAI session restart needed",
+    ja: "matomezu更新\n要AIセッション再起動",
+  },
+  "How to restart the AI session": {
+    en: "Stop the AI program (such as claude) and start it again",
+    ja: "claude本体を止めて再起動してください",
+  },
+  "The update is not in the session": {
+    en: "The update has not reached this session, so it cannot be sent. Restart needed.",
+    ja: "更新がセッションに未反映のため送れません。要再起動。",
+  },
   None: { en: "None", ja: "なし" },
   Preparing: { en: "Preparing", ja: "準備中" },
   Leave: { en: "Leave", ja: "退室" },

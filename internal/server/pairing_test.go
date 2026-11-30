@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -86,6 +87,15 @@ func TestPairingAcceptedPutsBothSides(t *testing.T) {
 	if !strings.HasPrefix(r.Addr, "127.0.0.1:") || r.Addr != addrOf(as) {
 		t.Fatalf("request addr %q, A listens at %q", r.Addr, addrOf(as))
 	}
+	// 頼んだ側と頼まれた側の窓に出す名前は常駐が組む（頼みのレコードには書かない）
+	head := func(id string) string { return strings.ToUpper(id[:4]) }
+	if want := "win-lan-user@win-lan " + head(bs.HostID); p.Label != want {
+		t.Errorf("pairing label %q, want %q", p.Label, want)
+	}
+	waitFor(t, "B tells the request's label", func() bool {
+		q := b.HostPeers().Requests
+		return len(q) == 1 && q[0].Request == r.ID && q[0].Label == "masa-wsl-user@masa-wsl "+head(as.HostID)
+	})
 	userDoes(t, b, "@matomezu/network:pairing-accept", r.ID)
 	waitFor(t, "A is told", func() bool { return pairingPhase(a) == "accepted" })
 	aPaired, bPaired := a.pairedHostRecords(), b.pairedHostRecords()
@@ -244,6 +254,91 @@ func TestAHostThatAnswersNotPairedIsRemoved(t *testing.T) {
 	waitFor(t, "A removes it", func() bool { return len(a.pairedHostRecords()) == 0 })
 }
 
+// こちらが頼んだペアリングの答えを待つ間は、その相手がペアリングしたホストかを決めずに待つ。頼みが終わるか、頼みの context が切れたら決める
+func TestThePairedHostWaitsForTheAnswerItAwaits(t *testing.T) {
+	t.Parallel()
+	other := strings.Repeat("c", 64)
+	for _, c := range []struct {
+		name string
+		end  func(h *Hub, e *hostEntrance, mine *HostPairing)
+		ctx  time.Duration
+		want bool
+	}{
+		{"accepted", func(h *Hub, e *hostEntrance, mine *HostPairing) {
+			if out, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "nameAtPairing": "o", "userNameAtPairing": "", "addr": ""}, ""); err != nil || !out.OK {
+				t.Errorf("put = %+v %v", out, err)
+			}
+			h.setPairing(e, mine, func(p *HostPairing) { p.Phase = "accepted" })
+		}, 0, true},
+		{"refused", func(h *Hub, e *hostEntrance, mine *HostPairing) {
+			h.setPairing(e, mine, func(p *HostPairing) { p.Phase = "refused" })
+		}, 0, false},
+		{"ended", func(h *Hub, _ *hostEntrance, _ *HostPairing) { h.EndPairing() }, 0, false},
+		{"the ask is gone", nil, 50 * time.Millisecond, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h, _ := openHost(t, "a")
+			e := h.entrance.Load()
+			mine := &HostPairing{Phase: "waiting", HostID: other}
+			e.peers.mu.Lock()
+			e.peers.outgoing = mine
+			e.peers.movedLocked()
+			e.peers.mu.Unlock()
+			ctx := t.Context()
+			if c.ctx > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, c.ctx)
+				defer cancel()
+			}
+			got := make(chan bool, 1)
+			go func() { got <- h.pairedHostOrWait(ctx, other) }()
+			if c.end != nil {
+				c.end(h, e, mine)
+			}
+			select {
+			case g := <-got:
+				if g != c.want {
+					t.Fatalf("paired = %v, want %v", g, c.want)
+				}
+				if c.ctx > 0 && ctx.Err() == nil {
+					t.Fatal("answered before the ask was gone")
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("no answer")
+			}
+		})
+	}
+}
+
+// 受け入れた相手からの確かめが、こちらが記録を書くより先に届いても、相手はペアリングを消さない
+func TestTheAccepterKeepsThePairingWhileTheAskerWrites(t *testing.T) {
+	t.Parallel()
+	a, b, _, bs := pair(t)
+	ea := a.entrance.Load()
+	mine := &HostPairing{Phase: "waiting", HostID: bs.HostID}
+	ea.peers.mu.Lock()
+	ea.peers.outgoing = mine
+	ea.peers.movedLocked()
+	ea.peers.mu.Unlock()
+	rec := a.pairedHostRecords()[0]
+	a.dropPairedHost(ea.peers, bs.HostID, "for the test")
+	waitFor(t, "A forgot", func() bool { return len(a.pairedHostRecords()) == 0 })
+	checked := make(chan struct{})
+	go func() {
+		defer close(checked)
+		b.checkPeer(b.entrance.Load(), b.pairedHostRecords()[0], "")
+	}()
+	if out, err := a.performHostRole(addPairedHost, map[string]any{"hostId": bs.HostID, "nameAtPairing": rec.NameAtPairing, "userNameAtPairing": "", "addr": rec.Addr}, ""); err != nil || !out.OK {
+		t.Fatalf("put = %+v %v", out, err)
+	}
+	a.setPairing(ea, mine, func(p *HostPairing) { p.Phase = "accepted" })
+	<-checked
+	if len(b.pairedHostRecords()) != 1 {
+		t.Fatal("B dropped the pairing")
+	}
+}
+
 // ペアリングしていない相手は Pinned の口に通らず、「ペアリングしていない」と答える。ペアリングの頼みの口は commit が無ければ reveal を断る
 func TestTheEntranceRefusesStrangers(t *testing.T) {
 	t.Parallel()
@@ -278,5 +373,46 @@ func TestLeftoverRequestsAreRemovedAtStart(t *testing.T) {
 	testHost(t, h, 0, &saved)
 	if len(requestsOf(h)) != 0 {
 		t.Fatal("the leftover request stays")
+	}
+}
+
+// ペアリングすると、両方のホストのレコードに最後につながった時刻が入る
+func TestPairingWritesLastConnected(t *testing.T) {
+	t.Parallel()
+	a, b, _, _ := pair(t)
+	for _, h := range []*Hub{a, b} {
+		if r := h.pairedHostRecords(); len(r) != 1 || r[0].LastConnectedAt == "" {
+			t.Fatalf("paired %+v", r)
+		}
+	}
+}
+
+// つながったと確かめると、最後につながった時刻が connectedStampEvery より古ければ、役のアクションで今に書き直す。新しければ書かない
+func TestConnectedRewritesAStaleLastConnected(t *testing.T) {
+	t.Parallel()
+	a, _, _, bs := pair(t)
+	rec := a.pairedHostRecords()[0]
+	const old = "2026-11-01T00:00:00.000Z"
+	if out, err := a.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/network:paired-host-connected-mark", Args: json.RawMessage(`{}`), On: &engine.On{Record: rec.ID}, Now: old}}}); err != nil || !out.OK {
+		t.Fatal(err, out)
+	}
+	a.noteConnected(bs.HostID)
+	fresh := a.pairedHostRecords()[0].LastConnectedAt
+	if fresh <= old {
+		t.Fatalf("not rewritten: %s", fresh)
+	}
+	a.noteConnected(bs.HostID)
+	if got := a.pairedHostRecords()[0].LastConnectedAt; got != fresh {
+		t.Fatalf("rewritten again: %s, was %s", got, fresh)
+	}
+	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
+	for last, due := range map[string]bool{
+		"2026-11-29T08:30:00.000Z": false,
+		"2026-11-29T08:00:00.000Z": true,
+		"":                         true,
+	} {
+		if got := connectedStampDue(last, now); got != due {
+			t.Errorf("%q: got %v, want %v", last, got, due)
+		}
 	}
 }

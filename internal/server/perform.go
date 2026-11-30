@@ -210,6 +210,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 // （バックヤードは、バックヤードにまだ無いブックを作って置くアクションのため）
 func (h *Hub) performInputs(in *engine.Input) error {
 	all := false
+	names := 0     // 書庫から名前だけを読むアクションの数（バルクの全部がそうなら、ページはページメタだけの行で渡す）
 	yards := false // レコードが対象のアクションがある（フォローステップがバックヤードの中のブックを引くので、バックヤードの行も渡す）
 	books := []string{}
 	entries := []string{} // 宛先のページがブックに入っていないときの、渡すエントリ（そのページか、それを持つバインダ）
@@ -221,11 +222,17 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		}
 	}
 	for i, step := range in.Actions {
-		needs, err := h.engine.RecordNeeds(step.Action, step.Args)
+		needs, err := h.engine.ActionNeeds(step.Action, step.Args)
 		if err != nil {
 			return err
 		}
+		// fill があれば、入れる id は行うまで分からないので、全部
+		if len(step.Fill) > 0 {
+			all = true
+		}
 		switch {
+		case needs.Names:
+			names++
 		case needs.Subject != "":
 			for _, id := range needs.Books {
 				add(id)
@@ -261,6 +268,11 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		}
 	}
 	in.Annotations = map[string]json.RawMessage{}
+	if names == len(in.Actions) {
+		h.namesInputs(in)
+		return nil
+	}
+	all = all || names > 0
 	if all {
 		order := slices.DeleteFunc(slices.Clone(h.order), h.inUnreadable)
 		in.Pages, in.Folders = h.rowsOf(append(order, h.entriesNotInBooks()...))
@@ -284,9 +296,10 @@ func (h *Hub) performInputs(in *engine.Input) error {
 	}
 	// 宛先がブックそのものか、ブックに入っていないページなら、同じフォルダに直に入っている隣のエントリの行も
 	// （名前の重なりを確かめるため。隣のブック・フォルダの中の行は渡さない）
-	nearPages, nearFolders := h.neighborRows(append(slices.Clone(named), entries...), needed)
-	in.Pages = append(in.Pages, nearPages...)
-	in.Folders = append(in.Folders, nearFolders...)
+	near := h.neighborRows(append(slices.Clone(named), entries...), needed)
+	in.Pages = append(in.Pages, near.pages...)
+	in.Folders = append(in.Folders, near.folders...)
+	in.MetaPages, in.MetaFolders = near.metaPages, near.metaFolders
 	for _, id := range books {
 		maps.Copy(in.Annotations, h.annotationsIn(id))
 	}
@@ -363,6 +376,21 @@ func (h *Hub) actorOfHeld(p Perform) *engine.Actor {
 	return nil
 }
 
+// namesInputs は、書庫から名前だけを読むアクションだけのバルクに、エンジンへ渡す書庫を in に入れる（h.mu を持って呼ぶ）: 全部のブックと、ブックに入っていないページとバインダの全部の、
+// 名前を見るためだけの行（metaRowsOf。ゴミ箱の中の物も）と、書庫ホーム・ゴミ箱・フォルダ・バックヤードの全部の行。ページの中身とアノテーションは渡さない
+func (h *Hub) namesInputs(in *engine.Input) {
+	order := slices.DeleteFunc(slices.Clone(h.order), h.inUnreadable)
+	in.MetaPages, in.MetaFolders = h.metaRowsOf(append(order, h.entriesNotInBooks()...))
+	in.Folders = append(h.openRows(), h.backyardRows()...)
+}
+
+// metaRowsOf は、ブック・バインダ・ページ ids の、名前を見るためだけの行（rowsOf と同じ行の、ページをページメタだけの行にした物）。
+// ブックごと読めないブックは、渡さない（本物の行で渡しても、エンジンが書庫の表から外す。h.mu を持って呼ぶ）
+func (h *Hub) metaRowsOf(ids []string) (pages, folders []json.RawMessage) {
+	shown := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return h.bookWarnings[id].Unreadable })
+	return h.rowsOfWith(shown, h.pageMeta)
+}
+
 // addNeededInputs は、エンジンが needs-rows で答えた物 ids（ブックか、参照エントリの指す先）の行を in に足す（指す先は referredEntry で決めた物）。
 // 1 つも足せなければ偽（h.mu を持って呼ぶ）
 func (h *Hub) addNeededInputs(in *engine.Input, ids []string) bool {
@@ -391,6 +419,19 @@ func (h *Hub) addNeededInputs(in *engine.Input, ids []string) bool {
 	return true
 }
 
+// dropMetaRows は、in の名前を見るためだけの行から、id が ids の物を外す（その物の本物の行を渡すとき）
+func dropMetaRows(in *engine.Input, ids []string) {
+	drop := func(rows []json.RawMessage) []json.RawMessage {
+		return slices.DeleteFunc(rows, func(r json.RawMessage) bool {
+			var head struct {
+				ID string `json:"id"`
+			}
+			return json.Unmarshal(r, &head) == nil && slices.Contains(ids, head.ID)
+		})
+	}
+	in.MetaPages, in.MetaFolders = drop(in.MetaPages), drop(in.MetaFolders)
+}
+
 // addBookInputs は、エンジンに渡す in に、ブック books の行（中の物も）とそのページのアノテーションを足す（h.mu を持って呼ぶ）
 func (h *Hub) addBookInputs(in *engine.Input, books []string) {
 	for _, id := range books {
@@ -400,6 +441,7 @@ func (h *Hub) addBookInputs(in *engine.Input, books []string) {
 		pages, folders := h.rowsOf([]string{id})
 		in.Pages = append(in.Pages, pages...)
 		in.Folders = append(in.Folders, folders...)
+		dropMetaRows(in, h.rowsUnder(id)) // 隣のブックとして名前を見るためだけに渡していたなら、その行は本物の行に替える
 		maps.Copy(in.Annotations, h.annotationsIn(id))
 	}
 }

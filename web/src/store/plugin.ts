@@ -11,7 +11,13 @@ import {
   type PartDefTable,
   partsOf,
 } from "../core/catalog"
-import { buildCoreCatalog, type CatalogCheckDef, type CoreCatalog, type CoreCatalogParts } from "../core/core-catalog"
+import {
+  buildCoreCatalog,
+  type CatalogCheckDef,
+  type CoreCatalog,
+  type CoreCatalogParts,
+  type IrreversibleTypeDef,
+} from "../core/core-catalog"
 import { NO_CONTROL_CENTER } from "../core/def/action"
 import type { FollowStepDef } from "../core/def/follow-step"
 import type { ShapeAddArgs, ShapeEditArgs } from "../core/def/item"
@@ -23,7 +29,7 @@ import type { TokenDef } from "../core/def/theme"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
 import type { LanguagePackDef, MessageSetDef } from "../core/i18n/messages"
 import { normalizeKey } from "../core/keys"
-import { isOwnedBy, splitId } from "../core/names"
+import { isOwnedBy, PLUGIN_ID_MAX, splitId } from "../core/names"
 import { type AutoSkin, autoSkin } from "../core/skin"
 import { writtenValues } from "../core/theme"
 import { type Warning, warning } from "../core/warnings"
@@ -59,6 +65,7 @@ export type PluginParts = { readonly [K in Part]?: readonly PartDefTable[K][] } 
   checks?: readonly CatalogCheckDef[] // 台帳アセンブルのときの確かめ（ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E308 で止める）
   normalizeSteps?: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts。ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E310 で止める）
   followSteps?: readonly FollowStepDef[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
+  irreversibleTypes?: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（core/core-catalog.ts。ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E324 で止める）
 }
 
 export type Plugin = PluginParts & {
@@ -146,12 +153,19 @@ type TypeActionsCheck<P> = [WrongTypeActions<P>] extends [never]
 
 // 無効にしたプラグイン: 名乗り（id・名前・概要）と文言だけを残し、定義の部品は全部外した物（組むのは名乗りと文言だけなので、アクション・種類・キーなどは台帳に入らない）。
 // 外す（組み込みから除く）のとは違い、プラグインは組み込まれたまま、設定の「プラグイン」に並ぶ
-export const withoutParts = <P extends Plugin>(p: P): Plugin => ({
-  id: p.id,
-  ...(p.title ? { title: p.title } : {}),
-  ...(p.description ? { description: p.description } : {}),
-  ...(p.messages ? { messages: p.messages } : {}),
-})
+// 無効の印を付ける（台帳アセンブルが読み、機能台帳の disabledPlugins に記す）
+export const withoutParts = <P extends Plugin>(p: P): Plugin =>
+  ({
+    id: p.id,
+    ...(p.title ? { title: p.title } : {}),
+    ...(p.description ? { description: p.description } : {}),
+    ...(p.messages ? { messages: p.messages } : {}),
+    [DISABLED]: true,
+  }) as Plugin
+
+// 無効の印（withoutParts だけが付ける。見た目の側で広げ直しても残るよう、プラグインのフィールドに置く）
+const DISABLED = Symbol("disabled")
+const isDisabled = (p: Plugin): boolean => (p as { [DISABLED]?: boolean })[DISABLED] === true
 
 // プラグインを書く入口。id の頭と、形とページのタイプが名指すダイアログの受ける値を型で確かめる（台帳アセンブルでも確かめる）
 export const definePlugin = <const P extends Plugin>(
@@ -159,7 +173,7 @@ export const definePlugin = <const P extends Plugin>(
     PrefixCheck<P> &
     ShapeDialogCheck<P> &
     PageDialogCheck<P> &
-    TypeActionsCheck<P> & { checks?: never; normalizeSteps?: never },
+    TypeActionsCheck<P> & { checks?: never; normalizeSteps?: never; irreversibleTypes?: never },
 ): P => plugin
 
 // ビルトインプラグインが台帳アセンブルのときの確かめ（checks）を書くための型と、問題と warning の作り方、テーマキーに書かれた値の引き方（plugin-api/builtin が出し直す）
@@ -207,8 +221,10 @@ export function assemble(
   auto: Partial<Record<Scheme, string>> = {},
 ): Assembled {
   for (const p of plugins) {
+    if (p.id.length > PLUGIN_ID_MAX) fail("E323", { plugin: p.id, max: PLUGIN_ID_MAX })
     if (p.checks !== undefined && !isBuiltin(p)) fail("E308", { plugin: p.id })
     if (p.normalizeSteps !== undefined && !isBuiltin(p)) fail("E310", { plugin: p.id })
+    if (p.irreversibleTypes !== undefined && !isBuiltin(p)) fail("E324", { plugin: p.id })
     if (p.controlCenters !== undefined && !isBuiltin(p)) fail("E311", { plugin: p.id })
     if (p.backyards !== undefined && !isBuiltin(p)) fail("E319", { plugin: p.id })
     for (const d of p.userSettings ?? []) if (d.role && !isBuiltin(p)) fail("E309", { plugin: p.id, id: d.id })
@@ -268,14 +284,18 @@ export function assemble(
     if (pr.keyScope !== undefined && scopeCommands.get(pr.keyScope) === "screen")
       problems.push(problem("E072", { id: pr.id, scope: pr.keyScope }))
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
-  const catalog = buildCoreCatalog({
-    ...(Object.fromEntries(partsOf("core").map(k => [k, all(k)])) as unknown as Pick<CoreCatalogParts, CorePart>),
-    messages: plugins.flatMap(p => (p.messages ? [p.messages] : [])),
-    languages: plugins.flatMap(p => p.languages ?? []),
-    tokens: plugins.flatMap(p => p.tokens ?? []),
-    normalizeSteps: plugins.flatMap(p => p.normalizeSteps ?? []),
-    followSteps: plugins.flatMap(p => (p.followSteps ?? []).map(step => ({ plugin: p.id, step }))),
-  })
+  const catalog = buildCoreCatalog(
+    {
+      ...(Object.fromEntries(partsOf("core").map(k => [k, all(k)])) as unknown as Pick<CoreCatalogParts, CorePart>),
+      messages: plugins.flatMap(p => (p.messages ? [p.messages] : [])),
+      languages: plugins.flatMap(p => p.languages ?? []),
+      tokens: plugins.flatMap(p => p.tokens ?? []),
+      normalizeSteps: plugins.flatMap(p => p.normalizeSteps ?? []),
+      followSteps: plugins.flatMap(p => (p.followSteps ?? []).map(step => ({ plugin: p.id, step }))),
+      irreversibleTypes: plugins.flatMap(p => p.irreversibleTypes ?? []),
+    },
+    new Set(plugins.filter(isDisabled).map(p => p.id)),
+  )
   // コマンドの名前も文言の表から引く。ビルトインプラグインの台帳アセンブルのときの確かめもかける（warning は store 台帳に残す）
   const checked = plugins.filter(isBuiltin).flatMap(p => (p.checks ?? []).flatMap(check => check(catalog)))
   const untitled = [

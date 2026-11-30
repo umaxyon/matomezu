@@ -1,7 +1,7 @@
 // アクションバルク（core/bulk.ts の performBulk）: 順に行い、変わった物を 1 つに合わせる。どれかが断られたら何も変えない。前のアクションが書いたレコードは、あとのアクションから見える
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
-import { type BulkAction, bulkActionOf, laterThan, localDateOf, performBulk } from "../../web/src/core/bulk"
+import { type BulkAction, bulkActionOf, filled, laterThan, localDateOf, performBulk } from "../../web/src/core/bulk"
 import type { World } from "../../web/src/core/perform-world"
 import { sourceOf } from "../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
@@ -190,5 +190,63 @@ test("送られた日付は行い直しでもそのまま使い、無ければ�
       now: "2026-11-30T15:00:00.000Z",
       today: "2026-12-01",
     })
+  })
+})
+
+test("fill は、前のアクションの結果（path をたどった値）を、引数の場所（入れ子・並びの中も）か宛先に入れる", () => {
+  const results = [{ page: "np", list: [{ id: "a" }, { id: "b" }] }, "x"]
+  expect(
+    filled(
+      { keep: 1, deep: [{ v: 0 }] },
+      { book: "b1" },
+      [
+        { into: "args.page", result: 0, path: "page" },
+        { into: "args.deep.0.v", result: 0, path: "list.1.id" },
+        { into: "args.made.all", result: 1 },
+        { into: "on.page", result: 0, path: "page" },
+      ],
+      results,
+    ),
+  ).toEqual({ args: { keep: 1, deep: [{ v: "b" }], page: "np", made: { all: "x" } }, on: { page: "np" } })
+  // fill が無ければ、そのまま
+  const args = { $result: 0 }
+  expect(filled(args, undefined, [], results)).toEqual({ args, on: undefined })
+})
+
+test("前に無い番号、たどれない path、結果を返さなかったアクション、入れられない場所、宛先に id でない値は断る", () => {
+  const results = [{ page: "np", n: 3 }, undefined]
+  const refusedBy = (into: string, result: number, path?: string) =>
+    "refused" in filled({ s: "t" }, undefined, [{ into, result, ...(path ? { path } : {}) }], results)
+  expect(refusedBy("args.p", 2)).toBe(true)
+  expect(refusedBy("args.p", 0, "page.x")).toBe(true)
+  expect(refusedBy("args.p", 1)).toBe(true)
+  expect(refusedBy("args.s.x", 0)).toBe(true)
+  expect(refusedBy("args", 0)).toBe(true)
+  expect(refusedBy("on.item", 0, "page")).toBe(true)
+  expect(refusedBy("on.page", 0, "n")).toBe(true)
+  expect("refused" in filled({}, undefined, [{ into: "args.p", result: 0 }], [])).toBe(true)
+})
+
+test("バルクの中で、前のアクションが作ったページの id を、あとのアクションの引数と宛先に入れられる。入れられなければ、そのアクションの番号で断る", () => {
+  const add = step("@matomezu/base:page-add", { type: "@matomezu/drawing:drawing" }, { book: "b1" })
+  const rename = {
+    ...step("@matomezu/base:page-update", { title: "足した" }),
+    fill: [{ into: "on.page", result: 0, path: "page" }],
+  }
+  const remove = {
+    ...step("@matomezu/base:page-remove", {}, { book: "b1" }),
+    fill: [{ into: "args.page", result: 0, path: "page" }],
+  }
+  const renamed = performBulk(world(), [add, rename], CTX)
+  if (!renamed.ok) throw new Error(renamed.reason)
+  const page = (renamed.results[0] as { page: string }).page
+  expect(JSON.stringify(renamed.changes?.pages[page])).toContain("足した")
+  const both = performBulk(world(), [add, rename, remove], CTX)
+  if (!both.ok) throw new Error(both.reason)
+  expect(Object.keys(both.changes?.pages ?? {})).not.toContain((both.results[0] as { page: string }).page)
+  expect(performBulk(world(), [add, { ...remove, fill: [{ into: "args.page", result: 1 }] }], CTX)).toMatchObject({
+    ok: false,
+    reason: "refused",
+    at: 1,
   })
 })

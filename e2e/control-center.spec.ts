@@ -227,3 +227,29 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
     .toContain("@matomezu/base:refresh-request")
   expect(told).toContain("(as your user's request)")
 })
+
+test("起動し直さないと更新が入らない参加者は、枠の王冠の左に上向きの矢印が出て、乗せると訳が出る。クリアのダイアログには送れない訳が出る。ほかの参加者には出ない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await member(page, "sub_a", "inko")
+  await member(page, "sub_b", "buncho")
+  await page.request.post("/api/ai/talked", {
+    headers: aiAuth(),
+    data: { sessionId: "s-sub_b", pendingUpdate: "restart", installed: "r1/m1" },
+  })
+  const arrow = roomPanel(page).getByRole("img", { name: "matomezu更新 要AIセッション再起動" })
+  await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
+  await expect(arrow).toHaveCount(0)
+  await row(page, "sub_b").getByRole("button", { name: "sub_b", exact: true }).click()
+  const bubble = roomPanel(page).getByText("要AIセッション再起動", { exact: true })
+  await expect(bubble).toBeHidden()
+  await arrow.hover()
+  await expect(bubble).toBeVisible()
+  await expect(roomPanel(page).getByText("matomezu更新", { exact: true })).toBeVisible()
+  await roomPanel(page).getByRole("button", { name: "クリア" }).click()
+  const dialog = page.getByRole("dialog", { name: "コンテキストをクリアする指示を送りますか？" })
+  await expect(dialog).toContainText("更新がセッションに未反映のため送れません。要再起動。")
+  await expect(dialog.getByRole("button", { name: "送る" })).toBeDisabled()
+})

@@ -22,6 +22,35 @@ type PluginFiles struct {
 	Disabled bool   // 利用者が有効にしていない（画面も、名乗りと文言だけで組む）
 }
 
+// startPlugins は、立つときに追加プラグイン added を 1 つずつ足す。組めない物と、足すとブックを確かめられない物は足さずに、理由をログに書く。
+// 書庫を読んだあと、書庫を整えて確かめる前に呼ぶ（まだ窓が無いので知らせない）
+func (h *Hub) startPlugins(added []*plugin.Bundle) {
+	var used []*plugin.Bundle
+	for _, b := range added {
+		next := append(slices.Clone(used), b)
+		_, err := h.engine.UseFor(next, h.settingsForPlugins())
+		if err == nil {
+			_, err = h.engine.CheckBooks(h.rowsOf(h.order))
+		}
+		if err == nil {
+			used = next
+			continue
+		}
+		fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", b.Dir, err)
+		if _, back := h.engine.UseFor(used, h.settingsForPlugins()); back != nil {
+			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
+		}
+	}
+	h.plugins = used
+	h.disabled = h.engine.Disabled()
+	if len(used) > 0 {
+		h.pluginsVersion++
+	}
+	for _, n := range h.engine.Warnings() {
+		fmt.Fprintln(os.Stderr, "warning:", n)
+	}
+}
+
 // LinkPlugin は開発者プロジェクトのフォルダを変換して足す。同じ id のものがあれば入れ替える。返すのはプラグインの id
 func (h *Hub) LinkPlugin(dir string) (string, error) {
 	b, err := plugin.Build(dir, h.engine.Modules())
@@ -87,7 +116,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	// 今のプラグインでブックを確かめられるかを見る。確かめられなければ、エンジンを前の組に戻す（h.plugins と warning の一覧は前のまま）。
 	// warning の一覧に持つのは、読めない物を移したあと（移す物を 1 冊ずつの warning にしない）
-	if _, err := h.engine.CheckBooks(h.bookBodies(h.order)); err != nil {
+	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
 		if _, back := h.engine.UseFor(h.plugins, h.settingsForPlugins()); back != nil {
 			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
 		}
@@ -113,6 +142,10 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	h.plugins = next
 	h.disabled = h.engine.Disabled()
+	if enabled := h.engine.Enabled(); !slices.Equal(enabled, h.enabled) {
+		h.enabled = enabled
+		h.tellPluginsChanged(nil)
+	}
 	h.loadSystemFolderTitles()
 	// 読めない物を移し、読めるようになった物を戻す（窓は plugins の知らせで読み直すので、窓には知らせない）。そのあとのブックを確かめ直す
 	moved, returned := h.settleLibrary(true)

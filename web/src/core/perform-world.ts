@@ -2,6 +2,7 @@
 
 import { type Annotation, type Annotations, type PageAnnotations, prune } from "./annotation"
 import { pagesOf } from "./book"
+import { boundRemovals } from "./bound-entry"
 import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
@@ -145,10 +146,46 @@ function noRecord(
   }
 }
 
+// アクションを行うのに、書庫からは名前だけを読むか（利用者の設定が対象のアクション。言語を変えるときに、システムフォルダの名前と同じフォルダのほかの物の名前を比べる）。
+// そうなら、常駐は、ページの中身でなくページメタだけの行で書庫を渡せる
+export const readsOnlyNames = (target: ActionTarget | undefined): boolean => target === "settings"
+
 // 対象を world から選んでアクションを行う（画面の store・常駐・行い直しで同じ決まりを使う）。
 // ブックが対象なら on のブックか、ブックの外のバインダで（ゴミ箱の中の物は無いものとして断る。ブックにだけ行えるアクションは、バインダを断る）、ページとアノテーションが対象なら on のページを持っているブックで（ブックの外のページなら、そのページで）行い、ブックの id を変えたら断る。同じ値の設定は変わらなかったとみなす。
 // ブックが変わったら、無くなった物をそのページのアノテーションのアンカーから外し（core/annotation.ts の prune）、無くなったページと、一覧から無くなったブックのページと、ゴミ箱に入ったページのアノテーションは消す
 export function performIn(
+  world: World,
+  id: string,
+  args: unknown,
+  on: ActionOn | undefined,
+  given: Omit<ActionContext, "naming">,
+): PerformedIn {
+  const done = performed(world, id, args, on, given)
+  return done.ok ? withBoundGone(given.catalog, world, done) : done
+}
+
+// 行った結果 done に、完全に消えたページ・フォルダ（バインダ・ブックも）に結び付くレコード（対象の定義の boundEntry）を消す変わりを足した物。
+// 同じ書き込みで消し、RECORDS_MAX に数えず、フォローステップは応じない。done が同じ書き込みで直したレコードも消す
+function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<PerformedIn, { ok: true }>): PerformedIn {
+  const gone = [...Object.entries(done.changes?.pages ?? {}), ...Object.entries(done.changes?.folders ?? {})].flatMap(
+    ([id, row]) => (row === REMOVED ? [id] : []),
+  )
+  const removed = new Map(
+    boundRemovals(catalog, world.source ?? sourceOf(world.records), gone).map(c => [`${c.subject}\n${c.id}`, c]),
+  )
+  if (removed.size === 0) return done
+  // 同じ書き込みで直したレコードは、その位置で消す変わりに替え、ほかは後ろに足す
+  const records = (done.records ?? []).map(c => {
+    const key = `${c.subject}\n${c.id}`
+    const removal = removed.get(key)
+    removed.delete(key)
+    return removal ?? c
+  })
+  return { ...done, records: [...records, ...removed.values()] }
+}
+
+// performIn の本体（結び付くレコードを足す前）
+function performed(
   world: World,
   id: string,
   args: unknown,

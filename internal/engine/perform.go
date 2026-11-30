@@ -16,16 +16,24 @@ type BulkAction struct {
 	Action string          `json:"action"`
 	Args   json.RawMessage `json:"args"`
 	On     *On             `json:"on,omitempty"`
+	Fill   []Fill          `json:"fill,omitempty"` // 行う前に、前のアクションの結果を Args か On に入れる指図（web/src/core/bulk.ts の BulkFill）
 	Lang   string          `json:"lang,omitempty"` // 画面で先に行ったときの言語（空ならエンジンが設定の言語の項目で決める）
 	IDs    []string        `json:"ids,omitempty"`
 	Now    string          `json:"now,omitempty"`   // 画面で先に行った時点（AI が頼んだときなどはホストが決める。無ければエンジンが決める）
 	Today  string          `json:"today,omitempty"` // Now と同じ所が同じ時点から決めた、利用者の暦の日付（YYYY-MM-DD。無ければエンジンが Now の時点から決める）
 }
 
+// Fill は、バルクの前のアクション Result 番目の結果（Path をたどった値）を、Into（args.… か on.book・on.page・on.record）に入れる指図
+type Fill struct {
+	Into   string `json:"into"`
+	Result int    `json:"result"`
+	Path   string `json:"path,omitempty"`
+}
+
 // Input はアクションバルク 1 つの頼み。Actions を順に行い、全部通るか全部断る
 type Input struct {
 	Actions []BulkAction `json:"actions"`
-	// Pages と Folders は、アクションの全部が要るブックのページとフォルダ（置き場所から読んだまま。アクションごとの、宛先のブックか、レコードが対象なら RecordNeeds の Books の和。
+	// Pages と Folders は、アクションの全部が要るブックのページとフォルダ（置き場所から読んだまま。アクションごとの、宛先のブックか、レコードが対象なら ActionNeeds の Books の和。
 	// 宛先がブックに入っていないページなら、そのページの行か、それを持つバインダの行と中のページの行。
 	// 一覧のアクションか、宛先が置き場所に無いアクションを含むなら、全部のブックと、ブックに入っていないページとバインダの全部）。
 	// Folders には、ブックとバインダの行の後ろに、それらから書庫の一番上（書庫ホームか、ゴミ箱の中のブックならゴミ箱）までの、書庫ホーム・ゴミ箱・フォルダの行
@@ -34,9 +42,14 @@ type Input struct {
 	Folders []json.RawMessage `json:"folders"`
 	// PageKeys と FolderKeys は、Pages と Folders と同じ順の、行の鍵（本文のバイト列のハッシュ。Perform が付ける。
 	// エンジンは同じ鍵の行を前に読んだ物で使い回し、変わらない行から組んだブックを確かめ直さない）
-	PageKeys   []string        `json:"pageKeys,omitempty"`
-	FolderKeys []string        `json:"folderKeys,omitempty"`
-	Settings   json.RawMessage `json:"settings"`
+	PageKeys   []string `json:"pageKeys,omitempty"`
+	FolderKeys []string `json:"folderKeys,omitempty"`
+	// MetaPages と MetaFolders は、名前を見るためだけに渡す行: ページメタだけの行と、それらを持つブック・バインダの行（書庫から名前だけを読むアクションだけのバルク〈ActionNeeds の Names〉の書庫の全部と、
+	// 宛先の隣のブック・バインダ。Pages・Folders と id が重ならない）。エンジンは中身を持たない行として書庫に入れる（画面の窓と同じ）。行の鍵は付けない
+	// （エンジンは鍵の付いた行と、そこから組んだブックを覚えるので、ページメタの行から組んだ物で、本物の行から組んだ物を追い出さないため）
+	MetaPages   []json.RawMessage `json:"metaPages,omitempty"`
+	MetaFolders []json.RawMessage `json:"metaFolders,omitempty"`
+	Settings    json.RawMessage   `json:"settings"`
 	// Annotations は Pages のページのアノテーション（ページの id → 並び。アノテーションの有るページの分）
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
 	// Records は対象の定義が足した種類のレコード（種類の id → id → レコード。アクションごとの宛先のレコードの和）。Counters は対象の種類の、区切り → 次の番号（アクションごとの対象の種類の和）
@@ -78,10 +91,12 @@ type RecordChange struct {
 	Search  *SearchText     `json:"search,omitempty"` // 横断検索に使う文字（searchTexts を持つ種類だけ。消したレコードには無い）
 }
 
-// RecordNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけのブックの id（アクションが引数から答える）
-type RecordNeeds struct {
+// ActionNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけのブックの id（アクションが引数から答える）と、
+// 書庫からは名前だけを読むか（そうなら、ページはページメタだけの行で渡せる）
+type ActionNeeds struct {
 	Subject string   `json:"subject"`
 	Books   []string `json:"books"`
+	Names   bool     `json:"names"`
 }
 
 // Output はアクションバルクを行った結果。断ったときは OK が false で Reason に理由、Detail に AI への説明（認可ステップが止めた denied なら、Permission にそのステップの id）、
@@ -275,9 +290,9 @@ func (e *Engine) RunOnceActions() (ids []string, err error) {
 	return ids, err
 }
 
-// RecordNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、読むだけの種類と、
-// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id を返す
-func (e *Engine) RecordNeeds(action string, args json.RawMessage) (needs RecordNeeds, err error) {
+// ActionNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、
+// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id と、書庫からは名前だけを読むかを返す
+func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionNeeds, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	defer func() {

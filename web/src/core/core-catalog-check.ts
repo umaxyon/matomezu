@@ -154,7 +154,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (canceller !== undefined) problems.push(problem("E067", { id: a.id, other: canceller }))
     canceller ??= a.id
   }
-  // ほかのホストに応じて常駐が行う役（runsBetweenHosts）は、役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられないため）
+  // ペアリングと、ペアリングしたホストとのつながりについて常駐が行う役（runsBetweenHosts）は、役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられないため）
   const hostRoles = new Map<string, string>()
   for (const a of parts.actions) {
     if (!a.runsBetweenHosts) continue
@@ -249,6 +249,9 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   for (const s of parts.subjects) if (s.aiListed && s.aiList) problems.push(problem("E061", { id: s.id }))
   for (const s of parts.subjects) if (s.aiRow && !s.aiList) problems.push(problem("E076", { id: s.id }))
   for (const s of parts.subjects) if (s.aiOrder && s.aiList) problems.push(problem("E077", { id: s.id }))
+  for (const s of parts.subjects)
+    if (s.boundEntry !== undefined && !(s.boundEntry in (s.keys ?? {})))
+      problems.push(problem("E135", { id: s.id, key: s.boundEntry }))
   for (const c of parts.controlCenters) {
     for (const id of c.actions) if (!actions.has(id)) problems.push(problem("E041", { id: c.id, ref: id }))
     for (const id of c.subjects === "all" ? [] : (c.subjects ?? []))

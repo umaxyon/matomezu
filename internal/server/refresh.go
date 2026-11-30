@@ -18,7 +18,7 @@ func (h *Hub) refreshRefused(req *engine.RefreshRequest, participant string) *Pe
 	if req == nil || h.participantNotes[participant].Refreshable {
 		return nil
 	}
-	return &Performed{OK: false, Reason: "refused", Detail: "your AI program has not told matomezu that it can have its conversation cleared (Claude Code with the matomezu plugin can), so nothing was written"}
+	return &Performed{OK: false, Reason: "refused", Detail: "your AI program has not told matomezu that it can have its conversation cleared, so nothing was written. Your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared."}
 }
 
 // keepRefresh は、受けたリフレッシュリクエスト req を参加者 participant に覚える（前の頼みは置き換える。h.mu を持って呼ぶ）。
