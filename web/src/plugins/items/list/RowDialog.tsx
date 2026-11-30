@@ -140,8 +140,8 @@ function RowDialog({
     >
       <Form id={form} ready={ready} onSubmit={() => onSubmit(text)}>
         <CaptionField text={text} onChange={setText} />
-        <DividerField text={text} onChange={setText} />
-        <BodyField text={text} onChange={setText} rows={4} />
+        <DividerField text={text} onChange={setText} ruleNeedsBody />
+        <BodyField text={text} onChange={setText} rows={4} ruleNeedsBody />
         {onRemove && (
           <div className={rowClass}>
             <ActionButton danger onClick={onRemove}>

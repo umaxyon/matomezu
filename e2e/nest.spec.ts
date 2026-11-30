@@ -1,4 +1,4 @@
-// 内包: 付け替えの道具のドラッグで、箱を内包ボックスの中へ入れ、外へ出す
+// 内包: 選択の道具のドラッグで、箱を内包ボックスの中へ入れ、外へ出す
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { footerMenuTool } from "./helpers/footer-menu"
 import { addList } from "./helpers/list"
@@ -18,14 +18,13 @@ async function drag(page: Page, caption: string, dx: number, dy: number) {
   return target
 }
 
-test("付け替えの道具で箱を内包ボックスの上へドラッグすると、入る先に枠が出て、離すとその中に入り、親のキャプションは子の上に出る。紙へドラッグすると外へ出る", async ({
+test("選択の道具で箱を内包ボックスの上へドラッグすると、入る先に枠が出て、離すとその中に入り、親のキャプションは子の上に出る。紙へドラッグすると外へ出る", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 100, 100, "親")
   await addBox(page, 500, 100, "子")
-  await page.getByRole("button", { name: "選択ツール" }).click()
-  await expect(page.locator('section[data-tool="@matomezu/paper:reparent"]')).toHaveCount(1)
+  await expect(page.locator('section[data-tool="@matomezu/base:select"]')).toHaveCount(1)
   const parent = (await item(page, "親").boundingBox())!
   const child = (await item(page, "子").boundingBox())!
   // ポインタ（子の左上から 10, 10 の所）を、親の真ん中へ
@@ -49,14 +48,10 @@ test("選択の道具で親をドラッグすると子もついて動き、子�
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 100, 100, "親")
   await addBox(page, 500, 100, "子")
-  await page.getByRole("button", { name: "選択ツール" }).click()
   const parent = (await item(page, "親").boundingBox())!
   const child = (await item(page, "子").boundingBox())!
   await drag(page, "子", parent.x + parent.width / 2 - child.x - 10, parent.y + parent.height / 2 - child.y - 10)
   await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
-  // 選択の道具に戻す（付け替え → ハンド → 選択）
-  await page.getByRole("button", { name: "付け替えツール" }).click()
-  await page.getByRole("button", { name: "ハンドツール" }).click()
   await expect(page.locator('section[data-tool="@matomezu/base:select"]')).toHaveCount(1)
   const p0 = (await item(page, "親").boundingBox())!
   const c0 = (await item(page, "子").boundingBox())!
@@ -82,7 +77,6 @@ test("箱の編集のダイアログで縦の位置の「下」を押すと、�
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 100, 100, "親")
   await addBox(page, 500, 100, "子")
-  await page.getByRole("button", { name: "選択ツール" }).click()
   const parent = (await item(page, "親").boundingBox())!
   const child = (await item(page, "子").boundingBox())!
   await drag(page, "子", parent.x + parent.width / 2 - child.x - 10, parent.y + parent.height / 2 - child.y - 10)
@@ -113,7 +107,6 @@ test("編集のダイアログで縦の位置の「下」を押すと、決め�
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 100, 100, "親")
   await addBox(page, 500, 100, "子")
-  await page.getByRole("button", { name: "選択ツール" }).click()
   const parent = (await item(page, "親").boundingBox())!
   const child = (await item(page, "子").boundingBox())!
   await drag(page, "子", parent.x + parent.width / 2 - child.x - 10, parent.y + parent.height / 2 - child.y - 10)
