@@ -542,12 +542,15 @@ function withOthersFollowed(
 ): PerformedIn {
   const source = world.source ?? sourceOf(world.records)
   const changes = otherChanges(source, undefined, others)
+  const applied = changed.changes ? withChanges(world, changed.changes) : undefined
   const entries =
-    ctx.catalog.entryFollowSteps.length > 0 && changed.changes ? entryChangesOf(world, changed.changes) : []
+    ctx.catalog.entryFollowSteps.length > 0 && changed.changes && applied
+      ? entryChangesOf(world, applied, changed.changes)
+      : []
   if (changes.length === 0 && entries.length === 0) return changed
   const after: World = {
     ...world,
-    ...(changed.changes ? withChanges(world, changed.changes) : {}),
+    ...(applied ?? {}),
     annotations: { ...world.annotations, ...changed.annotations },
   }
   const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, changes, entries)
