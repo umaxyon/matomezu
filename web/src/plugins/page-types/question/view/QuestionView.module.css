@@ -8,6 +8,8 @@
   color: var(--theme-text);
   cursor: default;
   --question-soft: color-mix(in srgb, var(--theme-accent) 10%, transparent);
+  /* 縁の線: テーマの線より柔らかい、字の色を薄めた色 */
+  --question-line: color-mix(in srgb, var(--theme-text) 20%, transparent);
 }
 /* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（左右は外の色。マークダウンの文書と同じ）。
    狭いときは、上から進み具合の線・問い・ボタンの行 */
@@ -25,7 +27,7 @@
   padding: 12px 22px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
   min-width: 0;
 }
 
@@ -63,8 +65,7 @@
   }
   .outline {
     display: block;
-    padding: 18px 0;
-    border-right: 1px solid var(--theme-line);
+    border-right: 1px solid var(--question-line);
     background: color-mix(in srgb, var(--theme-text) 3%, var(--theme-paper));
     font-size: 13px;
   }
@@ -77,6 +78,12 @@
   .buttons {
     padding: 12px 32px;
   }
+}
+/* 問いの並びの中身: 問いを下へスクロールしても、上に留める */
+.outlineInner {
+  position: sticky;
+  top: 0;
+  padding: 18px 0;
 }
 .outlineList {
   list-style: none;
@@ -115,7 +122,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 1.5px solid var(--theme-line);
+  border: 1.5px solid var(--question-line);
   color: var(--theme-hint);
   font-size: 11px;
   font-weight: normal;
@@ -134,7 +141,7 @@
 .outlineCheck {
   margin-top: 8px;
   padding-top: 12px;
-  border-top: 1px solid var(--theme-line);
+  border-top: 1px solid var(--question-line);
   color: var(--theme-hint);
 }
 .outlineCheck[aria-current] {
@@ -145,7 +152,7 @@
 .state {
   margin: 0;
   padding: 6px 10px;
-  border: 1px solid var(--theme-line);
+  border: 1px solid var(--question-line);
   border-radius: 6px;
   font-size: 13px;
 }
@@ -159,13 +166,14 @@
 }
 .title {
   margin: 0;
-  font-size: 19px;
+  font-size: 23px;
+  line-height: 1.35;
   font-weight: bold;
 }
 .text {
   margin: 0;
   font-size: 15px;
-  line-height: 1.65;
+  line-height: 1.8;
   white-space: pre-wrap;
 }
 .hint {
@@ -177,7 +185,7 @@
 /* 図と元のページ */
 .figure {
   margin: 0;
-  border: 1px solid var(--theme-line);
+  border: 1px solid var(--question-line);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -192,7 +200,7 @@
   align-items: center;
   gap: 8px;
   padding: 7px 12px;
-  border-top: 1px solid var(--theme-line);
+  border-top: 1px solid var(--question-line);
   font-size: 12.5px;
 }
 .sourceFrom {
@@ -223,17 +231,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 /* 選択肢: 押せるカード。印・名前（推しには ★ の札）・説明 */
 .choice {
   width: 100%;
   display: grid;
   grid-template-columns: 22px 1fr;
-  gap: 2px 10px;
+  gap: 4px 12px;
   align-items: start;
-  padding: 12px 14px;
-  border: 1px solid var(--theme-line);
+  padding: 16px 18px;
+  border: 1px solid var(--question-line);
   border-radius: 10px;
   background: transparent;
   color: inherit;
@@ -256,7 +264,7 @@
   width: 18px;
   height: 18px;
   margin-top: 1px;
-  border: 2px solid var(--theme-line);
+  border: 2px solid var(--question-line);
   border-radius: 4px;
   box-sizing: border-box;
 }
@@ -294,7 +302,7 @@
 .write {
   min-height: 160px;
   padding: 10px;
-  border: 1px solid var(--theme-line);
+  border: 1px solid var(--question-line);
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -312,10 +320,10 @@
   gap: 8px;
   align-items: center;
   padding: 12px 22px;
-  border-top: 1px solid var(--theme-line);
+  border-top: 1px solid var(--question-line);
   background: var(--theme-paper);
   --skin-text: var(--theme-text);
-  --skin-border: var(--theme-line);
+  --skin-border: var(--question-line);
   --skin-btn-hover: color-mix(in srgb, var(--theme-text) 8%, transparent);
 }
 .gap {
@@ -330,7 +338,7 @@
   gap: 2px 10px;
   align-items: start;
   padding: 11px 12px;
-  border: 1px solid var(--theme-line);
+  border: 1px solid var(--question-line);
   border-radius: 10px;
   background: transparent;
   color: inherit;
