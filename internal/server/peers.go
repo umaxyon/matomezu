@@ -20,10 +20,12 @@ import (
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
-// peerHello は、hello の口の答え: ホスト名・利用者名・待ち受けアドレスのポート（常駐間通信プロトコルの版は、包みが見出しで確かめる）
+// peerHello は、hello の口の答え: ホスト名・利用者名・アバター（アセットの id。無ければ空。古い版の相手は答えない）・待ち受けアドレスのポート
+// （常駐間通信プロトコルの版は、包みが見出しで確かめる）
 type peerHello struct {
 	Name     string `json:"name"`
 	UserName string `json:"userName"`
+	Avatar   string `json:"avatar,omitempty"`
 	Port     int    `json:"port"`
 }
 
@@ -42,7 +44,8 @@ func (h *Hub) peerHello(w http.ResponseWriter, r *http.Request) {
 			h.sawPeer(e.peers, from, addr, "", "")
 		}
 	}
-	writeJSON(w, peerHello{Name: s.Name, UserName: h.userName(), Port: s.Port})
+	hs := h.hostSettings()
+	writeJSON(w, peerHello{Name: s.Name, UserName: hs.UserName, Avatar: hs.Avatar, Port: s.Port})
 }
 
 // peerUnpair は、相手がペアリングを解いた知らせ: こちらの側も消す（相手には知らせ返さない）
@@ -83,8 +86,15 @@ func (h *Hub) Discover() {
 
 // checkPeer は、ペアリングしたホスト r の hello の口に、固定した鍵で頼み、様子を直して窓に知らせる。addr が空なら peerTarget で決めた先へ、
 // 空でなければ（mDNS で見えた所）その所へ直に頼む。直に答えたときだけ、待ち受けアドレスを書き直す。相手が「ペアリングしていない」と答えたら、こちらも消す。
-// 常駐間通信プロトコルの版が合わなければ、どちらを更新すれば合うかを様子に書く
+// 常駐間通信プロトコルの版が合わなければ、どちらを更新すれば合うかを様子に書く。
+// 同じ相手への確かめが重なったら、後に頼んだ物より先に答えが届いた物も、後に頼んだ物の答えを映したあとに届いた物も映さない
+// （名前やアバターを変えた知らせで頼み直した答えを、その前に頼んだ答えで書き戻さない）
 func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
+	ps := e.peers
+	ps.mu.Lock()
+	ps.helloAsked[r.HostID]++
+	seq := ps.helloAsked[r.HostID]
+	ps.mu.Unlock()
 	var c *http.Client
 	base := "https://" + addr
 	direct := addr != ""
@@ -111,12 +121,12 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 		h.dropPairedHost(e.peers, r.HostID, "because it answered that it is not paired")
 		return
 	}
-	ps := e.peers
 	ps.mu.Lock()
-	if _, still := ps.known[r.HostID]; !still {
+	if _, still := ps.known[r.HostID]; !still || seq < ps.helloShown[r.HostID] {
 		ps.mu.Unlock()
 		return
 	}
+	ps.helloShown[r.HostID] = seq
 	l := ps.live[r.HostID]
 	if l == nil {
 		l = newPeerLive(r.HostID)
@@ -137,7 +147,15 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	ps.mu.Unlock()
 	h.tellPeers()
 	if err == nil {
-		h.noteConnected(r.HostID)
+		heard := &peerHeard{hello.Name, hello.UserName, h.keepPeerAvatar(c, base, r.Avatar, hello.Avatar)}
+		ps.noteMu.Lock()
+		ps.mu.Lock()
+		latest := seq == ps.helloShown[r.HostID]
+		ps.mu.Unlock()
+		if latest {
+			h.noteConnected(r.HostID, heard)
+		}
+		ps.noteMu.Unlock()
 		go h.refetchPlugins(e, r.HostID)
 		h.refetchRooms(e, r.HostID)
 	}

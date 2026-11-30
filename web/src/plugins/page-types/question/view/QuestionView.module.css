@@ -73,7 +73,8 @@
   .main {
     padding: 24px 32px 20px;
   }
-  .count {
+  .count,
+  .headAsker .askerBird {
     display: none;
   }
   .buttons {
@@ -159,9 +160,30 @@
 }
 .head {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
+/* 問うた AI の鳥と作業の名前（チケットなら M-0324）: 広いときは問いの並びの上、狭いときは問いの上の行の左 */
+.asker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--theme-hint);
+}
+.askerWork {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.outlineAsker {
+  padding: 0 16px 12px;
+}
+/* 何問目か: 右に寄せる（左に問うた AI の鳥と作業の名前が無くても） */
 .count {
+  margin-left: auto;
   font-size: 12px;
   color: var(--theme-hint);
 }

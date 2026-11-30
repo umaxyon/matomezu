@@ -17,6 +17,7 @@ import {
   userSetting,
 } from "../../web/src/core/settings"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { PAIRED_HOST } from "../../web/src/plugins/network"
 import { assemble, type Plugin } from "../../web/src/store/plugin"
 import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
 
@@ -81,7 +82,7 @@ test("値の形は機能台帳から組み立て（言語は入れてある言�
   expect(userSetting(CORE_CATALOG, {}, "@ex/gone:x")).toBeUndefined()
 })
 
-test("role と userOnly は利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ。ブックの設定の項目と同じ id は持てない", () => {
+test("role・userOnly・assetsOf は利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ。ブックの設定の項目と同じ id は持てない", () => {
   const lang = BUILTIN_PARTS.userSettings.find(d => d.role === "lang") as UserSettingDef
   const codes = (parts: Partial<typeof BUILTIN_PARTS>) =>
     checkCoreCatalog({ ...BUILTIN_PARTS, ...parts }).map(p => p.code)
@@ -91,6 +92,9 @@ test("role と userOnly は利用者の設定の項目だけが持ち、1 つの
   ).toEqual(["E036"])
   expect(
     codes({ settings: [...BUILTIN_PARTS.settings, { ...OPEN, holder: "page", userOnly: true } as HeldSettingDef] }),
+  ).toEqual(["E036"])
+  expect(
+    codes({ settings: [...BUILTIN_PARTS.settings, { ...OPEN, holder: "page", assetsOf: () => [] } as HeldSettingDef] }),
   ).toEqual(["E036"])
   // ページの設定の項目と同じ id の利用者の設定の項目は E001（holder を外しても同じ）
   const { holder: _, ...same } = BUILTIN_PARTS.settings[0]!
@@ -102,6 +106,19 @@ test("role と userOnly は利用者の設定の項目だけが持ち、1 つの
 test("追加プラグインの項目は role を持てない", () => {
   const bad: Plugin = { id: "@ex/r", userSettings: [{ ...OPEN, id: "@ex/r:lang", role: "lang" }] }
   expect(() => assemble([...BUILTIN, bad])).toThrow("E309")
+})
+
+test("アバターは利用者だけが変え、AI の読む設定にも出さない", () => {
+  const avatar = { "@matomezu/base:avatar": "c".repeat(64) }
+  expect(aiSettings(CORE_CATALOG, avatar)).not.toHaveProperty("@matomezu/base:avatar")
+})
+
+test("追加プラグインの項目と種類はアセットを指せない（assetsOf はビルトインプラグインの利用者の設定の項目と種類だけ）", () => {
+  const bad: Plugin = { id: "@ex/a", userSettings: [{ ...OPEN, id: "@ex/a:picture", assetsOf: () => [] }] }
+  expect(() => assemble([...BUILTIN, bad])).toThrow("E325")
+  const { role: _, ...thing } = PAIRED_HOST
+  const badSubject: Plugin = { id: "@ex/a", subjects: [{ ...thing, id: "@ex/a:thing" }] }
+  expect(() => assemble([...BUILTIN, badSubject])).toThrow("E325")
 })
 
 test("選択肢の名前（optionTitles）の文言の鍵が文言に無ければ、台帳アセンブルで誤り", () => {

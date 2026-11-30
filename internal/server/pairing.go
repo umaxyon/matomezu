@@ -37,17 +37,18 @@ const (
 )
 
 type pairedHostRecord struct {
-	ID                string `json:"id"`
-	HostID            string `json:"hostId"`
-	NameAtPairing     string `json:"nameAtPairing"`
-	UserNameAtPairing string `json:"userNameAtPairing"`
-	Addr              string `json:"addr"`
-	LastConnectedAt   string `json:"lastConnectedAt"` // 最後に確かめてつながっていた時刻（noteConnected が書き直す）
-	Requests          string `json:"requests"`        // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
-	Listed            string `json:"listed"`          // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
-	RallyLimit        int    `json:"rallyLimit"`      // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
+	ID              string `json:"id"`
+	HostID          string `json:"hostId"`
+	Name            string `json:"name"`     // 相手が最後に名乗ったホスト名（noteConnected が書き直す）
+	UserName        string `json:"userName"` // 相手が最後に名乗った利用者名
+	Addr            string `json:"addr"`
+	LastConnectedAt string `json:"lastConnectedAt"` // 最後に確かめてつながっていた時刻（noteConnected が書き直す）
+	Requests        string `json:"requests"`        // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
+	Listed          string `json:"listed"`          // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
+	RallyLimit      int    `json:"rallyLimit"`      // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
 	// ReceiverPayloads は、そのホストから届いたレシーバー宛ての 1 通を受けるか（receiverPayloadsAccepted なら受ける。ほかは受けない）
 	ReceiverPayloads string `json:"receiverPayloads"`
+	Avatar           string `json:"avatar,omitempty"` // 相手のアバターのアセットの id（無ければ空。noteConnected が書き直す）
 }
 
 // ペアリングしたホストの receiverPayloads の、受ける値（core/def/subject.ts の PAIRED_HOST_RECEIVER_PAYLOADS）
@@ -105,6 +106,7 @@ type PeerLive struct {
 	ReverseOnly bool      `json:"reverseOnly,omitempty"` // 相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）
 	Name        string    `json:"name,omitempty"`        // 相手の今のホスト名
 	UserName    string    `json:"userName,omitempty"`
+	Avatar      string    `json:"avatar,omitempty"`    // 相手のアバターのアセットの id（ペアリングしたホストのレコードの物を HostPeers が入れる）
 	Workrooms   []RoomRow `json:"workrooms,omitempty"` // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
 	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id と版（つながっていて、写しのあるときだけ。無ければ分からない）
 	AcceptsPluginMessages *bool            `json:"acceptsPluginMessages,omitempty"`
@@ -178,6 +180,10 @@ type peerState struct {
 	roomsKick  chan struct{}
 	lapseTimer *time.Timer // 自分の一覧の作り直しの予約（参加の有効時間が過ぎる時点。peer_rooms.go の scheduleLapseLocked）
 	roomSeq    uint64      // 一覧の行の様子が変わった順の通し番号（自分の一覧と写しで共に使う。このホストの中だけの物）
+	// hello の確かめ（peers.go の checkPeer）。同じ相手への確かめが重なっても、後に頼んだ物の答えだけを映す
+	helloAsked map[string]uint64 // ペアリングしたホスト id → 最後に頼んだ確かめの番号
+	helloShown map[string]uint64 // ペアリングしたホスト id → 様子とレコードに映した答えの一番新しい番号
+	noteMu     sync.Mutex        // 聞いた物をレコードに書くのを 1 つずつにする（番号を見てから書き終えるまで持つ）
 }
 
 func newPeerState() *peerState {
@@ -186,6 +192,7 @@ func newPeerState() *peerState {
 		reverseIn: map[string]*http.Client{}, reverseOut: map[string]*reverseDial{},
 		rooms:  localRooms{epoch: newEnvelopeID(), rows: map[string]roomEntry{}},
 		copies: map[string]*peerCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
+		helloAsked: map[string]uint64{}, helloShown: map[string]uint64{},
 	}
 }
 
@@ -393,6 +400,8 @@ func (h *Hub) followPeers(e *hostEntrance) {
 		delete(ps.reverseIn, id)
 		delete(ps.live, id)
 		delete(ps.copies, id)
+		delete(ps.helloAsked, id)
+		delete(ps.helloShown, id)
 	}
 	var accepting []string // プラグインメッセージの許可が変わったホスト（知らせるのは、新しい known を入れてから。相手が取り直して古い値を読まない）
 	for id, r := range now {
@@ -469,7 +478,7 @@ func (h *Hub) HostPeers() HostPeers {
 		if x := ps.live[id]; x != nil {
 			l = *x
 		}
-		l.Label, l.UserLabel = labels[id], userLabels[id]
+		l.Label, l.UserLabel, l.Avatar = labels[id], userLabels[id], ps.known[id].Avatar
 		l.Workrooms, l.ReverseOnly, l.AcceptsPluginMessages, l.EnabledPlugins = nil, false, nil, nil
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)
@@ -710,7 +719,7 @@ func (h *Hub) sawPeer(ps *peerState, id, addr, name, userName string) {
 	}
 	ps.mu.Unlock()
 	h.tellPeers()
-	h.noteConnected(id)
+	h.noteConnected(id, nil)
 	if e := h.entrance.Load(); e != nil && e.peers == ps {
 		go h.refetchRooms(e, id)
 		go h.refetchPlugins(e, id)
@@ -726,16 +735,29 @@ func connectedStampDue(last string, now time.Time) bool {
 	return err != nil || now.Sub(at) >= connectedStampEvery
 }
 
-// noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: レコードの最後につながった時刻が connectedStampEvery より古ければ、今に書き直す（ps.mu を持たずに呼ぶ）
-func (h *Hub) noteConnected(id string) {
+// peerHeard は、ペアリングしたホストから hello で聞いた名前とアバター（アセットの id。無いか、まだ置き場に取れていなければ空）
+type peerHeard struct {
+	Name, UserName, Avatar string
+}
+
+// noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: 聞いた物 heard（nil なら聞いていない）がレコードと違うか、
+// レコードの最後につながった時刻が connectedStampEvery より古ければ、レコードを書き直す（ps.mu を持たずに呼ぶ）
+func (h *Hub) noteConnected(id string, heard *peerHeard) {
 	for _, r := range h.pairedHostRecords() {
 		if r.HostID != id {
 			continue
 		}
-		if !connectedStampDue(r.LastConnectedAt, time.Now()) {
+		args := map[string]any{}
+		if heard != nil {
+			name, userName := clipName(heard.Name), clipName(heard.UserName)
+			if name != r.Name || userName != r.UserName || heard.Avatar != r.Avatar {
+				args = map[string]any{"name": name, "userName": userName, "avatar": heard.Avatar}
+			}
+		}
+		if len(args) == 0 && !connectedStampDue(r.LastConnectedAt, time.Now()) {
 			return
 		}
-		if done, err := h.performHostRole(markPairedHostConnected, map[string]any{}, r.ID); err != nil || !done.OK {
+		if done, err := h.performHostRole(markPairedHostConnected, args, r.ID); err != nil || !done.OK {
 			fmt.Fprintln(os.Stderr, "hosts: could not write that the paired host is connected:", err, done.Detail)
 		}
 	}
@@ -756,12 +778,17 @@ func clipName(s string) string {
 }
 
 func (h *Hub) userName() string {
+	return h.hostSettings().UserName
+}
+
+// hostSettings は、ホストどうしのつなぎの利用者の設定（読めなければ空）
+func (h *Hub) hostSettings() engine.HostSettings {
 	settings, _ := h.Data()
 	s, err := h.engine.HostSettingsOf(settings)
 	if err != nil {
-		return ""
+		return engine.HostSettings{}
 	}
-	return s.UserName
+	return s
 }
 
 // --- A: ペアリングを頼む ---
@@ -883,7 +910,7 @@ func (h *Hub) askPairing(ctx context.Context, e *hostEntrance, mine *HostPairing
 	if manual {
 		kept = addr
 	}
-	done, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "nameAtPairing": clipName(hello.Name), "userNameAtPairing": clipName(hello.UserName), "addr": kept}, "")
+	done, err := h.performHostRole(addPairedHost, map[string]any{"hostId": other, "name": clipName(hello.Name), "userName": clipName(hello.UserName), "addr": kept}, "")
 	if err != nil || !done.OK {
 		fmt.Fprintln(os.Stderr, "hosts: could not put the paired host:", err, done.Detail)
 		fail("refused", "")

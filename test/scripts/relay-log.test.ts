@@ -275,6 +275,9 @@ test("返答の終わりのイベントのあとで呼び手が接続を切っ�
   ])
 })
 
+// 本物の sleep（置き場は OS で違う: Linux は /usr/bin、macOS は /bin）。偽の sleep を PATH の頭に置く前に引く
+const realSleep = Bun.which("sleep")!
+
 // 起動の sh は、PATH の頭に置いた偽の curl・bun・sleep・claude・codex で動かす（本物の中継には触れない）。
 // 偽の curl は up のファイルがあれば中継が動いているとし、偽の bun は FAKE_START があれば up を作る
 function fakeBin(state: string) {
@@ -286,7 +289,7 @@ function fakeBin(state: string) {
   }
   put("curl", `[ -f "${state}/up" ]`)
   put("bun", `echo "$*" >>"${state}/bun.log"; if [ -n "\${FAKE_START:-}" ]; then touch "${state}/up"; fi`)
-  put("sleep", "/usr/bin/sleep 0.02")
+  put("sleep", `${realSleep} 0.02`)
   for (const ai of ["claude", "codex"])
     put(ai, `printf '%s\\n' "$@" >"${state}/${ai}.args"; echo "\${ANTHROPIC_BASE_URL:-}" >"${state}/${ai}.env"`)
   return bin
@@ -364,7 +367,7 @@ test("claude-relay.sh は中継を立て、ANTHROPIC_BASE_URL を中継にして
 
 test("--stop はどちらの sh からでも同じ中継を止め、AI は起動しない。RELAY_NAME が決まりに合わなければ起動しない", async () => {
   for (const script of ["claude-relay.sh", "codex-relay.sh"]) {
-    const target = Bun.spawn(["/usr/bin/sleep", "30"])
+    const target = Bun.spawn([realSleep, "30"])
     const state = mkdtempSync(join(dir, "stop-"))
     mkdirSync(join(state, "db"))
     writeFileSync(join(state, "db", "server.pid"), `${target.pid}\n`)

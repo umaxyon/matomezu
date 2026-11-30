@@ -1,6 +1,6 @@
-// ホストのペアリングの画面: 「全体」でユーザー名を入れ、「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
+// ホストのペアリングの画面: 「全体」の頭の行の［変える］でユーザー名を入れ、「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
 // ［＋］の「ホストをつなぐ」で待ち受けアドレスを手で入れて頼むと、常駐が頼みに行き、届かなければその一言を出す。
-// ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。つながらないホストは、見出しの片付けのアイコンのダイアログで選んでまとめて解く。
+// ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。ペアリングしたホストの行には、相手のアバターを丸く描く（無ければ人の絵）。つながらないホストは、見出しの片付けのアイコンのダイアログで選んでまとめて解く。
 // 常駐どうしの受け入れは Go のテストが確かめる
 import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { openSettings, settingsDialog } from "./helpers/settings"
@@ -13,8 +13,11 @@ async function connectHosts(page: Page) {
   const dialog = settingsDialog(page)
   // ユーザー名が無いと、つなぐを入にできない
   await dialog.getByRole("tab", { name: "全体" }).click()
-  await dialog.getByLabel("ユーザー名").fill("alice")
-  await dialog.getByLabel("ユーザー名").press("Enter")
+  await dialog.getByRole("button", { name: "変える" }).click()
+  const naming = page.getByRole("dialog", { name: "ユーザー名とアバター" })
+  await naming.getByLabel("ユーザー名").fill("alice")
+  await naming.getByRole("button", { name: "確定" }).click()
+  await expect(naming).toBeHidden()
   await dialog.getByRole("tab", { name: "ネットワーク" }).click()
   await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
@@ -77,8 +80,8 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
           action: "@matomezu/network:paired-host-add",
           args: {
             hostId: "a1c9".repeat(16),
-            nameAtPairing: "win-lan",
-            userNameAtPairing: "taro",
+            name: "win-lan",
+            userName: "taro",
             addr: "192.168.11.20:7240",
           },
           lang: "ja",
@@ -132,7 +135,7 @@ test("つながらないホストを片付けるダイアログは、7 日より
         actions: [
           {
             action: "@matomezu/network:paired-host-add",
-            args: { hostId, nameAtPairing: "box", userNameAtPairing: userName, addr: "192.0.2.1:7240" },
+            args: { hostId, name: "box", userName: userName, addr: "192.0.2.1:7240" },
             lang: "ja",
             now,
           },
@@ -151,4 +154,44 @@ test("つながらないホストを片付けるダイアログは、7 日より
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("button", { name: /^つながっていない ?old$/ })).toBeHidden()
   await expect(page.getByRole("button", { name: /^つながっていない ?new$/ })).toBeVisible()
+})
+
+test("ペアリングしたホストの行に、常駐が受けた相手のアバターを描く", async ({ page }) => {
+  await connectHosts(page)
+  const put = await page.request.post("/api/assets", {
+    headers: { "Content-Type": "application/octet-stream" },
+    data: Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="teal"/></svg>`,
+    ),
+  })
+  const { asset } = (await put.json()) as { asset: string }
+  await page.request.post("/api/perform", {
+    data: {
+      actions: [
+        {
+          action: "@matomezu/network:paired-host-add",
+          args: { hostId: "a1c9".repeat(16), name: "win-lan", userName: "taro", addr: "" },
+          lang: "ja",
+          now: NOW,
+        },
+      ],
+    },
+  })
+  const body = await (await page.request.get("/api/data")).json()
+  const id = Object.keys(body.records?.["@matomezu/network:paired-host"] ?? {})[0]
+  const row = page.getByRole("button", { name: /^つながっていない ?taro$/ })
+  await expect(row.locator("img")).toHaveCount(0)
+  await page.request.post("/api/perform", {
+    data: {
+      actions: [
+        {
+          action: "@matomezu/network:paired-host-connected-mark",
+          args: { avatar: asset },
+          on: { record: id },
+          lang: "ja",
+        },
+      ],
+    },
+  })
+  await expect(row.locator(`img[src='api/assets/${asset}']`)).toHaveCount(1)
 })

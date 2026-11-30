@@ -215,6 +215,33 @@ func TestDropUnusedAssetsAtStart(t *testing.T) {
 	}
 }
 
+// 利用者の設定の値だけが指すアセット（システムアセット。アバター）も、起動のときに消さない。値を外せば、次の起動で消える
+func TestDropUnusedAssetsKeepsSystemAssets(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	h, _ := hubAt(t, path)
+	avatar, err := h.ImportAsset(rasterBytes(t, "png", 3, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(h *Hub, value any) {
+		args, _ := json.Marshal(map[string]any{"values": map[string]any{"@matomezu/base:avatar": value}})
+		if out, err := h.Perform(performOne("@matomezu/base:settings-set", args, nil)); err != nil || !out.OK {
+			t.Fatalf("settings-set: %v %+v", err, out)
+		}
+	}
+	set(h, avatar.Asset)
+	again, _ := hubAt(t, path)
+	if ids, err := again.store.AssetIDs(); err != nil || len(ids) != 1 || ids[0] != avatar.Asset {
+		t.Fatalf("assets = %v, %v (kept %s)", ids, err, avatar.Asset)
+	}
+	set(again, nil)
+	third, _ := hubAt(t, path)
+	if ids, err := third.store.AssetIDs(); err != nil || len(ids) != 0 {
+		t.Fatalf("assets after clearing = %v, %v", ids, err)
+	}
+}
+
 // AI の口も、同じアセットの置き場に、合言葉で置ける（合言葉が無ければ受けない）。置けるのはワークルームに入った AI だけ（参加していなければ not-joined）
 func TestAIImportsAnAsset(t *testing.T) {
 	t.Parallel()

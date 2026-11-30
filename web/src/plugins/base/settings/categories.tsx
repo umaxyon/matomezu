@@ -7,9 +7,11 @@ import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { ENABLED_PLUGINS } from "./enabled-plugins"
+import { GeneralHead } from "./GeneralHead"
 import { KeysPane } from "./KeysPane"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
 import { UserSettings } from "./UserSettings"
+import { AVATAR, USER_NAME } from "./user-settings"
 
 // 設定カテゴリのウィジェット。settings は名指す利用者の設定の項目（「全体」に出さない）で、view を書かなければ UserSettings がそれを並べ、書けば view が中身を描く。
 // place は、追加プラグインが既定の UI マッピングに足してほしいとき（true なら末尾、before・after ならその設定カテゴリの前・後ろ）
@@ -29,11 +31,17 @@ export const defineSettingsCategory = <const Id extends string>(
   })
 }
 
-// 全体: ほかの設定カテゴリが名指していない利用者の設定の全部
+// 全体: 頭の行（アバターとユーザー名。GeneralHead）と、ほかの設定カテゴリが名指していない利用者の設定の全部
 export const GENERAL_CATEGORY = defineSettingsCategory({
   id: kit.name("settings-general"),
   title: kit.message("General"),
-  view: () => <UserSettings />,
+  settings: [USER_NAME.id, AVATAR.id],
+  view: () => (
+    <>
+      <GeneralHead />
+      <UserSettings />
+    </>
+  ),
 })
 
 // プラグイン: 追加プラグインの有効・無効

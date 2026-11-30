@@ -4,24 +4,14 @@
 
 import { z } from "zod"
 import { type CorePart, type ItemId, type ItemTable, type PartDefTable, partsOf } from "./catalog"
-import {
-  allLanguages,
-  allMessages,
-  byId,
-  checkCoreCatalog,
-  coreWarnings,
-  followOrder,
-  mergeMessages,
-} from "./core-catalog-check"
+import { allLanguages, allMessages, byId, checkCoreCatalog, coreWarnings, mergeMessages } from "./core-catalog-check"
 import type { ActionDef } from "./def/action"
 import type { AnnotationDef } from "./def/annotation"
 import type { BackyardDef } from "./def/backyard"
 import type { ControlCenterDef } from "./def/control-center"
 import type { EnumDef, EnumValueDef } from "./def/enum"
-import type { FollowStepDef } from "./def/follow-step"
 import type { ItemDef } from "./def/item"
 import type { MailDef } from "./def/mail"
-import type { NormalizeStepDef } from "./def/normalize-step"
 import type { PageTypeDef } from "./def/page-type"
 import type { PaperDef } from "./def/paper"
 import type { PermissionDef } from "./def/permission"
@@ -38,12 +28,14 @@ import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail, matomezuError, type Problem, problem } from "./errors"
 import type { Messages } from "./i18n/i18n"
 import type { Lang, LanguagePackDef, MessageSetDef } from "./i18n/messages"
+import { type MediatedCatalog, type MediatedParts, mediatedCatalogOf } from "./mediator/assemble"
 import { splitId } from "./names"
 import { placedSchema } from "./placed"
 import { PageSchema } from "./schema/page"
 import type { Warning } from "./warnings"
 
 export type { ActionId, ItemId, PageTypeId, PaperId, SettingId, SkinId, ThemeId } from "./catalog"
+export type { CatalogFollowStep, IrreversibleTypeDef, PluginFollowStep } from "./mediator/assemble"
 
 // アイテムの、置いたものが持つ項目の型
 export type ItemProps<K extends ItemId> = z.infer<ItemTable[K]["props"]>
@@ -82,25 +74,7 @@ export type CoreCatalogParts = { readonly [K in CorePart]: readonly PartDefTable
   messages: readonly MessageSetDef[] // 土台の文言（CORE_MESSAGES）は、いつも表に入る
   languages: readonly LanguagePackDef[] // 土台の言語（LANGUAGES: 英語と日本語）は、いつも表に入る
   tokens: readonly TokenDef[] // プラグインが持つテーマキー（そのプラグインのいくつものアイテムやタイプが共に使う）
-  normalizeSteps: readonly NormalizeStepDef[] // ノーマライズステップ（ビルトインプラグインが持つ。並びの順にかける）
-  followSteps: readonly PluginFollowStep[] // フォローステップと、それを持つプラグインの id
-  irreversibleTypes: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（ビルトインプラグインが持つ）
-}
-
-// 戻せないタイプの決め: ページのタイプの定義 type を受け、そのタイプが戻せないタイプなら true。戻せないタイプのバインダとページを作る・変える・完全に消す
-// アクションバルクの変わりは、画面の履歴に入らない（画面の履歴の irreversibleRowsIn）
-export type IrreversibleTypeDef = (type: PageTypeDef) => boolean
-
-// フォローステップ 1 つと、それを持つプラグインの id
-export interface PluginFollowStep {
-  plugin: string
-  step: FollowStepDef
-}
-
-// 台帳に並べたフォローステップ: 見る種類を、台帳にある種類の id に解いた物 watched を添える
-export interface CatalogFollowStep extends PluginFollowStep {
-  watched: readonly string[]
-}
+} & MediatedParts // プラグインをまたぐ決まりの並び（core/mediator）
 
 // 作った表。種類ごとに id で引く。pageSchemas は、ページのタイプごとに組み立てたページのデータの形。bookSchema は、ブックのデータの形（並びのページは、タイプごとの形のどれか）
 export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDefTable[K]> } & {
@@ -116,13 +90,9 @@ export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDe
   innerBinderSettingsSchema: z.ZodType // ブックの中のバインダの settings のフィールドの中身の形（機能台帳に在る項目の値は持てない）
   warnings: readonly Warning[] // 台帳アセンブルで見つけた、止めるほどではない間違い（core/warnings.ts）
   tokens: ReadonlyMap<string, TokenDef> // プラグインが持つテーマキー（アイテムとページのタイプのテーマキーは、その定義の tokens）
-  normalizeSteps: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts）
-  // フォローステップ（core/def/follow-step.ts）。見る種類が台帳にある物だけを、依る順（ある種類を書くステップが、それを見るステップより先）に並べた物
-  followSteps: readonly CatalogFollowStep[]
-  irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
   roles: ReadonlyMap<SettingRole, SettingDef> // role → その role を持つ利用者の設定の項目（土台は role で引く）
   disabledPlugins: ReadonlySet<string> // 無効のプラグイン（名乗りと文言だけで組んだ追加プラグイン）の id
-}
+} & MediatedCatalog // プラグインをまたぐ決まりの表（core/mediator）
 
 // id の持ち主が無効のプラグインか。データに残った無効のプラグインの物は、機能台帳に無くても warning にしない（外した・入れていないプラグインの物はする）
 export function ofDisabledPlugin(catalog: CoreCatalog, id: string): boolean {
@@ -169,9 +139,7 @@ export function buildCoreCatalog(
     innerBinderSettingsSchema: settingsField(parts, []).settings as z.ZodType,
     warnings: coreWarnings(parts),
     tokens: byId(parts.tokens),
-    normalizeSteps: parts.normalizeSteps,
-    followSteps: followOrder(parts),
-    irreversibleTypes: new Set(parts.pageTypes.filter(t => parts.irreversibleTypes.some(is => is(t))).map(t => t.id)),
+    ...mediatedCatalogOf(parts),
     roles: new Map(parts.userSettings.flatMap(d => (d.role ? [[d.role, d] as const] : []))),
     disabledPlugins,
   }

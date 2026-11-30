@@ -3,7 +3,7 @@
 // ビューは、そのプラグインの id を全部持たないと型の誤り（利用者の設定の項目のビューは書かなくてよい）。ほかのプラグインのビューを差し替えるのは overrides に書いたときだけ。
 // 画面に置くインスタンスは、見た目を結んだプラグインだけで作る（MatomezuProvider が型と台帳アセンブルで確かめる）
 
-import type { ComponentType, ReactNode } from "react"
+import { type ComponentType, createElement, type ReactNode } from "react"
 import type {
   CommandId,
   ContextMenuId,
@@ -24,6 +24,7 @@ import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
+import { guardMarked, guardNode, guardView, OnStopped, type ViewKind, type ViewOrigin } from "./plugin-view-boundary"
 
 // プレゼンテーションのビューが受け取る物は無い（描くページと操作は、フックが描いている場所から引く。ui/scope.tsx）
 export type PresentationViewProps = Record<string, never>
@@ -206,6 +207,8 @@ export const definePluginUi = <const P extends Plugin>(plugin: P, ui: UiParts<P>
 // インスタンスの見た目の表
 export interface UiCatalog {
   presentationViews: ReadonlyMap<string, PresentationViewDef>
+  // プレゼンテーションのビューを出したプラグイン（差し替えたなら差し替えたプラグイン）。ビューの定義のほかのビュー（印刷区画など）を描く所が、止めた印に出す
+  presentationOwners: ReadonlyMap<string, string>
   items: ReadonlyMap<string, ItemUi>
   connectors: ReadonlyMap<string, ConnectorUi>
   settingViews: ReadonlyMap<string, SettingUi>
@@ -246,6 +249,7 @@ interface LooseUi {
 }
 
 // プラグインの見た目を 1 つの表にする。見た目を結んでいないプラグイン・ビューの無い id・知らない id の差し替え・2 つの差し替えは error。
+// 表に入れるコンポーネントと絵は、描くときに投げたらその所だけを止める物に包む（ui/plugin-view-boundary.tsx。画面の部品は印を出し、図の中の物と絵は何も描かず、ダイアログは閉じる）。
 // 表はプラグインの配列ごとに覚え、同じ配列なら組み直さない（画面の入口と MatomezuProvider が同じインスタンスの plugins を渡す）
 const assembled = new WeakMap<readonly Plugin[], UiCatalog>()
 export function assembleUi(plugins: readonly Plugin[]): UiCatalog {
@@ -258,6 +262,11 @@ export function assembleUi(plugins: readonly Plugin[]): UiCatalog {
 
 function buildUi(plugins: readonly Plugin[]): UiCatalog {
   const presentationViews = new Map<string, PresentationViewDef>()
+  const presentationOwners = new Map<string, string>()
+  const ownedPresentation = (v: PresentationViewDef, origin: ViewOrigin) => {
+    presentationOwners.set(origin.id, origin.plugin)
+    return guardPresentation(v, origin)
+  }
   const items = new Map<string, ItemUi>()
   const connectors = new Map<string, ConnectorUi>()
   const settingViews = new Map<string, SettingUi>()
@@ -278,49 +287,53 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
     return { p, ui }
   })
   for (const { p, ui } of uis) {
+    const at = (kind: ViewKind, id: string): ViewOrigin => ({ plugin: p.id, kind, id })
     const need = <V>(
-      kind: string,
+      kind: ViewKind,
       defs: readonly { id: string }[] | undefined,
       views: Record<string, V> | undefined,
       into: Map<string, V>,
+      guard: (v: V, origin: ViewOrigin) => V,
     ) => {
       for (const d of defs ?? []) {
         const v = views?.[d.id]
         if (!v) return fail("E204", { plugin: p.id, kind, id: d.id })
-        into.set(d.id, v)
+        into.set(d.id, guard(v, at(kind, d.id)))
       }
     }
-    need("presentation", p.presentations, ui.presentationViews, presentationViews)
+    need("presentation", p.presentations, ui.presentationViews, presentationViews, ownedPresentation)
     need(
       "item",
       p.items?.filter(i => i.kind === "shape"),
       ui.items,
       items,
+      guardItem,
     )
     need(
       "connector",
       p.items?.filter(i => i.kind === "connector"),
       ui.connectors,
       connectors,
+      guardConnector,
     )
-    need("setting", p.settings, ui.settingViews, settingViews)
+    need("setting", p.settings, ui.settingViews, settingViews, (v, o) => ({ ...v, control: guardMarked(o, v.control) }))
     for (const d of p.userSettings ?? []) {
       const v = ui.userSettingViews?.[d.id]
-      if (v) userSettingViews.set(d.id, v)
+      if (v) userSettingViews.set(d.id, { ...v, control: guardMarked(at("userSetting", d.id), v.control) })
     }
-    need("dialog", p.dialogs, ui.dialogViews, dialogViews)
-    need("tool", p.tools, ui.toolIcons, toolIcons)
+    need("dialog", p.dialogs, ui.dialogViews, dialogViews, guardDialog)
+    need("tool", p.tools, ui.toolIcons, toolIcons, (v, o) => guardNode(o, v))
     for (const w of ui.widgets ?? []) {
       if (!isOwnedBy(p.id, w.id)) fail("E301", { plugin: p.id, kind: "widget", id: w.id })
       if (w.forKind !== undefined && !isOwnedBy(p.id, w.forKind))
         fail("E312", { plugin: p.id, id: w.id, kind: w.forKind })
       if (widgets.has(w.id)) fail("E001", { kind: "widget", id: w.id })
-      widgets.set(w.id, w)
+      widgets.set(w.id, { ...w, view: guardMarked(at("widget", w.id), w.view) })
     }
     const own = new Set((p.commands ?? []).map(c => c.id))
     for (const [id, icon] of Object.entries(ui.commandIcons ?? {})) {
       if (!own.has(id)) fail("E307", { plugin: p.id, command: id })
-      commandIcons.set(id, icon)
+      commandIcons.set(id, guardNode(at("commandIcon", id), icon))
     }
     for (const [id, look] of Object.entries(ui.commandIconLooks ?? {})) {
       if (!own.has(id)) fail("E307", { plugin: p.id, command: id })
@@ -333,34 +346,37 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
     const ownTypes = new Set((p.pageTypes ?? []).map(t => t.id))
     for (const [id, icon] of Object.entries(ui.pageTypeIcons ?? {})) {
       if (!ownTypes.has(id)) fail("E313", { plugin: p.id, id })
-      pageTypeIcons.set(id, icon)
+      pageTypeIcons.set(id, guardNode(at("pageTypeIcon", id), icon))
     }
     for (const [id, icon] of Object.entries(ui.binderTypeIcons ?? {})) {
       if (!ownTypes.has(id)) fail("E322", { plugin: p.id, id })
-      binderTypeIcons.set(id, icon)
+      binderTypeIcons.set(id, guardNode(at("binderTypeIcon", id), icon))
     }
     const ownFolders = new Set((p.systemFolders ?? []).map(f => f.id))
     for (const [id, icon] of Object.entries(ui.systemFolderIcons ?? {})) {
       if (!ownFolders.has(id)) fail("E321", { plugin: p.id, id })
-      systemFolderIcons.set(id, icon)
+      systemFolderIcons.set(id, guardNode(at("systemFolderIcon", id), icon))
     }
     const ownValues = new Set((p.enumValues ?? []).map(v => v.id))
     for (const [id, icon] of Object.entries(ui.enumValueIcons ?? {})) {
       if (!ownValues.has(id)) fail("E314", { plugin: p.id, id })
-      enumValueIcons.set(id, icon)
+      enumValueIcons.set(id, guardEnumValueIcon(icon, at("enumValueIcon", id)))
     }
   }
   const overridden = new Set<string>()
   for (const { p, ui } of uis)
-    for (const [kind, views, into] of [
-      ["presentation", ui.overrides?.presentationViews, presentationViews],
-      ["dialog", ui.overrides?.dialogViews, dialogViews],
+    for (const [kind, views, into, guard] of [
+      ["presentation", ui.overrides?.presentationViews, presentationViews, ownedPresentation],
+      ["dialog", ui.overrides?.dialogViews, dialogViews, guardDialog],
     ] as const)
       for (const [id, view] of Object.entries(views ?? {})) {
         if (!into.has(id)) fail("E205", { plugin: p.id, kind, id })
         if (overridden.has(`${kind}:${id}`)) fail("E206", { plugin: p.id, kind, id })
         overridden.add(`${kind}:${id}`)
-        ;(into as Map<string, unknown>).set(id, view)
+        ;(into as Map<string, unknown>).set(
+          id,
+          (guard as (v: unknown, o: ViewOrigin) => unknown)(view, { plugin: p.id, kind, id }),
+        )
       }
   for (const { p, ui } of uis)
     for (const [id, view] of Object.entries(ui.overrides?.widgets ?? {})) {
@@ -368,10 +384,11 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
       if (!w) fail("E205", { plugin: p.id, kind: "widget", id })
       if (overridden.has(`widget:${id}`)) fail("E206", { plugin: p.id, kind: "widget", id })
       overridden.add(`widget:${id}`)
-      widgets.set(id, { ...w, view })
+      widgets.set(id, { ...w, view: guardMarked({ plugin: p.id, kind: "widget", id }, view) })
     }
   return {
     presentationViews,
+    presentationOwners,
     items,
     connectors,
     settingViews,
@@ -388,3 +405,25 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
     contextMenuRows,
   }
 }
+
+const guardPresentation = (v: PresentationViewDef, origin: ViewOrigin): PresentationViewDef => ({
+  ...v,
+  view: guardMarked(origin, v.view),
+})
+const guardItem = (v: ItemUi, origin: ViewOrigin): ItemUi => ({
+  ...v,
+  view: guardView(origin, v.view),
+  icon: guardNode({ ...origin, kind: "itemIcon" }, v.icon),
+})
+// つなぐもののビューは形の並び（children）を包むので、止めたら形の並びだけを描く
+const guardConnector = (v: ConnectorUi, origin: ViewOrigin): ConnectorUi => ({
+  ...v,
+  view: guardView(origin, v.view, props => props.children),
+  ...(v.overlay ? { overlay: guardView({ ...origin, kind: "connectorOverlay" }, v.overlay) } : {}),
+})
+const guardEnumValueIcon = (icon: EnumValueIcon, origin: ViewOrigin): EnumValueIcon =>
+  typeof icon === "object" && icon !== null && "closed" in icon && "open" in icon
+    ? { closed: guardNode(origin, icon.closed), open: guardNode(origin, icon.open) }
+    : guardNode(origin, icon as ReactNode)
+const guardDialog = (v: AnyDialogView, origin: ViewOrigin): AnyDialogView =>
+  guardView(origin, v, props => createElement(OnStopped, { run: props.onClose }))

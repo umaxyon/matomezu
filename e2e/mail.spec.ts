@@ -16,7 +16,7 @@ import {
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { addBox, items } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
 
 // 郵便箱の画面と、その受信トレイの行・選んだ郵便
@@ -195,9 +195,9 @@ test("フッタの封筒で郵便箱を開け閉めし、受信トレイの中�
   await expect.poll(async () => (await mailbox(page)).every(m => !!m.seenAt)).toBe(true)
   await page.keyboard.press("Escape")
   await expect(mailboxPane(page)).toHaveCount(0)
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(mailboxPane(page)).toBeVisible()
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(mailboxPane(page)).toHaveCount(0)
 })
 
@@ -339,19 +339,19 @@ test("フッタの封筒で郵便箱のスクリーンを開くと、コンテ�
     .click()
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
   // 戻る 1 回で、郵便箱のスクリーンが閉じ、コントロールセンターのコンテンツエリアも郵便箱のまま
   await page.goBack()
   await expect(panes).toHaveCount(0)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(tile("郵便箱")).toHaveAttribute("aria-pressed", "true")
   // もう一度開いた所から封筒を押すと、コントロールセンターはプロジェクトに戻る
   await page.goBack()
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
   await page.getByRole("button", { name: "郵便箱を閉じる" }).filter({ visible: true }).click()
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(tile("郵便箱")).toHaveAttribute("aria-pressed", "false")
   await expect(tile("プロジェクト")).toHaveAttribute("aria-pressed", "true")
 })
@@ -362,7 +362,7 @@ test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい�
   await ready(page)
   for (let n = 1; n <= 35; n++)
     await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: `行${n}` } })
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   const pane = mailboxPane(page)
   await expect(rows(page)).toHaveCount(30)
   await expect(pane.getByText("1–30 / 35")).toBeVisible()

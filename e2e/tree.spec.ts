@@ -262,9 +262,9 @@ test("節のメニューの「節の色」で、節のすぐ下に色のスタ�
   const width = (await stand.boundingBox())!.width
   const n = (await rootEl.boundingBox())!
   await page.mouse.move(n.x + n.width / 2, n.y + n.height / 2)
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.wheel(0, -300)
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   await expect.poll(async () => Math.abs((await rootEl.boundingBox())!.width - n.width)).toBeGreaterThan(5)
   await expect.poll(async () => Math.abs((await below()).left)).toBeLessThan(2)
   await expect.poll(async () => (await below()).gap).toBeLessThan(20)
