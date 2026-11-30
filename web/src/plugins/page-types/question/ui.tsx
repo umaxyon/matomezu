@@ -9,3 +9,9 @@ export const QUESTION_UI = definePluginUi(QUESTION_PLUGIN, {
   pageTypeIcons: { [QUESTION.id]: <QuestionIcon /> },
   presentationViews: { [QUESTION_PRESENTATION.id]: QUESTION_VIEW },
 })
+
+declare module "../../../core/catalog" {
+  interface ContextMenuTable {
+    "@matomezu/question:question-context": Record<string, never> // クエスチョンのビュー（書く所のほか。何も受け取らない）
+  }
+}

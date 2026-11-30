@@ -9,6 +9,9 @@ import { kit } from "./kit"
 
 export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
 
+// クエスチョンのビューの右クリックのメニュー（何も受け取らない。書く所では文字の右クリックのまま）
+export const QUESTION_CONTEXT = kit.name("question-context")
+
 // クエスチョンのプレゼンテーション: ステージに紙を置かず、ビューが問いを描く
 export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false })
 

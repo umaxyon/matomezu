@@ -2,13 +2,15 @@
 // 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［キャンセル］はこのクエスチョン全部をやめる。
 // 答えているシートが無ければ（まだ問われていない・送った・キャンセルした・取り下げた）、シートの答えを読むだけで見せる。
+// 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）。
 // サブミットしたら、様子の行の右に、クエスチョンの在るワーカーブックの作業のレコードへのリンク（base の WorkRecordLink）を出す
-import { useEffect, useState } from "react"
+import { type MouseEvent, useEffect, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
   useCommand,
+  useContextMenu,
   useMessages,
   useRecords,
   useShownBook,
@@ -18,7 +20,7 @@ import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET } fr
 import { ActionButton, ScrapView, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
-import { type Answer, answerIn, choicesOf, questionOf, SCRAP_BOX } from "../question"
+import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
 import styles from "./QuestionView.module.css"
 
 // ページを開くコマンドと、アンサーシートに答えを書く・決着させるアクション（base）
@@ -48,8 +50,15 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
   const sheet = latestAnswerSheet(sheets)
   const [reviewing, setReviewing] = useState(false)
   const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
+  const openMenu = useContextMenu(QUESTION_CONTEXT)
+  // 書く所の右クリックは、文字の右クリックのまま
+  const menu = (e: MouseEvent) => {
+    if (e.target instanceof HTMLTextAreaElement) return
+    openMenu(e, {})
+  }
   return (
-    <div className={styles.question}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
+    <div className={styles.question} onContextMenu={menu}>
       <div className={styles.sheet}>
         <SheetState book={book} sheet={sheet} />
         {reviewing && open !== NO_ANSWER_SHEET ? (

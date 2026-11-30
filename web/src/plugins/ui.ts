@@ -218,6 +218,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:scrap-cut",
       "@matomezu/base:page-settings",
     ],
+    "@matomezu/question:question-context": [
+      "@matomezu/base:stage-split",
+      "@matomezu/base:stage-close",
+      "@matomezu/base:book-screen-close",
+    ],
     "@matomezu/markdown:pane-context": [
       "@matomezu/base:stage-split",
       "@matomezu/base:stage-close",
