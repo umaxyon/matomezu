@@ -2,7 +2,6 @@
 // 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、描く物（StoppedViewSubject）が変わるか、画面を読み直すまで描き直さない
 import { Component, type ComponentType, createContext, type ReactNode, useContext, useEffect } from "react"
 import { splitId } from "../core/names"
-import styles from "./plugin-view-boundary.module.css"
 
 // 止めた物の種類（記録の行に出す）
 export type ViewKind =
@@ -37,10 +36,10 @@ export const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"
 type Log = (text: string, ...more: unknown[]) => void
 const toConsole: Log = (text, ...more) => console.error(text, ...more)
 
-// 止めた所の記録を残す所（インスタンスの log）と、印の 2 行（今の言語の文）。MatomezuProvider が置く（ここから store-context を読むと、plugin.ts と輪になる）
+// 止めた所の記録を残す所（インスタンスの log）と、止めた所の印（スロット stopped に置いたウィジェットのビュー）。MatomezuProvider が置く（ここから store-context を読むと、plugin.ts と輪になる）
 export interface StoppedViews {
   log: Log
-  mark(plugin: string): { title: string; line: string }
+  marks: readonly ((props: { plugin: string }) => ReactNode)[]
   stop(plugins: readonly string[]): void // 描く所が止まったプラグインを、窓の状態に覚える
 }
 export const StoppedViewsContext = createContext<StoppedViews | null>(null)
@@ -137,15 +136,22 @@ export function OnStopped({ run }: { run: () => void }) {
   return null
 }
 
-// 止めた所の印（画面の部品の所に出す。図の中の形と線には出さない）: 止めた所の真ん中に、止めた事と、どのプラグインかの 2 行（インスタンスの外では何も出さない）
+// 止めた所の印の中か（印が投げたら、印の印は出さない）
+const InsideMark = createContext(false)
+
+// 止めた所の印（画面の部品の所に出す。図の中の形と線には出さない）: スロット stopped に置いたウィジェットに、止めた物を出したプラグインを渡して描く
+// （インスタンスの外と、印の中では何も出さない）
 export function StoppedMark({ plugin }: { plugin: string }) {
-  const mark = useContext(StoppedViewsContext)?.mark(plugin)
-  if (!mark) return null
+  const marks = useContext(StoppedViewsContext)?.marks
+  const inside = useContext(InsideMark)
+  if (!marks || inside) return null
   return (
-    <div className={styles.stopped}>
-      <span className={styles.title}>{mark.title}</span>
-      <span>{mark.line}</span>
-    </div>
+    <InsideMark.Provider value={true}>
+      {marks.map((Mark, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 印はスロットに置いた順に並び、並びは変わらない
+        <Mark key={i} plugin={plugin} />
+      ))}
+    </InsideMark.Provider>
   )
 }
 
