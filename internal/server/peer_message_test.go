@@ -24,6 +24,12 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	t.Helper()
 	as, a = joinWorld(t, joinStore(t))
 	bs, b = joinWorld(t, joinStore(t))
+	// 窓をつながずに運ぶので、重くてテストが長引いても、窓が無いとして断らないようにする（窓が無い間の断りは peer_window_test.go）
+	for _, h := range []*Hub{a, b} {
+		h.mu.Lock()
+		h.windowsGoneAt = time.Now().Add(24 * time.Hour)
+		h.mu.Unlock()
+	}
 	var aStatus, bStatus HostStatus
 	for _, w := range []struct {
 		h    *Hub
