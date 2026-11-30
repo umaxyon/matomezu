@@ -1,14 +1,6 @@
 // プラグインの描く物が描くときに投げた例外を受け止め、その所だけを止める（ほかの画面と操作は動くまま）。
-// 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、画面を読み直すまで描き直さない
-import {
-  Component,
-  type ComponentType,
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useSyncExternalStore,
-} from "react"
+// 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、描く物（StoppedViewSubject）が変わるか、画面を読み直すまで描き直さない
+import { Component, type ComponentType, createContext, type ReactNode, useContext, useEffect } from "react"
 import { splitId } from "../core/names"
 import styles from "./plugin-view-boundary.module.css"
 
@@ -30,9 +22,9 @@ export type ViewKind =
   | "systemFolderIcon"
   | "enumValueIcon"
   | "contextMenuRows"
-  | `${string}:${string}` // プラグインが決めた拡張ポイントの名前（ほかのプラグインの描く物を、使う側が包む）
+  | `${string}:${string}` // 包んだプラグインが付けた、止めた物の種類の名前（kit.name。ほかのプラグインの描く物を、使う側が包む）
 
-// 止めた物: 出したプラグイン（差し替えたなら差し替えたプラグイン）・種類・id
+// 止めた物: 出したプラグイン（差し替えたなら差し替えたプラグイン。いくつものプラグインの物を合わせて描くなら、空白で区切った並び）・種類・id
 export interface ViewOrigin {
   plugin: string
   kind: ViewKind
@@ -49,40 +41,9 @@ const toConsole: Log = (text, ...more) => console.error(text, ...more)
 export interface StoppedViews {
   log: Log
   mark(plugin: string): { title: string; line: string }
-  plugins: StoppedPlugins
+  stop(plugins: readonly string[]): void // 描く所が止まったプラグインを、窓の状態に覚える
 }
 export const StoppedViewsContext = createContext<StoppedViews | null>(null)
-
-// この窓で、描く所が止まったプラグイン（窓ごとに覚え、読み直すと消える。設定のプラグインの行が警告を出す）
-export interface StoppedPlugins {
-  add(plugin: string): void
-  subscribe(listener: () => void): () => void
-  get(): ReadonlySet<string>
-}
-export function createStoppedPlugins(): StoppedPlugins {
-  let plugins: ReadonlySet<string> = new Set()
-  const listeners = new Set<() => void>()
-  return {
-    add: plugin => {
-      if (plugins.has(plugin)) return
-      plugins = new Set([...plugins, plugin])
-      for (const l of listeners) l()
-    },
-    subscribe: listener => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    get: () => plugins,
-  }
-}
-const NO_PLUGINS: ReadonlySet<string> = new Set()
-const NO_STOPPED_PLUGINS: StoppedPlugins = { add: () => {}, subscribe: () => () => {}, get: () => NO_PLUGINS }
-
-// この窓で、描く所が止まったプラグイン（止まると描き直す）
-export function useStoppedPlugins(): ReadonlySet<string> {
-  const plugins = useContext(StoppedViewsContext)?.plugins ?? NO_STOPPED_PLUGINS
-  return useSyncExternalStore(plugins.subscribe, plugins.get)
-}
 
 // 描く物（開いたページなど）。変わると、止めた所をもう一度描いてみる（同じビューが別の物を描くとき、前の物で止めたままにしない）
 export const StoppedViewSubject = createContext<unknown>(undefined)
@@ -115,7 +76,7 @@ export function PluginViewBoundary({
       origin={origin}
       fallback={fallback === undefined ? <StoppedMark plugin={origin.plugin} /> : fallback}
       log={views?.log ?? toConsole}
-      onStop={plugin => views?.plugins.add(plugin)}
+      onStop={plugins => views?.stop(plugins)}
       subject={useContext(StoppedViewSubject)}
     >
       {children}
@@ -125,7 +86,7 @@ export function PluginViewBoundary({
 
 type BoundaryState = { stopped: boolean; subject: unknown }
 class Boundary extends Component<
-  BoundaryProps & { log: Log; onStop: (plugin: string) => void; subject: unknown },
+  BoundaryProps & { log: Log; onStop: (plugins: readonly string[]) => void; subject: unknown },
   BoundaryState
 > {
   override state: BoundaryState = { stopped: false, subject: this.props.subject }
@@ -137,7 +98,7 @@ class Boundary extends Component<
   }
   override componentDidCatch(error: unknown) {
     logStoppedView(this.props.log, this.props.origin, error)
-    this.props.onStop(this.props.origin.plugin)
+    this.props.onStop(this.props.origin.plugin.split(" "))
   }
   override render() {
     return this.state.stopped ? this.props.fallback : this.props.children

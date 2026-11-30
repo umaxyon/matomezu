@@ -6,7 +6,6 @@ import { settingOr } from "../../../core/def/setting"
 import { BROKEN } from "../../../core/folders"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
-import { useStoppedPlugins } from "../../../ui/plugin-view-boundary"
 import { useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
@@ -46,7 +45,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const { showToast } = useActions()
   const [asking, setAsking] = useState<Asking | null>(null)
   // プラグインの問題（行の概要の下に 1 つずつ並べる）: この窓で描く所が止まった
-  const stopped = useStoppedPlugins()
+  const stopped = useMatomezuState(s => s.stoppedPlugins)
   const problemsOf = (id: string): readonly ProblemMessage[] =>
     stopped.has(id) ? ["⚠ An error occurred while drawing on this screen (it goes away when you reload)"] : []
   // プラグイン id の有効を on にする。無効にするときは、移る物を数えてもらい、在れば確かめる（形に合わない読めない物のフォルダなら何も移らないので、0 件と同じ）
