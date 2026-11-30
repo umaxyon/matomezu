@@ -5,13 +5,14 @@
 import { useEffect, useRef } from "react"
 import type { MessageKey, NewPageDialogArgs } from "../../../../plugin-api"
 import { type DialogProps, useActions, useMessages } from "../../../../plugin-api/ui"
+import { ASSET_MIME_TYPES } from "../../../base"
 import { useCreatePageAsking, useImportAsset } from "../../../base/ui"
 import { IMAGE } from "../image"
 import { kit } from "../kit"
-import { IMAGE_TYPES, putRefusal, titleOfFile } from "./from-file"
+import { putRefusal, titleOfFile } from "./from-file"
 
-// 取り込むファイルの種類（中身で見分けるのはホスト）
-const ACCEPT = IMAGE_TYPES.join(",")
+// 取り込むファイルの種類
+const ACCEPT = ASSET_MIME_TYPES.join(",")
 
 export function ImportImagesDialog({ args, onClose }: DialogProps<NewPageDialogArgs>) {
   const input = useRef<HTMLInputElement>(null)

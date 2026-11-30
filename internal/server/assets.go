@@ -1,6 +1,6 @@
 package server
 
-// アセットの口: 画面と AI から画像のバイト列を受けて置き場に入れ（アクションの外。返す id をページが page-create で指す）、画面に配る。
+// アセットの口: 画面と AI から画像のバイト列を受けて置き場に入れ（アクションの外。返す id をページが page-create で指すか、利用者の設定の値が指す）、画面に配る。
 // 受けるのは中身で見分けた PNG・JPEG・GIF・WebP・SVG だけ。SVG は許す要素と属性の表で落としてから置く（svg_clean.go）。
 // id は置く中身の sha256 なので、同じ画像は 1 つで、ほかのマシンでも同じ id。縮めない
 
@@ -193,8 +193,8 @@ func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(a.Bytes)
 }
 
-// dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも指されないアセットを消す（起動したときに 1 度。h.mu を持って呼ぶ）。
-// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページが在る・エンジンが答えない）は消さない
+// dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコードからも指されないアセットを消す（起動したときに 1 度。h.mu を持って呼ぶ）。
+// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードが在る・エンジンが答えない）は消さない
 func (h *Hub) dropUnusedAssets() {
 	if h.unreadableWarning != "" || h.settleWarning != "" {
 		return
@@ -203,7 +203,14 @@ func (h *Hub) dropUnusedAssets() {
 	for _, p := range h.pages {
 		bodies = append(bodies, p.body)
 	}
-	used, err := h.engine.AssetsInUse(bodies)
+	records := make(map[string]map[string]json.RawMessage, len(h.recordTables))
+	for subject, table := range h.recordTables {
+		records[subject] = make(map[string]json.RawMessage, len(table))
+		for id, r := range table {
+			records[subject][id] = r.body
+		}
+	}
+	used, err := h.engine.AssetsInUse(bodies, h.settings, records)
 	if err != nil || !used.Sure {
 		return
 	}

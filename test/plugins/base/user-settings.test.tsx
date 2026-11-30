@@ -5,6 +5,7 @@ import { z } from "zod"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { userSetting } from "../../../web/src/core/settings"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { AVATAR, SETTINGS_SET, USER_NAME } from "../../../web/src/plugins/base/settings"
 import { defineSettingsCategory } from "../../../web/src/plugins/base/ui"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
@@ -48,12 +49,15 @@ const EX_PLUGIN = kit.plugin({
 const EX = definePluginUi(EX_PLUGIN, {})
 
 // book のブックを開いた（無ければブックを開いていない）ステージで、設定画面を開いて「全体」の中身（tabpanel）を返す（コントロールセンターの「全体設定」で）
-function renderGeneral(plugins: readonly AnyPluginUi[] = [...BUILTIN_UI, EX], book?: string) {
+function renderGeneral(plugins: readonly AnyPluginUi[] = [...BUILTIN_UI, EX], book?: string, assets = true) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: book === undefined ? [] : SAMPLE_BOOKS,
     lang: "ja",
     plugins,
+    ...(assets
+      ? { assetsHost: { url: (id: string) => `api/assets/${id}`, put: () => Promise.reject(new Error("no host")) } }
+      : {}),
   })
   if (book !== undefined) store.actions.openBook("s1", book)
   render(
@@ -123,6 +127,76 @@ test("コントロールセンターが変えさせない項目は、灰色で�
     true,
   )
   expect((within(view).getByLabelText("言語") as HTMLSelectElement).closest("fieldset")?.disabled).toBe(false)
+})
+
+test("「全体」の頭の行は、アバターとユーザー名と［変える］（見せるだけ）。ユーザー名とアバターの行は下に並べない。どれを押しても、ユーザー名とアバターのダイアログを開き、キャンセルは何も変えない", () => {
+  const { general, store } = renderGeneral()
+  expect(within(general).queryByLabelText("ユーザー名")).toBeNull()
+  expect(within(general).queryByLabelText("アバター")).toBeTruthy()
+  expect(within(general).getByText("あなた")).toBeTruthy()
+  const dialog = () => screen.queryByRole("dialog", { name: "ユーザー名とアバター" })
+  for (const name of ["アバター", "あなた", "変える"]) {
+    fireEvent.click(within(general).getByRole("button", { name }))
+    // アバターが無ければ、画像を落とす枠
+    expect(within(dialog() as HTMLElement).getByRole("button", { name: "ここに画像をドロップ" })).toBeTruthy()
+    fireEvent.change(within(dialog() as HTMLElement).getByLabelText("ユーザー名"), { target: { value: "bob" } })
+    fireEvent.click(within(dialog() as HTMLElement).getByRole("button", { name: "キャンセル" }))
+    expect(dialog()).toBeNull()
+  }
+  expect(store.state.getState().settings).not.toHaveProperty(USER_NAME.id)
+})
+
+test("アバターが在れば、ダイアログは今の絵と［削除］。削除して確定すると、アバターを外す（ユーザー名と一緒に 1 回で変える）", () => {
+  const { general, store } = renderGeneral()
+  store.actions.perform(SETTINGS_SET.id, { values: { [AVATAR.id]: "c".repeat(64) } })
+  fireEvent.click(within(general).getByRole("button", { name: "変える" }))
+  const dialog = screen.getByRole("dialog", { name: "ユーザー名とアバター" })
+  expect(within(dialog).getByRole("img", { name: "アバター" })).toBeTruthy()
+  expect(within(dialog).queryByRole("button", { name: "ここに画像をドロップ" })).toBeNull()
+  fireEvent.click(within(dialog).getByRole("button", { name: "削除" }))
+  expect(within(dialog).getByRole("button", { name: "ここに画像をドロップ" })).toBeTruthy()
+  fireEvent.change(within(dialog).getByLabelText("ユーザー名"), { target: { value: "bob" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "確定" }))
+  const settings = store.state.getState().settings
+  expect(settings).not.toHaveProperty(AVATAR.id)
+  expect(settings[USER_NAME.id]).toBe("bob")
+  expect(within(general).getByText("bob")).toBeTruthy()
+})
+
+test("アバターの画像を読めなければ（読む URL の無い窓・読み込みの失敗）、人の絵を描く", () => {
+  const face = (general: HTMLElement) => within(general).getByRole("button", { name: "アバター" })
+  const avatar = { values: { [AVATAR.id]: "c".repeat(64) } }
+  const hostless = renderGeneral(undefined, undefined, false)
+  hostless.store.actions.perform(SETTINGS_SET.id, avatar)
+  expect(face(hostless.general).querySelector("img")).toBeNull()
+  expect(face(hostless.general).querySelector("svg")).toBeTruthy()
+  cleanup()
+  const hosted = renderGeneral()
+  hosted.store.actions.perform(SETTINGS_SET.id, avatar)
+  const img = face(hosted.general).querySelector("img")
+  if (img) fireEvent.error(img) // 読み込みの失敗（テストの窓がもう失敗を起こしていれば、img はもう無い）
+  expect(face(hosted.general).querySelector("img")).toBeNull()
+  expect(face(hosted.general).querySelector("svg")).toBeTruthy()
+})
+
+test("ダイアログを開くとユーザー名の入力Formに焦点があり、Enter で確定する", () => {
+  const { general, store } = renderGeneral()
+  fireEvent.click(within(general).getByRole("button", { name: "変える" }))
+  const dialog = screen.getByRole("dialog", { name: "ユーザー名とアバター" })
+  const name = within(dialog).getByLabelText("ユーザー名")
+  expect(document.activeElement).toBe(name)
+  fireEvent.change(name, { target: { value: "carol" } })
+  fireEvent.keyDown(name, { key: "Enter" })
+  expect(store.state.getState().settings[USER_NAME.id]).toBe("carol")
+  expect(screen.queryByRole("dialog", { name: "ユーザー名とアバター" })).toBeNull()
+})
+
+test("コントロールセンターがアバターかユーザー名を変えさせないなら、頭の行は灰色で押せない", () => {
+  const fixed = { ...CONTROL_CENTER, fixedUserSettings: [AVATAR.id] }
+  const [base, center, ...rest] = BUILTIN_UI
+  const { general } = renderGeneral([base, { ...center, controlCenters: [fixed] } as AnyPluginUi, ...rest, EX])
+  for (const name of ["アバター", "あなた", "変える"])
+    expect((within(general).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true)
 })
 
 test("設定画面の左の一覧は、UI マッピングが置いた設定カテゴリを並べる（全体・マークダウン・ショートカットキー・プラグイン・ネットワーク・更新）。「マークダウン」は Tab キーとソースのペインの見た目と段落の中の改行の項目を並べ、行番号は既定で入り、段落の中の改行は既定で改行にする", () => {

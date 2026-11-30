@@ -303,6 +303,7 @@ import {
   SEARCH_STATES,
 } from "./search"
 import {
+  AVATAR,
   ENABLED_PLUGINS,
   KEYS,
   LANG,
@@ -352,6 +353,7 @@ import {
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
 export { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER, NO_ANSWER_SHEET } from "./answer-sheet"
+export { ASSET_ID, ASSET_MIME_TYPES } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,
@@ -535,6 +537,7 @@ export {
   wholeScrapOf,
 } from "./scrap"
 export type { SearchableDef } from "./search"
+export { NO_AVATAR } from "./settings"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,
@@ -663,6 +666,7 @@ export const BASE = defineBuiltin(
     ],
     userSettings: [
       USER_NAME,
+      AVATAR,
       LANG,
       SKIN,
       KEYS,
@@ -908,6 +912,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:context-scale": typeof CONTEXT_SCALE
     "@matomezu/base:update-check": typeof UPDATE_CHECK
     "@matomezu/base:user-name": typeof USER_NAME
+    "@matomezu/base:avatar": typeof AVATAR
     "@matomezu/base:session-rename": typeof SESSION_RENAME
     "@matomezu/base:soft-break": typeof SOFT_BREAK
     "@matomezu/base:corner-status-order": typeof CORNER_STATUS_ORDER

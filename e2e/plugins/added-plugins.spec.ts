@@ -52,7 +52,7 @@ test.afterEach(async ({ context }) => {
 
 test("常駐が結んだ追加プラグインを画面に渡し、画面はその見た目の JS を読む", async ({ page }) => {
   expect((await data(page)).plugins).toEqual([
-    { id: "ex2", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
+    { id: "ex2", version: "1.0.0", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
   ])
   await page.goto(BOOK_SCREEN_URL)
   await expect(page.locator("[data-ex2-diamond]")).toHaveAccessibleName("判断")
