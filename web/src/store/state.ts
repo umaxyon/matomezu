@@ -149,6 +149,7 @@ export interface PeerLive {
   reverseOnly?: boolean
   name?: string
   userName?: string
+  avatar?: string // 相手のアバターのアセットの id（ペアリングしたホストのレコードの物。無ければ送られない）
   acceptsPluginMessages?: boolean
   enabledPlugins?: readonly EnabledPlugin[]
 }

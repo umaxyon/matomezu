@@ -60,8 +60,8 @@ test("「ほかのホスト」の節は、つなぐが入のときだけ出し�
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
     })
   })
@@ -187,8 +187,8 @@ test("受け入れられても、ペアリングしたホストが届くまで�
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
     })
   })
@@ -204,8 +204,8 @@ test("ホストの行の ▸ で開くと、相手のワークルームの写し
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
     })
   })
@@ -248,8 +248,8 @@ test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
     })
   })
@@ -292,8 +292,8 @@ test("詳しい所の「プラグインメッセージを許可する」: はい
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
     })
   })
@@ -328,8 +328,8 @@ test("詳しい所の目: 押すと AI 用ホストリストから隠し（行�
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
     })
   })
@@ -353,8 +353,8 @@ test("常駐間通信プロトコルの版が合わないホストは、つな�
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "win-lan",
-      userNameAtPairing: "taro",
+      name: "win-lan",
+      userName: "taro",
       addr: "",
     })
   })
@@ -373,8 +373,8 @@ test("このホストの様子の「待ち受けアドレス」: 相手が張っ
   act(() => {
     store.actions.perform("@matomezu/network:paired-host-add", {
       hostId: B,
-      nameAtPairing: "wsl-nat",
-      userNameAtPairing: "taro",
+      name: "wsl-nat",
+      userName: "taro",
       addr: "",
     })
   })
