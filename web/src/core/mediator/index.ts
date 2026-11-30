@@ -1,0 +1,30 @@
+// メディエーター: プラグインが宣言で結ぶ、プラグインをまたぐ決まり（認可ステップ・ノーマライズステップ・フォローステップ・結び付くレコード・戻せないタイプ・
+// 書かせる種類・作らせるバックヤード・レシーバーに送らせるプラグイン）を効かせる・見せる所。土台（core・store・ui）・ホストクライアント・ホストのエンジンは、またぐ決まりの宣言を読まず、ここの関数を呼ぶ
+// （台帳アセンブルの入口は assemble.ts。宣言の表は table.ts と、定義のフィールドの fields.ts）。新しいまたぐ決まりは、ここに置き、下の関数（効かせる時点ごと）に乗せる
+//
+// 関数（いつ効くか）:
+// - 行う前に問う: permissionSteps（inspect.ts の認可ステップ）・writesWithFollows（コントロールセンターの subjects の段が見る、フォローステップが書く種類）
+// - ページを整える: normalized・normalizedPage（perform）
+// - レコードの変わりに応じる: followChanges（perform）
+// - 消えたエントリに連れて消す: boundRemovals（perform・常駐が読めない物を完全に消す書き込み）
+// - 行った後に確かめる: broken・brokenPage・brokenRecord・brokenPlace・followedOnly（perform）
+// - 書いてよいかを見る: makesBookIn・receivesFromPlugin（perform）
+// - 画面の履歴に入れるかを見る: isIrreversible・anyIrreversible（画面の履歴の irreversibleRowsIn）
+// - 断った訳を見せる: refusalOf（常駐が AI に返す断り）
+// - 台帳アセンブルで確かめる: assemble.ts
+export { makesBookIn } from "./backyard"
+export { boundRemovals } from "./bound-entry"
+export { type Followed, followChanges, writesWithFollows } from "./follow"
+export { anyIrreversible, type IrreversibleTable, isIrreversible } from "./irreversible"
+export { normalized, normalizedPage } from "./normalize"
+export {
+  broken,
+  brokenPage,
+  brokenPlace,
+  brokenRecord,
+  followedOnly,
+  type PageCheck,
+  permissionSteps,
+  refusalOf,
+} from "./permission"
+export { receivesFromPlugin } from "./receiver"

@@ -30,8 +30,12 @@ relay_prepare() {
   fi
   if ! relay_health; then
     mkdir -p "$RELAY_STATE"
-    # -w で setsid が中継の終わりまで残るので、$! が生きている間は中継が動いている
-    setsid -w nohup bun scripts/relay-log.ts serve --db "$RELAY_DB" --port "$RELAY_PORT" --view-port "$VIEW_PORT" --pid-file "$RELAY_PIDFILE" >>"$RELAY_LOG" 2>&1 &
+    # -w で setsid が中継の終わりまで残るので、$! が生きている間は中継が動いている。
+    # setsid の無い OS（macOS）では nohup だけで立て、$! は中継そのもの。
+    # detach は空になるので ${a[@]+"${a[@]}"} で展開する（macOS の bash 3.2 は set -u で空の "${a[@]}" を未定義として止まる）
+    local detach=()
+    if command -v setsid >/dev/null 2>&1; then detach=(setsid -w); fi
+    ${detach[@]+"${detach[@]}"} nohup bun scripts/relay-log.ts serve --db "$RELAY_DB" --port "$RELAY_PORT" --view-port "$VIEW_PORT" --pid-file "$RELAY_PIDFILE" >>"$RELAY_LOG" 2>&1 &
     local starting=$!
     # 中継は記録を開くときに事実を付け直す（取り出し方の版が変われば全部）ので、記録が多いと待ち受けまで数十秒かかる。
     # 中継が待ち受ける前に終えたら（ポートが使われているなど）待たない
