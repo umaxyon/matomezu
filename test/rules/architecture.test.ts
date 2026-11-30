@@ -2,7 +2,10 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
-import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { PARTS } from "../../web/src/core/catalog"
+import { MEDIATED } from "../../web/src/core/mediator/assemble"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { assemble } from "../../web/src/store/plugin"
 import {
   ALLOWED,
   added,
@@ -141,6 +144,51 @@ test("土台（core・store・ui）は、プラグインの物を id で名指�
       [...f.text.replace(/\/\/.*$/gm, "").matchAll(/["'`](@matomezu\/[^"'`]*)["'`]/g)].map(m => `${f.rel}: ${m[1]}`),
     )
   expect(offenders).toEqual([])
+})
+
+describe("プラグインをまたぐ決まり（メディエーター）", () => {
+  const MEDIATOR = "core/mediator/"
+  const outside = sources.filter(f => !f.rel.startsWith(MEDIATOR))
+
+  test("メディエーターの外が読むのは、メディエーターの入口（index と、台帳アセンブルの assemble）だけ", () => {
+    const entrances = ["core/mediator/index", "core/mediator/assemble"]
+    const offenders = outside.flatMap(f =>
+      importsOf(f)
+        .filter(t => t.startsWith(MEDIATOR) && !entrances.includes(t))
+        .map(t => `${f.rel} -> ${t}`),
+    )
+    expect(offenders).toEqual([])
+  })
+
+  test("土台と常駐のエンジンでは、メディエーターの外が、またぐ決まりの宣言を読まない", () => {
+    const names = [...MEDIATED.parts, ...MEDIATED.plugin.map(d => d.key), ...MEDIATED.fields.map(d => d.field)]
+    const access = new RegExp(`\\.(${names.join("|")})\\b`)
+    const offenders = outside
+      .filter(f => ["core", "store", "ui", "engine", "host-client"].includes(crateOf(f.rel)))
+      .flatMap(f =>
+        f.text
+          .split("\n")
+          .map((line, i) => ({ line: line.replace(/\/\/.*$/, ""), at: i + 1 }))
+          .filter(l => access.test(l.line))
+          .map(l => `${f.rel}:${l.at}: ${l.line.trim()}`),
+      )
+    expect(offenders).toEqual([])
+  })
+
+  test("プラグインが書く、定義の種類でない並びは、メディエーターの表か、またぐ決まりでない物の一覧に載っている", () => {
+    const NOT_MEDIATED = ["id", "title", "description", "messages", "languages", "keys", "tokens", "checks"]
+    const known = new Set([...Object.keys(PARTS), ...NOT_MEDIATED, ...MEDIATED.plugin.map(d => d.key)])
+    const unknown = [...new Set(BUILTIN.flatMap(p => Object.keys(p)))].filter(k => !known.has(k))
+    expect(unknown).toEqual([])
+  })
+
+  test("core 台帳の組の、定義の種類でない物は、メディエーターの物か、またぐ決まりでない物の一覧に載っている", () => {
+    const NOT_MEDIATED = ["messages", "languages", "tokens"]
+    const parts = assemble(BUILTIN).catalog.core.parts
+    const mediated = MEDIATED.plugin.map(d => d.key as string)
+    const unknown = Object.keys(parts).filter(k => !(k in PARTS) && !NOT_MEDIATED.includes(k) && !mediated.includes(k))
+    expect(unknown).toEqual([])
+  })
 })
 
 test("ホストとブラウザ（通信・保存・URL・クリップボード・印刷）に触るのはホストクライアントだけ", () => {

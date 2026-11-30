@@ -1,50 +1,17 @@
-// アクションの結果を整え、形と決まりと認可ステップの守らせること（keeps）を確かめる（ページ・ブック・書庫・レコード）
+// アクションの結果が形と決まりに合うかを確かめ、認可ステップに渡す変わりを組む（ページ・ブック・書庫・レコード。整えと認可ステップの守らせること（keeps）は core/mediator）
 
-import { distinctBooks, findPage, foundPage, holds, NO_PAGE, pageSettles, pagesOf, putPage } from "./book"
-import { changesOf, type LibraryPageRows, pageChangeOf } from "./changes"
+import { distinctBooks, holds, pageSettles } from "./book"
+import { pageChangeOf } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
-import type { ActionContext, ActionDef } from "./def/action"
 import type { BackyardEntries, PagePermissionCheck, PlaceChange } from "./def/permission"
-import type { SubjectDef } from "./def/subject"
 import { backyardEntryOf, binnedBetween } from "./entries"
 import type { Folders, Library } from "./folders"
 import { bookIdOf, foldersOver, inTrash, permissionFoldersOf } from "./folders-tree"
 import type { Books } from "./library"
-import { inputFor } from "./permission-input"
 import type { ItemPage } from "./placed"
-import { sourceIn } from "./record-source"
 import { NO_RECORD, REMOVED } from "./records"
-import { referredOf } from "./refs"
 import type { Book } from "./schema/book"
 import { settledAfter } from "./settle"
-
-// アクションの前のページ before（作ったページなら undefined）と run が返したページ after を、ノーマライズステップ（core/def/normalize-step.ts）を順にかけて整えたもの。
-// run がステップだけが書くページのフィールドを変えていたら（前の状態に戻すアクションを除く）、または整えられなければ null
-export function normalizedPage(
-  catalog: CoreCatalog,
-  action: ActionDef,
-  before: ItemPage | undefined,
-  after: ItemPage,
-): ItemPage | null {
-  const changed = new Set(pageChangeOf(after.id, before, after).fields)
-  let next: ItemPage | null = after
-  for (const step of catalog.normalizeSteps) {
-    if (!step.restoring?.includes(action.id) && step.pageFields.some(f => changed.has(f))) return null
-    next = next && step.normalize(before ?? NO_PAGE, next, catalog)
-  }
-  return next
-}
-
-// アクションが返したブック after のページを 1 枚ずつ、行う前のブック before の同じページと比べて整えたブック（どれかが整えられなければ null）
-export function normalized(catalog: CoreCatalog, action: ActionDef, before: Book, after: Book): Book | null {
-  let next = after
-  for (const page of pagesOf(after)) {
-    const done = normalizedPage(catalog, action, foundPage(findPage(before, page.id)), page)
-    if (!done) return null
-    if (done !== page) next = putPage(next, done)
-  }
-  return next
-}
 
 // アクションが返したブックが、機能台帳のブックの形に合い、データの形の外の決まりも守っているか（型を言い張った所があっても、ここで止める）
 export function settles(catalog: CoreCatalog, book: Book): boolean {
@@ -61,30 +28,6 @@ export function librarySettles(catalog: CoreCatalog, before: Books, after: Books
   )
 }
 
-// アクションの結果が、認可ステップの守らせること（keeps）を守っているか。守っていなければ、守らせたステップの id
-// backyardEntry は、前と後のブックのバックヤードの印と workKey
-export function broken(
-  ctx: ActionContext,
-  action: ActionDef,
-  before: Book | undefined,
-  after: Book | undefined,
-  backyardEntry: BackyardEntries,
-  place: PlaceChange = "same",
-  rows?: LibraryPageRows,
-): string | null {
-  const changes = changesOf(before, after, { place, ...(rows ? { rows } : {}) })
-  for (const p of ctx.catalog.permissions.values())
-    if (
-      p.keeps &&
-      !p.keeps(
-        { kind: "folder", action, before, after, changes, backyardEntry, actor: ctx.actor },
-        inputFor(ctx.catalog, ctx, p),
-      )
-    )
-      return p.id
-  return null
-}
-
 // 前のフォルダ was のブック from と、後のフォルダ now のブック to の、バックヤードの印と workKey（ブックが無い側は無い）
 export function backyardEntriesBetween(
   was: Folders,
@@ -97,15 +40,8 @@ export function backyardEntriesBetween(
   return { ...(before ? { before } : {}), ...(after ? { after } : {}) }
 }
 
-// ページの変化 page（PagePermissionCheck の、アクションと行う者を除いた物）が、認可ステップの守らせること（keeps）を守っているか。守っていなければ、守らせたステップの id
-export function brokenPage(ctx: ActionContext, action: ActionDef, page: PageCheck): string | null {
-  for (const p of ctx.catalog.permissions.values())
-    if (p.keeps && !p.keeps({ kind: "page", action, ...page, actor: ctx.actor }, inputFor(ctx.catalog, ctx, p)))
-      return p.id
-  return null
-}
-
-type PageCheck = Omit<PagePermissionCheck, "kind" | "action" | "actor">
+// ページの変化（PagePermissionCheck の、アクションと行う者を除いた物）
+export type PageCheck = Omit<PagePermissionCheck, "kind" | "action" | "actor">
 
 // 書庫 library の中のページ id の居場所: ブックの中か、ブックの外か（表に無ければ undefined）
 const pagePlaceIn = (library: Library, id: string): "book" | "outside" | undefined =>
@@ -161,44 +97,6 @@ export function pageChecksBetween(was: Library, now: Library): PageCheck[] {
       },
     ]
   })
-}
-
-// レコードが対象のアクションの結果が、認可ステップの守らせること（keeps）を守っているか。前後のレコードが指すほかのレコードを、読み口から引いて渡す。
-// 守っていなければ、守らせたステップの id。引けなければ "unreadable"。by が "follow" なら、フォローステップが応じた変わりで、followed を持つステップだけをかける
-export function brokenRecord(
-  ctx: ActionContext,
-  action: ActionDef,
-  subject: string,
-  before: unknown,
-  after: unknown,
-  by: "action" | "follow" = "action",
-): string | "unreadable" | null {
-  const reads = ctx.records ?? {}
-  const source = sourceIn(ctx)
-  const was = referredOf(ctx.catalog, subject, before, reads, source)
-  const now = referredOf(ctx.catalog, subject, after, reads, source)
-  if (was === "unreadable" || now === "unreadable") return "unreadable"
-  const refs = [...was, ...now.filter(n => !was.some(w => w.subject === n.subject && w.id === n.id))]
-  for (const p of ctx.catalog.permissions.values())
-    if (
-      p.keeps &&
-      (by === "action" || p.followed) &&
-      !p.keeps(
-        {
-          kind: "record",
-          action,
-          subject,
-          def: ctx.catalog.subjects.get(subject) as SubjectDef,
-          before,
-          after,
-          refs,
-          actor: ctx.actor,
-        },
-        inputFor(ctx.catalog, ctx, p),
-      )
-    )
-      return p.id
-  return null
 }
 
 // 書庫が was から now に変わる間の、エントリ id の置き場所の変化

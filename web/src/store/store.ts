@@ -27,7 +27,6 @@ import {
   type History,
   type HistoryStep,
   insertStep,
-  irreversibleRowsIn,
   LIBRARY_HISTORY,
   NO_HISTORY,
   putBackStep,
@@ -36,6 +35,7 @@ import {
 } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
 import { openablePage, openablePageMeta } from "../core/library"
+import { irreversibleRowsIn } from "../core/mediator"
 import type { Refused } from "../core/perform"
 import { performIn } from "../core/perform-world"
 import type { ItemPage } from "../core/placed"
