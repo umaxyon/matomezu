@@ -207,9 +207,6 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   // レシーバーは、レコードが対象のアクションだけ（型は never で防ぐが、動的に取り込むプラグインは型を通らない）
   for (const a of parts.actions)
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
-  // 送ってよいプラグインは、レシーバーだけが書く
-  for (const a of parts.actions)
-    if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
   // アクションの writes は、台帳にある種類で、対象でなく、番号を振る種類でない（書ける種類かは mediatedProblems が見る）
   const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   for (const a of parts.actions) {

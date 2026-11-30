@@ -4,11 +4,17 @@
 import {
   type ActionId,
   type ActionTable,
+  type CommandExtras,
   type CorePart,
+  type DialogExtras,
+  type KeyExtras,
+  type KeyScopeExtras,
+  type LibraryAppearanceExtras,
   type MessageKey,
   PARTS,
   type Part,
   type PartDefTable,
+  type PluginStateExtras,
   partsOf,
 } from "../core/catalog"
 import { buildCoreCatalog, type CatalogCheckDef, type CoreCatalog, type CoreCatalogParts } from "../core/core-catalog"
@@ -73,6 +79,38 @@ export const PLAIN_PLUGIN_LISTS = {
   checks: true,
 } as const satisfies {
   readonly [K in Exclude<keyof PluginParts, Part | MediatedKey>]-?: true
+}
+
+// store の定義の種類とキーの定義のフィールド（定義にフィールドを足したら、ここに書かないと型の error になる。拡張ポイントに書き足したフィールドは除く）。
+// どれもまたぐ決まりでない。またぐ決まりのフィールドは、メディエーター（core/mediator）が持つ種類に足す
+type OwnFields<T, E> = Exclude<keyof T, keyof E> & string
+export const PLAIN_STORE_FIELDS = {
+  commands: {
+    accepts: true,
+    active: true,
+    enabled: true,
+    from: true,
+    id: true,
+    performs: true,
+    permissionScope: true,
+    place: true,
+    run: true,
+    title: true,
+    when: true,
+    whileSent: true,
+  },
+  dialogs: { id: true },
+  keyScopes: { id: true, title: true, commandsFrom: true },
+  pluginStates: { address: true, default: true, id: true, schema: true, scope: true },
+  libraryAppearances: { id: true, readsSubjects: true, shownFolders: true },
+  keys: { id: true, key: true, command: true, scope: true, args: true, title: true },
+} as const satisfies {
+  readonly commands: { readonly [F in OwnFields<CommandDef<never>, CommandExtras>]: true }
+  readonly dialogs: { readonly [F in OwnFields<DialogDef<unknown>, DialogExtras<unknown>>]: true }
+  readonly keyScopes: { readonly [F in OwnFields<KeyScopeDef, KeyScopeExtras>]: true }
+  readonly pluginStates: { readonly [F in OwnFields<PluginStateDef, PluginStateExtras>]: true }
+  readonly libraryAppearances: { readonly [F in OwnFields<LibraryAppearanceDef, LibraryAppearanceExtras>]: true }
+  readonly keys: { readonly [F in OwnFields<KeyDef, KeyExtras>]: true }
 }
 
 export type Plugin = PluginParts & {

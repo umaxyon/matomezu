@@ -16,6 +16,7 @@ import {
   type PluginFollowStep,
 } from "./table"
 
+export * from "./fields"
 export * from "./table"
 
 // プラグイン plugins が書いた、またぐ決まりの並びを、core 台帳の定義の組の形に集める
@@ -51,6 +52,9 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   const subjects = new Set<string>(parts.subjects.map(s => s.id))
   const subjectDefs = new Map(parts.subjects.map(s => [s.id, s]))
   const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
+  // 送ってよいプラグインは、レシーバーだけが書く
+  for (const a of parts.actions)
+    if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
   // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類
   for (const a of parts.actions) {
     const owner = splitId(a.id).owner
