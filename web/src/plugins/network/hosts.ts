@@ -23,8 +23,8 @@ export const hostRows = <L extends LiveName>(records: readonly PairedHost[], liv
     return {
       record,
       live: l,
-      label: l?.label || record.nameAtPairing,
-      userLabel: l?.userLabel || record.userNameAtPairing || record.nameAtPairing,
+      label: l?.label || record.name,
+      userLabel: l?.userLabel || record.userName || record.name,
     }
   })
 

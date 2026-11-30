@@ -45,6 +45,7 @@ export const AVATAR = kit.defineSetting({
   id: "avatar",
   title: "Avatar",
   schema: ASSET_ID,
+  role: "avatar", // 常駐が引き、ほかのホストに見せる
   userOnly: true,
   assetsOf: value => (ASSET_ID.safeParse(value).success ? [value as string] : []),
 })

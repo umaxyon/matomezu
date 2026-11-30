@@ -536,6 +536,7 @@ export {
   wholeScrapOf,
 } from "./scrap"
 export type { SearchableDef } from "./search"
+export { NO_AVATAR } from "./settings"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,

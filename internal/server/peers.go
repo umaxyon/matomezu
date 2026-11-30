@@ -20,10 +20,12 @@ import (
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
-// peerHello は、hello の口の答え: ホスト名・利用者名・待ち受けアドレスのポート（常駐間通信プロトコルの版は、包みが見出しで確かめる）
+// peerHello は、hello の口の答え: ホスト名・利用者名・アバター（アセットの id。無ければ空。古い版の相手は答えない）・待ち受けアドレスのポート
+// （常駐間通信プロトコルの版は、包みが見出しで確かめる）
 type peerHello struct {
 	Name     string `json:"name"`
 	UserName string `json:"userName"`
+	Avatar   string `json:"avatar,omitempty"`
 	Port     int    `json:"port"`
 }
 
@@ -42,7 +44,8 @@ func (h *Hub) peerHello(w http.ResponseWriter, r *http.Request) {
 			h.sawPeer(e.peers, from, addr, "", "")
 		}
 	}
-	writeJSON(w, peerHello{Name: s.Name, UserName: h.userName(), Port: s.Port})
+	hs := h.hostSettings()
+	writeJSON(w, peerHello{Name: s.Name, UserName: hs.UserName, Avatar: hs.Avatar, Port: s.Port})
 }
 
 // peerUnpair は、相手がペアリングを解いた知らせ: こちらの側も消す（相手には知らせ返さない）
@@ -137,7 +140,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 	ps.mu.Unlock()
 	h.tellPeers()
 	if err == nil {
-		h.noteConnected(r.HostID)
+		h.noteConnected(r.HostID, &peerHeard{hello.Name, hello.UserName, h.avatarOf(c, base, r.Avatar, hello.Avatar)})
 		go h.refetchPlugins(e, r.HostID)
 		h.refetchRooms(e, r.HostID)
 	}

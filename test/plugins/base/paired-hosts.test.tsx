@@ -5,6 +5,7 @@ import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { useEnabledPlugins, usePairedHosts } from "../../../web/src/plugins/base/host/ui"
+import { NO_AVATAR } from "../../../web/src/plugins/base/settings"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
@@ -38,6 +39,7 @@ test("常駐が知らせたペアリングしたホストを、id とホスト�
           state: "connected",
           acceptsPluginMessages: true,
           enabledPlugins: REVERSI,
+          avatar: "c".repeat(64),
         },
         { hostId: "h2", label: "mac", userLabel: "mac", state: "unreachable" },
       ],
@@ -49,10 +51,11 @@ test("常駐が知らせたペアリングしたホストを、id とホスト�
     {
       hostId: "h1",
       alias: "win-lan",
+      avatar: "c".repeat(64),
       acceptsPluginMessages: true,
       enabledPlugins: REVERSI,
     },
-    { hostId: "h2", alias: "mac", acceptsPluginMessages: "unknown", enabledPlugins: "unknown" },
+    { hostId: "h2", alias: "mac", avatar: NO_AVATAR, acceptsPluginMessages: "unknown", enabledPlugins: "unknown" },
   ])
 })
 
