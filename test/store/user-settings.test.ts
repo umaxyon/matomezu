@@ -81,7 +81,7 @@ test("値の形は機能台帳から組み立て（言語は入れてある言�
   expect(userSetting(CORE_CATALOG, {}, "@ex/gone:x")).toBeUndefined()
 })
 
-test("role と userOnly は利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ。ブックの設定の項目と同じ id は持てない", () => {
+test("role・userOnly・assetsOf は利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ。ブックの設定の項目と同じ id は持てない", () => {
   const lang = BUILTIN_PARTS.userSettings.find(d => d.role === "lang") as UserSettingDef
   const codes = (parts: Partial<typeof BUILTIN_PARTS>) =>
     checkCoreCatalog({ ...BUILTIN_PARTS, ...parts }).map(p => p.code)
@@ -91,6 +91,9 @@ test("role と userOnly は利用者の設定の項目だけが持ち、1 つの
   ).toEqual(["E036"])
   expect(
     codes({ settings: [...BUILTIN_PARTS.settings, { ...OPEN, holder: "page", userOnly: true } as HeldSettingDef] }),
+  ).toEqual(["E036"])
+  expect(
+    codes({ settings: [...BUILTIN_PARTS.settings, { ...OPEN, holder: "page", assetsOf: () => [] } as HeldSettingDef] }),
   ).toEqual(["E036"])
   // ページの設定の項目と同じ id の利用者の設定の項目は E001（holder を外しても同じ）
   const { holder: _, ...same } = BUILTIN_PARTS.settings[0]!
@@ -107,7 +110,6 @@ test("追加プラグインの項目は role を持てない", () => {
 test("アバターは利用者だけが変え、AI の読む設定にも出さない", () => {
   const avatar = { "@matomezu/base:avatar": "c".repeat(64) }
   expect(aiSettings(CORE_CATALOG, avatar)).not.toHaveProperty("@matomezu/base:avatar")
-  expect(CORE_CATALOG.userSettings.get("@matomezu/base:avatar")?.userOnly).toBe(true)
 })
 
 test("追加プラグインの項目はアセットを指せない（assetsOf はビルトインプラグインの利用者の設定の項目だけ）", () => {

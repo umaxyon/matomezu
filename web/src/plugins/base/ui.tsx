@@ -123,6 +123,7 @@ export {
   Form,
   InheritChoices,
   inlineClass,
+  ModalForm,
   MultiChoices,
   NO_CHOICE,
   NO_COLOR,

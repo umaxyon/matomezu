@@ -1,7 +1,7 @@
 // ファイルから画像のページを作る形（base の pageFromFile。図面・スライドや書庫に落とした画像を取り込むため）。作る所と受ける所は画像のフォルダで、
 // アセットが同じ画像のページは同じ画像。名前はファイル名から拡張子を取った物。名前の無いファイル（貼り付け）は「画像 2026-11-27 14:05」のように、作った日時を付ける
-import { ASSET_TYPES, type ItemPage, type MessageKey } from "../../../../plugin-api"
-import type { PageFromFile, PutAsset } from "../../../base"
+import type { ItemPage, MessageKey } from "../../../../plugin-api"
+import { ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "../../../base"
 import { assetOf, IMAGE, IMAGES } from "../image"
 import { kit } from "../kit"
 
@@ -24,7 +24,7 @@ export const putRefusal = (reason: string): MessageKey =>
 export const IMAGE_FROM_FILE = {
   type: IMAGE.id,
   into: IMAGES.id,
-  accepts: (type: string): boolean => (ASSET_TYPES as readonly string[]).includes(type),
+  accepts: (type: string): boolean => (ASSET_MIME_TYPES as readonly string[]).includes(type),
   refusal: putRefusal,
   same: (page: ItemPage, asset: PutAsset): boolean => assetOf(page) === asset.asset,
   page: (file: File, asset: PutAsset, text: (key: MessageKey) => string): PageFromFile => ({

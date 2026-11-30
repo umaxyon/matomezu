@@ -1,12 +1,12 @@
 // 利用者の設定の項目のうち、土台が読むもの: 言語・スキン・キーバインドの、利用者の変更（role で引かれる）。と、言語の項目で選んでいるパックと、設定の画面が値の形から作る入力Form を求める関数
 import { z } from "zod"
-import { ASSET_ID } from "../../../core/assets"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import type { SettingDef } from "../../../core/def/setting"
 import { problem } from "../../../core/errors"
 import type { Lang } from "../../../core/i18n/i18n"
 import { KeyChangesSchema, NO_KEY_CHANGES } from "../../../core/keys"
 import { connectHostsOn, type Settings, settingSchema, userNameOf } from "../../../core/settings"
+import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
 
 declare module "../../../core/catalog" {

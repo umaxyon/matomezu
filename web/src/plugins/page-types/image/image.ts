@@ -3,8 +3,9 @@
 // 画像は紙の余白の内側に収めて真ん中に描き、小さな画像は大きくしない。アセットが無ければ「画像がありません」と描く（アセットが無いのは、あってよい形）。
 // 画像のページは画像のフォルダ（システムフォルダ）とその下にだけ置ける（in-images）。作るのは base の page-create で、作るダイアログは、ファイルを選ぶ窓を開いて取り込む物
 import { z } from "zod"
-import { ASSET_ID, type CoreCatalog, foldersOver, type ItemPage, type NewPageDialogArgs } from "../../../plugin-api"
+import { type CoreCatalog, foldersOver, type ItemPage, type NewPageDialogArgs } from "../../../plugin-api"
 import {
+  ASSET_ID,
   DIAGRAM_THEME_TYPE,
   NO_EXTENT,
   NO_GROW,

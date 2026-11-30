@@ -1,15 +1,15 @@
-// ユーザー名とアバターを変えるダイアログ（全体設定の頭の行から開く。設定のダイアログの上に重ねる）: ユーザー名の欄と、アバターの所。
+// ユーザー名とアバターを変えるダイアログ（全体設定の頭の行から開く。設定のダイアログの上に重ねる）: ユーザー名の入力Formと、アバターの所。
 // アバターが無ければ「ここに画像をドロップ」の枠（押すと OS のファイルを選ぶ窓）で、画像を受けると丸で切り抜く所を決める（中をドラッグで動かし、縁をドラッグで大きさ）。
 // アバターが在れば、今の絵と［削除］（変えるのは消して入れ直す）。決定で、切り抜いた所を正方形の PNG にしてホストに置き（アクションの外）、
 // ユーザー名とアバターを 1 回の settings-set で変える。キャンセルは何も変えない（置かなかった画像は残らない。置いて決めなかった物も、次の起動で消える）
 import { type DragEvent, type PointerEvent, useEffect, useRef, useState } from "react"
-import { ASSET_TYPES } from "../../../core/assets"
 import { userSetting } from "../../../core/settings"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
 import { useSettings } from "../../../ui/view-hooks"
 import { useAssetUrl, useImportAsset } from "../assets/hooks"
+import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { ModalForm } from "../dialog-host/Confirm"
 import { ActionButton, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -43,13 +43,18 @@ export function AvatarDialog({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState<Picked>(current === NO_AVATAR ? { kind: "none" } : { kind: "kept", id: current })
   const [refused, setRefused] = useState(false)
   const [busy, setBusy] = useState(false)
+  const closed = useRef(false) // 閉じたあとに届いた、置いた答えは捨てる（キャンセルは何も変えない）
+  const close = () => {
+    closed.current = true
+    onClose()
+  }
   const url = picked.kind === "cropping" ? picked.url : null
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
 
   const take = (file: File | undefined) => {
     if (!file) return
     setRefused(false)
-    if (!(ASSET_TYPES as readonly string[]).includes(file.type)) return setRefused(true)
+    if (!(ASSET_MIME_TYPES as readonly string[]).includes(file.type)) return setRefused(true)
     const read = URL.createObjectURL(file)
     const image = new Image()
     image.onload = () => {
@@ -73,15 +78,15 @@ export function AvatarDialog({ onClose }: { onClose: () => void }) {
       let avatar: string | null = picked.kind === "kept" ? picked.id : null
       if (picked.kind === "cropping") {
         setBusy(true)
-        const done = await cropped(picked.image, picked.crop)
-          .then(put)
-          .catch(() => null)
+        const png = await cropped(picked.image, picked.crop)
+        const done = png && (await put(png).catch(() => null))
+        if (closed.current) return
         setBusy(false)
         if (!done?.ok) return setRefused(true)
         avatar = done.asset
       }
       set.run({ [USER_NAME.id]: userName, [AVATAR.id]: avatar })
-      onClose()
+      close()
     })
   }
 
@@ -92,7 +97,7 @@ export function AvatarDialog({ onClose }: { onClose: () => void }) {
       cancel={t("Cancel")}
       ready={set.enabled && !busy}
       onOk={decide}
-      onCancel={onClose}
+      onCancel={close}
     >
       <input
         className={styles.name}
@@ -159,7 +164,7 @@ function DropZone({ onFile }: { onFile: (file: File | undefined) => void }) {
         ref={input}
         className={styles.file}
         type="file"
-        accept={ASSET_TYPES.join(",")}
+        accept={ASSET_MIME_TYPES.join(",")}
         tabIndex={-1}
         aria-hidden
         onChange={e => {
@@ -227,16 +232,14 @@ function Cropper({ url, crop, onCrop }: { url: string; crop: Crop; onCrop: (crop
   )
 }
 
-// 切り抜いた所を、一辺 OUT の正方形の PNG にする（丸くするのは描く側の CSS）
-function cropped(image: HTMLImageElement, crop: Crop): Promise<Blob> {
+// 切り抜いた所を、一辺 OUT の正方形の PNG にする（丸くするのは描く側の CSS）。作れなければ null
+function cropped(image: HTMLImageElement, crop: Crop): Promise<Blob | null> {
   const canvas = document.createElement("canvas")
   canvas.width = OUT
   canvas.height = OUT
   const g = canvas.getContext("2d")
-  if (!g) return Promise.reject(new Error("no canvas"))
+  if (!g) return Promise.resolve(null)
   const s = cropSource(crop)
   g.drawImage(image, s.x, s.y, s.size, s.size, 0, 0, OUT, OUT)
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(b => (b ? resolve(b) : reject(new Error("no png"))), "image/png"),
-  )
+  return new Promise(resolve => canvas.toBlob(resolve, "image/png"))
 }

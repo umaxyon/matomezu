@@ -80,7 +80,7 @@ test("ユーザー名が空なら、つなぐを入にせず「ユーザー名�
   fireEvent.click(within(notice() as HTMLElement).getByRole("button", { name: "閉じる" }))
   expect(notice()).toBeNull()
   // ユーザー名は、全体設定の頭の行の［変える］のダイアログで変える
-  const dialog = () => screen.getByRole("alertdialog", { name: "ユーザー名とアバター" })
+  const dialog = () => screen.getByRole("dialog", { name: "ユーザー名とアバター" })
   const rename = (text: string) => {
     fireEvent.click(screen.getByRole("tab", { name: "全体" }))
     fireEvent.click(within(screen.getByRole("tabpanel", { name: "全体" })).getByRole("button", { name: "変える" }))
@@ -97,7 +97,7 @@ test("ユーザー名が空なら、つなぐを入にせず「ユーザー名�
   // 止めたあともダイアログは開いたまま。キャンセルすれば何も変わらない
   fireEvent.click(within(notice() as HTMLElement).getByRole("button", { name: "閉じる" }))
   fireEvent.click(within(dialog()).getByRole("button", { name: "キャンセル" }))
-  expect(screen.queryByRole("alertdialog", { name: "ユーザー名とアバター" })).toBeNull()
+  expect(screen.queryByRole("dialog", { name: "ユーザー名とアバター" })).toBeNull()
   expect(value(USER_NAME.id)).toBe("alice")
 })
 
