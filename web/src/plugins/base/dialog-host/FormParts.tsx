@@ -1,6 +1,6 @@
 // 入力のダイアログのコンポーネント: 名前の付いた入力Formと、決めるボタンの行・見出しの行に置くボタン、区分・横に並べる行・名前と入力の組。
 // 見た目の決まり（文字・余白・区分・ボタン）は Dialog.module.css の冒頭
-import { type ReactNode, useId } from "react"
+import { type MouseEvent, type ReactNode, useId } from "react"
 import { NO_HELP } from "../../../ui/plugin"
 import { HelpButton } from "../utils/HelpButton"
 import styles from "./Dialog.module.css"
@@ -264,7 +264,7 @@ export function ActionButton({
   raised?: boolean
   disabled?: boolean
   pressed?: boolean
-  onClick?: () => void
+  onClick?: (e: MouseEvent<HTMLButtonElement>) => void
   children: ReactNode
 }) {
   return (
