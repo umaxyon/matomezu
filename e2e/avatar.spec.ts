@@ -7,7 +7,7 @@ const SVG = Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="teal"/></svg>`,
 )
 
-test("画像を選んで切り抜き、決定するとアバターになり、書庫には出ない", async ({ page }) => {
+test("画像を選んで切り抜き、確定するとアバターになり、書庫には出ない", async ({ page }) => {
   await page.goto("/")
   const general = await openGeneral(page)
   const face = general.getByRole("button", { name: "アバター" })
@@ -31,7 +31,7 @@ test("画像を選んで切り抜き、決定するとアバターになり、�
   expect(Number(await circle.getAttribute("cx"))).toBe(before + 30)
 
   await dialog.getByLabel("ユーザー名").fill("alice")
-  await dialog.getByRole("button", { name: "決定" }).click()
+  await dialog.getByRole("button", { name: "確定" }).click()
   await expect(dialog).toBeHidden()
   await expect(face.locator("img")).toHaveCount(1)
   await expect(general.getByRole("button", { name: "alice" })).toBeVisible()

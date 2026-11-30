@@ -16,7 +16,7 @@ function setUserName(text: string) {
   const name = within(dialog).getByLabelText("ユーザー名") as HTMLInputElement
   expect(name.placeholder).toBe("あなた")
   fireEvent.change(name, { target: { value: text } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "決定" }))
+  fireEvent.click(within(dialog).getByRole("button", { name: "確定" }))
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
 }
 
