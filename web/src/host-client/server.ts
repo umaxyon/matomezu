@@ -665,6 +665,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
     },
     observe: done => queue.add(done),
+    log: logLine,
     reportWarnings: list => {
       warnings = list
       tellWarnings()

@@ -3,7 +3,7 @@
 import { BOOK_SCREEN_URL, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { motionAt, passesMidway, track } from "./helpers/motion"
-import { fromMenu } from "./helpers/stage-menu"
+import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
 
 const BOOK = "[data-over]:not([data-leaving])"
@@ -84,7 +84,7 @@ test("窓いっぱいの書庫のスクリーンでは、ブックとページ�
 
   // 「画面を分割」の下の段の書庫では出さない（ダブルクリックで上の段に開く）
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const below = page.getByRole("list", { name: "書庫 の中身" })
   await below.getByRole("button", { name: "残課題" }).click()
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
@@ -135,7 +135,7 @@ test("ブックスクリーンの下の段の郵便箱を閉じると、郵便�
   await expect(panes).toHaveCount(0)
   await settled(page)
   // フッタの封筒で、下の段に郵便箱を出す
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
   await settled(page)
   const height = await page.evaluate(() => innerHeight)
@@ -175,7 +175,7 @@ async function bookOverMailbox(page: Page, titles: readonly string[]) {
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
   await settled(page)
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
   await settled(page)
   return panes

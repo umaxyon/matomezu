@@ -215,7 +215,6 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
       else if (ref === a.target) problems.push(problem("E057", { id: a.id, target: a.target }))
       else if (a.target === "library" && numbered.has(ref)) problems.push(problem("E059", { id: a.id, ref }))
     }
-    if (a.lockSwitch && (a.writes?.length ?? 0) > 0) problems.push(problem("E060", { id: a.id }))
   }
   problems.push(...mediatedProblems(parts))
   for (const s of parts.subjects) if (s.aiListed && s.aiList) problems.push(problem("E061", { id: s.id }))

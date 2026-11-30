@@ -464,6 +464,7 @@ test("matomezu/ui が出す名前", () => {
     "Panel",
     "PaperFrame",
     "PendingBalloon",
+    "PluginViewBoundary",
     "Problem",
     "RECORD_OPENERS",
     "RIGHT_SIDE_PANEL",
