@@ -87,7 +87,9 @@ describe("見た目のプラグイン", () => {
 
   test("見た目の表は、プラグインのビューと差し替えから作る", () => {
     const ui = assembleUi([...BUILTIN_UI, notesUi])
-    expect(ui.presentationViews.get("notes:note")?.view).toBe(NoteView)
+    const Note = ui.presentationViews.get("notes:note")?.view as typeof NoteView
+    render(<Note />)
+    expect(screen.getByText("note view")).toBeTruthy()
     expect(ui.dialogViews.get("@matomezu/base:book-new")).toBe(MyNewBook)
     expect(ui.dialogViews.get("@matomezu/base:binder-delete")).toBe(
       BASE_UI.ui.dialogViews["@matomezu/base:binder-delete"],
