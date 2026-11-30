@@ -2,7 +2,6 @@
 
 import { type Annotation, type Annotations, type PageAnnotations, prune } from "./annotation"
 import { pagesOf } from "./book"
-import { boundRemovals } from "./bound-entry"
 import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
@@ -22,9 +21,9 @@ import { isHeld, type Library, type PageRow, type TableChanges } from "./folders
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
 import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
-import { followChanges } from "./follow"
 import { followedInBackyard } from "./follow-backyard"
 import type { Books } from "./library"
+import { boundRemovals, followChanges } from "./mediator"
 import {
   type BinderOutsideBook,
   languageTitleTaken,
@@ -72,7 +71,7 @@ export type PerformedIn =
       aiEditTickets?: readonly AIEditTicketChange[] // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる）
       payloads?: readonly SentPayload[] // レコードが対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // 書庫かレコードが対象のアクションが返したリフレッシュリクエスト（常駐が、バルクが通ったら行った参加者に覚える）
-      // records のうち、フォローステップが応じて変えたレコード（core/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
+      // records のうち、フォローステップが応じて変えたレコード（core/mediator/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followed?: readonly { subject: string; id: string }[]
       // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followedRows?: readonly string[]
