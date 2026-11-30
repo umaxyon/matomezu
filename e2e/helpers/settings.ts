@@ -1,6 +1,6 @@
 // 設定画面: コントロールセンターの「全体設定」で開いたダイアログと、その「全体」の中身
 import { expect, type Locator, type Page } from "@playwright/test"
-import { fromMenu, menuOf, menuTrigger } from "./stage-menu"
+import { menuOf, menuTrigger, pickFromMenu } from "./stage-menu"
 
 export const settingsDialog = (page: Page) => page.getByRole("dialog", { name: "設定" })
 
@@ -13,7 +13,7 @@ const live = (locator: Locator) => locator.locator("xpath=self::*[not(ancestor-o
 export async function openSettings(page: Page) {
   const gear = live(page.getByRole("button", { name: "全体設定" }))
   await expect(gear.or(live(menuTrigger(page))).first()).toBeAttached()
-  if (!(await gear.isVisible())) await (await fromMenu(page, "コントロールセンター")).click()
+  if (!(await gear.isVisible())) await pickFromMenu(page, "コントロールセンター")
   await gear.click()
 }
 

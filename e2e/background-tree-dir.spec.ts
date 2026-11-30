@@ -1,20 +1,20 @@
 // ツリーとディレクトリ構成図の背景: 背景編集モードで、背景の形を置ける。背景は紙の座標に敷かれ、中身（根の節・根の行）と同じ位置に載る
 import { BOOK_SCREEN_URL, expect, type Locator, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
 import { paper, settled } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 // 背景編集モードに入り、楕円の道具で target の枠をなぞって置く。置いた楕円の枠を返す
 async function placeEllipseOver(page: Page, target: Locator) {
   await settled(page)
   const before = (await target.boundingBox())!
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await expect(band(page)).toBeVisible()
   await settled(page)
   const t = (await target.boundingBox())! // 帯が出てステージの高さが変わるので、モードの中で測り直す
-  await (await footerMenuTool(page, "楕円")).click()
+  await pickFooterMenuTool(page, "楕円")
   await page.mouse.move(t.x, t.y)
   await page.mouse.down()
   await page.mouse.move(t.x + t.width, t.y + t.height, { steps: 6 })
@@ -68,9 +68,9 @@ test("ツリー: 背景編集モードで文字枠を置くと、そのまま文
   await add.getByRole("button", { name: "作る" }).click()
   await expect(paper(page)).toBeVisible()
   await settled(page)
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await settled(page)
-  await (await footerMenuTool(page, "文字枠")).click()
+  await pickFooterMenuTool(page, "文字枠")
   const box = (await paper(page).boundingBox())!
   await page.mouse.move(box.x + 100, box.y + 120)
   await page.mouse.down()
@@ -89,9 +89,9 @@ test("文字枠を選ぶと、バーは回すつまみに重ならず、つま�
   await add.getByRole("button", { name: "作る" }).click()
   await expect(paper(page)).toBeVisible()
   await settled(page)
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await settled(page)
-  await (await footerMenuTool(page, "文字枠")).click()
+  await pickFooterMenuTool(page, "文字枠")
   const box = (await paper(page).boundingBox())!
   await page.mouse.move(box.x + 100, box.y + 300)
   await page.mouse.down()
@@ -134,9 +134,9 @@ test("ツリーの背景編集モード: 確定した文字枠は、文字の上
   await add.getByRole("button", { name: "作る" }).click()
   await expect(paper(page)).toBeVisible()
   await settled(page)
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await settled(page)
-  await (await footerMenuTool(page, "文字枠")).click()
+  await pickFooterMenuTool(page, "文字枠")
   const box = (await paper(page).boundingBox())!
   await page.mouse.move(box.x + 100, box.y + 120)
   await page.mouse.down()
@@ -164,9 +164,9 @@ test("ディレクトリ構成図の背景編集モード: 確定した文字枠
   await add.getByRole("button", { name: "作る" }).click()
   await expect(paper(page).locator("[data-node]").first()).toBeVisible()
   await settled(page)
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await settled(page)
-  await (await footerMenuTool(page, "文字枠")).click()
+  await pickFooterMenuTool(page, "文字枠")
   const box = (await paper(page).boundingBox())!
   await page.mouse.move(box.x + 300, box.y + 200)
   await page.mouse.down()
@@ -199,7 +199,7 @@ test("ツリー: 背景編集モードに入ると節のフォーカスが外れ
   await settled(page)
   const focused = (await paper(page).boundingBox())!
 
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await expect(band(page)).toBeVisible()
   await settled(page)
   const stage = (await page.getByRole("region", { name: "ステージ" }).boundingBox())!
@@ -243,7 +243,7 @@ test("ツリー: 背景編集モードを出たあとで離れた節を押すと
   await expect(last).toHaveAttribute("data-selected", "true")
   await settled(page)
 
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await expect(band(page)).toBeVisible()
   await settled(page)
   await band(page).getByRole("button", { name: "終了" }).click()
