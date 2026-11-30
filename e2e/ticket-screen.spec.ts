@@ -503,6 +503,43 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
 })
 
+test("チケットのワーカーブックのクエスチョンをサブミットすると、様子の行の右にチケットへのリンクが出て、押すとチケットスクリーンを見せる", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = await member(page, "たずね")
+  await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "配置の相談", questions: [{ title: "名前", question: "この物の名前は？" }] },
+    },
+    ai,
+  )
+  const { book, binder } = asked.result as { book: string; binder: string }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(open(ticket))
+  const screen = page.getByRole("region", { name: "チケット" }).first()
+  await screen.getByRole("button", { name: "「配置の相談」 答えています" }).click()
+  const side = page.getByRole("region", { name: "クエスチョン" })
+  await side.getByRole("button", { name: "答える" }).click()
+  await page.getByRole("menuitem", { name: "分割で開く" }).click()
+  const link = page.getByRole("button", { name: /チケット「T-0001 ログイン画面を直す」へ/ })
+  await page.getByRole("button", { name: "次へ" }).click()
+  await expect(link).toHaveCount(0)
+  await page.getByRole("button", { name: "サブミット" }).click()
+  await expect(page.getByText("サブミットしました", { exact: true })).toBeVisible()
+  // チケットスクリーンは分けて開いたまま在るので、選ばせずにそれを見せる（開き方は横断検索の当たりと同じ、チケットの開き方）
+  await link.click()
+  await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+})
+
 test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)

@@ -95,6 +95,8 @@ test("サブミットしたシートは、答えを読むだけで見せ、選�
   expect(right.disabled).toBe(true)
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).readOnly).toBe(true)
   expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
+  // ワーカーブックでないブックのクエスチョンには、作業のレコードへのリンクを出さない
+  expect(screen.queryByRole("button", { name: /」へ/ })).toBeNull()
 })
 
 test("クエスチョンを消すダイアログは、答えごと消えて元に戻せないと添える", () => {

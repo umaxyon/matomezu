@@ -1,7 +1,8 @@
 // クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
 // 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［キャンセル］はこのクエスチョン全部をやめる。
-// 答えているシートが無ければ（まだ問われていない・送った・キャンセルした・取り下げた）、シートの答えを読むだけで見せる
+// 答えているシートが無ければ（まだ問われていない・送った・キャンセルした・取り下げた）、シートの答えを読むだけで見せる。
+// サブミットしたら、様子の行の右に、クエスチョンの在るワーカーブックの作業のレコードへのリンク（base の WorkRecordLink）を出す
 import { useEffect, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
 import {
@@ -14,7 +15,7 @@ import {
   useShownPage,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET } from "../../../base"
-import { ActionButton, ScrapView } from "../../../base/ui"
+import { ActionButton, ScrapView, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, questionOf, SCRAP_BOX } from "../question"
@@ -50,7 +51,7 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
   return (
     <div className={styles.question}>
       <div className={styles.sheet}>
-        <SheetState sheet={sheet} />
+        <SheetState book={book} sheet={sheet} />
         {reviewing && open !== NO_ANSWER_SHEET ? (
           <Review book={book} binder={binder} sheet={open} back={() => setReviewing(false)} />
         ) : (
@@ -61,8 +62,8 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
   )
 }
 
-// シートの様子の 1 行（答えている間は出さない）
-function SheetState({ sheet }: { sheet: AnswerSheet | typeof NO_ANSWER_SHEET }) {
+// シートの様子の 1 行（答えている間は出さない）。サブミットしたら、右にブック book の作業のレコード（チケットなど）へのリンクを出す
+function SheetState({ book, sheet }: { book: string; sheet: AnswerSheet | typeof NO_ANSWER_SHEET }) {
   const t = useMessages(kit)
   if (sheet !== NO_ANSWER_SHEET && sheet.state === "answering") return null
   const text =
@@ -75,7 +76,8 @@ function SheetState({ sheet }: { sheet: AnswerSheet | typeof NO_ANSWER_SHEET }) 
           : t("Withdrawn by the AI")
   return (
     <p className={styles.state} data-state={sheet === NO_ANSWER_SHEET ? "none" : sheet.state}>
-      {text}
+      <span>{text}</span>
+      {sheet !== NO_ANSWER_SHEET && sheet.state === "submitted" ? <WorkRecordLink book={book} /> : null}
     </p>
   )
 }

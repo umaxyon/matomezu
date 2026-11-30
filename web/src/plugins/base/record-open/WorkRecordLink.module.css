@@ -1,0 +1,12 @@
+/* 作業のレコードへのリンク: 地の無い、強調の色の字のボタン */
+.link {
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--skin-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
