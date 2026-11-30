@@ -5,7 +5,7 @@ import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
-import { BASE_UI, defineAnnotationIcon, defineMailActions, defineRecordOpener } from "../../web/src/plugins/base/ui"
+import { defineAnnotationIcon, defineMailActions, defineRecordOpener } from "../../web/src/plugins/base/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
@@ -90,10 +90,10 @@ describe("見た目のプラグイン", () => {
     const Note = ui.presentationViews.get("notes:note")?.view as typeof NoteView
     render(<Note />)
     expect(screen.getByText("note view")).toBeTruthy()
-    expect(ui.dialogViews.get("@matomezu/base:book-new")).toBe(MyNewBook)
-    expect(ui.dialogViews.get("@matomezu/base:binder-delete")).toBe(
-      BASE_UI.ui.dialogViews["@matomezu/base:binder-delete"],
-    )
+    const NewBook = ui.dialogViews.get("@matomezu/base:book-new") as typeof MyNewBook
+    render(<NewBook args={undefined} onClose={() => {}} />)
+    expect(screen.getByRole("button", { name: "my new book" })).toBeTruthy()
+    expect(ui.dialogViews.has("@matomezu/base:binder-delete")).toBe(true)
   })
 
   test("見た目の表は、同じプラグインの配列なら組み直さず、別の配列なら組み直す", () => {

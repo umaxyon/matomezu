@@ -7,6 +7,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
+import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { defineWidget, placeAdded } from "../../web/src/ui/layout"
 import { type AnyPluginUi, definePluginUi } from "../../web/src/ui/plugin"
@@ -82,6 +83,17 @@ describe("描くときに投げたプラグインの物", () => {
     })
     expect(screen.getAllByRole("tablist").length).toBeGreaterThan(0)
     expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: notes presentation notes:note: boom`])
+  })
+
+  test("投げたダイアログはすぐ閉じる", () => {
+    const instance = renderWith(
+      definePluginUi(definePlugin({ id: "w", dialogs: [defineDialog({ id: "w:shot" })] }), {
+        dialogViews: { "w:shot": Boom },
+      }),
+    )
+    act(() => instance.actions.openDialog("s1", "w:shot" as never))
+    expect(instance.state.getState().dialog).toBeNull()
+    expect(takeStoppedViews()).toEqual([`matomezu: a plugin's view stopped: w dialog w:shot: boom`])
   })
 
   test("止めたときは、受け取った物から決めた物を描く", () => {

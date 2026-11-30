@@ -3,7 +3,7 @@
 // ビューは、そのプラグインの id を全部持たないと型の誤り（利用者の設定の項目のビューは書かなくてよい）。ほかのプラグインのビューを差し替えるのは overrides に書いたときだけ。
 // 画面に置くインスタンスは、見た目を結んだプラグインだけで作る（MatomezuProvider が型と台帳アセンブルで確かめる）
 
-import type { ComponentType, ReactNode } from "react"
+import { type ComponentType, createElement, type ReactNode } from "react"
 import type {
   CommandId,
   ContextMenuId,
@@ -24,7 +24,7 @@ import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
-import { guardNode, guardView, type ViewOrigin } from "./plugin-view-boundary"
+import { CloseStopped, guardNode, guardView, type ViewOrigin } from "./plugin-view-boundary"
 
 // プレゼンテーションのビューが受け取る物は無い（描くページと操作は、フックが描いている場所から引く。ui/scope.tsx）
 export type PresentationViewProps = Record<string, never>
@@ -247,7 +247,7 @@ interface LooseUi {
 }
 
 // プラグインの見た目を 1 つの表にする。見た目を結んでいないプラグイン・ビューの無い id・知らない id の差し替え・2 つの差し替えは error。
-// 表に入れるコンポーネントと絵は、描くときに投げたらその所だけを止める物に包む（ui/plugin-view-boundary.tsx。ダイアログのビューは包まない）。
+// 表に入れるコンポーネントと絵は、描くときに投げたらその所だけを止める物に包む（ui/plugin-view-boundary.tsx。止めたダイアログは閉じる）。
 // 表はプラグインの配列ごとに覚え、同じ配列なら組み直さない（画面の入口と MatomezuProvider が同じインスタンスの plugins を渡す）
 const assembled = new WeakMap<readonly Plugin[], UiCatalog>()
 export function assembleUi(plugins: readonly Plugin[]): UiCatalog {
@@ -314,7 +314,7 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
       const v = ui.userSettingViews?.[d.id]
       if (v) userSettingViews.set(d.id, { ...v, control: guardView(at("userSetting", d.id), v.control) })
     }
-    need("dialog", p.dialogs, ui.dialogViews, dialogViews, v => v)
+    need("dialog", p.dialogs, ui.dialogViews, dialogViews, guardDialog)
     need("tool", p.tools, ui.toolIcons, toolIcons, (v, o) => guardNode(o, v))
     for (const w of ui.widgets ?? []) {
       if (!isOwnedBy(p.id, w.id)) fail("E301", { plugin: p.id, kind: "widget", id: w.id })
@@ -360,7 +360,7 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
   for (const { p, ui } of uis)
     for (const [kind, views, into, guard] of [
       ["presentation", ui.overrides?.presentationViews, presentationViews, guardPresentation],
-      ["dialog", ui.overrides?.dialogViews, dialogViews, (v: AnyDialogView) => v],
+      ["dialog", ui.overrides?.dialogViews, dialogViews, guardDialog],
     ] as const)
       for (const [id, view] of Object.entries(views ?? {})) {
         if (!into.has(id)) fail("E205", { plugin: p.id, kind, id })
@@ -417,3 +417,5 @@ const guardEnumValueIcon = (icon: EnumValueIcon, origin: ViewOrigin): EnumValueI
   typeof icon === "object" && icon !== null && "closed" in icon && "open" in icon
     ? { closed: guardNode(origin, icon.closed), open: guardNode(origin, icon.open) }
     : guardNode(origin, icon as ReactNode)
+const guardDialog = (v: AnyDialogView, origin: ViewOrigin): AnyDialogView =>
+  guardView(origin, v, props => createElement(CloseStopped, { onClose: props.onClose }))
