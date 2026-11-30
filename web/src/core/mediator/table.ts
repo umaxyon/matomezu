@@ -44,8 +44,10 @@ export interface MediatedPluginParts {
   irreversibleTypes?: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（ビルトインプラグインだけ）
 }
 
-// 追加プラグインが書けない並び（definePlugin の型で止める）
-export type BuiltinOnlyParts = { normalizeSteps?: never; irreversibleTypes?: never }
+// 追加プラグインが書けない並び（definePlugin の型で止める。表の builtinOnly から決まる）
+export type BuiltinOnlyParts = {
+  [K in Extract<(typeof MEDIATED.plugin)[number], { builtinOnly: string }>["key"]]?: never
+}
 
 // core 台帳の定義の組に入る、またぐ決まりの並び
 export interface MediatedParts {

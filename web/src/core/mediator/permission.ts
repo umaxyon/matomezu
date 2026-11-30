@@ -3,14 +3,26 @@
 import { changesOf, type LibraryPageRows } from "../changes"
 import type { CoreCatalog } from "../core-catalog"
 import type { ActionContext, ActionDef } from "../def/action"
-import type { BackyardEntries, PermissionQuery, PlaceChange, PlacePermissionCheck } from "../def/permission"
+import type {
+  BackyardEntries,
+  PermissionDef,
+  PermissionInput,
+  PermissionQuery,
+  PlaceChange,
+  PlacePermissionCheck,
+} from "../def/permission"
 import type { SubjectDef } from "../def/subject"
 import type { Step } from "../inspect"
 import type { PageCheck } from "../perform-checks"
-import { inputFor } from "../permission-input"
-import { sourceIn } from "../record-source"
+import { readerOf, sourceIn } from "../record-source"
 import { referredOf } from "../refs"
 import type { Book } from "../schema/book"
+
+// 認可ステップ p に渡す物: 機能台帳と、文脈 ctx の読み口から p が宣言した種類だけを読む読み口
+export const inputFor = (catalog: CoreCatalog, ctx: object, p: PermissionDef): PermissionInput => ({
+  catalog,
+  read: readerOf(catalog, sourceIn(ctx), p.readsSubjects?.(catalog) ?? []),
+})
 
 // 認可ステップ: 表の並びで、止めるなら false（許すことはしないので、ほかは null）
 export function permissionSteps(catalog: CoreCatalog, q: PermissionQuery, ctx: object): Step<boolean>[] {

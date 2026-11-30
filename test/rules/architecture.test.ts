@@ -175,6 +175,22 @@ describe("プラグインをまたぐ決まり（メディエーター）", () =
     expect(offenders).toEqual([])
   })
 
+  test("土台と常駐のエンジンでは、メディエーター・定義の型（core/def）・error の表の外に、またぐ決まりの並びとフィールドの名前を書かない（分割代入や [] で読むのも見つける）", () => {
+    const names = [...MEDIATED.plugin.map(d => d.key), ...MEDIATED.fields.map(d => d.field)]
+    const word = new RegExp(`\\b(${names.join("|")})\\b`)
+    const offenders = outside
+      .filter(f => !f.rel.startsWith("core/def/") && f.rel !== "core/errors.ts")
+      .filter(f => ["core", "store", "ui", "engine", "host-client"].includes(crateOf(f.rel)))
+      .flatMap(f =>
+        f.text
+          .split("\n")
+          .map((line, i) => ({ line: line.replace(/\/\/.*$/, ""), at: i + 1 }))
+          .filter(l => word.test(l.line))
+          .map(l => `${f.rel}:${l.at}: ${l.line.trim()}`),
+      )
+    expect(offenders).toEqual([])
+  })
+
   test("プラグインが書く、定義の種類でない並びは、メディエーターの表か、またぐ決まりでない物の一覧に載っている", () => {
     const NOT_MEDIATED = ["id", "title", "description", "messages", "languages", "keys", "tokens", "checks"]
     const known = new Set([...Object.keys(PARTS), ...NOT_MEDIATED, ...MEDIATED.plugin.map(d => d.key)])

@@ -3,7 +3,7 @@
 // （台帳アセンブルの入口は assemble.ts。宣言の表は table.ts）。新しいまたぐ決まりは、ここにモジュールを足し、今ある関数に乗せる
 //
 // 関数（いつ効くか）:
-// - 行う前に問う: permissionSteps（inspect.ts）・followedWrites（コントロールセンターの subjects の段）
+// - 行う前に問う: permissionSteps・centerAllowsSubject・centerAllowsWrites（inspect.ts。認可ステップと、コントロールセンターの subjects の段）
 // - ページを整える: normalized・normalizedPage（perform）
 // - レコードの変わりに応じる: followChanges（perform）
 // - 消えたエントリに連れて消す: boundRemovals（perform・常駐が読めない物を完全に消す書き込み）
@@ -14,7 +14,8 @@
 // - 台帳アセンブルで確かめる: assemble.ts
 export { makesBookIn } from "./backyard"
 export { boundRemovals } from "./bound-entry"
-export { type Followed, followChanges, followedWrites } from "./follow"
+export { centerAllowsSubject, centerAllowsWrites } from "./center"
+export { type Followed, followChanges } from "./follow"
 export { irreversibleRowsIn } from "./history"
 export { normalized, normalizedPage } from "./normalize"
 export { broken, brokenPage, brokenPlace, brokenRecord, followedOnly, permissionSteps, refusalOf } from "./permission"
