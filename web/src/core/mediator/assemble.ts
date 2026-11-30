@@ -1,7 +1,7 @@
 // メディエーターの、台帳アセンブルの入口: プラグインが書いたまたぐ決まりの並びを集め、追加プラグインが書けない物を止め、
 // core 台帳の表に入れる形にし、表どうしの食い違いを確かめる（store/plugin.ts の assemble と core-catalog.ts の buildCoreCatalog が呼ぶ）
 import type { CoreCatalogParts } from "../core-catalog"
-import type { FollowStepDef } from "../def/follow-step"
+import type { EntryFollowStepDef, FollowStepDef } from "../def/follow-step"
 import { type Problem, problem } from "../errors"
 import { splitId } from "../names"
 import { type Warning, warning } from "../warnings"
@@ -43,6 +43,7 @@ export function builtinOnlyBreach(
 export const mediatedCatalogOf = (parts: CoreCatalogParts): MediatedCatalog => ({
   normalizeSteps: parts.normalizeSteps,
   followSteps: followOrder(parts),
+  entryFollowSteps: parts.followSteps.flatMap(({ plugin, step }) => (isEntryStep(step) ? [{ plugin, step }] : [])),
   irreversibleTypes: new Set(parts.pageTypes.filter(t => parts.irreversibleTypes.some(is => is(t))).map(t => t.id)),
 })
 
@@ -89,14 +90,19 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
 export function mediatedWarnings(parts: CoreCatalogParts): Warning[] {
   const subjectIds = new Set(parts.subjects.map(d => d.id))
   return parts.followSteps.flatMap(f =>
-    typeof f.step.watches === "string" && !subjectIds.has(f.step.watches)
+    !isEntryStep(f.step) && typeof f.step.watches === "string" && !subjectIds.has(f.step.watches)
       ? [warning("W034", f.plugin, { plugin: f.plugin, kind: f.step.watches })]
       : [],
   )
 }
 
+// フォローステップ step が、ブック・ページを見る物か（ブック・ページを見るステップは、ほかのステップから応じられないので、依る向きの鎖の始まりにだけなる）
+const isEntryStep = (step: FollowStepDef | EntryFollowStepDef): step is EntryFollowStepDef =>
+  typeof step.watches === "object" && !("having" in step.watches)
+
 // フォローステップ step が見る種類の、台帳 parts にある物の id（名前で指したならその種類、メソッドで指したならそのメソッドを持つ種類の全部）
-function watchedOf(parts: CoreCatalogParts, step: FollowStepDef): readonly string[] {
+function watchedOf(parts: CoreCatalogParts, step: FollowStepDef | EntryFollowStepDef): readonly string[] {
+  if (isEntryStep(step)) return []
   const { watches } = step
   if (typeof watches === "string") return parts.subjects.some(d => d.id === watches) ? [watches] : []
   return parts.subjects.filter(d => d[watches.having] !== undefined).map(d => d.id)
@@ -151,7 +157,9 @@ function followOrder(parts: CoreCatalogParts): readonly CatalogFollowStep[] {
   for (const i of parts.followSteps.keys()) visit(i)
   return order
     .reverse()
-    .flatMap(i => parts.followSteps[i] ?? [])
-    .map(f => ({ ...f, watched: watchedOf(parts, f.step) }))
+    .flatMap(i => {
+      const f = parts.followSteps[i]
+      return f && !isEntryStep(f.step) ? [{ plugin: f.plugin, step: f.step, watched: watchedOf(parts, f.step) }] : []
+    })
     .filter(f => f.watched.length > 0)
 }
