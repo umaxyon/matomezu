@@ -1,4 +1,4 @@
-// 箱のプラグイン: 箱のアイテム（ブロックを並べる四角）と内包ボックス（同じ見た目で子の形を持てる）と、ブロックのアクション・選んだブロックを消すコマンドとキー・編集のダイアログ
+// 箱のプラグイン: 箱のアイテム（ブロックを並べる四角）と内包ボックス（同じ見た目で子の形を持てる）と、ブロックのアクション・選んだブロックを消すコマンドとキー・ブロックをその場で書くコマンドとキー・編集のダイアログ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { BLOCK_ADD, BLOCK_MOVE, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX, BOX_BLOCKS_KEY_SCOPE, BOX_EDIT_DIALOG, BOX_TOKENS, NEST_BOX } from "./box"
@@ -10,15 +10,37 @@ import {
   BOX_SET_BLOCK,
   BOX_SET_VALIGN,
 } from "./commands"
+import {
+  BOX_ADD_WRITE,
+  BOX_DRAFT,
+  BOX_WRITE_END,
+  BOX_WRITE_KEY_SCOPE,
+  BOX_WRITE_KEYS,
+  BOX_WRITE_NEXT,
+  BOX_WRITE_PREV,
+  BOX_WRITE_START,
+} from "./in-place"
 import { kit } from "./kit"
 
 export const BOX_PLUGIN = defineBuiltin(
   kit.plugin({
     items: [BOX, NEST_BOX],
     actions: [BLOCK_ADD, BLOCK_UPDATE, BLOCK_REMOVE, BLOCK_MOVE],
-    commands: [BOX_SET_VALIGN, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_DECORATE_BLOCK, BOX_DELETE_BLOCKS],
-    keys: BOX_KEYS,
-    keyScopes: [BOX_BLOCKS_KEY_SCOPE],
+    commands: [
+      BOX_SET_VALIGN,
+      BOX_OPEN_SETTINGS,
+      BOX_SET_BLOCK,
+      BOX_DECORATE_BLOCK,
+      BOX_DELETE_BLOCKS,
+      BOX_WRITE_START,
+      BOX_ADD_WRITE,
+      BOX_WRITE_END,
+      BOX_WRITE_NEXT,
+      BOX_WRITE_PREV,
+    ],
+    keys: [...BOX_KEYS, ...BOX_WRITE_KEYS],
+    keyScopes: [BOX_BLOCKS_KEY_SCOPE, BOX_WRITE_KEY_SCOPE],
+    pluginStates: [BOX_DRAFT],
     dialogs: [BOX_EDIT_DIALOG],
     tokens: BOX_TOKENS,
   }),
@@ -42,9 +64,18 @@ declare module "../../../core/catalog" {
     "@matomezu/box:box-set-block": typeof BOX_SET_BLOCK
     "@matomezu/box:box-decorate-block": typeof BOX_DECORATE_BLOCK
     "@matomezu/box:box-delete-blocks": typeof BOX_DELETE_BLOCKS
+    "@matomezu/box:box-write-start": typeof BOX_WRITE_START
+    "@matomezu/box:box-add-write": typeof BOX_ADD_WRITE
+    "@matomezu/box:box-write-end": typeof BOX_WRITE_END
+    "@matomezu/box:box-write-next": typeof BOX_WRITE_NEXT
+    "@matomezu/box:box-write-prev": typeof BOX_WRITE_PREV
   }
   interface KeyScopeTable {
     "@matomezu/box:blocks": typeof BOX_BLOCKS_KEY_SCOPE // ブロックの並び（ブロックを押すと焦点が入る）のキー
+    "@matomezu/box:in-place": typeof BOX_WRITE_KEY_SCOPE // ブロックを書く入力Formのキー
+  }
+  interface PluginStateTable {
+    "@matomezu/box:in-place-draft": typeof BOX_DRAFT
   }
   interface DialogTable {
     "@matomezu/box:box-edit": typeof BOX_EDIT_DIALOG

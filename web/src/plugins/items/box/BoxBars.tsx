@@ -1,16 +1,20 @@
 // 箱のバー（箱を選んでいる間、箱の上に立つ）: 縦の位置・歯車（テーマと色の編集のダイアログ）。
 // ブロックのバー（ブロックを選んでいる間、ブロックの上に立つ）: 装飾（太字・文字の色。ブロックの字の全部に付け、全部に付いていれば外す）・横の寄せ。
 // 縦の位置と横の寄せは、今の値のアイコンを押すと選べる物が下に開く（選ぶか外を押すと閉じる）
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
 import type { Block, Decoration } from "../../base"
-import { RichBar, Stand } from "../../base/ui"
+import { RichBar, type RichInputHandle, Stand } from "../../base/ui"
 import styles from "./BoxBars.module.css"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
+import { BOX_ADD_WRITE } from "./in-place"
 import { kit } from "./kit"
 import { VALIGNS, type VAlign } from "./size"
 import { VALIGN_LOOK } from "./valign"
+
+// バーの印（ブロックを書いている間にバーを押しても、書き終えない）
+export const BOX_BAR_ATTR = "data-box-bar"
 
 type Align = Block["align"]
 const ALIGNS: readonly Align[] = ["left", "center", "right"]
@@ -98,10 +102,11 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
   const t = useMessages(kit)
   const setVAlign = useCommand(BOX_SET_VALIGN.id)
   const settings = useCommand(BOX_OPEN_SETTINGS.id)
+  const add = useCommand(BOX_ADD_WRITE.id)
   return (
     <Stand anchor={box} side="above" label={t("Change box")}>
       <div className={styles.barBox}>
-        <div className={styles.bar} role="toolbar" aria-label={t("Change box")}>
+        <div className={styles.bar} role="toolbar" aria-label={t("Change box")} {...{ [BOX_BAR_ATTR]: "" }}>
           <Choice
             label={t("Vertical position")}
             value={vAlign}
@@ -123,6 +128,15 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
               <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
             </svg>
           </button>
+          <button
+            type="button"
+            className={styles.button}
+            title={t("Add text")}
+            disabled={!add.enabled}
+            onClick={() => add.run({ box })}
+          >
+            ＋{t("Add text")}
+          </button>
         </div>
       </div>
     </Stand>
@@ -130,18 +144,26 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
 }
 
 // 箱 box のブロック block のバー
-export function BlockBar({ box, block }: { box: string; block: Block }) {
+// editor はブロックを書いている入力Form（書いている間は、装飾をその選んだ範囲に付ける）
+export function BlockBar({
+  box,
+  block,
+  editor,
+}: {
+  box: string
+  block: Block
+  editor?: RefObject<RichInputHandle | null>
+}) {
   const t = useMessages(kit)
   const align = useCommand(BOX_SET_BLOCK.id)
   const decorate = useCommand(BOX_DECORATE_BLOCK.id)
-  const target = useRef({
-    decorate: (decoration: Decoration) => decorate.run({ box, block: block.id, decoration }),
-  })
-  target.current.decorate = decoration => decorate.run({ box, block: block.id, decoration })
+  const whole = (decoration: Decoration) => decorate.run({ box, block: block.id, decoration })
+  const target = useRef({ decorate: whole })
+  target.current.decorate = decoration => (editor?.current ? editor.current.decorate(decoration) : whole(decoration))
   return (
     <Stand anchor={block.id} side="above" label={t("Change block")}>
       <div className={styles.barBox}>
-        <div className={styles.bar} role="toolbar" aria-label={t("Change block")}>
+        <div className={styles.bar} role="toolbar" aria-label={t("Change block")} {...{ [BOX_BAR_ATTR]: "" }}>
           {decorate.enabled && <RichBar target={target} className={styles.rich} />}
           <Choice
             label={t("Horizontal align")}

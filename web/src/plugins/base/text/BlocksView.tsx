@@ -3,8 +3,17 @@
 // どのブロックにも data-block（id）を付ける（押した所からブロックを引く・そばにスタンドを立てるのに使う）。
 // 使う形は、ブロックごとの要素に付ける物（ref・押したとき・選んでいるか）を blockAttrs で、並び全体に付ける物（キーの範囲など）を attrs で渡せる。
 // grips のブロックには、列の動かせる端（blockSides）につまみを出す。つまみを横にドラッグするとそのブロックの列の幅を描き直し、離したら onWidth に
-// ブロックと幅を渡す（中いっぱいになれば FULL_WIDTH。変わっていなければ呼ばない）
-import { type CSSProperties, type HTMLAttributes, type PointerEvent, type Ref, useRef, useState } from "react"
+// ブロックと幅を渡す（中いっぱいになれば FULL_WIDTH。変わっていなければ呼ばない）。
+// editor のブロックは、行の代わりに editor の node（その場で書く入力Formなど）をそのブロックの列に描く
+import {
+  type CSSProperties,
+  type HTMLAttributes,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  useRef,
+  useState,
+} from "react"
 import { NO_STAGE, toPaperDelta } from "../../../core/stage"
 import { useStage } from "../../../ui/view-hooks"
 import styles from "./BlocksView.module.css"
@@ -28,6 +37,7 @@ export function BlocksView({
   attrs,
   grips,
   onWidth,
+  editor,
 }: {
   blocks: readonly BlockLook[]
   inner: number // 形の中の幅（枠と左右の余白の内側）
@@ -35,9 +45,10 @@ export function BlocksView({
   maxH: number // 並びに使える高さ
   lineColor: string
   blockAttrs?: (id: string) => BlockAttrs
-  attrs?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, unknown>
+  attrs?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, unknown> & { ref?: Ref<HTMLDivElement> }
   grips?: string // つまみを出すブロックの id
   onWidth?: (block: string, width: number | typeof FULL_WIDTH) => void
+  editor?: { block: string; node: ReactNode } // 行の代わりに node を描くブロック
 }) {
   const at = useStage()
   // 列の端をつかんでいるドラッグ（ブロック・つかんだ側・画面の上の始めの x）と、そのブロックの今の幅（動かしていなければ null）
@@ -97,12 +108,14 @@ export function BlocksView({
           data-align={b.align}
           style={{ top: b.y, left: b.column.x, width: b.column.w }}
         >
-          {b.lines.map((line, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 行は折り返した順の並びで、並べ替えない
-            <div key={i} className={styles.line}>
-              <RichText line={line} />
-            </div>
-          ))}
+          {editor?.block === b.id
+            ? editor.node
+            : b.lines.map((line, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: 行は折り返した順の並びで、並べ替えない
+                <div key={i} className={styles.line}>
+                  <RichText line={line} />
+                </div>
+              ))}
           {grips === b.id &&
             blockSides(b.align).map(side => {
               const look = blocks.find(x => x.id === b.id) as BlockLook

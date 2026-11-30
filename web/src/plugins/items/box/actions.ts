@@ -3,7 +3,7 @@
 // 下の形が押せず置けなければ断る
 import { z } from "zod"
 import type { CoreCatalog } from "../../../plugin-api"
-import { findShape, type ItemPage, NO_ITEM, type PlacedShape } from "../../../plugin-api"
+import { findShape, type ItemPage, NO_ITEM, type PlacedShape, type ShownDraft } from "../../../plugin-api"
 import { type Block, BlockSchema, CANNOT_PLACE, nextItemId, replaceAnywhere, settleChildren } from "../../base"
 import { BOX, type BoxShape, NEST_BOX } from "./box"
 import { fitBlocks } from "./grow"
@@ -26,9 +26,28 @@ const blocksOf = (box: PlacedBox): readonly Block[] => box.blocks ?? []
 
 // 箱 box のブロックを blocks にして置き直したページ（置けなければ null）
 function withBlocks(catalog: CoreCatalog, page: ItemPage, box: PlacedBox, blocks: readonly Block[]): ItemPage | null {
-  const fitted = fitBlocks(catalog, page, box, blocks.length > 0 ? [...blocks] : [])
-  const next = replaceAnywhere(catalog, page, settleChildren(catalog, fitted), false)
+  const next = replaceAnywhere(catalog, page, refitted(catalog, page, box, blocks), false)
   return next === CANNOT_PLACE ? null : next
+}
+
+// 箱 box のブロックを blocks にして、大きさと子を合わせた形
+const refitted = (catalog: CoreCatalog, page: ItemPage, box: PlacedBox, blocks: readonly Block[]): PlacedShape =>
+  settleChildren(catalog, fitBlocks(catalog, page, box, [...blocks]))
+
+// ページ page の箱 box のブロックを blocks にしたときの、その場の編集の下書き（ブロックのアクションと同じ大きさにした箱の、ブロック・幅・高さ・子）。
+// 下の形が押せず置けない・箱が無ければ null。その場で書いている間に使う（書いている字で箱を描き、収まらない字を受け付けない）
+export function writingDraft(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  box: string,
+  blocks: readonly Block[],
+): ShownDraft | null {
+  const found = findBox(page, box)
+  if (!found) return null
+  const next = refitted(catalog, page, found, blocks) as PlacedBox & { shapes?: unknown }
+  if (replaceAnywhere(catalog, page, next, false) === CANNOT_PLACE) return null
+  const { w, h, shapes } = next
+  return { item: box, props: {}, content: { blocks: next.blocks ?? [], w, h, ...(shapes ? { shapes } : {}) } }
 }
 
 // 足すときと変えるときに渡すブロックの項目（id は振る）

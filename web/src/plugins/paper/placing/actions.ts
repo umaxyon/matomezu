@@ -48,7 +48,7 @@ declare module "../../../core/catalog" {
   }
 }
 
-// アイテム item をその場で書くなら、その書き方（"@matomezu/paper:in-place"。その場で書かない形・形でないアイテムなら undefined）
+// アイテム item をその場で書くなら、その書き方（紙の in-place。その場で書かない形・形でないアイテムなら undefined）
 export function inPlaceOf(catalog: CoreCatalog, item: string): { added: Exclude<Editing, "none"> } | undefined {
   const def = shapeDefOf(catalog, item)
   return def !== NO_SHAPE_DEF ? def[kit.name("in-place")] : undefined

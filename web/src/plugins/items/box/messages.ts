@@ -26,5 +26,10 @@ export const BOX_MESSAGES = defineMessages({
   "Box settings": { en: "Box settings", ja: "ボックスの設定" },
   "Change box": { en: "Change box", ja: "ボックスを変える" },
   "Change block": { en: "Change block", ja: "ブロックを変える" },
+  "Add text": { en: "Add text", ja: "文追加" },
+  "Write block": { en: "Write block", ja: "ブロックを書く" },
+  "Next block": { en: "Next block", ja: "次のブロック" },
+  "Previous block": { en: "Previous block", ja: "前のブロック" },
+  "Box writing in place": { en: "Box writing in place", ja: "箱のその場の編集" },
   "Delete blocks": { en: "Delete blocks", ja: "選んだブロックを削除" },
 })
