@@ -2,13 +2,13 @@
 
 import { expect, test } from "bun:test"
 import { namingOf } from "../../web/src/core/entries"
-import { BROKEN, MOVED_CODES } from "../../web/src/core/folders"
+import { BROKEN } from "../../web/src/core/folders"
 import { NO_SETTINGS } from "../../web/src/core/settings"
 import { settleLibrary } from "../../web/src/core/unreadable"
-import { SETTINGS_ROW_LINE } from "../../web/src/core/warnings"
 import { pluginProblemsOf } from "../../web/src/engine/library"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
-import { assemble } from "../../web/src/store/plugin"
+import { pluginKit } from "../../web/src/store/kit"
+import { assemble, definePlugin } from "../../web/src/store/plugin"
 import { drawingPage } from "../lineup"
 import { worldRows } from "../support"
 
@@ -55,7 +55,12 @@ test("読めない物のフォルダの物を、原因の定義のプラグイ�
   expect(got.warned).toEqual([])
 })
 
-test("読めない物が移る訳の番号は、ブックのもの（持ち主が無い）のほかは「読めない物のフォルダにある」の行に出す", () => {
-  for (const code of MOVED_CODES)
-    expect(SETTINGS_ROW_LINE[code]).toBe(code === "W005" || code === "W006" ? null : "unreadable")
+test("定義の warning のある追加プラグインは warned に入る", () => {
+  const notes = pluginKit("notes", { Note: { en: "Note" } })
+  const scribble = notes.defineTool({ id: "scribble", title: "Note", performs: ["notes:nothing" as never] })
+  const of = assemble([...BUILTIN, definePlugin(notes.plugin({ tools: [scribble] }))], BUILTIN_CONTROL_CENTER)
+  const rows = worldRows([])
+  expect(JSON.parse(pluginProblemsOf(of, JSON.stringify(rows.pages), JSON.stringify(rows.folders))).warned).toEqual([
+    "notes",
+  ])
 })

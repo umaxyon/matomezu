@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/evanw/esbuild/pkg/api"
 )
@@ -74,7 +75,7 @@ func Build(dir string, modules Modules) (*Bundle, error) {
 	return b, nil
 }
 
-// ManifestID は dir の matomezu.json が名乗る id（読めなければ空）。ほかのフィールドは確かめない（足せなかった追加プラグインを、名乗った id で示すのに使う）
+// ManifestID は dir の matomezu.json が名乗る id（読めないか、示すのに使えない id なら空）。ほかのフィールドは確かめない（足せなかった追加プラグインを、名乗った id で示すのに使う）
 func ManifestID(dir string) string {
 	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
 	if err != nil {
@@ -83,10 +84,16 @@ func ManifestID(dir string) string {
 	var m struct {
 		ID string `json:"id"`
 	}
-	if json.Unmarshal(b, &m) != nil {
+	if json.Unmarshal(b, &m) != nil || !plausibleID(m.ID) {
 		return ""
 	}
 	return m.ID
+}
+
+// plausibleID は、名乗った id を、外した物を示すのに使えるか: 空でなく、プラグインの id の長さの上限（core/names.ts の PLUGIN_ID_MAX）以下で、
+// 本当の id の区切り（:）と空白・制御文字を含まない（形の確かめは台帳アセンブルがするので、ここは示すのに困らないかだけ）
+func plausibleID(id string) bool {
+	return id != "" && len(id) <= 214 && !strings.ContainsFunc(id, func(r rune) bool { return r == ':' || unicode.IsSpace(r) || unicode.IsControl(r) })
 }
 
 // readManifest は dir の matomezu.json を読む。フィールドが足りない・知らないフィールドがある・入口がフォルダの外を指すなら error

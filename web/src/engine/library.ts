@@ -13,7 +13,7 @@ import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
 import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/unreadable"
 import { unreadableOwners } from "../core/unreadable-owners"
-import { SETTINGS_ROW_LINE, type Warning, warning, warningText } from "../core/warnings"
+import { type Warning, warning, warningText } from "../core/warnings"
 import { type Assembled, warningsOf } from "../store/plugin"
 import { KEPT, withKeptRows } from "./kept-rows"
 import { hostSource } from "./records"
@@ -165,7 +165,7 @@ function warningLineOf(written: unknown, folders: readonly unknown[]): string {
 
 // engine.ts の matomezuPluginProblems の中身: プラグインごとの問題（設定の追加プラグインの行に出す物）。
 // unreadable は、読めない物のフォルダの直下の物のうち、そのプラグインの定義のせいで読めない物の数（pages は全部がページか）。持ち主の分からない物は数えない。
-// warned は、定義の warning（台帳アセンブルが見つけた物のうち、SETTINGS_ROW_LINE が definition の番号）のあるプラグインの id
+// warned は、定義の warning（台帳アセンブルが見つけた物）のあるプラグインの id
 export function pluginProblemsOf(of: Assembled, pages: string, folders: string): string {
   const catalog = of.catalog.core
   const pageRows = JSON.parse(pages) as unknown[]
@@ -184,12 +184,6 @@ export function pluginProblemsOf(of: Assembled, pages: string, folders: string):
   }
   return JSON.stringify({
     unreadable: [...counts].map(([plugin, c]) => ({ plugin, ...c })),
-    warned: [
-      ...new Set(
-        warningsOf(of.catalog).flatMap(n =>
-          n.plugin === "" || SETTINGS_ROW_LINE[n.code] !== "definition" ? [] : [n.plugin],
-        ),
-      ),
-    ],
+    warned: [...new Set(warningsOf(of.catalog).flatMap(n => (n.plugin === "" ? [] : [n.plugin])))],
   })
 }

@@ -44,7 +44,9 @@ func (h *Hub) Warnings() []string {
 	defer h.mu.Unlock()
 	out := slices.Clone(h.engine.Warnings())
 	for _, d := range h.dropped {
-		out = append(out, d.line)
+		if d.line != "" {
+			out = append(out, d.line)
+		}
 	}
 	if h.libraryWarning != "" {
 		out = append(out, h.libraryWarning)

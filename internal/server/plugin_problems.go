@@ -7,6 +7,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 
@@ -14,7 +15,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
-// droppedPlugin は、立つときに読めずに外した追加プラグイン 1 つ: 名乗った id（matomezu.json が読めなければ空）・フォルダ・warning W035 の 1 行
+// droppedPlugin は、立つときに読めずに外した追加プラグイン 1 つ: 名乗った id（matomezu.json が読めないか、id の決まりに合わなければ空）・フォルダ・warning W035 の 1 行（エンジンが文にできなければ空）
 type droppedPlugin struct {
 	id   string
 	dir  string
@@ -30,19 +31,23 @@ func (h *Hub) NoteDropped(dir string, reason error) {
 
 // noteDropped は、外した追加プラグインを覚える（h.mu を持って呼ぶか、窓が無い立つときに呼ぶ）
 func (h *Hub) noteDropped(dir, id string, reason error) {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	line := ""
 	n, err := json.Marshal([]map[string]any{{
 		"code":   "W035",
 		"plugin": id,
 		"params": map[string]string{"dir": dir, "reason": reason.Error()},
 	}})
-	line := fmt.Sprintf("W035 %s: added plugin in %s is not added (%v)", id, dir, reason)
 	if err == nil {
-		if lines, err := h.engine.WarningLines(n); err == nil && len(lines) == 1 {
+		var lines []string
+		if lines, err = h.engine.WarningLines(n); err == nil && len(lines) == 1 {
 			line = lines[0]
 		}
 	}
-	if abs, err := filepath.Abs(dir); err == nil {
-		dir = abs
+	if line == "" {
+		fmt.Fprintln(os.Stderr, "engine: could not write the warning of a dropped plugin:", err)
 	}
 	h.dropped = append(h.dropped, droppedPlugin{id: id, dir: dir, line: line})
 }
@@ -83,8 +88,8 @@ func (h *Hub) PluginProblems() (PluginProblems, error) {
 		return PluginProblems{}, err
 	}
 	// 利用者が無効にしたプラグインは、その定義が台帳に無いので読めない物の持ち主になるが、行に問題は出さない
+	// （定義の warning は、無効のプラグインは定義を外して組むので出ない）
 	got.Unreadable = slices.DeleteFunc(got.Unreadable, func(u engine.UnreadableOwned) bool { return slices.Contains(disabled, u.Plugin) })
-	got.Warned = slices.DeleteFunc(got.Warned, func(id string) bool { return slices.Contains(disabled, id) })
 	if got.Unreadable == nil {
 		got.Unreadable = []engine.UnreadableOwned{}
 	}
