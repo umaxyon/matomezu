@@ -33,6 +33,9 @@ import {
   withMainLock,
 } from "../../scripts/merge-queue"
 
+// main を進めるロックは flock で取る。flock の無い OS（macOS）では取り込みのキューを動かさないので、ロックを使うテストは飛ばす
+const noFlock = !Bun.which("flock")
+
 const dirs: string[] = []
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
@@ -526,22 +529,25 @@ test("表のファイルを、テストが流すコードが読まない", () =>
 
 const passed: StepResult[] = [{ step: "fake", ok: true, failures: [], log: "", rerun: "none" }]
 
-test("テストのあと main がテストの結果を変えない物だけで進んでいれば、流し直さずに重ね直して入れる", async () => {
-  const r = repo()
-  r.commit("docs/concept.md", "a\n", "docs")
-  const b1 = r.branch("b1", "b1.txt", "1\n")
-  let runs = 0
-  const a = await attempt({ main: r.main, queue: r.queue, logs: tmp() }, [b1], async () => {
-    if (runs++ === 0) r.commit("docs/concept.md", "b\n", "docs moves")
-    return passed
-  })
-  expect(runs).toBe(1)
-  expect(a.kind).toBe("merged")
-  expect(readFileSync(join(r.main, "docs/concept.md"), "utf8")).toBe("b\n")
-  expect(readFileSync(join(r.main, "b1.txt"), "utf8")).toBe("1\n")
-})
+test.skipIf(noFlock)(
+  "テストのあと main がテストの結果を変えない物だけで進んでいれば、流し直さずに重ね直して入れる",
+  async () => {
+    const r = repo()
+    r.commit("docs/concept.md", "a\n", "docs")
+    const b1 = r.branch("b1", "b1.txt", "1\n")
+    let runs = 0
+    const a = await attempt({ main: r.main, queue: r.queue, logs: tmp() }, [b1], async () => {
+      if (runs++ === 0) r.commit("docs/concept.md", "b\n", "docs moves")
+      return passed
+    })
+    expect(runs).toBe(1)
+    expect(a.kind).toBe("merged")
+    expect(readFileSync(join(r.main, "docs/concept.md"), "utf8")).toBe("b\n")
+    expect(readFileSync(join(r.main, "b1.txt"), "utf8")).toBe("1\n")
+  },
+)
 
-test("テストのあと main がほかの物で進んでいれば、重ね直してテストを流し直す", async () => {
+test.skipIf(noFlock)("テストのあと main がほかの物で進んでいれば、重ね直してテストを流し直す", async () => {
   const r = repo()
   const b1 = r.branch("b1", "b1.txt", "1\n")
   let runs = 0
@@ -553,7 +559,7 @@ test("テストのあと main がほかの物で進んでいれば、重ね直�
   expect(a.kind).toBe("merged")
 })
 
-test("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
+test.skipIf(noFlock)("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
   const { main } = repo()
   const common = join(main, ".git")
   const order: string[] = []
