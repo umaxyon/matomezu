@@ -26,7 +26,7 @@ export const USER_SETTING_VIEWS = {
   [CONTEXT_SCALE.id]: { control: ContextScaleSetting },
 }
 
-export { Avatar } from "./Avatar"
+export { AvatarView } from "./AvatarView"
 export { ChoiceSetting } from "./ChoiceSetting"
 export { defineSettingsCategory, GENERAL_CATEGORY, KEYS_CATEGORY, PLUGINS_CATEGORY } from "./categories"
 export { useUserName, useUserNameGuard } from "./hooks"

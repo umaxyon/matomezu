@@ -366,7 +366,7 @@ test("matomezu/ui が出す名前", () => {
     "ActionButton",
     "AdminCrown",
     "AtCorner",
-    "Avatar",
+    "AvatarView",
     "BOOKMARKS",
     "BOOK_SCREEN",
     "BY_KEY",
