@@ -151,6 +151,6 @@ test("AI が外のページを動かした変更は、まだ見ていない書�
   here.actions.makeScreenCurrent(center)
   here.setPluginState(LIBRARY_FOLDER.id, center, HOME_ID)
   here.setPluginState(LIBRARY_UNFOLDED.id, center, [HOME_ID])
-  here.setPluginState(CONTENT_AREA, center, "library")
+  here.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:library-area")
   expect(here.state.getState().history[LIBRARY_HISTORY]?.undo).toMatchObject([{ by: "ai" }])
 })

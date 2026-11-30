@@ -32,9 +32,11 @@ export const SUBJECT_ROLE_FIELDS = {
     "userNameAtPairing",
     "addr",
     "pairedAt",
+    "lastConnectedAt",
     "requests",
     "listed",
     "rallyLimit",
+    "receiverPayloads",
   ],
   "pairing-requests": ["id", "hostId", "name", "userName", "addr", "code", "requestedAt"],
 } as const
@@ -47,12 +49,19 @@ export const PAIRED_HOST_REQUESTS = ["ask-user", "as-user"] as const
 // ペアリングしたホスト（役 paired-hosts）の listed の値: AI 用ホストリスト（引数なしの list_workrooms）にそのホストを載せる（既定）・
 // 載せない（名前で引く・そのホストを読む・送れないときの断りでは見つかる）。常駐もこの値で読む
 export const PAIRED_HOST_LISTED = ["listed", "hidden"] as const
+// ペアリングしたホスト（役 paired-hosts）の receiverPayloads の値: そのホストから届いたレシーバー宛ての 1 通（そのホストの者が送った、このホストのプラグインのレシーバーへの 1 通）を
+// 受けない（既定）・受ける。常駐もこの値で読み、受けないなら断る（not-accepted。このホストが頼んだ返事は、これによらず受ける）
+export const PAIRED_HOST_RECEIVER_PAYLOADS = ["not-accepted", "accepted"] as const
 // ペアリングしたホスト（役 paired-hosts）の rallyLimit の既定と範囲: そのホストから届く AI ラリーの上限（向きごとの数の整数）。常駐もこの値で読み、範囲の外は既定として扱う
 export const PAIRED_HOST_RALLY_LIMIT = { default: 15, min: 1, max: 50 } as const
 // 役ごとの、常駐が値で読むフィールドと、そのフィールドがちょうど受ける値（台帳アセンブルのときに確かめる）
 export const SUBJECT_ROLE_VALUES: { readonly [R in SubjectRole]?: Readonly<Record<string, readonly string[]>> } = {
   participants: { state: PARTICIPANT_STATES },
-  "paired-hosts": { requests: PAIRED_HOST_REQUESTS, listed: PAIRED_HOST_LISTED },
+  "paired-hosts": {
+    requests: PAIRED_HOST_REQUESTS,
+    listed: PAIRED_HOST_LISTED,
+    receiverPayloads: PAIRED_HOST_RECEIVER_PAYLOADS,
+  },
 }
 
 // 索引キー 1 つ: 値の型と、レコードから値を返す関数（値の無いレコードは何も返さない）。条件と並びに書けるのは、宣言した索引キーだけ（core/record-keys.ts）
@@ -98,7 +107,7 @@ export interface SubjectDef<
   // このレコードが結び付く書庫のエントリ（ページ・バインダ・ブック）の id を値に持つ索引キーの名前（keys に宣言した物。E135）。
   // そのエントリが完全に消えると、消した書き込みと同じ書き込みで core がこのレコードを消す（ゴミ箱・ほかのブック・読めない物のフォルダへ動くだけなら残る）
   boundEntry?: keyof Ks & string
-  // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない）。aiListed は目次に載せるか（無ければ載せる）
+  // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）。aiListed は目次に載せるか（無ければ載せる）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // 一覧の既定の目次に載せるか（when。そのレコードと、その指す先（refers）だけ ctx.record で読める）と、載せない物が何か（unlisted。英語。actions の対象の定義で AI に見せる）。
   // 載せない物は、read_records の unlisted で取れる。aiList（索引キーで探す一覧）とは一緒に書けない

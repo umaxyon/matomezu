@@ -1,9 +1,19 @@
 // ブックを id ごとに持つ値（書庫から組んだブック）
 
-import { findPage, foundPage } from "./book"
-import type { Library } from "./folders"
+import { findPage, foundPage, NO_PAGE } from "./book"
+import type { Library, PageMeta } from "./folders"
 import { libraryOf } from "./folders-books"
-import { inTrash, NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn, type StageEntry } from "./folders-tree"
+import {
+  inTrash,
+  NO_OUTERMOST,
+  openableBookMetaIn,
+  outermostOf,
+  outsideBinderIn,
+  outsideBinderMetaIn,
+  outsidePageIn,
+  outsidePageMetaIn,
+  type StageEntry,
+} from "./folders-tree"
 import type { ItemPage } from "./placed"
 import type { Book } from "./schema/book"
 
@@ -26,6 +36,23 @@ export function openablePage(from: LibraryAndBooks, id: string): { outermost: St
       : outermost.kind === "page"
         ? outsidePageIn(from, id)
         : outsideBinderIn(from, outermost.id)?.lineup.find(p => p.id === id)
+  return page && { outermost, page }
+}
+
+// openablePage と同じ決まりで、ページメタを引く（中身を持っていない物も。開くのは、これで足りる）
+export function openablePageMeta(from: Library, id: string): { outermost: StageEntry; page: PageMeta } | undefined {
+  const outermost = outermostOf(from, id)
+  if (outermost === NO_OUTERMOST) return undefined
+  const book = outermost.kind === "book" ? openableBookMetaIn(from, outermost.id) : undefined
+  const found = book ? findPage(book, id) : NO_PAGE
+  const page =
+    outermost.kind === "book"
+      ? found === NO_PAGE
+        ? undefined
+        : found.page
+      : outermost.kind === "page"
+        ? outsidePageMetaIn(from, id)
+        : outsideBinderMetaIn(from, outermost.id)?.lineup.find(p => p.id === id)
   return page && { outermost, page }
 }
 

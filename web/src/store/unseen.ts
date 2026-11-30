@@ -3,8 +3,8 @@
 
 import type { CoreCatalog } from "../core/core-catalog"
 import { type PluginStateRead, stateRead } from "../core/def/plugin-state"
-import { isOpenRole, type Library, type TableChanges } from "../core/folders"
-import { libraryOf } from "../core/folders-books"
+import { isHeld, isOpenRole, type Library, type TableChanges } from "../core/folders"
+import { holdsContents, libraryOf } from "../core/folders-books"
 import { rowChanges } from "../core/folders-changes"
 import { withRowsPatched } from "../core/folders-restore"
 import { NO_OUTERMOST, outermostOf } from "../core/folders-tree"
@@ -102,9 +102,26 @@ export function createUnseenChanges(deps: {
           changeSeen(u.step, page === NO_PAGE ? null : page, seenTestOf(st))
         )
       })
+  // 中身を持っていない間に AI が変えたステージエントリ（古い順。画面の履歴には入れず、開いて見えたら、常駐に見えたとだけ知らせる）。
+  // outermost は変えたステージエントリの id、places は変えたページの id
+  type UnseenUnheld = { act: string; outermost: string; places: readonly string[] }
+  let unseenUnheld: UnseenUnheld[] = []
+  // 見えているブックスクリーンのステージのどれかが outermost を開いていて、その中身を持っているか
+  const openedNow = (outermost: string) =>
+    holdsContents(getState(), outermost) &&
+    shownBookScreens(deps.catalog(), getState().window)
+      .flatMap(s => s.stages.stages)
+      .some(st => openedEntry(st.opened)?.id === outermost)
+  const checkSeenUnheld = () => {
+    if (unseenUnheld.length === 0 || options.visible?.() === false) return
+    const now = unseenUnheld.filter(u => openedNow(u.outermost))
+    unseenUnheld = unseenUnheld.filter(u => !now.includes(u))
+    for (const { act, places } of now) options.aiEditTicket?.({ act, places, outcome: "seen" })
+  }
   // まだ見ていない変更のうち、どこかのステージで見えた物を、そのステージエントリの画面の履歴に届いた順の位置で差し込む（窓が見えていない間は差し込まない）
   const checkSeen = () => {
     checkSeenInLibrary()
+    checkSeenUnheld()
     if (unseen.length === 0 || options.visible?.() === false) return
     const now = unseen.filter(seenIn)
     if (now.length === 0) return
@@ -307,10 +324,23 @@ export function createUnseenChanges(deps: {
       for (const [outermost, c] of Object.entries(changesByCause(before, tables, rowChanges(before, tables))))
         if (heldIn(before, books, outermost) && heldIn(tables, library, outermost))
           addUnseen({ by, act: change.act }, outermost, before, c.changes, c.also)
+    if (change && by === "ai" && recorded) addUnseenUnheld(change.act, change.pages ?? [], tables)
     known = library
     knownTables = tables
   }
+  // AI の変更が変えたページ pages のうち、中身を持っていないステージエントリの物を、開いて見えたら知らせる物に足す
+  const addUnseenUnheld = (act: string, pages: readonly string[], tables: Library) => {
+    const places = new Map<string, string[]>()
+    for (const id of pages) {
+      const row = tables.pages[id]
+      const outer = row && !isHeld(row) ? outermostOf(tables, id) : NO_OUTERMOST
+      if (outer === NO_OUTERMOST) continue
+      places.set(outer.id, [...(places.get(outer.id) ?? []), id])
+    }
+    for (const [outermost, ids] of places) unseenUnheld = [...unseenUnheld, { act, outermost, places: ids }]
+  }
   const reset = () => {
+    unseenUnheld = []
     unseen = []
     unseenInLibrary = []
     known = {}

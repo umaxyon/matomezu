@@ -19,7 +19,7 @@ import { tablesOf } from "../../web/src/core/folders-books"
 import { performIn } from "../../web/src/core/perform-world"
 import { warningText } from "../../web/src/core/warnings"
 import { drawingPage, FLOWCHART, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, pageOf } from "../support"
+import { CORE_CATALOG, OFF_CATALOG, pageOf } from "../support"
 
 const book = testBook("d", "D", [
   drawingPage("p", {
@@ -46,6 +46,11 @@ test("種類が機能台帳に無い物は W018、形が合わない物は W019 
     "W019 @matomezu/base: page p: annotation c2 does not fit @matomezu/base:note (kept as it is, not used)",
     "W018 @ex/notes: page p: annotation c3 is a @ex/notes:sticky, which is not in the catalog (kept as it is, not used)",
   ])
+})
+
+test("無効のプラグインの種類のアノテーションは W018 にしない。外したプラグインの種類はする", () => {
+  const off: Annotation = { id: "c4", annotation: "@ex/off:sticky", anchors: ["a"], props: {} }
+  expect(checkAnnotations(OFF_CATALOG, page, [off, GONE]).map(w => [w.code, w.params.id])).toEqual([["W018", "c3"]])
 })
 
 test("効かないアノテーションがあっても、ほかのアノテーションは変えられ、効かない物はそのまま残る", () => {

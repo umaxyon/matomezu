@@ -1,8 +1,9 @@
-// 設定カテゴリ「ネットワーク」: ホスト名とほかのホストとつなぐかの項目。つなぐが入なら、待っている所（番地ごとに［コピー］）とこのホストの鍵の印か、
+// 設定カテゴリ「ネットワーク」: ホスト名とほかのホストとつなぐかの項目。つなぐが入なら、待ち受けアドレス（番地ごとに［コピー］）とこのホストの鍵の印か、
 // 入口を開けなかった理由の 1 行（覚えたポートが使われていれば［別のポートにする］。確かめのダイアログを開く）。その下に、AI 用ホストリストに載せるこのホストのワークルーム
 // （全部か 5 件。つなぐが切でも出す）。そのうえ NAT の WSL では WSLプロキシの稼働中・非稼働の札（「？」に訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］）。
-// 稼働中は、待っている所に WSLプロキシの番地（Windows の LAN の番地）を出す。WSL で WSLプロキシが稼働していないときは、
-// このホストから相手の待っている所を入れてつなぐ案内と、開くと出る、相手からも見つけられるようにする手引き
+// 稼働中は、待ち受けアドレスに WSLプロキシの番地（Windows の LAN の番地）を出す。WSL で WSLプロキシが稼働していないときは、
+// このホストから相手の待ち受けアドレスを入れてつなぐ案内と、開くと出る、相手からも見つけられるようにする手引き。
+// Windows で直に動くときは、つなぐの下にファイアウォールの［許可する｜許可しない］（許可している間だけ入口を開き、待ち受けアドレスを出す）
 import { useEffect, useState } from "react"
 import { type LISTED_WORKROOMS, NOT_SET } from "../../plugin-api"
 import { type UserSettingControlProps, useActions, useMessages, useSettings } from "../../plugin-api/ui"
@@ -12,15 +13,19 @@ import {
   ChoiceText,
   HelpButton,
   type HostEntrance,
+  NO_FIREWALL,
   NO_HOST_STATUS,
   NO_PORT,
   NO_WSL_PROXY,
   SettingRow,
+  Switch,
+  TextAround,
   TextSettingControl,
   UserSettings,
   useAskHosts,
   useCopyText,
   useHostStatus,
+  useUserNameGuard,
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
@@ -46,6 +51,7 @@ export function NetworkCategory() {
   const { values } = useSettings()
   const on = values[CONNECT_HOSTS.id] === true
   const { openDialog } = useActions()
+  const [firewallAsking, setFirewallAsking] = useState<FirewallAsking>("none")
   if (!on || got === NO_HOST_STATUS)
     return <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id, LISTED_WORKROOMS_SETTING.id]} />
   const status = got
@@ -54,7 +60,9 @@ export function NetworkCategory() {
   return (
     <>
       <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id]} />
-      {status.open && (
+      <WslProxyNote status={status} />
+      <FirewallSetting status={status} asking={firewallAsking} setAsking={setFirewallAsking} />
+      {status.open && firewallAsking !== "deny" && (
         <div className={styles.rows}>
           <SettingRow label={t("Listening at")}>
             <span className={styles.addrs}>
@@ -76,9 +84,76 @@ export function NetworkCategory() {
         </p>
       )}
       {status.failed === "listen" && <p className={styles.note}>{t("Could not open the entrance for other hosts")}</p>}
-      <WslProxyNote status={status} />
-      {status.wsl && status.port !== NO_PORT && status.wslProxy !== "running" && <WslGuide port={status.port} />}
+      {status.wsl &&
+        status.port !== NO_PORT &&
+        status.wslProxy !== "running" &&
+        status.wslProxy !== "not-listening" && <WslGuide port={status.port} />}
     </>
+  )
+}
+
+// ファイアウォールの行: ［許可する｜許可しない］と、公衆 LAN での許可を勧めない注意の行。許可しようとしてつなげなければ、理由を分けずに赤い 1 行を
+// 切り替えのすぐ下（注意の行の上）に出す。
+// 押すと UAC が出て、答えるまで切り替えを押せない（押した側を見せておく）。効かない様子は「許可しない」の側に置き、押せば試し直す
+// 取り消しを頼んでいる間は、待ち受けアドレスを出さない（もう受けないので、コピーさせない）
+type FirewallAsking = "allow" | "deny" | "none"
+
+function FirewallSetting({
+  status,
+  asking,
+  setAsking,
+}: {
+  status: HostEntrance
+  asking: FirewallAsking
+  setAsking: (a: FirewallAsking) => void
+}) {
+  const t = useMessages(kit)
+  const ask = useAskHosts()
+  const [failed, setFailed] = useState(false)
+  if (status.firewall === NO_FIREWALL) return null
+  const value = asking !== "none" ? asking : status.firewall === "allowed" ? "allow" : "deny"
+  const set = (v: "allow" | "deny") => {
+    setAsking(v)
+    setFailed(false)
+    void ask({ kind: "firewall", allow: v === "allow" })
+      .catch(() => setFailed(true))
+      .finally(() => setAsking("none"))
+  }
+  const busy = asking !== "none"
+  return (
+    <div className={styles.rows}>
+      <SettingRow label={t("Firewall setting")} help={t("To talk with matomezu in the LAN, allow it")}>
+        <span className={styles.firewall}>
+          <TextAround text={t("{choice} matomezu")} part="choice">
+            <Choices
+              label={t("Firewall setting")}
+              value={value}
+              options={[
+                {
+                  value: "allow" as const,
+                  label: t("Allow matomezu"),
+                  icon: <ChoiceText>{t("Allow")}</ChoiceText>,
+                  disabled: busy,
+                },
+                {
+                  value: "deny" as const,
+                  label: t("Do not allow matomezu"),
+                  icon: <ChoiceText>{t("Do not allow")}</ChoiceText>,
+                  disabled: busy,
+                },
+              ]}
+              onChange={set}
+            />
+          </TextAround>
+          {busy ? <Waiting label={t("Waiting for Windows")} /> : null}
+        </span>
+      </SettingRow>
+      {status.firewall === "ineffective" && !busy && (
+        <p className={styles.danger}>{t("The allowance cannot take effect. Ask the person in charge")}</p>
+      )}
+      <p className={styles.warn}>{t("Allowing on a public LAN is not recommended")}</p>
+      {failed && <p className={styles.danger}>{t("Could not ask the server")}</p>}
+    </div>
   )
 }
 
@@ -113,18 +188,19 @@ const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } a
 // ［立て直す］を出す WSLプロキシの様子（立たなかった・止まった。Windows の側を直したあとで試せるように）
 const RESTARTABLE: ReadonlySet<string> = new Set(["stopped", "unavailable", "update-windows", "update-this", "listen"])
 
-// WSLプロキシの札: 稼働中か非稼働かと、「？」に今の様子の訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］
+// WSLプロキシの札: 稼働中か非稼働かと、「？」に今の様子の訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］。
+// 立てている間（待つことは「ホストとつなぐ」の回る印が伝える）と、許可する前（利用者が決めるのは許可するかだけ）は出さない。ファイアウォールの行はこの札の下
 function WslProxyNote({ status }: { status: HostEntrance }) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
   const [failed, setFailed] = useState(false)
-  if (status.wslProxy === NO_WSL_PROXY) return null
+  if (status.wslProxy === NO_WSL_PROXY || status.wslProxy === "starting" || status.wslProxy === "not-listening")
+    return null
   const label = t(status.wslProxy === "running" ? "WSL proxy running" : "WSL proxy not running")
   const port = status.port === NO_PORT ? "" : status.port
   const why = {
     running: t("Windows forwards the access to WSL"),
-    starting: t("Starting the WSL proxy on Windows"),
     unavailable: t("Install matomezu on Windows for the WSL proxy"),
     "update-windows": t("Match the versions of matomezu for the WSL proxy"),
     "update-this": t("Match the versions of matomezu for the WSL proxy"),
@@ -199,6 +275,30 @@ export function ListedWorkroomsSetting({
         ]}
         onChange={v => (v === "all" ? onReset() : onChange(v))}
       />
+    </SettingRow>
+  )
+}
+
+// 常駐の応えを待つ間に回る印
+function Waiting({ label }: { label: string }) {
+  return <span className={styles.spinner} role="status" aria-label={label} />
+}
+
+// 「ほかのホストとつなぐ」の項目のビュー: 入口が設定に合わせ終えるまで（Windows では規則を読み終えるまで）、切り替えの横に回る印を出す
+export function ConnectHostsSetting({ label, value, onChange }: UserSettingControlProps<boolean>) {
+  const t = useMessages(kit)
+  const status = useHostStatus()
+  const { guard, notice } = useUserNameGuard()
+  const on = value === true
+  const waiting = status !== NO_HOST_STATUS && status.connect !== on
+  const change = (next: boolean) => guard({ [CONNECT_HOSTS.id]: next }, () => onChange(next))
+  return (
+    <SettingRow label={label}>
+      <span className={styles.firewall}>
+        <Switch label={label} checked={on} onChange={change} />
+        {waiting ? <Waiting label={t("Waiting for the server")} /> : null}
+      </span>
+      {notice}
     </SettingRow>
   )
 }

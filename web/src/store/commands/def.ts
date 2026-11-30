@@ -9,7 +9,7 @@ import { ANY_PAGE_TYPE, type ArgsOfType, type NO_CONTROL_CENTER, type Where } fr
 import type { NO_STATE, PluginStateDef, PluginStateRead, StateRead } from "../../core/def/plugin-state"
 import type { NO_NAME } from "../../core/entries"
 import { fail } from "../../core/errors"
-import type { Folders } from "../../core/folders"
+import type { Folders, PageMeta } from "../../core/folders"
 import { outsideAsked } from "../../core/folders-tree"
 import type { UnreadableItem } from "../../core/folders-unreadable"
 import type { Point } from "../../core/geom"
@@ -96,7 +96,8 @@ export interface ScreenCommandContext {
   libraryHistory: History // 書庫の履歴
   folders: Folders // 書庫のフォルダの表（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダの行と並び。読むだけ。ページの中身は pageOf で読む）
   pageTitle(page: string): string | typeof NO_NAME // ページ page の名前（名前の無いページ・表に無い物は NO_NAME）
-  pageOf(page: string): ItemPage | typeof NO_PAGE // 開けるページ page の中身（読むだけ。ゴミ箱の中・表に無いページは NO_PAGE）
+  pageOf(page: string): ItemPage | typeof NO_PAGE // 開けるページ page の中身（読むだけ。ゴミ箱の中・表に無いページと、窓が中身を持たないページは NO_PAGE）
+  pageMeta(page: string): PageMeta | typeof NO_PAGE // 開けるページ page のページメタ（窓が中身を持たないページも。ゴミ箱の中・表に無いページは NO_PAGE）
   // コマンドを持つプラグインが宣言したプラグイン状態 def の今の値（スクリーンごとの宣言は呼ばれた場所のスクリーンの値、ステージごとの宣言は呼ばれた場所のステージの値。
   // 無ければ、既定を持つ宣言は既定、持たない宣言は NO_STATE。ほかのプラグインの宣言は E125。変えるのは run が受け取る updatePluginState と resetPluginState）
   pluginState: PluginStateRead

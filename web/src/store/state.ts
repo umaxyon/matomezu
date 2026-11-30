@@ -60,6 +60,8 @@ export interface MatomezuState {
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
+  // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf・holdContents。頼んだ数だけ並ぶ。heldEntries に入り、済んだら・手放したら外す）
+  askedContents: readonly string[]
   lastWindow: boolean // この窓が、最後にフォーカスされた窓か（ホストクライアントが、常駐のレコードの知らせに添えられた値で入れる）
   // ステージエントリの id → 画面の履歴（この画面で利用者が行ったアクションだけ。読み直すと消える）。画面の履歴の段がいくつかのステージエントリを変えたら、その全部に同じ画面の履歴の段が入る
   history: Readonly<Record<string, History>>
@@ -88,8 +90,10 @@ export interface UpdateStatus {
 }
 
 // ホストどうしの入口の様子: hostId はこのホストの id（鍵の指紋）、name はホスト名（設定か、無ければ OS のホスト名 osHostName）、
-// open は入口が開いているか（port と、待っている所の番地 addrs）、wsl は WSL で動いているか、failed は開こうとして開けなかったときの理由、
-// wslProxy は WSLプロキシの様子と wslProxyAddrs はその待っている所の番地（NAT の WSL で入口が開いているときだけ）
+// open は入口が開いているか（port と、待ち受けアドレスの番地 addrs）、wsl は WSL で動いているか、failed は開こうとして開けなかったときの理由、
+// wslProxy は WSLプロキシの様子と wslProxyAddrs はその待ち受けアドレスの番地（NAT の WSL で入口が開いているときだけ）、
+// firewall は Windows のファイアウォールの規則の様子（Windows で直に動き、つなぐが入のときだけ。許可している間だけ入口を開く）、
+// connect は入口がどちらの「ほかのホストとつなぐ」に合わせ終えたか（無ければ切）
 // （port-in-use は覚えたポート port がほかに使われていた、listen はそのほか。覚えたポートは取り直さない。足してもらったファイアウォールの規則や相手が覚えた番号を壊さないため）
 export interface HostStatus {
   hostId: string
@@ -102,13 +106,21 @@ export interface HostStatus {
   failed?: "port-in-use" | "listen"
   wslProxy?: WslProxyState
   wslProxyAddrs?: readonly string[]
+  firewall?: FirewallState
+  connect?: boolean
 }
 
-// WSLプロキシ（NAT の WSL の常駐が Windows で立てる matomezu）の様子: starting は立てている（終わって立て直しを待つ間も）、running は Windows の LAN で待っている、
+// Windows のファイアウォールの規則の様子: allowed は規則がそろって効いている、absent は matomezu の規則が無い（許可していない）、
+// ineffective は許可しようとしたがつなげない（UAC が通らない・PC の設定で効かない など。理由は分けない）
+export type FirewallState = "allowed" | "absent" | "ineffective"
+
+// WSLプロキシ（NAT の WSL の常駐が Windows で立てる matomezu）の様子: starting は立てている（終わって立て直しを待つ間も）、
+// not-listening は版を確かめ合ったが Windows の LAN で待っていない（許可する前。規則は読み書きできる）、running は Windows の LAN で待っている、
 // unavailable は立たない（Windows に matomezu が無い・古い）、update-windows・update-this はやり取りの版が合わない（古い方を更新する）、
-// port-in-use は Windows でそのポートがほかに使われている、listen は Windows で待てない（そのほか）、stopped は待ち始めたあとで終わり、立て直しも使い切った
+// port-in-use は Windows でそのポートがほかに使われている、listen は Windows で待てない（そのほか）、stopped は版を確かめ合ったあとで終わり、立て直しも使い切った
 export type WslProxyState =
   | "starting"
+  | "not-listening"
   | "running"
   | "unavailable"
   | "update-windows"
@@ -117,32 +129,42 @@ export type WslProxyState =
   | "listen"
   | "stopped"
 
-// ペアリングしたホストの、常駐だけが持つ様子: state はつながりの様子（確かめた時点で）、lastSeen は最後につながった時刻、addr は待っている所（番地:ポート）、
-// reverseOnly は相手が張ったリバース接続でだけつながっている（相手の待っている所へは届かない）、
+// ペアリングしたホストの、常駐だけが持つ様子: state はつながりの様子（確かめた時点で）、addr は待ち受けアドレス（番地:ポート）、
+// reverseOnly は相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）、
 // name と userName は相手の今のホスト名と利用者名（つながったときに聞いた物）、
-// label はホストエイリアス（常駐が決める。同じ名前のホストがあれば鍵の印の頭（違うまで伸ばす）を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）
+// label はホストエイリアス（常駐が組む。利用者名@ホスト名とホスト id の頭）、userLabel は参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）、
+// acceptsPluginMessages は相手がこのホストからのプラグインメッセージを許可しているか、enabledPlugins は相手の有効のプラグインの id（どちらも、つながっていて写しのあるときだけ）
 export interface PeerLive {
   hostId: string
   label: string
+  userLabel: string
   state: "connected" | "unreachable" | "key-mismatch" | "update-this" | "update-that"
   workrooms?: readonly {
     name: string
     activity: "working" | "idle" | "unknown"
     alive: "alive" | "lapsed" | "unknown" // そこにいる AI が生きているか（分からなければ unknown）
   }[]
-  lastSeen?: string
   addr?: string
   reverseOnly?: boolean
   name?: string
   userName?: string
+  acceptsPluginMessages?: boolean
+  enabledPlugins?: readonly string[]
 }
 
-// mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。addr は待っている所（番地:ポート）
+// mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）
 export interface FoundHost {
   hostId: string
   name: string
   userName: string
+  label: string
   addr: string
+}
+
+// 受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
+export interface PairingRequestLabel {
+  request: string
+  label: string
 }
 
 // このホストが頼んでいるペアリングの様子: asking は相手に届けている所、waiting は相手の利用者の答えを待っている所（code は接続確認コード）、
@@ -153,14 +175,16 @@ export interface HostPairing {
   hostId?: string
   name?: string
   userName?: string
+  label?: string // 出す名前（常駐が組む。相手が名乗ってから）
   code?: string
   reason?: string
 }
 
-// ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・頼んでいるペアリング
+// ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・受け付け中のペアリングの頼みに出す名前・頼んでいるペアリング
 export interface HostPeers {
   paired: readonly PeerLive[]
   found: readonly FoundHost[]
+  requests: readonly PairingRequestLabel[]
   pairing?: HostPairing
 }
 
@@ -186,6 +210,7 @@ export type HostRequest =
   | { kind: "discover" }
   | { kind: "repick-port" }
   | { kind: "restart-wsl-proxy" }
+  | { kind: "firewall"; allow: boolean }
 
 // 常駐の版とデータの形の番号（移し替えの数）と、配る画面の印（index.html から求めた物。無い常駐もある）
 export interface Build {
@@ -202,13 +227,15 @@ export interface StaleBuild {
 
 // 参加者 1 人の様子: AI のフックが知らせたモデルと、MCP が添えた git のブランチと、起こす知らせを渡せる matomezu watch がつながっているか（reaches。
 // つながっていなければ持たない）と、AI のフックが知らせた会話の今のコンテキストの量（知らされていない物は持たない）と、
-// 結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ持たない）
+// 結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ持たない）と、
+// 結んだ会話が起動し直さないと AI ごとの部品（プラグイン）の更新が入らないか（restart。入っているか、自分で読み直せるなら持たない）
 export interface ParticipantLive {
   readonly model?: string
   readonly branch?: string
   readonly wake?: "reaches"
   readonly contextUse?: ContextUse
   readonly refreshable?: true
+  readonly pendingUpdate?: "restart"
 }
 
 // 会話の今のコンテキストの量（used）と、AI の側の物差し（aiScale。自動で縮める所、無ければモデルの上限）。どちらもトークン
@@ -242,6 +269,7 @@ export interface ForeignChange {
   act: string
   actions: readonly string[]
   library?: ForeignLibraryRows
+  pages?: readonly string[] // 知らせが変えた・消したページの id（中身を持たないページは、行の前と後で変わりが見えないので、これで知る）
 }
 // ページ・フォルダ 1 つの、前と後（常駐が知らせた値。無い側は none）
 export type RowSides = { before?: unknown; after?: unknown }
@@ -312,6 +340,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   ): void
   // まだ見ていない画面の履歴の段が見えたかを確かめ直す（窓が見えるようになったとき。ホストクライアントだけが使う。プラグインに渡す actions には入れない）
   checkSeen(): void
+  // 窓が中身を持つステージエントリの id（core/held.ts の heldEntriesIn。ホストクライアントが常駐に名乗る。プラグインに渡す actions には入れない）
+  heldEntries(): readonly string[]
   // ブラウザのクリップボードのイベント（use。copy と cut はどちらも書く）が来たら呼ぶ: 待たせているコマンドがあれば、運ぶ物 transfer を常駐 host（窓の源）のクリップボードとして渡して行い、
   // 行ったか返す（ホストクライアントだけが使う。プラグインに渡す actions には入れない）
   clipboardEvent(use: ClipboardUse, transfer: ClipTransfer, host: string): boolean
@@ -325,6 +355,9 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（ホストが無ければ NO_ASSET_URL）。base のフック useAssetUrl を通して使う
   assetUrl(id: string): string
+  // アセット asset を指すページの id（ホストが在れば、書庫の全部からホストに引いてもらう。ホストが無いか答えなければ、窓の表の中身を持つページから）。
+  // 落としたファイルと同じ物を探すのに使う（プラグインに渡す actions には入れない。中身は withContentsOf で取る）
+  assetPages(asset: string): Promise<readonly string[]>
   // 利用者が端末で打つ matomezu の名前（Windows で npm の .cmd なら matomezu.cmd）。base のフック useMatomezuCommand を通して使う（プラグインに渡す actions には入れない）
   readonly command: string
   // 読めない物のフォルダの直下の物 id を完全に消すのをホストに頼む（アクションでなく、画面の履歴に入らない。変わった行はホストの知らせで入る）。
@@ -457,6 +490,7 @@ export function initialState(
     hostStatus: null,
     hostPeers: null,
     pendingMessages: [],
+    askedContents: [],
     lastWindow: false,
     history: {},
     pluginValues: NO_PLUGIN_STATES,
@@ -518,7 +552,12 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   // キーで待たせたクリップボードを使うコマンドが、ブラウザのクリップボードのイベントを待つ長さ（ミリ秒）。無ければ次のタイマーまで
   clipboardEventWaitMs?: number
   // アセット（画像のバイト列）をホストに置く口と、中身を読む URL。無ければ、置くと投げ（E416）、URL は NO_ASSET_URL
-  assetsHost?: { put(bytes: Blob): Promise<AssetPut>; url(id: string): string }
+  // pages は、アセットを指すページの id を書庫の全部からホストに引いてもらう口（窓の表は変えない。無ければ、窓の表の中身を持つページから探す）
+  assetsHost?: {
+    put(bytes: Blob): Promise<AssetPut>
+    url(id: string): string
+    pages?(asset: string): Promise<readonly string[]>
+  }
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・ワークルームの AI に更新を頼むのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; ask(workroom: string): Promise<boolean> }

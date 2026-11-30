@@ -7,20 +7,27 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { namingOf } from "../core/entries"
 import { BROKEN, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
 import { rowsHoldTree } from "../core/folders-tree"
+import { rawBooksOf } from "../core/folders-unreadable"
 import { translate } from "../core/i18n/i18n"
 import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
 import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/unreadable"
 import { type Warning, warning, warningText } from "../core/warnings"
 import type { Assembled } from "../store/plugin"
+import { KEPT, withKeptRows } from "./kept-rows"
 import { hostSource } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
 declare const crypto: { randomUUID(): string }
 
-// engine.ts の matomezuCheckBooks の中身
-export function checkBookLines(of: Assembled, books: string): string {
-  const read = checkBooks(of.catalog.core, JSON.parse(books) as unknown[])
+// engine.ts の matomezuCheckBooks の中身。rows は置き場所から読んだままのページとフォルダの行と、同じ順の行の鍵（アクションを行うときと同じ覚えで使い回す）
+export function checkBookLines(of: Assembled, rows: string): string {
+  const given = JSON.parse(rows) as { pages: unknown[]; folders: unknown[]; pageKeys?: string[]; folderKeys?: string[] }
+  const books = rawBooksOf(
+    withKeptRows(KEPT.pages, given.pages, given.pageKeys),
+    withKeptRows(KEPT.folders, given.folders, given.folderKeys),
+  )
+  const read = checkBooks(of.catalog.core, books)
   const line = (n: Warning, unreadable: boolean) => ({
     book: n.params.book ?? "",
     code: n.code,

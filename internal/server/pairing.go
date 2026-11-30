@@ -7,7 +7,7 @@ package server
 // そのホスト id のペアリングしたホストが在るかで決める（在れば受け入れ、無ければ断り）。受け入れの答えを A に書けなければ、載せたペアリングしたホストをすぐ消す。
 // 頼む側（A）: 窓の頼みで 1 つだけ頼み、その様子（接続確認コード・答え）を窓に知らせる。受け入れの答えが届いたら、ペアリングしたホストを載せる役のアクションを行う。
 // ペアリングしたホスト: 利用者がペアリングを解いたら（常駐が消したのでなく）、相手の Pinned の口に知らせる。相手が「ペアリングしていない」と答えたら、自分の側も消す。
-// つながっているか・最後につながった時刻・待っている所・相手の今の名前は、常駐だけが持つ（mDNS で見えたときと、窓が確かめを頼んだときに、相手の口で確かめる）
+// つながっているか・最後につながった時刻・待ち受けアドレス・相手の今の名前は、常駐だけが持つ（mDNS で見えたときと、窓が確かめを頼んだときに、相手の口で確かめる）
 
 import (
 	"bytes"
@@ -42,10 +42,16 @@ type pairedHostRecord struct {
 	NameAtPairing     string `json:"nameAtPairing"`
 	UserNameAtPairing string `json:"userNameAtPairing"`
 	Addr              string `json:"addr"`
-	Requests          string `json:"requests"`   // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
-	Listed            string `json:"listed"`     // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
-	RallyLimit        int    `json:"rallyLimit"` // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
+	LastConnectedAt   string `json:"lastConnectedAt"` // 最後に確かめてつながっていた時刻（noteConnected が書き直す）
+	Requests          string `json:"requests"`        // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
+	Listed            string `json:"listed"`          // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
+	RallyLimit        int    `json:"rallyLimit"`      // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
+	// ReceiverPayloads は、そのホストから届いたレシーバー宛ての 1 通を受けるか（receiverPayloadsAccepted なら受ける。ほかは受けない）
+	ReceiverPayloads string `json:"receiverPayloads"`
 }
+
+// ペアリングしたホストの receiverPayloads の、受ける値（core/def/subject.ts の PAIRED_HOST_RECEIVER_PAYLOADS）
+const receiverPayloadsAccepted = "accepted"
 
 // ペアリングしたホストの requests の値（core/def/subject.ts の PAIRED_HOST_REQUESTS）
 const (
@@ -84,6 +90,7 @@ type HostPairing struct {
 	HostID   string `json:"hostId,omitempty"`
 	Name     string `json:"name,omitempty"`
 	UserName string `json:"userName,omitempty"`
+	Label    string `json:"label,omitempty"` // 出す名前（hostLabel。相手が名乗ってから）
 	Code     string `json:"code,omitempty"`
 	Reason   string `json:"reason,omitempty"` // refused の理由（peer.PairingRefusal）
 }
@@ -91,14 +98,17 @@ type HostPairing struct {
 // PeerLive は、ペアリングしたホストの、常駐だけが持つ様子
 type PeerLive struct {
 	HostID      string    `json:"hostId"`
-	Label       string    `json:"label"` // ホストエイリアス（labelsLocked。届く行・send_message の host・画面に同じ物を使う）
+	Label       string    `json:"label"`     // ホストエイリアス（labelsLocked。届く行・send_message の host・画面の詳しい所に同じ物を使う）
+	UserLabel   string    `json:"userLabel"` // 参加者リストの行に出す名前（userLabelsLocked。画面だけ）
 	State       PeerState `json:"state"`
-	LastSeen    string    `json:"lastSeen,omitempty"`    // 最後につながった時刻
-	Addr        string    `json:"addr,omitempty"`        // 待っている所（番地:ポート）
-	ReverseOnly bool      `json:"reverseOnly,omitempty"` // 相手が張ったリバース接続でだけつながっている（相手の待っている所へは届かない）
+	Addr        string    `json:"addr,omitempty"`        // 待ち受けアドレス（番地:ポート）
+	ReverseOnly bool      `json:"reverseOnly,omitempty"` // 相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）
 	Name        string    `json:"name,omitempty"`        // 相手の今のホスト名
 	UserName    string    `json:"userName,omitempty"`
 	Workrooms   []RoomRow `json:"workrooms,omitempty"` // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
+	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id（つながっていて、写しのあるときだけ。無ければ分からない）
+	AcceptsPluginMessages *bool     `json:"acceptsPluginMessages,omitempty"`
+	EnabledPlugins        *[]string `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか
 }
 
 // newPeerLive は、まだつながっていない、ペアリングしたホスト id の様子
@@ -128,20 +138,29 @@ type FoundHost struct {
 	HostID   string `json:"hostId"`
 	Name     string `json:"name"`
 	UserName string `json:"userName"`
-	Addr     string `json:"addr"` // 番地:ポート
+	Label    string `json:"label"` // 出す名前（hostLabel。ホスト名を名乗っていなければ空）
+	Addr     string `json:"addr"`  // 番地:ポート
+}
+
+// PairingRequestLabel は、受け付け中のペアリングの頼み 1 つに出す名前（頼みのレコードには組んだ名前を書かない）
+type PairingRequestLabel struct {
+	Request string `json:"request"` // ペアリングの頼みのレコードの id
+	Label   string `json:"label"`   // hostLabel
 }
 
 // HostPeers は、ほかのホストの様子（窓に host-peers で知らせる）
 type HostPeers struct {
-	Paired  []PeerLive   `json:"paired"`
-	Found   []FoundHost  `json:"found"`
-	Pairing *HostPairing `json:"pairing,omitempty"`
+	Paired   []PeerLive            `json:"paired"`
+	Found    []FoundHost           `json:"found"`
+	Requests []PairingRequestLabel `json:"requests"`
+	Pairing  *HostPairing          `json:"pairing,omitempty"`
 }
 
 type peerState struct {
 	mu       sync.Mutex // h.mu を持ったまま取らない（常駐の鍵を放してから写しを読む）
 	incoming map[string]*incomingPairing
 	outgoing *HostPairing
+	moved    chan struct{} // outgoing を替えるか変えるたびに閉じて作り直す（pairedHostOrWait が待つ）
 	cancel   context.CancelFunc
 	live     map[string]*PeerLive
 	known    map[string]pairedHostRecord // ペアリングしたホスト（ホスト id ごと。kickPeers が引き直す）
@@ -154,8 +173,8 @@ type peerState struct {
 	reverseGen int                     // 入口を閉じるたびに 1 つ進める（閉じる前に受け始めたリバース接続を、閉じたあとで預からない）
 	// ワークルームの一覧（peer_rooms.go）
 	rooms      localRooms           // 自分の一覧
-	copies     map[string]*roomCopy // ペアリングしたホスト id → 相手の一覧の写し
-	fetching   map[string]int       // ペアリングしたホスト id → 取り直しの様子
+	copies     map[string]*peerCopy // ペアリングしたホスト id → 相手の写し（つながりが切れたら捨てる）
+	fetching   map[string]int       // 取り直しの鍵（fetchOnce）→ 取り直しの様子
 	roomsKick  chan struct{}
 	lapseTimer *time.Timer // 自分の一覧の作り直しの予約（参加の有効時間が過ぎる時点。peer_rooms.go の scheduleLapseLocked）
 	roomSeq    uint64      // 一覧の行の様子が変わった順の通し番号（自分の一覧と写しで共に使う。このホストの中だけの物）
@@ -163,10 +182,10 @@ type peerState struct {
 
 func newPeerState() *peerState {
 	return &peerState{
-		incoming: map[string]*incomingPairing{}, live: map[string]*PeerLive{}, known: map[string]pairedHostRecord{}, dropping: map[string]bool{}, kick: make(chan struct{}, 1),
+		incoming: map[string]*incomingPairing{}, live: map[string]*PeerLive{}, known: map[string]pairedHostRecord{}, dropping: map[string]bool{}, kick: make(chan struct{}, 1), moved: make(chan struct{}),
 		reverseIn: map[string]*http.Client{}, reverseOut: map[string]*reverseDial{},
 		rooms:  localRooms{epoch: newEnvelopeID(), rows: map[string]roomEntry{}},
-		copies: map[string]*roomCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
+		copies: map[string]*peerCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
 	}
 }
 
@@ -198,7 +217,7 @@ func (h *Hub) pairingRequestRecords() []pairingRequestRecord {
 	return out
 }
 
-// isPairedHost は、hostID がペアリングしたホストか（Pinned の包みが使う）
+// isPairedHost は、hostID がペアリングしたホストか
 func (h *Hub) isPairedHost(hostID string) bool {
 	for _, r := range h.pairedHostRecords() {
 		if r.HostID == hostID {
@@ -206,6 +225,44 @@ func (h *Hub) isPairedHost(hostID string) bool {
 		}
 	}
 	return false
+}
+
+// pairedHostOrWait は、hostID がペアリングしたホストか（Pinned の包みが使う）。こちらが hostID に頼んだペアリングの答えを待っている間は、
+// 答えを決めずに、その頼みが終わるか ctx が切れるまで待つ。相手は受け入れたときに先に記録を書いて答えるので、こちらが記録を書くまでに
+// 相手から届いた頼みに「ペアリングしていない」と答えると、相手は記録を消してしまうため。
+// askPairing は記録を書いてから様子を変えるので、様子を見てから記録を見る（様子が待っていなければ、書いた記録はもう見える）
+func (h *Hub) pairedHostOrWait(ctx context.Context, hostID string) bool {
+	if h.isPairedHost(hostID) {
+		return true
+	}
+	for {
+		e := h.entrance.Load()
+		if e == nil {
+			return false
+		}
+		ps := e.peers
+		ps.mu.Lock()
+		p, moved := ps.outgoing, ps.moved
+		waiting := p != nil && p.Phase == "waiting" && p.HostID == hostID
+		ps.mu.Unlock()
+		if h.isPairedHost(hostID) {
+			return true
+		}
+		if !waiting {
+			return false
+		}
+		select {
+		case <-moved:
+		case <-ctx.Done():
+			return false
+		}
+	}
+}
+
+// movedLocked は、outgoing を替えたか変えたことを、待っている pairedHostOrWait に知らせる（ps.mu を持って呼ぶ）
+func (ps *peerState) movedLocked() {
+	close(ps.moved)
+	ps.moved = make(chan struct{})
 }
 
 // performHostRole は、役 pick のアクションを利用者として行う（名乗るアクションが無ければ断り）
@@ -229,10 +286,11 @@ func (h *Hub) performHostRole(pick func(engine.HostActions) string, args any, on
 	return h.Perform(performOne(action, b, target))
 }
 
-func addPairingRequest(a engine.HostActions) string    { return a.AddPairingRequest }
-func removePairingRequest(a engine.HostActions) string { return a.RemovePairingRequest }
-func addPairedHost(a engine.HostActions) string        { return a.AddPairedHost }
-func removePairedHost(a engine.HostActions) string     { return a.RemovePairedHost }
+func addPairingRequest(a engine.HostActions) string       { return a.AddPairingRequest }
+func removePairingRequest(a engine.HostActions) string    { return a.RemovePairingRequest }
+func addPairedHost(a engine.HostActions) string           { return a.AddPairedHost }
+func removePairedHost(a engine.HostActions) string        { return a.RemovePairedHost }
+func markPairedHostConnected(a engine.HostActions) string { return a.MarkPairedHostConnected }
 
 // dropPairedHost は、ホスト hostID のペアリングしたホストを、常駐として消す（相手には知らせない）
 func (h *Hub) dropPairedHost(ps *peerState, hostID, why string) {
@@ -308,7 +366,7 @@ func (h *Hub) followPeers(e *hostEntrance) {
 		default:
 		}
 	}
-	// 知らせる先は、様子を忘れる前に決める（レコードに待っている所が無ければ、つながったときに知った所しか無い）
+	// 知らせる先は、様子を忘れる前に決める（レコードに待ち受けアドレスが無ければ、つながったときに知った所しか無い）
 	type tell struct {
 		r    pairedHostRecord
 		addr string
@@ -336,8 +394,17 @@ func (h *Hub) followPeers(e *hostEntrance) {
 		delete(ps.live, id)
 		delete(ps.copies, id)
 	}
+	var accepting []string // プラグインメッセージの許可が変わったホスト（知らせるのは、新しい known を入れてから。相手が取り直して古い値を読まない）
+	for id, r := range now {
+		if was, ok := ps.known[id]; ok && was.ReceiverPayloads != r.ReceiverPayloads {
+			accepting = append(accepting, id)
+		}
+	}
 	ps.known = now
 	ps.mu.Unlock()
+	if len(accepting) > 0 {
+		h.tellPluginsChanged(accepting)
+	}
 	known, asUser := ps.pairedAndAsUser()
 	h.mu.Lock()
 	h.followPeerLines(known, asUser)
@@ -352,7 +419,7 @@ func (h *Hub) followPeers(e *hostEntrance) {
 	h.tellPeers()
 }
 
-// tellUnpaired は、利用者が解いたペアリングを相手に知らせる: 相手が張ったリバース接続 in があればその上で（知らせてから閉じる）、無ければ相手の待っている所 addr へ
+// tellUnpaired は、利用者が解いたペアリングを相手に知らせる: 相手が張ったリバース接続 in があればその上で（知らせてから閉じる）、無ければ相手の待ち受けアドレス addr へ
 // （届かなくても、こちらは消したまま。相手は次につないできたときに not-paired で知る）
 func (h *Hub) tellUnpaired(e *hostEntrance, r pairedHostRecord, addr string, in *http.Client) {
 	c, base := peerClient(e, r.HostID), "https://"+addr
@@ -366,6 +433,10 @@ func (h *Hub) tellUnpaired(e *hostEntrance, r pairedHostRecord, addr string, in 
 		fmt.Fprintln(os.Stderr, "hosts: could not tell", r.HostID[:16], "it was unpaired: where it listens is not known")
 		return
 	}
+	if !e.lan.Load() {
+		fmt.Fprintln(os.Stderr, "hosts: did not tell", r.HostID[:16], "it was unpaired: not connecting to other hosts")
+		return
+	}
 	resp, err := c.Post(base+"/peer/v1/unpair", "application/json", nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not tell", r.HostID[:16], "it was unpaired:", err)
@@ -374,7 +445,7 @@ func (h *Hub) tellUnpaired(e *hostEntrance, r pairedHostRecord, addr string, in 
 	resp.Body.Close()
 }
 
-// addrLocked は、ペアリングしたホスト r の待っている所（つながったときに聞いた物。無ければ覚えた物）（ps.mu を持って呼ぶ）
+// addrLocked は、ペアリングしたホスト r の待ち受けアドレス（つながったときに聞いた物。無ければ覚えた物）（ps.mu を持って呼ぶ）
 func (ps *peerState) addrLocked(r pairedHostRecord) string {
 	if l := ps.live[r.HostID]; l != nil && l.Addr != "" {
 		return l.Addr
@@ -386,22 +457,26 @@ func (ps *peerState) addrLocked(r pairedHostRecord) string {
 func (h *Hub) HostPeers() HostPeers {
 	e := h.entrance.Load()
 	if e == nil {
-		return HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}}
+		return HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}, Requests: []PairingRequestLabel{}}
 	}
 	ps := e.peers
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
-	out := HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}}
-	labels := ps.labelsLocked()
+	out := HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}, Requests: []PairingRequestLabel{}}
+	labels, userLabels := ps.labelsLocked(), ps.userLabelsLocked()
 	for id := range ps.known {
 		l := *newPeerLive(id)
 		if x := ps.live[id]; x != nil {
 			l = *x
 		}
-		l.Label = labels[id]
-		l.Workrooms, l.ReverseOnly = nil, false
+		l.Label, l.UserLabel = labels[id], userLabels[id]
+		l.Workrooms, l.ReverseOnly, l.AcceptsPluginMessages, l.EnabledPlugins = nil, false, nil, nil
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)
+			if p := ps.pluginsOfLocked(id); p != nil {
+				accepts, enabled := p.accepts, slices.Clone(p.enabled)
+				l.AcceptsPluginMessages, l.EnabledPlugins = &accepts, &enabled
+			}
 		}
 		out.Paired = append(out.Paired, l)
 	}
@@ -411,11 +486,21 @@ func (h *Hub) HostPeers() HostPeers {
 			if _, paired := ps.known[s.HostID]; paired || s.Protocol != int(e.proto.Load()) {
 				continue
 			}
-			out.Found = append(out.Found, FoundHost{HostID: s.HostID, Name: s.Name, UserName: s.UserName, Addr: net.JoinHostPort(s.Addr, strconv.Itoa(s.Port))})
+			out.Found = append(out.Found, FoundHost{
+				HostID: s.HostID, Name: s.Name, UserName: s.UserName, Label: hostLabel(s.Name, s.UserName, s.HostID),
+				Addr: net.JoinHostPort(s.Addr, strconv.Itoa(s.Port)),
+			})
 		}
 	}
+	for from, in := range ps.incoming {
+		if in.request != "" && in.request != requestPutting {
+			out.Requests = append(out.Requests, PairingRequestLabel{Request: in.request, Label: hostLabel(clipName(in.commit.Name), clipName(in.commit.UserName), from)})
+		}
+	}
+	slices.SortFunc(out.Requests, func(a, b PairingRequestLabel) int { return cmpString(a.Request, b.Request) })
 	if ps.outgoing != nil {
 		p := *ps.outgoing
+		p.Label = hostLabel(p.Name, p.UserName, p.HostID)
 		out.Pairing = &p
 	}
 	return out
@@ -567,6 +652,7 @@ func (h *Hub) pairingReveal(w http.ResponseWriter, r *http.Request, e *hostEntra
 	ps.mu.Lock()
 	in.request = put.Request
 	ps.mu.Unlock()
+	h.tellPeers() // 頼みに出す名前を窓に渡す
 	h.kickPeers() // 載せるまでに利用者が答えていても拾う
 	var outcome peer.PairingOutcome
 	select {
@@ -578,6 +664,7 @@ func (h *Hub) pairingReveal(w http.ResponseWriter, r *http.Request, e *hostEntra
 	ps.mu.Lock()
 	delete(ps.incoming, from)
 	ps.mu.Unlock()
+	h.tellPeers()
 	if outcome == "" || outcome == peer.PairingTimedOut {
 		h.dropPairingRequest(put.Request)
 		if outcome == "" {
@@ -602,7 +689,7 @@ func (h *Hub) pairingReveal(w http.ResponseWriter, r *http.Request, e *hostEntra
 	}
 }
 
-// sawPeer は、ペアリングしたホスト id が今つながったと記し（鍵で確かめた相手だけ）、待っている所 addr（空なら変えない）と名前を覚えて、窓に知らせる
+// sawPeer は、ペアリングしたホスト id が今つながったと記し（鍵で確かめた相手だけ）、待ち受けアドレス addr（空なら変えない）と名前を覚えて、窓に知らせる
 func (h *Hub) sawPeer(ps *peerState, id, addr, name, userName string) {
 	ps.mu.Lock()
 	if _, known := ps.known[id]; !known {
@@ -614,7 +701,7 @@ func (h *Hub) sawPeer(ps *peerState, id, addr, name, userName string) {
 		l = newPeerLive(id)
 		ps.live[id] = l
 	}
-	l.State, l.LastSeen = PeerConnected, stamp()
+	l.State = PeerConnected
 	if addr != "" {
 		l.Addr = addr
 	}
@@ -623,8 +710,34 @@ func (h *Hub) sawPeer(ps *peerState, id, addr, name, userName string) {
 	}
 	ps.mu.Unlock()
 	h.tellPeers()
+	h.noteConnected(id)
 	if e := h.entrance.Load(); e != nil && e.peers == ps {
 		go h.refetchRooms(e, id)
+		go h.refetchPlugins(e, id)
+	}
+}
+
+// 最後につながった時刻を書き直すのは、前の値からこれだけ過ぎたときだけ（確かめのたびにレコードを書かない）
+const connectedStampEvery = time.Hour
+
+// connectedStampDue は、最後につながった時刻 last を now に書き直す時か（connectedStampEvery より古いか、読めない値）
+func connectedStampDue(last string, now time.Time) bool {
+	at, err := time.Parse(time.RFC3339Nano, last)
+	return err != nil || now.Sub(at) >= connectedStampEvery
+}
+
+// noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: レコードの最後につながった時刻が connectedStampEvery より古ければ、今に書き直す（ps.mu を持たずに呼ぶ）
+func (h *Hub) noteConnected(id string) {
+	for _, r := range h.pairedHostRecords() {
+		if r.HostID != id {
+			continue
+		}
+		if !connectedStampDue(r.LastConnectedAt, time.Now()) {
+			return
+		}
+		if done, err := h.performHostRole(markPairedHostConnected, map[string]any{}, r.ID); err != nil || !done.OK {
+			fmt.Fprintln(os.Stderr, "hosts: could not write that the paired host is connected:", err, done.Detail)
+		}
 	}
 }
 
@@ -653,7 +766,7 @@ func (h *Hub) userName() string {
 
 // --- A: ペアリングを頼む ---
 
-// StartPairing は、addr（番地:ポート）のホストにペアリングを頼み始める（待たない。様子は host-peers で知らせる）。manual は、利用者が待っている所を手で入れたか
+// StartPairing は、addr（番地:ポート）のホストにペアリングを頼み始める（待たない。様子は host-peers で知らせる）。manual は、利用者が待ち受けアドレスを手で入れたか
 func (h *Hub) StartPairing(addr string, manual bool) error {
 	e := h.entrance.Load()
 	if e == nil || !h.HostStatus().Open {
@@ -670,6 +783,7 @@ func (h *Hub) StartPairing(addr string, manual bool) error {
 	}
 	ps.cancel = cancel
 	ps.outgoing = &HostPairing{Phase: "asking", Addr: addr}
+	ps.movedLocked()
 	mine := ps.outgoing
 	ps.mu.Unlock()
 	h.tellPeers()
@@ -690,6 +804,7 @@ func (h *Hub) EndPairing() {
 		ps.cancel = nil
 	}
 	ps.outgoing = nil
+	ps.movedLocked()
 	ps.mu.Unlock()
 	h.tellPeers()
 }
@@ -703,6 +818,7 @@ func (h *Hub) setPairing(e *hostEntrance, mine *HostPairing, change func(*HostPa
 		return
 	}
 	change(mine)
+	ps.movedLocked()
 	ps.mu.Unlock()
 	h.tellPeers()
 }
@@ -774,7 +890,7 @@ func (h *Hub) askPairing(ctx context.Context, e *hostEntrance, mine *HostPairing
 		return
 	}
 	e.peers.mu.Lock()
-	e.peers.live[other] = &PeerLive{HostID: other, State: PeerConnected, LastSeen: stamp(), Addr: addr, Name: hello.Name, UserName: hello.UserName}
+	e.peers.live[other] = &PeerLive{HostID: other, State: PeerConnected, Addr: addr, Name: hello.Name, UserName: hello.UserName}
 	e.peers.mu.Unlock()
 	fail("accepted", "")
 }
@@ -808,5 +924,10 @@ func postPeer(ctx context.Context, c *http.Client, addr string, body, out any) (
 		reply.reason = refusal.Reason
 		return reply, nil
 	}
-	return reply, json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(out)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(out); err != nil {
+		return reply, err
+	}
+	// 終わりまで読んでから閉じる。B は答えを書いたあと、A が受けたか（つなぎが切れていないか）を確かめてから終わるので、先に閉じると受けていないと見て、受け入れたペアリングを消す
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return reply, nil
 }

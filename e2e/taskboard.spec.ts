@@ -75,6 +75,21 @@ test("一覧でタスクボードを出し入れし、レーンにチケット�
   await expect(page.getByText("優先度").first()).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(target.getByRole("button", { name: "並べ方" })).toHaveAttribute("aria-expanded", "false")
+
+  // 並べ方は画面の場所に入り、読み直しても残る: id を昇順にすると並びが逆になり、読み直しても逆のまま
+  const order = () => target.locator("[data-card]").evaluateAll(els => els.map(e => e.getAttribute("data-card")))
+  const descending = await order()
+  await target.getByRole("button", { name: "並べ方" }).click()
+  await page.getByRole("button", { name: "idの向き" }).click()
+  await expect(page.getByRole("button", { name: "idの向き" })).toHaveText("昇順 ↑")
+  await expect.poll(order).toEqual(descending.slice().reverse())
+  await page.keyboard.press("Escape")
+  await expect.poll(() => page.url()).toContain("lane-sorts")
+  await page.reload()
+  await expect(target.locator("[data-card]").first()).toBeVisible()
+  await expect.poll(order).toEqual(descending.slice().reverse())
+  await target.getByRole("button", { name: "並べ方" }).click()
+  await expect(page.getByRole("button", { name: "idの向き" })).toHaveText("昇順 ↑")
 })
 
 test("担当の 2 人目のチケットでも、作業中のレーンへ入れると現在のタスクに出て、ボードで見るを押すと、出ていないタスクボードが出て、鳥がチケットカードに立ち寄り、色が付いて、飛び去ると消える", async ({
@@ -250,8 +265,29 @@ test("一覧でプロジェクトをつまみで入れ替えても、チェッ�
     rows.evaluateAll(els =>
       els.map(e => `${e.getAttribute("data-project")}:${(e.querySelector("input") as HTMLInputElement).checked}`),
     )
+  await expect(rows).toHaveCount((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length)
   const before = await state()
-  await rows.nth(1).locator("span").first().dragTo(rows.nth(0))
+  // 行の位置が落ち着いてから（足したばかりのプロジェクトで並びが描き直される間につかまない）、つまみを先頭の行の上へ運ぶ。先頭の手前に印が出てから離す
+  const handle = rows.nth(1).locator("span").first()
+  let last = ""
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify([await handle.boundingBox(), await rows.nth(0).boundingBox()])
+        const same = now === last
+        last = now
+        return same
+      },
+      { intervals: [100] },
+    )
+    .toBe(true)
+  const from = (await handle.boundingBox())!
+  const over = (await rows.nth(0).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(over.x + over.width / 2, over.y + 2, { steps: 8 })
+  await expect(rows.nth(0)).toHaveAttribute("data-drop", "before")
+  await page.mouse.up()
   // 入れ替わっても、各プロジェクトのチェックの有無はそのまま
   await expect.poll(async () => (await state()).slice().sort()).toEqual(before.slice().sort())
   await expect.poll(async () => (await state())[0]).toBe(before[1])

@@ -117,21 +117,23 @@ type Hub struct {
 	heardModels      map[string]heardModel             // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（model.go。残さない）
 	heardContexts    map[string]heardContext           // セッション id → フックが知らせた今のコンテキストの量（context_use.go。残さない）
 	clients          map[string]*client
-	wakeLines        map[*wakeLine]struct{}    // AI を起こす知らせの通り道（watch.go）
-	wakeQueue        map[string][]wakeItem     // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）
-	wakeSeq          int64                     // 起こす知らせの番号の最後（watch.go）
-	wakeLineSeq      int64                     // 起こす知らせの通り道の番号の最後（watch.go）
-	wakeAbsent       map[string]map[int64]bool // 参加者の id → その会話が無い（absent）と答えた通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
-	wakeShown        map[string]bool           // 窓に知らせた、起こす知らせを渡せる通り道がつながっている参加者の id（watch.go）
-	lentWakes        []string                  // 通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
-	seenEnvelopes    map[string]bool           // 行列に入れた AI 間メッセージの封筒の id（message.go。二度入れない）
-	seenOrder        []string                  // seenEnvelopes に入れた順（古い物から忘れる）
-	replies          map[string]replyWait      // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（receiver.go）
-	replyOrder       []string                  // replies に入れた順（古い物から忘れる）
-	rallies          map[rallyKey]int          // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
-	ralliesStopped   map[rallyKey]bool         // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
-	ralliesSent      map[rallySentKey]int      // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
-	pending          []pendingMessage          // 承認待ちの AI 間メッセージ（届いた順。メモリだけ。pending_message.go）
+	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）
+	programSessions  map[startedProgram]programSessions // 通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。残さない）
+	wakeQueue        map[string][]wakeItem              // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）
+	wakeSeq          int64                              // 起こす知らせの番号の最後（watch.go）
+	wakeLineSeq      int64                              // 起こす知らせの通り道の番号の最後（watch.go）
+	wakeAbsent       map[string]map[int64]bool          // 参加者の id → その会話が無い（absent）と答えた通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
+	wakeShown        map[string]bool                    // 窓に知らせた、起こす知らせを渡せる通り道がつながっている参加者の id（watch.go）
+	lentWakes        []string                           // 通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
+	seenEnvelopes    map[string]bool                    // 行列に入れた AI 間メッセージの封筒の id（message.go。二度入れない）
+	seenOrder        []string                           // seenEnvelopes に入れた順（古い物から忘れる）
+	replies          recent[replyWait]                  // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go）
+	rallies          map[rallyKey]int                   // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
+	ralliesStopped   map[rallyKey]bool                  // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
+	ralliesSent      map[rallySentKey]int               // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
+	approvalWaits    recent[pendingReceive]             // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（approvalWaitKey → その先。peer_payload.go）
+	hostQueues       hostQueues                         // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
+	pending          []pendingMessage                   // 承認待ちの AI 間メッセージ（届いた順。メモリだけ。pending_message.go）
 	next             int
 	actionNow        time.Time        // 前に、時点の無いアクションに入れた時点（Perform。時計が後ろへ戻っても、これより後にする）
 	ticks            int64            // フォーカスの順を振る数
@@ -139,6 +141,7 @@ type Hub struct {
 	plugins          []*plugin.Bundle // 足した追加プラグイン（plugins.go）
 	pluginsVersion   int64            // 追加プラグインが変わるたびに進む
 	disabled         []string         // 利用者が有効にしていない追加プラグインの id（エンジンが無効で組んだ物）
+	enabled          []string         // 有効のプラグインの id（ペアリングしたホストに知らせた物。変わったら知らせる）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
 	bookWarnings map[string]engine.BookWarning
@@ -167,6 +170,8 @@ type Hub struct {
 	aiEditTickets  []AIEditTicket       // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
 	// 今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語。read_folder の名前。起動したときとプラグインが変わったときに読み直す）
 	systemFolderTitles map[string]string
+	// AI ごとの部品が、それを動かす matomezu より新しいと AI に伝えたセッション → 伝えた食い違い（part_mismatch.go）
+	partMismatchTold map[string]string
 }
 
 // Build は、常駐の版と、書くデータの形の番号と、配る画面の印（WebPrint。無ければ空）。窓は開いたときの物と、つなぎ直したときの物を比べ、違えば読み直しを促す
@@ -193,8 +198,8 @@ func (h *Hub) SetBuild(b Build) {
 	h.build = &b
 }
 
-// NewHub は置き場所から世界を読む
-func NewHub(store storage.Storage, eng *engine.Engine) (*Hub, error) {
+// NewHub は置き場所から世界を読む。added は、立つときから足す追加プラグイン（書庫を整え、確かめる前に組む。組めない物は足さずに、理由をログに書く）
+func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) (*Hub, error) {
 	settings, err := store.Settings(user)
 	if err != nil {
 		return nil, err
@@ -244,6 +249,7 @@ func NewHub(store storage.Storage, eng *engine.Engine) (*Hub, error) {
 	if err := h.loadRecords(); err != nil {
 		return nil, err
 	}
+	h.startPlugins(added)
 	if err := h.loadRoles(); err != nil {
 		return nil, err
 	}
@@ -314,23 +320,12 @@ func (h *Hub) checkOutsidePages(ids []string) error {
 // 読めない物のフォルダに移ったブックは確かめない（1 冊ずつの warning にせず、読めない物の warning W032 にまとめる。h.mu を持って呼ぶ）
 func (h *Hub) checkBooks(ids []string) error {
 	shown := slices.DeleteFunc(slices.Clone(ids), h.inUnreadable)
-	found, err := h.engine.CheckBooks(h.bookBodies(shown))
+	found, err := h.engine.CheckBooks(h.rowsOf(shown))
 	if err != nil {
 		return err
 	}
 	h.recordWarnings(ids, found)
 	return nil
-}
-
-// bookBodies は、ids のブックの本文（メモリに無いブックは飛ばす。h.mu を持って呼ぶ）
-func (h *Hub) bookBodies(ids []string) []json.RawMessage {
-	bodies := make([]json.RawMessage, 0, len(ids))
-	for _, id := range ids {
-		if e, ok := h.books[id]; ok {
-			bodies = append(bodies, e.body)
-		}
-	}
-	return bodies
 }
 
 // Data は設定とアノテーション（ページの id → 並び）。ページとフォルダは Tables

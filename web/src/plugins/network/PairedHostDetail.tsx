@@ -1,16 +1,21 @@
 // ペアリングしたホストの詳しい所（スロット picked-detail に置き、種類 paired-host を名乗る）: 題にホスト名（利用者名）、● つながっているか、
-// 目（AI 用ホストリストに載せる・隠すを替える）、歯車（待っている所・鍵の印・最後につながった時刻のダイアログ）。覚えた鍵と合わない相手が答えたときと、常駐間通信プロトコルの版が合わないときは、題の下に一言。
+// 目（AI 用ホストリストに載せる・隠すを替える）、歯車（待ち受けアドレス・鍵の印・つながっていなければ最後につながった時刻のダイアログ）。覚えた鍵と合わない相手が答えたときと、常駐間通信プロトコルの版が合わないときは、題の下に一言。
 // 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」（ユーザーに替えるときは確かめのダイアログ）。
 // 右下にペアリングを解くアイコン（ワークルームの退室・ビジターの外すと同じ置き方。押すと確かめのダイアログ）
 import { useActions, useAllowedOn, useMessages } from "../../plugin-api/ui"
 import { Choices, ChoiceText, GearIcon, IconButton, TextAround, Tip } from "../base/ui"
-import { AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "./dialogs"
+import { ACCEPT_RECEIVER_PAYLOADS_DIALOG, AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "./dialogs"
 import { usePairedHostRow } from "./HostDialog"
 import { EyeHiddenIcon, EyeIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
 import { ProtocolWarning } from "./ProtocolWarning"
-import { PAIRED_HOST_LISTED_SET, PAIRED_HOST_REMOVE, PAIRED_HOST_REQUESTS_SET } from "./pairing"
+import {
+  PAIRED_HOST_LISTED_SET,
+  PAIRED_HOST_RECEIVER_PAYLOADS_SET,
+  PAIRED_HOST_REMOVE,
+  PAIRED_HOST_REQUESTS_SET,
+} from "./pairing"
 
 export function PairedHostDetail({ id }: { id: string }) {
   const t = useMessages(kit)
@@ -18,6 +23,11 @@ export function PairedHostDetail({ id }: { id: string }) {
   const row = usePairedHostRow(id)
   const canRemove = useAllowedOn(PAIRED_HOST_REMOVE.id, {}, { record: id }).ok
   const canSet = useAllowedOn(PAIRED_HOST_REQUESTS_SET.id, { requests: "ask-user" }, { record: id }).ok
+  const canReceive = useAllowedOn(
+    PAIRED_HOST_RECEIVER_PAYLOADS_SET.id,
+    { receiverPayloads: "not-accepted" },
+    { record: id },
+  ).ok
   const canList = useAllowedOn(PAIRED_HOST_LISTED_SET.id, { listed: "listed" }, { record: id }).ok
   if (!row) return null
   const record = row.record
@@ -27,7 +37,6 @@ export function PairedHostDetail({ id }: { id: string }) {
     <div className={styles.detail}>
       <h2 className={styles.title}>
         {row.label}
-        {row.userName ? <span className={styles.user}>{t("({name})", { name: row.userName })}</span> : null}
         <span
           className={styles.dot}
           data-connected={row.live?.state === "connected"}
@@ -89,6 +98,32 @@ export function PairedHostDetail({ id }: { id: string }) {
             />
           </TextAround>
         </span>
+      </div>
+      <div className={styles.allow}>
+        <span className={styles.requestsHead}>{t("Allow plugin messages:")}</span>
+        <Choices
+          label={t("Whether plugin messages from this host are allowed")}
+          value={record.receiverPayloads}
+          options={[
+            {
+              value: "not-accepted" as const,
+              label: t("Do not allow"),
+              icon: <ChoiceText>{t("No choice")}</ChoiceText>,
+              disabled: !canReceive,
+            },
+            {
+              value: "accepted" as const,
+              label: t("Allow"),
+              icon: <ChoiceText>{t("Yes choice")}</ChoiceText>,
+              disabled: !canReceive,
+            },
+          ]}
+          onChange={v =>
+            v === "accepted"
+              ? openDialog(ACCEPT_RECEIVER_PAYLOADS_DIALOG.id, { pairedHost: id })
+              : perform(PAIRED_HOST_RECEIVER_PAYLOADS_SET.id, { receiverPayloads: "not-accepted" }, { record: id })
+          }
+        />
       </div>
       <span className={styles.unpair}>
         <Tip text={t("Unpair")} side="above">

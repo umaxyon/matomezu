@@ -9,12 +9,14 @@ import {
   type Folders,
   isHeld,
   type Library,
+  type PageMeta,
   type PageRef,
   type PageRow,
   type Pages,
+  pageMetaOf,
 } from "./folders"
 import { sameData } from "./same"
-import type { AnyPage, BinderEntry, Book, LineupEntry } from "./schema/book"
+import type { AnyPage, BinderEntry, BinderMeta, Book, BookMeta } from "./schema/book"
 
 const ref = (e: { id: string }): PageRef => ({ kind: "page", id: e.id })
 
@@ -114,6 +116,9 @@ export function unheldIn({ pages, folders }: Library, id: string): string[] {
   return folder.lineup.flatMap(r => (r.kind === "reference" ? [] : unheldIn({ pages, folders }, r.id)))
 }
 
+// ステージエントリ id（ブック・ブックの外のページ・ブックの外のバインダ）の中身を、全部持っているか。ステージは、持つまで中身を描かない
+export const holdsContents = (library: Library, id: string): boolean => unheldIn(library, id).length === 0
+
 // バインダ folder を、中のページごと組んだエントリ（中のページが表に 1 枚でも無いか、中身を持っていなければ undefined）
 export function binderEntryOf(pages: Pages, folder: BinderFolder): BinderEntry | undefined {
   const parts = folder.lineup.map(r => heldRow(pages, r.id))
@@ -133,21 +138,75 @@ export function binderEntryOf(pages: Pages, folder: BinderFolder): BinderEntry |
 }
 
 // id のブックを、表から組んだ値（ブックのフォルダが無い・バインダ・エントリが表に無いか、中身を持っていなければ undefined。持っていないかは unheldIn で見分ける）
-export function bookOf({ pages, folders }: Library, id: string): Book | undefined {
+export function bookOf(library: Library, id: string): Book | undefined {
+  return builtBook(library, id, bookKept, page => heldRow(library.pages, page), binderEntryOf) as Book | undefined
+}
+
+// id のブックのブックメタを、表から組んだ値（中身を持っていないページが在っても組む。ブックのフォルダが無い・バインダ・エントリが表に無ければ undefined）
+export function bookMetaOf(library: Library, id: string): BookMeta | undefined {
+  const page = (row: string) => {
+    const found = library.pages[row]
+    return found ? pageMetaOf(found) : undefined
+  }
+  return builtBook(library, id, bookMetaKept, page, binderMetaOf)
+}
+const bookMetaKept = new WeakMap<BookFolder, Kept<BookMeta>>()
+
+// ブック book（ブックメタでも）のブックメタ（ページの中身を落とした物。同じブックには同じ値を返す）。行う前の問いは、これで組む
+const metaOfKept = new WeakMap<object, BookMeta>()
+export function bookMetaFrom(book: BookMeta): BookMeta {
+  const kept = metaOfKept.get(book)
+  if (kept) return kept
+  const lineup = book.lineup.map(e =>
+    e.kind === "page" ? pageMetaOf(e) : e.kind === "binder" ? { ...e, lineup: e.lineup.map(pageMetaOf) } : e,
+  )
+  const made = { ...book, lineup }
+  metaOfKept.set(book, made)
+  metaOfKept.set(made, made)
+  return made
+}
+const binderMetaKept = new WeakMap<BinderFolder, Kept<BinderMeta>>()
+
+// バインダ folder の、中のページをページメタだけにしたエントリ（中のページが表に 1 枚でも無ければ undefined）
+export function binderMetaOf(pages: Pages, folder: BinderFolder): BinderMeta | undefined {
+  const parts = folder.lineup.map(r => (pages[r.id] ? pageMetaOf(pages[r.id] as PageRow) : undefined))
+  if (parts.some(p => p === undefined)) return undefined
+  const kept = binderMetaKept.get(folder)
+  if (kept && sameParts(kept.parts, parts)) return kept.made as BinderMeta
+  const made = {
+    kind: "binder" as const,
+    id: folder.id,
+    title: folder.title,
+    pageType: folder.pageType,
+    lineup: parts as PageMeta[],
+    ...(folder.settings ? { settings: folder.settings } : {}),
+  }
+  binderMetaKept.set(folder, { parts, made })
+  return made
+}
+
+// 表からブック id を組む（ブックとブックメタで同じ走り方。page と binder が、並びのページとバインダを組む。組めない物が 1 つでもあれば undefined）
+function builtBook<T extends Book | BookMeta>(
+  { pages, folders }: Library,
+  id: string,
+  kept: WeakMap<BookFolder, Kept<T>>,
+  page: (id: string) => object | undefined,
+  binder: (pages: Pages, folder: BinderFolder) => object | undefined,
+): T | undefined {
   const folder = folders[id]
   if (folder?.folderRole !== "book") return undefined
-  const parts: (LineupEntry | undefined)[] = folder.lineup.map(r => {
-    if (r.kind === "page") return heldRow(pages, r.id)
+  const parts: (object | undefined)[] = folder.lineup.map(r => {
+    if (r.kind === "page") return page(r.id)
     if (r.kind === "reference") return r
-    const binder = folders[r.id]
-    return binder?.folderRole === "binder" ? binderEntryOf(pages, binder) : undefined
+    const found = folders[r.id]
+    return found?.folderRole === "binder" ? binder(pages, found) : undefined
   })
   if (parts.some(p => p === undefined)) return undefined
-  const kept = bookKept.get(folder)
-  if (kept && sameParts(kept.parts, parts)) return kept.made
+  const was = kept.get(folder)
+  if (was && sameParts(was.parts, parts)) return was.made
   const { folderRole: _, lineup: __, ...fields } = folder
-  const made = { ...fields, lineup: parts as LineupEntry[] } as Book
-  bookKept.set(folder, { parts, made })
+  const made = { ...fields, lineup: parts } as unknown as T
+  kept.set(folder, { parts, made })
   return made
 }
 

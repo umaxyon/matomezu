@@ -5,16 +5,16 @@
 import type { Actor } from "../actor"
 import type { PermissionExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
-import type { AnyEntryRef, BackyardEntry, Folder, HomeFolder, PlainFolder } from "../folders"
+import type { AnyEntryRef, BackyardEntry, Folder, HomeFolder, PageMeta, PlainFolder } from "../folders"
 import type { MessageKey } from "../i18n/i18n"
 import type { ItemPage } from "../placed"
 import type { RecordReader } from "../record-source"
-import type { Book } from "../schema/book"
+import type { Book, BookMeta } from "../schema/book"
 import type { ActionDef, EntryWhere, Where } from "./action"
 import type { SubjectDef } from "./subject"
 
-// ページで問う（行う前）: ページ・アノテーションが対象のアクションを、宛先のページ page に行ってよいか。書庫が対象のアクションが、ブックの外のエントリ（ページ）を変えるときと、
-// ブックの外にページを作るときも、これで問う（作るページは、そのタイプの空のページで問う。その id と名前は問うためだけの物で、頼らない）。
+// ページで問う（行う前）: ページ・アノテーションが対象のアクションを、宛先のページ page（ページメタ。ページの中身は入らない）に行ってよいか。書庫が対象のアクションが、ブックの外のエントリ（ページ）を変えるときと、
+// ブックの外にページを作るときも、これで問う（作るページは、そのタイプのページメタで問う。その id と名前は問うためだけの物で、頼らない）。
 // folders は、そのページを入れているフォルダの列（近い順。バインダが在ればバインダ、次にブック。ブックの外のページはバインダだけか空で、作るページは空。
 // 書庫ホーム・ゴミ箱・ほかのフォルダは入れない。フォルダの中身は id の並びで、ページの中身は入っていない）。
 // where の ids は、引数が名指す、ページの中の物の id（分からなければ無い）。entry は、書庫が対象のアクションが、そのページをエントリとしてどう変えるか（書庫の許可スコープの where）
@@ -22,7 +22,7 @@ import type { SubjectDef } from "./subject"
 export interface PagePermissionQuery {
   kind: "page"
   action: ActionDef
-  page: ItemPage
+  page: PageMeta
   folders: readonly Folder[]
   where?: PageWhere
   backyardEntry?: BackyardEntry
@@ -35,14 +35,14 @@ export interface PageWhere {
   entry?: EntryWhere
 }
 
-// フォルダで問う（行う前）: ブックが対象・一覧が対象のアクションを、ブック folder に行ってよいか。folder はアクションが変えるブック（ページとバインダの中身ごと組んだ値）、
+// フォルダで問う（行う前）: ブックが対象・一覧が対象のアクションを、ブック folder に行ってよいか。folder はアクションが変えるブックのブックメタ（ページの中身は入らない）、
 // where はその中の所（分からなければ無い）。一覧が対象のアクションは、変えるブックごとに問う。作るブックは、空のブックで問う（その id と名前は問うためだけの物で、頼らない）。
 // ページ・アノテーションが対象のアクションも、宛先のページが分からないときは、開いているブックをこれで問う
 // backyardEntry は、そのブックがバックヤードに直に在るときの、バックヤードの印と workKey（作るブックには無い）
 export interface FolderPermissionQuery {
   kind: "folder"
   action: ActionDef
-  folder: Book
+  folder: BookMeta
   where?: Where
   backyardEntry?: BackyardEntry
   actor: Actor

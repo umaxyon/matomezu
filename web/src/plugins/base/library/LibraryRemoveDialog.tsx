@@ -42,7 +42,7 @@ export function LibraryRemoveDialog({ args, onClose }: DialogProps<{ entry: stri
           <ActionButton
             danger
             onClick={() => {
-              if (perform(ENTRY_REMOVE.id, { entry: args.entry }, "Could not delete")) onClose()
+              perform(ENTRY_REMOVE.id, { entry: args.entry }, "Could not delete", onClose)
             }}
           >
             {t("Delete")}

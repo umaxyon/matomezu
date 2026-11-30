@@ -23,6 +23,7 @@ import (
 
 	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
 	"github.com/umaxyon/matomezu/internal/mcp"
+	"github.com/umaxyon/matomezu/internal/server"
 )
 
 type talkedCmd struct {
@@ -100,6 +101,17 @@ type hookInput struct {
 	Thread func(host, session string) string `json:"-"`
 	// Refreshable は、AI のプログラムが会話を空にできる（プラグインの部品がリフレッシュリクエストを受けて空にする。話しかけに添えて名乗る）
 	Refreshable bool `json:"-"`
+	// Update は、会話が読み込んだ AI ごとの部品が、今入っている物より古いかの知らせ（話しかけに添える。分からない・古くないなら Fix が空）
+	Update updateReport `json:"-"`
+	// PartMismatch は、AI ごとの部品が、それを動かすこの matomezu より新しい事（話しかけに添える。常駐が受けなければ、フックが自分で AI に伝える。新しくなければ nil）
+	PartMismatch *server.PartMismatch `json:"-"`
+}
+
+// updateReport は、会話が読み込んだ AI ごとの部品（プラグイン）が、今入っている物より古いかの知らせ。
+// Fix は直し方（reload: 会話の部品が自分で読み直す、restart: 起動し直さないと入らない。古くない・分からないなら空）、Installed は今入っている物の印（同じ更新を 2 度数えないため）
+type updateReport struct {
+	Fix       string
+	Installed string
 }
 
 // eventName は、フックの出力に書くイベント名（入力のイベント名。無ければ UserPromptSubmit）
@@ -141,6 +153,8 @@ type talkReply struct {
 	ForAI     string `json:"forAi"`     // 知らせで始まったターンなら、AI に伝える文
 	WorkTitle string `json:"workTitle"` // 作業名（セッション名に書く。書かないなら空）
 	LeftTitle string `json:"leftTitle"` // ワークルームから外れた会話のセッション名（セッション名だけに書き、ADE のワークスペースの表示名には書かない。書かないなら空）
+	// PartMismatchSeen は、常駐が添えた partMismatch を受けた（伝える文は ForAI に入る。受けなければフックが伝える）
+	PartMismatchSeen bool `json:"partMismatchSeen"`
 }
 
 const (
@@ -171,6 +185,9 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	var reply talkReply
 	if api != nil {
 		reply = askTalked(hook, api)
+	}
+	if hook.PartMismatch != nil && !reply.PartMismatchSeen {
+		context = strings.TrimSpace(context + "\n" + hook.PartMismatch.Text())
 	}
 	var say, ai []string
 	if reply.ForAI != "" {
@@ -213,6 +230,14 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	_ = json.NewEncoder(out).Encode(answer)
 }
 
+// hostSpace は、フックが添える AI のプログラムのプロセス id host の通じる範囲の印（host が空なら空。常駐は、同じ範囲の watch の通り道にだけ、後の会話を覚えさせる）
+func hostSpace(host string) string {
+	if host == "" {
+		return ""
+	}
+	return server.ProcessSpace()
+}
+
 // askTalked は、ターンの始まりを知らせ、結ばれていない参加者がいるなら会話の記録を後ろから調べて結ばせる。チャットスレッドの id が分かれば、どの呼び出しにも添える
 // （常駐は、結んだ参加者に覚え、この会話が誰にも結ばれていなければ、同じチャットスレッドの参加者を移す）。常駐の答えが読めなければ空を返す
 func askTalked(hook hookInput, api hookAPI) talkReply {
@@ -221,12 +246,19 @@ func askTalked(hook hookInput, api hookAPI) talkReply {
 	if hook.Thread != nil {
 		thread = hook.Thread(hook.Host, hook.SessionID)
 	}
-	first := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "woken": hook.Woken, "prompt": hook.Prompt}
+	first := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "woken": hook.Woken, "prompt": hook.Prompt}
 	if thread != "" {
 		first["chatThread"] = thread
 	}
 	if hook.Refreshable {
 		first["refreshable"] = true
+	}
+	if hook.Update.Fix != "" {
+		first["pendingUpdate"] = hook.Update.Fix
+		first["installed"] = hook.Update.Installed
+	}
+	if hook.PartMismatch != nil {
+		first["partMismatch"] = hook.PartMismatch
 	}
 	body, _ := json.Marshal(first)
 	out, err := api(body)
@@ -269,7 +301,7 @@ func askTalked(hook hookInput, api hookAPI) talkReply {
 		if len(found) == 0 {
 			continue
 		}
-		ask := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "candidates": found}
+		ask := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "candidates": found}
 		if thread != "" {
 			ask["chatThread"] = thread
 		}
@@ -294,7 +326,7 @@ func sendModel(hook hookInput, api hookAPI) {
 	if api == nil || model == "" || hook.SessionID == "" {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "model": model, "host": hook.Host})
+	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "model": model, "host": hook.Host, "hostSpace": hostSpace(hook.Host)})
 	_, _ = api(body)
 }
 
@@ -320,7 +352,7 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if use, ok := read(hook); ok {
 		value = use
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "contextUse": value})
+	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "contextUse": value})
 	_, _ = api(body)
 }
 
@@ -346,6 +378,22 @@ func workTitle(hook hookInput, api hookAPI) {
 		return
 	}
 	hook.Rename(hook.Cwd, reply.WorkTitle)
+}
+
+// reloadDue は、セッション session の会話の AI ごとの部品が今自分で読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・届かなければ何も出さない）
+func reloadDue(out io.Writer, session string, api hookAPI) {
+	if api == nil || session == "" {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"sessionId": session})
+	got, err := api(body)
+	var reply struct {
+		Reload bool `json:"reload"`
+	}
+	if err != nil || json.Unmarshal(got, &reply) != nil || !reply.Reload {
+		return
+	}
+	fmt.Fprintln(out, "reload")
 }
 
 // refreshDue は、セッション session の AI が受けたリフレッシュリクエストの、空にしたあとに打つ文を常駐に訊いて 1 行出す（無い・届かなければ何も出さない）

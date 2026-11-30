@@ -12,6 +12,9 @@ const SessionEnv = "CLAUDE_CODE_SESSION_ID"
 // ProjectDirEnv は、Claude Code がフック・monitor・MCP に渡す、開いているプロジェクトのフォルダの環境変数
 const ProjectDirEnv = "CLAUDE_PROJECT_DIR"
 
+// PluginRootEnv は、Claude Code がフックのプロセスに渡す、会話が読み込んだプラグインの場所の環境変数（monitor には渡さない）
+const PluginRootEnv = "CLAUDE_PLUGIN_ROOT"
+
 // Claude Code の monitor は、1 行を約 500 字で、続けて出した行を 1 回の知らせにまとめて約 3,000 字で切る。間を 1 秒空ければ別の知らせになる
 const (
 	MaxLine   = 480

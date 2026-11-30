@@ -1,4 +1,5 @@
-// 右の下のワークルームの枠: 選んでいる参加者の鳥・名前・管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）・情報（最終アクセス・ブランチ（あれば）・model・os・インターフェース（あれば））・カレントチケット・チケット履歴。
+// 右の下のワークルームの枠: 選んでいる参加者の鳥・名前・管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）・情報（最終アクセス・ブランチ（あれば）・model・os・インターフェース（あれば）・
+// matomezu の更新（起動し直さないと会話に入らないときだけ。（？）に直し方））・カレントチケット・チケット履歴。
 // 情報の列の右下に、引継ぎページを書いて会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columnsに置かれたウィジェットの列（カレントチケット・チケット履歴など）が並ぶ。
 // ワークルームとビジターのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く。ビジターを選んでいれば、ビジターの印・呼び名・（ビジター（読むだけ））・情報と、右下に外すアイコン（確かめのダイアログを開く）
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../plugin-api/ui"
@@ -27,16 +28,14 @@ export function WorkroomView({
   row,
   visitor,
   detail,
-  hidden,
 }: {
   row: WorkroomRow | undefined
   visitor: VisitorRow | undefined
   detail: Picked | undefined
-  hidden: boolean
 }) {
   const t = useMessages(kit)
   return (
-    <Panel className={styles.room} data-max={hidden} aria-hidden={hidden} inert={hidden} data-workroom-panel>
+    <Panel className={styles.room} data-workroom-panel>
       {detail ? (
         <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
       ) : visitor ? (
@@ -92,6 +91,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
         <div className={styles.head}>
           <Bird row={row} />
           <span className={styles.name}>{row.room.name}</span>
+          <PendingUpdate pending={row.pendingUpdate} />
           <Tip text={row.admin ? t("Administrator") : t("Make administrator")}>
             <button
               type="button"
@@ -200,6 +200,22 @@ function AiUiFact({ aiUi }: { aiUi: string | typeof NO_AI_UI }) {
       <dt>{t("Interface:")}</dt>
       <dd>{aiUiText(aiUi, tt)}</dd>
     </>
+  )
+}
+
+// PendingUpdate は、参加者の会話が起動し直さないと matomezu の更新が入らないときに王冠の左に出す上向きの矢印（金色と元の色を行き来する。ほかは出さない）
+function PendingUpdate({ pending }: { pending: WorkroomRow["pendingUpdate"] }) {
+  const t = useMessages(kit)
+  if (pending === "none") return null
+  const text = t("matomezu update, AI session restart needed")
+  return (
+    <Tip text={text}>
+      <span className={styles.pendingUpdate} role="img" aria-label={text.replace("\n", " ")}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+        </svg>
+      </span>
+    </Tip>
   )
 }
 

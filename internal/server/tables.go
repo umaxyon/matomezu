@@ -22,6 +22,8 @@ import (
 type row struct {
 	body    json.RawMessage
 	version int64
+	// meta は、ページの行の、ページメタだけの行（中身を持たない窓に渡すときに作って覚える。本文を替えると行ごと替わるので、古い物は残らない）
+	meta json.RawMessage
 }
 
 // folderRow は、フォルダの 1 行と、その役（folderRole）と lineup の id だけのエントリの id（覚えるときに 1 度だけ読む）
@@ -64,7 +66,7 @@ func entryRef(role string, entry json.RawMessage) (kind, id string, ok bool) {
 
 // newFolderRow は、フォルダの本文 body を覚える形にする
 func newFolderRow(body json.RawMessage, version int64) folderRow {
-	f := folderRow{row: row{body, version}, role: storage.RoleOf(body)}
+	f := folderRow{row: row{body: body, version: version}, role: storage.RoleOf(body)}
 	for _, e := range lineupOf(body) {
 		if _, id, ok := entryRef(f.role, e); ok {
 			f.entries = append(f.entries, id)
@@ -151,7 +153,7 @@ func (h *Hub) loadTables() error {
 	}
 	h.pages = map[string]row{}
 	for _, p := range pages {
-		h.pages[p.ID] = row{p.Body, p.Version}
+		h.pages[p.ID] = row{body: p.Body, version: p.Version}
 	}
 	h.folders = map[string]folderRow{}
 	for _, f := range folders {
@@ -350,11 +352,18 @@ func (h *Hub) openRowsAbove(ids []string) []json.RawMessage {
 	return out
 }
 
-// neighborRows は、エントリ ids のそれぞれと同じ書庫ホーム・フォルダに直に入っている、ほかのエントリの行の本文（ページの行と、フォルダの行。
-// 中へは降りない。もう渡す物 passed・passed から書庫の一番上までのフォルダ（openRowsAbove が渡す）と、ゴミ箱に直に入っている物の隣は入れない。重ねない。エンジンが、同じフォルダの中の名前の重なりを確かめるのに使う。
+// neighbors は、隣のエントリの行（neighborRows）: ブックの外のページとフォルダの行と、ブック・バインダの名前を見るためだけの行（metaRowsOf）
+type neighbors struct {
+	pages, folders, metaPages, metaFolders []json.RawMessage
+}
+
+// neighborRows は、エントリ ids のそれぞれと同じ書庫ホーム・フォルダに直に入っている、ほかのエントリの行の本文（ブックの外のページの行と、フォルダの行と、
+// ブック・バインダは名前を見るためだけの行。ブックやバインダは中のページの行が無いと組めず、書庫の表から落ちて名前の重なりを見落とすので、ページメタだけの行で中ごと渡す。
+// フォルダの中へは降りない。もう渡す物 passed・passed から書庫の一番上までのフォルダ（openRowsAbove が渡す）と、ゴミ箱に直に入っている物の隣は入れない。重ねない。エンジンが、同じフォルダの中の名前の重なりを確かめるのに使う。
 // h.mu を持って呼ぶ）
-func (h *Hub) neighborRows(ids, passed []string) (pages, folders []json.RawMessage) {
-	pages, folders = []json.RawMessage{}, []json.RawMessage{}
+func (h *Hub) neighborRows(ids, passed []string) (near neighbors) {
+	pages, folders := []json.RawMessage{}, []json.RawMessage{}
+	shown := []string{} // 名前を見るためだけに渡す、隣のブックとバインダ
 	seen := map[string]bool{}
 	for _, id := range passed {
 		seen[id] = true
@@ -374,12 +383,16 @@ func (h *Hub) neighborRows(ids, passed []string) (pages, folders []json.RawMessa
 			seen[e] = true
 			if p, page := h.pages[e]; page {
 				pages = append(pages, p.body)
-			} else if f, folder := h.folders[e]; folder {
+			} else if f, folder := h.folders[e]; folder && f.isOpen() {
 				folders = append(folders, f.body)
+			} else if folder {
+				shown = append(shown, e)
 			}
 		}
 	}
-	return pages, folders
+	near.pages, near.folders = pages, folders
+	near.metaPages, near.metaFolders = h.metaRowsOf(shown)
+	return near
 }
 
 // rowsUnder は、ブック id のフォルダと、その下のページとバインダの id の全部（バインダでないフォルダの中へは降りない。h.mu を持って呼ぶ）
@@ -402,11 +415,16 @@ func (h *Hub) rowsUnder(id string) []string {
 // rowsOf は、ブック・バインダ・ページ ids のページとフォルダの本文（エンジンに渡す。ページならその行。ブックとバインダなら、そのフォルダ・その下のバインダ・その中のページ。
 // バインダでないフォルダの中へは降りない。h.mu を持って呼ぶ）
 func (h *Hub) rowsOf(ids []string) (pages, folders []json.RawMessage) {
+	return h.rowsOfWith(ids, func(_ string, body json.RawMessage) json.RawMessage { return body })
+}
+
+// rowsOfWith は rowsOf と同じ行を、ページの行だけ page（ページの id と本文から、渡す行を答える）で替えて返す（h.mu を持って呼ぶ）
+func (h *Hub) rowsOfWith(ids []string, page func(id string, body json.RawMessage) json.RawMessage) (pages, folders []json.RawMessage) {
 	pages, folders = []json.RawMessage{}, []json.RawMessage{}
 	var walk func(id string)
 	walk = func(id string) {
 		if p, ok := h.pages[id]; ok {
-			pages = append(pages, p.body)
+			pages = append(pages, page(id, p.body))
 			return
 		}
 		f, ok := h.folders[id]
@@ -475,11 +493,20 @@ func (h *Hub) Tables() ([]storage.Page, []storage.Folder) {
 	return h.tables()
 }
 
-// ScreenRows は、窓が読む全部のページとフォルダ（Tables と同じ）と、そのときの読めないブック（unreadableBooks）を、ずれない組で返す
-func (h *Hub) ScreenRows() ([]storage.Page, []storage.Folder, []map[string]any) {
+// ScreenRows は、窓が読む全部のページとフォルダ（Tables と同じ）と、そのときの読めないブック（unreadableBooks）を、ずれない組で返す。
+// client が知っている窓なら、その窓が中身を持たないページをページメタだけにする（hold.go。名乗りと同じ排他で決める）。
+// client が空か知らない窓なら、全部を中身ごと
+func (h *Hub) ScreenRows(client string) ([]storage.Page, []storage.Folder, []map[string]any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	pages, folders := h.tables()
+	if c, ok := h.clients[client]; ok {
+		for i, p := range pages {
+			if !h.holds(c, p.ID) {
+				pages[i].Body = h.pageMeta(p.ID, p.Body)
+			}
+		}
+	}
 	return pages, folders, h.unreadableBooks()
 }
 

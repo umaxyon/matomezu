@@ -71,6 +71,12 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:screen": ["@matomezu/control-center:screen"],
     "@matomezu/taskboard:ticket-screen": ["@matomezu/taskboard:ticket-screen-view"],
     "@matomezu/control-center:side": ["@matomezu/taskboard:project-list"],
+    "@matomezu/control-center:content-areas": [
+      "@matomezu/control-center:mailbox-area",
+      "@matomezu/control-center:library-area",
+      "@matomezu/control-center:projects-area",
+    ],
+    "@matomezu/control-center:footer-frames": ["@matomezu/control-center:workroom-footer"],
     "@matomezu/control-center:projects": ["@matomezu/taskboard:taskboard"],
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
@@ -144,11 +150,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-open-history",
     ],
     "@matomezu/base:annotation-icon": ["@matomezu/base:note-icon", "@matomezu/base:mark-icon"],
-    "@matomezu/base:corner-statuses": [
-      "@matomezu/base:alert-status",
-      "@matomezu/base:folded-note-status",
-      "@matomezu/base:read-note-status",
-    ],
+    "@matomezu/base:corner-statuses": ["@matomezu/base:folded-note-status", "@matomezu/base:read-note-status"],
   },
   menus: {
     "@matomezu/base:stage-menu": [

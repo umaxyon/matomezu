@@ -1,4 +1,4 @@
-// 名前とタイプだけを読む所（スクラップトレイの行・ワーカーブックのページの一覧）のための、ページの表の行の引き方: 中身を持っていない、ページメタだけの行でもよい
+// 名前とタイプだけを読む所（スクラップトレイの行・ワーカーブックのページの一覧・郵便の行き先のページ）のための、ページの表の行の引き方: 中身を持っていない、ページメタだけの行でもよい
 
 import type { Library, PageRow } from "../../../core/folders"
 import { atOutsidePagePlace, inTrash, NO_OUTERMOST, outermostOf, type StageEntry } from "../../../core/folders-tree"

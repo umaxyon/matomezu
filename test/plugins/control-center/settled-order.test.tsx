@@ -33,6 +33,7 @@ const row = (id: string, state: WorkroomRow["state"], requestedAt?: string): Wor
   activity: "unknown",
   contextUse: NO_CONTEXT_USE,
   refreshable: false,
+  pendingUpdate: "none",
 })
 
 const ids = (rows: readonly WorkroomRow[]) => rows.map(r => r.room.id)

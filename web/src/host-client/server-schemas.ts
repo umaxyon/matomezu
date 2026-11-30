@@ -86,15 +86,28 @@ export const HostStatusSchema = z.object({
   wsl: z.boolean().optional(),
   failed: z.enum(["port-in-use", "listen"]).optional(),
   wslProxy: z
-    .enum(["starting", "running", "unavailable", "update-windows", "update-this", "port-in-use", "listen", "stopped"])
+    .enum([
+      "starting",
+      "not-listening",
+      "running",
+      "unavailable",
+      "update-windows",
+      "update-this",
+      "port-in-use",
+      "listen",
+      "stopped",
+    ])
     .optional(),
   wslProxyAddrs: z.array(z.string()).optional(),
+  firewall: z.enum(["allowed", "absent", "ineffective"]).optional(),
+  connect: z.boolean().optional(),
 })
 export const HostPeersSchema = z.object({
   paired: z.array(
     z.object({
       hostId: z.string(),
       label: z.string(),
+      userLabel: z.string(),
       state: z.enum(["connected", "unreachable", "key-mismatch", "update-this", "update-that"]),
       workrooms: z
         .array(
@@ -105,14 +118,18 @@ export const HostPeersSchema = z.object({
           }),
         )
         .optional(),
-      lastSeen: z.string().optional(),
       addr: z.string().optional(),
       reverseOnly: z.boolean().optional(),
       name: z.string().optional(),
       userName: z.string().optional(),
+      acceptsPluginMessages: z.boolean().optional(),
+      enabledPlugins: z.array(z.string()).optional(),
     }),
   ),
-  found: z.array(z.object({ hostId: z.string(), name: z.string(), userName: z.string(), addr: z.string() })),
+  found: z.array(
+    z.object({ hostId: z.string(), name: z.string(), userName: z.string(), label: z.string(), addr: z.string() }),
+  ),
+  requests: z.array(z.object({ request: z.string(), label: z.string() })),
   pairing: z
     .object({
       phase: z.enum([
@@ -129,6 +146,7 @@ export const HostPeersSchema = z.object({
       hostId: z.string().optional(),
       name: z.string().optional(),
       userName: z.string().optional(),
+      label: z.string().optional(),
       code: z.string().optional(),
       reason: z.string().optional(),
     })
@@ -168,6 +186,7 @@ export const DataSchema = z.object({
         wake: z.literal("reaches").optional(),
         contextUse: CONTEXT_USE.optional(),
         refreshable: z.literal(true).optional(),
+        pendingUpdate: z.literal("restart").optional(),
       }),
     )
     .optional(),
@@ -186,6 +205,12 @@ const rowSchema = <K extends "page" | "folder">(field: K) =>
 // ページ・フォルダ 1 つの、前と後（置き場所の形のまま。無い側は none）
 const RowSides = z.object({ before: z.unknown(), after: z.unknown() })
 const LibrarySides = z.object({ pages: z.record(z.string(), RowSides), folders: z.record(z.string(), RowSides) })
+// POST /api/hold の答え: 名乗ったステージエントリの中の全部のページ（中身ごと）
+export const HOLD_ANSWER = z.object({
+  pages: z.array(z.object({ id: z.string(), page: z.unknown(), version: z.number().int() })),
+})
+// POST /api/asset-pages の答え: アセットを指すページの id
+export const ASSET_PAGES_ANSWER = z.object({ pages: z.array(z.string()) })
 export const ChangedSchema = z.object({
   pages: z.array(rowSchema("page")),
   folders: z.array(rowSchema("folder")),
@@ -222,6 +247,7 @@ export const ParticipantLiveSchema = z.object({
   wake: z.literal("reaches").optional(),
   contextUse: CONTEXT_USE.optional(),
   refreshable: z.literal(true).optional(),
+  pendingUpdate: z.literal("restart").optional(),
 })
 export const TouchedSchema = z.object({ book: z.string(), at: z.string() })
 export const AnnotationsSchema = z.object({ page: z.string(), annotations: z.unknown() })

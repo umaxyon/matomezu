@@ -36,6 +36,8 @@ type SessionTalk struct {
 	ForAI     string    `json:"forAi,omitempty"`     // AI にだけ伝える英語の文: 前の会話から移した参加者（carriedText）と、ターンの入力が通り道に貸した知らせの文（WokenBy）なら wokenText
 	WorkTitle string    `json:"workTitle,omitempty"` // 作業名（WorkTitle。書かないなら空）
 	LeftTitle string    `json:"leftTitle,omitempty"` // ワークルームから外れたセッションに 1 度だけ書く名前（セッション名だけに書き、ADE のワークスペースの表示名には書かない。departure.go）
+	// PartMismatchSeen は、添えられた partMismatch を常駐が受けた（伝えるかは常駐が決め、伝える文は ForAI に入る。受けない古い常駐なら、フックがその場で伝える。part_mismatch.go）
+	PartMismatchSeen bool `json:"partMismatchSeen,omitempty"`
 }
 
 // wokenText は、ターンの入力が通り道に貸した知らせの文（幾つかを改行でつないだ物も。知らせが利用者の入力の道で届いた）ときに AI に伝える文。入力だけでは利用者の言葉と見分けが付かないので、ハーネスの側から添える
@@ -96,7 +98,7 @@ func (h *Hub) userJoinedText(w Welcome) string {
 
 // TalkedBy は、セッション sessionID のターンの始まりについての答え。先にAI のプログラムのプロセス id host の参加者に結び直し、candidates があれば、link が合う参加者にセッション id を結ぶ。
 // sessionID が空なら、結びつけも知らせもしない
-func (h *Hub) TalkedBy(sessionID, host string, candidates []string) (SessionTalk, error) {
+func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string) (SessionTalk, error) {
 	if sessionID == "" {
 		return SessionTalk{Welcomes: []Welcome{}}, nil
 	}
@@ -116,7 +118,7 @@ func (h *Hub) TalkedBy(sessionID, host string, candidates []string) (SessionTalk
 		heard[strings.ToLower(c)] = true
 	}
 	h.mu.Lock()
-	changed := h.rebindByHost(records, sessionID, host)
+	changed := h.rebindByHost(records, sessionID, p)
 	bound := false
 	var told []Welcome
 	var toldIDs []string
@@ -124,7 +126,7 @@ func (h *Hub) TalkedBy(sessionID, host string, candidates []string) (SessionTalk
 	for _, s := range records {
 		n := h.participantNotes[s.ID]
 		if s.sitting() && n.SessionID == "" && heard[strings.ToLower(s.Link)] {
-			h.bindSession(s.ID, sessionID, boundByHook, host)
+			h.bindSession(s.ID, sessionID, boundByHook, p)
 			n = h.participantNotes[s.ID]
 			changed = true
 		}

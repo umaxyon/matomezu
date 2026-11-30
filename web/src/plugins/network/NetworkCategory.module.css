@@ -1,4 +1,4 @@
-/* 入口が開いているときの行（待っている所・鍵の印） */
+/* 入口が開いているときの行（待ち受けアドレス・鍵の印） */
 .rows {
   display: flex;
   flex-direction: column;
@@ -71,4 +71,40 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+/* ファイアウォールの行（matomezuを［許可する｜許可しない］と、その下の注意の行・赤い行） */
+.firewall {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.danger {
+  margin: 0;
+  color: var(--skin-danger);
+}
+.warn {
+  margin: 0;
+  color: var(--skin-warn);
+}
+
+/* ファイアウォールの許可・取り消しで、Windows の応え（UAC と規則の読み直し）を待つ間に回る印 */
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--skin-border);
+  border-top-color: var(--skin-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
 }

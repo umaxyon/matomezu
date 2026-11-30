@@ -1,7 +1,8 @@
-// 設定カテゴリ「ネットワーク」: ホスト名・ほかのホストとつなぐ・待っている所・鍵の印・AI 用ホストリストに載せるワークルーム・開けなかった理由・WSL の案内
+// 設定カテゴリ「ネットワーク」: ホスト名・ほかのホストとつなぐ・待ち受けアドレス・鍵の印・AI 用ホストリストに載せるワークルーム・開けなかった理由・WSL の案内
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { userSetting } from "../../../web/src/core/settings"
+import { SETTINGS_SET, USER_NAME } from "../../../web/src/plugins/base/settings"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "../../../web/src/plugins/network"
 import { shownHostKey } from "../../../web/src/plugins/network/NetworkCategory"
@@ -15,8 +16,9 @@ afterEach(cleanup)
 
 const HOST_ID = "7f3a91c20b5ed4a8".padEnd(64, "0")
 
-function openNetwork() {
+function openNetwork({ userName = "alice" }: { userName?: string } = {}) {
   const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  if (userName) store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: userName } })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
@@ -49,10 +51,10 @@ test("ホスト名とつなぐの項目は「ネットワーク」に並び、�
   expect(within(general).queryByText("ホストとつなぐ")).toBeNull()
 })
 
-test("つなぐを入にし、入口が開くと、待っている所（番地ごとにコピー）と鍵の印を出す。開けなければ理由の 1 行を出す。切なら出さない", () => {
+test("つなぐを入にし、入口が開くと、待ち受けアドレス（番地ごとにコピー）と鍵の印を出す。開けなければ理由の 1 行を出す。切なら出さない", () => {
   const { panel, setStatus, value } = openNetwork()
   setStatus({})
-  expect(within(panel()).queryByText("待っている所")).toBeNull()
+  expect(within(panel()).queryByText("待ち受けアドレス")).toBeNull()
   fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
   expect(value(CONNECT_HOSTS.id)).toBe(true)
   setStatus({ open: true, port: 41234, addrs: ["192.168.1.10", "10.0.0.5"] })
@@ -62,11 +64,35 @@ test("つなぐを入にし、入口が開くと、待っている所（番地�
   expect(within(panel()).getByText("7F3A 91C2 0B5E D4A8 …")).toBeTruthy()
   setStatus({ port: 41234, failed: "port-in-use" })
   expect(within(panel()).getByText("ポート 41234 がほかのプログラムに使われていて開けません")).toBeTruthy()
-  expect(within(panel()).queryByText("待っている所")).toBeNull()
+  expect(within(panel()).queryByText("待ち受けアドレス")).toBeNull()
   setStatus({ failed: "listen" })
   expect(within(panel()).getByText("ほかのホストを待つ入口を開けませんでした")).toBeTruthy()
   fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
   expect(within(panel()).queryByText("ほかのホストを待つ入口を開けませんでした")).toBeNull()
+})
+
+test("ユーザー名が空なら、つなぐを入にせず「ユーザー名を入力してください」を出す。つなぐ間はユーザー名を空にできず、入れた文字は保存してある名前に戻る", () => {
+  const { panel, value } = openNetwork({ userName: "" })
+  const notice = () => screen.queryByRole("alertdialog", { name: "ユーザー名を入力してください" })
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  expect(value(CONNECT_HOSTS.id)).toBe(false)
+  expect(notice()).toBeTruthy()
+  fireEvent.click(within(notice() as HTMLElement).getByRole("button", { name: "閉じる" }))
+  expect(notice()).toBeNull()
+  fireEvent.click(screen.getByRole("tab", { name: "全体" }))
+  const name = () =>
+    within(screen.getByRole("tabpanel", { name: "全体" })).getByLabelText("ユーザー名") as HTMLInputElement
+  fireEvent.change(name(), { target: { value: "alice" } })
+  fireEvent.blur(name())
+  fireEvent.click(screen.getByRole("tab", { name: "ネットワーク" }))
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  expect(value(CONNECT_HOSTS.id)).toBe(true)
+  fireEvent.click(screen.getByRole("tab", { name: "全体" }))
+  fireEvent.change(name(), { target: { value: " " } })
+  fireEvent.blur(name())
+  expect(notice()).toBeTruthy()
+  expect(value(USER_NAME.id)).toBe("alice")
+  expect(name().value).toBe("alice")
 })
 
 test("WSL で動いていて、つなぐが入でポートが決まっていれば、このホストからつなぐ案内と、相手からも見つけられるようにする手引きを出す", () => {
@@ -76,12 +102,14 @@ test("WSL で動いていて、つなぐが入でポートが決まっていれ�
   fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
   setStatus({ wsl: true, open: true, port: 41234, addrs: ["172.21.69.139"] })
   expect(within(panel()).getByText("WSL では、ほかのマシンからこのホストは見つかりません")).toBeTruthy()
-  expect(within(panel()).getByText("このホストから相手の待っている所を入れてつなぐと、両方から使えます")).toBeTruthy()
+  expect(
+    within(panel()).getByText("このホストから相手の待ち受けアドレスを入れてつなぐと、両方から使えます"),
+  ).toBeTruthy()
   expect(within(panel()).getByText("相手からも見つけられるようにするには")).toBeTruthy()
   expect(within(panel()).getByText(/-LocalPorts 41234/)).toBeTruthy()
 })
 
-test("NAT の WSL では WSLプロキシの札を出す。稼働中は Windows の番地を待っている所に出し、WSL の手引きは出さない。非稼働は様子ごとの訳と、立たなかった・止まれば［立て直す］、ポートが使われていれば［別のポートにする］", () => {
+test("NAT の WSL では WSLプロキシの札を出す。稼働中は Windows の番地を待ち受けアドレスに出し、WSL の手引きは出さない。立てている間は出さない。非稼働は様子ごとの訳と、立たなかった・止まれば［立て直す］、ポートが使われていれば［別のポートにする］", () => {
   const { panel, setStatus } = openNetwork()
   fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
   const base = { wsl: true, open: true, port: 41234, addrs: ["172.21.69.139"] }
@@ -111,7 +139,8 @@ test("NAT の WSL では WSLプロキシの札を出す。稼働中は Windows �
     "Windows側とWSL側のmatomezuのバージョンを合わせると中継プロキシが稼働し、LAN内にmatomezuが公開されます",
   )
   expect(within(panel()).getByRole("button", { name: "立て直す" })).toBeTruthy()
-  why("starting", "Windows側で中継プロキシを立てています")
+  setStatus({ ...base, wslProxy: "starting" })
+  expect(within(panel()).queryByText("WSLプロキシ非稼働")).toBeNull()
   expect(within(panel()).queryByRole("button", { name: "立て直す" })).toBeNull()
   why("listen", "Windows側で待ち受けを開けませんでした")
   expect(within(panel()).getByRole("button", { name: "立て直す" })).toBeTruthy()
@@ -119,6 +148,31 @@ test("NAT の WSL では WSLプロキシの札を出す。稼働中は Windows �
   expect(within(panel()).getByRole("button", { name: "立て直す" })).toBeTruthy()
   why("port-in-use", "Windows でポート 41234 がほかに使われています")
   expect(within(panel()).getByRole("button", { name: "別のポートにする" })).toBeTruthy()
+})
+
+test("NAT の WSL で許可する前（WSLプロキシが LAN で待っていない）は、WSLプロキシの札と WSL の手引きを出さず、ファイアウォールの行だけを出す。許可したあとは、札の下にファイアウォールの行、その下に待ち受けアドレス", () => {
+  const { panel, setStatus } = openNetwork()
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  setStatus({ wsl: true, open: false, connect: true, wslProxy: "not-listening", firewall: "absent" })
+  expect(within(panel()).getByRole("radio", { name: "matomezu を許可する" })).toBeTruthy()
+  expect(within(panel()).queryByText("WSLプロキシ非稼働")).toBeNull()
+  expect(within(panel()).queryByText("WSLプロキシ稼働中")).toBeNull()
+  setStatus({ wsl: true, open: true, port: 41234, connect: true, wslProxy: "not-listening", firewall: "allowed" }) // 許可して、待ち始めの答えを待つ間
+  expect(within(panel()).queryByText("相手からも見つけられるようにするには")).toBeNull()
+  setStatus({
+    wsl: true,
+    open: true,
+    port: 41234,
+    connect: true,
+    wslProxy: "running",
+    wslProxyAddrs: ["192.168.1.20"],
+    firewall: "allowed",
+  })
+  const text = panel().textContent ?? ""
+  const badge = text.indexOf("WSLプロキシ稼働中")
+  const row = text.indexOf("ファイアウォール設定")
+  const addr = text.indexOf("192.168.1.20:41234")
+  expect(badge >= 0 && badge < row && row < addr).toBe(true)
 })
 
 test("覚えたポートが使われていれば［別のポートにする］を出し、確かめのダイアログで頼む。どちらで閉じても「ネットワーク」に戻る", async () => {
@@ -134,6 +188,7 @@ test("覚えたポートが使われていれば［別のポートにする］�
       },
     },
   })
+  store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: "alice" } })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
@@ -187,6 +242,7 @@ test("WSLプロキシが止まれば［立て直す］で立て直しを頼み�
       },
     },
   })
+  store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: "alice" } })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
@@ -227,4 +283,71 @@ test("AI 用ホストリストに載せるこのホストのワークルーム�
   expect(value(LISTED_WORKROOMS_SETTING.id)).toBe("all")
   expect(stored(LISTED_WORKROOMS_SETTING.id)).toBe(false)
   expect(all().checked).toBe(true)
+})
+
+test("Windows で直に動くときは、つなぐの下にファイアウォールの［許可する｜許可しない］と赤い行を出す。押すと頼み、答えるまで押せず、回る印を出す。取り消しを頼んだら待ち受けアドレスを隠す。つなぐの横にも、常駐が合わせ終えるまで回る印。許可が効かなければ 1 行を出し、「許可しない」の側に置く", async () => {
+  const asked: unknown[] = []
+  let answer: () => void = () => {}
+  const store = createMatomezu({
+    controlCenter: CONTROL_CENTER.id,
+    books: [],
+    lang: "ja",
+    plugins: BUILTIN_UI,
+    hostsHost: {
+      ask: r => {
+        if (r.kind === "firewall") asked.push(r)
+        return r.kind === "firewall" ? new Promise<void>(resolve => (answer = resolve)) : Promise.resolve()
+      },
+    },
+  })
+  store.actions.perform(SETTINGS_SET.id, { values: { [USER_NAME.id]: "alice" } })
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  const setStatus = (s: Partial<HostStatus>) =>
+    act(() => store.setHostStatus({ hostId: HOST_ID, name: "d", osHostName: "d", open: false, ...s }))
+  fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
+  fireEvent.click(screen.getByRole("tab", { name: "ネットワーク" }))
+  const panel = () => screen.getByRole("tabpanel", { name: "ネットワーク" })
+  const allow = () => within(panel()).getByRole("radio", { name: "matomezu を許可する" }) as HTMLInputElement
+  const deny = () => within(panel()).getByRole("radio", { name: "matomezu を許可しない" }) as HTMLInputElement
+  const waitingServer = () => within(panel()).queryByRole("status", { name: "常駐の応えを待っています" })
+  setStatus({})
+  expect(waitingServer()).toBeNull()
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  expect(within(panel()).queryByText("ファイアウォール設定")).toBeNull()
+  // 常駐が規則を読み終えて、つなぐに合わせ終えるまで、切り替えの横に回る印
+  expect(waitingServer()).toBeTruthy()
+
+  setStatus({ firewall: "absent", connect: true })
+  expect(waitingServer()).toBeNull()
+  expect(within(panel()).getByText("ファイアウォール設定")).toBeTruthy()
+  expect(within(panel()).getByText("公衆LANでの許可は推奨しません")).toBeTruthy()
+  expect(deny().checked).toBe(true)
+  expect(within(panel()).queryByText("待ち受けアドレス")).toBeNull()
+  fireEvent.click(allow())
+  expect(asked).toEqual([{ kind: "firewall", allow: true }])
+  expect(allow().checked).toBe(true)
+  expect(allow().disabled && deny().disabled).toBe(true)
+  expect(within(panel()).getByRole("status", { name: "Windows の応えを待っています" })).toBeTruthy()
+  setStatus({ firewall: "allowed", connect: true, open: true, port: 41234, addrs: ["192.168.1.10"] })
+  await act(async () => answer())
+  expect(allow().disabled).toBe(false)
+  expect(allow().checked).toBe(true)
+  expect(within(panel()).queryByRole("status", { name: "Windows の応えを待っています" })).toBeNull()
+  expect(within(panel()).getByText("192.168.1.10:41234")).toBeTruthy()
+
+  // 取り消しを頼んだら、答えを待たずに待ち受けアドレスを隠す
+  fireEvent.click(deny())
+  expect(within(panel()).queryByText("192.168.1.10:41234")).toBeNull()
+  await act(async () => answer())
+  setStatus({ firewall: "ineffective", connect: true })
+  // 効かない赤い行は、切り替えのすぐ下（公衆 LAN の注意の行の上）
+  const ineffective = within(panel()).getByText("許可が有効にできません。責任者に問い合わせてください")
+  const publicLan = within(panel()).getByText("公衆LANでの許可は推奨しません")
+  expect(ineffective.compareDocumentPosition(publicLan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(deny().checked).toBe(true)
+  expect(allow().disabled).toBe(false)
 })

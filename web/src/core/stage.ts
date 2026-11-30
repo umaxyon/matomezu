@@ -22,7 +22,15 @@ import type { CoreCatalog, PageTypeId } from "./core-catalog"
 import { isInStageEntry } from "./def/action"
 import { type EditList, slideIsBackground } from "./def/page-type"
 import { type Library, pageIn } from "./folders"
-import { outsideAsked, outsideBinderIn, outsidePageIn, type StageEntry } from "./folders-tree"
+import {
+  openableBookMetaIn,
+  outsideAsked,
+  outsideBinderIn,
+  outsideBinderMetaIn,
+  outsidePageIn,
+  outsidePageMetaIn,
+  type StageEntry,
+} from "./folders-tree"
 import type { Point, Size } from "./geom"
 import type { AskedOutermost } from "./inspect"
 import type { LibraryAndBooks } from "./library"
@@ -30,7 +38,7 @@ import { type PaperChoice, type ResolvedPaper, resolvePaper } from "./paper"
 import type { ItemPage } from "./placed"
 import { referencePage } from "./references"
 import { sameData } from "./same"
-import type { BinderEntry, Book, Page, ReferenceEntry } from "./schema/book"
+import type { BinderEntry, BinderMeta, Book, BookMeta, Page, ReferenceEntry } from "./schema/book"
 import { clampPan, contentSize, paperOrigin } from "./viewport"
 
 // 開いているブックと、その中で開いているもの。開いているものは 3 通り:
@@ -335,17 +343,30 @@ export const openedBook = (
     ? books[opened.outermost.id]
     : undefined
 
+// ステージで開いている物 opened のブックの、ブックメタ（中身を持っていないブックも。ブックを開いていない・もう無ければ undefined）。ブックの中の物を開くのは、これで足りる
+export const openedBookMeta = (
+  library: Library,
+  opened: Opened | typeof NOTHING_OPENED | undefined,
+): BookMeta | undefined =>
+  opened !== undefined && opened !== NOTHING_OPENED && opened.outermost.kind === "book"
+    ? openableBookMetaIn(library, opened.outermost.id)
+    : undefined
+
 // ステージで開いている物 opened のうち、アクションを使えるかを問う相手: ブックか、ブックでないステージエントリ（ブックの外のページ・バインダ）なら開いているページ 1 枚。
 // 何も開いていない・もう無ければ undefined
 export function askedOutermostOf(
   from: LibraryAndBooks,
   opened: Opened | typeof NOTHING_OPENED | undefined,
 ): AskedOutermost | undefined {
-  const book = openedBook(from.books, opened)
+  // 問いはブックメタとページメタで組む（中身を持っていない物にも、持っているときと同じ答え。組んだブックが在れば、それを渡せば inspect がブックメタに落とす）
+  if (opened === undefined || opened === NOTHING_OPENED) return undefined
+  const { kind, id } = opened.outermost
+  const book = kind === "book" ? (from.books[id] ?? openableBookMetaIn(from, id)) : undefined
   if (book) return { book }
-  const page = openedOutside(from, opened)
-  if (!page || opened === undefined || opened === NOTHING_OPENED) return undefined
-  const binder = opened.outermost.kind === "binder" ? outsideBinderIn(from, opened.outermost.id) : undefined
+  if (kind === "book" || opened.kind !== "page") return undefined
+  const binder = kind === "binder" ? outsideBinderMetaIn(from, id) : undefined
+  const page = kind === "page" ? outsidePageMetaIn(from, id) : binder?.lineup.find(p => p.id === opened.page)
+  if (!page) return undefined
   const asked = outsideAsked(from.folders, page)
   return binder ? { ...asked, binder } : asked
 }
@@ -381,7 +402,7 @@ function openedAt(catalog: CoreCatalog, outermost: StageEntry, page: Page): Open
 }
 
 // ブック book の参照エントリ reference を開いた形（選んだページは無し・広さは知らせを待つ）
-const openedRef = (book: Pick<Book, "id">, reference: string, chosen: string = NO_PAGE): OpenedReference => ({
+const openedRef = (book: Pick<BookMeta, "id">, reference: string, chosen: string = NO_PAGE): OpenedReference => ({
   kind: "reference",
   outermost: entryOf(book),
   reference,
@@ -390,7 +411,7 @@ const openedRef = (book: Pick<Book, "id">, reference: string, chosen: string = N
 })
 
 // ブック book の、並びの最初を開いた形: 最初がページならそのページ、バインダならその最初のページ（空のバインダならバインダ）、参照エントリならそれ。並びが空なら何も開かない
-function openedFirst(catalog: CoreCatalog, book: Book): Opened {
+function openedFirst(catalog: CoreCatalog, book: BookMeta): Opened {
   const [first] = lineupOf(book)
   if (!first) return { kind: "none", outermost: entryOf(book) }
   if (first.kind === "reference") return openedRef(book, first.id)
@@ -398,7 +419,7 @@ function openedFirst(catalog: CoreCatalog, book: Book): Opened {
 }
 
 // ブック book のバインダ binder を開いた形: 中の最初のページ（空なら、バインダ。バインダが無ければ何も開かない）
-function openedIn(catalog: CoreCatalog, book: Book, binder: string): Opened {
+function openedIn(catalog: CoreCatalog, book: BookMeta, binder: string): Opened {
   const found = findBinder(book, binder)
   if (found === NO_BINDER) return { kind: "none", outermost: entryOf(book) }
   const [first] = found.lineup
@@ -408,7 +429,7 @@ function openedIn(catalog: CoreCatalog, book: Book, binder: string): Opened {
 }
 
 // ブックを開く（並びの最初）。ずらす量は紙の左上に戻し（初めの位置 start が届いたらそこへ合わせる。starting）、印刷プレビューは閉じる（開く前の倍率に戻す）
-export function openBook(catalog: CoreCatalog, stage: Stage, book: Book): Stage {
+export function openBook(catalog: CoreCatalog, stage: Stage, book: BookMeta): Stage {
   return settle(leave(opening(edited(stage), openedFirst(catalog, book))), ORIGIN)
 }
 
@@ -421,7 +442,7 @@ export function openOutsidePage(catalog: CoreCatalog, stage: Stage, page: Page):
 
 // ブックの外のバインダ binder を開く: page のページ（名指さなければ最初のページ。そのバインダに無いページなら最初のページ）。ずらす量と印刷プレビューは openBook と同じ。
 // そのバインダをもう開いていれば、名指したページへ替えるだけ（名指さない・背景編集モードの間は、同じ値を返す。そのページをもう開いていれば、印刷プレビューを閉じるだけ）
-export function openOutsideBinder(catalog: CoreCatalog, stage: Stage, binder: BinderEntry, page?: string): Stage {
+export function openOutsideBinder(catalog: CoreCatalog, stage: Stage, binder: BinderMeta, page?: string): Stage {
   const found = binder.lineup.find(p => p.id === page) ?? binder.lineup[0]
   if (!found) return stage
   const o = stage.opened
@@ -434,9 +455,10 @@ export function openOutsideBinder(catalog: CoreCatalog, stage: Stage, binder: Bi
 
 // 開いているブックのページを開く（開いているブックの、あるページだけ）。ずらす量は紙の左上に戻す（初めの位置が届いたらそこへ合わせる）。
 // 印刷プレビューの間なら閉じて、そのページの編集にする（開いていたページなら、閉じるのと同じ）
-export function openPage(catalog: CoreCatalog, stage: Stage, book: Book, page: string): Stage {
+export function openPage(catalog: CoreCatalog, stage: Stage, book: BookMeta, page: string): Stage {
   const o = stage.opened
-  const found = foundPage(findPage(book, page))
+  const at = findPage(book, page)
+  const found = at === NO_PAGE ? undefined : at.page
   if (o === NOTHING_OPENED || o.outermost.id !== book.id || !found) return stage
   if (shownPageId(o) === page) return closePrintPreview(stage)
   if (editingBackground(stage)) return stage // 背景編集モードの間は、ページを替えない
@@ -445,7 +467,7 @@ export function openPage(catalog: CoreCatalog, stage: Stage, book: Book, page: s
 }
 
 // 開いているブックのバインダを開く（中の最初のページ。空ならバインダ）。そのバインダのページか、そのバインダをもう開いていれば、印刷プレビューを閉じるだけ
-export function openBinder(catalog: CoreCatalog, stage: Stage, book: Book, binder: string): Stage {
+export function openBinder(catalog: CoreCatalog, stage: Stage, book: BookMeta, binder: string): Stage {
   const o = stage.opened
   if (o === NOTHING_OPENED || o.outermost.id !== book.id || findBinder(book, binder) === NO_BINDER) return stage
   if (binderOf(book, o) === binder) return closePrintPreview(stage)
@@ -455,7 +477,7 @@ export function openBinder(catalog: CoreCatalog, stage: Stage, book: Book, binde
 
 // 開いているブックの参照エントリ reference を開く（指す先がバインダなら、選んだページ chosen。無ければ最初のページ）。ずらす量は左上に戻す。
 // それをもう開いていれば、ページを替えるだけ（名指さなければ印刷プレビューを閉じるだけ）。背景編集モードの間は替えない
-export function openReference(stage: Stage, book: Book, reference: string, chosen?: string): Stage {
+export function openReference(stage: Stage, book: BookMeta, reference: string, chosen?: string): Stage {
   const o = stage.opened
   if (o === NOTHING_OPENED || o.outermost.id !== book.id || !findReference(book, reference)) return stage
   if (editingBackground(stage)) return stage
@@ -465,7 +487,7 @@ export function openReference(stage: Stage, book: Book, reference: string, chose
 }
 
 // 開いているものが入っているバインダの id（空のバインダを開いていればそのバインダ。バインダの外のページか、何も開いていなければ NO_BINDER）
-export function binderOf(book: Book, opened: Opened | typeof NOTHING_OPENED): string {
+export function binderOf(book: BookMeta, opened: Opened | typeof NOTHING_OPENED): string {
   if (opened === NOTHING_OPENED) return NO_BINDER
   if (opened.kind === "binder") return opened.binder
   if (opened.kind !== "page") return NO_BINDER

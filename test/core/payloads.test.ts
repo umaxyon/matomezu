@@ -29,10 +29,23 @@ const SEND = {
     payloads: [payload],
   }),
 }
+const receiver = (name: string, receivesFrom?: unknown) => ({
+  id: `@ex/pay:${name}`,
+  title,
+  aiDescription: "Receive into a card.",
+  target: CARD,
+  receives: "messages",
+  ...(receivesFrom === undefined ? {} : { receivesFrom }),
+  args: z.strictObject({}),
+  run: (_now: unknown, _args: unknown, ctx: { newId(): string }) => ({ next: { id: ctx.newId() }, result: {} }),
+})
+const OWN = receiver("own")
+const NAMED = receiver("named", ["@ex/other"])
+const ANY = receiver("any", "any")
 const EX = {
   id: "@ex/pay",
   subjects: [SUBJECT],
-  actions: [SEND],
+  actions: [SEND, OWN, NAMED, ANY],
   controlCenters: [{ id: CENTER, actions: [], subjects: [CARD] }],
 } as unknown as Plugin
 const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], CENTER).catalog.core
@@ -48,9 +61,30 @@ const run = (actor: Actor) =>
     actor,
   })
 
-test("利用者とワークルームに入っている AI なら、送る matomezu ペイロードを結果に載せる（送り手は常駐が行った者から決める）", () => {
-  expect(run(USER)).toMatchObject({ ok: true, payloads: [payload] })
-  expect(run(AI)).toMatchObject({ ok: true, payloads: [payload] })
+test("利用者とワークルームに入っている AI なら、送る matomezu ペイロードを、返したアクションのプラグインを添えて結果に載せる（送り手は常駐が行った者から決める）", () => {
+  expect(run(USER)).toMatchObject({ ok: true, payloads: [{ ...payload, plugin: "@ex/pay" }] })
+  expect(run(AI)).toMatchObject({ ok: true, payloads: [{ ...payload, plugin: "@ex/pay" }] })
+})
+
+test("レシーバーは、receivesFrom の許すプラグインが送った 1 通だけを受ける（省けば同じプラグインだけ。名指しの並びには自分も入る）", () => {
+  const receive = (id: string, plugin: string) =>
+    performIn(empty, id as never, {}, undefined, {
+      catalog,
+      controlCenter: CENTER,
+      lang: "en",
+      newId: () => "c1",
+      now: "2026-11-28T00:00:00.000Z",
+      today: "2026-11-28",
+      actor: USER,
+      received: { envelope: "e1", from: { kind: "user" }, plugin },
+    }).ok
+  expect([receive(OWN.id, "@ex/pay"), receive(OWN.id, "@ex/other")]).toEqual([true, false])
+  expect([receive(NAMED.id, "@ex/pay"), receive(NAMED.id, "@ex/other"), receive(NAMED.id, "@ex/third")]).toEqual([
+    true,
+    true,
+    false,
+  ])
+  expect(receive(ANY.id, "@ex/third")).toBe(true)
 })
 
 test("ワークルームに入っていない AI は送れない（書けない AI は、アクションそのものを断られる）", () => {

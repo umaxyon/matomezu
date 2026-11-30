@@ -5,7 +5,7 @@ import { createStore } from "zustand/vanilla"
 import { USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
-import { NO_ASSET_URL } from "../core/assets"
+import { NO_ASSET_URL, pagesUsingAsset } from "../core/assets"
 import { findReference, readLibrary } from "../core/book"
 import { bulkActionOf, entersLibraryHistory, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId } from "../core/catalog"
@@ -14,12 +14,13 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
-import { type Folder, homeOver, type Library, type PageRow, type TableChanges } from "../core/folders"
-import { recordsOf } from "../core/folders-books"
+import { type Folder, homeOver, isHeld, type Library, type PageRow, type TableChanges } from "../core/folders"
+import { holdsContents, recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
-import { outsideBinderIn, outsidePageIn } from "../core/folders-tree"
+import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
 import { deepFreeze } from "../core/freeze"
+import { heldEntriesIn } from "../core/held"
 import {
   changesByCause,
   HISTORY_LIMIT,
@@ -34,9 +35,10 @@ import {
   rowChangesOf,
 } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
-import { openablePage } from "../core/library"
+import { openablePage, openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform"
 import { performIn } from "../core/perform-world"
+import type { ItemPage } from "../core/placed"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
@@ -47,7 +49,7 @@ import {
   NO_PAGE,
   NOTHING_OPENED,
   openBook,
-  openedBook,
+  openedBookMeta,
   openedEntry,
   openedPage,
   openOutsideBinder,
@@ -296,6 +298,64 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       checkSeen()
   })
   const { getState, setState } = store
+  // 中身を持ったら行う事（ステージの id ごと。entry は頼んだときにそのステージが開いていた物）。窓か表が替わるたびに確かめる
+  const heldWaits = new Map<string, { entry: string; run: () => void }>()
+  const runHeldWaits = () => {
+    for (const [stage, wait] of [...heldWaits]) {
+      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
+      if (entry !== wait.entry) heldWaits.delete(stage)
+      else if (holdsContents(getState(), entry)) {
+        heldWaits.delete(stage)
+        wait.run()
+      }
+    }
+  }
+  // 一時に中身を頼んで、全部持ったら行う事（entries は頼んだステージエントリ。行う前に askedContents から外す）
+  let askedWaits: { entries: readonly string[]; run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void }[] =
+    []
+  const heldPageOf = (page: string) => openablePage(getState(), page)?.page ?? NO_PAGE
+  const runAskedWaits = () => {
+    const ready = askedWaits.filter(w => w.entries.every(id => holdsContents(getState(), id)))
+    if (ready.length === 0) return
+    askedWaits = askedWaits.filter(w => !ready.includes(w))
+    releaseAsked(ready.flatMap(w => w.entries))
+    // 1 つが投げても、残りは行う（投げた物は、表を変えた呼び手を止めないように、あとで投げ直す）
+    for (const w of ready) {
+      try {
+        w.run(heldPageOf)
+      } catch (e) {
+        queueMicrotask(() => {
+          throw e
+        })
+      }
+    }
+  }
+  // 頼んだ数だけ並べた askedContents から、entries を 1 つずつ外す
+  const releaseAsked = (entries: readonly string[]) => {
+    const left = [...getState().askedContents]
+    for (const id of entries) {
+      const at = left.indexOf(id)
+      if (at >= 0) left.splice(at, 1)
+    }
+    setState({ askedContents: left })
+  }
+  state.subscribe((now, was) => {
+    const tables = now.pages !== was.pages || now.folders !== was.folders
+    if (heldWaits.size > 0 && (now.window !== was.window || tables)) runHeldWaits()
+    if (askedWaits.length > 0 && tables) runAskedWaits()
+  })
+  // 窓が中身を持つステージエントリ（core/held.ts）。窓と表と機能台帳が替わったときだけ決め直す
+  let heldWas: { key: readonly unknown[]; entries: readonly string[] } | undefined
+  const heldEntries = (): readonly string[] => {
+    const now = getState()
+    const key = [catalog, now.window, now.pages, now.folders, now.books, now.askedContents]
+    if (!heldWas || key.some((k, i) => k !== heldWas?.key[i])) {
+      const opened = heldEntriesIn(catalog, now, now.window)
+      const asked = [...new Set(now.askedContents)].filter(id => !opened.includes(id))
+      heldWas = { key, entries: asked.length === 0 ? opened : [...opened, ...asked] }
+    }
+    return heldWas.entries
+  }
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
@@ -1018,7 +1078,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
     },
     showBookStage: (bookId, page) => {
-      const book = getState().books[bookId]
+      const book = openableBookMetaIn(getState(), bookId)
       if (!book) return NO_STAGE
       const { win, stage } = shownBook(getState().window, catalog, book)
       if (win !== getState().window) commit({ window: win })
@@ -1028,7 +1088,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     showOutsidePageStage: id => {
       const { pages, folders, window } = getState()
-      const page = outsidePageIn({ pages, folders }, id)
+      const page = outsidePageMetaIn({ pages, folders }, id)
       if (!page) return NO_STAGE
       const { win, stage } = shownOutsidePage(window, catalog, page)
       if (win !== window) commit({ window: win })
@@ -1036,7 +1096,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     openOutsidePage: (stage, id) => {
       const { pages, folders } = getState()
-      const page = outsidePageIn({ pages, folders }, id)
+      const page = outsidePageMetaIn({ pages, folders }, id)
       if (!page || !inWindow(stage)) return NO_STAGE
       withWindow(win =>
         makeCurrent(
@@ -1048,7 +1108,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     showOutsideBinderStage: (id, page) => {
       const { pages, folders, window } = getState()
-      const binder = outsideBinderIn({ pages, folders }, id)
+      const binder = outsideBinderMetaIn({ pages, folders }, id)
       if (!binder) return NO_STAGE
       const { win, stage } = shownOutsideBinder(window, catalog, binder, page)
       if (win !== window) commit({ window: win })
@@ -1056,7 +1116,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     openOutsideBinder: (stage, id, page) => {
       const { pages, folders } = getState()
-      const binder = outsideBinderIn({ pages, folders }, id)
+      const binder = outsideBinderMetaIn({ pages, folders }, id)
       if (!binder || !inWindow(stage)) return NO_STAGE
       withWindow(win =>
         makeCurrent(
@@ -1084,6 +1144,29 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (to.binder !== undefined) actions.openBinder(at, to.binder)
       if (to.reference !== undefined) actions.openReference(at, to.reference)
       return at
+    },
+    whenContentsHeld: (stage, run) => {
+      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
+      if (entry === undefined) return
+      if (holdsContents(getState(), entry)) {
+        heldWaits.delete(stage)
+        run()
+        return
+      }
+      heldWaits.set(stage, { entry, run })
+    },
+    withContentsOf: (entries, run) => {
+      if (entries.every(id => holdsContents(getState(), id))) return run(heldPageOf)
+      askedWaits.push({ entries, run })
+      setState({ askedContents: [...getState().askedContents, ...entries] })
+    },
+    holdContents: entries => {
+      setState({ askedContents: [...getState().askedContents, ...entries] })
+      let held = true
+      return () => {
+        if (held) releaseAsked(entries)
+        held = false
+      }
     },
     showBook: (bookId, page) => actions.showBookStage(bookId, page) !== NO_STAGE,
     setScreenProps: (at, props) => {
@@ -1131,7 +1214,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     closeStage: id => withStageScreen(id, ws => close(ws, id)),
     focusStage: id => withStageScreen(id, ws => focus(ws, id)),
     openBook: (stage, bookId) => {
-      const book = getState().books[bookId]
+      const book = openableBookMetaIn(getState(), bookId)
       // ブックを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1142,12 +1225,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openPage: (stage, page) => {
-      const { books, window, pages, folders } = getState()
+      const { window, pages, folders } = getState()
       const opened = stageIn(window, stage)?.opened
       const at = openedEntry(opened)
       // ブックの外のバインダを開いたステージでは、そのバインダの中のページへ替える
       if (at?.kind === "binder") {
-        const binder = outsideBinderIn({ pages, folders }, at.id)
+        const binder = outsideBinderMetaIn({ pages, folders }, at.id)
         if (binder?.lineup.some(p => p.id === page)) actions.openOutsideBinder(stage, binder.id, page)
         return
       }
@@ -1156,7 +1239,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         if (at.id === page) actions.closePrintPreview(stage)
         return
       }
-      const book = openedBook(books, opened)
+      const book = openedBookMeta({ pages, folders }, opened)
       // ページを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1167,8 +1250,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openReference: (stage, reference, chosen) => {
-      const { books, window } = getState()
-      const book = openedBook(books, stageIn(window, stage)?.opened)
+      const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
       // 参照エントリを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1179,8 +1261,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openBinder: (stage, binder) => {
-      const { books, window } = getState()
-      const book = openedBook(books, stageIn(window, stage)?.opened)
+      const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
       // バインダを開くと、そのブックスクリーンをカレントスクリーンにする
       if (book && inWindow(stage))
         withWindow(win =>
@@ -1191,7 +1272,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         )
     },
     openPageById: (stage, page) => {
-      const at = openablePage(getState(), page)
+      const at = openablePageMeta(getState(), page)
       if (!at) return
       const { kind, id } = at.outermost
       if (openedEntry(stageIn(getState().window, stage)?.opened)?.id === id) actions.openPage(stage, page)
@@ -1376,6 +1457,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       checkSeen()
     },
     checkSeen,
+    heldEntries,
     clipboardEvent,
     search: query => options.search?.(query) ?? Promise.resolve(NO_WIDE_SEARCH_HITS),
     copyText: async text => {
@@ -1387,6 +1469,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return await options.assetsHost.put(bytes)
     },
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
+    assetPages: async asset => {
+      // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）
+      const found = await options.assetsHost?.pages?.(asset).catch(() => undefined)
+      return found ?? pagesUsingAsset(catalog, Object.values(getState().pages).filter(isHeld), asset)
+    },
     command: options.command ?? "matomezu",
     purgeUnreadable: async id => {
       if (!options.unreadableHost) fail("E406")
@@ -1412,7 +1499,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         if (kept !== now.window) commit({ window: kept })
         return
       }
-      const win = placeAt(catalog, now.books, { pages: now.pages, folders: now.folders }, now.window, address)
+      const win = placeAt(catalog, { pages: now.pages, folders: now.folders }, now.window, address)
       const placed = defs.catalog.store.pluginStates
       // 場所の値で、画面の場所に入れる宣言の値を丸ごと置き換える（形に合わない値・宣言の無い id・入れない宣言の id は落とし、入れない宣言の値は残す。空になったステージの組は持たない）
       const stages: Record<string, Readonly<Record<string, unknown>>> = {}

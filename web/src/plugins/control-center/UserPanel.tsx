@@ -1,8 +1,8 @@
-// 左の列の最上段: 題（全体設定の歯車）・あなた・郵便/書庫/プロジェクトのボタン。郵便箱はコンテンツエリアを郵便箱の画面に替え、全体設定は設定画面を開く。
+// 左の列の最上段: 題（全体設定の歯車）・あなた・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
-import { NO_NAME } from "../../plugin-api"
-import { useCommand, useMessages, useUiCatalog } from "../../plugin-api/ui"
+import { type CommandId, type MessageKey, NO_NAME } from "../../plugin-api"
+import { useCommand, useMessages, useT, useUiCatalog } from "../../plugin-api/ui"
 import {
   Band,
   GearIcon,
@@ -15,8 +15,7 @@ import {
   useUserName,
   useWideSearchPanel,
 } from "../base/ui"
-import type { ContentArea } from "./control-center"
-import { AvatarIcon, LibraryIcon, MailIcon, ProjectIcon, SearchIcon } from "./icons"
+import { AvatarIcon, SearchIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./UserPanel.module.css"
 
@@ -25,10 +24,22 @@ const BIRDHOUSE_COMMAND = "@matomezu/base:screen-toggle"
 // 設定画面の「更新」の設定カテゴリの id
 const UPDATE_CATEGORY = "@matomezu/base:settings-update"
 
-type Tile = { label: string; icon: ReactNode; onClick: () => void; pressed: boolean }
+type Tile = { label: string; icon: ReactNode; onClick: () => void; pressed: boolean; command?: CommandId }
 
-export function UserPanel({ screen, onShow }: { screen: ContentArea; onShow: (to: ContentArea) => void }) {
+// コンテンツエリアの画面のボタン 1 つ（ウィジェットの id と、定義の content-area-tile の名前と絵と、その画面に替えるコマンド。コマンドがあれば、吹き出しにそのキーを添える）
+export type ContentAreaButton = { id: string; title: MessageKey; icon: ReactNode; command?: CommandId }
+
+export function UserPanel({
+  areas,
+  shown,
+  onShow,
+}: {
+  areas: readonly ContentAreaButton[]
+  shown: string | undefined
+  onShow: (to: string) => void
+}) {
   const t = useMessages(kit)
+  const translate = useT()
   const userName = useUserName()
   const wideSearch = useWideSearchPanel()
   const settings = useCommand("@matomezu/base:settings-open")
@@ -38,9 +49,13 @@ export function UserPanel({ screen, onShow }: { screen: ContentArea; onShow: (to
   const newer = update !== NO_UPDATE_STATUS && update.state === "newer"
   const openUpdates = useOpenSettings(UPDATE_CATEGORY)
   const tiles: Tile[] = [
-    { label: t("Mailbox"), icon: <MailIcon />, onClick: () => onShow("mailbox"), pressed: screen === "mailbox" },
-    { label: t("Library"), icon: <LibraryIcon />, onClick: () => onShow("library"), pressed: screen === "library" },
-    { label: t("Projects"), icon: <ProjectIcon />, onClick: () => onShow("projects"), pressed: screen === "projects" },
+    ...areas.map(a => ({
+      label: translate(a.title),
+      icon: a.icon,
+      onClick: () => onShow(a.id),
+      pressed: a.id === shown,
+      command: a.command,
+    })),
     { label: t("Wide search"), icon: <SearchIcon />, onClick: wideSearch.toggle, pressed: wideSearch.open },
   ]
   return (
@@ -74,7 +89,7 @@ export function UserPanel({ screen, onShow }: { screen: ContentArea; onShow: (to
       </div>
       <div className={styles.tiles}>
         {tiles.map(tile => (
-          <Tip key={tile.label} text={tile.label} align="start">
+          <Tip key={tile.label} text={tile.label} align="start" command={tile.command}>
             <button
               type="button"
               className={styles.tile}

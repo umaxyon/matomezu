@@ -6,7 +6,7 @@ import { ORIENTATIONS, type Orientation } from "../../../core/def/paper"
 import type { MessageKey, Params } from "../../../core/i18n/i18n"
 import type { PaperChoice, PaperRule } from "../../../core/paper"
 import type { ItemPage } from "../../../core/placed"
-import type { Page, StageLineup } from "../../../core/schema/book"
+import type { BookMeta, Page, StageLineup } from "../../../core/schema/book"
 import { settingsAt } from "../book-settings"
 import { kit } from "../kit"
 import { extentOf, growOf, NO_EXTENT, NO_GROW, paddedFor, pageArea } from "../place/grow"
@@ -31,14 +31,14 @@ export function choosablePapers(rule: PaperRule, mates: readonly Page[]): PaperO
 export type PaperPlace = "lineup" | "new-binder" | { binder: string }
 
 // 紙と向きをそろえる相手: 同じバインダの中のページ（バインダの外のページと、これから作るバインダには、相手がいない）
-function mates(book: StageLineup, place: PaperPlace): readonly Page[] {
+function mates(book: Pick<BookMeta, "id" | "lineup">, place: PaperPlace): readonly Page[] {
   return typeof place === "string" ? [] : pagesIn(book, place.binder)
 }
 
 // ブック book の所 place に足す、タイプ type の次のページに選べる紙と向き
 export function paperChoices(
   catalog: CoreCatalog,
-  book: StageLineup,
+  book: Pick<BookMeta, "id" | "lineup">,
   type: string,
   place: PaperPlace = "lineup",
 ): PaperOptions {
@@ -91,7 +91,7 @@ export function canChoose(options: PaperOptions, choice: PaperChoice): boolean {
 // ブック book の所 place に足す、タイプ type の次のページの紙の既定（規定の既定を選べなければ、選べるものの最初）
 export function defaultPaper(
   catalog: CoreCatalog,
-  book: StageLineup,
+  book: Pick<BookMeta, "id" | "lineup">,
   type: string,
   place: PaperPlace = "lineup",
 ): PaperChoice {
@@ -117,7 +117,7 @@ export function freePageTitle(
 
 // 次のページの題名の案。同じブックかバインダの名前 taken（省けば、ブックの並び）の数の次から数える
 export const nextPageTitle = (
-  book: StageLineup,
+  book: Pick<BookMeta, "id" | "lineup">,
   t: (key: MessageKey, params?: Params) => string,
   taken: readonly string[] = ownTitlesOf(lineupOf(book)),
 ): string => freePageTitle(t, taken, taken.length + 1)

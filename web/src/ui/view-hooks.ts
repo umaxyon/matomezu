@@ -8,6 +8,7 @@ import { withSettings } from "../core/book"
 import type { ActionId, CommandId, ItemId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, isInStageEntry, isOnPage, type PageTarget, type Where } from "../core/def/action"
+import { holdsContents } from "../core/folders-books"
 import type { Point, Size } from "../core/geom"
 import type { Lang } from "../core/i18n/i18n"
 import { deniedBy, NO_PERMISSION } from "../core/inspect"
@@ -205,6 +206,14 @@ export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, 
 // 向け先のステージ（読むだけ。向け先がステージでなければ NO_STAGE。ステージの外で見るだけに描くページの中でも NO_STAGE）。紙をずらしただけでは描き直さない
 export function useStage(): StageView | typeof NO_STAGE {
   return useStageAt(useStageId())
+}
+
+// ステージ stage が開いている物の中身を、窓が全部持っているか（何も開いていない・無いステージなら持っているとする）。持つまで、ステージは中身を描かない
+export function useHoldsContents(stage: string): boolean {
+  return useMatomezuState(s => {
+    const entry = openedEntry(stageIn(s.window, stage)?.opened)
+    return !entry || holdsContents(s, entry.id)
+  })
 }
 
 const ORIGIN: Point = { x: 0, y: 0 }

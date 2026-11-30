@@ -28,6 +28,11 @@ const codesOf = (parts: typeof BUILTIN_PARTS): string[] => {
   return []
 }
 
+test("receives の無いアクションが receivesFrom を書けば E084", () => {
+  const from = { ...PLAIN, receivesFrom: "any" } as never
+  expect(codesOf({ ...BUILTIN_PARTS, actions: [...BUILTIN_PARTS.actions, from] })).toContain("E084")
+})
+
 test("書庫が対象のアクションが receives を名乗れば E083", () => {
   const receiving = { ...PLAIN, receives: "messages" } as never
   expect(codesOf({ ...BUILTIN_PARTS, actions: [...BUILTIN_PARTS.actions, receiving] })).toContain("E083")
@@ -44,7 +49,7 @@ test("届いた 1 通から、レシーバーでないアクションを行え�
   const ctx = { catalog, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" as const, actor: AI }
   const world = worldOf(newStore().state.getState())
   expect(performBulk(world, [step], ctx)).toMatchObject({ ok: true })
-  const received = { envelope: "e1", from: { kind: "user" as const } }
+  const received = { envelope: "e1", from: { kind: "user" as const }, plugin: "t" }
   expect(performBulk(world, [step], { ...ctx, received })).toMatchObject({
     ok: false,
     detail: "t:plain is not an action that receives payloads",

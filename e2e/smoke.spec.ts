@@ -77,6 +77,8 @@ test("分割して下に出た書庫のスクリーンの「ブック新規作�
 
 test("分割した右のステージを閉じると、左のステージが画面全体に広がる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
+  // 開いたページの中身が届いて紙を描いてから測る（届くまでステージは何も描かない）
+  await expect(page.getByRole("img", { name: "紙" })).toHaveCount(1)
   const full = await page.getByRole("region", { name: "ステージ" }).boundingBox()
   await (await fromMenu(page, "画面を分割")).click()
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
@@ -299,6 +301,7 @@ test("図面の画面を右クリックすると押した位置にメニュー�
 
 test("右クリックのメニューは、窓の右下で開いても窓の中に収まる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
+  await expect(page.getByRole("img", { name: "紙" })).toHaveCount(1)
   const size = page.viewportSize()!
   const stage = (await page.getByRole("region", { name: "ステージ" }).boundingBox())!
   await page.mouse.click(stage.x + stage.width - 4, stage.y + stage.height - 4, { button: "right" })

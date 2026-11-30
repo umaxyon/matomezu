@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -44,11 +43,17 @@ type sendChain struct {
 	inReceiver bool // レシーバーの run が返したか
 	hops       int  // レシーバーの run なら、受けた 1 通の段数
 	spent      *int // 鎖の元の頼みから、ここまでに行うと決めたレシーバーの数（元の頼みでは nil で、payloadDeliveries が作る）
+	// from は、レシーバーの run なら、受けた 1 通の送り手（ペアリングしたホストが行うレシーバーの run が返した物は、この送り手から送った物とみなす）
+	from *engine.PayloadSender
 }
 
 // next は、バルクを窓から行ったか（byWindow）と鎖 c から、そのバルクが送る物の鎖の値を決める
 func (c chain) next(byWindow bool) sendChain {
-	return sendChain{byWindow: byWindow || c.fromWindow, inReceiver: c.received != nil, hops: c.hops, spent: c.spent}
+	sc := sendChain{byWindow: byWindow || c.fromWindow, inReceiver: c.received != nil, hops: c.hops, spent: c.spent}
+	if c.received != nil {
+		sc.from = &c.received.From
+	}
+	return sc
 }
 
 // pendingReceive は、あとで行うレシーバー宛ての 1 通
@@ -57,18 +62,25 @@ type pendingReceive struct {
 	to          engine.ReceiverDestination
 	args        json.RawMessage
 	participant string // 送り手の AI の参加者の id（利用者なら空）
+	pairedHost  string // ほかのホストから届いた 1 通の鎖なら、そのホスト id（行う者はそのペアリングしたホスト）
 	from        engine.PayloadSender
 	inReplyTo   string
 	hops        int
 	fromWindow  bool
 	spent       *int
 	undelivered *engine.ReceiverDestination
+	plugin      string     // その 1 通を返したアクションのプラグイン
+	failed      *Performed // 行う前に届けられないと決まった 1 通の、その理由（行わずに、届かなかった結果の先だけを行う）
 }
 
-// replyWait は、返事を待つ AI 宛ての 1 通の、返事を受けるレシーバーと、受けた参加者の id
+// replyWait は、返事を待つ AI 宛ての 1 通の、返事を受けるレシーバーと、受けた参加者の id。
+// ほかのホストとの間の 1 通なら peer がそのホスト id で、送ったホストでは受けた参加者が無く（返事は封筒で届く。peer_payload.go）、
+// 受けたホストでは返事を受けるレシーバーが無い（返事を封筒で送り返す）
 type replyWait struct {
 	to        engine.ReceiverDestination
 	recipient string
+	plugin    string // 返事を受けるレシーバーを書いた 1 通を返したアクションのプラグイン
+	peer      string
 }
 
 // receiveAll は、レシーバー宛ての 1 通 rs を前から順に行う（行った run が返したレシーバー宛ては後ろに足す。h.mu を持たずに呼ぶ）
@@ -79,12 +91,20 @@ func (h *Hub) receiveAll(rs []pendingReceive) {
 	}
 }
 
-// receiveOne は、レシーバー宛ての 1 通 r を行い、結果と、その run が返したレシーバー宛ての 1 通を返す。断られたら、届かなかった結果の先を行う（h.mu を持たずに呼ぶ）
+// receiveOne は、レシーバー宛ての 1 通 r を行い、結果と、その run が返したレシーバー宛ての 1 通を返す。断られたら、届かなかった結果の先を行う。
+// 行う前に届けられないと決まった 1 通（failed。ワークルーム宛ても）は、行わずに届かなかった結果の先だけを行う（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
-	c := chain{received: &engine.Received{Envelope: r.envelope, From: r.from, InReplyTo: r.inReplyTo}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
-	done, more, err := h.performOnce(receivePerform(r.to, r.args, r.participant, c, "envelope:"+r.envelope))
-	if err != nil {
-		done = Performed{OK: false, Reason: "refused", Detail: err.Error()}
+	var done Performed
+	var more []pendingReceive
+	if r.failed != nil {
+		done = *r.failed
+	} else {
+		c := chain{received: &engine.Received{Envelope: r.envelope, From: r.from, InReplyTo: r.inReplyTo, Plugin: r.plugin}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
+		var err error
+		done, more, err = h.performOnce(receivePerform(r.to, r.args, r.participant, r.pairedHost, c, receiveKey("envelope", r)))
+		if err != nil {
+			done = Performed{OK: false, Reason: "refused", Detail: err.Error()}
+		}
 	}
 	if done.OK || r.undelivered == nil {
 		return done, more
@@ -94,16 +114,24 @@ func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
 		result["detail"] = done.Detail
 	}
 	args, _ := json.Marshal(result)
-	uc := chain{received: &engine.Received{Envelope: newEnvelopeID(), From: engine.PayloadSender{Kind: "matomezu"}}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
-	told, umore, err := h.performOnce(receivePerform(*r.undelivered, args, r.participant, uc, "undelivered:"+r.envelope))
+	uc := chain{received: &engine.Received{Envelope: newEnvelopeID(), From: engine.PayloadSender{Kind: "matomezu"}, Plugin: r.plugin}, hops: r.hops, fromWindow: r.fromWindow, spent: r.spent}
+	told, umore, err := h.performOnce(receivePerform(*r.undelivered, args, r.participant, r.pairedHost, uc, receiveKey("undelivered", r)))
 	if err != nil || !told.OK {
 		fmt.Fprintf(os.Stderr, "%s the undelivered result of the envelope %s was not received by %s: %s %v\n", stamp(), r.envelope, r.undelivered.Receiver, told.Reason, err)
 	}
 	return done, append(more, umore...)
 }
 
-// receivePerform は、レシーバー to を、引数 args で、送り手（AI なら参加者 participant、空なら利用者）が鎖 c の 1 通から行う頼み（番号 key）
-func receivePerform(to engine.ReceiverDestination, args json.RawMessage, participant string, c chain, key string) Perform {
+// receiveKey は、レシーバー宛ての 1 通 r を行う頼みの番号（kind:封筒の id。ほかのホストから届いた鎖なら kind:ホスト id:封筒の id。同じ id の 1 通は二度行わない）
+func receiveKey(kind string, r pendingReceive) string {
+	if r.pairedHost != "" {
+		return kind + ":" + r.pairedHost + ":" + r.envelope
+	}
+	return kind + ":" + r.envelope
+}
+
+// receivePerform は、レシーバー to を、引数 args で、送り手（AI なら参加者 participant、ほかのホストから届いた鎖ならそのホスト pairedHost、どちらも空なら利用者）が鎖 c の 1 通から行う頼み（番号 key）
+func receivePerform(to engine.ReceiverDestination, args json.RawMessage, participant, pairedHost string, c chain, key string) Perform {
 	var on *engine.On
 	if to.On != "" {
 		on = &engine.On{Record: to.On}
@@ -118,44 +146,30 @@ func receivePerform(to engine.ReceiverDestination, args json.RawMessage, partici
 		p.By = "ai"
 		p.Participant = participant
 	}
+	p.pairedHost = pairedHost
 	return p
 }
 
 // replyBody は、AI 宛ての 1 通 d の、届く 1 行の本文。返事を受けるレシーバーがあれば、送り先の参加者の返事を待つ物として覚え、封筒の id を添える（h.mu を持って呼ぶ）
 func (h *Hub) replyBody(d delivery) string {
-	if d.reply == nil {
+	switch {
+	case d.reply != nil:
+		h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, recipient: d.to, plugin: d.plugin})
+	case d.peer != "" && d.envelope.Reply:
+		// ほかのホストのアクションが返事を待つ 1 通: 返事はそのホストへ封筒で送り返す
+		h.keepReplyHeld(d.envelope.ID, replyWait{recipient: d.to, peer: d.peer})
+	default:
 		return quote(d.envelope.Text)
 	}
-	h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, recipient: d.to})
 	return quote(d.envelope.Text) + " (replyTo " + quote(d.envelope.ID) + ")"
 }
 
 // keepReplyHeld は、返事を待つ 1 通を覚える（repliesMax 件まで。古い物から忘れる。h.mu を持って呼ぶ）
-func (h *Hub) keepReplyHeld(id string, w replyWait) {
-	if h.replies == nil {
-		h.replies = map[string]replyWait{}
-	}
-	h.forgetReplyHeld(id)
-	h.replies[id] = w
-	h.replyOrder = append(h.replyOrder, id)
-	for len(h.replyOrder) > repliesMax {
-		delete(h.replies, h.replyOrder[0])
-		h.replyOrder = h.replyOrder[1:]
-	}
-}
+func (h *Hub) keepReplyHeld(id string, w replyWait) { h.replies.keep(id, w, repliesMax) }
 
-// forgetReplyHeld は、返事を待つ 1 通 id を忘れる（h.mu を持って呼ぶ）
-func (h *Hub) forgetReplyHeld(id string) {
-	if _, ok := h.replies[id]; !ok {
-		return
-	}
-	delete(h.replies, id)
-	h.replyOrder = slices.DeleteFunc(h.replyOrder, func(o string) bool { return o == id })
-}
-
-// dropGoneRepliesHeld は、受けた参加者が退室した、返事を待つ 1 通を忘れる（行き場が無いので。h.mu を持って呼ぶ）
+// dropGoneRepliesHeld は、受けた参加者が退室した、返事を待つ 1 通を忘れる（行き場が無いので。ほかのホストの参加者が受けた物は、ペアリングを解いたときに忘れる。h.mu を持って呼ぶ）
 func (h *Hub) dropGoneRepliesHeld() {
-	if len(h.replies) == 0 {
+	if len(h.replies.byKey) == 0 {
 		return
 	}
 	records, err := h.participantsHeld()
@@ -168,11 +182,7 @@ func (h *Hub) dropGoneRepliesHeld() {
 			joined[r.ID] = true
 		}
 	}
-	for id, w := range h.replies {
-		if !joined[w.recipient] {
-			h.forgetReplyHeld(id)
-		}
-	}
+	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.recipient != "" && !joined[w.recipient] })
 }
 
 // replyTo は、参加者 req.Participant が、封筒 req.ReplyTo に返事する（引数 req.Args で、返事を受けるレシーバーをその AI が行う）。
@@ -192,14 +202,26 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 		h.mu.Unlock()
 		return *refused, nil
 	}
-	w, ok := h.replies[req.ReplyTo]
+	w, ok := h.replies.get(req.ReplyTo)
 	if !ok || w.recipient != req.Participant {
 		h.mu.Unlock()
 		return MessageSent{Reason: "no-reply-wait", Detail: "no message to you waits for a reply with that replyTo (a message takes one reply)"}, nil
 	}
-	h.forgetReplyHeld(req.ReplyTo)
+	h.replies.forget(req.ReplyTo)
 	h.mu.Unlock()
-	done, more := h.receiveOne(pendingReceive{envelope: newEnvelopeID(), to: w.to, args: req.Args, participant: req.Participant,
+	if w.peer != "" {
+		sent := h.replyToHost(w.peer, roomName(rooms, sender.Workroom), req)
+		h.mu.Lock()
+		if sent.OK {
+			// 返事できたので、その 1 通の承認待ちは知らせずに消す（ほかのホストの AI へ送ったときと同じ。pending_message.go）
+			h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.SenderHost == w.peer })
+		} else {
+			h.keepReplyHeld(req.ReplyTo, w)
+		}
+		h.mu.Unlock()
+		return sent, nil
+	}
+	done, more := h.receiveOne(pendingReceive{envelope: newEnvelopeID(), to: w.to, args: req.Args, participant: req.Participant, plugin: w.plugin,
 		from: engine.PayloadSender{Kind: "ai", Workroom: roomName(rooms, sender.Workroom)}, inReplyTo: req.ReplyTo})
 	h.receiveAll(more)
 	if !done.OK {
@@ -208,6 +230,10 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 		h.mu.Unlock()
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}, nil
 	}
+	// 返事できたので、その 1 通の承認待ちは知らせずに消す（ペアリングしたホストが行ったレシーバーが送った 1 通。pending_message.go）
+	h.mu.Lock()
+	h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.Receiver == req.Participant })
+	h.mu.Unlock()
 	return MessageSent{OK: true, Result: done.Result}, nil
 }
 

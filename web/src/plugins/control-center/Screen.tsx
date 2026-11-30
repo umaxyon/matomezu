@@ -1,107 +1,88 @@
-// コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と、コンテンツエリア（プロジェクト・書庫・郵便箱の画面を重ねて、出す方を替える）。
-// 左の列の利用者パネルと参加者の一覧の間には スロット side、参加者の一覧の下にはスロット below-participants（選んでいる物を渡す）、プロジェクトの画面の上のタスクボードの置き場にはスロット projects に置かれたウィジェットが入る（タスクボードなど）。
-// プロジェクトと郵便箱の画面は上に置き、下にワークルームの枠を 1 つ置く（二つの画面を替えても、枠は動かずに上だけが替わる。書庫の画面の間は、枠が下へ退く）。書庫と郵便箱は最大化できる。最大化の間（書庫・郵便箱の最大化と、中身が名乗った最大化）は、枠が出ていく（retreatOf）。
-// コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無ければプロジェクト）。選んでいる物（ワークルーム・ビジター・ほかの種類のどれか 1 つ）も画面の場所に入る（PICKED。履歴には積まない）。書庫・郵便箱の最大化は、このスクリーンの中だけ
-import { useState } from "react"
-import { NO_RECORD, NO_STATE } from "../../plugin-api"
-import {
-  NO_KIND,
-  NO_KIND_VIEW,
-  Slot,
-  useKindView,
-  usePluginState,
-  useRecord,
-  useSetPluginState,
-} from "../../plugin-api/ui"
-import { Panel, useControlCenterMaximized, useVisitorRows, useWorkroomRows } from "../base/ui"
-import {
-  CONTENT_AREA,
-  type ContentArea,
-  LIBRARY_MAXIMIZED,
-  MAILBOX_MAXIMIZED,
-  PARTICIPANT_KIND,
-  PICKED,
-  type Picked,
-  WORKROOM_KIND,
-} from "./control-center"
+// コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と、コンテンツエリア（スロット content-areas に置かれた画面を重ねて、出す方を替える。プロジェクト・書庫・郵便箱など）。
+// 左の列の利用者パネルと参加者の一覧の間には スロット side、参加者の一覧の下にはスロット below-participants（選んでいる物を渡す）に置かれたウィジェットが入る。
+// コンテンツエリアの下にはフッタフレームを 1 つ置き、出している画面の定義の footer が名指す物（スロット footer-frames に置いたウィジェット）を描く。フッタフレームを出す画面はその上のメインフレームに描き、
+// 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
+// コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無いか、その画面が置かれていなければプロジェクト。プロジェクトも無ければ並びの最初）
+import { type ReactNode, useRef } from "react"
+import { Slot, usePluginState, useSetPluginState, useSlotWidgetIds, useUiCatalog } from "../../plugin-api/ui"
+import { ControlCenterMaximizeScope, useControlCenterMaximized } from "../base/ui"
+import { CONTENT_AREA, PICKED } from "./control-center"
 import { kit } from "./kit"
-import { LibraryArea } from "./LibraryArea"
-import { MailboxArea } from "./MailboxArea"
 import { ParticipantListView } from "./ParticipantListView"
-import { pickedRow, retreatOf } from "./rows"
+import { footerOf, NO_FOOTER, namesPlacedFooter, retreatOf } from "./rows"
 import styles from "./Screen.module.css"
 import { ScreenPane } from "./ScreenPane"
-import { BELOW_PARTICIPANTS, PICKED_DETAIL, PROJECTS, SIDE } from "./slots"
-import { UserPanel } from "./UserPanel"
-import { WorkroomView } from "./WorkroomView"
+import { BELOW_PARTICIPANTS, CONTENT_AREA_TILE, CONTENT_AREAS, FOOTER_FRAMES, PROJECTS_AREA, SIDE } from "./slots"
+import { type ContentAreaButton, UserPanel } from "./UserPanel"
 
 export function ControlCenterScreen() {
-  const screen = usePluginState(kit, CONTENT_AREA)
+  const shownId = usePluginState(kit, CONTENT_AREA)
   const setContentArea = useSetPluginState(kit, CONTENT_AREA)
-  const setScreen = (to: ContentArea) => setContentArea(to)
-  const maximized = usePluginState(kit, LIBRARY_MAXIMIZED) === true
-  const mailboxMaximized = usePluginState(kit, MAILBOX_MAXIMIZED) === true
-  const retreat = retreatOf(screen, { library: maximized, mailbox: mailboxMaximized }, useControlCenterMaximized())
-  const setLibraryMaximized = useSetPluginState(kit, LIBRARY_MAXIMIZED)
-  const setMaximized = (on: boolean) => setLibraryMaximized(on)
-  const setMailboxMaximized = useSetPluginState(kit, MAILBOX_MAXIMIZED)
   const chosen = usePluginState(kit, PICKED)
-  const rows = useWorkroomRows()
-  const visitors = useVisitorRows()
-  const pickedOf = (kind: string) => (chosen !== NO_STATE && chosen.kind === kind ? chosen.id : NO_STATE)
-  const picked = pickedRow(rows, pickedOf(WORKROOM_KIND))
-  const visitor = visitors.find(v => v.participant.id === pickedOf(PARTICIPANT_KIND))
-  const detail = useOtherPicked(chosen)
-  // 最初の表示では滑り込ませず、画面を替えたあとから滑り込ませる
-  const [switched, setSwitched] = useState(false)
-  const show = (to: ContentArea) => {
-    if (to === screen) return
-    setSwitched(true)
-    setScreen(to)
+  const { widgets } = useUiCatalog()
+  const footers = useSlotWidgetIds(FOOTER_FRAMES)
+  const areas = useSlotWidgetIds(CONTENT_AREAS).flatMap(id => {
+    const w = widgets.get(id)
+    const tile = w?.[CONTENT_AREA_TILE]
+    if (!w || !tile) return []
+    const footer = namesPlacedFooter(tile.footer, footers) ? tile.footer : undefined
+    return [{ id, title: tile.title, icon: tile.icon, command: tile.command, footer, View: w.view as () => ReactNode }]
+  })
+  const current = areas.find(a => a.id === shownId) ?? areas.find(a => a.id === PROJECTS_AREA) ?? areas[0]
+  const retreat = retreatOf(current?.footer !== undefined, useControlCenterMaximized())
+  // 前に描いたフッタ（フッタフレームを出さない画面の間も、退いていく物を描いたままにする）
+  const drawn = useRef<string>(NO_FOOTER)
+  drawn.current = footerOf(current?.footer, footers, drawn.current)
+  const footerId = drawn.current
+  const Footer = footerId === NO_FOOTER ? undefined : (widgets.get(footerId)?.view as (() => ReactNode) | undefined)
+  // 最初の表示では滑り込ませず、画面を替えたあとから滑り込ませる（ボタンでもキーでも。出した画面が最初の物から替わったら、あとはずっと滑り込ませる）
+  const first = useRef(current?.id)
+  const switched = useRef(false)
+  if (current?.id !== first.current) switched.current = true
+  const show = (to: string) => {
+    if (to === current?.id) return
+    setContentArea(to)
   }
+  const buttons: ContentAreaButton[] = areas.map(a => ({ id: a.id, title: a.title, icon: a.icon, command: a.command }))
   return (
     <div className={styles.screen}>
       <div className={styles.layout}>
         <div className={styles.left} data-max={retreat.left} aria-hidden={retreat.left} inert={retreat.left}>
-          <UserPanel screen={screen} onShow={show} />
+          <UserPanel areas={buttons} shown={current?.id} onShow={show} />
           <Slot name={SIDE} props={{}} />
           <ParticipantListView />
           <Slot name={BELOW_PARTICIPANTS} props={{ picked: chosen }} />
         </div>
         <div className={styles.content} data-max={retreat.left}>
-          <ScreenPane shown={screen === "projects"} slideIn={switched}>
-            <div className={styles.overRoom}>
-              <Panel recess className={styles.aboveRoom} data-max={retreat.workroom} data-boards-area>
-                <Slot name={PROJECTS} props={{}} />
-              </Panel>
+          {areas.map(({ id, footer, View }) => (
+            <ScreenPane key={id} shown={id === current?.id} slideIn={switched.current}>
+              <ControlCenterMaximizeScope shown={id === current?.id}>
+                {footer !== undefined ? (
+                  <div className={styles.overRoom}>
+                    <div className={styles.aboveRoom} data-max={retreat.footer}>
+                      <View />
+                    </div>
+                  </div>
+                ) : (
+                  <View />
+                )}
+              </ControlCenterMaximizeScope>
+            </ScreenPane>
+          ))}
+          {Footer && (
+            <div
+              className={styles.footer}
+              data-max={retreat.footer}
+              aria-hidden={retreat.footer}
+              inert={retreat.footer}
+            >
+              <ControlCenterMaximizeScope shown={current?.footer !== undefined}>
+                <Footer key={footerId} />
+              </ControlCenterMaximizeScope>
             </div>
-          </ScreenPane>
-          <ScreenPane shown={screen === "library"} slideIn={switched}>
-            <LibraryArea maximized={maximized} onToggleMaximize={() => setMaximized(!maximized)} />
-          </ScreenPane>
-          <ScreenPane shown={screen === "mailbox"} slideIn={switched}>
-            <div className={styles.overRoom}>
-              <MailboxArea
-                className={styles.aboveRoom}
-                retreat={retreat.workroom}
-                maximized={mailboxMaximized}
-                onToggleMaximize={() => setMailboxMaximized(!mailboxMaximized)}
-              />
-            </div>
-          </ScreenPane>
-          <WorkroomView row={picked} visitor={visitor} detail={detail} hidden={retreat.workroom} />
+          )}
         </div>
       </div>
     </div>
   )
-}
-
-// ワークルーム・ビジターのほかの種類を選んでいれば、その物。そのレコードが在り、その種類を名乗るウィジェットがスロット picked-detail に在るときだけ（無ければ選んでいないのと同じ）
-function useOtherPicked(chosen: Picked | typeof NO_STATE): Picked | undefined {
-  const other =
-    chosen !== NO_STATE && chosen.kind !== WORKROOM_KIND && chosen.kind !== PARTICIPANT_KIND ? chosen : undefined
-  // 種類が無いときも、フックを同じ順で呼ぶため、在る種類（ワークルーム）を空の id で問う
-  const record = useRecord((other?.kind ?? WORKROOM_KIND) as Parameters<typeof useRecord>[0], other?.id ?? "")
-  const view = useKindView(PICKED_DETAIL, other ? other.kind : NO_KIND)
-  return other && record !== NO_RECORD && view !== NO_KIND_VIEW ? other : undefined
 }
