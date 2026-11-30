@@ -24,7 +24,7 @@ import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
-import { CloseStopped, guardNode, guardView, type ViewOrigin } from "./plugin-view-boundary"
+import { CloseStopped, guardNode, guardView, StoppedMark, type ViewOrigin } from "./plugin-view-boundary"
 
 // プレゼンテーションのビューが受け取る物は無い（描くページと操作は、フックが描いている場所から引く。ui/scope.tsx）
 export type PresentationViewProps = Record<string, never>
@@ -247,7 +247,7 @@ interface LooseUi {
 }
 
 // プラグインの見た目を 1 つの表にする。見た目を結んでいないプラグイン・ビューの無い id・知らない id の差し替え・2 つの差し替えは error。
-// 表に入れるコンポーネントと絵は、描くときに投げたらその所だけを止める物に包む（ui/plugin-view-boundary.tsx。止めたダイアログは閉じる）。
+// 表に入れるコンポーネントと絵は、描くときに投げたらその所だけを止める物に包む（ui/plugin-view-boundary.tsx。画面の部品は印を出し、図の中の物と絵は何も描かず、ダイアログは閉じる）。
 // 表はプラグインの配列ごとに覚え、同じ配列なら組み直さない（画面の入口と MatomezuProvider が同じインスタンスの plugins を渡す）
 const assembled = new WeakMap<readonly Plugin[], UiCatalog>()
 export function assembleUi(plugins: readonly Plugin[]): UiCatalog {
@@ -309,10 +309,10 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
       connectors,
       guardConnector,
     )
-    need("setting", p.settings, ui.settingViews, settingViews, (v, o) => ({ ...v, control: guardView(o, v.control) }))
+    need("setting", p.settings, ui.settingViews, settingViews, (v, o) => ({ ...v, control: guardMarked(o, v.control) }))
     for (const d of p.userSettings ?? []) {
       const v = ui.userSettingViews?.[d.id]
-      if (v) userSettingViews.set(d.id, { ...v, control: guardView(at("userSetting", d.id), v.control) })
+      if (v) userSettingViews.set(d.id, { ...v, control: guardMarked(at("userSetting", d.id), v.control) })
     }
     need("dialog", p.dialogs, ui.dialogViews, dialogViews, guardDialog)
     need("tool", p.tools, ui.toolIcons, toolIcons, (v, o) => guardNode(o, v))
@@ -321,7 +321,7 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
       if (w.forKind !== undefined && !isOwnedBy(p.id, w.forKind))
         fail("E312", { plugin: p.id, id: w.id, kind: w.forKind })
       if (widgets.has(w.id)) fail("E001", { kind: "widget", id: w.id })
-      widgets.set(w.id, { ...w, view: guardView(at("widget", w.id), w.view) })
+      widgets.set(w.id, { ...w, view: guardMarked(at("widget", w.id), w.view) })
     }
     const own = new Set((p.commands ?? []).map(c => c.id))
     for (const [id, icon] of Object.entries(ui.commandIcons ?? {})) {
@@ -377,7 +377,7 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
       if (!w) fail("E205", { plugin: p.id, kind: "widget", id })
       if (overridden.has(`widget:${id}`)) fail("E206", { plugin: p.id, kind: "widget", id })
       overridden.add(`widget:${id}`)
-      widgets.set(id, { ...w, view: guardView({ plugin: p.id, kind: "widget", id }, view) })
+      widgets.set(id, { ...w, view: guardMarked({ plugin: p.id, kind: "widget", id }, view) })
     }
   return {
     presentationViews,
@@ -398,9 +398,12 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
   }
 }
 
+// 画面の部品（ウィジェット・プレゼンテーション・設定の項目）は、止めたらその所に印を出す
+const guardMarked = <P extends object>(origin: ViewOrigin, View: ComponentType<P>) =>
+  guardView(origin, View, () => createElement(StoppedMark, { plugin: origin.plugin }))
 const guardPresentation = (v: PresentationViewDef, origin: ViewOrigin): PresentationViewDef => ({
   ...v,
-  view: guardView(origin, v.view),
+  view: guardMarked(origin, v.view),
 })
 const guardItem = (v: ItemUi, origin: ViewOrigin): ItemUi => ({
   ...v,

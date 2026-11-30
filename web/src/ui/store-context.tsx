@@ -89,6 +89,11 @@ export function useInstance(): MatomezuInstance {
   return useMatomezuContext().store
 }
 
+// 調べるための記録を残す所（インスタンスの log）。インスタンスを置いた外では無い
+export function useInstanceLog(): MatomezuInstance["log"] | undefined {
+  return useContext(Context)?.store.log
+}
+
 const NO_WARNINGS: readonly Warning[] = []
 
 // 画面の warning（UI マッピングを作るときに見つかった物と、持ち主のプラグインが組み込まれていないので UI マッピングで除いた物）

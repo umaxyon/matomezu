@@ -1,6 +1,9 @@
 // プラグインの描く物が描くときに投げた例外を受け止め、その所だけを止める（ほかの画面と操作は動くまま）。
 // 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、画面を読み直すまで描き直さない
-import { Component, type ComponentType, type ErrorInfo, type ReactNode, useEffect } from "react"
+import { Component, type ComponentType, type ReactNode, useEffect } from "react"
+import { useT } from "./i18n"
+import styles from "./plugin-view-boundary.module.css"
+import { useInstance, useInstanceLog } from "./store-context"
 
 // 止めた物: 出したプラグイン（差し替えたなら差し替えたプラグイン）・種類・id
 export interface ViewOrigin {
@@ -12,8 +15,11 @@ export interface ViewOrigin {
 // ログの行の頭（テストが受け止めた例外を見つける目印）
 export const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"
 
-export function logStoppedView(origin: ViewOrigin, error: unknown, componentStack?: string | null) {
-  console.error(`${STOPPED_VIEW_LOG}: ${origin.plugin} ${origin.kind} ${origin.id}`, error, componentStack ?? "")
+type Log = (text: string, ...more: unknown[]) => void
+const toConsole: Log = (text, ...more) => console.error(text, ...more)
+
+function logStoppedView(log: Log, origin: ViewOrigin, error: unknown) {
+  log(`${STOPPED_VIEW_LOG}: ${origin.plugin} ${origin.kind} ${origin.id}`, error)
 }
 
 interface BoundaryProps {
@@ -22,13 +28,18 @@ interface BoundaryProps {
   children: ReactNode
 }
 
-export class PluginViewBoundary extends Component<BoundaryProps, { stopped: boolean }> {
+// children が描くときに投げたら、fallback を描く。記録はインスタンスの log に残す（インスタンスの外ではコンソール）
+export function PluginViewBoundary(props: BoundaryProps) {
+  return <Boundary {...props} log={useInstanceLog() ?? toConsole} />
+}
+
+class Boundary extends Component<BoundaryProps & { log: Log }, { stopped: boolean }> {
   override state = { stopped: false }
   static getDerivedStateFromError() {
     return { stopped: true }
   }
-  override componentDidCatch(error: unknown, info: ErrorInfo) {
-    logStoppedView(this.props.origin, error, info.componentStack)
+  override componentDidCatch(error: unknown) {
+    logStoppedView(this.props.log, this.props.origin, error)
   }
   override render() {
     return this.state.stopped ? this.props.fallback : this.props.children
@@ -64,4 +75,16 @@ export function guardNode(origin: ViewOrigin, node: ReactNode): ReactNode {
 export function CloseStopped({ onClose }: { onClose: () => void }) {
   useEffect(() => onClose(), [onClose])
   return null
+}
+
+// 止めた所の印（画面の部品の所に出す。図の中の形と線には出さない）: 止めた所の真ん中に、止めた事と、どのプラグインかの 2 行
+export function StoppedMark({ plugin }: { plugin: string }) {
+  const t = useT()
+  const p = useInstance().plugins.find(q => q.id === plugin)
+  return (
+    <div className={styles.stopped}>
+      <span className={styles.title}>{t("⚠ Cannot be shown")}</span>
+      <span>{t("An error occurred in {plugin}", { plugin: p?.title ? t(p.title) : plugin })}</span>
+    </div>
+  )
 }
