@@ -3,3 +3,9 @@
   display: block;
   color: var(--skin-palette-warn); /* 外観枠の代表色の warn */
 }
+
+/* 問題の行の、読めない物のフォルダを開くボタン（文の続きに置く小さなボタン） */
+.open {
+  font: inherit;
+  padding: 0 0.5em;
+}
