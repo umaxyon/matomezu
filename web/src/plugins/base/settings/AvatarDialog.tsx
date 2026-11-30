@@ -1,7 +1,7 @@
 // ユーザー名とアバターを変えるダイアログ（全体設定の頭の行から開く。設定のダイアログの上に重ねる）: ユーザー名の入力Formと、アバターの所。
 // アバターが無ければ「ここに画像をドロップ」の枠（押すと OS のファイルを選ぶ窓）で、画像を受けると丸で切り抜く所を決める（中をドラッグで動かし、縁をドラッグで大きさ）。
 // アバターが在れば、今の絵と［削除］（変えるのは消して入れ直す）。決定で、切り抜いた所を正方形の PNG にしてホストに置き（アクションの外）、
-// ユーザー名とアバターを 1 回の settings-set で変える。キャンセルは何も変えない（置かなかった画像は残らない。置いて決めなかった物も、次の起動で消える）
+// ユーザー名とアバターを 1 回の settings-set で変える（名前の入力Formの Enter も決定と同じ）。キャンセルは何も変えない（置かなかった画像は残らない。置いて決めなかった物も、次の起動で消える）
 import { type DragEvent, type PointerEvent, useEffect, useRef, useState } from "react"
 import { userSetting } from "../../../core/settings"
 import { useCommand } from "../../../ui/commands"
@@ -93,7 +93,7 @@ export function AvatarDialog({ onClose }: { onClose: () => void }) {
   return (
     <ModalForm
       title={t("User name and avatar")}
-      ok={t("Decide")}
+      ok={t("OK")}
       cancel={t("Cancel")}
       ready={set.enabled && !busy}
       onOk={decide}
@@ -107,6 +107,9 @@ export function AvatarDialog({ onClose }: { onClose: () => void }) {
         maxLength={40}
         value={name}
         onChange={e => setName(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing && set.enabled && !busy) decide()
+        }}
       />
       {picked.kind === "kept" && <Kept id={picked.id} onDelete={() => setPicked({ kind: "none" })} />}
       {picked.kind === "none" && <DropZone onFile={take} />}

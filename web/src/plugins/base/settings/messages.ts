@@ -10,7 +10,6 @@ export const SETTINGS_MESSAGES = defineMessages({
   "User name and avatar": { en: "User name and avatar", ja: "ユーザー名とアバター" },
   "Drop an image here": { en: "Drop an image here", ja: "ここに画像をドロップ" },
   "This image cannot be used": { en: "This image cannot be used", ja: "この画像は使えません" },
-  Decide: { en: "OK", ja: "決定" },
   You: { en: "You", ja: "あなた" },
   "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
   // コーナーステータスの並びの設定（CornerStatusOrderSetting.tsx）

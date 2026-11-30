@@ -116,8 +116,8 @@ function Modal({
   )
 }
 
-// 中身を持つモーダル: 題名 title の下に中身 children と、やめる（焦点を当てる）・決める（ready でなければ押せない）のボタン。Escape と外側を押すとやめる。
-// Enter はどのボタンも押さない（中身の入力Formで打つ Enter を、決めるのに使わない）
+// 中身を持つモーダル: 題名 title の下に中身 children と、やめる・決める（ready でなければ押せない）のボタン。Escape と外側を押すとやめる。
+// 開くと、中身の最初の入力Formに焦点を当てる（無ければ、やめる）。Enter で決めるかは中身が決める（入力Formの Enter で onOk を呼ぶなど）
 export function ModalForm({
   title,
   ok,
@@ -136,12 +136,21 @@ export function ModalForm({
   children: ReactNode
 }) {
   const keep = useRef<HTMLButtonElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const pressedOutside = useRef(false)
+  // 枠がやめるに当てた焦点を、中身の最初の入力Formに移す（枠の焦点より後に動く）
+  useLayoutEffect(() => {
+    body.current?.querySelector<HTMLElement>("input, textarea, select")?.focus()
+  }, [])
   return (
     <ModalFrame
       message={title}
       detail={undefined}
-      content={children}
+      content={
+        <div ref={body} className={styles.modalContent}>
+          {children}
+        </div>
+      }
       role="dialog"
       focus={keep}
       onEscape={onCancel}

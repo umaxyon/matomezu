@@ -16,7 +16,7 @@ async function connectHosts(page: Page) {
   await dialog.getByRole("button", { name: "変える" }).click()
   const naming = page.getByRole("dialog", { name: "ユーザー名とアバター" })
   await naming.getByLabel("ユーザー名").fill("alice")
-  await naming.getByRole("button", { name: "決定" }).click()
+  await naming.getByRole("button", { name: "確定" }).click()
   await expect(naming).toBeHidden()
   await dialog.getByRole("tab", { name: "ネットワーク" }).click()
   await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()

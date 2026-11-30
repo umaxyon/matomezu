@@ -146,7 +146,7 @@ test("「全体」の頭の行は、アバターとユーザー名と［変え�
   expect(store.state.getState().settings).not.toHaveProperty(USER_NAME.id)
 })
 
-test("アバターが在れば、ダイアログは今の絵と［削除］。削除して決定すると、アバターを外す（ユーザー名と一緒に 1 回で変える）", () => {
+test("アバターが在れば、ダイアログは今の絵と［削除］。削除して確定すると、アバターを外す（ユーザー名と一緒に 1 回で変える）", () => {
   const { general, store } = renderGeneral()
   store.actions.perform(SETTINGS_SET.id, { values: { [AVATAR.id]: "c".repeat(64) } })
   fireEvent.click(within(general).getByRole("button", { name: "変える" }))
@@ -156,7 +156,7 @@ test("アバターが在れば、ダイアログは今の絵と［削除］。�
   fireEvent.click(within(dialog).getByRole("button", { name: "削除" }))
   expect(within(dialog).getByRole("button", { name: "ここに画像をドロップ" })).toBeTruthy()
   fireEvent.change(within(dialog).getByLabelText("ユーザー名"), { target: { value: "bob" } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "決定" }))
+  fireEvent.click(within(dialog).getByRole("button", { name: "確定" }))
   const settings = store.state.getState().settings
   expect(settings).not.toHaveProperty(AVATAR.id)
   expect(settings[USER_NAME.id]).toBe("bob")
@@ -177,6 +177,18 @@ test("アバターの画像を読めなければ（読む URL の無い窓・読
   if (img) fireEvent.error(img) // 読み込みの失敗（テストの窓がもう失敗を起こしていれば、img はもう無い）
   expect(face(hosted.general).querySelector("img")).toBeNull()
   expect(face(hosted.general).querySelector("svg")).toBeTruthy()
+})
+
+test("ダイアログを開くとユーザー名の入力Formに焦点があり、Enter で確定する", () => {
+  const { general, store } = renderGeneral()
+  fireEvent.click(within(general).getByRole("button", { name: "変える" }))
+  const dialog = screen.getByRole("dialog", { name: "ユーザー名とアバター" })
+  const name = within(dialog).getByLabelText("ユーザー名")
+  expect(document.activeElement).toBe(name)
+  fireEvent.change(name, { target: { value: "carol" } })
+  fireEvent.keyDown(name, { key: "Enter" })
+  expect(store.state.getState().settings[USER_NAME.id]).toBe("carol")
+  expect(screen.queryByRole("dialog", { name: "ユーザー名とアバター" })).toBeNull()
 })
 
 test("コントロールセンターがアバターかユーザー名を変えさせないなら、頭の行は灰色で押せない", () => {

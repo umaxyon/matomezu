@@ -85,7 +85,7 @@ test("ユーザー名が空なら、つなぐを入にせず「ユーザー名�
     fireEvent.click(screen.getByRole("tab", { name: "全体" }))
     fireEvent.click(within(screen.getByRole("tabpanel", { name: "全体" })).getByRole("button", { name: "変える" }))
     fireEvent.change(within(dialog()).getByLabelText("ユーザー名"), { target: { value: text } })
-    fireEvent.click(within(dialog()).getByRole("button", { name: "決定" }))
+    fireEvent.click(within(dialog()).getByRole("button", { name: "確定" }))
   }
   rename("alice")
   fireEvent.click(screen.getByRole("tab", { name: "ネットワーク" }))
