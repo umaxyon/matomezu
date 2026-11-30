@@ -3,18 +3,8 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { git, HISTORY, queueDir } from "../../scripts/merge-queue"
-import {
-  CASES,
-  casesStep,
-  enterDirect,
-  nextStep,
-  queuedRequests,
-  type Request,
-  refusal,
-  requestsDir,
-  type Situation,
-} from "../../scripts/merge-request"
+import { git, HISTORY, queueDir, queuedRequests, type Request, requestsDir } from "../../scripts/merge-queue"
+import { CASES, casesStep, enterDirect, nextStep, refusal, type Situation } from "../../scripts/merge-request"
 
 const dirs: string[] = []
 afterEach(() => {
@@ -43,7 +33,7 @@ test("未コミット・main の未取り込み・main 自身・main に入っ�
   expect(refusal({ ...ready, queued: [req()] })).toBeUndefined()
 })
 
-test("並んでいる印を読み、プロセスの無い印と読めない印は消す", () => {
+test("並んでいる印を読み、プロセスの無い印（その結果とログも）と読めない印は消す", () => {
   const common = mkdtempSync(join(tmpdir(), "merge-request-"))
   dirs.push(common)
   const dir = requestsDir(common)
@@ -53,11 +43,15 @@ test("並んでいる印を読み、プロセスの無い印と読めない印�
   writeFileSync(join(dir, "3.json"), "{")
   writeFileSync(join(dir, "1.log"), "")
   writeFileSync(join(dir, "1.result"), "{}")
+  writeFileSync(join(dir, "2.result"), "{}")
+  writeFileSync(join(dir, "2.log"), "")
   expect(queuedRequests(common, pid => pid === 1).map(r => r.pid)).toEqual([1])
   expect(existsSync(join(dir, "2.json"))).toBe(false)
   expect(existsSync(join(dir, "3.json"))).toBe(false)
   expect(existsSync(join(dir, "1.log"))).toBe(true)
   expect(existsSync(join(dir, "1.result"))).toBe(true)
+  expect(existsSync(join(dir, "2.result"))).toBe(false)
+  expect(existsSync(join(dir, "2.log"))).toBe(false)
 })
 
 test("外された物には、重ねた main を添えて次にする事を返し、入った物には返さない", () => {
