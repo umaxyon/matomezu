@@ -8,7 +8,9 @@ import { type Warning, warning } from "../warnings"
 import {
   type CatalogFollowStep,
   MEDIATED,
+  MEDIATED_KEYS,
   type MediatedCatalog,
+  type MediatedKey,
   type MediatedParts,
   type MediatedPluginParts,
   type PluginFollowStep,
@@ -27,9 +29,12 @@ export const mediatedPartsOf = (plugins: readonly (MediatedPluginParts & { id: s
 export function builtinOnlyBreach(
   plugin: MediatedPluginParts,
   builtin: boolean,
-): (typeof MEDIATED.plugin)[number]["builtinOnly"] {
+): (typeof MEDIATED.plugin)[MediatedKey]["builtinOnly"] {
   if (builtin) return null
-  for (const d of MEDIATED.plugin) if (d.builtinOnly !== null && plugin[d.key] !== undefined) return d.builtinOnly
+  for (const key of MEDIATED_KEYS) {
+    const code = MEDIATED.plugin[key].builtinOnly
+    if (code !== null && plugin[key] !== undefined) return code
+  }
   return null
 }
 

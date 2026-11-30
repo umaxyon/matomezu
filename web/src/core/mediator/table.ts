@@ -1,6 +1,8 @@
 // メディエーターが持つ、プラグインをまたぐ決まりの宣言の表。プラグインが書く並び・core 台帳の定義の種類・定義のフィールドのうち、
-// またぐ決まりの物はここに載せる（メディエーターの外の土台と常駐のエンジンは、ここに載った宣言を読まない。test/rules/architecture.test.ts が見張る）
+// またぐ決まりの物はここに載せる（メディエーターの外の土台・ホストクライアント・ホストのエンジンは、ここに載った宣言を読まない。test/rules/architecture.test.ts が見張る）
 
+import type { CorePart } from "../catalog"
+import type { CoreCatalogParts } from "../core-catalog"
 import type { FollowStepDef } from "../def/follow-step"
 import type { NormalizeStepDef } from "../def/normalize-step"
 import type { PageTypeDef } from "../def/page-type"
@@ -8,19 +10,27 @@ import type { PageTypeDef } from "../def/page-type"
 export const MEDIATED = {
   // またぐ決まりを書く、core 台帳の定義の種類
   parts: ["permissions"],
-  // プラグインが書く、またぐ決まりの並び。builtinOnly は、追加プラグインが書いたときに台帳アセンブルが止める error の番号
-  plugin: [
-    { key: "normalizeSteps", builtinOnly: "E310" },
-    { key: "followSteps", builtinOnly: null },
-    { key: "irreversibleTypes", builtinOnly: "E324" },
-  ],
+  // プラグインが書く、またぐ決まりの並び（鍵は MediatedPluginParts と同じ）。builtinOnly は、追加プラグインが書いたときに台帳アセンブルが止める error の番号
+  plugin: {
+    normalizeSteps: { builtinOnly: "E310" },
+    followSteps: { builtinOnly: null },
+    irreversibleTypes: { builtinOnly: "E324" },
+  },
   // またぐ決まりを書く、定義のフィールド
   fields: [
     { part: "subjects", field: "boundEntry" },
     { part: "subjects", field: "writableBy" },
     { part: "backyards", field: "othersMakeBooks" },
   ],
-} as const
+} as const satisfies {
+  parts: readonly string[]
+  plugin: { readonly [K in keyof MediatedPluginParts]-?: { builtinOnly: string | null } }
+  fields: readonly { part: string; field: string }[]
+}
+
+// またぐ決まりの並びの鍵
+export type MediatedKey = keyof typeof MEDIATED.plugin
+export const MEDIATED_KEYS = Object.keys(MEDIATED.plugin) as MediatedKey[]
 
 // 戻せないタイプの決め: ページのタイプの定義 type を受け、そのタイプが戻せないタイプなら true。戻せないタイプのバインダとページを作る・変える・完全に消す
 // アクションバルクの変わりは、画面の履歴に入らない（メディエーターの irreversibleRowsIn）
@@ -46,7 +56,7 @@ export interface MediatedPluginParts {
 
 // 追加プラグインが書けない並び（definePlugin の型で止める。表の builtinOnly から決まる）
 export type BuiltinOnlyParts = {
-  [K in Extract<(typeof MEDIATED.plugin)[number], { builtinOnly: string }>["key"]]?: never
+  [K in MediatedKey as (typeof MEDIATED.plugin)[K]["builtinOnly"] extends string ? K : never]?: never
 }
 
 // core 台帳の定義の組に入る、またぐ決まりの並び
@@ -62,4 +72,9 @@ export interface MediatedCatalog {
   // フォローステップ（core/def/follow-step.ts）。見る種類が台帳にある物だけを、依る順（ある種類を書くステップが、それを見るステップより先）に並べた物
   followSteps: readonly CatalogFollowStep[]
   irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
+}
+
+// core 台帳の定義の組の、定義の種類でもまたぐ決まりでもない並び（組に並びを足したら、ここかメディエーターの並びに書かないと型の error になる）
+export const PLAIN_CATALOG_LISTS = { messages: true, languages: true, tokens: true } as const satisfies {
+  readonly [K in Exclude<keyof CoreCatalogParts, CorePart | MediatedKey>]-?: true
 }
