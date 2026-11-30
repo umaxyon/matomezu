@@ -89,7 +89,7 @@ function ContextMenu({ menu }: { menu: OpenedContextMenu }) {
       {own && (
         // 行を出すフックが投げたら、そのメニューの自分の行だけを止める
         <PluginViewBoundary
-          origin={{ plugin: splitId(menu.id).owner ?? menu.id, kind: "contextMenuRows", id: menu.id }}
+          origin={{ plugin: splitId(menu.id).owner!, kind: "contextMenuRows", id: menu.id }}
           fallback={null}
         >
           <OwnRows rows={own} menu={menu} />

@@ -24,7 +24,7 @@ import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
-import { CloseStopped, guardMarked, guardNode, guardView, type ViewOrigin } from "./plugin-view-boundary"
+import { CloseStopped, guardMarked, guardNode, guardView, type ViewKind, type ViewOrigin } from "./plugin-view-boundary"
 
 // プレゼンテーションのビューが受け取る物は無い（描くページと操作は、フックが描いている場所から引く。ui/scope.tsx）
 export type PresentationViewProps = Record<string, never>
@@ -280,9 +280,9 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
     return { p, ui }
   })
   for (const { p, ui } of uis) {
-    const at = (kind: string, id: string): ViewOrigin => ({ plugin: p.id, kind, id })
+    const at = (kind: ViewKind, id: string): ViewOrigin => ({ plugin: p.id, kind, id })
     const need = <V>(
-      kind: string,
+      kind: ViewKind,
       defs: readonly { id: string }[] | undefined,
       views: Record<string, V> | undefined,
       into: Map<string, V>,

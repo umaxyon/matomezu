@@ -139,7 +139,8 @@ func build(dir, entry string, format api.Format, borrow map[string][]string) (ma
 	return out, nil
 }
 
-// noExport は、借りる物が出していない名前を import したときの esbuild の文
+// noExport は、借りる物が出していない名前を import したときの esbuild の文。esbuild の約束でない文を読むので、
+// esbuild を上げて文が変わると、断る理由が esbuild の文のままになる（plugin_test.go の無い名前のテストが見張る）
 var noExport = regexp.MustCompile(`^No matching export in "matomezu-modules:([^"]+)" for import "([^"]+)"$`)
 
 // identifier は、export const { … } に書ける名前
