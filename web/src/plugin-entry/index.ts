@@ -69,6 +69,8 @@ export type {
 export {
   AlignSchema,
   ANSWER_SHEET,
+  ASSET_ID,
+  ASSET_MIME_TYPES,
   adaptPage,
   addPageIn,
   adminWorkroom,

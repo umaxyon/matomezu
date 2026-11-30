@@ -301,10 +301,10 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
           folders: [],
           settings: null,
           plugins: [
-            { id: "a", ui: "api/plugins/0/ui.js", css: "api/plugins/0/ui.css" },
-            { id: "b", ui: "api/plugins/1/ui.js" },
-            { id: "c", ui: "api/plugins/2/ui.js", css: "api/plugins/2/ui.css" },
-            { id: "d", ui: "api/plugins/3/ui.js", css: "api/plugins/3/ui.css" },
+            { id: "a", version: "1.0.0", ui: "api/plugins/0/ui.js", css: "api/plugins/0/ui.css" },
+            { id: "b", version: "1.0.0", ui: "api/plugins/1/ui.js" },
+            { id: "c", version: "1.0.0", ui: "api/plugins/2/ui.js", css: "api/plugins/2/ui.css" },
+            { id: "d", version: "1.0.0", ui: "api/plugins/3/ui.js", css: "api/plugins/3/ui.css" },
           ],
         }),
       ),
@@ -1550,6 +1550,26 @@ test("新しい版を確かめる頼みは JSON の本文で送り、答えの�
   const { host, sent } = removing({ status: 200, body: status }, "api/update/check")
   await host.checkUpdate()
   expect(sent).toEqual([{}])
+})
+
+test("常駐が組んだこのホストの有効のプラグインと追加プラグインの版を、つないだ store に入れる（常駐が組まなければ入れない）", async () => {
+  const enabled = [
+    { id: "@matomezu/base", version: "1.4.0" },
+    { id: "ex1", version: "0.2.0" },
+  ]
+  const data = {
+    ...dataOf([SAMPLE_BOOKS[0]!]),
+    settings: null,
+    plugins: [
+      { id: "ex1", version: "0.2.0", ui: "api/plugins/0/ui.js" },
+      { id: "ex2", version: "1.0.0-beta.1", ui: "api/plugins/1/ui.js", disabled: true },
+    ],
+    enabledPlugins: enabled,
+  }
+  const s = await connected(fakeServer(data))
+  expect(s.store.state.getState().hostPlugins).toEqual({ enabled, versions: { ex1: "0.2.0", ex2: "1.0.0-beta.1" } })
+  const none = await connected()
+  expect(none.store.state.getState().hostPlugins).toBeNull()
 })
 
 test("ほかのホストの様子の知らせは store に入れ、頼みはその口に JSON の本文で送る", async () => {

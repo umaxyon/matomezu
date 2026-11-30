@@ -123,6 +123,7 @@ export {
   Form,
   InheritChoices,
   inlineClass,
+  ModalForm,
   MultiChoices,
   NO_CHOICE,
   NO_COLOR,
@@ -257,6 +258,7 @@ import type { PrintSheetProps } from "./print-preview/ui"
 // ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（ページのタイプの設定のダイアログが使う）
 export { type SettingsPatch, useSettingControls } from "./book-settings/ui"
 export {
+  type EnabledPlugin,
   type FoundHost,
   type HostEntrance,
   type HostPairing,
@@ -275,6 +277,7 @@ export {
   type PeerLive,
   type PeerState,
   useAskHosts,
+  useEnabledPlugins,
   useHostPeers,
   useHostStatus,
   usePairedHosts,
@@ -298,6 +301,7 @@ export {
   useSearchPick,
 } from "./search/ui"
 export {
+  AvatarView,
   defineSettingsCategory,
   SettingRow,
   TextSettingControl,

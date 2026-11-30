@@ -6,6 +6,7 @@ import { problem } from "../../../core/errors"
 import type { Lang } from "../../../core/i18n/i18n"
 import { KeyChangesSchema, NO_KEY_CHANGES } from "../../../core/keys"
 import { connectHostsOn, type Settings, settingSchema, userNameOf } from "../../../core/settings"
+import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
 
 declare module "../../../core/catalog" {
@@ -33,6 +34,19 @@ export const USER_NAME = kit.defineSetting({
   schema: z.string().max(40),
   role: "user-name", // 常駐が引き、ほかのホストに見せる
   userOnly: true,
+})
+
+// アバターが無いとき（useAvatar）
+export const NO_AVATAR: unique symbol = Symbol("no avatar")
+
+// アバター: 利用者が自分の絵として選んだ画像のアセットの id（丸く切り抜いた正方形の PNG。書庫に画像のページを作らず、この値がシステムアセットとして指す）。
+// 無ければ既定の人の絵。利用者だけが変える（AI の読む設定にも出さない）。変えるのは全体設定の頭の行から開くダイアログ（ユーザー名と一緒に）
+export const AVATAR = kit.defineSetting({
+  id: "avatar",
+  title: "Avatar",
+  schema: ASSET_ID,
+  userOnly: true,
+  assetsOf: value => (ASSET_ID.safeParse(value).success ? [value as string] : []),
 })
 
 // スキン: スキンの id か、OS の明暗に合わせる "auto"

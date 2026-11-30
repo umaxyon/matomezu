@@ -1,4 +1,4 @@
-// ホストのペアリングの画面: 「全体」でユーザー名を入れ、「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
+// ホストのペアリングの画面: 「全体」の頭の行の［変える］でユーザー名を入れ、「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
 // ［＋］の「ホストをつなぐ」で待ち受けアドレスを手で入れて頼むと、常駐が頼みに行き、届かなければその一言を出す。
 // ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。つながらないホストは、見出しの片付けのアイコンのダイアログで選んでまとめて解く。
 // 常駐どうしの受け入れは Go のテストが確かめる
@@ -13,8 +13,11 @@ async function connectHosts(page: Page) {
   const dialog = settingsDialog(page)
   // ユーザー名が無いと、つなぐを入にできない
   await dialog.getByRole("tab", { name: "全体" }).click()
-  await dialog.getByLabel("ユーザー名").fill("alice")
-  await dialog.getByLabel("ユーザー名").press("Enter")
+  await dialog.getByRole("button", { name: "変える" }).click()
+  const naming = page.getByRole("dialog", { name: "ユーザー名とアバター" })
+  await naming.getByLabel("ユーザー名").fill("alice")
+  await naming.getByRole("button", { name: "確定" }).click()
+  await expect(naming).toBeHidden()
   await dialog.getByRole("tab", { name: "ネットワーク" }).click()
   await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()

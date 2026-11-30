@@ -251,7 +251,7 @@ func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string, src Sou
 	return got.Settled, !got.None, nil
 }
 
-// AssetsInUse は、ページの行の全部 pages が指すアセットの id（Ids）と、全部のページで答えられたか（Sure。答えられないページがあれば false で、消してはいけない）
+// AssetsInUse は、ページの行の全部と利用者の設定が指すアセットの id（Ids）と、全部で答えられたか（Sure。答えられないページか値があれば false で、消してはいけない）
 type AssetsInUse struct {
 	IDs  []string `json:"ids"`
 	Sure bool     `json:"sure"`
@@ -283,8 +283,11 @@ func (e *Engine) AssetPages(pages []json.RawMessage, asset string) (ids []string
 	return ids, err
 }
 
-// AssetsInUse は、ページの行の全部 pages が指すアセット（ページのタイプが答える。core/assets.ts）
-func (e *Engine) AssetsInUse(pages []json.RawMessage) (out AssetsInUse, err error) {
-	err = e.checked(pages, func(s string) string { return e.assetsInUse(s) }, &out)
+// AssetsInUse は、ページの行の全部 pages と利用者の設定 settings が指すアセット（ページのタイプと利用者の設定の項目が答える。core/assets.ts）
+func (e *Engine) AssetsInUse(pages []json.RawMessage, settings json.RawMessage) (out AssetsInUse, err error) {
+	if len(settings) == 0 {
+		settings = json.RawMessage(`{}`)
+	}
+	err = e.checked(pages, func(s string) string { return e.assetsInUse(s, string(settings)) }, &out)
 	return out, err
 }
