@@ -1,5 +1,6 @@
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { footerMenuTool } from "./helpers/footer-menu"
+import { keyLabel } from "./helpers/keys"
 import { addBodyBox, addBox, confirmBox, items, onPaper, zoomOf } from "./helpers/paper"
 import { BODY, coreWidthOf } from "./text-widths"
 
@@ -186,8 +187,8 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
   const menu = page.getByRole("menu")
   await expect(menu.getByRole("menuitem")).toHaveText([
     "設定",
-    "切り取りCtrl+X",
-    "コピーCtrl+C",
+    `切り取り${keyLabel("Mod+X")}`,
+    `コピー${keyLabel("Mod+C")}`,
     "貼り付け",
     "削除Delete",
     "AIに伝言",

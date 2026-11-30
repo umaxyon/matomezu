@@ -1,6 +1,7 @@
 // ディレクトリ構成図のページ（@matomezu/dir）: キーで中身を足して名前を書き、行をドラッグして付け替え、▸・▾ で開け閉めする
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { imeCompose } from "./helpers/ime"
+import { keyLabel } from "./helpers/keys"
 import { newBook } from "./helpers/new-book"
 import { paper } from "./helpers/paper"
 
@@ -68,12 +69,12 @@ test("足して名前を書いた行は、1 回の Ctrl+Z で消える。あと�
   await write(page, "a.ts")
   await expect(rows(page)).toHaveText(["proj", "a.ts"])
   await row(page, "a.ts").dblclick()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await write(page, "b.ts")
   await expect(rows(page)).toHaveText(["proj", "b.ts"])
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(rows(page)).toHaveText(["proj", "a.ts"])
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(rows(page)).toHaveText(["proj"])
 })
 
@@ -121,11 +122,11 @@ test("選んだ行の横の＋は、乗せたらすぐ吹き出しが出て、�
   await dirBook(page)
   const folderPlus = paper(page).getByRole("button", { name: "フォルダを足す" })
   await folderPlus.hover()
-  const bubble = page.getByText("Shift+D", { exact: true })
+  const bubble = page.getByText(keyLabel("Shift+D"), { exact: true })
   await expect(bubble).toBeVisible()
   await expect(bubble.locator("..")).toContainText("フォルダを足す")
   await paper(page).getByRole("button", { name: "ファイルを足す" }).hover()
-  await expect(page.getByText("Shift+F", { exact: true })).toBeVisible()
+  await expect(page.getByText(keyLabel("Shift+F"), { exact: true })).toBeVisible()
   // Shift+D は、選んでいるフォルダ（根）の中にフォルダを足して、名前を書き始める
   await page.keyboard.press("Shift+D")
   await write(page, "src")

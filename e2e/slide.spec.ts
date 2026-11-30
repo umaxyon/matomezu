@@ -197,10 +197,10 @@ test.describe("スライドの操作", () => {
       // 要素があるだけでなく、線が描かれている（色がテーマキーの var で、決まらないと none になり見えない）
       expect(await strokeOf(page, `[data-ghost] ${shape}`)).not.toBe("none")
       // Ctrl を押しながら動かすと縦横がそろう（長い方の 300 に揃う）
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(at.x + 401 * z, at.y + 250 * z, { steps: 2 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const e = page.locator("[data-item]").first()
       const box = (await e.boundingBox())!
       expect(Math.abs(box.width - box.height)).toBeLessThan(3)
@@ -209,10 +209,10 @@ test.describe("スライドの操作", () => {
       const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
       await page.mouse.down()
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(grip.x + grip.width / 2 + 100 * z, grip.y + grip.height / 2 + 20 * z, { steps: 5 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const after = (await e.boundingBox())!
       expect(Math.abs(after.width - after.height)).toBeLessThan(3)
       expect(after.width / z).toBeGreaterThan(380)
@@ -223,23 +223,23 @@ test.describe("スライドの操作", () => {
       await (await footerMenuTool(page, tool)).click()
       const at = await onPaper(page, 0, 0)
       const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(at.x + 100 * z, at.y + 100 * z)
       await page.mouse.down()
       await page.mouse.move(at.x + 400 * z, at.y + 250 * z, { steps: 6 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const e = page.locator("[data-item]").first()
       const box = (await e.boundingBox())!
       expect(Math.abs(box.width - box.height)).toBeLessThan(3)
       expect(Math.abs(box.width / z - 300)).toBeLessThan(4)
       const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
       await page.mouse.down()
       await page.mouse.move(grip.x + grip.width / 2 + 100 * z, grip.y + grip.height / 2 + 20 * z, { steps: 5 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const after = (await e.boundingBox())!
       expect(Math.abs(after.width - after.height)).toBeLessThan(3)
       expect(after.width / z).toBeGreaterThan(380)
