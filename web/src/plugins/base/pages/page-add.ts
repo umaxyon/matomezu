@@ -128,6 +128,19 @@ export function withNewPage<B extends StageLineup>(
   }
 }
 
+// 書けなかったこと（ページを足せない・ワーカーブックを変えられないなど。プラグイン API の関数が返す）
+export const CANNOT_WRITE = "cannot-write"
+
+// ブック book に、引数 args のページ（page-add と同じ引数）を足したブックと結果（足せなければ CANNOT_WRITE）。ほかのプラグインのアクションが、ページを作る道を page-add とそろえるのに使う
+export function pageAddedTo<B extends StageLineup>(
+  catalog: CoreCatalog,
+  book: B,
+  args: NewPageArgs,
+  ctx: { lang: string; newId: () => string },
+): { book: B; result: NewPageResult } | typeof CANNOT_WRITE {
+  return withNewPage(catalog, book, args, ctx) ?? CANNOT_WRITE
+}
+
 // index が無ければ、フィールドを持たない形にする（exactOptionalPropertyTypes のため）
 const indexOf = (index: number | undefined): { index?: number } => (index === undefined ? {} : { index })
 

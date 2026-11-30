@@ -1,0 +1,422 @@
+/* ステージいっぱいの入れ物（中を上下にスクロールする）。幅で列の中の並びを変えるので、コンテナにする */
+.question {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  container-type: inline-size;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  cursor: default;
+  --question-soft: color-mix(in srgb, var(--theme-accent) 10%, transparent);
+  /* 縁の線: テーマの線より柔らかい、字の色を薄めた色 */
+  --question-line: color-mix(in srgb, var(--theme-text) 20%, transparent);
+}
+/* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（左右は外の色。マークダウンの文書と同じ）。
+   狭いときは、上から進み具合の線・問い・ボタンの行 */
+.column {
+  box-sizing: border-box;
+  max-width: 880px;
+  min-height: 100%;
+  margin: 0 auto;
+  background: var(--theme-paper);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+}
+.main {
+  padding: 12px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* 問いの並び（広いときだけ） */
+.outline {
+  display: none;
+}
+/* 進み具合の線（狭いときだけ） */
+.steps {
+  display: flex;
+  gap: 6px;
+  padding: 16px 22px 0;
+}
+.steps i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--theme-text) 15%, transparent);
+}
+.steps i[data-done] {
+  background: color-mix(in srgb, var(--theme-accent) 45%, transparent);
+}
+.steps i[data-now] {
+  background: var(--theme-accent);
+}
+
+/* 広いとき: 列の左に問いの並び、右に問い。ボタンの行は両方の下 */
+@container (min-width: 640px) {
+  .column {
+    grid-template-columns: 168px minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+  .steps {
+    display: none;
+  }
+  .outline {
+    display: block;
+    border-right: 1px solid var(--question-line);
+    background: color-mix(in srgb, var(--theme-text) 3%, var(--theme-paper));
+    font-size: 13px;
+  }
+  .main {
+    padding: 24px 32px 20px;
+  }
+  .count {
+    display: none;
+  }
+  .buttons {
+    padding: 12px 32px;
+  }
+}
+/* 問いの並びの中身: 問いを下へスクロールしても、上に留める */
+.outlineInner {
+  position: sticky;
+  top: 0;
+  padding: 18px 0;
+}
+.outlineList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.outlineRow,
+.outlineCheck {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 16px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.outlineRow:hover,
+.outlineCheck:hover {
+  background: color-mix(in srgb, var(--theme-text) 5%, transparent);
+}
+.outlineRow[aria-current],
+.outlineCheck[aria-current] {
+  border-left-color: var(--theme-accent);
+  background: var(--theme-paper);
+  font-weight: bold;
+}
+.outlineMark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--question-line);
+  color: var(--theme-hint);
+  font-size: 11px;
+  font-weight: normal;
+}
+.outlineRow[data-done] .outlineMark {
+  border-color: var(--theme-accent);
+  background: var(--theme-accent);
+  color: var(--theme-paper);
+}
+.outlineTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outlineCheck {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--question-line);
+  color: var(--theme-hint);
+}
+.outlineCheck[aria-current] {
+  color: inherit;
+}
+
+/* まだ問われていないときの 1 行 */
+.state {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--question-line);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+}
+.count {
+  font-size: 12px;
+  color: var(--theme-hint);
+}
+.title {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: bold;
+}
+.text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--theme-hint);
+}
+
+/* 図と元のページ */
+.figure {
+  margin: 0;
+  border: 1px solid var(--question-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+/* 図: 横は列の幅まで縮め、縦は図の比のまま */
+.scrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+.source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--question-line);
+  font-size: 12.5px;
+}
+.sourceFrom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--theme-hint);
+}
+.sourceLink {
+  margin-left: auto;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--theme-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.sourceLink:hover {
+  text-decoration: underline;
+}
+
+.choices,
+.review {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* 選択肢: 押せるカード。印・名前（推しには ★ の札）・説明 */
+.choice {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 16px 18px;
+  border: 1px solid var(--question-line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.choice:not(:disabled):hover {
+  border-color: var(--theme-accent);
+}
+.choice:disabled {
+  cursor: default;
+}
+.choice[aria-pressed="true"] {
+  border-color: var(--theme-accent);
+  background: var(--question-soft);
+  box-shadow: inset 0 0 0 1px var(--theme-accent);
+}
+.mark {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 2px solid var(--question-line);
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+.mark[data-pick="one"] {
+  border-radius: 50%;
+}
+.choice[aria-pressed="true"] .mark {
+  border-color: var(--theme-accent);
+  background: radial-gradient(var(--theme-accent) 42%, transparent 46%);
+}
+.choice[aria-pressed="true"] .mark[data-pick="many"] {
+  background: var(--theme-accent);
+}
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: bold;
+}
+.badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--question-soft);
+  color: var(--theme-accent);
+  font-size: 11px;
+}
+.description {
+  grid-column: 2;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--theme-hint);
+}
+.write {
+  min-height: 160px;
+  padding: 10px;
+  border: 1px solid var(--question-line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+/* ボタンの行: 列の下に留める。ボタン（base の ActionButton）はスキンの色で描くので、ページのテーマの地の上で読めるよう、字と縁と押せる色をテーマの色にする */
+.buttons {
+  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 22px;
+  border-top: 1px solid var(--question-line);
+  background: var(--theme-paper);
+  --skin-text: var(--theme-text);
+  --skin-border: var(--question-line);
+  --skin-btn-hover: color-mix(in srgb, var(--theme-text) 8%, transparent);
+}
+.gap {
+  flex: 1;
+}
+
+/* 確かめの行: 印・問いの名前・直す／答える・答え。押すとその問いに戻る */
+.row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 2px 10px;
+  align-items: start;
+  padding: 11px 12px;
+  border: 1px solid var(--question-line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover {
+  border-color: var(--theme-accent);
+}
+.rowMark {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--theme-accent);
+  color: var(--theme-paper);
+  font-size: 11px;
+}
+.row[data-unanswered] .rowMark {
+  background: transparent;
+  border: 1.5px dashed var(--theme-hint);
+  box-sizing: border-box;
+}
+.rowTitle {
+  font-size: 13.5px;
+  font-weight: bold;
+}
+.rowEdit {
+  font-size: 12px;
+  color: var(--theme-accent);
+}
+.rowAnswer {
+  grid-column: 2;
+  min-width: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.row[data-unanswered] .rowAnswer {
+  color: var(--theme-hint);
+}
+
+/* 決着したあと: 列の真ん中に印・様子・作業のレコードへのリンク。リンクはスキンの強調の色で描くので、テーマの強調の色にする */
+.settled {
+  box-sizing: border-box;
+  max-width: 880px;
+  min-height: 100%;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+  background: var(--theme-paper);
+  text-align: center;
+  --skin-accent: var(--theme-accent);
+}
+.settledBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.settledMark {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--theme-text) 8%, transparent);
+  color: var(--theme-hint);
+  font-size: 26px;
+}
+.settled[data-state="submitted"] .settledMark {
+  background: var(--question-soft);
+  color: var(--theme-accent);
+}
+.settledText {
+  margin: 0;
+  font-size: 18px;
+  font-weight: bold;
+}

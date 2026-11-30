@@ -1,4 +1,4 @@
-// フローチャートの道具: base の選択とハンドの組（形は子を持たないので、紙の付け替えの道具は入れない）
+// フローチャートの道具: base の選択とハンドの組（図面と同じ組）
 import { kit } from "./kit"
 
 export const FLOWCHART_TOOLS = kit.defineToolSet({

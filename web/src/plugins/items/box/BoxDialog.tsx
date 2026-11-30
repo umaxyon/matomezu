@@ -50,7 +50,7 @@ type BoxProps = ItemProps<typeof BOX.id>
 // 選んだそばから箱に見せる項目（本文・寄せ・テーマ・色。テーマの undefined はページのテーマ、色の undefined はテーマの塗り）
 type Look = Pick<BoxProps, "body" | "captionAlign" | "bodyAlign" | "vAlign" | "theme" | "color">
 
-const EMPTY: BoxProps = { caption: "", rule: true, body: "", captionAlign: "center", bodyAlign: "left" }
+const EMPTY: BoxProps = { caption: "", rule: false, body: "", captionAlign: "center", bodyAlign: "left" }
 
 // 追加のダイアログ: 箱か内包ボックスを、中身を決めてから置く（どちらを置くかは、開いた側が place に閉じ込める）
 export function AddBoxDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {

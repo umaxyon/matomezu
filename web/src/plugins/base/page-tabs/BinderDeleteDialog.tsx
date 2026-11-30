@@ -1,4 +1,4 @@
-// バインダを消す前に確かめるダイアログ: ページタブのバインダの右クリックのメニューから開く。消す（アクション binder-remove）と中のページごと消え戻せないので、押す前に知らせる。断られたら開いたままにする
+// バインダを消す前に確かめるダイアログ: ページタブのバインダの右クリックのメニューから開く。消す（アクション binder-remove）と中のページごと消えるので、押す前に知らせる（クエスチョンなら、元に戻せないとも添える）。断られたら開いたままにする
 
 import { findBinder, NO_BINDER } from "../../../core/book"
 import { NO_BOOK } from "../../../store/commands/def"
@@ -9,6 +9,7 @@ import { useAllowedOn, useBook, usePerform } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { useIrreversibleNote } from "../library/useIrreversibleNote"
 import { BINDER_REMOVE } from "../pages/binders"
 import type { BinderSettingsArgs } from "."
 
@@ -24,6 +25,7 @@ export function BinderDeleteDialog({ args, onClose }: DialogProps<BinderSettings
     book === NO_BOOK ? undefined : { book: book.id },
   ).ok
   const perform = usePerform()
+  const irreversible = useIrreversibleNote(args.binder)
   if (binder === NO_BINDER || !type) return null
   return (
     <Dialog
@@ -45,6 +47,7 @@ export function BinderDeleteDialog({ args, onClose }: DialogProps<BinderSettings
       }
     >
       <p>{`${binder.title}: ${t("The {type} and its pages will be deleted", { type: t(type.title) })}`}</p>
+      {irreversible && <p>{irreversible}</p>}
     </Dialog>
   )
 }

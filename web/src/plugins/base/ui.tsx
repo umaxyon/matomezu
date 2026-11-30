@@ -2,7 +2,6 @@
 // 末尾で、骨組みが描くスロット・ウィジェット・メニューを core/catalog.ts に書き足す
 import "./scrollbar/ui" // 窓の中の全部のスクロールバーを細くする（全体に効く指定）
 import type { Point } from "../../core/geom"
-import type { WideSearchHit } from "../../core/wide-search"
 import { definePluginUi } from "../../ui/plugin"
 import { BASE } from "."
 import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
@@ -56,6 +55,7 @@ import {
   PRINT_PREVIEW_SETTING_VIEWS,
   SHEET_CONTENT,
 } from "./print-preview/ui"
+import type { RecordOpener } from "./record-open/ui"
 import { SEARCH_DIALOG } from "./search/ui"
 import {
   GENERAL_CATEGORY,
@@ -86,7 +86,7 @@ import { TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
-import type { WideSearchModeProps, WideSearchOpened } from "./wide-search/ui"
+import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
 import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
@@ -219,6 +219,15 @@ export {
   type PrintSheetProps,
   usePrintHold,
 } from "./print-preview/ui"
+export {
+  defineRecordOpener,
+  NO_RECORD_PARENT,
+  RECORD_OPENERS,
+  type RecordOpened,
+  type RecordOpener,
+  type RecordRef,
+  WorkRecordLink,
+} from "./record-open/ui"
 export { type FileDrop, ScrapForm, ScrapView, type ScrapViewProps, useFileDrop, useFilePasteAt } from "./scrap/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
@@ -234,15 +243,12 @@ export {
 } from "./stand/ui"
 export {
   defineWideSearchMode,
-  defineWideSearchOpener,
   useWideSearch,
   useWideSearchPanel,
   WIDE_SEARCH_LIMIT_MAX,
   WIDE_SEARCH_MODES,
-  WIDE_SEARCH_OPENERS,
   WIDE_SEARCH_OPENS,
   type WideSearchModeProps,
-  type WideSearchOpened,
 } from "./wide-search/ui"
 export { useCopyText, useMatomezuCommand, useWindowTitle } from "./window-io/ui"
 
@@ -450,7 +456,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:screen-footer": Record<string, never> // ステージを並べないスクリーンがカレントの間だけの下の行（何も受け取らない）
     "@matomezu/base:mail-actions": MailActionsProps // 郵便箱の画面の選んだ郵便の下に並べる、その種類のボタンなど
     "@matomezu/base:wide-search-modes": WideSearchModeProps // 横断検索のタブに並べるモード（入力の下のパネル）
-    "@matomezu/base:wide-search-openers": Record<string, never> // 種類ごとの、横断検索の当たりの開き方（何も描かない）
+    "@matomezu/base:record-openers": Record<string, never> // 種類ごとの、レコードの開き方（何も描かない。窓の根が開ける）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>
@@ -481,11 +487,8 @@ declare module "../../core/catalog" {
     settingsCategory?: { title: MessageKey; settings?: readonly string[] }
     // 横断検索のモードのスロットに置く物の、切り替えに出す名前（文言の鍵）
     wideSearchMode?: { title: MessageKey }
-    // 横断検索の当たりの開き方のスロットに置く物の、その当たりを開く関数を返すフックと、その名前を画面の物から作る関数を返すフック（任意）。開く種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
-    wideSearchOpener?: {
-      useOpen: () => (hit: WideSearchHit) => WideSearchOpened
-      useLabel?: () => (hit: WideSearchHit) => string | undefined
-    }
+    // レコードの開き方のスロットに置く物の、レコードを開く関数を返すフックと、その名前を画面の物から作る関数を返すフック（任意）。開く種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
+    recordOpener?: RecordOpener
     // コーナーステータスのスロットに置く物の名前（文言の鍵。設定画面の「コーナーステータスの並び」に出す）
     cornerStatus?: { title: MessageKey }
   }

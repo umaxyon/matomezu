@@ -1,6 +1,7 @@
 // 窓の見た目: 根に置いて、ブックスクリーンとコントロールセンターのスロットを開けるウィジェット window
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
+import { RECORD_OPENERS } from "../record-open/slots"
 import { ONE_SCREEN } from "."
 import { ScreensView } from "./ScreensView"
 import { SCREEN_FOOTER } from "./slots"
@@ -11,6 +12,7 @@ export const WINDOW = defineWidget({
   id: kit.name("window"),
   slots: ["root"],
   screenArrangements: true,
+  opens: [RECORD_OPENERS],
   view: WindowView,
 })
 

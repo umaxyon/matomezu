@@ -181,6 +181,8 @@ func TestAPurgedUnreadableBookDoesNotComeBack(t *testing.T) {
 			{ID: storage.HomeID, Base: v[storage.HomeID], Body: storage.HomeBody([]json.RawMessage{storage.RefOf("book", "b1"), storage.RefOf("book", "b2")})},
 		},
 		Entries: []storage.EntryPut{{ID: "b2", Folder: storage.HomeID}, {ID: "p2", Folder: "b2"}, {ID: "d1", Folder: "b2"}, {ID: "q1", Folder: "d1"}},
+		// バインダ d1 に結び付くアンサーシート（完全に消すと、同じ書き込みで消える）
+		Records: []storage.RecordWrite{{Subject: "@matomezu/base:answer-sheet", ID: "s1", Keys: map[string]any{"binder": "d1", "book": "b2", "state": "cancelled", "workroom": "r1"}, Body: json.RawMessage(`{"id":"s1","book":"b2","binder":"d1","workroom":"r1","state":"cancelled","answers":{},"openedAt":"t","settledAt":"t"}`)}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -191,6 +193,9 @@ func TestAPurgedUnreadableBookDoesNotComeBack(t *testing.T) {
 	}
 	if _, body := get(t, s.URL+"/api/ai/books", "secret"); strings.Contains(body, `"b2"`) {
 		t.Fatalf("list_books = %s", body)
+	}
+	if r, err := h.store.Record("@matomezu/base:answer-sheet", "s1"); err != nil || r == nil {
+		t.Fatalf("the answer sheet before purging = %v %v", r, err)
 	}
 	h.mu.Lock()
 	done, err := h.purgeUnreadable("b2")
@@ -203,6 +208,9 @@ func TestAPurgedUnreadableBookDoesNotComeBack(t *testing.T) {
 		if rowOf(h, id) != nil {
 			t.Fatalf("the row of %s is still there", id)
 		}
+	}
+	if r, err := h.store.Record("@matomezu/base:answer-sheet", "s1"); err != nil || r != nil {
+		t.Fatalf("the answer sheet bound to d1 = %v %v", r, err)
 	}
 	if rowOf(h, "p1") == nil || len(unreadableRefs(t, h)) != 0 || slices.ContainsFunc(h.Warnings(), func(w string) bool { return strings.Contains(w, "W032") }) {
 		t.Fatalf("after purging: p1 %s, unreadable %v, warnings %v", rowOf(h, "p1"), unreadableRefs(t, h), h.Warnings())

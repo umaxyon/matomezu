@@ -1,6 +1,7 @@
 // ワークルームの定義と見方。生きているかは、最後に呼ばれた時刻と今の時刻と、起こす知らせを渡せる matomezu watch がつながっているかで決まる
 // （アクションの入力に無いので、受け入れのダイアログが見て、行うアクションの選び方を決める）
 import { z } from "zod"
+import type { RecordReader } from "../../../core/record-source"
 import type { WakeReach } from "../../../core/settings"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
@@ -36,6 +37,12 @@ export const WORKROOM = kit.defineSubject({
 })
 
 // 参加者が呼ばれていないときの、最後に呼ばれた時刻の値
+// 読み口 read の、id のワークルームの今のレコード（無ければ undefined）
+export const workroomIn = (read: Pick<RecordReader, "record">, id: string): Workroom | undefined => {
+  const room = WORKROOM.record.safeParse(read.record(WORKROOM.id, id))
+  return room.success && room.data.id === id ? room.data : undefined
+}
+
 export const NOT_CALLED = "none"
 
 // 参加者の、生きているかを決める様子: 最後に呼ばれた時刻（呼ばれていなければ NOT_CALLED）と、起こす知らせを渡せる matomezu watch がつながっているか

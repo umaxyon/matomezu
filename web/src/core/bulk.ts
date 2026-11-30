@@ -13,11 +13,12 @@ import { overlaid, sourceOf } from "./record-source"
 import { type Counters, REMOVED, type RecordChange, withCounters, withRecords } from "./records"
 import type { Settings } from "./settings"
 
-// バルクの中のアクション 1 つ: アクションと引数と宛先、そのアクションの id の振り方・時点・日付・言語
+// バルクの中のアクション 1 つ: アクションと引数と宛先と、それに前の結果を入れる fill、そのアクションの id の振り方・時点・日付・言語
 export interface BulkAction {
   action: string
   args: unknown
   on?: ActionOn
+  fill?: readonly BulkFill[]
   newId(): string
   now: string
   today: string
@@ -44,6 +45,7 @@ export function bulkActionOf(
     action: string
     args: unknown
     on?: ActionOn | undefined
+    fill?: readonly BulkFill[] | undefined
     ids?: readonly string[] | undefined
     now?: string | undefined
     today?: string | undefined
@@ -58,11 +60,91 @@ export function bulkActionOf(
     action: sent.action,
     args: sent.args,
     ...(sent.on ? { on: sent.on } : {}),
+    ...(sent.fill?.length ? { fill: sent.fill } : {}),
     newId: () => ids.shift() ?? spareId(),
     now: at,
     today: sent.today ?? localDateOf(at),
     ...(lang ? { lang } : {}),
   }
+}
+
+// fill の 1 つ: バルクの中のアクションの引数か宛先に、行う前に、前のアクションの結果を入れる指図。result 番目（0 から。そのアクションより前）のアクションが返した結果
+// （path が有れば、そこを . で区切ってたどった値。並びの中は番号で指す）を、into（args. のあとに . で区切った場所か、on.book・on.page・on.record）に入れる。
+// 行うときに振る id（作ったバインダなど）を、あとのアクションに渡すため
+export interface BulkFill {
+  into: string
+  result: number
+  path?: string
+}
+
+const ON_KEYS = ["book", "page", "record"] as const
+
+// path を . で区切ってたどった、value の中の値（たどれなければ undefined）
+function valueAt(value: unknown, path: string | undefined): unknown {
+  let got = value
+  for (const key of path === undefined || path === "" ? [] : path.split(".")) {
+    if (got === null || typeof got !== "object" || !Object.hasOwn(got, key)) return undefined
+    got = (got as Record<string, unknown>)[key]
+  }
+  return got
+}
+
+// value の、keys の場所を v にした写し（途中に無い所は物を作る。物でも並びでもない値の中には入れられないので undefined）
+function withValueAt(value: unknown, keys: readonly string[], v: unknown): unknown {
+  const [key, ...rest] = keys
+  if (key === undefined) return v
+  const here = value === undefined ? {} : value
+  if (here === null || typeof here !== "object") return undefined
+  const next = withValueAt((here as Record<string, unknown>)[key], rest, v)
+  if (next === undefined) return undefined
+  if (Array.isArray(here)) {
+    const at = Number(key)
+    if (!Number.isInteger(at) || at < 0 || at > here.length) return undefined
+    return here.map((x, i) => (i === at ? next : x)).concat(at === here.length ? [next] : [])
+  }
+  return { ...here, [key]: next }
+}
+
+// fills を results（前のアクションの結果）で当てた、引数と宛先。当てられなければ、AI に見せる断りの文
+export function filled(
+  args: unknown,
+  on: ActionOn | undefined,
+  fills: readonly BulkFill[],
+  results: readonly unknown[],
+): { args: unknown; on: ActionOn | undefined } | { refused: string } {
+  let out = { args, on }
+  for (const fill of fills) {
+    if (!Number.isInteger(fill.result) || fill.result < 0 || fill.result >= results.length)
+      return {
+        refused:
+          results.length === 0
+            ? "fill: the first action of a bulk has no earlier result"
+            : `fill: result ${fill.result} is not an earlier action in the bulk (0 to ${results.length - 1})`,
+      }
+    const v = valueAt(results[fill.result], fill.path)
+    if (v === undefined)
+      return {
+        refused:
+          fill.path === undefined
+            ? `fill: action ${fill.result} returned no result`
+            : `fill: the result of action ${fill.result} has no ${fill.path}`,
+      }
+    const [head, ...keys] = fill.into.split(".")
+    if (head === "on") {
+      const key = ON_KEYS.find(k => keys.length === 1 && keys[0] === k)
+      if (key === undefined) return { refused: `fill: into on takes on.book, on.page or on.record, not ${fill.into}` }
+      if (typeof v !== "string")
+        return { refused: `fill: on.${key} takes an id (a string), not what ${fill.result} gave` }
+      out = { ...out, on: { [key]: v } as ActionOn }
+      continue
+    }
+    if (head !== "args" || keys.length === 0 || keys.includes(""))
+      return { refused: `fill: into is args.<place> or on.<book|page|record>, not ${fill.into}` }
+    const next = withValueAt(out.args, keys, v)
+    if (next === undefined) return { refused: `fill: ${fill.into} cannot be put in the args` }
+    out = { ...out, args: next }
+  }
+  return out
 }
 
 type Done = Extract<PerformedIn, { ok: true }>
@@ -143,13 +225,21 @@ export function performBulk<R extends { ok: false } = never>(
   const libraryPages: Record<string, RowChange<PageRow>> = {}
   const libraryFolders: Record<string, RowChange<Folder>> = {}
   for (const [i, step] of steps.entries()) {
-    const done = performIn({ ...now, source: overlaid(ctx.catalog, base, written) }, step.action, step.args, step.on, {
-      ...ctx,
-      ...(step.lang ? { lang: step.lang } : {}),
-      newId: () => step.newId(),
-      now: step.now,
-      today: step.today,
-    })
+    const resolved = filled(step.args, step.on, step.fill ?? [], results)
+    if ("refused" in resolved) return { ok: false, reason: "refused", detail: resolved.refused, at: i }
+    const done = performIn(
+      { ...now, source: overlaid(ctx.catalog, base, written) },
+      step.action,
+      resolved.args,
+      resolved.on,
+      {
+        ...ctx,
+        ...(step.lang ? { lang: step.lang } : {}),
+        newId: () => step.newId(),
+        now: step.now,
+        today: step.today,
+      },
+    )
     if (!done.ok) return { ...done, at: i }
     const after: World = {
       ...(done.changes ? withChanges(now, done.changes) : now),
