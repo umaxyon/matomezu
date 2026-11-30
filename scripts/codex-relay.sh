@@ -8,6 +8,7 @@
 #   scripts/codex-relay.sh --stop        中央の中継を止める（scripts/claude-relay.sh --stop と同じ中継）
 #   環境変数: RELAY_NAME（任意）RELAY_PORT（既定 18951）VIEW_PORT（既定 18952）RELAY_DB（既定 ~/.local/state/matomezu-relay/central.db）
 # 中継を立てられなければ、警告を出して中継なしで codex を起動する（中継の障害で作業が止まらないように）
+# 空になる配列は ${a[@]+"${a[@]}"} で展開する（macOS の bash 3.2 は set -u で空の "${a[@]}" を未定義として止まる）
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/relay-log/relay.sh
@@ -17,4 +18,4 @@ if [ "$RELAY_OK" != 1 ]; then exec codex "$@"; fi
 no_daemon=(--no-daemon)
 for arg in "$@"; do if [ "$arg" = --no-daemon ]; then no_daemon=(); fi; done
 provider="{name=\"matomezu_relay\",base_url=\"$RELAY_BASE/codex$(relay_name_path)\",requires_openai_auth=true,wire_api=\"responses\"}"
-exec codex "${no_daemon[@]}" -c model_provider=matomezu_relay -c "model_providers.matomezu_relay=$provider" "$@"
+exec codex ${no_daemon[@]+"${no_daemon[@]}"} -c model_provider=matomezu_relay -c "model_providers.matomezu_relay=$provider" "$@"

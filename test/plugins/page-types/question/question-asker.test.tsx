@@ -83,8 +83,14 @@ test("問いの並びの上に、問うた AI の鳥とチケットの番号を�
   expect(asker?.getAttribute("title")).toBe("sub7_desk")
   expect(within(asker as HTMLElement).getByText("M-0324")).toBeTruthy()
   expect(asker?.querySelector("[aria-hidden]")).not.toBeNull()
-  // 狭いビューのための、問いの上の行にも同じ物を置く（広いときは CSS で隠す）
-  expect(container.querySelectorAll("[data-question-asker]").length).toBe(2)
+  // 問いの一覧には題を出さない
+  expect(asker?.textContent).toBe("M-0324")
+  // 問いの上の行にも置き、番号のあとにチケットの題を同じ字の並びで続ける（広いときは、この行の鳥を CSS で隠す）
+  const all = container.querySelectorAll("[data-question-asker]")
+  expect(all.length).toBe(2)
+  const head = [...all].find(a => !outline.contains(a))
+  expect(head?.textContent).toBe("M-0324 クエスチョンの左上")
+  expect(head?.querySelectorAll("span").length).toBeGreaterThan(1)
 })
 
 test("問うたワークルームが無ければ鳥を出さず、番号だけ", () => {

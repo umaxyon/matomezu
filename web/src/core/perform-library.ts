@@ -9,16 +9,8 @@ import { type Folder, type Folders, isOpenRole, type Library, type PageMeta, typ
 import { bookMetaOf, libraryOf } from "./folders-books"
 import { bookIdOf, foldersOver, inTrash, isKeptSystemFolder, permissionFoldersOf, systemFolderOf } from "./folders-tree"
 import type { AskedPage, AskedPlace } from "./inspect"
-import { splitId } from "./names"
-import {
-  backyardEntriesBetween,
-  broken,
-  brokenPage,
-  normalizedPage,
-  pageChecksBetween,
-  placeChangeOf,
-} from "./perform-checks"
-import { inputFor } from "./permission-input"
+import { broken, brokenPage, brokenPlace, followedOnly, makesBookIn, normalizedPage } from "./mediator"
+import { backyardEntriesBetween, pageChecksBetween, placeChangeOf } from "./perform-checks"
 import { deadReferences, newReferencesHold } from "./references"
 import type { BinderMeta, Book, BookMeta, ReferenceEntry, StageLineup } from "./schema/book"
 
@@ -214,16 +206,7 @@ export function brokenIn(
   now: Library,
   by: "action" | "follow" = "action",
 ): { permission: string; book?: string; page?: string } | null {
-  const ctx =
-    by === "action"
-      ? given
-      : {
-          ...given,
-          catalog: {
-            ...given.catalog,
-            permissions: new Map([...given.catalog.permissions].filter(([, p]) => p.followed)),
-          },
-        }
+  const ctx = by === "action" ? given : followedOnly(given)
   const before = libraryOf(was)
   const after = libraryOf(now)
   const binned = binnedBetween(was, now)
@@ -260,10 +243,10 @@ export function brokenIn(
     const held = page.before?.id
     if (id) return { permission: id, ...(held === undefined ? {} : { page: held }) }
   }
-  for (const c of placeChecksBetween(was, now))
-    for (const p of ctx.catalog.permissions.values())
-      if (p.keeps && !p.keeps({ kind: "place", action, ...c, actor: ctx.actor }, inputFor(ctx.catalog, ctx, p)))
-        return { permission: p.id }
+  for (const c of placeChecksBetween(was, now)) {
+    const id = brokenPlace(ctx, action, c)
+    if (id) return { permission: id }
+  }
   return null
 }
 
@@ -386,8 +369,7 @@ export function backyardBreach(catalog: CoreCatalog, action: ActionDef, was: Lib
     for (const ref of row.lineup) {
       const before = was.folders[ref.id]
       if (!before) {
-        const open = catalog.backyards.get(row.backyard)?.othersMakeBooks === true
-        if (!open && splitId(row.backyard).owner !== splitId(action.id).owner)
+        if (!makesBookIn(catalog, row.backyard, action.id))
           return "only the plugin that owns a backyard makes books in it"
         continue
       }
