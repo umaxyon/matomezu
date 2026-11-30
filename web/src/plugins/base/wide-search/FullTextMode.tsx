@@ -3,9 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { WideSearchAnswer, WideSearchHit } from "../../../core/wide-search"
 import { useMessages, useT } from "../../../ui/i18n"
+import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { NO_RECORD_PARENT, type RecordOpened, type RecordRef, useRecordOpener } from "../record-open/hooks"
+import {
+  NO_RECORD_PARENT,
+  openerOrigin,
+  type RecordOpened,
+  type RecordRef,
+  useRecordOpener,
+} from "../record-open/hooks"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { highlightParts } from "./highlight"
 import { useWideSearch } from "./hooks"
@@ -104,18 +111,23 @@ function HitRow({ hit, words }: { hit: WideSearchHit; words: string }) {
       </span>
     </>
   )
-  return (
-    <li>
-      {opener ? (
-        <OpenableRow open={opener.useOpen} hit={hit}>
-          {body}
-        </OpenableRow>
-      ) : (
+  if (!opener)
+    return (
+      <li>
         <div className={styles.row} aria-disabled="true">
           {body}
         </div>
-      )}
-    </li>
+      </li>
+    )
+  // 種類の開き方のフックが投げたら、その行を出さない
+  return (
+    <PluginViewBoundary origin={openerOrigin(hit.kind)} fallback={null}>
+      <li>
+        <OpenableRow open={opener.useOpen} hit={hit}>
+          {body}
+        </OpenableRow>
+      </li>
+    </PluginViewBoundary>
   )
 }
 

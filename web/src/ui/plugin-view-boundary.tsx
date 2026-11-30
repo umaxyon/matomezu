@@ -1,6 +1,7 @@
 // プラグインの描く物が描くときに投げた例外を受け止め、その所だけを止める（ほかの画面と操作は動くまま）。
 // 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、画面を読み直すまで描き直さない
 import { Component, type ComponentType, createContext, type ReactNode, useContext, useEffect } from "react"
+import { splitId } from "../core/names"
 import styles from "./plugin-view-boundary.module.css"
 
 // 止めた物の種類（記録の行に出す）
@@ -21,6 +22,7 @@ export type ViewKind =
   | "systemFolderIcon"
   | "enumValueIcon"
   | "contextMenuRows"
+  | `${string}:${string}` // プラグインが決めた拡張ポイントの名前（ほかのプラグインの描く物を、使う側が包む）
 
 // 止めた物: 出したプラグイン（差し替えたなら差し替えたプラグイン）・種類・id
 export interface ViewOrigin {
@@ -55,14 +57,27 @@ interface BoundaryProps {
   children: ReactNode
 }
 
-// children が描くときに投げたら、fallback を描く。記録はインスタンスの log に残す（インスタンスの外ではコンソール）
-export function PluginViewBoundary(props: BoundaryProps) {
+// children が描くときに投げたら、fallback（書かなければ、その所に止めた印）を描く。記録はインスタンスの log に残す（インスタンスの外ではコンソール）。
+// ほかのプラグインの描く物（拡張ポイントの中身）を描く所は、使う側がこれで包む（origin の plugin はその物を出したプラグイン。書かなければ id の持ち主）
+export function PluginViewBoundary({
+  origin: given,
+  fallback,
+  children,
+}: {
+  origin: Omit<ViewOrigin, "plugin"> & { plugin?: string }
+  fallback?: ReactNode
+  children: ReactNode
+}) {
+  const origin = { ...given, plugin: given.plugin ?? splitId(given.id).owner ?? given.id }
   return (
     <Boundary
-      {...props}
+      origin={origin}
+      fallback={fallback === undefined ? <StoppedMark plugin={origin.plugin} /> : fallback}
       log={useContext(StoppedViewsContext)?.log ?? toConsole}
       subject={useContext(StoppedViewSubject)}
-    />
+    >
+      {children}
+    </Boundary>
   )
 }
 
@@ -108,9 +123,10 @@ export function guardNode(origin: ViewOrigin, node: ReactNode): ReactNode {
   )
 }
 
-// 止めたダイアログは開いたままにせず、すぐ閉じる（枠と Esc はビューの側にあるので、残すと見えないダイアログがキーと編集のロックを持ち続ける）
-export function CloseStopped({ onClose }: { onClose: () => void }) {
-  useEffect(() => onClose(), [onClose])
+// 止めたときに何も描かず、run を呼ぶ（止めたダイアログを閉じる: 枠と Esc はビューの側にあるので、残すと見えないダイアログがキーと編集のロックを持ち続ける。
+// 止めた測るだけのビューのページを、測らないページにする）
+export function OnStopped({ run }: { run: () => void }) {
+  useEffect(() => run(), [run])
   return null
 }
 
