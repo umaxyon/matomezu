@@ -652,7 +652,7 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	if _, has := idx.Index.Mails[0]["props"]; !has {
 		t.Fatalf("a mail kind in the index is not whole: %v", idx.Index.Mails[0])
 	}
-	if len(raw) > 20000 || len(raw)*3 > len(e.AICatalogForTest()) {
+	if len(raw) > 24000 || len(raw)*3 > len(e.AICatalogForTest()) {
 		t.Fatalf("the index is %d characters of %d", len(raw), len(e.AICatalogForTest()))
 	}
 	if len(idx.Version) != 12 || idx.Version != strings.TrimSpace(idx.Version) {

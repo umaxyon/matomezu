@@ -1,20 +1,24 @@
-// チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とチケット履歴の質問の枠
-import { useMemo, useState } from "react"
-import { useMessages, useUserSetting } from "../../../plugin-api/ui"
-import { wordLinksOf } from "../../base"
+// チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とアンサーシートの枠
+import { type ComponentType, useMemo, useState } from "react"
+import { type ItemPage, pageType } from "../../../plugin-api"
+import { useCoreCatalog, useMessages, useUiCatalog, useUserSetting } from "../../../plugin-api/ui"
+import { NO_ANSWER, wordLinksOf } from "../../base"
 import {
+  ActionButton,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   MaxButton,
   markdownDocumentOnSkin,
+  useBookOpenChoice,
   useMarkdownDocument,
 } from "../../base/ui"
+import type { By } from "../by"
 import { kit } from "../kit"
 import type { TicketScreenState } from "."
-import { LinkedText } from "./LinkedText"
+import { SHEET_STATES, type SheetBubble } from "./sheets"
 import styles from "./TicketScreen.module.css"
 import { useTicketRefs } from "./useTicketRefs"
-import { type HistoryRow, whenOf } from "./view"
+import { whenOf } from "./view"
 import { WriterBird } from "./WriterBird"
 
 const MODES = [
@@ -131,17 +135,31 @@ export function BodyPanes({
   )
 }
 
-// チケット履歴の質問を開いた枠（右の領域の上に重ねる）: 質問した者の鳥・時刻・質問の文と、閉じるボタン
-export function QuestionView({ ticket, row, onClose }: { ticket: string; row: HistoryRow; onClose: () => void }) {
+// アンサーシートを開いた枠（右の領域の上に重ねる）: クエスチョンの名前・問うた AI の鳥・開いた時刻・様子と、閉じるボタン。
+// 下に、クエスチョンのページを順に、番号と、そのページのプレゼンテーションのビューの定義の ANSWER_VIEW（無ければページの名前だけ）で縦に並べる。
+// 答えている間は［答える］で、ブックのクエスチョンを開く（ここでは答えない）
+export function AnswerSheetSide({
+  bubble,
+  pages,
+  by,
+  onClose,
+}: {
+  bubble: SheetBubble
+  pages: readonly ItemPage[]
+  by: By | undefined
+  onClose: () => void
+}) {
   const t = useMessages(kit)
-  const refs = useTicketRefs(ticket)
+  const { sheet, title } = bubble
+  // ［答える］: 作業ブックのページ一覧と同じく、「開く／分割で開く」でクエスチョンの最初のページを開く（チケットスクリーンを残す）
+  const choice = useBookOpenChoice({ book: sheet.book, ...(pages[0] ? { page: pages[0].id } : {}), keepHere: true })
   return (
     <>
       <div className={styles.band}>
-        <span className={styles.bandTitle}>{t("Question")}</span>
-        <WriterBird by={row.by} />
+        <span className={styles.bandTitle}>{t("「{title}」", { title })}</span>
+        {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
-          {row.by.kind === "ai" ? row.by.workroom.name : t("User")} {whenOf(row.at)}
+          {whenOf(sheet.openedAt)} {t(SHEET_STATES[sheet.state])}
         </span>
         <span className={styles.bandEnd}>
           <button type="button" className={styles.close} onClick={onClose}>
@@ -149,9 +167,40 @@ export function QuestionView({ ticket, row, onClose }: { ticket: string; row: Hi
           </button>
         </span>
       </div>
-      <p className={styles.questionText}>
-        <LinkedText text={row.text} find={refs.find} open={refs.open} />
-      </p>
+      <ol className={styles.answers}>
+        {pages.map((page, i) => (
+          <li key={page.id} className={styles.answerRow}>
+            <span className={styles.answerCount}>{i + 1}</span>
+            <PageAnswer page={page} answer={page.id in sheet.answers ? sheet.answers[page.id] : NO_ANSWER} />
+          </li>
+        ))}
+      </ol>
+      {sheet.state === "answering" && (
+        <div className={styles.answerButtons}>
+          <ActionButton primary onClick={choice.onClick}>
+            {t("Answer")}
+          </ActionButton>
+          {choice.bubble}
+        </div>
+      )}
     </>
   )
+}
+
+// クエスチョンのページ 1 枚と答え: そのタイプのプレゼンテーションのビューの定義の ANSWER_VIEW で描く（無ければページの名前だけ）
+function PageAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
+  const catalog = useCoreCatalog()
+  const View = useUiCatalog().presentationViews.get(pageType(catalog, page.type).presentation)?.[ANSWER_VIEW]
+  return View ? <View page={page} answer={answer} /> : <span className={styles.answerTitle}>{page.title}</span>
+}
+
+// チケットスクリーンが、ワーカーブックのクエスチョンを右の枠に縮めて並べるための拡張ポイントの名前
+export const ANSWER_VIEW = kit.name("answer-view")
+
+declare module "../../../core/catalog" {
+  interface PresentationViewExtras {
+    // クエスチョンのページ 1 枚と、アンサーシートのそのページの答え（答えていなければ base の NO_ANSWER）を、読むだけに縮めて描くビュー。
+    // 書いていないタイプのページは、右の枠に名前だけを出す
+    "@matomezu/taskboard:answer-view"?: ComponentType<{ page: ItemPage; answer: unknown }>
+  }
 }

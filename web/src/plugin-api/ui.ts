@@ -54,6 +54,7 @@ export {
   useAllowed,
   useAllowedOn,
   useBook,
+  useBookById,
   useCoreCatalog,
   useFilePaste,
   useItem,

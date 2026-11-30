@@ -1,5 +1,5 @@
 // 文字の塊: キャプション 1 行・区切り線・本文を上から並べたもの（箱やデータなど、キャプションと本文を持つ形が共に使う）。
-// 本文は本文の列の幅で折り返し、高さに収まらない分は最後に出す行の終わりに … を付けて切る。本文が 1 行も出ない高さなら、区切り線も出さない。
+// 本文は本文の列の幅で折り返し、高さに収まらない分は最後に出す行の終わりに … を付けて切る。区切り線は本文が無くても引く（収まる高さなら）。本文が 1 行も出ない高さなら、区切り線だけ。
 // 本文の列は、本文の幅（bodyWidth）を書いていればその幅（キャプションの幅と、一番狭い列の幅より狭くはしない。中の幅より広ければ中いっぱい）で、
 // 置き場所はキャプションの寄せに倣う。寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（TextBlockView）はこの値のとおりに描く
 
@@ -91,16 +91,18 @@ export const bodySides = (props: Pick<BlockProps, "captionAlign">): readonly ("l
 // 中の幅 inner・高さ maxH に収めた文字の塊（本文は収まる行まで）
 export function textBlock(props: BlockProps, inner: number, least: number, maxH: number): TextBlock {
   const column = bodyColumn(props, inner, least)
-  if (props.body === "") return { body: [], rule: false, column, height: BLOCK_CAPTION }
-  const fits = Math.floor((maxH - BLOCK_CAPTION - (props.rule ? BLOCK_RULE : 0)) / L.line)
-  if (fits <= 0) return { body: [], rule: false, column, height: BLOCK_CAPTION }
+  const rule = props.rule && maxH >= BLOCK_CAPTION + BLOCK_RULE
+  const head = BLOCK_CAPTION + (rule ? BLOCK_RULE : 0)
+  if (props.body === "") return { body: [], rule, column, height: head }
+  const fits = Math.floor((maxH - head) / L.line)
+  if (fits <= 0) return { body: [], rule, column, height: head }
   const body = clampRich(wrapRich(props.body, column.w, L.body), fits, column.w, L.body)
   return { body, rule: props.rule, column, height: BLOCK_CAPTION + blockBodyHeight(body.length, props.rule) }
 }
 
-// 本文を全部出したとき（maxLines があれば、本文をその行数までにしたとき）の文字の塊の高さ（中の幅 inner で折り返す）
+// 本文を全部出したとき（maxLines があれば、本文をその行数までにしたとき）の文字の塊の高さ（中の幅 inner で折り返す。区切り線は本文が無くても数える）
 export function textBlockHeight(props: BlockProps, inner: number, least: number, maxLines = Infinity): number {
-  if (props.body === "") return BLOCK_CAPTION
+  if (props.body === "") return BLOCK_CAPTION + (props.rule ? BLOCK_RULE : 0)
   const lines = wrapRich(props.body, bodyColumn(props, inner, least).w, L.body).length
   return BLOCK_CAPTION + blockBodyHeight(Math.min(lines, maxLines), props.rule)
 }

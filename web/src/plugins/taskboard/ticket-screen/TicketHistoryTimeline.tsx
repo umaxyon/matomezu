@@ -1,12 +1,15 @@
 // チケット履歴の一覧: 新しい順に、日ごとにまとめる。1 行は時刻・題のバッヂ・起きた事・書いた者の鳥。
 // 起きた事は 1 行で … で切り、切れている行だけ文末に「開く」を出す（押すと折り返して全文にし、文末の「閉じる」で 1 行に戻す。開け閉めは見ている間だけ覚える）。
-// 利用者への質問の題（列挙の値の data.asksUser）だけは、右端の鳥から出る吹き出しにして押せる（押すと onOpenQuestion で右に全文が開く。開いている質問の吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる
+// ワーカーブックのクエスチョンのアンサーシートは、開いた時点の位置に、右端の問うた AI の鳥から出る吹き出しにして押せる（名前と様子。押すと onOpenSheet で右にクエスチョンが開く。
+// 開いているシートの吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる
 import { useRef, useState } from "react"
 import { useMessages, useSettings } from "../../../plugin-api/ui"
+import type { By } from "../by"
 import { kit } from "../kit"
 import { LinkedText } from "./LinkedText"
+import { SHEET_STATES, type SheetBubble, type TimelineEntry } from "./sheets"
 import styles from "./TicketHistoryTimeline.module.css"
-import { TopicBadge, useTopicData, useTopicName } from "./TopicBadge"
+import { QuestionBadge, TopicBadge, useTopicData, useTopicName } from "./TopicBadge"
 import { useClipped } from "./useClipped"
 import { useTicketRefs } from "./useTicketRefs"
 import { dayHeading, groupByDay, type HistoryRow, namesLine, rowTextSource, timeOf } from "./view"
@@ -14,35 +17,40 @@ import { WriterBird } from "./WriterBird"
 
 export function TicketHistoryTimeline({
   ticket,
-  rows,
-  openQuestion,
-  onOpenQuestion,
+  entries,
+  openSheet,
+  onOpenSheet,
   workroomNames,
+  birdOf,
 }: {
   ticket: string // 開いているチケットの id（文中の自分の番号は、押しても何もしない）
-  rows: readonly HistoryRow[]
+  entries: readonly TimelineEntry[]
   workroomNames: Readonly<Record<string, string>> // ワークルームの id → 名前（完了の行の、外した担当を名前で見せる）
-  openQuestion: string | undefined // 右に開いている質問の行の id
-  onOpenQuestion: (row: HistoryRow) => void
+  openSheet: string | undefined // 右に開いているアンサーシートの id
+  onOpenSheet: (sheet: string) => void
+  birdOf: (workroom: string) => By | undefined // 問うたワークルームの鳥（ワークルームが無ければ undefined）
 }) {
   const { lang } = useSettings()
   const refs = useTicketRefs(ticket)
   return (
     <ol className={styles.timeline}>
-      {groupByDay(rows).map(d => (
+      {groupByDay(entries).map(d => (
         <li key={d.day} className={styles.day}>
           <div className={styles.date}>{dayHeading(d.day, lang)}</div>
           <ol className={styles.items}>
-            {d.items.map(row => (
-              <Row
-                key={row.id}
-                row={row}
-                open={openQuestion === row.id}
-                onOpenQuestion={onOpenQuestion}
-                workroomNames={workroomNames}
-                refs={refs}
-              />
-            ))}
+            {d.items.map(entry =>
+              entry.kind === "row" ? (
+                <Row key={entry.id} row={entry.row} workroomNames={workroomNames} refs={refs} />
+              ) : (
+                <SheetRow
+                  key={entry.id}
+                  bubble={entry.bubble}
+                  open={openSheet === entry.id}
+                  onOpen={() => onOpenSheet(entry.id)}
+                  by={birdOf(entry.bubble.sheet.workroom)}
+                />
+              ),
+            )}
           </ol>
         </li>
       ))}
@@ -50,16 +58,40 @@ export function TicketHistoryTimeline({
   )
 }
 
+// アンサーシートの行: 時刻・「クエスチョン」のバッヂ・名前と様子の吹き出し・問うた AI の鳥
+function SheetRow({
+  bubble,
+  open,
+  onOpen,
+  by,
+}: {
+  bubble: SheetBubble
+  open: boolean
+  onOpen: () => void
+  by: By | undefined
+}) {
+  const t = useMessages(kit)
+  const { sheet, title } = bubble
+  return (
+    <li className={styles.item}>
+      <span className={styles.time}>{timeOf(sheet.openedAt)}</span>
+      <QuestionBadge />
+      <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
+        <span className={styles.bubbleText}>
+          {t("「{title}」 {state}", { title, state: t(SHEET_STATES[sheet.state]) })}
+        </span>
+      </button>
+      {by && <WriterBird by={by} />}
+    </li>
+  )
+}
+
 function Row({
   row,
-  open,
-  onOpenQuestion,
   workroomNames,
   refs,
 }: {
   row: HistoryRow
-  open: boolean
-  onOpenQuestion: (row: HistoryRow) => void
   workroomNames: Readonly<Record<string, string>>
   refs: ReturnType<typeof useTicketRefs>
 }) {
@@ -84,18 +116,12 @@ function Row({
     <li className={styles.item} data-expanded={expanded || undefined}>
       <span className={styles.time}>{timeOf(row.at)}</span>
       <TopicBadge topic={row.topic} />
-      {data?.asksUser ? (
-        <button type="button" className={styles.bubble} aria-pressed={open} onClick={() => onOpenQuestion(row)}>
-          <span className={styles.bubbleText}>{text}</span>
-        </button>
-      ) : (
-        <RowText
-          text={text}
-          expanded={expanded}
-          onToggle={() => setExpanded(e => !e)}
-          linked={source === "text" ? refs : undefined}
-        />
-      )}
+      <RowText
+        text={text}
+        expanded={expanded}
+        onToggle={() => setExpanded(e => !e)}
+        linked={source === "text" ? refs : undefined}
+      />
       <WriterBird by={row.by} />
     </li>
   )

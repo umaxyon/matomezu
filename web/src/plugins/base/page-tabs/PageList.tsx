@@ -31,6 +31,7 @@ import { useMessages } from "../../../ui/i18n"
 import { PageScope, useStageHere } from "../../../ui/scope"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { useAllowed, useOutsideBinder } from "../../../ui/view-hooks"
+import { isQuestionType } from "../answer-sheet"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
@@ -96,13 +97,15 @@ export function PageList() {
 // 参照エントリが指すバインダのページ（見るだけ。指す先がページか、見えなければ出さない）
 function ReferencedPageList({ opened }: { opened: OpenedReference }) {
   const openReference = useCommand(REFERENCE_OPEN.id)
+  const catalog = useCatalog().core
   const t = useMessages(kit)
   const found = useMatomezuState(
     useShallow(s => {
       const book = s.books[opened.outermost.id]
       const ref = book ? findReference(book, opened.reference) : undefined
       const to = ref ? referredOf(s, ref) : UNSEEN
-      if (!ref || to === UNSEEN || to.kind !== "binder") return { outermost: null, lineup: null, shown: null }
+      if (!ref || to === UNSEEN || to.kind !== "binder" || isQuestionType(catalog, to.binder.pageType))
+        return { outermost: null, lineup: null, shown: null }
       const at = outermostOf(s, to.binder.id)
       return {
         outermost: typeof at === "string" ? null : at.id,
@@ -137,6 +140,7 @@ function ReferencedPageList({ opened }: { opened: OpenedReference }) {
 
 // 開いているブック（かブックの外のバインダ）のバインダのページ
 function LineupPageList() {
+  const catalog = useCatalog().core
   const opened = useStageHere(st => st?.opened ?? NOTHING_OPENED)
   const book = useMatomezuState(s => openedBook(s.books, opened))
   const openPage = useCommand(PAGE_OPEN.id)
@@ -157,7 +161,9 @@ function LineupPageList() {
     "y",
   )
   const outermost = (outside ?? book)?.id
-  if (outermost === undefined || binder === NO_BINDER || !openPage.enabled) return null
+  // クエスチョンは、そのビューが何問目かと戻る・次へを持つので、ページ一覧を出さない
+  if (outermost === undefined || binder === NO_BINDER || !openPage.enabled || isQuestionType(catalog, binder.pageType))
+    return null
   const shown = shownPageId(opened)
   const last = pages.at(-1)
   return (

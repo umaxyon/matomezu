@@ -5,9 +5,11 @@ import { useCallback, useMemo, useSyncExternalStore } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { sameData } from "../../../core/same"
-import { currentScreen, recentPlainScreen, type WindowState } from "../../../core/window"
+import { NO_STAGE, NOTHING_OPENED } from "../../../core/stage"
+import { currentScreen, recentPlainScreen, stageIn, type WindowState } from "../../../core/window"
 import { SCREEN_REFUSED } from "../../../store/actions"
 import { useUpdatePluginState } from "../../../ui/plugin-state-hooks"
+import { useStageId } from "../../../ui/scope"
 import { NO_SCREEN, useScreenContext } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
@@ -59,7 +61,8 @@ export interface ScreenSplit {
   // 分けた並びの index 番目（上から）を、開いたスクリーンに替える（分けていなければ、1 枚で開く）
   openAt<P>(opening: Opening<P>, index: number): void
   // ブック book（page を名指せばそのページ）を窓に出し、出したブックスクリーンを、分けられるなら起点を基に並びに入れる（max 枚まで。入れ方は showBookSplit・bookSplitWay）。
-  // 窓が低ければ、分けずに窓いっぱいに出す
+  // 窓が低ければ、分けずに窓いっぱいに出す。呼んだステージがもうそのブックを開いていれば（同じブックのほかのページを開くとき）、スクリーンを分けず、
+  // ステージを分けて右のステージに開く（画面を分割と同じ）
   showBook(book: string, page: string | undefined, keepHere: boolean, max: number): void
   count: number // 分けて並べている枚数（分けていなければ 0）
   defs: readonly string[] // 分けて並べているスクリーンの定義の id（上から。分けていなければ空）
@@ -78,6 +81,7 @@ export interface ScreenSplit {
 
 export function useScreenSplit(): ScreenSplit {
   const inside = useScreenContext()
+  const stageHere = useStageId()
   // 窓の全部は、操作するときに読む（描き直すのは、分けた並びと、それに入っている物・起点が変わったときだけ）
   const read = useReadState()
   // スクリーンの中では起点が決まっているので、カレントスクリーンが変わっても描き直さない
@@ -126,7 +130,14 @@ export function useScreenSplit(): ScreenSplit {
       const added = actions.openScreenId(def.id, props)
       if (added !== SCREEN_REFUSED && tallNow()) apply(planOpen(split, here.id, added, how, max))
     },
-    showBook: (book, page, keepHere, max) =>
+    showBook: (book, page, keepHere, max) => {
+      const stage = stageHere === NO_STAGE ? undefined : stageIn(read().window, stageHere)
+      if (stage !== undefined && stage.opened !== NOTHING_OPENED && stage.opened.outermost.id === book) {
+        const beside = actions.splitStage(stageHere)
+        if (beside !== NO_STAGE)
+          actions.openToStage({ to: "book", book, ...(page === undefined ? {} : { page }) }, beside)
+        return
+      }
       showBookSplit({
         actions,
         readWindow: () => read().window,
@@ -137,7 +148,8 @@ export function useScreenSplit(): ScreenSplit {
         flash: screen => flash(was => ({ screen, n: (was === NO_STATE ? 0 : was.n) + 1 })),
         book,
         page,
-      }),
+      })
+    },
     close: () => closeOne(here.id),
     closeOf: (def, props) => {
       const id = find(def, props)

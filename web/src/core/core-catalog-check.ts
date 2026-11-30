@@ -249,6 +249,9 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   for (const s of parts.subjects) if (s.aiListed && s.aiList) problems.push(problem("E061", { id: s.id }))
   for (const s of parts.subjects) if (s.aiRow && !s.aiList) problems.push(problem("E076", { id: s.id }))
   for (const s of parts.subjects) if (s.aiOrder && s.aiList) problems.push(problem("E077", { id: s.id }))
+  for (const s of parts.subjects)
+    if (s.boundEntry !== undefined && !(s.boundEntry in (s.keys ?? {})))
+      problems.push(problem("E135", { id: s.id, key: s.boundEntry }))
   for (const c of parts.controlCenters) {
     for (const id of c.actions) if (!actions.has(id)) problems.push(problem("E041", { id: c.id, ref: id }))
     for (const id of c.subjects === "all" ? [] : (c.subjects ?? []))

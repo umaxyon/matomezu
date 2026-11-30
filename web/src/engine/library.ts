@@ -2,12 +2,14 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { checkBooks, checkOutsidePages } from "../core/book"
+import { boundRemovals } from "../core/bound-entry"
 import type { CoreCatalog } from "../core/core-catalog"
 import { namingOf } from "../core/entries"
 import { BROKEN, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
 import { rowsHoldTree } from "../core/folders-tree"
 import { rawBooksOf } from "../core/folders-unreadable"
 import { translate } from "../core/i18n/i18n"
+import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
 import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/unreadable"
 import { type Warning, warning, warningText } from "../core/warnings"
@@ -76,6 +78,7 @@ export function settleLibraryOf(of: Assembled, pages: string, folders: string, s
   if (done === BROKEN) return JSON.stringify({ broken: true })
   return JSON.stringify({
     ...rowWrites(done.writes),
+    ...boundRecordsOf(catalog, done.writes),
     moved: done.moved.map(u => ({ id: u.element.id, code: u.code, ...(u.type === undefined ? {} : { type: u.type }) })),
     returned: done.returned,
     purged: done.purged,
@@ -127,11 +130,22 @@ export function settleFailedLine(reason: string): string {
 }
 
 // engine.ts の matomezuPurgedRows の中身
-export function purgedRowsOf(pages: string, folders: string, id: string): string {
+export function purgedRowsOf(of: Assembled, pages: string, folders: string, id: string): string {
   const rows = JSON.parse(folders) as unknown[]
   const done = purgedRows(JSON.parse(pages) as unknown[], rows, id)
   if (!done) return JSON.stringify({ none: true })
-  return JSON.stringify({ ...rowWrites(done), warning: warningLineOf(done.folders[UNREADABLE_ID], rows) })
+  return JSON.stringify({
+    ...rowWrites(done),
+    ...boundRecordsOf(of.catalog.core, done),
+    warning: warningLineOf(done.folders[UNREADABLE_ID], rows),
+  })
+}
+
+// 書く行の変わり writes で完全に消えるページ・フォルダに結び付くレコード（core/bound-entry.ts）を消す変わり（常駐が同じ書き込みで書く。無ければ空の組）
+function boundRecordsOf(catalog: CoreCatalog, writes: RowWrites): { records?: readonly RecordChange[] } {
+  const source = hostSource({})
+  const records = source ? boundRemovals(catalog, source, [...writes.removedPages, ...writes.removedFolders]) : []
+  return records.length === 0 ? {} : { records }
 }
 
 // 書く行の変わり writes を、engine の Output の pages・folders の形にした物（id の順）

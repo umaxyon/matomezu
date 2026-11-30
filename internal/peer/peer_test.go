@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -79,7 +80,7 @@ func get(t *testing.T, c *http.Client, url string) (int, string, error) {
 func TestPinnedTakesOnlyKnownHostsAndUnpinnedTakesAny(t *testing.T) {
 	a, b, stranger := newIdentity(t), newIdentity(t), newIdentity(t)
 	mux := http.NewServeMux()
-	mux.Handle("GET /pinned", Pinned(Protocol, func(id string) bool { return id == b.HostID }, func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /pinned", Pinned(Protocol, func(_ context.Context, id string) bool { return id == b.HostID }, func(w http.ResponseWriter, r *http.Request) {
 		id, _ := RequestHost(r)
 		io.WriteString(w, id)
 	}))
@@ -103,7 +104,7 @@ func TestPinnedTakesOnlyKnownHostsAndUnpinnedTakesAny(t *testing.T) {
 func TestBothWrappersRefuseAnotherProtocolFirst(t *testing.T) {
 	a, b, stranger := newIdentity(t), newIdentity(t), newIdentity(t)
 	mux := http.NewServeMux()
-	mux.Handle("GET /pinned", Pinned(Protocol, func(id string) bool { return id == b.HostID }, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") }))
+	mux.Handle("GET /pinned", Pinned(Protocol, func(_ context.Context, id string) bool { return id == b.HostID }, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") }))
 	mux.Handle("GET /unpinned", Unpinned(Protocol, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") }))
 	mux.Handle("GET /refusing", Unpinned(Protocol, func(w http.ResponseWriter, r *http.Request) { http.Error(w, `{"reason":"busy"}`, http.StatusConflict) }))
 	url := serve(t, a, mux)
