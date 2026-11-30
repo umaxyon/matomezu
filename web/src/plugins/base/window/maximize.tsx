@@ -31,7 +31,8 @@ export function useControlCenterMaximize(active: boolean): void {
 }
 
 // コンテンツエリアの中身が今見えているか（コントロールセンターが見えていて、コンテンツエリアにこの中身を出している。
-// 描いたまま隠している中身は false。外のプラグインが、自分の画面が隠れている時だけ知らせを出すのに使う）
+// 描いたまま隠している中身は false。コンテンツエリアの外で呼べば、描かれているスクリーンが見えているか。
+// 外のプラグインが、自分の画面が隠れている時だけ知らせを出すのに使う）
 export function useContentAreaShown(): boolean {
   const here = useScreenHere()
   const shown = useContext(Shown)
