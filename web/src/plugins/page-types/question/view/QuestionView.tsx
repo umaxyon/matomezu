@@ -23,6 +23,7 @@ import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
 import { answered } from "./answered"
+import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
 
 // ページを開くコマンドと、アンサーシートに答えを書く・決着させるアクション（base）
@@ -217,7 +218,7 @@ function Asked({
           </span>
         </header>
         <h2 className={styles.title}>{page.title}</h2>
-        <p className={styles.text}>{questionOf(page)}</p>
+        <QuestionText className={styles.text} text={questionOf(page)} />
         {scrap && <Figure book={book} scrap={scrap.props as Parameters<typeof ScrapView>[0]["scrap"]} />}
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
