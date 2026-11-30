@@ -23,7 +23,7 @@ import type { Book } from "../../web/src/core/schema/book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, sequence } from "../support"
 
-const box = (id: string) => ({ id, item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: id, body: "" } })
+const box = (id: string) => ({ id, item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: {} })
 const book = testBook("b1", "ブック", [
   drawingPage("p1", { items: [box("a")] }),
   testBinder(

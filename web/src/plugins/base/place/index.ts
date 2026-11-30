@@ -12,6 +12,7 @@ export {
   NO_FRAME,
   NO_SPOT,
   placeChild,
+  replaceAnywhere,
   replaceChild,
   replaceShapePushing,
   settleChildren,

@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
 import { pagesOf } from "../../web/src/core/book"
+import { blocksOf } from "../boxes"
 import {
   DIR,
   drawingPage,
@@ -28,7 +29,8 @@ const box = (id: string, x: number, shapes: object[] = []) => ({
   item: BOX,
   w: 64,
   h: 64,
-  props: { caption: id, rule: true, body: "", captionAlign: "center", bodyAlign: "left" },
+  props: {},
+  blocks: blocksOf(id, id),
   ...(shapes.length > 0 ? { shapes } : {}),
 })
 const text = (id: string) => ({

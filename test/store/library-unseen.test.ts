@@ -146,11 +146,7 @@ test("ほかの窓のアクションバルクにブックの変更と書庫の�
     { by: "window", act: "1", actions: [PLACE, RENAME] },
     {
       run: () =>
-        void there.actions.perform(
-          PLACE,
-          { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 40 }, props: { caption: "箱" } },
-          { page },
-        ),
+        void there.actions.perform(PLACE, { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 40 } }, { page }),
     },
     renamed(there, "混ぜた名前"),
   )

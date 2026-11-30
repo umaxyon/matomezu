@@ -1,6 +1,5 @@
 // ブロックの並び（base の text/blocks.ts）: ブロックを上から並べ、間に区切り線を引き、中の幅と高さに収める
 import { expect, test } from "bun:test"
-import { FULL_WIDTH } from "../../../web/src/plugins/base/text/block"
 import {
   BLOCK_RULE,
   BlockSchema,
@@ -12,6 +11,7 @@ import {
   blocksPlaceWidth,
   blockWidthAfter,
 } from "../../../web/src/plugins/base/text/blocks"
+import { FULL_WIDTH } from "../../../web/src/plugins/base/text/caption-body"
 import { plainOf, richWidth, wrapRich } from "../../../web/src/plugins/base/text/rich"
 import { textWidth } from "../../../web/src/plugins/base/text/text"
 import { TEXT_LOOK as L, PLACE_CAPTION } from "../../../web/src/plugins/base/text/text-fields"

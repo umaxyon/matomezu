@@ -38,7 +38,7 @@ test("同じ id の行が別の鍵で来たら、新しい物を使い、前の�
 
 // ブック 2 冊（b1 は箱 a を置いた図面 p1、b2 は図面 p2）の行に、本文で決まる鍵を付けた頼み
 function inputOf(actions: (typeof BULKS)[string]) {
-  const box = { id: "a", item: BOX, x: 100, y: 100, props: { caption: "a", body: "" } }
+  const box = { id: "a", item: BOX, x: 100, y: 100, props: {} }
   const rows = worldRows([
     testBook("b1", "一", [drawingPage("p1", { items: [box] })]),
     testBook("b2", "二", [drawingPage("p2")]),
