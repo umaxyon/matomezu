@@ -55,7 +55,7 @@ test("書庫の画面でブックの外のバインダを 2 回押すと、1 枚
   // ＋で最後に 1 枚足して開き、Ctrl+Z で戻る
   await list.getByRole("button", { name: "ページを足す" }).click()
   await expect(list.locator("[data-page]")).toHaveCount(3)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(list.locator("[data-page]")).toHaveCount(2)
   // 削除すると最後の 1 枚になり、その右クリックに削除は出ない
   await list.getByRole("button", { name: "表紙" }).click({ button: "right" })
