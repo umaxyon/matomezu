@@ -3,10 +3,29 @@
 import { Component, type ComponentType, createContext, type ReactNode, useContext, useEffect } from "react"
 import styles from "./plugin-view-boundary.module.css"
 
+// 止めた物の種類（記録の行に出す）
+export type ViewKind =
+  | "presentation"
+  | "item"
+  | "itemIcon"
+  | "connector"
+  | "connectorOverlay"
+  | "setting"
+  | "userSetting"
+  | "dialog"
+  | "tool"
+  | "widget"
+  | "commandIcon"
+  | "pageTypeIcon"
+  | "binderTypeIcon"
+  | "systemFolderIcon"
+  | "enumValueIcon"
+  | "contextMenuRows"
+
 // 止めた物: 出したプラグイン（差し替えたなら差し替えたプラグイン）・種類・id
 export interface ViewOrigin {
   plugin: string
-  kind: string
+  kind: ViewKind
   id: string
 }
 
@@ -23,6 +42,9 @@ export interface StoppedViews {
 }
 export const StoppedViewsContext = createContext<StoppedViews | null>(null)
 
+// 描く物（開いたページなど）。変わると、止めた所をもう一度描いてみる（同じビューが別の物を描くとき、前の物で止めたままにしない）
+export const StoppedViewSubject = createContext<unknown>(undefined)
+
 function logStoppedView(log: Log, origin: ViewOrigin, error: unknown) {
   log(`${STOPPED_VIEW_LOG}: ${origin.plugin} ${origin.kind} ${origin.id}`, error)
 }
@@ -35,12 +57,22 @@ interface BoundaryProps {
 
 // children が描くときに投げたら、fallback を描く。記録はインスタンスの log に残す（インスタンスの外ではコンソール）
 export function PluginViewBoundary(props: BoundaryProps) {
-  return <Boundary {...props} log={useContext(StoppedViewsContext)?.log ?? toConsole} />
+  return (
+    <Boundary
+      {...props}
+      log={useContext(StoppedViewsContext)?.log ?? toConsole}
+      subject={useContext(StoppedViewSubject)}
+    />
+  )
 }
 
-class Boundary extends Component<BoundaryProps & { log: Log }, { stopped: boolean }> {
-  override state = { stopped: false }
-  static getDerivedStateFromError() {
+type BoundaryState = { stopped: boolean; subject: unknown }
+class Boundary extends Component<BoundaryProps & { log: Log; subject: unknown }, BoundaryState> {
+  override state: BoundaryState = { stopped: false, subject: this.props.subject }
+  static getDerivedStateFromProps(props: { subject: unknown }, state: BoundaryState): Partial<BoundaryState> | null {
+    return props.subject === state.subject ? null : { stopped: false, subject: props.subject }
+  }
+  static getDerivedStateFromError(): Partial<BoundaryState> {
     return { stopped: true }
   }
   override componentDidCatch(error: unknown) {

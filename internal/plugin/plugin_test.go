@@ -95,6 +95,20 @@ func TestRefusesImportsThatAreNotBorrowed(t *testing.T) {
 	}
 }
 
+func TestAcceptsImportsTheBorrowedModulesHave(t *testing.T) {
+	// 名前を指さない取り込み（default・* as）・型だけの取り込み・出し直しは、出している名前の一覧で断らない
+	dir := write(t, map[string]string{
+		"matomezu.json": manifest,
+		"index.ts": "import type { Nothing } from \"matomezu\"\nimport { type Other } from \"matomezu\"\n" +
+			"export { definePlugin } from \"matomezu\"\nconst n: Nothing | Other | undefined = undefined\nexport default { id: \"x\", n }\n",
+		"ui.tsx": "import React from \"react\"\nimport * as ui from \"matomezu/ui\"\nimport { Unknown } from \"matomezu/ui\"\n" +
+			"const u: Unknown | undefined = undefined\nexport default { r: React.useState, d: ui.defineWidget, u }\n",
+	})
+	if _, err := Build(dir, modules); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNeedsBothEntries(t *testing.T) {
 	dir := write(t, map[string]string{"matomezu.json": manifest, "index.ts": "export default {}\n"})
 	if _, err := Build(dir, modules); err == nil || !strings.Contains(err.Error(), "no ui.tsx") {
