@@ -22,6 +22,27 @@ export interface AssetsInUse {
 // ページの行の並び pages が指すアセットの id（重ねない）
 export function assetsInUse(catalog: CoreCatalog, pages: readonly unknown[]): AssetsInUse {
   const ids = new Set<string>()
+  const sure = eachAssets(catalog, pages, (_, used) => {
+    for (const id of used) ids.add(id)
+  })
+  return { ids: [...ids].sort(), sure }
+}
+
+// ページの行の並び pages のうち、アセット asset を指すページの id（並びの順。答えられないページは入れない）
+export function pagesUsingAsset(catalog: CoreCatalog, pages: readonly unknown[], asset: string): string[] {
+  const found: string[] = []
+  eachAssets(catalog, pages, (page, used) => {
+    if (used.includes(asset)) found.push(page.id)
+  })
+  return found
+}
+
+// ページの行の並び pages のそれぞれが指すアセットの id を f に渡す（ページのタイプが答える）。全部のページで答えられたか
+function eachAssets(
+  catalog: CoreCatalog,
+  pages: readonly unknown[],
+  f: (page: Page, ids: readonly string[]) => void,
+): boolean {
   let sure = true
   for (const page of pages) {
     const type = typeof page === "object" && page !== null && "type" in page ? page.type : undefined
@@ -32,10 +53,10 @@ export function assetsInUse(catalog: CoreCatalog, pages: readonly unknown[]): As
     }
     if (!def.assetsOf) continue
     try {
-      for (const id of def.assetsOf(page as Page)) ids.add(id)
+      f(page as Page, [...def.assetsOf(page as Page)])
     } catch {
       sure = false
     }
   }
-  return { ids: [...ids].sort(), sure }
+  return sure
 }

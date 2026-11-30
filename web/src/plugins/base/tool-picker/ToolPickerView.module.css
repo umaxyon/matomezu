@@ -33,30 +33,50 @@
   z-index: 30;
   background: rgba(0, 0, 0, 0.12);
 }
+/* 押せる所（定位置から動かない）。丸・枠・色は中の .face が持ち、ボタンの状態で塗る。
+   .face は広がる間ポインタの所から動くので、当たり判定を持たせない */
 .button {
   position: fixed;
   box-sizing: border-box;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.button:focus-visible {
+  outline: none;
+}
+.face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   display: grid;
   place-items: center;
-  padding: 0;
   border: 1px solid var(--skin-border);
   border-radius: 50%;
   background: var(--skin-surface-raised);
   color: var(--skin-text);
   box-shadow: var(--skin-shadow-2);
-  cursor: pointer;
+  pointer-events: none;
 }
-.button:hover:not(:disabled),
-.button:focus-visible {
+.button:hover .face,
+.button:focus-visible .face {
   background: var(--skin-accent-subtle);
-  outline: none;
 }
 /* 使えない道具: 押せず、斜めの線を引く */
 .button:disabled {
-  color: var(--skin-text-disabled);
   cursor: default;
 }
-.button:disabled::after {
+.button:disabled .face {
+  background: var(--skin-surface-raised);
+  color: var(--skin-text-disabled);
+}
+.button[aria-pressed="true"] .face {
+  background: var(--skin-accent);
+  border-color: transparent;
+  color: var(--skin-on-accent);
+}
+.button:disabled .face::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -67,12 +87,7 @@
   background: currentColor;
   transform: rotate(-45deg);
 }
-.button[aria-pressed="true"] {
-  background: var(--skin-accent);
-  border-color: transparent;
-  color: var(--skin-on-accent);
-}
-.button svg {
+.face svg {
   width: 20px;
   height: 20px;
   fill: none;

@@ -22,15 +22,17 @@ import {
   type ReceiverDestination,
   type Receives,
   type RefreshRequest,
+  type SentPayload,
   type SubjectData,
   takesBook,
 } from "./def/action"
 import type { BackyardEntries } from "./def/permission"
 import { clashedSystemFolder, IN_BACKYARD, type Naming, TITLE_TAKEN, titleClashes } from "./entries"
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./folders"
-import { libraryOf, withBinderEntry } from "./folders-books"
+import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
 import { idsIn, skipping } from "./ids"
+import { splitId } from "./names"
 import {
   broken,
   brokenPage,
@@ -129,7 +131,7 @@ export type Performed<Id extends ActionId, S = SubjectOf<Id>> =
       result: ResultOf<Id>
       others?: readonly OtherRecord<never>[]
       aiEditTickets?: readonly AIEditTicketChange[]
-      payloads?: readonly Payload[]
+      payloads?: readonly SentPayload[]
       refreshRequest?: RefreshRequest
     }
   | Refused
@@ -201,6 +203,13 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
   // 届いた 1 通からは、レシーバーだけを行う
   if (!action.receives && ctx.received)
     return { ok: false, reason: "refused", detail: `${id} is not an action that receives payloads` }
+  // レシーバーは、送ってよいプラグインが送った 1 通だけを受ける
+  if (ctx.received && !receivesFromPlugin(action, ctx.received.plugin))
+    return {
+      ok: false,
+      reason: "refused",
+      detail: `${id} does not receive payloads from the plugin ${ctx.received.plugin}`,
+    }
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
     if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<Id, S>
@@ -295,9 +304,20 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
     ...(isRecordTarget(ctx.catalog, action.target) && ran.aiEditTickets && ran.aiEditTickets.length > 0
       ? { aiEditTickets: ran.aiEditTickets }
       : {}),
-    ...(payloads.length > 0 ? { payloads } : {}),
+    ...(payloads.length > 0 ? { payloads: payloads.map(p => ({ ...p, plugin: pluginOf(action.id) })) } : {}),
     ...(refresh ? { refreshRequest: refresh } : {}),
   } as Performed<Id, S>
+}
+
+// アクション id のプラグイン（名前空間の無い土台のアクションは空）
+const pluginOf = (id: string): string => splitId(id).owner ?? ""
+
+// レシーバー action が、プラグイン plugin の送った 1 通を受けるか（receivesFrom。省けば同じプラグインだけ）
+function receivesFromPlugin(action: ActionDef, plugin: string): boolean {
+  const from = action.receivesFrom ?? "own"
+  if (from === "any") return true
+  const own = pluginOf(action.id)
+  return plugin === own || (from !== "own" && from.includes(plugin))
 }
 
 // matomezu ペイロード p の送り先と返事・届かなかった結果の先が、その印を持つレシーバーでなければ（レシーバー宛てなら、封筒の id が空でも）、AI への説明
@@ -306,9 +326,16 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
     to === undefined || catalog.actions.get(to.receiver)?.receives === receives
       ? null
       : `the payload names ${to.receiver}, which is not an action that receives ${receives}`
-  if (!isReceiverPayload(p)) return not(p.replyReceiver, "messages")
-  if (p.id === "") return `the payload to ${p.to.receiver} has no id`
-  return not(p.to, "messages") ?? not(p.undelivered, "undelivered")
+  const where = isReceiverPayload(p) ? p.to.receiver : p.to.workroom
+  // 型で防ぐが、動的に取り込むプラグインは型を通らない
+  if (p.to.hostId === "") return `the payload to ${where} has an empty hostId (leave it out for this host)`
+  if (p.noRecipient !== undefined && (p.to.hostId !== undefined || p.undelivered !== undefined))
+    return `the payload to ${where} has noRecipient, which is only for this host and not with undelivered`
+  if ((isReceiverPayload(p) || p.undelivered !== undefined) && !p.id) return `the payload to ${where} has no id`
+  const undelivered = not(p.undelivered, "undelivered")
+  if (!isReceiverPayload(p)) return not(p.replyReceiver, "messages") ?? undelivered
+  // ほかのホストのレシーバーは、そのホストが確かめる
+  return (p.to.hostId === undefined ? not(p.to, "messages") : null) ?? undelivered
 }
 
 // 書庫を was から next に変えるアクション action の結果の確かめ（書庫が対象のアクションと、ブックの外のバインダに行った、ブックが対象のアクションで同じ決まりを使う）。
@@ -319,8 +346,10 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   if (kept) return { ok: false, reason: "denied", ...kept }
   const before = libraryOf(was)
   const after = libraryOf(next)
-  // ブックのフォルダは、どれもブックに組める（並びのエントリの中身が、書庫に在る）
-  if (!Object.values(next.folders).every(f => f.folderRole !== "book" || f.id in after)) return refused
+  // ブックのフォルダは、どれもブックに組める（並びのエントリの中身が、書庫に在る。窓が中身を持たないブックも、ページメタで確かめる。
+  // 中身を持たないブックは before にも after にも入らないので、下の確かめは、窓では中身を持つブックだけを見る。ブックの外のバインダに行うアクションは、ほかのブックを変えない）
+  if (!Object.values(next.folders).every(f => f.folderRole !== "book" || bookMetaOf(next, f.id) !== undefined))
+    return refused
   // 変わった書庫ホーム・ゴミ箱・フォルダの行は、形に合う
   const shaped = Object.values(next.folders).every(
     f => !isOpenRole(f.folderRole) || was.folders[f.id] === f || homeOrFolderHolds(f),

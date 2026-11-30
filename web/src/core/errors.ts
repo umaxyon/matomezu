@@ -61,6 +61,7 @@ export const ERRORS = {
   E081: "action {id}: runsBetweenHosts {role} is named by {other} too",
   E082: "action {id}: runsBetweenHosts needs userOnly (matomezu does it as the user)",
   E083: "action {id}: receives is only for an action whose target is a subject",
+  E084: "action {id}: receivesFrom is only for an action that has receives",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",
   E063: 'action {id}: its permissionScope is "book" (no page named), so its attach cannot have {attach} (they depend on a page type)',
   E064: "setting {id}: a page or outermost setting needs holder (page or outermost)",
@@ -139,7 +140,8 @@ export const ERRORS = {
   E320: "follow step of plugin {plugin}: it writes in the backyard {ref}, which is not in the catalog or not its own (a follow step writes only in backyards its plugin defines)",
   E321: "plugin {plugin}: systemFolderIcons has {id}, which is not its own system folder",
   E322: "plugin {plugin}: binderTypeIcons has {id}, which is not its own page type",
-  E323: "plugin {plugin}: only built-in plugins may have irreversible types",
+  E323: "plugin {plugin}: its id is longer than {max} characters",
+  E324: "plugin {plugin}: only built-in plugins may have irreversible types",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -160,6 +162,7 @@ export const ERRORS = {
   E417: "the server could not take the image: {status}",
   E418: "this window has no server to ask what uses pages",
   E419: "the server could not tell what uses the pages: {status}",
+  E420: "the server could not tell which pages show the asset: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

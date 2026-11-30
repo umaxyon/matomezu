@@ -1,10 +1,12 @@
 // 画面の操作の形と並び: 窓に向ける操作・ほかを名指す操作・場所に向ける操作と、行ったアクションの結果。
 // 操作の名前の並びと、場所に向けた形・窓に向ける物だけを選んだ形を作る関数も持つ（中身を行うのは store.ts のインスタンス）
 
+import type { NO_PAGE } from "../core/book"
 import type { ActionId, DialogId, ItemId, SubjectId, ToolId } from "../core/catalog"
 import type { PageTarget } from "../core/def/action"
 import type { Point, Size } from "../core/geom"
 import type { ArgsOf, Refused, ResultOf, TargetOf } from "../core/perform"
+import type { ItemPage } from "../core/placed"
 import type { Editing } from "../core/stage"
 import type { CommandArgs, CommandId } from "./commands"
 import type { MenuOpens } from "./context-menus"
@@ -58,6 +60,12 @@ export interface WindowActions {
   // perform と同じく行い、ホストが確かめた答えを待って返す（ホストが断ったら、その reason。ホストが無ければ行った結果をそのまま返す。
   // 先に行わずに送ったアクションなら、常駐が行った結果）。ほかの窓だけが知る事（ほかの窓の編集ロックなど）で断られたことを、利用者に知らせたいときに使う
   performConfirmed<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Promise<Finished<Id> | HostRefused>
+  // ステージエントリ entries（ブック・ブックの外のページ・ブックの外のバインダの id）の中身を、開かずに一時に持ち、全部持ったら run を行って手放す（持っていれば今すぐ）。
+  // run には、その時のページの中身を読む pageOf を渡す（コマンドの ctx.pageOf と同じ。呼んだ時の ctx は、届く前の写し）。
+  // 開いていない物の中身を読む事（書庫の行から作るスクラップ・ブックの外のページを動かす前の確かめなど）に使う
+  withContentsOf(entries: readonly string[], run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void): void
+  // ステージエントリ entries の中身を、開かずに、返した関数を呼ぶまで持つ（描くのに開いていない物の中身を使うビューが、描いている間だけ持つ。スクラップトレイの絵など）
+  holdContents(entries: readonly string[]): () => void
   closeDialog(): void
   // 開いているダイアログの下書きを置く（NO_DIALOG_PREVIEW で消す）。ダイアログを閉じると下書きも消える
   previewDialog(preview: DialogPreview | typeof NO_DIALOG_PREVIEW): void
@@ -121,6 +129,9 @@ export interface FrameActions {
   openOutsideBinder(stage: string, binder: string, page?: string): string
   // 開く物 to を、ステージ stage で開いて（stage が NO_STAGE なら窓に出して。showBookStage・showOutsidePageStage・showOutsideBinderStage）、開いたステージの id を返す（開けなければ NO_STAGE）
   openToStage(to: OpenTo, stage: string): string
+  // ステージ stage が開いている物の中身を、窓が全部持ったら run を行う（持っていれば今すぐ。開いたあとの続きで、中身を読む事〈見せる・選ぶ・印刷プレビュー〉に使う）。
+  // 届く前に、そのステージの開いている物が替わるか、ステージが無くなったら行わない。同じステージには、最後に頼んだ物だけを行う
+  whenContentsHeld(stage: string, run: () => void): void
   makeScreenCurrent(id: string): void // 開いているスクリーン id をカレントスクリーンにする（見せるかはスクリーンアレンジメントが決める。退いた物の中は残す）
   showStage(id: string): void // ステージ id をカレントにし、それを並べているスクリーンをカレントスクリーンにする（そのステージを見せる）
   // ステージ stage をカレントにして右に何も開いていないステージを足し、足したステージの id を返す（足せなければ NO_STAGE）。ほかは split と同じ
@@ -252,6 +263,8 @@ const NOTHING = () => {}
 export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   perform: () => ({ ok: false, reason: "no-book" }),
   performConfirmed: async () => ({ ok: false, reason: "no-book" }),
+  withContentsOf: NOTHING,
+  holdContents: () => NOTHING,
   closeDialog: NOTHING,
   previewDialog: NOTHING,
   submitDialog: NOTHING,
@@ -287,6 +300,8 @@ export interface Actions extends WindowActions, FrameActions, PlaceActions, Prob
 export const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   perform: true,
   performConfirmed: true,
+  withContentsOf: true,
+  holdContents: true,
   closeDialog: true,
   previewDialog: true,
   submitDialog: true,

@@ -2,7 +2,9 @@ package launch
 
 import "encoding/json"
 
-const PluginID = "matomezu@matomezu"
+// marketplaceName は、matomezu のプラグインを入れる marketplace の名前（PluginID の @ のあと）
+const marketplaceName = "matomezu"
+const PluginID = "matomezu@" + marketplaceName
 const ManifestDir = ".claude-plugin"
 
 var ListPlugins = []string{"plugin", "list", "--json"}
@@ -48,7 +50,7 @@ func MarketplacePath(data []byte) (path string, found bool, err error) {
 		return "", false, err
 	}
 	for _, marketplace := range marketplaces {
-		if marketplace.Name == "matomezu" {
+		if marketplace.Name == marketplaceName {
 			if marketplace.Source == "directory" {
 				return marketplace.Path, true, nil
 			}

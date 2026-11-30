@@ -202,7 +202,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 		if put.removed {
 			delete(h.pages, put.id)
 		} else {
-			h.pages[put.id] = row{put.body, put.version}
+			h.pages[put.id] = row{body: put.body, version: put.version}
 		}
 		pages = append(pages, rowNotice("page", put))
 	}
@@ -246,8 +246,8 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 		h.dropBook(id)
 	}
 	for _, id := range out.Books {
-		if e, ok := h.books[id]; ok {
-			h.checkBook(id, e.body)
+		if _, ok := h.books[id]; ok {
+			h.checkBook(id)
 		}
 	}
 	if !plan.quiet && (len(pages) > 0 || len(folders) > 0 || len(out.Settings) > 0 || len(records) > 0 || len(out.Counters) > 0 || len(annotations) > 0) {
@@ -360,9 +360,9 @@ func (h *Hub) checkWritten(plan *writePlan, was map[string]bool) {
 	}
 }
 
-// checkBook は、書いたブック id（組んだ本文 body）を今のプラグインで確かめ、warning の一覧を直す（確かめられなければ、ログに書いて一覧はそのまま。h.mu を持って呼ぶ）
-func (h *Hub) checkBook(id string, body json.RawMessage) {
-	found, err := h.engine.CheckBooks([]json.RawMessage{body})
+// checkBook は、書いたブック id を今のプラグインで確かめ、warning の一覧を直す（確かめられなければ、ログに書いて一覧はそのまま。h.mu を持って呼ぶ）
+func (h *Hub) checkBook(id string) {
+	found, err := h.engine.CheckBooks(h.rowsOf([]string{id}))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the book:", err)
 		return

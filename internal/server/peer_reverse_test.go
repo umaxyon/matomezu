@@ -27,7 +27,7 @@ func closedPort(t *testing.T) int {
 	return port
 }
 
-// natWorlds は、ペアリングした 2 つの常駐。a は NAT の後ろの形: a が名乗る待っている所は誰も待っていないポートで、b から a へは直に届かない
+// natWorlds は、ペアリングした 2 つの常駐。a は NAT の後ろの形: a が名乗る待ち受けアドレスは誰も待っていないポートで、b から a へは直に届かない
 func natWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	t.Helper()
 	as, a = joinWorld(t, joinStore(t))
@@ -39,7 +39,7 @@ func natWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	}{{a, "a"}, {b, "b"}} {
 		saved := 0
 		testHost(t, w.h, 0, &saved)
-		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`"}`)
+		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`","@matomezu/base:user-name":"u`+w.name+`"}`)
 		s := waitHost(t, w.h, func(s HostStatus) bool { return s.Open })
 		if w.h == b {
 			bStatus = s
@@ -76,10 +76,10 @@ func TestAHostBehindNATIsReachedOverItsReverseConnection(t *testing.T) {
 		pb := b.HostPeers().Paired
 		return len(pb) == 1 && len(pb[0].Workrooms) == 1 && pb[0].Workrooms[0].Name == "s1"
 	})
-	if sent := sendTo(t, bs.URL, s2, "a", "s1", "やあ"); !sent.OK {
+	if sent := sendTo(t, bs.URL, s2, aliasIn(t, b), "s1", "やあ"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(a, a.OpenWakesWith("100", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s2" on host "b": "やあ"` {
+	if got := wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s2" on host "`+aliasIn(t, a)+`": "やあ"` {
 		t.Fatalf("wakes = %q", got)
 	}
 	userDoes(t, b, "@matomezu/network:paired-host-remove", b.pairedHostRecords()[0].ID)
@@ -112,12 +112,12 @@ func TestAReverseConnectionComesBackAndClosesWithTheEntrance(t *testing.T) {
 	})
 	setHostSettings(t, b, `{"@matomezu/network:connect-hosts":false}`)
 	waitHost(t, b, func(s HostStatus) bool { return !s.Open })
-	ps.mu.Lock()
-	in, out := len(ps.reverseIn), len(ps.reverseOut)
-	ps.mu.Unlock()
-	if in != 0 || out != 0 {
-		t.Fatalf("B still keeps %d taken and %d dialing", in, out)
-	}
+	// 様子が閉じたと書いてから張るのをやめる（applyHostEntrance の followReverse）ので、閉じたと見えたあとも少し残る
+	waitFor(t, "B keeps no reverse connections", func() bool {
+		ps.mu.Lock()
+		defer ps.mu.Unlock()
+		return len(ps.reverseIn) == 0 && len(ps.reverseOut) == 0
+	})
 	waitFor(t, "A sees B gone", func() bool {
 		pa := a.HostPeers().Paired
 		return len(pa) == 1 && pa[0].State != PeerConnected

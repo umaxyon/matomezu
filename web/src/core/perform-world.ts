@@ -11,17 +11,17 @@ import {
   type ActionTarget,
   type AIEditTicketChange,
   type OtherRecord,
-  type Payload,
   type RefreshRequest,
+  type SentPayload,
   takesBook,
 } from "./def/action"
 import type { HostMessage } from "./def/follow-step"
 import { shownToAI } from "./def/subject"
 import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entries"
 import { isHeld, type Library, type PageRow, type TableChanges } from "./folders"
-import { bookOf, unheldIn } from "./folders-books"
+import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
-import { bookIdOf, inTrash, outsideBinderIn, permissionFoldersOf, treeHolds } from "./folders-tree"
+import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
 import { followChanges } from "./follow"
 import { followedInBackyard } from "./follow-backyard"
 import type { Books } from "./library"
@@ -45,7 +45,7 @@ import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
 import { deadReferences, newReferencesHold, unreadTargets } from "./references"
 import { sameData } from "./same"
-import type { Book } from "./schema/book"
+import type { Book, BookMeta } from "./schema/book"
 import { langChosen, type Settings } from "./settings"
 
 // アクションが変えるもの全部: ページの表とフォルダの表（ゴミ箱のブックの分も。ブックは、ここから組む。core/folders.ts）と、利用者の設定と、ページごとのアノテーションと、対象の定義が足した種類のレコードと番号の表
@@ -70,7 +70,7 @@ export type PerformedIn =
       records?: readonly RecordChange[] // レコードか書庫が対象のアクションで変わったレコード（レコードが対象なら宛先の 1 件が先で、ほかは run が返した順。1 つのトランザクションで当てる）
       counters?: Counters // レコードが対象のアクションが進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）
       aiEditTickets?: readonly AIEditTicketChange[] // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる）
-      payloads?: readonly Payload[] // レコードが対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
+      payloads?: readonly SentPayload[] // レコードが対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // 書庫かレコードが対象のアクションが返したリフレッシュリクエスト（常駐が、バルクが通ったら行った参加者に覚える）
       // records のうち、フォローステップが応じて変えたレコード（core/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followed?: readonly { subject: string; id: string }[]
@@ -87,12 +87,17 @@ export type PerformedIn =
 
 // ページかアノテーションが対象のアクションの宛先（on のページ）と、そのページを持っているブック（どのブックにも入っていなければ、そのページと、認可ステップに見せるフォルダの列）。
 // performIn と permittedIn で同じ決まりを使う。ゴミ箱の中のページ（ゴミ箱のブックのページも）は、無いものとする
-function targetPageIn(world: World, on: ActionOn | undefined): PageAt | NoPage {
+// built はブックを組む関数（行うときは bookOf、行う前に問うだけなら、中身を持っていないブックも組む bookMetaOf）
+function targetPageIn(
+  world: World,
+  on: ActionOn | undefined,
+  built: (library: Library, id: string) => Book | BookMeta | undefined = bookOf,
+): PageAt | NoPage {
   const page = (on && "page" in on ? on.page : undefined) ?? ""
   const row = world.pages[page]
   if (!row || inTrash(world.folders, page)) return noPage(page)
   const id = bookIdOf(world.folders, page)
-  const book = id === undefined ? undefined : bookOf(world, id)
+  const book = id === undefined ? undefined : (built(world, id) as Book | undefined)
   if (id !== undefined && !book) return noPage(page)
   return book
     ? { book, page }
@@ -140,6 +145,10 @@ function noRecord(
     detail: `there is no ${target} record with the id ${wanted} (on.record is the id of a record of the action's subject${list}).${about}`,
   }
 }
+
+// アクションを行うのに、書庫からは名前だけを読むか（利用者の設定が対象のアクション。言語を変えるときに、システムフォルダの名前と同じフォルダのほかの物の名前を比べる）。
+// そうなら、常駐は、ページの中身でなくページメタだけの行で書庫を渡せる
+export const readsOnlyNames = (target: ActionTarget | undefined): boolean => target === "settings"
 
 // 対象を world から選んでアクションを行う（画面の store・常駐・行い直しで同じ決まりを使う）。
 // ブックが対象なら on のブックか、ブックの外のバインダで（ゴミ箱の中の物は無いものとして断る。ブックにだけ行えるアクションは、バインダを断る）、ページとアノテーションが対象なら on のページを持っているブックで（ブックの外のページなら、そのページで）行い、ブックの id を変えたら断る。同じ値の設定は変わらなかったとみなす。
@@ -573,22 +582,25 @@ const inputsOf = (world: World): WithSource & WithFolders => ({
 
 // ブックが対象のアクション action（id）の宛先（on の book）: ブックか、ブックの外のバインダ（そのバインダの id と、それを持っている書庫）。
 // 無いか、ゴミ箱の中の物か、ブックの中のバインダか、ブックにだけ行えるアクション（takesBook）にバインダを名指したなら null。performIn と permittedIn で同じ決まりを使う
+// built は targetPageIn と同じ
 function targetLineupIn(
   catalog: CoreCatalog,
   world: World,
   action: string,
   on: ActionOn | undefined,
+  built: (library: Library, id: string) => Book | BookMeta | undefined = bookOf,
 ): Book | BinderOutsideBook | null {
   const id = (on && "book" in on ? on.book : undefined) ?? ""
-  const book = bookOf(world, id)
+  const book = built(world, id) as Book | undefined
   if (book) return inTrash(world.folders, book.id) ? null : book
   const def = catalog.actions.get(action)
   const library: Library = { pages: world.pages, folders: world.folders }
-  if (!def || takesBook(def) || !outsideBinderIn(library, id)) return null
+  if (!def || takesBook(def) || !(built === bookOf ? outsideBinderIn : outsideBinderMetaIn)(library, id)) return null
   return { book: NOT_IN_BOOK, binder: id, library }
 }
 
-// world でアクション id を引数 args で行えるかを、行う前に問う（対象の選び方は performIn と同じ。run は回さない）
+// world でアクション id を引数 args で行えるかを、行う前に問う（対象の選び方は performIn と同じ。run は回さない）。
+// 問いはブックメタとページメタで組むので、中身を持っていないブックとページにも問える
 export function permittedIn(
   world: World,
   id: string,
@@ -599,11 +611,11 @@ export function permittedIn(
   const ctx: PermitContext = { ...given, ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
   if (target === "book") {
-    const at = targetLineupIn(ctx.catalog, world, id, on)
+    const at = targetLineupIn(ctx.catalog, world, id, on, bookMetaOf)
     return at ? permitted(at, id, args, ctx) : { ok: false, reason: "no-book" }
   }
   if (target === "page" || target === "annotations") {
-    const at = targetPageIn(world, on)
+    const at = targetPageIn(world, on, bookMetaOf)
     if ("ok" in at) return at
     return permitted(target === "page" ? at : { ...at, annotations: world.annotations[at.page] ?? [] }, id, args, ctx)
   }

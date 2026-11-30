@@ -16,9 +16,27 @@ type BookWarning struct {
 	Params map[string]string `json:"params"`
 }
 
-// CheckBooks はブックを今の機能台帳で確かめ、warning のあるものを返す（データには手を付けない）
-func (e *Engine) CheckBooks(books []json.RawMessage) (out []BookWarning, err error) {
-	err = e.checked(books, func(s string) string { return e.check(s) }, &out)
+// CheckBooks は、置き場所から読んだままのページの行 pages とフォルダの行 folders から組んだブック（folders のうちブックの物）を今の機能台帳で確かめ、
+// warning のあるものを返す（データには手を付けない）。行には Perform と同じ行の鍵を付けて渡すので、エンジンは前に受けた同じ行から組んだブックを確かめ直さない
+func (e *Engine) CheckBooks(pages, folders []json.RawMessage) (out []BookWarning, err error) {
+	rows := struct {
+		Pages      []json.RawMessage `json:"pages"`
+		Folders    []json.RawMessage `json:"folders"`
+		PageKeys   []string          `json:"pageKeys"`
+		FolderKeys []string          `json:"folderKeys"`
+	}{append([]json.RawMessage{}, pages...), append([]json.RawMessage{}, folders...), rowKeys(pages), rowKeys(folders)}
+	b, err := json.Marshal(rows)
+	if err != nil {
+		return nil, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("engine: %v", r)
+		}
+	}()
+	err = json.Unmarshal([]byte(e.check(string(b))), &out)
 	return out, err
 }
 
@@ -257,6 +275,12 @@ func (e *Engine) PageUsers(pages, folders []json.RawMessage, targets []string) (
 	}
 	err = e.checked(pages, func(p string) string { return e.pageUsers(p, string(f), string(t)) }, &out)
 	return out, err
+}
+
+// AssetPages は、ページの行の全部 pages のうち、アセット asset を指すページの id（並びの順。core/assets.ts の pagesUsingAsset）
+func (e *Engine) AssetPages(pages []json.RawMessage, asset string) (ids []string, err error) {
+	err = e.checked(pages, func(s string) string { return e.assetPages(s, asset) }, &ids)
+	return ids, err
 }
 
 // AssetsInUse は、ページの行の全部 pages が指すアセット（ページのタイプが答える。core/assets.ts）

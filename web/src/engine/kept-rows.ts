@@ -1,0 +1,33 @@
+// 常駐が渡した行を、行の鍵（常駐が本文のバイト列から作る指紋）で使い回す: 前に受けた行と鍵が同じなら、前に読んだ同じ物に替える。
+// 書庫を組む所（rawBooksOf）とブックの確かめ（judgeBook）は同じ物で前の答えを持つので、変わらない行から組んだブックは確かめ直さない。
+// 鍵の無い行（鍵の並びが行の並びと長さの合わないときも）は替えない。同じ id の行が別の鍵で来たら、前の物を捨てる。
+// 消えた行の物は、ホストのエンジンを作り直すまで残る
+
+// 鍵 → 読んだ行と、行の id → その鍵
+export interface KeptRows {
+  byKey: Map<string, unknown>
+  keyOf: Map<string, string>
+}
+
+export const keptRows = (): KeptRows => ({ byKey: new Map(), keyOf: new Map() })
+
+// 常駐から受けた行の覚え（ページとフォルダ）。アクションを行うときもブックを確かめるときも、これ 1 つを使う
+export const KEPT = { pages: keptRows(), folders: keptRows() }
+
+// 行の並び rows を、同じ順の鍵の並び keys で、kept に覚えた物に替えた並び（覚えに無い行は、覚えてからそのまま使う）
+export function withKeptRows(kept: KeptRows, rows: readonly unknown[], keys: readonly string[] | undefined): unknown[] {
+  if (!keys || keys.length !== rows.length) return [...rows]
+  return rows.map((row, i) => {
+    const key = keys[i] as string
+    const hit = kept.byKey.get(key)
+    if (hit !== undefined) return hit
+    const id = (row as { id?: unknown } | null)?.id
+    if (typeof id === "string") {
+      const before = kept.keyOf.get(id)
+      if (before !== undefined) kept.byKey.delete(before)
+      kept.keyOf.set(id, key)
+    }
+    kept.byKey.set(key, row)
+    return row
+  })
+}

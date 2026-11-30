@@ -403,7 +403,7 @@ func usePlugin(t *testing.T, e *Engine, dir string) []string {
 	return ids
 }
 
-// 追加プラグインは、利用者が設定で有効にするまで無効で、無効の間は名乗りと文言だけで組む（アクション・種類は AI にも出ない）。設定が変われば、有効になる
+// 追加プラグインは、利用者が設定で有効にするまで無効で、無効の間は名乗りと文言だけで組む（アクション・種類は AI にも出ない。残った物は warning にしない）。設定が変われば、有効になる
 func TestAnAddedPluginIsOffUntilTheUserTurnsItOn(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
@@ -420,6 +420,14 @@ func TestAnAddedPluginIsOffUntilTheUserTurnsItOn(t *testing.T) {
 	}
 	if c := string(e.AICatalogForTest()); strings.Contains(c, `ex2:`) {
 		t.Fatalf("an off plugin shows up in the AI catalog: %s", c)
+	}
+	// 無効のプラグインの物が残っていても、機能台帳に無い事の warning にしない（外したプラグインの物はする）
+	left := map[string]map[string]json.RawMessage{
+		"ex2:thing":  {"t1": json.RawMessage(`{"id":"t1"}`)},
+		"gone:thing": {"t2": json.RawMessage(`{"id":"t2"}`)},
+	}
+	if lines, err := e.CheckRecords(left); err != nil || len(lines) != 1 || !strings.Contains(lines[0], "record t2") {
+		t.Fatalf("records left by an off plugin and a removed plugin = %v, %v", lines, err)
 	}
 	on := json.RawMessage(`{"@matomezu/base:enabled-plugins":["ex2"]}`)
 	if now, err := e.DisabledFor(on); err != nil || len(now) != 0 {
@@ -572,7 +580,7 @@ func TestCheckBooksSaysWhetherABookIsUnreadable(t *testing.T) {
 	noType := json.RawMessage(`{"id":"x1","title":"S","lineup":[{"kind":"page","id":"p1","type":"@foo/stamps:board","title":"P","paper":"@matomezu/base:a4","orientation":"landscape"},{"kind":"page","id":"p3","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape","items":[]}]}`)
 	star := json.RawMessage(`{"id":"y1","title":"T","lineup":[{"kind":"page","id":"p2","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"s","item":"@foo/stars:star","x":1,"y":1,"props":{}}]}]}`)
 	broken := json.RawMessage(`{"id":"z1","title":"U","lineup":"no"}`)
-	found, err := e.CheckBooks([]json.RawMessage{noType, star, broken})
+	found, err := e.CheckBooks(nil, []json.RawMessage{noType, star, broken})
 	if err != nil {
 		t.Fatal(err)
 	}

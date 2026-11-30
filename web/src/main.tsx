@@ -39,7 +39,11 @@ const store = createMatomezu({
   aiEditTicket: change => client.reportAIEditTicket(change),
   visible: () => client.visible(),
   search: query => client.search(query),
-  assetsHost: { put: bytes => client.putAsset(bytes), url: id => client.assetUrl(id) },
+  assetsHost: {
+    put: bytes => client.putAsset(bytes),
+    url: id => client.assetUrl(id),
+    pages: asset => client.assetPages(asset),
+  },
   ...(loaded.unreadableNotice ? { unreadableNotice: loaded.unreadableNotice } : {}),
   unreadableHost: { purge: id => client.purgeUnreadable(id), movedIfOff: ids => client.movedIfOff(ids) },
   pageUsers: ids => client.pageUsers(ids),

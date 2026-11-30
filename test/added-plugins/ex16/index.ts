@@ -39,7 +39,8 @@ export const TALLY_RECEIVE = kit.defineAction({
     if (args.n < 0) return { declined: "a negative n" }
     const was = now === "none" ? fresh(ctx.newId()) : now
     const r = ctx.received
-    const line = `${r?.from.kind}:${r?.from.kind === "ai" ? r.from.workroom : ""}:${r?.envelope}:${r?.inReplyTo ?? ""}`
+    const on = r && r.from.kind !== "matomezu" && r.from.hostId ? `@${r.from.hostId}` : ""
+    const line = `${r?.from.kind}:${r?.from.kind === "ai" ? r.from.workroom : ""}:${r?.envelope}:${r?.inReplyTo ?? ""}${on}`
     const next = { ...was, count: was.count + args.n, log: [...was.log, line] }
     return { next, result: { tally: next.id, count: next.count }, payloads: (args.next ?? []) as Payload[] }
   },

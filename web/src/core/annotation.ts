@@ -3,7 +3,7 @@
 // 種類の期限（expiresAt）の過ぎたアノテーションも残らない（消すのは常駐で、画面はそれまで出さない）
 import { z } from "zod"
 import { briefLine } from "./brief"
-import { type CoreCatalog, pageType } from "./core-catalog"
+import { type CoreCatalog, ofDisabledPlugin, pageType } from "./core-catalog"
 import { idsIn } from "./ids"
 import { splitId } from "./names"
 import type { ItemPage } from "./placed"
@@ -101,7 +101,7 @@ export function annotationsSettle(
   return after.every(a => kept.has(a) || fits(catalog, page, ids, a))
 }
 
-// 残しておいたページ page（ブックの中でも外でも）のアノテーションを確かめる: 種類が機能台帳に無い物（W018）・形が合わない物（W019）を warning にする（データには手を付けない）
+// 残しておいたページ page（ブックの中でも外でも）のアノテーションを確かめる: 種類が機能台帳に無い物（W018。無効のプラグインの種類は除く）・形が合わない物（W019）を warning にする（データには手を付けない）
 export function checkAnnotations(catalog: CoreCatalog, page: ItemPage, annotations: readonly Annotation[]): Warning[] {
   const ids = anchorIds(page)
   return annotations.flatMap(a => {
@@ -109,7 +109,7 @@ export function checkAnnotations(catalog: CoreCatalog, page: ItemPage, annotatio
     const kind = typeof a?.annotation === "string" ? a.annotation : ""
     const params = { page: page.id, id, annotation: kind }
     const plugin = splitId(kind).owner ?? ""
-    if (!catalog.annotations.has(kind)) return [warning("W018", plugin, params)]
+    if (!catalog.annotations.has(kind)) return ofDisabledPlugin(catalog, kind) ? [] : [warning("W018", plugin, params)]
     return fits(catalog, page, ids, a) ? [] : [warning("W019", plugin, params)]
   })
 }

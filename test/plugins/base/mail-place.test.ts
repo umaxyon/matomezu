@@ -3,25 +3,24 @@
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
-import { HOME_ID } from "../../../web/src/core/folders"
-import type { Book } from "../../../web/src/core/schema/book"
+import { HOME_ID, type Library, pageMetaRowOf } from "../../../web/src/core/folders"
 import { addPageIn, createBookIn } from "../../../web/src/plugins/base"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { GONE, mailPlace } from "../../../web/src/plugins/base/mail/place"
 import { drawingPage, testBook } from "../../lineup"
-import { newStore } from "../../support"
+import { libraryWith, newStore } from "../../support"
 
 // 郵便 m の行き先が今あるか（無い郵便は null）
-const placeExists = (m: Mail, books: Readonly<Record<string, Book>>) => {
-  const place = mailPlace(m, books)
+const placeExists = (m: Mail, from: Library) => {
+  const place = mailPlace(m, from)
   return place === null ? null : place !== GONE
 }
 
 function ready() {
   const store = newStore()
   expect(createBookIn(store, "s1", { into: HOME_ID, title: "図" })).toBe(true)
-  const books = store.state.getState().books as Readonly<Record<string, Book>>
-  const id = Object.keys(books).at(-1)!
+  const books = store.state.getState()
+  const id = Object.keys(books.books).at(-1)!
   return { books, id }
 }
 const mail = (to: Mail["to"]): Mail =>
@@ -52,7 +51,7 @@ test("物を指しているときは、1 つでも今もあれば true、どれ�
   )
   expect(placed.ok).toBe(true)
   const item = (placed as { result: { item: string } }).result.item
-  const books = store.state.getState().books as Readonly<Record<string, Book>>
+  const books = store.state.getState()
   expect(placeExists(mail({ book: id, page, ids: [item] }), books)).toBe(true)
   expect(placeExists(mail({ book: id, page, ids: ["gone", item] }), books)).toBe(true)
   expect(placeExists(mail({ book: id, page, ids: ["gone"] }), books)).toBe(false)
@@ -61,9 +60,23 @@ test("物を指しているときは、1 つでも今もあれば true、どれ�
 test("ページを指す郵便は、ページが別のブックへ移っていれば、移った先のブックを行き先にする（言うブックに在れば、そのブック）", () => {
   const b1 = testBook("b1", "前", [drawingPage("p2", { title: "2" })])
   const b2 = testBook("b2", "後", [drawingPage("p1", { title: "1" })])
-  const books = { b1, b2 } as Readonly<Record<string, Book>>
+  const books = libraryWith([b1, b2])
   expect(mailPlace(mail({ book: "b1", page: "p1" }), books)).toEqual({ book: "b2", page: "p1" })
   expect(mailPlace(mail({ book: "b1", page: "p2" }), books)).toEqual({ book: "b1", page: "p2" })
   expect(mailPlace(mail({ book: "gone", page: "p1" }), books)).toEqual({ book: "b2", page: "p1" })
   expect(mailPlace(mail({ book: "b1", page: "nope" }), books)).toBe(GONE)
+})
+
+test("ブックとページは中身を持っていなくても表で探し、物は中身を持っていないページでは確かめない（在るとする）", () => {
+  const b1 = testBook("b1", "前", [drawingPage("p1", { title: "1" })])
+  const library = libraryWith([b1])
+  const unheld: Library = { ...library, pages: { p1: pageMetaRowOf(library.pages.p1!) } }
+  expect(mailPlace(mail({ book: "b1" }), unheld)).toEqual({ book: "b1" })
+  expect(mailPlace(mail({ book: "x", page: "p1" }), unheld)).toEqual({ book: "b1", page: "p1" })
+  expect(mailPlace(mail({ book: "b1", page: "p1", ids: ["gone"] }), unheld)).toEqual({
+    book: "b1",
+    page: "p1",
+    ids: ["gone"],
+  })
+  expect(mailPlace(mail({ book: "b1", page: "p1", ids: ["gone"] }), library)).toBe(GONE)
 })

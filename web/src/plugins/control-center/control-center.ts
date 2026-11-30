@@ -2,6 +2,7 @@
 // 組織ごとのコントロールセンターは、このプラグインの代わりに自分のものを渡す
 import { z } from "zod"
 import { kit } from "./kit"
+import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "./slots"
 
 export const CONTROL_CENTER = kit.defineControlCenter({
   id: "control-center",
@@ -33,16 +34,14 @@ export const CONTROL_CENTER = kit.defineControlCenter({
 })
 
 // コントロールセンターのコンテンツエリアに出す画面（画面の場所に入れるプラグイン状態。コントロールセンターのスクリーン 1 枚ごとの値で、変えるたびにブラウザの履歴に積む）。
-// 値は、プロジェクトの画面（projects）・書庫の画面（library）・郵便箱の画面（mailbox）。値が無ければ、プロジェクトの画面を出す
+// 値は、スロット content-areas に置いた画面のウィジェットの id。値が無いか、その画面が置かれていなければ、プロジェクトの画面を出す
 export const CONTENT_AREA = kit.definePluginState({
   id: "content-area",
   scope: "screen",
-  schema: z.enum(["projects", "library", "mailbox"]),
+  schema: z.string().min(1),
   address: "push",
-  default: "projects",
+  default: PROJECTS_AREA,
 })
-
-export type ContentArea = "projects" | "library" | "mailbox"
 
 // コントロールセンターのスクリーン: 窓を開いたときから開いている、利用者に 1 つの入口。渡す値は無い
 export const CONTROL_CENTER_SCREEN = kit.defineScreen({
@@ -55,18 +54,18 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   wideSearchToggle: true,
   // 書庫の画面を出している間だけ、base の書庫（LibraryView）を見せている（プロジェクトの画面の間は、描いたまま隠している）
   libraryAppearances: ["@matomezu/base:library"],
-  shownLibraryAppearances: read => (read(CONTENT_AREA) === "library" ? ["@matomezu/base:library"] : []),
+  shownLibraryAppearances: read => (read(CONTENT_AREA) === LIBRARY_AREA ? ["@matomezu/base:library"] : []),
   // 郵便箱と書庫は、コンテンツエリアの画面に出す（しおりや読めない物の知らせの［見る］を押せば、郵便箱・書庫のスクリーンを開かずに、ここに替える）
   viewsInside: {
-    "@matomezu/base:mailbox-screen": { state: CONTENT_AREA.id, value: "mailbox", away: "projects" },
-    "@matomezu/base:library-screen": { state: CONTENT_AREA.id, value: "library" },
+    "@matomezu/base:mailbox-screen": { state: CONTENT_AREA.id, value: MAILBOX_AREA, away: PROJECTS_AREA },
+    "@matomezu/base:library-screen": { state: CONTENT_AREA.id, value: LIBRARY_AREA },
   },
 })
 
 // 選んでいる物（画面の場所に入れるプラグイン状態。スクリーン 1 枚ごとの値で、履歴には積まない）: 種類の id（kind）とレコードの id。どれか 1 つだけを選ぶ。
-// ワークルーム（base の workroom）とビジター（base の participant）は右の下の枠にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
+// ワークルーム（base の workroom）とビジター（base の participant）はフッタフレームのワークルームの詳しい所にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
 // ほかのプラグインは、宣言の id で書く（ほかのホストの行など）。選んだ物が無くなれば、選んでいないのと同じ
-// 右の下の枠にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
+// フッタフレームのワークルームの詳しい所にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
 export const WORKROOM_KIND = "@matomezu/base:workroom"
 export const PARTICIPANT_KIND = "@matomezu/base:participant"
 const PICKED_SCHEMA = z.object({ kind: z.string().min(1), id: z.string().min(1) })

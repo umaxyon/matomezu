@@ -63,7 +63,7 @@ func TestClearCarriesTheParticipantToANewProgram(t *testing.T) {
 	if again := talkedAs(t, s.URL, `{"sessionId":"S2","host":"300","chatThread":"TH-LB"}`); again.ForAI != "" {
 		t.Fatalf("told twice: %+v", again)
 	}
-	if got := wakes(hub, hub.OpenWakesWith("300", "S2", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "起きて") {
+	if got := wakes(hub, hub.OpenWakesWith("300", "", "S2", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "起きて") {
 		t.Fatalf("wakes = %q", got)
 	}
 	if n := noteOf(hub, a); n.SessionID != "SA" {
@@ -76,7 +76,7 @@ func TestClearInTheSameProgramKeepsTheWakeTarget(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	b := claudeIn(t, s.URL, "LB", "200", "S1", "すずめ")
-	line := hub.OpenWakesWith("200", "S1", WakeLimits{})
+	line := hub.OpenWakesWith("200", "", "S1", WakeLimits{})
 	defer hub.CloseWakes(line)
 	out := talkedAs(t, s.URL, `{"sessionId":"S2","host":"200"}`)
 	n := noteOf(hub, b)
@@ -116,7 +116,7 @@ func TestClearCarriesOnlyFromTheSameChatThread(t *testing.T) {
 	if n := noteOf(hub, codex); n.SessionID != "SC" {
 		t.Fatalf("the participant whose join carried the session moved: %+v", n)
 	}
-	line := hub.OpenWakesWith("200", "S1", WakeLimits{})
+	line := hub.OpenWakesWith("200", "", "S1", WakeLimits{})
 	if talkedAs(t, s.URL, `{"sessionId":"S5","host":"503","chatThread":"TH-LB"}`); noteOf(hub, b).SessionID != "S1" {
 		t.Fatalf("moved while the line reaches it: %+v", noteOf(hub, b))
 	}
@@ -138,7 +138,7 @@ func TestResumeFollowsTheNewProgram(t *testing.T) {
 	s, hub := joinWorld(t, joinStore(t))
 	b := claudeIn(t, s.URL, "LB", "200", "S1", "すずめ")
 	kept := claudeIn(t, s.URL, "LK", "700", "S7", "つばめ")
-	line := hub.OpenWakesWith("700", "S7", WakeLimits{})
+	line := hub.OpenWakesWith("700", "", "S7", WakeLimits{})
 	defer hub.CloseWakes(line)
 	if out := talkedAs(t, s.URL, `{"sessionId":"S1","host":"300"}`); out.ForAI != "" {
 		t.Fatalf("a resumed conversation was told: %+v", out)
@@ -149,6 +149,42 @@ func TestResumeFollowsTheNewProgram(t *testing.T) {
 	call(t, "POST", s.URL+"/api/ai/model", `{"sessionId":"S7","host":"800","model":"opus"}`, nil)
 	if n := noteOf(hub, kept); n.WakeHost != "700" || n.SessionPid != "700" {
 		t.Fatalf("moved while a line reaches: %+v", n)
+	}
+}
+
+// Desktop の会話の切り替えのあとの CLI の立て直し: 同じ CLI のフックで会話を移した参加者（送り先エッジは古い CLI のまま）は、
+// 新しい CLI がその会話の通り道を開いたとき、送り先エッジがその通り道に移り、溜まっていた知らせが流れる。退室の見張りの印は消える。
+// ほかの会話の参加者と、今も届く通り道がある参加者は移さない
+func TestALineOfTheBoundConversationTakesTheWakeTarget(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := claudeIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	kept := claudeIn(t, s.URL, "LK", "700", "S7", "つばめ")
+	keptLine := hub.OpenWakesWith("700", "", "S7", WakeLimits{})
+	defer hub.CloseWakes(keptLine)
+	old := hub.OpenWakesWith("200", "", "S1", WakeLimits{})
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"200"}`)
+	if n := noteOf(hub, b); n.SessionID != "S2" || n.WakeHost != "200" || n.WakeSession != "S1" {
+		t.Fatalf("carried = %+v", n)
+	}
+	hub.CloseWakes(old)
+	noticeOf(t, s.URL, a)
+	if sent, _ := sendMessage(t, s.URL, a, "すずめ", "起きて"); !sent.OK {
+		t.Fatalf("sent = %+v", sent)
+	}
+	if got := wakes(hub, hub.OpenWakesWith("300", "", "S2", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "起きて") {
+		t.Fatalf("wakes = %q", got)
+	}
+	if n := noteOf(hub, b); n.WakeHost != "300" || n.WakeSession != "S2" || n.Host != "300" || n.SessionPid != "" {
+		t.Fatalf("followed = %+v", n)
+	}
+	hub.CloseWakes(hub.OpenWakesWith("800", "", "S7", WakeLimits{}))
+	if n := noteOf(hub, kept); n.WakeHost != "700" || n.SessionPid != "700" {
+		t.Fatalf("moved while a line reaches: %+v", n)
+	}
+	if n := noteOf(hub, a); n.SessionID != "SA" || n.WakeHost != "100" {
+		t.Fatalf("the sender moved: %+v", n)
 	}
 }
 

@@ -38,6 +38,7 @@ import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail, matomezuError, type Problem, problem } from "./errors"
 import type { Messages } from "./i18n/i18n"
 import type { Lang, LanguagePackDef, MessageSetDef } from "./i18n/messages"
+import { splitId } from "./names"
 import { placedSchema } from "./placed"
 import { PageSchema } from "./schema/page"
 import type { Warning } from "./warnings"
@@ -120,6 +121,13 @@ export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDe
   followSteps: readonly CatalogFollowStep[]
   irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
   roles: ReadonlyMap<SettingRole, SettingDef> // role → その role を持つ利用者の設定の項目（土台は role で引く）
+  disabledPlugins: ReadonlySet<string> // 無効のプラグイン（名乗りと文言だけで組んだ追加プラグイン）の id
+}
+
+// id の持ち主が無効のプラグインか。データに残った無効のプラグインの物は、機能台帳に無くても warning にしない（外した・入れていないプラグインの物はする）
+export function ofDisabledPlugin(catalog: CoreCatalog, id: string): boolean {
+  const { owner } = splitId(id)
+  return owner !== null && catalog.disabledPlugins.has(owner)
 }
 
 // 台帳アセンブルのときの確かめ: 作った機能台帳を受けて、問題（error の番号は E の表）と warning（W の表）を返す。ビルトインプラグインだけが持てる
@@ -127,7 +135,11 @@ export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDe
 export type CatalogCheckDef = (catalog: CoreCatalog) => readonly (Problem | Warning)[]
 
 // 食い違いがあれば、直す所が分かる文を並べて error にする
-export function buildCoreCatalog(parts: CoreCatalogParts): CoreCatalog {
+// disabledPlugins は、無効のプラグインの id（部品は parts に入っていない）
+export function buildCoreCatalog(
+  parts: CoreCatalogParts,
+  disabledPlugins: ReadonlySet<string> = new Set(),
+): CoreCatalog {
   const problems = checkCoreCatalog(parts)
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
   const pageSchemas = new Map(parts.pageTypes.map(t => [t.id, buildPageSchema(parts, t)]))
@@ -161,6 +173,7 @@ export function buildCoreCatalog(parts: CoreCatalogParts): CoreCatalog {
     followSteps: followOrder(parts),
     irreversibleTypes: new Set(parts.pageTypes.filter(t => parts.irreversibleTypes.some(is => is(t))).map(t => t.id)),
     roles: new Map(parts.userSettings.flatMap(d => (d.role ? [[d.role, d] as const] : []))),
+    disabledPlugins,
   }
 }
 

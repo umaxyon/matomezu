@@ -50,6 +50,7 @@ type Engine struct {
 	updateCheck  func(string) bool
 	hostSettings func(string) string
 	assetsInUse  func(string) string
+	assetPages   func(string, string) string
 	pageUsers    func(string, string, string) string
 	needs        func(string, string) string
 	roles        func() string
@@ -79,6 +80,7 @@ type Engine struct {
 	item         func(string, string) string
 	use          goja.Callable
 	disabledFor  goja.Callable
+	enabled      func() string
 	disabled     []string
 	aiCatalog    json.RawMessage
 	modules      plugin.Modules
@@ -160,6 +162,7 @@ func New() (*Engine, error) {
 		{"matomezuUpdateCheck", &e.updateCheck},
 		{"matomezuHostSettings", &e.hostSettings},
 		{"matomezuAssetsInUse", &e.assetsInUse},
+		{"matomezuAssetPages", &e.assetPages},
 		{"matomezuPageUsers", &e.pageUsers},
 		{"matomezuCheckRecords", &e.records},
 		{"matomezuRunOnceActions", &e.once},
@@ -171,7 +174,7 @@ func New() (*Engine, error) {
 		{"matomezuSubjectRoles", &e.roles},
 		{"matomezuAiRecords", &e.aiRecords},
 		{"matomezuRecordBooks", &e.recordBooks},
-		{"matomezuRecordNeeds", &e.needs},
+		{"matomezuActionNeeds", &e.needs},
 		{"matomezuJoinedText", &e.joinedMsg},
 		{"matomezuVisitorJoinedText", &e.visitorMsg},
 		{"matomezuWorkTitle", &e.workTitle},
@@ -196,6 +199,9 @@ func New() (*Engine, error) {
 		return nil, fmt.Errorf("engine.js has no matomezuDisabledPlugins")
 	}
 	e.disabledFor = disabledFor
+	if err := vm.ExportTo(vm.Get("matomezuEnabledPlugins"), &e.enabled); err != nil || e.enabled == nil {
+		return nil, fmt.Errorf("engine.js has no matomezuEnabledPlugins: %v", err)
+	}
 	var names func() string
 	if err := vm.ExportTo(vm.Get("matomezuModuleNames"), &names); err != nil {
 		return nil, fmt.Errorf("engine.js has no matomezuModuleNames: %w", err)
@@ -274,6 +280,17 @@ func (e *Engine) Disabled() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return slices.Clone(e.disabled)
+}
+
+// Enabled は、有効のプラグインの id（ビルトインプラグインと、無効で組んでいない追加プラグイン。今の組の物）
+func (e *Engine) Enabled() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var ids []string
+	if err := json.Unmarshal([]byte(e.enabled()), &ids); err != nil {
+		return nil
+	}
+	return ids
 }
 
 // DisabledFor は、設定 settings（JSON）のとき、今足している追加プラグインのうち無効になる物の id（組み直すかを決めるのに使う）

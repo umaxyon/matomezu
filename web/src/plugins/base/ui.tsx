@@ -41,7 +41,7 @@ import {
   MAILBOX_SCREEN_VIEW,
   PROPOSAL_ACTIONS,
 } from "./mail/ui"
-import { ALERT_STATUS, MARK_ICON, MARK_LAYER } from "./mark/ui"
+import { MARK_ICON, MARK_LAYER } from "./mark/ui"
 import { FOLDED_NOTE_STATUS, NOTE_ICON, NOTE_LAYER, NOTE_PANEL, NOTE_READ_NOTICE, READ_NOTE_STATUS } from "./note/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
 import type { AnnotationIconProps } from "./outbox/ui"
@@ -256,6 +256,7 @@ export {
   type HostPairing,
   type HostPeers,
   type HostRequest,
+  NO_FIREWALL,
   NO_HOST_PEERS,
   NO_HOST_STATUS,
   NO_PAIRING,
@@ -263,11 +264,14 @@ export {
   NO_WSL_PROXY,
   NOT_FAILED,
   NOT_TOLD,
+  type PairedHostChoice,
+  PEER_UNKNOWN,
   type PeerLive,
   type PeerState,
   useAskHosts,
   useHostPeers,
   useHostStatus,
+  usePairedHosts,
 } from "./host/ui"
 export type { RightSidePanelOpen } from "./right-side-panel/ui"
 export {
@@ -294,6 +298,7 @@ export {
   UserSettings,
   useOpenSettings,
   useUserName,
+  useUserNameGuard,
 } from "./settings/ui"
 export {
   BodyField,
@@ -318,6 +323,7 @@ export {
   BOOK_SCREEN,
   type BookOpenChoiceOptions,
   type BookShower,
+  ControlCenterMaximizeScope,
   SCREEN_FOOTER,
   type ScreenSplit,
   useBookOpenChoice,
@@ -401,7 +407,6 @@ export const BASE_UI = definePluginUi(BASE, {
     NOTE_READ_NOTICE,
     NOTE_ICON,
     MARK_ICON,
-    ALERT_STATUS,
     FOLDED_NOTE_STATUS,
     READ_NOTE_STATUS,
     TOOL_SWITCH,
@@ -535,7 +540,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:note-read-notice": typeof NOTE_READ_NOTICE
     "@matomezu/base:note-icon": typeof NOTE_ICON
     "@matomezu/base:mark-icon": typeof MARK_ICON
-    "@matomezu/base:alert-status": typeof ALERT_STATUS
     "@matomezu/base:folded-note-status": typeof FOLDED_NOTE_STATUS
     "@matomezu/base:read-note-status": typeof READ_NOTE_STATUS
     "@matomezu/base:print-preview-panel": typeof PRINT_PREVIEW_PANEL

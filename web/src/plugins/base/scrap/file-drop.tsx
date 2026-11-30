@@ -8,7 +8,7 @@ import type { CommandId, MessageKey } from "../../../core/catalog"
 import { freeTitle, titlesIn } from "../../../core/entries"
 import { systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
-import { openablePage } from "../../../core/library"
+import type { ItemPage } from "../../../core/placed"
 import { NO_PAGE, NO_PAPER } from "../../../core/stage"
 import { useT } from "../../../ui/i18n"
 import { useCatalog, useInstance, useReadState, useUiCatalog } from "../../../ui/store-context"
@@ -90,10 +90,15 @@ function useFilePlace(place: (drop: FileDrop) => void): {
   const canPlace = useCanPlace()
   const shown = usePage()
   const read = useReadState()
-  const { perform } = useActions()
+  const { perform, withContentsOf } = useActions()
   const naming = useReadNaming()
   const text = useT()
   const files = useFileAsset()
+  const instance = useInstance()
+
+  // ページ ids の中身を一時に持って、pick で読んだ物（持っていれば今）
+  const withContents = <R,>(ids: readonly string[], pick: (pageOf: (id: string) => ItemPage | typeof NO_PAGE) => R) =>
+    new Promise<R>(done => withContentsOf(ids, pageOf => done(pick(pageOf))))
 
   // ファイル 1 枚から、ページを作るか在る物を使う。そのページの id（できなければ訳を知らせて NO_PAGE）
   const pageOf = async (file: File): Promise<string | typeof NO_PAGE> => {
@@ -104,12 +109,16 @@ function useFilePlace(place: (drop: FileDrop) => void): {
     }
     const put = await files.put(file, maker)
     if (put === NO_ASSET) return NO_PAGE
-    const state = read()
-    const same = Object.keys(state.pages).find(id => {
-      const at = openablePage(state, id)
-      return at !== undefined && at.page.type === maker.type && maker.same(at.page, put)
-    })
+    // 同じアセットを指すページを、窓が中身を持たないページからも探す（常駐に id を引いてもらい、その中身を一時に持って比べる）
+    const using = await instance.assetPages(put.asset)
+    const same = await withContents(using, pageOf =>
+      using.find(id => {
+        const at = pageOf(id)
+        return at !== NO_PAGE && at.type === maker.type && maker.same(at, put)
+      }),
+    )
     if (same !== undefined) return same
+    const state = read()
     const into = Object.entries(state.folders).find(([, f]) => systemFolderOf(f) === maker.into)
     if (!into) {
       files.refuse(file, kit.message("It could not be made"))
@@ -118,7 +127,9 @@ function useFilePlace(place: (drop: FileDrop) => void): {
     const made = maker.page(file, put, key => text(key))
     const title = freeTitle(made.title, titlesIn(state, into[1], naming()))
     const done = perform(PAGE_CREATE.id, { type: maker.type, ...made, title, folder: into[0] })
-    if (done.ok) return (done.result as { page: string }).page
+    // 書庫が対象のアクションは常駐へ送ることがあるので、そのときは常駐の答えを待つ
+    const finished = done.ok && "confirmed" in done ? await done.confirmed : done
+    if (finished.ok) return finished.result.page
     files.refuse(file, kit.message("It could not be made"))
     return NO_PAGE
   }
@@ -133,9 +144,11 @@ function useFilePlace(place: (drop: FileDrop) => void): {
         let shift = 0
         for (const file of dropped) {
           const made = await pageOf(file)
-          const opened = typeof made === "string" ? openablePage(read(), made) : undefined
-          if (typeof made !== "string" || !opened) continue
-          const props = scrapToPlace(wholeScrapOf(catalog, made, opened.page), paper)
+          if (made === NO_PAGE) continue
+          // 作ったページは窓が中身を持たない所に入ることがあるので、スクラップを組むために中身を一時に持つ
+          const opened = await withContents([made], pageOf => pageOf(made))
+          if (opened === NO_PAGE) continue
+          const props = scrapToPlace(wholeScrapOf(catalog, made, opened), paper)
           place({ page, item: frame, props, at, shift })
           shift += scrapSize(props).w + DROP_GAP
         }

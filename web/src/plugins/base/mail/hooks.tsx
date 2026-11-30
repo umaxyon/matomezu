@@ -31,15 +31,18 @@ export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
   const bringBird = useSetBirdVisitAt()
   return useCallback(
     (target, mail) => {
-      const to = placeNow(mail, read().books)
+      const to = placeNow(mail, read())
       if (!to) return
       actions.showStage(target)
       if (openedEntry(stageIn(read().window, target)?.opened)?.id !== to.book) actions.openBook(target, to.book)
       if (to.page) actions.openPage(target, to.page)
-      if (to.ids && to.ids.length > 0) {
-        reveal(target, to.ids)
-        bringBird(target, { mail: mail.id, seq: ++visits, book: to.book, page: to.page ?? null, ids: to.ids })
-      }
+      const ids = to.ids
+      // 見せるのは、物の在りかを読むので、そのページの中身が届いてから
+      if (ids && ids.length > 0)
+        actions.whenContentsHeld(target, () => {
+          reveal(target, ids)
+          bringBird(target, { mail: mail.id, seq: ++visits, book: to.book, page: to.page ?? null, ids })
+        })
     },
     [actions, read, reveal, bringBird],
   )

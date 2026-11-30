@@ -96,8 +96,8 @@ test("当たる行: 戻せないタイプのバインダを作る・消す行と
   ).toEqual([])
 })
 
-test("追加プラグインは戻せないタイプの決めを持てない（E323）", () => {
-  expect(() => assemble([...BUILTIN, { id: "extra", irreversibleTypes: [() => true] } as never])).toThrow(/E323/)
+test("追加プラグインは戻せないタイプの決めを持てない（E324）", () => {
+  expect(() => assemble([...BUILTIN, { id: "extra", irreversibleTypes: [() => true] } as never])).toThrow(/E324/)
 })
 
 test("消す物が戻せないタイプを持つか: 中のバインダも見て、ほかのタイプだけなら持たない", () => {

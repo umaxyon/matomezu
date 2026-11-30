@@ -2,7 +2,7 @@
 // run は新しい値と結果（作ったものの id など）を返す純粋な関数。対象に合わなければ null を返して断る
 
 import { z } from "zod"
-import { type Actor, isAI } from "../actor"
+import { type Actor, isUser } from "../actor"
 import type { PageAnnotations } from "../annotation"
 import type { ActionExtras, SubjectId, SubjectTable } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
@@ -120,7 +120,7 @@ export type AIEditTicketChange =
   | { book: string; key: string; outcome: "removed"; cause: AIEditTicketRemovedCause }
 export type AIEditTicketRemovedCause = "limit" | "user"
 
-// ワークルームの送り先: このホストの、名前が workroom のワークルームの AI。
+// ワークルームの送り先: 名前が workroom のワークルームの AI。
 // participant（参加者の id）を書けば、その参加者が今そのワークルームに入っているときだけ届く（入れ替わった別の AI には届かない）
 export interface WorkroomDestination {
   workroom: string
@@ -133,49 +133,69 @@ export interface ReceiverDestination {
   on?: string
 }
 
-// matomezu ペイロードの送り先: ワークルームか、レシーバー
-export type Destination = WorkroomDestination | ReceiverDestination
+// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。省けばこのホスト
+export interface AtHost {
+  hostId?: string
+}
 
-// 送り先に届けられないときの扱い: refuse はアクションバルクごと断り、skip はその 1 通を送らないだけにする（送らなかったことは返さない）
+// matomezu ペイロードの送り先: どこかのホストの、ワークルームか、レシーバー
+export type Destination = (WorkroomDestination | ReceiverDestination) & AtHost
+
+// 送り先に届けられないときの扱い: refuse はアクションバルクごと断り、skip はその 1 通を送らないだけにする（送らなかったことは返さない）。
+// このホストの中の送り先にだけ書ける（ほかのホストに届いたかは、バルクを書いたあとに分かるので）
 export type NoRecipient = "refuse" | "skip"
 
+// 届けられないときに、バルクを止めるか（noRecipient）、送ったあとで届かなかった結果の先に知らせるか（undelivered。id が要る）。どちらか一方だけ書ける。
+// ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても知らせない
+type WhenUndelivered<To> =
+  | { to: To & { hostId?: undefined }; noRecipient?: NoRecipient; undelivered?: never }
+  | { to: To & AtHost; noRecipient?: never; undelivered?: never }
+  | { to: To & AtHost; noRecipient?: never; undelivered: ReceiverDestination }
+
 // レコードが対象のアクションが送る matomezu ペイロード 1 通。送り手は行った者で、ここには書かない。
-// 返せるのは、行う者が利用者か、ワークルームに入っている AI のときだけ。常駐は、アクションバルクが通ったときだけ送る。
+// 返せるのは、行う者が利用者か、ワークルームに入っている AI か、レシーバーを行うペアリングしたホストのときだけ（ペアリングしたホストの送り手は受けた 1 通の送り手）。常駐は、アクションバルクが通ったときだけ送る。
 // 利用者が画面で行ったアクションが送った物には、利用者の頼みの印が付く（常駐が利用者として行うアクションは送れない）。
 // 届けられないとき（ワークルーム宛てなら、参加の確定したほかの参加者がいない・AI ラリーの上限を超える。レシーバー宛てなら、段数の上限を超える）、
-// noRecipient が refuse（省いたとき）ならバルクごと断り（no-recipient・rally-limit・hop-limit）、skip ならその 1 通を送らないだけにする
+// noRecipient が refuse（省いたとき）ならバルクごと断り（no-recipient・rally-limit・hop-limit）、skip ならその 1 通を送らないだけにする。
+// undelivered を書いた 1 通は、バルクを止めずに送り、届かなかったら（このホストで届けられない・ほかのホストが受けない・つながらない・答えが無い・
+// ワークルーム宛てなら承認待ちのまま終わった）、そのレシーバー（receives が "undelivered"）に届かなかった結果（Undelivered）を送り手と同じ者で行う
 export type Payload = WorkroomPayload | ReceiverPayload
 
 // ワークルームの AI への 1 通: 文 text（AI に見せる英語。利用者の言語に合わせない）。
-// replyReceiver を書けば、受けた AI は send_message の replyTo でこの 1 通に 1 回だけ返事でき、返事はそのレシーバーに届く
-export interface WorkroomPayload {
-  to: WorkroomDestination
+// replyReceiver を書けば、受けた AI は send_message の replyTo でこの 1 通に 1 回だけ返事でき、返事はそのレシーバーに届く（返事を受けるのは、送ったこのホスト）。
+// id は封筒の id（run が ctx.newId で振る）で、undelivered を書くなら要る（届かなかった結果に載る）
+export type WorkroomPayload = WhenUndelivered<WorkroomDestination> & {
+  id?: string
   text: string
-  noRecipient?: NoRecipient
   replyReceiver?: ReceiverDestination
 }
 
 // レシーバーへの 1 通: 引数 args（レシーバーの args の形で確かめる）。id は封筒の id（run が ctx.newId で振る。届かなかった結果とレシーバーの ctx.received に載る）。
-// レシーバーが断ったら、undelivered を書いていれば、そのレシーバー（receives が "undelivered"）に届かなかった結果（Undelivered）を送り手と同じ者で行う
-export interface ReceiverPayload {
-  to: ReceiverDestination
+// レシーバーが断ったときも、届かなかった 1 通になる
+export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
   id: string
   args: unknown
-  noRecipient?: NoRecipient
-  undelivered?: ReceiverDestination
 }
 
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
 
-// レシーバーが受けた 1 通の、送り手（同じホストの利用者か、ワークルームの AI〈ワークルームの名前〉か、常駐〈届かなかった結果〉）
-export type PayloadSender = { kind: "user" } | { kind: "ai"; workroom: string } | { kind: "matomezu" }
+// レシーバーが受けた 1 通の、送り手（利用者か、ワークルームの AI〈ワークルームの名前〉か、常駐〈届かなかった結果。いつもこのホストの常駐〉）。
+// hostId は、ほかのホストから届いた物だけが持つ、そのペアリングしたホストの id（そのホストへ返すには、レシーバーが hostId をレコードに残し、このホストの利用者か AI のアクションで送る）
+export type PayloadSender =
+  | { kind: "user"; hostId?: string }
+  | { kind: "ai"; workroom: string; hostId?: string }
+  | { kind: "matomezu" }
 
-// レシーバーの run が受ける、届いた 1 通: 封筒の id・送り手・返事なら返した元の封筒の id
+// レシーバーの run が受ける、届いた 1 通: 封筒の id・送り手・返事なら返した元の封筒の id・送ったプラグイン（そのレシーバーを名指した 1 通を返したアクションのプラグインの id）
 export interface Received {
   envelope: string
   from: PayloadSender
   inReplyTo?: string
+  plugin: string
 }
+
+// 行ったバルクが送る matomezu ペイロード 1 通: run が返した物に、それを返したアクションのプラグインの id を core が添える（常駐が封筒に載せ、受けるレシーバーの Received.plugin になる）
+export type SentPayload = Payload & { readonly plugin: string }
 
 // 届かなかった結果（receives が "undelivered" のレシーバーの引数）: 届かなかった封筒の id・理由・AI への説明
 export const UNDELIVERED_ARGS = z.object({ envelope: z.string(), reason: z.string(), detail: z.string().optional() })
@@ -183,6 +203,11 @@ export type Undelivered = z.infer<typeof UNDELIVERED_ARGS>
 
 // レシーバーの印: messages は matomezu ペイロードと AI の返事を受け、undelivered は届かなかった結果を受ける
 export type Receives = "messages" | "undelivered"
+
+// レシーバーに送ってよいプラグイン: own は同じプラグインだけ、プラグインの id の並びは、その並びと同じプラグイン、any はどのプラグインでも。
+// 送ったプラグインは、そのレシーバーを名指した 1 通（送り先・返事を受けるレシーバー・届かなかった結果の先）を返したアクションのプラグイン。
+// ほかのホストから届いた物は、さらに利用者がそのホストからのレシーバー宛ての 1 通を受ける（receiverPayloads）にしたときだけ届く
+export type ReceivesFrom = "own" | readonly string[] | "any"
 
 // レコードが対象のアクションが、宛先の 1 件のほかに変えるレコード 1 件（record は新しいレコードか、消すなら removed）。
 // subject を省けば、対象の種類 T のレコード。別の種類のレコードは subject に種類の id を書く（アクションの定義の writes に書いた種類だけ）
@@ -502,7 +527,7 @@ export interface ActionDef<
   // 参加者のセッションが終わったと常駐が確かめたとき（セッションと同じだけ生きると名乗られたプロセスが居なくなったとき）に、常駐が利用者として行う（引数は {}、宛先は参加者のレコード。利用者だけが行うアクション。
   // 参加者を外して、ワークルームを空室で残す）。1 つのアクションだけが名乗る。対象の定義の種類が対象のアクションだけが書ける
   runsWhenAIEnds?: T extends SubjectId ? true : never
-  // ほかのホストに応じて（ペアリングの頼みが届いた・取り下げられた・受け入れの答えが届いた・相手がペアリングを解いた など）、常駐が利用者として行う役（HOST_ROLES）。
+  // ペアリングと、ペアリングしたホストとのつながりについて（ペアリングの頼みが届いた・取り下げられた・時間切れ・起動し直した・受け入れの答えが届いた・相手がペアリングを解いた・つながったと確かめた など）、常駐が利用者として行う役（HOST_ROLES）。
   // 役ごとに 1 つのアクションだけが名乗る。利用者だけが行うアクション（userOnly）で、対象の定義の種類が対象のアクションだけが書ける
   runsBetweenHosts?: T extends SubjectId ? HostRole : never
   // 常駐が初めて起動したとき（その行ったという記録がまだ無いとき）に、利用者として 1 度だけ行う（引数は {}。最初の 1 件を作るなど。行えたら記録し、
@@ -510,6 +535,8 @@ export interface ActionDef<
   runsOnceAtStart?: true
   // レシーバーの印（Receives）。レシーバーは届いた 1 通からだけ行い、AI や画面が直に行うと断る。対象の定義の種類が対象のアクションだけが書ける
   receives?: T extends SubjectId ? Receives : never
+  // レシーバーに送ってよいプラグイン（ReceivesFrom。省けば own）。receives を書いたアクションだけが書ける
+  receivesFrom?: T extends SubjectId ? ReceivesFrom : never
   // 画面の窓を開いて常駐につながったときに、その窓が利用者として 1 度行う。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null
@@ -551,10 +578,10 @@ export type AttachFor<T extends ActionTarget> = T extends "page"
   ? { attach?: { books?: never } }
   : { attach?: { pages?: never } }
 
-// 利用者が直している物（編集ロック）を変えるか消すとき、断るアクションか: AI が頼んだアクションと、lockedForUser のアクション（ホストのエンジンが読む）。
+// 利用者が直している物（編集ロック）を変えるか消すとき、断るアクションか: 利用者でない者（AI・ペアリングしたホスト）が頼んだアクションと、lockedForUser のアクション（ホストのエンジンが読む）。
 // フォローステップが応じて変えた物は、これによらず断る（engine/host-perform.ts）
 export const stopsOnEditLock = (action: Pick<ActionDef, "lockedForUser"> | undefined, actor: Actor): boolean =>
-  isAI(actor) || action?.lockedForUser === true
+  !isUser(actor) || action?.lockedForUser === true
 
 // target から run の対象の型を、args の形から引数の型を決め、id は書いた文字のまま残す
 export function defineAction<

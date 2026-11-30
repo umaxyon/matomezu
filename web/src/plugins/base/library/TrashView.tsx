@@ -94,7 +94,7 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
       typeof how === "string"
         ? { entry: row.id, onConflict: how }
         : { entry: row.id, onConflict: "replace", replaces: how.replaces }
-    if (run(ENTRY_RESTORE.id, args, "Could not restore")) settle()
+    run(ENTRY_RESTORE.id, args, "Could not restore", settle)
   }
   // 戻す前に確かめる事を、順に問う（after は、もう確かめた事）
   const ask = (row: TrashRow, after?: "into") => {
@@ -167,7 +167,7 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
           cancel={t("Cancel")}
           onOk={() => {
             setAsking(null)
-            if (run(TRASH_EMPTY.id, {}, "Could not delete")) settle()
+            run(TRASH_EMPTY.id, {}, "Could not delete", settle)
           }}
           onCancel={() => setAsking(null)}
         />
@@ -184,7 +184,7 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
           onOk={() => {
             const { row } = asking
             setAsking(null)
-            if (run(ENTRY_PURGE.id, { entries: [row.id] }, "Could not delete")) settle()
+            run(ENTRY_PURGE.id, { entries: [row.id] }, "Could not delete", settle)
           }}
           onCancel={() => setAsking(null)}
         />

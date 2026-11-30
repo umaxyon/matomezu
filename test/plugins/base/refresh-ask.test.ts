@@ -41,7 +41,11 @@ test("利用者が行うと、ワークルームの名前と参加者を送り�
   const done = act(USER, REFRESH_ASK.id, { participant: "p1" }, { record: room })
   expect(done.ok).toBe(true)
   expect(done.payloads).toEqual([
-    { to: { workroom: "桜", participant: "p1" }, text: expect.stringContaining(REFRESH_REQUEST_ID) },
+    {
+      to: { workroom: "桜", participant: "p1" },
+      text: expect.stringContaining(REFRESH_REQUEST_ID),
+      plugin: "@matomezu/base",
+    },
   ])
 })
 

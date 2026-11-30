@@ -154,7 +154,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (canceller !== undefined) problems.push(problem("E067", { id: a.id, other: canceller }))
     canceller ??= a.id
   }
-  // ほかのホストに応じて常駐が行う役（runsBetweenHosts）は、役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられないため）
+  // ペアリングと、ペアリングしたホストとのつながりについて常駐が行う役（runsBetweenHosts）は、役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられないため）
   const hostRoles = new Map<string, string>()
   for (const a of parts.actions) {
     if (!a.runsBetweenHosts) continue
@@ -214,6 +214,9 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   // レシーバーは、レコードが対象のアクションだけ（型は never で防ぐが、動的に取り込むプラグインは型を通らない）
   for (const a of parts.actions)
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
+  // 送ってよいプラグインは、レシーバーだけが書く
+  for (const a of parts.actions)
+    if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
   // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類。writes は、台帳にある種類で、対象でなく、番号を振る種類でない
   const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   for (const a of parts.actions) {

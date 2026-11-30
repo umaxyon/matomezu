@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,14 +33,23 @@ type Fill struct {
 // Input はアクションバルク 1 つの頼み。Actions を順に行い、全部通るか全部断る
 type Input struct {
 	Actions []BulkAction `json:"actions"`
-	// Pages と Folders は、アクションの全部が要るブックのページとフォルダ（置き場所から読んだまま。アクションごとの、宛先のブックか、レコードが対象なら RecordNeeds の Books の和。
+	// Pages と Folders は、アクションの全部が要るブックのページとフォルダ（置き場所から読んだまま。アクションごとの、宛先のブックか、レコードが対象なら ActionNeeds の Books の和。
 	// 宛先がブックに入っていないページなら、そのページの行か、それを持つバインダの行と中のページの行。
 	// 一覧のアクションか、宛先が置き場所に無いアクションを含むなら、全部のブックと、ブックに入っていないページとバインダの全部）。
 	// Folders には、ブックとバインダの行の後ろに、それらから書庫の一番上（書庫ホームか、ゴミ箱の中のブックならゴミ箱）までの、書庫ホーム・ゴミ箱・フォルダの行
 	// （ブックごとに近い順。全部のときは、書庫ホーム・ゴミ箱と、ほかのフォルダの全部を id の順に）も入る
-	Pages    []json.RawMessage `json:"pages"`
-	Folders  []json.RawMessage `json:"folders"`
-	Settings json.RawMessage   `json:"settings"`
+	Pages   []json.RawMessage `json:"pages"`
+	Folders []json.RawMessage `json:"folders"`
+	// PageKeys と FolderKeys は、Pages と Folders と同じ順の、行の鍵（本文のバイト列のハッシュ。Perform が付ける。
+	// エンジンは同じ鍵の行を前に読んだ物で使い回し、変わらない行から組んだブックを確かめ直さない）
+	PageKeys   []string `json:"pageKeys,omitempty"`
+	FolderKeys []string `json:"folderKeys,omitempty"`
+	// MetaPages と MetaFolders は、名前を見るためだけに渡す行: ページメタだけの行と、それらを持つブック・バインダの行（書庫から名前だけを読むアクションだけのバルク〈ActionNeeds の Names〉の書庫の全部と、
+	// 宛先の隣のブック・バインダ。Pages・Folders と id が重ならない）。エンジンは中身を持たない行として書庫に入れる（画面の窓と同じ）。行の鍵は付けない
+	// （エンジンは鍵の付いた行と、そこから組んだブックを覚えるので、ページメタの行から組んだ物で、本物の行から組んだ物を追い出さないため）
+	MetaPages   []json.RawMessage `json:"metaPages,omitempty"`
+	MetaFolders []json.RawMessage `json:"metaFolders,omitempty"`
+	Settings    json.RawMessage   `json:"settings"`
 	// Annotations は Pages のページのアノテーション（ページの id → 並び。アノテーションの有るページの分）
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
 	// Records は対象の定義が足した種類のレコード（種類の id → id → レコード。アクションごとの宛先のレコードの和）。Counters は対象の種類の、区切り → 次の番号（アクションごとの対象の種類の和）
@@ -60,7 +71,8 @@ type Input struct {
 type Actor struct {
 	Kind     string `json:"kind"`
 	Workroom string `json:"workroom,omitempty"`
-	As       string `json:"as,omitempty"` // ビジターなら "visitor"（ワークルームは持たない。core の WireActor）
+	As       string `json:"as,omitempty"`     // ビジターなら "visitor"（ワークルームは持たない。core の WireActor）
+	HostID   string `json:"hostId,omitempty"` // ペアリングしたホスト（Kind "paired-host"）なら、そのホストの id
 }
 
 // On はアクションの宛先: ブックか、ページか、レコード（対象の定義が足した種類のデータ）のどれか
@@ -79,10 +91,12 @@ type RecordChange struct {
 	Search  *SearchText     `json:"search,omitempty"` // 横断検索に使う文字（searchTexts を持つ種類だけ。消したレコードには無い）
 }
 
-// RecordNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけのブックの id（アクションが引数から答える）
-type RecordNeeds struct {
+// ActionNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけのブックの id（アクションが引数から答える）と、
+// 書庫からは名前だけを読むか（そうなら、ページはページメタだけの行で渡せる）
+type ActionNeeds struct {
 	Subject string   `json:"subject"`
 	Books   []string `json:"books"`
+	Names   bool     `json:"names"`
 }
 
 // Output はアクションバルクを行った結果。断ったときは OK が false で Reason に理由、Detail に AI への説明（認可ステップが止めた denied なら、Permission にそのステップの id）、
@@ -129,9 +143,10 @@ type HostMessage struct {
 	Text     string `json:"text"`
 }
 
-// Destination は、matomezu ペイロードの送り先: このホストの、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
+// Destination は、matomezu ペイロードの送り先: ホスト HostID（空ならこのホスト）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
 // レシーバー Receiver（アクションの id）をレコード On に行う物（On が空なら、レコードを作る形で行う）
 type Destination struct {
+	HostID      string `json:"hostId,omitempty"`
 	Workroom    string `json:"workroom,omitempty"`
 	Participant string `json:"participant,omitempty"`
 	Receiver    string `json:"receiver,omitempty"`
@@ -153,6 +168,7 @@ type Payload struct {
 	ID            string               `json:"id,omitempty"`
 	Args          json.RawMessage      `json:"args,omitempty"`
 	Undelivered   *ReceiverDestination `json:"undelivered,omitempty"`
+	Plugin        string               `json:"plugin"` // それを返したアクションのプラグイン（core が添える）
 }
 
 // Received は、レシーバーを、届いた 1 通から行うときの、その 1 通（core の Received）
@@ -160,12 +176,14 @@ type Received struct {
 	Envelope  string        `json:"envelope"`
 	From      PayloadSender `json:"from"`
 	InReplyTo string        `json:"inReplyTo,omitempty"`
+	Plugin    string        `json:"plugin"` // そのレシーバーを名指した 1 通を返したアクションのプラグイン
 }
 
-// PayloadSender は、レシーバーが受けた 1 通の送り手（Kind は user・ai・matomezu。ai なら Workroom にワークルームの名前）
+// PayloadSender は、レシーバーが受けた 1 通の送り手（Kind は user・ai・matomezu。ai なら Workroom にワークルームの名前。ほかのホストから届いた物は HostID にそのホストの id）
 type PayloadSender struct {
 	Kind     string `json:"kind"`
 	Workroom string `json:"workroom,omitempty"`
+	HostID   string `json:"hostId,omitempty"`
 }
 
 // RowChange は、変わったページ・フォルダ 1 つ（Row は新しい本文。無くなったなら Removed）
@@ -219,6 +237,7 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 	if seconds == 0 {
 		seconds = DefaultTimeoutSec
 	}
+	in.PageKeys, in.FolderKeys = rowKeys(in.Pages), rowKeys(in.Folders)
 	b, err := json.Marshal(in)
 	if err != nil {
 		return Output{}, err
@@ -248,6 +267,16 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 	return out, nil
 }
 
+// rowKeys は、行の並び rows と同じ順の、本文のバイト列のハッシュ（中身は読まない）
+func rowKeys(rows []json.RawMessage) []string {
+	keys := make([]string, len(rows))
+	for i, r := range rows {
+		sum := sha256.Sum256(r)
+		keys[i] = hex.EncodeToString(sum[:16])
+	}
+	return keys
+}
+
 // RunOnceActions は、常駐が初めて起動したときに 1 度だけ行うアクション（runsOnceAtStart）の id の並び
 func (e *Engine) RunOnceActions() (ids []string, err error) {
 	e.mu.Lock()
@@ -261,9 +290,9 @@ func (e *Engine) RunOnceActions() (ids []string, err error) {
 	return ids, err
 }
 
-// RecordNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、読むだけの種類と、
-// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id を返す
-func (e *Engine) RecordNeeds(action string, args json.RawMessage) (needs RecordNeeds, err error) {
+// ActionNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、
+// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id と、書庫からは名前だけを読むかを返す
+func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionNeeds, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	defer func() {

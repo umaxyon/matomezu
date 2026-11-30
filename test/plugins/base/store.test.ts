@@ -99,6 +99,22 @@ test("言語とスキンの設定を変える（書いた項目だけ変わり�
   expect(state.getState().lang).toBe("ja")
 })
 
+test("ほかのホストとつなぐが入になる変更は、書いたあとの利用者名が空（空白だけも）なら断る。同じ 1 回で名前を入れれば通り、入の間は名前を消せない", () => {
+  const { state, actions } = newStore()
+  const set = (values: Record<string, unknown>) => actions.perform("@matomezu/base:settings-set", { values })
+  const CONNECT = "@matomezu/network:connect-hosts"
+  const NAME = "@matomezu/base:user-name"
+  const refused = set({ [CONNECT]: true })
+  expect(refused.ok === false && refused.reason === "refused" && refused.detail).toContain("the user name is empty")
+  expect(set({ [CONNECT]: true, [NAME]: "  " }).ok).toBe(false)
+  expect(state.getState().settings).toEqual({})
+  expect(set({ [CONNECT]: true, [NAME]: "alice" }).ok).toBe(true)
+  expect(set({ [NAME]: null }).ok).toBe(false)
+  expect(set({ [NAME]: " " }).ok).toBe(false)
+  expect(state.getState().settings).toEqual({ [CONNECT]: true, [NAME]: "alice" })
+  expect(set({ [CONNECT]: false, [NAME]: null }).ok).toBe(true)
+})
+
 test("ページの無いブックを 2 つのステージで開いて最初のページを作ると、どちらのステージもそのページを開く", () => {
   const { state, actions } = newStore()
   createBookIn({ state, actions }, "s1", { into: HOME_ID, title: "空" })

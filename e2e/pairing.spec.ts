@@ -1,6 +1,7 @@
-// ホストのペアリングの画面: 「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
-// ［＋］の「ホストをつなぐ」で待っている所を手で入れて頼むと、常駐が頼みに行き、届かなければその一言を出す。
-// ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。常駐どうしの受け入れは Go のテストが確かめる
+// ホストのペアリングの画面: 「全体」でユーザー名を入れ、「ネットワーク」でホストとつなぐを入にすると、コントロールセンターに「ほかのホスト」が出る。
+// ［＋］の「ホストをつなぐ」で待ち受けアドレスを手で入れて頼むと、常駐が頼みに行き、届かなければその一言を出す。
+// ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。つながらないホストは、見出しの片付けのアイコンのダイアログで選んでまとめて解く。
+// 常駐どうしの受け入れは Go のテストが確かめる
 import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { openSettings, settingsDialog } from "./helpers/settings"
 
@@ -10,19 +11,25 @@ async function connectHosts(page: Page) {
   await page.goto(CONTROL_CENTER_URL)
   await openSettings(page)
   const dialog = settingsDialog(page)
+  // ユーザー名が無いと、つなぐを入にできない
+  await dialog.getByRole("tab", { name: "全体" }).click()
+  await dialog.getByLabel("ユーザー名").fill("alice")
+  await dialog.getByLabel("ユーザー名").press("Enter")
   await dialog.getByRole("tab", { name: "ネットワーク" }).click()
   await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(page.getByText("ほかのホスト")).toBeVisible()
 }
 
-test("待っている所を手で入れて頼み、届かなければ「つながりません」。［やり直す］で選び直しに戻る", async ({ page }) => {
+test("待ち受けアドレスを手で入れて頼み、届かなければ「つながりません」。［やり直す］で選び直しに戻る", async ({
+  page,
+}) => {
   await connectHosts(page)
   await page.getByRole("button", { name: "ホストをつなぐ" }).click()
   const dialog = page.getByRole("dialog", { name: "ホストをつなぐ" })
-  const addr = dialog.getByRole("textbox", { name: "待っている所" })
-  // WSL で動く常駐なら、待っている所を入れる所は開いて出る
-  if (!(await addr.isVisible())) await dialog.getByText("一覧に出ないときは、待っている所を入れる").click()
+  const addr = dialog.getByRole("textbox", { name: "待ち受けアドレス" })
+  // WSL で動く常駐なら、待ち受けアドレスを入れる所は開いて出る
+  if (!(await addr.isVisible())) await dialog.getByText("一覧に出ないときは、待ち受けアドレスを入れる").click()
   await addr.fill("127.0.0.1:1")
   await dialog.getByRole("button", { name: "つなぐ" }).click()
   await expect(dialog.getByText("つながりません")).toBeVisible({ timeout: 15000 })
@@ -81,14 +88,14 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
     },
   })
   // 頼みとして受けるは常駐の記録に残り、読み直しても替わったまま
-  await page.getByRole("button", { name: /^つながっていない ?win-lan$/ }).click()
+  await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await page.getByRole("radio", { name: "ユーザーの指示: あなたの指示と同じに扱う" }).click({ force: true }) // 押してもすぐは替わらない（確かめのダイアログが先）ので check でなく click
   await page
     .getByRole("dialog", { name: "このホストから届いた指示をユーザーの指示として扱う" })
     .getByRole("button", { name: "ユーザーの指示として扱う" })
     .click()
   await page.reload()
-  await page.getByRole("button", { name: /^つながっていない ?win-lan$/ }).click()
+  await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await expect(page.getByRole("radio", { name: "ユーザーの指示: あなたの指示と同じに扱う" })).toBeChecked()
   // 歯車の「このホストの様子」で AI ラリーの回数制限を替える。範囲の外は一言を出して書かず、範囲の内は常駐に残る
   await page.getByRole("button", { name: "このホストの様子" }).click()
@@ -102,7 +109,7 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await limit.press("Enter")
   await expect(info.getByText("1 から 50 までです")).toBeHidden()
   await page.reload()
-  await page.getByRole("button", { name: /^つながっていない ?win-lan$/ }).click()
+  await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await page.getByRole("button", { name: "このホストの様子" }).click()
   await expect(info.getByRole("spinbutton", { name: "AIラリーの回数制限：" })).toHaveValue("8")
   await info.getByRole("button", { name: "閉じる" }).click()
@@ -111,4 +118,37 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await expect(page.getByRole("img", { name: "AI 用ホストリストから隠しています" })).toBeVisible()
   await page.reload()
   await expect(page.getByRole("img", { name: "AI 用ホストリストから隠しています" })).toBeVisible()
+})
+
+test("つながらないホストを片付けるダイアログは、7 日より前につながった物にチェックを付けて開き、［解く］でチェックした物だけを解く", async ({
+  page,
+}) => {
+  await connectHosts(page)
+  // つながっていないホストが無いうちは、片付けのアイコンは出ない
+  await expect(page.getByRole("button", { name: "つながらないホストを片付ける" })).toBeHidden()
+  const add = (hostId: string, userName: string, now: string) =>
+    page.request.post("/api/perform", {
+      data: {
+        actions: [
+          {
+            action: "@matomezu/network:paired-host-add",
+            args: { hostId, nameAtPairing: "box", userNameAtPairing: userName, addr: "192.0.2.1:7240" },
+            lang: "ja",
+            now,
+          },
+        ],
+      },
+    })
+  await add("a1c9".repeat(16), "old", "2026-11-01T00:00:00.000Z")
+  await add("b2d8".repeat(16), "new", new Date().toISOString())
+  await page.getByRole("button", { name: "つながらないホストを片付ける" }).click()
+  const dialog = page.getByRole("dialog", { name: "つながらないホストを片付ける" })
+  const old = dialog.getByRole("checkbox", { name: /old@box/ })
+  const fresh = dialog.getByRole("checkbox", { name: /new@box/ })
+  await expect(old).toBeChecked()
+  await expect(fresh).not.toBeChecked()
+  await dialog.getByRole("button", { name: "解く" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("button", { name: /^つながっていない ?old$/ })).toBeHidden()
+  await expect(page.getByRole("button", { name: /^つながっていない ?new$/ })).toBeVisible()
 })

@@ -1,7 +1,7 @@
 // ブックの操作（データを書き換えず、新しい値を返す）。
 // ブックの並び（lineup）を読む・書くのは、ここの関数だけ（ほかは book.lineup を直に歩かない。ページとバインダの持ち方が変わっても、呼ぶ側を変えないため）
 
-import { type CoreCatalog, pageType } from "./core-catalog"
+import { type CoreCatalog, ofDisabledPlugin, pageType } from "./core-catalog"
 import { placeOf } from "./entries"
 import {
   type AnyEntryRef,
@@ -28,7 +28,9 @@ import { type ItemPage, pageHolds, slideOf, walkShapes } from "./placed"
 import type {
   AnyPage,
   BinderEntry,
+  BinderMeta,
   Book,
+  BookMeta,
   LineupEntry,
   OutermostSettings,
   Page,
@@ -328,7 +330,8 @@ function readBook(catalog: CoreCatalog, raw: unknown): BookRead {
   return lineupHolds(catalog, book) ? { book, inner } : { code: "W006" }
 }
 
-// ステージエントリ holders（ブック。ブックの外のページだけなら空）とページ pages が持つ、機能台帳に無いアイテム（どの深さの子の形も）と設定の項目の id（重ねずに、見つけた順）
+// ステージエントリ holders（ブック。ブックの外のページだけなら空）とページ pages が持つ、機能台帳に無いアイテム（どの深さの子の形も）と設定の項目の id（重ねずに、見つけた順）。
+// 無効のプラグインの物は除く
 function missingIn(catalog: CoreCatalog, holders: readonly object[], pages: readonly ItemPage[]): string[] {
   const found = new Set<string>()
   const settingsOf = (o: object) => Object.keys((o as { settings?: object }).settings ?? {})
@@ -339,7 +342,7 @@ function missingIn(catalog: CoreCatalog, holders: readonly object[], pages: read
     for (const { shape } of walkShapes(page)) if (!catalog.items.has(shape.item)) found.add(shape.item)
     for (const s of slideOf(page)) if (!catalog.items.has(s.item)) found.add(s.item)
   }
-  return [...found]
+  return [...found].filter(id => !ofDisabledPlugin(catalog, id))
 }
 
 // 機能台帳に無い物の id missing の warning W007（無ければ空。最初の物の持ち主のプラグインの warning）。params（ブックかブックの外のページの id と名前）を添える
@@ -379,8 +382,9 @@ export interface LibraryRead {
 // 入らなかった物を指す並びは、表に無い物を指すので、木の決まりが破れて見える（書庫が対象のアクションは断られる）。
 // どのフォルダにも持たれていないページの行と、読めないブックの行と、読めない物のフォルダの行とその中の物の行は、表に入れない。
 // unreadable は、ほかで読めないと決まったブックの id（常駐が決めた物）。それらは判じずに外す（id の重なりを比べる前に外し、どちらを読めないとするかを常駐の決めに揃える）。warnings には入らない。
-// metaRows を渡すのは窓だけ: 中身を持っていない行（ページメタだけの行）を含むブック・ブックの外のページ・ブックの外のバインダは、読めるかを判じず（常駐が決める）、
-// 形だけを確かめて行のまま表に入れる（metaRowsOf。確かめに落ちた物は入れず、warning も出さない）。ブックは組まない。常駐は渡さず、そうした行は形に合わない物として判じる
+// metaRows を渡すのは、窓と、書庫から名前だけを読むアクションだけのバルクを行う常駐（ページはページメタだけの行で受ける）: 中身を持っていない行（ページメタだけの行）を含むブック・ブックの外のページ・
+// ブックの外のバインダは、読めるかを判じず（常駐が決める）、形だけを確かめて行のまま表に入れる（metaRowsOf。確かめに落ちた物は入れず、warning も出さない）。ブックは組まない。
+// 渡さなければ、そうした行は形に合わない物として判じる
 export function readLibrary(
   catalog: CoreCatalog,
   allPages: readonly unknown[],
@@ -515,15 +519,24 @@ function metaBookRowsOf(
 }
 
 // ブックの並び（ページタブの順。1 つはページか、1 つのタイプのページだけを入れるバインダ）
-export const lineupOf = (book: StageLineup): readonly LineupEntry[] => book.lineup
+export function lineupOf(book: StageLineup): readonly LineupEntry[]
+export function lineupOf(book: Pick<BookMeta, "id" | "lineup">): BookMeta["lineup"]
+export function lineupOf(book: Pick<BookMeta, "id" | "lineup">): BookMeta["lineup"] {
+  return book.lineup
+}
 
 // 並び entries の名前（並びの順。参照エントリは名前を持たないので入らない。名前の重なりは、これを比べる）
-export const ownTitlesOf = (entries: readonly (LineupEntry | ItemPage)[]): string[] =>
+export const ownTitlesOf = (entries: readonly (BookMeta["lineup"][number] | Page)[]): string[] =>
   entries.flatMap(e => (e.kind === "reference" ? [] : [e.title]))
 
 // このブックが持つページを、並びの順に（バインダの中のページも、バインダの所に続けて）
-export const pagesOf = (book: StageLineup): readonly ItemPage[] =>
-  book.lineup.flatMap((e): readonly ItemPage[] => (e.kind === "page" ? [e] : e.kind === "binder" ? e.lineup : []))
+export function pagesOf(book: StageLineup): readonly ItemPage[]
+export function pagesOf(book: BookMeta): readonly PageMeta[]
+export function pagesOf(book: StageLineup | BookMeta): readonly PageMeta[] {
+  return (book.lineup as BookMeta["lineup"]).flatMap((e): readonly PageMeta[] =>
+    e.kind === "page" ? [e] : e.kind === "binder" ? e.lineup : [],
+  )
+}
 
 // ブックのバインダを、並びの順に
 export const bindersOf = (book: StageLineup): readonly BinderEntry[] =>
@@ -539,8 +552,16 @@ export const NO_PAGE = "none"
 export function findPage(
   book: StageLineup,
   id: string,
-): { page: ItemPage; binder: BinderEntry | typeof NO_BINDER } | typeof NO_PAGE {
-  for (const e of book.lineup) {
+): { page: ItemPage; binder: BinderEntry | typeof NO_BINDER } | typeof NO_PAGE
+export function findPage(
+  book: BookMeta,
+  id: string,
+): { page: PageMeta; binder: BinderMeta | typeof NO_BINDER } | typeof NO_PAGE
+export function findPage(
+  book: StageLineup | BookMeta,
+  id: string,
+): { page: PageMeta; binder: object | typeof NO_BINDER } | typeof NO_PAGE {
+  for (const e of book.lineup as BookMeta["lineup"]) {
     if (e.kind === "page") {
       if (e.id === id) return { page: e, binder: NO_BINDER }
     } else if (e.kind === "binder") {
@@ -563,14 +584,19 @@ export function siblingsOf(book: StageLineup, id: string): readonly LineupEntry[
 }
 
 // バインダ binder の中のページを、並びの順に（バインダが無ければ空）
-export const pagesIn = (book: StageLineup, binder: string): readonly ItemPage[] => {
-  const found = findBinder(book, binder)
+export function pagesIn(book: StageLineup, binder: string): readonly ItemPage[]
+export function pagesIn(book: Pick<BookMeta, "id" | "lineup">, binder: string): readonly Page[]
+export function pagesIn(book: Pick<BookMeta, "id" | "lineup">, binder: string): readonly Page[] {
+  const found = findBinder(book as BookMeta, binder)
   return found === NO_BINDER ? [] : found.lineup
 }
 
 // id のバインダ（無ければ NO_BINDER）
-export const findBinder = (book: StageLineup, id: string): BinderEntry | typeof NO_BINDER =>
-  bindersOf(book).find(f => f.id === id) ?? NO_BINDER
+export function findBinder(book: StageLineup, id: string): BinderEntry | typeof NO_BINDER
+export function findBinder(book: BookMeta, id: string): BinderMeta | typeof NO_BINDER
+export function findBinder(book: StageLineup | BookMeta, id: string): object | typeof NO_BINDER {
+  return (book.lineup as BookMeta["lineup"]).find(e => e.kind === "binder" && e.id === id) ?? NO_BINDER
+}
 
 // 並びのページを 1 枚ずつ f で替える（バインダの中も。f が undefined を返したページは除く）
 function mapPages<B extends StageLineup>(book: B, f: (page: AnyPage) => AnyPage | undefined): B {
@@ -710,7 +736,7 @@ export function addReference<B extends StageLineup>(
 }
 
 // id の参照エントリ（無ければ undefined）
-export const findReference = (book: StageLineup, id: string): ReferenceEntry | undefined =>
+export const findReference = (book: StageLineup | BookMeta, id: string): ReferenceEntry | undefined =>
   referencesOf(book).find(r => r.id === id)
 
 // id の参照エントリを並びから除く（指す先には触らない）
@@ -732,8 +758,8 @@ const lineupIds = (book: StageLineup): string[] => [
 ]
 
 // ブックの参照エントリを、並びの順に
-export const referencesOf = (book: StageLineup): readonly ReferenceEntry[] =>
-  book.lineup.flatMap(e => (e.kind === "reference" ? [e] : []))
+export const referencesOf = (book: StageLineup | BookMeta): readonly ReferenceEntry[] =>
+  (book.lineup as BookMeta["lineup"]).flatMap(e => (e.kind === "reference" ? [e] : []))
 
 // タイプのページで使えるアイテム（タイプの候補。データに置ける・引けるのはこの中だけ）
 export function allowedItems(catalog: CoreCatalog, page: Pick<Page, "type">): readonly string[] {

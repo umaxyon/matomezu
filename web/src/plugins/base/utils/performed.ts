@@ -1,4 +1,5 @@
-// アクションの答えの結果を使う: 画面で先に行えたなら今、常駐へ送った（SENT_TO_HOST）なら常駐が行った後で、結果を渡す
+// アクションの答えの結果を使う: 画面で先に行えたなら今、常駐へ送った（SENT_TO_HOST）なら常駐が行った後で、結果を渡す。
+// 断られたかも使うなら whenAnswered（画面で断られたなら今、送ったなら常駐の断りで）
 
 import { SENT_TO_HOST } from "../../../store/actions"
 
@@ -18,4 +19,20 @@ export function whenPerformed<R>(done: Answer<R>, fn: (result: Exclude<R, typeof
   void done.confirmed.then(d => {
     if (d.ok) fn(d.result as Exclude<R, typeof SENT_TO_HOST>)
   })
+}
+
+// 断り（画面で行って断られた Refused と、常駐の断り HostRefused に共通の所。断りの種類と認可の訳は refusalMessage・titleTaken が読む）
+type Refusal = { ok: false; reason: string }
+type Settled<R> = { ok: true; result: R } | Refusal
+
+// perform の答え done が、行えたか断られたかが決まったら answered を呼ぶ: 画面で先に行えた・断られたなら今、常駐へ送ったなら常駐の答えで
+export function whenAnswered<R>(
+  done: Settled<R> | { ok: true; result: typeof SENT_TO_HOST; confirmed: Promise<Settled<R>> },
+  answered: (settled: Settled<Exclude<R, typeof SENT_TO_HOST>>) => void,
+): void {
+  if (done.ok && "confirmed" in done) {
+    void done.confirmed.then(d => answered(d as Settled<Exclude<R, typeof SENT_TO_HOST>>))
+    return
+  }
+  answered(done as Settled<Exclude<R, typeof SENT_TO_HOST>>)
 }

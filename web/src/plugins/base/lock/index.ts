@@ -1,7 +1,7 @@
 // ロック: ブックとページに掛ける「変えない」印（locked は土台のフィールド）。ロック中は利用者も AI も中身を変えられず、ゴミ箱へも入れられない（止めるのは認可ステップ LOCK）。
 // 掛けるのは利用者も AI もでき、外すのは利用者だけ（userOnly）
 import { z } from "zod"
-import { isAI } from "../../../core/actor"
+import { isUser } from "../../../core/actor"
 import { findPage, NO_PAGE, pagesOf } from "../../../core/book"
 import type { CatalogCheckDef } from "../../../core/core-catalog"
 import type { Where } from "../../../core/def/action"
@@ -9,7 +9,7 @@ import type { PermissionCheck } from "../../../core/def/permission"
 import { problem } from "../../../core/errors"
 import type { ItemPage } from "../../../core/placed"
 import { sameData } from "../../../core/same"
-import type { Book } from "../../../core/schema/book"
+import type { Book, BookMeta } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { setField } from "../utils/fields"
 
@@ -129,7 +129,7 @@ const onlySwitched = (
   switches: readonly string[],
 ) =>
   fields.every(f => f === "locked") &&
-  !(fields.includes("locked") && !next?.locked && (isAI(actor) || !switches.includes(action)))
+  !(fields.includes("locked") && !next?.locked && (!isUser(actor) || !switches.includes(action)))
 
 // ロック中のレコードは、ロックの印を掛け外すほかは変えず、消さない。外せるのは利用者だけ（印を掛け外すアクションかは、印でなく実際の変化で見る）。作るレコードは、ロックを掛けて作ってもよい
 function recordKeeps(c: Extract<PermissionCheck, { kind: "record" }>): boolean {
@@ -141,7 +141,7 @@ function recordKeeps(c: Extract<PermissionCheck, { kind: "record" }>): boolean {
   const { locked: _, ...was } = before
   const { locked: __, ...now } = after
   if (!sameData(was, now)) return false
-  return !(isAI(c.actor) && !after.locked)
+  return !(!isUser(c.actor) && !after.locked)
 }
 
 // ブックの外で変わったページと、ブックとの間を出入りしたページ（kind "page"）: ロック中のページは、動かせるが、消さず、ゴミ箱に入れず、ロックの掛け外しのほかは変えない
@@ -153,12 +153,12 @@ function pageKeeps(c: Extract<PermissionCheck, { kind: "page" }>): boolean {
 }
 
 // フォルダで問う問いの所 where が名指すページがロックされているか（名指さない・そのブックに無ければ、されていない）
-const pageLockedAt = (folder: Book, where: Where | undefined) => {
+const pageLockedAt = (folder: BookMeta, where: Where | undefined) => {
   const found = where?.page === undefined ? NO_PAGE : findPage(folder, where.page)
   return found !== NO_PAGE && found.page.locked === true
 }
 // ページ id がロックされているか（そのブックに無ければ、されていない）
-const lockedIn = (folder: Book, id: string) => {
+const lockedIn = (folder: BookMeta, id: string) => {
   const found = findPage(folder, id)
   return found !== NO_PAGE && found.page.locked === true
 }

@@ -4,15 +4,15 @@ import { pagesOf } from "../../web/src/core/book"
 import { BROKEN, HOME_ID, isHeld, pageMetaRowOf, TRASH_ID } from "../../web/src/core/folders"
 import { recordsOf } from "../../web/src/core/folders-books"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
-import type { Book } from "../../web/src/core/schema/book"
-import { openedEntry } from "../../web/src/core/stage"
+import type { AnyPage, Book } from "../../web/src/core/schema/book"
+import { NOTHING_OPENED, openedEntry } from "../../web/src/core/stage"
 import { NOT_INSIDE, PURGED } from "../../web/src/core/unreadable"
 import { screenOf } from "../../web/src/core/window"
 import { OFFLINE_MS, QUIET_MS } from "../../web/src/host-client/link-watch"
 import { openClient } from "../../web/src/host-client/open"
 import { type Events, NoServer, serverClient } from "../../web/src/host-client/server"
 import { NO_DENIED_BY, NO_REFUSAL_KIND } from "../../web/src/store/actions"
-import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
+import { drawingPage, IMAGE, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, showCenter, worldRows } from "../support"
 
@@ -51,6 +51,7 @@ const removedOf = (book: Book) => ({
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、
 // read は読まれたときの答えの status、log はログを送られたときの答えの status、data は読まれたときに返す世界。待ち（later）は tick で進める。
 // 知らせのつながりは、つなぐたびに新しく作り（opened は作った数、closed は閉じた数）、emit と fail は最後に作ったつながりに送る
+// answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）。answer.assetPages は、アセットを指すページを頼まれたときの答え
 function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: null }) {
   const sent: Record<string, unknown>[] = []
   const answer: {
@@ -58,14 +59,20 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     read: () => number
     log: () => number
     tickets: () => number | null
+    hold: (entries: readonly string[]) => { status: number; pages: unknown[] } | null
+    assetPages: (asset: string) => { status: number; pages: unknown[] }
     data: unknown
   } = {
     perform: () => 200,
     read: () => 200,
     log: () => 200,
     tickets: () => 200,
+    // 名乗りの答えは、既定では読んだ物の全部のページ（名乗りを確かめないテストの窓は、全部の中身を持つ）
+    hold: () => ({ status: 200, pages: (answer.data as { pages?: unknown[] } | null)?.pages ?? [] }),
+    assetPages: () => ({ status: 200, pages: [] }),
     data,
   }
+  const dataUrls: string[] = [] // 読んだ api/data の URL
   let timers: { run: () => void; ms: number }[] = []
   const made = new Map<number, number>() // 待ちの長さ → 作った数
   let clock = 0 // 壁時計（待ちとは別に、pass で進める。スリープの間に待ちが進まないのを真似る）
@@ -100,10 +107,23 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
         url === "api/view" ||
         url === "api/warnings" ||
         url === "api/log" ||
-        url === "api/ai-edit-tickets"
+        url === "api/ai-edit-tickets" ||
+        url === "api/hold"
       )
         sent.push({ url, ...JSON.parse(String(init?.body)) })
-      if (url === "api/data") reads++
+      if (url.startsWith("api/data")) {
+        reads++
+        dataUrls.push(url)
+      }
+      if (url === "api/hold") {
+        const held = answer.hold(JSON.parse(String(init?.body)).entries)
+        if (held === null) throw new TypeError("Failed to fetch")
+        return new Response(JSON.stringify({ pages: held.pages }), { status: held.status })
+      }
+      if (url === "api/asset-pages") {
+        const found = answer.assetPages(JSON.parse(String(init?.body)).asset)
+        return new Response(JSON.stringify({ pages: found.pages }), { status: found.status })
+      }
       if (url === "api/ai-edit-tickets") {
         const status = answer.tickets()
         if (status === null) throw new TypeError("Failed to fetch")
@@ -114,7 +134,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
         if (status === null) throw new TypeError("Failed to fetch")
         return new Response("{}", { status })
       }
-      const status = url === "api/data" ? answer.read() : url === "api/log" ? answer.log() : 200
+      const status = url.startsWith("api/data") ? answer.read() : url === "api/log" ? answer.log() : 200
       return new Response(typeof answer.data === "string" ? answer.data : JSON.stringify(answer.data), { status })
     },
     events,
@@ -156,6 +176,8 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
   }
   const performs = () => sent.filter(x => x.url === "api/perform")
   const tickets = () => sent.filter(x => x.url === "api/ai-edit-tickets").map(({ url: _, ...ticket }) => ticket)
+  // 名乗った窓の id と、中身を持つステージエントリ
+  const holds = () => sent.filter(x => x.url === "api/hold").map(x => [x.client, x.entries])
   // 常駐のログに送った行（窓の id と文）
   const logged = () =>
     sent.filter(x => x.url === "api/log").flatMap(x => (x.lines as { text: string }[]).map(l => [x.client, l.text]))
@@ -165,11 +187,13 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     answer,
     performs,
     tickets,
+    holds,
     logged,
     emit,
     tick,
     fail: () => onError(),
     reads: () => reads,
+    dataUrls: () => dataUrls,
     opened: () => opened,
     closed: () => closed,
     waiting: (ms: number) => timers.filter(t => t.ms === ms).length,
@@ -189,11 +213,11 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
 const flush = () => Bun.sleep(1)
 
 // 常駐から読んで作った store。最初の知らせ hello を先に送る
-async function connected(server = fakeServer()) {
+async function connected(server = fakeServer(), options: Parameters<typeof newStore>[0] = {}) {
   const loading = server.host.load()
   server.emit("hello", { client: "c1" })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk) })
+  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk), ...options })
   const stop = server.host.connect(store)
   return { ...server, store, stop }
 }
@@ -445,6 +469,250 @@ const p1MetaChanged = (version: number) => ({
   books: ["b1"],
 })
 const p1Held = (store: ReturnType<typeof newStore>) => isHeld(store.state.getState().pages.p1!)
+
+// 中身を持つ物を名乗る窓の試し: ブック b1（ページ p1）と b2（ページ q1）を読み、b1 を開く。常駐は名乗られた物の中のページだけを返す
+// （ready の前に、最初の名乗りの答えを待たずにしておく事）
+async function holdingWindow(
+  ready: (c: Awaited<ReturnType<typeof connected>>) => void = () => {},
+  options: Parameters<typeof newStore>[0] = {},
+) {
+  const s = fakeServer({ ...holdRows, settings: null })
+  s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
+  const c = await connected(s, options)
+  ready(c)
+  await flush()
+  return c
+}
+const b2Rows = testBook("b2", "B2", [drawingPage("q1")])
+const holdRows = dataOf([b1With("x"), b2Rows])
+const bookOfPage = (id: string) => (id === "q1" ? "b2" : "b1")
+const heldOf = (store: ReturnType<typeof newStore>, id: string) => isHeld(store.state.getState().pages[id]!)
+
+test("名乗る窓は、開いている物を常駐に名乗り、答えに無いページの中身をページメタだけにする", async () => {
+  const { store, holds } = await holdingWindow()
+  expect(holds()).toEqual([["c1", ["b1"]]])
+  expect(heldOf(store, "p1")).toBe(true)
+  expect(heldOf(store, "q1")).toBe(false)
+  expect(itemsOf(store)).toEqual(["x"])
+})
+
+test("名乗りの答えを待つ間に開く物が変わったら、答えのあとに最新の組を名乗る", async () => {
+  // b2 は別のブックスクリーンに開く（b1 も開いたまま）
+  const { store, holds } = await holdingWindow(c => expect(c.store.actions.showBook("b2")).toBe(true))
+  await flush()
+  expect(holds()).toEqual([
+    ["c1", ["b1"]],
+    ["c1", ["b1", "b2"]],
+  ])
+  expect(heldOf(store, "q1")).toBe(true)
+  expect(heldOf(store, "p1")).toBe(true)
+})
+
+test("名乗りの答えを待つ間に持つ物を増やしたら、その答えでは中身をページメタに戻さず、次の答えで戻す（開いたステージが消えない）", async () => {
+  const lost: boolean[] = []
+  const { store, holds } = await holdingWindow(c => {
+    // 最初の答え（b1 だけ）が届く前に、b2 を開いて持つ物を増やす（URL の場所を当てはめたときと同じ）
+    expect(c.store.actions.showBook("b2")).toBe(true)
+    c.store.state.subscribe(() => lost.push(!heldOf(c.store, "q1")))
+  })
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1", "b2"]])
+  expect(lost.includes(true)).toBe(false)
+  // 次の名乗りで b2 を手放せば、その答えで戻す
+  const b2Screen = store.state
+    .getState()
+    .window.screens.find(sc =>
+      (sc.stages?.stages ?? []).some(st => st.opened !== NOTHING_OPENED && st.opened.outermost.id === "b2"),
+    )
+  store.actions.closeScreen(b2Screen!.id)
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1"]])
+  expect(heldOf(store, "q1")).toBe(false)
+})
+
+test("名乗りの答えより先に、常駐が中身ごと知らせたページは、答えに無くてもページメタに戻さない（知らせと答えは別の道で届く）", async () => {
+  const { store, emit, answer, fail } = await holdingWindow()
+  // 次の名乗りの答えを常駐が決めた後に q1 が変わって中身ごと知らされ、その知らせが答えより先に届く
+  answer.hold = () => {
+    emit("changed", { pages: [{ id: "q1", page: drawingPage("q1"), version: 5 }], folders: [], books: ["b2"] })
+    return { status: 200, pages: holdRows.pages.filter(p => p.id === "p1") }
+  }
+  fail()
+  emit("hello", { client: "c2" })
+  await flush()
+  expect(heldOf(store, "q1")).toBe(true)
+})
+
+test("名乗る窓は窓の id を添えて読む。つなぎ直して、名乗りの答えが読み直しより先に来ても、開いている物は中身のまま", async () => {
+  const s = await holdingWindow()
+  expect(s.dataUrls()).toEqual(["api/data?client=c1"])
+  // 常駐は、名乗った b1 のページを中身ごと、ほかをページメタだけで返す
+  s.answer.data = {
+    ...holdRows,
+    pages: holdRows.pages.map(p => (p.id === "q1" ? { ...p, page: pageMetaRowOf(p.page as AnyPage) } : p)),
+    settings: null,
+  }
+  s.fail()
+  s.emit("hello", { client: "c2" })
+  await flush()
+  expect(s.dataUrls().at(-1)).toBe("api/data?client=c2")
+  expect(s.holds().at(-1)).toEqual(["c2", ["b1"]])
+  expect(heldOf(s.store, "p1")).toBe(true)
+  expect(itemsOf(s.store)).toEqual(["x"])
+  expect(heldOf(s.store, "q1")).toBe(false)
+})
+
+test("中身を持たないブックも開け、開くと常駐に名乗り、答えで中身を持つ", async () => {
+  const { store, holds } = await holdingWindow()
+  expect(heldOf(store, "q1")).toBe(false)
+  expect(store.actions.showBook("b2")).toBe(true)
+  const opened = store.state
+    .getState()
+    .window.screens.flatMap(sc => sc.stages?.stages ?? [])
+    .map(st => st.opened)
+  expect(
+    opened.some(o => o !== NOTHING_OPENED && o.outermost.id === "b2" && o.kind === "page" && o.page === "q1"),
+  ).toBe(true)
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1", "b2"]])
+  expect(heldOf(store, "q1")).toBe(true)
+})
+
+test("中身を持ったら行う事は、ステージの開いている物の中身が届いてから行い、届く前に開いている物が替われば行わない", async () => {
+  const { store } = await holdingWindow()
+  const ran: string[] = []
+  // b2 を開いたステージで待つ（中身はまだ）。持っている b1 のステージなら今すぐ
+  const b2 = store.actions.showBookStage("b2")
+  store.actions.whenContentsHeld(b2, () => ran.push("first"))
+  store.actions.whenContentsHeld(b2, () => ran.push("b2"))
+  const b1 = store.actions.showBookStage("b1")
+  store.actions.whenContentsHeld(b1, () => ran.push("b1"))
+  expect(ran).toEqual(["b1"])
+  await flush()
+  expect(ran).toEqual(["b1", "b2"])
+  // 届く前に開いている物が替わったら行わない
+  const s2 = await holdingWindow()
+  const at = s2.store.actions.showBookStage("b2")
+  s2.store.actions.whenContentsHeld(at, () => ran.push("dropped"))
+  s2.store.actions.openBook(at, "b1")
+  await flush()
+  expect(ran).toEqual(["b1", "b2"])
+})
+
+test("アセットを指すページは、常駐に id を引いてもらう（窓の表は変えない）。常駐が断ったら、窓が中身を持つページから探す", async () => {
+  const asset = "a".repeat(64)
+  const image = testPage(IMAGE, "i1", { asset, width: 3, height: 3 })
+  const rows = dataOf([b1With("x"), testBook("b3", "B3", [image as AnyPage])])
+  const s = fakeServer({ ...rows, settings: null })
+  s.answer.hold = entries => ({
+    status: 200,
+    pages: rows.pages.filter(p => entries.includes(p.id) || entries.includes(p.id === "i1" ? "b3" : "b1")),
+  })
+  const c = await connected(s, {
+    assetsHost: { put: bytes => s.host.putAsset(bytes), url: id => id, pages: a => s.host.assetPages(a) },
+  })
+  await flush()
+  expect(heldOf(c.store, "i1")).toBe(false)
+  expect(await c.store.assetPages(asset)).toEqual([])
+  s.answer.assetPages = a => ({ status: 200, pages: a === asset ? ["i1"] : [] })
+  expect(await c.store.assetPages(asset)).toEqual(["i1"])
+  expect(heldOf(c.store, "i1")).toBe(false)
+  s.answer.assetPages = () => ({ status: 500, pages: [] })
+  expect(await c.store.assetPages(asset)).toEqual([])
+  // 中身を一時に持てば、同じ物か比べられる
+  const seen: unknown[] = []
+  c.store.actions.withContentsOf(["i1"], pageOf => seen.push(pageOf("i1") === "none" ? "none" : "i1"))
+  await flush()
+  expect(seen).toEqual(["i1"])
+})
+
+test("開いていない物の中身を一時に頼むと、名乗りに足して中身を取り、届いたら行って手放す。持っていれば今すぐ行う", async () => {
+  const { store, holds } = await holdingWindow()
+  expect(heldOf(store, "q1")).toBe(false)
+  const read: string[] = []
+  store.actions.withContentsOf(["b2"], pageOf => {
+    const page = pageOf("q1")
+    read.push(page === "none" ? "none" : page.id)
+  })
+  expect(read).toEqual([])
+  await flush()
+  expect(read).toEqual(["q1"])
+  expect(holds()).toContainEqual(["c1", ["b1", "b2"]])
+  // 行ったら手放す（次の名乗りの答えで、ページメタに戻る）
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1"]])
+  expect(heldOf(store, "q1")).toBe(false)
+  store.actions.withContentsOf(["b1"], () => read.push("b1"))
+  expect(read).toEqual(["q1", "b1"])
+})
+
+test("一時に頼んだ物が届いて行う事の 1 つが投げても、残りも行い、どれも手放す", async () => {
+  const { store, holds } = await holdingWindow()
+  const read: string[] = []
+  store.actions.withContentsOf(["b2"], () => {
+    throw new Error("落ちた")
+  })
+  store.actions.withContentsOf(["b2"], () => read.push("2 つ目"))
+  expect(store.state.getState().askedContents).toEqual(["b2", "b2"])
+  await flush().catch(() => {})
+  expect(read).toEqual(["2 つ目"])
+  expect(store.state.getState().askedContents).toEqual([])
+  await flush()
+  expect(holds().at(-1)).toEqual(["c1", ["b1"]])
+})
+
+test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {
+  // 最初の名乗りの答えのあと、b2 を開いた名乗りが断られる
+  const s = await holdingWindow(c => {
+    c.answer.hold = () => ({ status: 404, pages: [] })
+    c.store.actions.showBook("b2")
+  })
+  await flush()
+  expect(s.holds().length).toBe(2)
+  // 窓が変わっても、同じつながりでは送らない
+  s.store.actions.showBook("b1")
+  await flush()
+  expect(s.holds().length).toBe(2)
+  s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
+  s.fail()
+  s.emit("hello", { client: "c2" })
+  await flush()
+  expect(s.holds().at(-1)).toEqual(["c2", ["b1", "b2"]])
+  expect(heldOf(s.store, "q1")).toBe(true)
+})
+
+test("読み直した世界でも、中身を持たないページはページメタだけにし、常駐が中身ごと知らせたページは中身を持つ", async () => {
+  const s = await holdingWindow()
+  s.answer.hold = () => null
+  s.fail()
+  s.emit("hello", { client: "c2" })
+  await flush()
+  expect(s.reads()).toBe(2)
+  expect(heldOf(s.store, "q1")).toBe(false)
+  s.emit("changed", { pages: [{ id: "q1", page: recordsOf(b2Rows).pages[0], version: 2 }], folders: [], books: ["b2"] })
+  expect(heldOf(s.store, "q1")).toBe(true)
+})
+
+test("中身を持たないブックへの AI の変更は、画面の履歴に入れず、そのブックを開いて見えたら、見えたとだけ知らせる", async () => {
+  const outcomes: unknown[] = []
+  const s = await holdingWindow(undefined, { aiEditTicket: t => outcomes.push(t) })
+  const q1 = recordsOf(b2Rows).pages[0]!
+  s.emit("changed", {
+    pages: [{ id: "q1", page: pageMetaRowOf({ ...q1, title: "AI" }), version: 2 }],
+    folders: [],
+    books: ["b2"],
+    by: "ai",
+    act: "a1",
+    actions: ["@matomezu/paper:item-place"],
+    client: "other",
+  })
+  expect(outcomes).toEqual([])
+  // 中身が届いてから開く
+  s.emit("changed", { pages: [{ id: "q1", page: { ...q1, title: "AI" }, version: 2 }], folders: [], books: ["b2"] })
+  expect(s.store.actions.showBook("b2")).toBe(true)
+  expect(outcomes).toEqual([{ act: "a1", places: ["q1"], outcome: "seen" }])
+  expect(s.store.state.getState().history.b2?.undo ?? []).toEqual([])
+})
 
 test("ページメタだけの知らせは、版が新しいときだけ中身を置き換え、中身を持つ行は、同じ版のページメタだけの行を置き換える", async () => {
   const { store, emit } = await connected()
@@ -813,13 +1081,14 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
     stages: [{ id: "s1", entry: { kind: "book", id: "b1" }, page: "p1", mode: "edit" }],
     canSplit: true,
   })
-  expect(s.sent).toEqual([
+  const views = () => s.sent.filter(x => x.url === "api/view")
+  expect(views()).toEqual([
     { url: "api/view", client: "c1", view: view([]), editLocks: {}, recordLocks: {}, focused: true, seq: 1 },
   ])
   s.store.actions.select("s1", ["x"])
   s.store.actions.resizeStage("s1", { w: 100, h: 100 })
   s.focus()
-  expect(s.sent.slice(1)).toEqual([
+  expect(views().slice(1)).toEqual([
     { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: false, seq: 2 },
     { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: true, seq: 3 },
   ])
@@ -827,16 +1096,17 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
 
 test("利用者が直している物（useEditLock）を、その物のあるページかブックごとにまとめて見ているものと一緒に知らせる。まとめた物が変わったときだけ知らせ、全部外したら空で知らせる", async () => {
   const s = await connected()
+  const views = () => s.sent.filter(x => x.url === "api/view")
   s.store.setEditLock("a", { within: "p1", ids: ["n1"] })
   s.store.setEditLock("b", { within: "p1", ids: ["n1", "n2"] })
-  expect(s.sent.at(-1)).toMatchObject({ editLocks: { p1: ["n1", "n2"] }, seq: 3 })
+  expect(views().at(-1)).toMatchObject({ editLocks: { p1: ["n1", "n2"] }, seq: 3 })
   s.store.setEditLock("a", { within: "p1", ids: ["n1"] })
-  expect(s.sent).toHaveLength(3)
+  expect(views()).toHaveLength(3)
   // 外しても、まとめた物が変わらなければ知らせない
   s.store.setEditLock("a", null)
-  expect(s.sent).toHaveLength(3)
+  expect(views()).toHaveLength(3)
   s.store.setEditLock("b", null)
-  expect(s.sent.at(-1)).toMatchObject({ editLocks: {}, seq: 4 })
+  expect(views().at(-1)).toMatchObject({ editLocks: {}, seq: 4 })
 })
 
 test("分けた窓は、ステージごとに見ているものを知らせ、もう分けられない", async () => {
@@ -1001,10 +1271,10 @@ test("知らせが QUIET_MS 届かなければ、黙って切れたとみて閉�
   expect(s.reads()).toBe(2)
   expect(itemsOf(s.store)).toEqual(["ai", "n1"])
   expect(s.performs().map(p => p.client)).toEqual(["c1", "c2"])
+  // 新しい版の p1 は、読み直しより先に、つなぎ直して名乗った答えで届く
   expect(s.logged().map(l => l[1])).toEqual([
     "no event for 60s; connecting again",
     "reconnected as c2 (was c1): sending 1 actions again",
-    "took page p1 v2; the window had v1",
   ])
 })
 
@@ -1286,9 +1556,17 @@ test("ほかのホストの様子の知らせは store に入れ、頼みはそ�
   const s = await connected()
   const peers = {
     paired: [
-      { hostId: "b".repeat(64), label: "win-lan", state: "connected", addr: "192.168.11.20:7240", name: "win-lan" },
+      {
+        hostId: "b".repeat(64),
+        label: "win-lan",
+        userLabel: "win-lan",
+        state: "connected",
+        addr: "192.168.11.20:7240",
+        name: "win-lan",
+      },
     ],
     found: [],
+    requests: [],
     pairing: { phase: "waiting", addr: "192.168.11.20:7240", code: "482913" },
   }
   s.emit("host-peers", peers)

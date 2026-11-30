@@ -117,23 +117,29 @@ test("コントロールセンターのコンテンツエリアに出す画面�
   expect(instance.catalog.store.pluginStates.get(id)).toMatchObject({ scope: "screen", address: "push" })
   expect(instance.pushing().has(id)).toBe(true)
   const center = instance.state.getState().window.screens.find(s => s.def === "@matomezu/control-center:screen")!.id
-  instance.setPluginState(id, center, "library")
-  expect(instance.address().screens.find(s => s.id === center)?.states).toEqual({ [id]: "library" })
-  expect(code(() => instance.setPluginState(id, center, "participants"))).toBe("E123")
-  expect(code(() => instance.setPluginState(id, WINDOW_PLACE, "library"))).toBe("E124")
+  instance.setPluginState(id, center, "@matomezu/control-center:library-area")
+  expect(instance.address().screens.find(s => s.id === center)?.states).toEqual({
+    [id]: "@matomezu/control-center:library-area",
+  })
+  expect(code(() => instance.setPluginState(id, center, ""))).toBe("E123")
+  expect(code(() => instance.setPluginState(id, WINDOW_PLACE, "@matomezu/control-center:library-area"))).toBe("E124")
   // 開いていないスクリーンには置かない。2 枚目に置いた値は、そのスクリーンを閉じると消える
-  instance.setPluginState(id, "c99", "library")
+  instance.setPluginState(id, "c99", "@matomezu/control-center:library-area")
   expect(instance.state.getState().pluginValues.screens.c99).toBeUndefined()
   const second = instance.actions.openScreenId("@matomezu/control-center:screen", {})
-  instance.setPluginState(id, second, "library")
-  expect(instance.state.getState().pluginValues.screens[second]).toEqual({ [id]: "library" })
+  instance.setPluginState(id, second, "@matomezu/control-center:library-area")
+  expect(instance.state.getState().pluginValues.screens[second]).toEqual({
+    [id]: "@matomezu/control-center:library-area",
+  })
   instance.actions.closeScreen(second)
   expect(instance.state.getState().pluginValues.screens[second]).toBeUndefined()
   // 場所を当てはめると、スクリーンごとの値も戻る
   const at = instance.address()
-  instance.setPluginState(id, center, "projects")
+  instance.setPluginState(id, center, "@matomezu/control-center:projects-area")
   instance.locate(at)
-  expect(instance.state.getState().pluginValues.screens[center]).toEqual({ [id]: "library" })
+  expect(instance.state.getState().pluginValues.screens[center]).toEqual({
+    [id]: "@matomezu/control-center:library-area",
+  })
 })
 
 test("画面の場所に入れない宣言（none）の値は、画面の場所に出ず、場所から来ても読まず、場所を当てはめても（戻る・進むでも）残る", () => {
@@ -187,21 +193,25 @@ test("ほかのプラグインの宣言に、id と値だけで入れる道: add
   // スクリーンの宣言は、呼んだスクリーンの値。開いていないスクリーンには入れず、同じ値は state を作り直さない
   const id = "@matomezu/control-center:content-area"
   const center = instance.state.getState().window.screens.find(s => s.def === "@matomezu/control-center:screen")!.id
-  expect(instance.setPluginStateById(id, "library", { screen: center })).toBe(true)
-  expect(instance.address().screens.find(s => s.id === center)?.states).toEqual({ [id]: "library" })
-  expect(instance.setPluginStateById(id, "library", { screen: "c99" })).toBe(false)
+  expect(instance.setPluginStateById(id, "@matomezu/control-center:library-area", { screen: center })).toBe(true)
+  expect(instance.address().screens.find(s => s.id === center)?.states).toEqual({
+    [id]: "@matomezu/control-center:library-area",
+  })
+  expect(instance.setPluginStateById(id, "@matomezu/control-center:library-area", { screen: "c99" })).toBe(false)
   // 書き先は定義の id で渡す。渡した定義のスクリーンに入る（別のスクリーンには入らない）。窓のカレントには落とさず、開いていない定義・screenDef もスクリーンも無ければ false
   const centerDef = "@matomezu/control-center:screen"
   const book = instance.state.getState().window.screens.find(s => s.def !== centerDef)!.id
   const states = (sid: string) => instance.state.getState().pluginValues.screens[sid]?.[id]
-  expect(instance.setPluginStateById(id, "projects", { screenDef: centerDef })).toBe(true)
-  expect(states(center)).toBe("projects")
+  expect(instance.setPluginStateById(id, "@matomezu/control-center:projects-area", { screenDef: centerDef })).toBe(true)
+  expect(states(center)).toBe("@matomezu/control-center:projects-area")
   expect(states(book)).toBeUndefined()
-  expect(instance.setPluginStateById(id, "projects", { screenDef: "@matomezu/base:nope" })).toBe(false)
-  expect(instance.setPluginStateById(id, "projects", {})).toBe(false)
-  expect(instance.setPluginStateById(id, "participants", { screen: center })).toBe(false)
+  expect(
+    instance.setPluginStateById(id, "@matomezu/control-center:projects-area", { screenDef: "@matomezu/base:nope" }),
+  ).toBe(false)
+  expect(instance.setPluginStateById(id, "@matomezu/control-center:projects-area", {})).toBe(false)
+  expect(instance.setPluginStateById(id, "", { screen: center })).toBe(false)
   const before = instance.state.getState().pluginValues
-  expect(instance.setPluginStateById(id, "projects", { screen: center })).toBe(true)
+  expect(instance.setPluginStateById(id, "@matomezu/control-center:projects-area", { screen: center })).toBe(true)
   expect(instance.state.getState().pluginValues).toBe(before)
 })
 
@@ -244,13 +254,33 @@ test("id と値で入れる道の ifNow: 書き先の今の値（無ければ宣
   const center = instance.state.getState().window.screens.find(s => s.def === screenDef)!.id
   const now = () => instance.state.getState().pluginValues.screens[center]?.[id]
   // 値が無ければ既定（projects）と比べる
-  expect(instance.setPluginStateById(id, "library", { screenDef, ifNow: { value: "mailbox" } })).toBe(false)
+  expect(
+    instance.setPluginStateById(id, "@matomezu/control-center:library-area", {
+      screenDef,
+      ifNow: { value: "@matomezu/control-center:mailbox-area" },
+    }),
+  ).toBe(false)
   expect(now()).toBeUndefined()
-  expect(instance.setPluginStateById(id, "mailbox", { screenDef, ifNow: { value: "projects" } })).toBe(true)
-  expect(now()).toBe("mailbox")
+  expect(
+    instance.setPluginStateById(id, "@matomezu/control-center:mailbox-area", {
+      screenDef,
+      ifNow: { value: "@matomezu/control-center:projects-area" },
+    }),
+  ).toBe(true)
+  expect(now()).toBe("@matomezu/control-center:mailbox-area")
   // 違えば入れない・同じなら入れる
-  expect(instance.setPluginStateById(id, "projects", { screenDef, ifNow: { value: "library" } })).toBe(false)
-  expect(now()).toBe("mailbox")
-  expect(instance.setPluginStateById(id, "projects", { screenDef, ifNow: { value: "mailbox" } })).toBe(true)
-  expect(now()).toBe("projects")
+  expect(
+    instance.setPluginStateById(id, "@matomezu/control-center:projects-area", {
+      screenDef,
+      ifNow: { value: "@matomezu/control-center:library-area" },
+    }),
+  ).toBe(false)
+  expect(now()).toBe("@matomezu/control-center:mailbox-area")
+  expect(
+    instance.setPluginStateById(id, "@matomezu/control-center:projects-area", {
+      screenDef,
+      ifNow: { value: "@matomezu/control-center:mailbox-area" },
+    }),
+  ).toBe(true)
+  expect(now()).toBe("@matomezu/control-center:projects-area")
 })

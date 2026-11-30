@@ -34,6 +34,8 @@ type Perform struct {
 	ended bool
 	// chain は、レシーバーを届いた 1 通から行う頼みの、その 1 通と鎖（receiver.go。ほかの頼みでは空）
 	chain chain
+	// pairedHost は、ペアリングしたホストから届いた 1 通でレシーバーを行う頼みの、そのホストの id（行う者はペアリングしたホスト。ほかの頼みでは空）
+	pairedHost string
 }
 
 // performOne は、アクション 1 つのバルクの頼み
@@ -115,8 +117,8 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.ack(p, done)
 		return done, nil, nil
 	}
-	// AI のアクションは、窓に出ているステージエントリ（ブックと、ブックの外のページ）をゴミ箱に入れない（AI は利用者に聞く）
-	if p.By == "ai" && h.trashesShown(out.Trashing) {
+	// AI とペアリングしたホストのアクションは、窓に出ているステージエントリ（ブックと、ブックの外のページ）をゴミ箱に入れない（AI は利用者に聞く）
+	if (p.By == "ai" || p.pairedHost != "") && h.trashesShown(out.Trashing) {
 		done = Performed{OK: false, Reason: "open-on-screen"}
 		h.remember(p.Key, done)
 		h.ack(p, done)
@@ -181,9 +183,15 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
 	h.dropGonePendingHeld()                    // 受け手が退室した承認待ちは、知らせずに消す（pending_message.go）
 	h.dropGoneRepliesHeld()                    // 受けた参加者が退室した、返事を待つ 1 通も消す（receiver.go）
+	var toHosts []delivery
 	for _, e := range envelopes {
+		if e.toHost != "" {
+			toHosts = append(toHosts, e)
+			continue
+		}
 		h.deliver(e)
 	}
+	h.carryLaterHeld(toHosts) // ほかのホストへは、ホストごとの行列で、答えを待たずに運ぶ（peer_payload.go）
 	for _, e := range hostEnvelopes {
 		h.deliverHost(e)
 	}
@@ -202,6 +210,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 // （バックヤードは、バックヤードにまだ無いブックを作って置くアクションのため）
 func (h *Hub) performInputs(in *engine.Input) error {
 	all := false
+	names := 0     // 書庫から名前だけを読むアクションの数（バルクの全部がそうなら、ページはページメタだけの行で渡す）
 	yards := false // レコードが対象のアクションがある（フォローステップがバックヤードの中のブックを引くので、バックヤードの行も渡す）
 	books := []string{}
 	entries := []string{} // 宛先のページがブックに入っていないときの、渡すエントリ（そのページか、それを持つバインダ）
@@ -213,7 +222,7 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		}
 	}
 	for i, step := range in.Actions {
-		needs, err := h.engine.RecordNeeds(step.Action, step.Args)
+		needs, err := h.engine.ActionNeeds(step.Action, step.Args)
 		if err != nil {
 			return err
 		}
@@ -222,6 +231,8 @@ func (h *Hub) performInputs(in *engine.Input) error {
 			all = true
 		}
 		switch {
+		case needs.Names:
+			names++
 		case needs.Subject != "":
 			for _, id := range needs.Books {
 				add(id)
@@ -257,6 +268,11 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		}
 	}
 	in.Annotations = map[string]json.RawMessage{}
+	if names == len(in.Actions) {
+		h.namesInputs(in)
+		return nil
+	}
+	all = all || names > 0
 	if all {
 		order := slices.DeleteFunc(slices.Clone(h.order), h.inUnreadable)
 		in.Pages, in.Folders = h.rowsOf(append(order, h.entriesNotInBooks()...))
@@ -280,9 +296,10 @@ func (h *Hub) performInputs(in *engine.Input) error {
 	}
 	// 宛先がブックそのものか、ブックに入っていないページなら、同じフォルダに直に入っている隣のエントリの行も
 	// （名前の重なりを確かめるため。隣のブック・フォルダの中の行は渡さない）
-	nearPages, nearFolders := h.neighborRows(append(slices.Clone(named), entries...), needed)
-	in.Pages = append(in.Pages, nearPages...)
-	in.Folders = append(in.Folders, nearFolders...)
+	near := h.neighborRows(append(slices.Clone(named), entries...), needed)
+	in.Pages = append(in.Pages, near.pages...)
+	in.Folders = append(in.Folders, near.folders...)
+	in.MetaPages, in.MetaFolders = near.metaPages, near.metaFolders
 	for _, id := range books {
 		maps.Copy(in.Annotations, h.annotationsIn(id))
 	}
@@ -348,12 +365,30 @@ func (h *Hub) remember(key string, done Performed) {
 	}
 }
 
-// actorOfHeld は、ワークルームをアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
+// actorOfHeld は、行う者を決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
 func (h *Hub) actorOfHeld(p Perform) *engine.Actor {
+	if p.pairedHost != "" {
+		return &engine.Actor{Kind: "paired-host", HostID: p.pairedHost}
+	}
 	if p.By == "ai" {
 		return h.actorOfParticipantHeld(p.Participant)
 	}
 	return nil
+}
+
+// namesInputs は、書庫から名前だけを読むアクションだけのバルクに、エンジンへ渡す書庫を in に入れる（h.mu を持って呼ぶ）: 全部のブックと、ブックに入っていないページとバインダの全部の、
+// 名前を見るためだけの行（metaRowsOf。ゴミ箱の中の物も）と、書庫ホーム・ゴミ箱・フォルダ・バックヤードの全部の行。ページの中身とアノテーションは渡さない
+func (h *Hub) namesInputs(in *engine.Input) {
+	order := slices.DeleteFunc(slices.Clone(h.order), h.inUnreadable)
+	in.MetaPages, in.MetaFolders = h.metaRowsOf(append(order, h.entriesNotInBooks()...))
+	in.Folders = append(h.openRows(), h.backyardRows()...)
+}
+
+// metaRowsOf は、ブック・バインダ・ページ ids の、名前を見るためだけの行（rowsOf と同じ行の、ページをページメタだけの行にした物）。
+// ブックごと読めないブックは、渡さない（本物の行で渡しても、エンジンが書庫の表から外す。h.mu を持って呼ぶ）
+func (h *Hub) metaRowsOf(ids []string) (pages, folders []json.RawMessage) {
+	shown := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return h.bookWarnings[id].Unreadable })
+	return h.rowsOfWith(shown, h.pageMeta)
 }
 
 // addNeededInputs は、エンジンが needs-rows で答えた物 ids（ブックか、参照エントリの指す先）の行を in に足す（指す先は referredEntry で決めた物）。
@@ -384,6 +419,19 @@ func (h *Hub) addNeededInputs(in *engine.Input, ids []string) bool {
 	return true
 }
 
+// dropMetaRows は、in の名前を見るためだけの行から、id が ids の物を外す（その物の本物の行を渡すとき）
+func dropMetaRows(in *engine.Input, ids []string) {
+	drop := func(rows []json.RawMessage) []json.RawMessage {
+		return slices.DeleteFunc(rows, func(r json.RawMessage) bool {
+			var head struct {
+				ID string `json:"id"`
+			}
+			return json.Unmarshal(r, &head) == nil && slices.Contains(ids, head.ID)
+		})
+	}
+	in.MetaPages, in.MetaFolders = drop(in.MetaPages), drop(in.MetaFolders)
+}
+
 // addBookInputs は、エンジンに渡す in に、ブック books の行（中の物も）とそのページのアノテーションを足す（h.mu を持って呼ぶ）
 func (h *Hub) addBookInputs(in *engine.Input, books []string) {
 	for _, id := range books {
@@ -393,6 +441,7 @@ func (h *Hub) addBookInputs(in *engine.Input, books []string) {
 		pages, folders := h.rowsOf([]string{id})
 		in.Pages = append(in.Pages, pages...)
 		in.Folders = append(in.Folders, folders...)
+		dropMetaRows(in, h.rowsUnder(id)) // 隣のブックとして名前を見るためだけに渡していたなら、その行は本物の行に替える
 		maps.Copy(in.Annotations, h.annotationsIn(id))
 	}
 }

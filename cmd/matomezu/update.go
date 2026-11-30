@@ -47,8 +47,10 @@ type updater struct {
 	out io.Writer
 	// findProgram は、プログラムの実行ファイルを探す（claude は Desktop の置き場も見る）
 	findProgram func(string) (string, error)
-	run         func(name string, args ...string) error
-	output      func(name string, args ...string) (string, error)
+	// findAll は、PATH にある名前 name の実行ファイルの全部（PATH の順。同じ実体は 1 つに）
+	findAll func(string) []string
+	run     func(name string, args ...string) error
+	output  func(name string, args ...string) (string, error)
 	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
 	pluginInstalled func(ai, executable string) bool
 	// opencodeHasPlugin は、opencode の設定に matomezu のプラグインがあるか
@@ -67,6 +69,7 @@ func (c *updateCmd) Run() error {
 	u := updater{
 		out:         os.Stdout,
 		findProgram: findProgram,
+		findAll:     findAllOnPath,
 		run: func(name string, args ...string) error {
 			cmd := exec.Command(name, args...)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -108,6 +111,18 @@ func (u updater) update(packageDir, from string) error {
 	if err != nil {
 		return fmt.Errorf("matomezu version: %w", err)
 	}
+	// AI ごとの部品の行は PATH の matomezu を呼ぶ。版の違う matomezu がほかにもあれば、部品は入れない（新しい部品を古い本体が動かす組を作らない）。
+	// 全部を上げれば、最後に上げた物が、そろった版の部品を入れる
+	if found := u.versions(); len(found) > 1 {
+		fmt.Fprintln(u.out, "環境にバージョンの違うmatomezuが複数みつかりました。全てupdateしてください:")
+		for _, f := range found {
+			fmt.Fprintf(u.out, "  %s update   (%s)\n", f.path, f.version)
+		}
+		if err := u.restartServer(); err != nil {
+			return errors.Join(errors.New("other matomezu of other versions are found"), fmt.Errorf("the server: %w", err))
+		}
+		return errors.New("other matomezu of other versions are found")
+	}
 	var failures []error
 	for _, name := range []string{"claude", "codex"} {
 		program := aiPluginFor(name).program
@@ -131,9 +146,62 @@ func (u updater) update(packageDir, from string) error {
 	if from == to {
 		fmt.Fprintf(u.out, "matomezu %s is the newest.\n", to)
 	} else {
-		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. AI conversations that are open keep the old version until you restart them.\n", from, to)
+		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. Open Claude Code conversations load the update themselves after their next turn (the matomezu screen shows the ones that need a restart). Restart the other open AI conversations.\n", from, to)
 	}
 	return errors.Join(failures...)
+}
+
+// foundMatomezu は、PATH にある matomezu の 1 つと、その版
+type foundMatomezu struct {
+	path, version string
+}
+
+// versions は、PATH にある matomezu が 2 つ以上の版に分かれていれば、その全部を返す（そろっていれば 1 つ以下。版を言えない物は数えない）
+func (u updater) versions() []foundMatomezu {
+	var found []foundMatomezu
+	seen := map[string]bool{}
+	for _, path := range u.findAll("matomezu") {
+		v, err := u.output(path, "version")
+		if err != nil || v == "" {
+			continue
+		}
+		found = append(found, foundMatomezu{path, v})
+		seen[v] = true
+	}
+	if len(seen) < 2 {
+		return nil
+	}
+	return found
+}
+
+// findAllOnPath は、PATH の各フォルダにある名前 name の実行ファイル（PATH の順。同じ実体は 1 つに）。
+// WSL では、Windows のドライブ（/mnt/ の下）の物は数えない（Windows の AI のプログラムが使う、別の OS の matomezu）
+func findAllOnPath(name string) []string {
+	var found []string
+	seen := map[string]bool{}
+	wsl := onWSL()
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if dir == "" {
+			continue
+		}
+		path, err := exec.LookPath(filepath.Join(dir, name))
+		if err != nil {
+			continue
+		}
+		real := path
+		if r, err := filepath.EvalSymlinks(path); err == nil {
+			real = r
+		}
+		if wsl && strings.HasPrefix(real, "/mnt/") {
+			continue
+		}
+		if seen[real] {
+			continue
+		}
+		seen[real] = true
+		found = append(found, path)
+	}
+	return found
 }
 
 // voltaRecursion は、Volta が自分の起動したプログラムに付ける印。これがあると、子が打つ npm i -g を Volta が横取りせず、Volta の管理の外（node の置き場）に入る

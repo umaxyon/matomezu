@@ -2,11 +2,12 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
 import { type Folder, isHeld, type Library, pageIn, pageMetaRowOf } from "../../web/src/core/folders"
-import { bookOf, libraryOf, unheldIn } from "../../web/src/core/folders-books"
+import { bookMetaOf, bookOf, libraryOf, unheldIn } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
-import { performIn, type World } from "../../web/src/core/perform-world"
+import { performIn, permittedIn, type World } from "../../web/src/core/perform-world"
 import { deadReferences } from "../../web/src/core/references"
 import type { AnyPage } from "../../web/src/core/schema/book"
+import { followLibrary, NO_STAGES_LEFT, newWorkspace } from "../../web/src/core/workspace"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "../support"
 
@@ -94,6 +95,32 @@ test("中身を持っていないページがどこかにあれば、書庫が�
   expect(run(start(), "entry-trash", { entry: "o1" }).ok).toBe(true)
 })
 
+test("ブックの外のバインダが宛先のアクションは、ほかのブックの中身を持っていなくても、画面で行える（中身を持たないブックはページメタで組めるかを見る）", () => {
+  const library = libraryWith(
+    [testBook("B", "B", [drawingPage("b1")])],
+    [
+      testBinder(
+        "x1",
+        "説明",
+        SLIDE,
+        testPage(SLIDE, "s1", { title: "1" }) as AnyPage,
+        testPage(SLIDE, "s2", { title: "2" }) as AnyPage,
+      ),
+    ],
+  )
+  const world = (...unheld: string[]): World => {
+    const pages = { ...library.pages }
+    for (const id of unheld) pages[id] = pageMetaRowOf(pages[id]!)
+    return { ...library, pages, settings: {}, annotations: {}, records: {}, counters: {} }
+  }
+  const moved = (w: World) => run(w, "page-move", { page: "s2", index: 0 }, { book: "x1" })
+  const held = moved(world())
+  expect(held.ok).toBe(true)
+  expect(moved(world("b1"))).toEqual(held)
+  // バインダの中のページの中身を持っていなければ、needs-rows
+  expect(moved(world("s1"))).toMatchObject({ ok: false, reason: "needs-rows" })
+})
+
 test("中身を持っていないページは在る物として読む: ほかのブックから指せて、参照エントリは外れない", () => {
   const world = start("a1")
   const done = run(world, "reference-add", { of: { kind: "page", id: "a1" } }, { book: "B" })
@@ -104,4 +131,52 @@ test("中身を持っていないページは在る物として読む: ほかの
   expect(deadReferences(now)).toEqual({})
   // 持っているブックのページを直すアクションは、ほかのブックが中身を持っていなくても行える
   expect(run(world, "page-update", { title: "新" }, { page: "b1" }).ok).toBe(true)
+})
+
+test("開いているブックの中身をまだ持っていなくても、ステージは無くなったとせず、そのままにする（ゴミ箱の中なら閉じる）", () => {
+  const world = start()
+  const ws = newWorkspace(CORE_CATALOG, libraryOf(world).B!)
+  const unheld = start("b1")
+  expect(followLibrary(CORE_CATALOG, ws, { ...unheld, books: libraryOf(unheld) })).toBe(ws)
+  const trashed = run(world, "entry-trash", { entry: "B" })
+  if (!trashed.ok) throw new Error(JSON.stringify(trashed))
+  const was = withChanges(world, trashed.changes!)
+  const now = { ...was, pages: { ...was.pages, b1: pageMetaRowOf(was.pages.b1!) } }
+  expect(followLibrary(CORE_CATALOG, ws, { ...now, books: libraryOf(now) })).toBe(NO_STAGES_LEFT)
+})
+
+test("ブックメタは、中身を持っていないページが在っても組み、中身を持っているときと同じ値になる（ページの中身は入らない）", () => {
+  const full = bookMetaOf(start(), "A")
+  const unheld = bookMetaOf(start("a1", "s1"), "A")
+  expect(unheld).toEqual(full!)
+  expect(full?.lineup.map(e => e.kind)).toEqual(["page", "binder"])
+  expect(full?.lineup.some(e => "items" in e || "unheld" in e)).toBe(false)
+  const world = start("a1")
+  expect(bookMetaOf(world, "A")).toBe(bookMetaOf(world, "A")!)
+})
+
+// ブック B をロックし、図 b1 もロックした世界（unheld の行は中身を持っていない行にする）
+function locked(...unheld: string[]): World {
+  const world = start()
+  const pages: Record<string, World["pages"][string]> = {
+    ...world.pages,
+    b1: { ...world.pages.b1!, locked: true as const },
+  }
+  for (const id of unheld) pages[id] = pageMetaRowOf(pages[id]!)
+  const folders = { ...world.folders, B: { ...world.folders.B!, locked: true } } as World["folders"]
+  return { ...world, pages, folders }
+}
+
+test("行う前の問いは、中身を持っていないブックとページにも、中身を持っているときと同じ答えを返す", () => {
+  const ask = (world: World, action: string, args: unknown, on?: Parameters<typeof permittedIn>[3]) =>
+    permittedIn(world, base(action), args, on, ctxOf())
+  for (const [action, args, on] of [
+    ["entry-rename", { entry: "b1", title: "x" }, undefined],
+    ["page-update", {}, { page: "b1" }],
+    ["page-add", {}, { book: "B" }],
+  ] as const) {
+    const full = ask(locked(), action, args, on)
+    expect(full).toMatchObject({ ok: false, reason: "denied" })
+    expect(ask(locked("b1"), action, args, on)).toEqual(full)
+  }
 })
