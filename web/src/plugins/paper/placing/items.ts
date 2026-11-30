@@ -173,8 +173,8 @@ export function nearestReparent(
 }
 
 // 入れる先の上でドラッグを離したとき、入れる at（紙の上）。離した所 at で押す形が無ければ、そこ。あれば、押す形より離した形の真ん中が右なら右、
-// 左なら左へ、同じ高さのまま 1px ずつ（400 歩まで）寄せて、ほかの形を押さずに入れられる最初の所。
-// 無ければ、上下にずらした所（calmAround）。それも無ければ、その向きの所のうち、押す形の数、押す量の順に少ない所（足りなくても詰めて、押す量を減らす）。どこにも入れられなければ null。
+// 左なら左へ、同じ高さのまま 1px ずつ（400 歩まで）寄せて、ほかの形を押さずに入れられる最初の所と、上下にもずらした所（calmAround）のうち、
+// 離した所に近い方。どちらも無ければ、その向きの所のうち、押す形の数、押す量の順に少ない所（足りなくても詰めて、押す量を減らす）。どこにも入れられなければ null。
 // 左の端は入れる先の子の領域の左端（ページなら紙の左端）、右の端は入れる先の右端（ページなら紙の右端）まで入る所
 export function leastPushReparent(
   catalog: CoreCatalog,
@@ -219,10 +219,12 @@ export function leastPushReparent(
     }))
   }
   const tries = walk(end)
+  // 同じ高さの所と、上下にずらした所のうち、離した所に近い方
   const calm = tries.find(p => pushedAt(p)?.length === 0)
-  if (calm) return calm
   const around = calmAround(catalog, page, item, parent, at, size, end >= at.x, pushedAt)
-  if (around) return around
+  const far = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y)
+  const near = [calm, around].filter(p => p !== undefined && p !== null).sort((a, b) => far(a) - far(b))[0]
+  if (near) return near
   // 押す形の数・押す量の和が小さい順、同じなら離した所に近い順
   const scored = tries.flatMap(p => {
     const next = reparentedAt(catalog, page, item, parent, p)
@@ -240,7 +242,7 @@ export function leastPushReparent(
   return scored[0]?.at ?? null
 }
 
-// 同じ高さに押さずに入れる所が無いとき、上下にもずらして探す所: 入れる先の兄弟の辺に沿う（右・左の辺の外、上・下の辺の外）x と y の組のうち、
+// 上下にもずらして探す、押さずに入れる所: 入れる先の兄弟の辺に沿う（右・左の辺の外、上・下の辺の外）x と y の組のうち、
 // 離した所 at の右（right）か左の側で、ほかの形を押さず、入れる先が at に入れたときより育たない、at にいちばん近い所。無ければ null
 function calmAround(
   catalog: CoreCatalog,
@@ -279,7 +281,7 @@ function calmAround(
   const limit = sizeAt(at)
   const spots = xs
     .filter(x => x >= origin.x && (right ? x >= at.x : x <= at.x))
-    .flatMap(x => ys.filter(y => y >= origin.y).map(y => ({ x: Math.round(x), y: Math.round(y) })))
+    .flatMap(x => ys.filter(y => y >= origin.y).map(y => ({ x, y }))) // 辺に沿わせた所は丸めない（丸めると間隔の下限を割る）
     .sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))
   return (
     spots.find(p => {
