@@ -31,6 +31,7 @@ export {
   FULL_WIDTH,
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
+export type { Decoration } from "./edit"
 export {
   clampRich,
   parseRich,
@@ -38,6 +39,7 @@ export {
   type RichLine,
   type Run,
   richWidth,
+  stringifyRich,
   textColorId,
   textColorRef,
   wrapRich,

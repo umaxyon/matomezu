@@ -219,6 +219,7 @@ export {
   softBreakOf,
   splitWords,
   stretchOf,
+  stringifyRich,
   TEXT_LOOK,
   textColorId,
   textColorRef,

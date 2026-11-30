@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { pagesOf } from "../../../../web/src/core/book"
 import { screenOf } from "../../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { decoratedAll } from "../../../../web/src/plugins/items/box/commands"
 import { selectedBlocks, selectsBlock } from "../../../../web/src/plugins/items/box/select"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
@@ -92,4 +93,59 @@ test("ブロックの並びに焦点があるとき、Delete で選んだブロ�
   const page = pagesOf(store.state.getState().books.n1!)[0]!
   expect((page.items![0] as { blocks: { text: string }[] }).blocks.map(b => b.text)).toEqual(["一"])
   expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual(["a"])
+})
+
+test("箱だけを選ぶと箱のバー、ブロックを 1 つ選ぶとブロックのバーが立つ。バーから縦の位置・横の寄せ・太字を変える", () => {
+  const store = renderBox()
+  const item = () =>
+    pagesOf(store.state.getState().books.n1!)[0]!.items![0] as {
+      props: { vAlign?: string }
+      blocks: { text: string; align: string }[]
+    }
+  const bar = (label: string) => document.querySelector<HTMLElement>(`[role="toolbar"][aria-label="${label}"]`)
+  const press = (root: HTMLElement, label: string) =>
+    fireEvent.click(root.querySelector<HTMLElement>(`[aria-label="${label}"]`)!)
+  const choose = (root: HTMLElement, label: string, option: string) => {
+    press(root, label)
+    const menu = root.querySelector<HTMLElement>(`[role="menu"][aria-label="${label}"]`)!
+    fireEvent.click([...menu.querySelectorAll<HTMLElement>("button")].find(b => b.textContent === option)!)
+  }
+  act(() => store.actions.select("s1", ["a"]))
+  expect(bar("ブロックを変える")).toBeNull()
+  choose(bar("ボックスを変える")!, "縦の位置", "下")
+  expect(item().props.vAlign).toBe("bottom")
+
+  act(() => store.actions.select("s1", ["a-b1"]))
+  expect(bar("ボックスを変える")).toBeNull()
+  choose(bar("ブロックを変える")!, "横の寄せ", "右")
+  press(bar("ブロックを変える")!, "太字")
+  expect(item().blocks[1]).toMatchObject({ text: "**二**", align: "right" })
+})
+
+test("ブロックの字の全部に装飾を付ける。全部にもう付いていれば外し、違う色なら替える", () => {
+  expect(decoratedAll("一**二**", { bold: true })).toBe("**一二**")
+  expect(decoratedAll("**一二**", { bold: true })).toBe("一二")
+  expect(decoratedAll("一\n二", { color: "@matomezu/base:red" })).toBe("{red:一}\n{red:二}")
+  expect(decoratedAll("{red:一二}", { color: "@matomezu/base:red" })).toBe("一二")
+  expect(decoratedAll("{red:一二}", { color: null })).toBe("一二")
+})
+
+test("ブロックを 1 つ選ぶと列の端につまみが出て、ドラッグして離すと幅を書き、中いっぱいまで戻すと幅を消す", () => {
+  const store = renderBox()
+  const block = () =>
+    (pagesOf(store.state.getState().books.n1!)[0]!.items![0] as { blocks: { width?: number }[] }).blocks[1]!
+  const grip = () => document.querySelector<HTMLElement>('[data-block="a-b1"] [data-block-grip="right"]')
+  expect(grip()).toBeNull()
+  act(() => store.actions.select("s1", ["a-b1"]))
+  expect(document.querySelector('[data-block="a-b1"] [data-block-grip="left"]')).toBeNull()
+  const drag = (dx: number) => {
+    fireEvent.pointerDown(grip()!, { button: 0, pointerId: 7, clientX: 200, clientY: 50 })
+    fireEvent.pointerMove(grip()!, { pointerId: 7, clientX: 200 + dx, clientY: 50 })
+    fireEvent.pointerUp(grip()!, { pointerId: 7, clientX: 200 + dx, clientY: 50 })
+  }
+  drag(-60)
+  const narrowed = block().width
+  expect(narrowed).toBeGreaterThan(0)
+  drag(200)
+  expect(block().width).toBeUndefined()
 })

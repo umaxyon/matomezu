@@ -18,5 +18,13 @@ export const BOX_MESSAGES = defineMessages({
   "Update block": { en: "Update block", ja: "ブロックの変更" },
   "Remove blocks": { en: "Remove blocks", ja: "ブロックの削除" },
   "Move block": { en: "Move block", ja: "ブロックの移動" },
+  "Horizontal align": { en: "Horizontal align", ja: "横の寄せ" },
+  "Body decoration": { en: "Decoration", ja: "装飾" },
+  Left: { en: "Left", ja: "左" },
+  Center: { en: "Center", ja: "中央" },
+  Right: { en: "Right", ja: "右" },
+  "Box settings": { en: "Box settings", ja: "ボックスの設定" },
+  "Change box": { en: "Change box", ja: "ボックスを変える" },
+  "Change block": { en: "Change block", ja: "ブロックを変える" },
   "Delete blocks": { en: "Delete blocks", ja: "選んだブロックを削除" },
 })
