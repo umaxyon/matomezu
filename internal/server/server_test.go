@@ -88,7 +88,7 @@ func cleanup(t *testing.T, f func()) {
 // serial は、ほかのテストと並べないテストの印。何もしない。why に並べない訳を書く（test/rules が、Test 関数の最初の文が t.Parallel() か serial かを見張る）
 func serial(_ *testing.T, why string) {}
 
-// crossesHosts は、ホストの入口を開くかペアリングして、ホストをまたいで確かめるテストの印。最初の文（t.Parallel() か serial）のすぐあとに置く。
+// crossesHosts は、ホストどうしの入口を開くかペアリングして、ホストをまたいで確かめるテストの印。最初の文（t.Parallel() か serial）のすぐあとに置く。
 // MATOMEZU_TEST_SKIP_NET=1 のとき（取り込みのキューの普段の回）は流さない。キューは、関わる所が変わった回と全部を流す回に流す
 func crossesHosts(t *testing.T) {
 	if os.Getenv("MATOMEZU_TEST_SKIP_NET") == "1" {
