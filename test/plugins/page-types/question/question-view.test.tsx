@@ -116,3 +116,12 @@ test("クエスチョンを開いている間は、ページ一覧を出さな�
   expect(screen.getByText("一覧の列はどちらに？")).toBeTruthy()
   expect(screen.queryByRole("navigation", { name: "ページ一覧" })).toBeNull()
 })
+
+test("クエスチョンのビューの右クリックで、画面の分割とスクリーンを閉じるのメニューが開く（書く所では開かない）", () => {
+  setup(answering)
+  fireEvent.contextMenu(screen.getByRole("textbox"))
+  expect(screen.queryByRole("menuitem", { name: "画面を分割" })).toBeNull()
+  fireEvent.contextMenu(screen.getByText("一覧の列はどちらに？"))
+  expect(screen.getByRole("menuitem", { name: "画面を分割" })).toBeTruthy()
+  expect(screen.getByRole("menuitem", { name: "スクリーンを閉じる" })).toBeTruthy()
+})

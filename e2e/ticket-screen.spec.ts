@@ -529,7 +529,7 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
   const side = page.getByRole("region", { name: "クエスチョン" })
   await side.getByRole("button", { name: "答える" }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
-  const link = page.getByRole("button", { name: /チケット「T-0001 ログイン画面を直す」へ/ })
+  const link = page.getByRole("button", { name: /チケット「T-0001」へ/ })
   await page.getByRole("button", { name: "次へ" }).click()
   await expect(link).toHaveCount(0)
   await page.getByRole("button", { name: "サブミット" }).click()
