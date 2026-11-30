@@ -32,6 +32,12 @@ declare module "../../../core/catalog" {
 // 戻せないタイプの決め: 答えの形を書いたタイプ（クエスチョンのタイプ）。クエスチョンは AI が作る物なので、作るのも消すのも、AI が中を直すのも画面の履歴に入れない
 export const QUESTION_TYPES: IrreversibleTypeDef = type => type.answer !== undefined
 
+// バインダのページのタイプ pageType で、そのバインダがクエスチョンか
+export const isQuestionType = (catalog: Pick<CoreCatalog, "pageTypes">, pageType: string | undefined): boolean => {
+  const def = pageType === undefined ? undefined : catalog.pageTypes.get(pageType)
+  return def !== undefined && QUESTION_TYPES(def)
+}
+
 // 答えている・サブミットした・キャンセルした・取り下げた
 const STATES = ["answering", "submitted", "cancelled", "withdrawn"] as const
 
