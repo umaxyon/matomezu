@@ -1,5 +1,5 @@
 import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { afterFrames } from "./helpers/frames"
 import { addList, addRow } from "./helpers/list"
 import { addBox, zoomOf } from "./helpers/paper"
@@ -225,7 +225,7 @@ test("行を押して動かすと行のドラッグになり、行の間に光�
   await page.goto(BOOK_SCREEN_URL)
   const first = await addList(page, "左")
   for (const c of ["一", "二", "三"]) await addRow(page, first, c)
-  await (await footerMenuTool(page, "リスト")).click()
+  await pickFooterMenuTool(page, "リスト")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 520, paper.y + 120)
   const add = page.getByRole("dialog", { name: "リストの追加" })
@@ -471,7 +471,7 @@ test("チェック済みを最後に寄せたリストで、チェックの無�
   await drag({ x: two.x + 40, y: two.y + 10 }, { x: done.x + 40, y: done.y + 4 })
   await expect(rows).toHaveText(["三", "二", "一"])
   // 右のリストのチェック済みの行を、左の先頭へ運ぶと、チェック済みの行の並びの中の、ポインタの下の位置（「一」の前）に入る
-  await (await footerMenuTool(page, "リスト")).click()
+  await pickFooterMenuTool(page, "リスト")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 520, paper.y + 120)
   const add = page.getByRole("dialog", { name: "リストの追加" })

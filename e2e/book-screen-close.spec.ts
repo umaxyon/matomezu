@@ -3,7 +3,7 @@
 import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { motionAt, passesMidway, track } from "./helpers/motion"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 const BOOK = "[data-current][data-row='true']:not([data-leaving])"
 const WHOLE_OR_ROW = "[data-over]:not([data-leaving])"
@@ -168,7 +168,7 @@ test("ブックスクリーンと並んだコントロールセンターの書�
   await expect(close).toHaveCount(1)
   await settled(page)
   // コントロールセンターへ戻って、もう一度あおを分割で開き、こんどは書庫から開く: 窓いっぱいに開き、並びのブックスクリーンは開いたまま見えなくなる
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await line.click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(1)

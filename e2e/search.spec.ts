@@ -1,6 +1,7 @@
 // 検索（base の検索ダイアログ。探せるのはマークダウンのページ）: Mod+F で開き、打つと当たりを数えて光らせ、次・前へ移り、置き換え、閉じると今の当たりを選ぶ。
 // ブック全体の検索は、当たりのある次のページを開いて移る。ダイアログは見出しを掴んで動かせる
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { TO_TEXT_START } from "./helpers/keys"
 import { addFromTabs, newBook } from "./helpers/new-book"
 
 // ブックスクリーンでマークダウンのページを作り、ページの原文を text にする
@@ -61,7 +62,7 @@ test("原文の上の方に書き足して後ろのブロックの位置がず�
   await expect(count(page)).toHaveText("1/1")
   await expect.poll(() => lit(page, "matomezu-search")).toBe(2)
   await source(page).click()
-  await page.keyboard.press("ControlOrMeta+Home")
+  await page.keyboard.press(TO_TEXT_START)
   await page.keyboard.insertText("あいう\n\n")
   await expect(source(page)).toHaveValue("あいう\n\n犬\n\nねこ猫ねこ")
   const previewHits = () =>

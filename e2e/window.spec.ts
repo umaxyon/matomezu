@@ -13,7 +13,7 @@ import {
 } from "./fixtures"
 import { onPaper, paper, settled } from "./helpers/paper"
 import { lowerLibrary, splitWith } from "./helpers/split"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedTrashedAt } from "./helpers/stored"
 
 const center = (page: Page) => page.getByRole("heading", { name: "コントロールセンター" })
@@ -35,7 +35,7 @@ test("コントロールセンターへ行き、書庫で開いているブッ�
   await expect(center(page)).toBeHidden()
   await splitWith(page, "画面の構成")
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(0)
   // センターの下の行（巣箱）は無い。書庫で、開いているブックを 2 回押すと、同じブックスクリーンが分けたままカレントスクリーンになる
@@ -52,7 +52,7 @@ test("コントロールセンターへ行き、書庫で開いているブッ�
 
 test("カレントスクリーンを替えるのはブラウザの履歴に 1 つ積み、戻る・進むで戻る", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await expect.poll(() => urlCurrentScreen(page)).toBe(CONTROL_CENTER_SCREEN_DEF)
   await page.goBack()
@@ -66,7 +66,7 @@ test("カレントスクリーンを替えるのはブラウザの履歴に 1 �
 async function startOnCenter(page: Page): Promise<string> {
   await page.goto(BOOK_SCREEN_URL)
   await page.bringToFront()
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: await joinedAiAuth() })).json())
@@ -132,7 +132,7 @@ test("コントロールセンターの間にしおりの「ほか n 件」を�
 
 test("コントロールセンターがカレントスクリーンの間の Esc では、ブックスクリーンへ戻らない", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(center(page)).toBeVisible()
@@ -161,7 +161,7 @@ test("別の窓が、開いているブックをゴミ箱に入れると、そ�
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(1)
   const second = await newPage()
   await second.goto(bookScreenUrl(other))
-  await (await fromMenu(second, "書庫を開く")).click()
+  await pickFromMenu(second, "書庫を開く")
   await lowerLibrary(second)
     .getByRole("button", { name: books[0]?.title ?? "", exact: true })
     .click()
@@ -208,7 +208,7 @@ test("ブラウザの戻るでブックスクリーンへ戻っても、可変�
   await expect(page.locator("[data-print-areas]")).toHaveAttribute("data-print-areas", "3x3")
   await settled(page)
   const grown = (await paper(page).boundingBox())!
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await page.goBack()
   await expect(center(page)).toBeHidden()

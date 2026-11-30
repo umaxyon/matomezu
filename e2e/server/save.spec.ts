@@ -3,6 +3,7 @@ import { SAMPLE_BOOKS } from "../../test/sample-books"
 import { pagesIn } from "../books"
 import { BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test, urlStages } from "../fixtures"
 import { aiPerform } from "../helpers/ai"
+import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
 import { addBox } from "../helpers/paper"
 import { openGeneral } from "../helpers/settings"
@@ -293,7 +294,7 @@ test("AI がマークダウンのページの原文を page-update で変える�
   const field = () => page.getByRole("region", { name: "ソース" }).getByRole("textbox")
   await expect(field()).toHaveValue("# AI の見出し")
   await field().click()
-  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.press(TO_TEXT_END)
   await page.keyboard.type("\n\n本文")
   const textOf = async () => {
     const found = (await bookIn(page, result.book)) as { lineup: unknown[] } | undefined
@@ -343,6 +344,8 @@ test("伝言を書いている間に AI が付ける先の物を消すと、右�
   await page.keyboard.down("ControlOrMeta")
   await page.locator(`[data-item="${two}"]`).click()
   await page.keyboard.up("ControlOrMeta")
+  // 付ける先が選択に合うのは、ポインタを離したあと。合ってから消させる
+  await expect(panel.getByRole("button", { name: "二", exact: true })).toBeVisible()
   const text = panel.getByLabel("伝言", { exact: true })
   await text.fill("書きかけ")
   const remove = (item: string) =>
