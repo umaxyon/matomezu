@@ -211,6 +211,41 @@ func (e *Engine) MovedIfOff(ids []string, pages, folders []json.RawMessage, sett
 	return got.Moved, got.Broken, nil
 }
 
+// PluginProblems は、プラグインごとの問題（設定の追加プラグインの行に出す物）: 読めない物のフォルダの直下の物のうち、そのプラグインの定義のせいで読めない物の数と、
+// 定義の warning のあるプラグインの id。pages・folders は置き場所の行の全部
+func (e *Engine) PluginProblems(pages, folders []json.RawMessage) (out PluginProblems, err error) {
+	p, err := json.Marshal(append([]json.RawMessage{}, pages...))
+	if err != nil {
+		return out, err
+	}
+	f, err := json.Marshal(append([]json.RawMessage{}, folders...))
+	if err != nil {
+		return out, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("engine: %v", r)
+		}
+	}()
+	err = json.Unmarshal([]byte(e.problems(string(p), string(f))), &out)
+	return out, err
+}
+
+// PluginProblems は、エンジンが答えるプラグインごとの問題（Engine.PluginProblems）
+type PluginProblems struct {
+	Unreadable []UnreadableOwned `json:"unreadable"`
+	Warned     []string          `json:"warned"`
+}
+
+// UnreadableOwned は、プラグイン Plugin の定義のせいで読めない、読めない物のフォルダの直下の物の数 Count（Pages は全部がページか）
+type UnreadableOwned struct {
+	Plugin string `json:"plugin"`
+	Count  int    `json:"count"`
+	Pages  bool   `json:"pages"`
+}
+
 // MovedUnit は、読めない物のフォルダへ移る物 1 つ: エントリの種類と id、在った所 Holder（それを並びに持つフォルダの id）、訳の番号、無いタイプ（W027 のとき）
 type MovedUnit struct {
 	ID     string `json:"id"`

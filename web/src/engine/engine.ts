@@ -37,6 +37,7 @@ import {
   checkLibraryLine,
   checkOutsidePageLines,
   movedIfOffOf,
+  pluginProblemsOf,
   purgedRowsOf,
   settleFailedLine,
   settleLibraryOf,
@@ -398,6 +399,12 @@ let lastAdded: readonly Plugin[] = []
   ).catalog.core
   return movedIfOffOf(catalog, pages, folders, restored, now)
 }
+
+// プラグインごとの問題（library.ts の pluginProblemsOf）: 置き場所の行の全部 pages・folders で、読めない物の持ち主ごとの数と、定義の warning のあるプラグイン。設定の画面が聞く
+;(globalThis as { matomezuPluginProblems?: (pages: string, folders: string) => string }).matomezuPluginProblems = (
+  pages,
+  folders,
+) => pluginProblemsOf(assembled, pages, folders)
 
 // 書庫を整えるのに失敗した訳 reason（library.ts の SETTLE_FAILURES の鍵）の warning W033 の 1 行。常駐が、失敗している間だけ持つ
 ;(globalThis as { matomezuSettleFailed?: (reason: string) => string }).matomezuSettleFailed = reason =>

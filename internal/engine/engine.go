@@ -60,6 +60,7 @@ type Engine struct {
 	sysFolders   func() string
 	settle       func(string, string, string, string) string
 	movedIfOff   func(string, string, string, string, string) string
+	problems     func(string, string) string
 	settleFail   func(string) string
 	purge        func(string, string, string) string
 	records      func(string) string
@@ -170,6 +171,7 @@ func New() (*Engine, error) {
 		{"matomezuSettleLibrary", &e.settle},
 		{"matomezuSettleFailed", &e.settleFail},
 		{"matomezuMovedIfOff", &e.movedIfOff},
+		{"matomezuPluginProblems", &e.problems},
 		{"matomezuPurgedRows", &e.purge},
 		{"matomezuSubjectRoles", &e.roles},
 		{"matomezuAiRecords", &e.aiRecords},
