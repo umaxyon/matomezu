@@ -25,6 +25,7 @@
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
 //	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物（書かない）。
 //	                      {"ok", "moved": [{"id", "kind", "holder", "code", "type"}]} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken"}  … 画面から
+//	GET  /api/plugins/problems  プラグインごとの問題（立つときに外した追加プラグイン・定義のせいで読めない物の数・定義の warning のあるプラグイン）  … 画面から
 //	POST /api/view        {"client", "view", "editLocks", "recordLocks", "focused", "seq"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
 //	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）  … 画面から
@@ -215,6 +216,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/message/approve", o.screen(o.approveMessage))
 	mux.Handle("POST /api/message/cancel", o.screen(o.cancelMessage))
 	mux.Handle("POST /api/unreadable/if-off", o.screen(o.movedIfOff))
+	mux.Handle("GET /api/plugins/problems", o.screen(o.pluginProblems))
 	mux.Handle("POST /api/page-users", o.screen(o.pageUsers))
 	mux.Handle("GET /api/ai/view", o.ai(o.aiView))
 	mux.Handle("GET /api/ai/books", o.ai(o.aiBooks))
@@ -500,6 +502,16 @@ func (o Options) movedIfOff(w http.ResponseWriter, r *http.Request) {
 		moved = []engine.MovedUnit{}
 	}
 	writeJSON(w, map[string]any{"ok": true, "moved": moved})
+}
+
+// pluginProblems は、画面の口: プラグインごとの問題（設定の追加プラグインの行に出す物。書かない）
+func (o Options) pluginProblems(w http.ResponseWriter, r *http.Request) {
+	got, err := o.Hub.PluginProblems()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, got)
 }
 
 // pageUsers は、画面の口: ページ ids のそれぞれを使っている見える所のページ（{ users: { id: [ページの id] }, sure }。書かない）

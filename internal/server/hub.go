@@ -139,6 +139,7 @@ type Hub struct {
 	ticks            int64            // フォーカスの順を振る数
 	viewed           chan struct{}    // 窓が見ているものを知らせたら閉じて、作り直す（WaitWindow）
 	plugins          []*plugin.Bundle // 足した追加プラグイン（plugins.go）
+	dropped          []droppedPlugin  // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
 	pluginsVersion   int64            // 追加プラグインが変わるたびに進む
 	disabled         []string         // 利用者が有効にしていない追加プラグインの id（エンジンが無効で組んだ物）
 	enabled          []EnabledPlugin  // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）

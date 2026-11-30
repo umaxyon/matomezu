@@ -74,6 +74,21 @@ func Build(dir string, modules Modules) (*Bundle, error) {
 	return b, nil
 }
 
+// ManifestID は dir の matomezu.json が名乗る id（読めなければ空）。ほかのフィールドは確かめない（足せなかった追加プラグインを、名乗った id で示すのに使う）
+func ManifestID(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, ManifestFile))
+	if err != nil {
+		return ""
+	}
+	var m struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(b, &m) != nil {
+		return ""
+	}
+	return m.ID
+}
+
 // readManifest は dir の matomezu.json を読む。フィールドが足りない・知らないフィールドがある・入口がフォルダの外を指すなら error
 func readManifest(dir string) (Manifest, error) {
 	var m Manifest

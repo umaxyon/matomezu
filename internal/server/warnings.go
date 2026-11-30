@@ -37,12 +37,15 @@ func (h *Hub) SetWindowWarnings(clientID string, warnings json.RawMessage) (bool
 	return true, nil
 }
 
-// Warnings は今の warning の 1 行ずつ: 定義の warning、書庫の木の決まりが破れている warning、読めない物のフォルダの warning、書庫を整えるのに失敗している warning、warning のあるブック（ブックの並びの順）、
+// Warnings は今の warning の 1 行ずつ: 定義の warning、立つときに読めずに外した追加プラグイン、書庫の木の決まりが破れている warning、読めない物のフォルダの warning、書庫を整えるのに失敗している warning、warning のあるブック（ブックの並びの順）、
 // 効かないアノテーション、窓が見つけた warning（同じ 1 行は 1 つ）
 func (h *Hub) Warnings() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := slices.Clone(h.engine.Warnings())
+	for _, d := range h.dropped {
+		out = append(out, d.line)
+	}
 	if h.libraryWarning != "" {
 		out = append(out, h.libraryWarning)
 	}
