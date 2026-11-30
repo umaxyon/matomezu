@@ -96,7 +96,6 @@ test("分割した右のステージを閉じると、左のステージが画�
 test("ハンドの道具ではドラッグで紙がずれ、ずらせるのは紙の周りの余白までで止まる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   await page.getByRole("button", { name: "選択ツール" }).click()
-  await page.getByRole("button", { name: "付け替えツール" }).click()
   await expect(page.getByRole("button", { name: "ハンドツール" })).toBeVisible()
   const paper = page.getByRole("img", { name: "紙" })
   const stage = page.getByRole("region", { name: "ステージ" })

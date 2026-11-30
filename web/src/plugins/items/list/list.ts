@@ -15,7 +15,7 @@ import { LIST_MIN, LIST_SIZE, listCaptionWidth, MAX_ROW_LINES, placedListWidth }
 
 // 行の項目（箱の項目と同じ並びに、チェックの印）
 export const RowPropsSchema = z.strictObject({
-  ...textProps("left"),
+  ...textProps("left", true),
   checked: z.boolean().optional(), // チェックが入っているか（チェックリストのときだけ）
   lines: z.number().int().min(0).max(MAX_ROW_LINES).optional(), // 本文を見せる行数（無ければリストでそろえる。size.ts）
 })

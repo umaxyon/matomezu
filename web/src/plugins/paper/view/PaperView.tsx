@@ -2,11 +2,12 @@
 // 表に無い紙は代わりの紙に「不明な紙」と示す。
 // 画面のどこを右クリックしても、紙のメニュー（paper-context）を開く。
 // アイテムを置こうとしている間は、ポインタに点線の箱が付いてきて、押すと置く（paper-place。紙からはみ出す所では薄く出し、置かない）。
-// ポインタが子を持てる形の上なら、その中へ入る（入る先の形を、付け替えの道具の落とす先と同じに示す。placing/items.ts の placeTarget）。
+// ポインタが子を持てる形の上なら、その中へ入る（入る先の形を、ドラッグで落とす先と同じに示す。placing/items.ts の placeTarget）。
 // 選択の道具で何も無い所からドラッグすると、四角にかかったページの形と、両端がその形の線を選ぶ（Mod なら選択に足す。placing/selection.ts の sweptItems）。
 // 選択の道具では、アイテムを押すと選び、Mod を押していれば選択に足す・外す（外すのは動かさずに離したとき。placing/selection.ts の pressSelection）。選んでいる物の 1 つを押して動かさずに離すと、その 1 つに選び直す。
 // ドラッグで選んでいる形を動かす（離したときに paper-move。つなぐものは動かさず、親の違う形が混じっていれば動かさない）。ドラッグ中は、動かすアイテムを少し透かしてポインタに付け、
-// ほかのアイテムは薄くして動かさない。アイテム 1 つなら、通り道（items.ts の trackDrag）を覚え、正面から半分入った相手をその場で入れ替えて描く（dragging）。ダブルクリックで、その 1 つを選んで中身を編集する（paper-edit）。何も無い所を押すと選択を外す。
+// ほかのアイテムは薄くして動かさない。アイテム 1 つなら、通り道（items.ts の trackDrag）を覚え、正面から半分入った相手をその場で入れ替えて描く（dragging）。
+// アイテム 1 つを、今の親と違う子を持てる形（またはページ）の上で離すと、その中へ入れる（paper-reparent。ポインタの下の一番内側の子を持てる形。入る先とその祖先は薄くせず、点線の枠で示す）。ダブルクリックで、その 1 つを選んで中身を編集する（paper-edit）。何も無い所を押すと選択を外す。
 // アイテムを右クリックすると、そのアイテムを選んで（選んでいたなら選択はそのまま）アイテムのメニュー（item-context）を開く。
 // アイテムを 1 つだけ選んでいて、そのアイテムの大きさを変えられるなら、四辺と四隅をつかんで大きさを変えられる（印は出さず、ポインタの形だけが変わる。
 // 辺はその辺だけ、角は 2 つの辺を動かす。離したときに paper-resize。つかんで動かしている間は、ほかのアイテムを薄くする）。
@@ -71,7 +72,7 @@ import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
   type Came,
   dragging,
-  dropTarget,
+  dragHolders,
   lifted,
   movableTogether,
   PAPER_DROP,
@@ -83,6 +84,8 @@ import {
   PAPER_RESIZE,
   pastedAt,
   pressSelection,
+  reparentTarget,
+  STAY,
   shapesIn,
   sweptBox,
   sweptItems,
@@ -91,7 +94,6 @@ import {
 } from "../placing"
 import { settledDraft } from "../placing/draft"
 import { shiftedBy, shownShape, slidShapes } from "../placing/shown"
-import { REPARENT_TOOL } from "../tools"
 import { Item } from "./PaperItem"
 import styles from "./PaperView.module.css"
 import { type Placing, usePlaceTarget } from "./use-place-target"
@@ -252,7 +254,7 @@ interface Drag {
   came: Came
   prev: Point
   swapped: boolean // このドラッグで入れ替えが起きたか（起きたら、動かす形の線は留まらずに一番よい形を追う）
-  reparent: boolean // 付け替えの道具のドラッグか（入れ替えずに、離した所の下の形の中へ入れる）
+  dropInto: ShapeParent | typeof STAY // 離すと入れる先（reparentTarget）。今の親と同じなら STAY（入れ替えながら今の親の中で動かす）
   movable: boolean // 動かせるか（動かせなければ、押して離したときの選び直しだけをする）
   release: readonly string[] | null // 動かさずに離したときの選択（変えなければ null）
   travelled: boolean // ポインタが動いたか
@@ -322,8 +324,8 @@ function PageItems({
   })
   const move = useCommand(PAPER_MOVE.id)
   const reparent = useCommand(PAPER_REPARENT.id)
-  // 付け替えの道具のドラッグで、離すと入れる先（形の id。null はページ。ドラッグしていなければ undefined）
-  const [target, setTarget] = useState<string | null | undefined>(undefined)
+  // 形 1 つのドラッグで、離すと入れる先（形の id。ページなら PAGE_ITSELF。入れないなら STAY）
+  const [target, setTarget] = useState<ShapeParent | typeof STAY>(STAY)
   const edit = useCommand(PAPER_EDIT.id)
   const openMenu = useContextMenu(ITEM_CONTEXT)
   const { select } = useActions()
@@ -343,16 +345,13 @@ function PageItems({
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>, id: string) => {
     if (e.button !== 0 || pans || stage.placing !== NO_PLACING) return
-    const reparenting = stage.tool === REPARENT_TOOL.id
-    // 付け替えは押した形 1 つだけを動かす。選択の道具は Mod で足す・外す（placing/selection.ts の pressSelection）
-    const press = reparenting
-      ? { now: [id], drag: [id], release: null }
-      : pressSelection(page, stage.selection, id, { mod: modPressed(e), followed })
+    // Mod で足す・外す（placing/selection.ts の pressSelection）
+    const press = pressSelection(page, stage.selection, id, { mod: modPressed(e), followed })
     select(press.now)
     if (followed) return
     const items = shapesIn(page, press.drag)
     // 動かせないとき（認可ステップが止めるなど、コマンドを押せない。親の違う形が混じっている）は選ぶだけ
-    const movable = (reparenting ? reparent.enabled : move.enabled) && opened && movableTogether(catalog, page, items)
+    const movable = move.enabled && opened && movableTogether(catalog, page, items)
     if (!movable && press.release === null) return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = {
@@ -362,7 +361,7 @@ function PageItems({
       came: {},
       prev: { x: 0, y: 0 },
       swapped: false,
-      reparent: reparenting,
+      dropInto: STAY,
       movable,
       release: press.release,
       travelled: false,
@@ -375,11 +374,15 @@ function PageItems({
     if (screen.x !== 0 || screen.y !== 0) d.travelled = true
     if (!d.movable) return
     const by = toPaperDelta(stage, screen)
-    if (d.reparent) {
+    if (d.items.length === 1 && opened) {
+      const id = d.items[0] as string
+      // ポインタの下で一番内側の子を持てる形（無ければページ）が今の親と違えば、離すとそこへ入れる（その間は入れ替えない）
       const at = localOf(e)
       const point = at === NO_POINT ? NO_PAPER : toPaperAt(at)
-      setTarget(point !== NO_PAPER ? dropTarget(catalog, page, d.items[0] as string, point) : null)
-    } else if (d.items.length === 1 && opened) {
+      d.dropInto = reparent.enabled && point !== NO_PAPER ? reparentTarget(catalog, page, id, point) : STAY
+      setTarget(d.dropInto)
+    }
+    if (d.items.length === 1 && opened && d.dropInto === STAY) {
       const id = d.items[0] as string
       d.came = trackDrag(catalog, page, id, d.prev, by, d.came)
       // 入れ替えが起きたら覚える（このドラッグの終わりまで）
@@ -398,18 +401,18 @@ function PageItems({
     if (d?.pointer !== e.pointerId) return
     drag.current = null
     setMoved(null)
-    setTarget(undefined)
+    setTarget(STAY)
     settled.current = new Set(d.items)
     if (drop && !d.travelled && d.release) select(d.release)
     if (!drop || !d.movable || !moved || (moved.x === 0 && moved.y === 0)) return
-    if (d.reparent) reparent.run({ item: d.items[0] as string, parent: target ?? PAGE_ITSELF, by: moved })
+    if (d.dropInto !== STAY) reparent.run({ item: d.items[0] as string, parent: d.dropInto, by: moved })
     else move.run({ items: d.items, by: moved, came: d.came })
   }
   const shift = moved && toPaperDelta(stage, moved)
   const d = drag.current
   const dragged = shift && d ? d.items : []
   const plan =
-    shift && opened && d?.items.length === 1 && !d.reparent
+    shift && opened && d?.items.length === 1 && d.dropInto === STAY
       ? dragging(catalog, page, d.items[0] as string, shift, d.came)
       : null
   // ドラッグ中にずらして描く量（紙の上）
@@ -465,6 +468,8 @@ function PageItems({
   }
 
   // 形 1 つと、その中の子の形（子は親の左上からの位置で、親の中に描く）
+  // 離すと入る先とその祖先（ドラッグ中も薄くしない）と、動かしている形の祖先（手前に出す）
+  const { holding, lifting } = dragHolders(page, target, into, dragged)
   const render = (item: PlacedShape, shift: Point | null): ReactNode => (
     <Item
       key={item.id}
@@ -496,6 +501,8 @@ function PageItems({
       }}
       selected={stage.selection.includes(item.id)}
       dropTarget={target === item.id || into === item.id}
+      holdsDropTarget={holding.has(item.id)}
+      holdsDragged={lifting.has(item.id)}
       shift={shift}
       dragged={dragged}
       resizing={resizing}

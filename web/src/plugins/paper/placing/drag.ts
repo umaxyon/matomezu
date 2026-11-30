@@ -8,12 +8,14 @@
 //   通り道を覚えるのは、相手の上を回り込んで反対側へ出たときに、通り抜けたのと同じに見えて入れ替わらないようにするため。
 //   来た向きと逆へ動いて相手から抜けたら、覚えた向きを忘れる（引き返した）
 // - 離したとき: 入れ替えた相手とまだ近ければ、動かした箱を相手の向こう側へ寄せる（入れ替えを仕上げる）。
-//   入れ替えていない相手と近ければ、動かした箱を相手の手前（来た側）へ戻す（相手は動かさない）。
+//   入れ替えていない相手と近ければ、動かした箱を、どの相手とも近すぎない一番近い所（相手の辺に沿わせた所から）へ寄せる（相手は動かさない）。
+//   そこが無ければ、相手の手前（来た側）へ戻す。
 //   それでも紙からはみ出す・近すぎる組が残るなら、ここでは決まらない（null。画面は、動かす量を clampBy で切り詰め、収まる一番近い所まで戻して落とす。items.ts の nearestMove）
 // - 何個かまとめて動かすときは入れ替えず、近すぎる相手の手前へまとめて戻すだけ
 
 import type { Point, Rect, Size } from "../../../plugin-api"
 import { type Axis, apart, evenGap, type Gap, inPaper, LEN, newClash, tooClose } from "../../base"
+import { edgeLines, nearestOf } from "./spots"
 
 export type Dir = "left" | "right" | "up" | "down"
 export const DIRS = ["left", "right", "up", "down"] as const
@@ -142,7 +144,9 @@ export function dropRects(
     const hits = near.filter(o => seen[o] === d0).map(o => ({ r: now.get(o) as Rect, gap: gap(id, o) }))
     m = beside(m, hits, d0, true)
   }
-  // 入れ替えていない相手と近ければ、手前へ戻す
+  // 入れ替えていない相手と近ければ、一番近い空いた所へ寄せる（無ければ手前へ戻す）
+  const clear = nearestClear(now, id, m, swapped, paper, gap)
+  if (clear) m = clear
   const ahead = [...now]
     .filter(([o, r]) => o !== id && !swapped.includes(o) && tooClose(m, r, gap(id, o)))
     .map(([o, r]) => ({ r, gap: gap(id, o), d: seen[o] ?? fromStart(start, r) }))
@@ -157,6 +161,17 @@ export function dropRects(
     )
   now.set(id, m)
   return inPaper(m, paper) && !newClash(before, now, gap) ? now : null
+}
+
+// 動かす箱 id を四角 m に置くとき、入れ替えていない相手と近すぎるなら、どの箱とも近すぎない一番近い所（m の位置と、ほかの箱の辺に沿わせた位置の組から）。
+// 近すぎなければ m、空いた所が無ければ null
+function nearestClear(now: Rects, id: string, m: Rect, swapped: readonly string[], paper: Size, gap: Gap): Rect | null {
+  const others = [...now].filter(([o]) => o !== id)
+  const clashes = (r: Rect) => others.some(([o, x]) => tooClose(r, x, gap(id, o)))
+  if (!others.some(([o, r]) => !swapped.includes(o) && tooClose(m, r, gap(id, o)))) return m
+  const { xs, ys } = edgeLines(others, m, o => gap(id, o))
+  const at = nearestOf([m.x, ...xs], [m.y, ...ys], m, p => inPaper({ ...m, ...p }, paper) && !clashes({ ...m, ...p }))
+  return at && { ...m, ...at }
 }
 
 // 動かすアイテム ids の外接の四角が、紙 paper（左上は 0,0）からはみ出さないよう、動かす量 by を軸ごとに切り詰めた量
