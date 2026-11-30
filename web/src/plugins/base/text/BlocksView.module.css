@@ -1,0 +1,30 @@
+/* ブロックの並び（寸法は blocks.ts と text-fields.ts の TEXT_LOOK と同じ値にする）。字の形は、並びを置く形の CSS が決める */
+.blocks {
+  position: relative;
+  flex: none;
+}
+.block {
+  position: absolute;
+}
+.block[data-align="left"] {
+  text-align: left;
+}
+.block[data-align="center"] {
+  text-align: center;
+}
+.block[data-align="right"] {
+  text-align: right;
+}
+/* 区切り線: 線の上下に間をとり、形の中いっぱいに引く */
+.rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 3px 0;
+  border: 0;
+  border-top: 1px solid var(--block-line);
+}
+.line {
+  height: 18px;
+  white-space: pre;
+}

@@ -15,6 +15,21 @@ export {
   textBlock,
   textBlockHeight,
 } from "./block"
+export {
+  BLOCK_RULE,
+  type Block,
+  type BlockLook,
+  BlockSchema,
+  type BlocksLayout,
+  blockColumn,
+  blockSides,
+  blocksHeight,
+  blocksLabel,
+  blocksLayout,
+  blocksPlaceWidth,
+  blockWidthAfter,
+  type LaidBlock,
+} from "./blocks"
 export { TEXT_COLORS } from "./colors"
 export {
   clampRich,
