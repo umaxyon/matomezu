@@ -111,8 +111,8 @@ test("書いて空にしたブロックは消え、箱を選ぶ", () => {
   expect(stage().selection).toEqual(["a"])
 })
 
-test("＋文追加で一番下に足すブロックを書き、書けば足してそのブロックを選ぶ。空のまま終えれば何も足さない", () => {
-  const { store, stage, shape, texts, input, key, write } = renderBox()
+test("＋文追加で一番下に足すブロックを書き、書けば足して箱を選んだまま。空のまま終えれば何も足さない", () => {
+  const { store, stage, texts, input, key, write } = renderBox()
   act(() => store.actions.select("s1", ["a"]))
   const add = () => fireEvent.click([...document.querySelectorAll("button")].find(b => b.textContent === "＋文追加")!)
   act(() => void add())
@@ -125,7 +125,7 @@ test("＋文追加で一番下に足すブロックを書き、書けば足し�
   write("三")
   key("Escape")
   expect(texts()).toEqual(["一", "二", "三"])
-  expect(stage().selection).toEqual([shape("a").blocks![2]!.id])
+  expect(stage().selection).toEqual(["a"])
 })
 
 test("書いている間は、書いている字で箱を伸ばした下書きを描き、下の形を押して見せる。書き終えたページは、その見え方と同じ", () => {
@@ -182,6 +182,7 @@ test("箱を置くと、選んで最初のブロックを書き始める。何�
   key("Escape")
   await steps()
   expect(texts(again)).toEqual(["新しい"])
+  expect(stage().selection).toEqual([again]) // 置いた箱を選んだまま
   act(() => void store.actions.command("s1", "@matomezu/base:undo"))
   expect(page().items).toHaveLength(1) // 置いたのと書いたのは 1 段
 })

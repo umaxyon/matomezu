@@ -75,13 +75,13 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
   const ids = w.blocks.map(b => b.id)
   const at = w.target.block === NEW_BLOCK ? ids.length : ids.indexOf(w.target.block)
   const to = step ? cycled(ids.length + (w.target.block === NEW_BLOCK ? 1 : 0), at, step) : at
-  // 書き終えたあとに選ぶ物と、続けて書くか
+  // 書き終えたあと、続けて書くなら、巡った先のブロック（巡って自分に戻れば、書いたブロック written）を選んで書く。
+  // 続けて書かなければ、選びは書いている間のまま（ブロックを書いていたらそのブロック、足すブロックなら箱）
   const after = (written: string | null) => {
     const next = to !== at ? ids[to] : written
-    if (step && next) {
-      a.select([next])
-      a.setEditing(BLOCK_WRITE)
-    } else if (written) a.select([written])
+    if (!step || !next) return
+    a.select([next])
+    a.setEditing(BLOCK_WRITE)
   }
   // 書き換え（その場の編集をやめてから、結果で選び直す。やめる前に選ぶと、やめるのが続けて書くのを消す）
   let done: ReturnType<Actions["perform"]> | null = null
