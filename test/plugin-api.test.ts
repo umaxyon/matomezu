@@ -542,6 +542,7 @@ test("matomezu/ui が出す名前", () => {
     "useBook",
     "useBookById",
     "useBookOpenChoice",
+    "useBookWork",
     "useBrowserBack",
     "useClickOrDouble",
     "useCloseLeftSidePanel",
