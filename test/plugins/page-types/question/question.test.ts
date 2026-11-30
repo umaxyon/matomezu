@@ -203,3 +203,22 @@ test("クエスチョンのページは page-add では AI も作れず（作る
     ).ok,
   ).toBe(false)
 })
+
+test("答えている途中のクエスチョンが在るワーカーブックは、ワークルームを消しても消えず、きっかけの操作ごと断る。決着すれば消せる", () => {
+  const { act, ai, room, book } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as { book: string; binder: string }
+  const opened = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder })
+  const id = opened.result?.sheet as string
+  const removed = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
+  expect(removed).toMatchObject({ ok: false, reason: "denied", permission: "@matomezu/base:answering-binder" })
+  expect(book(asked.book).id).toBe(asked.book)
+  const settled = act(
+    USER,
+    "@matomezu/base:answer-sheet-settle",
+    { book: asked.book, outcome: "cancelled" },
+    { record: id },
+  )
+  expect(settled.ok).toBe(true)
+  const again = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
+  expect(again.ok).toBe(true)
+})
