@@ -328,7 +328,8 @@ function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean
   })
 }
 
-// 行った後: 利用者が、答えの形を書いたタイプのページの名前・中身を変えて（ほかの所から動かしてきた物も）いないか、そのタイプのバインダの名前を変えていないか
+// 行った後: 利用者が、答えの形を書いたタイプのページの名前・中身を変えて（ほかの所から動かしてきた物も）いないか、そのページをバインダから 1 枚だけ消していないか、
+// そのタイプのバインダの名前を変えていないか
 function keepsUserQuestion(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind === "record" || c.kind === "place" || isAI(c.actor)) return true
   const rewritten = (p: { change: string; fields: readonly string[]; items: readonly string[] }) =>
@@ -342,6 +343,15 @@ function keepsUserQuestion(c: PermissionCheck, input: PermissionInput): boolean 
     return found === NO_PAGE || !takesAnswers(input.catalog, found.page.type)
   })
   const before = c.before
+  // クエスチョンのページは 1 枚ずつ消さない（バインダごと消す）
+  const wholeKept =
+    !before ||
+    c.changes.pages.every(p => {
+      if (p.change !== "removed") return true
+      const was = findPage(before, p.id)
+      if (was === NO_PAGE || was.binder === NO_BINDER || !takesAnswers(input.catalog, was.page.type)) return true
+      return findBinder(after, was.binder.id) === NO_BINDER
+    })
   const namesKept =
     !before ||
     bindersOf(after).every(b => {
@@ -349,14 +359,14 @@ function keepsUserQuestion(c: PermissionCheck, input: PermissionInput): boolean 
       const was = findBinder(before, b.id)
       return was === NO_BINDER || was.title === b.title
     })
-  return pagesKept && namesKept
+  return pagesKept && wholeKept && namesKept
 }
 
 export const QUESTION_BY_AI = kit.definePermission({
   id: "question-by-ai",
   title: "Only an AI writes a question",
   aiDescription:
-    "pages whose page type takes answers (question pages) are written only by an AI: the user cannot make them or change their names and contents, only move them",
+    "pages whose page type takes answers (question pages) are written only by an AI: the user cannot make them, change their names and contents, or remove one of them by itself (only the whole question), only move them",
   denies: deniesUserQuestion,
   keeps: keepsUserQuestion,
 })
