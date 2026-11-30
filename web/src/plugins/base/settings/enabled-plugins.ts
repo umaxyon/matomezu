@@ -5,6 +5,7 @@ import { z } from "zod"
 import type { MessageKey } from "../../../core/catalog"
 import { BROKEN } from "../../../core/folders"
 import type { UnreadableItem } from "../../../core/folders-unreadable"
+import type { Warning } from "../../../core/warnings"
 import { isBuiltin, type Plugin } from "../../../store/plugin"
 import type { PluginProblems } from "../../../store/state"
 import { kit } from "../kit"
@@ -77,3 +78,11 @@ export function droppedRowsOf(problems: PluginProblems | undefined, running: rea
     return { name: d.id, folder: shared ? d.folder : null, counted: live ? null : d.id }
   })
 }
+
+// 窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット。常駐の plugin_problems.go の windowWarnedCodes と同じ）
+const WINDOW_WARNED: ReadonlySet<string> = new Set(["W016", "W017"])
+
+// この窓が見つけた warning warnings のうち、定義の一部が効いていないプラグイン
+export const windowWarnedOf = (warnings: readonly Warning[]): string[] => [
+  ...new Set(warnings.flatMap(w => (WINDOW_WARNED.has(w.code) ? [w.plugin] : []))),
+]

@@ -1,4 +1,4 @@
-// プラグインごとの問題（設定の追加プラグインの行に出す物）: 書庫を整えて読めない物のフォルダへ移った物の、原因の定義のプラグインと、定義の warning のあるプラグイン
+// プラグインごとの問題（設定画面の追加プラグインの行に出す物）: 書庫を整えて読めない物のフォルダへ移った物の、原因の定義のプラグインと、定義の warning のあるプラグイン
 
 import { expect, test } from "bun:test"
 import { settleLibraryOf, warnedPluginsOf } from "../../web/src/engine/library"

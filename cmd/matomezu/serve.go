@@ -106,7 +106,7 @@ func (c *serveCmd) Run() error {
 	}
 	// 追加プラグインは、書庫を開く前に変換して渡す（立つときの確かめから、追加プラグインの物を機能台帳に入れて行う）。
 	// 変換できないか台帳アセンブルで食い違う追加プラグインは外して立て、理由をログに残す（ほかのブックまで開けなくしない）
-	// 外した物は常駐が覚え、設定の追加プラグインの行と AI の actions の warning に出す
+	// 外した物は常駐が覚え、設定画面の追加プラグインの行と AI の actions の warning に出す
 	var added []*plugin.Bundle
 	type notBuilt struct {
 		dir string

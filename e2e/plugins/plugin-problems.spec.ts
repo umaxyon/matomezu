@@ -1,8 +1,19 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { BOOK_SCREEN_URL, expect, test } from "../fixtures"
 import { openSettings, settingsDialog } from "../helpers/settings"
 
-// 設定の追加プラグインの行の問題: 立つときに読めずに外した追加プラグイン（ex17 は matomezu.json の版が形に合わない）は、押せないスイッチの行に訳の短い文を出し、
+// 設定画面の追加プラグインの行の問題: 立つときに読めずに外した追加プラグインは、押せないスイッチの行に訳の短い文を出し、
 // そのプラグインのタイプのページが読めない物のフォルダにあれば、数と［開く］を出す
+
+// 立つときに読めない追加プラグイン ex17 のフォルダ（matomezu.json の版が形に合わない。一時のフォルダに作る）
+const broken = join(mkdtempSync(join(tmpdir(), "matomezu-e2e-")), "ex17")
+mkdirSync(broken)
+writeFileSync(
+  join(broken, "matomezu.json"),
+  JSON.stringify({ id: "ex17", version: "one", engine: "index.ts", ui: "ui.tsx" }),
+)
 
 const page = (id: string, type: string) => ({
   kind: "page",
@@ -14,7 +25,7 @@ const page = (id: string, type: string) => ({
   items: [],
 })
 test.use({
-  hostArgs: ["--plugin", "test/added-plugins/ex2", "--plugin", "test/added-plugins/ex17"],
+  hostArgs: ["--plugin", "test/added-plugins/ex2", "--plugin", broken],
   books: [{ id: "book-1", title: "ブック", lineup: [page("flow-p1", "ex2:flow"), page("stamp-p1", "ex17:board")] }],
 })
 

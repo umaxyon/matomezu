@@ -185,7 +185,7 @@ export const DataSchema = z.object({
   enabledPlugins: z.array(EnabledPluginSchema).optional(),
   touched: z.record(z.string(), z.string()).optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
-  // 設定の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
+  // 設定画面の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
   pluginProblems: z
     .object({
       dropped: z.array(z.object({ id: z.string().optional(), folder: z.string() })),

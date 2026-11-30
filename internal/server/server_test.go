@@ -453,7 +453,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if c := catalog(); strings.Contains(c, `"id":"ex2:`) || !strings.Contains(c, "W032 : the library: 1 thing(s)") || !strings.Contains(c, "(W027 x 1)") || strings.Contains(c, "W027 ex2") {
 		t.Fatalf("catalog after removing = %s", c)
 	}
-	// 設定の追加プラグインの行に出す物: 外したプラグインのせいで読めない物の数
+	// 設定画面の追加プラグインの行に出す物: 外したプラグインのせいで読めない物の数
 	if _, got := send(t, "GET", s.URL+"/api/data", "", nil); !regexp.MustCompile(`"pluginProblems":\{"dropped":\[\],"owners":\{"[^"]+":\["ex2"\]\},"warned":\[\]\}`).MatchString(got) {
 		t.Fatalf("problems after removing = %s", got)
 	}

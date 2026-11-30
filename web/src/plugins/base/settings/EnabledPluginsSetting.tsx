@@ -27,6 +27,7 @@ import {
   pluginLabel,
   type RowProblems,
   rowProblemsOf,
+  windowWarnedOf,
   withPluginEnabled,
 } from "./enabled-plugins"
 
@@ -35,9 +36,6 @@ interface Problem {
   text: string
   open?: true
 }
-
-// 窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット。常駐の plugin_problems.go の windowWarnedCodes と同じ）
-const WINDOW_WARNED = new Set(["W016", "W017"])
 
 // 値が無いときの有効なプラグイン（無し）
 const NO_PLUGINS: readonly string[] = []
@@ -70,7 +68,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const hostProblems = useMatomezuState(s => s.hostPlugins?.problems)
   const unreadable = useMatomezuState(s => s.unreadableFolder)
   const layoutWarnings = useLayoutWarnings()
-  const own = layoutWarnings.flatMap(w => (WINDOW_WARNED.has(w.code) ? [w.plugin] : []))
+  const own = windowWarnedOf(layoutWarnings)
   // 常駐が数えた問題の行（読めない物のフォルダにある物と、定義の一部が効いていない）
   const hostLines = ({ unreadable: count, warned }: RowProblems): Problem[] => [
     ...(count
