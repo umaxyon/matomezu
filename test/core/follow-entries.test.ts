@@ -52,6 +52,52 @@ const RENAME = action("card-rename", {
   run: ((now: object, args: { label: string }) => ({ next: { ...now, label: args.label }, result: {} })) as never,
 })
 
+// 書庫の表をそのまま書き換える、書庫が対象のアクション
+const edit = (id: string, change: (l: Library) => Library) =>
+  action(id, {
+    target: "library",
+    permissionScope: "unknown",
+    run: ((library: Library) => ({ next: change(library), result: {} })) as never,
+  })
+// 書庫の表を、型を問わずに書き換える（テストの中だけ）
+type Tables = {
+  pages: Record<string, Record<string, unknown>>
+  folders: Record<string, { lineup: readonly unknown[] }>
+}
+const loose = (change: (t: Tables) => Tables) => (l: Library) => change(l as never) as never as Library
+const EDITS: ActionDef[] = [
+  edit(
+    "page-made",
+    loose(t => ({
+      pages: { ...t.pages, p3: { ...t.pages.p2, id: "p3", title: "P3" } },
+      folders: {
+        ...t.folders,
+        b2: { ...t.folders.b2, lineup: [...(t.folders.b2?.lineup ?? []), { kind: "page", id: "p3" }] },
+      },
+    })),
+  ),
+  edit(
+    "page-turned",
+    loose(t => ({ ...t, pages: { ...t.pages, p2: { ...t.pages.p2, orientation: "portrait" } } })),
+  ),
+  edit(
+    "page-removed",
+    loose(t => {
+      const { p2: _, ...pages } = t.pages
+      return { pages, folders: { ...t.folders, b2: { ...t.folders.b2, lineup: [] } } }
+    }),
+  ),
+  action("book-grown", {
+    target: "book",
+    permissionScope: "book",
+    attach: { books: true },
+    run: ((book: { lineup: readonly { id: string }[] }) => ({
+      next: { ...book, lineup: [...book.lineup, { ...book.lineup[0], id: "p9", title: "P9" }] },
+      result: {},
+    })) as never,
+  }),
+]
+
 // 応じた変わりを 1 件ずつタリーに書く（id はブック・ページの id、名前は変わりの種類）
 const tallyOf = (c: FollowedEntryChange) => ({
   records: [{ subject: TALLY, id: `t-${c.id}`, record: { id: `t-${c.id}`, label: c.kinds.join(",") } } as never],
@@ -84,9 +130,9 @@ const catalogOf = (steps: readonly (FollowStepDef | EntryFollowStepDef)[], cente
         id: "@ex/card",
         subjects: [subject(CARD)],
         backyards: [{ id: YARD }],
-        actions: [RETITLE, TRASH, RENAME],
+        actions: [RETITLE, TRASH, RENAME, ...EDITS],
         followSteps: steps.filter(s => s === ECHO_TALLY),
-        controlCenters: [{ id: CENTER, actions: [TRASH.id], subjects: center }],
+        controlCenters: [{ id: CENTER, actions: [TRASH.id, ...EDITS.map(e => e.id)], subjects: center }],
       } as never),
       defineBuiltin({
         id: "@ex/tally",
@@ -154,6 +200,17 @@ test("どのアクションの道でも、見るブック・ページの変わ�
     ["タイプで見れば、どこのページでも", [DRAWINGS], "page-retitle", { title: "X" }, { page: "p2" }, ["t-p2:title"]],
     // ゴミ箱に入れたブックの中のページは、置き場の変わり（ゴミ箱の中か）として渡す
     ["ゴミ箱に入れたブックの中のページ", [DRAWINGS], "book-trash", {}, undefined, ["t-p1:place"]],
+    ["作ったページ", [DRAWINGS], "page-made", {}, undefined, ["t-p3:made"]],
+    ["名前のほかが変わったページ", [DRAWINGS], "page-turned", {}, undefined, ["t-p2:content"]],
+    ["完全に消えたページ", [DRAWINGS], "page-removed", {}, undefined, ["t-p2:removed"]],
+    [
+      "バックヤードのブックに足したページと、そのブック",
+      [IN_YARD],
+      "book-grown",
+      {},
+      { book: "b1" },
+      ["t-p9:made", "t-b1:content"],
+    ],
   ]
   const moved = world()
   // ゴミ箱に入れる b1 は書庫ホームのブックにする（バックヤードからはゴミ箱に入れられない）
@@ -236,7 +293,7 @@ test("フォローステップがバックヤードの中にした事（ブッ�
   expect((done as { followed?: unknown }).followed).toBeUndefined()
 })
 
-test("コントロールセンターは、応じて書く種類を数えない。ロック中のレコードに応じる側が当たれば、ページの操作ごと断る", () => {
+test("コントロールセンターは、応じて書く種類を数えない。ロックしたレコード（認可ステップ）に応じる側が当たれば、ページの操作ごと断る", () => {
   expect(tallies(perform([IN_YARD], "page-retitle", { title: "X" }, { page: "p1" }, world(), [CARD]))).toEqual([
     "t-p1:title",
   ])
@@ -245,4 +302,12 @@ test("コントロールセンターは、応じて書く種類を数えない�
     ok: false,
     reason: "denied",
   })
+})
+
+test("台帳に無いバックヤード・ページのタイプを見るステップは、効かずに warning を残す", () => {
+  const lost = (watches: EntryFollowStepDef["watches"]) =>
+    catalogOf([{ ...IN_YARD, watches }]).warnings.filter(w => w.code === "W034").length
+  expect([lost({ booksIn: "@ex/card/none" }), lost({ pagesOfType: "@ex/none" }), lost(IN_YARD.watches)]).toEqual([
+    1, 1, 0,
+  ])
 })

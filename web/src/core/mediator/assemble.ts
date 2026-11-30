@@ -86,19 +86,28 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
 }
 
 // 定義の組 parts の、またぐ決まりの warning。
+// 見る種類・バックヤード・ページのタイプを id で指して、台帳に無ければ残す。
 // 見る種類をメソッドで指したステップは、答える種類が無くても warning を出さない（その種類を持つプラグインを入れない組み合わせは普通にある）
 export function mediatedWarnings(parts: CoreCatalogParts): Warning[] {
   const subjectIds = new Set(parts.subjects.map(d => d.id))
-  return parts.followSteps.flatMap(f =>
-    !isEntryStep(f.step) && typeof f.step.watches === "string" && !subjectIds.has(f.step.watches)
-      ? [warning("W034", f.plugin, { plugin: f.plugin, kind: f.step.watches })]
-      : [],
-  )
+  const backyards = new Set(parts.backyards.map(d => d.id))
+  const pageTypes = new Set(parts.pageTypes.map(t => t.id))
+  const missing = (step: FollowStepDef | EntryFollowStepDef): string | undefined => {
+    const w = step.watches
+    if (typeof w === "string") return subjectIds.has(w) ? undefined : w
+    if ("booksIn" in w) return backyards.has(w.booksIn) ? undefined : w.booksIn
+    if ("pagesOfType" in w) return pageTypes.has(w.pagesOfType) ? undefined : w.pagesOfType
+    return undefined
+  }
+  return parts.followSteps.flatMap(f => {
+    const kind = missing(f.step)
+    return kind === undefined ? [] : [warning("W034", f.plugin, { plugin: f.plugin, kind })]
+  })
 }
 
 // フォローステップ step が、ブック・ページを見る物か（ブック・ページを見るステップは、ほかのステップから応じられないので、依る向きの鎖の始まりにだけなる）
 const isEntryStep = (step: FollowStepDef | EntryFollowStepDef): step is EntryFollowStepDef =>
-  typeof step.watches === "object" && !("having" in step.watches)
+  typeof step.watches === "object" && ("booksIn" in step.watches || "pagesOfType" in step.watches)
 
 // フォローステップ step が見る種類の、台帳 parts にある物の id（名前で指したならその種類、メソッドで指したならそのメソッドを持つ種類の全部）
 function watchedOf(parts: CoreCatalogParts, step: FollowStepDef | EntryFollowStepDef): readonly string[] {

@@ -6,7 +6,8 @@
 // フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る
 import type { SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
-import type { BookFolder, PageRow, WorkKey } from "../folders"
+import type { BookFolder, WorkKey } from "../folders"
+import type { AnyPage } from "../schema/book"
 import type { ActionContext, OtherRecord, RecordOf, RecordRead } from "./action"
 
 // 応じる変わり 1 つ: 種類 subject の id のレコードが、before（作ったなら none）から after（消したなら removed）に変わった
@@ -60,7 +61,7 @@ export interface EntryPlace {
 }
 
 // 応じるブック・ページの変わり 1 つ: before（作ったなら none）から after（完全に消えたなら removed）へ。place も同じ。
-// ページの行は、書き込みが中身を持っていないとき（置き場だけが変わったページ）はページメタの行（unheld）
+// ページは中身まで（アクションを行う前に、変えうるページの中身を持っている）
 export type FollowedEntryChange =
   | {
       entry: "book"
@@ -75,8 +76,8 @@ export type FollowedEntryChange =
       entry: "page"
       id: string
       kinds: readonly EntryChangeKind[]
-      before: PageRow | "none"
-      after: PageRow | "removed"
+      before: AnyPage | "none"
+      after: AnyPage | "removed"
       placeBefore: EntryPlace | "none"
       placeAfter: EntryPlace | "removed"
     }
