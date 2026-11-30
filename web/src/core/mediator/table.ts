@@ -1,5 +1,5 @@
-// メディエーターが持つ、プラグインをまたぐ決まりの宣言の表。プラグインが書く並び・core 台帳の定義の種類・定義のフィールドのうち、
-// またぐ決まりの物はここに載せる（メディエーターの外の土台・ホストクライアント・ホストのエンジンは、ここに載った宣言を読まない。test/rules/architecture.test.ts が見張る）
+// メディエーターが持つ、プラグインをまたぐ決まりの宣言の表。プラグインが書く並びと core 台帳の定義の種類のうち、
+// またぐ決まりの物はここに載せる（定義のフィールドは fields.ts。メディエーターの外の土台・ホストクライアント・ホストのエンジンは、ここに載った宣言を読まない。test/rules/architecture.test.ts が見張る）
 
 import type { CorePart } from "../catalog"
 import type { CoreCatalogParts } from "../core-catalog"
@@ -16,16 +16,9 @@ export const MEDIATED = {
     followSteps: { builtinOnly: null },
     irreversibleTypes: { builtinOnly: "E324" },
   },
-  // またぐ決まりを書く、定義のフィールド
-  fields: [
-    { part: "subjects", field: "boundEntry" },
-    { part: "subjects", field: "writableBy" },
-    { part: "backyards", field: "othersMakeBooks" },
-  ],
 } as const satisfies {
   parts: readonly string[]
   plugin: { readonly [K in keyof MediatedPluginParts]-?: { builtinOnly: string | null } }
-  fields: readonly { part: string; field: string }[]
 }
 
 // またぐ決まりの並びの鍵

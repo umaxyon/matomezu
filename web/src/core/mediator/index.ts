@@ -8,7 +8,7 @@
 // - レコードの変わりに応じる: followChanges（perform）
 // - 消えたエントリに連れて消す: boundRemovals（perform・常駐が読めない物を完全に消す書き込み）
 // - 行った後に確かめる: broken・brokenPage・brokenRecord・brokenPlace・followedOnly（perform）
-// - 書いてよいかを見る: makesBookIn（perform）
+// - 書いてよいかを見る: makesBookIn・receivesFromPlugin（perform）
 // - 画面の履歴に入れるかを見る: isIrreversible・anyIrreversible（画面の履歴の irreversibleRowsIn）
 // - 断った訳を見せる: refusalOf（常駐が AI に返す断り）
 // - 台帳アセンブルで確かめる: assemble.ts
@@ -27,3 +27,4 @@ export {
   permissionSteps,
   refusalOf,
 } from "./permission"
+export { receivesFromPlugin } from "./receiver"
