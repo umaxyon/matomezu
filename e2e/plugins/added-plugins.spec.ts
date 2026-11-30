@@ -4,10 +4,10 @@ import { join, resolve } from "node:path"
 import { pagesIn } from "../books"
 import { aiAuth, BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test, urlPlace } from "../fixtures"
 import { aiPerform } from "../helpers/ai"
-import { footerMenuTool } from "../helpers/footer-menu"
+import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openNewBookDialog } from "../helpers/new-book"
 import { enablePlugins } from "../helpers/settings"
-import { fromMenu } from "../helpers/stage-menu"
+import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
 
 // 追加プラグインの見本 ex2 のフォルダを結んで立てた常駐（playwright.config.ts の plugins）を使う。ex1・ex3 などは、使うテストが自分で足し、テストが終われば外す
@@ -52,7 +52,7 @@ test.afterEach(async ({ context }) => {
 
 test("常駐が結んだ追加プラグインを画面に渡し、画面はその見た目の JS を読む", async ({ page }) => {
   expect((await data(page)).plugins).toEqual([
-    { id: "ex2", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
+    { id: "ex2", version: "1.0.0", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
   ])
   await page.goto(BOOK_SCREEN_URL)
   await expect(page.locator("[data-ex2-diamond]")).toHaveAccessibleName("判断")
@@ -85,7 +85,7 @@ test("追加プラグインの形を動かすと、常駐のエンジンも同�
 
 test("追加プラグインの形の道具を使うと、その形の追加のダイアログ（追加プラグインのビュー）が開く", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "判断")).click()
+  await pickFooterMenuTool(page, "判断")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 400, paper.y + 300)
   await expect(page.getByRole("dialog", { name: "判断の追加" })).toBeVisible()
@@ -311,7 +311,7 @@ test("新しいブックのダイアログに追加プラグインのタイプ�
 }) => {
   await link(page, "test/added-plugins/ex3")
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const dialog = await openNewBookDialog(page)
   await page.keyboard.type("星のボード")
   await page.keyboard.press("Enter")
@@ -426,7 +426,7 @@ test("ex8 を読ませると、自分のプレゼンテーションのビュー�
   expect((await page.request.put(`/api/books-for-test/${deck.id}`, { data: { book: deck, base: 0 } })).ok()).toBe(true)
   await page.goto(bookScreenUrl(deck.id, "p1"))
   await expect(page.locator("[data-ex8-deck] [data-ex8-card]")).toHaveText(["りんご", "みかん"])
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   const sheets = page.locator("[data-sheet]")
   await expect(sheets).toHaveCount(2)
   await expect(sheets.nth(0).locator("[data-ex8-card]")).toHaveText(["りんご", "みかん"])

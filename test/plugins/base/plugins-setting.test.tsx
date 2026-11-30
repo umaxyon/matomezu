@@ -1,6 +1,6 @@
 // 設定の「プラグイン」: 足した追加プラグインがスイッチ付きで並び（ビルトインプラグインは並べない）、入れると有効の設定に残り、切ると外れる
 import { afterEach, expect, test } from "bun:test"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { userSetting } from "../../../web/src/core/settings"
 import { type MovedIfOff, PURGED } from "../../../web/src/core/unreadable"
@@ -50,6 +50,14 @@ test("設定の「プラグイン」に、足した追加プラグインがス�
   fireEvent.click(boxes[0] as HTMLInputElement)
   await waitFor(() => expect(enabled()).toEqual([])) // 移る物が無ければ、確かめずに無効にする
   expect(screen.queryByText("プラグインを無効にしますか？")).toBeNull()
+})
+
+test("常駐が知らせた版を、id のあとに v を付けて出す（知らせる前は出さない）", () => {
+  const { store, boxes } = openPlugins()
+  const row = () => boxes[0]?.closest("label")?.textContent
+  expect(row()).toEqual("@ex/frame")
+  act(() => store.setHostPlugins({ enabled: [], versions: { "@ex/frame": "1.2.0" } }))
+  expect(row()).toEqual("@ex/frame v1.2.0")
 })
 
 test("無効にすると読めなくなる物が在れば、件数と在る所を出して確かめ、やめれば有効のまま、無効にするを押すと無効になる", async () => {

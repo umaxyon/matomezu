@@ -1,5 +1,6 @@
 // 確かめるモーダルと知らせるモーダル: ダイアログかスクリーンの上に重ねて出し、文（message。detail が在れば、その下に訳などの行）を見せる
 // （store のダイアログは 1 つだけなので、使う側のビューの中に置く）。Confirm は、する・やめるのボタンで答えを受ける。Notice は、閉じるのボタンだけ。Blocking は閉じず、ボタン 1 つだけ。
+// ModalForm は、文の代わりに題名と入力Formなどの中身を持ち、決める・やめるのボタンで答えを受ける。
 // 開くと「やめる」（Notice は「閉じる」）に焦点を当てる。Escape と外側を押すとやめる（閉じる）、Enter は焦点のあるボタン。出している間、どのキーも下のダイアログとスクリーンのキーバインドには渡さない
 import {
   type KeyboardEvent,
@@ -115,6 +116,61 @@ function Modal({
   )
 }
 
+// 中身を持つモーダル: 題名 title の下に中身 children と、やめる・決める（ready でなければ押せない）のボタン。Escape と外側を押すとやめる。
+// 開くと、中身の最初の入力Formに焦点を当てる（無ければ、やめる）。Enter で決めるかは中身が決める（入力Formの Enter で onOk を呼ぶなど）
+export function ModalForm({
+  title,
+  ok,
+  cancel,
+  ready,
+  onOk,
+  onCancel,
+  children,
+}: {
+  title: string
+  ok: string // 決める（ボタンの名前）
+  cancel: string // やめる（ボタンの名前）
+  ready: boolean
+  onOk: () => void
+  onCancel: () => void
+  children: ReactNode
+}) {
+  const keep = useRef<HTMLButtonElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const pressedOutside = useRef(false)
+  // 枠がやめるに当てた焦点を、中身の最初の入力Formに移す（枠の焦点より後に動く）
+  useLayoutEffect(() => {
+    body.current?.querySelector<HTMLElement>("input, textarea, select")?.focus()
+  }, [])
+  return (
+    <ModalFrame
+      message={title}
+      detail={undefined}
+      content={
+        <div ref={body} className={styles.modalContent}>
+          {children}
+        </div>
+      }
+      role="dialog"
+      focus={keep}
+      onEscape={onCancel}
+      onPointerDown={e => {
+        pressedOutside.current = e.target === e.currentTarget
+      }}
+      onClick={e => {
+        if (e.target === e.currentTarget && pressedOutside.current) onCancel()
+      }}
+    >
+      <button ref={keep} type="button" className={styles.plain} onClick={onCancel}>
+        {cancel}
+      </button>
+      <button type="button" className={styles.submit} disabled={!ready} onClick={onOk}>
+        {ok}
+      </button>
+    </ModalFrame>
+  )
+}
+
 // 閉じないモーダル: 文と行と、ボタン 1 つ（action。焦点を当てる）。Escape でも外側を押しても閉じない。押したら onAction
 export function Blocking({
   message,
@@ -137,11 +193,13 @@ export function Blocking({
   )
 }
 
-// モーダルの枠: 開くと focus に焦点を当て、文 message と行 detail と、ボタンの並び children を描く。出している間、どのキーも後ろのスクリーンのキーバインドには渡さない。
+// モーダルの枠: 開くと focus に焦点を当て、文 message と行 detail と中身 content と、ボタンの並び children を描く（役は role）。出している間、どのキーも後ろのスクリーンのキーバインドには渡さない。
 // Escape は onEscape（無ければ何もしない）、押した所の知らせは onPointerDown・onClick に渡す
 function ModalFrame({
   message,
   detail,
+  content,
+  role = "alertdialog",
   focus,
   onEscape,
   onPointerDown,
@@ -150,6 +208,8 @@ function ModalFrame({
 }: {
   message: string
   detail: readonly string[] | undefined
+  content?: ReactNode
+  role?: "alertdialog" | "dialog" // 入力Formを持つモーダルは dialog
   focus: RefObject<HTMLButtonElement | null>
   onEscape?: () => void
   onPointerDown?: (e: PointerEvent<HTMLDialogElement>) => void
@@ -176,7 +236,7 @@ function ModalFrame({
     <dialog
       ref={ref}
       className={`${styles.dialog} ${styles.confirm}`}
-      role="alertdialog"
+      role={role}
       aria-label={message}
       onKeyDown={onKey}
       onCancel={e => e.preventDefault()}
@@ -194,6 +254,7 @@ function ModalFrame({
             {line}
           </p>
         ))}
+        {content}
         <div className={styles.headActions}>{children}</div>
       </div>
     </dialog>

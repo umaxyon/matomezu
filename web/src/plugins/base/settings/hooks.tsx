@@ -7,12 +7,18 @@ import { useCatalog } from "../../../ui/store-context"
 import { useSettings } from "../../../ui/view-hooks"
 import { Notice } from "../dialog-host/Confirm"
 import { kit } from "../kit"
-import { lacksUserName, USER_NAME } from "./user-settings"
+import { AVATAR, lacksUserName, NO_AVATAR, USER_NAME } from "./user-settings"
 
 // 利用者名（設定カテゴリ「全体」の項目「ユーザー名」の、空でない値。無ければ NO_NAME で、出す側が「あなた」と出す）
 export function useUserName(): string | typeof NO_NAME {
   const name = userSetting(useCatalog().core, useSettings().values, USER_NAME.id)
   return typeof name === "string" && name.trim() !== "" ? name.trim() : NO_NAME
+}
+
+// アバター（利用者の設定「アバター」が指すアセットの id。無ければ NO_AVATAR）
+export function useAvatar(): string | typeof NO_AVATAR {
+  const id = userSetting(useCatalog().core, useSettings().values, AVATAR.id)
+  return typeof id === "string" ? id : NO_AVATAR
 }
 
 // 利用者の設定を変える前の止め: guard(patch, go) は、利用者の設定を patch（項目の id → 値。null は既定に戻す。settings-set と同じ）のとおりに変えると

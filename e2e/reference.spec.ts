@@ -4,7 +4,7 @@ import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from ".
 import { bookScreenUrl, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { addBox } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 test.use({
   // 2 冊の並びは、値と設定の組 [値, {}] で渡す（そのままだと 2 冊目を設定と読む）
@@ -83,7 +83,7 @@ test("印刷プレビューには参照の指す先のページも並びの所�
   await addBox(page, 200, 150, "元の箱")
   await page.goto(bookScreenUrl("ref-b", "ref-b1"))
   await addBox(page, 200, 150, "Bの箱")
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   const sheets = page.locator("[data-sheet]")
   await expect(sheets).toHaveCount(2)
   await expect(sheets.nth(0)).toContainText("Bの箱")
@@ -98,7 +98,7 @@ test("印刷プレビューには参照の指す先のページも並びの所�
     ok: true,
   })
   await page.getByRole("tab", { name: "設計" }).click()
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   await expect(sheets).toHaveCount(1)
   await expect(sheets.nth(0)).toContainText("Bの箱")
 })
@@ -228,7 +228,9 @@ test.describe("書庫で選んで参照を置く", () => {
     await page.goto("/")
     await page.getByRole("button", { name: "書庫", exact: true }).first().click()
     await tree(page).getByRole("button", { name: "元のブック", exact: true }).click()
+    await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
     await page.keyboard.press("Escape")
+    await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
     const inside = page.getByRole("list", { name: "元のブック の中身" })
     await inside.getByRole("button", { name: "全体図" }).click({ button: "right" })
     await page.getByRole("menuitem", { name: "参照を置く…" }).click()
@@ -284,7 +286,7 @@ test.describe("書庫で選んで参照を置く", () => {
     await choose()
     await page.getByRole("tab", { name: "設計" }).click()
     await expect(tree(page)).toHaveCount(0)
-    await (await fromMenu(page, "書庫を開く")).click()
+    await pickFromMenu(page, "書庫を開く")
     await expect(tree(page)).toBeVisible()
     await expect(band(page)).toHaveCount(0)
     await page.keyboard.press("Escape")

@@ -2,8 +2,14 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const SETTINGS_MESSAGES = defineMessages({
-  // 利用者名の項目（UserNameSetting.tsx）
+  // 利用者名の項目
   "User name": { en: "User name", ja: "ユーザー名" },
+  // 全体設定の頭の行と、ユーザー名とアバターを変えるダイアログ（GeneralHead.tsx・AvatarDialog.tsx）
+  Avatar: { en: "Avatar", ja: "アバター" },
+  Change: { en: "Change", ja: "変える" },
+  "User name and avatar": { en: "User name and avatar", ja: "ユーザー名とアバター" },
+  "Drop an image here": { en: "Drop an image here", ja: "ここに画像をドロップ" },
+  "This image cannot be used": { en: "This image cannot be used", ja: "この画像は使えません" },
   You: { en: "You", ja: "あなた" },
   "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
   // コーナーステータスの並びの設定（CornerStatusOrderSetting.tsx）
@@ -11,7 +17,12 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
   // 追加プラグインの有効・無効の設定（EnabledPluginsSetting.tsx）
   "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
+  "{id} v{version}": { en: "{id} v{version}", ja: "{id} v{version}" },
   "No added plugins": { en: "No plugins have been added", ja: "追加したプラグインはありません" },
+  "⚠ An error occurred while drawing on this screen (it goes away when you reload)": {
+    en: "⚠ An error occurred while drawing on this screen (it goes away when you reload)",
+    ja: "⚠ この画面で、描くときにエラーが起きました（読み直すと消えます）",
+  },
   "Disable the plugin?": { en: "Disable the plugin?", ja: "プラグインを無効にしますか？" },
   "Disabling {plugin} makes these unreadable. They move to the unreadable folder": {
     en: "Disabling {plugin} makes these unreadable. They move to the unreadable folder",

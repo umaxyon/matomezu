@@ -1,13 +1,20 @@
-// 受信トレイの計算（base/mail/inbox.ts）: タブごとの行は新しい順、未読の数は送り手ごとか合計、↑↓は端で止まる
+// 受信トレイの計算（base/mail/inbox.ts）: タブ（質問・AI・人）ごとの行は新しい順、未読の数はタブごとと、送り手ごとか合計、↑↓は端で止まる
 
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
-import { FIRST_SHOWN, inboxFrom, inboxOf, pickMoved, unreadOf } from "../../../web/src/plugins/base/mail/inbox"
+import {
+  FIRST_SHOWN,
+  inboxFrom,
+  inboxOf,
+  pickMoved,
+  unreadInTab,
+  unreadOf,
+} from "../../../web/src/plugins/base/mail/inbox"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 
-const mail = (id: string, senderKind: Mail["senderKind"], seen = false): Mail => ({
+const mail = (id: string, senderKind: Mail["senderKind"], seen = false, kind = "@matomezu/base:letter"): Mail => ({
   id,
-  mail: "@matomezu/base:letter",
+  mail: kind,
   from: "a",
   sentAt: "t",
   props: {},
@@ -22,6 +29,15 @@ test("タブの行は送り手の種類で分け、新しい順。未読の数�
   expect(inboxOf(box, "ai").map(m => m.id)).toEqual(["a3", "a2", "a1"])
   expect(inboxOf(box, "user").map(m => m.id)).toEqual(["u1"])
   expect([unreadOf(box, "all"), unreadOf(box, "ai"), unreadOf(box, "user")]).toEqual([3, 2, 1])
+})
+
+test("クエスチョン郵便は質問のタブだけに入り、AI のタブには出ない。未読の数はタブごと。送り手で数える未読の数では AI からに入る", () => {
+  const q = (id: string, seen = false) => mail(id, "ai", seen, "@matomezu/base:question-mail")
+  const withQuestions = [...box, q("q1", true), q("q2")]
+  expect(inboxOf(withQuestions, "question").map(m => m.id)).toEqual(["q2", "q1"])
+  expect(inboxOf(withQuestions, "ai").map(m => m.id)).toEqual(["a3", "a2", "a1"])
+  expect(["question", "ai", "user"].map(t => unreadInTab(withQuestions, t as never))).toEqual([1, 2, 1])
+  expect(unreadOf(withQuestions, "ai")).toBe(3)
 })
 
 test("↑↓: 選んでいなければ下で先頭・上で末尾、端では動かない、行が無ければ選ばない", () => {

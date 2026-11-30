@@ -5,7 +5,7 @@ import { afterFrames } from "./helpers/frames"
 import { addFromTabs, newBook } from "./helpers/new-book"
 import { panel } from "./helpers/note"
 import { addBox, items, onPaper, settled } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 const preview = (page: Page) => page.locator("[data-print-preview]")
 const sheets = (page: Page) => page.locator("[data-sheet]")
@@ -19,7 +19,7 @@ async function addPage(page: Page) {
 
 // 印刷プレビューを開き、右サイドパネルに中身が出るまで待つ
 async function openPreview(page: Page) {
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   await expect(panel(page)).toContainText("印刷プレビュー")
 }
 
@@ -40,7 +40,7 @@ test("印刷プレビューを開くと、中身のあるページの印刷区�
     const first = (await sheets(page).first().boundingBox())!
     expect(Math.abs(first.width - (stage.width - 48))).toBeLessThan(stage.width * 0.01 + 1)
   }).toPass()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.keyboard.press("Escape")
   await expect(preview(page)).toHaveCount(0)
   await expect(page.getByRole("tab")).toHaveCount(2)

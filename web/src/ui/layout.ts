@@ -241,6 +241,8 @@ export const menuCommands = (item: MenuItem): readonly MenuCommandId[] =>
 
 // 根のスロット（土台が開ける）
 export const ROOT_SLOT = "root" satisfies SlotId
+// 止めた所の印のスロット（土台が開ける。ui/plugin-view-boundary.tsx）
+export const STOPPED_SLOT = "stopped" satisfies SlotId
 
 // UI マッピングの食い違い: 知らないウィジェット・置けないスロットに置いたウィジェット・インスタンスに無いコマンド・
 // 中身を書いたのに、置いたウィジェットのどれも開けないスロットとメニュー、置いたウィジェットとプレゼンテーション・アイテムのビューのどれも開かない右クリックのメニュー（無ければ空）
@@ -287,17 +289,17 @@ export function checkLayout(
   return problems
 }
 
-// 画面に開くスロットとメニュー（右クリックのメニューも）: 根のスロットから、置いたウィジェットが開けるものをたどる。
+// 画面に開くスロットとメニュー（右クリックのメニューも）: 土台が開けるスロットから、置いたウィジェットが開けるものをたどる。
 // screens・screenArrangements を名乗るウィジェットは、その種類の定義 named の id と同じ名前のスロットを全部開ける
 function opened(
   layout: LayoutDef,
   widgets: ReadonlyMap<string, AnyWidgetDef>,
   named: { screens: ReadonlySet<string>; screenArrangements: ReadonlySet<string> },
 ) {
-  const slots = new Set<string>([ROOT_SLOT])
+  const slots = new Set<string>([ROOT_SLOT, STOPPED_SLOT])
   const menus = new Set<string>()
   const contextMenus = new Set<string>()
-  const next = [ROOT_SLOT]
+  const next = [ROOT_SLOT, STOPPED_SLOT]
   for (let slot = next.pop(); slot !== undefined; slot = next.pop())
     for (const id of (layout.slots as Record<string, readonly string[] | undefined>)[slot] ?? []) {
       const w = widgets.get(id)

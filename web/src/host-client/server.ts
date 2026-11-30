@@ -25,6 +25,7 @@ import type {
   ContextUse,
   ForeignChange,
   HostPeers,
+  HostPlugins,
   HostRequest,
   HostStatus,
   MatomezuInstance,
@@ -212,9 +213,10 @@ export function serverClient(net: Net = browserNet): HostClient {
   let updateStatus: UpdateStatus | undefined // 新しい版の確かめの結果（読んだか知らされた物）
   let hostStatus: HostStatus | undefined // ホストどうしの入口の様子（読んだか知らされた物）
   let hostPeers: HostPeers | undefined // ほかのホストの様子（読んだか知らされた物）
+  let hostPlugins: HostPlugins | undefined // このホストのプラグインの版（読んだ物。常駐が組まなければ無い）
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
   let participantLive: Record<string, ParticipantLive> = {} // 参加者の id → 様子（モデル・ブランチ・起こす知らせの通り道・コンテキストの量・会話を空にできるという名乗り。どれも無い参加者は持たない）
-  let plugins: { id: string; ui: string; css?: string; disabled?: boolean }[] = []
+  let plugins: { id: string; version: string; ui: string; css?: string; disabled?: boolean }[] = []
   let client = ""
   let warnings: readonly Warning[] = [] // 画面が見つけた warning（つなぎ直すたびに知らせ直す）
   const tellWarnings = () => {
@@ -342,6 +344,10 @@ export function serverClient(net: Net = browserNet): HostClient {
     counters = data.counters ?? {}
     for (const replay of replays) replay()
     plugins = data.plugins ?? []
+    if (data.enabledPlugins) {
+      hostPlugins = { enabled: data.enabledPlugins, versions: Object.fromEntries(plugins.map(p => [p.id, p.version])) }
+      instance?.setHostPlugins(hostPlugins)
+    }
     // 読んでいる間に届いた知らせの方が新しければ、そちらを残す
     for (const [id, at] of Object.entries(data.touched ?? {}))
       if ((touched[id] ?? "") < at) touched = { ...touched, [id]: at }
@@ -659,6 +665,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
     },
     observe: done => queue.add(done),
+    log: logLine,
     reportWarnings: list => {
       warnings = list
       tellWarnings()
@@ -774,6 +781,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (updateStatus) next.setUpdateStatus(updateStatus)
       if (hostStatus) next.setHostStatus(hostStatus)
       if (hostPeers) next.setHostPeers(hostPeers)
+      if (hostPlugins) next.setHostPlugins(hostPlugins)
       if (pendingMessages) next.setPendingMessages(pendingMessages)
       let told = ""
       let viewSeq = 0 // 知らせの番号（届く順が入れ替わっても、常駐が古い方を捨てられるように増やす）

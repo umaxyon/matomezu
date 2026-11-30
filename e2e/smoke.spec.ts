@@ -5,7 +5,7 @@ import { stillBox } from "./helpers/motion"
 import { addFromTabs, openNewBookDialog } from "./helpers/new-book"
 import { openGeneral } from "./helpers/settings"
 import { lowerLibrary, splitWith } from "./helpers/split"
-import { fromMenu, menuOf } from "./helpers/stage-menu"
+import { fromMenu, menuOf, pickFromMenu } from "./helpers/stage-menu"
 
 test("下の行のどこに乗せても、ブックの名前のメニューがせり上がり、下の行から離れると下がる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -28,7 +28,7 @@ test("分割すると、右のステージは何も開かず、下に出た書�
   await page.goto(BOOK_SCREEN_URL)
   const papers = page.getByRole("img", { name: "紙" })
   await expect(papers).toHaveCount(1)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const right = page.getByRole("region", { name: "ステージ" }).nth(1)
   await expect(right.getByRole("combobox")).toHaveCount(0)
   await expect(papers).toHaveCount(1)
@@ -41,7 +41,7 @@ test("分割すると、右のステージは何も開かず、下に出た書�
 
 test("ダイアログの中で押し始めて外で離しても閉じず、外側を押して離すと閉じる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "ページの設定")).click()
+  await pickFromMenu(page, "ページの設定")
   const dialog = page.getByRole("dialog", { name: "ページの設定" })
   const box = (await dialog.getByRole("textbox").first().boundingBox())!
   await page.mouse.move(box.x + 8, box.y + box.height / 2)
@@ -55,7 +55,7 @@ test("ダイアログの中で押し始めて外で離しても閉じず、外�
 
 test("ダイアログは Esc で閉じ、ブックは変わらない", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "ページの設定")).click()
+  await pickFromMenu(page, "ページの設定")
   const dialog = page.getByRole("dialog", { name: "ページの設定" })
   await expect(dialog).toBeVisible()
   await page.keyboard.press("Escape")
@@ -67,7 +67,7 @@ test("分割して下に出た書庫のスクリーンの「ブック新規作�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   await openNewBookDialog(page)
   await page.keyboard.type("右で作った図")
   await page.keyboard.press("Enter")
@@ -80,7 +80,7 @@ test("分割した右のステージを閉じると、左のステージが画�
   // 開いたページの中身が届いて紙を描いてから測る（届くまでステージは何も描かない）
   await expect(page.getByRole("img", { name: "紙" })).toHaveCount(1)
   const full = await page.getByRole("region", { name: "ステージ" }).boundingBox()
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
   await page.getByRole("button", { name: "ステージを閉じる" }).nth(1).click()
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(1)
@@ -183,7 +183,7 @@ test("在るブックと同じ名前では作れず、ダイアログの中に�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const dialog = await openNewBookDialog(page)
   await page.keyboard.type("まとめ図の構想")
   await page.keyboard.press("Enter")
@@ -198,7 +198,7 @@ test("下に出た書庫のスクリーンの「ブック新規作成」で作�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const dialog = await openNewBookDialog(page)
   await expect(dialog.getByRole("button", { name: "作成" })).toBeDisabled()
   await page.keyboard.type("新しい図")
@@ -215,7 +215,7 @@ test("下に出た書庫のスクリーンの「ブック新規作成」で作�
   await expect(page.getByRole("tab")).toHaveText(["ページ 1"])
   await expect(page.getByRole("img", { name: "紙" })).toHaveCount(1)
   // 作ったブックは、「書庫を開く」で下に出た書庫のスクリーンにも出る
-  await (await fromMenu(page, "書庫を開く")).click()
+  await pickFromMenu(page, "書庫を開く")
   await expect(lowerLibrary(page).getByRole("button", { name: "新しい図" })).toBeVisible()
 })
 
@@ -252,7 +252,7 @@ test("分割すると、ツールボックスの無いステージでも下の�
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   // 何も開いていないステージのブックの名前のボタンは空。空でも下の行からはみ出さない
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
   const right = page.getByRole("region", { name: "ステージ" }).nth(1)
@@ -267,7 +267,7 @@ test.describe("ブラウザの言語が英語のとき", () => {
   test("画面の文言が英語になる", async ({ page }) => {
     await page.goto(BOOK_SCREEN_URL)
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
-    await (await fromMenu(page, "Split screen")).click()
+    await pickFromMenu(page, "Split screen")
     await expect(page.getByRole("list", { name: "Contents of Library" }).locator("visible=true")).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(await fromMenu(page, "Open library")).toBeVisible()
@@ -368,7 +368,7 @@ test("分割すると、カレントのステージの下の行だけ色が少�
 
 test("ダイアログ（幕も）の右クリックではブラウザのメニューを出さず、テキストFormの中では出す", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await fromMenu(page, "ページの設定")).click()
+  await pickFromMenu(page, "ページの設定")
   const dialog = page.getByRole("dialog", { name: "ページの設定" })
   await expect(dialog).toBeVisible()
   expect(await browserMenuStopped(dialog)).toBe(true)
