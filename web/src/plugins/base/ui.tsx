@@ -333,6 +333,7 @@ export {
   SCREEN_FOOTER,
   type ScreenSplit,
   useBookOpenChoice,
+  useContentAreaShown,
   useControlCenterMaximize,
   useControlCenterMaximized,
   useScreenSplit,

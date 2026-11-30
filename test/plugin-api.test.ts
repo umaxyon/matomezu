@@ -541,6 +541,7 @@ test("matomezu/ui が出す名前", () => {
     "useCloseLeftSidePanel",
     "useCloseRightSidePanel",
     "useCommand",
+    "useContentAreaShown",
     "useContextGauge",
     "useContextMenu",
     "useControlCenterMaximize",

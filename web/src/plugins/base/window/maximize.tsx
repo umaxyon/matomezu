@@ -4,6 +4,8 @@
 // 枠は、描いたまま隠している中身を ControlCenterMaximizeScope の shown を false にして包む。その中の名乗りは数えない（隠れた中身の最大化で枠が退き、戻れなくなるのを防ぐ）
 import { createContext, type ReactNode, useContext, useEffect, useId } from "react"
 import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
+import { NO_SCREEN } from "../../../ui/screen-context"
+import { useScreenHere } from "../../../ui/screen-hooks"
 import { kit } from "../kit"
 import { MAXIMIZERS } from "./maximize-state"
 
@@ -26,6 +28,14 @@ export function useControlCenterMaximize(active: boolean): void {
     update(now => [...now.filter(x => x !== id), id])
     return () => update(now => now.filter(x => x !== id))
   }, [on, id, update])
+}
+
+// コンテンツエリアの中身が今見えているか（コントロールセンターが見えていて、コンテンツエリアにこの中身を出している。
+// 描いたまま隠している中身は false。外のプラグインが、自分の画面が隠れている時だけ知らせを出すのに使う）
+export function useContentAreaShown(): boolean {
+  const here = useScreenHere()
+  const shown = useContext(Shown)
+  return shown && here !== NO_SCREEN && here.shown
 }
 
 // 画面いっぱいを使っている物があるか（枠が退くか）
