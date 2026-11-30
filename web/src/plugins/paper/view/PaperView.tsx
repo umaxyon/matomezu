@@ -324,7 +324,7 @@ function PageItems({
   })
   const move = useCommand(PAPER_MOVE.id)
   const reparent = useCommand(PAPER_REPARENT.id)
-  // 形 1 つのドラッグで、離すと入れる先（形の id。null はページ。入れないなら undefined）
+  // 形 1 つのドラッグで、離すと入れる先（形の id。ページなら PAGE_ITSELF。入れないなら STAY）
   const [target, setTarget] = useState<ShapeParent | typeof STAY>(STAY)
   const edit = useCommand(PAPER_EDIT.id)
   const openMenu = useContextMenu(ITEM_CONTEXT)
@@ -469,7 +469,7 @@ function PageItems({
 
   // 形 1 つと、その中の子の形（子は親の左上からの位置で、親の中に描く）
   // 離すと入る先とその祖先（ドラッグ中も薄くしない）と、動かしている形の祖先（手前に出す）
-  const { holding, lifting } = dragHolders(page, typeof target === "string" ? target : into, dragged)
+  const { holding, lifting } = dragHolders(page, target, into, dragged)
   const render = (item: PlacedShape, shift: Point | null): ReactNode => (
     <Item
       key={item.id}

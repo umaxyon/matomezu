@@ -328,12 +328,15 @@ export function reparentTarget(catalog: CoreCatalog, page: ItemPage, id: string,
   return found !== NO_ITEM && under !== found.parent ? under : STAY
 }
 
-// ドラッグ中の見た目で、薄くしない形（入る先 into とその祖先。ページなら無し）と、手前に出す形（動かしている形 dragged の祖先）
+// ドラッグ中の見た目で、薄くしない形と、手前に出す形（動かしている形 dragged の祖先）。
+// 薄くしないのは、入る先とその祖先（入る先は、ドラッグで離すと入れる先 dropInto、それが STAY なら置こうとしている間の入る先 placingInto。ページなら無し）
 export function dragHolders(
   page: ItemPage,
-  into: ShapeParent,
+  dropInto: ShapeParent | typeof STAY,
+  placingInto: ShapeParent,
   dragged: readonly string[],
 ): { holding: ReadonlySet<string>; lifting: ReadonlySet<string> } {
+  const into = dropInto !== STAY ? dropInto : placingInto
   return {
     holding: new Set(into !== PAGE_ITSELF ? [into, ...ancestorsOf(page, into)] : []),
     lifting: new Set(dragged.flatMap(id => ancestorsOf(page, id))),
