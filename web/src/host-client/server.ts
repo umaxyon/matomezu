@@ -345,7 +345,11 @@ export function serverClient(net: Net = browserNet): HostClient {
     for (const replay of replays) replay()
     plugins = data.plugins ?? []
     if (data.enabledPlugins) {
-      hostPlugins = { enabled: data.enabledPlugins, versions: Object.fromEntries(plugins.map(p => [p.id, p.version])) }
+      hostPlugins = {
+        enabled: data.enabledPlugins,
+        versions: Object.fromEntries(plugins.map(p => [p.id, p.version])),
+        ...(data.pluginProblems ? { problems: data.pluginProblems } : {}),
+      }
       instance?.setHostPlugins(hostPlugins)
     }
     // 読んでいる間に届いた知らせの方が新しければ、そちらを残す
