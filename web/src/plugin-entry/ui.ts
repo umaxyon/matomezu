@@ -166,6 +166,7 @@ export {
   useBookOpenChoice,
   useCloseLeftSidePanel,
   useCloseRightSidePanel,
+  useContentAreaShown,
   useContextGauge,
   useControlCenterMaximize,
   useControlCenterMaximized,
