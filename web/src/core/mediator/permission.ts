@@ -5,6 +5,7 @@ import type { CoreCatalog } from "../core-catalog"
 import type { ActionContext, ActionDef } from "../def/action"
 import type {
   BackyardEntries,
+  PagePermissionCheck,
   PermissionDef,
   PermissionInput,
   PermissionQuery,
@@ -13,7 +14,6 @@ import type {
 } from "../def/permission"
 import type { SubjectDef } from "../def/subject"
 import type { Step } from "../inspect"
-import type { PageCheck } from "../perform-checks"
 import { readerOf, sourceIn } from "../record-source"
 import { referredOf } from "../refs"
 import type { Book } from "../schema/book"
@@ -23,6 +23,9 @@ export const inputFor = (catalog: CoreCatalog, ctx: object, p: PermissionDef): P
   catalog,
   read: readerOf(catalog, sourceIn(ctx), p.readsSubjects?.(catalog) ?? []),
 })
+
+// ページの変化（PagePermissionCheck の、アクションと行う者を除いた物）
+export type PageCheck = Omit<PagePermissionCheck, "kind" | "action" | "actor">
 
 // 認可ステップ: 表の並びで、止めるなら false（許すことはしないので、ほかは null）
 export function permissionSteps(catalog: CoreCatalog, q: PermissionQuery, ctx: object): Step<boolean>[] {

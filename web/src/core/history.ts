@@ -2,6 +2,7 @@
 // AI とほかの窓の変更は、まだ見ていない画面の履歴の段として store が溜め、変えた物が見えたら、届いた順の位置に差し込む
 import type { Folder, Folders, Library, PageRow, TableChanges } from "./folders"
 import { foldersOver, NO_OUTERMOST, outermostOf } from "./folders-tree"
+import { anyIrreversible, type IrreversibleTable, isIrreversible } from "./mediator"
 import { type Patch, patchOf } from "./patch"
 import { REMOVED } from "./records"
 import { sameData } from "./same"
@@ -211,4 +212,27 @@ export function changeSeen(
   if (!items || !("list" in items) || items.list.length === 0 || !seen) return true
   const { before, after } = row
   return items.list.flatMap(i => changedIds(i.id, i.patch)).some(id => seen(after, id) || seen(before, id))
+}
+
+// 画面の履歴の段の形の変わり rows（前と後）のうち、画面の履歴に入れない行の id: 戻せないタイプのバインダを作る・完全に消す行と、
+// そのタイプのページを作る・変える・完全に消す行（ゴミ箱やほかのブックへ動くだけなら、その物の行は変わらないので当たらない）。無ければ空
+export function irreversibleRowsIn(
+  catalog: IrreversibleTable,
+  rows: Pick<HistoryStep, "pages" | "folders">,
+): readonly string[] {
+  if (!anyIrreversible(catalog)) return []
+  const page = (r: unknown) =>
+    typeof r === "object" && r !== null && isIrreversible(catalog, (r as { type?: string }).type ?? "")
+  const binder = (r: unknown) =>
+    typeof r === "object" &&
+    r !== null &&
+    (r as { folderRole?: string }).folderRole === "binder" &&
+    isIrreversible(catalog, (r as { pageType?: string }).pageType ?? "")
+  const pages = Object.entries(rows.pages).flatMap(([id, r]) =>
+    !sameData(r.before, r.after) && (page(r.before) || page(r.after)) ? [id] : [],
+  )
+  const folders = Object.entries(rows.folders).flatMap(([id, r]) =>
+    (r.before === "none" && binder(r.after)) || (r.after === "none" && binder(r.before)) ? [id] : [],
+  )
+  return [...pages, ...folders]
 }

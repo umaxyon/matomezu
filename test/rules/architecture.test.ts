@@ -2,10 +2,8 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
-import { PARTS } from "../../web/src/core/catalog"
-import { MEDIATED } from "../../web/src/core/mediator/assemble"
-import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
-import { assemble } from "../../web/src/store/plugin"
+import { MEDIATED, MEDIATED_KEYS } from "../../web/src/core/mediator/assemble"
+import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import {
   ALLOWED,
   added,
@@ -160,24 +158,9 @@ describe("プラグインをまたぐ決まり（メディエーター）", () =
     expect(offenders).toEqual([])
   })
 
-  test("土台と常駐のエンジンでは、メディエーターの外が、またぐ決まりの宣言を読まない", () => {
-    const names = [...MEDIATED.parts, ...MEDIATED.plugin.map(d => d.key), ...MEDIATED.fields.map(d => d.field)]
-    const access = new RegExp(`\\.(${names.join("|")})\\b`)
-    const offenders = outside
-      .filter(f => ["core", "store", "ui", "engine", "host-client"].includes(crateOf(f.rel)))
-      .flatMap(f =>
-        f.text
-          .split("\n")
-          .map((line, i) => ({ line: line.replace(/\/\/.*$/, ""), at: i + 1 }))
-          .filter(l => access.test(l.line))
-          .map(l => `${f.rel}:${l.at}: ${l.line.trim()}`),
-      )
-    expect(offenders).toEqual([])
-  })
-
-  test("土台と常駐のエンジンでは、メディエーター・定義の型（core/def）・error の表の外に、またぐ決まりの並びとフィールドの名前を書かない（分割代入や [] で読むのも見つける）", () => {
-    const names = [...MEDIATED.plugin.map(d => d.key), ...MEDIATED.fields.map(d => d.field)]
-    const word = new RegExp(`\\b(${names.join("|")})\\b`)
+  test("土台・ホストクライアント・ホストのエンジンでは、メディエーター・定義の型（core/def）・error の表の外に、またぐ決まりの並びとフィールドの名前を書かない（分割代入や [] で読むのも見つける。認可ステップは定義の種類の名前なので .permissions で読むのだけを見つけ、分割代入は見つけない）", () => {
+    const names = [...MEDIATED_KEYS, ...MEDIATED.fields.map(d => d.field)]
+    const word = new RegExp(`\\b(${names.join("|")})\\b|\\.(${MEDIATED.parts.join("|")})\\b`)
     const offenders = outside
       .filter(f => !f.rel.startsWith("core/def/") && f.rel !== "core/errors.ts")
       .filter(f => ["core", "store", "ui", "engine", "host-client"].includes(crateOf(f.rel)))
@@ -189,21 +172,6 @@ describe("プラグインをまたぐ決まり（メディエーター）", () =
           .map(l => `${f.rel}:${l.at}: ${l.line.trim()}`),
       )
     expect(offenders).toEqual([])
-  })
-
-  test("プラグインが書く、定義の種類でない並びは、メディエーターの表か、またぐ決まりでない物の一覧に載っている", () => {
-    const NOT_MEDIATED = ["id", "title", "description", "messages", "languages", "keys", "tokens", "checks"]
-    const known = new Set([...Object.keys(PARTS), ...NOT_MEDIATED, ...MEDIATED.plugin.map(d => d.key)])
-    const unknown = [...new Set(BUILTIN.flatMap(p => Object.keys(p)))].filter(k => !known.has(k))
-    expect(unknown).toEqual([])
-  })
-
-  test("core 台帳の組の、定義の種類でない物は、メディエーターの物か、またぐ決まりでない物の一覧に載っている", () => {
-    const NOT_MEDIATED = ["messages", "languages", "tokens"]
-    const parts = assemble(BUILTIN).catalog.core.parts
-    const mediated = MEDIATED.plugin.map(d => d.key as string)
-    const unknown = Object.keys(parts).filter(k => !(k in PARTS) && !NOT_MEDIATED.includes(k) && !mediated.includes(k))
-    expect(unknown).toEqual([])
   })
 })
 

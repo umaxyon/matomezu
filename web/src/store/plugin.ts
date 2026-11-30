@@ -24,6 +24,7 @@ import { normalizeKey } from "../core/keys"
 import {
   type BuiltinOnlyParts,
   builtinOnlyBreach,
+  type MediatedKey,
   type MediatedPluginParts,
   mediatedPartsOf,
 } from "../core/mediator/assemble"
@@ -62,6 +63,17 @@ export type PluginParts = { readonly [K in Part]?: readonly PartDefTable[K][] } 
   tokens?: readonly TokenDef[] // プラグインが持つテーマキー（そのプラグインのいくつものアイテムが共に使う。一つのアイテムだけが使うものはアイテムに書く）
   checks?: readonly CatalogCheckDef[] // 台帳アセンブルのときの確かめ（ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E308 で止める）
 } & MediatedPluginParts // プラグインをまたぐ決まりの並び（core/mediator/table.ts。ビルトインプラグインだけの物は、definePlugin の型と台帳アセンブルで止める）
+
+// プラグインが持つ定義の、定義の種類でもまたぐ決まり（core/mediator）でもない並び（並びを足したら、ここかメディエーターの並びに書かないと型の error になる）
+export const PLAIN_PLUGIN_LISTS = {
+  messages: true,
+  languages: true,
+  keys: true,
+  tokens: true,
+  checks: true,
+} as const satisfies {
+  readonly [K in Exclude<keyof PluginParts, Part | MediatedKey>]-?: true
+}
 
 export type Plugin = PluginParts & {
   id: string // npm のパッケージ名。足す物の id は、どれも「この id:名前」（pluginKit が頭を付ける。core/names.ts）

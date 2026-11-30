@@ -3,11 +3,12 @@
 import { distinctBooks, holds, pageSettles } from "./book"
 import { pageChangeOf } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
-import type { BackyardEntries, PagePermissionCheck, PlaceChange } from "./def/permission"
+import type { BackyardEntries, PlaceChange } from "./def/permission"
 import { backyardEntryOf, binnedBetween } from "./entries"
 import type { Folders, Library } from "./folders"
 import { bookIdOf, foldersOver, inTrash, permissionFoldersOf } from "./folders-tree"
 import type { Books } from "./library"
+import type { PageCheck } from "./mediator"
 import type { ItemPage } from "./placed"
 import { NO_RECORD, REMOVED } from "./records"
 import type { Book } from "./schema/book"
@@ -39,9 +40,6 @@ export function backyardEntriesBetween(
   const after = to === undefined ? undefined : backyardEntryOf(now, to)
   return { ...(before ? { before } : {}), ...(after ? { after } : {}) }
 }
-
-// ページの変化（PagePermissionCheck の、アクションと行う者を除いた物）
-export type PageCheck = Omit<PagePermissionCheck, "kind" | "action" | "actor">
 
 // 書庫 library の中のページ id の居場所: ブックの中か、ブックの外か（表に無ければ undefined）
 const pagePlaceIn = (library: Library, id: string): "book" | "outside" | undefined =>

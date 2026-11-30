@@ -15,6 +15,7 @@ import {
   HISTORY_LIMIT,
   type HistoryStep,
   insertStep,
+  irreversibleRowsIn,
   LIBRARY_HISTORY,
   NO_HISTORY,
   type RowChange,
@@ -22,7 +23,6 @@ import {
   type SeenTest,
 } from "../core/history"
 import type { Books } from "../core/library"
-import { irreversibleRowsIn } from "../core/mediator"
 import { splitId } from "../core/names"
 import { type Patch, patchOf, undoneIn } from "../core/patch"
 import { readerOf, sourceOf } from "../core/record-source"

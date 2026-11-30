@@ -131,10 +131,10 @@ export function followChanges(
   }
 }
 
-// 種類 changed（アクションが変える種類）に応じるフォローステップが書く種類（その先に応じる物も。台帳の並びが依る順なので、1 回なめれば足りる）
-export function followedWrites(catalog: CoreCatalog, changed: readonly string[]): readonly string[] {
-  const seen = new Set(changed)
-  const writes = new Set<string>()
+// アクション def が書く種類: writes と、アクションが変える種類に応じるフォローステップが書く種類（その先に応じる物も。台帳の並びが依る順なので、1 回なめれば足りる）
+export function writesWithFollows(catalog: CoreCatalog, def: ActionDef): readonly string[] {
+  const seen = new Set<string>([def.target, ...(def.writes ?? [])])
+  const writes = new Set<string>(def.writes ?? [])
   for (const { step, watched } of catalog.followSteps)
     if (watched.some(w => seen.has(w)))
       for (const s of step.writes) {
