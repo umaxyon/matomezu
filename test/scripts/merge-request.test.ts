@@ -16,7 +16,7 @@ import {
   type Situation,
 } from "../../scripts/merge-request"
 
-// main を進めるロックは flock で取る。flock の無い OS（macOS）では取り込みのキューを動かさないので、ロックを使うテストは飛ばす
+// main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
 const noFlock = !Bun.which("flock")
 
 const dirs: string[] = []
