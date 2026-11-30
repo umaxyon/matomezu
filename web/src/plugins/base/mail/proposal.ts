@@ -54,9 +54,6 @@ export const MAIL_PROPOSAL = kit.defineMail({
   shown: {
     title: (p: ProposalProps) => p.title,
     body: (p: ProposalProps) => p.body,
-    // 反映した・失敗したら、郵便箱の行にそう添える
-    mark: (p: ProposalProps, t) =>
-      p.appliedAt ? t(kit.message("Applied")) : p.failedAt ? t(kit.message("Could not apply")) : undefined,
   },
   // 反映も失敗もしていない提案が消えたら、AI 編集チケットを消えたと記す（形の合わない郵便は直せないので、何もしない）
   ticketOnRemoved: (mail, cause) => {

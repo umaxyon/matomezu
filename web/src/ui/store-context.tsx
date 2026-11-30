@@ -8,8 +8,9 @@ import type { Warning } from "../core/warnings"
 import type { Actions } from "../store/actions"
 import type { Catalog, Plugin } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
-import { checkLayout, type LayoutDef, skipAbsent } from "./layout"
+import { checkLayout, type LayoutDef, STOPPED_SLOT, skipAbsent } from "./layout"
 import { type AnyPluginUi, assembleUi, type UiCatalog } from "./plugin"
+import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
 interface MatomezuContext {
   store: MatomezuInstance
@@ -56,7 +57,38 @@ export function MatomezuProvider({
     const shown = shownLayout(layout, instance.plugins, ui)
     return { store: instance, ui, layout: shown.layout, warnings: [...warnings, ...shown.warnings] }
   }, [instance, ui, layout, warnings])
-  return <Context.Provider value={value}>{children}</Context.Provider>
+  return (
+    <Context.Provider value={value}>
+      <StoppedViewsProvider instance={instance} ui={ui} layout={value.layout}>
+        {children}
+      </StoppedViewsProvider>
+    </Context.Provider>
+  )
+}
+
+// 止めた所の記録を残す所と、止めた所の印（スロット stopped に置いたウィジェット）を、プラグインの描く物を包む所（ui/plugin-view-boundary.tsx）に置く
+function StoppedViewsProvider({
+  instance,
+  ui,
+  layout,
+  children,
+}: {
+  instance: MatomezuInstance
+  ui: UiCatalog
+  layout: LayoutDef
+  children: ReactNode
+}) {
+  const value = useMemo(
+    (): StoppedViews => ({
+      log: instance.log,
+      stop: plugins => instance.addStoppedPlugins(plugins),
+      marks: (layout.slots[STOPPED_SLOT] ?? []).map(
+        id => (ui.widgets.get(id)?.view ?? fail("E109", { kind: "widget", id })) as StoppedViews["marks"][number],
+      ),
+    }),
+    [instance, ui, layout],
+  )
+  return <StoppedViewsContext.Provider value={value}>{children}</StoppedViewsContext.Provider>
 }
 
 function useMatomezuContext(): MatomezuContext {

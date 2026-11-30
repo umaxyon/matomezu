@@ -1,7 +1,7 @@
 // 紙と、紙に置いた物を扱う e2e の補助
 import { expect, type Locator, type Page } from "@playwright/test"
 import { BODY } from "../text-widths"
-import { footerMenuTool } from "./footer-menu"
+import { pickFooterMenuTool } from "./footer-menu"
 import { stillBox } from "./motion"
 
 export const paper = (page: Page) => page.getByRole("img", { name: "紙" })
@@ -45,7 +45,7 @@ export async function confirmBox(page: Page, caption = "") {
 
 // 箱のツールを押し、紙の (x, y) に、キャプションを付けた箱を置く
 export async function addBox(page: Page, x: number, y: number, caption = "") {
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, x, y)
   await page.mouse.click(at.x, at.y)
   await confirmBox(page, caption)
@@ -53,7 +53,7 @@ export async function addBox(page: Page, x: number, y: number, caption = "") {
 
 // 本文を入れた箱を置き、選んだままにする
 export async function addBodyBox(page: Page) {
-  await (await footerMenuTool(page, "箱")).click()
+  await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 120, 120)
   await page.mouse.click(at.x, at.y)
   const dialog = page.getByRole("dialog", { name: "ボックスの追加" })

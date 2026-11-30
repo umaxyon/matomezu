@@ -1,11 +1,11 @@
 package server
 
-// ほかのホストのプラグイン: 常駐どうしが、自分の有効のプラグインの id（ビルトインプラグインも）と、相手から届くプラグインメッセージを許可しているか（receiverPayloads）を伝え合い、
+// ほかのホストのプラグイン: 常駐どうしが、自分の有効のプラグインの id と版（ビルトインプラグインも。その版は常駐の版）と、相手から届くプラグインメッセージを許可しているか（receiverPayloads）を伝え合い、
 // 相手の分の写しを常駐だけが持つ（つながりが切れたら捨て、つながったときに取り直す）。画面のプラグインが usePairedHosts で読み、相手に問わずに決める。
 // 変わったら、変わったとだけ知らせ（有効のプラグインならつながっている相手の全部に、許可なら変わった相手にだけ）、受けた側が取り直す。
 // 古い版の相手は口を持たず（404）、写しを作らない（画面には分からないと出る）。届かない知らせは捨てる（次につながったときの取り直しで埋まる）
 //
-//	GET  /peer/v1/plugins  {"acceptsPluginMessages": 頼んだホストからのプラグインメッセージを許可しているか, "enabledPlugins": [id]}
+//	GET  /peer/v1/plugins  {"acceptsPluginMessages": 頼んだホストからのプラグインメッセージを許可しているか, "enabledPlugins": [{"id", "version"}]}
 //	POST /peer/v1/plugins  （本文なし）変わった  204
 
 import (
@@ -20,24 +20,31 @@ import (
 )
 
 const (
-	pluginsBodyMax = 1 << 20 // 受ける答えの本文の上限（バイト。pluginsMax 件の pluginIDMax の id が UTF-8 で収まる大きさ）
-	pluginsMax     = 500     // 受ける有効のプラグインの id の数の上限
-	pluginIDMax    = 214     // プラグインの id の長さの上限（UTF-16 の単位。core/names.ts の PLUGIN_ID_MAX と同じ）。超える id は落とす
+	pluginsBodyMax   = 1 << 20 // 受ける答えの本文の上限（バイト。pluginsMax 件の、pluginIDMax の id と pluginVersionMax の版が UTF-8 で収まる大きさ）
+	pluginsMax       = 500     // 受ける有効のプラグインの数の上限
+	pluginIDMax      = 214     // プラグインの id の長さの上限（UTF-16 の単位。core/names.ts の PLUGIN_ID_MAX と同じ）。超える物は落とす
+	pluginVersionMax = 256     // プラグインの版の長さの上限（バイト）。超える物は落とす（形は確かめない。常駐の版は semver とは限らない）
 )
+
+// EnabledPlugin は、有効のプラグイン 1 つ: id と、プラグインの版（追加プラグインは matomezu.json の version、ビルトインプラグインは常駐の版）
+type EnabledPlugin struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+}
 
 // pluginsAnswer は、GET /peer/v1/plugins の答え
 type pluginsAnswer struct {
-	AcceptsPluginMessages bool     `json:"acceptsPluginMessages"`
-	EnabledPlugins        []string `json:"enabledPlugins"`
+	AcceptsPluginMessages bool            `json:"acceptsPluginMessages"`
+	EnabledPlugins        []EnabledPlugin `json:"enabledPlugins"`
 }
 
 // pluginCopy は、ペアリングしたホストのプラグインの写し
 type pluginCopy struct {
-	accepts bool     // 相手が、このホストからのプラグインメッセージを許可している
-	enabled []string // 相手の有効のプラグインの id
+	accepts bool            // 相手が、このホストからのプラグインメッセージを許可している
+	enabled []EnabledPlugin // 相手の有効のプラグイン
 }
 
-// readPluginsAnswer は、GET /peer/v1/plugins の答え（状態 status・本文 body）の写し（pluginIDMax を超える id は落とす）。
+// readPluginsAnswer は、GET /peer/v1/plugins の答え（状態 status・本文 body）の写し（id が pluginIDMax を、版が pluginVersionMax を超える物と、どちらかが空の物は落とす）。
 // 口が無い（古い版）・答えなかった物は ok が false で、写しを変えない。答えたのに読めない物（形が違う・並びが無い・多すぎる）は nil で、写しを捨てる
 func readPluginsAnswer(status int, body []byte) (got *pluginCopy, ok bool) {
 	if status != http.StatusOK {
@@ -47,7 +54,9 @@ func readPluginsAnswer(status int, body []byte) (got *pluginCopy, ok bool) {
 	if json.Unmarshal(body, &a) != nil || a.EnabledPlugins == nil || len(a.EnabledPlugins) > pluginsMax {
 		return nil, true
 	}
-	enabled := slices.DeleteFunc(slices.Clone(a.EnabledPlugins), func(id string) bool { return !fitsPluginID(id) })
+	enabled := slices.DeleteFunc(slices.Clone(a.EnabledPlugins), func(p EnabledPlugin) bool {
+		return !fitsPluginID(p.ID) || p.Version == "" || len(p.Version) > pluginVersionMax
+	})
 	return &pluginCopy{accepts: a.AcceptsPluginMessages, enabled: enabled}, true
 }
 
@@ -68,7 +77,11 @@ func (h *Hub) peerPluginsGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "closed", http.StatusServiceUnavailable)
 		return
 	}
-	enabled := h.engine.Enabled()
+	enabled, ok := h.EnabledPlugins()
+	if !ok {
+		http.Error(w, "closed", http.StatusServiceUnavailable) // SetHostEntrance は SetBuild のあとなので、来ない
+		return
+	}
 	ps := e.peers
 	ps.mu.Lock()
 	accepts := ps.known[from].ReceiverPayloads == receiverPayloadsAccepted

@@ -19,6 +19,9 @@ import {
   NO_ANSWER_SHEET,
   QUESTION_BY_AI,
 } from "../../../web/src/plugins/base/answer-sheet"
+import { QUESTION_MAIL, questionMailState } from "../../../web/src/plugins/base/answer-sheet/question-mail"
+import { mailsInOrder } from "../../../web/src/plugins/base/mail/mail"
+import { MAIL } from "../../../web/src/plugins/base/mail/subject"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -112,7 +115,8 @@ function world() {
     w = { ...w, records: { ...w.records, [ANSWER_SHEET.id]: { ...w.records[ANSWER_SHEET.id], ...sheets } } }
   }
   const count = () => Object.keys(w.records[ANSWER_SHEET.id] ?? {}).length
-  return { act, ai, room, sheet, open, answer, settle, settled, count }
+  const mails = () => mailsInOrder(Object.values(w.records[MAIL.id] ?? {}))
+  return { act, ai, room, sheet, open, answer, settle, settled, count, mails }
 }
 
 test("AI が開くと、答えているシートができ、AI 編集チケットが開く。答えると貯まり、サブミットすると問うたワークルームの今の名前へ答えが届いてチケットが閉じる", () => {
@@ -137,6 +141,46 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
   expect(sheet(id)).toMatchObject({ state: "submitted", settledAt: expect.any(String) })
   // 閉じたシートは、もう答えも送りもできない
   expect(answer(id, "q1", "C").ok).toBe(false)
+})
+
+test("開くと、同じ書き込みでクエスチョンの最初のページを指すクエスチョン郵便が届く。取り下げて開き直すと、新しいシートの郵便がもう 1 通届く", () => {
+  const { act, ai, open, mails } = world()
+  const first = open().result?.sheet as string
+  expect(mails()).toEqual([
+    expect.objectContaining({
+      mail: QUESTION_MAIL.id,
+      from: "桜",
+      senderKind: "ai",
+      to: { book: "b1", page: "q1" },
+      props: { sheet: first, title: "Q" },
+      order: 1,
+    }),
+  ])
+  act(ai, "answer-sheet-withdraw", {}, { record: first })
+  const second = open().result?.sheet as string
+  expect(mails().map(m => [m.order, (m.props as { sheet: string }).sheet])).toEqual([
+    [1, first],
+    [2, second],
+  ])
+})
+
+test("クエスチョン郵便の行の印: 答えている間は行き先を見るまで未開封、見たら回答中。閉じたシートはその状態、シートが無ければ消えた", () => {
+  const sheet = (state: AnswerSheet["state"]): AnswerSheet => ({
+    id: "s",
+    book: "b",
+    binder: "q",
+    workroom: "r",
+    state,
+    answers: {},
+    openedAt: "2026-11-29T00:00:00.000Z",
+  })
+  const seen = { visitedAt: "2026-11-29T00:00:00.000Z" }
+  expect(questionMailState(sheet("answering"), {})).toBe("not-opened")
+  expect(questionMailState(sheet("answering"), seen)).toBe("answering")
+  expect(questionMailState(sheet("submitted"), {})).toBe("submitted")
+  expect(questionMailState(sheet("cancelled"), seen)).toBe("cancelled")
+  expect(questionMailState(sheet("withdrawn"), {})).toBe("withdrawn")
+  expect(questionMailState(undefined, seen)).toBe("gone")
 })
 
 test("開くのを断る: ワークルームに入っていない者・答えの形を書いていないバインダ・答えているシートのあるバインダ（開いた AI には取り下げを、ほかの AI には待つよう言う）", () => {

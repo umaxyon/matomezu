@@ -1,10 +1,10 @@
 // 可変ページで左・上へ増やすと、背景（ページの slide）は中身と同じだけずれて、中身に対する位置を保つ（図面は slide の座標をずらし、ツリーは描くときにずらす）
 import { BOOK_SCREEN_URL, expect, type Locator, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
 import { addBox, onPaper, paper, settled } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 // 2 つの物の左上の差
 async function gap(a: Locator, b: Locator) {
@@ -25,10 +25,10 @@ async function makeGrowing(page: Page, all: boolean) {
 }
 
 async function placeEllipse(page: Page, x: number, y: number) {
-  await (await fromMenu(page, "背景を編集")).click()
+  await pickFromMenu(page, "背景を編集")
   await expect(band(page)).toBeVisible()
   await settled(page)
-  await (await footerMenuTool(page, "楕円")).click()
+  await pickFooterMenuTool(page, "楕円")
   const at = await onPaper(page, x, y)
   await page.mouse.move(at.x, at.y)
   await page.mouse.down()
@@ -72,7 +72,7 @@ test("ツリー: 上下左右へ増やす可変ページにしても、背景は
   expect(Math.abs(after.y - before.y)).toBeLessThan(2)
   // 印刷プレビューでも、根の節を載せた印刷区画で、背景は根の節に対して同じ位置（縮尺が違うので、根の幅に対する比で比べる）
   const rootWidth = (await root.boundingBox())!.width
-  await (await fromMenu(page, "印刷プレビュー")).click()
+  await pickFromMenu(page, "印刷プレビュー")
   const sheet = page.locator("[data-sheet]").filter({ has: page.locator('[data-root="true"]') })
   await expect(sheet).toHaveCount(1)
   const printedRoot = sheet.locator('[data-root="true"]')

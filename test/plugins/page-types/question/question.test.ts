@@ -77,7 +77,7 @@ const ONE = {
 }
 const NAME = { title: "名前", question: "この物の名前は？" }
 
-test("図のページ・question-ask・answer-sheet-open・郵便を 1 回のバルクで並べると、ワーカーブックが無ければ一緒に作り、図を映すクエスチョンにシートが開く", () => {
+test("図のページ・question-ask・answer-sheet-open を 1 回のバルクで並べると、ワーカーブックが無ければ一緒に作り、図を映すクエスチョンにシートが開き、クエスチョン郵便が届く", () => {
   const { bulk, ai, book, sheet, records } = world()
   const done = bulk(ai, [
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "図" } },
@@ -96,11 +96,6 @@ test("図のページ・question-ask・answer-sheet-open・郵便を 1 回のバ
         { into: "args.book", result: 1, path: "book" },
         { into: "args.binder", result: 1, path: "binder" },
       ],
-    },
-    {
-      action: "@matomezu/base:mail-send",
-      args: { from: "桜", title: "相談" },
-      fill: [{ into: "args.to.book", result: 1, path: "book" }],
     },
   ])
   if (!done.ok) throw new Error(`${done.reason} at ${done.at}: ${JSON.stringify(done)}`)
@@ -125,7 +120,14 @@ test("図のページ・question-ask・answer-sheet-open・郵便を 1 回のバ
     }),
   ])
   expect(sheet(opened.sheet)).toMatchObject({ book: asked.book, binder: asked.binder, state: "answering" })
-  expect(Object.keys(records()[MAIL.id] ?? {})).toHaveLength(1)
+  // シートを開くと、同じ書き込みでクエスチョンの最初のページを指すクエスチョン郵便が 1 通届く
+  expect(Object.values(records()[MAIL.id] ?? {})).toEqual([
+    expect.objectContaining({
+      mail: "@matomezu/base:question-mail",
+      to: { book: asked.book, page: asked.pages[0] },
+      props: { sheet: opened.sheet, title: "相談" },
+    }),
+  ])
 })
 
 test("ワーカーブックが在れば、その最後にクエスチョンを足す。問いは 5 つまで", () => {

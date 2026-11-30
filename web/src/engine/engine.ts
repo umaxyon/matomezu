@@ -13,6 +13,7 @@ import { endActions, joinActions } from "../core/participant"
 import { checkRecords, restoreRecords } from "../core/records"
 import {
   aiSettings,
+  avatarOf,
   connectHostsOn,
   disabledPluginsOf,
   hostNameOf,
@@ -24,7 +25,8 @@ import {
   userNameOf,
 } from "../core/settings"
 import { warningText } from "../core/warnings"
-import { MODULES, UI_NAMES } from "../plugin-modules"
+import { MODULES } from "../plugin-modules"
+import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
@@ -113,8 +115,13 @@ let lastAdded: readonly Plugin[] = []
     [...BUILTIN, ...lastAdded].map(p => p.id).filter(id => !assembled.catalog.core.disabledPlugins.has(id)),
   )
 
+// 追加プラグインが借りる名前ごとの、出している名前の一覧（ホストが変換で確かめる）。画面の表は React を持たないので、作るときに埋め込む
+const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuModuleNames?: () => string }).matomezuModuleNames = () =>
-  JSON.stringify({ engine: Object.keys(MODULES), ui: UI_NAMES })
+  JSON.stringify({
+    engine: Object.fromEntries(Object.entries(MODULES).map(([name, m]) => [name, Object.keys(m).sort()])),
+    ui: UI_EXPORTS,
+  })
 
 ;(globalThis as { matomezuUse?: (added: readonly Plugin[], settings?: string) => string }).matomezuUse = use
 
@@ -133,9 +140,18 @@ let lastAdded: readonly Plugin[] = []
 ;(globalThis as { matomezuCheckOutsidePages?: (pages: string) => string }).matomezuCheckOutsidePages = pages =>
   checkOutsidePageLines(assembled, pages)
 
-// ページの行の全部が指すアセットの id と、全部のページで答えられたか（{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
-;(globalThis as { matomezuAssetsInUse?: (pages: string) => string }).matomezuAssetsInUse = pages =>
-  JSON.stringify(assetsInUse(assembled.catalog.core, JSON.parse(pages) as unknown[]))
+// ページの行の全部と利用者の設定とレコードの全部が指すアセットの id と、全部で答えられたか（{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
+;(
+  globalThis as { matomezuAssetsInUse?: (pages: string, settings: string, records: string) => string }
+).matomezuAssetsInUse = (pages, settings, records) =>
+  JSON.stringify(
+    assetsInUse(
+      assembled.catalog.core,
+      JSON.parse(pages) as unknown[],
+      restoreSettings(JSON.parse(settings)),
+      restoreRecords(JSON.parse(records)),
+    ),
+  )
 
 // ページの行の全部 pages のうち、アセット asset を指すページの id（JSON の並び。core/assets.ts）。落としたファイルと同じアセットを指すページを、画面から頼まれて引く
 ;(globalThis as { matomezuAssetPages?: (pages: string, asset: string) => string }).matomezuAssetPages = (
@@ -299,7 +315,7 @@ let lastAdded: readonly Plugin[] = []
 ;(globalThis as { matomezuUpdateCheck?: (settings: string) => boolean }).matomezuUpdateCheck = settings =>
   updateCheckOn(assembled.catalog.core, restoreSettings(JSON.parse(settings)))
 
-// ほかのホストとつなぐか・ホスト名・利用者名・AI 用ホストリストに載せるこのホストのワークルーム（利用者の設定で決まる。常駐が、ホストどうしの入口を開け閉めする前と、
+// ほかのホストとつなぐか・ホスト名・利用者名・アバター（アセットの id。無ければ空）・AI 用ホストリストに載せるこのホストのワークルーム（利用者の設定で決まる。常駐が、ホストどうしの入口を開け閉めする前と、
 // AI にワークルームの一覧を答える前に読む。ホスト名は無ければ空）
 ;(globalThis as { matomezuHostSettings?: (settings: string) => string }).matomezuHostSettings = settings => {
   const s = restoreSettings(JSON.parse(settings))
@@ -307,6 +323,7 @@ let lastAdded: readonly Plugin[] = []
     connect: connectHostsOn(assembled.catalog.core, s),
     name: hostNameOf(assembled.catalog.core, s) ?? "",
     userName: userNameOf(assembled.catalog.core, s),
+    avatar: avatarOf(assembled.catalog.core, s),
     listedWorkrooms: listedWorkroomsOf(assembled.catalog.core, s),
   })
 }

@@ -1,0 +1,77 @@
+/* ユーザー名とアバターを変えるダイアログ */
+.name {
+  padding: 5px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font: inherit;
+}
+.name:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 1px;
+}
+/* 今のアバターと［削除］ */
+.kept {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.face {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+}
+/* 画像を落とす枠 */
+.drop {
+  height: 120px;
+  border: 1.5px dashed var(--skin-border);
+  border-radius: 8px;
+  background: none;
+  color: var(--skin-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.drop:hover,
+.drop[data-over] {
+  border-color: var(--skin-accent);
+  color: var(--skin-text);
+}
+.drop:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 1px;
+}
+.file {
+  display: none;
+}
+/* 切り抜く所を決める枠 */
+.crop {
+  position: relative;
+  align-self: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--skin-surface);
+  touch-action: none;
+  user-select: none;
+}
+.crop[data-grab="inside"] {
+  cursor: move;
+}
+.crop[data-grab="edge"] {
+  cursor: nwse-resize;
+}
+.picture {
+  position: absolute;
+  pointer-events: none;
+}
+.mask {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  fill: rgba(0, 0, 0, 0.5);
+}
+.edge {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+}

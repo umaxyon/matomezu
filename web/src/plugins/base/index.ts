@@ -9,6 +9,7 @@ import {
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
   QUESTION_BY_AI,
+  QUESTION_MAIL,
   QUESTION_TYPES,
 } from "./answer-sheet"
 import {
@@ -141,7 +142,7 @@ import {
   MAILBOX_SCREEN,
   MAILBOX_SCREEN_CLOSE,
   MAILBOX_SCREEN_EXPAND,
-  type MAILBOX_SENDER_TAB,
+  type MAILBOX_TAB,
   MAILBOX_UNREAD,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
@@ -302,6 +303,7 @@ import {
   SEARCH_STATES,
 } from "./search"
 import {
+  AVATAR,
   ENABLED_PLUGINS,
   KEYS,
   LANG,
@@ -351,6 +353,7 @@ import {
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
 export { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER, NO_ANSWER_SHEET } from "./answer-sheet"
+export { ASSET_ID, ASSET_MIME_TYPES } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,
@@ -534,6 +537,7 @@ export {
   wholeScrapOf,
 } from "./scrap"
 export type { SearchableDef } from "./search"
+export { NO_AVATAR } from "./settings"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,
@@ -662,6 +666,7 @@ export const BASE = defineBuiltin(
     ],
     userSettings: [
       USER_NAME,
+      AVATAR,
       LANG,
       SKIN,
       KEYS,
@@ -694,7 +699,7 @@ export const BASE = defineBuiltin(
       FOLLOW_HANDOFF_GONE,
       FOLLOW_WORK_CHANGED,
     ],
-    mails: [MAIL_LETTER, MAIL_PROPOSAL],
+    mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL],
     subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
@@ -907,6 +912,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:context-scale": typeof CONTEXT_SCALE
     "@matomezu/base:update-check": typeof UPDATE_CHECK
     "@matomezu/base:user-name": typeof USER_NAME
+    "@matomezu/base:avatar": typeof AVATAR
     "@matomezu/base:session-rename": typeof SESSION_RENAME
     "@matomezu/base:soft-break": typeof SOFT_BREAK
     "@matomezu/base:corner-status-order": typeof CORNER_STATUS_ORDER
@@ -1034,6 +1040,7 @@ declare module "../../core/catalog" {
   interface MailTable {
     "@matomezu/base:letter": typeof MAIL_LETTER
     "@matomezu/base:proposal": typeof MAIL_PROPOSAL
+    "@matomezu/base:question-mail": typeof QUESTION_MAIL
   }
   interface ToolTable {
     "@matomezu/base:select": typeof SELECT_TOOL
@@ -1190,7 +1197,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
-    "@matomezu/base:mailbox-sender-tab": typeof MAILBOX_SENDER_TAB
+    "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
     "@matomezu/base:note-birds": typeof NOTE_BIRDS
     "@matomezu/base:mark-picker": typeof MARK_PICKER
     "@matomezu/base:mark-arriving": typeof MARK_ARRIVING

@@ -11,10 +11,14 @@ import type { PermissionCheck, PermissionInput, PermissionQuery } from "../../..
 import type { ItemPage } from "../../../core/placed"
 import type { BinderEntry, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
+import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { WORKROOM } from "../participant"
 import { readerIn } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
 import { keyRowsIn } from "../utils/key-rows"
+import { QUESTION_MAIL, type QuestionMailProps } from "./question-mail"
+
+export { QUESTION_MAIL } from "./question-mail"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
@@ -116,12 +120,16 @@ const BOOK = z.string().min(1)
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
   aiDescription:
-    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet before). While the sheet is open, the question cannot leave its book and you cannot change its pages. To change the questions, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
+    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet before). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages. To change the questions, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
   title: "Open an answer sheet",
   target: ANSWER_SHEET.id,
-  // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）
-  reads: args => [{ subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: args.binder }], keysOnly: true }],
+  // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）と、クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）
+  reads: (args, actor) => [
+    { subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: args.binder }], keysOnly: true },
+    ...readsMailSender(actor),
+  ],
   readsBooks: args => [args.book],
+  writes: [MAIL.id],
   args: z.strictObject({ book: BOOK, binder: z.string().min(1) }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
@@ -151,10 +159,27 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
       answers: {},
       openedAt: ctx.now,
     }
+    // 同じ書き込みで、クエスチョンの最初のページを指すクエスチョン郵便を足す
+    const first = pages[0]
+    const binder = findBinder(book, args.binder)
+    const from = workroomName(ctx, room)
+    if (!first || binder === NO_BINDER || !from) return null
+    const mail = mailAdded(mailNumbered(ctx), {
+      mail: QUESTION_MAIL.id,
+      from,
+      sentAt: ctx.now,
+      to: { book: args.book, page: first.id },
+      props: { sheet: id, title: binder.title } satisfies QuestionMailProps,
+    })
+    if (!mail) return null
     return {
       next,
+      others: [
+        { subject: MAIL.id, id: mail.next.id, record: mail.next },
+        ...mail.others.map(m => ({ subject: MAIL.id, ...m })),
+      ],
       result: { sheet: id },
-      aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }],
+      aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }, ...mail.aiEditTickets],
     }
   },
 })

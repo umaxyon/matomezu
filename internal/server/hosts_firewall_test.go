@@ -106,6 +106,7 @@ func firewallHost(t *testing.T, h *Hub, port int, saved *int, f *fakeFirewall) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.SetBuild(Build{Version: "dev"})
 	h.SetHostEntrance(HostConfig{
 		Identity:   id,
 		Port:       port,

@@ -5,7 +5,7 @@ import { panel, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, settled } from "./helpers/paper"
 import { splitWith } from "./helpers/split"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 import { picker, pickTool } from "./helpers/tool-picker"
 
 const items = (page: Page) => page.locator("[data-item]")
@@ -133,9 +133,9 @@ test("開いたステージのページが替わるか、分けると閉じる�
   await page.getByRole("tab", { name: "ページ 1" }).click()
   await icon.click()
   await expect(panel(page)).toContainText("見てほしい")
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   await expect(panel(page)).toHaveCount(0)
-  await (await fromMenu(page, "分割をやめる")).click()
+  await pickFromMenu(page, "分割をやめる")
   // 吹き出しに戻す
   await icon.click()
   await panel(page).getByRole("button", { name: "表示" }).click()
@@ -171,9 +171,9 @@ const paperBox = async (page: Page) => {
 async function zoomOut(page: Page) {
   const p = (await page.getByRole("img", { name: "紙" }).first().boundingBox())!
   await page.mouse.move(p.x + 40, p.y + 40)
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.wheel(0, 400)
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
 }
 
 test("開くと倍率を 100% にして、付けた物を見せる。閉じれば開く前の見え方に戻る", async ({ page }) => {

@@ -6,12 +6,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // pluginsSeen は、ホスト h から見た、ただ 1 つのペアリングしたホストのプラグインの写し（分からなければ nil と false）
-func pluginsSeen(h *Hub) (enabled []string, accepts *bool) {
+func pluginsSeen(h *Hub) (enabled []EnabledPlugin, accepts *bool) {
 	p := h.HostPeers().Paired
 	if len(p) != 1 || p[0].EnabledPlugins == nil {
 		return nil, nil
@@ -19,14 +20,44 @@ func pluginsSeen(h *Hub) (enabled []string, accepts *bool) {
 	return *p[0].EnabledPlugins, p[0].AcceptsPluginMessages
 }
 
-// ペアリングしたホストは、有効のプラグイン（ビルトインプラグインも）と、相手からのプラグインメッセージを許可しているかを伝え合い、変わったら相手が取り直す
+// versionOf は、enabled の id のプラグインの版（無ければ空）
+func versionOf(enabled []EnabledPlugin, id string) string {
+	if i := slices.IndexFunc(enabled, func(p EnabledPlugin) bool { return p.ID == id }); i >= 0 {
+		return enabled[i].Version
+	}
+	return ""
+}
+
+// ペアリングしたホストは、有効のプラグイン（ビルトインプラグインも）の id と版と、相手からのプラグインメッセージを許可しているかを伝え合い、変わったら相手が取り直す。
+// ビルトインプラグインの版は常駐の版。同じ id で版だけ違う追加プラグインに入れ替えても知らせる
 func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	t.Parallel()
 	a, b, _, _, _, _ := pairedReceiverWorlds(t)
+	// 重いと、つながるまでに問い直した確かめが遅れて届かないとされ、A の写しを捨てる（問い直すまで取り直さない）。
+	// 知らせと取り直しも上限を過ぎると捨てるので、最初の写しはつながりを確かめ直しながら待つ（つながった確かめは写しを取り直す）
+	asked := time.Now()
 	waitFor(t, "A sees ex16 on B", func() bool {
 		enabled, accepts := pluginsSeen(a)
-		return slices.Contains(enabled, "ex16") && slices.Contains(enabled, "@matomezu/base") && accepts != nil && !*accepts
+		if versionOf(enabled, "ex16") == "1.0.0" && versionOf(enabled, "@matomezu/base") == "dev" && accepts != nil && !*accepts {
+			return true
+		}
+		if time.Since(asked) > 500*time.Millisecond {
+			a.CheckPeers()
+			asked = time.Now()
+		}
+		return false
 	})
+	// B で ex16 を版だけ違う物に入れ替えると、A に伝わる
+	newer := copyDir(t, "../../test/added-plugins/ex16", func(name, text string) string {
+		if name == "matomezu.json" {
+			return strings.Replace(text, `"1.0.0"`, `"1.1.0"`, 1)
+		}
+		return text
+	})
+	if _, err := b.LinkPlugin(newer); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "A sees ex16 1.1.0 on B", func() bool { enabled, _ := pluginsSeen(a); return versionOf(enabled, "ex16") == "1.1.0" })
 	// B が A からのプラグインメッセージを許可すると、A に伝わる（B から見た A の許可は変わらない）
 	rec := b.pairedHostRecords()[0]
 	if out, err := b.Perform(performOne("@matomezu/network:paired-host-receiver-payloads-set", json.RawMessage(`{"receiverPayloads":"accepted"}`), &engine.On{Record: rec.ID})); err != nil || !out.OK {
@@ -39,7 +70,7 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	}
 	waitFor(t, "A sees ex16 off on B", func() bool {
 		enabled, _ := pluginsSeen(a)
-		return enabled != nil && !slices.Contains(enabled, "ex16") && slices.Contains(enabled, "@matomezu/base")
+		return enabled != nil && versionOf(enabled, "ex16") == "" && versionOf(enabled, "@matomezu/base") == "dev"
 	})
 }
 
@@ -48,11 +79,11 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	t.Parallel()
 	b := "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
 	ps := newPeerState()
-	ps.known[b] = pairedHostRecord{HostID: b, NameAtPairing: "desk"}
+	ps.known[b] = pairedHostRecord{HostID: b, Name: "desk"}
 	ps.live[b] = &PeerLive{HostID: b, State: PeerConnected}
 	h := &Hub{}
 	h.entrance.Store(&hostEntrance{peers: ps})
-	seen := func() ([]string, *bool) {
+	seen := func() ([]EnabledPlugin, *bool) {
 		p := h.HostPeers().Paired
 		if (p[0].EnabledPlugins == nil) != (p[0].AcceptsPluginMessages == nil) {
 			t.Fatalf("only one of them is known: %+v", p[0])
@@ -65,7 +96,7 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	if enabled, accepts := seen(); enabled != nil || accepts != nil {
 		t.Errorf("without a copy = %v, %v, want unknown", enabled, accepts)
 	}
-	ps.copyLocked(b).plugins = &pluginCopy{accepts: true, enabled: []string{"x"}}
+	ps.copyLocked(b).plugins = &pluginCopy{accepts: true, enabled: []EnabledPlugin{{ID: "x", Version: "1.0.0"}}}
 	if enabled, accepts := seen(); len(enabled) != 1 || accepts == nil || !*accepts {
 		t.Errorf("with a copy = %v, %v", enabled, accepts)
 	}
@@ -75,21 +106,22 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	}
 }
 
-// 答えの読み方: 口が無い・答えなかった物は写しを変えず、答えたのに読めない物は写しを捨て（分からない）、長すぎる id は落とす
+// 答えの読み方: 口が無い・答えなかった物は写しを変えず、答えたのに読めない物は写しを捨て（分からない）、id か版が長すぎる・空の物は落とす
 func TestReadPluginsAnswer(t *testing.T) {
 	t.Parallel()
-	many := make([]string, pluginsMax+1)
+	many := make([]EnabledPlugin, pluginsMax+1)
 	for i := range many {
-		many[i] = "p"
+		many[i] = EnabledPlugin{ID: "p", Version: "1.0.0"}
 	}
 	tooMany, _ := json.Marshal(pluginsAnswer{EnabledPlugins: many})
 	long := strings.Repeat("a", 215)
+	longVersion := strings.Repeat("1", pluginVersionMax+1)
 	for _, c := range []struct {
 		what    string
 		status  int
 		body    string
 		ok      bool
-		enabled []string // nil なら写しを捨てる
+		enabled []EnabledPlugin // nil なら写しを捨てる
 		accepts bool
 	}{
 		{"an old peer without the endpoint", http.StatusNotFound, "404 page not found", false, nil, false},
@@ -98,7 +130,10 @@ func TestReadPluginsAnswer(t *testing.T) {
 		{"no list", http.StatusOK, `{"acceptsPluginMessages":true}`, true, nil, false},
 		{"a null list", http.StatusOK, `{"acceptsPluginMessages":true,"enabledPlugins":null}`, true, nil, false},
 		{"too many", http.StatusOK, string(tooMany), true, nil, false},
-		{"a long id is dropped", http.StatusOK, `{"acceptsPluginMessages":true,"enabledPlugins":["@matomezu/base","` + long + `",""]}`, true, []string{"@matomezu/base"}, true},
+		{"an old list of ids", http.StatusOK, `{"acceptsPluginMessages":true,"enabledPlugins":["@matomezu/base"]}`, true, nil, false},
+		{"a long or empty id or version is dropped", http.StatusOK, `{"acceptsPluginMessages":true,"enabledPlugins":[` +
+			`{"id":"@matomezu/base","version":"dev"},{"id":"` + long + `","version":"1.0.0"},{"id":"","version":"1.0.0"},` +
+			`{"id":"x","version":""},{"id":"y"},{"id":"z","version":"` + longVersion + `"}]}`, true, []EnabledPlugin{{ID: "@matomezu/base", Version: "dev"}}, true},
 	} {
 		got, ok := readPluginsAnswer(c.status, []byte(c.body))
 		if ok != c.ok || (got == nil) != (c.enabled == nil) || (got != nil && (!slices.Equal(got.enabled, c.enabled) || got.accepts != c.accepts)) {

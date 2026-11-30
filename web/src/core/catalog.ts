@@ -59,7 +59,8 @@ export interface LibraryAppearanceTable {}
 
 // 画面の UI マッピングの分。スロットは「id → そこに置くウィジェットが受け取る値」。スロットを描くウィジェットを持つプラグインが、そのスロットを書き足す
 export interface SlotTable {
-  root: Record<string, never> // 画面の根（土台が描く、ただ 1 つのスロット）
+  root: Record<string, never> // 画面の根（土台が描くスロット）
+  stopped: { plugin: string } // プラグインの描く物が描くときに投げて止めた所の印（土台が描くスロット。plugin は止めた物を出したプラグインの id）
 }
 export interface WidgetTable {}
 export interface MenuTable {} // メニューの id → true
