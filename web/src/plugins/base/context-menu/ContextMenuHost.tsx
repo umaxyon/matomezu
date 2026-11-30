@@ -5,11 +5,10 @@
 // 中の項目の描いている場所は、メニューを開いた場所（ui/scope.tsx）。
 // 押した物にアンカーが付いていれば、どのメニューにも、区切り線のあとに UI マッピングの anchorMenu のコマンドを足し、押した物のアンカーの id を渡す
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { ContextMenuId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { Point } from "../../../core/geom"
-import { splitId } from "../../../core/names"
 import type { OpenedContextMenu } from "../../../store/context-menus"
 import { openedAt } from "../../../store/dialogs"
 import { useCommand } from "../../../ui/commands"
@@ -19,7 +18,7 @@ import { useKeyLabel } from "../../../ui/keys"
 import { type AnchorMenuCommandId, type ContextMenuCommandId, SEPARATOR } from "../../../ui/layout"
 import type { ContextMenuRow } from "../../../ui/plugin"
 import { useReadPluginState } from "../../../ui/plugin-state-hooks"
-import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
+import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { ActsOnScope } from "../../../ui/scope"
 import { useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
@@ -55,7 +54,11 @@ function ContextMenu({ menu }: { menu: OpenedContextMenu }) {
   const shown = useAnchorMenuItems(openedAt(menu), anchor)
   const anchored = anchor === undefined ? [] : shown
   const own = useUiCatalog().contextMenuRows.get(menu.id) // メニューが自分で出す行（あれば、UI マッピングのコマンドの並びの前に出す）
-  const empty = !own && items.every(i => i === SEPARATOR) && anchored.length === 0
+  // 自分の行を出すフックが投げたら、その行も区切り線も出さない（ほかの行が無ければ閉じる）
+  const [ownStopped, setOwnStopped] = useState(false)
+  const stopOwn = useCallback(() => setOwnStopped(true), [])
+  const ownShown = own !== undefined && !ownStopped
+  const empty = !ownShown && items.every(i => i === SEPARATOR) && anchored.length === 0
   useEffect(() => {
     if (empty) closeContextMenu()
   }, [empty, closeContextMenu])
@@ -86,16 +89,12 @@ function ContextMenu({ menu }: { menu: OpenedContextMenu }) {
   if (empty) return null
   return (
     <div ref={ref} className={styles.menu} role="menu" aria-label={t("Menu")} style={{ left: at.x, top: at.y }}>
-      {own && (
-        // 行を出すフックが投げたら、そのメニューの自分の行だけを止める
-        <PluginViewBoundary
-          origin={{ plugin: splitId(menu.id).owner ?? menu.id, kind: "contextMenuRows", id: menu.id }}
-          fallback={null}
-        >
+      {ownShown && (
+        <PluginViewBoundary origin={{ kind: "contextMenuRows", id: menu.id }} fallback={<OnStopped run={stopOwn} />}>
           <OwnRows rows={own} menu={menu} />
         </PluginViewBoundary>
       )}
-      {own && items.length > 0 && <hr className={styles.separator} />}
+      {ownShown && items.length > 0 && <hr className={styles.separator} />}
       {items.map((id, i) =>
         id === SEPARATOR ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: 区切り線は id を持たず、並びの位置で見分ける
