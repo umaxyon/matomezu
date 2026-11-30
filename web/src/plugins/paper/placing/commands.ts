@@ -253,7 +253,7 @@ export const PAPER_MOVE = kit.defineCommand({
 })
 
 // 形 1 つのドラッグを、入れる先の上で離したとき: 形 item を、画面の上で動いた量 by だけ動かした所で、形 parent の中へ入れる（null はページへ出す）。
-// 今と同じ親なら、その中で動かすだけ（item-move。収まる一番近い所へ寄せる）。入れるときは、押す形が無い所を、離した形が押す形より右なら右・左なら左から同じ高さで探し、無ければ押す形がいちばん少ない所へ入れる（leastPushReparent）。入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ寄せ、入れられる一番近い所へ入れる（nearestReparent）。どこにも入れられなければ何もしない
+// 今と同じ親なら、その中で動かすだけ（item-move。収まる一番近い所へ寄せる）。入れるときは、押す形が無い所を、離した形が押す形より右なら右・左なら左へ、同じ高さと、上下にずらした所から探して離した所に近い方へ入れ、無ければ押す形の数・押す量が少ない所へ入れる（leastPushReparent）。入れられなければ、入れる先の子の領域の左上（ページなら今の位置）へ寄せ、入れられる一番近い所へ入れる（nearestReparent）。どこにも入れられなければ何もしない
 export const PAPER_REPARENT = kit.defineCommand({
   id: "paper-reparent",
   performs: [ITEM_REPARENT.id, ITEM_MOVE.id],

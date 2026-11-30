@@ -70,10 +70,9 @@ import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt, use
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
-  ancestorsOf,
   type Came,
   dragging,
-  dropTarget,
+  dragHolders,
   lifted,
   movableTogether,
   PAPER_DROP,
@@ -85,6 +84,8 @@ import {
   PAPER_RESIZE,
   pastedAt,
   pressSelection,
+  reparentTarget,
+  STAY,
   shapesIn,
   sweptBox,
   sweptItems,
@@ -253,7 +254,7 @@ interface Drag {
   came: Came
   prev: Point
   swapped: boolean // このドラッグで入れ替えが起きたか（起きたら、動かす形の線は留まらずに一番よい形を追う）
-  into: string | null | undefined // 離すと入れる先（形の id。null はページ）。ポインタの下の子を持てる形が今の親と違う間だけ。ほかは undefined（入れ替えながら今の親の中で動かす）
+  dropInto: ShapeParent | typeof STAY // 離すと入れる先（reparentTarget）。今の親と同じなら STAY（入れ替えながら今の親の中で動かす）
   movable: boolean // 動かせるか（動かせなければ、押して離したときの選び直しだけをする）
   release: readonly string[] | null // 動かさずに離したときの選択（変えなければ null）
   travelled: boolean // ポインタが動いたか
@@ -324,7 +325,7 @@ function PageItems({
   const move = useCommand(PAPER_MOVE.id)
   const reparent = useCommand(PAPER_REPARENT.id)
   // 形 1 つのドラッグで、離すと入れる先（形の id。null はページ。入れないなら undefined）
-  const [target, setTarget] = useState<string | null | undefined>(undefined)
+  const [target, setTarget] = useState<ShapeParent | typeof STAY>(STAY)
   const edit = useCommand(PAPER_EDIT.id)
   const openMenu = useContextMenu(ITEM_CONTEXT)
   const { select } = useActions()
@@ -360,7 +361,7 @@ function PageItems({
       came: {},
       prev: { x: 0, y: 0 },
       swapped: false,
-      into: undefined,
+      dropInto: STAY,
       movable,
       release: press.release,
       travelled: false,
@@ -378,12 +379,10 @@ function PageItems({
       // ポインタの下で一番内側の子を持てる形（無ければページ）が今の親と違えば、離すとそこへ入れる（その間は入れ替えない）
       const at = localOf(e)
       const point = at === NO_POINT ? NO_PAPER : toPaperAt(at)
-      const found = findShape(page, id)
-      const under = reparent.enabled && point !== NO_PAPER ? dropTarget(catalog, page, id, point) : undefined
-      d.into = under !== undefined && found !== NO_ITEM && (under ?? PAGE_ITSELF) !== found.parent ? under : undefined
-      setTarget(d.into)
+      d.dropInto = reparent.enabled && point !== NO_PAPER ? reparentTarget(catalog, page, id, point) : STAY
+      setTarget(d.dropInto)
     }
-    if (d.items.length === 1 && opened && d.into === undefined) {
+    if (d.items.length === 1 && opened && d.dropInto === STAY) {
       const id = d.items[0] as string
       d.came = trackDrag(catalog, page, id, d.prev, by, d.came)
       // 入れ替えが起きたら覚える（このドラッグの終わりまで）
@@ -402,18 +401,18 @@ function PageItems({
     if (d?.pointer !== e.pointerId) return
     drag.current = null
     setMoved(null)
-    setTarget(undefined)
+    setTarget(STAY)
     settled.current = new Set(d.items)
     if (drop && !d.travelled && d.release) select(d.release)
     if (!drop || !d.movable || !moved || (moved.x === 0 && moved.y === 0)) return
-    if (d.into !== undefined) reparent.run({ item: d.items[0] as string, parent: d.into ?? PAGE_ITSELF, by: moved })
+    if (d.dropInto !== STAY) reparent.run({ item: d.items[0] as string, parent: d.dropInto, by: moved })
     else move.run({ items: d.items, by: moved, came: d.came })
   }
   const shift = moved && toPaperDelta(stage, moved)
   const d = drag.current
   const dragged = shift && d ? d.items : []
   const plan =
-    shift && opened && d?.items.length === 1 && d.into === undefined
+    shift && opened && d?.items.length === 1 && d.dropInto === STAY
       ? dragging(catalog, page, d.items[0] as string, shift, d.came)
       : null
   // ドラッグ中にずらして描く量（紙の上）
@@ -469,11 +468,8 @@ function PageItems({
   }
 
   // 形 1 つと、その中の子の形（子は親の左上からの位置で、親の中に描く）
-  // 離すと入る先とその祖先（ドラッグ中も薄くしない）
-  const dropInto = typeof target === "string" ? target : into !== PAGE_ITSELF ? into : null
-  const holding = new Set(dropInto ? [dropInto, ...ancestorsOf(page, dropInto)] : [])
-  // ドラッグで動かしている形の祖先（手前に出す）
-  const lifting = new Set(dragged.flatMap(id => ancestorsOf(page, id)))
+  // 離すと入る先とその祖先（ドラッグ中も薄くしない）と、動かしている形の祖先（手前に出す）
+  const { holding, lifting } = dragHolders(page, typeof target === "string" ? target : into, dragged)
   const render = (item: PlacedShape, shift: Point | null): ReactNode => (
     <Item
       key={item.id}
