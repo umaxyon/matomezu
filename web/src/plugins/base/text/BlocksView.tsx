@@ -112,7 +112,7 @@ export function BlocksView({
             ? editor.node
             : b.lines.map((line, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: 行は折り返した順の並びで、並べ替えない
-                <div key={i} className={styles.line}>
+                <div key={i} className={styles.line} data-line>
                   <RichText line={line} />
                 </div>
               ))}

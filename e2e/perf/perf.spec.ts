@@ -234,7 +234,7 @@ test("アクション: AI の入口から箱と線を 300 まで足す", async (
   for (let i = 0; i < n; i++) {
     const done = await perform({
       action: "@matomezu/paper:item-place",
-      args: { item: "@matomezu/box:shape-nest-box", at: boxAt(i), ...BOX_SIZE, props: { caption: String(i + 1) } },
+      args: { item: "@matomezu/box:shape-nest-box", at: boxAt(i), ...BOX_SIZE, props: {} },
       on: { page: pageId },
     })
     places.push(done.ms)

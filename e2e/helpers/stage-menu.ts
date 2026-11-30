@@ -5,8 +5,7 @@ import type { Locator, Page } from "@playwright/test"
 export const menuOf = (trigger: Locator) => trigger.locator("xpath=../following-sibling::div[1]")
 
 // i 番目のステージの下の行のブックの名前のボタン
-export const menuTrigger = (page: Page, i = 0) =>
-  page.locator('button[aria-haspopup="menu"]:not([aria-label="ページを足す"])').nth(i)
+export const menuTrigger = (page: Page, i = 0) => page.locator('[data-book-name] button[aria-haspopup="menu"]').nth(i)
 
 // i 番目のステージの下の行のブックの名前のボタンにマウスを乗せ、上がったフッタメニューの中のボタン name を返す
 export async function fromMenu(page: Page, name: string, i = 0) {
