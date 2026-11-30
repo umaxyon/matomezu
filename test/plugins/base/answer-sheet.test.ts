@@ -232,7 +232,7 @@ test("答えているシートのあるクエスチョンのページは、AI �
   expect(rename(ai, "AI").ok).toBe(true)
 })
 
-test("答えの形を書いたタイプのページは、利用者が作れず、名前も中身も変えられない（消すはできる）。AI はできる", () => {
+test("答えの形を書いたタイプのページは、利用者が作れず、名前も中身も変えられず、1 枚ずつは消せない。AI はできる", () => {
   const { act, ai } = world()
   const add = (actor: Actor) =>
     act(actor, "page-add", { type: SLIDE, title: "足す", into: { binder: "q" } }, { book: "b1" })
@@ -241,7 +241,7 @@ test("答えの形を書いたタイプのページは、利用者が作れず�
   expect(act(USER, "page-add", { type: SLIDE, into: { newBinder: "新" } }, { book: "b1" })).toMatchObject(denied)
   expect(act(USER, "page-update", { title: "利用者" }, { page: "q1" })).toMatchObject(denied)
   expect(act(USER, "binder-update", { binder: "q", title: "改名" }, { book: "b1" })).toMatchObject(denied)
-  expect(act(USER, "page-remove", { page: "q2" }, { book: "b1" }).ok).toBe(true)
+  expect(act(USER, "page-remove", { page: "q2" }, { book: "b1" })).toMatchObject(denied)
   expect(add(ai).ok).toBe(true)
   expect(act(ai, "page-update", { title: "AI" }, { page: "q1" }).ok).toBe(true)
   expect(act(ai, "binder-update", { binder: "q", title: "改名" }, { book: "b1" }).ok).toBe(true)
