@@ -283,7 +283,7 @@ describe("組んだ画面の物は、どの種類も投げたらそこで止め�
     const ItemView = item.view as unknown as (p: object) => ReactNode
     expect(render(<ItemView />).container.textContent).toBe("")
     stopped("item", itemId)
-    expect(render(<>{item.icon}</>).container.textContent).toBe("")
+    expect(render(<span>{item.icon}</span>).container.textContent).toBe("")
     stopped("itemIcon", itemId)
     cleanup()
     const [lineId, line] = first(new Map([...ui.connectors].filter(([, c]) => c.overlay)))
@@ -319,7 +319,7 @@ describe("組んだ画面の物は、どの種類も投げたらそこで止め�
     ] as const) {
       const [id, icon] = first(map as ReadonlyMap<string, unknown>)
       const node = (typeof icon === "object" && icon !== null && "closed" in icon ? icon.closed : icon) as ReactNode
-      expect(render(<>{node}</>).container.textContent).toBe("")
+      expect(render(<span>{node}</span>).container.textContent).toBe("")
       stopped(kind, id)
       cleanup()
     }
