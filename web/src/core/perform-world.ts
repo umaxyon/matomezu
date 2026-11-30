@@ -2,7 +2,6 @@
 
 import { type Annotation, type Annotations, type PageAnnotations, prune } from "./annotation"
 import { pagesOf } from "./book"
-import { boundRemovals } from "./bound-entry"
 import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
@@ -18,13 +17,14 @@ import {
 import type { HostMessage } from "./def/follow-step"
 import { shownToAI } from "./def/subject"
 import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entries"
+import { fail } from "./errors"
 import { isHeld, type Library, type PageRow, type TableChanges } from "./folders"
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
 import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
-import { followChanges } from "./follow"
 import { followedInBackyard } from "./follow-backyard"
 import type { Books } from "./library"
+import { boundRemovals, followChanges } from "./mediator"
 import {
   type BinderOutsideBook,
   languageTitleTaken,
@@ -72,7 +72,7 @@ export type PerformedIn =
       aiEditTickets?: readonly AIEditTicketChange[] // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる）
       payloads?: readonly SentPayload[] // レコードが対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // 書庫かレコードが対象のアクションが返したリフレッシュリクエスト（常駐が、バルクが通ったら行った参加者に覚える）
-      // records のうち、フォローステップが応じて変えたレコード（core/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
+      // records のうち、フォローステップが応じて変えたレコード（core/mediator/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followed?: readonly { subject: string; id: string }[]
       // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followedRows?: readonly string[]
@@ -380,8 +380,15 @@ function performRecord(
   const source = world.source ?? sourceOf(world.records)
   const def = ctx.catalog.subjects.get(target)
   const action = ctx.catalog.actions.get(id)
-  const used: Record<string, number> = {}
-  const counters = world.counters[target] ?? {}
+  // writes に書いた番号を振る種類と、進めた番号（種類の id → 区切り → 次の番号）
+  const written: readonly string[] = (action?.writes ?? []).filter(s => ctx.catalog.subjects.get(s)?.numbered)
+  const used: Record<string, Record<string, number>> = {}
+  const numberIn = (subject: string, scope: string) => {
+    const now = used[subject] ?? {}
+    const n = now[scope] ?? world.counters[subject]?.[scope] ?? 1
+    used[subject] = { ...now, [scope]: n + 1 }
+    return n
+  }
   const wanted = on && "record" in on ? on.record : undefined
   const now = wanted === undefined ? NO_RECORD : source.byId(target, wanted)
   if (now === undefined) return noRecord(ctx.catalog, target, wanted as string)
@@ -396,12 +403,12 @@ function performRecord(
     keys: read.keys,
     record: read.record,
     ...(action?.readsBooks ? { books: booksRead(world, action, args) } : {}),
-    ...(def?.numbered
+    ...(def?.numbered ? { number: (scope: string) => numberIn(target, scope) } : {}),
+    ...(written.length > 0
       ? {
-          number: (scope: string) => {
-            const n = used[scope] ?? counters[scope] ?? 1
-            used[scope] = n + 1
-            return n
+          numberOf: (subject: string, scope: string) => {
+            if (!written.includes(subject)) fail("E136", { id, subject })
+            return numberIn(subject, scope)
           },
         }
       : {}),
@@ -433,7 +440,7 @@ function performRecord(
     ok: true,
     result: done.result,
     ...followedOut(followed),
-    ...(followed.records.length > 0 && Object.keys(used).length > 0 ? { counters: { [target]: used } } : {}),
+    ...(followed.records.length > 0 && Object.keys(used).length > 0 ? { counters: used } : {}),
     ...(done.aiEditTickets ? { aiEditTickets: done.aiEditTickets } : {}),
     ...(done.payloads ? { payloads: done.payloads } : {}),
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),

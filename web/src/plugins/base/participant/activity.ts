@@ -184,10 +184,15 @@ export function workroomActivityOf(
   return work === "unknown" ? work : work.kind
 }
 
-// ブックの作業のレコード: ワーカーブックの作業のレコードの種類・id と、短く呼ぶ名前（例: チケットの番号の見せ方）
-export type BookWork = { readonly subject: string; readonly id: string; readonly label: string }
+// ブックの作業のレコード: ワーカーブックの作業のレコードの種類・id と、短く呼ぶ名前（例: チケットの番号の見せ方）・名前（例: チケットの題）
+export type BookWork = {
+  readonly subject: string
+  readonly id: string
+  readonly label: string
+  readonly name: string
+}
 // ワーカーブックでない・作業のレコードの名前が引けないときの、ブックの作業のレコード
-export const NO_BOOK_WORK: BookWork = { subject: "", id: "", label: "" }
+export const NO_BOOK_WORK: BookWork = { subject: "", id: "", label: "", name: "" }
 
 // ブック book が作業のレコードのワーカーブックなら、その作業のレコード（名前が引けなければ NO_BOOK_WORK）
 export function bookWorkOf(catalog: CoreCatalog, folders: Folders, records: Records, book: string): BookWork {
@@ -195,5 +200,7 @@ export function bookWorkOf(catalog: CoreCatalog, folders: Folders, records: Reco
   if (!entry) return NO_BOOK_WORK
   const read = readerOf(catalog, sourceOf(records), workRecordNameReadsOf(catalog))
   const name = workRecordNameOf(catalog, read, entry.workKey)
-  return name ? { subject: entry.workKey.subject, id: entry.workKey.id, label: name.label } : NO_BOOK_WORK
+  return name
+    ? { subject: entry.workKey.subject, id: entry.workKey.id, label: name.label, name: name.name }
+    : NO_BOOK_WORK
 }

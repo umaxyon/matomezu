@@ -50,6 +50,7 @@ const store = createMatomezu({
   updateHost: { check: () => client.checkUpdate(), ask: workroom => client.askUpdate(workroom) },
   hostsHost: { ask: request => client.askHosts(request) },
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
+  log: (text, ...more) => client.log(text, ...more),
   ...browserWindowIo(),
 })
 // 取り込んだ追加プラグインは、matomezu 本体の core/catalog.ts の型に入らないので、型では確かめず、台帳アセンブルで確かめる（見た目と、置いた UI マッピングも）。

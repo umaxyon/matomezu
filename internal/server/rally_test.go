@@ -124,6 +124,7 @@ func TestRallyLimitOfAPairedHost(t *testing.T) {
 // 送り手の利用者が送り手の AI に話しかけたら、送り手のホストが封筒に載せる数が戻るので、また届き、送り先にはその事を先に知らせる
 func TestRallyBetweenPairedHosts(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")

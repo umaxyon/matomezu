@@ -81,3 +81,25 @@ test("無効にすると読めなくなる物が在れば、件数と在る所�
   fireEvent.click(screen.getByRole("button", { name: "無効にする", hidden: true }))
   expect(enabled()).toEqual([])
 })
+
+test("常駐が数えた問題を行の下に出し（無効の行には出さない）、立つときに外した物は押せないスイッチの行にする", () => {
+  const { store } = openPlugins()
+  const panel = () => screen.getByRole("tabpanel", { name: "プラグイン" })
+  const rows = () =>
+    within(panel())
+      .getAllByRole("checkbox")
+      .map(b => b.closest("label")?.textContent)
+  const problems = {
+    dropped: [{ id: "@ex/frame", folder: "frame-old" }, { folder: "broken" }],
+    owners: {},
+    warned: ["@ex/frame"],
+  }
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, problems }))
+  const removed =
+    "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります"
+  expect(rows()).toEqual(["@ex/frame", `@ex/frame（frame-old）${removed}`, `broken${removed}`])
+  const boxes = within(panel()).getAllByRole("checkbox") as HTMLInputElement[]
+  expect(boxes.map(b => b.disabled)).toEqual([false, true, true])
+  fireEvent.click(boxes[0] as HTMLInputElement)
+  expect(rows()[0]).toEqual("@ex/frame⚠ 定義の一部が効いていません。詳しくは AI に聞いてください")
+})

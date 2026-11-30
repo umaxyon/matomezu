@@ -73,6 +73,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
   const host: MemoryClient = {
     books: kept,
     settings,
+    log: (text, ...more) => console.error(text, ...more),
     load: async () => ({
       saved: worldRows([...kept.values()]),
       settings: host.settings,

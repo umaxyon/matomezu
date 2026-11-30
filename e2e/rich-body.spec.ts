@@ -1,6 +1,6 @@
 // 文の装飾（base の RichBar・RichInput・RichText）: 箱のブロックを書く入力Form は装飾を見たまま書き、ブロックのバーで選んだ範囲を太字・文字の色にし、箱に装飾して描く
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addBox, items, onPaper } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
@@ -75,7 +75,7 @@ test("記号の字を打てばそのまま字として残り、箱でも装飾�
 
 test("行の編集で書いた本文は、確定の前からリストの行に重ねて見せ、キャンセルでは元に戻る", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "リスト")).click()
+  await pickFooterMenuTool(page, "リスト")
   const at = await onPaper(page, 120, 120)
   await page.mouse.click(at.x, at.y)
   const add = page.getByRole("dialog", { name: "リストの追加" })

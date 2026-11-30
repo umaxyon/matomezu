@@ -31,4 +31,4 @@ export {
   useRecordOpener,
 } from "./hooks"
 export { RECORD_OPENERS } from "./slots"
-export { WorkRecordLink } from "./WorkRecordLink"
+export { useBookWork, WorkRecordLink } from "./WorkRecordLink"
