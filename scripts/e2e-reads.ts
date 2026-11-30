@@ -44,10 +44,17 @@ export function e2eEntries(root: string): string[] {
   ]
 }
 
-// e2e が読むファイル（リポジトリからの相対、区切りは /）。web/src は辿らない（e2e は web/src の値を読まない。型は読む）
-export function e2eReads(root: string): Set<string> {
+// 辿った相対の import。from と target はリポジトリからの相対（区切りは /）
+export type TracedImport = Import & { from: string; target: string }
+
+// e2e が読むファイル（リポジトリからの相対、区切りは /）
+export const e2eReads = (root: string): Set<string> => e2eTrace(root).files
+
+// e2e が読むファイルと、辿った相対の import。web/src の中へは辿らない（e2e は web/src の値を読まない。型は読む）
+export function e2eTrace(root: string): { files: Set<string>; imports: TracedImport[] } {
   const src = join(root, "web", "src")
   const seen = new Set<string>()
+  const imports: TracedImport[] = []
   const queue = e2eEntries(root)
   const add = (path: string) => {
     if (!existsSync(path)) return
@@ -63,9 +70,10 @@ export function e2eReads(root: string): Set<string> {
     for (const i of importsIn(text)) {
       if (!i.to.startsWith(".")) continue
       const target = withTs(resolve(dirname(path), i.to))
+      imports.push({ ...i, from: rel, target: slashed(relative(root, target)) })
       if (!slashed(target).startsWith(`${slashed(src)}/`)) add(target)
     }
     for (const p of repoPathsIn(text)) add(join(root, p))
   }
-  return seen
+  return { files: seen, imports }
 }
