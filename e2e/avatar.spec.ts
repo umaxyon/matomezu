@@ -1,6 +1,7 @@
 // アバター: 全体設定の頭の行の［変える］のダイアログで、画像を選んで丸で切り抜き、ユーザー名と一緒に決定すると、頭の行とコントロールセンターの左上に丸い絵が出る。
 // 画像は書庫に出ない（画像のページを作らない）
 import { expect, test } from "./fixtures"
+import { dropFiles } from "./helpers/files"
 import { openGeneral, settingsDialog } from "./helpers/settings"
 
 const SVG = Buffer.from(
@@ -47,4 +48,16 @@ test("画像を選んで切り抜き、確定するとアバターになり、�
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "画像", exact: true }).dblclick()
   await expect(page.getByRole("list", { name: "画像 の中身" }).getByRole("button")).toHaveCount(0)
+})
+
+test("画像を枠に落としても入り、丸で切り抜く所を出す（枠の外の窓に落とす物としては止めない）", async ({ page }) => {
+  await page.goto("/")
+  const general = await openGeneral(page)
+  await general.getByRole("button", { name: "変える" }).click()
+  const dialog = page.getByRole("dialog", { name: "ユーザー名とアバター" })
+  const zone = dialog.getByRole("button", { name: "ここに画像をドロップ" })
+  const box = (await zone.boundingBox())!
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  expect(await dropFiles(page, zone, at, [{ name: "顔.svg", type: "image/svg+xml", bytes: SVG }])).toBe(true)
+  await expect(dialog.getByRole("application", { name: "アバター" })).toBeVisible()
 })
