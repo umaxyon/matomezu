@@ -2,6 +2,7 @@
 
 import { type Annotation, type Annotations, type PageAnnotations, prune } from "./annotation"
 import { pagesOf } from "./book"
+import { boundRemovals } from "./bound-entry"
 import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
@@ -40,16 +41,7 @@ import { brokenIn } from "./perform-library"
 import { NOT_IN_BOOK, type PermitContext, type Permitted, permitted } from "./perform-permit"
 import { FOLDERS, type WithFolders } from "./permission-input"
 import type { ItemPage } from "./placed"
-import {
-  find,
-  type RecordSource,
-  readerOf,
-  readFrom,
-  SOURCE,
-  sourceIn,
-  sourceOf,
-  type WithSource,
-} from "./record-source"
+import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type WithSource } from "./record-source"
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
 import { deadReferences, newReferencesHold, unreadTargets } from "./references"
 import { sameData } from "./same"
@@ -169,14 +161,9 @@ function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<Perform
   const gone = [...Object.entries(done.changes?.pages ?? {}), ...Object.entries(done.changes?.folders ?? {})].flatMap(
     ([id, row]) => (row === REMOVED ? [id] : []),
   )
-  const bound = [...catalog.subjects.values()].filter(s => s.boundEntry !== undefined)
-  if (gone.length === 0 || bound.length === 0) return done
-  const source = world.source ?? sourceOf(world.records)
-  const removed = new Map<string, RecordChange>()
-  for (const s of bound)
-    for (const entry of gone)
-      for (const id of Object.keys(find(catalog, source, s.id, [{ key: s.boundEntry as string, eq: entry }], true)))
-        removed.set(`${s.id}\n${id}`, { subject: s.id, id, record: REMOVED })
+  const removed = new Map(
+    boundRemovals(catalog, world.source ?? sourceOf(world.records), gone).map(c => [`${c.subject}\n${c.id}`, c]),
+  )
   if (removed.size === 0) return done
   // 同じ書き込みで直したレコードは、その位置で消す変わりに替え、ほかは後ろに足す
   const records = (done.records ?? []).map(c => {
