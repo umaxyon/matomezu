@@ -1,5 +1,5 @@
 // カレントワークのアクション: チケットを始める（ticket-start。カレントワークを取り替える）・チケットから抜ける（ticket-leave）。
-// どちらもチケットが対象（チケットは番号を振る種類なので、ほかの種類のアクションからは書けない）で、カレントワークは others で書く。
+// どちらもチケットが対象で、カレントワークは others で書く。
 // AI は自分のワークルームだけを動かす（workroom を受けない）。利用者は workroom でワークルームを選ぶ
 import { z as zod } from "zod"
 import { type Actor, isAI, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"

@@ -1,0 +1,37 @@
+// クエスチョン郵便: アンサーシートを開くと、同じ書き込みで利用者に届く郵便の種類（answer-sheet-open が送る）。行き先はクエスチョンの最初のページ。
+// 状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートを読んで決める（questionMailState）
+import { z } from "zod"
+import { kit } from "../kit"
+import type { Mail } from "../mail/mail"
+import type { AnswerSheet } from "."
+
+const QuestionMailSchema = z.strictObject({
+  sheet: z.string().min(1), // 開いたアンサーシートの id
+  title: z.string().trim().min(1), // 送った時点のクエスチョンの名前
+})
+export type QuestionMailProps = z.output<typeof QuestionMailSchema>
+
+export const QUESTION_MAIL = kit.defineMail({
+  id: "question-mail",
+  title: "Mail question",
+  aiDescription:
+    "A question mail: it comes to the user by itself when an answer sheet is opened (answer-sheet-open), pointing at the first page of the question. You do not send it.",
+  props: QuestionMailSchema,
+  aiBrief: (p: QuestionMailProps) => p.title,
+  // 郵便箱の題は、クエスチョンの名前
+  shown: { title: (p: QuestionMailProps) => p.title },
+})
+
+// 郵便 props のクエスチョン郵便の中身（形が合わなければ undefined）
+export const questionMailOf = (props: unknown): QuestionMailProps | undefined =>
+  QuestionMailSchema.safeParse(props).data
+
+// クエスチョン郵便の行の印の状態: まだ見ていない（シートが答えている途中で、利用者が郵便の行き先を見ていない）・答えている・サブミットした・キャンセルした・取り下げた・シートが無い（クエスチョンが消えた）
+export type QuestionMailState = "not-opened" | AnswerSheet["state"] | "gone"
+
+// 郵便 mail のシート sheet（無ければ undefined）から決めた、行の印の状態
+export function questionMailState(sheet: AnswerSheet | undefined, mail: Pick<Mail, "visitedAt">): QuestionMailState {
+  if (!sheet) return "gone"
+  if (sheet.state === "answering" && !mail.visitedAt) return "not-opened"
+  return sheet.state
+}

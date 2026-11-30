@@ -1,5 +1,5 @@
-// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左に受信トレイ（タブ「AI｜人」・ゴミ箱・届いた郵便の行）、右に選んだ郵便の本文と行き先のボタン。
-// 行は 2 行（未読の印・送り手・時刻と、題・種類の印）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、ゴミ箱から確かめてまとめて消す（同じアクションバルク）。
+// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左に受信トレイ（タブ「質問｜AI｜人」・ゴミ箱・届いた郵便の行）、右に選んだ郵便の本文と行き先のボタン。
+// 行は 2 行（未読の印・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、ゴミ箱から確かめてまとめて消す（同じアクションバルク）。
 // 受信トレイは INBOX_ROWS 通ずつ出し、下の帯で新しい方・古い方の範囲へ送る（範囲はこの見た目だけが持ち、履歴に積まない。外から選ばれた郵便が範囲の外なら、その範囲を出す）。
 // チェックはタブと範囲ごとで、タブか範囲を替えると外れる。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
@@ -31,16 +31,16 @@ import { Tip } from "../utils/Tip"
 import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { useMailbox, useShowMailPlaceAt } from "./hooks"
-import { FIRST_SHOWN, INBOX_ROWS, type InboxShown, inboxFrom, inboxOf, unreadOf } from "./inbox"
+import { FIRST_SHOWN, INBOX_ROWS, type InboxShown, type InboxTab, inboxFrom, inboxOf, unreadInTab } from "./inbox"
 import own from "./Mail.module.css"
 import styles from "./MailboxView.module.css"
-import type { Mail, MailSenderKind } from "./mail"
+import type { Mail } from "./mail"
 import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
 import { GONE, mailPlace, placeNow } from "./place"
 import { MAILBOX_SCOPE } from "./screen"
 import { shownOf } from "./shown"
-import { MAIL_ACTIONS } from "./slots"
-import { MAILBOX_PICKED, MAILBOX_SENDER_TAB } from "./states"
+import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
+import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
 
 const TITLE_CHARS = 60 // 行に出す題の字数
 const NEWER = (
@@ -53,7 +53,8 @@ const OLDER = (
     <path d="m6 3 5 5-5 5" />
   </svg>
 )
-const TABS: readonly { kind: MailSenderKind; title: "Sender AI" | "Sender people" }[] = [
+const TABS: readonly { kind: InboxTab; title: "Questions" | "Sender AI" | "Sender people" }[] = [
+  { kind: "question", title: "Questions" },
   { kind: "ai", title: "Sender AI" },
   { kind: "user", title: "Sender people" },
 ]
@@ -69,8 +70,8 @@ const WINDOW_CHOICES: OpenChoices = { opens: ["here"], primary: "here" }
 export function MailboxView({ className }: { className?: string }) {
   const t = useMessages(kit)
   const mailbox = useMailbox()
-  const tab = usePluginState(kit, MAILBOX_SENDER_TAB)
-  const setTab = useSetPluginState(kit, MAILBOX_SENDER_TAB)
+  const tab = usePluginState(kit, MAILBOX_TAB)
+  const setTab = useSetPluginState(kit, MAILBOX_TAB)
   const pickedState = usePluginState(kit, MAILBOX_PICKED)
   const setPicked = useSetPluginState(kit, MAILBOX_PICKED)
   const { perform } = useActions()
@@ -84,7 +85,7 @@ export function MailboxView({ className }: { className?: string }) {
     setPicked(m.id)
     if (!m.seenAt) perform(MAIL_SEEN.id, {}, { record: m.id })
   }
-  const switchTab = (kind: MailSenderKind) => {
+  const switchTab = (kind: InboxTab) => {
     setTab(kind)
     setShown(FIRST_SHOWN)
     setChecked(new Set())
@@ -113,7 +114,7 @@ export function MailboxView({ className }: { className?: string }) {
         <div className={styles.head}>
           <div className={styles.tabs} role="tablist">
             {TABS.map(({ kind, title }) => {
-              const count = unreadOf(mailbox, kind)
+              const count = unreadInTab(mailbox, kind)
               return (
                 <button
                   key={kind}
@@ -182,6 +183,9 @@ function Row(p: { mail: Mail; now: Date; picked: boolean; checked: boolean; onPi
   const m = p.mail
   const shown = shownOf(catalog, m, t)
   const title = clampChars(shown?.title ?? t("Mail"), TITLE_CHARS)
+  // 種類が置いた行の印のウィジェット（無ければ印は無い）
+  const markView = useKindView(MAIL_MARK, m.mail)
+  const Mark = markView === NO_KIND_VIEW ? undefined : markView
   // 消せなければ（認可ステップが止めたなど）、チェックできない
   const removable = useAllowedOn(MAIL_REMOVE.id, {}, { record: m.id }).ok
   return (
@@ -202,7 +206,7 @@ function Row(p: { mail: Mail; now: Date; picked: boolean; checked: boolean; onPi
         </span>
         <span className={styles.line}>
           <span className={styles.title}>{title}</span>
-          {shown?.mark && <span className={own.mark}>{shown.mark}</span>}
+          {Mark && <Mark mail={m} />}
         </span>
       </button>
     </li>
