@@ -11,6 +11,7 @@ import {
   NO_UPDATE_STATUS,
   Panel,
   Tip,
+  useAvatar,
   useOpenSettings,
   useUpdateStatus,
   useUserName,
@@ -42,6 +43,7 @@ export function UserPanel({
   const t = useMessages(kit)
   const translate = useT()
   const userName = useUserName()
+  const avatar = useAvatar()
   const wideSearch = useWideSearchPanel()
   const settings = useCommand("@matomezu/base:settings-open")
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
@@ -90,7 +92,7 @@ export function UserPanel({
         </IconButton>
       </Band>
       <div className={styles.me}>
-        <AvatarView size={32} />
+        <AvatarView asset={avatar} size={32} />
         <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
       </div>
       <div className={styles.tiles}>
