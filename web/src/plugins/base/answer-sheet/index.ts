@@ -293,6 +293,8 @@ export const ANSWERING_BINDER = kit.definePermission({
     "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages. Withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
   readsSubjects: () => [ANSWER_SHEET.id],
   denies: () => false,
+  // フォローステップが応じた変わり（チケットやワークルームが消えてワーカーブックを消す）も、答えているクエスチョンを無くすならきっかけのアクションごと止める
+  followed: true,
   keeps: keepsAnswering,
 })
 
