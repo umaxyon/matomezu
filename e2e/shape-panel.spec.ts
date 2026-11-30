@@ -1,7 +1,7 @@
 // シェイプパネル（base のツールボックス）: フッタメニューの「形」のボタンで形のアイコンの格子を開き、形を押してから紙を押すと、その形の追加のダイアログが開く。
 // 図面のパネルにはシェイプ（@matomezu/art）が並ぶ
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
 import { paper } from "./helpers/paper"
 
@@ -16,14 +16,13 @@ test("「形」のボタンでパネルを開き、乗せたまま形を押す�
   page,
 }) => {
   await flowchartBook(page)
-  const shapes = await footerMenuTool(page, "形")
   const tools = page.getByRole("toolbar", { name: "ツール" })
-  await shapes.click()
+  await pickFooterMenuTool(page, "形")
   const panel = tools.getByRole("group", { name: "形" })
   await expect(panel).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
-  await shapes.click()
+  await pickFooterMenuTool(page, "形")
   await panel.getByRole("button", { name: "ひし形" }).hover()
   await panel.getByRole("button", { name: "ひし形" }).click()
   await expect(panel).toBeHidden()
@@ -39,7 +38,7 @@ test("「形」のボタンでパネルを開き、乗せたまま形を押す�
 
 test("図面のパネルのシェイプを置くと、絵の足元にキャプションを出し、つかめるのは左右の辺だけ", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await (await footerMenuTool(page, "形")).click()
+  await pickFooterMenuTool(page, "形")
   const panel = page.getByRole("toolbar", { name: "ツール" }).getByRole("group", { name: "形" })
   await panel.getByRole("button", { name: "スティックマン" }).click()
   const p = (await paper(page).boundingBox())!

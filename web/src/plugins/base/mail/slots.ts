@@ -1,4 +1,4 @@
-// 郵便箱の画面の、選んだ郵便の下の行のスロットの名前と、渡す物（base の ui.tsx で、core/catalog.ts の表に書き足す）
+// 郵便箱の画面の、種類ごとのスロットの名前と渡す物（base の ui.tsx で、core/catalog.ts の表に書き足す）: 選んだ郵便の下の行（mail-actions）と、受信トレイの行の印（mail-mark）
 
 import { kit } from "../kit"
 import type { Mail } from "./mail"
@@ -9,4 +9,11 @@ export const MAIL_ACTIONS = kit.name("mail-actions")
 export interface MailActionsProps {
   mail: Mail
   showPlace: () => void
+}
+
+export const MAIL_MARK = kit.name("mail-mark")
+
+// 受信トレイの行の印のスロットに渡す物: その行の郵便
+export interface MailMarkProps {
+  mail: Mail
 }

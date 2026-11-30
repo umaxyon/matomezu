@@ -1,12 +1,12 @@
 // 新しいブックを作る e2e の補助
 import { expect, type Locator, type Page } from "@playwright/test"
 import { stillBox } from "./motion"
-import { fromMenu } from "./stage-menu"
+import { pickFromMenu } from "./stage-menu"
 
 // 画面を分け、下に出た書庫のスクリーンの「ブック新規作成」で、名前 title のブックを作って右のステージに開き（ブックは名前だけ）、
 // 左のステージを閉じて右のステージを全体にし、ページタブの＋のメニューでタイプ type（ページのタイプの名前）を選んで開いた新しいページのダイアログを返す
 export async function newBook(page: Page, title: string, type: string) {
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const dialog = await openNewBookDialog(page)
   await page.keyboard.type(title)
   await dialog.getByRole("button", { name: "作成" }).click()

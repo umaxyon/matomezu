@@ -51,7 +51,14 @@ export const ALLOWED: Record<string, (target: string) => boolean> = {
   core: t => t === "zod",
   store: t => t === "core" || t === "zustand/vanilla",
   "host-client": t => t === "core" || t === "store" || t === "zod",
-  engine: t => t === "core" || t === "store" || t === "plugins" || t === "plugin-modules" || t === "zod",
+  // plugin-modules/exports は、画面の表の名前の一覧だけを作るときに埋め込むマクロ（下の architecture.test.ts が見張る）
+  engine: t =>
+    t === "core" ||
+    t === "store" ||
+    t === "plugins" ||
+    t === "plugin-modules" ||
+    t === "plugin-modules/exports" ||
+    t === "zod",
   ui: t =>
     ["core", "store", "react", "react-dom", "react-dom/client", "zustand", "zustand/react/shallow"].includes(t) ||
     t.endsWith(".css"),

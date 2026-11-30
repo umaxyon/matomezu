@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { cleanup, render, screen, within } from "@testing-library/react"
+import type { ReactNode } from "react"
 import { z } from "zod"
 import { problemText } from "../../web/src/core/errors"
 import { type Warning, warning, warningText } from "../../web/src/core/warnings"
@@ -115,6 +116,7 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:footer-menu-book-tools is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:right-side-panel is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:mail-actions is not opened by any placed widget",
+      "E211 layout no-stages: slot @matomezu/base:mail-mark is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:bookmarks is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:wide-search-modes is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:record-openers is not opened by any placed widget",
@@ -261,7 +263,9 @@ describe("ウィジェット", () => {
       overrides: { widgets: { "@matomezu/base:page-tabs": Tabs } },
     })
     const replaced = assembleUi([...BUILTIN_UI, replace]).widgets.get("@matomezu/base:page-tabs")
-    expect(replaced?.view).toBe(Tabs)
+    const View = replaced?.view as () => ReactNode
+    render(<View />)
+    expect(screen.getByText("my tabs")).toBeTruthy()
     expect(replaced?.slots).toEqual(ui.widgets.get("@matomezu/base:page-tabs")?.slots)
   })
 })

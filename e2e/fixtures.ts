@@ -114,6 +114,19 @@ export const urlStages = (page: { url(): string }): UrlStage[] => {
 export const CONTROL_CENTER_SCREEN_DEF = "@matomezu/control-center:screen"
 export const BOOK_SCREEN_DEF = "@matomezu/base:book-screen"
 
+// プラグインのビューが描くときに投げて止まった記録（web/src/ui/plugin-view-boundary.tsx の STOPPED_VIEW_LOG。e2e は web/src を読まない）が
+// 窓のコンソールに出たら、テストを落とす（止めても画面は動くので、見張らないと気づかない）
+const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"
+const watchStoppedViews = (page: Page): (() => void) => {
+  const lines: string[] = []
+  page.on("console", m => {
+    if (m.text().includes(STOPPED_VIEW_LOG)) lines.push(m.text())
+  })
+  return () => {
+    if (lines.length > 0) throw new Error(`a plugin's view stopped while the test ran:\n${lines.join("\n")}`)
+  }
+}
+
 // ブラウザ（context）を常駐の画面 cookie を持たせる（テストの用意の口でコードをもらい、本物の /cookie を通って cookie を受け取る）
 const giveCookie = async (host: Host, context: BrowserContext) => {
   const made = await fetch(`${host.url}/api/cookie-code-for-test`, {
@@ -195,17 +208,22 @@ export const test = base.extend<
   ],
   // 別のブラウザ（画面 cookie を持つ新しい窓）を開く。複数の窓を使うテストが、browser.newPage() の代わりに使う
   newPage: async ({ host, browser }, use) => {
+    const watched: (() => void)[] = []
     await use(async () => {
       const context = await browser.newContext()
       await giveCookie(host, context)
       const page = await context.newPage()
+      watched.push(watchStoppedViews(page))
       await throttleCPU(page)
       return startingAtFirstBook(page)
     })
+    for (const check of watched) check()
   },
   page: async ({ page }, use) => {
+    const check = watchStoppedViews(page)
     await throttleCPU(page)
     await use(startingAtFirstBook(page))
+    check()
   },
   reset: [
     async ({ host, books, outsidePages, enabledPlugins }, use) => {

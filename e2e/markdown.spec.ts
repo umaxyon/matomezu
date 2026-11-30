@@ -1,9 +1,10 @@
 // マークダウンのページ（@matomezu/markdown）: 紙を置かず、ソースとプレビューのペインを（選んでいなければ空のページは左右、本文のあるページはプレビューだけで）開く。上の行のボタンで並べ方を変え、見出しのドラッグで入れ替え、境目のドラッグで大きさを変え（どれも読み直しても戻る）、右クリックでページの設定を開く
 import { pageIn } from "./books"
 import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test, urlStages } from "./fixtures"
+import { TO_TEXT_START } from "./helpers/keys"
 import { addFromTabs, newBook } from "./helpers/new-book"
 import { backToBook, openGeneral, openSettings, settingsDialog } from "./helpers/settings"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 // ブックを作り、マークダウンのページを 1 つ作る
 async function markdownBook(page: Page) {
@@ -51,7 +52,7 @@ test("紙を置かずに、ソースとプレビューを左右に並べて開�
 
 test("並べ方のボタンは、画面を分割しても上の行の左端に並ぶ", async ({ page }) => {
   await markdownBook(page)
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const stage = page.locator("[data-stage]").first()
   const bar = (await stage.getByRole("toolbar", { name: "ペイン" }).boundingBox())!
   const left = (await stage.boundingBox())!.x
@@ -226,7 +227,7 @@ test("ソースのエディタは既定で行番号を出し、設定画面の�
   await expect(source.locator("[data-line]")).toHaveCount(4)
   // 書く所は 4 行目（折り返した長い行）
   await expect(source.locator("[data-current]")).toHaveAttribute("data-line", "4")
-  await page.keyboard.press("ControlOrMeta+Home")
+  await page.keyboard.press(TO_TEXT_START)
   await expect(source.locator("[data-current]")).toHaveAttribute("data-line", "1")
   await expect(source.locator("[data-blank='space']")).toHaveCount(3) // 「# 」「- 」「項目 」
   await expect(source.locator("[data-blank='wide']")).toHaveCount(1)

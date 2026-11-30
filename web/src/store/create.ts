@@ -38,7 +38,7 @@ type Unowned<P, Table, Base extends string, Kind extends string> =
       : `${Kind}:${N & string}`
     : never
 type NameGaps<P> =
-  | Unowned<P, SlotTable, "root", "slot">
+  | Unowned<P, SlotTable, "root" | "stopped", "slot">
   | Unowned<P, MenuTable, never, "menu">
   | Unowned<P, ContextMenuTable, never, "contextMenu">
   | Unowned<P, CapabilityTable, "connectable" | "resizable" | "nests", "capability">

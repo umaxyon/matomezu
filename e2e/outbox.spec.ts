@@ -6,7 +6,7 @@ import { panel, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
 import { splitWith } from "./helpers/split"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 test("左サイドパネルの送信トレイに、伝言とマークが新しい順に並ぶ。伝言の行を押すと右サイドパネルに出る（閉じない）。マークの行は物へ移るだけ。取消は確かめてから消える。外を押しても閉じず、閉じるボタンで閉じる", async ({
   page,
@@ -134,7 +134,7 @@ test("分けているとき左サイドパネルを開くと、窓の左に出�
   const stages = page.locator("[data-stage]")
   await expect(stages).toHaveCount(2)
   const before = (await stages.nth(1).boundingBox())!
-  await (await fromMenu(page, "左サイドパネルを開く", 1)).click()
+  await pickFromMenu(page, "左サイドパネルを開く", 1)
   await expect(leftPanel(page)).toBeVisible()
   const side = (await leftPanel(page).boundingBox())!
   expect(side.x).toBe(0)
@@ -154,7 +154,7 @@ test("コントロールセンターをカレントスクリーンにしても�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(BOOK_SCREEN_URL)
   await openOutbox(page)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(page.getByRole("heading", { name: "コントロールセンター" })).toBeVisible()
   await expect(leftPanel(page)).toBeVisible()
   const side = (await leftPanel(page).boundingBox())!
@@ -177,7 +177,7 @@ test("右サイドパネルを開いているステージで左サイドパネ�
   await splitWith(page, "画面の構成")
   await page.getByRole("button", { name: "伝言を開く" }).first().click()
   await expect(panel(page)).toBeVisible()
-  await (await fromMenu(page, "左サイドパネルを開く", 0)).click()
+  await pickFromMenu(page, "左サイドパネルを開く", 0)
   await expect(leftPanel(page)).toBeVisible()
   await expect(panel(page)).toBeVisible()
   await page.keyboard.press("Escape")

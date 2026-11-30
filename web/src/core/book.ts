@@ -180,6 +180,12 @@ export function readablePage(catalog: CoreCatalog, page: object, stageEntry: boo
   return typeof read === "string" ? undefined : read
 }
 
+// 残したページ 1 枚 page が読めないときの訳の番号（読めれば null）。stageEntry は pageSettles と同じ
+export function unreadableCodeOf(catalog: CoreCatalog, page: object, stageEntry: boolean): UnreadableCode | null {
+  const read = pageRead(catalog, page, stageEntry)
+  return typeof read === "string" ? read : null
+}
+
 // 残したページ 1 枚（形を確かめる前）を、そのタイプのページの形で読んだページ。読めなければ、その理由の warning の番号（覚えから引く）。
 // stageEntry が true なら、ブックの外のページ 1 枚の形で読む
 function pageRead(catalog: CoreCatalog, page: object, stageEntry = false): AnyPage | UnreadableCode {
