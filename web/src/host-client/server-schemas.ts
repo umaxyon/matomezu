@@ -184,6 +184,14 @@ export const DataSchema = z.object({
   enabledPlugins: z.array(EnabledPluginSchema).optional(),
   touched: z.record(z.string(), z.string()).optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
+  // 設定の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
+  pluginProblems: z
+    .object({
+      dropped: z.array(z.object({ id: z.string().optional(), folder: z.string() })),
+      owners: z.record(z.string(), z.array(z.string())),
+      warned: z.array(z.string()),
+    })
+    .optional(),
   participantCalls: z.record(z.string(), z.string()).optional(),
   participantReady: z.array(z.string()).optional(),
   update: UpdateStatusSchema.optional(),

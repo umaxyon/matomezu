@@ -34,6 +34,7 @@ func (h *Hub) SetWindowWarnings(clientID string, warnings json.RawMessage) (bool
 		}
 	}
 	h.windowWarnings[clientID] = lines
+	h.windowWarned[clientID] = windowWarnedOf(warnings)
 	return true, nil
 }
 

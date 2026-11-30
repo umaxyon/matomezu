@@ -68,6 +68,7 @@ func (h *Hub) Leave(c *client) {
 func (h *Hub) drop(c *client) {
 	delete(h.clients, c.id)
 	delete(h.windowWarnings, c.id)
+	delete(h.windowWarned, c.id)
 	close(c.ch)
 }
 
