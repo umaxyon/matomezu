@@ -631,7 +631,7 @@ test.skipIf(noFlock)(
     expect(existsSync(join(logs, FULL_RUN))).toBe(false)
     expect((await attempt({ main: r.main, queue: r.queue, logs }, [b1], record(passed), () => t0)).kind).toBe("merged")
     expect(readFileSync(join(logs, FULL_RUN), "utf8")).toBe(t0.toISOString())
-    const b2 = r.branch("b2", "scripts/y.ts", "2\n")
+    const b2 = r.branch("b2", "scripts/x.ts", "2\n")
     const later = new Date(t0.getTime() + 60_000)
     await attempt({ main: r.main, queue: r.queue, logs }, [b2], record(passed), () => later)
     expect(plans).toEqual([
