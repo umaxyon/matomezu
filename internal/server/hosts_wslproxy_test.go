@@ -235,6 +235,7 @@ func connectWSLHost(t *testing.T, f *fakeWSLProxy) *Hub {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.SetBuild(Build{Version: "dev"})
 	h.SetHostEntrance(HostConfig{Identity: id, OSHostName: "wsl", Loopback: true, WSL: true, WSLProxy: f.launch})
 	cleanup(t, h.CloseHostEntrance)
 	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"wsl","@matomezu/base:user-name":"wsl-user"}`)
