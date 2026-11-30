@@ -41,7 +41,7 @@
 | ノーマライズステップ（`NormalizeStepDef`） | アクションの run のあとに、perform が変わったページにかける処理。id を持たない | `core/def/normalize-step.ts` |
 | フォローステップ（`FollowStepDef`） | 見る種類（`watches`）のレコードが変わると、自分のプラグインの種類（`writes`）のレコードを、同じアクションの変わりとして直す処理（自分のバックヤードの中のブックの片付けと名前の直しと、常駐メッセージも）。id を持たない | `core/def/follow-step.ts` |
 | 台帳アセンブルのときの確かめ（`CatalogCheckDef`） | ビルトインプラグインが、自分の書き足したフィールドを台帳アセンブルのときに確かめる処理。id を持たない | `core/core-catalog.ts` |
-| 戻せないタイプの決め（`IrreversibleTypeDef`） | ビルトインプラグインが、ページのタイプの定義を受けて、そのタイプを戻せないタイプにするかを答える処理（「アクション」の節）。id を持たない | `core/core-catalog.ts` |
+| 戻せないタイプの決め（`IrreversibleTypeDef`） | ビルトインプラグインが、ページのタイプの定義を受けて、そのタイプを戻せないタイプにするかを答える処理（「アクション」の節）。id を持たない | `core/mediator/table.ts` |
 | プラグイン状態（`PluginStateDef`） | プラグインが画面の中で持つ状態 1 つの宣言 | `core/def/plugin-state.ts` |
 | スクリーンの定義（`ScreenDef`） | 窓が見せる画面 1 枚の種類。開くときに渡す値の形（Zod）と、ステージを並べるか | `core/def/screen-def.ts` |
 | スクリーンアレンジメント（`ScreenArrangementDef`） | 窓の、開いているスクリーンの見せ方。値の形と初めの値（持たなくてもよい）を持ち、見えているスクリーンを答える | `core/def/screen-arrangement.ts` |
