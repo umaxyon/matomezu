@@ -2,7 +2,7 @@
 // 右に本文（マークダウン）。本文は最初からプレビューで出ていて、ナレッジの「本文」で出し入れし、4 つの並べ方（編集・縦分割・横分割・プレビュー）を切り替える。本文の最大化で、左の枠は戻るボタンだけに畳む。
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, pagesIn } from "../../../plugin-api"
 import {
   useActions,
@@ -74,7 +74,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
     const w = workrooms.find(r => r.id === room)
     return w ? byRoom(w) : undefined
   }
-  const { perform } = useActions()
+  const { perform, holdContents } = useActions()
   // 画面の状態は、開いたスクリーン 1 枚ごと（閉じると消えるので、開くたびに初めに戻る）
   const now = usePluginState(kit, TICKET_SCREEN_STATE)
   const update = useUpdatePluginState(kit, TICKET_SCREEN_STATE)
@@ -94,6 +94,9 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const workBookId = found === NO_WORKER_BOOK ? NO_WORK_BOOK_ID : found.book
   const workBook = useBookById(workBookId)
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
+  // シートが在れば、描いている間はワーカーブックの中身を持つ（吹き出しのクエスチョンの名前と、右の枠の問いを描くのに使う）
+  const asked = sheets.length > 0
+  useEffect(() => (asked ? holdContents([workBookId]) : undefined), [asked, workBookId, holdContents])
   const shower = useShowBook()
 
   const edit = (patch: {
