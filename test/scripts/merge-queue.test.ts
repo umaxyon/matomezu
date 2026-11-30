@@ -6,6 +6,7 @@ import { dirname, join } from "node:path"
 import {
   type Attempt,
   attempt,
+  beyondNormal,
   bunComplete,
   bunFailures,
   type Candidate,
@@ -13,6 +14,7 @@ import {
   collect,
   describePlan,
   errorLines,
+  type Failure,
   FULL_RUN,
   FULL_RUN_EVERY_MS,
   fastForward,
@@ -23,8 +25,10 @@ import {
   goFailures,
   historyLine,
   NET_SCREEN,
+  type NetTests,
   type NetTouch,
   netTouchOf,
+  notifyOnce,
   type Plan,
   playwrightFailures,
   pushMain,
@@ -705,12 +709,65 @@ test.skipIf(noFlock)(
     const b2 = r.branch("b2", "scripts/x.ts", "2\n")
     const later = new Date(t0.getTime() + 60_000)
     await attempt({ main: r.main, queue: r.queue, logs }, [b2], record(passed), () => later)
-    expect(plans).toEqual([
-      { e2e: true, net: true, full: true },
-      { e2e: true, net: true, full: true },
-      { e2e: false, net: false, full: false },
-    ])
+    const full = { e2e: true, net: true, full: true, normal: { e2e: true, net: false } }
+    expect(plans).toEqual([full, full, { e2e: false, net: false, full: false }])
     expect(readFileSync(join(logs, FULL_RUN), "utf8")).toBe(t0.toISOString())
+  },
+)
+
+test("ふだんは外すテストだけが落ちたかは、ふだんの回の選びと印の付いたテストで決める", () => {
+  const net: NetTests = { go: new Set(["TestPaired"]), e2e: new Set(["pairing.spec.ts"]) }
+  const failedWith = (...failures: Failure[]): StepResult[] => [
+    { step: "go", ok: true, failures: [], log: "", rerun: "none" },
+    ...failures.map((f): StepResult => ({ step: f.step, ok: false, failures: [f], log: "", rerun: "passed" })),
+  ]
+  const go = (title: string): Failure => ({ step: "go", where: "example.com/m/internal/server", title })
+  const e2e = (where: string): Failure => ({ step: "e2e", where, title: "t" })
+  const skipped = { e2e: false, net: false }
+  expect(beyondNormal(failedWith(go("TestPaired"), e2e("book.spec.ts:3")), skipped, net)).toHaveLength(2)
+  expect(beyondNormal(failedWith(e2e("pairing.spec.ts:9")), { e2e: true, net: false }, net)).toHaveLength(1)
+  expect(beyondNormal(failedWith(e2e("book.spec.ts:3")), { e2e: true, net: false }, net)).toBeUndefined()
+  expect(beyondNormal(failedWith(go("TestBook")), skipped, net)).toBeUndefined()
+  expect(beyondNormal(failedWith(go("TestPaired")), { e2e: false, net: true }, net)).toBeUndefined()
+  expect(beyondNormal(failedWith({ step: "unit", where: "a.test.ts", title: "x" }), skipped, net)).toBeUndefined()
+  expect(beyondNormal([{ step: "go", ok: false, failures: [], log: "", rerun: "none" }], skipped, net)).toBeUndefined()
+})
+
+test("全部を流す回の落ちは、同じ物を 1 回だけ知らせる", () => {
+  const d = tmp()
+  const a: Failure = { step: "go", where: "p", title: "TestA" }
+  const b: Failure = { step: "e2e", where: "x.spec.ts:1", title: "t" }
+  expect(notifyOnce(d, [a])).toEqual([a])
+  expect(notifyOnce(d, [a, b])).toEqual([b])
+  expect(notifyOnce(d, [a, b])).toEqual([])
+  const lines = summary({ outcomes: [], regenerated: [], flaky: [], rebuilt: [], fullOnly: [a, b], notify: [b] })
+  expect(lines.filter(l => l.startsWith("次: main_manager"))).toHaveLength(1)
+  expect(lines.some(l => l.startsWith("全部を流した回で、ふだんは外すテストだけが落ちた（入れた）"))).toBe(true)
+})
+
+test.skipIf(noFlock)(
+  "全部を流す回で、ふだんは外すテストだけが落ちたら入れて返し、全部を流した記録は残さない",
+  async () => {
+    const r = repo()
+    const logs = tmp()
+    const e2eOnly: StepResult[] = [
+      {
+        step: "e2e",
+        ok: false,
+        failures: [{ step: "e2e", where: "book.spec.ts:3", title: "t" }],
+        log: "",
+        rerun: "passed",
+      },
+    ]
+    r.commit("scripts/x.ts", "0\n", "x")
+    const b2 = r.branch("b2", "scripts/x.ts", "2\n")
+    const a = await attempt({ main: r.main, queue: r.queue, logs }, [b2], async () => e2eOnly)
+    expect(a.kind).toBe("merged")
+    expect(a.kind === "merged" && a.fullOnly).toEqual(e2eOnly[0]?.failures)
+    expect(existsSync(join(logs, FULL_RUN))).toBe(false)
+    // ふだんも流すテスト（新しいファイルを足した回の e2e）が落ちたら外す
+    const b3 = r.branch("b3", "scripts/y.ts", "3\n")
+    expect((await attempt({ main: r.main, queue: r.queue, logs }, [b3], async () => e2eOnly)).kind).toBe("failed")
   },
 )
 
