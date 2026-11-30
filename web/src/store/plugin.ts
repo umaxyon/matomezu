@@ -82,7 +82,7 @@ export const PLAIN_PLUGIN_LISTS = {
 }
 
 // store の定義の種類とキーの定義のフィールド（定義にフィールドを足したら、ここに書かないと型の error になる。拡張ポイントに書き足したフィールドは除く）。
-// どれもまたぐ決まりでない。またぐ決まりのフィールドは、メディエーター（core/mediator）が持つ種類に足す
+// どれもまたぐ決まりでない
 type OwnFields<T, E> = Exclude<keyof T, keyof E> & string
 export const PLAIN_STORE_FIELDS = {
   commands: {
