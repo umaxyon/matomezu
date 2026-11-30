@@ -164,7 +164,7 @@ export function performIn(
 }
 
 // 行った結果 done に、完全に消えたページ・フォルダ（バインダ・ブックも）に結び付くレコード（対象の定義の boundEntry）を消す変わりを足した物。
-// 同じ書き込みで消し、RECORDS_MAX にもフォローステップにも数えない。done がもう変えているレコードは、そのまま
+// 同じ書き込みで消し、RECORDS_MAX に数えず、フォローステップは応じない。done が同じ書き込みで直したレコードも消す
 function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<PerformedIn, { ok: true }>): PerformedIn {
   const gone = [...Object.entries(done.changes?.pages ?? {}), ...Object.entries(done.changes?.folders ?? {})].flatMap(
     ([id, row]) => (row === REMOVED ? [id] : []),
@@ -172,17 +172,20 @@ function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<Perform
   const bound = [...catalog.subjects.values()].filter(s => s.boundEntry !== undefined)
   if (gone.length === 0 || bound.length === 0) return done
   const source = world.source ?? sourceOf(world.records)
-  const had = new Set((done.records ?? []).map(c => `${c.subject}\n${c.id}`))
-  const removed: RecordChange[] = []
+  const removed = new Map<string, RecordChange>()
   for (const s of bound)
     for (const entry of gone)
-      for (const id of Object.keys(find(catalog, source, s.id, [{ key: s.boundEntry as string, eq: entry }], true))) {
-        const key = `${s.id}\n${id}`
-        if (had.has(key)) continue
-        had.add(key)
-        removed.push({ subject: s.id, id, record: REMOVED })
-      }
-  return removed.length === 0 ? done : { ...done, records: [...(done.records ?? []), ...removed] }
+      for (const id of Object.keys(find(catalog, source, s.id, [{ key: s.boundEntry as string, eq: entry }], true)))
+        removed.set(`${s.id}\n${id}`, { subject: s.id, id, record: REMOVED })
+  if (removed.size === 0) return done
+  // 同じ書き込みで直したレコードは、その位置で消す変わりに替え、ほかは後ろに足す
+  const records = (done.records ?? []).map(c => {
+    const key = `${c.subject}\n${c.id}`
+    const removal = removed.get(key)
+    removed.delete(key)
+    return removal ?? c
+  })
+  return { ...done, records: [...records, ...removed.values()] }
 }
 
 // performIn の本体（結び付くレコードを足す前）
