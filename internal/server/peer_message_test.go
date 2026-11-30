@@ -271,7 +271,6 @@ func TestPairedHostsKeepCopiesOfEachOthersWorkrooms(t *testing.T) {
 // 取り直しは、手元の印が今の起動の物で、覚えている変わりで間に合えば差分、ほかは全部
 func TestChangesSince(t *testing.T) {
 	t.Parallel()
-	network(t)
 	history := []roomDiff{
 		{From: 3, To: 4, Changes: []roomChange{{Name: "x", Activity: "idle"}}},
 		{From: 4, To: 5, Changes: []roomChange{{Name: "x", Removed: true}, {Name: "y", Activity: "working"}}},
@@ -432,7 +431,6 @@ func TestOwnWorkroomsFollowTheListedSetting(t *testing.T) {
 // 名前の順に読む答えは 50 件ずつで、残りがあるときだけ続きの offset を添える
 func TestWorkroomPagesTellTheNextOffset(t *testing.T) {
 	t.Parallel()
-	network(t)
 	rows := make([]RoomRow, 120)
 	for i := range rows {
 		rows[i] = RoomRow{Name: fmt.Sprintf("r%03d", i)}
@@ -448,7 +446,6 @@ func TestWorkroomPagesTellTheNextOffset(t *testing.T) {
 // 一覧の行の通し番号: 様子の同じ行は番号を保ち、足された・様子の変わった行に名前の順で新しい番号。差分も同じ
 func TestRoomRowsKeepTheOrderOfChanges(t *testing.T) {
 	t.Parallel()
-	network(t)
 	ps := &peerState{}
 	idle, working := roomState{"idle", roomUnknown}, roomState{"working", roomUnknown}
 	rows := ps.noteRowsLocked(nil, map[string]roomState{"b": idle, "a": idle})
@@ -472,7 +469,6 @@ func TestRoomRowsKeepTheOrderOfChanges(t *testing.T) {
 // ホストエイリアスは今の利用者名とホスト名の組（無ければレコードが持つ最後に聞いた組）にいつもホスト id の頭を添え、行の名前は利用者名（無ければホスト名）で重なったときだけ頭を添える
 func TestPairedHostLabelsAlwaysHaveTheKeyHeadAndRowNamesOnlyWhenTheyRepeat(t *testing.T) {
 	t.Parallel()
-	network(t)
 	a, b, c := "7f3a"+strings.Repeat("0", 60), "c41e"+strings.Repeat("1", 60), "9b20"+strings.Repeat("2", 60)
 	ps := &peerState{
 		known: map[string]pairedHostRecord{
@@ -526,7 +522,6 @@ func TestPairedHostLabelsAlwaysHaveTheKeyHeadAndRowNamesOnlyWhenTheyRepeat(t *te
 // 確かに届いていないと言えるのは、つなげなかった・鍵が合わなかった・TLS を結べなかった・ペアリングしていないと答えた・相手が受けなかったと答えたときだけ
 func TestNotSentOnlyWhenTheMessageCertainlyDidNotArrive(t *testing.T) {
 	t.Parallel()
-	network(t)
 	cases := []struct {
 		err  error
 		want bool

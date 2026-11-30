@@ -13,7 +13,6 @@ import (
 // 知らせで始まったターンでは戻らず、送り手か送り先の AI に利用者トリガートークがあったら数が戻る
 func TestRallyStopsAtTheLimitUntilAUserTalks(t *testing.T) {
 	t.Parallel()
-	network(t)
 	for _, talker := range []string{"SA", "SB"} {
 		t.Run(talker, func(t *testing.T) {
 			s, _ := joinWorld(t, joinStore(t))
@@ -63,7 +62,6 @@ func TestRallyStopsAtTheLimitUntilAUserTalks(t *testing.T) {
 // ほかのホストから届く物は、こちらの数と封筒の送り手の側の数の両方が上限を超えたときだけ止め、封筒に数を載せないホストからならこちらの数だけで決める
 func TestRallyFromAnotherHostCountsBothSides(t *testing.T) {
 	t.Parallel()
-	network(t)
 	h := emptyHub(t)
 	peerFrom := func(rally int) bool {
 		h.mu.Lock()
@@ -93,7 +91,6 @@ func TestRallyFromAnotherHostCountsBothSides(t *testing.T) {
 // ほかのホストへ送る数は、送り手の AI に利用者トリガートークがあったら戻る
 func TestRallySentCountGoesBackWhenTheSenderTalks(t *testing.T) {
 	t.Parallel()
-	network(t)
 	h := emptyHub(t)
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -116,7 +113,6 @@ func TestRallySentCountGoesBackWhenTheSenderTalks(t *testing.T) {
 // ペアリングしたホストの上限は、記録の値（範囲の外と無い物は既定）
 func TestRallyLimitOfAPairedHost(t *testing.T) {
 	t.Parallel()
-	network(t)
 	for _, c := range []struct{ in, want int }{{0, rallyLimitDefault}, {1, 1}, {50, 50}, {51, rallyLimitDefault}, {-3, rallyLimitDefault}} {
 		if got := rallyLimitOf(pairedHostRecord{RallyLimit: c.in}); got != c.want {
 			t.Errorf("%d = %d", c.in, got)
@@ -164,7 +160,6 @@ func TestRallyBetweenPairedHosts(t *testing.T) {
 // 同じバルクで同じ送り先へ送る物も先の物から数える
 func TestPayloadsStopAtTheRallyLimit(t *testing.T) {
 	t.Parallel()
-	network(t)
 	s, hub := joinWorld(t, joinStore(t))
 	joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")

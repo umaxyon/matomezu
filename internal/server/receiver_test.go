@@ -71,7 +71,6 @@ func tallies(hub *Hub) []string {
 // AI は send_message の replyTo で 1 回だけ返せ、返事はその AI を行う者に返事を受けるレシーバーへ届く（返事の元の封筒の id が ctx.received に載る）
 func TestReceiverChain(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, b := receiverWorld(t)
 	ask := `[{"to":{"workroom":"すずめ"},"text":"your move","replyReceiver":{"receiver":"ex16:tally-receive"}}]`
 	out, err := hub.Perform(fromWindow(`[{"to":{"receiver":"ex16:tally-receive"},"id":"e1","args":{"n":2,"next":`+ask+`}}]`, ""))
@@ -128,7 +127,6 @@ func replyToOf(line string) string {
 // AI の返事から始まった鎖なので、届く行に利用者の頼みの印は付かない
 func TestReceiverRoundTrips(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, b := receiverWorld(t)
 	ask := `[{"to":{"workroom":"すずめ"},"text":"your move","replyReceiver":{"receiver":"ex16:tally-receive"}}]`
 	if out, err := hub.Perform(fromWindow(ask, "")); err != nil || !out.OK {
@@ -154,7 +152,6 @@ func TestReceiverRoundTrips(t *testing.T) {
 // レシーバーが断った返事は、覚えを戻すので、もう一度返せる。参加していない者は返せず、受けた参加者が退室すれば忘れる
 func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, b := receiverWorld(t)
 	ask := `[{"to":{"workroom":"すずめ"},"text":"your move","replyReceiver":{"receiver":"ex16:tally-receive"}}]`
 	if out, err := hub.Perform(fromWindow(ask, "")); err != nil || !out.OK {
@@ -191,7 +188,6 @@ func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 // 同じ封筒の id の 1 通は二度行わない。レシーバーが断ったら、届かなかった結果の先を送り手と同じ者で行う
 func TestReceiverOnceAndUndelivered(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, _ := receiverWorld(t)
 	if out, err := hub.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
 		t.Fatalf("make a tally = %+v, %v", out, err)
@@ -216,7 +212,6 @@ func TestReceiverOnceAndUndelivered(t *testing.T) {
 // 人も AI も挟まずにレシーバーからレシーバーへ続く段は hopLimit まで。超える 1 通は、noRecipient が skip なら送らない
 func TestReceiverHopLimit(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, _ := receiverWorld(t)
 	if out, err := hub.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
 		t.Fatalf("make a tally = %+v, %v", out, err)
@@ -253,7 +248,6 @@ func TestReceiverHopLimit(t *testing.T) {
 // レシーバーを挟んだ AI どうしの往復は、行った AI からほかの AI への向きで AI ラリーに数える（上限を超えた返事は断り、もう一度返せる）
 func TestReceiverBetweenAIsIsRallied(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, a, srv := receiverWorldOn(t)
 	b := joinedIn(t, srv, "LC", "300", "SC", "ひばり")
 	ask := func(room string) string {
@@ -288,7 +282,6 @@ func TestReceiverBetweenAIsIsRallied(t *testing.T) {
 // レシーバーは届いた 1 通からだけ行う。送り先・返事・届かなかった結果の先は、その印を持つレシーバーでなければバルクごと断る
 func TestReceiverRefusals(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, b := receiverWorld(t)
 	direct := performOne("ex16:tally-receive", json.RawMessage(`{"n":1}`), nil)
 	direct.By, direct.Participant = "ai", b
@@ -321,7 +314,6 @@ func TestReceiverRefusals(t *testing.T) {
 // ペアリングしたホストが行う頼みは、エンジンにアクター paired-host として渡り、利用者だけの項目を変えられない（利用者が行えば変えられる）
 func TestPairedHostIsNotTheUser(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, _ := receiverWorld(t)
 	set := performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":[]}}`), nil)
 	if got := hub.actorOfHeld(Perform{pairedHost: "h1"}); got == nil || *got != (engine.Actor{Kind: "paired-host", HostID: "h1"}) {
@@ -341,7 +333,6 @@ func TestPairedHostIsNotTheUser(t *testing.T) {
 // undelivered と noRecipient を一緒に書いた物と、undelivered があって id の無い物は断る
 func TestWorkroomPayloadUndelivered(t *testing.T) {
 	t.Parallel()
-	network(t)
 	hub, _ := receiverWorld(t)
 	if out, err := hub.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
 		t.Fatalf("make a tally = %+v, %v", out, err)
