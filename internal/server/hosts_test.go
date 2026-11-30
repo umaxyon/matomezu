@@ -22,6 +22,7 @@ func testHost(t *testing.T, h *Hub, port int, saved *int) *peer.Identity {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.SetBuild(Build{Version: "dev"})
 	h.SetHostEntrance(HostConfig{
 		Identity:   id,
 		Port:       port,

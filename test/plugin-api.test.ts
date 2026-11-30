@@ -556,6 +556,7 @@ test("matomezu/ui が出す名前", () => {
     "useDrawnMinimap",
     "useEditLock",
     "useElapsed",
+    "useEnabledPlugins",
     "useEndWhenBlocked",
     "useFileDrop",
     "useFilePaste",
