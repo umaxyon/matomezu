@@ -458,7 +458,7 @@ func TestRoomRowsKeepTheOrderOfChanges(t *testing.T) {
 	}
 }
 
-// ホストエイリアスは今の利用者名とホスト名の組（無ければペアリングしたときの組）にいつもホスト id の頭を添え、行の名前は利用者名（無ければホスト名）で重なったときだけ頭を添える
+// ホストエイリアスは今の利用者名とホスト名の組（無ければレコードが持つ最後に聞いた組）にいつもホスト id の頭を添え、行の名前は利用者名（無ければホスト名）で重なったときだけ頭を添える
 func TestPairedHostLabelsAlwaysHaveTheKeyHeadAndRowNamesOnlyWhenTheyRepeat(t *testing.T) {
 	t.Parallel()
 	a, b, c := "7f3a"+strings.Repeat("0", 60), "c41e"+strings.Repeat("1", 60), "9b20"+strings.Repeat("2", 60)
@@ -504,7 +504,7 @@ func TestPairedHostLabelsAlwaysHaveTheKeyHeadAndRowNamesOnlyWhenTheyRepeat(t *te
 		}
 	}
 	delete(ps.known, d)
-	// 今の組に利用者名が無ければ、ペアリングしたときの利用者名に戻らない
+	// 今の組に利用者名が無ければ、レコードが持つ利用者名に戻らない
 	ps.live[b].Name, ps.live[b].UserName = "linux", ""
 	check("the name changed",
 		map[string]string{a: "alice@desk 7F3A", b: "linux C41E"},
