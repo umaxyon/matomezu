@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { ContextMenuId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { Point } from "../../../core/geom"
+import { splitId } from "../../../core/names"
 import type { OpenedContextMenu } from "../../../store/context-menus"
 import { openedAt } from "../../../store/dialogs"
 import { useCommand } from "../../../ui/commands"
@@ -18,6 +19,7 @@ import { useKeyLabel } from "../../../ui/keys"
 import { type AnchorMenuCommandId, type ContextMenuCommandId, SEPARATOR } from "../../../ui/layout"
 import type { ContextMenuRow } from "../../../ui/plugin"
 import { useReadPluginState } from "../../../ui/plugin-state-hooks"
+import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { ActsOnScope } from "../../../ui/scope"
 import { useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
@@ -84,7 +86,15 @@ function ContextMenu({ menu }: { menu: OpenedContextMenu }) {
   if (empty) return null
   return (
     <div ref={ref} className={styles.menu} role="menu" aria-label={t("Menu")} style={{ left: at.x, top: at.y }}>
-      {own && <OwnRows rows={own} menu={menu} />}
+      {own && (
+        // 行を出すフックが投げたら、そのメニューの自分の行だけを止める
+        <PluginViewBoundary
+          origin={{ plugin: splitId(menu.id).owner ?? menu.id, kind: "contextMenuRows", id: menu.id }}
+          fallback={null}
+        >
+          <OwnRows rows={own} menu={menu} />
+        </PluginViewBoundary>
+      )}
       {own && items.length > 0 && <hr className={styles.separator} />}
       {items.map((id, i) =>
         id === SEPARATOR ? (

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { cleanup, render, screen, within } from "@testing-library/react"
+import type { ReactNode } from "react"
 import { z } from "zod"
 import { problemText } from "../../web/src/core/errors"
 import { type Warning, warning, warningText } from "../../web/src/core/warnings"
@@ -261,7 +262,9 @@ describe("ウィジェット", () => {
       overrides: { widgets: { "@matomezu/base:page-tabs": Tabs } },
     })
     const replaced = assembleUi([...BUILTIN_UI, replace]).widgets.get("@matomezu/base:page-tabs")
-    expect(replaced?.view).toBe(Tabs)
+    const View = replaced?.view as () => ReactNode
+    render(<View />)
+    expect(screen.getByText("my tabs")).toBeTruthy()
     expect(replaced?.slots).toEqual(ui.widgets.get("@matomezu/base:page-tabs")?.slots)
   })
 })
