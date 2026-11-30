@@ -5,8 +5,8 @@ import { hostRows, ipOf, notConnected, staleIds } from "../../../web/src/plugins
 const record = (id: string, hostId: string, name: string, userName: string) => ({
   id,
   hostId,
-  nameAtPairing: name,
-  userNameAtPairing: userName,
+  name: name,
+  userName: userName,
   addr: "",
   pairedAt: "2026-11-23T00:00:00.000Z",
   lastConnectedAt: "2026-11-23T00:00:00.000Z",

@@ -68,7 +68,7 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	t.Parallel()
 	b := "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
 	ps := newPeerState()
-	ps.known[b] = pairedHostRecord{HostID: b, NameAtPairing: "desk"}
+	ps.known[b] = pairedHostRecord{HostID: b, Name: "desk"}
 	ps.live[b] = &PeerLive{HostID: b, State: PeerConnected}
 	h := &Hub{}
 	h.entrance.Store(&hostEntrance{peers: ps})
