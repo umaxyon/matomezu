@@ -190,6 +190,7 @@ interface OpenStep {
   // このアクションバルク（戻す・やり直す）を行って動かした画面の履歴の段と、動かす前に在った側（ホストが断ったら、その側へ戻す）
   moved?: { step: HistoryStep; from: "undo" | "redo" }
   refused?: true
+  irreversible?: true // 戻せないタイプの物を変えたアクションがあった（このアクションバルクは、画面の履歴の段にしない）
   // 画面で先に行わずに常駐へ送った最初のアクションの番号（done の中の位置。それより後ろのアクションも先に行わずに送る）
   sentFrom?: number
 }
@@ -346,6 +347,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         a.ok &&
         was.sentFrom !== undefined &&
         a.library &&
+        !was.irreversible &&
         irreversibleRowsIn(catalog, librarySidesOf(a.library)).length === 0
       )
         putSentLibraryStep(was, a.library)
@@ -359,7 +361,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 閉じた段のうち、書庫が対象のアクションが変えた分を、書庫の履歴に入れる（入れる前にホストが断ったなら入れない）。
   // 先に行わずに送ったアクションを持つバルクは、常駐の答えを待って入れる（putSentLibraryStep。画面が持っていない行の前の値を、常駐からもらう）
   const putLibraryStep = (was: OpenStep) => {
-    if (!was.library || was.refused || was.sentFrom !== undefined) return
+    if (!was.library || was.refused || was.irreversible || was.sentFrom !== undefined) return
     putLibrary(was, { pages: keptRows(was.library.pages), folders: keptRows(was.library.folders) }, atEnd)
   }
   // 先に行わずに送ったアクションを持つバルクの、書庫の履歴に入る分（常駐が書く前と後。バルクの全部のアクションの分）を、書庫の履歴に、始めた順の位置で入れる
@@ -387,6 +389,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const putStep = (was: OpenStep) => {
     putLibraryStep(was)
     if (was.outermosts.length === 0 && !was.continued) return
+    // 戻せないタイプの物を変えたアクションバルクは、段ごと入れない（続けた段なら、続ける前の段に戻す）
+    if (was.irreversible) {
+      if (was.prior) putBack(was.prior)
+      return
+    }
     const { seq, continued } = was
     const kept = keptRows
     const also = was.also.filter(id => !was.outermosts.includes(id))
@@ -573,6 +580,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       const target = catalog.actions.get(id)?.target
       // 戻せないタイプの物を作る・変える・消す変わりは、画面の履歴に入れない
       const irreversible = irreversibleRowsIn(catalog, rowChangesOf({ pages, folders }, done.changes)).length > 0
+      if (irreversible) opened().irreversible = true
       if (target === "library" || target === "settings") {
         next.window = followLibraryIn(window, catalog, { books: both.books, ...tables }, { books, pages, folders })
         // 画面の履歴に入れないアクション（戻す・やり直す・ゴミ箱から消すなど）と、戻せないタイプの物を作る・消す変わりが消した物は、
