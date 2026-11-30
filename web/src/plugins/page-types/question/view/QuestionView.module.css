@@ -11,13 +11,14 @@
   /* 縁の線: テーマの線より柔らかい、字の色を薄めた色 */
   --question-line: color-mix(in srgb, var(--theme-text) 20%, transparent);
 }
-/* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（左右は外の色。マークダウンの文書と同じ）。
+/* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（左右は外の色。マークダウンの文書と同じ。外との境に線を引く）。
    狭いときは、上から進み具合の線・問い・ボタンの行 */
 .column {
   box-sizing: border-box;
   max-width: 880px;
   min-height: 100%;
   margin: 0 auto;
+  border-inline: 1px solid var(--question-line);
   background: var(--theme-paper);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -66,7 +67,7 @@
   .outline {
     display: block;
     border-right: 1px solid var(--question-line);
-    background: color-mix(in srgb, var(--theme-text) 3%, var(--theme-paper));
+    background: var(--theme-paper);
     font-size: 13px;
   }
   .main {
@@ -112,7 +113,7 @@
 .outlineRow[aria-current],
 .outlineCheck[aria-current] {
   border-left-color: var(--theme-accent);
-  background: var(--theme-paper);
+  background: var(--question-soft);
   font-weight: bold;
 }
 .outlineMark {
@@ -389,6 +390,7 @@
   max-width: 880px;
   min-height: 100%;
   margin: 0 auto;
+  border-inline: 1px solid var(--question-line);
   display: grid;
   place-items: center;
   background: var(--theme-paper);
