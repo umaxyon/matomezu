@@ -46,11 +46,22 @@ test("本文は高さに収まる行の数だけ出し、収まらない分は�
   expect(textBlockHeight(block(LONG), INNER, LEAST, 5)).toBe(heightOf(5))
 })
 
-test("本文が 1 行も出ない高さなら、区切り線も出さない。本文が無ければキャプション 1 行の高さ", () => {
-  expect(textBlock(block(LONG), INNER, LEAST, heightOf(1) - 1)).toMatchObject({ body: [], rule: false, height: L.line })
+test("区切り線は本文が無くても、収まる高さなら引く。本文が 1 行も出ない高さなら、区切り線だけ", () => {
+  expect(textBlock(block(LONG), INNER, LEAST, heightOf(1) - 1)).toMatchObject({
+    body: [],
+    rule: true,
+    height: L.line + RULE,
+  })
+  expect(textBlock(block(LONG), INNER, LEAST, L.line + RULE - 1)).toMatchObject({
+    body: [],
+    rule: false,
+    height: L.line,
+  })
   expect(textBlock(block(LONG), INNER, LEAST, heightOf(1))).toMatchObject({ rule: true })
   expect(textBlock(block(LONG, false), INNER, LEAST, heightOf(1, false)).body).toHaveLength(1)
-  expect(textBlockHeight(block(""), INNER, LEAST)).toBe(L.line)
+  expect(textBlock(block(""), INNER, LEAST, heightOf(1))).toMatchObject({ body: [], rule: true, height: L.line + RULE })
+  expect(textBlockHeight(block(""), INNER, LEAST)).toBe(L.line + RULE)
+  expect(textBlockHeight(block("", false), INNER, LEAST)).toBe(L.line)
 })
 
 test("本文の幅を書けば、その幅の列で折り返す。列はキャプションの寄せに倣い、キャプションの幅と一番狭い幅より狭くも、中より広くもならない", () => {

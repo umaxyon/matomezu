@@ -561,7 +561,7 @@ test("本文のある箱を選ぶと本文の列の端につまみが出て（�
     y: 40,
     w: 220,
     h: 140,
-    props: { caption: "見出し", body: "本文の幅を縮めるための長い文です。", captionAlign },
+    props: { caption: "見出し", rule: true, body: "本文の幅を縮めるための長い文です。", captionAlign },
   })
   const book = testBook("w1", "幅", [
     drawingPage("p1", { title: "P", items: [box("c", 40, "center"), box("l", 400, "left")] }),
