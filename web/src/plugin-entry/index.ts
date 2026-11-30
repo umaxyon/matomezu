@@ -116,6 +116,7 @@ export {
   commitChildren,
   contextGauge,
   createBookIn,
+  type Decoration,
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,
   drawsMarkdownImage,
