@@ -21,6 +21,19 @@
   border-radius: 3px;
   color: var(--skin-text-muted);
   font-size: 10px;
+  white-space: nowrap;
+}
+.mark[data-tone="accent"] {
+  border-color: var(--skin-accent);
+  color: var(--skin-accent);
+}
+.mark[data-tone="warn"] {
+  border-color: var(--skin-warn);
+  color: var(--skin-warn);
+}
+.mark[data-tone="success"] {
+  border-color: var(--skin-success);
+  color: var(--skin-success);
 }
 /* 選んだ郵便（郵便箱の画面） */
 .meta {

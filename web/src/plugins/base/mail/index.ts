@@ -17,5 +17,5 @@ export {
   MAILBOX_SCREEN_CLOSE,
   MAILBOX_SCREEN_EXPAND,
 } from "./screen"
-export { type MAIL_BIRD_VISIT, MAIL_STATES, type MAILBOX_PICKED, type MAILBOX_SENDER_TAB } from "./states"
+export { type MAIL_BIRD_VISIT, MAIL_STATES, type MAILBOX_PICKED, type MAILBOX_TAB } from "./states"
 export { MAILBOX_UNREAD } from "./unread-setting"

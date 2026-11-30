@@ -50,7 +50,7 @@ export const ERRORS = {
   E056: "action {id}: writes {ref} is not a subject",
   E057: "action {id}: writes has the target {target} itself",
   E058: "action {id}: {ref} belongs to another plugin that does not allow it (writableBy)",
-  E059: "action {id}: writes {ref}, which is numbered",
+  E059: "action {id}: targets the library and writes {ref}, which is numbered",
   E060: "action {id}: lockSwitch cannot have writes",
   E061: "subject {id}: aiListed and aiList cannot be given together",
   E076: "subject {id}: aiRow needs aiList (it adds fields to the rows of that list)",
@@ -102,6 +102,7 @@ export const ERRORS = {
   E133: "subject {id}: workroomWorkSubjects has {ref}, which is not in the catalog or lacks completesWork or workRecordName (the worker book of a work record is cleaned up through completesWork and named through workRecordName)",
   E134: "pageType {id}: slide has {ref}, which does not have the capability {capability}",
   E135: "subject {id}: boundEntry is {key}, which is not one of its keys",
+  E136: "action {id}: asked for a number of {subject}, which is not a numbered subject in its writes",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

@@ -217,7 +217,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   // 送ってよいプラグインは、レシーバーだけが書く
   for (const a of parts.actions)
     if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
-  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類。writes は、台帳にある種類で、対象でなく、番号を振る種類でない
+  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類。writes は、台帳にある種類で、対象でない。書庫が対象のアクションの writes は、番号を振る種類でない（番号を受け取る口が無い）
   const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   for (const a of parts.actions) {
     const owner = splitId(a.id).owner
@@ -229,7 +229,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     for (const ref of a.writes ?? []) {
       if (!subjects.has(ref)) problems.push(problem("E056", { id: a.id, ref }))
       else if (ref === a.target) problems.push(problem("E057", { id: a.id, target: a.target }))
-      else if (numbered.has(ref)) problems.push(problem("E059", { id: a.id, ref }))
+      else if (a.target === "library" && numbered.has(ref)) problems.push(problem("E059", { id: a.id, ref }))
     }
     if (a.lockSwitch && (a.writes?.length ?? 0) > 0) problems.push(problem("E060", { id: a.id }))
   }

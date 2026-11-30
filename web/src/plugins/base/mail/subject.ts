@@ -77,6 +77,12 @@ interface MailKeys {
 // 郵便のレコードを届いた順に並べた郵便箱（画面のフックが読む）
 export const mailboxOf = (records: Records): readonly Mail[] => mailsInOrder(Object.values(records[MAIL.id] ?? {}))
 
+// writes に郵便を書いたアクションの ctx を、mailAdded に渡す形にする（number で郵便の番号を受け取る）
+export function mailNumbered(ctx: ActionContext): ActionContext {
+  const numberOf = ctx.numberOf
+  return numberOf ? { ...ctx, number: scope => numberOf(MAIL.id, scope) } : ctx
+}
+
 // 郵便箱に残す、いちばん多い数。超えたら、見た郵便のうち古い物から消す（見ていない郵便しか無ければ、古い物から）
 export const MAILBOX_LIMIT = 200
 
@@ -99,7 +105,7 @@ function overLimit(mailbox: readonly MailKeys[]): readonly string[] {
 
 // 郵便を 1 通足すアクション（mail-send・proposal-send）が返す物: 足す郵便（id と届いた順の番号を振り、送り手が AI か利用者かを行った者から決める）と、上限を守るために消す古い郵便と、
 // 消す郵便の種類が答えた AI 編集チケットの変え方（removed.ts。足す郵便のアクションが返す aiEditTickets に入れる）。
-// ペアリングしたホストが行ったときも null。今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。番号を受け取れなければ null
+// 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。ペアリングしたホストが行ったときも null。今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。番号を受け取れなければ null
 export function mailAdded(
   ctx: ActionContext,
   mail: Omit<Mail, "id" | "order" | "sender" | "senderKind">,

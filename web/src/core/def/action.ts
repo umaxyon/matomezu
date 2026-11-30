@@ -105,8 +105,11 @@ export interface ActionContext {
   record?(subject: string, id: string): unknown
   // 書庫が対象のアクションが、readsSubjects に書いた種類のレコードのうち、索引キーの条件 where に合う物を読む（ほかの種類は空。ほかの対象のアクションには無い）
   find?(subject: string, where: readonly Condition[]): readonly unknown[]
-  // 番号を振る種類（対象の定義の numbered）のアクションが、区切り scope の次の番号を受け取る。常駐が決めた値で、使い回さない（ほかのアクションには無い）
+  // 番号を振る種類（対象の定義の numbered）のアクションが、宛先の種類の区切り scope の次の番号を受け取る。常駐が決めた値で、使い回さない（ほかのアクションには無い）
   number?(scope: string): number
+  // レコードが対象のアクションが、writes に書いた番号を振る種類 subject の、区切り scope の次の番号を受け取る（決め方は number と同じ。
+  // writes に番号を振る種類の無いアクションには無い。writes に書いていない・番号を振らない種類なら E136 の error）
+  numberOf?(subject: string, scope: string): number
   // レシーバー（receives を書いたアクション）だけが、届いた 1 通から行うときに受ける（ほかのアクションと、届いた 1 通でない時には無い）
   received?: Received
 }
