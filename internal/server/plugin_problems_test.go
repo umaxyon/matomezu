@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -50,7 +51,7 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	warnings := h.Warnings()
 	for _, w := range []struct{ id, reason string }{{"@foo/broken", "boom"}, {"@foo/stamps", "semver"}} {
 		if !slices.ContainsFunc(warnings, func(l string) bool {
-			return strings.HasPrefix(l, "W035 "+w.id+":") && strings.Contains(l, w.reason)
+			return strings.HasPrefix(l, "W035 "+w.id+": added plugin in /") && strings.Contains(l, "could not be read when the host started") && strings.Contains(l, w.reason)
 		}) {
 			t.Fatalf("warnings = %v, want W035 for %s with %q", warnings, w.id, w.reason)
 		}
@@ -98,5 +99,61 @@ func TestDroppedPluginOfTheSameIDStaysDropped(t *testing.T) {
 	}
 	if got := dropped(); !slices.Equal(got, want) {
 		t.Fatalf("dropped after enabling = %+v, want %+v", got, want)
+	}
+}
+
+// 同じフォルダを足し直せたら、外した覚えは消える
+func TestDroppedPluginIsForgottenWhenItsFolderIsAdded(t *testing.T) {
+	t.Parallel()
+	_, h := newServerOn(t, Options{}, joinStore(t))
+	dir, err := filepath.Abs("../../test/added-plugins/ex13")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.NoteDropped(dir, errors.New("boom"))
+	if _, err := h.LinkPlugin(dir); err != nil {
+		t.Fatal(err)
+	}
+	got, err := h.PluginProblems()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Dropped) != 0 || slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W035") }) {
+		t.Fatalf("dropped = %+v, warnings = %v", got.Dropped, h.Warnings())
+	}
+}
+
+// 利用者が無効にした追加プラグインは、そのタイプのページが読めない物のフォルダにあっても、問題に出さない（外したプラグインのは出す。server_test.go の TestAddsReplacesAndRemovesPluginsWhileRunning）
+func TestDisabledPluginHasNoProblems(t *testing.T) {
+	t.Parallel()
+	_, h := newServerOn(t, Options{}, joinStore(t))
+	if _, err := h.LinkPlugin("../../test/added-plugins/ex2"); err != nil {
+		t.Fatal(err)
+	}
+	do := func(action, args string, on *engine.On) json.RawMessage {
+		t.Helper()
+		out, err := h.Perform(performOne(action, json.RawMessage(args), on))
+		if err != nil || !out.OK {
+			t.Fatalf("%s = %+v, %v", action, out, err)
+		}
+		return out.Result
+	}
+	var made struct{ Book string }
+	_ = json.Unmarshal(do("@matomezu/base:book-create", `{"title":"F"}`, nil), &made)
+	do("@matomezu/base:page-add", `{"type":"ex2:flow","title":"P"}`, &engine.On{Book: made.Book})
+	unreadable := func() []engine.UnreadableOwned {
+		t.Helper()
+		got, err := h.PluginProblems()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Unreadable
+	}
+	do("@matomezu/base:settings-set", `{"values":{"`+enabledPluginsSetting+`":[]}}`, nil)
+	if files, _ := h.Plugins(); len(files) != 1 || !files[0].Disabled {
+		t.Fatalf("plugins = %+v", files)
+	}
+	if got := unreadable(); len(got) != 0 {
+		t.Fatalf("unreadable while disabled = %+v", got)
 	}
 }
