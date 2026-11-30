@@ -55,7 +55,7 @@ func write(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-const manifest = `{ "id": "x", "engine": "index.ts", "ui": "ui.tsx" }`
+const manifest = `{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx" }`
 
 func TestRefusesImportsThatAreNotBorrowed(t *testing.T) {
 	cases := map[string]string{
@@ -85,7 +85,7 @@ func TestNeedsBothEntries(t *testing.T) {
 
 func TestReadsTheEntriesFromTheManifest(t *testing.T) {
 	dir := write(t, map[string]string{
-		"matomezu.json": `{ "id": "x", "engine": "e.ts", "ui": "v.tsx", "pluginApi": "1.0.0" }`,
+		"matomezu.json": `{ "id": "x", "version": "1.0.0", "engine": "e.ts", "ui": "v.tsx", "pluginApi": "1.0.0" }`,
 		"e.ts":          "export default { id: \"x\" }\n",
 		"v.tsx":         "export default { id: \"x\" }\n",
 	})
@@ -93,17 +93,34 @@ func TestReadsTheEntriesFromTheManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Manifest != (Manifest{ID: "x", Engine: "e.ts", UI: "v.tsx", PluginAPI: "1.0.0"}) || !strings.Contains(b.Engine, `id: "x"`) {
+	if b.Manifest != (Manifest{ID: "x", Version: "1.0.0", Engine: "e.ts", UI: "v.tsx", PluginAPI: "1.0.0"}) || !strings.Contains(b.Engine, `id: "x"`) {
 		t.Fatalf("bundle = %+v", b)
+	}
+}
+
+// 版は semver の形なら、プレリリースとビルドの印が付いていても読む
+func TestReadsASemverVersion(t *testing.T) {
+	for _, v := range []string{"0.1.0", "1.2.3-beta.1", "1.0.0+build.5", "2.0.0-rc.1+sha.abc"} {
+		files := map[string]string{
+			"matomezu.json": `{ "id": "x", "version": "` + v + `", "engine": "index.ts", "ui": "ui.tsx" }`,
+			"index.ts":      "export default {}\n",
+			"ui.tsx":        "export default {}\n",
+		}
+		if b, err := Build(write(t, files), modules); err != nil || b.Manifest.Version != v {
+			t.Fatalf("%s: err = %v", v, err)
+		}
 	}
 }
 
 func TestRefusesAManifestThatDoesNotSayEnough(t *testing.T) {
 	cases := map[string]string{
-		"":                                    "no matomezu.json",
-		`{ "id": "x", "engine": "index.ts" }`: `needs "ui"`,
-		`{ "id": "x", "engine": "index.ts", "ui": "ui.tsx", "name": "X" }`: `unknown field "name"`,
-		`{ "id": "x", "engine": "../index.ts", "ui": "ui.tsx" }`:           "not a path inside the folder",
+		"": "no matomezu.json",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts" }`:                              `needs "ui"`,
+		`{ "id": "x", "engine": "index.ts", "ui": "ui.tsx" }`:                                  `needs "version"`,
+		`{ "id": "x", "version": "v1.0.0", "engine": "index.ts", "ui": "ui.tsx" }`:             "not a semver version",
+		`{ "id": "x", "version": "1.0", "engine": "index.ts", "ui": "ui.tsx" }`:                "not a semver version",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "name": "X" }`: `unknown field "name"`,
+		`{ "id": "x", "version": "1.0.0", "engine": "../index.ts", "ui": "ui.tsx" }`:           "not a path inside the folder",
 	}
 	for text, want := range cases {
 		files := map[string]string{"index.ts": "export default {}\n", "ui.tsx": "export default {}\n"}

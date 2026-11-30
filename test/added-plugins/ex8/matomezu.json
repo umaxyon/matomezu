@@ -1,1 +1,1 @@
-{ "id": "ex8", "engine": "index.ts", "ui": "ui.tsx" }
+{ "id": "ex8", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx" }
