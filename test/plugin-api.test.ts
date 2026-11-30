@@ -53,6 +53,8 @@ const names = (m: object) => Object.keys(m).sort()
 test("matomezu が出す名前", () => {
   expect(names(api)).toEqual([
     "ANY_PAGE_TYPE",
+    "ASSET_ID",
+    "ASSET_TYPES",
     "AlignSchema",
     "AnchorsArg",
     "BACKGROUND_PRINT",
@@ -356,6 +358,7 @@ test("matomezu/ui が出す名前", () => {
     "ActionButton",
     "AdminCrown",
     "AtCorner",
+    "Avatar",
     "BOOKMARKS",
     "BOOK_SCREEN",
     "BY_KEY",

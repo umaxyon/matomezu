@@ -10,8 +10,7 @@ import { EnabledPluginsSetting } from "./EnabledPluginsSetting"
 import { ENABLED_PLUGINS } from "./enabled-plugins"
 import { SettingsDialog } from "./SettingsDialog"
 import { SETTINGS_DIALOG } from "./settings-screen"
-import { UserNameSetting } from "./UserNameSetting"
-import { LANG, SKIN, USER_NAME } from "./user-settings"
+import { LANG, SKIN } from "./user-settings"
 import { LangSetting, SkinSetting } from "./views"
 
 export { UserSettings } from "./UserSettings"
@@ -24,10 +23,10 @@ export const USER_SETTING_VIEWS = {
   [USER_TEXT_COLORS.id]: { control: TextColorsSetting },
   [CORNER_STATUS_ORDER.id]: { control: CornerStatusOrderSetting },
   [ENABLED_PLUGINS.id]: { control: EnabledPluginsSetting },
-  [USER_NAME.id]: { control: UserNameSetting },
   [CONTEXT_SCALE.id]: { control: ContextScaleSetting },
 }
 
+export { Avatar } from "./Avatar"
 export { ChoiceSetting } from "./ChoiceSetting"
 export { defineSettingsCategory, GENERAL_CATEGORY, KEYS_CATEGORY, PLUGINS_CATEGORY } from "./categories"
 export { useUserName, useUserNameGuard } from "./hooks"

@@ -140,6 +140,7 @@ export const ERRORS = {
   E321: "plugin {plugin}: systemFolderIcons has {id}, which is not its own system folder",
   E322: "plugin {plugin}: binderTypeIcons has {id}, which is not its own page type",
   E323: "plugin {plugin}: its id is longer than {max} characters",
+  E324: "plugin {plugin}: only built-in plugins may let a user setting point at assets ({id})",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

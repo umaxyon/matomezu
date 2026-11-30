@@ -8,6 +8,7 @@ export {
   ANNOTATION_ICON,
   type AnnotationIconProps,
   AtCorner,
+  Avatar,
   BirdFaceView,
   BirdWalk,
   BOOK_SCREEN,

@@ -36,6 +36,9 @@ export interface SettingDef<S extends z.ZodType = z.ZodType, Tt extends string =
   describe?(catalog: CoreCatalog, of: SettingOwner): z.ZodType
   userOnly?: true // 利用者の設定の項目で、利用者だけが変える（AI には断り、AI が読む設定にも出さない）
   role?: SettingRole // 土台が読む利用者の設定の項目（ビルトインプラグインの利用者の設定の項目だけが持ち、1 つの role は 1 つの項目だけ）
+  // 値 value が指すアセットの id（利用者の設定の項目で、値がアセットを指す物だけが書く。ビルトインプラグインの利用者の設定の項目だけが持つ）。
+  // 常駐が、どのページからもどの利用者の設定の値からも指されないアセットを消すのに数える（core/assets.ts）。値の形は読む前に確かめない（形の合わない値は投げてよい）
+  assetsOf?(value: unknown): readonly string[]
   holder?: SettingHolder // 値を持つ所（ページかステージエントリ。利用者の設定の項目は書かない）
 }
 

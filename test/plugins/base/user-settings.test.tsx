@@ -5,6 +5,7 @@ import { z } from "zod"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { userSetting } from "../../../web/src/core/settings"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { AVATAR, SETTINGS_SET, USER_NAME } from "../../../web/src/plugins/base/settings"
 import { defineSettingsCategory } from "../../../web/src/plugins/base/ui"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
@@ -54,6 +55,7 @@ function renderGeneral(plugins: readonly AnyPluginUi[] = [...BUILTIN_UI, EX], bo
     books: book === undefined ? [] : SAMPLE_BOOKS,
     lang: "ja",
     plugins,
+    assetsHost: { url: id => `api/assets/${id}`, put: () => Promise.reject(new Error("no host")) },
   })
   if (book !== undefined) store.actions.openBook("s1", book)
   render(
@@ -123,6 +125,48 @@ test("コントロールセンターが変えさせない項目は、灰色で�
     true,
   )
   expect((within(view).getByLabelText("言語") as HTMLSelectElement).closest("fieldset")?.disabled).toBe(false)
+})
+
+test("「全体」の頭の行は、アバターとユーザー名と［変える］（見せるだけ）。ユーザー名とアバターの行は下に並べない。どれを押しても、ユーザー名とアバターのダイアログを開き、キャンセルは何も変えない", () => {
+  const { general, store } = renderGeneral()
+  expect(within(general).queryByLabelText("ユーザー名")).toBeNull()
+  expect(within(general).queryByLabelText("アバター")).toBeTruthy()
+  expect(within(general).getByText("あなた")).toBeTruthy()
+  const dialog = () => screen.queryByRole("alertdialog", { name: "ユーザー名とアバター" })
+  for (const name of ["アバター", "あなた", "変える"]) {
+    fireEvent.click(within(general).getByRole("button", { name }))
+    // アバターが無ければ、画像を落とす枠
+    expect(within(dialog() as HTMLElement).getByRole("button", { name: "ここに画像をドロップ" })).toBeTruthy()
+    fireEvent.change(within(dialog() as HTMLElement).getByLabelText("ユーザー名"), { target: { value: "bob" } })
+    fireEvent.click(within(dialog() as HTMLElement).getByRole("button", { name: "キャンセル" }))
+    expect(dialog()).toBeNull()
+  }
+  expect(store.state.getState().settings).not.toHaveProperty(USER_NAME.id)
+})
+
+test("アバターが在れば、ダイアログは今の絵と［削除］。削除して決定すると、アバターを外す（ユーザー名と一緒に 1 回で変える）", () => {
+  const { general, store } = renderGeneral()
+  store.actions.perform(SETTINGS_SET.id, { values: { [AVATAR.id]: "c".repeat(64) } })
+  fireEvent.click(within(general).getByRole("button", { name: "変える" }))
+  const dialog = screen.getByRole("alertdialog", { name: "ユーザー名とアバター" })
+  expect(within(dialog).getByRole("img", { name: "アバター" })).toBeTruthy()
+  expect(within(dialog).queryByRole("button", { name: "ここに画像をドロップ" })).toBeNull()
+  fireEvent.click(within(dialog).getByRole("button", { name: "削除" }))
+  expect(within(dialog).getByRole("button", { name: "ここに画像をドロップ" })).toBeTruthy()
+  fireEvent.change(within(dialog).getByLabelText("ユーザー名"), { target: { value: "bob" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "決定" }))
+  const settings = store.state.getState().settings
+  expect(settings).not.toHaveProperty(AVATAR.id)
+  expect(settings[USER_NAME.id]).toBe("bob")
+  expect(within(general).getByText("bob")).toBeTruthy()
+})
+
+test("コントロールセンターがアバターかユーザー名を変えさせないなら、頭の行は灰色で押せない", () => {
+  const fixed = { ...CONTROL_CENTER, fixedUserSettings: [AVATAR.id] }
+  const [base, center, ...rest] = BUILTIN_UI
+  const { general } = renderGeneral([base, { ...center, controlCenters: [fixed] } as AnyPluginUi, ...rest, EX])
+  for (const name of ["アバター", "あなた", "変える"])
+    expect((within(general).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true)
 })
 
 test("設定画面の左の一覧は、UI マッピングが置いた設定カテゴリを並べる（全体・マークダウン・ショートカットキー・プラグイン・ネットワーク・更新）。「マークダウン」は Tab キーとソースのペインの見た目と段落の中の改行の項目を並べ、行番号は既定で入り、段落の中の改行は既定で改行にする", () => {

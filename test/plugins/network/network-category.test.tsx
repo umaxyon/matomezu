@@ -71,7 +71,7 @@ test("つなぐを入にし、入口が開くと、待ち受けアドレス（�
   expect(within(panel()).queryByText("ほかのホストを待つ入口を開けませんでした")).toBeNull()
 })
 
-test("ユーザー名が空なら、つなぐを入にせず「ユーザー名を入力してください」を出す。つなぐ間はユーザー名を空にできず、入れた文字は保存してある名前に戻る", () => {
+test("ユーザー名が空なら、つなぐを入にせず「ユーザー名を入力してください」を出す。つなぐ間はユーザー名を空にできない", () => {
   const { panel, value } = openNetwork({ userName: "" })
   const notice = () => screen.queryByRole("alertdialog", { name: "ユーザー名を入力してください" })
   fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
@@ -79,20 +79,26 @@ test("ユーザー名が空なら、つなぐを入にせず「ユーザー名�
   expect(notice()).toBeTruthy()
   fireEvent.click(within(notice() as HTMLElement).getByRole("button", { name: "閉じる" }))
   expect(notice()).toBeNull()
-  fireEvent.click(screen.getByRole("tab", { name: "全体" }))
-  const name = () =>
-    within(screen.getByRole("tabpanel", { name: "全体" })).getByLabelText("ユーザー名") as HTMLInputElement
-  fireEvent.change(name(), { target: { value: "alice" } })
-  fireEvent.blur(name())
+  // ユーザー名は、全体設定の頭の行の［変える］のダイアログで変える
+  const dialog = () => screen.getByRole("alertdialog", { name: "ユーザー名とアバター" })
+  const rename = (text: string) => {
+    fireEvent.click(screen.getByRole("tab", { name: "全体" }))
+    fireEvent.click(within(screen.getByRole("tabpanel", { name: "全体" })).getByRole("button", { name: "変える" }))
+    fireEvent.change(within(dialog()).getByLabelText("ユーザー名"), { target: { value: text } })
+    fireEvent.click(within(dialog()).getByRole("button", { name: "決定" }))
+  }
+  rename("alice")
   fireEvent.click(screen.getByRole("tab", { name: "ネットワーク" }))
   fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
   expect(value(CONNECT_HOSTS.id)).toBe(true)
-  fireEvent.click(screen.getByRole("tab", { name: "全体" }))
-  fireEvent.change(name(), { target: { value: " " } })
-  fireEvent.blur(name())
+  rename(" ")
   expect(notice()).toBeTruthy()
   expect(value(USER_NAME.id)).toBe("alice")
-  expect(name().value).toBe("alice")
+  // 止めたあともダイアログは開いたまま。キャンセルすれば何も変わらない
+  fireEvent.click(within(notice() as HTMLElement).getByRole("button", { name: "閉じる" }))
+  fireEvent.click(within(dialog()).getByRole("button", { name: "キャンセル" }))
+  expect(screen.queryByRole("alertdialog", { name: "ユーザー名とアバター" })).toBeNull()
+  expect(value(USER_NAME.id)).toBe("alice")
 })
 
 test("WSL で動いていて、つなぐが入でポートが決まっていれば、このホストからつなぐ案内と、相手からも見つけられるようにする手引きを出す", () => {
