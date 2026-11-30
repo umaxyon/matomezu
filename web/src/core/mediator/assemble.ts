@@ -1,0 +1,157 @@
+// メディエーターの、台帳アセンブルの入口: プラグインが書いたまたぐ決まりの並びを集め、追加プラグインが書けない物を止め、
+// core 台帳の表に入れる形にし、表どうしの食い違いを確かめる（store/plugin.ts の assemble と core-catalog.ts の buildCoreCatalog が呼ぶ）
+import type { CoreCatalogParts } from "../core-catalog"
+import type { FollowStepDef } from "../def/follow-step"
+import { type Problem, problem } from "../errors"
+import { splitId } from "../names"
+import { type Warning, warning } from "../warnings"
+import {
+  type CatalogFollowStep,
+  MEDIATED,
+  MEDIATED_KEYS,
+  type MediatedCatalog,
+  type MediatedKey,
+  type MediatedParts,
+  type MediatedPluginParts,
+  type PluginFollowStep,
+} from "./table"
+
+export * from "./fields"
+export * from "./table"
+
+// プラグイン plugins が書いた、またぐ決まりの並びを、core 台帳の定義の組の形に集める
+export const mediatedPartsOf = (plugins: readonly (MediatedPluginParts & { id: string })[]): MediatedParts => ({
+  normalizeSteps: plugins.flatMap(p => p.normalizeSteps ?? []),
+  followSteps: plugins.flatMap(p => (p.followSteps ?? []).map(step => ({ plugin: p.id, step }))),
+  irreversibleTypes: plugins.flatMap(p => p.irreversibleTypes ?? []),
+})
+
+// 追加プラグイン（builtin が false）が、ビルトインプラグインだけが書ける並びを書いていれば、その error の番号（無ければ null）
+export function builtinOnlyBreach(
+  plugin: MediatedPluginParts,
+  builtin: boolean,
+): (typeof MEDIATED.plugin)[MediatedKey]["builtinOnly"] {
+  if (builtin) return null
+  for (const key of MEDIATED_KEYS) {
+    const code = MEDIATED.plugin[key].builtinOnly
+    if (code !== null && plugin[key] !== undefined) return code
+  }
+  return null
+}
+
+// 定義の組 parts から、core 台帳に入れるまたぐ決まりの表を作る（食い違いは mediatedProblems が断ってから呼ぶ）
+export const mediatedCatalogOf = (parts: CoreCatalogParts): MediatedCatalog => ({
+  normalizeSteps: parts.normalizeSteps,
+  followSteps: followOrder(parts),
+  irreversibleTypes: new Set(parts.pageTypes.filter(t => parts.irreversibleTypes.some(is => is(t))).map(t => t.id)),
+})
+
+// 定義の組 parts の、またぐ決まりの食い違い
+export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
+  const problems: Problem[] = []
+  const subjects = new Set<string>(parts.subjects.map(s => s.id))
+  const subjectDefs = new Map(parts.subjects.map(s => [s.id, s]))
+  const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
+  // 送ってよいプラグインは、レシーバーだけが書く
+  for (const a of parts.actions)
+    if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
+  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類
+  for (const a of parts.actions) {
+    const owner = splitId(a.id).owner
+    for (const ref of [a.target, ...(a.writes ?? [])]) {
+      const def = subjectDefs.get(ref)
+      if (def && splitId(ref).owner !== owner && !(owner !== null && def.writableBy?.includes(owner)))
+        problems.push(problem("E058", { id: a.id, ref }))
+    }
+  }
+  // フォローステップが書く種類は、台帳にある、自分のプラグインの、番号を振らない種類。自分に返ってくる鎖は作らない
+  for (const { plugin, step } of parts.followSteps)
+    for (const ref of step.writes) {
+      if (!subjects.has(ref) || numbered.has(ref)) problems.push(problem("E079", { plugin, ref }))
+      else if (splitId(ref).owner !== plugin) problems.push(problem("E078", { plugin, ref }))
+    }
+  // フォローステップが中を書くバックヤードは、台帳にある、自分のプラグインが定義したバックヤード
+  const backyards = new Set(parts.backyards.map(d => d.id))
+  for (const { plugin, step } of parts.followSteps)
+    for (const ref of step.backyards ?? [])
+      if (!backyards.has(ref) || splitId(ref).owner !== plugin) problems.push(problem("E320", { plugin, ref }))
+  const loop = followLoop(parts)
+  if (loop) problems.push(problem("E080", { loop: loop.join(" -> ") }))
+  // 結び付くレコードの鍵は、その種類の鍵
+  for (const s of parts.subjects)
+    if (s.boundEntry !== undefined && !(s.boundEntry in (s.keys ?? {})))
+      problems.push(problem("E135", { id: s.id, key: s.boundEntry }))
+  return problems
+}
+
+// 定義の組 parts の、またぐ決まりの warning。
+// 見る種類をメソッドで指したステップは、答える種類が無くても warning を出さない（その種類を持つプラグインを入れない組み合わせは普通にある）
+export function mediatedWarnings(parts: CoreCatalogParts): Warning[] {
+  const subjectIds = new Set(parts.subjects.map(d => d.id))
+  return parts.followSteps.flatMap(f =>
+    typeof f.step.watches === "string" && !subjectIds.has(f.step.watches)
+      ? [warning("W034", f.plugin, { plugin: f.plugin, kind: f.step.watches })]
+      : [],
+  )
+}
+
+// フォローステップ step が見る種類の、台帳 parts にある物の id（名前で指したならその種類、メソッドで指したならそのメソッドを持つ種類の全部）
+function watchedOf(parts: CoreCatalogParts, step: FollowStepDef): readonly string[] {
+  const { watches } = step
+  if (typeof watches === "string") return parts.subjects.some(d => d.id === watches) ? [watches] : []
+  return parts.subjects.filter(d => d[watches.having] !== undefined).map(d => d.id)
+}
+
+// フォローステップの依る向き: ステップ i が書く種類を見るステップの並び（i が先に当たる）
+function followNext(parts: CoreCatalogParts): number[][] {
+  const steps = parts.followSteps
+  const watched = steps.map(f => watchedOf(parts, f.step))
+  return steps.map(({ step }) =>
+    steps.flatMap((_, j) => (watched[j]?.some(w => (step.writes as readonly string[]).includes(w)) ? [j] : [])),
+  )
+}
+
+// フォローステップの、自分に返ってくる鎖（見る種類の並び。最初と最後が同じ）。無ければ null
+function followLoop(parts: CoreCatalogParts): string[] | null {
+  const next = followNext(parts)
+  const state: ("open" | "done" | undefined)[] = []
+  const path: number[] = []
+  const visit = (i: number): number[] | null => {
+    if (state[i] === "done") return null
+    if (state[i] === "open") return [...path.slice(path.indexOf(i)), i]
+    state[i] = "open"
+    path.push(i)
+    for (const j of next[i] ?? []) {
+      const found = visit(j)
+      if (found) return found
+    }
+    path.pop()
+    state[i] = "done"
+    return null
+  }
+  for (const i of parts.followSteps.keys()) {
+    const found = visit(i)
+    if (found) return found.map(j => watchedOf(parts, (parts.followSteps[j] as PluginFollowStep).step).join("|"))
+  }
+  return null
+}
+
+// フォローステップを当てる順: 見る種類が台帳にある物だけを、ある種類を書くステップが、それを見るステップより先になるように並べる（それ以外の順は定義の並びから決まる）。
+// 見る種類を台帳の id に解いた物を添える。輪は mediatedProblems が断ってから呼ぶ
+function followOrder(parts: CoreCatalogParts): readonly CatalogFollowStep[] {
+  const next = followNext(parts)
+  const done = new Set<number>()
+  const order: number[] = []
+  const visit = (i: number) => {
+    if (done.has(i)) return
+    done.add(i)
+    for (const j of next[i] ?? []) visit(j)
+    order.push(i)
+  }
+  for (const i of parts.followSteps.keys()) visit(i)
+  return order
+    .reverse()
+    .flatMap(i => parts.followSteps[i] ?? [])
+    .map(f => ({ ...f, watched: watchedOf(parts, f.step) }))
+    .filter(f => f.watched.length > 0)
+}
