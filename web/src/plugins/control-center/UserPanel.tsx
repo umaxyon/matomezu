@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { type CommandId, type MessageKey, NO_NAME } from "../../plugin-api"
 import { useCommand, useMessages, useT, useUiCatalog } from "../../plugin-api/ui"
 import {
-  Avatar,
+  AvatarView,
   Band,
   GearIcon,
   IconButton,
@@ -85,7 +85,7 @@ export function UserPanel({
         </IconButton>
       </Band>
       <div className={styles.me}>
-        <Avatar size={32} />
+        <AvatarView size={32} />
         <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
       </div>
       <div className={styles.tiles}>

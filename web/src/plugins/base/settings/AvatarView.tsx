@@ -3,11 +3,11 @@ import { useState } from "react"
 import { NO_ASSET_URL } from "../../../core/assets"
 import { useAssetUrl } from "../assets/hooks"
 import { LineIcon } from "../utils/icon"
-import styles from "./Avatar.module.css"
+import styles from "./AvatarView.module.css"
 import { useAvatar } from "./hooks"
 import { NO_AVATAR } from "./user-settings"
 
-export function Avatar({ size = 32 }: { size?: number }) {
+export function AvatarView({ size = 32 }: { size?: number }) {
   const id = useAvatar()
   const url = useAssetUrl()
   const [broken, setBroken] = useState<string | typeof NO_AVATAR>(NO_AVATAR) // 読めなかったアセットの id

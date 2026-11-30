@@ -7,8 +7,8 @@ import { useMessages } from "../../../ui/i18n"
 import { useAllowed } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { Avatar } from "./Avatar"
 import { AvatarDialog } from "./AvatarDialog"
+import { AvatarView } from "./AvatarView"
 import { SETTINGS_SET } from "./actions"
 import { SETTINGS_SET_COMMAND } from "./commands"
 import styles from "./GeneralHead.module.css"
@@ -27,7 +27,7 @@ export function GeneralHead() {
     <>
       <div className={styles.head} data-disabled={!enabled || undefined}>
         <button type="button" className={styles.face} aria-label={t("Avatar")} disabled={!enabled} onClick={show}>
-          <Avatar size={40} />
+          <AvatarView size={40} />
         </button>
         <button type="button" className={styles.name} disabled={!enabled} onClick={show}>
           {name === NO_NAME ? t("You") : name}
