@@ -32,19 +32,9 @@ import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./fold
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
 import { idsIn, skipping } from "./ids"
+import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
 import { splitId } from "./names"
-import {
-  broken,
-  brokenPage,
-  brokenRecord,
-  isRecordTarget,
-  librarySettles,
-  normalized,
-  normalizedPage,
-  outsidePagesSettle,
-  recordSettles,
-  settles,
-} from "./perform-checks"
+import { isRecordTarget, librarySettles, outsidePagesSettle, recordSettles, settles } from "./perform-checks"
 import { backyardBreach, brokenIn, normalizedLibrary, systemFoldersKept } from "./perform-library"
 import { type Denied, NOT_IN_BOOK, permits } from "./perform-permit"
 import { backyardEntryIn } from "./permission-input"
@@ -311,14 +301,6 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
 
 // アクション id のプラグイン（名前空間の無い土台のアクションは空）
 const pluginOf = (id: string): string => splitId(id).owner ?? ""
-
-// レシーバー action が、プラグイン plugin の送った 1 通を受けるか（receivesFrom。省けば同じプラグインだけ）
-function receivesFromPlugin(action: ActionDef, plugin: string): boolean {
-  const from = action.receivesFrom ?? "own"
-  if (from === "any") return true
-  const own = pluginOf(action.id)
-  return plugin === own || (from !== "own" && from.includes(plugin))
-}
 
 // matomezu ペイロード p の送り先と返事・届かなかった結果の先が、その印を持つレシーバーでなければ（レシーバー宛てなら、封筒の id が空でも）、AI への説明
 function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
