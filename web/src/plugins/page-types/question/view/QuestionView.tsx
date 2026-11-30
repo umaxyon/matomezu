@@ -127,34 +127,36 @@ function Outline({
   return (
     <>
       <nav className={styles.outline} aria-label={t("Questions")}>
-        <ol className={styles.outlineList}>
-          {binder.pages.map((p, i) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className={styles.outlineRow}
-                aria-current={!checking && p.id === page.id ? "step" : undefined}
-                data-done={done(p) || undefined}
-                onClick={() => openPage.run(p.id)}
-              >
-                <span className={styles.outlineMark} aria-hidden="true">
-                  {done(p) ? "✓" : i + 1}
-                </span>
-                <span className={styles.outlineTitle}>{p.title}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        {review && (
-          <button
-            type="button"
-            className={styles.outlineCheck}
-            aria-current={checking ? "step" : undefined}
-            onClick={review}
-          >
-            {t("Check")} →
-          </button>
-        )}
+        <div className={styles.outlineInner}>
+          <ol className={styles.outlineList}>
+            {binder.pages.map((p, i) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={styles.outlineRow}
+                  aria-current={!checking && p.id === page.id ? "step" : undefined}
+                  data-done={done(p) || undefined}
+                  onClick={() => openPage.run(p.id)}
+                >
+                  <span className={styles.outlineMark} aria-hidden="true">
+                    {done(p) ? "✓" : i + 1}
+                  </span>
+                  <span className={styles.outlineTitle}>{p.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          {review && (
+            <button
+              type="button"
+              className={styles.outlineCheck}
+              aria-current={checking ? "step" : undefined}
+              onClick={review}
+            >
+              {t("Check")} →
+            </button>
+          )}
+        </div>
       </nav>
       <div className={styles.steps} aria-hidden="true">
         {binder.pages.map(p => (
