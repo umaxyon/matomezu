@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
+import { MEDIATED, MEDIATED_FIELDS, MEDIATED_KEYS } from "../../web/src/core/mediator/assemble"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import {
   ALLOWED,
@@ -141,6 +142,37 @@ test("土台（core・store・ui）は、プラグインの物を id で名指�
       [...f.text.replace(/\/\/.*$/gm, "").matchAll(/["'`](@matomezu\/[^"'`]*)["'`]/g)].map(m => `${f.rel}: ${m[1]}`),
     )
   expect(offenders).toEqual([])
+})
+
+describe("プラグインをまたぐ決まり（メディエーター）", () => {
+  const MEDIATOR = "core/mediator/"
+  const outside = sources.filter(f => !f.rel.startsWith(MEDIATOR))
+
+  test("メディエーターの外が読むのは、メディエーターの入口（index と、台帳アセンブルの assemble）だけ", () => {
+    const entrances = ["core/mediator/index", "core/mediator/assemble"]
+    const offenders = outside.flatMap(f =>
+      importsOf(f)
+        .filter(t => t.startsWith(MEDIATOR) && !entrances.includes(t))
+        .map(t => `${f.rel} -> ${t}`),
+    )
+    expect(offenders).toEqual([])
+  })
+
+  test("土台・ホストクライアント・ホストのエンジンでは、メディエーター・定義の型（core/def）・error の表の外に、またぐ決まりの並びとフィールドの名前を書かない（分割代入や [] で読むのも見つける。認可ステップは定義の種類の名前なので .permissions で読むのだけを見つけ、分割代入は見つけない）", () => {
+    const names = [...MEDIATED_KEYS, ...MEDIATED_FIELDS.map(d => d.field)]
+    const word = new RegExp(`\\b(${names.join("|")})\\b|\\.(${MEDIATED.parts.join("|")})\\b`)
+    const offenders = outside
+      .filter(f => !f.rel.startsWith("core/def/") && f.rel !== "core/errors.ts")
+      .filter(f => ["core", "store", "ui", "engine", "host-client"].includes(crateOf(f.rel)))
+      .flatMap(f =>
+        f.text
+          .split("\n")
+          .map((line, i) => ({ line: line.replace(/\/\/.*$/, ""), at: i + 1 }))
+          .filter(l => word.test(l.line))
+          .map(l => `${f.rel}:${l.at}: ${l.line.trim()}`),
+      )
+    expect(offenders).toEqual([])
+  })
 })
 
 test("ホストとブラウザ（通信・保存・URL・クリップボード・印刷）に触るのはホストクライアントだけ", () => {
