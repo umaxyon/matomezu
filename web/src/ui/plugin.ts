@@ -24,7 +24,7 @@ import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
-import { CloseStopped, guardNode, guardView, StoppedMark, type ViewOrigin } from "./plugin-view-boundary"
+import { CloseStopped, guardMarked, guardNode, guardView, type ViewOrigin } from "./plugin-view-boundary"
 
 // プレゼンテーションのビューが受け取る物は無い（描くページと操作は、フックが描いている場所から引く。ui/scope.tsx）
 export type PresentationViewProps = Record<string, never>
@@ -398,9 +398,6 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
   }
 }
 
-// 画面の部品（ウィジェット・プレゼンテーション・設定の項目）は、止めたらその所に印を出す
-const guardMarked = <P extends object>(origin: ViewOrigin, View: ComponentType<P>) =>
-  guardView(origin, View, () => createElement(StoppedMark, { plugin: origin.plugin }))
 const guardPresentation = (v: PresentationViewDef, origin: ViewOrigin): PresentationViewDef => ({
   ...v,
   view: guardMarked(origin, v.view),

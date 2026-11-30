@@ -1,9 +1,7 @@
 // プラグインの描く物が描くときに投げた例外を受け止め、その所だけを止める（ほかの画面と操作は動くまま）。
 // 受け止めた例外は warning にせず（一度きりの出来事）、どのプラグインのどの物かを添えてログに出す。止めた所は、画面を読み直すまで描き直さない
-import { Component, type ComponentType, type ReactNode, useEffect } from "react"
-import { useT } from "./i18n"
+import { Component, type ComponentType, createContext, type ReactNode, useContext, useEffect } from "react"
 import styles from "./plugin-view-boundary.module.css"
-import { useInstance, useInstanceLog } from "./store-context"
 
 // 止めた物: 出したプラグイン（差し替えたなら差し替えたプラグイン）・種類・id
 export interface ViewOrigin {
@@ -18,6 +16,13 @@ export const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"
 type Log = (text: string, ...more: unknown[]) => void
 const toConsole: Log = (text, ...more) => console.error(text, ...more)
 
+// 止めた所の記録を残す所（インスタンスの log）と、印の 2 行（今の言語の文）。MatomezuProvider が置く（ここから store-context を読むと、plugin.ts と輪になる）
+export interface StoppedViews {
+  log: Log
+  mark(plugin: string): { title: string; line: string }
+}
+export const StoppedViewsContext = createContext<StoppedViews | null>(null)
+
 function logStoppedView(log: Log, origin: ViewOrigin, error: unknown) {
   log(`${STOPPED_VIEW_LOG}: ${origin.plugin} ${origin.kind} ${origin.id}`, error)
 }
@@ -30,7 +35,7 @@ interface BoundaryProps {
 
 // children が描くときに投げたら、fallback を描く。記録はインスタンスの log に残す（インスタンスの外ではコンソール）
 export function PluginViewBoundary(props: BoundaryProps) {
-  return <Boundary {...props} log={useInstanceLog() ?? toConsole} />
+  return <Boundary {...props} log={useContext(StoppedViewsContext)?.log ?? toConsole} />
 }
 
 class Boundary extends Component<BoundaryProps & { log: Log }, { stopped: boolean }> {
@@ -77,14 +82,19 @@ export function CloseStopped({ onClose }: { onClose: () => void }) {
   return null
 }
 
-// 止めた所の印（画面の部品の所に出す。図の中の形と線には出さない）: 止めた所の真ん中に、止めた事と、どのプラグインかの 2 行
+// 止めた所の印（画面の部品の所に出す。図の中の形と線には出さない）: 止めた所の真ん中に、止めた事と、どのプラグインかの 2 行（インスタンスの外では何も出さない）
 export function StoppedMark({ plugin }: { plugin: string }) {
-  const t = useT()
-  const p = useInstance().plugins.find(q => q.id === plugin)
+  const mark = useContext(StoppedViewsContext)?.mark(plugin)
+  if (!mark) return null
   return (
     <div className={styles.stopped}>
-      <span className={styles.title}>{t("⚠ Cannot be shown")}</span>
-      <span>{t("An error occurred in {plugin}", { plugin: p?.title ? t(p.title) : plugin })}</span>
+      <span className={styles.title}>{mark.title}</span>
+      <span>{mark.line}</span>
     </div>
   )
+}
+
+// 画面の部品（ウィジェット・プレゼンテーション・設定の項目）のコンポーネント View を、止めたらその所に印を出すコンポーネントに包む
+export function guardMarked<P extends object>(origin: ViewOrigin, View: ComponentType<P>): (props: P) => ReactNode {
+  return guardView(origin, View, () => <StoppedMark plugin={origin.plugin} />)
 }

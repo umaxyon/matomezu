@@ -4,12 +4,14 @@ import { createContext, type ReactNode, useContext, useMemo } from "react"
 import { useStore } from "zustand"
 import type { NO_CONTROL_CENTER } from "../core/def/action"
 import { fail, matomezuError, problem } from "../core/errors"
+import { translate } from "../core/i18n/i18n"
 import type { Warning } from "../core/warnings"
 import type { Actions } from "../store/actions"
 import type { Catalog, Plugin } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
 import { checkLayout, type LayoutDef, skipAbsent } from "./layout"
 import { type AnyPluginUi, assembleUi, type UiCatalog } from "./plugin"
+import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
 interface MatomezuContext {
   store: MatomezuInstance
@@ -56,7 +58,32 @@ export function MatomezuProvider({
     const shown = shownLayout(layout, instance.plugins, ui)
     return { store: instance, ui, layout: shown.layout, warnings: [...warnings, ...shown.warnings] }
   }, [instance, ui, layout, warnings])
-  return <Context.Provider value={value}>{children}</Context.Provider>
+  return (
+    <Context.Provider value={value}>
+      <StoppedViewsProvider instance={instance}>{children}</StoppedViewsProvider>
+    </Context.Provider>
+  )
+}
+
+// 止めた所の記録を残す所と、印の文（言語が変われば作り直す）を、プラグインの描く物を包む所（ui/plugin-view-boundary.tsx）に置く
+function StoppedViewsProvider({ instance, children }: { instance: MatomezuInstance; children: ReactNode }) {
+  const lang = useStore(instance.state, s => s.lang)
+  const value = useMemo((): StoppedViews => {
+    const { messages } = instance.catalog.core
+    return {
+      log: instance.log,
+      mark: plugin => {
+        const title = instance.plugins.find(p => p.id === plugin)?.title
+        return {
+          title: translate(messages, lang, "⚠ Cannot be shown"),
+          line: translate(messages, lang, "An error occurred in {plugin}", {
+            plugin: title ? translate(messages, lang, title) : plugin,
+          }),
+        }
+      },
+    }
+  }, [instance, lang])
+  return <StoppedViewsContext.Provider value={value}>{children}</StoppedViewsContext.Provider>
 }
 
 function useMatomezuContext(): MatomezuContext {
@@ -87,11 +114,6 @@ export function useStoreActions(): Actions {
 // インスタンス（機能台帳と台帳アセンブルで決まる値は、作った後は変わらない）
 export function useInstance(): MatomezuInstance {
   return useMatomezuContext().store
-}
-
-// 調べるための記録を残す所（インスタンスの log）。インスタンスを置いた外では無い
-export function useInstanceLog(): MatomezuInstance["log"] | undefined {
-  return useContext(Context)?.store.log
 }
 
 const NO_WARNINGS: readonly Warning[] = []
