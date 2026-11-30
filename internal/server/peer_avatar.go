@@ -43,12 +43,8 @@ func (h *Hub) peerHelloChanged(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// tellHelloChanged は、つながっているペアリングしたホストみなに、こちらの名前かアバターが変わったと知らせる（待たない。h.mu を持っていてもよい）
-func (h *Hub) tellHelloChanged() {
-	e := h.entrance.Load()
-	if e == nil {
-		return
-	}
+// tellHelloChanged は、入口 e でつながっているペアリングしたホストみなに、こちらの名前かアバターが変わったと知らせる（待たない。h.mu を持っていてもよい）
+func (h *Hub) tellHelloChanged(e *hostEntrance) {
 	go func() {
 		ps := e.peers
 		ps.mu.Lock()
@@ -58,9 +54,9 @@ func (h *Hub) tellHelloChanged() {
 	}()
 }
 
-// avatarOf は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値にする。
+// keepPeerAvatar は、相手が hello で答えたアバター told（アセットの id か空）を、レコードに書く値にする。
 // 前の値 was と同じか空ならそのまま。違えば c で base の avatar の口から取り、置き場に入れて id が合えば told、取れなければ was（次の確かめでまた取る）
-func (h *Hub) avatarOf(c *http.Client, base, was, told string) string {
+func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) string {
 	if told == was || told == "" {
 		return told
 	}

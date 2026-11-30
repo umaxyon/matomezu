@@ -29,7 +29,7 @@ export const USER_SETTING_VIEWS = {
 export { AvatarView } from "./AvatarView"
 export { ChoiceSetting } from "./ChoiceSetting"
 export { defineSettingsCategory, GENERAL_CATEGORY, KEYS_CATEGORY, PLUGINS_CATEGORY } from "./categories"
-export { useUserName, useUserNameGuard } from "./hooks"
+export { useAvatar, useUserName, useUserNameGuard } from "./hooks"
 export { SETTINGS_ICONS } from "./icons"
 export { useOpenSettings } from "./open-settings"
 export { SettingRow } from "./SettingRow"

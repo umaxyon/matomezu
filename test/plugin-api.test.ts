@@ -537,6 +537,7 @@ test("matomezu/ui が出す名前", () => {
     "useAskRefresh",
     "useAssetUrl",
     "useAtCornerBubble",
+    "useAvatar",
     "useBodyGrips",
     "useBook",
     "useBookById",

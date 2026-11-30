@@ -221,9 +221,9 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 	}
 	e.status.Name = name
 	renamed := was.Name != name || e.user != s.UserName
-	// 名前かアバターが変わったら、つながっているペアリングしたホストに知らせる（相手が hello を頼み直す。peer_avatar.go）
-	if renamed || e.avatar != s.Avatar {
-		h.tellHelloChanged()
+	// 開いている入口で名前かアバターが変わったら、つながっているペアリングしたホストに知らせる（相手が hello を頼み直す。peer_avatar.go）
+	if e.srv != nil && (renamed || e.avatar != s.Avatar) {
+		h.tellHelloChanged(e)
 	}
 	e.user, e.avatar = s.UserName, s.Avatar
 	switch {
