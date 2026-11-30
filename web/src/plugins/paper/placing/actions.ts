@@ -3,6 +3,8 @@
 import { z } from "zod"
 import {
   allowedItems,
+  type CoreCatalog,
+  type Editing,
   findShape,
   NO_ITEM,
   PAGE_ITSELF,
@@ -35,12 +37,21 @@ import { ancestorsOf, CROWD_AI, CrowdSchema, crowded, movedShapes, NO_FREE_SPOT,
 import { DIRS } from "./drag"
 import { freeAt, moveItems, parsePlaced, subtreeOf } from "./items"
 
-// 項目を変えたあとに形が中身を整えるメソッド（定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す）。
-// before は変える前の形。無ければそのまま
+// 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
+// - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければそのまま
+// - in-place: 形をその場で書く（中身を形の上で書く）なら、その書き方。added は、置いた形を選んで始めるその場の編集の名前。
+//   その場で書く形は、ダブルクリックで編集のダイアログを開かない（書き始めは形のビューが決める。ダイアログは右クリックの「設定」から）
 declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
     "@matomezu/paper:settle"?(item: D, before?: D): D
+    "@matomezu/paper:in-place"?: { added: Exclude<Editing, "none"> }
   }
+}
+
+// アイテム item をその場で書くなら、その書き方（"@matomezu/paper:in-place"。その場で書かない形・形でないアイテムなら undefined）
+export function inPlaceOf(catalog: CoreCatalog, item: string): { added: Exclude<Editing, "none"> } | undefined {
+  const def = shapeDefOf(catalog, item)
+  return def !== NO_SHAPE_DEF ? def[kit.name("in-place")] : undefined
 }
 
 // 置くアイテムは、ページのタイプが使えるアイテムだけ。項目は props（そのアイテムの項目の形で確かめる。書かなかった項目は既定。テーマはページのタイプが使えるものだけ。base の book-look/theme-types.ts）。
