@@ -14,13 +14,17 @@ import {
   errorLines,
   fastForward,
   GENERATED,
+  gather,
   git,
   goFailures,
   historyLine,
   playwrightFailures,
   pushMain,
   type Regenerate,
+  type Report,
   rebuildsFor,
+  reportFor,
+  resultOf,
   runStep,
   type Stacked,
   type Step,
@@ -32,6 +36,9 @@ import {
   unreadByTests,
   withMainLock,
 } from "../../scripts/merge-queue"
+
+// main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
+const noFlock = !Bun.which("flock")
 
 const dirs: string[] = []
 afterEach(() => {
@@ -526,22 +533,25 @@ test("表のファイルを、テストが流すコードが読まない", () =>
 
 const passed: StepResult[] = [{ step: "fake", ok: true, failures: [], log: "", rerun: "none" }]
 
-test("テストのあと main がテストの結果を変えない物だけで進んでいれば、流し直さずに重ね直して入れる", async () => {
-  const r = repo()
-  r.commit("docs/concept.md", "a\n", "docs")
-  const b1 = r.branch("b1", "b1.txt", "1\n")
-  let runs = 0
-  const a = await attempt({ main: r.main, queue: r.queue, logs: tmp() }, [b1], async () => {
-    if (runs++ === 0) r.commit("docs/concept.md", "b\n", "docs moves")
-    return passed
-  })
-  expect(runs).toBe(1)
-  expect(a.kind).toBe("merged")
-  expect(readFileSync(join(r.main, "docs/concept.md"), "utf8")).toBe("b\n")
-  expect(readFileSync(join(r.main, "b1.txt"), "utf8")).toBe("1\n")
-})
+test.skipIf(noFlock)(
+  "テストのあと main がテストの結果を変えない物だけで進んでいれば、流し直さずに重ね直して入れる",
+  async () => {
+    const r = repo()
+    r.commit("docs/concept.md", "a\n", "docs")
+    const b1 = r.branch("b1", "b1.txt", "1\n")
+    let runs = 0
+    const a = await attempt({ main: r.main, queue: r.queue, logs: tmp() }, [b1], async () => {
+      if (runs++ === 0) r.commit("docs/concept.md", "b\n", "docs moves")
+      return passed
+    })
+    expect(runs).toBe(1)
+    expect(a.kind).toBe("merged")
+    expect(readFileSync(join(r.main, "docs/concept.md"), "utf8")).toBe("b\n")
+    expect(readFileSync(join(r.main, "b1.txt"), "utf8")).toBe("1\n")
+  },
+)
 
-test("テストのあと main がほかの物で進んでいれば、重ね直してテストを流し直す", async () => {
+test.skipIf(noFlock)("テストのあと main がほかの物で進んでいれば、重ね直してテストを流し直す", async () => {
   const r = repo()
   const b1 = r.branch("b1", "b1.txt", "1\n")
   let runs = 0
@@ -553,7 +563,7 @@ test("テストのあと main がほかの物で進んでいれば、重ね直�
   expect(a.kind).toBe("merged")
 })
 
-test("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
+test.skipIf(noFlock)("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
   const { main } = repo()
   const common = join(main, ".git")
   const order: string[] = []
@@ -578,4 +588,49 @@ test("main を進めるロックは 1 本ずつで、先に持った物が放す
   release()
   await Promise.all([first, second])
   expect(order).toEqual(["first", "first done", "second"])
+})
+
+test("ロックを取った回は、並んでいるほかの頼みを、並んだ順に一緒に重ねる（自分・結果の書いてある頼み・同じブランチの頼みは除く）", () => {
+  const common = mkdtempSync(join(tmpdir(), "merge-queue-gather-"))
+  dirs.push(common)
+  mkdirSync(join(common, "merge-queue", "requests"), { recursive: true })
+  const req = (pid: number, branch: string) => ({
+    branch,
+    sha: String(pid).repeat(40),
+    worktree: `/w/${pid}`,
+    pid,
+    at: `2026-01-01T00:00:0${7 - pid}Z`,
+  })
+  writeFileSync(resultOf(common, 3), "{}")
+  const queued = [
+    req(1, "feat/me"),
+    req(2, "feat/a"),
+    req(3, "feat/done"),
+    req(4, "feat/mine"),
+    req(5, "feat/a"),
+    req(6, "feat/b"),
+  ]
+  const got = gather(common, resultOf(common, 1), [{ name: "feat/mine", sha: "x" }], queued)
+  expect(got.map(g => g.candidate.name)).toEqual(["feat/b", "feat/a"])
+  expect(got.map(g => g.result)).toEqual([resultOf(common, 6), resultOf(common, 5)])
+})
+
+test("一緒に流した頼みには、そのブランチの行き先と作り直して解いた物だけを返し、行き先の無いブランチは main-side にする", () => {
+  const report: Report = {
+    outcomes: [
+      { name: "feat/a", sha: "1", kind: "merged" },
+      { name: "feat/b", sha: "2", kind: "failed", base: "m", logs: "/l", why: ["unit"] },
+    ],
+    regenerated: [{ name: "feat/a", sha: "1" }],
+    flaky: [],
+    pushed: { ok: true },
+    rebuilt: ["web"],
+  }
+  expect(reportFor(report, [{ name: "feat/b", sha: "2" }])).toEqual({
+    ...report,
+    outcomes: report.outcomes.slice(1),
+    regenerated: [],
+  })
+  expect(reportFor(report, [{ name: "feat/a", sha: "1" }]).regenerated).toEqual([{ name: "feat/a", sha: "1" }])
+  expect(reportFor(report, [{ name: "feat/c", sha: "9" }]).outcomes.map(o => o.kind)).toEqual(["main-side"])
 })
