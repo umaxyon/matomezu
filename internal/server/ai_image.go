@@ -52,7 +52,7 @@ func (o Options) aiPageImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such page", http.StatusNotFound)
 		return
 	}
-	used, err := o.Hub.engine.AssetsInUse([]json.RawMessage{page})
+	used, err := o.Hub.engine.AssetsInUse([]json.RawMessage{page}, nil)
 	switch {
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusInternalServerError)

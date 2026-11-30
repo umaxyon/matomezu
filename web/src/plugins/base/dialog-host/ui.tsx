@@ -12,7 +12,7 @@ export const DIALOG_HOST = defineWidget({
 })
 
 export { ColorPicker, NO_COLOR, type Swatch } from "./ColorPicker"
-export { Confirm, Notice } from "./Confirm"
+export { Confirm, ModalForm, Notice } from "./Confirm"
 export { Dialog } from "./Dialog"
 export {
   ActionButton,

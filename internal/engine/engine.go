@@ -49,7 +49,7 @@ type Engine struct {
 	lapsesAt     func(string, string) float64
 	updateCheck  func(string) bool
 	hostSettings func(string) string
-	assetsInUse  func(string) string
+	assetsInUse  func(string, string) string
 	assetPages   func(string, string) string
 	pageUsers    func(string, string, string) string
 	needs        func(string, string) string

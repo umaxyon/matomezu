@@ -3,6 +3,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { bookScreenUrl, expect, test } from "./fixtures"
+import { dropFiles } from "./helpers/files"
 import { panel } from "./helpers/note"
 import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
@@ -162,28 +163,6 @@ test.describe("画像のページのスクラップ", () => {
     expect(img.width).toBeCloseTo(box.width, -1)
   })
 })
-
-// 要素 target の、画面の点 at に、ファイル files を外から落とす（OS のファイルのドラッグの代わりに、ファイルを持つ DataTransfer で dragover と drop を起こす）
-async function dropFiles(
-  page: Page,
-  target: Locator,
-  at: { x: number; y: number },
-  files: readonly { name: string; type: string; bytes: Buffer }[],
-  drops = true,
-) {
-  const data = await page.evaluateHandle(
-    fs => {
-      const dt = new DataTransfer()
-      for (const f of fs)
-        dt.items.add(new File([Uint8Array.from(atob(f.b64), c => c.charCodeAt(0))], f.name, { type: f.type }))
-      return dt
-    },
-    files.map(f => ({ name: f.name, type: f.type, b64: f.bytes.toString("base64") })),
-  )
-  const init = { dataTransfer: data, clientX: at.x, clientY: at.y, bubbles: true }
-  await target.dispatchEvent("dragover", init)
-  if (drops) await target.dispatchEvent("drop", init)
-}
 
 // Ctrl+V で、files を OS のクリップボードから貼ったことにする（ブラウザの paste のイベントを、files を運ぶ物に替える。テストからは OS のクリップボードにファイルを置けない）
 async function pasteFiles(page: Page, files: readonly { name: string; type: string; bytes: Buffer }[]) {

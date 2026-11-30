@@ -5,6 +5,7 @@
 import { z } from "zod"
 import { type CoreCatalog, foldersOver, type ItemPage, type NewPageDialogArgs } from "../../../plugin-api"
 import {
+  ASSET_ID,
   DIAGRAM_THEME_TYPE,
   NO_EXTENT,
   NO_GROW,
@@ -17,8 +18,6 @@ import {
 } from "../../base"
 import { kit } from "./kit"
 
-// アセットの id の形（中身の sha256 の 16 進）
-export const ASSET_ID = z.string().regex(/^[0-9a-f]{64}$/)
 // 画像の幅・高さの形（px）
 const IMAGE_PX = z.number().int().positive()
 

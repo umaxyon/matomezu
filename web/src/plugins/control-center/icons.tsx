@@ -21,14 +21,6 @@ export const ProjectIcon = () => (
   </LineIcon>
 )
 
-export const AvatarIcon = () => (
-  <LineIcon size={32} stroke={1.5}>
-    <circle cx="12" cy="12" r="10.5" />
-    <circle cx="12" cy="9.5" r="3.4" />
-    <path d="M5.8 19.2c1.2-3.2 3.6-4.7 6.2-4.7s5 1.5 6.2 4.7" />
-  </LineIcon>
-)
-
 // 退室（ドアから外へ出る矢印）
 export const LeaveIcon = () => (
   <LineIcon size={16} stroke={1.7}>

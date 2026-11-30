@@ -59,6 +59,7 @@ export interface MatomezuState {
   updateStatus: UpdateStatus | null // 新しい版の確かめの結果（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
+  hostPlugins: HostPlugins | null // このホストのプラグインの版（常駐が組む。ホストクライアントが知らせる。無ければ null）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
   // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf・holdContents。頼んだ数だけ並ぶ。heldEntries に入り、済んだら・手放したら外す）
   askedContents: readonly string[]
@@ -133,7 +134,7 @@ export type WslProxyState =
 // reverseOnly は相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）、
 // name と userName は相手の今のホスト名と利用者名（つながったときに聞いた物）、
 // label はホストエイリアス（常駐が組む。利用者名@ホスト名とホスト id の頭）、userLabel は参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）、
-// acceptsPluginMessages は相手がこのホストからのプラグインメッセージを許可しているか、enabledPlugins は相手の有効のプラグインの id（どちらも、つながっていて写しのあるときだけ）
+// acceptsPluginMessages は相手がこのホストからのプラグインメッセージを許可しているか、enabledPlugins は相手の有効のプラグインの id と版（どちらも、つながっていて写しのあるときだけ）
 export interface PeerLive {
   hostId: string
   label: string
@@ -149,7 +150,20 @@ export interface PeerLive {
   name?: string
   userName?: string
   acceptsPluginMessages?: boolean
-  enabledPlugins?: readonly string[]
+  enabledPlugins?: readonly EnabledPlugin[]
+}
+
+// 有効のプラグイン 1 つ: id と、プラグインの版（追加プラグインは matomezu.json の version、ビルトインプラグインは常駐の版。semver とは限らない）
+export interface EnabledPlugin {
+  id: string
+  version: string
+}
+
+// このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）。
+// どちらも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない
+export interface HostPlugins {
+  enabled: readonly EnabledPlugin[]
+  versions: Readonly<Record<string, string>>
 }
 
 // mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）
@@ -397,6 +411,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setHostStatus(status: HostStatus): void
   // ほかのホストの様子（hostPeers）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostPeers(peers: HostPeers): void
+  // このホストのプラグインの版（hostPlugins）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
+  setHostPlugins(plugins: HostPlugins): void
   // 承認待ちの AI 間メッセージを入れる（pendingMessages）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setPendingMessages(messages: readonly PendingMessage[]): void
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
@@ -491,6 +507,7 @@ export function initialState(
     updateStatus: null,
     hostStatus: null,
     hostPeers: null,
+    hostPlugins: null,
     pendingMessages: [],
     askedContents: [],
     lastWindow: false,

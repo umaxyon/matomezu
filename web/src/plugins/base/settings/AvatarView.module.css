@@ -1,0 +1,7 @@
+/* アバターの画像: 正方形の画像を丸く切って描く */
+.avatar {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
