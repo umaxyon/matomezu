@@ -11,3 +11,7 @@ export function keyLabel(key: string): string {
     ? parts.map(p => MAC_SYMBOLS[p] ?? p).join("")
     : parts.map(p => (p === "Mod" ? "Ctrl" : p)).join("+")
 }
+
+// テキストエリアの頭と終わりへカーソルを送るキー。Mac の Chrome は ⌘Home・⌘End では動かず、⌘↑・⌘↓ で動く
+export const TO_TEXT_START = process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home"
+export const TO_TEXT_END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End"
