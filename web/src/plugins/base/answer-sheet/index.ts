@@ -5,7 +5,7 @@
 import { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { bindersOf, findBinder, findPage, NO_BINDER, NO_PAGE, pagesIn } from "../../../core/book"
-import type { CoreCatalog } from "../../../core/core-catalog"
+import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
 import type { PermissionCheck, PermissionInput, PermissionQuery } from "../../../core/def/permission"
 import type { ItemPage } from "../../../core/placed"
@@ -28,6 +28,9 @@ declare module "../../../core/catalog" {
     }
   }
 }
+
+// 戻せないタイプの決め: 答えの形を書いたタイプ（クエスチョンのタイプ）。クエスチョンは AI が作る物なので、作るのも消すのも、AI が中を直すのも画面の履歴に入れない
+export const QUESTION_TYPES: IrreversibleTypeDef = type => type.answer !== undefined
 
 // 答えている・サブミットした・キャンセルした・取り下げた
 const STATES = ["answering", "submitted", "cancelled", "withdrawn"] as const

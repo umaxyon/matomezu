@@ -33,7 +33,7 @@ export function withoutEntry(catalog: CoreCatalog, library: Library, entry: stri
 export const ENTRY_REMOVE = kit.defineAction({
   id: "entry-remove",
   aiDescription:
-    "Remove a page or a binder (with its pages) that is in a book, or a page in a binder that is not in a book, with everything on it: entry is its id. It does not go to the trash; the user can undo it on the library screen. The last page of a book, or of a binder in a book, can be removed too (the binder stays, empty); the last page of a binder that is not in a book cannot (move the binder to the trash with entry-trash). For an entry directly in the library home or a folder, use entry-trash. Refused for a page type that leaves page-remove (binder-remove for a binder) out.",
+    "Remove a page or a binder (with its pages) that is in a book, or a page in a binder that is not in a book, with everything on it: entry is its id. It does not go to the trash; the user can undo it on the library screen, except a question (a binder whose pages take answers), which goes for good with its answer sheets. The last page of a book, or of a binder in a book, can be removed too (the binder stays, empty); the last page of a binder that is not in a book cannot (move the binder to the trash with entry-trash). For an entry directly in the library home or a folder, use entry-trash. Refused for a page type that leaves page-remove (binder-remove for a binder) out.",
   title: "Delete",
   target: "library",
   permissionScope: { entry: "entry", where: "all-pages" },

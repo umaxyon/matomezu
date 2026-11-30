@@ -47,7 +47,8 @@ function setup(sheets: Record<string, object>) {
     </MatomezuProvider>,
   )
   const sheet = () => store.state.getState().records[SHEET]?.s1 as { state: string; answers: Record<string, unknown> }
-  return { sheet }
+  const open = (binder: string) => act(() => store.actions.openDialog("s1", "@matomezu/base:binder-delete", { binder }))
+  return { sheet, open }
 }
 
 const answering = {
@@ -93,4 +94,10 @@ test("サブミットしたシートは、答えを読むだけで見せ、選�
   expect(right.disabled).toBe(true)
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).readOnly).toBe(true)
   expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
+})
+
+test("クエスチョンを消すダイアログは、答えごと消えて元に戻せないと添える", () => {
+  const { open } = setup({})
+  open("q1")
+  expect(screen.getByText("クエスチョンは答えごと消え、元に戻せません")).toBeTruthy()
 })

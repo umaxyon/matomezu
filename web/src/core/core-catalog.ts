@@ -83,7 +83,12 @@ export type CoreCatalogParts = { readonly [K in CorePart]: readonly PartDefTable
   tokens: readonly TokenDef[] // プラグインが持つテーマキー（そのプラグインのいくつものアイテムやタイプが共に使う）
   normalizeSteps: readonly NormalizeStepDef[] // ノーマライズステップ（ビルトインプラグインが持つ。並びの順にかける）
   followSteps: readonly PluginFollowStep[] // フォローステップと、それを持つプラグインの id
+  irreversibleTypes: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（ビルトインプラグインが持つ）
 }
+
+// 戻せないタイプの決め: ページのタイプの定義 type を受け、そのタイプが戻せないタイプなら true。戻せないタイプのバインダとページを作る・変える・完全に消す
+// アクションバルクの変わりは、画面の履歴に入らない（画面の履歴の irreversibleRowsIn）
+export type IrreversibleTypeDef = (type: PageTypeDef) => boolean
 
 // フォローステップ 1 つと、それを持つプラグインの id
 export interface PluginFollowStep {
@@ -113,6 +118,7 @@ export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDe
   normalizeSteps: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts）
   // フォローステップ（core/def/follow-step.ts）。見る種類が台帳にある物だけを、依る順（ある種類を書くステップが、それを見るステップより先）に並べた物
   followSteps: readonly CatalogFollowStep[]
+  irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
   roles: ReadonlyMap<SettingRole, SettingDef> // role → その role を持つ利用者の設定の項目（土台は role で引く）
 }
 
@@ -153,6 +159,7 @@ export function buildCoreCatalog(parts: CoreCatalogParts): CoreCatalog {
     tokens: byId(parts.tokens),
     normalizeSteps: parts.normalizeSteps,
     followSteps: followOrder(parts),
+    irreversibleTypes: new Set(parts.pageTypes.filter(t => parts.irreversibleTypes.some(is => is(t))).map(t => t.id)),
     roles: new Map(parts.userSettings.flatMap(d => (d.role ? [[d.role, d] as const] : []))),
   }
 }

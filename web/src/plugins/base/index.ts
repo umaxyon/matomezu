@@ -9,6 +9,7 @@ import {
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
   QUESTION_BY_AI,
+  QUESTION_TYPES,
 } from "./answer-sheet"
 import {
   BOOK_SETTINGS,
@@ -702,6 +703,7 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
+    irreversibleTypes: [QUESTION_TYPES],
     commands: [
       SCRAP_CUT_COMMAND,
       SCRAP_OPEN_ORIGINAL,
