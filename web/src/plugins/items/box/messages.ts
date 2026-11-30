@@ -18,4 +18,5 @@ export const BOX_MESSAGES = defineMessages({
   "Update block": { en: "Update block", ja: "ブロックの変更" },
   "Remove blocks": { en: "Remove blocks", ja: "ブロックの削除" },
   "Move block": { en: "Move block", ja: "ブロックの移動" },
+  "Delete blocks": { en: "Delete blocks", ja: "選んだブロックを削除" },
 })

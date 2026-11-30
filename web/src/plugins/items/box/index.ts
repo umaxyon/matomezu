@@ -1,13 +1,17 @@
-// 箱のプラグイン: 箱のアイテム（ブロックを並べる四角）と内包ボックス（同じ見た目で子の形を持てる）と、その編集のダイアログ
+// 箱のプラグイン: 箱のアイテム（ブロックを並べる四角）と内包ボックス（同じ見た目で子の形を持てる）と、ブロックのアクション・選んだブロックを消すコマンドとキー・編集のダイアログ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { BLOCK_ADD, BLOCK_MOVE, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
-import { BOX, BOX_EDIT_DIALOG, BOX_TOKENS, NEST_BOX } from "./box"
+import { BOX, BOX_BLOCKS_KEY_SCOPE, BOX_EDIT_DIALOG, BOX_TOKENS, NEST_BOX } from "./box"
+import { BOX_DELETE_BLOCKS, BOX_KEYS } from "./commands"
 import { kit } from "./kit"
 
 export const BOX_PLUGIN = defineBuiltin(
   kit.plugin({
     items: [BOX, NEST_BOX],
     actions: [BLOCK_ADD, BLOCK_UPDATE, BLOCK_REMOVE, BLOCK_MOVE],
+    commands: [BOX_DELETE_BLOCKS],
+    keys: BOX_KEYS,
+    keyScopes: [BOX_BLOCKS_KEY_SCOPE],
     dialogs: [BOX_EDIT_DIALOG],
     tokens: BOX_TOKENS,
   }),
@@ -24,6 +28,12 @@ declare module "../../../core/catalog" {
     "@matomezu/box:block-update": typeof BLOCK_UPDATE
     "@matomezu/box:block-remove": typeof BLOCK_REMOVE
     "@matomezu/box:block-move": typeof BLOCK_MOVE
+  }
+  interface CommandTable {
+    "@matomezu/box:box-delete-blocks": typeof BOX_DELETE_BLOCKS
+  }
+  interface KeyScopeTable {
+    "@matomezu/box:blocks": typeof BOX_BLOCKS_KEY_SCOPE // ブロックの並び（ブロックを押すと焦点が入る）のキー
   }
   interface DialogTable {
     "@matomezu/box:box-edit": typeof BOX_EDIT_DIALOG
