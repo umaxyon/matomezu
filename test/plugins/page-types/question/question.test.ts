@@ -100,7 +100,10 @@ test("図のページ・question-ask・answer-sheet-open・郵便を 1 回のバ
     {
       action: "@matomezu/base:mail-send",
       args: { from: "桜", title: "相談" },
-      fill: [{ into: "args.to.book", result: 1, path: "book" }],
+      fill: [
+        { into: "args.to.book", result: 1, path: "book" },
+        { into: "args.to.page", result: 1, path: "pages.0" },
+      ],
     },
   ])
   if (!done.ok) throw new Error(`${done.reason} at ${done.at}: ${JSON.stringify(done)}`)
@@ -125,7 +128,9 @@ test("図のページ・question-ask・answer-sheet-open・郵便を 1 回のバ
     }),
   ])
   expect(sheet(opened.sheet)).toMatchObject({ book: asked.book, binder: asked.binder, state: "answering" })
-  expect(Object.keys(records()[MAIL.id] ?? {})).toHaveLength(1)
+  expect(Object.values(records()[MAIL.id] ?? {})).toEqual([
+    expect.objectContaining({ to: { book: asked.book, page: asked.pages[0] } }),
+  ])
 })
 
 test("ワーカーブックが在れば、その最後にクエスチョンを足す。問いは 5 つまで", () => {
