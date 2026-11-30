@@ -14,7 +14,7 @@ async function connectHosts(page: Page) {
   // ユーザー名が無いと、つなぐを入にできない
   await dialog.getByRole("tab", { name: "全体" }).click()
   await dialog.getByRole("button", { name: "変える" }).click()
-  const naming = page.getByRole("alertdialog", { name: "ユーザー名とアバター" })
+  const naming = page.getByRole("dialog", { name: "ユーザー名とアバター" })
   await naming.getByLabel("ユーザー名").fill("alice")
   await naming.getByRole("button", { name: "決定" }).click()
   await expect(naming).toBeHidden()

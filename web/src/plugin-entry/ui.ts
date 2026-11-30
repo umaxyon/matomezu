@@ -73,6 +73,7 @@ export {
   type MailActionsProps,
   MailboxView,
   MarkdownDocumentView,
+  ModalForm,
   MultiChoices,
   markdownDocumentOnSkin,
   NO_CHOICE,

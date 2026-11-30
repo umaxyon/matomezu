@@ -49,13 +49,15 @@ const EX_PLUGIN = kit.plugin({
 const EX = definePluginUi(EX_PLUGIN, {})
 
 // book のブックを開いた（無ければブックを開いていない）ステージで、設定画面を開いて「全体」の中身（tabpanel）を返す（コントロールセンターの「全体設定」で）
-function renderGeneral(plugins: readonly AnyPluginUi[] = [...BUILTIN_UI, EX], book?: string) {
+function renderGeneral(plugins: readonly AnyPluginUi[] = [...BUILTIN_UI, EX], book?: string, assets = true) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: book === undefined ? [] : SAMPLE_BOOKS,
     lang: "ja",
     plugins,
-    assetsHost: { url: id => `api/assets/${id}`, put: () => Promise.reject(new Error("no host")) },
+    ...(assets
+      ? { assetsHost: { url: (id: string) => `api/assets/${id}`, put: () => Promise.reject(new Error("no host")) } }
+      : {}),
   })
   if (book !== undefined) store.actions.openBook("s1", book)
   render(
@@ -132,7 +134,7 @@ test("「全体」の頭の行は、アバターとユーザー名と［変え�
   expect(within(general).queryByLabelText("ユーザー名")).toBeNull()
   expect(within(general).queryByLabelText("アバター")).toBeTruthy()
   expect(within(general).getByText("あなた")).toBeTruthy()
-  const dialog = () => screen.queryByRole("alertdialog", { name: "ユーザー名とアバター" })
+  const dialog = () => screen.queryByRole("dialog", { name: "ユーザー名とアバター" })
   for (const name of ["アバター", "あなた", "変える"]) {
     fireEvent.click(within(general).getByRole("button", { name }))
     // アバターが無ければ、画像を落とす枠
@@ -148,7 +150,7 @@ test("アバターが在れば、ダイアログは今の絵と［削除］。�
   const { general, store } = renderGeneral()
   store.actions.perform(SETTINGS_SET.id, { values: { [AVATAR.id]: "c".repeat(64) } })
   fireEvent.click(within(general).getByRole("button", { name: "変える" }))
-  const dialog = screen.getByRole("alertdialog", { name: "ユーザー名とアバター" })
+  const dialog = screen.getByRole("dialog", { name: "ユーザー名とアバター" })
   expect(within(dialog).getByRole("img", { name: "アバター" })).toBeTruthy()
   expect(within(dialog).queryByRole("button", { name: "ここに画像をドロップ" })).toBeNull()
   fireEvent.click(within(dialog).getByRole("button", { name: "削除" }))
@@ -159,6 +161,22 @@ test("アバターが在れば、ダイアログは今の絵と［削除］。�
   expect(settings).not.toHaveProperty(AVATAR.id)
   expect(settings[USER_NAME.id]).toBe("bob")
   expect(within(general).getByText("bob")).toBeTruthy()
+})
+
+test("アバターの画像を読めなければ（読む URL の無い窓・読み込みの失敗）、人の絵を描く", () => {
+  const face = (general: HTMLElement) => within(general).getByRole("button", { name: "アバター" })
+  const avatar = { values: { [AVATAR.id]: "c".repeat(64) } }
+  const hostless = renderGeneral(undefined, undefined, false)
+  hostless.store.actions.perform(SETTINGS_SET.id, avatar)
+  expect(face(hostless.general).querySelector("img")).toBeNull()
+  expect(face(hostless.general).querySelector("svg")).toBeTruthy()
+  cleanup()
+  const hosted = renderGeneral()
+  hosted.store.actions.perform(SETTINGS_SET.id, avatar)
+  const img = face(hosted.general).querySelector("img")
+  if (img) fireEvent.error(img) // 読み込みの失敗（テストの窓がもう失敗を起こしていれば、img はもう無い）
+  expect(face(hosted.general).querySelector("img")).toBeNull()
+  expect(face(hosted.general).querySelector("svg")).toBeTruthy()
 })
 
 test("コントロールセンターがアバターかユーザー名を変えさせないなら、頭の行は灰色で押せない", () => {

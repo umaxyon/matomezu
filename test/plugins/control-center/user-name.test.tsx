@@ -12,7 +12,7 @@ afterEach(cleanup)
 function setUserName(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
   fireEvent.click(within(screen.getByRole("tabpanel", { name: "全体" })).getByRole("button", { name: "変える" }))
-  const dialog = screen.getByRole("alertdialog", { name: "ユーザー名とアバター" })
+  const dialog = screen.getByRole("dialog", { name: "ユーザー名とアバター" })
   const name = within(dialog).getByLabelText("ユーザー名") as HTMLInputElement
   expect(name.placeholder).toBe("あなた")
   fireEvent.change(name, { target: { value: text } })

@@ -1,5 +1,6 @@
-// アバターの絵: 利用者の設定「アバター」の画像を丸く描く。無いか読めなければ、人の絵（線画）。大きさは size（px）
+// アバターの絵: 利用者の設定「アバター」の画像を丸く描く。無いか、読む URL が無い（ホストの無い窓）か、読めなければ、人の絵（線画）。大きさは size（px）
 import { useState } from "react"
+import { NO_ASSET_URL } from "../../../core/assets"
 import { useAssetUrl } from "../assets/hooks"
 import { LineIcon } from "../utils/icon"
 import styles from "./Avatar.module.css"
@@ -10,11 +11,12 @@ export function Avatar({ size = 32 }: { size?: number }) {
   const id = useAvatar()
   const url = useAssetUrl()
   const [broken, setBroken] = useState<string | typeof NO_AVATAR>(NO_AVATAR) // 読めなかったアセットの id
-  if (id === NO_AVATAR || broken === id) return <PersonIcon size={size} />
+  const src = id === NO_AVATAR ? NO_ASSET_URL : url(id)
+  if (id === NO_AVATAR || src === NO_ASSET_URL || broken === id) return <PersonIcon size={size} />
   return (
     <img
       className={styles.avatar}
-      src={url(id)}
+      src={src}
       width={size}
       height={size}
       alt=""
@@ -25,7 +27,7 @@ export function Avatar({ size = 32 }: { size?: number }) {
 }
 
 // 人の絵（丸の中に頭と肩）
-export const PersonIcon = ({ size }: { size: number }) => (
+const PersonIcon = ({ size }: { size: number }) => (
   <LineIcon size={size} stroke={1.5}>
     <circle cx="12" cy="12" r="10.5" />
     <circle cx="12" cy="9.5" r="3.4" />

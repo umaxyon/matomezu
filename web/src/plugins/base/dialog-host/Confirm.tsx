@@ -142,6 +142,7 @@ export function ModalForm({
       message={title}
       detail={undefined}
       content={children}
+      role="dialog"
       focus={keep}
       onEscape={onCancel}
       onPointerDown={e => {
@@ -183,12 +184,13 @@ export function Blocking({
   )
 }
 
-// モーダルの枠: 開くと focus に焦点を当て、文 message と行 detail と中身 content と、ボタンの並び children を描く。出している間、どのキーも後ろのスクリーンのキーバインドには渡さない。
+// モーダルの枠: 開くと focus に焦点を当て、文 message と行 detail と中身 content と、ボタンの並び children を描く（役は role）。出している間、どのキーも後ろのスクリーンのキーバインドには渡さない。
 // Escape は onEscape（無ければ何もしない）、押した所の知らせは onPointerDown・onClick に渡す
 function ModalFrame({
   message,
   detail,
   content,
+  role = "alertdialog",
   focus,
   onEscape,
   onPointerDown,
@@ -198,6 +200,7 @@ function ModalFrame({
   message: string
   detail: readonly string[] | undefined
   content?: ReactNode
+  role?: "alertdialog" | "dialog" // 入力Formを持つモーダルは dialog
   focus: RefObject<HTMLButtonElement | null>
   onEscape?: () => void
   onPointerDown?: (e: PointerEvent<HTMLDialogElement>) => void
@@ -224,7 +227,7 @@ function ModalFrame({
     <dialog
       ref={ref}
       className={`${styles.dialog} ${styles.confirm}`}
-      role="alertdialog"
+      role={role}
       aria-label={message}
       onKeyDown={onKey}
       onCancel={e => e.preventDefault()}
