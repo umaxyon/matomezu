@@ -4,14 +4,13 @@
 
 import { type Actor, canAct, isUser, isVisitor, USER } from "./actor"
 import { findBinder, findPage, foundPage, NO_BINDER, NO_PAGE, pagesOf } from "./book"
-import type { ActionId, SubjectId } from "./catalog"
+import type { ActionId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import {
   type ActionContext,
   type ActionDef,
   ANY_PAGE_TYPE,
   attachedTo,
-  BASE_TARGETS,
   changesBookOnly,
   isInStageEntry,
   isOnPage,
@@ -27,7 +26,7 @@ import { bookMetaFrom } from "./folders-books"
 import { foldersOverIn } from "./folders-tree"
 import { idsIn } from "./ids"
 import type { KeyBinding } from "./keys"
-import { followedWrites, permissionSteps } from "./mediator"
+import { centerAllowsSubject, centerAllowsWrites, permissionSteps } from "./mediator"
 import { backyardEntryIn, type WithFolders } from "./permission-input"
 import type { WithSource } from "./record-source"
 import type { BinderMeta, BookMeta } from "./schema/book"
@@ -269,24 +268,13 @@ function permissionQuery(
 // 参加者を作る役（AI が参加を頼むときに matomezu が行うアクションのうち make-participant）は、参加が確定する前にも行える
 const joinsWithoutParticipation = (def: ActionDef): boolean => def.runsWhenAIJoins === "make-participant"
 
-// コントロールセンターが、対象の種類（対象の定義）のアクションを全部許すか
-const allowsSubject = (center: ControlCenterDef, target: string): boolean =>
-  center.subjects === "all" ? !BASE_TARGETS.includes(target) : (center.subjects?.includes(target as SubjectId) ?? false)
-
-// アクションの writes の種類と、アクションが変える種類に応じるフォローステップが書く種類（その先に応じる物も）が全部許されているか
-// （コントロールセンターの actions に並べたアクションも、変える別の種類は許されていなければ使えない）
-function allowsWrites(catalog: CoreCatalog, center: ControlCenterDef, def: ActionDef): boolean {
-  const writes = [...(def.writes ?? []), ...followedWrites(catalog, [def.target, ...(def.writes ?? [])])]
-  return writes.every(s => allowsSubject(center, s))
-}
-
 // コントロールセンターがアクションを許すかのステップ
 const centerSteps = (catalog: CoreCatalog, def: ActionDef, center: ControlCenterDef): Step<boolean>[] => [
   {
     from: { source: "controlCenter", id: center.id, field: "actions" },
     value:
-      (center.actions.includes(def.id as ActionId) || allowsSubject(center, def.target)) &&
-      allowsWrites(catalog, center, def)
+      (center.actions.includes(def.id as ActionId) || centerAllowsSubject(center, def.target)) &&
+      centerAllowsWrites(catalog, center, def)
         ? true
         : null,
   },
