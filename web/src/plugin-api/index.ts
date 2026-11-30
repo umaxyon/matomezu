@@ -4,7 +4,7 @@
 export type { Actor } from "../core/actor"
 export { isAI, isPairedHost, isUser, isVisitor, NO_WORKROOM, workroomOfActor } from "../core/actor"
 export type { Anchors, Annotation, PageAnnotations } from "../core/annotation"
-export { NO_ASSET_URL } from "../core/assets"
+export { ASSET_ID, ASSET_TYPES, NO_ASSET_URL } from "../core/assets"
 export type { PageInto } from "../core/book"
 export {
   addBinder,

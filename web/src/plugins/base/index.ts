@@ -292,6 +292,7 @@ import {
   SEARCH_STATES,
 } from "./search"
 import {
+  AVATAR,
   ENABLED_PLUGINS,
   KEYS,
   LANG,
@@ -636,6 +637,7 @@ export const BASE = defineBuiltin(
     ],
     userSettings: [
       USER_NAME,
+      AVATAR,
       LANG,
       SKIN,
       KEYS,
@@ -880,6 +882,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:context-scale": typeof CONTEXT_SCALE
     "@matomezu/base:update-check": typeof UPDATE_CHECK
     "@matomezu/base:user-name": typeof USER_NAME
+    "@matomezu/base:avatar": typeof AVATAR
     "@matomezu/base:session-rename": typeof SESSION_RENAME
     "@matomezu/base:soft-break": typeof SOFT_BREAK
     "@matomezu/base:corner-status-order": typeof CORNER_STATUS_ORDER

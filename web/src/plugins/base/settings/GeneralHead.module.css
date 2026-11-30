@@ -1,0 +1,46 @@
+/* 全体設定の頭の行（押せないときは灰色） */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 8px 10px;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface-raised);
+}
+.head[data-disabled] {
+  opacity: 0.5;
+}
+.face,
+.name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--skin-text);
+  font: inherit;
+  cursor: pointer;
+}
+.face:disabled,
+.name:disabled {
+  cursor: default;
+}
+.face {
+  display: flex;
+  border-radius: 50%;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.face:focus-visible,
+.name:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 2px;
+}

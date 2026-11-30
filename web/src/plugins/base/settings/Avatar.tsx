@@ -1,0 +1,34 @@
+// アバターの絵: 利用者の設定「アバター」の画像を丸く描く。無いか読めなければ、人の絵（線画）。大きさは size（px）
+import { useState } from "react"
+import { useAssetUrl } from "../assets/hooks"
+import { LineIcon } from "../utils/icon"
+import styles from "./Avatar.module.css"
+import { useAvatar } from "./hooks"
+import { NO_AVATAR } from "./user-settings"
+
+export function Avatar({ size = 32 }: { size?: number }) {
+  const id = useAvatar()
+  const url = useAssetUrl()
+  const [broken, setBroken] = useState<string | typeof NO_AVATAR>(NO_AVATAR) // 読めなかったアセットの id
+  if (id === NO_AVATAR || broken === id) return <PersonIcon size={size} />
+  return (
+    <img
+      className={styles.avatar}
+      src={url(id)}
+      width={size}
+      height={size}
+      alt=""
+      draggable={false}
+      onError={() => setBroken(id)}
+    />
+  )
+}
+
+// 人の絵（丸の中に頭と肩）
+export const PersonIcon = ({ size }: { size: number }) => (
+  <LineIcon size={size} stroke={1.5}>
+    <circle cx="12" cy="12" r="10.5" />
+    <circle cx="12" cy="9.5" r="3.4" />
+    <path d="M5.8 19.2c1.2-3.2 3.6-4.7 6.2-4.7s5 1.5 6.2 4.7" />
+  </LineIcon>
+)

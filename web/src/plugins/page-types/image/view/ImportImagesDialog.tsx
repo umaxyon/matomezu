@@ -3,15 +3,15 @@
 // 名前はファイル名から拡張子を取った物で、同じ名前の物がフォルダに在れば、1 件ずつ名前が重なったときの確かめを出す（base の useCreatePageAsking）。
 // 向きは画像の縦横（横長なら横、ほかは縦）。受けない画像は、ファイルごとに訳をトーストに出して飛ばす。選ぶのをやめたら閉じる
 import { useEffect, useRef } from "react"
-import type { MessageKey, NewPageDialogArgs } from "../../../../plugin-api"
+import { ASSET_TYPES, type MessageKey, type NewPageDialogArgs } from "../../../../plugin-api"
 import { type DialogProps, useActions, useMessages } from "../../../../plugin-api/ui"
 import { useCreatePageAsking, useImportAsset } from "../../../base/ui"
 import { IMAGE } from "../image"
 import { kit } from "../kit"
-import { IMAGE_TYPES, putRefusal, titleOfFile } from "./from-file"
+import { putRefusal, titleOfFile } from "./from-file"
 
-// 取り込むファイルの種類（中身で見分けるのはホスト）
-const ACCEPT = IMAGE_TYPES.join(",")
+// 取り込むファイルの種類
+const ACCEPT = ASSET_TYPES.join(",")
 
 export function ImportImagesDialog({ args, onClose }: DialogProps<NewPageDialogArgs>) {
   const input = useRef<HTMLInputElement>(null)

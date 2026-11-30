@@ -133,9 +133,14 @@ let lastAdded: readonly Plugin[] = []
 ;(globalThis as { matomezuCheckOutsidePages?: (pages: string) => string }).matomezuCheckOutsidePages = pages =>
   checkOutsidePageLines(assembled, pages)
 
-// ページの行の全部が指すアセットの id と、全部のページで答えられたか（{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
-;(globalThis as { matomezuAssetsInUse?: (pages: string) => string }).matomezuAssetsInUse = pages =>
-  JSON.stringify(assetsInUse(assembled.catalog.core, JSON.parse(pages) as unknown[]))
+// ページの行の全部と利用者の設定が指すアセットの id と、全部で答えられたか（{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
+;(globalThis as { matomezuAssetsInUse?: (pages: string, settings: string) => string }).matomezuAssetsInUse = (
+  pages,
+  settings,
+) =>
+  JSON.stringify(
+    assetsInUse(assembled.catalog.core, JSON.parse(pages) as unknown[], restoreSettings(JSON.parse(settings))),
+  )
 
 // ページの行の全部 pages のうち、アセット asset を指すページの id（JSON の並び。core/assets.ts）。落としたファイルと同じアセットを指すページを、画面から頼まれて引く
 ;(globalThis as { matomezuAssetPages?: (pages: string, asset: string) => string }).matomezuAssetPages = (

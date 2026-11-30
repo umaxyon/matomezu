@@ -292,6 +292,7 @@ export {
   useSearchPick,
 } from "./search/ui"
 export {
+  Avatar,
   defineSettingsCategory,
   SettingRow,
   TextSettingControl,
