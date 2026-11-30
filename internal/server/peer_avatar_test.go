@@ -10,7 +10,7 @@ import (
 // B がアバターと利用者名を変えると、知らせを受けた A が hello を頼み直して画像を取り、ペアリングしたホストのレコードに書く。B がアバターを外すと、A のレコードからも外れる
 func TestAvatarReachesThePairedHost(t *testing.T) {
 	t.Parallel()
-	network(t)
+	crossesHosts(t)
 	a, b, _, _ := pair(t)
 	waitFor(t, "both connected", func() bool {
 		pa, pb := a.HostPeers().Paired, b.HostPeers().Paired

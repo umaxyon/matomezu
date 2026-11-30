@@ -11,6 +11,7 @@ import {
   type Candidate,
   candidateOf,
   collect,
+  describePlan,
   errorLines,
   FULL_RUN,
   FULL_RUN_EVERY_MS,
@@ -21,6 +22,7 @@ import {
   git,
   goFailures,
   historyLine,
+  NET_SCREEN,
   type NetTouch,
   netTouchOf,
   type Plan,
@@ -35,10 +37,12 @@ import {
   type Stacked,
   type Step,
   type StepResult,
+  type Steps,
   stack,
   stepsFor,
   succeeded,
   summary,
+  testAll,
   UNREAD_BY_TESTS,
   unreadByTests,
   withMainLock,
@@ -405,6 +409,24 @@ test("落ちたブランチは重ねた main とログの置き場を添え、ma
   ])
 })
 
+test("要約に、テストを流した回の流した物を、同じ物は 1 行にまとめて出す", () => {
+  const ran: Plan[] = [
+    { e2e: false, net: false, full: false },
+    { e2e: false, net: false, full: false },
+    { e2e: true, net: false, full: false },
+    { e2e: true, net: true, full: true },
+  ]
+  const lines = summary({ outcomes: [], regenerated: [], flaky: [], rebuilt: [], ran }).filter(l =>
+    l.startsWith("流した物"),
+  )
+  expect(lines).toEqual([
+    "流した物: e2eとホストをまたぐテストを外した",
+    "流した物: ホストをまたぐテストを外した",
+    `流した物: ${describePlan({ e2e: true, net: true, full: true })}`,
+  ])
+  expect(describePlan({ e2e: true, net: true, full: false })).toBe("全部")
+})
+
 test("履歴の 1 行は時刻・ブランチ・sha・行き先・理由をタブで区切る", () => {
   const at = new Date("2026-01-02T03:04:05Z")
   const sha = "a".repeat(40)
@@ -585,24 +607,73 @@ test("e2e は、どれも中身の直しで、テストの読まない md か e2
   expect(e2e("R100\tscripts/a.ts\tscripts/b.ts")).toBe(true)
 })
 
-test("ペアやホストをまたぐテストは、印の付いたテストのファイルか、その Go のテストが確かめるファイルか、internal/peer が変わったら流す", () => {
+test("ホストをまたぐテストは、印の付いたテストか、その Go のテストのパッケージと import するパッケージのソースか、@net が確かめる画面が変わったら流す", () => {
   const d = tmp()
   const put = (rel: string, text: string) => {
     mkdirSync(dirname(join(d, rel)), { recursive: true })
     writeFileSync(join(d, rel), text)
   }
-  put("internal/server/peer_test.go", "func TestX(t *testing.T) {\n\tt.Parallel()\n\tnetwork(t)\n}\n")
+  put("go.mod", "module example.com/m\n\ngo 1.27\n")
+  put(
+    "internal/server/peer_test.go",
+    'import (\n\t"testing"\n\t"example.com/m/internal/peer"\n)\n\nfunc TestX(t *testing.T) {\n\tt.Parallel()\n\tcrossesHosts(t)\n}\n',
+  )
   put("internal/server/book_test.go", "func TestY(t *testing.T) {\n\tt.Parallel()\n}\n")
+  put("internal/storage/storage_test.go", "func TestZ(t *testing.T) {\n\tt.Parallel()\n}\n")
   put("e2e/pairing.spec.ts", 'test("a", { tag: "@net" }, async () => {})\n')
   put("e2e/book.spec.ts", 'test("b", async () => {})\n')
   const touch = netTouchOf(d)
   const net = (diff: string) => stepsFor(diff, new Set(), touch).net
   expect(net("M\tinternal/server/peer_test.go")).toBe(true)
-  expect(net("M\tinternal/server/peer.go")).toBe(true)
+  expect(net("M\tinternal/server/book.go")).toBe(true)
   expect(net("D\tinternal/peer/mdns.go")).toBe(true)
   expect(net("M\te2e/pairing.spec.ts")).toBe(true)
-  expect(net("R100\tinternal/server/old.go\tinternal/server/peer.go")).toBe(true)
-  expect(net("M\tinternal/server/book.go\nM\tinternal/server/book_test.go\nM\te2e/book.spec.ts")).toBe(false)
+  expect(net(`M\t${NET_SCREEN}index.ts`)).toBe(true)
+  expect(net("R100\tinternal/storage/old.go\tinternal/server/peer.go")).toBe(true)
+  expect(
+    net(
+      "M\tinternal/server/book_test.go\nM\tinternal/storage/storage.go\nM\tinternal/engine/engine.js\nM\te2e/book.spec.ts\nM\tweb/src/plugins/base/index.ts",
+    ),
+  ).toBe(false)
+})
+
+// testAll の作り物の段: cmd を sh で流し、名前を ran に書く
+function fakeSteps(go: string, e2e: string): Steps {
+  const step = (name: string, script: string): Step => ({
+    step: name,
+    cmd: ["sh", "-c", `echo ${name} >> ran; ${script}`],
+    failures: () => [{ step: name, where: "", title: "" }],
+  })
+  return {
+    install: ["sh", "-c", "true"],
+    light: [step("unit", "true")],
+    go: () => step("go", go),
+    e2e: () => step("e2e", e2e),
+  }
+}
+const ranIn = (d: string) => readFileSync(join(d, "ran"), "utf8").split("\n").filter(Boolean).sort()
+const stepsOf = (rs: StepResult[]) => rs.map(r => `${r.step}:${r.ok}`)
+const plain = { net: false, full: false }
+
+test("go が通れば、go と e2e を同時に流して両方を返す。e2e を流さない回は go だけ", async () => {
+  const d = tmp()
+  const both = await testAll(d, join(d, "logs"), { e2e: true, ...plain }, fakeSteps("true", "true"))
+  expect(stepsOf(both)).toEqual(["unit:true", "go:true", "e2e:true"])
+  const d2 = tmp()
+  const goOnly = await testAll(d2, join(d2, "logs"), { e2e: false, ...plain }, fakeSteps("true", "true"))
+  expect(stepsOf(goOnly)).toEqual(["unit:true", "go:true"])
+  expect(ranIn(d2)).toEqual(["go", "unit"])
+})
+
+// 止めるのはプロセスのグループごと（キューは Linux で動く）
+test.skipIf(process.platform === "win32")("go が落ちたら e2e を止め、e2e の結果は返さない", async () => {
+  const d = tmp()
+  const started = Date.now()
+  const steps = fakeSteps("sleep 1; exit 1", "sleep 30; touch finished")
+  const rs = await testAll(d, join(d, "logs"), { e2e: true, ...plain }, steps)
+  expect(stepsOf(rs)).toEqual(["unit:true", "go:false"])
+  expect(Date.now() - started).toBeLessThan(20_000)
+  expect(existsSync(join(d, "finished"))).toBe(false)
 })
 
 test("全部を流すのは、全部を流して通った記録が無いか、そこから 5 時間がたったあと", () => {

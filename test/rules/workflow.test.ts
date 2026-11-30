@@ -1,8 +1,8 @@
 // 「作業の進め方」の決まりを見張る: 単体のテストの置き場、e2e、テストの用意の手段
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
-import { dirname, join, posix, resolve } from "node:path"
-import { e2eEntries, e2eReads, importsIn } from "../../scripts/e2e-reads"
+import { dirname, join, posix } from "node:path"
+import { e2eEntries, e2eReads, e2eTrace } from "../../scripts/e2e-reads"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
 // 単体のテストの置き場: test の直下は全体を見張るテストだけ。test/<クレート> はそのクレート（かその置き場の手伝い）を、test/plugins/<置き場> はそのプラグインを、test/scripts は scripts のスクリプトを、test/clients/<AI の名前> はその AI ごとの部品を読む
@@ -67,29 +67,23 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
 // e2e は web/src の値を読まない（画面とホストの外から確かめる）。型は読んでよい（import type はビルドで消える）。
 // e2e が相対で読む test/ のファイルも、その先まで同じに見る
 test("e2e は web/src の値を読まない（型は読んでよい。e2e が読む test/ のファイルが読む物も見る）", () => {
-  const TEST = join(ROOT, "test")
-  const withTs = (p: string) => (existsSync(p) ? p : ([".ts", ".tsx"].map(e => p + e).find(existsSync) ?? p))
-  const seen = new Set<string>()
-  const queue = filesUnder(join(ROOT, "e2e"))
-  const offenders: string[] = []
-  let typeReads = 0
-  while (queue.length > 0) {
-    const path = queue.pop()!
-    if (seen.has(path)) continue
-    seen.add(path)
-    for (const i of importsIn(readFileSync(path, "utf8"))) {
-      if (!i.to.startsWith(".")) continue
-      const target = resolve(dirname(path), i.to)
-      if (slashed(target).startsWith(`${slashed(SRC)}/`)) {
-        if (i.typeOnly) typeReads++
-        else offenders.push(`${relative(ROOT, path)}: ${i.to}`)
-      } else if (slashed(target).startsWith(`${slashed(TEST)}/`)) queue.push(withTs(target))
-    }
+  const { imports } = e2eTrace(ROOT)
+  const src = `${relative(ROOT, SRC)}/`
+  // e2e/ から、test/ の中への import だけで辿れるファイル
+  const reached = new Set(imports.filter(i => i.from.startsWith("e2e/")).map(i => i.from))
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const i of imports)
+      if (reached.has(i.from) && i.target.startsWith("test/") && !reached.has(i.target)) {
+        reached.add(i.target)
+        grew = true
+      }
   }
+  const intoSrc = imports.filter(i => reached.has(i.from) && i.target.startsWith(src))
   // 見張りが空振りしていない（test/lineup.ts を通した型の読み込みを見ている）
-  expect(seen.has(join(TEST, "lineup.ts"))).toBe(true)
-  expect(typeReads).toBeGreaterThan(0)
-  expect(offenders).toEqual([])
+  expect(reached.has("test/lineup.ts")).toBe(true)
+  expect(intoSrc.filter(i => i.typeOnly).length).toBeGreaterThan(0)
+  expect(intoSrc.filter(i => !i.typeOnly).map(i => `${i.from}: ${i.to}`)).toEqual([])
 })
 
 // 取り込みのキューは、差分が e2e の読まない物だけなら e2e を流さない。e2e が読む物は、相対の import とリポジトリからのパスの文字列を辿って決める（scripts/e2e-reads.ts）。
