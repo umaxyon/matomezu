@@ -3,7 +3,10 @@
 // 土台は role で読む: core/settings.ts の disabledPluginsOf）
 import { z } from "zod"
 import type { MessageKey } from "../../../core/catalog"
+import { BROKEN } from "../../../core/folders"
+import type { UnreadableItem } from "../../../core/folders-unreadable"
 import { isBuiltin, type Plugin } from "../../../store/plugin"
+import type { PluginProblems } from "../../../store/state"
 import { kit } from "../kit"
 
 export const ENABLED_PLUGINS = kit.defineSetting({
@@ -27,3 +30,50 @@ export const addedPluginsOf = <P extends Plugin>(plugins: readonly P[]): P[] => 
 // プラグイン p を画面に出す名前: 名乗った名前（文言の鍵を t で引く）、無ければ id
 export const pluginLabel = (p: Pick<Plugin, "id" | "title">, t: (key: MessageKey) => string): string =>
   p.title ? t(p.title) : p.id
+
+// 追加プラグインの行 1 つに出す問題: unreadable は、そのプラグインの定義のせいで読めない、読めない物のフォルダの直下の物の数（pages は全部がページか。無ければ出さない）、
+// warned は、定義の一部が効いていないか
+export interface RowProblems {
+  unreadable: { count: number; pages: boolean } | null
+  warned: boolean
+}
+
+// プラグイン id の行の問題: 常駐が組んだ problems と、手元の読めない物のフォルダの直下の物 unreadable（完全に消した物は数えない）と、
+// この窓が見つけた定義の warning のあるプラグイン own（常駐の problems は、この窓が知らせる前に読んだ物なので足す）
+export function rowProblemsOf(
+  id: string,
+  problems: PluginProblems | undefined,
+  unreadable: readonly UnreadableItem[],
+  own: readonly string[],
+): RowProblems {
+  let count = 0
+  let pages = true
+  for (const item of unreadable) {
+    if (!problems?.owners[item.id]?.includes(id)) continue
+    count++
+    if (item.ref === BROKEN || item.ref.entry.kind !== "page") pages = false
+  }
+  return {
+    unreadable: count > 0 ? { count, pages } : null,
+    warned: (problems?.warned.includes(id) ?? false) || own.includes(id),
+  }
+}
+
+// 立つときに読めずに外した追加プラグインの行 1 つ: 出す名前 name（名乗った id。無ければフォルダの名前）と、添えるフォルダの名前 folder
+// （id があって、同じ id の行がほかにあるときだけ。無ければ null）と、読めない物を数えるプラグインの id counted（同じ id の行が動いていれば、数はそちらの行に出すので null）
+export interface DroppedRow {
+  name: string
+  folder: string | null
+  counted: string | null
+}
+
+// 外した追加プラグインの行（running は入れた追加プラグインの id。無効の物も）
+export function droppedRowsOf(problems: PluginProblems | undefined, running: readonly string[]): DroppedRow[] {
+  const dropped = problems?.dropped ?? []
+  return dropped.map(d => {
+    if (d.id === undefined) return { name: d.folder, folder: null, counted: null }
+    const live = running.includes(d.id)
+    const shared = live || dropped.filter(o => o.id === d.id).length > 1
+    return { name: d.id, folder: shared ? d.folder : null, counted: live ? null : d.id }
+  })
+}
