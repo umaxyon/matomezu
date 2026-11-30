@@ -287,6 +287,12 @@ textarea.control {
   padding: 16px;
   font-size: 13px;
 }
+/* 中身を持つモーダルの中身（ModalForm） */
+.modalContent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .confirmText {
   margin: 0;
 }

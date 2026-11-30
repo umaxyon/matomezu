@@ -2,9 +2,9 @@
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
-import { footerMenuTool } from "./helpers/footer-menu"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { onPaper, paper } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 // 文字枠・楕円・直線・自由な線を重ねたスライド 1 枚
 const SLIDE_BOOK = testBook("b1", "スライド", [
@@ -111,7 +111,7 @@ test.describe("スライドの操作", () => {
   test.use({ books: [EMPTY] })
 
   async function draw(page: Page, tool: string, from: [number, number], to: [number, number]) {
-    await (await footerMenuTool(page, tool)).click()
+    await pickFooterMenuTool(page, tool)
     const at = await onPaper(page, 0, 0)
     const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
     await page.mouse.move(at.x + from[0] * z, at.y + from[1] * z)
@@ -185,7 +185,7 @@ test.describe("スライドの操作", () => {
       page,
     }) => {
       await page.goto(BOOK_SCREEN_URL)
-      await (await footerMenuTool(page, tool)).click()
+      await pickFooterMenuTool(page, tool)
       const at = await onPaper(page, 0, 0)
       const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
       await page.mouse.move(at.x + 100 * z, at.y + 100 * z)
@@ -197,10 +197,10 @@ test.describe("スライドの操作", () => {
       // 要素があるだけでなく、線が描かれている（色がテーマキーの var で、決まらないと none になり見えない）
       expect(await strokeOf(page, `[data-ghost] ${shape}`)).not.toBe("none")
       // Ctrl を押しながら動かすと縦横がそろう（長い方の 300 に揃う）
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(at.x + 401 * z, at.y + 250 * z, { steps: 2 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const e = page.locator("[data-item]").first()
       const box = (await e.boundingBox())!
       expect(Math.abs(box.width - box.height)).toBeLessThan(3)
@@ -209,10 +209,10 @@ test.describe("スライドの操作", () => {
       const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
       await page.mouse.down()
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(grip.x + grip.width / 2 + 100 * z, grip.y + grip.height / 2 + 20 * z, { steps: 5 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const after = (await e.boundingBox())!
       expect(Math.abs(after.width - after.height)).toBeLessThan(3)
       expect(after.width / z).toBeGreaterThan(380)
@@ -220,26 +220,26 @@ test.describe("スライドの操作", () => {
 
     test(`Ctrl を先に押したままドラッグしても、${tool}は${same}で置け、角のつまみも${same}になる`, async ({ page }) => {
       await page.goto(BOOK_SCREEN_URL)
-      await (await footerMenuTool(page, tool)).click()
+      await pickFooterMenuTool(page, tool)
       const at = await onPaper(page, 0, 0)
       const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(at.x + 100 * z, at.y + 100 * z)
       await page.mouse.down()
       await page.mouse.move(at.x + 400 * z, at.y + 250 * z, { steps: 6 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const e = page.locator("[data-item]").first()
       const box = (await e.boundingBox())!
       expect(Math.abs(box.width - box.height)).toBeLessThan(3)
       expect(Math.abs(box.width / z - 300)).toBeLessThan(4)
       const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
-      await page.keyboard.down("Control")
+      await page.keyboard.down("ControlOrMeta")
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
       await page.mouse.down()
       await page.mouse.move(grip.x + grip.width / 2 + 100 * z, grip.y + grip.height / 2 + 20 * z, { steps: 5 })
       await page.mouse.up()
-      await page.keyboard.up("Control")
+      await page.keyboard.up("ControlOrMeta")
       const after = (await e.boundingBox())!
       expect(Math.abs(after.width - after.height)).toBeLessThan(3)
       expect(after.width / z).toBeGreaterThan(380)
@@ -255,7 +255,7 @@ test.describe("スライドの操作", () => {
       ["直線", "polyline", 250],
       ["自由な線", "polyline", 450],
     ] as const) {
-      await (await footerMenuTool(page, tool)).click()
+      await pickFooterMenuTool(page, tool)
       await page.mouse.move(at.x + 100 * z, at.y + y * z)
       await page.mouse.down()
       await page.mouse.move(at.x + 400 * z, at.y + (y + 150) * z, { steps: 6 })
@@ -327,7 +327,7 @@ test.describe("スライドの操作", () => {
 
   // 道具を選び、ドラッグせず紙の (x, y)（紙の上の px）を 1 回押して、文字枠を置く
   async function putTextAt(page: Page, x: number, y: number) {
-    await (await footerMenuTool(page, "文字枠")).click()
+    await pickFooterMenuTool(page, "文字枠")
     const at = await onPaper(page, 0, 0)
     const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
     await page.mouse.click(at.x + x * z, at.y + y * z)
@@ -543,7 +543,7 @@ test.describe("スライドの印刷", () => {
 
   test("印刷プレビューに、描画シェイプが載った紙 1 枚が出る", async ({ page }) => {
     await page.goto(BOOK_SCREEN_URL)
-    await (await fromMenu(page, "印刷プレビュー")).click()
+    await pickFromMenu(page, "印刷プレビュー")
     await expect(page.locator("[data-print-preview]")).toBeVisible()
     await expect(page.locator("[data-sheet]")).toHaveCount(1)
     await expect(page.locator("[data-sheet]").getByText("題名のスライド")).toBeVisible()
@@ -564,7 +564,7 @@ test.describe("スライドの印刷の設定", () => {
 
   test("何も無いスライドも、ページの設定が必ずなら 1 枚出る", async ({ page }) => {
     await page.goto(BOOK_SCREEN_URL)
-    await (await fromMenu(page, "印刷プレビュー")).click()
+    await pickFromMenu(page, "印刷プレビュー")
     await expect(page.locator("[data-print-preview]")).toBeVisible()
     await expect(page.locator("[data-sheet]")).toHaveCount(1)
   })

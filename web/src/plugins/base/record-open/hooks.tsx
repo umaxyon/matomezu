@@ -1,5 +1,6 @@
 // レコードの開き方の値の形と、種類の開き方を引くフック
 import { useLayout, useUiCatalog } from "../../../ui/store-context"
+import { kit } from "../kit"
 import type { Choice } from "../utils/ChoiceBubble"
 import { openerOf } from "./openers"
 import { RECORD_OPENERS } from "./slots"
@@ -27,3 +28,6 @@ export function useRecordOpener(kind: string): RecordOpener | undefined {
   const widgets = useUiCatalog().widgets
   return openerOf(placed, widgets, kind)
 }
+
+// 種類 kind の開き方のフック（useOpen・useLabel）を呼ぶ所を包むときの、止めた物（開き方は、その種類を持つプラグインが置く）
+export const openerOrigin = (kind: string) => ({ kind: kit.name("record-opener"), id: kind })

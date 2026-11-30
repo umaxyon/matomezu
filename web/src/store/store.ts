@@ -1490,6 +1490,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setWindowTitle: title => options.setWindowTitle?.(title),
     windowTitle: () => options.windowTitle?.() ?? "",
     ...(options.startupError ? { startupError: options.startupError } : {}),
+    log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     ...(options.unreadableNotice ? { unreadableNotice: options.unreadableNotice } : {}),
     address: () => addressNow(),
     locate: address => {
@@ -1567,6 +1568,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setHostStatus: hostStatus => setState({ hostStatus }),
     setHostPeers: hostPeers => setState({ hostPeers }),
     setHostPlugins: hostPlugins => setState({ hostPlugins }),
+    addStoppedPlugins: plugins => {
+      const { stoppedPlugins } = getState()
+      if (plugins.every(p => stoppedPlugins.has(p))) return
+      setState({ stoppedPlugins: new Set([...stoppedPlugins, ...plugins]) })
+    },
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
     answerMessage: async (id, answer) => {
       if (!options.messageHost) fail("E414")

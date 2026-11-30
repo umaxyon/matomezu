@@ -125,6 +125,7 @@ export const HostPeersSchema = z.object({
       reverseOnly: z.boolean().optional(),
       name: z.string().optional(),
       userName: z.string().optional(),
+      avatar: z.string().optional(), // 相手のアバターのアセットの id（ペアリングしたホストのレコードが持つ物。無ければ送らない）
       acceptsPluginMessages: z.boolean().optional(),
       enabledPlugins: z.array(EnabledPluginSchema).optional(),
     }),

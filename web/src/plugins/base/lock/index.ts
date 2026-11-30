@@ -22,7 +22,7 @@ declare module "../../../core/catalog" {
   }
 }
 
-// lockable の種類は record に locked（true、省ける）を持ち、lockSwitch はロックできる種類のアクションだけが書く（台帳アセンブルのときの確かめ）
+// lockable の種類は record に locked（true、省ける）を持ち、lockSwitch はロックできる種類のアクションだけが書き、writes を持たない（台帳アセンブルのときの確かめ）
 export const LOCKABLE_CHECK: CatalogCheckDef = catalog => [
   ...[...catalog.subjects.values()]
     .filter(s => s.lockable && !("locked" in s.record.shape))
@@ -30,6 +30,9 @@ export const LOCKABLE_CHECK: CatalogCheckDef = catalog => [
   ...[...catalog.actions.values()]
     .filter(a => a.lockSwitch && !catalog.subjects.get(a.target)?.lockable)
     .map(a => problem("E049", { id: a.id })),
+  ...[...catalog.actions.values()]
+    .filter(a => a.lockSwitch && (a.writes?.length ?? 0) > 0)
+    .map(a => problem("E060", { id: a.id })),
 ]
 
 const lockBook = (book: Book, on: boolean): Book | null =>

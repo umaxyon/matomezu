@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 )
@@ -32,9 +33,19 @@ func versionOf(enabled []EnabledPlugin, id string) string {
 func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	t.Parallel()
 	a, b, _, _, _, _ := pairedReceiverWorlds(t)
+	// 重いと、つながるまでに問い直した確かめが遅れて届かないとされ、A の写しを捨てる（問い直すまで取り直さない）。
+	// 知らせと取り直しも上限を過ぎると捨てるので、最初の写しはつながりを確かめ直しながら待つ（つながった確かめは写しを取り直す）
+	asked := time.Now()
 	waitFor(t, "A sees ex16 on B", func() bool {
 		enabled, accepts := pluginsSeen(a)
-		return versionOf(enabled, "ex16") == "1.0.0" && versionOf(enabled, "@matomezu/base") == "dev" && accepts != nil && !*accepts
+		if versionOf(enabled, "ex16") == "1.0.0" && versionOf(enabled, "@matomezu/base") == "dev" && accepts != nil && !*accepts {
+			return true
+		}
+		if time.Since(asked) > 500*time.Millisecond {
+			a.CheckPeers()
+			asked = time.Now()
+		}
+		return false
 	})
 	// B で ex16 を版だけ違う物に入れ替えると、A に伝わる
 	newer := copyDir(t, "../../test/added-plugins/ex16", func(name, text string) string {
@@ -68,7 +79,7 @@ func TestPluginsOfAPeerWithoutACopyAreUnknown(t *testing.T) {
 	t.Parallel()
 	b := "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
 	ps := newPeerState()
-	ps.known[b] = pairedHostRecord{HostID: b, NameAtPairing: "desk"}
+	ps.known[b] = pairedHostRecord{HostID: b, Name: "desk"}
 	ps.live[b] = &PeerLive{HostID: b, State: PeerConnected}
 	h := &Hub{}
 	h.entrance.Store(&hostEntrance{peers: ps})

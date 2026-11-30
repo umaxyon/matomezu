@@ -13,7 +13,10 @@ import { rowClass, Section } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useMovedIfOff, useNameOf, useReadNaming } from "../library/hooks"
 import { type MovedPlace, movedPlacesOf } from "../library/outline"
+import styles from "./EnabledPluginsSetting.module.css"
 import { addedPluginsOf, pluginLabel, withPluginEnabled } from "./enabled-plugins"
+
+type ProblemMessage = "⚠ An error occurred while drawing on this screen (it goes away when you reload)"
 
 // 値が無いときの有効なプラグイン（無し）
 const NO_PLUGINS: readonly string[] = []
@@ -41,6 +44,10 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const nameOf = useNameOf()
   const { showToast } = useActions()
   const [asking, setAsking] = useState<Asking | null>(null)
+  // プラグインの問題（行の概要の下に 1 つずつ並べる）: この窓で描く所が止まった
+  const stopped = useMatomezuState(s => s.stoppedPlugins)
+  const problemsOf = (id: string): readonly ProblemMessage[] =>
+    stopped.has(id) ? ["⚠ An error occurred while drawing on this screen (it goes away when you reload)"] : []
   // プラグイン id の有効を on にする。無効にするときは、移る物を数えてもらい、在れば確かめる（形に合わない読めない物のフォルダなら何も移らないので、0 件と同じ）
   const change = async (id: string, on: boolean) => {
     const next = withPluginEnabled(enabled, id, on)
@@ -77,6 +84,11 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
                 <small>{t(p.description)}</small>
               </>
             ) : null}
+            {problemsOf(p.id).map(problem => (
+              <small key={problem} className={styles.problem}>
+                {t(problem)}
+              </small>
+            ))}
           </span>
         </label>
       ))}

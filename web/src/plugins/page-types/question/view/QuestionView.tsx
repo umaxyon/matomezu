@@ -4,6 +4,8 @@
 // まだ問われていなければ、問いを読むだけで見せる。決着したら（送った・キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
 // （送ったら、クエスチョンの在るワーカーブックの作業のレコードへのリンク（base の WorkRecordLink）も。答えはチケットスクリーンで見る）。
 // 中身は読む幅の列（最大の幅で真ん中に寄せる）に描く。ビューが広ければ列の左に問いの並び、狭ければ上に進み具合の線を出す（CSS のコンテナクエリ）。
+// 問うた AI の鳥と作業の名前（チケットなら M-0324。QuestionAsker）は、広ければ問いの並びの上、狭ければ問いの上の行の左に出す。
+// 問いの上の行には、作業の名前のあとにチケットの題も続ける（広いときは、鳥は問いの並びの上にあるので、この行には出さない）。
 // 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）
 import { type MouseEvent, useEffect, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
@@ -23,6 +25,7 @@ import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
 import { answered } from "./answered"
+import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
 
@@ -61,6 +64,8 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
   }
   const settled = sheet !== NO_ANSWER_SHEET && sheet.state !== "answering"
   const checking = reviewing && open !== NO_ANSWER_SHEET
+  // 問うたワークルーム（一番あとに開いたシートの。まだ問われていなければ無い）
+  const asker = sheet === NO_ANSWER_SHEET ? undefined : sheet.workroom
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div className={styles.question} onContextMenu={menu}>
@@ -69,6 +74,8 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
       ) : (
         <div className={styles.column}>
           <Outline
+            book={book}
+            asker={asker}
             binder={binder}
             page={page}
             sheet={open}
@@ -78,7 +85,14 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
           {checking ? (
             <Review book={book} binder={binder} sheet={open} back={() => setReviewing(false)} />
           ) : (
-            <Asked book={book} binder={binder} page={page} sheet={open} review={() => setReviewing(true)} />
+            <Asked
+              book={book}
+              asker={asker}
+              binder={binder}
+              page={page}
+              sheet={open}
+              review={() => setReviewing(true)}
+            />
           )}
         </div>
       )}
@@ -108,14 +122,18 @@ function Settled({ book, sheet }: { book: string; sheet: AnswerSheet }) {
   )
 }
 
-// 問いの並び（広いビューで列の左）と進み具合の線（狭いビューで上）。答えた問いには ✓。押すとその問いへ。答えている間は、最後に「確かめる」
+// 問いの並び（広いビューで列の左。上に、問うた AI の鳥と作業の名前）と進み具合の線（狭いビューで上）。答えた問いには ✓。押すとその問いへ。答えている間は、最後に「確かめる」
 function Outline({
+  book,
+  asker,
   binder,
   page,
   sheet,
   checking,
   review,
 }: {
+  book: string
+  asker: string | undefined // 問うたワークルームの id
   binder: BinderEntry
   page: ItemPage
   sheet: AnswerSheet | typeof NO_ANSWER_SHEET
@@ -129,6 +147,7 @@ function Outline({
     <>
       <nav className={styles.outline} aria-label={t("Questions")}>
         <div className={styles.outlineInner}>
+          <QuestionAsker book={book} workroom={asker} className={styles.outlineAsker} />
           <ol className={styles.outlineList}>
             {binder.pages.map((p, i) => (
               <li key={p.id}>
@@ -168,15 +187,17 @@ function Outline({
   )
 }
 
-// 1 つの問い
+// 1 つの問い（狭いビューでは、上に問うた AI の鳥と作業の名前）
 function Asked({
   book,
+  asker,
   binder,
   page,
   sheet,
   review,
 }: {
   book: string
+  asker: string | undefined // 問うたワークルームの id
   binder: BinderEntry
   page: ItemPage
   sheet: AnswerSheet | typeof NO_ANSWER_SHEET // 答えているシート（無ければ、まだ問われていない）
@@ -213,6 +234,7 @@ function Asked({
       <div className={styles.main}>
         {sheet === NO_ANSWER_SHEET && <p className={styles.state}>{t("Not asked yet")}</p>}
         <header className={styles.head}>
+          <QuestionAsker book={book} workroom={asker} named className={styles.headAsker} />
           <span className={styles.count}>
             {at + 1} / {binder.pages.length}
           </span>

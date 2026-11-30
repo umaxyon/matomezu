@@ -2,20 +2,22 @@
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
 import { type CommandId, type MessageKey, NO_NAME } from "../../plugin-api"
-import { useCommand, useMessages, useT, useUiCatalog } from "../../plugin-api/ui"
+import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../plugin-api/ui"
 import {
+  AvatarView,
   Band,
   GearIcon,
   IconButton,
   NO_UPDATE_STATUS,
   Panel,
   Tip,
+  useAvatar,
   useOpenSettings,
   useUpdateStatus,
   useUserName,
   useWideSearchPanel,
 } from "../base/ui"
-import { AvatarIcon, SearchIcon } from "./icons"
+import { SearchIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./UserPanel.module.css"
 
@@ -41,6 +43,7 @@ export function UserPanel({
   const t = useMessages(kit)
   const translate = useT()
   const userName = useUserName()
+  const avatar = useAvatar()
   const wideSearch = useWideSearchPanel()
   const settings = useCommand("@matomezu/base:settings-open")
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
@@ -51,7 +54,12 @@ export function UserPanel({
   const tiles: Tile[] = [
     ...areas.map(a => ({
       label: translate(a.title),
-      icon: a.icon,
+      // コンテンツエリアを置くプラグインの絵が投げたら、絵を出さない（名前は tip と aria-label に残る）
+      icon: (
+        <PluginViewBoundary origin={{ kind: kit.name("content-area-tile"), id: a.id }} fallback={null}>
+          {a.icon}
+        </PluginViewBoundary>
+      ),
       onClick: () => onShow(a.id),
       pressed: a.id === shown,
       command: a.command,
@@ -84,7 +92,7 @@ export function UserPanel({
         </IconButton>
       </Band>
       <div className={styles.me}>
-        <AvatarIcon />
+        <AvatarView asset={avatar} size={32} />
         <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
       </div>
       <div className={styles.tiles}>

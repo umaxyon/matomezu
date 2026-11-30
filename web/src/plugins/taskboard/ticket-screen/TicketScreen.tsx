@@ -28,7 +28,7 @@ import { assigneesOf } from "../ticket/assignees"
 import { ticketLabel } from "../ticket/label"
 import { tagsOf } from "../ticket/tags"
 import { HISTORY } from "../ticket-history"
-import { TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
+import { knowledgePatch, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
 import { AssigneeBirds } from "./AssigneeBirds"
 import { BackBar } from "./BackBar"
 import { OpenChoiceHost } from "./OpenChoice"
@@ -114,6 +114,11 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
   const shownBinder = shown && workBook !== NO_BOOK ? findBinder(workBook, shown.sheet.binder) : NO_BINDER
   const shownPages = shown && workBook !== NO_BOOK ? pagesIn(workBook, shown.sheet.binder) : []
+  // ナレッジのボタン: 右を本文か作業ブックにし、重ねて開いていたクエスチョンは引っ込める（右が替わるときは最大化も解く）
+  const toSide = (side: TicketScreenState["side"]) => {
+    const patch = knowledgePatch(view, side)
+    if (patch) set(patch)
+  }
   const assignees = assigneesOf(ticket, workrooms)
   return (
     <OpenChoiceHost>
@@ -170,10 +175,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               <button
                 type="button"
                 className={styles.item}
-                aria-pressed={view.side === "body"}
-                onClick={() => {
-                  if (view.side !== "body") set({ side: "body", maximized: false })
-                }}
+                aria-pressed={view.side === "body" && shown === undefined}
+                onClick={() => toSide("body")}
               >
                 <span className={styles.itemIcon}>
                   <BodyIcon />
@@ -183,15 +186,14 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               <button
                 type="button"
                 className={styles.item}
-                aria-pressed={view.side === "work-book"}
+                aria-pressed={view.side === "work-book" && shown === undefined}
                 disabled={found === NO_WORKER_BOOK || workPages.length === 0}
                 data-work-book
                 // クリックで右を本文から一覧に替え、ダブルクリックで全画面で開く（最初のページ）
                 onClick={e => {
                   if (found === NO_WORKER_BOOK) return
-                  if (e.detail <= 1) {
-                    if (view.side !== "work-book") set({ side: "work-book", maximized: false })
-                  } else if (e.detail === 2) shower.full(found.book, workPages[0])
+                  if (e.detail <= 1) toSide("work-book")
+                  else if (e.detail === 2) shower.full(found.book, workPages[0])
                 }}
               >
                 <span className={styles.itemIcon}>
