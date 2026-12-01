@@ -3,7 +3,7 @@ import { BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test }
 import { aiPerform, joinedAiIn } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
-import { noteStand, noteText, openTell, tellStand, writeNote } from "./helpers/note"
+import { chooseRecipient, noteStand, noteText, openTell, pointOut, tellStand, writeNote } from "./helpers/note"
 import { addBox, items, settled } from "./helpers/paper"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
@@ -133,6 +133,38 @@ test("付けた伝言は、吹き出しの頭に送り先の鳥の顔（乗せ�
   await expect(
     tellStand(page).getByRole("group", { name: "送り先", exact: true }).getByRole("radio", { name: "西の部屋" }),
   ).toBeChecked()
+})
+
+test("スタンドで選んでいる送り先の鳥が付ける先の上の辺に乗り、選び直すと鳥が替わる。「示す」で付けるとその送り先のマークの鳥だけが残り、「伝言」で付けたときと閉じたときは鳥が消える", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(BOOK_SCREEN_URL)
+  await joinedAiIn(page, "東の部屋")
+  await joinedAiIn(page, "西の部屋", "suzume")
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  const birdFor = (name: string) =>
+    page.getByRole("group", { name: `${name}への伝言`, exact: true }).locator("[data-recipient-bird]")
+  const birds = page.locator("[data-recipient-bird]")
+  await openTell(page, box)
+  await expect(birds).toHaveCount(1)
+  await chooseRecipient(page, "東の部屋")
+  await expect(birdFor("東の部屋")).toHaveCount(1)
+  // 足元は、付ける先（箱の中の字を押すと、そのブロック）の上の辺のあたり
+  const b = (await box.locator("[data-block]").boundingBox())!
+  const w = (await birdFor("東の部屋").boundingBox())!
+  expect(Math.abs(w.y + w.height - b.y)).toBeLessThan(12)
+  await chooseRecipient(page, "西の部屋")
+  await expect(birdFor("西の部屋")).toHaveCount(1)
+  await expect(birds).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(birds).toHaveCount(0)
+  await pointOut(page, box, "西の部屋")
+  await expect(birds).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "西の部屋へのマーク" })).toHaveCount(1)
+  await writeNote(page, box, "西へ", "東の部屋")
+  await expect(birds).toHaveCount(0)
 })
 
 test("参加中の AI がいなければ「AIに伝える」は押せない。スタンドを開いている間に AI がいなくなると、送り先の代わりに知らせを出し、示すも伝言も押せない", async ({

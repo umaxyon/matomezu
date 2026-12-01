@@ -156,7 +156,7 @@ import {
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
 } from "./mail"
-import { MARK, MARK_ADD, type MARK_ARRIVING, MARK_READ, MARK_REMOVE, MARK_STATES } from "./mark"
+import { MARK, MARK_ADD, MARK_READ, MARK_REMOVE } from "./mark"
 import { SOFT_BREAK } from "./markdown"
 import { type MINIMAP_DRAWN, MINIMAP_STATES } from "./minimap"
 import {
@@ -884,7 +884,6 @@ export const BASE = defineBuiltin(
       ...MAIL_STATES,
       NOTE_LAST_RECIPIENT,
       NOTE_STAND,
-      ...MARK_STATES,
       ...CONTEXT_MENU_STATES,
       WIDE_SEARCH_MODE,
     ],
@@ -1238,7 +1237,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
-    "@matomezu/base:mark-arriving": typeof MARK_ARRIVING
     "@matomezu/base:pressed-anchor": typeof PRESSED_ANCHOR
   }
   interface KeyScopeTable {
