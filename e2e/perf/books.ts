@@ -23,7 +23,8 @@ export function gridBook(id: string, n: number) {
     ...boxAt(i),
     item: "@matomezu/box:shape-nest-box",
     ...BOX,
-    props: { caption: String(i + 1) },
+    props: {},
+    blocks: [{ id: `b${i}-b0`, text: String(i + 1) }],
   }))
   const lines = Array.from({ length: n - 1 }, (_, i) => ({
     id: `l${i}`,

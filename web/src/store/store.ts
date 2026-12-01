@@ -57,6 +57,7 @@ import {
   openPicker,
   openPrintPreview,
   panBy,
+  previewEditing,
   resetView,
   resize,
   select,
@@ -1307,6 +1308,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     stopPlacing: id => withStageScreen(id, ws => mapStage(ws, id, s => stopPlacing(s))),
     select: (id, ids) => withStageScreen(id, ws => mapStage(ws, id, s => select(s, ids))),
     setEditing: (id, editing) => withStageScreen(id, ws => mapStage(ws, id, s => setEditing(s, editing))),
+    previewEditing: (id, draft) => withStageScreen(id, ws => mapStage(ws, id, s => previewEditing(s, draft))),
     // 道具のアイコンを開けたら、右クリックのメニューを閉じる（同時に開かない）
     openPicker: (id, at) => {
       const { window: win, contextMenu } = getState()
@@ -1490,6 +1492,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setWindowTitle: title => options.setWindowTitle?.(title),
     windowTitle: () => options.windowTitle?.() ?? "",
     ...(options.startupError ? { startupError: options.startupError } : {}),
+    log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     ...(options.unreadableNotice ? { unreadableNotice: options.unreadableNotice } : {}),
     address: () => addressNow(),
     locate: address => {
@@ -1567,6 +1570,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setHostStatus: hostStatus => setState({ hostStatus }),
     setHostPeers: hostPeers => setState({ hostPeers }),
     setHostPlugins: hostPlugins => setState({ hostPlugins }),
+    addStoppedPlugins: plugins => {
+      const { stoppedPlugins } = getState()
+      if (plugins.every(p => stoppedPlugins.has(p))) return
+      setState({ stoppedPlugins: new Set([...stoppedPlugins, ...plugins]) })
+    },
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
     answerMessage: async (id, answer) => {
       if (!options.messageHost) fail("E414")

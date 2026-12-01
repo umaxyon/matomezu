@@ -20,6 +20,7 @@ import { openablePage, openablePageMeta } from "../../../core/library"
 import type { ItemPage } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import { useMessages } from "../../../ui/i18n"
+import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { PageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
@@ -98,13 +99,18 @@ declare module "../../../core/catalog" {
 // onSize は、描いてみて分かった広さ（DrawnSheet の測ってから描くプレゼンテーション）
 export function ScrapSheet({ page, size, onSize }: { page: Page; size: Size; onSize?: (size: Size) => void }) {
   const catalog = useCatalog().core
-  const View = useUiCatalog().presentationViews.get(pageType(catalog, page.type).presentation)?.scrapView
+  const ui = useUiCatalog()
+  const presentation = pageType(catalog, page.type).presentation
+  const View = ui.presentationViews.get(presentation)?.scrapView
+  const plugin = ui.presentationOwners.get(presentation) ?? presentation
   const look = usePageLookStyle()
   if (!View) return <DrawnSheet page={page} size={size} onSize={onSize} />
   return (
     <div className={styles.space} style={{ ...look, width: size.w, height: size.h }}>
       <Printing>
-        <View page={page} />
+        <PluginViewBoundary origin={{ plugin, kind: kit.name("scrap-view"), id: presentation }}>
+          <View page={page} />
+        </PluginViewBoundary>
       </Printing>
     </div>
   )

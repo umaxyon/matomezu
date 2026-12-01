@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,6 +87,14 @@ func cleanup(t *testing.T, f func()) {
 
 // serial は、ほかのテストと並べないテストの印。何もしない。why に並べない訳を書く（test/rules が、Test 関数の最初の文が t.Parallel() か serial かを見張る）
 func serial(_ *testing.T, why string) {}
+
+// crossesHosts は、ホストどうしの入口を開くかペアリングして、ホストをまたいで確かめるテストの印。最初の文（t.Parallel() か serial）のすぐあとに置く。
+// MATOMEZU_TEST_SKIP_NET=1 のとき（取り込みのキューの普段の回）は流さない。キューは、関わる所が変わった回と全部を流す回に流す
+func crossesHosts(t *testing.T) {
+	if os.Getenv("MATOMEZU_TEST_SKIP_NET") == "1" {
+		t.Skip("crosses hosts: the merge queue runs it when pairing changes or in a full run")
+	}
+}
 
 func newServer(t *testing.T, stop func()) *httptest.Server {
 	return newServerWith(t, Options{Stop: stop})
@@ -452,6 +461,10 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if c := catalog(); strings.Contains(c, `"id":"ex2:`) || !strings.Contains(c, "W032 : the library: 1 thing(s)") || !strings.Contains(c, "(W027 x 1)") || strings.Contains(c, "W027 ex2") {
 		t.Fatalf("catalog after removing = %s", c)
 	}
+	// 設定画面の追加プラグインの行に出す物: 外したプラグインのせいで読めない物の数
+	if _, got := send(t, "GET", s.URL+"/api/data", "", nil); !regexp.MustCompile(`"pluginProblems":\{"dropped":\[\],"owners":\{"[^"]+":\["ex2"\]\},"warned":\[\]\}`).MatchString(got) {
+		t.Fatalf("problems after removing = %s", got)
+	}
 	if got := perform(place); strings.Contains(got, `"ok":true`) {
 		t.Fatalf("place after removing = %s", got)
 	}
@@ -469,7 +482,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	// 常駐が初めて起動したときに、最初のプロジェクトを 1 つ作る（runsOnceAtStart）
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
-		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"plugins":[],"records":{"@matomezu/taskboard:project":{"`) ||
+		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginProblems":{"dropped":[],"owners":{},"warned":[]},"plugins":[],"records":{"@matomezu/taskboard:project":{"`) ||
 		!strings.Contains(body, `},"settings":{"`+enabledPluginsSetting+`":[`) || !strings.HasSuffix(body, `]},"touched":{},"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
@@ -486,7 +499,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 		t.Fatalf("update = %d %s", code, body)
 	}
 	// 触れた時刻（touched）は書いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"plugins":[],"records":{"@matomezu/taskboard:project":`
+	want := `{"annotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginProblems":{"dropped":[],"owners":{},"warned":[]},"plugins":[],"records":{"@matomezu/taskboard:project":`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) || !strings.Contains(body, `"touched":{"b1":"`) {
 		t.Fatalf("data = %d %s", code, body)
 	}
@@ -508,7 +521,7 @@ func TestResetForTestLeavesOnlyTheGivenBooks(t *testing.T) {
 		return `{"id":"` + id + `","folder":{"folderRole":"book","id":"` + id + `","lineup":[],"title":"` + id + `"},"version":1}`
 	}
 	// 触れた時刻（touched）は置いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"plugins":[],"records":{},"settings":null,"touched":{`
+	want := `{"annotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginProblems":{"dropped":[],"owners":{},"warned":[]},"plugins":[],"records":{},"settings":null,"touched":{`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) {
 		t.Fatalf("data = %d %s", code, body)
 	}
@@ -655,7 +668,7 @@ func TestPerformTellsEveryScreen(t *testing.T) {
 	// （システムフォルダの行は除いて比べる。id の順に並ぶので、振った id によって b1 と書庫ホームの間に入る）
 	_, data := send(t, "GET", s.URL+"/api/data", "", nil)
 	data = withoutDocuments(data)
-	if !strings.Contains(data, `"id":"k1"`) || !strings.Contains(data, `"bodyAlign":"left"}}]},"version":2}],"participantCalls"`) ||
+	if !strings.Contains(data, `"id":"k1"`) || !strings.Contains(data, `"props":{}}]},"version":2}],"participantCalls"`) ||
 		!strings.Contains(data, `{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[{"id":"p1","kind":"page"}],"title":"T"},"version":1},{"id":"library-home",`) {
 		t.Fatalf("data = %s", data)
 	}
@@ -1536,41 +1549,38 @@ func TestAICannotChangeWhatTheUserIsEditing(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
-	k1 := placeBox(t, s.URL, 10, "一")
-	k2 := placeBox(t, s.URL, 300, "二")
+	k1, k1b := placeBox(t, s.URL, 10, "一")
+	k2, k2b := placeBox(t, s.URL, 300, "二")
 	a := listen(t, s.URL)
 	next(t, a)
 	b := listen(t, s.URL)
 	next(t, b)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"focused":true,"seq":1}`, nil)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c2","view":`+window+`,"editLocks":{"b1":["`+k1+`"]},"seq":1}`, nil)
-	update := func(item, caption string) string {
-		return `{"action":"@matomezu/paper:item-update","args":{"item":"` + item + `","props":{"caption":"` + caption + `"}},"on":{"page":"p1"}}`
-	}
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update(k1, "AI"), writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k1, k1b, "AI"), writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai update of a locked thing = %s", got)
 	}
 	remove := `{"action":"@matomezu/paper:item-remove","args":{"items":["` + k1 + `"]},"on":{"page":"p1"}}`
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", remove, writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai remove of a locked thing = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/books/b1", "", ai); !strings.Contains(got, `"caption":"一"`) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/books/b1", "", ai); !strings.Contains(got, `"text":"一"`) {
 		t.Fatalf("the locked thing changed: %s", got)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update(k2, "AI"), writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k2, k2b, "AI"), writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update of another thing = %s", got)
 	}
-	user := `{"action":"@matomezu/paper:item-update","args":{"item":"` + k1 + `","props":{"caption":"人"}},"on":{"page":"p1"},"lang":"ja","client":"c1","seq":1}`
+	user := strings.TrimSuffix(renameBox(k1, k1b, "人"), "}") + `,"lang":"ja","client":"c1","seq":1}`
 	if _, got := postPerform(t, s.URL, user); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("user update of a locked thing = %s", got)
 	}
 	// 古い番号の知らせでは編集ロックは変わらない。新しい番号で外せば通る
 	send(t, "POST", s.URL+"/api/view", `{"client":"c2","view":`+window+`,"seq":1}`, nil)
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update(k1, "AI"), writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k1, k1b, "AI"), writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai update after a stale view = %s", got)
 	}
 	send(t, "POST", s.URL+"/api/view", `{"client":"c2","view":`+window+`,"seq":2}`, nil)
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update(k1, "AI"), writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k1, k1b, "AI"), writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update after unlocking = %s", got)
 	}
 }
@@ -1580,7 +1590,7 @@ func TestEditLocksGoWithTheWindow(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
-	k1 := placeBox(t, s.URL, 10, "一")
+	k1, _ := placeBox(t, s.URL, 10, "一")
 	req, _ := http.NewRequest(http.MethodGet, s.URL+"/api/events", nil)
 	req.Header.Set("Cookie", testCookie(s.URL))
 	res, err := http.DefaultClient.Do(req)
@@ -1609,10 +1619,17 @@ func TestEditLocksGoWithTheWindow(t *testing.T) {
 	}
 }
 
-// placeBox は、ブック b1 のページ p1 の (x, 10) に、AI がキャプション caption の箱を置き、その id を返す
-func placeBox(t *testing.T, url string, x int, caption string) string {
+// placeBox は、ブック b1 のページ p1 の (x, 10) に、AI が文字 text のブロックを 1 つ持つ箱を置き、箱とブロックの id を返す
+func placeBox(t *testing.T, url string, x int, text string) (string, string) {
 	t.Helper()
-	return resultField(t, url, fmt.Sprintf(`{"action":"@matomezu/paper:item-place","args":{"item":"@matomezu/box:shape-nest-box","at":{"x":%d,"y":10},"props":{"caption":%q}},"on":{"page":"p1"}}`, x, caption), "item")
+	box := resultField(t, url, fmt.Sprintf(`{"action":"@matomezu/paper:item-place","args":{"item":"@matomezu/box:shape-nest-box","at":{"x":%d,"y":10}},"on":{"page":"p1"}}`, x), "item")
+	block := resultField(t, url, fmt.Sprintf(`{"action":"@matomezu/box:block-add","args":{"box":%q,"props":{"text":%q}},"on":{"page":"p1"}}`, box, text), "block")
+	return box, block
+}
+
+// renameBox は、箱 box のブロック block の文字を text にするアクション（on はページ p1）
+func renameBox(box, block, text string) string {
+	return `{"action":"@matomezu/box:block-update","args":{"box":"` + box + `","block":"` + block + `","props":{"text":"` + text + `"}},"on":{"page":"p1"}}`
 }
 
 // 編集ロックはその物だけを見る: リストの行に編集ロックを掛けると、AI はその行を変えられないが、兄弟の行とリストのキャプションは変えられる
@@ -1650,13 +1667,13 @@ func TestEditLocksIgnoreDefaultsFilledOnRead(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
 	book := `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
-		`{"id":"k1","item":"@matomezu/box:shape-nest-box","x":10,"y":10,"props":{"caption":"一"}},` +
-		`{"id":"k2","item":"@matomezu/box:shape-nest-box","x":300,"y":10,"props":{"caption":"二"}}]}]}`
+		`{"id":"k1","item":"@matomezu/box:shape-nest-box","x":10,"y":10,"props":{},"blocks":[{"id":"k1-b0","text":"一"}]},` +
+		`{"id":"k2","item":"@matomezu/box:shape-nest-box","x":300,"y":10,"props":{},"blocks":[{"id":"k2-b0","text":"二"}]}]}]}`
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+book+`,"base":0}`, nil)
 	a := listen(t, s.URL)
 	next(t, a)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"b1":["k1"]},"seq":1}`, nil)
-	update := `{"action":"@matomezu/paper:item-update","args":{"item":"k2","props":{"caption":"AI"}},"on":{"page":"p1"}}`
+	update := renameBox("k2", "k2-b0", "AI")
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update, writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update of an unlocked thing = %s", got)
 	}
@@ -1727,11 +1744,11 @@ func TestChangeProposal(t *testing.T) {
 	s := newServer(t, nil)
 	ai := joinedAI(t, s)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
-	k1 := placeBox(t, s.URL, 10, "一")
+	k1, k1b := placeBox(t, s.URL, 10, "一")
 	a := listen(t, s.URL)
 	next(t, a)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"b1":["`+k1+`"]},"seq":1}`, nil)
-	change := `[{"action":"@matomezu/paper:item-update","args":{"item":"` + k1 + `","props":{"caption":"AI"}},"on":{"page":"p1"}}]`
+	change := `[` + renameBox(k1, k1b, "AI") + `]`
 	proposal := `{"action":"@matomezu/base:proposal-send","args":{"from":"E51","title":"名前","book":"b1","page":"p1","changes":` + change + `}}`
 	_, got := send(t, "POST", s.URL+"/api/ai/perform", proposal, writerAI(t, s.URL))
 	var sent struct {
@@ -1759,7 +1776,7 @@ func TestChangeProposal(t *testing.T) {
 		t.Fatalf("apply while the thing is being edited = %s", got)
 	}
 	// 編集ロックの無いアクションは、利用者なら通る
-	user := `{"action":"@matomezu/paper:item-update","args":{"item":"` + k1 + `","props":{"caption":"人"}},"on":{"page":"p1"},"lang":"ja","client":"c1","seq":2}`
+	user := strings.TrimSuffix(renameBox(k1, k1b, "人"), "}") + `,"lang":"ja","client":"c1","seq":2}`
 	if _, got := postPerform(t, s.URL, user); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("user update of a locked thing = %s", got)
 	}
@@ -1776,8 +1793,8 @@ func TestChangeProposal(t *testing.T) {
 func TestAIReadsABookAsAnOutlineAndAPageByItem(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
-	box := func(id, caption string, children string) string {
-		return `{"id":"` + id + `","x":10,"y":10,"item":"@matomezu/box:shape-nest-box","w":200,"h":100,"props":{"caption":"` + caption + `","rule":true,"body":"","captionAlign":"left","bodyAlign":"left"}` + children + `}`
+	box := func(id, text string, children string) string {
+		return `{"id":"` + id + `","x":10,"y":10,"item":"@matomezu/box:shape-nest-box","w":200,"h":100,"props":{},"blocks":[{"id":"` + id + `-b0","text":"` + text + `"}]` + children + `}`
 	}
 	nested := box("x1", "A", `,"shapes":[`+box("x2", "B", "")+`]`)
 	body := `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[` + nested + `,` + box("x3", "C", "") + `]}]}`
@@ -1793,23 +1810,23 @@ func TestAIReadsABookAsAnOutlineAndAPageByItem(t *testing.T) {
 		} `json:"book"`
 	}
 	if err := json.Unmarshal([]byte(got), &book); err != nil || book.Book.Title != "T" || len(book.Book.Pages) != 1 ||
-		string(book.Book.Pages[0]["id"]) != `"p1"` || book.Book.Pages[0]["size"] == nil || book.Book.Pages[0]["items"] != nil || strings.Contains(got, `"caption"`) {
+		string(book.Book.Pages[0]["id"]) != `"p1"` || book.Book.Pages[0]["size"] == nil || book.Book.Pages[0]["items"] != nil || strings.Contains(got, `"text"`) {
 		t.Fatalf("book outline = %s", got)
 	}
 
 	// ページは、物の目次（id・種類・大きさ）
 	_, got = send(t, "GET", s.URL+"/api/ai/pages/p1?outline=1", "", ai)
-	if !strings.Contains(got, `"id":"x1"`) || !strings.Contains(got, `"id":"x3"`) || strings.Contains(got, `"caption"`) || strings.Contains(got, `"id":"x2"`) {
+	if !strings.Contains(got, `"id":"x1"`) || !strings.Contains(got, `"id":"x3"`) || strings.Contains(got, `"text"`) || strings.Contains(got, `"id":"x2"`) {
 		t.Fatalf("page outline = %s", got)
 	}
 
 	// 物を指すと、その物と中の物だけ（深さを問わない）。位置は中の物の分も
 	_, got = send(t, "GET", s.URL+"/api/ai/pages/p1?item=x1", "", ai)
-	if !strings.Contains(got, `"caption":"A"`) || !strings.Contains(got, `"caption":"B"`) || strings.Contains(got, `"caption":"C"`) {
+	if !strings.Contains(got, `"text":"A"`) || !strings.Contains(got, `"text":"B"`) || strings.Contains(got, `"text":"C"`) {
 		t.Fatalf("item x1 = %s", got)
 	}
 	_, got = send(t, "GET", s.URL+"/api/ai/pages/p1?item=x2", "", ai)
-	if !strings.Contains(got, `"caption":"B"`) || strings.Contains(got, `"caption":"A"`) {
+	if !strings.Contains(got, `"text":"B"`) || strings.Contains(got, `"text":"A"`) {
 		t.Fatalf("nested item x2 = %s", got)
 	}
 	if code, _ := send(t, "GET", s.URL+"/api/ai/pages/p1?item=nope", "", ai); code != 404 {
@@ -1817,7 +1834,7 @@ func TestAIReadsABookAsAnOutlineAndAPageByItem(t *testing.T) {
 	}
 	// 何も付けなければ、ブックの全部を返す
 	_, got = send(t, "GET", s.URL+"/api/ai/books/b1", "", ai)
-	if !strings.Contains(got, `"caption":"C"`) || !strings.Contains(got, `"placed"`) {
+	if !strings.Contains(got, `"text":"C"`) || !strings.Contains(got, `"placed"`) {
 		t.Fatalf("whole book = %s", got)
 	}
 }

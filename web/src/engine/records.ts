@@ -203,7 +203,7 @@ export function subjectRolesOf(of: Assembled): string {
   )
 }
 
-// engine.ts の matomezuActionNeeds の中身
+// engine.ts の matomezuActionNeeds の中身: 対象の種類（レコードが対象でなければ null）・読むブック・名前だけを読むか・番号の表を渡す種類
 export function actionNeedsOf(of: Assembled, action: string, args: string): string {
   const def = of.catalog.core.actions.get(action)
   const subject = def && of.catalog.core.subjects.has(def.target) ? def.target : null
@@ -212,9 +212,13 @@ export function actionNeedsOf(of: Assembled, action: string, args: string): stri
     const parsed = def.args.safeParse(parseOr(args))
     return parsed.success ? [...(def.readsBooks as (args: unknown) => readonly string[])(parsed.data)] : []
   })()
+  // 番号の表を渡す種類: 対象の種類と writes の種類のうち、番号を振る物
+  const counted =
+    subject === null ? [] : [subject, ...(def?.writes ?? [])].filter(s => of.catalog.core.subjects.get(s)?.numbered)
   return JSON.stringify({
     subject,
     books,
     names: readsOnlyNames(def?.target),
+    counted,
   })
 }

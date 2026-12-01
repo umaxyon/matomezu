@@ -244,6 +244,7 @@ func TestPendingKeepsAtMostTheQueueSizePerReceiver(t *testing.T) {
 // 画面に出す承認待ちは、送り手のワークルームの名前とホストエイリアスを持つ
 func TestCancelReachesASenderOnAnotherHost(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -276,6 +277,7 @@ func TestCancelReachesASenderOnAnotherHost(t *testing.T) {
 // 受け手が、ほかのホストの送り手へ返事を送ったら、承認待ちは知らせずに消える
 func TestReplyToAnotherHostDropsThePending(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")

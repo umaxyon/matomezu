@@ -20,9 +20,9 @@ const update = (store: ReturnType<typeof newStore>, props: Record<string, unknow
 
 test("箱の色は代表色の名前か #rrggbb。ほかは断り、null で消す", () => {
   const store = ready()
-  expect(place(store, { caption: "主役", color: "primary" }).ok).toBe(true)
-  expect(place(store, { caption: "赤", color: "#ff0000" }, 300).ok).toBe(true)
-  expect(place(store, { caption: "無い", color: "red" }, 500).ok).toBe(false)
+  expect(place(store, { color: "primary" }).ok).toBe(true)
+  expect(place(store, { color: "#ff0000" }, 300).ok).toBe(true)
+  expect(place(store, { color: "red" }, 500).ok).toBe(false)
   expect(update(store, { color: "danger" }).ok).toBe(true)
   expect(items(store)[0]!.props).toMatchObject({ color: "danger" })
   expect(update(store, { color: "#12345" }).ok).toBe(false)

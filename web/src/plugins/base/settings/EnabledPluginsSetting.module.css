@@ -1,0 +1,19 @@
+/* プラグインの行: 問題の行で縦に伸びても縮めない（設定の中身の所でスクロールする）。スイッチは名前の行にそろえる */
+.row {
+  flex-shrink: 0;
+  align-items: flex-start;
+}
+.row > input {
+  margin-top: 2px;
+}
+/* プラグインの行の、そのプラグインの問題の 1 行 */
+.problem {
+  display: block;
+  color: var(--skin-palette-warn); /* 外観枠の代表色の warn */
+}
+
+/* 問題の行の、読めない物のフォルダを開くボタン（文の続きに置く小さなボタン） */
+.open {
+  font: inherit;
+  padding: 0 0.5em;
+}

@@ -130,6 +130,8 @@ type Settled struct {
 	Warning  string      `json:"warning,omitempty"`
 	// 完全に消えるページ・フォルダに結び付くレコード（対象の定義の boundEntry）を消す変わり。行の変わりと同じ書き込みで書く
 	Records []RecordChange `json:"records,omitempty"`
+	// 整えたあとの読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（持ち主の分からない物は無い）
+	Owners map[string][]string `json:"owners,omitempty"`
 }
 
 // SettleLibrary は、置き場所の行の全部（pages・folders）で、書庫を今の機能台帳に合わせて整える行の変わり: 読めない物を読めない物のフォルダへ移し、読めるようになった物を在った所へ戻し、

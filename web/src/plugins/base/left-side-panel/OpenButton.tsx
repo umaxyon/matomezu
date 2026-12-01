@@ -1,7 +1,9 @@
 // 左サイドパネルを開くボタン: 渡すタブの組 entries で開き、今と同じ組を開いていれば閉じる（押されている印も、同じ組を開いているときだけ）。
 // 渡すタブが数（未読など。タブの定義の useCount）を答えれば、その合計を角に出す
 
+import { splitId } from "../../../core/names"
 import { useMessages } from "../../../ui/i18n"
+import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import styles from "../utils/FooterButtons.module.css"
@@ -31,7 +33,18 @@ export function LeftSidePanelOpenButton({ entries }: { entries: readonly LeftSid
         <rect x="3" y="4" width="18" height="16" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M9 4v16M5 8h2M5 11h2M5 14h2" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>
-      <Count key={counters.map(c => c.id).join("|")} counters={counters.map(c => c.use)} />
+      {/* 数を読むフックが投げたら、合計を出さない */}
+      <PluginViewBoundary
+        key={counters.map(c => c.id).join("|")}
+        origin={{
+          plugin: counters.map(c => splitId(c.id).owner ?? c.id).join(" "),
+          kind: kit.name("left-side-panel-count"),
+          id: counters.map(c => c.id).join(" "),
+        }}
+        fallback={null}
+      >
+        <Count counters={counters.map(c => c.use)} />
+      </PluginViewBoundary>
     </button>
   )
 }

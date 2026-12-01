@@ -1,15 +1,15 @@
-// 文字の塊のビュー: キャプション（1 行で、収まらなければ … で切る。キャプションも本文も無ければ描かない）、本文が出るなら区切り線と本文を、block.ts の textBlock のとおりに描く。
+// キャプションと本文のビュー: キャプション（1 行で、収まらなければ … で切る。キャプションも本文も無ければ描かない）、本文が出るなら区切り線と本文を、block.ts の captionBodyLayout のとおりに描く。
 // 寄せはそれぞれの項目（captionAlign・bodyAlign）。本文は本文の列の中に 1 行ずつ、装飾（太字・文字の色）を付けて描く（ブラウザには折り返させない）。
 // grips なら、本文の列の動かせる端（bodySides）につまみを出す。つまみを横にドラッグすると本文の列の幅を描き直し、離したら onBodyWidth に本文の幅を渡す
 // （中いっぱいになれば null。変わっていなければ呼ばない）。区切り線の色は lineColor（CSS の値）
 import { type CSSProperties, type PointerEvent, useRef, useState } from "react"
 import { NO_STAGE, toPaperDelta } from "../../../core/stage"
 import { useStage } from "../../../ui/view-hooks"
-import { type BlockProps, bodySides, bodyWidthAfter, FULL_WIDTH, textBlock } from "./block"
+import styles from "./CaptionBodyView.module.css"
+import { bodySides, bodyWidthAfter, type CaptionBodyProps, captionBodyLayout, FULL_WIDTH } from "./caption-body"
 import { RichText } from "./RichText"
-import styles from "./TextBlockView.module.css"
 
-export function TextBlockView({
+export function CaptionBodyView({
   props,
   inner,
   least,
@@ -18,7 +18,7 @@ export function TextBlockView({
   lineColor,
   onBodyWidth,
 }: {
-  props: BlockProps
+  props: CaptionBodyProps
   inner: number // 形の中の幅（枠と左右の余白の内側）
   least: number // 本文の列の一番狭い幅
   maxH: number // 塊に使える高さ
@@ -30,9 +30,9 @@ export function TextBlockView({
   // 本文の列の端をつかんでいるドラッグ（つかんだ側と、画面の上の始めの x）と、今の本文の幅（動かしていなければ undefined。中いっぱいなら FULL_WIDTH）
   const grab = useRef<{ pointer: number; side: "left" | "right"; start: number } | null>(null)
   const [dragged, setDragged] = useState<number | typeof FULL_WIDTH | undefined>(undefined)
-  const shown: BlockProps =
+  const shown: CaptionBodyProps =
     dragged === undefined ? props : { ...props, bodyWidth: dragged === FULL_WIDTH ? undefined : dragged }
-  const { body, rule, column } = textBlock(shown, inner, least, maxH)
+  const { body, rule, column } = captionBodyLayout(shown, inner, least, maxH)
   const hasBody = body.length > 0
   // 本文の幅（中いっぱいなら FULL_WIDTH。本文の幅を消す）
   const widthAt = (side: "left" | "right", clientX: number, start: number) => {

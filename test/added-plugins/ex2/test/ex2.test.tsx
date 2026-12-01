@@ -48,14 +48,31 @@ const flow = (instance: ReturnType<typeof make>) => {
 test("フローのブックに判断のひし形とビルトインの箱を置いて線でつなぎ、追加の設定を変え、ビルトインの紙のプレゼンテーションで描く", () => {
   const instance = make()
   const { on, page } = flow(instance)
+  // ビルトインの箱を置き、文字のブロックを 1 つ足す（足せなければその断り）
+  const placeWithBlock = (item: "@matomezu/box:shape-box", x: number, text: string) => {
+    const on = { page: page().id }
+    const placed = instance.actions.perform("@matomezu/paper:item-place", { item, at: { x, y: 40 } }, on)
+    if (!placed.ok) return placed
+    const box = (placed.result as { item: string }).item
+    const added = instance.actions.perform(
+      "@matomezu/box:block-add" as never,
+      { box, props: { text } } as never,
+      on as never,
+    )
+    return added.ok ? placed : added
+  }
   const place = (item: "ex2:diamond" | "@matomezu/box:shape-box", x: number, caption: string) => {
     let r: ReturnType<typeof instance.actions.perform> | undefined
     act(() => {
-      r = instance.actions.perform(
-        "@matomezu/paper:item-place",
-        { item, at: { x, y: 40 }, props: { caption } },
-        { page: page().id },
-      )
+      // ビルトインの箱の文字はブロック、ひし形はキャプション
+      r =
+        item === "ex2:diamond"
+          ? instance.actions.perform(
+              "@matomezu/paper:item-place",
+              { item, at: { x, y: 40 }, props: { caption } },
+              { page: page().id },
+            )
+          : placeWithBlock(item, x, caption)
     })
     expect(r).toMatchObject({ ok: true })
     return (r as { result: { item: string } }).result.item

@@ -60,6 +60,7 @@ export interface MatomezuState {
   hostStatus: HostStatus | null // ホストどうしの入口の様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPeers: HostPeers | null // ほかのホストの様子（常駐だけが持つ。ホストクライアントが知らせる。無ければ null）
   hostPlugins: HostPlugins | null // このホストのプラグインの版（常駐が組む。ホストクライアントが知らせる。無ければ null）
+  stoppedPlugins: ReadonlySet<string> // この窓で、描く所が止まったプラグイン（窓ごとに覚え、読み直すと消える。設定のプラグインの行が警告を出す）
   pendingMessages: readonly PendingMessage[] // 承認待ちの AI 間メッセージ（常駐だけが持つ。ホストクライアントが知らせる。無ければ空）
   // 開いていないのに、一時に中身を頼んだステージエントリの id（withContentsOf・holdContents。頼んだ数だけ並ぶ。heldEntries に入り、済んだら・手放したら外す）
   askedContents: readonly string[]
@@ -160,11 +161,21 @@ export interface EnabledPlugin {
   version: string
 }
 
-// このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）。
-// どちらも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない
+// このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）、
+// problems は設定画面の追加プラグインの行に出す問題（常駐が送らなければ無い）。
+// どれも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない（problems の読めない物は、手元の読めない物のフォルダにある物だけ数える）
 export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>
+  problems?: PluginProblems
+}
+
+// 設定画面の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
+// 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン（利用者が無効にしたプラグインの物は入らない）
+export interface PluginProblems {
+  dropped: readonly { id?: string; folder: string }[]
+  owners: Readonly<Record<string, readonly string[]>>
+  warned: readonly string[]
 }
 
 // mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）
@@ -392,6 +403,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   unreadableNotice?: UnreadableNotice
   // 起動エラーの画面に出す物（作ったときに渡したもの。起動を止めた窓のほかは無い）。base のフック useStartupError を通して使う
   startupError?: StartupError
+  // 調べるための記録を残す（作ったときに渡した log。無ければコンソールにだけ出す）。土台だけが使う（プラグインに渡す actions には入れない）
+  log(text: string, ...more: unknown[]): void
   // 今の画面の場所（開いているブック・ページ・倍率・ずらす量・分割と、画面の場所に入れるプラグイン状態。core/address.ts・plugin-state.ts）。ホストクライアントだけが使う
   address(): Address
   // 画面の場所を address にする（core/address.ts の placeAt と、画面の場所に入れるプラグイン状態）。
@@ -412,6 +425,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setHostPeers(peers: HostPeers): void
   // このホストのプラグインの版（hostPlugins）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostPlugins(plugins: HostPlugins): void
+  // 描く所が止まったプラグイン plugins を stoppedPlugins に足す。描く所を包む枠（ui/plugin-view-boundary.tsx）だけが使う（プラグインに渡す actions には入れない）
+  addStoppedPlugins(plugins: readonly string[]): void
   // 承認待ちの AI 間メッセージを入れる（pendingMessages）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setPendingMessages(messages: readonly PendingMessage[]): void
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
@@ -507,6 +522,7 @@ export function initialState(
     hostStatus: null,
     hostPeers: null,
     hostPlugins: null,
+    stoppedPlugins: new Set(),
     pendingMessages: [],
     askedContents: [],
     lastWindow: false,
@@ -594,6 +610,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   reloadWindow?: () => void // 窓を読み込み直す。無ければ何もしない
   windowTitle?: () => string // 今の窓のタイトル。無ければ空
   startupError?: StartupError // 起動エラーの画面に出す物（起動を止めた窓だけが渡す）
+  log?: (text: string, ...more: unknown[]) => void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す。無ければコンソールにだけ出す
   unreadableNotice?: UnreadableNotice // 窓を開く前に知らされた、読めない物のフォルダへ移った・戻った物（ホストクライアントが運んだ物）
 }
 
