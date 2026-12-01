@@ -20,6 +20,11 @@ import (
 //go:embed engine.js
 var source string
 
+// compiled は、engine.js を一度だけコンパイルした物（goja の Program は書き換わらないので、実行環境ごとに使い回せる。New のたびのコンパイルを省く）
+var compiled = sync.OnceValues(func() (*goja.Program, error) {
+	return goja.Compile("engine.js", source, false)
+})
+
 // Engine は読み込んだホストのエンジン（engine.js）
 type Engine struct {
 	mu           sync.Mutex
@@ -95,7 +100,11 @@ func New() (*Engine, error) {
 	if err := vm.Set("crypto", map[string]any{"randomUUID": randomUUID}); err != nil {
 		return nil, err
 	}
-	if _, err := vm.RunScript("engine.js", source); err != nil {
+	prog, err := compiled()
+	if err != nil {
+		return nil, fmt.Errorf("engine.js: %w", err)
+	}
+	if _, err := vm.RunProgram(prog); err != nil {
 		return nil, fmt.Errorf("engine.js: %w", err)
 	}
 	e := &Engine{vm: vm}
