@@ -20,11 +20,12 @@ import {
   type PeerLive,
   useAskHosts,
   useHostPeers,
+  WriteMailIcon,
 } from "../base/ui"
 import { PICKED_STATE } from "./control-center-ids"
 import { CLEAN_UP_HOSTS_DIALOG, HELD_MESSAGES_DIALOG, PAIRING_DIALOG } from "./dialogs"
 import { hostRows, notConnected } from "./hosts"
-import { EnvelopeIcon, EyeHiddenIcon, UnpairIcon, WriteMailIcon } from "./icons"
+import { EnvelopeIcon, EyeHiddenIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
 import { PAIRED_HOST } from "./pairing"
