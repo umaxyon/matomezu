@@ -2,6 +2,7 @@
 // 「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る
 import { BOOK_SCREEN_URL, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { motionAt, passesMidway, track } from "./helpers/motion"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
@@ -46,7 +47,7 @@ test("書庫のスクリーンからブックを開くと、ブックスクリ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
   await expect(library).toBeVisible()
   await settled(page)
@@ -74,7 +75,7 @@ test("窓いっぱいの書庫のスクリーンでは、ブックとページ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
   await library.getByRole("button", { name: "残課題" }).click()
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
@@ -94,7 +95,7 @@ test("ブックスクリーンと上下に並んだ書庫のスクリーンで�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
   await library.getByRole("button", { name: "残課題" }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
