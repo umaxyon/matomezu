@@ -14,6 +14,12 @@ export const TAG_NAME_MAX = 10
 export const PREFIX_PATTERN = /^[A-Za-z]{1,3}-?$/
 const PREFIX = z.string().trim().regex(PREFIX_PATTERN)
 
+// ストーリープレフィクス: ストーリーの番号の頭の英字 1 字（2 桁の番号と合わせて S01 の 3 字）。
+// どのプロジェクトのチケットプレフィクスとも重ならない（大文字小文字を分けない。文中のチケットの番号と取り違えないため）
+export const STORY_PREFIX_PATTERN = /^[A-Za-z]$/
+const STORY_PREFIX = z.string().trim().regex(STORY_PREFIX_PATTERN)
+export const STORY_PREFIX_DEFAULT = "S"
+
 // 名前 a と b が同じか（前後の空白を除いて比べる。caseless なら大文字小文字を分けない）
 export const sameName = (a: string, b: string, caseless = false) =>
   caseless ? a.trim().toLowerCase() === b.trim().toLowerCase() : a.trim() === b.trim()
@@ -108,13 +114,13 @@ const tagsOk = (tags: readonly z.output<typeof TAG>[]) =>
 
 export const LANES = z.array(z.union([LANE, UNSORTED_ROW])).refine(lanesOk)
 export const TAGS = z.array(TAG).refine(tagsOk)
-export { LANE, PREFIX, TAG, UNSORTED_ROW }
+export { LANE, PREFIX, STORY_PREFIX, TAG, UNSORTED_ROW }
 
 export const PROJECT = kit.defineSubject({
   id: "project",
   title: "project",
   aiDescription:
-    "A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane, and working: true on the lanes the user marked as working lanes, any number of them; only a ticket in a working lane can be the current ticket of its assignees' workrooms (see current-work); unsorted is a row of the lanes too), doneLane (the id of the lane where completed tickets are; absent when there is none; never a working lane; a ticket gets there only through ticket-complete: the prompt of the done lane tells when a ticket is done, and then you complete it with ticket-complete), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows).",
+    "A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane, and working: true on the lanes the user marked as working lanes, any number of them; only a ticket in a working lane can be the current ticket of its assignees' workrooms (see current-work); unsorted is a row of the lanes too), doneLane (the id of the lane where completed tickets are; absent when there is none; never a working lane; a ticket gets there only through ticket-complete: the prompt of the done lane tells when a ticket is done, and then you complete it with ticket-complete), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case).",
   record: z
     .strictObject({
       id: z.string().min(1),
@@ -127,10 +133,15 @@ export const PROJECT = kit.defineSubject({
       cardSize: z.enum(CARD_SIZES), // チケットカードの大きさ（レーンが inherit のとき）
       cardShows: CARD_SHOWS, // チケットカードに出す物
       laneShows: LANE_SHOWS, // レーンのタイトル帯に出す物
+      storyPrefix: STORY_PREFIX, // ストーリープレフィクス（ストーリーの番号の頭）
     })
     .refine(p => p.doneLane === undefined || !inWorkingLane(p, p.doneLane)), // 完了のレーンに作業中の印は付けない
   // prefix は、重なりを確かめるのに比べる形（前後の空白を除き、小文字にした物）
-  keys: { prefix: { type: "text", of: p => prefixKey(p.prefix) } },
+  // storyPrefix は、ストーリープレフィクスを同じ形にした物（チケットプレフィクスと重ならないかを確かめる）
+  keys: {
+    prefix: { type: "text", of: p => prefixKey(p.prefix) },
+    storyPrefix: { type: "text", of: p => prefixKey(p.storyPrefix) },
+  },
   aiBrief: p => `${p.prefix} ${p.name}`,
   aiListed: { when: p => !p.closed, unlisted: "closed projects" },
   // チケットプレフィクスが変わったら、このプロジェクトのチケットの番号の見せ方が変わる（チケットのプロジェクトと番号は変わらないので、番号の見せ方が変わるのはここだけ。
