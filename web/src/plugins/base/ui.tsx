@@ -45,6 +45,7 @@ import {
 } from "./mail/ui"
 import { MARK_ICON, MARK_LAYER } from "./mark/ui"
 import {
+  BIRD_TOOL_ICONS,
   BIRD_TOOL_LAYER,
   FOLDED_NOTE_STATUS,
   NOTE_ICON,
@@ -478,7 +479,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...WINDOW_ICONS,
   },
   commandIconLooks: LIBRARY_COMMAND_ICON_LOOKS,
-  toolIcons: TOOL_ICONS,
+  toolIcons: { ...TOOL_ICONS, ...BIRD_TOOL_ICONS },
 })
 
 declare module "../../core/catalog" {

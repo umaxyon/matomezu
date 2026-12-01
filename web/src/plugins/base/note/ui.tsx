@@ -45,3 +45,5 @@ export const READ_NOTE_STATUS = defineCornerStatus({
   title: kit.message("Read notes"),
   view: ReadCheckLook,
 })
+
+export { BIRD_TOOL_ICONS } from "./icons"

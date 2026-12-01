@@ -1,7 +1,7 @@
-/* 鳥の道具の間、ブックの中身の上を覆う（下の物のカーソルより強い） */
-.catcher {
-  position: absolute;
-  inset: 0;
+/* 鳥の道具の間のステージ: 中の物のカーソル（書く・動かすなど）を出さない（スタンドのレイヤーの中はいつもどおり） */
+.held,
+.held :not([data-stand-layer], [data-stand-layer] *) {
+  cursor: default !important;
 }
 /* 乗せている物の枠 */
 .hovered {
