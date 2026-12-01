@@ -4,7 +4,7 @@ import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../web/src/plugins/base/answer-sheet"
 import { QUESTION_MAIL } from "../../../web/src/plugins/base/answer-sheet/question-mail"
 import { CLOSE_REQUEST, CLOSE_REQUEST_MAIL, type CloseRequest } from "../../../web/src/plugins/base/close-request"
-import { awaitingMailsFrom, awaitsUserReadsOf, noticedOf } from "../../../web/src/plugins/base/mail/awaits"
+import { awaitingMailsFrom, awaitsUserReadsOf, shownInNotice } from "../../../web/src/plugins/base/mail/awaits"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAIL_PROPOSAL } from "../../../web/src/plugins/base/mail/proposal"
 import { CORE_CATALOG } from "../../support"
@@ -43,6 +43,7 @@ const mail = (kind: string, props: unknown, visited: boolean): Mail => ({
   props,
 })
 const question = (visited: boolean) => mail(QUESTION_MAIL.id, { sheet: "s1", title: "問い" }, visited)
+const seen = (m: Mail): Mail => ({ ...m, seenAt: "2026-12-01T00:02:00.000Z" })
 
 const noticed = (m: Mail, s: AnswerSheet["state"]) => {
   const records = { [ANSWER_SHEET.id]: { s1: sheet(s) }, [CLOSE_REQUEST.id]: { r1: request } }
@@ -51,12 +52,13 @@ const noticed = (m: Mail, s: AnswerSheet["state"]) => {
     readerOf(CORE_CATALOG, sourceOf(records), awaitsUserReadsOf(CORE_CATALOG)),
     [m],
     "w1",
-  ).filter(x => noticedOf(x, k => ANSWERS_IN_NOTICE.has(k))).length
+  ).filter(x => shownInNotice(x, k => ANSWERS_IN_NOTICE.has(k))).length
 }
 
 test.each([
   ["クエスチョン郵便: 答えている途中で、行き先を見ていない", question(false), "answering", 1],
   ["クエスチョン郵便: 答えている途中で、行き先を見た", question(true), "answering", 0],
+  ["クエスチョン郵便: 郵便箱で見たが、行き先を見ていない", seen(question(false)), "answering", 1],
   ["クエスチョン郵便: サブミットした", question(false), "submitted", 0],
   [
     "クローズリクエスト郵便: 尋ねている途中で、行き先を見た",

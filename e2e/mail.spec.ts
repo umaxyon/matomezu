@@ -2,7 +2,6 @@
 // しおりか郵便箱のボタンで、ブックスクリーンの下の段に郵便箱のスクリーンが開く。受信トレイの行を選ぶと右に本文が見え（見たことになる）、「開く」などで行き先へ移る（行き先を見たことになる）。
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
 import {
-  aiAuth,
   BOOK_SCREEN_URL,
   CONTROL_CENTER_URL,
   expect,
@@ -13,7 +12,7 @@ import {
   urlPlace,
   urlStages,
 } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, joinInNewWorkroom } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { addBox, items } from "./helpers/paper"
 import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
@@ -210,18 +209,11 @@ test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退�
     const response = await page.request.post("/api/perform", { data: { actions: [{ action, args, on }] } })
     expect(await response.json()).toMatchObject({ ok: true })
   }
-  const joined = await page.request.post("/api/ai/join", {
-    headers: aiAuth(),
-    data: { ai: "claude", model: "e2e", env: "e2e", link: crypto.randomUUID(), sessionId: crypto.randomUUID() },
+  const { participant, headers: ai } = await joinInNewWorkroom(page, {
+    name: "郵便を送る部屋",
+    bird: "inko",
+    palette: "orange",
   })
-  const { participant } = (await joined.json()) as { participant: string }
-  expect(participant).toBeTruthy()
-  await userAction(
-    "@matomezu/base:participant-accept",
-    { newWorkroom: { name: "郵便を送る部屋", bird: "inko", palette: "orange" } },
-    { record: participant },
-  )
-  const ai = { ...aiAuth(), "X-Matomezu-Participant": participant }
   const send = async (title: string) => {
     const response = await page.request.post("/api/ai/perform", {
       headers: ai,
@@ -466,24 +458,7 @@ test("参加者リストの封筒の吹き出しの［開く］でクエスチ�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" }) // 封筒の点滅を止めて押す
   await page.goto(CONTROL_CENTER_URL)
-  const joined = await page.request.post("/api/ai/join", {
-    headers: aiAuth(),
-    data: { ai: "claude", model: "e2e", env: "e2e", link: crypto.randomUUID(), sessionId: crypto.randomUUID() },
-  })
-  const { participant } = (await joined.json()) as { participant: string }
-  const accepted = await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/base:participant-accept",
-          args: { newWorkroom: { name: "問う部屋", bird: "inko" } },
-          on: { record: participant },
-        },
-      ],
-    },
-  })
-  expect(await accepted.json()).toMatchObject({ ok: true })
-  const ai = { ...aiAuth(), "X-Matomezu-Participant": participant }
+  const { headers: ai } = await joinInNewWorkroom(page, { name: "問う部屋", bird: "inko" })
   const asked = await aiPerform(
     page,
     {
