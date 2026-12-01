@@ -1,5 +1,5 @@
 // 箱のバー（箱を選んでいる間、箱の上に立つ）: 縦の位置・歯車（テーマと色の編集のダイアログ）。
-// ブロックのバー（ブロックを選んでいる間、ブロックの上に立つ）: 装飾（太字・文字の色。ブロックの字の全部に付け、全部に付いていれば外す）・横の寄せ。
+// ブロックのバー（ブロックを選んでいる間、ブロックの上に立つ）: 装飾（太字・文字の色。ブロックの字の全部に付け、全部に付いていれば外す）・横の寄せ・1 行（押すたびに折り返すと 1 行を替える）。
 // 縦の位置と横の寄せは、今の値のアイコンを押すと選べる物が下に開く（選ぶか外を押すと閉じる。押しても焦点を移さず、ブロックを書いている間なら書き続ける）
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 import type { MessageKey } from "../../../plugin-api"
@@ -8,7 +8,7 @@ import type { Block, Decoration } from "../../base"
 import { RichBar, type RichInputHandle, Stand } from "../../base/ui"
 import styles from "./BoxBars.module.css"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
-import { BOX_ADD_WRITE } from "./in-place"
+import { type BlockLookProps, BOX_ADD_WRITE } from "./in-place"
 import { kit } from "./kit"
 import { VALIGNS, type VAlign } from "./size"
 import { VALIGN_LOOK } from "./valign"
@@ -158,20 +158,26 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
 
 // 箱 box のブロック block のバー
 // editor はブロックを書いている入力Form（書いている間は、装飾をその選んだ範囲に付ける）。
-// onAlign があれば、横の寄せはそれで替える（まだ無い、一番下に足すブロック）
+// onLook があれば、見え方（横の寄せ・行の数え方）はそれで替える（まだ無い、一番下に足すブロック）
 export function BlockBar({
   box,
   block,
   editor,
-  onAlign,
+  onLook,
 }: {
   box: string
   block: Block
   editor?: RefObject<RichInputHandle | null>
-  onAlign?: (align: Align) => void
+  onLook?: (look: Partial<BlockLookProps>) => void
 }) {
   const t = useMessages(kit)
-  const align = useCommand(BOX_SET_BLOCK.id)
+  const set = useCommand(BOX_SET_BLOCK.id)
+  // 今あるブロックは書き換える（折り返すに戻すときは行の数え方を消す）
+  const change = (look: Partial<BlockLookProps>) =>
+    onLook
+      ? onLook(look)
+      : set.run({ box, block: block.id, props: { ...look, ...(look.lines === "wrap" ? { lines: null } : {}) } })
+  const single = block.lines === "single"
   const decorate = useCommand(BOX_DECORATE_BLOCK.id)
   const whole = (decoration: Decoration) => decorate.run({ box, block: block.id, decoration })
   const target = useRef({ decorate: whole })
@@ -192,9 +198,22 @@ export function BlockBar({
             value={block.align}
             options={ALIGNS}
             look={ALIGN_LOOK}
-            disabled={!onAlign && !align.enabled}
-            onChoose={v => (onAlign ? onAlign(v) : align.run({ box, block: block.id, props: { align: v } }))}
+            disabled={!onLook && !set.enabled}
+            onChoose={v => change({ align: v })}
           />
+          <button
+            type="button"
+            className={styles.button}
+            title={t("One line")}
+            aria-label={t("One line")}
+            aria-pressed={single}
+            disabled={!onLook && !set.enabled}
+            onClick={() => change({ lines: single ? "wrap" : "single" })}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h12M13 8l4 4-4 4M20 6v12" />
+            </svg>
+          </button>
         </div>
       </div>
     </Stand>

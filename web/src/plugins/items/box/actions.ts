@@ -4,7 +4,15 @@
 import { z } from "zod"
 import type { CoreCatalog } from "../../../plugin-api"
 import { findShape, type ItemPage, NO_ITEM, type PlacedShape, type ShownDraft } from "../../../plugin-api"
-import { type Block, BlockSchema, CANNOT_PLACE, nextItemId, replaceAnywhere, settleChildren } from "../../base"
+import {
+  type Block,
+  BlockSchema,
+  CANNOT_PLACE,
+  nextItemId,
+  replaceAnywhere,
+  settleChildren,
+  textForLines,
+} from "../../base"
 import { BOX, type BoxShape, NEST_BOX } from "./box"
 import { fitBlocks } from "./grow"
 import { kit } from "./kit"
@@ -57,12 +65,13 @@ const BlockPatchSchema = z.strictObject({
   text: BLOCK_FIELDS.text.optional(),
   align: BLOCK_FIELDS.align.unwrap().nullable().optional(),
   width: BLOCK_FIELDS.width.unwrap().nullable().optional(),
+  lines: BLOCK_FIELDS.lines.unwrap().nullable().optional(),
 })
 
 export const BLOCK_ADD = kit.defineAction({
   id: "block-add",
   attach: ON_BOXES,
-  aiDescription: `Add a block (a text) to a box (an item ${BOX.id} or ${NEST_BOX.id}) before the block before (or at the end without it); a divider is drawn between blocks. The box widens to show the first line of its first block up to 20 characters, but not into the shapes on its right (the text wraps there), and grows down to show all its blocks, pushing the shapes below; it is refused when they cannot move. Returns the new block's id. To place a box with its texts, perform ${"@matomezu/paper:item-place"} and then this in one call, filling box with what item-place returned.`,
+  aiDescription: `Add a block (a text) to a box (an item ${BOX.id} or ${NEST_BOX.id}) before the block before (or at the end without it); a divider is drawn between blocks. The box widens to show the first line of its first block up to 20 characters, but not into the shapes on its right (the text wraps there, or is cut with … when lines is "single"; newlines become spaces in a single-line block), and grows down to show all its blocks, pushing the shapes below; it is refused when they cannot move. Returns the new block's id. To place a box with its texts, perform ${"@matomezu/paper:item-place"} and then this in one call, filling box with what item-place returned.`,
   title: "Add block",
   target: "page",
   args: z.strictObject({
@@ -77,7 +86,11 @@ export const BLOCK_ADD = kit.defineAction({
     const blocks = blocksOf(box)
     const at = args.before === undefined ? blocks.length : blocks.findIndex(b => b.id === args.before)
     if (at < 0) return null
-    const block = { id: nextItemId(page, ctx.newId), ...args.props }
+    const block = {
+      id: nextItemId(page, ctx.newId),
+      ...args.props,
+      text: textForLines(args.props.text, args.props.lines),
+    }
     const next = withBlocks(ctx.catalog, page, box, [...blocks.slice(0, at), block, ...blocks.slice(at)])
     return next ? { next, result: { block: block.id } } : null
   },
@@ -87,7 +100,7 @@ export const BLOCK_UPDATE = kit.defineAction({
   id: "block-update",
   attach: ON_BOXES,
   aiDescription:
-    "Change some props of a block of a box. Props not given stay; align or width given as null is removed (back to left, and to the whole inside of the box). The box grows as with block-add.",
+    "Change some props of a block of a box. Props not given stay; align, width or lines given as null is removed (back to left, to the whole inside of the box, and to wrap). Making a block single-line turns its newlines into spaces. The box grows as with block-add.",
   title: "Update block",
   target: "page",
   args: z.strictObject({
@@ -101,7 +114,8 @@ export const BLOCK_UPDATE = kit.defineAction({
     const now = box && blocksOf(box).find(b => b.id === args.block)
     if (!box || !now) return null
     const merged = Object.fromEntries(Object.entries({ ...now, ...args.props }).filter(([, v]) => v !== null))
-    const block = BlockSchema.safeParse(merged)
+    const lines = args.props.lines === null ? undefined : (args.props.lines ?? now.lines)
+    const block = BlockSchema.safeParse({ ...merged, text: textForLines(args.props.text ?? now.text, lines) })
     if (!block.success) return null
     const next = withBlocks(
       ctx.catalog,
