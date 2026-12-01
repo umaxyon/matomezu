@@ -36,6 +36,10 @@ export function useGripDrag(
       setDragging(null)
       setOver(null)
     },
+    // dragenter も断る: Safari は、入ったときに断らなかった要素を離し先にしない（行の縁で、中の物でなく行そのものに入ると、離しても入らない）
+    onDragEnter: (e: DragEvent) => {
+      e.preventDefault()
+    },
     onDragOver: (e: DragEvent) => {
       e.preventDefault()
       if (dragging !== null) setOver(id)
