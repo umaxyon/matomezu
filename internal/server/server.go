@@ -77,6 +77,7 @@
 package server
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -155,6 +156,10 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/events", o.screen(o.events))
 	mux.Handle("GET /api/plugins/{n}/{file}", o.screen(o.pluginFile))
 	mux.Handle("GET /cookie", http.HandlerFunc(o.giveCookie))
+	mux.Handle("POST /cookie/code", sameOrigin(o.giveCookieByShortCode))
+	mux.Handle("POST /api/screen/code", o.screen(o.shortCodeAPI))
+	mux.Handle("GET /api/screen/browsers", o.screen(o.browsersAPI))
+	mux.Handle("POST /api/screen/browsers/revoke", o.screen(o.revokeBrowserAPI))
 	mux.Handle("POST /api/open", o.auth(o.openAPI))
 	mux.Handle("POST /api/plugins", o.auth(o.linkPlugin))
 	mux.Handle("POST /api/plugins/remove", o.auth(o.unlinkPlugin))
@@ -537,7 +542,17 @@ func (o Options) pageUsers(w http.ResponseWriter, r *http.Request) {
 func (o Options) events(w http.ResponseWriter, r *http.Request) {
 	c := o.Hub.Join()
 	defer o.Hub.Leave(c)
-	o.stream(w, r, c.ch)
+	// 画面 cookie を取り消したら、その鍵でつないでいる知らせを切る（ブラウザはつなぎ直して断られ、開き方の案内になる）
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() {
+		select {
+		case <-o.Cookies.Revoked(cookieSecret(r)):
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	o.stream(w, r.WithContext(ctx), c.ch)
 }
 
 // stream は、知らせの通り道 ch を SSE で書き出す（間が空けば keep を送る）。ch が閉じるか、頼んだ側が切れたら終える
