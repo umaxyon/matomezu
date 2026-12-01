@@ -633,6 +633,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const next: Partial<MatomezuState> = {}
     if (done.changes) {
       const tables = withChanges({ pages, folders }, done.changes)
+      // アクションが自分で変えた分（フォローステップがバックヤードの中に行った分は画面の履歴に入れず、それが上書きした、まだ見ていない変更は捨てる。unseen.ts の addForeign と同じ）
+      const own = done.actionChanges ?? done.changes
       const both = booksAndTrashOf(tables)
       next.pages = tables.pages
       next.folders = tables.folders
@@ -649,18 +651,23 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         // 設定が対象のアクションが変える書庫（言語を初めて選んで付けた番号）も、常駐が書庫を整えるときと同じく、画面の履歴に入れない
         if (target === "settings" || !entersLibraryHistory(catalog.actions.get(id)) || irreversible)
           dropOverwritten({ pages, folders }, tables)
-        else recordLibrary({ pages, folders }, done.changes)
+        else {
+          recordLibrary({ pages, folders }, own)
+          if (done.actionChanges) dropOverwritten(withChanges({ pages, folders }, own), tables)
+        }
       } else {
         // ブックかページが対象のアクションが変えるのは、開けるブック 1 冊か、ブックの外のページ 1 枚（と、指す先を消されて参照エントリが外れたほかのブック。
         // その分は、消した側の段に寄せる。changesByCause）
-        const caused = changesByCause({ pages, folders }, tables, done.changes)
-        const changed = Object.keys(caused)
+        const mine = withChanges({ pages, folders }, own)
+        const caused = changesByCause({ pages, folders }, mine, own)
         const recorded = catalog.actions.get(id)?.history !== false && !irreversible
-        if (recorded)
-          for (const [outermost, c] of Object.entries(caused))
-            record(outermost, { pages, folders }, done.changes, c.also)
+        if (recorded) {
+          for (const [outermost, c] of Object.entries(caused)) record(outermost, { pages, folders }, own, c.also)
+          if (done.actionChanges) dropOverwritten(mine, tables)
+        }
         // 画面の履歴に入れないアクション（ロックの掛け外しなど）が上書きした物は、その前の値を画面の履歴の段に残さないので捨てる
-        else if (changed.length > 0) dropOverwritten({ pages, folders }, tables)
+        else if (Object.keys(changesByCause({ pages, folders }, tables, done.changes)).length > 0)
+          dropOverwritten({ pages, folders }, tables)
         // 変わったブック（参照エントリを同じ書き込みで外したほかのブックも）・ブックの外のページと、参照エントリが指す先に、全部のステージを合わせる
         next.window = followLibraryIn(window, catalog, { books: both.books, ...tables }, { books, pages, folders })
       }

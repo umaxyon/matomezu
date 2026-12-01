@@ -27,7 +27,7 @@ import { bookMetaFrom } from "./folders-books"
 import { foldersOverIn } from "./folders-tree"
 import { idsIn } from "./ids"
 import type { KeyBinding } from "./keys"
-import { permissionSteps, writesWithFollows } from "./mediator"
+import { permissionSteps } from "./mediator"
 import { backyardEntryIn, type WithFolders } from "./permission-input"
 import type { WithSource } from "./record-source"
 import type { BinderMeta, BookMeta } from "./schema/book"
@@ -273,14 +273,14 @@ const joinsWithoutParticipation = (def: ActionDef): boolean => def.runsWhenAIJoi
 const allowsSubject = (center: ControlCenterDef, target: string): boolean =>
   center.subjects === "all" ? !BASE_TARGETS.includes(target) : (center.subjects?.includes(target as SubjectId) ?? false)
 
-// コントロールセンターがアクションを許すかのステップ。アクションの writes の種類と、アクションが変える種類に応じるフォローステップが書く種類（その先に応じる物も）も、
-// 全部許されている必要がある（コントロールセンターの actions に並べたアクションも、変える別の種類は許されていなければ使えない）
-const centerSteps = (catalog: CoreCatalog, def: ActionDef, center: ControlCenterDef): Step<boolean>[] => [
+// コントロールセンターがアクションを許すかのステップ。アクションの writes の種類も、全部許されている必要がある（コントロールセンターの actions に並べたアクションも、
+// 変える別の種類は許されていなければ使えない）。フォローステップが応じて書く種類は数えない（応じる側の持ち主が、誰が変えても同じに応じる物）
+const centerSteps = (def: ActionDef, center: ControlCenterDef): Step<boolean>[] => [
   {
     from: { source: "controlCenter", id: center.id, field: "actions" },
     value:
       (center.actions.includes(def.id as ActionId) || allowsSubject(center, def.target)) &&
-      writesWithFollows(catalog, def).every(s => allowsSubject(center, s))
+      (def.writes ?? []).every(s => allowsSubject(center, s))
         ? true
         : null,
   },
@@ -372,7 +372,7 @@ function action(
     ...items.userOnly,
     ...permitted,
     ...items.fixed,
-    ...centerSteps(catalog, def, center),
+    ...centerSteps(def, center),
   ])
 }
 
