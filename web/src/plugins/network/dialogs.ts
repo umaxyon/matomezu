@@ -27,5 +27,11 @@ export const PAIRED_HOST_INFO_DIALOG = kit.defineDialogWith<{ pairedHost: string
 // 未配達のメッセージ（「ほかのホスト」の行の封筒から開く）: ペアリングしたホスト pairedHost（レコードの id）への未配達のメッセージの一覧と、1 通ずつ捨てる
 export const HELD_MESSAGES_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "held-messages" })
 
+// ほかのマシンで開く（設定の「ほかのマシンで開く」の［コードを出す］から開く）: 開くアドレスと、ほかのマシンのブラウザで打つ短いコード
+export const SCREEN_CODE_DIALOG = kit.defineDialog({ id: "screen-code" })
+
+// 使っているブラウザ（設定の「使っているブラウザ」の［一覧］から開く）: 画面 cookie を持つブラウザの一覧と取り消し
+export const SCREEN_BROWSERS_DIALOG = kit.defineDialog({ id: "screen-browsers" })
+
 // つながらないホストを片付ける（「ほかのホスト」の見出しの右のアイコンから開く）: つながっていないペアリングしたホストを選んで、まとめてペアリングを解く
 export const CLEAN_UP_HOSTS_DIALOG = kit.defineDialog({ id: "clean-up-hosts" })

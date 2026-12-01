@@ -31,6 +31,8 @@ import type {
   MatomezuInstance,
   ParticipantLive,
   PendingMessage,
+  ScreenBrowser,
+  ScreenCode,
   UpdateStatus,
 } from "../store/state"
 import type { HostClient, Loaded } from "./client"
@@ -52,6 +54,7 @@ import {
   MESSAGE_ANSWER,
   MOVED_IF_OFF_ANSWER,
   NoticeSchema,
+  OkSchema,
   PAGE_USERS_ANSWER,
   ParticipantCallSchema,
   ParticipantLiveSchema,
@@ -60,6 +63,8 @@ import {
   PluginsSchema,
   PURGE_ANSWER,
   SCREEN_PLUGINS_REMOVED,
+  ScreenBrowsersSchema,
+  ScreenCodeSchema,
   ShowSchema,
   TouchedSchema,
   UpdateStatusSchema,
@@ -184,6 +189,18 @@ function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
   } catch {
     return undefined
   }
+}
+
+// redeemShortCode は、画面 cookie の無いブラウザが、短いコード code を打って画面 cookie を受ける（POST cookie/code）。受けたら true。
+// 違う・期限切れなら false（違った回数は常駐が数える）、つながらなければ投げる
+export async function redeemShortCode(code: string, net: Net = browserNet): Promise<boolean> {
+  const res = await net.fetch("cookie/code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  })
+  if (!res.ok) throw new Error(`the server did not take the code: ${res.status}`)
+  return OkSchema.parse(await res.json()).ok
 }
 
 export function serverClient(net: Net = browserNet): HostClient {
@@ -718,6 +735,21 @@ export function serverClient(net: Net = browserNet): HostClient {
         })
         .catch(() => null)
       if (!res?.ok) fail("E413", { request: kind, status: res ? `${res.status}` : "no answer" })
+    },
+    screenCode: async (): Promise<ScreenCode> => {
+      const res = await sendWrite("api/screen/code", {})
+      if (!res?.ok) fail("E422", { request: "code", status: res ? `${res.status}` : "no answer" })
+      return ScreenCodeSchema.parse(await res.json())
+    },
+    screenBrowsers: async (): Promise<readonly ScreenBrowser[]> => {
+      const res = await net.fetch("api/screen/browsers").catch(() => null)
+      if (!res?.ok) fail("E422", { request: "list", status: res ? `${res.status}` : "no answer" })
+      return ScreenBrowsersSchema.parse(await res.json()).browsers
+    },
+    revokeScreenBrowser: async id => {
+      const res = await sendWrite("api/screen/browsers/revoke", { id })
+      if (!res?.ok) fail("E422", { request: "revoke", status: res ? `${res.status}` : "no answer" })
+      return OkSchema.parse(await res.json()).ok
     },
     answerMessage: async (id, answer) => {
       const res = await net

@@ -3,7 +3,9 @@
 // （全部か 5 件。つなぐが切でも出す）。そのうえ NAT の WSL では WSLプロキシの稼働中・非稼働の札（「？」に訳。立たなかった・止まったら［立て直す］、Windows でポートが使われていれば［別のポートにする］）。
 // 稼働中は、待ち受けアドレスに WSLプロキシの番地（Windows の LAN の番地）を出す。WSL で WSLプロキシが稼働していないときは、
 // このホストから相手の待ち受けアドレスを入れてつなぐ案内と、開くと出る、相手からも見つけられるようにする手引き。
-// Windows で直に動くときは、つなぐの下にファイアウォールの［許可する｜許可しない］（許可している間だけ入口を開き、待ち受けアドレスを出す）
+// Windows で直に動くときは、つなぐの下にファイアウォールの［許可する｜許可しない］（許可している間だけ入口を開き、待ち受けアドレスを出す）。
+// 一番下に、ほかのマシンのブラウザから使うかの項目と、入のときの行（LanScreen.tsx）。つなぐが切でこちらが入なら、WSLプロキシの札とファイアウォールの行はこの項目の下に出す
+// （1 回の許可で、ホストどうしの入口と画面の入口の両方のポートを許可する）
 import { useEffect, useState } from "react"
 import { type LISTED_WORKROOMS, NOT_SET } from "../../plugin-api"
 import { type UserSettingControlProps, useActions, useMessages, useSettings } from "../../plugin-api/ui"
@@ -29,8 +31,9 @@ import {
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
+import { LanScreenRows } from "./LanScreen"
 import styles from "./NetworkCategory.module.css"
-import { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "./settings"
+import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
 const COPIED_MS = 1500
 // 鍵の印に見せる桁数（ホスト id の頭から）
@@ -50,18 +53,44 @@ export function NetworkCategory() {
   const got = useHostStatus()
   const { values } = useSettings()
   const on = values[CONNECT_HOSTS.id] === true
+  const screenOn = values[LAN_SCREEN.id] === true
   const { openDialog } = useActions()
   const [firewallAsking, setFirewallAsking] = useState<FirewallAsking>("none")
-  if (!on || got === NO_HOST_STATUS)
-    return <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id, LISTED_WORKROOMS_SETTING.id]} />
+  if (got === NO_HOST_STATUS)
+    return <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id, LISTED_WORKROOMS_SETTING.id, LAN_SCREEN.id]} />
+  const lanParts = (
+    <>
+      <WslProxyNote status={got} />
+      <FirewallSetting
+        status={got}
+        connect={on}
+        screen={screenOn}
+        asking={firewallAsking}
+        setAsking={setFirewallAsking}
+      />
+    </>
+  )
+  const screenPart = (
+    <div className={styles.screen}>
+      <UserSettings settings={[LAN_SCREEN.id]} />
+      {!on && screenOn && lanParts}
+      {screenOn && firewallAsking !== "deny" && <LanScreenRows status={got} />}
+    </div>
+  )
+  if (!on)
+    return (
+      <>
+        <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id, LISTED_WORKROOMS_SETTING.id]} />
+        {screenPart}
+      </>
+    )
   const status = got
   const proxied = status.wslProxy === "running" && status.wslProxyAddrs.length > 0
   const addrs = proxied ? status.wslProxyAddrs : status.addrs
   return (
     <>
       <UserSettings settings={[HOST_NAME.id, CONNECT_HOSTS.id]} />
-      <WslProxyNote status={status} />
-      <FirewallSetting status={status} asking={firewallAsking} setAsking={setFirewallAsking} />
+      {lanParts}
       {status.open && firewallAsking !== "deny" && (
         <div className={styles.rows}>
           <SettingRow label={t("Listening at")}>
@@ -88,6 +117,7 @@ export function NetworkCategory() {
         status.port !== NO_PORT &&
         status.wslProxy !== "running" &&
         status.wslProxy !== "not-listening" && <WslGuide port={status.port} />}
+      {screenPart}
     </>
   )
 }
@@ -95,15 +125,20 @@ export function NetworkCategory() {
 // ファイアウォールの行: ［許可する｜許可しない］と、公衆 LAN での許可を勧めない注意の行。許可しようとしてつなげなければ、理由を分けずに赤い 1 行を
 // 切り替えのすぐ下（注意の行の上）に出す。
 // 押すと UAC が出て、答えるまで切り替えを押せない（押した側を見せておく）。効かない様子は「許可しない」の側に置き、押せば試し直す
-// 取り消しを頼んでいる間は、待ち受けアドレスを出さない（もう受けないので、コピーさせない）
+// 取り消しを頼んでいる間は、待ち受けアドレスを出さない（もう受けないので、コピーさせない）。
+// 様子は、入にしている入口（connect はホストどうし、screen は画面）のポートのうち一番悪い物（効かない・許可していない・許可している の順）。どれかが許可されていなければ、許可を押し直せる
 type FirewallAsking = "allow" | "deny" | "none"
 
 function FirewallSetting({
   status,
+  connect,
+  screen,
   asking,
   setAsking,
 }: {
   status: HostEntrance
+  connect: boolean
+  screen: boolean
   asking: FirewallAsking
   setAsking: (a: FirewallAsking) => void
 }) {
@@ -111,7 +146,11 @@ function FirewallSetting({
   const ask = useAskHosts()
   const [failed, setFailed] = useState(false)
   if (status.firewall === NO_FIREWALL) return null
-  const value = asking !== "none" ? asking : status.firewall === "allowed" ? "allow" : "deny"
+  const firewall = worstFirewall([
+    ...(connect || !screen ? [status.firewall] : []),
+    ...(screen && status.screen.firewall !== NO_FIREWALL ? [status.screen.firewall] : []),
+  ])
+  const value = asking !== "none" ? asking : firewall === "allowed" ? "allow" : "deny"
   const set = (v: "allow" | "deny") => {
     setAsking(v)
     setFailed(false)
@@ -148,7 +187,7 @@ function FirewallSetting({
           {busy ? <Waiting label={t("Waiting for Windows")} /> : null}
         </span>
       </SettingRow>
-      {status.firewall === "ineffective" && !busy && (
+      {firewall === "ineffective" && !busy && (
         <p className={styles.danger}>{t("The allowance cannot take effect. Ask the person in charge")}</p>
       )}
       <p className={styles.warn}>{t("Allowing on a public LAN is not recommended")}</p>
@@ -156,6 +195,12 @@ function FirewallSetting({
     </div>
   )
 }
+
+const FIREWALL_ORDER = ["ineffective", "absent", "allowed"] as const
+
+// 規則の様子のうち一番悪い物（無ければ許可している）
+export const worstFirewall = (states: readonly (typeof FIREWALL_ORDER)[number][]): (typeof FIREWALL_ORDER)[number] =>
+  FIREWALL_ORDER.find(s => states.includes(s)) ?? "allowed"
 
 function Address({ text }: { text: string }) {
   const t = useMessages(kit)

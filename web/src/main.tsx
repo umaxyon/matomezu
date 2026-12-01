@@ -10,6 +10,7 @@ import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
+import { redeemShortCode } from "./host-client/server"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
@@ -28,7 +29,15 @@ loadFonts()
 const root = document.getElementById("root")
 if (!root) fail("E202")
 const opened = await openClient()
-const { client, loaded } = opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT)
+// HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で短いコードを打てる
+const { client, loaded } =
+  opened.state === "opened"
+    ? opened
+    : await stopWith(
+        root,
+        UNKNOWN_BROWSER_LAYOUT,
+        location.protocol === "https:" ? { redeemCode: code => redeemShortCode(code) } : {},
+      )
 const store = createMatomezu({
   plugins: BUILTIN_UI,
   controlCenter: BUILTIN_CONTROL_CENTER,
@@ -49,6 +58,11 @@ const store = createMatomezu({
   pageUsers: ids => client.pageUsers(ids),
   updateHost: { check: () => client.checkUpdate(), ask: workroom => client.askUpdate(workroom) },
   hostsHost: { ask: request => client.askHosts(request) },
+  browsersHost: {
+    code: () => client.screenCode(),
+    list: () => client.screenBrowsers(),
+    revoke: id => client.revokeScreenBrowser(id),
+  },
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
   log: (text, ...more) => client.log(text, ...more),
   ...browserWindowIo(),
@@ -106,7 +120,7 @@ createRoot(root).render(
 async function stopWith(
   at: HTMLElement,
   layout: LayoutDef,
-  extra: Pick<StoreOptions, "settings" | "startupError"> = {},
+  extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode"> = {},
 ): Promise<never> {
   const stopped = createMatomezu({ plugins: BUILTIN_UI, lang: navigator.languages, ...browserWindowIo(), ...extra })
   createRoot(at).render(
