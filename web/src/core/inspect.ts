@@ -2,7 +2,7 @@
 // 口はこの inspect 1 つで、問い合わせの種類（kind）ごとに調べ方を足す。
 // ステップ（steps）は見る順に並べ、最初に値のあったステップで決まる（決まった後のステップも並べる）。ステップの出どころは文ではなくデータで返す
 
-import { type Actor, canAct, isUser, USER } from "./actor"
+import { type Actor, canAct, isUser, isVisitor } from "./actor"
 import { findBinder, findPage, foundPage, NO_BINDER, NO_PAGE, pagesOf } from "./book"
 import type { ActionId, SubjectId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
@@ -40,7 +40,8 @@ export type Source =
   | { source: "action"; id: string; field: "attach.books" | "attach.pages" } // アクションが、どのブック・どのページにも付くか（ページを名指さないとき）
   | { source: "action"; id: string; field: "run" } // 名指した所がブックに無い: ここでは止めず、行う側（run）が断る
   | { source: "action"; id: string; field: "userOnly" } // 利用者だけが行うアクションを、AI が頼んだ
-  | { source: "participation"; id: string; because: "not-joined" } // 参加が確定していない AI が、参加を頼む役のほかのアクションを頼んだ
+  // 参加が確定していない AI が、参加を頼む役のほかのアクションを頼んだ（not-joined）か、ビジターが頼んだ（visitor）
+  | { source: "participation"; id: string; because: "not-joined" | "visitor" }
   | { source: "userSetting"; id: string; field: "userOnly" } // 利用者だけが変える利用者の設定の項目を、AI が変えようとした
   | { source: "controlCenter"; id: string; field: "actions" } // コントロールセンターが許すアクション
   | { source: "controlCenter"; id: string; field: "fixedUserSettings"; setting: string } // コントロールセンターが変えさせない利用者の設定の項目
@@ -142,13 +143,14 @@ export function actionQuery(
   catalog: CoreCatalog,
   action: string,
   on: AskedOutermost | undefined,
+  actor: Actor,
   where?: Where,
 ): Query {
   const target = catalog.actions.get(action)?.target
-  const base = { kind: "action" as const, action, actor: USER }
+  const base = { kind: "action" as const, action, actor }
   if (on === undefined || !isInStageEntry(target)) return base
   if (target === "book" && !("book" in on)) return base
-  return openedQuery(action, on, where)
+  return openedQuery(action, on, actor, where)
 }
 
 // ステージで開いている物（ステージエントリ）のうち、問う相手になる物: ブック（book）か、ブックの外のページ（そのページ page と、認可ステップに見せるフォルダの列 folders）
@@ -159,8 +161,8 @@ export type AskedOutermost =
   | (Pick<AskedPage, "page" | "folders"> & { binder: BinderMeta })
 
 // アクション action を、開いている物 on の所 where を変える物として問う（アクションの対象は見ない。ブックの外のページの所は、その中の物 ids だけ）
-export function openedQuery(action: string, on: AskedOutermost, where?: Where): Query {
-  const base = { kind: "action" as const, action, actor: USER }
+export function openedQuery(action: string, on: AskedOutermost, actor: Actor, where?: Where): Query {
+  const base = { kind: "action" as const, action, actor }
   if ("book" in on) return { ...base, book: on.book, ...(where ? { where } : {}) }
   const page: AskedPage = { page: on.page, folders: on.folders, ...(where?.ids ? { where: { ids: where.ids } } : {}) }
   return { ...base, page }
@@ -343,10 +345,12 @@ function action(
     from: { source: "action", id: def.id, field: "userOnly" },
     value: def.userOnly && !isUser(q.actor) ? false : null,
   }
-  const participation: Step<boolean> = {
-    from: { source: "participation", id: def.id, because: "not-joined" },
-    value: !canAct(q.actor) && !joinsWithoutParticipation(def) ? false : null,
-  }
+  const participation: Step<boolean> = isVisitor(q.actor)
+    ? { from: { source: "participation", id: def.id, because: "visitor" }, value: false }
+    : {
+        from: { source: "participation", id: def.id, because: "not-joined" },
+        value: !canAct(q.actor) && !joinsWithoutParticipation(def) ? false : null,
+      }
   const { book, settings, where, record, page, place } = q
   const permitted = book
     ? permissionSteps(catalog, permissionQuery(def, book, where, q.actor, ctx), ctx)

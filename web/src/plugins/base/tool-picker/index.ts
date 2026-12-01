@@ -13,7 +13,8 @@ export const TOOL_SET = kit.defineCommand({
   id: "tool-set",
   title: "Set tool",
   run: (ctx, a, tool: ToolId) => {
-    if (toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, hasOpenedPage(ctx) ? ctx.page.id : null)) a.setTool(tool)
+    if (toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, hasOpenedPage(ctx) ? ctx.page.id : null, ctx.actor))
+      a.setTool(tool)
   },
   when: ctx => paperOf(ctx.stage) !== NO_PAPER,
 })

@@ -1,6 +1,7 @@
 // 画面の状態とインスタンスの形: store が持つ状態・インスタンスとそれを作るときに渡す物・ホストとやり取りする形と、最初の状態を組む関数
 
 import type { StoreApi } from "zustand/vanilla"
+import { type Actor, USER } from "../core/actor"
 import type { Address } from "../core/address"
 import type { Annotations } from "../core/annotation"
 import type { AssetPut } from "../core/assets"
@@ -79,6 +80,8 @@ export interface MatomezuState {
   // 窓の変わりをブラウザの履歴に積まずに書き換えてほしいと頼んだ回数（replaceHistory で増える。ホストクライアントが、
   // 増えたら、その同期の処理の中の変わりをまとめて書き換える）
   historyReplaces: number
+  // この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。インスタンスを作るときに決まり、変わらない）。行えるかの問いも、この者で問う
+  actor: Actor
 }
 
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
@@ -584,6 +587,7 @@ export function initialState(
     pendingMessages: [],
     askedContents: [],
     lastWindow: false,
+    actor: USER,
     history: {},
     pluginValues: NO_PLUGIN_STATES,
     editLocks: {},
@@ -631,6 +635,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   settings?: unknown // 残しておいた設定（ホストが読んだもの）。言語の項目が選んだ言語パックは、lang より優先して使う
   initial?: MatomezuState // 最初の状態をそのまま渡す（books と lang より優先する）
   newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どの世界でも重ならない uuid
+  actor?: Actor // この窓でアクションを行う者（利用者かビジター。無ければ利用者）
   now?: () => string // アクションを行う時点（UTC の ISO 8601）を決める。無ければ今の時刻
   // アクションバルクを閉じたときに、行えたアクションの並びを知らせる（行い直しは知らせない）。ホストが確かめた答えを返せば、断られたアクションバルクの画面の履歴の段を捨てる
   observe?: (bulk: DoneBulk) => Promise<HostAnswer> | undefined

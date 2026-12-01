@@ -2,7 +2,6 @@
 // 画面には読む口（state）と操作（actions）だけを渡し、setState は渡さない。計算は core の純粋な関数に任せる
 
 import { createStore } from "zustand/vanilla"
-import { USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
 import { NO_ASSET_URL, pagesUsingAsset } from "../core/assets"
@@ -244,9 +243,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     }
   }
   const savedSettings = restoreSettings(options.settings)
-  const initial =
+  const made =
     options.initial ??
     initialState(booksAndTrashOf, catalog, loadRows(), savedSettings, langOf(catalog, savedSettings, fallback))
+  const actor = options.actor ?? made.actor
+  const initial = actor === made.actor ? made : { ...made, actor }
   const newId = options.newId ?? (() => crypto.randomUUID())
   // この窓が決める時点（ctx.now）。時計が後ろへ戻っても、前に決めた時点より後にする（laterThan）
   const readClock = options.now ?? (() => new Date().toISOString())
@@ -361,7 +362,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
-    return { catalog, controlCenter, lang: getState().lang, newId, now, today: localDateOf(now), actor: USER }
+    return { catalog, controlCenter, lang: getState().lang, newId, now, today: localDateOf(now), actor }
   }
   // キーバインドの表（利用者の変更が変わったときだけ作り直す）
   let keyCache: { settings: Settings; table: KeyTable } | null = null
@@ -1430,7 +1431,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
             return performBulk(
               { ...tables, settings, annotations, records, counters },
               steps.map(done => bulkActionOf(done, newId, done.now, done.lang)),
-              { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor: USER },
+              { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor },
             )
           } catch {
             return null

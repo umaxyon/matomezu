@@ -180,17 +180,17 @@ export function permits(
 
 // ステージで開いている物 on の所 where で、アクション action を使えるかの問いの答え（画面のコマンドと見た目が、出すか・押せるかを決める。extra は問いに足す物〈変える利用者の設定の項目など〉）。
 // ブックの外のバインダを開いていて、ブックが対象のアクションなら、perform の行う前の問い（permits）と同じ相手（バインダの中のページそのもの）に問い、どれかが使えないなら、その答え。
-// 所がどのページも決めなければ、行う者だけで決める。ブックにだけ行えるアクションは使えない。ほかは core/inspect.ts の actionQuery の問い
+// 所がどのページも決めなければ、行う者（ctx.actor）だけで決める。ブックにだけ行えるアクションは使えない。ほかは core/inspect.ts の actionQuery の問い
 export function openedAnswer(
   catalog: CoreCatalog,
   action: string,
   on: AskedOutermost | undefined,
   where: Where | undefined,
-  ctx: Pick<ActionContext, "controlCenter">,
+  ctx: Pick<ActionContext, "controlCenter" | "actor">,
   extra: Partial<Query> = {},
 ): Inspected<boolean> {
   const def = catalog.actions.get(action)
-  const base = { ...actionQuery(catalog, action, on, where), ...extra } as Query
+  const base = { ...actionQuery(catalog, action, on, ctx.actor, where), ...extra } as Query
   if (!def || def.target !== "book" || !on || !("binder" in on)) return inspect(catalog, base, ctx)
   if (takesBook(def)) return { value: false, decidedBy: null, steps: [] }
   const ask = (page?: AskedPage) => inspect(catalog, (page ? { ...base, page } : base) as Query, ctx)

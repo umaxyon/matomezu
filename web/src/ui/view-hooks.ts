@@ -3,7 +3,6 @@
 // ステージは読むだけの StageView（プラグインが持つ状態は ui/plugin-state-hooks.ts の usePluginState・useSetPluginState）、ほかに機能台帳と利用者の設定。データを変える入口は usePerform（アクション）だけ。
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
-import { USER } from "../core/actor"
 import { withSettings } from "../core/book"
 import type { ActionId, CommandId, ItemId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
@@ -170,7 +169,7 @@ export function useAllowed(action: ActionId, where?: Where | { settings: readonl
     const on = { ...(page ? { page } : {}), ...(ids ? { ids: ids.split("\n") } : {}) }
     const changed = settings === undefined ? {} : { settings: settings === "" ? [] : settings.split("\n") }
     // 認可ステップが readsSubjects で読むレコードは、今のレコードから引く（行うときと同じ）
-    const ctx = { controlCenter, [SOURCE]: sourceOf(s.records) }
+    const ctx = { controlCenter, actor: s.actor, [SOURCE]: sourceOf(s.records) }
     const done = openedAnswer(catalog, action, asked, on, ctx, changed)
     return done.value === true ? OK : (deniedBy(done) ?? NOT_ALLOWED)
   })
@@ -193,7 +192,7 @@ export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, 
     const done: Permitted | { ok: false; reason: string } = permittedIn(worldOf(s), action, args, on, {
       catalog,
       controlCenter,
-      actor: USER,
+      actor: s.actor,
     })
     return done.ok ? OK : done.reason === "denied" && "permission" in done ? done.permission : NOT_ALLOWED
   })
@@ -211,7 +210,7 @@ export function useAllowedOnRecords<Id extends ActionId>(
   const allowed = useMatomezuState(s => {
     const world = worldOf(s)
     return records
-      .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor: USER }).ok)
+      .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor: s.actor }).ok)
       .join("\n")
   })
   return useMemo(() => new Set(allowed === "" ? [] : allowed.split("\n")), [allowed])

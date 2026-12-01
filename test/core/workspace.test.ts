@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { USER } from "../../web/src/core/actor"
 import { HOME_ID } from "../../web/src/core/folders"
 import type { LibraryAndBooks } from "../../web/src/core/library"
 import {
@@ -157,8 +158,8 @@ describe("workspace", () => {
     const stage = (w: ReturnType<typeof newWorkspace>) => w.stages[0]!
 
     test("ロックで今の道具が使えなくなり組の次の道具になると、その場の編集を終える", () => {
-      expect(toolOf(CORE_CATALOG, editing, "s1", { books: { b2: open }, ...EMPTY })).not.toBe(
-        toolOf(CORE_CATALOG, editing, "s1", { books: { b2: locked }, ...EMPTY }),
+      expect(toolOf(CORE_CATALOG, editing, "s1", { books: { b2: open }, ...EMPTY }, USER)).not.toBe(
+        toolOf(CORE_CATALOG, editing, "s1", { books: { b2: locked }, ...EMPTY }, USER),
       )
       const after = followBook(CORE_CATALOG, editing, locked, open)
       expect(editingOf(stage(after))).toBe("none")

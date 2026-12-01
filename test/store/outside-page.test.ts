@@ -187,7 +187,13 @@ test("ロックしたブックの外のページでは、行うアクション�
   const usable = () => {
     const state = store.state.getState()
     const opened = stageIn(state.window, stage)?.opened
-    return toolUsable(store.catalog.core, "@matomezu/tree:edit", askedOutermostOf(state, opened) ?? null, "o1")
+    return toolUsable(
+      store.catalog.core,
+      "@matomezu/tree:edit",
+      askedOutermostOf(state, opened) ?? null,
+      "o1",
+      state.actor,
+    )
   }
   expect(usable()).toBe(true)
   store.actions.perform("@matomezu/base:page-lock", {}, { page: "o1" })

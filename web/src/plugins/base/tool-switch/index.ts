@@ -11,7 +11,7 @@ export const TOOL_NEXT = kit.defineCommand({
   run: (ctx, a) => {
     const set = toolSetOf(ctx.catalog, ctx.stage)
     const usable = (tool: string) =>
-      toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, hasOpenedPage(ctx) ? ctx.page.id : null)
+      toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, hasOpenedPage(ctx) ? ctx.page.id : null, ctx.actor)
     if (set)
       a.setTool(
         nextTool(

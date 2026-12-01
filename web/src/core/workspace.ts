@@ -4,6 +4,7 @@
 // ステージの id は、作るたびに番号を 1 つ進めて振り（窓が振る。window.ts）、閉じたステージの id も使い回さない（後から届く操作や履歴が、別のステージを指さないように）。
 // 操作はデータを書き換えず、新しい値を返す（変わらないステージは同じものを使い回す）
 
+import { type Actor, USER } from "./actor"
 import type { ItemId, ToolId } from "./catalog"
 import type { CoreCatalog } from "./core-catalog"
 import { fail } from "./errors"
@@ -129,24 +130,35 @@ export function focus(ws: Workspace, id: string): Workspace {
   return { ...ws, current: id }
 }
 
-// ステージの今の道具（無いステージや、道具を使わないステージは null）。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページで使えなければ、
+// ステージの今の道具（無いステージや、道具を使わないステージは null）。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページで行う者 actor が使えなければ、
 // 組の回す順で次の使える道具（どれも使えなければ null）
-export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: LibraryAndBooks): ToolId | null {
+export function toolOf(
+  catalog: CoreCatalog,
+  ws: Workspace,
+  id: string,
+  from: LibraryAndBooks,
+  actor: Actor,
+): ToolId | null {
   const stage = ws.stages.find(s => s.id === id)
   const set = stage ? toolSetOf(catalog, stage) : null
   if (!stage || !set) return null
-  const usable = usableIn(catalog, stage, from)
+  const usable = usableIn(catalog, stage, from, actor)
   const tool = toolIn(catalog, ws.tools, set)
   if (usable(tool)) return tool
   const next = nextTool(catalog, set, tool, usable)
   return usable(next) ? next : null
 }
 
-// ステージで道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
-export function usableIn(catalog: CoreCatalog, stage: Stage, from: LibraryAndBooks): (tool: string) => boolean {
+// ステージで行う者 actor が道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
+export function usableIn(
+  catalog: CoreCatalog,
+  stage: Stage,
+  from: LibraryAndBooks,
+  actor: Actor,
+): (tool: string) => boolean {
   const on = askedOutermostOf(from, stage.opened) ?? null
   const page = shownPageId(stage.opened)
-  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page)
+  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page, actor)
 }
 
 // ステージが使う道具の組の道具を替える。同じ組を使うステージは、全部その道具になる。組に無い道具には替えない。
@@ -218,7 +230,8 @@ function followIn(catalog: CoreCatalog, ws: Workspace, stage: Stage, book: Book,
 
 const onlyBook = (book: Book): LibraryAndBooks => ({ books: { [book.id]: book }, pages: {}, folders: {} })
 
-// ステージ stage を next に合わせたとき、今の道具が替わった（before と now で、使える道具が違う）なら、その場の編集を終えた next
+// ステージ stage を next に合わせたとき、今の道具が替わった（before と now で、使える道具が違う）なら、その場の編集を終えた next。
+// その場の編集は利用者の窓だけが始める（ビジターの窓では行えるかの問いが止める）ので、道具は利用者として問う
 function editEndedOnToolChange(
   catalog: CoreCatalog,
   ws: Workspace,
@@ -228,8 +241,8 @@ function editEndedOnToolChange(
   now: LibraryAndBooks,
 ): Stage {
   if (next.editing === "none") return next
-  const was = toolOf(catalog, { ...ws, stages: [stage] }, stage.id, before)
-  const is = toolOf(catalog, { ...ws, stages: [next] }, next.id, now)
+  const was = toolOf(catalog, { ...ws, stages: [stage] }, stage.id, before, USER)
+  const is = toolOf(catalog, { ...ws, stages: [next] }, next.id, now, USER)
   return was === is ? next : setEditing(next, "none")
 }
 
