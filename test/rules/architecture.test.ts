@@ -249,11 +249,11 @@ test("外に見せる入口は、決めたクレートだけを読み、中の�
 })
 
 // プラグイン API のクレート（plugin-api/）: index は core・store だけ、ui は ui だけを読み、名前を出し直すだけ（ほかのことを書かない）
-test("プラグイン API のクレートは、index が core と store、ui が ui、builtin が store だけから名前を出し直す", () => {
+test("プラグイン API のクレートは、index と builtin が core と store、ui が ui だけから名前を出し直す", () => {
   const api = sources.filter(f => crateOf(f.rel) === "plugin-api")
   expect(api.map(f => f.rel).sort()).toEqual(["plugin-api/builtin.ts", "plugin-api/index.ts", "plugin-api/ui.ts"])
   const bad = api.flatMap(f => {
-    const ok = f.rel === "plugin-api/ui.ts" ? ["ui"] : f.rel === "plugin-api/builtin.ts" ? ["store"] : ["core", "store"]
+    const ok = f.rel === "plugin-api/ui.ts" ? ["ui"] : ["core", "store"]
     const code = f.text
       .replace(/\/\/.*$/gm, "")
       .replace(/export\s+(type\s+)?\{[^}]*\}\s+from\s+"[^"]+"/g, "")
@@ -305,23 +305,93 @@ test("ホストのエンジンは plugin-modules/exports をマクロとして�
   expect(bad).toEqual([])
 })
 
-// 土台に、プラグインしか使わない処理を置かない（プラグインだけが使う物は base が持つ）。プラグイン API が出し直すだけの物も、土台の中で使っていなければ当たる。
-// ui はプラグインが使う画面の口なので、プラグインからだけ読まれてよい
-test("core と store のモジュールで、プラグインとプラグイン API しか読んでいない物は無い", () => {
-  const readers = new Map<string, Set<string>>()
-  for (const f of sources)
-    for (const t of importsOf(f)) {
-      const key = t.replace(/\/index$/, "")
-      readers.set(key, (readers.get(key) ?? new Set()).add(crateOf(f.rel)))
+// core と store が出す名前（型だけの物と、定義の型を当てて返すだけの define〜 の関数は除く）のうち、プラグイン（base を含む）が読み、土台・ホストクライアント・ホストのエンジン・testing のどれも読まない物は、隠した値の口に限る。
+// 隠した値の口は、土台が形を隠している値（store の状態・コマンドに渡した操作の中・枠の言葉の型の中など）を、隠したまま読ませる・行わせる関数。
+// 読むのは、定義したモジュールの中で使うこと・ほかのモジュールが import で名指すこと。plugin-api・plugin-entry などの出し直すだけの読みは数えない。ui はプラグインが使う画面の口なので除く
+const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
+  // 名前（モジュール:名前）→ 何を隠しているか
+  "store/commands/def:tryPerformOf":
+    "コマンドに渡した操作の中の、行わずに確かめる操作（base の元に戻す・やり直すだけに渡す）",
+  "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
+  "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
+}
+const FOUNDATION_READERS = ["core", "store", "ui", "host-client", "engine", "testing"]
+const REEXPORTERS = ["plugin-api", "plugin-entry", "plugin-modules"]
+// モジュール（web/src から見たパス。拡張子なし）が出す、型でない名前
+function valueExportsOf(text: string): string[] {
+  const declared = [
+    ...text.matchAll(/^export\s+(?:declare\s+)?(?:async\s+)?(?:const|let|function\*?|class|enum)\s+([A-Za-z0-9_$]+)/gm),
+  ].map(m => m[1]!)
+  const listed = [...text.matchAll(/^export\s*\{([^}]*)\}\s*(?:from\s*["'][^"']+["'])?/gm)].flatMap(m =>
+    m[1]!
+      .split(",")
+      .map(n => n.trim())
+      .filter(n => n !== "" && !n.startsWith("type "))
+      .map(n => n.split(/\s+as\s+/).pop()!),
+  )
+  return [...new Set([...declared, ...listed])]
+}
+// file が名前で読む物: [行き先のモジュール, 名前]（import { a, b as c } と export { a } from。型だけの物は除く）
+function namedReadsOf(file: { path: string; text: string }): [string, string][] {
+  return [...file.text.matchAll(/^(import|export)\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/gm)].flatMap(
+    m => {
+      if (m[2]) return []
+      const target = relative(SRC, resolve(dirname(file.path), m[4]!)).replace(/\/index$/, "")
+      return m[3]!
+        .split(",")
+        .map(n => n.trim())
+        .filter(n => n !== "" && !n.startsWith("type "))
+        .map(n => [target, n.split(/\s+as\s+/)[0]!.trim()] as [string, string])
+    },
+  )
+}
+const moduleOf = (rel: string) => rel.replace(/\.tsx?$/, "").replace(/\/index$/, "")
+// 出し直しをたどって、元のモジュールの名前に戻す
+function originOf(target: string, name: string, seen = new Set<string>()): [string, string] {
+  const key = `${target}:${name}`
+  if (seen.has(key)) return [target, name]
+  seen.add(key)
+  const f = sources.find(s => moduleOf(s.rel) === target)
+  if (!f) return [target, name]
+  for (const m of f.text.matchAll(/^export\s*\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/gm)) {
+    const hit = m[1]!
+      .split(",")
+      .map(n => n.trim().split(/\s+as\s+/))
+      .find(p => (p[1] ?? p[0])!.trim() === name)
+    if (hit)
+      return originOf(relative(SRC, resolve(dirname(f.path), m[2]!)).replace(/\/index$/, ""), hit[0]!.trim(), seen)
+  }
+  return [target, name]
+}
+function foundationUnread(): string[] {
+  const read = new Set<string>()
+  const byPlugins = new Set<string>()
+  for (const f of sources) {
+    const crate = crateOf(f.rel)
+    if (REEXPORTERS.includes(crate)) continue
+    const into = FOUNDATION_READERS.includes(crate) ? read : crate === "plugins" ? byPlugins : undefined
+    if (!into) continue
+    for (const [t, n] of namedReadsOf(f)) {
+      const [ot, on] = originOf(t, n)
+      into.add(`${ot}:${on}`)
     }
-  const pluginsOnly = sources
+  }
+  return sources
     .filter(f => crateOf(f.rel) === "core" || crateOf(f.rel) === "store")
-    .map(f => f.rel.replace(/\.tsx?$/, ""))
-    .filter(m => {
-      const by = [...(readers.get(m) ?? [])]
-      return by.length > 0 && by.every(l => l === "plugins" || l === "plugin-api" || l === "plugin-entry")
+    .flatMap(f => {
+      const m = moduleOf(f.rel)
+      return valueExportsOf(f.text)
+        .filter(n => !/^define[A-Z]/.test(n) && byPlugins.has(`${m}:${n}`) && !read.has(`${m}:${n}`))
+        .filter(
+          n => (f.text.match(new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}(?![\\w$])`, "g")) ?? []).length < 2,
+        )
+        .map(n => `${m}:${n}`)
     })
-  expect(pluginsOnly).toEqual([])
+}
+test("core と store が出す名前で、土台が読まない物は、隠した値の口に限る（一覧に古い行も無い）", () => {
+  const unread = foundationUnread()
+  expect(unread.filter(n => !(n in HIDDEN_MOUTHS))).toEqual([])
+  expect(Object.keys(HIDDEN_MOUTHS).filter(n => !unread.includes(n))).toEqual([])
 })
 
 // 値で読む先（web/src のファイル）。型だけの読み込み（import type・export type・名前が全部 type 付きの import）は数えず、
