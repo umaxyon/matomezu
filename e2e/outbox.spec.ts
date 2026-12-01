@@ -1,14 +1,15 @@
 // 送信トレイ: フッタメニューのボタンで左サイドパネルを開くと、開いているブックの伝言とマークがページごとに、新しい順に並ぶ。
-// 伝言の行を押すと、その伝言が右サイドパネルに出る（左サイドパネルは閉じない）。マークの行は付けた物へ移るだけ。取消で消える。外を押しても閉じない。AI が読むと既読になる
+// 伝言の行を押すと、その伝言がそばのスタンドに出る（左サイドパネルは閉じない）。マークの行は付けた物へ移るだけ。取消で消える。外を押しても閉じない。AI が読むと既読になる
 import { BOOK_SCREEN_URL, expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
-import { panel, writeNote } from "./helpers/note"
+import { addList, addRow } from "./helpers/list"
+import { noteStand, noteText, pointOut, tellStand, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
 import { splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
 
-test("左サイドパネルの送信トレイに、伝言とマークが新しい順に並ぶ。伝言の行を押すと右サイドパネルに出る（閉じない）。マークの行は物へ移るだけ。取消は確かめてから消える。外を押しても閉じず、閉じるボタンで閉じる", async ({
+test("左サイドパネルの送信トレイに、伝言とマークが新しい順に並ぶ。伝言の行を押すとそばのスタンドに出る（閉じない）。マークの行は物へ移るだけ。取消は確かめてから消える。外を押しても閉じず、閉じるボタンで閉じる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -16,10 +17,7 @@ test("左サイドパネルの送信トレイに、伝言とマークが新し�
   await addBox(page, 200, 150, "一")
   await addBox(page, 500, 150, "二")
   await writeNote(page, items(page).filter({ hasText: "一" }), "一つ目を見て")
-  const two = items(page).filter({ hasText: "二" })
-  await two.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに示す" }).click()
-  await page.getByRole("group", { name: "マークを付ける" }).getByRole("button", { name: "インコ" }).click()
+  await pointOut(page, items(page).filter({ hasText: "二" }))
 
   await openOutbox(page)
   await expect(leftPanel(page).getByRole("tab", { name: "送信トレイ" })).toHaveAttribute("aria-selected", "true")
@@ -31,18 +29,21 @@ test("左サイドパネルの送信トレイに、伝言とマークが新し�
   await page.keyboard.press("Escape")
   await expect(leftPanel(page)).toHaveCount(0)
 
-  // 伝言の行を押すと、右サイドパネルに出る（左サイドパネルは閉じない）
+  // 伝言の行を押すと、そばのスタンドに出る（左サイドパネルは閉じない）
   await openOutbox(page)
   await rows.nth(1).getByRole("button").first().click()
   await expect(leftPanel(page)).toBeVisible()
-  await expect(panel(page).getByLabel("伝言", { exact: true })).toHaveValue("一つ目を見て")
-  await panel(page).getByLabel("伝言", { exact: true }).press("Escape")
-  await expect(panel(page)).toHaveCount(0)
+  await expect(noteText(noteStand(page))).toHaveValue("一つ目を見て")
+  const one = (await items(page).filter({ hasText: "一" }).boundingBox())!
+  expect((await noteStand(page).boundingBox())!.x).toBeGreaterThan(one.x)
+  await noteText(noteStand(page)).press("Escape")
+  await expect(noteStand(page)).toHaveCount(0)
 
-  // マークの行を押すと、物へ移るだけ（右サイドパネルは出ず、左サイドパネルも閉じない）
+  // マークの行を押すと、物へ移るだけ（スタンドは出ず、左サイドパネルも閉じない）
   await rows.nth(0).getByRole("button").first().click()
   await expect(leftPanel(page)).toBeVisible()
-  await expect(panel(page)).toHaveCount(0)
+  await expect(noteStand(page)).toHaveCount(0)
+  await expect(tellStand(page)).toHaveCount(0)
 
   // 取消で消える。外を押しても閉じず、閉じるボタンで閉じる
   // 取消は確かめてから消す（やめるなら消さない）
@@ -167,20 +168,25 @@ test("コントロールセンターをカレントスクリーンにしても�
   await expect(leftPanel(page)).toBeVisible()
 })
 
-test("右サイドパネルを開いているステージで左サイドパネルも開くと、両方出る。Esc は左サイドパネルだけを閉じる", async ({
+test("リストの中のスクロールの奥の行に付けた伝言の行を押すと、リストもスクロールしてその行を見せ、行のそばのスタンドに伝言が出る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 200, 150, "一")
-  await writeNote(page, items(page).filter({ hasText: "一" }), "見て")
-  await splitWith(page, "画面の構成")
-  await page.getByRole("button", { name: "伝言を開く" }).first().click()
-  await expect(panel(page)).toBeVisible()
-  await pickFromMenu(page, "左サイドパネルを開く", 0)
-  await expect(leftPanel(page)).toBeVisible()
-  await expect(panel(page)).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(leftPanel(page)).toHaveCount(0)
-  await expect(panel(page)).toBeVisible()
+  const list = await addList(page, "多い")
+  for (const n of [1, 2, 3, 4, 5]) await addRow(page, list, `行 ${n}`)
+  const rows = list.locator("ul").locator("..")
+  const last = list.getByRole("listitem").last()
+  await writeNote(page, last, "奥の行")
+  await rows.evaluate(el => {
+    el.scrollTop = 0
+  })
+  await openOutbox(page)
+  await leftPanel(page).getByRole("listitem").filter({ hasText: "奥の行" }).getByRole("button").first().click()
+  await expect(noteText(noteStand(page))).toHaveValue("奥の行")
+  await expect.poll(() => rows.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  const box = (await rows.boundingBox())!
+  const row = (await last.boundingBox())!
+  expect(row.y).toBeGreaterThanOrEqual(box.y - 1)
+  expect(row.y + row.height).toBeLessThanOrEqual(box.y + box.height + 1)
 })

@@ -69,8 +69,12 @@ func (h *Hub) Expire(now time.Time) error {
 	return h.putAnnotationLists(live)
 }
 
-// Talked は、利用者トリガートークのときに行うアクションを、アノテーションのある読めるページごとに行う（変える物の無いページは、断られるだけで何もしない）
-func (h *Hub) Talked(now time.Time) error {
+// noWorkroom は、ワークルームに入っていない者のワークルーム（core/actor.ts の NO_WORKROOM と同じ値）
+const noWorkroom = "none"
+
+// Talked は、利用者トリガートークのときに行うアクションを、アノテーションのある読めるページごとに行う（変える物の無いページは、断られるだけで何もしない）。
+// workroom は、利用者が話した AI の入っているワークルームの id（入っていなければ noWorkroom）で、アクションに渡す
+func (h *Hub) Talked(now time.Time, workroom string) error {
 	ids, err := h.engine.TalkActions()
 	if err != nil {
 		return err
@@ -85,7 +89,7 @@ func (h *Hub) Talked(now time.Time) error {
 	h.mu.Unlock()
 	for _, page := range pages {
 		for _, id := range ids {
-			if _, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: id, Args: json.RawMessage("{}"), On: &engine.On{Page: page}, Now: storage.Stamp(now), Today: localDate(now)}}}); err != nil {
+			if _, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: id, Args: json.RawMessage("{}"), On: &engine.On{Page: page}, Now: storage.Stamp(now), Today: localDate(now)}}, talkedWorkroom: workroom}); err != nil {
 				return err
 			}
 		}

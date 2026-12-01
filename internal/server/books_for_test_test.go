@@ -261,7 +261,7 @@ func (h *Hub) enablePluginsForTest(ids []string) error {
 // enabledPluginsSetting は、有効にした追加プラグインの id の並びを持つ利用者の設定の項目（テストの用意が書くのに使う。エンジンが role で読む）
 const enabledPluginsSetting = "@matomezu/base:enabled-plugins"
 
-// joinedAIForTest は、参加が確定した AI の参加者（受け入れ済みで準備中でない）を、ワークルームと一緒に 1 人置く（まだ無ければ。アクションも郵便も通さない）。参加の id を返す。
+// joinedAIForTest は、参加が確定した AI の参加者（受け入れ済みで準備中でない）を、ワークルーム e2e-room（無ければ置く）に 1 人置く（まだ無ければ。アクションも郵便も通さない）。参加の id を返す。
 // AI はアクションを、参加が確定してワークルームに入るまで使えないので、AI の入口を使うテストの用意に使う
 func (h *Hub) joinedAIForTest() (string, error) {
 	const id = "e2e-ai"
@@ -282,9 +282,11 @@ func (h *Hub) joinedAIForTest() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	writes := []storage.RecordWrite{
-		{Subject: h.roles["workrooms"], ID: "e2e-room", Body: room},
-		{Subject: h.roles["participants"], ID: id, Body: who},
+	// 索引キー（base の participant・workroom の keys）も置く。認可ステップやアクションは、参加者を索引キーで探す
+	writes := []storage.RecordWrite{{Subject: h.roles["participants"], ID: id, Body: who, Keys: map[string]any{"link": id, "state": "joined", "workroom": "e2e-room"}}}
+	// ワークルームは、置き場所に先に置いてあればそれを使う（送り先にした伝言を置いてから立てるテストの用意）
+	if _, ok := h.recordTables[h.roles["workrooms"]]["e2e-room"]; !ok {
+		writes = append(writes, storage.RecordWrite{Subject: h.roles["workrooms"], ID: "e2e-room", Body: room, Keys: map[string]any{"name": "e2e", "createdAt": now}})
 	}
 	if err := h.store.Apply(storage.Batch{Records: writes}); err != nil {
 		return "", err

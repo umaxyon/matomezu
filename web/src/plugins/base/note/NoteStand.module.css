@@ -1,0 +1,31 @@
+/* AI に伝えるスタンドの箱 */
+.stand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 300px;
+  padding: 10px;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-bubble);
+  box-shadow: var(--skin-shadow-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* 送り先の縦の並び: 5 行（行の高さ 28px と行の間 2px）より多ければ、並びの中で送る */
+.recipients {
+  max-height: calc(28px * 5 + 2px * 4);
+  overflow-y: auto;
+}
+/* 参加中の AI がいないときの知らせ */
+.none {
+  margin: 0;
+  color: var(--skin-warn);
+}
+/* 読まれた伝言が消えるまでの見込み */
+.expiry {
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 11px;
+}

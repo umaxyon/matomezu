@@ -22,14 +22,14 @@ import { createdOn, withChanges } from "../core/folders-changes"
 import { atOutsideBinderPlace, atOutsidePagePlace, bookIdOf, outsideBinderIn } from "../core/folders-tree"
 import { detectLang } from "../core/i18n/i18n"
 import { changedIn } from "../core/ids"
-import { refusalOf } from "../core/mediator"
+import { type Awaited, newlyAwaiting, refusalOf } from "../core/mediator"
 import type { PerformedIn, World } from "../core/perform-world"
 import { type Counters, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
 import type { Assembled } from "../store/plugin"
 import { KEPT, withKeptRows } from "./kept-rows"
-import { hostSource, withKeys } from "./records"
+import { hostAnnotations, hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
 // 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
@@ -61,6 +61,7 @@ export interface Input {
   counters?: unknown // 番号を振る種類の、区切りごとの次の番号（種類の id → 区切り → 次の番号。対象がその種類のアクションのとき）
   records?: unknown // 対象の定義が足した種類のレコード（種類の id → id → レコード。レコードが対象のアクションのとき、宛先と読むだけの種類）
   actor?: WireActor // 頼んだ者（無ければ利用者。AI は入っているワークルームの id を持つ）
+  talkedWorkroom?: string // 利用者トリガートークで行うときの、話した AI のワークルームの id（常駐が入れる。NO_WORKROOM なら入っていない）
   received?: Received // レシーバーを、届いた 1 通から行うときの、その 1 通（常駐が入れる。バルクはそのレシーバー 1 つ）
   watched?: Readonly<Record<string, readonly string[]>> // 利用者が直している物（ページかブックの id → その中の物の id。編集ロック）
   watchedRecords?: Readonly<Record<string, readonly string[]>> // 利用者が直しているレコード（対象の種類の id → レコードの id。編集ロック）
@@ -91,6 +92,7 @@ type Output =
       payloads?: readonly SentPayload[] // 送る matomezu ペイロード（常駐が、送り先に参加の確定した参加者がいるかを確かめ、書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // リフレッシュリクエスト（常駐が、書き込みが通ったら行った参加者に覚える）
       hostMessages?: readonly HostMessage[] // 送る常駐メッセージ（常駐が、送り先に参加の確定した参加者がいて、行った参加者のワークルームでなければ送る）
+      awaited?: readonly Awaited[] // 送り先の AI の応えを新しく待つようになったアノテーション（常駐が、窓のアクションなら送り先の AI を起こす）
     }
   | {
       ok: false
@@ -174,7 +176,16 @@ export function perform(of: Assembled, input: Input): Output {
   if (!actor) return { ok: false, reason: "refused", detail: "the actor is of a kind this host does not know" }
   const source = hostSource(records)
   const tables = read.library
-  const world = { ...tables, settings, annotations, records, counters, ...(source ? { source } : {}) }
+  const allAnnotations = hostAnnotations()
+  const world = {
+    ...tables,
+    settings,
+    annotations,
+    records,
+    counters,
+    ...(source ? { source } : {}),
+    ...(allAnnotations ? { allAnnotations } : {}),
+  }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()
   const steps = input.actions.map(a => bulkActionOf(a, () => crypto.randomUUID(), at, langFor(a.lang)))
@@ -190,6 +201,7 @@ export function perform(of: Assembled, input: Input): Output {
       lang: langFor(input.actions[0]?.lang),
       actor,
       ...(input.received ? { received: input.received } : {}),
+      ...(input.talkedWorkroom ? { talkedWorkroom: input.talkedWorkroom } : {}),
     },
     (i, before, after, one) => {
       const edited = (c: { subject: string; id: string }) => (input.watchedRecords?.[c.subject] ?? []).includes(c.id)
@@ -233,6 +245,7 @@ export function perform(of: Assembled, input: Input): Output {
     .filter(n => n !== null)
     .join(" ")
   const changes = done.changes ?? NO_CHANGES
+  const awaited = done.annotations ? newlyAwaiting(catalog, annotations, done.annotations) : []
   return {
     ok: true,
     result: done.results.at(-1),
@@ -247,6 +260,7 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.followOnly ? { followOnly: done.followOnly } : {}),
     ...(done.settings ? { settings: done.settings } : {}),
     ...(done.annotations ? { annotations: done.annotations } : {}),
+    ...(awaited.length > 0 ? { awaited } : {}),
     ...(done.records ? { records: done.records.map(c => withKeys(catalog, c)) } : {}),
     ...(done.counters ? { counters: done.counters } : {}),
     ...(notice ? { notice } : {}),

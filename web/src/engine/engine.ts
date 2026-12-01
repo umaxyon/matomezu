@@ -34,7 +34,14 @@ import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
 import { itemForAi, pageForAi, pageOutlineForAi, pagePlacedForAi, placedForAi } from "./ai-page"
-import { aiAnnotationsOf, aiBriefsOf, annotationsWithout, checkAnnotationLines, unexpiredOf } from "./annotations"
+import {
+  aiAnnotationsOf,
+  aiBriefsOf,
+  annotationsWithout,
+  checkAnnotationLines,
+  sentToRooms,
+  unexpiredOf,
+} from "./annotations"
 import { type Input, perform } from "./host-perform"
 import {
   checkBookLines,
@@ -425,6 +432,13 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuUnexpired?: (list: string, settings: string, now: string, kept: string) => string }
 ).matomezuUnexpired = (list, settings, now, kept) => unexpiredOf(assembled, list, settings, now, kept)
+
+// アノテーションの並びから、送り先のワークルーム（種類の recipient）が rooms（ワークルームの id の並び）に無い物を除く。
+// 種類を足したプラグインを無効にしていた間にワークルームが消えた物を、その種類が機能台帳に戻ったときに常駐が消す
+;(globalThis as { matomezuSentToRooms?: (list: string, rooms: string) => string }).matomezuSentToRooms = (
+  list,
+  rooms,
+) => sentToRooms(assembled, list, rooms)
 
 // 窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする（常駐が集めてログと AI に出す）。
 // 表に無い番号・形の合わないものは捨てる（窓が作った文は使わない）

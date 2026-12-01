@@ -14,7 +14,7 @@ import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
 import { mailboxOf } from "."
 import { MAIL_VISITED } from "./actions"
 import { useSetBirdVisitAt } from "./bird-visit"
-import type { Mail } from "./mail"
+import { isRecordPlace, type Mail } from "./mail"
 import { placeNow } from "./place"
 import { MAILBOX_OPEN, MAILBOX_SCREEN, MAILBOX_SCREEN_CLOSE } from "./screen"
 
@@ -24,7 +24,7 @@ export const useMailbox = (): readonly Mail[] => useMatomezuState(useShallow(s =
 let visits = 0 // 行き先を開いた回の番号（bird-visit.tsx の seq）
 
 // ステージ target に、郵便 mail の行き先（今の場所）を開く関数: そのステージを見せ（行き先のブックがもう開いていても、ブックスクリーンをカレントスクリーンにする）、
-// ブックとページを開き、行き先の物を見せて鳥を連れてくる。行き先の無い郵便なら何もしない
+// ブックとページを開き、行き先の物を見せて鳥を連れてくる。行き先の無い郵便・行き先がレコードの郵便（RecordPlaceButton が開く）なら何もしない
 export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
   const actions = useStoreActions()
   const read = useReadState()
@@ -33,7 +33,7 @@ export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
   return useCallback(
     (target, mail) => {
       const to = placeNow(mail, read())
-      if (!to) return
+      if (!to || isRecordPlace(to)) return
       actions.showStage(target)
       if (openedEntry(stageIn(read().window, target)?.opened)?.id !== to.book) actions.openBook(target, to.book)
       if (to.page) actions.openPage(target, to.page)
@@ -49,7 +49,7 @@ export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
   )
 }
 
-// 郵便 mail の行き先を、窓に出したそのブックのステージに開いて見せる関数（郵便箱の画面の外から開くとき。行き先を見たと残す）。行き先の無い郵便なら何もしない
+// 郵便 mail の行き先を、窓に出したそのブックのステージに開いて見せる関数（郵便箱の画面の外から開くとき。行き先を見たと残す）。行き先の無い郵便・行き先がレコードの郵便なら何もしない
 export function useShowMailPlaceInWindow(): (mail: Mail) => void {
   const actions = useStoreActions()
   const read = useReadState()
@@ -57,7 +57,7 @@ export function useShowMailPlaceInWindow(): (mail: Mail) => void {
   return useCallback(
     mail => {
       const to = placeNow(mail, read())
-      if (!to) return
+      if (!to || isRecordPlace(to)) return
       const target = actions.showBookStage(to.book)
       if (target === NO_STAGE) return
       showPlaceAt(target, mail)

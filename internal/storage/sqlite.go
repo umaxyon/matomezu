@@ -265,6 +265,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// チケットを指すカレントワークに、始めるか待つか（afterSwitch）を足す（Go の移し替え。migrate_current_work_after_switch.go）
 	`SELECT 1;`,
+	// 送り先のワークルームを持たない伝言とマークを外す（Go の移し替え。migrate_recipientless_notes.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -299,6 +301,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	51: addMailSenderWorkroom,
 	52: dropVisitorParticipants,
 	53: addCurrentWorkAfterSwitch,
+	54: dropRecipientlessNotes,
 }
 
 type sqliteStorage struct {

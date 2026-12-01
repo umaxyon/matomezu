@@ -31,3 +31,7 @@ export async function joinInNewWorkroom(
   expect(await accepted.json()).toMatchObject({ ok: true })
   return { participant, headers: { ...aiAuth(), "X-Matomezu-Participant": participant } }
 }
+
+// AI を 1 人参加させ、利用者として名前 name・鳥 bird の新しいワークルームに受け入れる。その AI として行うときのヘッダを返す
+export const joinedAiIn = async (page: Page, name: string, bird = "inko"): Promise<Record<string, string>> =>
+  (await joinInNewWorkroom(page, { name, bird, palette: "orange" })).headers

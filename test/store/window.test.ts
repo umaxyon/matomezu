@@ -16,6 +16,7 @@ import {
   recentBookScreen,
   screenOf,
   shownBookScreens,
+  shownRecords,
   shownScreens,
   stageIn,
 } from "../../web/src/core/window"
@@ -175,6 +176,29 @@ test("AI に知らせる見ているもの: ブックスクリーンがカレン
     hidden: { entry: { kind: "book", id: "b1" }, page: "p1", stage: "s1" },
   })
   expect("entry" in view).toBe(false)
+})
+
+test("AI に知らせる見ているもの: 見えているスクリーンが見せるレコードを records に並べ、カレントスクリーンの物に current を付ける（見えていない物は並べない）", () => {
+  const instance = withAllShown()
+  const { actions, state } = instance
+  const core = instance.catalog.core
+  const ticket = "@matomezu/taskboard:ticket"
+  expect("records" in viewOf(core, state.getState())).toBe(false)
+  expect(actions.openScreen("@matomezu/taskboard:ticket-screen", { ticket: "t1" })).toBe(true)
+  // 「1 枚ずつ」では、カレントのチケットスクリーンだけが見えている
+  expect(viewOf(core, state.getState())).toMatchObject({
+    current: "plain-screen",
+    records: [{ kind: ticket, id: "t1", current: true }],
+  })
+  showBooks({ state, actions })
+  expect("records" in viewOf(core, state.getState())).toBe(false)
+  // 全部を見せるアレンジメントでは、カレントでないチケットスクリーンも見えていて、印は付けない
+  actions.setScreenArrangement("k:all")
+  expect(viewOf(core, state.getState())).toMatchObject({
+    current: "book-screen",
+    records: [{ kind: ticket, id: "t1" }],
+  })
+  expect(shownRecords(core, state.getState().window)).toEqual([{ kind: ticket, id: "t1", current: false }])
 })
 
 test("AI の show は、ブックを渡すとブックスクリーンをカレントスクリーンにする（コントロールセンターがカレントスクリーンでも）", () => {

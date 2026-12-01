@@ -3,6 +3,7 @@
 import { NO_STATE } from "../../../plugin-api"
 import type { MarkdownPaneMode } from "../../base"
 import { kit } from "../kit"
+import { TICKET } from "../ticket/ticket"
 import { TICKET_SCREEN_PROPS } from "./props"
 
 // チケットスクリーン: チケット 1 枚を見て直すスクリーン。開くときに渡す値は、チケットの id
@@ -12,6 +13,8 @@ export const TICKET_SCREEN = kit.defineScreen({
   aiDescription:
     "The screen of one ticket: its number, name, tag, assignees, priority, the lines of its history and its body. ticket is the ticket's id.",
   props: TICKET_SCREEN_PROPS,
+  // スクリーンが見せるレコード: 開いているチケット
+  showsRecord: { kind: TICKET.id, idOf: props => props.ticket },
 })
 
 export interface TicketScreenState {

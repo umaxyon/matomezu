@@ -9,7 +9,6 @@ export const MAIL_MESSAGES = defineMessages({
   "Send a change proposal": { en: "Send a change proposal", ja: "変更提案郵便を送る" },
   "Apply a change proposal": { en: "Apply a change proposal", ja: "変更提案を反映する" },
   "Settle a change proposal": { en: "Settle a change proposal", ja: "変更提案の結果を残す" },
-  "Show the place": { en: "Show the place", ja: "場所を示す" },
   Apply: { en: "Apply", ja: "反映" },
   Applied: { en: "Applied", ja: "反映済み" },
   "Could not apply": { en: "Could not apply", ja: "反映できませんでした" },

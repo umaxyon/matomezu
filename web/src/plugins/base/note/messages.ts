@@ -3,7 +3,16 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const NOTE_MESSAGES = defineMessages({
   Note: { en: "Note", ja: "伝言" },
-  "Note to AI": { en: "Note to AI", ja: "AIに伝言" },
+  "A note goes to an AI in a workroom": {
+    en: "A note goes to an AI in a workroom",
+    ja: "伝言とマークは参加中の AI に送る",
+  },
+  "Tell AI": { en: "Tell AI", ja: "AIに伝える" },
+  "Point out": { en: "Point out", ja: "示す" },
+  "Send note": { en: "Send note", ja: "伝言" },
+  "Send to": { en: "Send to", ja: "送り先" },
+  "Note for {name}": { en: "Note for {name}", ja: "{name}への伝言" },
+  "No AI has joined": { en: "No AI has joined", ja: "参加中の AI がいません" },
   "Add note": { en: "Add note", ja: "伝言を付ける" },
   "Mark note read": { en: "Mark note read", ja: "伝言を既読にする" },
   "Change note": { en: "Change note", ja: "伝言を変える" },
@@ -14,15 +23,8 @@ export const NOTE_MESSAGES = defineMessages({
   Show: { en: "Show", ja: "表示" },
   Resend: { en: "Resend", ja: "再送" },
   Remove: { en: "Remove", ja: "消す" },
-  Add: { en: "Add", ja: "付ける" },
   Send: { en: "Send", ja: "送る" },
   "Note text": { en: "Note text", ja: "伝言の文" },
-  "Things the note is on": { en: "Things the note is on", ja: "伝言を付ける先" },
-  "A thing the note was on was removed": {
-    en: "A thing the note was on was removed",
-    ja: "付ける先の物が消されました",
-  },
-  "Bird of the note": { en: "Bird of the note", ja: "伝言の鳥" },
   "Note expiry": { en: "Note expiry", ja: "伝言期限" },
   "Right away": { en: "Right away", ja: "即時" },
   "5 minutes": { en: "5 minutes", ja: "5分" },

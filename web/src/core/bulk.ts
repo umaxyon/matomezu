@@ -208,6 +208,12 @@ export type PerformedBulk<R = never> =
     }
   | ((NotDone | R) & { at: number })
 
+// 全部のページのアノテーションの読み口 all に、バルクの中で変えたページの並び changed（空の並びは全部無くなった）を重ねた読み口（引くまで読まない）
+const allAnnotationsOf =
+  (all: () => Annotations, changed: Annotations | undefined): (() => Annotations) =>
+  () =>
+    withAnnotations(all(), changed)
+
 // アクション 1 つを行った後に、そのアクションを断るかを問う所（常駐の編集ロックなど。before と after はそのアクションの前と後の世界）
 export type BulkCheck<R> = (i: number, before: World, after: World, done: Done) => R | undefined
 
@@ -244,7 +250,11 @@ export function performBulk<R extends { ok: false } = never>(
     const resolved = filled(step.args, step.on, step.fill ?? [], results)
     if ("refused" in resolved) return { ok: false, reason: "refused", detail: resolved.refused, at: i }
     const done = performIn(
-      { ...now, source: overlaid(ctx.catalog, base, written) },
+      {
+        ...now,
+        source: overlaid(ctx.catalog, base, written),
+        ...(world.allAnnotations ? { allAnnotations: allAnnotationsOf(world.allAnnotations, annotations) } : {}),
+      },
       step.action,
       resolved.args,
       resolved.on,
