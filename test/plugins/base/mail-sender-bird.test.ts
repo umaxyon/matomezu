@@ -1,4 +1,4 @@
-// 郵便の送り手の鳥: 送り手が今も参加しているときだけ、送った時の鳥と配色を出す（しおりと郵便箱の画面が使う）
+// 郵便の送り手の鳥: 送り手が今も参加しているときだけ、送った時の鳥と配色を出す
 import { expect, test } from "bun:test"
 import { mailSenderBird } from "../../../web/src/plugins/base/mail/bookmark-display"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
