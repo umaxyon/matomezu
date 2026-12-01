@@ -90,7 +90,7 @@ type Server struct {
 	Token   string `json:"token"`
 	PID     int    `json:"pid"`
 	Version string `json:"version"`
-	// Engine は、常駐が埋め込んだ engine.js の印（engine.Print）。この欄より前の常駐は書かないので空
+	// Engine は、常駐が埋め込んだ engine.js の印（engine.Print）。これを書くようになる前の常駐では空
 	Engine string `json:"engine,omitempty"`
 }
 
