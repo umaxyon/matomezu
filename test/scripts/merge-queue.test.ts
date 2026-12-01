@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -51,6 +51,11 @@ import {
   unreadByTests,
   withMainLock,
 } from "../../scripts/merge-queue"
+
+// このファイルのテストの多くは一時のリポジトリで git を何十回も呼び、時間は git の立ち上がりで決まる（ふだん 1 本 0.2〜0.3 秒）。
+// 機械全体が詰まると立ち上がりが 20 倍ほど遅れ、5 秒の既定で落ちてキューのブランチが外れた（M-0334）。
+// 中身はこれ以上軽くできないので、このファイルだけ既定を延ばす（setDefaultTimeout はこのファイルの中だけに効く）
+setDefaultTimeout(20_000)
 
 // main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
 const noFlock = !Bun.which("flock")
