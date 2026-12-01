@@ -2,6 +2,8 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const MAIL_MESSAGES = defineMessages({
+  "Mail waiting for your answer": { en: "Mail waiting for your answer", ja: "答えを待つ郵便" },
+  "Open the mail": { en: "Open the mail", ja: "郵便を開く" },
   "Mail letter": { en: "Letter", ja: "手紙" },
   "Mail proposal": { en: "Change proposal", ja: "変更提案" },
   "Send a change proposal": { en: "Send a change proposal", ja: "変更提案郵便を送る" },

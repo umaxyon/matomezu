@@ -58,11 +58,17 @@ export const MAIL_PROPOSAL = kit.defineMail({
   // 反映も失敗もしていない提案が消えたら、AI 編集チケットを消えたと記す（形の合わない郵便は直せないので、何もしない）
   ticketOnRemoved: (mail, cause) => {
     const p = proposalOf(mail)
-    return p && !p.appliedAt && !p.failedAt
-      ? { book: p.book, key: mail.id, outcome: "removed" as const, cause }
-      : undefined
+    return p && unsettled(p) ? { book: p.book, key: mail.id, outcome: "removed" as const, cause } : undefined
+  },
+  // 反映も失敗もしていない間は、利用者の答え（反映）を待つ
+  awaitsUser: mail => {
+    const p = proposalOf(mail)
+    return p !== undefined && unsettled(p)
   },
 })
+
+// 提案 p が、反映も失敗もしていないか
+const unsettled = (p: ProposalProps): boolean => !p.appliedAt && !p.failedAt
 
 // 郵便 mail の変更提案の中身（変更提案郵便でない・形が合わない郵便なら undefined。郵便箱には形の合わない郵便も残る）
 export const proposalOf = (mail: Mail | undefined): ProposalProps | undefined =>

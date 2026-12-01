@@ -65,7 +65,7 @@ function mailSender(ctx: ActionContext): Mail["sender"] {
   const participant = participants[0]?.id
   if (!participant || participants.length !== 1 || !room.success) return undefined
   const { bird, palette } = room.data
-  return { participant, bird, ...(palette ? { palette } : {}) }
+  return { participant, workroom: roomId, bird, ...(palette ? { palette } : {}) }
 }
 
 // 郵便箱の 1 通の、索引キーから分かる所（届いた順に並べた物）

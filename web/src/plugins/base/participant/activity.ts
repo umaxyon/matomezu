@@ -17,7 +17,7 @@ export const readerIn = (ctx: { record?: RecordReader["record"]; find?: RecordRe
 })
 
 // 読み口 reader を、種類 subjects だけに絞った読み口（ほかの種類は none と空）
-function narrowed(reader: RecordReader, subjects: Iterable<string>): RecordReader {
+export function narrowed(reader: RecordReader, subjects: Iterable<string>): RecordReader {
   const allowed = new Set(subjects)
   return {
     record: (subject, id) => (allowed.has(subject) ? reader.record(subject, id) : NO_RECORD),
