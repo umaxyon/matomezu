@@ -11,6 +11,7 @@ import {
   test,
   urlCurrentScreen,
 } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
 import { onPaper, paper, settled } from "./helpers/paper"
 import { lowerLibrary, splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -40,7 +41,7 @@ test("コントロールセンターへ行き、書庫で開いているブッ�
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(0)
   // センターの下の行（巣箱）は無い。書庫で、開いているブックを 2 回押すと、同じブックスクリーンが分けたままカレントスクリーンになる
   await expect(page.locator("footer").getByRole("button", { name: "コントロールセンター" })).toHaveCount(0)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page
     .getByRole("list", { name: "書庫 の中身" })
     .getByRole("button", { name: "画面の構成", exact: true })

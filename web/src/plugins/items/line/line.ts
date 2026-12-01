@@ -49,7 +49,7 @@ export const LINE_ROUTE = kit.defineSetting({
   id: "line-route",
   holder: "page",
   title: "Line route",
-  schema: z.enum(ROUTES),
+  schema: z.enum(ROUTES).describe("How the page's lines run when they have no route of their own: straight or elbow"),
   default: "elbow",
 })
 
