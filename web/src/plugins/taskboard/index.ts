@@ -1,6 +1,6 @@
-// タスクボードのプラグイン: プロジェクト（タスクボード 1 枚）・チケット・チケット履歴・カレントワークの対象の定義と、履歴の題の列挙、そのアクションと認可ステップ（閉じたプロジェクトを守る）、プロジェクト設定のダイアログ。
+// タスクボードのプラグイン: プロジェクト（タスクボード 1 枚）・ストーリー・チケット・チケット履歴・カレントワークの対象の定義と、履歴の題の列挙、そのアクションと認可ステップ（閉じたプロジェクトを守る）、プロジェクト設定のダイアログ。
 import { defineBuiltin } from "../../plugin-api/builtin"
-import { CARD_VISIT, LANE_SORTS, MAXIMIZED, PROJECT_ORDER, SHOWN_PROJECTS } from "./board"
+import { BOARD_STORIES, CARD_VISIT, LANE_SORTS, MAXIMIZED, PROJECT_ORDER, SHOWN_PROJECTS } from "./board"
 import { TICKET_COMPLETE } from "./completion"
 import {
   CURRENT_WORK,
@@ -14,6 +14,7 @@ import { kit } from "./kit"
 import { PROJECT, PROJECT_ADD, PROJECT_CLOSE, PROJECT_REOPEN, PROJECT_UPDATE } from "./project"
 import { LIST_OPEN } from "./project-list"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
+import { STORY, STORY_ADD, STORY_CLOSE, STORY_DIALOG, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./story"
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
 import {
   HISTORY,
@@ -29,7 +30,7 @@ import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
   kit.plugin({
-    subjects: [PROJECT, TICKET, HISTORY, CURRENT_WORK],
+    subjects: [PROJECT, STORY, TICKET, HISTORY, CURRENT_WORK],
     enums: [HISTORY_TOPIC],
     enumValues: [TOPIC_STATUS, TOPIC_PLAN, TOPIC_BODY, TOPIC_COMPLETE],
     actions: [
@@ -37,6 +38,11 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       PROJECT_UPDATE,
       PROJECT_CLOSE,
       PROJECT_REOPEN,
+      STORY_ADD,
+      STORY_UPDATE,
+      STORY_CLOSE,
+      STORY_REOPEN,
+      STORY_REMOVE,
       TICKET_ADD,
       TICKET_UPDATE,
       TICKET_REMOVE,
@@ -49,16 +55,17 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
     ],
     permissions: [CLOSED_PROJECT],
     followSteps: [FOLLOW_TICKETS, FOLLOW_PROJECT_LANES, NOTICE_OTHER_ASSIGNED],
-    dialogs: [PROJECT_SETTINGS_DIALOG],
+    dialogs: [PROJECT_SETTINGS_DIALOG, STORY_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
-    pluginStates: [LIST_OPEN, LANE_SORTS, MAXIMIZED, CARD_VISIT, TICKET_SCREEN_STATE, TICKET_FILTER],
+    pluginStates: [LIST_OPEN, LANE_SORTS, MAXIMIZED, CARD_VISIT, BOARD_STORIES, TICKET_SCREEN_STATE, TICKET_FILTER],
   }),
 )
 
 declare module "../../core/catalog" {
   interface SubjectTable {
     "@matomezu/taskboard:project": typeof PROJECT
+    "@matomezu/taskboard:story": typeof STORY
     "@matomezu/taskboard:ticket": typeof TICKET
     "@matomezu/taskboard:ticket-history": typeof HISTORY
     "@matomezu/taskboard:current-work": typeof CURRENT_WORK
@@ -77,6 +84,11 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:project-update": typeof PROJECT_UPDATE
     "@matomezu/taskboard:project-close": typeof PROJECT_CLOSE
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN
+    "@matomezu/taskboard:story-add": typeof STORY_ADD
+    "@matomezu/taskboard:story-update": typeof STORY_UPDATE
+    "@matomezu/taskboard:story-close": typeof STORY_CLOSE
+    "@matomezu/taskboard:story-reopen": typeof STORY_REOPEN
+    "@matomezu/taskboard:story-remove": typeof STORY_REMOVE
     "@matomezu/taskboard:ticket-add": typeof TICKET_ADD
     "@matomezu/taskboard:ticket-update": typeof TICKET_UPDATE
     "@matomezu/taskboard:ticket-remove": typeof TICKET_REMOVE
@@ -96,6 +108,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:lane-sorts": typeof LANE_SORTS
     "@matomezu/taskboard:maximized": typeof MAXIMIZED
     "@matomezu/taskboard:card-visit": typeof CARD_VISIT
+    "@matomezu/taskboard:board-stories": typeof BOARD_STORIES
     "@matomezu/taskboard:ticket-screen-state": typeof TICKET_SCREEN_STATE
     "@matomezu/taskboard:ticket-filter": typeof TICKET_FILTER
   }
@@ -107,6 +120,7 @@ declare module "../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_DIALOG
+    "@matomezu/taskboard:story-dialog": typeof STORY_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }
