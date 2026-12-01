@@ -6,7 +6,7 @@
 // Windows で直に動くときは、つなぐの下にファイアウォールの［許可する｜許可しない］（許可している間だけ入口を開き、待ち受けアドレスを出す）。
 // 一番下に、ほかのマシンのブラウザから使うかの項目と、入のときの行（LanScreen.tsx）。つなぐが切でこちらが入なら、WSLプロキシの札とファイアウォールの行はこの項目の下に出す
 // （1 回の許可で、ホストどうしの入口と画面の入口の両方のポートを許可する）
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { type LISTED_WORKROOMS, NOT_SET } from "../../plugin-api"
 import { type UserSettingControlProps, useActions, useMessages, useSettings } from "../../plugin-api/ui"
 import {
@@ -25,17 +25,15 @@ import {
   TextSettingControl,
   UserSettings,
   useAskHosts,
-  useCopyText,
   useHostStatus,
   useUserNameGuard,
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
-import { LanScreenRows } from "./LanScreen"
+import { CopyButton, LanScreenRows } from "./LanScreen"
 import styles from "./NetworkCategory.module.css"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
-const COPIED_MS = 1500
 // 鍵の印に見せる桁数（ホスト id の頭から）
 const SHOWN_DIGITS = 16
 
@@ -147,7 +145,7 @@ function FirewallSetting({
   const [failed, setFailed] = useState(false)
   if (status.firewall === NO_FIREWALL) return null
   const firewall = worstFirewall([
-    ...(connect || !screen ? [status.firewall] : []),
+    ...(connect ? [status.firewall] : []),
     ...(screen && status.screen.firewall !== NO_FIREWALL ? [status.screen.firewall] : []),
   ])
   const value = asking !== "none" ? asking : firewall === "allowed" ? "allow" : "deny"
@@ -203,32 +201,13 @@ export const worstFirewall = (states: readonly (typeof FIREWALL_ORDER)[number][]
   FIREWALL_ORDER.find(s => states.includes(s)) ?? "allowed"
 
 function Address({ text }: { text: string }) {
-  const t = useMessages(kit)
-  const copyText = useCopyText()
-  const [copied, setCopied] = useState<"none" | "done" | "failed">("none")
-  useEffect(() => {
-    if (copied === "none") return
-    const timer = setTimeout(() => setCopied("none"), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
   return (
     <span className={styles.addr}>
       <code>{text}</code>
-      <ActionButton
-        onClick={() =>
-          void copyText(text).then(
-            () => setCopied("done"),
-            () => setCopied("failed"),
-          )
-        }
-      >
-        {t(COPY_LABELS[copied])}
-      </ActionButton>
+      <CopyButton text={text} />
     </span>
   )
 }
-
-const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } as const
 
 // ［立て直す］を出す WSLプロキシの様子（立たなかった・止まった。Windows の側を直したあとで試せるように）
 const RESTARTABLE: ReadonlySet<string> = new Set(["stopped", "unavailable", "update-windows", "update-this", "listen"])

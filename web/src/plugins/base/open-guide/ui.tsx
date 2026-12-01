@@ -1,9 +1,9 @@
 // 開き方の案内（ウィジェット open-guide。カードの上の辺をツナギドリが歩く。UI マッピング UNKNOWN_BROWSER_LAYOUT で根に置く）: 常駐は立っているが、このブラウザを知らない（画面 cookie が無い・合わない）ときに、
 // 画面を組む代わりに出す。AI に頼むか、ターミナルで matomezu open（Windows で npm から入れたなら matomezu.cmd open）を実行すると、常駐が cookie を渡して新しいタブで開く。この窓はそのまま止まる。
-// コピーを押すと、ボタンの字を COPIED_MS の間だけ、書けたか書けなかったかに替える。
+// コピーを押すと、ボタンの字を少しの間だけ、書けたか書けなかったかに替える。
 // ほかのマシンのブラウザ（HTTPS で開いた窓）には、matomezu open の案内の代わりに、matomezu を動かしているマシンの画面に出た短いコードの欄と［開く］を出す。
 // 受けたら窓を読み込み直し（画面 cookie で開く）、違う・切れていれば欄の下にそう出す
-import { type FormEvent, useEffect, useState } from "react"
+import { type FormEvent, useState } from "react"
 
 import { useMessages } from "../../../ui/i18n"
 import { defineWidget } from "../../../ui/layout"
@@ -11,12 +11,8 @@ import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { useRedeemCode } from "../host/ui"
 import { kit } from "../kit"
 import { useReloadWindow } from "../update/hooks"
-import { useCopyText, useMatomezuCommand, useWindowTitle } from "../window-io/hooks"
+import { useCopied, useMatomezuCommand, useWindowTitle } from "../window-io/hooks"
 import styles from "./OpenGuide.module.css"
-
-const COPIED_MS = 1500
-
-type Copied = "none" | "done" | "failed"
 
 function OpenGuide() {
   const t = useMessages(kit)
@@ -83,19 +79,8 @@ function CodeEntry() {
 // matomezu open の案内とコピー（このマシンのブラウザ）
 function OpenCommand() {
   const t = useMessages(kit)
-  const copyText = useCopyText()
+  const { copied, copy } = useCopied()
   const command = `${useMatomezuCommand()} open`
-  const [copied, setCopied] = useState<Copied>("none")
-  useEffect(() => {
-    if (copied === "none") return
-    const timer = setTimeout(() => setCopied("none"), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
-  const copy = () =>
-    copyText(command).then(
-      () => setCopied("done"),
-      () => setCopied("failed"),
-    )
   return (
     <>
       <p className={styles.how}>{t("Ask your AI to “run {command}”, or run it in a terminal", { command })}</p>
@@ -104,7 +89,7 @@ function OpenCommand() {
           <span className={styles.dot} />
           <span className={styles.dot} />
           <span className={styles.dot} />
-          <button type="button" className={styles.copy} onClick={() => void copy()}>
+          <button type="button" className={styles.copy} onClick={() => copy(command)}>
             {t(COPY_LABELS[copied])}
           </button>
         </div>

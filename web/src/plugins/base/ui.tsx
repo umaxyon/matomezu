@@ -264,7 +264,7 @@ export {
   WIDE_SEARCH_OPENS,
   type WideSearchModeProps,
 } from "./wide-search/ui"
-export { useCopyText, useMatomezuCommand, useWindowTitle } from "./window-io/ui"
+export { useCopied, useCopyText, useMatomezuCommand, useWindowTitle } from "./window-io/ui"
 
 import type { PrintSheetProps } from "./print-preview/ui"
 

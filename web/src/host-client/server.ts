@@ -449,6 +449,16 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       // つなぎ直しはブラウザに任せる（つながると hello が来る）
       lost("lost the connection to the server")
+      // このブラウザの画面 cookie が取り消されていれば、もうつながらない。窓を読み込み直して開き方の案内を出す（軽い口で確かめる）
+      void net
+        .fetch("api/screen/browsers")
+        .then(async res => {
+          if (res.status === 403 && (await res.text()).trim() === "cookie-required") {
+            logLine("this browser's screen cookie was revoked; reloading")
+            net.reload()
+          }
+        })
+        .catch(() => {})
     })
     on("hello", data => {
       const was = client
