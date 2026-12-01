@@ -3,6 +3,8 @@
   flex: none;
   color: var(--skin-text-muted);
   cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 .grip:hover {
   color: var(--skin-text);

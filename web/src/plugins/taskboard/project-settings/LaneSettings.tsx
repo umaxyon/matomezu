@@ -46,12 +46,16 @@ export function LaneSettings({
     visible.map(r => r.key),
     { from: "snapshot" },
   )
-  const { dragRowProps, gripProps, markClass } = useGripDrag(
+  const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
     (dragging, over) => {
       snapshot()
       move(dragging, over)
     },
     visible.map(r => r.key),
+    key => {
+      const row = visible.find(r => r.key === key)
+      return row?.kind === "lane" ? row.name : t("Unsorted")
+    },
   )
   const chosen = rows.find(r => r.key === selected)
   const switchId = useId()
@@ -159,6 +163,7 @@ export function LaneSettings({
           </div>
         ))}
       </PromptSplit>
+      {ghost}
       {asking ? (
         <Confirm
           message={t("{name} is the done lane now. Change it?", { name: asking.now })}
