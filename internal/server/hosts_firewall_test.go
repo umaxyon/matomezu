@@ -53,25 +53,29 @@ func (f *fakeFirewall) reading() firewall.Reading {
 	return r
 }
 
-func (f *fakeFirewall) Allow(port int) error {
+func (f *fakeFirewall) Allow(ports ...int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.elevated++
 	if f.refuse {
 		return errors.New("the user refused")
 	}
-	f.allowed[port] = true
+	for _, port := range ports {
+		f.allowed[port] = true
+	}
 	return nil
 }
 
-func (f *fakeFirewall) Deny(port int) error {
+func (f *fakeFirewall) Deny(ports ...int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.elevated++
 	if f.refuseDeny {
 		return errors.New("the user refused")
 	}
-	delete(f.allowed, port)
+	for _, port := range ports {
+		delete(f.allowed, port)
+	}
 	return nil
 }
 

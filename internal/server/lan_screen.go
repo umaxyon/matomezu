@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/firewall"
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
@@ -39,12 +40,15 @@ type LANScreenConfig struct {
 	SaveCert func([]byte) error
 }
 
-// LANScreenStatus は、LAN の画面の入口の様子。Addrs は、ほかのマシンのブラウザが開く番地（開いているときだけ）
+// LANScreenStatus は、LAN の画面の入口の様子。Addrs は、ほかのマシンのブラウザが開く番地（開いているときだけ。NAT の WSL では WSLプロキシが待つ Windows の番地）。
+// Firewall は、そのポートの規則の様子（規則を見る常駐で、ほかのマシンのブラウザから使うが入のときだけ）、WSLProxy は、WSLプロキシがそのポートで待つ様子（NAT の WSL で開いているときだけ）
 type LANScreenStatus struct {
-	Open   bool       `json:"open"`
-	Port   int        `json:"port,omitempty"`
-	Addrs  []string   `json:"addrs,omitempty"`
-	Failed HostFailed `json:"failed,omitempty"`
+	Open     bool               `json:"open"`
+	Port     int                `json:"port,omitempty"`
+	Addrs    []string           `json:"addrs,omitempty"`
+	Failed   HostFailed         `json:"failed,omitempty"`
+	Firewall firewall.State     `json:"firewall,omitempty"`
+	WSLProxy peer.WSLProxyState `json:"wslProxy,omitempty"`
 }
 
 // lanScreenCertAge は証明書の有効期間、lanScreenCertRenew は、期限までこれより短くなったら作り直す長さ
@@ -116,10 +120,10 @@ func (h *Hub) SetLANScreen(c LANScreenConfig) {
 	h.kickHostEntrance()
 }
 
-// applyLANScreen は、利用者の設定 want に合わせて LAN の画面の入口を開け閉めする。開いていれば、番地とホスト名に合わせて証明書を作り直す（e.mu を持って呼ぶ）。
-// 規則で許可している間だけ LAN でやり取りする常駐（gated）は、まだ開かない
-func (h *Hub) applyLANScreen(e *hostEntrance, want bool) {
-	want = want && e.screenConfig != nil && !e.gated()
+// applyLANScreen は、利用者の設定 on と、規則の許可 allowed（規則を見ない常駐ではいつも真）に合わせて LAN の画面の入口を開け閉めする。
+// 開いていれば、番地とホスト名に合わせて証明書を作り直す。NAT の WSL では、開いている間だけ WSLプロキシにそのポートで待つよう頼む（e.mu を持って呼ぶ）
+func (h *Hub) applyLANScreen(e *hostEntrance, on, allowed bool) {
+	want := on && allowed && e.screenConfig != nil
 	switch {
 	case want && e.screen == nil:
 		e.openLANScreen()
@@ -131,6 +135,71 @@ func (h *Hub) applyLANScreen(e *hostEntrance, want bool) {
 	default:
 		e.renameLANScreen()
 	}
+	if on && e.screenConfig != nil && e.rules() != nil {
+		e.status.Screen.Firewall = e.fwScreen
+	}
+	h.listenWSLProxyScreen(e)
+}
+
+// viaWSLProxy は、LAN から WSLプロキシを通して受けるか（NAT の WSL で、WSLプロキシが立たないと分かっていない間。e.mu を持って呼ぶ）
+func (e *hostEntrance) viaWSLProxy() bool {
+	return e.config.WSLProxy != nil && !e.wslNoProxy
+}
+
+// listenWSLProxyScreen は、LAN の画面の入口が開いている間だけ、WSLプロキシにそのポートで Windows の LAN で待つよう頼み、様子を写す（e.mu を持って呼ぶ）
+func (h *Hub) listenWSLProxyScreen(e *hostEntrance) {
+	link := e.wslLink()
+	if link == nil || !link.State().Ready() {
+		e.wslScreen = nil
+		e.screenProxyStatus(nil)
+		return
+	}
+	switch {
+	case e.screen != nil && (!link.ScreenListenAsked() || e.wslScreen != e.screen.srv):
+		ln, err := link.ListenScreen(e.screenConfig.Port)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "hosts: could not ask the WSL proxy to listen for the screen:", err)
+			break
+		}
+		srv := e.screen.srv
+		e.wslScreen = srv
+		go func() { _ = srv.ServeTLS(ln, "", "") }() // 受け口を閉じたら戻る
+	case e.screen == nil && link.ScreenListenAsked():
+		link.UnlistenScreen()
+		e.wslScreen = nil
+	}
+	e.screenProxyStatus(link)
+}
+
+// screenProxyStatus は、WSLプロキシがLAN の画面の入口のポートで待つ様子を、様子に写す（e.mu を持って呼ぶ。link は今の WSLプロキシか nil）。
+// WSLプロキシを通して受ける間は、ほかのマシンのブラウザが開く番地は Windows の物
+func (e *hostEntrance) screenProxyStatus(link *peer.WSLProxyLink) {
+	if e.screen == nil {
+		return
+	}
+	if !e.viaWSLProxy() {
+		e.status.Screen.WSLProxy = ""
+		return
+	}
+	e.status.Screen.WSLProxy, e.status.Screen.Addrs = "", nil
+	if link != nil {
+		e.status.Screen.WSLProxy, e.status.Screen.Addrs = link.ScreenState()
+	}
+}
+
+// wslScreenState は、WSLプロキシが LAN の画面の入口のポートで待つ様子が変わったとき: 様子を写し、Windows の番地に合わせて証明書を作り直し、窓に知らせる
+func (h *Hub) wslScreenState(e *hostEntrance, link *peer.WSLProxyLink) {
+	e.mu.Lock()
+	if e.closed || e.wslLink() != link || e.screen == nil {
+		e.mu.Unlock()
+		return
+	}
+	was := e.status
+	e.renameLANScreen()
+	e.screenProxyStatus(link)
+	now := e.status
+	e.mu.Unlock()
+	h.tellHostStatus(was, now)
 }
 
 // lanScreenNames は、LAN の画面の入口が受ける名前（e.mu を持って呼ぶ）: LAN の番地（WSLプロキシの物も）・ループバック・localhost・OS のホスト名とその .local
@@ -146,6 +215,12 @@ func (e *hostEntrance) lanScreenNames() *lanNames {
 	}
 	for _, a := range e.status.WSLProxyAddrs {
 		addIP(a)
+	}
+	if link := e.wslLink(); link != nil {
+		_, addrs := link.ScreenState()
+		for _, a := range addrs {
+			addIP(a)
+		}
 	}
 	addIP("127.0.0.1")
 	if name := strings.ToLower(e.config.OSHostName); name != "" && !strings.ContainsAny(name, " /:") {
@@ -207,6 +282,7 @@ func (e *hostEntrance) openLANScreen() {
 		fmt.Fprintln(os.Stderr, "hosts: the screen entrance stopped:", err)
 	}()
 	e.status.Screen = LANScreenStatus{Open: true, Port: port, Addrs: names.lan()}
+	e.screenProxyStatus(nil)
 }
 
 // renameLANScreen は、LAN の番地とホスト名が変わったら、受ける名前と証明書を作り直す（e.mu を持って呼ぶ。開き直さない）
@@ -222,7 +298,9 @@ func (e *hostEntrance) renameLANScreen() {
 	}
 	e.screen.cert.Store(cert)
 	e.screen.names.Store(names)
-	e.status.Screen.Addrs = names.lan()
+	if !e.viaWSLProxy() {
+		e.status.Screen.Addrs = names.lan()
+	}
 }
 
 // closeLANScreen は、LAN の画面の入口を閉じる（e.mu を持って呼ぶ）
