@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -166,7 +167,7 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 	if shownKinds == 0 || shownKinds == len(hub.kinds) {
 		t.Errorf("kinds shown to visitors = %d of %d", shownKinds, len(hub.kinds))
 	}
-	if string(seen["settings"]) != "{}" || string(user["settings"]) == "{}" {
+	if string(seen["settings"]) != "{}" {
 		t.Errorf("settings: user %s, visitor %s", user["settings"], seen["settings"])
 	}
 }
@@ -194,5 +195,49 @@ func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
 	}
 	if _, ok := changed["window"]; ok || string(changed["records"]) != "[]" || string(changed["counters"]) != "{}" {
 		t.Errorf("changed for a visitor = %s", e.data)
+	}
+}
+
+// 利用者が行った書き込み（ページの物・郵便・設定）の changed は、ビジターの窓には、ページと、値を渡す設定の項目だけが届く（郵便のレコードと、渡さない設定の項目は届かない）。
+// 読み物（GET /api/data）も同じに削る
+func TestAVisitorWindowSeesARealWriteTrimmed(t *testing.T) {
+	t.Parallel()
+	hub, _, c := bulkHub(t)
+	v := hub.JoinVisitor("k")
+	cleanup(t, func() { hub.Leave(v) })
+	<-v.ch // hello
+	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/paper:item-place", `{"item":"@matomezu/box:shape-nest-box","at":{"x":1,"y":2}}`, &engine.On{Page: "p1"}, "k1"),
+		step("@matomezu/base:mail-send", `{"from":"x","title":"t"}`, nil),
+		step("@matomezu/base:settings-set", `{"values":{"@matomezu/base:skin":"@matomezu/base:dark","@matomezu/base:keys":{"added":[],"removed":[]}}}`, nil),
+	}, Client: c.id, Seq: 1})
+	if err != nil || !done.OK {
+		t.Fatalf("perform = %+v, %v", done, err)
+	}
+	if own := drained(c); len(own) == 0 || !strings.Contains(string(own[0].data), "@matomezu/base:keys") {
+		t.Fatalf("the user's window got %v; the test hides nothing", own)
+	}
+	e := <-v.ch
+	var changed struct {
+		Pages    []struct{ ID string }      `json:"pages"`
+		Settings map[string]json.RawMessage `json:"settings"`
+		Records  []json.RawMessage          `json:"records"`
+		Client   string                     `json:"client"`
+	}
+	if e.name != "changed" || json.Unmarshal(e.data, &changed) != nil {
+		t.Fatalf("visitor got %s %s", e.name, e.data)
+	}
+	if len(changed.Pages) != 1 || changed.Pages[0].ID != "p1" || len(changed.Records) != 0 || changed.Client != "" ||
+		string(changed.Settings["@matomezu/base:skin"]) != `"@matomezu/base:dark"` || changed.Settings["@matomezu/base:keys"] != nil {
+		t.Fatalf("changed for a visitor = %s", e.data)
+	}
+	if len(drained(&client{conn: v})) != 0 {
+		t.Fatal("a visitor window got more than changed")
+	}
+	settings, _ := hub.Data()
+	data := hub.VisitorData(map[string]any{"settings": settings, "participantCalls": map[string]string{}})
+	shown, _ := data["settings"].(json.RawMessage)
+	if _, ok := data["participantCalls"]; ok || !strings.Contains(string(shown), "skin") || strings.Contains(string(shown), "keys") {
+		t.Fatalf("data for a visitor = %v %s", data, shown)
 	}
 }
