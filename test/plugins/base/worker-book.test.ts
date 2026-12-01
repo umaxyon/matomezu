@@ -29,7 +29,9 @@ describe("認可ステップを直に問う", () => {
           workroomWorkSubjects: ["t"],
           workroomWork: (room: string, read: { record(s: string, id: string): unknown }) => {
             const w = read.record("w", room) as { ticket?: string }
-            return w?.ticket ? { kind: "working", key: { subject: "t", id: w.ticket } } : { kind: "idle" }
+            return w?.ticket
+              ? { kind: "working", key: { subject: "t", id: w.ticket }, afterSwitch: "start" }
+              : { kind: "idle" }
           },
         },
       ],
@@ -129,7 +131,7 @@ describe("アノテーションは止めない", () => {
     id: "n1",
     annotation: "@matomezu/base:note",
     anchors: ["a"],
-    props: { text: "見て", bubble: true, addedAt: "2026-11-21T00:00:00.000Z" },
+    props: { workroom: "r2", text: "見て", bubble: true, addedAt: "2026-11-21T00:00:00.000Z" },
   }
   const world = yardWorld()
   const box = { id: "a", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: "a", body: "" } }
@@ -146,7 +148,7 @@ describe("アノテーションは止めない", () => {
       yardCtx(actor),
     )
 
-  test("ほかのワークルームの AI も、ワーカーブックの伝言に答えられる", () => {
+  test("ほかのワークルームの AI も、自分に送られたワーカーブックの伝言に答えられる", () => {
     expect(readNote({ kind: "ai", workroom: { id: "r2" } })).toMatchObject({ ok: true })
   })
 
@@ -232,7 +234,7 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
           {
             id: "s",
             workroomWorkSubjects: listed,
-            workroomWork: () => ({ kind: "working", key: { subject: kind, id: "k1" } }),
+            workroomWork: () => ({ kind: "working", key: { subject: kind, id: "k1" }, afterSwitch: "start" }),
           },
         ],
       ]),

@@ -19,6 +19,7 @@ import {
   disabledPluginsOf,
   hostNameOf,
   isParticipantAlive,
+  lanScreenOn,
   listedWorkroomsOf,
   participantLapsesAt,
   restoreSettings,
@@ -33,7 +34,14 @@ import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
 import { itemForAi, pageForAi, pageOutlineForAi, pagePlacedForAi, placedForAi } from "./ai-page"
-import { aiAnnotationsOf, aiBriefsOf, annotationsWithout, checkAnnotationLines, unexpiredOf } from "./annotations"
+import {
+  aiAnnotationsOf,
+  aiBriefsOf,
+  annotationsWithout,
+  checkAnnotationLines,
+  sentToRooms,
+  unexpiredOf,
+} from "./annotations"
 import { type Input, perform } from "./host-perform"
 import {
   checkBookLines,
@@ -362,12 +370,13 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuUpdateCheck?: (settings: string) => boolean }).matomezuUpdateCheck = settings =>
   updateCheckOn(assembled.catalog.core, restoreSettings(JSON.parse(settings)))
 
-// ほかのホストとつなぐか・ホスト名・利用者名・アバター（アセットの id。無ければ空）・AI 用ホストリストに載せるこのホストのワークルーム（利用者の設定で決まる。常駐が、ホストどうしの入口を開け閉めする前と、
+// ほかのホストとつなぐか・LAN のほかのマシンのブラウザから画面を使うか・ホスト名・利用者名・アバター（アセットの id。無ければ空）・AI 用ホストリストに載せるこのホストのワークルーム（利用者の設定で決まる。常駐が、ホストどうしの入口を開け閉めする前と、
 // AI にワークルームの一覧を答える前に読む。ホスト名は無ければ空）
 ;(globalThis as { matomezuHostSettings?: (settings: string) => string }).matomezuHostSettings = settings => {
   const s = restoreSettings(JSON.parse(settings))
   return JSON.stringify({
     connect: connectHostsOn(assembled.catalog.core, s),
+    lanScreen: lanScreenOn(assembled.catalog.core, s),
     name: hostNameOf(assembled.catalog.core, s) ?? "",
     userName: userNameOf(assembled.catalog.core, s),
     avatar: avatarOf(assembled.catalog.core, s),
@@ -423,6 +432,13 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuUnexpired?: (list: string, settings: string, now: string, kept: string) => string }
 ).matomezuUnexpired = (list, settings, now, kept) => unexpiredOf(assembled, list, settings, now, kept)
+
+// アノテーションの並びから、送り先のワークルーム（種類の recipient）が rooms（ワークルームの id の並び）に無い物を除く。
+// 種類を足したプラグインを無効にしていた間にワークルームが消えた物を、その種類が機能台帳に戻ったときに常駐が消す
+;(globalThis as { matomezuSentToRooms?: (list: string, rooms: string) => string }).matomezuSentToRooms = (
+  list,
+  rooms,
+) => sentToRooms(assembled, list, rooms)
 
 // 窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする（常駐が集めてログと AI に出す）。
 // 表に無い番号・形の合わないものは捨てる（窓が作った文は使わない）

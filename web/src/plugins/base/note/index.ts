@@ -3,23 +3,22 @@
 // AI が読んだかは readAt（AI が読んだ時点）で持ち、利用者が文か付ける先を変えると未読に戻る。
 // 読まれたあと、利用者トリガートークがあると会話の時点 talkedAt を持ち、そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
 // ロック中のブックにも付けられる（ロックはアノテーションを止めない）
-// 右クリックのメニューのコマンド note-new（押した物に伝言を書き始める）と、右サイドパネルで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
+// 右クリックのメニューのコマンド tell-ai（押した物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
 
 import { z } from "zod"
-import type { Annotation } from "../../../core/annotation"
+import { isAI, workroomOfActor } from "../../../core/actor"
+import type { Anchors, Annotation } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
 import { anchorsFor } from "../context-menu/anchor-targets"
 import { kit } from "../kit"
-import { RIGHT_SIDE_PANEL_OPEN } from "../right-side-panel"
-import { RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "../right-side-panel/state"
+import { MARK_ADD } from "../mark"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
-import { type InPlaceDraft, inPlaceText, NO_DRAFT } from "../utils/in-place"
 import { hasOpenedPage } from "../utils/opened-page"
 import { refusalMessage } from "../utils/refusal"
 import { expiryFrom, NOTE_EXPIRY } from "./expiry"
-import { NEW_NOTE, NOTE_PANEL_ID } from "./panel-id"
+import { NEW_NOTE } from "./panel-id"
 
 // 伝える文（空白だけの文は書かない。画面の「付ける」「再送」も、これで押せるかを決める）
 export const NoteTextSchema = z
@@ -29,6 +28,7 @@ export const NoteTextSchema = z
 const TEXT = NoteTextSchema
 
 const NoteSchema = z.strictObject({
+  workroom: z.string().min(1), // 送り先のワークルームの id（その AI だけが読み、知らされる）
   text: TEXT, // 伝える文
   bubble: z.boolean(), // 吹き出しを出すか（出さなければ、たたんだ伝言の絵だけ）
   addedAt: z.string(), // 付けた時点
@@ -41,17 +41,18 @@ export const NOTE = kit.defineAnnotation({
   id: "note",
   title: "Note",
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (it stays, marked read; keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). talkedAt is when the user talked to AI after it was read; the note is removed when the user's note expiry has passed since then (unless it is set to never).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (it stays, marked read; keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). talkedAt is when the user talked to AI after it was read; the note is removed when the user's note expiry has passed since then (unless it is set to never).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
+  recipient: p => p.workroom,
   aiBrief: p => p.text, // 利用者の文（長ければ core が切る）
   expiresAt: (p, setting) => (p.talkedAt ? expiryFrom(p.talkedAt, setting(NOTE_EXPIRY.id)) : null),
-  // 送信トレイでは文を出し、取消で消し、押すと右サイドパネルで開く
+  // 送信トレイでは文を出し、取消で消し、押すとそばのスタンドで開く
   listed: {
     addedAt: (p: NoteProps) => p.addedAt,
     text: (p: NoteProps) => p.text,
     withdraw: { action: kit.name("note-remove"), args: id => ({ note: id }) },
-    panel: kit.name("note-panel"),
+    open: kit.name("note-open"),
   },
 })
 
@@ -87,11 +88,12 @@ export const NOTE_ADD = kit.defineAction({
   id: "note-add",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Add a note to things in the book (only the user adds notes): anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. Returns the new note's id.",
+    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. Returns the new note's id.",
   title: "Add note",
   target: "annotations",
   userOnly: true,
   args: z.strictObject({
+    workroom: z.string().min(1),
     anchors: AnchorsArg,
     text: TEXT,
     bubble: z.boolean().optional(),
@@ -101,7 +103,7 @@ export const NOTE_ADD = kit.defineAction({
       ctx.newId,
       annotations.map(a => a.id),
     )
-    const props: NoteProps = { text: args.text, bubble: args.bubble ?? true, addedAt: ctx.now }
+    const props: NoteProps = { workroom: args.workroom, text: args.text, bubble: args.bubble ?? true, addedAt: ctx.now }
     const note: Annotation = { id, annotation: NOTE.id, anchors: args.anchors, props }
     return { next: { page, annotations: [...annotations, note] }, result: { note: id } }
   },
@@ -111,54 +113,48 @@ export const NOTE_UPDATE = kit.defineAction({
   id: "note-update",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Change a note's text, the things it is on (anchors; the bubble stands by the last), or whether it shows a bubble (only the user). Changing the text or the things it is on makes it unread again. Refused if nothing changes.",
+    "Change a note's text or whether it shows a bubble (only the user). Changing the text makes it unread again (sent again). Refused if nothing changes.",
   title: "Change note",
   target: "annotations",
   userOnly: true,
   args: z.strictObject({
     note: z.string().min(1),
     text: TEXT.optional(),
-    anchors: AnchorsArg.optional(),
     bubble: z.boolean().optional(),
   }),
-  run: ({ page, annotations }, { note, anchors, ...change }) => {
-    const found = findNote(annotations, note)
-    const moved = anchors ?? found?.anchors
-    const sameAnchors =
-      !!found && !!moved && moved.length === found.anchors.length && moved.every((id, i) => found.anchors[i] === id)
+  run: ({ page, annotations }, { note, ...change }) => {
     const next = changeNote(annotations, note, p => {
       const changed = { ...p, ...change }
-      const sameText = changed.text === p.text
-      if (sameText && sameAnchors) return changed.bubble === p.bubble ? null : changed
+      if (changed.text === p.text) return changed.bubble === p.bubble ? null : changed
       const { readAt: _, talkedAt: __, ...unread } = changed
       return unread
     })
-    const placed =
-      next && moved ? next.map(a => (a.id === note && a.annotation === NOTE.id ? { ...a, anchors: moved } : a)) : next
-    return placed ? { next: { page, annotations: placed }, result: {} } : null
+    return next ? { next: { page, annotations: next }, result: {} } : null
   },
 })
 
 export const NOTE_READ = kit.defineAction({
   id: "note-read",
   attach: { annotations: [NOTE.id] },
-  aiDescription: "Tell the user a note reached AI: it is marked read. Refused if it is already read.",
+  aiDescription:
+    "Tell the user a note reached AI: it is marked read. Refused if it is already read, or if it is sent to a workroom other than yours.",
   title: "Mark note read",
   target: "annotations",
   args: ID_ARGS,
   run: ({ page, annotations }, args, ctx) => {
     const props = noteIn(annotations, args.note)
-    if (!props || props.readAt) return null
+    if (!props || props.readAt || (isAI(ctx.actor) && props.workroom !== workroomOfActor(ctx.actor))) return null
     const next = changeNote(annotations, args.note, p => ({ ...p, readAt: ctx.now }))
     return next ? { next: { page, annotations: next }, result: {} } : null
   },
 })
 
-// 利用者トリガートークのとき（matomezu が行う）: 読まれていて、まだ会話の時点の無い伝言に、会話の時点を付ける（そこから伝言期限が数え始まる）
+// 利用者トリガートークのとき（matomezu が行う）: 話した AI のワークルームに送った伝言のうち、読まれていて、まだ会話の時点の無い物に、会話の時点を付ける（そこから伝言期限が数え始まる）
 export const NOTE_TALKED = kit.defineAction({
   id: "note-talked",
   attach: { annotations: [NOTE.id] },
-  aiDescription: "Done by matomezu when the user talks to AI: the notes AI has read start their expiry.",
+  aiDescription:
+    "Done by matomezu when the user talks to AI: the notes sent to that AI's workroom that it has read start their expiry.",
   title: "Start note expiry",
   target: "annotations",
   userOnly: true,
@@ -169,7 +165,7 @@ export const NOTE_TALKED = kit.defineAction({
     const next = annotations.map(a => {
       if (a.annotation !== NOTE.id) return a
       const p = a.props as NoteProps
-      if (!p.readAt || p.talkedAt) return a
+      if (!p.readAt || p.talkedAt || p.workroom !== ctx.talkedWorkroom) return a
       changed = true
       return { ...a, props: { ...p, talkedAt: ctx.now } }
     })
@@ -190,72 +186,98 @@ export const NOTE_REMOVE = kit.defineAction({
     return next ? { next: { page, annotations: next }, result: {} } : null
   },
 })
-export { type NOTE_BIRDS, NOTE_STATES } from "./birds-state"
 export { NOTE_EXPIRY } from "./expiry"
 
-// 伝言のコマンド: 右クリックで押した物（アンカーの付いた物）に、伝言を新しく書き始める（右サイドパネルを伝言の中身で開く）。UI マッピングの anchorMenu に置く
-// 押した物 anchor から書き始める: 付ける先は、押した物が選んでいる物のうちなら選んでいる物の全部（押した物を最後に）、でなければ押した物だけ。
-// 伝言の中身は選択に従うので、開くと右サイドパネルが選択を付ける先にする（カレントは押した物）
-export const NOTE_NEW = kit.defineCommand({
-  id: "note-new",
-  title: "Note to AI",
-  performs: [NOTE_ADD.id],
+// 近くのスタンドで書いている伝言（ステージごと。ブックのデータには入れない）: 開いたページ page と、何を開いているか note。
+// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text を持ち、
+// 付けた伝言は、書き直している文 text（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
+export type NoteStandState =
+  | { page: string; note: typeof NEW_NOTE; anchors: Anchors; workroom: string; text: string; landed?: string }
+  | { page: string; note: string; text?: string }
+export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "stage" })
+
+// 送り先をまだ選んでいない値（スタンドが、選べる行の先頭を選んでいるものとして出す）
+export const NO_RECIPIENT = ""
+
+// この窓で前に選んだ送り先（「AIに伝える」を開いたときに選んでおく。選び直したときと、付けたときに書く）
+export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note-last-recipient", scope: "window" })
+
+// 新しく書く伝言か
+export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandState, { note: typeof NEW_NOTE }> =>
+  stand.note === NEW_NOTE
+
+// 伝言のコマンド: 右クリックで押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。UI マッピングの anchorMenu に置く。
+// 付ける先は、押した物が選んでいる物のうちなら選んでいる物の全部（押した物を最後に）、でなければ押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
+// ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
+const lastRecipient = (ctx: CommandContext): string => {
+  const last = ctx.pluginState(NOTE_LAST_RECIPIENT)
+  return last === NO_STATE ? NO_RECIPIENT : last
+}
+
+export const TELL_AI = kit.defineCommand({
+  id: "tell-ai",
+  title: "Tell AI",
+  performs: [NOTE_ADD.id, MARK_ADD.id],
   run: (ctx, a, anchor: string) => {
-    a.command(RIGHT_SIDE_PANEL_OPEN.id, {
-      widget: NOTE_PANEL_ID,
-      subject: NEW_NOTE,
+    if (ctx.page === NO_PAGE) return
+    const page = ctx.page.id
+    a.updatePluginState(NOTE_STAND, () => ({
+      page,
+      note: NEW_NOTE,
       anchors: anchorsFor(anchor, ctx.stage.selection),
-      current: anchor,
-    })
+      workroom: lastRecipient(ctx),
+      text: "",
+    }))
   },
   when: hasOpenedPage,
 })
 
-// 右サイドパネルで書いている伝言の文（target は伝言の id。新しく書く伝言なら NEW_NOTE）。無ければ、伝言の今の文のまま。
-// 書くのはパネルのテキストForm で、パネルの中身が外れたら消す（閉じたときと、外で文が変わって書き始め直すとき）
-export const NOTE_DRAFT = kit.definePluginStateOf<InPlaceDraft>()({ id: "note-draft", scope: "stage" })
+// 付けた伝言 note を、ページ page のその伝言のそばのスタンドで開く（吹き出し・角の絵・送信トレイの行から）。同じ伝言を書き直している間は、書きかけを残す
+export const NOTE_OPEN = kit.defineCommand({
+  id: "note-open",
+  title: "Open note",
+  run: (ctx, a, args: { note: string; page: string }) => {
+    const now = ctx.pluginState(NOTE_STAND)
+    if (now !== NO_STATE && now.note === args.note) return
+    a.updatePluginState(NOTE_STAND, () => ({ page: args.page, note: args.note }))
+  },
+  when: hasOpenedPage,
+})
 
-// 付ける先の並び: カレントを最後にする（吹き出しはカレントに出る）
-export const orderedAnchors = (open: RightSidePanelOpen): string[] =>
-  open.anchors.includes(open.current)
-    ? [...open.anchors.filter(id => id !== open.current), open.current]
-    : [...open.anchors]
-
-// 右サイドパネルの伝言 open で、文 text を送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）。
-// 新しく書く伝言は、文が書けていて付ける先があれば付ける。付けた伝言は、付ける先があり、文が変わったか付ける先が動いたら、変わった物だけを送る
+// スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）。
+// 新しく書く伝言は、文が書けていて、送り先を選んでいれば付ける。付けた伝言は、文が書けていて変わったら再送する
 export function noteSendOf(
-  open: RightSidePanelOpen,
-  text: string,
+  stand: NoteStandState,
   note: Annotation | undefined,
 ):
-  | { action: typeof NOTE_ADD.id; args: { anchors: string[]; text: string } }
-  | { action: typeof NOTE_UPDATE.id; args: { note: string; text?: string; anchors?: string[] } }
+  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: string[]; text: string } }
+  | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
   | null {
-  const next = orderedAnchors(open)
-  const written = NoteTextSchema.safeParse(text).success
-  if (next.length === 0) return null
-  if (!note) return open.subject === NEW_NOTE && written ? { action: NOTE_ADD.id, args: { anchors: next, text } } : null
-  const textChanged = written && text !== (note.props as NoteProps).text
-  const moved = next.length !== note.anchors.length || next.some((a, i) => note.anchors[i] !== a)
-  if (!textChanged && !moved) return null
-  return {
-    action: NOTE_UPDATE.id,
-    args: { note: note.id, ...(textChanged ? { text } : {}), ...(moved ? { anchors: next } : {}) },
+  if (isNewNote(stand)) {
+    if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
+    return { action: NOTE_ADD.id, args: { workroom: stand.workroom, anchors: [...stand.anchors], text: stand.text } }
   }
+  if (!note || stand.text === undefined || !NoteTextSchema.safeParse(stand.text).success) return null
+  return stand.text === (note.props as NoteProps).text
+    ? null
+    : { action: NOTE_UPDATE.id, args: { note: note.id, text: stand.text } }
 }
 
-// ctx のステージの右サイドパネルで書いている伝言を、送るときの物（伝言を出していないか、送れなければ null）
+// 新しく書く伝言のスタンドで選んでいるものとする送り先: 選んだワークルームが空室でなければそれ、選んでいないか空室になったら、空室でない先頭のワークルーム（無ければ NO_RECIPIENT）。
+// occupied は空室でないワークルームの id（並べる順）。スタンドは、これを送り先に書いておく（送るコマンドは書いてある送り先で送る）
+export const shownRecipient = (workroom: string, occupied: readonly string[]): string =>
+  occupied.includes(workroom) ? workroom : (occupied[0] ?? NO_RECIPIENT)
+
+// ctx のステージのスタンドで書いている伝言を、送るときの物（開いたページを出していないか、送れなければ null）
 function sendIn(ctx: CommandContext) {
-  const open = ctx.pluginState(RIGHT_SIDE_PANEL_STATE)
-  if (open === NO_STATE || open.widget !== NOTE_PANEL_ID) return null
-  const note = ctx.annotations.find(a => a.id === open.subject && a.annotation === NOTE.id)
-  if (!note && open.subject !== NEW_NOTE) return null
-  const draft = inPlaceText(ctx, NOTE_DRAFT, open.subject)
-  const text = draft !== NO_DRAFT ? draft : note ? (note.props as NoteProps).text : ""
-  return noteSendOf(open, text, note)
+  const stand = ctx.pluginState(NOTE_STAND)
+  if (stand === NO_STATE || ctx.page === NO_PAGE || ctx.page.id !== stand.page) return null
+  const note = ctx.annotations.find(a => a.id === stand.note && a.annotation === NOTE.id)
+  if (!note && !isNewNote(stand)) return null
+  return noteSendOf(stand, note)
 }
 
-// 右サイドパネルで書いている伝言を送る（新しく書く伝言は付け、付けた伝言は再送する）。送れたら閉じ、断られたらトーストで知らせる
+// スタンドで書いている伝言を送る（新しく書く伝言は付け、付けた伝言は再送する）。送れたら閉じ、断られたらトーストで知らせる
 export const NOTE_SEND = kit.defineCommand({
   id: "note-send",
   title: "Send",
@@ -268,8 +290,8 @@ export const NOTE_SEND = kit.defineCommand({
       a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("The note was refused")) })
       return
     }
-    a.resetPluginState(NOTE_DRAFT)
-    a.resetPluginState(RIGHT_SIDE_PANEL_STATE)
+    if (send.action === NOTE_ADD.id) a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
+    a.resetPluginState(NOTE_STAND)
   },
   when: ctx => sendIn(ctx) !== null,
 })
@@ -280,3 +302,5 @@ export const NOTE_TEXT_KEY_SCOPE = kit.defineKeyScope({ id: "note-text", title: 
 export const NOTE_KEYS = [
   kit.defineKey({ id: "note-send-mod-enter", key: "Mod+Enter", command: NOTE_SEND.id, scope: NOTE_TEXT_KEY_SCOPE.id }),
 ]
+
+export { RECIPIENT_PRESENT } from "./recipient-present"

@@ -1,4 +1,5 @@
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { tellStand } from "./helpers/note"
 import { addBox, items, onPaper, zoomOf } from "./helpers/paper"
 
 // 始の箱の port の〇から、終の箱へ線を引く
@@ -24,7 +25,9 @@ async function connect(page: Page, to: { x: number; y: number }, port: "r" | "b"
   return line
 }
 
-async function markLine(page: Page, line: ReturnType<typeof page.locator>, kind: string) {
+// 線 line に、テストの用意の口で参加させた AI（ワークルーム e2e）へのマークを付ける
+async function markLine(page: Page, line: ReturnType<typeof page.locator>) {
+  await joinedAiAuth()
   // 線の最初の区間の真ん中を右クリックする
   const pts = (await line.locator("polyline").first().getAttribute("points"))!
     .split(" ")
@@ -36,18 +39,17 @@ async function markLine(page: Page, line: ReturnType<typeof page.locator>, kind:
     y: paperBox.y + ((pts[0]![1]! + pts[1]![1]!) / 2) * zoom,
   }
   await page.mouse.click(at.x, at.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに示す" }).click()
-  const picker = page.getByRole("group", { name: "マークを付ける" })
-  await picker.getByRole("button", { name: kind }).click()
-  await expect(picker).toHaveCount(0)
+  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝える" }).click()
+  await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
 }
 
 test("横向きの直線に付けた鳥は、線の上に立つ（動きを減らす設定では線の真ん中）", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(BOOK_SCREEN_URL)
   const line = await connect(page, { x: 550, y: 150 })
-  await markLine(page, line, "ツナギドリ")
-  const bird = page.getByRole("button", { name: "ツナギドリ" })
+  await markLine(page, line)
+  const bird = page.getByRole("button", { name: "e2eへのマーク" })
   await expect(bird).toHaveCount(1)
   const stroke = (await line.locator("polyline").first().boundingBox())!
   const w = (await bird.boundingBox())!
@@ -59,8 +61,8 @@ test("折れ線に付けた鳥は、一番長い横の区間の上に立つ", as
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(BOOK_SCREEN_URL)
   const line = await connect(page, { x: 550, y: 330 })
-  await markLine(page, line, "スズメ")
-  const bird = page.getByRole("button", { name: "スズメ" })
+  await markLine(page, line)
+  const bird = page.getByRole("button", { name: "e2eへのマーク" })
   await expect(bird).toHaveCount(1)
   const stroke = (await line.locator("polyline").first().boundingBox())!
   const w = (await bird.boundingBox())!
@@ -72,8 +74,8 @@ test("折れ線に付けた鳥は、一番長い横の区間の上に立つ", as
 test("縦の直線に付けた鳥は、線の真ん中の周りを回る", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   const line = await connect(page, { x: 150, y: 400 }, "b")
-  await markLine(page, line, "インコ")
-  const bird = page.getByRole("button", { name: "インコ" })
+  await markLine(page, line)
+  const bird = page.getByRole("button", { name: "e2eへのマーク" })
   await expect(bird).toHaveCount(1)
   const stroke = (await line.locator("polyline").first().boundingBox())!
   const centre = { x: stroke.x + stroke.width / 2, y: stroke.y + stroke.height / 2 }
@@ -113,8 +115,8 @@ test("線に付けた鳥のスタンドの空き（鳥のいない所）は、�
   await page.goto(BOOK_SCREEN_URL)
   const line = await connect(page, { x: 550, y: 330 })
   await addBox(page, 400, 100, "上")
-  await markLine(page, line, "ツナギドリ")
-  await expect(page.getByRole("button", { name: "ツナギドリ" })).toHaveCount(1)
+  await markLine(page, line)
+  await expect(page.getByRole("button", { name: "e2eへのマーク" })).toHaveCount(1)
   const empty = await onPaper(page, 900, 520)
   await page.mouse.click(empty.x, empty.y)
   const above = items(page).filter({ hasText: "上" })

@@ -9,6 +9,7 @@ import { createBookIn } from "../../web/src/plugins/base"
 import { isShown } from "../../web/src/store/commands"
 import { createMatomezu } from "../../web/src/store/create"
 import { definePlugin } from "../../web/src/store/plugin"
+import { joinedWorkroom } from "../support"
 
 const PLAIN = definePageType({
   id: "plain:note",
@@ -25,7 +26,7 @@ const PLAIN = definePageType({
   tokens: [],
 })
 
-// 伝言とマークを外したタイプのページを 1 枚持つブックを開いた store と、そのページの id
+// 伝言とマークを外したタイプのページを 1 枚持つブックを開き、AI の参加したワークルームを作った store と、そのページの id
 function ready() {
   let n = 0
   const store = createMatomezu({
@@ -36,27 +37,24 @@ function ready() {
   store.use([definePlugin({ id: "plain", pageTypes: [PLAIN] })])
   createBookIn(store, "s1", { into: HOME_ID, title: "メモ", page: { type: PLAIN.id } })
   const page = Object.values(store.state.getState().books).flatMap(pagesOf)[0]?.id ?? ""
+  joinedWorkroom(store)
   return { store, page }
 }
 
 test("伝言とマークを外したタイプのページには、伝言もマークも付けられない", () => {
   const { store, page } = ready()
   const on = { page }
-  expect(store.actions.perform("@matomezu/base:note-add", { anchors: ["x"], text: "x" }, on)).toEqual({
+  expect(store.actions.perform("@matomezu/base:note-add", { workroom: "w", anchors: ["x"], text: "x" }, on)).toEqual({
     ok: false,
     reason: "not-allowed",
   })
-  expect(store.actions.perform("@matomezu/base:mark-add", { anchors: ["x"], kind: "inko" }, on)).toEqual({
+  expect(store.actions.perform("@matomezu/base:mark-add", { workroom: "w", anchors: ["x"] }, on)).toEqual({
     ok: false,
     reason: "not-allowed",
   })
 })
 
-test("伝言とマークを外したタイプのページでは、右クリックの「AIに伝言」「AIに示す」を出さない", () => {
+test("伝言とマークを外したタイプのページでは、右クリックの「AIに伝える」を出さない", () => {
   const { store } = ready()
-  const shown = () =>
-    ["@matomezu/base:note-new", "@matomezu/base:mark-new"].map(id =>
-      isShown(store, store.state.getState(), "s1", id as never),
-    )
-  expect(shown()).toEqual([false, false])
+  expect(isShown(store, store.state.getState(), "s1", "@matomezu/base:tell-ai" as never)).toBe(false)
 })

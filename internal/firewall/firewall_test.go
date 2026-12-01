@@ -50,6 +50,25 @@ func TestScriptsTakeOnlyPorts(t *testing.T) {
 			t.Errorf("DenyScript(%d) took it", p)
 		}
 	}
+	if _, err := AllowScript(); err == nil {
+		t.Error("AllowScript took no ports")
+	}
+	if _, err := AllowScript(47391, 0); err == nil {
+		t.Error("AllowScript took a port that is not one among others")
+	}
+	// 1 回の許可で、どのポートにも 2 本の規則を作り、mDNS の規則は 1 本
+	both, _ := AllowScript(47391, 50123)
+	for _, name := range []string{"'matomezu-tcp-47391'", "'matomezu-tcp-47391-block'", "'matomezu-tcp-50123'", "'matomezu-tcp-50123-block'"} {
+		if !strings.Contains(both, "New-NetFirewallRule -Name "+name) {
+			t.Errorf("AllowScript of 2 ports does not make %s", name)
+		}
+	}
+	if strings.Count(both, "New-NetFirewallRule -Name '"+MDNSRuleName+"'") != 1 || strings.Count(both, dropExeRules) != 1 {
+		t.Error("AllowScript of 2 ports makes the mDNS rule or drops the exe rules more than once")
+	}
+	if deny, _ := DenyScript(47391, 50123); !strings.Contains(deny, "-Name 'matomezu-tcp-50123-block'") || !strings.Contains(deny, "-Name 'matomezu-tcp-47391-block'") {
+		t.Error("DenyScript of 2 ports does not remove both")
+	}
 	if _, err := MoveScript(47391, 47391); err == nil {
 		t.Error("MoveScript took the same port")
 	}

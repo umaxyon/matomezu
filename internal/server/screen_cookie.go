@@ -5,49 +5,84 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math/big"
 	"net"
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
 
 // 画面 cookie: 画面からの入口（screen で包んだ物）は、画面 cookie を持つブラウザの cookie の鍵がある頼みだけを通す。
-// 鍵はブラウザの cookie にだけ置き、常駐は鍵のハッシュだけを持つ。cookie のコードは、常駐がブラウザを開くときの URL にだけ載せ、どの返事にも載せない。
-// AI はコードも鍵も受け取れず、自分では画面の頼みを通せない
+// 鍵はブラウザの cookie にだけ置き、常駐は鍵のハッシュだけを持つ。鍵を渡すコードは 2 つ:
+//   - 常駐がブラウザを開く URL のコード: その URL にだけ載せ、どの返事にも載せない（matomezu open）
+//   - 画面コード: 画面がほかのマシンのブラウザのために出し（画面の口の返事にだけ載せる）、利用者がほかのマシンのブラウザで打つ。1 つだけ持ち、出し直すと前の物は消える。
+//     打ち間違いは、打った者を問わずコードごとに数え、上限で消す
+// AI はコードも鍵も受け取れず、自分では画面の頼みを通せない。鍵ごとに、役（CookieRole）と、コードを受けたブラウザの名前と開いた所を持ち、画面の一覧で取り消せる
 
 const (
-	// cookieCodeTTL はcookie のコードが使える長さ
+	// cookieCodeTTL はcookie のコードが使える長さ（常駐がブラウザを開く URL のコードも画面コードも）
 	cookieCodeTTL = 5 * time.Minute
-	// maxCookieKeys は持つ鍵の数の上限（最後に使った順に残す）
+	// maxCookieKeys は役ごとに持つ鍵の数の上限（最後に使った順に残す）
 	maxCookieKeys = 20
 	// cookieAge は cookie の有効期間
 	cookieAge = 400 * 24 * time.Hour
 	// cookieUsedEvery は、使った時刻を保存し直す間隔（頼みのたびには書かない）
 	cookieUsedEvery = 10 * time.Minute
+	// browserCodeDigits は画面コードの桁数
+	browserCodeDigits = 6
+	// browserCodeTries は、画面コードを打ち間違えてよい回数（超えたらそのコードは消える）
+	browserCodeTries = 5
 )
 
-// CookieKey は画面 cookie を持つブラウザの鍵のハッシュと、最後に使った時刻
+// CookieRole は画面 cookie の役
+type CookieRole string
+
+// CookieRoleUser は、手元の画面と同じに使える役
+const CookieRoleUser CookieRole = "user"
+
+// CookieKey は画面 cookie を持つブラウザの鍵のハッシュと、最後に使った時刻・役・コードを受けたブラウザ（User-Agent から決めた名前）と開いた所（ループバックなら空）・足した時刻
 type CookieKey struct {
-	Hash string    `json:"hash"`
-	Used time.Time `json:"used"`
+	Hash    string     `json:"hash"`
+	Used    time.Time  `json:"used"`
+	Role    CookieRole `json:"role,omitempty"`
+	Browser string     `json:"browser,omitempty"`
+	OS      string     `json:"os,omitempty"`
+	From    string     `json:"from,omitempty"`
+	Added   time.Time  `json:"added,omitzero"`
+}
+
+// browserCode は画面コードの中身
+type browserCode struct {
+	code   string
+	expiry time.Time
+	role   CookieRole
+	missed int
 }
 
 // ScreenCookies は画面 cookie（コードと鍵のハッシュ）。save は鍵の並びが変わったときの保存（無ければ保存しない）
 type ScreenCookies struct {
-	mu    sync.Mutex
-	codes map[string]time.Time // コード → 期限
-	keys  []CookieKey
-	saved map[string]time.Time // ハッシュ → 保存した使った時刻
-	save  func([]CookieKey) error
-	now   func() time.Time
+	mu          sync.Mutex
+	codes       map[string]time.Time // 常駐がブラウザを開く URL のコード → 期限
+	browserCode *browserCode         // 画面コード（無ければ nil）
+	keys        []CookieKey
+	saved       map[string]time.Time     // ハッシュ → 保存した使った時刻
+	revoked     map[string]chan struct{} // ハッシュ → 取り消したら閉じる（その鍵でつないでいる知らせを切る）
+	save        func([]CookieKey) error
+	now         func() time.Time
 }
 
-// NewScreenCookies は、保存してあった鍵 keys を持つ画面 cookie を作る
+// NewScreenCookies は、保存してあった鍵 keys を持つ画面 cookie を作る（役の無い鍵は、役ができる前に手元で作った物なので利用者の役）
 func NewScreenCookies(keys []CookieKey, save func([]CookieKey) error) *ScreenCookies {
-	p := &ScreenCookies{codes: map[string]time.Time{}, keys: append([]CookieKey(nil), keys...), saved: map[string]time.Time{}, save: save, now: time.Now}
-	for _, k := range keys {
+	p := &ScreenCookies{codes: map[string]time.Time{}, keys: append([]CookieKey(nil), keys...), saved: map[string]time.Time{}, revoked: map[string]chan struct{}{}, save: save, now: time.Now}
+	for i, k := range p.keys {
+		if k.Role == "" {
+			p.keys[i].Role = CookieRoleUser
+		}
 		p.saved[k.Hash] = k.Used
 	}
 	return p
@@ -88,8 +123,15 @@ func (p *ScreenCookies) DropCode(code string) {
 	delete(p.codes, code)
 }
 
-// Redeem はコードを 1 度だけ受け付け、新しい鍵を作って返す。コードが無い・使った・期限切れなら false
-func (p *ScreenCookies) Redeem(code string) (secret string, ok bool) {
+// Visit は、コードを受けたブラウザ（鍵に覚える名前と開いた所）
+type Visit struct {
+	Browser string
+	OS      string
+	From    string
+}
+
+// Redeem は常駐がブラウザを開く URL のコードを 1 度だけ受け付け、新しい鍵（利用者の役）を作って返す。コードが無い・使った・期限切れなら false
+func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
@@ -98,20 +140,71 @@ func (p *ScreenCookies) Redeem(code string) (secret string, ok bool) {
 	if !found || !exp.After(now) {
 		return "", false
 	}
-	secret = randomHex()
-	p.keys = append(p.keys, CookieKey{Hash: hashOf(secret), Used: now})
-	p.trim()
-	p.persist()
-	return secret, true
+	return p.addKeyLocked(CookieRoleUser, v, now), true
 }
 
-// trim は鍵を、最後に使った順に maxCookieKeys 件へ絞る
-func (p *ScreenCookies) trim() {
-	if len(p.keys) <= maxCookieKeys {
-		return
+// NewBrowserCode は画面コードを作る（前の画面コードは消える）。期限を返す
+func (p *ScreenCookies) NewBrowserCode(role CookieRole) (code string, expiry time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		panic(err) // 乱数が読めないなら、コードを作れない
 	}
+	code = fmt.Sprintf("%0*d", browserCodeDigits, n.Int64())
+	p.browserCode = &browserCode{code: code, expiry: p.now().Add(cookieCodeTTL), role: role}
+	return code, p.browserCode.expiry
+}
+
+// RedeemBrowserCode は画面コードを 1 度だけ受け付け、コードを出したときの役の新しい鍵を作って返す。
+// 違えば打ち間違いを数え、browserCodeTries を超えたらコードを消す。期限切れ・無いなら false
+func (p *ScreenCookies) RedeemBrowserCode(code string, v Visit) (secret string, ok bool) {
+	code = strings.Join(strings.Fields(code), "")
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	s := p.browserCode
+	if s == nil {
+		return "", false
+	}
+	if !s.expiry.After(now) {
+		p.browserCode = nil
+		return "", false
+	}
+	if subtle.ConstantTimeCompare([]byte(code), []byte(s.code)) != 1 {
+		s.missed++
+		if s.missed >= browserCodeTries {
+			p.browserCode = nil
+		}
+		return "", false
+	}
+	p.browserCode = nil
+	return p.addKeyLocked(s.role, v, now), true
+}
+
+// addKeyLocked は新しい鍵を足して保存し、鍵を返す（p.mu を持って呼ぶ）
+func (p *ScreenCookies) addKeyLocked(role CookieRole, v Visit, now time.Time) string {
+	secret := randomHex()
+	p.keys = append(p.keys, CookieKey{Hash: hashOf(secret), Used: now, Role: role, Browser: v.Browser, OS: v.OS, From: v.From, Added: now})
+	p.trim()
+	p.persist()
+	return secret
+}
+
+// trim は鍵を、役ごとに、最後に使った順に maxCookieKeys 件へ絞る（外した鍵でつないでいる知らせも切る）
+func (p *ScreenCookies) trim() {
 	sort.SliceStable(p.keys, func(i, j int) bool { return p.keys[i].Used.After(p.keys[j].Used) })
-	p.keys = p.keys[:maxCookieKeys]
+	count := map[CookieRole]int{}
+	kept := p.keys[:0]
+	for _, k := range p.keys {
+		count[k.Role]++
+		if count[k.Role] > maxCookieKeys {
+			p.cutLocked(k.Hash)
+			continue
+		}
+		kept = append(kept, k)
+	}
+	p.keys = kept
 }
 
 func (p *ScreenCookies) persist() {
@@ -127,8 +220,15 @@ func (p *ScreenCookies) persist() {
 
 // Check は鍵が画面 cookie の鍵か（合えば最後に使った時刻を更新し、しばらく経っていれば保存し直す）
 func (p *ScreenCookies) Check(secret string) bool {
+	_, ok := p.find(secret, Visit{})
+	return ok
+}
+
+// find は鍵の CookieKey（合えば最後に使った時刻を更新し、しばらく経っていれば保存し直す）。
+// 名前を覚えていない鍵（名前を覚える前に作った物）は、使ったブラウザ v の名前を覚えて保存し直す（開いた所は作ったときの物のまま）
+func (p *ScreenCookies) find(secret string, v Visit) (CookieKey, bool) {
 	if secret == "" {
-		return false
+		return CookieKey{}, false
 	}
 	h := hashOf(secret)
 	p.mu.Lock()
@@ -137,13 +237,88 @@ func (p *ScreenCookies) Check(secret string) bool {
 	for i := range p.keys {
 		if subtle.ConstantTimeCompare([]byte(p.keys[i].Hash), []byte(h)) == 1 {
 			p.keys[i].Used = now
-			if now.Sub(p.saved[h]) >= cookieUsedEvery {
+			named := p.keys[i].Browser == "" && p.keys[i].OS == "" && (v.Browser != "" || v.OS != "")
+			if named {
+				p.keys[i].Browser, p.keys[i].OS = v.Browser, v.OS
+			}
+			if named || now.Sub(p.saved[h]) >= cookieUsedEvery {
 				p.persist()
 			}
+			return p.keys[i], true
+		}
+	}
+	return CookieKey{}, false
+}
+
+// browserIDLen は、画面に見せる鍵の id（ハッシュの頭）の長さ
+const browserIDLen = 16
+
+// ScreenBrowser は、画面の一覧に見せる 1 つのブラウザ（鍵の id はハッシュの頭。鍵そのものは見せない）
+type ScreenBrowser struct {
+	ID      string     `json:"id"`
+	Role    CookieRole `json:"role"`
+	Browser string     `json:"browser,omitempty"`
+	OS      string     `json:"os,omitempty"`
+	From    string     `json:"from,omitempty"`
+	Used    time.Time  `json:"used"`
+	Current bool       `json:"current,omitempty"` // 頼んだブラウザ自身
+}
+
+// Browsers は、鍵を持つブラウザの一覧（最後に使った順）。secret は頼んだブラウザの鍵
+func (p *ScreenCookies) Browsers(secret string) []ScreenBrowser {
+	own := hashOf(secret)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	keys := append([]CookieKey(nil), p.keys...)
+	sort.SliceStable(keys, func(i, j int) bool { return keys[i].Used.After(keys[j].Used) })
+	out := make([]ScreenBrowser, len(keys))
+	for i, k := range keys {
+		out[i] = ScreenBrowser{ID: k.Hash[:browserIDLen], Role: k.Role, Browser: k.Browser, OS: k.OS, From: k.From, Used: k.Used, Current: k.Hash == own}
+	}
+	return out
+}
+
+// Revoke は、id（一覧の id）の鍵を消し、その鍵でつないでいる知らせを切る。無ければ false
+func (p *ScreenCookies) Revoke(id string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for i, k := range p.keys {
+		if len(id) == browserIDLen && strings.HasPrefix(k.Hash, id) {
+			p.keys = append(p.keys[:i], p.keys[i+1:]...)
+			p.cutLocked(k.Hash)
+			p.persist()
 			return true
 		}
 	}
 	return false
+}
+
+// cutLocked は、ハッシュの鍵でつないでいる知らせを切る（p.mu を持って呼ぶ）
+func (p *ScreenCookies) cutLocked(hash string) {
+	if ch, ok := p.revoked[hash]; ok {
+		close(ch)
+		delete(p.revoked, hash)
+	}
+}
+
+// Revoked は、鍵 secret が取り消されたら閉じる通り道（知らせをつないでいる間に見る）。今の鍵でなければ閉じた物
+func (p *ScreenCookies) Revoked(secret string) <-chan struct{} {
+	h := hashOf(secret)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, k := range p.keys {
+		if k.Hash == h {
+			ch, ok := p.revoked[h]
+			if !ok {
+				ch = make(chan struct{})
+				p.revoked[h] = ch
+			}
+			return ch
+		}
+	}
+	ch := make(chan struct{})
+	close(ch)
+	return ch
 }
 
 // cookieName は常駐ごとの cookie の名前（cookie は port で分かれないので、port を入れて、同じ名前の別の常駐の物とぶつからないようにする）
@@ -155,10 +330,15 @@ func cookieName(r *http.Request) string {
 	return "matomezu-" + port
 }
 
-// withCookie は、画面 cookie を持つブラウザの頼みだけを通す
+// withCookie は、利用者の役の画面 cookie を持つブラウザの頼みだけを通す
 func (o Options) withCookie(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if c, err := r.Cookie(cookieName(r)); err != nil || !o.Cookies.Check(c.Value) {
+		c, err := r.Cookie(cookieName(r))
+		if err != nil {
+			http.Error(w, "cookie-required", http.StatusForbidden)
+			return
+		}
+		if k, ok := o.Cookies.find(c.Value, visitOf(r)); !ok || k.Role != CookieRoleUser {
 			http.Error(w, "cookie-required", http.StatusForbidden)
 			return
 		}
@@ -166,13 +346,76 @@ func (o Options) withCookie(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// screen は「画面から」の入口を包む（この常駐の画面からの頼みで、画面 cookie を持つブラウザから）。
+// cookieSecret は、頼みの画面 cookie の鍵（screen で包んだ口の中で読む。無ければ空）
+func cookieSecret(r *http.Request) string {
+	if c, err := r.Cookie(cookieName(r)); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+// setScreenCookie は、鍵を画面 cookie に置く（HTTPS で受けたら Secure も付ける）
+func setScreenCookie(w http.ResponseWriter, r *http.Request, secret string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: cookieName(r), Value: secret, Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode,
+		MaxAge: int(cookieAge / time.Second),
+	})
+}
+
+// visitOf は、コードを受けたブラウザ（User-Agent から決めた名前と、ループバックでなければ相手の番地）
+func visitOf(r *http.Request) Visit {
+	browser, os := userAgentOf(r.UserAgent())
+	v := Visit{Browser: browser, OS: os}
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		if ip := net.ParseIP(host); ip != nil && !ip.IsLoopback() {
+			v.From = ip.String()
+		}
+	}
+	return v
+}
+
+// userAgentOf は、User-Agent からブラウザと OS の名前を決める（分からなければ空）。
+// User-Agent はブラウザが名乗る物で、どのブラウザも別のブラウザの名前を含めるので、含めない名前から順に見る（公式の決まりではない）
+func userAgentOf(ua string) (browser, os string) {
+	has := func(s string) bool { return strings.Contains(ua, s) }
+	switch {
+	case has("Edg/"):
+		browser = "Edge"
+	case has("OPR/"):
+		browser = "Opera"
+	case has("Firefox/"):
+		browser = "Firefox"
+	case has("Chrome/") || has("CriOS/"):
+		browser = "Chrome"
+	case has("Safari/") && has("Version/"):
+		browser = "Safari"
+	}
+	switch {
+	case has("iPhone"):
+		os = "iPhone"
+	case has("iPad"):
+		os = "iPad"
+	case has("Android"):
+		os = "Android"
+	case has("Windows"):
+		os = "Windows"
+	case has("CrOS"):
+		os = "ChromeOS"
+	case has("Macintosh") || has("Mac OS X"):
+		os = "Mac"
+	case has("Linux"):
+		os = "Linux"
+	}
+	return browser, os
+}
+
+// screen は「画面から」の入口を包む（この常駐の画面からの頼みで、画面 cookie を持つブラウザから）。LAN の画面の入口でも通す。
 // 書く頼みの本文は JSON だけ。media を書けば、その種類だけ（バイト列を受ける口は octetStream）
 func (o Options) screen(h http.HandlerFunc, media ...string) http.Handler {
 	if len(media) == 1 {
-		return sameOriginWith(media[0], o.withCookie(h))
+		return screenRoute{sameOriginWith(media[0], o.withCookie(h))}
 	}
-	return sameOrigin(o.withCookie(h))
+	return screenRoute{sameOrigin(o.withCookie(h))}
 }
 
 // octetStream は、本文にバイト列を受ける口の本文の種類
@@ -182,16 +425,55 @@ const octetStream = "application/octet-stream"
 func (o Options) giveCookie(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	secret, ok := o.Cookies.Redeem(r.URL.Query().Get("code"))
+	secret, ok := o.Cookies.Redeem(r.URL.Query().Get("code"), visitOf(r))
 	if !ok {
 		http.Error(w, "the cookie code is not valid", http.StatusForbidden)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: cookieName(r), Value: secret, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode,
-		MaxAge: int(cookieAge / time.Second),
-	})
+	setScreenCookie(w, r, secret)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// giveCookieByBrowserCode は POST /cookie/code（本文 {"code"}。画面 cookie の無いブラウザの開き方の案内から）。
+// 画面コードを受け付けたら鍵を cookie に置いて {"ok": true}、違えば {"ok": false}（数は返さない）
+func (o Options) giveCookieByBrowserCode(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var in struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	secret, ok := o.Cookies.RedeemBrowserCode(in.Code, visitOf(r))
+	if ok {
+		setScreenCookie(w, r, secret)
+	}
+	writeJSON(w, map[string]any{"ok": ok})
+}
+
+// browserCodeAPI は POST /api/screen/code（画面から）。画面コードを出す（利用者の役）
+func (o Options) browserCodeAPI(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	code, expiry := o.Cookies.NewBrowserCode(CookieRoleUser)
+	writeJSON(w, map[string]any{"code": code, "expiry": expiry})
+}
+
+// browsersAPI は GET /api/screen/browsers（画面から）。画面 cookie を持つブラウザの一覧
+func (o Options) browsersAPI(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]any{"browsers": o.Cookies.Browsers(cookieSecret(r))})
+}
+
+// revokeBrowserAPI は POST /api/screen/browsers/revoke（画面から。本文 {"id"}）。そのブラウザの鍵を取り消す
+func (o Options) revokeBrowserAPI(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": o.Cookies.Revoke(in.ID)})
 }
 
 // openScreen は、cookie のコード付きの URL でブラウザを開く。開けなければコードを捨てて理由を返す

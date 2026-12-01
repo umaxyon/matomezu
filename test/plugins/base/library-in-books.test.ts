@@ -16,7 +16,7 @@ import { pluginKit } from "../../../web/src/store/kit"
 import { definePlugin } from "../../../web/src/store/plugin"
 import { createMatomezuInstance } from "../../../web/src/store/store"
 import { SAMPLE_BOOKS } from "../../sample-books"
-import { newStore, showFirstBook } from "../../support"
+import { joinedWorkroom, newStore, showFirstBook } from "../../support"
 
 const DRAWING = "@matomezu/drawing:drawing"
 const SLIDE = "@matomezu/slide-page:slide"
@@ -135,9 +135,13 @@ test("entry-move: スライドをバインダの外へ出しても、アノテ�
     { page: s.page },
   )
   const item = (placed.ok && (placed.result as { item: string }).item) as string
-  expect(store.actions.perform("@matomezu/base:note-add", { anchors: [item], text: "見て" }, { page: s.page }).ok).toBe(
-    true,
-  )
+  expect(
+    store.actions.perform(
+      "@matomezu/base:note-add",
+      { workroom: joinedWorkroom(store), anchors: [item], text: "見て" },
+      { page: s.page },
+    ).ok,
+  ).toBe(true)
   const notes = state().annotations
   expect(act("entry-move", { entry: s.page, into }).ok).toBe(true)
   expect(state().annotations).toBe(notes)
@@ -174,9 +178,13 @@ test("entry-move: ブックのページをフォルダ・書庫ホームへ出�
     { page: "p1" },
   )
   const item = (placed.ok && (placed.result as { item: string }).item) as string
-  expect(store.actions.perform("@matomezu/base:note-add", { anchors: [item], text: "見て" }, { page: "p1" }).ok).toBe(
-    true,
-  )
+  expect(
+    store.actions.perform(
+      "@matomezu/base:note-add",
+      { workroom: joinedWorkroom(store), anchors: [item], text: "見て" },
+      { page: "p1" },
+    ).ok,
+  ).toBe(true)
   const notes = state().annotations
   expect(act("entry-move", { entry: "p1", into }).ok).toBe(true)
   expect(lineup("b1")).toEqual([])

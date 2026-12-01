@@ -1,4 +1,4 @@
-// 伝言を書く所の部品（右サイドパネルで使う）: 文のテキストForm
+// 伝言を書く所の部品（AI に伝えるスタンドで使う）: 文のテキストForm
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { NOTE_TEXT_KEY_SCOPE } from "."
 import styles from "./NoteForm.module.css"
@@ -27,7 +27,7 @@ export function GrowingText({
     el.style.height = "auto"
     el.style.height = `${el.scrollHeight}px`
   }, [value])
-  // 右クリックのメニューで「AIに伝言」を選んだら、すぐ書ける（スタンドは測り終えるまで隠れているので、見えてから焦点を入れる）
+  // 右クリックのメニューで「AIに伝える」を選んだら、すぐ書ける（スタンドは測り終えるまで隠れているので、見えてから焦点を入れる）
   useEffect(() => {
     if (!autoFocus) return
     let frame = 0

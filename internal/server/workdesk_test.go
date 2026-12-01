@@ -49,7 +49,8 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	}
 	// 常駐の myWorkdeskFolder と base の MY_WORKDESK（エンジンが作る文が指す名前）が同じ
 	hub.mu.Lock()
-	engineDesk, _ := hub.myWorkdeskHeld(hub.actorOfParticipantHeld(a).Workroom)
+	room := hub.actorOfParticipantHeld(a).Workroom
+	engineDesk, _ := hub.myWorkdeskHeld(room)
 	hub.mu.Unlock()
 	if !strings.Contains(engineDesk.ForAI, `"`+myWorkdeskFolder+`"`) {
 		t.Fatalf("the workdesk's sentence %q does not name %s", engineDesk.ForAI, myWorkdeskFolder)
@@ -69,7 +70,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	if json.Unmarshal([]byte(got), &added) != nil || !added.OK || added.Result.Book == "" || added.Result.Fields.Root.ID == "" {
 		t.Fatalf("worker-page-add = %s", got)
 	}
-	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x"},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x"},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	desk := read(myWorkdeskFolder, as)
 	if len(desk.Lineup) != 1 || desk.Lineup[0].Kind != "book" || desk.Lineup[0].ID != added.Result.Book || desk.Lineup[0].Title != "ひよこ" || desk.Lineup[0].Awaiting != 1 {
 		t.Fatalf("workdesk with a worker book = %+v", desk)

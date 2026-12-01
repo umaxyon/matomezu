@@ -5,6 +5,10 @@ export const NETWORK_MESSAGES = defineMessages({
   Network: { en: "Network", ja: "ネットワーク" },
   "Host name": { en: "Host name", ja: "ホスト名" },
   "Connect with other hosts": { en: "Connect with other hosts", ja: "ホストとつなぐ" },
+  "Use from browsers on other machines": {
+    en: "Use from browsers on other machines",
+    ja: "ほかのマシンのブラウザから使う",
+  },
   "Listening at": { en: "Listening at", ja: "待ち受けアドレス" },
   "Connecting from the other host": { en: "Connecting from the other host", ja: "相手からつないでいる" },
   "Host key": { en: "Host key", ja: "このホストの鍵の印" },
@@ -17,6 +21,10 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "ポート {port} がほかのプログラムに使われていて開けません",
   },
   "Use another port": { en: "Use another port", ja: "別のポートにする" },
+  "With another port, the screen address opened on other machines stops working": {
+    en: "With another port, the screen address opened on other machines stops working",
+    ja: "別のポートにすると、ほかのマシンのブラウザで開いていた画面のアドレスは使えなくなります",
+  },
   "With another port, firewall rules for port {port} and addresses typed in on other hosts stop working": {
     en: "With another port, firewall rules for port {port} and addresses typed in on other hosts stop working",
     ja: "別のポートにすると、ポート {port} に足したファイアウォールの規則と、ほかのホストで手で入れた待ち受けアドレスが効かなくなります",
@@ -290,5 +298,43 @@ export const NETWORK_MESSAGES = defineMessages({
   "The allowance cannot take effect. Ask the person in charge": {
     en: "The allowance cannot take effect. Ask the person in charge",
     ja: "許可が有効にできません。責任者に問い合わせてください",
+  },
+  "Could not open the entrance for browsers on other machines": {
+    en: "Could not open the entrance for browsers on other machines",
+    ja: "ほかのマシンのブラウザを待つ入口を開けませんでした",
+  },
+  "Screen address": { en: "Screen address", ja: "画面のアドレス" },
+  "Open on another machine": { en: "Open on another machine", ja: "ほかのマシンで開く" },
+  "Show a code": { en: "Show a code", ja: "コードを出す" },
+  "Browsers in use": { en: "Browsers in use", ja: "使っているブラウザ" },
+  "{n} browsers": { en: "{n} browsers", ja: "{n} つ" },
+  List: { en: "List", ja: "一覧" },
+  "In a browser on the other machine, open {url}": {
+    en: "In a browser on the other machine, open {url}",
+    ja: "ほかのマシンのブラウザで {url} を開く",
+  },
+  "In a browser on the other machine, open the screen address": {
+    en: "In a browser on the other machine, open the screen address",
+    ja: "ほかのマシンのブラウザで画面のアドレスを開く",
+  },
+  "If it says the connection is not secure, go on from the details": {
+    en: "If it says the connection is not secure, go on from the details",
+    ja: "「安全でない」と出たら、詳細から進む",
+  },
+  "Type this code in the box shown": { en: "Type this code in the box shown", ja: "出た画面にこのコードを入れる" },
+  "Expires in {time}": { en: "Expires in {time}", ja: "あと {time} で切れます" },
+  "The code has expired": { en: "The code has expired", ja: "コードが切れました" },
+  "Show a new code": { en: "Show a new code", ja: "もう一度出す" },
+  Browser: { en: "Browser", ja: "ブラウザ" },
+  "Opened from": { en: "Opened from", ja: "開いた所" },
+  "Last used": { en: "Last used", ja: "最後に使った" },
+  "{browser} ({os})": { en: "{browser} ({os})", ja: "{browser}（{os}）" },
+  "Unknown browser": { en: "Unknown browser", ja: "不明なブラウザ" },
+  "This browser": { en: "This browser", ja: "このブラウザ" },
+  "This machine": { en: "This machine", ja: "このマシン" },
+  Revoke: { en: "Revoke", ja: "取り消す" },
+  "Revoking closes the screen in that browser, and it cannot be used until a code is typed again": {
+    en: "Revoking closes the screen in that browser, and it cannot be used until a code is typed again",
+    ja: "取り消すと、そのブラウザの画面は閉じ、もう一度コードを入れるまで使えません",
   },
 })

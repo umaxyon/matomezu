@@ -253,17 +253,12 @@ test("開いている物の置き場所を書庫で開くと、ステージは�
   expect(value(LIBRARY_PICKED)).toBe(book)
 })
 
-test("ブックの外のページを開いたステージでは、マーク・伝言・スクラップの切り抜きを出し、「新しいブック」は出さない", () => {
+test("ブックの外のページを開いたステージでは、「AIに伝える」とスクラップの切り抜きを出し、「新しいブック」は出さない", () => {
   const store = withOutside()
   const shown = (stage: string, id: string) =>
     isShown(store, store.state.getState(), stage, `@matomezu/base:${id}` as never)
   const stage = store.actions.showOutsidePageStage("o1")
-  expect(["mark-new", "note-new", "scrap-cut", "book-new"].map(id => shown(stage, id))).toEqual([
-    true,
-    true,
-    true,
-    false,
-  ])
+  expect(["tell-ai", "scrap-cut", "book-new"].map(id => shown(stage, id))).toEqual([true, true, false])
 })
 
 test("ブックの外のページの紙・向き・可変ページか・名前を変えられ、ロックを掛けて外せる", () => {

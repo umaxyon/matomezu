@@ -475,6 +475,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_WRITING",
     "NO_WSL_PROXY",
     "Notice",
+    "ON_THIS_MACHINE",
     "PAN_NOT_WATCHED",
     "PEER_UNKNOWN",
     "PageProblemsView",
@@ -550,6 +551,7 @@ test("matomezu/ui が出す名前", () => {
     "useAliveNow",
     "useAllowed",
     "useAllowedOn",
+    "useAllowedOnRecords",
     "useAnchorRef",
     "useAnchorShapeRef",
     "useArrangedScreens",
@@ -565,6 +567,7 @@ test("matomezu/ui が出す名前", () => {
     "useBookOpenChoice",
     "useBookWork",
     "useBrowserBack",
+    "useBrowsersInUse",
     "useClickOrDouble",
     "useCloseLeftSidePanel",
     "useCloseRightSidePanel",
@@ -575,6 +578,7 @@ test("matomezu/ui が出す名前", () => {
     "useControlCenterCovered",
     "useControlCenterMaximize",
     "useControlCenterMaximized",
+    "useCopied",
     "useCopyText",
     "useCoreCatalog",
     "useCreatePageAsking",
@@ -587,7 +591,6 @@ test("matomezu/ui が出す名前", () => {
     "useFilePaste",
     "useFilePasteAt",
     "useFolderEntries",
-    "useFollowsSelection",
     "useHasKindView",
     "useHighlightRanges",
     "useHostPeers",
@@ -645,7 +648,6 @@ test("matomezu/ui が出す名前", () => {
     "useSetPluginState",
     "useSetPluginStateById",
     "useSetPluginStates",
-    "useSetRightSidePanelCurrent",
     "useSettingControls",
     "useSettings",
     "useShapeMarks",
@@ -1055,14 +1057,14 @@ test("何も開いていないステージのコマンドの文脈は、開い�
 
 test("コマンドの run が受け取る操作（CommandActions）は、useActions の操作と、自分のプラグイン状態を変える updatePluginState・resetPluginState（インスタンスだけが持つ receive・locate・setOffline・setLastWindow・setCanGoBack・setPluginState・setPluginStates は渡さない）", () => {
   const store = newStore()
-  const def = commandDef(store, "@matomezu/base:mark-new")
+  const def = commandDef(store, "@matomezu/base:note-open")
   const run = def.run
   let got: object = {}
   def.run = ((_ctx: unknown, actions: object) => {
     got = actions
   }) as typeof def.run
   try {
-    store.actions.command("s1", "@matomezu/base:mark-new" as never, "x" as never)
+    store.actions.command("s1", "@matomezu/base:note-open" as never, { note: "x", page: "p1" } as never)
   } finally {
     def.run = run
   }

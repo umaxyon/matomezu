@@ -267,9 +267,9 @@ func TestWSLProxyStates(t *testing.T) {
 	}{
 		{"missing", lines(false, "'matomezu' is not recognized"), []WSLProxyState{WSLProxyUnavailable}},
 		{"old", lines(false), []WSLProxyState{WSLProxyUnavailable}},
-		{"newer Windows", lines(true, `{"v":4,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
-		{"older Windows", lines(true, `{"v":0}`, `{"v":2,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
-		{"ended", lines(false, `{"v":3}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
+		{"newer Windows", lines(true, `{"v":5,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
+		{"older Windows", lines(true, `{"v":0}`, `{"v":3,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
+		{"ended", lines(false, `{"v":4}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -309,7 +309,7 @@ func TestWSLProxySightings(t *testing.T) {
 	sent := make(chan string, 8)
 	changes := make(chan bool, 4)
 	states := make(chan WSLProxyState, 4)
-	out := lines(true, `{"v":3}`)
+	out := lines(true, `{"v":4}`)
 	link, err := StartWSLProxy(WSLProxyOptions{Loopback: true, Launch: scriptedProxy(out, sent),
 		OnChange: func(_ Sighting, gone bool) { changes <- gone },
 		OnState:  func(st WSLProxyState, _ []string) { states <- st }})
@@ -317,7 +317,7 @@ func TestWSLProxySightings(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer link.Close()
-	if l := sentLine(t, sent); l != `{"v":3,"discover":false,"loopback":true}` {
+	if l := sentLine(t, sent); l != `{"v":4,"discover":false,"loopback":true}` {
 		t.Fatalf("start = %s", l)
 	}
 	waitState(t, states, WSLProxyNotListening)
@@ -423,12 +423,12 @@ type fakeRules struct {
 }
 
 func (f *fakeRules) Read() (json.RawMessage, error) { return json.RawMessage(`{"active":[]}`), nil }
-func (f *fakeRules) Allow(port int) error {
-	f.allowed <- port
+func (f *fakeRules) Allow(ports ...int) error {
+	f.allowed <- ports[0]
 	<-f.hold
 	return nil
 }
-func (f *fakeRules) Deny(int) error      { return errors.New("denied") }
+func (f *fakeRules) Deny(...int) error   { return errors.New("denied") }
 func (f *fakeRules) Move(int, int) error { return nil }
 
 // 規則の読み書きは WSLプロキシの側で行い、答えを頼みごとに返す。UAC の答えを待つあいだも、ほかの頼みは通る。
@@ -436,21 +436,21 @@ func (f *fakeRules) Move(int, int) error { return nil }
 func TestWSLProxyFirewall(t *testing.T) {
 	fw := &fakeRules{hold: make(chan struct{}), allowed: make(chan int, 1)}
 	link, states, _ := startInProcess(t, fw)
-	if r, err := link.Firewall("read", 0, 0); err != nil || string(r) != `{"active":[]}` {
+	if r, err := link.Firewall("read", nil, 0); err != nil || string(r) != `{"active":[]}` {
 		t.Fatalf("read = %s, %v", r, err)
 	}
-	if _, err := link.Firewall("deny", 7300, 0); err == nil || err.Error() != "denied" {
+	if _, err := link.Firewall("deny", []int{7300}, 0); err == nil || err.Error() != "denied" {
 		t.Fatalf("deny = %v", err)
 	}
 	allowed := make(chan error, 1)
 	go func() {
-		_, err := link.Firewall("allow", 7300, 0)
+		_, err := link.Firewall("allow", []int{7300}, 0)
 		allowed <- err
 	}()
 	if p := <-fw.allowed; p != 7300 {
 		t.Fatalf("allowed port %d", p)
 	}
-	if _, err := link.Firewall("read", 0, 0); err != nil {
+	if _, err := link.Firewall("read", nil, 0); err != nil {
 		t.Fatalf("read while asking: %v", err)
 	}
 	if _, err := link.Listen(freePort(t), Advert{}); err != nil {
@@ -467,7 +467,7 @@ func TestWSLProxyFirewall(t *testing.T) {
 		t.Fatal("the waiting ask did not return")
 	}
 	close(fw.hold)
-	if _, err := link.Firewall("read", 0, 0); !errors.Is(err, ErrWSLProxyClosed) {
+	if _, err := link.Firewall("read", nil, 0); !errors.Is(err, ErrWSLProxyClosed) {
 		t.Fatalf("read after the end = %v", err)
 	}
 }
@@ -475,7 +475,7 @@ func TestWSLProxyFirewall(t *testing.T) {
 // 規則の無い OS の WSLプロキシは、読み書きの頼みにエラーで答える
 func TestWSLProxyWithoutFirewall(t *testing.T) {
 	link, _, _ := startInProcess(t, nil)
-	if _, err := link.Firewall("read", 0, 0); err == nil || errors.Is(err, ErrWSLProxyClosed) {
+	if _, err := link.Firewall("read", nil, 0); err == nil || errors.Is(err, ErrWSLProxyClosed) {
 		t.Fatalf("read = %v", err)
 	}
 }

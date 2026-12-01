@@ -1,0 +1,75 @@
+package server
+
+// 送り先の AI を起こす知らせ: 窓のアクションで、送り先を持つアノテーション（伝言・マーク）が新しく AI の応えを待つようになったら（付けた・再送した）、
+// 送り先のワークルームに入っている AI に、利用者の頼みとして知らせる（1 回の書き込みで、送り先ごとに 1 つ。どの AI にもの物では、誰も起こさない）。
+// 届ける前に、どれも知らせた時の値のままでなくなったら（読まれた・変わった・消えた）、役目を終えた物として捨てる
+
+import (
+	"bytes"
+	"encoding/json"
+	"strconv"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+)
+
+// awaitedRef は、知らせたアノテーション 1 つ: 付いているページと、知らせた時の値
+type awaitedRef struct {
+	page string
+	body json.RawMessage
+}
+
+// wakeOnAwaited は、送り先の AI の応えを新しく待つようになった物 awaited を、送り先のワークルームごとに 1 つの知らせにして、そこに入っている AI の行列に入れる（h.mu を持って呼ぶ）
+func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
+	if len(awaited) == 0 {
+		return
+	}
+	rooms := map[string][]awaitedRef{}
+	order := []string{}
+	for _, a := range awaited {
+		if _, ok := rooms[a.Workroom]; !ok {
+			order = append(order, a.Workroom)
+		}
+		rooms[a.Workroom] = append(rooms[a.Workroom], awaitedRef{page: a.Page, body: a.Annotation})
+	}
+	occupants := map[string]string{}
+	for _, body := range h.recordsOfRole("participants") {
+		var r participantRecord
+		if json.Unmarshal(body, &r) == nil && r.State == stateJoined && r.Workroom != "" {
+			occupants[r.Workroom] = r.ID
+		}
+	}
+	for _, room := range order {
+		id, ok := occupants[room]
+		if !ok {
+			continue
+		}
+		refs := rooms[room]
+		line := "matomezu from the user " + asUserMark + ": the user left " + strconv.Itoa(len(refs)) + " note(s) or mark(s) for you on the screen; view shows them under awaiting"
+		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: noticeLine(line), asUser: true, awaited: refs})
+	}
+}
+
+// awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページに無いか（h.mu を持って呼ぶ）
+func (h *Hub) awaitedGone(refs []awaitedRef) bool {
+	for _, ref := range refs {
+		var list []json.RawMessage
+		if json.Unmarshal(h.annotations[ref.page], &list) != nil {
+			continue
+		}
+		for _, a := range list {
+			if sameJSON(a, ref.body) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// sameJSON は、JSON の値 a と b が、空白を除いて同じ書き方か
+func sameJSON(a, b json.RawMessage) bool {
+	var ca, cb bytes.Buffer
+	if json.Compact(&ca, a) != nil || json.Compact(&cb, b) != nil {
+		return false
+	}
+	return bytes.Equal(ca.Bytes(), cb.Bytes())
+}

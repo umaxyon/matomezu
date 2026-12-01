@@ -10,4 +10,12 @@ export const OPEN_GUIDE_MESSAGES = defineMessages({
   Copy: { en: "Copy", ja: "コピー" },
   Copied: { en: "Copied", ja: "コピーしました" },
   "Could not copy": { en: "Could not copy", ja: "コピーできません" },
+  "Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)": {
+    en: "Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)",
+    ja: "matomezu を動かしているマシンの画面（設定 › ネットワーク › ほかのマシンで開く）に出たコードを入れてください",
+  },
+  Code: { en: "Code", ja: "コード" },
+  Open: { en: "Open", ja: "開く" },
+  "The code is wrong or has expired": { en: "The code is wrong or has expired", ja: "コードが違うか、切れています" },
+  "Could not reach matomezu": { en: "Could not reach matomezu", ja: "matomezu につながりません" },
 })

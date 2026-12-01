@@ -56,6 +56,7 @@ export {
   useActions,
   useAllowed,
   useAllowedOn,
+  useAllowedOnRecords,
   useBook,
   useBookById,
   useCoreCatalog,

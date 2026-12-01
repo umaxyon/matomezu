@@ -1,5 +1,6 @@
 // ネットワークの利用者の設定の項目: ほかのホストとつなぐか（入なら常駐がホストどうしの入口を開く）とホスト名（無ければ OS のホスト名）と、
 // AI 用ホストリストに載せるこのホストのワークルーム（全部か、様子が最近変わった物だけか）。
+// LAN のほかのマシンのブラウザから画面を使うか（入なら常駐が LAN の画面の入口を開く）。
 // どれも常駐が role で引き、利用者だけが変える（よそからの文に操られた AI が変えないよう）
 import { z } from "zod"
 import { LISTED_WORKROOMS } from "../../plugin-api"
@@ -11,6 +12,15 @@ export const CONNECT_HOSTS = kit.defineSetting({
   schema: z.boolean(),
   default: false,
   role: "connect-hosts",
+  userOnly: true,
+})
+
+export const LAN_SCREEN = kit.defineSetting({
+  id: "lan-screen",
+  title: "Use from browsers on other machines",
+  schema: z.boolean(),
+  default: false,
+  role: "lan-screen",
   userOnly: true,
 })
 

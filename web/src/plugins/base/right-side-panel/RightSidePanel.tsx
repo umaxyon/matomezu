@@ -2,19 +2,16 @@
 // 開け閉めのときは幅を動かす（動きを減らす設定では動かさない）。見出しに閉じるボタンを置き、中身は、UI マッピングがスロットに置いたウィジェットのうち開いている 1 つだけを描く。
 // 窓に 1 つだけで、ほかのステージでも開いていれば、カレントでない方を閉じる。左サイドパネルは窓の左にあり（window/WindowView.tsx）、開けば画面ごと押し縮めて並ぶ。開いたら中にフォーカスを入れ、Esc は右サイドパネルのキーの範囲で閉じる。
 // 外を左ボタンで押したら閉じる（ステージの道具がずらす道具のときと、ダイアログ・メニュー・トースト・ツールバー・左サイドパネルを押したときは閉じない。右ボタンはメニューと道具のアイコンを出すので閉じない）。
-// 開いたステージで開いているブックかページが替わったとき、分けたり分けるのをやめたりしたときも閉じる。
-// 選択に従う中身（ウィジェットの定義の rightSidePanel.followsSelection）を出している間は、開いたステージの中を押しても閉じず、付いた先をステージの選択に合わせる
-// （ポインタを押している間は、離してから。state.ts の followSelection）。付いた先が空になっても閉じない
+// 開いたステージで開いているブックかページが替わったとき、分けたり分けるのをやめたりしたときも閉じる
 
-import { type ReactNode, useContext, useEffect, useRef, useState } from "react"
-import { NO_STATE } from "../../../core/def/plugin-state"
+import { type ReactNode, useContext, useEffect, useRef } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { screenOf, stageIn, workspaceOf } from "../../../core/window"
 import { stageView, toolOf } from "../../../core/workspace"
-import { useReadPluginStateAt, useSetPluginStateAt, useStageAt } from "../../../ui/at-hooks"
+import { useStageAt } from "../../../ui/at-hooks"
 import { useMessages } from "../../../ui/i18n"
 import { StageScope } from "../../../ui/scope"
-import { useLayout, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
+import { useLayout, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { POPUP_KEEPS } from "../utils/popup-keeps"
@@ -26,7 +23,7 @@ import {
 } from "./hooks"
 import styles from "./RightSidePanel.module.css"
 import { RIGHT_SIDE_PANEL } from "./slots"
-import { followSelection, pressCloses, RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen, stillOn } from "./state"
+import { pressCloses, type RightSidePanelOpen, stillOn } from "./state"
 
 const WIDTH = 480 // 中身のウィジェットが幅を書いていないときの幅（px。PC のブラウザの窓をいちばん狭くしても入る幅）
 
@@ -54,8 +51,6 @@ export function RightSidePanel() {
   }, [all, found?.stage, close])
   // 押すたびに、この押しで閉じたかを決める（決め方は state.ts の pressCloses）
   const stage = opened?.stage ?? null
-  const followed = !!widget?.rightSidePanel?.followsSelection
-  useFollowSelection(followed ? stage : null)
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
       pressClosed.current = false
@@ -66,13 +61,13 @@ export function RightSidePanel() {
       const inside = ref.current?.contains(target) ?? false
       const st = stageIn(s.window, stage)
       const pans = !!st && stageView(catalog, st, tool).pans // 紙をずらしているか（ずらす道具の間と、印刷プレビューの間）
-      if (!pressCloses({ button: e.button, inside, kept: !!target.closest(KEEPS), pans, followed })) return
+      if (!pressCloses({ button: e.button, inside, kept: !!target.closest(KEEPS), pans })) return
       pressClosed.current = true
       close(stage)
     }
     document.addEventListener("pointerdown", onPointerDown, true)
     return () => document.removeEventListener("pointerdown", onPointerDown, true)
-  }, [stage, followed, read, catalog, close, pressClosed])
+  }, [stage, read, catalog, close, pressClosed])
   return (
     <aside
       ref={ref}
@@ -92,69 +87,6 @@ export function RightSidePanel() {
       )}
     </aside>
   )
-}
-
-// 選択に従う中身を出しているステージ stage（無ければ null）で、付いた先をステージの選択に合わせる。開いたとき（中身か見せる物が替わったとき）は、先に選択を付いた先にする。
-// ポインタを押している間は合わせず、離してから合わせる（離したあとの click で選択を変える物もあるので、click のあとに見る）。選択が空になっても閉じない。
-// 閉じたら（従う中身でなくなったら）選択を外す
-function useFollowSelection(stage: string | null) {
-  const read = useReadState()
-  const { select } = useStoreActions()
-  const readPanel = useReadPluginStateAt(kit, RIGHT_SIDE_PANEL_STATE)
-  const set = useSetPluginStateAt(kit, RIGHT_SIDE_PANEL_STATE)
-  const opened = useOpenedRightSidePanel()
-  const view = useStageAt(stage ?? NO_STAGE)
-  const selection = view === NO_STAGE ? undefined : view.selection
-  const following = useRef<string | null>(null)
-  useEffect(() => {
-    const was = following.current
-    following.current = stage
-    if (was && was !== stage) select(was, [])
-  }, [stage, select])
-  // 開いたとき: 選択を付いた先にする
-  const shown = stage && opened ? `${stage} ${opened.open.widget} ${opened.open.subject}` : null
-  const synced = useRef<string | null>(null)
-  const anchors = opened?.open.anchors
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 開いたときに一度だけ（付いた先が替わるたびではない）
-  useEffect(() => {
-    if (shown === synced.current) return
-    synced.current = shown
-    if (!stage) return
-    if (shown && anchors) select(stage, anchors)
-  }, [stage, shown, select])
-  const pressing = useRef(false)
-  const [released, setReleased] = useState(0)
-  useEffect(() => {
-    if (!stage) return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const down = () => {
-      pressing.current = true
-    }
-    const up = () => {
-      pressing.current = false
-      clearTimeout(timer)
-      timer = setTimeout(() => setReleased(n => n + 1), 0)
-    }
-    document.addEventListener("pointerdown", down, true)
-    document.addEventListener("pointerup", up, true)
-    document.addEventListener("pointercancel", up, true)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener("pointerdown", down, true)
-      document.removeEventListener("pointerup", up, true)
-      document.removeEventListener("pointercancel", up, true)
-    }
-  }, [stage])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 選択が変わるたびに合わせる（値はストアから今のものを読む）
-  useEffect(() => {
-    if (!stage || pressing.current || shown !== synced.current) return
-    const open = readPanel(stage)
-    if (open === NO_STATE) return
-    // 開いたときに選択を変えたばかりのこともあるので、選択はストアから今の値を読む
-    const current = stageIn(read().window, stage)?.selection ?? []
-    const next = followSelection(open, current)
-    if (next !== open) set(stage, next)
-  }, [stage, shown, selection, released, read, readPanel, set])
 }
 
 function Opened({ stage, open, width }: { stage: string; open: RightSidePanelOpen; width: string | number }) {

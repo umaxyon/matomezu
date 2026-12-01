@@ -105,6 +105,7 @@ export const ERRORS = {
   E136: "action {id}: asked for a number of {subject}, which is not a numbered subject in its writes",
   E137: "Dialog {title} is drawn outside a dialog view (open it with openDialog; to lay a modal over a part of a screen, use AreaModal)",
   E138: "subject {id}: closeWorkAction is {ref}, which is not an action of the catalog aimed at {id}, or it lacks workClosed (a close request is settled as closed through workClosed)",
+  E139: "screen {id}: showsRecord names the kind {kind}, which has no record opener (the owner of a kind a screen shows must add a record opener for it, so that a mail can open the record)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -147,6 +148,7 @@ export const ERRORS = {
   E324: "plugin {plugin}: only built-in plugins may have irreversible types",
   E325: "plugin {plugin}: only built-in plugins may let a user setting or a kind of record point at assets ({id})",
   E326: "plugin {plugin}: it names definitions of an added plugin it does not have in dependencies (matomezu.json), so it cannot be assembled with only its dependencies",
+  E327: "plugin {plugin}: only built-in plugins may have ui checks",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -168,6 +170,8 @@ export const ERRORS = {
   E418: "this window has no server to ask what uses pages",
   E419: "the server could not tell what uses the pages: {status}",
   E420: "the server could not tell which pages show the asset: {status}",
+  E421: "this window has no server to ask about browsers",
+  E422: "the server could not do {request} for browsers: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

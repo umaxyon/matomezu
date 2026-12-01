@@ -306,7 +306,18 @@ test("ロックしたブックの外のページは、ページが対象のア�
   const denied = { ok: false, reason: "denied", permission: LOCK } as const
   expect(performIn(w, PLACE, { item: BOX, at: { x: 100, y: 100 } }, { page: "x2" }, libraryCtx())).toEqual(denied)
   expect(permittedIn(w, UPDATE, { title: "改" }, { page: "x2" }, libraryCtx())).toEqual(denied)
-  const noted = performIn(w, "@matomezu/base:note-add", { anchors: ["a"], text: "見て" }, { page: "x2" }, libraryCtx())
+  // 送り先のワークルームと、そこに参加した AI
+  const records = {
+    "@matomezu/base:workroom": { r1: { id: "r1", name: "R", bird: "inko", createdAt: "t" } },
+    "@matomezu/base:participant": { q1: { id: "q1", state: "joined", workroom: "r1" } },
+  }
+  const noted = performIn(
+    { ...w, records: { ...w.records, ...records } },
+    "@matomezu/base:note-add",
+    { workroom: "r1", anchors: ["a"], text: "見て" },
+    { page: "x2" },
+    libraryCtx(),
+  )
   expect(noted.ok && noted.annotations?.x2?.length).toBe(1)
 })
 

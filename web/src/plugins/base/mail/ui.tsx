@@ -16,7 +16,7 @@ import { MAIL_PROPOSAL } from "./proposal"
 import { MAIL_ACTIONS, MAIL_MARK, type MailActionsProps, type MailMarkProps } from "./slots"
 
 // 郵便の種類 mail（種類の本当の id）の、郵便箱の画面で選んだ郵便の下の行のウィジェット（スロット mail-actions に置く）。
-// 置いた種類の郵便は、行き先のボタンの代わりにこのウィジェットを描く（種類のボタンなどを置く。行き先を開くのは渡された showPlace）。mail の持ち主のプラグインだけが名乗れる（ウィジェットの forKind に入れ、台帳アセンブルが確かめる。違えば E312 の error）。
+// 置いた種類の郵便は、行き先のボタン（base が並べる）の横にこのウィジェットを描く（種類のボタンなどを置く）。mail の持ち主のプラグインだけが名乗れる（ウィジェットの forKind に入れ、台帳アセンブルが確かめる。違えば E312 の error）。
 // place は、追加プラグインが既定の UI マッピングに足してほしいとき（true なら末尾）
 export const defineMailActions = <const Id extends string>(def: {
   id: Id
@@ -57,7 +57,7 @@ export const MAIL_WATCH = defineWidget({ id: kit.name("mail-watch"), slots: ["ro
 
 export const MAIL_LAYER = defineWidget({ id: kit.name("mail-layer"), slots: [BOOK_LAYERS], view: MailLayer })
 
-// 変更提案郵便の、郵便箱の画面の下の行（場所を示す・反映）
+// 変更提案郵便の、郵便箱の画面の下の行（反映）
 export const PROPOSAL_ACTIONS = defineMailActions({
   id: kit.name("proposal-actions"),
   mail: MAIL_PROPOSAL.id,

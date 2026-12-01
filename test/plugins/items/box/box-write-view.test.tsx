@@ -9,8 +9,6 @@ import { editingDraftOf, editingOf, NO_EDITING_DRAFT } from "../../../../web/src
 import { screenOf } from "../../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { PLACE_OFFSET } from "../../../../web/src/plugins/base"
-import { NEW_NOTE } from "../../../../web/src/plugins/base/note/panel-id"
-import { RIGHT_SIDE_PANEL_STATE } from "../../../../web/src/plugins/base/right-side-panel/state"
 import { ADDED_WRITE, BLOCK_WRITE, PLACED_WRITE } from "../../../../web/src/plugins/items/box/box"
 import { settledDraft } from "../../../../web/src/plugins/paper/placing/draft"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
@@ -252,35 +250,6 @@ test("今あるブロックを書いている間に字を打ってから横の�
   key("Escape")
   const written = (shape("a").blocks ?? []).find(b => b.id === "a-b1") as { text: string; align?: string }
   expect(written).toMatchObject({ text: "二つ目", align: "right" })
-})
-
-test("伝言を書いている間（選択に従う右サイドパネルが開いている間）は、箱とブロックのバーを出さない。Mod で押したブロックはそのまま選ぶ", () => {
-  const { store, stage, block } = renderBox()
-  act(() => store.actions.select("s1", ["a"]))
-  expect(bar("ボックスを変える")).not.toBeNull()
-  const open = (anchors: string[]) =>
-    act(() =>
-      store.setPluginState(RIGHT_SIDE_PANEL_STATE.id, "s1", {
-        widget: "@matomezu/base:note-panel",
-        subject: NEW_NOTE,
-        anchors,
-        current: anchors[0]!,
-        book: "n1",
-        page: "p1",
-      }),
-    )
-  open(["a"])
-  expect(bar("ボックスを変える")).toBeNull()
-  act(() => store.actions.select("s1", ["a-b0"]))
-  open(["a-b0"])
-  expect(bar("ブロックを変える")).toBeNull()
-  // Mod で押したブロックは、箱に置き換えずにそのまま足す・外す
-  const modPress = (id: string) =>
-    act(() => void fireEvent.pointerDown(block(id), { button: 0, pointerId: 1, ctrlKey: true, metaKey: true }))
-  modPress("a-b1")
-  expect(stage().selection).toEqual(["a-b0", "a-b1"])
-  modPress("a-b0")
-  expect(stage().selection).toEqual(["a-b1"])
 })
 
 test("ブロックのバーの 1 行を押すと、書いている間でも書き続けたまま 1 行になる。1 行のブロックの Enter は書き終え、もう 1 度押すと折り返すに戻る", () => {

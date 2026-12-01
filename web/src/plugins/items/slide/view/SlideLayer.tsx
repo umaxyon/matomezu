@@ -34,14 +34,7 @@ import {
   useToPaper,
 } from "../../../../plugin-api/ui"
 import { NO_SIZE, PLACE_OFFSET, slideOffsetOf, stretchOf, writesSize } from "../../../base"
-import {
-  type FileDrop,
-  modPressed,
-  PaperFrame,
-  useFileDrop,
-  useFilePasteAt,
-  useFollowsSelection,
-} from "../../../base/ui"
+import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt } from "../../../base/ui"
 import {
   SLIDE_DELETE,
   SLIDE_DROP,
@@ -147,7 +140,6 @@ function SlidePageView({
 }) {
   const page = useShownPage()
   const catalog = useCoreCatalog()
-  const followed = useFollowsSelection()
   const toPaperAt = useToPaper()
   const { select, setEditing, continueStep } = useActions()
   const put = useCommand(SLIDE_PUT.id)
@@ -227,7 +219,7 @@ function SlidePageView({
       return
     }
     const gripEl = target.closest<HTMLElement>("[data-grip]")
-    if (gripEl && selected && !followed && reshape.enabled) {
+    if (gripEl && selected && reshape.enabled) {
       e.preventDefault()
       capture()
       const found = GRIPS.find(g => g.id === gripEl.dataset.grip)
@@ -247,7 +239,7 @@ function SlidePageView({
       return
     }
     const pointEl = target.closest<HTMLElement>("[data-point]")
-    if (pointEl && selected && !followed && reshape.enabled && set.enabled) {
+    if (pointEl && selected && reshape.enabled && set.enabled) {
       e.preventDefault()
       capture()
       drag.current = {
@@ -263,7 +255,7 @@ function SlidePageView({
       }
       return
     }
-    if (target.closest("[data-rotate]") && selected && !followed && set.enabled) {
+    if (target.closest("[data-rotate]") && selected && set.enabled) {
       e.preventDefault()
       capture()
       const rect = rectOf(selected)
@@ -296,7 +288,7 @@ function SlidePageView({
     if (grabbed) {
       const group = stage.selection.includes(grabbed.id) ? chosen : [grabbed]
       if (!stage.selection.includes(grabbed.id)) select([grabbed.id])
-      if (followed || !moveTo.enabled) return
+      if (!moveTo.enabled) return
       capture()
       drag.current = {
         kind: "move",
@@ -391,7 +383,7 @@ function SlidePageView({
   const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = (e.target as Element).closest<HTMLElement>("[data-item]")
     const shape = el && shapes.find(s => s.id === el.dataset.item)
-    if (!shape || followed) return
+    if (!shape) return
     if (!stage.selection.includes(shape.id)) select([shape.id])
     openMenu(e, { item: shape.id })
   }
@@ -401,7 +393,7 @@ function SlidePageView({
       .elementsFromPoint(e.clientX, e.clientY)
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.dataset.item !== undefined)
     const shape = el && shapes.find(s => s.id === el.dataset.item)
-    if (shape?.item === TEXT && set.enabled && !followed) {
+    if (shape?.item === TEXT && set.enabled) {
       select([shape.id])
       setEditing(TEXT_EDIT)
     }

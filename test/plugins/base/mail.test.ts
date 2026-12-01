@@ -171,9 +171,14 @@ test("行き先が出ているか: そのブックのそのページを開いて
   const stages = [{ id: "s1", book: "b1", page: "p1" }]
   const none = () => false
   const shows = (_stage: string, id: string) => id === "x"
-  expect(placeShown(m({ book: "b1" }), stages, none)).toBe(true)
-  expect(placeShown(m({ book: "b1", page: "p2" }), stages, none)).toBe(false)
-  expect(placeShown(m({ book: "b1", page: "p1", ids: ["y"] }), stages, shows)).toBe(false)
-  expect(placeShown(m({ book: "b1", page: "p1", ids: ["y", "x"] }), stages, shows)).toBe(true)
-  expect(placeShown(m(undefined), stages, none)).toBe(false)
+  expect(placeShown(m({ book: "b1" }), stages, none, [])).toBe(true)
+  expect(placeShown(m({ book: "b1", page: "p2" }), stages, none, [])).toBe(false)
+  expect(placeShown(m({ book: "b1", page: "p1", ids: ["y"] }), stages, shows, [])).toBe(false)
+  expect(placeShown(m({ book: "b1", page: "p1", ids: ["y", "x"] }), stages, shows, [])).toBe(true)
+  expect(placeShown(m(undefined), stages, none, [])).toBe(false)
+  // レコードの行き先は、見えているスクリーンが見せるレコードのどれかがそれなら出ている
+  const records = [{ kind: "@x/a:ticket", id: "t1" }]
+  expect(placeShown(m({ kind: "@x/a:ticket", id: "t1" }), stages, none, records)).toBe(true)
+  expect(placeShown(m({ kind: "@x/a:ticket", id: "t2" }), stages, none, records)).toBe(false)
+  expect(placeShown(m({ kind: "@x/a:ticket", id: "t1" }), stages, none, [])).toBe(false)
 })

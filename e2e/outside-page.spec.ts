@@ -2,7 +2,8 @@
 import { BOOK_SCREEN_DEF, BOOK_SCREEN_URL, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
-import { panel, writeNote } from "./helpers/note"
+import { openLibraryScreen } from "./helpers/library"
+import { panel, pointOut, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -30,7 +31,7 @@ test("ブックを名指さずページを名指す場所の URL は、ブック
 test("書庫の画面でブックの外のページを 2 回押すと、新しいブックスクリーンで開く", async ({ page }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ブックの外のページ" }).dblclick()
   await expect.poll(() => urlCurrentScreen(page)).toBe(BOOK_SCREEN_DEF)
   await expect.poll(() => urlStages(page).map(s => [s.b, s.p])).toEqual([[null, "o1"]])
@@ -93,9 +94,7 @@ test("ブックの外のページの物に付けた伝言とマークは、送�
   await addBox(page, 200, 150, "一")
   await addBox(page, 500, 150, "二")
   await writeNote(page, items(page).filter({ hasText: "一" }), "一つ目を見て")
-  await items(page).filter({ hasText: "二" }).click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに示す" }).click()
-  await page.getByRole("group", { name: "マークを付ける" }).getByRole("button", { name: "インコ" }).click()
+  await pointOut(page, items(page).filter({ hasText: "二" }))
   await openOutbox(page)
   const rows = leftPanel(page).getByRole("listitem")
   await expect(rows).toHaveCount(2)
@@ -259,7 +258,7 @@ test("印刷の設定を変えてあるブックの外のページをドラッ�
     args: { entry: "o1", settings: { "@matomezu/base:print-preview-page-name": "shown" } },
   })
   expect(set).toMatchObject({ ok: true })
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const outside = home.getByRole("button", { name: "ブックの外のページ" })
   const book = home.getByRole("button", { name: "画面の構成", exact: true })

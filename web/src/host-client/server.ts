@@ -21,6 +21,8 @@ import { restoreCounters, restoreRecords, withCounters, withRecords } from "../c
 import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/unreadable"
 import type { Warning } from "../core/warnings"
 import type {
+  BrowserCode,
+  BrowserListed,
   Build,
   ContextUse,
   ForeignChange,
@@ -43,6 +45,8 @@ import {
   ASK_UPDATE_ANSWER,
   ASSET_PAGES_ANSWER,
   ASSET_PUT,
+  BrowserCodeSchema,
+  BrowsersInUseSchema,
   ChangedSchema,
   DataSchema,
   HelloSchema,
@@ -52,6 +56,7 @@ import {
   MESSAGE_ANSWER,
   MOVED_IF_OFF_ANSWER,
   NoticeSchema,
+  OkSchema,
   PAGE_USERS_ANSWER,
   ParticipantCallSchema,
   ParticipantLiveSchema,
@@ -99,6 +104,7 @@ const HOSTS_PATHS: Record<HostRequest["kind"], string> = {
   check: "api/hosts/check",
   discover: "api/hosts/discover",
   "repick-port": "api/hosts/port",
+  "repick-screen-port": "api/screen/port",
   "restart-wsl-proxy": "api/hosts/wsl-proxy",
   firewall: "api/hosts/firewall",
   "drop-held": "api/hosts/held/drop",
@@ -184,6 +190,22 @@ function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
   } catch {
     return undefined
   }
+}
+
+// browserCodeRedeemer は、この窓が画面コードを打てるなら（HTTPS で開いた窓。ほかのマシンのブラウザ）、打って画面 cookie を受ける物（redeemBrowserCode）。打てなければ無し
+export const browserCodeRedeemer = (): { redeemCode?: (code: string) => Promise<boolean> } =>
+  location.protocol === "https:" ? { redeemCode: code => redeemBrowserCode(code) } : {}
+
+// redeemBrowserCode は、画面 cookie の無いブラウザが、画面コード code を打って画面 cookie を受ける（POST cookie/code）。受けたら true。
+// 違う・期限切れなら false（違った回数は常駐が数える）、つながらなければ投げる
+export async function redeemBrowserCode(code: string, net: Net = browserNet): Promise<boolean> {
+  const res = await net.fetch("cookie/code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  })
+  if (!res.ok) fail("E422", { request: "redeem", status: `${res.status}` })
+  return OkSchema.parse(await res.json()).ok
 }
 
 export function serverClient(net: Net = browserNet): HostClient {
@@ -432,6 +454,16 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       // つなぎ直しはブラウザに任せる（つながると hello が来る）
       lost("lost the connection to the server")
+      // このブラウザの画面 cookie が取り消されていれば、もうつながらない。窓を読み込み直して開き方の案内を出す（軽い口で確かめる）
+      void net
+        .fetch("api/screen/browsers")
+        .then(async res => {
+          if (res.status === 403 && (await res.text()).trim() === "cookie-required") {
+            logLine("this browser's screen cookie was revoked; reloading")
+            net.reload()
+          }
+        })
+        .catch(() => {})
     })
     on("hello", data => {
       const was = client
@@ -718,6 +750,21 @@ export function serverClient(net: Net = browserNet): HostClient {
         })
         .catch(() => null)
       if (!res?.ok) fail("E413", { request: kind, status: res ? `${res.status}` : "no answer" })
+    },
+    browserCode: async (): Promise<BrowserCode> => {
+      const res = await sendWrite("api/screen/code", {})
+      if (!res?.ok) fail("E422", { request: "code", status: res ? `${res.status}` : "no answer" })
+      return BrowserCodeSchema.parse(await res.json())
+    },
+    browsersInUse: async (): Promise<readonly BrowserListed[]> => {
+      const res = await net.fetch("api/screen/browsers").catch(() => null)
+      if (!res?.ok) fail("E422", { request: "list", status: res ? `${res.status}` : "no answer" })
+      return BrowsersInUseSchema.parse(await res.json()).browsers
+    },
+    revokeBrowser: async id => {
+      const res = await sendWrite("api/screen/browsers/revoke", { id })
+      if (!res?.ok) fail("E422", { request: "revoke", status: res ? `${res.status}` : "no answer" })
+      return OkSchema.parse(await res.json()).ok
     },
     answerMessage: async (id, answer) => {
       const res = await net

@@ -38,8 +38,8 @@ func TestCurrentWorksAreFilled(t *testing.T) {
 		got[id] = body
 	}
 	want := map[string]string{
-		"a": `{"id":"a","ticket":"t2"}`,
-		"b": `{"id":"b","ticket":"t1"}`,
+		"a": `{"afterSwitch":"start","id":"a","ticket":"t2"}`, // 53 の移し替えが始めるか待つかを足す
+		"b": `{"afterSwitch":"start","id":"b","ticket":"t1"}`,
 		"e": `{"id":"e","ticket":"none"}`,
 	}
 	if len(got) != len(want) {
