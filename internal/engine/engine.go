@@ -82,6 +82,7 @@ type Engine struct {
 	disabledFor  goja.Callable
 	enabled      func() string
 	disabled     []string
+	warned       []string // 定義の warning のあるプラグイン（今の組の物）
 	aiCatalog    json.RawMessage
 	modules      plugin.Modules
 	warnings     []string
@@ -265,6 +266,7 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage) (ids
 		Warnings []string        `json:"warnings"`
 		AI       json.RawMessage `json:"ai"`
 		Disabled []string        `json:"disabled"`
+		Warned   []string        `json:"warned"`
 	}
 	if err := json.Unmarshal([]byte(res.String()), &used); err != nil {
 		return nil, fmt.Errorf("plugins: %w", err)
@@ -272,7 +274,15 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage) (ids
 	e.warnings = used.Warnings
 	e.aiCatalog = used.AI
 	e.disabled = used.Disabled
+	e.warned = used.Warned
 	return ids, nil
+}
+
+// Warned は、今の組で定義の warning のあるプラグインの id
+func (e *Engine) Warned() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.Clone(e.warned)
 }
 
 // Disabled は、最後に組み直したときに無効で組んだ追加プラグインの id
