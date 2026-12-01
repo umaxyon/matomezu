@@ -17,7 +17,7 @@ import (
 func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	c, ok := h.clients[id]
+	c, ok := h.conns[id]
 	if !ok {
 		return nil, false
 	}
@@ -58,7 +58,7 @@ func (h *Hub) AssetPages(asset string) ([]string, error) {
 }
 
 // holds は、窓 c が、ページ page の中身を持つか: ページか、それを入れているフォルダのどれかを名乗った（h.mu を持って呼ぶ）
-func (h *Hub) holds(c *client, page string) bool {
+func (h *Hub) holds(c *conn, page string) bool {
 	if c.holding[page] {
 		return true
 	}
@@ -71,7 +71,7 @@ func (h *Hub) holds(c *client, page string) bool {
 }
 
 // pagesFor は、窓 c に知らせるページの行 notices（rowNotice の形）: 中身を持たないページは、ページメタだけ（{"id", "page": ページメタだけの行, "version"}。消したページはそのまま）。h.mu を持って呼ぶ
-func (h *Hub) pagesFor(c *client, notices []map[string]any) []map[string]any {
+func (h *Hub) pagesFor(c *conn, notices []map[string]any) []map[string]any {
 	out := make([]map[string]any, len(notices))
 	for i, n := range notices {
 		id, _ := n["id"].(string)
@@ -105,10 +105,10 @@ func (h *Hub) pageMeta(id string, body json.RawMessage) json.RawMessage {
 	return meta
 }
 
-// broadcastChanged は、changed の知らせ event を、窓ごとに、中身を持たないページをページメタだけにして送る（h.mu を持って呼ぶ）
+// broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけにして送る（h.mu を持って呼ぶ）
 func (h *Hub) broadcastChanged(event map[string]any) {
 	pages, _ := event["pages"].([]map[string]any)
-	for _, c := range h.clients {
+	for _, c := range h.conns {
 		own := make(map[string]any, len(event))
 		for k, v := range event {
 			own[k] = v

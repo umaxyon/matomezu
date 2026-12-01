@@ -189,7 +189,7 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	}
 
 	// 画面コードで cookie を受ける（Secure）
-	w := l.hub.Join()
+	w := l.hub.Join("")
 	code, _ := l.cookies.NewBrowserCode(CookieRoleUser)
 	status, body, res := lanDo(t, c, "POST", url+"/cookie/code", "", `{"code":"`+code+`"}`, map[string]string{"Content-Type": "application/json", "Origin": url, "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
 	if status != 200 || body != `{"ok":true}` || len(res.Cookies()) != 1 || !res.Cookies()[0].Secure {

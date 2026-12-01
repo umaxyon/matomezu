@@ -137,7 +137,7 @@ func TestMailLimitDropsTheOldestInOneAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := h.Join()
+	c := h.Join("")
 	<-c.ch // hello
 	h.SetView(c.id, json.RawMessage(window), nil, nil, true, 1)
 	done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:mail-send", Args: json.RawMessage(`{"from":"x","title":"new"}`)}}, Client: c.id, Seq: 1})

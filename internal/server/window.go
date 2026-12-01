@@ -19,58 +19,68 @@ type event struct {
 	data []byte
 }
 
-type client struct {
-	id      string
-	ch      chan event
-	view    json.RawMessage // 窓が知らせた、見ているもの（POST /api/view。まだ知らせが無ければ nil）
-	focused int64           // 最後にフォーカスされた順（大きいほど新しい。つないだときも 1 つ進める）
-	viewSeq int64           // 受けた見ているものの番号（窓が知らせるたびに増やす。古い番号の知らせは捨てる）
-	shown   []string        // いまその窓に見えているブック（touched.go。新しく見えたブックだけを「開いた」とする。コントロールセンターがカレントスクリーンの間は空）
-	held    []string        // いまその窓のブックスクリーンが開いているステージエントリ（ブックと、ブックの外のページの id。ページとフォルダの id は世界の中で重ならないので、id だけで持つ。隠れている物も含む。trash.go。AI はゴミ箱に入れられない）
+// conn は画面とのつながり 1 本: 知らせの通り道と、中身を持つステージエントリ（hold.go）。つないだブラウザの画面 cookie の鍵のハッシュ owner を持ち、
+// 窓の id を名指す頼みは、同じ鍵のブラウザからだけ受ける（ownsClient）
+type conn struct {
+	id    string
+	ch    chan event
+	owner string
 	// その窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。POST /api/hold。hold.go）。つないだときは空（何も中身を持たない）
-	holding     map[string]bool
+	holding map[string]bool
+}
+
+// client は窓: つながりに、見ているもの・フォーカス・編集ロックなど、AI の view・show や窓の数に関わる物を足した物
+type client struct {
+	*conn
+	view        json.RawMessage     // 窓が知らせた、見ているもの（POST /api/view。まだ知らせが無ければ nil）
+	focused     int64               // 最後にフォーカスされた順（大きいほど新しい。つないだときも 1 つ進める）
+	viewSeq     int64               // 受けた見ているものの番号（窓が知らせるたびに増やす。古い番号の知らせは捨てる）
+	shown       []string            // いまその窓に見えているブック（touched.go。新しく見えたブックだけを「開いた」とする。コントロールセンターがカレントスクリーンの間は空）
+	held        []string            // いまその窓のブックスクリーンが開いているステージエントリ（ブックと、ブックの外のページの id。ページとフォルダの id は世界の中で重ならないので、id だけで持つ。隠れている物も含む。trash.go。AI はゴミ箱に入れられない）
 	editLocks   map[string][]string // 利用者がその窓で直している物（ページかブックの id → その中の物の id の並び。editlock.go）
 	recordLocks map[string][]string // 利用者がその窓で直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
 }
 
-// Join は窓をつなぎ、知らせの通り道を返す。最初の知らせは hello
-func (h *Hub) Join() *client {
+// Join は、画面 cookie の鍵のハッシュが owner のブラウザの窓をつなぎ、知らせの通り道を返す。最初の知らせは hello
+func (h *Hub) Join(owner string) *client {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.next++
 	h.ticks++
-	c := &client{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), focused: h.ticks, holding: map[string]bool{}}
+	c := &client{conn: &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}, focused: h.ticks}
 	if len(h.clients) == 0 && h.refusedNoWindow {
 		// 窓が無いので断った封筒を、送ったホストがすぐ送り直せるように、つながりを確かめ直す（相手は hello を受けて送り直す。held_message.go）
 		h.refusedNoWindow = false
 		go h.checkPeersAgain()
 	}
 	h.clients[c.id] = c
+	h.conns[c.id] = c.conn
 	fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined")
 	hello := map[string]any{"client": c.id}
 	if h.build != nil {
 		hello["build"] = h.build
 	}
-	h.send(c, "hello", hello)
+	h.send(c.conn, "hello", hello)
 	// あるときだけ送る（窓は hello を受けたら持っている承認待ちを空にするので、常駐を起動し直したあとも前の承認待ちは残らない。host-client/server.ts）
 	if len(h.pending) > 0 {
-		h.send(c, "pending-messages", h.pendingListHeld())
+		h.send(c.conn, "pending-messages", h.pendingListHeld())
 	}
 	return c
 }
 
-// Leave は窓を外す（窓が自分で閉じたか、つながりが切れた）。窓が加わる・外れる・切られるたびに、時刻と窓の id を常駐のログに書く
-func (h *Hub) Leave(c *client) {
+// Leave はつながりを外す（窓が自分で閉じたか、つながりが切れた）。窓が加わる・外れる・切られるたびに、時刻と窓の id を常駐のログに書く
+func (h *Hub) Leave(c *conn) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if _, ok := h.clients[c.id]; ok {
+	if _, ok := h.conns[c.id]; ok {
 		fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "left")
 		h.drop(c)
 	}
 }
 
 // drop は窓を外す: 知らせの通り道を閉じ、その窓が知らせた warning も消す（h.mu を持って呼ぶ）
-func (h *Hub) drop(c *client) {
+func (h *Hub) drop(c *conn) {
+	delete(h.conns, c.id)
 	delete(h.clients, c.id)
 	if len(h.clients) == 0 {
 		h.windowsGoneAt = time.Now()
@@ -129,6 +139,14 @@ func (h *Hub) View() json.RawMessage {
 		return c.view
 	}
 	return nil
+}
+
+// ownsClient は、窓の id client を名指す頼みを、画面 cookie の鍵のハッシュが owner のブラウザから受けてよいか（知らない id は true。断るのは、ほかのブラウザのつながりの id のとき）
+func (h *Hub) ownsClient(client, owner string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c, ok := h.conns[client]
+	return !ok || c.owner == owner
 }
 
 // window は、見ているものを知らせた窓のうち、最後にフォーカスされたもの（無ければ nil。h.mu を持って呼ぶ）
@@ -284,15 +302,15 @@ func (h *Hub) Show(s Show) error {
 	if s.Split && !shown.CanSplit {
 		return ErrNoSplit
 	}
-	h.send(c, "show", to)
+	h.send(c.conn, "show", to)
 	return nil
 }
 
-// CloseAll は全部の窓と、AI を起こす知らせの通り道を外す（常駐を止めるとき。知らせの通り道を閉じると、つながりが終わる）
+// CloseAll は全部のつながりと、AI を起こす知らせの通り道を外す（常駐を止めるとき。知らせの通り道を閉じると、つながりが終わる）
 func (h *Hub) CloseAll() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for _, c := range h.clients {
+	for _, c := range h.conns {
 		h.drop(c)
 	}
 	for l := range h.wakeLines {
@@ -300,15 +318,15 @@ func (h *Hub) CloseAll() {
 	}
 }
 
-// broadcast は全部の窓に知らせる（h.mu を持って呼ぶ）
+// broadcast は全部のつながりに知らせる（h.mu を持って呼ぶ）
 func (h *Hub) broadcast(name string, v any) {
-	for _, c := range h.clients {
+	for _, c := range h.conns {
 		h.send(c, name, v)
 	}
 }
 
 // send は 1 つの窓に知らせる。貯まりきった窓は切る（h.mu を持って呼ぶ）
-func (h *Hub) send(c *client, name string, v any) {
+func (h *Hub) send(c *conn, name string, v any) {
 	data, _ := json.Marshal(v)
 	select {
 	case c.ch <- event{name, data}:
