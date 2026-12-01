@@ -217,16 +217,14 @@ function binderAnswer(
 const placeOf = (action: ActionDef, args: { success: true; data: unknown } | { success: false }): Where | undefined =>
   args.success ? scopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data) : undefined
 
-// アクションデリゲート（core/perform.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id・書庫）で、アクション action を
+// アクションデリゲート（core/perform.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id）で、アクション action を
 // 引数の形を通した値 args で使えるか。perform の行う前の問いと同じ決まりで、認可ステップを除く（ページのタイプと付く先・コントロールセンター・行う者で決まる）
 export function delegateAllows(ctx: PermitContext, action: ActionDef, subject: unknown, args: unknown): boolean {
   const at = action.target === "page" ? (subject as { book: StageLineup; page: string }) : undefined
   const book = (action.target === "book" ? subject : at?.book) as BookMeta | undefined
   const where = at
     ? pageScopeOf(action.permissionScope as AnyPagePermissionScope | undefined, at.page, args)
-    : action.target === "book"
-      ? placeOf(action, { success: true, data: args })
-      : undefined
+    : placeOf(action, { success: true, data: args })
   const answer = inspect(
     ctx.catalog,
     { kind: "action", action: action.id, ...(book ? { book } : {}), ...(where ? { where } : {}), actor: ctx.actor },

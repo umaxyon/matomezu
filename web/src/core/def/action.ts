@@ -118,13 +118,14 @@ export interface ActionContext {
 export type RunContext = ActionContext & { delegate: ActionDelegate }
 
 // アクションデリゲートに渡す手元の値: ブックかその並び（ブックが対象のアクション。並びだけを受けるアクションは並びだけを変える）、
-// ブックかその並びと、その中のページの id（ページが対象のアクション）、書庫（書庫が対象のアクション）
-export type DelegatedSubject = StageLineup | { book: StageLineup; page: string } | Library
+// ブックかその並びと、その中のページの id（ページが対象のアクション）。
+// 書庫が対象のアクションは、まだ行えない（perform と同じ、置き場所とページのタイプの問いを合わせて足す）
+export type DelegatedSubject = StageLineup | { book: StageLineup; page: string }
 // 手元の値 S にアクションを行った後の値（ページが対象なら、ページを書き戻したブックかその並び）
 export type DelegatedNext<S extends DelegatedSubject> = S extends { book: infer B; page: string } ? B : S
 
 // アクションデリゲートが行った答え: 行えば、行った後の値 next と run の結果 result と、run が振った id の数 newIds。
-// 断れば、そのわけ: unknown（無いアクションか、ブック・ページ・書庫が対象でない）・no-page（ブックに無いページ）・bad-args（引数が形に合わない）・
+// 断れば、そのわけ: unknown（無いアクションか、ブック・ページが対象でない）・no-page（ブックに無いページ）・bad-args（引数が形に合わない）・
 // not-allowed（その所で使えない）・refused（run が断った。declined は run が返した断り〈Declined〉）
 export type Delegated<N> =
   | { ok: true; next: N; result: unknown; newIds: number }
