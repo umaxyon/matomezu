@@ -217,6 +217,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
   let participantLive: Record<string, ParticipantLive> = {} // 参加者の id → 様子（モデル・ブランチ・起こす知らせの通り道・コンテキストの量・会話を空にできるという名乗り。どれも無い参加者は持たない）
   let plugins: { id: string; version: string; ui: string; css?: string; disabled?: boolean }[] = []
+  let closures: Record<string, string[]> = {} // 見た目を確かめる追加プラグインごとの依存先（常駐が決めた組。古い常駐は送らない）
   let client = ""
   let warnings: readonly Warning[] = [] // 画面が見つけた warning（つなぎ直すたびに知らせ直す）
   const tellWarnings = () => {
@@ -344,6 +345,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     counters = data.counters ?? {}
     for (const replay of replays) replay()
     plugins = data.plugins ?? []
+    closures = data.pluginClosures ?? {}
     if (data.enabledPlugins) {
       hostPlugins = {
         enabled: data.enabledPlugins,
@@ -665,6 +667,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         plugins: added,
         failed,
         disabled: plugins.filter(p => p.disabled).map(p => p.id),
+        closures,
         ...(notice ? { unreadableNotice: notice } : {}),
       }
     },

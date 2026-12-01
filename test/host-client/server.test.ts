@@ -286,6 +286,7 @@ test("読むと、置いてあるブックと設定を返す", async () => {
     plugins: [],
     failed: [],
     disabled: [],
+    closures: {},
   })
 })
 

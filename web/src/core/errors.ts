@@ -192,6 +192,15 @@ export function problemText(p: Problem): string {
   return `${p.code} ${text}`
 }
 
+// p の文のあとに、原因 cause の error の文を字下げして添えた文
+export function causedText(p: Problem, cause: unknown): string {
+  const why = (cause instanceof Error ? cause.message : String(cause))
+    .split("\n")
+    .map(line => `  ${line}`)
+    .join("\n")
+  return `${problemText(p)}\n${why}`
+}
+
 // 投げる error。code で見分け、details は束ねた error（定義の組の食い違いの一覧など）
 export interface MatomezuError extends Error {
   code: ErrorCode

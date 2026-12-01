@@ -22,6 +22,8 @@ export interface Loaded {
   plugins: readonly unknown[] // ホストが足した追加プラグイン（見た目を結んだもの）。プラグインかは台帳アセンブルが確かめる
   failed: readonly { id: string; error: unknown }[] // 読み込めなかった追加プラグインと理由（ほかのプラグインとブックは読む）
   disabled: readonly string[] // 利用者が有効にしていない追加プラグインの id（名乗りと文言だけで組む）
+  // 見た目を、ビルトインプラグインと依存先だけで組めるかを確かめる追加プラグインごとの依存先（常駐が決めた組。ui/plugin.ts の undeclaredUi）
+  closures: Readonly<Record<string, readonly string[]>>
   // 読み直す前の窓に知らされた、読めない物のフォルダへ移った・戻った物（その窓が自分で無効にして移した物は除く）。無ければ持たない
   unreadableNotice?: UnreadableNotice
 }

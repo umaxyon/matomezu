@@ -167,3 +167,25 @@ func TestAPluginNamingAnUndeclaredPluginIsDropped(t *testing.T) {
 		t.Fatalf("declared: plugins = %+v, dropped = %+v", files, h.PluginProblems().Dropped)
 	}
 }
+
+// 動いている常駐に依存元を先に足し、あとから依存先を足しても、依存先が先に並ぶ（画面はこの順に足すので、依存先のウィジェットを place で名指せる）
+func TestLinkingKeepsDependenciesFirst(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(joinStore(t), eng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"../../test/added-plugins/ex14", "../../test/added-plugins/ex9"} {
+		if _, err := h.LinkPlugin(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files, _ := h.Plugins()
+	if len(files) != 2 || files[0].ID != "ex9" || files[1].ID != "ex14" {
+		t.Fatalf("plugins = %+v", files)
+	}
+}

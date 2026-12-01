@@ -184,6 +184,8 @@ export const DataSchema = z.object({
     )
     .optional(),
   enabledPlugins: z.array(EnabledPluginSchema).optional(),
+  // 見た目を確かめる追加プラグインごとの依存先（常駐の plugin.Closures）。古い常駐は送らない
+  pluginClosures: z.record(z.string(), z.array(z.string())).optional(),
   touched: z.record(z.string(), z.string()).optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
   // 設定画面の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
