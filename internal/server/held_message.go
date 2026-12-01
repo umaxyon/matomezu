@@ -1,0 +1,334 @@
+package server
+
+// 未配達のメッセージ: ほかのホストへ運んで、届いておらず、あとで通り得る失敗（つなげない・答えが無い・受けるホストに窓が無い）だった
+// send_message の AI 間メッセージとキャンセルの知らせ（承認待ちのまま終わった知らせも）を、送ったホストの常駐がホストごとに持ち、
+// そのホストとつながったら（noteConnected）同じ封筒（同じ id）を送った順に送り直す。受けたホストは同じ id を 1 通にする（deliver）。
+// 持っている間にそのホストへ送る物は、直に運ばずに後ろに並べる（追い越さない）。持っている間は、間を伸ばしながら送り直してみる
+// （リバース接続を張らない相手が黙って戻ったときのため）。matomezu ペイロードは持たない（届かなかった結果の先を行う。peer_payload.go）。
+// 上限・期限（heldMessageTTL）・送り直して断られた・ペアリングを解いた・ほかのホストとつながない設定にした、のどれかで捨て、
+// 送り手の AI がまだ参加者なら知らせる（キャンセルの知らせは常駐のログだけ）。利用者も画面で捨てられる（コントロールセンターの「ほかのホスト」）。
+// 常駐だけが持つ記録で、起動し直すと消える。変わったら窓に知らせる（PeerLive.HeldMessages。キャンセルの知らせは見せない）
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
+)
+
+const (
+	heldMessagesMax = 100            // 1 つのホストへの、未配達のメッセージの数の上限（超えた 1 通は持たずに断る）
+	heldMessageTTL  = 24 * time.Hour // 未配達のメッセージを持つ間（過ぎたら捨てて知らせる）
+)
+
+// 持っている間に送り直してみる間の既定（倍にしていき、上限で止める。つながったと分かったら最初に戻す。hostQueues.retryFirst・retryMax で替えられる）
+const (
+	heldRetryFirst = 2 * time.Second
+	heldRetryMax   = 60 * time.Second
+)
+
+// heldQueue は、1 つのホストへの、未配達のメッセージ（q.mu で守る）。送り直している最中の先頭は resendHeldMessages の物で、
+// 捨てるときは取り除かずに drop を付け、送り直しから戻ったときに、届いていなければ捨てる
+type heldQueue struct {
+	items   []heldMessage
+	sending bool          // 送り直している最中（送り直すのはホストごとに 1 つ）
+	timer   *time.Timer   // 次に送り直してみる時
+	wait    time.Duration // 次の間
+	drop    *heldDrop     // 送り直している最中の先頭を、戻ったら捨てる理由
+}
+
+// heldDrop は、未配達のメッセージを捨てる理由
+type heldDrop struct{ reason, detail string }
+
+// heldMessage は、未配達のメッセージ 1 通と、持ち始めた時刻
+type heldMessage struct {
+	d      delivery
+	heldAt time.Time
+}
+
+// carryOrHold は、ほかのホストへの 1 通 d（send_message の AI 間メッセージかキャンセルの知らせ）を運び、答えを返す。
+// 届かず、あとで通り得るなら、未配達のメッセージとして持つ。そのホストに持っている物があれば、運ばずに後ろに並べる（h.mu を持たずに呼ぶ）
+func (h *Hub) carryOrHold(e *hostEntrance, d delivery, now time.Time) MessageSent {
+	if !h.HostStatus().Open {
+		return MessageSent{Reason: "host-closed", Detail: "this host does not connect to other hosts now (the user's setting is off)"}
+	}
+	if sent, added := h.addHeldMessage(d, now, true); added {
+		return sent
+	}
+	c, base, ok := h.peerTarget(e, d.toHost)
+	if !ok {
+		sent, _ := h.addHeldMessage(d, now, false)
+		return sent
+	}
+	sent, later := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	if later {
+		sent, _ = h.addHeldMessage(d, now, false)
+		return sent
+	}
+	if sent.OK {
+		h.carried(d)
+	}
+	return sent
+}
+
+// addHeldMessage は、1 通 d を未配達のメッセージとして後ろに並べ、送り手への答えを返す。上限を超えたら持たずに断る。
+// behind なら、そのホストに持っている物があるときだけ並べる（added は、並べたか断ったか）
+func (h *Hub) addHeldMessage(d delivery, now time.Time, behind bool) (sent MessageSent, added bool) {
+	q := &h.hostQueues
+	q.mu.Lock()
+	hq := q.held[d.toHost]
+	if behind && (hq == nil || len(hq.items) == 0) {
+		q.mu.Unlock()
+		return MessageSent{}, false
+	}
+	if q.held == nil {
+		q.held = map[string]*heldQueue{}
+	}
+	if hq == nil {
+		hq = &heldQueue{wait: q.retry(true)}
+		q.held[d.toHost] = hq
+	}
+	if len(hq.items) >= heldMessagesMax {
+		q.mu.Unlock()
+		return MessageSent{Reason: "unreachable", Detail: fmt.Sprintf("host %s cannot be reached now, and more than %d messages to it wait to be sent again; the message was not sent", d.host, heldMessagesMax)}, true
+	}
+	hq.items = append(hq.items, heldMessage{d: d, heldAt: now})
+	if !hq.sending && hq.timer == nil {
+		h.scheduleResendLocked(d.toHost, hq)
+	}
+	q.mu.Unlock()
+	if d.envelope.Cancel == "" {
+		h.tellPeers()
+	}
+	return MessageSent{OK: true, Queued: true, Delivers: aiwire.DeliversHostReturns}, true
+}
+
+// retry は、送り直してみる最初の間（first）か上限（q.mu を持って呼ぶ）
+func (q *hostQueues) retry(first bool) time.Duration {
+	switch {
+	case first && q.retryFirst > 0:
+		return q.retryFirst
+	case first:
+		return heldRetryFirst
+	case q.retryMax > 0:
+		return q.retryMax
+	}
+	return heldRetryMax
+}
+
+// scheduleResendLocked は、ホスト hostID へ、間 hq.wait を置いて送り直してみる（間は倍にしていく。q.mu を持って呼ぶ）
+func (h *Hub) scheduleResendLocked(hostID string, hq *heldQueue) {
+	hq.timer = time.AfterFunc(hq.wait, func() { h.resendHeldMessages(hostID, false) })
+	hq.wait = min(hq.wait*2, h.hostQueues.retry(false))
+}
+
+// resendHeldMessages は、ホスト hostID への未配達のメッセージを、前から順に送り直す。また届かなければ、そこで止めて間を置く。
+// 送り直して断られた物と、期限を過ぎた物は捨てて知らせる。back は、そのホストとつながったと分かったときか（間を最初に戻す。h.mu を持たずに呼ぶ）
+func (h *Hub) resendHeldMessages(hostID string, back bool) {
+	q := &h.hostQueues
+	q.mu.Lock()
+	hq := q.held[hostID]
+	if hq == nil || hq.sending {
+		q.mu.Unlock()
+		return
+	}
+	if hq.timer != nil {
+		hq.timer.Stop()
+		hq.timer = nil
+	}
+	if back {
+		hq.wait = q.retry(true)
+	}
+	hq.sending = true
+	q.mu.Unlock()
+	for {
+		q.mu.Lock()
+		if len(hq.items) == 0 {
+			hq.sending = false
+			if q.held[hostID] == hq {
+				delete(q.held, hostID)
+			}
+			q.mu.Unlock()
+			return
+		}
+		m := hq.items[0]
+		q.mu.Unlock()
+		sent, later, expired := h.resendOne(m, time.Now())
+		if !h.settleResent(hostID, hq, m, sent, later, expired) {
+			return
+		}
+	}
+}
+
+// settleResent は、送り直した先頭 m の結果を片付ける: 届いたら承認待ちを外し、また届かずあとで通り得るなら（捨てる頼みが無ければ）間を置き、
+// そのほかは取り除いて捨てる（理由は、捨てる頼み・期限 expired・断り）。続けて次を送り直すかを返す（q.mu を持たずに、hq.sending の間に呼ぶ）
+func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent MessageSent, later bool, expired string) bool {
+	q := &h.hostQueues
+	q.mu.Lock()
+	drop := hq.drop
+	hq.drop = nil
+	if later && drop == nil {
+		hq.sending = false
+		h.scheduleResendLocked(hostID, hq)
+		q.mu.Unlock()
+		return false
+	}
+	if len(hq.items) > 0 && hq.items[0].d.envelope.ID == m.d.envelope.ID {
+		hq.items = hq.items[1:]
+	}
+	more := q.held[hostID] == hq
+	if !more {
+		hq.sending = false
+	}
+	q.mu.Unlock()
+	if m.d.envelope.Cancel == "" {
+		h.tellPeers()
+	}
+	switch {
+	case sent.OK:
+		h.carried(m.d)
+	case drop != nil:
+		h.dropHeldMessage(m.d, drop.reason, drop.detail)
+	case expired != "":
+		h.dropHeldMessage(m.d, "unreachable", expired)
+	default:
+		h.dropHeldMessage(m.d, sent.Reason, sent.Detail)
+	}
+	return more
+}
+
+// resendOne は、未配達のメッセージ m を 1 度送り直す。later は、また届かず、あとで通り得るか（このホストの入口が閉じている間も）。expired は、期限を過ぎて送らなかった理由
+func (h *Hub) resendOne(m heldMessage, now time.Time) (sent MessageSent, later bool, expired string) {
+	if now.Sub(m.heldAt) >= heldMessageTTL {
+		return MessageSent{}, false, fmt.Sprintf("host %s could not be reached for %s", m.d.host, heldMessageTTL)
+	}
+	e := h.entrance.Load()
+	if e == nil || !h.HostStatus().Open {
+		return MessageSent{}, true, ""
+	}
+	c, base, ok := h.peerTarget(e, m.d.toHost)
+	if !ok {
+		return MessageSent{}, true, ""
+	}
+	sent, later = h.carryEnvelope(e, c, m.d.toHost, m.d.host, base, m.d.envelope)
+	return sent, later, ""
+}
+
+// dropHeldMessage は、未配達のメッセージ d を捨てた（理由 reason・detail）ことを、送り手の AI がまだ参加者なら知らせる。キャンセルの知らせは常駐のログに残すだけ（h.mu を持たずに呼ぶ）
+func (h *Hub) dropHeldMessage(d delivery, reason, detail string) {
+	if d.envelope.Cancel != "" || d.from == "" {
+		fmt.Fprintln(os.Stderr, stamp(), "the cancel of message", d.envelope.Cancel, "to host", d.host, "was dropped:", reason, detail)
+		return
+	}
+	records, err := h.records()
+	if err != nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, id := range h.occupants(records) {
+		if id == d.from {
+			h.enqueueWake(wakeItem{participant: d.from, kind: wakeHost, line: hostLine(heldDroppedText(d, reason, detail))})
+			return
+		}
+	}
+}
+
+// heldDroppedText は、未配達のメッセージ d を捨てた（理由 reason・detail）ことを、送り手の AI に知らせる文
+func heldDroppedText(d delivery, reason, detail string) string {
+	text := "the message you sent to the workroom " + d.envelope.To.Workroom + " on host " + d.host + " (" + quote(gistOf(d.envelope.Text)) + ") was not delivered (" + reason
+	if detail != "" {
+		text += ": " + detail
+	}
+	return text + "); matomezu does not send it again"
+}
+
+// dropHeldMessagesIf は、送り先のホストが drop に当たる、未配達のメッセージをみな捨てて知らせる（理由 detail。h.mu を持たずに呼ぶ）。
+// 送り直している最中の先頭は、送り直しから戻ったときに、届いていなければ捨てる
+func (h *Hub) dropHeldMessagesIf(drop func(hostID string) bool, detail string) {
+	q := &h.hostQueues
+	q.mu.Lock()
+	var dropped []heldMessage
+	for id, hq := range q.held {
+		if !drop(id) {
+			continue
+		}
+		if hq.timer != nil {
+			hq.timer.Stop()
+			hq.timer = nil
+		}
+		if hq.sending && len(hq.items) > 0 {
+			hq.drop = &heldDrop{reason: "unreachable", detail: detail}
+			dropped = append(dropped, hq.items[1:]...)
+			hq.items = hq.items[:1]
+		} else {
+			dropped = append(dropped, hq.items...)
+			hq.items = nil
+		}
+		delete(q.held, id)
+	}
+	q.mu.Unlock()
+	if len(dropped) == 0 {
+		return
+	}
+	h.tellPeers()
+	for _, m := range dropped {
+		h.dropHeldMessage(m.d, "unreachable", detail)
+	}
+}
+
+// HeldRow は、画面に出す未配達のメッセージ 1 通: 封筒の id・送り手と送り先のワークルーム・本文の頭・送った時刻
+type HeldRow struct {
+	ID     string `json:"id"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Gist   string `json:"gist"`
+	SentAt string `json:"sentAt"`
+}
+
+// heldRows は、ホスト id → そのホストへの未配達のメッセージ（送った順。キャンセルの知らせと、捨てる頼みの付いた先頭は入れない）
+func (h *Hub) heldRows() map[string][]HeldRow {
+	q := &h.hostQueues
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	out := map[string][]HeldRow{}
+	for id, hq := range q.held {
+		for i, m := range hq.items {
+			if env := m.d.envelope; env.Cancel == "" && (i > 0 || hq.drop == nil) {
+				out[id] = append(out[id], HeldRow{ID: env.ID, From: env.From.Workroom, To: env.To.Workroom, Gist: gistOf(env.Text), SentAt: env.SentAt})
+			}
+		}
+	}
+	return out
+}
+
+// DropHeldMessage は、利用者が画面で、ホスト hostID への未配達のメッセージ id を捨てたとき: 捨てて、送り手の AI に知らせる。
+// 送り直している最中の先頭は、送り直しから戻ったときに、届いていなければ捨てる（届いていれば知らせない）
+func (h *Hub) DropHeldMessage(hostID, id string) {
+	const reason, detail = "dropped", "the user of this host dropped it"
+	q := &h.hostQueues
+	q.mu.Lock()
+	hq := q.held[hostID]
+	var dropped *heldMessage
+	if hq != nil {
+		for i, m := range hq.items {
+			if m.d.envelope.ID != id || m.d.envelope.Cancel != "" {
+				continue
+			}
+			if i == 0 && hq.sending {
+				hq.drop = &heldDrop{reason: reason, detail: detail}
+			} else {
+				dropped = &m
+				hq.items = slices.Delete(hq.items, i, i+1)
+			}
+			break
+		}
+	}
+	q.mu.Unlock()
+	h.tellPeers()
+	if dropped != nil {
+		h.dropHeldMessage(dropped.d, reason, detail)
+	}
+}

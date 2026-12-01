@@ -118,18 +118,6 @@
 .tab[data-carried="true"] {
   opacity: 0.35;
 }
-.ghost {
-  position: fixed;
-  padding: 2px 12px;
-  border: 1px solid var(--skin-border);
-  border-radius: 6px;
-  background: var(--skin-stage);
-  color: var(--skin-text);
-  font-size: 11px;
-  opacity: 0.9;
-  pointer-events: none;
-  cursor: grabbing;
-}
 /* ペインの中のスクロール */
 .scroll {
   flex: 1;

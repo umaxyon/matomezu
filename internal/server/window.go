@@ -40,6 +40,11 @@ func (h *Hub) Join() *client {
 	h.next++
 	h.ticks++
 	c := &client{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), focused: h.ticks, holding: map[string]bool{}}
+	if len(h.clients) == 0 && h.refusedNoWindow {
+		// 窓が無いので断った封筒を、送ったホストがすぐ送り直せるように、つながりを確かめ直す（相手は hello を受けて送り直す。held_message.go）
+		h.refusedNoWindow = false
+		go h.checkPeersAgain()
+	}
 	h.clients[c.id] = c
 	fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined")
 	hello := map[string]any{"client": c.id}

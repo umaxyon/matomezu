@@ -1,6 +1,7 @@
 // ページタブのドラッグの、落とす所の計算
 import { expect, test } from "bun:test"
-import { dropIndex, within } from "../../../web/src/plugins/base/page-tabs/tab-drop"
+import { dropIndex } from "../../../web/src/plugins/base/page-tabs/tab-drop"
+import { within } from "../../../web/src/plugins/base/utils/drag"
 
 test("dropIndex は中心より右にあるタブの数。左端より左は 0、右端より右は並びの長さ", () => {
   const centers = [50, 150, 250]
