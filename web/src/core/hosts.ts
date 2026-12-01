@@ -14,6 +14,10 @@ export const HOST_ROLES = [
 export type HostRole = (typeof HOST_ROLES)[number]
 
 // 役ごとの、名乗るアクションの id（名乗る物の無い役は入らない）
+// 利用者が見ていなくても受けるレシーバー（unattended）の id（常駐が、ほかのホストから届いた封筒を、窓が無い間・プラグインメッセージを受けない間も通すか決める）
+export const unattendedReceivers = (catalog: CoreCatalog): readonly string[] =>
+  [...catalog.actions.values()].filter(a => a.unattended && a.receives === "messages").map(a => a.id)
+
 export function hostActions(catalog: CoreCatalog): Partial<Record<HostRole, string>> {
   const out: Partial<Record<HostRole, string>> = {}
   for (const a of catalog.actions.values()) if (a.runsBetweenHosts) out[a.runsBetweenHosts] = a.id

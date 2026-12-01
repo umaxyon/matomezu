@@ -79,6 +79,7 @@ type Engine struct {
 	join         func() string
 	end          func() string
 	hosts        func() string
+	unattended   func() string
 	alive        func(string, string, string, float64) bool
 	lapsesAt     func(string, string) float64
 	updateCheck  func(string) bool
@@ -212,6 +213,7 @@ func New() (*Engine, error) {
 		{"matomezuJoinActions", &e.join},
 		{"matomezuEndActions", &e.end},
 		{"matomezuHostActions", &e.hosts},
+		{"matomezuUnattendedReceivers", &e.unattended},
 		{"matomezuParticipantAlive", &e.alive},
 		{"matomezuParticipantLapsesAt", &e.lapsesAt},
 		{"matomezuUpdateCheck", &e.updateCheck},

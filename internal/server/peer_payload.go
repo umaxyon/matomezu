@@ -8,6 +8,7 @@ package server
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ type hostQueues struct {
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
+	lent    map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
 	// 未配達のメッセージを送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
 }
@@ -137,6 +139,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	if m.To.Receiver != "" {
 		env.Receiver = &engine.ReceiverDestination{Receiver: m.To.Receiver, On: m.To.On}
 		env.Args = m.Args
+		env.Assets = m.Assets
 	} else {
 		env.Reply = m.ReplyReceiver != nil
 		if sender.Kind == "ai" {
@@ -150,15 +153,19 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 }
 
 // receiveFromHost は、ほかのホストから届いたレシーバー宛ての封筒 env を、そのペアリングしたホストを行う者にして行い、最初のレシーバーの答えを返す
-// （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ not-accepted で断る（h.mu を持たずに呼ぶ）
+// （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ、利用者が見ていなくても受けるレシーバー宛てのほかは
+// not-accepted で断る（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	host := env.From.Host
 	r, label, ok := e.peers.pairedRecord(host)
 	if !ok {
 		return MessageSent{Reason: "refused", Detail: "this host is not paired with the host that sent the payload"}
 	}
-	if r.ReceiverPayloads != receiverPayloadsAccepted {
+	if r.ReceiverPayloads != receiverPayloadsAccepted && !h.unattendedReceiver(env) {
 		return MessageSent{Reason: reasonNotAccepted, Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
+	}
+	if err := h.fetchEnvelopeAssets(e, host, env); err != nil {
+		return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take the images the payload names from host " + label + ": " + err.Error()}
 	}
 	spent := env.Spent
 	from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
@@ -168,6 +175,18 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}
 	}
 	return MessageSent{OK: true}
+}
+
+// unattendedReceiver は、封筒 env が、利用者が見ていなくても受けるレシーバー（定義の unattended）宛てか（窓が無い間も、プラグインメッセージを受けない間も通す）
+func (h *Hub) unattendedReceiver(env Envelope) bool {
+	if env.Receiver == nil || env.InReplyTo != "" {
+		return false
+	}
+	ids, err := h.engine.UnattendedReceivers()
+	if err != nil {
+		return false
+	}
+	return slices.Contains(ids, env.Receiver.Receiver)
 }
 
 // carryLaterHeld は、ほかのホストへ運ぶ 1 通 ds を、ホストごとの行列に入れる（行列が一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）。
@@ -234,7 +253,9 @@ func (h *Hub) carryOne(d delivery) {
 		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: "where host " + d.host + " listens is not known"})
 		return
 	}
+	done := h.lendAssets(d)
 	sent, _ := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	done()
 	if !sent.OK {
 		h.notCarried(d, Performed{OK: false, Reason: undeliveredReason(sent.Reason), Detail: sent.Detail})
 		return

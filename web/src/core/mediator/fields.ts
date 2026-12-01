@@ -148,6 +148,7 @@ export const DEF_FIELDS = {
     runsOnceAtStart: p,
     runsWhenAIEnds: p,
     runsWhenAIJoins: p,
+    unattended: p,
     runsWhenUserTalks: p,
     takesBook: p,
     target: p,

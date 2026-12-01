@@ -33,6 +33,11 @@ test("receives の無いアクションが receivesFrom を書けば E084", () =
   expect(codesOf({ ...BUILTIN_PARTS, actions: [...BUILTIN_PARTS.actions, from] })).toContain("E084")
 })
 
+test("messages を受けるレシーバーでないアクションが unattended を書けば E140", () => {
+  const unattended = { ...PLAIN, unattended: true } as never
+  expect(codesOf({ ...BUILTIN_PARTS, actions: [...BUILTIN_PARTS.actions, unattended] })).toContain("E140")
+})
+
 test("書庫が対象のアクションが receives を名乗れば E083", () => {
   const receiving = { ...PLAIN, receives: "messages" } as never
   expect(codesOf({ ...BUILTIN_PARTS, actions: [...BUILTIN_PARTS.actions, receiving] })).toContain("E083")
