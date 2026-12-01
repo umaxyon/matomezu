@@ -130,7 +130,7 @@ func TestVersionRanges(t *testing.T) {
 	}
 }
 
-// 確かめる組: 依存先を推移的に入れ、依存先が入っていない・版が合わない・輪の物（自分か依存先）は確かめない。無効なだけの依存先は入れて確かめる
+// 確かめる組: 依存先を推移的に入れ、依存先が入っていない・版が合わない・輪の物（自分か依存先）は確かめない
 func TestClosures(t *testing.T) {
 	ms := []Manifest{
 		mf("parts", "1.0.0", nil),
@@ -139,7 +139,7 @@ func TestClosures(t *testing.T) {
 		mf("odd", "1.0.0", map[string]string{"gone": "*"}),
 		mf("top", "1.0.0", map[string]string{"odd": "*"}),
 	}
-	got := Closures(ms, Unsatisfied(ms, offOf("parts")))
+	got := Closures(ms)
 	want := map[string][]string{"parts": {}, "lane": {"parts"}, "board": {"lane", "parts"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("closures = %v, want %v", got, want)

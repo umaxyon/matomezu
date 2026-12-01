@@ -82,13 +82,18 @@ func (h *Hub) unmetIfOff(bundles []*plugin.Bundle, ids []string) (map[string][]p
 	return plugin.Unsatisfied(manifests, func(id string) bool { return slices.Contains(userOff, id) || slices.Contains(ids, id) }), nil
 }
 
-// useFor は、ホストのエンジンを追加プラグイン bundles で組み直す（依存先が足りない物も無効で組む）。返すのは依存先が足りない物とその訳
+// useFor は、ホストのエンジンを追加プラグイン bundles で組み直す（依存先が足りない物も無効で組む。どの物も、ビルトインプラグインと依存先だけで組めるかを先に確かめる）。
+// 返すのは依存先が足りない物とその訳
 func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, error) {
 	unmet, err := h.unmetFor(bundles)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.engine.UseFor(bundles, h.settingsForPlugins(), slices.Sorted(maps.Keys(unmet))); err != nil {
+	manifests := make([]plugin.Manifest, len(bundles))
+	for i, b := range bundles {
+		manifests[i] = b.Manifest
+	}
+	if _, err := h.engine.UseFor(bundles, h.settingsForPlugins(), slices.Sorted(maps.Keys(unmet)), plugin.Closures(manifests)); err != nil {
 		return nil, err
 	}
 	return unmet, nil

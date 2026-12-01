@@ -234,8 +234,9 @@ func (e *Engine) Modules() plugin.Modules {
 
 // UseFor は追加プラグインを動かして受け取り、ビルトインプラグインに足して組み直す。返すのはプラグインの id（bundles の順）。
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインと alsoOff の物（依存先が足りない物）は、名乗りと文言だけで組む（無効のプラグイン。Disabled が id を返す）。nil なら全部有効。
+// closures（追加プラグインの id から依存先の id。plugin.Closures）を渡すと、その物をビルトインプラグインと依存先だけで組めるかを先に確かめ、組めなければ E326（依存先に書いていない追加プラグインを名指している）。
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
-func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string) (ids []string, err error) {
+func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	defer func() {
@@ -274,6 +275,15 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 			return nil, err
 		}
 		args = append(args, e.vm.ToValue(string(settings)), e.vm.ToValue(string(off)))
+	} else {
+		args = append(args, goja.Undefined(), goja.Undefined())
+	}
+	if closures != nil {
+		c, err := json.Marshal(closures)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, e.vm.ToValue(string(c)))
 	}
 	res, err := e.use(goja.Undefined(), args...)
 	if err != nil {

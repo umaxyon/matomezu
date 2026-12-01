@@ -144,6 +144,7 @@ export const ERRORS = {
   E323: "plugin {plugin}: its id is longer than {max} characters",
   E324: "plugin {plugin}: only built-in plugins may have irreversible types",
   E325: "plugin {plugin}: only built-in plugins may let a user setting or a kind of record point at assets ({id})",
+  E326: "plugin {plugin}: it names definitions of an added plugin it does not have in dependencies (matomezu.json), so it cannot be assembled with only its dependencies",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
