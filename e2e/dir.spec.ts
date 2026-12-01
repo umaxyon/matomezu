@@ -78,7 +78,7 @@ test("足して名前を書いた行は、1 回の Ctrl+Z で消える。あと�
   await expect(rows(page)).toHaveText(["proj"])
 })
 
-test("日本語の変換中（確定する前）の名前にも、入力の枠が合わせて広がる", async ({ page }) => {
+test("日本語の変換中（確定する前）の名前にも、入力の枠が合わせて広がる", { tag: "@chromium" }, async ({ page }) => {
   await dirBook(page)
   await page.keyboard.press("Tab")
   await page.keyboard.press("Enter") // フォルダ

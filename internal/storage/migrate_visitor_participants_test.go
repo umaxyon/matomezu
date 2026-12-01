@@ -8,7 +8,7 @@ import (
 // ビジターの参加者（state が visitor）と、ビジターとして頼んだ要求中の参加者（as が visitor）を消し、ほかの参加者は残す
 func TestDropVisitorParticipants(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 51,
+	beforeMigration(t, path, 52,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/base:participant', '[]')`,
 		`CREATE TABLE rec_1 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
 		`INSERT INTO rec_1 VALUES

@@ -35,7 +35,15 @@ import { WorkroomLeaveDialog } from "./WorkroomLeaveDialog"
 export const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
   id: kit.name("screen"),
   slots: [CONTROL_CENTER_SCREEN.id],
-  opens: [...WIDE_SEARCH_OPENS, SIDE, BELOW_PARTICIPANTS, CONTENT_AREAS, FOOTER_FRAMES, WORKROOM_ROW_LINE],
+  opens: [
+    ...WIDE_SEARCH_OPENS,
+    SIDE,
+    BELOW_PARTICIPANTS,
+    CONTENT_AREAS,
+    FOOTER_FRAMES,
+    WORKROOM_ROW_LINE,
+    MAIL_ACTIONS,
+  ],
   view: ControlCenterScreen,
 })
 

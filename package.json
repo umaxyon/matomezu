@@ -9,6 +9,7 @@
     "test": "bun test",
     "e2e": "playwright test",
     "e2e:perf": "playwright test -c playwright.perf.config.ts",
+    "e2e:webkit": "playwright test -c playwright.webkit.config.ts",
     "lint": "biome check",
     "format": "biome check --write",
     "build:engine": "bun build web/src/engine/engine.ts --target browser --format iife --production --outfile internal/engine/engine.js"

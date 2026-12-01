@@ -14,6 +14,7 @@ node_modules/
 /e2e/.results/
 /e2e/.dist/
 /e2e/.results-perf/
+/e2e/.results-webkit/
 /e2e/.perf-dist/
 /e2e/.perf/
 

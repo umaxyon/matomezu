@@ -140,11 +140,12 @@ const giveCookie = async (host: Host, context: BrowserContext) => {
   if (!done.ok()) throw new Error(`cookie: ${done.status()}`)
 }
 
-// MATOMEZU_E2E_CPU_THROTTLE=4 のように数を置くと、窓の CPU をその倍だけ遅くする（重いときにだけ揺れるテストを手元で出す）。1 未満と数でない値は掛けない
+// MATOMEZU_E2E_CPU_THROTTLE=4 のように数を置くと、窓の CPU をその倍だけ遅くする（重いときにだけ揺れるテストを手元で出す）。1 未満と数でない値は掛けない。
+// CDP を使うので Chromium だけで掛ける（WebKit では掛けずに流す）
 const CPU_THROTTLE = Number(process.env.MATOMEZU_E2E_CPU_THROTTLE)
 
 async function throttleCPU(page: Page) {
-  if (!(CPU_THROTTLE >= 1)) return
+  if (!(CPU_THROTTLE >= 1) || page.context().browser()?.browserType().name() !== "chromium") return
   const cdp = await page.context().newCDPSession(page)
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_THROTTLE })
 }

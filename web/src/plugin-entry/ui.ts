@@ -81,6 +81,7 @@ export {
   MailMarkLabel,
   type MailMarkProps,
   type MailMarkTone,
+  MailNotice,
   MarkdownDocumentView,
   ModalForm,
   MultiChoices,
