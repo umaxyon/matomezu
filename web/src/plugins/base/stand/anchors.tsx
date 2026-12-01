@@ -112,12 +112,15 @@ export function anchorOf(el: Element | null): string | undefined {
   return el?.closest(`[${ANCHOR_ATTR}]`)?.getAttribute(ANCHOR_ATTR) ?? undefined
 }
 
-// 画面の点 (x, y) に描かれた物のうち、over（とその中）を除いた一番上の物か、その外側で一番近い、アンカーの付いた物の id（無ければ undefined）。
-// 物の上に重ねて押すのを受ける層（鳥の道具のレイヤー）が、下の物を探す
-export function anchorUnder(x: number, y: number, over: Element): string | undefined {
-  const below = document.elementsFromPoint(x, y).find(el => !over.contains(el))
-  return anchorOf(below ?? null)
+// 画面の点 (x, y) に描かれた物のうち、over（とその中）を除いた一番上の物（無ければ null）。
+// 物の上に重ねてポインタを受ける層（鳥の道具のレイヤー）が、下の物を探す
+export function elementUnder(x: number, y: number, over: Element): Element | null {
+  return document.elementsFromPoint(x, y).find(el => !over.contains(el)) ?? null
 }
+
+// 画面の点 (x, y) の、over を除いた一番上の物か、その外側で一番近い、アンカーの付いた物の id（無ければ undefined）
+export const anchorUnder = (x: number, y: number, over: Element): string | undefined =>
+  anchorOf(elementUnder(x, y, over))
 
 // ステージ stage の表示領域（ステージのビューの要素）と、その中で id のアンカーが付いた要素（どちらか無ければ null。
 // アンカーの表はステージの中にあるので、ステージの外の物は、付けた属性で探す）
