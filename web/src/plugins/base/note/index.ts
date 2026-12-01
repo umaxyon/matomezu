@@ -192,7 +192,7 @@ export { NOTE_EXPIRY } from "./expiry"
 // 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text を持ち、
 // 付けた伝言は、書き直している文 text（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
 export type NoteStandState =
-  | { page: string; note: typeof NEW_NOTE; anchors: Anchors; workroom: string; text: string }
+  | { page: string; note: typeof NEW_NOTE; anchors: Anchors; workroom: string; text: string; landed?: string }
   | { page: string; note: string; text?: string }
 export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "stage" })
 
