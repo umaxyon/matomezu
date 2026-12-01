@@ -119,6 +119,7 @@ type Hub struct {
 	heardContexts    map[string]heardContext           // セッション id → フックが知らせた今のコンテキストの量（context_use.go。残さない）
 	clients          map[string]*client
 	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
+	refusedNoWindow  bool                               // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）
 	programSessions  map[startedProgram]programSessions // 通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。残さない）
 	wakeQueue        map[string][]wakeItem              // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）

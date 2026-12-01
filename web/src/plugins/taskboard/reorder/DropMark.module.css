@@ -30,6 +30,12 @@
   overflow: clip;
   overflow-clip-margin: 8px;
 }
+/* overflow-clip-margin の無いブラウザ（Safari）: 印を出す間だけ、列の外を切らない */
+@supports not (overflow-clip-margin: 8px) {
+  .x[data-drop] {
+    overflow: visible;
+  }
+}
 .x[data-drop="before"]::before,
 .x[data-drop="after"]::after {
   content: "";
