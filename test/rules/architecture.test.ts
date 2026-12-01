@@ -208,7 +208,15 @@ const ENTRY_ALLOWED: Record<string, (target: string) => boolean> = {
     t === "plugin-api" || t === "zod" || t === "plugins/base" || t === "plugins/base/utils" || t === "plugins",
   "plugin-entry/ui.ts": t =>
     t === "plugin-api/ui" || t === "plugins/base/ui" || t === "plugins/base/utils/ui" || t === "plugins/ui",
-  "testing/index.ts": t => ["core", "store", "ui"].includes(topOf(t)) || t === "plugins" || t === "plugins/ui",
+  // 止めた所を取り出す takeStoppedViews は、中のファイル stopped-views から出し直す
+  "testing/index.ts": t =>
+    ["core", "store", "ui"].includes(topOf(t)) ||
+    t === "plugins" ||
+    t === "plugins/ui" ||
+    t === "testing/stopped-views",
+  // bun test の preload（matomezu/testing/preload）: DOM の登録と、止めた所の見張り
+  "testing/preload.ts": t => t === "bun:test" || t === "@happy-dom/global-registrator" || t === "testing/stopped-views",
+  "testing/stopped-views.ts": t => topOf(t) === "ui",
 }
 
 test("プラグイン API の入口は、ビルトインの一覧（plugins・plugins/ui）を型だけ読む（値で読むと、ビルトインの全部が入口に入る）", () => {
