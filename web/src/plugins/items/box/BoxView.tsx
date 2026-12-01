@@ -21,7 +21,6 @@ import {
   usePage,
   usePluginState,
   useResetPluginState,
-  useSetPluginState,
   useStage,
 } from "../../../plugin-api/ui"
 import { type Block, DRAG_START, FULL_WIDTH, toggledSelection } from "../../base"
@@ -40,7 +39,7 @@ import { BlockBar, BoxBar } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import { ADDED_WRITE, BLOCK_WRITE, type BOX, BOX_BLOCKS_SCOPE, BOX_TOKENS, PLACED_WRITE } from "./box"
 import { BOX_SET_BLOCK } from "./commands"
-import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_WRITE_START } from "./in-place"
+import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_SET_ADD_LOOK, BOX_WRITE_START } from "./in-place"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
@@ -82,7 +81,7 @@ export function BoxView({
   const writing = editing === BLOCK_WRITE && stored.some(b => b.id === only) ? only : adding ? NEW_BLOCK_ID : undefined
   // 足すブロックの見え方（書いていない間に残っていれば消す）
   const addLook = usePluginState(kit, BOX_ADD_LOOK)
-  const setAddLook = useSetPluginState(kit, BOX_ADD_LOOK)
+  const setAddLook = useCommand(BOX_SET_ADD_LOOK.id)
   const resetAddLook = useResetPluginState(kit, BOX_ADD_LOOK)
   const { align, lines } = addLookOf(addLook, id)
   const staleLook = !adding && addLook !== NO_STATE && addLook.box === id
@@ -191,8 +190,7 @@ export function BoxView({
           {...(writing === chosen.id ? { editor } : {})}
           {...(adding
             ? {
-                onLook: (to: Partial<BlockBarLook>) =>
-                  setAddLook({ box: id, align, ...(lines ? { lines } : {}), ...to }),
+                onLook: (to: Partial<BlockBarLook>) => setAddLook.run({ box: id, look: to }),
               }
             : {})}
         />

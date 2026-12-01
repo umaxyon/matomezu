@@ -14,6 +14,7 @@ import {
   BOX_ADD_LOOK,
   BOX_ADD_WRITE,
   BOX_DRAFT,
+  BOX_SET_ADD_LOOK,
   BOX_WRITE_END,
   BOX_WRITE_END_LINE,
   BOX_WRITE_KEY_SCOPE,
@@ -38,6 +39,7 @@ export const BOX_PLUGIN = defineBuiltin(
       BOX_ADD_WRITE,
       BOX_WRITE_END,
       BOX_WRITE_END_LINE,
+      BOX_SET_ADD_LOOK,
       BOX_WRITE_NEXT,
       BOX_WRITE_PREV,
     ],
@@ -71,6 +73,7 @@ declare module "../../../core/catalog" {
     "@matomezu/box:box-add-write": typeof BOX_ADD_WRITE
     "@matomezu/box:box-write-end": typeof BOX_WRITE_END
     "@matomezu/box:box-write-end-line": typeof BOX_WRITE_END_LINE
+    "@matomezu/box:box-set-add-look": typeof BOX_SET_ADD_LOOK
     "@matomezu/box:box-write-next": typeof BOX_WRITE_NEXT
     "@matomezu/box:box-write-prev": typeof BOX_WRITE_PREV
   }
