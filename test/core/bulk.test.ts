@@ -24,17 +24,18 @@ const step = (action: string, args: unknown, on?: BulkAction["on"]): BulkAction 
   now: "2026-11-17T00:00:00.000Z",
   today: "2026-11-17",
 })
+// 置く箱の名前ごとの x（どの箱かは置いた所で見分ける）
 const X: Record<string, number> = { 一: 100, 二: 400 }
-const place = (caption: string) =>
+const place = (name: string) =>
   step(
     "@matomezu/paper:item-place",
-    { item: "@matomezu/box:shape-nest-box", at: { x: X[caption] ?? 100, y: 100 }, props: { caption } },
+    { item: "@matomezu/box:shape-nest-box", at: { x: X[name] ?? 100, y: 100 } },
     { page: "p1" },
   )
 const send = (title: string) => step("@matomezu/base:mail-send", { from: "test", title })
 const world = (): World => worldOf(newStore().state.getState())
 const itemsIn = (row: unknown) =>
-  ((row as { items?: { props: { caption: string } }[] }).items ?? []).map(i => i.props.caption)
+  ((row as { items?: { x: number }[] }).items ?? []).map(i => Object.keys(X).find(k => X[k] === i.x))
 
 test("ページを変えるアクションとレコードを作るアクションは、順に行い、ページは最後の後、レコードは作った物を 1 つの結果に合わせる", () => {
   const done = performBulk(world(), [place("一"), place("二"), send("届いた")], CTX)

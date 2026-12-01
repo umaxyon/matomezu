@@ -1,29 +1,36 @@
-// 本文の装飾（base の RichBody・RichInput・RichText）: 本文の入力Form は装飾を見たまま書き、上のボックスで選んだ範囲を太字・文字の色にし、箱に装飾して描く
-import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+// 文の装飾（base の RichBar・RichInput・RichText）: 箱のブロックを書く入力Form は装飾を見たまま書き、ブロックのバーで選んだ範囲を太字・文字の色にし、箱に装飾して描く
+import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
-import { onPaper } from "./helpers/paper"
+import { addBox, items, onPaper } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
 
-test("本文の上のボックスで、選んだ範囲を太字と注意の色にすると、記号は見せずに装飾して描き、箱でも太字・色で描く", async ({
+// 箱を置き、そのブロックをダブルクリックして、字を消して書き始める（書く入力Formとブロックのバーを返す）
+async function placeAndWrite(page: Page) {
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "x")
+  await items(page).locator("[data-block]").dblclick()
+  const writer = page.getByLabel("ブロックを書く")
+  await expect(writer).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("Delete")
+  return { writer, bar: page.getByRole("toolbar", { name: "ブロックを変える" }) }
+}
+
+test("ブロックを書いている間、ブロックのバーで選んだ範囲を太字と注意の色にすると、記号は見せずに装飾して描き、書き終えた箱でも太字・色で描く", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await pickFooterMenuTool(page, "箱")
-  const at = await onPaper(page, 200, 150)
-  await page.mouse.click(at.x, at.y)
-  const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
-  const body = dialog.getByLabel("本文", { exact: true })
-  await body.fill("気をつける所")
-  await selectText(body, 0, 3)
-  const bar = dialog.getByRole("toolbar", { name: "本文の装飾" })
+  const { writer, bar } = await placeAndWrite(page)
+  await page.keyboard.type("気をつける所")
+  await selectText(writer, 0, 3)
   await bar.getByRole("button", { name: "太字" }).click()
-  await expect(body).toHaveText("気をつける所")
-  await expect(body.locator("[data-bold]")).toHaveText("気をつ")
+  await expect(writer).toHaveText("気をつける所")
+  await expect(writer.locator("[data-bold]")).toHaveText("気をつ")
   await bar.getByRole("button", { name: "注意" }).click()
-  await expect(body.locator('[data-bold][data-color="@matomezu/base:warn"]')).toHaveText("気をつ")
-  await expect(body.locator("[data-bold]")).toHaveCSS("color", "rgb(217, 119, 6)")
-  await dialog.getByRole("button", { name: "追加" }).click()
+  await expect(writer.locator('[data-bold][data-color="@matomezu/base:warn"]')).toHaveText("気をつ")
+  await expect(writer.locator("[data-bold]")).toHaveCSS("color", "rgb(217, 119, 6)")
+  await page.keyboard.press("Escape")
+  await expect(writer).toBeHidden()
   const span = page.locator("[data-item] [data-line] span").first()
   await expect(span).toHaveText("気をつ")
   await expect(span).toHaveCSS("font-weight", "700")
@@ -34,44 +41,34 @@ test("本文の上のボックスで、選んだ範囲を太字と注意の色�
 test("範囲を囲んだ色の中で色なしを押すと色が外れ、太字を押し直すと太字が外れる。範囲を選ばずに太字を押すと、次に書く字が太字", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await pickFooterMenuTool(page, "箱")
-  const at = await onPaper(page, 200, 150)
-  await page.mouse.click(at.x, at.y)
-  const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
-  const body = dialog.getByLabel("本文", { exact: true })
-  const bar = dialog.getByRole("toolbar", { name: "本文の装飾" })
-  await body.fill("メモ")
-  await selectText(body, 0, 2)
+  const { writer, bar } = await placeAndWrite(page)
+  await page.keyboard.type("メモ")
+  await selectText(writer, 0, 2)
   await bar.getByRole("button", { name: "情報" }).click()
-  await expect(body.locator("[data-color]")).toHaveText("メモ")
+  await expect(writer.locator("[data-color]")).toHaveText("メモ")
   await bar.getByRole("button", { name: "色なし" }).click()
-  await expect(body.locator("[data-color]")).toHaveCount(0)
+  await expect(writer.locator("[data-color]")).toHaveCount(0)
   await bar.getByRole("button", { name: "太字" }).click()
-  await expect(body.locator("[data-bold]")).toHaveText("メモ")
+  await expect(writer.locator("[data-bold]")).toHaveText("メモ")
   await bar.getByRole("button", { name: "太字" }).click()
-  await expect(body.locator("[data-bold]")).toHaveCount(0)
-  await selectText(body, 2, 2)
+  await expect(writer.locator("[data-bold]")).toHaveCount(0)
+  await selectText(writer, 2, 2)
   await bar.getByRole("button", { name: "太字" }).click()
   await page.keyboard.type("帳")
-  await expect(body.locator("[data-bold]")).toHaveText("帳")
-  await expect(body).toHaveText("メモ帳")
+  await expect(writer.locator("[data-bold]")).toHaveText("帳")
+  await expect(writer).toHaveText("メモ帳")
 })
 
-test("記号の字を打てばそのまま字として残り、箱でも装飾にならない。元に戻すで書く前に戻る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await pickFooterMenuTool(page, "箱")
-  const at = await onPaper(page, 200, 150)
-  await page.mouse.click(at.x, at.y)
-  const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
-  const body = dialog.getByLabel("本文", { exact: true })
-  await body.click()
-  await page.keyboard.type("x")
+test("記号の字を打てばそのまま字として残り、箱でも装飾にならない。書いている間の元に戻すは、書いた字を戻す", async ({
+  page,
+}) => {
+  const { writer } = await placeAndWrite(page)
+  await page.keyboard.type("y")
   await page.keyboard.press("ControlOrMeta+z")
-  await expect(body).toHaveText("")
+  await expect(writer).toHaveText("")
   await page.keyboard.type("**a**{warn:b}")
-  await expect(body.locator("[data-bold], [data-color]")).toHaveCount(0)
-  await dialog.getByRole("button", { name: "追加" }).click()
+  await expect(writer.locator("[data-bold], [data-color]")).toHaveCount(0)
+  await page.keyboard.press("Escape")
   expect((await page.locator("[data-item] [data-line]").allTextContents()).join("")).toBe("**a**{warn:b}")
   await expect(page.locator("[data-item] [data-line] span")).toHaveCount(0)
 })
@@ -102,16 +99,11 @@ test("行の編集で書いた本文は、確定の前からリストの行に�
 })
 
 test("設定画面の「全体」で文字の色を自分用に変えると、図面の本文のその色が変わる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await pickFooterMenuTool(page, "箱")
-  const at = await onPaper(page, 200, 150)
-  await page.mouse.click(at.x, at.y)
-  const add = page.getByRole("dialog", { name: "ボックスの追加" })
-  const body = add.getByLabel("本文", { exact: true })
-  await body.fill("注意")
-  await selectText(body, 0, 2)
-  await add.getByRole("toolbar", { name: "本文の装飾" }).getByRole("button", { name: "注意" }).click()
-  await add.getByRole("button", { name: "追加" }).click()
+  const { writer, bar } = await placeAndWrite(page)
+  await page.keyboard.type("注意")
+  await selectText(writer, 0, 2)
+  await bar.getByRole("button", { name: "注意" }).click()
+  await page.keyboard.press("Escape")
   const span = page.locator("[data-item] [data-line] span").first()
   await expect(span).toHaveCSS("color", "rgb(217, 119, 6)")
   await (await openGeneral(page)).getByRole("button", { name: "注意" }).click()
@@ -122,4 +114,33 @@ test("設定画面の「全体」で文字の色を自分用に変えると、�
   await settingsDialog(page).getByRole("button", { name: "閉じる" }).click()
   await backToBook(page)
   await expect(span).toHaveCSS("color", "rgb(124, 58, 237)")
+})
+
+test("箱を置いて書き始めたブロックは、書いている間にブロックのバーで太字と横の寄せを替えられ、押しても書き続ける", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await pickFooterMenuTool(page, "箱")
+  const at = await onPaper(page, 200, 150)
+  await page.mouse.click(at.x, at.y)
+  const writer = page.getByLabel("ブロックを書く")
+  await expect(writer).toBeFocused()
+  await expect(page.getByRole("toolbar", { name: "ボックスを変える" })).toHaveCount(0)
+  const bar = page.getByRole("toolbar", { name: "ブロックを変える" })
+  await page.keyboard.type("真ん中")
+  await selectText(writer, 0, 2)
+  await bar.getByRole("button", { name: "太字" }).click()
+  await expect(writer.locator("[data-bold]")).toHaveText("真ん")
+  await page.keyboard.press("End")
+  await bar.getByRole("button", { name: "横の寄せ" }).click()
+  await page.getByRole("menuitemradio", { name: "中央" }).click()
+  await expect(writer).toBeFocused()
+  await expect(items(page).locator("[data-block]")).toHaveAttribute("data-align", "center")
+  await page.keyboard.type("に")
+  await page.keyboard.press("Escape")
+  await expect(writer).toBeHidden()
+  const block = items(page).locator("[data-block]")
+  await expect(block).toHaveText("真ん中に")
+  await expect(block).toHaveAttribute("data-align", "center")
+  await expect(block.locator("[data-line] span").first()).toHaveCSS("font-weight", "700")
 })

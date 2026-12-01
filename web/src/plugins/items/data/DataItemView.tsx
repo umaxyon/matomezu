@@ -1,4 +1,4 @@
-// データのアイテムのビュー: 枠の中に、文字の領域（キャプションと本文。base の TextBlockView）と、表やグラフを描く所を上下に並べる（areas.ts）。
+// データのアイテムのビュー: 枠の中に、文字の領域（キャプションと本文。base の CaptionBodyView）と、表やグラフを描く所を上下に並べる（areas.ts）。
 // 表を持たない間は、点線の枠で、描く所の真ん中に「No Data」と出す。表を持てば、見た目が表なら見出しの行（列の名前）の下に行を並べた表
 // （数の列は右寄せ、文字の列は左寄せ。列の幅と行の高さは size.ts の値で、セルの中では折り返さない。入りきらない行と列は描く所の中でスクロールする）、
 // グラフの見た目なら、グラフ（ChartView）を描く。
@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react"
 import { type ItemProps, NO_PAGE } from "../../../plugin-api"
 import { type ItemViewProps, useMessages, usePerform, useStage } from "../../../plugin-api/ui"
 import { FULL_WIDTH, stagePageId } from "../../base"
-import { NO_THEME, TextBlockView, useBodyGrips, useThemeVars } from "../../base/ui"
+import { CaptionBodyView, NO_THEME, useBodyGrips, useThemeVars } from "../../base/ui"
 import { areasOf } from "./areas"
 import { ChartView } from "./ChartView"
 import styles from "./DataItemView.module.css"
@@ -33,7 +33,7 @@ export function DataItemView({ props, content, size, id }: ItemViewProps<DataPro
   const motion = useMotion(motionState(table, props))
   const text = areas.text && (
     <div className={styles.text} style={{ height: areas.text.height }}>
-      <TextBlockView
+      <CaptionBodyView
         props={props}
         inner={areas.text.inner}
         least={areas.text.least}

@@ -16,6 +16,12 @@ import { storedRecords } from "./helpers/stored"
 const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" })
 const letter = (page: Page) => mailboxPane(page).locator("article")
 
+// AI が、箱 box の最初のブロックの字を text に書き換える変更（ブロックの id は画面から読む）
+async function rewrite(page: Page, on: string, box: string, text: string) {
+  const block = (await page.locator(`[data-item="${box}"] [data-block]`).first().getAttribute("data-block"))!
+  return { action: "@matomezu/box:block-update", args: { box, block, props: { text } }, on: { page: on } }
+}
+
 async function ready(page: Page): Promise<{ book: string; page: string }> {
   const ai = await joinedAiAuth()
   await page.goto(BOOK_SCREEN_URL)
@@ -38,15 +44,11 @@ test("断られた変更を変更提案郵便で送り、場所を示すで郵�
   const at = await ready(page)
   await addBox(page, 300, 300, "一")
   const box = (await items(page).filter({ hasText: "一" }).getAttribute("data-item"))!
-  // 利用者が箱の編集のダイアログを開いている間、AI はその箱を変えられない
-  const editing = page.getByRole("dialog", { name: "ボックスの編集" })
-  await items(page).filter({ hasText: "一" }).dblclick()
+  // 利用者が箱のブロックを書いている間、AI はその箱を変えられない
+  const change = await rewrite(page, at.page, box, "AI")
+  const editing = page.getByLabel("ブロックを書く")
+  await items(page).filter({ hasText: "一" }).locator("[data-block]").dblclick()
   await expect(editing).toBeVisible()
-  const change = {
-    action: "@matomezu/paper:item-update",
-    args: { item: box, props: { caption: "AI" } },
-    on: { page: at.page },
-  }
   await expect.poll(async () => (await aiPerform(page, change)).reason).toBe("being-edited")
   const sent = await aiPerform(page, {
     action: "@matomezu/base:proposal-send",
@@ -74,8 +76,8 @@ test("断られた変更を変更提案郵便で送り、場所を示すで郵�
   // ほかの窓でその箱を直している間は、反映を断ってトーストで知らせ、郵便は残す
   const other = startingAtFirstBook(await context.newPage())
   await other.goto(BOOK_SCREEN_URL)
-  const otherEditing = other.getByRole("dialog", { name: "ボックスの編集" })
-  await items(other).filter({ hasText: "一" }).dblclick()
+  const otherEditing = other.getByLabel("ブロックを書く")
+  await items(other).filter({ hasText: "一" }).locator("[data-block]").dblclick()
   await expect(otherEditing).toBeVisible()
   await expect.poll(async () => (await aiPerform(page, change)).reason).toBe("being-edited")
   await page.bringToFront()
@@ -88,11 +90,7 @@ test("断られた変更を変更提案郵便で送り、場所を示すで郵�
   await other.close()
   // 直し終えてから押すと反映され、郵便箱は閉じずに、選んだ郵便と受信トレイの行に反映済みが出る
   await expect.poll(async () => (await aiPerform(page, change)).ok).toBe(true)
-  await aiPerform(page, {
-    action: "@matomezu/paper:item-update",
-    args: { item: box, props: { caption: "一" } },
-    on: { page: at.page },
-  })
+  await aiPerform(page, await rewrite(page, at.page, box, "一"))
   await expect(items(page).filter({ hasText: "一" })).toHaveCount(1)
   await mail.getByRole("button", { name: "反映" }).click()
   await expect(mail).toContainText("反映済み")
@@ -112,11 +110,7 @@ test("コントロールセンターでしおりを押すと、コンテンツ�
   const at = await ready(page)
   await addBox(page, 300, 300, "一")
   const box = (await items(page).filter({ hasText: "一" }).getAttribute("data-item"))!
-  const change = {
-    action: "@matomezu/paper:item-update",
-    args: { item: box, props: { caption: "AI" } },
-    on: { page: at.page },
-  }
+  const change = await rewrite(page, at.page, box, "AI")
   const sent = await aiPerform(page, {
     action: "@matomezu/base:proposal-send",
     args: {
@@ -148,11 +142,9 @@ test("宛先のブックを開いていない窓で反映が断られると、�
   const box = async (caption: string) => (await items(page).filter({ hasText: caption }).getAttribute("data-item"))!
   const one = await box("一")
   const two = await box("二")
-  const update = (item: string, caption: string) => ({
-    action: "@matomezu/paper:item-update",
-    args: { item, props: { caption } },
-    on: { page: at.page },
-  })
+  // 変えたのは箱のブロックなので、変わった物はブロック
+  const oneBlock = (await page.locator(`[data-item="${one}"] [data-block]`).first().getAttribute("data-block"))!
+  const update = (item: string, text: string) => rewrite(page, at.page, item, text)
   const sent = await aiPerform(page, {
     action: "@matomezu/base:proposal-send",
     args: {
@@ -160,12 +152,12 @@ test("宛先のブックを開いていない窓で反映が断られると、�
       title: "二つ直す",
       book: at.book,
       page: at.page,
-      changes: [update(one, "甲"), update(two, "乙")],
+      changes: [await update(one, "甲"), await update(two, "乙")],
     },
   })
   expect(sent).toMatchObject({ ok: true })
   // 送ったあとに、一つ目の箱だけが変わる
-  expect(await aiPerform(page, update(one, "三"))).toMatchObject({ ok: true })
+  expect(await aiPerform(page, await update(one, "三"))).toMatchObject({ ok: true })
   // ブックを開いていない窓（コントロールセンターだけ）の郵便箱で反映する
   await page.goto(CONTROL_CENTER_URL)
   await page.bringToFront()
@@ -184,5 +176,5 @@ test("宛先のブックを開いていない窓で反映が断られると、�
         .map(r => r.props?.changed)
         .filter(c => c),
     )
-    .toEqual([[one]])
+    .toEqual([[oneBlock]])
 })
