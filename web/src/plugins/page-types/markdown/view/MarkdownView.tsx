@@ -22,7 +22,7 @@ import {
 } from "../../../../plugin-api/ui"
 import { type MarkdownDocument, paperSize, SOFT_BREAK, softBreakOf } from "../../../base"
 import {
-  GhostArea,
+  DragGhost,
   MarkdownDocumentView,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
@@ -179,11 +179,9 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
         )}
       </div>
       {drag && (
-        <GhostArea>
-          <div className={styles.ghost} style={{ left: drag.x - drag.grab.x, top: drag.y - drag.grab.y }}>
-            {t(TITLES[drag.pane])}
-          </div>
-        </GhostArea>
+        <DragGhost x={drag.x} y={drag.y} grab={drag.grab.x}>
+          {t(TITLES[drag.pane])}
+        </DragGhost>
       )}
     </div>
   )

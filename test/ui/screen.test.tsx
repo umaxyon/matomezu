@@ -21,7 +21,20 @@ import { savedRows, settleIn, showFirstBook } from "../support"
 
 const SKIN = "@matomezu/base:skin"
 
-afterEach(cleanup)
+const realMatchMedia = globalThis.matchMedia
+afterEach(() => {
+  cleanup()
+  globalThis.matchMedia = realMatchMedia
+})
+
+// 窓を、上下に分けて並べられる高さにする（低い窓では、分けてもカレントスクリーンだけが見え、ほかのスクリーンのフッタメニューは上がらない）
+const tallWindow = () => {
+  globalThis.matchMedia = ((query: string) => ({
+    matches: query.includes("min-height"),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof matchMedia
+}
 
 function renderBooksScreen(options: Omit<StoreOptions, "plugins"> = {}) {
   const store = createMatomezu({
@@ -69,6 +82,7 @@ test("ステージに紙が 1 枚あり、下の行のフッタメニューに�
 const lowerLibrary = () => screen.getAllByRole("list", { name: "書庫 の中身", hidden: true }).at(-1)!
 
 test("分割すると、右のステージは何も開いておらず、下に書庫のスクリーンが出る。もう一度押すと 1 つに戻る", () => {
+  tallWindow()
   renderBooksScreen()
   expect(screen.queryByRole("button", { name: "画面を分割" })).toBeNull()
   fireEvent.click(fromMenu("画面を分割"))
@@ -171,6 +185,7 @@ test("言語を英語にすると、画面の文言が英語になり、＋で�
 })
 
 test("分割すると、それぞれのステージの下の行の頭に閉じるボタンが出て、閉じると残りのステージだけになる", () => {
+  tallWindow()
   renderBooksScreen()
   expect(screen.queryByRole("button", { name: "ステージを閉じる" })).toBeNull()
   fireEvent.click(fromMenu("画面を分割"))
@@ -205,6 +220,7 @@ test("分割すると、それぞれのステージの下の行の右端に □ 
 })
 
 test("ステージを広げたまま分割をやめ、もう一度分割すると、どちらのステージも隠れない", () => {
+  tallWindow()
   renderBooksScreen()
   fireEvent.click(fromMenu("画面を分割"))
   fireEvent.click(screen.getAllByRole("button", { name: "ステージを広げる" })[0]!)

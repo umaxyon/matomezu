@@ -111,6 +111,7 @@ type PeerLive struct {
 	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id と版（つながっていて、写しのあるときだけ。無ければ分からない）
 	AcceptsPluginMessages *bool            `json:"acceptsPluginMessages,omitempty"`
 	EnabledPlugins        *[]EnabledPlugin `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか
+	HeldMessages          []HeldRow        `json:"heldMessages,omitempty"`   // そのホストへの未配達のメッセージ（送った順。held_message.go）
 }
 
 // newPeerLive は、まだつながっていない、ペアリングしたホスト id の様子
@@ -418,6 +419,7 @@ func (h *Hub) followPeers(e *hostEntrance) {
 	h.mu.Lock()
 	h.followPeerLines(known, asUser)
 	h.mu.Unlock()
+	h.dropHeldMessagesIf(func(id string) bool { return !known[id] }, "this host is not paired with that host any more")
 	h.followReverse(e)
 	for _, in := range dropped {
 		peer.CloseReverse(in)
@@ -468,6 +470,7 @@ func (h *Hub) HostPeers() HostPeers {
 	if e == nil {
 		return HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}, Requests: []PairingRequestLabel{}}
 	}
+	held := h.heldRows()
 	ps := e.peers
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
@@ -480,6 +483,7 @@ func (h *Hub) HostPeers() HostPeers {
 		}
 		l.Label, l.UserLabel, l.Avatar = labels[id], userLabels[id], ps.known[id].Avatar
 		l.Workrooms, l.ReverseOnly, l.AcceptsPluginMessages, l.EnabledPlugins = nil, false, nil, nil
+		l.HeldMessages = held[id]
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)
 			if p := ps.pluginsOfLocked(id); p != nil {
@@ -740,9 +744,10 @@ type peerHeard struct {
 	Name, UserName, Avatar string
 }
 
-// noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: 聞いた物 heard（nil なら聞いていない）がレコードと違うか、
+// noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: そのホストへの未配達のメッセージを送り直し、聞いた物 heard（nil なら聞いていない）がレコードと違うか、
 // レコードの最後につながった時刻が connectedStampEvery より古ければ、レコードを書き直す（ps.mu を持たずに呼ぶ）
 func (h *Hub) noteConnected(id string, heard *peerHeard) {
+	go h.resendHeldMessages(id, true) // そのホストへの未配達のメッセージを送り直す（held_message.go）
 	for _, r := range h.pairedHostRecords() {
 		if r.HostID != id {
 			continue
