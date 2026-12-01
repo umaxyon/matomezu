@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
 import { rectsOf } from "../../../web/src/plugins/base"
+import { blocksOf } from "../../boxes"
 import { drawingPage, testBook } from "../../lineup"
 import { newStore, savedRows } from "../../support"
 
@@ -10,7 +11,7 @@ const book = testBook("u1", "星の残る図", [
     title: "P",
     items: [
       { id: "s", item: "@foo/stars:star", x: 40, y: 40, props: { points: 5 } },
-      { id: "b", item: "@matomezu/box:shape-nest-box", x: 400, y: 40, props: { caption: "箱" } },
+      { id: "b", item: "@matomezu/box:shape-nest-box", x: 400, y: 40, props: {}, blocks: blocksOf("b", "箱") },
       { id: "l", item: "@foo/stars:beam", from: "s", to: "b", props: {} },
     ],
   }),
@@ -34,7 +35,7 @@ test("機能台帳に無いアイテムのあるブックも読め、知らな�
   })
   // ほかのアクションでも、知らない線はそのまま残る
   expect(
-    store.actions.perform("@matomezu/paper:item-update", { item: "b", props: { caption: "箱2" } }, { page: "u1-p1" })
+    store.actions.perform("@matomezu/paper:item-update", { item: "b", props: { color: "#336699" } }, { page: "u1-p1" })
       .ok,
   ).toBe(true)
   expect(page(store).items?.find(i => i.id === "l") as unknown).toEqual(pagesOf(book)[0]!.items?.[2])

@@ -1,0 +1,63 @@
+/* ブロックの並び（寸法は blocks.ts と text-fields.ts の TEXT_LOOK と同じ値にする）。字の形は、並びを置く形の CSS が決める */
+.blocks {
+  position: relative;
+  flex: none;
+}
+.block {
+  position: absolute;
+}
+/* 選んでいるブロック（リストの行と同じ印） */
+.block[data-selected="true"] {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 1px;
+}
+.blocks:focus {
+  outline: none;
+}
+.block[data-align="left"] {
+  text-align: left;
+}
+.block[data-align="center"] {
+  text-align: center;
+}
+.block[data-align="right"] {
+  text-align: right;
+}
+/* 列の幅を変えるつまみ（列の端） */
+.grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.grip[data-block-grip="left"] {
+  left: -5px;
+}
+.grip[data-block-grip="right"] {
+  right: -5px;
+}
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--theme-accent) 70%, transparent);
+}
+/* 区切り線: 線の上下に間をとり、形の中いっぱいに引く */
+.rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 3px 0;
+  border: 0;
+  border-top: 1px solid var(--block-line);
+}
+.line {
+  height: 18px;
+  white-space: pre;
+}

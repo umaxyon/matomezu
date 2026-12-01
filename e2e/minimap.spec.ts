@@ -10,7 +10,10 @@ const seen = (page: Page, where: "footer-menu" | "picker") =>
 async function footerMenu(page: Page) {
   const tabs = (await page.getByRole("tablist").first().boundingBox())!
   await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
-  await expect(page.locator('button[aria-haspopup="menu"]').first()).toHaveAttribute("aria-expanded", "true")
+  await expect(page.locator('[data-book-name] button[aria-haspopup="menu"]').first()).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  )
 }
 
 // Ctrl+ホイールを 100 回したときの倍率（回した量に合わせて滑らかに変える。base/zoom の wheelZoom）
@@ -48,7 +51,7 @@ test("フッタメニューの行の左端に拡大縮小、その真上にミ�
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await expect(paper(page)).toBeVisible()
-  const trigger = page.locator('button[aria-haspopup="menu"]').first()
+  const trigger = page.locator('[data-book-name] button[aria-haspopup="menu"]').first()
   await footerMenu(page)
   const map = page.locator("[data-minimap=footer-menu]")
   await expect(map.getByRole("img", { name: "ミニマップ" })).toBeVisible()

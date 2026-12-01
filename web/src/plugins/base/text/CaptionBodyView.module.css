@@ -1,4 +1,4 @@
-/* 文字の塊（寸法は block.ts と fields.ts の TEXT_LOOK と同じ値にする）。字の形は、塊を置く形の CSS が決める */
+/* キャプションと本文（寸法は caption-body.ts と text-fields.ts の TEXT_LOOK と同じ値にする）。字の形は、キャプションと本文を置く形の CSS が決める */
 .block {
   display: flex;
   flex-direction: column;

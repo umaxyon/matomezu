@@ -6,6 +6,7 @@ import { z } from "zod"
 import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { defineMessages } from "../../../../web/src/core/i18n/messages"
+import { editingOf } from "../../../../web/src/core/stage"
 import { toolsIn } from "../../../../web/src/core/tools"
 import { screenOf } from "../../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
@@ -496,7 +497,7 @@ test("中央の木の根で Tab を押すと、子の少ない向きへ子を足
 test("その場の編集は、同じ道具を選び直しても続き、道具が替わると終わる", () => {
   const { store, id } = setup()
   const done = addTree(store, id, { caption: "根", children: [{ caption: "子" }] })
-  const editing = () => screenOf(store.state.getState().window).stages[0]!.editing
+  const editing = () => editingOf(screenOf(store.state.getState().window).stages[0]!)
   fireEvent.pointerDown(
     screen.getByRole("img", { name: "紙" }).querySelector(`[data-node="${done.fields!.root.children[0]!.id}"]`)!,
     {

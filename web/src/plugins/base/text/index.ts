@@ -1,21 +1,37 @@
 // 文字: 文字の項目と寸法（fields.ts）・幅と折り返し（text.ts）と、本文の装飾（rich.ts。太字と文字の色）・base の文字の色（colors.ts）・ブックと利用者の文字の色の上書き（text-colors.ts）
 
 export {
-  type BlockProps,
+  BLOCK_RULE,
+  type Block,
+  type BlockLook,
+  BlockSchema,
+  type BlocksLayout,
+  blockColumn,
+  blockSides,
+  blocksHeight,
+  blocksLabel,
+  blocksLayout,
+  blocksPlaceWidth,
+  blockWidthAfter,
+  type LaidBlock,
+} from "./blocks"
+export {
   type BodyColumn,
-  blockBodyHeight,
-  blockBodyLines,
-  blockEmpty,
-  blockLabel,
   bodyColumn,
+  bodyHeight,
+  bodyLines,
   bodyMinWidth,
   bodyWidthAfter,
+  type CaptionBodyLayout,
+  type CaptionBodyProps,
+  captionBodyEmpty,
+  captionBodyHeight,
+  captionBodyLabel,
+  captionBodyLayout,
   FULL_WIDTH,
-  type TextBlock,
-  textBlock,
-  textBlockHeight,
-} from "./block"
+} from "./caption-body"
 export { TEXT_COLORS } from "./colors"
+export type { Decoration } from "./edit"
 export {
   clampRich,
   parseRich,
@@ -23,6 +39,7 @@ export {
   type RichLine,
   type Run,
   richWidth,
+  stringifyRich,
   textColorId,
   textColorRef,
   wrapRich,

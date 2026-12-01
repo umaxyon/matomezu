@@ -10,7 +10,7 @@ import {
   stateRead,
   storedOf,
 } from "../core/def/plugin-state"
-import { NO_STAGE } from "../core/stage"
+import { editingOf, NO_STAGE } from "../core/stage"
 import { stageIn, workspaceOf } from "../core/window"
 import { type StageView, stageView, toolOf } from "../core/workspace"
 import type { PluginKit } from "../store/kit"
@@ -33,7 +33,7 @@ export function useStageAt(stage: string): StageView | typeof NO_STAGE {
             opened: st.opened,
             zoom: st.zoom,
             selection: st.selection,
-            editing: st.editing,
+            editing: editingOf(st),
             placing: st.placing,
             edits: st.edits,
             mode: st.mode,

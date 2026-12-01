@@ -19,6 +19,7 @@ import {
   placeTarget,
   placingShape,
 } from "../../../web/src/plugins/paper/placing/items"
+import { blocksOf } from "../../boxes"
 import { CORE_CATALOG, newStore, pageOf, shapeOf } from "../../support"
 
 const NEST = "@matomezu/box:shape-nest-box"
@@ -36,17 +37,18 @@ const at = (store: ReturnType<typeof newStore>, id: string) => shapeOf(page(stor
 const ids = (store: ReturnType<typeof newStore>) => walkShapes(page(store)).map(s => [s.shape.id, s.parent])
 
 // 何も書いていない内包ボックスの子の領域の左上（親の左上から。上も左と同じ NEST_PADDING）
-const O = childOrigin(CORE_CATALOG, { id: "x", x: 0, y: 0, item: NEST, props: { caption: "", body: "" } } as never)
-// キャプションだけある内包ボックスの子の領域の左上（親の左上から。キャプション 1 行の下）
+const O = childOrigin(CORE_CATALOG, { id: "x", x: 0, y: 0, item: NEST, props: {} } as never)
+// 1 行のブロックだけある内包ボックスの子の領域の左上（親の左上から。その 1 行の下）
 const CAPTIONED = childOrigin(CORE_CATALOG, {
   id: "x",
   x: 0,
   y: 0,
   item: NEST,
-  props: { caption: "社内", body: "" },
+  props: {},
+  blocks: blocksOf("x", "社内"),
 } as never)
 
-test("何も書いていない内包ボックスは、子の領域が上も左と同じ NEST_PADDING から。キャプションが入ればその 1 行の下から", () => {
+test("何も書いていない内包ボックスは、子の領域が上も左と同じ NEST_PADDING から。ブロックが入ればその下から", () => {
   expect(O).toEqual({ x: NEST_PADDING, y: NEST_PADDING })
   expect(CAPTIONED.y).toBeGreaterThan(NEST_PADDING)
 })
@@ -155,21 +157,21 @@ test("子の項目と大きさも id で変えられ、大きくなった子は�
   const a = place(store, { at: { x: 0, y: 0 }, w: 400, h: 300 })!
   const b = place(store, { at: { x: 20, y: 60 }, parent: a, w: 80, h: 40 })!
   const c = place(store, { at: { x: 108, y: 60 }, parent: a, w: 80, h: 40 })!
-  expect(run(store, "@matomezu/paper:item-update", { item: b, props: { caption: "子" } }).ok).toBe(true)
-  expect(at(store, b)?.shape.props).toMatchObject({ caption: "子" })
+  expect(run(store, "@matomezu/paper:item-update", { item: b, props: { color: "#336699" } }).ok).toBe(true)
+  expect(at(store, b)?.shape.props).toMatchObject({ color: "#336699" })
   expect(run(store, "@matomezu/paper:item-resize", { item: b, w: 120, h: 50 }).ok).toBe(true)
   expect(at(store, b)?.shape).toMatchObject({ w: 120, h: 50 })
   expect(at(store, c)!.shape.x).toBeGreaterThanOrEqual(20 + 120 + 8)
   expect(run(store, "@matomezu/paper:item-resize", { item: b, x: -5 }).ok).toBe(false)
 })
 
-test("親の本文が伸びて子の領域が下がると、子を並びのまま下へずらす", () => {
+test("親のブロックが伸びて子の領域が下がると、子を並びのまま下へずらす", () => {
   const store = newStore()
   const a = place(store, { at: { x: 0, y: 0 }, w: 300, h: 200 })!
   const b = place(store, { at: { x: 20, y: O.y }, parent: a, w: 80, h: 40 })!
   const c = place(store, { at: { x: 20, y: O.y + 60 }, parent: a, w: 80, h: 40 })!
-  const body = "一行目\n二行目\n三行目"
-  expect(run(store, "@matomezu/paper:item-update", { item: a, props: { body } }).ok).toBe(true)
+  const text = "一行目\n二行目\n三行目"
+  expect(run(store, "@matomezu/box:block-add", { box: a, props: { text } }).ok).toBe(true)
   const head = childOrigin(CORE_CATALOG, at(store, a)!.shape)
   expect(head.y).toBeGreaterThan(O.y)
   expect(at(store, b)!.shape.y).toBe(head.y)
@@ -284,9 +286,10 @@ test("子に付いた線は、端の形の先祖を避けずに通り、別の�
   expect(input.obstacles).toContainEqual(area(b))
 })
 
-test("縦の位置が下の内包ボックスは、子の領域が上から始まり、子の下にキャプションと本文の高さを空ける。上・下を替えると子は子の領域ごと動く", () => {
+test("縦の位置が下の内包ボックスは、子の領域が上から始まり、子の下にブロックの高さを空ける。上・下を替えると子は子の領域ごと動く", () => {
   const store = newStore()
-  const a = place(store, { at: { x: 0, y: 0 }, w: 300, h: 100, props: { caption: "社内" } })!
+  const a = place(store, { at: { x: 0, y: 0 }, w: 300, h: 100 })!
+  expect(run(store, "@matomezu/box:block-add", { box: a, props: { text: "社内" } }).ok).toBe(true)
   const b = place(store, { at: { x: 20, y: 40 }, parent: a, w: 64, h: 40 })!
   const top = at(store, b)!.shape.y
   expect(top).toBeGreaterThanOrEqual(CAPTIONED.y)
@@ -295,7 +298,7 @@ test("縦の位置が下の内包ボックスは、子の領域が上から始�
   expect(childOrigin(CORE_CATALOG, parent as never).y).toBe(NEST_PADDING)
   // 子は子の領域が上がった分だけ上がる
   expect(at(store, b)!.shape.y).toBe(top - (CAPTIONED.y - NEST_PADDING))
-  // 親の大きさは、子の下にキャプションの高さ（何も書いていない箱の子の領域の上と同じ）を空ける
+  // 親の大きさは、子の下にブロックの高さ（何も書いていない箱の子の領域の上と同じ）を空ける
   const child = at(store, b)!.shape
   expect((placedSize(CORE_CATALOG, at(store, a)!.shape as never) as Rect).h).toBeGreaterThanOrEqual(
     child.y + 40 + CAPTIONED.y,

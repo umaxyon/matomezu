@@ -44,7 +44,7 @@ test("置いた箱は少し待って常駐に残り、読み直しても同じ�
   await put(page, book)
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "残る箱")
-  await expect.poll(() => storedPageVersion(page.request, pagesIn<{ id: string }>(book)[0]!.id)).toBe(2)
+  await expect.poll(() => storedPageVersion(page.request, pagesIn<{ id: string }>(book)[0]!.id)).toBe(3) // 置いたのと、書いた最初のブロック
   const before = (await page.locator("[data-item]").boundingBox())!
   await page.reload()
   const item = page.locator("[data-item]")
@@ -65,7 +65,8 @@ test("1 つの窓で置いた箱は、同じブックを開いているほかの
     item: "@matomezu/box:shape-nest-box",
     w: 100,
     h: 64,
-    props: { caption: "残る箱" },
+    props: {},
+    blocks: [{ id: "k1-b0", text: "残る箱" }],
   }
   await put(a, { ...E2E_1, lineup: [{ ...pagesIn(E2E_1)[0]!, items: [box] }] })
   for (const page of [a, b]) {
@@ -97,15 +98,26 @@ test("AI の入口からは、最後にフォーカスした窓が見ている�
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
     .toMatchObject({ entry: { kind: "book", id: "e2e-1" }, page: "p1" })
-  const done = await page.request.post("/api/ai/perform", {
-    headers: ai,
-    data: {
+  const placed = await aiPerform(
+    page,
+    {
       action: "@matomezu/paper:item-place",
-      args: { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 400 }, props: { caption: "AI の箱" } },
+      args: { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 400 }, props: {} },
       on: { page: "p1" },
     },
-  })
-  expect(await done.json()).toMatchObject({ ok: true })
+    ai,
+  )
+  expect(placed).toMatchObject({ ok: true })
+  const written = await aiPerform(
+    page,
+    {
+      action: "@matomezu/box:block-add",
+      args: { box: placed.result.item, props: { text: "AI の箱" } },
+      on: { page: "p1" },
+    },
+    ai,
+  )
+  expect(written).toMatchObject({ ok: true })
   await expect(page.locator("[data-item]", { hasText: "AI の箱" })).toBeVisible()
 })
 
@@ -140,9 +152,36 @@ test("AI が show で頼むと、最後にフォーカスした窓が、分け�
 const LINE_BOOK = testBook("e2e-line", "線", [
   drawingPage("e2e-line-p1", {
     items: [
-      { id: "a", x: 100, y: 100, item: "@matomezu/box:shape-nest-box", w: 100, h: 64, props: { caption: "A" } },
-      { id: "b", x: 400, y: 100, item: "@matomezu/box:shape-nest-box", w: 100, h: 64, props: { caption: "B" } },
-      { id: "c", x: 100, y: 400, item: "@matomezu/box:shape-nest-box", w: 100, h: 64, props: { caption: "C" } },
+      {
+        id: "a",
+        x: 100,
+        y: 100,
+        item: "@matomezu/box:shape-nest-box",
+        w: 100,
+        h: 64,
+        props: {},
+        blocks: [{ id: "a-b0", text: "A" }],
+      },
+      {
+        id: "b",
+        x: 400,
+        y: 100,
+        item: "@matomezu/box:shape-nest-box",
+        w: 100,
+        h: 64,
+        props: {},
+        blocks: [{ id: "b-b0", text: "B" }],
+      },
+      {
+        id: "c",
+        x: 100,
+        y: 400,
+        item: "@matomezu/box:shape-nest-box",
+        w: 100,
+        h: 64,
+        props: {},
+        blocks: [{ id: "c-b0", text: "C" }],
+      },
       {
         id: "l1",
         item: "@matomezu/line:connector-line",
@@ -327,14 +366,7 @@ test("伝言を書いている間に AI が付ける先の物を消すと、右�
     args: { type: "@matomezu/drawing:drawing", title: "1" },
     on,
   })
-  const place = async (x: number, caption: string) =>
-    (
-      await perform({
-        action: "@matomezu/paper:item-place",
-        args: { item: "@matomezu/box:shape-nest-box", at: { x, y: 100 }, props: { caption } },
-        on: { page: added.result.page },
-      })
-    ).result.item as string
+  const place = (x: number, text: string) => placeBox(perform, added.result.page as string, x, text)
   const one = await place(100, "一")
   const two = await place(400, "二")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
@@ -382,12 +414,7 @@ test("付けた伝言を右サイドパネルで開いて文を直している�
     args: { type: "@matomezu/drawing:drawing", title: "1" },
     on,
   })
-  const placed = await perform({
-    action: "@matomezu/paper:item-place",
-    args: { item: "@matomezu/box:shape-nest-box", at: { x: 100, y: 100 }, props: { caption: "一" } },
-    on: { page: added.result.page },
-  })
-  const box = placed.result.item as string
+  const box = await placeBox(perform, added.result.page as string, 100, "一")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
   const panel = page.getByRole("complementary", { name: "右サイドパネル" })
   await page.locator(`[data-item="${box}"]`).click({ button: "right" })
@@ -443,14 +470,7 @@ test("箱の編集のダイアログを開いている間は、AI がその箱�
     on,
   })
   const pageId = added.result.page as string
-  const place = async (x: number, caption: string) =>
-    (
-      await perform({
-        action: "@matomezu/paper:item-place",
-        args: { item: "@matomezu/box:shape-nest-box", at: { x, y: 100 }, props: { caption } },
-        on: { page: pageId },
-      })
-    ).result.item as string
+  const place = (x: number, text: string) => placeBox(perform, pageId, x, text)
   const one = await place(100, "一")
   const two = await place(400, "二")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
@@ -458,15 +478,40 @@ test("箱の編集のダイアログを開いている間は、AI がその箱�
     r =>
       r.url().endsWith("/api/view") && (r.request().postData() ?? "").includes(`"editLocks":{"${pageId}":["${one}"]}`),
   )
-  await page.locator(`[data-item="${one}"]`).dblclick()
-  const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-  await expect(dialog).toBeVisible()
+  await page.locator(`[data-item="${one}"] [data-block]`).dblclick()
+  const writer = page.getByLabel("ブロックを書く")
+  await expect(writer).toBeVisible()
   await locked
-  const rename = (item: string, caption: string) =>
-    perform({ action: "@matomezu/paper:item-update", args: { item, props: { caption } }, on: { page: pageId } })
-  expect(await rename(one, "AI")).toMatchObject({ ok: false, reason: "being-edited" })
-  expect(await rename(two, "AI")).toMatchObject({ ok: true })
+  const change = (item: string) =>
+    perform({
+      action: "@matomezu/paper:item-update",
+      args: { item, props: { vAlign: "bottom" } },
+      on: { page: pageId },
+    })
+  expect(await change(one)).toMatchObject({ ok: false, reason: "being-edited" })
+  expect(await change(two)).toMatchObject({ ok: true })
   await page.keyboard.press("Escape")
-  await expect(dialog).toHaveCount(0)
-  await expect.poll(async () => (await rename(one, "AI")).ok).toBe(true)
+  await expect(writer).toHaveCount(0)
+  await expect.poll(async () => (await change(one)).ok).toBe(true)
 })
+
+// AI が、ページ page の (x, 100) に、ブロックに字 text を書いた内包ボックスを置き、その id を返す
+async function placeBox(
+  perform: (data: {
+    action: string
+    args: object
+    on?: object
+  }) => Promise<{ ok: boolean; result: Record<string, unknown> }>,
+  page: string,
+  x: number,
+  text: string,
+) {
+  const placed = await perform({
+    action: "@matomezu/paper:item-place",
+    args: { item: "@matomezu/box:shape-nest-box", at: { x, y: 100 }, props: {} },
+    on: { page },
+  })
+  const box = placed.result.item as string
+  await perform({ action: "@matomezu/box:block-add", args: { box, props: { text } }, on: { page } })
+  return box
+}

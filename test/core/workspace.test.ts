@@ -2,10 +2,14 @@ import { describe, expect, test } from "bun:test"
 import { HOME_ID } from "../../web/src/core/folders"
 import type { LibraryAndBooks } from "../../web/src/core/library"
 import {
+  editingDraftOf,
+  editingOf,
+  NO_EDITING_DRAFT,
   NO_PAGE,
   NOTHING_OPENED,
   openOutsidePage,
   panBy,
+  previewEditing,
   select,
   setEditing,
   shownPageId,
@@ -157,13 +161,16 @@ describe("workspace", () => {
         toolOf(CORE_CATALOG, editing, "s1", { books: { b2: locked }, ...EMPTY }),
       )
       const after = followBook(CORE_CATALOG, editing, locked, open)
-      expect(stage(after).editing).toBe("none")
+      expect(editingOf(stage(after))).toBe("none")
       expect(stage(after).selection).toEqual(["a"])
+      // その場の編集の下書きも一緒に消える
+      const drafted = mapStage(editing, "s1", s => previewEditing(s, { item: "a", props: {} }))
+      expect(editingDraftOf(stage(followBook(CORE_CATALOG, drafted, locked, open)))).toBe(NO_EDITING_DRAFT)
     })
 
     test("道具が替わらなければ、その場の編集は続く", () => {
       const renamed = { ...open, title: "木 2" }
-      expect(stage(followBook(CORE_CATALOG, editing, renamed, open)).editing).toBe("test:edit")
+      expect(editingOf(stage(followBook(CORE_CATALOG, editing, renamed, open)))).toBe("test:edit")
     })
 
     test("ブックの一覧が変わったときも、道具が替われば、その場の編集を終える", () => {
@@ -174,7 +181,7 @@ describe("workspace", () => {
         { books: { b2: open }, ...EMPTY },
       )
       expect(after).not.toBe(NO_STAGES_LEFT)
-      expect(stage(after as ReturnType<typeof newWorkspace>).editing).toBe("none")
+      expect(editingOf(stage(after as ReturnType<typeof newWorkspace>))).toBe("none")
     })
 
     test("開いているブックの外のページがロックされて道具が替わっても、その場の編集を終える。替わらなければ続く", () => {
@@ -192,7 +199,7 @@ describe("workspace", () => {
       )
       const follow = (page: typeof o1) => {
         const after = followLibrary(CORE_CATALOG, outside, tables(page), tables(o1))
-        return after === NO_STAGES_LEFT ? after : stage(after).editing
+        return after === NO_STAGES_LEFT ? after : editingOf(stage(after))
       }
       expect(follow({ ...o1, locked: true })).toBe("none")
       expect(follow({ ...o1, title: "改名" })).toBe("test:edit")
