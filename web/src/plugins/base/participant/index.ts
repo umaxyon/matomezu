@@ -105,7 +105,7 @@ export const ADMIN_MARK = kit.defineSubject({
 export const JOINED_MESSAGE = kit.message("Joined matomezu. Workroom name: {name}")
 export const VISITOR_JOINED_MESSAGE = kit.message("Joined matomezu as a visitor (read only)")
 
-export { workroomActivitiesFrom } from "./activity"
+export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom } from "./activity"
 export { myWorkdeskIn } from "./my-workdesk"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
@@ -280,7 +280,9 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
       const room = WORKROOM.record.safeParse(entered)
       const forgot =
         room.success && room.data.handoffTarget
-          ? (({ handoffTarget: _, ...kept }) => [{ subject: WORKROOM.id, id: args.workroom, record: kept }])(room.data)
+          ? (({ handoffTarget: _, afterSwitch: _then, ...kept }) => [
+              { subject: WORKROOM.id, id: args.workroom, record: kept },
+            ])(room.data)
           : []
       return {
         next: joined(args.workroom),
