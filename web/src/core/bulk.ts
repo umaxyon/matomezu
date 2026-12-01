@@ -11,6 +11,7 @@ import { applyPatch, patchOf } from "./patch"
 import { type PerformedIn, performIn, type World } from "./perform-world"
 import { overlaid, sourceOf } from "./record-source"
 import { type Counters, REMOVED, type RecordChange, withCounters, withRecords } from "./records"
+import { sameData } from "./same"
 import type { Settings } from "./settings"
 
 // バルクの中のアクション 1 つ: アクションと引数と宛先と、それに前の結果を入れる fill、そのアクションの id の振り方・時点・日付・言語
@@ -201,7 +202,7 @@ export type PerformedBulk<R = never> =
       // changes のうち、フォローステップがバックヤードの中で変えたページとフォルダの、バルクの前の値と、バルクのアクションが自分で変えた分だけを当てた値
       // （応じた分は画面の履歴に入れないので、よその窓はこの後の値までを、まだ見ていない変更にする）
       actionRows?: LibraryRows
-      // そのうち、アクションが自分では変えなかった物の id（常駐は、AI 編集チケットの見られていない物に入れない）
+      // そのうち、アクションの分だけを当てた値が前と同じ物の id（常駐は、AI 編集チケットの見られていない物に入れない）
       followOnly?: readonly string[]
       hostMessages?: readonly HostMessage[]
     }
@@ -270,18 +271,15 @@ export function performBulk<R extends { ok: false } = never>(
       pages = { ...pages, ...done.changes.pages }
       folders = { ...folders, ...done.changes.folders }
       const own = done.actionChanges ?? done.changes
-      // フォローステップが触れた行: アクションの変わりに無いか、アクションの後の値と違う行
-      for (const [id, r] of Object.entries(done.changes.pages)) if (own.pages[id] !== r) followTouched.add(id)
-      for (const [id, r] of Object.entries(done.changes.folders)) if (own.folders[id] !== r) followTouched.add(id)
+      for (const id of done.followedRowIds ?? []) followTouched.add(id)
       const ownRows = rowChangesOf(now, own)
       for (const [id, r] of Object.entries(ownRows.pages))
         ownPages[id] = joined(ownPages[id] ?? unchanged(world.pages, id), r)
       for (const [id, r] of Object.entries(ownRows.folders))
         ownFolders[id] = joined(ownFolders[id] ?? unchanged(world.folders, id), r)
       if (entersLibraryHistory(ctx.catalog.actions.get(step.action))) {
-        const rows = rowChangesOf(now, own)
-        for (const [id, r] of Object.entries(rows.pages)) libraryPages[id] = joined(libraryPages[id], r)
-        for (const [id, r] of Object.entries(rows.folders)) libraryFolders[id] = joined(libraryFolders[id], r)
+        for (const [id, r] of Object.entries(ownRows.pages)) libraryPages[id] = joined(libraryPages[id], r)
+        for (const [id, r] of Object.entries(ownRows.folders)) libraryFolders[id] = joined(libraryFolders[id], r)
       }
     }
     if (done.settings) settings = done.settings
@@ -325,8 +323,9 @@ export function performBulk<R extends { ok: false } = never>(
     pages: followedRowsOf(world.pages, ownPages, changes.pages),
     folders: followedRowsOf(world.folders, ownFolders, changes.folders),
   }
-  const followOnly = [...followTouched].filter(
-    id => !(id in ownPages || id in ownFolders) && (id in changes.pages || id in changes.folders),
+  // アクションの分だけを当てた値が前と同じ物（窓の unseen.ts と同じ決め方）
+  const followOnly = [...Object.entries(actionRows.pages), ...Object.entries(actionRows.folders)].flatMap(
+    ([id, r]: [string, RowChange<unknown>]) => (sameData(r.before, r.after) ? [id] : []),
   )
   return {
     ok: true,

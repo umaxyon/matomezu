@@ -142,16 +142,8 @@ export function createUnseenChanges(deps: {
   // 最後に知っている表に、よその変更のうち書庫の履歴に入るアクションの分 rows だけを行った表と、その分が変えたページとフォルダの id
   // （知らせの前と後の違いを、最後に知っている行に当てる。同じ物をほかのアクションも変えていても、その分は入らない）
   const afterLibraryActions = (rows: ForeignLibraryRows) => {
-    const side = <T>(v: T | "none") => (v === "none" ? undefined : v)
-    const patchesOf = <T>(changed: Readonly<Record<string, RowChange<T>>>) =>
-      Object.fromEntries(
-        Object.entries(changed).flatMap(([id, r]) => {
-          const p = patchOf(side(r.before), side(r.after))
-          return p ? [[id, p] as const] : []
-        }),
-      )
     const sides = librarySidesOf(rows)
-    const patches = { pages: patchesOf(sides.pages), folders: patchesOf(sides.folders) }
+    const patches = patchesOfSides(sides)
     return {
       tables: withRowsPatched(knownTables, patches),
       rows: { pages: Object.keys(patches.pages), folders: Object.keys(patches.folders) },
@@ -280,16 +272,20 @@ export function createUnseenChanges(deps: {
       return false
     })
   }
-  // 表 tables の、rows に在る行を、その後の値にした表（後が無ければ消す）
-  const withRowsAt = (tables: Library, rows: Pick<HistoryStep, "pages" | "folders">): Library => {
-    const at = <T>(table: Readonly<Record<string, T>>, changed: Readonly<Record<string, RowChange<T>>>) => {
+  // 表 tables の、rows に在る行を、表 was の行に rows の前と後の違いだけを当てた値にした表（無ければ消す。中身を持たない行にも、書庫の分と同じく違いだけを当てる）
+  const withRowsAt = (tables: Library, was: Library, rows: Pick<HistoryStep, "pages" | "folders">): Library => {
+    const patched = withRowsPatched(was, patchesOfSides(rows))
+    const at = <T>(table: Readonly<Record<string, T>>, own: Readonly<Record<string, T>>, ids: readonly string[]) => {
       const out: Record<string, T> = { ...table }
-      for (const [id, r] of Object.entries(changed))
-        if (r.after === "none") delete out[id]
-        else out[id] = r.after
+      for (const id of ids)
+        if (id in own) out[id] = own[id] as T
+        else delete out[id]
       return out
     }
-    return { pages: at(tables.pages, rows.pages), folders: at(tables.folders, rows.folders) }
+    return {
+      pages: at(tables.pages, patched.pages, Object.keys(rows.pages)),
+      folders: at(tables.folders, patched.folders, Object.keys(rows.folders)),
+    }
   }
   // よその変更 change が、ステージエントリ outermost の行を、表 was から changes のとおりに変えたことを、まだ見ていない変更に足す（ステージエントリごとに HISTORY_LIMIT まで。古い物から捨てる）。
   // also は、changes に行を寄せたほかのブック（changesByCause）
@@ -333,7 +329,7 @@ export function createUnseenChanges(deps: {
     // フォローステップがバックヤードの中で変えた物は、アクションが自分で変えた分だけを、まだ見ていない変更にする（応じた分は画面の履歴に入れない）。
     // 応じた分が上書きした、まだ見ていない変更は捨てる（この窓の利用者の、画面の履歴に入れない変更と同じ）
     const actionRows = change?.actionRows ? librarySidesOf(change.actionRows) : undefined
-    const upTo = actionRows ? withRowsAt(tables, actionRows) : tables
+    const upTo = actionRows ? withRowsAt(tables, before, actionRows) : tables
     if (actionRows) dropOverwritten(upTo, tables)
     const own = actionRows ? rowChanges(before, upTo) : rowChanges(before, tables)
     // アクションが自分では変えなかった物（AI 編集チケットも、それを待たない）
@@ -373,4 +369,17 @@ export function createUnseenChanges(deps: {
     knownTables = { pages: {}, folders: {} }
   }
   return { checkSeen, dropOverwritten, addForeign, reset }
+}
+
+// ページとフォルダごとの前と後 rows の、行ごとの違い（違わない行は持たない）
+function patchesOfSides(rows: Pick<HistoryStep, "pages" | "folders">) {
+  const side = <T>(v: T | "none") => (v === "none" ? undefined : v)
+  const patchesOf = <T>(changed: Readonly<Record<string, RowChange<T>>>) =>
+    Object.fromEntries(
+      Object.entries(changed).flatMap(([id, r]) => {
+        const p = patchOf(side(r.before), side(r.after))
+        return p ? [[id, p] as const] : []
+      }),
+    )
+  return { pages: patchesOf(rows.pages), folders: patchesOf(rows.folders) }
 }

@@ -78,6 +78,8 @@ export type PerformedIn =
       followedRows?: readonly string[]
       // フォローステップがバックヤードの中を変えたときの、アクションが自分で変えたページとフォルダ（応じた分を当てる前。画面の履歴の段と書庫の履歴の段には、これだけを入れる）
       actionChanges?: TableChanges
+      // フォローステップがバックヤードの中で変えたページとフォルダの id（アクションも変えた物を含む）
+      followedRowIds?: readonly string[]
       hostMessages?: readonly HostMessage[] // フォローステップが返した、送る常駐メッセージの並び（常駐がバルクの書き込みと一緒に送る）
     }
   | Refused
@@ -528,7 +530,13 @@ const NO_TABLE_CHANGES: TableChanges = { pages: {}, folders: {} }
 
 // フォローステップが応じた結果 f の、PerformedIn に入れる物（空の物は入れない）
 const followedOut = (f: FollowedIn) => ({
-  ...(f.changes ? { changes: f.changes, actionChanges: NO_TABLE_CHANGES } : {}),
+  ...(f.changes
+    ? {
+        changes: f.changes,
+        actionChanges: NO_TABLE_CHANGES,
+        followedRowIds: [...Object.keys(f.changes.pages), ...Object.keys(f.changes.folders)],
+      }
+    : {}),
   ...(Object.keys(f.annotations).length > 0 ? { annotations: f.annotations } : {}),
   ...(f.followedRows.length > 0 ? { followedRows: f.followedRows } : {}),
   ...(f.hostMessages.length > 0 ? { hostMessages: f.hostMessages } : {}),
@@ -548,10 +556,7 @@ function withOthersFollowed(
   const source = world.source ?? sourceOf(world.records)
   const changes = otherChanges(source, undefined, others)
   const applied = changed.changes ? withChanges(world, changed.changes) : undefined
-  const entries =
-    ctx.catalog.entryFollowSteps.length > 0 && changed.changes && applied
-      ? entryChangesOf(world, applied, changed.changes)
-      : []
+  const entries = changed.changes && applied ? entryChangesOf(ctx.catalog, world, applied, changed.changes) : []
   if (changes.length === 0 && entries.length === 0) return changed
   const after: World = {
     ...world,
