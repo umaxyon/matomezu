@@ -1,7 +1,8 @@
 package server
 
 // ペアリングしたホストとつながっているかの確かめ（Pinned の hello の口）と、相手がペアリングを解いた知らせ（Pinned の unpair の口）、mDNS の見つけ。
-// 確かめるきっかけは、リバース接続が張れたとき（peer_reverse.go）・mDNS でそのホストが見えたとき・窓が確かめを頼んだとき（コントロールセンターの「ほかのホスト」を出したとき）。
+// 確かめるきっかけは、リバース接続が張れたとき（peer_reverse.go）・mDNS でそのホストが見えたとき・窓が確かめを頼んだとき（コントロールセンターの「ほかのホスト」を出したとき）・
+// 窓が無いので封筒を断ったあとに窓が開いたとき（window.go の Join）。
 // 間を置くのは切れたリバース接続を張り直すことだけで、hello を間を置いて頼むことはしない
 
 import (
@@ -61,6 +62,11 @@ func (h *Hub) peerUnpair(w http.ResponseWriter, r *http.Request) {
 // Windows のファイアウォールの規則も読み直す（利用者が Windows の設定画面で変えたかもしれないので、画面がネットワークを開いたとき）
 func (h *Hub) CheckPeers() {
 	h.rereadFirewall()
+	h.checkPeersAgain()
+}
+
+// checkPeersAgain は、ペアリングしたホストみなとつながっているかを確かめ始める（ファイアウォールの規則は読み直さない。待たない）
+func (h *Hub) checkPeersAgain() {
 	e := h.entrance.Load()
 	if e == nil || !h.HostStatus().Open {
 		return

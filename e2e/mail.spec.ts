@@ -16,7 +16,7 @@ import {
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { addBox, items } from "./helpers/paper"
-import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
+import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
 
 // 郵便箱の画面と、その受信トレイの行・選んだ郵便
@@ -364,6 +364,32 @@ test("フッタの封筒で郵便箱のスクリーンを開くと、コンテ�
   await pickFromMenu(page, "コントロールセンター")
   await expect(tile("郵便箱")).toHaveAttribute("aria-pressed", "false")
   await expect(tile("プロジェクト")).toHaveAttribute("aria-pressed", "true")
+})
+
+test("ブックのフッタメニューを上げたまま、戻るでコントロールセンターに替わると、フッタメニューは下がる（隠れたブックのメニューがコントロールセンターの上に残らない）", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const book = ((await storedBooks(page.request)) as { id: string }[])[0]?.id
+  await page.goto(CONTROL_CENTER_URL)
+  await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "行き先", to: { book } } })
+  const panes = mailboxPane(page).locator("visible=true")
+  await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
+  await panes
+    .getByRole("listitem")
+    .getByRole("button", { name: /行き先/ })
+    .first()
+    .click()
+  await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
+  await expect(panes).toHaveCount(0)
+  // ポインタを下の行に乗せずに、ブックの名前のボタンを Enter で押してフッタメニューを上げ、そのまま戻る
+  const item = menuOf(menuTrigger(page)).getByRole("button", { name: "コントロールセンター" })
+  await menuTrigger(page).focus()
+  await page.keyboard.press("Enter")
+  await expect(item).toBeVisible()
+  await page.goBack()
+  await expect(panes).toHaveCount(1)
+  await expect(item).toBeHidden()
 })
 
 test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい方へ送るとチェックが外れる。↓ で範囲の外の郵便へ移ると、その範囲を出す", async ({

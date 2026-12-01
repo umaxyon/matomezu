@@ -70,6 +70,14 @@ export const NETWORK_MESSAGES = defineMessages({
   "Asking {name}": { en: "Asking {name}", ja: "{name} に頼んでいます" },
   "Waiting for {name} to accept": { en: "Waiting for {name} to accept", ja: "{name} が受け入れるのを待っています" },
   Close: { en: "Close", ja: "閉じる" },
+  "Undelivered messages": { en: "Undelivered messages", ja: "未配達のメッセージ" },
+  "{count} undelivered messages": { en: "{count} undelivered messages", ja: "未配達のメッセージ {count} 通" },
+  "They are sent again when this host connects with that host (dropped after 24 hours)": {
+    en: "They are sent again when this host connects with that host (dropped after 24 hours)",
+    ja: "つながったら送り直します（24 時間で捨てます）",
+  },
+  "No undelivered messages": { en: "No undelivered messages", ja: "未配達のメッセージはありません" },
+  Drop: { en: "Drop", ja: "捨てる" },
   "Try again": { en: "Try again", ja: "やり直す" },
   "{name} declined": { en: "{name} declined", ja: "{name} が断りました" },
   "Time ran out before it was accepted": {
