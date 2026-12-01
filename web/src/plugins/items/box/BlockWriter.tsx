@@ -63,7 +63,7 @@ export function BlockWriter({
     return writingDraft(catalog, page, box, written)
   }
 
-  // 下書きを作り直す: 足すブロックは横の寄せ・行の数え方を替えたとき（書き始めの下書きは BoxView が作る）。
+  // 下書きを作り直す: 足すブロックは横の寄せや、折り返すか 1 行かを替えたとき（書き始めの下書きは BoxView が作る）。
   // 書いている字があれば、確定した箱のブロックが替わったとき（書いている間にバーで寄せを替えたなど）も
   const redraft = useRef(draftWith)
   redraft.current = draftWith
