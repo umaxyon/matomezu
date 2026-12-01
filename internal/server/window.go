@@ -56,16 +56,34 @@ func (h *Hub) Join(owner string) *client {
 	h.clients[c.id] = c
 	h.conns[c.id] = c.conn
 	fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined")
-	hello := map[string]any{"client": c.id}
-	if h.build != nil {
-		hello["build"] = h.build
-	}
-	h.send(c.conn, "hello", hello)
+	h.hello(c.conn, CookieRoleUser)
 	// あるときだけ送る（窓は hello を受けたら持っている承認待ちを空にするので、常駐を起動し直したあとも前の承認待ちは残らない。host-client/server.ts）
 	if len(h.pending) > 0 {
 		h.send(c.conn, "pending-messages", h.pendingListHeld())
 	}
 	return c
+}
+
+// JoinVisitor は、画面 cookie の鍵のハッシュが owner のビジターの窓をつなぎ、知らせの通り道を返す。最初の知らせは hello。
+// ビジターの窓は窓に数えない: AI の view・show の先にも、窓が無い間の断りの数にもならず、承認待ちの AI 間メッセージも届かない
+func (h *Hub) JoinVisitor(owner string) *conn {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.next++
+	c := &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}
+	h.conns[c.id] = c
+	fmt.Fprintln(os.Stderr, stamp(), "visitor window", c.id, "joined")
+	h.hello(c, CookieRoleVisitor)
+	return c
+}
+
+// hello は、つないだばかりのつながり c に、窓の id と、つないだブラウザの画面 cookie の役 role と、常駐の版を知らせる（h.mu を持って呼ぶ）
+func (h *Hub) hello(c *conn, role CookieRole) {
+	hello := map[string]any{"client": c.id, "role": role}
+	if h.build != nil {
+		hello["build"] = h.build
+	}
+	h.send(c, "hello", hello)
 }
 
 // Leave はつながりを外す（窓が自分で閉じたか、つながりが切れた）。窓が加わる・外れる・切られるたびに、時刻と窓の id を常駐のログに書く
@@ -315,6 +333,13 @@ func (h *Hub) CloseAll() {
 	}
 	for l := range h.wakeLines {
 		h.closeWakesLocked(l)
+	}
+}
+
+// tellWindows は窓だけに知らせる（ビジターの窓には届けない物。h.mu を持って呼ぶ）
+func (h *Hub) tellWindows(name string, v any) {
+	for _, c := range h.clients {
+		h.send(c.conn, name, v)
 	}
 }
 
