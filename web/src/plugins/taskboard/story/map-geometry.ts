@@ -1,0 +1,64 @@
+// ストーリーの地図の描き方の寸法と計算（倍率 1 の面の上の px）: 目の大きさ・ストーリーカードの置き場・点のある目・矢印の両端
+import { type Cell, STORY_MAP_COLUMNS, STORY_MAP_ROWS } from "./story-map"
+
+export const CELL_W = 180 // 目の幅
+export const CELL_H = 100 // 目の高さ
+export const CARD_W = 148 // ストーリーカードの幅（目の真ん中に置く）
+export const CARD_H = 66 // ストーリーカードの高さ
+export const FACE_W = CELL_W * STORY_MAP_COLUMNS
+export const FACE_H = CELL_H * STORY_MAP_ROWS
+export const ARROW_SHIFT = 6 // 両向きの矢印を、向きの左へずらす量
+
+// 倍率の範囲と刻み（倍率は窓の中だけ）
+export const ZOOM_MIN = 0.5
+export const ZOOM_MAX = 1.5
+export const ZOOM_STEP = 0.1
+export const zoomed = (zoom: number, steps: number): number =>
+  Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom + steps * ZOOM_STEP)) * 10) / 10
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+// 目 c に置くストーリーカードの置き場
+export const cardRect = (c: Cell): Rect => ({
+  x: c.x * CELL_W + (CELL_W - CARD_W) / 2,
+  y: c.y * CELL_H + (CELL_H - CARD_H) / 2,
+  w: CARD_W,
+  h: CARD_H,
+})
+
+// 面の上の点 (x, y) のある目（面の外は、いちばん近い端の目）
+export const cellAt = (x: number, y: number): Cell => ({
+  x: Math.min(STORY_MAP_COLUMNS - 1, Math.max(0, Math.floor(x / CELL_W))),
+  y: Math.min(STORY_MAP_ROWS - 1, Math.max(0, Math.floor(y / CELL_H))),
+})
+
+const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
+
+// 置き場 r の真ん中から点 p へ向かう線が、r の縁を出る所
+export function edgeToward(r: Rect, p: { x: number; y: number }): { x: number; y: number } {
+  const c = center(r)
+  const dx = p.x - c.x
+  const dy = p.y - c.y
+  if (dx === 0 && dy === 0) return c
+  const t = Math.min(dx === 0 ? Infinity : r.w / 2 / Math.abs(dx), dy === 0 ? Infinity : r.h / 2 / Math.abs(dy))
+  return { x: c.x + dx * t, y: c.y + dy * t }
+}
+
+// 目 from のカードから目 to のカードへの矢印の両端（縁から縁へ。両向きの矢印が重ならないよう、向きの左へ少しずらす）
+export function arrowEnds(from: Cell, to: Cell, shift = 0): { x1: number; y1: number; x2: number; y2: number } {
+  const a = cardRect(from)
+  const b = cardRect(to)
+  const ca = center(a)
+  const cb = center(b)
+  const len = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1
+  const ox = ((cb.y - ca.y) / len) * shift
+  const oy = (-(cb.x - ca.x) / len) * shift
+  const s = edgeToward(a, cb)
+  const e = edgeToward(b, ca)
+  return { x1: s.x + ox, y1: s.y + oy, x2: e.x + ox, y2: e.y + oy }
+}
