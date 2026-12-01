@@ -22,11 +22,15 @@ export function ProjectListView() {
   const ids = ordered.map(p => p.id)
   const shown = shownProjects(ordered, settings.shown).map(p => p.id)
   const { register, snapshot } = useRowSlide(ids, { from: "snapshot" })
-  const { dragRowProps, gripProps, markClass } = useGripDrag((dragging, over) => {
-    if (!settings.canChange) return
-    snapshot()
-    settings.setOrder(moved(ids, dragging, over), settings.shown === undefined ? shown : undefined)
-  }, ids)
+  const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
+    (dragging, over) => {
+      if (!settings.canChange) return
+      snapshot()
+      settings.setOrder(moved(ids, dragging, over), settings.shown === undefined ? shown : undefined)
+    },
+    ids,
+    id => ordered.find(p => p.id === id)?.name,
+  )
   const toggle = (id: string) => {
     if (!settings.canChange) return
     settings.setShown(shown.includes(id) ? shown.filter(s => s !== id) : [...shown, id])
@@ -70,6 +74,7 @@ export function ProjectListView() {
           )}
         </div>
       </div>
+      {ghost}
     </Panel>
   )
 }

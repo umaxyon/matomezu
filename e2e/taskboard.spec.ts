@@ -240,6 +240,14 @@ test("レーンのタイトル帯をドラッグすると、レーンが左右�
   await page.mouse.down()
   await page.mouse.move(over.x + 40, over.y + 60, { steps: 8 })
   await expect(lanes.nth(0)).toHaveAttribute("data-drop", "before")
+  // 印はレーンの間に描くので、レーンの枠の外が切られない（overflow-clip-margin の無い Safari では、印を出す間だけ切らない）
+  expect(
+    await lanes
+      .nth(0)
+      .evaluate(el => CSS.supports("overflow-clip-margin", "8px") || getComputedStyle(el).overflowX === "visible"),
+  ).toBe(true)
+  // なぞった所の字も選ばれない
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("")
   await page.mouse.up()
   await expect.poll(ids).toEqual([b, a, ...before.slice(2)])
 

@@ -189,7 +189,7 @@ function LineupPageList() {
             aria-label={p.title}
             aria-current={p.id === shown ? "page" : undefined}
             onClick={() => {
-              if (!drag.swallowClick()) openPage.run(p.id)
+              openPage.run(p.id)
             }}
             onContextMenu={e => openMenu(e, { page: p.id })}
             {...drag.handlers(p.id)}

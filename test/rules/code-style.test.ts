@@ -89,3 +89,11 @@ test("画面の文言は t() を通す（ui に日本語を直に書かない）
     )
   expect(offenders).toEqual([])
 })
+
+// Safari は HTML のドラッグのあとに :hover を残し、dragenter を断らない要素を離し先にしない。HTML のドラッグの知らせは、OS からファイルを受け取る dragover・dragleave・drop だけ受ける
+test("ドラッグはポインタのイベントで作る（HTML のドラッグを始める・離し先を決める・終える知らせを使わない）", () => {
+  // 要素の draggable（JSX の属性・props の物。false は外す）と、HTML のドラッグを始める・離し先を決める・終える知らせ
+  const native =
+    /(?<![-\w.])draggable(=(?!\{false\})|:\s*(?!false\b)|(?=\s*\/?>|\s+(?:[\w-]+=|\{\.\.\.)))|\bonDrag(Start|Enter|End)(Capture)?\b|"drag(start|enter|end)"/
+  expect(sources.filter(f => /\.tsx?$/.test(f.rel) && native.test(f.text)).map(f => f.rel)).toEqual([])
+})
