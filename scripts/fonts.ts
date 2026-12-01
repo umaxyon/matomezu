@@ -4,6 +4,7 @@
 // 幅は配るファイルそのものから読むので、測る字と描く字が同じになる
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { brotliDecompressSync } from "node:zlib"
 import * as fontkit from "fontkit"
 
 const PACKAGE = "node_modules/@fontsource/noto-sans-jp"
@@ -59,13 +60,54 @@ function firstText(css: string): string {
     .join("")
 }
 
+// fontkit の中の、ここで使う物（型に無いので、使う物だけ書く）
+type Inside = {
+  hmtx: { metrics: { length: number; get(i: number): { advance: number } } }
+  _cmapProcessor: { lookup(cp: number): number }
+  // woff2 の物だけが持つ
+  _decompressed?: boolean
+  _dataPos?: number
+  directory?: {
+    totalCompressedSize: number
+    tables: Record<string, { offset: number; length: number; transformLength?: number }>
+  }
+  stream: { pos: number; readBuffer(n: number): Uint8Array; constructor: new (b: Uint8Array) => unknown }
+}
+
+// woff2 の brotli を node:zlib で解き、fontkit の解いた後の形にする（fontkit の _decompress と同じ手順）。
+// fontkit は JS の brotli で解くので、全部の woff2 で 5 倍ほど遅い（M-0334）。fontkit の中が変わって当てはまらなければ、何もせず fontkit に解かせる
+function decompress(font: Inside) {
+  const dir = font.directory
+  if (font._decompressed || font._dataPos === undefined || !dir) return
+  font.stream.pos = font._dataPos
+  const compressed = font.stream.readBuffer(dir.totalCompressedSize)
+  let size = 0
+  for (const entry of Object.values(dir.tables)) {
+    entry.offset = size
+    size += entry.transformLength ?? entry.length
+  }
+  const Stream = font.stream.constructor
+  font.stream = new Stream(brotliDecompressSync(compressed)) as Inside["stream"]
+  font._decompressed = true
+}
+
+// 字の幅は hmtx の advance をそのまま読む。glyphForCodePoint(cp).advanceWidth は、縦の幅を出すために
+// 字の形（woff2 で変換された glyf）まで解くので、幅だけなら倍の時間がかかる（M-0334）
+function advance(font: Inside, cp: number): number {
+  const metrics = font.hmtx.metrics
+  const id = font._cmapProcessor.lookup(cp)
+  // hmtx は、advance の同じ後ろのグリフを省いて最後の 1 つで表す
+  return metrics.get(Math.min(id, metrics.length - 1)).advance
+}
+
 // 字ごとの幅（1 em を 1000 にした値）を、続く字が同じ幅の並び [最初の字, 字の数, 幅] にまとめる
 function runs(weight: number): number[] {
   const widths = new Map<number, number>()
   for (const f of served(weight)) {
-    const font = fontkit.openSync(join(PACKAGE, "files", f)) as fontkit.Font
+    const font = fontkit.openSync(join(PACKAGE, "files", f)) as fontkit.Font & Inside
+    decompress(font)
     const scale = 1000 / font.unitsPerEm
-    for (const cp of font.characterSet) widths.set(cp, Math.round(font.glyphForCodePoint(cp).advanceWidth * scale))
+    for (const cp of font.characterSet) widths.set(cp, Math.round(advance(font, cp) * scale))
   }
   const runs: { start: number; count: number; width: number }[] = []
   for (const cp of [...widths.keys()].sort((a, b) => a - b)) {

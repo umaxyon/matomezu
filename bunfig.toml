@@ -1,7 +1,7 @@
 [test]
 # 実際のブラウザのテスト（e2e/、Playwright）は bun test では動かさない
 root = "./test"
-preload = ["./test/setup.ts"]
+preload = ["./web/src/testing/preload.ts"]
 
 # engine.ts がマクロとして読む画面の表（plugin-modules/exports.ts）が、絵の import を読めるようにする
 [loader]

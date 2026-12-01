@@ -80,6 +80,7 @@ type Engine struct {
 	item         func(string, string) string
 	use          goja.Callable
 	disabledFor  goja.Callable
+	builtin      []string // ビルトインプラグインの id
 	enabled      func() string
 	disabled     []string
 	warned       []string // 定義の warning のあるプラグイン（今の組の物）
@@ -203,6 +204,13 @@ func New() (*Engine, error) {
 	if err := vm.ExportTo(vm.Get("matomezuEnabledPlugins"), &e.enabled); err != nil || e.enabled == nil {
 		return nil, fmt.Errorf("engine.js has no matomezuEnabledPlugins: %v", err)
 	}
+	var builtin func() string
+	if err := vm.ExportTo(vm.Get("matomezuBuiltinPlugins"), &builtin); err != nil || builtin == nil {
+		return nil, fmt.Errorf("engine.js has no matomezuBuiltinPlugins: %v", err)
+	}
+	if err := json.Unmarshal([]byte(builtin()), &e.builtin); err != nil {
+		return nil, err
+	}
 	var names func() string
 	if err := vm.ExportTo(vm.Get("matomezuModuleNames"), &names); err != nil {
 		return nil, fmt.Errorf("engine.js has no matomezuModuleNames: %w", err)
@@ -214,15 +222,21 @@ func New() (*Engine, error) {
 	return e, nil
 }
 
+// Builtin は、ビルトインプラグインか
+func (e *Engine) Builtin(id string) bool {
+	return slices.Contains(e.builtin, id)
+}
+
 // Modules は、追加プラグインが借りる名前（変換で取り込まない名前）
 func (e *Engine) Modules() plugin.Modules {
 	return e.modules
 }
 
 // UseFor は追加プラグインを動かして受け取り、ビルトインプラグインに足して組み直す。返すのはプラグインの id（bundles の順）。
-// settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（無効のプラグイン。Disabled が id を返す）。nil なら全部有効。
+// settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインと alsoOff の物（依存先が足りない物）は、名乗りと文言だけで組む（無効のプラグイン。Disabled が id を返す）。nil なら全部有効。
+// closures（追加プラグインの id から依存先の id。plugin.Closures）を渡すと、その物をビルトインプラグインと依存先だけで組めるかを先に確かめ、組めなければ E326（依存先に書いていない追加プラグインを名指している）。
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
-func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage) (ids []string, err error) {
+func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	defer func() {
@@ -256,7 +270,20 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage) (ids
 	// JS の側が、新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で失敗すれば前の組のまま）
 	args := []goja.Value{e.vm.NewArray(plugins...)}
 	if settings != nil {
-		args = append(args, e.vm.ToValue(string(settings)))
+		off, err := json.Marshal(append([]string{}, alsoOff...))
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, e.vm.ToValue(string(settings)), e.vm.ToValue(string(off)))
+	} else {
+		args = append(args, goja.Undefined(), goja.Undefined())
+	}
+	if closures != nil {
+		c, err := json.Marshal(closures)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, e.vm.ToValue(string(c)))
 	}
 	res, err := e.use(goja.Undefined(), args...)
 	if err != nil {
@@ -303,11 +330,19 @@ func (e *Engine) Enabled() []string {
 	return ids
 }
 
-// DisabledFor は、設定 settings（JSON）のとき、今足している追加プラグインのうち無効になる物の id（組み直すかを決めるのに使う）
-func (e *Engine) DisabledFor(settings json.RawMessage) (ids []string, err error) {
+// DisabledFor は、設定 settings（JSON）のとき、追加プラグイン of（nil なら今足している物）のうち利用者が無効にした物の id
+func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []string, err error) {
+	args := []goja.Value{e.vm.ToValue(string(settings))}
+	if of != nil {
+		b, err := json.Marshal(of)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, e.vm.ToValue(string(b)))
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	res, err := e.disabledFor(goja.Undefined(), e.vm.ToValue(string(settings)))
+	res, err := e.disabledFor(goja.Undefined(), args...)
 	if err != nil {
 		return nil, err
 	}
