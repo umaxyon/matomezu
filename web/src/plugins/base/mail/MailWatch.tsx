@@ -1,10 +1,11 @@
 // 郵便の見張り（ウィジェット mail-watch。根に置き、何も描かない）:
 // - まだ見ていない郵便が届いたら、マーキー「郵便が届きました: 題」を出す（届いた物のマーキー）
-// - 行き先のある、まだ行き先を見ていない郵便の行き先が、どれかのステージに出たら（そのブックのそのページを開き、物があればその物が表示領域に入ったら）、行き先を見たことにする
+// - 行き先のある、まだ行き先を見ていない郵便の行き先が、どれかのステージに出たら（そのブックのそのページを開き、物があればその物が表示領域に入ったら）、
+//   行き先がレコードなら、見えているスクリーンのどれかがそのレコードを見せたら、行き先を見たことにする
 
 import { useEffect } from "react"
 import { NOTHING_OPENED, shownPageId } from "../../../core/stage"
-import { shownBookScreens } from "../../../core/window"
+import { shownBookScreens, shownRecords } from "../../../core/window"
 import { useT } from "../../../ui/i18n"
 import { useReadState, useStoreActions } from "../../../ui/store-context"
 import { useCoreCatalog } from "../../../ui/view-hooks"
@@ -41,18 +42,18 @@ function useVisited() {
     if (!waiting) return
     const check = () => {
       const s = read()
-      // 見えていないブックスクリーンの行き先は、見たことにしない
-      const shown = shownBookScreens(catalog, s.window)
-      if (shown.length === 0) return
+      // 見えていないスクリーンの行き先は、見たことにしない
+      const stages = shownBookScreens(catalog, s.window)
+        .flatMap(x => x.stages.stages)
+        .flatMap(st => {
+          if (st.opened === NOTHING_OPENED) return []
+          return [{ id: st.id, book: st.opened.outermost.id, page: shownPageId(st.opened) }]
+        })
+      const records = shownRecords(catalog, s.window)
+      if (stages.length === 0 && records.length === 0) return
       for (const m of mailboxOf(s.records)) {
         if (!m.to || m.visitedAt) continue
-        const stages = shown
-          .flatMap(x => x.stages.stages)
-          .flatMap(st => {
-            if (st.opened === NOTHING_OPENED) return []
-            return [{ id: st.id, book: st.opened.outermost.id, page: shownPageId(st.opened) }]
-          })
-        if (placeShown(m, stages, onScreen)) perform(MAIL_VISITED.id, {}, { record: m.id })
+        if (placeShown(m, stages, onScreen, records)) perform(MAIL_VISITED.id, {}, { record: m.id })
       }
     }
     check()

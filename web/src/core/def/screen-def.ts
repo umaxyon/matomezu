@@ -19,4 +19,6 @@ export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends strin
   // （ほかのプラグインの宣言は E125）。無ければ、libraryAppearances を全部、いつも見せている
   shownLibraryAppearances?(read: PluginStateRead): readonly string[]
   maxOpen?: number // 開いたままにする枚数（1 以上。超えた分は、土台がカレントにしたのが古い物から閉じる。無ければ何枚でも）
+  // スクリーンが見せるレコード: 見せるレコードの種類（対象の定義の本当の id）と、渡す値からその id を答える関数（AI の view と、郵便の行き先を見たかが読む。core/window.ts の shownRecords）
+  showsRecord?: { readonly kind: string; idOf(props: z.output<P>): string }
 }
