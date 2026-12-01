@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { HOME_ID } from "../../web/src/core/folders"
+import { inspect } from "../../web/src/core/inspect"
 import { openedEntry, shownPageId } from "../../web/src/core/stage"
 import { warningText } from "../../web/src/core/warnings"
 import { screenOf } from "../../web/src/core/window"
@@ -11,6 +12,19 @@ import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
 import { definePlugin, warningsOf } from "../../web/src/store/plugin"
 import { CORE_CATALOG, newStore, showFirstBook } from "../support"
+
+test("タイプだけで問う問い（inspect の kind type）: 無いアクション・無いタイプは使えない。タイプが外したアクションは使えない。ブック自身だけを変えるアクションは、タイプに依らない付く先で決まる", () => {
+  const ask = (action: string, type: string) => inspect(CORE_CATALOG, { kind: "type", action, type }).value
+  const QUESTION = "@matomezu/question:question"
+  expect(ask("@matomezu/base:page-add", "nope")).toBe(false)
+  expect(ask("nope", "@matomezu/drawing:drawing")).toBe(false)
+  expect(ask("@matomezu/base:page-add", "@matomezu/drawing:drawing")).toBe(true)
+  expect(ask("@matomezu/base:page-add", QUESTION)).toBe(false)
+  // book-update は許可スコープが "book" で、attach の books
+  expect(ask("@matomezu/base:book-update", QUESTION)).toBe(true)
+  // 書庫が対象のアクションは、どのタイプにも付かない
+  expect(ask("@matomezu/base:book-create", "@matomezu/drawing:drawing")).toBe(false)
+})
 
 test("アクションは、タイプが選んだアイテム・プレゼンテーションと、どのブックにも付くアクションが付いて来る。アノテーションのアクションは、その種類を使えるタイプに付いて来る。ブックが対象でないアクションは、どのタイプにも付かない", () => {
   const ids = actionsOfPage(CORE_CATALOG, { type: "@matomezu/drawing:drawing" })

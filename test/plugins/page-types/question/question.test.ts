@@ -246,6 +246,10 @@ test("クエスチョンのページは page-add では AI も作れず（作る
   expect(act(ai, "@matomezu/base:worker-page-add", page).ok).toBe(false)
   expect(act(ai, "@matomezu/base:book-create", { title: "ブック", into: HOME_ID, page }).ok).toBe(false)
   expect(act(ai, "@matomezu/base:page-create", { folder: asked.book, ...page }).ok).toBe(false)
+  // ブックの外（書庫ホームの直下）には、ページのタイプだけで問うて作らない
+  const outside = { type: QUESTION, title: "問い", fields: { question: "?" }, into: { newBinder: "相談" } }
+  expect(act(USER, "@matomezu/base:page-create", { folder: HOME_ID, ...outside })).toMatchObject({ ok: false })
+  expect(act(USER, "@matomezu/base:page-create", { folder: HOME_ID, type: "@matomezu/drawing:drawing" }).ok).toBe(true)
   // 作れるタイプなら作れる（断ったのはタイプ）
   const drawing = { type: "@matomezu/drawing:drawing", title: "図" }
   expect(act(ai, "@matomezu/base:worker-page-add", drawing).ok).toBe(true)

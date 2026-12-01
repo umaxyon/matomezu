@@ -188,7 +188,7 @@ export function runAction(
 }
 
 // アクションデリゲートに行わせるアクションの対象（手元の値の種類）
-const DELEGATED_TARGETS: readonly ActionTarget[] = ["book", "page", "library"]
+const DELEGATED_TARGETS: readonly ActionTarget[] = ["book", "page"]
 
 // 文脈 ctx の run に渡すアクションデリゲート（決まりは core/def/action.ts の ActionDelegate）。
 // 中のアクションの run には、ctx からレコードが対象のアクションだけが受ける物と permittedPages を除いた文脈を渡し、振る id は ctx の newId から振る（外の run が振る id とも重ならない）
