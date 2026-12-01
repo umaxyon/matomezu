@@ -4,6 +4,7 @@
 // test/plugins/base/system-folders.test.ts と internal/server/same_titles_test.go が見る）
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { storedBooks } from "./helpers/stored"
 
 // 窓が利用者の設定に言語を書くまで待つ
@@ -17,7 +18,7 @@ test("日本語のブラウザで初めて開くと、書庫ホームの先頭�
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await expect(home.getByRole("button").first()).toHaveText("ドキュメント")
   await home.getByRole("button", { name: "ドキュメント" }).click({ button: "right" })
@@ -44,7 +45,7 @@ test("日本語のブラウザで初めて開くと、先に在った利用者�
   await page.goto("/")
   await page.bringToFront()
   await langWritten(page, "matomezu:ja")
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await expect(home.getByRole("button", { name: "ドキュメント 2" })).toBeVisible()
   await expect(home.getByRole("button", { name: "ドキュメント", exact: true })).toHaveCount(1)

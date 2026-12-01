@@ -2,6 +2,7 @@
 import { BOOK_SCREEN_DEF, BOOK_SCREEN_URL, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
+import { openLibraryScreen } from "./helpers/library"
 import { panel, pointOut, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
@@ -30,7 +31,7 @@ test("ブックを名指さずページを名指す場所の URL は、ブック
 test("書庫の画面でブックの外のページを 2 回押すと、新しいブックスクリーンで開く", async ({ page }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ブックの外のページ" }).dblclick()
   await expect.poll(() => urlCurrentScreen(page)).toBe(BOOK_SCREEN_DEF)
   await expect.poll(() => urlStages(page).map(s => [s.b, s.p])).toEqual([[null, "o1"]])
@@ -257,7 +258,7 @@ test("印刷の設定を変えてあるブックの外のページをドラッ�
     args: { entry: "o1", settings: { "@matomezu/base:print-preview-page-name": "shown" } },
   })
   expect(set).toMatchObject({ ok: true })
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const outside = home.getByRole("button", { name: "ブックの外のページ" })
   const book = home.getByRole("button", { name: "画面の構成", exact: true })

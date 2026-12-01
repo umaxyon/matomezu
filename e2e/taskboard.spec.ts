@@ -1,6 +1,7 @@
 // タスクボード: コントロールセンターの左の一覧でプロジェクトのタスクボードを出す・隠す、レーンにチケットのチケットカードが並ぶ、レーンの最大化と並べ方の一覧
 import { CONTROL_CENTER_URL, expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 
 type Row = {
@@ -189,7 +190,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   ).toBe(true)
   const row = page.locator(`[data-workroom="${room}"]`)
   await expect(row).toContainText("照準の行き先")
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   // プロジェクトの画面は、書庫の画面の間は描いたまま隠れている（inert）
   const card = page.locator(`[data-card="${ticket}"]`)
   const pane = card.locator("xpath=ancestor::*[@data-shown][1]")
