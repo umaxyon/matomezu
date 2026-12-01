@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -109,6 +110,20 @@ func devNotUsedNote(dir string) string {
 		return ""
 	}
 	return fmt.Sprintf("This matomezu (version %s) is not the development build, so it uses the user's vault, not the development server of %s. To use that, put %s first on PATH.", version, root, filepath.Join(root, devHomeDir))
+}
+
+// devStaleNote は、MCP が AI に見せる、開発の常駐 s のエンジンが、リポジトリの根 root の今の engine.js より前に作った物だという知らせ（pull のあとの作り直し忘れ）。
+// 当たらなければ空: 根が無い（開発の版でない・リポジトリの外）、常駐が印を書いていない（この知らせより前の常駐）、engine.js が読めない、印が同じ。
+// 根は main の作業ツリー（git の共通のフォルダの隣）なので、engine を変えている平行作業の worktree の engine.js とは比べない
+func devStaleNote(root string, s *home.Server) string {
+	if root == "" || s == nil || s.Engine == "" {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(root, "internal", "engine", "engine.js"))
+	if err != nil || engine.PrintOf(b) == s.Engine {
+		return ""
+	}
+	return fmt.Sprintf("The development server of %s runs an engine built before the current internal/engine/engine.js (rebuild after pull was missed?). Stop it with %s stop, then start it again with bun run dev.", root, filepath.Join(devHomeDir, "matomezu"))
 }
 
 // useDevHere は、利用者が手で打つコマンド（serve・start・stop・open）の保管庫を決める: MATOMEZU_HOME が無く、今いるフォルダが matomezu のリポジトリなら、

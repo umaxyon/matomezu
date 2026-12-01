@@ -7,7 +7,9 @@ package engine
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -39,6 +41,17 @@ func builtinAICatalog(read func() string) json.RawMessage {
 		builtinAI.v = json.RawMessage(read())
 	}
 	return builtinAI.v
+}
+
+// Print は、埋め込んだ engine.js の印（PrintOf）
+func Print() string {
+	return PrintOf([]byte(source))
+}
+
+// PrintOf は、engine.js の中身 b の印: sha256 の頭 12 桁（server.WebPrint と同じ桁）。開発の常駐が、リポジトリの engine.js より前に作った物かを見比べるのに使う
+func PrintOf(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])[:12]
 }
 
 // Engine は読み込んだホストのエンジン（engine.js）
