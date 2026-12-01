@@ -225,7 +225,7 @@ func (h *Hub) listenWSLProxyScreen(e *hostEntrance) {
 }
 
 // screenProxyStatus は、WSLプロキシがLAN の画面の入口のポートで待つ様子を、様子に写す（e.mu を持って呼ぶ。link は今の WSLプロキシか nil）。
-// WSLプロキシを通して受ける間は、ほかのマシンのブラウザが開く番地は Windows の物
+// WSLプロキシを通して受ける間は、ほかのマシンのブラウザが開く番地は Windows の物で、証明書もその番地に合わせて作り直す（様子に番地が出るときには、証明書にも入っている）
 func (e *hostEntrance) screenProxyStatus(link *peer.WSLProxyLink) {
 	if e.screen == nil {
 		return
@@ -238,9 +238,10 @@ func (e *hostEntrance) screenProxyStatus(link *peer.WSLProxyLink) {
 	if link != nil {
 		e.status.Screen.WSLProxy, e.status.Screen.Addrs = link.ScreenState()
 	}
+	e.renameLANScreen() // 写したあとに WSLプロキシの番地を読み直すので、証明書は様子より古くならない
 }
 
-// wslScreenState は、WSLプロキシが LAN の画面の入口のポートで待つ様子が変わったとき: 様子を写し、Windows の番地に合わせて証明書を作り直し、窓に知らせる
+// wslScreenState は、WSLプロキシが LAN の画面の入口のポートで待つ様子が変わったとき: 様子と証明書を写し直し（screenProxyStatus）、窓に知らせる
 func (h *Hub) wslScreenState(e *hostEntrance, link *peer.WSLProxyLink) {
 	e.mu.Lock()
 	if e.closed || e.wslLink() != link || e.screen == nil {
@@ -248,7 +249,6 @@ func (h *Hub) wslScreenState(e *hostEntrance, link *peer.WSLProxyLink) {
 		return
 	}
 	was := e.status
-	e.renameLANScreen()
 	e.screenProxyStatus(link)
 	now := e.status
 	e.mu.Unlock()

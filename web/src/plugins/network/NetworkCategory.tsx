@@ -30,7 +30,7 @@ import {
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
-import { CopyButton, LanScreenRows } from "./LanEntrance"
+import { CopyButton, LanEntranceRows } from "./LanEntrance"
 import styles from "./NetworkCategory.module.css"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
@@ -72,7 +72,7 @@ export function NetworkCategory() {
     <div className={styles.screen}>
       <UserSettings settings={[LAN_SCREEN.id]} />
       {!on && screenOn && lanParts}
-      {screenOn && firewallAsking !== "deny" && <LanScreenRows status={got} />}
+      {screenOn && firewallAsking !== "deny" && <LanEntranceRows status={got} />}
     </div>
   )
   if (!on)

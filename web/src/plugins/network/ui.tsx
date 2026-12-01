@@ -23,7 +23,7 @@ import {
 } from "./dialogs"
 import { HeldMessagesDialog } from "./HeldMessagesDialog"
 import { kit } from "./kit"
-import { BrowserCodeDialog, BrowsersInUseDialog, LanScreenSetting } from "./LanEntrance"
+import { BrowserCodeDialog, BrowsersInUseDialog, LanEntranceSetting } from "./LanEntrance"
 import { ConnectHostsSetting, HostNameSetting, ListedWorkroomsSetting, NetworkCategory } from "./NetworkCategory"
 import { OtherHosts } from "./OtherHosts"
 import { PairedHostDetail } from "./PairedHostDetail"
@@ -66,7 +66,7 @@ export const NETWORK_UI = definePluginUi(NETWORK_PLUGIN, {
   userSettingViews: {
     [HOST_NAME.id]: { control: HostNameSetting },
     [CONNECT_HOSTS.id]: { control: ConnectHostsSetting },
-    [LAN_SCREEN.id]: { control: LanScreenSetting },
+    [LAN_SCREEN.id]: { control: LanEntranceSetting },
     [LISTED_WORKROOMS_SETTING.id]: { control: ListedWorkroomsSetting },
   },
   widgets: [NETWORK_CATEGORY, OTHER_HOSTS, PAIRED_HOST_DETAIL, PAIRING_REQUEST_BOOKMARKS, PAIRING_REQUEST_WATCH],
