@@ -3,18 +3,12 @@
 // 戻す・消す・空にするのは利用者だけ（userOnly）。ロック中のブック・ロック中のページを持つブックは（フォルダごとでも）、認可ステップ lock が止める
 import { z } from "zod"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
-import {
-  isMoveRefusal,
-  removedEntry,
-  restoredEntry,
-  trashedEntry,
-  trashRefOf,
-  trashRefsOf,
-} from "../../../core/entries"
+import { removedEntry } from "../../../core/entries"
 import type { Folders, Library } from "../../../core/folders"
 import type { Books } from "../../../core/library"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
+import { isMoveRefusal } from "../utils/placed-entry"
 import {
   isNotOverwritten,
   numbered,
@@ -23,6 +17,7 @@ import {
   REPLACES_NOTHING,
   restoreTargetOf,
 } from "./entries"
+import { restoredEntry, trashedEntry, trashRefOf, trashRefsOf } from "./moves"
 
 // ゴミ箱の直下のブックと、入れた時刻（新しい順）。trash はゴミ箱かその中のブック、folders は書庫のフォルダの行
 export function trashOrder(trash: Books, folders: Folders): { book: Book; trashed: string }[] {

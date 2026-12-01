@@ -5,15 +5,18 @@
 import { z } from "zod"
 import { findBinder, NO_BINDER } from "../../../core/book"
 import { type ActionContext, CREATES_NOTHING } from "../../../core/def/action"
-import { isMoveRefusal, placedMade, titlesIn } from "../../../core/entries"
+import { titlesIn } from "../../../core/entries"
 import { HOME_ID, type HomeOrFolder, type Library } from "../../../core/folders"
-import { bookOf, withBinderEntry, withBook } from "../../../core/folders-books"
+import { bookOf, withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, pinnedCount } from "../../../core/folders-tree"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { describeNewPage, NEW_PAGE_ARGS, PAGE_ADD, untitledAmong, withNewPage } from "../pages/page-add"
+import { isMoveRefusal } from "../utils/placed-entry"
+import { withBook } from "../utils/with-book"
 import { withDateFolder } from "./date-folder"
 import { holdsEntries, isNotOverwritten, overwritten, placedOutsideTrash, REPLACES_NOTHING, typeLets } from "./entries"
+import { placedMade } from "./moves"
 
 // 入れるフォルダを言わないときは、位置 index も言えない（日付フォルダが、まだ無いかもしれない）
 const withFolder = <T extends typeof NEW_PAGE_ARGS>(args: T) =>

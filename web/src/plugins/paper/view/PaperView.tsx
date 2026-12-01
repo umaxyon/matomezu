@@ -18,7 +18,6 @@
 
 import { memo, type PointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
-  allowedItems,
   areaOf,
   findShape,
   type ItemPage,
@@ -35,7 +34,6 @@ import {
   type ShapeParent,
   type StageView,
   shapesOf,
-  toPaperDelta,
 } from "../../../plugin-api"
 import {
   NO_HOVER,
@@ -56,6 +54,7 @@ import {
   useUiCatalog,
 } from "../../../plugin-api/ui"
 import {
+  allowedItems,
   type Edges,
   followConnectors,
   growOf,
@@ -65,6 +64,7 @@ import {
   onlySelected,
   roomOf,
   shownRects,
+  toPaperDelta,
 } from "../../base"
 import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt, useFollowsSelection } from "../../base/ui"
 import { kit } from "../kit"

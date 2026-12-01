@@ -4,7 +4,7 @@
 // 完全に消す・ゴミ箱を空にするときは、消えるページを使っている所（スクラップで指しているページ）を常駐に引いてもらい、答えが来てから確かめに並べる（引いている間は、消すボタンを押せない）
 
 import { useState } from "react"
-import { titleOf, trashRefsOf } from "../../../core/entries"
+import { titleOf } from "../../../core/entries"
 import { useMessages } from "../../../ui/i18n"
 import { useReadState } from "../../../ui/store-context"
 import { useAllowedOn } from "../../../ui/view-hooks"
@@ -17,6 +17,7 @@ import { HistoryButtons } from "./HistoryButtons"
 import { useLibraryRows, useNameOf, usePageUsers, useReadNaming } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
+import { trashRefsOf } from "./moves"
 import { NO_TITLE, shownDateTime, type TrashRow, trashRowsOf } from "./outline"
 import { type PageUseLine, pagesPurgedWith, pageUseLinesOf } from "./page-users"
 import { type RowCell, RowTable } from "./RowTable"

@@ -1,10 +1,11 @@
 // 土台が読む利用者の設定の項目のビュー: 言語（言語パックの名前）・スキン（スキンの名前と自動）
-import { settingOr } from "../../../core/def/setting"
+
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
 import { useSettings } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { settingOr } from "../utils/setting-or"
 import { SettingRow } from "./SettingRow"
 import styles from "./UserSettings.module.css"
 import { shownLanguagePack } from "./user-settings"

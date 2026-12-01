@@ -1,14 +1,16 @@
 // 書庫からブックやバインダの中の物を消す: entry-remove は、ブックの中のページ・バインダか、ブックの外のバインダの中のページを消す（本体はページタブの page-remove・binder-remove と同じ）。
 // 書庫が対象なので、書庫の画面の履歴に入り、書庫で元に戻せる。ゴミ箱には入らない。書庫ホームかフォルダの直下の物は、ゴミ箱に入れる（entry-trash）
 import { z } from "zod"
-import { findBinder, findPage, NO_BINDER, NO_PAGE, removeBinder, removePage } from "../../../core/book"
+import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Library } from "../../../core/folders"
-import { withBinderEntry, withBook } from "../../../core/folders-books"
+import { withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn } from "../../../core/folders-tree"
 import { kit } from "../kit"
 import { BINDER_REMOVE } from "../pages/binders"
 import { PAGE_REMOVE } from "../pages/page-remove"
+import { removeBinder, removePage } from "../utils/lineup"
+import { withBook } from "../utils/with-book"
 import { bookHolding, placedOutsideTrash, removesInside, typeLets } from "./entries"
 
 // 書庫 library から entry を消した書庫（消す物（removesInside）でないか、ページのタイプが本体のアクションを外していれば null）

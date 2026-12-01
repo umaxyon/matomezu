@@ -1,8 +1,12 @@
 // 物に付ける色の書き方: テーマの代表色の名前か、じかの色（#rrggbb）。代表色はどのテーマでもそのテーマの色で描く
 
 import { z } from "zod"
-import { HEX, isLight, isPaletteName, PALETTE } from "../../../core/color"
-import { themeVar } from "../../../core/def/theme"
+import { HEX, isLight, PALETTE, type PaletteName } from "../../../core/color"
+import { themeVar } from "./theme-var"
+
+// 値 v が、テーマの代表色の名前か
+export const isPaletteName = (v: unknown): v is PaletteName =>
+  typeof v === "string" && (PALETTE as readonly string[]).includes(v)
 
 export const ColorSchema = z.union([z.enum(PALETTE), z.string().regex(HEX)])
 

@@ -3,13 +3,13 @@
 import { useMemo } from "react"
 import { lineupOf, referencesOf } from "../../../core/book"
 import { outsidePageIn } from "../../../core/folders-tree"
-import { type ReferredPage, referredLineup } from "../../../core/references"
 import { openedEntry } from "../../../core/stage"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { useStageHere } from "../../../ui/scope"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useBook, useOutsideBinder } from "../../../ui/view-hooks"
 import { type PreviewedEntry, previewedOf } from "./previewed"
+import { type ReferredPage, referredLineup } from "./referred"
 
 // 描いている場所のステージの、印刷プレビューで開いているステージエントリ（何も開いていなければ null）
 export function usePreviewed(): PreviewedEntry | null {

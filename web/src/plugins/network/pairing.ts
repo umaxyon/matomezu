@@ -13,7 +13,6 @@ import { z } from "zod"
 import {
   type ActionContext,
   PAIRED_HOST_LISTED,
-  PAIRED_HOST_RALLY_LIMIT,
   PAIRED_HOST_RECEIVER_PAYLOADS,
   PAIRED_HOST_REQUESTS,
 } from "../../plugin-api"
@@ -28,6 +27,8 @@ const AVATAR = z.union([ASSET_ID, z.literal("")])
 const REQUESTS = z.enum(PAIRED_HOST_REQUESTS)
 const LISTED = z.enum(PAIRED_HOST_LISTED)
 const RECEIVER_PAYLOADS = z.enum(PAIRED_HOST_RECEIVER_PAYLOADS)
+// ペアリングしたホストの rallyLimit の既定と範囲: そのホストから届く AI ラリーの上限（向きごとの数の整数）。常駐（internal/server/rally.go）も同じ値で読み、範囲の外は既定として扱う
+export const PAIRED_HOST_RALLY_LIMIT = { default: 15, min: 1, max: 50 } as const
 // AI ラリーの上限の範囲（PAIRED_HOST_RALLY_LIMIT の min と max）
 const RALLY_LIMIT = z.number().int().min(PAIRED_HOST_RALLY_LIMIT.min).max(PAIRED_HOST_RALLY_LIMIT.max)
 // rallyLimitOf は、利用者が入れた文字を rallyLimit として読む（範囲の内の整数でなければ null）

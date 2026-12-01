@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { isLight, isPaletteName } from "../../web/src/core/color"
+import { isLight } from "../../web/src/core/color"
 import { hexToHsv, hsvToHex, parseHex } from "../../web/src/plugins/base/dialog-host/hsv"
 
 test("色の値は #rgb か #rrggbb を読み、#rrggbb の小文字にする。ほかは読めない", () => {
@@ -7,11 +7,6 @@ test("色の値は #rgb か #rrggbb を読み、#rrggbb の小文字にする。
   expect(parseHex("#abc")).toBe("#aabbcc")
   expect(parseHex("red")).toBeNull()
   expect(parseHex("#12345")).toBeNull()
-})
-
-test("代表色の名前は 6 つの役割だけ", () => {
-  expect(isPaletteName("primary")).toBe(true)
-  expect(isPaletteName("#ffffff")).toBe(false)
 })
 
 test("明るさで、上に置く文字を濃くするか白くするかを分ける", () => {

@@ -1,20 +1,12 @@
 // 書庫の画面のドラッグで落とす先: 落とせるか・行の間へ落とすときの位置・名前が重なるときに確かめる事を、動かすアクション（entry-move・entry-move-over）と同じ読み方で出す
 import { outsideHolds } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import {
-  carriedEntry,
-  entriesIn,
-  isMoveRefusal,
-  movedWithBinders,
-  type Naming,
-  NEW_BINDER,
-  namingIn,
-  placeOf,
-  titleOf,
-} from "../../../core/entries"
+import { type Naming, namingIn, placeOf, titleOf } from "../../../core/entries"
 import type { AnyEntryRef, Folders, Library } from "../../../core/folders"
 import { systemFolderOf, treeHolds } from "../../../core/folders-tree"
 import { rowsLosingOutermostSettings } from "../../../core/perform-library"
+import { entriesIn } from "../utils/entries-in"
+import { isMoveRefusal } from "../utils/placed-entry"
 import {
   freeTitleIn,
   isNotOverwritten,
@@ -25,6 +17,7 @@ import {
   placedOutsideTrash,
   sameTitled,
 } from "./entries"
+import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
 
 // 落とす先: フォルダ into の index 番目（掴んだ物を除いて数える。言わなければ末尾）か、ゴミ箱
 export type Drop = { to: "folder"; into: string; index?: number } | { to: "trash" }

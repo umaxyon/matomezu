@@ -1,23 +1,18 @@
 // 書庫が対象のアクションが使う、エントリの読み方と変え方: ゴミ箱の外に在るエントリ・動かせる先・名前を変える・重ならない名前にする・ゴミ箱から戻す先
 
-import { binderIsEmpty, binderTakes } from "../../../core/book"
+import { typesAndPaperHold } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import {
   type EntryKind,
   freeTitle,
-  isMoveRefusal,
   isWithin,
   type MoveRefusal,
   type Naming,
-  placedEntry,
   placeOf,
   removedEntry,
-  restoredEntry,
   retitled,
-  titledIn,
   titleOf,
   titlesIn,
-  trashRefOf,
 } from "../../../core/entries"
 import {
   type AnyEntryRef,
@@ -26,6 +21,7 @@ import {
   HOME_ID,
   type HomeOrFolder,
   type Library,
+  type PageMeta,
   type PlainFolder,
 } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
@@ -33,6 +29,8 @@ import { atOutsideBinderPlace, bookIdOf, foldersOver, inTrash, isKeptSystemFolde
 import { type NO_PERMISSION, typeAllows } from "../../../core/inspect"
 import type { Book } from "../../../core/schema/book"
 import { leavesOutsideBinder } from "../pages/page-remove"
+import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
+import { restoredEntry, titledIn, trashRefOf } from "./moves"
 
 // フォルダ into の直下に在る（か、そこへ入れる）エントリ entry（種類 kind）の、そのフォルダのほかの物と重ならない名前（重なっていれば「名前 2」から番号を付ける。重ならなければ今の名前）。
 // 名前を持たない物・フォルダが無いときは undefined
@@ -96,9 +94,9 @@ export const holdsEntries = (folders: Folders, id: string): boolean => {
 
 // エントリ entry を、フォルダ into へ動かす（同じフォルダの中の並べ替えも）のを、書庫が対象のアクションが扱うか: entry がゴミ箱の外に在り、into がゴミ箱の外のフォルダ・ブック・バインダで、
 // まとまるタイプ（grouping が binder）のページなら、バインダから、同じタイプで紙と向きのそろうバインダへと、バインダでない所へ（そのページだけのバインダが出来る。
-// core/entries.ts の movedWithBinders）。まとまらないタイプのページなら、バインダでない所へ（ブックと書庫ホーム・フォルダの間も）。
+// moves.ts の movedWithBinders）。まとまらないタイプのページなら、バインダでない所へ（ブックと書庫ホーム・フォルダの間も）。
 // バインダなら、ブックと書庫ホーム・フォルダの間も（空のバインダはブックの外へ出さない）。ブック・フォルダなら、ブックの外へだけ。
-// 持てる種類か・自分の中へでないかは、土台（core/entries.ts の movedWithBinders）が見る
+// 持てる種類か・自分の中へでないかは、moves.ts の movedWithBinders が core の決まり（canHold・isWithin）で見る
 export function movesInto(catalog: CoreCatalog, { pages, folders }: Library, entry: string, into: string): boolean {
   const place = placedOutsideTrash(folders, entry)
   const to = folders[into]
@@ -264,3 +262,16 @@ export function withNewFolder(
   const next = placedEntry(made, { kind: "folder", id }, into, index)
   return isMoveRefusal(next) ? null : next
 }
+
+// 書庫 library のバインダ binder が、ページ page を入れられるか（バインダの決まりのうち名前に依らない物 typesAndPaperHold を、
+// page を入れた並びが守るか。中に page が在れば、それを除いて比べる。名前の重なりは見ない）。binder がバインダでなければ false
+function binderTakes(catalog: CoreCatalog, { pages, folders }: Library, binder: string, page: PageMeta): boolean {
+  const to = folders[binder]
+  if (to?.folderRole !== "binder") return false
+  const lineup = [...to.lineup.flatMap(r => (r.id === page.id ? [] : (pages[r.id] ?? []))), page]
+  return typesAndPaperHold(catalog, { pageType: to.pageType, lineup })
+}
+
+// 書庫のバインダ binder が空か（中に 1 枚も無い。バインダでなければ false）
+const binderIsEmpty = (folders: Library["folders"], binder: string): boolean =>
+  folders[binder]?.folderRole === "binder" && folders[binder].lineup.length === 0

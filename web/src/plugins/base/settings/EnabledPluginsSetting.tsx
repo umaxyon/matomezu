@@ -4,7 +4,6 @@
 // 立つときに読めずに外した追加プラグインは、押せないスイッチの行にする（enabled-plugins.ts の droppedRowsOf）
 
 import { useState } from "react"
-import { settingOr } from "../../../core/def/setting"
 import { BROKEN } from "../../../core/folders"
 import { currentScreen } from "../../../core/window"
 import type { UnmetDependency } from "../../../store/state"
@@ -20,6 +19,7 @@ import { kit } from "../kit"
 import { useMovedIfOff, useNameOf, useReadNaming } from "../library/hooks"
 import { type MovedPlace, movedPlacesOf } from "../library/outline"
 import { LIBRARY_SCREEN, LIBRARY_UNREADABLE_OPEN } from "../library/screen"
+import { settingOr } from "../utils/setting-or"
 import { usePutViewInside } from "../window/views-inside-hooks"
 import styles from "./EnabledPluginsSetting.module.css"
 import {
