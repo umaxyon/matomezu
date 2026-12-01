@@ -301,6 +301,9 @@ func (h *Hub) changedEvent(pages, folders, records []map[string]any, annotations
 	if len(out.Library) > 0 {
 		event["library"] = out.Library
 	}
+	if len(out.FollowedOnly) > 0 {
+		event["followedOnly"] = out.FollowedOnly
+	}
 	if len(out.Counters) > 0 {
 		event["counters"] = out.Counters
 	}

@@ -192,6 +192,8 @@ export type PerformedBulk<R = never> =
       refreshRequest?: RefreshRequest // バルクの中のアクションが返したリフレッシュリクエスト（1 つまで）
       // records のうち、フォローステップが応じて変えたレコード（バルクの中のどのアクションで応じたかを問わない）
       followed?: readonly { subject: string; id: string }[]
+      // changes のうち、フォローステップだけがバックヤードの中で変えたページとフォルダの id（バルクの中のアクションが自分でも変えた物は入れない。画面の履歴に入れない）
+      followedOnly?: readonly string[]
       hostMessages?: readonly HostMessage[]
     }
   | ((NotDone | R) & { at: number })
@@ -222,6 +224,7 @@ export function performBulk<R extends { ok: false } = never>(
   let refresh: RefreshRequest | undefined
   const hostMessages: HostMessage[] = []
   const followed = new Map<string, { subject: string; id: string }>()
+  const followedOnly = new Set<string>()
   const libraryPages: Record<string, RowChange<PageRow>> = {}
   const libraryFolders: Record<string, RowChange<Folder>> = {}
   for (const [i, step] of steps.entries()) {
@@ -254,8 +257,12 @@ export function performBulk<R extends { ok: false } = never>(
     if (done.changes) {
       pages = { ...pages, ...done.changes.pages }
       folders = { ...folders, ...done.changes.folders }
+      const own = done.actionChanges ?? done.changes
+      for (const id of [...Object.keys(done.changes.pages), ...Object.keys(done.changes.folders)])
+        if (id in own.pages || id in own.folders) followedOnly.delete(id)
+        else followedOnly.add(id)
       if (entersLibraryHistory(ctx.catalog.actions.get(step.action))) {
-        const rows = rowChangesOf(now, done.changes)
+        const rows = rowChangesOf(now, own)
         for (const [id, r] of Object.entries(rows.pages)) libraryPages[id] = joined(libraryPages[id], r)
         for (const [id, r] of Object.entries(rows.folders)) libraryFolders[id] = joined(libraryFolders[id], r)
       }
@@ -293,6 +300,7 @@ export function performBulk<R extends { ok: false } = never>(
   const changedRows = <T>(rows: Record<string, RowChange<T>>) =>
     Object.fromEntries(Object.entries(rows).filter(([, r]) => r.before !== "none" || r.after !== "none"))
   const library = { pages: changedRows(libraryPages), folders: changedRows(libraryFolders) }
+  const followedRows = [...followedOnly].filter(id => id in changes.pages || id in changes.folders)
   return {
     ok: true,
     results,
@@ -306,6 +314,7 @@ export function performBulk<R extends { ok: false } = never>(
     ...(payloads.length > 0 ? { payloads } : {}),
     ...(refresh ? { refreshRequest: refresh } : {}),
     ...(followedKept.length > 0 ? { followed: followedKept } : {}),
+    ...(followedRows.length > 0 ? { followedOnly: followedRows } : {}),
     ...(hostMessages.length > 0 ? { hostMessages } : {}),
   }
 }

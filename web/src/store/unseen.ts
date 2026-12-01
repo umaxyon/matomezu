@@ -5,7 +5,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type PluginStateRead, stateRead } from "../core/def/plugin-state"
 import { isHeld, isOpenRole, type Library, type TableChanges } from "../core/folders"
 import { holdsContents, libraryOf } from "../core/folders-books"
-import { rowChanges } from "../core/folders-changes"
+import { rowChanges, withChanges } from "../core/folders-changes"
 import { withRowsPatched } from "../core/folders-restore"
 import { NO_OUTERMOST, outermostOf } from "../core/folders-tree"
 import {
@@ -319,12 +319,24 @@ export function createUnseenChanges(deps: {
     if (change && by && split) addUnseenInLibrary({ by, act: change.act }, split.rows, knownTables, split.tables)
     const before = split?.tables ?? knownTables
     const books = split ? libraryOf(split.tables) : known
+    // フォローステップだけがバックヤードの中で変えた物は、まだ見ていない変更に入れない
+    const followed = new Set(change?.followedOnly ?? [])
+    const unfollowed = <T>(rows: Readonly<Record<string, T>>) =>
+      Object.fromEntries(Object.entries(rows).filter(([id]) => !followed.has(id)))
+    const all = rowChanges(before, tables)
+    const own = followed.size > 0 ? { pages: unfollowed(all.pages), folders: unfollowed(all.folders) } : all
+    const upTo = followed.size > 0 ? withChanges(before, own) : tables
     // よその変更が変えたステージエントリごとに（前にも後にも在る物だけ）、まだ見ていない変更に足す
     if (change && by && recorded)
-      for (const [outermost, c] of Object.entries(changesByCause(before, tables, rowChanges(before, tables))))
+      for (const [outermost, c] of Object.entries(changesByCause(before, upTo, own)))
         if (heldIn(before, books, outermost) && heldIn(tables, library, outermost))
           addUnseen({ by, act: change.act }, outermost, before, c.changes, c.also)
-    if (change && by === "ai" && recorded) addUnseenUnheld(change.act, change.pages ?? [], tables)
+    if (change && by === "ai" && recorded)
+      addUnseenUnheld(
+        change.act,
+        (change.pages ?? []).filter(id => !followed.has(id)),
+        tables,
+      )
     known = library
     knownTables = tables
   }
