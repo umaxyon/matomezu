@@ -5,7 +5,7 @@ import { noteText, tellStand } from "./helpers/note"
 import { addBox, items, onPaper } from "./helpers/paper"
 import { picker, pickTool } from "./helpers/tool-picker"
 
-test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝えるスタンドが出る。乗せた物には枠が出て、ダブルクリックでも書き始めない。スタンドで伝言を付けられる", async ({
+test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝えるスタンドが出る。乗せた物には枠が出て、ダブルクリックでも書き始めない。スタンドで伝言を付けられる。物の右クリックではメニューを出さない", async ({
   page,
 }) => {
   await joinedAiAuth()
@@ -36,6 +36,21 @@ test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝�
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)
   await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("ここを見て")
+  // 物の右クリックは、ブラウザのメニューも、物や窓のメニューも出さない（右クリックが物にも窓にも届かない）
+  const reached = (target: typeof box) =>
+    target.evaluate(el => {
+      let heard = false
+      const hear = () => {
+        heard = true
+      }
+      window.addEventListener("contextmenu", hear)
+      const stopped = !el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+      window.removeEventListener("contextmenu", hear)
+      return { stopped, heard }
+    })
+  expect(await reached(box.getByText("一"))).toEqual({ stopped: true, heard: false })
+  await box.click({ button: "right" })
+  await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
 test("参加中の AI がいなければ、鳥の道具は押せない", async ({ page }) => {

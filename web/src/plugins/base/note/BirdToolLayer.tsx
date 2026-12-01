@@ -1,7 +1,7 @@
 // 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: ステージの道具が鳥の間だけ、ステージの中で押したのを、中の物より先に（capture で）受ける。
 // 中の物は押されず（選ぶ・動かす・書く・範囲で囲むのどれもしない）、押した物か、その外側で一番近い、アンカーの付いた物 1 つのそばに AI に伝えるスタンドを出す。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
-// ホイールと右ボタンは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない
+// アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない
 import { useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
@@ -47,14 +47,21 @@ function Catcher() {
       if (e.type !== "pointerdown") return
       if (anchor !== null && press.current.enabled) press.current.run(anchor)
     }
+    const onMenu = (e: Event) => {
+      if (!pressedAnchor(e.target)) return
+      e.stopPropagation()
+      e.preventDefault()
+    }
     const onMove = (e: Event) => setHovered(pressedAnchor(e.target) ?? undefined)
     const onLeave = () => setHovered(undefined)
     for (const type of PRESSES) view.addEventListener(type, onPress, true)
+    view.addEventListener("contextmenu", onMenu, true)
     view.addEventListener("pointermove", onMove, true)
     view.addEventListener("pointerleave", onLeave)
     view.classList.add(held)
     return () => {
       for (const type of PRESSES) view.removeEventListener(type, onPress, true)
+      view.removeEventListener("contextmenu", onMenu, true)
       view.removeEventListener("pointermove", onMove, true)
       view.removeEventListener("pointerleave", onLeave)
       view.classList.remove(held)
