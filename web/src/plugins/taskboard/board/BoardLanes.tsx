@@ -1,5 +1,6 @@
 // タスクボード 1 枚のレーンの横並び。レーンのタイトル帯をドラッグすると、レーンを左右に入れ替える（プロジェクトのレーンの並びを書き換える。直せないプロジェクトと、レーンを最大化している間は動かせない）
-import { Slot, useActions, useAllowedOn } from "../../../plugin-api/ui"
+import { Slot, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
+import { kit } from "../kit"
 import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { useGripDrag } from "../reorder/useGripDrag"
@@ -23,14 +24,16 @@ export function BoardLanes({
   laneMax: string | undefined // 最大化しているレーンの id
   onToggleMaximize: (lane: string) => void
 }) {
+  const t = useMessages(kit)
   const actions = useActions()
   const canMove = useAllowedOn(PROJECT_UPDATE.id, {}, { record: project.id }).ok && laneMax === undefined
   const lanes = lanesOf(project)
-  const { dragRowProps, gripProps, markClass } = useGripDrag(
+  const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
     (dragging, over) => {
       actions.perform(PROJECT_UPDATE.id, { lanes: movedLanes(project.lanes, dragging, over) }, { record: project.id })
     },
     project.lanes.map(laneKeyOf),
+    id => lanes.find(lane => lane.id === id)?.name ?? t("Unsorted"),
     "x",
   )
   return (
@@ -49,6 +52,7 @@ export function BoardLanes({
         />
       ))}
       <Slot name={PLUGIN_FRAMES} props={{ project: project.id }} />
+      {ghost}
     </div>
   )
 }

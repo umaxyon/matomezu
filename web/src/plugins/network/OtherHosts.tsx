@@ -1,6 +1,7 @@
 // コントロールセンターの「ほかのホスト」の節（スロット below-participants に置く。「ホストとつなぐ」が入のときだけ）: 見出しの右に［↻］（つながりを確かめ直し、ワークルームの写しを取り直す）と、
 // つながっていないホストがあるときだけ片付けのアイコン（つながらないホストを片付けるダイアログ）と、［＋］（ホストをつなぐのダイアログ）、
-// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、相手のアバター（無ければ人の絵）、利用者名（重なればホスト id の頭を添える）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目）。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
+// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、相手のアバター（無ければ人の絵）、利用者名（重なればホスト id の頭を添える）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目、
+// そのホストへの未配達のメッセージがあれば右端に封筒と数（押すと未配達のメッセージのダイアログ））。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
 // ▸ を押すと行を開き、相手のワークルームの行（名前と作業中・空き、AI が生きていなければ薄くして応答なし。常駐が持つ相手の一覧の写しから。見るだけ）を出す。つながっていなければ「つながっていません」だけ。
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
 import { useEffect, useState } from "react"
@@ -21,9 +22,9 @@ import {
   useHostPeers,
 } from "../base/ui"
 import { PICKED_STATE } from "./control-center-ids"
-import { CLEAN_UP_HOSTS_DIALOG, PAIRING_DIALOG } from "./dialogs"
+import { CLEAN_UP_HOSTS_DIALOG, HELD_MESSAGES_DIALOG, PAIRING_DIALOG } from "./dialogs"
 import { hostRows, notConnected } from "./hosts"
-import { EyeHiddenIcon, UnpairIcon } from "./icons"
+import { EnvelopeIcon, EyeHiddenIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
 import { PAIRED_HOST } from "./pairing"
@@ -126,6 +127,18 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   </span>
                 ) : null}
               </button>
+              {row.live && row.live.heldMessages.length > 0 ? (
+                <button
+                  type="button"
+                  className={styles.held}
+                  title={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
+                  aria-label={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
+                  onClick={() => openDialog(HELD_MESSAGES_DIALOG.id, { pairedHost: row.record.id })}
+                >
+                  <EnvelopeIcon />
+                  {row.live.heldMessages.length}
+                </button>
+              ) : null}
             </div>
             {opened.has(row.record.id) ? <Workrooms live={row.live} /> : null}
           </li>

@@ -242,6 +242,38 @@ test("ホストの行の ▸ で開くと、相手のワークルームの写し
   expect(screen.queryByRole("list", { name: "taro@win-lan BBBB のワークルーム" })).toBeNull()
 })
 
+test("未配達のメッセージがあるホストの行には封筒と数を出し、押すとダイアログに送った順の一覧と［捨てる］を出す。捨てると常駐に頼み、無くなれば一言", () => {
+  const { store, asked, connect, peers } = open()
+  connect()
+  act(() => {
+    store.actions.perform("@matomezu/network:paired-host-add", { hostId: B, name: "mac", userName: "taro", addr: "" })
+  })
+  peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable" }])
+  expect(screen.queryByRole("button", { name: /未配達のメッセージ/, hidden: true })).toBeNull()
+  const now = new Date().toISOString()
+  const held = [
+    { id: "e1", from: "main_manager", to: "mac_work", gist: "SG-0003 の取り込みの結果", sentAt: now },
+    { id: "e2", from: "main_manager", to: "mac_work", gist: "もう 1 つ", sentAt: now },
+  ]
+  peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable", heldMessages: held }])
+  const envelope = screen.getByRole("button", { name: "未配達のメッセージ 2 通", hidden: true })
+  expect(envelope.textContent).toBe("2")
+  fireEvent.click(envelope)
+  const dialog = screen.getByRole("dialog", { name: "未配達のメッセージ" })
+  const items = within(dialog).getAllByRole("listitem")
+  expect(items.map(li => li.querySelector("span")?.textContent)).toEqual([
+    "main_manager → mac_workSG-0003 の取り込みの結果",
+    "main_manager → mac_workもう 1 つ",
+  ])
+  fireEvent.click(within(items[0] as HTMLElement).getByRole("button", { name: "捨てる" }))
+  expect(asked).toContainEqual({ kind: "drop-held", host: B, id: "e1" })
+  peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable" }])
+  expect(
+    within(screen.getByRole("dialog", { name: "未配達のメッセージ" })).getByText("未配達のメッセージはありません"),
+  ).toBeTruthy()
+  expect(screen.queryByRole("button", { name: /未配達のメッセージ \d+ 通/, hidden: true })).toBeNull()
+})
+
 test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの指示に替えるのは確かめのダイアログを通してから替わり（キャンセルなら替わらない）、聞くへはすぐ戻る", () => {
   const { store, connect, peers } = open()
   connect()

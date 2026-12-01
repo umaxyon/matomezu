@@ -69,11 +69,20 @@
   flex-direction: column;
   min-width: 0;
 }
+/* 名前と、その横の知らせ（承認待ちの吹き出し・答えを待つ郵便の封筒）の行。知らせは名前を縮めて並べる */
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+/* 名前は 1 行で、入らない分は「…」で切る（長い名前はワークルームの枠で見る） */
 .name {
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .detail {
   font-size: 11px;
@@ -110,12 +119,4 @@
 }
 .context[data-near-full="true"] .amount {
   color: var(--skin-danger);
-}
-
-/* ビジターの節の見出し（ワークルームの行の下） */
-.section {
-  margin: 10px 0 4px;
-  color: var(--skin-text-muted);
-  font-size: 11px;
-  font-weight: 600;
 }

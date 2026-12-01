@@ -3,7 +3,7 @@
 
 export { AnchorsArg, anchorsOf, lastAnchor, NO_ANCHORS } from "./anchors"
 export { ColorSchema, colorPaint } from "./color"
-export { DRAG_START } from "./drag"
+export { DRAG_START, within } from "./drag"
 export { edgePanner, edgeScroll, NO_VIEW_AREA } from "./edge-pan"
 export { EDGE_MAX, EDGE_ZONE, edgeSpeed } from "./edge-speed"
 export { type Elapsed, elapsedOf } from "./elapsed"

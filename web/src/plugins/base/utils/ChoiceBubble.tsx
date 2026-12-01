@@ -2,7 +2,7 @@
 // 要素の左下を点にするのは belowOf（下に入らないときに上へ返す高さ above も付ける）。
 // 点の下に入らないときは、above（無ければ点）の上に出す。右にはみ出すときは左へ寄せる
 // 見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）。窓の上に重ねて出し、選ぶか、外を押すか、Esc で閉じる（onClose）。開くと最初の物に焦点を移し、閉じると焦点を開く前の所へ戻す
-import { useEffect, useRef } from "react"
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import styles from "./ChoiceBubble.module.css"
 import type { BubbleAt } from "./fit"
@@ -28,6 +28,41 @@ export function ChoiceBubble({
   choices: readonly Choice[]
   onClose: () => void
 }) {
+  return (
+    <Bubble at={at} onClose={onClose} role="menu">
+      {choices.map(c => (
+        <button
+          key={c.label}
+          type="button"
+          role="menuitem"
+          className={styles.choice}
+          onClick={() => {
+            onClose()
+            c.onPick()
+          }}
+        >
+          {c.label}
+        </button>
+      ))}
+    </Bubble>
+  )
+}
+
+// 窓の中の点 at に出す小さな吹き出し（ChoiceBubble の入れ物。中身は children）。外を押すか Esc で閉じる（onClose）。
+// 開くと中の最初のボタンに焦点を移し、閉じると焦点を開く前の所へ戻す
+export function Bubble({
+  at,
+  onClose,
+  role,
+  label,
+  children,
+}: {
+  at: BubbleAt
+  onClose: () => void
+  role: "menu" | "dialog"
+  label?: string
+  children: ReactNode
+}) {
   const box = useRef<HTMLDivElement>(null)
   const placed = usePlacedBubble(box, at)
   useEffect(() => {
@@ -46,33 +81,27 @@ export function ChoiceBubble({
         before.focus()
     }
   }, [onClose])
+  const props = {
+    ref: box,
+    className: styles.bubble,
+    style: { left: placed.x, top: placed.y },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      e.stopPropagation()
+      onClose()
+    },
+  }
+  // role を値で渡すと、lint が役割に合う aria 属性かを確かめられないので、役割ごとに書く
   return createPortal(
-    <div
-      ref={box}
-      className={styles.bubble}
-      style={{ left: placed.x, top: placed.y }}
-      role="menu"
-      onKeyDown={e => {
-        if (e.key !== "Escape") return
-        e.stopPropagation()
-        onClose()
-      }}
-    >
-      {choices.map(c => (
-        <button
-          key={c.label}
-          type="button"
-          role="menuitem"
-          className={styles.choice}
-          onClick={() => {
-            onClose()
-            c.onPick()
-          }}
-        >
-          {c.label}
-        </button>
-      ))}
-    </div>,
+    role === "menu" ? (
+      <div {...props} role="menu">
+        {children}
+      </div>
+    ) : (
+      <div {...props} role="dialog" aria-label={label}>
+        {children}
+      </div>
+    ),
     document.body,
   )
 }

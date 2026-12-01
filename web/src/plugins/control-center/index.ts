@@ -16,7 +16,6 @@ import {
   MAILBOX_MAXIMIZED,
   PICKED,
   REFRESH_ASK_DIALOG,
-  VISITOR_LEAVE_DIALOG,
   WORKROOM_LEAVE_DIALOG,
 } from "./control-center"
 import { kit } from "./kit"
@@ -30,7 +29,6 @@ export {
   PICKED,
   type Picked,
   REFRESH_ASK_DIALOG,
-  VISITOR_LEAVE_DIALOG,
   WORKROOM_LEAVE_DIALOG,
 } from "./control-center"
 
@@ -39,7 +37,7 @@ export const CONTROL_CENTER_PLUGIN = defineBuiltin(
     controlCenters: [CONTROL_CENTER],
     screens: [CONTROL_CENTER_SCREEN],
     pluginStates: [CONTENT_AREA, PICKED, LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED],
-    dialogs: [WORKROOM_LEAVE_DIALOG, VISITOR_LEAVE_DIALOG, REFRESH_ASK_DIALOG],
+    dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG],
     commands: [...CONTENT_AREA_COMMANDS],
     keys: [...CONTENT_AREA_KEYS],
   }),
@@ -65,7 +63,6 @@ declare module "../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/control-center:workroom-leave": typeof WORKROOM_LEAVE_DIALOG
-    "@matomezu/control-center:visitor-leave": typeof VISITOR_LEAVE_DIALOG
     "@matomezu/control-center:refresh-ask": typeof REFRESH_ASK_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}

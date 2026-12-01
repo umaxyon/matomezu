@@ -1,10 +1,12 @@
-// カレントワークとチケットの担当の変わりの知らせ（常駐メッセージ）と、チケットの作業が終わったか（completesWork）。
+// カレントワークとチケットの担当の変わりの知らせ（常駐メッセージ）と、チケットの作業が終わったか（workClosed から base が導く）。
 // カレントチケットが変わったワークルームと、担当に別のワークルームが入ったチケットの前からの担当へ知らせる。完了のレーンに入ったときだけ作業が終わる
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { workEnded } from "../../../web/src/plugins/base/participant/worker-book-follow"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { CORE_CATALOG } from "../../support"
@@ -71,14 +73,14 @@ test("担当に別のワークルームが入ったら、前からの担当へ�
 
 test("チケットの作業は、完了のレーンに入ったときだけ終わる（作ったときに完了のレーンでも。完了のレーンの中で動いても終わらない）", () => {
   const project = { id: "p", doneLane: "done" }
-  const read = (subject: string) => (subject === PROJECT.id ? project : "none")
+  const read = readerOf(CORE_CATALOG, sourceOf({ [PROJECT.id]: { p: project } }), [PROJECT.id])
   const ticket = (lane: string) => ({ id: "t", project: "p", lane })
-  const ends = (before: unknown, after: unknown) => TICKET.completesWork?.(before, after, read) ?? false
+  const ends = (before: unknown, after: unknown) => workEnded(CORE_CATALOG, read, TICKET.id, before, after)
   expect(ends(ticket("todo"), ticket("done"))).toBe(true)
   expect(ends("none", ticket("done"))).toBe(true)
   expect(ends(ticket("done"), ticket("done"))).toBe(false)
   expect(ends(ticket("todo"), ticket("doing"))).toBe(false)
-  expect(TICKET.completesWorkReads?.("none", ticket("done"))).toEqual([{ subject: PROJECT.id, id: "p" }])
+  expect(TICKET.workClosedReads).toEqual([PROJECT.id])
 })
 
 test("カレントチケットが終わり、担当で作業中のレーンに 2 枚以上残れば、その並びを知らせ、どれにするかを利用者に聞くように言う", () => {

@@ -1,12 +1,11 @@
 // 参加者・ワークルーム・管理者の印: 参加者リストのデータ（対象の定義。レコード）。
 // ワークルームは名前・鳥・配色を持つ独立したデータ（id は振り直さない）。空室は、入っている参加者がいないワークルーム（ワークルームの側には持たない）。
-// 参加者は AI のセッションが入る記録で、要求中（requested）か、受け入れ済みでワークルームに入っている（joined。そのワークルームの id を持つ）か、
-// 受け入れ済みでワークルームを持たないビジター（visitor。読むことだけができる）。
+// 参加者は AI のセッションが入る記録で、要求中（requested）か、受け入れ済みでワークルームに入っている（joined。そのワークルームの id を持つ）。
 // 管理者の印は全体に 1 つ（id は "admin"。ワークルームの id か "none"）。アクションは READS_ADMIN と READS_WORKROOM_KEYS で読み、adminWorkroom・isAdminActor で引く。
 // 指す先のワークルームが無ければ「無い」として読む。書き換えるのは、管理者がいないときにワーカーを受け入れる participant-accept だけ。
 // 要求する participant-request は AI も行え、ほかは利用者だけ。要求中の参加者は、受け入れる participant-accept・断る participant-decline・キャンセルする participant-cancel で終わる
 // （断りとキャンセルは AI への知らせが違う。キャンセルは、言われたら頼み直してよい）。participant-accept は、入るワークルームを作る・いる参加者を外す・捨てるワークルームを消す・
-// 管理者がいなければ入れたワークルームを管理者にする、まで 1 つのアクションで行う（ビジターとして受け入れるときは、ワークルームに触らない）。
+// 管理者がいなければ入れたワークルームを管理者にする、まで 1 つのアクションで行う。
 // workroom-remove も、いる参加者を一緒に外す。外す参加者は id で渡し、渡した参加者がそのワークルームにいるときだけ外す（生きているかは、ダイアログが見る）
 import { z } from "zod"
 import { type Actor, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
@@ -54,7 +53,7 @@ export const PARTICIPANT = kit.defineSubject({
   id: "participant",
   title: "participant",
   aiDescription:
-    "A participant: an AI session that asked to join (requested; as is visitor when it asked to join only to read), was accepted into a workroom (joined, with the workroom's id), or was accepted as a visitor that only reads (visitor, with no workroom).",
+    "A participant: an AI session that asked to join (requested) or was accepted into a workroom (joined, with the workroom's id).",
   role: "participants",
   record: z
     .strictObject({
@@ -66,17 +65,15 @@ export const PARTICIPANT = kit.defineSubject({
       sessionName: z.string(), // 元のセッション名（空でもよい）
       link: z.string().min(1), // 使い捨ての合言葉（画面には出さない。同じ link の要求は 1 人にまとまる）
       wantedName: z.string().trim().min(1).max(WORKROOM_NAME_MAX).optional(), // 要求中が入りたいワークルームの名前
-      as: z.enum(["visitor"]).optional(), // 要求中が頼んだ参加者区分（visitor はビジターとしての参加。省けば受け入れるときに選ぶ）
       adeWorkspace: ADE_WORKSPACE.optional(), // 要求中が添えた、ADE のワークスペースの名前（受け入れるときに見せる）
       aiUi: AI_UI.optional(), // AI の UI（分からなければ無い。受け入れても残し、頼み直しで書き換わる）
       workroom: z.string().min(1).optional(), // 入っているワークルームの id（joined だけ）
       requestedAt: z.string(),
-      joinedAt: z.string().optional(), // 受け入れた時点（joined と visitor だけ）
+      joinedAt: z.string().optional(), // 受け入れた時点（joined だけ）
     })
     .refine(p => {
       if (p.state === "requested") return p.workroom === undefined && p.joinedAt === undefined
-      const accepted =
-        p.joinedAt !== undefined && p.wantedName === undefined && p.as === undefined && p.adeWorkspace === undefined
+      const accepted = p.joinedAt !== undefined && p.wantedName === undefined && p.adeWorkspace === undefined
       return accepted && (p.state === "joined" ? p.workroom !== undefined : p.workroom === undefined)
     }),
   refers: p => (p.workroom === undefined ? [] : [{ subject: WORKROOM.id, id: p.workroom }]),
@@ -103,7 +100,6 @@ export const ADMIN_MARK = kit.defineSubject({
 
 // 参加を利用者に伝える文の鍵（常駐がUserPromptSubmit のフックで使う）
 export const JOINED_MESSAGE = kit.message("Joined matomezu. Workroom name: {name}")
-export const VISITOR_JOINED_MESSAGE = kit.message("Joined matomezu as a visitor (read only)")
 
 export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom } from "./activity"
 export { myWorkdeskIn } from "./my-workdesk"
@@ -134,13 +130,12 @@ const REQUEST_ARGS = z.strictObject({
   adeWorkspace: ADE_WORKSPACE.optional(),
   aiUi: AI_UI.optional(),
   wantedName: NAME.optional(),
-  as: z.enum(["visitor"]).optional(),
 })
 
 export const PARTICIPANT_REQUEST = kit.defineAction({
   id: "participant-request",
   aiDescription:
-    "Ask to join the user's workroom as a participant. ai (your AI name, such as claude or codex), model, env (the environment name) and link (a one-time passphrase uuid you made for this session) are required; sessionName (the name of the original session) is optional; adeWorkspace (the name of the ADE workspace the session runs in, up to 120 characters; the host fills it, so leave it out) is optional; aiUi (where the user talks with the session, such as terminal or desktop; the host fills it, so leave it out) is optional; wantedName (a workroom name to start with, up to 20 characters) is optional; as: visitor asks to join only to read (a visitor has no workroom, so it is refused together with wantedName). The participant waits as requested until the user accepts it on the screen. Refused when a participant has the link already, or when too many requests wait. Returns the participant's id.",
+    "Ask to join the user's workroom as a participant. ai (your AI name, such as claude or codex), model, env (the environment name) and link (a one-time passphrase uuid you made for this session) are required; sessionName (the name of the original session) is optional; adeWorkspace (the name of the ADE workspace the session runs in, up to 120 characters; the host fills it, so leave it out) is optional; aiUi (where the user talks with the session, such as terminal or desktop; the host fills it, so leave it out) is optional; wantedName (a workroom name to start with, up to 20 characters) is optional. The participant waits as requested until the user accepts it on the screen. Refused when a participant has the link already, or when too many requests wait. Returns the participant's id.",
   title: "Request to participate",
   target: PARTICIPANT.id,
   // 同じ合言葉の参加者と、要求中の参加者の、索引キーだけ
@@ -152,8 +147,6 @@ export const PARTICIPANT_REQUEST = kit.defineAction({
   args: REQUEST_ARGS,
   run: (now, args, ctx) => {
     if (now !== "none") return null
-    if (args.as === "visitor" && args.wantedName !== undefined)
-      return { declined: "a visitor has no workroom: leave wantedName out" }
     const all = keyRowsIn(ctx, PARTICIPANT.id)
     if (all.some(p => p.keys.link === args.link)) return { declined: "a participant has the link already" }
     if (all.filter(p => p.keys.state === "requested").length >= PARTICIPANTS_LIMIT)
@@ -167,7 +160,6 @@ export const PARTICIPANT_REQUEST = kit.defineAction({
       sessionName: args.sessionName ?? "",
       link: args.link,
       ...(args.wantedName ? { wantedName: args.wantedName } : {}),
-      ...(args.as ? { as: args.as } : {}),
       ...(args.adeWorkspace ? { adeWorkspace: args.adeWorkspace } : {}),
       ...(args.aiUi ? { aiUi: args.aiUi } : {}),
       requestedAt: ctx.now,
@@ -236,13 +228,12 @@ function lacksAdmin(ctx: Pick<ActionContext, "records" | "keys">, gone: string |
 export const PARTICIPANT_ACCEPT = kit.defineAction({
   id: "participant-accept",
   aiDescription:
-    "Accept the requested participant named by on.record (only the user), in one transaction. args.as: visitor accepts it as a visitor that only reads, with no workroom. Otherwise it goes into a workroom: either args.workroom (a workroom that is there; args.occupant, the id of the participant in it, is removed first) or args.newWorkroom (name up to 20 characters not repeated, bird, palette: a new workroom is made; args.discarding {workroom, occupant?} removes that workroom and its participant first, so the new name may be the same). A participant that asked to join as a visitor is accepted only as a visitor. When there is no administrator (no mark, or the mark points at no workroom), the workroom it goes into gets the administrator's mark; a mark set to none stays. Refused unless the participant is requested, the workroom is there and no participant other than the given occupant is in it; nothing changes then. Returns the workroom's id (none for a visitor).",
+    "Accept the requested participant named by on.record (only the user), in one transaction. It goes into a workroom: either args.workroom (a workroom that is there; args.occupant, the id of the participant in it, is removed first) or args.newWorkroom (name up to 20 characters not repeated, bird, palette: a new workroom is made; args.discarding {workroom, occupant?} removes that workroom and its participant first, so the new name may be the same). When there is no administrator (no mark, or the mark points at no workroom), the workroom it goes into gets the administrator's mark; a mark set to none stays. Refused unless the participant is requested, the workroom is there and no participant other than the given occupant is in it; nothing changes then. Returns the workroom's id.",
   title: "Accept a participant",
   target: PARTICIPANT.id,
   writes: [WORKROOM.id, ADMIN_MARK.id],
-  // ワーカーなら: 全部のワークルームの索引キー（名前の重なりと、管理者の印の指す先）・管理者の印・入るワークルームか捨てるワークルームと、そこに入っている参加者の索引キー
+  // 全部のワークルームの索引キー（名前の重なりと、管理者の印の指す先）・管理者の印・入るワークルームか捨てるワークルームと、そこに入っている参加者の索引キー
   reads: args => {
-    if ("as" in args) return []
     const into =
       "newWorkroom" in args
         ? args.discarding === undefined
@@ -253,7 +244,6 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
   },
   userOnly: true,
   args: z.union([
-    z.strictObject({ as: z.enum(["visitor"]) }),
     z.strictObject({ workroom: z.string().min(1), occupant: OCCUPANT }),
     z.strictObject({
       newWorkroom: NEW_WORKROOM,
@@ -262,9 +252,7 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
   ]),
   run: (now, args, ctx) => {
     if (now === "none" || now.state !== "requested") return null
-    const { wantedName: _, as: asked, adeWorkspace: _o, ...rest } = now
-    if ("as" in args) return { next: { ...rest, state: "visitor", joinedAt: ctx.now }, result: { workroom: "none" } }
-    if (asked === "visitor") return { declined: "the participant asked to join as a visitor: accept it as a visitor" }
+    const { wantedName: _, adeWorkspace: _o, ...rest } = now
     const joined = (workroom: string): Participant => ({ ...rest, state: "joined", workroom, joinedAt: ctx.now })
     // 管理者がいなければ、入れたワークルームに管理者の印を付ける
     const admin = (workroom: string, gone: string | undefined) =>
@@ -350,7 +338,7 @@ export const PARTICIPANT_CANCEL = kit.defineAction({
 export const PARTICIPANT_REMOVE = kit.defineAction({
   id: "participant-remove",
   aiDescription:
-    "Remove the participant named by on.record (only the user): a joined one leaves its workroom (the workroom stays, empty), a visitor leaves, and a requested one is dropped (matomezu does this when the session of an AI ended).",
+    "Remove the participant named by on.record (only the user): a joined one leaves its workroom (the workroom stays, empty), and a requested one is dropped (matomezu does this when the session of an AI ended).",
   title: "Remove a participant",
   target: PARTICIPANT.id,
   userOnly: true,
@@ -488,15 +476,10 @@ export {
 export {
   NO_AI_UI,
   NO_BRANCH,
-  NO_CATEGORY,
   NO_MODEL,
   NO_OCCUPANT,
   NOT_CALLED,
   NOT_REQUESTED,
-  type ParticipantCategory,
-  participantCategory,
-  type VisitorRow,
-  visitorName,
   type WorkroomRow,
   type WorkroomState,
 } from "./rows"

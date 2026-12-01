@@ -31,17 +31,18 @@ export function SortTray({
 }) {
   const t = useMessages(kit)
   const ref = useRef<HTMLDivElement>(null)
-  const { dragRowProps, gripProps, markClass } = useGripDrag(
+  const nameOf = (key: SortRule["key"]) => t(SORT_NAMES[key])
+  const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
     (dragging, over) => {
       const from = rules.find(r => r.key === dragging)
       const to = rules.find(r => r.key === over)
       if (from && to) onChange(moved(rules, from, to))
     },
     rules.map(r => r.key),
+    key => nameOf(key as SortRule["key"]),
   )
   const change = (key: SortRule["key"], patch: Partial<SortRule>) =>
     onChange(rules.map(r => (r.key === key ? { ...r, ...patch } : r)))
-  const nameOf = (key: SortRule["key"]) => t(SORT_NAMES[key])
 
   useEffect(() => {
     const down = (e: PointerEvent) => {
@@ -81,6 +82,7 @@ export function SortTray({
           </button>
         </div>
       ))}
+      {ghost}
     </div>
   )
 }

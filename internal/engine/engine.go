@@ -7,7 +7,9 @@ package engine
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -19,6 +21,38 @@ import (
 
 //go:embed engine.js
 var source string
+
+// compiled は、engine.js を一度だけコンパイルした物（goja の Program は書き換わらないので、実行環境ごとに使い回せる。New のたびのコンパイルを省く）
+var compiled = sync.OnceValues(func() (*goja.Program, error) {
+	return goja.Compile("engine.js", source, false)
+})
+
+// builtinAI は、ビルトインプラグインだけの組で MCP 公開ツールの actions が返す物（New の時の組。engine.js だけで決まるので、プロセスで 1 つを最初の New で作って使い回す。作れなかった時は覚えず、次の New がまた作る）
+var builtinAI struct {
+	mu sync.Mutex
+	v  json.RawMessage
+}
+
+// builtinAICatalog は builtinAI を返す（まだ無ければ read で作って覚える。read が投げれば覚えずにそのまま投げる）
+func builtinAICatalog(read func() string) json.RawMessage {
+	builtinAI.mu.Lock()
+	defer builtinAI.mu.Unlock()
+	if builtinAI.v == nil {
+		builtinAI.v = json.RawMessage(read())
+	}
+	return builtinAI.v
+}
+
+// Print は、埋め込んだ engine.js の印（PrintOf）
+func Print() string {
+	return PrintOf([]byte(source))
+}
+
+// PrintOf は、engine.js の中身 b の印: sha256 の頭 12 桁（server.WebPrint と同じ桁）。開発の常駐が、リポジトリの engine.js より前に作った物かを見比べるのに使う
+func PrintOf(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])[:12]
+}
 
 // Engine は読み込んだホストのエンジン（engine.js）
 type Engine struct {
@@ -64,7 +98,6 @@ type Engine struct {
 	purge        func(string, string, string) string
 	records      func(string) string
 	joinedMsg    func(string, string) string
-	visitorMsg   func(string) string
 	workTitle    func(string, string, string) string
 	leftTitle    func(string, string) string
 	isAdmin      func(string) bool
@@ -96,7 +129,11 @@ func New() (*Engine, error) {
 	if err := vm.Set("crypto", map[string]any{"randomUUID": randomUUID}); err != nil {
 		return nil, err
 	}
-	if _, err := vm.RunScript("engine.js", source); err != nil {
+	prog, err := compiled()
+	if err != nil {
+		return nil, fmt.Errorf("engine.js: %w", err)
+	}
+	if _, err := vm.RunProgram(prog); err != nil {
 		return nil, fmt.Errorf("engine.js: %w", err)
 	}
 	e := &Engine{vm: vm}
@@ -192,7 +229,6 @@ func New() (*Engine, error) {
 		{"matomezuRecordBooks", &e.recordBooks},
 		{"matomezuActionNeeds", &e.needs},
 		{"matomezuJoinedText", &e.joinedMsg},
-		{"matomezuVisitorJoinedText", &e.visitorMsg},
 		{"matomezuWorkTitle", &e.workTitle},
 		{"matomezuLeftTitle", &e.leftTitle},
 		{"matomezuIsAdminWorkroom", &e.isAdmin},
@@ -233,7 +269,8 @@ func New() (*Engine, error) {
 	if err := json.Unmarshal([]byte(names()), &e.modules); err != nil {
 		return nil, err
 	}
-	e.aiCatalog = json.RawMessage(e.readAI())
+	// 共有の AI の一覧は、UseFor が e.aiCatalog を入れ替えるだけで、中身をその場で書き換えないので、どの Engine も同じ物を指してよい
+	e.aiCatalog = builtinAICatalog(e.readAI)
 	return e, nil
 }
 

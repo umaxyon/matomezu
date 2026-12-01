@@ -117,6 +117,10 @@
   flex: none;
   margin: 3px 0 0;
 }
+.checkAll {
+  flex: none;
+  margin: 0 4px;
+}
 .open {
   display: flex;
   flex: 1;

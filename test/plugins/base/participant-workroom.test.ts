@@ -1,17 +1,8 @@
-// 参加ダイアログと参加者リストの見方: 引き継げるワークルーム（空室か、いる参加者が生きていないワークルーム）と、名前が使われているか、画面に出すモデル、ビジターの行と参加者区分
+// 参加ダイアログと参加者リストの見方: 引き継げるワークルーム（空室か、いる参加者が生きていないワークルーム）と、名前が使われているか、画面に出すモデル、ワークルームの行
 
 import { expect, test } from "bun:test"
 import { shownModel } from "../../../web/src/plugins/base/participant/live"
-import {
-  isAdminParticipant,
-  NO_CATEGORY,
-  NO_OCCUPANT,
-  NOT_CALLED,
-  participantCategory,
-  visitorName,
-  visitorRows,
-  workroomRows,
-} from "../../../web/src/plugins/base/participant/rows"
+import { isAdminParticipant, NO_OCCUPANT, workroomRows } from "../../../web/src/plugins/base/participant/rows"
 import { nameInUse, occupantOf, takeable } from "../../../web/src/plugins/base/participant/workroom"
 
 const room = (id: string, name: string) => ({ id, name, bird: "inko", createdAt: "t" }) as never
@@ -44,17 +35,8 @@ test("画面に出すモデルは、フックが知らせたモデルを先に�
   expect(shownModel(p, undefined)).toBe("opus")
 })
 
-test("ビジターの行は、ワークルームを持たない受け入れ済みの参加者だけを参加した順に並べ、ワークルームの行には入れない。参加者区分はワーカー・ビジター（管理者の印が指すワークルームの参加者もワーカー）", () => {
-  const visitor = (id: string, joinedAt: string, sessionName = "") =>
-    ({ id, state: "visitor", ai: "claude", model: "opus", env: "e", sessionName, joinedAt }) as never
-  const all = [...people, visitor("v2", "2", "D92"), visitor("v1", "1"), { id: "q", state: "requested" } as never]
-  const rows = visitorRows({ participants: all, ready: ["v1"], live: {}, calls: { v2: "now" } })
-  expect(rows.map(r => [r.participant.id, r.state, r.calledAt])).toEqual([
-    ["v1", "ready", NOT_CALLED],
-    ["v2", "preparing", "now"],
-  ])
-  expect(visitorName(rows[1]?.participant as never)).toBe("claude / D92")
-  expect(visitorName(rows[0]?.participant as never)).toBe("claude")
+test("ワークルームの行は、ワークルームごとにいる参加者を並べ、管理者の印が指すワークルームが管理者。要求中の参加者は並べない", () => {
+  const all = [...people, { id: "q", state: "requested" } as never]
   const rooms3 = workroomRows({ rooms, participants: all, admin: "r1", ready: [], live: {}, calls: {}, activities: {} })
   expect(rooms3.map(r => (r.participant !== NO_OCCUPANT ? r.participant.id : NO_OCCUPANT))).toEqual([
     "a",
@@ -62,9 +44,5 @@ test("ビジターの行は、ワークルームを持たない受け入れ済�
     NO_OCCUPANT,
   ])
   expect(rooms3[0]?.admin).toBe(true)
-  expect(participantCategory(people[0] as never)).toBe("worker")
-  expect(participantCategory(people[1] as never)).toBe("worker")
-  expect(participantCategory(all[2] as never)).toBe("visitor")
-  expect(participantCategory({ id: "q", state: "requested" } as never)).toBe(NO_CATEGORY)
-  expect([people[0], people[1], all[2]].map(p => isAdminParticipant(p as never, "r1"))).toEqual([true, false, false])
+  expect([people[0], people[1]].map(p => isAdminParticipant(p as never, "r1"))).toEqual([true, false])
 })

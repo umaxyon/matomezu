@@ -36,6 +36,12 @@ const TICKET_RECORD = z.strictObject({
 // 定義の中で使うレコードの型（TICKET から引くと、定義が自分を指す）
 type TicketRecord = z.output<typeof TICKET_RECORD>
 
+// チケット t が完了か（プロジェクトの完了のレーンにある。プロジェクトが読めなければ完了でない）。record はレコードの読み口
+function ticketDone(t: TicketRecord, record: (subject: typeof PROJECT.id, id: string) => unknown): boolean {
+  const project = record(PROJECT.id, t.project) as { doneLane?: string } | "none"
+  return project !== "none" && inDoneLane(project, t.lane)
+}
+
 export const TICKET = kit.defineSubject({
   id: "ticket",
   title: "ticket",
@@ -59,24 +65,15 @@ export const TICKET = kit.defineSubject({
   aiOrder: t => t.number,
   // 完了のチケット（プロジェクトの完了のレーンにあるチケット）は、既定の目次に載せない（完了はたまる一方なので）。read_records の unlisted で取れる
   aiListed: {
-    when: (t, ctx) => {
-      const project = ctx.record(PROJECT.id, t.project) as { doneLane?: string } | "none"
-      return project === "none" || !inDoneLane(project, t.lane)
-    },
+    when: (t, ctx) => !ticketDone(t, ctx.record),
     unlisted:
       "completed tickets (in the done lane of their project: list them with unlisted include or only, or with where project and lane)",
   },
-  // 作業が終わる: プロジェクトの完了のレーンに入った（ほかのレーンから。作ったときに完了のレーンにあっても）
-  completesWorkReads: (_before, after) => {
-    const t = after as TicketRecord | "removed"
-    return t === "removed" ? [] : [{ subject: PROJECT.id, id: t.project }]
-  },
-  completesWork: (before, after, record) => {
-    const t = after as TicketRecord
-    const was = before as TicketRecord | "none"
-    const project = record(PROJECT.id, t.project) as { doneLane?: string } | "none"
-    return project !== "none" && inDoneLane(project, t.lane) && (was === "none" || !inDoneLane(project, was.lane))
-  },
+  // 作業が閉じているか（プロジェクトの完了のレーンにある。ほかのレーンから入るか、作ったときに完了のレーンにあると作業が終わる）と、
+  // クローズリクエストの［閉じて OK］で行う、作業を閉じるアクション（completion/index.ts の TICKET_COMPLETE。そちらがこの種類を読むので名前で名指す）
+  closeWorkAction: kit.name("ticket-complete"),
+  workClosedReads: [PROJECT.id],
+  workClosed: (record, read) => ticketDone(record as TicketRecord, read.record),
   // 番号は、プロジェクトのプレフィクスを付けた見せ方（プロジェクトが読めなければプレフィクス無しの 4 桁）
   aiBrief: (t, ctx) => `${labelOf(t, ctx.record)} ${t.name} [${[t.lane, ...t.tags].join(", ")}]`,
   // 作業のレコードの名前: 短く呼ぶ名前は番号、名前はチケットの名前

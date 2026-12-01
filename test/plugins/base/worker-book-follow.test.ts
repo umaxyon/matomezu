@@ -1,5 +1,5 @@
 // ワーカーブックの片付けと名前（base のフォローステップ）: ワークルームが消えたらそのワークルーム自身のブックを完全に消す。
-// 作業のレコード（completesWork を持つ種類。ここではテスト用の種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのアノテーションを消す
+// 作業のレコード（workClosed を持つ種類。ここではテスト用の種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのアノテーションを消す
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../../web/src/core/actor"
@@ -22,7 +22,7 @@ const YARD = backyardIdOf(TICKETS_HISTORY.id)
 const title = "@matomezu/base:Language" as never
 const job = (id: string, over: Record<string, unknown>) =>
   ({ id: `@ex/job:${id}`, title, aiDescription: id, target: JOB, args: z.strictObject({}), ...over }) as never
-// テスト用の作業のレコード: done になったら作業が終わる。短く呼ぶ名前は、ほかの種類 code のレコード c1 の code と id をつないだ物。
+// テスト用の作業のレコード: done なら閉じている（done になったら作業が終わる）。短く呼ぶ名前は、ほかの種類 code のレコード c1 の code と id をつないだ物。
 // 種類 switch のレコードが変わると、作業 j1 の名前が変わり得る（名前の依る code を、switch は返さない）
 const JOB_PLUGIN = defineBuiltin({
   id: "@ex/job",
@@ -32,8 +32,7 @@ const JOB_PLUGIN = defineBuiltin({
       title,
       aiDescription: "job",
       record: z.strictObject({ id: z.string(), done: z.boolean() }),
-      completesWork: (before: unknown, after: unknown) =>
-        (after as { done: boolean }).done && (before === "none" || !(before as { done: boolean }).done),
+      workClosed: (record: unknown) => (record as { done: boolean }).done,
       workRecordName: (record: { id: string }, read: { record(s: string, id: string): unknown }) => {
         const code = read.record(CODE, "c1") as { code: string } | symbol
         return typeof code === "symbol" ? undefined : { label: `${code.code}${record.id}`, name: "job" }

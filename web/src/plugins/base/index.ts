@@ -22,6 +22,14 @@ import {
   THEME_TYPES_CHECK,
 } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
+import {
+  CLOSE_REQUEST,
+  CLOSE_REQUEST_MAIL,
+  CLOSE_REQUEST_OPEN,
+  CLOSE_REQUEST_WITHDRAW,
+  CLOSE_WORK_CHECK,
+  FOLLOW_CLOSE_REQUEST_SETTLED,
+} from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { CORNER_STATUS_ORDER } from "./corner-status"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
@@ -415,21 +423,15 @@ export {
   myWorkdeskIn,
   NO_AI_UI,
   NO_BRANCH,
-  NO_CATEGORY,
   NO_CONTEXT_USE,
   NO_MODEL,
   NO_OCCUPANT,
   NO_WORKER_BOOK,
   NOT_CALLED,
   NOT_REQUESTED,
-  type ParticipantCategory,
   type Presence,
-  participantCategory,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
-  VISITOR_JOINED_MESSAGE,
-  type VisitorRow,
-  visitorName,
   type WorkerBookEdit,
   type WorkroomRow,
   type WorkroomState,
@@ -655,6 +657,8 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
+      CLOSE_REQUEST_OPEN,
+      CLOSE_REQUEST_WITHDRAW,
       MARK_ADD,
       MARK_READ,
       MARK_REMOVE,
@@ -723,9 +727,10 @@ export const BASE = defineBuiltin(
       FOLLOW_WORK_RENAMED,
       FOLLOW_HANDOFF_GONE,
       FOLLOW_WORK_CHANGED,
+      FOLLOW_CLOSE_REQUEST_SETTLED,
     ],
-    mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL],
-    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET],
+    mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
+    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
@@ -734,6 +739,7 @@ export const BASE = defineBuiltin(
       FAMILY_TITLE_CHECK,
       LOCKABLE_CHECK,
       WORK_SUBJECTS_CHECK,
+      CLOSE_WORK_CHECK,
       PRINT_PREVIEW_SETTING_CHECK,
       OPTION_TITLES_CHECK,
       THEME_TEXT_COLORS_CHECK,
@@ -1006,6 +1012,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
+    "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
+    "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:mark-add": typeof MARK_ADD
     "@matomezu/base:mark-read": typeof MARK_READ
     "@matomezu/base:mark-remove": typeof MARK_REMOVE
@@ -1064,11 +1072,13 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail": typeof MAIL
     "@matomezu/base:scrap": typeof SCRAP
     "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
+    "@matomezu/base:close-request": typeof CLOSE_REQUEST
   }
   interface MailTable {
     "@matomezu/base:letter": typeof MAIL_LETTER
     "@matomezu/base:proposal": typeof MAIL_PROPOSAL
     "@matomezu/base:question-mail": typeof QUESTION_MAIL
+    "@matomezu/base:close-request-mail": typeof CLOSE_REQUEST_MAIL
   }
   interface ToolTable {
     "@matomezu/base:select": typeof SELECT_TOOL

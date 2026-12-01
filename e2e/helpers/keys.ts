@@ -15,3 +15,6 @@ export function keyLabel(key: string): string {
 // テキストエリアの頭と終わりへカーソルを送るキー。Mac の Chrome は ⌘Home・⌘End では動かず、⌘↑・⌘↓ で動く
 export const TO_TEXT_START = process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home"
 export const TO_TEXT_END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End"
+
+// 行の終わりへカーソルを送るキー。Mac の Safari は書く枠（contenteditable）の中で End では動かないので、Mac では ⌘→ を押す
+export const TO_LINE_END = process.platform === "darwin" ? "Meta+ArrowRight" : "End"

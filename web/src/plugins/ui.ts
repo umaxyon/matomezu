@@ -132,8 +132,12 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/network:settings",
       "@matomezu/base:settings-update",
     ],
-    "@matomezu/base:mail-actions": ["@matomezu/base:proposal-actions"],
-    "@matomezu/base:mail-mark": ["@matomezu/base:proposal-mark", "@matomezu/base:question-mail-mark"],
+    "@matomezu/base:mail-actions": ["@matomezu/base:proposal-actions", "@matomezu/base:close-request-actions"],
+    "@matomezu/base:mail-mark": [
+      "@matomezu/base:proposal-mark",
+      "@matomezu/base:question-mail-mark",
+      "@matomezu/base:close-request-mark",
+    ],
     "@matomezu/base:bookmarks": [
       "@matomezu/base:join-request-bookmarks",
       "@matomezu/network:pairing-request-bookmarks",
