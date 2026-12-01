@@ -54,7 +54,7 @@ function PageRow({
     <li>
       <button type="button" className={styles.row} data-worker-page={page} onClick={choice.onClick}>
         <span className={styles.icon}>{icon ?? PAGE}</span>
-        <OneLineText className={styles.title} text={title} />
+        <OneLineText text={title} />
       </button>
       {choice.bubble}
     </li>
