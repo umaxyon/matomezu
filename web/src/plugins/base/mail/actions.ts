@@ -34,7 +34,9 @@ const NO_ARGS = z.strictObject({})
 export const MAIL_SEND = kit.defineAction({
   id: "mail-send",
   aiDescription:
-    "Send a letter to the user's mailbox (it shows at once on the user's screen, wherever the user is). from is a short name telling who sends it (use the same name all through your session, such as your task or work name). title (80 characters at most) and body (optional, 300 characters at most) are the letter; body is Markdown. Keep the letter short: write what is longer on a page of a book and point the letter at it with to. to points at a place: a book, and optionally a page of it and things (ids) on that page; the user can move there from the letter. When the letter is about a page, give that page in to.page: with only a book, the user lands on whatever page of it was open last. The place is not checked now (if it is gone when the user opens the letter, the user is told). The mailbox keeps the newest 200 letters (seen ones go first). Returns the letter's id; read_records (kind @matomezu/base:mail) tells later whether the user saw it and the place.",
+    "Send a letter to the user's mailbox (it shows at once on the user's screen, wherever the user is). from is a short name telling who sends it (use the same name all through your session, such as your task or work name). title (80 characters at most) and body (optional, 300 characters at most) are the letter; body is Markdown. Keep the letter short: write what is longer on a page of a book and point the letter at it with to. to points at a place: a book, and optionally a page of it and things (ids) on that page; the user can move there from the letter. When the letter is about a page, give that page in to.page: with only a book, the user lands on whatever page of it was open last. The place is not checked now (if it is gone when the user opens the letter, the user is told). The mailbox keeps the newest 200 letters (seen ones go first). Returns the letter's id; read_records (kind @matomezu/base:mail) tells later whether the user saw it and the place. To ask whether your current work may be closed, use " +
+    kit.name("close-request-open") +
+    " instead.",
   title: "Send mail",
   target: MAIL.id,
   reads: (_, actor) => readsMailSender(actor),
@@ -67,7 +69,7 @@ export const MAIL_SEND = kit.defineAction({
 export const MAIL_SEEN = kit.defineAction({
   id: "mail-seen",
   aiDescription:
-    "Done by the user's screen when the user opens the letter named by on.record (only the user). Refused if it was seen.",
+    "Done by the user's screen when the user opens the letter named by on.record, or handles it from the notice beside its sender in the participant list (only the user). Refused if it was seen.",
   title: "Mark mail seen",
   target: MAIL.id,
   userOnly: true,

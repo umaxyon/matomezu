@@ -18,9 +18,9 @@ import { workerBookOf, workerBookReadsOf } from "./worker-book"
 export const PAGE_ARGS = NEW_PAGE_ARGS.omit({ index: true })
 const ARGS = PAGE_ARGS.extend({ workroom: z.string().min(1).optional() })
 
-// 今の作業について利用者に書く（相談・質問）ならワーカーブックへ、と AI に伝える文
+// 今の作業について利用者に書く（相談）ならワーカーブックへ、と AI に伝える文（問うときの事は question-ask の aiJoinedHint が言う）
 export const WRITE_IN_WORKER_BOOK =
-  "To write to the user about your current work (to consult or to ask), add a page to your worker book with worker-page-add instead of making a book with book-create."
+  "To write to the user about your current work (to consult), add a page to your worker book with worker-page-add instead of making a book with book-create."
 
 export const WORKER_PAGE_ADD = kit.defineAction({
   id: "worker-page-add",
