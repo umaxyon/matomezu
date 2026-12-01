@@ -281,7 +281,12 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	}
 	onPage := pick(list, func(a aiAnnotation) bool { return a.Page != nil && *a.Page == want })
 	if r.URL.Query().Get("outline") != "" {
-		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlinePage(page), "version": o.Hub.PageVersion(want), "annotations": onPage, "placed": nil})
+		outlined, err := o.Hub.AIPageOutline(page)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlined, "version": o.Hub.PageVersion(want), "annotations": onPage, "placed": nil})
 		return
 	}
 	placed, err := o.Hub.AIPagePlaced(page)
