@@ -122,6 +122,7 @@ export interface SubjectDef<
   aiRow?(record: z.output<R>): Readonly<Record<string, unknown>>
   // この種類を宛先か writes に書いてよい、ほかのプラグインの id の並び（持ち主が許す。書かなければ、ほかのどのプラグインにも許さない。同じプラグインのアクションは書かなくてよい）
   writableBy?: readonly string[]
+  shownToVisitors?: true // ビジターの窓に見せる種類（書かない種類のレコードは、常駐がビジターの窓に渡さない）
   numbered?: true // レコードに番号を振る種類。アクションは ctx.number(区切り)（writes に書いたアクションは ctx.numberOf(種類, 区切り)）で次の番号を受け取る（常駐が決める。区切りごとに連番で、使い回さない）
   // レコード 1 件が指すアセットの id（レコードがアセットを指す種類だけが書く。ビルトインプラグインの種類だけが持つ。core/assets.ts）。
   // 常駐が、指されないアセットを消すのに数える。レコードの形は読む前に確かめない（形の合わないレコードは投げてよい）

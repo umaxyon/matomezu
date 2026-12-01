@@ -23,7 +23,7 @@ func (h *Hub) touch(id, at string) {
 		return
 	}
 	h.touched[id] = at
-	h.broadcast("touched", map[string]any{"book": id, "at": at})
+	h.broadcastAll("touched", map[string]any{"book": id, "at": at})
 }
 
 // opened は、窓 c が知らせた見ているもの view に新しく見えたブックの、開いた時刻を残す（h.mu を持って呼ぶ）。

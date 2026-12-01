@@ -147,6 +147,11 @@ export function participantLapsesAt(
   return Number.isNaN(at) ? undefined : at + participantAliveMs(catalog, settings)
 }
 
+// ビジターの窓に渡す設定: 残した設定 settings のうち、ビジターの窓に値を渡す項目（shownToVisitors）の値だけ（既定は、窓が自分で埋める）
+export function visitorSettings(catalog: CoreCatalog, settings: Settings): Settings {
+  return Object.fromEntries(Object.entries(settings).filter(([id]) => catalog.userSettings.get(id)?.shownToVisitors))
+}
+
 // AI に見せる設定: 機能台帳にある、利用者だけが変える項目でない項目の値（値が無いか形に合わなければ既定。既定も無ければ出さない）
 export function aiSettings(catalog: CoreCatalog, settings: Settings): Settings {
   return Object.fromEntries(

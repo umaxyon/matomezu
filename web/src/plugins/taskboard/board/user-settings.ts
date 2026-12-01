@@ -6,6 +6,7 @@ import { kit } from "../kit"
 
 export const PROJECT_ORDER = kit.defineSetting({
   id: "project-order",
+  shownToVisitors: true,
   title: "project order",
   schema: z.array(z.string()),
   default: [],
@@ -14,6 +15,7 @@ export const PROJECT_ORDER = kit.defineSetting({
 
 export const SHOWN_PROJECTS = kit.defineSetting({
   id: "shown-projects",
+  shownToVisitors: true,
   title: "shown projects",
   schema: z.array(z.string()),
   userOnly: true,

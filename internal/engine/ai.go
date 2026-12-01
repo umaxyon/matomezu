@@ -76,6 +76,21 @@ func (e *Engine) AISettings(settings json.RawMessage) (out json.RawMessage, err 
 	return json.RawMessage(e.settings(string(settings))), nil
 }
 
+// VisitorSettings は、ビジターの窓に渡す設定: 残した設定 settings のうち、ビジターの窓に値を渡す項目（定義が名乗る）の値だけ（項目の id → 値）
+func (e *Engine) VisitorSettings(settings json.RawMessage) (out json.RawMessage, err error) {
+	if len(settings) == 0 || string(settings) == "null" {
+		settings = json.RawMessage("{}")
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("engine: %v", r)
+		}
+	}()
+	return json.RawMessage(e.visitorSet(string(settings))), nil
+}
+
 // AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）
 func (e *Engine) AIPageOutline(page json.RawMessage) (out json.RawMessage, err error) {
 	e.mu.Lock()

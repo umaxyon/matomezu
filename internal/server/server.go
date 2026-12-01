@@ -369,6 +369,14 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		data["host"] = s
 		data["hostPeers"] = o.Hub.HostPeers()
 	}
+	if roleOf(r) == CookieRoleVisitor {
+		shown, err := o.Hub.VisitorData(data)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		data = shown
+	}
 	writeJSON(w, data)
 }
 

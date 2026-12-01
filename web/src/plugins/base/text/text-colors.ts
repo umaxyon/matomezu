@@ -30,6 +30,7 @@ export const THEME_TEXT_COLORS_CHECK: CatalogCheckDef = catalog =>
 // 利用者の文字の色の上書き（利用者の設定の項目。無い色の id は使わずに残す）
 export const USER_TEXT_COLORS = kit.defineSetting({
   id: "text-colors",
+  shownToVisitors: true,
   title: "Text colors",
   help: kit.message(
     "The colors you can give part of a text in a text box. Used in the body of a box on a drawing and so on",

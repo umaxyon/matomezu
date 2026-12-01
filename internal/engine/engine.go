@@ -72,6 +72,7 @@ type Engine struct {
 	checkTree    func(string, string) string
 	lines        func(string) string
 	settings     func(string) string
+	visitorSet   func(string) string
 	notes        func(string) string
 	without      func(string, string) string
 	talk         func() string
@@ -198,6 +199,7 @@ func New() (*Engine, error) {
 		{"matomezuCheckLibrary", &e.checkTree},
 		{"matomezuWarningLines", &e.lines},
 		{"matomezuReadSettings", &e.settings},
+		{"matomezuVisitorSettings", &e.visitorSet},
 		{"matomezuCheckAnnotations", &e.notes},
 		{"matomezuAnnotationsWithout", &e.without},
 		{"matomezuAiAnnotations", &e.forAI},
