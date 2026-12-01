@@ -250,7 +250,7 @@ test("AI が参加を頼むときの役（runsWhenAIJoins）は、役ごとに 1
   }
 })
 
-test("役 participants の種類の state は、常駐が読む値（requested・joined・visitor）をちょうど受ける（足りなくても多くても E130）", () => {
+test("役 participants の種類の state は、常駐が読む値（requested・joined）をちょうど受ける（足りなくても多くても E130）", () => {
   const owner = BUILTIN_PARTS.subjects.find(s => s.role === "participants")
   if (!owner) throw new Error("役 participants の種類が無い")
   const codesWith = (state: z.ZodType) =>
@@ -261,8 +261,8 @@ test("役 participants の種類の state は、常駐が読む値（requested�
       ),
     }).map(p => p.code)
   expect(checkCoreCatalog(BUILTIN_PARTS).map(p => p.code)).not.toContain("E130")
-  expect(codesWith(z.enum(["requested", "joined"]))).toContain("E130")
-  expect(codesWith(z.enum(["requested", "joined", "visitor", "gone"]))).toContain("E130")
+  expect(codesWith(z.enum(["requested"]))).toContain("E130")
+  expect(codesWith(z.enum(["requested", "joined", "gone"]))).toContain("E130")
   expect(codesWith(z.string())).toContain("E130")
 })
 
@@ -362,32 +362,6 @@ test("ワークルームを消す: いる参加者を一緒に外し、渡した
 const ADMIN_MARK = "@matomezu/base:admin-mark"
 const adminOf = (store: ReturnType<typeof ready>["store"]) =>
   (store.state.getState().records[ADMIN_MARK]?.admin as { workroom: string } | undefined)?.workroom
-
-test("ビジターとして受け入れると、ワークルームを持たない visitor になる。ワークルームも管理者の印も変えない。外すと消える", () => {
-  const { store, people, rooms, request, perform } = ready()
-  const id = request().result.participant
-  expect(perform(ACCEPT, { as: "visitor" }, { record: id })).toMatchObject({ ok: true, result: { workroom: "none" } })
-  expect(people()).toEqual([expect.objectContaining({ id, state: "visitor", joinedAt: expect.any(String) })])
-  expect(people()[0]?.workroom).toBeUndefined()
-  expect(rooms()).toHaveLength(0)
-  expect(adminOf(store)).toBeUndefined()
-  expect(perform(ACCEPT, { as: "visitor" }, { record: id }).ok).toBe(false)
-  expect(perform(REMOVE, {}, { record: id }).ok).toBe(true)
-  expect(people()).toHaveLength(0)
-})
-
-test("ビジターとして頼んだ要求は、ビジターとしてだけ受け入れる。ワークルームの名前と一緒には頼めない", () => {
-  const { people, request, addRoom, perform } = ready()
-  expect(perform(REQUEST, { ...WHO, as: "visitor", wantedName: "A" }).ok).toBe(false)
-  const id = request({ ...WHO, as: "visitor" }).result.participant
-  expect(people()[0]).toMatchObject({ state: "requested", as: "visitor" })
-  const room = addRoom("A").result.workroom
-  expect(perform(ACCEPT, { workroom: room }, { record: id }).ok).toBe(false)
-  expect(perform(ACCEPT, { newWorkroom: { name: "B", bird: "inko" } }, { record: id }).ok).toBe(false)
-  expect(perform(ACCEPT, { as: "visitor" }, { record: id }).ok).toBe(true)
-  expect(people()[0]).toMatchObject({ state: "visitor" })
-  expect(people()[0]).not.toHaveProperty("as")
-})
 
 test("管理者がいなければ、受け入れたワーカーのワークルームが管理者になる（印が無い・指す先が無い・同じ受け入れで消すワークルームを指す）。none と、在るワークルームを指す印は変えない", () => {
   // 印が無い: 1 人目のワーカーが管理者になり、2 人目は変えない

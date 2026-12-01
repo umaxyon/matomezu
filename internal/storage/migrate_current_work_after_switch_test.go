@@ -8,7 +8,7 @@ import (
 // チケットを指すカレントワークで afterSwitch の無い物に "start" を足す。none の物・もう値のある物は変えない
 func TestCurrentWorkAfterSwitchIsAdded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 52,
+	beforeMigration(t, path, 53,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:current-work', '[]')`,
 		`CREATE TABLE rec_2 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
 		`INSERT INTO rec_2 VALUES

@@ -2,24 +2,14 @@
 // 名前の横に、承認待ちの吹き出しと、そのワークルームから届いた答えを待つ郵便の封筒を並べる。名前の下は、参加済みと空室ではスロット workroom-row-line に置かれたウィジェットが出す（今のタスクなど。空室かも渡す）。行を選ぶボタンは行の全体に敷き、
 // その上に見た目を重ねる（スロットの物が自分のボタンを持てるように。見た目のうちボタンだけが押しを受け、ほかの所の押しは下の選ぶボタンへ通す）。
 // 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の物差しの 9 割以上で赤。量が分からなければ出さない）。
-// ワークルームの下に、ビジター（ワークルームを持たない、読むだけの参加者）の節を出す（いなければ節ごと出さない）。選ぶのは、選んでいる物（PICKED）の 1 つ
+// 選ぶのは、選んでいる物（PICKED）の 1 つ
 import { useState } from "react"
 import { NO_STATE } from "../../plugin-api"
 import { Slot, useMessages, usePluginState, useSetPluginState } from "../../plugin-api/ui"
-import { NO_CONTEXT_USE, NO_OCCUPANT, visitorName, type WorkroomRow } from "../base"
-import {
-  Band,
-  MailNotice,
-  Panel,
-  PendingBalloon,
-  useContextGauge,
-  useRowSlide,
-  useVisitorRows,
-  useWorkroomRows,
-  VisitorIcon,
-} from "../base/ui"
-import { BIRD_SIZE, Bird } from "./Bird"
-import { PARTICIPANT_KIND, PICKED, WORKROOM_KIND } from "./control-center"
+import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../base"
+import { Band, MailNotice, Panel, PendingBalloon, useContextGauge, useRowSlide, useWorkroomRows } from "../base/ui"
+import { Bird } from "./Bird"
+import { PICKED, WORKROOM_KIND } from "./control-center"
 import { kit } from "./kit"
 import styles from "./ParticipantListView.module.css"
 import { orderHeld, orderRows, type RowDetail, rowDetail } from "./rows"
@@ -38,7 +28,6 @@ export function ParticipantListView() {
   const { register } = useRowSlide(rows.map(r => r.room.id))
   const picked = usePluginState(kit, PICKED)
   const setPicked = useSetPluginState(kit, PICKED)
-  const visitors = useVisitorRows()
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id
   const detailText = (d: RowDetail) => (d === "preparing" ? t("(preparing)") : null)
   return (
@@ -90,35 +79,6 @@ export function ParticipantListView() {
           )
         })}
       </ul>
-      {visitors.length > 0 ? (
-        <>
-          <h3 className={styles.section}>{t("Visitors")}</h3>
-          <ul className={styles.rows}>
-            {visitors.map(row => (
-              <li
-                key={row.participant.id}
-                className={styles.row}
-                data-selected={isPicked(PARTICIPANT_KIND, row.participant.id)}
-                data-visitor={row.participant.id}
-              >
-                <button
-                  type="button"
-                  className={styles.pick}
-                  onClick={() => setPicked({ kind: PARTICIPANT_KIND, id: row.participant.id })}
-                >
-                  <span className={styles.lead}>
-                    <VisitorIcon size={BIRD_SIZE} />
-                  </span>
-                  <span className={styles.who}>
-                    <span className={styles.name}>{visitorName(row.participant)}</span>
-                    {row.state === "preparing" ? <span className={styles.detail}>{t("(preparing)")}</span> : null}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
     </Panel>
   )
 }

@@ -20,7 +20,7 @@ import (
 type departure struct {
 	Participant string   `json:"participant"`
 	Sessions    []string `json:"sessions,omitempty"` // 結ばれていたセッション id と、送り先エッジのセッション id（空は省く）
-	Workroom    string   `json:"workroom,omitempty"` // 入っていたワークルームの名前（要求中・ビジターは空）
+	Workroom    string   `json:"workroom,omitempty"` // 入っていたワークルームの名前（要求中は空）
 	Why         string   `json:"why"`                // departTaken など
 	At          string   `json:"at"`
 	Told        bool     `json:"told,omitempty"`   // AI に伝えた
@@ -31,7 +31,7 @@ type departure struct {
 const (
 	departTaken     = "taken"     // 入っていたワークルームに、同じアクションで別の参加者が入った（利用者が受け入れで替えた）
 	departRemoved   = "removed"   // 利用者が外した
-	departEnded     = "ended"     // 常駐が、セッションが終わった（ビジターはしばらく呼ばれない）と見て外した
+	departEnded     = "ended"     // 常駐が、セッションが終わったと見て外した
 	departDeclined  = "declined"  // 利用者が要求を断った
 	departCancelled = "cancelled" // 利用者が要求をキャンセルした
 )
