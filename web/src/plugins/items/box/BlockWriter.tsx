@@ -12,7 +12,7 @@ import { writingDraft } from "./actions"
 import { BOX_BAR_ATTR } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import type { BoxShape } from "./box"
-import { addLookOf, type BlockLookProps, BOX_ADD_LOOK, BOX_DRAFT, BOX_WRITE_END, BOX_WRITE_KEY_SCOPE } from "./in-place"
+import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_DRAFT, BOX_WRITE_END, BOX_WRITE_KEY_SCOPE } from "./in-place"
 import { kit } from "./kit"
 
 // まだ無いブロックを書いている間、下書きの並びの一番下に置くブロックの id（ブロックの id には使わない形）
@@ -21,7 +21,7 @@ export const NEW_BLOCK_ID = kit.name("new-block")
 const NO_BLOCKS: readonly Block[] = []
 
 // 下書きの並びの一番下に置く、まだ無いブロック（字 text・見え方 look）
-export const newBlockOf = (text: string, look: BlockLookProps): Block => ({ id: NEW_BLOCK_ID, text, ...look })
+export const newBlockOf = (text: string, look: BlockBarLook): Block => ({ id: NEW_BLOCK_ID, text, ...look })
 
 export function BlockWriter({
   box,
@@ -53,6 +53,14 @@ export function BlockWriter({
   useEditLock(page === NO_PAGE ? "" : page.id, page === NO_PAGE ? [] : [box])
   const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
   const text = textForLines(input.text === NO_DRAFT ? initial : input.text, lines)
+
+  // 書いている間に 1 行にしたら、書いている字の改行も空白にする（折り返すに戻しても改行は戻らない）
+  const typedText = input.text
+  const onChange = input.input.onChange
+  useEffect(() => {
+    if (lines === "single" && typedText !== NO_DRAFT && typedText.includes("\n"))
+      onChange(textForLines(typedText, lines))
+  }, [lines, typedText, onChange])
 
   // 字 next で書いたときの下書き（収まらなければ null）
   const draftWith = (next: string) => {
