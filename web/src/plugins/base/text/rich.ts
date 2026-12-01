@@ -129,8 +129,8 @@ export function wrapRich(text: string, width: number, font: Font): RichLine[] {
   })
 }
 
-// 本文を幅 width（px）の 1 行にする（改行は空白にしてつなぐ。記号は改行までの中でだけ対にする。収まらない分は … で切る）
-export function oneLineRich(text: string, width: number, font: Font): RichLine {
+// 本文の段落を空白でつないだ 1 つの並びにする（記号は改行までの中でだけ対にする）
+function joinParagraphs(text: string): Styled {
   const s: Styled = { chars: [], bold: [], color: [] }
   text.split("\n").forEach((p, i) => {
     const one = parseParagraph(p)
@@ -143,6 +143,18 @@ export function oneLineRich(text: string, width: number, font: Font): RichLine {
     s.bold.push(...one.bold)
     s.color.push(...one.color)
   })
+  return s
+}
+
+// 本文の改行を空白にしてつないだ 1 行（幅で切らない）
+export function joinedRich(text: string): RichLine {
+  const s = joinParagraphs(text)
+  return runsOf(s, 0, s.chars.length)
+}
+
+// 本文を幅 width（px）の 1 行にする（改行は空白にしてつなぐ。収まらない分は … で切る）
+export function oneLineRich(text: string, width: number, font: Font): RichLine {
+  const s = joinParagraphs(text)
   const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
   const lines = breakParagraph(s.chars, widths, width).map(([a, b]) => runsOf(s, a, b))
   return clampRich(lines, 1, width, font)[0] ?? []

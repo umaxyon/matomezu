@@ -243,8 +243,26 @@ export function RichInput({
     root.addEventListener("input", onInput)
     root.addEventListener("compositionstart", onCompositionStart)
     root.addEventListener("compositionend", onCompositionEnd)
+    // 改行を印で見せるときは、写す・切り取る字の印を改行にする
+    const onCopy = (e: ClipboardEvent) => {
+      const sel = marks ? selectionOf(root) : null
+      if (!sel || sel.start === sel.end) return
+      e.preventDefault()
+      e.clipboardData?.setData(
+        "text/plain",
+        chars.current
+          .slice(sel.start, sel.end)
+          .map(c => c.ch)
+          .join(""),
+      )
+      if (e.type === "cut") replace("")
+    }
     root.addEventListener("paste", onPaste)
+    root.addEventListener("copy", onCopy)
+    root.addEventListener("cut", onCopy)
     return () => {
+      root.removeEventListener("copy", onCopy)
+      root.removeEventListener("cut", onCopy)
       root.removeEventListener("beforeinput", onBeforeInput)
       root.removeEventListener("input", onInput)
       root.removeEventListener("compositionstart", onCompositionStart)

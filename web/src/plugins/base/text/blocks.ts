@@ -6,7 +6,17 @@
 
 import { z } from "zod"
 import { type BodyColumn, FULL_WIDTH } from "./caption-body"
-import { clampRich, oneLineRich, parseRich, plainOf, type RichLine, type Run, richWidth, wrapRich } from "./rich"
+import {
+  clampRich,
+  joinedRich,
+  oneLineRich,
+  parseRich,
+  plainOf,
+  type RichLine,
+  type Run,
+  richWidth,
+  wrapRich,
+} from "./rich"
 import { type Align, AlignSchema, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
@@ -111,13 +121,14 @@ export function blocksLayout(
 export const blocksHeight = (blocks: readonly BlockLook[], inner: number, least: number): number =>
   blocksLayout(blocks, inner, least).height
 
-// 置いたときの文字の幅: 最初のブロックの最初の行が PLACE_CAPTION 字まで切れずに見える幅（余白は含まない。ブロックが無ければ 0）
+// 置いたときの文字の幅: 最初のブロックの最初の行（1 行のブロックは改行を空白でつないだ行）が PLACE_CAPTION 字まで切れずに見える幅（余白は含まない。ブロックが無ければ 0）
 export function blocksPlaceWidth(blocks: readonly BlockLook[]): number {
   const first = blocks[0]
   if (!first) return 0
   let left = PLACE_CAPTION
   const shown: Run[] = []
-  for (const r of parseRich(first.text)[0] ?? []) {
+  const line = first.lines === "single" ? joinedRich(first.text) : (parseRich(first.text)[0] ?? [])
+  for (const r of line) {
     const chars = [...r.text].slice(0, left)
     if (chars.length === 0) break
     shown.push({ ...r, text: chars.join("") })

@@ -189,3 +189,24 @@ test("改行のあるブロックを 1 行にすると、書いている間は�
   await expect(lines.first()).toHaveText("上の行")
   expect((await lines.allTextContents()).slice(1).join("")).toBe("下の行")
 })
+
+test("1 行のブロックで ↵ の印を含めて写すと改行として写り、貼ると印に戻る。切り取ると印ごと消える", async ({
+  page,
+}) => {
+  const { writer, bar } = await placeAndWrite(page)
+  await page.keyboard.type("上")
+  await page.keyboard.press("Enter")
+  await bar.getByRole("button", { name: "1 行" }).click()
+  await page.keyboard.type("下")
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("ControlOrMeta+c")
+  await page.keyboard.press("End")
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(writer).toHaveText("上↵下上↵下")
+  await expect(writer.locator("[data-newline]")).toHaveCount(2)
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("ControlOrMeta+x")
+  await expect(writer).toHaveText("")
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(writer.locator("[data-newline]")).toHaveCount(2)
+})
