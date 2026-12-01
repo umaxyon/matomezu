@@ -17,7 +17,7 @@ export const readerIn = (ctx: { record?: RecordReader["record"]; find?: RecordRe
 })
 
 // 読み口 reader を、種類 subjects だけに絞った読み口（ほかの種類は none と空）
-function narrowed(reader: RecordReader, subjects: Iterable<string>): RecordReader {
+export function narrowed(reader: RecordReader, subjects: Iterable<string>): RecordReader {
   const allowed = new Set(subjects)
   return {
     record: (subject, id) => (allowed.has(subject) ? reader.record(subject, id) : NO_RECORD),
@@ -53,7 +53,7 @@ declare module "../../../core/catalog" {
     aiFormerWork?(key: WorkKey, workroom: string, called: string, read: RecordReader): string
     // aiFormerWork が読む種類
     aiFormerWorkReads?: readonly string[]
-    // workroomWork が答える作業のレコードの種類（key の種類）。どれも completesWork と workRecordName を持つ（台帳アセンブルが確かめる。E133）。
+    // workroomWork が答える作業のレコードの種類（key の種類）。どれも workClosed と workRecordName を持つ（台帳アセンブルが確かめる。E133）。
     // ここに無い種類を答えたら、その作業のワーカーブックは作らず、ワークルーム自身のブックを使う
     workroomWorkSubjects?: readonly string[]
     // 作業のレコード record の名前（workroomWorkSubjects に書かれた種類が書く）。読めない物があって決まらなければ undefined。

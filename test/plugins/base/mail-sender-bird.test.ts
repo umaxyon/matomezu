@@ -17,12 +17,12 @@ const mail = (sender?: Mail["sender"]): Mail => ({
 const participant = (id: string, state: Participant["state"]) => ({ id, state }) as Participant
 
 test("送り手が参加していれば、送った時の鳥と配色", () => {
-  const sender: NonNullable<Mail["sender"]> = { participant: "p1", bird: "inko" }
+  const sender: NonNullable<Mail["sender"]> = { participant: "p1", workroom: "w1", bird: "inko" }
   expect(mailSenderBird(mail(sender), [participant("p1", "joined")])).toEqual(sender)
 })
 
 test("送り手が退室した・参加を頼んでいるだけなら、鳥は無い", () => {
-  const sender = { participant: "p1", bird: "inko" } as const
+  const sender = { participant: "p1", workroom: "w1", bird: "inko" } as const
   expect(mailSenderBird(mail(sender), [])).toBeNull()
   expect(mailSenderBird(mail(sender), [participant("p1", "requested")])).toBeNull()
 })

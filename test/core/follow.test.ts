@@ -362,7 +362,7 @@ test("バックヤードの行は在るが、ブックの行を持っていな�
 test("見る種類をメソッドで指すと、そのメソッドを持つ種類の全部を見る。答える種類が無くても warning を出さない", () => {
   const seen: string[] = []
   const step: FollowStepDef = {
-    watches: { having: "completesWork" },
+    watches: { having: "workClosed" },
     writes: [],
     follow: c => {
       seen.push(c.subject)
@@ -376,7 +376,7 @@ test("見る種類をメソッドで指すと、そのメソッドを持つ種�
       ...plugins({ followSteps: [step] } as never).filter(p => (p.id as string) !== "@ex/card"),
       defineBuiltin({
         id: "@ex/card",
-        subjects: [subject(CARD, { completesWork: () => false })],
+        subjects: [subject(CARD, { workClosed: () => false })],
         actions: [RENAME, REMOVE, PEEK],
         controlCenters: [{ id: CENTER, actions: [], subjects: "all" }],
       } as never),
