@@ -144,3 +144,19 @@ test("箱を置いて書き始めたブロックは、書いている間にブ�
   await expect(block).toHaveAttribute("data-align", "center")
   await expect(block.locator("[data-line] span").first()).toHaveCSS("font-weight", "700")
 })
+
+test("ブロックのバーの 1 行を押すと、長い字は 1 行で … で切る。もう 1 度押すと折り返して全部見せる", async ({
+  page,
+}) => {
+  const { writer, bar } = await placeAndWrite(page)
+  await page.keyboard.type("長い字は箱の幅で折り返さずに一行で切って見せます")
+  await bar.getByRole("button", { name: "1 行" }).click()
+  await page.keyboard.press("Escape")
+  await expect(writer).toBeHidden()
+  const lines = items(page).locator("[data-block] [data-line]")
+  await expect(lines).toHaveCount(1)
+  await expect(lines.first()).toHaveText(/…$/)
+  await page.getByRole("toolbar", { name: "ブロックを変える" }).getByRole("button", { name: "1 行" }).click()
+  await expect(lines).not.toHaveCount(1)
+  expect((await lines.allTextContents()).join("")).toBe("長い字は箱の幅で折り返さずに一行で切って見せます")
+})

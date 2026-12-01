@@ -11,10 +11,12 @@ import {
   BOX_SET_VALIGN,
 } from "./commands"
 import {
-  BOX_ADD_ALIGN,
+  BOX_ADD_LOOK,
   BOX_ADD_WRITE,
   BOX_DRAFT,
+  BOX_SET_ADD_LOOK,
   BOX_WRITE_END,
+  BOX_WRITE_END_LINE,
   BOX_WRITE_KEY_SCOPE,
   BOX_WRITE_KEYS,
   BOX_WRITE_NEXT,
@@ -36,12 +38,14 @@ export const BOX_PLUGIN = defineBuiltin(
       BOX_WRITE_START,
       BOX_ADD_WRITE,
       BOX_WRITE_END,
+      BOX_WRITE_END_LINE,
+      BOX_SET_ADD_LOOK,
       BOX_WRITE_NEXT,
       BOX_WRITE_PREV,
     ],
     keys: [...BOX_KEYS, ...BOX_WRITE_KEYS],
     keyScopes: [BOX_BLOCKS_KEY_SCOPE, BOX_WRITE_KEY_SCOPE],
-    pluginStates: [BOX_DRAFT, BOX_ADD_ALIGN],
+    pluginStates: [BOX_DRAFT, BOX_ADD_LOOK],
     dialogs: [BOX_EDIT_DIALOG],
     tokens: BOX_TOKENS,
   }),
@@ -68,6 +72,8 @@ declare module "../../../core/catalog" {
     "@matomezu/box:box-write-start": typeof BOX_WRITE_START
     "@matomezu/box:box-add-write": typeof BOX_ADD_WRITE
     "@matomezu/box:box-write-end": typeof BOX_WRITE_END
+    "@matomezu/box:box-write-end-line": typeof BOX_WRITE_END_LINE
+    "@matomezu/box:box-set-add-look": typeof BOX_SET_ADD_LOOK
     "@matomezu/box:box-write-next": typeof BOX_WRITE_NEXT
     "@matomezu/box:box-write-prev": typeof BOX_WRITE_PREV
   }
@@ -77,7 +83,7 @@ declare module "../../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/box:in-place-draft": typeof BOX_DRAFT
-    "@matomezu/box:add-align": typeof BOX_ADD_ALIGN
+    "@matomezu/box:add-look": typeof BOX_ADD_LOOK
   }
   interface DialogTable {
     "@matomezu/box:box-edit": typeof BOX_EDIT_DIALOG

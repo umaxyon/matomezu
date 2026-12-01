@@ -1,5 +1,6 @@
 // ブロックの並び: 文字を持つ形（箱）の中の、上から並べたブロック。間にはいつも区切り線を引く。
-// ブロックは文字（本文の装飾つき）・横の寄せ・幅（無ければ中いっぱい）を持つ。どのブロックも幅で折り返し、高さに収まらない分は最後に出す行の終わりに … を付けて切る。
+// ブロックは文字（本文の装飾つき）・横の寄せ・幅（無ければ中いっぱい）・折り返すか 1 行か（lines）を持つ。折り返すブロックは幅で折り返し、1 行のブロックは改行を持たず、
+// 幅に収まらない分を行の終わりに … を付けて切る。高さに収まらない分は最後に出す行の終わりに … を付けて切る。
 // ブロックの列は、幅を書いていればその幅（一番狭い列の幅より狭くはしない。中の幅より広ければ中いっぱい）で、置き場所はそのブロックの寄せに倣う。
 // 寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（BlocksView）はこの値のとおりに描く。文字の幅と折り返しは text.ts（画面でも常駐でも同じ行になる）
 
@@ -12,19 +13,32 @@ const L = TEXT_LOOK
 // 区切り線とその上下の間の高さ
 export const BLOCK_RULE = 2 * L.ruleGap + 1
 
-// ブロックの形（AI に見せる）。文字は空にしない（空のブロックは持たない）
-export const BlockSchema = z.strictObject({
-  id: z.string().min(1),
-  text: bodyText().min(1),
-  align: AlignSchema.default("left").describe(
-    "How the text is aligned in the block's column, and where the column sits",
-  ),
-  width: z
-    .number()
-    .positive()
-    .optional()
-    .describe("Width in pixels of the column the text wraps in. Without it, the whole inside of the shape"),
-})
+// ブロックの lines: 折り返す（wrap）・1 行（single）
+export const BlockLinesSchema = z.enum(["wrap", "single"])
+export type BlockLines = z.output<typeof BlockLinesSchema>
+
+// lines のブロックの文字にする: 1 行なら改行を空白にする
+export const textForLines = (text: string, lines?: BlockLines): string =>
+  lines === "single" ? text.replace(/\n/g, " ") : text
+
+// ブロックの形（AI に見せる）。文字は空にしない（空のブロックは持たない）。1 行のブロックは改行を持たない
+export const BlockSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    text: bodyText().min(1),
+    align: AlignSchema.default("left").describe(
+      "How the text is aligned in the block's column, and where the column sits",
+    ),
+    width: z
+      .number()
+      .positive()
+      .optional()
+      .describe("Width in pixels of the column the text wraps in. Without it, the whole inside of the shape"),
+    lines: BlockLinesSchema.optional().describe(
+      'How the text is laid: "wrap" wraps it at the column\'s width; "single" keeps it to one line (no newlines), cut with … where it does not fit. Without it, wrap',
+    ),
+  })
+  .refine(b => b.lines !== "single" || !b.text.includes("\n"), { message: "A single-line block has no newlines" })
 export type Block = z.output<typeof BlockSchema>
 
 // ブロックの並びの、描くのに使う所（書いている間の空のブロックも描けるように、文字の空を許す）
@@ -33,6 +47,7 @@ export interface BlockLook {
   text: string
   align: Align
   width?: number | undefined
+  lines?: BlockLines | undefined
 }
 
 // ブロックの並びの名前（物の名前を出す所が使う。base の labelOf）: 最初の空白だけでないブロックの、最初の空白だけでない行（無ければ空）
@@ -67,9 +82,12 @@ export interface BlocksLayout {
   height: number // 並びの高さ
 }
 
-// ブロック b を列の幅で折り返した行（空の文字は空の行 1 つ）
-const wrapBlock = (b: BlockLook, column: BodyColumn): RichLine[] =>
-  b.text === "" ? [[]] : wrapRich(b.text, column.w, L.body)
+// ブロック b を列の幅で並べた行（空の文字は空の行 1 つ。1 行のブロックは、収まらない分を … で切った 1 行）
+function blockLines(b: BlockLook, column: BodyColumn): RichLine[] {
+  if (b.text === "") return [[]]
+  const all = wrapRich(textForLines(b.text, b.lines), column.w, L.body)
+  return b.lines === "single" ? clampRich(all, 1, column.w, L.body) : all
+}
 
 // 中の幅 inner・高さ maxH に収めたブロックの並び（収まる行まで。切れたブロックの最後の行に …、そのあとのブロックと区切り線は出さない）
 export function blocksLayout(
@@ -87,7 +105,7 @@ export function blocksLayout(
     if (fits <= 0) break
     if (laid.length > 0) rules.push(y)
     const column = blockColumn(b, inner, least)
-    const all = wrapBlock(b, column)
+    const all = blockLines(b, column)
     const lines = clampRich(all, fits, column.w, L.body)
     laid.push({ id: b.id, align: b.align, column, y: top, lines })
     y = top + lines.length * L.line

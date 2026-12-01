@@ -12,5 +12,5 @@
       "ex6/ui": ["../ex6/ui.tsx"]
     }
   },
-  "include": ["../../setup.ts", "../../../web/src/css.d.ts", "."]
+  "include": ["../../../web/src/css.d.ts", "."]
 }
