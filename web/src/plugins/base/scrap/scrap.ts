@@ -134,18 +134,9 @@ export function wholePage(catalog: CoreCatalog, page: ItemPage): Rect {
   return areaOfPage({ x: 0, y: 0, w: size.w, h: size.h }, shift)
 }
 
-// 範囲 area がページ page の切り抜ける広さからはみ出していれば、AI への断りの文（渡せる範囲と、可変ページの中身をずらした量を添える）。収まっていれば null
-export function scrapAreaOutside(catalog: CoreCatalog, page: ItemPage, area: Rect): string | null {
-  const space = wholePage(catalog, page)
-  const inside =
-    area.x >= space.x &&
-    area.y >= space.y &&
-    area.x + area.w <= space.x + space.w &&
-    area.y + area.h <= space.y + space.h
-  if (inside) return null
-  const { shift } = scrapSpaceOf(catalog, page)
-  const moved = shift.x !== 0 || shift.y !== 0
-  return `the scrap's area must be within x ${space.x}..${space.x + space.w}, y ${space.y}..${space.y + space.h} of that page${moved ? ` (its contents were shifted by ${shift.x},${shift.y}: subtract that from the positions read_page gives)` : ""}`
+// ページ page で切り抜ける範囲（ページの中身の位置。range）と、可変ページの中身をずらした量（px。shift）
+export function scrapAreaRange(catalog: CoreCatalog, page: ItemPage): { range: Rect; shift: Point } {
+  return { range: wholePage(catalog, page), shift: scrapSpaceOf(catalog, page).shift }
 }
 
 // ページ page（id は pageId）全体を、倍率 1 で見るスクラップ（書庫から作るスクラップ）

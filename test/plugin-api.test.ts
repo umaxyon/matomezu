@@ -301,7 +301,7 @@ test("matomezu が出す名前", () => {
     "resolveTokens",
     "richWidth",
     "roomOf",
-    "scrapAreaOutside",
+    "scrapAreaRange",
     "scrapScaleFits",
     "scrapScaleMin",
     "scrapSize",

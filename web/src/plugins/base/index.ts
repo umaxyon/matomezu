@@ -537,7 +537,7 @@ export {
   SCRAP_SCALE_TOO_SMALL,
   type Scrap,
   ScrapSchema,
-  scrapAreaOutside,
+  scrapAreaRange,
   scrapScaleFits,
   scrapScaleMin,
   scrapSize,

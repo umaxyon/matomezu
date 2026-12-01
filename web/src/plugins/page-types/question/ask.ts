@@ -2,14 +2,14 @@
 // 問いは 5 つまで。図は、同じワーカーブックのほかのページ（図面など）の一部を、問いごとに 1 つのスクラップボックスで映す（映すだけなので、図を直すときは元のページを直す）。
 // 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる
 import { z } from "zod"
-import { findPage, NO_PAGE, NO_WORKROOM, putPage, workroomOfActor } from "../../../plugin-api"
+import { findPage, NO_PAGE, NO_WORKROOM, type Point, putPage, type Rect, workroomOfActor } from "../../../plugin-api"
 import {
   CANNOT_WRITE,
   type NewPageResult,
   pageAddedTo,
   SCRAP_AREA_AI,
   type Scrap,
-  scrapAreaOutside,
+  scrapAreaRange,
   scrapSize,
   withWorkerBook,
   workerBookReadsOf,
@@ -83,7 +83,7 @@ export const QUESTION_ASK = kit.defineAction({
         pages.push(made.result.page)
         if (q.scrap) {
           const source = findPage(next, q.scrap.page)
-          declined = source === NO_PAGE ? null : scrapAreaOutside(ctx.catalog, source.page, q.scrap.area)
+          declined = source === NO_PAGE ? null : areaOutside(scrapAreaRange(ctx.catalog, source.page), q.scrap.area)
           declined ??= figureTooLarge({ area: q.scrap.area, scale: q.scrap.scale ?? 1 })
           if (declined !== null) return CANNOT_WRITE
           const found = findPage(next, made.result.page)
@@ -105,4 +105,16 @@ function figureTooLarge(scrap: Pick<Scrap, "area" | "scale">): string | null {
   const size = scrapSize(scrap)
   if (size.w <= FIGURE_MAX.w && size.h <= FIGURE_MAX.h) return null
   return `the figure (area × scale, ${size.w}x${size.h}) must be at most ${FIGURE_MAX.w}x${FIGURE_MAX.h} pixels: cut out only the part you ask about, or split it into questions`
+}
+
+// 図の範囲 area が元のページで切り抜ける範囲 range からはみ出していれば、AI への断りの文（渡せる範囲と、可変ページの中身をずらした量を添える）
+function areaOutside({ range, shift }: { range: Rect; shift: Point }, area: Rect): string | null {
+  const inside =
+    area.x >= range.x &&
+    area.y >= range.y &&
+    area.x + area.w <= range.x + range.w &&
+    area.y + area.h <= range.y + range.h
+  if (inside) return null
+  const moved = shift.x !== 0 || shift.y !== 0
+  return `the scrap's area must be within x ${range.x}..${range.x + range.w}, y ${range.y}..${range.y + range.h} of that page${moved ? ` (its contents were shifted by ${shift.x},${shift.y}: subtract that from the positions read_page gives)` : ""}`
 }

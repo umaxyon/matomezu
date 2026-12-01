@@ -211,7 +211,7 @@ export {
   ScrapSchema,
   SOFT_BREAK,
   STRETCH_BOTH,
-  scrapAreaOutside,
+  scrapAreaRange,
   scrapScaleFits,
   scrapScaleMin,
   scrapSize,
