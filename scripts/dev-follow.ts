@@ -7,8 +7,8 @@ import { join } from "node:path"
 // INSTALL_FILES は、変われば bun install をし直すファイル
 export const INSTALL_FILES = ["package.json", "bun.lock"]
 
-// WEB_SCRIPT_FILES は、変われば画面の watch を立て直し、フォントを写し直すファイル（web/src の変わりは watch が自分で拾う）
-export const WEB_SCRIPT_FILES = ["scripts/web-build.ts", "scripts/fonts.ts"]
+// WEB_SCRIPT_FILES は、変われば画面の watch を立て直し、フォントと絵文字を写し直すファイル（web/src の変わりは watch が自分で拾う）
+export const WEB_SCRIPT_FILES = ["scripts/web-build.ts", "scripts/fonts.ts", "scripts/emoji.ts"]
 
 // Prints は、作り直しに効くファイルの組ごとの中身の印
 export type Prints = { install: string; web: string }

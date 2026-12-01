@@ -509,7 +509,9 @@ export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebui
         p =>
           (p.startsWith("web/") && !p.startsWith("web/dist/")) ||
           p === "scripts/web-build.ts" ||
-          p === "scripts/fonts.ts",
+          p === "scripts/fonts.ts" ||
+          p === "scripts/emoji.ts" ||
+          p.startsWith("third_party/noto-emoji/"),
       ),
     go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
     plugin: paths.some(p => p.startsWith("clients/claude-code/")),

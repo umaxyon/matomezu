@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { emojiSequence, graphemes } from "../../../web/src/plugins/base/text/graphemes"
+import { emojiRows } from "../../../scripts/emoji"
+import { emojiGlyph, graphemes } from "../../../web/src/plugins/base/text/graphemes"
 import { clampChars, type Font, textWidth, wrap } from "../../../web/src/plugins/base/text/text"
 
 const F: Font = { size: 10, weight: 400 }
@@ -24,14 +25,19 @@ test.each([
   expect(graphemes(text).join("")).toBe(text)
 })
 
-test("絵文字の並びは幅 1 em。1 つの符号の字は今の表", () => {
-  for (const g of ["❤️", "👨‍👩‍👧", "👍🏽", "🇯🇵", "1️⃣", "🏴󠁧󠁢󠁳󠁣󠁴󠁿"]) {
-    expect(emojiSequence(g)).toBe(true)
+test("絵で描く字は、表の全部の絵文字と肌色の違いで、幅 1 em", () => {
+  const rows = emojiRows()
+  expect(rows.length).toBeGreaterThan(1900)
+  for (const g of rows.flatMap(r => [r[0], ...r[7]])) {
+    expect(graphemes(g)).toEqual([g])
+    expect(emojiGlyph(g)).toBe(true)
     expect(textWidth(g, F)).toBe(em(1))
   }
-  expect(emojiSequence("😄")).toBe(false)
-  expect(textWidth("😄", F)).toBe(em(1))
-  expect(emojiSequence("が")).toBe(false)
+})
+
+test("絵文字でない字は絵で描かない", () => {
+  for (const g of ["あ", "a", "\u304b\u3099", "\u2764", "\u00a9", "#", "1", "\u{1F1EF}"])
+    expect(emojiGlyph(g)).toBe(false)
 })
 
 test("折り返しは絵文字の並びの途中で切らない", () => {
