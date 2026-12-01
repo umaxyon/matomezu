@@ -1,5 +1,6 @@
 // 箱のブロックの選び方（データを書き換えない計算）: 箱は 2 段で選ぶ。箱を選んでいない間は、ブロックを押すと箱を選ぶ（紙が選ぶ）。
-// 箱か、その箱のブロックを選んでいる間に、ブロックを押して動かさずに離すと、そのブロックだけを選ぶ
+// 箱か、その箱のブロックを選んでいる間に、ブロックを押して動かさずに離すと、そのブロックだけを選ぶ。
+// 選択に従う右サイドパネルを開いている間の Mod は、ブロックをそのまま足す・外す（紙へは渡さない）
 import { type ItemPage, walkShapes } from "../../../plugin-api"
 import type { Block } from "../../base"
 import { BOX, type BoxShape, NEST_BOX } from "./box"
@@ -11,6 +12,10 @@ export const selectsBlock = (
   blocks: readonly string[],
   mod: boolean,
 ): boolean => !mod && selection.length > 0 && selection.every(id => id === box || blocks.includes(id))
+
+// 選択に従う右サイドパネルを開いている間に、Mod でブロック block を押したときの選択（箱に置き換えず、そのまま足す・外す）
+export const toggledBlock = (selection: readonly string[], block: string): readonly string[] =>
+  selection.includes(block) ? selection.filter(id => id !== block) : [...selection, block]
 
 // 選んでいる物が、ページの 1 つの箱のブロックだけなら、その箱とブロック（でなければ null）
 export function selectedBlocks(
