@@ -12,6 +12,7 @@ import type { StageView } from "../../web/src/core/workspace"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { usePageLookStyle } from "../../web/src/plugins/base/book-look/use-page-look-style"
 import { kit as baseKit } from "../../web/src/plugins/base/kit"
+import { NOTE_ADD } from "../../web/src/plugins/base/note"
 import { useAddPage } from "../../web/src/plugins/base/page-tabs/useAddPage"
 import { NOT_MEASURED, PRINT_MEASURES } from "../../web/src/plugins/base/print-preview/measures-state"
 import { Printing } from "../../web/src/plugins/base/print-preview/printing"
@@ -40,7 +41,7 @@ import {
   useToPaper,
 } from "../../web/src/ui/view-hooks"
 import { type DRAWING, drawingPage, testBook } from "../lineup"
-import { savedRows, showFirstBook } from "../support"
+import { joinedWorkroom, savedRows, showFirstBook } from "../support"
 
 afterEach(cleanup)
 
@@ -373,4 +374,25 @@ test("useStageId が NO_STAGE の所（窓の根）からページを足して�
   expect(done).toBe(false)
   expect(instance.state.getState().books).toBe(before.books)
   expect(instance.state.getState().window).toBe(before.window)
+})
+
+test("useAllowed は、記録を読む認可ステップにも記録を渡す。参加中の AI がいなければ伝言を付けられず、AI が参加すると付けられる答えに変わる", () => {
+  const { instance, wrap } = setup()
+  const seen: { ok: boolean | null } = { ok: null }
+  function Probe() {
+    seen.ok = useAllowed(NOTE_ADD.id).ok
+    return null
+  }
+  render(
+    wrap(
+      <StageScope stage="s1">
+        <Probe />
+      </StageScope>,
+    ),
+  )
+  expect(seen.ok).toBe(false)
+  act(() => {
+    joinedWorkroom(instance)
+  })
+  expect(seen.ok).toBe(true)
 })
