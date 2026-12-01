@@ -192,6 +192,10 @@ function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
   }
 }
 
+// browserCodeRedeemer は、この窓が画面コードを打てるなら（HTTPS で開いた窓。ほかのマシンのブラウザ）、打って画面 cookie を受ける物（redeemBrowserCode）。打てなければ無し
+export const browserCodeRedeemer = (): { redeemCode?: (code: string) => Promise<boolean> } =>
+  location.protocol === "https:" ? { redeemCode: code => redeemBrowserCode(code) } : {}
+
 // redeemBrowserCode は、画面 cookie の無いブラウザが、画面コード code を打って画面 cookie を受ける（POST cookie/code）。受けたら true。
 // 違う・期限切れなら false（違った回数は常駐が数える）、つながらなければ投げる
 export async function redeemBrowserCode(code: string, net: Net = browserNet): Promise<boolean> {

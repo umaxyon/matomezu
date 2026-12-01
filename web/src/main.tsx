@@ -10,7 +10,7 @@ import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
-import { redeemBrowserCode } from "./host-client/server"
+import { browserCodeRedeemer } from "./host-client/server"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
@@ -31,13 +31,7 @@ if (!root) fail("E202")
 const opened = await openClient()
 // HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる
 const { client, loaded } =
-  opened.state === "opened"
-    ? opened
-    : await stopWith(
-        root,
-        UNKNOWN_BROWSER_LAYOUT,
-        location.protocol === "https:" ? { redeemCode: code => redeemBrowserCode(code) } : {},
-      )
+  opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT, browserCodeRedeemer())
 const store = createMatomezu({
   plugins: BUILTIN_UI,
   controlCenter: BUILTIN_CONTROL_CENTER,

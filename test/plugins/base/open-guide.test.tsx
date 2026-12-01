@@ -31,7 +31,7 @@ test("the guide names the command the user types", () => {
   expect(screen.getByText("matomezu.cmd open")).toBeTruthy()
 })
 
-test("ほかのマシンのブラウザ（コードを打てる窓）には、matomezu open の代わりにコードの欄と［開く］を出す。受けたら読み込み直し、違えばそう出す", async () => {
+test("ほかのマシンのブラウザ（コードを打てる窓）には、matomezu open の代わりにコードを入れる所と［開く］を出す。受けたら読み込み直し、違えばそう出す", async () => {
   const typed: string[] = []
   let reloaded = 0
   const store = createMatomezu({
