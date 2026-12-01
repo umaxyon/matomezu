@@ -21,6 +21,7 @@ import {
   urlStages,
 } from "../fixtures"
 import { TO_TEXT_END, TO_TEXT_START } from "../helpers/keys"
+import { openLibraryScreen } from "../helpers/library"
 import { storedRecords } from "../helpers/stored"
 import { BOX_SIZE, boxAt, dirBook, gridBook, markdownBook, namedGridBook, PAGE, treeBook } from "./books"
 import { awaitItems, installProbe, readyAt, startRecording, stopRecording } from "./probe"
@@ -300,7 +301,7 @@ test("書庫から開く: 参加者の AI の担当のチケットを増やし�
     const page = await newPage()
     await installProbe(page)
     await page.goto(CONTROL_CENTER_URL)
-    await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+    await openLibraryScreen(page)
     const row = page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "書庫の本 1", exact: true })
     await expect(row).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
@@ -319,7 +320,7 @@ test("書庫から開く: 参加者の AI の担当のチケットを増やし�
 // 最初の画面から開いた書庫の画面の「フォルダ新規作成」で名前 title のフォルダを作り、作成を押してから書庫ホームにその行が出るまでの時間（ms。窓が中身を持たない物が在れば、常駐の答えを待って出る）
 async function folderMade(page: Page, title: string) {
   await page.goto("/")
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("button", { name: "フォルダ新規作成" }).click()
   await page.getByRole("dialog").getByRole("textbox").fill(title)
   const made = page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: title })

@@ -2,6 +2,7 @@
 // ワークルームのフォルダと作業机とその下では、作るボタンは出したまま押せない。ワーカーブックを開くと、ブックの画面に出る。ワーカーブックの設定には、ロックの鍵が無い
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { onPaper } from "./helpers/paper"
 
 test("参加者がいるワークルームの作業机の下に、AI が足したワーカーブックが映り、開ける。中では何も作れない", async ({
@@ -15,7 +16,7 @@ test("参加者がいるワークルームの作業机の下に、AI が足し�
   })
   expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
 
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ワークルーム" }).dblclick()
   const rooms = page.getByRole("list", { name: "ワークルーム の中身" })
   await expect(rooms.getByRole("button", { name: "e2e" })).toBeVisible()

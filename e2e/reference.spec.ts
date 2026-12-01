@@ -3,6 +3,7 @@
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { bookScreenUrl, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { addBox } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
 
@@ -143,7 +144,7 @@ test.describe("バインダを指す参照", () => {
 // 書庫を開き、ツリーで置いたブックを押して、右の枠にその中身を出す（ツリーの行の「開く／分割で開く」の吹き出しは閉じる）
 async function showPlacedBook(page: Page) {
   await page.goto("/")
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page
     .getByRole("navigation", { name: "フォルダ" })
     .getByRole("button", { name: "置いたブック", exact: true })
@@ -228,7 +229,7 @@ test.describe("書庫で選んで参照を置く", () => {
     page,
   }) => {
     await page.goto("/")
-    await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+    await openLibraryScreen(page)
     await tree(page).getByRole("button", { name: "元のブック", exact: true }).click()
     await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
     await page.keyboard.press("Escape")
