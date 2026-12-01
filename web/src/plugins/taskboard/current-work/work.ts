@@ -4,6 +4,7 @@
 // チケットとプロジェクトが変わったら、フォローステップ（follow.ts）が、それを指すカレントワークを同じトランザクションで直す
 import { z } from "zod"
 import type { ActionContext, RecordRead } from "../../../plugin-api"
+import { AFTER_SWITCH, type AfterSwitch } from "../../base"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
 import { inDoneLane, inWorkingLane, UNSORTED } from "../project/project"
@@ -80,11 +81,12 @@ export function openTicketsIn(records: ActionContext["records"]): {
   return { tickets, projectOf: id => parsed(PROJECT.record, projects[id]) }
 }
 
-// ワークルーム workroom のカレントワークを ticket（チケットの id か none）にする、others の 1 件
-export const currentWorkSet = (workroom: string, ticket: string) => ({
+// ワークルーム workroom のカレントワークを ticket（チケットの id か none）にする、others の 1 件。
+// afterSwitch は、担当に入れてカレントワークにした者が決めた、そのあと始めるか待つか（makeCurrent。書き直せば落ちる）
+export const currentWorkSet = (workroom: string, ticket: string, afterSwitch?: AfterSwitch) => ({
   subject: CURRENT_WORK_ID,
   id: workroom,
-  record: { id: workroom, ticket },
+  record: { id: workroom, ticket, ...(afterSwitch ? { afterSwitch } : {}) },
 })
 
 // プロジェクトが before から after に変わったとき（レーンの作業中の印を付けた・外した、レーンを消した）の、カレントワークの直し（others）。
@@ -122,6 +124,7 @@ export function currentWorkOnLanes(
 const CURRENT_WORK_RECORD = z.strictObject({
   id: z.string().min(1),
   ticket: z.string().min(1), // チケットの id か none
+  afterSwitch: z.enum(AFTER_SWITCH).optional(), // 担当に入れてカレントワークにした者が決めた、そのあと始めるか待つか（makeCurrent）
 })
 
 // 形 schema に合えばその値、合わなければ undefined
@@ -134,7 +137,7 @@ export const CURRENT_WORK = kit.defineSubject({
   id: "current-work",
   title: "current work",
   aiDescription:
-    "The current work of a workroom (the record's id is the workroom's id): ticket is the ticket the workroom is working on now, or none. Its current ticket is that ticket while the workroom is one of its assignees and it is in a working lane of its project. It is filled when a ticket that a workroom with no current work is assigned to comes into a working lane (or the workroom is assigned to a ticket in a working lane), changed with ticket-start. When the current ticket ends (ticket-leave, the ticket is completed or removed, or leaves the working lanes, also when the working mark of its lane is taken off, or the workroom's assignment), the only other ticket assigned to the workroom in working lanes becomes its current ticket; with none or several, it is none (with several, the workroom's AI is told them, and asks the user which one to start with ticket-start). When a lane gets the working mark, a workroom with no current work that is assigned to a ticket in that lane gets that ticket (the most recently updated one).",
+    "The current work of a workroom (the record's id is the workroom's id): ticket is the ticket the workroom is working on now, or none. Its current ticket is that ticket while the workroom is one of its assignees and it is in a working lane of its project. It is filled when a ticket that a workroom with no current work is assigned to comes into a working lane (or the workroom is assigned to a ticket in a working lane), changed with ticket-start. When the current ticket ends (ticket-leave, the ticket is completed or removed, or leaves the working lanes, also when the working mark of its lane is taken off, or the workroom's assignment), the only other ticket assigned to the workroom in working lanes becomes its current ticket; with none or several, it is none (with several, the workroom's AI is told them, and asks the user which one to start with ticket-start). When a lane gets the working mark, a workroom with no current work that is assigned to a ticket in that lane gets that ticket (the most recently updated one). afterSwitch is there when the administrator's AI or the user made the ticket the workroom's current work with makeCurrent of ticket-add or ticket-update: start (its AI starts it without waiting) or wait (its AI waits for the user's instructions); it goes when the current work changes again.",
   record: CURRENT_WORK_RECORD,
   refers: w => (w.ticket === NO_TICKET ? [] : [{ subject: TICKET.id, id: w.ticket }]),
   keys: {
@@ -146,13 +149,19 @@ export const CURRENT_WORK = kit.defineSubject({
   workroomWorkSubjects: [TICKET.id],
   // 参加者リストの並びとセッション名・作業の資料のブック: カレントチケットがあれば作業中で、レコードはチケット（名前はチケットの定義の workRecordName）
   workroomWork: (workroom, read) => {
+    const work = parsed(CURRENT_WORK_RECORD, read.record(CURRENT_WORK_ID, workroom))
     const current = currentTicketOf(
       workroom,
-      parsed(CURRENT_WORK_RECORD, read.record(CURRENT_WORK_ID, workroom)),
+      work,
       id => parsed(TICKET.record, read.record(TICKET.id, id)),
       id => parsed(PROJECT.record, read.record(PROJECT.id, id)),
     )
-    return current ? { kind: "working", key: { subject: TICKET.id, id: current.ticket.id } } : { kind: "idle" }
+    if (!current) return { kind: "idle" }
+    return {
+      kind: "working",
+      key: { subject: TICKET.id, id: current.ticket.id },
+      ...(work?.afterSwitch ? { afterSwitch: work.afterSwitch } : {}),
+    }
   },
   // カレントチケットでなくなったチケットの今: 消した、完了した、担当から外れた、作業中のレーンに無い、まだカレントチケットになれる、の先に当たる物
   aiFormerWorkReads: [TICKET.id, PROJECT.id],

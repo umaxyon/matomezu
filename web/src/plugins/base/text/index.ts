@@ -16,7 +16,6 @@ export {
   blocksPlaceWidth,
   blockWidthAfter,
   type LaidBlock,
-  textForLines,
 } from "./blocks"
 export {
   type BodyColumn,

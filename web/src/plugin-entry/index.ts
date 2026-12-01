@@ -68,6 +68,8 @@ export type {
   WorkroomState,
 } from "../plugins/base"
 export {
+  AFTER_SWITCH,
+  type AfterSwitch,
   AlignSchema,
   ANSWER_SHEET,
   ASSET_ID,
@@ -227,7 +229,6 @@ export {
   TEXT_LOOK,
   textColorId,
   textColorRef,
-  textForLines,
   textNew,
   textPatch,
   textProps,

@@ -13,6 +13,7 @@ import { readerOf, sourceOf } from "../../../core/record-source"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
 import {
+  type AfterSwitch,
   aiFormerWorkIn,
   aiFormerWorkReadsOf,
   aiWorkroomIdleIn,
@@ -65,11 +66,18 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       // 引継ぎ対象チケットには、レコードが在る作業だけを写す（消した作業の引継ぎページは書く先が無い）
       const present = (k: WorkKey | undefined) => (k && read.record(k.subject, k.id) !== "none" ? k : undefined)
       const target = was ? present(was) : present(room.data.handoffTarget)
-      const { work: _work, handoffTarget: _handoffTarget, ...rest } = room.data
+      // 会話を空にしたあとに始めるか待つかは、引継ぎ対象チケットと同じ間だけ、直近の切り替えで決めた物を持つ
+      const afterSwitch = target && now.kind === "working" ? now.afterSwitch : undefined
+      const { work: _work, handoffTarget: _handoffTarget, afterSwitch: _then, ...rest } = room.data
       records.push({
         subject: WORKROOM.id,
         id: room.data.id,
-        record: { ...rest, ...(key ? { work: key } : {}), ...(target ? { handoffTarget: target } : {}) },
+        record: {
+          ...rest,
+          ...(key ? { work: key } : {}),
+          ...(target ? { handoffTarget: target } : {}),
+          ...(afterSwitch ? { afterSwitch } : {}),
+        },
       })
       const title = (k: WorkKey) => workTitleOf(ctx.catalog, read, k)
       const idle = now.kind === "idle" ? aiWorkroomIdleIn(ctx.catalog, read, room.data.id) : ""
@@ -122,7 +130,8 @@ function adminLine(name: string, from: string, to: string, former: string): stri
 // 作業が now に替わったときの AI への文。from は替わる前の作業の名前（空きから替わったなら空）、to は今の作業の名前（空きなら空）、
 // idle は空きになったワークルームの AI に添える文（aiWorkroomIdle。無ければ空）、former は前の作業の今を言う文（頭に空白。無ければ空）。
 // handoff は、前の作業が引継ぎ対象チケットになったか。なったなら、このターンでは次の作業を始めないよう添える
-// （会話を空にできる AI のプログラムは、ターンの終わりに引継ぎページを書かせて空にする。handoffDueIn）
+// （会話を空にできる AI のプログラムは、ターンの終わりに引継ぎページを書かせて空にする。handoffDueIn）。
+// 替えた者が afterSwitch を決めていれば、始めるか待つかを添える（空にしたあとは refresh-request の文が言う）
 function workChangeText(
   now: WorkroomWork,
   from: string,
@@ -136,8 +145,18 @@ function workChangeText(
     now.kind === "idle"
       ? `Your workroom has no current work now${from ? ` (it was ${from})` : ""}.${former}${idle ? ` ${idle}` : ""} Your workdesk now shows your workroom's own worker book: read it (${desk}).`
       : `${from ? `Your current work changed from ${from} to ${to}.${former}` : `Your current work is now ${to}.`} Read it: read_records with kind "${now.key.subject}" and id "${now.key.id}". Then read your worker book (the book of your current work): ${desk}. To write to the user about this work (to consult or to ask), add a page to that worker book with worker-page-add instead of making a book with book-create.`
-  if (!handoff) return head
-  return `${head} Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write the handoff page of ${from} with ${REFRESH_REQUEST_ID}, and your conversation is cleared.`
+  const afterSwitch = now.kind === "working" ? now.afterSwitch : undefined
+  if (!handoff) return afterSwitch ? `${head} ${AFTER_SWITCH_TEXT[afterSwitch]}` : head
+  const wait = `Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write the handoff page of ${from} with ${REFRESH_REQUEST_ID}, and your conversation is cleared.`
+  if (afterSwitch === "start")
+    return `${head} ${wait} If it cannot, write nothing for ${from} and start your current work now.`
+  return `${head} ${wait}`
+}
+
+// 作業を替えた者が決めた afterSwitch の、AI への文（何をするかは作業のレコードとワーカーブックが言う）
+export const AFTER_SWITCH_TEXT: Record<AfterSwitch, string> = {
+  start: "Start it now: what you are asked is in it.",
+  wait: "Do not start it yet: wait for the user's instructions.",
 }
 
 // 作業のレコード（completesWork を持つ種類）が消えたら、同じ書き込みで、それを引継ぎ対象チケットに持つワークルームから外す
@@ -153,7 +172,7 @@ export const FOLLOW_HANDOFF_GONE: FollowStepDef = {
     const records = read.find(WORKROOM.id, []).flatMap(found => {
       const room = WORKROOM.record.safeParse(found)
       if (!room.success || !sameWorkKey(room.data.handoffTarget, gone)) return []
-      const { handoffTarget: _, ...kept } = room.data
+      const { handoffTarget: _, afterSwitch: _then, ...kept } = room.data
       return [{ subject: WORKROOM.id, id: room.data.id, record: kept }]
     })
     return { records }

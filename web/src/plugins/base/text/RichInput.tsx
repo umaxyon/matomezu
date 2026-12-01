@@ -1,8 +1,9 @@
 // 本文の装飾を見たまま編集する入力Form（contenteditable）。記号は見せず、太字・文字の色の区切りを span で描き、書き換えるたびに本文の文字列（rich.ts の記号の形）に戻して onChange に渡す。
 // 字の並びと装飾は edit.ts で扱い、位置は平文の位置。value が外から変わったときだけ描き直す（打っている間の字の並びは入力Form のものを正とする）。
-// ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
+// ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に。newlineMarks なら改行のまま）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
-// 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける
+// 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける。
+// newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -24,6 +25,7 @@ import {
   styled,
   textOf,
 } from "./edit"
+import styles from "./RichInput.module.css"
 import { textColorVarName, textColorVars } from "./text-colors"
 import { useTextColors } from "./use-text-colors"
 
@@ -48,6 +50,7 @@ export function RichInput({
   onChange,
   onCompose,
   multiline,
+  newlineMarks = false,
   maxLength = Number.POSITIVE_INFINITY,
   accepts,
   id,
@@ -66,6 +69,7 @@ export function RichInput({
   onChange: (text: string) => void
   onCompose?: (text: string | typeof NOT_COMPOSING) => void // 変換中の字（確定する前）。変換を終えたら NOT_COMPOSING
   multiline: boolean
+  newlineMarks?: boolean // 1 行でも字の改行を残し、↵ の印で見せる
   maxLength?: number
   accepts?: (text: string) => boolean // 書き換えた本文（記号の形）を受け付けるか。受け付けなければ取り消す
   id?: string
@@ -92,12 +96,14 @@ export function RichInput({
   const compose = useRef(onCompose)
   compose.current = onCompose
 
+  // 改行を ↵ の印で見せるか（1 行で newlineMarks のとき）
+  const marks = !multiline && newlineMarks
   // 字の並びを描き、範囲を選び直す
   const draw = (next: StyledChar[], sel: Selection | null) => {
     const root = el.current
     if (!root) return
     chars.current = next
-    paint(root, next)
+    paint(root, next, marks)
     if (sel && document.activeElement === root) select(root, sel)
   }
 
@@ -131,8 +137,13 @@ export function RichInput({
     change.current(emitted.current)
   }
 
-  // 外から value が変わったら描き直す（自分が渡した値なら描き直さない）
+  // 外から value が変わったら描き直す（自分が渡した値なら描き直さない）。改行の見せ方が替わったら描き直す
+  const marked = useRef(marks)
   useLayoutEffect(() => {
+    if (marked.current !== marks) {
+      marked.current = marks
+      if (value === emitted.current) draw(chars.current, selectionOf(el.current))
+    }
     if (value === emitted.current) return
     emitted.current = value
     steps.current = { past: [], future: [] }
@@ -226,14 +237,32 @@ export function RichInput({
     const onPaste = (e: ClipboardEvent) => {
       e.preventDefault()
       const text = (e.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n")
-      replace(multiline ? text : text.replace(/\n/g, " "))
+      replace(multiline || newlineMarks ? text : text.replace(/\n/g, " "))
     }
     root.addEventListener("beforeinput", onBeforeInput)
     root.addEventListener("input", onInput)
     root.addEventListener("compositionstart", onCompositionStart)
     root.addEventListener("compositionend", onCompositionEnd)
+    // 改行を印で見せるときは、写す・切り取る字の印を改行にする
+    const onCopy = (e: ClipboardEvent) => {
+      const sel = marks ? selectionOf(root) : null
+      if (!sel || sel.start === sel.end) return
+      e.preventDefault()
+      e.clipboardData?.setData(
+        "text/plain",
+        chars.current
+          .slice(sel.start, sel.end)
+          .map(c => c.ch)
+          .join(""),
+      )
+      if (e.type === "cut") replace("")
+    }
     root.addEventListener("paste", onPaste)
+    root.addEventListener("copy", onCopy)
+    root.addEventListener("cut", onCopy)
     return () => {
+      root.removeEventListener("copy", onCopy)
+      root.removeEventListener("cut", onCopy)
       root.removeEventListener("beforeinput", onBeforeInput)
       root.removeEventListener("input", onInput)
       root.removeEventListener("compositionstart", onCompositionStart)
@@ -274,17 +303,31 @@ export function RichInput({
   )
 }
 
+// 1 行の入力Formで改行の所に出す印
+const NEWLINE_MARK = "↵"
+
 interface Snapshot {
   chars: StyledChar[]
   sel: Selection
 }
 
-// 字の並びを、装飾の続きごとの span にして描く（太字は data-bold、色は data-color。改行は字のまま、終わりの改行の後ろには br を置いて行を見せる）
-function paint(root: HTMLElement, chars: readonly StyledChar[]) {
+// 字の並びを、装飾の続きごとの span にして描く（太字は data-bold、色は data-color。改行は字のまま、終わりの改行の後ろには br を置いて行を見せる）。
+// marks なら、改行は書き換えられない ↵ の印（data-newline）にする（終わりの br も置かない）
+function paint(root: HTMLElement, chars: readonly StyledChar[], marks: boolean) {
   root.replaceChildren()
   let span: HTMLSpanElement | null = null
   let last: Style | null = null
   for (const c of chars) {
+    if (marks && c.ch === "\n") {
+      const mark = document.createElement("span")
+      mark.dataset.newline = "true"
+      mark.contentEditable = "false"
+      mark.textContent = NEWLINE_MARK
+      mark.className = styles.newline ?? ""
+      root.append(mark)
+      span = null
+      continue
+    }
     if (!span || !last || last.bold !== c.bold || last.color !== c.color) {
       span = document.createElement("span")
       if (c.bold) {
@@ -301,7 +344,7 @@ function paint(root: HTMLElement, chars: readonly StyledChar[]) {
     span.append(c.ch)
   }
   for (const s of root.querySelectorAll("span")) s.normalize()
-  if (chars.at(-1)?.ch === "\n") root.append(document.createElement("br"))
+  if (!marks && chars.at(-1)?.ch === "\n") root.append(document.createElement("br"))
 }
 
 // 入力Form の字を読む（字の装飾は、囲む span の data-bold・data-color）。描き直す前にブラウザが入れた br と div・p も、複数行なら改行として読む。
@@ -314,24 +357,19 @@ function readChars(root: Node, multiline: boolean, tail = true): StyledChar[] {
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     last = n
     if (n instanceof HTMLElement) {
+      if (n.dataset.newline === "true") newline()
       if (!multiline) continue
       if (n.tagName === "BR") newline()
       else if ((n.tagName === "DIV" || n.tagName === "P") && out.length > 0 && out.at(-1)?.ch !== "\n") newline()
       continue
     }
+    if ((n as Text).parentElement?.closest("[data-newline]")) continue
     const span = (n as Text).parentElement?.closest("span")
     const inside = span && root.contains(span) ? span : null
     const style: Style = { bold: inside?.dataset.bold === "true", color: inside?.dataset.color ?? null }
     for (const ch of (n as Text).data) out.push({ ch, ...(ch === "\n" ? { bold: false, color: null } : style) })
   }
   if (tail && multiline && last instanceof HTMLElement && last.tagName === "BR") out.pop()
-  return out
-}
-
-function textNodes(root: Node): Text[] {
-  const out: Text[] = []
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n as Text)
   return out
 }
 
@@ -353,10 +391,23 @@ function selectionOf(root: HTMLElement | null): Selection | null {
   return { start: Math.min(start, end), end: Math.max(start, end) }
 }
 
-// 平文の位置を DOM の所にする（区切りの境目では前の区切りの終わり。前の装飾で書き続けられるように）
+// 平文の位置を DOM の所にする（区切りの境目では前の区切りの終わり。前の装飾で書き続けられるように）。
+// ↵ の印は readChars と同じく 1 字と数え、その前か後ろ（印の外）にする
 function pointOf(root: HTMLElement, at: number): { node: Node; offset: number } {
   let left = at
-  for (const t of textNodes(root)) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n instanceof HTMLElement) {
+      if (n.dataset.newline !== "true") continue
+      const parent = n.parentNode as Node
+      const i = [...parent.childNodes].indexOf(n)
+      if (left === 0) return { node: parent, offset: i }
+      left -= 1
+      if (left === 0) return { node: parent, offset: i + 1 }
+      continue
+    }
+    const t = n as Text
+    if (t.parentElement?.closest("[data-newline]")) continue
     const cps = [...t.data]
     if (left <= cps.length) return { node: t, offset: cps.slice(0, left).join("").length }
     left -= cps.length

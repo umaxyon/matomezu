@@ -1,4 +1,4 @@
-// 箱のブロックをその場で書く入力Form（in-place.ts の、書いている間だけ描く）: 折り返すブロックは複数行（Enter は改行）、1 行のブロックは 1 行（貼り付けた改行は空白）。書いている字は BOX_DRAFT に置き、
+// 箱のブロックをその場で書く入力Form（in-place.ts の、書いている間だけ描く）: 折り返すブロックは複数行（Enter は改行）、1 行のブロックは 1 行（字の改行と貼り付けた改行は、↵ の印で見せて残す）。書いている字は BOX_DRAFT に置き、
 // 書いている字で箱がどうなるか（actions.ts の writingDraft）を、その場の編集の下書きにする（紙は下書きを重ねて描き、下の形を押して見せる）。
 // 箱が収まらなくなる字（下の形が押せない）は受け付けない。書いている間は、箱にも編集ロックを掛ける（ブロックには選んでいる物として掛かる）。
 // 入力Formとバーの外を押したら、選びが替わるより先に、書いた字のまま終える
@@ -6,7 +6,7 @@
 import { type Ref, useEffect, useRef } from "react"
 import { findShape, NO_ITEM, NO_PAGE } from "../../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, usePage, usePluginState } from "../../../plugin-api/ui"
-import { type Block, NO_DRAFT, textForLines } from "../../base"
+import { type Block, NO_DRAFT } from "../../base"
 import { RichInput, type RichInputHandle, useEditLock, useInPlaceInput } from "../../base/ui"
 import { writingDraft } from "./actions"
 import { BOX_BAR_ATTR } from "./BoxBars"
@@ -52,7 +52,7 @@ export function BlockWriter({
   })
   useEditLock(page === NO_PAGE ? "" : page.id, page === NO_PAGE ? [] : [box])
   const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
-  const text = textForLines(input.text === NO_DRAFT ? initial : input.text, lines)
+  const text = input.text === NO_DRAFT ? initial : input.text
 
   // 字 next で書いたときの下書き（収まらなければ null）
   const draftWith = (next: string) => {
@@ -103,6 +103,7 @@ export function BlockWriter({
         {...(editor ? { ref: editor } : {})}
         value={text}
         label={t("Write block")}
+        newlineMarks={lines === "single"}
         className={styles.writerInput}
         accepts={next => draftWith(next) !== null}
         onChange={next => {

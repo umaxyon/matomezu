@@ -50,6 +50,21 @@ export const firstWorkingLane = (project: {
   lanes: readonly { kind: string; id?: string; working?: true }[]
 }): string | undefined => project.lanes.find(l => l.kind === "lane" && l.working === true)?.id
 
+// レーン lane のチケットを、ワークルームのカレントチケットにするときのレーン: 作業中のレーンならそのまま、ほかは作業中のレーン（並びで最初）。
+// 完了のレーンにある・作業中のレーンが無いときは断る（ticket-start と、担当に入れて今の作業にする指定が使う）
+export function laneToWorkOn(
+  project: { doneLane?: string | undefined; lanes: readonly { kind: string; id?: string; working?: true }[] },
+  lane: string,
+): string | { declined: string } {
+  if (inDoneLane(project, lane)) return { declined: "the ticket is completed" }
+  if (inWorkingLane(project, lane)) return lane
+  return (
+    firstWorkingLane(project) ?? {
+      declined: "the project has no working lane: the user marks one in the project settings",
+    }
+  )
+}
+
 // チケットカードに出す物の、出す・出さない（priority は右下の優先度の印）。プロジェクトごと
 export const CARD_SHOWS = z.strictObject({ priority: z.boolean(), volume: z.boolean() })
 export type CardShows = z.output<typeof CARD_SHOWS>
