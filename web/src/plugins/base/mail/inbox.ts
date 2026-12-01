@@ -1,4 +1,4 @@
-// 受信トレイ（郵便箱のスクリーンの左の、届いた郵便の一覧）の純粋な計算: タブ（質問・AI・人）の行の並び、未読の数、↑↓で移した先の行
+// 受信トレイ（郵便箱のスクリーンの左の、届いた郵便の一覧）の純粋な計算: タブ（質問・AI・人）の行の並び、未読の数、↑↓で移した先の行、全選択
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { QUESTION_MAIL } from "../answer-sheet/question-mail"
 import type { Mail, MailSenderKind } from "./mail"
@@ -57,4 +57,22 @@ export function inboxFrom(rows: readonly Pick<Mail, "id">[], picked: Picked, sho
   if (at >= 0 && picked !== shown.anchor && !inShown) return at - (at % INBOX_ROWS)
   const last = Math.max(0, rows.length - 1)
   return Math.min(shown.from, last - (last % INBOX_ROWS))
+}
+
+// 全選択の見え方: 範囲のチェックできる郵便 ids を、チェックした郵便 checked が全部含むか（all）、一部だけか（some）、どれも含まないか（none）。ids が空なら none
+export type CheckAllState = "all" | "some" | "none"
+export function checkAllState(ids: readonly string[], checked: ReadonlySet<string>): CheckAllState {
+  const count = ids.filter(id => checked.has(id)).length
+  return count === 0 ? "none" : count === ids.length ? "all" : "some"
+}
+
+// 全選択を押したあとのチェック: 全部チェックしていれば ids を全部外し、ほかは ids を全部チェックする（ids の外のチェックはそのまま）
+export function checkAllToggled(ids: readonly string[], checked: ReadonlySet<string>): ReadonlySet<string> {
+  const clear = checkAllState(ids, checked) === "all"
+  const next = new Set(checked)
+  for (const id of ids) {
+    if (clear) next.delete(id)
+    else next.add(id)
+  }
+  return next
 }
