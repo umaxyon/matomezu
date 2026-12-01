@@ -25,8 +25,13 @@ function narrowed(reader: RecordReader, subjects: Iterable<string>): RecordReade
   }
 }
 
-// 作業中なら、取り組んでいるレコード key（種類と id）。空きなら、取り組んでいるレコードは無い
-export type WorkroomWork = { kind: "working"; key: WorkKey } | { kind: "idle" }
+// 作業を替えた者が、替えたあと AI が待たずに始めるか（start）、利用者を待つか（wait）を決めた印
+export const AFTER_SWITCH = ["start", "wait"] as const
+export type AfterSwitch = (typeof AFTER_SWITCH)[number]
+
+// 作業中なら、取り組んでいるレコード key（種類と id）と、替えた者が決めた afterSwitch（決めていなければ無い）。空きなら、取り組んでいるレコードは無い。
+// afterSwitch は、作業のレコードを決めるのに読むレコードに持ち、替えたその書き込みから、次に作業が替わる書き込みまでだけ答える（残すと、次の切り替えに古い印が効く）
+export type WorkroomWork = { kind: "working"; key: WorkKey; afterSwitch?: AfterSwitch } | { kind: "idle" }
 export type WorkroomActivity = WorkroomWork["kind"]
 
 declare module "../../../core/catalog" {

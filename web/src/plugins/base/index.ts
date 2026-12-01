@@ -272,6 +272,7 @@ import {
   RIGHT_SIDE_PANEL_CLOSE,
   RIGHT_SIDE_PANEL_KEY_SCOPE,
   RIGHT_SIDE_PANEL_KEYS,
+  RIGHT_SIDE_PANEL_OPEN,
   type RIGHT_SIDE_PANEL_RESTORE_STATE,
   type RIGHT_SIDE_PANEL_STATE,
   RIGHT_SIDE_PANEL_STATES,
@@ -342,6 +343,7 @@ import { WIDE_SEARCH_KEYS, WIDE_SEARCH_MODE, WIDE_SEARCH_TOGGLE, WIDE_SEARCH_WOR
 import {
   BOOK_SCREEN_CLOSE,
   BOOK_SCREEN_DEF,
+  COVERERS,
   MAXIMIZERS,
   ONE_SCREEN,
   SCREEN_FLASH,
@@ -407,6 +409,8 @@ export {
   pageFieldsWay,
 } from "./pages"
 export {
+  AFTER_SWITCH,
+  type AfterSwitch,
   adminWorkroom,
   aiUiText,
   type ContextGauge,
@@ -524,13 +528,16 @@ export {
   sheetShapes,
   sheetsOfShape,
 } from "./print-preview"
+export type { RightSidePanelOpen } from "./right-side-panel"
 export {
   type PageFromFile,
   type PutAsset,
+  SCRAP_AREA_AI,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
   type Scrap,
   ScrapSchema,
+  scrapAreaRange,
   scrapScaleFits,
   scrapScaleMin,
   scrapSize,
@@ -544,6 +551,8 @@ export {
   AlignSchema,
   BLOCK_RULE,
   type Block,
+  type BlockLines,
+  BlockLinesSchema,
   type BlockLook,
   BlockSchema,
   type BlocksLayout,
@@ -574,6 +583,7 @@ export {
   type Decoration,
   FULL_WIDTH,
   type LaidBlock,
+  NEWLINE_MARK,
   PLACE_LINES,
   parseRich,
   plainOf,
@@ -817,6 +827,7 @@ export const BASE = defineBuiltin(
       NOTE_SEND,
       MARK_NEW,
       RIGHT_SIDE_PANEL_CLOSE,
+      RIGHT_SIDE_PANEL_OPEN,
       LEFT_SIDE_PANEL_CLOSE,
       WIDE_SEARCH_TOGGLE,
       PRINT_PREVIEW_OPEN,
@@ -849,6 +860,7 @@ export const BASE = defineBuiltin(
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
+      COVERERS,
       SCREEN_FLASH,
       LIBRARY_FOLDER,
       LIBRARY_PICKED,
@@ -1170,6 +1182,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:note-send": typeof NOTE_SEND
     "@matomezu/base:mark-new": typeof MARK_NEW
     "@matomezu/base:right-side-panel-close": typeof RIGHT_SIDE_PANEL_CLOSE
+    "@matomezu/base:right-side-panel-open": typeof RIGHT_SIDE_PANEL_OPEN
     "@matomezu/base:search-open": typeof SEARCH_OPEN
     "@matomezu/base:search-open-book": typeof SEARCH_OPEN_BOOK
     "@matomezu/base:search-open-replace": typeof SEARCH_OPEN_REPLACE
@@ -1194,6 +1207,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:right-side-panel-restore": typeof RIGHT_SIDE_PANEL_RESTORE_STATE
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_STATE
     "@matomezu/base:control-center-maximizers": typeof MAXIMIZERS
+    "@matomezu/base:control-center-coverers": typeof COVERERS
     "@matomezu/base:screen-flash": typeof SCREEN_FLASH
     "@matomezu/base:library-folder": typeof LIBRARY_FOLDER
     "@matomezu/base:library-picked": typeof LIBRARY_PICKED

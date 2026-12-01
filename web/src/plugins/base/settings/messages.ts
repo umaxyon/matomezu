@@ -36,12 +36,32 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ Some of its definitions do not work. Ask the AI for details",
     ja: "⚠ 定義の一部が効いていません。詳しくは AI に聞いてください",
   },
+  "⚠ Not working: its dependency {plugin} is not added": {
+    en: "⚠ Not working: its dependency {plugin} is not added",
+    ja: "⚠ 動いていません: 依存先の {plugin} が入っていません",
+  },
+  "⚠ Not working: its dependency {plugin} is off": {
+    en: "⚠ Not working: its dependency {plugin} is off",
+    ja: "⚠ 動いていません: 依存先の {plugin} がオフです",
+  },
+  "⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}": {
+    en: "⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}",
+    ja: "⚠ 動いていません: 依存先の {plugin} の版 v{version} が {range} に合いません",
+  },
+  "⚠ Not working: its dependencies form a loop": {
+    en: "⚠ Not working: its dependencies form a loop",
+    ja: "⚠ 動いていません: 依存が輪になっています",
+  },
   "⚠ It could not be read at startup, so it was removed": {
     en: "⚠ It could not be read at startup, so it was removed. Start again with another version, or tell its maker. Ask the AI for the reason",
     ja: "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります",
   },
   "{name} ({folder})": { en: "{name} ({folder})", ja: "{name}（{folder}）" },
   "Disable the plugin?": { en: "Disable the plugin?", ja: "プラグインを無効にしますか？" },
+  "Plugins that use {plugin} stop working too: {plugins}": {
+    en: "Plugins that use {plugin} stop working too: {plugins}",
+    ja: "{plugin} を使う次のプラグインも動かなくなります: {plugins}",
+  },
   "Disabling {plugin} makes these unreadable. They move to the unreadable folder": {
     en: "Disabling {plugin} makes these unreadable. They move to the unreadable folder",
     ja: "{plugin} を無効にすると、次の物が読めなくなり、読めない物のフォルダへ移ります",

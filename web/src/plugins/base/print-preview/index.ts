@@ -16,7 +16,7 @@ import type { SettingReader } from "../book-settings"
 import { outermostSettingsPatch, settingValue } from "../book-settings"
 import { kit } from "../kit"
 import type { GrowSides, NO_GROW } from "../place/grow"
-import { openRightSidePanelIn } from "../right-side-panel/state"
+import { RIGHT_SIDE_PANEL_OPEN } from "../right-side-panel"
 import { fitSideView, moveHere } from "../zoom"
 import { hasCrossing } from "./entry-sheets"
 import { printCheckOpen } from "./panel-id"
@@ -122,7 +122,7 @@ const sideOf = (ctx: CommandContext) => fitSide(ctx.catalog, previewedIn(ctx))
 function openPreview(ctx: CommandContext, a: CommandActions) {
   const previewed = previewedIn(ctx)
   if (previewed && openedEntry(calledStageOf(ctx)?.opened) && hasCrossing(ctx.catalog, previewed)) {
-    openRightSidePanelIn(ctx, a, printCheckOpen(previewed.id))
+    a.command(RIGHT_SIDE_PANEL_OPEN.id, printCheckOpen(previewed.id))
     return
   }
   a.openPrintPreview()

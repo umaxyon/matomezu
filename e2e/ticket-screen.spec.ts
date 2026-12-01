@@ -573,7 +573,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
       args: {
         title: "配置の相談",
         questions: [
-          { title: "一覧の列", question: "どちらに？", scrap: { page: figure, area: { x: 0, y: 0, w: 400, h: 200 } } },
+          { title: "一覧の列", question: "どちらに？", scrap: { page: figure, area: { x: 0, y: 0, w: 780, h: 390 } } },
         ],
       },
     },
@@ -591,6 +591,12 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
   await page.getByRole("region", { name: "クエスチョン" }).getByRole("button", { name: "答える" }).click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
   await expect(page.getByText("「画面の配置」から")).toBeVisible()
+  // 列より広い図は、列の幅に縮めて、切らずに描く（図の比のまま）
+  const fig = await page.getByRole("figure", { name: /「画面の配置」から/ }).boundingBox()
+  const shown = page.locator('figure [data-scrap="shown"]')
+  const box = await shown.boundingBox()
+  expect(fig && box && box.width <= fig.width && box.width < 780).toBe(true)
+  expect(box && Math.abs(box.width / box.height - 2)).toBeLessThan(0.05)
   await page.getByRole("button", { name: /元のページを開く/ }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   // 左のステージにクエスチョンが残り、右のステージに元のページが開く

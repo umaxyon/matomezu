@@ -23,8 +23,10 @@ type Checked = { project: string; code: number; out: string }
 
 function check(project: string): Promise<Checked> {
   return new Promise(res => {
-    // bun x で起こす（node_modules/.bin の下は OS で名前が違う）
-    const child = spawn(process.execPath, ["x", "tsc", "--noEmit", "-p", project], {
+    // bun x で起こす（node_modules/.bin の下は OS で名前が違う）。
+    // ネイティブ版の tsc（7）は既定で 1 本が多くのスレッドを使う。何本も並べるとスレッドが取り合い、16 コアで、全部の確かめが
+    // 64 秒・CPU 13 コア分だった。--singleThreaded で 1 本 1 コアにすると、47 秒・6 コア分（CPU の合計は 3 分の 1）になる（M-0334）
+    const child = spawn(process.execPath, ["x", "tsc", "--noEmit", "--singleThreaded", "-p", project], {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "pipe"],
     })

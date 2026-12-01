@@ -62,6 +62,26 @@ test("列は幅を書けばその幅（一番狭い幅より狭くせず、中�
   expect(blockColumn({ align: "left", width: 900 }, INNER, LEAST)).toEqual({ x: 0, w: INNER })
 })
 
+test("1 行のブロックは列に収まらない分を … で切った 1 行で、そのあとのブロックも並べる。改行は空白にして描き、記号は行をまたいで対にならない", () => {
+  const blocks = [
+    { ...b("a", LONG), lines: "single" as const },
+    b("b", "あと"),
+    { ...b("c", "上\n下"), lines: "single" as const },
+    { ...b("d", "**上\n下**"), lines: "single" as const },
+  ]
+  const laid = blocksLayout(blocks, INNER, LEAST)
+  expect(laid.blocks.map(x => [x.id, x.lines.length])).toEqual([
+    ["a", 1],
+    ["b", 1],
+    ["c", 1],
+    ["d", 1],
+  ])
+  expect(plainOf(laid.blocks[0]?.lines[0] ?? []).endsWith("…")).toBe(true)
+  expect(plainOf(laid.blocks[2]?.lines[0] ?? [])).toBe("上 下")
+  expect(laid.blocks[3]?.lines[0]).toEqual([{ text: "**上 下**", bold: false, color: null }])
+  expect(laid.height).toBe(4 * L.line + 3 * BLOCK_RULE)
+})
+
 test("書いている間の空のブロックは空の行 1 つぶんの高さを取る", () => {
   const laid = blocksLayout([b("a", "上"), b("b", "")], INNER, LEAST)
   expect(laid.blocks[1]?.lines).toEqual([[]])
@@ -88,6 +108,8 @@ test("置いたときの幅は、最初のブロックの最初の行が 20 字�
 test("データのブロックは文字を空にできず、寄せの既定は左", () => {
   expect(BlockSchema.safeParse({ id: "a", text: "" }).success).toBe(false)
   expect(BlockSchema.parse({ id: "a", text: "x" })).toEqual({ id: "a", text: "x", align: "left" })
+  // 1 行のブロックも改行を持てる（見せ方だけが 1 行）
+  expect(BlockSchema.safeParse({ id: "a", text: "x\ny", lines: "single" }).success).toBe(true)
 })
 
 test("列の端をつかんで動かすと幅が変わる。中央寄せは両側が縮み、中いっぱいになれば幅を消す", () => {
@@ -98,4 +120,12 @@ test("列の端をつかんで動かすと幅が変わる。中央寄せは両�
   expect(blockWidthAfter({ align: "center" }, INNER, LEAST, "right", -22)).toBe(100)
   expect(blockWidthAfter({ align: "right", width: 100 }, INNER, LEAST, "left", -200)).toBe(FULL_WIDTH)
   expect(blockWidthAfter({ align: "left", width: 100 }, INNER, LEAST, "right", -200)).toBe(LEAST)
+})
+
+test("置いたときの幅は、1 行のブロックなら改行を空白でつないだ行で測り、折り返すブロックなら最初の行で測る", () => {
+  const text = "上の行\n下の行"
+  expect(blocksPlaceWidth([{ id: "a", text, align: "left", lines: "single" }])).toBe(
+    Math.ceil(textWidth("上の行 下の行", L.body)),
+  )
+  expect(blocksPlaceWidth([{ id: "a", text, align: "left" }])).toBe(Math.ceil(textWidth("上の行", L.body)))
 })
