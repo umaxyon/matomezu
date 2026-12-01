@@ -10,7 +10,7 @@ import type { Participant, Workroom } from "."
 import { AFTER_SWITCH } from "./activity"
 
 // 作業のレコードの印（種類と id）
-const WORK_KEY = z.strictObject({ subject: z.string().min(1), id: z.string().min(1) })
+export const WORK_KEY = z.strictObject({ subject: z.string().min(1), id: z.string().min(1) })
 
 export const WORKROOM_NAME_MAX = 20 // ワークルームの名前の長さの上限（字。常駐がホストをまたぐ封筒で確かめる workroomNameMax と同じ）
 

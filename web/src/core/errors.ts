@@ -99,11 +99,12 @@ export const ERRORS = {
   E130: "subject {id}: the {field} of role {role} takes exactly {values}",
   E131: "paper {paper}: there is no paper in the catalog to draw it with",
   E132: "system folders {first} and {second} have the same title {title} in {lang}",
-  E133: "subject {id}: workroomWorkSubjects has {ref}, which is not in the catalog or lacks completesWork or workRecordName (the worker book of a work record is cleaned up through completesWork and named through workRecordName)",
+  E133: "subject {id}: workroomWorkSubjects has {ref}, which is not in the catalog or lacks workClosed or workRecordName (the worker book of a work record is cleaned up through workClosed and named through workRecordName)",
   E134: "pageType {id}: slide has {ref}, which does not have the capability {capability}",
   E135: "subject {id}: boundEntry is {key}, which is not one of its keys",
   E136: "action {id}: asked for a number of {subject}, which is not a numbered subject in its writes",
   E137: "Dialog {title} is drawn outside a dialog view (open it with openDialog; to lay a modal over a part of a screen, use AreaModal)",
+  E138: "subject {id}: closeWorkAction is {ref}, which is not an action of the catalog aimed at {id}, or it lacks workClosed (a close request is settled as closed through workClosed)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

@@ -300,7 +300,7 @@ test("節をその場で書いている間は、AI がその節を変えると�
   await expect(child).toHaveText("AI")
 })
 
-test("日本語の変換中（確定する前）の字にも、入力の枠が合わせて広がる", async ({ page }) => {
+test("日本語の変換中（確定する前）の字にも、入力の枠が合わせて広がる", { tag: "@chromium" }, async ({ page }) => {
   await treeBook(page)
   const paperEl = paper(page)
   await paperEl.getByRole("button", { name: "子を足す" }).click()
