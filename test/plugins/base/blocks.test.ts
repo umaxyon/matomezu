@@ -62,6 +62,23 @@ test("列は幅を書けばその幅（一番狭い幅より狭くせず、中�
   expect(blockColumn({ align: "left", width: 900 }, INNER, LEAST)).toEqual({ x: 0, w: INNER })
 })
 
+test("1 行のブロックは列に収まらない分を … で切った 1 行で、そのあとのブロックも並べる。改行は空白にして描く", () => {
+  const blocks = [
+    { ...b("a", LONG), lines: "single" as const },
+    b("b", "あと"),
+    { ...b("c", "上\n下"), lines: "single" as const },
+  ]
+  const laid = blocksLayout(blocks, INNER, LEAST)
+  expect(laid.blocks.map(x => [x.id, x.lines.length])).toEqual([
+    ["a", 1],
+    ["b", 1],
+    ["c", 1],
+  ])
+  expect(plainOf(laid.blocks[0]?.lines[0] ?? []).endsWith("…")).toBe(true)
+  expect(plainOf(laid.blocks[2]?.lines[0] ?? [])).toBe("上 下")
+  expect(laid.height).toBe(3 * L.line + 2 * BLOCK_RULE)
+})
+
 test("書いている間の空のブロックは空の行 1 つぶんの高さを取る", () => {
   const laid = blocksLayout([b("a", "上"), b("b", "")], INNER, LEAST)
   expect(laid.blocks[1]?.lines).toEqual([[]])
@@ -88,6 +105,9 @@ test("置いたときの幅は、最初のブロックの最初の行が 20 字�
 test("データのブロックは文字を空にできず、寄せの既定は左", () => {
   expect(BlockSchema.safeParse({ id: "a", text: "" }).success).toBe(false)
   expect(BlockSchema.parse({ id: "a", text: "x" })).toEqual({ id: "a", text: "x", align: "left" })
+  // 1 行のブロックは改行を持たない
+  expect(BlockSchema.safeParse({ id: "a", text: "x\ny", lines: "single" }).success).toBe(false)
+  expect(BlockSchema.safeParse({ id: "a", text: "x\ny", lines: "wrap" }).success).toBe(true)
 })
 
 test("列の端をつかんで動かすと幅が変わる。中央寄せは両側が縮み、中いっぱいになれば幅を消す", () => {

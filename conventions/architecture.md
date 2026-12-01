@@ -2,7 +2,7 @@
 
 ## クレート
 
-`web/src` の下を、役割ごとのクレートに分ける。`web/src` の直下には、表のクレートと画面の入口（`main.tsx`）・`css.d.ts` だけを置く。`core`・`store`・`ui`・`host-client`・`engine` は自分のフォルダの中のファイルも読んでよく、表の「読んでよいもの」は、そのほかに読んでよい物。ファイルごとに書いた行（`plugin-api`・`plugin-entry`・`testing`・`plugin-modules`）は、その行のとおり。プラグインのファイルは、表の下の行のとおり。
+`web/src` の下を、役割ごとのクレートに分ける。`web/src` の直下には、表のクレートと画面の入口（`main.tsx`）・`css.d.ts` だけを置く。`core`・`store`・`ui`・`host-client`・`engine`・`testing` は自分のフォルダの中のファイルも読んでよく、表の「読んでよいもの」は、そのほかに読んでよい物。ファイルごとに書いた行（`plugin-api`・`plugin-entry`・`testing`・`plugin-modules`）は、その行のとおり。プラグインのファイルは、表の下の行のとおり。
 
 | クレート | 役割 | 読んでよいもの |
 |---|---|---|
@@ -14,7 +14,7 @@
 | `plugins` | 画面に出る物と、足していく定義の全部（ビルトインプラグイン） | 下の行（プラグインのファイルと、base 以外のビルトインプラグイン） |
 | `plugin-api` | プラグイン API: 追加プラグインとビルトインプラグインが使ってよい名前を、土台から出し直すだけのクレート（`index.ts` は React なし、`ui.ts` は見た目、`builtin.ts` はビルトインだけが使うビルトインの印 `defineBuiltin`（キーバインドでビルトインを先に扱う）と、台帳アセンブルのときの確かめ（`checks`）を書く `CatalogCheckDef`・`problem`・`warning`、テーマキーに書かれた値の引き方 `writtenValues`） | `index.ts` は `core`・`store`、`ui.ts` は `ui`、`builtin.ts` は `store` |
 | `plugin-entry` | プラグイン API の入口（`index.ts` が `matomezu`、`ui.ts` が `matomezu/ui`） | `index.ts` は `plugin-api`・zod（`z` を出し直す）・`plugins/base`（base の入口の名前を、一つずつ書いて出し直す）・`plugins/base/utils`（丸ごと出し直す）、`ui.ts` は `plugin-api/ui`・`plugins/base/ui`・`plugins/base/utils/ui`（丸ごと出し直す）。どちらもビルトインプラグインの一覧（`plugins`・`plugins/ui`）を型だけ読み、ビルトインが `core/catalog.ts` に書き足した物をいつも含める |
-| `testing` | テストで組む入口（`matomezu/testing`）。テストのプロセスの中で組み、ホストは使わない。プラグイン API に含めない | `core`・`store`・`ui`・`plugins`（ビルトインプラグインの一覧） |
+| `testing` | テストで組む入口（`matomezu/testing`）と、テストの準備（`matomezu/testing/preload`。bun test の preload に書く）。テストのプロセスの中で組み、ホストは使わない。プラグイン API に含めない | `core`・`store`・`ui`・`plugins`（ビルトインプラグインの一覧）。テストの準備は、そのほかに bun:test と DOM を用意するライブラリを読む（`web/src` で bun:test を読むのはここだけ） |
 | `plugin-modules` | 追加プラグインが借りる、名前から実物を引く表（`index.ts` はホストのエンジン用、`ui.ts` は画面用）。`exports.ts` は画面の表が出している名前の一覧を返す。ホストのエンジンは `exports.ts` をマクロとしてだけ読む（エンジンに React を入れない） | `plugin-entry`・React・自分の中のファイル |
 
 - 土台（`core`・`store`・`ui`）は、プラグインを受け取って動かす枠と、その枠が決める言葉（スクリーン・ステージ・ページ・置いたアイテムの外枠など）を持ち、具体的な機能は持たない。プラグインを読まない
@@ -22,7 +22,7 @@
 - ステージの状態（道具のアイコンを開いているか・背景を直しているか）と、その開閉の決まりは、ステージの言葉として土台に置く。土台自身も読む状態で、上の行の「プラグインしか使わない処理」には当たらない
 - コマンドマッピングの `anchorMenu`（押した物にアンカーがあるとき、どの右クリックのメニューにも足すコマンドの並び）は、コマンドマッピングの言葉として土台に置く。アンカーを付ける・押した物のアンカーを見つける・メニューに足すのは base で、土台は並びを確かめて渡すだけ
 - プラグイン（base を含む）が画面の中で持つ状態は、プラグイン状態（`PluginStateDef`）として宣言する（ビューの中だけの一時の状態は「コードの書き方」の「データとビュー」）。範囲は、ステージ・スクリーン・窓（左サイドパネルの開閉など）のどれか。スクリーンの範囲の値は、開いた 1 枚ごとに持ち、閉じたら消える。値は土台の store の 1 か所に持ち、アクションのデータとは別で、アクションでは変えない。土台は値の中を読まない。ビューは kit と宣言を渡すフックで、コマンドは文脈の `pluginState` と run が受け取る `updatePluginState` で、スクリーンの定義と書庫アピアランスのメソッドは受け取る `read` で、自分の宣言だけを読み書きする（`useActions` の操作には入れない。持ち主は宣言の id の頭のプラグイン。ステージ・スクリーンの範囲の宣言は、呼ばれた場所のステージ・スクリーンの値。base のコマンドは、ほかのスクリーン（id で名指す）のスクリーンの範囲の自分の宣言にも値を入れられる（プラグイン API に出さない））。宣言は、値を画面の場所（URL に写る）に入れるか（`address`）を答える。入れるなら、読み直しても戻り、外から来る値を読むための形（zod）を持ち、土台は宣言の形で確かめる（合わない値と宣言の無い id は落とす）。ブラウザの履歴に積むかも宣言が答える。入れないなら、値の型だけを持ち、読み直すと消える（画面の場所を当てはめても残る）。ほかのプラグインの宣言に値を入れるのは、画面の場所に入れる宣言（`address` を持つ）に、宣言の id と値で入れる道（`useSetPluginStateById`。スクリーンの宣言は、書き先を呼んだビューのスクリーンか、スクリーンの定義の id で指す）だけ。base は、今の値が名指した値と同じときだけ入れるとも頼める（プラグイン API に出さない）。URL やホストクライアントに自分で書かない
-- 入口（`plugin-entry`・`testing`）は外に名前を出すだけで、中のコードは入口を読まない
+- 入口（`plugin-entry`、`testing` の `index.ts`）は外に名前を出すだけで、中のコードは入口を読まない。`testing` の `preload.ts` も入口で、名前を出さず、読むと準備をする
 - 例外は `plugin-modules`。`plugin-entry` を読んでよいのは `plugin-modules` だけで、`plugin-modules` を読んでよいのはホストのエンジン（`engine/engine.ts`）と画面の入口（`main.tsx`）だけ
 - プラグインの外（ビルトインの一覧 `plugins/index.ts`・`plugins/ui.ts`、ホストのエンジン、画面の入口、`testing`）がプラグインを読むときは、そのプラグインの入口（`index.ts`・`ui.tsx`（`ui.ts`））だけを読む（どのプラグインを読んでよいかは、表に行のある物は表の行のとおり）。中のファイルは、そのプラグインが組み直してよい所
 - 向きは 土台 → `plugin-api` → ビルトインプラグインと `plugin-entry` → `plugin-modules` の一方向。`plugin-api` はプラグインを読まない（base の物を出し直すのは `plugin-entry`）
@@ -48,7 +48,7 @@
 | パッケージ | 役割 | 読んでよいもの |
 |---|---|---|
 | `storage` | matomezu のデータ（ブック・設定など）の保存（SQLite）。ブックの中身は、ページとフォルダの行に分けるための土台のフィールド（エントリの種類・id、フォルダの役〈`folderRole`〉）のほかは解釈しない（一度きりのデータの移し替えは除く） | なし |
-| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する | なし |
+| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する。プラグイン API の版と、開発者プロジェクトの雛形（`matomezu new-plugin` が書く）を持つ | なし |
 | `engine` | ホストのエンジン: `engine.js` を goja で動かし、アクション・組み直し・ブックとアノテーションの確かめを行う | `plugin` |
 | `server` | ホスト: HTTP の口・知らせ（SSE）・窓・データをまとめる Hub | `aiwire`・`engine`・`firewall`・`peer`・`plugin`・`storage` |
 | `mcp` | AI に matomezu を MCP 公開ツールとして渡すサーバー。ホストの AI の口（`/api/ai/...`）にだけ話す | `aiwire` |

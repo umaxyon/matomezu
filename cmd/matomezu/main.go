@@ -29,6 +29,7 @@ type cli struct {
 	Opencode     opencodeCmd      `cmd:"" part:"" help:"Commands that matomezu's opencode plugin runs (its MCP, and the command that hands wake notices to an opencode conversation)."`
 	PluginPath   pluginPathCmd    `cmd:"" name:"plugin-path" help:"Print the folder of matomezu's plugin for an AI program, to add it from (such as claude plugin marketplace add)."`
 	Plugin       pluginCmd        `cmd:"" help:"Manage matomezu plugins for AI clients."`
+	NewPlugin    newPluginCmd     `cmd:"" name:"new-plugin" help:"Write a new developer project of a matomezu plugin (types, a small example and a test) into a folder."`
 	PluginRemove pluginRemoveCmd  `cmd:"" name:"plugin-remove" help:"Before removing matomezu (npm uninstall -g matomezu): stop the server and remove matomezu's plugin from the AI programs (Claude Code, Codex and opencode). Your books are kept."`
 	Use          useCmd           `cmd:"" help:"Use the matomezu server of the other OS of this machine (Windows and WSL) instead of starting one here."`
 	Update       updateCmd        `cmd:"" help:"Update matomezu with the tool it was installed with (npm, Volta, pnpm or bun), update the plugins of the AI programs to the same version, and start the server again with the new version."`

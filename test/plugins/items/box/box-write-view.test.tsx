@@ -282,3 +282,48 @@ test("伝言を書いている間（選択に従う右サイドパネルが開�
   modPress("a-b0")
   expect(stage().selection).toEqual(["a-b1"])
 })
+
+test("ブロックのバーの 1 行を押すと、書いている間でも書き続けたまま 1 行になる。1 行のブロックの Enter は書き終え、もう 1 度押すと折り返すに戻る", () => {
+  const { store, stage, shape, input, block, key, write } = renderBox()
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  const one = () => bar("ブロックを変える")!.querySelector<HTMLElement>('[aria-label="1 行"]')!
+  expect(one().getAttribute("aria-pressed")).toBe("false")
+  expect(fireEvent.mouseDown(one())).toBe(false) // 焦点を移さない
+  act(() => void fireEvent.click(one()))
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+  expect(input()!.getAttribute("aria-multiline")).toBe("false")
+  expect(one().getAttribute("aria-pressed")).toBe("true")
+  write("二つ目")
+  key("Enter")
+  expect(input()).toBeNull()
+  expect((shape("a").blocks ?? []).find(b => b.id === "a-b1")).toMatchObject({ text: "二つ目", lines: "single" })
+  act(() => store.actions.select("s1", ["a-b1"]))
+  act(() => void fireEvent.click(one()))
+  expect((shape("a").blocks ?? []).find(b => b.id === "a-b1")).not.toHaveProperty("lines")
+})
+
+test("＋文追加で書いている間に 1 行を押すと、書いた改行は空白になり、1 行のブロックを足す", () => {
+  const { store, shape, input, write, key } = renderBox()
+  act(() => store.actions.select("s1", ["a"]))
+  act(() => void fireEvent.click([...document.querySelectorAll("button")].find(b => b.textContent === "＋文追加")!))
+  write("三\n四")
+  act(() => void fireEvent.click(bar("ブロックを変える")!.querySelector<HTMLElement>('[aria-label="1 行"]')!))
+  expect(input()!.getAttribute("aria-multiline")).toBe("false")
+  expect(input()!.textContent).toBe("三 四")
+  key("Enter")
+  expect((shape("a").blocks ?? []).at(-1)).toMatchObject({ text: "三 四", lines: "single" })
+})
+
+test("折り返すブロックを書いている間の Enter は改行で、書き終えない。書いている間に 1 行にすると改行は空白になり、折り返すに戻しても戻らない", () => {
+  const { stage, input, block, key, write } = renderBox()
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  write("上\n下")
+  key("Enter")
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+  expect(input()).not.toBeNull()
+  const one = () => bar("ブロックを変える")!.querySelector<HTMLElement>('[aria-label="1 行"]')!
+  act(() => void fireEvent.click(one()))
+  act(() => void fireEvent.click(one()))
+  expect(input()!.getAttribute("aria-multiline")).toBe("true")
+  expect(input()!.textContent).toBe("上 下")
+})
