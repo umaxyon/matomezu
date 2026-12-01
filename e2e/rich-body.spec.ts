@@ -160,3 +160,26 @@ test("ブロックのバーの 1 行を押すと、長い字は 1 行で … で
   await expect(lines).not.toHaveCount(1)
   expect((await lines.allTextContents()).join("")).toBe("長い字は箱の幅で折り返さずに一行で切って見せます")
 })
+
+test("改行のあるブロックを 1 行にすると、箱では 1 行、書いている間は改行を ↵ の印で見せる。折り返すに戻すと元の行に戻る", async ({
+  page,
+}) => {
+  const { writer, bar } = await placeAndWrite(page)
+  await page.keyboard.type("上の行")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("下の行")
+  const one = bar.getByRole("button", { name: "1 行" })
+  await one.click()
+  await expect(one).toHaveAttribute("aria-pressed", "true")
+  await expect(writer.locator("[data-newline]")).toHaveCount(1)
+  await page.keyboard.press("End")
+  await page.keyboard.type("まで")
+  await page.keyboard.press("Enter")
+  await expect(writer).toBeHidden()
+  const lines = items(page).locator("[data-block] [data-line]")
+  await expect(lines).toHaveCount(1)
+  await expect(lines.first()).toHaveText(/^上の/)
+  await page.getByRole("toolbar", { name: "ブロックを変える" }).getByRole("button", { name: "1 行" }).click()
+  await expect(lines.first()).toHaveText("上の行")
+  expect((await lines.allTextContents()).slice(1).join("")).toBe("下の行まで")
+})

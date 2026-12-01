@@ -586,7 +586,6 @@ export {
   TEXT_LOOK,
   textColorId,
   textColorRef,
-  textForLines,
   textNew,
   textPatch,
   textProps,
