@@ -6,6 +6,7 @@
 // 右クリックのメニューのコマンド note-new（押した物に伝言を書き始める）と、右サイドパネルで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
 
 import { z } from "zod"
+import { workroomOfActor } from "../../../core/actor"
 import type { Annotation } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
@@ -29,6 +30,7 @@ export const NoteTextSchema = z
 const TEXT = NoteTextSchema
 
 const NoteSchema = z.strictObject({
+  workroom: z.string().min(1), // 送り先のワークルームの id（その AI だけが読み、知らされる）
   text: TEXT, // 伝える文
   bubble: z.boolean(), // 吹き出しを出すか（出さなければ、たたんだ伝言の絵だけ）
   addedAt: z.string(), // 付けた時点
@@ -41,9 +43,10 @@ export const NOTE = kit.defineAnnotation({
   id: "note",
   title: "Note",
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (it stays, marked read; keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). talkedAt is when the user talked to AI after it was read; the note is removed when the user's note expiry has passed since then (unless it is set to never).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (it stays, marked read; keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). talkedAt is when the user talked to AI after it was read; the note is removed when the user's note expiry has passed since then (unless it is set to never).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
+  workroom: p => p.workroom,
   aiBrief: p => p.text, // 利用者の文（長ければ core が切る）
   expiresAt: (p, setting) => (p.talkedAt ? expiryFrom(p.talkedAt, setting(NOTE_EXPIRY.id)) : null),
   // 送信トレイでは文を出し、取消で消し、押すと右サイドパネルで開く
@@ -87,11 +90,12 @@ export const NOTE_ADD = kit.defineAction({
   id: "note-add",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Add a note to things in the book (only the user adds notes): anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. Returns the new note's id.",
+    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. Returns the new note's id.",
   title: "Add note",
   target: "annotations",
   userOnly: true,
   args: z.strictObject({
+    workroom: z.string().min(1),
     anchors: AnchorsArg,
     text: TEXT,
     bubble: z.boolean().optional(),
@@ -101,7 +105,7 @@ export const NOTE_ADD = kit.defineAction({
       ctx.newId,
       annotations.map(a => a.id),
     )
-    const props: NoteProps = { text: args.text, bubble: args.bubble ?? true, addedAt: ctx.now }
+    const props: NoteProps = { workroom: args.workroom, text: args.text, bubble: args.bubble ?? true, addedAt: ctx.now }
     const note: Annotation = { id, annotation: NOTE.id, anchors: args.anchors, props }
     return { next: { page, annotations: [...annotations, note] }, result: { note: id } }
   },
@@ -111,54 +115,48 @@ export const NOTE_UPDATE = kit.defineAction({
   id: "note-update",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Change a note's text, the things it is on (anchors; the bubble stands by the last), or whether it shows a bubble (only the user). Changing the text or the things it is on makes it unread again. Refused if nothing changes.",
+    "Change a note's text or whether it shows a bubble (only the user). Changing the text makes it unread again (sent again). Refused if nothing changes.",
   title: "Change note",
   target: "annotations",
   userOnly: true,
   args: z.strictObject({
     note: z.string().min(1),
     text: TEXT.optional(),
-    anchors: AnchorsArg.optional(),
     bubble: z.boolean().optional(),
   }),
-  run: ({ page, annotations }, { note, anchors, ...change }) => {
-    const found = findNote(annotations, note)
-    const moved = anchors ?? found?.anchors
-    const sameAnchors =
-      !!found && !!moved && moved.length === found.anchors.length && moved.every((id, i) => found.anchors[i] === id)
+  run: ({ page, annotations }, { note, ...change }) => {
     const next = changeNote(annotations, note, p => {
       const changed = { ...p, ...change }
-      const sameText = changed.text === p.text
-      if (sameText && sameAnchors) return changed.bubble === p.bubble ? null : changed
+      if (changed.text === p.text) return changed.bubble === p.bubble ? null : changed
       const { readAt: _, talkedAt: __, ...unread } = changed
       return unread
     })
-    const placed =
-      next && moved ? next.map(a => (a.id === note && a.annotation === NOTE.id ? { ...a, anchors: moved } : a)) : next
-    return placed ? { next: { page, annotations: placed }, result: {} } : null
+    return next ? { next: { page, annotations: next }, result: {} } : null
   },
 })
 
 export const NOTE_READ = kit.defineAction({
   id: "note-read",
   attach: { annotations: [NOTE.id] },
-  aiDescription: "Tell the user a note reached AI: it is marked read. Refused if it is already read.",
+  aiDescription:
+    "Tell the user a note reached AI: it is marked read. Refused if it is already read, or if it is sent to a workroom other than yours.",
   title: "Mark note read",
   target: "annotations",
   args: ID_ARGS,
   run: ({ page, annotations }, args, ctx) => {
     const props = noteIn(annotations, args.note)
-    if (!props || props.readAt) return null
+    if (!props || props.readAt || props.workroom !== workroomOfActor(ctx.actor)) return null
     const next = changeNote(annotations, args.note, p => ({ ...p, readAt: ctx.now }))
     return next ? { next: { page, annotations: next }, result: {} } : null
   },
 })
 
-// 利用者トリガートークのとき（matomezu が行う）: 読まれていて、まだ会話の時点の無い伝言に、会話の時点を付ける（そこから伝言期限が数え始まる）
+// 利用者トリガートークのとき（matomezu が行う）: 話した AI のワークルームに送った伝言のうち、読まれていて、まだ会話の時点の無い物に、会話の時点を付ける（そこから伝言期限が数え始まる）
 export const NOTE_TALKED = kit.defineAction({
   id: "note-talked",
   attach: { annotations: [NOTE.id] },
-  aiDescription: "Done by matomezu when the user talks to AI: the notes AI has read start their expiry.",
+  aiDescription:
+    "Done by matomezu when the user talks to AI: the notes sent to that AI's workroom that it has read start their expiry.",
   title: "Start note expiry",
   target: "annotations",
   userOnly: true,
@@ -169,7 +167,7 @@ export const NOTE_TALKED = kit.defineAction({
     const next = annotations.map(a => {
       if (a.annotation !== NOTE.id) return a
       const p = a.props as NoteProps
-      if (!p.readAt || p.talkedAt) return a
+      if (!p.readAt || p.talkedAt || p.workroom !== ctx.talkedWorkroom) return a
       changed = true
       return { ...a, props: { ...p, talkedAt: ctx.now } }
     })

@@ -112,6 +112,9 @@ export interface ActionContext {
   numberOf?(subject: string, scope: string): number
   // レシーバー（receives を書いたアクション）だけが、届いた 1 通から行うときに受ける（ほかのアクションと、届いた 1 通でない時には無い）
   received?: Received
+  // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
+  // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
+  talkedWorkroom?: string
 }
 
 // AI 編集チケットの変え方。key で 1 つを見分け（郵便の id など）、ブック book の AI 編集チケットとして、作る（open）・閉じる（closed）・失敗にする（failed。changed は
