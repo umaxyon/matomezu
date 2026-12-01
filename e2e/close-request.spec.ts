@@ -1,5 +1,5 @@
 // クローズリクエスト: AI が今の作業（チケット）を閉じてよいか尋ねると、参加者リストのその AI の行の名前の横に封筒が点滅し、
-// 押すと開く吹き出しの［閉じてOK］でチケットが完了のレーンへ動く。閉じると封筒は消える
+// 押すと開く吹き出しの［閉じてOK］でチケットが完了のレーンへ動く。閉じると封筒は消え、郵便は見たことになる（しおりも消える）
 import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
@@ -34,7 +34,7 @@ async function member(page: Page, name: string) {
   return { room, headers: { ...aiAuth(), "X-Matomezu-Participant": joined.participant } }
 }
 
-test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押すと、尋ねていたチケットが閉じ、封筒が消える", async ({
+test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押すと、尋ねていたチケットが閉じ、封筒としおりが消える", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -64,6 +64,8 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
 
   const row = page.getByRole("listitem").filter({ hasText: "とじ" })
   const notice = row.locator("[data-mail-notice]")
+  const bookmark = page.getByRole("button", { name: "閉じる確かめ 済み", exact: true })
+  await expect(bookmark).toBeVisible()
   await expect(notice).toBeVisible()
   await notice.click()
   const bubble = page.getByRole("dialog", { name: "答えを待つ郵便" })
@@ -79,4 +81,5 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
     )
     .toBe(project.doneLane)
   await expect(notice).toHaveCount(0)
+  await expect(bookmark).toHaveCount(0)
 })

@@ -1,5 +1,5 @@
-// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左に受信トレイ（タブ「質問｜AI｜人」・ゴミ箱・届いた郵便の行）、右に選んだ郵便の本文と行き先のボタン。
-// 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、ゴミ箱から確かめてまとめて消す（同じアクションバルク）。
+// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左に受信トレイ（タブ「質問｜AI｜人」・全選択・消すボタン・届いた郵便の行）、右に選んだ郵便の本文と行き先のボタン。
+// 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、消すボタン（ゴミ箱の絵）から確かめてまとめて消す（同じアクションバルク）。消すボタンの左の全選択は、今の範囲の消せる郵便を全部チェックする（全部チェックしていれば全部外す）。
 // 受信トレイは INBOX_ROWS 通ずつ出し、下の帯で新しい方・古い方の範囲へ送る（範囲はこの見た目だけが持ち、履歴に積まない。外から選ばれた郵便が範囲の外なら、その範囲を出す）。
 // チェックはタブと範囲ごとで、タブか範囲を替えると外れる。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
 // 右の郵便は、送り手の行（鳥・送り手・時刻）・題・区切り・本文・ボタンの並び。ボタンの並びは本文のすぐ下に置き、本文が長くて見える所を越えるときは見える所の下の端に留める。
@@ -16,7 +16,7 @@ import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hook
 import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { useActions, useAllowedOn, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
+import { useActions, useAllowedOnRecords, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -37,7 +37,17 @@ import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { mailSenderBird } from "./bookmark-display"
 import { useMailbox, useShowMailPlaceAt } from "./hooks"
-import { FIRST_SHOWN, INBOX_ROWS, type InboxShown, type InboxTab, inboxFrom, inboxOf, unreadInTab } from "./inbox"
+import {
+  checkAllState,
+  checkAllToggled,
+  FIRST_SHOWN,
+  INBOX_ROWS,
+  type InboxShown,
+  type InboxTab,
+  inboxFrom,
+  inboxOf,
+  unreadInTab,
+} from "./inbox"
 import own from "./Mail.module.css"
 import styles from "./MailboxView.module.css"
 import type { Mail } from "./mail"
@@ -115,6 +125,13 @@ export function MailboxView({ className }: { className?: string }) {
     setShown({ from: to, anchor: pickedState })
     setChecked(new Set())
   }
+  // 今の範囲に出す郵便と、そのうち消せる物（消せない物はチェックできない）
+  const shownRows = rows.slice(from, from + INBOX_ROWS)
+  const removable = useAllowedOnRecords(
+    MAIL_REMOVE.id,
+    {},
+    shownRows.map(m => m.id),
+  )
   // チェックした郵便のうち、まだ今のタブにある物
   const checkedRows = rows.filter(m => checked.has(m.id))
   const now = new Date()
@@ -145,19 +162,25 @@ export function MailboxView({ className }: { className?: string }) {
               )
             })}
           </div>
+          <CheckAll
+            ids={shownRows.filter(m => removable.has(m.id)).map(m => m.id)}
+            checked={checked}
+            onChange={setChecked}
+          />
           <RemoveChecked mails={checkedRows} onRemoved={() => setChecked(new Set())} />
         </div>
         {rows.length === 0 ? (
           <p className={styles.empty}>{t("No mail")}</p>
         ) : (
           <ul className={styles.rows}>
-            {rows.slice(from, from + INBOX_ROWS).map(m => (
+            {shownRows.map(m => (
               <Row
                 key={m.id}
                 mail={m}
                 participants={participants}
                 now={now}
                 picked={m.id === picked?.id}
+                removable={removable.has(m.id)}
                 checked={checked.has(m.id)}
                 onPick={() => pick(m)}
                 onCheck={() => toggleCheck(m.id)}
@@ -198,6 +221,7 @@ function Row(p: {
   participants: readonly Participant[]
   now: Date
   picked: boolean
+  removable: boolean // 消せなければ（認可ステップが止めたなど）、チェックできない
   checked: boolean
   onPick: () => void
   onCheck: () => void
@@ -210,8 +234,6 @@ function Row(p: {
   // 種類が置いた行の印のウィジェット（無ければ印は無い）
   const markView = useKindView(MAIL_MARK, m.mail)
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
-  // 消せなければ（認可ステップが止めたなど）、チェックできない
-  const removable = useAllowedOn(MAIL_REMOVE.id, {}, { record: m.id }).ok
   const bird = mailSenderBird(m, p.participants)
   return (
     <li className={styles.row} data-picked={p.picked} data-read={!!m.seenAt}>
@@ -219,7 +241,7 @@ function Row(p: {
         type="checkbox"
         className={styles.check}
         checked={p.checked}
-        disabled={!removable}
+        disabled={!p.removable}
         aria-label={t("Check {title}", { title })}
         onChange={p.onCheck}
       />
@@ -239,7 +261,32 @@ function Row(p: {
   )
 }
 
-// ゴミ箱: チェックした郵便があるときだけ押せ、確かめてからまとめて消す（同じ同期の処理で続けて行うので、1 つのアクションバルク。どれかが断られれば、どれも消えない）
+// 全選択（消すボタンの左）: 今の範囲の消せる郵便 ids を全部チェックしていればチェック、一部なら「−」。押すと、全部チェックしていれば全部外し、ほかは全部チェックする（ほかの範囲の郵便は触らない）。消せる郵便が無ければ押せない
+function CheckAll(p: {
+  ids: readonly string[]
+  checked: ReadonlySet<string>
+  onChange: (next: ReadonlySet<string>) => void
+}) {
+  const t = useMessages(kit)
+  const state = checkAllState(p.ids, p.checked)
+  return (
+    <Tip text={t("Check all mail on this page")}>
+      <input
+        type="checkbox"
+        className={styles.checkAll}
+        checked={state === "all"}
+        ref={el => {
+          if (el) el.indeterminate = state === "some"
+        }}
+        disabled={p.ids.length === 0}
+        aria-label={t("Check all mail on this page")}
+        onChange={() => p.onChange(checkAllToggled(p.ids, p.checked))}
+      />
+    </Tip>
+  )
+}
+
+// 消すボタン（ゴミ箱の絵）: チェックした郵便があるときだけ押せ、確かめてからまとめて消す（同じ同期の処理で続けて行うので、1 つのアクションバルク。どれかが断られれば、どれも消えない）
 function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; onRemoved: () => void }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()

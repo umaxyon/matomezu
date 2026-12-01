@@ -94,6 +94,12 @@ function aiTables(of: Assembled) {
       description: m.aiDescription,
       props: z.toJSONSchema(m.props, { io: "input", unrepresentable: "any" }),
     })),
+    // システムフォルダ（read_folder の systemFolder は、この id）: 何を入れるフォルダか
+    systemFolders: [...catalog.systemFolders.values()].map(f => ({
+      id: f.id,
+      title: en(f.title),
+      description: f.aiDescription,
+    })),
     themes: [...catalog.themes.values()].map(th => ({ id: th.id, title: en(th.title) })),
     // 言語パック（言語の項目の値は、この id）とスキン
     languages: [...catalog.languagePacks.values()].map(p => ({ id: p.id, lang: p.lang, name: p.name })),
