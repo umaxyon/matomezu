@@ -8,7 +8,9 @@ import {
   type NewPageResult,
   pageAddedTo,
   SCRAP_AREA_AI,
+  type Scrap,
   scrapAreaOutside,
+  scrapSize,
   withWorkerBook,
   workerBookReadsOf,
 } from "../../base"
@@ -17,6 +19,10 @@ import { kit } from "./kit"
 import { QUESTION, SCRAP_BOX } from "./question"
 
 export const MAX_QUESTIONS = 5
+// 問いの画面の図の枠の、広い窓での幅（px）。図はこれに縮めて描く（view/FittedScrap）
+export const FIGURE_WIDTH = 680
+// 図の大きさ（範囲 × 倍率）の上限: 枠の 2 倍。半分より小さく縮めると字が読めない（高さは枠の 4:3 の比で）
+export const FIGURE_MAX = { w: FIGURE_WIDTH * 2, h: FIGURE_WIDTH * 1.5 }
 
 const SCRAP = z
   .strictObject({
@@ -48,7 +54,7 @@ const JOINED_HINT = `Whenever you ask the user something (anything about your cu
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). It is refused when its area goes outside that page. To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",
@@ -78,6 +84,7 @@ export const QUESTION_ASK = kit.defineAction({
         if (q.scrap) {
           const source = findPage(next, q.scrap.page)
           declined = source === NO_PAGE ? null : scrapAreaOutside(ctx.catalog, source.page, q.scrap.area)
+          declined ??= figureTooLarge({ area: q.scrap.area, scale: q.scrap.scale ?? 1 })
           if (declined !== null) return CANNOT_WRITE
           const found = findPage(next, made.result.page)
           if (found === NO_PAGE) return CANNOT_WRITE
@@ -92,3 +99,10 @@ export const QUESTION_ASK = kit.defineAction({
     return { next: done.next, result: { book: done.book, ...done.result } }
   },
 })
+
+// 図の大きさ（範囲 × 倍率）が上限を超えていれば、AI への断りの文
+function figureTooLarge(scrap: Pick<Scrap, "area" | "scale">): string | null {
+  const size = scrapSize(scrap)
+  if (size.w <= FIGURE_MAX.w && size.h <= FIGURE_MAX.h) return null
+  return `the figure (area × scale, ${size.w}x${size.h}) must be at most ${FIGURE_MAX.w}x${FIGURE_MAX.h} pixels: cut out only the part you ask about, or split it into questions`
+}
