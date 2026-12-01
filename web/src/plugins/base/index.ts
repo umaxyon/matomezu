@@ -343,6 +343,7 @@ import { WIDE_SEARCH_KEYS, WIDE_SEARCH_MODE, WIDE_SEARCH_TOGGLE, WIDE_SEARCH_WOR
 import {
   BOOK_SCREEN_CLOSE,
   BOOK_SCREEN_DEF,
+  COVERERS,
   MAXIMIZERS,
   ONE_SCREEN,
   SCREEN_FLASH,
@@ -859,6 +860,7 @@ export const BASE = defineBuiltin(
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
+      COVERERS,
       SCREEN_FLASH,
       LIBRARY_FOLDER,
       LIBRARY_PICKED,
@@ -1205,6 +1207,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:right-side-panel-restore": typeof RIGHT_SIDE_PANEL_RESTORE_STATE
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_STATE
     "@matomezu/base:control-center-maximizers": typeof MAXIMIZERS
+    "@matomezu/base:control-center-coverers": typeof COVERERS
     "@matomezu/base:screen-flash": typeof SCREEN_FLASH
     "@matomezu/base:library-folder": typeof LIBRARY_FOLDER
     "@matomezu/base:library-picked": typeof LIBRARY_PICKED
