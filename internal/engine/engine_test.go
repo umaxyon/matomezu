@@ -295,6 +295,29 @@ func TestAICatalogDescribesActionsAndItems(t *testing.T) {
 	}
 }
 
+func TestAICatalogDescribesSystemFolders(t *testing.T) {
+	t.Parallel()
+	var c struct {
+		Index struct {
+			SystemFolders []struct {
+				ID          string `json:"id"`
+				Title       string `json:"title"`
+				Description string `json:"description"`
+			} `json:"systemFolders"`
+		} `json:"index"`
+	}
+	if err := json.Unmarshal(newEngine(t).AICatalogForTest(), &c); err != nil {
+		t.Fatal(err)
+	}
+	// 画像のページの作り方は、画像のフォルダの説明が AI に伝える（MCP の import_image はそれを指すだけ）
+	for _, f := range c.Index.SystemFolders {
+		if f.ID == "@matomezu/image:images" && f.Title != "" && strings.Contains(f.Description, "import_image") {
+			return
+		}
+	}
+	t.Fatalf("system folders = %+v", c.Index.SystemFolders)
+}
+
 func TestAICatalogDescribesPageTypesAndItemKinds(t *testing.T) {
 	t.Parallel()
 	var c struct {
