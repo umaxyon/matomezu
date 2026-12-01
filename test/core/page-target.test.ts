@@ -13,6 +13,7 @@ import { allowedOnBook } from "../../web/src/core/perform-permit"
 import { performIn, permittedIn } from "../../web/src/core/perform-world"
 import type { ItemPage } from "../../web/src/core/placed"
 import type { Book } from "../../web/src/core/schema/book"
+import { blocksOf, boxData } from "../boxes"
 import { drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, pageOf, sequence } from "../support"
 
@@ -22,7 +23,7 @@ const RENAME = "test:rename"
 const SWAP = "test:swap"
 const LOCK = "@matomezu/base:lock"
 
-const box = (id: string) => ({ id, item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: id, body: "" } })
+const box = (id: string) => ({ ...boxData(id, 0, 0, id), item: "@matomezu/box:shape-nest-box" })
 
 // ページに箱を 1 つ足す。id は、自分のページの中の id とだけ比べて振る
 const add = defineAction({
@@ -39,7 +40,7 @@ const add = defineAction({
   },
 })
 
-// 名指した物の見出しを変える（許可スコープは、その物）
+// 名指した物の見出し（箱のブロック）を変える（許可スコープは、その物）
 const retitle = defineAction({
   id: RETITLE,
   title: "@matomezu/base:Change pages",
@@ -50,7 +51,7 @@ const retitle = defineAction({
   args: z.strictObject({ item: z.string(), caption: z.string() }),
   run: (page, args) => {
     if (!page.items?.some(i => i.id === args.item)) return null
-    const items = page.items.map(i => (i.id === args.item ? { ...i, props: { ...i.props, caption: args.caption } } : i))
+    const items = page.items.map(i => (i.id === args.item ? { ...i, blocks: blocksOf(i.id, args.caption) } : i))
     return { next: { ...page, items } as ItemPage, result: {} }
   },
 })
@@ -119,7 +120,7 @@ test("run はページだけを受け、返したページがブックの同じ�
   const done = act(book, "p1", RETITLE, { item: "a", caption: "新しい" })
   if (!done.ok) throw new Error(done.reason)
   const next = done.next as Book
-  expect(pageOf(next, "p1")?.items?.[0]?.props).toEqual({ caption: "新しい", body: "" })
+  expect(pageOf(next, "p1")?.items?.[0]).toMatchObject({ props: {}, blocks: blocksOf("a", "新しい") })
   expect(next.lineup[1]).toBe(book.lineup[1])
   expect(next.lineup[2]).toBe(book.lineup[2])
   // バインダの中のページも、同じ所へ戻る

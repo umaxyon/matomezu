@@ -39,6 +39,7 @@ import type { ItemPage } from "./placed"
 import { referencePage } from "./references"
 import { sameData } from "./same"
 import type { BinderEntry, BinderMeta, Book, BookMeta, Page, ReferenceEntry } from "./schema/book"
+import type { ShownDraft } from "./shown-draft"
 import { clampPan, contentSize, paperOrigin } from "./viewport"
 
 // 開いているブックと、その中で開いているもの。開いているものは 3 通り:
@@ -144,6 +145,19 @@ export const NO_PROPS = "none"
 // その場の編集の名前: 編集していなければ "none"、しているなら何の編集かをプラグインが kit.name で付けた名前（<プラグインの id>:<名前>）
 export type Editing = "none" | `${string}:${string}`
 
+// ステージが持つ、その場の編集: 名前と、その場の編集の下書き（書いている字などを、データを変えずに重ねて描く物。置いていなければ NO_EDITING_DRAFT）。
+// 下書きはその場の編集の中に持つので、編集を終える（"none" にする）と一緒に消える。プラグインに見せるのは名前だけ（editingOf）
+export type StageEditing = "none" | { name: Exclude<Editing, "none">; draft: ShownDraft | typeof NO_EDITING_DRAFT }
+export const NO_EDITING_DRAFT = "none"
+
+// ステージのその場の編集の名前（編集していなければ "none"）
+export const editingOf = (stage: Pick<Stage, "editing">): Editing =>
+  stage.editing === "none" ? "none" : stage.editing.name
+
+// ステージのその場の編集の下書き（無ければ NO_EDITING_DRAFT）
+export const editingDraftOf = (stage: Pick<Stage, "editing">): ShownDraft | typeof NO_EDITING_DRAFT =>
+  stage.editing === "none" ? NO_EDITING_DRAFT : stage.editing.draft
+
 export interface Stage {
   id: string
   opened: Opened | typeof NOTHING_OPENED // 何も開いていなければ NOTHING_OPENED
@@ -155,8 +169,8 @@ export interface Stage {
   edits: EditList
   placing: Placing | typeof NO_PLACING // 置こうとしている物（ツールボックスなどで選んだもの。置くか取り消すまで）
   selection: readonly string[] // 選んでいる物の id（開いているページのアイテムや、ページのフィールドの中の物）
-  // 選んでいる物を、今その場で何として編集しているか（選びが替わる・開くものが変わる・道具を替えると終わる）。編集していなければ "none"
-  editing: Editing
+  // 選んでいる物を、今その場で何として編集しているかと、その下書き（選びが替わる・開くものが変わる・道具を替えると終わる）。編集していなければ "none"
+  editing: StageEditing
   // 開いている道具のアイコン（at は出す所の画面の座標。null なら画面が決める）
   picker: { at: Point | null } | null
   // 初めの位置で表示領域の左上に置く紙の点（中身の載った印刷区画の左上。ビューが知らせる。開くたびに捨て、知らせるまでは null で紙の左上）
@@ -761,10 +775,18 @@ export function select(stage: Stage, ids: readonly string[]): Stage {
 }
 
 // 選んでいる物を、その場で編集し始める・終える（何も選んでいなければ始めない）
+// 名前が替われば、下書きは消える
 export function setEditing(stage: Stage, editing: Editing): Stage {
   if (previewing(stage)) return stage
   const next = stage.selection.length > 0 ? editing : "none"
-  return next === stage.editing ? stage : { ...stage, editing: next }
+  if (next === editingOf(stage)) return stage
+  return { ...stage, editing: next === "none" ? "none" : { name: next, draft: NO_EDITING_DRAFT } }
+}
+
+// その場の編集の下書きを draft にする（NO_EDITING_DRAFT なら消す）。その場の編集をしていなければ置かない
+export function previewEditing(stage: Stage, draft: ShownDraft | typeof NO_EDITING_DRAFT): Stage {
+  if (stage.editing === "none" || stage.editing.draft === draft) return stage
+  return { ...stage, editing: { ...stage.editing, draft } }
 }
 
 // 紙の置き場所（紙が無ければ NO_PAPER）

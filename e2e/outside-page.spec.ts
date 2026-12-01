@@ -1,10 +1,11 @@
 // ブックの外のページ（書庫ホームに直に置いたページ）を、ステージで開く
 import { BOOK_SCREEN_DEF, BOOK_SCREEN_URL, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { TO_TEXT_END } from "./helpers/keys"
 import { panel, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 const OUTSIDE = {
   kind: "page",
@@ -41,7 +42,7 @@ test("「画面を分割」で下に出た書庫のスクリーンでブック�
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await page.bringToFront()
-  await (await fromMenu(page, "画面を分割")).click()
+  await pickFromMenu(page, "画面を分割")
   const library = page.getByRole("list", { name: "書庫 の中身" })
   await library.getByRole("button", { name: "ブックの外のページ" }).dblclick()
   await expect(library).toHaveCount(0)
@@ -158,7 +159,7 @@ test.describe("マークダウンのブックの外のページの置換", () =>
     await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "左右に並べる" }).click()
     const source = page.getByRole("region", { name: "ソース" }).getByRole("textbox")
     await source.click()
-    await page.keyboard.press("ControlOrMeta+End")
+    await page.keyboard.press(TO_TEXT_END)
     await page.keyboard.insertText("と犬")
     await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("猫と猫と犬")
     await page.keyboard.press("ControlOrMeta+Alt+f")
@@ -229,7 +230,7 @@ test("ブックの外のページでも印刷プレビューを開け、変え�
   await page.bringToFront()
   await addBox(page, 200, 150, "一")
   const open = async () => {
-    await (await fromMenu(page, "印刷プレビュー")).click()
+    await pickFromMenu(page, "印刷プレビュー")
     await expect(panel(page)).toContainText("印刷プレビュー")
   }
   await open()

@@ -67,8 +67,22 @@ func (h *Hub) Leave(c *client) {
 // drop は窓を外す: 知らせの通り道を閉じ、その窓が知らせた warning も消す（h.mu を持って呼ぶ）
 func (h *Hub) drop(c *client) {
 	delete(h.clients, c.id)
+	if len(h.clients) == 0 {
+		h.windowsGoneAt = time.Now()
+	}
 	delete(h.windowWarnings, c.id)
+	delete(h.windowWarned, c.id)
 	close(c.ch)
+}
+
+// windowGrace は、つながっている窓が 0 になってから（起動してから）も、窓があるとみなす間。窓がリロードや常駐の起動し直しでつなぎ直すのを待つ
+const windowGrace = 30 * time.Second
+
+// noWindow は、つながっている窓が 1 つも無く、0 になってから windowGrace 過ぎたか（h.mu を持たずに呼ぶ）
+func (h *Hub) noWindow(now time.Time) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.clients) == 0 && now.Sub(h.windowsGoneAt) >= windowGrace
 }
 
 // SetView は、窓が見ているものと、利用者が直している物 editLocks（ページかブックの id → その中の物の id の並び）を覚える（seq が受けたものより古ければ覚えない）。

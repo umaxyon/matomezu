@@ -1,37 +1,59 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import {
   type Attempt,
   attempt,
+  beyondNormal,
   bunComplete,
   bunFailures,
   type Candidate,
   candidateOf,
   collect,
+  describePlan,
   errorLines,
+  type Failure,
+  FULL_RUN,
+  FULL_RUN_EVERY_MS,
   fastForward,
+  fullRunDue,
   GENERATED,
+  gather,
   git,
   goFailures,
   historyLine,
+  NET_SCREEN,
+  type NetTests,
+  type NetTouch,
+  netTouchOf,
+  notifyOnce,
+  type Plan,
   playwrightFailures,
   pushMain,
   type Regenerate,
+  type Report,
   rebuildsFor,
+  reportFor,
+  resultOf,
   runStep,
   type Stacked,
   type Step,
   type StepResult,
+  type Steps,
   stack,
+  stepsFor,
   succeeded,
   summary,
+  testAll,
   UNREAD_BY_TESTS,
   unreadByTests,
   withMainLock,
 } from "../../scripts/merge-queue"
+
+// main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
+const noFlock = !Bun.which("flock")
 
 const dirs: string[] = []
 afterEach(() => {
@@ -391,6 +413,24 @@ test("落ちたブランチは重ねた main とログの置き場を添え、ma
   ])
 })
 
+test("要約に、テストを流した回の流した物を、同じ物は 1 行にまとめて出す", () => {
+  const ran: Plan[] = [
+    { e2e: false, net: false, full: false },
+    { e2e: false, net: false, full: false },
+    { e2e: true, net: false, full: false },
+    { e2e: true, net: true, full: true },
+  ]
+  const lines = summary({ outcomes: [], regenerated: [], flaky: [], rebuilt: [], ran }).filter(l =>
+    l.startsWith("流した物"),
+  )
+  expect(lines).toEqual([
+    "流した物: e2eとホストをまたぐテストを外した",
+    "流した物: ホストをまたぐテストを外した",
+    `流した物: ${describePlan({ e2e: true, net: true, full: true })}`,
+  ])
+  expect(describePlan({ e2e: true, net: true, full: false })).toBe("全部")
+})
+
 test("履歴の 1 行は時刻・ブランチ・sha・行き先・理由をタブで区切る", () => {
   const at = new Date("2026-01-02T03:04:05Z")
   const sha = "a".repeat(40)
@@ -526,22 +566,25 @@ test("表のファイルを、テストが流すコードが読まない", () =>
 
 const passed: StepResult[] = [{ step: "fake", ok: true, failures: [], log: "", rerun: "none" }]
 
-test("テストのあと main がテストの結果を変えない物だけで進んでいれば、流し直さずに重ね直して入れる", async () => {
-  const r = repo()
-  r.commit("docs/concept.md", "a\n", "docs")
-  const b1 = r.branch("b1", "b1.txt", "1\n")
-  let runs = 0
-  const a = await attempt({ main: r.main, queue: r.queue, logs: tmp() }, [b1], async () => {
-    if (runs++ === 0) r.commit("docs/concept.md", "b\n", "docs moves")
-    return passed
-  })
-  expect(runs).toBe(1)
-  expect(a.kind).toBe("merged")
-  expect(readFileSync(join(r.main, "docs/concept.md"), "utf8")).toBe("b\n")
-  expect(readFileSync(join(r.main, "b1.txt"), "utf8")).toBe("1\n")
-})
+test.skipIf(noFlock)(
+  "テストのあと main がテストの結果を変えない物だけで進んでいれば、流し直さずに重ね直して入れる",
+  async () => {
+    const r = repo()
+    r.commit("docs/concept.md", "a\n", "docs")
+    const b1 = r.branch("b1", "b1.txt", "1\n")
+    let runs = 0
+    const a = await attempt({ main: r.main, queue: r.queue, logs: tmp() }, [b1], async () => {
+      if (runs++ === 0) r.commit("docs/concept.md", "b\n", "docs moves")
+      return passed
+    })
+    expect(runs).toBe(1)
+    expect(a.kind).toBe("merged")
+    expect(readFileSync(join(r.main, "docs/concept.md"), "utf8")).toBe("b\n")
+    expect(readFileSync(join(r.main, "b1.txt"), "utf8")).toBe("1\n")
+  },
+)
 
-test("テストのあと main がほかの物で進んでいれば、重ね直してテストを流し直す", async () => {
+test.skipIf(noFlock)("テストのあと main がほかの物で進んでいれば、重ね直してテストを流し直す", async () => {
   const r = repo()
   const b1 = r.branch("b1", "b1.txt", "1\n")
   let runs = 0
@@ -553,7 +596,182 @@ test("テストのあと main がほかの物で進んでいれば、重ね直�
   expect(a.kind).toBe("merged")
 })
 
-test("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
+test("e2e は、どれも中身の直しで、テストの読まない md か e2e の読まない scripts/・test/ の物なら流さない", () => {
+  const reads = new Set(["scripts/e2e-build.ts", "test/lineup.ts"])
+  const none: NetTouch = () => false
+  const e2e = (diff: string) => stepsFor(diff, reads, none).e2e
+  expect(e2e("")).toBe(false)
+  expect(e2e("M\tscripts/merge-queue.ts\nM\ttest/scripts/merge-queue.test.ts\nM\tdocs/a.md")).toBe(false)
+  expect(e2e("M\tscripts/e2e-build.ts")).toBe(true)
+  expect(e2e("M\ttest/lineup.ts")).toBe(true)
+  expect(e2e("M\tweb/src/ui/a.ts")).toBe(true)
+  expect(e2e("M\tinternal/server/a.go")).toBe(true)
+  expect(e2e("M\te2e/a.spec.ts")).toBe(true)
+  expect(e2e("A\tscripts/new.ts")).toBe(true)
+  expect(e2e("R100\tscripts/a.ts\tscripts/b.ts")).toBe(true)
+})
+
+test("ホストをまたぐテストは、印の付いたテストか、その Go のテストのパッケージと import するパッケージのソースか、@net が確かめる画面が変わったら流す", () => {
+  const d = tmp()
+  const put = (rel: string, text: string) => {
+    mkdirSync(dirname(join(d, rel)), { recursive: true })
+    writeFileSync(join(d, rel), text)
+  }
+  put("go.mod", "module example.com/m\n\ngo 1.27\n")
+  put(
+    "internal/server/peer_test.go",
+    'import (\n\t"testing"\n\t"example.com/m/internal/peer"\n)\n\nfunc TestX(t *testing.T) {\n\tt.Parallel()\n\tcrossesHosts(t)\n}\n',
+  )
+  put("internal/server/book_test.go", "func TestY(t *testing.T) {\n\tt.Parallel()\n}\n")
+  put("internal/storage/storage_test.go", "func TestZ(t *testing.T) {\n\tt.Parallel()\n}\n")
+  put("e2e/pairing.spec.ts", 'test("a", { tag: "@net" }, async () => {})\n')
+  put("e2e/book.spec.ts", 'test("b", async () => {})\n')
+  const touch = netTouchOf(d)
+  const net = (diff: string) => stepsFor(diff, new Set(), touch).net
+  expect(net("M\tinternal/server/peer_test.go")).toBe(true)
+  expect(net("M\tinternal/server/book.go")).toBe(true)
+  expect(net("D\tinternal/peer/mdns.go")).toBe(true)
+  expect(net("M\te2e/pairing.spec.ts")).toBe(true)
+  expect(net(`M\t${NET_SCREEN}index.ts`)).toBe(true)
+  expect(net("R100\tinternal/storage/old.go\tinternal/server/peer.go")).toBe(true)
+  expect(
+    net(
+      "M\tinternal/server/book_test.go\nM\tinternal/storage/storage.go\nM\tinternal/engine/engine.js\nM\te2e/book.spec.ts\nM\tweb/src/plugins/base/index.ts",
+    ),
+  ).toBe(false)
+})
+
+// testAll の作り物の段: cmd を sh で流し、名前を ran に書く
+function fakeSteps(go: string, e2e: string): Steps {
+  const step = (name: string, script: string): Step => ({
+    step: name,
+    cmd: ["sh", "-c", `echo ${name} >> ran; ${script}`],
+    failures: () => [{ step: name, where: "", title: "" }],
+  })
+  return {
+    install: ["sh", "-c", "true"],
+    light: [step("unit", "true")],
+    go: () => step("go", go),
+    e2e: () => step("e2e", e2e),
+  }
+}
+const ranIn = (d: string) => readFileSync(join(d, "ran"), "utf8").split("\n").filter(Boolean).sort()
+const stepsOf = (rs: StepResult[]) => rs.map(r => `${r.step}:${r.ok}`)
+const plain = { net: false, full: false }
+
+test("go が通れば、go と e2e を同時に流して両方を返す。e2e を流さない回は go だけ", async () => {
+  const d = tmp()
+  const both = await testAll(d, join(d, "logs"), { e2e: true, ...plain }, fakeSteps("true", "true"))
+  expect(stepsOf(both)).toEqual(["unit:true", "go:true", "e2e:true"])
+  const d2 = tmp()
+  const goOnly = await testAll(d2, join(d2, "logs"), { e2e: false, ...plain }, fakeSteps("true", "true"))
+  expect(stepsOf(goOnly)).toEqual(["unit:true", "go:true"])
+  expect(ranIn(d2)).toEqual(["go", "unit"])
+})
+
+// 止めるのはプロセスのグループごと（キューは Linux で動く）
+test.skipIf(process.platform === "win32")("go が落ちたら e2e を止め、e2e の結果は返さない", async () => {
+  const d = tmp()
+  const started = Date.now()
+  const steps = fakeSteps("sleep 1; exit 1", "sleep 30; touch finished")
+  const rs = await testAll(d, join(d, "logs"), { e2e: true, ...plain }, steps)
+  expect(stepsOf(rs)).toEqual(["unit:true", "go:false"])
+  expect(Date.now() - started).toBeLessThan(20_000)
+  expect(existsSync(join(d, "finished"))).toBe(false)
+})
+
+test("全部を流すのは、全部を流して通った記録が無いか、そこから 5 時間がたったあと", () => {
+  const d = tmp()
+  const at = new Date("2026-12-01T00:00:00Z")
+  expect(fullRunDue(d, at)).toBe(true)
+  writeFileSync(join(d, FULL_RUN), at.toISOString())
+  expect(fullRunDue(d, new Date(at.getTime() + FULL_RUN_EVERY_MS - 1))).toBe(false)
+  expect(fullRunDue(d, new Date(at.getTime() + FULL_RUN_EVERY_MS))).toBe(true)
+})
+
+test.skipIf(noFlock)(
+  "全部を流す回が通ったら始まりの時刻を残し、5 時間のうちは差分で選ぶ。落ちた回は残さない",
+  async () => {
+    const r = repo()
+    const logs = tmp()
+    const plans: Plan[] = []
+    const record = (results: StepResult[]) => async (_q: string, _l: string, plan: Plan) => {
+      plans.push(plan)
+      return results
+    }
+    const t0 = new Date("2026-12-01T00:00:00Z")
+    const failed: StepResult[] = [{ step: "fake", ok: false, failures: [], log: "", rerun: "none" }]
+    const b1 = r.branch("b1", "scripts/x.ts", "1\n")
+    expect((await attempt({ main: r.main, queue: r.queue, logs }, [b1], record(failed), () => t0)).kind).toBe("failed")
+    expect(existsSync(join(logs, FULL_RUN))).toBe(false)
+    expect((await attempt({ main: r.main, queue: r.queue, logs }, [b1], record(passed), () => t0)).kind).toBe("merged")
+    expect(readFileSync(join(logs, FULL_RUN), "utf8")).toBe(t0.toISOString())
+    const b2 = r.branch("b2", "scripts/x.ts", "2\n")
+    const later = new Date(t0.getTime() + 60_000)
+    await attempt({ main: r.main, queue: r.queue, logs }, [b2], record(passed), () => later)
+    const full = { e2e: true, net: true, full: true, normal: { e2e: true, net: false } }
+    expect(plans).toEqual([full, full, { e2e: false, net: false, full: false }])
+    expect(readFileSync(join(logs, FULL_RUN), "utf8")).toBe(t0.toISOString())
+  },
+)
+
+test("ふだんは外すテストだけが落ちたかは、ふだんの回の選びと印の付いたテストで決める", () => {
+  const net: NetTests = { go: new Set(["TestPaired"]), e2e: new Set(["pairing.spec.ts"]) }
+  const failedWith = (...failures: Failure[]): StepResult[] => [
+    { step: "go", ok: true, failures: [], log: "", rerun: "none" },
+    ...failures.map((f): StepResult => ({ step: f.step, ok: false, failures: [f], log: "", rerun: "passed" })),
+  ]
+  const go = (title: string): Failure => ({ step: "go", where: "example.com/m/internal/server", title })
+  const e2e = (where: string): Failure => ({ step: "e2e", where, title: "t" })
+  const skipped = { e2e: false, net: false }
+  expect(beyondNormal(failedWith(go("TestPaired"), e2e("book.spec.ts:3")), skipped, net)).toHaveLength(2)
+  expect(beyondNormal(failedWith(e2e("pairing.spec.ts:9")), { e2e: true, net: false }, net)).toHaveLength(1)
+  expect(beyondNormal(failedWith(e2e("book.spec.ts:3")), { e2e: true, net: false }, net)).toBeUndefined()
+  expect(beyondNormal(failedWith(go("TestBook")), skipped, net)).toBeUndefined()
+  expect(beyondNormal(failedWith(go("TestPaired")), { e2e: false, net: true }, net)).toBeUndefined()
+  expect(beyondNormal(failedWith({ step: "unit", where: "a.test.ts", title: "x" }), skipped, net)).toBeUndefined()
+  expect(beyondNormal([{ step: "go", ok: false, failures: [], log: "", rerun: "none" }], skipped, net)).toBeUndefined()
+})
+
+test("全部を流す回の落ちは、同じ物を 1 回だけ知らせる", () => {
+  const d = tmp()
+  const a: Failure = { step: "go", where: "p", title: "TestA" }
+  const b: Failure = { step: "e2e", where: "x.spec.ts:1", title: "t" }
+  expect(notifyOnce(d, [a])).toEqual([a])
+  expect(notifyOnce(d, [a, b])).toEqual([b])
+  expect(notifyOnce(d, [a, b])).toEqual([])
+  const lines = summary({ outcomes: [], regenerated: [], flaky: [], rebuilt: [], fullOnly: [a, b], notify: [b] })
+  expect(lines.filter(l => l.startsWith("次: main_manager"))).toHaveLength(1)
+  expect(lines.some(l => l.startsWith("全部を流した回で、ふだんは外すテストだけが落ちた（入れた）"))).toBe(true)
+})
+
+test.skipIf(noFlock)(
+  "全部を流す回で、ふだんは外すテストだけが落ちたら入れて返し、全部を流した記録は残さない",
+  async () => {
+    const r = repo()
+    const logs = tmp()
+    const e2eOnly: StepResult[] = [
+      {
+        step: "e2e",
+        ok: false,
+        failures: [{ step: "e2e", where: "book.spec.ts:3", title: "t" }],
+        log: "",
+        rerun: "passed",
+      },
+    ]
+    r.commit("scripts/x.ts", "0\n", "x")
+    const b2 = r.branch("b2", "scripts/x.ts", "2\n")
+    const a = await attempt({ main: r.main, queue: r.queue, logs }, [b2], async () => e2eOnly)
+    expect(a.kind).toBe("merged")
+    expect(a.kind === "merged" && a.fullOnly).toEqual(e2eOnly[0]?.failures)
+    expect(existsSync(join(logs, FULL_RUN))).toBe(false)
+    // ふだんも流すテスト（新しいファイルを足した回の e2e）が落ちたら外す
+    const b3 = r.branch("b3", "scripts/y.ts", "3\n")
+    expect((await attempt({ main: r.main, queue: r.queue, logs }, [b3], async () => e2eOnly)).kind).toBe("failed")
+  },
+)
+
+test.skipIf(noFlock)("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
   const { main } = repo()
   const common = join(main, ".git")
   const order: string[] = []
@@ -578,4 +796,49 @@ test("main を進めるロックは 1 本ずつで、先に持った物が放す
   release()
   await Promise.all([first, second])
   expect(order).toEqual(["first", "first done", "second"])
+})
+
+test("ロックを取った回は、並んでいるほかの頼みを、並んだ順に一緒に重ねる（自分・結果の書いてある頼み・同じブランチの頼みは除く）", () => {
+  const common = mkdtempSync(join(tmpdir(), "merge-queue-gather-"))
+  dirs.push(common)
+  mkdirSync(join(common, "merge-queue", "requests"), { recursive: true })
+  const req = (pid: number, branch: string) => ({
+    branch,
+    sha: String(pid).repeat(40),
+    worktree: `/w/${pid}`,
+    pid,
+    at: `2026-01-01T00:00:0${7 - pid}Z`,
+  })
+  writeFileSync(resultOf(common, 3), "{}")
+  const queued = [
+    req(1, "feat/me"),
+    req(2, "feat/a"),
+    req(3, "feat/done"),
+    req(4, "feat/mine"),
+    req(5, "feat/a"),
+    req(6, "feat/b"),
+  ]
+  const got = gather(common, resultOf(common, 1), [{ name: "feat/mine", sha: "x" }], queued)
+  expect(got.map(g => g.candidate.name)).toEqual(["feat/b", "feat/a"])
+  expect(got.map(g => g.result)).toEqual([resultOf(common, 6), resultOf(common, 5)])
+})
+
+test("一緒に流した頼みには、そのブランチの行き先と作り直して解いた物だけを返し、行き先の無いブランチは main-side にする", () => {
+  const report: Report = {
+    outcomes: [
+      { name: "feat/a", sha: "1", kind: "merged" },
+      { name: "feat/b", sha: "2", kind: "failed", base: "m", logs: "/l", why: ["unit"] },
+    ],
+    regenerated: [{ name: "feat/a", sha: "1" }],
+    flaky: [],
+    pushed: { ok: true },
+    rebuilt: ["web"],
+  }
+  expect(reportFor(report, [{ name: "feat/b", sha: "2" }])).toEqual({
+    ...report,
+    outcomes: report.outcomes.slice(1),
+    regenerated: [],
+  })
+  expect(reportFor(report, [{ name: "feat/a", sha: "1" }]).regenerated).toEqual([{ name: "feat/a", sha: "1" }])
+  expect(reportFor(report, [{ name: "feat/c", sha: "9" }]).outcomes.map(o => o.kind)).toEqual(["main-side"])
 })

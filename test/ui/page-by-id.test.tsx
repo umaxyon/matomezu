@@ -77,7 +77,7 @@ test("ステージの外で見るだけに描くページの中は、置いた�
 })
 
 test("useItem も、引けるのは開いている物の中のページのアイテムだけ（ほかのブックのページのアイテムは引けない）", () => {
-  const item = { id: "n1", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: "箱" } }
+  const item = { id: "n1", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: {} }
   const A = testBook("x", "エックス", [drawingPage("px1", { items: [item] })])
   const B = testBook("y", "ワイ", [drawingPage("py", { items: [{ ...item, id: "n2" }] })])
   const instance = createMatomezu({

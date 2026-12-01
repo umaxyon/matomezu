@@ -36,6 +36,7 @@ const (
 	reasonRallyLimit  = "rally-limit"
 	reasonHopLimit    = "hop-limit"
 	reasonCancelled   = "cancelled" // 承認待ちのまま終わった
+	reasonNoWindow    = "no-window" // 受けるホストに、つながっている窓が無い
 )
 
 // undeliveredReasons は、ほかのホストへ運ぶときの答えの理由 → 届かなかった結果の理由（無い物は refused）
@@ -51,6 +52,7 @@ var undeliveredReasons = map[string]string{
 	"unknown-host":      reasonUnreachable,
 	"protocol-mismatch": reasonUnreachable,
 	"host-closed":       reasonUnreachable,
+	"no-window":         reasonNoWindow,
 }
 
 // undeliveredReason は、運ぶときの答えの理由 reason の、届かなかった結果の理由

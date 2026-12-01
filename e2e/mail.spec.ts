@@ -16,7 +16,7 @@ import {
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { addBox, items } from "./helpers/paper"
-import { fromMenu } from "./helpers/stage-menu"
+import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
 
 // 郵便箱の画面と、その受信トレイの行・選んだ郵便
@@ -195,9 +195,9 @@ test("フッタの封筒で郵便箱を開け閉めし、受信トレイの中�
   await expect.poll(async () => (await mailbox(page)).every(m => !!m.seenAt)).toBe(true)
   await page.keyboard.press("Escape")
   await expect(mailboxPane(page)).toHaveCount(0)
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(mailboxPane(page)).toBeVisible()
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(mailboxPane(page)).toHaveCount(0)
 })
 
@@ -339,19 +339,19 @@ test("フッタの封筒で郵便箱のスクリーンを開くと、コンテ�
     .click()
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
   // 戻る 1 回で、郵便箱のスクリーンが閉じ、コントロールセンターのコンテンツエリアも郵便箱のまま
   await page.goBack()
   await expect(panes).toHaveCount(0)
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(tile("郵便箱")).toHaveAttribute("aria-pressed", "true")
   // もう一度開いた所から封筒を押すと、コントロールセンターはプロジェクトに戻る
   await page.goBack()
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
   await page.getByRole("button", { name: "郵便箱を閉じる" }).filter({ visible: true }).click()
-  await (await fromMenu(page, "コントロールセンター")).click()
+  await pickFromMenu(page, "コントロールセンター")
   await expect(tile("郵便箱")).toHaveAttribute("aria-pressed", "false")
   await expect(tile("プロジェクト")).toHaveAttribute("aria-pressed", "true")
 })
@@ -362,7 +362,7 @@ test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい�
   await ready(page)
   for (let n = 1; n <= 35; n++)
     await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: `行${n}` } })
-  await (await fromMenu(page, "郵便箱")).click()
+  await pickFromMenu(page, "郵便箱")
   const pane = mailboxPane(page)
   await expect(rows(page)).toHaveCount(30)
   await expect(pane.getByText("1–30 / 35")).toBeVisible()
@@ -397,4 +397,29 @@ test("コントロールセンターの郵便箱は、下のワークルーム�
   const shown = await stillBox(band)
   expect(shown.y + shown.height).toBeLessThanOrEqual(room.y)
   expect(area.y + area.height).toBeLessThan(room.y)
+})
+
+test("AI がアンサーシートを開くとクエスチョン郵便が質問のタブに届き、行に「未開封」の印が出る。開くで最初の問いを見ると「回答中」になる。AI のタブには出ない", async ({
+  page,
+}) => {
+  await ready(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, binder } = asked.result as { book: string; binder: string }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
+  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+  await (await fromMenu(page, "郵便箱")).click()
+  const tabs = mailboxPane(page).getByRole("tab")
+  await expect(tabs).toHaveText(["質問1", "AI", "人"])
+  await expect(rows(page)).toHaveCount(0)
+  await tabs.first().click()
+  const row = rows(page).first()
+  await expect(row).toContainText("配置の相談")
+  await expect(row).toContainText("未開封")
+  await row.getByRole("button").click()
+  await letter(page).getByRole("button", { name: "開く", exact: true }).click()
+  await expect(row).toContainText("回答中")
 })

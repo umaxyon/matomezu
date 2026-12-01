@@ -51,7 +51,7 @@ func nextChanged(t *testing.T, lines <-chan string) string {
 // 書庫ホームの直下のページ h1 に箱 a を置いた物と、a に付けた読まれていない伝言 c-h1、ブックの外のバインダ n1 の中のページ n1b に四角 s を描いた物と、s に付けた読まれていない伝言 c-n1b
 const (
 	outsideH1 = `{"kind":"page","id":"h1","type":"@matomezu/drawing:drawing","title":"H1","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
-		`{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{"caption":"A","rule":true,"body":"","captionAlign":"center","bodyAlign":"left"}}]}`
+		`{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"a-b0","text":"A"}]}]}`
 	outsideH1Note  = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
 	outsideN1b     = `{"kind":"page","id":"n1b","type":"@matomezu/slide-page:slide","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","slide":[{"id":"s","item":"@matomezu/slide:slide-rectangle","x":30,"y":40,"w":60,"h":20,"props":{}}]}`
 	outsideN1bNote = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`

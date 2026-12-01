@@ -6,7 +6,7 @@ import type { WindowState } from "../../../web/src/core/window"
 import { MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
 import { mailboxFromOf } from "../../../web/src/plugins/base/mail/hooks"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
-import { MAILBOX_PICKED, MAILBOX_SENDER_TAB } from "../../../web/src/plugins/base/mail/states"
+import { MAILBOX_PICKED, MAILBOX_TAB } from "../../../web/src/plugins/base/mail/states"
 import { showBookInUpperRow, stageAboveLower } from "../../../web/src/plugins/base/window/lower-row"
 import { NO_STAGE } from "../../../web/src/store/dialogs"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
@@ -58,7 +58,7 @@ function setup() {
       ...(args === undefined ? [] : [args]),
     )
   const picked = () => pluginValueOf(state.getState().pluginValues, of(MAILBOX), MAILBOX_PICKED)
-  const tab = () => pluginValueOf(state.getState().pluginValues, of(MAILBOX), MAILBOX_SENDER_TAB)
+  const tab = () => pluginValueOf(state.getState().pluginValues, of(MAILBOX), MAILBOX_TAB)
   const seen = (title: string) => !!mailboxOf(state.getState().records).find(m => m.id === id[title])?.seenAt
   const stages = () => win().screens.flatMap(s => s.stages?.stages ?? [])
   return { store, win, of, run, picked, tab, seen, stages, id }
@@ -115,7 +115,7 @@ test("コントロールセンター（定義の viewsInside で郵便箱の画�
   run(center, "mailbox-open", { mail: id.u1 })
   expect(of(MAILBOX)).toBe("")
   const values = store.state.getState().pluginValues
-  expect([pluginValueOf(values, center, MAILBOX_SENDER_TAB), pluginValueOf(values, center, MAILBOX_PICKED)]).toEqual([
+  expect([pluginValueOf(values, center, MAILBOX_TAB), pluginValueOf(values, center, MAILBOX_PICKED)]).toEqual([
     "user",
     id.u1,
   ])

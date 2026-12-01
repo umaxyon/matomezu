@@ -3,18 +3,11 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { git, HISTORY, queueDir } from "../../scripts/merge-queue"
-import {
-  CASES,
-  casesStep,
-  enterDirect,
-  nextStep,
-  queuedRequests,
-  type Request,
-  refusal,
-  requestsDir,
-  type Situation,
-} from "../../scripts/merge-request"
+import { git, HISTORY, queueDir, queuedRequests, type Request, requestsDir } from "../../scripts/merge-queue"
+import { CASES, casesStep, enterDirect, nextStep, refusal, type Situation } from "../../scripts/merge-request"
+
+// main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
+const noFlock = !Bun.which("flock")
 
 const dirs: string[] = []
 afterEach(() => {
@@ -43,7 +36,7 @@ test("未コミット・main の未取り込み・main 自身・main に入っ�
   expect(refusal({ ...ready, queued: [req()] })).toBeUndefined()
 })
 
-test("並んでいる印を読み、プロセスの無い印と読めない印は消す", () => {
+test("並んでいる印を読み、プロセスの無い印（その結果とログも）と読めない印は消す", () => {
   const common = mkdtempSync(join(tmpdir(), "merge-request-"))
   dirs.push(common)
   const dir = requestsDir(common)
@@ -53,11 +46,15 @@ test("並んでいる印を読み、プロセスの無い印と読めない印�
   writeFileSync(join(dir, "3.json"), "{")
   writeFileSync(join(dir, "1.log"), "")
   writeFileSync(join(dir, "1.result"), "{}")
+  writeFileSync(join(dir, "2.result"), "{}")
+  writeFileSync(join(dir, "2.log"), "")
   expect(queuedRequests(common, pid => pid === 1).map(r => r.pid)).toEqual([1])
   expect(existsSync(join(dir, "2.json"))).toBe(false)
   expect(existsSync(join(dir, "3.json"))).toBe(false)
   expect(existsSync(join(dir, "1.log"))).toBe(true)
   expect(existsSync(join(dir, "1.result"))).toBe(true)
+  expect(existsSync(join(dir, "2.result"))).toBe(false)
+  expect(existsSync(join(dir, "2.log"))).toBe(false)
 })
 
 test("外された物には、重ねた main を添えて次にする事を返し、入った物には返さない", () => {
@@ -96,7 +93,7 @@ function directRepo() {
   return { main, origin, commit, base, c: { name: "b1", sha } }
 }
 
-test("並ばずに入れる物は main を ff して push し、HISTORY に direct の 1 行を足す", async () => {
+test.skipIf(noFlock)("並ばずに入れる物は main を ff して push し、HISTORY に direct の 1 行を足す", async () => {
   const r = directRepo()
   expect(await enterDirect(r.main, r.c, r.base)).toEqual({ kind: "direct", pushed: { ok: true } })
   expect(git(r.main, "rev-parse", "refs/heads/main")).toBe(r.c.sha)
@@ -105,7 +102,7 @@ test("並ばずに入れる物は main を ff して push し、HISTORY に dire
   expect(history.split("\t").slice(1, 4)).toEqual(["b1", r.c.sha.slice(0, 8), "direct"])
 })
 
-test("確かめた後に main が進んだか、main の worktree に未コミットがあれば、入れない", async () => {
+test.skipIf(noFlock)("確かめた後に main が進んだか、main の worktree に未コミットがあれば、入れない", async () => {
   const r = directRepo()
   writeFileSync(join(r.main, "docs/a.md"), "edited\n")
   expect(await enterDirect(r.main, r.c, r.base)).toEqual({ kind: "dirty" })
@@ -115,7 +112,7 @@ test("確かめた後に main が進んだか、main の worktree に未コミ�
   expect(existsSync(join(queueDir(join(r.main, ".git")), HISTORY))).toBe(false)
 })
 
-test("キューに並んでいる候補と衝突するなら入れずに yield を返し、衝突しなければ入れる", async () => {
+test.skipIf(noFlock)("キューに並んでいる候補と衝突するなら入れずに yield を返し、衝突しなければ入れる", async () => {
   const r = directRepo()
   const queuedOn = (name: string, file: string, text: string) => {
     git(r.main, "checkout", "-q", "-b", name, r.base)

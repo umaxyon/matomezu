@@ -24,8 +24,8 @@ test("箱の右クリックの「AIに示す」で 5 つの種類を選ぶスタ
   await pickMark(page, box, "ツナギドリ")
   const bird = page.getByRole("button", { name: "ツナギドリ" })
   await expect(bird).toHaveCount(1)
-  // 足元は箱の上の辺のあたり
-  const b = (await box.boundingBox())!
+  // 足元は、押したブロックの上の辺のあたり（箱の中の字を押すと、そのブロックに付ける）
+  const b = (await box.locator("[data-block]").boundingBox())!
   const w = (await bird.boundingBox())!
   expect(Math.abs(w.y + w.height - b.y)).toBeLessThan(12)
   await bird.click()
@@ -89,7 +89,8 @@ test("箱の上の辺が画面の外に出ると、鳥はマークポインタ�
   await expect(bird).toHaveCount(1)
   const stage = (await page.locator("[data-stage]").boundingBox())!
   // 紙を上へずらして、箱を画面の上の外へ出す
-  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height - 20)
+  // ステージの下の縁に沿うボタンの並びに当たらない所で回す
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height - 80)
   await page.mouse.wheel(0, 300)
   const pointer = page.getByRole("button", { name: "一を見せる" })
   await expect(pointer).toHaveCount(1)

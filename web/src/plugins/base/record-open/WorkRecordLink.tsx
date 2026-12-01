@@ -4,11 +4,12 @@
 import { useCallback, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { useMessages, useT } from "../../../ui/i18n"
+import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { type BookWork, bookWorkOf } from "../participant/activity"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
-import { NO_RECORD_PARENT, type RecordOpener, type RecordRef, useRecordOpener } from "./hooks"
+import { NO_RECORD_PARENT, openerOrigin, type RecordOpener, type RecordRef, useRecordOpener } from "./hooks"
 import styles from "./WorkRecordLink.module.css"
 
 // ブック book が作業のレコードのワーカーブックなら、その作業のレコードの種類・id・短く呼ぶ名前（例: M-0106）。
@@ -22,7 +23,12 @@ export function WorkRecordLink({ book }: { book: string }) {
   const found = useBookWork(book)
   const opener = useRecordOpener(found.subject)
   if (found.subject === "" || !opener) return null
-  return <Link opener={opener} to={{ kind: found.subject, id: found.id, of: NO_RECORD_PARENT }} label={found.label} />
+  // 種類の開き方のフックが投げたら、リンクを出さない
+  return (
+    <PluginViewBoundary origin={openerOrigin(found.subject)} fallback={null}>
+      <Link opener={opener} to={{ kind: found.subject, id: found.id, of: NO_RECORD_PARENT }} label={found.label} />
+    </PluginViewBoundary>
+  )
 }
 
 function Link({ opener, to, label }: { opener: RecordOpener; to: RecordRef; label: string }) {
