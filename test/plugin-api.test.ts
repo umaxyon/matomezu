@@ -61,6 +61,7 @@ test("matomezu が出す名前", () => {
     "BACKGROUND_PRINT",
     "BLOCK_RULE",
     "BODY_MAX",
+    "BlockLinesSchema",
     "BlockSchema",
     "CANNOT_PLACE",
     "CANNOT_RESIZE",
@@ -327,6 +328,7 @@ test("matomezu が出す名前", () => {
     "survivesRenewedIds",
     "textColorId",
     "textColorRef",
+    "textForLines",
     "textNew",
     "textPatch",
     "textProps",
@@ -689,6 +691,7 @@ test("matomezu/testing が出す名前", () => {
     "openedIn",
     "placeAdded",
     "stagePlacesOf",
+    "takeStoppedViews",
     "withStagePlaces",
   ])
 })
