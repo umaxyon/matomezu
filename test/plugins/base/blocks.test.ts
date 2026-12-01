@@ -121,3 +121,11 @@ test("列の端をつかんで動かすと幅が変わる。中央寄せは両�
   expect(blockWidthAfter({ align: "right", width: 100 }, INNER, LEAST, "left", -200)).toBe(FULL_WIDTH)
   expect(blockWidthAfter({ align: "left", width: 100 }, INNER, LEAST, "right", -200)).toBe(LEAST)
 })
+
+test("置いたときの幅は、1 行のブロックなら改行を空白でつないだ行で測り、折り返すブロックなら最初の行で測る", () => {
+  const text = "上の行\n下の行"
+  expect(blocksPlaceWidth([{ id: "a", text, align: "left", lines: "single" }])).toBe(
+    Math.ceil(textWidth("上の行 下の行", L.body)),
+  )
+  expect(blocksPlaceWidth([{ id: "a", text, align: "left" }])).toBe(Math.ceil(textWidth("上の行", L.body)))
+})
