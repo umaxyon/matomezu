@@ -193,7 +193,7 @@ func Handler(o Options) http.Handler {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		o.Hub.DropHeld(body.Host, body.ID)
+		o.Hub.DropHeldMessage(body.Host, body.ID)
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
 	mux.Handle("POST /api/hosts/firewall", o.screen(func(w http.ResponseWriter, r *http.Request) {

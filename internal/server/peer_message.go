@@ -116,10 +116,10 @@ func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base
 	}
 }
 
-// mayPassLater は、頼みの失敗 err が、あとで通り得る物か: つなげなかった・TLS を結べなかった・答えが無い。
-// ペアリングしていない・鍵が合わない・常駐間通信プロトコルの版が合わない・相手が受けなかったと答えた、は送り直しても通らない
+// mayPassLater は、届いていない頼みの失敗 err（ペアリングしていない・版が合わない・相手が受けなかったと答えた、を除く）が、あとで通り得る物か:
+// つなげなかった・TLS を結べなかった。鍵が合わない相手は、送り直しても通らない
 func mayPassLater(err error) bool {
-	return !errors.Is(err, peer.ErrNotPaired) && !errors.Is(err, peer.ErrKeyMismatch) && !errors.As(err, new(peer.ProtocolMismatchError)) && !errors.As(err, new(answeredError))
+	return !errors.Is(err, peer.ErrKeyMismatch)
 }
 
 // answeredError は、相手が 200 でない答えで封筒を受けなかったこと（受けていないと相手が言った）

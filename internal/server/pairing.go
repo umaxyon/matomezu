@@ -419,7 +419,7 @@ func (h *Hub) followPeers(e *hostEntrance) {
 	h.mu.Lock()
 	h.followPeerLines(known, asUser)
 	h.mu.Unlock()
-	h.dropHeldIf(func(id string) bool { return !known[id] }, "this host is not paired with that host any more")
+	h.dropHeldMessagesIf(func(id string) bool { return !known[id] }, "this host is not paired with that host any more")
 	h.followReverse(e)
 	for _, in := range dropped {
 		peer.CloseReverse(in)
@@ -747,7 +747,7 @@ type peerHeard struct {
 // noteConnected は、ペアリングしたホスト id とつながったと確かめたとき: そのホストへの未配達のメッセージを送り直し、聞いた物 heard（nil なら聞いていない）がレコードと違うか、
 // レコードの最後につながった時刻が connectedStampEvery より古ければ、レコードを書き直す（ps.mu を持たずに呼ぶ）
 func (h *Hub) noteConnected(id string, heard *peerHeard) {
-	go h.resendHeld(id, true) // そのホストへの未配達のメッセージを送り直す（held_message.go）
+	go h.resendHeldMessages(id, true) // そのホストへの未配達のメッセージを送り直す（held_message.go）
 	for _, r := range h.pairedHostRecords() {
 		if r.HostID != id {
 			continue

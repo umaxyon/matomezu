@@ -72,7 +72,7 @@ export const NETWORK_MESSAGES = defineMessages({
   Close: { en: "Close", ja: "閉じる" },
   "Undelivered messages": { en: "Undelivered messages", ja: "未配達のメッセージ" },
   "{count} undelivered messages": { en: "{count} undelivered messages", ja: "未配達のメッセージ {count} 通" },
-  "They are sent again when this host connects with that host": {
+  "They are sent again when this host connects with that host (dropped after 24 hours)": {
     en: "They are sent again when this host connects with that host (dropped after 24 hours)",
     ja: "つながったら送り直します（24 時間で捨てます）",
   },
