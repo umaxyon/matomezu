@@ -21,7 +21,6 @@ import {
   usePage,
   usePluginState,
   useResetPluginState,
-  useSetPluginState,
   useStage,
 } from "../../../plugin-api/ui"
 import { type Block, DRAG_START, FULL_WIDTH, toggledSelection } from "../../base"
@@ -40,7 +39,7 @@ import { BlockBar, BoxBar } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import { ADDED_WRITE, BLOCK_WRITE, type BOX, BOX_BLOCKS_SCOPE, BOX_TOKENS, PLACED_WRITE } from "./box"
 import { BOX_SET_BLOCK } from "./commands"
-import { addAlignOf, BOX_ADD_ALIGN, BOX_WRITE_START } from "./in-place"
+import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_SET_ADD_LOOK, BOX_WRITE_START } from "./in-place"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
@@ -80,15 +79,15 @@ export function BoxView({
   // その場で書いているブロック（今あるブロックか、一番下に足すブロック。書いていなければ undefined）
   const adding = only === id && (editing === ADDED_WRITE || editing === PLACED_WRITE)
   const writing = editing === BLOCK_WRITE && stored.some(b => b.id === only) ? only : adding ? NEW_BLOCK_ID : undefined
-  // 足すブロックの横の寄せ（書いていない間に残っていれば消す）
-  const addAlign = usePluginState(kit, BOX_ADD_ALIGN)
-  const setAddAlign = useSetPluginState(kit, BOX_ADD_ALIGN)
-  const resetAddAlign = useResetPluginState(kit, BOX_ADD_ALIGN)
-  const align = addAlignOf(addAlign, id)
-  const staleAlign = !adding && addAlign !== NO_STATE && addAlign.box === id
+  // 足すブロックの見え方（書いていない間に残っていれば消す）
+  const addLook = usePluginState(kit, BOX_ADD_LOOK)
+  const setAddLook = useCommand(BOX_SET_ADD_LOOK.id)
+  const resetAddLook = useResetPluginState(kit, BOX_ADD_LOOK)
+  const { align, lines } = addLookOf(addLook, id)
+  const staleLook = !adding && addLook !== NO_STATE && addLook.box === id
   useEffect(() => {
-    if (staleAlign) resetAddAlign()
-  }, [staleAlign, resetAddAlign])
+    if (staleLook) resetAddLook()
+  }, [staleLook, resetAddLook])
   // 足すブロックは、書き始めから 1 行ぶんの場所をとる（下書きに空のブロックを足して箱を伸ばす。伸ばすまで、足すブロックの書く入力Formは描かれない。
   // そのあとの下書きは BlockWriter が作る）
   const catalog = useCoreCatalog()
@@ -99,11 +98,12 @@ export function BoxView({
     if (!adding || drafted || page === NO_PAGE) return
     const now = findShape(page, id)
     const committed = now === NO_ITEM ? [] : ((now.shape as { blocks?: readonly Block[] }).blocks ?? [])
-    const draft = writingDraft(catalog, page, id, [...committed, newBlockOf("", align)])
+    const draft = writingDraft(catalog, page, id, [...committed, newBlockOf("", { align, lines })])
     if (draft) previewEditing(draft)
-  }, [adding, drafted, page, catalog, id, align, previewEditing])
+  }, [adding, drafted, page, catalog, id, align, lines, previewEditing])
   // 下書きが届くまでも、一番下に描く
-  const blocks = adding && !stored.some(b => b.id === NEW_BLOCK_ID) ? [...stored, newBlockOf("", align)] : stored
+  const blocks =
+    adding && !stored.some(b => b.id === NEW_BLOCK_ID) ? [...stored, newBlockOf("", { align, lines })] : stored
   const editor = useRef<RichInputHandle>(null)
   const list = useRef<HTMLDivElement>(null)
   // 書き終えたら、焦点が外へ行っていなければ並びに戻す
@@ -188,7 +188,11 @@ export function BoxView({
           box={id}
           block={chosen}
           {...(writing === chosen.id ? { editor } : {})}
-          {...(adding ? { onAlign: (to: Block["align"]) => setAddAlign({ box: id, align: to }) } : {})}
+          {...(adding
+            ? {
+                onLook: (to: Partial<BlockBarLook>) => setAddLook.run({ box: id, look: to }),
+              }
+            : {})}
         />
       )}
     </div>
