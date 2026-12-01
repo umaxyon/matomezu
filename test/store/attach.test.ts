@@ -120,7 +120,7 @@ test("線を置けないタイプが line-connect を足していても、線を
   const place = (x: number) =>
     instance.actions.perform(
       "@matomezu/paper:item-place",
-      { item: "@matomezu/box:shape-nest-box", at: { x, y: 40 }, props: { caption: "箱" } },
+      { item: "@matomezu/box:shape-nest-box", at: { x, y: 40 } },
       { page: p },
     )
   const a = place(40)

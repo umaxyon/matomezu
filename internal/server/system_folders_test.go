@@ -156,7 +156,7 @@ func TestChoosingTheLanguageFirstNumbersTheTitlesInTheSameBulk(t *testing.T) {
 	t.Parallel()
 	store := libraryStore(t, false)
 	// ページのあるブック（常駐は、このバルクにページをページメタだけの行で渡すので、ページの中身が無くてもブックは書庫に入り、番号が付く）
-	putBook(t, store, `{"id":"b9","title":"ドキュメント","lineup":[{"kind":"page","id":"p9","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"a","item":"@matomezu/box:shape-nest-box","x":10,"y":10,"props":{"caption":"中身","body":""}}]}]}`)
+	putBook(t, store, `{"id":"b9","title":"ドキュメント","lineup":[{"kind":"page","id":"p9","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"a","item":"@matomezu/box:shape-nest-box","x":10,"y":10,"props":{},"blocks":[{"id":"a-b0","text":"中身"}]}]}]}`)
 	s, hub := newServerOn(t, Options{}, store)
 	ai := joinedAI(t, s)
 	if out, err := hub.Perform(performOne("@matomezu/base:book-lock", json.RawMessage(`{}`), &engine.On{Book: "b9"})); err != nil || !out.OK {
@@ -167,7 +167,7 @@ func TestChoosingTheLanguageFirstNumbersTheTitlesInTheSameBulk(t *testing.T) {
 		t.Fatalf("the AI chooses Japanese = %s", got)
 	}
 	// ページの中身はそのまま（ページメタだけの行で書き戻さない）
-	if b := hub.Book("b9"); b == nil || !strings.Contains(string(b.Body), `"title":"ドキュメント 2"`) || !strings.Contains(string(b.Body), `"caption":"中身"`) {
+	if b := hub.Book("b9"); b == nil || !strings.Contains(string(b.Body), `"title":"ドキュメント 2"`) || !strings.Contains(string(b.Body), `"text":"中身"`) {
 		t.Fatalf("the book with the same title after choosing Japanese = %+v", b)
 	}
 	if hub.acts != acts+1 {

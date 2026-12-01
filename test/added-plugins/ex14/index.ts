@@ -1,7 +1,8 @@
 // ex14: ほかのプラグイン（ex9）の種類のレコードを、自分のアクションが 1 トランザクションで変える追加プラグイン。
 // ex9 の棚は writableBy に ex14 を書いて許している。棚のレコードのうち、書き換える stamps と、閉じたかの closed だけを知っている。
-// 棚が閉じられたら、その棚のスタンプに封をする（フォローステップ。ex9 のアクションと同じ 1 回で、ex9 は ex14 を知らない）
-import { definePlugin, type FollowStepDef, z } from "matomezu"
+// 棚が閉じられたら、その棚のスタンプに封をする（フォローステップ。ex9 のアクションと同じ 1 回で、ex9 は ex14 を知らない）。
+// 図面のページの名前を、ページごとのレコードに写して持つ（ブック・ページを見るフォローステップ。どのアクションで変わっても同じ 1 回で写す）
+import { definePlugin, type EntryFollowStepDef, type FollowStepDef, z } from "matomezu"
 import { kit } from "./kit"
 
 // ex9 の棚の種類（ほかのプラグインの種類は、型でなく id で指す）
@@ -63,13 +64,46 @@ export const SEAL_ON_CLOSE: FollowStepDef = {
   }),
 }
 
-export const EX14 = definePlugin(kit.plugin({ subjects: [STAMP], actions: [STAMP_ADD], followSteps: [SEAL_ON_CLOSE] }))
+// 図面のページの名前の写し（id はページの id）
+export const PAGE_TITLE = kit.defineSubject({
+  id: "page-title",
+  title: "page title",
+  aiDescription:
+    "The title of a drawing page (the id is the page's), kept as the page changes; gone when the page is removed.",
+  record: z.strictObject({
+    id: z.string().min(1),
+    title: z.string(),
+    gone: z.literal(true).optional(), // ページが完全に消えた
+  }),
+})
+
+// 図面のページ（どこに在っても）を作った・名前を変えた・完全に消したら、名前の写しを直す
+export const COPY_DRAWING_TITLES: EntryFollowStepDef = {
+  watches: { pagesOfType: "@matomezu/drawing:drawing" },
+  writes: [PAGE_TITLE.id],
+  follow: c => {
+    if (c.entry !== "page") return {}
+    if (c.after === "removed")
+      return { records: [{ subject: PAGE_TITLE.id, id: c.id, record: { id: c.id, title: "", gone: true } }] }
+    if (!c.kinds.includes("made") && !c.kinds.includes("title")) return {}
+    return { records: [{ subject: PAGE_TITLE.id, id: c.id, record: { id: c.id, title: c.after.title } }] }
+  },
+}
+
+export const EX14 = definePlugin(
+  kit.plugin({
+    subjects: [STAMP, PAGE_TITLE],
+    actions: [STAMP_ADD],
+    followSteps: [SEAL_ON_CLOSE, COPY_DRAWING_TITLES],
+  }),
+)
 
 export default EX14
 
 declare module "matomezu/catalog" {
   interface SubjectTable {
     "ex14:stamp": typeof STAMP
+    "ex14:page-title": typeof PAGE_TITLE
   }
   interface ActionTable {
     "ex14:stamp-add": typeof STAMP_ADD

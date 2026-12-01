@@ -10,6 +10,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { type ProposalProps, proposalChanged } from "../../../web/src/plugins/base/mail/proposal"
+import { boxLabel, placeBox, renameArgs } from "../../boxes"
 import { CORE_CATALOG, newStore } from "../../support"
 
 const SEND = "@matomezu/base:proposal-send"
@@ -30,38 +31,37 @@ function ready() {
     kind?: string
   }
   const on = { book: "b1" }
-  const place = (x: number, caption: string) =>
-    (
-      perform(
-        "@matomezu/paper:item-place",
-        { item: "@matomezu/box:shape-nest-box", at: { x, y: 100 }, props: { caption } },
-        { page: "p1" },
-      ).result as { item: string }
-    ).item
+  const shapeOf = (item: string) => pagesOf(store.state.getState().books.b1!)[0]?.items?.find(i => i.id === item)
+  const place = (x: number, label: string) =>
+    (placeBox(store, { at: { x, y: 100 } }, label, { page: "p1" }) as { result: { item: string } }).result.item
   const one = place(100, "一")
   const two = place(400, "二")
-  const rename = (item: string, caption: string) => ({
-    action: "@matomezu/paper:item-update",
-    args: { item, props: { caption } },
-    on: { page: "p1" },
-  })
+  // 箱 item の名前（最初のブロック）を変える変更（無い箱なら、無いブロックを変える変更）
+  const rename = (item: string, label: string) => {
+    const shape = shapeOf(item)
+    const change = shape ? renameArgs(shape, item, label) : renameArgs({ blocks: [{ id: "nothing" }] }, item, label)
+    return { ...change, on: { page: "p1" } }
+  }
   const send = (changes: object[]) =>
     perform(SEND, { from: "E51", title: "名前を直す", book: "b1", page: "p1", changes })
   const mail = (): Mail => mailboxOf(store.state.getState().records).at(-1) as Mail
   const props = () => mail().props as ProposalProps
   const apply = () => perform(APPLY, { page: "p1", changes: props().changes, snapshot: props().snapshot }, on)
-  const caption = (item: string) =>
-    (pagesOf(store.state.getState().books.b1!)[0]?.items?.find(i => i.id === item)?.props as { caption?: string })
-      ?.caption
-  return { store, perform, on, one, two, rename, send, mail, props, apply, caption }
+  const caption = (item: string) => boxLabel(shapeOf(item))
+  // 名前を変える変更が当たる物（箱の最初のブロック）
+  const named = (item: string) => (shapeOf(item) as { blocks: { id: string }[] }).blocks[0]!.id
+  return { store, perform, on, one, two, rename, send, mail, props, apply, caption, named }
 }
 
 test("送ると、乗せた変更と、当たる物の送った時の値と、行き先（ページと当たる物）を持つ郵便が届く。ブックは変わらない", () => {
-  const { send, mail, props, one, rename, caption } = ready()
+  const { send, mail, props, one, rename, caption, named } = ready()
   const done = send([rename(one, "AI")])
   expect(done).toMatchObject({ ok: true, result: { mail: expect.any(String) } })
-  expect(mail()).toMatchObject({ mail: "@matomezu/base:proposal", to: { book: "b1", page: "p1", ids: [one] } })
-  expect(props().snapshot).toEqual({ p1: { [one]: expect.anything() } })
+  expect(mail()).toMatchObject({
+    mail: "@matomezu/base:proposal",
+    to: { book: "b1", page: "p1", ids: [named(one)] },
+  })
+  expect(props().snapshot).toEqual({ p1: { [named(one)]: expect.anything() } })
   expect(caption(one)).toBe("一")
 })
 
@@ -96,15 +96,15 @@ test("反映すると乗せた変更を順に行い、画面の履歴の段は 1
 })
 
 test("送ったあとに当たる物が変わっていたら反映を断り（proposal-changed）、変わった物が分かる。ほかの物が変わっていても反映できる", () => {
-  const { store, perform, send, props, apply, one, two, rename, caption } = ready()
+  const { store, perform, send, props, apply, one, two, rename, caption, named } = ready()
   send([rename(one, "AI")])
-  perform("@matomezu/paper:item-update", { item: two, props: { caption: "利用者" } }, { page: "p1" })
+  perform(rename(two, "利用者").action, rename(two, "利用者").args, { page: "p1" })
   expect(apply()).toMatchObject({ ok: true })
   send([rename(one, "AI 2")])
-  perform("@matomezu/paper:item-update", { item: one, props: { caption: "利用者" } }, { page: "p1" })
+  perform(rename(one, "利用者").action, rename(one, "利用者").args, { page: "p1" })
   expect(apply()).toMatchObject({ ok: false, kind: "@matomezu/base:proposal-changed" })
   expect(caption(one)).toBe("利用者")
-  expect(proposalChanged(store.state.getState().books.b1 as never, props().snapshot)).toEqual([one])
+  expect(proposalChanged(store.state.getState().books.b1 as never, props().snapshot)).toEqual([named(one)])
 })
 
 test("乗せた変更の途中が断られたら、全部取り消す（proposal-refused）", () => {

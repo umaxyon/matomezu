@@ -195,7 +195,7 @@ test("吹き出しは右に入らなくても左に回さず、物にも重ね�
     })
     .toBeLessThanOrEqual(6)
   const r = (await bubble.boundingBox())!
-  const nb = (await box.boundingBox())!
+  const nb = (await box.locator("[data-block]").boundingBox())! // 箱の中の字を押して付けたので、付ける先はブロック
   expect(r.width).toBeLessThan(180)
   expect(r.x).toBeGreaterThanOrEqual(nb.x + nb.width)
   // 尾の先は箱の右の端に届く（箱の上に伸びて重ならない）
@@ -325,9 +325,9 @@ test("付ける先がいくつかあるときは、カレントの物に明る�
     const t = (await thing.boundingBox())!
     return Math.abs(f.x - t.x) < 4 && Math.abs(f.y - t.y) < 4
   }
-  await expect.poll(() => near(two)).toBe(true)
+  await expect.poll(() => near(two.locator("[data-block]"))).toBe(true) // Ctrl で箱の中の字を押したので、ブロック
   await panel(page).getByRole("button", { name: "一", exact: true }).click()
-  await expect.poll(() => near(one)).toBe(true)
+  await expect.poll(() => near(one.locator("[data-block]"))).toBe(true) // 右クリックで箱の中の字に付けたので、ブロック
 })
 
 test("リストの行に付けた伝言の吹き出しは、リストの幅を変えると行の右に付いて動く", async ({ page }) => {
@@ -402,7 +402,7 @@ test("分けたステージの境目を左へドラッグして左のステー�
   }
   await dragTo(120)
   await expect.poll(async () => (await bubble.boundingBox())?.width ?? 0).toBeLessThan(full)
-  const b = (await box.boundingBox())!
+  const b = (await box.locator("[data-block]").boundingBox())! // 箱の中の字を押して付けたので、付ける先はブロック
   expect((await bubble.boundingBox())!.x).toBeGreaterThanOrEqual(b.x + b.width)
   await dragTo(50)
   await expect(pointer).toHaveCount(1)
@@ -653,7 +653,7 @@ test("角のまとめた絵は、押しても Enter でも開き、離れて少�
 
   // 上の箱の上の辺を画面の上の端の近くまで寄せると、上に入らないので下に広がる
   const stage = (await page.locator("[data-stage]").boundingBox())!
-  const upperBox = items(page).filter({ hasText: "上" })
+  const upperBox = items(page).filter({ hasText: "上" }).locator("[data-block]") // 伝言を付けた、箱の中の字のブロック
   await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height - 80)
   for (let i = 0; i < 40 && (await upperBox.boundingBox())!.y - stage.y > 20; i++) await page.mouse.wheel(0, 10)
   await expect.poll(async () => (await upperBox.boundingBox())!.y - stage.y).toBeLessThan(21)

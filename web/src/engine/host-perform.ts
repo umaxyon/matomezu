@@ -249,6 +249,8 @@ export function perform(of: Assembled, input: Input): Output {
     books: [...new Set([...changed.map(b => b.id), ...unbuilt, ...removed, ...trashingBooks, ...restoring])],
     trashing: [...trashingBooks, ...trashingPages],
     ...(done.library ? { library: done.library } : {}),
+    ...(done.actionRows ? { actionRows: done.actionRows } : {}),
+    ...(done.followOnly ? { followOnly: done.followOnly } : {}),
     ...(done.settings ? { settings: done.settings } : {}),
     ...(done.annotations ? { annotations: done.annotations } : {}),
     ...(done.records ? { records: done.records.map(c => withKeys(catalog, c)) } : {}),
