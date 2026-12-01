@@ -54,14 +54,6 @@ export function BlockWriter({
   const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
   const text = textForLines(input.text === NO_DRAFT ? initial : input.text, lines)
 
-  // 書いている間に 1 行にしたら、書いている字の改行も空白にする（折り返すに戻しても改行は戻らない）
-  const typedText = input.text
-  const onChange = input.input.onChange
-  useEffect(() => {
-    if (lines === "single" && typedText !== NO_DRAFT && typedText.includes("\n"))
-      onChange(textForLines(typedText, lines))
-  }, [lines, typedText, onChange])
-
   // 字 next で書いたときの下書き（収まらなければ null）
   const draftWith = (next: string) => {
     if (page === NO_PAGE) return null
