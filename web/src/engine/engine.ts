@@ -7,6 +7,7 @@
 
 import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
+import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions } from "../core/hosts"
 import { endActions, joinActions } from "../core/participant"
@@ -76,18 +77,25 @@ let assembled = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（無効のプラグイン。disabledPluginsOf）。渡さなければ、全部有効で組む。
+// alsoOff（id の並びの JSON）は、それに加えて無効で組む物（常駐が決めた、依存先が足りない物）。
+// closures（追加プラグインの id から依存先の id の並びへの JSON。常駐が決める）の物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる（undeclaredReferences）。
 // 返す disabled は、無効で組んだプラグインの id
-function use(added: readonly Plugin[], settings?: string): string {
+function use(added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string): string {
+  if (closures !== undefined) undeclaredReferences(added, JSON.parse(closures) as Record<string, string[]>)
   let used = added
   let disabled: string[] = []
   if (settings !== undefined) {
-    const all = assemble([...BUILTIN, ...added], BUILTIN_CONTROL_CENTER)
-    const off = disabledPluginsOf(
-      all.catalog.core,
-      restoreSettings(JSON.parse(settings)),
-      added.map(p => p.id),
+    // 有効の設定の項目はビルトインプラグインの物なので、ビルトインプラグインだけで組んだ台帳で読む（無効にする物の定義を入れて組むと、それが名指す依存先が無いときに組めない）
+    const builtin = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
+    const off = new Set(
+      disabledPluginsOf(
+        builtin.catalog.core,
+        restoreSettings(JSON.parse(settings)),
+        added.map(p => p.id),
+      ),
     )
-    disabled = [...off]
+    for (const id of alsoOff === undefined ? [] : (JSON.parse(alsoOff) as string[])) off.add(id)
+    disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
   const next = assemble([...BUILTIN, ...used], BUILTIN_CONTROL_CENTER)
@@ -102,18 +110,44 @@ function use(added: readonly Plugin[], settings?: string): string {
   })
 }
 
+// 追加プラグイン id ごとに、ビルトインプラグインと依存先 closures[id] だけで（どれも有効で）組む。組めなければ、依存先に書いていないほかの追加プラグインの
+// 定義を名指しているので、E326 を投げる（組めない訳を添える）。有効・無効にかかわらず確かめる（有効にしたときに初めて組めない、にしない）
+function undeclaredReferences(added: readonly Plugin[], closures: Record<string, string[]>) {
+  const byId = new Map(added.map(p => [p.id, p]))
+  for (const [id, deps] of Object.entries(closures)) {
+    const self = byId.get(id)
+    if (self === undefined) continue
+    const with_ = deps.flatMap(d => byId.get(d) ?? [])
+    try {
+      assemble([...BUILTIN, ...with_, self], BUILTIN_CONTROL_CENTER)
+    } catch (e) {
+      const err = matomezuError(problem("E326", { plugin: id }))
+      err.message = causedText(problem("E326", { plugin: id }), e) // 組めない訳を添える
+      throw err
+    }
+  }
+}
+
 // 今足している追加プラグイン（組み直すときの元）
 let lastAdded: readonly Plugin[] = []
 
-// 設定 settings で、無効になる追加プラグインの id（今足している物のうち）。設定が変わったあとに、組み直すかを決めるのに使う
-;(globalThis as { matomezuDisabledPlugins?: (settings: string) => string }).matomezuDisabledPlugins = settings =>
+// 設定 settings で、利用者が無効にした追加プラグインの id（ids（id の並びの JSON）のうち。渡さなければ今足している物のうち）。
+// 常駐が、依存先が足りない物と合わせて、組むときに無効にする物を決めるのに使う
+;(globalThis as { matomezuDisabledPlugins?: (settings: string, ids?: string) => string }).matomezuDisabledPlugins = (
+  settings,
+  ids,
+) =>
   JSON.stringify([
     ...disabledPluginsOf(
       assembled.catalog.core,
       restoreSettings(JSON.parse(settings)),
-      lastAdded.map(p => p.id),
+      ids === undefined ? lastAdded.map(p => p.id) : (JSON.parse(ids) as string[]),
     ),
   ])
+
+// ビルトインプラグインの id（追加プラグインの依存先に書けない物）
+;(globalThis as { matomezuBuiltinPlugins?: () => string }).matomezuBuiltinPlugins = () =>
+  JSON.stringify(BUILTIN.map(p => p.id))
 
 // 有効のプラグインの id（ビルトインプラグインと、無効で組んでいない追加プラグイン。今の組の物）。ペアリングしたホストに伝える
 ;(globalThis as { matomezuEnabledPlugins?: () => string }).matomezuEnabledPlugins = () =>
@@ -129,7 +163,11 @@ const UI_EXPORTS = uiExports()
     ui: UI_EXPORTS,
   })
 
-;(globalThis as { matomezuUse?: (added: readonly Plugin[], settings?: string) => string }).matomezuUse = use
+;(
+  globalThis as {
+    matomezuUse?: (added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string) => string
+  }
+).matomezuUse = use
 
 ;(globalThis as { matomezuAiCatalog?: () => string }).matomezuAiCatalog = () => JSON.stringify(aiCatalog(assembled))
 
@@ -401,7 +439,7 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuSettleLibrary?: (pages: string, folders: string, settings: string, now: string) => string }
 ).matomezuSettleLibrary = (pages, folders, settings, now) => settleLibraryOf(assembled, pages, folders, settings, now)
 
-// 設定 settings で無効の追加プラグインに加えて ids の追加プラグインも無効にしたら、読めない物のフォルダへ移る物（移す順。書かない）。今の組は替えずに別に組み、
+// 設定 settings で無効の追加プラグインに加えて ids の追加プラグイン（常駐が、それで依存先が足りなくなる物も足して渡す）も無効にしたら、読めない物のフォルダへ移る物（移す順。書かない）。今の組は替えずに別に組み、
 // 常駐が移すときと同じ settleLibrary で決める。読めない物のフォルダの行が形に合わなければ broken
 ;(
   globalThis as {

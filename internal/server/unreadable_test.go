@@ -575,7 +575,7 @@ func TestTheMovesIfAPluginIsOffAreTheMovesWhenItIsTurnedOff(t *testing.T) {
 		t.Fatalf("if-off told %v, but turning ex2 off moved %v", told, moved)
 	}
 	// 無効になっている物は、もとから無効として数える（もう移った物は移らない）
-	if _, got := send(t, "POST", s.URL+"/api/unreadable/if-off", `{"ids":["ex2"]}`, nil); got != `{"moved":[],"ok":true}` {
+	if _, got := send(t, "POST", s.URL+"/api/unreadable/if-off", `{"ids":["ex2"]}`, nil); got != `{"moved":[],"ok":true,"stops":[]}` {
 		t.Fatalf("if-off after turning it off = %s", got)
 	}
 }

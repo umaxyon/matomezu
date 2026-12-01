@@ -51,6 +51,12 @@ export interface MovedIfOff {
   code: MovedCode
   type?: string
 }
+// 追加プラグインを無効にしたら起きる事（常駐が書かずに数えた物）: 読めない物のフォルダへ移る物 moved（BROKEN なら、読めない物のフォルダの行が形に合わず、何も移らない）と、
+// 依存先が足りなくなって止まる、今動いている追加プラグインの id stops
+export interface IfOff {
+  moved: readonly MovedIfOff[] | typeof BROKEN
+  stops: readonly string[]
+}
 // 機能台帳が変わって、読めない物のフォルダへ移った物（訳ごとの数。訳は番号と、W027 なら無いタイプ）と、戻った物の数（窓が読み直したあとに利用者に知らせる。データには残さない）
 export interface UnreadableNotice {
   moved: readonly { code: MovedCode; type?: string; count: number }[]
