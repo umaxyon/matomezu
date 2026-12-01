@@ -1,28 +1,47 @@
 // コントロールセンターの枠を退かせる（左の列などを画面の外へ出し、画面いっぱいを使う）ことの、中身と枠の受け渡し。
 // 中身（タスクボードなど。枠を読めない別のプラグイン）は、画面いっぱいを使っている間 useControlCenterMaximize(true) で名乗り、枠は useControlCenterMaximized() で読む。
 // 名乗った物が消えれば（外れた・プラグインを外した）、自然に解ける。名乗りの持ち方は maximize-state.ts。
-// 枠は、描いたまま隠している中身を ControlCenterMaximizeScope の shown を false にして包む。その中の名乗りは数えない（隠れた中身の最大化で枠が退き、戻れなくなるのを防ぐ）
+// 枠は、描いたまま隠している中身を ControlCenterMaximizeScope の shown を false にして包む。その中の名乗りは数えない（隠れた中身の最大化で枠が退き、戻れなくなるのを防ぐ）。
+// コンテンツエリアの全部を覆う名乗り（useControlCenterCover）も同じ形で、枠は useControlCenterCovered() で読み、フッタフレームを暗くして押せなくする
 import { createContext, type ReactNode, useContext, useEffect, useId } from "react"
 import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { NO_SCREEN } from "../../../ui/screen-context"
 import { useScreenHere } from "../../../ui/screen-hooks"
 import { kit } from "../kit"
-import { MAXIMIZERS } from "./maximize-state"
+import { COVERERS, MAXIMIZERS } from "./maximize-state"
 
 // 中身が見えているか（包まなければ見えている）
 const Shown = createContext(true)
+// コントロールセンターの枠が包んだ中身か（包まなければ違う）
+const InControlCenter = createContext(false)
 
 // 枠が中身を包み、見えているか（shown）を知らせる。見えていない中身の名乗りは数えない
 export function ControlCenterMaximizeScope({ shown, children }: { shown: boolean; children: ReactNode }) {
-  return <Shown.Provider value={shown}>{children}</Shown.Provider>
+  return (
+    <InControlCenter.Provider value={true}>
+      <Shown.Provider value={shown}>{children}</Shown.Provider>
+    </InControlCenter.Provider>
+  )
 }
 
 // 画面いっぱいを使っている間 active を true にする（枠が退く）。見えていない中身の名乗りは数えない
 export function useControlCenterMaximize(active: boolean): void {
-  const id = useId()
-  const update = useUpdatePluginState(kit, MAXIMIZERS)
   const shown = useContext(Shown)
-  const on = active && shown
+  useClaim(MAXIMIZERS, active && shown)
+}
+
+// コンテンツエリアの全部を覆っている間 active を true にする（枠がフッタフレームを暗くして押せなくする）。
+// 見えていない中身と、コントロールセンターの枠の外の名乗りは数えない
+export function useControlCenterCover(active: boolean): void {
+  const shown = useContext(Shown)
+  const inside = useContext(InControlCenter)
+  useClaim(COVERERS, active && shown && inside)
+}
+
+// 名乗りの並び state に、on の間だけ自分の id を入れておく
+function useClaim(state: typeof MAXIMIZERS | typeof COVERERS, on: boolean): void {
+  const id = useId()
+  const update = useUpdatePluginState(kit, state)
   useEffect(() => {
     if (!on) return
     update(now => [...now.filter(x => x !== id), id])
@@ -41,3 +60,5 @@ export function useContentAreaShown(): boolean {
 
 // 画面いっぱいを使っている物があるか（枠が退くか）
 export const useControlCenterMaximized = (): boolean => usePluginState(kit, MAXIMIZERS).length > 0
+// コンテンツエリアの全部を覆っている物があるか（フッタフレームを暗くして押せなくするか）
+export const useControlCenterCovered = (): boolean => usePluginState(kit, COVERERS).length > 0
