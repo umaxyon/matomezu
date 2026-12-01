@@ -342,6 +342,7 @@ test("ワークルームの作業: カレントチケットがあれば作業中
   expect(workroomWorkOf(CORE_CATALOG, records(), a)).toEqual({
     kind: "working",
     key: { subject: "@matomezu/taskboard:ticket", id: t1 },
+    afterSwitch: "start",
   })
   expect(workerBookOf(CORE_CATALOG, reader(CORE_CATALOG, records()), a)).toEqual({
     workKey: { subject: "@matomezu/taskboard:ticket", id: t1 },
@@ -488,7 +489,8 @@ test("引継ぎページの頼み: 引継ぎ対象チケットがあれば refre
 
 test("ワークルームの作業は、答える種類のうち機能台帳の並びで最初に作業中と答えた物。どれも作業中でなければ空き", () => {
   const answer = (work: { kind: "working"; title: string } | { kind: "idle" }) => ({
-    workroomWork: () => (work.kind === "working" ? { kind: "working", key: { subject: "s", id: work.title } } : work),
+    workroomWork: () =>
+      work.kind === "working" ? { kind: "working", key: { subject: "s", id: work.title }, afterSwitch: "start" } : work,
   })
   const catalog = (...subjects: object[]) =>
     ({ ...CORE_CATALOG, subjects: new Map(subjects.map((s, i) => [`s${i}`, s])) }) as unknown as CoreCatalog
@@ -503,7 +505,7 @@ test("ワークルームの作業は、答える種類のうち機能台帳の�
       source,
       "w",
     ),
-  ).toEqual({ kind: "working", key: { subject: "s", id: "先" } })
+  ).toEqual({ kind: "working", key: { subject: "s", id: "先" }, afterSwitch: "start" })
   expect(workroomWorkIn(catalog(answer({ kind: "idle" }), {}), source, "w")).toEqual({ kind: "idle" })
   expect(workroomWorkIn(catalog({}), source, "w")).toBe("unknown")
 })
@@ -675,10 +677,10 @@ test("makeCurrent: 管理者の AI と利用者は、担当に新しく入れた
   const t1 = add({ lane: doing, assignees: [a] })
   const t2 = add({ lane: todo })
   // 管理者でない AI は断る（担当にも入らない）
-  expect(act(ai(b), "ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }).ok).toBe(false)
+  expect(act(ai(b), "ticket-update", { assignees: [a], makeCurrent: true }, { record: t2 }).ok).toBe(false)
   expect(ticketRecord(t2).assignees).toEqual([])
   // 管理者の AI は替えられる: 作業中のレーンへ移り、前のチケットは担当のまま
-  const done = act(ai(admin), "ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }) as Done & {
+  const done = act(ai(admin), "ticket-update", { assignees: [a], makeCurrent: true }, { record: t2 }) as Done & {
     payloads?: unknown
   }
   expect(done.ok).toBe(true)
@@ -688,7 +690,7 @@ test("makeCurrent: 管理者の AI と利用者は、担当に新しく入れた
   // 作業が替わった知らせが言うので、担当に入った知らせは送らない
   expect(done.payloads).toBeUndefined()
   // 利用者も替えられる（ticket-add でも）
-  const t3 = add({ assignees: [a], makeCurrent: "wait" })
+  const t3 = add({ assignees: [a], makeCurrent: true })
   expect(work(a)).toBe(t3)
 })
 
@@ -696,15 +698,15 @@ test("makeCurrent: 新しく担当に入るワークルームが無い・作業�
   const { user, room, doing, todo, add, work } = board()
   const a = room("あ")
   const t1 = add({ lane: doing, assignees: [a] })
-  expect(user("ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t1 }).ok).toBe(false)
+  expect(user("ticket-update", { assignees: [a], makeCurrent: true }, { record: t1 }).ok).toBe(false)
   const t2 = add({ lane: todo })
-  expect(user("ticket-update", { lane: todo, assignees: [a], makeCurrent: "start" }, { record: t2 }).ok).toBe(false)
+  expect(user("ticket-update", { lane: todo, assignees: [a], makeCurrent: true }, { record: t2 }).ok).toBe(false)
   user("ticket-complete", {}, { record: t2 })
-  expect(user("ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }).ok).toBe(false)
+  expect(user("ticket-update", { assignees: [a], makeCurrent: true }, { record: t2 }).ok).toBe(false)
   expect(work(a)).toBe(t1)
 })
 
-test("makeCurrent の start と wait: 前の作業があれば、引継ぎ対象チケットと同じ間だけワークルームに afterSwitch を写す。無ければ写さず、知らせで始めるか待つかを言う。次の切り替えで落ちる", () => {
+test("待機指定の無い作業は始め、有る作業は待つ: 前の作業があれば、引継ぎ対象チケットと同じ間だけワークルームに afterSwitch を写す。無ければ写さず、知らせで言う。次の切り替えで入れ替わる", () => {
   const { act, user, room, doing, add, world } = board()
   const a = room("あ")
   const b = room("い")
@@ -716,16 +718,77 @@ test("makeCurrent の start と wait: 前の作業があれば、引継ぎ対象
       .map(m => m.text)
   // 前の作業が無い: 写さず、知らせが言う
   const t0 = add({ lane: doing })
-  const [now] = texts(user("ticket-update", { assignees: [b], makeCurrent: "wait" }, { record: t0 }), b)
+  const [now] = texts(user("ticket-update", { assignees: [b], waitingAssignees: [b] }, { record: t0 }), b)
   expect(now).toContain("wait for the user's instructions")
   expect(roomRecord(b).afterSwitch).toBeUndefined()
-  // 前の作業がある: 引継ぎ対象チケットと一緒に写す
+  // 前の作業がある: 引継ぎ対象チケットと一緒に写す。待機指定が無ければ start
   const t1 = add({ lane: doing, assignees: [a] })
   const t2 = add({ lane: doing })
-  const [changed] = texts(user("ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }), a)
+  const [changed] = texts(user("ticket-update", { assignees: [a], makeCurrent: true }, { record: t2 }), a)
   expect(changed).toContain("start your current work now")
+  expect(changed).toContain("give them again")
   expect(roomRecord(a)).toMatchObject({ handoffTarget: { id: t1 }, afterSwitch: "start" })
-  // 自分で ticket-start で替えたら、印は落ちる
+  // 待機指定のあるチケットへ替えたら wait
+  const t3 = add({ lane: doing })
+  const [waiting] = texts(
+    user("ticket-update", { assignees: [a], makeCurrent: true, waitingAssignees: [a] }, { record: t3 }),
+    a,
+  )
+  expect(waiting).not.toContain("start your current work now")
+  expect(roomRecord(a)).toMatchObject({ handoffTarget: { id: t2 }, afterSwitch: "wait" })
+  // 自分で ticket-start で替えたら、待機指定の無い t1 なので start
   act(ai(a), "ticket-start", {}, { record: t1 })
-  expect(roomRecord(a).afterSwitch).toBeUndefined()
+  expect(roomRecord(a)).toMatchObject({ handoffTarget: { id: t3 }, afterSwitch: "start" })
+})
+
+test("待機指定は、どの道でカレントワークになっても読み、使ったら消す（ほかのチケットの印は残す）", () => {
+  const { act, user, room, doing, todo, add, world, work } = board()
+  const a = room("あ")
+  const current = (id: string) =>
+    world().records[CURRENT_WORK.id]?.[id] as {
+      id: string
+      ticket: string
+      afterSwitch?: string
+      waitTickets?: string[]
+    }
+  // 担当に入って空きが埋まる（ticket-add）
+  const t1 = add({ lane: doing, assignees: [a], waitingAssignees: [a] })
+  expect(current(a)).toEqual({ id: a, ticket: t1, afterSwitch: "wait" })
+  // 作業中でないレーンに 2 枚、印を付けておく
+  const t2 = add({ lane: todo, assignees: [a], waitingAssignees: [a] })
+  const t3 = add({ lane: todo, assignees: [a] })
+  expect(current(a).waitTickets).toEqual([t2])
+  // 前の作業が閉じて、残り 1 枚が今の作業になる
+  user("ticket-update", { lane: doing }, { record: t3 })
+  user("ticket-complete", {}, { record: t1 })
+  expect(work(a)).toBe(t3)
+  expect(current(a)).toMatchObject({ afterSwitch: "start", waitTickets: [t2] })
+  // ticket-start で印のあるチケットへ
+  act(ai(a), "ticket-start", {}, { record: t2 })
+  expect(current(a)).toEqual({ id: a, ticket: t2, afterSwitch: "wait" })
+})
+
+test("待機指定: 担当でない・今の作業が既にそのチケット・管理者でない AI がほかのワークルームに付けるのは断る。担当から外れたら消える", () => {
+  const { act, user, room, doing, todo, add, world } = board()
+  const a = room("あ")
+  const b = room("い")
+  const current = (id: string) => world().records[CURRENT_WORK.id]?.[id] as { waitTickets?: string[] } | undefined
+  const t1 = add({ lane: doing, assignees: [a] })
+  expect(user("ticket-update", { waitingAssignees: [b] }, { record: t1 }).ok).toBe(false)
+  expect(user("ticket-update", { waitingAssignees: [a] }, { record: t1 }).ok).toBe(false)
+  const t2 = add({ lane: todo, assignees: [a, b] })
+  expect(act(ai(a), "ticket-update", { waitingAssignees: [b] }, { record: t2 }).ok).toBe(false)
+  // 自分のワークルームには付けられる。チケットは変わらない
+  const before = world().records[TICKET.id]?.[t2]
+  expect(act(ai(a), "ticket-update", { waitingAssignees: [a] }, { record: t2 }).ok).toBe(true)
+  expect(world().records[TICKET.id]?.[t2]).toEqual(before)
+  expect(current(a)?.waitTickets).toEqual([t2])
+  // 全部の並びなので、空にすると外れる
+  user("ticket-update", { waitingAssignees: [a, b] }, { record: t2 })
+  user("ticket-update", { waitingAssignees: [b] }, { record: t2 })
+  expect(current(a)?.waitTickets).toBeUndefined()
+  expect(current(b)?.waitTickets).toEqual([t2])
+  // 担当から外れたら消える
+  user("ticket-update", { assignees: [a] }, { record: t2 })
+  expect(current(b)?.waitTickets).toBeUndefined()
 })

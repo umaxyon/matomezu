@@ -2,6 +2,7 @@
 // 画像は書庫に出ない（画像のページを作らない）
 import { expect, test } from "./fixtures"
 import { dropFiles } from "./helpers/files"
+import { openLibraryScreen } from "./helpers/library"
 import { openGeneral, settingsDialog } from "./helpers/settings"
 
 const SVG = Buffer.from(
@@ -44,7 +45,7 @@ test("画像を選んで切り抜き、確定するとアバターになり、�
   await expect(page.locator("img[src^='api/assets/']")).toHaveCount(1)
 
   // 書庫の「画像」には何も無い
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "画像", exact: true }).dblclick()
   await expect(page.getByRole("list", { name: "画像 の中身" }).getByRole("button")).toHaveCount(0)
