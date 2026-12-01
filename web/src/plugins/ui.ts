@@ -123,11 +123,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:outbox-button",
     ],
     "@matomezu/base:footer-menu-book-tools": ["@matomezu/base:toolbox", "@matomezu/base:scrap-tray-button"],
-    "@matomezu/base:right-side-panel": [
-      "@matomezu/base:note-panel",
-      "@matomezu/base:print-preview-panel",
-      "@matomezu/base:print-check-panel",
-    ],
+    "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
     "@matomezu/base:settings-categories": [
       "@matomezu/base:settings-general",
       "@matomezu/markdown:settings",
@@ -163,7 +159,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
   },
   // 押した物にアンカーがあれば、どの右クリックのメニューにも末尾に出す
-  anchorMenu: ["@matomezu/base:note-new", "@matomezu/base:mark-new"],
+  anchorMenu: ["@matomezu/base:tell-ai"],
   // 紙（何も無い所）の右クリックのメニューは、一番上にページ全体を収める・初めの位置に戻す・画面の分割（分割中は、右クリックしたステージを閉じる）・ブックスクリーンを閉じるを置き、区切り線で分ける
   contextMenus: {
     "@matomezu/paper:paper-context": [

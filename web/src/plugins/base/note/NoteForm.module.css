@@ -1,4 +1,4 @@
-/* 伝言の文を書く所（下書きの吹き出しと右サイドパネル）の部品 */
+/* 伝言の文を書く所（AI に伝えるスタンド）の部品 */
 .text {
   box-sizing: border-box;
   width: 100%;
@@ -14,7 +14,7 @@
 }
 .buttons {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 4px;
 }
 .button,

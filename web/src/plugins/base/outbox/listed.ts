@@ -10,7 +10,8 @@ declare module "../../../core/catalog" {
       addedAt(props: never): string // 付けた時点（新しい順に並べる）
       text?(props: never): string // 行の文（無ければ付けた物の名前）
       withdraw?: { action: string; args(id: string): unknown } // 取消で行うアクションと、その引数（アノテーションの id から作る）
-      panel?: string // 行を押したときに開く右サイドパネルの中身のウィジェットの id（subject はアノテーションの id。無ければ、付けた物へ移るだけ）
+      // 行を押したときに、付けた物を見せてから行う、ステージから呼ぶコマンドの id（引数は { note: アノテーションの id, page: 付いているページ }。無ければ、付けた物を見せるだけ）
+      open?: string
     }
   }
 }

@@ -72,6 +72,7 @@ type Engine struct {
 	handoffDue   func(string) string
 	activities   func(string) string
 	live         func(string, string, string, string) string
+	sentTo       func(string, string) string
 	forAI        func(string) string
 	briefs       func(string) string
 	placed       func(string) string
@@ -199,6 +200,7 @@ func New() (*Engine, error) {
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},
 		{"matomezuUnexpired", &e.live},
+		{"matomezuSentToRooms", &e.sentTo},
 	} {
 		if err := vm.ExportTo(vm.Get(f.name), f.to); err != nil {
 			return nil, fmt.Errorf("engine.js has no %s: %w", f.name, err)

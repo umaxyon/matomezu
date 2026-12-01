@@ -590,7 +590,6 @@ test("matomezu/ui が出す名前", () => {
     "useFilePaste",
     "useFilePasteAt",
     "useFolderEntries",
-    "useFollowsSelection",
     "useHighlightRanges",
     "useHostPeers",
     "useHostStatus",
@@ -646,7 +645,6 @@ test("matomezu/ui が出す名前", () => {
     "useSetPluginState",
     "useSetPluginStateById",
     "useSetPluginStates",
-    "useSetRightSidePanelCurrent",
     "useSettingControls",
     "useSettings",
     "useShapeMarks",
@@ -1057,14 +1055,14 @@ test("何も開いていないステージのコマンドの文脈は、開い�
 
 test("コマンドの run が受け取る操作（CommandActions）は、useActions の操作と、自分のプラグイン状態を変える updatePluginState・resetPluginState（インスタンスだけが持つ receive・locate・setOffline・setLastWindow・setCanGoBack・setPluginState・setPluginStates は渡さない）", () => {
   const store = newStore()
-  const def = commandDef(store, "@matomezu/base:mark-new")
+  const def = commandDef(store, "@matomezu/base:tell-ai")
   const run = def.run
   let got: object = {}
   def.run = ((_ctx: unknown, actions: object) => {
     got = actions
   }) as typeof def.run
   try {
-    store.actions.command("s1", "@matomezu/base:mark-new" as never, "x" as never)
+    store.actions.command("s1", "@matomezu/base:tell-ai" as never, "x" as never)
   } finally {
     def.run = run
   }
