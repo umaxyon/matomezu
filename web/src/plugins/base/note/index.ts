@@ -11,7 +11,8 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
 import { anchorsFor } from "../context-menu/anchor-targets"
 import { kit } from "../kit"
-import { openRightSidePanelIn, RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "../right-side-panel/state"
+import { RIGHT_SIDE_PANEL_OPEN } from "../right-side-panel"
+import { RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "../right-side-panel/state"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 import { type InPlaceDraft, inPlaceText, NO_DRAFT } from "../utils/in-place"
@@ -199,13 +200,14 @@ export const NOTE_NEW = kit.defineCommand({
   id: "note-new",
   title: "Note to AI",
   performs: [NOTE_ADD.id],
-  run: (ctx, a, anchor: string) =>
-    openRightSidePanelIn(ctx, a, {
+  run: (ctx, a, anchor: string) => {
+    a.command(RIGHT_SIDE_PANEL_OPEN.id, {
       widget: NOTE_PANEL_ID,
       subject: NEW_NOTE,
       anchors: anchorsFor(anchor, ctx.stage.selection),
       current: anchor,
-    }),
+    })
+  },
   when: hasOpenedPage,
 })
 

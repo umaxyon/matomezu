@@ -159,6 +159,17 @@ test("ticket-start で作業中のレーンへ移ると、カレントワーク�
   expect(work(b)).toBe(t1)
 })
 
+test("ticket-start は担当に入った知らせを送らない（足すのは始めたワークルームだけ）", () => {
+  const { act, user, room, todo, add } = board()
+  const a = room("あ")
+  const t1 = add({ lane: todo })
+  const t2 = add({ lane: todo })
+  expect((act(ai(a), "ticket-start", {}, { record: t1 }) as Done & { payloads?: unknown }).payloads).toBeUndefined()
+  expect(
+    (user("ticket-start", { workroom: a }, { record: t2 }) as Done & { payloads?: unknown }).payloads,
+  ).toBeUndefined()
+})
+
 test("ticket-start: AI は workroom を渡せない。利用者は workroom を名前でも選べ、無ければ断る", () => {
   const { act, user, room, add, work } = board()
   const a = room("あ")
@@ -653,4 +664,68 @@ test("ワークルームの作業を答えるとき、空きのワークルー�
   }
   expect(workroomWorkIn(CORE_CATALOG, counted, a)).toEqual({ kind: "idle" })
   expect(found).not.toContain(TICKET.id)
+})
+
+test("makeCurrent: 管理者の AI と利用者は、担当に新しく入れたワークルームの今の作業をこのチケットに替えられる（前のチケットは担当のまま）。ほかの AI は断る", () => {
+  const { act, user, room, doing, todo, add, work, ticketRecord } = board()
+  const admin = room("管理")
+  const a = room("あ")
+  const b = room("い")
+  user("@matomezu/base:admin-set", { workroom: admin })
+  const t1 = add({ lane: doing, assignees: [a] })
+  const t2 = add({ lane: todo })
+  // 管理者でない AI は断る（担当にも入らない）
+  expect(act(ai(b), "ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }).ok).toBe(false)
+  expect(ticketRecord(t2).assignees).toEqual([])
+  // 管理者の AI は替えられる: 作業中のレーンへ移り、前のチケットは担当のまま
+  const done = act(ai(admin), "ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }) as Done & {
+    payloads?: unknown
+  }
+  expect(done.ok).toBe(true)
+  expect(work(a)).toBe(t2)
+  expect(ticketRecord(t2).lane).toBe(doing)
+  expect(ticketRecord(t1).assignees).toEqual([a])
+  // 作業が替わった知らせが言うので、担当に入った知らせは送らない
+  expect(done.payloads).toBeUndefined()
+  // 利用者も替えられる（ticket-add でも）
+  const t3 = add({ assignees: [a], makeCurrent: "wait" })
+  expect(work(a)).toBe(t3)
+})
+
+test("makeCurrent: 新しく担当に入るワークルームが無い・作業中でないレーンを指した・完了したときは断る（レーンの決まりは ticket-start と同じ laneToWorkOn）", () => {
+  const { user, room, doing, todo, add, work } = board()
+  const a = room("あ")
+  const t1 = add({ lane: doing, assignees: [a] })
+  expect(user("ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t1 }).ok).toBe(false)
+  const t2 = add({ lane: todo })
+  expect(user("ticket-update", { lane: todo, assignees: [a], makeCurrent: "start" }, { record: t2 }).ok).toBe(false)
+  user("ticket-complete", {}, { record: t2 })
+  expect(user("ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }).ok).toBe(false)
+  expect(work(a)).toBe(t1)
+})
+
+test("makeCurrent の start と wait: 前の作業があれば、引継ぎ対象チケットと同じ間だけワークルームに afterSwitch を写す。無ければ写さず、知らせで始めるか待つかを言う。次の切り替えで落ちる", () => {
+  const { act, user, room, doing, add, world } = board()
+  const a = room("あ")
+  const b = room("い")
+  const roomRecord = (id: string) =>
+    world().records[WORKROOM.id]?.[id] as { afterSwitch?: unknown; handoffTarget?: unknown }
+  const texts = (d: Done, id: string) =>
+    ((d as Done & { hostMessages?: { workroom: string; text: string }[] }).hostMessages ?? [])
+      .filter(m => m.workroom === id)
+      .map(m => m.text)
+  // 前の作業が無い: 写さず、知らせが言う
+  const t0 = add({ lane: doing })
+  const [now] = texts(user("ticket-update", { assignees: [b], makeCurrent: "wait" }, { record: t0 }), b)
+  expect(now).toContain("wait for the user's instructions")
+  expect(roomRecord(b).afterSwitch).toBeUndefined()
+  // 前の作業がある: 引継ぎ対象チケットと一緒に写す
+  const t1 = add({ lane: doing, assignees: [a] })
+  const t2 = add({ lane: doing })
+  const [changed] = texts(user("ticket-update", { assignees: [a], makeCurrent: "start" }, { record: t2 }), a)
+  expect(changed).toContain("start your current work now")
+  expect(roomRecord(a)).toMatchObject({ handoffTarget: { id: t1 }, afterSwitch: "start" })
+  // 自分で ticket-start で替えたら、印は落ちる
+  act(ai(a), "ticket-start", {}, { record: t1 })
+  expect(roomRecord(a).afterSwitch).toBeUndefined()
 })
