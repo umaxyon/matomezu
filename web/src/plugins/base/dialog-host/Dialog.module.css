@@ -22,11 +22,13 @@
   z-index: 20;
 }
 .body {
+  /* 左右の余白。中でスクロールする欄は、右の余白の分だけ右へ広げ、余白を内側に持つ（スクロールバーがダイアログの右の端に来る） */
+  --dialog-gutter: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: min(360px, calc(100vw - 32px));
-  padding: 14px 16px 16px;
+  padding: 14px var(--dialog-gutter) 16px;
 }
 .content {
   display: contents;
@@ -39,6 +41,8 @@
   display: block;
   flex: 1;
   min-height: 0;
+  margin-right: calc(-1 * var(--dialog-gutter));
+  padding-right: var(--dialog-gutter);
   overflow-y: auto;
 }
 /* 見出しの行: 左に見出し、右に置いた物（ボタンなど） */

@@ -40,6 +40,9 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  /* ダイアログの中では右の余白の分だけ右へ広げ、余白を内側に持つ（スクロールバーがダイアログの右の端に来る） */
+  margin-right: calc(-1 * var(--dialog-gutter, 0px));
+  padding-right: var(--dialog-gutter, 0px);
   overflow-y: auto;
 }
 .title {
