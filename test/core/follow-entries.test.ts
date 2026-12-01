@@ -339,6 +339,14 @@ test("バルクは、フォローステップだけがバックヤードの中�
   )
   expect(both).toMatchObject({ ok: true, changes: { folders: { b1: { title: "Y" } } } })
   expect(both.ok && both.followedOnly).toBeUndefined()
+  // 並びが逆でも同じ（前のアクションが自分で b1 を変え、後のアクションに応じて b1 の名前が変わる）
+  const reversed = performBulk(
+    world(),
+    [step("@ex/card:book-grown", {}, { book: "b1" }), step("@ex/card:page-turned", {})],
+    { catalog, controlCenter: CENTER, lang: "en", actor: USER },
+  )
+  expect(reversed).toMatchObject({ ok: true, changes: { folders: { b1: { title: "Y" } } } })
+  expect(reversed.ok && reversed.followedOnly).toBeUndefined()
 })
 
 test("コントロールセンターは、応じて書く種類を数えない。ロックしたレコード（認可ステップ）に応じる側が当たれば、ページの操作ごと断る", () => {

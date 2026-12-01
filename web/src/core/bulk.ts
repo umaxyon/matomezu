@@ -224,7 +224,9 @@ export function performBulk<R extends { ok: false } = never>(
   let refresh: RefreshRequest | undefined
   const hostMessages: HostMessage[] = []
   const followed = new Map<string, { subject: string; id: string }>()
-  const followedOnly = new Set<string>()
+  // バルクの中のアクションが自分で変えたページ・フォルダの id と、どれかが変えた（フォローステップが応じた分も）id
+  const ownIds = new Set<string>()
+  const touchedIds = new Set<string>()
   const libraryPages: Record<string, RowChange<PageRow>> = {}
   const libraryFolders: Record<string, RowChange<Folder>> = {}
   for (const [i, step] of steps.entries()) {
@@ -258,9 +260,8 @@ export function performBulk<R extends { ok: false } = never>(
       pages = { ...pages, ...done.changes.pages }
       folders = { ...folders, ...done.changes.folders }
       const own = done.actionChanges ?? done.changes
-      for (const id of [...Object.keys(done.changes.pages), ...Object.keys(done.changes.folders)])
-        if (id in own.pages || id in own.folders) followedOnly.delete(id)
-        else followedOnly.add(id)
+      for (const id of [...Object.keys(done.changes.pages), ...Object.keys(done.changes.folders)]) touchedIds.add(id)
+      for (const id of [...Object.keys(own.pages), ...Object.keys(own.folders)]) ownIds.add(id)
       if (entersLibraryHistory(ctx.catalog.actions.get(step.action))) {
         const rows = rowChangesOf(now, own)
         for (const [id, r] of Object.entries(rows.pages)) libraryPages[id] = joined(libraryPages[id], r)
@@ -300,7 +301,7 @@ export function performBulk<R extends { ok: false } = never>(
   const changedRows = <T>(rows: Record<string, RowChange<T>>) =>
     Object.fromEntries(Object.entries(rows).filter(([, r]) => r.before !== "none" || r.after !== "none"))
   const library = { pages: changedRows(libraryPages), folders: changedRows(libraryFolders) }
-  const followedRows = [...followedOnly].filter(id => id in changes.pages || id in changes.folders)
+  const followedRows = [...touchedIds].filter(id => !ownIds.has(id) && (id in changes.pages || id in changes.folders))
   return {
     ok: true,
     results,
