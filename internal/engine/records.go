@@ -22,6 +22,7 @@ type Kind struct {
 	Keys    []KeySpec `json:"keys"`
 	Search  bool      `json:"search"`           // 横断検索できる種類か（searchTexts を書いた種類）
 	AI      bool      `json:"ai"`               // AI に見せる種類か（read_records）
+	Visitor bool      `json:"visitor"`          // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
 	AIList  *AIList   `json:"aiList,omitempty"` // 一覧の既定の並びと件数（索引キーで探す種類だけ）
 	// 一覧の既定の目次に載せない物がある種類の、載せない物の説明（read_records の unlisted を受ける種類）
 	AIUnlisted string `json:"aiUnlisted,omitempty"`

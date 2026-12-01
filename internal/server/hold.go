@@ -105,12 +105,23 @@ func (h *Hub) pageMeta(id string, body json.RawMessage) json.RawMessage {
 	return meta
 }
 
-// broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけにして送る（h.mu を持って呼ぶ）
+// broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけにして送る。
+// ビジターの窓には、ビジターの窓に送る物だけにして送る（visitor.go。h.mu を持って呼ぶ）
 func (h *Hub) broadcastChanged(event map[string]any) {
 	pages, _ := event["pages"].([]map[string]any)
-	for _, c := range h.conns {
-		own := make(map[string]any, len(event))
-		for k, v := range event {
+	var forVisitor map[string]any
+	for id, c := range h.conns {
+		from := event
+		if _, window := h.clients[id]; !window {
+			if forVisitor == nil {
+				if forVisitor = h.changedForVisitor(event); forVisitor == nil {
+					continue
+				}
+			}
+			from = forVisitor
+		}
+		own := make(map[string]any, len(from))
+		for k, v := range from {
 			own[k] = v
 		}
 		own["pages"] = h.pagesFor(c, pages)

@@ -336,15 +336,15 @@ func (h *Hub) CloseAll() {
 	}
 }
 
-// tellWindows は窓だけに知らせる（ビジターの窓には届けない物。h.mu を持って呼ぶ）
-func (h *Hub) tellWindows(name string, v any) {
+// broadcast は全部の窓に知らせる（ビジターの窓には届かない。h.mu を持って呼ぶ）
+func (h *Hub) broadcast(name string, v any) {
 	for _, c := range h.clients {
 		h.send(c.conn, name, v)
 	}
 }
 
-// broadcast は全部のつながりに知らせる（h.mu を持って呼ぶ）
-func (h *Hub) broadcast(name string, v any) {
+// broadcastAll は、ビジターの窓も含めて全部のつながりに知らせる（ビジターの窓に見せる物の変わりだけ。visitor.go。h.mu を持って呼ぶ）
+func (h *Hub) broadcastAll(name string, v any) {
 	for _, c := range h.conns {
 		h.send(c, name, v)
 	}

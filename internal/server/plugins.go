@@ -222,7 +222,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	if by != "" && (len(moved) > 0 || returned > 0) {
 		told["by"] = by
 	}
-	h.broadcast("plugins", told)
+	h.broadcastAll("plugins", told)
 	return nil
 }
 

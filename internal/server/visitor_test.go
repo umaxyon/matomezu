@@ -3,11 +3,14 @@ package server
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // ビジターにも開く口は、何も書かず窓の様子にも関わらない読み取りの口だけ。ほかの画面の口は、ビジターの画面 cookie では visitor-refused で断る
@@ -59,7 +62,7 @@ func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
 	}
 }
 
-// ビジターの窓は窓に数えない: hello で役を知らせ、全部のつながりへの知らせは届くが、承認待ちの AI 間メッセージは届かず、AI の view・show の先にも、窓の数にもならない
+// ビジターの窓は窓に数えない: hello で役を知らせ、ビジターの窓にも見せる物の知らせは届くが、承認待ちの AI 間メッセージは届かず、AI の view・show の先にも、窓の数にもならない
 func TestAVisitorWindowIsNotAWindow(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
@@ -78,7 +81,7 @@ func TestAVisitorWindowIsNotAWindow(t *testing.T) {
 	}
 	h.mu.Lock()
 	h.tellPendingHeld()
-	h.broadcast("touched", map[string]any{})
+	h.broadcastAll("touched", map[string]any{})
 	h.mu.Unlock()
 	if e := <-v.ch; e.name != "touched" {
 		t.Errorf("a visitor window got %s", e.name)
@@ -112,5 +115,84 @@ func TestTheBrowserCodeCarriesTheRole(t *testing.T) {
 	}
 	if maxCookieKeys[CookieRoleVisitor] != 100 || maxCookieKeys[CookieRoleUser] != 20 {
 		t.Errorf("max keys = %v", maxCookieKeys)
+	}
+}
+
+// ビジターの窓の読み物は、書庫・アノテーション・プラグインと、見せる種類のレコード・値を渡す設定の項目だけ。参加者の様子・ホスト・更新などは渡さない
+func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	s, hub := newServerOn(t, Options{Cookies: p}, store)
+	code, _ := p.NewBrowserCode(CookieRoleVisitor)
+	secret, _ := p.RedeemBrowserCode(code, Visit{})
+	visitor := map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret}
+	read := func(headers map[string]string) map[string]json.RawMessage {
+		code, body := send(t, "GET", s.URL+"/api/data", "", headers)
+		var data map[string]json.RawMessage
+		if code != 200 || json.Unmarshal([]byte(body), &data) != nil {
+			t.Fatalf("data = %d %s", code, body)
+		}
+		return data
+	}
+	user, seen := read(nil), read(visitor)
+	for k := range seen {
+		if !slices.Contains(visitorDataKeys, k) {
+			t.Errorf("a visitor reads %s", k)
+		}
+	}
+	if _, ok := user["participantCalls"]; !ok {
+		t.Fatal("the user's data has no participantCalls; the test reads nothing hidden")
+	}
+	var records map[string]json.RawMessage
+	_ = json.Unmarshal(seen["records"], &records)
+	hub.mu.Lock()
+	for subject := range records {
+		if !hub.kinds[subject].Visitor {
+			t.Errorf("a visitor reads the records of %s", subject)
+		}
+	}
+	shownKinds := 0
+	for _, k := range hub.kinds {
+		if k.Visitor {
+			shownKinds++
+		}
+	}
+	hub.mu.Unlock()
+	if shownKinds == 0 || shownKinds == len(hub.kinds) {
+		t.Errorf("kinds shown to visitors = %d of %d", shownKinds, len(hub.kinds))
+	}
+	if string(seen["settings"]) != "{}" || string(user["settings"]) == "{}" {
+		t.Errorf("settings: user %s, visitor %s", user["settings"], seen["settings"])
+	}
+}
+
+// ビジターの窓には、全部の窓への知らせ（参加者の様子など）は届かず、ビジターの窓にも見せる物の知らせ（broadcastAll）だけが届く
+func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	h.mu.Lock()
+	h.broadcast("participant-calls", map[string]any{})
+	h.broadcastAll("touched", map[string]any{})
+	h.broadcastChanged(map[string]any{"pages": []map[string]any{}, "folders": []any{}, "books": []string{}, "window": "c1", "results": []any{},
+		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}, "counters": map[string]map[string]int64{"@matomezu/base:mail": {"": 1}}})
+	h.mu.Unlock()
+	if e := <-v.ch; e.name != "touched" {
+		t.Fatalf("a visitor window got %s", e.name)
+	}
+	e := <-v.ch
+	var changed map[string]json.RawMessage
+	if e.name != "changed" || json.Unmarshal(e.data, &changed) != nil {
+		t.Fatalf("changed = %s %s", e.name, e.data)
+	}
+	if _, ok := changed["window"]; ok || string(changed["records"]) != "[]" || string(changed["counters"]) != "{}" {
+		t.Errorf("changed for a visitor = %s", e.data)
 	}
 }

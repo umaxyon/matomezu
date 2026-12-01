@@ -110,7 +110,7 @@ func (h *Hub) pendingListHeld() []PendingMessage {
 
 // tellPendingHeld は、承認待ちの並びを全部の窓に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) tellPendingHeld() {
-	h.tellWindows("pending-messages", h.pendingListHeld())
+	h.broadcast("pending-messages", h.pendingListHeld())
 }
 
 // takePendingHeld は、match に当たる承認待ちを外して返す（残りは順を守る。h.mu を持って呼ぶ）

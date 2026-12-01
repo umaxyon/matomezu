@@ -53,6 +53,7 @@ export const TOPIC_COMPLETE = kit.defineEnumValue({
 
 export const HISTORY = kit.defineSubject({
   id: "ticket-history",
+  shownToVisitors: true,
   title: "ticket history",
   aiDescription:
     "One line of a ticket's history: the ticket's id, the topic (the id of a value of the enum history-topic), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added.",
