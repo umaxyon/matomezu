@@ -63,7 +63,7 @@ export const QUESTION_ASK = kit.defineAction({
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
-    let declined: string | null = null // 問いの図の範囲が元のページからはみ出したときの、断りの文
+    let declined: string | null = null // 問いの図を断るときの、AI への断りの文（範囲が元のページからはみ出したとき・図が大きすぎるとき）
     const done = withWorkerBook(library, room, ctx, book => {
       let next = book
       let binder: string | undefined
