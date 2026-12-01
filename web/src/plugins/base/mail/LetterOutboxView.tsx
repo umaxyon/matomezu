@@ -11,10 +11,11 @@ import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { NO_AVATAR } from "../settings"
 import { AvatarView } from "../settings/AvatarView"
 import { refusalMessage } from "../utils/refusal"
 import { shownTime } from "../utils/shown-time"
-import { addresseeOf, useAddressees } from "./addressees"
+import { type Addressee, addresseeOf, useAddressees } from "./addressees"
 import { LETTER_WRITE_DIALOG } from "./dialogs"
 import { LetterImages } from "./LetterImages"
 import { LETTER_REMOVE, OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./letter-outbox"
@@ -40,6 +41,10 @@ const UNDELIVERED_TEXT = {
 const undeliveredText = (reason: string) =>
   reason in UNDELIVERED_TEXT ? UNDELIVERED_TEXT[reason as keyof typeof UNDELIVERED_TEXT] : "It did not arrive"
 
+// レターの送り先（下書きでまだ選んでいなければ undefined）
+const shownAddressee = (addressees: readonly Addressee[], hostId: string | undefined): Addressee | undefined =>
+  hostId === undefined ? undefined : addresseeOf(addressees, hostId)
+
 export function LetterOutboxRows() {
   const t = useMessages(kit)
   const letters = useMatomezuState(useShallow(s => outboxOf(s.records)))
@@ -51,7 +56,7 @@ export function LetterOutboxRows() {
   return (
     <ul className={styles.rows}>
       {letters.map(l => {
-        const to = addresseeOf(addressees, l.addressee)
+        const to = shownAddressee(addressees, l.addressee)
         return (
           <li key={l.id} className={styles.row} data-picked={l.id === picked} data-read>
             <button
@@ -61,12 +66,12 @@ export function LetterOutboxRows() {
               onClick={() => setPicked(l.id)}
             >
               <span className={styles.line}>
-                <AvatarView asset={to.avatar} size={AVATAR} />
-                <span className={styles.from}>{t("To {name}", { name: to.label })}</span>
+                <AvatarView asset={to?.avatar ?? NO_AVATAR} size={AVATAR} />
+                <span className={styles.from}>{to ? t("To {name}", { name: to.label }) : t("No addressee yet")}</span>
                 <time className={styles.time}>{shownTime(l.writtenAt, now)}</time>
               </span>
               <span className={styles.line}>
-                <span className={styles.title}>{l.title}</span>
+                <span className={styles.title}>{l.title || t("No title")}</span>
                 <span className={own.letterState} data-state={l.state}>
                   {l.state === "draft" ? t("Draft") : t("Sent")}
                 </span>
@@ -93,7 +98,7 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
   const catalog = useCoreCatalog()
   const { perform, openDialog, showToast } = useActions()
   const addressees = useAddressees()
-  const to = addresseeOf(addressees, letter.addressee)
+  const to = shownAddressee(addressees, letter.addressee)
   const [asking, setAsking] = useState(false)
   const remove = () => {
     setAsking(false)
@@ -104,11 +109,11 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
   return (
     <article className={styles.letter}>
       <p className={styles.sender}>
-        <AvatarView asset={to.avatar} size={READER_AVATAR} />
-        <span className={styles.senderName}>{t("To {name}", { name: to.label })}</span>
+        <AvatarView asset={to?.avatar ?? NO_AVATAR} size={READER_AVATAR} />
+        <span className={styles.senderName}>{to ? t("To {name}", { name: to.label }) : t("No addressee yet")}</span>
         <time className={styles.sentAt}>{new Date(letter.writtenAt).toLocaleString()}</time>
       </p>
-      <h3 className={styles.subject}>{letter.title}</h3>
+      <h3 className={styles.subject}>{letter.title || t("No title")}</h3>
       {letter.body && <MailBody text={letter.body} of={letter.id} />}
       {letter.images && letter.images.length > 0 && <LetterImages images={letter.images} />}
       <div className={styles.actions}>

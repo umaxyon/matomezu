@@ -1,6 +1,7 @@
 // 人へ郵便を書くダイアログ: 送り先（ペアリングしたホスト。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚）。
 // 画像は足したときにアセットの置き場に置き、レターはその id を持つ。［送る］で送信箱のレターを送る（下書きから開いたら、その下書きを直して送る）。
-// 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない）
+// 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない。送った事も送信箱の状態で見せる）。
+// ［キャンセル］・Esc で閉じると、書いた物があれば送信箱に下書きで入れる
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react"
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
@@ -17,7 +18,7 @@ import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
 import { LetterImages } from "./LetterImages"
 import styles from "./LetterWrite.module.css"
-import { LETTER_SEND, OUTBOX_LETTER, type OutboxLetter } from "./letter-outbox"
+import { LETTER_KEEP, LETTER_SEND, OUTBOX_LETTER, type OutboxLetter } from "./letter-outbox"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 
 const AVATAR = 18
@@ -29,7 +30,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
   const t = useMessages(kit)
   const text = useT()
   const catalog = useCoreCatalog()
-  const { perform, showToast } = useActions()
+  const { perform } = useActions()
   const put = useImportAsset()
   const addressees = useAddressees()
   const ask = useAskHosts()
@@ -99,7 +100,29 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
       setProblem(text(refusalMessage(catalog, done, kit.message("Could not send the letter"))))
       return
     }
-    showToast({ kind: "success", message: kit.message("Sent the letter") })
+    onClose()
+  }
+  // 送らずに閉じる: 書いた物があれば下書きに入れる（下書きから開いて何も変えていなければ、そのまま）
+  const close = () => {
+    const addressee = to === NO_CHOICE ? undefined : to
+    const written = title.trim() !== "" || body.trim() !== "" || images.length > 0
+    const unchanged =
+      draft !== undefined &&
+      draft.addressee === addressee &&
+      draft.title === title.trim() &&
+      draft.body === body &&
+      (draft.images ?? []).join() === images.join()
+    if (written && !unchanged)
+      perform(
+        LETTER_KEEP.id,
+        {
+          ...(addressee ? { addressee } : {}),
+          title: title.trim(),
+          body,
+          ...(images.length ? { images: [...images] } : {}),
+        },
+        draft ? { record: draft.id } : undefined,
+      )
     onClose()
   }
 
@@ -107,10 +130,10 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
     <Dialog
       title={draft ? t("Send the draft again") : t("Write mail")}
       width={480}
-      onClose={onClose}
+      onClose={close}
       actions={
         <>
-          <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
+          <ActionButton onClick={close}>{t("Cancel")}</ActionButton>
           <ActionButton form={FORM} primary disabled={!ready}>
             {t("Send")}
           </ActionButton>

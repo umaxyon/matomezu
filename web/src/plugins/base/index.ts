@@ -134,6 +134,7 @@ import {
 import type {} from "./mail"
 import {
   LETTER_IMAGE_DIALOG,
+  LETTER_KEEP,
   LETTER_REMOVE,
   LETTER_SEND,
   LETTER_UNDELIVERED,
@@ -659,6 +660,7 @@ export const BASE = defineBuiltin(
       MAIL_RECEIVE,
       LETTER_SEND,
       LETTER_UNDELIVERED,
+      LETTER_KEEP,
       LETTER_REMOVE,
       SCRAP_CUT,
       SCRAP_REMOVE,
@@ -1019,6 +1021,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-receive": typeof MAIL_RECEIVE
     "@matomezu/base:letter-send": typeof LETTER_SEND
     "@matomezu/base:letter-undelivered": typeof LETTER_UNDELIVERED
+    "@matomezu/base:letter-keep": typeof LETTER_KEEP
     "@matomezu/base:letter-remove": typeof LETTER_REMOVE
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT
     "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE
