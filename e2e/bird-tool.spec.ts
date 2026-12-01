@@ -1,0 +1,66 @@
+// 鳥の道具: 押した物 1 つのそばに AI に伝えるスタンドを出す。下の物は選ばれず、書き始めず、スタンドはいつもどおり使える
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, test } from "./fixtures"
+import { addList, addRow } from "./helpers/list"
+import { noteText, tellStand } from "./helpers/note"
+import { addBox, items, onPaper } from "./helpers/paper"
+import { picker, pickTool } from "./helpers/tool-picker"
+
+test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝えるスタンドが出る。乗せた物には枠が出て、ダブルクリックでも書き始めない。スタンドで伝言を付けられる", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  const at = await onPaper(page, 500, 400)
+  await page.mouse.click(at.x, at.y) // 置いた箱を選ばないでおく
+  await expect(box).toHaveAttribute("data-selected", "false")
+  await page.keyboard.press("Space")
+  await expect(picker(page).locator(":scope > button")).toHaveCount(3)
+  await pickTool(page, "鳥ツール")
+  await expect(picker(page)).toHaveCount(0)
+
+  const b = (await box.boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  const frame = page.locator("[data-anchor-frame]")
+  await expect(frame).toHaveCount(1)
+  const f = (await frame.boundingBox())! // 箱の中の字に乗せたので、枠は箱の中のブロック
+  await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2)
+  await expect(box.getByRole("textbox")).toHaveCount(0)
+  await expect(box).not.toHaveAttribute("data-selected", "true")
+  await expect(tellStand(page)).toBeVisible()
+  const s = (await tellStand(page).boundingBox())!
+  expect(s.x).toBeGreaterThanOrEqual(f.x + f.width - 1) // スタンドは押した物（枠の物）の右
+
+  await noteText(tellStand(page)).fill("ここを見て")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("ここを見て")
+})
+
+test("参加中の AI がいなければ、鳥の道具は押せない", async ({ page }) => {
+  await page.goto(BOOK_SCREEN_URL)
+  const at = await onPaper(page, 400, 300)
+  await page.mouse.move(at.x, at.y)
+  await page.keyboard.press("Space")
+  await expect(picker(page).getByRole("button", { name: "鳥ツール" })).toBeDisabled()
+})
+
+test("鳥の道具の間も、ホイールは下のリストの行の並びをスクロールし、紙はずれない", async ({ page }) => {
+  await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  const list = await addList(page, "多い")
+  for (const n of [1, 2, 3, 4, 5]) await addRow(page, list, `行 ${n}`)
+  const rows = list.locator("ul").locator("..")
+  const at = await onPaper(page, 600, 450)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await pickTool(page, "鳥ツール")
+  const paper = page.getByRole("img", { name: "紙" })
+  const before = await paper.boundingBox()
+  const r = (await rows.boundingBox())!
+  await page.mouse.move(r.x + 20, r.y + 20)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(() => rows.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  expect(await paper.boundingBox()).toEqual(before)
+})
