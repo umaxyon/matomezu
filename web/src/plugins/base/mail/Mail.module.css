@@ -47,16 +47,16 @@
   overflow-wrap: anywhere;
 }
 .gone {
-  margin: 0;
+  margin: 0 0 6px;
   color: var(--skin-danger);
   font-size: 12px;
 }
-/* 選んだ郵便の下のボタン */
+/* 選んだ郵便の本文の下のボタン（左寄せ） */
 .buttons {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  margin-top: 12px;
 }
 /* フッタの郵便箱のボタン: 角に未読の数を重ねる */
 .envelope {
