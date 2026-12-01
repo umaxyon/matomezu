@@ -134,3 +134,46 @@ test("利用者が見ていなくても受けるレシーバーは、ビルト�
   const added: Plugin = { id: "@ex/u", actions: [{ ...MAIL_RECEIVE, id: "@ex/u:receive" } as never] }
   expect(() => assemble([...BUILTIN, added])).toThrow("E328")
 })
+
+test("送ったレターは 200 通まで残し、超えたら古い「送った」から消す。下書きは消さない", () => {
+  const store = newStore()
+  const perform = store.actions.perform as (
+    id: string,
+    args: unknown,
+    on?: { record: string },
+  ) => { ok: boolean; result?: unknown }
+  const draft = perform("@matomezu/base:letter-keep", { title: "", body: "書きかけ" })
+  expect(draft.ok).toBe(true)
+  const sent: string[] = []
+  for (let n = 1; n <= 201; n++) {
+    const done = perform(SEND, { addressee: HOST, title: `崩れ ${n}`, body: "" })
+    expect(done.ok).toBe(true)
+    sent.push((done.result as { letter: string }).letter)
+  }
+  const letters = store.state.getState().records[OUTBOX] ?? {}
+  const states = Object.values(letters).map(l => (l as { state: string }).state)
+  expect(states.filter(s => s === "sent")).toHaveLength(200)
+  expect(states.filter(s => s === "draft")).toHaveLength(1)
+  expect(letters[sent[0]!]).toBeUndefined()
+  expect(letters[sent[200]!]).toBeDefined()
+})
+
+test("書きかけは、送り先と題が無くても下書きに入れられ、下書きを書き換えられる。送ったレターは書き換えない", () => {
+  const store = newStore()
+  const perform = store.actions.perform as (
+    id: string,
+    args: unknown,
+    on?: { record: string },
+  ) => { ok: boolean; result?: unknown }
+  const kept = perform("@matomezu/base:letter-keep", { title: "", body: "", images: [IMAGE] })
+  expect(kept.ok).toBe(true)
+  const id = (kept.result as { letter: string }).letter
+  expect(perform("@matomezu/base:letter-keep", { addressee: HOST, title: "崩れ", body: "" }, { record: id }).ok).toBe(
+    true,
+  )
+  expect(store.state.getState().records[OUTBOX]?.[id]).toMatchObject({ addressee: HOST, title: "崩れ", state: "draft" })
+  // 送り先と題が無い下書きは送れない
+  expect(perform(SEND, { title: "", body: "" }, { record: id }).ok).toBe(false)
+  expect(perform(SEND, { addressee: HOST, title: "崩れ", body: "" }, { record: id }).ok).toBe(true)
+  expect(perform("@matomezu/base:letter-keep", { title: "変える", body: "" }, { record: id }).ok).toBe(false)
+})

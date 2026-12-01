@@ -5,6 +5,7 @@
 export { type LetterProps, MAIL_LETTER, MAIL_REMOVE, MAIL_SEEN, MAIL_SEND, MAIL_VISITED } from "./actions"
 export { LETTER_IMAGE_DIALOG, LETTER_WRITE_DIALOG } from "./dialogs"
 export {
+  LETTER_KEEP,
   LETTER_REMOVE,
   LETTER_SEND,
   LETTER_UNDELIVERED,

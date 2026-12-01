@@ -80,6 +80,31 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
   await expect(again.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
 })
 
+test("書くダイアログを［キャンセル］で閉じると、書いた物は送信箱に下書きで残る（送り先と題が無くてもよい）。開き直して変えずに閉じても増えない", {
+  tag: "@net",
+}, async ({ page }) => {
+  await ready(page)
+  await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
+  await mailboxPane(page).getByRole("button", { name: "書く" }).click()
+  const dialog = page.getByRole("dialog", { name: "郵便を書く" })
+  await dialog.getByLabel("本文").fill("あとで書く")
+  await dialog.getByRole("button", { name: "キャンセル" }).click()
+  await expect(dialog).toBeHidden()
+  await mailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
+  const rows = mailboxPane(page).getByRole("listitem")
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText("送り先なし")
+  await expect(rows.first()).toContainText("（題なし）")
+  await expect(rows.first()).toContainText("下書き")
+  await rows.first().getByRole("button").click()
+  await mailboxPane(page).locator("article").getByRole("button", { name: "直して送る" }).click()
+  const again = page.getByRole("dialog", { name: "下書きを送る" })
+  await expect(again.getByLabel("本文")).toHaveValue("あとで書く")
+  await page.keyboard.press("Escape")
+  await expect(again).toBeHidden()
+  await expect(rows).toHaveCount(1)
+})
+
 test("参加者リストのほかのホストの行の封筒とペンのボタンで、そのホストを送り先に選んだ書くダイアログが開く", {
   tag: "@net",
 }, async ({ page }) => {
