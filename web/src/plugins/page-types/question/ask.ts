@@ -3,7 +3,15 @@
 // 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる
 import { z } from "zod"
 import { findPage, NO_PAGE, NO_WORKROOM, putPage, workroomOfActor } from "../../../plugin-api"
-import { CANNOT_WRITE, type NewPageResult, pageAddedTo, withWorkerBook, workerBookReadsOf } from "../../base"
+import {
+  CANNOT_WRITE,
+  type NewPageResult,
+  pageAddedTo,
+  SCRAP_AREA_AI,
+  scrapAreaOutside,
+  withWorkerBook,
+  workerBookReadsOf,
+} from "../../base"
 import { NEW_CHOICES, QUESTION_TEXT } from "./fields"
 import { kit } from "./kit"
 import { QUESTION, SCRAP_BOX } from "./question"
@@ -15,7 +23,7 @@ const SCRAP = z
     page: z.string().min(1).describe("The id of the page to show a part of (draw it first, in your worker book)"),
     area: z
       .strictObject({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
-      .describe("The part shown, in that page's own pixels (x and y from its top-left)"),
+      .describe(SCRAP_AREA_AI),
     scale: z.number().positive().describe("How much it is enlarged (1 without it)").optional(),
   })
   .describe(
@@ -40,7 +48,7 @@ const JOINED_HINT = `Whenever you ask the user something (anything about your cu
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). It is refused when its area goes outside that page. To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",
@@ -49,6 +57,7 @@ export const QUESTION_ASK = kit.defineAction({
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
+    let declined: string | null = null // 問いの図の範囲が元のページからはみ出したときの、断りの文
     const done = withWorkerBook(library, room, ctx, book => {
       let next = book
       let binder: string | undefined
@@ -67,6 +76,9 @@ export const QUESTION_ASK = kit.defineAction({
         binder ??= made.result.binder
         pages.push(made.result.page)
         if (q.scrap) {
+          const source = findPage(next, q.scrap.page)
+          declined = source === NO_PAGE ? null : scrapAreaOutside(ctx.catalog, source.page, q.scrap.area)
+          if (declined !== null) return CANNOT_WRITE
           const found = findPage(next, made.result.page)
           if (found === NO_PAGE) return CANNOT_WRITE
           const props = { page: q.scrap.page, area: q.scrap.area, scale: q.scrap.scale ?? 1 }
@@ -75,6 +87,7 @@ export const QUESTION_ASK = kit.defineAction({
       }
       return binder === undefined ? CANNOT_WRITE : { book: next, result: { binder, pages } }
     })
+    if (declined !== null) return { declined }
     if (done === CANNOT_WRITE) return null
     return { next: done.next, result: { book: done.book, ...done.result } }
   },
