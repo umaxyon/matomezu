@@ -1,6 +1,7 @@
 // 下の行に乗せてフッタメニューを上げ、フッタメニューのブックの道具のボタン name を返す（i 番目のステージ）
 import { expect, type Page } from "@playwright/test"
 import { settled } from "./paper"
+import { pickInFooterMenu } from "./stage-menu"
 
 export async function footerMenuTool(page: Page, name: string, i = 0) {
   await footerMenu(page, i)
@@ -9,12 +10,11 @@ export async function footerMenuTool(page: Page, name: string, i = 0) {
 
 // i 番目のステージのフッタメニューのブックの道具のボタン name を押す。重いときは、止まって見えたあとに下の行が動いてメニューが下がることがあるので、押せるまで乗せ直す
 // （同じ所へ動かしてもメニューは上がらないので、乗せ直す前にポインタを窓の左上へ外す）
-export async function pickFooterMenuTool(page: Page, name: string, i = 0) {
-  await expect(async () => {
+export const pickFooterMenuTool = (page: Page, name: string, i = 0) =>
+  pickInFooterMenu(page, async () => {
     await page.mouse.move(0, 0)
-    await (await footerMenuTool(page, name, i)).click({ timeout: 2_000 })
-  }).toPass()
-}
+    return footerMenuTool(page, name, i)
+  })
 
 // 下の行に乗せて、i 番目のステージのフッタメニューを上げる（上がるまで待つ）。
 // 下の行が止まってから乗せる（ブックを開いたすぐ後は、ステージの大きさが決まるまで下の行が動く。動いているうちに乗せると、止まったポインタの下から行が抜けてメニューが下がり、ポインタを動かすまで上がらない）
