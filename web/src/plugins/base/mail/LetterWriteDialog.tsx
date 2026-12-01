@@ -114,6 +114,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
     >
       <Form id={FORM} ready={ready} onSubmit={send}>
         <div onPaste={pasted}>
+          <span className={styles.label}>{t("Send to")}</span>
           {addressees.length === 0 ? (
             <p className={styles.none}>{t("No paired host to send to")}</p>
           ) : (

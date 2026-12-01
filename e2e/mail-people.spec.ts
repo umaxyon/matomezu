@@ -1,0 +1,88 @@
+// 人への郵便: 郵便箱の画面の［書く］と、参加者リストのほかのホストの行の封筒とペンのボタンで、書くダイアログを開く（後者は送り先を選んで開く）。
+// 題と画像（ファイルから選ぶ）を入れて［送る］と、送信箱にレターが「送った」で並ぶ。届かなければ（ここでは相手の常駐が無い）理由を添えて「下書き」に戻り、
+// ［直して送る］で同じ中身の書くダイアログが開く。ペアリングしたホストどうしで届く事は Go のテスト（internal/server/peer_letter_test.go）が確かめる
+import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { openSettings, settingsDialog } from "./helpers/settings"
+
+const HOST = "a1c9".repeat(16)
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGNQaFiAFTEMpAQAfZU8AWKo3u8AAAAASUVORK5CYII=",
+  "base64",
+)
+
+const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" }).locator("visible=true")
+
+// ユーザー名を決めてホストとつなぐを入にし、相手の常駐の居ないペアリングしたホスト taro を足す
+async function ready(page: Page) {
+  await page.goto(CONTROL_CENTER_URL)
+  await openSettings(page)
+  const dialog = settingsDialog(page)
+  await dialog.getByRole("tab", { name: "全体" }).click()
+  await dialog.getByRole("button", { name: "変える" }).click()
+  const naming = page.getByRole("dialog", { name: "ユーザー名とアバター" })
+  await naming.getByLabel("ユーザー名").fill("alice")
+  await naming.getByRole("button", { name: "確定" }).click()
+  await expect(naming).toBeHidden()
+  await dialog.getByRole("tab", { name: "ネットワーク" }).click()
+  await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
+  await page.request.post("/api/perform", {
+    data: {
+      actions: [
+        {
+          action: "@matomezu/network:paired-host-add",
+          args: { hostId: HOST, name: "desk", userName: "taro", addr: "127.0.0.1:1" },
+          lang: "ja",
+        },
+      ],
+    },
+  })
+  await expect(page.getByRole("button", { name: "taro へ郵便を書く" })).toBeVisible()
+}
+
+test("［書く］で送り先・題・画像を入れて送ると、送信箱にレターが並ぶ。届かなければ理由を添えて下書きに戻り、［直して送る］で同じ中身を開く", {
+  tag: "@net",
+}, async ({ page }) => {
+  await ready(page)
+  await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
+  await mailboxPane(page).getByRole("button", { name: "書く" }).click()
+  const dialog = page.getByRole("dialog", { name: "郵便を書く" })
+  const send = dialog.getByRole("button", { name: "送る" })
+  // 送り先と題が無いうちは送れない
+  await expect(send).toBeDisabled()
+  await dialog.getByRole("radio", { name: /taro/ }).check({ force: true })
+  await dialog.getByLabel("題").fill("画面が崩れる")
+  await dialog.getByLabel("本文").fill("見てください")
+  const chooser = page.waitForEvent("filechooser")
+  await dialog.getByRole("button", { name: "＋ 画像を足す" }).click()
+  await (await chooser).setFiles({ name: "shot.png", mimeType: "image/png", buffer: PNG })
+  await expect(dialog.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+  await page.screenshot({ path: "e2e/.results/mail-people-write.png" })
+  await send.click()
+  await expect(dialog).toBeHidden()
+
+  await mailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
+  const row = mailboxPane(page).getByRole("listitem").filter({ hasText: "画面が崩れる" })
+  await expect(row).toContainText("taro へ")
+  // 相手の常駐が居ないので、届かずに下書きに戻る
+  await expect(row).toContainText("下書き", { timeout: 20000 })
+  await row.getByRole("button").click()
+  const reader = mailboxPane(page).locator("article")
+  await expect(reader).toContainText("届きませんでした")
+  await expect(reader.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+  await page.screenshot({ path: "e2e/.results/mail-people-outbox.png" })
+  await reader.getByRole("button", { name: "直して送る" }).click()
+  const again = page.getByRole("dialog", { name: "下書きを送る" })
+  await expect(again.getByLabel("題")).toHaveValue("画面が崩れる")
+  await expect(again.getByRole("radio", { name: /taro/ })).toBeChecked()
+  await expect(again.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+})
+
+test("参加者リストのほかのホストの行の封筒とペンのボタンで、そのホストを送り先に選んだ書くダイアログが開く", {
+  tag: "@net",
+}, async ({ page }) => {
+  await ready(page)
+  await page.getByRole("button", { name: "taro へ郵便を書く" }).click()
+  const dialog = page.getByRole("dialog", { name: "郵便を書く" })
+  await expect(dialog.getByRole("radio", { name: /taro/ })).toBeChecked()
+})

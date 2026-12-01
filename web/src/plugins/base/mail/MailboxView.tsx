@@ -82,6 +82,13 @@ const TABS: readonly { kind: MailboxTab; title: "Questions" | "Sender AI" | "Sen
   { kind: "user", title: "Sender people" },
   { kind: OUTBOX_TAB, title: "Mail outbox" },
 ]
+// 郵便を書く（封筒）
+const WriteIcon = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+    <rect x="3" y="6" width="18" height="12" rx="1.5" />
+    <path d="M3.5 7l8.5 6.5 8.5-6.5" />
+  </svg>
+)
 const CHOICE_TITLES = {
   here: "Open",
   split: "Open in split",
@@ -162,7 +169,10 @@ export function MailboxView({ className }: { className?: string }) {
               )
             })}
           </div>
-          <ActionButton onClick={() => openDialog(LETTER_WRITE_DIALOG.id, {})}>{t("Write")}</ActionButton>
+          <button type="button" className={own.write} onClick={() => openDialog(LETTER_WRITE_DIALOG.id, {})}>
+            <WriteIcon />
+            {t("Write")}
+          </button>
           {tab !== OUTBOX_TAB && (
             <>
               <CheckAll
