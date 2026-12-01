@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../../web/src/core/actor"
 import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../../web/src/core/book"
 import { type BulkAction, performBulk } from "../../../../web/src/core/bulk"
+import { HOME_ID } from "../../../../web/src/core/folders"
 import { bookOf } from "../../../../web/src/core/folders-books"
 import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
@@ -240,6 +241,15 @@ test("クエスチョンのページは page-add では AI も作れず（作る
     { book: asked.book },
   )
   expect(added.ok).toBe(false)
+  // ページを作るほかのアクション（ワーカーブック・ブックの最初のページ）も、page-add をアクションデリゲートで行うので作れない
+  const page = { type: QUESTION, title: "問い", fields: { question: "?" }, into: { newBinder: "相談" } }
+  expect(act(ai, "@matomezu/base:worker-page-add", page).ok).toBe(false)
+  expect(act(ai, "@matomezu/base:book-create", { title: "ブック", into: HOME_ID, page }).ok).toBe(false)
+  expect(act(ai, "@matomezu/base:page-create", { folder: asked.book, ...page }).ok).toBe(false)
+  // 作れるタイプなら作れる（断ったのはタイプ）
+  const drawing = { type: "@matomezu/drawing:drawing", title: "図" }
+  expect(act(ai, "@matomezu/base:worker-page-add", drawing).ok).toBe(true)
+  expect(act(ai, "@matomezu/base:book-create", { title: "ブック", into: HOME_ID, page: drawing }).ok).toBe(true)
   const choices = { pick: "many", options: [{ label: "甲" }, { label: "乙" }] }
   expect(
     act(ai, "@matomezu/base:page-update", { fields: { question: "どれ？", choices } }, { page: asked.pages[0] }).ok,
