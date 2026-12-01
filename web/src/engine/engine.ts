@@ -76,18 +76,22 @@ let assembled = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（無効のプラグイン。disabledPluginsOf）。渡さなければ、全部有効で組む。
+// alsoOff（id の並びの JSON）は、それに加えて無効で組む物（常駐が決めた、依存先が足りない物）。
 // 返す disabled は、無効で組んだプラグインの id
-function use(added: readonly Plugin[], settings?: string): string {
+function use(added: readonly Plugin[], settings?: string, alsoOff?: string): string {
   let used = added
   let disabled: string[] = []
   if (settings !== undefined) {
     const all = assemble([...BUILTIN, ...added], BUILTIN_CONTROL_CENTER)
-    const off = disabledPluginsOf(
-      all.catalog.core,
-      restoreSettings(JSON.parse(settings)),
-      added.map(p => p.id),
+    const off = new Set(
+      disabledPluginsOf(
+        all.catalog.core,
+        restoreSettings(JSON.parse(settings)),
+        added.map(p => p.id),
+      ),
     )
-    disabled = [...off]
+    for (const id of alsoOff === undefined ? [] : (JSON.parse(alsoOff) as string[])) off.add(id)
+    disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
   const next = assemble([...BUILTIN, ...used], BUILTIN_CONTROL_CENTER)
@@ -105,15 +109,23 @@ function use(added: readonly Plugin[], settings?: string): string {
 // 今足している追加プラグイン（組み直すときの元）
 let lastAdded: readonly Plugin[] = []
 
-// 設定 settings で、無効になる追加プラグインの id（今足している物のうち）。設定が変わったあとに、組み直すかを決めるのに使う
-;(globalThis as { matomezuDisabledPlugins?: (settings: string) => string }).matomezuDisabledPlugins = settings =>
+// 設定 settings で、利用者が無効にした追加プラグインの id（ids（id の並びの JSON）のうち。渡さなければ今足している物のうち）。
+// 常駐が、依存先が足りない物と合わせて、組むときに無効にする物を決めるのに使う
+;(globalThis as { matomezuDisabledPlugins?: (settings: string, ids?: string) => string }).matomezuDisabledPlugins = (
+  settings,
+  ids,
+) =>
   JSON.stringify([
     ...disabledPluginsOf(
       assembled.catalog.core,
       restoreSettings(JSON.parse(settings)),
-      lastAdded.map(p => p.id),
+      ids === undefined ? lastAdded.map(p => p.id) : (JSON.parse(ids) as string[]),
     ),
   ])
+
+// ビルトインプラグインの id（追加プラグインの依存先に書けない物）
+;(globalThis as { matomezuBuiltinPlugins?: () => string }).matomezuBuiltinPlugins = () =>
+  JSON.stringify(BUILTIN.map(p => p.id))
 
 // 有効のプラグインの id（ビルトインプラグインと、無効で組んでいない追加プラグイン。今の組の物）。ペアリングしたホストに伝える
 ;(globalThis as { matomezuEnabledPlugins?: () => string }).matomezuEnabledPlugins = () =>
@@ -129,7 +141,9 @@ const UI_EXPORTS = uiExports()
     ui: UI_EXPORTS,
   })
 
-;(globalThis as { matomezuUse?: (added: readonly Plugin[], settings?: string) => string }).matomezuUse = use
+;(
+  globalThis as { matomezuUse?: (added: readonly Plugin[], settings?: string, alsoOff?: string) => string }
+).matomezuUse = use
 
 ;(globalThis as { matomezuAiCatalog?: () => string }).matomezuAiCatalog = () => JSON.stringify(aiCatalog(assembled))
 
@@ -401,7 +415,7 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuSettleLibrary?: (pages: string, folders: string, settings: string, now: string) => string }
 ).matomezuSettleLibrary = (pages, folders, settings, now) => settleLibraryOf(assembled, pages, folders, settings, now)
 
-// 設定 settings で無効の追加プラグインに加えて ids の追加プラグインも無効にしたら、読めない物のフォルダへ移る物（移す順。書かない）。今の組は替えずに別に組み、
+// 設定 settings で無効の追加プラグインに加えて ids の追加プラグイン（常駐が、それで依存先が足りなくなる物も足して渡す）も無効にしたら、読めない物のフォルダへ移る物（移す順。書かない）。今の組は替えずに別に組み、
 // 常駐が移すときと同じ settleLibrary で決める。読めない物のフォルダの行が形に合わなければ broken
 ;(
   globalThis as {
