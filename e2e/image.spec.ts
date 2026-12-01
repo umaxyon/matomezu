@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test"
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { bookScreenUrl, expect, test } from "./fixtures"
 import { dropFiles } from "./helpers/files"
+import { openLibraryScreen } from "./helpers/library"
 import { panel } from "./helpers/note"
 import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
@@ -22,7 +23,7 @@ test("「画像」のフォルダで画像を取り込むと、ファイルご�
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await expect(home).toBeVisible()
 
@@ -93,7 +94,7 @@ test("画像のページの印刷は、画像を読み終えるまで印刷の�
   })
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "画像", exact: true }).click({ button: "right" })
   const picked = page.waitForEvent("filechooser")
@@ -118,7 +119,7 @@ test.describe("画像のページのスクラップ", () => {
   }) => {
     await page.goto("/")
     await page.bringToFront()
-    await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+    await openLibraryScreen(page)
     const home = page.getByRole("list", { name: "書庫 の中身" })
     await home.getByRole("button", { name: "画像", exact: true }).click({ button: "right" })
     const picked = page.waitForEvent("filechooser")
@@ -237,7 +238,7 @@ test.describe("画像のファイルを落として置く", () => {
 
     // 「画像」の直下には、犬（1 枚だけ。同じ画像は増やさない）と写真
     await page.goto("/")
-    await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+    await openLibraryScreen(page)
     await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "画像", exact: true }).dblclick()
     const images = page.getByRole("list", { name: "画像 の中身" })
     await expect(images.getByRole("button", { name: "犬", exact: true })).toHaveCount(1)
@@ -291,7 +292,7 @@ test("書庫の「画像」とその下に落とすとそこに取り込み、�
   page,
 }) => {
   await page.goto("/")
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const imagesRow = home.getByRole("button", { name: "画像", exact: true })
   const center = async (l: Locator) => {
