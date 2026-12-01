@@ -24,12 +24,23 @@ export function useKindView<S extends SlotId>(
   name: S,
   kind: string,
 ): ((props: SlotProps<S>) => ReactNode) | typeof NO_KIND_VIEW {
+  return useKindViewOf(name)(kind) as ((props: SlotProps<S>) => ReactNode) | typeof NO_KIND_VIEW
+}
+
+// スロット name に、種類 kind を名乗るウィジェットがあるかの問い（いくつもの種類を問うとき）
+export function useHasKindView(name: SlotId): (kind: string) => boolean {
+  const viewOf = useKindViewOf(name)
+  return kind => viewOf(kind) !== NO_KIND_VIEW
+}
+
+function useKindViewOf(name: SlotId): (kind: string) => unknown {
   const ids: readonly string[] = useLayout().slots[name] ?? []
   const { widgets } = useUiCatalog()
-  if (kind === NO_KIND) return NO_KIND_VIEW
-  const id = ids.find(w => widgets.get(w)?.forKind === kind)
-  const view = id === undefined ? undefined : widgets.get(id)?.view
-  return view === undefined ? NO_KIND_VIEW : (view as (props: SlotProps<S>) => ReactNode)
+  return kind => {
+    if (kind === NO_KIND) return NO_KIND_VIEW
+    const id = ids.find(w => widgets.get(w)?.forKind === kind)
+    return (id === undefined ? undefined : widgets.get(id)?.view) ?? NO_KIND_VIEW
+  }
 }
 
 // スロット name に置いたウィジェットのうち、種類 kind を名乗る 1 つを描く（無ければ何も描かない）
