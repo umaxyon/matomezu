@@ -53,3 +53,8 @@
 .add:hover {
   background: var(--skin-btn-hover);
 }
+
+.label {
+  display: block;
+  margin-bottom: 4px;
+}
