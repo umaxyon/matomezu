@@ -84,12 +84,14 @@ export const SCRAP_OPEN_ORIGINAL = kit.defineCommand({
 export type { PageFromFile, PutAsset } from "./page-from-file"
 export {
   SCRAP,
+  SCRAP_AREA_AI,
   SCRAP_CUT,
   SCRAP_REMOVE,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
   type Scrap,
   ScrapSchema,
+  scrapAreaOutside,
   scrapScaleFits,
   scrapScaleMin,
   scrapSize,

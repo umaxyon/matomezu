@@ -2,10 +2,10 @@
 // 名前・質問文・選択肢（選んだ物に印、推しには ★。問い直しで無くなった選択肢を選んでいれば、その印を薄く）・図（小さく）・書いた文。答えていなければ、全体を薄くして「答えていない」
 import type { ItemPage } from "../../../../plugin-api"
 import { useMessages } from "../../../../plugin-api/ui"
-import { NO_ANSWER } from "../../../base"
-import { ScrapView } from "../../../base/ui"
+import { NO_ANSWER, type Scrap } from "../../../base"
 import { kit } from "../kit"
 import { answerIn, choicesOf, questionOf, SCRAP_BOX } from "../question"
+import { FittedScrap } from "./FittedScrap"
 import styles from "./QuestionAnswer.module.css"
 import { QuestionText } from "./QuestionText"
 
@@ -43,7 +43,7 @@ export function QuestionAnswer({ page, answer }: { page: ItemPage; answer: unkno
       )}
       {scrap && (
         <div className={styles.scrap}>
-          <ScrapView scrap={scrap.props as Parameters<typeof ScrapView>[0]["scrap"]} />
+          <FittedScrap scrap={scrap.props as Scrap} />
         </div>
       )}
       {given.text && <p className={styles.written}>{t("“{text}”", { text: given.text })}</p>}

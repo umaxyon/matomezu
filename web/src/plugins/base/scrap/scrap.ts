@@ -24,6 +24,10 @@ export const SCRAP_SCALE_TOO_SMALL = {
   path: ["scale"],
 }
 
+// AI に見せる、スクラップの見る範囲 area の意味（スクラップを受け取る・見せる所が使う）
+export const SCRAP_AREA_AI =
+  "the part shown in that page's own pixels: x and y from its top-left (on an image page, the image's own pixels, without the paper's margin). On a page whose contents were shifted (its shift: a page that grows left or up), x and y are where the contents were before the shift: the positions read_page gives, minus shift × the paper's size"
+
 // スクラップのデータの形: 指すページの id、見る範囲（ページの中身の位置。可変ページの中身をずらす前の位置で持つ）、倍率。
 // 倍率の下限は見る範囲で決まる（scrapScaleFits。この形を広げて使う所が、広げたあとに確かめる）
 export const ScrapSchema = z.strictObject({
@@ -57,8 +61,7 @@ export const scrapSize = (scrap: Pick<Scrap, "area" | "scale">): Size => ({
 export const SCRAP = kit.defineSubject({
   id: "scrap",
   title: "Scrap",
-  aiDescription:
-    "A scrap in the user's scrap tray: a view cut out of a page (page: the page's id, area: the part shown, in the page's own pixels (on an image page, the image's own pixels), scale: 1 is the same size), kept until the user places it on a page or removes it. Only the user cuts scraps out and removes them. Listed newest first.",
+  aiDescription: `A scrap in the user's scrap tray: a view cut out of a page (page: the page's id, area: ${SCRAP_AREA_AI}, scale: 1 is the same size), kept until the user places it on a page or removes it. Only the user cuts scraps out and removes them. Listed newest first.`,
   record: ScrapSchema.extend({ id: z.string().min(1), cutAt: z.string() }).refine(
     scrapScaleFits,
     SCRAP_SCALE_TOO_SMALL,
@@ -129,6 +132,20 @@ export function scrapSpaceOf(catalog: CoreCatalog, page: ItemPage): { size: Size
 export function wholePage(catalog: CoreCatalog, page: ItemPage): Rect {
   const { size, shift } = scrapSpaceOf(catalog, page)
   return areaOfPage({ x: 0, y: 0, w: size.w, h: size.h }, shift)
+}
+
+// 範囲 area がページ page の切り抜ける広さからはみ出していれば、AI への断りの文（渡せる範囲と、可変ページの中身をずらした量を添える）。収まっていれば null
+export function scrapAreaOutside(catalog: CoreCatalog, page: ItemPage, area: Rect): string | null {
+  const space = wholePage(catalog, page)
+  const inside =
+    area.x >= space.x &&
+    area.y >= space.y &&
+    area.x + area.w <= space.x + space.w &&
+    area.y + area.h <= space.y + space.h
+  if (inside) return null
+  const { shift } = scrapSpaceOf(catalog, page)
+  const moved = shift.x !== 0 || shift.y !== 0
+  return `the scrap's area must be within x ${space.x}..${space.x + space.w}, y ${space.y}..${space.y + space.h} of that page${moved ? ` (its contents were shifted by ${shift.x},${shift.y}: subtract that from the positions read_page gives)` : ""}`
 }
 
 // ページ page（id は pageId）全体を、倍率 1 で見るスクラップ（書庫から作るスクラップ）

@@ -19,12 +19,13 @@ import {
   useShownBook,
   useShownPage,
 } from "../../../../plugin-api/ui"
-import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET } from "../../../base"
-import { ActionButton, ScrapView, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
+import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
+import { ActionButton, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
 import { answered } from "./answered"
+import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
@@ -241,7 +242,7 @@ function Asked({
         </header>
         <h2 className={styles.title}>{page.title}</h2>
         <QuestionText className={styles.text} text={questionOf(page)} />
-        {scrap && <Figure book={book} scrap={scrap.props as Parameters<typeof ScrapView>[0]["scrap"]} />}
+        {scrap && <Figure book={book} scrap={scrap.props as Scrap} />}
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
             {choices.options.map(o => {
@@ -373,16 +374,14 @@ function Review({
 }
 
 // 問いの図と、その元のページ（同じブック book の、図を取ったページ）。元のページを押すと「開く／分割で開く」を選ぶ。元のページが無くなっていれば、押せない
-function Figure({ book, scrap }: { book: string; scrap: Parameters<typeof ScrapView>[0]["scrap"] }) {
+function Figure({ book, scrap }: { book: string; scrap: Scrap }) {
   const t = useMessages(kit)
   const shown = useShownBook()
   const found = shown === NO_BOOK ? NO_PAGE : findPage(shown, scrap.page)
   const choice = useBookOpenChoice({ book, page: scrap.page })
   return (
     <figure className={styles.figure}>
-      <div className={styles.scrap}>
-        <ScrapView scrap={scrap} />
-      </div>
+      <FittedScrap scrap={scrap} className={styles.scrap} />
       <figcaption className={styles.source}>
         {found === NO_PAGE ? (
           <span className={styles.sourceFrom}>{t("The original page is gone")}</span>

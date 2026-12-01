@@ -529,10 +529,12 @@ export {
 export {
   type PageFromFile,
   type PutAsset,
+  SCRAP_AREA_AI,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
   type Scrap,
   ScrapSchema,
+  scrapAreaOutside,
   scrapScaleFits,
   scrapScaleMin,
   scrapSize,
