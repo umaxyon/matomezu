@@ -119,6 +119,7 @@ type Hub struct {
 	heardContexts    map[string]heardContext            // セッション id → フックが知らせた今のコンテキストの量（context_use.go。残さない）
 	clients          map[string]*client                 // 窓（window.go）
 	conns            map[string]*conn                   // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
+	visitorAssets    map[string]bool                    // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
 	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	refusedNoWindow  bool                               // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）

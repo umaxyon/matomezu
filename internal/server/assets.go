@@ -173,8 +173,20 @@ func (o Options) importAIAsset(w http.ResponseWriter, r *http.Request) {
 	o.importAsset(w, r)
 }
 
-// serveAsset は、アセットの中身を配る口（中身は id で決まり変わらないので、ずっと使い回させる。SVG はスクリプトも外への読み込みも効かせない）
+// serveAsset は、アセットの中身を配る口（中身は id で決まり変わらないので、ずっと使い回させる。SVG はスクリプトも外への読み込みも効かせない）。
+// ビジターには、見せる物が指すアセットだけを返し、ほかは無いと答える（VisitorSeesAsset）
 func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
+	if roleOf(r) == CookieRoleVisitor {
+		seen, err := o.Hub.VisitorSeesAsset(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !seen {
+			http.NotFound(w, r)
+			return
+		}
+	}
 	a, err := o.Hub.Asset(r.PathValue("id"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
