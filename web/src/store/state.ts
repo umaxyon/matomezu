@@ -395,6 +395,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（ホストが無ければ NO_ASSET_URL）。base のフック useAssetUrl を通して使う
   assetUrl(id: string): string
+  // プラグイン plugin（プラグインの id）が配るファイル path（そのプラグインのファイルの中の道）を読む URL（配れなければ NO_PLUGIN_FILE_URL）。base のフックを通して使う
+  pluginFileUrl(plugin: string, path: string): string
   // アセット asset を指すページの id（ホストが在れば、書庫の全部からホストに引いてもらう。ホストが無いか答えなければ、窓の表の中身を持つページから）。
   // 落としたファイルと同じ物を探すのに使う（プラグインに渡す actions には入れない。中身は withContentsOf で取る）
   assetPages(asset: string): Promise<readonly string[]>
@@ -606,6 +608,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     url(id: string): string
     pages?(asset: string): Promise<readonly string[]>
   }
+  // プラグインが配るファイルの URL を作る口（プラグインの id と、そのプラグインのファイルの中の道から）。無ければ NO_PLUGIN_FILE_URL
+  pluginFilesHost?: { url(plugin: string, path: string): string }
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・ワークルームの AI に更新を頼むのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; ask(workroom: string): Promise<boolean> }

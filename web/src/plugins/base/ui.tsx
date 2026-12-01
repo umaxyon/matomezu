@@ -96,7 +96,7 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
-export { useAssetUrl, useImportAsset } from "./assets/ui"
+export { useAssetUrl, useImportAsset, usePluginFileUrl } from "./assets/ui"
 export { BirdWalk } from "./birds/ui"
 export {
   BOOKMARKS,
@@ -330,6 +330,7 @@ export {
   CaptionBodyView,
   CaptionField,
   DividerField,
+  EmojiText,
   NO_WRITING,
   NOT_COMPOSING,
   RichBar,

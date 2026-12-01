@@ -14,6 +14,6 @@ const run = async (cmd: string[]) => {
 rmSync("e2e/.dist", { recursive: true, force: true })
 await run(webBuild("e2e/.dist", "production"))
 await run(["bun", "scripts/fonts.ts", "copy", "e2e/.dist/fonts"])
-await run(["bun", "scripts/emoji.ts", "copy", "e2e/.dist/emoji"])
+await run(["bun", "scripts/emoji.ts", "copy", "e2e/.dist"])
 await run(["go", "build", "-tags", "e2e", "-o", "e2e/.matomezu", "./cmd/matomezu"])
 writeFileSync(TEXT_WIDTHS_FILE, JSON.stringify(Object.fromEntries(bodyPieces().map(t => [t, textWidth(t, BODY_FONT)]))))

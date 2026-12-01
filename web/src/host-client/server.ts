@@ -35,6 +35,7 @@ import type {
 } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
+import { builtinFileUrl } from "./plugin-files"
 import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
 import { createSendQueue, RETRY_MS } from "./send-queue"
 import {
@@ -781,6 +782,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       return ASSET_PUT.parse(await res.json())
     },
     assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
+    pluginFileUrl: builtinFileUrl,
     search: async q => {
       const res = await net.fetch(`api/search?${wideSearchParams(q)}`)
       if (!res.ok) fail("E403", { status: `${res.status}` })

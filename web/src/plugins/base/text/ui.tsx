@@ -3,6 +3,7 @@
 export { BlocksView } from "./BlocksView"
 export { BodyField, CaptionField, DividerField, type TextDraft } from "./CaptionBodyFields"
 export { CaptionBodyView } from "./CaptionBodyView"
+export { EmojiText } from "./EmojiText"
 export { RichBar } from "./RichBar"
 export { RichBody } from "./RichBody"
 export { RichInput, type RichInputHandle } from "./RichInput"

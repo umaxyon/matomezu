@@ -1,5 +1,6 @@
 // 絵文字のデータの表と、絵柄のセット「Noto」の画像を画面に配る。
-//   bun scripts/emoji.ts copy <dir>  表 data.json と、Noto の画像（third_party/noto-emoji の svg と flags）を <dir>/noto に置く
+//   bun scripts/emoji.ts copy <dist>  画面のビルド <dist> の、ビルトインプラグインが配るファイル（files/<名前>/）に置く:
+//     Noto の画像（third_party/noto-emoji の svg と flags）を files/base/emoji/noto に、表を files/emoji/data.json に
 //   bun scripts/emoji.ts table [<file>]  1 つの符号で絵文字になる字の表（無ければ web/src/plugins/base/text/emoji-singles.ts）を作り直す
 // 表は emojibase-data（devDependencies）から作る。絵文字ごとに、文字・種類の番号・GitHub の流儀の名前・日本語と英語の名前と検索語・肌色の違い。
 // 部品（肌色の字そのものなど。種類 2）と、種類の無い物（地域指標の 1 字など）と、Noto の画像の無い物は入れない（emojibase と Noto の版がずれても揃う）
@@ -52,11 +53,11 @@ export function emojiRows(): EmojiRow[] {
   })
 }
 
-function copy(dir: string) {
-  const out = join(dir, "noto")
+function copy(dist: string) {
+  const out = join(dist, "files/base/emoji/noto")
   mkdirSync(out, { recursive: true })
-  const rows = emojiRows()
-  writeFileSync(join(dir, "data.json"), JSON.stringify(rows))
+  mkdirSync(join(dist, "files/emoji"), { recursive: true })
+  writeFileSync(join(dist, "files/emoji/data.json"), JSON.stringify(emojiRows()))
   for (const sub of ["svg", "flags"]) {
     for (const f of readdirSync(join(NOTO, sub))) if (f.endsWith(".svg")) copyFileSync(join(NOTO, sub, f), join(out, f))
   }
@@ -95,7 +96,7 @@ if (import.meta.main) {
   if (cmd === "copy" && dir) copy(dir)
   else if (cmd === "table") writeFileSync(dir ?? SINGLES, tableSource())
   else {
-    console.error("usage: bun scripts/emoji.ts copy <dir> | table [<file>]")
+    console.error("usage: bun scripts/emoji.ts copy <dist> | table [<file>]")
     process.exit(1)
   }
 }

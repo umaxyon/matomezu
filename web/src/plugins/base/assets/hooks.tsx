@@ -11,3 +11,8 @@ export function useImportAsset(): (bytes: Blob) => Promise<AssetPut> {
 export function useAssetUrl(): (id: string) => string {
   return useInstance().assetUrl
 }
+
+// プラグインが配るファイルを読む URL を返す関数（プラグインの id と、そのプラグインのファイルの中の道から。配れなければ NO_PLUGIN_FILE_URL）
+export function usePluginFileUrl(): (plugin: string, path: string) => string {
+  return useInstance().pluginFileUrl
+}

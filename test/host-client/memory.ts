@@ -7,6 +7,7 @@ import type { Settings } from "../../web/src/core/settings"
 import { NOT_INSIDE } from "../../web/src/core/unreadable"
 import type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../../web/src/core/wide-search"
 import type { HostClient } from "../../web/src/host-client/client"
+import { builtinFileUrl } from "../../web/src/host-client/plugin-files"
 import type { MatomezuInstance } from "../../web/src/store/state"
 import { worldRows } from "../support"
 import { persist } from "./persist"
@@ -103,6 +104,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
       return { ok: true, asset: assets.length.toString(16).padStart(64, "0"), mime: bytes.type, width: 1, height: 1 }
     },
     assetUrl: id => `memory:${id}`,
+    pluginFileUrl: builtinFileUrl,
     connect: instance => {
       connected = instance
       const stop = persist(instance, {

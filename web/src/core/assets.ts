@@ -13,6 +13,9 @@ import type { Settings } from "./settings"
 // アセットの中身を読む URL が無いとき（ホストの無い窓。画像は「画像がありません」と描く）
 export const NO_ASSET_URL = ""
 
+// プラグインが配るファイルの URL が無いとき（ホストの無い窓か、配れないプラグイン）
+export const NO_PLUGIN_FILE_URL = ""
+
 // 画面がホストに画像のバイト列を渡した答え: 置けたら、そのアセットの id と種類・幅・高さ（px）。置けなければ訳
 // （too-large は上限 25MB を超えた、not-image は受ける種類の画像として読めない。常駐の internal/server/assets.go）
 export type AssetPut =
