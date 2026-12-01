@@ -272,10 +272,11 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	awaiting := awaitingFor(o.Hub.workroomOfParticipant(participantOf(r)))
 	books, pages := o.Hub.BookWarnings(), o.Hub.OutsidePageWarnings()
 	for i, e := range f.Lineup {
 		if f.Kind == storage.RoleBinder {
-			f.Lineup[i].Awaits = len(pick(annotations[f.ID], func(a aiAnnotation) bool { return a.Awaits && a.Page != nil && *a.Page == e.ID }))
+			f.Lineup[i].Awaits = len(pick(annotations[f.ID], func(a aiAnnotation) bool { return awaiting(a) && a.Page != nil && *a.Page == e.ID }))
 		} else {
 			f.Lineup[i].Awaits = len(pick(annotations[e.ID], awaiting))
 		}

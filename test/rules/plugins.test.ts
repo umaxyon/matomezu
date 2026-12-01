@@ -208,7 +208,6 @@ const FRAMES = [
   "print-preview/PrintPreviewView.tsx",
   "print-preview/SheetFrame.tsx",
   "references/ReferenceLayer.tsx",
-  "right-side-panel/RevealAndRestore.tsx",
   "right-side-panel/RightSidePanel.tsx",
   "right-side-panel/hooks.tsx",
   "scrap/ScrapForm.tsx",
