@@ -39,9 +39,9 @@
 ## ビルドと常駐
 
 - ホストのエンジン（`web/src/engine`）か、それが読む物（core・プラグイン・マクロで名前を読む画面の表）を直したら `bun run build:engine` で `internal/engine/engine.js` を作り直す（テストが見張る）
-- 開発は `bun run dev`。Go の常駐を `.dev-home` で立て、`web/dist` を配る。ポートは `bun run dev --port <番号>` で選び、`.dev-home` が覚える。直したら起動し直し、開いているタブも読み直す
+- 開発は `bun run dev`。Go の常駐を `.dev-home` で立て、`web/dist` を配る。ポートは `bun run dev --port <番号>` で選び、`.dev-home` が覚える。`bun run dev` は、HEAD が動けば（pull・コミット・切り替え）作り直す。コミットする前の Go の直しは起動し直して試す。開いているタブは読み直す
 - フォントの版を変えたら `bun scripts/fonts.ts widths` で字の幅の表を作り直す（テストが見張る）
-- アクションを足したら、常駐の実行ファイルを作り直して起動し直すまで、画面からも AI からも使えない
+- アクションを足したら、常駐を作り直すまで（コミットするか起動し直すまで）、画面からも AI からも使えない
 - 常駐を止めるコマンドと立て直すコマンドは、別々に動かす
 - 開発でも `clients/claude-code` を Claude Code のプラグインとして入れ、PATH から `.dev-home/matomezu`（Windows は `.dev-home/matomezu.exe`）を呼べるようにする（リンクを置くなど。プラグインは PATH の matomezu を呼ぶ。入れないか PATH に無いと、AI は参加を受け入れられても準備中のままになる）
 

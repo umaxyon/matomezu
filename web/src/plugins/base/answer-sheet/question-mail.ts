@@ -1,9 +1,9 @@
 // クエスチョン郵便: アンサーシートを開くと、同じ書き込みで利用者に届く郵便の種類（answer-sheet-open が送る）。行き先はクエスチョンの最初のページ。
-// 状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートを読んで決める（questionMailState）
+// 答えている途中の間は、利用者の答えを待つ（awaitsUser）。状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートを読んで決める（questionMailState）
 import { z } from "zod"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
-import type { AnswerSheet } from "."
+import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
 const QuestionMailSchema = z.strictObject({
   sheet: z.string().min(1), // 開いたアンサーシートの id
@@ -20,6 +20,14 @@ export const QUESTION_MAIL = kit.defineMail({
   aiBrief: (p: QuestionMailProps) => p.title,
   // 郵便箱の題は、クエスチョンの名前
   shown: { title: (p: QuestionMailProps) => p.title },
+  // シートが答えている途中の間は、利用者の答えを待つ
+  awaitsUserReads: [ANSWER_SHEET.id],
+  awaitsUser: (mail, read) => {
+    const p = questionMailOf(mail.props)
+    if (!p) return false
+    const sheet = ANSWER_SHEET.record.safeParse(read.record(ANSWER_SHEET.id, p.sheet))
+    return sheet.success && sheet.data.state === "answering"
+  },
 })
 
 // 郵便 props のクエスチョン郵便の中身（形が合わなければ undefined）
