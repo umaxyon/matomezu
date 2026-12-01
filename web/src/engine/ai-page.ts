@@ -42,10 +42,11 @@ export function pageForAi(of: Assembled, page: string): string {
   return JSON.stringify({ ...rest, background: { texts } })
 }
 
-// engine.ts の matomezuAiPageOutline の中身: ページの items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま
-export function pageOutlineForAi(page: string): string {
-  const body = JSON.parse(page) as ItemPage
-  if (!("items" in body)) return page
+// engine.ts の matomezuAiPageOutline の中身: AI に見せるページ（pageForAi。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま
+export function pageOutlineForAi(of: Assembled, page: string): string {
+  const shown = pageForAi(of, page)
+  const body = JSON.parse(shown) as ItemPage
+  if (!("items" in body)) return shown
   const items = pageItemsOf(body).map(i => ({ id: i.id, item: i.item, size: [...JSON.stringify(i)].length }))
   return JSON.stringify({ ...body, items })
 }

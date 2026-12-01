@@ -76,7 +76,7 @@ func (e *Engine) AISettings(settings json.RawMessage) (out json.RawMessage, err 
 	return json.RawMessage(e.settings(string(settings))), nil
 }
 
-// AIPageOutline は、AI の read_page の目次（outline）: ページの items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）
+// AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）
 func (e *Engine) AIPageOutline(page json.RawMessage) (out json.RawMessage, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
