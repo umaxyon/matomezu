@@ -164,7 +164,8 @@ describe("スライドがバインダを離れる（movedWithBinders）", () => 
     expect(carriedEntry(CORE_CATALOG, l, "n1a", "d")).toBe(NEW_BINDER)
   })
 
-  test("入る先に同じ名前が在れば番号を付ける。振った id が書庫にもう在れば振り直す。同じ id の並びなら同じ結果", () => {
+  // 振った id が書庫の行と重ならないことは、run の文脈の newId を core が飛ばして守る（core/perform.ts の runAction）
+  test("入る先に同じ名前が在れば番号を付ける。作るバインダの id は newId が振った値。同じ id の並びなら同じ結果", () => {
     const l = sample()
     const named: PlainFolder = { folderRole: "folder", id: "x", title: "N1 - N1A", lineup: [] }
     const d2 = { ...d, lineup: [{ kind: "folder" as const, id: "x" }] }
@@ -174,9 +175,9 @@ describe("スライドがバインダを離れる（movedWithBinders）", () => 
       let i = 0
       return () => list[i++] ?? "rest"
     }
-    const fresh = movedWithBinders(CORE_CATALOG, l, "n1a", "d", undefined, NAMING, idsOf("n2", "p1", "nb"))
+    const fresh = movedWithBinders(CORE_CATALOG, l, "n1a", "d", undefined, NAMING, idsOf("nb", "n2"))
     expect(isMoveRefusal(fresh) ? fresh : fresh.made?.id).toBe("nb")
-    expect(fresh).toEqual(movedWithBinders(CORE_CATALOG, l, "n1a", "d", undefined, NAMING, idsOf("n2", "p1", "nb")))
+    expect(fresh).toEqual(movedWithBinders(CORE_CATALOG, l, "n1a", "d", undefined, NAMING, idsOf("nb", "n2")))
     expect(fresh).toEqual(run(l, "n1a", "d"))
     expect(movedWithBinders(CORE_CATALOG, l, "n1a", "d", 5, NAMING, () => "nb")).toBe("past-end")
   })

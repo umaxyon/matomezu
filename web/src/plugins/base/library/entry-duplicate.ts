@@ -7,21 +7,26 @@ import { freeTitle, titlesIn } from "../../../core/entries"
 import type { Library } from "../../../core/folders"
 import { withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, outsidePageIn } from "../../../core/folders-tree"
+import { inspect } from "../../../core/inspect"
 import type { LineupEntry } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { BINDER_DUPLICATE, duplicatedBinder } from "../pages/binders"
 import { duplicatedPage, PAGE_DUPLICATE } from "../pages/page-duplicate"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { withBook } from "../utils/with-book"
-import { bookHolding, placedOutsideBooks, placedOutsideTrash, typeLets } from "./entries"
+import { bookHolding, placedOutsideBooks, placedOutsideTrash } from "./entries"
 import { placedMade } from "./moves"
 
 type Copied = { next: Library; result: { entry: string } } | Declined | null
 
+// ページのタイプ type で、アクション action を使えるか（ブックの外の物を写す前に問う）
+const typeAllows = (ctx: ActionContext, action: string, type: string): boolean =>
+  inspect(ctx.catalog, { kind: "type", action, type }).value === true
+
 // ブックの外のバインダ（id は binder）の中のページ entry を、そのバインダの中のすぐ後ろに複製した書庫
 function copiedInOutsideBinder(library: Library, binder: string, entry: string, ctx: ActionContext): Copied {
   const was = outsideBinderIn(library, binder)
-  if (!was || !typeLets(ctx.catalog, PAGE_DUPLICATE.id, was.pageType)) return null
+  if (!was || !typeAllows(ctx, PAGE_DUPLICATE.id, was.pageType)) return null
   const done = duplicatedPage(ctx.catalog, { id: was.id, lineup: [was] }, entry, undefined, ctx.newId)
   if (!done || "declined" in done) return done
   const now = findBinder(done.book, was.id)
@@ -42,7 +47,7 @@ function copiedOutsideBooks(library: Library, entry: string, ctx: ActionContext)
   }
   const page = outsidePageIn(library, entry)
   if (page) {
-    if (!typeLets(ctx.catalog, PAGE_DUPLICATE.id, page.type)) return null
+    if (!typeAllows(ctx, PAGE_DUPLICATE.id, page.type)) return null
     const done = duplicatedPage(
       ctx.catalog,
       { id: holder.id, lineup: [page as LineupEntry] },
@@ -55,7 +60,7 @@ function copiedOutsideBooks(library: Library, entry: string, ctx: ActionContext)
     return placed(at === NO_PAGE ? undefined : (at.page as LineupEntry))
   }
   const binder = outsideBinderIn(library, entry)
-  if (!binder || !typeLets(ctx.catalog, BINDER_DUPLICATE.id, binder.pageType)) return null
+  if (!binder || !typeAllows(ctx, BINDER_DUPLICATE.id, binder.pageType)) return null
   const lone = { id: holder.id, lineup: [binder] }
   const done = duplicatedBinder(ctx.catalog, lone, entry, titled(binder.title), ctx.newId)
   if (!done || "declined" in done) return done
@@ -79,22 +84,13 @@ export const ENTRY_DUPLICATE = kit.defineAction({
         ? copiedInOutsideBinder(library, holder.id, args.entry, ctx)
         : copiedOutsideBooks(library, args.entry, ctx)
     }
-    const kind = library.folders[args.entry]?.folderRole === "binder" ? "binder" : "page"
-    const page = findPage(book, args.entry)
-    const binder = findBinder(book, args.entry)
-    const allowed =
-      kind === "binder"
-        ? typeLets(ctx.catalog, BINDER_DUPLICATE.id, binder === NO_BINDER ? undefined : binder.pageType)
-        : typeLets(ctx.catalog, PAGE_DUPLICATE.id, page === NO_PAGE ? undefined : page.page.type)
-    if (!allowed) return null
-    const done =
-      kind === "binder"
-        ? duplicatedBinder(ctx.catalog, book, args.entry, undefined, ctx.newId)
-        : duplicatedPage(ctx.catalog, book, args.entry, undefined, ctx.newId)
-    if (!done || "declined" in done) return done
-    return {
-      next: withBook(library, done.book),
-      result: { entry: "binder" in done ? done.binder : done.page },
-    }
+    // ブックの中の物は、本体のアクションをアクションデリゲートで行う
+    const binder = library.folders[args.entry]?.folderRole === "binder"
+    const done = binder
+      ? ctx.delegate.perform(book, BINDER_DUPLICATE.id, { binder: args.entry })
+      : ctx.delegate.perform(book, PAGE_DUPLICATE.id, { page: args.entry })
+    if (!done.ok) return (done.reason === "refused" && done.declined) || null
+    const made = done.result as { binder: string } | { page: string }
+    return { next: withBook(library, done.next), result: { entry: "binder" in made ? made.binder : made.page } }
   },
 })

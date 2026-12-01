@@ -332,16 +332,26 @@ function valueExportsOf(text: string): string[] {
   return [...new Set([...declared, ...listed])]
 }
 // file が名前で読む物: [行き先のモジュール, 名前]（import { a, b as c } と export { a } from。型だけの物は除く）
-function namedReadsOf(file: { path: string; text: string }): [string, string][] {
+// withTypes なら、型として読む名前（import type・type 付きの名前。typeof で値の型を読む物など）も数える
+function namedReadsOf(file: { path: string; text: string }, withTypes = false): [string, string][] {
   return [...file.text.matchAll(/^(import|export)\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/gm)].flatMap(
     m => {
-      if (m[2]) return []
+      if (m[2] && !withTypes) return []
       const target = relative(SRC, resolve(dirname(file.path), m[4]!)).replace(/\/index$/, "")
       return m[3]!
         .split(",")
         .map(n => n.trim())
-        .filter(n => n !== "" && !n.startsWith("type "))
-        .map(n => [target, n.split(/\s+as\s+/)[0]!.trim()] as [string, string])
+        .filter(n => n !== "" && (withTypes || !n.startsWith("type ")))
+        .map(
+          n =>
+            [
+              target,
+              n
+                .replace(/^type\s+/, "")
+                .split(/\s+as\s+/)[0]!
+                .trim(),
+            ] as [string, string],
+        )
     },
   )
 }
@@ -371,7 +381,8 @@ function foundationUnread(): string[] {
     if (REEXPORTERS.includes(crate)) continue
     const into = FOUNDATION_READERS.includes(crate) ? read : crate === "plugins" ? byPlugins : undefined
     if (!into) continue
-    for (const [t, n] of namedReadsOf(f)) {
+    // 土台が値でも型でも読めば、土台の言葉（NOT_SET を型の typeof で読むなど）
+    for (const [t, n] of namedReadsOf(f, into === read)) {
       const [ot, on] = originOf(t, n)
       into.add(`${ot}:${on}`)
     }
