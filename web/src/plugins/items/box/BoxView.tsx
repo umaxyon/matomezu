@@ -5,8 +5,6 @@
 // ブロックは 2 段で選ぶ（select.ts）: 箱かそのブロックを選んでいる間に、ブロックを押して動かさずに離すと、そのブロックを選ぶ（押すことは紙へも渡し、箱を運べる）。
 // 箱だけを選んでいる間は箱のバーを、箱のブロックを 1 つだけ選んでいる間はブロックのバー（BoxBars.tsx）と、ブロックの列の幅を変えるつまみを出す。
 // 一番下に足すブロックを書いている間は、箱のバーの代わりに、そのブロックのバーを出す。
-// 選択に従う右サイドパネルが開いている間（選びは付ける先を選ぶ物になる）は、バーとつまみを出さず（付ける先の鳥を隠さない）、
-// Mod でブロックを押すと、箱に置き換えずにそのまま足す・外す（紙へは渡さない）。
 // ブロックにはアンカーを付ける（そばにスタンドを立て、伝言やマークを付けられる）。押すと並びに焦点が入り、選んだブロックを Delete・Backspace で消せる。
 // ブロックをダブルクリックするか、選んで Enter を押すと、そのブロックをその場で書く（in-place.ts。書いている間は、そのブロックの行の代わりに BlockWriter を描く）。
 // ＋文追加と、箱を置いたときは、一番下に足すブロックを書く。書き終えたら並びに焦点を戻す（続けて Enter で書ける）
@@ -23,16 +21,8 @@ import {
   useResetPluginState,
   useStage,
 } from "../../../plugin-api/ui"
-import { type Block, DRAG_START, FULL_WIDTH, toggledSelection } from "../../base"
-import {
-  BlocksView,
-  modPressed,
-  NO_THEME,
-  type RichInputHandle,
-  useAnchorRef,
-  useFollowsSelection,
-  useThemeVars,
-} from "../../base/ui"
+import { type Block, DRAG_START, FULL_WIDTH } from "../../base"
+import { BlocksView, modPressed, NO_THEME, type RichInputHandle, useAnchorRef, useThemeVars } from "../../base/ui"
 import { writingDraft } from "./actions"
 import { BlockWriter, NEW_BLOCK_ID, newBlockOf } from "./BlockWriter"
 import { BlockBar, BoxBar } from "./BoxBars"
@@ -70,7 +60,6 @@ export function BoxView({
   const at = useStage()
   const selection = at === NO_STAGE ? [] : at.selection
   const pans = at !== NO_STAGE && at.pans
-  const followed = useFollowsSelection()
   const press = useRef<Press | null>(null)
   const setBlock = useCommand(BOX_SET_BLOCK.id)
   const start = useCommand(BOX_WRITE_START.id)
@@ -121,12 +110,6 @@ export function BoxView({
     ref: anchor(block),
     "data-selected": selection.includes(block),
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-      if (followed && e.button === 0 && !pans && modPressed(e)) {
-        e.stopPropagation()
-        press.current = null
-        select(toggledSelection(selection, block))
-        return
-      }
       press.current =
         e.button === 0 && !pans
           ? {
@@ -168,7 +151,7 @@ export function BoxView({
           lineColor="var(--box-line)"
           blockAttrs={blockAttrs}
           attrs={{ "data-key-scope": BOX_BLOCKS_SCOPE, tabIndex: -1, ref: list }}
-          {...(chosen && setBlock.enabled && writing === undefined && !followed ? { grips: chosen.id } : {})}
+          {...(chosen && setBlock.enabled && writing === undefined ? { grips: chosen.id } : {})}
           {...(writing !== undefined
             ? {
                 editor: {
@@ -182,8 +165,8 @@ export function BoxView({
           }
         />
       </div>
-      {only === id && !adding && !followed && <BoxBar box={id} vAlign={vAlign} />}
-      {chosen && !followed && (
+      {only === id && !adding && <BoxBar box={id} vAlign={vAlign} />}
+      {chosen && (
         <BlockBar
           box={id}
           block={chosen}

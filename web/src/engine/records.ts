@@ -2,6 +2,7 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { isAIListed, listAIRecords, recordContext, UNLISTED_MODES } from "../core/ai-list"
+import { type Annotations, restoreAllAnnotations } from "../core/annotation"
 import { briefLine } from "../core/brief"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
@@ -19,6 +20,15 @@ import { parseOr } from "./wire"
 const hostRecords = globalThis as {
   matomezuHostRecord?: (subject: string, id: string) => string
   matomezuHostFind?: (subject: string, where: string, keysOnly: boolean) => string
+}
+
+// ホストが置いた、全部のページのアノテーションを引く口（常駐が行う間だけ答える。ページの id → 並びの JSON）
+const hostAnnotationsOf = globalThis as { matomezuHostAnnotations?: () => string }
+
+// 全部のページのアノテーションの読み口（ホストが口を置いていなければ null。形の合わない並びは、restoreAllAnnotations が外す）
+export function hostAnnotations(): (() => Annotations) | null {
+  const all = hostAnnotationsOf.matomezuHostAnnotations
+  return all ? () => restoreAllAnnotations(parseOr(all())) : null
 }
 
 type HostFound = Readonly<Record<string, { record?: unknown; keys?: KeyValues }>>

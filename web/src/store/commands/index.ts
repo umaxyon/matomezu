@@ -15,7 +15,7 @@ import { openablePage, openablePageMeta } from "../../core/library"
 import { splitId } from "../../core/names"
 import { openedAnswer } from "../../core/perform-permit"
 import { permittedIn } from "../../core/perform-world"
-import { readerOf, sourceOf } from "../../core/record-source"
+import { readerOf, SOURCE, sourceOf, type WithSource } from "../../core/record-source"
 import { openedBook, openedEntry, shownPageId, stageBlocks } from "../../core/stage"
 import {
   currentScreen,
@@ -174,9 +174,10 @@ export function commandContext(
 }
 
 // コマンド id を at から呼ぶときの、定義と文脈の組（ステージから呼ぶコマンドは、at がステージでなければ null）
-type Called =
+type Called = (
   | { def: StageCommandDef<never>; ctx: CommandContext }
   | { def: ScreenCommandDef<never>; ctx: ScreenCommandContext }
+) & { asked: Asked }
 // 同じインスタンス・同じ状態で、同じ場所から同じコマンドを呼ぶときは、作った組を使い回す（状態は書き換えないので、状態が同じなら文脈も同じ。
 // 出ているボタンごとに、出すか・押せるか・押されているかを問うたびに、文脈を一から作り直さないため）
 const calledMade = new WeakMap<Assembled, WeakMap<MatomezuState, Map<string, Called | null>>>()
@@ -212,10 +213,19 @@ function makeCalled(defs: Assembled, state: MatomezuState, at: string, id: Comma
         id,
         def.readsSubjects?.(defs.catalog.core),
       ),
+      asked: askedOf(defs, state),
     }
   const ctx = commandContext(defs.catalog.core, defs.controlCenter, state, at, id)
-  return ctx ? { def, ctx } : null
+  return ctx ? { def, ctx, asked: askedOf(defs, state) } : null
 }
+
+// 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンターと、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
+type Asked = { catalog: CoreCatalog; controlCenter: CommandContext["controlCenter"] } & WithSource
+const askedOf = (defs: Assembled, state: MatomezuState): Asked => ({
+  catalog: defs.catalog.core,
+  controlCenter: defs.controlCenter,
+  [SOURCE]: sourceOf(state.records),
+})
 
 // 定義 def のメソッド（when・enabled・active）を、その文脈で呼ぶ（定義と文脈の組は called が作るので、種類は合っている）
 const ask = (c: Called, method: "when" | "enabled" | "active"): boolean | undefined =>
@@ -227,7 +237,7 @@ function performable(c: Called, arg?: unknown, answers?: Answers): boolean {
   const on = "stage" in c.ctx ? askedIn(c.ctx) : undefined
   const where = whereOf(c, arg)
   return (c.def.performs ?? []).every(
-    action => withoutPermissions(answerOf(c, action, on, where, answers)).value === true,
+    action => withoutPermissions(answerOf(c.asked, action, on, where, answers)).value === true,
   )
 }
 
@@ -236,7 +246,7 @@ type Answers = Map<string, Inspected<boolean>>
 
 // アクション action の openedAnswer（answers があれば、解いた物を覚えて使い回す）
 function answerOf(
-  c: Called,
+  asked: Asked,
   action: string,
   on: ReturnType<typeof askedIn> | undefined,
   where: Where | undefined,
@@ -244,7 +254,7 @@ function answerOf(
 ): Inspected<boolean> {
   const was = answers?.get(action)
   if (was) return was
-  const made = openedAnswer(c.ctx.catalog, action, on, where, c.ctx)
+  const made = openedAnswer(asked.catalog, action, on, where, asked)
   answers?.set(action, made)
   return made
 }
@@ -278,16 +288,19 @@ function permitted(c: Called, state: MatomezuState, given: Given, answers?: Answ
   const arg = given[0]
   const actions = c.def.performs ?? []
   if (actions.length === 0) return true
+  const asked = c.asked
   if (!("stage" in c.ctx)) {
     const ctx = c.ctx
     const named =
       (given.length === 1 && c.def.from === "screen" && c.def.performsWith?.(ctx, arg as never)) || UNKNOWN_PERFORMED
     if (named !== UNKNOWN_PERFORMED) {
       const world = worldOf(state)
-      const asked = { catalog: ctx.catalog, controlCenter: ctx.controlCenter, actor: USER }
-      return named.every(n => permittedIn(world, n.action, n.args, undefined, asked).ok)
+      const asUser = { catalog: ctx.catalog, controlCenter: ctx.controlCenter, actor: USER }
+      return named.every(n => permittedIn(world, n.action, n.args, undefined, asUser).ok)
     }
-    return actions.some(action => inspect(ctx.catalog, actionQuery(ctx.catalog, action, undefined), ctx).value === true)
+    return actions.some(
+      action => inspect(ctx.catalog, actionQuery(ctx.catalog, action, undefined), asked).value === true,
+    )
   }
   const ctx = c.ctx
   const where = whereOf(c, arg)
@@ -296,8 +309,8 @@ function permitted(c: Called, state: MatomezuState, given: Given, answers?: Answ
     c.def.permissionScope !== undefined && on !== undefined && ctx.catalog.actions.get(action)?.target === "library"
   const answer = (action: string): Inspected<boolean> =>
     on && onOpened(action)
-      ? inspect(ctx.catalog, openedQuery(action, on, where), ctx)
-      : answerOf(c, action, on, where, answers)
+      ? inspect(ctx.catalog, openedQuery(action, on, where), asked)
+      : answerOf(asked, action, on, where, answers)
   const runs = c.def.from !== "screen" && c.def.denied === "runs" // 認可ステップに止められても押せる
   return actions.some(
     action =>

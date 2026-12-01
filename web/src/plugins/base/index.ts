@@ -156,33 +156,25 @@ import {
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
 } from "./mail"
-import {
-  MARK,
-  MARK_ADD,
-  type MARK_ARRIVING,
-  MARK_NEW,
-  type MARK_PICKER,
-  MARK_READ,
-  MARK_REMOVE,
-  MARK_STATES,
-} from "./mark"
+import { MARK, MARK_ADD, type MARK_ARRIVING, MARK_READ, MARK_REMOVE, MARK_STATES } from "./mark"
 import { SOFT_BREAK } from "./markdown"
 import { type MINIMAP_DRAWN, MINIMAP_STATES } from "./minimap"
 import {
   NOTE,
   NOTE_ADD,
-  type NOTE_BIRDS,
-  NOTE_DRAFT,
   NOTE_EXPIRY,
   NOTE_KEYS,
-  NOTE_NEW,
+  NOTE_LAST_RECIPIENT,
+  NOTE_OPEN,
   NOTE_READ,
   NOTE_REMOVE,
   NOTE_SEND,
-  NOTE_STATES,
+  NOTE_STAND,
   NOTE_TALKED,
   NOTE_TEXT_KEY_SCOPE,
   NOTE_UPDATE,
+  RECIPIENT_PRESENT,
+  TELL_AI,
 } from "./note"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
@@ -281,7 +273,6 @@ import {
   RIGHT_SIDE_PANEL_KEY_SCOPE,
   RIGHT_SIDE_PANEL_KEYS,
   RIGHT_SIDE_PANEL_OPEN,
-  type RIGHT_SIDE_PANEL_RESTORE_STATE,
   type RIGHT_SIDE_PANEL_STATE,
   RIGHT_SIDE_PANEL_STATES,
 } from "./right-side-panel"
@@ -718,7 +709,15 @@ export const BASE = defineBuiltin(
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL],
-    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, ANSWERING_BINDER, QUESTION_BY_AI],
+    permissions: [
+      LOCK,
+      WORKER_BOOK,
+      WORKER_PAGE_TITLE,
+      IN_WORKROOMS,
+      ANSWERING_BINDER,
+      QUESTION_BY_AI,
+      RECIPIENT_PRESENT,
+    ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS],
     backyards: [TICKETS_HISTORY],
@@ -829,9 +828,9 @@ export const BASE = defineBuiltin(
       LIBRARY_TREE_FOLD_OR_PARENT,
       LIBRARY_TREE_UNFOLD_OR_NEXT,
       LIBRARY_PICK_MOVE,
-      NOTE_NEW,
+      TELL_AI,
+      NOTE_OPEN,
       NOTE_SEND,
-      MARK_NEW,
       RIGHT_SIDE_PANEL_CLOSE,
       RIGHT_SIDE_PANEL_OPEN,
       LEFT_SIDE_PANEL_CLOSE,
@@ -883,8 +882,8 @@ export const BASE = defineBuiltin(
       ...STAGE_STATES,
       ...MINIMAP_STATES,
       ...MAIL_STATES,
-      ...NOTE_STATES,
-      NOTE_DRAFT,
+      NOTE_LAST_RECIPIENT,
+      NOTE_STAND,
       ...MARK_STATES,
       ...CONTEXT_MENU_STATES,
       WIDE_SEARCH_MODE,
@@ -1043,6 +1042,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
+    "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
   }
   interface AnnotationTable {
@@ -1188,9 +1188,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:print": typeof PRINT
     "@matomezu/base:settings-set": typeof SETTINGS_SET_COMMAND
     "@matomezu/base:settings-open": typeof SETTINGS_OPEN
-    "@matomezu/base:note-new": typeof NOTE_NEW
+    "@matomezu/base:tell-ai": typeof TELL_AI
+    "@matomezu/base:note-open": typeof NOTE_OPEN
     "@matomezu/base:note-send": typeof NOTE_SEND
-    "@matomezu/base:mark-new": typeof MARK_NEW
     "@matomezu/base:right-side-panel-close": typeof RIGHT_SIDE_PANEL_CLOSE
     "@matomezu/base:right-side-panel-open": typeof RIGHT_SIDE_PANEL_OPEN
     "@matomezu/base:search-open": typeof SEARCH_OPEN
@@ -1209,12 +1209,12 @@ declare module "../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/base:search": typeof SEARCH_STATE
-    "@matomezu/base:note-draft": typeof NOTE_DRAFT
+    "@matomezu/base:note-last-recipient": typeof NOTE_LAST_RECIPIENT
+    "@matomezu/base:note-stand": typeof NOTE_STAND
     "@matomezu/base:search-at": typeof SEARCH_AT_STATE
     "@matomezu/base:search-pick": typeof SEARCH_PICK_STATE
     "@matomezu/base:wide-search-mode": typeof WIDE_SEARCH_MODE
     "@matomezu/base:right-side-panel": typeof RIGHT_SIDE_PANEL_STATE
-    "@matomezu/base:right-side-panel-restore": typeof RIGHT_SIDE_PANEL_RESTORE_STATE
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_STATE
     "@matomezu/base:control-center-maximizers": typeof MAXIMIZERS
     "@matomezu/base:control-center-coverers": typeof COVERERS
@@ -1238,8 +1238,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
-    "@matomezu/base:note-birds": typeof NOTE_BIRDS
-    "@matomezu/base:mark-picker": typeof MARK_PICKER
     "@matomezu/base:mark-arriving": typeof MARK_ARRIVING
     "@matomezu/base:pressed-anchor": typeof PRESSED_ANCHOR
   }

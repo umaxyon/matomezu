@@ -1,0 +1,281 @@
+// AI に伝えるスタンド: ステージのプラグイン状態 NOTE_STAND を、付けた物の最後の 1 つのそばに出す（開いたページを出している間だけ。ほかのページでは隠し、書きかけは残す）。
+// 新しく書く伝言は、上に送り先（空室でないワークルームの鳥と名前の縦の並び。SHOWN_ROWS 行より多ければ並びの中で送り、選んだ行が見えるように開く）、
+// 文のテキストForm、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
+// 空室でないワークルームが無ければ、送り先の代わりに知らせを出し、どちらも押せない。
+// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
+// Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
+// 書いている間は、新しく書く伝言なら付ける先に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
+import { type KeyboardEvent, useEffect, useRef } from "react"
+import type { Annotation } from "../../../core/annotation"
+import { NO_STATE } from "../../../core/def/plugin-state"
+import { NO_PAGE } from "../../../core/stage"
+import { useCommand } from "../../../ui/commands"
+import { useMessages } from "../../../ui/i18n"
+import {
+  usePluginState,
+  useReadPluginState,
+  useResetPluginState,
+  useSetPluginState,
+} from "../../../ui/plugin-state-hooks"
+import { useAllowed, usePage, useUserSetting } from "../../../ui/view-hooks"
+import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
+import { kit } from "../kit"
+import { MARK_ADD, MARK_ARRIVING } from "../mark"
+import { BirdFaceView } from "../participant/BirdFaceView"
+import { useWorkroomRows } from "../participant/hooks"
+import { NO_OCCUPANT } from "../participant/rows"
+import { Stand } from "../stand/anchors"
+import { lastAnchor } from "../utils/anchors"
+import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
+import { useEditLock } from "../utils/useEditLock"
+import { useNow } from "../utils/useNow"
+import {
+  isNewNote,
+  NOTE,
+  NOTE_LAST_RECIPIENT,
+  NOTE_REMOVE,
+  NOTE_SEND,
+  NOTE_STAND,
+  NOTE_UPDATE,
+  type NoteProps,
+  type NoteStandState,
+  noteSendOf,
+  shownRecipient,
+} from "."
+import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
+import { GrowingText } from "./NoteForm"
+import form from "./NoteForm.module.css"
+import styles from "./NoteStand.module.css"
+import { RecipientLine } from "./Recipient"
+
+const FACE = 20 // 送り先の行の鳥の顔の大きさ
+
+export function NoteStand() {
+  const stand = usePluginState(kit, NOTE_STAND)
+  const page = usePage()
+  const notes = useAnnotationsOf(NOTE.id)
+  const reset = useResetPluginState(kit, NOTE_STAND)
+  const note = stand === NO_STATE ? undefined : notes.find(n => n.id === stand.note)
+  const here = stand !== NO_STATE && page !== NO_PAGE && page.id === stand.page
+  const gone = here && !isNewNote(stand) && !note
+  useEffect(() => {
+    if (gone) reset()
+  }, [gone, reset])
+  if (stand === NO_STATE || !here) return null
+  if (isNewNote(stand)) return <NewNote stand={stand} />
+  return note ? <NoteEditor stand={stand} note={note} /> : null
+}
+
+// スタンドの箱: Esc で書きかけを捨てて閉じ、外を押すと、書きかけが無ければ（written が偽）閉じる
+function StandBox({
+  anchor,
+  written,
+  label,
+  children,
+}: {
+  anchor: string
+  written: boolean
+  label: string
+  children: React.ReactNode
+}) {
+  const reset = useResetPluginState(kit, NOTE_STAND)
+  const ref = useRef<HTMLDivElement>(null)
+  const writtenRef = useRef(written)
+  writtenRef.current = written
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (!writtenRef.current && ref.current && !ref.current.contains(e.target as Node)) reset()
+    }
+    document.addEventListener("pointerdown", onPointerDown, true)
+    return () => document.removeEventListener("pointerdown", onPointerDown, true)
+  }, [reset])
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return
+    e.stopPropagation()
+    reset()
+  }
+  return (
+    <Stand anchor={anchor} side="right" label={label}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Esc で閉じるだけ（書くのと押すのは中のテキストFormとボタン） */}
+      <div ref={ref} className={styles.stand} onKeyDown={onKeyDown}>
+        {children}
+      </div>
+    </Stand>
+  )
+}
+
+type NewNoteState = Extract<NoteStandState, { workroom: string }>
+
+// 新しく書く伝言: 送り先・文・示す・伝言
+function NewNote({ stand }: { stand: NewNoteState }) {
+  const t = useMessages(kit)
+  const set = useSetPluginState(kit, NOTE_STAND)
+  const setLast = useSetPluginState(kit, NOTE_LAST_RECIPIENT)
+  const reset = useResetPluginState(kit, NOTE_STAND)
+  const send = useCommand(NOTE_SEND.id)
+  const run = usePerformOrToast(kit.message("The mark was refused"))
+  const readArriving = useReadPluginState(kit, MARK_ARRIVING)
+  const setArriving = useSetPluginState(kit, MARK_ARRIVING)
+  const rows = useWorkroomRows().filter(r => r.participant !== NO_OCCUPANT)
+  const occupied = rows.map(r => r.room.id)
+  const recipient = shownRecipient(stand.workroom, occupied)
+  const markable = useAllowed(MARK_ADD.id).ok
+  // 選んでいるものとして出す送り先を、送るコマンドが読む値に書いておく
+  useEffect(() => {
+    if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
+  }, [recipient, stand, set])
+  useEditLock(stand.page, stand.anchors)
+  const written = stand.text.trim() !== ""
+  const ready = noteSendOf(stand, undefined) !== null
+  const point = () => {
+    const done = run(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] })
+    if (!done) return
+    const mark = (done as { mark?: string }).mark
+    if (mark) setArriving([...readArriving(), mark])
+    setLast(recipient)
+    reset()
+  }
+  return (
+    <StandBox anchor={lastAnchor(stand.anchors)} written={written} label={t("Tell AI")}>
+      {rows.length === 0 ? (
+        <p className={styles.none} role="status">
+          {t("No AI has joined")}
+        </p>
+      ) : (
+        <Recipients
+          value={recipient}
+          onChange={workroom => {
+            set({ ...stand, workroom })
+            setLast(workroom)
+          }}
+          options={rows.map(r => ({
+            value: r.room.id,
+            label: r.room.name,
+            icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
+          }))}
+        />
+      )}
+      <GrowingText
+        value={stand.text}
+        onChange={text => set({ ...stand, text })}
+        placeholder={t("Note…")}
+        label={t("Note")}
+        autoFocus
+      />
+      <div className={form.buttons}>
+        <button
+          type="button"
+          className={form.primary}
+          disabled={written || !markable || rows.length === 0}
+          onClick={point}
+        >
+          {t("Point out")}
+        </button>
+        <button type="button" className={form.primary} disabled={!ready || !send.enabled} onClick={() => send.run()}>
+          {t("Send note")}
+        </button>
+      </div>
+    </StandBox>
+  )
+}
+
+// 送り先の縦の並び: 開いたときに、選んでいる行が見えるように並びの中を送る
+function Recipients({
+  value,
+  onChange,
+  options,
+}: {
+  value: string
+  onChange: (v: string) => void
+  options: readonly RowChoice<string>[]
+}) {
+  const t = useMessages(kit)
+  const ref = useRef<HTMLDivElement>(null)
+  // 開いたときに一度だけ
+  useEffect(() => {
+    ref.current?.querySelector("input:checked")?.closest("label")?.scrollIntoView({ block: "nearest" })
+  }, [])
+  return (
+    <div ref={ref} className={styles.recipients}>
+      <RowChoices label={t("Send to")} options={options} value={value} onChange={onChange} />
+    </div>
+  )
+}
+
+// 付けた伝言: 文を直して再送する。隠す・表示と消すは押したときに変える。文を変えてから閉じるまで、伝言に編集ロックを掛ける
+function NoteEditor({ stand, note }: { stand: NoteStandState; note: Annotation }) {
+  const { id, anchors } = note
+  const props = note.props as NoteProps
+  const t = useMessages(kit)
+  const set = useSetPluginState(kit, NOTE_STAND)
+  const reset = useResetPluginState(kit, NOTE_STAND)
+  const run = usePerformOrToast(kit.message("The note was refused"))
+  const send = useCommand(NOTE_SEND.id)
+  const updatable = useAllowed(NOTE_UPDATE.id).ok
+  const removable = useAllowed(NOTE_REMOVE.id).ok
+  const text = stand.text ?? props.text
+  const edited = stand.text !== undefined
+  useEditLock(stand.page, edited ? [id] : [])
+  const changed = updatable && send.enabled && noteSendOf(stand, note) !== null
+  const remove = () => {
+    if (run(NOTE_REMOVE.id, { note: id })) reset()
+  }
+  return (
+    <StandBox anchor={lastAnchor(anchors)} written={edited && text !== props.text} label={t("Note")}>
+      <RecipientLine workroom={props.workroom} size={FACE} />
+      <GrowingText
+        value={text}
+        onChange={v => set({ ...stand, text: v })}
+        placeholder={t("Note…")}
+        label={t("Note")}
+        readOnly={!updatable}
+      />
+      <ExpiryNote props={props} />
+      <div className={form.buttons}>
+        <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
+          {t("Resend")}
+        </button>
+        {props.readAt === undefined && (
+          <button
+            type="button"
+            className={form.button}
+            disabled={!updatable}
+            onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
+          >
+            {t(props.bubble ? "Hide" : "Show")}
+          </button>
+        )}
+        <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
+          {t("Remove")}
+        </button>
+      </div>
+    </StandBox>
+  )
+}
+
+// 読まれた伝言が消えるまでの見込み（まだ利用者トリガートークが無ければ、利用者トリガートークからの時間。数え始めたら残りで、30 秒ごとに見直す。消さない設定なら出さない）
+function ExpiryNote({ props }: { props: NoteProps }) {
+  const t = useMessages(kit)
+  const choice = useUserSetting(NOTE_EXPIRY.id)
+  const now = new Date(useNow(30_000))
+  const outlook = expiryOutlook(props, choice, now)
+  if (!outlook) return null
+  const time = (minutes: number) => {
+    const { h, m } = hoursAndMinutes(minutes)
+    if (h === 0) return t("{n} min", { n: m })
+    return m === 0 ? t("{h} h", { h }) : t("{h} h {m} min", { h, m })
+  }
+  const text =
+    outlook.kind === "after-talk"
+      ? outlook.minutes === 0
+        ? t("Removed as soon as you talk to AI")
+        : t("Removed {time} after you talk to AI", { time: time(outlook.minutes) })
+      : outlook.minutes === 0
+        ? t("Read by AI. Removed soon")
+        : t("Read by AI. Removed in {time}", { time: time(outlook.minutes) })
+  return (
+    <p className={styles.expiry} data-note-expiry>
+      {text}
+    </p>
+  )
+}

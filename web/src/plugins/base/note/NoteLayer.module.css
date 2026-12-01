@@ -15,7 +15,7 @@
   line-height: 1.5;
   text-align: left;
 }
-/* 付けた伝言の吹き出し（文の始めだけ。押すと右サイドパネルに出す） */
+/* 付けた伝言の吹き出し（文の始めだけ。押すとそばのスタンドに出す） */
 .opens {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

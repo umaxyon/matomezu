@@ -3,16 +3,17 @@
 
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { AI } from "../../../web/src/core/actor"
+import { USER } from "../../../web/src/core/actor"
 import type { Annotation } from "../../../web/src/core/annotation"
 import { pagesOf } from "../../../web/src/core/book"
 import { defineAction, NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
-import { noteSendOf } from "../../../web/src/plugins/base/note"
+import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient } from "../../../web/src/plugins/base/note"
 import { expiryOutlook } from "../../../web/src/plugins/base/note/expiry"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/panel-id"
-import { CORE_CATALOG, newStore } from "../../support"
+import { pluginValueOf } from "../../../web/src/store/plugin-state"
+import { CORE_CATALOG, joinedWorkroom, newStore } from "../../support"
 
 type Drawing = Book
 const ON = { page: "p1" }
@@ -33,7 +34,8 @@ function ready() {
     string,
   ]
   const notes = (): readonly Annotation[] => store.state.getState().annotations.p1 ?? []
-  return { store, page, a, b, notes }
+  const room = joinedWorkroom(store)
+  return { store, page, a, b, notes, room }
 }
 
 const ADD = "@matomezu/base:note-add"
@@ -43,9 +45,9 @@ const TALKED = "@matomezu/base:note-talked"
 const REMOVE = "@matomezu/base:note-remove"
 
 test("伝言を付けると、ブックとは別に持ち、id を返す。吹き出しは既定で出す。文が空か空白だけなら付けない（文の無い印はマーク）", () => {
-  const { store, a, b, notes } = ready()
+  const { store, a, b, notes, room } = ready()
   const before = store.state.getState().books.b1
-  const done = store.actions.perform(ADD, { anchors: [a, b], text: "見て" }, ON)
+  const done = store.actions.perform(ADD, { workroom: room, anchors: [a, b], text: "見て" }, ON)
   expect(done).toMatchObject({ ok: true, result: { note: expect.any(String) } })
   expect(store.state.getState().books.b1).toBe(before)
   expect(notes()).toEqual([
@@ -53,31 +55,34 @@ test("伝言を付けると、ブックとは別に持ち、id を返す。吹�
       id: done.ok ? (done.result as { note: string }).note : "",
       annotation: "@matomezu/base:note",
       anchors: [a, b],
-      props: { text: "見て", bubble: true, addedAt: expect.any(String) },
+      props: { workroom: room, text: "見て", bubble: true, addedAt: expect.any(String) },
     },
   ])
-  expect(store.actions.perform(ADD, { anchors: [a], text: "" }, ON).ok).toBe(false)
-  expect(store.actions.perform(ADD, { anchors: [a], text: " \n " }, ON).ok).toBe(false)
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [a], text: "" }, ON).ok).toBe(false)
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [a], text: " \n " }, ON).ok).toBe(false)
 })
 
 test("同じ物を重ねて渡しても、付ける先は 1 つにまとめる。付ける先が空なら付けない", () => {
-  const { store, a, b, notes } = ready()
-  expect(store.actions.perform(ADD, { anchors: [a, b, a], text: "見て" }, ON).ok).toBe(true)
+  const { store, a, b, notes, room } = ready()
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [a, b, a], text: "見て" }, ON).ok).toBe(true)
   expect(notes().map(n => n.anchors)).toEqual([[a, b]])
-  expect(store.actions.perform(ADD, { anchors: [], text: "見て" }, ON).ok).toBe(false)
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [], text: "見て" }, ON).ok).toBe(false)
 })
 
 test("ブックに無い物や、ページそのものには伝言を付けられない", () => {
-  const { store, page, notes } = ready()
+  const { store, page, notes, room } = ready()
   for (const anchors of [["nothing"], [page]])
-    expect(store.actions.perform(ADD, { anchors, text: "x" }, ON)).toEqual({ ok: false, reason: "refused" })
+    expect(store.actions.perform(ADD, { workroom: room, anchors, text: "x" }, ON)).toEqual({
+      ok: false,
+      reason: "refused",
+    })
   expect(notes()).toEqual([])
 })
 
 test("ロック中のブックにも伝言を付け・変え・消せる（ロックはアノテーションを止めない）", () => {
-  const { store, a, notes } = ready()
+  const { store, a, notes, room } = ready()
   expect(store.actions.perform("@matomezu/base:book-lock", {}, { book: "b1" }).ok).toBe(true)
-  expect(store.actions.perform(ADD, { anchors: [a], text: "x" }, ON).ok).toBe(true)
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [a], text: "x" }, ON).ok).toBe(true)
   const id = notes()[0]!.id
   expect(store.actions.perform(UPDATE, { note: id, text: "y" }, ON).ok).toBe(true)
   expect(store.actions.perform(REMOVE, { note: id }, ON).ok).toBe(true)
@@ -85,9 +90,9 @@ test("ロック中のブックにも伝言を付け・変え・消せる（ロ�
 })
 
 test("ロック中のページにも伝言を付け・変え・消せる（ロックは、宛先のページを渡されても、アノテーションを止めない）", () => {
-  const { store, page, a, notes } = ready()
+  const { store, page, a, notes, room } = ready()
   expect(store.actions.perform("@matomezu/base:page-lock", {}, { page }).ok).toBe(true)
-  expect(store.actions.perform(ADD, { anchors: [a], text: "x" }, ON).ok).toBe(true)
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [a], text: "x" }, ON).ok).toBe(true)
   const id = notes()[0]!.id
   expect(store.actions.perform(UPDATE, { note: id, text: "y" }, ON).ok).toBe(true)
   expect(store.actions.perform(REMOVE, { note: id }, ON).ok).toBe(true)
@@ -95,7 +100,7 @@ test("ロック中のページにも伝言を付け・変え・消せる（ロ�
 })
 
 test("ほかのページの物には伝言を付けられない。ページを消すと、そのページの伝言も消える（ほかのページの伝言は残る）", () => {
-  const { store, page, a, notes } = ready()
+  const { store, page, a, notes, room } = ready()
   const added = store.actions.perform(
     "@matomezu/base:page-add",
     { type: "@matomezu/drawing:drawing", title: "2" },
@@ -108,28 +113,28 @@ test("ほかのページの物には伝言を付けられない。ページを�
     { page: second },
   )
   const other = placed.ok ? (placed.result as { item: string }).item : ""
-  expect(store.actions.perform(ADD, { anchors: [other], text: "x" }, ON)).toMatchObject({ ok: false })
-  expect(store.actions.perform(ADD, { anchors: [other], text: "二" }, { page: second }).ok).toBe(true)
-  expect(store.actions.perform(ADD, { anchors: [a], text: "一" }, ON).ok).toBe(true)
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [other], text: "x" }, ON)).toMatchObject({ ok: false })
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [other], text: "二" }, { page: second }).ok).toBe(true)
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [a], text: "一" }, ON).ok).toBe(true)
   expect(store.actions.perform("@matomezu/base:page-remove", { page: second }, { book: "b1" }).ok).toBe(true)
   expect(Object.keys(store.state.getState().annotations)).toEqual([page])
   expect(notes().map(n => (n.props as { text: string }).text)).toEqual(["一"])
 })
 
 test("伝言は画面の履歴に入らない", async () => {
-  const { store, a } = ready()
+  const { store, a, room } = ready()
   await Promise.resolve()
   const before = store.state.getState().history.b1
-  store.actions.perform(ADD, { anchors: [a], text: "x" }, ON)
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "x" }, ON)
   await Promise.resolve()
   expect(store.state.getState().history.b1).toBe(before)
 })
 
 test("アンカーの物を消すとアンカーから外れ、全部消えると伝言も消える。Undo で物が戻っても伝言は戻らない", async () => {
-  const { store, page, a, b, notes } = ready()
+  const { store, page, a, b, notes, room } = ready()
   await Promise.resolve()
-  store.actions.perform(ADD, { anchors: [a, b], text: "x" }, ON)
-  store.actions.perform(ADD, { anchors: [a], text: "y" }, ON)
+  store.actions.perform(ADD, { workroom: room, anchors: [a, b], text: "x" }, ON)
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "y" }, ON)
   expect(store.actions.perform("@matomezu/paper:item-remove", { items: [a] }, { page }).ok).toBe(true)
   expect(notes().map(n => n.anchors)).toEqual([[b]])
   await Promise.resolve()
@@ -143,8 +148,8 @@ test("アンカーの物を消すとアンカーから外れ、全部消える�
 })
 
 test("AI が読んだと知らせると既読になり、伝言は残る。既読のものは既読にできない", () => {
-  const { store, a, notes } = ready()
-  store.actions.perform(ADD, { anchors: [a], text: "読んで" }, ON)
+  const { store, a, notes, room } = ready()
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "読んで" }, ON)
   const id = notes()[0]!.id
   expect(store.actions.perform(READ, { note: id }, ON).ok).toBe(true)
   expect(notes().map(n => n.id)).toEqual([id])
@@ -153,8 +158,8 @@ test("AI が読んだと知らせると既読になり、伝言は残る。既�
 })
 
 test("文を変えると未読に戻る。吹き出しだけを変えても既読のまま。何も変わらなければ断る", () => {
-  const { store, a, notes } = ready()
-  store.actions.perform(ADD, { anchors: [a], text: "直して" }, ON)
+  const { store, a, notes, room } = ready()
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "直して" }, ON)
   const id = notes()[0]!.id
   const props = () => notes()[0]!.props as { text: string; bubble: boolean; readAt?: string }
   store.actions.perform(READ, { note: id }, ON)
@@ -168,8 +173,8 @@ test("文を変えると未読に戻る。吹き出しだけを変えても既�
 })
 
 test("ブックをゴミ箱に入れると、そのブックの伝言も消える（戻しても戻らない）", () => {
-  const { store, a, notes } = ready()
-  store.actions.perform(ADD, { anchors: [a], text: "x" }, ON)
+  const { store, a, notes, room } = ready()
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "x" }, ON)
   expect(store.actions.perform("@matomezu/base:entry-trash", { entry: "b1" }).ok).toBe(true)
   expect(notes()).toHaveLength(0)
   expect(store.actions.perform("@matomezu/base:entry-restore", { entry: "b1" }).ok).toBe(true)
@@ -177,8 +182,8 @@ test("ブックをゴミ箱に入れると、そのブックの伝言も消え�
 })
 
 test("AI は伝言を付け・変え・消せない（利用者だけ）が、読んだと知らせられる", () => {
-  const { store, a, notes } = ready()
-  store.actions.perform(ADD, { anchors: [a], text: "x" }, ON)
+  const { store, a, notes, room } = ready()
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "x" }, ON)
   const id = notes()[0]!.id
   const s = store.state.getState()
   const world = {
@@ -197,45 +202,59 @@ test("AI は伝言を付け・変え・消せない（利用者だけ）が、�
     newId: () => "n",
     now: "t",
     today: "2026-01-01",
-    actor: AI,
   }
-  const ai = (action: string, args: unknown) => performIn(world, action, args, ON, ctx)
+  const as = (workroom: string) => (action: string, args: unknown) =>
+    performIn(world, action, args, ON, { ...ctx, actor: { kind: "ai", workroom: { id: workroom } } })
+  const ai = as(room)
   const refused = { ok: false, reason: "not-allowed" } as const
-  expect(ai(ADD, { anchors: [a], text: "y" })).toEqual(refused)
+  expect(ai(ADD, { workroom: room, anchors: [a], text: "y" })).toEqual(refused)
   expect(ai(UPDATE, { note: id, text: "y" })).toEqual(refused)
   expect(ai(REMOVE, { note: id })).toEqual(refused)
+  // 読んだと知らせられるのは送り先のワークルームの AI だけ
+  expect(as("other")(READ, { note: id }).ok).toBe(false)
   expect(ai(READ, { note: id }).ok).toBe(true)
 })
 
-test("付ける先を変えられる（吹き出しは最後の物のそば）。付ける先だけ変えても未読に戻る。ブックに無い物には変えられない", () => {
-  const { store, a, b, notes } = ready()
-  store.actions.perform(ADD, { anchors: [a], text: "見て" }, ON)
+test("伝言の付ける先は変えられない（note-update は付ける先を受けない）", () => {
+  const { store, a, b, notes, room } = ready()
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "見て" }, ON)
   const id = notes()[0]!.id
-  store.actions.perform(READ, { note: id }, ON)
-  expect(store.actions.perform(UPDATE, { note: id, anchors: [a] }, ON).ok).toBe(false)
-  expect(store.actions.perform(UPDATE, { note: id, anchors: [b, a] }, ON).ok).toBe(true)
-  expect(notes()[0]!.anchors).toEqual([b, a])
-  expect((notes()[0]!.props as { readAt?: string }).readAt).toBeUndefined()
-  expect(store.actions.perform(UPDATE, { note: id, anchors: ["nothing"] }, ON).ok).toBe(false)
-  expect(store.actions.perform(UPDATE, { note: id, text: "直した", anchors: [b] }, ON).ok).toBe(true)
-  expect(notes()[0]).toMatchObject({ anchors: [b], props: { text: "直した" } })
-  expect((notes()[0]!.props as { readAt?: string }).readAt).toBeUndefined()
+  expect(store.actions.perform(UPDATE, { note: id, anchors: [b] } as never, ON).ok).toBe(false)
+  expect(notes()[0]!.anchors).toEqual([a])
 })
 
-test("利用者トリガートークのとき（note-talked）は、読まれていて会話の時点の無い伝言にだけ会話の時点を付ける。文を変えると会話の時点も外れる。AI は行えない", () => {
-  const { store, a, b, notes } = ready()
-  store.actions.perform(ADD, { anchors: [a], text: "読まれた" }, ON)
-  store.actions.perform(ADD, { anchors: [b], text: "まだ" }, ON)
-  const [read] = notes().map(n => n.id) as [string]
+test("利用者トリガートークのとき（note-talked）は、話しかけた AI のワークルームに送った、読まれていて会話の時点の無い伝言にだけ会話の時点を付ける。文を変えると会話の時点も外れる", () => {
+  const { store, a, b, notes, room } = ready()
+  const other = joinedWorkroom(store, "X")
+  store.actions.perform(ADD, { workroom: room, anchors: [a], text: "読まれた" }, ON)
+  store.actions.perform(ADD, { workroom: room, anchors: [b], text: "まだ" }, ON)
+  store.actions.perform(ADD, { workroom: other, anchors: [b], text: "ほか" }, ON)
+  const [read, , elsewhere] = notes().map(n => n.id) as [string, string, string]
   store.actions.perform(READ, { note: read }, ON)
-  expect(store.actions.perform(TALKED, {}, ON).ok).toBe(true)
-  const props = () => notes().map(n => (n.props as { talkedAt?: string }).talkedAt)
-  expect(props()[0]).toBeString()
-  expect(props()[1]).toBeUndefined()
-  // もう付いていれば、変える物が無いので断る
+  store.actions.perform(READ, { note: elsewhere }, ON)
+  const talk = () => {
+    const s = store.state.getState()
+    const world = { ...s, participants: [], counters: {} } as never
+    const ctx = {
+      catalog: CORE_CATALOG,
+      controlCenter: NO_CONTROL_CENTER,
+      lang: "en" as const,
+      newId: () => "n",
+      now: "t",
+      today: "2026-01-01",
+      actor: USER,
+      talkedWorkroom: room,
+    }
+    return performIn(world, TALKED, {}, ON, ctx)
+  }
+  const done = talk()
+  expect(done.ok).toBe(true)
+  const talkedAt = (done as { annotations?: Record<string, Annotation[]> }).annotations?.p1?.map(
+    n => (n.props as { talkedAt?: string }).talkedAt,
+  )
+  expect(talkedAt).toEqual(["t", undefined, undefined])
+  // 利用者が直接行っても（話しかけた AI が無ければ）、どの伝言にも付けない
   expect(store.actions.perform(TALKED, {}, ON).ok).toBe(false)
-  expect(store.actions.perform(UPDATE, { note: read, text: "直した" }, ON).ok).toBe(true)
-  expect(props()[0]).toBeUndefined()
 })
 
 test("利用者トリガートークのときに行うアクションは、アノテーションが対象のアクションだけが名乗れる（型で止める）", () => {
@@ -276,42 +295,75 @@ test("読まれた伝言が消えるまでの見込み: 利用者トリガート
   expect(expiryOutlook(talked, "bad", now)).toEqual({ kind: "left", minutes: 31 })
 })
 
-test("右サイドパネルで送る物: 新しい伝言は文と付ける先があれば付け、付けた伝言は変わった物だけを再送する。付ける先はカレントを最後に並べる", () => {
-  const open = (subject: string, anchors: string[], current: string) => ({
-    widget: "@matomezu/base:note-panel",
-    subject,
-    anchors,
-    current,
-    book: "b1",
-    page: "p1",
-  })
-  // 新しい伝言
-  expect(noteSendOf(open(NEW_NOTE, ["a", "b"], "a"), "見て", undefined)).toEqual({
+test("スタンドで送る物: 新しい伝言は文と送り先があれば付け、付けた伝言は文が変わったときだけ再送する", () => {
+  const fresh = (text: string, workroom = "w") => ({ page: "p1", note: NEW_NOTE, anchors: ["a", "b"], workroom, text })
+  expect(noteSendOf(fresh("見て"), undefined)).toEqual({
     action: "@matomezu/base:note-add",
-    args: { anchors: ["b", "a"], text: "見て" },
+    args: { workroom: "w", anchors: ["a", "b"], text: "見て" },
   })
-  expect(noteSendOf(open(NEW_NOTE, ["a"], "a"), "  ", undefined)).toBeNull() // 空白だけの文
-  expect(noteSendOf(open(NEW_NOTE, [], "a"), "見て", undefined)).toBeNull() // 付ける先が無い
-  // 付けた伝言
+  expect(noteSendOf(fresh("  "), undefined)).toBeNull() // 空白だけの文
+  expect(noteSendOf(fresh("見て", NO_RECIPIENT), undefined)).toBeNull() // 送り先を選んでいない
   const note: Annotation = {
     id: "n1",
     annotation: "@matomezu/base:note",
     anchors: ["a"],
-    props: { text: "前", bubble: true, addedAt: "2026-11-21T00:00:00.000Z" },
+    props: { workroom: "w", text: "前", bubble: true, addedAt: "2026-11-21T00:00:00.000Z" },
   }
-  expect(noteSendOf(open("n1", ["a"], "a"), "前", note)).toBeNull() // 何も変わらない
-  expect(noteSendOf(open("n1", ["a"], "a"), "後", note)).toEqual({
+  expect(noteSendOf({ page: "p1", note: "n1" }, note)).toBeNull() // 書き直していない
+  expect(noteSendOf({ page: "p1", note: "n1", text: "前" }, note)).toBeNull() // 何も変わらない
+  expect(noteSendOf({ page: "p1", note: "n1", text: "" }, note)).toBeNull() // 空の文
+  expect(noteSendOf({ page: "p1", note: "n1", text: "後" }, note)).toEqual({
     action: "@matomezu/base:note-update",
     args: { note: "n1", text: "後" },
   })
-  expect(noteSendOf(open("n1", ["a", "b"], "b"), "前", note)).toEqual({
-    action: "@matomezu/base:note-update",
-    args: { note: "n1", anchors: ["a", "b"] },
-  })
-  // 字が形に合わなければ、付ける先が動いた分だけ送る
-  expect(noteSendOf(open("n1", ["b"], "b"), "", note)).toEqual({
-    action: "@matomezu/base:note-update",
-    args: { note: "n1", anchors: ["b"] },
-  })
-  expect(noteSendOf(open("n1", [], "a"), "後", note)).toBeNull() // 付ける先が無い
+})
+
+test("スタンドが選んでいるものとする送り先: 選んだワークルームが空室でなければそれ、でなければ空室でない先頭（無ければ選んでいない）", () => {
+  expect(shownRecipient("b", ["a", "b"])).toBe("b")
+  expect(shownRecipient(NO_RECIPIENT, ["a", "b"])).toBe("a")
+  expect(shownRecipient("gone", ["a"])).toBe("a")
+  expect(shownRecipient("b", [])).toBe(NO_RECIPIENT)
+})
+
+test("右クリックの「AIに伝える」は、ステージのプラグイン状態に、新しく書く伝言のスタンドを置く。選んでいる物の 1 つを押すと、選んでいる物の全部に付ける（押した物を最後に）", () => {
+  const { store, a, b } = ready()
+  const stand = () => pluginValueOf(store.state.getState().pluginValues, "s1", NOTE_STAND)
+  expect(store.actions.command("s1", "@matomezu/base:tell-ai", a)).toBe(true)
+  expect(stand()).toEqual({ page: "p1", note: NEW_NOTE, anchors: [a], workroom: "", text: "" })
+  store.actions.select("s1", [b, a])
+  store.actions.command("s1", "@matomezu/base:tell-ai", a)
+  expect(stand()).toMatchObject({ anchors: [b, a] })
+  store.actions.command("s1", "@matomezu/base:tell-ai", b)
+  expect(stand()).toMatchObject({ anchors: [a, b] })
+  store.actions.select("s1", [b])
+  store.actions.command("s1", "@matomezu/base:tell-ai", a)
+  expect(stand()).toMatchObject({ anchors: [a] })
+})
+
+test("「AIに伝える」は、この窓で前に付けた伝言の送り先を選んでおく", () => {
+  const { store, a, room } = ready()
+  const other = joinedWorkroom(store, "X")
+  const stand = () => pluginValueOf(store.state.getState().pluginValues, "s1", NOTE_STAND)
+  store.actions.command("s1", "@matomezu/base:tell-ai", a)
+  store.setPluginState(NOTE_STAND.id, "s1", { ...(stand() as object), workroom: other, text: "見て" })
+  expect(store.actions.command("s1", "@matomezu/base:note-send")).toBe(true)
+  store.actions.command("s1", "@matomezu/base:tell-ai", a)
+  expect(stand()).toMatchObject({ workroom: other })
+  expect(other).not.toBe(room)
+})
+
+test("参加中の AI がいなければ、「AIに伝える」は押せず、伝言もマークも付けられない", () => {
+  const store = newStore()
+  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const page = pagesOf(store.state.getState().books.b1 as Drawing)[0]!.id
+  const placed = store.actions.perform(
+    "@matomezu/paper:item-place",
+    { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 40 } },
+    { page },
+  )
+  const a = placed.ok ? (placed.result as { item: string }).item : ""
+  expect(store.actions.command("s1", "@matomezu/base:tell-ai", a)).toBe(false)
+  const perform = store.actions.perform as (id: string, args: unknown, on: typeof ON) => { ok: boolean }
+  expect(perform("@matomezu/base:mark-add", { workroom: "w", anchors: [a] }, ON).ok).toBe(false)
+  expect(perform("@matomezu/base:note-add", { workroom: "w", anchors: [a], text: "x" }, ON).ok).toBe(false)
 })

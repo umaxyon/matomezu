@@ -354,6 +354,11 @@ func (s recordSource) Record(subject, id string) (json.RawMessage, bool) {
 	return r.Body, true
 }
 
+// Annotations は、全部のページのアノテーション（読めない物のフォルダの中のページも。h.mu を持って呼ばれる）
+func (s recordSource) Annotations() map[string]json.RawMessage {
+	return maps.Clone(s.h.annotations)
+}
+
 // sourceCond は engine.js が渡す条件 1 つ（{key, eq}・{key, lt}・{key, gt}・{key, is}）
 type sourceCond struct {
 	Key string `json:"key"`
