@@ -16,6 +16,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/firewall"
+	"github.com/umaxyon/matomezu/internal/peer"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -209,5 +211,111 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 		case <-ctx.Done():
 			done = true
 		}
+	}
+}
+
+// screenOnly は、LAN の画面の入口の口の代わり（何にでも 200）
+var screenOnly = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "screen") })
+
+// 規則を見る常駐（Windows の直）: LAN の画面の入口は、許可するまで開かない。1 回の許可（UAC 1 回）で、ホストどうしの入口のポートも一緒に許可し、
+// あとでつなぐを入れても UAC を出さない。取り消せば閉じる
+func TestTheLANScreenOpensOnlyWhileTheFirewallAllows(t *testing.T) {
+	t.Parallel()
+	crossesHosts(t)
+	h := emptyHub(t)
+	saved, screenPort := 0, 0
+	f := newFakeFirewall()
+	firewallHost(t, h, 0, &saved, f)
+	h.SetLANScreen(LANScreenConfig{Handler: screenOnly, SavePort: func(p int) error { screenPort = p; return nil }})
+	setHostSettings(t, h, `{"@matomezu/network:lan-screen":true}`)
+	s := waitHost(t, h, func(s HostStatus) bool { return s.Screen.Firewall != "" })
+	if s.Screen.Open || s.Screen.Firewall != firewall.Absent || saved == 0 || screenPort == 0 || saved == screenPort {
+		t.Fatalf("not allowed = %+v, ports %d %d", s, saved, screenPort)
+	}
+	if err := h.SetFirewall(true); err != nil {
+		t.Fatal(err)
+	}
+	s = waitHost(t, h, func(s HostStatus) bool { return s.Screen.Open })
+	if elevated, _ := f.count(); s.Screen.Port != screenPort || s.Screen.Firewall != firewall.Allowed || !f.allowed[saved] || !f.allowed[screenPort] || elevated != 1 || s.Open {
+		t.Fatalf("allowed = %+v, %d UAC, rules %v", s, elevated, f.allowed)
+	}
+	setHostSettings(t, h, `{"@matomezu/network:lan-screen":true,"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
+	if s = waitHost(t, h, func(s HostStatus) bool { return s.Open }); s.Port != saved {
+		t.Fatalf("host entrance = %+v", s)
+	}
+	if elevated, _ := f.count(); elevated != 1 {
+		t.Errorf("turning on connect asked UAC again (%d)", elevated)
+	}
+	if err := h.SetFirewall(false); err != nil {
+		t.Fatal(err)
+	}
+	if s = waitHost(t, h, func(s HostStatus) bool { return !s.Screen.Open && !s.Open }); s.Screen.Firewall != firewall.Absent || len(f.allowed) != 0 {
+		t.Fatalf("denied = %+v, rules %v", s, f.allowed)
+	}
+}
+
+// NAT の WSL: 許可したら、WSLプロキシに LAN の画面の入口のポートで（名乗らずに）待つよう頼み、ほかのマシンのブラウザが開く番地は Windows の物を見せる。
+// つなぐが切なら、ホストどうしの入口の分は頼まない。つなぐが入のままほかのマシンのブラウザから使うを切れば、その分だけ待つのをやめるよう頼む
+func TestTheWSLProxyListensForTheLANScreen(t *testing.T) {
+	t.Parallel()
+	crossesHosts(t)
+	f := newFakeWSLProxy()
+	h := emptyHub(t)
+	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.SetBuild(Build{Version: "dev"})
+	h.SetHostEntrance(HostConfig{Identity: id, OSHostName: "wsl", Loopback: true, WSL: true, WSLProxy: f.launch})
+	cleanup(t, h.CloseHostEntrance)
+	screenPort := 0
+	h.SetLANScreen(LANScreenConfig{Handler: screenOnly, SavePort: func(p int) error { screenPort = p; return nil }})
+	setHostSettings(t, h, `{"@matomezu/network:lan-screen":true}`)
+	f.started(t)
+	waitHost(t, h, func(s HostStatus) bool { return s.Screen.Firewall == firewall.Absent })
+	if err := h.SetFirewall(true); err != nil {
+		t.Fatal(err)
+	}
+	var a proxyAsk
+	select {
+	case a = <-f.screenAsked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("WSL did not ask the WSL proxy to listen for the screen")
+	}
+	if a.ListenScreen == nil || a.ListenScreen.Port != screenPort || a.ListenScreen.Advert != (peer.Advert{}) {
+		t.Fatalf("screen ask = %+v (port %d)", a, screenPort)
+	}
+	s := waitHost(t, h, func(s HostStatus) bool { return s.Screen.WSLProxy == peer.WSLProxyRunning })
+	if !s.Screen.Open || !slices.Equal(s.Screen.Addrs, []string{"192.0.2.1"}) || s.Open {
+		t.Fatalf("screen = %+v", s)
+	}
+	select {
+	case a := <-f.asked:
+		t.Fatalf("asked for the host entrance while connect is off: %+v", a)
+	default:
+	}
+	// WSLプロキシが流してくる接続にも、LAN の画面の入口が答える。証明書には Windows の番地も入る
+	var seen *x509.Certificate
+	listen := proxyListen{Secret: a.ListenScreen.Secret, Targets: a.ListenScreen.Targets}
+	via := forwardAs(t, listen, "192.0.2.7:5555")
+	c := lanClient(&seen)
+	c.Transport.(*http.Transport).DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, via)
+	}
+	if code, body, _ := lanDo(t, c, "GET", "https://192.0.2.1:"+strconv.Itoa(screenPort)+"/", "", "", nil); code != 200 || body != "screen" {
+		t.Fatalf("through the WSL proxy = %d %s", code, body)
+	}
+	if !slices.Contains(certIPs(seen), "192.0.2.1") {
+		t.Errorf("the certificate does not name the Windows address: %v", certIPs(seen))
+	}
+	// つなぐが入のまま切れば、WSLプロキシは残して、LAN の画面の入口の分だけやめるよう頼む
+	setHostSettings(t, h, `{"@matomezu/network:lan-screen":false,"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
+	select {
+	case a := <-f.screenAsked:
+		if !a.UnlistenScreen {
+			t.Fatalf("ask after turning off = %+v", a)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("WSL did not ask the WSL proxy to stop listening for the screen")
 	}
 }
