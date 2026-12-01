@@ -549,6 +549,27 @@ func TestRemovingAWorkroomRemovesTheAnnotationsSentToIt(t *testing.T) {
 	}
 }
 
+// 利用者が直している伝言（編集ロック）があっても、そのワークルームを消すのは断らず、開いている伝言ごと消す
+func TestRemovingAWorkroomRemovesTheNoteTheUserIsEditing(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	putRoom(t, store, "r1")
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}]`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	s, hub := joinWorld(t, store)
+	a := listen(t, s.URL)
+	next(t, a)
+	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"p1":["c1"]},"seq":1}`, nil)
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-remove","args":{},"on":{"record":"r1"},"lang":"ja","client":"c1"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("workroom-remove while editing = %s", got)
+	}
+	if got := heldAnnotations(hub, "p1"); len(got) != 0 {
+		t.Fatalf("after: p1 %v; want the edited note removed too", got)
+	}
+}
+
 // AI の応えを待つ物（read_folder の行の awaiting）は、その AI のワークルームを送り先に持つ伝言とマークだけを数える
 func TestAIAwaitsOnlyWhatIsSentToItsWorkroom(t *testing.T) {
 	t.Parallel()

@@ -295,8 +295,8 @@ function permitted(c: Called, state: MatomezuState, given: Given, answers?: Answ
       (given.length === 1 && c.def.from === "screen" && c.def.performsWith?.(ctx, arg as never)) || UNKNOWN_PERFORMED
     if (named !== UNKNOWN_PERFORMED) {
       const world = worldOf(state)
-      const asked = { catalog: ctx.catalog, controlCenter: ctx.controlCenter, actor: USER }
-      return named.every(n => permittedIn(world, n.action, n.args, undefined, asked).ok)
+      const asUser = { catalog: ctx.catalog, controlCenter: ctx.controlCenter, actor: USER }
+      return named.every(n => permittedIn(world, n.action, n.args, undefined, asUser).ok)
     }
     return actions.some(
       action => inspect(ctx.catalog, actionQuery(ctx.catalog, action, undefined), asked).value === true,

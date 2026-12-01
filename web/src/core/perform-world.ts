@@ -175,17 +175,24 @@ export function performIn(
   given: Omit<ActionContext, "naming">,
 ): PerformedIn {
   const done = performed(world, id, args, on, given)
-  return done.ok ? withWorkroomGone(given.catalog, world, withBoundGone(given.catalog, world, done)) : done
+  if (!done.ok) return done
+  const bound = withBoundGone(given.catalog, world, done)
+  return withWorkroomGone(given.catalog, world, withRecipientsThere(given.catalog, world, bound))
+}
+
+// 行った結果 done のうち、無いワークルームを送り先にして足す・変えるアノテーション（種類の定義の recipient）があれば断る
+function withRecipientsThere(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
+  if (!done.ok || !done.annotations) return done
+  const source = world.source ?? sourceOf(world.records)
+  return strayRecipients(catalog, source, world.annotations, done.annotations).length > 0
+    ? { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" }
+    : done
 }
 
 // 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の recipient）を、どのページからも消す変わりを足した物。
-// 同じ書き込みで消し、認可ステップにも編集ロックにも止められない。done が同じ書き込みで変えたページのアノテーションは、その後の並びから消す。
-// 無いワークルームを送り先にして足す・変えるアノテーションがあれば断る
+// 同じ書き込みで消し、認可ステップにも編集ロックにも止められない。done が同じ書き込みで変えたページのアノテーションは、その後の並びから消す
 function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
   if (!done.ok) return done
-  const source = world.source ?? sourceOf(world.records)
-  if (done.annotations && strayRecipients(catalog, source, world.annotations, done.annotations).length > 0)
-    return { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" }
   const gone = workroomsGone(catalog, done.records ?? [])
   if (gone.size === 0) return done
   const all = { ...(world.allAnnotations?.() ?? world.annotations), ...world.annotations, ...done.annotations }
