@@ -10,6 +10,7 @@ import { usePrintHold } from "../print-preview/print-hold"
 import styles from "./EmojiText.module.css"
 import { type EmojiPlace, emojiPlaceOf, NOTO_PLACE, USER_EMOJI_SET } from "./emoji-set"
 import { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
+import { type Font, textWidth } from "./text"
 
 export function EmojiText({ text }: { text: string }) {
   return mayHaveEmoji(text) ? <EmojiRuns text={text} /> : text
@@ -57,8 +58,9 @@ function useEmojiUrls(): (g: string) => readonly string[] {
   }, [catalog, chosen, fileUrl])
 }
 
-// 1 つの絵文字: urls を順に読んでみて、読めた最初の絵を描く。どれも読めなければ字を見せる
-function EmojiGlyph({ glyph, urls }: { glyph: string; urls: readonly string[] }) {
+// 字の絵: urls を順に読んでみて、読めた最初の絵の URL（loaded）。読んでいる間は url に今試す物、どれも読めなければ url も undefined（字を見せる）。
+// 印刷区画の中では、読めるか諦めるまで印刷を待たせる
+function useEmojiPicture(urls: readonly string[]): { url: string | undefined; loaded: boolean } {
   const key = urls.join(" ")
   const [shown, setShown] = useState<{ key: string; at: number }>({ key, at: 0 })
   const at = shown.key === key ? shown.at : 0
@@ -76,13 +78,150 @@ function EmojiGlyph({ glyph, urls }: { glyph: string; urls: readonly string[] })
       live = false
     }
   }, [url, key, at])
+  return { url, loaded: url !== undefined && loaded === url }
+}
+
+// 1 つの絵文字（HTML の中）
+function EmojiGlyph({ glyph, urls }: { glyph: string; urls: readonly string[] }) {
+  const { url, loaded } = useEmojiPicture(urls)
   if (url === undefined) return <span className={styles.glyph}>{glyph}</span>
   return (
     <span
       className={`${styles.glyph} ${styles.drawn}`}
-      style={loaded === url ? { backgroundImage: `url("${url}")` } : undefined}
+      style={loaded ? { backgroundImage: `url("${url}")` } : undefined}
     >
       {glyph}
     </span>
   )
+}
+
+// SVG の 1 行の文字（<text> の代わり）: 絵で描く字は、<text> の中では透明な字のまま残し（幅を取る・選ぶ・探す）、その上に 1em の <image> を重ねる。
+// 絵の横の位置は textWidth で測る（font は描く字の大きさと太さ。CSS の字と同じにする）。傾けるなどは transform（全体にかける）
+export function EmojiSvgText({
+  text,
+  x,
+  y,
+  font,
+  textAnchor = "start",
+  transform,
+  className,
+}: {
+  text: string
+  x: number
+  y: number
+  font: Font
+  textAnchor?: "start" | "middle" | "end"
+  transform?: string
+  className?: string
+}) {
+  if (!mayHaveEmoji(text))
+    return (
+      <text className={className} x={x} y={y} textAnchor={textAnchor} transform={transform}>
+        {text}
+      </text>
+    )
+  return (
+    <EmojiSvgRuns
+      text={text}
+      x={x}
+      y={y}
+      font={font}
+      textAnchor={textAnchor}
+      transform={transform}
+      className={className}
+    />
+  )
+}
+
+// 字の箱の上の端は、字の並びの線（ベースライン）から 0.88 em 上（和文の字の箱）
+const EM_TOP = 0.88
+
+function EmojiSvgRuns({
+  text,
+  x,
+  y,
+  font,
+  textAnchor,
+  transform,
+  className,
+}: {
+  text: string
+  x: number
+  y: number
+  font: Font
+  textAnchor: "start" | "middle" | "end"
+  transform: string | undefined
+  className: string | undefined
+}) {
+  const urls = useEmojiUrls()
+  const { parts, glyphs } = useMemo(() => {
+    const all = graphemes(text)
+    const width = textWidth(text, font)
+    const left = x - (textAnchor === "end" ? width : textAnchor === "middle" ? width / 2 : 0)
+    const parts: { text: string; emoji: boolean }[] = []
+    const glyphs: { glyph: string; x: number }[] = []
+    let before = ""
+    for (const g of all) {
+      const emoji = emojiGlyph(g)
+      if (emoji) glyphs.push({ glyph: g, x: left + textWidth(before, font) })
+      const last = parts.at(-1)
+      if (last && !last.emoji && !emoji) last.text += g
+      else parts.push({ text: g, emoji })
+      before += g
+    }
+    return { parts, glyphs }
+  }, [text, x, font, textAnchor])
+  return (
+    <g transform={transform}>
+      <text className={className} x={x} y={y} textAnchor={textAnchor}>
+        {parts.map((p, i) =>
+          p.emoji ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 区切りは文字の順の並びで、並べ替えない
+            <tspan key={i} fillOpacity={0}>
+              {p.text}
+            </tspan>
+          ) : (
+            p.text
+          ),
+        )}
+      </text>
+      {glyphs.map(g => (
+        <EmojiSvgGlyph
+          key={g.x}
+          glyph={g.glyph}
+          x={g.x}
+          y={y}
+          size={font.size}
+          urls={urls(g.glyph)}
+          className={className}
+        />
+      ))}
+    </g>
+  )
+}
+
+// SVG の 1 つの絵文字: 左の端 x・ベースライン y の 1em の絵。どれも読めなければ字を見せる
+function EmojiSvgGlyph({
+  glyph,
+  x,
+  y,
+  size,
+  urls,
+  className,
+}: {
+  glyph: string
+  x: number
+  y: number
+  size: number
+  urls: readonly string[]
+  className: string | undefined
+}) {
+  const { url, loaded } = useEmojiPicture(urls)
+  if (url === undefined)
+    return (
+      <text className={className} x={x + size / 2} y={y} textAnchor="middle">
+        {glyph}
+      </text>
+    )
+  return loaded ? <image href={url} x={x} y={y - size * EM_TOP} width={size} height={size} /> : null
 }

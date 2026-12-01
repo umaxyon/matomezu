@@ -5,7 +5,7 @@
 // キャプションの札は選べるときに押せ、押すと線を選んでドラッグを始める。端が吸い付いた点（snap）には輪を出す
 import type { MouseEvent, PointerEvent } from "react"
 import type { Point } from "../../../plugin-api"
-import { useAnchorRef, useAnchorShapeRef } from "../../base/ui"
+import { EmojiText, useAnchorRef, useAnchorShapeRef } from "../../base/ui"
 import styles from "./DrawnLinesView.module.css"
 import type { DrawnLine } from "./drawn"
 
@@ -75,7 +75,7 @@ export function DrawnLinesView({
             >
               <div className={styles.labelBox}>
                 <span onPointerDown={e => drag.caption(e, l.id)} {...follow}>
-                  {l.caption.text}
+                  <EmojiText text={l.caption.text} />
                 </span>
               </div>
             </foreignObject>

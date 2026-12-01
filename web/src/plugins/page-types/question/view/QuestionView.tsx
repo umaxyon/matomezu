@@ -20,7 +20,7 @@ import {
   useShownPage,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
-import { ActionButton, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
+import { ActionButton, EmojiText, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
@@ -162,7 +162,9 @@ function Outline({
                   <span className={styles.outlineMark} aria-hidden="true">
                     {done(p) ? "✓" : i + 1}
                   </span>
-                  <span className={styles.outlineTitle}>{p.title}</span>
+                  <span className={styles.outlineTitle}>
+                    <EmojiText text={p.title} />
+                  </span>
                 </button>
               </li>
             ))}
@@ -240,7 +242,9 @@ function Asked({
             {at + 1} / {binder.pages.length}
           </span>
         </header>
-        <h2 className={styles.title}>{page.title}</h2>
+        <h2 className={styles.title}>
+          <EmojiText text={page.title} />
+        </h2>
         <QuestionText className={styles.text} text={questionOf(page)} />
         {scrap && <Figure book={book} scrap={scrap.props as Scrap} />}
         {choices && (
@@ -258,10 +262,14 @@ function Asked({
                   >
                     <span className={styles.mark} data-pick={choices.pick} aria-hidden="true" />
                     <span className={styles.label}>
-                      {o.label}
+                      <EmojiText text={o.label} />
                       {o.recommended && <span className={styles.badge}>★ {t("Recommended")}</span>}
                     </span>
-                    {o.description && <span className={styles.description}>{o.description}</span>}
+                    {o.description && (
+                      <span className={styles.description}>
+                        <EmojiText text={o.description} />
+                      </span>
+                    )}
                   </button>
                 </li>
               )

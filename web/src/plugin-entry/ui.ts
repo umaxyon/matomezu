@@ -51,6 +51,7 @@ export {
   defineWorkspace,
   dividerClass,
   Elapsed,
+  EmojiSvgText,
   EmojiText,
   type EnabledPlugin,
   Field,

@@ -21,6 +21,7 @@ import {
   useRef,
 } from "react"
 import { highlightCode } from "../code-highlight/highlight"
+import { EmojiText } from "../text/EmojiText"
 import { blockKeys } from "./block-keys"
 import { drawsMarkdownImage, footnoteFragment, footnoteRefFragment, linkTarget } from "./link-target"
 import styles from "./MarkdownDocumentView.module.css"
@@ -244,17 +245,22 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
   switch (inline.kind) {
     // 原文と同じ字の並びの字は、原文の中の頭の位置を data-markdown-at に付ける（検索の当たりを光らせる側が引く）。リンクにする所があれば、その所で割る
     case "text": {
-      if (inline.range.end - inline.range.start !== inline.value.length) return inline.value
+      if (inline.range.end - inline.range.start !== inline.value.length) return <EmojiText text={inline.value} />
       const head = inline.range.start - (words?.start ?? 0)
       const own = words?.links.filter(l => l.at >= head && l.at + l.length <= head + inline.value.length) ?? []
-      if (!words || own.length === 0) return <span data-markdown-at={inline.range.start}>{inline.value}</span>
+      if (!words || own.length === 0)
+        return (
+          <span data-markdown-at={inline.range.start}>
+            <EmojiText text={inline.value} />
+          </span>
+        )
       return splitWords(
         inline.value,
         own.map(l => ({ ...l, at: l.at - head })),
       ).map(piece =>
         piece.kind === "text" ? (
           <span key={piece.at} data-markdown-at={inline.range.start + piece.at}>
-            {piece.text}
+            <EmojiText text={piece.text} />
           </span>
         ) : (
           <a
@@ -268,7 +274,7 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
               words.sink.current?.(piece.target, e.currentTarget)
             }}
           >
-            {piece.text}
+            <EmojiText text={piece.text} />
           </a>
         ),
       )
@@ -292,7 +298,11 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
         </del>
       )
     case "inlineCode":
-      return <code className={styles.inlineCode}>{inline.value}</code>
+      return (
+        <code className={styles.inlineCode}>
+          <EmojiText text={inline.value} />
+        </code>
+      )
     case "break":
       return <br />
     case "link": {
@@ -317,7 +327,7 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
         <img src={inline.url} alt={inline.alt} title={inline.title} className={styles.image} />
       ) : (
         <span className={styles.imageAlt} title={inline.url}>
-          {inline.alt}
+          <EmojiText text={inline.alt} />
         </span>
       )
     case "footnoteReference":
@@ -336,11 +346,12 @@ function Highlighted({ code, language }: { code: string; language: string | unde
   const spans = useMemo(() => highlightCode(code, language), [code, language])
   return spans.map((s, i) =>
     s.color === "plain" ? (
-      s.text
+      // biome-ignore lint/suspicious/noArrayIndexKey: 並びはコードの中身だけで決まり、並べ替えない
+      <EmojiText key={i} text={s.text} />
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: 並びはコードの中身だけで決まり、並べ替えない
       <span key={i} data-code-color={s.color} style={{ color: `var(--markdown-code-color-${s.color})` }}>
-        {s.text}
+        <EmojiText text={s.text} />
       </span>
     ),
   )
