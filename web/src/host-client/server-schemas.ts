@@ -80,6 +80,17 @@ export const UpdateStatusSchema = z.object({
   checkedAt: z.string().optional(),
   askedAt: z.string().optional(),
 })
+const WSL_PROXY_STATES = z.enum([
+  "starting",
+  "not-listening",
+  "running",
+  "unavailable",
+  "update-windows",
+  "update-this",
+  "port-in-use",
+  "listen",
+  "stopped",
+])
 export const HostStatusSchema = z.object({
   hostId: z.string(),
   name: z.string(),
@@ -89,23 +100,41 @@ export const HostStatusSchema = z.object({
   addrs: z.array(z.string()).optional(),
   wsl: z.boolean().optional(),
   failed: z.enum(["port-in-use", "listen"]).optional(),
-  wslProxy: z
-    .enum([
-      "starting",
-      "not-listening",
-      "running",
-      "unavailable",
-      "update-windows",
-      "update-this",
-      "port-in-use",
-      "listen",
-      "stopped",
-    ])
-    .optional(),
+  wslProxy: WSL_PROXY_STATES.optional(),
   wslProxyAddrs: z.array(z.string()).optional(),
   firewall: z.enum(["allowed", "absent", "ineffective"]).optional(),
   connect: z.boolean().optional(),
+  screen: z
+    .object({
+      open: z.boolean(),
+      port: z.number().int().optional(),
+      addrs: z.array(z.string()).optional(),
+      failed: z.enum(["port-in-use", "listen"]).optional(),
+      firewall: z.enum(["allowed", "absent", "ineffective"]).optional(),
+      wslProxy: WSL_PROXY_STATES.optional(),
+    })
+    .optional(),
 })
+// 画面コード（常駐の browserCodeAPI）
+export const BrowserCodeSchema = z.object({ code: z.string(), expiry: z.string() })
+// 画面 cookie を持つブラウザの一覧（常駐の browsersAPI）
+export const BrowsersInUseSchema = z.object({
+  browsers: z.array(
+    z.object({
+      id: z.string(),
+      browser: z.string().optional(),
+      os: z.string().optional(),
+      from: z.string().optional(),
+      used: z.string(),
+      current: z
+        .boolean()
+        .optional()
+        .transform(v => v === true),
+    }),
+  ),
+})
+// 取り消し・画面コードを打った答え（常駐の revokeBrowserAPI・giveCookieByBrowserCode）
+export const OkSchema = z.object({ ok: z.boolean() })
 export const HostPeersSchema = z.object({
   paired: z.array(
     z.object({

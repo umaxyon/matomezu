@@ -78,6 +78,11 @@ export function connectHostsOn(catalog: CoreCatalog, settings: Settings): boolea
   return byRole(catalog, settings, "connect-hosts") === true
 }
 
+// LAN のほかのマシンのブラウザから画面を使うか: role が lan-screen の項目の値が true（項目が無ければ使わない）
+export function lanScreenOn(catalog: CoreCatalog, settings: Settings): boolean {
+  return byRole(catalog, settings, "lan-screen") === true
+}
+
 // ホスト名: role が host-name の項目の、空でない値（無ければ undefined。読む側が OS のホスト名を使う）
 export function hostNameOf(catalog: CoreCatalog, settings: Settings): string | undefined {
   const name = byRole(catalog, settings, "host-name")

@@ -110,6 +110,36 @@ export interface HostStatus {
   wslProxyAddrs?: readonly string[]
   firewall?: FirewallState
   connect?: boolean
+  screen?: LanScreenStatus
+}
+
+// LAN の画面の入口（ほかのマシンのブラウザから画面を使う入口）の様子: open は開いているか、port はそのポート、addrs はほかのマシンのブラウザが開く番地（開いているときだけ。
+// NAT の WSL では WSLプロキシが待つ Windows の番地）、failed は開けなかった理由、firewall はそのポートの規則の様子（規則を見る常駐で、ほかのマシンのブラウザから使うが入のときだけ）、
+// wslProxy は WSLプロキシがそのポートで待つ様子（NAT の WSL で開いているときだけ）
+export interface LanScreenStatus {
+  open: boolean
+  port?: number
+  addrs?: readonly string[]
+  failed?: "port-in-use" | "listen"
+  firewall?: FirewallState
+  wslProxy?: WslProxyState
+}
+
+// 画面コード（code）と、使える期限（expiry。ISO の時刻）
+export interface BrowserCode {
+  code: string
+  expiry: string
+}
+
+// 画面 cookie を持つブラウザ 1 つ: id（取り消すときに渡す）、browser・os は User-Agent から決めた名前（分からなければ無い）、from はコードを受けた番地（このマシンなら無い）、
+// used は最後に使った時刻（ISO）、current は頼んだブラウザ自身か
+export interface BrowserListed {
+  id: string
+  browser?: string
+  os?: string
+  from?: string
+  used: string
+  current: boolean
 }
 
 // Windows のファイアウォールの規則の様子: allowed は規則がそろって効いている、absent は matomezu の規則が無い（許可していない）、
@@ -238,7 +268,7 @@ export interface PendingMessage {
 }
 
 // ほかのホストについてホストに頼む事: pair は addr（番地:ポート）のホストにペアリングを頼む（manual は利用者が手で入れたか）、end-pairing は頼んでいるのをやめる（終わった様子も消す）、
-// check はペアリングしたホストとつながっているか確かめる、discover は mDNS で今すぐ問う、repick-port は覚えたポートが使われているとき別の番号で開き直す、
+// check はペアリングしたホストとつながっているか確かめる、discover は mDNS で今すぐ問う、repick-port は覚えたポートが使われているとき別の番号で開き直す（repick-screen-port は LAN の画面の入口の分）、
 // restart-wsl-proxy は止まった WSLプロキシを立て直す
 export type HostRequest =
   | { kind: "pair"; addr: string; manual: boolean }
@@ -246,6 +276,7 @@ export type HostRequest =
   | { kind: "check" }
   | { kind: "discover" }
   | { kind: "repick-port" }
+  | { kind: "repick-screen-port" }
   | { kind: "restart-wsl-proxy" }
   | { kind: "firewall"; allow: boolean }
   | { kind: "drop-held"; host: string; id: string }
@@ -447,6 +478,16 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>
   // ほかのホストについてホストに頼む（様子はホストの知らせで入る）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   askHosts(request: HostRequest): Promise<void>
+  // 画面コードを、ホストに出してもらう（前のコードは使えなくなる）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  browserCode(): Promise<BrowserCode>
+  // 画面 cookie を持つブラウザの一覧をホストに聞く。base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  browsersInUse(): Promise<readonly BrowserListed[]>
+  // ブラウザ id の画面 cookie を取り消すのをホストに頼む（もう無ければ false）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  revokeBrowser(id: string): Promise<boolean>
+  // 画面コードを打って画面 cookie を受ける（受けたら true）。開き方の案内が使う。受ける口が無ければ（HTTPS で開いた窓でなければ）false
+  redeemCode(code: string): Promise<boolean>
+  // 画面コードを打てる窓か（HTTPS で開いた、開き方の案内の窓）
+  canRedeemCode(): boolean
   // 新しい版を今確かめるのをホストに頼む（結果はホストの知らせで入る）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   checkUpdate(): Promise<void>
   // ワークルーム workroom（id）の AI に、版を上げるよう頼むのをホストに頼む。そこに参加の確定した AI がいなければ false。base のフックを通して使う。ホストが無いか、頼めなければ投げる
@@ -611,6 +652,14 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   updateHost?: { check(): Promise<void>; ask(workroom: string): Promise<boolean> }
   // ほかのホストについてホストに頼む口。無ければ、頼むと投げる（E412）
   hostsHost?: { ask(request: HostRequest): Promise<void> }
+  // ほかのマシンのブラウザについてホストに頼む口（画面コードを出す・画面 cookie を持つブラウザの一覧・取り消す）。無ければ、頼むと投げる（E421）
+  browsersHost?: {
+    code(): Promise<BrowserCode>
+    list(): Promise<readonly BrowserListed[]>
+    revoke(id: string): Promise<boolean>
+  }
+  // 画面 cookie の無いブラウザが、画面コードを打って画面 cookie を受ける口（HTTPS で開いた、開き方の案内の窓だけが渡す）。受けたら true
+  redeemCode?: (code: string) => Promise<boolean>
   // 承認待ちの AI 間メッセージの承認・キャンセルをホストに頼む口。無ければ、頼むと投げる（E414）
   messageHost?: { answer(id: string, answer: "approve" | "cancel"): Promise<void> }
   // 読めない物のフォルダについてホストに頼む口（完全に消す・無効にしたら移る物を数える）。無ければ、頼むと投げる（E406）

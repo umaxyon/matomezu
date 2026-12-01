@@ -4,6 +4,8 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import {
   ACCEPT_RECEIVER_PAYLOADS_DIALOG,
   AS_USER_DIALOG,
+  BROWSER_CODE_DIALOG,
+  BROWSERS_IN_USE_DIALOG,
   CLEAN_UP_HOSTS_DIALOG,
   HELD_MESSAGES_DIALOG,
   PAIRED_HOST_INFO_DIALOG,
@@ -27,7 +29,7 @@ import {
   PAIRING_REQUEST,
   PAIRING_REQUEST_ADD,
 } from "./pairing"
-import { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "./settings"
+import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
 export {
   AS_USER_DIALOG,
@@ -38,11 +40,11 @@ export {
   UNPAIR_DIALOG,
 } from "./dialogs"
 export { PAIRED_HOST, PAIRING_REQUEST, type PairedHost, type PairingRequest } from "./pairing"
-export { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "./settings"
+export { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
 export const NETWORK_PLUGIN = defineBuiltin(
   kit.plugin({
-    userSettings: [HOST_NAME, CONNECT_HOSTS, LISTED_WORKROOMS_SETTING],
+    userSettings: [HOST_NAME, CONNECT_HOSTS, LISTED_WORKROOMS_SETTING, LAN_SCREEN],
     subjects: [PAIRED_HOST, PAIRING_REQUEST],
     actions: [
       PAIRING_REQUEST_ADD,
@@ -66,6 +68,8 @@ export const NETWORK_PLUGIN = defineBuiltin(
       PAIRED_HOST_INFO_DIALOG,
       CLEAN_UP_HOSTS_DIALOG,
       HELD_MESSAGES_DIALOG,
+      BROWSER_CODE_DIALOG,
+      BROWSERS_IN_USE_DIALOG,
     ],
   }),
 )
@@ -97,11 +101,14 @@ declare module "../../core/catalog" {
     "@matomezu/network:accept-receiver-payloads": typeof ACCEPT_RECEIVER_PAYLOADS_DIALOG
     "@matomezu/network:paired-host-info": typeof PAIRED_HOST_INFO_DIALOG
     "@matomezu/network:clean-up-hosts": typeof CLEAN_UP_HOSTS_DIALOG
+    "@matomezu/network:browser-code": typeof BROWSER_CODE_DIALOG
+    "@matomezu/network:browsers-in-use": typeof BROWSERS_IN_USE_DIALOG
     "@matomezu/network:held-messages": typeof HELD_MESSAGES_DIALOG
   }
   interface UserSettingTable {
     "@matomezu/network:connect-hosts": typeof CONNECT_HOSTS
     "@matomezu/network:host-name": typeof HOST_NAME
     "@matomezu/network:listed-workrooms": typeof LISTED_WORKROOMS_SETTING
+    "@matomezu/network:lan-screen": typeof LAN_SCREEN
   }
 }
