@@ -6,6 +6,7 @@ import type { z } from "zod"
 import { themeVar } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
 import { colorPaint } from "../../base"
+import { EmojiText } from "../../base/ui"
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_STROKE_WIDTH,
@@ -41,7 +42,7 @@ export function TextFrameView({ props, size }: ItemViewProps<z.output<typeof Tex
         color: paint(props.color),
       }}
     >
-      {props.text}
+      <EmojiText text={props.text} />
     </div>
   )
 }

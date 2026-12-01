@@ -28,7 +28,7 @@ import {
   useStage,
 } from "../../../plugin-api/ui"
 import { DRAG_START, resolveTokens } from "../../base"
-import { GhostArea, modPressed, NO_THEME, useAnchorRef, useRevealable, useThemeVars } from "../../base/ui"
+import { EmojiText, GhostArea, modPressed, NO_THEME, useAnchorRef, useRevealable, useThemeVars } from "../../base/ui"
 import { LIST_ADD_ROW, LIST_CHECK, LIST_EDIT_ROW, LIST_MOVE_ROW, LIST_STRETCH_ROW } from "./commands"
 import { edgeScroller } from "./edge-scroll"
 import { kit } from "./kit"
@@ -206,7 +206,7 @@ export function ListView({
     <div className={styles.frame} style={vars} data-theme={theme} data-list-frame>
       <div className={styles.list} style={listPaintVars(props.color) as CSSProperties} data-zebra={props.zebra}>
         <div className={styles.head} data-align={props.captionAlign}>
-          {props.caption}
+          <EmojiText text={props.caption} />
         </div>
         <div ref={rowsRef} className={styles.rows}>
           <ul

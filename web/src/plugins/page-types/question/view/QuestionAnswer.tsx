@@ -3,6 +3,7 @@
 import type { ItemPage } from "../../../../plugin-api"
 import { useMessages } from "../../../../plugin-api/ui"
 import { NO_ANSWER, type Scrap } from "../../../base"
+import { EmojiText } from "../../../base/ui"
 import { kit } from "../kit"
 import { answerIn, choicesOf, questionOf, SCRAP_BOX } from "../question"
 import { FittedScrap } from "./FittedScrap"
@@ -20,7 +21,9 @@ export function QuestionAnswer({ page, answer }: { page: ItemPage; answer: unkno
   return (
     <div className={styles.answer} data-unanswered={none || undefined}>
       <div className={styles.head}>
-        <span className={styles.title}>{page.title}</span>
+        <span className={styles.title}>
+          <EmojiText text={page.title} />
+        </span>
         {none && <span className={styles.none}>{t("Not answered")}</span>}
       </div>
       <QuestionText className={styles.text} text={questionOf(page)} />
@@ -29,7 +32,7 @@ export function QuestionAnswer({ page, answer }: { page: ItemPage; answer: unkno
           {options.map(o => (
             <li key={o.id} className={styles.choice} data-chosen={given.chosen?.includes(o.id) || undefined}>
               <span className={styles.mark} data-pick={choices?.pick} aria-hidden="true" />
-              {o.label}
+              <EmojiText text={o.label} />
               {o.recommended && <span className={styles.recommended}>★</span>}
             </li>
           ))}

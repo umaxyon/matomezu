@@ -413,6 +413,7 @@ test("matomezu/ui が出す名前", () => {
     "DividerField",
     "DragGhost",
     "Elapsed",
+    "EmojiSvgText",
     "EmojiText",
     "Field",
     "FolderIcon",

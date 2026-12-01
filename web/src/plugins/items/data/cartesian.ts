@@ -5,7 +5,7 @@
 // どの文字も、使える長さに収まらなければ … で切る。
 // 文字の幅は base の text で計算する。画面（ChartView）はこの値のとおりに描く
 import type { Rect, Size } from "../../../plugin-api"
-import { type Font, textWidth } from "../../base"
+import { type Font, graphemes, textWidth } from "../../base"
 import type { DataProps } from "./data"
 import { niceTicks, tickText } from "./scale"
 import { cellText } from "./size"
@@ -81,7 +81,7 @@ interface Drawn {
 // 文字を幅 w に収まるように切った文字（切ったら最後に …）
 export function fitText(text: string, w: number, font: Font = L.font): string {
   if (textWidth(text, font) <= w) return text
-  const chars = [...text]
+  const chars = graphemes(text)
   while (chars.length > 0 && textWidth(`${chars.join("")}…`, font) > w) chars.pop()
   return chars.length > 0 ? `${chars.join("")}…` : ""
 }

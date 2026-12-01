@@ -1,6 +1,10 @@
 // 絵文字: 紙の上の文字の絵文字は、選んだ絵文字セット（既定 Noto）の絵を 1em の箱に描く。字は箱の中にそのまま残る
 import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList, addRow } from "./helpers/list"
+import { panel } from "./helpers/note"
+import { addBox } from "./helpers/paper"
+import { pickFromMenu } from "./helpers/stage-menu"
 
 test("リストの行のキャプションと本文の絵文字は Noto の絵で 1em に描き、字は残る", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -17,4 +21,55 @@ test("リストの行のキャプションと本文の絵文字は Noto の絵�
   const box = await party.boundingBox()
   const size = await party.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))
   expect(box?.width).toBeCloseTo(size, 0)
+})
+
+test("グラフの項目の名前の絵文字は、透明に残した字の所に 1em の絵を重ねる", async ({ page }) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await pickFooterMenuTool(page, "データ")
+  const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
+  await page.mouse.click(paper.x + 120, paper.y + 120)
+  const data = page.locator("[data-item]").filter({ has: page.locator("[data-empty]") })
+  await data.dblclick()
+  const dialog = page.getByRole("dialog", { name: "データの編集" })
+  for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
+  await dialog.getByLabel("列の名前").nth(0).fill("花")
+  await dialog.getByLabel("列の型").nth(0).selectOption("text")
+  await dialog.getByLabel("列の名前").nth(1).fill("数")
+  for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "＋ 行を足す" }).click()
+  const cells = dialog.locator("tbody input")
+  for (const [i, v] of ["桜 🌸", "3", "梅", "5"].entries()) await cells.nth(i).fill(v)
+  await dialog.getByLabel("見た目").selectOption("bar")
+  await dialog.getByRole("button", { name: "確定" }).click()
+  const categories = page.getByRole("img", { name: "棒グラフ" }).locator("[data-categories]")
+  await expect(categories.locator("text").first()).toHaveText("桜 🌸")
+  const picture = categories.locator("image")
+  await expect(picture).toHaveAttribute("href", /files\/base\/emoji\/noto\/emoji_u1f338\.svg/)
+  const kept = categories.locator("tspan")
+  await expect(kept).toHaveAttribute("fill-opacity", "0")
+  const [p, k] = [(await picture.boundingBox())!, (await kept.boundingBox())!]
+  expect(Math.abs(p.x + p.width / 2 - (k.x + k.width / 2))).toBeLessThan(2)
+  expect(Math.abs(p.y + p.height / 2 - (k.y + k.height / 2))).toBeLessThan(3)
+})
+
+test("絵文字の絵が読めなくても、字を見せて印刷を待たせない", { tag: "@chromium" }, async ({ page }) => {
+  await page.route("**/files/base/emoji/**", route => route.abort())
+  await page.addInitScript(() => {
+    const w = window as unknown as { printed: number; print: () => void }
+    w.printed = 0
+    w.print = () => {
+      w.printed++
+    }
+  })
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "刷る 🎉")
+  const glyph = page.locator("[data-item]").getByText("🎉", { exact: true })
+  await expect(glyph).toHaveCSS("background-image", "none")
+  await expect(glyph).not.toHaveCSS("color", "rgba(0, 0, 0, 0)")
+  await pickFromMenu(page, "印刷プレビュー")
+  await expect(panel(page)).toContainText("印刷プレビュー")
+  await panel(page).getByRole("button", { name: "印刷", exact: true }).click()
+  await expect(async () =>
+    expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1),
+  ).toPass()
+  await expect(page.locator("[data-print-output]").getByText("🎉", { exact: true })).toHaveCount(1)
 })

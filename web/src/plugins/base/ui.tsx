@@ -328,6 +328,7 @@ export {
   CaptionBodyView,
   CaptionField,
   DividerField,
+  EmojiSvgText,
   EmojiText,
   NO_WRITING,
   NOT_COMPOSING,
