@@ -32,10 +32,11 @@ export const MailSchema = z.object({
   sender: z
     .object({
       participant: z.string().min(1),
+      workroom: z.string().min(1), // 送ったときに入っていたワークルームの id（参加者リストの行に、答えを待つ郵便を出す先）
       bird: z.enum(BIRD_IDS),
       palette: z.enum(BIRD_PALETTE_IDS).optional(),
     })
-    .optional(), // 送信時に参加済みだった送り手と、その時の鳥と配色
+    .optional(), // 送信時に参加済みだった送り手と、そのワークルーム、その時の鳥と配色
   senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションを行った者の種類）
 })
 export type Mail = z.output<typeof MailSchema>

@@ -12,13 +12,14 @@ import type { ItemPage } from "../../../core/placed"
 import type { BinderEntry, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
-import { WORKROOM } from "../participant"
 import { readerIn } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
 import { keyRowsIn } from "../utils/key-rows"
 import { QUESTION_MAIL, type QuestionMailProps } from "./question-mail"
+import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
 export { QUESTION_MAIL } from "./question-mail"
+export { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
@@ -41,39 +42,6 @@ export const isQuestionType = (catalog: Pick<CoreCatalog, "pageTypes">, pageType
   const def = pageType === undefined ? undefined : catalog.pageTypes.get(pageType)
   return def !== undefined && QUESTION_TYPES(def)
 }
-
-// 答えている・サブミットした・キャンセルした・取り下げた
-const STATES = ["answering", "submitted", "cancelled", "withdrawn"] as const
-
-const AnswerSheetSchema = z.strictObject({
-  id: z.string().min(1),
-  book: z.string().min(1), // クエスチョンが入っているブック
-  binder: z.string().min(1), // クエスチョン
-  workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
-  state: z.enum(STATES),
-  answers: z.record(z.string(), z.unknown()), // ページの id → 答え
-  openedAt: z.string(),
-  settledAt: z.string().optional(),
-})
-export type AnswerSheet = z.output<typeof AnswerSheetSchema>
-
-export const ANSWER_SHEET = kit.defineSubject({
-  id: "answer-sheet",
-  title: "Answer sheet",
-  aiDescription:
-    "The user's answers to a question (a binder of question pages), one for each time it is asked (open one with answer-sheet-open). You cannot read it: the answers come to you as a message when the user submits them.",
-  record: AnswerSheetSchema,
-  // 問うたワークルーム（サブミットするときに今の名前を引く）
-  refers: s => [{ subject: WORKROOM.id, id: s.workroom }],
-  keys: {
-    binder: { type: "text", of: s => s.binder },
-    book: { type: "text", of: s => s.book },
-    state: { type: "text", of: s => s.state },
-    workroom: { type: "text", of: s => s.workroom },
-  },
-  // クエスチョン（バインダ）が完全に消えたら、そのシートも core が同じ書き込みで消す
-  boundEntry: "binder",
-})
 
 // 一番あとに開いたシートが無いとき（クエスチョンがまだ問われていない）
 export const NO_ANSWER_SHEET = "no-answer-sheet"

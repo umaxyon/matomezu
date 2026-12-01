@@ -69,6 +69,13 @@
   flex-direction: column;
   min-width: 0;
 }
+/* 名前と、その横の知らせ（承認待ちの吹き出し・答えを待つ郵便の封筒）の行。知らせは名前を縮めて並べる */
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
 .name {
   overflow: hidden;
   font-size: 12px;
