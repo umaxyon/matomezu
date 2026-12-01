@@ -165,12 +165,12 @@ describe("インスタンスを作る", () => {
   test("形が名指すダイアログは、追加なら ShapeAddArgs、編集なら ShapeEditArgs を受けるものでなければ型の誤り", () => {
     const shape = <const G extends { add?: string; edit?: string }>(dialogs: G) =>
       ({ ...BOX, id: "notes:shape", dialogs }) as Omit<typeof BOX, "id" | "dialogs"> & { id: "notes:shape"; dialogs: G }
-    definePlugin({ id: "notes", items: [shape({ add: "@matomezu/box:box-add", edit: "@matomezu/box:box-edit" })] })
+    definePlugin({ id: "notes", items: [shape({ add: "@matomezu/list:list-add", edit: "@matomezu/box:box-edit" })] })
     definePlugin({ id: "notes", items: [shape({})] })
     // @ts-expect-error 行の追加のダイアログは { page, list } を受ける
     definePlugin({ id: "notes", items: [shape({ add: "@matomezu/list:row-add" })] })
     // @ts-expect-error 追加のダイアログを編集に名指している
-    definePlugin({ id: "notes", items: [shape({ edit: "@matomezu/box:box-add" })] })
+    definePlugin({ id: "notes", items: [shape({ edit: "@matomezu/list:list-add" })] })
   })
 
   test("ページのタイプが名指すページのダイアログは、ページを作るなら NewPageDialogArgs を受け、ページの設定なら PageSettingsArgs を受けるものでなければ型の誤り", () => {

@@ -68,8 +68,13 @@ export type { AnnotationDef } from "../core/def/annotation"
 export type { EnumDef, EnumValueDef } from "../core/def/enum"
 export type {
   BackyardFollow,
+  EntryChangeKind,
+  EntryFollowStepDef,
+  EntryPlace,
+  EntryWatch,
   FollowContext,
   FollowedChange,
+  FollowedEntryChange,
   FollowedRecord,
   FollowOut,
   FollowStepDef,
@@ -140,10 +145,13 @@ export {
 export { NO_RECORD } from "../core/records"
 export type { Book, StageLineup } from "../core/schema/book"
 export { LISTED_WORKROOMS, type WakeReach } from "../core/settings"
+export type { ShownDraft } from "../core/shown-draft"
 export {
   areaOf,
   binderOf,
+  type Editing,
   NO_AREA,
+  NO_EDITING_DRAFT,
   NO_ORIGIN,
   NO_PAGE_TYPE,
   NO_PAPER,

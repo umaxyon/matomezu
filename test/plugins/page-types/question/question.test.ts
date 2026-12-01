@@ -7,10 +7,12 @@ import { type BulkAction, performBulk } from "../../../../web/src/core/bulk"
 import { bookOf } from "../../../../web/src/core/folders-books"
 import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
+import { sourceOf } from "../../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../../web/src/core/records"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
 import { MAIL } from "../../../../web/src/plugins/base/mail"
+import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
 import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
@@ -233,4 +235,11 @@ test("決着したシートのクエスチョンが在るワーカーブック�
   act(USER, "@matomezu/base:answer-sheet-settle", { book: asked.book, outcome: "cancelled" }, { record: id })
   expect(act(USER, "@matomezu/base:workroom-remove", {}, { record: room }).ok).toBe(true)
   expect(sheet(id)).toBeUndefined()
+})
+
+test("参加した AI に、参加の文（作業机の forAi）で、利用者に問うときはいつも question-ask とアンサーシートで問うと伝える", () => {
+  const forAi = myWorkdeskIn(CATALOG, sourceOf({}), {}, "r1").forAi
+  expect(forAi).toContain(
+    `ask with ${ASK} and an answer sheet, not with your AI program's own tool for asking the user.`,
+  )
 })

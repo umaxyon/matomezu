@@ -249,7 +249,7 @@ function pagesWorld(): World {
         drawingPage("x2", {
           title: "鍵",
           locked: true,
-          items: [{ id: "a", item: BOX, x: 0, y: 0, props: { caption: "a", body: "" } }],
+          items: [{ id: "a", item: BOX, x: 0, y: 0, props: {} }],
         }),
       ],
     ),
@@ -365,7 +365,7 @@ test("書庫が対象のアクションが変えたブックの外のページ�
     [
       drawingPage("x1", {
         title: "外",
-        items: [{ id: "a", item: BOX, x: 0, y: 0, props: { caption: "a", body: "" } }],
+        items: [{ id: "a", item: BOX, x: 0, y: 0, props: {} }],
       }),
     ],
   )

@@ -7,8 +7,10 @@ import { z } from "zod"
 import { pagesOf } from "../../web/src/core/book"
 import { defineAction } from "../../web/src/core/def/action"
 import type { Book } from "../../web/src/core/schema/book"
+import type { Block } from "../../web/src/plugins/base/text/blocks"
 import { definePlugin } from "../../web/src/store/plugin"
 import type { AIEditTicketOutcome } from "../../web/src/store/state"
+import { blocksOf, boxLabel, placeBox, renameArgs } from "../boxes"
 import { newStore, worldRows } from "../support"
 
 const BOX = "@matomezu/box:shape-nest-box"
@@ -25,12 +27,8 @@ function ready(clock?: () => string, aiEditTicket?: (c: AIEditTicketOutcome) => 
   store.receive({ ...worldRows([bookOf(store)]), settings: {} }, [])
   return store
 }
-const place = (store: Store, caption: string, x = 40) =>
-  store.actions.perform(
-    "@matomezu/paper:item-place",
-    { item: BOX, at: { x, y: 40 }, props: { caption } },
-    { page: pagesOf(bookOf(store))[0]!.id },
-  )
+const place = (store: Store, label: string, x = 40) =>
+  placeBox(store, { item: BOX, at: { x, y: 40 } }, label, { page: pagesOf(bookOf(store))[0]!.id })
 const confirm = (store: Store) => store.receive({ ...worldRows([bookOf(store)]), settings: {} }, [])
 // よその変更: 確かめた世界のブックを change で変えたものが届く
 const foreign = (
@@ -40,18 +38,25 @@ const foreign = (
   act = "1",
   action = "@matomezu/paper:item-update",
 ) => store.receive({ ...worldRows([book]), settings: {} }, [], { by, act, actions: [action] })
-const renamed = (book: Drawing, i: number, caption: string): Drawing =>
+// 最初のページの i 番目の箱の名前（最初のブロックの文字）を label にしたブック
+const renamed = (book: Drawing, i: number, label: string): Drawing =>
   ({
     ...book,
     lineup: pagesOf(book).map((p, k) =>
-      k === 0 ? { ...p, items: p.items?.map((x, j) => (j === i ? { ...x, props: { ...x.props, caption } } : x)) } : p,
+      k === 0 ? { ...p, items: p.items?.map((x, j) => (j === i ? named(x, label) : x)) } : p,
     ),
   }) as Drawing
+const named = <T extends { id: string }>(x: T, label: string): T => {
+  const blocks = (x as { blocks?: Block[] }).blocks ?? []
+  return {
+    ...x,
+    blocks: blocks.length > 0 ? blocks.map((b, k) => (k === 0 ? { ...b, text: label } : b)) : blocksOf(x.id, label),
+  }
+}
 // ステージの表示領域を、紙の左上の角の外の小さな所にする（どの形の頭も見えない）・元の広さに戻す
 const hide = (store: Store) => store.actions.resizeStage("s1", { w: 1, h: 1 })
 const show = (store: Store) => store.actions.resizeStage("s1", { w: 1400, h: 1000 })
-const captions = (store: Store) =>
-  (pagesOf(bookOf(store))[0]?.items ?? []).map(x => (x.props as { caption?: string }).caption)
+const captions = (store: Store) => (pagesOf(bookOf(store))[0]?.items ?? []).map(boxLabel)
 
 test("開いているページの AI の変更は、すぐ画面の履歴に入り、届いた順の新しい方から戻る（AI の変更が先に戻る）", async () => {
   const store = ready()
@@ -110,7 +115,7 @@ test("まだ見ていない変更と同じ所を戻すと断り、自分の段�
   foreign(store, renamed(bookOf(store), last, "AI"))
   store.actions.command("s1", "@matomezu/base:undo")
   expect(store.state.getState().toasts.at(-1)).toMatchObject({ kind: "warn" })
-  expect(pagesOf(bookOf(store))[0]?.items?.[last]?.props).toMatchObject({ caption: "AI" })
+  expect(boxLabel(pagesOf(bookOf(store))[0]?.items?.[last])).toBe("AI")
   show(store)
   expect(historyOf(store)?.undo.map(s => s.by)).toEqual(["ai"])
 })
@@ -180,7 +185,8 @@ test("戻すが消したのでなく、ふつうの操作のあとに戻して A
   const item = pagesOf(bookOf(store))[0]!.items![last]!.id
   const page = pagesOf(bookOf(store))[0]!.id
   foreign(store, renamed(bookOf(store), last, "AI"), "ai", "5")
-  store.actions.perform("@matomezu/paper:item-update", { item, props: { caption: "打ち直し" } }, { page })
+  const again = renameArgs(pagesOf(bookOf(store))[0]!.items![last], item, "打ち直し")
+  store.actions.perform(again.action, again.args as never, { page })
   await settled()
   store.actions.command("s1", "@matomezu/base:undo")
   expect(captions(store).at(-1)).toBe("AI")
