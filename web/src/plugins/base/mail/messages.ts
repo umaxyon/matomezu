@@ -66,20 +66,20 @@ export const MAIL_MESSAGES = defineMessages({
   Draft: { en: "Draft", ja: "下書き" },
   Sent: { en: "Sent", ja: "送った" },
   "Not sent yet": { en: "Not sent yet", ja: "まだ送っていません" },
-  "Could not reach that host": { en: "Could not reach that host", ja: "届きませんでした（相手の常駐につながらない）" },
+  "Could not reach that host": { en: "Could not reach that host", ja: "相手の常駐につながらない" },
   "That host is not paired any more": { en: "That host is not paired any more", ja: "ペアリングしていないホストです" },
-  "That host refused it": { en: "That host refused it", ja: "届きませんでした（相手が断った）" },
+  "That host refused it": { en: "That host refused it", ja: "相手が断った" },
   "It did not arrive": { en: "It did not arrive", ja: "届きませんでした" },
   "Fix and send": { en: "Fix and send", ja: "直して送る" },
   "Remove this letter?": { en: "Remove this letter?", ja: "このレターを消しますか？" },
   "Could not remove the letter": { en: "Could not remove the letter", ja: "レターを消せませんでした" },
-  "Save the images to the Images folder": {
-    en: "Save the images to the Images folder",
-    ja: "画像を「画像」のフォルダに保存",
+  "Save the images to the {folder} folder": {
+    en: "Save the images to the {folder} folder",
+    ja: "画像を「{folder}」のフォルダに保存",
   },
-  "Saved {count} images to the Images folder": {
-    en: "Saved {count} images to the Images folder",
-    ja: "{count} 枚を「画像」のフォルダに保存しました",
+  "Saved {count} images to the {folder} folder": {
+    en: "Saved {count} images to the {folder} folder",
+    ja: "{count} 枚を「{folder}」のフォルダに保存しました",
   },
   "The images are already saved": { en: "The images are already saved", ja: "画像はもう保存してあります" },
   "Could not save {count} images": { en: "Could not save {count} images", ja: "{count} 枚を保存できませんでした" },

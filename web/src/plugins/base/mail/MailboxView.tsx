@@ -35,7 +35,7 @@ import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
 import { mailSenderBird } from "./bookmark-display"
 import { LETTER_WRITE_DIALOG } from "./dialogs"
-import { useMailbox, useShowMailPlaceAt } from "./hooks"
+import { useLetterWritable, useMailbox, useShowMailPlaceAt } from "./hooks"
 import {
   checkAllState,
   checkAllToggled,
@@ -101,6 +101,7 @@ export function MailboxView({ className }: { className?: string }) {
   const pickedState = usePluginState(kit, MAILBOX_PICKED)
   const setPicked = useSetPluginState(kit, MAILBOX_PICKED)
   const { perform, openDialog } = useActions()
+  const writable = useLetterWritable()
   const participants = useParticipants()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
@@ -164,10 +165,12 @@ export function MailboxView({ className }: { className?: string }) {
               )
             })}
           </div>
-          <button type="button" className={own.write} onClick={() => openDialog(LETTER_WRITE_DIALOG.id, {})}>
-            <WriteMailIcon />
-            {t("Write")}
-          </button>
+          {writable && (
+            <button type="button" className={own.write} onClick={() => openDialog(LETTER_WRITE_DIALOG.id, {})}>
+              <WriteMailIcon />
+              {t("Write")}
+            </button>
+          )}
           {tab !== LETTER_OUTBOX_TAB && (
             <>
               <CheckAll
@@ -358,6 +361,7 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
   const kindView = useKindView(MAIL_ACTIONS, mail.mail)
   const Actions = kindView === NO_KIND_VIEW ? undefined : kindView
   const { openDialog } = useActions()
+  const writable = useLetterWritable()
   const bird = mailSenderBird(mail, participants)
   const person = usePersonSender(mail)
   const images = letterImagesOf(mail)
@@ -368,7 +372,7 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
         {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
         <span className={styles.senderName}>{person?.label ?? mail.from}</span>
         <time className={styles.sentAt}>{new Date(mail.sentAt).toLocaleString()}</time>
-        {person && (
+        {person && writable && (
           <span className={own.reply}>
             <ActionButton
               disabled={!!person.unsendable}

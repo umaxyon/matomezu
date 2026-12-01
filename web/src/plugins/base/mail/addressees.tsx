@@ -1,4 +1,4 @@
-// 人への郵便の送り先: ペアリングしたホスト（の利用者）。参加者リストの行と同じ名前とアバターで出し、送れないホストには訳を添える。
+// 人への郵便の受け手: ペアリングしたホスト（の利用者）。参加者リストの行と同じ名前とアバターで出し、送れないホストには訳を添える。
 // つながっていないだけのホストには送れる（届かなければ、レターが下書きに戻る）。鍵が合わない・版が違うホストには送れない
 import { useMemo } from "react"
 import type { MessageKey } from "../../../core/catalog"
@@ -20,7 +20,7 @@ const UNSENDABLE: Partial<Record<PeerState, MessageKey>> = {
   "update-that": kit.message("matomezu on that host needs an update"),
 }
 
-// ペアリングしたホストの送り先（常駐がまだ知らせていなければ空）
+// ペアリングしたホストの利用者（受け手。常駐がまだ知らせていなければ空）
 export function useAddressees(): readonly Addressee[] {
   const peers = useHostPeers()
   return useMemo(
@@ -35,7 +35,7 @@ export function useAddressees(): readonly Addressee[] {
   )
 }
 
-// ホスト hostId の送り先の名前とアバター（ペアリングを解いたホストなら、ホスト id の頭と人の絵と、送れない訳）
+// ホスト hostId の受け手の名前とアバター（ペアリングを解いたホストなら、ホスト id の頭と人の絵と、送れない訳）
 export const addresseeOf = (addressees: readonly Addressee[], hostId: string): Addressee =>
   addressees.find(a => a.hostId === hostId) ?? {
     hostId,
@@ -44,7 +44,7 @@ export const addresseeOf = (addressees: readonly Addressee[], hostId: string): A
     unsendable: kit.message("That host is not paired any more"),
   }
 
-// 郵便 mail の送り手が人（ペアリングしたホストの利用者）なら、その送り先（返信できなければ unsendable がある）
+// 郵便 mail の送り手が人（ペアリングしたホストの利用者）なら、その受け手（返信できなければ unsendable がある）
 export function usePersonSender(mail: Mail): Addressee | undefined {
   const addressees = useAddressees()
   return mail.fromHost ? addresseeOf(addressees, mail.fromHost) : undefined

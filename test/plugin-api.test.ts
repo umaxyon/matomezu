@@ -149,6 +149,7 @@ test("matomezu が出す名前", () => {
     "PAIRED_HOST_REQUESTS",
     "PALETTE",
     "PAPER_IDS",
+    "PAYLOAD_ASSETS_MAX",
     "PLACE_LINES",
     "PLACE_OFFSET",
     "READS_ADMIN",

@@ -7,13 +7,14 @@ import { currentScreen, recentBookScreen, shownScreens, stageIn } from "../../..
 import { NO_STAGE } from "../../../store/dialogs"
 import { useStageId } from "../../../ui/scope"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { useCoreCatalog } from "../../../ui/view-hooks"
+import { useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { useRequestReveal } from "../stand/reveal-request"
 import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
 import { mailboxOf } from "."
 import { MAIL_VISITED } from "./actions"
 import { useSetBirdVisitAt } from "./bird-visit"
+import { LETTER_KEEP } from "./letter-outbox"
 import { isRecordPlace, type Mail } from "./mail"
 import { placeNow } from "./place"
 import { MAILBOX_OPEN, MAILBOX_SCREEN, MAILBOX_SCREEN_CLOSE } from "./screen"
@@ -117,3 +118,6 @@ export function useMailboxScreen(): { open: boolean; toggle: () => void; show: (
   }, [actions, screen, show])
   return { open: screen !== undefined, toggle, show }
 }
+
+// 送信箱のレターを書けるか: 書くダイアログはレターを下書きに入れるか送るので、新しいレターを作れなければ開かない（［書く］・［返信］）
+export const useLetterWritable = (): boolean => useAllowedOn(LETTER_KEEP.id, { title: "", body: "" }).ok

@@ -1,4 +1,4 @@
-// 人へ郵便を書くダイアログ: 送り先（ペアリングしたホスト。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚）。
+// 人へ郵便を書くダイアログ: 受け手（ペアリングしたホストの利用者。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚）。
 // 画像は足したときにアセットの置き場に置き、レターはその id を持つ。［送る］で送信箱のレターを送る（下書きから開いたら、その下書きを直して送る）。
 // 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない。送った事も送信箱の状態で見せる）。
 // ［キャンセル］・Esc で閉じると、書いた物があれば送信箱に下書きで入れる
@@ -6,7 +6,7 @@ import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { useImportAsset } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { Dialog } from "../dialog-host/Dialog"
@@ -46,13 +46,19 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
   const [over, setOver] = useState(false)
   const choose = useRef<HTMLInputElement>(null)
 
-  // 開いたときに、ほかのホストの様子を確かめ直してもらう（送り先と、送れない訳を今の物にする）
+  // 開いたときに、ほかのホストの様子を確かめ直してもらう（受け手と、送れない訳を今の物にする）
   useEffect(() => {
     void ask({ kind: "check" }).catch(() => {})
   }, [ask])
 
   const picked = to === NO_CHOICE ? undefined : addressees.find(a => a.hostId === to)
-  const ready = !!picked && !picked.unsendable && title.trim() !== "" && putting === 0
+  // 送れるか（受け手と題を決める前も問えるように、空の所は「-」で埋めて問う）
+  const sendable = useAllowedOn(
+    LETTER_SEND.id,
+    { addressee: picked?.hostId ?? "-", title: title.trim() || "-", body },
+    draft ? { record: draft.id } : undefined,
+  ).ok
+  const ready = !!picked && !picked.unsendable && title.trim() !== "" && putting === 0 && sendable
 
   // ファイルを画像として足す（画像でない物・入りきらない分は足さず、訳を出す）
   const add = async (files: readonly File[]) => {

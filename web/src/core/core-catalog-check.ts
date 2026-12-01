@@ -208,7 +208,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   for (const a of parts.actions)
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
   for (const a of parts.actions)
-    if (a.unattended && a.receives !== "messages") problems.push(problem("E140", { id: a.id }))
+    if (a.unattended && a.receives !== "messages") problems.push(problem("E085", { id: a.id }))
   // アクションの writes は、台帳にある種類で、対象でない。書庫が対象のアクションの writes は、番号を振る種類でない（番号を受け取る口が無い。書ける種類かは mediatedProblems が見る）
   const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   for (const a of parts.actions) {
