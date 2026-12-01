@@ -107,7 +107,7 @@ func TestABuiltinDependencyIsRefused(t *testing.T) {
 	}
 }
 
-// 依存先の定義を本当に参照する物（ex14 は ex9 の種類を書く）も、依存先が入っていなければ、足したうえで無効で組む（台帳アセンブルで落とさない）。
+// 依存先の定義を本当に参照する物（ex14 は ex9 の種類を書き、ex9 を依存先に書いている）も、依存先が入っていなければ、足したうえで無効で組む（台帳アセンブルで落とさない）。
 // 利用者が有効にしていても同じで、行の問題に「入っていない」を出す
 func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
 	t.Parallel()
@@ -119,7 +119,6 @@ func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ex14.Manifest.Dependencies = map[string]string{"ex9": "*"}
 	h, err := NewHub(joinStore(t), eng, ex14)
 	if err != nil {
 		t.Fatal(err)
@@ -132,5 +131,39 @@ func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
 	want := map[string][]plugin.Unmet{"ex14": {{Kind: plugin.UnmetMissing, Dependency: "ex9"}}}
 	if len(files) != 1 || !files[0].Disabled || len(problems.Dropped) != 0 || !reflect.DeepEqual(problems.Unmet, want) {
 		t.Fatalf("plugins = %+v, problems = %+v", files, problems)
+	}
+}
+
+// 依存先に書いていない追加プラグインの定義を名指す物は、その追加プラグインが入っていても、立つときに外す（E326）。依存先に書けば入る
+func TestAPluginNamingAnUndeclaredPluginIsDropped(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := func(name string) *plugin.Bundle {
+		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	undeclared := build("ex14")
+	undeclared.Manifest.Dependencies = nil
+	h, err := NewHub(joinStore(t), eng, build("ex9"), undeclared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _ := h.Plugins()
+	dropped := h.PluginProblems().Dropped
+	if len(files) != 1 || files[0].ID != "ex9" || len(dropped) != 1 || dropped[0].ID != "ex14" {
+		t.Fatalf("plugins = %+v, dropped = %+v", files, dropped)
+	}
+	h, err = NewHub(joinStore(t), eng, build("ex9"), build("ex14"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files, _ := h.Plugins(); len(files) != 2 || len(h.PluginProblems().Dropped) != 0 {
+		t.Fatalf("declared: plugins = %+v, dropped = %+v", files, h.PluginProblems().Dropped)
 	}
 }

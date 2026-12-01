@@ -7,6 +7,7 @@
 
 import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
+import { matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions } from "../core/hosts"
 import { endActions, joinActions } from "../core/participant"
@@ -77,8 +78,10 @@ let assembled = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（無効のプラグイン。disabledPluginsOf）。渡さなければ、全部有効で組む。
 // alsoOff（id の並びの JSON）は、それに加えて無効で組む物（常駐が決めた、依存先が足りない物）。
+// closures（追加プラグインの id から依存先の id の並びへの JSON。常駐が決める）の物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる（undeclaredReferences）。
 // 返す disabled は、無効で組んだプラグインの id
-function use(added: readonly Plugin[], settings?: string, alsoOff?: string): string {
+function use(added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string): string {
+  if (closures !== undefined) undeclaredReferences(added, JSON.parse(closures) as Record<string, string[]>)
   let used = added
   let disabled: string[] = []
   if (settings !== undefined) {
@@ -105,6 +108,30 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string): str
     disabled,
     warned: warnedPluginsOf(next.catalog),
   })
+}
+
+// 追加プラグイン id ごとに、ビルトインプラグインと依存先 closures[id] だけで（どれも有効で）組む。組めなければ、依存先に書いていないほかの追加プラグインの
+// 定義を名指しているので、E326 を投げる（組めない訳を添える）。有効・無効にかかわらず確かめる（有効にしたときに初めて組めない、にしない）
+function undeclaredReferences(added: readonly Plugin[], closures: Record<string, string[]>) {
+  const byId = new Map(added.map(p => [p.id, p]))
+  for (const [id, deps] of Object.entries(closures)) {
+    const self = byId.get(id)
+    if (self === undefined) continue
+    const with_ = deps.flatMap(d => byId.get(d) ?? [])
+    try {
+      assemble([...BUILTIN, ...with_, self], BUILTIN_CONTROL_CENTER)
+    } catch (e) {
+      if (!(e instanceof Error)) throw e
+      // 組めない訳の文を字下げして添える
+      const why = e.message
+        .split("\n")
+        .map(line => `  ${line}`)
+        .join("\n")
+      const err = matomezuError(problem("E326", { plugin: id }))
+      err.message += `\n${why}`
+      throw err
+    }
+  }
 }
 
 // 今足している追加プラグイン（組み直すときの元）
@@ -143,7 +170,9 @@ const UI_EXPORTS = uiExports()
   })
 
 ;(
-  globalThis as { matomezuUse?: (added: readonly Plugin[], settings?: string, alsoOff?: string) => string }
+  globalThis as {
+    matomezuUse?: (added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string) => string
+  }
 ).matomezuUse = use
 
 ;(globalThis as { matomezuAiCatalog?: () => string }).matomezuAiCatalog = () => JSON.stringify(aiCatalog(assembled))
