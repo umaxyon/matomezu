@@ -110,7 +110,7 @@ function useFilePlace(place: (drop: FileDrop) => void): {
     const got = await pageFrom(
       put,
       maker,
-      maker.page(file, put, key => text(key)),
+      maker.page(file.name, put, key => text(key)),
     )
     if (got !== NO_PAGE) return got.page
     files.refuse(file, kit.message("It could not be made"))

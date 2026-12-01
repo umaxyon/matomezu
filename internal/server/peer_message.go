@@ -76,7 +76,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	return h.carryOrHold(e, d, now)
 }
 
-// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 受け手が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go。h.mu を持たずに呼ぶ）
+// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 送り先の参加者が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go。h.mu を持たずに呼ぶ）
 func (h *Hub) carried(d delivery) {
 	if d.from == "" || d.envelope.To.Workroom == "" {
 		return

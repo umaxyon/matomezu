@@ -145,7 +145,7 @@ export function MailboxView({ className }: { className?: string }) {
       data-key-scope={MAILBOX_SCOPE}
       tabIndex={-1}
     >
-      <section className={styles.inbox} aria-label={t("Inbox")}>
+      <section className={styles.inbox} aria-label={tab === LETTER_OUTBOX_TAB ? t("Mail outbox") : t("Inbox")}>
         <div className={styles.head}>
           <div className={styles.tabs} role="tablist">
             {TABS.map(({ kind, title }) => {

@@ -1498,6 +1498,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return await options.assetsHost.put(bytes)
     },
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
+    assetType: async id => await options.assetsHost?.type?.(id).catch(() => undefined),
     assetPages: async asset => {
       // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）
       const found = await options.assetsHost?.pages?.(asset).catch(() => undefined)

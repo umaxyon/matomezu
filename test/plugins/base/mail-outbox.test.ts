@@ -6,6 +6,7 @@ import type { Received } from "../../../web/src/core/def/action"
 import { unattendedReceivers } from "../../../web/src/core/hosts"
 import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { OUTBOX_SENT_MAX } from "../../../web/src/plugins/base/mail/letter-outbox"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, newStore } from "../../support"
 
@@ -128,7 +129,7 @@ test("郵便を受けるレシーバーは、留守受けレシーバー。手�
   expect(CORE_CATALOG.subjects.get(OUTBOX)!.assetsOf?.({ images: [IMAGE] })).toEqual([IMAGE])
 })
 
-test("送ったレターは 200 通まで残し、超えたら古い「送った」から消す。下書きは消さない", () => {
+test("送ったレターは OUTBOX_SENT_MAX 通まで残し、超えたら古い「送った」から消す。下書きは消さない", () => {
   const store = newStore()
   const perform = store.actions.perform as (
     id: string,
@@ -138,17 +139,17 @@ test("送ったレターは 200 通まで残し、超えたら古い「送った
   const draft = perform("@matomezu/base:letter-keep", { title: "", body: "書きかけ" })
   expect(draft.ok).toBe(true)
   const sent: string[] = []
-  for (let n = 1; n <= 201; n++) {
+  for (let n = 1; n <= OUTBOX_SENT_MAX + 1; n++) {
     const done = perform(SEND, { addressee: HOST, title: `崩れ ${n}`, body: "" })
     expect(done.ok).toBe(true)
     sent.push((done.result as { letter: string }).letter)
   }
   const letters = store.state.getState().records[OUTBOX] ?? {}
   const states = Object.values(letters).map(l => (l as { state: string }).state)
-  expect(states.filter(s => s === "sent")).toHaveLength(200)
+  expect(states.filter(s => s === "sent")).toHaveLength(OUTBOX_SENT_MAX)
   expect(states.filter(s => s === "draft")).toHaveLength(1)
   expect(letters[sent[0]!]).toBeUndefined()
-  expect(letters[sent[200]!]).toBeDefined()
+  expect(letters[sent[OUTBOX_SENT_MAX]!]).toBeDefined()
 })
 
 test("書きかけは、送り先と題が無くても下書きに入れられ、下書きを書き換えられる。送ったレターは書き換えない", () => {
