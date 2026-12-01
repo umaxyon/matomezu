@@ -9,6 +9,7 @@ import { ScrapView } from "../../../web/src/plugins/base/scrap/ScrapView"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
+import { blocksOf } from "../../boxes"
 import { type DRAWING, drawingPage, testBook } from "../../lineup"
 import { savedRows } from "../../support"
 
@@ -21,7 +22,8 @@ const box = (id: string, x: number) => ({
   y: 40,
   w: 160,
   h: 80,
-  props: { caption: id },
+  props: {},
+  blocks: blocksOf(id, id),
 })
 
 const drawing = (id: string, settings?: PageOf<typeof DRAWING>["settings"]) =>

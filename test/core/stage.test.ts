@@ -4,8 +4,11 @@ import {
   areaOf,
   binderOf,
   closePrintPreview,
+  editingDraftOf,
+  editingOf,
   followBook,
   NO_AREA,
+  NO_EDITING_DRAFT,
   NO_ORIGIN,
   NO_PAGE,
   NO_PAPER,
@@ -19,6 +22,7 @@ import {
   panBy,
   paperOf,
   placement,
+  previewEditing,
   resetView,
   resize,
   select,
@@ -151,17 +155,30 @@ describe("stage", () => {
 
 test("その場で編集中（editing）は、選んでいる物があるときだけ始められ、選びが替わると終わる", () => {
   const stage = newStage("s1")
-  expect(setEditing(stage, "test:edit").editing).toBe("none") // 何も選んでいない
+  expect(editingOf(setEditing(stage, "test:edit"))).toBe("none") // 何も選んでいない
   const picked = select(stage, ["a"])
   const editing = setEditing(picked, "test:edit")
-  expect(editing.editing).toBe("test:edit")
-  expect(select(editing, ["a"]).editing).toBe("test:edit") // 同じ選びなら続く
-  expect(select(editing, ["b"]).editing).toBe("none")
-  expect(setEditing(editing, "none").editing).toBe("none")
+  expect(editingOf(editing)).toBe("test:edit")
+  expect(editingOf(select(editing, ["a"]))).toBe("test:edit") // 同じ選びなら続く
+  expect(editingOf(select(editing, ["b"]))).toBe("none")
+  expect(editingOf(setEditing(editing, "none"))).toBe("none")
   // @ts-expect-error 名前は kit.name の形（<プラグインの id>:<名前>）か "none" だけ。true・false やただの文字は渡せない
   setEditing(picked, true)
   // @ts-expect-error ただの文字
   setEditing(picked, "edit")
+})
+
+test("その場の編集の下書きは、編集している間だけ置け、選びが替わる・編集を終える・名前を替えると消え、同じ名前なら残る", () => {
+  const draft = { item: "a", props: {}, content: { blocks: [] } }
+  const picked = select(newStage("s1"), ["a"])
+  expect(previewEditing(picked, draft)).toBe(picked) // 編集していない
+  const drafted = previewEditing(setEditing(picked, "test:edit"), draft)
+  expect(editingDraftOf(drafted)).toBe(draft)
+  expect(editingDraftOf(setEditing(drafted, "test:edit"))).toBe(draft)
+  expect(editingDraftOf(setEditing(drafted, "test:other"))).toBe(NO_EDITING_DRAFT)
+  expect(editingDraftOf(setEditing(drafted, "none"))).toBe(NO_EDITING_DRAFT)
+  expect(editingDraftOf(select(drafted, ["b"]))).toBe(NO_EDITING_DRAFT)
+  expect(editingDraftOf(previewEditing(drafted, NO_EDITING_DRAFT))).toBe(NO_EDITING_DRAFT)
 })
 
 test("プレゼンテーションが知らせた広さ（可変ページ）は、紙の枠とずらす量の範囲に効き、紙 1 枚の大きさ（paperOf）は変えない。紙が変われば捨てる", () => {

@@ -31,18 +31,40 @@ func versionOf(enabled []EnabledPlugin, id string) string {
 // ペアリングしたホストは、有効のプラグイン（ビルトインプラグインも）の id と版と、相手からのプラグインメッセージを許可しているかを伝え合い、変わったら相手が取り直す。
 // ビルトインプラグインの版は常駐の版。同じ id で版だけ違う追加プラグインに入れ替えても知らせる
 func TestPairedHostsTellTheirPlugins(t *testing.T) {
-	t.Parallel()
+	serial(t, "接続の確かめと更新の知らせには期限があり、ほかのテストと並べると遅れる")
 	crossesHosts(t)
-	a, b, _, _, _, _ := pairedReceiverWorlds(t)
-	// 重いと、つながるまでに問い直した確かめが遅れて届かないとされ、A の写しを捨てる（問い直すまで取り直さない）。
-	// 知らせと取り直しも上限を過ぎると捨てるので、最初の写しはつながりを確かめ直しながら待つ（つながった確かめは写しを取り直す）
+	_, _, a, b := pairedWorlds(t)
+	if _, err := b.LinkPlugin("../../test/added-plugins/ex16"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := b.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("enable ex16 = %+v, %v", out, err)
+	}
+
+	waitPlugins := func(what string, want func([]EnabledPlugin, *bool) bool) {
+		t.Helper()
+		// 知らせの POST と写しを取る GET のほかに、同じ相手への先行 GET が終わるまで待つこともある
+		deadline := time.Now().Add(3*peerAskTimeout + time.Second)
+		for {
+			enabled, accepts := pluginsSeen(a)
+			if want(enabled, accepts) {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("not reached: %s (A's peers: %+v; B's peers: %+v; A sees ex16 %q and base %q, accepts known: %t, accepts: %t)",
+					what, a.HostPeers().Paired, b.HostPeers().Paired,
+					versionOf(enabled, "ex16"), versionOf(enabled, "@matomezu/base"), accepts != nil, accepts != nil && *accepts)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	// 遅い hello でつながらないとされると写しを捨てるので、最初の写しを待つ間は接続を確かめ直す
 	asked := time.Now()
-	waitFor(t, "A sees ex16 on B", func() bool {
-		enabled, accepts := pluginsSeen(a)
+	waitPlugins("A sees ex16 on B", func(enabled []EnabledPlugin, accepts *bool) bool {
 		if versionOf(enabled, "ex16") == "1.0.0" && versionOf(enabled, "@matomezu/base") == "dev" && accepts != nil && !*accepts {
 			return true
 		}
-		if time.Since(asked) > 500*time.Millisecond {
+		if time.Since(asked) >= peerAskTimeout {
 			a.CheckPeers()
 			asked = time.Now()
 		}
@@ -58,19 +80,18 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	if _, err := b.LinkPlugin(newer); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "A sees ex16 1.1.0 on B", func() bool { enabled, _ := pluginsSeen(a); return versionOf(enabled, "ex16") == "1.1.0" })
-	// B が A からのプラグインメッセージを許可すると、A に伝わる（B から見た A の許可は変わらない）
+	waitPlugins("A sees ex16 1.1.0 on B", func(enabled []EnabledPlugin, _ *bool) bool { return versionOf(enabled, "ex16") == "1.1.0" })
+	// B が A からのプラグインメッセージを許可すると、A に伝わる
 	rec := b.pairedHostRecords()[0]
 	if out, err := b.Perform(performOne("@matomezu/network:paired-host-receiver-payloads-set", json.RawMessage(`{"receiverPayloads":"accepted"}`), &engine.On{Record: rec.ID})); err != nil || !out.OK {
 		t.Fatalf("receiver-payloads-set = %+v, %v", out, err)
 	}
-	waitFor(t, "A sees that B accepts", func() bool { _, accepts := pluginsSeen(a); return accepts != nil && *accepts })
+	waitPlugins("A sees that B accepts", func(_ []EnabledPlugin, accepts *bool) bool { return accepts != nil && *accepts })
 	// B で ex16 を無効にすると、A の写しから消える
 	if out, err := b.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":[]}}`), nil)); err != nil || !out.OK {
 		t.Fatalf("disable ex16 = %+v, %v", out, err)
 	}
-	waitFor(t, "A sees ex16 off on B", func() bool {
-		enabled, _ := pluginsSeen(a)
+	waitPlugins("A sees ex16 off on B", func(enabled []EnabledPlugin, _ *bool) bool {
 		return enabled != nil && versionOf(enabled, "ex16") == "" && versionOf(enabled, "@matomezu/base") == "dev"
 	})
 }

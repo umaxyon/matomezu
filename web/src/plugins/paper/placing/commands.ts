@@ -32,7 +32,7 @@ import {
   whenPerformed,
 } from "../../base"
 import { kit } from "../kit"
-import { ITEM_MOVE, ITEM_PLACE, ITEM_REMOVE, ITEM_REPARENT, ITEM_RESIZE, ITEM_UPDATE } from "./actions"
+import { ITEM_MOVE, ITEM_PLACE, ITEM_REMOVE, ITEM_REPARENT, ITEM_RESIZE, ITEM_UPDATE, inPlaceOf } from "./actions"
 import { NO_FREE_SPOT } from "./crowd"
 import type { Came } from "./drag"
 import { leastPushReparent, nearestMove, nearestReparent, placeTarget, placingShape, stretchedBy } from "./items"
@@ -56,6 +56,13 @@ export function placeAt(toPaperAt: (p: Point) => Point | typeof NO_PAPER, pointe
 
 type PlaceRun = Parameters<Parameters<typeof kit.defineCommand>[0]["run"]>
 type Placing = { item: string; props: Readonly<Record<string, unknown>> | typeof NO_PROPS }
+
+// 置いたアイテム placed（アイテム item）を選ぶ。その場で書く形（紙の in-place を持つ形）なら、その場の編集の added を始める
+function choosePlaced(ctx: PlaceRun[0], a: PlaceRun[1], placed: string, item: string): void {
+  a.select([placed])
+  const inPlace = inPlaceOf(ctx.catalog, item)
+  if (inPlace) a.setEditing(inPlace.added)
+}
 
 // アイテム placing を、左上が紙の上の at に来るよう置く（point はポインタの指す紙の上の点で、どの形の中に入れるかを決める。PAPER_PLACE と PAPER_DROP の中身）。置けたら true（追加のダイアログを開いたときも true。置くのをやめるのは呼んだ側）
 function placeItem(
@@ -90,7 +97,7 @@ function placeItem(
       const fallback = "kind" in done && done.kind === NO_FREE_SPOT ? "No free spot" : "Does not fit on the paper"
       return refusalMessage(ctx.catalog, done, kit.message(fallback))
     }
-    whenPerformed(done, placed => a.select([placed.item]))
+    whenPerformed(done, placed => choosePlaced(ctx, a, placed.item, placing.item))
     return null
   }
   // 形の定義が名指す追加のダイアログ（無ければそのまま置く。置こうとしている物が項目の値を持っていれば、聞かずにその値で置く）
@@ -155,7 +162,7 @@ export const PAPER_DROP = kit.defineCommand({
         { item: args.item, props: args.props, crowd: "push" },
         { page: ctx.page.id },
       )
-      if (done.ok) whenPerformed(done, placed => a.select([placed.item]))
+      if (done.ok) whenPerformed(done, placed => choosePlaced(ctx, a, placed.item, args.item))
       else a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("No free spot")) })
       return
     }

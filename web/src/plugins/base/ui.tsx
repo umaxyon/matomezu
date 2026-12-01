@@ -321,7 +321,9 @@ export {
   useUserNameGuard,
 } from "./settings/ui"
 export {
+  BlocksView,
   BodyField,
+  CaptionBodyView,
   CaptionField,
   DividerField,
   NO_WRITING,
@@ -331,7 +333,6 @@ export {
   RichInput,
   type RichInputHandle,
   RichText,
-  TextBlockView,
   type TextDraft,
   useBodyGrips,
   useEndWhenBlocked,
