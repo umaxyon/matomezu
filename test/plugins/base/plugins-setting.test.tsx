@@ -19,13 +19,13 @@ afterEach(cleanup)
 const kit = pluginKit("@ex/frame", defineMessages({}))
 const EX = definePluginUi(kit.plugin({}), {})
 
-// moved を移る物と答えるホストの口を持つ窓で、設定の「プラグイン」のタブを開く
-function openPlugins(moved: readonly MovedIfOff[] = []) {
+// moved を移る物、stops を止まる物と答えるホストの口を持つ窓で、設定の「プラグイン」のタブを開く
+function openPlugins(moved: readonly MovedIfOff[] = [], stops: readonly string[] = []) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
     plugins: [...BUILTIN_UI, EX],
-    unreadableHost: { purge: async () => PURGED, movedIfOff: async () => moved },
+    unreadableHost: { purge: async () => PURGED, movedIfOff: async () => ({ moved, stops }) },
   })
   render(
     <MatomezuProvider instance={store} layout={placeAdded(DEFAULT_LAYOUT, store.plugins)}>
@@ -102,4 +102,37 @@ test("常駐が数えた問題を行の下に出し（無効の行には出さ�
   expect(boxes.map(b => b.disabled)).toEqual([false, true, true])
   fireEvent.click(boxes[0] as HTMLInputElement)
   expect(rows()[0]).toEqual("@ex/frame⚠ 定義の一部が効いていません。詳しくは AI に聞いてください")
+})
+
+test("無効にすると止まる依存元が在れば、移る物が無くても確かめ、止まる物を並べる", async () => {
+  const { boxes, enabled } = openPlugins([], ["@ex/lane"])
+  fireEvent.click(boxes[0] as HTMLInputElement)
+  fireEvent.click(boxes[0] as HTMLInputElement)
+  const ask = (await screen.findByText("プラグインを無効にしますか？")).closest("dialog") as HTMLElement
+  expect(within(ask).getByText("@ex/frame を使う次のプラグインも動かなくなります: @ex/lane")).toBeTruthy()
+  expect(within(ask).queryByText(/読めない物のフォルダへ移ります/)).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "無効にする", hidden: true }))
+  expect(enabled()).toEqual([])
+})
+
+test("足りない依存先の訳を、オンの行だけに出す", () => {
+  const { store, boxes } = openPlugins()
+  const row = () => boxes[0]?.closest("label")?.textContent
+  const problems = {
+    dropped: [],
+    owners: {},
+    warned: [],
+    unmet: {
+      "@ex/frame": [
+        { kind: "missing" as const, dependency: "@ex/glue" },
+        { kind: "version" as const, dependency: "@ex/parts", range: "^2.0.0", version: "1.2.0" },
+      ],
+    },
+  }
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, problems }))
+  expect(row()).toEqual("@ex/frame")
+  fireEvent.click(boxes[0] as HTMLInputElement)
+  expect(row()).toEqual(
+    "@ex/frame⚠ 動いていません: 依存先の @ex/glue が入っていません⚠ 動いていません: 依存先の @ex/parts の版 v1.2.0 が ^2.0.0 に合いません",
+  )
 })

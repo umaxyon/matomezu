@@ -3,6 +3,7 @@ package plugin
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -118,7 +119,7 @@ func TestNeedsBothEntries(t *testing.T) {
 
 func TestReadsTheEntriesFromTheManifest(t *testing.T) {
 	dir := write(t, map[string]string{
-		"matomezu.json": `{ "id": "x", "version": "1.0.0", "engine": "e.ts", "ui": "v.tsx", "pluginApi": "1.0.0" }`,
+		"matomezu.json": `{ "id": "x", "version": "1.0.0", "engine": "e.ts", "ui": "v.tsx", "pluginApi": "1.0.0", "dependencies": { "@a/parts": "^1.2.0" } }`,
 		"e.ts":          "export default { id: \"x\" }\n",
 		"v.tsx":         "export default { id: \"x\" }\n",
 	})
@@ -126,7 +127,8 @@ func TestReadsTheEntriesFromTheManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Manifest != (Manifest{ID: "x", Version: "1.0.0", Engine: "e.ts", UI: "v.tsx", PluginAPI: "1.0.0"}) || !strings.Contains(b.Engine, `id: "x"`) {
+	want := Manifest{ID: "x", Version: "1.0.0", Engine: "e.ts", UI: "v.tsx", PluginAPI: "1.0.0", Dependencies: map[string]string{"@a/parts": "^1.2.0"}}
+	if !reflect.DeepEqual(b.Manifest, want) || !strings.Contains(b.Engine, `id: "x"`) {
 		t.Fatalf("bundle = %+v", b)
 	}
 }
@@ -148,12 +150,16 @@ func TestReadsASemverVersion(t *testing.T) {
 func TestRefusesAManifestThatDoesNotSayEnough(t *testing.T) {
 	cases := map[string]string{
 		"": "no matomezu.json",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts" }`:                              `needs "ui"`,
-		`{ "id": "x", "engine": "index.ts", "ui": "ui.tsx" }`:                                  `needs "version"`,
-		`{ "id": "x", "version": "v1.0.0", "engine": "index.ts", "ui": "ui.tsx" }`:             "not a semver version",
-		`{ "id": "x", "version": "1.0", "engine": "index.ts", "ui": "ui.tsx" }`:                "not a semver version",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "name": "X" }`: `unknown field "name"`,
-		`{ "id": "x", "version": "1.0.0", "engine": "../index.ts", "ui": "ui.tsx" }`:           "not a path inside the folder",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts" }`:                                                      `needs "ui"`,
+		`{ "id": "x", "engine": "index.ts", "ui": "ui.tsx" }`:                                                          `needs "version"`,
+		`{ "id": "x", "version": "v1.0.0", "engine": "index.ts", "ui": "ui.tsx" }`:                                     "not a semver version",
+		`{ "id": "x", "version": "1.0", "engine": "index.ts", "ui": "ui.tsx" }`:                                        "not a semver version",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "name": "X" }`:                         `unknown field "name"`,
+		`{ "id": "x", "version": "1.0.0", "engine": "../index.ts", "ui": "ui.tsx" }`:                                   "not a path inside the folder",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "x": "^1.0.0" } }`:   "depends on itself",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "a:b": "^1.0.0" } }`: "is not a plugin id",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "y": "hello" } }`:    "is not a version range",
+		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "y": 1 } }`:          "cannot unmarshal",
 	}
 	for text, want := range cases {
 		files := map[string]string{"index.ts": "export default {}\n", "ui.tsx": "export default {}\n"}
