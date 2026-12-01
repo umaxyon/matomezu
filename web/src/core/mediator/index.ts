@@ -3,9 +3,9 @@
 // （台帳アセンブルの入口は assemble.ts。宣言の表は table.ts と、定義のフィールドの fields.ts）。新しいまたぐ決まりは、ここに置き、下の関数（効かせる時点ごと）に乗せる
 //
 // 関数（いつ効くか）:
-// - 行う前に問う: permissionSteps（inspect.ts の認可ステップ）・writesWithFollows（コントロールセンターの subjects の段が見る、フォローステップが書く種類）
+// - 行う前に問う: permissionSteps（inspect.ts の認可ステップ）
 // - ページを整える: normalized・normalizedPage（perform）
-// - レコードの変わりに応じる: followChanges（perform）
+// - レコード・ブック・ページの変わりに応じる: entryChangesOf・followChanges（perform）
 // - 消えたエントリに連れて消す: boundRemovals（perform・常駐が読めない物を完全に消す書き込み）
 // - 行った後に確かめる: broken・brokenPage・brokenRecord・brokenPlace・followedOnly（perform）
 // - 書いてよいかを見る: makesBookIn・receivesFromPlugin（perform）
@@ -14,7 +14,8 @@
 // - 台帳アセンブルで確かめる: assemble.ts
 export { makesBookIn } from "./backyard"
 export { boundRemovals } from "./bound-entry"
-export { type Followed, followChanges, writesWithFollows } from "./follow"
+export { type Followed, followChanges } from "./follow"
+export { entryChangesOf } from "./follow-entries"
 export { anyIrreversible, type IrreversibleTable, isIrreversible } from "./irreversible"
 export { normalized, normalizedPage } from "./normalize"
 export {

@@ -7,7 +7,8 @@ import type { PageTarget } from "../core/def/action"
 import type { Point, Size } from "../core/geom"
 import type { ArgsOf, Refused, ResultOf, TargetOf } from "../core/perform"
 import type { ItemPage } from "../core/placed"
-import type { Editing } from "../core/stage"
+import type { ShownDraft } from "../core/shown-draft"
+import type { Editing, NO_EDITING_DRAFT } from "../core/stage"
 import type { CommandArgs, CommandId } from "./commands"
 import type { MenuOpens } from "./context-menus"
 import type { DialogArgs, DialogPreview, NO_DIALOG_PREVIEW } from "./dialogs"
@@ -183,6 +184,9 @@ export interface PlaceActions {
   select(stage: string, ids: readonly string[]): void // そのステージで選ぶ物（開いているページのもの）
   // そのステージで選んでいる物を、その場で編集し始める（何の編集かの名前。kit.name で作る）・終える（"none"）
   setEditing(stage: string, editing: Editing): void
+  // そのステージのその場の編集の下書き（書いている字などを、データを変えずに重ねて描く物）を置く・消す（NO_EDITING_DRAFT）。
+  // その場の編集をしていなければ置かない。編集を終える・名前を替えると消える
+  previewEditing(stage: string, draft: ShownDraft | typeof NO_EDITING_DRAFT): void
   // そのステージで道具のアイコンを、画面の座標 at（null なら画面が決める所）に開く（ほかのステージで開いていたものは閉じる）
   openPicker(stage: string, at: Point | null): void
   // at のスクリーン（スクリーンの id か、そのステージを並べるスクリーン）を閉じる（カレントスクリーンだったなら、1 つ前にカレントだった物がカレントになる）。
@@ -232,6 +236,7 @@ export const PLACE_ACTIONS: { readonly [K in keyof PlaceActions]: true } = {
   stopPlacing: true,
   select: true,
   setEditing: true,
+  previewEditing: true,
   openPicker: true,
   closeScreen: true,
   setScreenProps: true,

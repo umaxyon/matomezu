@@ -3,7 +3,8 @@ import { pagesOf } from "../../../web/src/core/book"
 import { shapesOf } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { GAP, planPlace, pushFrom, pushShrinking, type Rect } from "../../../web/src/plugins/base/place/push"
-import { placedWidth } from "../../../web/src/plugins/items/box/size"
+import { captionWidthOf } from "../../../web/src/plugins/items/data/areas"
+import { DATA_MIN } from "../../../web/src/plugins/items/data/data"
 import { type newStore, sizedStore } from "../../support"
 
 const PAPER = { w: 1123, h: 794 } // A4 横
@@ -44,10 +45,17 @@ test("押した先が紙からはみ出すなら収まらない。前から近�
 const ready = () => sizedStore()
 const items = (store: ReturnType<typeof newStore>) => shapesOf(pagesOf(store.state.getState().books.b1 as Book)[0]!)
 const at = (store: ReturnType<typeof newStore>, id: string) => items(store).find(i => i.id === id)!
-const place = (store: ReturnType<typeof newStore>, x: number, y: number, w: number, caption = "") =>
+const place = (store: ReturnType<typeof newStore>, x: number, y: number, w: number) =>
   store.actions.perform(
     "@matomezu/paper:item-place",
-    { item: "@matomezu/box:shape-nest-box", at: { x, y }, w, h: 64, props: { caption } },
+    { item: "@matomezu/box:shape-nest-box", at: { x, y }, w, h: 64 },
+    { page: "p1" },
+  )
+// キャプションの項目を持つ形（キャプションで広がる見本。base の captionProp）を置く
+const placeData = (store: ReturnType<typeof newStore>, x: number, y: number, w: number) =>
+  store.actions.perform(
+    "@matomezu/paper:item-place",
+    { item: "@matomezu/data:shape-data", at: { x, y }, w, h: DATA_MIN.h },
     { page: "p1" },
   )
 
@@ -64,24 +72,22 @@ test("@matomezu/paper:item-resize で広げると隣の箱を押し、紙の端�
   expect(at(store, "n1").w).toBe(940)
 })
 
-test("キャプションで広がるときも隣を押す。押した箱が収まらなければ、広げずにキャプションだけ変える", () => {
+test("キャプションで広がるときも隣を押す。押した形が収まらなければ、広げずにキャプションだけ変える", () => {
   const store = ready()
-  place(store, 100, 100, 64)
-  place(store, 180, 100, 100)
-  const update = (caption: string) =>
-    store.actions.perform("@matomezu/paper:item-update", { item: "n1", props: { caption } }, { page: "p1" })
+  const D = DATA_MIN.w
+  placeData(store, 100, 100, D)
+  placeData(store, 100 + D + 20, 100, D)
+  const update = (item: string, caption: string) =>
+    store.actions.perform("@matomezu/paper:item-update", { item, props: { caption } }, { page: "p1" })
   const twenty = "あ".repeat(20)
-  expect(update(twenty).ok).toBe(true)
-  const w = placedWidth({ caption: twenty, rule: true, body: "", captionAlign: "center", bodyAlign: "left" })
-  expect(at(store, "n2").x).toBe(100 + w + GAP)
-  place(store, 1023 - 100, 300, 100)
-  place(store, 100, 300, 64)
-  store.actions.perform("@matomezu/paper:item-resize", { item: "n3", x: 1023 }, { page: "p1" })
-  store.actions.perform("@matomezu/paper:item-resize", { item: "n4", x: 1023 - 100 - GAP - 64 }, { page: "p1" })
-  expect(
-    store.actions.perform("@matomezu/paper:item-update", { item: "n4", props: { caption: twenty } }, { page: "p1" }).ok,
-  ).toBe(true)
-  expect(at(store, "n4")).toMatchObject({ w: 64, props: { caption: twenty } })
+  expect(update("n1", twenty).ok).toBe(true)
+  expect(at(store, "n2").x).toBe(100 + captionWidthOf(twenty) + GAP)
+  placeData(store, 1023 - D, 300, D)
+  placeData(store, 100, 300, D)
+  store.actions.perform("@matomezu/paper:item-resize", { item: "n3", x: 1123 - D }, { page: "p1" })
+  store.actions.perform("@matomezu/paper:item-resize", { item: "n4", x: 1123 - D - GAP - D }, { page: "p1" })
+  expect(update("n4", twenty).ok).toBe(true)
+  expect(at(store, "n4")).toMatchObject({ w: D, props: { caption: twenty } })
 })
 
 test("置いた所に箱があれば、相手を右へ押し、駄目なら下へ押す。どちらも駄目なら置けない", () => {

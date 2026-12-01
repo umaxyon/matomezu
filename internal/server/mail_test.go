@@ -248,7 +248,7 @@ func TestProposalSendOpensAndRemovesTicketsInOneWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	change := `[{"action":"@matomezu/paper:item-update","args":{"item":"a","props":{"caption":"AI"}},"on":{"page":"p1"}}]`
+	change := `[{"action":"@matomezu/box:block-update","args":{"box":"a","block":"a-b0","props":{"text":"AI"}},"on":{"page":"p1"}}]`
 	done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:proposal-send", Args: json.RawMessage(`{"from":"E94","title":"名前","book":"b1","page":"p1","changes":` + change + `}`)}}})
 	var sent struct{ Mail string }
 	if err != nil || !done.OK || json.Unmarshal(done.Result, &sent) != nil || sent.Mail == "" {

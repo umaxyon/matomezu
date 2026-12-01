@@ -12,6 +12,7 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { isEnabled } from "../../web/src/store/commands"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
+import { blocksOf, boxLabel, placeBox, renameArgs } from "../boxes"
 import { SAMPLE_BOOKS, samplePage } from "../sample-books"
 import { newStore, sequence, showFirstBook, sizedStore, worldRows } from "../support"
 
@@ -24,12 +25,9 @@ const historyOf = (store: ReturnType<typeof newStore>, id = "b1") => store.state
 const settled = () => Promise.resolve()
 
 const ready = () => sizedStore()
-const place = (store: ReturnType<typeof newStore>, x: number, caption = "箱") =>
-  store.actions.perform(
-    "@matomezu/paper:item-place",
-    { item: BOX, at: { x, y: 40 }, props: { caption } },
-    { page: pagesOf(bookOf(store))[0]!.id },
-  )
+// 箱を置く（label があれば、それを名前にする）
+const place = (store: ReturnType<typeof newStore>, x: number, label = "") =>
+  placeBox(store, { item: BOX, at: { x, y: 40 } }, label, { page: pagesOf(bookOf(store))[0]!.id })
 
 test("箱を置いた画面の履歴の段を元に戻すと箱が消え、やり直すと同じ id の箱が同じ所に戻る", async () => {
   const store = ready()
@@ -159,7 +157,7 @@ test("ブックの名前を変えた画面の履歴の段を戻すと、前の�
 })
 
 test("戻すまでの間に AI が変えた所は、画面の履歴の段が変えた所に重ならなければ残して戻し、重なれば断って段を捨てる（AI の変更は残る）。AI の変更は画面の履歴に入らない", async () => {
-  // AI が置いた箱のキャプションを変えたか（true）、ブックの名前だけを変えたか
+  // AI が置いた箱の名前を変えたか（true）、ブックの名前だけを変えたか
   const run = async (overCaption: boolean) => {
     const store = ready()
     place(store, 40, "1")
@@ -167,7 +165,7 @@ test("戻すまでの間に AI が変えた所は、画面の履歴の段が変�
     const book = bookOf(store)
     const [page, ...rest] = pagesOf(book)
     const items = page!.items!.map((x, i, all) =>
-      overCaption && i === all.length - 1 ? { ...x, props: { ...x.props, caption: "AI" } } : x,
+      overCaption && i === all.length - 1 ? { ...x, blocks: blocksOf(x.id, "AI") } : x,
     )
     // AI の変更は常駐から知らされる
     store.receive(
@@ -185,7 +183,7 @@ test("戻すまでの間に AI が変えた所は、画面の履歴の段が変�
   expect(apart.state.getState().toasts).toEqual([])
   const over = await run(true)
   expect(itemsOf(over)).toHaveLength(itemsOf(newStore()).length + 1)
-  expect(pagesOf(bookOf(over))[0]?.items?.at(-1)?.props).toMatchObject({ caption: "AI" })
+  expect(boxLabel(pagesOf(bookOf(over))[0]?.items?.at(-1))).toBe("AI")
   expect(over.state.getState().toasts.at(-1)).toMatchObject({ kind: "warn" })
   expect(historyOf(over)?.undo).toEqual([])
 })
@@ -198,7 +196,8 @@ test("continueStep のあとに同じ処理で行ったアクションは、そ�
   const id = pagesOf(bookOf(store))[0]!.items!.at(-1)!.id
   const page = pagesOf(bookOf(store))[0]!.id
   store.actions.continueStep("b1")
-  store.actions.perform("@matomezu/paper:item-update", { item: id, props: { caption: "書いた" } }, { page })
+  const rename = renameArgs(pagesOf(bookOf(store))[0]!.items!.at(-1), id, "書いた")
+  store.actions.perform(rename.action, rename.args as never, { page })
   await settled()
   expect(historyOf(store)?.undo).toHaveLength(1)
   store.actions.command("s1", "@matomezu/base:undo")
@@ -219,7 +218,7 @@ test("continueStep のあとに同じ処理で行ったアクションは、そ�
 
 test("continueStep で足すのは、そのブックに最後に入れた画面の履歴の段だけ。元に戻したあとは別の画面の履歴の段になり、ほかのブックの段が挟まっても足す", async () => {
   const store = ready()
-  const captions = () => pagesOf(bookOf(store))[0]!.items!.map(i => (i.props as { caption?: string }).caption)
+  const captions = () => pagesOf(bookOf(store))[0]!.items!.map(boxLabel)
   place(store, 40, "A")
   await settled()
   place(store, 200, "B")
@@ -235,11 +234,7 @@ test("continueStep で足すのは、そのブックに最後に入れた画面�
   // ほかのブックの段が挟まっても、b1 に最後に入れた画面の履歴の段に足す
   place(store, 360, "D")
   await settled()
-  store.actions.perform(
-    "@matomezu/paper:item-place",
-    { item: BOX, at: { x: 40, y: 40 }, props: { caption: "箱" } },
-    { page: "b2-p1" },
-  )
+  store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: "b2-p1" })
   await settled()
   store.actions.continueStep("b1")
   place(store, 520, "E")
@@ -254,7 +249,7 @@ test("いくつものブックを変えた画面の履歴の段にも、どち�
   const placeIn = (book: string, x: number) =>
     store.actions.perform(
       "@matomezu/paper:item-place",
-      { item: BOX, at: { x, y: 40 }, props: { caption: "箱" } },
+      { item: BOX, at: { x, y: 40 } },
       { page: book === "b1" ? pagesOf(bookOf(store))[0]!.id : samplePage(book) },
     )
   placeIn("b1", 40)
@@ -270,11 +265,7 @@ test("いくつものブックを変えた画面の履歴の段にも、どち�
 test("いくつものブックを変えた画面の履歴の段は、どれかのブックが断られたら、どのブックも置き直さず、断ったブックの名前をトーストに出し、画面の履歴の段は残る", async () => {
   const store = ready()
   const placeIn = (book: string) =>
-    store.actions.perform(
-      "@matomezu/paper:item-place",
-      { item: BOX, at: { x: 40, y: 40 }, props: { caption: "箱" } },
-      { page: samplePage(book) },
-    )
+    store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: samplePage(book) })
   placeIn("b1")
   placeIn("b2")
   await settled()
@@ -322,11 +313,7 @@ test("いくつものブックを変えた画面の履歴の段は、どれか�
   store.actions.resizeStage("s1", { w: 1400, h: 1000 })
   const boxes = (book: string) => (pagesOf(store.state.getState().books[book] as Drawing)[0]?.items ?? []).length
   const placeIn = (book: string) =>
-    store.actions.perform(
-      "@matomezu/paper:item-place",
-      { item: BOX, at: { x: 40, y: 40 }, props: { caption: "箱" } },
-      { page: samplePage(book) },
-    )
+    store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: samplePage(book) })
   placeIn("b1")
   placeIn("b2")
   await settled()
