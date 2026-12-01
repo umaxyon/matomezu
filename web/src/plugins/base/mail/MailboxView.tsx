@@ -63,6 +63,7 @@ import { MAILBOX_SCOPE } from "./screen"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
+import { WriteMailIcon } from "./WriteMailIcon"
 
 const TITLE_CHARS = 60 // 行に出す題の字数
 const ROW_BIRD = 14 // 行の送り手の鳥の大きさ
@@ -83,13 +84,6 @@ const TABS: readonly { kind: MailboxTab; title: "Questions" | "Sender AI" | "Sen
   { kind: "user", title: "Sender people" },
   { kind: LETTER_OUTBOX_TAB, title: "Mail outbox" },
 ]
-// 郵便を書く（封筒）
-const WriteIcon = () => (
-  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-    <rect x="3" y="6" width="18" height="12" rx="1.5" />
-    <path d="M3.5 7l8.5 6.5 8.5-6.5" />
-  </svg>
-)
 const CHOICE_TITLES = {
   here: "Open",
   split: "Open in split",
@@ -171,7 +165,7 @@ export function MailboxView({ className }: { className?: string }) {
             })}
           </div>
           <button type="button" className={own.write} onClick={() => openDialog(LETTER_WRITE_DIALOG.id, {})}>
-            <WriteIcon />
+            <WriteMailIcon />
             {t("Write")}
           </button>
           {tab !== LETTER_OUTBOX_TAB && (

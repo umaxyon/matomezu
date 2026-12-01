@@ -191,6 +191,7 @@ export {
   type MailMarkTone,
   MailNotice,
   useMailboxScreen,
+  WriteMailIcon,
 } from "./mail/ui"
 export {
   MARKDOWN_PANE_MODE_ICONS,
