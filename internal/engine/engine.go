@@ -243,7 +243,7 @@ func New() (*Engine, error) {
 	if err := json.Unmarshal([]byte(names()), &e.modules); err != nil {
 		return nil, err
 	}
-	// 共有の目録は、UseFor が e.aiCatalog を入れ替えるだけで、中身をその場で書き換えないので、どの Engine も同じ物を指してよい
+	// 共有の AI の一覧は、UseFor が e.aiCatalog を入れ替えるだけで、中身をその場で書き換えないので、どの Engine も同じ物を指してよい
 	e.aiCatalog = builtinAICatalog(e.readAI)
 	return e, nil
 }
