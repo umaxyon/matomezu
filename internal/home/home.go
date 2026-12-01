@@ -22,11 +22,13 @@ import (
 const EnvHome = "MATOMEZU_HOME"
 
 const (
-	lockName     = "server.lock"
-	serverName   = "server.json"
-	portName     = "port.json"
-	hostPortName = "host-port.json"
-	cookiesName  = "cookies.json"
+	lockName       = "server.lock"
+	serverName     = "server.json"
+	portName       = "port.json"
+	hostPortName   = "host-port.json"
+	cookiesName    = "cookies.json"
+	screenPortName = "screen-port.json"
+	screenCertName = "screen-cert.pem"
 )
 
 // Dir は matomezu 保管庫フォルダの場所。EnvHome があればそれ、無ければどの OS でもホームの下の .matomezu。
@@ -139,6 +141,34 @@ func (h *Home) ReadHostPort() (int, error) {
 // WriteHostPort は、ホストどうしの入口のポートを覚える
 func (h *Home) WriteHostPort(port int) error {
 	return h.writePort(hostPortName, port)
+}
+
+// ReadScreenPort は、LAN の画面の入口のポート（screen-port.json。初めて開いたときに空いている番号を取って覚えた物）。覚えていなければ 0
+func (h *Home) ReadScreenPort() (int, error) {
+	return h.readPort(screenPortName)
+}
+
+// WriteScreenPort は、LAN の画面の入口のポートを覚える
+func (h *Home) WriteScreenPort(port int) error {
+	return h.writePort(screenPortName, port)
+}
+
+// ReadScreenCert は、LAN の画面の入口の鍵と証明書（screen-cert.pem）。無ければ空
+func (h *Home) ReadScreenCert() ([]byte, error) {
+	b, err := os.ReadFile(filepath.Join(h.Dir, screenCertName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return b, err
+}
+
+// WriteScreenCert は、LAN の画面の入口の鍵と証明書を保存する（鍵を含むので、利用者だけが読める）
+func (h *Home) WriteScreenCert(b []byte) error {
+	tmp := filepath.Join(h.Dir, screenCertName+".tmp")
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(h.Dir, screenCertName))
 }
 
 // HostKeyPath は、このホストの秘密鍵のファイル（ホスト id はこの鍵から決まる）

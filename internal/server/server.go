@@ -141,7 +141,7 @@ func Handler(o Options) http.Handler {
 	if o.Cookies == nil {
 		o.Cookies = NewScreenCookies(nil, nil)
 	}
-	mux := http.NewServeMux()
+	mux := &lanRoutes{mux: http.NewServeMux(), lan: map[string]bool{}}
 	mux.Handle("GET /api/ping", o.auth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"version": o.Version, "pid": os.Getpid()})
 	}))
@@ -156,7 +156,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/events", o.screen(o.events))
 	mux.Handle("GET /api/plugins/{n}/{file}", o.screen(o.pluginFile))
 	mux.Handle("GET /cookie", http.HandlerFunc(o.giveCookie))
-	mux.Handle("POST /cookie/code", sameOrigin(o.giveCookieByShortCode))
+	mux.HandleLAN("POST /cookie/code", sameOrigin(o.giveCookieByShortCode))
 	mux.Handle("POST /api/screen/code", o.screen(o.shortCodeAPI))
 	mux.Handle("GET /api/screen/browsers", o.screen(o.browsersAPI))
 	mux.Handle("POST /api/screen/browsers/revoke", o.screen(o.revokeBrowserAPI))
@@ -252,8 +252,8 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
 	mux.Handle("POST /api/ai/assets", o.ai(o.importAIAsset))
-	routesForTest(mux, o)
-	routesForDev(mux, o)
+	routesForTest(mux.mux, o)
+	routesForDev(mux.mux, o)
 	mux.Handle("GET /api/ai/settings", o.ai(func(w http.ResponseWriter, _ *http.Request) {
 		settings, err := o.Hub.AISettings()
 		if err != nil {
@@ -274,7 +274,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/message", o.ai(o.aiMessage))
 	mux.Handle("GET /api/ai/workrooms", o.ai(o.aiWorkrooms))
 	mux.Handle("/api/", http.NotFoundHandler())
-	mux.Handle("/", o.webFiles())
+	mux.HandleLAN("/", o.webFiles())
 	return mux
 }
 
@@ -295,7 +295,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// sameOrigin は、この常駐の画面からの頼みだけを通す。宛先（Host）が手元の名前で、
+// sameOrigin は、この常駐の画面からの頼みだけを通す。宛先（Host）が手元の名前（LAN の画面の入口では、その入口の受ける名前で HTTPS）で、
 // Origin があればその宛先と同じ（ほかのサイトのページからは Origin が違う）。書く頼みは JSON の本文に限る（ほかのサイトのフォームからは送れない）
 func sameOrigin(h http.HandlerFunc) http.Handler { return sameOriginWith("application/json", h) }
 
@@ -303,9 +303,13 @@ func sameOrigin(h http.HandlerFunc) http.Handler { return sameOriginWith("applic
 func sameOriginWith(media string, h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)
-		local := err == nil && (host == "localhost" || net.ParseIP(host) != nil && net.ParseIP(host).IsLoopback())
+		ok := err == nil && (host == "localhost" || net.ParseIP(host) != nil && net.ParseIP(host).IsLoopback())
+		scheme := "http://"
+		if l := lanScreenOf(r.Context()); l != nil {
+			ok, scheme = r.TLS != nil && l.ownHost(r.Host), "https://"
+		}
 		origin := r.Header.Get("Origin")
-		if !local || (origin != "" && origin != "http://"+r.Host) {
+		if !ok || (origin != "" && origin != scheme+r.Host) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}

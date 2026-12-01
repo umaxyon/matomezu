@@ -200,13 +200,14 @@ func (c *serveCmd) Run() error {
 		}
 		return h.WriteCookieKeys(out)
 	}
-	srv := &http.Server{
-		Handler: server.Handler(server.Options{
-			Web: webFS, Token: token, Version: version, Stop: stop, Hub: hub,
-			URL: url, Open: browser.Open, Cookies: server.NewScreenCookies(cookieKeys, saveCookieKeys),
-		}),
-		ReadHeaderTimeout: 10 * time.Second,
+	handler := server.Handler(server.Options{
+		Web: webFS, Token: token, Version: version, Stop: stop, Hub: hub,
+		URL: url, Open: browser.Open, Cookies: server.NewScreenCookies(cookieKeys, saveCookieKeys),
+	})
+	if err := setLANScreen(hub, h, handler); err != nil {
+		return err
 	}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	srv.RegisterOnShutdown(hub.CloseAll)
 	if err := h.WriteServer(home.Server{URL: url, Token: token, PID: os.Getpid(), Version: version}); err != nil {
 		return err

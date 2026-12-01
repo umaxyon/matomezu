@@ -404,13 +404,13 @@ func userAgentOf(ua string) (browser, os string) {
 	return browser, os
 }
 
-// screen は「画面から」の入口を包む（この常駐の画面からの頼みで、画面 cookie を持つブラウザから）。
+// screen は「画面から」の入口を包む（この常駐の画面からの頼みで、画面 cookie を持つブラウザから）。LAN の画面の入口でも通す。
 // 書く頼みの本文は JSON だけ。media を書けば、その種類だけ（バイト列を受ける口は octetStream）
 func (o Options) screen(h http.HandlerFunc, media ...string) http.Handler {
 	if len(media) == 1 {
-		return sameOriginWith(media[0], o.withCookie(h))
+		return screenRoute{sameOriginWith(media[0], o.withCookie(h))}
 	}
-	return sameOrigin(o.withCookie(h))
+	return screenRoute{sameOrigin(o.withCookie(h))}
 }
 
 // octetStream は、本文にバイト列を受ける口の本文の種類

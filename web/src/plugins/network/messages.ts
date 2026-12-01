@@ -5,6 +5,10 @@ export const NETWORK_MESSAGES = defineMessages({
   Network: { en: "Network", ja: "ネットワーク" },
   "Host name": { en: "Host name", ja: "ホスト名" },
   "Connect with other hosts": { en: "Connect with other hosts", ja: "ホストとつなぐ" },
+  "Use from browsers on other machines": {
+    en: "Use from browsers on other machines",
+    ja: "ほかのマシンのブラウザから使う",
+  },
   "Listening at": { en: "Listening at", ja: "待ち受けアドレス" },
   "Connecting from the other host": { en: "Connecting from the other host", ja: "相手からつないでいる" },
   "Host key": { en: "Host key", ja: "このホストの鍵の印" },

@@ -62,6 +62,7 @@ type HostStatus struct {
 	// WSLProxy は WSLプロキシの様子（立てる WSL で、つなぐが入のあいだ）、WSLProxyAddrs は WSLプロキシの待ち受けアドレスの番地（running のときだけ）
 	WSLProxy      peer.WSLProxyState `json:"wslProxy,omitempty"`
 	WSLProxyAddrs []string           `json:"wslProxyAddrs,omitempty"`
+	Screen        LANScreenStatus    `json:"screen"` // LAN の画面の入口の様子（lan_screen.go）
 	// Firewall は、ファイアウォールの規則の様子（規則を読み書きでき、つなぐが入のときだけ）
 	Firewall firewall.State `json:"firewall,omitempty"`
 	// Connect は、入口がどちらの「ほかのホストとつなぐ」に合わせ終えたか（画面は、設定と違う間、待つ印を出す。Windows では規則を読み終えるまで）
@@ -69,29 +70,31 @@ type HostStatus struct {
 }
 
 type hostEntrance struct {
-	mu          sync.Mutex // 開け閉めの鍵（h.mu とは別。開け閉めのあいだ h.mu を持たない）
-	config      HostConfig
-	srv         *http.Server
-	handler     http.Handler // srv が答える口（hostsHandler）。こちらが張ったリバース接続の上でも同じ物で答える
-	ln          net.Listener // srv が受けている所
-	status      HostStatus
-	kick        chan struct{}
-	done        chan struct{}  // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
-	closed      bool           // CloseHostEntrance のあとは開かない
-	peers       *peerState     // ペアリングとペアリングしたホストの様子（pairing.go）
-	user        string         // mDNS で知らせている利用者名
-	avatar      string         // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
-	wslRestarts int            // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
-	wslRunning  time.Time      // WSLプロキシと最後に版を確かめ合った時刻
-	wslNoProxy  bool           // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
-	wslServed   *http.Server   // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
-	fwMu        sync.Mutex     // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
-	fwFailed    bool           // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
-	fwState     firewall.State // 最後に読んで決めた規則の様子（"" はまだ読んでいない）。開け閉めはこれを使い、読み直すのは要るときだけ
-	fwReread    bool           // 次の開け閉めで規則を読み直す（画面がネットワークを開いたとき）
-	fwGen       uint64         // 規則を変えるたびに進める。変える前に始めた読みが、変えたあとの様子を上書きしないため
-	lan         atomic.Bool    // ほかのホストへ頼みに行ってよいか（つなぐが入で、規則を見るときは許可している間。開け閉めが決める）
-	proto       atomic.Int64   // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
+	mu           sync.Mutex // 開け閉めの鍵（h.mu とは別。開け閉めのあいだ h.mu を持たない）
+	config       HostConfig
+	srv          *http.Server
+	handler      http.Handler // srv が答える口（hostsHandler）。こちらが張ったリバース接続の上でも同じ物で答える
+	ln           net.Listener // srv が受けている所
+	status       HostStatus
+	kick         chan struct{}
+	done         chan struct{}    // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
+	closed       bool             // CloseHostEntrance のあとは開かない
+	peers        *peerState       // ペアリングとペアリングしたホストの様子（pairing.go）
+	user         string           // mDNS で知らせている利用者名
+	avatar       string           // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
+	wslRestarts  int              // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
+	wslRunning   time.Time        // WSLプロキシと最後に版を確かめ合った時刻
+	wslNoProxy   bool             // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
+	wslServed    *http.Server     // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
+	fwMu         sync.Mutex       // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
+	fwFailed     bool             // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
+	fwState      firewall.State   // 最後に読んで決めた規則の様子（"" はまだ読んでいない）。開け閉めはこれを使い、読み直すのは要るときだけ
+	fwReread     bool             // 次の開け閉めで規則を読み直す（画面がネットワークを開いたとき）
+	fwGen        uint64           // 規則を変えるたびに進める。変える前に始めた読みが、変えたあとの様子を上書きしないため
+	lan          atomic.Bool      // ほかのホストへ頼みに行ってよいか（つなぐが入で、規則を見るときは許可している間。開け閉めが決める）
+	screenConfig *LANScreenConfig // LAN の画面の入口の用意（SetLANScreen の前は nil）
+	screen       *lanScreen       // 開いている LAN の画面の入口（閉じていれば nil）
+	proto        atomic.Int64     // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
 }
 
 // SetHostEntrance は、ホストどうしの入口の用意を渡し、設定に合わせて開け閉めし始める（立ったときに 1 度、SetBuild のあとに呼ぶ。相手に答えるビルトインプラグインの版は常駐の版）
@@ -173,6 +176,9 @@ func (h *Hub) CloseHostEntrance() {
 		e.srv.Close()
 		e.srv, e.handler = nil, nil
 	}
+	if e.screen != nil {
+		e.closeLANScreen()
+	}
 	h.stopBeacon(e)
 	h.closeReverse(e)
 }
@@ -242,6 +248,7 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		e.status.Port, e.status.Failed = 0, ""
 	}
 	h.listenWSLProxy(e)
+	h.applyLANScreen(e, s.LANScreen)
 	now := e.status
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
