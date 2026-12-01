@@ -1,5 +1,5 @@
 // ブックの操作（データを書き換えず、新しい値を返す）。
-// ブックの並び（lineup）を読む・書くのは、ここの関数だけ（ほかは book.lineup を直に歩かない。ページとバインダの持ち方が変わっても、呼ぶ側を変えないため）
+// ブックの並び（lineup）を読む・書くのは、ここの関数と、それで並びを変える base の関数（plugins/base/utils/lineup.ts）だけ（ほかは book.lineup を直に歩かない。ページとバインダの持ち方が変わっても、呼ぶ側を変えないため）
 
 import { type CoreCatalog, ofDisabledPlugin, pageType } from "./core-catalog"
 import { placeOf } from "./entries"
@@ -22,7 +22,6 @@ import {
 } from "./folders"
 import { tablesOf } from "./folders-books"
 import { outsideUnreadable, rawBooksOf, rowsById } from "./folders-unreadable"
-import { freshPageId } from "./ids"
 import { splitId } from "./names"
 import { type ItemPage, pageHolds, slideOf, walkShapes } from "./placed"
 import type {
@@ -582,13 +581,6 @@ export function findPage(
 export const foundPage = (found: ReturnType<typeof findPage>): ItemPage | undefined =>
   found === NO_PAGE ? undefined : found.page
 
-// id の要素（ページかバインダ）と同じブックかバインダの並び: 並びに直に入っている要素ならブックの並び、バインダの中のページならそのバインダの並び
-// （要素が無ければ空。在れば、その要素が並びに入っている）
-export function siblingsOf(book: StageLineup, id: string): readonly LineupEntry[] {
-  if (book.lineup.some(e => e.id === id)) return book.lineup
-  return bindersOf(book).find(f => f.lineup.some(p => p.id === id))?.lineup ?? []
-}
-
 // バインダ binder の中のページを、並びの順に（バインダが無ければ空）
 export function pagesIn(book: StageLineup, binder: string): readonly ItemPage[]
 export function pagesIn(book: Pick<BookMeta, "id" | "lineup">, binder: string): readonly Page[]
@@ -605,7 +597,7 @@ export function findBinder(book: StageLineup | BookMeta, id: string): object | t
 }
 
 // 並びのページを 1 枚ずつ f で替える（バインダの中も。f が undefined を返したページは除く）
-function mapPages<B extends StageLineup>(book: B, f: (page: AnyPage) => AnyPage | undefined): B {
+export function mapPages<B extends StageLineup>(book: B, f: (page: AnyPage) => AnyPage | undefined): B {
   const lineup = book.lineup.flatMap((e): LineupEntry[] => {
     if (e.kind === "page") return [f(e)].flatMap(x => x ?? [])
     if (e.kind === "reference") return [e]
@@ -624,139 +616,11 @@ export function putPage<B extends StageLineup>(book: B, page: ItemPage): B {
   return mapPages(book, e => (e.id === page.id ? entryOf(page) : e))
 }
 
-// ページを入れる所: 並びの index 番目（省けば末尾）か、バインダ binder の中の index 番目（省けば末尾）
-export type PageInto = { index?: number } | { binder: string; index?: number }
-
-const insertAt = <T>(list: readonly T[], item: T, index?: number): T[] =>
-  index === undefined || index >= list.length ? [...list, item] : [...list.slice(0, index), item, ...list.slice(index)]
-
-// 新しいページを入れる所: PageInto か、一緒に作るバインダ newBinder の中（バインダは並びの index 番目。省けば末尾）
-export type NewPageInto = PageInto | { newBinder: NewBinder; index?: number }
-
-// まだブックに入れていないページとバインダ（id は、足すときに振る）
-export type NewPage = Omit<ItemPage, "id">
-export type NewBinder = Omit<BinderEntry, "id" | "kind" | "lineup">
-
-// ページ page（id を持たない中身）を into の所に足したブックと、振ったページの id と、一緒に作ったバインダの id（作らなければ NO_BINDER）。名指したバインダが無ければ NO_BINDER。
-// id は newId の値そのまま（uuid）で、ブックのほかのページ・バインダと重ならない。ページの id を決めて足す口は無い（id はここで振る）
-export function addPage<B extends StageLineup>(
-  book: B,
-  page: NewPage,
-  into: NewPageInto,
-  newId: () => string,
-): { book: B; page: string; binder: string | typeof NO_BINDER } | typeof NO_BINDER {
-  const taken = lineupIds(book)
-  const id = freshPageId(newId, taken)
-  const { kind, ...rest } = page
-  const entry = entryOf({ kind, id, ...rest })
-  if ("newBinder" in into) {
-    const binder: BinderEntry = {
-      ...into.newBinder,
-      kind: "binder",
-      id: freshPageId(newId, [...taken, id]),
-      lineup: [entry],
-    }
-    return {
-      book: { ...book, lineup: insertAt<LineupEntry>(book.lineup, binder, into.index) },
-      page: id,
-      binder: binder.id,
-    }
-  }
-  if (!("binder" in into))
-    return {
-      book: { ...book, lineup: insertAt<LineupEntry>(book.lineup, entry, into.index) },
-      page: id,
-      binder: NO_BINDER,
-    }
-  if (findBinder(book, into.binder) === NO_BINDER) return NO_BINDER
-  const lineup = book.lineup.map(e =>
-    e.kind === "binder" && e.id === into.binder ? { ...e, lineup: insertAt(e.lineup, entry, into.index) } : e,
-  )
-  return { book: { ...book, lineup }, page: id, binder: NO_BINDER }
-}
-
-// ブック book から、id が page のページを除く
-export function removePage<B extends StageLineup>(book: B, page: string): B {
-  return mapPages(book, e => (e.id === page ? undefined : e))
-}
-
-// エントリ（ページかバインダ）を、同じ並びかバインダの中の index 番目（動かす物を除いて数える）へ動かす（並びに直に入っている物は並びの中、バインダの中のページはそのバインダの中。
-// index が後ろすぎれば末尾。id が無いか、動かしても同じ場所なら何も変えない）
-export function moveEntry<B extends StageLineup>(book: B, id: string, index: number): B {
-  const moved = <E extends { id: string }>(list: readonly E[]): readonly E[] => {
-    const from = list.findIndex(e => e.id === id)
-    const at = Math.min(index, list.length - 1)
-    const entry = list[from]
-    if (!entry || from === at) return list
-    const others = list.filter(e => e.id !== id)
-    return [...others.slice(0, at), entry, ...others.slice(at)]
-  }
-  const top = moved(book.lineup)
-  if (top !== book.lineup) return { ...book, lineup: top }
-  // 並びに直に在る物は、動かなくてもバインダの中を探さない（バインダの id と同じ id の並びも在る）
-  if (book.lineup.some(e => e.id === id)) return book
-  const lineup = book.lineup.map(e => {
-    if (e.kind !== "binder") return e
-    const inside = moved(e.lineup)
-    return inside === e.lineup ? e : { ...e, lineup: inside }
-  })
-  return lineup.every((e, i) => e === book.lineup[i]) ? book : { ...book, lineup }
-}
-
-// 空のバインダ binder（id を持たない）を並びの index 番目（省けば末尾）に足したブックと、振ったバインダの id（newId の値そのまま。ブックのほかの id と重ならない）
-export function addBinder<B extends StageLineup>(
-  book: B,
-  binder: NewBinder,
-  newId: () => string,
-  index?: number,
-): { book: B; binder: string } {
-  const made: BinderEntry = { ...binder, kind: "binder", id: freshPageId(newId, lineupIds(book)), lineup: [] }
-  return { book: { ...book, lineup: insertAt<LineupEntry>(book.lineup, made, index) }, binder: made.id }
-}
-
-// ページを id だけにしたブック: ブックとバインダのフィールドはそのままで、ページを id だけにした値（ブックそのものとバインダだけを、中のページの中身と分けて比べるのに使う）
-export function frameOf(book: Book): unknown {
-  const stub = ({ id }: { id: string }) => ({ id })
-  return {
-    ...book,
-    lineup: book.lineup.map(e =>
-      e.kind === "binder" ? { ...e, lineup: e.lineup.map(stub) } : e.kind === "reference" ? e : stub(e),
-    ),
-  }
-}
-
-// id のバインダを、f の返すバインダに替える（場所は変えない）
-export function putBinder<B extends StageLineup>(book: B, id: string, f: (binder: BinderEntry) => BinderEntry): B {
-  return { ...book, lineup: book.lineup.map(e => (e.kind === "binder" && e.id === id ? f(e) : e)) }
-}
-
-// ブックの並びの index の所（無ければ末尾）に、of を指す参照エントリを足したブックと、その id（指す先が在るかは、書庫を読む perform が確かめる）
-export function addReference<B extends StageLineup>(
-  book: B,
-  of: ReferenceEntry["of"],
-  newId: () => string,
-  index?: number,
-): { book: B; reference: string } {
-  const made: ReferenceEntry = { kind: "reference", id: freshPageId(newId, lineupIds(book)), of }
-  return { book: { ...book, lineup: insertAt<LineupEntry>(book.lineup, made, index) }, reference: made.id }
-}
-
 // id の参照エントリ（無ければ undefined）
 export const findReference = (book: StageLineup | BookMeta, id: string): ReferenceEntry | undefined =>
   referencesOf(book).find(r => r.id === id)
 
-// id の参照エントリを並びから除く（指す先には触らない）
-export const removeReference = <B extends StageLineup>(book: B, id: string): B => ({
-  ...book,
-  lineup: book.lineup.filter(e => !(e.kind === "reference" && e.id === id)),
-})
-
-// id のバインダを、中のページごと除く
-export function removeBinder<B extends StageLineup>(book: B, id: string): B {
-  return { ...book, lineup: book.lineup.filter(e => !(e.kind === "binder" && e.id === id)) }
-}
-
-// ブックの中の id（ページとバインダ）。新しい id を振るときに、重ならないようにする相手
+// ブックの中の id（ページ・バインダ・参照エントリ）。ブックの中で重ならない
 const lineupIds = (book: StageLineup): string[] => [
   ...pagesOf(book).map(p => p.id),
   ...bindersOf(book).map(f => f.id),
@@ -766,11 +630,6 @@ const lineupIds = (book: StageLineup): string[] => [
 // ブックの参照エントリを、並びの順に
 export const referencesOf = (book: StageLineup | BookMeta): readonly ReferenceEntry[] =>
   (book.lineup as BookMeta["lineup"]).flatMap(e => (e.kind === "reference" ? [e] : []))
-
-// タイプのページで使えるアイテム（タイプの候補。データに置ける・引けるのはこの中だけ）
-export function allowedItems(catalog: CoreCatalog, page: Pick<Page, "type">): readonly string[] {
-  return pageType(catalog, page.type).items.allowed
-}
 
 // ブックかページの設定の項目（settings のフィールド）を変えた値: patch（項目の id → 値）の null の項目は消し、undefined の項目は変えない。
 // 項目が 1 つも無くなれば settings のフィールドも消す
@@ -813,7 +672,8 @@ function lineupHolds(catalog: CoreCatalog, book: Book): boolean {
 // 並びの参照エントリの決まり: 指す先が、同じブックの中の物でなく、同じ先を指す参照エントリが 2 つ無い
 // （指す先が書庫に在るかは、ブック 1 冊では分からないので見ない。在るかで残すか消すかは、書庫を読む所が決める）
 function referencesHold(book: Book): boolean {
-  const own = new Set([...pagesOf(book).map(p => p.id), ...bindersOf(book).map(f => f.id)])
+  const own = new Set(pagesOf(book).map(p => p.id))
+  for (const f of bindersOf(book)) own.add(f.id)
   const targets = book.lineup.flatMap(e => (e.kind === "reference" ? [e.of.id] : []))
   return new Set(targets).size === targets.length && targets.every(t => !own.has(t))
 }
@@ -831,32 +691,14 @@ function binderHolds(catalog: CoreCatalog, binder: BinderEntry): boolean {
 }
 
 // バインダの入れるタイプと、中のページのページメタ（名前に依らない決まりは、これだけで決まる）
-type MetaBinder = { pageType: string; lineup: readonly PageMeta[] }
+export type MetaBinder = { pageType: string; lineup: readonly PageMeta[] }
 
 // バインダの決まりのうち、名前に依らない物を守っているか: 入れるタイプは、まとまるタイプ／中のページは、入れるタイプのページ／中のページは、紙と向きが同じ
-function typesAndPaperHold(catalog: CoreCatalog, binder: MetaBinder): boolean {
+export function typesAndPaperHold(catalog: CoreCatalog, binder: MetaBinder): boolean {
   if (binder.lineup.some(p => p.type !== binder.pageType)) return false
   if (catalog.pageTypes.get(binder.pageType)?.grouping !== "binder") return false
   return sharesPaper(binder)
 }
-
-// 書庫 library のバインダ binder が、ページ page を入れられるか（バインダの決まりのうち名前に依らない物 typesAndPaperHold を、
-// page を入れた並びが守るか。中に page が在れば、それを除いて比べる。名前の重なりは見ない）。binder がバインダでなければ false
-export function binderTakes(
-  catalog: CoreCatalog,
-  { pages, folders }: Library,
-  binder: string,
-  page: PageMeta,
-): boolean {
-  const to = folders[binder]
-  if (to?.folderRole !== "binder") return false
-  const lineup = [...to.lineup.flatMap(r => (r.id === page.id ? [] : (pages[r.id] ?? []))), page]
-  return typesAndPaperHold(catalog, { pageType: to.pageType, lineup })
-}
-
-// 書庫のバインダ binder が空か（中に 1 枚も無い。バインダでなければ false）
-export const binderIsEmpty = (folders: Library["folders"], binder: string): boolean =>
-  folders[binder]?.folderRole === "binder" && folders[binder].lineup.length === 0
 
 // ブックの外（書庫ホーム・ゴミ箱・フォルダの直下）に、バインダに入らずに置けるページか: まとまるタイプ（grouping が binder）でない
 export const pageHoldsOutside = (catalog: CoreCatalog, page: Pick<PageMeta, "type">): boolean =>

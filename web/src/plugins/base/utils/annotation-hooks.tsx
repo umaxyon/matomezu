@@ -2,12 +2,13 @@
 
 import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
-import { type Annotation, type Annotations, unexpired, usableAnnotations } from "../../../core/annotation"
+import { type Annotation, type Annotations, unexpired } from "../../../core/annotation"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { NO_PAGE } from "../../../core/stage"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, usePage, usePerform } from "../../../ui/view-hooks"
 import { refusalMessage } from "./refusal"
+import { usableAnnotations } from "./usable-annotations"
 import { useNow } from "./useNow"
 import { useOpenedPages } from "./useOpenedPages"
 

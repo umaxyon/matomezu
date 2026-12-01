@@ -2,7 +2,7 @@
 // 描く形は、受け取った印刷区画に掛かる物だけ（base の sheetShapes。つなぐものは、全部の形の位置で引く）。ページの原点で描く。
 // 入力を受けず、形にはアンカーも、e2e や操作が探す印（data-item など）も付けない（同じ形が印刷区画の数だけ描かれるため）
 import type { ReactNode } from "react"
-import { allowedItems, type CoreCatalog, type ItemPage, type PlacedShape } from "../../../plugin-api"
+import type { CoreCatalog, ItemPage, PlacedShape } from "../../../plugin-api"
 import {
   type ItemViewProps,
   NO_HOVER,
@@ -13,7 +13,7 @@ import {
   useTokenScope,
   useUiCatalog,
 } from "../../../plugin-api/ui"
-import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, sheetShapes, shownRects } from "../../base"
+import { allowedItems, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, sheetShapes, shownRects } from "../../base"
 import type { PrintSheetProps } from "../../base/ui"
 import styles from "./PaperView.module.css"
 

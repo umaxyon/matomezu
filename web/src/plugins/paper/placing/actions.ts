@@ -2,7 +2,6 @@
 
 import { z } from "zod"
 import {
-  allowedItems,
   type CoreCatalog,
   type Editing,
   findShape,
@@ -15,6 +14,7 @@ import {
   type ShapeParent,
 } from "../../../plugin-api"
 import {
+  allowedItems,
   allRectsOf,
   CANNOT_PLACE,
   NO_SHAPE_DEF,

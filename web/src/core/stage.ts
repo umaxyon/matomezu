@@ -804,11 +804,6 @@ export function toPaper(stage: Pick<Stage, "opened" | "pan" | "zoom">, p: Point)
   return { x: (p.x - at.x) / at.zoom, y: (p.y - at.y) / at.zoom }
 }
 
-// 画面の上で動いた量を、紙の上で動いた量に直す
-export function toPaperDelta(stage: Pick<Stage, "zoom">, d: Point): Point {
-  return { x: d.x / stage.zoom, y: d.y / stage.zoom }
-}
-
 // ステージが開いている物 opened（outermost は、そのステージエントリの id）の中の、id のページ: ブックならその中のページ、ブックの外のページならそのページ自身、
 // ブックの外のバインダならその中のページ。開いている物に無いページ・無ければ null（プラグイン API の usePageById が読む）
 export function openedPageById(from: LibraryAndBooks, opened: { outermost: string }, id: string): ItemPage | null {

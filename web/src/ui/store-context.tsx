@@ -12,6 +12,9 @@ import { checkLayout, type LayoutDef, STOPPED_SLOT, skipAbsent } from "./layout"
 import { type AnyPluginUi, assembleUi, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
+// ホストが知らせる有効のプラグイン 1 つと、ほかのホストについてホストに頼む事（プラグインのフックが受け渡す形）
+export type { EnabledPlugin, HostRequest } from "../store/state"
+
 interface MatomezuContext {
   store: MatomezuInstance
   ui: UiCatalog

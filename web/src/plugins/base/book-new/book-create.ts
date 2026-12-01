@@ -3,9 +3,7 @@
 // at が first なら先頭（書庫ホームではシステムフォルダの後）、last なら末尾（言わなければ先頭。新しい物が前に並ぶ。画面から作るときは last を渡して末尾に置く）
 import { z } from "zod"
 import type { LibraryTargets } from "../../../core/def/action"
-import { isMoveRefusal, placedEntry } from "../../../core/entries"
 import { TOP_FOLDERS } from "../../../core/folders"
-import { withBook } from "../../../core/folders-books"
 import { pinnedCount } from "../../../core/folders-tree"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -13,6 +11,8 @@ import { withDateFolder } from "../library/date-folder"
 import { holdsEntries } from "../library/entries"
 import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, withNewPage } from "../pages/page-add"
 import { WRITE_IN_WORKER_BOOK } from "../participant/worker-page-add"
+import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
+import { withBook } from "../utils/with-book"
 
 const ARGS = z.strictObject({
   title: z.string().trim().min(1),

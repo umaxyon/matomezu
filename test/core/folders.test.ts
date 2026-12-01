@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
-import { checkBooks, putBinder, putPage, removePage } from "../../web/src/core/book"
+import { checkBooks, putPage } from "../../web/src/core/book"
 import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import {
   type BinderFolder,
@@ -20,6 +20,7 @@ import { changesByOutermost } from "../../web/src/core/history"
 import { performIn } from "../../web/src/core/perform-world"
 import { REMOVED } from "../../web/src/core/records"
 import type { Book } from "../../web/src/core/schema/book"
+import { putBinder, removePage } from "../../web/src/plugins/base/utils/lineup"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, sequence } from "../support"
 

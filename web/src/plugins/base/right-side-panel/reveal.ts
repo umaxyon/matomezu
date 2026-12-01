@@ -1,8 +1,9 @@
 // 右サイドパネルで開いた物を見せる見え方: 倍率を決めて（1 つの物なら 100%、いくつかの物を囲む四角なら、余白を残して入る倍率を ZOOM_MIN～100% で）、
 // 四角の真ん中を表示領域の真ん中へずらす（ずらす量は、マークポインタを押したときと同じ stand-place.ts の revealShift。表示領域より大きい向きは、上・左の端をそろえる）
 import type { Rect } from "../../../core/geom"
-import { NO_PAPER, panBy, placement, type Stage, toPaper, toPaperDelta, zoomTo } from "../../../core/stage"
+import { NO_PAPER, panBy, placement, type Stage, toPaper, zoomTo } from "../../../core/stage"
 import { revealShift } from "../stand/stand-place"
+import { toPaperDelta } from "../utils/paper-delta"
 import { fitZoom, type ViewAt } from "../zoom"
 
 // 物の周りに残す表示領域の余白（px）。マークポインタのずらし（スタンドと端のすき間 STAND_MARGIN）より広く取り、見せた物が表示領域の端に付かないようにする

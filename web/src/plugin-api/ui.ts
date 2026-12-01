@@ -46,6 +46,7 @@ export {
   useScreenHere,
   useScreens,
 } from "../ui/screen-hooks"
+export type { EnabledPlugin, HostRequest } from "../ui/store-context"
 export { useLayoutWarnings } from "../ui/store-context"
 export { TokenScope, themeVars, useTokenScope } from "../ui/theme-vars"
 export {

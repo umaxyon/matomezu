@@ -11,8 +11,6 @@ import type {
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { NO_AVATAR } from "../settings/user-settings"
 
-export type { EnabledPlugin, HostRequest } from "../../../store/state"
-
 // ホストどうしの入口の様子がまだ届いていないときの値（useHostStatus）
 export const NO_HOST_STATUS = "none"
 // 入口のポートがまだ決まっていないときの値

@@ -133,13 +133,19 @@ export const noPage = (wanted: string): NoPage => ({
   detail: `there is no page with the id ${wanted} (on.page is the id of a page; read_book and read_folder list pages)`,
 })
 
-// 書庫 library の、ページとフォルダの行の id
-const rowIdsIn = (library: Library): string[] => [...Object.keys(library.pages), ...Object.keys(library.folders)]
+// 書庫 library の、ページとフォルダの行の id と、ブックの並びの参照エントリ（行を持たない）の id
+const rowIdsIn = (library: Library): string[] => [
+  ...Object.keys(library.pages),
+  ...Object.keys(library.folders),
+  ...Object.values(library.folders).flatMap(f =>
+    f.folderRole === "book" ? f.lineup.flatMap(r => (r.kind === "reference" ? [r.id] : [])) : [],
+  ),
+]
 
 // アクション action の run だけを行う（使えるか・整え・認可ステップ・形の確かめはしない。それは perform がする）。args は引数の形を通した後の値。
 // ページが対象なら、対象 subject（PageAt）のブックからページを探して run に渡し、返ったページを同じ所へ戻したブックを next にする（ブックの外のページなら、返ったページを next にする）
 // （ページが無い・run が id の違うページを返したら null）。アノテーションが対象なら、ページとその並びを run に渡す（ページを替えて返したら null）。
-// run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも、書庫が対象なら書庫のどのページ・フォルダの行の id とも重ならず、同じ値を 2 度渡さない
+// run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
 // （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）
 
 export function runAction(

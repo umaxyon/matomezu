@@ -3,15 +3,18 @@
 import { z } from "zod"
 import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { ActionContext, Declined } from "../../../core/def/action"
-import { freeTitle, isMoveRefusal, placedMade, titlesIn } from "../../../core/entries"
+import { freeTitle, titlesIn } from "../../../core/entries"
 import type { Library } from "../../../core/folders"
-import { withBinderEntry, withBook } from "../../../core/folders-books"
+import { withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, outsidePageIn } from "../../../core/folders-tree"
 import type { LineupEntry } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { BINDER_DUPLICATE, duplicatedBinder } from "../pages/binders"
 import { duplicatedPage, PAGE_DUPLICATE } from "../pages/page-duplicate"
+import { isMoveRefusal } from "../utils/placed-entry"
+import { withBook } from "../utils/with-book"
 import { bookHolding, placedOutsideBooks, placedOutsideTrash, typeLets } from "./entries"
+import { placedMade } from "./moves"
 
 type Copied = { next: Library; result: { entry: string } } | Declined | null
 
