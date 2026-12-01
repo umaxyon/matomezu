@@ -14,6 +14,8 @@ import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { Slot } from "../../../ui/Slot"
 import { useStageHere } from "../../../ui/scope"
+import { NO_SCREEN } from "../../../ui/screen-context"
+import { useScreenHere } from "../../../ui/screen-hooks"
 import { useBook, useOutsideBinder, usePage } from "../../../ui/view-hooks"
 import { FOOTER_MENU_SLOTS } from "../footer-menu/footer-menu"
 import { FooterMenuContext } from "../footer-menu/footer-menu-context"
@@ -35,8 +37,13 @@ export function BookName() {
   const page = shownPage === NO_PAGE ? undefined : shownPage // ブックの外のページを開いていれば、名前はそのページの名前
   const current = useStageHere((st, s) => st !== null && workspaceOf(s.window, st.id).current === st.id)
   const t = useMessages(kit)
-  const [open, setOpen] = useState(false)
+  const [shownOpen, setOpen] = useState(false)
   const leave = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // スクリーンが見えていない間は上げず、見えなくなったら下げる（選んだ項目でほかのスクリーンへ替わったあと、止まったポインタの下で上がり直しても、隠れたスクリーンの上に残らない）
+  const screen = useScreenHere()
+  const hidden = screen !== NO_SCREEN && !screen.shown
+  const hiddenNow = useRef(hidden)
+  hiddenNow.current = hidden
   const cancelLeave = () => {
     if (leave.current) clearTimeout(leave.current)
     leave.current = null
@@ -49,7 +56,7 @@ export function BookName() {
   )
   const show = () => {
     cancelLeave()
-    setOpen(true)
+    if (!hiddenNow.current) setOpen(true)
   }
   const hide = () => {
     cancelLeave()
@@ -64,6 +71,13 @@ export function BookName() {
     if (bottom > 0) toggles.current.show()
     else toggles.current.hide()
   }, [bottom])
+  useEffect(() => {
+    if (!hidden) return
+    if (leave.current) clearTimeout(leave.current)
+    leave.current = null
+    setOpen(false)
+  }, [hidden])
+  const open = shownOpen && !hidden
   const own = bottom === null ? { onMouseEnter: show, onMouseLeave: hide } : {}
   const title = (book ?? binder ?? page)?.title ?? ""
   const locked = !binder && (book ?? page)?.locked === true
