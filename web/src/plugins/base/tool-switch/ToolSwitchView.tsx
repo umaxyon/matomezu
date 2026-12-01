@@ -49,7 +49,7 @@ export function ToolSwitchView() {
   const tool = now !== NO_TOOL ? now : (order[0] ?? null)
   // 使えない道具（斜めの線を引く）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useStageHere((st, s) =>
-    st ? unusableTools(catalog, workspaceOf(s.window, st.id), st.id, s).join("\n") : "",
+    st ? unusableTools(catalog, workspaceOf(s.window, st.id), st.id, s, s.actor).join("\n") : "",
   ).split("\n")
   const icons = useRef<(HTMLSpanElement | null)[]>([])
   const shown = useRef<ToolId | null>(tool)

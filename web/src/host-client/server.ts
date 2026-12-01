@@ -257,6 +257,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let instance: MatomezuInstance | null = null
   let events: Events | null = null
   let build: Build | undefined // 最初につないだ常駐の版とデータの形（つなぎ直したときに比べる）
+  let role: "user" | "visitor" = "user" // 最初の hello が知らせた、このブラウザの画面 cookie の役
   let formStale = false // データの形が違う常駐につながった。読み込み直すまで、データを変える頼みを送らない
   const queue = createSendQueue({
     net,
@@ -477,6 +478,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       if (first) {
         build = hello.build
+        role = hello.role ?? "user"
         first.resolve()
         first = null
         return
@@ -820,6 +822,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       return ASSET_PAGES_ANSWER.parse(await res.json()).pages
     },
     visible: () => net.visible(),
+    role: () => role,
     putAsset: async bytes => {
       const res = await net
         .fetch("api/assets", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: bytes })

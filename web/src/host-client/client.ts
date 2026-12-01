@@ -75,6 +75,7 @@ export interface HostClient {
   revokeBrowser(id: string): Promise<boolean>
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む（答えは知らせでも入る）。not-pending で断られても投げない（もう承認待ちでない）。常駐が断るか（200 でない）つながらなければ E415 を投げる
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>
+  role(): "user" | "visitor" // この窓を開いたブラウザの役（最初の hello で決まる。visitor はビジターの窓: 何も書けない。createMatomezu の actor を決める）
   visible(): boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。createMatomezu の visible に渡す）
 }
 

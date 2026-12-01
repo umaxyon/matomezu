@@ -1,8 +1,9 @@
-// アクター: アクション（や、その行う前の問い・行った後の確かめ）の「行った者」。利用者か、AI か、ペアリングしたホスト（そのホストから届いたレシーバー宛ての 1 通でレシーバーを行う者）か。
-// 読む所は形を直に見ずに isAI・isUser・isPairedHost・canAct・workroomOfActor を通す（形を増やしても、この中だけで済むように）。
+// アクター: アクション（や、その行う前の問い・行った後の確かめ）の「行った者」。利用者か、AI か、ペアリングしたホスト（そのホストから届いたレシーバー宛ての 1 通でレシーバーを行う者）か、
+// ビジター（画面 cookie の役がビジターのブラウザの窓。何も書けない。外の口からは来ず、ビジターの窓の画面の中だけの行う者）か。
+// 読む所は形を直に見ずに isAI・isUser・isPairedHost・isVisitor・canAct・workroomOfActor を通す（形を増やしても、この中だけで済むように）。
 // AI の参加の様子: 参加が確定していて（受け入れ済みで準備中でない）ワークルームに入っている AI は入っているワークルーム { id }、
 // 確定していない AI（参加者でない・要求中・準備中）は "none"。
-// 利用者でない者（AI とペアリングしたホスト）は、利用者だけのアクション・項目を行えず、編集ロックで止まる（!isUser で見る）。
+// 利用者でない者（AI とペアリングしたホストとビジター）は、利用者だけのアクション・項目を行えず、編集ロックで止まる（!isUser で見る）。
 // 外（ホスト・AI の口）からは WireActor で来る（actorOfWire）。無ければ利用者
 export type Workroom = "none" | { readonly id: string }
 
@@ -10,8 +11,10 @@ export type Actor =
   | { readonly kind: "user" }
   | { readonly kind: "ai"; readonly workroom: Workroom }
   | { readonly kind: "paired-host"; readonly hostId: string }
+  | { readonly kind: "visitor" }
 
 export const USER: Actor = { kind: "user" }
+export const VISITOR: Actor = { kind: "visitor" }
 // 参加が確定した AI の例（入っているワークルームの id は "room"）と、確定していない AI
 export const AI: Actor = { kind: "ai", workroom: { id: "room" } }
 export const AI_NOT_JOINED: Actor = { kind: "ai", workroom: "none" }
@@ -22,8 +25,10 @@ export const isAI = (actor: Actor): actor is Extract<Actor, { kind: "ai" }> => a
 export const isUser = (actor: Actor): actor is Extract<Actor, { kind: "user" }> => actor.kind === "user"
 export const isPairedHost = (actor: Actor): actor is Extract<Actor, { kind: "paired-host" }> =>
   actor.kind === "paired-host"
-// 書ける者か: 利用者か、ペアリングしたホストか、参加が確定してワークルームに入っている AI（確定していない AI は false）
-export const canAct = (actor: Actor): boolean => !isAI(actor) || typeof actor.workroom === "object"
+export const isVisitor = (actor: Actor): actor is Extract<Actor, { kind: "visitor" }> => actor.kind === "visitor"
+// 書ける者か: 利用者か、ペアリングしたホストか、参加が確定してワークルームに入っている AI（確定していない AI とビジターは false）
+export const canAct = (actor: Actor): boolean =>
+  !isVisitor(actor) && (!isAI(actor) || typeof actor.workroom === "object")
 // ワークルームが無いときの値（ワークルームに入っていない者・管理者のワークルームが無い）
 export const NO_WORKROOM = "none"
 // AI が入っているワークルームの id（利用者・確定していない AI は NO_WORKROOM）

@@ -2,6 +2,7 @@
 // 同じ組を使うステージどうしは、開いているブックやそのタイプが違っても同じ道具になる。
 // 道具の行うアクション（performs）がどれも認可ステップに止められるステージでは、その道具は使えず、組の使える道具を使う（覚えている道具は変えない）
 
+import type { Actor } from "./actor"
 import type { ToolId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import type { ToolDef, ToolSetDef } from "./def/tool"
@@ -43,11 +44,12 @@ export function toolUsable(
   tool: string,
   on: AskedOutermost | null,
   page: string | null,
+  actor: Actor,
 ): boolean {
   const performs = toolDef(catalog, tool).performs ?? []
   if (!on || performs.length === 0) return true
   return performs.some(
-    action => deniedBy(inspect(catalog, actionQuery(catalog, action, on, page ? { page } : undefined))) === null,
+    action => deniedBy(inspect(catalog, actionQuery(catalog, action, on, actor, page ? { page } : undefined))) === null,
   )
 }
 

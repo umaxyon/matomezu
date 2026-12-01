@@ -41,7 +41,9 @@ export function useStageAt(stage: string): StageView | typeof NO_STAGE {
         : null
     }),
   )
-  const tool = useMatomezuState(s => (found ? toolOf(catalog, workspaceOf(s.window, found.id), found.id, s) : null))
+  const tool = useMatomezuState(s =>
+    found ? toolOf(catalog, workspaceOf(s.window, found.id), found.id, s, s.actor) : null,
+  )
   return useMemo(() => (found ? stageView(catalog, found, tool) : NO_STAGE), [catalog, found, tool])
 }
 

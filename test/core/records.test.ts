@@ -1,7 +1,7 @@
 // 対象の定義（レコード）: プラグインが足した種類のデータをアクションが作る・直す・消す（宛先の 1 件と、ほかの同じ種類のレコードを 1 回でまとめて）。確かめは宣言の形、番号は常駐が決める
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { AI, AI_NOT_JOINED, USER } from "../../web/src/core/actor"
+import { AI, AI_NOT_JOINED, USER, VISITOR } from "../../web/src/core/actor"
 import type { ActionDef } from "../../web/src/core/def/action"
 import type { SubjectDef } from "../../web/src/core/def/subject"
 import { type PerformedIn, performIn, permittedIn, type World } from "../../web/src/core/perform-world"
@@ -357,6 +357,28 @@ test("参加が確定していない AI（理由は not-joined）は、レコー
     },
   )
   expect(join).not.toMatchObject({ because: "not-joined" }) // この試験のコントロールセンターは許していないので、断りは参加の確定とは別
+})
+
+test("ビジター（理由は visitor）は、どのアクションも断られる（参加を頼む役のアクションも）", () => {
+  expect(
+    permittedIn(empty, "@ex/rec:card-add", { label: "a" }, undefined, {
+      catalog,
+      controlCenter: CENTER,
+      actor: VISITOR,
+    }),
+  ).toEqual({
+    ok: false,
+    reason: "not-allowed",
+    because: "visitor",
+  })
+  const join = permittedIn(
+    empty,
+    "@matomezu/base:participant-request",
+    { ai: "a", model: "m", env: "e", link: "l" },
+    undefined,
+    { catalog, controlCenter: CENTER, actor: VISITOR },
+  )
+  expect(join).toEqual({ ok: false, reason: "not-allowed", because: "visitor" })
 })
 
 test("ロックしたレコードをロックの印を外す形で変えるのを、AI には守らせず、利用者の外す操作だけを通す（印を信じず実際の差分で見る）", () => {

@@ -1,6 +1,6 @@
 // インスタンスのコマンドを引き、呼ばれた場所の様子からコマンドを出すか・押せるかを決める操作
 
-import { USER } from "../../core/actor"
+import type { Actor } from "../../core/actor"
 import type { CommandId, CommandTable } from "../../core/catalog"
 import type { CoreCatalog } from "../../core/core-catalog"
 import type { NO_CONTROL_CENTER, Where } from "../../core/def/action"
@@ -102,6 +102,7 @@ export function screenCommandContext(
   const ctx: ScreenCommandContext = {
     catalog,
     controlCenter,
+    actor: state.actor,
     screen: calledScreen(screen),
     arrangement: { id: win.arrangement },
     settings,
@@ -156,7 +157,7 @@ export function commandContext(
       withWorkspace(
         {
           ...screenCommandContext(catalog, controlCenter, state, stageId, command),
-          stage: stageView(catalog, stage, toolOf(catalog, workspace, stageId, state)),
+          stage: stageView(catalog, stage, toolOf(catalog, workspace, stageId, state, state.actor)),
           book,
           outsideBinder: (entry?.kind === "binder" && outsideBinderIn(state, entry.id)) || NO_OUTSIDE_BINDER,
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
@@ -219,11 +220,12 @@ function makeCalled(defs: Assembled, state: MatomezuState, at: string, id: Comma
   return ctx ? { def, ctx, asked: askedOf(defs, state) } : null
 }
 
-// 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンターと、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
-type Asked = { catalog: CoreCatalog; controlCenter: CommandContext["controlCenter"] } & WithSource
+// 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンター・この窓で行う者と、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
+type Asked = { catalog: CoreCatalog; controlCenter: CommandContext["controlCenter"]; actor: Actor } & WithSource
 const askedOf = (defs: Assembled, state: MatomezuState): Asked => ({
   catalog: defs.catalog.core,
   controlCenter: defs.controlCenter,
+  actor: state.actor,
   [SOURCE]: sourceOf(state.records),
 })
 
@@ -295,11 +297,11 @@ function permitted(c: Called, state: MatomezuState, given: Given, answers?: Answ
       (given.length === 1 && c.def.from === "screen" && c.def.performsWith?.(ctx, arg as never)) || UNKNOWN_PERFORMED
     if (named !== UNKNOWN_PERFORMED) {
       const world = worldOf(state)
-      const asUser = { catalog: ctx.catalog, controlCenter: ctx.controlCenter, actor: USER }
-      return named.every(n => permittedIn(world, n.action, n.args, undefined, asUser).ok)
+      const as = { catalog: ctx.catalog, controlCenter: ctx.controlCenter, actor: asked.actor }
+      return named.every(n => permittedIn(world, n.action, n.args, undefined, as).ok)
     }
     return actions.some(
-      action => inspect(ctx.catalog, actionQuery(ctx.catalog, action, undefined), asked).value === true,
+      action => inspect(ctx.catalog, actionQuery(ctx.catalog, action, undefined, asked.actor), asked).value === true,
     )
   }
   const ctx = c.ctx
@@ -309,7 +311,7 @@ function permitted(c: Called, state: MatomezuState, given: Given, answers?: Answ
     c.def.permissionScope !== undefined && on !== undefined && ctx.catalog.actions.get(action)?.target === "library"
   const answer = (action: string): Inspected<boolean> =>
     on && onOpened(action)
-      ? inspect(ctx.catalog, openedQuery(action, on, where), asked)
+      ? inspect(ctx.catalog, openedQuery(action, on, asked.actor, where), asked)
       : answerOf(asked, action, on, where, answers)
   const runs = c.def.from !== "screen" && c.def.denied === "runs" // 認可ステップに止められても押せる
   return actions.some(
