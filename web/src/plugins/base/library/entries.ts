@@ -26,7 +26,7 @@ import {
 } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
 import { atOutsideBinderPlace, bookIdOf, foldersOver, inTrash, isKeptSystemFolder } from "../../../core/folders-tree"
-import { type NO_PERMISSION, typeAllows } from "../../../core/inspect"
+import type { NO_PERMISSION } from "../../../core/inspect"
 import type { Book } from "../../../core/schema/book"
 import { leavesOutsideBinder } from "../pages/page-remove"
 import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
@@ -239,13 +239,6 @@ export function overwritten(
   if (isWithin(library.folders, entry, there.id)) return "within"
   if (isKeptSystemFolder(library.folders, there.id, naming.catalog.systemFolders)) return "system-folder"
   return removedEntry(library, there.id)
-}
-
-// ページのタイプ type が、ブックが対象のアクション action を使わせるか（タイプかアクションが機能台帳に無ければ使わせない）
-export function typeLets(catalog: CoreCatalog, action: string, type: string | undefined): boolean {
-  const def = catalog.actions.get(action)
-  const t = type === undefined ? undefined : catalog.pageTypes.get(type)
-  return def !== undefined && t !== undefined && typeAllows(def, t)
 }
 
 // 書庫 library に、フォルダ into の位置 index（言わなければ末尾）へ、id と名前 title の空のフォルダを足した書庫（id がもう在る・置けなければ null）

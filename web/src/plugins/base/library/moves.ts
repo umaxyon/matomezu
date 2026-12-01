@@ -31,7 +31,6 @@ import {
   type WorkKey,
 } from "../../../core/folders"
 import { foldersOver, inTrash, systemFolderIndex, systemFolderOf } from "../../../core/folders-tree"
-import { freshPageId } from "../../../core/ids"
 import type { LineupEntry } from "../../../core/schema/book"
 import { isMoveRefusal, placedEntry, withFolders } from "../utils/placed-entry"
 
@@ -184,8 +183,8 @@ export interface EntryMoved {
 }
 
 // エントリ entry を、フォルダ into の index 番目（動かす物を除いて数える。言わなければ末尾）へ動かした書庫（movedEntry に、バインダの出来方・消え方を足した物。純粋）。
-// into へ入る物は carriedEntry が決める。新しいバインダを作るなら、その id を newId で振り（書庫のページ・フォルダの行の id と重なれば、newId で振り直す。
-// 落とせるかを読むときは、run の外で、書庫に残さない id を振る newId を渡すので）、
+// into へ入る物は carriedEntry が決める。新しいバインダを作るなら、その id を newId で振り（newId は書庫のページ・フォルダの行の id と重ならない値を振る物を渡す。
+// run の文脈の newId は core が重なる値を飛ばし、落とせるかを読むとき〈drop.ts〉は、run の外で、書庫に残さない id を自分で飛ばして振る）、
 // 名前は「元のバインダの名前 - ページの名前」（片方が無題なら、もう片方の名前だけ）で、into の直下の名前と重なれば番号を付け（freeTitle）、
 // into の index 番目に置いてページを入れる。
 // ページが出て空になったブックの外のバインダは、行ごと消す（ブックの中のバインダは、空になっても残る）。動かせなければ、その訳
@@ -210,7 +209,7 @@ export function movedWithBinders(
   if (from.folderRole !== "binder") return "kind"
   if (to.folderRole === "trash" || inTrash(library.folders, entry) || inTrash(library.folders, into)) return "in-trash"
   if (inBackyard(library.folders, entry) || inBackyard(library.folders, into)) return "in-backyard"
-  const id = freshPageId(newId, [...Object.keys(library.pages), ...Object.keys(library.folders)])
+  const id = newId()
   const named = [titleOf(library, "binder", from.id, naming), titleOf(library, "page", entry, naming)]
   const title = freeTitle(named.filter(t => t !== undefined).join(" - "), titlesIn(library, to, naming))
   const binder: BinderFolder = {

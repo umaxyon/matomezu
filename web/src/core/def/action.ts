@@ -125,10 +125,11 @@ export type DelegatedNext<S extends DelegatedSubject> = S extends { book: infer 
 
 // アクションデリゲートが行った答え: 行えば、行った後の値 next と run の結果 result と、run が振った id の数 newIds。
 // 断れば、そのわけ: unknown（無いアクションか、ブック・ページ・書庫が対象でない）・no-page（ブックに無いページ）・bad-args（引数が形に合わない）・
-// not-allowed（その所で使えない）・refused（run が断った。detail は run が返したわけ）
+// not-allowed（その所で使えない）・refused（run が断った。declined は run が返した断り〈Declined〉）
 export type Delegated<N> =
   | { ok: true; next: N; result: unknown; newIds: number }
-  | { ok: false; reason: "unknown" | "no-page" | "bad-args" | "not-allowed" | "refused"; detail?: string }
+  | { ok: false; reason: "unknown" | "no-page" | "bad-args" | "not-allowed" }
+  | { ok: false; reason: "refused"; declined?: Declined }
 
 // アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
 // core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・行う者）と、id の振り方を見る。

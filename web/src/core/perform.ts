@@ -231,7 +231,7 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
       }
       const ran = runAction(c.action, subject, c.args, { ...inner, newId: counted })
       if (!ran) return { ok: false, reason: "refused" }
-      if ("declined" in ran) return { ok: false, reason: "refused", detail: ran.declined }
+      if ("declined" in ran) return { ok: false, reason: "refused", declined: ran }
       if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }
       return { ok: true, next: ran.next, result: ran.result, newIds } as Delegated<never>
     },
