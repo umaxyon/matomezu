@@ -201,7 +201,9 @@ test("フッタの封筒で郵便箱を開け閉めし、受信トレイの中�
   await expect(mailboxPane(page)).toHaveCount(0)
 })
 
-test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退室でもしおりの色を保つ", async ({ page }) => {
+test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退室でもしおりの色を保つ。郵便箱の行にも参加済みの送り手の鳥を出し、退室すると出さない", async ({
+  page,
+}) => {
   await page.goto(BOOK_SCREEN_URL)
   const userAction = async (action: string, args: object, on?: object) => {
     const response = await page.request.post("/api/perform", { data: { actions: [{ action, args, on }] } })
@@ -241,6 +243,11 @@ test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退�
   await expect(page.getByRole("button", { name: "もう一通の鳥の郵便", exact: true }).locator("img")).toBeVisible()
   await expect(envelope).toHaveCSS(background, envelopeColor)
   await expect(bird).toHaveCSS(background, birdColor)
+  const row = (title: string) => rows(page).filter({ hasText: title })
+  await pickFromMenu(page, "郵便箱")
+  await expect(row("もう一通の鳥の郵便").locator("img")).toBeVisible()
+  await expect(row("封筒の郵便").locator("img")).toHaveCount(0)
+  await pickFromMenu(page, "郵便箱")
 
   await userAction("@matomezu/base:participant-remove", {}, { record: participant })
   await expect(bird.locator("svg")).toBeVisible()
@@ -249,6 +256,9 @@ test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退�
   await expect(bird.locator("svg")).toBeVisible()
   await expect(bird).toHaveCSS(background, birdColor)
   await expect(envelope).toHaveCSS(background, envelopeColor)
+  await pickFromMenu(page, "郵便箱")
+  await expect(row("もう一通の鳥の郵便")).toBeVisible()
+  await expect(row("もう一通の鳥の郵便").locator("img")).toHaveCount(0)
 })
 
 test("行き先の無くなった手紙は、郵便箱に「行き先がありません」と出て、行き先のボタンは出ない", async ({ page }) => {

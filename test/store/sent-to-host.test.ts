@@ -21,10 +21,12 @@ const PLACE = "@matomezu/paper:item-place"
 const UPDATE = "@matomezu/base:page-update"
 const settled = () => Promise.resolve()
 type Store = ReturnType<typeof newStore>
+// 置いた箱の名前（どの箱かは置いた x で見分ける）
+const NAMES: Record<number, string> = { 40: "一", 300: "二", 560: "三" }
 const captionsOf = (store: Store) =>
-  (pagesOf(store.state.getState().books.b1!)[0]?.items ?? []).map(i => (i.props as { caption: string }).caption)
-const place = (store: Store, x: number, caption: string) =>
-  store.actions.perform(PLACE, { item: BOX, at: { x, y: 40 }, props: { caption } }, { page: "p1" })
+  (pagesOf(store.state.getState().books.b1!)[0]?.items ?? []).map(i => NAMES[(i as { x: number }).x])
+const place = (store: Store, x: number, _name: string) =>
+  store.actions.perform(PLACE, { item: BOX, at: { x, y: 40 } }, { page: "p1" })
 const rename = (store: Store) => store.actions.perform(UPDATE, { title: "改" }, { page: "q1" })
 
 // b1 は中身を持ち、b2 の q1 はページメタだけの世界

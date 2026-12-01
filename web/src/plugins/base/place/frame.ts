@@ -187,3 +187,18 @@ export function replaceShapePushing(
   const grown = shapesOf(next).find(s => s.id === root)
   return grown ? replacePushing(catalog, page, grown, false) : tidyPage(catalog, next)
 }
+
+// 形 next を、ページの形なら置き換えて紙の中で押し（replacePushing。shrink なら押した列を縮める）、子の形なら置き換えて親の中で押す（縮めない。replaceChild）。
+// どちらも、子の領域より左や上に来た子は、並びを崩さずに右や下へずらす（本文が伸びたときなど。settleChildren）
+export function replaceAnywhere(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  next: PlacedShape,
+  shrink: boolean,
+): ItemPage | typeof CANNOT_PLACE {
+  const found = findShape(page, next.id)
+  if (found === NO_ITEM) return CANNOT_PLACE
+  const parent = found.parent
+  const settled = settleChildren(catalog, next)
+  return parent === PAGE_ITSELF ? replacePushing(catalog, page, settled, shrink) : replaceChild(catalog, page, settled)
+}

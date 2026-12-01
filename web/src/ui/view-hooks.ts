@@ -15,20 +15,15 @@ import { deniedBy, NO_PERMISSION } from "../core/inspect"
 import { type ArgsOf, noPage, type TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
 import { permittedIn } from "../core/perform-world"
-import {
-  findShape,
-  type ItemPage,
-  NO_ITEM,
-  type PlacedItem,
-  type PlacedOf,
-  type PlacedShape,
-  replaceShape,
-} from "../core/placed"
+import { findShape, type ItemPage, NO_ITEM, type PlacedOf } from "../core/placed"
 import type { BinderEntry, Book } from "../core/schema/book"
 import { type Settings, userSetting } from "../core/settings"
+import { pageWithDraft } from "../core/shown-draft"
 import {
   askedOutermostOf,
+  editingDraftOf,
   NO_AREA,
+  NO_EDITING_DRAFT,
   NO_PAGE,
   NO_PAPER,
   NO_STAGE,
@@ -126,7 +121,8 @@ export function useShownBook(): Book | typeof NO_BOOK {
   }, [book, preview])
 }
 
-// 描くページに、ダイアログの下書き（選んでいて、まだ確定していない値。アイテムの項目と、ページの設定の項目）を重ねたページ。
+// 描くページに、下書き（まだ確定していない値）を重ねたページ: ダイアログの下書き（アイテムの項目と中身、ページの設定の項目）と、
+// 描くステージのその場の編集の下書きを、この順に重ねる（core/shown-draft.ts の pageWithDraft）。
 // ページの設定の項目の下書きは、ページを名指した下書きならそのページにだけ、ページを名指さない下書き（ブックのページをまとめて変えるダイアログ）なら、そのブックのどのページにも重ねる。
 // プレゼンテーションが描くのに使う（ページを開いていなければ NO_PAGE）
 export function useShownPage(): ItemPage | typeof NO_PAGE {
@@ -134,18 +130,16 @@ export function useShownPage(): ItemPage | typeof NO_PAGE {
   const scope = useScope()
   const outermost = useMatomezuState(s => openedOf(s, scope)?.outermost)
   const preview = useMatomezuState(s => s.dialog?.preview ?? NO_DIALOG_PREVIEW)
+  const editing = useMatomezuState(s => {
+    const st = scope.page?.from === "stage" ? stageIn(s.window, scope.page.stage) : undefined
+    return st ? editingDraftOf(st) : NO_EDITING_DRAFT
+  })
   return useMemo(() => {
-    if (page === NO_PAGE || preview === NO_DIALOG_PREVIEW || preview.outermost !== outermost) return page
-    if (preview.item === undefined)
-      return preview.page === undefined || preview.page === page.id ? withSettings(page, preview.props) : page
-    // ページのアイテムか、どの深さの子の形も
-    const shown = (i: PlacedItem): PlacedItem =>
-      ({ ...i, props: { ...(i.props as object), ...preview.props }, ...preview.content }) as PlacedItem
-    const top = page.items?.find(i => i.id === preview.item)
-    if (top) return { ...page, items: (page.items ?? []).map(i => (i === top ? shown(i) : i)) }
-    const replaced = replaceShape(page, preview.item, s => shown(s) as PlacedShape)
-    return replaced === NO_ITEM ? page : replaced
-  }, [page, outermost, preview])
+    if (page === NO_PAGE) return page
+    const drafted =
+      preview !== NO_DIALOG_PREVIEW && preview.outermost === outermost ? pageWithDraft(page, preview) : page
+    return editing === NO_EDITING_DRAFT ? drafted : pageWithDraft(drafted, editing)
+  }, [page, outermost, preview, editing])
 }
 
 // アクションを行えるか（認可ステップも見る）: 使えれば ok、認可ステップが止めたなら permission にそのステップの id（タイプなどで使えなければ null）。
