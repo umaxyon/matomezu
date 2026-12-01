@@ -30,6 +30,7 @@
 
 ## 使う技術
 
+- 対象のブラウザは、Chrome（Chromium 系）とデスクトップの Safari。e2e での確かめ方は「作業の進め方」の「テスト」
 - 画面は React、状態は Zustand、データの形は Zod（v4）
 - 見た目は CSS 変数と CSS Modules（Tailwind は使わない）。ページの見た目の CSS 変数は「定義と機能台帳」の「テーマ」。スキンの色は `--skin-<スキンキー>`、外観枠の代表色は `--skin-palette-<役割>`（その上の字は `-ink`）、matomezu 外観枠で描くコードの色は `--skin-code-<種類>`
   - 追加プラグイン（見本 `test/added-plugins` も）は、スタイル（CSS）の書き方を問わない（インラインの style・自分の CSS でもよい）

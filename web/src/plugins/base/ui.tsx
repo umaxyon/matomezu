@@ -218,12 +218,10 @@ export {
   useAskRefresh,
   useContextGauge,
   useOwnBookPages,
-  useVisitorRows,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,
   useWorkroomWorkerBook,
-  VisitorIcon,
   WorkerBookPages,
   type WorkroomActions,
 } from "./participant/ui"

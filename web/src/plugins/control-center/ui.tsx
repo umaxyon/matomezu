@@ -6,13 +6,7 @@ import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, MAIL_MARK, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
 import { LIBRARY_AREA_SHOW, MAILBOX_AREA_SHOW, PROJECTS_AREA_SHOW } from "./commands"
-import {
-  CONTROL_CENTER_SCREEN,
-  type Picked,
-  REFRESH_ASK_DIALOG,
-  VISITOR_LEAVE_DIALOG,
-  WORKROOM_LEAVE_DIALOG,
-} from "./control-center"
+import { CONTROL_CENTER_SCREEN, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
 import { LibraryIcon, MailIcon, ProjectIcon } from "./icons"
 import { kit } from "./kit"
 import { LibraryArea } from "./LibraryArea"
@@ -35,7 +29,6 @@ import {
   WORKROOM_FOOTER,
   WORKROOM_ROW_LINE,
 } from "./slots"
-import { VisitorLeaveDialog } from "./VisitorLeaveDialog"
 import { WorkroomFooter } from "./WorkroomFooter"
 import { WorkroomLeaveDialog } from "./WorkroomLeaveDialog"
 
@@ -112,7 +105,6 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
   ],
   dialogViews: {
     [WORKROOM_LEAVE_DIALOG.id]: WorkroomLeaveDialog,
-    [VISITOR_LEAVE_DIALOG.id]: VisitorLeaveDialog,
     [REFRESH_ASK_DIALOG.id]: RefreshAskDialog,
   },
 })

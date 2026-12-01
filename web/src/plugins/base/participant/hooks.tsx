@@ -24,7 +24,7 @@ import {
 import { workroomActivityOf } from "./activity"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
-import { adminRoomOf, type VisitorRow, visitorRows, type WorkroomRow, workroomRows } from "./rows"
+import { adminRoomOf, type WorkroomRow, workroomRows } from "./rows"
 import { ownBookPagesOf } from "./workdesks"
 import { type FoundWorkerBook, foundWorkerBookOf, NO_WORKER_BOOK, workerBookOf, workerBookReadsOf } from "./worker-book"
 import { NOT_CALLED, type Presence } from "./workroom"
@@ -116,15 +116,6 @@ export function useWorkroomRows(): readonly WorkroomRow[] {
     () => workroomRows({ rooms, participants, admin, ready, live, calls, activities }),
     [rooms, participants, admin, ready, live, calls, activities],
   )
-}
-
-// ビジターの行（参加した順）
-export function useVisitorRows(): readonly VisitorRow[] {
-  const participants = useParticipants()
-  const ready = useParticipantReady()
-  const live = useParticipantLive()
-  const calls = useParticipantCalls()
-  return useMemo(() => visitorRows({ participants, ready, live, calls }), [participants, ready, live, calls])
 }
 
 // アクションを 1 件行う関数（useActions の perform）。成功なら ok が true で result を持ち、断られたら ok が false

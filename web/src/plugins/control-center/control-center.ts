@@ -63,11 +63,10 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
 })
 
 // 選んでいる物（画面の場所に入れるプラグイン状態。スクリーン 1 枚ごとの値で、履歴には積まない）: 種類の id（kind）とレコードの id。どれか 1 つだけを選ぶ。
-// ワークルーム（base の workroom）とビジター（base の participant）はフッタフレームのワークルームの詳しい所にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
+// ワークルーム（base の workroom）はフッタフレームのワークルームの詳しい所にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
 // ほかのプラグインは、宣言の id で書く（ほかのホストの行など）。選んだ物が無くなれば、選んでいないのと同じ
 // フッタフレームのワークルームの詳しい所にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
 export const WORKROOM_KIND = "@matomezu/base:workroom"
-export const PARTICIPANT_KIND = "@matomezu/base:participant"
 const PICKED_SCHEMA = z.object({ kind: z.string().min(1), id: z.string().min(1) })
 export type Picked = z.infer<typeof PICKED_SCHEMA>
 export const PICKED = kit.definePluginState({
@@ -98,6 +97,3 @@ export const WORKROOM_LEAVE_DIALOG = kit.defineDialogWith<{ workroom: string }>(
 export const REFRESH_ASK_DIALOG = kit.defineDialogWith<{ workroom: string; participant: string }>()({
   id: "refresh-ask",
 })
-
-// ビジターを外す確認のダイアログ。外すビジターの参加者の id を受け取る
-export const VISITOR_LEAVE_DIALOG = kit.defineDialogWith<{ participant: string }>()({ id: "visitor-leave" })

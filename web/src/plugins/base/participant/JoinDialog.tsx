@@ -1,6 +1,5 @@
-// 参加要求を受け入れるダイアログ: 一番上で参加者区分（ワーカーかビジター）を選ぶ。ビジターはワークルームを持たないので、ワークルームの名前・鳥・配色の入力Formを出さない
-// （AI がビジターとして頼んだ要求は、ビジターとしてだけ受け入れる）。受け入れたら、ようこそのダイアログに替える。
-// ワーカーなら: 新しく始める（ワークルームの名前・鳥・配色を 1 度に決める。ワークルームを作って入れる）か、
+// 参加要求を受け入れるダイアログ: 受け入れたら、ようこそのダイアログに替える。
+// 新しく始める（ワークルームの名前・鳥・配色を 1 度に決める。ワークルームを作って入れる）か、
 // 引き継げるワークルーム（空室か、いる参加者が生きていないワークルーム）に入る（一覧から選ぶ。名前・鳥・配色はワークルームのまま）かを選ぶ（引き継げるワークルームがなければ、新しく始めるだけ）。
 // 名前の初めは AI が頼んだ名前か元のセッション名。鳥は 5 羽から 1 つ（同じ鳥を何人に当ててもよい）、配色は 20 個から 1 つ（選ばなければ、鳥の元の配色）。配色を選ぶと、5 羽ともその配色に塗り替わる。
 // 同じ名前のワークルームに、生きている参加者がいる間は決められない。名前が引き継げるワークルームと同じなら、最後に引き継ぐか、前のワークルームを消して新しく始めるかを確かめる。
@@ -29,37 +28,16 @@ import { nameInUse, occupantOf, takeable } from "./workroom"
 export function ParticipantJoinDialog({ args, onClose }: DialogProps<{ participant: string }>) {
   const t = useMessages(kit)
   const first = useParticipants().find(p => p.id === args.participant && p.state === "requested")
-  // 選んでいる参加者区分（題もこれで替わる。ビジターはワークルームに入れないので「参加を受け入れます」）
-  const [category, setCategory] = useState<Category>(first?.as === "visitor" ? "visitor" : "worker")
   return (
-    <Dialog
-      title={category === "visitor" ? t("Accept the participant") : t("Join the workroom")}
-      width={460}
-      onClose={onClose}
-    >
-      {first ? (
-        <JoinForm participant={args.participant} category={category} setCategory={setCategory} onClose={onClose} />
-      ) : (
-        <p>{t("Already answered")}</p>
-      )}
+    <Dialog title={t("Join the workroom")} width={460} onClose={onClose}>
+      {first ? <JoinForm participant={args.participant} onClose={onClose} /> : <p>{t("Already answered")}</p>}
     </Dialog>
   )
 }
 
 type Mode = "new" | "takeover"
-type Category = "worker" | "visitor"
 
-function JoinForm({
-  participant,
-  category,
-  setCategory,
-  onClose,
-}: {
-  participant: string
-  category: Category
-  setCategory: (c: Category) => void
-  onClose: () => void
-}) {
+function JoinForm({ participant, onClose }: { participant: string; onClose: () => void }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const { perform, showToast, openDialog } = useActions()
@@ -69,7 +47,6 @@ function JoinForm({
   const isAlive = useIsAlive()
   const nowMs = useNow(30_000) // 生きているかは時が経つと変わる
   const first = participants.find(p => p.id === participant)
-  const askedVisitor = first?.as === "visitor"
   const form = useId()
   const presenceOf = usePresenceOf()
   const quiet = takeable(rooms, participants, presenceOf, isAlive, nowMs)
@@ -98,7 +75,6 @@ function JoinForm({
     { record: participant },
   ).ok
   const allowedAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: "-" }, { record: participant }).ok
-  const allowedVisitor = useAllowedOn(PARTICIPANT_ACCEPT.id, { as: "visitor" }, { record: participant }).ok
   const refused = (done: Parameters<typeof refusalMessage>[1]) =>
     showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not answer the request")) })
   const allowedCancel = useAllowedOn(PARTICIPANT_CANCEL.id, {}, { record: participant }).ok
@@ -126,18 +102,12 @@ function JoinForm({
   }
   // OK: 名前が引き継げるワークルームと同じ、または一覧から選んだなら、最後に確かめる
   const submit = () => {
-    if (category === "visitor") accept({ as: "visitor" })
-    else if (mode === "takeover") {
+    if (mode === "takeover") {
       if (chosen) setConfirming({ target: chosen, discardable: false })
     } else if (sameQuiet) setConfirming({ target: sameQuiet, discardable: true })
     else accept({ newWorkroom: room })
   }
-  const ready =
-    category === "visitor"
-      ? allowedVisitor
-      : mode === "takeover"
-        ? chosen !== undefined && allowedAccept
-        : trimmed !== "" && !inUse && allowedNew
+  const ready = mode === "takeover" ? chosen !== undefined && allowedAccept : trimmed !== "" && !inUse && allowedNew
   if (confirming) {
     const { target, discardable } = confirming
     const stillQuiet = quiet.some(r => r.id === target.id)
@@ -174,24 +144,7 @@ function JoinForm({
   }
   return (
     <Form id={form} ready={ready} onSubmit={submit}>
-      {askedVisitor ? (
-        <p className={styles.paletteName}>{t("Asked to join as a visitor")}</p>
-      ) : (
-        <Field label={t("Participant category")}>
-          {() => (
-            <fieldset className={styles.modes} aria-label={t("Participant category")}>
-              {(["worker", "visitor"] as const).map(c => (
-                <label key={c} className={styles.mode}>
-                  <input type="radio" name="join-category" checked={category === c} onChange={() => setCategory(c)} />
-                  {t(c === "worker" ? "Worker" : "Visitor")}
-                </label>
-              ))}
-            </fieldset>
-          )}
-        </Field>
-      )}
-      {category === "visitor" ? <p className={styles.paletteName}>{t("Only reads. Has no workroom.")}</p> : null}
-      {category === "worker" && quiet.length > 0 && (
+      {quiet.length > 0 && (
         <fieldset className={styles.modes} aria-label={t("Join the workroom")}>
           {(["new", "takeover"] as const).map(m => (
             <label key={m} className={styles.mode}>
@@ -201,7 +154,7 @@ function JoinForm({
           ))}
         </fieldset>
       )}
-      {category === "visitor" ? null : mode === "takeover" ? (
+      {mode === "takeover" ? (
         <Field label={t("Choose who to take over")}>
           {() => (
             <fieldset className={styles.takeable} aria-label={t("Choose who to take over")}>
