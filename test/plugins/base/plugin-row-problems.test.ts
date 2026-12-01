@@ -19,13 +19,24 @@ test("手元の読めない物のフォルダにある物だけ数え、全部�
   expect(rowProblemsOf("@foo/stamps", PROBLEMS, here, [])).toEqual({
     unreadable: { count: 2, pages: true },
     warned: false,
+    unmet: [],
   })
   expect(rowProblemsOf("@foo/art", PROBLEMS, here, [])).toEqual({
     unreadable: { count: 2, pages: false },
     warned: true,
+    unmet: [],
   })
-  expect(rowProblemsOf("@foo/none", PROBLEMS, here, ["@foo/none"])).toEqual({ unreadable: null, warned: true })
-  expect(rowProblemsOf("@foo/stamps", undefined, here, [])).toEqual({ unreadable: null, warned: false })
+  expect(rowProblemsOf("@foo/none", PROBLEMS, here, ["@foo/none"])).toEqual({
+    unreadable: null,
+    warned: true,
+    unmet: [],
+  })
+  expect(rowProblemsOf("@foo/stamps", undefined, here, [])).toEqual({ unreadable: null, warned: false, unmet: [] })
+})
+
+test("足りない依存先は、常駐が組んだ訳をそのまま行に渡す", () => {
+  const unmet = [{ kind: "off" as const, dependency: "@foo/parts" }]
+  expect(rowProblemsOf("@foo/lane", { ...PROBLEMS, unmet: { "@foo/lane": unmet } }, [], []).unmet).toEqual(unmet)
 })
 
 test("外した行: 同じ id の行が動いていればフォルダの名前を添え、数はそちらの行に出す", () => {

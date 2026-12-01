@@ -2,9 +2,8 @@
 // 実装は常駐に頼むもの（server.ts）。テストはメモリに持つもの（test/host-client/memory.ts）を使う
 
 import type { AssetPut } from "../core/assets"
-import type { BROKEN } from "../core/folders"
 import type { PageUsers } from "../core/page-users"
-import type { MovedIfOff, Purged, UnreadableNotice } from "../core/unreadable"
+import type { IfOff, Purged, UnreadableNotice } from "../core/unreadable"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type {
@@ -52,7 +51,7 @@ export interface HostClient {
   // 読めない物のフォルダの直下の物 id を完全に消すのを頼む（変わった行は知らせで入る）。常駐が断るか（200 でない）つながらなければ E407 を投げる
   purgeUnreadable(id: string): Promise<Purged>
   // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E408 を投げる
-  movedIfOff(ids: readonly string[]): Promise<readonly MovedIfOff[] | typeof BROKEN>
+  movedIfOff(ids: readonly string[]): Promise<IfOff>
   // ページ ids のそれぞれを使っている見える所のページを、常駐に引いてもらう（完全に消す前の確かめ）。常駐が断るか（200 でない）つながらなければ E419 を投げる
   pageUsers(ids: readonly string[]): Promise<PageUsers>
   // アセット asset を指すページの id を、常駐に書庫の全部から引いてもらう（落としたファイルと同じ物探し。窓の表は変えない）。

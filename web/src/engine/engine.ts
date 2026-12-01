@@ -82,10 +82,11 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string): str
   let used = added
   let disabled: string[] = []
   if (settings !== undefined) {
-    const all = assemble([...BUILTIN, ...added], BUILTIN_CONTROL_CENTER)
+    // 有効の設定の項目はビルトインプラグインの物なので、ビルトインプラグインだけで組んだ台帳で読む（無効にする物の定義を入れて組むと、それが名指す依存先が無いときに組めない）
+    const builtin = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
     const off = new Set(
       disabledPluginsOf(
-        all.catalog.core,
+        builtin.catalog.core,
         restoreSettings(JSON.parse(settings)),
         added.map(p => p.id),
       ),

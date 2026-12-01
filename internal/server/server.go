@@ -23,8 +23,8 @@
 //	POST /api/update/ask {"workroom"} ワークルーム（id）の、参加が確定した AI に、版を上げるよう頼む（起こす知らせ）。{"ok": true} か、そこに AI がいなければ {"ok": false, "reason": "no-recipient"}  … 画面から
 //	POST /api/unreadable/purge {"id"} 読めない物のフォルダの直下の物 id を、中の物の行ごと完全に消す（アクションでなく、窓の履歴に入らない）。
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
-//	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物（書かない）。
-//	                      {"ok", "moved": [{"id", "kind", "holder", "code", "type"}]} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken"}  … 画面から
+//	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる、今動いている追加プラグイン（書かない）。
+//	                      {"ok", "moved": [{"id", "kind", "holder", "code", "type"}], "stops": [id]} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops"}  … 画面から
 //	POST /api/view        {"client", "view", "editLocks", "recordLocks", "focused", "seq"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
 //	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）  … 画面から
@@ -477,8 +477,8 @@ func (o Options) purgeUnreadable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true})
 }
 
-// movedIfOff は、画面の口: 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物（書かない）。
-// 読めない物のフォルダの行が形に合わなければ { ok: false, reason: "broken" }
+// movedIfOff は、画面の口: 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物 moved と、依存先が足りなくなって止まる、今動いている追加プラグイン stops（書かない）。
+// 読めない物のフォルダの行が形に合わなければ { ok: false, reason: "broken", stops }
 func (o Options) movedIfOff(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs []string `json:"ids"`
@@ -487,19 +487,19 @@ func (o Options) movedIfOff(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body must be {\"ids\"}", http.StatusBadRequest)
 		return
 	}
-	moved, broken, err := o.Hub.MovedIfOff(req.IDs)
+	moved, broken, stops, err := o.Hub.MovedIfOff(req.IDs)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if broken {
-		writeJSON(w, map[string]any{"ok": false, "reason": "broken"})
+		writeJSON(w, map[string]any{"ok": false, "reason": "broken", "stops": stops})
 		return
 	}
 	if moved == nil {
 		moved = []engine.MovedUnit{}
 	}
-	writeJSON(w, map[string]any{"ok": true, "moved": moved})
+	writeJSON(w, map[string]any{"ok": true, "moved": moved, "stops": stops})
 }
 
 // pageUsers は、画面の口: ページ ids のそれぞれを使っている見える所のページ（{ users: { id: [ページの id] }, sure }。書かない）
