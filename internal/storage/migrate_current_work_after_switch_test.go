@@ -1,0 +1,40 @@
+package storage
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+// チケットを指すカレントワークで afterSwitch の無い物に "start" を足す。none の物・もう値のある物は変えない
+func TestCurrentWorkAfterSwitchIsAdded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	beforeMigration(t, path, 52,
+		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:current-work', '[]')`,
+		`CREATE TABLE rec_2 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
+		`INSERT INTO rec_2 VALUES
+			('w1', '{"id":"w1","ticket":"t1"}', 1, 'x'),
+			('w2', '{"id":"w2","ticket":"none"}', 1, 'x'),
+			('w3', '{"id":"w3","ticket":"t3","afterSwitch":"wait"}', 1, 'x')`,
+		`INSERT INTO records VALUES
+			('@matomezu/taskboard:current-work', 'w4', '{"id":"w4","ticket":"t4"}', 1, 'x')`,
+	)
+	db := open(t, path).(*sqliteStorage).db
+	body := func(q string) string {
+		var b string
+		if err := db.QueryRow(q).Scan(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	want := map[string]string{
+		`SELECT body FROM rec_2 WHERE id = 'w1'`:   `{"afterSwitch":"start","id":"w1","ticket":"t1"}`,
+		`SELECT body FROM rec_2 WHERE id = 'w2'`:   `{"id":"w2","ticket":"none"}`,
+		`SELECT body FROM rec_2 WHERE id = 'w3'`:   `{"id":"w3","ticket":"t3","afterSwitch":"wait"}`,
+		`SELECT body FROM records WHERE id = 'w4'`: `{"afterSwitch":"start","id":"w4","ticket":"t4"}`,
+	}
+	for q, w := range want {
+		if got := body(q); got != w {
+			t.Errorf("%s: got %s, want %s", q, got, w)
+		}
+	}
+}

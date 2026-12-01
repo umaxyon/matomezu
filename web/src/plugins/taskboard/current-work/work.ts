@@ -81,13 +81,38 @@ export function openTicketsIn(records: ActionContext["records"]): {
   return { tickets, projectOf: id => parsed(PROJECT.record, projects[id]) }
 }
 
-// ワークルーム workroom のカレントワークを ticket（チケットの id か none）にする、others の 1 件。
-// afterSwitch は、担当に入れてカレントワークにした者が決めた、そのあと始めるか待つか（makeCurrent。書き直せば落ちる）
-export const currentWorkSet = (workroom: string, ticket: string, afterSwitch?: AfterSwitch) => ({
-  subject: CURRENT_WORK_ID,
-  id: workroom,
-  record: { id: workroom, ticket, ...(afterSwitch ? { afterSwitch } : {}) },
-})
+// カレントワークのレコードの形（定義 CURRENT_WORK の record。定義より先に使う）
+type WorkRecord = { id: string; ticket: string; afterSwitch?: AfterSwitch; waitTickets?: string[] }
+
+// カレントワーク work を書く、others の 1 件
+export const currentWorkWrite = (work: WorkRecord) => ({ subject: CURRENT_WORK_ID, id: work.id, record: work })
+
+// ワークルーム workroom の待機指定を waitTickets にしたカレントワーク（前のレコード prev の、今の作業と afterSwitch はそのまま。無ければ none）
+export function withWaitTickets(
+  workroom: string,
+  prev: WorkRecord | undefined,
+  waitTickets: readonly string[],
+): WorkRecord {
+  const { waitTickets: _, ...kept } = prev ?? { id: workroom, ticket: NO_TICKET }
+  return { ...kept, ...(waitTickets.length > 0 ? { waitTickets: [...waitTickets] } : {}) }
+}
+
+// ワークルーム workroom のカレントワーク（前のレコード prev）を ticket（チケットの id か none）に替えた物。
+// チケットに替えたら、そのチケットに待機指定があれば待ち（wait）、無ければ始める（start）。使った待機指定は消す
+export function switchedWork(workroom: string, ticket: string, prev: WorkRecord | undefined): WorkRecord {
+  const waits = prev?.waitTickets ?? []
+  const left = waits.filter(t => t !== ticket)
+  return {
+    id: workroom,
+    ticket,
+    ...(ticket === NO_TICKET ? {} : { afterSwitch: waits.includes(ticket) ? "wait" : "start" }),
+    ...(left.length > 0 ? { waitTickets: left } : {}),
+  }
+}
+
+// ワークルーム workroom のカレントワーク（前のレコード prev）を ticket に替える、others の 1 件
+export const currentWorkSet = (workroom: string, ticket: string, prev: WorkRecord | undefined) =>
+  currentWorkWrite(switchedWork(workroom, ticket, prev))
 
 // プロジェクトが before から after に変わったとき（レーンの作業中の印を付けた・外した、レーンを消した）の、カレントワークの直し（others）。
 // tickets はそのプロジェクトのチケット、works は読んだカレントワーク、open は担当のいるチケット全部とプロジェクトの引き方（openTicketsIn）。
@@ -99,10 +124,11 @@ export function currentWorkOnLanes(
   before: Project,
   after: Project,
   tickets: readonly (TicketLike & { id: string })[],
-  works: readonly { id: string; ticket: string }[],
+  works: readonly WorkRecord[],
   open: { tickets: readonly (TicketLike & { id: string })[]; projectOf: (id: string) => Project | undefined },
 ): ReturnType<typeof currentWorkSet>[] {
   const byId = new Map(tickets.map(t => [t.id, t]))
+  const prev = new Map(works.map(w => [w.id, w]))
   const now = new Map(works.map(w => [w.id, w.ticket]))
   const was = new Map(now)
   for (const w of works) {
@@ -117,15 +143,20 @@ export function currentWorkOnLanes(
       now.set(room, t.id)
     }
   return [...now].flatMap(([room, ticket]) =>
-    (was.get(room) ?? NO_TICKET) === ticket ? [] : [currentWorkSet(room, ticket)],
+    (was.get(room) ?? NO_TICKET) === ticket ? [] : [currentWorkSet(room, ticket, prev.get(room))],
   )
 }
 
-const CURRENT_WORK_RECORD = z.strictObject({
-  id: z.string().min(1),
-  ticket: z.string().min(1), // チケットの id か none
-  afterSwitch: z.enum(AFTER_SWITCH).optional(), // 担当に入れてカレントワークにした者が決めた、そのあと始めるか待つか（makeCurrent）
-})
+const CURRENT_WORK_RECORD = z
+  .strictObject({
+    id: z.string().min(1),
+    ticket: z.string().min(1), // チケットの id か none
+    // そのチケットになったあと始めるか待つか（ticket が none でなければある。待機指定があったら wait、無ければ start）
+    afterSwitch: z.enum(AFTER_SWITCH).optional(),
+    // 待機指定: このワークルームのカレントワークになったら待つチケットの id（なったときに使って消す。担当から外れたら消す）
+    waitTickets: z.array(z.string().min(1)).min(1).optional(),
+  })
+  .refine(w => (w.ticket === NO_TICKET) === (w.afterSwitch === undefined))
 
 // 形 schema に合えばその値、合わなければ undefined
 const parsed = <T>(schema: z.ZodType<T>, value: unknown): T | undefined => {
@@ -137,7 +168,7 @@ export const CURRENT_WORK = kit.defineSubject({
   id: "current-work",
   title: "current work",
   aiDescription:
-    "The current work of a workroom (the record's id is the workroom's id): ticket is the ticket the workroom is working on now, or none. Its current ticket is that ticket while the workroom is one of its assignees and it is in a working lane of its project. It is filled when a ticket that a workroom with no current work is assigned to comes into a working lane (or the workroom is assigned to a ticket in a working lane), changed with ticket-start. When the current ticket ends (ticket-leave, the ticket is completed or removed, or leaves the working lanes, also when the working mark of its lane is taken off, or the workroom's assignment), the only other ticket assigned to the workroom in working lanes becomes its current ticket; with none or several, it is none (with several, the workroom's AI is told them, and asks the user which one to start with ticket-start). When a lane gets the working mark, a workroom with no current work that is assigned to a ticket in that lane gets that ticket (the most recently updated one). afterSwitch is there when the administrator's AI or the user made the ticket the workroom's current work with makeCurrent of ticket-add or ticket-update: start (its AI starts it without waiting) or wait (its AI waits for the user's instructions); it goes when the current work changes again.",
+    "The current work of a workroom (the record's id is the workroom's id): ticket is the ticket the workroom is working on now, or none. Its current ticket is that ticket while the workroom is one of its assignees and it is in a working lane of its project. It is filled when a ticket that a workroom with no current work is assigned to comes into a working lane (or the workroom is assigned to a ticket in a working lane), changed with ticket-start. When the current ticket ends (ticket-leave, the ticket is completed or removed, or leaves the working lanes, also when the working mark of its lane is taken off, or the workroom's assignment), the only other ticket assigned to the workroom in working lanes becomes its current ticket; with none or several, it is none (with several, the workroom's AI is told them, and asks the user which one to start with ticket-start). When a lane gets the working mark, a workroom with no current work that is assigned to a ticket in that lane gets that ticket (the most recently updated one). waitTickets (the waiting marks, set with waitingAssignees of ticket-add or ticket-update) are the tickets the workroom's AI is to wait with: when one of them becomes its current ticket, in whatever way, afterSwitch is wait (its AI waits for the user's instructions, also after its conversation is cleared) and the mark goes; otherwise afterSwitch is start (its AI starts it without waiting). afterSwitch is there while ticket is not none. A mark also goes when the workroom leaves the ticket's assignees or the ticket is removed.",
   record: CURRENT_WORK_RECORD,
   refers: w => (w.ticket === NO_TICKET ? [] : [{ subject: TICKET.id, id: w.ticket }]),
   keys: {
@@ -160,7 +191,7 @@ export const CURRENT_WORK = kit.defineSubject({
     return {
       kind: "working",
       key: { subject: TICKET.id, id: current.ticket.id },
-      ...(work?.afterSwitch ? { afterSwitch: work.afterSwitch } : {}),
+      afterSwitch: work?.afterSwitch ?? "start", // カレントチケットがあれば、レコードは none でないので afterSwitch を持つ
     }
   },
   // カレントチケットでなくなったチケットの今: 消した、完了した、担当から外れた、作業中のレーンに無い、まだカレントチケットになれる、の先に当たる物
@@ -225,6 +256,8 @@ export const currentWorksOf = (ctx: Pick<ActionContext, "records">): CurrentWork
 //   担当で作業中のレーンにある物が 1 枚ならそれ、0 枚か 2 枚以上なら none）
 // - 新しくカレントチケットになれたワークルーム（担当に入った・作業中のレーンに入った）で、カレントワークが none の物は、このチケットにする。
 //   ほかのチケットを指したまま古くなったカレントワーク（そのレーンの作業中の印を外したなど）は、ここでは埋めない（そのチケットを読まないため）
+// - 担当から外れたワークルーム（チケットを消したら担当だった全部）の待機指定から、このチケットを消す。
+// 同じワークルームを 2 度書かないよう、ワークルームごとに 1 件へ畳んで返す
 export function currentWorkChanges(
   before: Ticket | "none",
   after: Ticket | "removed",
@@ -237,15 +270,30 @@ export function currentWorkChanges(
   const can = (t: Ticket | "none" | "removed", w: string) =>
     t !== "none" && t !== "removed" && isCurrentFor(t, w, project)
   const byRoom = new Map(works.map(w => [w.id, w]))
-  const emptied = works
-    .filter(w => w.ticket === id && !can(after, w.id))
-    .map(w => currentWorkSet(w.id, open ? nextWorkOf(w.id, open.tickets, open.projectOf, [id]) : NO_TICKET))
-  const filled =
-    after === "removed"
-      ? []
-      : after.assignees
-          .filter(w => can(after, w) && !can(before, w))
-          .filter(w => (byRoom.get(w)?.ticket ?? NO_TICKET) === NO_TICKET)
-          .map(w => currentWorkSet(w, id))
-  return [...emptied, ...filled]
+  const next = new Map<string, WorkRecord>()
+  const of = (room: string) => next.get(room) ?? byRoom.get(room)
+  const left =
+    before === "none" ? [] : before.assignees.filter(w => after === "removed" || !after.assignees.includes(w))
+  for (const room of left) {
+    const waits = of(room)?.waitTickets
+    if (waits?.includes(id))
+      next.set(
+        room,
+        withWaitTickets(
+          room,
+          of(room),
+          waits.filter(t => t !== id),
+        ),
+      )
+  }
+  for (const w of works.filter(w => w.ticket === id && !can(after, w.id)))
+    next.set(
+      w.id,
+      switchedWork(w.id, open ? nextWorkOf(w.id, open.tickets, open.projectOf, [id]) : NO_TICKET, of(w.id)),
+    )
+  if (after !== "removed")
+    for (const room of after.assignees)
+      if (can(after, room) && !can(before, room) && (byRoom.get(room)?.ticket ?? NO_TICKET) === NO_TICKET)
+        next.set(room, switchedWork(room, id, of(room)))
+  return [...next.values()].map(currentWorkWrite)
 }
