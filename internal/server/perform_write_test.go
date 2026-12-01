@@ -52,8 +52,8 @@ func bulkHub(t *testing.T, more ...string) (*Hub, *refusing, *client) {
 		t.Fatal(err)
 	}
 	cleanup(t, hub.CloseAll)
-	c := hub.Join()
-	cleanup(t, func() { hub.Leave(c) })
+	c := hub.Join("")
+	cleanup(t, func() { hub.Leave(c.conn) })
 	<-c.ch // hello
 	r.applied = 0
 	return hub, r, c
@@ -258,8 +258,8 @@ func TestPerformChangesNothingWhenTheWriteFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, hub.CloseAll)
-	c := hub.Join()
-	defer hub.Leave(c)
+	c := hub.Join("")
+	defer hub.Leave(c.conn)
 	<-c.ch // hello
 
 	do := func() (Performed, error) {
@@ -326,8 +326,8 @@ func TestRevertOfTwoBooksIsOneWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, hub.CloseAll)
-	c := hub.Join()
-	defer hub.Leave(c)
+	c := hub.Join("")
+	defer hub.Leave(c.conn)
 	<-c.ch // hello
 
 	seq := int64(0)

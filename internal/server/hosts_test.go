@@ -89,7 +89,7 @@ func TestTheHostEntranceFollowsTheSetting(t *testing.T) {
 	if s := waitHost(t, h, func(s HostStatus) bool { return s.HostID != "" }); s.Open || s.Name != "desk" {
 		t.Fatalf("before = %+v", s)
 	}
-	w := h.Join()
+	w := h.Join("")
 	<-w.ch // hello
 
 	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u","@matomezu/network:host-name":"Masa の Mac"}`)
@@ -163,7 +163,7 @@ func TestTheHostEntranceTellsWhenItStops(t *testing.T) {
 	testHost(t, h, 0, &saved)
 	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
 	waitHost(t, h, func(s HostStatus) bool { return s.Open })
-	w := h.Join()
+	w := h.Join("")
 	<-w.ch // hello
 	e := h.entrance.Load()
 	e.mu.Lock()

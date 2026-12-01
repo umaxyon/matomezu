@@ -26,7 +26,7 @@ func TestAWindowCutForAFullBufferTakesItsWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := h.Join()
+	c := h.Join("")
 	if ok, err := h.SetWindowWarnings(c.id, json.RawMessage(`[{"code":"W016","plugin":"acme","params":{"widget":"acme:w","target":"acme:x","slot":"top"}}]`)); !ok || err != nil {
 		t.Fatalf("set = %v %v", ok, err)
 	}
@@ -35,7 +35,7 @@ func TestAWindowCutForAFullBufferTakesItsWarnings(t *testing.T) {
 	}
 	h.mu.Lock()
 	for range clientBuffer { // hello と合わせて 1 つあふれる
-		h.send(c, "ping", nil)
+		h.send(c.conn, "ping", nil)
 	}
 	h.mu.Unlock()
 	if got := strings.Join(h.Warnings(), "\n"); strings.Contains(got, "W016") {

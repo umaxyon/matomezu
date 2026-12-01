@@ -5,9 +5,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // 画面からの入口は、画面 cookie を持たないブラウザ（cookie が無い・違う）には、どれも断る（reset-for-test などテストの用意の入口は対象外）
@@ -395,5 +398,37 @@ func TestUserAgentNames(t *testing.T) {
 		if b, o := userAgentOf(c.ua); b != c.browser || o != c.os {
 			t.Errorf("%s = %q %q; want %q %q", c.ua, b, o, c.browser, c.os)
 		}
+	}
+}
+
+// 窓の id を名指す頼み（中身を持つ物・見ているもの・warning・ログ・アクション・読み直し）は、その窓をつないだブラウザからだけ受け、ほかのブラウザからは知らない窓と同じに断る
+func TestAWindowIsNamedOnlyByTheBrowserThatOpenedIt(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	s, hub := newServerOn(t, Options{Cookies: p}, store)
+	other, _ := p.Redeem(p.NewCode(), Visit{})
+	name := strings.Split(testCookie(s.URL), "=")[0]
+	mine := hub.Join(hashOf(strings.SplitN(testCookie(s.URL), "=", 2)[1]))
+	cleanup(t, func() { hub.Leave(mine.conn) })
+	theirs := map[string]string{"Cookie": name + "=" + other}
+	for _, c := range []struct{ method, path, body string }{
+		{"POST", "/api/hold", `{"client":"` + mine.id + `","entries":[]}`},
+		{"POST", "/api/view", `{"client":"` + mine.id + `","view":{},"focused":true}`},
+		{"POST", "/api/warnings", `{"client":"` + mine.id + `","warnings":[]}`},
+		{"POST", "/api/log", `{"client":"` + mine.id + `","lines":[]}`},
+		{"POST", "/api/perform", `{"client":"` + mine.id + `","seq":1,"actions":[{"action":"@matomezu/base:settings-set","args":{}}]}`},
+		{"GET", "/api/data?client=" + mine.id, ""},
+	} {
+		if code, body := send(t, c.method, s.URL+c.path, c.body, theirs); code != 404 || !strings.Contains(body, "unknown client") {
+			t.Errorf("%s %s from another browser = %d %s", c.method, c.path, code, body)
+		}
+	}
+	if code, body := send(t, "POST", s.URL+"/api/hold", `{"client":"`+mine.id+`","entries":[]}`, nil); code != 200 {
+		t.Errorf("hold from its own browser = %d %s", code, body)
 	}
 }

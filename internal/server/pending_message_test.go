@@ -173,7 +173,7 @@ func TestPendingListIsToldToWindows(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
-	c := hub.Join()
+	c := hub.Join("")
 	<-c.ch // hello
 	fromHost(hub, b, "m1", "hi")
 	deadline := time.After(2 * time.Second)

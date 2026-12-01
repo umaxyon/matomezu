@@ -333,7 +333,11 @@ func sameOriginWith(media string, h http.HandlerFunc) http.Handler {
 
 func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	settings, annotations := o.Hub.Data()
-	pages, folders, unreadable := o.Hub.ScreenRows(r.URL.Query().Get("client"))
+	client := r.URL.Query().Get("client")
+	if !o.ownClient(w, r, client) {
+		return
+	}
+	pages, folders, unreadable := o.Hub.ScreenRows(client)
 	if settings == nil {
 		settings = json.RawMessage("null")
 	}
@@ -551,9 +555,18 @@ func (o Options) pageUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, users)
 }
 
+// ownClient は、頼みが名指す窓の id client が、ほかのブラウザのつながりの物なら、知らない窓と同じに断って false（空と知らない id は通す）
+func (o Options) ownClient(w http.ResponseWriter, r *http.Request, client string) bool {
+	if client == "" || o.Hub.ownsClient(client, hashOf(cookieSecret(r))) {
+		return true
+	}
+	http.Error(w, "unknown client", http.StatusNotFound)
+	return false
+}
+
 func (o Options) events(w http.ResponseWriter, r *http.Request) {
-	c := o.Hub.Join()
-	defer o.Hub.Leave(c)
+	c := o.Hub.Join(hashOf(cookieSecret(r)))
+	defer o.Hub.Leave(c.conn)
 	// 画面 cookie を取り消したら、その鍵でつないでいる知らせを切る（ブラウザはつなぎ直して断られ、開き方の案内になる）
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
@@ -609,6 +622,9 @@ func (o Options) perform(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "actions must have at least one action", http.StatusBadRequest)
 		return
 	}
+	if !o.ownClient(w, r, p.Client) {
+		return
+	}
 	done, err := o.Hub.Perform(p)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -626,7 +642,7 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 		EditLocks   map[string][]string `json:"editLocks"`   // 利用者が直している物（ブックの id → 物の id の並び。editlock.go）
 		RecordLocks map[string][]string `json:"recordLocks"` // 利用者が直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	if !o.Hub.SetView(req.Client, req.View, req.EditLocks, req.RecordLocks, req.Focused, req.Seq) {
@@ -641,7 +657,7 @@ func (o Options) hold(w http.ResponseWriter, r *http.Request) {
 		Client  string   `json:"client"`
 		Entries []string `json:"entries"`
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	pages, ok := o.Hub.Hold(req.Client, req.Entries)
@@ -672,7 +688,7 @@ func (o Options) warnings(w http.ResponseWriter, r *http.Request) {
 		Client   string          `json:"client"`
 		Warnings json.RawMessage `json:"warnings"`
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	ok, err := o.Hub.SetWindowWarnings(req.Client, req.Warnings)
@@ -703,7 +719,7 @@ func (o Options) windowLog(w http.ResponseWriter, r *http.Request) {
 		Client string    `json:"client"`
 		Lines  []logLine `json:"lines"`
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	writeLog(os.Stderr, req.Client, req.Lines)

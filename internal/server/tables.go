@@ -500,7 +500,7 @@ func (h *Hub) ScreenRows(client string) ([]storage.Page, []storage.Folder, []map
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	pages, folders := h.tables()
-	if c, ok := h.clients[client]; ok {
+	if c, ok := h.conns[client]; ok {
 		for i, p := range pages {
 			if !h.holds(c, p.ID) {
 				pages[i].Body = h.pageMeta(p.ID, p.Body)

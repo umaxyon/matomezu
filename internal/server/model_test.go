@@ -13,8 +13,9 @@ import (
 // watchEvents は、窓を 1 つつないで、名前 name の知らせの中身を、呼ぶたびにそれまでに届いた分だけ返す関数
 func watchEvents(hub *Hub, name string) func() []string {
 	hub.mu.Lock()
-	c := &client{id: "w-" + name, ch: make(chan event, 64)}
+	c := &client{conn: &conn{id: "w-" + name, ch: make(chan event, 64)}}
 	hub.clients[c.id] = c
+	hub.conns[c.id] = c.conn
 	hub.mu.Unlock()
 	return func() (got []string) {
 		for {

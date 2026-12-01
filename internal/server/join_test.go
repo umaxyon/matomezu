@@ -291,8 +291,9 @@ func TestCallsAreNotAnnouncedEveryTime(t *testing.T) {
 	acceptRoom(t, s.URL, joined.Participant, "ひよこ") // join で MCP がセッション id を運んでいるので、受け入れで準備中でなくなる
 
 	hub.mu.Lock()
-	c := &client{id: "w1", ch: make(chan event, 16)}
+	c := &client{conn: &conn{id: "w1", ch: make(chan event, 16)}}
 	hub.clients["w1"] = c
+	hub.conns["w1"] = c.conn
 	hub.mu.Unlock()
 	drain := func() (n int) {
 		for {

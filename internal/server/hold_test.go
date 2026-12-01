@@ -53,8 +53,8 @@ func placeOnBoth(t *testing.T, hub *Hub) {
 func TestChangedSendsPageMetaToAWindowThatDoesNotHoldThePage(t *testing.T) {
 	t.Parallel()
 	hub, _, c := bulkHub(t, heldOther)
-	other := hub.Join()
-	cleanup(t, func() { hub.Leave(other) })
+	other := hub.Join("")
+	cleanup(t, func() { hub.Leave(other.conn) })
 	<-other.ch // hello
 	pages, ok := hub.Hold(c.id, []string{"b1"})
 	if !ok || len(pages) != 1 || pages[0]["id"] != "p1" {

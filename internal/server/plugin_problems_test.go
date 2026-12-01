@@ -148,7 +148,7 @@ func TestDisabledPluginHasNoProblems(t *testing.T) {
 func TestWindowWarnedPlugins(t *testing.T) {
 	t.Parallel()
 	_, h := newServerOn(t, Options{}, joinStore(t))
-	c := h.Join()
+	c := h.Join("")
 	w := `[{"code":"W016","plugin":"acme","params":{"widget":"acme:w","target":"acme:x","slot":"top"}},{"code":"W010","plugin":"other","params":{"layout":"l","kind":"widget","id":"other:w"}}]`
 	if ok, err := h.SetWindowWarnings(c.id, json.RawMessage(w)); !ok || err != nil {
 		t.Fatalf("set = %v %v", ok, err)
@@ -156,7 +156,7 @@ func TestWindowWarnedPlugins(t *testing.T) {
 	if got := h.PluginProblems().Warned; !slices.Equal(got, []string{"acme"}) {
 		t.Fatalf("warned = %v", got)
 	}
-	h.Leave(c)
+	h.Leave(c.conn)
 	if got := h.PluginProblems().Warned; len(got) != 0 {
 		t.Fatalf("warned after the window left = %v", got)
 	}
