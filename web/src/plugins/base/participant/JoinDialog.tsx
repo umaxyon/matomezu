@@ -14,6 +14,7 @@ import { BIRD_PALETTES, PALETTE_TITLES } from "../birds/colors"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
@@ -175,7 +176,9 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
                         size={32}
                       />
                     )}
-                    <span className={styles.name}>{r.name}</span>
+                    <span className={styles.name}>
+                      <EmojiText text={r.name} />
+                    </span>
                     <span className={styles.detail}>
                       {who ? [who.ai, shownModel(who, live[who.id]), who.env].join(" / ") : t("Empty room")}
                     </span>

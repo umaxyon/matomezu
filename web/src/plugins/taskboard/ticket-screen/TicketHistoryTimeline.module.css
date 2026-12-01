@@ -142,8 +142,3 @@
   border-width: 4px 0 4px 6px;
   border-left-color: var(--bubble-fill);
 }
-.bubbleText {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}

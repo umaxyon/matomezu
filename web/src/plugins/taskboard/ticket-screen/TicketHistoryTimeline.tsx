@@ -4,7 +4,7 @@
 // 開いているシートの吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる
 import { useRef, useState } from "react"
 import { useMessages, useSettings } from "../../../plugin-api/ui"
-import { EmojiText } from "../../base/ui"
+import { EmojiText, OneLineText } from "../../base/ui"
 import type { By } from "../by"
 import { kit } from "../kit"
 import { LinkedText } from "./LinkedText"
@@ -78,9 +78,7 @@ function SheetRow({
       <span className={styles.time}>{timeOf(sheet.openedAt)}</span>
       <QuestionBadge />
       <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
-        <span className={styles.bubbleText}>
-          {t("「{title}」 {state}", { title, state: t(SHEET_STATES[sheet.state]) })}
-        </span>
+        <OneLineText text={t("「{title}」 {state}", { title, state: t(SHEET_STATES[sheet.state]) })} />
       </button>
       {by && <WriterBird by={by} />}
     </li>

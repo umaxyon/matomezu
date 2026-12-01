@@ -5,6 +5,7 @@ import { PluginViewBoundary, useCoreCatalog, useMessages, useUiCatalog, useUserS
 import { NO_ANSWER, wordLinksOf } from "../../base"
 import {
   ActionButton,
+  EmojiText,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   MaxButton,
@@ -156,7 +157,9 @@ export function AnswerSheetSide({
   return (
     <>
       <div className={styles.band}>
-        <span className={styles.bandTitle}>{t("「{title}」", { title })}</span>
+        <span className={styles.bandTitle}>
+          <EmojiText text={t("「{title}」", { title })} />
+        </span>
         {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
           {whenOf(sheet.openedAt)} {t(SHEET_STATES[sheet.state])}

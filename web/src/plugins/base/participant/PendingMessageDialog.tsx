@@ -6,6 +6,7 @@ import type { DialogProps } from "../../../ui/plugin"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { useAnswerMessage, usePendingMessageById } from "./hooks"
 import styles from "./PendingMessageDialog.module.css"
 
@@ -39,7 +40,9 @@ export function PendingMessageDialog({ args, onClose }: DialogProps<{ message: s
     : t("The user on host {host}", { host: message.senderHostName })
   return (
     <Dialog title={t("Message waiting for approval")} width={520} onClose={onClose}>
-      <p className={styles.sender}>{t("Sender: {name}", { name: sender })}</p>
+      <p className={styles.sender}>
+        <EmojiText text={t("Sender: {name}", { name: sender })} />
+      </p>
       <p className={styles.body}>{message.body}</p>
       {failed ? <p className={styles.warn}>{t("The answer could not be sent")}</p> : null}
       <div className={styles.buttons}>

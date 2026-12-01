@@ -20,6 +20,7 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { SplitHandle } from "../utils/SplitHandle"
 import { ChooseBand } from "./ChooseBand"
 import {
@@ -571,7 +572,10 @@ function TreeNode({
               ) : (
                 <RowIcon row={row} className={styles.icon} open={open} />
               )}
-              <span className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}>{name}</span>
+              <OneLineText
+                className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+                text={name}
+              />
             </button>
           </div>
           {open && <TreeRows folder={row.id} depth={depth + 1} handlers={handlers} />}

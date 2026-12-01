@@ -8,6 +8,7 @@ import { kit } from "../kit"
 import { useIsAlive, useWorkroomRows } from "../participant/hooks"
 import { SettingRow } from "../settings/SettingRow"
 import { UserSettings } from "../settings/UserSettings"
+import { EmojiText } from "../text/EmojiText"
 import { shownTime } from "../utils/shown-time"
 import { useCopyText, useMatomezuCommand } from "../window-io/hooks"
 import {
@@ -101,7 +102,7 @@ export function UpdateCategory() {
                   )
                 }}
               >
-                {t("Ask {name} (the administrator) to update", { name: admin.room.name })}
+                <EmojiText text={t("Ask {name} (the administrator) to update", { name: admin.room.name })} />
               </ActionButton>
               {status.askedAt !== NOT_ASKED && (
                 <span>{t("Asked {time}", { time: shownTime(status.askedAt, new Date()) })}</span>
