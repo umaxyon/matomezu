@@ -93,19 +93,20 @@ func (lim WakeLimits) fits(line string) bool {
 
 // wakeItem は、行列の知らせ 1 つ
 type wakeItem struct {
-	seq         int64     // 行列の中で見分ける番号
-	participant string    // 送り先の参加者の id
-	kind        string    // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeUpdate・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled
-	line        string    // 流す 1 行
-	head        string    // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
-	peer        string    // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
-	asUser      bool      // 頭に as-user の印が付いている
-	body        string    // AI 間メッセージの本文（JSON の文字列にした物。改行を受ける通り道には、送り手の行のあとの行で流す）
-	pointed     bool      // 1 回の知らせに入りきらず、通り道に「届いた」だけを渡した（本文は呼び出しの返事で渡す）
-	replyOnly   bool      // 通り道の AI のプログラムにその会話が無かった（absent）。呼び出しの返事だけで渡す
-	lentTo      int64     // 貸している通り道の番号（0 は貸していない）
-	lentPointer bool      // 貸したのが「届いた」だけの知らせか
-	notBefore   time.Time // 失敗のあと、次に流せる時点
+	seq         int64        // 行列の中で見分ける番号
+	participant string       // 送り先の参加者の id
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeUpdate・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled・wakeAwaiting
+	line        string       // 流す 1 行
+	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
+	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
+	asUser      bool         // 頭に as-user の印が付いている
+	body        string       // AI 間メッセージの本文（JSON の文字列にした物。改行を受ける通り道には、送り手の行のあとの行で流す）
+	pointed     bool         // 1 回の知らせに入りきらず、通り道に「届いた」だけを渡した（本文は呼び出しの返事で渡す）
+	replyOnly   bool         // 通り道の AI のプログラムにその会話が無かった（absent）。呼び出しの返事だけで渡す
+	lentTo      int64        // 貸している通り道の番号（0 は貸していない）
+	lentPointer bool         // 貸したのが「届いた」だけの知らせか
+	notBefore   time.Time    // 失敗のあと、次に流せる時点
+	awaited     []awaitedRef // 送り先の AI の応えを待つ物の知らせの、知らせた時のアノテーション（wake_awaiting.go）
 }
 
 // WakeOut は、通り道に流す知らせ 1 つ
@@ -127,6 +128,7 @@ const (
 
 	wakeMessageApproved  = "message-approved"  // 承認待ちの AI 間メッセージを利用者が承認した（受け手に、利用者の頼みとして。pending_message.go）
 	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と受け手に。pending_message.go）
+	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
 )
 
 // asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行と、利用者が画面で押した頼みの行）
@@ -417,6 +419,8 @@ func (h *Hub) stale(it wakeItem, joined map[string]bool) bool {
 	case wakeDeclined, wakeCancelled:
 		i := h.departureOfParticipantHeld(it.participant)
 		return i < 0 || h.departures[i].Told
+	case wakeAwaiting:
+		return !joined[it.participant] || h.awaitedGone(it.awaited)
 	default:
 		return !joined[it.participant]
 	}

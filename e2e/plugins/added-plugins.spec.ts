@@ -5,6 +5,7 @@ import { pagesIn } from "../books"
 import { aiAuth, BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test, urlPlace } from "../fixtures"
 import { aiPerform } from "../helpers/ai"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
+import { openLibraryScreen } from "../helpers/library"
 import { openNewBookDialog } from "../helpers/new-book"
 import { enablePlugins } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
@@ -204,7 +205,7 @@ test("起動エラーの画面で外したプラグインのページを持つ�
   await page.goto("/")
   await page.getByRole("button", { name: "外して開く" }).click()
   await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "関係ない所" }).click({ button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "名前の変更…" }).click()

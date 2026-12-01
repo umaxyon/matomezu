@@ -1,5 +1,5 @@
 // メディエーター: プラグインが宣言で結ぶ、プラグインをまたぐ決まり（認可ステップ・ノーマライズステップ・フォローステップ・結び付くレコード・戻せないタイプ・
-// 書かせる種類・作らせるバックヤード・レシーバーに送らせるプラグイン）を効かせる・見せる所。土台（core・store・ui）・ホストクライアント・ホストのエンジンは、またぐ決まりの宣言を読まず、ここの関数を呼ぶ
+// 書かせる種類・作らせるバックヤード・レシーバーに送らせるプラグイン・送り先のワークルーム）を効かせる・見せる所。土台（core・store・ui）・ホストクライアント・ホストのエンジンは、またぐ決まりの宣言を読まず、ここの関数を呼ぶ
 // （台帳アセンブルの入口は assemble.ts。宣言の表は table.ts と、定義のフィールドの fields.ts）。新しいまたぐ決まりは、ここに置き、下の関数（効かせる時点ごと）に乗せる
 //
 // 関数（いつ効くか）:
@@ -7,6 +7,7 @@
 // - ページを整える: normalized・normalizedPage（perform）
 // - レコード・ブック・ページの変わりに応じる: entryChangesOf・followChanges（perform）
 // - 消えたエントリに連れて消す: boundRemovals（perform・常駐が読めない物を完全に消す書き込み）
+// - 送り先のワークルームに結び付ける: strayRecipients（無いワークルームに送る物を断る）・newlyAwaiting（起こす送り先を見る。常駐）・workroomsGone・workroomRemovals（消えたワークルームに連れて消す。perform）・recipientOf（送り先を読む。AI に見せる物と、種類が機能台帳に戻ったときに常駐が消す物）
 // - 行った後に確かめる: broken・brokenPage・brokenRecord・brokenPlace・followedOnly（perform）
 // - 書いてよいかを見る: makesBookIn・receivesFromPlugin（perform）
 // - 画面の履歴に入れるかを見る: isIrreversible・anyIrreversible（画面の履歴の irreversibleRowsIn）
@@ -14,6 +15,14 @@
 // - 台帳アセンブルで確かめる: assemble.ts
 export { makesBookIn } from "./backyard"
 export { boundRemovals } from "./bound-entry"
+export {
+  type Awaited,
+  newlyAwaiting,
+  recipientOf,
+  strayRecipients,
+  workroomRemovals,
+  workroomsGone,
+} from "./bound-workroom"
 export { type Followed, followChanges } from "./follow"
 export { entryChangesOf } from "./follow-entries"
 export { anyIrreversible, type IrreversibleTable, isIrreversible } from "./irreversible"

@@ -204,13 +204,7 @@ function PrintPreviewBody({ id }: { id: string }) {
     if (crossing) return
     if (shown) seen.current = true
     else if (seen.current) closePrintPreview(id)
-    // 閉じたときに戻す見え方は印刷プレビューが持つので、右サイドパネルの戻しは使わない
-    else if (opened)
-      openPanel(
-        id,
-        { widget: PRINT_PREVIEW_PANEL_ID, subject: opened.outermost.id, anchors: [], current: opened.outermost.id },
-        "none",
-      )
+    else if (opened) openPanel(id, { widget: PRINT_PREVIEW_PANEL_ID, subject: opened.outermost.id })
   }, [crossing, shown, id, opened, closePrintPreview, openPanel])
   // ダブルクリックは、ずらすドラッグでステージがポインタをつかむので、ステージで受けて押した所の印刷区画を探す
   const ref = useRef<HTMLDivElement>(null)

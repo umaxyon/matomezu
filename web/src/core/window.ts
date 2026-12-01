@@ -352,6 +352,25 @@ export function shownScreens(catalog: CoreCatalog, win: WindowState): readonly s
   return def.shown(win.screens, win.order, win.arrangementValue).filter(id => win.screens.some(s => s.id === id))
 }
 
+// スクリーンが見せるレコード 1 件（種類 kind と id）と、それを見せるスクリーンがカレントスクリーンか
+export interface ShownRecord {
+  kind: string
+  id: string
+  current: boolean
+}
+
+// 見えているスクリーンが見せるレコード（開いた順。スクリーンの定義が showsRecord を名乗らない・渡した値が定義の形に合わないスクリーンは除く）
+export function shownRecords(catalog: CoreCatalog, win: WindowState): readonly ShownRecord[] {
+  const shown = shownScreens(catalog, win)
+  const current = currentScreen(win).id
+  return win.screens.flatMap(s => {
+    const def = catalog.screens.get(s.def)
+    const props = def?.props.safeParse(s.props)
+    if (!def?.showsRecord || !props?.success || !shown.includes(s.id)) return []
+    return [{ kind: def.showsRecord.kind, id: def.showsRecord.idOf(props.data), current: s.id === current }]
+  })
+}
+
 // 見えているブックスクリーン（開いた順）
 export function shownBookScreens(catalog: CoreCatalog, win: WindowState): readonly BookScreen[] {
   const shown = shownScreens(catalog, win)

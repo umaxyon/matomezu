@@ -5,33 +5,21 @@ import { NOTHING_OPENED } from "../../../core/stage"
 import { calledStageOf } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { RIGHT_SIDE_PANEL } from "./slots"
-import {
-  openedRestore,
-  panelPageOf,
-  RIGHT_SIDE_PANEL_RESTORE_STATE,
-  RIGHT_SIDE_PANEL_STATE,
-  type RightSidePanelOpen,
-} from "./state"
+import { panelPageOf, RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "./state"
 
-// 呼ばれたステージで、右サイドパネルを中身 widget で開き、物 subject（付いた先は anchors、カレントは current）を見せる（ほかのプラグインのコマンドも、run の中から command で呼ぶ）。
-// ステージはカレントにしない。restore が none なら、閉じたときに見え方を戻さない（開く前の見え方を覚えない。開き方は useOpenRightSidePanelAt と同じ）。
-// 呼ばれたステージで何も開いていなければ出さない
+// 呼ばれたステージで、右サイドパネルを中身 widget で開き、物 subject を見せる（ほかのプラグインのコマンドも、run の中から command で呼ぶ）。
+// ステージはカレントにしない（開き方は useOpenRightSidePanelAt と同じ）。呼ばれたステージで何も開いていなければ出さない
 export const RIGHT_SIDE_PANEL_OPEN = kit.defineCommand({
   id: "right-side-panel-open",
   title: "Open the right side panel",
-  run: (
-    ctx,
-    a,
-    {
-      restore = "back",
-      ...open
-    }: Pick<RightSidePanelOpen, "widget" | "subject" | "anchors" | "current"> & { restore?: "back" | "none" },
-  ) => {
-    const now = calledStageOf(ctx)
-    if (!now || now.opened === NOTHING_OPENED) return
-    const panel = { ...open, book: now.opened.outermost.id, page: panelPageOf(now.opened) }
-    a.updatePluginState(RIGHT_SIDE_PANEL_STATE, () => panel)
-    if (restore === "back") a.updatePluginState(RIGHT_SIDE_PANEL_RESTORE_STATE, kept => openedRestore(kept, panel, now))
+  run: (ctx, a, open: Pick<RightSidePanelOpen, "widget" | "subject">) => {
+    const opened = calledStageOf(ctx)?.opened
+    if (!opened || opened === NOTHING_OPENED) return
+    a.updatePluginState(RIGHT_SIDE_PANEL_STATE, () => ({
+      ...open,
+      book: opened.outermost.id,
+      page: panelPageOf(opened),
+    }))
   },
   when: ctx => ctx.stage.opened !== NOTHING_OPENED,
 })
@@ -66,7 +54,6 @@ export const RIGHT_SIDE_PANEL_KEYS = [
   }),
 ]
 export {
-  type RIGHT_SIDE_PANEL_RESTORE_STATE,
   type RIGHT_SIDE_PANEL_STATE,
   RIGHT_SIDE_PANEL_STATES,
   type RightSidePanelOpen,

@@ -278,6 +278,9 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	if err := h.checkRecords(); err != nil {
 		return nil, err
 	}
+	if err := h.dropStrayRecipients(); err != nil {
+		return nil, err
+	}
 	return h, nil
 }
 
@@ -387,6 +390,11 @@ func (h *Hub) Book(id string) *Book {
 func (h *Hub) AISettings() (json.RawMessage, error) {
 	settings, _ := h.Data()
 	return h.engine.AISettings(settings)
+}
+
+// AIPageOutline は、AI の read_page の目次: ページの items を、物ごとの id・item・size にした物（engine.AIPageOutline）
+func (h *Hub) AIPageOutline(page json.RawMessage) (json.RawMessage, error) {
+	return h.engine.AIPageOutline(page)
 }
 
 // AIItem は、ページの中の、id の物とその物と子の形の id の全部（engine.AIItem）

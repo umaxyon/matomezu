@@ -78,10 +78,27 @@ test("今の作業を閉じてよいか尋ねると、尋ねているクロー�
   const id = (done.result as { request: string }).request
   expect(request(id)).toMatchObject({ workroom: a, work: { subject: A("ticket"), id: t1 }, state: "asking" })
   expect(mails()).toHaveLength(1)
-  expect(mails()[0]).toMatchObject({ mail: "@matomezu/base:close-request-mail", from: "あ" })
+  // 郵便の行き先は、閉じてよいかを尋ねた作業のレコード（チケット）
+  expect(mails()[0]).toMatchObject({
+    mail: "@matomezu/base:close-request-mail",
+    from: "あ",
+    to: { kind: A("ticket"), id: t1 },
+  })
   expect(mails()[0]?.props).toEqual({ request: id, title: "T-0001 済み", body: "main に入りました" })
   expect(awaiting(a)).toHaveLength(1)
   expect(ask(a)).toMatchObject({ ok: false })
+})
+
+test("手紙の行き先はレコードも指せる。スクリーンが見せると名乗らない種類のレコードは断る（在るかは確かめない）", () => {
+  const { act, room, add, mails } = board()
+  const a = room("あ")
+  const t1 = add()
+  const send = (to: unknown) => act(ai(a), "@matomezu/base:mail-send", { from: "あ", title: "見て", to })
+  expect(send({ kind: A("ticket"), id: t1 }).ok).toBe(true)
+  expect(mails()[0]?.to).toEqual({ kind: A("ticket"), id: t1 })
+  expect(send({ kind: A("ticket"), id: "nope" }).ok).toBe(true)
+  expect(send({ kind: A("ticket-history"), id: "h" })).toMatchObject({ ok: false })
+  expect(send({ kind: A("ticket"), id: t1, book: "b" })).toMatchObject({ ok: false })
 })
 
 test("今の作業が無いワークルームは尋ねられない", () => {

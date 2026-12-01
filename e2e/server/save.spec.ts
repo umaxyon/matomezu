@@ -5,6 +5,7 @@ import { BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test, 
 import { aiPerform } from "../helpers/ai"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
+import { noteStand, noteText, openTell, tellStand, writeNote } from "../helpers/note"
 import { addBox } from "../helpers/paper"
 import { openGeneral } from "../helpers/settings"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
@@ -228,7 +229,7 @@ test("線は箱より手前に描かれ、選択の道具で押すと選ばれ�
   const q = at(150, 280)
   await page.mouse.click(q.x, q.y, { button: "right" })
   const menu = page.getByRole("menu")
-  await expect(menu.getByRole("menuitem")).toHaveText(["設定", "削除Delete", "AIに伝言", "AIに示す"])
+  await expect(menu.getByRole("menuitem")).toHaveText(["設定", "削除Delete", "AIに伝える"])
   await menu.getByRole("menuitem", { name: "削除" }).click()
   await expect(line("l2")).toHaveCount(0)
   // 箱 b を消すと、b から c の線も消える
@@ -346,7 +347,7 @@ test("AI がマークダウンのページの原文を page-update で変える�
   await expect(page.getByRole("region", { name: "プレビュー" }).getByText("本文")).toBeVisible()
 })
 
-test("伝言を書いている間に AI が付ける先の物を消すと、右サイドパネルは閉じずに知らせ、書きかけは残る（付ける先が無い間は付けられない）", async ({
+test("伝言を書いている間は、付ける先の物に編集ロックが掛かり、AI が消そうとしても断られる（being-edited）。スタンドを閉じると消せる", async ({
   page,
 }) => {
   const ai = await joinedAiAuth()
@@ -358,7 +359,7 @@ test("伝言を書いている間に AI が付ける先の物を消すと、右�
     .toHaveProperty("stage")
   const { result } = await perform({
     action: "@matomezu/base:book-create",
-    args: { title: "伝言の消える先" },
+    args: { title: "伝言の付ける先" },
   })
   const on = { book: result.book }
   const added = await perform({
@@ -366,35 +367,26 @@ test("伝言を書いている間に AI が付ける先の物を消すと、右�
     args: { type: "@matomezu/drawing:drawing", title: "1" },
     on,
   })
-  const place = (x: number, text: string) => placeBox(perform, added.result.page as string, x, text)
-  const one = await place(100, "一")
-  const two = await place(400, "二")
+  const one = await placeBox(perform, added.result.page as string, 100, "一")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
-  const panel = page.getByRole("complementary", { name: "右サイドパネル" })
-  await page.locator(`[data-item="${one}"]`).click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  await page.keyboard.down("ControlOrMeta")
-  await page.locator(`[data-item="${two}"]`).click()
-  await page.keyboard.up("ControlOrMeta")
-  // 付ける先が選択に合うのは、ポインタを離したあと。合ってから消させる
-  await expect(panel.getByRole("button", { name: "二", exact: true })).toBeVisible()
-  const text = panel.getByLabel("伝言", { exact: true })
-  await text.fill("書きかけ")
-  const remove = (item: string) =>
-    perform({ action: "@matomezu/paper:item-remove", args: { items: [item] }, on: { page: added.result.page } })
-  expect(await remove(two)).toMatchObject({ ok: true })
-  await expect(panel.getByRole("status")).toHaveText("付ける先の物が消されました")
-  await expect(panel.getByRole("button", { name: "二", exact: true })).toHaveCount(0)
-  expect(await remove(one)).toMatchObject({ ok: true })
-  await expect(panel.getByRole("button", { name: "一", exact: true })).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: "付ける" })).toBeDisabled()
-  // 右サイドパネルの中を押しても閉じない
-  await text.click()
-  await expect(text).toHaveValue("書きかけ")
-  await expect(panel).toContainText("付ける先の物が消されました")
+  // 付ける先の編集ロックが常駐に届くのを待つ
+  const locked = page.waitForResponse(
+    r =>
+      r.url().endsWith("/api/view") && (r.request().postData() ?? "").includes(`"editLocks":{"${added.result.page}":[`),
+  )
+  await openTell(page, page.locator(`[data-item="${one}"]`))
+  await noteText(tellStand(page)).fill("書きかけ")
+  await locked
+  const remove = () =>
+    perform({ action: "@matomezu/paper:item-remove", args: { items: [one] }, on: { page: added.result.page } })
+  expect(await remove()).toMatchObject({ ok: false, reason: "being-edited" })
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+  await noteText(tellStand(page)).press("Escape")
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect.poll(async () => (await remove()).ok).toBe(true)
 })
 
-test("付けた伝言を右サイドパネルで開いて文を直している間は、AI が読んだと知らせても断られ（being-edited）、閉じると読める", async ({
+test("付けた伝言をスタンドで開いて文を直している間は、AI が読んだと知らせても断られ（being-edited）、閉じると読める", async ({
   page,
 }) => {
   const ai = await joinedAiAuth()
@@ -416,12 +408,7 @@ test("付けた伝言を右サイドパネルで開いて文を直している�
   })
   const box = await placeBox(perform, added.result.page as string, 100, "一")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
-  const panel = page.getByRole("complementary", { name: "右サイドパネル" })
-  await page.locator(`[data-item="${box}"]`).click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  await panel.getByLabel("伝言", { exact: true }).fill("見てほしい")
-  await panel.getByRole("button", { name: "付ける" }).click()
-  await expect(panel).toHaveCount(0)
+  await writeNote(page, page.locator(`[data-item="${box}"]`), "見てほしい")
   const note = async () =>
     (
       (await (await page.request.get(`/api/ai/books/${result.book}`, { headers: ai })).json()).annotations as {
@@ -436,14 +423,14 @@ test("付けた伝言を右サイドパネルで開いて文を直している�
       (r.request().postData() ?? "").includes(`"editLocks":{"${added.result.page}":["${id}"]}`),
   )
   await page.getByRole("button", { name: "伝言を開く" }).click()
-  await expect(panel.getByLabel("伝言", { exact: true })).toHaveValue("見てほしい")
-  await panel.getByLabel("伝言", { exact: true }).fill("見てほしい所")
+  await expect(noteText(noteStand(page))).toHaveValue("見てほしい")
+  await noteText(noteStand(page)).fill("見てほしい所")
   await locked
   const read = () =>
     perform({ action: "@matomezu/base:note-read", args: { note: id }, on: { page: added.result.page } })
   expect(await read()).toMatchObject({ ok: false, reason: "being-edited" })
-  await page.keyboard.press("Escape")
-  await expect(panel).toHaveCount(0)
+  await noteText(noteStand(page)).press("Escape")
+  await expect(noteStand(page)).toHaveCount(0)
   await expect.poll(async () => (await read()).ok).toBe(true)
   // 読んだ伝言は既読になって残る
   expect(await note()).toBe(id)

@@ -6,28 +6,19 @@
 // 角の絵とチェックは、角に出すほかの物（マークなど）と一緒に角のスタンドにまとまる（corner-status/corner.tsx。2 つ以上なら、乗せると広がる吹き出しから 1 つずつ選ぶ）。
 // 角の中の並びは、マークの後に、たたんだ伝言、既読の伝言の順で、それぞれ付けた時点の新しい順。
 // 付けた物の上の辺が見える所の外に出たら、吹き出しか絵かチェックの代わりにマークポインタを縁に出し、押すと付けた物を見せる（読まれていない伝言は丸の中に伝言の絵、読まれた伝言は緑の丸のチェック）。
-// 吹き出しか絵かチェックを押すと、右サイドパネルにその伝言を出す（付けた先を選び、吹き出しの物をカレントにする。吹き出しを出すかのデータは変えない）。
-// 選択に従う右サイドパネルの中身（書いている伝言など）を出している間は、吹き出しの物を押したのと同じにする（選ぶ。Mod なら足す・外す。書きかけを生かす）。
-// 右サイドパネルがほかの物を出している間は、角の吹き出しの中の絵とチェックは薄くして押せなくし、それ以外（物の右の吹き出し・角に 1 つだけの絵とチェック）は押すと閉じるだけ。
+// 吹き出しか絵かチェックを押すと、そばの、AI に伝えるスタンド（NoteStand）にその伝言を出す（吹き出しを出すかのデータは変えない）。
 // 吹き出しにマウスかペンを乗せると、上に「隠す [はい]」を出し、はいでたたむ。角のたたんだ伝言の絵に乗せると「表示 [はい]　消す [はい]」を出し、
-// 表示で吹き出しに戻し、消すで伝言を消す（タッチでは出さず、右サイドパネルのボタンを使う。既読のチェックには出さない。変えられないときと、角の絵を押せない間は出さない）。
-// 吹き出しの色はスキンの bubble だけで、物や伝言の様子では変えない。右サイドパネルが伝言を出している間は、付ける先に鳥を出す（NoteBirds）
+// 表示で吹き出しに戻し、消すで伝言を消す（タッチでは出さず、スタンドのボタンを使う。既読のチェックには出さない。変えられないときは出さない）。
+// 吹き出しの色はスキンの bubble だけで、物や伝言の様子では変えない。AI に伝えるスタンドもこのレイヤーに出す
 import type { MouseEvent, ReactNode } from "react"
 import type { Anchors } from "../../../core/annotation"
+import { NO_PAGE } from "../../../core/stage"
+import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useReadStageHere } from "../../../ui/scope"
-import { useActions, useAllowed } from "../../../ui/view-hooks"
+import { useAllowed, usePage } from "../../../ui/view-hooks"
 import { AtCorner, useAtCornerBubble } from "../corner-status/corner"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
-import {
-  NO_RIGHT_SIDE_PANEL,
-  useCloseRightSidePanel,
-  useFollowsSelection,
-  useOpenRightSidePanel,
-  useRightSidePanel,
-} from "../right-side-panel/hooks"
-import { pointedSelection } from "../right-side-panel/state"
 import { Ask, type AskItem } from "../stand/Ask"
 import { NOT_AWAY, StandAt, useStandAway, useStandFacing } from "../stand/anchors"
 import { StandPointer } from "../stand/StandPointer"
@@ -35,16 +26,17 @@ import { facingY } from "../stand/stand-place"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
 import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
-import { modPressed } from "../utils/ui"
-import { NOTE, NOTE_REMOVE, NOTE_UPDATE, type NoteProps } from "."
-import { NoteBirds } from "./NoteBirds"
+import { NOTE, NOTE_OPEN, NOTE_REMOVE, NOTE_UPDATE, type NoteProps } from "."
 import styles from "./NoteLayer.module.css"
-import { FOLDED_NOTE_STATUS_ID, NEW_NOTE, NOTE_PANEL_ID, READ_NOTE_STATUS_ID } from "./panel-id"
+import { NoteStand } from "./NoteStand"
+import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./panel-id"
+import { RecipientFace } from "./Recipient"
 
 export const BUBBLE_CHARS = 20 // 吹き出しに出す、文の始めの字数
 const POINTER = 24 // マークポインタの丸の大きさ（マークと同じ）
 const BUBBLE_W = 180 // 吹き出しの幅と、範囲の右の端で止めたときに縮める下限
 const BUBBLE_MIN_W = 72
+const BUBBLE_FACE = 16 // 吹き出しの頭の鳥の顔の大きさ
 const TAIL_W = 14 // 吹き出しの尾の幅と高さ（尾の先は左下。吹き出しの左の、物とのすき間に出す）
 const TAIL_H = 16
 
@@ -52,41 +44,25 @@ export function NoteLayer() {
   const notes = useAnnotationsOf(NOTE.id)
   return (
     <>
+      <NoteStand />
       {notes.map(n => {
         const props = n.props as NoteProps
         const Shown = props.readAt !== undefined ? ReadNote : props.bubble ? BubbleStand : FoldedNote
         return <Shown key={n.id} id={n.id} anchors={n.anchors} props={props} />
       })}
-      <NoteBirds />
     </>
   )
 }
 
-// 伝言の吹き出し・絵・チェックを押したとき: 選択に従う中身を出している間は、物を押したのと同じに選ぶ（Mod なら足す・外す）。
-// 右サイドパネルがほかの物を出している間は閉じるだけ。そうでなければ、伝言 note（付けた先 anchors、吹き出しの物は最後）で開く。
-// busy は、右サイドパネルが、新しく書いている伝言でもこの伝言でもない物を出しているか（角の絵とチェックは、その間は薄くして押せない）
-function useOpenNote(note: string, anchors: Anchors) {
-  const openPanel = useOpenRightSidePanel()
-  const closePanel = useCloseRightSidePanel()
-  const shown = useRightSidePanel()
-  const follows = useFollowsSelection()
-  const readStage = useReadStageHere()
-  const { select } = useActions()
-  const anchor = lastAnchor(anchors)
-  const busy = shown !== NO_RIGHT_SIDE_PANEL && shown.subject !== note && shown.subject !== NEW_NOTE
-  // 物を押したときと同じく、焦点はスタンドに残さない（スタンドはキーを外へ渡さず、Esc で閉じられなくなる）
-  const pick = (e: MouseEvent<HTMLButtonElement>) => {
+// 伝言の吹き出し・絵・チェックを押したとき: そばの、AI に伝えるスタンドでその伝言を開く（コマンド note-open）。
+// 物を押したときと同じく、焦点は押した物に残さない（Esc でスタンドを閉じられるように）
+function useOpenNote(note: string) {
+  const openNote = useCommand(NOTE_OPEN.id)
+  const page = usePage()
+  return (e: MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur()
-    const now = readStage()?.selection ?? []
-    select(pointedSelection(now, anchor, modPressed(e)))
+    if (page !== NO_PAGE) openNote.run({ note, page: page.id })
   }
-  const open = (e: MouseEvent<HTMLButtonElement>) =>
-    follows
-      ? pick(e)
-      : shown !== NO_RIGHT_SIDE_PANEL && shown.subject !== note
-        ? closePanel()
-        : openPanel({ widget: NOTE_PANEL_ID, subject: note, anchors, current: anchor })
-  return { open, busy }
 }
 
 interface NoteViewProps {
@@ -99,7 +75,7 @@ interface NoteViewProps {
 function ReadNote({ id, anchors, props }: NoteViewProps) {
   const t = useMessages(kit)
   const anchor = lastAnchor(anchors)
-  const { open, busy } = useOpenNote(id, anchors)
+  const open = useOpenNote(id)
   return (
     <AtCorner
       anchor={anchor}
@@ -113,7 +89,6 @@ function ReadNote({ id, anchors, props }: NoteViewProps) {
         title={t("Read by AI: {text}", { text: clampChars(props.text, BUBBLE_CHARS) })}
         id={id}
         read
-        busy={busy}
         onClick={open}
       >
         <ReadCheckIcon />
@@ -169,13 +144,13 @@ function ReadPointer({ anchor, center }: { anchor: string; center: { x: number; 
 function BubbleStand({ id, anchors, props }: NoteViewProps) {
   const t = useMessages(kit)
   const anchor = lastAnchor(anchors)
-  const { open } = useOpenNote(id, anchors)
+  const open = useOpenNote(id)
   const asks = useNoteAsks(id, "hide")
   return (
     <StandAt anchor={anchor} side="right" turn="none" minRoom={BUBBLE_MIN_W} edgePinned label={t("Note")}>
       <Away pointer={<NotePointer anchor={anchor} center={{ x: POINTER / 2, y: POINTER / 2 }} onOpen={open} />}>
         <Ask items={asks} opens="hover" place="aboveRight">
-          {() => <BubbleButton text={props.text} onClick={open} />}
+          {() => <BubbleButton text={props.text} workroom={props.workroom} onClick={open} />}
         </Ask>
       </Away>
     </StandAt>
@@ -186,7 +161,7 @@ function BubbleStand({ id, anchors, props }: NoteViewProps) {
 function FoldedNote({ id, anchors, props }: NoteViewProps) {
   const t = useMessages(kit)
   const anchor = lastAnchor(anchors)
-  const { open, busy } = useOpenNote(id, anchors)
+  const open = useOpenNote(id)
   const asks = useNoteAsks(id, "showOrRemove")
   return (
     <AtCorner
@@ -195,13 +170,12 @@ function FoldedNote({ id, anchors, props }: NoteViewProps) {
       at={props.addedAt}
       pointer={<NotePointer anchor={anchor} center={{ x: POINTER / 2, y: POINTER / 2 }} onOpen={open} />}
     >
-      <FoldedAsk asks={busy ? [] : asks}>
+      <FoldedAsk asks={asks}>
         <CornerNoteButton
           className={styles.folded}
           label={t("Open note")}
           title={clampChars(props.text, BUBBLE_CHARS)}
           id={id}
-          busy={busy}
           onClick={open}
         >
           <NoteIcon />
@@ -241,15 +215,13 @@ function FoldedAsk({ asks, children }: { asks: readonly AskItem[]; children: Rea
   )
 }
 
-// 角に出す伝言の押す物: 右サイドパネルがほかの伝言を出している間（busy）は、薄くして押しても何もしない（付ける先を替えるときは、物を押す）
-// （disabled にしないのは、ポインタの出入りの知らせを受け、ツールチップも出すため）
+// 角に出す伝言の押す物
 function CornerNoteButton({
   className,
   label,
   title,
   id,
   read = false,
-  busy,
   onClick,
   children,
 }: {
@@ -258,21 +230,18 @@ function CornerNoteButton({
   title: string
   id: string
   read?: boolean
-  busy: boolean
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
   children: ReactNode
 }) {
-  const off = busy
   return (
     <button
       type="button"
       className={className}
       aria-label={label}
-      aria-disabled={off || undefined}
       title={title}
       data-read={read ? "true" : undefined}
       data-note={id}
-      onClick={off ? undefined : onClick}
+      onClick={onClick}
     >
       {children}
     </button>
@@ -300,8 +269,16 @@ function Away({ pointer, children }: { pointer: ReactNode; children: ReactNode }
   return useStandAway() !== NOT_AWAY ? pointer : children
 }
 
-// 伝言の吹き出し: 幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
-function BubbleButton({ text, onClick }: { text: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }) {
+// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
+function BubbleButton({
+  text,
+  workroom,
+  onClick,
+}: {
+  text: string
+  workroom: string
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void
+}) {
   const t = useMessages(kit)
   const room = useStandFacing()?.room ?? BUBBLE_W
   return (
@@ -312,7 +289,10 @@ function BubbleButton({ text, onClick }: { text: string; onClick: (e: MouseEvent
       aria-label={t("Open note")}
       onClick={onClick}
     >
-      {clampChars(text, BUBBLE_CHARS)}
+      <span>
+        <RecipientFace workroom={workroom} size={BUBBLE_FACE} />
+        {clampChars(text, BUBBLE_CHARS)}
+      </span>
       <BubbleTail />
     </button>
   )

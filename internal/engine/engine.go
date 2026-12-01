@@ -105,10 +105,12 @@ type Engine struct {
 	handoffDue   func(string) string
 	activities   func(string) string
 	live         func(string, string, string, string) string
+	sentTo       func(string, string) string
 	forAI        func(string) string
 	briefs       func(string) string
 	placed       func(string) string
 	aiPage       func(string) string
+	pageOutline  func(string) string
 	pagePlaced   func(string) string
 	item         func(string, string) string
 	use          goja.Callable
@@ -165,6 +167,19 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、全部のページのアノテーションを引く口（ページの id → 並びの JSON。行っていない間と、口を渡されていないときは、何も無いと答える）
+	if err := vm.Set("matomezuHostAnnotations", func() string {
+		if e.source == nil {
+			return "{}"
+		}
+		b, err := json.Marshal(e.source.Annotations())
+		if err != nil {
+			return "{}"
+		}
+		return string(b)
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js の関数を Go の関数として受け取る（JS の名前 → 受け先）
 	for _, f := range []struct {
 		name string
@@ -189,6 +204,7 @@ func New() (*Engine, error) {
 		{"matomezuAiBriefs", &e.briefs},
 		{"matomezuAiPlaced", &e.placed},
 		{"matomezuAiPage", &e.aiPage},
+		{"matomezuAiPageOutline", &e.pageOutline},
 		{"matomezuAiPagePlaced", &e.pagePlaced},
 		{"matomezuAiItem", &e.item},
 		{"matomezuTalkActions", &e.talk},
@@ -222,6 +238,7 @@ func New() (*Engine, error) {
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},
 		{"matomezuUnexpired", &e.live},
+		{"matomezuSentToRooms", &e.sentTo},
 	} {
 		if err := vm.ExportTo(vm.Get(f.name), f.to); err != nil {
 			return nil, fmt.Errorf("engine.js has no %s: %w", f.name, err)
