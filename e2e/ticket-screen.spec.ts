@@ -3,6 +3,7 @@
 import { aiAuth, CONTROL_CENTER_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
+import { showProjectBoard } from "./helpers/taskboard"
 
 // 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -272,6 +273,7 @@ test("ボードのカードを押すとチケットスクリーンが開き、�
     lane: result.lanes[0]?.id ?? "",
   })
   const ticket = added.result?.ticket ?? ""
+  await showProjectBoard(page.locator(`[data-board="${result.project}"]`))
   const card = page.locator(`[data-card="${ticket}"]`)
   await card.click()
   const screen = page.getByRole("region", { name: "チケット" }).first()
@@ -328,6 +330,7 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
     lane: result.lanes[0]?.id ?? "",
     tags: names,
   })
+  await showProjectBoard(page.locator(`[data-board="${result.project}"]`))
   const card = page.locator(`[data-card="${added.result?.ticket ?? ""}"]`)
   const shown = card.locator("[data-tag]")
   const more = card.locator("[data-more]")

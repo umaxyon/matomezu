@@ -1,4 +1,4 @@
-// ストーリー（レコード）: 作る・直す・閉じる・消す、ストーリープレフィクス、チケットのストーリー、AI の権限、閉じたプロジェクト
+// ストーリー（レコード）: 作る・直す・閉じる・消す、ストーリープレフィクス、チケットのストーリー、AI の権限、閉じたプロジェクト、ストーリーの地図の位置と矢印
 
 import { expect, test } from "bun:test"
 import { AI, type USER } from "../../../web/src/core/actor"
@@ -13,7 +13,16 @@ const A = (id: string) => `@matomezu/taskboard:${id}`
 
 type Done = { ok: boolean; reason?: string; result?: Record<string, unknown> }
 type Project = { id: string; prefix: string; storyPrefix: string }
-type Story = { id: string; number: number; name: string; prompt: string; closed: boolean; due?: string }
+type Story = {
+  id: string
+  number: number
+  name: string
+  prompt: string
+  closed: boolean
+  due?: string
+  pos: { x: number; y: number }
+  links: string[]
+}
 type Ticket = { id: string; story?: string }
 
 function ready() {
@@ -126,4 +135,53 @@ test("閉じたプロジェクトにはストーリーを足せないが、今�
   user("project-close", {}, { record: project.id })
   expect(user("story-add", { project: project.id, name: "b" }).ok).toBe(false)
   expect(user("story-update", { name: "c" }, { record: stories()[0]?.id as string }).ok).toBe(true)
+})
+
+test("位置を渡さずに足すと、プロジェクトの空いた目に左上から行の順に置く。使っている目と面の外は断る", () => {
+  const { user, project, projects, stories } = ready()
+  user("story-add", { project: project.id, name: "a", pos: { x: 1, y: 0 } })
+  user("story-add", { project: project.id, name: "b" })
+  user("story-add", { project: project.id, name: "c" })
+  expect(stories().map(s => [s.name, s.pos])).toEqual([
+    ["a", { x: 1, y: 0 }],
+    ["b", { x: 0, y: 0 }],
+    ["c", { x: 2, y: 0 }],
+  ])
+  expect(user("story-add", { project: project.id, name: "d", pos: { x: 1, y: 0 } }).ok).toBe(false)
+  expect(user("story-add", { project: project.id, name: "d", pos: { x: 12, y: 0 } }).ok).toBe(false)
+  const a = stories()[0] as Story
+  expect(user("story-update", { pos: { x: 0, y: 0 } }, { record: a.id }).ok).toBe(false)
+  expect(user("story-update", { pos: { x: 1, y: 0 } }, { record: a.id }).ok).toBe(true) // 自分の目のまま
+  expect(user("story-update", { pos: { x: 11, y: 8 } }, { record: a.id }).ok).toBe(true)
+  // ほかのプロジェクトの目とは重なってよい
+  user("project-add", { prefix: "B-", storyPrefix: "R" })
+  const other = projects().find(p => p.prefix === "B-") as Project
+  expect(user("story-add", { project: other.id, name: "x", pos: { x: 0, y: 0 } }).ok).toBe(true)
+})
+
+test("矢印は同じプロジェクトのほかのストーリーへ 1 本だけ（AI も引ける）。消したストーリーへの矢印は、同じ書き込みで外れる", () => {
+  const { ai, user, project, projects, stories } = ready()
+  for (const name of ["a", "b", "c"]) user("story-add", { project: project.id, name })
+  const [a, b, c] = stories() as [Story, Story, Story]
+  user("project-add", { prefix: "B-", storyPrefix: "R" })
+  const other = projects().find(p => p.prefix === "B-") as Project
+  user("story-add", { project: other.id, name: "x" })
+  const x = stories().find(s => s.name === "x") as Story
+  expect(ai("story-link", { target: b.id }, { record: a.id }).ok).toBe(true)
+  expect(user("story-link", { target: b.id }, { record: a.id }).ok).toBe(true)
+  expect(user("story-link", { target: a.id }, { record: b.id }).ok).toBe(true) // 逆向きは別の矢印
+  expect(user("story-link", { target: b.id }, { record: a.id }).ok).toBe(false) // 重ねない
+  expect(user("story-link", { target: a.id }, { record: a.id }).ok).toBe(false)
+  expect(user("story-link", { target: x.id }, { record: a.id }).ok).toBe(false)
+  expect(user("story-link", { target: "nothing" }, { record: a.id }).ok).toBe(false)
+  user("story-link", { target: c.id }, { record: a.id })
+  user("story-link", { target: c.id }, { record: b.id })
+  expect(user("story-remove", {}, { record: c.id }).ok).toBe(true)
+  const now = (id: string) => stories().find(s => s.id === id) as Story
+  expect(now(a.id).links).toEqual([b.id])
+  expect(now(b.id).links).toEqual([a.id])
+  expect(ai("story-unlink", { target: b.id }, { record: a.id }).ok).toBe(true)
+  expect(user("story-unlink", { target: b.id }, { record: a.id }).ok).toBe(true)
+  expect(now(a.id).links).toEqual([])
+  expect(user("story-unlink", { target: b.id }, { record: a.id }).ok).toBe(false)
 })
