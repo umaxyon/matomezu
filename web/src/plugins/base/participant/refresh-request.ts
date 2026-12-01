@@ -18,9 +18,9 @@ import { workerBookOf, workerBookReadsOf } from "./worker-book"
 import { PAGE_ARGS, withWorkerPage } from "./worker-page-add"
 import { WORKROOM, workroomIn } from "./workroom"
 
-// 作業のレコードになれる種類（completesWork を持つ種類。引継ぎ対象チケットのレコードが在るかを読む）
+// 作業のレコードになれる種類（workClosed を持つ種類。引継ぎ対象チケットのレコードが在るかを読む）
 const workSubjectsOf = (catalog: CoreCatalog): string[] =>
-  [...catalog.subjects.entries()].flatMap(([id, s]) => (s.completesWork ? [id] : []))
+  [...catalog.subjects.entries()].flatMap(([id, s]) => (s.workClosed ? [id] : []))
 
 // ワークルームのレコード record から引継ぎ対象チケット（と、それと同じ間だけ持つ afterSwitch）を外した物
 const withoutHandoff = <T extends { handoffTarget?: unknown; afterSwitch?: unknown }>({

@@ -2,7 +2,7 @@
 // 新しく作るワーカーブックは、名前がその workKey のワーカーブックの名前でなければ止める。
 // ステップは宣言した種類のレコードだけを読む口と、ブックのバックヤードの印と workKey を受ける（core が行う文脈の世界から渡す）
 import { describe, expect, test } from "bun:test"
-import { type Actor, AI, AI_NOT_JOINED, AI_VISITOR, USER } from "../../../web/src/core/actor"
+import { type Actor, AI, AI_NOT_JOINED, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import type { ActionDef } from "../../../web/src/core/def/action"
 import { type BackyardEntry, HOME_ID } from "../../../web/src/core/folders"
@@ -17,11 +17,11 @@ import { drawingPage, testBook } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
 describe("認可ステップを直に問う", () => {
-  // 種類 s が、レコード w（id はワークルーム）の ticket を作業中のチケット（種類 t。completesWork を持つ）として答える機能台帳
+  // 種類 s が、レコード w（id はワークルーム）の ticket を作業中のチケット（種類 t。workClosed を持つ）として答える機能台帳
   const catalog = {
     ...CORE_CATALOG,
     subjects: new Map<string, unknown>([
-      ["t", { completesWork: () => false }],
+      ["t", { workClosed: () => false }],
       [
         "s",
         {
@@ -62,11 +62,11 @@ describe("認可ステップを直に問う", () => {
       input,
     )
 
-  test("作業中のワークルームの AI は、そのチケットのブックを書ける。ほかの AI・ビジター・確定していない AI は止まり、利用者は通る", () => {
+  test("作業中のワークルームの AI は、そのチケットのブックを書ける。ほかの AI・確定していない AI は止まり、利用者は通る", () => {
     const own = entry("t", "t1")
     const other = { kind: "ai", workroom: { id: "other" } } as const
     expect([denies({ kind: "ai", workroom: { id: "room" } }, own), denies(other, own)]).toEqual([false, true])
-    expect([denies(AI_VISITOR, own), denies(AI_NOT_JOINED, own), denies(USER, own)]).toEqual([true, true, false])
+    expect([denies(AI_NOT_JOINED, own), denies(USER, own)]).toEqual([true, false])
     expect([keeps(AI, own, own), keeps(other, own, own), keeps(other, undefined, own), keeps(USER, own, own)]).toEqual([
       true,
       false,
@@ -219,14 +219,14 @@ describe("ワーカーブックにページを足す（worker-page-add）", () =
 
 describe("ワーカーブックを持てる作業のレコードの種類", () => {
   // 種類 s が、ワークルームの作業として種類 kind の k1 を答え、workroomWorkSubjects に listed を書いた機能台帳
-  // （種類 t は completesWork と workRecordName を持ち、u はどちらも持たず、v は completesWork だけ持つ）
+  // （種類 t は workClosed と workRecordName を持ち、u はどちらも持たず、v は workClosed だけ持つ）
   const catalogWith = (kind: string, listed: readonly string[]) =>
     ({
       ...CORE_CATALOG,
       subjects: new Map<string, unknown>([
-        ["t", { id: "t", completesWork: () => false, workRecordName: () => ({ label: "K1", name: "k1" }) }],
+        ["t", { id: "t", workClosed: () => false, workRecordName: () => ({ label: "K1", name: "k1" }) }],
         ["u", { id: "u" }],
-        ["v", { id: "v", completesWork: () => false }],
+        ["v", { id: "v", workClosed: () => false }],
         [
           "s",
           {
@@ -242,13 +242,13 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
     return workerBookOf(catalog, readerOf(catalog, sourceOf({}), []), "r1").workKey
   }
 
-  test("workroomWorkSubjects に書いた、completesWork を持つ種類の作業なら、その作業のブック。ほかはワークルーム自身のブック", () => {
+  test("workroomWorkSubjects に書いた、workClosed を持つ種類の作業なら、その作業のブック。ほかはワークルーム自身のブック", () => {
     expect(keyOf("t", ["t"])).toEqual({ subject: "t", id: "k1" })
     expect(keyOf("t", [])).toEqual({ subject: WORKROOM, id: "r1" })
     expect(keyOf("u", ["u"])).toEqual({ subject: WORKROOM, id: "r1" })
   })
 
-  test("workroomWorkSubjects の種類が、台帳に無いか completesWork か workRecordName を持たなければ、台帳アセンブルで E133", () => {
+  test("workroomWorkSubjects の種類が、台帳に無いか workClosed か workRecordName を持たなければ、台帳アセンブルで E133", () => {
     const codes = (listed: readonly string[]) => WORK_SUBJECTS_CHECK(catalogWith("t", listed)).map(p => p.code)
     expect(codes(["t"])).toEqual([])
     expect(codes(["u", "v", "none"])).toEqual(["E133", "E133", "E133"])

@@ -1,6 +1,7 @@
 // 文の装飾（base の RichBar・RichInput・RichText）: 箱のブロックを書く入力Form は装飾を見たまま書き、ブロックのバーで選んだ範囲を太字・文字の色にし、箱に装飾して描く
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { TO_LINE_END } from "./helpers/keys"
 import { addBox, items, onPaper } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
@@ -131,7 +132,7 @@ test("箱を置いて書き始めたブロックは、書いている間にブ�
   await selectText(writer, 0, 2)
   await bar.getByRole("button", { name: "太字" }).click()
   await expect(writer.locator("[data-bold]")).toHaveText("真ん")
-  await page.keyboard.press("End")
+  await page.keyboard.press(TO_LINE_END)
   await bar.getByRole("button", { name: "横の寄せ" }).click()
   await page.getByRole("menuitemradio", { name: "中央" }).click()
   await expect(writer).toBeFocused()
@@ -200,7 +201,7 @@ test("1 行のブロックで ↵ の印を含めて写すと改行として写�
   await page.keyboard.type("下")
   await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.press("ControlOrMeta+c")
-  await page.keyboard.press("End")
+  await page.keyboard.press(TO_LINE_END)
   await page.keyboard.press("ControlOrMeta+v")
   await expect(writer).toHaveText("上↵下上↵下")
   await expect(writer.locator("[data-newline]")).toHaveCount(2)

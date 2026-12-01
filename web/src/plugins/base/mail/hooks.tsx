@@ -12,6 +12,7 @@ import { useRequestReveal } from "../stand/reveal-request"
 import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
 import { mailboxOf } from "."
+import { MAIL_VISITED } from "./actions"
 import { useSetBirdVisitAt } from "./bird-visit"
 import type { Mail } from "./mail"
 import { placeNow } from "./place"
@@ -45,6 +46,24 @@ export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
         })
     },
     [actions, read, reveal, bringBird],
+  )
+}
+
+// 郵便 mail の行き先を、窓に出したそのブックのステージに開いて見せる関数（郵便箱の画面の外から開くとき。行き先を見たと残す）。行き先の無い郵便なら何もしない
+export function useShowMailPlaceInWindow(): (mail: Mail) => void {
+  const actions = useStoreActions()
+  const read = useReadState()
+  const showPlaceAt = useShowMailPlaceAt()
+  return useCallback(
+    mail => {
+      const to = placeNow(mail, read())
+      if (!to) return
+      const target = actions.showBookStage(to.book)
+      if (target === NO_STAGE) return
+      showPlaceAt(target, mail)
+      if (!mail.visitedAt) actions.perform(MAIL_VISITED.id, {}, { record: mail.id })
+    },
+    [actions, read, showPlaceAt],
   )
 }
 

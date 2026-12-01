@@ -3,13 +3,11 @@ import { expect, test } from "bun:test"
 import {
   type Actor,
   AI,
-  AI_VISITOR,
   actorOfWire,
   canAct,
   isAI,
   isPairedHost,
   isUser,
-  isVisitor,
   NO_WORKROOM,
   PAIRED_HOST,
   USER,
@@ -44,17 +42,9 @@ test("ペアリングしたホストはホストの id を持って来て、書�
     false,
     true,
   ])
-  expect([isVisitor(PAIRED_HOST), workroomOfActor(PAIRED_HOST)]).toEqual([false, NO_WORKROOM])
+  expect(workroomOfActor(PAIRED_HOST)).toBe(NO_WORKROOM)
   expect(actorOfWire({ kind: "paired-host", hostId: "" })).toBeNull()
   expect(actorOfWire({ kind: "robot" } as unknown as Parameters<typeof actorOfWire>[0])).toBeNull()
-})
-
-test("ビジターは as が visitor の印から来る（ワークルームの id が一緒にあっても as が勝つ）。書けず、入っているワークルームも無い", () => {
-  expect(wired({ kind: "ai", as: "visitor" })).toEqual(AI_VISITOR)
-  expect(wired({ kind: "ai", workroom: "w1", as: "visitor" })).toEqual(AI_VISITOR)
-  expect([canAct(AI_VISITOR), isVisitor(AI_VISITOR), workroomOfActor(AI_VISITOR)]).toEqual([false, true, NO_WORKROOM])
-  expect([canAct(AI), isVisitor(AI), workroomOfActor(AI)]).toEqual([true, false, "room"])
-  expect([canAct(USER), isVisitor(USER), workroomOfActor(USER)]).toEqual([true, false, NO_WORKROOM])
 })
 
 test("編集ロックで止まるのは、利用者でない者（AI・ペアリングしたホスト）と、lockedForUser のアクション", () => {

@@ -59,21 +59,6 @@ func (e *Engine) JoinedText(settings json.RawMessage, workroom string) (text str
 	return e.joinedMsg(string(settings), workroom), nil
 }
 
-// VisitorJoinedText は、ビジターとして参加したことを利用者に伝える文（利用者の設定 settings の言語）
-func (e *Engine) VisitorJoinedText(settings json.RawMessage) (text string, err error) {
-	if len(settings) == 0 {
-		settings = json.RawMessage("null")
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
-	return e.visitorMsg(string(settings)), nil
-}
-
 // ParticipantAlive は、参加者が時点 now で生きているか（最後に呼ばれた時刻 calledAt は RFC 3339 の文字。空なら呼ばれていない。
 // wake は、起こす知らせを渡せる matomezu watch がつながっているか（WakeReaches・WakeNone）。利用者の設定 settings の参加の有効時間で決まる）
 func (e *Engine) ParticipantAlive(settings json.RawMessage, calledAt, wake string, now time.Time) (alive bool, err error) {

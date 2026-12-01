@@ -151,10 +151,10 @@ func (c *serveCmd) Run() error {
 			}
 		}
 	}()
-	// 呼ばれないビジターを時間で退室させ、セッションが終わった要求を消す
+	// セッションが終わった要求を消す
 	go func() {
-		for now := range time.Tick(server.ParticipantSweepEvery) {
-			if err := hub.SweepParticipants(now); err != nil {
+		for range time.Tick(server.ParticipantSweepEvery) {
+			if err := hub.SweepParticipants(); err != nil {
 				fmt.Fprintln(os.Stderr, "participants:", err)
 			}
 		}
@@ -209,7 +209,7 @@ func (c *serveCmd) Run() error {
 	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	srv.RegisterOnShutdown(hub.CloseAll)
-	if err := h.WriteServer(home.Server{URL: url, Token: token, PID: os.Getpid(), Version: version}); err != nil {
+	if err := h.WriteServer(home.Server{URL: url, Token: token, PID: os.Getpid(), Version: version, Engine: engine.Print()}); err != nil {
 		return err
 	}
 	defer h.RemoveServer()
