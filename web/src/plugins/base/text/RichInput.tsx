@@ -1,6 +1,6 @@
 // 本文の装飾を見たまま編集する入力Form（contenteditable）。記号は見せず、太字・文字の色の区切りを span で描き、書き換えるたびに本文の文字列（rich.ts の記号の形）に戻して onChange に渡す。
 // 字の並びと装飾は edit.ts で扱い、位置は平文の位置。value が外から変わったときだけ描き直す（打っている間の字の並びは入力Form のものを正とする）。
-// ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に。newlineMarks なら改行のまま）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
+// ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に。keepsPastedNewlines なら改行のまま）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
 // 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける。
 // newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）
@@ -26,6 +26,7 @@ import {
   textOf,
 } from "./edit"
 import styles from "./RichInput.module.css"
+import { NEWLINE_MARK } from "./rich"
 import { textColorVarName, textColorVars } from "./text-colors"
 import { useTextColors } from "./use-text-colors"
 
@@ -51,6 +52,7 @@ export function RichInput({
   onCompose,
   multiline,
   newlineMarks = false,
+  keepsPastedNewlines = false,
   maxLength = Number.POSITIVE_INFINITY,
   accepts,
   id,
@@ -70,6 +72,7 @@ export function RichInput({
   onCompose?: (text: string | typeof NOT_COMPOSING) => void // 変換中の字（確定する前）。変換を終えたら NOT_COMPOSING
   multiline: boolean
   newlineMarks?: boolean // 1 行でも字の改行を残し、↵ の印で見せる
+  keepsPastedNewlines?: boolean // 1 行でも、貼り付けた改行を空白にせずに残す（newlineMarks の入力Formで、印にして見せる）
   maxLength?: number
   accepts?: (text: string) => boolean // 書き換えた本文（記号の形）を受け付けるか。受け付けなければ取り消す
   id?: string
@@ -237,7 +240,7 @@ export function RichInput({
     const onPaste = (e: ClipboardEvent) => {
       e.preventDefault()
       const text = (e.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n")
-      replace(multiline || newlineMarks ? text : text.replace(/\n/g, " "))
+      replace(multiline || keepsPastedNewlines ? text : text.replace(/\n/g, " "))
     }
     root.addEventListener("beforeinput", onBeforeInput)
     root.addEventListener("input", onInput)
@@ -302,9 +305,6 @@ export function RichInput({
     />
   )
 }
-
-// 1 行の入力Formで改行の所に出す印
-const NEWLINE_MARK = "↵"
 
 interface Snapshot {
   chars: StyledChar[]

@@ -3,7 +3,14 @@ import { expect, test } from "bun:test"
 import { plainOf } from "../../../../web/src/plugins/base/text/rich"
 import { editEnd } from "../../../../web/src/plugins/page-types/tree/edit"
 import { growSidesOf } from "../../../../web/src/plugins/page-types/tree/grow"
-import { layoutTree, MARGIN, nodeSize, rootBox } from "../../../../web/src/plugins/page-types/tree/layout"
+import {
+  editorWidth,
+  layoutTree,
+  MARGIN,
+  marksNewlines,
+  nodeSize,
+  rootBox,
+} from "../../../../web/src/plugins/page-types/tree/layout"
 import { treePath } from "../../../../web/src/plugins/page-types/tree/line-shape"
 import { DEFAULT_NODE_SIZE } from "../../../../web/src/plugins/page-types/tree/size"
 
@@ -254,4 +261,12 @@ test("可変ページでは、根のある側は増やさず、木はいつも�
   // 中央の木は 4 つの向きとも増やす
   expect(growSidesOf("center")).toEqual({ up: true, down: true, left: true, right: true })
   expect(growSidesOf("left")).toEqual({ up: true, down: true, left: true, right: false })
+})
+
+test("書いている入力Formの幅: 1 行で描く節（伸びる・最大で固定）は改行を ↵ の印にした 1 行の幅、折り返す節は改行で分けた一番長い行の幅", () => {
+  expect([marksNewlines("grow"), marksNewlines("fixed-20"), marksNewlines("wrap-10")]).toEqual([true, true, false])
+  const one = editorWidth("上下", 0, true)
+  expect(editorWidth("上\n下", 0, true)).toBeGreaterThan(one) // 印 1 字ぶん広い
+  expect(editorWidth("上\n下", 0, false)).toBeLessThan(one) // 1 字の行の幅
+  expect(editorWidth("上\n下", 500, true)).toBe(500) // 節の幅より狭くはしない
 })

@@ -150,6 +150,7 @@ export {
   MY_WORKDESK,
   minSize,
   NEST_PADDING,
+  NEWLINE_MARK,
   NO_AI_PLACED,
   NO_AI_UI,
   NO_ANSWER,
