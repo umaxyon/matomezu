@@ -131,7 +131,8 @@ function adminLine(name: string, from: string, to: string, former: string): stri
 // idle は空きになったワークルームの AI に添える文（aiWorkroomIdle。無ければ空）、former は前の作業の今を言う文（頭に空白。無ければ空）。
 // handoff は、前の作業が引継ぎ対象チケットになったか。なったなら、このターンでは次の作業を始めないよう添える
 // （会話を空にできる AI のプログラムは、ターンの終わりに引継ぎページを書かせて空にする。handoffDueIn）。
-// 替えた者が afterSwitch を決めていれば、始めるか待つかを添える（空にしたあとは refresh-request の文が言う）
+// 作業中なら、始めるか待つか（afterSwitch）を添える（空にしたあとは refresh-request の文が言う）。
+// 始めるとき、空にしたあとの会話は指示の出し直しを待たないので、作業を替えるのと一緒に出された指示は、出し直してもらうよう今の会話が伝える
 function workChangeText(
   now: WorkroomWork,
   from: string,
@@ -149,11 +150,11 @@ function workChangeText(
   if (!handoff) return afterSwitch ? `${head} ${AFTER_SWITCH_TEXT[afterSwitch]}` : head
   const wait = `Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write the handoff page of ${from} with ${REFRESH_REQUEST_ID}, and your conversation is cleared.`
   if (afterSwitch === "start")
-    return `${head} ${wait} If it cannot, write nothing for ${from} and start your current work now.`
+    return `${head} ${wait} After it is cleared, your current work is started without waiting: if the user gave instructions for it together with the change of work, tell the user to give them again after your conversation is cleared. If it cannot be cleared, write nothing for ${from} and start your current work now.`
   return `${head} ${wait}`
 }
 
-// 作業を替えた者が決めた afterSwitch の、AI への文（何をするかは作業のレコードとワーカーブックが言う）
+// afterSwitch の、AI への文（何をするかは作業のレコードとワーカーブックが言う）
 export const AFTER_SWITCH_TEXT: Record<AfterSwitch, string> = {
   start: "Start it now: what you are asked is in it.",
   wait: "Do not start it yet: wait for the user's instructions.",
