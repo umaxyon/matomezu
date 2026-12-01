@@ -32,6 +32,7 @@ import { shownTime } from "../utils/shown-time"
 import { Tip } from "../utils/Tip"
 import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
+import { usePersonSender } from "./addressees"
 import { mailSenderBird } from "./bookmark-display"
 import { LETTER_WRITE_DIALOG } from "./dialogs"
 import { useMailbox, useShowMailPlaceAt } from "./hooks"
@@ -43,18 +44,18 @@ import {
   type InboxShown,
   inboxFrom,
   inboxOf,
+  LETTER_OUTBOX_TAB,
   type MailboxTab,
-  OUTBOX_TAB,
   unreadInTab,
 } from "./inbox"
 import { LetterImages } from "./LetterImages"
+import { LetterOutboxReader, LetterOutboxRows } from "./LetterOutboxView"
+import { letterImagesOf } from "./letter-images"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
 import { isRecordPlace, type Mail } from "./mail"
-import { OutboxReader, OutboxRows } from "./OutboxView"
 import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
-import { letterImagesOf, usePersonSender } from "./person"
 import { GONE, mailPlace, placeNow } from "./place"
 import { RecordPlaceButton } from "./RecordPlaceButton"
 import { SaveImages } from "./SaveImages"
@@ -80,7 +81,7 @@ const TABS: readonly { kind: MailboxTab; title: "Questions" | "Sender AI" | "Sen
   { kind: "question", title: "Questions" },
   { kind: "ai", title: "Sender AI" },
   { kind: "user", title: "Sender people" },
-  { kind: OUTBOX_TAB, title: "Mail outbox" },
+  { kind: LETTER_OUTBOX_TAB, title: "Mail outbox" },
 ]
 // 郵便を書く（封筒）
 const WriteIcon = () => (
@@ -153,7 +154,7 @@ export function MailboxView({ className }: { className?: string }) {
         <div className={styles.head}>
           <div className={styles.tabs} role="tablist">
             {TABS.map(({ kind, title }) => {
-              const count = kind === OUTBOX_TAB ? 0 : unreadInTab(mailbox, kind)
+              const count = kind === LETTER_OUTBOX_TAB ? 0 : unreadInTab(mailbox, kind)
               return (
                 <button
                   key={kind}
@@ -173,7 +174,7 @@ export function MailboxView({ className }: { className?: string }) {
             <WriteIcon />
             {t("Write")}
           </button>
-          {tab !== OUTBOX_TAB && (
+          {tab !== LETTER_OUTBOX_TAB && (
             <>
               <CheckAll
                 ids={shownRows.filter(m => removable.has(m.id)).map(m => m.id)}
@@ -184,8 +185,8 @@ export function MailboxView({ className }: { className?: string }) {
             </>
           )}
         </div>
-        {tab === OUTBOX_TAB ? (
-          <OutboxRows />
+        {tab === LETTER_OUTBOX_TAB ? (
+          <LetterOutboxRows />
         ) : rows.length === 0 ? (
           <p className={styles.empty}>{t("No mail")}</p>
         ) : (
@@ -205,7 +206,7 @@ export function MailboxView({ className }: { className?: string }) {
             ))}
           </ul>
         )}
-        {tab !== OUTBOX_TAB && rows.length > INBOX_ROWS && (
+        {tab !== LETTER_OUTBOX_TAB && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
             <IconButton small label={t("Newer mail")} disabled={from === 0} onClick={() => showFrom(from - INBOX_ROWS)}>
               {NEWER}
@@ -229,7 +230,11 @@ export function MailboxView({ className }: { className?: string }) {
         )}
       </section>
       <section className={styles.reader}>
-        {tab === OUTBOX_TAB ? <OutboxReader /> : picked && <Reader mail={picked} participants={participants} />}
+        {tab === LETTER_OUTBOX_TAB ? (
+          <LetterOutboxReader />
+        ) : (
+          picked && <Reader mail={picked} participants={participants} />
+        )}
       </section>
     </section>
   )
@@ -372,7 +377,7 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
         {person && (
           <span className={own.reply}>
             <ActionButton
-              disabled={!person.sendable}
+              disabled={!!person.unsendable}
               onClick={() => openDialog(LETTER_WRITE_DIALOG.id, { addressee: person.hostId })}
             >
               {t("Reply")}

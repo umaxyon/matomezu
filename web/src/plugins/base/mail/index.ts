@@ -12,7 +12,7 @@ export {
   OUTBOX_LETTER,
   OUTBOX_LETTER_STATES,
   type OutboxLetter,
-} from "./outbox"
+} from "./letter-outbox"
 export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
 export { MAIL, MAILBOX_LIMIT, mailAdded, mailboxOf, READS_MAILBOX_KEYS } from "./subject"
 

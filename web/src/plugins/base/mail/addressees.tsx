@@ -5,6 +5,7 @@ import type { MessageKey } from "../../../core/catalog"
 import { NO_HOST_PEERS, type PeerState, useHostPeers } from "../host/ui"
 import { kit } from "../kit"
 import { NO_AVATAR } from "../settings"
+import type { Mail } from "./mail"
 
 export interface Addressee {
   hostId: string
@@ -34,6 +35,17 @@ export function useAddressees(): readonly Addressee[] {
   )
 }
 
-// ホスト hostId の送り先の名前とアバター（ペアリングを解いたホストなら、ホスト id の頭と人の絵）
+// ホスト hostId の送り先の名前とアバター（ペアリングを解いたホストなら、ホスト id の頭と人の絵と、送れない訳）
 export const addresseeOf = (addressees: readonly Addressee[], hostId: string): Addressee =>
-  addressees.find(a => a.hostId === hostId) ?? { hostId, label: hostId.slice(0, 8), avatar: NO_AVATAR }
+  addressees.find(a => a.hostId === hostId) ?? {
+    hostId,
+    label: hostId.slice(0, 8),
+    avatar: NO_AVATAR,
+    unsendable: kit.message("That host is not paired any more"),
+  }
+
+// 郵便 mail の送り手が人（ペアリングしたホストの利用者）なら、その送り先（返信できなければ unsendable がある）
+export function usePersonSender(mail: Mail): Addressee | undefined {
+  const addressees = useAddressees()
+  return mail.fromHost ? addresseeOf(addressees, mail.fromHost) : undefined
+}

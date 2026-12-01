@@ -377,7 +377,6 @@ export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
 export { MY_WORKDESK } from "./library"
 export { PAPER_IDS } from "./looks"
 export { LETTER_WRITE_DIALOG } from "./mail"
-// 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
@@ -404,6 +403,7 @@ export {
   type WordPiece,
   wordLinksOf,
 } from "./markdown"
+// 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
 export {

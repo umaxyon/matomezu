@@ -17,11 +17,9 @@ import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
 import { LetterImages } from "./LetterImages"
 import styles from "./LetterWrite.module.css"
-import { LETTER_IMAGES_MAX } from "./mail"
-import { LETTER_SEND, OUTBOX_LETTER, type OutboxLetter } from "./outbox"
+import { LETTER_SEND, OUTBOX_LETTER, type OutboxLetter } from "./letter-outbox"
+import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 
-const TITLE_MAX = 80
-const BODY_MAX = 4000
 const AVATAR = 18
 const FORM = "letter-write-form"
 
@@ -145,7 +143,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
                 id={id}
                 className={controlClass}
                 value={title}
-                maxLength={TITLE_MAX}
+                maxLength={LETTER_TITLE_MAX}
                 onChange={e => setTitle(e.target.value)}
               />
             )}
@@ -156,7 +154,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
                 id={id}
                 className={`${controlClass} ${styles.body}`}
                 value={body}
-                maxLength={BODY_MAX}
+                maxLength={LETTER_BODY_MAX}
                 rows={6}
                 onChange={e => setBody(e.target.value)}
               />

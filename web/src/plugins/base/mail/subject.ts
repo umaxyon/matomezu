@@ -7,7 +7,7 @@ import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { freshId } from "../utils/ids"
 import { keyRowsIn } from "../utils/key-rows"
-import { imagesIn } from "./letter-images"
+import { letterImagesOf } from "./letter-images"
 import { checkMail, isRecordPlace, MAIL_ORDER_SCOPE, type Mail, MailSchema, mailsInOrder } from "./mail"
 import { ticketsOnRemoved } from "./removed"
 
@@ -22,10 +22,7 @@ export const MAIL = kit.defineSubject({
   // 郵便の種類が機能台帳にあり、その形にも合うか
   check: (record, catalog) => checkMail(catalog, record),
   // 手紙が添えた画像（郵便を消せば、ほかから指されない画像は次の起動で消える）
-  assetsOf: record => {
-    const m = record as { mail?: unknown; props?: { images?: unknown } } | null
-    return m?.mail === kit.name("letter") ? imagesIn(m.props?.images) : []
-  },
+  assetsOf: letterImagesOf,
   // 届いた順の番号、利用者が見た時点（見ていなければ無い）、行き先を見た時点（見ていなければ無い）、行き先のブックかレコードの id（行き先が無ければ無い）
   keys: {
     order: { type: "number", of: m => m.order },

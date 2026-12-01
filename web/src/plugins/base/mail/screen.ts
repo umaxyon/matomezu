@@ -18,9 +18,9 @@ import {
 import { kit } from "../kit"
 import { closeInLowerRow, expandLowerRow, openInLowerRow } from "../window/lower-row"
 import { MAIL_SEEN } from "./actions"
-import { inboxOf, inboxTabOf, OUTBOX_TAB, pickMoved } from "./inbox"
+import { inboxOf, inboxTabOf, LETTER_OUTBOX_TAB, pickMoved } from "./inbox"
+import { OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./letter-outbox"
 import { type Mail, mailsInOrder } from "./mail"
-import { OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./outbox"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
 import { MAIL } from "./subject"
 
@@ -75,7 +75,7 @@ export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
   run: (ctx, a, { to }: { to: "up" | "down" }) => {
     const tab = ctx.pluginState(MAILBOX_TAB)
     // 送信箱のタブでは、レターの行を移して選ぶだけ（見たことは無い）
-    if (tab === OUTBOX_TAB) {
+    if (tab === LETTER_OUTBOX_TAB) {
       const letters = outboxInOrder(ctx.read.find(OUTBOX_LETTER.id, []) as readonly OutboxLetter[])
       const next = pickMoved(letters, ctx.pluginState(MAILBOX_PICKED), to)
       if (next !== NO_STATE) a.updatePluginState(MAILBOX_PICKED, () => next)
