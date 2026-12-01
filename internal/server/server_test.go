@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,6 +87,14 @@ func cleanup(t *testing.T, f func()) {
 
 // serial は、ほかのテストと並べないテストの印。何もしない。why に並べない訳を書く（test/rules が、Test 関数の最初の文が t.Parallel() か serial かを見張る）
 func serial(_ *testing.T, why string) {}
+
+// crossesHosts は、ホストどうしの入口を開くかペアリングして、ホストをまたいで確かめるテストの印。最初の文（t.Parallel() か serial）のすぐあとに置く。
+// MATOMEZU_TEST_SKIP_NET=1 のとき（取り込みのキューの普段の回）は流さない。キューは、関わる所が変わった回と全部を流す回に流す
+func crossesHosts(t *testing.T) {
+	if os.Getenv("MATOMEZU_TEST_SKIP_NET") == "1" {
+		t.Skip("crosses hosts: the merge queue runs it when pairing changes or in a full run")
+	}
+}
 
 func newServer(t *testing.T, stop func()) *httptest.Server {
 	return newServerWith(t, Options{Stop: stop})
@@ -452,6 +461,10 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if c := catalog(); strings.Contains(c, `"id":"ex2:`) || !strings.Contains(c, "W032 : the library: 1 thing(s)") || !strings.Contains(c, "(W027 x 1)") || strings.Contains(c, "W027 ex2") {
 		t.Fatalf("catalog after removing = %s", c)
 	}
+	// 設定画面の追加プラグインの行に出す物: 外したプラグインのせいで読めない物の数
+	if _, got := send(t, "GET", s.URL+"/api/data", "", nil); !regexp.MustCompile(`"pluginProblems":\{"dropped":\[\],"owners":\{"[^"]+":\["ex2"\]\},"warned":\[\]\}`).MatchString(got) {
+		t.Fatalf("problems after removing = %s", got)
+	}
 	if got := perform(place); strings.Contains(got, `"ok":true`) {
 		t.Fatalf("place after removing = %s", got)
 	}
@@ -469,7 +482,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	// 常駐が初めて起動したときに、最初のプロジェクトを 1 つ作る（runsOnceAtStart）
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
-		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"plugins":[],"records":{"@matomezu/taskboard:project":{"`) ||
+		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginProblems":{"dropped":[],"owners":{},"warned":[]},"plugins":[],"records":{"@matomezu/taskboard:project":{"`) ||
 		!strings.Contains(body, `},"settings":{"`+enabledPluginsSetting+`":[`) || !strings.HasSuffix(body, `]},"touched":{},"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
@@ -486,7 +499,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 		t.Fatalf("update = %d %s", code, body)
 	}
 	// 触れた時刻（touched）は書いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"plugins":[],"records":{"@matomezu/taskboard:project":`
+	want := `{"annotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginProblems":{"dropped":[],"owners":{},"warned":[]},"plugins":[],"records":{"@matomezu/taskboard:project":`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) || !strings.Contains(body, `"touched":{"b1":"`) {
 		t.Fatalf("data = %d %s", code, body)
 	}
@@ -508,7 +521,7 @@ func TestResetForTestLeavesOnlyTheGivenBooks(t *testing.T) {
 		return `{"id":"` + id + `","folder":{"folderRole":"book","id":"` + id + `","lineup":[],"title":"` + id + `"},"version":1}`
 	}
 	// 触れた時刻（touched）は置いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"plugins":[],"records":{},"settings":null,"touched":{`
+	want := `{"annotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginProblems":{"dropped":[],"owners":{},"warned":[]},"plugins":[],"records":{},"settings":null,"touched":{`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) {
 		t.Fatalf("data = %d %s", code, body)
 	}

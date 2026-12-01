@@ -24,6 +24,12 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	t.Helper()
 	as, a = joinWorld(t, joinStore(t))
 	bs, b = joinWorld(t, joinStore(t))
+	// 窓をつながずに運ぶので、重くてテストが長引いても、窓が無いとして断らないようにする（窓が無い間の断りは peer_window_test.go）
+	for _, h := range []*Hub{a, b} {
+		h.mu.Lock()
+		h.windowsGoneAt = time.Now().Add(24 * time.Hour)
+		h.mu.Unlock()
+	}
 	var aStatus, bStatus HostStatus
 	for _, w := range []struct {
 		h    *Hub
@@ -81,6 +87,7 @@ func sendTo(t *testing.T, srv, from, host, to, text string) MessageSent {
 // ペアリングしたホストの AI へ送ると、受けたホストの参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら印が付く
 func TestAMessageGoesToAPairedHost(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -108,6 +115,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 // 行列に残っている印つきの行は、利用者が ask-user に戻すと印が外れ、ペアリングを解くと捨てる
 func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -154,6 +162,7 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 // 断り: ホストエイリアスの無いホスト（送れるホストエイリアスを添える）・送り先のワークルームに AI がいない（受けたホストの送れる名前を添える）・自分の入口が閉じている
 func TestMessagesToOtherHostsAreRefused(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, _ := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -177,6 +186,7 @@ func TestMessagesToOtherHostsAreRefused(t *testing.T) {
 // 受けたホストは、TLS で見た相手と違う送り手のホストや、自分宛てでない封筒を断り、同じ id の封筒は 1 通にする
 func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	_, bs, a, b := pairedWorlds(t)
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	e := a.entrance.Load()
@@ -243,6 +253,7 @@ func roomsSeen(h *Hub) map[string]string {
 // つながると相手の一覧を取り直し、そのあとは相手の一覧が変わるたびに差分が届いて写しが変わる。写しが差分と合わなければ取り直す
 func TestPairedHostsKeepCopiesOfEachOthersWorkrooms(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	waitFor(t, "A sees s2", func() bool { _, ok := roomsSeen(a)["s2"]; return ok })
@@ -284,6 +295,7 @@ func TestChangesSince(t *testing.T) {
 // AI が読むワークルームの一覧: 引数なしは AI 用ホストリスト（このホストと、ペアリングしたホストの最近の行）、host はそのホストの写しを名前の順に
 func TestAIListsTheWorkroomsOfPairedHosts(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, _ := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -310,6 +322,7 @@ func TestAIListsTheWorkroomsOfPairedHosts(t *testing.T) {
 // 隠したホストはAI 用ホストリストに出ず、名前とそのホストを読む口では見つかる。続きは名前の順に offset から読む
 func TestAIFindsAWorkroomBeyondTheOverview(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, _ := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -368,6 +381,7 @@ func TestAIFindsAWorkroomBeyondTheOverview(t *testing.T) {
 // AI 用ホストリストのこのホストの分は、設定が recent なら最近の 5 件と残りの数（全部は offset で名前の順に）。既定は全部
 func TestOwnWorkroomsFollowTheListedSetting(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, a := joinWorld(t, joinStore(t))
 	saved := 0
 	testHost(t, a, 0, &saved)
@@ -549,6 +563,7 @@ func reopenWithProtocol(t *testing.T, h *Hub, proto int) {
 // ペアリングしたあとで片方の常駐間通信プロトコルの版が上がると、確かめたときに両方の様子が、どちらを更新すれば合うかになり、ワークルームの写しを捨てる
 func TestAHostWithAnotherProtocolIsNotConnected(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	reopenWithProtocol(t, b, peer.Protocol+1)
 	a.CheckPeers()
@@ -571,6 +586,7 @@ func TestAHostWithAnotherProtocolIsNotConnected(t *testing.T) {
 // 常駐間通信プロトコルの版の合わないホストへは送らず、protocol-mismatch で、どちらを更新するかを言う
 func TestAMessageToAHostWithAnotherProtocolIsRefused(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")

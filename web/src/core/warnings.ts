@@ -33,6 +33,7 @@ export const WARNINGS = {
   W032: "the library: {count} thing(s) cannot be read now and are kept in the unreadable folder, out of the library ({reasons}); they come back when they can be read",
   W033: "the library: the unreadable things could not be moved to or back from the unreadable folder ({reason}); while unreadable things stay in the library, actions on the library are refused",
   W034: "follow step of plugin {plugin}: what it watches, {kind}, is not in the catalog (not used)",
+  W035: "added plugin in {dir}: it could not be read when the host started, so it is not added ({reason})",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

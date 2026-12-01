@@ -14,7 +14,10 @@
 //      --result と --push で頼まれた回（merge-request.ts）は、ロックを取った時に並んでいるほかの頼みも、自分の後ろに並んだ順に重ね、
 //      結果をそれぞれの --result に書く。一緒に流された頼みの回は、ロックを取ると結果が書いてあるので、それを出して終わる
 //      ソースから作る engine.js は、衝突したのがそれだけのときと、両側が変えてきれいにマージできたときに作り直して重ねる
-//   3. lint → typecheck → bun test → go test を流し、どれも通れば e2e。落ちたテストがあれば外す。
+//   3. lint → typecheck → bun test を流し、どれも通れば go test と e2e を同時に流す（go が落ちたら e2e は止める）。落ちたテストがあれば外す。
+//      e2e は、差分が e2e の読まない物だけなら流さない。ホストをまたぐテスト（Go の crossesHosts(t)・e2e の @net）は、
+//      それに関わるファイルが変わった回だけ流す。前に全部を流して通ってから 5 時間がたったあとの回は、全部を流す（stepsFor・planFor）。
+//      全部を流す回で、ふだんは外すテストだけが落ちたら入れ、まだ知らせていない落ちを要約に出して、頼んだ側に main_manager へ知らせさせる
 //      落ちたテストは 1 回だけ流し直し、その結果（通れば揺れの疑い）を添えて返す。原因を調べて直すのは、頼んだブランチの側。
 //      はじめの回の e2e の跡（e2e/.results の error-context などと json の報告）は、ログの置き場の e2e.results と e2e.first.json に残す
 //   4. 通れば main を fast-forward する。main がその間に進んでいたら、重ねる所からやり直す
@@ -43,7 +46,8 @@ import {
   writeFileSync,
 } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { dirname, join, relative, resolve } from "node:path"
+import { dirname, join, posix, relative, resolve, sep } from "node:path"
+import { e2eReads } from "./e2e-reads"
 import { stampPlugin } from "./plugin-stamp"
 
 export type Candidate = { name: string; sha: string }
@@ -251,6 +255,108 @@ export function unreadByTests(nameStatus: string): boolean {
 export const unreadByTestsBetween = (dir: string, from: string, to: string) =>
   unreadByTests(git(dir, "diff", "--name-status", from, to))
 
+// ---- 流す物を選ぶ ----
+
+// 前に全部を流して通ってから、この時間がたったあとの回は、全部を流す
+export const FULL_RUN_EVERY_MS = 5 * 60 * 60 * 1000
+// 全部を流して通った回の始まりの時刻（ISO）を書くファイル（キューのログの置き場の中）
+export const FULL_RUN = "full-run"
+
+// 流す物。lint・typecheck・unit・go はいつも流す（go の中は Go のテストのキャッシュが選ぶ）。
+// e2e: e2e を流すか。net: ホストをまたぐテスト（Go の crossesHosts(t) と e2e の @net）を流すか。full: 全部を流す回か。
+// normal: 全部を流す回で、ふだんの回なら流した物（ふだんは外すテストだけが落ちたかを見分ける）
+export type Plan = { e2e: boolean; net: boolean; full: boolean; normal?: Selected }
+export type Selected = { e2e: boolean; net: boolean }
+
+// ホストをまたぐテストに関わるファイルか（リポジトリからの相対）
+export type NetTouch = (path: string) => boolean
+
+// 差分（git diff --name-status）から、流す物を決める。
+// e2e は、どの行も中身の直し（M）で、テストの読まない md か e2e の読まない scripts/・test/ の物なら流さない（足す・消す・名前を変えるのは流す）。
+// net は、ホストをまたぐテストに関わるファイルが変わったら（足す・消す・名前を変えるも）流す
+export function stepsFor(nameStatus: string, readByE2e: ReadonlySet<string>, netTouch: NetTouch): Selected {
+  const rows = nameStatus
+    .split("\n")
+    .filter(Boolean)
+    .map(r => r.split("\t"))
+  const unreadByE2e = (p: string) =>
+    UNREAD_BY_TESTS.some(r => r.test(p)) || (/^(scripts|test)\//.test(p) && !readByE2e.has(p))
+  return {
+    e2e: !rows.every(([status, path, ...rest]) => status === "M" && rest.length === 0 && unreadByE2e(path ?? "")),
+    net: rows.some(([, ...paths]) => paths.some(netTouch)),
+  }
+}
+
+// dir（リポジトリからの相対）の下で、名前が name に合い中身が mark に合うファイル
+function marked(root: string, dir: string, name: RegExp, mark: RegExp): string[] {
+  if (!existsSync(join(root, dir))) return []
+  return (readdirSync(join(root, dir), { recursive: true }) as string[])
+    .map(n => `${dir}/${n.split(sep).join("/")}`)
+    .filter(rel => name.test(rel) && mark.test(readFileSync(join(root, rel), "utf8")))
+}
+
+// e2e の @net のテストが確かめる画面
+export const NET_SCREEN = "web/src/plugins/network/"
+
+// ホストをまたぐテストに関わるファイル: 印の付いたテストのファイル（Go の crossesHosts(t) と e2e の @net）と、
+// 印の付いた Go のテストのあるパッケージと、それが import するモジュールの中のパッケージの Go のソース（テストでない物）と、NET_SCREEN の下
+export function netTouchOf(root: string): NetTouch {
+  const goTests = marked(root, "internal", /_test\.go$/, /^\s*crossesHosts\(t\)$/m)
+  const tests = new Set([...goTests, ...marked(root, "e2e", /\.spec\.ts$/, /tag: "@net"/)])
+  const goMod = join(root, "go.mod")
+  const module = existsSync(goMod) ? /^module (\S+)$/m.exec(readFileSync(goMod, "utf8"))?.[1] : undefined
+  const packages = new Set(goTests.map(p => posix.dirname(p)))
+  if (module)
+    for (const p of goTests)
+      for (const m of readFileSync(join(root, p), "utf8").matchAll(/"([^"\s]+)"/g)) {
+        const path = m[1] ?? ""
+        if (path.startsWith(`${module}/`)) packages.add(path.slice(module.length + 1))
+      }
+  const source = (p: string) => p.endsWith(".go") && !p.endsWith("_test.go") && packages.has(posix.dirname(p))
+  return p => tests.has(p) || source(p) || p.startsWith(NET_SCREEN)
+}
+
+// 前に全部を流して通った回（logs の FULL_RUN）から FULL_RUN_EVERY_MS がたったか（一度も無ければ、たったとする）
+export function fullRunDue(logs: string, now: Date): boolean {
+  const file = join(logs, FULL_RUN)
+  if (!existsSync(file)) return true
+  const at = Date.parse(readFileSync(file, "utf8").trim())
+  return !(now.getTime() - at < FULL_RUN_EVERY_MS)
+}
+
+// base に tip を重ねた回に流す物
+export function planFor(queue: string, logs: string, base: string, tip: string, now: Date): Plan {
+  const normal = stepsFor(git(queue, "diff", "--name-status", base, tip), e2eReads(queue), netTouchOf(queue))
+  return fullRunDue(logs, now) ? { e2e: true, net: true, full: true, normal } : { ...normal, full: false }
+}
+
+// 印の付いたテスト: Go は crossesHosts(t) のある Test 関数の名前、e2e は @net のある spec（e2e/ からの相対）
+export type NetTests = { go: ReadonlySet<string>; e2e: ReadonlySet<string> }
+
+export function netTestsOf(root: string): NetTests {
+  const go = marked(root, "internal", /_test\.go$/, /^\s*crossesHosts\(t\)$/m).flatMap(p =>
+    [...readFileSync(join(root, p), "utf8").matchAll(/^func (Test\w+)\(t \*testing\.T\) \{\n[\s\S]*?^\}$/gm)]
+      .filter(m => /^\s*crossesHosts\(t\)$/m.test(m[0]))
+      .map(m => m[1] ?? ""),
+  )
+  const e2e = marked(root, "e2e", /\.spec\.ts$/, /tag: "@net"/).map(p => p.slice("e2e/".length))
+  return { go: new Set(go), e2e: new Set(e2e) }
+}
+
+// 落ちたテストが、どれもふだんの回なら流さなかった物なら、その落ちを返す（ほかの落ちや、読み取れない落ちがあれば undefined）
+export function beyondNormal(results: StepResult[], normal: Selected, net: NetTests): Failure[] | undefined {
+  const beyond = (f: Failure) => {
+    if (f.step === "e2e")
+      return !normal.e2e || (!normal.net && f.where !== "" && net.e2e.has(f.where.replace(/:\d+$/, "")))
+    if (f.step === "go") return !normal.net && f.title !== "" && net.go.has(f.title)
+    return false
+  }
+  const failed = results.filter(r => !r.ok)
+  if (failed.length === 0 || failed.some(r => r.failures.length === 0)) return undefined
+  const failures = failed.flatMap(r => r.failures)
+  return failures.every(beyond) ? failures : undefined
+}
+
 // main を進める所（ff と push）を 1 本ずつにするロック。キューの全体のロック（queueLock）とは別で、
 // キューがテストを流す間も、テストを流さずに入れる merge-request.ts が main を進められる
 export const mainLock = (common: string) => join(common, "merge-queue-main.lock")
@@ -427,12 +533,35 @@ function embedFiles(main: string): Set<string> {
 
 // ---- テストを流す ----
 
-async function run(cmd: string[], cwd: string, log: string, env: Record<string, string> = {}): Promise<number> {
+// stop が来たら、子とその下（playwright のワーカーや、それが立てた常駐）をまとめて止める
+async function run(
+  cmd: string[],
+  cwd: string,
+  log: string,
+  env: Record<string, string> = {},
+  stop?: AbortSignal,
+): Promise<number> {
   const fd = openSync(log, "w")
   try {
     const [bin = "", ...args] = cmd
-    const child = spawn(bin, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", fd, fd] })
-    return await new Promise(res => child.on("close", code => res(code ?? 1)))
+    const child = spawn(bin, args, {
+      cwd,
+      env: { ...process.env, ...env },
+      stdio: ["ignore", fd, fd],
+      detached: stop !== undefined,
+    })
+    const kill = () => {
+      try {
+        if (child.pid !== undefined) process.kill(-child.pid, "SIGTERM")
+      } catch {}
+    }
+    stop?.addEventListener("abort", kill, { once: true })
+    if (stop?.aborted) kill()
+    try {
+      return await new Promise(res => child.on("close", code => res(code ?? 1)))
+    } finally {
+      stop?.removeEventListener("abort", kill)
+    }
   } finally {
     closeSync(fd)
   }
@@ -454,7 +583,7 @@ export type Step = {
 const pwJson = (logs: string, step: string) => join(logs, `${step}.json`)
 const readPwJson = (logs: string) => (existsSync(pwJson(logs, "e2e")) ? readFileSync(pwJson(logs, "e2e"), "utf8") : "")
 
-// 軽い順。どれも通ったときだけ E2E を流す
+// 軽い順。どれも通ったときだけ go と同時に E2E を流す
 const LIGHT_STEPS: Step[] = [
   { step: "lint", cmd: ["bun", "run", "lint"], failures: out => errorLines("lint", out) },
   { step: "typecheck", cmd: ["bun", "run", "typecheck"], failures: out => errorLines("typecheck", out) },
@@ -466,52 +595,61 @@ const LIGHT_STEPS: Step[] = [
     rerun: fs =>
       fs.every(f => f.where !== "") ? [["bun", "test", ...new Set(fs.map(f => `./${f.where}`))]] : undefined,
   },
-  {
-    step: "go",
-    cmd: ["go", "test", "-json", "./..."],
-    failures: goFailures,
-    rerun: fs => {
-      if (fs.some(f => f.title === "")) return undefined
-      const byPkg = new Map<string, Failure[]>()
-      for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
-      return [...byPkg].map(([pkg, list]) => [
-        "go",
-        "test",
-        "-json",
-        pkg,
-        "-run",
-        `^(${list.map(f => f.title).join("|")})$`,
-      ])
-    },
-  },
 ]
 
-const E2E: Step = {
-  step: "e2e",
-  cmd: ["bunx", "playwright", "test", "--reporter=list,json"],
-  failures: (_out, logs) => playwrightFailures(readPwJson(logs)),
-  complete: (_out, logs, failures) => playwrightComplete(readPwJson(logs), failures),
-  rerun: fs =>
-    fs.every(f => f.where !== "")
-      ? [["bunx", "playwright", "test", "--reporter=list,json", ...fs.map(f => f.where)]]
-      : undefined,
-  keep: (queue, logs) => {
-    const results = join(queue, "e2e", ".results")
-    if (existsSync(results)) cpSync(results, join(logs, "e2e.results"), { recursive: true })
-    if (existsSync(pwJson(logs, "e2e"))) copyFileSync(pwJson(logs, "e2e"), pwJson(logs, "e2e.first"))
+// ホストをまたぐテストを外す回に、Go のテストへ渡す環境変数（internal/server の crossesHosts(t) が読む）
+export const SKIP_NET_ENV = "MATOMEZU_TEST_SKIP_NET"
+// e2e の、ホストをまたぐテストの印（test の tag）
+export const NET_TAG = "@net"
+
+const goStep = (plan: Pick<Plan, "net">): Step => ({
+  step: "go",
+  cmd: ["go", "test", "-json", "./..."],
+  failures: goFailures,
+  env: (): Record<string, string> => (plan.net ? {} : { [SKIP_NET_ENV]: "1" }),
+  rerun: fs => {
+    if (fs.some(f => f.title === "")) return undefined
+    const byPkg = new Map<string, Failure[]>()
+    for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
+    return [...byPkg].map(([pkg, list]) => [
+      "go",
+      "test",
+      "-json",
+      pkg,
+      "-run",
+      `^(${list.map(f => f.title).join("|")})$`,
+    ])
   },
-  env: logs => ({
-    PLAYWRIGHT_JSON_OUTPUT_FILE: pwJson(logs, "e2e"),
-    PLAYWRIGHT_JSON_OUTPUT_NAME: pwJson(logs, "e2e"),
-  }),
+})
+
+const e2eStep = (plan: Pick<Plan, "net">): Step => {
+  const cmd = ["bunx", "playwright", "test", "--reporter=list,json", ...(plan.net ? [] : ["--grep-invert", NET_TAG])]
+  return {
+    step: "e2e",
+    cmd,
+    failures: (_out, logs) => playwrightFailures(readPwJson(logs)),
+    complete: (_out, logs, failures) => playwrightComplete(readPwJson(logs), failures),
+    rerun: fs => (fs.every(f => f.where !== "") ? [[...cmd, ...fs.map(f => f.where)]] : undefined),
+    keep: (queue, logs) => {
+      const results = join(queue, "e2e", ".results")
+      if (existsSync(results)) cpSync(results, join(logs, "e2e.results"), { recursive: true })
+      if (existsSync(pwJson(logs, "e2e"))) copyFileSync(pwJson(logs, "e2e"), pwJson(logs, "e2e.first"))
+    },
+    env: logs => ({
+      PLAYWRIGHT_JSON_OUTPUT_FILE: pwJson(logs, "e2e"),
+      PLAYWRIGHT_JSON_OUTPUT_NAME: pwJson(logs, "e2e"),
+    }),
+  }
 }
 
-// 落ちたテストは 1 回だけ流し直す。流し直して通っても落ちとし、rerun に流し直した結果を返す
-export async function runStep(s: Step, queue: string, logs: string): Promise<StepResult> {
+// 落ちたテストは 1 回だけ流し直す。流し直して通っても落ちとし、rerun に流し直した結果を返す。
+// stop で止められたら、流し直さずに落ちとして返す（呼んだ側が捨てる）
+export async function runStep(s: Step, queue: string, logs: string, stop?: AbortSignal): Promise<StepResult> {
   const log = join(logs, `${s.step}.log`)
   const env = s.env?.(logs) ?? {}
   const result = (r: Omit<StepResult, "step">): StepResult => ({ step: s.step, ...r })
-  if ((await run(s.cmd, queue, log, env)) === 0) return result({ ok: true, failures: [], log, rerun: "none" })
+  if ((await run(s.cmd, queue, log, env, stop)) === 0) return result({ ok: true, failures: [], log, rerun: "none" })
+  if (stop?.aborted) return result({ ok: false, failures: [], log, rerun: "none" })
   const out = readFileSync(log, "utf8")
   const failures = s.failures(out, logs)
   const whole = failures.length > 0 && (s.complete?.(out, logs, failures) ?? true)
@@ -528,10 +666,27 @@ export async function runStep(s: Step, queue: string, logs: string): Promise<Ste
   return result({ ok: false, failures, log, rerun: "passed" })
 }
 
-// 軽い物は全部流して落ちた所をまとめて返し、どれも通ったときだけ e2e を流す
-async function testAll(queue: string, logs: string): Promise<StepResult[]> {
+// 軽い物は全部流して落ちた所をまとめて返す。go はいつも流し、軽い物がどれも通って plan が e2e を流すときは、go と同時に e2e を流す。
+// go が落ちたら e2e を止めて、e2e の結果は返さない
+// testAll が流す段（テストが作り物を渡す）
+export type Steps = {
+  install: string[]
+  light: Step[]
+  go: (plan: Plan) => Step
+  e2e: (plan: Plan) => Step
+}
+
+const STEPS: Steps = {
+  install: ["bun", "install", "--frozen-lockfile"],
+  light: LIGHT_STEPS,
+  go: goStep,
+  e2e: e2eStep,
+}
+
+export async function testAll(queue: string, logs: string, plan: Plan, steps: Steps = STEPS): Promise<StepResult[]> {
   mkdirSync(logs, { recursive: true })
-  if ((await run(["bun", "install", "--frozen-lockfile"], queue, join(logs, "install.log"))) !== 0)
+  writeFileSync(join(logs, "plan.json"), JSON.stringify(plan))
+  if ((await run(steps.install, queue, join(logs, "install.log"))) !== 0)
     return [
       {
         step: "install",
@@ -542,16 +697,24 @@ async function testAll(queue: string, logs: string): Promise<StepResult[]> {
       },
     ]
   const results: StepResult[] = []
-  for (const s of LIGHT_STEPS) results.push(await runStep(s, queue, logs))
-  if (results.every(r => r.ok)) results.push(await runStep(E2E, queue, logs))
-  return results
+  for (const s of steps.light) results.push(await runStep(s, queue, logs))
+  if (!(plan.e2e && results.every(r => r.ok))) return [...results, await runStep(steps.go(plan), queue, logs)]
+  const stop = new AbortController()
+  const e2e = runStep(steps.e2e(plan), queue, logs, stop.signal)
+  const go = await runStep(steps.go(plan), queue, logs)
+  if (!go.ok) {
+    stop.abort()
+    await e2e
+    return [...results, go]
+  }
+  return [...results, go, await e2e]
 }
 
 // ---- 取り込み ----
 
 export type Attempt =
-  | { kind: "merged"; stacked: Stacked }
-  | { kind: "failed"; stacked: Stacked; base: string; logs: string; results: StepResult[] }
+  | { kind: "merged"; stacked: Stacked; plan?: Plan; fullOnly?: Failure[] }
+  | { kind: "failed"; stacked: Stacked; base: string; logs: string; results: StepResult[]; plan?: Plan }
   | { kind: "nothing"; stacked: Stacked }
   | { kind: "stopped"; reason: string; stacked?: Stacked }
 
@@ -560,19 +723,30 @@ export type Attempt =
 export async function attempt(
   o: Pick<Options, "main" | "queue" | "logs">,
   candidates: Candidate[],
-  test: (queue: string, logs: string) => Promise<StepResult[]> = testAll,
+  test: (queue: string, logs: string, plan: Plan) => Promise<StepResult[]> = testAll,
+  now: () => Date = () => new Date(),
 ): Promise<Attempt> {
   const common = commonDir(o.main)
   let stacked: Stacked | undefined
   let tested: Stacked | undefined
+  let plan: Plan | undefined
+  // 全部を流す回で、ふだんは外すテストだけが落ちた物（入れて知らせる）
+  let fullOnly: Failure[] | undefined
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const base = git(o.main, "rev-parse", "refs/heads/main")
     stacked = stack(o.queue, base, candidates, regenerateWith(join(o.logs, "regenerate")))
     if (stacked.onTip.length === 0) return { kind: "nothing", stacked }
     if (!(tested && unreadByTestsBetween(o.queue, tested.tip, stacked.tip))) {
       const logs = join(o.logs, short(stacked.tip))
-      const results = await test(o.queue, logs)
-      if (!results.every(r => r.ok)) return { kind: "failed", stacked, base, logs, results }
+      const started = now()
+      plan = planFor(o.queue, o.logs, base, stacked.tip, started)
+      const results = await test(o.queue, logs, plan)
+      fullOnly = undefined
+      if (!results.every(r => r.ok)) {
+        // 全部を流した回でも、落ちが残っている間は済んだことにしない（次の回も全部を流す）
+        fullOnly = plan.normal ? beyondNormal(results, plan.normal, netTestsOf(o.queue)) : undefined
+        if (!fullOnly) return { kind: "failed", stacked, base, logs, results, plan }
+      } else if (plan.full) writeFileSync(join(o.logs, FULL_RUN), started.toISOString())
       tested = stacked
     }
     const tip = stacked.tip
@@ -580,7 +754,7 @@ export async function attempt(
     if (ff === "dirty")
       return { kind: "stopped", reason: "main の worktree の追跡するファイルに未コミットがある", stacked }
     if (ff === "failed") return { kind: "stopped", reason: "main を fast-forward できなかった", stacked }
-    if (ff === "done") return { kind: "merged", stacked }
+    if (ff === "done") return { kind: "merged", stacked, plan, ...(fullOnly ? { fullOnly } : {}) }
   }
   return { kind: "stopped", reason: `main が進み続け ${MAX_ROUNDS} 回 ff できなかった`, stacked }
 }
@@ -798,11 +972,26 @@ export type Pushed = { ok: true } | { ok: false; why: string }
 // キューの 1 回の結果。--result のファイルにこの形で書く
 export type Report = {
   outcomes: Outcome[]
+  // テストを流した回ごとの、流した物（重ねて落ち 1 件ずつ流したときは、いくつも）
+  ran?: Plan[]
+  // 全部を流す回で、ふだんは外すテストだけが落ちた物（ブランチは入れた）
+  fullOnly?: Failure[]
+  // そのうち、まだ main_manager に知らせていない物（頼んだ AI が知らせる。同じ落ちは 1 回だけ）
+  notify?: Failure[]
   regenerated: Candidate[]
   flaky: Failure[]
   pushed?: Pushed
   rebuilt: string[]
 }
+
+// 流した物を一言で
+export function describePlan(p: Plan): string {
+  if (p.full) return "全部（前に全部を流して通ってから 5 時間がたった回）"
+  const left = [...(p.e2e ? [] : ["e2e"]), ...(p.net ? [] : ["ホストをまたぐテスト"])]
+  return left.length === 0 ? "全部" : `${left.join("と")}を外した`
+}
+
+const uniquePlans = (ps: Plan[]) => [...new Map(ps.map(p => [JSON.stringify(p), p])).values()]
 
 // 結果を数行に
 export function summary(r: Report): string[] {
@@ -821,6 +1010,15 @@ export function summary(r: Report): string[] {
       )
     if (o.kind === "main-side") lines.push(`main の側で止めた: ${o.name}（${o.why}）`)
   }
+  for (const p of uniquePlans(r.ran ?? [])) lines.push(`流した物: ${describePlan(p)}`)
+  if ((r.fullOnly ?? []).length > 0)
+    lines.push(
+      `全部を流した回で、ふだんは外すテストだけが落ちた（入れた）: ${(r.fullOnly ?? []).map(describe).join("、")}`,
+    )
+  if ((r.notify ?? []).length > 0)
+    lines.push(
+      `次: main_manager に send_message で知らせる（全部を流した回で、ふだんは外すテストが落ちた: ${(r.notify ?? []).map(describe).join("、")}）`,
+    )
   if (r.flaky.length > 0) lines.push(`揺れた: ${r.flaky.map(describe).join("、")}`)
   if (r.pushed) lines.push(r.pushed.ok ? "push 済み" : `push に失敗（${r.pushed.why}）`)
   if (r.rebuilt.length > 0) lines.push(`作り直し: ${r.rebuilt.join("、")}`)
@@ -844,14 +1042,31 @@ export function historyLine(o: HistoryEntry, at: Date): string {
 }
 
 export const HISTORY = "history.tsv"
+// 全部を流す回の落ちで、main_manager に知らせた物（describe の文の並び。キューのログの置き場の中）
+export const FULL_RUN_NOTIFIED = "full-run-notified.json"
+
+// まだ知らせていない落ちを返し、知らせた物に足す
+export function notifyOnce(logs: string, failures: Failure[]): Failure[] {
+  const file = join(logs, FULL_RUN_NOTIFIED)
+  const told = new Set<string>(existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as string[]) : [])
+  const fresh = failures.filter(f => !told.has(describe(f)))
+  if (fresh.length > 0) writeFileSync(file, JSON.stringify([...told, ...fresh.map(describe)]))
+  return fresh
+}
 
 // はじめの試みと、重ねて落ちたときの 1 件ずつの試み（one）から、ブランチごとの行き先を決める。
 // 1 件ずつの途中で main の側の都合で止まったら、残りも main-side にする
 export async function collect(
   first: Attempt,
   one: (c: Candidate) => Promise<Attempt>,
-): Promise<Pick<Report, "outcomes" | "regenerated" | "flaky">> {
+): Promise<Pick<Report, "outcomes" | "regenerated" | "flaky" | "ran" | "fullOnly">> {
   const outcomes: Outcome[] = []
+  const ran: Plan[] = []
+  const fullOnly: Failure[] = []
+  const tested = (a: Attempt) => {
+    if ((a.kind === "merged" || a.kind === "failed") && a.plan) ran.push(a.plan)
+    if (a.kind === "merged") fullOnly.push(...(a.fullOnly ?? []))
+  }
   const regenerated: Candidate[] = []
   const flaky: Failure[] = []
   const stackedOutcomes = (s: Stacked) =>
@@ -884,6 +1099,7 @@ export async function collect(
     const rest = [...first.stacked.onTip]
     for (let c = rest.shift(); c; c = rest.shift()) {
       const a = await one(c)
+      tested(a)
       if (a.kind === "failed") {
         anyFailed = true
         outcomes.push(failedOutcome(c, a))
@@ -899,7 +1115,8 @@ export async function collect(
     stackedOutcomes(first.stacked)
     outcomes.push(...first.stacked.onTip.map(c => failedOutcome(c, first)))
   } else take(first)
-  return { outcomes, regenerated, flaky }
+  tested(first)
+  return { outcomes, regenerated, flaky, ran, fullOnly }
 }
 
 // 入ったか入っていた物だけなら、うまくいった
@@ -989,7 +1206,9 @@ async function main(argv: string[]): Promise<number> {
   ensureQueue(o.main, o.queue)
   const start = git(o.main, "rev-parse", "refs/heads/main")
 
-  const { outcomes, regenerated, flaky } = await collect(await attempt(o, candidates), c => attempt(o, [c]))
+  const { outcomes, regenerated, flaky, ran, fullOnly } = await collect(await attempt(o, candidates), c =>
+    attempt(o, [c]),
+  )
 
   const end = git(o.main, "rev-parse", "refs/heads/main")
   // main を進めたのがこのキューのときだけ（テストを流さずに入った物だけで進んだなら、入れた側が push した）。
@@ -997,11 +1216,18 @@ async function main(argv: string[]): Promise<number> {
   const entered = outcomes.some(x => x.kind === "merged") && end !== start
   const pushed = o.push && entered ? await withMainLock(commonDir(o.main), () => pushMain(o.main)) : undefined
   const rebuilt = o.rebuild && entered ? await rebuild(o, start, end) : []
-  const report: Report = { outcomes, regenerated, flaky, pushed, rebuilt }
-  const at = new Date()
   mkdirSync(o.logs, { recursive: true })
+  const notify = notifyOnce(o.logs, fullOnly ?? [])
+  const report: Report = { outcomes, regenerated, flaky, ran, fullOnly, notify, pushed, rebuilt }
+  const at = new Date()
   for (const out of outcomes) appendFileSync(join(o.logs, HISTORY), `${historyLine(out, at)}\n`)
-  for (const g of others) writeFileSync(g.result, JSON.stringify(reportFor(report, [g.candidate])))
+  if (notify.length > 0)
+    appendFileSync(
+      join(o.logs, HISTORY),
+      `${[at.toISOString(), "-", "-", "full-only", notify.map(describe).join("、")].join("\t")}\n`,
+    )
+  // 知らせるのは頼んだ自分だけ（一緒に流した頼みには知らせを渡さない）
+  for (const g of others) writeFileSync(g.result, JSON.stringify({ ...reportFor(report, [g.candidate]), notify: [] }))
   const own = others.length > 0 ? reportFor(report, mine) : report
   if (o.result) writeFileSync(o.result, JSON.stringify(own))
   for (const line of summary(own)) console.log(line)

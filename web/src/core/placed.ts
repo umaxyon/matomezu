@@ -162,16 +162,21 @@ const isConnectable = (catalog: CoreCatalog, shape: PlacedShape): boolean => {
   return def ? def.capabilities.includes("connectable") : true
 }
 
-// ページが、つなぐものの定義の関係の決まり（holds）を全部守っているか。つなげる形は、ページを 1 回たどって集める
-export function pageHolds(catalog: CoreCatalog, page: ItemPage): boolean {
+// ページが、つなぐものの定義の関係の決まり（holds）を全部守っているか
+export const pageHolds = (catalog: CoreCatalog, page: ItemPage): boolean => brokenConnectors(catalog, page).length === 0
+
+// ページで、関係の決まり（holds）を守っていないつなぐものの定義。つなげる形は、ページを 1 回たどって集める
+export function brokenConnectors(catalog: CoreCatalog, page: ItemPage): ConnectorItemDef[] {
   const groups = byConnector(catalog, page)
-  if (groups.length === 0) return true
+  if (groups.length === 0) return []
   const connectable = new Set(
     walkShapes(page)
       .filter(s => isConnectable(catalog, s.shape))
       .map(s => s.shape.id),
   )
-  return groups.every(([def, list]) => def.holds?.(list as ConnectorData[], id => connectable.has(id)) ?? true)
+  return groups
+    .filter(([def, list]) => !(def.holds?.(list as ConnectorData[], id => connectable.has(id)) ?? true))
+    .map(([def]) => def)
 }
 
 // ページ page の形が描くのに中身を使うページの id（紙の上の形と、形だけの並び〈スライド〉の形を、入れ子ごと。ShapeItemDef の drawsFrom）。

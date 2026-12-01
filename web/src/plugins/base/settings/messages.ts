@@ -23,6 +23,24 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ An error occurred while drawing on this screen (it goes away when you reload)",
     ja: "⚠ この画面で、描くときにエラーが起きました（読み直すと消えます）",
   },
+  "⚠ {count} pages of this plugin are in the unreadable folder": {
+    en: "⚠ {count} pages of this plugin are in the unreadable folder",
+    ja: "⚠ このプラグインのページ {count} 枚が読めない物のフォルダにあります",
+  },
+  "⚠ {count} items of this plugin are in the unreadable folder": {
+    en: "⚠ {count} items of this plugin are in the unreadable folder",
+    ja: "⚠ このプラグインの物 {count} 件が読めない物のフォルダにあります",
+  },
+  "Open the unreadable folder from a plugin row": { en: "Open", ja: "開く" },
+  "⚠ Some of its definitions do not work. Ask the AI for details": {
+    en: "⚠ Some of its definitions do not work. Ask the AI for details",
+    ja: "⚠ 定義の一部が効いていません。詳しくは AI に聞いてください",
+  },
+  "⚠ It could not be read at startup, so it was removed": {
+    en: "⚠ It could not be read at startup, so it was removed. Start again with another version, or tell its maker. Ask the AI for the reason",
+    ja: "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります",
+  },
+  "{name} ({folder})": { en: "{name} ({folder})", ja: "{name}（{folder}）" },
   "Disable the plugin?": { en: "Disable the plugin?", ja: "プラグインを無効にしますか？" },
   "Disabling {plugin} makes these unreadable. They move to the unreadable folder": {
     en: "Disabling {plugin} makes these unreadable. They move to the unreadable folder",

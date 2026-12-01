@@ -32,6 +32,7 @@ func versionOf(enabled []EnabledPlugin, id string) string {
 // ビルトインプラグインの版は常駐の版。同じ id で版だけ違う追加プラグインに入れ替えても知らせる
 func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	a, b, _, _, _, _ := pairedReceiverWorlds(t)
 	// 重いと、つながるまでに問い直した確かめが遅れて届かないとされ、A の写しを捨てる（問い直すまで取り直さない）。
 	// 知らせと取り直しも上限を過ぎると捨てるので、最初の写しはつながりを確かめ直しながら待つ（つながった確かめは写しを取り直す）

@@ -43,6 +43,7 @@ import {
   settleFailedLine,
   settleLibraryOf,
   systemFolderTitlesOf,
+  warnedPluginsOf,
 } from "./library"
 import {
   actionNeedsOf,
@@ -93,7 +94,12 @@ function use(added: readonly Plugin[], settings?: string): string {
   const ai = aiCatalog(next)
   assembled = next
   lastAdded = added
-  return JSON.stringify({ warnings: warningsOf(next.catalog).map(warningText), ai, disabled })
+  return JSON.stringify({
+    warnings: warningsOf(next.catalog).map(warningText),
+    ai,
+    disabled,
+    warned: warnedPluginsOf(next.catalog),
+  })
 }
 
 // 今足している追加プラグイン（組み直すときの元）
@@ -388,7 +394,8 @@ const UI_EXPORTS = uiExports()
 
 // 書庫を今の機能台帳に合わせて整える: 読めない物を読めない物のフォルダへ移し、読めるようになった物を戻す（core/unreadable.ts の settleLibrary。名前は利用者の設定 settings の言語で比べる。移した時刻は now）。
 // 常駐が起動したときと機能台帳が変わったときに、置き場所の行の全部 pages・folders で呼ぶ。返すのは、書く行の変わり（engine の Output の pages・folders と同じ形）と、
-// 移した物（id と理由の番号）と戻した物の id と、名前に番号を付けた物（id と付けた名前）と、そのあとの warning W032 の 1 行（読めない物が無ければ空）。
+// 移した物（id と理由の番号）と戻した物の id と、名前に番号を付けた物（id と付けた名前）と、そのあとの warning W032 の 1 行（読めない物が無ければ空）と、
+// そのあとの読めない物のフォルダの直下の物ごとの、原因の定義のプラグイン（owners。library.ts の unreadableOwnersOf）。
 // 読めない物のフォルダの行が形に合わなければ broken（何も書かない）
 ;(
   globalThis as { matomezuSettleLibrary?: (pages: string, folders: string, settings: string, now: string) => string }
