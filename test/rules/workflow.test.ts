@@ -116,6 +116,39 @@ test("e2e は、決まった時間だけ待って先へ進まない（e2e/perf �
   expect(waits).toEqual([])
 })
 
+// WebKit の e2e（playwright.webkit.config.ts）は @chromium のテストを外す。Chromium にしか無い道具（CDP・PDF・クリップボードの許可）と、
+// Chrome で撮った画像と比べるスクリーンショットを使うテストには、その tag が要る。e2e/helpers の中でそれらを使う関数を呼ぶテストも同じ。
+// e2e/fixtures.ts の CPU を遅くする所は、自分で Chromium のときだけ掛けるので見ない
+const CHROMIUM_ONLY = /\bnewCDPSession\(|\.pdf\(|\bgrantPermissions\(|\btoHaveScreenshot\(|\btoMatchSnapshot\(/
+const TEST_CALL = /^\s*test(?:\.(?:only|fixme|fail))?\(/gm
+test("Chromium にしか無い道具とスクリーンショットを使う e2e のテストには、tag @chromium を付ける", () => {
+  const helpers = filesUnder(join(ROOT, "e2e/helpers")).filter(path => CHROMIUM_ONLY.test(readFileSync(path, "utf8")))
+  const helperNames = helpers.flatMap(path =>
+    [...readFileSync(path, "utf8").matchAll(/export (?:async )?function (\w+)/g)].map(m => m[1]!),
+  )
+  const uses = new RegExp(`${CHROMIUM_ONLY.source}|\\b(?:${helperNames.join("|")})\\(`)
+  const tests = filesUnder(join(ROOT, "e2e"))
+    .map(path => relative(ROOT, path))
+    .filter(rel => rel.endsWith(".spec.ts") && !rel.startsWith("e2e/perf/"))
+    .flatMap(rel => {
+      const text = readFileSync(join(ROOT, rel), "utf8")
+      const starts = [...text.matchAll(TEST_CALL)].map(m => m.index!)
+      return starts.map((start, i) => {
+        const block = text.slice(start, starts[i + 1] ?? text.length)
+        const head = block.slice(0, block.search(/\basync\b/))
+        return {
+          name: `${rel}: ${head.match(/test[^(]*\(\s*"([^"]*)"/)?.[1]}`,
+          uses: uses.test(block),
+          tagged: head.includes('"@chromium"'),
+        }
+      })
+    })
+  expect(tests.filter(t => t.uses && !t.tagged).map(t => t.name)).toEqual([])
+  // 見張りが空振りしていない（変換中の字を作る手伝いと、PDF とスクリーンショットを使うテストを拾う）
+  expect(helperNames).toContain("imeCompose")
+  expect(tests.filter(t => t.uses).length).toBeGreaterThanOrEqual(8)
+})
+
 // テストの用意の手段（名前が ForTest で終わる物と、Go のビルドタグ e2e）は、テスト（test/・e2e/・e2e の常駐を作るスクリプト）の外から使わない
 describe("テストの用意の手段", () => {
   const goUnder = (dir: string): string[] =>

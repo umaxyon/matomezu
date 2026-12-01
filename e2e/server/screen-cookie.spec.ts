@@ -10,12 +10,6 @@ test("画面 cookie を持たないブラウザは断られ、画面 cookie を�
   await expect(page.getByRole("heading", { name: "matomezu の開き方" })).toBeVisible()
   await expect(page).toHaveTitle("matomezu の開き方")
   await expect(page.getByText(/^\$ matomezu open$/)).toBeVisible()
-  // コピーを押すと、コマンドがクリップボードに入り、ボタンの字がしばらく替わる
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: host.url })
-  await page.getByRole("button", { name: "コピー" }).click()
-  await expect(page.getByRole("button", { name: "コピーしました" })).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("matomezu open")
-  await expect(page.getByRole("button", { name: "コピー", exact: true })).toBeVisible()
 
   const made = await fetch(`${host.url}/api/cookie-code-for-test`, {
     method: "POST",
@@ -28,5 +22,20 @@ test("画面 cookie を持たないブラウザは断られ、画面 cookie を�
   expect((await page.request.get(`${host.url}/api/data`)).status()).toBe(200)
   // 使ったコードはもう使えない
   expect((await page.request.get(`${host.url}/cookie?code=${code}`, { maxRedirects: 0 })).status()).toBe(403)
+  await context.close()
+})
+
+// 開き方の案内のコピーを押すと、コマンドがクリップボードに入り、ボタンの字がしばらく替わる。Chromium にしか無いクリップボードの許可を使う
+test("開き方の案内のコピーを押すと、コマンドがクリップボードに入り、ボタンの字がしばらく替わる", {
+  tag: "@chromium",
+}, async ({ browser, host }) => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.goto(`${host.url}${BOOK_SCREEN_URL}`)
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: host.url })
+  await page.getByRole("button", { name: "コピー" }).click()
+  await expect(page.getByRole("button", { name: "コピーしました" })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("matomezu open")
+  await expect(page.getByRole("button", { name: "コピー", exact: true })).toBeVisible()
   await context.close()
 })
