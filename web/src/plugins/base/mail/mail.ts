@@ -65,6 +65,9 @@ export const SENT_BODY_MAX = 300
 
 // 手紙 1 通に添えられる画像の数（アセットの id の並び）
 export const LETTER_IMAGES_MAX = 5
+// 手紙の題と本文の長さの上限（送信箱のレターも同じ）
+export const LETTER_TITLE_MAX = 80
+export const LETTER_BODY_MAX = 4000
 
 // 番号を振る区切りの名前（郵便は利用者に 1 つの並びなので、区切りは 1 つ）
 export const MAIL_ORDER_SCOPE = "mail"

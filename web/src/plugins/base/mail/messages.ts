@@ -65,6 +65,7 @@ export const MAIL_MESSAGES = defineMessages({
   Sent: { en: "Sent", ja: "送った" },
   "Not sent yet": { en: "Not sent yet", ja: "まだ送っていません" },
   "Could not reach that host": { en: "Could not reach that host", ja: "届きませんでした（相手の常駐につながらない）" },
+  "That host is not paired any more": { en: "That host is not paired any more", ja: "ペアリングしていないホストです" },
   "That host refused it": { en: "That host refused it", ja: "届きませんでした（相手が断った）" },
   "It did not arrive": { en: "It did not arrive", ja: "届きませんでした" },
   "Fix and send": { en: "Fix and send", ja: "直して送る" },

@@ -6,7 +6,7 @@ import { UNDELIVERED_ARGS } from "../../../core/def/action"
 import { kit } from "../kit"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"
 import { imagesIn } from "./letter-images"
-import { LETTER_IMAGES_MAX } from "./mail"
+import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 import { MAIL, mailAdded, READS_MAILBOX_KEYS } from "./subject"
 
 // レターの状態: 下書き（まだ送っていない・届かなかった）と、送った
@@ -15,8 +15,8 @@ export const OUTBOX_LETTER_STATES = ["draft", "sent"] as const
 const OutboxLetterSchema = z.object({
   id: z.string().min(1),
   addressee: z.string().min(1), // 受け手のペアリングしたホストの id
-  title: z.string().trim().min(1).max(80),
-  body: z.string().max(4000),
+  title: z.string().trim().min(1).max(LETTER_TITLE_MAX),
+  body: z.string().max(LETTER_BODY_MAX),
   images: LetterImagesSchema.optional(),
   state: z.enum(OUTBOX_LETTER_STATES),
   writtenAt: z.string(), // 書いた（送った・下書きに戻った）時点。送信箱はこの新しい順
@@ -47,7 +47,7 @@ export const OUTBOX_LETTER = kit.defineSubject({
     images: l.images?.length ?? 0,
     ...(l.undelivered ? { undelivered: l.undelivered } : {}),
   }),
-  // 添えた画像は、受け手のホストが取りに来るまで（と、下書きの間）消さない
+  // 添えた画像は、レターがある間は消さない（下書きを送り直すときと、受け手のホストが取りに来るときに使う）
   assetsOf: record => imagesIn((record as { images?: unknown } | null)?.images),
 })
 

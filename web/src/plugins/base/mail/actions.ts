@@ -2,13 +2,21 @@
 import { z } from "zod"
 import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
-import { isRecordPlace, LETTER_IMAGES_MAX, PlaceArgSchema, recordPlaceKinds, SENT_BODY_MAX } from "./mail"
+import {
+  isRecordPlace,
+  LETTER_BODY_MAX,
+  LETTER_IMAGES_MAX,
+  LETTER_TITLE_MAX,
+  PlaceArgSchema,
+  recordPlaceKinds,
+  SENT_BODY_MAX,
+} from "./mail"
 import { ticketsOnRemoved } from "./removed"
 import { MAIL, mailAdded, readsMailSender } from "./subject"
 
 export const LetterSchema = z.strictObject({
-  title: z.string().trim().min(1).max(80), // 題（一覧・しおり・郵便箱の画面の見出し）
-  body: z.string().max(4000), // 本文（空でもよい）
+  title: z.string().trim().min(1).max(LETTER_TITLE_MAX), // 題（一覧・しおり・郵便箱の画面の見出し）
+  body: z.string().max(LETTER_BODY_MAX), // 本文（空でもよい）
   images: z.array(ASSET_ID).max(LETTER_IMAGES_MAX).optional(), // 添えた画像（アセットの id。並べた順）
 })
 

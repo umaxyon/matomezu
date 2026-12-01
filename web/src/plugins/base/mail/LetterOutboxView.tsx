@@ -17,10 +17,10 @@ import { shownTime } from "../utils/shown-time"
 import { addresseeOf, useAddressees } from "./addressees"
 import { LETTER_WRITE_DIALOG } from "./dialogs"
 import { LetterImages } from "./LetterImages"
+import { LETTER_REMOVE, OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./letter-outbox"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
-import { LETTER_REMOVE, OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./outbox"
 import { MAILBOX_PICKED } from "./states"
 
 const AVATAR = 14
@@ -40,7 +40,7 @@ const UNDELIVERED_TEXT = {
 const undeliveredText = (reason: string) =>
   reason in UNDELIVERED_TEXT ? UNDELIVERED_TEXT[reason as keyof typeof UNDELIVERED_TEXT] : "It did not arrive"
 
-export function OutboxRows() {
+export function LetterOutboxRows() {
   const t = useMessages(kit)
   const letters = useMatomezuState(useShallow(s => outboxOf(s.records)))
   const addressees = useAddressees()
@@ -80,7 +80,7 @@ export function OutboxRows() {
 }
 
 // 選んだレター（送信箱に無ければ何も出さない）
-export function OutboxReader() {
+export function LetterOutboxReader() {
   const picked = usePluginState(kit, MAILBOX_PICKED)
   const letter = useMatomezuState(s =>
     picked === NO_STATE ? undefined : (s.records[OUTBOX_LETTER.id]?.[picked] as OutboxLetter | undefined),
