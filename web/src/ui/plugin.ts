@@ -15,13 +15,13 @@ import type {
   WidgetTable,
 } from "../core/catalog"
 import type { NOT_SET, SettingHolder } from "../core/def/setting"
-import { causedText, fail, problem } from "../core/errors"
+import { causedText, fail, matomezuError, type Problem, problem } from "../core/errors"
 import type { Size } from "../core/geom"
 import { isOwnedBy } from "../core/names"
 import type { Page } from "../core/schema/book"
 import type { NO_PAGE } from "../core/stage"
 import type { DialogArgsOf, DialogDef } from "../store/dialogs"
-import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
+import { type IdsOf, isBuiltin, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
 import { guardMarked, guardNode, guardView, OnStopped, type ViewKind, type ViewOrigin } from "./plugin-view-boundary"
@@ -174,7 +174,12 @@ export type UiParts<P> = PluginViews<P> & {
   enumValueIcons?: { [id in IdsOf<P, "enumValues">]?: EnumValueIcon }
   contextMenuRows?: { [M in OwnContextMenuId<P>]?: ContextMenuRows<M> }
   overrides?: Overrides
+  checks?: readonly UiCatalogCheckDef[]
 }
+
+// 見た目の台帳アセンブルのときの確かめ（ビルトインプラグインだけ。core の台帳の checks と対で、見た目の表とプラグインの定義を見る。追加プラグインが書けば E327）。
+// 食い違いがあれば、直す所が分かる文を並べて返す（見た目の台帳アセンブルが error にする）
+export type UiCatalogCheckDef = (plugins: readonly Plugin[], ui: UiCatalog) => readonly Problem[]
 
 // プラグイン P が ContextMenuTable に書き足した、自分のメニューの id
 type OwnContextMenuId<P> = P extends { id: infer Id extends string } ? ContextMenuId & `${Id}:${string}` : never
@@ -241,6 +246,7 @@ interface LooseUi {
   systemFolderIcons?: Record<string, ReactNode>
   enumValueIcons?: Record<string, EnumValueIcon>
   contextMenuRows?: Record<string, (target: never) => readonly ContextMenuRow[]>
+  checks?: readonly UiCatalogCheckDef[]
   overrides?: {
     presentationViews?: Record<string, PresentationViewDef>
     dialogViews?: Record<string, AnyDialogView>
@@ -307,6 +313,7 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
     return { p, ui }
   })
   for (const { p, ui } of uis) {
+    if (ui.checks !== undefined && !isBuiltin(p)) fail("E327", { plugin: p.id })
     const at = (kind: ViewKind, id: string): ViewOrigin => ({ plugin: p.id, kind, id })
     const need = <V>(
       kind: ViewKind,
@@ -406,7 +413,7 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
       overridden.add(`widget:${id}`)
       widgets.set(id, { ...w, view: guardMarked({ plugin: p.id, kind: "widget", id }, view) })
     }
-  return {
+  const built: UiCatalog = {
     presentationViews,
     presentationOwners,
     items,
@@ -424,6 +431,12 @@ function buildUi(plugins: readonly Plugin[]): UiCatalog {
     enumValueIcons,
     contextMenuRows,
   }
+  // ビルトインプラグインの見た目の台帳アセンブルのときの確かめ
+  const problems = uis.flatMap(({ p, ui }) =>
+    isBuiltin(p) ? (ui.checks ?? []).flatMap(check => check(plugins, built)) : [],
+  )
+  if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
+  return built
 }
 
 const guardPresentation = (v: PresentationViewDef, origin: ViewOrigin): PresentationViewDef => ({

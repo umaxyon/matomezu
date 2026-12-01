@@ -196,6 +196,7 @@ export const DEF_FIELDS = {
     maxOpen: p,
     props: p,
     shownLibraryAppearances: p,
+    showsRecord: p,
     stages: p,
     title: p,
   },

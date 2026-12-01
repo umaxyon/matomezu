@@ -1,5 +1,4 @@
-// 郵便箱の画面で選んだ変更提案郵便の下のボタン: 場所を示す（郵便箱を開いたまま、行き先を開くボタンと同じステージで行き先を開き、当たる物を真ん中に見せて鳥を連れてくる）と、
-// 反映（proposal-apply を行い、常駐の答えを待つ。行えなければ押せない）。反映できたら反映したと残す（郵便箱は閉じない）。どこかの窓で当たる物を直していたら断られ（being-edited）、
+// 郵便箱の画面で選んだ変更提案郵便の下のボタン（行き先のボタンは base が並べる）: 反映（proposal-apply を行い、常駐の答えを待つ。行えなければ押せない）。反映できたら反映したと残す（郵便箱は閉じない）。どこかの窓で当たる物を直していたら断られ（being-edited）、
 // トーストで知らせて郵便は残す（直し終えてから押せる）。送ったあとに当たる物が変わっていた・変更が断られたなら、失敗したと残してトーストで知らせ、反映は押せなくなる。
 // 反映した・失敗した郵便は、ボタンを出さずに、その時刻を出す
 import { useMessages } from "../../../ui/i18n"
@@ -24,7 +23,7 @@ export function ProposalActions(at: MailActionsProps) {
   return props ? <Proposal {...at} props={props} /> : null
 }
 
-function Proposal({ mail, showPlace, props }: MailActionsProps & { props: ProposalProps }) {
+function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) {
   const t = useMessages(kit)
   const actions = useActions()
   const read = useReadState()
@@ -74,13 +73,8 @@ function Proposal({ mail, showPlace, props }: MailActionsProps & { props: Propos
     })
   }
   return (
-    <>
-      <ActionButton onClick={showPlace} disabled={!mail.to}>
-        {t("Show the place")}
-      </ActionButton>
-      <ActionButton primary onClick={() => void apply()} disabled={!applicable}>
-        {t("Apply")}
-      </ActionButton>
-    </>
+    <ActionButton primary onClick={() => void apply()} disabled={!applicable}>
+      {t("Apply")}
+    </ActionButton>
   )
 }

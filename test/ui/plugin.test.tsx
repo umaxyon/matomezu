@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
+import { z } from "zod"
 import { definePageType } from "../../web/src/core/def/page-type"
 import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
@@ -174,6 +175,26 @@ describe("見た目のプラグイン", () => {
     expect(thrown(() => assembleUi([...BUILTIN_UI, raw]))).toMatchObject({ code: "E312" })
     const own = definePluginUi(definePlugin({ id: "icons" }), { widgets: [opener("icons:open-note", "icons:note")] })
     expect(() => assembleUi([...BUILTIN_UI, own])).not.toThrow()
+  })
+
+  test("スクリーンが見せるレコードの種類は、レコードの開き方も名乗る（無ければ E139）。見た目の確かめはビルトインプラグインだけが持てる（E327）", () => {
+    const screen = {
+      id: "icons:note-screen",
+      title: "note screen",
+      aiDescription: "a note",
+      props: z.strictObject({ note: z.string() }),
+      showsRecord: { kind: "icons:note", idOf: (p: { note: string }) => p.note },
+    }
+    const opener = defineRecordOpener({ id: "icons:open-note", kind: "icons:note", useOpen: () => () => "opened" })
+    const without = definePluginUi(definePlugin({ id: "icons", screens: [screen] } as never), {})
+    expect(thrown(() => assembleUi([...BUILTIN_UI, without]))).toMatchObject({
+      code: "E016",
+      details: [{ code: "E139", params: { id: "icons:note-screen", kind: "icons:note" } }],
+    })
+    const opened = definePluginUi(definePlugin({ id: "icons", screens: [screen] } as never), { widgets: [opener] })
+    expect(() => assembleUi([...BUILTIN_UI, opened])).not.toThrow()
+    const checking = definePluginUi(definePlugin({ id: "icons" }), { checks: [() => []] })
+    expect(thrown(() => assembleUi([...BUILTIN_UI, checking]))).toMatchObject({ code: "E327" })
   })
 
   test("郵便箱の画面の選んだ郵便のボタンと送信トレイの行の絵も、種類の持ち主のプラグインだけが名乗れる（持ち主が違えば E312、同じなら通る）", () => {

@@ -1,6 +1,6 @@
 // 郵便: 利用者に届く知らせ。種類は core/def/mail.ts。郵便 1 通は、base の対象の定義 mail（index.ts）のレコード 1 件で、
 // 届いた順は番号 order で決まる（番号を振る種類。使い回さない）。郵便の形（MailSchema）と確かめ（checkMail）は、ここが持つ（core は郵便を知らない）。
-// 行き先 to（ブック・ページ・物の id）は任意で、送るときには確かめない（開くときに無ければ、無いと見せる）。
+// 行き先 to（ブック・ページ・物の id か、レコード）は任意で、在るかは送るときには確かめない（開くときに無ければ、無いと見せる）。
 // 既読は 2 つ: 郵便そのものを見た時点 seenAt と、郵便が示した物（行き先）を見た時点 visitedAt
 import { z } from "zod"
 import type { Actor } from "../../../core/actor"
@@ -13,18 +13,22 @@ import { BIRD_PALETTE_IDS } from "../birds/colors"
 // 郵便の送り手の種類: 行った者の種類（core/actor.ts）と同じ値
 const SENDER_KINDS = ["ai", "user"] as const satisfies readonly Actor["kind"][]
 
+// 行き先の 2 つの形: ブック・ページ・ページの中の物（見せる物）か、レコード（対象の定義の種類 kind と id）
+const BOOK_PLACE = {
+  book: z.string().min(1),
+  page: z.string().min(1).optional(),
+  ids: z.array(z.string().min(1)).min(1).optional(),
+}
+const RECORD_PLACE = { kind: z.string().min(1), id: z.string().min(1) }
+// 送るアクションの引数の行き先（知らない項目は断る）
+export const PlaceArgSchema = z.union([z.strictObject(BOOK_PLACE), z.strictObject(RECORD_PLACE)])
+
 export const MailSchema = z.object({
   id: z.string().min(1),
   mail: z.string().min(1), // 種類の id
   from: z.string(), // 送り手の名前（AI が付けた、セッションを見分ける名前など）
   sentAt: z.string(), // 届いた時点
-  to: z
-    .object({
-      book: z.string().min(1),
-      page: z.string().min(1).optional(),
-      ids: z.array(z.string().min(1)).min(1).optional(), // ページの中の物（見せる物）
-    })
-    .optional(),
+  to: z.union([z.object(BOOK_PLACE), z.object(RECORD_PLACE)]).optional(),
   seenAt: z.string().optional(), // 利用者が郵便を見た時点（無ければ未読）
   visitedAt: z.string().optional(), // 利用者が行き先を見た時点（無ければまだ）
   props: z.unknown(), // 種類ごとの形（種類の props で確かめる）
@@ -41,6 +45,17 @@ export const MailSchema = z.object({
 })
 export type Mail = z.output<typeof MailSchema>
 export type MailSenderKind = Mail["senderKind"]
+// 行き先（どちらかの形）と、その 2 つの形
+export type MailTo = NonNullable<Mail["to"]>
+export type BookPlace = Extract<MailTo, { book: string }>
+export type RecordPlace = Extract<MailTo, { kind: string }>
+
+// 行き先 to がレコードか
+export const isRecordPlace = (to: MailTo): to is RecordPlace => "kind" in to
+
+// 行き先にできるレコードの種類: どれかのスクリーンの定義が、スクリーンが見せるレコードとして名乗る種類（ほかの種類は、利用者が開けない）
+export const recordPlaceKinds = (catalog: Pick<CoreCatalog, "screens">): ReadonlySet<string> =>
+  new Set([...catalog.screens.values()].flatMap(s => (s.showsRecord ? [s.showsRecord.kind] : [])))
 
 // 郵便を送るアクション（mail-send・proposal-send）の本文の上限。長い事はブックのページに書き、郵便はそこを案内する。
 // 送るときの上限で、残した郵便を確かめる郵便の種類の props の上限とは別

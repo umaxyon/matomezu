@@ -58,7 +58,7 @@ import {
   PRINT_PREVIEW_SETTING_VIEWS,
   SHEET_CONTENT,
 } from "./print-preview/ui"
-import type { RecordOpener } from "./record-open/ui"
+import { RECORD_OPENER_CHECK, type RecordOpener } from "./record-open/ui"
 import { SEARCH_DIALOG } from "./search/ui"
 import {
   GENERAL_CATEGORY,
@@ -456,6 +456,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
+  checks: [RECORD_OPENER_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
