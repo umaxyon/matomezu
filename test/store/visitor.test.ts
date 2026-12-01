@@ -67,3 +67,15 @@ test("利用者の窓では、visitorLocal のアクションも、ほかと同�
   await Bun.sleep(1)
   expect(sent).toHaveLength(1)
 })
+
+test("ビジターの窓の中だけで行った物は、常駐から読み直して行い直せなければ捨て、後で同じ物が戻っても効き返さない", async () => {
+  const store = newStore({ actor: VISITOR })
+  const world = { ...worldRows(SAMPLE_BOOKS), settings: {} }
+  store.receive(world, [])
+  store.actions.perform("@matomezu/base:print-preview-update", { entry: "b1", settings: { [FLOW]: "row" } })
+  await Bun.sleep(1)
+  store.receive({ ...worldRows(SAMPLE_BOOKS.filter(b => b.id !== "b1")), settings: {} }, [])
+  expect(store.state.getState().books.b1).toBeUndefined()
+  store.receive(world, [])
+  expect(flowOf(store)).not.toBe("row")
+})

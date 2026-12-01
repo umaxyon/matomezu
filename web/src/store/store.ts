@@ -250,10 +250,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     initialState(booksAndTrashOf, catalog, loadRows(), savedSettings, langOf(catalog, savedSettings, fallback))
   const actor = options.actor ?? made.actor
   const initial = actor === made.actor ? made : { ...made, actor }
-  // ビジターの窓は、行ったアクション（その窓の中だけで行えるアクション）を常駐に送らず、ここに溜めて、常駐から読み直すたびに行い直す（窓を閉じるまで）。
-  // 画面の履歴にも入れない（元に戻すを持たない）
+  // ビジターの窓は、行ったアクション（その窓の中だけで行えるアクション）を常駐に送らず、ここに溜めて、常駐から読み直すたびに行い直す（窓を閉じるまで。
+  // 行い直しで断られた物は捨てる）。画面の履歴にも入れない（元に戻すを持たない）
   const visitorWindow = isVisitor(actor)
-  const localBulks: DoneBulk[] = []
+  let localBulks: DoneBulk[] = []
   const observe: StoreOptions["observe"] = visitorWindow
     ? bulk => {
         localBulks.push(bulk)
@@ -1436,6 +1436,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       let annotations = restoreAllAnnotations(world.annotations)
       let records = world.records === undefined ? getState().records : restoreRecords(world.records)
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
+      const refusedLocal = new Set<DoneBulk>()
       for (const bulk of [...localBulks, ...replay]) {
         // 読み直した世界の上で行い直して投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
         // 画面が中身を持っていない行を読むアクション（先に行わずに送った物）で止まったら、その手前までを行い直す（手前は画面で先に行った物）
@@ -1453,13 +1454,17 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const whole = again(bulk)
         const next =
           whole && !whole.ok && whole.reason === "needs-rows" && whole.at > 0 ? again(bulk.slice(0, whole.at)) : whole
-        if (!next?.ok) continue
+        if (!next?.ok) {
+          refusedLocal.add(bulk)
+          continue
+        }
         if (next.changes) tables = settledOn(withChanges(tables, next.changes), now)
         if (next.settings) settings = next.settings
         if (next.records) records = withRecords(records, next.records)
         counters = withCounters(counters, next.counters)
         annotations = withAnnotations(annotations, next.annotations)
       }
+      if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
       if (sameData(settings, now.settings)) settings = now.settings
       if (sameData(annotations, now.annotations)) annotations = now.annotations

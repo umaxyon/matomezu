@@ -26,9 +26,8 @@ export const isUser = (actor: Actor): actor is Extract<Actor, { kind: "user" }> 
 export const isPairedHost = (actor: Actor): actor is Extract<Actor, { kind: "paired-host" }> =>
   actor.kind === "paired-host"
 export const isVisitor = (actor: Actor): actor is Extract<Actor, { kind: "visitor" }> => actor.kind === "visitor"
-// 書ける者か: 利用者か、ペアリングしたホストか、参加が確定してワークルームに入っている AI（確定していない AI とビジターは false）
-export const canAct = (actor: Actor): boolean =>
-  !isVisitor(actor) && (!isAI(actor) || typeof actor.workroom === "object")
+// 参加が済んでいる者か: AI でなければ true、AI なら参加が確定してワークルームに入っているか（ビジターが行える物は、core/inspect.ts の visitorLocal のステップが決める）
+export const canAct = (actor: Actor): boolean => !isAI(actor) || typeof actor.workroom === "object"
 // ワークルームが無いときの値（ワークルームに入っていない者・管理者のワークルームが無い）
 export const NO_WORKROOM = "none"
 // AI が入っているワークルームの id（利用者・確定していない AI は NO_WORKROOM）

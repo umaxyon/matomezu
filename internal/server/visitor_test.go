@@ -57,7 +57,7 @@ func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
 		}
 	}
 	slices.Sort(open)
-	want := []string{"GET /api/assets/{id}", "GET /api/data", "GET /api/events", "GET /api/plugins/{n}/{file}", "GET /api/search", "POST /api/asset-pages", "POST /api/hold", "POST /api/page-users"}
+	want := []string{"GET /api/assets/{id}", "GET /api/data", "GET /api/events", "GET /api/plugins/{n}/{file}", "GET /api/search", "POST /api/hold"}
 	if !slices.Equal(open, want) {
 		t.Errorf("routes open to visitors = %v; want %v", open, want)
 	}
