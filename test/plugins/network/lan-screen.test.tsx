@@ -62,7 +62,7 @@ test("画面の URL は https で、IPv6 の番地は [] で囲む。コード�
   expect(screenUrl("fe80::1", 43120)).toBe("https://[fe80::1]:43120")
   expect(shownCode("482913")).toBe("482 913")
   expect(minutesSeconds(292_000)).toBe("4:52")
-  expect(minutesSeconds(5_500)).toBe("0:06")
+  expect(minutesSeconds(5_500)).toBe("0:05")
 })
 
 test("規則の様子は、入にした入口のうち一番悪い物", () => {

@@ -305,9 +305,9 @@ export const NETWORK_MESSAGES = defineMessages({
   "Browsers in use": { en: "Browsers in use", ja: "使っているブラウザ" },
   "{n} browsers": { en: "{n} browsers", ja: "{n} つ" },
   List: { en: "List", ja: "一覧" },
-  "In a browser on the other machine, open": {
-    en: "In a browser on the other machine, open",
-    ja: "ほかのマシンのブラウザで次を開く",
+  "In a browser on the other machine, open {url}": {
+    en: "In a browser on the other machine, open {url}",
+    ja: "ほかのマシンのブラウザで {url} を開く",
   },
   "In a browser on the other machine, open the screen address": {
     en: "In a browser on the other machine, open the screen address",
