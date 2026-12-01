@@ -951,14 +951,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     }
   }
   const actions: Actions = {
-    perform: (id, ...[args, on]) => {
+    perform: (id, ...[args, on]) => actions.performById(id, args, on) as Performed<typeof id>,
+    performById: (id, args, on) => {
       runWaiting()
       const done = run(id, args, on)
       if (!done.ok) return done
       commit(done.next)
-      if ("confirmed" in done)
-        return { ok: true, result: SENT_TO_HOST, confirmed: done.confirmed } as Performed<typeof id>
-      return { ok: true, result: done.result } as Performed<typeof id>
+      if ("confirmed" in done) return { ok: true, result: SENT_TO_HOST, confirmed: done.confirmed }
+      return { ok: true, result: done.result }
     },
     performConfirmed: async (id, ...[args, on]) => {
       const done = run(id, args, on)

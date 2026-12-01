@@ -1,7 +1,6 @@
 // アクションを行う前に、使えるかと認可ステップが止めるかを問う（perform の行う前の確かめと同じ答え。run は回さない）
 
-import { USER } from "./actor"
-import { findPage, NO_PAGE, pagesOf } from "./book"
+import { pagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
@@ -40,7 +39,7 @@ import { isRecordTarget } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
 import { referredOf } from "./refs"
-import type { Book, BookMeta } from "./schema/book"
+import type { Book, BookMeta, StageLineup } from "./schema/book"
 
 // 宛先のページが、どのブックにも入っていない印
 export const NOT_IN_BOOK = "none"
@@ -218,19 +217,21 @@ function binderAnswer(
 const placeOf = (action: ActionDef, args: { success: true; data: unknown } | { success: false }): Where | undefined =>
   args.success ? scopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data) : undefined
 
-// ブック book に、ブックが対象のアクション id（ページが対象なら、ブックのページ page に）を引数 args で行えるか、認可ステップを除いて問う
-// （宛先のページと引数が名指す所のページのタイプと、アクションの付く先だけで決まる）。引数が形に合わなければ行えない
-export function allowedOnBook(catalog: CoreCatalog, book: Book, id: string, args: unknown, page?: string): boolean {
-  const action: ActionDef | undefined = catalog.actions.get(id)
-  if (action?.target !== "book" && action?.target !== "page") return false
-  const parsed = action.args.safeParse(args)
-  if (!parsed.success) return false
-  if (action.target === "page" && (page === undefined || findPage(book, page) === NO_PAGE)) return false
-  const where =
-    action.target === "page"
-      ? pageScopeOf(action.permissionScope as AnyPagePermissionScope | undefined, page as string, parsed.data)
-      : placeOf(action, parsed)
-  const answer = inspect(catalog, { kind: "action", action: id, book, ...(where ? { where } : {}), actor: USER })
+// アクションデリゲート（core/perform.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id・書庫）で、アクション action を
+// 引数の形を通した値 args で使えるか。perform の行う前の問いと同じ決まりで、認可ステップを除く（ページのタイプと付く先・コントロールセンター・行う者で決まる）
+export function delegateAllows(ctx: PermitContext, action: ActionDef, subject: unknown, args: unknown): boolean {
+  const at = action.target === "page" ? (subject as { book: StageLineup; page: string }) : undefined
+  const book = (action.target === "book" ? subject : at?.book) as BookMeta | undefined
+  const where = at
+    ? pageScopeOf(action.permissionScope as AnyPagePermissionScope | undefined, at.page, args)
+    : action.target === "book"
+      ? placeOf(action, { success: true, data: args })
+      : undefined
+  const answer = inspect(
+    ctx.catalog,
+    { kind: "action", action: action.id, ...(book ? { book } : {}), ...(where ? { where } : {}), actor: ctx.actor },
+    ctx,
+  )
   return withoutPermissions(answer).value === true
 }
 

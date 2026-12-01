@@ -114,6 +114,33 @@ export interface ActionContext {
   received?: Received
 }
 
+// run が受ける文脈: 行う文脈に、アクションデリゲート（delegate。run の中で、手元の値にほかのアクションを行う・使えるかを問う口。決まりは ActionDelegate）を core が足した物
+export type RunContext = ActionContext & { delegate: ActionDelegate }
+
+// アクションデリゲートに渡す手元の値: ブックかその並び（ブックが対象のアクション。並びだけを受けるアクションは並びだけを変える）、
+// ブックかその並びと、その中のページの id（ページが対象のアクション）、書庫（書庫が対象のアクション）
+export type DelegatedSubject = StageLineup | { book: StageLineup; page: string } | Library
+// 手元の値 S にアクションを行った後の値（ページが対象なら、ページを書き戻したブックかその並び）
+export type DelegatedNext<S extends DelegatedSubject> = S extends { book: infer B; page: string } ? B : S
+
+// アクションデリゲートが行った答え: 行えば、行った後の値 next と run の結果 result と、run が振った id の数 newIds。
+// 断れば、そのわけ: unknown（無いアクションか、ブック・ページ・書庫が対象でない）・no-page（ブックに無いページ）・bad-args（引数が形に合わない）・
+// not-allowed（その所で使えない）・refused（run が断った。detail は run が返したわけ）
+export type Delegated<N> =
+  | { ok: true; next: N; result: unknown; newIds: number }
+  | { ok: false; reason: "unknown" | "no-page" | "bad-args" | "not-allowed" | "refused"; detail?: string }
+
+// アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
+// core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・行う者）と、id の振り方を見る。
+// ノーマライズステップ・認可ステップ・編集ロック・フォローステップはかけない（外のアクションの perform が 1 回かける）。
+// 中のアクションの run には、レコードが対象のアクションだけが受ける物（読むだけのブック・レコード・番号・届いた 1 通など）を渡さない
+export interface ActionDelegate {
+  // 手元の値 subject に、アクション id を引数 args で行った答え
+  perform<S extends DelegatedSubject>(subject: S, id: string, args: unknown): Delegated<DelegatedNext<S>>
+  // 手元の値 subject で、アクション id を引数 args で使えるか（引数が形に合わなければ使えない）
+  allows(subject: DelegatedSubject, id: string, args: unknown): boolean
+}
+
 // AI 編集チケットの変え方。key で 1 つを見分け（郵便の id など）、ブック book の AI 編集チケットとして、作る（open）・閉じる（closed）・失敗にする（failed。changed は
 // 変わった・無くなった物の id）・郵便が消えたと記す（removed。cause は消えたわけ: 上限で消えた limit か、利用者が消した user）。
 // 常駐は中を読まずに、そのとおりに残し、失敗と消えたことは次の利用者トリガートークのときに AI に渡す
@@ -565,7 +592,7 @@ export interface ActionDef<
   // run がブックそのもの（名前・設定も）を受け、ブックにだけ行える（ブックの外のバインダには行えない）。ブックが対象で、許可スコープが "book" でないアクションだけが書ける
   // （許可スコープが "book" のアクションは、書かなくても同じ）
   takesBook?: T extends "book" ? ([Sc] extends ["book"] ? never : Tk & true) : never
-  run(subject: RunSubject<T, Sc, Tk>, args: A, ctx: ActionContext): Done<T, R, Sc, Tk> | Declined | null
+  run(subject: RunSubject<T, Sc, Tk>, args: A, ctx: RunContext): Done<T, R, Sc, Tk> | Declined | null
 }
 
 // ブック自身だけを変えるアクションか（ブックが対象で、許可スコープが "book"）。ページを名指さないので、ページのタイプでは使えるかが決まらない
