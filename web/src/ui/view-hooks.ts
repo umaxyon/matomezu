@@ -197,6 +197,23 @@ export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, 
   return allowedOf(answer)
 }
 
+// アクション action を引数 args でレコード records のそれぞれに行えるか（行える物の id の集まり。数の決まらないレコードに useAllowedOn を問うとき用）
+export function useAllowedOnRecords<Id extends ActionId>(
+  action: Id,
+  args: ArgsOf<Id>,
+  records: readonly string[],
+): ReadonlySet<string> {
+  const catalog = useCatalog().core
+  const controlCenter = useControlCenter()
+  const allowed = useMatomezuState(s => {
+    const world = worldOf(s)
+    return records
+      .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor: USER }).ok)
+      .join("\n")
+  })
+  return useMemo(() => new Set(allowed === "" ? [] : allowed.split("\n")), [allowed])
+}
+
 // 向け先のステージ（読むだけ。向け先がステージでなければ NO_STAGE。ステージの外で見るだけに描くページの中でも NO_STAGE）。紙をずらしただけでは描き直さない
 export function useStage(): StageView | typeof NO_STAGE {
   return useStageAt(useStageId())
