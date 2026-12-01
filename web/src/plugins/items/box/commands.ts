@@ -4,7 +4,6 @@ import { type CommandContext, findShape, NO_ITEM } from "../../../plugin-api"
 import { type Block, type Decoration, hasOpenedPage, parseRich, stringifyRich } from "../../base"
 import { BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
-import { draftToLine } from "./in-place"
 import { kit } from "./kit"
 import { selectedBlocks } from "./select"
 import type { VAlign } from "./size"
@@ -63,10 +62,7 @@ export const BOX_SET_BLOCK = kit.defineCommand({
       props: { align?: Block["align"]; width?: number | null; lines?: Block["lines"] | null }
     },
   ) => {
-    if (!hasOpenedPage(ctx)) return
-    a.perform(BLOCK_UPDATE.id, { box, block, props }, { page: ctx.page.id })
-    // 書いている間に 1 行にしたら、書いている字の改行も空白にする
-    if (props.lines === "single") draftToLine(ctx, a, block)
+    if (hasOpenedPage(ctx)) a.perform(BLOCK_UPDATE.id, { box, block, props }, { page: ctx.page.id })
   },
   when: hasOpenedPage,
 })

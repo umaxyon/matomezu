@@ -52,6 +52,7 @@ const names = (m: object) => Object.keys(m).sort()
 
 test("matomezu が出す名前", () => {
   expect(names(api)).toEqual([
+    "AFTER_SWITCH",
     "ANSWER_SHEET",
     "ANY_PAGE_TYPE",
     "ASSET_ID",
@@ -328,7 +329,6 @@ test("matomezu が出す名前", () => {
     "survivesRenewedIds",
     "textColorId",
     "textColorRef",
-    "textForLines",
     "textNew",
     "textPatch",
     "textProps",

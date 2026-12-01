@@ -408,6 +408,8 @@ export {
   pageFieldsWay,
 } from "./pages"
 export {
+  AFTER_SWITCH,
+  type AfterSwitch,
   adminWorkroom,
   aiUiText,
   type ContextGauge,
@@ -588,7 +590,6 @@ export {
   TEXT_LOOK,
   textColorId,
   textColorRef,
-  textForLines,
   textNew,
   textPatch,
   textProps,
