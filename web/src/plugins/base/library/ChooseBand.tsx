@@ -6,6 +6,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { useNameOf, useReadNaming } from "./hooks"
 import styles from "./LibraryView.module.css"
 import { type Choosing, NO_TITLE } from "./outline"
@@ -22,11 +23,14 @@ export function ChooseBand({ choosing }: { choosing: Choosing }) {
   const name = nameOf({ id, title })
   return (
     <div className={styles.chooseBand} role="status">
-      <span className={styles.chooseWhat}>
-        {choosing.choose === "referred"
-          ? t("Choose a reference to place in {book}", { book: name })
-          : t("Choose a book to place a reference to {name} in", { name })}
-      </span>
+      <OneLineText
+        className={styles.chooseWhat}
+        text={
+          choosing.choose === "referred"
+            ? t("Choose a reference to place in {book}", { book: name })
+            : t("Choose a book to place a reference to {name} in", { name })
+        }
+      />
       <ActionButton raised onClick={() => cancel.run()}>
         {t("Cancel choosing")}
       </ActionButton>

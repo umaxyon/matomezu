@@ -51,16 +51,17 @@ export function UnreadableView({
       width: "minmax(0, 1fr)",
       render: row =>
         row.shape === BROKEN ? null : (
-          <span className={styles.place}>
-            {row.place.trash ? t("Trash ({place})", { place: nameOf(row.place) }) : nameOf(row.place)}
-          </span>
+          <OneLineText
+            className={styles.place}
+            text={row.place.trash ? t("Trash ({place})", { place: nameOf(row.place) }) : nameOf(row.place)}
+          />
         ),
     },
     {
       head: t("Why it cannot be read"),
       width: "minmax(0, 1.5fr)",
       render: row =>
-        row.shape === BROKEN ? null : <span className={styles.place}>{reasonOf(row.code, row.type)}</span>,
+        row.shape === BROKEN ? null : <OneLineText className={styles.place} text={reasonOf(row.code, row.type)} />,
     },
     {
       head: t("Moved"),

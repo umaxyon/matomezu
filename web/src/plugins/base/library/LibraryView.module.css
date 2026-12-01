@@ -529,10 +529,7 @@
 .chooseWhat {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* 参照エントリを置くために選んでいる間の、選べず中へも入らない行 */
 [data-unchoosable] {

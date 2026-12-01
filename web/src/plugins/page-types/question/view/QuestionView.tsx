@@ -390,10 +390,10 @@ function Figure({ book, scrap }: { book: string; scrap: Scrap }) {
       <FittedScrap scrap={scrap} className={styles.scrap} />
       <figcaption className={styles.source}>
         {found === NO_PAGE ? (
-          <span className={styles.sourceFrom}>{t("The original page is gone")}</span>
+          <OneLineText className={styles.sourceFrom} text={t("The original page is gone")} />
         ) : (
           <>
-            <span className={styles.sourceFrom}>{t("From “{page}”", { page: found.page.title })}</span>
+            <OneLineText className={styles.sourceFrom} text={t("From “{page}”", { page: found.page.title })} />
             <button type="button" className={styles.sourceLink} onClick={choice.onClick}>
               {t("Open the original page")} →
             </button>

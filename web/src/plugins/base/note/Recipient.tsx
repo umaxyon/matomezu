@@ -3,6 +3,7 @@ import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useWorkrooms } from "../participant/hooks"
+import { EmojiText } from "../text/EmojiText"
 import styles from "./Recipient.module.css"
 
 // 送り先のワークルーム workroom の鳥の顔（大きさ size）。ワークルームが無ければ何も出さない
@@ -26,7 +27,9 @@ export function RecipientLine({ workroom, size }: { workroom: string; size: numb
     <p className={styles.line} data-note-recipient>
       <span className={styles.label}>{t("Send to")}</span>
       <BirdFaceView bird={room.bird} palette={room.palette} size={size} />
-      <span>{room.name}</span>
+      <span>
+        <EmojiText text={room.name} />
+      </span>
     </p>
   )
 }

@@ -115,7 +115,10 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
       head: t("Name"),
       width: "minmax(0, 2fr)",
       render: row => (
-        <span className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}>{nameOf(row)}</span>
+        <OneLineText
+          className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+          text={nameOf(row)}
+        />
       ),
     },
     {

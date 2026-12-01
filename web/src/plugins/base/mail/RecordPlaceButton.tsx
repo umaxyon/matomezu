@@ -9,6 +9,7 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { openerOrigin } from "../record-open/hooks"
 import { NO_RECORD_PARENT, type RecordOpener, type RecordRef, useRecordOpener } from "../record-open/ui"
+import { EmojiText } from "../text/EmojiText"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { MAIL_VISITED } from "./actions"
 import type { Mail, RecordPlace } from "./mail"
@@ -64,7 +65,9 @@ function Button({
           onOpened?.()
         }}
       >
-        {name === undefined ? t("Open") : t("Go to {kind} “{name}”", { kind: kind ? tt(kind.title) : "", name })}
+        <EmojiText
+          text={name === undefined ? t("Open") : t("Go to {kind} “{name}”", { kind: kind ? tt(kind.title) : "", name })}
+        />
       </ActionButton>
       {asked ? <ChoiceBubble at={asked.at} choices={asked.choices} onClose={close} /> : null}
     </>
