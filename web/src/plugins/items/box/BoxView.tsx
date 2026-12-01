@@ -42,7 +42,7 @@ import { BOX_SET_BLOCK } from "./commands"
 import { addAlignOf, BOX_ADD_ALIGN, BOX_WRITE_START } from "./in-place"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
-import { selectsBlock } from "./select"
+import { selectsBlock, toggledBlock } from "./select"
 import { boxTextArea, vAlignOf } from "./size"
 
 type BoxProps = ItemProps<typeof BOX.id>
@@ -70,6 +70,7 @@ export function BoxView({
   const at = useStage()
   const selection = at === NO_STAGE ? [] : at.selection
   const pans = at !== NO_STAGE && at.pans
+  const followed = useFollowsSelection()
   const press = useRef<Press | null>(null)
   const setBlock = useCommand(BOX_SET_BLOCK.id)
   const start = useCommand(BOX_WRITE_START.id)
@@ -119,6 +120,12 @@ export function BoxView({
     ref: anchor(block),
     "data-selected": selection.includes(block),
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+      if (followed && e.button === 0 && !pans && modPressed(e)) {
+        e.stopPropagation()
+        press.current = null
+        select(toggledBlock(selection, block))
+        return
+      }
       press.current =
         e.button === 0 && !pans
           ? {
@@ -145,7 +152,6 @@ export function BoxView({
   })
   const vAlign = vAlignOf(props.vAlign, blocks, hasChildren)
   // バーを出すブロック（選んでいるブロックか、足すブロック）
-  const followed = useFollowsSelection()
   const chosen = adding ? blocks.find(b => b.id === NEW_BLOCK_ID) : stored.find(b => b.id === only)
   return (
     <div className={styles.frame} style={vars} data-theme={theme}>
