@@ -4,7 +4,7 @@ import { BOOKMARK_TONES } from "../bookmarks/tones"
 import type { Participant } from "../participant"
 import { type Mail, MailSchema } from "./mail"
 
-// 郵便 mail の送り手の鳥と配色: 送り手が今も参加している（退室していない）ときだけ。しおりと郵便箱の画面が使う
+// 郵便の送り手の鳥と配色: 送り手が今も参加している（退室していない）ときだけ
 export function mailSenderBird(mail: Mail, participants: readonly Participant[]) {
   const parsed = MailSchema.shape.sender.safeParse(mail.sender)
   const sender = parsed.success ? parsed.data : undefined
