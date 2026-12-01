@@ -1,11 +1,20 @@
 // ストーリーの地図: タスクボードの題の帯の下に、プロジェクトのストーリーをストーリーカードとして格子の目に置き、ストーリーの矢印でつないで見せる。
 // カードをクリックで選ぶと右にストーリーの枠、ドラッグで別の空いた目へ動かす（離したときに 1 回だけ直す）、ダブルクリックでそのストーリーのボード。
 // 選んだカードの右の縁の点から引いて別のカードで離すと矢印を足し、矢印をクリックで選んで Delete で外す。空いた所のドラッグで面をずらし、Ctrl+ホイールで拡大縮小。
-// 下の帯に、ストーリーを足す・プロジェクトボードへ・倍率（［−］100%［＋］）を置く。選びと倍率は、この窓の中だけ
+// 下の帯に、ストーリーを足す・プロジェクトボードへ・倍率（［−］100%［＋］）を置く。選びと倍率は、この窓の中だけ。
+// 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react"
-import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
-import { type DragEdge, IconButton, NO_DRAG_EDGE, NOT_DRAGGING, type PointerDrag, usePointerDrag } from "../../base/ui"
-import { PlusIcon } from "../icons"
+import { useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
+import {
+  type DragEdge,
+  IconButton,
+  NO_DRAG_EDGE,
+  NOT_DRAGGING,
+  type PointerDrag,
+  Problem,
+  usePointerDrag,
+} from "../../base/ui"
+import { MinusIcon, PlusIcon } from "../icons"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
@@ -27,12 +36,13 @@ import {
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
 import { StorySide } from "./StorySide"
-import { arrowsOf } from "./shown"
+import { arrowsOf, storyChoiceLabel } from "./shown"
 import { type Story, storyLabel } from "./story"
-import { sameCell } from "./story-map"
+import { movableTo, storyIn } from "./story-map"
+import { useStoryRefusal } from "./useStoryRefusal"
 
 const NO_SELECTION = "none"
-const PROBE_NAME = "-" // 足せるかを問うときの名前（名前の中身は、行えるかに関わらない）
+const PROBE = "-" // 行えるかを問うときの名前・矢印の先（中身は、行えるかに関わらない）
 type Arrow = { from: string; to: string }
 
 export function StoryMap({
@@ -56,7 +66,12 @@ export function StoryMap({
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
   const face = useRef<HTMLDivElement>(null)
-  const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE_NAME }).ok
+  const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE }).ok
+  const ids = stories.map(s => s.id)
+  const movable = useAllowedOnRecords(STORY_UPDATE.id, {}, ids)
+  const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE }, ids)
+  const unlinkable = useAllowedOnRecords(STORY_UNLINK.id, { target: PROBE }, ids)
+  const { refused, check } = useStoryRefusal()
   const story = stories.find(s => s.id === selected)
 
   // 窓の座標を、倍率 1 の面の上の点に
@@ -76,19 +91,15 @@ export function StoryMap({
     const p = toFace(d.x - d.grab.x + (CARD_W * zoom) / 2, d.y - d.grab.y + (CARD_H * zoom) / 2)
     return cellAt(p.x, p.y)
   }
-  const storyAt = (cell: { x: number; y: number }) => stories.find(s => sameCell(s.pos, cell))
-
   const move = usePointerDrag<string>(d => {
-    const s = stories.find(x => x.id === d.key)
     const cell = dropCell(d)
-    if (!s || sameCell(s.pos, cell) || storyAt(cell)) return
-    actions.perform(STORY_UPDATE.id, { pos: cell }, { record: s.id })
+    if (movableTo(stories, d.key, cell)) check(actions.perform(STORY_UPDATE.id, { pos: cell }, { record: d.key }))
   }, edge)
   const link = usePointerDrag<string>(d => {
     const p = toFace(d.x, d.y)
-    const target = storyAt(cellAt(p.x, p.y))
+    const target = storyIn(stories, cellAt(p.x, p.y))
     if (!target || target.id === d.key) return
-    actions.perform(STORY_LINK.id, { target: target.id }, { record: d.key })
+    check(actions.perform(STORY_LINK.id, { target: target.id }, { record: d.key }))
   }, edge)
 
   // Ctrl+ホイールで拡大縮小（ページの拡大を止めるので、受け身でない聞き手で受ける）
@@ -155,7 +166,7 @@ export function StoryMap({
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.key === "Delete" || e.key === "Backspace") && arrow !== NO_SELECTION) {
       e.preventDefault()
-      actions.perform(STORY_UNLINK.id, { target: arrow.to }, { record: arrow.from })
+      check(actions.perform(STORY_UNLINK.id, { target: arrow.to }, { record: arrow.from }))
       setArrow(NO_SELECTION)
     }
   }
@@ -187,7 +198,7 @@ export function StoryMap({
               style={{ width: FACE_W, height: FACE_H, transform: `scale(${zoom})` }}
               {...panHandlers}
             >
-              {movingTo && !storyAt(movingTo) ? (
+              {moving && movingTo && movableTo(stories, moving.key, movingTo) ? (
                 <div className={styles.target} style={rectStyle(cardRect(movingTo))} />
               ) : null}
               <svg className={styles.arrows} width={FACE_W} height={FACE_H} aria-hidden="true">
@@ -211,17 +222,19 @@ export function StoryMap({
                   return (
                     <g key={`${from.id}>${to.id}`} data-story-arrow={`${from.id}>${to.id}`} data-selected={on}>
                       <line {...e} className={styles.arrow} markerEnd={`url(#story-arrow-${project.id})`} />
-                      {/* biome-ignore lint/a11y/noStaticElementInteractions: 矢印はポインタで選ぶ（キーでは選ばない。AI は story-unlink で外せる） */}
-                      <line
-                        {...e}
-                        className={styles.arrowHit}
-                        onPointerDown={ev => ev.stopPropagation()}
-                        onClick={() => {
-                          setArrow({ from: from.id, to: to.id })
-                          setSelected(NO_SELECTION)
-                          viewport.current?.focus()
-                        }}
-                      />
+                      {unlinkable.has(from.id) ? (
+                        // biome-ignore lint/a11y/noStaticElementInteractions: 矢印はポインタで選ぶ（キーでは選ばない。AI は story-unlink で外せる）
+                        <line
+                          {...e}
+                          className={styles.arrowHit}
+                          onPointerDown={ev => ev.stopPropagation()}
+                          onClick={() => {
+                            setArrow({ from: from.id, to: to.id })
+                            setSelected(NO_SELECTION)
+                            viewport.current?.focus()
+                          }}
+                        />
+                      ) : null}
                     </g>
                   )
                 })}
@@ -237,6 +250,7 @@ export function StoryMap({
                 <StoryCard
                   key={s.id}
                   label={storyLabel(project.storyPrefix, s.number)}
+                  name={storyChoiceLabel(project.storyPrefix, s)}
                   story={s}
                   selected={s.id === selected}
                   at={
@@ -245,8 +259,8 @@ export function StoryMap({
                       : cardRect(s.pos)
                   }
                   dragging={moving?.key === s.id}
-                  moveHandlers={move.handlers(s.id)}
-                  linkHandlers={link.handlers(s.id)}
+                  moveHandlers={movable.has(s.id) ? move.handlers(s.id) : undefined}
+                  linkHandlers={linkable.has(s.id) ? link.handlers(s.id) : undefined}
                   onSelect={() => select(s.id)}
                   onOpen={() => onShowStory(s.id)}
                 />
@@ -265,6 +279,11 @@ export function StoryMap({
           />
         ) : null}
       </div>
+      {refused ? (
+        <div className={styles.refused}>
+          <Problem>{refused}</Problem>
+        </div>
+      ) : null}
       <div className={styles.footer}>
         <button type="button" className={styles.footerButton} disabled={!canAdd} onClick={add}>
           <PlusIcon />
@@ -275,13 +294,13 @@ export function StoryMap({
         </button>
         <span className={styles.spacer} />
         <IconButton small label={t("Zoom out")} disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(z => zoomed(z, -1))}>
-          −
+          <MinusIcon />
         </IconButton>
         <span className={styles.zoom} aria-live="polite">
           {pct}%
         </span>
         <IconButton small label={t("Zoom in")} disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(z => zoomed(z, 1))}>
-          ＋
+          <PlusIcon />
         </IconButton>
       </div>
     </div>

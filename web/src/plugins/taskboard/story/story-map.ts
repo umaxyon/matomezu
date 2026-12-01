@@ -22,3 +22,13 @@ export function firstFreeCell(taken: readonly Cell[]): Cell | undefined {
 
 // 索引キーに使う目の文字（例 "3,1"）
 export const cellKey = (c: Cell): string => `${c.x},${c.y}`
+
+// 目 cell にあるストーリー（無ければ undefined）
+export const storyIn = <T extends { pos: Cell }>(stories: readonly T[], cell: Cell): T | undefined =>
+  stories.find(s => sameCell(s.pos, cell))
+
+// ストーリー id を目 cell へ動かせるか（今と違う目で、ほかのストーリーがいない）
+export function movableTo(stories: readonly { id: string; pos: Cell }[], id: string, cell: Cell): boolean {
+  const s = stories.find(x => x.id === id)
+  return s !== undefined && !sameCell(s.pos, cell) && storyIn(stories, cell) === undefined
+}
