@@ -252,3 +252,22 @@
   gap: 2px;
   align-items: center;
 }
+/* 行の右端の、未配達のメッセージの封筒と数（押すとダイアログ） */
+.undelivered {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  margin-right: var(--panel-pad-x);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skin-warn);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.undelivered:hover {
+  background: var(--skin-btn-hover);
+}

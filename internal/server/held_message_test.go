@@ -14,7 +14,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
-// heldCount は、ホスト h が持つ、送り直しを待つメッセージの数
+// heldCount は、ホスト h が持つ、未配達のメッセージの数
 func heldCount(h *Hub) int {
 	q := &h.hostQueues
 	q.mu.Lock()
@@ -111,7 +111,7 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	}
 }
 
-// ペアリングを解いたら、そのホストへの送り直しを待つメッセージを捨てて知らせる
+// ペアリングを解いたら、そのホストへの未配達のメッセージを捨てて知らせる
 func TestUnpairingDropsTheHeldMessages(t *testing.T) {
 	t.Parallel()
 	crossesHosts(t)
@@ -153,5 +153,39 @@ func TestOnlyFailuresThatMayPassLaterAreHeld(t *testing.T) {
 		if got := mayPassLater(c.err); got != c.want {
 			t.Errorf("mayPassLater(%v) = %v, want %v", c.err, got, c.want)
 		}
+	}
+}
+
+// 未配達のメッセージは、ペアリングしたホストの様子に送った順で載り（キャンセルの知らせは載せない）、利用者が捨てると消え、送り手の AI に知らせる
+func TestTheUserDropsAnUndeliveredMessage(t *testing.T) {
+	t.Parallel()
+	crossesHosts(t)
+	as, bs, a, b := pairedWorlds(t)
+	lb := aliasIn(t, a)
+	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
+	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	b.mu.Lock()
+	b.windowsGoneAt = time.Now().Add(-2 * windowGrace)
+	b.mu.Unlock()
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
+		t.Fatalf("sent = %+v", sent)
+	}
+	a.holdMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: Address{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now())
+	rows := a.HostPeers().Paired[0].Undelivered
+	if len(rows) != 1 || rows[0].From != "s1" || rows[0].To != "s2" || rows[0].Gist != "やあ" {
+		t.Fatalf("undelivered = %+v", rows)
+	}
+	waitFor(t, "not sending now", func() bool {
+		q := &a.hostQueues
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		return !q.held[b.selfHostID()].sending
+	})
+	a.DropUndelivered(b.selfHostID(), rows[0].ID)
+	if rows := a.HostPeers().Paired[0].Undelivered; len(rows) != 0 {
+		t.Fatalf("undelivered = %+v", rows)
+	}
+	if got := wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "was not delivered (dropped: the user of this host dropped it)") {
+		t.Fatalf("wakes = %q", got)
 	}
 }

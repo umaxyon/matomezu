@@ -19,12 +19,12 @@ import (
 // hostQueueMax は、1 つのホストへ運ぶのを待つ 1 通の数の上限（超えた 1 通は運ばずに unreachable にする）
 const hostQueueMax = 100
 
-// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通の行列（運ぶ者はホストごとに 1 つ）と、送り直しを待つメッセージ
+// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通の行列（運ぶ者はホストごとに 1 つ）と、未配達のメッセージ
 type hostQueues struct {
 	mu      sync.Mutex
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
-	held    map[string]*heldQueue // ホスト id → 送り直しを待つメッセージ（held_message.go）
+	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
 }
 
 // 届かなかった結果の理由（届かなかった結果の先へ渡す物は、このどれか）

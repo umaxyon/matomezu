@@ -255,7 +255,7 @@ func (h *Hub) sendCancelToHost(p pendingMessage) {
 		// 送り手のホストは、届かなかった結果の先を行い、送り手の AI には知らせない
 		Undelivered: p.undelivered,
 	}
-	// 届かず、あとで通り得るなら、送り直しを待つメッセージとして持つ（held_message.go）
+	// 届かず、あとで通り得るなら、未配達のメッセージとして持つ（held_message.go）
 	if sent := h.carryOrHold(e, delivery{envelope: env, toHost: p.SenderHost, host: p.SenderHostName}, time.Now()); !sent.OK {
 		fmt.Fprintln(os.Stderr, stamp(), "the cancel of message", p.ID, "did not reach host", p.SenderHostName+":", sent.Reason, sent.Detail)
 	}

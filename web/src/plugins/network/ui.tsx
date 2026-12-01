@@ -15,6 +15,7 @@ import {
   PAIRING_DIALOG,
   PAIRING_REQUEST_DIALOG,
   PORT_REPICK_DIALOG,
+  UNDELIVERED_DIALOG,
   UNPAIR_DIALOG,
 } from "./dialogs"
 import { kit } from "./kit"
@@ -27,6 +28,7 @@ import { PairingRequestBookmarks, PairingRequestDialog, PairingRequestWatch } fr
 import { PortRepickDialog } from "./PortRepickDialog"
 import { PAIRED_HOST } from "./pairing"
 import { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "./settings"
+import { UndeliveredDialog } from "./UndeliveredDialog"
 import { UnpairDialog } from "./UnpairDialog"
 
 export const NETWORK_CATEGORY = defineSettingsCategory({
@@ -72,6 +74,7 @@ export const NETWORK_UI = definePluginUi(NETWORK_PLUGIN, {
     [ACCEPT_RECEIVER_PAYLOADS_DIALOG.id]: AcceptReceiverPayloadsDialog,
     [PAIRED_HOST_INFO_DIALOG.id]: PairedHostInfoDialog,
     [CLEAN_UP_HOSTS_DIALOG.id]: CleanUpHostsDialog,
+    [UNDELIVERED_DIALOG.id]: UndeliveredDialog,
   },
 })
 

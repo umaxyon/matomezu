@@ -9,6 +9,7 @@ import {
   PAIRING_DIALOG,
   PAIRING_REQUEST_DIALOG,
   PORT_REPICK_DIALOG,
+  UNDELIVERED_DIALOG,
   UNPAIR_DIALOG,
 } from "./dialogs"
 import { kit } from "./kit"
@@ -64,6 +65,7 @@ export const NETWORK_PLUGIN = defineBuiltin(
       ACCEPT_RECEIVER_PAYLOADS_DIALOG,
       PAIRED_HOST_INFO_DIALOG,
       CLEAN_UP_HOSTS_DIALOG,
+      UNDELIVERED_DIALOG,
     ],
   }),
 )
@@ -95,6 +97,7 @@ declare module "../../core/catalog" {
     "@matomezu/network:accept-receiver-payloads": typeof ACCEPT_RECEIVER_PAYLOADS_DIALOG
     "@matomezu/network:paired-host-info": typeof PAIRED_HOST_INFO_DIALOG
     "@matomezu/network:clean-up-hosts": typeof CLEAN_UP_HOSTS_DIALOG
+    "@matomezu/network:undelivered": typeof UNDELIVERED_DIALOG
   }
   interface UserSettingTable {
     "@matomezu/network:connect-hosts": typeof CONNECT_HOSTS
