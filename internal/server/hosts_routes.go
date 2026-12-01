@@ -15,6 +15,7 @@ func (h *Hub) hostsHandler(proto int) http.Handler {
 	mux.Handle("GET /peer/v1/hello", peer.Pinned(proto, h.pairedHostOrWait, h.peerHello))
 	mux.Handle("POST /peer/v1/hello", peer.Pinned(proto, h.pairedHostOrWait, h.peerHelloChanged))
 	mux.Handle("GET /peer/v1/avatar", peer.Pinned(proto, h.pairedHostOrWait, h.peerAvatar))
+	mux.Handle("GET /peer/v1/assets/{id}", peer.Pinned(proto, h.pairedHostOrWait, h.peerAsset))
 	mux.Handle("POST /peer/v1/reverse", peer.Pinned(proto, h.pairedHostOrWait, h.peerReverse)) // peer.ReversePath
 	mux.Handle("POST /peer/v1/unpair", peer.Pinned(proto, h.pairedHostOrWait, h.peerUnpair))
 	mux.Handle("POST /peer/v1/message", peer.Pinned(proto, h.pairedHostOrWait, h.peerMessage))

@@ -10,6 +10,9 @@ import type { Records } from "./records"
 import type { Page } from "./schema/book"
 import type { Settings } from "./settings"
 
+// アセットの id の形（中身の sha256 の 16 進）
+export const ASSET_ID_PATTERN = /^[0-9a-f]{64}$/
+
 // アセットの中身を読む URL が無いとき（ホストの無い窓。画像は「画像がありません」と描く）
 export const NO_ASSET_URL = ""
 

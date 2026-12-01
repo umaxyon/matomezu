@@ -133,10 +133,14 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  LETTER_REMOVE,
+  LETTER_SEND,
+  LETTER_UNDELIVERED,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
   MAIL_PROPOSAL,
+  MAIL_RECEIVE,
   MAIL_REMOVE,
   MAIL_SEEN,
   MAIL_SEND,
@@ -152,6 +156,7 @@ import {
   MAILBOX_SCREEN_EXPAND,
   type MAILBOX_TAB,
   MAILBOX_UNREAD,
+  OUTBOX_LETTER,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -648,6 +653,10 @@ export const BASE = defineBuiltin(
       MAIL_SEEN,
       MAIL_VISITED,
       MAIL_REMOVE,
+      MAIL_RECEIVE,
+      LETTER_SEND,
+      LETTER_UNDELIVERED,
+      LETTER_REMOVE,
       SCRAP_CUT,
       SCRAP_REMOVE,
       PROPOSAL_SEND,
@@ -730,7 +739,7 @@ export const BASE = defineBuiltin(
       FOLLOW_CLOSE_REQUEST_SETTLED,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
-    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
+    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, OUTBOX_LETTER, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
@@ -1002,6 +1011,10 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-seen": typeof MAIL_SEEN
     "@matomezu/base:mail-visited": typeof MAIL_VISITED
     "@matomezu/base:mail-remove": typeof MAIL_REMOVE
+    "@matomezu/base:mail-receive": typeof MAIL_RECEIVE
+    "@matomezu/base:letter-send": typeof LETTER_SEND
+    "@matomezu/base:letter-undelivered": typeof LETTER_UNDELIVERED
+    "@matomezu/base:letter-remove": typeof LETTER_REMOVE
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT
     "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE
     "@matomezu/base:proposal-send": typeof PROPOSAL_SEND
@@ -1069,6 +1082,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant": typeof PARTICIPANT
     "@matomezu/base:admin-mark": typeof ADMIN_MARK
     "@matomezu/base:mail": typeof MAIL
+    "@matomezu/base:outbox-letter": typeof OUTBOX_LETTER
     "@matomezu/base:scrap": typeof SCRAP
     "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
     "@matomezu/base:close-request": typeof CLOSE_REQUEST

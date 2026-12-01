@@ -211,7 +211,10 @@ func fitsBody(env Envelope) bool {
 	if env.Receiver != nil {
 		return env.Receiver.Receiver != "" && len(env.Receiver.Receiver) <= envelopeIDMax && len(env.Receiver.On) <= envelopeIDMax && env.Plugin != "" && len(env.Plugin) <= envelopeIDMax &&
 			env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.InReplyTo == "" &&
-			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax
+			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax && fitsAssets(env.Assets)
+	}
+	if len(env.Assets) > 0 {
+		return false
 	}
 	// 届かなかった結果の先を行う送り手へのキャンセルの知らせは、送り手が利用者ならワークルームが無い
 	if !(fitsName(env.To.Workroom) || (env.Cancel != "" && env.Undelivered && env.To.Workroom == "")) || len(env.Args) > 0 || env.Hops != 0 || env.Spent != 0 {
@@ -245,8 +248,9 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	if e == nil {
 		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
 	}
-	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）のほかは断る（送ったホストは持って、窓が開いたら送り直す）。返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
-	if env.Cancel == "" && h.noWindow(time.Now()) {
+	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）と、利用者が見ていなくても受けるレシーバー宛てのほかは断る（送ったホストは持って、窓が開いたら送り直す）。
+	// 返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
+	if env.Cancel == "" && !h.unattendedReceiver(env) && h.noWindow(time.Now()) {
 		h.mu.Lock()
 		h.refusedNoWindow = true
 		h.mu.Unlock()

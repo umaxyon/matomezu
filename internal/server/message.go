@@ -59,6 +59,8 @@ type Envelope struct {
 	InReplyTo string `json:"inReplyTo,omitempty"`
 	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
 	Undelivered bool `json:"undelivered,omitempty"`
+	// Assets は、レシーバー宛ての封筒が添えるアセットの id。受けたホストは、レシーバーを行う前に、送ったホストへ取りに行く（peer_asset.go）
+	Assets []string `json:"assets,omitempty"`
 }
 
 // MessageRequest は AI 間メッセージを送る頼み。Participant は呼び出しに付いていた参加の id

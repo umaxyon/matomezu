@@ -177,11 +177,16 @@ export type WorkroomPayload = WhenUndelivered<WorkroomDestination> & {
 }
 
 // レシーバーへの 1 通: 引数 args（レシーバーの args の形で確かめる）。id は封筒の id（run が ctx.newId で振る。届かなかった結果とレシーバーの ctx.received に載る）。
+// assets は添えるアセットの id（PAYLOAD_ASSETS_MAX まで）: ほかのホストへ送るなら、受けるホストがレシーバーを行う前にこのホストから取る（取れなければ届かなかった 1 通）。
 // レシーバーが断ったときも、届かなかった 1 通になる
 export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
   id: string
   args: unknown
+  assets?: readonly string[]
 }
+
+// レシーバーへの 1 通が添えられるアセットの数の上限（常駐の封筒の上限と同じ）
+export const PAYLOAD_ASSETS_MAX = 10
 
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
 
@@ -543,6 +548,9 @@ export interface ActionDef<
   receives?: T extends SubjectId ? Receives : never
   // レシーバーに送ってよいプラグイン（ReceivesFrom。省けば own）。receives を書いたアクションだけが書ける
   receivesFrom?: T extends SubjectId ? ReceivesFrom : never
+  // 利用者が見ていなくても受けるレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
+  // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
+  unattended?: T extends SubjectId ? true : never
   // 画面の窓を開いて常駐につながったときに、その窓が利用者として 1 度行う。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null
