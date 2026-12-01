@@ -103,3 +103,45 @@
   vertical-align: -3px;
   background: #e6edf3;
 }
+
+/* 短いコードの欄と［開く］（ほかのマシンのブラウザ） */
+.code {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.codeInput {
+  width: 180px;
+  padding: 8px 12px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 24px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  color: var(--skin-text);
+  background: var(--skin-surface);
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+}
+
+.open {
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--skin-on-accent);
+  background: var(--skin-accent);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.open:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.wrong {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--skin-danger);
+}

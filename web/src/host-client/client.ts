@@ -13,6 +13,8 @@ import type {
   HostRequest,
   LibraryRows,
   MatomezuInstance,
+  ScreenBrowser,
+  ScreenCode,
 } from "../store/state"
 
 // 起動のときに読むもの
@@ -65,6 +67,12 @@ export interface HostClient {
   askUpdate(workroom: string): Promise<boolean>
   // ほかのホストについて頼む（様子は知らせで入る）。常駐が断るか（200 でない）つながらなければ E413 を投げる
   askHosts(request: HostRequest): Promise<void>
+  // ほかのマシンのブラウザで打つ短いコードを出してもらう（POST /api/screen/code）。常駐が断るか（200 でない）つながらなければ E422 を投げる
+  screenCode(): Promise<ScreenCode>
+  // 画面 cookie を持つブラウザの一覧（GET /api/screen/browsers）。常駐が断るか（200 でない）つながらなければ E422 を投げる
+  screenBrowsers(): Promise<readonly ScreenBrowser[]>
+  // ブラウザ id の画面 cookie を取り消す（POST /api/screen/browsers/revoke。もう無ければ false）。常駐が断るか（200 でない）つながらなければ E422 を投げる
+  revokeScreenBrowser(id: string): Promise<boolean>
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む（答えは知らせでも入る）。not-pending で断られても投げない（もう承認待ちでない）。常駐が断るか（200 でない）つながらなければ E415 を投げる
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>
   visible(): boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。createMatomezu の visible に渡す）

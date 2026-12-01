@@ -10,6 +10,8 @@ import {
   PAIRING_DIALOG,
   PAIRING_REQUEST_DIALOG,
   PORT_REPICK_DIALOG,
+  SCREEN_BROWSERS_DIALOG,
+  SCREEN_CODE_DIALOG,
   UNPAIR_DIALOG,
 } from "./dialogs"
 import { kit } from "./kit"
@@ -66,6 +68,8 @@ export const NETWORK_PLUGIN = defineBuiltin(
       PAIRED_HOST_INFO_DIALOG,
       CLEAN_UP_HOSTS_DIALOG,
       HELD_MESSAGES_DIALOG,
+      SCREEN_CODE_DIALOG,
+      SCREEN_BROWSERS_DIALOG,
     ],
   }),
 )
@@ -97,6 +101,8 @@ declare module "../../core/catalog" {
     "@matomezu/network:accept-receiver-payloads": typeof ACCEPT_RECEIVER_PAYLOADS_DIALOG
     "@matomezu/network:paired-host-info": typeof PAIRED_HOST_INFO_DIALOG
     "@matomezu/network:clean-up-hosts": typeof CLEAN_UP_HOSTS_DIALOG
+    "@matomezu/network:screen-code": typeof SCREEN_CODE_DIALOG
+    "@matomezu/network:screen-browsers": typeof SCREEN_BROWSERS_DIALOG
     "@matomezu/network:held-messages": typeof HELD_MESSAGES_DIALOG
   }
   interface UserSettingTable {
