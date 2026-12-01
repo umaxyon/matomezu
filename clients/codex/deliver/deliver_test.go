@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 )
 
 // fakeAppServer は、会話 loaded を持つ偽の app-server を、ソケット socket で待ち受ける。turn/start で受けた物を started に入れる
-func fakeAppServer(t *testing.T, socket string, loaded []string, started chan<- map[string]any) {
+func fakeAppServer(t *testing.T, socket string, loaded func() []string, started chan<- map[string]any) {
 	t.Helper()
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
@@ -43,7 +44,7 @@ func fakeAppServer(t *testing.T, socket string, loaded []string, started chan<- 
 			var result any = map[string]any{}
 			switch req.Method {
 			case "thread/loaded/list":
-				result = map[string]any{"data": loaded}
+				result = map[string]any{"data": loaded()}
 			case "turn/start":
 				started <- req.Params
 				result = map[string]any{"turn": map[string]any{"id": "t1"}}
@@ -64,7 +65,7 @@ func TestDeliver(t *testing.T) {
 	dir := t.TempDir()
 	socket := filepath.Join(dir, "s.sock")
 	started := make(chan map[string]any, 1)
-	fakeAppServer(t, socket, []string{"T1"}, started)
+	fakeAppServer(t, socket, func() []string { return []string{"T1"} }, started)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -81,5 +82,29 @@ func TestDeliver(t *testing.T) {
 	}
 	if got, _ := Deliver(ctx, filepath.Join(dir, "none.sock"), "T1", "hello", "v1"); got != Absent {
 		t.Fatalf("no socket = %s", got)
+	}
+}
+
+func TestDeliverWaitsForTheConversationToLoad(t *testing.T) {
+	t.Parallel()
+	socket := filepath.Join(t.TempDir(), "s.sock")
+	started := make(chan map[string]any, 2)
+	var checks atomic.Int32
+	fakeAppServer(t, socket, func() []string {
+		if checks.Add(1) == 1 {
+			return []string{"other"}
+		}
+		return []string{"other", "T1"}
+	}, started)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if got, err := Deliver(ctx, socket, "T1", "hello", "v1"); got != Delivered || err != nil {
+		t.Fatalf("deliver = %s, %v", got, err)
+	}
+	if got := <-started; got["threadId"] != "T1" || checks.Load() != 2 {
+		t.Fatalf("turn/start = %v after %d checks", got, checks.Load())
+	}
+	if len(started) != 0 {
+		t.Fatal("the turn started more than once")
 	}
 }

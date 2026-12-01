@@ -2,6 +2,7 @@
 // 開いているフォルダにブックの外のページが出来て、それを選ぶ（書庫の画面のまま）。スライドは、そのページだけのバインダが出来る。
 // タイプが自分のダイアログを名指す物（ツリー）も、書庫から作れる。ブックの行からは、そのブックの中に作る。右クリックの「新しいページ…」も同じ一覧を開く
 import { expect, test } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
 import { storedBook, storedBooks } from "./helpers/stored"
 
 test("「ページ新規作成」でタイプを選んで作ると、書庫ホームにページが出来て選ばれる。スライドはバインダになる", async ({
@@ -9,7 +10,7 @@ test("「ページ新規作成」でタイプを選んで作ると、書庫ホ�
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await expect(home).toBeVisible()
   const create = page.getByRole("button", { name: "ページ新規作成" })

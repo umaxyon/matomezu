@@ -61,7 +61,7 @@ var tools = []tool{
 			"and lineup, its entries in order: a folder (kind folder, id, title), a book (kind book, id, title, awaiting; one that cannot be read now is not answered, as in list_books), " +
 			"a page (kind page, id, title, type, awaiting) or a binder of pages of one type (kind binder, id, title, pageType, awaiting: of its pages). " +
 			"A book or a page with items or settings of plugins that are not installed has warning, as in list_books. " +
-			"A system folder (such as Documents, always at the top of the library home; it cannot be moved or renamed) also has systemFolder, the id of its kind. " +
+			"A system folder (such as Documents, always at the top of the library home; it cannot be moved or renamed) also has systemFolder, the id of its kind (see the system folders in actions). " +
 			"While the plugin that adds that kind is off, its title is empty and it can be put in the trash; otherwise it cannot. " +
 			"Read a folder or a binder in the lineup with read_folder (a binder answers pageType and its pages) and a book with read_book. What is in the trash is not answered. " +
 			"With folder \"my-workdesk\", it answers your workroom's workdesk (kind workdesk, id my-workdesk, title your workroom's name): its lineup is your worker book, the book of your current work (your workroom's own while you have no current work), " +
@@ -254,7 +254,7 @@ var tools = []tool{
 		"actions",
 		"List what can be done now (it changes when plugins are added or removed). Without ids, it answers version (changes when the list changes: keep what you read while it stays the same) and index: " +
 			"the actions (id, target and title: target tells what an action is done on; an action with receives: messages only takes replies, by send_message replyTo, and perform refuses it), the items (shape or connector), the user settings, " +
-			"the page types (whether pages of the type go in a binder of their own, and which items they place), the kinds of annotations and mail, the subjects (kinds of records that actions work on, with the shape of a record; perform takes on.record for them), the themes, the colors by role, the language packs (the language setting takes a pack id), the skins and the text colors. " +
+			"the page types (whether pages of the type go in a binder of their own, and which items they place), the kinds of annotations and mail, the subjects (kinds of records that actions work on, with the shape of a record; perform takes on.record for them), the themes, the colors by role, the language packs (the language setting takes a pack id), the skins, the text colors and the system folders (what each holds and how things are put in it; read_folder's systemFolder is one of their ids). " +
 			"With ids (ids from the index), it answers the whole entry of each: an action's description and args (JSON Schema, for perform), an item's props (JSON Schema) and default size, a setting's schema; unknown lists ids it does not have. " +
 			"warnings (only when there are some, without ids) lists the problems that hold now, one line each with its code (W and 3 digits), found by the host or by the user's screens: " +
 			"definitions that partly do not work, books that cannot be read.",
@@ -377,7 +377,7 @@ var actionsSchema = map[string]any{
 			"items":    map[string]any{"type": "string"},
 			"minItems": 1,
 			"description": "The ids to answer in full (see the index you get without ids): actions, items, settings and so on. " +
-				"An action's id without the plugin part (\"ticket-complete\" for \"@matomezu/taskboard:ticket-complete\") is answered in full, with corrected (the right id), when only one action ends with it; " +
+				"An action's id without the plugin part (\"star-add\" for \"@foo/stars:star-add\") is answered in full, with corrected (the right id), when only one action ends with it; " +
 				"when several do, ambiguous lists their right ids and none is chosen. perform takes only the right id.",
 		},
 	},

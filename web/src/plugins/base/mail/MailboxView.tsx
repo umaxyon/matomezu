@@ -1,5 +1,5 @@
-// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左に受信トレイ（タブ「質問｜AI｜人」・ゴミ箱・届いた郵便の行）、右に選んだ郵便の本文と行き先のボタン。
-// 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、ゴミ箱から確かめてまとめて消す（同じアクションバルク）。ゴミ箱の左の全選択は、今の範囲の消せる郵便を全部チェックする（全部チェックしていれば全部外す）。
+// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左に受信トレイ（タブ「質問｜AI｜人」・全選択・消すボタン・届いた郵便の行）、右に選んだ郵便の本文と行き先のボタン。
+// 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、消すボタン（ゴミ箱の絵）から確かめてまとめて消す（同じアクションバルク）。消すボタンの左の全選択は、今の範囲の消せる郵便を全部チェックする（全部チェックしていれば全部外す）。
 // 受信トレイは INBOX_ROWS 通ずつ出し、下の帯で新しい方・古い方の範囲へ送る（範囲はこの見た目だけが持ち、履歴に積まない。外から選ばれた郵便が範囲の外なら、その範囲を出す）。
 // チェックはタブと範囲ごとで、タブか範囲を替えると外れる。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
 // 右の郵便は、送り手の行（鳥・送り手・時刻）・題・区切り・本文・ボタンの並び。ボタンの並びは本文のすぐ下に置き、本文が長くて見える所を越えるときは見える所の下の端に留める。
@@ -127,11 +127,11 @@ export function MailboxView({ className }: { className?: string }) {
     setChecked(new Set())
   }
   // 今の範囲に出す郵便と、そのうち消せる物（消せない物はチェックできない）
-  const pageRows = rows.slice(from, from + INBOX_ROWS)
+  const shownRows = rows.slice(from, from + INBOX_ROWS)
   const removable = useAllowedOnRecords(
     MAIL_REMOVE.id,
     {},
-    pageRows.map(m => m.id),
+    shownRows.map(m => m.id),
   )
   // チェックした郵便のうち、まだ今のタブにある物
   const checkedRows = rows.filter(m => checked.has(m.id))
@@ -164,7 +164,7 @@ export function MailboxView({ className }: { className?: string }) {
             })}
           </div>
           <CheckAll
-            ids={pageRows.filter(m => removable.has(m.id)).map(m => m.id)}
+            ids={shownRows.filter(m => removable.has(m.id)).map(m => m.id)}
             checked={checked}
             onChange={setChecked}
           />
@@ -174,7 +174,7 @@ export function MailboxView({ className }: { className?: string }) {
           <p className={styles.empty}>{t("No mail")}</p>
         ) : (
           <ul className={styles.rows}>
-            {pageRows.map(m => (
+            {shownRows.map(m => (
               <Row
                 key={m.id}
                 mail={m}
@@ -262,7 +262,7 @@ function Row(p: {
   )
 }
 
-// 全選択（ゴミ箱の左）: 今の範囲の消せる郵便 ids を全部チェックしていればチェック、一部なら「−」。押すと、全部チェックしていれば全部外し、ほかは全部チェックする（ほかの範囲の郵便は触らない）。消せる郵便が無ければ押せない
+// 全選択（消すボタンの左）: 今の範囲の消せる郵便 ids を全部チェックしていればチェック、一部なら「−」。押すと、全部チェックしていれば全部外し、ほかは全部チェックする（ほかの範囲の郵便は触らない）。消せる郵便が無ければ押せない
 function CheckAll(p: {
   ids: readonly string[]
   checked: ReadonlySet<string>
@@ -287,7 +287,7 @@ function CheckAll(p: {
   )
 }
 
-// ゴミ箱: チェックした郵便があるときだけ押せ、確かめてからまとめて消す（同じ同期の処理で続けて行うので、1 つのアクションバルク。どれかが断られれば、どれも消えない）
+// 消すボタン（ゴミ箱の絵）: チェックした郵便があるときだけ押せ、確かめてからまとめて消す（同じ同期の処理で続けて行うので、1 つのアクションバルク。どれかが断られれば、どれも消えない）
 function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; onRemoved: () => void }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()

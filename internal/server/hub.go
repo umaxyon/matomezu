@@ -389,6 +389,11 @@ func (h *Hub) AISettings() (json.RawMessage, error) {
 	return h.engine.AISettings(settings)
 }
 
+// AIPageOutline は、AI の read_page の目次: ページの items を、物ごとの id・item・size にした物（engine.AIPageOutline）
+func (h *Hub) AIPageOutline(page json.RawMessage) (json.RawMessage, error) {
+	return h.engine.AIPageOutline(page)
+}
+
 // AIItem は、ページの中の、id の物とその物と子の形の id の全部（engine.AIItem）
 func (h *Hub) AIItem(page json.RawMessage, id string) (json.RawMessage, []string, bool, error) {
 	return h.engine.AIItem(page, id)
