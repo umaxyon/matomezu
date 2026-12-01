@@ -417,13 +417,21 @@ test("タイプがページに足すフィールド（fields）は、そのタ�
   ])
 })
 
-test("図面とフローチャートの道具の組は選択とハンド", () => {
+test("図面とフローチャートの道具の組は選択・ハンド・鳥", () => {
   const toolsOf = (type: string) => {
     const set = BUILTIN_PARTS.pageTypes.find(t => t.id === type)!.tools
     return BUILTIN_PARTS.toolSets.find(s => s.id === set)!.tools
   }
-  expect(toolsOf("@matomezu/drawing:drawing")).toEqual(["@matomezu/base:select", "@matomezu/base:hand"])
-  expect(toolsOf("@matomezu/flowchart:flowchart")).toEqual(["@matomezu/base:select", "@matomezu/base:hand"])
+  expect(toolsOf("@matomezu/drawing:drawing")).toEqual([
+    "@matomezu/base:select",
+    "@matomezu/base:hand",
+    "@matomezu/base:bird",
+  ])
+  expect(toolsOf("@matomezu/flowchart:flowchart")).toEqual([
+    "@matomezu/base:select",
+    "@matomezu/base:hand",
+    "@matomezu/base:bird",
+  ])
 })
 
 test("道具の組に無い道具を並べたら E032、道具の無い組は E033、ページのタイプが無い組を名指したら E008", () => {

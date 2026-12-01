@@ -1,0 +1,13 @@
+/* 鳥の道具の間、ブックの中身の上を覆う（下の物のカーソルより強い） */
+.catcher {
+  position: absolute;
+  inset: 0;
+}
+/* 乗せている物の枠 */
+.hovered {
+  position: absolute;
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+}

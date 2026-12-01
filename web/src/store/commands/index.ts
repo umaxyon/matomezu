@@ -166,6 +166,7 @@ export function commandContext(
         workspace,
         stageId,
         state.books,
+        state.records,
       ),
       frameOf(state.window, screen.id),
     ),

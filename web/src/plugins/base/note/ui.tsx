@@ -5,6 +5,7 @@ import { kit } from "../kit"
 import { defineAnnotationIcon } from "../outbox/ui"
 import { BOOK_LAYERS } from "../workspace/slots"
 import { NOTE } from "."
+import { BirdToolLayer } from "./BirdToolLayer"
 import { FoldedLook, NoteIcon, NoteLayer, ReadCheckLook } from "./NoteLayer"
 import styles from "./NoteLayer.module.css"
 import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./panel-id"
@@ -12,6 +13,13 @@ import { ReadNotice } from "./ReadNotice"
 
 // 伝言が AI に読まれたら知らせる（根に置き、何も描かない）
 export const NOTE_READ_NOTICE = defineWidget({ id: kit.name("note-read-notice"), slots: ["root"], view: ReadNotice })
+
+// 鳥の道具の間、ブックの中身の上で押すのを受ける（スタンドのレイヤーの下に並べる）
+export const BIRD_TOOL_LAYER = defineWidget({
+  id: kit.name("bird-tool-layer"),
+  slots: [BOOK_LAYERS],
+  view: BirdToolLayer,
+})
 
 export const NOTE_LAYER = defineWidget({ id: kit.name("note-layer"), slots: [BOOK_LAYERS], view: NoteLayer })
 

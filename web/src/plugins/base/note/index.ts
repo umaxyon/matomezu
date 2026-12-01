@@ -206,8 +206,8 @@ export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note
 export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandState, { note: typeof NEW_NOTE }> =>
   stand.note === NEW_NOTE
 
-// 伝言のコマンド: 右クリックで押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。UI マッピングの anchorMenu に置く。
-// 付ける先は、押した物が選んでいる物のうちなら選んでいる物の全部（押した物を最後に）、でなければ押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
+// 伝言のコマンド: 押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。UI マッピングの anchorMenu に置き、鳥の道具のレイヤーも押した物で呼ぶ。
+// 付ける先は、鳥の道具の間は押した物だけ。ほかの道具では、押した物が選んでいる物のうちなら選んでいる物の全部（押した物を最後に）、でなければ押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
 // ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
 const lastRecipient = (ctx: CommandContext): string => {
   const last = ctx.pluginState(NOTE_LAST_RECIPIENT)
@@ -224,13 +224,17 @@ export const TELL_AI = kit.defineCommand({
     a.updatePluginState(NOTE_STAND, () => ({
       page,
       note: NEW_NOTE,
-      anchors: anchorsFor(anchor, ctx.stage.selection),
+      anchors: ctx.stage.tool === BIRD_TOOL.id ? [anchor] : anchorsFor(anchor, ctx.stage.selection),
       workroom: lastRecipient(ctx),
       text: "",
     }))
   },
   when: hasOpenedPage,
 })
+
+// 鳥の道具: 押した物 1 つのそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
+// 組に入れるのは、道具を使うプレゼンテーションのプラグイン。伝言もマークも付けられなければ使えない
+export const BIRD_TOOL = kit.defineTool({ id: "bird", title: "Bird tool", performs: [NOTE_ADD.id, MARK_ADD.id] })
 
 // 付けた伝言 note を、ページ page のその伝言のそばのスタンドで開く（吹き出し・角の絵・送信トレイの行から）。同じ伝言を書き直している間は、書きかけを残す
 export const NOTE_OPEN = kit.defineCommand({

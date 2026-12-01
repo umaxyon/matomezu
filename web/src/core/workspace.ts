@@ -11,6 +11,7 @@ import { unheldIn } from "./folders-books"
 import { inTrash, NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
 import type { LibraryAndBooks } from "./library"
 import type { ItemPage } from "./placed"
+import { sourceOf } from "./record-source"
 import type { BinderEntry, Book, BookMeta } from "./schema/book"
 import {
   askedOutermostOf,
@@ -39,7 +40,18 @@ import {
   stopPlacing,
   togglePlacing as togglePlacingOn,
 } from "./stage"
-import { hasTool, NO_TOOL, nextTool, placingTool, type Tools, toolDef, toolIn, toolSetOf, toolUsable } from "./tools"
+import {
+  hasTool,
+  NO_TOOL,
+  nextTool,
+  placingTool,
+  type Tools,
+  type ToolWorld,
+  toolDef,
+  toolIn,
+  toolSetOf,
+  toolUsable,
+} from "./tools"
 
 // 横に並べる。share は分割したときの左のステージの幅の割合（分割をやめても覚えていて、次に分割したときもその割合で分ける）
 export interface Arrangement {
@@ -131,7 +143,7 @@ export function focus(ws: Workspace, id: string): Workspace {
 
 // ステージの今の道具（無いステージや、道具を使わないステージは null）。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページで使えなければ、
 // 組の回す順で次の使える道具（どれも使えなければ null）
-export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: LibraryAndBooks): ToolId | null {
+export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: ToolWorld): ToolId | null {
   const stage = ws.stages.find(s => s.id === id)
   const set = stage ? toolSetOf(catalog, stage) : null
   if (!stage || !set) return null
@@ -143,10 +155,11 @@ export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: Li
 }
 
 // ステージで道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
-export function usableIn(catalog: CoreCatalog, stage: Stage, from: LibraryAndBooks): (tool: string) => boolean {
+export function usableIn(catalog: CoreCatalog, stage: Stage, from: ToolWorld): (tool: string) => boolean {
   const on = askedOutermostOf(from, stage.opened) ?? null
   const page = shownPageId(stage.opened)
-  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page)
+  const source = sourceOf(from.records)
+  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page, source)
 }
 
 // ステージが使う道具の組の道具を替える。同じ組を使うステージは、全部その道具になる。組に無い道具には替えない。
@@ -216,7 +229,11 @@ function followIn(catalog: CoreCatalog, ws: Workspace, stage: Stage, book: Book,
   return editEndedOnToolChange(catalog, ws, stage, next, onlyBook(before), onlyBook(book))
 }
 
-const onlyBook = (book: Book): LibraryAndBooks => ({ books: { [book.id]: book }, pages: {}, folders: {} })
+const onlyBook = (book: Book): ToolWorld => bookChange({ books: { [book.id]: book }, pages: {}, folders: {} })
+
+// ブックや書庫が変わる前と後の道具を比べるときの物: 比べるのはブックと書庫で決まる違いだけなので、レコードは前にも後にも持たせない
+// （レコードを読む認可ステップは、どちらにも同じに答える）
+const bookChange = (from: LibraryAndBooks): ToolWorld => ({ ...from, records: {} })
 
 // ステージ stage を next に合わせたとき、今の道具が替わった（before と now で、使える道具が違う）なら、その場の編集を終えた next
 function editEndedOnToolChange(
@@ -224,8 +241,8 @@ function editEndedOnToolChange(
   ws: Workspace,
   stage: Stage,
   next: Stage,
-  before: LibraryAndBooks,
-  now: LibraryAndBooks,
+  before: ToolWorld,
+  now: ToolWorld,
 ): Stage {
   if (next.editing === "none") return next
   const was = toolOf(catalog, { ...ws, stages: [stage] }, stage.id, before)
@@ -285,7 +302,7 @@ export function followLibrary(
           : at?.id === has.id
             ? followOutsideBinder(catalog, s, has, before && outsideBinderIn(before, has.id))
             : followInto(catalog, s, has)
-      return before ? editEndedOnToolChange(catalog, left, s, next, before, now) : next
+      return before ? editEndedOnToolChange(catalog, left, s, next, bookChange(before), bookChange(now)) : next
     }
     if (at?.kind !== "book") return followInto(catalog, s, has)
     // 参照エントリを開いていれば、指す先の変わりにも合わせる

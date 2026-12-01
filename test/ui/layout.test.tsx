@@ -411,6 +411,7 @@ describe("取り込んだプラグインの置き場所", () => {
       "q:under",
       "@matomezu/base:book-content",
       "@matomezu/base:reference-layer",
+      "@matomezu/base:bird-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
       "@matomezu/base:mark-layer",

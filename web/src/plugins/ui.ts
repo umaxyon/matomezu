@@ -95,6 +95,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/slide:slide-layer",
       "@matomezu/base:book-content",
       "@matomezu/base:reference-layer",
+      "@matomezu/base:bird-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
       "@matomezu/base:mark-layer",
