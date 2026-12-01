@@ -1,4 +1,4 @@
-// AI に見せるページの計算（MCP 公開ツールの read_page・read_book）: 形の描いた位置と大きさ・背景を名前だけにしたページ・id で探した物。
+// AI に見せるページの計算（MCP 公開ツールの read_page・read_book）: 形の描いた位置と大きさ・背景を名前だけにしたページ・ページの目次・id で探した物。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { readablePage, restoreBooks } from "../core/book"
@@ -40,6 +40,14 @@ export function pageForAi(of: Assembled, page: string): string {
     return text ? [text] : []
   })
   return JSON.stringify({ ...rest, background: { texts } })
+}
+
+// engine.ts の matomezuAiPageOutline の中身: ページの items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま
+export function pageOutlineForAi(page: string): string {
+  const body = JSON.parse(page) as ItemPage
+  if (!("items" in body)) return page
+  const items = pageItemsOf(body).map(i => ({ id: i.id, item: i.item, size: [...JSON.stringify(i)].length }))
+  return JSON.stringify({ ...body, items })
 }
 
 // engine.ts の matomezuAiItem の中身
