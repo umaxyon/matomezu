@@ -1,7 +1,8 @@
 // コントロールセンターの枠を退かせる（左の列などを画面の外へ出し、画面いっぱいを使う）ことの、中身と枠の受け渡し。
 // 中身（タスクボードなど。枠を読めない別のプラグイン）は、画面いっぱいを使っている間 useControlCenterMaximize(true) で名乗り、枠は useControlCenterMaximized() で読む。
 // 名乗った物が消えれば（外れた・プラグインを外した）、自然に解ける。名乗りの持ち方は maximize-state.ts。
-// 枠は、描いたまま隠している中身を ControlCenterMaximizeScope の shown を false にして包む。その中の名乗りは数えない（隠れた中身の最大化で枠が退き、戻れなくなるのを防ぐ）。
+// 枠は、中身を ControlCenterMaximizeScope で包み、描いたまま隠している物は shown を false にする。隠れた中身の名乗りは数えない（隠れた中身の最大化で枠が退き、戻れなくなるのを防ぐ）。
+// 枠が包んでいない所（ブックの画面に出した部品など）の名乗りも数えない。
 // コンテンツエリアの全部を覆う名乗り（useControlCenterCover）も同じ形で、枠は useControlCenterCovered() で読み、フッタフレームを暗くして押せなくする
 import { createContext, type ReactNode, useContext, useEffect, useId } from "react"
 import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
@@ -24,22 +25,23 @@ export function ControlCenterMaximizeScope({ shown, children }: { shown: boolean
   )
 }
 
-// 画面いっぱいを使っている間 active を true にする（枠が退く）。見えていない中身の名乗りは数えない
+// 画面いっぱいを使っている間 active を true にする（枠が退く）。
+// 見えていない中身と、コントロールセンターの枠の外の名乗りは数えない
 export function useControlCenterMaximize(active: boolean): void {
-  const shown = useContext(Shown)
-  useClaim(MAXIMIZERS, active && shown)
+  useClaim(MAXIMIZERS, active)
 }
 
 // コンテンツエリアの全部を覆っている間 active を true にする（枠がフッタフレームを暗くして押せなくする）。
 // 見えていない中身と、コントロールセンターの枠の外の名乗りは数えない
 export function useControlCenterCover(active: boolean): void {
-  const shown = useContext(Shown)
-  const inside = useContext(InControlCenter)
-  useClaim(COVERERS, active && shown && inside)
+  useClaim(COVERERS, active)
 }
 
-// 名乗りの並び state に、on の間だけ自分の id を入れておく
-function useClaim(state: typeof MAXIMIZERS | typeof COVERERS, on: boolean): void {
+// 名乗りの並び state に、枠の中で見えていて active の間だけ自分の id を入れておく
+function useClaim(state: typeof MAXIMIZERS | typeof COVERERS, active: boolean): void {
+  const shown = useContext(Shown)
+  const inside = useContext(InControlCenter)
+  const on = active && shown && inside
   const id = useId()
   const update = useUpdatePluginState(kit, state)
   useEffect(() => {

@@ -66,9 +66,8 @@
 /* 図: 小さく、図の比のまま */
 .scrap {
   position: relative;
-  width: 100%;
+  width: fit-content;
   max-width: 240px;
-  aspect-ratio: 4 / 3;
   border: 1px solid var(--skin-border);
   border-radius: 4px;
   overflow: hidden;
