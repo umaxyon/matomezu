@@ -335,6 +335,52 @@ func TestBrowsersAreListedAndRevoked(t *testing.T) {
 }
 
 // User-Agent からブラウザと OS の名前を決める
+// 名前を覚える前に作った鍵は、画面の口で使われたときにそのブラウザの名前を覚えて保存し直す。覚えた名前と開いた所は、ほかのブラウザで使っても変えない
+func TestAnUnnamedKeyTakesTheNameOfTheBrowserUsingIt(t *testing.T) {
+	t.Parallel()
+	var saved []CookieKey
+	p := NewScreenCookies([]CookieKey{{Hash: hashOf("old"), Used: time.Now(), Role: CookieRoleUser}}, func(ks []CookieKey) error { saved = ks; return nil })
+	s := newServerWith(t, Options{Cookies: p})
+	name := strings.Split(testCookie(s.URL), "=")[0]
+	use := func(ua string) {
+		t.Helper()
+		req, _ := http.NewRequest("GET", s.URL+"/api/screen/browsers", nil)
+		req.Header.Set("Cookie", name+"=old")
+		req.Header.Set("Origin", s.URL)
+		req.Header.Set("User-Agent", ua)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			t.Fatalf("browsers = %d", res.StatusCode)
+		}
+	}
+	old := func() CookieKey {
+		for _, k := range saved {
+			if k.Hash == hashOf("old") {
+				return k
+			}
+		}
+		return CookieKey{}
+	}
+	use("curl/8.0")
+	if saved != nil && old().Browser != "" {
+		t.Fatalf("saved a name from curl: %+v", saved)
+	}
+	use("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0")
+	if k := old(); k.Browser != "Edge" || k.OS != "Windows" || k.From != "" {
+		t.Fatalf("saved = %+v", saved)
+	}
+	use("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15")
+	for _, b := range p.Browsers("old") {
+		if b.Current && b.Browser != "Edge" {
+			t.Fatalf("the name changed to %q", b.Browser)
+		}
+	}
+}
+
 func TestUserAgentNames(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ ua, browser, os string }{
