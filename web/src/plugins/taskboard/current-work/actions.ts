@@ -6,10 +6,9 @@ import { type Actor, isAI, NO_WORKROOM, workroomOfActor } from "../../../plugin-
 import { READS_WORKROOM_KEYS } from "../../base"
 import { type Records, workroomsOf } from "../by"
 import { kit } from "../kit"
-import { firstWorkingLane, inDoneLane, inWorkingLane } from "../project"
+import { laneToWorkOn } from "../project"
 import { projectOf } from "../project/actions"
 import { TICKET, type Ticket } from "../ticket"
-import { assignedMessages } from "../ticket/actions"
 import { resolve } from "../ticket/resolve"
 import {
   CURRENT_WORK,
@@ -53,12 +52,10 @@ export const TICKET_START = kit.defineAction({
     if (now === "none") return null
     const project = projectOf(ctx, now.project)
     if (!project) return { declined: "the project of the ticket is not there" }
-    if (inDoneLane(project, now.lane)) return { declined: "the ticket is completed" }
     const room = workroomFor(ctx.actor, args.workroom, ctx)
     if ("declined" in room) return room
-    const lane = inWorkingLane(project, now.lane) ? now.lane : firstWorkingLane(project)
-    if (lane === undefined)
-      return { declined: "the project has no working lane: the user marks one in the project settings" }
+    const lane = laneToWorkOn(project, now.lane)
+    if (typeof lane !== "string") return lane
     const works = currentWorksOf(ctx)
     const before = works.find(w => w.id === room.id)?.ticket ?? NO_TICKET
     const assignees = now.assignees.includes(room.id) ? now.assignees : [...now.assignees, room.id]
@@ -66,12 +63,9 @@ export const TICKET_START = kit.defineAction({
     const next: Ticket = changed ? { ...now, lane, assignees, updatedAt: ctx.now } : now
     // このワークルームの取り替え（ほかの担当のカレントワークは、チケットの変わりに応じるフォローステップが直す）
     const others = before === now.id ? [] : [currentWorkSet(room.id, now.id)]
-    // 担当に足したワークルームへの知らせは ticket-update と同じ
-    const messages = assignedMessages(ctx.actor, now.assignees, next.assignees, next, project, workroomsOf(ctx))
     return {
       next,
       ...(others.length > 0 ? { others } : {}),
-      ...(messages.length > 0 ? { payloads: messages } : {}),
       result: { workroom: room.id, previous: before, lane },
     }
   },

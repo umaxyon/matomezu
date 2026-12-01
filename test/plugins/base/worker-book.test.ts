@@ -264,10 +264,13 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     ...extra,
   })
   // r2 の引継ぎ対象チケットは r1 の作業（r1 のワーカーブック b1 が在る）
-  const ask = (opts: { target?: boolean; gone?: boolean; action?: string } = {}) => {
+  const ask = (opts: { target?: boolean; gone?: boolean; action?: string; afterSwitch?: string } = {}) => {
     const rooms = {
       ...(opts.gone ? {} : { r1: room("r1") }),
-      r2: room("r2", opts.target === false ? {} : { handoffTarget: roomKey("r1") }),
+      r2: room("r2", {
+        ...(opts.target === false ? {} : { handoffTarget: roomKey("r1") }),
+        ...(opts.afterSwitch ? { afterSwitch: opts.afterSwitch } : {}),
+      }),
     }
     return performIn(
       { ...yardWorld(), records: { [WORKROOM]: rooms } as never },
@@ -293,6 +296,17 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     expect(done.refreshRequest?.text).toContain(`page "${added?.[1]}" in book "b1"`)
     expect(done.refreshRequest?.text).toContain('read_folder with folder "my-workdesk"')
     expect(done.refreshRequest?.text).toContain("given again")
+  })
+
+  test("作業を替えた者が始めると決めていたら（afterSwitch が start）、空にしたあとは待たずに今の作業を始めろと言い、afterSwitch も外す。wait なら利用者の指示を待たせる", () => {
+    const start = ask({ afterSwitch: "start" })
+    if (!start.ok) throw new Error("refused")
+    expect(start.refreshRequest?.text).toContain("start your current work")
+    expect(start.refreshRequest?.text).not.toContain("given again")
+    expect(start.records).toEqual([{ subject: WORKROOM, id: "r2", record: room("r2") }])
+    const wait = ask({ afterSwitch: "wait" })
+    if (!wait.ok) throw new Error("refused")
+    expect(wait.refreshRequest?.text).toContain("given again")
   })
 
   test("書けたら、同じ書き込みでワークルームの引継ぎ対象チケットを外す（ほかの物は残す）", () => {

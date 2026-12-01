@@ -13,7 +13,6 @@ import {
   inPlaceText,
   NO_DRAFT,
   refusalMessage,
-  textForLines,
   whenPerformed,
 } from "../../base"
 import { BLOCK_ADD, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
@@ -40,17 +39,6 @@ export const BOX_ADD_LOOK = kit.definePluginStateOf<{ box: string } & BlockBarLo
 export function addLookOf(state: ({ box: string } & BlockBarLook) | typeof NO_STATE, box: string): BlockBarLook {
   if (state === NO_STATE || state.box !== box) return { align: "left" }
   return state.lines === "single" ? { align: state.align, lines: "single" } : { align: state.align }
-}
-
-// 書いている字（書く先の id が target）の改行を空白にする（書いている間に 1 行にしたとき。折り返すに戻しても改行は戻らない）
-export function draftToLine(
-  ctx: Pick<CommandContext, "pluginState">,
-  a: Pick<Actions, "updatePluginState">,
-  target: string,
-): void {
-  const draft = ctx.pluginState(BOX_DRAFT)
-  if (draft === NO_STATE || draft.target !== target || !draft.text.includes("\n")) return
-  a.updatePluginState(BOX_DRAFT, () => ({ ...draft, text: textForLines(draft.text, "single") }))
 }
 
 // ブロックを書く入力Formが名乗るキーの範囲
@@ -174,20 +162,18 @@ export const BOX_WRITE_END_LINE = kit.defineCommand({
   },
 })
 
-// 一番下に足すブロックを書いている間に、ブロックのバーでその見え方（look）を替える。1 行にしたら、書いている字の改行を空白にする
+// 一番下に足すブロックを書いている間に、ブロックのバーでその見え方（look）を替える
 export const BOX_SET_ADD_LOOK = kit.defineCommand({
   id: "box-set-add-look",
   permissionScope: "opened-page",
   title: "Change block",
   run: (ctx, a, { box, look }: { box: string; look: Partial<BlockBarLook> }) => {
     const next = { ...addLookOf(ctx.pluginState(BOX_ADD_LOOK), box), ...look }
-    const single = next.lines === "single"
     a.updatePluginState(BOX_ADD_LOOK, () => ({
       box,
       align: next.align,
-      ...(single ? { lines: "single" as const } : {}),
+      ...(next.lines === "single" ? { lines: "single" as const } : {}),
     }))
-    if (single) draftToLine(ctx, a, box)
   },
   when: ctx => writing(ctx) !== null,
 })
