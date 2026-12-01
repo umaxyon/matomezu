@@ -532,10 +532,12 @@ export type { RightSidePanelOpen } from "./right-side-panel"
 export {
   type PageFromFile,
   type PutAsset,
+  SCRAP_AREA_AI,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
   type Scrap,
   ScrapSchema,
+  scrapAreaRange,
   scrapScaleFits,
   scrapScaleMin,
   scrapSize,
