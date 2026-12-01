@@ -33,11 +33,13 @@ const (
 	DeliversNow      = "now"       // 起こす知らせを渡せる matomezu watch がつながっていて、すぐ渡す
 	DeliversNextCall = "next-call" // 送り先の AI が次に matomezu を呼んだときの返事で渡す
 	DeliversUnknown  = "unknown"   // 分からない（古い版の常駐やほかのホストが受けた）
+	// DeliversHostReturns は、ほかのホストへ届かず、送ったホストが送り直しを待つメッセージとして持った（そのホストとつながったら送り直す）
+	DeliversHostReturns = "host-returns"
 )
 
 // KnownDelivers は、受け取った delivers の値 v を、知っている値に揃える（無いか知らない値なら DeliversUnknown）
 func KnownDelivers(v string) string {
-	if v == DeliversNow || v == DeliversNextCall {
+	if v == DeliversNow || v == DeliversNextCall || v == DeliversHostReturns {
 		return v
 	}
 	return DeliversUnknown
