@@ -10,12 +10,63 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/peer"
 )
 
-// envelopeAssetsMax は、1 通の封筒が添えられるアセットの数の上限
-const envelopeAssetsMax = 10
+const (
+	envelopeAssetsMax = 10 // 1 通の封筒が添えられるアセットの数の上限
+	// アセットを添えた封筒を運ぶ頼みと、受けたホストがそのアセットを取る頼みの上限（ほかの頼みは peerAskTimeout）。
+	// 受けたホストは、アセットを取り終えてから答えるので、大きな画像を何枚も添えた 1 通でも切れない長さにする
+	peerCarryTimeout = 3 * time.Minute
+)
+
+// carrying は、ペアリングしたホストへ頼む client c（peerTarget。相手が張った接続の上のこともある）を、アセットを添えた封筒を運ぶ・そのアセットを取る頼みの上限にした物
+func carrying(c *http.Client) *http.Client {
+	long := *c
+	long.Timeout = peerCarryTimeout
+	return &long
+}
+
+// receivedOnce は、ほかのホストから届いたレシーバー宛ての封筒 1 通を行った答え（行い終えるまで done は閉じない）
+type receivedOnce struct {
+	done chan struct{}
+	sent MessageSent
+}
+
+// receiveOnce は、ほかのホストから届いたレシーバー宛ての封筒 id を 1 回だけ行う（do）。行っている最中か、行って受けた id なら、行わずにその答えを待って返す。
+// 運ぶ側が答えを待ちきれずに同じ封筒を送り直しても、レコードを二度作らない。受けなかった id は忘れる（あとで送り直されたら行う）。seenEnvelopesMax 件まで覚える
+func (h *Hub) receiveOnce(id string, do func() MessageSent) MessageSent {
+	q := &h.hostQueues
+	q.mu.Lock()
+	if r, ok := q.received[id]; ok {
+		q.mu.Unlock()
+		<-r.done
+		return r.sent
+	}
+	if q.received == nil {
+		q.received = map[string]*receivedOnce{}
+	}
+	r := &receivedOnce{done: make(chan struct{})}
+	q.received[id] = r
+	q.receivedOrder = append(q.receivedOrder, id)
+	if len(q.receivedOrder) > seenEnvelopesMax {
+		delete(q.received, q.receivedOrder[0])
+		q.receivedOrder = q.receivedOrder[1:]
+	}
+	q.mu.Unlock()
+	r.sent = do()
+	if !r.sent.OK {
+		q.mu.Lock()
+		if q.received[id] == r {
+			delete(q.received, id)
+		}
+		q.mu.Unlock()
+	}
+	close(r.done)
+	return r.sent
+}
 
 // lentAssets は、運んで答えを待つ封筒 1 通が、受けるホスト host に配るアセットの id
 type lentAssets struct {
@@ -93,6 +144,7 @@ func (h *Hub) fetchEnvelopeAssets(e *hostEntrance, host string, env Envelope) er
 	if !ok {
 		return errors.New("where the host listens is not known")
 	}
+	c = carrying(c)
 	for _, id := range missing {
 		if err := h.fetchPeerAsset(c, base+"/peer/v1/assets/"+id+"?envelope="+url.QueryEscape(env.ID), id); err != nil {
 			return err
