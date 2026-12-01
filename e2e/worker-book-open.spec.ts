@@ -4,6 +4,7 @@
 import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { expectHeadAligned } from "./helpers/book-name"
+import { openLibraryScreen } from "./helpers/library"
 import { onPaper } from "./helpers/paper"
 
 const NOW = "2026-11-23T00:00:00.000Z"
@@ -150,7 +151,7 @@ test("ワーカーブックは、番号の行のダブルクリックで全画�
 
   // 書庫のワーカーブックの行: クリックで 2 択
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ワークルーム" }).dblclick()
   await page.getByRole("list", { name: "ワークルーム の中身" }).getByRole("button", { name: "ひま" }).dblclick()
   await page.getByRole("list", { name: "ひま の中身" }).getByRole("button").click()
@@ -190,7 +191,7 @@ test("書庫の検索は、チケットの番号と名前・ページの名前�
   )
   expect(page1, JSON.stringify(page1)).toMatchObject({ ok: true })
 
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const field = page.getByRole("textbox", { name: "名前で検索" })
   const history = page.getByRole("list", { name: "作業履歴" })
   // チケットの名前に当たると、ブックの行は番号とチケットの名前。クリックで 2 択

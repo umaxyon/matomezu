@@ -1,5 +1,6 @@
 // ブックの外のバインダ（書庫ホームに直に置いたスライドのバインダ）を、ステージで開く
 import { BOOK_SCREEN_DEF, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
 import { leftPanel } from "./helpers/outbox"
 
 const slide = (id: string, title: string) => ({
@@ -25,7 +26,7 @@ test("書庫の画面でブックの外のバインダを 2 回押すと、1 枚
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "発表スライド" }).dblclick()
   await expect.poll(() => urlCurrentScreen(page)).toBe(BOOK_SCREEN_DEF)
   await expect.poll(() => urlStages(page).map(s => [s.b, s.p])).toEqual([[null, "n1a"]])

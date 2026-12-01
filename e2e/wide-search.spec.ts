@@ -2,6 +2,7 @@
 // チケットモードは、パネルを開いたままボードを絞り（書庫が前なら引っ込めてボードを出し）、閉じても絞ったままにして、ボードの上の印の × で戻す
 import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 
 // 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
@@ -184,7 +185,7 @@ test("コンテンツエリアに書庫が出ていても、チケットモー�
   const { hit, label } = await setup(page, word)
   expect(label).toMatch(/\d{4}$/)
   // 利用者パネルの「書庫」のボタン（書庫の画面の中にも、同じ名前のツリーの行とパンくずが在る。利用者パネルが先）
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await expect(page.getByRole("button", { name: "書庫", exact: true }).first()).toHaveAttribute("aria-pressed", "true")
   await page.getByRole("button", { name: "横断検索" }).click()
   await panel(page).getByRole("textbox", { name: "検索する言葉" }).fill(label)
