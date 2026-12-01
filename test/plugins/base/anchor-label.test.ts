@@ -4,17 +4,25 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
 import type { Book } from "../../../web/src/core/schema/book"
 import { anchorLabel } from "../../../web/src/plugins/base/label/labels"
+import { blocksOf } from "../../boxes"
 import { DIR, drawingPage, TREE, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
 const drawing = (items: readonly object[]): Book => testBook("b1", "見本", [drawingPage("p1", { title: "1", items })])
 const label = (book: Book, id: string) => anchorLabel(CORE_CATALOG, pagesOf(book), id)
 
-test("箱はキャプション、無ければ本文の最初の行。どちらも無ければ種類の名前。装飾は外す", () => {
+test("箱は最初の空白だけでないブロックの最初の空白だけでない行。無ければ種類の名前。装飾は外す", () => {
   const book = drawing([
-    { id: "a", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: "**太い**見出し", body: "" } },
-    { id: "b", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: " ", body: "\n本文の行\n次" } },
-    { id: "c", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: "", body: "" } },
+    { id: "a", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: {}, blocks: blocksOf("a", "**太い**見出し") },
+    {
+      id: "b",
+      item: "@matomezu/box:shape-nest-box",
+      x: 0,
+      y: 0,
+      props: {},
+      blocks: blocksOf("b", " ", "\n本文の行\n次"),
+    },
+    { id: "c", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: {} },
   ])
   expect(label(book, "a")).toEqual({ text: "太い見出し" })
   expect(label(book, "b")).toEqual({ text: "本文の行" })
@@ -28,7 +36,8 @@ test("入れ子の形は、id を持ついちばん内側の形の名前", () =>
     item: "@matomezu/box:shape-nest-box",
     x: 0,
     y: 0,
-    props: { caption, body: "" },
+    props: {},
+    blocks: blocksOf(id, caption),
     shapes,
   })
   const book = drawing([box("outer", "外", [box("inner", "内")])])

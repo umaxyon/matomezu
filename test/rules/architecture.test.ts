@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
-import { MEDIATED, MEDIATED_FIELDS, MEDIATED_KEYS } from "../../web/src/core/mediator/assemble"
+import { MEDIATED, MEDIATED_CATALOG_KEYS, MEDIATED_FIELDS, MEDIATED_KEYS } from "../../web/src/core/mediator/assemble"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import {
   ALLOWED,
@@ -158,8 +158,8 @@ describe("プラグインをまたぐ決まり（メディエーター）", () =
     expect(offenders).toEqual([])
   })
 
-  test("土台・ホストクライアント・ホストのエンジンでは、メディエーター・定義の型（core/def）・error の表の外に、またぐ決まりの並びとフィールドの名前を書かない（分割代入や [] で読むのも見つける。認可ステップは定義の種類の名前なので .permissions で読むのだけを見つけ、分割代入は見つけない）", () => {
-    const names = [...MEDIATED_KEYS, ...MEDIATED_FIELDS.map(d => d.field)]
+  test("土台・ホストクライアント・ホストのエンジンでは、メディエーター・定義の型（core/def）・error の表の外に、またぐ決まりの並び（プラグインが書く名前と台帳の名前）とフィールドの名前を書かない（分割代入や [] で読むのも見つける。認可ステップは定義の種類の名前なので .permissions で読むのだけを見つけ、分割代入は見つけない）", () => {
+    const names = [...new Set([...MEDIATED_KEYS, ...MEDIATED_CATALOG_KEYS, ...MEDIATED_FIELDS.map(d => d.field)])]
     const word = new RegExp(`\\b(${names.join("|")})\\b|\\.(${MEDIATED.parts.join("|")})\\b`)
     const offenders = outside
       .filter(f => !f.rel.startsWith("core/def/") && f.rel !== "core/errors.ts")

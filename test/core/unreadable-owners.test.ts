@@ -9,7 +9,15 @@ import { CORE_CATALOG } from "../support"
 const BOX = "@matomezu/box:shape-nest-box"
 const CAT = "@matomezu/art:shape-cat"
 const LINE = "@matomezu/line:connector-line"
-const box = (id: string, rest: object = {}) => ({ id, item: BOX, x: 0, y: 0, props: { caption: id }, ...rest })
+const box = (id: string, rest: object = {}) => ({
+  id,
+  item: BOX,
+  x: 0,
+  y: 0,
+  props: {},
+  blocks: [{ id: `${id}-b0`, text: id }],
+  ...rest,
+})
 
 // ページ 1 枚 page の訳を確かめ、その訳での持ち主
 const ownersOfPage = (page: object) => {

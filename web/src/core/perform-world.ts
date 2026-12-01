@@ -14,7 +14,7 @@ import {
   type SentPayload,
   takesBook,
 } from "./def/action"
-import type { HostMessage } from "./def/follow-step"
+import type { FollowedEntryChange, HostMessage } from "./def/follow-step"
 import { shownToAI } from "./def/subject"
 import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entries"
 import { fail } from "./errors"
@@ -24,7 +24,7 @@ import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withCh
 import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
 import { followedInBackyard } from "./follow-backyard"
 import type { Books } from "./library"
-import { boundRemovals, followChanges } from "./mediator"
+import { boundRemovals, entryChangesOf, followChanges } from "./mediator"
 import {
   type BinderOutsideBook,
   languageTitleTaken,
@@ -76,6 +76,10 @@ export type PerformedIn =
       followed?: readonly { subject: string; id: string }[]
       // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followedRows?: readonly string[]
+      // フォローステップがバックヤードの中を変えたときの、アクションが自分で変えたページとフォルダ（応じた分を当てる前。画面の履歴の段と書庫の履歴の段には、これだけを入れる）
+      actionChanges?: TableChanges
+      // フォローステップがバックヤードの中で変えたページとフォルダの id（アクションも変えた物を含む）
+      followedRowIds?: readonly string[]
       hostMessages?: readonly HostMessage[] // フォローステップが返した、送る常駐メッセージの並び（常駐がバルクの書き込みと一緒に送る）
     }
   | Refused
@@ -209,9 +213,11 @@ function performed(
   if (target === "book") {
     const at = targetLineupIn(ctx.catalog, world, id, on)
     if (!at) return { ok: false, reason: "no-book" }
-    return "binder" in at
-      ? changedLibrary(naming, world, loose(at, id, args, ctx))
-      : changedBook(ctx.naming, world, at, loose(at, id, args, ctx))
+    const changed =
+      "binder" in at
+        ? changedLibrary(naming, world, loose(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at, loose(at, id, args, ctx))
+    return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "annotations") {
     const at = targetPageIn(world, on)
@@ -227,9 +233,11 @@ function performed(
   if (target === "page") {
     const at = targetPageIn(world, on)
     if ("ok" in at) return at
-    return at.book === NOT_IN_BOOK
-      ? changedPage(ctx.naming, world, at, loose(at, id, args, ctx))
-      : changedBook(ctx.naming, world, at.book, loose(at, id, args, ctx))
+    const changed =
+      at.book === NOT_IN_BOOK
+        ? changedPage(ctx.naming, world, at, loose(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at.book, loose(at, id, args, ctx))
+    return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "library") {
     const library: Library = { pages: world.pages, folders: world.folders }
@@ -474,7 +482,7 @@ type FollowedIn = {
   followedRows: readonly string[]
 }
 
-// アクション action が変えたレコード changes にフォローステップを当て、バックヤードの中に行う事を世界 world（アクションが変えた書庫を当てた後）に当てる。
+// アクション action が変えたレコード changes とブック・ページの変わり entries にフォローステップを当て、バックヤードの中に行う事を世界 world（アクションが変えた書庫を当てた後）に当てる。
 // レコードが対象のアクションと書庫が対象のアクションで同じ決まりを使う
 function withFollowed(
   world: World,
@@ -482,9 +490,10 @@ function withFollowed(
   action: ActionDef | undefined,
   source: RecordSource,
   changes: readonly RecordChange[],
+  entries: readonly FollowedEntryChange[] = [],
 ): FollowedIn | Exclude<PerformedIn, { ok: true }> {
   const followed = action
-    ? followChanges(ctx, action, source, changes)
+    ? followChanges(ctx, action, source, changes, entries)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [] }
   if (!followed.ok) return followed
   const yard = followedInBackyard(world, world.annotations, followed.backyard)
@@ -516,9 +525,18 @@ function withFollowed(
   }
 }
 
+// 書庫を変えないときの、ページとフォルダの変わり
+const NO_TABLE_CHANGES: TableChanges = { pages: {}, folders: {} }
+
 // フォローステップが応じた結果 f の、PerformedIn に入れる物（空の物は入れない）
 const followedOut = (f: FollowedIn) => ({
-  ...(f.changes ? { changes: f.changes } : {}),
+  ...(f.changes
+    ? {
+        changes: f.changes,
+        actionChanges: NO_TABLE_CHANGES,
+        followedRowIds: [...Object.keys(f.changes.pages), ...Object.keys(f.changes.folders)],
+      }
+    : {}),
   ...(Object.keys(f.annotations).length > 0 ? { annotations: f.annotations } : {}),
   ...(f.followedRows.length > 0 ? { followedRows: f.followedRows } : {}),
   ...(f.hostMessages.length > 0 ? { hostMessages: f.hostMessages } : {}),
@@ -526,8 +544,8 @@ const followedOut = (f: FollowedIn) => ({
   ...(f.followed.length > 0 ? { followed: f.followed } : {}),
 })
 
-// 書庫が対象のアクション id の結果 changed に、run が返したほかのレコード others の変わりと、それにフォローステップが応じた変わりを足す
-// （バックヤードの中に行う事は、アクションが変えた書庫に当てる）
+// 書庫・ブック・ページが対象のアクション id の結果 changed に、run が返したほかのレコード others の変わりと、それと変わったブック・ページに
+// フォローステップが応じた変わりを足す（バックヤードの中に行う事は、アクションが変えた書庫に当てる）
 function withOthersFollowed(
   world: World,
   ctx: ActionContext,
@@ -537,13 +555,15 @@ function withOthersFollowed(
 ): PerformedIn {
   const source = world.source ?? sourceOf(world.records)
   const changes = otherChanges(source, undefined, others)
-  if (changes.length === 0) return changed
+  const applied = changed.changes ? withChanges(world, changed.changes) : undefined
+  const entries = changed.changes && applied ? entryChangesOf(ctx.catalog, world, applied, changed.changes) : []
+  if (changes.length === 0 && entries.length === 0) return changed
   const after: World = {
     ...world,
-    ...(changed.changes ? withChanges(world, changed.changes) : {}),
+    ...(applied ?? {}),
     annotations: { ...world.annotations, ...changed.annotations },
   }
-  const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, changes)
+  const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, changes, entries)
   if (!followed.ok) return followed
   const out = followedOut(followed)
   // アクションが足した行を、応じたフォローステップが消したなら、その行は変わりに残さない（前も後も無い）
@@ -564,6 +584,7 @@ function withOthersFollowed(
     ...changed,
     ...out,
     ...(tables ? { changes: tables } : {}),
+    ...(out.changes ? { actionChanges: changed.changes ?? NO_TABLE_CHANGES } : {}),
     ...(Object.keys(annotations).length > 0 ? { annotations } : {}),
   }
 }

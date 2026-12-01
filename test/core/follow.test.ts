@@ -246,7 +246,7 @@ test("台帳アセンブルは、自分のでない種類・台帳に無い種�
   expect(unwatched.catalog.core.followSteps.map(f => f.plugin).filter(p => p.startsWith("@ex/"))).toEqual(["@ex/echo"])
 })
 
-test("コントロールセンターは、変える種類に応じるフォローステップが書く種類（その先も）も許していなければ、そのアクションを使わせない", () => {
+test("コントロールセンターは、変える種類に応じるフォローステップが書く種類を数えない（アクションの対象と writes の種類だけを見る）", () => {
   const only = (subjects: string[]) =>
     assemble(
       (plugins() as Plugin[]).map(p =>
@@ -258,8 +258,8 @@ test("コントロールセンターは、変える種類に応じるフォロ�
     ).catalog.core
   const renameIn = (catalog: ReturnType<typeof only>) =>
     performIn(world(), "@ex/card:card-rename", { label: "b" }, { record: "c1" }, { ...ctx, ...at, catalog })
-  expect(renameIn(only([CARD, TALLY]))).toMatchObject({ ok: false, reason: "not-allowed" })
-  expect(renameIn(only([CARD, TALLY, ECHO]))).toMatchObject({ ok: true })
+  expect(renameIn(only([CARD]))).toMatchObject({ ok: true })
+  expect(renameIn(only([TALLY]))).toMatchObject({ ok: false, reason: "not-allowed" })
 })
 
 test("応じる側の返す物が決まりに外れたら、きっかけのアクションごと断る（数・書かない種類・同じ物を 2 回・作る id の食い違い）", () => {

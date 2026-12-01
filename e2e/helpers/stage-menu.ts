@@ -6,8 +6,7 @@ import { stillBox } from "./motion"
 export const menuOf = (trigger: Locator) => trigger.locator("xpath=../following-sibling::div[1]")
 
 // i 番目のステージの下の行のブックの名前のボタン
-export const menuTrigger = (page: Page, i = 0) =>
-  page.locator('button[aria-haspopup="menu"]:not([aria-label="ページを足す"])').nth(i)
+export const menuTrigger = (page: Page, i = 0) => page.locator('[data-book-name] button[aria-haspopup="menu"]').nth(i)
 
 // i 番目のステージの下の行のブックの名前のボタンにマウスを乗せ、上がったフッタメニューの中のボタン name を返す。
 // ボタンが止まってから乗せ、メニューが上がるまで乗せ直す（ステージが伸びるなどで、下の行がマウスの下から外れるとメニューが下がる）

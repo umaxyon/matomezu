@@ -5,8 +5,8 @@
 // 文字の幅と折り返しは base の text で計算するので、画面でも常駐でも同じ行になる。画面（ListView）はこの値のとおりに描く
 import type { Size } from "../../../plugin-api"
 import {
-  blockBodyHeight,
-  blockBodyLines,
+  bodyHeight,
+  bodyLines,
   captionTextWidth,
   clampRich,
   PLACE_LINES,
@@ -50,11 +50,11 @@ export interface RowLayout {
 
 export const MAX_ROW_LINES = 50 // 行に持たせる行数の上限
 
-// 本文を lines 行分見せる行のカードの高さ（本文を見せるなら区切り線の高さも取る。base の文字の塊）
-export const rowHeight = (lines: number): number => EMPTY_ROW + blockBodyHeight(lines, true)
+// 本文を lines 行分見せる行のカードの高さ（本文を見せるなら区切り線の高さも取る。base のキャプションと本文）
+export const rowHeight = (lines: number): number => EMPTY_ROW + bodyHeight(lines, true)
 
 // 行の高さ height に一番近い行数（0 から MAX_ROW_LINES）。ドラッグで高さを変えるとき
-export const linesFor = (height: number): number => Math.min(MAX_ROW_LINES, blockBodyLines(height - EMPTY_ROW, true))
+export const linesFor = (height: number): number => Math.min(MAX_ROW_LINES, bodyLines(height - EMPTY_ROW, true))
 
 // 行の行数の書き換え（そろえるボタンと AI の row-lines）: 決めた行数（全部の行が同じ高さ）、"max"（全部の行を本文の一番長い行が全部見える行数に）、
 // "fit"（行ごとに、その行の本文が全部見える行数に。高さは行ごとに違う）、null（行数を消し、行数を持たない行の決まりでそろえる）
