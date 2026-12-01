@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { emojiRows, tableSource } from "../../../scripts/emoji"
-import { emojiGlyph, graphemes } from "../../../web/src/plugins/base/text/graphemes"
+import { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "../../../web/src/plugins/base/text/graphemes"
 import { clampChars, type Font, textWidth, wrap } from "../../../web/src/plugins/base/text/text"
 
 const F: Font = { size: 10, weight: 400 }
@@ -39,6 +39,17 @@ test("絵で描く字は、表の全部の絵文字と肌色の違いで、幅 1
 test("絵文字の字の表は、今のデータと画像から作った物と同じ", () => {
   const now = readFileSync("web/src/plugins/base/text/emoji-singles.ts", "utf8")
   if (now !== tableSource()) throw new Error("絵文字の字の表が古い。bun scripts/emoji.ts table で作り直す")
+})
+
+test("絵で描く字を含む文字列は、どれも mayHaveEmoji が真", () => {
+  for (const g of emojiRows().flatMap(r => [r[0], ...r[7]])) expect(mayHaveEmoji(`名前 ${g} 12#`)).toBe(true)
+  for (const s of ["", "見積 2026-12 #3 (c) a*b", "\u00a9\u00ae", "\u304b\u3099"]) expect(mayHaveEmoji(s)).toBe(false)
+})
+
+test("画像のファイル名は符号を 16 進でつなぎ、FE0F を入れない", () => {
+  expect(emojiFileName("\u{1F604}")).toBe("emoji_u1f604.svg")
+  expect(emojiFileName("\u2764\ufe0f")).toBe("emoji_u2764.svg")
+  expect(emojiFileName("1\ufe0f\u20e3")).toBe("emoji_u0031_20e3.svg")
 })
 
 test("絵文字でない字は絵で描かない", () => {

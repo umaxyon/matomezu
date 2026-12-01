@@ -34,6 +34,7 @@ export {
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
+export { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
 export {
   clampRich,
   NEWLINE_MARK,
