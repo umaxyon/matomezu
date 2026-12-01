@@ -19,6 +19,7 @@ import {
   type ScreenCode,
   SettingRow,
   Switch,
+  TextAround,
   useCopyText,
   useHostStatus,
   useOpenSettings,
@@ -122,6 +123,16 @@ function BrowserCount({ onList }: { onList: () => void }) {
 
 // 文字と［コピー］
 function CopyLine({ text }: { text: string }) {
+  return (
+    <span className={styles.addr}>
+      <code className={styles.url}>{text}</code>
+      <CopyButton text={text} />
+    </span>
+  )
+}
+
+// text を写す［コピー］（押すと、字を COPIED_MS の間だけ、書けたか書けなかったかに替える）
+function CopyButton({ text }: { text: string }) {
   const t = useMessages(kit)
   const copyText = useCopyText()
   const [copied, setCopied] = useState<"none" | "done" | "failed">("none")
@@ -131,19 +142,16 @@ function CopyLine({ text }: { text: string }) {
     return () => clearTimeout(timer)
   }, [copied])
   return (
-    <span className={styles.addr}>
-      <code>{text}</code>
-      <ActionButton
-        onClick={() =>
-          void copyText(text).then(
-            () => setCopied("done"),
-            () => setCopied("failed"),
-          )
-        }
-      >
-        {t(COPY_LABELS[copied])}
-      </ActionButton>
-    </span>
+    <ActionButton
+      onClick={() =>
+        void copyText(text).then(
+          () => setCopied("done"),
+          () => setCopied("failed"),
+        )
+      }
+    >
+      {t(COPY_LABELS[copied])}
+    </ActionButton>
   )
 }
 
@@ -177,14 +185,21 @@ export function ScreenCodeDialog(_: DialogProps) {
   const url = addr !== undefined && screen && screen.port !== NO_PORT ? screenUrl(addr, screen.port) : ""
   const left = asked.state === "got" ? Math.max(0, Date.parse(asked.code.expiry) - now) : 0
   return (
-    <Dialog title={t("Open on another machine")} width={560} onClose={back}>
+    <Dialog
+      title={t("Open on another machine")}
+      width={640}
+      onClose={back}
+      actions={<ActionButton onClick={back}>{t("Close")}</ActionButton>}
+    >
       <ol className={styles.steps}>
-        <li className={styles.step}>
+        <li>
           {url ? (
-            <>
-              <span>{t("In a browser on the other machine, open")}</span>
-              <CopyLine text={url} />
-            </>
+            <span className={styles.step}>
+              <TextAround text={t("In a browser on the other machine, open {url}")} part="url">
+                <code className={styles.url}>{url}</code>
+              </TextAround>
+              <CopyButton text={url} />
+            </span>
           ) : (
             t("In a browser on the other machine, open the screen address")
           )}
@@ -221,7 +236,7 @@ function useTick(): number {
 
 // 残り ms を「4:52」の形に
 export const minutesSeconds = (ms: number): string => {
-  const s = Math.ceil(ms / 1000)
+  const s = Math.floor(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
@@ -251,7 +266,12 @@ export function ScreenBrowsersDialog(_: DialogProps) {
       () => setListed({ state: "failed" }),
     )
   return (
-    <Dialog title={t("Browsers in use")} width={600} onClose={back}>
+    <Dialog
+      title={t("Browsers in use")}
+      width={640}
+      onClose={back}
+      actions={<ActionButton onClick={back}>{t("Close")}</ActionButton>}
+    >
       {listed.state === "failed" && <p className={styles.note}>{t("Could not ask the server")}</p>}
       {listed.state === "got" && (
         <table className={styles.browsers}>

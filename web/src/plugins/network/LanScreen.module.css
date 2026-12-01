@@ -33,7 +33,7 @@
   align-items: center;
   gap: 8px;
 }
-.addr code {
+.url {
   padding: 2px 6px;
   border: 1px solid var(--skin-border);
   border-radius: 4px;
@@ -53,12 +53,13 @@
 .steps {
   margin: 0 0 12px;
   padding-left: 20px;
+  font-size: 14px;
 }
 .steps li {
   margin-bottom: 6px;
 }
 .step {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
@@ -83,6 +84,11 @@
 .browsers {
   width: 100%;
   border-collapse: collapse;
+  font-size: 14px;
+}
+.browsers th,
+.browsers td {
+  white-space: nowrap;
 }
 .browsers th {
   padding: 4px 8px;
