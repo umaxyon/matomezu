@@ -346,7 +346,7 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuHostActions?: () => string }).matomezuHostActions = () =>
   JSON.stringify(hostActions(assembled.catalog.core))
 
-// 利用者が見ていなくても受けるレシーバーの id の並び（常駐が、ほかのホストから届いたレシーバー宛ての封筒を、窓が無い間・プラグインメッセージを受けない間も通すか決める）
+// 留守受けレシーバーの id の並び（常駐が、ほかのホストから届いたレシーバー宛ての封筒を、窓が無い間・プラグインメッセージを受けない間も通すか決める）
 ;(globalThis as { matomezuUnattendedReceivers?: () => string }).matomezuUnattendedReceivers = () =>
   JSON.stringify(unattendedReceivers(assembled.catalog.core))
 

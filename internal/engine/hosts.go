@@ -54,7 +54,7 @@ func (e *Engine) HostActions() (ids HostActions, err error) {
 	return ids, err
 }
 
-// UnattendedReceivers は、利用者が見ていなくても受けるレシーバー（定義の unattended）の id。ほかのホストから届いたそのレシーバー宛ての封筒は、
+// UnattendedReceivers は、留守受けレシーバー（定義の unattended）の id。ほかのホストから届いたそのレシーバー宛ての封筒は、
 // 窓が無い間も、利用者がそのホストのプラグインメッセージを受けるにしていなくても通す（Go はアクションの id を知らない）
 func (e *Engine) UnattendedReceivers() (ids []string, err error) {
 	e.mu.Lock()

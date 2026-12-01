@@ -13,7 +13,7 @@ export const HOST_ROLES = [
 ] as const
 export type HostRole = (typeof HOST_ROLES)[number]
 
-// 利用者が見ていなくても受けるレシーバー（unattended）の id（常駐が、ほかのホストから届いた封筒を、窓が無い間・プラグインメッセージを受けない間も通すか決める）
+// 留守受けレシーバー（unattended）の id（常駐が、ほかのホストから届いた封筒を、窓が無い間・プラグインメッセージを受けない間も通すか決める）
 export const unattendedReceivers = (catalog: CoreCatalog): readonly string[] =>
   [...catalog.actions.values()].filter(a => a.unattended && a.receives === "messages").map(a => a.id)
 

@@ -156,7 +156,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 }
 
 // receiveFromHost は、ほかのホストから届いたレシーバー宛ての封筒 env を、そのペアリングしたホストを行う者にして行い、最初のレシーバーの答えを返す
-// （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ、利用者が見ていなくても受けるレシーバー宛てのほかは
+// （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ、留守受けレシーバー宛てのほかは
 // not-accepted で断る。同じ id の封筒は 1 回だけ行う（receiveOnce。h.mu を持たずに呼ぶ）
 func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	host := env.From.Host
@@ -182,7 +182,7 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	})
 }
 
-// unattendedReceiver は、封筒 env が、利用者が見ていなくても受けるレシーバー（定義の unattended）宛てか（窓が無い間も、プラグインメッセージを受けない間も通す）
+// unattendedReceiver は、封筒 env が、留守受けレシーバー（定義の unattended）宛てか（窓が無い間も、プラグインメッセージを受けない間も通す）
 func (h *Hub) unattendedReceiver(env Envelope) bool {
 	if env.Receiver == nil || env.InReplyTo != "" {
 		return false

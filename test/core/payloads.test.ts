@@ -40,7 +40,7 @@ const receiver = (name: string, receivesFrom?: unknown) => ({
   run: (_now: unknown, _args: unknown, ctx: { newId(): string }) => ({ next: { id: ctx.newId() }, result: {} }),
 })
 const OWN = receiver("own")
-// 利用者が見ていなくても受けるレシーバー（ペイロードを返そうとする）
+// 留守受けレシーバー（ペイロードを返そうとする）
 const QUIET = {
   ...receiver("quiet"),
   unattended: true,
@@ -118,7 +118,7 @@ test("ワークルームに入っていない AI は送れない（書けない 
   expect(run(AI_NOT_JOINED)).toMatchObject({ ok: false })
 })
 
-test("利用者が見ていなくても受けるレシーバーは、matomezu ペイロードを返せない（返せば断る）", () => {
+test("留守受けレシーバーは、matomezu ペイロードを返せない（返せば断る）", () => {
   const got = performIn(empty, QUIET.id as never, {}, undefined, {
     catalog,
     controlCenter: CENTER,

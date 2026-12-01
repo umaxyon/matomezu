@@ -1,6 +1,6 @@
 package server
 
-// 人への郵便（base の送信箱のレターと郵便の受け口 mail-receive）: 受け口は利用者が見ていなくても受けるレシーバーなので、受け手の窓が無くても、
+// 人への郵便（base の送信箱のレターと郵便を受けるレシーバー mail-receive）: このレシーバーは留守受けレシーバーなので、受け手の窓が無くても、
 // そのホストのプラグインメッセージを受けるにしていなくても受ける。添えた画像は、受け手のホストが送ったホストから取る（peer_asset.go）
 
 import (
@@ -133,7 +133,7 @@ func TestTheSameLetterEnvelopeIsReceivedOnce(t *testing.T) {
 	}
 }
 
-// 利用者が見ていなくても受けるレシーバーでなければ、窓が無い間は no-window で断る。印のレシーバーが返事の封筒を受けることも無い
+// 留守受けレシーバーでなければ、窓が無い間は no-window で断る。印のレシーバーが返事の封筒を受けることも無い
 func TestOnlyUnattendedReceiversSkipTheWindowCheck(t *testing.T) {
 	t.Parallel()
 	crossesHosts(t)
