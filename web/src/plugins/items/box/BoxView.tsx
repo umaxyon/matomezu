@@ -5,7 +5,8 @@
 // ブロックは 2 段で選ぶ（select.ts）: 箱かそのブロックを選んでいる間に、ブロックを押して動かさずに離すと、そのブロックを選ぶ（押すことは紙へも渡し、箱を運べる）。
 // 箱だけを選んでいる間は箱のバーを、箱のブロックを 1 つだけ選んでいる間はブロックのバー（BoxBars.tsx）と、ブロックの列の幅を変えるつまみを出す。
 // 一番下に足すブロックを書いている間は、箱のバーの代わりに、そのブロックのバーを出す。
-// 伝言を書いている間（選択に従う右サイドパネルが開いている間。選びは付ける先を選ぶ物になる）は、バーとつまみを出さない（付ける先の鳥を隠さない）。
+// 選択に従う右サイドパネルが開いている間（選びは付ける先を選ぶ物になる）は、バーとつまみを出さず（付ける先の鳥を隠さない）、
+// Mod でブロックを押すと、箱に置き換えずにそのまま足す・外す（紙へは渡さない）。
 // ブロックにはアンカーを付ける（そばにスタンドを立て、伝言やマークを付けられる）。押すと並びに焦点が入り、選んだブロックを Delete・Backspace で消せる。
 // ブロックをダブルクリックするか、選んで Enter を押すと、そのブロックをその場で書く（in-place.ts。書いている間は、そのブロックの行の代わりに BlockWriter を描く）。
 // ＋文追加と、箱を置いたときは、一番下に足すブロックを書く。書き終えたら並びに焦点を戻す（続けて Enter で書ける）
@@ -23,7 +24,7 @@ import {
   useSetPluginState,
   useStage,
 } from "../../../plugin-api/ui"
-import { type Block, DRAG_START, FULL_WIDTH } from "../../base"
+import { type Block, DRAG_START, FULL_WIDTH, toggledSelection } from "../../base"
 import {
   BlocksView,
   modPressed,
@@ -34,7 +35,7 @@ import {
   useThemeVars,
 } from "../../base/ui"
 import { writingDraft } from "./actions"
-import { BlockWriter, NEW_BLOCK_ID } from "./BlockWriter"
+import { BlockWriter, NEW_BLOCK_ID, newBlockOf } from "./BlockWriter"
 import { BlockBar, BoxBar } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import { ADDED_WRITE, BLOCK_WRITE, type BOX, BOX_BLOCKS_SCOPE, BOX_TOKENS, PLACED_WRITE } from "./box"
@@ -42,7 +43,7 @@ import { BOX_SET_BLOCK } from "./commands"
 import { addAlignOf, BOX_ADD_ALIGN, BOX_WRITE_START } from "./in-place"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
-import { selectsBlock, toggledBlock } from "./select"
+import { selectsBlock } from "./select"
 import { boxTextArea, vAlignOf } from "./size"
 
 type BoxProps = ItemProps<typeof BOX.id>
@@ -88,7 +89,8 @@ export function BoxView({
   useEffect(() => {
     if (staleAlign) resetAddAlign()
   }, [staleAlign, resetAddAlign])
-  // 足すブロックは、書き始めから 1 行ぶんの場所をとる（下書きに空のブロックを足す）
+  // 足すブロックは、書き始めから 1 行ぶんの場所をとる（下書きに空のブロックを足して箱を伸ばす。伸ばすまで、足すブロックの書く入力Formは描かれない。
+  // そのあとの下書きは BlockWriter が作る）
   const catalog = useCoreCatalog()
   const page = usePage()
   const { previewEditing } = useActions()
@@ -97,12 +99,11 @@ export function BoxView({
     if (!adding || drafted || page === NO_PAGE) return
     const now = findShape(page, id)
     const committed = now === NO_ITEM ? [] : ((now.shape as { blocks?: readonly Block[] }).blocks ?? [])
-    const draft = writingDraft(catalog, page, id, [...committed, { id: NEW_BLOCK_ID, text: "", align }])
+    const draft = writingDraft(catalog, page, id, [...committed, newBlockOf("", align)])
     if (draft) previewEditing(draft)
   }, [adding, drafted, page, catalog, id, align, previewEditing])
   // 下書きが届くまでも、一番下に描く
-  const blocks =
-    adding && !stored.some(b => b.id === NEW_BLOCK_ID) ? [...stored, { id: NEW_BLOCK_ID, text: "", align }] : stored
+  const blocks = adding && !stored.some(b => b.id === NEW_BLOCK_ID) ? [...stored, newBlockOf("", align)] : stored
   const editor = useRef<RichInputHandle>(null)
   const list = useRef<HTMLDivElement>(null)
   // 書き終えたら、焦点が外へ行っていなければ並びに戻す
@@ -123,7 +124,7 @@ export function BoxView({
       if (followed && e.button === 0 && !pans && modPressed(e)) {
         e.stopPropagation()
         press.current = null
-        select(toggledBlock(selection, block))
+        select(toggledSelection(selection, block))
         return
       }
       press.current =

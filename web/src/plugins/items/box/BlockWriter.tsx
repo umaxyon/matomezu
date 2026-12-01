@@ -18,6 +18,11 @@ import { kit } from "./kit"
 // まだ無いブロックを書いている間、下書きの並びの一番下に置くブロックの id（ブロックの id には使わない形）
 export const NEW_BLOCK_ID = kit.name("new-block")
 
+const NO_BLOCKS: readonly Block[] = []
+
+// 下書きの並びの一番下に置く、まだ無いブロック（字 text・横の寄せ align）
+export const newBlockOf = (text: string, align: Block["align"]): Block => ({ id: NEW_BLOCK_ID, text, align })
+
 export function BlockWriter({
   box,
   block,
@@ -42,7 +47,7 @@ export function BlockWriter({
   })
   useEditLock(page === NO_PAGE ? "" : page.id, page === NO_PAGE ? [] : [box])
   const found = page === NO_PAGE ? NO_ITEM : findShape(page, box)
-  const blocks: readonly Block[] = found === NO_ITEM ? [] : ((found.shape as BoxShape).blocks ?? [])
+  const blocks: readonly Block[] = found === NO_ITEM ? NO_BLOCKS : ((found.shape as BoxShape).blocks ?? NO_BLOCKS)
   const adding = block === NEW_BLOCK_ID
   const align = addAlignOf(usePluginState(kit, BOX_ADD_ALIGN), box)
   const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
@@ -52,22 +57,29 @@ export function BlockWriter({
   const draftWith = (next: string) => {
     if (page === NO_PAGE) return null
     const written = adding
-      ? [...blocks, { id: NEW_BLOCK_ID, text: next, align }]
+      ? [...blocks, newBlockOf(next, align)]
       : blocks.map(b => (b.id === block ? { ...b, text: next } : b))
     return writingDraft(catalog, page, box, written)
   }
 
-  // 足すブロックの横の寄せを替えたら、下書きも替える
+  // 下書きを作り直す: 足すブロックは横の寄せを替えたとき（書き始めの下書きは BoxView が作る）。
+  // 書いている字があれば、確定した箱のブロックが替わったとき（書いている間にバーで寄せを替えたなど）も
   const redraft = useRef(draftWith)
   redraft.current = draftWith
   const textNow = useRef(text)
   textNow.current = text
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 横の寄せが替わったときに描き直す
+  const typed = input.text !== NO_DRAFT
+  const first = useRef(true)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 寄せと確定したブロックが替わったときに作り直す
   useEffect(() => {
-    if (!adding) return
+    if (first.current) {
+      first.current = false
+      return
+    }
+    if (!adding && !typed) return
     const draft = redraft.current(textNow.current)
     if (draft) previewEditing(draft)
-  }, [adding, align, previewEditing])
+  }, [adding, align, blocks, previewEditing])
 
   // 入力Formとバーの外を押したら、選びが替わるより先に書き終える
   const field = useRef<HTMLDivElement | null>(null)

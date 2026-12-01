@@ -31,8 +31,12 @@ const ALIGN_LOOK: Record<Align, { label: MessageKey; icon: ReactNode }> = {
   right: { label: kit.message("Right"), icon: alignIcon(w => 20 - w) },
 }
 
-// 押しても焦点を移さない（ブロックを書いている入力Formから焦点が外れて書き終えないように）
-const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
+// バーを押しても焦点を移さない（ブロックを書いている入力Formから焦点が外れて書き終えないように）。紙へも渡さない
+const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
+  e.preventDefault()
+  e.stopPropagation()
+}
+const keepFocus = { onPointerDown: keep, onMouseDown: keep }
 
 // 今の値 value のアイコンを出し、押すと選べる物 options を下に開く
 function Choice<V extends string>({
@@ -71,7 +75,6 @@ function Choice<V extends string>({
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
-        onMouseDown={keepFocus}
         onClick={() => setOpen(!open)}
       >
         {look[value].icon}
@@ -86,7 +89,6 @@ function Choice<V extends string>({
               role="menuitemradio"
               aria-checked={v === value}
               className={styles.button}
-              onMouseDown={keepFocus}
               onClick={() => {
                 setOpen(false)
                 onChoose(v)
@@ -111,7 +113,13 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
   return (
     <Stand anchor={box} side="above" label={t("Change box")}>
       <div className={styles.barBox}>
-        <div className={styles.bar} role="toolbar" aria-label={t("Change box")} {...{ [BOX_BAR_ATTR]: "" }}>
+        <div
+          className={styles.bar}
+          role="toolbar"
+          aria-label={t("Change box")}
+          {...{ [BOX_BAR_ATTR]: "" }}
+          {...keepFocus}
+        >
           <Choice
             label={t("Vertical position")}
             value={vAlign}
@@ -171,7 +179,13 @@ export function BlockBar({
   return (
     <Stand anchor={block.id} side="above" label={t("Change block")}>
       <div className={styles.barBox}>
-        <div className={styles.bar} role="toolbar" aria-label={t("Change block")} {...{ [BOX_BAR_ATTR]: "" }}>
+        <div
+          className={styles.bar}
+          role="toolbar"
+          aria-label={t("Change block")}
+          {...{ [BOX_BAR_ATTR]: "" }}
+          {...keepFocus}
+        >
           {decorate.enabled && <RichBar target={target} className={styles.rich} />}
           <Choice
             label={t("Horizontal align")}

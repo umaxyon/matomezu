@@ -191,6 +191,16 @@ test("箱を置くと、選んで最初のブロックを書き始める。何�
 
 const bar = (name: string) => document.querySelector(`[role="toolbar"][aria-label="${name}"]`)
 
+// ブロックのバーの横の寄せで label を選ぶ
+function pickAlign(label: string) {
+  const align = bar("ブロックを変える")!.querySelector<HTMLElement>('[aria-label="横の寄せ"]')!
+  act(() => void fireEvent.click(align))
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(b =>
+    b.textContent?.includes(label),
+  )!
+  act(() => void fireEvent.click(item))
+}
+
 test("＋文追加で書いている間は、箱のバーの代わりに足すブロックのバーを出す。横の寄せは押しても書き続け、選んだ寄せで足す", () => {
   const { store, stage, shape, input, key, write } = renderBox()
   act(() => store.actions.select("s1", ["a"]))
@@ -219,6 +229,29 @@ test("＋文追加で書いている間は、箱のバーの代わりに足す�
   write("四")
   key("Escape")
   expect(((shape("a").blocks ?? []).at(-1) as { align?: string }).align).toBe("left")
+  // 書き終えるコマンドを通らずにやめても、選んだ寄せは残らない
+  act(() => store.actions.select("s1", ["a"]))
+  act(() => void fireEvent.click([...document.querySelectorAll("button")].find(b => b.textContent === "＋文追加")!))
+  pickAlign("右")
+  act(() => store.actions.setEditing("s1", "none"))
+  act(() => store.actions.select("s1", ["a"]))
+  act(() => void fireEvent.click([...document.querySelectorAll("button")].find(b => b.textContent === "＋文追加")!))
+  write("五")
+  key("Escape")
+  expect(((shape("a").blocks ?? []).at(-1) as { align?: string }).align).toBe("left")
+})
+
+test("今あるブロックを書いている間に字を打ってから横の寄せを替えると、書き続けたまま寄せがすぐ変わる", () => {
+  const { stage, shape, input, block, key, write } = renderBox()
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  write("二つ目")
+  pickAlign("右")
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+  expect(input()).not.toBeNull()
+  expect(block("a-b1").getAttribute("data-align")).toBe("right")
+  key("Escape")
+  const written = (shape("a").blocks ?? []).find(b => b.id === "a-b1") as { text: string; align?: string }
+  expect(written).toMatchObject({ text: "二つ目", align: "right" })
 })
 
 test("伝言を書いている間（選択に従う右サイドパネルが開いている間）は、箱とブロックのバーを出さない。Mod で押したブロックはそのまま選ぶ", () => {
