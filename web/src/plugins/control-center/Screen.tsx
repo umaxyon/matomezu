@@ -1,11 +1,11 @@
 // コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と、コンテンツエリア（スロット content-areas に置かれた画面を重ねて、出す方を替える。プロジェクト・書庫・郵便箱など）。
 // 左の列の利用者パネルと参加者の一覧の間には スロット side、参加者の一覧の下にはスロット below-participants（選んでいる物を渡す）に置かれたウィジェットが入る。
 // コンテンツエリアの下にはフッタフレームを 1 つ置き、出している画面の定義の footer が名指す物（スロット footer-frames に置いたウィジェット）を描く。フッタフレームを出す画面はその上のメインフレームに描き、
-// 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
+// 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。出している画面がコンテンツエリアの全部を覆う名乗り（AreaModal）の間は、フッタフレームも暗くして押せなくする。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
 // コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無いか、その画面が置かれていなければプロジェクト。プロジェクトも無ければ並びの最初）
 import { type ReactNode, useRef } from "react"
 import { Slot, usePluginState, useSetPluginState, useSlotWidgetIds, useUiCatalog } from "../../plugin-api/ui"
-import { ControlCenterMaximizeScope, useControlCenterMaximized } from "../base/ui"
+import { ControlCenterMaximizeScope, useControlCenterCovered, useControlCenterMaximized } from "../base/ui"
 import { CONTENT_AREA, PICKED } from "./control-center"
 import { kit } from "./kit"
 import { ParticipantListView } from "./ParticipantListView"
@@ -30,6 +30,8 @@ export function ControlCenterScreen() {
   })
   const current = areas.find(a => a.id === shownId) ?? areas.find(a => a.id === PROJECTS_AREA) ?? areas[0]
   const retreat = retreatOf(current?.footer !== undefined, useControlCenterMaximized())
+  // 出している画面がコンテンツエリアの全部を覆っている間は、フッタフレームも薄く暗くして押せなくする
+  const covered = useControlCenterCovered()
   // 前に描いたフッタ（フッタフレームを出さない画面の間も、退いていく物を描いたままにする）
   const drawn = useRef<string>(NO_FOOTER)
   drawn.current = footerOf(current?.footer, footers, drawn.current)
@@ -73,8 +75,9 @@ export function ControlCenterScreen() {
             <div
               className={styles.footer}
               data-max={retreat.footer}
-              aria-hidden={retreat.footer}
-              inert={retreat.footer}
+              data-covered={covered}
+              aria-hidden={retreat.footer || covered}
+              inert={retreat.footer || covered}
             >
               <ControlCenterMaximizeScope shown={current?.footer !== undefined}>
                 <Footer key={footerId} />

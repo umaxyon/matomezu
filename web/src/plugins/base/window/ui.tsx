@@ -30,6 +30,7 @@ export { WINDOW_ICONS } from "./icons"
 export {
   ControlCenterMaximizeScope,
   useContentAreaShown,
+  useControlCenterCovered,
   useControlCenterMaximize,
   useControlCenterMaximized,
 } from "./maximize"

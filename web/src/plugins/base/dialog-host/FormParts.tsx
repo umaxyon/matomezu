@@ -68,6 +68,11 @@ export function Field({
 // 選択肢のどれも選んでいないときの値（Choices の clearable と InheritChoices。選択肢の値は文字列なので、文字列でない値）
 export const NO_CHOICE: unique symbol = Symbol("no choice")
 
+// 1 つを選ぶ並び（Choices・RowChoices）の、選んでいる値と変わった知らせ。clearable なら、どれも選ばない（NO_CHOICE）を許す
+type ChoiceValue<V extends string> =
+  | { value: V; onChange: (value: V) => void; clearable?: false }
+  | { value: V | typeof NO_CHOICE; onChange: (value: V | typeof NO_CHOICE) => void; clearable: true }
+
 export function Choices<V extends string>({
   label,
   value,
@@ -77,31 +82,118 @@ export function Choices<V extends string>({
 }: {
   label: string
   options: readonly { value: V; label: string; icon: ReactNode; disabled?: boolean }[]
-} & (
-  | { value: V; onChange: (value: V) => void; clearable?: false }
-  | { value: V | typeof NO_CHOICE; onChange: (value: V | typeof NO_CHOICE) => void; clearable: true }
-)) {
+} & ChoiceValue<V>) {
   const name = useId()
   return (
     <fieldset aria-label={label} className={styles.choices}>
       {options.map(o => (
-        <label key={o.value} className={styles.choice} title={o.label}>
-          <input
-            type="radio"
-            className={styles.radio}
-            name={name}
-            value={o.value}
-            aria-label={o.label}
-            disabled={o.disabled}
-            checked={o.value === value}
-            onChange={() => onChange(o.value)}
-            onClick={() => {
-              if (clearable && o.value === value) (onChange as (value: V | typeof NO_CHOICE) => void)(NO_CHOICE)
-            }}
-          />
+        <ChoiceRow
+          key={o.value}
+          className={styles.choice}
+          title={o.label}
+          name={name}
+          option={o}
+          label={o.label}
+          {...({ value, onChange, clearable } as ChoiceValue<V>)}
+        >
           {o.icon}
-        </label>
+        </ChoiceRow>
       ))}
+    </fieldset>
+  )
+}
+
+// 1 つを選ぶ並び（Choices・RowChoices）の 1 つの選択肢: 見えないラジオボタンと、その後ろの children を包む行（className・title）。
+// label は、行の文字が無いときの読み上げの名前。clearable なら、選んでいる物をもう一度押すと外す
+function ChoiceRow<V extends string>({
+  name,
+  option,
+  label,
+  className,
+  title,
+  value,
+  onChange,
+  clearable,
+  children,
+}: {
+  name: string
+  option: { value: V; disabled?: boolean }
+  label?: string
+  className: string | undefined
+  title?: string
+  children: ReactNode
+} & ChoiceValue<V>) {
+  const change = onChange as (value: V | typeof NO_CHOICE) => void
+  return (
+    <label className={className} title={title}>
+      <input
+        type="radio"
+        className={styles.radio}
+        name={name}
+        value={option.value}
+        aria-label={label}
+        disabled={option.disabled}
+        checked={option.value === value}
+        onChange={() => change(option.value)}
+        onClick={() => {
+          if (clearable && option.value === value) change(NO_CHOICE)
+        }}
+      />
+      {children}
+    </label>
+  )
+}
+
+// RowChoices の選択肢: 値・名前・名前の左の絵（icon）・名前の右に置く物（aside。添え字など）。disabled は薄く押せない
+export type RowChoice<V extends string> = {
+  value: V
+  label: string
+  icon?: ReactNode
+  aside?: ReactNode
+  disabled?: boolean
+}
+// RowChoices の組: 見出し（heading）と、その右に置く物（aside。印と訳など）と、組の選択肢
+export type RowChoiceGroup<V extends string> = {
+  heading: string
+  aside?: ReactNode
+  options: readonly RowChoice<V>[]
+}
+
+// 選択肢から 1 つを名前で選ぶ、縦に 1 行ずつの並び（名前は label。選択肢は options か、見出しで分けた組 groups）。
+// 中は Choices と同じ見えないラジオボタン（矢印キーで組をまたいで動く）で、選んだ行は Choices の選んだ見た目。clearable は Choices と同じ
+export function RowChoices<V extends string>(
+  props: { label: string } & ({ options: readonly RowChoice<V>[] } | { groups: readonly RowChoiceGroup<V>[] }) &
+    ChoiceValue<V>,
+) {
+  const name = useId()
+  const rows = (options: readonly RowChoice<V>[]) =>
+    options.map(o => (
+      <ChoiceRow
+        key={o.value}
+        className={styles.rowChoice}
+        name={name}
+        option={o}
+        {...({ value: props.value, onChange: props.onChange, clearable: props.clearable } as ChoiceValue<V>)}
+      >
+        {o.icon}
+        <span className={styles.rowChoiceLabel}>{o.label}</span>
+        {o.aside}
+      </ChoiceRow>
+    ))
+  return (
+    <fieldset aria-label={props.label} className={styles.rowChoices}>
+      {"groups" in props
+        ? props.groups.map((g, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 見出しは重なり得る（ホストの名前など）ので、並びの番号で見分ける
+            <fieldset key={i} aria-label={g.heading} className={styles.rowChoices}>
+              <span className={styles.rowChoiceHeading}>
+                {g.heading}
+                {g.aside}
+              </span>
+              {rows(g.options)}
+            </fieldset>
+          ))
+        : rows(props.options)}
     </fieldset>
   )
 }
