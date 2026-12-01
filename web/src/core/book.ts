@@ -672,8 +672,7 @@ function lineupHolds(catalog: CoreCatalog, book: Book): boolean {
 // 並びの参照エントリの決まり: 指す先が、同じブックの中の物でなく、同じ先を指す参照エントリが 2 つ無い
 // （指す先が書庫に在るかは、ブック 1 冊では分からないので見ない。在るかで残すか消すかは、書庫を読む所が決める）
 function referencesHold(book: Book): boolean {
-  const own = new Set(pagesOf(book).map(p => p.id))
-  for (const f of bindersOf(book)) own.add(f.id)
+  const own = new Set([...pagesOf(book).map(p => p.id), ...bindersOf(book).map(f => f.id)])
   const targets = book.lineup.flatMap(e => (e.kind === "reference" ? [e.of.id] : []))
   return new Set(targets).size === targets.length && targets.every(t => !own.has(t))
 }
