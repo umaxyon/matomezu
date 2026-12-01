@@ -205,10 +205,15 @@ func NewToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// CookieKey は、画面と画面 cookie を持つブラウザの鍵のハッシュと、最後に使った時刻
+// CookieKey は、画面と画面 cookie を持つブラウザの鍵のハッシュと、最後に使った時刻・役・コードを受けたブラウザと開いた所・足した時刻（server.CookieKey と同じ形）
 type CookieKey struct {
-	Hash string    `json:"hash"`
-	Used time.Time `json:"used"`
+	Hash    string    `json:"hash"`
+	Used    time.Time `json:"used"`
+	Role    string    `json:"role,omitempty"`
+	Browser string    `json:"browser,omitempty"`
+	OS      string    `json:"os,omitempty"`
+	From    string    `json:"from,omitempty"`
+	Added   time.Time `json:"added,omitzero"`
 }
 
 // ReadCookieKeys は cookies.json を読む。無ければ空

@@ -191,12 +191,12 @@ func (c *serveCmd) Run() error {
 	}
 	cookieKeys := make([]server.CookieKey, len(keys))
 	for i, k := range keys {
-		cookieKeys[i] = server.CookieKey(k)
+		cookieKeys[i] = server.CookieKey{Hash: k.Hash, Used: k.Used, Role: server.CookieRole(k.Role), Browser: k.Browser, OS: k.OS, From: k.From, Added: k.Added}
 	}
 	saveCookieKeys := func(ks []server.CookieKey) error {
 		out := make([]home.CookieKey, len(ks))
 		for i, k := range ks {
-			out[i] = home.CookieKey(k)
+			out[i] = home.CookieKey{Hash: k.Hash, Used: k.Used, Role: string(k.Role), Browser: k.Browser, OS: k.OS, From: k.From, Added: k.Added}
 		}
 		return h.WriteCookieKeys(out)
 	}
