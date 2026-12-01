@@ -676,6 +676,7 @@ test("matomezu/testing が出す名前", () => {
     "openedIn",
     "placeAdded",
     "stagePlacesOf",
+    "takeStoppedViews",
     "withStagePlaces",
   ])
 })
