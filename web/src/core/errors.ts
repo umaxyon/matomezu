@@ -103,6 +103,7 @@ export const ERRORS = {
   E134: "pageType {id}: slide has {ref}, which does not have the capability {capability}",
   E135: "subject {id}: boundEntry is {key}, which is not one of its keys",
   E136: "action {id}: asked for a number of {subject}, which is not a numbered subject in its writes",
+  E137: "Dialog {title} is drawn outside a dialog view (open it with openDialog; to lay a modal over a part of a screen, use AreaModal)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

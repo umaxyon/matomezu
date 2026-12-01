@@ -8,6 +8,7 @@ import { NOTHING_OPENED, openedBook, shownPageId } from "../../../core/stage"
 import { stageIn } from "../../../core/window"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { openedAt } from "../../../store/dialogs"
+import { DialogViewScope } from "../../../ui/dialog-view-scope"
 import { ActsOnScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { openedLineup } from "../page-tabs/opened-lineup"
@@ -36,7 +37,9 @@ export function DialogHost() {
       {locks.map(l => (
         <Lock key={l.within} within={l.within} ids={l.ids} />
       ))}
-      <View key={`${dialog.id}:${dialog.stage}`} args={dialog.args as never} onClose={closeDialog} />
+      <DialogViewScope>
+        <View key={`${dialog.id}:${dialog.stage}`} args={dialog.args as never} onClose={closeDialog} />
+      </DialogViewScope>
     </ActsOnScope>
   )
 }

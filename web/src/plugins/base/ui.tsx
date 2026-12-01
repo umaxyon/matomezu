@@ -115,6 +115,7 @@ export {
 } from "./corner-status/ui"
 export {
   ActionButton,
+  AreaModal,
   Choices,
   ChoiceText,
   ColorPicker,
@@ -133,6 +134,9 @@ export {
   Notice,
   Problem,
   pairClass,
+  type RowChoice,
+  type RowChoiceGroup,
+  RowChoices,
   rowClass,
   Section,
   SelectButton,
@@ -349,6 +353,7 @@ export {
   type ScreenSplit,
   useBookOpenChoice,
   useContentAreaShown,
+  useControlCenterCovered,
   useControlCenterMaximize,
   useControlCenterMaximized,
   useScreenSplit,
