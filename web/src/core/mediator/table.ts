@@ -77,6 +77,15 @@ export interface MediatedCatalog {
   irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
 }
 
+// core 台帳に入る、またぐ決まりの表の鍵（MediatedCatalog の鍵の全部。見張りは、プラグインが書く並びの名前と一緒に、台帳の側の名前でも探す）
+const CATALOG_KEYS: { readonly [K in keyof MediatedCatalog]-?: true } = {
+  normalizeSteps: true,
+  followSteps: true,
+  entryFollowSteps: true,
+  irreversibleTypes: true,
+}
+export const MEDIATED_CATALOG_KEYS = Object.keys(CATALOG_KEYS) as (keyof MediatedCatalog)[]
+
 // core 台帳の定義の組の、定義の種類でもまたぐ決まりでもない並び（組に並びを足したら、ここかメディエーターの並びに書かないと型の error になる）
 export const PLAIN_CATALOG_LISTS = { messages: true, languages: true, tokens: true } as const satisfies {
   readonly [K in Exclude<keyof CoreCatalogParts, CorePart | MediatedKey>]-?: true
