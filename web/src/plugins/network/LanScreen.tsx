@@ -20,7 +20,7 @@ import {
   SettingRow,
   Switch,
   TextAround,
-  useCopyText,
+  useCopied,
   useHostStatus,
   useOpenSettings,
   useScreenBrowsers,
@@ -29,7 +29,6 @@ import { SCREEN_BROWSERS_DIALOG, SCREEN_CODE_DIALOG } from "./dialogs"
 import { kit } from "./kit"
 import styles from "./LanScreen.module.css"
 
-const COPIED_MS = 1500
 const TICK_MS = 1000
 
 // 番地 addr とポート port の画面の URL（IPv6 の番地は [] で囲む）
@@ -131,28 +130,11 @@ function CopyLine({ text }: { text: string }) {
   )
 }
 
-// text を写す［コピー］（押すと、字を COPIED_MS の間だけ、書けたか書けなかったかに替える）
-function CopyButton({ text }: { text: string }) {
+// text を写す［コピー］（押すと、字を少しの間だけ、書けたか書けなかったかに替える）
+export function CopyButton({ text }: { text: string }) {
   const t = useMessages(kit)
-  const copyText = useCopyText()
-  const [copied, setCopied] = useState<"none" | "done" | "failed">("none")
-  useEffect(() => {
-    if (copied === "none") return
-    const timer = setTimeout(() => setCopied("none"), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
-  return (
-    <ActionButton
-      onClick={() =>
-        void copyText(text).then(
-          () => setCopied("done"),
-          () => setCopied("failed"),
-        )
-      }
-    >
-      {t(COPY_LABELS[copied])}
-    </ActionButton>
-  )
+  const { copied, copy } = useCopied()
+  return <ActionButton onClick={() => copy(text)}>{t(COPY_LABELS[copied])}</ActionButton>
 }
 
 const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } as const

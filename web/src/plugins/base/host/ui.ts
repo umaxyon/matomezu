@@ -94,7 +94,7 @@ export const NO_PAIRING = "none"
 // 常駐がまだ知らない・相手が名乗っていない文字列の値（名前・番地・時刻・接続確認コードなど）
 export const NOT_TOLD: unique symbol = Symbol("not told")
 // 画面 cookie を受けたのがこのマシンのブラウザのときの、開いた所の値（BrowserInUse の from）
-export const ON_THIS_MACHINE = "this-machine"
+export const ON_THIS_MACHINE: unique symbol = Symbol("on this machine")
 
 // プラグインに渡す、画面 cookie を持つブラウザ 1 つ（ScreenBrowser の、無い物を名前の付いた値にした物）: id（取り消すときに渡す）、
 // browser・os は User-Agent から決めた名前か NOT_TOLD、from はコードを受けた番地か ON_THIS_MACHINE、used は最後に使った時刻（ISO）、current は頼んだブラウザ自身か
@@ -278,18 +278,20 @@ export const useEnabledPlugins = (): readonly EnabledPlugin[] =>
 // ほかのホストについてホストに頼む（様子は useHostPeers に入る）
 export const useAskHosts = (): ((request: HostRequest) => Promise<void>) => useInstance().askHosts
 
-// ほかのマシンのブラウザについてホストに頼む物: 短いコードを出す（前のコードは使えなくなる）・画面 cookie を持つブラウザの一覧・取り消す（どれも頼めなければ投げる）
+// ほかのマシンのブラウザについてホストに頼む物: 短いコードを出す（前のコードは使えなくなる）・画面 cookie を持つブラウザの一覧・取り消す（もう無ければ何もしない。どれも頼めなければ投げる）
 export const useScreenBrowsers = (): {
   code: () => Promise<ScreenCode>
   list: () => Promise<readonly BrowserInUse[]>
-  revoke: (id: string) => Promise<boolean>
+  revoke: (id: string) => Promise<void>
 } => {
   const instance = useInstance()
   return useMemo(
     () => ({
       code: instance.screenCode,
       list: async () => (await instance.screenBrowsers()).map(browserInUse),
-      revoke: instance.revokeScreenBrowser,
+      revoke: async id => {
+        await instance.revokeScreenBrowser(id)
+      },
     }),
     [instance],
   )

@@ -188,6 +188,7 @@ export {
   useControlCenterCovered,
   useControlCenterMaximize,
   useControlCenterMaximized,
+  useCopied,
   useCopyText,
   useCreatePageAsking,
   useDrawnMinimap,

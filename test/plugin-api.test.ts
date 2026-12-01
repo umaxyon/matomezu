@@ -583,6 +583,7 @@ test("matomezu/ui が出す名前", () => {
     "useControlCenterCovered",
     "useControlCenterMaximize",
     "useControlCenterMaximized",
+    "useCopied",
     "useCopyText",
     "useCoreCatalog",
     "useCreatePageAsking",
