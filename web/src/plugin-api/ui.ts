@@ -35,7 +35,7 @@ export type { ViewOrigin } from "../ui/plugin-view-boundary"
 export { PluginViewBoundary } from "../ui/plugin-view-boundary"
 export { useRecord, useRecords } from "../ui/record-hooks"
 export { ScreenView } from "../ui/ScreenView"
-export { KindSlot, NO_KIND, NO_KIND_VIEW, Slot, useKindView, useSlotWidgetIds } from "../ui/Slot"
+export { KindSlot, NO_KIND, NO_KIND_VIEW, Slot, useHasKindView, useKindView, useSlotWidgetIds } from "../ui/Slot"
 export { NO_SCREEN } from "../ui/screen-context"
 export {
   useArrangedScreens,
