@@ -32,7 +32,7 @@ export const PAGE_UPDATE = kit.defineAction({
   id: "page-update",
   attach: { pages: true },
   aiDescription:
-    "Change a page: title (not empty), paper and orientation (among the page type's; refused if the page's shapes would not fit), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id; for a drawing, @matomezu/line:line-route: how its lines run when they have no route of their own, straight or elbow). Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
+    "Change a page: title (not empty), paper and orientation (among the page type's; refused if the page's shapes would not fit), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id). Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
   title: "Update page",
   target: "page",
   args: ARGS,
