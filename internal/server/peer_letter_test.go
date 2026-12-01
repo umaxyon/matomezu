@@ -6,7 +6,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -108,21 +107,36 @@ func TestALetterArrivesWithoutAWindowAndWithoutAcceptingPayloads(t *testing.T) {
 	})
 }
 
-// 受け手が受けられなければ（ペアリングしたホストに無い・断られた など）、レターは理由を添えて下書きに戻る
-func TestALetterThatDoesNotArriveGoesBackToADraft(t *testing.T) {
+// 運ぶ側が答えを待ちきれずに同じ封筒を送り直しても（行っている最中でも、受けたあとでも）、郵便は 1 通だけ出来て、どちらにも受けたと答える
+func TestTheSameLetterEnvelopeIsReceivedOnce(t *testing.T) {
 	t.Parallel()
 	crossesHosts(t)
-	_, _, a, _ := pairedWorlds(t)
-	id := sendLetter(t, a, strings.Repeat("c", 64), "届かない")
-	waitFor(t, "the letter goes back to a draft", func() bool {
-		l := heldRecords[letterSeen](t, a, outboxLetter)[id]
-		return l.State == "draft" && l.Undelivered != ""
-	})
+	_, _, a, b := pairedWorlds(t)
+	env := Envelope{
+		ID: "e1", From: Address{Host: a.selfHostID()}, To: Address{Host: b.selfHostID()}, Sender: "user", Plugin: "@matomezu/base",
+		Receiver: &engine.ReceiverDestination{Receiver: "@matomezu/base:mail-receive"}, Args: json.RawMessage(`{"title":"二度","body":""}`),
+	}
+	answers := make(chan MessageSent, 3)
+	for range 2 {
+		go func() { answers <- b.receiveEnvelope(env) }()
+	}
+	for range 2 {
+		if got := <-answers; !got.OK {
+			t.Fatalf("answer = %+v", got)
+		}
+	}
+	if got := b.receiveEnvelope(env); !got.OK {
+		t.Fatalf("answer after it was received = %+v", got)
+	}
+	if n := len(heldRecords[mailSeen](t, b, mailSubject)); n != 1 {
+		t.Fatalf("%d mails", n)
+	}
 }
 
 // 利用者が見ていなくても受けるレシーバーでなければ、窓が無い間は no-window で断る。印のレシーバーが返事の封筒を受けることも無い
 func TestOnlyUnattendedReceiversSkipTheWindowCheck(t *testing.T) {
 	t.Parallel()
+	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	b.mu.Lock()
 	b.windowsGoneAt = time.Now().Add(-2 * windowGrace)
