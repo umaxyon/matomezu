@@ -18,7 +18,7 @@ import { BUILTIN_UI, DEFAULT_LAYOUT, STARTUP_ERROR_LAYOUT, UNKNOWN_BROWSER_LAYOU
 import { createMatomezu } from "./store/create"
 import type { StoreOptions } from "./store/state"
 import { type LayoutDef, placeAdded, placeAddedWithWarnings } from "./ui/layout"
-import { type AnyPluginUi, assembleUi, withoutUi } from "./ui/plugin"
+import { type AnyPluginUi, assembleUi, undeclaredUi, withoutUi } from "./ui/plugin"
 import { MatomezuProvider, shownLayout } from "./ui/store-context"
 import { WindowRoot } from "./ui/WindowRoot"
 import "./ui/skin.css"
@@ -57,11 +57,18 @@ const store = createMatomezu({
 // 読み込めないもの・台帳アセンブルで食い違うもの・UI マッピングが食い違うものが 1 つでもあれば、起動を止めて起動エラーの画面を出す
 // 利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（ホストのエンジンも同じ。設定の「プラグイン」に並べる）
 const offered = (loaded.plugins as AnyPluginUi[]).map(p => (loaded.disabled.includes(p.id) ? withoutUi(p) : p))
-const notAdded = pluginsNotAdded(loaded.failed, () =>
+const broken = pluginsNotAdded(loaded.failed, () =>
   store.use(offered, all => {
     shownLayout(placeAdded(DEFAULT_LAYOUT, all), all, assembleUi(all))
   }),
 )
+// 依存先に書いていない追加プラグインの見た目を差し替えている物も組めない物に入れる（相手が入っていれば組めてしまうので、依存先だけで組んで確かめる）
+const notAdded = [
+  ...broken,
+  ...undeclaredUi(BUILTIN_UI, loaded.plugins as AnyPluginUi[], loaded.closures)
+    .filter(u => !broken.some(b => b.name === u.plugin))
+    .map(u => ({ name: u.plugin, reason: u.reason })),
+]
 if (notAdded.length > 0) {
   for (const { name, reason } of notAdded) console.error(`plugin ${name} is not added:`, reason)
   client.closeEvents()

@@ -7,6 +7,7 @@ import { useState } from "react"
 import { settingOr } from "../../../core/def/setting"
 import { BROKEN } from "../../../core/folders"
 import { currentScreen } from "../../../core/window"
+import type { UnmetDependency } from "../../../store/state"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
@@ -40,13 +41,14 @@ interface Problem {
 // 値が無いときの有効なプラグイン（無し）
 const NO_PLUGINS: readonly string[] = []
 
-// 確かめている事: 設定を next に変えると、在る所 places の物（合わせて count 件）が読めない物のフォルダへ移る
+// 確かめている事: 設定を next に変えると、在る所 places の物（合わせて count 件）が読めない物のフォルダへ移り、プラグイン stops（出す名前）が止まる
 interface Asking {
   plugin: string
   next: readonly string[]
   places: readonly MovedPlace[]
   count: number
   pages: boolean // 移る物がどれもページか
+  stops: readonly string[]
 }
 
 export function EnabledPluginsSetting({ label, value, onChange }: UserSettingControlProps<readonly string[]>) {
@@ -69,8 +71,34 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const unreadable = useMatomezuState(s => s.unreadableFolder)
   const layoutWarnings = useLayoutWarnings()
   const own = windowWarnedOf(layoutWarnings)
-  // 常駐が数えた問題の行（読めない物のフォルダにある物と、定義の一部が効いていない）
-  const hostLines = ({ unreadable: count, warned }: RowProblems): Problem[] => [
+  // 追加プラグイン id を出す名前（入っていなければ id）
+  const labelOf = (id: string) => {
+    const p = added.find(a => a.id === id)
+    return p ? pluginLabel(p, t) : id
+  }
+  // 足りない依存先 1 つの行
+  const unmetLine = (u: UnmetDependency): Problem => {
+    const plugin = labelOf(u.dependency ?? "")
+    switch (u.kind) {
+      case "missing":
+        return { text: t("⚠ Not working: its dependency {plugin} is not added", { plugin }) }
+      case "off":
+        return { text: t("⚠ Not working: its dependency {plugin} is off", { plugin }) }
+      case "version":
+        return {
+          text: t("⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}", {
+            plugin,
+            version: u.version ?? "",
+            range: u.range ?? "",
+          }),
+        }
+      case "cycle":
+        return { text: t("⚠ Not working: its dependencies form a loop") }
+    }
+  }
+  // 常駐が数えた問題の行（足りない依存先・読めない物のフォルダにある物・定義の一部が効いていない）
+  const hostLines = ({ unreadable: count, warned, unmet }: RowProblems): Problem[] => [
+    ...unmet.map(unmetLine),
     ...(count
       ? [
           {
@@ -130,27 +158,50 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         ) : null}
       </small>
     ))
-  // プラグイン id の有効を on にする。無効にするときは、移る物を数えてもらい、在れば確かめる（形に合わない読めない物のフォルダなら何も移らないので、0 件と同じ）
+  // プラグイン id の有効を on にする。無効にするときは、移る物と止まる物（それを依存先にする、動いているプラグイン）を数えてもらい、どちらかが在れば確かめる
+  // （形に合わない読めない物のフォルダなら何も移らないので、0 件と同じ）
   const change = async (id: string, on: boolean) => {
     const next = withPluginEnabled(enabled, id, on)
     if (on) return onChange(next)
-    let moved: Awaited<ReturnType<typeof movedIfOff>>
+    let ifOff: Awaited<ReturnType<typeof movedIfOff>>
     try {
-      moved = await movedIfOff([id])
+      ifOff = await movedIfOff([id])
     } catch {
       showToast({ kind: "warn", message: kit.message("Could not check what will move") })
       return
     }
-    if (moved === BROKEN || moved.length === 0) return onChange(next)
-    const plugin = added.find(p => p.id === id)
+    const moved = ifOff.moved === BROKEN ? [] : ifOff.moved
+    if (moved.length === 0 && ifOff.stops.length === 0) return onChange(next)
     setAsking({
-      plugin: plugin ? pluginLabel(plugin, t) : id,
+      plugin: labelOf(id),
       next,
       places: movedPlacesOf(moved, read(), naming()),
       count: moved.length,
       pages: moved.every(m => m.kind === "page"),
+      stops: ifOff.stops.map(labelOf),
     })
   }
+  // 読めない物のフォルダへ移る物の行（件数・在る所・戻し方）
+  const movedLines = (a: Asking): string[] => [
+    t("Disabling {plugin} makes these unreadable. They move to the unreadable folder", { plugin: a.plugin }),
+    t(a.pages ? "{count} pages" : "{count} items", { count: a.count }),
+    ...shownPlaces(
+      a.places.map(place =>
+        t(
+          place.book
+            ? place.pages
+              ? 'Book "{place}": {count} pages'
+              : 'Book "{place}": {count} items'
+            : place.pages
+              ? 'Folder "{place}": {count} pages'
+              : 'Folder "{place}": {count} items',
+          { place: nameOf(place), count: place.count },
+        ),
+      ),
+      count => t("{count} more places", { count }),
+    ),
+    t("Enable it again and they go back where they were"),
+  ]
   return (
     <Section title={label}>
       {added.length === 0 && dropped.length === 0 ? <p>{t("No added plugins")}</p> : null}
@@ -190,26 +241,15 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         <Confirm
           message={t("Disable the plugin?")}
           detail={[
-            t("Disabling {plugin} makes these unreadable. They move to the unreadable folder", {
-              plugin: asking.plugin,
-            }),
-            t(asking.pages ? "{count} pages" : "{count} items", { count: asking.count }),
-            ...shownPlaces(
-              asking.places.map(place =>
-                t(
-                  place.book
-                    ? place.pages
-                      ? 'Book "{place}": {count} pages'
-                      : 'Book "{place}": {count} items'
-                    : place.pages
-                      ? 'Folder "{place}": {count} pages'
-                      : 'Folder "{place}": {count} items',
-                  { place: nameOf(place), count: place.count },
-                ),
-              ),
-              count => t("{count} more places", { count }),
-            ),
-            t("Enable it again and they go back where they were"),
+            ...(asking.stops.length > 0
+              ? [
+                  t("Plugins that use {plugin} stop working too: {plugins}", {
+                    plugin: asking.plugin,
+                    plugins: asking.stops.join(", "),
+                  }),
+                ]
+              : []),
+            ...(asking.count > 0 ? movedLines(asking) : []),
           ]}
           ok={t("Disable")}
           cancel={t("Cancel")}
