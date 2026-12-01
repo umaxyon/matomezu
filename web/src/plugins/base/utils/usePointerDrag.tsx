@@ -1,5 +1,5 @@
 // ポインタで掴んで動かすドラッグ（フック）: 掴む所に handlers(key) を付ける。押して DRAG_START px 動かすと始まり、離すまでポインタを捕まえて追う（drag が今の様子。ドラッグしていなければ NOT_DRAGGING）。
-// 離すと onDrop(離したときの様子)。Escape・ポインタの取り消し・捕まえを失ったときは取り消す。ドラッグのあとの click は、掴んだ所にもその親にも渡さない。
+// 押している間は文字を選ばせない。離すと onDrop(離したときの様子)。Escape・ポインタの取り消し・捕まえを失ったときは取り消す。ドラッグのあとの click は、掴んだ所にもその親にも渡さない。
 // edge（ずらさないなら NO_DRAG_EDGE）を渡すと、ポインタを表示領域 area（窓の座標）の端へ寄せている間、pan でずらし続ける（edgePanner）。ずらすたびに drag を描き直す（使う側が落とす所を測り直せる）
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import { DRAG_START } from "./drag"
@@ -28,6 +28,11 @@ const swallow = (e: MouseEvent) => {
   e.stopPropagation()
   e.preventDefault()
 }
+// 押している間は文字の選択を始めさせない（掴んだ所や、なぞった所の文字が選ばれない）
+const noSelect = (e: Event) => e.preventDefault()
+const holdSelection = () => document.addEventListener("selectstart", noSelect)
+const releaseSelection = () => document.removeEventListener("selectstart", noSelect)
+
 // 離したすぐあとの click を 1 回だけ呑む（離したのと同じ知らせの処理の間に来る。来なければ外す）
 const swallowNextClick = () => {
   window.addEventListener("click", swallow, { capture: true, once: true })
@@ -51,7 +56,13 @@ export function usePointerDrag<K>(onDrop: (drag: PointerDrag<K>) => void, edge: 
       },
     ),
   ).current
-  useEffect(() => () => panner.stop(), [panner])
+  useEffect(
+    () => () => {
+      panner.stop()
+      releaseSelection()
+    },
+    [panner],
+  )
 
   const stop = () => {
     panner.stop()
@@ -77,6 +88,7 @@ export function usePointerDrag<K>(onDrop: (drag: PointerDrag<K>) => void, edge: 
   const cancel = () => {
     if (!press.current) return
     press.current = null
+    releaseSelection()
     stop()
   }
 
@@ -95,11 +107,13 @@ export function usePointerDrag<K>(onDrop: (drag: PointerDrag<K>) => void, edge: 
           cancelled: false,
         }
         e.currentTarget.setPointerCapture(e.pointerId)
+        holdSelection()
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
         const p = press.current
         if (!p || p.key !== key || p.cancelled) return
         if (!drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) < DRAG_START) return
+        if (!drag) window.getSelection()?.removeAllRanges()
         const at = { x: e.clientX, y: e.clientY }
         setDrag({ key, ...at, grab: p.grab })
         panner.follow(at)
@@ -108,6 +122,7 @@ export function usePointerDrag<K>(onDrop: (drag: PointerDrag<K>) => void, edge: 
         const p = press.current
         if (!p || p.key !== key) return
         press.current = null
+        releaseSelection()
         if (p.cancelled) {
           swallowNextClick()
           return
