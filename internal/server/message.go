@@ -6,12 +6,12 @@ package server
 // 送り手は呼び出しの参加の id から決め、引数では受けない（偽れない）。送り先はワークルームの名前で指す。
 // 封筒の形（id・送り手・送り先・本文・送った時刻。送り手と送り先はホスト id とワークルームの名前）は、マシンをまたいで運ぶときも変えない。id で重なりを見分け、同じ封筒は二度入れない
 //
-// host を付けると、ペアリングしたホストのワークルームへ運ぶ（peer_message.go）。届かず、あとで通り得るなら、送り直しを待つメッセージとして持つ（held_message.go）。
+// host を付けると、ペアリングしたホストのワークルームへ運ぶ（peer_message.go）。届かず、あとで通り得るなら、未配達のメッセージとして持つ（held_message.go）。
 // アクションが返す matomezu ペイロードがほかのホストへ運ばれるのは peer_payload.go
 //
-//	POST /api/ai/message {"to", "host"?, "text"}  {"ok": true, "queued": true, "delivers"}（送り直しを待つメッセージとして持ったら delivers は host-returns）、または断った理由 {"ok": false, "reason", "detail"}
+//	POST /api/ai/message {"to", "host"?, "text"}  {"ok": true, "queued": true, "delivers"}（未配達のメッセージとして持ったら delivers は host-returns）、または断った理由 {"ok": false, "reason", "detail"}
 //	  断る理由: not-joined（送り手の参加が確定していない）・visitor（送り手がビジター）・unknown-recipient（その名前のワークルームが無いか、参加が確定した参加者がいない。detail に送れる名前）・to-self（自分のワークルーム）・
-//	  unknown-host（そのホストエイリアスのペアリングしたホストが無い。detail に送れるホストエイリアス）・unreachable（相手が受けなかったか、鍵が合わないか、送り直しを待つメッセージが上限を超えた。届いていない）・protocol-mismatch（そのホストと常駐間通信プロトコルの版が合わない。届いていない。detail にどちらを更新するか）・host-closed（このホストが「ほかのホストとつなぐ」を切にしている）。
+//	  unknown-host（そのホストエイリアスのペアリングしたホストが無い。detail に送れるホストエイリアス）・unreachable（相手が受けなかったか、鍵が合わないか、未配達のメッセージが上限を超えた。届いていない）・protocol-mismatch（そのホストと常駐間通信プロトコルの版が合わない。届いていない。detail にどちらを更新するか）・host-closed（このホストが「ほかのホストとつなぐ」を切にしている）。
 //	  つながらない・答えが無い・そのホストに matomezu の画面が 1 つも開いていない（no-window）ときは断らずに持つ
 
 import (

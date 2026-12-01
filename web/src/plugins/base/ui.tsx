@@ -285,6 +285,7 @@ export {
   PEER_UNKNOWN,
   type PeerLive,
   type PeerState,
+  type UndeliveredMessage,
   useAskHosts,
   useEnabledPlugins,
   useHostPeers,

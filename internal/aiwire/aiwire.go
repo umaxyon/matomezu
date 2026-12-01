@@ -33,7 +33,7 @@ const (
 	DeliversNow      = "now"       // 起こす知らせを渡せる matomezu watch がつながっていて、すぐ渡す
 	DeliversNextCall = "next-call" // 送り先の AI が次に matomezu を呼んだときの返事で渡す
 	DeliversUnknown  = "unknown"   // 分からない（古い版の常駐やほかのホストが受けた）
-	// DeliversHostReturns は、ほかのホストへ届かず、送ったホストが送り直しを待つメッセージとして持った（そのホストとつながったら送り直す）
+	// DeliversHostReturns は、ほかのホストへ届かず、送ったホストが未配達のメッセージとして持った（そのホストとつながったら送り直す）
 	DeliversHostReturns = "host-returns"
 )
 
