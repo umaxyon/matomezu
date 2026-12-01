@@ -6,7 +6,7 @@
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
-import { type CSSProperties, useState } from "react"
+import { useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { screenOfStage } from "../../../core/window"
@@ -16,18 +16,15 @@ import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hook
 import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { useActions, useAllowedOnRecords, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
+import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TRASH } from "../library/icons"
-import { MarkdownDocumentView } from "../markdown/MarkdownDocumentView"
-import { markdownDocumentOnSkin } from "../markdown/on-skin"
-import { SOFT_BREAK, softBreakOf } from "../markdown/soft-break"
-import { useMarkdownDocument } from "../markdown/use-markdown-document"
 import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants } from "../participant/hooks"
+import { AvatarView } from "../settings/AvatarView"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
 import { refusalMessage } from "../utils/refusal"
@@ -36,6 +33,7 @@ import { Tip } from "../utils/Tip"
 import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { mailSenderBird } from "./bookmark-display"
+import { LETTER_WRITE_DIALOG } from "./dialogs"
 import { useMailbox, useShowMailPlaceAt } from "./hooks"
 import {
   checkAllState,
@@ -43,17 +41,23 @@ import {
   FIRST_SHOWN,
   INBOX_ROWS,
   type InboxShown,
-  type InboxTab,
   inboxFrom,
   inboxOf,
+  type MailboxTab,
+  OUTBOX_TAB,
   unreadInTab,
 } from "./inbox"
+import { LetterImages } from "./LetterImages"
 import own from "./Mail.module.css"
+import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
 import { isRecordPlace, type Mail } from "./mail"
+import { OutboxReader, OutboxRows } from "./OutboxView"
 import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
+import { letterImagesOf, usePersonSender } from "./person"
 import { GONE, mailPlace, placeNow } from "./place"
 import { RecordPlaceButton } from "./RecordPlaceButton"
+import { SaveImages } from "./SaveImages"
 import { MAILBOX_SCOPE } from "./screen"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
@@ -62,12 +66,6 @@ import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
 const TITLE_CHARS = 60 // 行に出す題の字数
 const ROW_BIRD = 14 // 行の送り手の鳥の大きさ
 const READER_BIRD = 18 // 右の郵便の送り手の鳥の大きさ
-// 本文の見出しの大きさ: 題より小さく抑える
-const BODY_HEADINGS = {
-  "--markdown-h1-size": "1.15em",
-  "--markdown-h2-size": "1.1em",
-  "--markdown-h3-size": "1.05em",
-} as CSSProperties
 const NEWER = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
     <path d="M10 3 5 8l5 5" />
@@ -78,10 +76,11 @@ const OLDER = (
     <path d="m6 3 5 5-5 5" />
   </svg>
 )
-const TABS: readonly { kind: InboxTab; title: "Questions" | "Sender AI" | "Sender people" }[] = [
+const TABS: readonly { kind: MailboxTab; title: "Questions" | "Sender AI" | "Sender people" | "Mail outbox" }[] = [
   { kind: "question", title: "Questions" },
   { kind: "ai", title: "Sender AI" },
   { kind: "user", title: "Sender people" },
+  { kind: OUTBOX_TAB, title: "Mail outbox" },
 ]
 const CHOICE_TITLES = {
   here: "Open",
@@ -99,7 +98,7 @@ export function MailboxView({ className }: { className?: string }) {
   const setTab = useSetPluginState(kit, MAILBOX_TAB)
   const pickedState = usePluginState(kit, MAILBOX_PICKED)
   const setPicked = useSetPluginState(kit, MAILBOX_PICKED)
-  const { perform } = useActions()
+  const { perform, openDialog } = useActions()
   const participants = useParticipants()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
@@ -111,7 +110,7 @@ export function MailboxView({ className }: { className?: string }) {
     setPicked(m.id)
     if (!m.seenAt) perform(MAIL_SEEN.id, {}, { record: m.id })
   }
-  const switchTab = (kind: InboxTab) => {
+  const switchTab = (kind: MailboxTab) => {
     setTab(kind)
     setShown(FIRST_SHOWN)
     setChecked(new Set())
@@ -147,7 +146,7 @@ export function MailboxView({ className }: { className?: string }) {
         <div className={styles.head}>
           <div className={styles.tabs} role="tablist">
             {TABS.map(({ kind, title }) => {
-              const count = unreadInTab(mailbox, kind)
+              const count = kind === OUTBOX_TAB ? 0 : unreadInTab(mailbox, kind)
               return (
                 <button
                   key={kind}
@@ -163,14 +162,21 @@ export function MailboxView({ className }: { className?: string }) {
               )
             })}
           </div>
-          <CheckAll
-            ids={shownRows.filter(m => removable.has(m.id)).map(m => m.id)}
-            checked={checked}
-            onChange={setChecked}
-          />
-          <RemoveChecked mails={checkedRows} onRemoved={() => setChecked(new Set())} />
+          <ActionButton onClick={() => openDialog(LETTER_WRITE_DIALOG.id, {})}>{t("Write")}</ActionButton>
+          {tab !== OUTBOX_TAB && (
+            <>
+              <CheckAll
+                ids={shownRows.filter(m => removable.has(m.id)).map(m => m.id)}
+                checked={checked}
+                onChange={setChecked}
+              />
+              <RemoveChecked mails={checkedRows} onRemoved={() => setChecked(new Set())} />
+            </>
+          )}
         </div>
-        {rows.length === 0 ? (
+        {tab === OUTBOX_TAB ? (
+          <OutboxRows />
+        ) : rows.length === 0 ? (
           <p className={styles.empty}>{t("No mail")}</p>
         ) : (
           <ul className={styles.rows}>
@@ -189,7 +195,7 @@ export function MailboxView({ className }: { className?: string }) {
             ))}
           </ul>
         )}
-        {rows.length > INBOX_ROWS && (
+        {tab !== OUTBOX_TAB && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
             <IconButton small label={t("Newer mail")} disabled={from === 0} onClick={() => showFrom(from - INBOX_ROWS)}>
               {NEWER}
@@ -212,7 +218,9 @@ export function MailboxView({ className }: { className?: string }) {
           </div>
         )}
       </section>
-      <section className={styles.reader}>{picked && <Reader mail={picked} participants={participants} />}</section>
+      <section className={styles.reader}>
+        {tab === OUTBOX_TAB ? <OutboxReader /> : picked && <Reader mail={picked} participants={participants} />}
+      </section>
     </section>
   )
 }
@@ -236,6 +244,7 @@ function Row(p: {
   const markView = useKindView(MAIL_MARK, m.mail)
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
   const bird = mailSenderBird(m, p.participants)
+  const person = usePersonSender(m)
   return (
     <li className={styles.row} data-picked={p.picked} data-read={!!m.seenAt}>
       <input
@@ -250,7 +259,8 @@ function Row(p: {
         <span className={styles.line}>
           <span className={own.unread} data-unread={!m.seenAt} />
           {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={ROW_BIRD} />}
-          <span className={styles.from}>{m.from}</span>
+          {person && <AvatarView asset={person.avatar} size={ROW_BIRD} />}
+          <span className={styles.from}>{person?.label ?? m.from}</span>
           <time className={styles.time}>{shownTime(m.sentAt, p.now)}</time>
         </span>
         <span className={styles.line}>
@@ -338,16 +348,36 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
   const open = useOpenPlace(mail)
   const kindView = useKindView(MAIL_ACTIONS, mail.mail)
   const Actions = kindView === NO_KIND_VIEW ? undefined : kindView
+  const { openDialog } = useActions()
   const bird = mailSenderBird(mail, participants)
+  const person = usePersonSender(mail)
+  const images = letterImagesOf(mail)
   return (
     <article className={styles.letter}>
       <p className={styles.sender}>
         {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={READER_BIRD} />}
-        <span className={styles.senderName}>{mail.from}</span>
+        {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
+        <span className={styles.senderName}>{person?.label ?? mail.from}</span>
         <time className={styles.sentAt}>{new Date(mail.sentAt).toLocaleString()}</time>
+        {person && (
+          <span className={own.reply}>
+            <ActionButton
+              disabled={!person.sendable}
+              onClick={() => openDialog(LETTER_WRITE_DIALOG.id, { addressee: person.hostId })}
+            >
+              {t("Reply")}
+            </ActionButton>
+          </span>
+        )}
       </p>
       <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>
-      {shown?.body && <Body text={shown.body} of={mail.id} />}
+      {shown?.body && <MailBody text={shown.body} of={mail.id} />}
+      {images.length > 0 && (
+        <div className={own.images}>
+          <LetterImages images={images} />
+          <SaveImages images={images} title={shown?.title ?? t("Mail")} />
+        </div>
+      )}
       <div className={styles.actions}>
         {place === GONE && <p className={own.gone}>{t("The place is not there")}</p>}
         <div className={own.buttons}>
@@ -365,16 +395,6 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
         </div>
       </div>
     </article>
-  )
-}
-
-function Body({ text, of }: { text: string; of: string }) {
-  const document = useMarkdownDocument(text, of)
-  const softBreak = softBreakOf(useUserSetting(SOFT_BREAK.id))
-  return (
-    <div className={styles.body} style={{ ...markdownDocumentOnSkin(), ...BODY_HEADINGS }}>
-      <MarkdownDocumentView document={document} softBreak={softBreak} />
-    </div>
   )
 }
 

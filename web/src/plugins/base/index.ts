@@ -133,9 +133,11 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  LETTER_IMAGE_DIALOG,
   LETTER_REMOVE,
   LETTER_SEND,
   LETTER_UNDELIVERED,
+  LETTER_WRITE_DIALOG,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
@@ -374,6 +376,8 @@ export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
 export { MY_WORKDESK } from "./library"
 export { PAPER_IDS } from "./looks"
+export { LETTER_WRITE_DIALOG } from "./mail"
+// 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
@@ -400,7 +404,6 @@ export {
   type WordPiece,
   wordLinksOf,
 } from "./markdown"
-// 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
 export {
@@ -855,6 +858,8 @@ export const BASE = defineBuiltin(
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
+      LETTER_WRITE_DIALOG,
+      LETTER_IMAGE_DIALOG,
       PAGE_SETTINGS_DIALOG,
       BOOK_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
@@ -1283,6 +1288,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-settings": typeof BINDER_SETTINGS_DIALOG
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
+    "@matomezu/base:letter-write": typeof LETTER_WRITE_DIALOG
+    "@matomezu/base:letter-image": typeof LETTER_IMAGE_DIALOG
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG

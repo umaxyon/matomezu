@@ -258,7 +258,7 @@
   flex: none;
   gap: 3px;
   align-items: center;
-  margin-right: var(--panel-pad-x);
+  margin-right: 2px;
   padding: 2px 4px;
   border: 0;
   border-radius: 4px;
@@ -270,4 +270,22 @@
 }
 .held:hover {
   background: var(--skin-btn-hover);
+}
+
+/* そのホストの利用者へ郵便を書くボタン（行の右端） */
+.write {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-right: var(--panel-pad-x);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skin-text-muted);
+  cursor: pointer;
+}
+.write:hover {
+  background: var(--skin-btn-hover);
+  color: var(--skin-text);
 }
