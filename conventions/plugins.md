@@ -86,7 +86,7 @@
 - ページのタイプによる出し分けは UI マッピングではなく、ウィジェットが開いているページを見て自分で決める
 - ステージに浮かぶスロットは、上の行（`@matomezu/base:stage-top`。左上）、右上の角（`@matomezu/base:stage-corner`）、フッタ行のすぐ上の左下（`@matomezu/base:stage-bottom-left`）。そこに置いたウィジェットはスロットが浮かべるので、自分で位置を決めない。ほかに、ステージの枠を基準に位置を決めて浮かべるウィジェットは、スロット `@matomezu/base:stage-body` に `@matomezu/base:book-view` と並べて置く。`@matomezu/base:book-view` の中には置かない。紙の座標で描く物はレイヤーにする。ポインタの所に出す物（道具のアイコンなど）は画面の座標で位置を決めるので、`root` に置く
 - ステージの本体の左に並べる列（ページ一覧など）は、スロット `@matomezu/base:stage-side` に置くウィジェットにする。幅はウィジェットが決める
-- 右サイドパネルに出す物は、スロット `@matomezu/base:right-side-panel` に置くウィジェットにし、幅はそのウィジェットの定義の `rightSidePanel` に書く。開け閉めはプラグイン API の右サイドパネルのフック（`useOpenRightSidePanel` など）でし、自分で開け閉めや幅の動きを作らない
+- 右サイドパネルに出す物は、スロット `@matomezu/base:right-side-panel` に置くウィジェットにし、幅はそのウィジェットの定義の `rightSidePanel` に書く。開け閉めは、ビューはプラグイン API の右サイドパネルのフック（`useOpenRightSidePanel` など）で、コマンドは base のコマンド（`@matomezu/base:right-side-panel-open`・`@matomezu/base:right-side-panel-close`）を run の中から `command` で呼んで行い、自分で開け閉めや幅の動きを作らない
 - 左サイドパネルに出す物は、左サイドパネルのタブのウィジェットにし、`defineLeftSidePanelTab` で作る（左サイドパネルのタブの名前が要る。どのスロットにも置かない）。開いた所のステージの物を見せるタブは、`scope: "stage"` を書く（そのステージの中に描かれたビューと同じフックで読む）。どの左サイドパネルのタブを出すかと、その view に渡す物（関数を含まない、データだけ）は、開く側のウィジェットが左サイドパネルのフック（`useOpenLeftSidePanel`・開くボタンの部品 `LeftSidePanelOpenButton`）に渡して決める。開く側のウィジェットは、渡すタブのウィジェットの `opens` を名乗る（`opensOf`）。開け閉めは自分で作らない
 - プラグインフレームのスロットを作るウィジェットは、置かれたウィジェットを枠で包まない（描き方は、置いたウィジェットが全部決める）。種類ごとに名乗るスロット（コーナーステータス・しおり）はプラグインフレームではない
 - 設定画面に設定カテゴリを足すときは、スロット `@matomezu/base:settings-categories` に置くウィジェットにし、`defineSettingsCategory` で作る（追加プラグインは `place` で置いてほしいと書く）。UI マッピングに置いた設定カテゴリのどれも名指していない利用者の設定の項目は、base の「全体」に並ぶ
