@@ -27,8 +27,8 @@ export const IMAGE_FROM_FILE = {
   accepts: (type: string): boolean => (ASSET_MIME_TYPES as readonly string[]).includes(type),
   refusal: putRefusal,
   same: (page: ItemPage, asset: PutAsset): boolean => assetOf(page) === asset.asset,
-  page: (file: File, asset: PutAsset, text: (key: MessageKey) => string): PageFromFile => ({
-    title: titleOfFile(file.name) || `${text(kit.message("Image"))} ${stamp(new Date())}`,
+  page: (name: string, asset: PutAsset, text: (key: MessageKey) => string): PageFromFile => ({
+    title: titleOfFile(name) || `${text(kit.message("Image"))} ${stamp(new Date())}`,
     orientation: asset.width > asset.height ? "landscape" : "portrait",
     fields: { asset: asset.asset, width: asset.width, height: asset.height },
   }),

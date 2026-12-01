@@ -605,6 +605,7 @@ test("matomezu/ui が出す名前", () => {
     "useLatestPan",
     "useLayoutWarnings",
     "useLeftSidePanel",
+    "useLetterWritable",
     "useMailboxScreen",
     "useMarkdownDocument",
     "useMatomezuCommand",
