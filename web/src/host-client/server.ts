@@ -199,7 +199,7 @@ export async function redeemShortCode(code: string, net: Net = browserNet): Prom
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code }),
   })
-  if (!res.ok) throw new Error(`the server did not take the code: ${res.status}`)
+  if (!res.ok) fail("E422", { request: "redeem", status: `${res.status}` })
   return OkSchema.parse(await res.json()).ok
 }
 
