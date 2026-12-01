@@ -79,7 +79,7 @@ test("作業のレコードが無いワークルームには、aiWorkroomIdle �
           workroomWorkReads: ["w"],
           workroomWork: (room: string, read: { record(s: string, id: string): unknown }) =>
             (read.record("w", room) as { working?: boolean } | undefined)?.working
-              ? { kind: "working", key: { subject: "w", id: room } }
+              ? { kind: "working", key: { subject: "w", id: room }, afterSwitch: "start" }
               : { kind: "idle" },
           aiWorkroomIdleReads: ["n"],
           aiWorkroomIdle: (room: string, read: { record(s: string, id: string): unknown }) =>

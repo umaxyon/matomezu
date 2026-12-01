@@ -247,7 +247,7 @@ test("ワークルームの作業の様子は、カレントワークが指す�
   const records = (t?: Partial<Ticket>, work = "t1"): Record<string, Record<string, unknown>> => ({
     [TICKET.id]: t ? { t1: ticket("t1", t) } : {},
     [PROJECT.id]: { p1: p },
-    [CURRENT_WORK.id]: { w: { id: "w", ticket: work } },
+    [CURRENT_WORK.id]: { w: { id: "w", ticket: work, ...(work === "none" ? {} : { afterSwitch: "start" }) } },
   })
   const activity = (r: ReturnType<typeof records>) => workroomActivityOf(CORE_CATALOG, r, "w")
   expect(activity(records({ lane: "doing", assignees: ["w"] }))).toBe("working")

@@ -19,6 +19,12 @@ test("選んだ項目を、変えるときに渡す形にする: どれも書か
   expect(withSettings<object>({ id: "p", settings: { a: "x" } }, { a: null })).toEqual({ id: "p" })
 })
 
+test("AI に見せる page-update の settings の形に、項目の schema の説明が残る（意味は項目の持ち主が書く）", () => {
+  const shown = CORE_CATALOG.actions.get("@matomezu/base:page-update")?.describeArgs?.(CORE_CATALOG)
+  const json = JSON.stringify(z.toJSONSchema(shown as z.ZodType, { io: "input", unrepresentable: "any" }))
+  expect(json).toContain("How the page's lines run when they have no route of their own")
+})
+
 test("@matomezu/base:pages-update・@matomezu/base:page-update は、ページのタイプが選んだ項目だけを settings で受け付ける。選んでいない項目・無いページは断る", () => {
   const store = newStore()
   const book = () => store.state.getState().books.b1 as Book
