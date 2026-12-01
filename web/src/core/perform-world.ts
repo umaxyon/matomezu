@@ -178,7 +178,7 @@ export function performIn(
   return done.ok ? withWorkroomGone(given.catalog, world, withBoundGone(given.catalog, world, done)) : done
 }
 
-// 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の workroom）を、どのページからも消す変わりを足した物。
+// 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の recipient）を、どのページからも消す変わりを足した物。
 // 同じ書き込みで消し、認可ステップにも編集ロックにも止められない。done が同じ書き込みで変えたページのアノテーションは、その後の並びから消す。
 // 無いワークルームを送り先にして足す・変えるアノテーションがあれば断る
 function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {

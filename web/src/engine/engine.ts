@@ -432,7 +432,7 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuUnexpired?: (list: string, settings: string, now: string, kept: string) => string }
 ).matomezuUnexpired = (list, settings, now, kept) => unexpiredOf(assembled, list, settings, now, kept)
 
-// アノテーションの並びから、送り先のワークルーム（種類の workroom）が rooms（ワークルームの id の並び）に無い物を除く。
+// アノテーションの並びから、送り先のワークルーム（種類の recipient）が rooms（ワークルームの id の並び）に無い物を除く。
 // 種類を足したプラグインを無効にしていた間にワークルームが消えた物を、その種類が機能台帳に戻ったときに常駐が消す
 ;(globalThis as { matomezuSentToRooms?: (list: string, rooms: string) => string }).matomezuSentToRooms = (
   list,

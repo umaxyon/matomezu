@@ -1,4 +1,4 @@
-// 送り先のワークルームに結び付くアノテーション（種類の定義の workroom）: ワークルームが消えると、同じ書き込みで、そのワークルームを送り先に持つ物をどのページからも消す
+// 送り先のワークルームに結び付くアノテーション（種類の定義の recipient）: ワークルームが消えると、同じ書き込みで、そのワークルームを送り先に持つ物をどのページからも消す
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { NO_WORKROOM, USER } from "../../web/src/core/actor"
@@ -19,7 +19,7 @@ const TAG = defineAnnotation({
   title: "Tag" as never,
   aiDescription: "A tag for a workroom.",
   props: z.strictObject({ room: z.string() }),
-  workroom: p => p.room,
+  recipient: p => p.room,
 })
 const catalog: CoreCatalog = { ...CORE_CATALOG, annotations: new Map([...CORE_CATALOG.annotations, [TAG.id, TAG]]) }
 const tag = (id: string, room: string): Annotation => ({ id, annotation: TAG.id, anchors: ["x"], props: { room } })

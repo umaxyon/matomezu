@@ -44,7 +44,7 @@ func (e *Engine) AnnotationsWithout(plugin string, list json.RawMessage) (out js
 	return got.Annotations, got.Changed, nil
 }
 
-// AnnotationsSentTo は、アノテーションの並び list から、送り先のワークルーム（種類の workroom）が rooms（ワークルームの id）に無い物を除いた並びと、除いたかを返す
+// AnnotationsSentTo は、アノテーションの並び list から、送り先のワークルーム（種類の recipient）が rooms（ワークルームの id）に無い物を除いた並びと、除いたかを返す
 func (e *Engine) AnnotationsSentTo(list json.RawMessage, rooms []string) (out json.RawMessage, changed bool, err error) {
 	if rooms == nil {
 		rooms = []string{}

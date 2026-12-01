@@ -1055,14 +1055,14 @@ test("何も開いていないステージのコマンドの文脈は、開い�
 
 test("コマンドの run が受け取る操作（CommandActions）は、useActions の操作と、自分のプラグイン状態を変える updatePluginState・resetPluginState（インスタンスだけが持つ receive・locate・setOffline・setLastWindow・setCanGoBack・setPluginState・setPluginStates は渡さない）", () => {
   const store = newStore()
-  const def = commandDef(store, "@matomezu/base:tell-ai")
+  const def = commandDef(store, "@matomezu/base:note-open")
   const run = def.run
   let got: object = {}
   def.run = ((_ctx: unknown, actions: object) => {
     got = actions
   }) as typeof def.run
   try {
-    store.actions.command("s1", "@matomezu/base:tell-ai" as never, "x" as never)
+    store.actions.command("s1", "@matomezu/base:note-open" as never, { note: "x", page: "p1" } as never)
   } finally {
     def.run = run
   }

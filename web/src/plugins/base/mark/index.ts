@@ -24,7 +24,7 @@ export const MARK = kit.defineAnnotation({
   props: MarkSchema,
   // 読まれていないもの
   awaits: p => p.readAt === undefined,
-  workroom: p => p.workroom,
+  recipient: p => p.workroom,
   // 送信トレイでは付けた物の名前を出し、取消で外す
   listed: {
     addedAt: (p: MarkProps) => p.addedAt,

@@ -164,9 +164,9 @@ import {
   NOTE_TALKED,
   NOTE_TEXT_KEY_SCOPE,
   NOTE_UPDATE,
+  RECIPIENT_PRESENT,
   TELL_AI,
 } from "./note"
-import { RECIPIENT_PRESENT } from "./note/recipient-present"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
