@@ -25,6 +25,22 @@ var compiled = sync.OnceValues(func() (*goja.Program, error) {
 	return goja.Compile("engine.js", source, false)
 })
 
+// builtinAI は、ビルトインプラグインだけの組で MCP 公開ツールの actions が返す物（New の時の組。engine.js だけで決まるので、プロセスで 1 つを最初の New で作って使い回す。作れなかった時は覚えず、次の New がまた作る）
+var builtinAI struct {
+	mu sync.Mutex
+	v  json.RawMessage
+}
+
+// builtinAICatalog は builtinAI を返す（まだ無ければ read で作って覚える。read が投げれば覚えずにそのまま投げる）
+func builtinAICatalog(read func() string) json.RawMessage {
+	builtinAI.mu.Lock()
+	defer builtinAI.mu.Unlock()
+	if builtinAI.v == nil {
+		builtinAI.v = json.RawMessage(read())
+	}
+	return builtinAI.v
+}
+
 // Engine は読み込んだホストのエンジン（engine.js）
 type Engine struct {
 	mu           sync.Mutex
@@ -227,7 +243,8 @@ func New() (*Engine, error) {
 	if err := json.Unmarshal([]byte(names()), &e.modules); err != nil {
 		return nil, err
 	}
-	e.aiCatalog = json.RawMessage(e.readAI())
+	// 共有の目録は、UseFor が e.aiCatalog を入れ替えるだけで、中身をその場で書き換えないので、どの Engine も同じ物を指してよい
+	e.aiCatalog = builtinAICatalog(e.readAI)
 	return e, nil
 }
 

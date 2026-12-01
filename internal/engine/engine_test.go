@@ -403,6 +403,27 @@ func usePlugin(t *testing.T, e *Engine, dir string) []string {
 	return ids
 }
 
+// ビルトインだけの組の目録はプロセスで 1 つを使い回すが、ある engine が組み直しても、ほかの engine と後から作る engine の目録は変わらない
+func TestTheSharedBuiltinCatalogIsNotChangedByUseFor(t *testing.T) {
+	t.Parallel()
+	before := newEngine(t)
+	want := string(before.AICatalogForTest())
+	a := newEngine(t)
+	if ids := usePlugin(t, a, "../../test/added-plugins/ex2"); len(ids) != 1 || ids[0] != "ex2" {
+		t.Fatalf("ids = %v", ids)
+	}
+	if !strings.Contains(string(a.AICatalogForTest()), `"id":"ex2:diamond"`) {
+		t.Fatalf("the engine that used ex2 has no ex2 in its catalog")
+	}
+	after := newEngine(t)
+	if got := string(after.AICatalogForTest()); got != want || strings.Contains(got, "ex2:") {
+		t.Fatalf("a new engine's catalog changed after another engine used ex2")
+	}
+	if got := string(before.AICatalogForTest()); got != want {
+		t.Fatalf("an earlier engine's catalog changed after another engine used ex2")
+	}
+}
+
 // 追加プラグインは、利用者が設定で有効にするまで無効で、無効の間は名乗りと文言だけで組む（アクション・種類は AI にも出ない。残った物は warning にしない）。設定が変われば、有効になる
 func TestAnAddedPluginIsOffUntilTheUserTurnsItOn(t *testing.T) {
 	t.Parallel()
