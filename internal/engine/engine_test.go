@@ -813,6 +813,34 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 	}
 }
 
+func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	page := `{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
+		`{"id":"g1","item":"@matomezu/box:shape-group","x":0,"y":0,"w":200,"h":100,"props":{},"children":[{"id":"c1","item":"@matomezu/box:shape-box","x":1,"y":1,"w":50,"h":30,"props":{"text":"箱"}}]}]}`
+	out, err := e.AIPageOutline(json.RawMessage(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Title string `json:"title"`
+		Items []struct {
+			ID   string `json:"id"`
+			Item string `json:"item"`
+			Size int    `json:"size"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(out, &got); err != nil || got.Title != "P" || len(got.Items) != 1 || got.Items[0].ID != "g1" ||
+		got.Items[0].Item != "@matomezu/box:shape-group" || got.Items[0].Size <= 0 || strings.Contains(string(out), "c1") {
+		t.Fatalf("AIPageOutline = %s, %v", out, err)
+	}
+	noItems := `{"kind":"page","id":"p2","type":"@matomezu/markdown:markdown","title":"M","text":"# M"}`
+	same, err := e.AIPageOutline(json.RawMessage(noItems))
+	if err != nil || string(same) != noItems {
+		t.Fatalf("AIPageOutline of a page without items = %s, %v", same, err)
+	}
+}
+
 // UseAllForTest は追加プラグインを全部有効にして組み直す（UseFor に設定を渡さない形。ホストは UseFor を使う）
 func (e *Engine) UseAllForTest(bundles []*plugin.Bundle) (ids []string, err error) {
 	return e.UseFor(bundles, nil, nil, nil)
