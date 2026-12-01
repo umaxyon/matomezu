@@ -25,9 +25,10 @@ export interface SendQueueDeps {
   link: () => number // 今のつながりの番号
   instance: () => MatomezuInstance | null
   show: () => void // 確かめた世界の上に、まだ確かめられていないアクションを出す
+  visitor: () => boolean // ビジターの窓か（常駐の、利用者の窓だけの口〈AI 編集チケット・ログ〉には送らない）
 }
 
-export function createSendQueue({ net, client, online, link, instance, show }: SendQueueDeps) {
+export function createSendQueue({ net, client, online, link, instance, show, visitor }: SendQueueDeps) {
   let pending: Pending[] = []
   let sending = false // 送っている途中か（1 つずつ順に送る）
   let retry: (() => void) | null = null // 送り直しの待ち（取り消す関数）
@@ -35,7 +36,7 @@ export function createSendQueue({ net, client, online, link, instance, show }: S
   let aiEditTickets: AIEditTicketOutcome[] = [] // 常駐にまだ送っていない、AI の変更を見た・見られる前に消えたこと
   // 溜めた物を 1 つずつ常駐に送る。送れなかった・常駐が 5xx を返したら戻して、次に送るときに送る（4xx なら捨てる。一度きりの出来事なので、送れないまま捨てない）
   const tellAIEditTickets = async () => {
-    while (online() && client() && aiEditTickets.length > 0) {
+    while (online() && client() && !visitor() && aiEditTickets.length > 0) {
       const [next, ...rest] = aiEditTickets as [AIEditTicketOutcome, ...AIEditTicketOutcome[]]
       aiEditTickets = rest
       const res = await net
@@ -54,7 +55,7 @@ export function createSendQueue({ net, client, online, link, instance, show }: S
   let logLines: { at: string; text: string }[] = [] // 常駐のログにまだ送っていない行
   // 溜めた行を常駐のログに送る。送れなかった・常駐が 5xx を返したら戻して、次に送るときに一緒に送る（4xx なら捨てる）
   const tellLog = () => {
-    if (!online() || !client() || logLines.length === 0) return
+    if (!online() || !client() || visitor() || logLines.length === 0) return
     const lines = logLines
     logLines = []
     const back = () => {
