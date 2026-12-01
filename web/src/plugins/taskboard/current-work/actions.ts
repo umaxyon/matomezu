@@ -62,7 +62,16 @@ export const TICKET_START = kit.defineAction({
     const changed = lane !== now.lane || assignees !== now.assignees
     const next: Ticket = changed ? { ...now, lane, assignees, updatedAt: ctx.now } : now
     // このワークルームの取り替え（ほかの担当のカレントワークは、チケットの変わりに応じるフォローステップが直す）
-    const others = before === now.id ? [] : [currentWorkSet(room.id, now.id)]
+    const others =
+      before === now.id
+        ? []
+        : [
+            currentWorkSet(
+              room.id,
+              now.id,
+              works.find(w => w.id === room.id),
+            ),
+          ]
     return {
       next,
       ...(others.length > 0 ? { others } : {}),
@@ -99,7 +108,16 @@ export const TICKET_LEAVE = kit.defineAction({
     const current = left ? nextWorkOf(room.id, open.tickets, open.projectOf, [now.id]) : undefined
     const waiting =
       current === NO_TICKET ? workingTicketsOf(room.id, open.tickets, open.projectOf, [now.id]).map(t => t.id) : []
-    const others = current === undefined ? [] : [currentWorkSet(room.id, current)]
+    const others =
+      current === undefined
+        ? []
+        : [
+            currentWorkSet(
+              room.id,
+              current,
+              works.find(w => w.id === room.id),
+            ),
+          ]
     return {
       next,
       ...(others.length > 0 ? { others } : {}),
