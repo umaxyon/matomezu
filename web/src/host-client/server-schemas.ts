@@ -129,6 +129,10 @@ export const HostPeersSchema = z.object({
       avatar: z.string().optional(), // 相手のアバターのアセットの id（ペアリングしたホストのレコードが持つ物。無ければ送らない）
       acceptsPluginMessages: z.boolean().optional(),
       enabledPlugins: z.array(EnabledPluginSchema).optional(),
+      // そのホストへの未配達のメッセージ（送った順。無ければ送らない）
+      heldMessages: z
+        .array(z.object({ id: z.string(), from: z.string(), to: z.string(), gist: z.string(), sentAt: z.string() }))
+        .optional(),
     }),
   ),
   found: z.array(
