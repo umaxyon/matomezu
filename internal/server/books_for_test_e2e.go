@@ -34,6 +34,14 @@ func routesForTest(mux *http.ServeMux, o Options) {
 	mux.Handle("POST /api/cookie-code-for-test", sameOrigin(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"code": o.Cookies.NewCode()})
 	}))
+	// ペアリングしたホストから、レシーバー宛ての封筒 1 通が届いたことにする（添えたアセットは、もう置き場にある物だけ。相手の常駐が無くても受けた側の画面を確かめる）
+	mux.Handle("POST /api/received-for-test", sameOrigin(func(w http.ResponseWriter, r *http.Request) {
+		var env Envelope
+		if !readJSON(w, r, &env) {
+			return
+		}
+		writeJSON(w, o.Hub.receiveEnvelope(env))
+	}))
 }
 
 // booksForTest は、PUT /api/books-for-test/{id}（ブックを丸ごと置く。アクションも認可も通さない、テストの用意だけの入口）の処理

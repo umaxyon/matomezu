@@ -1,50 +1,37 @@
-// 届いた郵便の画像を「画像」のフォルダに保存するボタン: 画像 1 枚ごとに、ファイルからページを作れるプレゼンテーション（画像のページ）の形で、そのシステムフォルダの直下に作る
-// （名前は郵便の題に番号。重なれば番号を付ける。画像を受けるプレゼンテーションは、受ける画像の種類で探す）。もうページがある画像（同じアセットを指すページがある）は作らない。
+// 届いた郵便の画像を「画像」のフォルダに保存するボタン: 画像 1 枚ごとに、画像からページを作れるプレゼンテーション（画像のページ）の形で、そのシステムフォルダの直下に作る
+// （名前は郵便の題に番号。重なれば番号を付ける）。同じ画像のページがもうあれば作らない（書庫に画像を落としたときと同じ）。画像のページを作れるプレゼンテーションが無ければ、ボタンを出さない。
 // 保存しなければ、画像は郵便が消えたあとの次の起動で消える
 import { useState } from "react"
-import { freeTitle, titlesIn } from "../../../core/entries"
-import { systemFolderOf } from "../../../core/folders-tree"
-import { useMessages, useT } from "../../../ui/i18n"
-import { useInstance, useReadState } from "../../../ui/store-context"
+import { NO_PAGE } from "../../../core/stage"
+import { useMessages } from "../../../ui/i18n"
 import { useActions } from "../../../ui/view-hooks"
 import { useAssetUrl } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useReadNaming } from "../library/hooks"
-import { PAGE_CREATE } from "../library/page-create"
-import { useFileAsset } from "../scrap/file-drop"
+import { useFileAsset, usePageFromAsset } from "../scrap/file-drop"
+import type { PageFromFileDef } from "../scrap/page-from-file"
 
 export function SaveImages({ images, title }: { images: readonly string[]; title: string }) {
   const t = useMessages(kit)
-  const text = useT()
   const url = useAssetUrl()
   const files = useFileAsset()
-  const instance = useInstance()
-  const read = useReadState()
-  const naming = useReadNaming()
-  const { perform, showToast } = useActions()
+  const pageFrom = usePageFromAsset()
+  const { showToast } = useActions()
   const [saving, setSaving] = useState(false)
+  // 置き場が受ける画像の種類のどれかを受けるプレゼンテーション
+  const maker = ASSET_MIME_TYPES.map(files.makerOf).find((m): m is PageFromFileDef => m !== undefined)
+  if (!maker) return null
 
   // 画像 1 枚を保存する: 作った（made）・もうページがある（there）・作れなかった（failed）
   const saveOne = async (id: string, n: number): Promise<"made" | "there" | "failed"> => {
-    if ((await instance.assetPages(id)).length > 0) return "there"
     const size = await sizeOf(url(id))
-    const maker = files.makerOf(ASSET_MIME_TYPES[0])
-    if (!size || !maker) return "failed"
-    const state = read()
-    const into = Object.entries(state.folders).find(([, f]) => systemFolderOf(f) === maker.into)
-    if (!into) return "failed"
-    const name = images.length > 1 ? `${title} ${n}` : title
-    const made = maker.page(new File([], name), { ok: true, asset: id, mime: "", ...size }, key => text(key))
-    const done = perform(PAGE_CREATE.id, {
-      type: maker.type,
-      ...made,
-      title: freeTitle(made.title, titlesIn(state, into[1], naming())),
-      folder: into[0],
-    })
-    const finished = done.ok && "confirmed" in done ? await done.confirmed : done
-    return finished.ok ? "made" : "failed"
+    if (!size) return "failed"
+    const put = { ok: true as const, asset: id, mime: size.mime, width: size.width, height: size.height }
+    const made = maker.page(new File([], ""), put, () => "")
+    const got = await pageFrom(put, maker, { ...made, title: images.length > 1 ? `${title} ${n}` : title })
+    if (got === NO_PAGE) return "failed"
+    return got.made ? "made" : "there"
   }
 
   const save = async () => {
@@ -72,8 +59,8 @@ export function SaveImages({ images, title }: { images: readonly string[]; title
   )
 }
 
-// 画像の URL を読み込んで、見える大きさ（読めなければ undefined）
-async function sizeOf(src: string): Promise<{ width: number; height: number } | undefined> {
+// 画像の URL を読み込んで、見える大きさ（読めなければ undefined）。種類は読めないので空（画像のページは種類を使わない）
+async function sizeOf(src: string): Promise<{ width: number; height: number; mime: string } | undefined> {
   const image = new Image()
   image.src = src
   try {
@@ -81,5 +68,5 @@ async function sizeOf(src: string): Promise<{ width: number; height: number } | 
   } catch {
     return undefined
   }
-  return { width: image.naturalWidth, height: image.naturalHeight }
+  return { width: image.naturalWidth, height: image.naturalHeight, mime: "" }
 }

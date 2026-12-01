@@ -1,7 +1,7 @@
 // 人へ郵便を書くダイアログ: 送り先（ペアリングしたホスト。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚）。
 // 画像は足したときにアセットの置き場に置き、レターはその id を持つ。［送る］で送信箱のレターを送る（下書きから開いたら、その下書きを直して送る）。
 // 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない）
-import { type ClipboardEvent, type DragEvent, useRef, useState } from "react"
+import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react"
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
@@ -10,6 +10,7 @@ import { useImportAsset } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, NO_CHOICE, Problem, RowChoices } from "../dialog-host/FormParts"
+import { useAskHosts } from "../host/ui"
 import { kit } from "../kit"
 import { AvatarView } from "../settings/AvatarView"
 import { refusalMessage } from "../utils/refusal"
@@ -33,6 +34,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
   const { perform, showToast } = useActions()
   const put = useImportAsset()
   const addressees = useAddressees()
+  const ask = useAskHosts()
   const draft = useMatomezuState(s =>
     args.draft === undefined ? undefined : (s.records[OUTBOX_LETTER.id]?.[args.draft] as OutboxLetter | undefined),
   )
@@ -44,6 +46,11 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
   const [problem, setProblem] = useState<string | null>(null)
   const [over, setOver] = useState(false)
   const choose = useRef<HTMLInputElement>(null)
+
+  // 開いたときに、ほかのホストの様子を確かめ直してもらう（送り先と、送れない訳を今の物にする）
+  useEffect(() => {
+    void ask({ kind: "check" }).catch(() => {})
+  }, [ask])
 
   const picked = to === NO_CHOICE ? undefined : addressees.find(a => a.hostId === to)
   const ready = !!picked && !picked.unsendable && title.trim() !== "" && putting === 0
