@@ -1,7 +1,7 @@
 // プロジェクト設定の一覧とプロンプトの左右の分割（チケットタグ・レーン）: 左に「〜追加」のボタン・行（ここだけスクロールする）・重なりの知らせ、右に選んだ行のプロンプトの入力Form。
 // 行は使う側が描き、行の枠には rowProps を付ける（行のどこを押しても選ぶ・選んだ行の色）。行の名前には NameField を使う
 import { type ReactNode, type RefObject, useState } from "react"
-import { ActionButton, controlClass, IconButton } from "../../base/ui"
+import { ActionButton, controlClass, IconButton, OneLineText } from "../../base/ui"
 import { PencilIcon } from "../icons"
 import styles from "./PromptSplit.module.css"
 
@@ -38,9 +38,7 @@ export function NameField({
   if (!editing) {
     return (
       <span className={styles.nameView}>
-        <span className={styles.nameLabel} data-invalid={repeated} title={value}>
-          {value}
-        </span>
+        <OneLineText className={styles.nameLabel} data-invalid={repeated} title={value} text={value} />
         <IconButton small label={editLabel} onClick={() => setBefore(value)}>
           <PencilIcon />
         </IconButton>

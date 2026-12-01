@@ -2,7 +2,7 @@
 // named なら、短く呼ぶ名前のあとに、同じ色で作業のレコードの名前（チケットの題）を続ける。
 // 乗せると、ワークルームの名前を出す。ワークルームが無い（まだ問われていない・消えた）なら鳥を、作業のレコードの名前が引けないなら名前を描かず、どちらも無ければ何も描かない
 import { useRecords } from "../../../../plugin-api/ui"
-import { BirdFaceView, useBookWork } from "../../../base/ui"
+import { BirdFaceView, OneLineText, useBookWork } from "../../../base/ui"
 import styles from "./QuestionView.module.css"
 
 const WORKROOM = "@matomezu/base:workroom"
@@ -36,7 +36,7 @@ export function QuestionAsker({
           <BirdFaceView bird={room.bird} {...(room.palette ? { palette: room.palette } : {})} size={FACE} />
         </span>
       )}
-      {label !== "" && <span className={styles.askerWork}>{label}</span>}
+      {label !== "" && <OneLineText className={styles.askerWork} text={label} />}
     </div>
   )
 }

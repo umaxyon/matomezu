@@ -315,9 +315,6 @@ textarea.control {
 .rowChoiceLabel {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .rowChoice:has(.radio:disabled) {
   opacity: 0.35;

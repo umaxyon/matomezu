@@ -13,6 +13,7 @@ import { useActions, useAllowed, useCoreCatalog, useStage } from "../../../ui/vi
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { useRevealHere } from "../stand/reveal-request"
+import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
 import { useOpenedAnnotations, usePerformOrToast } from "../utils/annotation-hooks"
@@ -65,7 +66,7 @@ function Row({ annotation: a, now }: { annotation: AiAnnotation; now: Date }) {
     <li className={rows.row} data-read={!a.awaits}>
       <button type="button" className={rows.open} onClick={() => go(a, listed?.def.open)}>
         <Icon annotation={a} />
-        <span className={rows.text}>{text}</span>
+        <OneLineText className={rows.text} text={text} />
         {!a.awaits && <span className={styles.read}>{t("Read")}</span>}
         {at && <time className={rows.time}>{shownTime(at, now)}</time>}
       </button>

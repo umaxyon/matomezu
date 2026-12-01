@@ -4,6 +4,7 @@
 import type { Page } from "../../../core/schema/book"
 import { PageScope } from "../../../ui/scope"
 import { PageLook } from "../book-look/use-page-look-style"
+import { OneLineText } from "../text/OneLineText"
 import styles from "./PrintPreviewView.module.css"
 import type { SheetLabels } from "./print-pages"
 import { Printing } from "./printing"
@@ -51,11 +52,7 @@ export function SheetFrame({
           </Printing>
         </div>
       )}
-      {labels.title !== null && (
-        <span className={styles.title} data-sheet-title>
-          {labels.title}
-        </span>
-      )}
+      {labels.title !== null && <OneLineText className={styles.title} text={labels.title} data-sheet-title />}
       {labels.number !== null && (
         <span className={styles.sheetNumber} data-sheet-number>
           {labels.number}

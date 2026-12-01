@@ -227,9 +227,6 @@
 }
 .label {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .unreadable {
   color: var(--skin-text-muted);
@@ -439,10 +436,7 @@
 }
 .place {
   min-width: 0;
-  overflow: hidden;
   color: var(--skin-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .when {
   color: var(--skin-text-muted);

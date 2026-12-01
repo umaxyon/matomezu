@@ -1,0 +1,6 @@
+/* 1 行で描き、収まらなければ … で切る */
+.line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

@@ -12,6 +12,8 @@ import { defineWidget } from "../../../ui/layout"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { useBook, useOutsideBinder, usePage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
+import { OneLineText } from "../text/OneLineText"
 import { FolderIcon } from "../utils/folder-icons"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { useNameOf, useWorkdesks } from "./hooks"
@@ -67,11 +69,13 @@ function PagePlace() {
       <FolderIcon size={14} />
       {names.length > 1 && (
         <span className={styles.head}>
-          <bdi>{names.slice(0, -1).join(" › ")}</bdi>
+          <bdi>
+            <EmojiText text={names.slice(0, -1).join(" › ")} />
+          </bdi>
         </span>
       )}
       {names.length > 1 && <span className={styles.mark}>›</span>}
-      <span className={styles.holder}>{names.at(-1)}</span>
+      <OneLineText className={styles.holder} text={names.at(-1) ?? ""} />
     </button>
   )
 }

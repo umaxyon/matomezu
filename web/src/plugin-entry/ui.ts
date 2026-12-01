@@ -114,6 +114,7 @@ export {
   NOT_MEASURED,
   NOT_TOLD,
   Notice,
+  OneLineText,
   opensOf,
   PageProblemsView,
   PageSettingsDialogView,

@@ -6,6 +6,7 @@
 import { memo } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useMessages, usePluginState } from "../../../plugin-api/ui"
+import { EmojiText, OneLineText } from "../../base/ui"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { kit } from "../kit"
 import type { CardShows, CardSize } from "../project"
@@ -72,7 +73,7 @@ export const TicketCardView = memo(function TicketCardView({
     >
       {size === "small" ? (
         <span className={styles.cardLine}>
-          <span className={styles.cardId}>{ticketLabel(prefix, ticket.number)}</span> {ticket.name}
+          <span className={styles.cardId}>{ticketLabel(prefix, ticket.number)}</span> <EmojiText text={ticket.name} />
         </span>
       ) : (
         <>
@@ -82,7 +83,7 @@ export const TicketCardView = memo(function TicketCardView({
             </span>
           ) : null}
           <span className={styles.cardId}>{ticketLabel(prefix, ticket.number)}</span>
-          <span className={styles.cardName}>{ticket.name}</span>
+          <OneLineText className={styles.cardName} text={ticket.name} />
           <span className={styles.foot} data-volume={volumeShown || undefined}>
             <CardTags tags={tags} lines={size === "large" ? 3 : 1} />
             {shows.priority ? <PriorityMark priority={ticket.priority} /> : null}

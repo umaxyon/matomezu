@@ -28,6 +28,7 @@ import { useMarkdownDocument } from "../markdown/use-markdown-document"
 import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants } from "../participant/hooks"
+import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
 import { refusalMessage } from "../utils/refusal"
@@ -250,11 +251,11 @@ function Row(p: {
         <span className={styles.line}>
           <span className={own.unread} data-unread={!m.seenAt} />
           {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={ROW_BIRD} />}
-          <span className={styles.from}>{m.from}</span>
+          <OneLineText className={styles.from} text={m.from} />
           <time className={styles.time}>{shownTime(m.sentAt, p.now)}</time>
         </span>
         <span className={styles.line}>
-          <span className={styles.title}>{title}</span>
+          <OneLineText className={styles.title} text={title} />
           {Mark && <Mark mail={m} />}
         </span>
       </button>
@@ -343,7 +344,7 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
     <article className={styles.letter}>
       <p className={styles.sender}>
         {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={READER_BIRD} />}
-        <span className={styles.senderName}>{mail.from}</span>
+        <OneLineText className={styles.senderName} text={mail.from} />
         <time className={styles.sentAt}>{new Date(mail.sentAt).toLocaleString()}</time>
       </p>
       <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>

@@ -78,11 +78,8 @@
 }
 /* 名前は 1 行で、入らない分は「…」で切る（長い名前はワークルームの枠で見る） */
 .name {
-  overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .detail {
   font-size: 11px;

@@ -17,9 +17,6 @@
 /* キャプション: 1 行で、収まらない分は … で切る */
 .caption {
   flex: none;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   min-height: 18px;
   font-weight: 700;
 }

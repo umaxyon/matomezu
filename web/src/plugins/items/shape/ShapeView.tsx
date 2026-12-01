@@ -5,7 +5,7 @@
 import type { CSSProperties } from "react"
 import type { ItemProps } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { EmojiText } from "../../base/ui"
+import { OneLineText } from "../../base/ui"
 import type { Outline, ShapeKind } from "./outline"
 import { paintVars } from "./paint"
 import styles from "./ShapeView.module.css"
@@ -40,14 +40,14 @@ export function shapeView(kind: ShapeKind) {
             <OutlineShape outline={outline} />
           </svg>
           {props.caption !== "" && (
-            <div
+            <OneLineText
+              as="div"
               className={styles.caption}
               data-align={props.captionAlign}
               data-turned={turned || undefined}
               style={turned ? { width: size.h - 2 * inset } : { left: inset, right: inset }}
-            >
-              <EmojiText text={props.caption} />
-            </div>
+              text={props.caption}
+            />
           )}
         </div>
       </div>

@@ -37,7 +37,4 @@
   height: 16px;
 }
 .title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

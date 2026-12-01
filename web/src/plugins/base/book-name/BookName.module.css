@@ -34,9 +34,6 @@
   font: inherit;
   font-weight: 600;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: default;
 }
 .trigger:focus-visible {
@@ -102,4 +99,7 @@
   .row {
     transition: none;
   }
+}
+.triggerText {
+  display: block;
 }

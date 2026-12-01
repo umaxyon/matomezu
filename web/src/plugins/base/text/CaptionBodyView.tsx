@@ -7,7 +7,7 @@ import { NO_STAGE, toPaperDelta } from "../../../core/stage"
 import { useStage } from "../../../ui/view-hooks"
 import styles from "./CaptionBodyView.module.css"
 import { bodySides, bodyWidthAfter, type CaptionBodyProps, captionBodyLayout, FULL_WIDTH } from "./caption-body"
-import { EmojiText } from "./EmojiText"
+import { OneLineText } from "./OneLineText"
 import { RichText } from "./RichText"
 
 export function CaptionBodyView({
@@ -68,9 +68,7 @@ export function CaptionBodyView({
   return (
     <div className={styles.block} style={{ "--block-line": lineColor } as CSSProperties} data-text-block>
       {(props.caption !== "" || hasBody) && (
-        <div className={styles.caption} data-align={props.captionAlign}>
-          <EmojiText text={props.caption} />
-        </div>
+        <OneLineText as="div" className={styles.caption} data-align={props.captionAlign} text={props.caption} />
       )}
       {rule && <hr className={styles.rule} style={{ marginLeft: column.x, width: column.w }} />}
       {hasBody && (

@@ -39,8 +39,6 @@
 .holder {
   flex: none;
   max-width: calc(100% - 18px);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* 乗せると下線 */
 .place:hover .head,
