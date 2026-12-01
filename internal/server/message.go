@@ -10,7 +10,7 @@ package server
 // アクションが返す matomezu ペイロードがほかのホストへ運ばれるのは peer_payload.go
 //
 //	POST /api/ai/message {"to", "host"?, "text"}  {"ok": true, "queued": true, "delivers"}（未配達のメッセージとして持ったら delivers は host-returns）、または断った理由 {"ok": false, "reason", "detail"}
-//	  断る理由: not-joined（送り手の参加が確定していない）・visitor（送り手がビジター）・unknown-recipient（その名前のワークルームが無いか、参加が確定した参加者がいない。detail に送れる名前）・to-self（自分のワークルーム）・
+//	  断る理由: not-joined（送り手の参加が確定していない）・unknown-recipient（その名前のワークルームが無いか、参加が確定した参加者がいない。detail に送れる名前）・to-self（自分のワークルーム）・
 //	  unknown-host（そのホストエイリアスのペアリングしたホストが無い。detail に送れるホストエイリアス）・unreachable（相手が受けなかったか、鍵が合わないか、未配達のメッセージが上限を超えた。届いていない）・protocol-mismatch（そのホストと常駐間通信プロトコルの版が合わない。届いていない。detail にどちらを更新するか）・host-closed（このホストが「ほかのホストとつなぐ」を切にしている）。
 //	  つながらない・答えが無い・そのホストに matomezu の画面が 1 つも開いていない（no-window）ときは断らずに持つ
 
@@ -382,9 +382,6 @@ func (h *Hub) senderHeld(records []participantRecord, occupant map[string]string
 		if r.Workroom != "" && occupant[r.Workroom] == r.ID && r.ID == participant {
 			return &records[i], nil
 		}
-	}
-	if h.actorOfParticipantHeld(participant).As == stateVisitor {
-		return nil, &MessageSent{Reason: "visitor", Detail: "a visitor only reads: it cannot send messages to other AIs"}
 	}
 	return nil, &MessageSent{Reason: "not-joined", Detail: "only an AI whose request to join was accepted can send messages (call join first)"}
 }

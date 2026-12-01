@@ -5,9 +5,6 @@ import { aiUiText, type Participant } from "."
 
 export function requestLines(p: Participant, t: (key: MessageKey) => string): string {
   return [
-    ...(p.as === "visitor"
-      ? [`${t(kit.message("Participant category"))}: ${t(kit.message("Visitor (read only)"))}`]
-      : []),
     ...(p.wantedName ? [`${t(kit.message("Workroom name"))}: ${p.wantedName}`] : []),
     `${t(kit.message("AI"))}: ${p.ai}`,
     `${t(kit.message("Model"))}: ${p.model}`,

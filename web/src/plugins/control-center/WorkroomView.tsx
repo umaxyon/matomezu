@@ -1,22 +1,12 @@
 // 右の下のワークルームの枠: 選んでいる参加者の鳥・名前・管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）・情報（最終アクセス・ブランチ（あれば）・model・os・インターフェース（あれば）・
 // matomezu の更新（起動し直さないと会話に入らないときだけ。（？）に直し方））・カレントチケット・チケット履歴。
 // 情報の列の右下に、引継ぎページを書いて会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columnsに置かれたウィジェットの列（カレントチケット・チケット履歴など）が並ぶ。
-// ワークルームとビジターのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く。ビジターを選んでいれば、ビジターの印・呼び名・（ビジター（読むだけ））・情報と、右下に外すアイコン（確かめのダイアログを開く）
+// ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../plugin-api/ui"
-import {
-  aiUiText,
-  NO_AI_UI,
-  NO_BRANCH,
-  NO_MODEL,
-  NO_OCCUPANT,
-  NOT_CALLED,
-  type VisitorRow,
-  visitorName,
-  type WorkroomRow,
-} from "../base"
-import { CrownIcon, Elapsed, IconButton, Panel, Tip, useWorkroomActions, VisitorIcon } from "../base/ui"
-import { BIRD_SIZE, Bird } from "./Bird"
-import { type Picked, REFRESH_ASK_DIALOG, VISITOR_LEAVE_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
+import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../base"
+import { CrownIcon, Elapsed, IconButton, Panel, Tip, useWorkroomActions } from "../base/ui"
+import { Bird } from "./Bird"
+import { type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
 import { ClearIcon, LeaveIcon, TrashIcon } from "./icons"
 import { kit } from "./kit"
 import { lastAccessOf } from "./rows"
@@ -24,22 +14,12 @@ import { PICKED_DETAIL, WORKROOM_COLUMNS } from "./slots"
 import text from "./text.module.css"
 import styles from "./WorkroomView.module.css"
 
-export function WorkroomView({
-  row,
-  visitor,
-  detail,
-}: {
-  row: WorkroomRow | undefined
-  visitor: VisitorRow | undefined
-  detail: Picked | undefined
-}) {
+export function WorkroomView({ row, detail }: { row: WorkroomRow | undefined; detail: Picked | undefined }) {
   const t = useMessages(kit)
   return (
     <Panel className={styles.room} data-workroom-panel>
       {detail ? (
         <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
-      ) : visitor ? (
-        <Visitor row={visitor} />
       ) : row && row.state === "empty" ? (
         <Empty row={row} />
       ) : row ? (
@@ -216,61 +196,5 @@ function PendingUpdate({ pending }: { pending: WorkroomRow["pendingUpdate"] }) {
         </svg>
       </span>
     </Tip>
-  )
-}
-
-// ビジター: 印・呼び名・（ビジター（読むだけ））・情報（最終アクセス・ブランチ（あれば）・model・os・インターフェース（あれば））、右下に外すアイコン
-function Visitor({ row }: { row: VisitorRow }) {
-  const t = useMessages(kit)
-  const { openDialog } = useActions()
-  const participant = row.participant
-  const access = lastAccessOf(row)
-  const canLeave = useAllowedOn("@matomezu/base:participant-remove", {}, { record: participant.id }).ok
-  return (
-    <div className={styles.body}>
-      <div className={styles.info}>
-        <div className={styles.head}>
-          <VisitorIcon size={BIRD_SIZE} />
-          <span className={styles.name}>{visitorName(participant)}</span>
-          <span className={text.note}>{t("Visitor (read only)")}</span>
-        </div>
-        <dl className={styles.facts}>
-          <dt>{t("Last access:")}</dt>
-          <dd>
-            {access === "called" && row.calledAt !== NOT_CALLED ? (
-              <Elapsed at={row.calledAt} />
-            ) : access === "preparing" ? (
-              t("Preparing")
-            ) : (
-              t("None")
-            )}
-          </dd>
-          {row.branch !== NO_BRANCH ? (
-            <>
-              <dt>{t("Branch:")}</dt>
-              <dd>{row.branch}</dd>
-            </>
-          ) : null}
-          <dt>{t("Model:")}</dt>
-          <dd>{row.model}</dd>
-          <dt>{t("Environment:")}</dt>
-          <dd>{participant.env}</dd>
-          <AiUiFact aiUi={row.aiUi} />
-        </dl>
-        <span className={styles.leave}>
-          <Tip text={t("Remove the visitor")} side="above">
-            <IconButton
-              className={styles.leaveButton}
-              label={t("Remove the visitor")}
-              title={undefined}
-              disabled={!canLeave}
-              onClick={() => openDialog(VISITOR_LEAVE_DIALOG.id, { participant: participant.id })}
-            >
-              <LeaveIcon />
-            </IconButton>
-          </Tip>
-        </span>
-      </div>
-    </div>
   )
 }

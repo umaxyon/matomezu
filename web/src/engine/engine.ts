@@ -65,7 +65,6 @@ import {
   joinedText,
   leftTitle,
   myWorkdesk,
-  visitorJoinedText,
   windowWarningLines,
   workroomActivities,
   workTitle,
@@ -410,10 +409,6 @@ const UI_EXPORTS = uiExports()
 // 引継ぎ対象チケットはレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuHandoffDue?: (workroom: string) => string }).matomezuHandoffDue = workroom =>
   handoffDue(assembled, workroom)
-
-// ビジターとして参加したことを利用者に伝える文（利用者の言語。matomezuJoinedText と同じく、フックの systemMessage に使う）
-;(globalThis as { matomezuVisitorJoinedText?: (settings: string) => string }).matomezuVisitorJoinedText = settings =>
-  visitorJoinedText(assembled, settings)
 
 // アクションを行うのに常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、読むだけのブックの id（アクションの readsBooks が引数 args〈JSON〉から答えた物。
 // 引数が形に合わなければ空）と、書庫からは名前だけを読むか（names。そうならページはページメタだけの行で渡せる）。常駐が、行う前にどのレコードとブックを渡すかを決めるのに引く

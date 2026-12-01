@@ -3,12 +3,11 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  flex: none;
   justify-content: center;
-  align-self: flex-start;
   box-sizing: border-box;
   width: 18px;
   height: 18px;
-  margin-top: 4px;
   padding: 0;
   border: none;
   border-radius: 9px;

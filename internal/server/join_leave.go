@@ -1,6 +1,6 @@
 package server
 
-// 参加者の退室: 会話が終わった参加者と、しばらく呼ばれないビジターを外す
+// 参加者の退室: 会話が終わった参加者を外す
 
 import (
 	"encoding/json"
@@ -47,15 +47,11 @@ func (h *Hub) leave(id, why string) error {
 	return nil
 }
 
-// VisitorIdle は、ビジターを退室させるまでの、呼ばれない間（最後に呼ばれてから。呼ばれていなければ受け入れてから）
-const VisitorIdle = 5 * time.Minute
-
 // ParticipantSweepEvery は、参加者を見回る間隔（SweepParticipants）
 const ParticipantSweepEvery = 30 * time.Second
 
-// SweepParticipants は、参加者を見回り、利用者として外す: 時点 now までに VisitorIdle の間呼ばれていないビジターと、
-// セッションが終わった要求中の参加者（知らせずに消す。答えを待つしおりを残さない）
-func (h *Hub) SweepParticipants(now time.Time) error {
+// SweepParticipants は、参加者を見回り、セッションが終わった要求中の参加者を利用者として外す（知らせずに消す。答えを待つしおりを残さない）
+func (h *Hub) SweepParticipants() error {
 	records, err := h.records()
 	if err != nil {
 		return err
@@ -65,23 +61,6 @@ func (h *Hub) SweepParticipants(now time.Time) error {
 			if err := h.leaveEnded(s.ID); err != nil {
 				return err
 			}
-			continue
-		}
-		if s.State != stateVisitor {
-			continue
-		}
-		h.mu.Lock()
-		last := h.participantNotes[s.ID].Called
-		h.mu.Unlock()
-		if last == "" {
-			last = s.JoinedAt
-		}
-		at, err := time.Parse(time.RFC3339Nano, last)
-		if err != nil || now.Sub(at) < VisitorIdle {
-			continue
-		}
-		if err := h.leave(s.ID, "a visitor was not called for "+VisitorIdle.String()); err != nil {
-			return err
 		}
 	}
 	return nil

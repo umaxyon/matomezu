@@ -1,7 +1,7 @@
 // matomezu ペイロード（run が返す payloads）: レコードが対象のアクションが返せる。返せるのは利用者か、ワークルームに入っている AI のとき
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { type Actor, AI, AI_NOT_JOINED, AI_VISITOR, USER } from "../../web/src/core/actor"
+import { type Actor, AI, AI_NOT_JOINED, USER } from "../../web/src/core/actor"
 import type { SubjectDef } from "../../web/src/core/def/subject"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { BUILTIN } from "../../web/src/plugins"
@@ -88,5 +88,5 @@ test("レシーバーは、receivesFrom の許すプラグインが送った 1 �
 })
 
 test("ワークルームに入っていない AI は送れない（書けない AI は、アクションそのものを断られる）", () => {
-  for (const actor of [AI_NOT_JOINED, AI_VISITOR]) expect(run(actor)).toMatchObject({ ok: false })
+  expect(run(AI_NOT_JOINED)).toMatchObject({ ok: false })
 })

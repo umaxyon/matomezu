@@ -197,9 +197,9 @@ test("可変ページで印刷区画の境目をまたいだ箱があると、�
   await expect(page.getByRole("tab")).toHaveCount(1) // 印刷プレビューにならず、編集のまま
 })
 
-test("マークダウンは、紙の高さでブロックの境目ごとに切って印刷区画に並べる（原文が空なら並べない）", async ({
-  page,
-}) => {
+test("マークダウンは、紙の高さでブロックの境目ごとに切って印刷区画に並べる（原文が空なら並べない）", {
+  tag: "@chromium",
+}, async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   const add = await newBook(page, "メモ", "マークダウン")
   await add.getByRole("button", { name: "作成" }).click()
@@ -363,9 +363,9 @@ test("印刷プレビューの右端のスクロールバーは、つまみの�
   await expect(page.locator('[data-preview-scrollbar="x"]')).toHaveCount(0)
 })
 
-test("印刷のボタンと Ctrl+P は、並べた印刷区画を 1 つずつ紙 1 枚に刷る（刷るときは画面を隠す）。編集の画面の Ctrl+P は印刷プレビューを開く。印刷区画の番号・ブック名・ページ名は設定で入れる", async ({
-  page,
-}) => {
+test("印刷のボタンと Ctrl+P は、並べた印刷区画を 1 つずつ紙 1 枚に刷る（刷るときは画面を隠す）。編集の画面の Ctrl+P は印刷プレビューを開く。印刷区画の番号・ブック名・ページ名は設定で入れる", {
+  tag: "@chromium",
+}, async ({ page }) => {
   // ブラウザの印刷ダイアログは開かず、頼まれた回数を数える
   await page.addInitScript(() => {
     const w = window as unknown as { printed: number; print: () => void }
@@ -440,9 +440,9 @@ test("印刷のボタンと Ctrl+P は、並べた印刷区画を 1 つずつ紙
   await expect(output.locator("[data-sheet-title]").last()).toHaveText(`${bookName} - ${pageName}`)
 })
 
-test("刷るとき、ブラウザの拡張機能などがページに足した空の要素（自分で display を決めて刷る物の前後に置く）が、空の紙を足さない", async ({
-  page,
-}) => {
+test("刷るとき、ブラウザの拡張機能などがページに足した空の要素（自分で display を決めて刷る物の前後に置く）が、空の紙を足さない", {
+  tag: "@chromium",
+}, async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "残る箱")
   await openPreview(page)

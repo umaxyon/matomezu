@@ -13,7 +13,7 @@ package server
 //	                                              folder が "my-workdesk" なら、呼んだ AI のワークルームの作業机（kind "workdesk"。データに無い物。id は "my-workdesk"、title はワークルームの名前、
 //	                                              path は書庫ホーム・ワークルームのフォルダ・作業机、lineup はワーカーブック〈バックヤードの中のブック〉1 つか、まだ無ければ空）。
 //	                                              ワークルームのフォルダを読めば、lineup に呼んだ AI の作業机 {"kind": "workdesk", "id": "my-workdesk", "title"} を 1 つ出す。
-//	                                              ビジターと、参加が確定していない AI の "my-workdesk" は {"refused": 断りの 1 行（理由 visitor か not-joined）}
+//	                                              参加が確定していない AI の "my-workdesk" は {"refused": 断りの 1 行（理由 not-joined）}
 
 import (
 	"encoding/json"
@@ -32,11 +32,8 @@ const myWorkdeskFolder = "my-workdesk"
 // kindWorkdesk は、AI に見せる作業机の kind（データに無い物なので、フォルダと分ける）
 const kindWorkdesk = "workdesk"
 
-// notJoinedWorkdeskText・visitorWorkdeskText は、参加が確定していない AI・ビジターが作業机を読んだときの断り（理由はアクションの断りと同じ not-joined・visitor）
-const (
-	notJoinedWorkdeskText = `not-joined: "` + myWorkdeskFolder + `" is the workdesk of your workroom; you have not joined a workroom yet.`
-	visitorWorkdeskText   = `visitor: "` + myWorkdeskFolder + `" is the workdesk of your workroom; a visitor has no workroom.`
-)
+// notJoinedWorkdeskText は、参加が確定していない AI が作業机を読んだときの断り（理由はアクションの断りと同じ not-joined）
+const notJoinedWorkdeskText = `not-joined: "` + myWorkdeskFolder + `" is the workdesk of your workroom; you have not joined a workroom yet.`
 
 // folderStep は、書庫ホームからフォルダまでの道筋の 1 つ（書庫ホームは名前を持たない）
 type folderStep struct {
@@ -160,15 +157,12 @@ func (h *Hub) AIFolder(id, participant string) *AIFolder {
 }
 
 // AIWorkdesk は、参加者 participant のワークルームの作業机（read_folder の myWorkdeskFolder）。
-// ビジターと、参加が確定していない AI には、作業机でなく断りの 1 行 refused。エンジンが答えなければ error
+// 参加が確定していない AI には、作業机でなく断りの 1 行 refused。エンジンが答えなければ error
 func (h *Hub) AIWorkdesk(participant string) (out *AIFolder, refused string, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	actor := h.actorOfParticipantHeld(participant)
-	switch {
-	case actor.As == stateVisitor:
-		return nil, visitorWorkdeskText, nil
-	case actor.Workroom == "":
+	if actor.Workroom == "" {
 		return nil, notJoinedWorkdeskText, nil
 	}
 	if out = h.myWorkdeskFolderHeld(actor.Workroom); out == nil {

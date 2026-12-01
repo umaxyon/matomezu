@@ -135,12 +135,6 @@ function refusal(catalog: CoreCatalog, done: Exclude<PerformedIn, { ok: true }>)
       detail:
         "not-joined: you have not joined matomezu, or are no longer a participant (not accepted by the user yet, not told by the hook yet, or removed): until you join, you can only read, and every action is refused; ask the user in the chat",
     }
-  if ("because" in done && done.because === "visitor")
-    return {
-      ok: false,
-      reason: done.reason,
-      detail: "visitor: you joined matomezu as a visitor, and a visitor only reads; every action is refused",
-    }
   if ("setting" in done && done.setting !== undefined) {
     const detail =
       done.because === "user-only"
