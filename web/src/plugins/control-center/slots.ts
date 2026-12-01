@@ -6,7 +6,7 @@ import { kit } from "./kit"
 export const SIDE = kit.name("side")
 // 左の列の、参加者の一覧の下に並べるウィジェットを置くスロット（ほかのホストなど）。選んでいる物（PICKED。無ければ NO_STATE）を受け取る
 export const BELOW_PARTICIPANTS = kit.name("below-participants")
-// フッタフレームのワークルームの詳しい所（workroom-footer）に、選んでいる物を描くウィジェットを置くスロット。ワークルームとビジターのほかの種類のうち、選んだ物の種類を名乗る（forKind）1 つだけを描く。そのレコードの id を受け取る
+// フッタフレームのワークルームの詳しい所（workroom-footer）に、選んでいる物を描くウィジェットを置くスロット。ワークルームのほかの種類のうち、選んだ物の種類を名乗る（forKind）1 つだけを描く。そのレコードの id を受け取る
 export const PICKED_DETAIL = kit.name("picked-detail")
 // プロジェクトの画面の上の領域に置くウィジェットを置くスロット（タスクボードなど）。何も受け取らない
 export const PROJECTS = kit.name("projects")

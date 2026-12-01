@@ -98,7 +98,6 @@ type Engine struct {
 	purge        func(string, string, string) string
 	records      func(string) string
 	joinedMsg    func(string, string) string
-	visitorMsg   func(string) string
 	workTitle    func(string, string, string) string
 	leftTitle    func(string, string) string
 	isAdmin      func(string) bool
@@ -216,7 +215,6 @@ func New() (*Engine, error) {
 		{"matomezuRecordBooks", &e.recordBooks},
 		{"matomezuActionNeeds", &e.needs},
 		{"matomezuJoinedText", &e.joinedMsg},
-		{"matomezuVisitorJoinedText", &e.visitorMsg},
 		{"matomezuWorkTitle", &e.workTitle},
 		{"matomezuLeftTitle", &e.leftTitle},
 		{"matomezuIsAdminWorkroom", &e.isAdmin},

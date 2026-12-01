@@ -2,7 +2,7 @@
 // 新しく作るワーカーブックは、名前がその workKey のワーカーブックの名前でなければ止める。
 // ステップは宣言した種類のレコードだけを読む口と、ブックのバックヤードの印と workKey を受ける（core が行う文脈の世界から渡す）
 import { describe, expect, test } from "bun:test"
-import { type Actor, AI, AI_NOT_JOINED, AI_VISITOR, USER } from "../../../web/src/core/actor"
+import { type Actor, AI, AI_NOT_JOINED, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import type { ActionDef } from "../../../web/src/core/def/action"
 import { type BackyardEntry, HOME_ID } from "../../../web/src/core/folders"
@@ -62,11 +62,11 @@ describe("認可ステップを直に問う", () => {
       input,
     )
 
-  test("作業中のワークルームの AI は、そのチケットのブックを書ける。ほかの AI・ビジター・確定していない AI は止まり、利用者は通る", () => {
+  test("作業中のワークルームの AI は、そのチケットのブックを書ける。ほかの AI・確定していない AI は止まり、利用者は通る", () => {
     const own = entry("t", "t1")
     const other = { kind: "ai", workroom: { id: "other" } } as const
     expect([denies({ kind: "ai", workroom: { id: "room" } }, own), denies(other, own)]).toEqual([false, true])
-    expect([denies(AI_VISITOR, own), denies(AI_NOT_JOINED, own), denies(USER, own)]).toEqual([true, true, false])
+    expect([denies(AI_NOT_JOINED, own), denies(USER, own)]).toEqual([true, false])
     expect([keeps(AI, own, own), keeps(other, own, own), keeps(other, undefined, own), keeps(USER, own, own)]).toEqual([
       true,
       false,

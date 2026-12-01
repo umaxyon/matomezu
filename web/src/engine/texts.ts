@@ -13,7 +13,6 @@ import {
   leftTitleIn,
   myWorkdeskIn,
   READS_ADMIN,
-  VISITOR_JOINED_MESSAGE,
   workroomActivitiesFrom,
   workTitleIn,
 } from "../plugins/base"
@@ -27,15 +26,6 @@ export function joinedText(of: Assembled, settings: string, workroom: string): s
     langOf(of.catalog.core, restoreSettings(JSON.parse(settings)), "en"),
     JOINED_MESSAGE,
     { name: workroom },
-  )
-}
-
-// engine.ts の matomezuVisitorJoinedText の中身
-export function visitorJoinedText(of: Assembled, settings: string): string {
-  return translate(
-    of.catalog.core.messages,
-    langOf(of.catalog.core, restoreSettings(JSON.parse(settings)), "en"),
-    VISITOR_JOINED_MESSAGE,
   )
 }
 

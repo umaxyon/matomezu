@@ -98,8 +98,8 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
   await dialog.getByRole("radio", { name: "ピンク" }).check({ force: true })
   await dialog.getByRole("button", { name: "受け入れる" }).click()
   await expect(dialog).toHaveCount(0)
-  // 管理者がいないので管理者になる。区分はワーカーで、管理者と添える
-  await expect(page.getByRole("dialog", { name: "ようこそ" })).toContainText("ワーカー（管理者）")
+  // ようこそのダイアログに、入れたワークルームの名前が出る
+  await expect(page.getByRole("dialog", { name: "ようこそ" })).toContainText("ひよこ が参加しました")
   await closeWelcome(page)
 
   // 受け入れた参加者の表に、決めた名前・鳥・配色が入る
@@ -424,92 +424,4 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
   await expect(page.locator("[data-workroom]").first()).toContainText(top)
   await page.mouse.move(0, 0)
   await expect.poll(followsTimes).toBe("follows")
-})
-
-test("ビジター: as visitor で頼むと参加要求のダイアログにそう出て、受け入れのダイアログは区分を選ばせず、受け入れると、ようこそに区分が出て、センターのビジターの節に並ぶ。ビジターはブックも変えられず、確かめて外すと消える", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
-  const res = await page.request.post("/api/ai/join", {
-    headers: aiAuth(),
-    data: {
-      ai: "claude",
-      model: "opus-5",
-      env: "wsl",
-      sessionName: "見学",
-      link: "e2e-visitor-1",
-      sessionId: "S-v1",
-      as: "visitor",
-    },
-  })
-  const made = (await res.json()) as { participant: string }
-  // 参加要求のダイアログにも、ビジターとして頼んだことが出る
-  const mail = await openRequest(page)
-  await expect(mail).toContainText("参加者区分: ビジター（読むだけ）")
-  await mail.getByRole("button", { name: "受け入れる" }).click()
-  // ビジターはワークルームに入れないので、題は「参加を受け入れます」
-  const dialog = page.getByRole("dialog", { name: "参加を受け入れます" })
-  await expect(dialog).toContainText("ビジターとして参加を頼んでいます")
-  await expect(dialog.getByRole("radio", { name: "ワーカー" })).toHaveCount(0)
-  await expect(dialog.getByRole("textbox", { name: "ワークルーム名" })).toHaveCount(0)
-  await dialog.getByRole("button", { name: "受け入れる" }).click()
-  const welcome = page.getByRole("dialog", { name: "ようこそ" })
-  await expect(welcome).toContainText("claude / 見学 が参加しました")
-  await expect(welcome).toContainText("ビジター（読むだけ）")
-  await closeWelcome(page)
-  await expect.poll(() => participants(page)).toMatchObject([{ id: made.participant, state: "visitor" }])
-
-  // ビジターは、ブックを変えるアクションも断られる（理由は visitor）
-  const done = await page.request.post("/api/ai/perform", {
-    headers: { ...aiAuth(), "X-Matomezu-Participant": made.participant },
-    data: { action: "@matomezu/base:book-create", args: { title: "x" } },
-  })
-  expect(await done.json()).toMatchObject({
-    ok: false,
-    reason: "not-allowed",
-    detail: expect.stringMatching(/^visitor:/),
-  })
-
-  // センターの一覧の下にビジターの節。選ぶと右に情報、外すと消える
-  await pickFromMenu(page, "コントロールセンター")
-  const row = page.locator(`[data-visitor="${made.participant}"]`)
-  await expect(row).toContainText("claude / 見学")
-  await row.getByRole("button").click()
-  const panel = page.locator("[data-workroom-panel]")
-  await expect(panel).toContainText("ビジター（読むだけ）")
-  await expect(panel).toContainText("opus-5")
-  await panel.getByRole("button", { name: "ビジターを外す" }).click()
-  // 確かめのダイアログ: キャンセルは何も変えず、外すで外れる
-  const confirm = page.getByRole("dialog", { name: "ビジターを外す" })
-  await expect(confirm).toContainText("claude / 見学")
-  await confirm.getByRole("button", { name: "キャンセル" }).click()
-  await expect(row).toHaveCount(1)
-  await panel.getByRole("button", { name: "ビジターを外す" }).click()
-  await confirm.getByRole("button", { name: "外す", exact: true }).click()
-  await expect(confirm).toHaveCount(0)
-  await expect(row).toHaveCount(0)
-  await expect.poll(() => participants(page)).toHaveLength(0)
-})
-
-test("ワーカーとして頼んだ要求も、受け入れのダイアログでビジターを選ぶと、題が替わってワークルームの入力Formが消え、ワークルームを作らずに受け入れる", async ({
-  page,
-}) => {
-  await page.goto(BOOK_SCREEN_URL)
-  const made = await join(page, "e2e-visitor-2", "選ぶ", "", "S-v2")
-  const mail = await openRequest(page)
-  await expect(mail).not.toContainText("参加者区分")
-  await mail.getByRole("button", { name: "受け入れる" }).click()
-  const dialog = page.getByRole("dialog", { name: JOINED })
-  await expect(dialog.getByRole("radio", { name: "ワーカー" })).toBeChecked()
-  await dialog.getByRole("radio", { name: "ビジター" }).check()
-  // 題が「参加を受け入れます」に替わる
-  const visitor = page.getByRole("dialog", { name: "参加を受け入れます" })
-  await expect(visitor).toContainText("読むだけ。ワークルームは持たない")
-  await expect(visitor.getByRole("textbox", { name: "ワークルーム名" })).toHaveCount(0)
-  await visitor.getByRole("button", { name: "受け入れる" }).click()
-  await closeWelcome(page)
-  await expect.poll(() => participants(page)).toMatchObject([{ id: made.participant, state: "visitor" }])
-  const body = await (await page.request.get("/api/data")).json()
-  expect(Object.keys(body.records["@matomezu/base:workroom"] ?? {})).toHaveLength(0)
 })

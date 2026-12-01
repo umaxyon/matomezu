@@ -66,7 +66,7 @@ var tools = []tool{
 			"Read a folder or a binder in the lineup with read_folder (a binder answers pageType and its pages) and a book with read_book. What is in the trash is not answered. " +
 			"With folder \"my-workdesk\", it answers your workroom's workdesk (kind workdesk, id my-workdesk, title your workroom's name): its lineup is your worker book, the book of your current work (your workroom's own while you have no current work), " +
 			"which list_books does not list; the lineup is empty until the worker book's first page is added (worker-page-add). Your worker book changes when your current work changes. " +
-			"The workrooms folder answers your workdesk in its lineup (kind workdesk, id my-workdesk). An AI that has not joined yet is refused (not-joined), and so is a visitor (visitor).",
+			"The workrooms folder answers your workdesk in its lineup (kind workdesk, id my-workdesk). An AI that has not joined yet is refused (not-joined).",
 		map[string]any{
 			"type":                 "object",
 			"properties":           map[string]any{"folder": map[string]any{"type": "string", "description": "The id of a folder, or of a binder that is not in a book (from the lineup or the path of read_folder), or my-workdesk for your workroom's workdesk. Without it, the library home."}},
@@ -686,7 +686,6 @@ var joinSchema = map[string]any{
 		"sessionName": map[string]any{"type": "string", "description": "The name of this session, if it has one."},
 		"link":        map[string]any{"type": "string", "minLength": 1, "description": "A one-time passphrase: a new uuid (8-4-4-4-12 hex digits) you make for this session. The hook that runs when the user talks finds it in this session's transcript to tie the session to you, so put it in this call as it is. Use the same link when you ask again."},
 		"workroom":    map[string]any{"type": "string", "description": "The name of the workroom you would like to continue (a workroom whose participant is not alive any more, or an empty one), or the name you would like for a new one (up to 20 characters). The user chooses on the screen. Optional."},
-		"as":          map[string]any{"type": "string", "enum": []string{"visitor"}, "description": "visitor: you ask to join only to read, as a visitor with no workroom (not together with workroom). Leave it out to join as a worker in a workroom; the user may still accept you as a visitor."},
 	},
 	"required":             []string{"model", "link"},
 	"additionalProperties": false,
@@ -694,7 +693,7 @@ var joinSchema = map[string]any{
 
 const joinDescription = "Ask to join the user's workroom as a participant. The user accepts it on the screen; until then you are requested, and asking again is refused (already-requested). If the user declines, tell the user, and do not ask again unless the user asks. If the user cancels, tell the user; you may ask again when the user asks. " +
 	"After the user accepts, you are not counted as a participant (your calls do not count, and no notice comes) until the hook that runs when the user talks to you tells them and you your workroom name (with matomezu's background watch, such as its Claude Code plugin, a turn starts by itself when the user accepts, and that turn's hook tells it); an AI whose calls carry the session id is counted as soon as it is accepted, and the notice comes with a later answer. Until then you can read, but every action is refused (not-allowed, reason not-joined), books and annotations too. An AI program with no such hook is counted only if its calls carry the session id; otherwise it can only read. " +
-	"A visitor (as: visitor, or accepted as one by the user) has no workroom and only reads: every action is refused (not-allowed, reason visitor), and it cannot send messages or show books. Read join_rules for the participation procedure. " +
+	"Read join_rules for the participation procedure. " +
 	"With workroom, you say which workroom you would like to continue (the name you were given when you joined before) or the name you would like for a new one: it is refused with workroom-in-use while the workroom has a participant who is alive. Otherwise the user chooses on the screen whether you take over a participant who joined before or start new."
 
 // join は参加を頼む。AI の名前と環境は MCP が埋め、受けた参加の id を、この呼び出しのセッション id に結んで以後の呼び出しに添える
@@ -716,9 +715,6 @@ func join(c *conn, args map[string]any) (string, bool) {
 	}
 	if workroom, _ := args["workroom"].(string); workroom != "" {
 		body["workroom"] = workroom
-	}
-	if as, _ := args["as"].(string); as != "" {
-		body["as"] = as
 	}
 	if c.sessionID != "" {
 		body["sessionId"] = c.sessionID

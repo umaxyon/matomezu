@@ -43,7 +43,6 @@ export {
   useAskRefresh,
   useContextGauge,
   useOwnBookPages,
-  useVisitorRows,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,
@@ -51,5 +50,4 @@ export {
   type WorkroomActions,
 } from "./hooks"
 export { PendingBalloon } from "./PendingBalloon"
-export { VisitorIcon } from "./VisitorIcon"
 export { WorkerBookPages } from "./WorkerBookPages"

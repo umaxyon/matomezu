@@ -60,10 +60,10 @@ func (p *rejoinPasses) takePass(room, link string) bool {
 }
 
 // joinByPass は、前もって承認した合言葉で、今あるワークルーム roomID の続きを頼んだ join を、参加者を作るのと受け入れるのを 1 つのバルクで、利用者として行う。
-// occupant はワークルームにいる生きていない参加者（いれば受け入れで外す）。承認が無い・合わない・ビジターの頼み・ワークルームが無いときは ok が false（参加の要求として、利用者が画面で受け入れる）。
+// occupant はワークルームにいる生きていない参加者（いれば受け入れで外す）。承認が無い・合わない・ワークルームが無いときは ok が false（参加の要求として、利用者が画面で受け入れる）。
 // h.joinMu を持って呼ぶ
 func (h *Hub) joinByPass(req JoinRequest, ids *engine.JoinActions, roomID, occupant string) (Joined, bool, error) {
-	if req.As != "" || roomID == "" || !h.rejoin.takePass(req.Workroom, req.Link) {
+	if roomID == "" || !h.rejoin.takePass(req.Workroom, req.Link) {
 		return Joined{}, false, nil
 	}
 	asked := req.askedArgs()

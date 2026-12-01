@@ -228,8 +228,8 @@ func participantOf(r *http.Request) string {
 	return id
 }
 
-// actorOfParticipantHeld は、参加者 id の AI のアクター: 参加が確定していれば、入っているワークルームの id か、ビジターの印。
-// 確定していなければ、どちらも無い（core は参加が確定していない AI として扱う）。h.mu を持って呼ぶ
+// actorOfParticipantHeld は、参加者 id の AI のアクター: 参加が確定していれば、入っているワークルームの id。
+// 確定していなければ、無い（core は参加が確定していない AI として扱う）。h.mu を持って呼ぶ
 func (h *Hub) actorOfParticipantHeld(id string) *engine.Actor {
 	actor := &engine.Actor{Kind: "ai"}
 	if id == "" || !h.participantNotes[id].ready() {
@@ -240,11 +240,8 @@ func (h *Hub) actorOfParticipantHeld(id string) *engine.Actor {
 	if !ok || json.Unmarshal(entry.body, &participant) != nil {
 		return actor
 	}
-	switch participant.State {
-	case stateJoined:
+	if participant.State == stateJoined {
 		actor.Workroom = participant.Workroom
-	case stateVisitor:
-		actor.As = stateVisitor
 	}
 	return actor
 }
