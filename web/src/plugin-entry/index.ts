@@ -49,6 +49,7 @@ export type {
   PrintSheets,
   PutAsset,
   RichLine,
+  RightSidePanelOpen,
   Run,
   Scrap,
   SearchableDef,
