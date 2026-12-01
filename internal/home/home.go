@@ -90,6 +90,8 @@ type Server struct {
 	Token   string `json:"token"`
 	PID     int    `json:"pid"`
 	Version string `json:"version"`
+	// Engine は、常駐が埋め込んだ engine.js の印（engine.Print）。この欄より前の常駐は書かないので空
+	Engine string `json:"engine,omitempty"`
 }
 
 // WriteServer は server.json を本人だけが読める権限で書く（書きかけを読ませないよう、別名に書いてから置き換える）

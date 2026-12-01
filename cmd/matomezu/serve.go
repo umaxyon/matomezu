@@ -208,7 +208,7 @@ func (c *serveCmd) Run() error {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	srv.RegisterOnShutdown(hub.CloseAll)
-	if err := h.WriteServer(home.Server{URL: url, Token: token, PID: os.Getpid(), Version: version}); err != nil {
+	if err := h.WriteServer(home.Server{URL: url, Token: token, PID: os.Getpid(), Version: version, Engine: engine.Print()}); err != nil {
 		return err
 	}
 	defer h.RemoveServer()
