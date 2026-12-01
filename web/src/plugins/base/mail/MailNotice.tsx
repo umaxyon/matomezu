@@ -1,18 +1,20 @@
-// 答えを待つ郵便の知らせ: 参加者リストのワークルームの行の名前の横に出す、点滅する封筒。そのワークルームから届き、利用者の答えを待つ郵便（awaits.ts）が無ければ何も出さない。
+// 答えを待つ郵便の知らせ: 参加者リストのワークルームの行の名前の横に出す、点滅する封筒。そのワークルームから届き、利用者の答えを待つ郵便（awaits.ts）のうち、
+// 吹き出しで答える種類（スロット mail-actions のウィジェットがある物）は答えるまで、ほかは行き先を見るまで出す（shownInNotice）。出す郵便が無ければ何も出さない。
 // 押すと小さな吹き出しを開き、待つ郵便ごとに、題（押すとその郵便を郵便箱で開く。本文は出さない）と、郵便箱の選んだ郵便の下の行と同じ物（その種類のスロット mail-actions のウィジェット。
-// 無い種類は［開く］で行き先を開く）を並べる
-import { useCallback, useState } from "react"
+// 無い種類は［開く］で行き先を開く）を並べる。吹き出しの 1 通のボタンを押したら、その郵便を見たことにする
+import { useCallback, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
-import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
+import { NO_KIND_VIEW, useHasKindView, useKindView } from "../../../ui/Slot"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useCoreCatalog } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { Bubble, belowOf } from "../utils/ChoiceBubble"
 import type { BubbleAt } from "../utils/fit"
-import { awaitingMailsFrom, awaitsUserReadsOf } from "./awaits"
+import { MAIL_SEEN } from "./actions"
+import { awaitingMailsFrom, awaitsUserReadsOf, shownInNotice } from "./awaits"
 import { useMailboxScreen, useShowMailPlaceInWindow } from "./hooks"
 import styles from "./MailNotice.module.css"
 import type { Mail } from "./mail"
@@ -54,9 +56,10 @@ export function MailNotice({ workroom }: { workroom: string }) {
   )
 }
 
-// ワークルーム workroom から届き、利用者の答えを待つ郵便（届いた順）
+// ワークルーム workroom から届き、利用者の答えを待つ郵便のうち、知らせに出す物（届いた順）
 function useAwaitingMailsFrom(workroom: string): readonly Mail[] {
   const catalog = useCoreCatalog()
+  const answersInNotice = useHasKindView(MAIL_ACTIONS)
   return useMatomezuState(
     useShallow(s =>
       awaitingMailsFrom(
@@ -64,14 +67,16 @@ function useAwaitingMailsFrom(workroom: string): readonly Mail[] {
         readerOf(catalog, sourceOf(s.records), awaitsUserReadsOf(catalog)),
         mailboxOf(s.records),
         workroom,
-      ),
+      ).filter(m => shownInNotice(m, answersInNotice)),
     ),
   )
 }
 
-// 吹き出しの 1 通: 題（郵便箱で開く）と、その種類の下の行（無い種類は［開く］）。押したら吹き出しを閉じる（onDone）
+// 吹き出しの 1 通: 題（郵便箱で開く）と、その種類の下の行（無い種類は［開く］）。押したら吹き出しを閉じ（onDone）、その郵便を見たことにする
 function AwaitingMail({ mail, onDone }: { mail: Mail; onDone: () => void }) {
   const t = useMessages(kit)
+  const { perform } = useActions()
+  const titleButton = useRef<HTMLButtonElement>(null)
   const catalog = useCoreCatalog()
   const mailbox = useMailboxScreen()
   const showPlace = useShowMailPlaceInWindow()
@@ -82,8 +87,19 @@ function AwaitingMail({ mail, onDone }: { mail: Mail; onDone: () => void }) {
     showPlace(mail)
   }
   return (
-    <li className={styles.item}>
+    // 種類のウィジェットのボタンも含め、どのボタンを押しても見たことにする（押せないボタンは押したことにならない。題は郵便箱を開いて見たことにする）
+    // biome-ignore lint/a11y/useKeyWithClickEvents: 押すのは中のボタンで、li はそれを受けるだけ
+    <li
+      className={styles.item}
+      onClick={e => {
+        const pressed = e.target instanceof Element ? e.target.closest("button") : null
+        // ポータルで開いた物のボタンは、合成イベントで届いても数えない
+        if (!mail.seenAt && pressed && pressed !== titleButton.current && e.currentTarget.contains(pressed))
+          perform(MAIL_SEEN.id, {}, { record: mail.id })
+      }}
+    >
       <button
+        ref={titleButton}
         type="button"
         className={styles.title}
         title={t("Open the mail")}
