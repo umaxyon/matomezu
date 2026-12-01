@@ -5,6 +5,7 @@
 // 部品（肌色の字そのものなど。種類 2）と、種類の無い物（地域指標の 1 字など）と、Noto の画像の無い物は入れない（emojibase と Noto の版がずれても揃う）
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { emojiFileName } from "../web/src/plugins/base"
 
 const DATA = "node_modules/emojibase-data"
 const NOTO = "third_party/noto-emoji"
@@ -26,7 +27,7 @@ const read = <T>(path: string): T => JSON.parse(readFileSync(join(DATA, path), "
 export type EmojiRow = [string, number, string[], string, string[], string, string[], string[]]
 
 // Noto の画像があるか
-const drawn = (text: string) => ["svg", "flags"].some(sub => existsSync(join(NOTO, sub, notoName(text))))
+const drawn = (text: string) => ["svg", "flags"].some(sub => existsSync(join(NOTO, sub, emojiFileName(text))))
 
 export function emojiRows(): EmojiRow[] {
   const ja = read<Compact[]>("ja/compact.json")
@@ -50,14 +51,6 @@ export function emojiRows(): EmojiRow[] {
     ]
   })
 }
-
-// Noto の画像の名前: 符号を 16 進（4 桁以上の小文字）で _ でつなぐ。FE0F は入れない
-export const notoName = (text: string) =>
-  `emoji_u${[...text]
-    .map(ch => ch.codePointAt(0) as number)
-    .filter(cp => cp !== 0xfe0f)
-    .map(cp => cp.toString(16).padStart(4, "0"))
-    .join("_")}.svg`
 
 function copy(dir: string) {
   const out = join(dir, "noto")

@@ -76,17 +76,37 @@ export function emojiGlyph(g: string): boolean {
 
 // 2 つ以上の符号でできた字が、絵文字を作る符号を含むか（頭の字は emojiGlyph が確かめる）
 function emojiSequence(g: string): boolean {
-  for (const ch of g) {
+  for (const ch of g) if (joins(ch.codePointAt(0) as number)) return true
+  return false
+}
+
+// 文字列に絵で描く字があり得るか: それだけで絵文字になる字か、並びを作る符号（FE0F・ZWJ・20E3・地域指標・肌色・タグ）を含む。
+// 偽なら emojiGlyph の字は 1 つも無い（割らずに字のまま描いてよい）
+export function mayHaveEmoji(text: string): boolean {
+  for (const ch of text) {
     const cp = ch.codePointAt(0) as number
-    if (
-      cp === 0xfe0f ||
-      cp === ZWJ ||
-      cp === 0x20e3 ||
-      regional(cp) ||
-      (cp >= 0x1f3fb && cp <= 0x1f3ff) ||
-      (cp >= 0xe0020 && cp <= 0xe007f)
-    )
-      return true
+    if (cp < ZWJ) continue // 絵文字の字と並びを作る符号は、どれも ZWJ 以上
+    if (inRuns(EMOJI_SINGLES, cp) || joins(cp)) return true
   }
   return false
 }
+
+// 並びを作る符号
+function joins(cp: number): boolean {
+  return (
+    cp === 0xfe0f ||
+    cp === ZWJ ||
+    cp === 0x20e3 ||
+    regional(cp) ||
+    (cp >= 0x1f3fb && cp <= 0x1f3ff) ||
+    (cp >= 0xe0020 && cp <= 0xe007f)
+  )
+}
+
+// 絵文字の字の画像のファイル名（どの絵文字セットもこの名前に揃えて置く）: emoji_u と、符号を 16 進（4 桁以上の小文字）で _ でつなぐ。FE0F は入れない
+export const emojiFileName = (g: string) =>
+  `emoji_u${[...g]
+    .map(ch => ch.codePointAt(0) as number)
+    .filter(cp => cp !== 0xfe0f)
+    .map(cp => cp.toString(16).padStart(4, "0"))
+    .join("_")}.svg`
