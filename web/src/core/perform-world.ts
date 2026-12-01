@@ -76,6 +76,8 @@ export type PerformedIn =
       followed?: readonly { subject: string; id: string }[]
       // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followedRows?: readonly string[]
+      // changes のうち、フォローステップがバックヤードの中に行った分（画面は、これを画面の履歴に入れない）
+      followedChanges?: TableChanges
       hostMessages?: readonly HostMessage[] // フォローステップが返した、送る常駐メッセージの並び（常駐がバルクの書き込みと一緒に送る）
     }
   | Refused
@@ -523,7 +525,7 @@ function withFollowed(
 
 // フォローステップが応じた結果 f の、PerformedIn に入れる物（空の物は入れない）
 const followedOut = (f: FollowedIn) => ({
-  ...(f.changes ? { changes: f.changes } : {}),
+  ...(f.changes ? { changes: f.changes, followedChanges: f.changes } : {}),
   ...(Object.keys(f.annotations).length > 0 ? { annotations: f.annotations } : {}),
   ...(f.followedRows.length > 0 ? { followedRows: f.followedRows } : {}),
   ...(f.hostMessages.length > 0 ? { hostMessages: f.hostMessages } : {}),
