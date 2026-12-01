@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -765,7 +764,7 @@ func TestSweepDropsRequestsOfEndedSessions(t *testing.T) {
 	_ = json.Unmarshal([]byte(got), &gone)
 	got, _ = call(t, "POST", s.URL+"/api/ai/join", joinBody("L2", ""), alive)
 	_ = json.Unmarshal([]byte(got), &waiting)
-	if err := hub.SweepParticipants(time.Now()); err != nil {
+	if err := hub.SweepParticipants(); err != nil {
 		t.Fatal(err)
 	}
 	if rows := table(t, s.URL); len(rows) != 1 || rows[0].ID != waiting.Participant {
@@ -821,5 +820,19 @@ func TestJoinKeepsTheAiUiAndARejoinRenewsIt(t *testing.T) {
 	data, _ = call(t, "GET", s.URL+"/api/data", "", nil)
 	if !strings.Contains(data, `"env":"wsl-linux"`) || !strings.Contains(data, `"sessionName":"desk"`) || !strings.Contains(data, `"aiUi":"desktop"`) {
 		t.Fatalf("after joining again without them: %s", data)
+	}
+}
+
+// show は、参加が確定してワークルームに入っている AI だけ。参加者の id が無い AI は not-joined で断る
+func TestShowNeedsAJoinedWorker(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	if got, _ := call(t, "POST", s.URL+"/api/ai/show", `{"book":"b1"}`, nil); !strings.Contains(got, `"reason":"not-joined"`) {
+		t.Fatalf("show without joining = %s", got)
+	}
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/show", `{"book":"b1"}`, map[string]string{aiwire.ParticipantHeader: a}); strings.Contains(got, "not-joined") {
+		t.Fatalf("show by a joined worker = %s", got)
 	}
 }

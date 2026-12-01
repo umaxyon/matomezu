@@ -28,7 +28,7 @@ package server
 // 参加の id かセッション id を添えるときは、ブランチ（X-Matomezu-Branch。値は URL エンコードで、git が無い・リポジトリでない・ブランチに居ないなら空）も添える。
 // 呼び出しがモデルを運ぶ AI なら、モデル（X-Matomezu-Model。値は URL エンコード）も添える。AI のプログラムのプロセス id（X-Matomezu-Host）とその範囲の印（X-Matomezu-Host-Space）は join も含めていつも添える。
 //
-//	POST /api/ai/join  {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "as", "adeWorkspace", "aiUi"} 参加を頼む。{"ok", "participant"}、または弾いた理由 {"ok": false, "reason", "detail"}
+//	POST /api/ai/join  {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi"} 参加を頼む。{"ok", "participant"}、または弾いた理由 {"ok": false, "reason", "detail"}
 //
 // workroom は、AI が続けたい（またはその名前で始めたい）ワークルームの名前。その名前の受け入れ済みの参加者がいて、生きていれば断る（workroom-in-use）。
 // そうでなければ、名前を添えた参加の要求を出す。引き継ぐか新しく始めるかは、利用者が受け入れのダイアログで選ぶ。
@@ -139,11 +139,10 @@ type participantRecord struct {
 const (
 	stateRequested = "requested" // 要求中
 	stateJoined    = "joined"    // 受け入れ済みで、ワークルームに入っている
-	stateVisitor   = "visitor"   // 受け入れ済みで、ワークルームを持たない（ビジター。読むだけ）
 )
 
-// accepted は、受け入れ済み（ワークルームに入っているか、ビジター）か
-func (s participantRecord) accepted() bool { return s.State == stateJoined || s.State == stateVisitor }
+// accepted は、受け入れ済み（ワークルームに入っている）か
+func (s participantRecord) accepted() bool { return s.State == stateJoined }
 
 // sitting は、参加（要求）中か: 要求中か、受け入れ済み
 func (s participantRecord) sitting() bool { return s.State == stateRequested || s.accepted() }
@@ -163,7 +162,6 @@ type JoinRequest struct {
 	Link            string `json:"link"`
 	SessionID       string `json:"sessionId"`
 	Workroom        string `json:"workroom"`
-	As              string `json:"as"`           // visitor なら、ビジターとしての参加（ワークルームと一緒には頼めない）
 	AdeWorkspace    string `json:"adeWorkspace"` // AI が動いている ADE のワークスペースの名前（MCP が clients/ade の部品に訊いて添える。分からなければ空）
 	AiUi            string `json:"aiUi"`         // 利用者がその会話と話している AI の UI（MCP が clients の部品で決めて添える。分からなければ空。値は参加の要求のアクションが確かめる）
 	Participant     string `json:"-"`
@@ -244,7 +242,7 @@ func (h *Hub) putParticipantNotes() error {
 }
 
 // askedArgs は、参加の要求のアクションに渡す、頼んだ AI についての引数（画面で受け入れる道と、合言葉で入り直す道で同じにする）。
-// ADE のワークスペース・望むワークルームの名前・ビジターかは、画面で受け入れる道だけが足す
+// ADE のワークスペース・望むワークルームの名前は、画面で受け入れる道だけが足す
 func (req JoinRequest) askedArgs() map[string]any {
 	args := map[string]any{"ai": req.AI, "model": req.Model, "env": req.Env}
 	if req.Link != "" { // 参加の id で頼み直したときは無い（参加の要求は link を求めるので、空なら断られる）
@@ -301,8 +299,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	continuing := false // 頼まれた名前のワークルームに、生きていない参加者がいる（利用者が画面で引き継ぐかを選ぶ。同じセッション名でも「参加済み」にしない）
 	roomID := ""        // 頼まれた名前のワークルームの id（無ければ空）
 	occupant := ""      // 頼まれた名前のワークルームにいる、生きていない参加者の id
-	// ビジターとしての頼み（As）は、ワークルームを持たないので見回らない（ワークルームと一緒に頼めば、要求のアクションが断る）
-	if req.Workroom != "" && req.As == "" {
+	if req.Workroom != "" {
 		rooms, err := h.workrooms()
 		if err != nil {
 			return Joined{}, err
@@ -373,9 +370,6 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	}
 	if req.Workroom != "" {
 		args["wantedName"] = req.Workroom
-	}
-	if req.As != "" {
-		args["as"] = req.As
 	}
 	made, err := h.performAs(ids.Participant, args)
 	if err != nil || !made.OK {
@@ -454,26 +448,21 @@ func (o Options) aiJoin(w http.ResponseWriter, r *http.Request) {
 // showRefusal は、参加者 id の AI が show を頼んだときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
 func (h *Hub) showRefusal(id string) (reason, detail string) {
 	return h.workroomRefusal(id,
-		"a visitor only reads: it cannot show books on the user's screen",
 		"only an AI whose request to join was accepted shows books on the user's screen (call join first)")
 }
 
 // assetRefusal は、参加者 id の AI が画像を置こうとしたときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
 func (h *Hub) assetRefusal(id string) (reason, detail string) {
 	return h.workroomRefusal(id,
-		"a visitor only reads: it cannot put images in matomezu",
 		"only an AI whose request to join was accepted puts images in matomezu (call join first)")
 }
 
-// workroomRefusal は、参加者 id の AI がワークルームに入っていなければ、その断りの理由（visitor か not-joined）と、それぞれの文
-func (h *Hub) workroomRefusal(id, visitor, notJoined string) (reason, detail string) {
+// workroomRefusal は、参加者 id の AI がワークルームに入っていなければ、その断りの理由 not-joined と文 notJoined
+func (h *Hub) workroomRefusal(id, notJoined string) (reason, detail string) {
 	h.mu.Lock()
 	actor := h.actorOfParticipantHeld(id)
 	h.mu.Unlock()
-	switch {
-	case actor.As == stateVisitor:
-		return "visitor", visitor
-	case actor.Workroom == "":
+	if actor.Workroom == "" {
 		return "not-joined", notJoined
 	}
 	return "", ""

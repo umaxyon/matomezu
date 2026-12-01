@@ -9,7 +9,7 @@ import (
 )
 
 // AI の作業机の読み: ワーカーブックがまだ無ければ空、ページを足すとそのブック（応えを待つ付箋の数も）。ワークルームのフォルダはその作業机を出す。
-// 参加していない AI は断る（エラーにしない。ビジターの断りは visitor_test.go）。待つ物の一覧は、話しかけた会話のセッションの AI のワーカーブックの付箋も出す
+// 参加していない AI は断る（エラーにしない）。待つ物の一覧は、話しかけた会話のセッションの AI のワーカーブックの付箋も出す
 func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
