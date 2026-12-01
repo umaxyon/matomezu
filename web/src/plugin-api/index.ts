@@ -55,7 +55,13 @@ export type {
   WorkroomDestination,
   WorkroomPayload,
 } from "../core/def/action"
-export { ANY_PAGE_TYPE, isReceiverPayload, NO_CONTROL_CENTER, UNDELIVERED_ARGS } from "../core/def/action"
+export {
+  ANY_PAGE_TYPE,
+  isReceiverPayload,
+  NO_CONTROL_CENTER,
+  PAYLOAD_ASSETS_MAX,
+  UNDELIVERED_ARGS,
+} from "../core/def/action"
 export type { AnnotationDef } from "../core/def/annotation"
 export type { EnumDef, EnumValueDef } from "../core/def/enum"
 export type {

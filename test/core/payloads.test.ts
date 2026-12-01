@@ -147,3 +147,9 @@ test("レシーバー宛ての 1 通が添えるアセットは 10 個まで、�
   )
   expect(sent).toEqual([true, false, false, false])
 })
+
+test("留守受けレシーバーは、ビルトインプラグインだけが持てる（追加プラグインが書けば E328）", () => {
+  expect(() =>
+    assemble(BUILTIN, [{ id: "@ex/pay", subjects: [SUBJECT], actions: [QUIET] } as unknown as Plugin]),
+  ).toThrow("E328")
+})

@@ -5,9 +5,7 @@ import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Received } from "../../../web/src/core/def/action"
 import { unattendedReceivers } from "../../../web/src/core/hosts"
 import { performIn } from "../../../web/src/core/perform-world"
-import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { MAIL_RECEIVE } from "../../../web/src/plugins/base/mail"
-import { assemble, type Plugin } from "../../../web/src/store/plugin"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, newStore } from "../../support"
 
@@ -128,11 +126,6 @@ test("郵便を受けるレシーバーは、留守受けレシーバー。手�
   const mailDef = CORE_CATALOG.subjects.get(MAIL)!
   expect(mailDef.assetsOf?.({ mail: "@matomezu/base:letter", props: { images: [IMAGE] } })).toEqual([IMAGE])
   expect(CORE_CATALOG.subjects.get(OUTBOX)!.assetsOf?.({ images: [IMAGE] })).toEqual([IMAGE])
-})
-
-test("留守受けレシーバーは、ビルトインプラグインだけが持てる（E328）", () => {
-  const added: Plugin = { id: "@ex/u", actions: [{ ...MAIL_RECEIVE, id: "@ex/u:receive" } as never] }
-  expect(() => assemble([...BUILTIN, added])).toThrow("E328")
 })
 
 test("送ったレターは 200 通まで残し、超えたら古い「送った」から消す。下書きは消さない", () => {

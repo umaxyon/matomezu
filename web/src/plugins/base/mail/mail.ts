@@ -42,7 +42,7 @@ export const MailSchema = z.object({
     })
     .optional(), // 送信時に参加済みだった送り手と、そのワークルーム、その時の鳥と配色
   senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションを行った者の種類）
-  // ペアリングしたホストの利用者が送った郵便の、そのホストの id（名前とアバターは、見せるときにペアリングしたホストのレコードから引く。返信の送り先）
+  // ペアリングしたホストの利用者が送った郵便の、そのホストの id（名前とアバターは、見せるときにペアリングしたホストのレコードから引く。返信の受け手）
   fromHost: z.string().min(1).optional(),
 })
 export type Mail = z.output<typeof MailSchema>

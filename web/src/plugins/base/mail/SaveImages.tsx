@@ -1,10 +1,10 @@
-// 届いた郵便の画像を「画像」のフォルダに保存するボタン: 画像 1 枚ごとに、画像からページを作れるプレゼンテーション（画像のページ）の形で、そのシステムフォルダの直下に作る
+// 届いた郵便の画像をフォルダに保存するボタン: 画像 1 枚ごとに、画像からページを作れるプレゼンテーション（画像のページ）の形で、そのプレゼンテーションが作る所のシステムフォルダ（「画像」）の直下に作る
 // （名前は郵便の題に番号。重なれば番号を付ける）。同じ画像のページがもうあれば作らない（書庫に画像を落としたときと同じ）。画像のページを作れるプレゼンテーションが無ければ、ボタンを出さない。
 // 保存しなければ、画像は郵便が消えたあとの次の起動で消える
 import { useState } from "react"
 import { NO_PAGE } from "../../../core/stage"
-import { useMessages } from "../../../ui/i18n"
-import { useActions } from "../../../ui/view-hooks"
+import { useMessages, useT } from "../../../ui/i18n"
+import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { useAssetUrl } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { ActionButton } from "../dialog-host/FormParts"
@@ -14,6 +14,8 @@ import type { PageFromFileDef } from "../scrap/page-from-file"
 
 export function SaveImages({ images, title }: { images: readonly string[]; title: string }) {
   const t = useMessages(kit)
+  const text = useT()
+  const catalog = useCoreCatalog()
   const url = useAssetUrl()
   const files = useFileAsset()
   const pageFrom = usePageFromAsset()
@@ -21,7 +23,9 @@ export function SaveImages({ images, title }: { images: readonly string[]; title
   const [saving, setSaving] = useState(false)
   // 置き場が受ける画像の種類のどれかを受けるプレゼンテーション
   const maker = ASSET_MIME_TYPES.map(files.makerOf).find((m): m is PageFromFileDef => m !== undefined)
-  if (!maker) return null
+  const into = maker && catalog.systemFolders.get(maker.into)?.title
+  if (!maker || into === undefined) return null
+  const folder = text(into)
 
   // 画像 1 枚を保存する: 作った（made）・もうページがある（there）・作れなかった（failed）
   const saveOne = async (id: string, n: number): Promise<"made" | "there" | "failed"> => {
@@ -47,14 +51,14 @@ export function SaveImages({ images, title }: { images: readonly string[]; title
     else
       showToast({
         kind: "success",
-        message: kit.message("Saved {count} images to the Images folder"),
-        params: { count: made },
+        message: kit.message("Saved {count} images to the {folder} folder"),
+        params: { count: made, folder },
       })
   }
 
   return (
     <ActionButton disabled={saving} onClick={() => void save()}>
-      {t("Save the images to the Images folder")}
+      {t("Save the images to the {folder} folder", { folder })}
     </ActionButton>
   )
 }

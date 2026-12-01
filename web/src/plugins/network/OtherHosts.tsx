@@ -6,7 +6,14 @@
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
 import { useEffect, useState } from "react"
 import { NO_STATE } from "../../plugin-api"
-import { useActions, useMessages, useRecords, useSetPluginStateById, useSettings } from "../../plugin-api/ui"
+import {
+  useActions,
+  useAllowedOn,
+  useMessages,
+  useRecords,
+  useSetPluginStateById,
+  useSettings,
+} from "../../plugin-api/ui"
 import { LETTER_WRITE_DIALOG, NO_AVATAR } from "../base"
 import {
   AvatarView,
@@ -47,6 +54,8 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
+  // 書くダイアログはレターを下書きに入れるか送るので、新しいレターを作れなければボタンを出さない
+  const writable = useAllowedOn("@matomezu/base:letter-keep", { title: "", body: "" }).ok
   const setById = useSetPluginStateById()
   const records = useRecords(PAIRED_HOST.id, { where: [] })
   const rows = hostRows(records, pairedOf(useHostPeers()))
@@ -140,15 +149,17 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   {row.live.heldMessages.length}
                 </button>
               ) : null}
-              <button
-                type="button"
-                className={styles.write}
-                title={t("Write mail to {name}", { name: row.userLabel })}
-                aria-label={t("Write mail to {name}", { name: row.userLabel })}
-                onClick={() => openDialog(LETTER_WRITE_DIALOG.id, { addressee: row.record.hostId })}
-              >
-                <WriteMailIcon />
-              </button>
+              {writable && (
+                <button
+                  type="button"
+                  className={styles.write}
+                  title={t("Write mail to {name}", { name: row.userLabel })}
+                  aria-label={t("Write mail to {name}", { name: row.userLabel })}
+                  onClick={() => openDialog(LETTER_WRITE_DIALOG.id, { addressee: row.record.hostId })}
+                >
+                  <WriteMailIcon />
+                </button>
+              )}
             </div>
             {opened.has(row.record.id) ? <Workrooms live={row.live} /> : null}
           </li>

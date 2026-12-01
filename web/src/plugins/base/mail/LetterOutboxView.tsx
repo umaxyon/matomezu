@@ -1,5 +1,5 @@
-// 郵便箱の画面の「送信箱」タブの中身: 左に、利用者がペアリングしたホストの利用者へ書いたレターの行（新しい順。送り先・題・時刻と、状態「送った」「下書き」）、
-// 右に、選んだレターの送り先・題・本文・画像と、下書きなら届かなかった訳と［直して送る］（書くダイアログを開く）、［消す］（確かめてから）。
+// 郵便箱の画面の「送信箱」タブの中身: 左に、利用者がペアリングしたホストの利用者へ書いたレターの行（新しい順。受け手・題・時刻と、状態「送った」「下書き」）、
+// 右に、選んだレターの受け手・題・本文・画像と、下書きなら届かなかった訳と［直して送る］（書くダイアログを開く）、［消す］（確かめてから）。
 // 選んでいるレターは、郵便箱の画面の選んでいる郵便と同じプラグイン状態（送信箱に無い id なら、選んでいないのと同じ）
 import { useState } from "react"
 import { useShallow } from "zustand/react/shallow"
@@ -7,7 +7,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -18,7 +18,7 @@ import { shownTime } from "../utils/shown-time"
 import { type Addressee, addresseeOf, useAddressees } from "./addressees"
 import { LETTER_WRITE_DIALOG } from "./dialogs"
 import { LetterImages } from "./LetterImages"
-import { LETTER_REMOVE, OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./letter-outbox"
+import { LETTER_KEEP, LETTER_REMOVE, OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./letter-outbox"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
@@ -31,7 +31,7 @@ const READER_AVATAR = 18
 const outboxOf = (records: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>) =>
   outboxInOrder(Object.values((records[OUTBOX_LETTER.id] ?? {}) as Readonly<Record<string, OutboxLetter>>))
 
-// 届かなかった訳（届かなかった結果の reason）の短い文
+// 届かなかった訳（届かなかった結果の reason）の短い文。「届きませんでした」の下の行に出す
 const UNDELIVERED_TEXT = {
   unreachable: "Could not reach that host",
   "no-window": "Could not reach that host",
@@ -39,9 +39,9 @@ const UNDELIVERED_TEXT = {
   "not-accepted": "That host refused it",
 } as const
 const undeliveredText = (reason: string) =>
-  reason in UNDELIVERED_TEXT ? UNDELIVERED_TEXT[reason as keyof typeof UNDELIVERED_TEXT] : "It did not arrive"
+  reason in UNDELIVERED_TEXT ? UNDELIVERED_TEXT[reason as keyof typeof UNDELIVERED_TEXT] : undefined
 
-// レターの送り先（下書きでまだ選んでいなければ undefined）
+// レターの受け手（下書きでまだ選んでいなければ undefined）
 const shownAddressee = (addressees: readonly Addressee[], hostId: string | undefined): Addressee | undefined =>
   hostId === undefined ? undefined : addresseeOf(addressees, hostId)
 
@@ -100,6 +100,9 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
   const addressees = useAddressees()
   const to = shownAddressee(addressees, letter.addressee)
   const [asking, setAsking] = useState(false)
+  const why = letter.undelivered ? undeliveredText(letter.undelivered) : undefined
+  const removable = useAllowedOn(LETTER_REMOVE.id, {}, { record: letter.id }).ok
+  const fixable = useAllowedOn(LETTER_KEEP.id, { title: "", body: "" }, { record: letter.id }).ok
   const remove = () => {
     setAsking(false)
     const done = perform(LETTER_REMOVE.id, {}, { record: letter.id })
@@ -118,17 +121,27 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
       {letter.images && letter.images.length > 0 && <LetterImages images={letter.images} />}
       <div className={styles.actions}>
         {letter.state === "draft" && (
-          <p className={own.gone}>{letter.undelivered ? t(undeliveredText(letter.undelivered)) : t("Not sent yet")}</p>
+          <p className={own.gone}>
+            {letter.undelivered ? t("It did not arrive") : t("Not sent yet")}
+            {why && (
+              <>
+                <br />
+                {t(why)}
+              </>
+            )}
+          </p>
         )}
         <div className={own.buttons}>
-          {letter.state === "draft" && (
+          {letter.state === "draft" && fixable && (
             <ActionButton primary onClick={() => openDialog(LETTER_WRITE_DIALOG.id, { draft: letter.id })}>
               {t("Fix and send")}
             </ActionButton>
           )}
-          <ActionButton danger onClick={() => setAsking(true)}>
-            {t("Remove")}
-          </ActionButton>
+          {removable && (
+            <ActionButton danger onClick={() => setAsking(true)}>
+              {t("Remove")}
+            </ActionButton>
+          )}
         </div>
       </div>
       {asking && (
