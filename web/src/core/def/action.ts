@@ -121,8 +121,7 @@ export interface ActionContext {
 export type RunContext = ActionContext & { delegate: ActionDelegate }
 
 // アクションデリゲートに渡す手元の値: ブックかその並び（ブックが対象のアクション。並びだけを受けるアクションは並びだけを変える）、
-// ブックかその並びと、その中のページの id（ページが対象のアクション）。
-// 書庫が対象のアクションは、まだ行えない（perform と同じ、置き場所とページのタイプの問いを合わせて足す）
+// ブックかその並びと、その中のページの id（ページが対象のアクション）。書庫は手元の値にならない
 export type DelegatedSubject = StageLineup | { book: StageLineup; page: string }
 // 手元の値 S にアクションを行った後の値（ページが対象なら、ページを書き戻したブックかその並び）
 export type DelegatedNext<S extends DelegatedSubject> = S extends { book: infer B; page: string } ? B : S
