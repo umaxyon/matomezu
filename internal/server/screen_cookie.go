@@ -220,12 +220,13 @@ func (p *ScreenCookies) persist() {
 
 // Check は鍵が画面 cookie の鍵か（合えば最後に使った時刻を更新し、しばらく経っていれば保存し直す）
 func (p *ScreenCookies) Check(secret string) bool {
-	_, ok := p.find(secret)
+	_, ok := p.find(secret, Visit{})
 	return ok
 }
 
-// find は鍵の CookieKey（合えば最後に使った時刻を更新し、しばらく経っていれば保存し直す）
-func (p *ScreenCookies) find(secret string) (CookieKey, bool) {
+// find は鍵の CookieKey（合えば最後に使った時刻を更新し、しばらく経っていれば保存し直す）。
+// 名前を覚えていない鍵（名前を覚える前に作った物）は、使ったブラウザ v の名前を覚えて保存し直す（開いた所は作ったときの物のまま）
+func (p *ScreenCookies) find(secret string, v Visit) (CookieKey, bool) {
 	if secret == "" {
 		return CookieKey{}, false
 	}
@@ -236,7 +237,11 @@ func (p *ScreenCookies) find(secret string) (CookieKey, bool) {
 	for i := range p.keys {
 		if subtle.ConstantTimeCompare([]byte(p.keys[i].Hash), []byte(h)) == 1 {
 			p.keys[i].Used = now
-			if now.Sub(p.saved[h]) >= cookieUsedEvery {
+			named := p.keys[i].Browser == "" && p.keys[i].OS == "" && (v.Browser != "" || v.OS != "")
+			if named {
+				p.keys[i].Browser, p.keys[i].OS = v.Browser, v.OS
+			}
+			if named || now.Sub(p.saved[h]) >= cookieUsedEvery {
 				p.persist()
 			}
 			return p.keys[i], true
@@ -333,7 +338,7 @@ func (o Options) withCookie(h http.HandlerFunc) http.HandlerFunc {
 			http.Error(w, "cookie-required", http.StatusForbidden)
 			return
 		}
-		if k, ok := o.Cookies.find(c.Value); !ok || k.Role != CookieRoleUser {
+		if k, ok := o.Cookies.find(c.Value, visitOf(r)); !ok || k.Role != CookieRoleUser {
 			http.Error(w, "cookie-required", http.StatusForbidden)
 			return
 		}
