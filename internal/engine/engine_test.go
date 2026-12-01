@@ -834,6 +834,13 @@ func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
 		got.Items[0].Item != "@matomezu/box:shape-group" || got.Items[0].Size <= 0 || strings.Contains(string(out), "c1") {
 		t.Fatalf("AIPageOutline = %s, %v", out, err)
 	}
+	// 背景を持つタイプのページは、目次でも背景の形を見せず、背景の文字だけにする（AIPage と同じ）
+	background := `{"kind":"page","id":"p3","type":"@matomezu/drawing:drawing","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","items":[],"slide":[` +
+		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}}]}`
+	hidden, err := e.AIPageOutline(json.RawMessage(background))
+	if err != nil || strings.Contains(string(hidden), `"slide"`) || !strings.Contains(string(hidden), "社外秘") {
+		t.Fatalf("AIPageOutline of a page with a background = %s, %v", hidden, err)
+	}
 	noItems := `{"kind":"page","id":"p2","type":"@matomezu/markdown:markdown","title":"M","text":"# M"}`
 	same, err := e.AIPageOutline(json.RawMessage(noItems))
 	if err != nil || string(same) != noItems {
