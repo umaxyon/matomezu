@@ -35,6 +35,8 @@ type Manifest struct {
 	// 【ユーザー指示】作ったときのプラグイン API の版。プラグインを配ったあと、本体の版と合うかを確かめるためのフィールドで、外の作り手が書く約束（matomezu.json の形）の一部。
 	// 比べる相手のプラグイン API の版と、合わないときの扱いは決めていないので、ホストは読むだけで比べない。使う所が無くても、要らない物として消さない
 	PluginAPI string `json:"pluginApi,omitempty"`
+	// Dependencies は依存先プラグイン: 使うほかの追加プラグインの id と版の範囲（npm と同じ書き方。^1.2.0 など）
+	Dependencies map[string]string `json:"dependencies,omitempty"`
 }
 
 // Bundle は変換した追加プラグイン 1 つ
@@ -117,6 +119,9 @@ func readManifest(dir string) (Manifest, error) {
 	}
 	if !versionPattern.MatchString(m.Version) {
 		return m, fmt.Errorf("plugin %s: %s: version %q is not a semver version (such as 1.2.0)", dir, ManifestFile, m.Version)
+	}
+	if err := checkDependencies(m); err != nil {
+		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
 	for _, entry := range []string{m.Engine, m.UI} {
 		if filepath.IsAbs(entry) || !filepath.IsLocal(entry) {
