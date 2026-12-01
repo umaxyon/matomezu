@@ -78,9 +78,13 @@ test("ページタブの＋でディレクトリ構成図を選ぶとダイア�
   expect(rowNames()).toEqual(["proj"])
 })
 
-test("道具の組は鉛筆とハンド（初めは鉛筆）", () => {
+test("道具の組は鉛筆・ハンド・鳥（初めは鉛筆）", () => {
   const { store } = setup()
-  expect(toolsIn(store.catalog.core, "@matomezu/dir:dir")).toEqual(["@matomezu/dir:pencil", "@matomezu/base:hand"])
+  expect(toolsIn(store.catalog.core, "@matomezu/dir:dir")).toEqual([
+    "@matomezu/dir:pencil",
+    "@matomezu/base:hand",
+    "@matomezu/base:bird",
+  ])
 })
 
 test("行を上から並べ、中身のあるフォルダには ▸・▾ を出す。押すと閉じて中身の行を隠し、データに残す。ハンドでも押せる", () => {

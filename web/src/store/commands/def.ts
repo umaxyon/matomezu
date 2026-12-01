@@ -19,7 +19,8 @@ import type { AskedOutermost } from "../../core/inspect"
 import type { Books } from "../../core/library"
 import type { ArgsOf } from "../../core/perform"
 import type { ItemPage } from "../../core/placed"
-import type { RecordReader } from "../../core/record-source"
+import { type RecordReader, type RecordSource, sourceOf } from "../../core/record-source"
+import type { Records } from "../../core/records"
 import type { BinderEntry, Book } from "../../core/schema/book"
 import type { Settings } from "../../core/settings"
 import { NO_PAGE, NO_PAPER, NOTHING_OPENED, type Stage, shownPageId, toPaper } from "../../core/stage"
@@ -171,7 +172,10 @@ const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 // コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・道具のアイコンなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）
-const workspaces = new WeakMap<CommandContext, { workspace: Workspace; stage: string; books: Books }>()
+const workspaces = new WeakMap<
+  CommandContext,
+  { workspace: Workspace; stage: string; books: Books; records: Records }
+>()
 
 // ctx に、ステージの並び workspace から紙の上の点を求める toPaper を足した、コマンドの文脈（books は、開けるブックの一覧）
 export function withWorkspace(
@@ -179,6 +183,7 @@ export function withWorkspace(
   workspace: Workspace,
   stageId: string,
   books: Books,
+  records: Records,
 ): CommandContext {
   const full: CommandContext = {
     ...ctx,
@@ -187,7 +192,7 @@ export function withWorkspace(
       return stage ? toPaper(stage, p) : NO_PAPER
     },
   }
-  workspaces.set(full, { workspace, stage: stageId, books })
+  workspaces.set(full, { workspace, stage: stageId, books, records })
   return full
 }
 
@@ -204,6 +209,9 @@ export function askedIn(ctx: CommandContext): AskedOutermost | undefined {
   const binder = ctx.outsideBinder
   return binder === NO_OUTSIDE_BINDER ? asked : { ...asked, binder }
 }
+
+// コマンドの文脈 ctx の、今のレコードの読み口（道具を使えるかを、認可ステップにレコードを読ませて問うため。プラグイン API の文脈には出さない）
+export const recordSourceOf = (ctx: CommandContext): RecordSource => sourceOf(workspaces.get(ctx)?.records ?? {})
 
 // コマンドの文脈 ctx の、開けるブックの一覧（プラグイン API の文脈には出さない。base のコマンドが、開いていないブックの名前を読む）
 export const booksOf = (ctx: CommandContext): Books => workspaces.get(ctx)?.books ?? {}

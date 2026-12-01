@@ -89,7 +89,7 @@ test("ページの設定のダイアログで伸びる向きを選ぶと、確�
   expect(top()).toBe(24)
 })
 
-test("ツリーの道具の組は編集とハンド（初めは編集）。編集の道具の間は紙をずらさない", () => {
+test("ツリーの道具の組は編集・ハンド・鳥（初めは編集）。編集の道具の間は紙をずらさない", () => {
   const { store } = setup()
   act(() => {
     expect(
@@ -100,7 +100,11 @@ test("ツリーの道具の組は編集とハンド（初めは編集）。編�
       }),
     ).toBe(true)
   })
-  expect(toolsIn(store.catalog.core, "@matomezu/tree:tree")).toEqual(["@matomezu/tree:edit", "@matomezu/base:hand"])
+  expect(toolsIn(store.catalog.core, "@matomezu/tree:tree")).toEqual([
+    "@matomezu/tree:edit",
+    "@matomezu/base:hand",
+    "@matomezu/base:bird",
+  ])
   expect(keepsPan(store.catalog.core, "@matomezu/tree:edit")).toBe(true)
   expect(keepsPan(store.catalog.core, "@matomezu/base:hand")).toBe(false)
   fireEvent.click(screen.getByRole("button", { name: "編集ツール" }))

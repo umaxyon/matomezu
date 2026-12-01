@@ -160,6 +160,7 @@ import { MARK, MARK_ADD, MARK_READ, MARK_REMOVE } from "./mark"
 import { SOFT_BREAK } from "./markdown"
 import { type MINIMAP_DRAWN, MINIMAP_STATES } from "./minimap"
 import {
+  BIRD_TOOL,
   NOTE,
   NOTE_ADD,
   NOTE_EXPIRY,
@@ -708,7 +709,7 @@ export const BASE = defineBuiltin(
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
-    tools: [SELECT_TOOL, HAND_TOOL],
+    tools: [SELECT_TOOL, HAND_TOOL, BIRD_TOOL],
     permissions: [
       LOCK,
       WORKER_BOOK,
@@ -1082,6 +1083,7 @@ declare module "../../core/catalog" {
   interface ToolTable {
     "@matomezu/base:select": typeof SELECT_TOOL
     "@matomezu/base:hand": typeof HAND_TOOL
+    "@matomezu/base:bird": typeof BIRD_TOOL
   }
   interface SkinTable {
     "@matomezu/base:dark": typeof DARK
