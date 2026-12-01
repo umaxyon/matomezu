@@ -156,6 +156,7 @@ import {
   NOTE_ADD,
   NOTE_EXPIRY,
   NOTE_KEYS,
+  NOTE_LAST_RECIPIENT,
   NOTE_OPEN,
   NOTE_READ,
   NOTE_REMOVE,
@@ -875,6 +876,7 @@ export const BASE = defineBuiltin(
       ...STAGE_STATES,
       ...MINIMAP_STATES,
       ...MAIL_STATES,
+      NOTE_LAST_RECIPIENT,
       NOTE_STAND,
       ...MARK_STATES,
       ...CONTEXT_MENU_STATES,
@@ -1197,6 +1199,7 @@ declare module "../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/base:search": typeof SEARCH_STATE
+    "@matomezu/base:note-last-recipient": typeof NOTE_LAST_RECIPIENT
     "@matomezu/base:note-stand": typeof NOTE_STAND
     "@matomezu/base:search-at": typeof SEARCH_AT_STATE
     "@matomezu/base:search-pick": typeof SEARCH_PICK_STATE

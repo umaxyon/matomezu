@@ -113,6 +113,28 @@ test("送り先の並びは参加中の AI のワークルームの名前で、�
   expect(await read(west)).toMatchObject({ ok: true })
 })
 
+test("付けた伝言は、吹き出しの頭に送り先の鳥の顔（乗せると送り先の名前）を出し、開くと送り先を読むだけの 1 行で出す。次に「AIに伝える」を開くと、前に付けた送り先を選んである", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await joinedAiIn(page, "東の部屋")
+  await joinedAiIn(page, "西の部屋", "suzume")
+  await addBox(page, 200, 150, "一")
+  await addBox(page, 200, 400, "二")
+  const one = items(page).filter({ hasText: "一" })
+  await writeNote(page, one, "西へ", "西の部屋")
+  await expect(page.getByTitle("西の部屋への伝言")).toBeVisible()
+  await page.getByRole("button", { name: "伝言を開く" }).click()
+  const line = noteStand(page).locator("[data-note-recipient]")
+  await expect(line).toHaveText(/送り先\s*西の部屋/)
+  await expect(noteStand(page).getByRole("radio")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await openTell(page, items(page).filter({ hasText: "二" }))
+  await expect(
+    tellStand(page).getByRole("group", { name: "送り先", exact: true }).getByRole("radio", { name: "西の部屋" }),
+  ).toBeChecked()
+})
+
 test("参加中の AI がいなければ「AIに伝える」は押せない。スタンドを開いている間に AI がいなくなると、送り先の代わりに知らせを出し、示すも伝言も押せない", async ({
   page,
 }) => {

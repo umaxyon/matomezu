@@ -199,12 +199,21 @@ export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-
 // 送り先をまだ選んでいない値（スタンドが、選べる行の先頭を選んでいるものとして出す）
 export const NO_RECIPIENT = ""
 
+// この窓で前に選んだ送り先（「AIに伝える」を開いたときに選んでおく。選び直したときと、付けたときに書く）
+export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note-last-recipient", scope: "window" })
+
 // 新しく書く伝言か
 export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandState, { note: typeof NEW_NOTE }> =>
   stand.note === NEW_NOTE
 
 // 伝言のコマンド: 右クリックで押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。UI マッピングの anchorMenu に置く。
 // 付ける先は、押した物が選んでいる物のうちなら選んでいる物の全部（押した物を最後に）、でなければ押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
+// ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
+const lastRecipient = (ctx: CommandContext): string => {
+  const last = ctx.pluginState(NOTE_LAST_RECIPIENT)
+  return last === NO_STATE ? NO_RECIPIENT : last
+}
+
 export const TELL_AI = kit.defineCommand({
   id: "tell-ai",
   title: "Tell AI",
@@ -216,7 +225,7 @@ export const TELL_AI = kit.defineCommand({
       page,
       note: NEW_NOTE,
       anchors: anchorsFor(anchor, ctx.stage.selection),
-      workroom: NO_RECIPIENT,
+      workroom: lastRecipient(ctx),
       text: "",
     }))
   },
@@ -281,6 +290,7 @@ export const NOTE_SEND = kit.defineCommand({
       a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("The note was refused")) })
       return
     }
+    if (send.action === NOTE_ADD.id) a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
     a.resetPluginState(NOTE_STAND)
   },
   when: ctx => sendIn(ctx) !== null,

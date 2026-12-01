@@ -1,0 +1,17 @@
+/* 吹き出しの頭の鳥の顔: 文の始めに並べる */
+.face {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: middle;
+  line-height: 0;
+}
+/* 送り先を読むだけの 1 行 */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.label {
+  color: var(--skin-text-muted);
+}
