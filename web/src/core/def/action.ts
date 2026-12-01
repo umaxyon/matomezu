@@ -548,7 +548,7 @@ export interface ActionDef<
   receives?: T extends SubjectId ? Receives : never
   // レシーバーに送ってよいプラグイン（ReceivesFrom。省けば own）。receives を書いたアクションだけが書ける
   receivesFrom?: T extends SubjectId ? ReceivesFrom : never
-  // 利用者が見ていなくても受けるレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
+  // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
   // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
   unattended?: T extends SubjectId ? true : never
   // 画面の窓を開いて常駐につながったときに、その窓が利用者として 1 度行う。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。

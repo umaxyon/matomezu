@@ -248,7 +248,7 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	if e == nil {
 		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
 	}
-	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）と、利用者が見ていなくても受けるレシーバー宛てのほかは断る（送ったホストは持って、窓が開いたら送り直す）。
+	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）と、留守受けレシーバー宛てのほかは断る（送ったホストは持って、窓が開いたら送り直す）。
 	// 返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
 	if env.Cancel == "" && !h.unattendedReceiver(env) && h.noWindow(time.Now()) {
 		h.mu.Lock()

@@ -1,5 +1,5 @@
 // 送信箱: 利用者がペアリングしたホストの利用者（受け手）へ書いた手紙（レター）のレコードの種類と、送る・受ける・届かなかった・消すのアクション。
-// 送ると、受け手のホストの郵便の受け口（mail-receive。利用者が見ていなくても受けるレシーバー）へ 1 通を送り、画像は封筒に添えて受け手のホストが取る。
+// 送ると、受け手のホストの郵便を受けるレシーバー（mail-receive。留守受けレシーバー）へ 1 通を送り、画像は封筒に添えて受け手のホストが取る。
 // 届かなかったら（つながらない・断られた など、どの理由でも）、レターを下書きに戻して理由を残す。届いた事は知らせが無いので、送ったままを届いたとみなす。
 // 送ったレターは OUTBOX_SENT_MAX 通まで（超えたら古い物から消す）。下書きは消さない。下書きは送り先と題が無くてもよい（書くダイアログを閉じたときの中身）
 
@@ -60,7 +60,7 @@ export const OUTBOX_LETTER = kit.defineSubject({
   assetsOf: record => imagesIn((record as { images?: unknown } | null)?.images),
 })
 
-// 受け手が受ける 1 通の形（受け口の引数）
+// 受け手が受ける 1 通の形（郵便を受けるレシーバーの引数）
 const SENT_TITLE = z.string().trim().min(1).max(LETTER_TITLE_MAX)
 const ReceivedLetterArgs = z.strictObject({
   title: SENT_TITLE,
@@ -68,8 +68,8 @@ const ReceivedLetterArgs = z.strictObject({
   images: LetterImagesSchema.optional(),
 })
 
-// 受け手のホストの郵便の受け口: そのホストの利用者が送った 1 通を、手紙の郵便にして郵便箱に入れる。
-// 利用者が見ていなくても受ける（窓が無い間も・そのホストのプラグインメッセージを受けない間も）ので、ほかへは何も送らない
+// 受け手のホストの郵便を受けるレシーバー: そのホストの利用者が送った 1 通を、手紙の郵便にして郵便箱に入れる。
+// 留守受けレシーバー（窓が無い間も・そのホストのプラグインメッセージを許可していなくても行う）なので、ほかへは何も送らない
 export const MAIL_RECEIVE = kit.defineAction({
   id: "mail-receive",
   title: "Receive mail",

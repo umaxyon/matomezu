@@ -1,5 +1,5 @@
-// 送信箱のレター（ペアリングしたホストの利用者へ書いた手紙）: 送るとレターを「送った」にして受け手のホストの郵便の受け口へ 1 通を送り、届かなかったら下書きに戻す。
-// 受け口は、そのホストの利用者が送った 1 通を手紙の郵便にし（送り手のホスト fromHost）、ほかへは何も送らない（利用者が見ていなくても受けるので）
+// 送信箱のレター（ペアリングしたホストの利用者へ書いた手紙）: 送るとレターを「送った」にして受け手のホストの郵便を受けるレシーバーへ 1 通を送り、届かなかったら下書きに戻す。
+// このレシーバーは、そのホストの利用者が送った 1 通を手紙の郵便にし（送り手のホスト fromHost）、ほかへは何も送らない（留守受けレシーバーなので）
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Received } from "../../../web/src/core/def/action"
@@ -33,7 +33,7 @@ const ctxOf = (actor: Actor, received?: Received) => ({
   ...(received ? { received } : {}),
 })
 
-test("送ると、送ったレターを作り、受け手のホストの受け口へ、画像を添えた 1 通を送る（届かなければ届かなかった結果でそのレターに戻る）", () => {
+test("送ると、送ったレターを作り、受け手のホストの郵便を受けるレシーバーへ、画像を添えた 1 通を送る（届かなければ届かなかった結果でそのレターに戻る）", () => {
   const world = worldOf(newStore().state.getState())
   const done = performIn(
     world,
@@ -96,7 +96,7 @@ test("届かなかった結果で、送ったレターは理由を添えて下�
   expect(draft.ok).toBe(true)
 })
 
-test("受け口は、ペアリングしたホストの利用者が送った 1 通を、そのホストを送り手にした手紙の郵便にする。そのホストの AI が送った物は受けない", () => {
+test("郵便を受けるレシーバーは、ペアリングしたホストの利用者が送った 1 通を、そのホストを送り手にした手紙の郵便にする。そのホストの AI が送った物は受けない", () => {
   const world = worldOf(newStore().state.getState())
   const host: Actor = { kind: "paired-host", hostId: HOST }
   const args = { title: "崩れ", body: "見て", images: [IMAGE] }
@@ -123,14 +123,14 @@ test("受け口は、ペアリングしたホストの利用者が送った 1 �
   expect(fromAI.ok).toBe(false)
 })
 
-test("郵便の受け口は、利用者が見ていなくても受けるレシーバー。手紙の郵便とレターは、添えた画像を指す", () => {
+test("郵便を受けるレシーバーは、留守受けレシーバー。手紙の郵便とレターは、添えた画像を指す", () => {
   expect(unattendedReceivers(CORE_CATALOG)).toEqual([RECEIVE])
   const mailDef = CORE_CATALOG.subjects.get(MAIL)!
   expect(mailDef.assetsOf?.({ mail: "@matomezu/base:letter", props: { images: [IMAGE] } })).toEqual([IMAGE])
   expect(CORE_CATALOG.subjects.get(OUTBOX)!.assetsOf?.({ images: [IMAGE] })).toEqual([IMAGE])
 })
 
-test("利用者が見ていなくても受けるレシーバーは、ビルトインプラグインだけが持てる（E328）", () => {
+test("留守受けレシーバーは、ビルトインプラグインだけが持てる（E328）", () => {
   const added: Plugin = { id: "@ex/u", actions: [{ ...MAIL_RECEIVE, id: "@ex/u:receive" } as never] }
   expect(() => assemble([...BUILTIN, added])).toThrow("E328")
 })
