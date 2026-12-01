@@ -241,3 +241,36 @@ func TestAVisitorWindowSeesARealWriteTrimmed(t *testing.T) {
 		t.Fatalf("data for a visitor = %v %s", data, shown)
 	}
 }
+
+// ビジターに返すアセットは、見せる物（ページ・値を渡す設定の項目・見せる種類のレコード）が指す物だけ。見せない種類のレコードだけが指す物と、どこからも指されない物は返さない
+func TestAVisitorGetsOnlyTheAssetsOfWhatItSees(t *testing.T) {
+	t.Parallel()
+	h, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	asset := func(w int) string {
+		a, err := h.ImportAsset(rasterBytes(t, "png", w, 3))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Asset
+	}
+	avatar, peer, loose := asset(3), asset(4), asset(5)
+	args, _ := json.Marshal(map[string]any{"values": map[string]any{"@matomezu/base:avatar": avatar}})
+	if out, err := h.Perform(performOne("@matomezu/base:settings-set", args, nil)); err != nil || !out.OK {
+		t.Fatalf("settings-set: %v %+v", err, out)
+	}
+	const pairedHost = "@matomezu/network:paired-host"
+	h.mu.Lock()
+	if kind, ok := h.kinds[pairedHost]; !ok || kind.Visitor {
+		t.Fatalf("paired hosts: known %v, shown to visitors %v", ok, kind.Visitor)
+	}
+	if h.recordTables[pairedHost] == nil {
+		h.recordTables[pairedHost] = map[string]recordEntry{}
+	}
+	h.recordTables[pairedHost]["h1"] = recordEntry{body: json.RawMessage(`{"avatar":"` + peer + `"}`), version: 1}
+	h.mu.Unlock()
+	for id, want := range map[string]bool{avatar: true, peer: false, loose: false} {
+		if seen, err := h.VisitorSeesAsset(id); err != nil || seen != want {
+			t.Errorf("visitor sees %s = %v, %v; want %v", id, seen, err, want)
+		}
+	}
+}

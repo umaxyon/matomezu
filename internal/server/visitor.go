@@ -105,3 +105,42 @@ func (h *Hub) visitorCounters(v any) any {
 	}
 	return out
 }
+
+// VisitorSeesAsset は、アセット id を、ビジターに返してよいか: どれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
+// 一度返してよいと分かった id は覚える（ビジターはもう見た物なので、指す物が消えても返す）。覚えていない id のときだけ数え直す
+func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.visitorAssets[id] {
+		return true, nil
+	}
+	bodies := make([]json.RawMessage, 0, len(h.pages))
+	for _, p := range h.pages {
+		bodies = append(bodies, p.body)
+	}
+	records := map[string]map[string]json.RawMessage{}
+	for subject, table := range h.recordTables {
+		if !h.kinds[subject].Visitor {
+			continue
+		}
+		records[subject] = make(map[string]json.RawMessage, len(table))
+		for rid, r := range table {
+			records[subject][rid] = r.body
+		}
+	}
+	settings, err := h.engine.VisitorSettings(h.settings)
+	if err != nil {
+		return false, err
+	}
+	used, err := h.engine.AssetsInUse(bodies, settings, records)
+	if err != nil {
+		return false, err
+	}
+	if h.visitorAssets == nil {
+		h.visitorAssets = map[string]bool{}
+	}
+	for _, u := range used.IDs {
+		h.visitorAssets[u] = true
+	}
+	return h.visitorAssets[id], nil
+}
