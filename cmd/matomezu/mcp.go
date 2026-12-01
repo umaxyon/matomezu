@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,7 +55,12 @@ func (c *mcpCmd) Run() error {
 			}
 		}()
 	}
-	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, version, mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi}, gitBranch, host, hostSpace(host), session, sessionPid(c.SessionEndsWith, host), sessionPidSpace(c.SessionEndsWith), mcp.Meta{Session: c.MetaSession, Model: c.MetaModel}, strings.TrimSpace(devNotUsedNote(c.devDir())+" "+usedNote(h, s)))
+	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, version, mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi}, gitBranch, host, hostSpace(host), session, sessionPid(c.SessionEndsWith, host), sessionPidSpace(c.SessionEndsWith), mcp.Meta{Session: c.MetaSession, Model: c.MetaModel}, joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)))
+}
+
+// joinNotes は、MCP が AI に見せる知らせ notes のうち、空でない物を空白でつないだ物
+func joinNotes(notes ...string) string {
+	return strings.Join(slices.DeleteFunc(notes, func(n string) bool { return n == "" }), " ")
 }
 
 // devDir は、配る版が開発のリポジトリの中で呼ばれたかを見るフォルダ

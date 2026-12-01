@@ -9,6 +9,7 @@ import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
 import { BOOKMARK_HOST, type BookmarksProps } from "./bookmarks/ui"
+import { CLOSE_REQUEST_ACTIONS, CLOSE_REQUEST_MARK } from "./close-request/ui"
 import { MENU_HOST } from "./context-menu/ui"
 import type { CornerStatusProps } from "./corner-status/ui"
 import { DIALOG_HOST } from "./dialog-host/ui"
@@ -187,6 +188,7 @@ export {
   MailMarkLabel,
   type MailMarkProps,
   type MailMarkTone,
+  MailNotice,
   useMailboxScreen,
 } from "./mail/ui"
 export {
@@ -216,12 +218,10 @@ export {
   useAskRefresh,
   useContextGauge,
   useOwnBookPages,
-  useVisitorRows,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,
   useWorkroomWorkerBook,
-  VisitorIcon,
   WorkerBookPages,
   type WorkroomActions,
 } from "./participant/ui"
@@ -428,6 +428,8 @@ export const BASE_UI = definePluginUi(BASE, {
     PROPOSAL_ACTIONS,
     PROPOSAL_MARK,
     QUESTION_MAIL_MARK,
+    CLOSE_REQUEST_ACTIONS,
+    CLOSE_REQUEST_MARK,
     FULL_TEXT_MODE,
     WIDE_SEARCH_TAB,
     MAIL_LAYER,
@@ -560,6 +562,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-actions": typeof PROPOSAL_ACTIONS
     "@matomezu/base:proposal-mark": typeof PROPOSAL_MARK
     "@matomezu/base:question-mail-mark": typeof QUESTION_MAIL_MARK
+    "@matomezu/base:close-request-actions": typeof CLOSE_REQUEST_ACTIONS
+    "@matomezu/base:close-request-mark": typeof CLOSE_REQUEST_MARK
     "@matomezu/base:wide-search-full-text": typeof FULL_TEXT_MODE
     "@matomezu/base:wide-search": typeof WIDE_SEARCH_TAB
     "@matomezu/base:mail-layer": typeof MAIL_LAYER

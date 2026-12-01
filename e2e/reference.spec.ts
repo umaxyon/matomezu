@@ -20,7 +20,9 @@ test.use({
   ],
 })
 
-test("参照のタブを押すと指す先のページが見るだけで描かれ、右クリックで参照元へ移動・削除ができる", async ({ page }) => {
+test("参照のタブを押すと指す先のページが見るだけで描かれ、右クリックで参照元へ移動・削除ができる", {
+  tag: "@chromium",
+}, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(bookScreenUrl("ref-a", "ref-a1"))
   await addBox(page, 200, 150, "元の箱")
@@ -166,7 +168,7 @@ test.describe("書庫の参照の行", () => {
     ],
   })
 
-  test("参照の行が参照のアイコンで並び、右クリックで参照元へ移動できる", async ({ page }) => {
+  test("参照の行が参照のアイコンで並び、右クリックで参照元へ移動できる", { tag: "@chromium" }, async ({ page }) => {
     await showPlacedBook(page)
     const inside = page.getByRole("list", { name: "置いたブック の中身" })
     await expect(inside.getByRole("button")).toHaveText(["設計", "全体図"])

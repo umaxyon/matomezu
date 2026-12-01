@@ -259,6 +259,10 @@ var migrations = []string{
 	`SELECT 1;`,
 	// 箱の文字（キャプション・本文）を、ブロックの並びにする（Go の移し替え。migrate_box_blocks.go）
 	`SELECT 1;`,
+	// 郵便の送り手に、そのワークルームの id（workroom）を足す（Go の移し替え。migrate_mail_sender_workroom.go）
+	`SELECT 1;`,
+	// ビジター（ワークルームを持たない、読むだけの AI）の参加者を消す（Go の移し替え。migrate_visitor_participants.go）
+	`SELECT 1;`,
 	// 送り先のワークルームを持たない伝言とマークを外す（Go の移し替え。migrate_recipientless_notes.go）
 	`SELECT 1;`,
 }
@@ -292,7 +296,9 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	48: addPairedHostLastConnected,
 	49: renamePairedHostNames,
 	50: boxesToBlocks,
-	51: dropRecipientlessNotes,
+	51: addMailSenderWorkroom,
+	52: dropVisitorParticipants,
+	53: dropRecipientlessNotes,
 }
 
 type sqliteStorage struct {

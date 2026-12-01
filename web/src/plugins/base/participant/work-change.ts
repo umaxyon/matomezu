@@ -144,7 +144,7 @@ function workChangeText(
   const head =
     now.kind === "idle"
       ? `Your workroom has no current work now${from ? ` (it was ${from})` : ""}.${former}${idle ? ` ${idle}` : ""} Your workdesk now shows your workroom's own worker book: read it (${desk}).`
-      : `${from ? `Your current work changed from ${from} to ${to}.${former}` : `Your current work is now ${to}.`} Read it: read_records with kind "${now.key.subject}" and id "${now.key.id}". Then read your worker book (the book of your current work): ${desk}. To write to the user about this work (to consult or to ask), add a page to that worker book with worker-page-add instead of making a book with book-create.`
+      : `${from ? `Your current work changed from ${from} to ${to}.${former}` : `Your current work is now ${to}.`} Read it: read_records with kind "${now.key.subject}" and id "${now.key.id}". Then read your worker book (the book of your current work): ${desk}. To write to the user about this work (to consult), add a page to that worker book with worker-page-add instead of making a book with book-create; to ask the user something, ask as you were told when you joined.`
   const afterSwitch = now.kind === "working" ? now.afterSwitch : undefined
   if (!handoff) return afterSwitch ? `${head} ${AFTER_SWITCH_TEXT[afterSwitch]}` : head
   const wait = `Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write the handoff page of ${from} with ${REFRESH_REQUEST_ID}, and your conversation is cleared.`
@@ -159,10 +159,10 @@ export const AFTER_SWITCH_TEXT: Record<AfterSwitch, string> = {
   wait: "Do not start it yet: wait for the user's instructions.",
 }
 
-// 作業のレコード（completesWork を持つ種類）が消えたら、同じ書き込みで、それを引継ぎ対象チケットに持つワークルームから外す
+// 作業のレコード（workClosed を持つ種類）が消えたら、同じ書き込みで、それを引継ぎ対象チケットに持つワークルームから外す
 // （書く先のワーカーブックも消える。FOLLOW_WORK_ENDED）
 export const FOLLOW_HANDOFF_GONE: FollowStepDef = {
-  watches: { having: "completesWork" },
+  watches: { having: "workClosed" },
   writes: [WORKROOM.id],
   reads: change => (change.after === "removed" ? [{ subject: WORKROOM.id, where: [] }] : []),
   follow: (change, ctx) => {

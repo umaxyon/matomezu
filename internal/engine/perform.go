@@ -73,7 +73,6 @@ type Input struct {
 type Actor struct {
 	Kind     string `json:"kind"`
 	Workroom string `json:"workroom,omitempty"`
-	As       string `json:"as,omitempty"`     // ビジターなら "visitor"（ワークルームは持たない。core の WireActor）
 	HostID   string `json:"hostId,omitempty"` // ペアリングしたホスト（Kind "paired-host"）なら、そのホストの id
 }
 

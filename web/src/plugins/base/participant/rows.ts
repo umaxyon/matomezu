@@ -87,57 +87,6 @@ export function workroomRows(input: {
   return [...rows.filter(r => r.admin), ...rows.filter(r => !r.admin)]
 }
 
-// ビジターの行（参加者リストのビジターの節の 1 行）: ワークルームを持たない、受け入れ済みの参加者。参加した順
-export interface VisitorRow {
-  participant: Participant
-  state: Exclude<WorkroomState, "empty">
-  model: string
-  branch: string | typeof NO_BRANCH
-  aiUi: string | typeof NO_AI_UI
-  calledAt: string | typeof NOT_CALLED
-  wake: WakeReach
-  contextUse: ContextUse | typeof NO_CONTEXT_USE
-}
-
-export function visitorRows(input: {
-  participants: readonly Participant[] // 要求が届いた順
-  ready: readonly string[]
-  live: Readonly<Record<string, ParticipantLive>>
-  calls: Readonly<Record<string, string>>
-}): VisitorRow[] {
-  return input.participants
-    .filter(p => participantCategory(p) === "visitor")
-    .sort((a, b) => (a.joinedAt ?? "").localeCompare(b.joinedAt ?? "") || a.id.localeCompare(b.id))
-    .map(participant => {
-      const live = input.live[participant.id]
-      const calledAt = input.calls[participant.id]
-      return {
-        participant,
-        state: input.ready.includes(participant.id) ? "ready" : "preparing",
-        model: shownModel(participant, live),
-        branch: live?.branch ? live.branch : NO_BRANCH,
-        aiUi: participant.aiUi ?? NO_AI_UI,
-        calledAt: calledAt ? calledAt : NOT_CALLED,
-        wake: live?.wake ?? "none",
-        contextUse: live?.contextUse ?? NO_CONTEXT_USE,
-      }
-    })
-}
-
-// 参加者区分: ワーカー（ワークルームに入っている。管理者もワーカー）・ビジター（ワークルームを持たない）。
-// 受け入れていない参加者は区分を持たない（NO_CATEGORY）。管理者かは管理者の印で決まる（adminRoomOf）
-export type ParticipantCategory = "worker" | "visitor"
-// 参加者区分を持たない（受け入れていない参加者の）ときの値
-export const NO_CATEGORY = "none"
-
-export function participantCategory(p: Participant): ParticipantCategory | typeof NO_CATEGORY {
-  if (p.state === "visitor") return "visitor"
-  return p.state === "joined" ? "worker" : NO_CATEGORY
-}
-
 // 管理者か: 管理者の印が指すワークルームに入っているワーカー（admin は adminRoomOf が答えるワークルームの id）
 export const isAdminParticipant = (p: Participant, admin: string | undefined): boolean =>
   p.state === "joined" && admin !== undefined && p.workroom === admin
-
-// ビジターの呼び名（ワークルームの名前が無いので、AI の名前と元のセッション名）
-export const visitorName = (p: Participant): string => (p.sessionName ? `${p.ai} / ${p.sessionName}` : p.ai)

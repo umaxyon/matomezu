@@ -4,6 +4,7 @@ import { BIRDS_MESSAGES } from "./birds/messages"
 import { BOOK_LOOK_MESSAGES } from "./book-look/messages"
 import { BOOK_NEW_MESSAGES } from "./book-new/messages"
 import { BOOKMARK_MESSAGES } from "./bookmarks/messages"
+import { CLOSE_REQUEST_MESSAGES } from "./close-request/messages"
 import { MENU_MESSAGES } from "./context-menu/messages"
 import { CORNER_MESSAGES } from "./corner-status/messages"
 import { DIALOG_MESSAGES } from "./dialog-host/messages"
@@ -66,6 +67,7 @@ export const BASE_MESSAGES = joinMessages(
   LEFT_SIDE_PANEL_MESSAGES,
   MAIL_MESSAGES,
   ANSWER_SHEET_MESSAGES,
+  CLOSE_REQUEST_MESSAGES,
   BOOKMARK_MESSAGES,
   SCRAP_MESSAGES,
   WIDE_SEARCH_MESSAGES,

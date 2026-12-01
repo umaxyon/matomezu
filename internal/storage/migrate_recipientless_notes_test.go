@@ -8,7 +8,7 @@ import (
 // 送り先の無い伝言とマークを外し、送り先の有る物とほかの種類は残す。全部外れたページの行は消す
 func TestRecipientlessNotesAreDropped(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 51,
+	beforeMigration(t, path, 53,
 		`INSERT INTO page_annotations VALUES
 			('p1', '[{"id":"a","annotation":"@matomezu/base:note","anchors":["x"],"props":{"text":"t"}},`+
 			`{"id":"b","annotation":"@matomezu/base:note","anchors":["x"],"props":{"text":"t","workroom":"w1"}},`+

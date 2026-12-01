@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -117,5 +118,40 @@ func TestDevNotUsedNote(t *testing.T) {
 	t.Setenv(home.EnvHome, "")
 	if got := devNotUsedNote(t.TempDir()); got != "" {
 		t.Errorf("outside a repository: %q", got)
+	}
+}
+
+// 開発の常駐のエンジンが、リポジトリの今の engine.js より前に作った物なら知らせる（pull のあとの作り直し忘れ）。
+// 同じ印・常駐が印を書いていない・engine.js が無い・根が無い（配る版・リポジトリの外）ときは知らせない
+func TestDevStaleNote(t *testing.T) {
+	repo := t.TempDir()
+	js := filepath.Join(repo, "internal", "engine", "engine.js")
+	if err := os.MkdirAll(filepath.Dir(js), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(js, []byte("new engine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	now := engine.PrintOf([]byte("new engine"))
+	old := engine.PrintOf([]byte("old engine"))
+	for _, c := range []struct {
+		name  string
+		root  string
+		s     *home.Server
+		stale bool
+	}{
+		{"same engine", repo, &home.Server{Engine: now}, false},
+		{"older engine", repo, &home.Server{Engine: old}, true},
+		{"server that writes no print", repo, &home.Server{}, false},
+		{"no engine.js", t.TempDir(), &home.Server{Engine: old}, false},
+		{"no root", "", &home.Server{Engine: old}, false},
+	} {
+		got := devStaleNote(c.root, c.s)
+		if c.stale != (got != "") {
+			t.Errorf("%s: %q", c.name, got)
+		}
+		if c.stale && !strings.Contains(got, repo) {
+			t.Errorf("%s: the note does not name the repository: %q", c.name, got)
+		}
 	}
 }
