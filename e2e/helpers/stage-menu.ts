@@ -22,8 +22,34 @@ export async function fromMenu(page: Page, name: string, i = 0) {
 }
 
 // i 番目のステージのフッタメニューのボタン name を押す。重いときは、止まって見えたあとに下の行が動いてメニューが下がることがあるので、押せるまで乗せ直す
-export async function pickFromMenu(page: Page, name: string, i = 0) {
+export const pickFromMenu = (page: Page, name: string, i = 0) => pickInFooterMenu(page, () => fromMenu(page, name, i))
+
+// find（メニューを上げて、フッタメニューの中のボタンを返す）で出したボタンを、押せるまで出し直して押す。
+// 重いと、押せて画面が変わったのに click が時間切れで投げることがある。押せたかは click が届いたかで見て、押せたあとは押し直さない
+// （押し直すと、押して消えたボタン（「画面を分割」など）を待ち続けるか、切り替えのボタンを押し戻す）
+export async function pickInFooterMenu(page: Page, find: () => Promise<Locator>) {
+  await page.evaluate(() => {
+    const w = window as { pickedInFooterMenu?: boolean; watchingFooterMenu?: boolean }
+    w.pickedInFooterMenu = false
+    if (w.watchingFooterMenu) return
+    w.watchingFooterMenu = true
+    document.addEventListener(
+      "click",
+      e => {
+        if (e.target instanceof Element && e.target.closest("[data-book-name] + div button"))
+          w.pickedInFooterMenu = true
+      },
+      true,
+    )
+  })
+  const picked = () => page.evaluate(() => (window as { pickedInFooterMenu?: boolean }).pickedInFooterMenu === true)
   await expect(async () => {
-    await (await fromMenu(page, name, i)).click({ timeout: 2_000 })
+    if (await picked()) return
+    const item = await find()
+    try {
+      await item.click({ timeout: 2_000 })
+    } catch (e) {
+      if (!(await picked())) throw e
+    }
   }).toPass()
 }

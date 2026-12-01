@@ -1,5 +1,5 @@
 // 利用者の答えを待つ郵便: 郵便の種類の定義に、base が拡張ポイントで書き足すメソッド awaitsUser（と読む種類 awaitsUserReads）。
-// 答えを待つ郵便は、郵便箱のほかに、送った AI のワークルームの、参加者リストの行にも出す（MailNotice）
+// 答えを待つ郵便は、郵便箱のほかに、送った AI のワークルームの、参加者リストの行の知らせにも出す（MailNotice。出す物は shownInNotice）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { RecordReader } from "../../../core/record-source"
 import { narrowed } from "../participant/activity"
@@ -33,3 +33,8 @@ export function awaitingMailsFrom(
     return def?.awaitsUser?.(m, narrowed(read, def.awaitsUserReads ?? [])) ?? false
   })
 }
+
+// 知らせに出す、答えを待つ郵便 mail か: 知らせの吹き出しで答えるボタンのある種類（answersInNotice）は答えるまで出し、
+// ほかの種類（クエスチョン郵便のように行き先で答える物）は、行き先を見るまで出す
+export const shownInNotice = (mail: Mail, answersInNotice: (kind: string) => boolean): boolean =>
+  answersInNotice(mail.mail) || !mail.visitedAt

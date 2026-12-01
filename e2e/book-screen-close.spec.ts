@@ -2,6 +2,7 @@
 // 窓いっぱいの間の □ は、並びに戻す・上下に分ける。閉じるで前のスクリーンへ戻る。分割で開くブックスクリーンは、右から滑り込む
 import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { motionAt, passesMidway, track } from "./helpers/motion"
 import { pickFromMenu } from "./helpers/stage-menu"
 
@@ -151,7 +152,7 @@ test("ブックスクリーンと並んだコントロールセンターの書�
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(1)
   await settled(page)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
 
   // 分割で開く: 上の段（コントロールセンター）が、開いたブックスクリーンに替わる
@@ -231,7 +232,7 @@ test("下の段にだけブックスクリーンがあるとき、書庫から�
   await line.click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await settled(page)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
   await library.getByRole("button", { name: "残課題" }).click()
   const width = await page.evaluate(() => innerWidth)
@@ -272,7 +273,7 @@ test("書庫の行の右クリックのメニューの「開く」の下に「�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
   const row = library.getByRole("button", { name: "残課題" })
   await row.click({ button: "right" })

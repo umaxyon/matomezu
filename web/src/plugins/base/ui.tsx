@@ -44,7 +44,7 @@ import {
   PROPOSAL_MARK,
 } from "./mail/ui"
 import { MARK_ICON, MARK_LAYER } from "./mark/ui"
-import { FOLDED_NOTE_STATUS, NOTE_ICON, NOTE_LAYER, NOTE_PANEL, NOTE_READ_NOTICE, READ_NOTE_STATUS } from "./note/ui"
+import { FOLDED_NOTE_STATUS, NOTE_ICON, NOTE_LAYER, NOTE_READ_NOTICE, READ_NOTE_STATUS } from "./note/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
 import type { AnnotationIconProps } from "./outbox/ui"
 import { OUTBOX, OUTBOX_BUTTON } from "./outbox/ui"
@@ -58,7 +58,7 @@ import {
   PRINT_PREVIEW_SETTING_VIEWS,
   SHEET_CONTENT,
 } from "./print-preview/ui"
-import type { RecordOpener } from "./record-open/ui"
+import { RECORD_OPENER_CHECK, type RecordOpener } from "./record-open/ui"
 import { SEARCH_DIALOG } from "./search/ui"
 import {
   GENERAL_CATEGORY,
@@ -300,10 +300,8 @@ export {
   NO_RIGHT_SIDE_PANEL,
   RIGHT_SIDE_PANEL,
   useCloseRightSidePanel,
-  useFollowsSelection,
   useOpenRightSidePanel,
   useRightSidePanel,
-  useSetRightSidePanelCurrent,
 } from "./right-side-panel/ui"
 export type { SearchHit } from "./search/ui"
 export {
@@ -400,7 +398,6 @@ export const BASE_UI = definePluginUi(BASE, {
     REFERENCE_LAYER,
     STAND_LAYER,
     NOTE_LAYER,
-    NOTE_PANEL,
     MARK_LAYER,
     PRINT_AREA_TOGGLE,
     BACKGROUND_BAND,
@@ -457,6 +454,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
+  checks: [RECORD_OPENER_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
@@ -505,9 +503,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:bookmarks": BookmarksProps // しおりを出す種類ごとのウィジェット（何も描かず、しおりを置き場に渡す）
   }
   interface WidgetExtras {
-    // 右サイドパネルのスロットに置く中身の幅（px。開いているときの右サイドパネルの幅になる）と、
-    // ステージの選択に従うか（followsSelection。従う中身を出している間は、付いた先がステージの選択になり、開いたステージの中を押しても閉じない）
-    rightSidePanel?: { width: number; followsSelection?: boolean }
+    // 右サイドパネルのスロットに置く中身の幅（px。開いているときの右サイドパネルの幅になる）
+    rightSidePanel?: { width: number }
     // 左サイドパネルのタブ（どのスロットにも置かない）の名前（文言の鍵）と、開くボタンとタブに出す数（未読など）を読むフック（無ければ出さない）
     // scope は、タブが見せる物の範囲: "stage" なら開いた所のステージの物を見せ（中身はそのステージの中として描かれる）、"window" なら窓に 1 つの物
     leftSidePanel?: { title: MessageKey; useCount?: () => number; scope: "stage" | "window" }
@@ -540,7 +537,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:reference-layer": typeof REFERENCE_LAYER
     "@matomezu/base:stand-layer": typeof STAND_LAYER
     "@matomezu/base:note-layer": typeof NOTE_LAYER
-    "@matomezu/base:note-panel": typeof NOTE_PANEL
     "@matomezu/base:mark-layer": typeof MARK_LAYER
     "@matomezu/base:print-area-toggle": typeof PRINT_AREA_TOGGLE
     "@matomezu/base:background-band": typeof BACKGROUND_BAND

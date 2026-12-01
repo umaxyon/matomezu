@@ -6,7 +6,7 @@ import { findReference, NO_PAGE } from "../core/book"
 import type { CoreCatalog } from "../core/core-catalog"
 import { referencePage } from "../core/references"
 import { NOTHING_OPENED, type Stage } from "../core/stage"
-import { currentKindOf, recentBookScreen, screenOfStage, shownScreens } from "../core/window"
+import { currentKindOf, recentBookScreen, screenOfStage, shownRecords, shownScreens } from "../core/window"
 import { currentStage, MAX_STAGES } from "../core/workspace"
 import type { OpenTo } from "../store/actions"
 import { NO_STAGE } from "../store/dialogs"
@@ -36,12 +36,18 @@ const openedOf = (state: MatomezuState, stage: Stage) => {
 // 窓が見ているもの。current はカレントスクリーンの種類（ステージを並べるスクリーンなら book-screen、そうでなければ plain-screen）。
 // entry・page・mode（編集か印刷プレビューか）・selection は、いちばん最近カレントにしたブックスクリーンの、カレントのステージのもの（何も開いていなければ entry は無い）。
 // そのブックスクリーンが見えているスクリーンでなければ、それらを hidden に分けて添える（見えていない物として、常駐は開いたことにしない）。
-// ブックスクリーンが 1 枚も無ければ、bookScreen が NO_BOOK_SCREEN
+// ブックスクリーンが 1 枚も無ければ、bookScreen が NO_BOOK_SCREEN。
+// records は、見えているスクリーンが見せるレコード（種類 kind と id。カレントスクリーンの物は current: true）の並び（無ければ添えない）
 export const NO_BOOK_SCREEN = "none"
 export function viewOf(catalog: CoreCatalog, state: MatomezuState) {
+  const shown = shownRecords(catalog, state.window)
+  const records =
+    shown.length === 0
+      ? {}
+      : { records: shown.map(r => ({ kind: r.kind, id: r.id, ...(r.current ? { current: true } : {}) })) }
   const current = currentKindOf(state.window)
   const book = recentBookScreen(state.window)
-  if (!book) return { current, bookScreen: NO_BOOK_SCREEN }
+  if (!book) return { current, ...records, bookScreen: NO_BOOK_SCREEN }
   const ws = book.stages
   const stage = currentStage(ws)
   const screen = {
@@ -52,7 +58,9 @@ export function viewOf(catalog: CoreCatalog, state: MatomezuState) {
     canSplit: ws.stages.length < MAX_STAGES,
   }
   // そのブックスクリーンが見えていなければ、見えていない物として分ける
-  return shownScreens(catalog, state.window).includes(book.id) ? { current, ...screen } : { current, hidden: screen }
+  return shownScreens(catalog, state.window).includes(book.id)
+    ? { current, ...records, ...screen }
+    : { current, ...records, hidden: screen }
 }
 
 // 利用者が直している物（useEditLock）を、ページかブックの id → その中の物の id の並びにまとめたもの（常駐はこれを変える AI のアクションを断る）

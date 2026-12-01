@@ -1,8 +1,10 @@
-// 受信トレイの計算（base/mail/inbox.ts）: タブ（質問・AI・人）ごとの行は新しい順、未読の数はタブごとと、送り手ごとか合計、↑↓は端で止まる
+// 受信トレイの計算（base/mail/inbox.ts）: タブ（質問・AI・人）ごとの行は新しい順、未読の数はタブごとと、送り手ごとか合計、↑↓は端で止まる、全選択は範囲の郵便だけを全部チェックするか全部外す
 
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import {
+  checkAllState,
+  checkAllToggled,
   FIRST_SHOWN,
   inboxFrom,
   inboxOf,
@@ -72,4 +74,15 @@ test("受信トレイの範囲: 範囲を選んだあとに外から選ばれた
   expect(inboxFrom(rowsOf(130), "m70", { from: 60, anchor: "m3" })).toBe(60)
   // 消えた郵便を選んでいる: 選んでいないのと同じ
   expect(inboxFrom(rowsOf(130), "gone", { from: 90, anchor: NO_STATE })).toBe(90)
+})
+
+test("全選択: 範囲の郵便を全部チェックしていれば全部外し、一部かどれもなければ全部チェックする。範囲の外のチェックはそのまま", () => {
+  const page = ["a", "b", "c"]
+  expect(checkAllState(page, new Set())).toBe("none")
+  expect(checkAllState(page, new Set(["a", "x"]))).toBe("some")
+  expect(checkAllState(page, new Set(page))).toBe("all")
+  expect(checkAllState([], new Set(["x"]))).toBe("none")
+  expect([...checkAllToggled(page, new Set(["a", "x"]))].sort()).toEqual(["a", "b", "c", "x"])
+  expect([...checkAllToggled(page, new Set())].sort()).toEqual(["a", "b", "c"])
+  expect([...checkAllToggled(page, new Set(["a", "b", "c", "x"]))]).toEqual(["x"])
 })

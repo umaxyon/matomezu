@@ -1,45 +1,6 @@
-/* マークの種類を選ぶスタンド（鳥の絵を横に並べる） */
-.picker {
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  border: 1px solid var(--skin-border);
-  border-radius: 8px;
-  background: var(--skin-bubble);
-  box-shadow: var(--skin-shadow-2);
-}
-.pick {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-}
-.pick:hover,
-.pick:focus-visible {
-  background: var(--skin-btn-hover);
-}
-/* 種類を選ぶスタンドの鳥（足元を下の辺の真ん中に置く） */
-.pickBird {
-  position: relative;
-  width: 40px;
-  height: 40px;
-}
-.pickFrame {
-  margin-left: 20px;
-  margin-top: 40px;
-  pointer-events: none;
-}
-
-/* 送信トレイの行の絵: 鳥の顔 */
+/* 送信トレイの行の絵: 送り先のワークルームの鳥の顔 */
 .listedFace {
   display: block;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
-  background-size: cover;
 }

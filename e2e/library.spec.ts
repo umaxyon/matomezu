@@ -5,6 +5,7 @@ import { drawingPage, testBook } from "../test/lineup"
 import { BOOK_SCREEN_DEF, expect, joinedAiAuth, test, urlCurrentScreen, urlStages } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { keyLabel } from "./helpers/keys"
+import { openLibraryScreen } from "./helpers/library"
 import { storedBook, storedBooks } from "./helpers/stored"
 
 test("書庫でフォルダへ入るとパンくずが伸び、ブラウザの戻るで前のフォルダへ戻る。ブックを 2 回押すと新しいブックスクリーンで開く", async ({
@@ -24,7 +25,7 @@ test("書庫でフォルダへ入るとパンくずが伸び、ブラウザの�
   ).toMatchObject({
     ok: true,
   })
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   const path = page.getByRole("navigation", { name: "場所" })
   await expect(path.getByRole("button")).toHaveText(["書庫"])
@@ -59,7 +60,7 @@ test("ブックスクリーンが無い窓でも、書庫の「ブック新規�
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("button", { name: "ブック新規作成" }).click()
   const dialog = page.getByRole("dialog", { name: "新しいブック" })
   await dialog.getByLabel("ブックの名前").fill("書庫から作ったブック")
@@ -99,7 +100,7 @@ test("書庫のゴミ箱に、捨てたフォルダも並ぶ。選んだ行を�
   await trash(await folder("メモ箱", draft))
   await trash(draft)
 
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   await tree.getByRole("button", { name: "ゴミ箱", exact: true }).click()
   // ゴミ箱は、ツリーでは中を出さない
@@ -181,7 +182,7 @@ test("ゴミ箱から上書きで戻すと、前から在った物が消える�
   await made("@matomezu/base:entry-trash", { entry: old })
   const fresh = (await made("@matomezu/base:book-create", { title: "議事録", into: plan })).book
 
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   await page.getByRole("navigation", { name: "フォルダ" }).getByRole("button", { name: "ゴミ箱", exact: true }).click()
   const list = page.getByRole("list", { name: "ゴミ箱" })
   const row = list.getByRole("listitem").filter({ hasText: "議事録" }).filter({ hasText: "上書きの試しの企画" })
@@ -237,7 +238,7 @@ test("AI が書庫で変えた名前は、その入れ物のフォルダを見�
   const seen = (await made("@matomezu/base:book-create", { title: "見える前の名前", into: shown })).book
   const unseen = (await made("@matomezu/base:book-create", { title: "見えない前の名前", into: hidden })).book
 
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "見せる所" }).dblclick()
   const inside = page.getByRole("list", { name: "見せる所 の中身" })
@@ -276,7 +277,7 @@ test("書庫の右の枠の上のボタンで、元に戻す・やり直すが�
     .folder
   const book = (await made("@matomezu/base:book-create", { title: "ボタンの前の名前", into: folder })).book
 
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const undo = page.getByRole("button", { name: "書庫で元に戻す" })
   const redo = page.getByRole("button", { name: "書庫でやり直す" })
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ボタンの試しの所" }).dblclick()
@@ -312,7 +313,7 @@ test("書庫の「フォルダ新規作成」で開いているフォルダに�
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const name = page.getByRole("dialog").getByRole("textbox")
   await page.getByRole("button", { name: "フォルダ新規作成" }).click()
@@ -385,7 +386,7 @@ test("書庫の右の枠の上下の矢印は、描いた段の真上・真下�
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const rows = home.locator("[data-library-row]")
   // 最初の行の真下に描かれている行（同じ左の位置で、次の段）の名前
@@ -420,7 +421,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   const folder = (await made("@matomezu/base:folder-create", { title: "メニューの試しの所", into: "library-home" }))
     .folder
   await made("@matomezu/base:book-create", { title: "メニューの試しのブック", into: folder })
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const menu = page.getByRole("menu")
   // フォルダの行: 開く・中に作る・名前の変更・ゴミ箱
@@ -501,7 +502,7 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   await made("ドラッグ ア")
   await made("ドラッグ イ")
   await made("ドラッグ ア", box)
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   const icon = (name: string) => home.getByRole("button", { name, exact: true })
@@ -623,7 +624,7 @@ test("書庫のツリーで、ブックの中のページの名前を F2 で変�
   const b = (
     await made("@matomezu/base:book-create", { title: "中のページ乙", into: folder, page: { ...drawing, title: "丙" } })
   ).book
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   const row = (name: string) => tree.getByRole("button", { name, exact: true })
   const titlesIn = async (book: string) =>
@@ -691,7 +692,7 @@ test("書庫の検索は、名前に言葉を含む物を右の枠に並べる�
   ).toMatchObject({
     ok: true,
   })
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const field = page.getByRole("textbox", { name: "名前で検索" })
   const found = page.getByRole("list", { name: "見つかった物" })
   await field.fill("検索の試し")
@@ -764,7 +765,7 @@ test("書庫の検索の結果を押すと、ツリーがはみ出していて�
     last = (made.result as { folder: string }).folder
   }
   await aiPerform(page, { action: "@matomezu/base:book-create", args: { title: "一番下の帳面", into: last } })
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   const row = tree.getByRole("button", { name: "一番下の帳面", exact: true })
   await page.getByRole("textbox", { name: "名前で検索" }).fill("一番下の帳面")
@@ -789,7 +790,7 @@ test.describe("ブックごと読めないブック", () => {
   test("書庫の右の枠にもツリーにも出ない", async ({ page }) => {
     await page.goto("/")
     await page.bringToFront()
-    await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+    await openLibraryScreen(page)
     const list = page.getByRole("list", { name: "書庫 の中身" })
     await expect(list.getByRole("button", { name: /ドキュメント/ })).toBeVisible()
     await expect(list.getByRole("button", { name: /壊れたブック/ })).toHaveCount(0)
@@ -815,7 +816,7 @@ test.describe("読めないページ", () => {
   test("書庫のブックの中身に出ず、ブックのページタブにも出ない", async ({ page }) => {
     await page.goto("/")
     await page.bringToFront()
-    await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+    await openLibraryScreen(page)
     await page
       .getByRole("navigation", { name: "フォルダ" })
       .getByRole("button", { name: "混ざったブック", exact: true })
@@ -834,7 +835,7 @@ test("書庫のツリー・右の枠の行の外（余白）を押したあと�
 }) => {
   await page.goto("/")
   await page.bringToFront()
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const treeRows = tree.locator("[data-library-row]")
@@ -879,7 +880,7 @@ test("書庫で、ブックの中のページを右クリックのメニュー�
     on: { book: first.id },
   })
   expect(added).toMatchObject({ ok: true })
-  await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+  await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   await tree.getByRole("button", { name: `${first.title} の中を出す` }).click()
   const row = tree.getByRole("button", { name: "消す試しのページ", exact: true })
@@ -932,7 +933,7 @@ test.describe("スクラップで使っているページを完全に消す", ()
     ).toMatchObject({
       ok: true,
     })
-    await page.getByRole("button", { name: "書庫", exact: true }).first().click()
+    await openLibraryScreen(page)
     await page
       .getByRole("navigation", { name: "フォルダ" })
       .getByRole("button", { name: "ゴミ箱", exact: true })

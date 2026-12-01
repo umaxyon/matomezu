@@ -14,7 +14,7 @@ import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { kit } from "../kit"
-import { SENT_BODY_MAX } from "../mail/mail"
+import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
@@ -105,8 +105,12 @@ export const CLOSE_WORK_CHECK: CatalogCheckDef = catalog =>
 export const closeWorkActionOf = (catalog: CoreCatalog, work: WorkKey): string | undefined =>
   catalog.subjects.get(work.subject)?.closeWorkAction
 
+// 参加した AI に、参加を伝える文で先に伝える（aiJoinedHint）: 作業を閉じてよいかは、郵便や問いでなくクローズリクエストで聞く
+const JOINED_HINT = `When you have finished your current work, ask the user whether it may be closed with ${kit.name("close-request-open")}, not with a mail (${kit.name("mail-send")}) or @matomezu/question:question-ask.`
+
 export const CLOSE_REQUEST_OPEN = kit.defineAction({
   id: "close-request-open",
+  aiJoinedHint: JOINED_HINT,
   aiDescription: `Ask the user whether your workroom's current work (such as your current ticket) may be closed, when you have finished it: the user gets a close request mail with title and body (what was done, up to ${SENT_BODY_MAX} characters; write longer things in your worker book), and can close the work with one press there or on your workroom's row of the participant list (do not send another mail asking it). When the user closes it, you are told your current work changed, as when the work is closed in another way. When you go on with the work instead (the user asked for more), withdraw it with close-request-withdraw. It is withdrawn by itself when the work stops being your current work without being closed. Returns the close request's id. Refused when your workroom has no current work, when its kind of work cannot be closed this way, and while your workroom has a close request asking.`,
   title: "Ask to close the current work",
   target: CLOSE_REQUEST.id,
@@ -147,10 +151,13 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
         declined: `your workroom has close request ${asking.id} asking: withdraw it first (close-request-withdraw) to ask again`,
       }
     const id = ctx.newId()
+    // 郵便の行き先は、閉じてよいかを尋ねる作業のレコード（スクリーンが見せる種類のときだけ。見せない種類は、利用者が開けない）
+    const work = room.work
     const mail = mailAdded(mailNumbered(ctx), {
       mail: CLOSE_REQUEST_MAIL.id,
       from: room.name,
       sentAt: ctx.now,
+      ...(recordPlaceKinds(ctx.catalog).has(work.subject) ? { to: { kind: work.subject, id: work.id } } : {}),
       props: { request: id, title: args.title, body: args.body ?? "" } satisfies CloseRequestMailProps,
     })
     if (!mail) return null

@@ -295,6 +295,29 @@ func TestAICatalogDescribesActionsAndItems(t *testing.T) {
 	}
 }
 
+func TestAICatalogDescribesSystemFolders(t *testing.T) {
+	t.Parallel()
+	var c struct {
+		Index struct {
+			SystemFolders []struct {
+				ID          string `json:"id"`
+				Title       string `json:"title"`
+				Description string `json:"description"`
+			} `json:"systemFolders"`
+		} `json:"index"`
+	}
+	if err := json.Unmarshal(newEngine(t).AICatalogForTest(), &c); err != nil {
+		t.Fatal(err)
+	}
+	// 画像のページの作り方は、画像のフォルダの説明が AI に伝える（MCP の import_image はそれを指すだけ）
+	for _, f := range c.Index.SystemFolders {
+		if f.ID == "@matomezu/image:images" && f.Title != "" && strings.Contains(f.Description, "import_image") {
+			return
+		}
+	}
+	t.Fatalf("system folders = %+v", c.Index.SystemFolders)
+}
+
 func TestAICatalogDescribesPageTypesAndItemKinds(t *testing.T) {
 	t.Parallel()
 	var c struct {
@@ -810,6 +833,41 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 	same, err := e.AIPage(json.RawMessage(slide))
 	if err != nil || string(same) != slide {
 		t.Fatalf("AIPage of a slide page = %s, %v", same, err)
+	}
+}
+
+func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	page := `{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
+		`{"id":"g1","item":"@matomezu/box:shape-group","x":0,"y":0,"w":200,"h":100,"props":{},"children":[{"id":"c1","item":"@matomezu/box:shape-box","x":1,"y":1,"w":50,"h":30,"props":{"text":"箱"}}]}]}`
+	out, err := e.AIPageOutline(json.RawMessage(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Title string `json:"title"`
+		Items []struct {
+			ID   string `json:"id"`
+			Item string `json:"item"`
+			Size int    `json:"size"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(out, &got); err != nil || got.Title != "P" || len(got.Items) != 1 || got.Items[0].ID != "g1" ||
+		got.Items[0].Item != "@matomezu/box:shape-group" || got.Items[0].Size <= 0 || strings.Contains(string(out), "c1") {
+		t.Fatalf("AIPageOutline = %s, %v", out, err)
+	}
+	// 背景を持つタイプのページは、目次でも背景の形を見せず、背景の文字だけにする（AIPage と同じ）
+	background := `{"kind":"page","id":"p3","type":"@matomezu/drawing:drawing","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","items":[],"slide":[` +
+		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}}]}`
+	hidden, err := e.AIPageOutline(json.RawMessage(background))
+	if err != nil || strings.Contains(string(hidden), `"slide"`) || !strings.Contains(string(hidden), "社外秘") {
+		t.Fatalf("AIPageOutline of a page with a background = %s, %v", hidden, err)
+	}
+	noItems := `{"kind":"page","id":"p2","type":"@matomezu/markdown:markdown","title":"M","text":"# M"}`
+	same, err := e.AIPageOutline(json.RawMessage(noItems))
+	if err != nil || string(same) != noItems {
+		t.Fatalf("AIPageOutline of a page without items = %s, %v", same, err)
 	}
 }
 

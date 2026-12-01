@@ -32,8 +32,15 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
-import { itemForAi, pageForAi, pagePlacedForAi, placedForAi } from "./ai-page"
-import { aiAnnotationsOf, aiBriefsOf, annotationsWithout, checkAnnotationLines, unexpiredOf } from "./annotations"
+import { itemForAi, pageForAi, pageOutlineForAi, pagePlacedForAi, placedForAi } from "./ai-page"
+import {
+  aiAnnotationsOf,
+  aiBriefsOf,
+  annotationsWithout,
+  checkAnnotationLines,
+  sentToRooms,
+  unexpiredOf,
+} from "./annotations"
 import { type Input, perform } from "./host-perform"
 import {
   checkBookLines,
@@ -306,6 +313,10 @@ const UI_EXPORTS = uiExports()
 // 背景があることと、背景の形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順）だけを background に入れる。背景を持たないタイプと、背景の無いページはそのまま返す
 ;(globalThis as { matomezuAiPage?: (page: string) => string }).matomezuAiPage = page => pageForAi(assembled, page)
 
+// AI の read_page の目次（outline）: AI に見せるページ（背景は名前だけ。matomezuAiPage）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま
+;(globalThis as { matomezuAiPageOutline?: (page: string) => string }).matomezuAiPageOutline = page =>
+  pageOutlineForAi(assembled, page)
+
 // ページ page（JSON）の中の、どの深さの形も、つなぐものも、id で探した物と、その物と子の形の id の全部（AI の read_page の item）。無ければ null
 ;(globalThis as { matomezuAiItem?: (page: string, id: string) => string }).matomezuAiItem = (page, id) =>
   itemForAi(page, id)
@@ -419,6 +430,13 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuUnexpired?: (list: string, settings: string, now: string, kept: string) => string }
 ).matomezuUnexpired = (list, settings, now, kept) => unexpiredOf(assembled, list, settings, now, kept)
+
+// アノテーションの並びから、送り先のワークルーム（種類の recipient）が rooms（ワークルームの id の並び）に無い物を除く。
+// 種類を足したプラグインを無効にしていた間にワークルームが消えた物を、その種類が機能台帳に戻ったときに常駐が消す
+;(globalThis as { matomezuSentToRooms?: (list: string, rooms: string) => string }).matomezuSentToRooms = (
+  list,
+  rooms,
+) => sentToRooms(assembled, list, rooms)
 
 // 窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする（常駐が集めてログと AI に出す）。
 // 表に無い番号・形の合わないものは捨てる（窓が作った文は使わない）
