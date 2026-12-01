@@ -114,9 +114,7 @@ func (h *Hub) broadcastChanged(event map[string]any) {
 		from := event
 		if _, window := h.clients[id]; !window {
 			if forVisitor == nil {
-				if forVisitor = h.changedForVisitor(event); forVisitor == nil {
-					continue
-				}
+				forVisitor = h.changedForVisitor(event)
 			}
 			from = forVisitor
 		}
