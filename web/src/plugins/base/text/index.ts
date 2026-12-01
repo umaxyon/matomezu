@@ -36,6 +36,7 @@ export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
 export {
   clampRich,
+  NEWLINE_MARK,
   parseRich,
   plainOf,
   type RichLine,

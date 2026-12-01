@@ -26,6 +26,7 @@ import {
   textOf,
 } from "./edit"
 import styles from "./RichInput.module.css"
+import { NEWLINE_MARK } from "./rich"
 import { textColorVarName, textColorVars } from "./text-colors"
 import { useTextColors } from "./use-text-colors"
 
@@ -302,9 +303,6 @@ export function RichInput({
     />
   )
 }
-
-// 1 行の入力Formで改行の所に出す印
-const NEWLINE_MARK = "↵"
 
 interface Snapshot {
   chars: StyledChar[]
