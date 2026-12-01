@@ -2,7 +2,6 @@
 
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../../web/src/core/catalog"
-import { entriesIn } from "../../../web/src/core/entries"
 import { HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { holderForNewPage, pageFolderFor } from "../../../web/src/plugins/base/library/entries"
@@ -14,6 +13,7 @@ import {
   LIBRARY_QUERY,
   LIBRARY_UNFOLDED,
 } from "../../../web/src/plugins/base/library/state"
+import { entriesIn } from "../../../web/src/plugins/base/utils/entries-in"
 import { isEnabled, isShown } from "../../../web/src/store/commands"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import { newStore, worldRows } from "../../support"

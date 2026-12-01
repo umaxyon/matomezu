@@ -3,12 +3,13 @@
 // 1 つずつ聞くので、いくつも続けて作るときは、前の答えを待ってから次を頼む。confirm は、呼んだビューが描く確かめ（聞いていなければ null）
 
 import { type ReactNode, useState } from "react"
-import { freeTitle, titledIn, titlesIn } from "../../../core/entries"
+import { freeTitle, titlesIn } from "../../../core/entries"
 import type { AnyEntryRef } from "../../../core/folders"
 import { useCatalog, useReadState } from "../../../ui/store-context"
 import { useAllowedOn } from "../../../ui/view-hooks"
 import { replaceBlockedOf } from "./entries"
 import { useNameOf, useReadNaming } from "./hooks"
+import { titledIn } from "./moves"
 import { NO_TITLE } from "./outline"
 import { PAGE_CREATE_OVER } from "./page-create"
 import { TitleClashConfirm } from "./TitleClashConfirm"

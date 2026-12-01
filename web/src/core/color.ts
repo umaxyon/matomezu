@@ -31,9 +31,6 @@ export const PALETTE_MEANINGS: Readonly<Record<PaletteName, string>> = {
   muted: "subdued",
 }
 
-export const isPaletteName = (v: unknown): v is PaletteName =>
-  typeof v === "string" && (PALETTE as readonly string[]).includes(v)
-
 // 色の値の書き方: #rrggbb
 export const HEX = /^#[0-9a-fA-F]{6}$/
 

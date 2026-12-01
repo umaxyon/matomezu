@@ -18,7 +18,7 @@ import {
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
 import { NO_DESKS } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { isShown } from "../../../web/src/store/commands"
-import { NAMING, newStore } from "../../support"
+import { NAMING, newStore, sequence } from "../../support"
 
 function setup() {
   const store = newStore({ now: () => "2026-11-19T01:00:00.000Z" })
@@ -244,4 +244,20 @@ test("ページタブの＋の「参照…」で書庫を開いて置く参照�
   const placed = state.getState().folders.b1?.lineup.at(-1)
   expect(placed).toMatchObject({ kind: "reference", of: { kind: "page", id: page } })
   expect(bookStage() && openedReference(bookStage()!.opened)).toMatchObject({ reference: placed?.id })
+})
+
+test("書庫が対象のアクションが振る id は、ブックの並びの参照エントリの id と重ならない（重なる値を飛ばす）", () => {
+  let queue: string[] = []
+  const fallback = sequence("n")
+  const store = newStore({ newId: () => queue.shift() ?? fallback() })
+  const perform = store.actions.perform as (
+    id: string,
+    args: unknown,
+    on?: unknown,
+  ) => { ok: boolean; result?: unknown }
+  const added = perform("@matomezu/base:reference-add", { of: { kind: "page", id: "p1" }, index: 1 }, { book: "b2" })
+  const ref = (added.result as { reference: string }).reference
+  queue = [ref, "fresh"]
+  const made = perform("@matomezu/base:folder-create", { title: "仕事", into: HOME_ID })
+  expect(made.result).toMatchObject({ folder: "fresh" })
 })

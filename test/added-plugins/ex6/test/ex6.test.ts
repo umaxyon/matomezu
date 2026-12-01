@@ -8,7 +8,8 @@ import EX6_UI from "../ui"
 
 test("答える形の無いページの重さは 0", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX6_UI],
+    plugins: BUILTIN_UI,
+    added: [EX6_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

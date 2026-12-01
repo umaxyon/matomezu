@@ -21,7 +21,7 @@ import { isOwnedBy } from "../core/names"
 import type { Page } from "../core/schema/book"
 import type { NO_PAGE } from "../core/stage"
 import type { DialogArgsOf, DialogDef } from "../store/dialogs"
-import { type IdsOf, isBuiltin, type Plugin, withoutParts } from "../store/plugin"
+import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
 import { guardMarked, guardNode, guardView, OnStopped, type ViewKind, type ViewOrigin } from "./plugin-view-boundary"
@@ -266,7 +266,7 @@ export function undeclaredUi(
     const deps = closures[p.id]
     if (deps === undefined) return []
     try {
-      assembleUi([...builtin, ...deps.flatMap(d => byId.get(d) ?? []), p])
+      assembleUi(builtin, [...deps.flatMap(d => byId.get(d) ?? []), p])
       return []
     } catch (e) {
       return [{ plugin: p.id, reason: causedText(problem("E326", { plugin: p.id }), e) }]
@@ -276,17 +276,28 @@ export function undeclaredUi(
 
 // プラグインの見た目を 1 つの表にする。見た目を結んでいないプラグイン・ビューの無い id・知らない id の差し替え・2 つの差し替えは error。
 // 表に入れるコンポーネントと絵は、描くときに投げたらその所だけを止める物に包む（ui/plugin-view-boundary.tsx。画面の部品は印を出し、図の中の物と絵は何も描かず、ダイアログは閉じる）。
-// 表はプラグインの配列ごとに覚え、同じ配列なら組み直さない（画面の入口と MatomezuProvider が同じインスタンスの plugins を渡す）
+// ビルトインプラグインは builtin で渡した物（見た目の確かめ checks を持てる）、added は追加プラグイン
+export function assembleUi(builtin: readonly Plugin[], added: readonly Plugin[] = []): UiCatalog {
+  return buildUi([...builtin, ...added], new Set(builtin))
+}
+
+// インスタンス instance の見た目の台帳（ビルトインと追加プラグインを分けて組む）。表はインスタンスの plugins の配列ごとに覚え、同じ配列なら組み直さない
+// （画面の入口と MatomezuProvider が同じインスタンスを渡す）
 const assembled = new WeakMap<readonly Plugin[], UiCatalog>()
-export function assembleUi(plugins: readonly Plugin[]): UiCatalog {
-  const known = assembled.get(plugins)
+export function assembleUiOf(instance: { plugins: readonly Plugin[]; added: readonly Plugin[] }): UiCatalog {
+  const known = assembled.get(instance.plugins)
   if (known) return known
-  const ui = buildUi(plugins)
-  assembled.set(plugins, ui)
+  const added = new Set(instance.added)
+  const ui = assembleUi(
+    instance.plugins.filter(p => !added.has(p)),
+    instance.plugins.filter(p => added.has(p)),
+  )
+  assembled.set(instance.plugins, ui)
   return ui
 }
 
-function buildUi(plugins: readonly Plugin[]): UiCatalog {
+function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCatalog {
+  const isBuiltin = (p: Plugin) => builtin.has(p)
   const presentationViews = new Map<string, PresentationViewDef>()
   const presentationOwners = new Map<string, string>()
   const ownedPresentation = (v: PresentationViewDef, origin: ViewOrigin) => {

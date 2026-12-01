@@ -2,9 +2,9 @@
 // 縦の棒なら上下に、横の棒なら左右にドラッグして領域の大きさを変え、ドラッグの間は onDrag でその大きさを渡して描き直させる。
 // 離したらアクション item-update で labelSize を書く。書き換えが止められていれば出さない
 import { type PointerEvent, useRef } from "react"
-import { NO_PAGE, NO_STAGE, type Size, toPaperDelta } from "../../../plugin-api"
+import { NO_PAGE, NO_STAGE, type Size } from "../../../plugin-api"
 import { useAllowed, useMessages, usePerform, useStage } from "../../../plugin-api/ui"
-import { onlySelected, stagePageId } from "../../base"
+import { onlySelected, stagePageId, toPaperDelta } from "../../base"
 import styles from "./ChartView.module.css"
 import { type CartesianLayout, CHART_LOOK, labelAreaOf, labelSizeAfter } from "./cartesian"
 import { kit } from "./kit"

@@ -30,8 +30,8 @@ function addTreePage() {
   fireEvent.click(screen.getByRole("menuitem", { name: "ツリー" }))
 }
 
-function setup(plugins: readonly AnyPluginUi[] = BUILTIN_UI) {
-  const store = renderScreen({ plugins })
+function setup(added: readonly AnyPluginUi[] = []) {
+  const store = renderScreen({ added })
   act(() => {
     expect(createBookIn(store, "s1", { into: HOME_ID, title: "木" })).toBe(true)
   })
@@ -450,7 +450,7 @@ function frozen(stopped: readonly string[]) {
     }),
     {},
   )
-  return setup([...BUILTIN_UI, freeze])
+  return setup([freeze])
 }
 
 test("認可ステップが節を足す・書き換えるのを止めていれば、＋を出さず、ダブルクリックでも書き始めない", () => {
@@ -656,7 +656,7 @@ test("キャプションを書いている途中で確定のアクションが�
     }),
     {},
   )
-  const { store, id, book } = setup([...BUILTIN_UI, freeze])
+  const { store, id, book } = setup([freeze])
   const done = addTree(store, id, { caption: "根", children: [{ caption: "子 A" }] })
   const a = done.fields!.root.children[0]!.id
   const paper = () => screen.getByRole("img", { name: "紙" })

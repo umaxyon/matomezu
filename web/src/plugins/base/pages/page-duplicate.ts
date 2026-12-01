@@ -4,7 +4,7 @@
 // 写しの名前は、同じブックかバインダのほかのページと重ならない名前にする（渡した名前が重なれば断る。渡さなければ、元の名前に番号を付ける）
 
 import { z } from "zod"
-import { addPage, findPage, NO_BINDER, NO_PAGE, ownTitlesOf, siblingsOf } from "../../../core/book"
+import { findPage, NO_BINDER, NO_PAGE, ownTitlesOf } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { freeTitle } from "../../../core/entries"
@@ -12,6 +12,7 @@ import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { renewedIds, survivesRenewedIds } from "../utils/ids"
+import { addPage, siblingsOf } from "../utils/lineup"
 
 // 複製を断る種類: id を振り直すと壊れる形がページにある（画面は、この種類で知らせる）
 export const UNRENEWABLE_SHAPE = kit.name("unrenewable-shape")

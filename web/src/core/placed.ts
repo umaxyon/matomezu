@@ -150,14 +150,8 @@ export function byConnector(catalog: CoreCatalog, page: ItemPage): [ConnectorIte
   })
 }
 
-// ページの形 id（どの深さの形でも）が、つなげる形（connectable）か
-// 機能台帳に無い形は、何ができるか分からないので、つなげる物として扱う（前につないだ線のあるブックを読めるように）
-export function connectableShape(catalog: CoreCatalog, page: ItemPage, id: string): boolean {
-  const found = findShape(page, id)
-  return found !== NO_ITEM && isConnectable(catalog, found.shape)
-}
-
-const isConnectable = (catalog: CoreCatalog, shape: PlacedShape): boolean => {
+// 形 shape が、つなげる形（connectable）か。機能台帳に無い形は、何ができるか分からないので、つなげる物として扱う（前につないだ線のあるブックを読めるように）
+export const isConnectable = (catalog: CoreCatalog, shape: PlacedShape): boolean => {
   const def = catalog.items.get(shape.item)
   return def ? def.capabilities.includes("connectable") : true
 }

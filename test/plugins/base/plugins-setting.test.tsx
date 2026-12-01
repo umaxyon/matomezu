@@ -24,7 +24,8 @@ function openPlugins(moved: readonly MovedIfOff[] = [], stops: readonly string[]
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
-    plugins: [...BUILTIN_UI, EX],
+    plugins: BUILTIN_UI,
+    added: [EX],
     unreadableHost: { purge: async () => PURGED, movedIfOff: async () => ({ moved, stops }) },
   })
   render(

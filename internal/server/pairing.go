@@ -45,7 +45,7 @@ type pairedHostRecord struct {
 	LastConnectedAt string `json:"lastConnectedAt"` // 最後に確かめてつながっていた時刻（noteConnected が書き直す）
 	Requests        string `json:"requests"`        // そのホストの AI からの AI 間メッセージを、利用者の頼みとして受けるか（requestsAskUser・requestsAsUser）
 	Listed          string `json:"listed"`          // AI 用ホストリストにそのホストを載せるか（hostListed・hostHidden）
-	RallyLimit      int    `json:"rallyLimit"`      // そのホストから届く AI ラリーの上限（向きごとの数。core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
+	RallyLimit      int    `json:"rallyLimit"`      // そのホストから届く AI ラリーの上限（向きごとの数。web/src/plugins/network/pairing.ts の PAIRED_HOST_RALLY_LIMIT。rally.go）
 	// ReceiverPayloads は、そのホストから届いたレシーバー宛ての 1 通を受けるか（receiverPayloadsAccepted なら受ける。ほかは受けない）
 	ReceiverPayloads string `json:"receiverPayloads"`
 	Avatar           string `json:"avatar,omitempty"` // 相手のアバターのアセットの id（無ければ空。noteConnected が書き直す）

@@ -383,9 +383,11 @@ export type HostAnswer =
 
 export type ReadonlyStore = Pick<StoreApi<MatomezuState>, "getState" | "getInitialState" | "subscribe">
 
-// インスタンス: 台帳アセンブルしたもの（機能台帳と、台帳アセンブルで決まる値）と、状態と操作。plugins は、台帳のもとにしたプラグイン（画面の側が見た目を引く）
+// インスタンス: 台帳アセンブルしたもの（機能台帳と、台帳アセンブルで決まる値）と、状態と操作。plugins は、台帳のもとにしたプラグイン（ビルトインと追加。画面の側が見た目を引く）、
+// added はそのうちの追加プラグイン（作ったときに渡した物と、use で足した物。入れた順）
 export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin[]> extends Assembled {
   plugins: Ps
+  added: readonly Plugin[]
   state: ReadonlyStore
   actions: Actions
   // 外で決まったブックと設定（常駐が知らせたもの）に入れ替え、まだ確かめられていない自分のアクションバルク replay をその上で行い直す。
@@ -522,7 +524,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 取り込んだ追加プラグイン added を足して組み直す（前に足したものと置き換える）。状態は作ったときの初めに戻し、最後に読んだ行（作ったときの行か、そのあと受けた行）を新しい台帳で読み直す。
   // 追加プラグインは並びの順に 1 つずつ試し、台帳アセンブルで食い違う物（check が投げたものも）は、そのあとを試す台帳に入れない。
   // 1 つでも食い違えば、何も当てずに（前の台帳のまま）E317 を投げる。details は食い違った物ごとの E318（並びの順。plugin は id、reason は中の error の文）
-  use(added: readonly Plugin[], check?: (plugins: readonly Plugin[]) => void): void
+  // check は、ビルトインプラグイン builtin と、試す追加プラグインまでの added を受ける
+  use(added: readonly Plugin[], check?: (builtin: readonly Plugin[], added: readonly Plugin[]) => void): void
 }
 
 // 置き場所から読んだままのページとフォルダの行（形を確かめる前の値）
@@ -618,7 +621,8 @@ export interface StartupError {
 }
 
 export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> {
-  plugins: Ps
+  plugins: Ps // ビルトインプラグイン（ビルトインだけが書ける部品を書ける。キーバインドで追加プラグインより先に扱う）
+  added?: readonly Plugin[] // 作ったときから入れる追加プラグイン（use で足す物と同じに扱う。use で置き換わらない）
   controlCenter?: ControlCenterId // コントロールセンターの定義の id。ブックの一覧・利用者の設定・対象の定義の種類を変えるアクションを許すかはこれが決める。無ければ、それらは断る
   books?: readonly Book[] // 最初に持つブック（開かない）
   autoSkin?: { light?: SkinId; dark?: SkinId } // 自動のスキン（OS の明暗に合わせる）で使うスキン。無ければ、表で最初に出てくるその明暗のスキン

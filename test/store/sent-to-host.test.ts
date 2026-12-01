@@ -67,7 +67,8 @@ function observed(answer: (bulk: DoneBulk) => HostAnswer = () => ({ ok: true }))
       sent.push(bulk)
       return Promise.resolve(answer(bulk))
     },
-    plugins: [...BUILTIN, touches],
+    plugins: BUILTIN,
+    added: [touches],
   } as never)
   store.receive(worldWithMeta(store), [])
   return { store, sent }
@@ -210,7 +211,8 @@ test("送ったバルクの書庫の履歴の段は、答えを待つ間に入�
       sent.push(bulk)
       return sent.length === 1 ? new Promise<HostAnswer>(r => (release = r)) : Promise.resolve(trashed(bulk))
     },
-    plugins: [...BUILTIN, touches],
+    plugins: BUILTIN,
+    added: [touches],
   } as never)
   store.receive(worldWithMeta(store), [])
   store.actions.perform(TRASH, { entry: "b2" })
@@ -289,7 +291,8 @@ function holding(answer: (bulk: DoneBulk) => HostAnswer = bulk => ({ ok: true, r
       if (bulk[0]?.action !== TRASH) return Promise.resolve(answer(bulk))
       return new Promise<HostAnswer>(r => releases.push(r))
     },
-    plugins: [...BUILTIN, touches],
+    plugins: BUILTIN,
+    added: [touches],
   } as never)
   store.receive(worldWithMeta(store), [])
   const release = async (a: (bulk: DoneBulk) => HostAnswer = trashed) => {
@@ -327,7 +330,8 @@ test("送った置き直しの答えを待つ間に続けて押した元に戻�
       first = false
       return new Promise<HostAnswer>(r => (release = () => r(a)))
     },
-    plugins: [...BUILTIN, touches],
+    plugins: BUILTIN,
+    added: [touches],
   } as never)
   store.receive(worldWithMeta(store), [])
   for (const _ of [1, 2, 3]) {

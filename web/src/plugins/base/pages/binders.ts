@@ -2,19 +2,7 @@
 // バインダを作るのは page-add（into の newBinder）。中のページを足す・動かす・消すのは、ページのアクション
 
 import { z } from "zod"
-import {
-  addBinder,
-  addPage,
-  findBinder,
-  lineupOf,
-  moveEntry,
-  NO_BINDER,
-  ownTitlesOf,
-  pagesIn,
-  putBinder,
-  putPage,
-  removeBinder,
-} from "../../../core/book"
+import { findBinder, lineupOf, NO_BINDER, ownTitlesOf, pagesIn, putPage } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { ORIENTATIONS } from "../../../core/def/paper"
@@ -22,6 +10,7 @@ import { freeTitle } from "../../../core/entries"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { renewedIds } from "../utils/ids"
+import { addBinder, addPage, moveEntry, putBinder, removeBinder } from "../utils/lineup"
 import { duplicateProblem, UNRENEWABLE_DECLINED } from "./page-duplicate"
 import { pageProblems } from "./page-problems"
 import { canPaperBinder } from "./pages"

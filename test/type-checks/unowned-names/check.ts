@@ -7,7 +7,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 const NAMES = definePlugin({ id: "names" })
 
 // @ts-expect-error 頭の無いキーの範囲とケイパビリティとテーマタイプ・別のプラグインの頭のメニュー
-createMatomezu({ plugins: [...BUILTIN_UI, NAMES], controlCenter: BUILTIN_CONTROL_CENTER })
+createMatomezu({ plugins: BUILTIN_UI, added: [NAMES], controlCenter: BUILTIN_CONTROL_CENTER })
 
 declare module "matomezu/catalog" {
   interface KeyScopeTable {

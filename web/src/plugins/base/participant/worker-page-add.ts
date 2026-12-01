@@ -3,16 +3,18 @@
 // どのワークルームかは、AI なら自分のワークルーム（workroom を省ける）、利用者なら workroom で渡す。書けるかは認可ステップ worker-book が決める
 import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
-import type { ActionContext } from "../../../core/def/action"
-import { backyardBookOf, placedInBackyard } from "../../../core/entries"
+import type { ActionContext, RunContext } from "../../../core/def/action"
+import { backyardBookOf } from "../../../core/entries"
 import type { Library, WorkKey } from "../../../core/folders"
-import { bookOf, withBook } from "../../../core/folders-books"
+import { bookOf } from "../../../core/folders-books"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { MY_WORKDESK } from "../library/system-folders"
-import { CANNOT_WRITE, describeNewPage, NEW_PAGE_ARGS, type NewPageResult, withNewPage } from "../pages/page-add"
+import { CANNOT_WRITE, describeNewPage, NEW_PAGE_ARGS, type NewPageResult, PAGE_ADD } from "../pages/page-add"
+import { withBook } from "../utils/with-book"
 import { readerIn } from "./activity"
+import { placedInBackyard } from "./placed-in-backyard"
 import { workerBookOf, workerBookReadsOf } from "./worker-book"
 
 export const PAGE_ARGS = NEW_PAGE_ARGS.omit({ index: true })
@@ -24,7 +26,7 @@ export const WRITE_IN_WORKER_BOOK =
 
 export const WORKER_PAGE_ADD = kit.defineAction({
   id: "worker-page-add",
-  aiDescription: `Add a page at the end of your worker book (read_folder with folder "${MY_WORKDESK}" shows it). The same arguments as page-add (without index). The book is made with its first page when it does not exist yet. A page whose name starts with the book's name is refused (worker-page-title). Returns the book's id and what page-add returns. Write down the page's id to find it again. Refused (worker-book) when workroom names another workroom.`,
+  aiDescription: `Add a page at the end of your worker book (read_folder with folder "${MY_WORKDESK}" shows it). The same arguments as page-add (without index). The book is made with its first page when it does not exist yet. A page whose name starts with the book's name is refused (worker-page-title), and so is a page type that leaves page-add out. Returns the book's id and what page-add returns. Write down the page's id to find it again. Refused (worker-book) when workroom names another workroom.`,
   title: "Add a page to the worker book",
   target: "library",
   permissionScope: "unknown",
@@ -40,21 +42,18 @@ export const WORKER_PAGE_ADD = kit.defineAction({
   },
 })
 
-// 書庫 library の、workKey が workKey のワーカーブック（無ければ名前 title で同じ書き込みで作る）の最後に、ページ page を足す（足せなければ null）
+// 書庫 library の、workKey が workKey のワーカーブック（無ければ名前 title で同じ書き込みで作る）の最後に、ページ page を足す（page-add をアクションデリゲートで行う。足せなければ null）
 export function withWorkerPage(
   library: Library,
   workKey: WorkKey,
   title: string,
   page: z.output<typeof PAGE_ARGS>,
-  ctx: ActionContext,
+  ctx: RunContext,
 ): { next: Library; result: NewPageResult & { book: string } } | null {
-  const done = editWorkerBook(
-    library,
-    workKey,
-    title,
-    ctx,
-    book => withNewPage(ctx.catalog, book, page, ctx) ?? CANNOT_WRITE,
-  )
+  const done = editWorkerBook(library, workKey, title, ctx, book => {
+    const added = ctx.delegate.perform(book, PAGE_ADD.id, page)
+    return added.ok ? { book: added.next, result: added.result as NewPageResult } : CANNOT_WRITE
+  })
   return done === CANNOT_WRITE ? null : { next: done.next, result: { book: done.book, ...done.result } }
 }
 

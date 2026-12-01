@@ -44,10 +44,6 @@ export const tokenVarName = (id: string): string =>
     : `--theme-${id.replace(/[^a-z0-9-]/g, c => `_${c.charCodeAt(0).toString(16).padStart(2, "0")}`)}`
 // プラグインのテーマキーを、そのプラグインの見た目で使う CSS 変数の名前（--<名前>。matomezu が描く要素に置く）
 export const ownTokenVarName = (id: string): string => `--${splitId(id).name}`
-// テーマキーの値を使う CSS の値（ビューの style や属性に書く）: 土台のテーマキーは var(--theme-…)、プラグインのテーマキーは自分の見た目の中の var(--<名前>)
-export const themeVar = (id: string): string =>
-  `var(${splitId(id).owner === null ? tokenVarName(id) : ownTokenVarName(id)})`
-
 // テーマキーの値: 1 つか、明暗ごとの値。明暗の両方を書いたテーマキーは利用者の OS の明暗で切り替え、片方だけなら明暗どちらでもその値。
 // 明暗で違う値にできるのは色だけ（色でないテーマキーは宣言に shades: "one" を書く。TokenShades）
 // （全部のテーマキーが色 1 つか片方だけなら、固定のテーマ）

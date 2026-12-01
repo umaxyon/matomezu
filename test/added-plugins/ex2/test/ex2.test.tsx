@@ -17,7 +17,8 @@ afterEach(cleanup)
 
 const make = () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX2_UI],
+    plugins: BUILTIN_UI,
+    added: [EX2_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

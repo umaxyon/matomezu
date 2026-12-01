@@ -30,9 +30,9 @@ const Boom = (): never => {
 }
 
 function renderWith(plugin: AnyPluginUi, log?: (text: string, ...more: unknown[]) => void) {
-  const plugins = [...BUILTIN_UI, plugin]
   const instance = createMatomezu({
-    plugins,
+    plugins: BUILTIN_UI,
+    added: [plugin],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
@@ -175,8 +175,8 @@ describe("止めた所の印（スロット stopped）", () => {
   test("印のウィジェットが投げたら、印の印は出さず、ほかの印は描く", () => {
     const Ping = () => <p>ping</p>
     const instance = createMatomezu({
-      plugins: [
-        ...BUILTIN_UI,
+      plugins: BUILTIN_UI,
+      added: [
         definePluginUi(definePlugin({ id: "w" }), {
           widgets: [
             defineWidget({ id: "w:boom", slots: ["root"], place: "root", view: Boom }),
@@ -210,14 +210,19 @@ describe("止めた所の印（スロット stopped）", () => {
 
 describe("設定のプラグインの行", () => {
   test("この窓で描く所が止まった追加プラグインの行に、警告を出す", () => {
-    const plugins = [
-      ...BUILTIN_UI,
+    const added = [
       definePluginUi(definePlugin({ id: "w" }), {
         widgets: [defineWidget({ id: "w:boom", slots: ["root"], place: "root", view: Boom })],
       }),
       definePluginUi(definePlugin({ id: "v" }), {}),
     ]
-    const instance = createMatomezu({ plugins, partial: true, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
+    const instance = createMatomezu({
+      plugins: BUILTIN_UI,
+      added,
+      partial: true,
+      controlCenter: BUILTIN_CONTROL_CENTER,
+      lang: "ja",
+    })
     render(
       <MatomezuProvider instance={instance} layout={placeAdded(DEFAULT_LAYOUT, instance.plugins)}>
         <WindowRoot />
@@ -267,13 +272,18 @@ describe("ほかのプラグインの描く物を描く所", () => {
       presentation: look.id,
       tokens: [],
     })
-    const plugins = [
-      ...BUILTIN_UI,
+    const added = [
       definePluginUi(definePlugin({ id: "notes", pageTypes: [note], presentations: [look] }), {
         presentationViews: { "notes:note": { view: () => null, printSheet: Boom } },
       }),
     ]
-    const instance = createMatomezu({ plugins, partial: true, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
+    const instance = createMatomezu({
+      plugins: BUILTIN_UI,
+      added,
+      partial: true,
+      controlCenter: BUILTIN_CONTROL_CENTER,
+      lang: "ja",
+    })
     render(
       <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
         <SheetContent

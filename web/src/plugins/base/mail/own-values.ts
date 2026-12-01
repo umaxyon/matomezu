@@ -1,5 +1,5 @@
 // 物の自分の値: 変更提案郵便が、送った時と反映する時の当たる物を比べるのに使う
-import { frameOf, pagesOf } from "../../../core/book"
+import { pagesOf } from "../../../core/book"
 import { objectsById } from "../../../core/ids"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
@@ -40,4 +40,15 @@ export function ownChangedIn(before: Book, after: Book): { within: string; id: s
       .filter(([id, v]) => !now.get(within)?.has(id) || !sameData(v, now.get(within)?.get(id)))
       .map(([id]) => ({ within, id })),
   )
+}
+
+// ページを id だけにしたブック: ブックとバインダのフィールドはそのままで、ページを id だけにした値（ブックそのものとバインダだけを、中のページの中身と分けて比べるのに使う）
+function frameOf(book: Book): unknown {
+  const stub = ({ id }: { id: string }) => ({ id })
+  return {
+    ...book,
+    lineup: book.lineup.map(e =>
+      e.kind === "binder" ? { ...e, lineup: e.lineup.map(stub) } : e.kind === "reference" ? e : stub(e),
+    ),
+  }
 }

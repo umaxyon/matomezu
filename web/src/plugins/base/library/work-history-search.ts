@@ -2,11 +2,12 @@
 // 作業のレコードの名前（短く呼ぶ名前か名前）に言葉を含むブックと、名前に言葉を含む中のバインダ・ページを探す
 
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { backyardBooksOf, type Naming, titleOf } from "../../../core/entries"
+import { type Naming, titleOf } from "../../../core/entries"
 import type { Library } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { type WorkRecordName, workRecordNameOf } from "../participant/activity"
 import { TICKETS_HISTORY } from "./backyards"
+import { backyardBooksOf } from "./moves"
 import { type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./outline"
 import { NO_DESKS } from "./workdesk-rows"
 
