@@ -41,7 +41,7 @@ function performOn(actions: readonly Step[], more: Record<string, unknown> = {},
 function x1(): AnyPage {
   return drawingPage("x1", {
     title: "外",
-    items: [{ id: "a", item: BOX, x: 100, y: 100, props: { caption: "a", body: "" } }],
+    items: [{ id: "a", item: BOX, x: 100, y: 100, props: {} }],
   })
 }
 

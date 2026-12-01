@@ -4,8 +4,8 @@ import { z } from "zod"
 import {
   allowedItems,
   type CoreCatalog,
+  type Editing,
   findShape,
-  type ItemPage,
   NO_ITEM,
   PAGE_ITSELF,
   type PlacedShape,
@@ -24,9 +24,7 @@ import {
   placedSize,
   placeItem,
   removeItems,
-  replaceChild,
-  replacePushing,
-  settleChildren,
+  replaceAnywhere,
   shapeDefOf,
   shapeThemeFits,
   sizedTo,
@@ -39,12 +37,21 @@ import { ancestorsOf, CROWD_AI, CrowdSchema, crowded, movedShapes, NO_FREE_SPOT,
 import { DIRS } from "./drag"
 import { freeAt, moveItems, parsePlaced, subtreeOf } from "./items"
 
-// 項目を変えたあとに形が中身を整えるメソッド（定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す）。
-// before は変える前の形。無ければそのまま
+// 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
+// - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければそのまま
+// - in-place: 形をその場で書く（中身を形の上で書く）なら、その書き方。added は、置いた形を選んで始めるその場の編集の名前。
+//   その場で書く形は、ダブルクリックで編集のダイアログを開かない（書き始めは形のビューが決める。ダイアログは右クリックの「設定」から）
 declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
     "@matomezu/paper:settle"?(item: D, before?: D): D
+    "@matomezu/paper:in-place"?: { added: Exclude<Editing, "none"> }
   }
+}
+
+// アイテム item をその場で書くなら、その書き方（紙の in-place。その場で書かない形・形でないアイテムなら undefined）
+export function inPlaceOf(catalog: CoreCatalog, item: string): { added: Exclude<Editing, "none"> } | undefined {
+  const def = shapeDefOf(catalog, item)
+  return def !== NO_SHAPE_DEF ? def[kit.name("in-place")] : undefined
 }
 
 // 置くアイテムは、ページのタイプが使えるアイテムだけ。項目は props（そのアイテムの項目の形で確かめる。書かなかった項目は既定。テーマはページのタイプが使えるものだけ。base の book-look/theme-types.ts）。
@@ -52,26 +59,11 @@ declare module "../../../core/catalog" {
 // 紙の上にアイテムを置くアクションは、紙のプレゼンテーションのタイプについて来る
 const ON_PAPER = { presentations: [kit.name("paper")] }
 
-// 形 next を、ページの形なら置き換えて紙の中で押し（replacePushing。shrink なら押した列を縮める）、子の形なら置き換えて親の中で押す（縮めない。replaceChild）。
-// どちらも、子の領域より左や上に来た子は、並びを崩さずに右や下へずらす（本文が伸びたときなど。settleChildren）
-function replaceAnywhere(
-  catalog: CoreCatalog,
-  page: ItemPage,
-  next: PlacedShape,
-  shrink: boolean,
-): ItemPage | typeof CANNOT_PLACE {
-  const found = findShape(page, next.id)
-  if (found === NO_ITEM) return CANNOT_PLACE
-  const parent = found.parent
-  const settled = settleChildren(catalog, next)
-  return parent === PAGE_ITSELF ? replacePushing(catalog, page, settled, shrink) : replaceChild(catalog, page, settled)
-}
-
 export const ITEM_PLACE = kit.defineAction({
   id: "item-place",
   attach: ON_PAPER,
   aiDescription:
-    "Place an item on a page with its top-left at at (in paper pixels). With parent (the id of a shape that can hold children), the item becomes the parent's last child and at is from the parent's top-left; it goes in the parent's child area below its caption and body (moved there if at is left of or above it), and the parent grows to hold its children. Without at, it goes in the first free spot of the parent (or of the page): a grid from the top-left, left to right, then down. w and h set the size of an item that can be resized; without them it takes its own default size (see its props). Coming within 8 pixels of another shape (shapes joined by some connectors keep further apart; see those connectors' actions) would move it: " +
+    "Place an item on a page with its top-left at at (in paper pixels). With parent (the id of a shape that can hold children), the item becomes the parent's last child and at is from the parent's top-left; it goes in the parent's child area below its texts (moved there if at is left of or above it), and the parent grows to hold its children. Without at, it goes in the first free spot of the parent (or of the page): a grid from the top-left, left to right, then down. w and h set the size of an item that can be resized; without them it takes its own default size (see its props). Coming within 8 pixels of another shape (shapes joined by some connectors keep further apart; see those connectors' actions) would move it: " +
     CROWD_AI +
     " Pushed shapes go right, or else down, or else shrink as they are pushed; a parent that grows pushes the page's shapes the same way. It is refused if it does not fit on the paper (on a variable page, the papers it has plus a blank one each way it grows; see page-add). Returns the new item's id and its at. To see where shapes are drawn (their size as drawn), read_page. The items, their props and sizes, the themes and the colors are in actions; a theme must be one its page's type lists (pageTypes[].themes in actions).",
   title: "Place item",
@@ -167,7 +159,7 @@ export const ITEM_MOVE = kit.defineAction({
   id: "item-move",
   attach: ON_PAPER,
   aiDescription:
-    "Move items of a page by (x, y) paper pixels. It is refused if any would leave the paper. Children (shapes inside a parent) move inside their parent's child area (below its caption and body; it has no right or bottom edge, the parent grows to hold them and pushes the page's shapes). Items of the page and children, or children of different parents, are not moved together. Without crowd, it is refused unless the items end exactly where asked and no other shape moves (the refusal names the shapes in the way). With crowd \"push\" it moves as the screen's drag does: moving one shape at least half into the shape ahead of it swaps them; coming within 8 pixels of a shape otherwise stops it just before that shape.",
+    "Move items of a page by (x, y) paper pixels. It is refused if any would leave the paper. Children (shapes inside a parent) move inside their parent's child area (below its texts; it has no right or bottom edge, the parent grows to hold them and pushes the page's shapes). Items of the page and children, or children of different parents, are not moved together. Without crowd, it is refused unless the items end exactly where asked and no other shape moves (the refusal names the shapes in the way). With crowd \"push\" it moves as the screen's drag does: moving one shape at least half into the shape ahead of it swaps them; coming within 8 pixels of a shape otherwise stops it just before that shape.",
   title: "Move items",
   target: "page",
   args: z.strictObject({
@@ -258,7 +250,7 @@ export const ITEM_UPDATE = kit.defineAction({
   id: "item-update",
   attach: ON_PAPER,
   aiDescription:
-    "Change some props of a shape (also a child inside a parent; a connector is changed with its own actions). Props not given stay; a prop given as null is removed (back to its default). The shape's size does not change, except that a shape whose caption grows widens to show it (as far as the shape lets its caption widen it), pushing the shapes it would come too close to (when they would leave the paper, it stays as wide). When a shape's caption or body grows so its children's area moves down, its children move down with it, keeping how they lie.",
+    "Change some props of a shape (also a child inside a parent; a connector is changed with its own actions). Props not given stay; a prop given as null is removed (back to its default). The shape's size does not change, except that a shape whose caption grows widens to show it (as far as the shape lets its caption widen it), pushing the shapes it would come too close to (when they would leave the paper, it stays as wide). When a shape's texts grow so its children's area moves down, its children move down with it, keeping how they lie.",
   title: "Update item",
   target: "page",
   args: z.strictObject({
@@ -297,7 +289,7 @@ export const ITEM_RESIZE = kit.defineAction({
   id: "item-resize",
   attach: ON_PAPER,
   aiDescription:
-    "Change the size of an item that can be resized: only w and h given change; x and y move its top-left too. An item whose height comes from its contents (such as a picture with its caption under it) changes only its width: its height follows the width, and h and y are ignored. An item that keeps its proportions (such as a scrap, whose size is its area × scale) changes by w alone: h is ignored, its height follows, and a w its own limits cannot give is refused. A child stays in its parent's child area (x and y are from the parent's top-left) and pushes the other children, which do not shrink; its parent grows to hold it and pushes the page's shapes. Shapes it would come within 8 pixels of are pushed the way it grew; when they reach the paper's edge, the pushed shapes shrink (no narrower than their caption, no lower than one caption line). It is refused below the item's smallest size, off the paper, or when they cannot shrink enough.",
+    "Change the size of an item that can be resized: only w and h given change; x and y move its top-left too. An item whose height comes from its contents (such as a picture with its caption under it) changes only its width: its height follows the width, and h and y are ignored. An item that keeps its proportions (such as a scrap, whose size is its area × scale) changes by w alone: h is ignored, its height follows, and a w its own limits cannot give is refused. A child stays in its parent's child area (x and y are from the parent's top-left) and pushes the other children, which do not shrink; its parent grows to hold it and pushes the page's shapes. Shapes it would come within 8 pixels of are pushed the way it grew; when they reach the paper's edge, the pushed shapes shrink (no narrower than their caption or first line, no lower than one line). It is refused below the item's smallest size, off the paper, or when they cannot shrink enough.",
   title: "Resize item",
   target: "page",
   args: z.strictObject({

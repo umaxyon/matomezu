@@ -11,6 +11,7 @@ import { applyPatch, patchOf } from "./patch"
 import { type PerformedIn, performIn, type World } from "./perform-world"
 import { overlaid, sourceOf } from "./record-source"
 import { type Counters, REMOVED, type RecordChange, withCounters, withRecords } from "./records"
+import { sameData } from "./same"
 import type { Settings } from "./settings"
 
 // バルクの中のアクション 1 つ: アクションと引数と宛先と、それに前の結果を入れる fill、そのアクションの id の振り方・時点・日付・言語
@@ -166,6 +167,12 @@ export type LibraryRows = Pick<HistoryStep, "pages" | "folders">
 
 export const NO_LIBRARY_ROWS: LibraryRows = { pages: {}, folders: {} }
 
+// 表 table の行 id を変えていない、前と後（無ければ none）
+function unchanged<T>(table: Readonly<Record<string, T>>, id: string): RowChange<T> {
+  const was = table[id] ?? "none"
+  return { before: was, after: was }
+}
+
 // 書庫の履歴に入るアクションが、同じ物をもう一度変えた分 next を、それまでの分 had に重ねた前と後。後の値は、それまでの後の値に、今回の違い（Patch）だけを当てた物
 // （その間にほかのアクションが変えた分を、入れない）
 function joined<T>(had: RowChange<T> | undefined, next: RowChange<T>): RowChange<T> {
@@ -192,6 +199,11 @@ export type PerformedBulk<R = never> =
       refreshRequest?: RefreshRequest // バルクの中のアクションが返したリフレッシュリクエスト（1 つまで）
       // records のうち、フォローステップが応じて変えたレコード（バルクの中のどのアクションで応じたかを問わない）
       followed?: readonly { subject: string; id: string }[]
+      // changes のうち、フォローステップがバックヤードの中で変えたページとフォルダの、バルクの前の値と、バルクのアクションが自分で変えた分だけを当てた値
+      // （応じた分は画面の履歴に入れないので、よその窓はこの後の値までを、まだ見ていない変更にする）
+      actionRows?: LibraryRows
+      // そのうち、アクションの分だけを当てた値が前と同じ物の id（常駐は、AI 編集チケットの見られていない物に入れない）
+      followOnly?: readonly string[]
       hostMessages?: readonly HostMessage[]
     }
   | ((NotDone | R) & { at: number })
@@ -222,6 +234,10 @@ export function performBulk<R extends { ok: false } = never>(
   let refresh: RefreshRequest | undefined
   const hostMessages: HostMessage[] = []
   const followed = new Map<string, { subject: string; id: string }>()
+  // バルクの中のアクションが自分で変えたページ・フォルダの、バルクの前の値と、その変えた分だけを当てた値（joined）と、フォローステップが変えた id
+  const ownPages: Record<string, RowChange<PageRow>> = {}
+  const ownFolders: Record<string, RowChange<Folder>> = {}
+  const followTouched = new Set<string>()
   const libraryPages: Record<string, RowChange<PageRow>> = {}
   const libraryFolders: Record<string, RowChange<Folder>> = {}
   for (const [i, step] of steps.entries()) {
@@ -254,10 +270,16 @@ export function performBulk<R extends { ok: false } = never>(
     if (done.changes) {
       pages = { ...pages, ...done.changes.pages }
       folders = { ...folders, ...done.changes.folders }
+      const own = done.actionChanges ?? done.changes
+      for (const id of done.followedRowIds ?? []) followTouched.add(id)
+      const ownRows = rowChangesOf(now, own)
+      for (const [id, r] of Object.entries(ownRows.pages))
+        ownPages[id] = joined(ownPages[id] ?? unchanged(world.pages, id), r)
+      for (const [id, r] of Object.entries(ownRows.folders))
+        ownFolders[id] = joined(ownFolders[id] ?? unchanged(world.folders, id), r)
       if (entersLibraryHistory(ctx.catalog.actions.get(step.action))) {
-        const rows = rowChangesOf(now, done.changes)
-        for (const [id, r] of Object.entries(rows.pages)) libraryPages[id] = joined(libraryPages[id], r)
-        for (const [id, r] of Object.entries(rows.folders)) libraryFolders[id] = joined(libraryFolders[id], r)
+        for (const [id, r] of Object.entries(ownRows.pages)) libraryPages[id] = joined(libraryPages[id], r)
+        for (const [id, r] of Object.entries(ownRows.folders)) libraryFolders[id] = joined(libraryFolders[id], r)
       }
     }
     if (done.settings) settings = done.settings
@@ -293,6 +315,18 @@ export function performBulk<R extends { ok: false } = never>(
   const changedRows = <T>(rows: Record<string, RowChange<T>>) =>
     Object.fromEntries(Object.entries(rows).filter(([, r]) => r.before !== "none" || r.after !== "none"))
   const library = { pages: changedRows(libraryPages), folders: changedRows(libraryFolders) }
+  const followedRowsOf = <T>(table: Readonly<Record<string, T>>, own: Record<string, RowChange<T>>, changed: object) =>
+    Object.fromEntries(
+      [...followTouched].flatMap(id => (id in changed ? [[id, own[id] ?? unchanged(table, id)] as const] : [])),
+    )
+  const actionRows = {
+    pages: followedRowsOf(world.pages, ownPages, changes.pages),
+    folders: followedRowsOf(world.folders, ownFolders, changes.folders),
+  }
+  // アクションの分だけを当てた値が前と同じ物（窓の unseen.ts と同じ決め方）
+  const followOnly = [...Object.entries(actionRows.pages), ...Object.entries(actionRows.folders)].flatMap(
+    ([id, r]: [string, RowChange<unknown>]) => (sameData(r.before, r.after) ? [id] : []),
+  )
   return {
     ok: true,
     results,
@@ -306,6 +340,8 @@ export function performBulk<R extends { ok: false } = never>(
     ...(payloads.length > 0 ? { payloads } : {}),
     ...(refresh ? { refreshRequest: refresh } : {}),
     ...(followedKept.length > 0 ? { followed: followedKept } : {}),
+    ...(Object.keys(actionRows.pages).length + Object.keys(actionRows.folders).length > 0 ? { actionRows } : {}),
+    ...(followOnly.length > 0 ? { followOnly } : {}),
     ...(hostMessages.length > 0 ? { hostMessages } : {}),
   }
 }

@@ -18,7 +18,7 @@ test("書庫を整えると、読めない物のフォルダの直下の物ご�
     [
       drawingPage("x1", { items: [box("a", { bogus: 1 })] }),
       { ...drawingPage("x3"), type: "@foo/stamps:board" } as never,
-      drawingPage("x4", { items: [box("c", { caption: "c" })] }),
+      drawingPage("x4", { items: [{ ...box("c", {}), blocks: [{ id: "c-b0", text: "c" }] }] }),
     ],
   )
   const done = JSON.parse(

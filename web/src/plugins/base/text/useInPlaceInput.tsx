@@ -1,4 +1,4 @@
-// その場の編集の 1 行の入力Form（RichInput）に渡す物: 書いている字はプラグインのステージごとのプラグイン状態 state に置く（確定・取り消しのコマンドが読む）。
+// その場の編集の入力Form（RichInput。multiline なら複数行、既定は 1 行）に渡す物: 書いている字はプラグインのステージごとのプラグイン状態 state に置く（確定・取り消しのコマンドが読む）。
 // 確定（Enter）と取り消し（Escape）は、入力Formが名乗るキーの範囲 keyScope のキーバインドで受ける（プラグインがその範囲に置く）。焦点が外れたら確定のコマンド commit を行う。
 // active はその場の編集をしている間、target は書いている物の id。変換中の字（確定する前）は、入力Formの幅を決めるのにだけ使うので、ここで持つ。
 // 書いている途中で確定のコマンドを押せなくなった（認可ステップが止めた）ら、字を捨ててその場の編集を終え、トーストで 1 回知らせる（useEndWhenBlocked）。
@@ -33,7 +33,8 @@ export function useInPlaceInput(
     active,
     keyScope,
     commit,
-  }: { target: string | typeof NO_WRITING; active: boolean; keyScope: string; commit: CommandId },
+    multiline = false,
+  }: { target: string | typeof NO_WRITING; active: boolean; keyScope: string; commit: CommandId; multiline?: boolean },
 ) {
   const draft = usePluginState(owner, state)
   const setDraft = useSetPluginState(owner, state)
@@ -54,7 +55,7 @@ export function useInPlaceInput(
     // RichInput に渡す物（value・label・見た目は呼び手が渡す）
     input: {
       autoFocus: true,
-      multiline: false,
+      multiline,
       data: { "data-key-scope": keyScope },
       onChange: (next: string) => {
         if (target !== NO_WRITING) setDraft({ target, text: next })

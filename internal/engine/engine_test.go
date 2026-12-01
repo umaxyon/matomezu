@@ -117,7 +117,7 @@ func newEngine(t *testing.T) *Engine {
 func place(ids ...string) Input {
 	return onBook(Input{Actions: []BulkAction{{
 		Action: "@matomezu/paper:item-place",
-		Args:   json.RawMessage(`{"item":"@matomezu/box:shape-nest-box","at":{"x":10,"y":20},"props":{"caption":"c"}}`),
+		Args:   json.RawMessage(`{"item":"@matomezu/box:shape-nest-box","at":{"x":10,"y":20}}`),
 		On:     &On{Page: "p1"},
 		Lang:   "ja",
 		IDs:    ids,
@@ -188,8 +188,8 @@ func TestAIPlacedGivesWhereShapesAreDrawn(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
 	const drawn = `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
-		`{"id":"a","x":10,"y":20,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{"caption":"","rule":true,"body":"","captionAlign":"center","bodyAlign":"left"},"shapes":[` +
-		`{"id":"c","x":8,"y":40,"item":"@matomezu/box:shape-nest-box","w":300,"h":100,"props":{"caption":"","rule":true,"body":"","captionAlign":"center","bodyAlign":"left"}}]}]}]}`
+		`{"id":"a","x":10,"y":20,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"shapes":[` +
+		`{"id":"c","x":8,"y":40,"item":"@matomezu/box:shape-nest-box","w":300,"h":100,"props":{}}]}]}]}`
 	out, err := e.AIPlaced(json.RawMessage(drawn))
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +287,7 @@ func TestAICatalogDescribesActionsAndItems(t *testing.T) {
 	for _, s := range c.Settings {
 		schemas[s.ID] = string(s.Schema)
 	}
-	if !found || len(c.Items) == 0 || !strings.Contains(string(c.Items[0].Props), `"caption"`) ||
+	if !found || len(c.Items) == 0 || !strings.Contains(string(c.Items[0].Props), `"vAlign"`) ||
 		strings.Join(langs, ",") != "matomezu:en=en,matomezu:ja=ja" || strings.Join(c.Skins, ",") != "@matomezu/base:dark,@matomezu/base:light,@matomezu/base:matomezu-light,@matomezu/base:matomezu-dark" ||
 		!strings.Contains(schemas["@matomezu/base:lang"], `"enum":["matomezu:en","matomezu:ja"]`) ||
 		!strings.Contains(schemas["@matomezu/base:skin"], `"enum":["auto","@matomezu/base:dark","@matomezu/base:light","@matomezu/base:matomezu-light","@matomezu/base:matomezu-dark"]`) {
@@ -669,7 +669,7 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Version != idx.Version || len(got.Actions) != 1 || len(got.Items) != 1 || strings.Join(got.Unknown, ",") != "nope" ||
-		!strings.Contains(string(got.Actions[0]["args"]), `"required"`) || !strings.Contains(string(got.Items[0]["props"]), `"caption"`) {
+		!strings.Contains(string(got.Actions[0]["args"]), `"required"`) || !strings.Contains(string(got.Items[0]["props"]), `"vAlign"`) {
 		t.Fatalf("entries = %+v", got)
 	}
 }

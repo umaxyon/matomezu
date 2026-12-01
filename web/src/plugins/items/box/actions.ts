@@ -1,0 +1,164 @@
+// 箱のブロックのアクション: ブロックを足す・変える・消す・動かす。ブロックの形は base の BlockSchema（書かなかった項目は既定）。
+// ブロックが変わったら、箱の大きさを合わせ（grow.ts の fitBlocks。右の形は押さずに広げ、下の形は押して伸ばす）、置き直す。
+// 下の形が押せず置けなければ断る
+import { z } from "zod"
+import type { CoreCatalog } from "../../../plugin-api"
+import { findShape, type ItemPage, NO_ITEM, type PlacedShape, type ShownDraft } from "../../../plugin-api"
+import { type Block, BlockSchema, CANNOT_PLACE, nextItemId, replaceAnywhere, settleChildren } from "../../base"
+import { BOX, type BoxShape, NEST_BOX } from "./box"
+import { fitBlocks } from "./grow"
+import { kit } from "./kit"
+
+// ブロックのアクションは、箱か内包ボックスを置けるタイプについて来る
+const ON_BOXES = { items: [BOX.id, NEST_BOX.id] }
+
+type PlacedBox = PlacedShape & BoxShape
+
+// ページの箱 box（どの深さの子の形も探す。無いか、箱でなければ null）
+function findBox(page: ItemPage, box: string): PlacedBox | null {
+  const found = findShape(page, box)
+  return found !== NO_ITEM && (found.shape.item === BOX.id || found.shape.item === NEST_BOX.id)
+    ? (found.shape as PlacedBox)
+    : null
+}
+
+const blocksOf = (box: PlacedBox): readonly Block[] => box.blocks ?? []
+
+// 箱 box のブロックを blocks にして置き直したページ（置けなければ null）
+function withBlocks(catalog: CoreCatalog, page: ItemPage, box: PlacedBox, blocks: readonly Block[]): ItemPage | null {
+  const next = replaceAnywhere(catalog, page, refitted(catalog, page, box, blocks), false)
+  return next === CANNOT_PLACE ? null : next
+}
+
+// 箱 box のブロックを blocks にして、大きさと子を合わせた形
+const refitted = (catalog: CoreCatalog, page: ItemPage, box: PlacedBox, blocks: readonly Block[]): PlacedShape =>
+  settleChildren(catalog, fitBlocks(catalog, page, box, [...blocks]))
+
+// ページ page の箱 box のブロックを blocks にしたときの、その場の編集の下書き（ブロックのアクションと同じ大きさにした箱の、ブロック・幅・高さ・子）。
+// 下の形が押せず置けない・箱が無ければ null。その場で書いている間に使う（書いている字で箱を描き、収まらない字を受け付けない）
+export function writingDraft(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  box: string,
+  blocks: readonly Block[],
+): ShownDraft | null {
+  const found = findBox(page, box)
+  if (!found) return null
+  const next = refitted(catalog, page, found, blocks) as PlacedBox & { shapes?: unknown }
+  if (replaceAnywhere(catalog, page, next, false) === CANNOT_PLACE) return null
+  const { w, h, shapes } = next
+  return { item: box, props: {}, content: { blocks: next.blocks ?? [], w, h, ...(shapes ? { shapes } : {}) } }
+}
+
+// 足すときと変えるときに渡すブロックの項目（id は振る）
+const { id: _id, ...BLOCK_FIELDS } = BlockSchema.shape
+const BlockNewSchema = z.strictObject(BLOCK_FIELDS)
+const BlockPatchSchema = z.strictObject({
+  text: BLOCK_FIELDS.text.optional(),
+  align: BLOCK_FIELDS.align.unwrap().nullable().optional(),
+  width: BLOCK_FIELDS.width.unwrap().nullable().optional(),
+})
+
+export const BLOCK_ADD = kit.defineAction({
+  id: "block-add",
+  attach: ON_BOXES,
+  aiDescription: `Add a block (a text) to a box (an item ${BOX.id} or ${NEST_BOX.id}) before the block before (or at the end without it); a divider is drawn between blocks. The box widens to show the first line of its first block up to 20 characters, but not into the shapes on its right (the text wraps there), and grows down to show all its blocks, pushing the shapes below; it is refused when they cannot move. Returns the new block's id. To place a box with its texts, perform ${"@matomezu/paper:item-place"} and then this in one call, filling box with what item-place returned.`,
+  title: "Add block",
+  target: "page",
+  args: z.strictObject({
+    box: z.string().min(1),
+    props: BlockNewSchema,
+    before: z.string().min(1).optional(),
+  }),
+  permissionScope: { item: "box" },
+  run: (page, args, ctx) => {
+    const box = findBox(page, args.box)
+    if (!box) return null
+    const blocks = blocksOf(box)
+    const at = args.before === undefined ? blocks.length : blocks.findIndex(b => b.id === args.before)
+    if (at < 0) return null
+    const block = { id: nextItemId(page, ctx.newId), ...args.props }
+    const next = withBlocks(ctx.catalog, page, box, [...blocks.slice(0, at), block, ...blocks.slice(at)])
+    return next ? { next, result: { block: block.id } } : null
+  },
+})
+
+export const BLOCK_UPDATE = kit.defineAction({
+  id: "block-update",
+  attach: ON_BOXES,
+  aiDescription:
+    "Change some props of a block of a box. Props not given stay; align or width given as null is removed (back to left, and to the whole inside of the box). The box grows as with block-add.",
+  title: "Update block",
+  target: "page",
+  args: z.strictObject({
+    box: z.string().min(1),
+    block: z.string().min(1),
+    props: BlockPatchSchema,
+  }),
+  permissionScope: { item: "box" },
+  run: (page, args, ctx) => {
+    const box = findBox(page, args.box)
+    const now = box && blocksOf(box).find(b => b.id === args.block)
+    if (!box || !now) return null
+    const merged = Object.fromEntries(Object.entries({ ...now, ...args.props }).filter(([, v]) => v !== null))
+    const block = BlockSchema.safeParse(merged)
+    if (!block.success) return null
+    const next = withBlocks(
+      ctx.catalog,
+      page,
+      box,
+      blocksOf(box).map(b => (b.id === args.block ? block.data : b)),
+    )
+    return next ? { next, result: {} } : null
+  },
+})
+
+export const BLOCK_REMOVE = kit.defineAction({
+  id: "block-remove",
+  attach: ON_BOXES,
+  aiDescription: "Remove blocks from a box. The box keeps its size.",
+  title: "Remove blocks",
+  target: "page",
+  args: z.strictObject({
+    box: z.string().min(1),
+    blocks: z.array(z.string().min(1)).min(1),
+  }),
+  permissionScope: { item: "box" },
+  run: (page, args, ctx) => {
+    const box = findBox(page, args.box)
+    const blocks = box ? blocksOf(box) : []
+    if (!box || !args.blocks.every(id => blocks.some(b => b.id === id))) return null
+    const next = withBlocks(
+      ctx.catalog,
+      page,
+      box,
+      blocks.filter(b => !args.blocks.includes(b.id)),
+    )
+    return next ? { next, result: {} } : null
+  },
+})
+
+export const BLOCK_MOVE = kit.defineAction({
+  id: "block-move",
+  attach: ON_BOXES,
+  aiDescription:
+    "Move a block of a box before the block before (or to the end without it), in the same box. The box grows as with block-add.",
+  title: "Move block",
+  target: "page",
+  args: z.strictObject({
+    box: z.string().min(1),
+    block: z.string().min(1),
+    before: z.string().min(1).optional(),
+  }),
+  permissionScope: { item: "box" },
+  run: (page, args, ctx) => {
+    const box = findBox(page, args.box)
+    const moving = box && blocksOf(box).find(b => b.id === args.block)
+    if (!box || !moving || args.before === args.block) return null
+    const rest = blocksOf(box).filter(b => b.id !== args.block)
+    const at = args.before === undefined ? rest.length : rest.findIndex(b => b.id === args.before)
+    if (at < 0) return null
+    const next = withBlocks(ctx.catalog, page, box, [...rest.slice(0, at), moving, ...rest.slice(at)])
+    return next ? { next, result: {} } : null
+  },
+})

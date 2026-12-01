@@ -97,3 +97,18 @@ test("作業のレコードが無いワークルームには、aiWorkroomIdle �
   expect(desk("r1")).toContain("NEXT ONE.")
   expect(desk("r2")).not.toContain("NEXT TWO.")
 })
+
+test("参加の文は、AI に見せるアクションの aiJoinedHint を添える（利用者だけのアクションと、届かなかった結果を受けるレシーバーの物は添えない）。書いたアクションが無ければ何も添えない", () => {
+  const withActions = (actions: [string, unknown][]) =>
+    ({ ...CORE_CATALOG, actions: new Map<string, unknown>(actions) }) as unknown as CoreCatalog
+  const desk = (catalog: CoreCatalog) => myWorkdeskIn(catalog, sourceOf(records), folders, "r1").forAi
+  const hinted = withActions([
+    ["a", { id: "a", aiJoinedHint: "HINT A." }],
+    ["b", { id: "b" }],
+    ["c", { id: "c", aiJoinedHint: "HINT C.", userOnly: true }],
+    ["d", { id: "d", aiJoinedHint: "HINT D.", receives: "undelivered" }],
+    ["e", { id: "e", aiJoinedHint: "HINT E.", receives: "messages" }],
+  ])
+  expect(desk(hinted).endsWith(`${WRITE_IN_WORKER_BOOK} HINT A. HINT E.`)).toBe(true)
+  expect(desk(withActions([["b", { id: "b" }]])).endsWith(WRITE_IN_WORKER_BOOK)).toBe(true)
+})

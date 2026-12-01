@@ -53,3 +53,15 @@
 .box[data-valign="bottom"] {
   justify-content: flex-end;
 }
+/* ブロックをその場で書く入力Form: ブロックの行と同じ字の形と行の高さで、列の幅で折り返す */
+.writer {
+  position: relative;
+}
+.writerInput {
+  min-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 1px;
+  cursor: text;
+}

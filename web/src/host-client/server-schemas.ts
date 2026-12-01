@@ -254,6 +254,7 @@ export const ChangedSchema = z.object({
   folders: z.array(rowSchema("folder")),
   books: z.array(z.string()),
   library: LibrarySides.optional(),
+  actionRows: LibrarySides.optional(),
   by: z.enum(["ai", "window", "host"]).optional(),
   act: z.string().optional(),
   actions: z.array(z.string()).optional(),

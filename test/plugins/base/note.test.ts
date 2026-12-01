@@ -25,7 +25,7 @@ function ready() {
   const place = (x: number) =>
     store.actions.perform(
       "@matomezu/paper:item-place",
-      { item: "@matomezu/box:shape-nest-box", at: { x, y: 40 }, props: { caption: "箱" } },
+      { item: "@matomezu/box:shape-nest-box", at: { x, y: 40 } },
       { page },
     )
   const [a, b] = [place(40), place(400)].map(done => (done.ok ? (done.result as { item: string }).item : "")) as [
@@ -104,7 +104,7 @@ test("ほかのページの物には伝言を付けられない。ページを�
   const second = added.ok ? (added.result as { page: string }).page : ""
   const placed = store.actions.perform(
     "@matomezu/paper:item-place",
-    { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 40 }, props: { caption: "箱" } },
+    { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 40 } },
     { page: second },
   )
   const other = placed.ok ? (placed.result as { item: string }).item : ""
