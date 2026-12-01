@@ -1,0 +1,348 @@
+package server
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/umaxyon/matomezu/internal/peer"
+)
+
+// LAN の画面の入口: 利用者の設定で、LAN のほかのマシンのブラウザから画面を使うときだけ開く、127.0.0.1 の待ち受けとは別の待ち受け。
+// 画面の口（screen で包んだ物）と、画面 cookie の無いブラウザが短いコードを打つ口と、画面のファイルだけを通し、AI の口などほかの口は無い物として答える。
+// ブラウザと HTTPS で結ぶ（画面は https か localhost でしか動かない物を使うため）。証明書は自前で作り（ホストの鍵の ed25519 はブラウザが受けないので、別の ECDSA P-256 の鍵）、
+// LAN の番地とホスト名が変わらない間は同じ物を使う（ブラウザが警告を越えた覚えを保つため）
+
+// LANScreenConfig は、LAN の画面の入口の用意。Handler は画面の口（Handler の物）、Port は覚えたポート（覚えていなければ 0）、SavePort は初めて取ったポートを覚える。
+// Cert は保存した鍵と証明書（PEM。無ければ空）、SaveCert は作り直した物を保存する
+type LANScreenConfig struct {
+	Handler  http.Handler
+	Port     int
+	SavePort func(int) error
+	Cert     []byte
+	SaveCert func([]byte) error
+}
+
+// LANScreenStatus は、LAN の画面の入口の様子。Addrs は、ほかのマシンのブラウザが開く番地（開いているときだけ）
+type LANScreenStatus struct {
+	Open   bool       `json:"open"`
+	Port   int        `json:"port,omitempty"`
+	Addrs  []string   `json:"addrs,omitempty"`
+	Failed HostFailed `json:"failed,omitempty"`
+}
+
+// lanScreenCertAge は証明書の有効期間、lanScreenCertRenew は、期限までこれより短くなったら作り直す長さ
+const (
+	lanScreenCertAge   = 397 * 24 * time.Hour
+	lanScreenCertRenew = 30 * 24 * time.Hour
+)
+
+// lanScreen は、開いている LAN の画面の入口（e.mu を持って読み書きする。names は待ち受けの中から読む）
+type lanScreen struct {
+	srv   *http.Server
+	cert  atomic.Pointer[tls.Certificate]
+	names atomic.Pointer[lanNames]
+}
+
+// lanNames は、LAN の画面の入口が受ける宛先の名前（番地は文字のまま、ホスト名は小文字）
+type lanNames struct {
+	ips   []string
+	hosts []string
+}
+
+// lan は、ループバックでない番地
+func (n *lanNames) lan() []string {
+	var out []string
+	for _, s := range n.ips {
+		if !net.ParseIP(s).IsLoopback() {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// own は、宛先 host（ポートなし）が、この入口の受ける名前か（ループバックも受ける）
+func (n *lanNames) own(host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || slices.Contains(n.ips, ip.String())
+	}
+	return slices.Contains(n.hosts, strings.ToLower(strings.TrimSuffix(host, ".")))
+}
+
+// lanScreenKey は、LAN の画面の入口で受けた頼みの印（値は *lanScreen）
+type lanScreenKey struct{}
+
+// lanScreenOf は、頼みを受けた LAN の画面の入口（127.0.0.1 の待ち受けで受けた頼みなら nil）
+func lanScreenOf(ctx context.Context) *lanScreen {
+	l, _ := ctx.Value(lanScreenKey{}).(*lanScreen)
+	return l
+}
+
+// ownHost は、LAN の画面の入口で受けた頼みの宛先（Host）が、この入口の受ける名前か（よそのサイトに名前を付け替えられた頼みを通さない）
+func (l *lanScreen) ownHost(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		return false
+	}
+	n := l.names.Load()
+	return n != nil && n.own(host)
+}
+
+// SetLANScreen は、LAN の画面の入口を用意する（開くかは利用者の設定で常駐が決める。SetHostEntrance のあとで呼ぶ）
+func (h *Hub) SetLANScreen(c LANScreenConfig) {
+	e := h.entrance.Load()
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	e.screenConfig = &c
+	e.mu.Unlock()
+	h.kickHostEntrance()
+}
+
+// applyLANScreen は、利用者の設定 want に合わせて LAN の画面の入口を開け閉めする。開いていれば、番地とホスト名に合わせて証明書を作り直す（e.mu を持って呼ぶ）。
+// 規則で許可している間だけ LAN でやり取りする常駐（gated）は、まだ開かない
+func (h *Hub) applyLANScreen(e *hostEntrance, want bool) {
+	want = want && e.screenConfig != nil && !e.gated()
+	switch {
+	case want && e.screen == nil:
+		e.openLANScreen()
+	case !want && e.screen != nil:
+		e.closeLANScreen()
+		e.status.Screen = LANScreenStatus{}
+	case !want:
+		e.status.Screen = LANScreenStatus{}
+	default:
+		e.renameLANScreen()
+	}
+}
+
+// lanScreenNames は、LAN の画面の入口が受ける名前（e.mu を持って呼ぶ）: LAN の番地（WSLプロキシの物も）・ループバック・localhost・OS のホスト名とその .local
+func (e *hostEntrance) lanScreenNames() *lanNames {
+	n := &lanNames{hosts: []string{"localhost"}}
+	addIP := func(s string) {
+		if ip := net.ParseIP(s); ip != nil && !slices.Contains(n.ips, ip.String()) {
+			n.ips = append(n.ips, ip.String())
+		}
+	}
+	for _, a := range peer.ReachableAddrs() {
+		addIP(a)
+	}
+	for _, a := range e.status.WSLProxyAddrs {
+		addIP(a)
+	}
+	addIP("127.0.0.1")
+	if name := strings.ToLower(e.config.OSHostName); name != "" && !strings.ContainsAny(name, " /:") {
+		n.hosts = append(n.hosts, name, name+".local")
+	}
+	return n
+}
+
+// openLANScreen は、覚えたポートで LAN の画面の入口を開く。覚えていなければ空いている番号を取って覚える（e.mu を持って呼ぶ）
+func (e *hostEntrance) openLANScreen() {
+	c := e.screenConfig
+	l := &lanScreen{}
+	names := e.lanScreenNames()
+	cert, err := e.lanScreenCert(names)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hosts: could not make the certificate of the screen entrance:", err)
+		e.status.Screen = LANScreenStatus{Failed: HostListen}
+		return
+	}
+	l.cert.Store(cert)
+	l.names.Store(names)
+	bind := ""
+	if e.config.Loopback {
+		bind = "127.0.0.1"
+	}
+	ln, err := net.Listen(e.network(), net.JoinHostPort(bind, strconv.Itoa(c.Port)))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hosts: could not open the screen entrance:", err)
+		e.status.Screen = LANScreenStatus{Failed: HostListen}
+		if c.Port != 0 {
+			e.status.Screen.Port, e.status.Screen.Failed = c.Port, HostPortInUse
+		}
+		return
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	if c.Port == 0 && c.SavePort != nil {
+		if err := c.SavePort(port); err != nil {
+			fmt.Fprintln(os.Stderr, "hosts: could not keep the port of the screen entrance:", err)
+		} else {
+			c.Port = port
+		}
+	}
+	l.srv = &http.Server{
+		Handler:           c.Handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return context.WithValue(context.Background(), lanScreenKey{}, l) },
+		TLSConfig: &tls.Config{
+			MinVersion:     tls.VersionTLS12,
+			GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return l.cert.Load(), nil },
+		},
+	}
+	e.screen = l
+	srv := l.srv
+	go func() {
+		err := srv.ServeTLS(ln, "", "")
+		if err == nil || errors.Is(err, http.ErrServerClosed) {
+			return
+		}
+		fmt.Fprintln(os.Stderr, "hosts: the screen entrance stopped:", err)
+	}()
+	e.status.Screen = LANScreenStatus{Open: true, Port: port, Addrs: names.lan()}
+}
+
+// renameLANScreen は、LAN の番地とホスト名が変わったら、受ける名前と証明書を作り直す（e.mu を持って呼ぶ。開き直さない）
+func (e *hostEntrance) renameLANScreen() {
+	names := e.lanScreenNames()
+	if was := e.screen.names.Load(); was != nil && slices.Equal(was.ips, names.ips) && slices.Equal(was.hosts, names.hosts) {
+		return
+	}
+	cert, err := e.lanScreenCert(names)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hosts: could not make the certificate of the screen entrance:", err)
+		return
+	}
+	e.screen.cert.Store(cert)
+	e.screen.names.Store(names)
+	e.status.Screen.Addrs = names.lan()
+}
+
+// closeLANScreen は、LAN の画面の入口を閉じる（e.mu を持って呼ぶ）
+func (e *hostEntrance) closeLANScreen() {
+	e.screen.srv.Close()
+	e.screen = nil
+}
+
+// lanScreenCert は、名前 names の証明書。保存した物が同じ名前で、期限まで十分あればそれを使い、無ければ（鍵は保存した物を使って）作り直して保存する（e.mu を持って呼ぶ）
+func (e *hostEntrance) lanScreenCert(names *lanNames) (*tls.Certificate, error) {
+	c := e.screenConfig
+	now := time.Now()
+	key, cert := parseLANScreenCert(c.Cert)
+	if cert != nil && slices.Equal(certIPs(cert), names.ips) && slices.Equal(cert.DNSNames, names.hosts) && cert.NotAfter.Sub(now) > lanScreenCertRenew {
+		return &tls.Certificate{Certificate: [][]byte{cert.Raw}, PrivateKey: key, Leaf: cert}, nil
+	}
+	if key == nil {
+		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			return nil, err
+		}
+		key = k
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 127))
+	if err != nil {
+		return nil, err
+	}
+	ips := make([]net.IP, len(names.ips))
+	for i, s := range names.ips {
+		ips[i] = net.ParseIP(s)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: serial, Subject: pkix.Name{CommonName: "matomezu"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(lanScreenCertAge),
+		IPAddresses: ips, DNSNames: names.hosts,
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
+	if err != nil {
+		return nil, err
+	}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, err
+	}
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return nil, err
+	}
+	saved := append(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
+	c.Cert = saved
+	if c.SaveCert != nil {
+		if err := c.SaveCert(saved); err != nil {
+			fmt.Fprintln(os.Stderr, "hosts: could not keep the certificate of the screen entrance:", err)
+		}
+	}
+	return &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}, nil
+}
+
+// parseLANScreenCert は、保存した鍵と証明書（読めない物は nil）
+func parseLANScreenCert(b []byte) (key *ecdsa.PrivateKey, cert *x509.Certificate) {
+	for {
+		var block *pem.Block
+		block, b = pem.Decode(b)
+		if block == nil {
+			break
+		}
+		switch block.Type {
+		case "EC PRIVATE KEY":
+			key, _ = x509.ParseECPrivateKey(block.Bytes)
+		case "CERTIFICATE":
+			cert, _ = x509.ParseCertificate(block.Bytes)
+		}
+	}
+	if key == nil || cert == nil || !key.PublicKey.Equal(cert.PublicKey) {
+		return key, nil
+	}
+	return key, cert
+}
+
+func certIPs(c *x509.Certificate) []string {
+	out := make([]string, len(c.IPAddresses))
+	for i, ip := range c.IPAddresses {
+		out[i] = ip.String()
+	}
+	return out
+}
+
+// lanRoutes は、口の並び（ServeMux）と、そのうち LAN の画面の入口でも通す口。LAN の画面の入口で受けた頼みは、通す口のほかは無い物として答える
+type lanRoutes struct {
+	mux *http.ServeMux
+	lan map[string]bool
+	all []string // 足した口（テストが、通す口のほかを確かめる）
+}
+
+// screenRoute は、screen で包んだ口（LAN の画面の入口でも通す）
+type screenRoute struct{ http.Handler }
+
+// Handle は口を足す（screen で包んだ口は、LAN の画面の入口でも通す）
+func (m *lanRoutes) Handle(pattern string, h http.Handler) {
+	if _, ok := h.(screenRoute); ok {
+		m.lan[pattern] = true
+	}
+	m.all = append(m.all, pattern)
+	m.mux.Handle(pattern, h)
+}
+
+// HandleLAN は、screen で包まずに LAN の画面の入口でも通す口を足す（画面のファイルと、画面 cookie の無いブラウザが使う口）
+func (m *lanRoutes) HandleLAN(pattern string, h http.Handler) {
+	m.lan[pattern] = true
+	m.all = append(m.all, pattern)
+	m.mux.Handle(pattern, h)
+}
+
+func (m *lanRoutes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if lanScreenOf(r.Context()) != nil {
+		if _, pattern := m.mux.Handler(r); !m.lan[pattern] {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	m.mux.ServeHTTP(w, r)
+}

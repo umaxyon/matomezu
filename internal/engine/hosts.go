@@ -5,10 +5,11 @@ import (
 	"fmt"
 )
 
-// HostSettings は、ホストどうしのつなぎの利用者の設定: ほかのホストとつなぐか（Connect）・ホスト名（Name。無ければ空）・利用者名（UserName。無ければ空）・アバター（Avatar）・
+// HostSettings は、ホストどうしのつなぎの利用者の設定: ほかのホストとつなぐか（Connect）・LAN のほかのマシンのブラウザから画面を使うか（LANScreen）・ホスト名（Name。無ければ空）・利用者名（UserName。無ければ空）・アバター（Avatar）・
 // AI 用ホストリストに載せるこのホストのワークルーム（ListedWorkrooms。all は全部、recent は様子が最近変わった物だけ）
 type HostSettings struct {
 	Connect         bool   `json:"connect"`
+	LANScreen       bool   `json:"lanScreen"`
 	Name            string `json:"name"`
 	UserName        string `json:"userName"`
 	Avatar          string `json:"avatar"` // アバターのアセットの id（無ければ空）

@@ -19,6 +19,7 @@ import {
   disabledPluginsOf,
   hostNameOf,
   isParticipantAlive,
+  lanScreenOn,
   listedWorkroomsOf,
   participantLapsesAt,
   restoreSettings,
@@ -359,12 +360,13 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuUpdateCheck?: (settings: string) => boolean }).matomezuUpdateCheck = settings =>
   updateCheckOn(assembled.catalog.core, restoreSettings(JSON.parse(settings)))
 
-// ほかのホストとつなぐか・ホスト名・利用者名・アバター（アセットの id。無ければ空）・AI 用ホストリストに載せるこのホストのワークルーム（利用者の設定で決まる。常駐が、ホストどうしの入口を開け閉めする前と、
+// ほかのホストとつなぐか・LAN のほかのマシンのブラウザから画面を使うか・ホスト名・利用者名・アバター（アセットの id。無ければ空）・AI 用ホストリストに載せるこのホストのワークルーム（利用者の設定で決まる。常駐が、ホストどうしの入口を開け閉めする前と、
 // AI にワークルームの一覧を答える前に読む。ホスト名は無ければ空）
 ;(globalThis as { matomezuHostSettings?: (settings: string) => string }).matomezuHostSettings = settings => {
   const s = restoreSettings(JSON.parse(settings))
   return JSON.stringify({
     connect: connectHostsOn(assembled.catalog.core, s),
+    lanScreen: lanScreenOn(assembled.catalog.core, s),
     name: hostNameOf(assembled.catalog.core, s) ?? "",
     userName: userNameOf(assembled.catalog.core, s),
     avatar: avatarOf(assembled.catalog.core, s),
