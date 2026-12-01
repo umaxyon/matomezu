@@ -20,9 +20,9 @@ export const workerBookReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set([...workroomWorkReadsOf(catalog), ...workRecordNameReadsOf(catalog), WORKROOM.id]),
 ]
 
-// 種類 subject の作業のレコードが、ワーカーブックを持てるか（ワークルームの作業を答える種類が workroomWorkSubjects に書き、completesWork を持つ）
+// 種類 subject の作業のレコードが、ワーカーブックを持てるか（ワークルームの作業を答える種類が workroomWorkSubjects に書き、workClosed を持つ）
 const ownsWorkerBook = (catalog: CoreCatalog, subject: string): boolean =>
-  !!catalog.subjects.get(subject)?.completesWork &&
+  !!catalog.subjects.get(subject)?.workClosed &&
   [...catalog.subjects.values()].some(s => s.workroomWork && s.workroomWorkSubjects?.includes(subject))
 
 // ワークルーム workroom のワーカーブックの workKey と名前 title（作業のレコードの短く呼ぶ名前。引けなければレコードの id。ワークルーム自身の物はワークルームの名前で、レコードが無ければ id）。

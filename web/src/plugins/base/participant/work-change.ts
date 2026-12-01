@@ -159,10 +159,10 @@ export const AFTER_SWITCH_TEXT: Record<AfterSwitch, string> = {
   wait: "Do not start it yet: wait for the user's instructions.",
 }
 
-// 作業のレコード（completesWork を持つ種類）が消えたら、同じ書き込みで、それを引継ぎ対象チケットに持つワークルームから外す
+// 作業のレコード（workClosed を持つ種類）が消えたら、同じ書き込みで、それを引継ぎ対象チケットに持つワークルームから外す
 // （書く先のワーカーブックも消える。FOLLOW_WORK_ENDED）
 export const FOLLOW_HANDOFF_GONE: FollowStepDef = {
-  watches: { having: "completesWork" },
+  watches: { having: "workClosed" },
   writes: [WORKROOM.id],
   reads: change => (change.after === "removed" ? [{ subject: WORKROOM.id, where: [] }] : []),
   follow: (change, ctx) => {
