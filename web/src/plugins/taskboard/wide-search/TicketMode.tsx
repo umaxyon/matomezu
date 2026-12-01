@@ -1,4 +1,4 @@
-// 横断検索のチケットモード: 入力の言葉（題名・番号・チケット履歴・本文）に当たったチケットと、プロジェクト・タグ・優先度の選びで、タスクボードのチケットを絞る。
+// 横断検索のチケットモード: 入力の言葉（題名・番号・チケット履歴・本文）に当たったチケットと、プロジェクト・タグ・ストーリー・優先度の選びで、タスクボードのチケットを絞る。
 // 絞りは窓の状態に持ち、パネルを閉じても残る（パネルの印の × で外す）。絞りの状態が無い間は、ボードに出しているプロジェクトが選ばれた状態で始める。言葉は打つのを待ってから、チケットとチケット履歴の両方をホストで探す。
 // 言葉も選びも空なら絞らない
 
@@ -18,6 +18,8 @@ import { useBoardSettings } from "../board/useBoardSettings"
 import { CONTENT_AREA_STATE, CONTROL_CENTER_SCREEN, PROJECTS_AREA } from "../control-center-ids"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
+import { STORY } from "../story"
+import { storiesOf, storyChoiceLabel } from "../story/shown"
 import { TICKET } from "../ticket"
 import { HISTORY } from "../ticket-history"
 import { TICKET_FILTER } from "."
@@ -28,6 +30,7 @@ import {
   isFiltering,
   isInitialChoice,
   NO_FILTER,
+  NO_STORY,
   NO_TAGS,
   searchTerms,
   type TicketFilter,
@@ -50,6 +53,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const settings = useBoardSettings()
   const setPluginStateById = useSetPluginStateById()
   const tickets = useRecords(TICKET.id, { where: [] })
+  const stories = useRecords(STORY.id, { where: [] })
   const [failed, setFailed] = useState(false)
   // 出しているタスクボードのプロジェクト（絞りの状態が無い間、選びの初めの状態になる）
   const shownIds = shownProjects(orderedProjects(allProjects, settings.order), settings.shown).map(p => p.id)
@@ -112,8 +116,8 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   }, [keptTerm])
   const f = filter === NO_STATE ? { ...NO_FILTER, projects: shownIds } : filter
   const active = isFiltering(filter)
-  const matched = active ? filterTickets(tickets, f) : []
-  const count = isFiltering(f) ? filterTickets(tickets, f).length : tickets.length
+  const matched = active ? filterTickets(tickets, f, stories) : []
+  const count = isFiltering(f) ? filterTickets(tickets, f, stories).length : tickets.length
   // 絞りが有効になったら、コントロールセンターのコンテンツエリアをプロジェクトの表示（タスクボード）にする（書庫の表示なら引っ込む）。
   // コントロールセンターのコードは読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む。同じ値なら何も起きない。開き直しただけでは頼まない
   const wasActive = useRef(active)
@@ -165,6 +169,30 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
                 onClick={() => change(now => ({ ...now, tags: toggled(now.tags, tag.id) }))}
               >
                 {tag.name}
+              </FilterChip>
+            ))}
+          </Group>
+        ))}
+      <Group title={t("Filter stories")}>
+        <FilterChip
+          pressed={f.stories.includes(NO_STORY)}
+          onClick={() => change(now => ({ ...now, stories: toggled(now.stories, NO_STORY) }))}
+        >
+          {t("No story")}
+        </FilterChip>
+      </Group>
+      {projects
+        .map(p => ({ p, list: storiesOf(stories, p.id) }))
+        .filter(({ list }) => list.length > 0)
+        .map(({ p, list }) => (
+          <Group key={p.id} title={p.name} sub>
+            {list.map(s => (
+              <FilterChip
+                key={s.id}
+                pressed={f.stories.includes(s.id)}
+                onClick={() => change(now => ({ ...now, stories: toggled(now.stories, s.id) }))}
+              >
+                {storyChoiceLabel(p.storyPrefix, s)}
               </FilterChip>
             ))}
           </Group>

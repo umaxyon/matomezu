@@ -4,6 +4,7 @@ import { kit } from "../kit"
 import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { useGripDrag } from "../reorder/useGripDrag"
+import type { Story } from "../story"
 import type { Ticket } from "../ticket"
 import { LaneView } from "./LaneView"
 import { laneKeyOf, movedLanes } from "./lane-order"
@@ -15,12 +16,14 @@ export function BoardLanes({
   project,
   byLane,
   workrooms,
+  stories,
   laneMax,
   onToggleMaximize,
 }: {
   project: Project
   byLane: Readonly<Record<string, Ticket[]>>
   workrooms: readonly WorkroomRecord[]
+  stories: readonly Story[] // プロジェクトのストーリー（チケットの番号の頭に付ける）
   laneMax: string | undefined // 最大化しているレーンの id
   onToggleMaximize: (lane: string) => void
 }) {
@@ -45,6 +48,7 @@ export function BoardLanes({
           lane={lane}
           tickets={byLane[lane.id] ?? []}
           workrooms={workrooms}
+          stories={stories}
           maximized={laneMax === lane.id}
           folded={laneMax !== undefined && laneMax !== lane.id}
           onToggleMaximize={() => onToggleMaximize(lane.id)}
