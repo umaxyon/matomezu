@@ -394,7 +394,10 @@ function foundationUnread(): string[] {
       return valueExportsOf(f.text)
         .filter(n => !/^define[A-Z]/.test(n) && byPlugins.has(`${m}:${n}`) && !read.has(`${m}:${n}`))
         .filter(
-          n => (f.text.match(new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}(?![\\w$])`, "g")) ?? []).length < 2,
+          // 名前の前が、名前の続きか、メンバーを読む . なら数えない（スプレッドの ... の後ろは数える）
+          n =>
+            (f.text.match(new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${n.replace(/\$/g, "\\$")}(?![\\w$])`, "g")) ?? [])
+              .length < 2,
         )
         .map(n => `${m}:${n}`)
     })
