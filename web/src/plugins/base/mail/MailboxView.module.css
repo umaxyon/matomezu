@@ -161,7 +161,7 @@
 .row[data-read="false"] .title {
   font-weight: 600;
 }
-/* 選んだ郵便: 題・送り手と時刻・本文（マークダウン）・右下に行き先のボタン */
+/* 選んだ郵便: 送り手の行（鳥・送り手・時刻）・題と区切り・本文（マークダウン）・本文のすぐ下にボタンの並び */
 .reader {
   min-height: 0;
   overflow-y: auto;
@@ -173,13 +173,43 @@
   padding: 12px 16px;
   box-sizing: border-box;
 }
-.subject {
-  margin: 0 0 4px;
-  font-size: 15px;
+.sender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.senderName {
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sentAt {
+  flex: none;
+  margin-left: auto;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.subject {
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--skin-border);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .body {
-  flex: 1;
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   overflow-wrap: anywhere;
+}
+/* ボタンの並び: 本文が見える所を越えるときは、見える所の下の端に留める */
+.actions {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--skin-stage);
 }
