@@ -1,6 +1,6 @@
 // チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す・ロックを外すは利用者だけ
 import { z as zod } from "zod"
-import { type Actor, isUser, NO_WORKROOM, type Payload, workroomOfActor } from "../../../plugin-api"
+import { type ActionContext, type Actor, isUser, NO_WORKROOM, type Payload, workroomOfActor } from "../../../plugin-api"
 import { AFTER_SWITCH, type AfterSwitch, isAdminActor, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
 import { byOf, type Records, readsBy, recordIn, workroomsOf } from "../by"
 import { CURRENT_WORK, currentWorkSet } from "../current-work/work"
@@ -101,7 +101,7 @@ const MAKE_CURRENT_TEXT =
 // lane は指定が無いときのレーン、given は引数でレーンを指したか、added は担当に新しく入れたワークルーム
 function makeCurrentFor(
   afterSwitch: AfterSwitch | undefined,
-  ctx: Records,
+  ctx: Records & Pick<ActionContext, "actor">,
   project: Project,
   lane: string,
   given: boolean,
