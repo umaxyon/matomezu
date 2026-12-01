@@ -255,7 +255,7 @@ test("未配達のメッセージがあるホストの行には封筒と数を�
     { id: "e1", from: "main_manager", to: "mac_work", gist: "SG-0003 の取り込みの結果", sentAt: now },
     { id: "e2", from: "main_manager", to: "mac_work", gist: "もう 1 つ", sentAt: now },
   ]
-  peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable", undelivered: held }])
+  peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable", heldMessages: held }])
   const envelope = screen.getByRole("button", { name: "未配達のメッセージ 2 通", hidden: true })
   expect(envelope.textContent).toBe("2")
   fireEvent.click(envelope)
@@ -266,7 +266,7 @@ test("未配達のメッセージがあるホストの行には封筒と数を�
     "main_manager → mac_workもう 1 つ",
   ])
   fireEvent.click(within(items[0] as HTMLElement).getByRole("button", { name: "捨てる" }))
-  expect(asked).toContainEqual({ kind: "drop-undelivered", host: B, id: "e1" })
+  expect(asked).toContainEqual({ kind: "drop-held", host: B, id: "e1" })
   peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable" }])
   expect(
     within(screen.getByRole("dialog", { name: "未配達のメッセージ" })).getByText("未配達のメッセージはありません"),

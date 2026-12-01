@@ -7,7 +7,7 @@ package server
 // （リバース接続を張らない相手が黙って戻ったときのため）。matomezu ペイロードは持たない（届かなかった結果の先を行う。peer_payload.go）。
 // 上限・期限（heldMessageTTL）・送り直して断られた・ペアリングを解いた・ほかのホストとつながない設定にした、のどれかで捨て、
 // 送り手の AI がまだ参加者なら知らせる（キャンセルの知らせは常駐のログだけ）。利用者も画面で捨てられる（コントロールセンターの「ほかのホスト」）。
-// 常駐だけが持つ記録で、起動し直すと消える。変わったら窓に知らせる（PeerLive.Undelivered。キャンセルの知らせは見せない）
+// 常駐だけが持つ記録で、起動し直すと消える。変わったら窓に知らせる（PeerLive.HeldMessages。キャンセルの知らせは見せない）
 
 import (
 	"fmt"
@@ -240,8 +240,8 @@ func (h *Hub) dropHeldIf(drop func(hostID string) bool, detail string) {
 	}
 }
 
-// UndeliveredRow は、画面に出す未配達のメッセージ 1 通: 封筒の id・送り手と送り先のワークルーム・本文の頭・送った時刻
-type UndeliveredRow struct {
+// HeldRow は、画面に出す未配達のメッセージ 1 通: 封筒の id・送り手と送り先のワークルーム・本文の頭・送った時刻
+type HeldRow struct {
 	ID     string `json:"id"`
 	From   string `json:"from"`
 	To     string `json:"to"`
@@ -249,24 +249,24 @@ type UndeliveredRow struct {
 	SentAt string `json:"sentAt"`
 }
 
-// undeliveredRows は、ホスト id → そのホストへの未配達のメッセージ（送った順。キャンセルの知らせは入れない）
-func (h *Hub) undeliveredRows() map[string][]UndeliveredRow {
+// heldRows は、ホスト id → そのホストへの未配達のメッセージ（送った順。キャンセルの知らせは入れない）
+func (h *Hub) heldRows() map[string][]HeldRow {
 	q := &h.hostQueues
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	out := map[string][]UndeliveredRow{}
+	out := map[string][]HeldRow{}
 	for id, hq := range q.held {
 		for _, m := range hq.items {
 			if env := m.d.envelope; env.Cancel == "" {
-				out[id] = append(out[id], UndeliveredRow{ID: env.ID, From: env.From.Workroom, To: env.To.Workroom, Gist: gistOf(env.Text), SentAt: env.SentAt})
+				out[id] = append(out[id], HeldRow{ID: env.ID, From: env.From.Workroom, To: env.To.Workroom, Gist: gistOf(env.Text), SentAt: env.SentAt})
 			}
 		}
 	}
 	return out
 }
 
-// DropUndelivered は、利用者が画面で、ホスト hostID への未配達のメッセージ id を捨てたとき: 捨てて、送り手の AI に知らせる（送り直している最中の物は捨てない）
-func (h *Hub) DropUndelivered(hostID, id string) {
+// DropHeld は、利用者が画面で、ホスト hostID への未配達のメッセージ id を捨てたとき: 捨てて、送り手の AI に知らせる（送り直している最中の物は捨てない）
+func (h *Hub) DropHeld(hostID, id string) {
 	q := &h.hostQueues
 	q.mu.Lock()
 	hq := q.held[hostID]

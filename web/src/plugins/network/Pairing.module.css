@@ -76,7 +76,7 @@
   margin-top: 16px;
 }
 /* 未配達のメッセージのダイアログの行: 送り手 → 送り先と本文の頭、送ってからの時間、［捨てる］ */
-.undelivered {
+.held {
   display: flex;
   flex-direction: column;
   max-height: 320px;
@@ -85,17 +85,17 @@
   overflow: auto;
   list-style: none;
 }
-.undeliveredRow {
+.heldRow {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 6px 0;
   border-bottom: 1px solid var(--skin-border);
 }
-.undeliveredRow:last-child {
+.heldRow:last-child {
   border-bottom: 0;
 }
-.undeliveredText {
+.heldText {
   display: flex;
   flex: 1;
   flex-direction: column;

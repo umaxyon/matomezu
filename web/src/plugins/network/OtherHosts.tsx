@@ -22,7 +22,7 @@ import {
   useHostPeers,
 } from "../base/ui"
 import { PICKED_STATE } from "./control-center-ids"
-import { CLEAN_UP_HOSTS_DIALOG, PAIRING_DIALOG, UNDELIVERED_DIALOG } from "./dialogs"
+import { CLEAN_UP_HOSTS_DIALOG, HELD_MESSAGES_DIALOG, PAIRING_DIALOG } from "./dialogs"
 import { hostRows, notConnected } from "./hosts"
 import { EnvelopeIcon, EyeHiddenIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
@@ -127,16 +127,16 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   </span>
                 ) : null}
               </button>
-              {row.live && row.live.undelivered.length > 0 ? (
+              {row.live && row.live.heldMessages.length > 0 ? (
                 <button
                   type="button"
-                  className={styles.undelivered}
-                  title={t("{count} undelivered messages", { count: row.live.undelivered.length })}
-                  aria-label={t("{count} undelivered messages", { count: row.live.undelivered.length })}
-                  onClick={() => openDialog(UNDELIVERED_DIALOG.id, { pairedHost: row.record.id })}
+                  className={styles.held}
+                  title={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
+                  aria-label={t("{count} undelivered messages", { count: row.live.heldMessages.length })}
+                  onClick={() => openDialog(HELD_MESSAGES_DIALOG.id, { pairedHost: row.record.id })}
                 >
                   <EnvelopeIcon />
-                  {row.live.undelivered.length}
+                  {row.live.heldMessages.length}
                 </button>
               ) : null}
             </div>

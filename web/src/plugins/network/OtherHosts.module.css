@@ -253,7 +253,7 @@
   align-items: center;
 }
 /* 行の右端の、未配達のメッセージの封筒と数（押すとダイアログ） */
-.undelivered {
+.held {
   display: flex;
   flex: none;
   gap: 3px;
@@ -268,6 +268,6 @@
   font-size: 12px;
   cursor: pointer;
 }
-.undelivered:hover {
+.held:hover {
   background: var(--skin-btn-hover);
 }

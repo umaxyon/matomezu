@@ -153,7 +153,7 @@ export interface PeerLive {
   avatar?: string // 相手のアバターのアセットの id（ペアリングしたホストのレコードの物。無ければ送られない）
   acceptsPluginMessages?: boolean
   enabledPlugins?: readonly EnabledPlugin[]
-  undelivered?: readonly { id: string; from: string; to: string; gist: string; sentAt: string }[]
+  heldMessages?: readonly { id: string; from: string; to: string; gist: string; sentAt: string }[]
 }
 
 // 有効のプラグイン 1 つ: id と、プラグインの版（追加プラグインは matomezu.json の version、ビルトインプラグインは常駐の版。semver とは限らない）
@@ -248,7 +248,7 @@ export type HostRequest =
   | { kind: "repick-port" }
   | { kind: "restart-wsl-proxy" }
   | { kind: "firewall"; allow: boolean }
-  | { kind: "drop-undelivered"; host: string; id: string }
+  | { kind: "drop-held"; host: string; id: string }
 
 // 常駐の版とデータの形の番号（移し替えの数）と、配る画面の印（index.html から求めた物。無い常駐もある）
 export interface Build {

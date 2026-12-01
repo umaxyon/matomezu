@@ -25,7 +25,7 @@ export const ACCEPT_RECEIVER_PAYLOADS_DIALOG = kit.defineDialogWith<{ pairedHost
 export const PAIRED_HOST_INFO_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "paired-host-info" })
 
 // 未配達のメッセージ（「ほかのホスト」の行の封筒から開く）: ペアリングしたホスト pairedHost（レコードの id）への未配達のメッセージの一覧と、1 通ずつ捨てる
-export const UNDELIVERED_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "undelivered" })
+export const HELD_MESSAGES_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "held-messages" })
 
 // つながらないホストを片付ける（「ほかのホスト」の見出しの右のアイコンから開く）: つながっていないペアリングしたホストを選んで、まとめてペアリングを解く
 export const CLEAN_UP_HOSTS_DIALOG = kit.defineDialog({ id: "clean-up-hosts" })
