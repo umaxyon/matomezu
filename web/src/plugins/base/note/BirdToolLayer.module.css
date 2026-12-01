@@ -1,6 +1,7 @@
 /* 鳥の道具の間のステージ: 中の物のカーソル（書く・動かすなど）を出さない（スタンドのレイヤーの中はいつもどおり） */
 .held,
 .held :not([data-stand-layer], [data-stand-layer] *) {
+  /* biome-ignore lint/complexity/noImportantStyles: 中のアイテムが自分で決めたカーソルより強くするため */
   cursor: default !important;
 }
 /* 乗せている物の枠 */
