@@ -6,6 +6,7 @@ import { pagesOf } from "../../../web/src/core/book"
 import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
+import { MARK_ADD } from "../../../web/src/plugins/base/mark"
 import { CORE_CATALOG, joinedWorkroom, newStore } from "../../support"
 
 type Drawing = Book
@@ -29,7 +30,7 @@ function ready() {
   const marks = (): readonly Annotation[] => store.state.getState().annotations.p1 ?? []
   const add = (anchors: string[], workroom: string) =>
     (store.actions.perform as (id: string, args: unknown, on: typeof ON) => { ok: boolean; result?: unknown })(
-      "@matomezu/base:mark-add",
+      MARK_ADD.id,
       { workroom, anchors },
       ON,
     )
@@ -98,7 +99,7 @@ test("AI はマークを付けられないが、送り先のワークルーム�
     return done
   }
   const ai = as(room)
-  expect(ai("@matomezu/base:mark-add", { workroom: room, anchors: [a] })).toEqual({ ok: false, reason: "not-allowed" })
+  expect(ai(MARK_ADD.id, { workroom: room, anchors: [a] })).toEqual({ ok: false, reason: "not-allowed" })
   expect(as("other")("@matomezu/base:mark-read", { mark: id }).ok).toBe(false)
   expect(as("other")("@matomezu/base:mark-remove", { mark: id }).ok).toBe(false)
   expect(ai("@matomezu/base:mark-read", { mark: id }).ok).toBe(true)

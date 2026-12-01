@@ -2,7 +2,7 @@
 import { BOOK_SCREEN_DEF, BOOK_SCREEN_URL, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
-import { panel, writeNote } from "./helpers/note"
+import { panel, pointOut, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -93,9 +93,7 @@ test("ブックの外のページの物に付けた伝言とマークは、送�
   await addBox(page, 200, 150, "一")
   await addBox(page, 500, 150, "二")
   await writeNote(page, items(page).filter({ hasText: "一" }), "一つ目を見て")
-  await items(page).filter({ hasText: "二" }).click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに示す" }).click()
-  await page.getByRole("group", { name: "マークを付ける" }).getByRole("button", { name: "インコ" }).click()
+  await pointOut(page, items(page).filter({ hasText: "二" }))
   await openOutbox(page)
   const rows = leftPanel(page).getByRole("listitem")
   await expect(rows).toHaveCount(2)
