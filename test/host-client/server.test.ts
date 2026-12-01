@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { VISITOR } from "../../web/src/core/actor"
 import type { Annotation } from "../../web/src/core/annotation"
 import { pagesOf } from "../../web/src/core/book"
 import { BROKEN, HOME_ID, isHeld, pageMetaRowOf, TRASH_ID } from "../../web/src/core/folders"
@@ -1616,4 +1617,29 @@ test("つながったあとで知らせが切れ、このブラウザの画面 c
   s.fail()
   await flush()
   expect(s.reloads()).toBe(1)
+})
+
+test("ビジターの窓（hello の役が visitor）は、役を名乗り、見ているもの・warning・ログを常駐に送らない（名乗りは送る）", async () => {
+  const server = fakeServer()
+  const loading = server.host.load()
+  server.emit("hello", { client: "c1", role: "visitor" })
+  const saved = await loading
+  expect(server.host.role()).toBe("visitor")
+  const store = newStore({ books: [], saved: saved.saved, actor: VISITOR })
+  server.host.connect(store)
+  server.host.reportWarnings([
+    { code: "W016" as const, plugin: "acme", params: { widget: "acme:w", target: "acme:x", slot: "top" } },
+  ])
+  server.answer.data = { pages: [], folders: [], settings: null }
+  server.fail()
+  server.emit("hello", { client: "c2", role: "visitor" })
+  await flush()
+  const urls = new Set(server.sent.map(x => x.url))
+  expect(urls.has("api/hold")).toBe(true)
+  for (const url of ["api/view", "api/warnings", "api/log", "api/perform"]) expect(urls.has(url)).toBe(false)
+})
+
+test("役を名乗らない hello の窓は、利用者の窓", async () => {
+  const s = await connected()
+  expect(s.host.role()).toBe("user")
 })

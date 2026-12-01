@@ -242,9 +242,11 @@ export function serverClient(net: Net = browserNet): HostClient {
   let plugins: { id: string; version: string; ui: string; css?: string; disabled?: boolean }[] = []
   let closures: Record<string, string[]> = {} // 見た目を確かめる追加プラグインごとの依存先（常駐が決めた組。古い常駐は送らない）
   let client = ""
+  let role: "user" | "visitor" = "user" // 最初の hello が知らせた、このブラウザの画面 cookie の役
   let warnings: readonly Warning[] = [] // 画面が見つけた warning（つなぎ直すたびに知らせ直す）
+  // ビジターの窓は、常駐の、利用者の窓だけの口（warning・見ているもの）に送らない
   const tellWarnings = () => {
-    if (!client) return
+    if (!client || role === "visitor") return
     void net
       .fetch("api/warnings", {
         method: "POST",
@@ -257,7 +259,6 @@ export function serverClient(net: Net = browserNet): HostClient {
   let instance: MatomezuInstance | null = null
   let events: Events | null = null
   let build: Build | undefined // 最初につないだ常駐の版とデータの形（つなぎ直したときに比べる）
-  let role: "user" | "visitor" = "user" // 最初の hello が知らせた、このブラウザの画面 cookie の役
   let formStale = false // データの形が違う常駐につながった。読み込み直すまで、データを変える頼みを送らない
   const queue = createSendQueue({
     net,
@@ -266,6 +267,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     link: () => watch.link(),
     instance: () => instance,
     show: () => show(),
+    visitor: () => role === "visitor",
   })
   const { settle, pump, tellAIEditTickets, tellLog, logLine } = queue
   const watch = createLinkWatch({
@@ -849,6 +851,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       let viewSeq = 0 // 知らせの番号（届く順が入れ替わっても、常駐が古い方を捨てられるように増やす）
       // 見ているものと、利用者が直している物（どちらかが変わったときと、フォーカスされたときに知らせる）
       const tell = (focused: boolean) => {
+        if (role === "visitor") return
         const state = next.state.getState()
         const now = JSON.stringify({
           view: viewOf(next.catalog.core, state),
