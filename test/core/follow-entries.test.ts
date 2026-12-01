@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
+import { performBulk } from "../../web/src/core/bulk"
 import type { ActionDef, ActionOn } from "../../web/src/core/def/action"
 import type { EntryFollowStepDef, FollowedEntryChange, FollowStepDef } from "../../web/src/core/def/follow-step"
 import type { SubjectDef } from "../../web/src/core/def/subject"
@@ -291,6 +292,53 @@ test("フォローステップがバックヤードの中にした事（ブッ�
   )
   expect(done).toMatchObject({ ok: true, changes: { pages: { p1: REMOVED }, folders: { b1: REMOVED } } })
   expect((done as { followed?: unknown }).followed).toBeUndefined()
+  // レコードが対象のアクションは、自分ではページとフォルダを変えない（応じた分は画面の履歴に入れない）
+  expect(done).toMatchObject({ actionChanges: { pages: {}, folders: {} } })
+})
+
+test("バルクは、フォローステップだけがバックヤードの中で変えた物を followedOnly で返し、書庫の履歴の分に入れない", () => {
+  // ページ p2 の名前が変わったら、バックヤードのブック b1 の名前を変える
+  const RETITLE_YARD: EntryFollowStepDef = {
+    watches: { pagesOfType: DRAWING },
+    writes: [],
+    backyards: [YARD],
+    follow: c =>
+      c.id === "p2"
+        ? { backyard: [{ backyard: YARD, key: { subject: CARD, id: "c1" }, does: "retitle", title: "Y" }] }
+        : {},
+  }
+  const catalog = assemble(
+    [
+      ...BUILTIN,
+      defineBuiltin({
+        id: "@ex/card",
+        subjects: [subject(CARD)],
+        backyards: [{ id: YARD }],
+        actions: [...EDITS],
+        followSteps: [RETITLE_YARD],
+        controlCenters: [{ id: CENTER, actions: EDITS.map(e => e.id), subjects: "all" }],
+      } as never),
+    ],
+    CENTER,
+  ).catalog.core
+  const step = (action: string, args: unknown, on?: ActionOn) => ({ action, args, ...(on ? { on } : {}), ...at })
+  const done = performBulk(world(), [step("@ex/card:page-turned", {})], {
+    catalog,
+    controlCenter: CENTER,
+    lang: "en",
+    actor: USER,
+  })
+  expect(done).toMatchObject({ ok: true, followedOnly: ["b1"], changes: { folders: { b1: { title: "Y" } } } })
+  expect(done.ok && Object.keys(done.library?.pages ?? {})).toEqual(["p2"])
+  expect(done.ok && Object.keys(done.library?.folders ?? {})).toEqual([])
+  // 同じバルクの中で、アクションが自分でも b1 を変えたら、followedOnly に入れない
+  const both = performBulk(
+    world(),
+    [step("@ex/card:page-turned", {}), step("@ex/card:book-grown", {}, { book: "b1" })],
+    { catalog, controlCenter: CENTER, lang: "en", actor: USER },
+  )
+  expect(both).toMatchObject({ ok: true, changes: { folders: { b1: { title: "Y" } } } })
+  expect(both.ok && both.followedOnly).toBeUndefined()
 })
 
 test("コントロールセンターは、応じて書く種類を数えない。ロックしたレコード（認可ステップ）に応じる側が当たれば、ページの操作ごと断る", () => {

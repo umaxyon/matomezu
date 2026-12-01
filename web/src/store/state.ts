@@ -296,6 +296,7 @@ export interface ForeignChange {
   actions: readonly string[]
   library?: ForeignLibraryRows
   pages?: readonly string[] // 知らせが変えた・消したページの id（中身を持たないページは、行の前と後で変わりが見えないので、これで知る）
+  followedOnly?: readonly string[] // 知らせが変えたページ・フォルダのうち、フォローステップだけがバックヤードの中で変えた物の id（まだ見ていない変更に入れない）
 }
 // ページ・フォルダ 1 つの、前と後（常駐が知らせた値。無い側は none）
 export type RowSides = { before?: unknown; after?: unknown }
