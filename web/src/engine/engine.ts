@@ -32,7 +32,7 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
-import { itemForAi, pageForAi, pagePlacedForAi, placedForAi } from "./ai-page"
+import { itemForAi, pageForAi, pageOutlineForAi, pagePlacedForAi, placedForAi } from "./ai-page"
 import { aiAnnotationsOf, aiBriefsOf, annotationsWithout, checkAnnotationLines, unexpiredOf } from "./annotations"
 import { type Input, perform } from "./host-perform"
 import {
@@ -305,6 +305,10 @@ const UI_EXPORTS = uiExports()
 // AI に見せるページ（read_page の page）: 背景を持つタイプのページの slide（背景の形）は、図形の情報（位置・大きさ・形の種類など）を見せず、
 // 背景があることと、背景の形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順）だけを background に入れる。背景を持たないタイプと、背景の無いページはそのまま返す
 ;(globalThis as { matomezuAiPage?: (page: string) => string }).matomezuAiPage = page => pageForAi(assembled, page)
+
+// AI の read_page の目次（outline）: AI に見せるページ（背景は名前だけ。matomezuAiPage）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま
+;(globalThis as { matomezuAiPageOutline?: (page: string) => string }).matomezuAiPageOutline = page =>
+  pageOutlineForAi(assembled, page)
 
 // ページ page（JSON）の中の、どの深さの形も、つなぐものも、id で探した物と、その物と子の形の id の全部（AI の read_page の item）。無ければ null
 ;(globalThis as { matomezuAiItem?: (page: string, id: string) => string }).matomezuAiItem = (page, id) =>
