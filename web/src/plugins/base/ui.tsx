@@ -264,19 +264,22 @@ export {
   WIDE_SEARCH_OPENS,
   type WideSearchModeProps,
 } from "./wide-search/ui"
-export { useCopyText, useMatomezuCommand, useWindowTitle } from "./window-io/ui"
+export { useCopied, useCopyText, useMatomezuCommand, useWindowTitle } from "./window-io/ui"
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
 // ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（ページのタイプの設定のダイアログが使う）
 export { type SettingsPatch, useSettingControls } from "./book-settings/ui"
 export {
+  type BrowserCode,
+  type BrowserInUse,
   type EnabledPlugin,
   type FoundHost,
   type HostEntrance,
   type HostPairing,
   type HostPeers,
   type HostRequest,
+  type LanEntrance,
   NO_FIREWALL,
   NO_HOST_PEERS,
   NO_HOST_STATUS,
@@ -285,11 +288,13 @@ export {
   NO_WSL_PROXY,
   NOT_FAILED,
   NOT_TOLD,
+  ON_THIS_MACHINE,
   type PairedHostChoice,
   PEER_UNKNOWN,
   type PeerLive,
   type PeerState,
   useAskHosts,
+  useBrowsersInUse,
   useEnabledPlugins,
   useHostPeers,
   useHostStatus,

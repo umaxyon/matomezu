@@ -33,9 +33,9 @@ func (f proxyFirewall) Read() (json.RawMessage, error) {
 	return json.Marshal(r)
 }
 
-func (f proxyFirewall) Allow(port int) error    { return f.rules.Allow(port) }
-func (f proxyFirewall) Deny(port int) error     { return f.rules.Deny(port) }
-func (f proxyFirewall) Move(from, to int) error { return f.rules.Move(from, to) }
+func (f proxyFirewall) Allow(ports ...int) error { return f.rules.Allow(ports...) }
+func (f proxyFirewall) Deny(ports ...int) error  { return f.rules.Deny(ports...) }
+func (f proxyFirewall) Move(from, to int) error  { return f.rules.Move(from, to) }
 
 // wslProxyDir は、cmd.exe を起こすフォルダ（WSL のフォルダのままだと、cmd.exe が UNC のパスを断って Windows のフォルダへ替えた旨を出す）
 const wslProxyDir = "/mnt/c"

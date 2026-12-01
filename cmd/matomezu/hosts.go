@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 
 	"github.com/umaxyon/matomezu/internal/firewall"
@@ -27,6 +28,20 @@ func setHost(hub *server.Hub, h *home.Home) error {
 	fw := firewall.ForThisOS()
 	dropFirewallForTest(&fw)
 	hub.SetHostEntrance(server.HostConfig{Identity: id, Port: port, SavePort: h.WriteHostPort, OSHostName: name, WSL: wsl, Discover: true, WSLProxy: proxy, Firewall: fw, IPv4: fw != nil})
+	return nil
+}
+
+// setLANScreen は、覚えたポートと保存した証明書で、LAN の画面の入口を用意する（開くかは利用者の設定で常駐が決める）
+func setLANScreen(hub *server.Hub, h *home.Home, handler http.Handler) error {
+	port, err := h.ReadScreenPort()
+	if err != nil {
+		return err
+	}
+	cert, err := h.ReadScreenCert()
+	if err != nil {
+		return err
+	}
+	hub.SetLANScreen(server.LANScreenConfig{Handler: handler, Port: port, SavePort: h.WriteScreenPort, Cert: cert, SaveCert: h.WriteScreenCert})
 	return nil
 }
 

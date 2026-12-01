@@ -226,15 +226,15 @@ func (h *Hub) advert(e *hostEntrance) peer.Advert {
 	return peer.Advert{HostID: e.config.Identity.HostID, Protocol: int(e.proto.Load()), Port: e.status.Port, Name: e.status.Name, UserName: h.userName()}
 }
 
-// followWSLProxy は、NAT の WSL で、つなぐが入のあいだ WSLプロキシを立てておく（e.mu を持って呼ぶ。開け閉めのループだけが呼ぶ）。
-// 立たない・止まって立て直しを使い切ったら、利用者の［立て直す］か、つなぐの入れ直しを待つ
-func (h *Hub) followWSLProxy(e *hostEntrance, connect bool) {
+// followWSLProxy は、NAT の WSL で、LAN で待つ物が要る（つなぐか、ほかのマシンのブラウザから使うが入の）あいだ WSLプロキシを立てておく（e.mu を持って呼ぶ。開け閉めのループだけが呼ぶ）。
+// 立たない・止まって立て直しを使い切ったら、利用者の［立て直す］か、入れ直しを待つ
+func (h *Hub) followWSLProxy(e *hostEntrance, lan bool) {
 	if e.config.WSLProxy == nil {
 		return
 	}
-	if !connect {
+	if !lan {
 		h.stopBeacon(e)
-		e.wslNoProxy, e.wslRestarts, e.wslRunning, e.wslServed = false, 0, time.Time{}, nil
+		e.wslNoProxy, e.wslRestarts, e.wslRunning, e.wslServed, e.wslScreen = false, 0, time.Time{}, nil, nil
 		return
 	}
 	if e.wslLink() == nil && (e.status.WSLProxy == "" || e.status.WSLProxy == peer.WSLProxyStarting) {
@@ -285,6 +285,10 @@ func (h *Hub) startWSLProxy(e *hostEntrance) {
 			<-ready
 			h.wslProxyState(e, link, st, addrs)
 		},
+		OnScreen: func() {
+			<-ready
+			h.wslScreenState(e, link)
+		},
 	})
 	close(ready)
 	if err != nil {
@@ -302,7 +306,7 @@ func (h *Hub) startWSLProxy(e *hostEntrance) {
 type wslRules struct{ link *peer.WSLProxyLink }
 
 func (r wslRules) Read() (firewall.Reading, error) {
-	raw, err := r.link.Firewall("read", 0, 0)
+	raw, err := r.link.Firewall("read", nil, 0)
 	if err != nil {
 		return firewall.Reading{}, err
 	}
@@ -313,18 +317,18 @@ func (r wslRules) Read() (firewall.Reading, error) {
 	return rd, nil
 }
 
-func (r wslRules) Allow(port int) error {
-	_, err := r.link.Firewall("allow", port, 0)
+func (r wslRules) Allow(ports ...int) error {
+	_, err := r.link.Firewall("allow", ports, 0)
 	return err
 }
 
-func (r wslRules) Deny(port int) error {
-	_, err := r.link.Firewall("deny", port, 0)
+func (r wslRules) Deny(ports ...int) error {
+	_, err := r.link.Firewall("deny", ports, 0)
 	return err
 }
 
 func (r wslRules) Move(from, to int) error {
-	_, err := r.link.Firewall("move", from, to)
+	_, err := r.link.Firewall("move", []int{from}, to)
 	return err
 }
 

@@ -216,7 +216,7 @@ func TestStopNeedsTokenAndPost(t *testing.T) {
 // cookieTestBrowser は、テストの常駐 s に画面 cookie を持つブラウザを 1 つ作る。画面からの頼みは、この鍵が要る（send と listen は、この鍵を cookie に付ける）
 func cookieTestBrowser(t *testing.T, s *httptest.Server, p *ScreenCookies) {
 	t.Helper()
-	secret, _ := p.Redeem(p.NewCode())
+	secret, _ := p.Redeem(p.NewCode(), Visit{})
 	_, port, _ := net.SplitHostPort(strings.TrimPrefix(s.URL, "http://"))
 	testCookies.Store(s.URL, "matomezu-"+port+"="+secret)
 	cleanup(t, func() { testCookies.Delete(s.URL) })

@@ -61,6 +61,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     tickets: () => number | null
     hold: (entries: readonly string[]) => { status: number; pages: unknown[] } | null
     assetPages: (asset: string) => { status: number; pages: unknown[] }
+    cookie: () => boolean // このブラウザの画面 cookie が通るか（無ければ画面 cookie の要る口は 403 cookie-required）
     data: unknown
   } = {
     perform: () => 200,
@@ -70,6 +71,7 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
     // 名乗りの答えは、既定では読んだ物の全部のページ（名乗りを確かめないテストの窓は、全部の中身を持つ）
     hold: () => ({ status: 200, pages: (answer.data as { pages?: unknown[] } | null)?.pages ?? [] }),
     assetPages: () => ({ status: 200, pages: [] }),
+    cookie: () => true,
     data,
   }
   const dataUrls: string[] = [] // 読んだ api/data の URL
@@ -120,6 +122,10 @@ function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: n
         if (held === null) throw new TypeError("Failed to fetch")
         return new Response(JSON.stringify({ pages: held.pages }), { status: held.status })
       }
+      if (url === "api/screen/browsers")
+        return answer.cookie()
+          ? new Response(JSON.stringify({ browsers: [] }), { status: 200 })
+          : new Response("cookie-required\n", { status: 403 })
       if (url === "api/asset-pages") {
         const found = answer.assetPages(JSON.parse(String(init?.body)).asset)
         return new Response(JSON.stringify({ pages: found.pages }), { status: found.status })
@@ -1599,4 +1605,15 @@ test("ほかのホストの様子の知らせは store に入れ、頼みはそ�
   await expect(refused.host.askHosts({ kind: "repick-port" })).rejects.toThrow("E413")
   const notStopped = removing({ status: 409, body: {} }, "api/hosts/wsl-proxy")
   await expect(notStopped.host.askHosts({ kind: "restart-wsl-proxy" })).rejects.toThrow("E413")
+})
+
+test("つながったあとで知らせが切れ、このブラウザの画面 cookie が取り消されていれば、窓を読み込み直す（開き方の案内になる）。ただ切れただけなら読み込み直さない", async () => {
+  const s = await connected()
+  s.fail()
+  await flush()
+  expect(s.reloads()).toBe(0)
+  s.answer.cookie = () => false
+  s.fail()
+  await flush()
+  expect(s.reloads()).toBe(1)
 })
