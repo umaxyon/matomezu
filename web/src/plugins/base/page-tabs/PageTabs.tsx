@@ -26,7 +26,7 @@ import { useStageHere } from "../../../ui/scope"
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
-import { GhostArea } from "../utils/GhostArea"
+import { DragGhost } from "../utils/DragGhost"
 import { referenceLook } from "../utils/reference-look"
 import { BINDER_CONTEXT, BINDER_OPEN, PAGE_CONTEXT, PAGE_OPEN, REFERENCE_CONTEXT, REFERENCE_OPEN } from "."
 import { AddPageMenu } from "./AddPageMenu"
@@ -129,7 +129,6 @@ export function PageTabs() {
                 e.kind === "page" ? e.id === shown : e.kind === "binder" ? e.id === binder : e.id === reference
               }
               onClick={() => {
-                if (tabDrag.swallowClick()) return
                 if (e.kind === "binder") openBinder.run(e.id)
                 else if (e.kind === "page") openPage.run(e.id)
                 else openReference.run({ reference: e.id })
@@ -156,11 +155,9 @@ export function PageTabs() {
       })}
       {tabDrag.bar !== null && <div className={styles.dropBar} style={{ left: tabDrag.bar }} />}
       {drag && grabbed && (
-        <GhostArea>
-          <div className={styles.ghost} style={{ left: drag.x - drag.grab, top: drag.y - 12 }}>
-            {shownOf(grabbed, { pages, folders })?.title}
-          </div>
-        </GhostArea>
+        <DragGhost x={drag.x} y={drag.y} grab={drag.grab}>
+          {shownOf(grabbed, { pages, folders })?.title}
+        </DragGhost>
       )}
       <AddPageMenu first={firstType === NO_PAGE_TYPE ? null : firstType} />
     </div>

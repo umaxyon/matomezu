@@ -7,7 +7,7 @@ import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
 import { LANE_SETTLE_MS } from "../motion"
 import type { Project } from "../project"
-import type { useGripDrag } from "../reorder/useGripDrag"
+import type { GripProps, useGripDrag } from "../reorder/useGripDrag"
 import type { Ticket } from "../ticket"
 import { assigneesOf } from "../ticket/assignees"
 import { tagsOf } from "../ticket/tags"
@@ -21,7 +21,7 @@ import { TicketCardView } from "./TicketCardView"
 // レーンの入れ替えのドラッグ: レーンの枠に rowProps と markClass、タイトル帯に gripProps（useGripDrag の物）
 export interface LaneDrag {
   rowProps: ReturnType<ReturnType<typeof useGripDrag>["dragRowProps"]>
-  gripProps: ReturnType<ReturnType<typeof useGripDrag>["gripProps"]>
+  gripProps: GripProps
   markClass: string
 }
 
@@ -78,9 +78,10 @@ export function LaneView({
       <div
         className={styles.title}
         data-draggable={drag !== undefined}
+        {...drag?.gripProps}
         onPointerDown={e => {
           // 帯の中のボタンと並べ方の一覧は、ドラッグのつまみにしない
-          if (!(e.target as HTMLElement).closest("button, [role=dialog]")) drag?.gripProps.onPointerDown()
+          if (!(e.target as HTMLElement).closest("button, [role=dialog]")) drag?.gripProps.onPointerDown(e)
         }}
       >
         <button
