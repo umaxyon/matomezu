@@ -104,6 +104,7 @@ export function BlockWriter({
         value={text}
         label={t("Write block")}
         newlineMarks={lines === "single"}
+        keepsPastedNewlines
         className={styles.writerInput}
         accepts={next => draftWith(next) !== null}
         onChange={next => {

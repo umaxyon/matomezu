@@ -11,6 +11,7 @@ export const DIALOG_HOST = defineWidget({
   view: DialogHost,
 })
 
+export { AreaModal } from "./AreaModal"
 export { ColorPicker, NO_COLOR, type Swatch } from "./ColorPicker"
 export { Confirm, ModalForm, Notice } from "./Confirm"
 export { Dialog } from "./Dialog"
@@ -28,6 +29,9 @@ export {
   NO_CHOICE,
   Problem,
   pairClass,
+  type RowChoice,
+  type RowChoiceGroup,
+  RowChoices,
   rowClass,
   Section,
   SelectButton,

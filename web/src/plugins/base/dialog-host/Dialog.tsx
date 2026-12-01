@@ -4,8 +4,11 @@
 // height を渡すと、ダイアログの高さをその高さ（画面に収まらなければ画面の高さ）に決め、中身が増えても大きさを変えない（入らない分は中身だけスクロール。見出しの行は動かない）。
 // large なら、幅も高さも窓の 90% に決める（大きな絵の上で操作するダイアログ。width・height より先）。
 // 決める・閉じるキー（既定は Enter・Escape）はキーバインドが受け、決めるように頼まれたら（store の dialog.submitted）中身の form を送る。
-// docked なら、窓の右の端に寄せて後ろを暗くせず、ほかの操作を止めない（ダイアログを見ながら図を動かせるように）
+// docked なら、窓の右の端に寄せて後ろを暗くせず、ほかの操作を止めない（ダイアログを見ながら図を動かせるように）。
+// ダイアログに結んだビュー（dialogViews）の中だけで描く（外で描くと E137。スクリーンやコンテンツエリアの中に重ねるのは AreaModal）
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
+import { fail } from "../../../core/errors"
+import { useInDialogView } from "../../../ui/dialog-view-scope"
 import { useMatomezuState } from "../../../ui/store-context"
 import styles from "./Dialog.module.css"
 
@@ -33,6 +36,7 @@ export function Dialog({
   onClose: () => void
   children: ReactNode
 }) {
+  if (!useInDialogView()) fail("E137", { title })
   const ref = useRef<HTMLDialogElement>(null)
   const unmounting = useRef(false) // 描くのをやめるときに自分で閉じている間
   const submitted = useMatomezuState(s => s.dialog?.submitted ?? 0)
