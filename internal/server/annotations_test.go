@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -15,18 +16,31 @@ import (
 // boxed は、箱 a を 1 つ置いたブック b1
 const boxed = `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"a-b0","text":"A"}]}]}]}`
 
+// aiRoom は、joinedAIForTest（writerAI）の AI が入るワークルームの id。伝言とマークの送り先に使う
+const aiRoom = "e2e-room"
+
+// putRoom は、ワークルーム room のレコードを置き場所 store に置く（常駐を立てる前に、そこを送り先にしたアノテーションを置くテストの用意）
+func putRoom(t *testing.T, store storage.Storage, room string) {
+	t.Helper()
+	body := `{"id":"` + room + `","name":"` + room + `","bird":"inko","createdAt":"2026-11-01T00:00:00.000Z"}`
+	if err := store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: workroomKind, ID: room, Body: json.RawMessage(body), Keys: map[string]any{"name": room, "createdAt": "2026-11-01T00:00:00.000Z"}}}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // アノテーションのアクションは、変わったアノテーションを書いて知らせ（annotations）、/api/data にも出る。ブックを消すと一緒に消える
 func TestAnnotationsAreKeptApartFromTheBook(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+boxed+`,"base":0}`, nil)
+	writerAI(t, s.URL)
 	a := listen(t, s.URL)
 	next(t, a)
 	perform := func(action, args, on string) string {
 		_, got := postPerform(t, s.URL, `{"action":"@matomezu/base:`+action+`","args":`+args+on+`,"lang":"ja","ids":["c1"],"now":"2026-11-01T00:00:00.000Z"}`)
 		return got
 	}
-	if got := perform("note-add", `{"anchors":["a"],"text":"x"}`, `,"on":{"page":"p1"}`); got != `{"ok":true,"result":{"note":"c1"}}` {
+	if got := perform("note-add", `{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x"}`, `,"on":{"page":"p1"}`); got != `{"ok":true,"result":{"note":"c1"}}` {
 		t.Fatalf("note-add = %s", got)
 	}
 	if got := next(t, a); !strings.HasPrefix(got, `changed {`) || !strings.Contains(got, `"annotations":{"p1":[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"]`) {
@@ -95,9 +109,10 @@ func TestAIReadsAnnotations(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+boxed+`,"base":0}`, nil)
-	ai := map[string]string{"Authorization": "Bearer secret"}
-	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
-	const waiting = `{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"p1","awaits":true}`
+	ai := writerAI(t, s.URL)
+	hook := map[string]string{"Authorization": "Bearer secret"} // 待つ物の一覧はフックが聞く。会話のセッションで AI を決める
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	waiting := `{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"p1","awaits":true,"workroom":"` + aiRoom + `"}`
 	if _, got := send(t, "GET", s.URL+"/api/ai/books/b1", "", ai); !strings.Contains(got, `"annotations":[`+waiting+`]`) {
 		t.Fatalf("read_book = %s", got)
 	}
@@ -121,11 +136,11 @@ func TestAIReadsAnnotations(t *testing.T) {
 	if _, got := send(t, "GET", s.URL+"/api/ai/books", "", ai); !strings.Contains(got, `"version":1,"awaiting":1}`) {
 		t.Fatalf("list_books = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting", "", ai); got != `{"awaiting":[{"entry":{"kind":"book","id":"b1"},"title":"T","annotation":`+waiting+`,"brief":"x"}],"failed":[],"removed":[],"undone":[]}` {
+	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session="+ai[aiwire.ParticipantHeader], "", hook); got != `{"awaiting":[{"entry":{"kind":"book","id":"b1"},"title":"T","annotation":`+waiting+`,"brief":"x"}],"failed":[],"removed":[],"undone":[]}` {
 		t.Fatalf("awaiting = %s", got)
 	}
-	send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:note-read","args":{"note":"c1"},"on":{"page":"p1"}}`, writerAI(t, s.URL))
-	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting", "", ai); got != `{"awaiting":[],"failed":[],"removed":[],"undone":[]}` {
+	send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:note-read","args":{"note":"c1"},"on":{"page":"p1"}}`, ai)
+	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session="+ai[aiwire.ParticipantHeader], "", hook); got != `{"awaiting":[],"failed":[],"removed":[],"undone":[]}` {
 		t.Fatalf("awaiting after read = %s", got)
 	}
 }
@@ -138,7 +153,7 @@ func TestAICannotReadANoteTheUserIsEditing(t *testing.T) {
 	ai := writerAI(t, s.URL)
 	a := listen(t, s.URL)
 	next(t, a)
-	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"p1":["c1"]},"seq":1}`, nil)
 	read := `{"action":"@matomezu/base:note-read","args":{"note":"c1"},"on":{"page":"p1"}}`
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, ai); got != `{"ok":false,"reason":"being-edited"}` {
@@ -199,8 +214,9 @@ func TestTalkStartsNoteExpiry(t *testing.T) {
 	}
 	cleanup(t, func() { store.Close() })
 	putBook(t, store, boxed)
-	const list = `[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","readAt":"2026-11-05T00:01:00.000Z"}},` +
-		`{"id":"c2","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"y","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z"}}]`
+	putRoom(t, store, "r1")
+	const list = `[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","readAt":"2026-11-05T00:01:00.000Z"}},` +
+		`{"id":"c2","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"y","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z"}}]`
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +229,7 @@ func TestTalkStartsNoteExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	talked := time.Date(2026, 11, 5, 1, 0, 0, 0, time.UTC)
-	if err := h.Talked(talked); err != nil {
+	if err := h.Talked(talked, "r1"); err != nil {
 		t.Fatal(err)
 	}
 	ids := func() string {
@@ -375,6 +391,7 @@ func TestRestoredPagesAreChecked(t *testing.T) {
 func TestAnnotationWarningGoesWithTheAnnotation(t *testing.T) {
 	t.Parallel()
 	store := entriesStore(t)
+	putRoom(t, store, aiRoom)
 	two := strings.Replace(outsideH1, `"items":[`, `"items":[{"id":"b","x":140,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"b-b0","text":"B"}]},`, 1)
 	list := `[{"id":"c1","annotation":"@ex/notes:sticky","anchors":["b"],"props":{}},` + outsideH1Note + `]`
 	if err := store.Apply(storage.Batch{
@@ -461,5 +478,159 @@ func TestWarningOfABookInAFolder(t *testing.T) {
 		if got := hub.Warnings(); slices.Contains(got, line) != step.want {
 			t.Fatalf("warnings after %q = %s", step.action, strings.Join(got, "\n"))
 		}
+	}
+}
+
+// workroomOf は、参加者 participant の入っているワークルームの id
+func workroomOf(h *Hub, participant string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.actorOfParticipantHeld(participant).Workroom
+}
+
+// heldAnnotations は、常駐が持つページ page のアノテーションの id（並びの順）
+func heldAnnotations(h *Hub, page string) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var list []struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(h.annotations[page], &list)
+	out := []string{}
+	for _, a := range list {
+		out = append(out, a.ID)
+	}
+	return out
+}
+
+// ワークルームを消すと、同じ書き込みで、そのワークルームを送り先に持つ伝言とマークが、書き込みに無いページ（ほかのブックのページ・読めない物のフォルダの中のページ）からも消え、
+// 保存からも消えて窓に知らせる。ほかのワークルームを送り先に持つ物は残る
+func TestRemovingAWorkroomRemovesTheAnnotationsSentToIt(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	putBook(t, store, `{"id":"b2","title":"U","lineup":[{"kind":"page","id":"u1","type":"@foo/stamps:board","title":"Stamps","paper":"@matomezu/base:a4","orientation":"landscape","stamps":[1]}]}`)
+	putRoom(t, store, "r1")
+	putRoom(t, store, "r2")
+	note := func(id, room string) string {
+		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
+	}
+	mark := `{"id":"m1","annotation":"@matomezu/base:mark","anchors":["a"],"props":{"workroom":"r1","addedAt":"2026-11-02T00:00:00.000Z"}}`
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{
+		{Page: "p1", Body: json.RawMessage(`[` + note("c1", "r1") + `,` + mark + `,` + note("c2", "r2") + `]`)},
+		{Page: "u1", Body: json.RawMessage(`[` + note("c3", "r1") + `]`)},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	s, hub := joinWorld(t, store)
+	hub.mu.Lock()
+	unreadable := hub.inUnreadable("u1")
+	hub.mu.Unlock()
+	if !unreadable || !slices.Equal(heldAnnotations(hub, "u1"), []string{"c3"}) || !slices.Equal(heldAnnotations(hub, "p1"), []string{"c1", "m1", "c2"}) {
+		t.Fatalf("before: u1 in the unreadable folder %v, u1 %v, p1 %v", unreadable, heldAnnotations(hub, "u1"), heldAnnotations(hub, "p1"))
+	}
+	a := listen(t, s.URL)
+	next(t, a)
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-remove","args":{},"on":{"record":"r1"},"lang":"ja","client":"c1"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("workroom-remove = %s", got)
+	}
+	if l := nextChanged(t, a); !strings.Contains(l, `"annotations":{`) || !strings.Contains(l, `"p1":[{"id":"c2"`) || !strings.Contains(l, `"u1":[]`) || strings.Contains(l, `"id":"c1"`) || strings.Contains(l, `"id":"m1"`) {
+		t.Fatalf("changed = %s; want p1 with c2 only and u1 empty", l)
+	}
+	if got, other := heldAnnotations(hub, "p1"), heldAnnotations(hub, "u1"); !slices.Equal(got, []string{"c2"}) || len(other) != 0 {
+		t.Fatalf("after: p1 %v, u1 %v", got, other)
+	}
+	kept, err := store.Annotations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(kept["p1"]), `"c2"`) || strings.Contains(string(kept["p1"]), `"c1"`) || strings.Contains(string(kept["p1"]), `"m1"`) || strings.Contains(string(kept["u1"]), `"c3"`) {
+		t.Fatalf("stored = %s", kept)
+	}
+}
+
+// 利用者が直している伝言（編集ロック）があっても、そのワークルームを消すのは断らず、開いている伝言ごと消す
+func TestRemovingAWorkroomRemovesTheNoteTheUserIsEditing(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	putRoom(t, store, "r1")
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}]`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	s, hub := joinWorld(t, store)
+	a := listen(t, s.URL)
+	next(t, a)
+	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"p1":["c1"]},"seq":1}`, nil)
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-remove","args":{},"on":{"record":"r1"},"lang":"ja","client":"c1"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("workroom-remove while editing = %s", got)
+	}
+	if got := heldAnnotations(hub, "p1"); len(got) != 0 {
+		t.Fatalf("after: p1 %v; want the edited note removed too", got)
+	}
+}
+
+// AI の応えを待つ物（read_folder の行の awaiting）は、その AI のワークルームを送り先に持つ伝言とマークだけを数える
+func TestAIAwaitsOnlyWhatIsSentToItsWorkroom(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	ra, rb := workroomOf(hub, a), workroomOf(hub, b)
+	for _, step := range []string{
+		`{"action":"@matomezu/base:note-add","args":{"workroom":"` + ra + `","anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"client":"c1"}`,
+		`{"action":"@matomezu/base:note-add","args":{"workroom":"` + rb + `","anchors":["a"],"text":"y"},"on":{"page":"p1"},"lang":"ja","ids":["c2"],"client":"c1"}`,
+		`{"action":"@matomezu/base:mark-add","args":{"workroom":"` + rb + `","anchors":["a"]},"on":{"page":"p1"},"lang":"ja","ids":["m1"],"client":"c1"}`,
+	} {
+		if _, got := postPerform(t, s.URL, step); !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("%s = %s", step, got)
+		}
+	}
+	for who, want := range map[string]string{a: `{"kind":"book","id":"b1","title":"T","awaiting":1}`, b: `{"kind":"book","id":"b1","title":"T","awaiting":2}`} {
+		if got, _ := call(t, "GET", s.URL+"/api/ai/folder", "", map[string]string{aiwire.ParticipantHeader: who}); !strings.Contains(got, want) {
+			t.Fatalf("read_folder for %s = %s; want %s", who, got, want)
+		}
+	}
+}
+
+// 利用者トリガートークは、話した AI のワークルームを送り先に持つ読まれた伝言だけ、期限を数え始める（ほかのワークルーム宛ての読まれた伝言には会話の時点を付けない）
+func TestTalkStartsTheExpiryOfNotesSentToTheTalkedWorkroom(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	putRoom(t, store, "r1")
+	putRoom(t, store, "r2")
+	read := func(id, room string) string {
+		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","readAt":"2026-11-05T00:01:00.000Z"}}`
+	}
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[` + read("c1", "r1") + `,` + read("c2", "r2") + `]`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(store, eng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Talked(time.Date(2026, 11, 5, 1, 0, 0, 0, time.UTC), "r1"); err != nil {
+		t.Fatal(err)
+	}
+	var got []struct {
+		ID    string `json:"id"`
+		Props struct {
+			TalkedAt string `json:"talkedAt"`
+		} `json:"props"`
+	}
+	_ = json.Unmarshal(h.annotations["p1"], &got)
+	out := []string{}
+	for _, a := range got {
+		out = append(out, a.ID+":"+a.Props.TalkedAt)
+	}
+	if s := strings.Join(out, " "); s != "c1:2026-11-05T01:00:00.000Z c2:" {
+		t.Fatalf("after talking = %s", s)
 	}
 }

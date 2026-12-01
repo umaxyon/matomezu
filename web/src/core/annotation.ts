@@ -5,6 +5,7 @@ import { z } from "zod"
 import { briefLine } from "./brief"
 import { type CoreCatalog, ofDisabledPlugin, pageType } from "./core-catalog"
 import { idsIn } from "./ids"
+import { recipientOf } from "./mediator"
 import { splitId } from "./names"
 import type { ItemPage } from "./placed"
 import { type Settings, userSetting } from "./settings"
@@ -114,10 +115,11 @@ export function checkAnnotations(catalog: CoreCatalog, page: ItemPage, annotatio
   })
 }
 
-// AI に見せるアノテーション: 付いているページと、AI の応えを待っているか（種類の awaits）を添える
+// AI に見せるアノテーション: 付いているページと、AI の応えを待っているか（種類の awaits）と、送り先のワークルームの id（種類の recipient。どの AI にもなら無い）を添える
 export interface AiAnnotation extends Annotation {
   page: string
   awaits: boolean
+  workroom?: string
 }
 
 export function annotationsForAi(
@@ -128,8 +130,10 @@ export function annotationsForAi(
   const ids = anchorIds(page)
   return annotations.map(a => {
     const def = catalog.annotations.get(a.annotation)
-    const awaits = def?.awaits !== undefined && fits(catalog, page, ids, a) && def.awaits(a.props)
-    return { ...a, page: page.id, awaits }
+    const fit = fits(catalog, page, ids, a)
+    const awaits = def?.awaits !== undefined && fit && def.awaits(a.props)
+    const workroom = fit ? recipientOf(catalog, a) : undefined
+    return { ...a, page: page.id, awaits, ...(workroom !== undefined ? { workroom } : {}) }
   })
 }
 

@@ -40,7 +40,6 @@ import {
   RichText,
   Tip,
   useAnchorRef,
-  useFollowsSelection,
   useInPlaceInput,
   usePaperDrag,
 } from "../../../base/ui"
@@ -119,9 +118,7 @@ const Rows = memo(function Rows({
   const editor = useRef<RichInputHandle>(null)
   const drag = usePaperDrag(stage, area)
   const renamable = useAllowed(NODE_UPDATE.id, page ? { page: page.id } : undefined).ok // 名前・説明を書き始められるか
-  // 選択に従う右サイドパネル（書いている伝言など）を出している間は、押しても動かさない
-  const follows = useFollowsSelection()
-  const movable = useAllowed(NODE_MOVE.id, page ? { page: page.id } : undefined).ok && !follows // ドラッグで動かし始められるか
+  const movable = useAllowed(NODE_MOVE.id, page ? { page: page.id } : undefined).ok // ドラッグで動かし始められるか
   const root = dirRootOf(page)
   const usingPencil = stage.tool === PENCIL_TOOL.id
   const selected = root ? selectedIn(root, stage.selection) : undefined

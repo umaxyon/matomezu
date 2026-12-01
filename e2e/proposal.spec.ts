@@ -1,4 +1,4 @@
-// 変更提案郵便: 利用者が直している箱を AI が変えようとして断られ（being-edited）、変更を郵便で送る。利用者は郵便箱で郵便を選び、「場所を示す」で郵便箱を開いたまま
+// 変更提案郵便: 利用者が直している箱を AI が変えようとして断られ（being-edited）、変更を郵便で送る。利用者は郵便箱で郵便を選び、行き先のボタン「開く」で郵便箱を開いたまま
 // 上の段で箱を見て、「反映」を押すと箱が変わり、選んだ郵便と受信トレイの行に「反映済み」が出る（読み直しても両方が残る）。ほかの窓でその箱を直している間は、反映を断ってトーストで知らせる
 import {
   BOOK_SCREEN_URL,
@@ -36,7 +36,7 @@ async function ready(page: Page): Promise<{ book: string; page: string }> {
   return { book: view.entry.id, page: view.page }
 }
 
-test("断られた変更を変更提案郵便で送り、場所を示すで郵便箱を開いたまま箱を見せ、反映で箱が変わる。ほかの窓で直している間は反映を断る", async ({
+test("断られた変更を変更提案郵便で送り、行き先のボタンで郵便箱を開いたまま箱を見せ、反映で箱が変わる。ほかの窓で直している間は反映を断る", async ({
   page,
   context,
 }) => {
@@ -64,13 +64,13 @@ test("断られた変更を変更提案郵便で送り、場所を示すで郵�
   expect(sent).toMatchObject({ ok: true })
   await page.keyboard.press("Escape")
   await expect(editing).toHaveCount(0)
-  // しおりから郵便箱を開くと、その郵便を選び、場所を示す・反映が並ぶ
+  // しおりから郵便箱を開くと、その郵便を選び、行き先のボタン（base が並べる）と反映が並ぶ
   await page.getByRole("button", { name: "名前を直す", exact: true }).click()
   const mail = letter(page)
   await expect(mail).toContainText("箱の名前を AI に")
-  await expect(mail.getByRole("button")).toHaveText(["場所を示す", "反映"])
-  // 場所を示すと、郵便箱は開いたまま、箱に鳥が来る
-  await mail.getByRole("button", { name: "場所を示す" }).click()
+  await expect(mail.getByRole("button")).toHaveText(["開く", "分割で開く", "反映"])
+  // 開くと、郵便箱は開いたまま、箱に鳥が来る
+  await mail.getByRole("button", { name: "開く", exact: true }).click()
   await expect(page.locator("[data-mail-bird]")).toBeVisible()
   await expect(mail).toBeVisible()
   // ほかの窓でその箱を直している間は、反映を断ってトーストで知らせ、郵便は残す
@@ -103,7 +103,7 @@ test("断られた変更を変更提案郵便で送り、場所を示すで郵�
   await expect(mailboxPane(page).getByRole("listitem")).toContainText("反映済み")
 })
 
-test("コントロールセンターでしおりを押すと、コンテンツエリアの郵便箱でその郵便を選ぶ。変更提案郵便の「場所を示す」は、行き先のブックを新しいブックスクリーンで開く", async ({
+test("コントロールセンターでしおりを押すと、コンテンツエリアの郵便箱でその郵便を選ぶ。変更提案郵便の「開く」は、行き先のブックを新しいブックスクリーンで開く", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -127,7 +127,7 @@ test("コントロールセンターでしおりを押すと、コンテンツ�
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(0)
   await page.getByRole("button", { name: "名前を直す", exact: true }).click()
   await expect(page.getByRole("button", { name: "郵便箱", exact: true })).toHaveAttribute("aria-pressed", "true")
-  await letter(page).getByRole("button", { name: "場所を示す" }).click()
+  await letter(page).getByRole("button", { name: "開く", exact: true }).click()
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(1)
   await expect(page.locator("[data-mail-bird]")).toBeVisible()
 })

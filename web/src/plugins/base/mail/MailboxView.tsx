@@ -50,9 +50,10 @@ import {
 } from "./inbox"
 import own from "./Mail.module.css"
 import styles from "./MailboxView.module.css"
-import type { Mail } from "./mail"
+import { isRecordPlace, type Mail } from "./mail"
 import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
 import { GONE, mailPlace, placeNow } from "./place"
+import { RecordPlaceButton } from "./RecordPlaceButton"
 import { MAILBOX_SCOPE } from "./screen"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
@@ -326,7 +327,8 @@ function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; onRemoved
   )
 }
 
-// 選んだ郵便の送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）と、行き先のボタン（種類が下の行のウィジェットを置いていれば、その代わりにそれを描く）
+// 選んだ郵便の送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）と、行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
+// 種類が下の行のウィジェットを置いていれば、その横にそれを描く（そのときは、行き先のボタンを主のボタンにしない）
 function Reader({ mail, participants }: { mail: Mail; participants: readonly Participant[] }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
@@ -349,16 +351,17 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
       <div className={styles.actions}>
         {place === GONE && <p className={own.gone}>{t("The place is not there")}</p>}
         <div className={own.buttons}>
-          {Actions ? (
-            <Actions mail={mail} showPlace={() => open.run(open.choices.primary)} />
-          ) : (
-            to &&
-            open.choices.opens.map(c => (
-              <ActionButton key={c} primary={c === open.choices.primary} onClick={() => open.run(c)}>
-                {t(CHOICE_TITLES[c])}
-              </ActionButton>
-            ))
-          )}
+          {to &&
+            (isRecordPlace(to) ? (
+              <RecordPlaceButton mail={mail} to={to} primary={!Actions} />
+            ) : (
+              open.choices.opens.map(c => (
+                <ActionButton key={c} primary={!Actions && c === open.choices.primary} onClick={() => open.run(c)}>
+                  {t(CHOICE_TITLES[c])}
+                </ActionButton>
+              ))
+            ))}
+          {Actions && <Actions mail={mail} />}
         </div>
       </div>
     </article>
@@ -394,7 +397,7 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
   const choices = (stages && openChoices(stages, start)) ?? WINDOW_CHOICES
   const run = (choice: OpenChoice) => {
     const to = placeNow(mail, read())
-    if (!to) return
+    if (!to || isRecordPlace(to)) return
     if (start !== NO_STAGE && choice === "split") actions.split(start)
     const ws = start === NO_STAGE ? undefined : screenOfStage(read().window, start)?.stages
     // 「開く」は、行き先のブックを窓に出す（下の行に並べていれば、上の行の物をそのブックのブックスクリーンに替えて、替えた物は開いたまま見えなくなる）。ほかは起点のステージの並びに開く

@@ -14,7 +14,7 @@ import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { kit } from "../kit"
-import { SENT_BODY_MAX } from "../mail/mail"
+import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
@@ -151,10 +151,13 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
         declined: `your workroom has close request ${asking.id} asking: withdraw it first (close-request-withdraw) to ask again`,
       }
     const id = ctx.newId()
+    // 郵便の行き先は、閉じてよいかを尋ねる作業のレコード（スクリーンが見せる種類のときだけ。見せない種類は、利用者が開けない）
+    const work = room.work
     const mail = mailAdded(mailNumbered(ctx), {
       mail: CLOSE_REQUEST_MAIL.id,
       from: room.name,
       sentAt: ctx.now,
+      ...(recordPlaceKinds(ctx.catalog).has(work.subject) ? { to: { kind: work.subject, id: work.id } } : {}),
       props: { request: id, title: args.title, body: args.body ?? "" } satisfies CloseRequestMailProps,
     })
     if (!mail) return null

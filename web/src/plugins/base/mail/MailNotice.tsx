@@ -1,7 +1,7 @@
 // 答えを待つ郵便の知らせ: 参加者リストのワークルームの行の名前の横に出す、点滅する封筒。そのワークルームから届き、利用者の答えを待つ郵便（awaits.ts）のうち、
 // 吹き出しで答える種類（スロット mail-actions のウィジェットがある物）は答えるまで、ほかは行き先を見るまで出す（shownInNotice）。出す郵便が無ければ何も出さない。
-// 押すと小さな吹き出しを開き、待つ郵便ごとに、題（押すとその郵便を郵便箱で開く。本文は出さない）と、郵便箱の選んだ郵便の下の行と同じ物（その種類のスロット mail-actions のウィジェット。
-// 無い種類は［開く］で行き先を開く）を並べる。吹き出しの 1 通のボタンを押したら、その郵便を見たことにする
+// 押すと小さな吹き出しを開き、待つ郵便ごとに、題（押すとその郵便を郵便箱で開く。本文は出さない）と、行き先のボタン（ブックなら［開く］、レコードならその開き方で開くボタン）と、
+// 郵便箱の選んだ郵便の下の行と同じ物（その種類のスロット mail-actions のウィジェット）を並べる。吹き出しの 1 通のボタンを押したら、その郵便を見たことにする
 import { useCallback, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { readerOf, sourceOf } from "../../../core/record-source"
@@ -17,7 +17,8 @@ import { MAIL_SEEN } from "./actions"
 import { awaitingMailsFrom, awaitsUserReadsOf, shownInNotice } from "./awaits"
 import { useMailboxScreen, useShowMailPlaceInWindow } from "./hooks"
 import styles from "./MailNotice.module.css"
-import type { Mail } from "./mail"
+import { isRecordPlace, type Mail } from "./mail"
+import { RecordPlaceButton } from "./RecordPlaceButton"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS } from "./slots"
 import { mailboxOf } from "./subject"
@@ -81,6 +82,7 @@ function AwaitingMail({ mail, onDone }: { mail: Mail; onDone: () => void }) {
   const mailbox = useMailboxScreen()
   const showPlace = useShowMailPlaceInWindow()
   const kindView = useKindView(MAIL_ACTIONS, mail.mail)
+  const Actions = kindView === NO_KIND_VIEW ? undefined : kindView
   const title = shownOf(catalog, mail, t)?.title ?? t("Mail")
   const openPlace = () => {
     onDone()
@@ -111,18 +113,15 @@ function AwaitingMail({ mail, onDone }: { mail: Mail; onDone: () => void }) {
         {title}
       </button>
       <div className={styles.actions}>
-        {kindView === NO_KIND_VIEW ? (
-          mail.to ? (
-            <ActionButton primary onClick={openPlace}>
+        {mail.to &&
+          (isRecordPlace(mail.to) ? (
+            <RecordPlaceButton mail={mail} to={mail.to} primary={Actions === undefined} onOpened={onDone} />
+          ) : (
+            <ActionButton primary={Actions === undefined} onClick={openPlace}>
               {t("Open")}
             </ActionButton>
-          ) : null
-        ) : (
-          (() => {
-            const Actions = kindView
-            return <Actions mail={mail} showPlace={openPlace} />
-          })()
-        )}
+          ))}
+        {Actions && <Actions mail={mail} />}
       </div>
     </li>
   )

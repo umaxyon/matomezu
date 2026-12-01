@@ -59,6 +59,8 @@ type Input struct {
 	Actor *Actor `json:"actor,omitempty"`
 	// Received は、レシーバーを届いた 1 通から行うときだけの、その 1 通（バルクはそのレシーバー 1 つ）
 	Received *Received `json:"received,omitempty"`
+	// TalkedWorkroom は、利用者トリガートークのときに行うときだけの、話した AI のワークルームの id（入っていなければ "none"）
+	TalkedWorkroom string `json:"talkedWorkroom,omitempty"`
 	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。超えたら打ち切って断る
 	TimeoutSec int `json:"-"`
 	// Watched は、利用者が直している物（ブックの id → 物の id。編集ロック）。AI のアクションと lockedForUser のアクションが変えるか消すなら、エンジンが being-edited で断る
@@ -129,6 +131,7 @@ type Output struct {
 	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"` // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
 	Payloads      []Payload                   `json:"payloads,omitempty"`      // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
 	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`  // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
+	Awaited       []Awaited                   `json:"awaited,omitempty"`       // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
 	// RefreshRequest は、書庫かレコードが対象のアクションが返したリフレッシュリクエスト（行ったのはワークルームに入っている AI。バルクに 1 つまで。常駐が、書き込めたら行った参加者に覚える）
 	RefreshRequest *RefreshRequest `json:"refreshRequest,omitempty"`
 	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
@@ -218,10 +221,12 @@ func (e *Engine) Perform(in Input) (out Output, err error) { return e.PerformWit
 
 // Source は、アクションを行っている間にエンジンがレコードを引く口: 種類 subject の id の 1 件（無ければ false）と、
 // 索引キーの条件 where（engine.js が渡す JSON の並び）に合うかもしれないレコード（id → 見つかった物。合わない物が混ざってよく、絞るのはエンジン）。
-// 読む物を関数で宣言したアクションと、レコードが指す先・同じ種類のほかのレコードを引くのに使う
+// 読む物を関数で宣言したアクションと、レコードが指す先・同じ種類のほかのレコードを引くのに使う（アノテーションの口は、消えたワークルームを送り先に持つ物を消すのに使う）
 type Source interface {
 	Record(subject, id string) (json.RawMessage, bool)
 	Find(subject string, where json.RawMessage, keysOnly bool) map[string]SourceFound
+	// 全部のページのアノテーション（ページの id → 並び。読めない物のフォルダの中のページも）。ワークルームが消えた書き込みでだけ引く
+	Annotations() map[string]json.RawMessage
 }
 
 // SourceFound は Source が探して見つけたレコード 1 件: 中身（keysOnly なら無い）と、置き場所が持っている索引キーの値
@@ -304,4 +309,11 @@ func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionN
 	}()
 	err = json.Unmarshal([]byte(e.needs(action, string(args))), &needs)
 	return needs, err
+}
+
+// Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いているページ、アノテーション
+type Awaited struct {
+	Workroom   string          `json:"workroom"`
+	Page       string          `json:"page"`
+	Annotation json.RawMessage `json:"annotation"`
 }

@@ -36,6 +36,8 @@ type Perform struct {
 	chain chain
 	// pairedHost は、ペアリングしたホストから届いた 1 通でレシーバーを行う頼みの、そのホストの id（行う者はペアリングしたホスト。ほかの頼みでは空）
 	pairedHost string
+	// talkedWorkroom は、利用者トリガートークのときに行う頼みの、話した AI のワークルームの id（入っていなければ noWorkroom。ほかの頼みでは空）
+	talkedWorkroom string
 }
 
 // performOne は、アクション 1 つのバルクの頼み
@@ -89,7 +91,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	// 時点の無いアクション（AI やホストが頼んだ物）は、ここで時計を 1 回読んで時点と日付を決める（前に決めた時点より後）
 	h.actionNow = laterThan(h.actionNow, time.Now())
-	in := engine.Input{Actions: stamped(p.Actions, h.actionNow), Settings: h.settings, Actor: h.actorOfHeld(p), TimeoutSec: p.TimeoutSec, Received: p.chain.received}
+	in := engine.Input{Actions: stamped(p.Actions, h.actionNow), Settings: h.settings, Actor: h.actorOfHeld(p), TimeoutSec: p.TimeoutSec, Received: p.chain.received, TalkedWorkroom: p.talkedWorkroom}
 	if err := h.performInputs(&in); err != nil {
 		return Performed{}, nil, err
 	}
@@ -196,6 +198,9 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.deliverHost(e)
 	}
 	h.wakeOnParticipants(requested, cancelled)
+	if by == "window" {
+		h.wakeOnAwaited(out.Awaited)
+	}
 	h.keepRefresh(out.RefreshRequest, p.Participant)
 	h.remember(p.Key, done)
 	h.ack(p, done)
