@@ -153,6 +153,7 @@ export const DEF_FIELDS = {
     target: p,
     title: p,
     userOnly: p,
+    visitorLocal: p,
     writes: p,
   },
   settings: {

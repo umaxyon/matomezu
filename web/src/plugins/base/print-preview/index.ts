@@ -73,6 +73,7 @@ const ARGS = z.strictObject({
 export const PRINT_PREVIEW_UPDATE = kit.defineAction({
   id: "print-preview-update",
   history: false,
+  visitorLocal: true,
   aiDescription:
     "Change the print preview settings (how the print preview arranges and labels the print areas) of a book, or of a page or a binder that is not in a book: entry is its id (not in the trash), settings the values keyed by the setting's id; the settings and their values are in args. Only what is given changes; null goes back to the default. Refused for a page or a binder in a book, and for a page in a binder (they have no print preview settings). The other settings of a book are changed by @matomezu/base:book-update (refused here). The user's undo does not take it back.",
   title: "Change print preview",

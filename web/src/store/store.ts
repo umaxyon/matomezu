@@ -2,6 +2,7 @@
 // 画面には読む口（state）と操作（actions）だけを渡し、setState は渡さない。計算は core の純粋な関数に任せる
 
 import { createStore } from "zustand/vanilla"
+import { isVisitor } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
 import { NO_ASSET_URL, pagesUsingAsset } from "../core/assets"
@@ -152,6 +153,7 @@ import {
 import {
   booksAndTrashMaker,
   type DoneAction,
+  type DoneBulk,
   type ForeignLibraryRows,
   type HostAnswer,
   initialState,
@@ -248,6 +250,16 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     initialState(booksAndTrashOf, catalog, loadRows(), savedSettings, langOf(catalog, savedSettings, fallback))
   const actor = options.actor ?? made.actor
   const initial = actor === made.actor ? made : { ...made, actor }
+  // ビジターの窓は、行ったアクション（その窓の中だけで行えるアクション）を常駐に送らず、ここに溜めて、常駐から読み直すたびに行い直す（窓を閉じるまで）。
+  // 画面の履歴にも入れない（元に戻すを持たない）
+  const visitorWindow = isVisitor(actor)
+  const localBulks: DoneBulk[] = []
+  const observe: StoreOptions["observe"] = visitorWindow
+    ? bulk => {
+        localBulks.push(bulk)
+        return undefined
+      }
+    : options.observe
   const newId = options.newId ?? (() => crypto.randomUUID())
   // この窓が決める時点（ctx.now）。時計が後ろへ戻っても、前に決めた時点より後にする（laterThan）
   const readClock = options.now ?? (() => new Date().toISOString())
@@ -400,7 +412,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 閉じたアクションバルクを observe に渡し、答えを待っている所に返す（断られたら画面の履歴の段を捨てる）
   const sendBulk = (was: OpenStep) => {
     if (was.done.length === 0) return
-    const answer = options.observe?.(was.done)
+    const answer = observe?.(was.done)
     if (!answer) {
       was.settle?.({ ok: true })
       return
@@ -450,6 +462,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   }
   // 閉じた段を画面の履歴に入れる
   const putStep = (was: OpenStep) => {
+    if (visitorWindow) return
     putLibraryStep(was)
     if (was.outermosts.length === 0 && !was.continued) return
     // 戻せないタイプの物を変えたアクションバルクは、段ごと入れない（続けた段なら、続ける前の段に戻す）
@@ -536,7 +549,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const joinBulk = (sent: DoneAction): Promise<HostAnswer> | undefined => {
     const bulk = opened()
     bulk.done.push(sent)
-    if (options.observe && !bulk.answer)
+    if (observe && !bulk.answer)
       bulk.answer = new Promise<HostAnswer>(settle => {
         bulk.settle = settle
       })
@@ -545,12 +558,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // bulk: "alone" のアクション sent を、自分だけのアクションバルクで送り、ホストの答えを返す（開いているアクションバルクがあれば、それを送った後ろに回す。
   // 同じ処理の中で前に行ったアクションが作った物を、このアクションが変えることがあるため）。種類が対象のアクションだけなので、画面の履歴の段は無い
   const sendAlone = (sent: DoneAction): Promise<HostAnswer> | undefined => {
-    if (!options.observe) return undefined
+    if (!observe) return undefined
     const behind = open
-    if (!behind) return options.observe([sent])
+    if (!behind) return observe([sent])
     return new Promise<HostAnswer>(settle => {
       behind.after.push(() => {
-        const answer = options.observe?.([sent])
+        const answer = observe?.([sent])
         if (answer) void answer.then(settle)
         else settle({ ok: true })
       })
@@ -696,7 +709,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         confirmed: Promise<Finished<ActionId> | HostRefused>
       }
     | Refused => {
-    if (!options.observe) return { ok: false, reason: "refused" }
+    if (!observe || visitorWindow) return { ok: false, reason: "refused" }
     const c = ctx()
     const sent: DoneAction = {
       action: id,
@@ -1423,7 +1436,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       let annotations = restoreAllAnnotations(world.annotations)
       let records = world.records === undefined ? getState().records : restoreRecords(world.records)
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
-      for (const bulk of replay) {
+      for (const bulk of [...localBulks, ...replay]) {
         // 読み直した世界の上で行い直して投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
         // 画面が中身を持っていない行を読むアクション（先に行わずに送った物）で止まったら、その手前までを行い直す（手前は画面で先に行った物）
         const again = (steps: readonly DoneAction[]) => {
