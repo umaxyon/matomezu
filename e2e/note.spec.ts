@@ -176,6 +176,26 @@ test("書いている間は Esc で付けずに閉じ、開き直すと書きか
   await expect(noteText(tellStand(page))).toHaveValue("")
 })
 
+test("書きかけのまま付ける先の箱をドラッグすると、箱が動き、スタンドも付いて動き、書きかけは残る", async ({ page }) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("書きかけ")
+  const before = (await box.boundingBox())!
+  const standBefore = (await tellStand(page).boundingBox())!
+  await page.mouse.move(before.x + 10, before.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(before.x + 60, before.y + 110, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => (await box.boundingBox())!.y).toBeGreaterThan(before.y + 50)
+  const after = (await box.boundingBox())!
+  const standAfter = (await tellStand(page).boundingBox())!
+  expect(standAfter.x - standBefore.x).toBeCloseTo(after.x - before.x, 0)
+  expect(standAfter.y - standBefore.y).toBeCloseTo(after.y - before.y, 0)
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+})
+
 test("スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "一")
