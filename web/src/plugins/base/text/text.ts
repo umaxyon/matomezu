@@ -1,7 +1,7 @@
 // 文字の幅と折り返し: 幅はフォントのデータの表（noto-sans-jp.ts）を足し合わせて出し、ブラウザには測らせない。
 // 折り返しもここで決め、画面は行ごとに分けて描く（ブラウザには折り返させない）。どこで計算しても同じ行になる
 
-import { emojiSequence, graphemes } from "./graphemes"
+import { emojiGlyph, graphemes } from "./graphemes"
 import { NOTO_SANS_JP } from "./noto-sans-jp"
 
 export type Weight = 400 | 700
@@ -47,9 +47,9 @@ function units(cp: number, weight: Weight): number {
   return missing(cp)
 }
 
-// 見た目の 1 字の幅（1 em を 1000 にした値）。絵文字の並びは、どの絵柄でも 1 em。ほかは符号ごとの幅を足す
+// 見た目の 1 字の幅（1 em を 1000 にした値）。絵で描く字は、どの絵柄でも 1 em。ほかは符号ごとの幅を足す
 function glyphUnits(g: string, weight: Weight): number {
-  if (emojiSequence(g)) return 1000
+  if (emojiGlyph(g)) return 1000
   let sum = 0
   for (const ch of g) sum += units(ch.codePointAt(0) as number, weight)
   return sum

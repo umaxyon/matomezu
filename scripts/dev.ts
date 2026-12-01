@@ -19,7 +19,10 @@ const say = (line: string) => console.log(`[dev] ${line}`)
 // コミット番号を埋め込まない（埋め込むと HEAD が動くたびに中身が変わり、毎回常駐を立て直す）
 const goBuild = (out: string) =>
   Bun.spawn(["go", "build", "-buildvcs=false", "-o", out, "./cmd/matomezu"], inherit).exited
-const copyFonts = () => Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
+const copyFonts = async () => {
+  const fonts = await Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
+  return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist/emoji"], inherit).exited
+}
 
 const built = await goBuild(exe)
 if (built !== 0) process.exit(built)
