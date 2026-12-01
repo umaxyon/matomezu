@@ -1,6 +1,7 @@
 // キャプションと本文を持つ形（データのアイテムとリストの行）が共に持つ文字の項目と、文字の寸法: キャプション・区切り線・本文と、キャプションと本文の寄せ（文字の寸法と本文の形は、箱のブロックも使う）。
 // 文字の幅と折り返しは text.ts で計算する（画面でも常駐でも同じ行になる）
 import { z } from "zod"
+import { graphemes } from "./graphemes"
 import { type Font, textWidth } from "./text"
 
 // 文の寄せ（左・中央・右）
@@ -78,7 +79,7 @@ export const textNew = (): { [K in keyof TextFields]: z.ZodOptional<TextFields[K
 
 // キャプションが PLACE_CAPTION 字まで切れずに見える文字の幅（超えるなら、その字数と … の幅。余白は含まない）
 export function captionTextWidth(caption: string): number {
-  const chars = [...caption]
+  const chars = graphemes(caption)
   const shown = chars.length > PLACE_CAPTION ? `${chars.slice(0, PLACE_CAPTION).join("")}…` : caption
   return Math.ceil(textWidth(shown, TEXT_LOOK.caption))
 }

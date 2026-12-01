@@ -1,0 +1,71 @@
+// 文字列を、見た目の 1 字（書記素）の並びに割る。絵文字の並び（ZWJ でつないだ物・肌色・異体字セレクタ・国旗・キーキャップ・タグ）と、
+// 結合文字の付いた字を 1 字に束ねる。常駐のエンジン（goja）には Intl.Segmenter が無く、正規表現の Unicode の性質は画面とエンジンで版がずれ得るので、
+// 符号の範囲だけで決める（画面でも常駐でも同じ字に割れる）。Unicode の書記素の決まり（UAX #29）のうち、matomezu が描く字に要る所だけを写す
+
+const ZWJ = 0x200d
+
+// 前の字に付く符号: 結合文字・異体字セレクタ・肌色・キーキャップの囲み・タグ・ZWJ
+function extends_(cp: number): boolean {
+  return (
+    (cp >= 0x0300 && cp <= 0x036f) ||
+    (cp >= 0x1ab0 && cp <= 0x1aff) ||
+    (cp >= 0x1dc0 && cp <= 0x1dff) ||
+    (cp >= 0x20d0 && cp <= 0x20ff) ||
+    (cp >= 0x3099 && cp <= 0x309a) ||
+    (cp >= 0xfe00 && cp <= 0xfe0f) ||
+    (cp >= 0xfe20 && cp <= 0xfe2f) ||
+    (cp >= 0x1f3fb && cp <= 0x1f3ff) ||
+    (cp >= 0xe0020 && cp <= 0xe007f) ||
+    (cp >= 0xe0100 && cp <= 0xe01ef) ||
+    cp === ZWJ
+  )
+}
+
+const regional = (cp: number) => cp >= 0x1f1e6 && cp <= 0x1f1ff
+
+// 見た目の 1 字の並び
+export function graphemes(text: string): string[] {
+  const out: string[] = []
+  let cur = ""
+  let prev = -1 // 今の字の最後の符号
+  let regionals = 0 // 今の字の地域指標の数
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) as number
+    const join =
+      cur !== "" &&
+      ((prev === 0x0d && cp === 0x0a) ||
+        (extends_(cp) && prev !== 0x0a && prev !== 0x0d) ||
+        prev === ZWJ ||
+        (regional(cp) && regionals === 1))
+    if (join) {
+      cur += ch
+    } else {
+      if (cur !== "") out.push(cur)
+      cur = ch
+      regionals = 0
+    }
+    if (regional(cp)) regionals++
+    prev = cp
+  }
+  if (cur !== "") out.push(cur)
+  return out
+}
+
+// 絵文字の並びか（2 つ以上の符号でできていて、絵文字を作る符号を含む）。幅を 1 em にする字
+export function emojiSequence(g: string): boolean {
+  const first = g.codePointAt(0) as number
+  if (g.length === (first > 0xffff ? 2 : 1)) return false
+  for (const ch of g) {
+    const cp = ch.codePointAt(0) as number
+    if (
+      cp === 0xfe0f ||
+      cp === ZWJ ||
+      cp === 0x20e3 ||
+      regional(cp) ||
+      (cp >= 0x1f3fb && cp <= 0x1f3ff) ||
+      (cp >= 0xe0020 && cp <= 0xe007f)
+    )
+      return true
+  }
+  return false
+}
