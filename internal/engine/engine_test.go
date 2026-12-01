@@ -403,7 +403,7 @@ func usePlugin(t *testing.T, e *Engine, dir string) []string {
 	return ids
 }
 
-// ビルトインだけの組の目録はプロセスで 1 つを使い回すが、ある engine が組み直しても、ほかの engine と後から作る engine の目録は変わらない
+// ビルトインだけの組の AI の一覧はプロセスで 1 つを使い回すが、ある engine が組み直しても、ほかの engine と後から作る engine の AI の一覧は変わらない
 func TestTheSharedBuiltinCatalogIsNotChangedByUseFor(t *testing.T) {
 	t.Parallel()
 	before := newEngine(t)
