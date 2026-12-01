@@ -3,6 +3,8 @@
 export {
   BLOCK_RULE,
   type Block,
+  type BlockLines,
+  BlockLinesSchema,
   type BlockLook,
   BlockSchema,
   type BlocksLayout,
@@ -14,8 +16,6 @@ export {
   blocksPlaceWidth,
   blockWidthAfter,
   type LaidBlock,
-  type Lines,
-  LinesSchema,
   textForLines,
 } from "./blocks"
 export {

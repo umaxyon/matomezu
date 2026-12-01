@@ -26,7 +26,7 @@ const ITEM_REMOVE = "@matomezu/paper:item-remove"
 // 書いている字（どのブロックか、足すブロックならどの箱か）
 export const BOX_DRAFT = kit.definePluginStateOf<InPlaceDraft>()({ id: "in-place-draft", scope: "stage" })
 
-// ブロックのバーで替える、ブロックの見え方（横の寄せ・行の数え方）
+// ブロックのバーで替える、ブロックの見え方（横の寄せと、折り返すか 1 行か）
 export type BlockLookProps = Pick<Block, "align" | "lines">
 
 // 一番下に足すブロックを書いている間に、ブロックのバーで選んだ見え方（どの箱のか）。書き終えたら消す
@@ -35,7 +35,7 @@ export const BOX_ADD_LOOK = kit.definePluginStateOf<{ box: string } & BlockLookP
   scope: "stage",
 })
 
-// 箱 box の一番下に足すブロックの見え方（BOX_ADD_LOOK の値 state から。選んでいなければ左寄せ。折り返すなら行の数え方は持たない）
+// 箱 box の一番下に足すブロックの見え方（BOX_ADD_LOOK の値 state から。選んでいなければ左寄せ。折り返すなら lines は持たない）
 export function addLookOf(state: ({ box: string } & BlockLookProps) | typeof NO_STATE, box: string): BlockLookProps {
   if (state === NO_STATE || state.box !== box) return { align: "left" }
   return state.lines === "single" ? { align: state.align, lines: "single" } : { align: state.align }

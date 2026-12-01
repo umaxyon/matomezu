@@ -1,5 +1,5 @@
 // ブロックの並び: 文字を持つ形（箱）の中の、上から並べたブロック。間にはいつも区切り線を引く。
-// ブロックは文字（本文の装飾つき）・横の寄せ・幅（無ければ中いっぱい）・行の数え方（折り返すか 1 行か）を持つ。折り返すブロックは幅で折り返し、1 行のブロックは改行を持たず、
+// ブロックは文字（本文の装飾つき）・横の寄せ・幅（無ければ中いっぱい）・折り返すか 1 行か（lines）を持つ。折り返すブロックは幅で折り返し、1 行のブロックは改行を持たず、
 // 幅に収まらない分を行の終わりに … を付けて切る。高さに収まらない分は最後に出す行の終わりに … を付けて切る。
 // ブロックの列は、幅を書いていればその幅（一番狭い列の幅より狭くはしない。中の幅より広ければ中いっぱい）で、置き場所はそのブロックの寄せに倣う。
 // 寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（BlocksView）はこの値のとおりに描く。文字の幅と折り返しは text.ts（画面でも常駐でも同じ行になる）
@@ -13,12 +13,12 @@ const L = TEXT_LOOK
 // 区切り線とその上下の間の高さ
 export const BLOCK_RULE = 2 * L.ruleGap + 1
 
-// ブロックの行の数え方: 折り返す（wrap）・1 行（single）
-export const LinesSchema = z.enum(["wrap", "single"])
-export type Lines = z.output<typeof LinesSchema>
+// ブロックの lines: 折り返す（wrap）・1 行（single）
+export const BlockLinesSchema = z.enum(["wrap", "single"])
+export type BlockLines = z.output<typeof BlockLinesSchema>
 
-// 行の数え方 lines のブロックの文字にする: 1 行なら改行を空白にする
-export const textForLines = (text: string, lines: Lines | undefined): string =>
+// lines のブロックの文字にする: 1 行なら改行を空白にする
+export const textForLines = (text: string, lines?: BlockLines): string =>
   lines === "single" ? text.replace(/\n/g, " ") : text
 
 // ブロックの形（AI に見せる）。文字は空にしない（空のブロックは持たない）。1 行のブロックは改行を持たない
@@ -34,7 +34,7 @@ export const BlockSchema = z
       .positive()
       .optional()
       .describe("Width in pixels of the column the text wraps in. Without it, the whole inside of the shape"),
-    lines: LinesSchema.optional().describe(
+    lines: BlockLinesSchema.optional().describe(
       'How the text is laid: "wrap" wraps it at the column\'s width; "single" keeps it to one line (no newlines), cut with … where it does not fit. Without it, wrap',
     ),
   })
@@ -47,7 +47,7 @@ export interface BlockLook {
   text: string
   align: Align
   width?: number | undefined
-  lines?: Lines | undefined
+  lines?: BlockLines | undefined
 }
 
 // ブロックの並びの名前（物の名前を出す所が使う。base の labelOf）: 最初の空白だけでないブロックの、最初の空白だけでない行（無ければ空）

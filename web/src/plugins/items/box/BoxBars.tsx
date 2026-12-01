@@ -158,7 +158,7 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
 
 // 箱 box のブロック block のバー
 // editor はブロックを書いている入力Form（書いている間は、装飾をその選んだ範囲に付ける）。
-// onLook があれば、見え方（横の寄せ・行の数え方）はそれで替える（まだ無い、一番下に足すブロック）
+// onLook があれば、見え方（横の寄せと、折り返すか 1 行か）はそれで替える（まだ無い、一番下に足すブロック）
 export function BlockBar({
   box,
   block,
@@ -172,7 +172,7 @@ export function BlockBar({
 }) {
   const t = useMessages(kit)
   const set = useCommand(BOX_SET_BLOCK.id)
-  // 今あるブロックは書き換える（折り返すに戻すときは行の数え方を消す）
+  // 今あるブロックは書き換える（折り返すに戻すときは lines を消す）
   const change = (look: Partial<BlockLookProps>) =>
     onLook
       ? onLook(look)
