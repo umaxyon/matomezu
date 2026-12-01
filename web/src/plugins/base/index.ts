@@ -582,6 +582,7 @@ export {
   type Decoration,
   FULL_WIDTH,
   type LaidBlock,
+  NEWLINE_MARK,
   PLACE_LINES,
   parseRich,
   plainOf,
