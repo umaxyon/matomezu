@@ -15,6 +15,7 @@ import {
   BOX_ADD_WRITE,
   BOX_DRAFT,
   BOX_WRITE_END,
+  BOX_WRITE_END_LINE,
   BOX_WRITE_KEY_SCOPE,
   BOX_WRITE_KEYS,
   BOX_WRITE_NEXT,
@@ -36,6 +37,7 @@ export const BOX_PLUGIN = defineBuiltin(
       BOX_WRITE_START,
       BOX_ADD_WRITE,
       BOX_WRITE_END,
+      BOX_WRITE_END_LINE,
       BOX_WRITE_NEXT,
       BOX_WRITE_PREV,
     ],
@@ -68,6 +70,7 @@ declare module "../../../core/catalog" {
     "@matomezu/box:box-write-start": typeof BOX_WRITE_START
     "@matomezu/box:box-add-write": typeof BOX_ADD_WRITE
     "@matomezu/box:box-write-end": typeof BOX_WRITE_END
+    "@matomezu/box:box-write-end-line": typeof BOX_WRITE_END_LINE
     "@matomezu/box:box-write-next": typeof BOX_WRITE_NEXT
     "@matomezu/box:box-write-prev": typeof BOX_WRITE_PREV
   }

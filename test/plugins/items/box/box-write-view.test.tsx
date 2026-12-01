@@ -312,3 +312,17 @@ test("＋文追加で書いている間に 1 行を押すと、1 行のブロッ
   key("Enter")
   expect((shape("a").blocks ?? []).at(-1)).toMatchObject({ text: "三", lines: "single" })
 })
+
+test("折り返すブロックを書いている間の Enter は改行で、書き終えない。書いている間に 1 行にすると改行は空白になり、折り返すに戻しても戻らない", () => {
+  const { stage, input, block, key, write } = renderBox()
+  act(() => void fireEvent.doubleClick(block("a-b1")))
+  write("上\n下")
+  key("Enter")
+  expect(editingOf(stage())).toBe(BLOCK_WRITE)
+  expect(input()).not.toBeNull()
+  const one = () => bar("ブロックを変える")!.querySelector<HTMLElement>('[aria-label="1 行"]')!
+  act(() => void fireEvent.click(one()))
+  act(() => void fireEvent.click(one()))
+  expect(input()!.getAttribute("aria-multiline")).toBe("true")
+  expect(input()!.textContent).toBe("上 下")
+})

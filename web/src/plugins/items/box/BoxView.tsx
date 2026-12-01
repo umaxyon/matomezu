@@ -40,7 +40,7 @@ import { BlockBar, BoxBar } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import { ADDED_WRITE, BLOCK_WRITE, type BOX, BOX_BLOCKS_SCOPE, BOX_TOKENS, PLACED_WRITE } from "./box"
 import { BOX_SET_BLOCK } from "./commands"
-import { addLookOf, type BlockLookProps, BOX_ADD_LOOK, BOX_WRITE_START } from "./in-place"
+import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_WRITE_START } from "./in-place"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
@@ -191,7 +191,7 @@ export function BoxView({
           {...(writing === chosen.id ? { editor } : {})}
           {...(adding
             ? {
-                onLook: (to: Partial<BlockLookProps>) =>
+                onLook: (to: Partial<BlockBarLook>) =>
                   setAddLook({ box: id, align, ...(lines ? { lines } : {}), ...to }),
               }
             : {})}

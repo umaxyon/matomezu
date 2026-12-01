@@ -27,16 +27,16 @@ const ITEM_REMOVE = "@matomezu/paper:item-remove"
 export const BOX_DRAFT = kit.definePluginStateOf<InPlaceDraft>()({ id: "in-place-draft", scope: "stage" })
 
 // ブロックのバーで替える、ブロックの見え方（横の寄せと、折り返すか 1 行か）
-export type BlockLookProps = Pick<Block, "align" | "lines">
+export type BlockBarLook = Pick<Block, "align" | "lines">
 
 // 一番下に足すブロックを書いている間に、ブロックのバーで選んだ見え方（どの箱のか）。書き終えたら消す
-export const BOX_ADD_LOOK = kit.definePluginStateOf<{ box: string } & BlockLookProps>()({
+export const BOX_ADD_LOOK = kit.definePluginStateOf<{ box: string } & BlockBarLook>()({
   id: "add-look",
   scope: "stage",
 })
 
 // 箱 box の一番下に足すブロックの見え方（BOX_ADD_LOOK の値 state から。選んでいなければ左寄せ。折り返すなら lines は持たない）
-export function addLookOf(state: ({ box: string } & BlockLookProps) | typeof NO_STATE, box: string): BlockLookProps {
+export function addLookOf(state: ({ box: string } & BlockBarLook) | typeof NO_STATE, box: string): BlockBarLook {
   if (state === NO_STATE || state.box !== box) return { align: "left" }
   return state.lines === "single" ? { align: state.align, lines: "single" } : { align: state.align }
 }
@@ -134,7 +134,7 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
   })
 }
 
-// 書いている字のまま書き終える（Escape と、1 行のブロックの Enter。焦点が外れたとき・ほかの物を押したときはビューが行う）
+// 書いている字のまま書き終える（Escape。焦点が外れたとき・ほかの物を押したときはビューが行う）
 export const BOX_WRITE_END = kit.defineCommand({
   id: "box-write-end",
   performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id, ITEM_REMOVE],
@@ -142,6 +142,24 @@ export const BOX_WRITE_END = kit.defineCommand({
   title: "OK",
   run: (ctx, a) => endWrite(ctx, a),
   when: ctx => writing(ctx) !== null,
+})
+
+// 1 行のブロックを書いている間の Enter: 書いている字のまま書き終える（折り返すブロックでは行えず、Enter は入力Formの改行になる）
+export const BOX_WRITE_END_LINE = kit.defineCommand({
+  id: "box-write-end-line",
+  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id, ITEM_REMOVE],
+  permissionScope: "opened-page",
+  title: "OK",
+  run: (ctx, a) => endWrite(ctx, a),
+  when: ctx => {
+    const w = writing(ctx)
+    if (!w) return false
+    const lines =
+      w.target.block === NEW_BLOCK
+        ? addLookOf(ctx.pluginState(BOX_ADD_LOOK), w.box).lines
+        : w.blocks.find(b => b.id === w.key)?.lines
+    return lines === "single"
+  },
 })
 
 // 書いている字のまま、次のブロックを書く（最後のブロックからは最初へ）
@@ -200,7 +218,12 @@ export const BOX_WRITE_KEYS = [
     command: BOX_WRITE_END.id,
     scope: BOX_WRITE_KEY_SCOPE.id,
   }),
-  kit.defineKey({ id: "box-write-end-enter", key: "Enter", command: BOX_WRITE_END.id, scope: BOX_WRITE_KEY_SCOPE.id }),
+  kit.defineKey({
+    id: "box-write-end-enter",
+    key: "Enter",
+    command: BOX_WRITE_END_LINE.id,
+    scope: BOX_WRITE_KEY_SCOPE.id,
+  }),
   kit.defineKey({ id: "box-write-next-tab", key: "Tab", command: BOX_WRITE_NEXT.id, scope: BOX_WRITE_KEY_SCOPE.id }),
   kit.defineKey({
     id: "box-write-prev-shift-tab",

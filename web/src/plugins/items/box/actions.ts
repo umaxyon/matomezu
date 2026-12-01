@@ -6,6 +6,7 @@ import type { CoreCatalog } from "../../../plugin-api"
 import { findShape, type ItemPage, NO_ITEM, type PlacedShape, type ShownDraft } from "../../../plugin-api"
 import {
   type Block,
+  type BlockLines,
   BlockSchema,
   CANNOT_PLACE,
   nextItemId,
@@ -61,6 +62,12 @@ export function writingDraft(
 // 足すときと変えるときに渡すブロックの項目（id は振る）
 const { id: _id, ...BLOCK_FIELDS } = BlockSchema.shape
 const BlockNewSchema = z.strictObject(BLOCK_FIELDS)
+// ブロックの項目 b の文字と lines をそろえる: 1 行なら改行を空白にし、折り返すなら lines を持たない
+function linesSettled<T extends { text: string; lines?: BlockLines | undefined }>(b: T): Omit<T, "lines"> {
+  const { lines, ...rest } = b
+  return lines === "single" ? { ...rest, lines, text: textForLines(rest.text, lines) } : rest
+}
+
 const BlockPatchSchema = z.strictObject({
   text: BLOCK_FIELDS.text.optional(),
   align: BLOCK_FIELDS.align.unwrap().nullable().optional(),
@@ -86,11 +93,7 @@ export const BLOCK_ADD = kit.defineAction({
     const blocks = blocksOf(box)
     const at = args.before === undefined ? blocks.length : blocks.findIndex(b => b.id === args.before)
     if (at < 0) return null
-    const block = {
-      id: nextItemId(page, ctx.newId),
-      ...args.props,
-      text: textForLines(args.props.text, args.props.lines),
-    }
+    const block = { id: nextItemId(page, ctx.newId), ...linesSettled(args.props) }
     const next = withBlocks(ctx.catalog, page, box, [...blocks.slice(0, at), block, ...blocks.slice(at)])
     return next ? { next, result: { block: block.id } } : null
   },
@@ -114,8 +117,7 @@ export const BLOCK_UPDATE = kit.defineAction({
     const now = box && blocksOf(box).find(b => b.id === args.block)
     if (!box || !now) return null
     const merged = Object.fromEntries(Object.entries({ ...now, ...args.props }).filter(([, v]) => v !== null))
-    const lines = args.props.lines === null ? undefined : (args.props.lines ?? now.lines)
-    const block = BlockSchema.safeParse({ ...merged, text: textForLines(args.props.text ?? now.text, lines) })
+    const block = BlockSchema.safeParse(linesSettled(merged as Block))
     if (!block.success) return null
     const next = withBlocks(
       ctx.catalog,

@@ -8,7 +8,7 @@ import type { Block, Decoration } from "../../base"
 import { RichBar, type RichInputHandle, Stand } from "../../base/ui"
 import styles from "./BoxBars.module.css"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
-import { type BlockLookProps, BOX_ADD_WRITE } from "./in-place"
+import { type BlockBarLook, BOX_ADD_WRITE } from "./in-place"
 import { kit } from "./kit"
 import { VALIGNS, type VAlign } from "./size"
 import { VALIGN_LOOK } from "./valign"
@@ -168,15 +168,12 @@ export function BlockBar({
   box: string
   block: Block
   editor?: RefObject<RichInputHandle | null>
-  onLook?: (look: Partial<BlockLookProps>) => void
+  onLook?: (look: Partial<BlockBarLook>) => void
 }) {
   const t = useMessages(kit)
   const set = useCommand(BOX_SET_BLOCK.id)
-  // 今あるブロックは書き換える（折り返すに戻すときは lines を消す）
-  const change = (look: Partial<BlockLookProps>) =>
-    onLook
-      ? onLook(look)
-      : set.run({ box, block: block.id, props: { ...look, ...(look.lines === "wrap" ? { lines: null } : {}) } })
+  const change = (look: Partial<BlockBarLook>) =>
+    onLook ? onLook(look) : set.run({ box, block: block.id, props: look })
   const single = block.lines === "single"
   const decorate = useCommand(BOX_DECORATE_BLOCK.id)
   const whole = (decoration: Decoration) => decorate.run({ box, block: block.id, decoration })
