@@ -75,7 +75,8 @@ async function follow(prints: ReturnType<typeof printsOf>): Promise<ReturnType<t
       return now
     }
   }
-  const fresh = `${exe}.new`
+  // 取り込みのキューが常駐を入れ替えるときの置き場（.new）と別の名前にする
+  const fresh = `${exe}.dev-follow`
   if ((await goBuild(fresh)) !== 0) {
     say("常駐の go build に失敗した。今の常駐のまま続ける")
   } else if (sameBytes(fresh, exe)) {

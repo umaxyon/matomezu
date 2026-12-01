@@ -113,7 +113,7 @@ func devNotUsedNote(dir string) string {
 }
 
 // devStaleNote は、MCP が AI に見せる、開発の常駐 s のエンジンが、リポジトリの根 root の今の engine.js より前に作った物だという知らせ（pull のあとの作り直し忘れ）。
-// 当たらなければ空: 根が無い（開発の版でない・リポジトリの外）、常駐が印を書いていない（この知らせより前の常駐）、engine.js が読めない、印が同じ。
+// 当たらなければ空: 根が無い（開発の版でない・リポジトリの外）、常駐が印を書いていない、engine.js が読めない、印が同じ。
 // 根は main の作業ツリー（git の共通のフォルダの隣）なので、engine を変えている平行作業の worktree の engine.js とは比べない
 func devStaleNote(root string, s *home.Server) string {
 	if root == "" || s == nil || s.Engine == "" {
