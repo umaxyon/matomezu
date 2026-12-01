@@ -25,6 +25,7 @@ import {
   styled,
   textOf,
 } from "./edit"
+import styles from "./RichInput.module.css"
 import { textColorVarName, textColorVars } from "./text-colors"
 import { useTextColors } from "./use-text-colors"
 
@@ -95,12 +96,14 @@ export function RichInput({
   const compose = useRef(onCompose)
   compose.current = onCompose
 
+  // 改行を ↵ の印で見せるか（1 行で newlineMarks のとき）
+  const marks = !multiline && newlineMarks
   // 字の並びを描き、範囲を選び直す
   const draw = (next: StyledChar[], sel: Selection | null) => {
     const root = el.current
     if (!root) return
     chars.current = next
-    paint(root, next)
+    paint(root, next, marks)
     if (sel && document.activeElement === root) select(root, sel)
   }
 
@@ -134,11 +137,11 @@ export function RichInput({
     change.current(emitted.current)
   }
 
-  // 外から value が変わったら描き直す（自分が渡した値なら描き直さない）。1 行と複数行が替わったら、改行の見せ方を替えて描き直す
-  const lines = useRef(multiline)
+  // 外から value が変わったら描き直す（自分が渡した値なら描き直さない）。改行の見せ方が替わったら描き直す
+  const marked = useRef(marks)
   useLayoutEffect(() => {
-    if (lines.current !== multiline) {
-      lines.current = multiline
+    if (marked.current !== marks) {
+      marked.current = marks
       if (value === emitted.current) draw(chars.current, selectionOf(el.current))
     }
     if (value === emitted.current) return
@@ -291,19 +294,18 @@ interface Snapshot {
 }
 
 // 字の並びを、装飾の続きごとの span にして描く（太字は data-bold、色は data-color。改行は字のまま、終わりの改行の後ろには br を置いて行を見せる）。
-// 1 行の入力Formの改行は、書き換えられない ↵ の印（data-newline）にする
-function paint(root: HTMLElement, chars: readonly StyledChar[]) {
+// marks なら、改行は書き換えられない ↵ の印（data-newline）にする（終わりの br も置かない）
+function paint(root: HTMLElement, chars: readonly StyledChar[], marks: boolean) {
   root.replaceChildren()
-  const single = root.getAttribute("aria-multiline") === "false"
   let span: HTMLSpanElement | null = null
   let last: Style | null = null
   for (const c of chars) {
-    if (single && c.ch === "\n") {
+    if (marks && c.ch === "\n") {
       const mark = document.createElement("span")
       mark.dataset.newline = "true"
       mark.contentEditable = "false"
       mark.textContent = NEWLINE_MARK
-      mark.style.opacity = "0.5"
+      mark.className = styles.newline ?? ""
       root.append(mark)
       span = null
       continue
@@ -324,7 +326,7 @@ function paint(root: HTMLElement, chars: readonly StyledChar[]) {
     span.append(c.ch)
   }
   for (const s of root.querySelectorAll("span")) s.normalize()
-  if (chars.at(-1)?.ch === "\n") root.append(document.createElement("br"))
+  if (!marks && chars.at(-1)?.ch === "\n") root.append(document.createElement("br"))
 }
 
 // 入力Form の字を読む（字の装飾は、囲む span の data-bold・data-color）。描き直す前にブラウザが入れた br と div・p も、複数行なら改行として読む。
@@ -353,13 +355,6 @@ function readChars(root: Node, multiline: boolean, tail = true): StyledChar[] {
   return out
 }
 
-function textNodes(root: Node): Text[] {
-  const out: Text[] = []
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n as Text)
-  return out
-}
-
 // DOM の所（ノードとその中の位置）を、平文の位置（その所より前の字の数。readChars と同じ読み方）にする
 function offsetOf(root: HTMLElement, node: Node, offset: number): number {
   const r = document.createRange()
@@ -378,10 +373,23 @@ function selectionOf(root: HTMLElement | null): Selection | null {
   return { start: Math.min(start, end), end: Math.max(start, end) }
 }
 
-// 平文の位置を DOM の所にする（区切りの境目では前の区切りの終わり。前の装飾で書き続けられるように）
+// 平文の位置を DOM の所にする（区切りの境目では前の区切りの終わり。前の装飾で書き続けられるように）。
+// ↵ の印は readChars と同じく 1 字と数え、その前か後ろ（印の外）にする
 function pointOf(root: HTMLElement, at: number): { node: Node; offset: number } {
   let left = at
-  for (const t of textNodes(root)) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n instanceof HTMLElement) {
+      if (n.dataset.newline !== "true") continue
+      const parent = n.parentNode as Node
+      const i = [...parent.childNodes].indexOf(n)
+      if (left === 0) return { node: parent, offset: i }
+      left -= 1
+      if (left === 0) return { node: parent, offset: i + 1 }
+      continue
+    }
+    const t = n as Text
+    if (t.parentElement?.closest("[data-newline]")) continue
     const cps = [...t.data]
     if (left <= cps.length) return { node: t, offset: cps.slice(0, left).join("").length }
     left -= cps.length
