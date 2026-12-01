@@ -259,6 +259,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// 箱の文字（キャプション・本文）を、ブロックの並びにする（Go の移し替え。migrate_box_blocks.go）
 	`SELECT 1;`,
+	// 送り先のワークルームを持たない伝言とマークを外す（Go の移し替え。migrate_recipientless_notes.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -290,6 +292,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	48: addPairedHostLastConnected,
 	49: renamePairedHostNames,
 	50: boxesToBlocks,
+	51: dropRecipientlessNotes,
 }
 
 type sqliteStorage struct {

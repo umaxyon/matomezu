@@ -128,6 +128,19 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、全部のページのアノテーションを引く口（ページの id → 並びの JSON。行っていない間と、口を渡されていないときは、何も無いと答える）
+	if err := vm.Set("matomezuHostAnnotations", func() string {
+		if e.source == nil {
+			return "{}"
+		}
+		b, err := json.Marshal(e.source.Annotations())
+		if err != nil {
+			return "{}"
+		}
+		return string(b)
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js の関数を Go の関数として受け取る（JS の名前 → 受け先）
 	for _, f := range []struct {
 		name string

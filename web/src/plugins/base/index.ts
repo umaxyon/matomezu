@@ -176,6 +176,7 @@ import {
   NOTE_TEXT_KEY_SCOPE,
   NOTE_UPDATE,
 } from "./note"
+import { RECIPIENT_PRESENT } from "./note/recipient-present"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -714,7 +715,15 @@ export const BASE = defineBuiltin(
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL],
-    permissions: [LOCK, WORKER_BOOK, WORKER_PAGE_TITLE, IN_WORKROOMS, ANSWERING_BINDER, QUESTION_BY_AI],
+    permissions: [
+      LOCK,
+      WORKER_BOOK,
+      WORKER_PAGE_TITLE,
+      IN_WORKROOMS,
+      ANSWERING_BINDER,
+      QUESTION_BY_AI,
+      RECIPIENT_PRESENT,
+    ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS],
     backyards: [TICKETS_HISTORY],
@@ -1035,6 +1044,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
+    "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
   }
   interface AnnotationTable {

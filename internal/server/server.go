@@ -688,8 +688,9 @@ func writeLog(out io.Writer, client string, lines []logLine) {
 	}
 }
 
-func (o Options) aiView(w http.ResponseWriter, _ *http.Request) {
+func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 	o.waitLatest()
+	awaiting := awaitingFor(o.Hub.workroomOfParticipant(participantOf(r)))
 	v := o.Hub.View()
 	var view map[string]json.RawMessage
 	if v == nil || json.Unmarshal(v, &view) != nil || view == nil {
@@ -727,6 +728,7 @@ func (o Options) aiView(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
+	awaiting := awaitingFor(o.Hub.workroomOfParticipant(participantOf(r)))
 	books := o.Hub.AIBooks()
 	warnings := o.Hub.BookWarnings()
 	annotations, err := o.Hub.AIAnnotations(nil)

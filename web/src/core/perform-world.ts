@@ -24,7 +24,14 @@ import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withCh
 import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
 import { followedInBackyard } from "./follow-backyard"
 import type { Books } from "./library"
-import { boundRemovals, entryChangesOf, followChanges } from "./mediator"
+import {
+  boundRemovals,
+  entryChangesOf,
+  followChanges,
+  strayRecipients,
+  workroomRemovals,
+  workroomsGone,
+} from "./mediator"
 import {
   type BinderOutsideBook,
   languageTitleTaken,
@@ -56,6 +63,9 @@ export interface World extends Library {
   counters: Counters // 番号を振る種類ごとの、区切りごとの次の番号
   // レコードの読み口（無ければ records から引く。ホストのエンジンは、records に宛先だけを持ち、ほかは置き場所から引く読み口を渡す）
   source?: RecordSource
+  // 全部のページのアノテーションの読み口（読めない物のフォルダの中のページも。無ければ annotations。ホストのエンジンは、要るページだけを annotations に持ち、
+  // ほかは常駐から引く読み口を渡す）。ワークルームが消えた書き込みでだけ引く
+  allAnnotations?: () => Annotations
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -165,7 +175,22 @@ export function performIn(
   given: Omit<ActionContext, "naming">,
 ): PerformedIn {
   const done = performed(world, id, args, on, given)
-  return done.ok ? withBoundGone(given.catalog, world, done) : done
+  return done.ok ? withWorkroomGone(given.catalog, world, withBoundGone(given.catalog, world, done)) : done
+}
+
+// 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の workroom）を、どのページからも消す変わりを足した物。
+// 同じ書き込みで消し、認可ステップにも編集ロックにも止められない。done が同じ書き込みで変えたページのアノテーションは、その後の並びから消す。
+// 無いワークルームを送り先にして足す・変えるアノテーションがあれば断る
+function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
+  if (!done.ok) return done
+  const source = world.source ?? sourceOf(world.records)
+  if (done.annotations && strayRecipients(catalog, source, world.annotations, done.annotations).length > 0)
+    return { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" }
+  const gone = workroomsGone(catalog, done.records ?? [])
+  if (gone.size === 0) return done
+  const all = { ...(world.allAnnotations?.() ?? world.annotations), ...world.annotations, ...done.annotations }
+  const removed = workroomRemovals(catalog, all, room => gone.has(room))
+  return Object.keys(removed).length === 0 ? done : { ...done, annotations: { ...done.annotations, ...removed } }
 }
 
 // 行った結果 done に、完全に消えたページ・フォルダ（バインダ・ブックも）に結び付くレコード（対象の定義の boundEntry）を消す変わりを足した物。

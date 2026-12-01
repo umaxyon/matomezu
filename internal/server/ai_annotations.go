@@ -13,9 +13,10 @@ import (
 
 // aiAnnotation は AI に見せるアノテーションのうち、常駐が読み分けに使うフィールド（ほかは engine が返したまま渡す）
 type aiAnnotation struct {
-	Page    *string  `json:"page"`
-	Awaits  bool     `json:"awaits"`
-	Anchors []string `json:"anchors"`
+	Page     *string  `json:"page"`
+	Awaits   bool     `json:"awaits"`
+	Anchors  []string `json:"anchors"`
+	Workroom string   `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
 }
 
 // stageEntry は、ステージエントリ（ブックか、ブックの外のページ・バインダ）を AI に指し示す形（{"kind", "id"}。kind は book・page・binder）
@@ -235,7 +236,20 @@ func pick(list []json.RawMessage, keep func(aiAnnotation) bool) []json.RawMessag
 	return out
 }
 
-func awaiting(a aiAnnotation) bool { return a.Awaits }
+// awaitingFor は、ワークルーム room（入っていなければ noWorkroom）の AI の応えを待っているか: 待っていて、送り先が room かどの AI にも
+func awaitingFor(room string) func(aiAnnotation) bool {
+	return func(a aiAnnotation) bool { return a.Awaits && (a.Workroom == "" || a.Workroom == room) }
+}
+
+// workroomOfParticipant は、参加者 participant の入っているワークルームの id（入っていなければ noWorkroom）
+func (h *Hub) workroomOfParticipant(participant string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if room := h.actorOfParticipantHeld(participant).Workroom; room != "" {
+		return room
+	}
+	return noWorkroom
+}
 
 // annotationsOf は、ステージエントリ 1 つ（ブックか、ブックの外のページ・バインダ）の AI に見せるアノテーション（無ければ空の並び）
 func (o Options) annotationsOf(entry string) ([]json.RawMessage, error) {
@@ -309,11 +323,12 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // aiAwaiting は、AI の応えを待っているアノテーションの全部（{"awaiting": [{"entry", "title", "annotation", "brief"}]}。entry はステージエントリ（ブックか、ブックの外のページ・バインダ）、title はその名前。ブックを置いた順、続けてブックの外のステージエントリ、
-// 続けて、?session= の会話のセッションに結んだ参加者のワーカーブック（フックが聞く。参加者が呼んだことにはしない）。
+// 続けて、?session= の会話のセッションに結んだ参加者のワーカーブック（フックが聞く。参加者が呼んだことにはしない）。待っている物は、その参加者のワークルームを送り先に持つ物と、どの AI にもの物だけ。
 // brief は種類の aiBrief が答える、見分けに要る 1 行で、種類が答えなければ無い。UserPromptSubmit のフックはこれを短い行にして貼る）と、
 // 見られる前に利用者が戻した AI の変更の全部（"undone"。ai_edit_tickets.go の TellUndone）と、失敗にした AI 編集チケットの全部（"failed"。TellFailed）と、
 // 郵便が消えたと記した AI 編集チケットの全部（"removed"。TellRemoved）
 func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
+	awaitAs := awaitingFor(o.Hub.workroomOfSession(r.URL.Query().Get("session")))
 	all, err := o.Hub.AIAnnotations(nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -332,7 +347,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []item{}
 	add := func(entry stageEntry, title string) {
-		for _, a := range pick(all[entry.ID], awaiting) {
+		for _, a := range pick(all[entry.ID], awaitAs) {
 			var id struct {
 				ID   string `json:"id"`
 				Page string `json:"page"`
@@ -420,7 +435,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		}
 		if !req.Woken && !lent {
 			o.Hub.UserTalkedIn(req.SessionID)
-			if err := o.Hub.Talked(time.Now()); err != nil {
+			if err := o.Hub.Talked(time.Now(), o.Hub.workroomOfSession(req.SessionID)); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -457,6 +472,24 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		done.ForAI = strings.TrimSpace(wokenText + "\n" + done.ForAI)
 	}
 	writeJSON(w, done)
+}
+
+// workroomOfSession は、会話のセッション session に結んだ、参加が確定した参加者の入っているワークルームの id（無ければ noWorkroom）
+func (h *Hub) workroomOfSession(session string) string {
+	id := h.joinedOfSession(session)
+	if id == "" {
+		return noWorkroom
+	}
+	records, err := h.records()
+	if err != nil {
+		return noWorkroom
+	}
+	for _, r := range records {
+		if r.ID == id && r.Workroom != "" {
+			return r.Workroom
+		}
+	}
+	return noWorkroom
 }
 
 // joinedOfSession は、会話のセッション session に結んだ、参加が確定した参加者の id（無いか、2 人以上なら空）。呼んだことにはしない（SessionParticipant と違い、送り先エッジも残さない）

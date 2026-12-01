@@ -213,7 +213,7 @@ func TestTalkStartsNoteExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	talked := time.Date(2026, 11, 5, 1, 0, 0, 0, time.UTC)
-	if err := h.Talked(talked); err != nil {
+	if err := h.Talked(talked, noWorkroom); err != nil {
 		t.Fatal(err)
 	}
 	ids := func() string {
