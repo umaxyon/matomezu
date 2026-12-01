@@ -296,7 +296,7 @@ test("フォローステップがバックヤードの中にした事（ブッ�
   expect(done).toMatchObject({ actionChanges: { pages: {}, folders: {} } })
 })
 
-test("バルクは、フォローステップだけがバックヤードの中で変えた物を followedOnly で返し、書庫の履歴の分に入れない", () => {
+test("バルクは、フォローステップだけがバックヤードの中で変えた物を followOnly で返し、書庫の履歴の分に入れない", () => {
   // ページ p2 の名前が変わったら、バックヤードのブック b1 の名前を変える
   const RETITLE_YARD: EntryFollowStepDef = {
     watches: { pagesOfType: DRAWING },
@@ -328,17 +328,19 @@ test("バルクは、フォローステップだけがバックヤードの中�
     lang: "en",
     actor: USER,
   })
-  expect(done).toMatchObject({ ok: true, followedOnly: ["b1"], changes: { folders: { b1: { title: "Y" } } } })
+  expect(done).toMatchObject({ ok: true, followOnly: ["b1"], changes: { folders: { b1: { title: "Y" } } } })
   expect(done.ok && Object.keys(done.library?.pages ?? {})).toEqual(["p2"])
   expect(done.ok && Object.keys(done.library?.folders ?? {})).toEqual([])
-  // 同じバルクの中で、アクションが自分でも b1 を変えたら、followedOnly に入れない
+  // 同じバルクの中で、アクションが自分でも b1 を変えたら、followOnly に入れない
   const both = performBulk(
     world(),
     [step("@ex/card:page-turned", {}), step("@ex/card:book-grown", {}, { book: "b1" })],
     { catalog, controlCenter: CENTER, lang: "en", actor: USER },
   )
   expect(both).toMatchObject({ ok: true, changes: { folders: { b1: { title: "Y" } } } })
-  expect(both.ok && both.followedOnly).toBeUndefined()
+  expect(both.ok && both.followOnly).toBeUndefined()
+  // 運ぶ値は、バルクの前の b1 に、アクションが自分で変えた分（並び）だけを当てた物（応じた名前は入らない）
+  expect(both.ok && both.actionRows?.folders.b1).toMatchObject({ before: { title: "B1" }, after: { title: "B1" } })
   // 並びが逆でも同じ（前のアクションが自分で b1 を変え、後のアクションに応じて b1 の名前が変わる）
   const reversed = performBulk(
     world(),
@@ -346,7 +348,7 @@ test("バルクは、フォローステップだけがバックヤードの中�
     { catalog, controlCenter: CENTER, lang: "en", actor: USER },
   )
   expect(reversed).toMatchObject({ ok: true, changes: { folders: { b1: { title: "Y" } } } })
-  expect(reversed.ok && reversed.followedOnly).toBeUndefined()
+  expect(reversed.ok && reversed.followOnly).toBeUndefined()
 })
 
 test("コントロールセンターは、応じて書く種類を数えない。ロックしたレコード（認可ステップ）に応じる側が当たれば、ページの操作ごと断る", () => {

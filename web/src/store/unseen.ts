@@ -5,7 +5,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type PluginStateRead, stateRead } from "../core/def/plugin-state"
 import { isHeld, isOpenRole, type Library, type TableChanges } from "../core/folders"
 import { holdsContents, libraryOf } from "../core/folders-books"
-import { rowChanges, withChanges } from "../core/folders-changes"
+import { rowChanges } from "../core/folders-changes"
 import { withRowsPatched } from "../core/folders-restore"
 import { NO_OUTERMOST, outermostOf } from "../core/folders-tree"
 import {
@@ -280,6 +280,17 @@ export function createUnseenChanges(deps: {
       return false
     })
   }
+  // 表 tables の、rows に在る行を、その後の値にした表（後が無ければ消す）
+  const withRowsAt = (tables: Library, rows: Pick<HistoryStep, "pages" | "folders">): Library => {
+    const at = <T>(table: Readonly<Record<string, T>>, changed: Readonly<Record<string, RowChange<T>>>) => {
+      const out: Record<string, T> = { ...table }
+      for (const [id, r] of Object.entries(changed))
+        if (r.after === "none") delete out[id]
+        else out[id] = r.after
+      return out
+    }
+    return { pages: at(tables.pages, rows.pages), folders: at(tables.folders, rows.folders) }
+  }
   // よその変更 change が、ステージエントリ outermost の行を、表 was から changes のとおりに変えたことを、まだ見ていない変更に足す（ステージエントリごとに HISTORY_LIMIT まで。古い物から捨てる）。
   // also は、changes に行を寄せたほかのブック（changesByCause）
   const addUnseen = (
@@ -319,13 +330,16 @@ export function createUnseenChanges(deps: {
     if (change && by && split) addUnseenInLibrary({ by, act: change.act }, split.rows, knownTables, split.tables)
     const before = split?.tables ?? knownTables
     const books = split ? libraryOf(split.tables) : known
-    // フォローステップだけがバックヤードの中で変えた物は、まだ見ていない変更に入れない
-    const followed = new Set(change?.followedOnly ?? [])
-    const unfollowed = <T>(rows: Readonly<Record<string, T>>) =>
-      Object.fromEntries(Object.entries(rows).filter(([id]) => !followed.has(id)))
-    const all = rowChanges(before, tables)
-    const own = followed.size > 0 ? { pages: unfollowed(all.pages), folders: unfollowed(all.folders) } : all
-    const upTo = followed.size > 0 ? withChanges(before, own) : tables
+    // フォローステップがバックヤードの中で変えた物は、アクションが自分で変えた分だけを、まだ見ていない変更にする（応じた分は画面の履歴に入れない）。
+    // 応じた分が上書きした、まだ見ていない変更は捨てる（この窓の利用者の、画面の履歴に入れない変更と同じ）
+    const actionRows = change?.actionRows ? librarySidesOf(change.actionRows) : undefined
+    const upTo = actionRows ? withRowsAt(tables, actionRows) : tables
+    if (actionRows) dropOverwritten(upTo, tables)
+    const own = actionRows ? rowChanges(before, upTo) : rowChanges(before, tables)
+    // アクションが自分では変えなかった物（AI 編集チケットも、それを待たない）
+    const followOnly = new Set(
+      Object.entries(actionRows?.pages ?? {}).flatMap(([id, r]) => (sameData(r.before, r.after) ? [id] : [])),
+    )
     // よその変更が変えたステージエントリごとに（前にも後にも在る物だけ）、まだ見ていない変更に足す
     if (change && by && recorded)
       for (const [outermost, c] of Object.entries(changesByCause(before, upTo, own)))
@@ -334,7 +348,7 @@ export function createUnseenChanges(deps: {
     if (change && by === "ai" && recorded)
       addUnseenUnheld(
         change.act,
-        (change.pages ?? []).filter(id => !followed.has(id)),
+        (change.pages ?? []).filter(id => !followOnly.has(id)),
         tables,
       )
     known = library

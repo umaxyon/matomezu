@@ -632,7 +632,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const next: Partial<MatomezuState> = {}
     if (done.changes) {
       const tables = withChanges({ pages, folders }, done.changes)
-      // アクションが自分で変えた分（フォローステップがバックヤードの中に行った分は、画面の履歴に入れず、それが上書きした物は捨てる）
+      // アクションが自分で変えた分（フォローステップがバックヤードの中に行った分は画面の履歴に入れず、それが上書きした、まだ見ていない変更は捨てる。unseen.ts の addForeign と同じ）
       const own = done.actionChanges ?? done.changes
       const both = booksAndTrashOf(tables)
       next.pages = tables.pages

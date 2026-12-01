@@ -110,14 +110,19 @@ func (h *Hub) planWrites(out engine.Output, by, act, at string) (*writePlan, err
 		tickets, ticketsChanged = prunedTickets(tickets, removedBooks, goneRows)
 	}
 	if by == "ai" {
+		// フォローステップだけがバックヤードの中で変えた物は、窓が見えたと返さない（まだ見ていない変更に入れない）ので、待たない
+		followOnly := map[string]bool{}
+		for _, id := range out.FollowOnly {
+			followOnly[id] = true
+		}
 		unseen := []string{}
 		for _, c := range out.Pages {
-			if !goneRows[c.ID] {
+			if !goneRows[c.ID] && !followOnly[c.ID] {
 				unseen = append(unseen, c.ID)
 			}
 		}
 		for _, c := range out.Folders {
-			if !goneRows[c.ID] && !h.openChange(c) {
+			if !goneRows[c.ID] && !followOnly[c.ID] && !h.openChange(c) {
 				unseen = append(unseen, c.ID)
 			}
 		}
@@ -301,8 +306,8 @@ func (h *Hub) changedEvent(pages, folders, records []map[string]any, annotations
 	if len(out.Library) > 0 {
 		event["library"] = out.Library
 	}
-	if len(out.FollowedOnly) > 0 {
-		event["followedOnly"] = out.FollowedOnly
+	if len(out.ActionRows) > 0 {
+		event["actionRows"] = out.ActionRows
 	}
 	if len(out.Counters) > 0 {
 		event["counters"] = out.Counters

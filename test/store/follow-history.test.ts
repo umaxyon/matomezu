@@ -1,13 +1,17 @@
 // フォローステップがバックヤードの中にした事（ブックの名前を変えるなど）は、画面の履歴に入れない。行ったアクションが自分で変えた物だけが段に入る
 // （ブック・ページが対象のアクションと、書庫が対象のアクションの両方）
 import { expect, test } from "bun:test"
+import { USER } from "../../web/src/core/actor"
+import { bulkActionOf, performBulk } from "../../web/src/core/bulk"
 import type { EntryFollowStepDef } from "../../web/src/core/def/follow-step"
 import { HOME_ID } from "../../web/src/core/folders"
+import { withChanges } from "../../web/src/core/folders-changes"
 import { LIBRARY_HISTORY } from "../../web/src/core/history"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { patchesToward } from "../../web/src/plugins/base/history/restore"
 import { defineBuiltin } from "../../web/src/store/plugin"
 import { createMatomezuInstance } from "../../web/src/store/store"
+import { worldOf } from "../../web/src/store/world"
 import { drawingPage, testBook } from "../lineup"
 import { libraryWith, sequence } from "../support"
 
@@ -103,28 +107,58 @@ test("アクションと応じた変わりが同じブックの行を変えた�
   expect(state().folders.b1?.lineup.map(r => r.id)).toEqual(["p1"])
 })
 
-test("AI の変更のうち、フォローステップだけがバックヤードの中で変えた物は、まだ見ていない変更に入れない", async () => {
-  const ran = (followedOnly?: readonly string[]) => {
-    const { store, state } = setup()
-    const rows = () => ({
-      pages: Object.values(state().pages),
-      folders: Object.values(state().folders),
-      settings: {},
-    })
-    store.receive(rows() as never, [])
-    const now = state()
-    const pages = { ...now.pages, p2: { ...now.pages.p2, title: "AI" } }
-    const folders = { ...now.folders, b1: { ...now.folders.b1, title: "応じた" } }
-    store.receive({ pages: Object.values(pages), folders: Object.values(folders), settings: {} } as never, [], {
-      by: "ai",
-      act: "1",
-      actions: ["@matomezu/base:page-update"],
-      ...(followedOnly ? { followedOnly } : {}),
-    })
-    store.actions.showBook("b1")
-    return state().history.b1?.undo.length ?? 0
-  }
-  // 知らせが followedOnly を添えなければ、b1 の名前は AI の変更として b1 の画面の履歴に入る（このテストが見ている事を確かめる）
-  expect(ran()).toBe(1)
-  expect(ran(["b1"])).toBe(0)
+// 窓で行った段と、同じアクションを常駐が行って AI の変更として届いた段（見えたら差し込まれる）が同じになる
+async function bothWays(steps: readonly EntryFollowStepDef[], book: string, action: string, args: unknown, on: object) {
+  const mine = setup(steps)
+  mine.store.actions.showBook(book)
+  const own = mine.store.actions.perform(action as never, args as never, on as never)
+  if (!own.ok) throw new Error(JSON.stringify(own))
+  await settled()
+  const theirs = setup(steps)
+  const rowsOf = (t: { pages: object; folders: object }) => ({
+    pages: Object.values(t.pages),
+    folders: Object.values(t.folders),
+    settings: {},
+  })
+  theirs.store.receive(rowsOf(theirs.state()) as never, [])
+  const done = performBulk(
+    worldOf(theirs.state()),
+    [bulkActionOf({ action, args, on: on as never, ids: ["n1"] }, sequence("s"), "2026-12-01T00:00:00.000Z")],
+    { catalog: theirs.store.catalog.core, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", actor: USER },
+  )
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  const after = withChanges(theirs.state(), done.changes ?? { pages: {}, folders: {} })
+  theirs.store.receive(rowsOf(after) as never, [], {
+    by: "ai",
+    act: "1",
+    actions: [action],
+    ...(done.actionRows ? { actionRows: done.actionRows as never } : {}),
+  })
+  theirs.store.actions.showBook(book)
+  for (const id of Object.keys(done.changes?.pages ?? {})) theirs.store.actions.showBook(book, id)
+  const stepOf = (h: { undo: readonly { pages: object; folders: object }[] } | undefined) =>
+    h?.undo.map(u => ({ pages: u.pages, folders: u.folders }))
+  return { mine: mine.state(), theirs: theirs.state(), stepOf, done }
+}
+
+test("AI の変更でも、応じた変わりはまだ見ていない変更に入れず、同じ行はアクションの分だけが入る（窓で行った段と同じ）", async () => {
+  // 応じた変わりだけが b1 を変える: どちらの道でも b1 の段は無い
+  const only = await bothWays([RETITLE_YARD], "b1", "@matomezu/base:page-update", { title: "AI" }, { page: "p2" })
+  expect(only.done.followOnly).toEqual(["b1"])
+  expect(only.theirs.folders.b1).toMatchObject({ title: "応じた" })
+  expect(only.stepOf(only.theirs.history.b1)).toBeUndefined()
+  expect(only.stepOf(only.mine.history.b1)).toBeUndefined()
+  // アクションと応じた変わりが同じ b1 を変える: どちらの道でも、段の b1 は並びだけが変わり、名前は前のまま
+  const both = await bothWays(
+    [RETITLE_ON_MADE],
+    "b1",
+    "@matomezu/base:page-add",
+    { type: DRAWING, title: "足した" },
+    { book: "b1" },
+  )
+  expect(both.done.followOnly).toBeUndefined()
+  const theirs = both.stepOf(both.theirs.history.b1)
+  expect(theirs).toHaveLength(1)
+  expect(theirs).toEqual(both.stepOf(both.mine.history.b1))
+  expect(theirs?.[0]?.folders).toMatchObject({ b1: { before: { title: "B1" }, after: { title: "B1" } } })
 })
