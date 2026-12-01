@@ -246,6 +246,8 @@ function answerOf(answer: Inspected<boolean>): Permitted {
   if (permission) return { ok: false, reason: "denied", permission }
   const from = answer.decidedBy
   if (from?.source === "participation") return { ok: false, reason: "not-allowed", because: from.because }
+  if (from?.source === "action" && from.field === "visitorLocal")
+    return { ok: false, reason: "not-allowed", because: "visitor" }
   if (from?.source === "userSetting")
     return { ok: false, reason: "not-allowed", setting: from.id, because: "user-only" }
   if (from?.source === "controlCenter" && from.id !== null && from.field === "fixedUserSettings")

@@ -40,8 +40,8 @@ export type Source =
   | { source: "action"; id: string; field: "attach.books" | "attach.pages" } // アクションが、どのブック・どのページにも付くか（ページを名指さないとき）
   | { source: "action"; id: string; field: "run" } // 名指した所がブックに無い: ここでは止めず、行う側（run）が断る
   | { source: "action"; id: string; field: "userOnly" } // 利用者だけが行うアクションを、AI が頼んだ
-  // 参加が確定していない AI が、参加を頼む役のほかのアクションを頼んだ（not-joined）か、ビジターがその窓の中だけで行えるアクション（visitorLocal）のほかを頼んだ（visitor）
-  | { source: "participation"; id: string; because: "not-joined" | "visitor" }
+  | { source: "action"; id: string; field: "visitorLocal" } // ビジターが、その窓の中だけで行えるアクションのほかを頼んだ
+  | { source: "participation"; id: string; because: "not-joined" } // 参加が確定していない AI が、参加を頼む役のほかのアクションを頼んだ
   | { source: "userSetting"; id: string; field: "userOnly" } // 利用者だけが変える利用者の設定の項目を、AI が変えようとした
   | { source: "controlCenter"; id: string; field: "actions" } // コントロールセンターが許すアクション
   | { source: "controlCenter"; id: string; field: "fixedUserSettings"; setting: string } // コントロールセンターが変えさせない利用者の設定の項目
@@ -345,12 +345,14 @@ function action(
     from: { source: "action", id: def.id, field: "userOnly" },
     value: def.userOnly && !isUser(q.actor) ? false : null,
   }
-  const participation: Step<boolean> = isVisitor(q.actor)
-    ? { from: { source: "participation", id: def.id, because: "visitor" }, value: def.visitorLocal ? null : false }
-    : {
-        from: { source: "participation", id: def.id, because: "not-joined" },
-        value: !canAct(q.actor) && !joinsWithoutParticipation(def) ? false : null,
-      }
+  const visitorLocal: Step<boolean> = {
+    from: { source: "action", id: def.id, field: "visitorLocal" },
+    value: isVisitor(q.actor) && !def.visitorLocal ? false : null,
+  }
+  const participation: Step<boolean> = {
+    from: { source: "participation", id: def.id, because: "not-joined" },
+    value: !canAct(q.actor) && !joinsWithoutParticipation(def) ? false : null,
+  }
   const { book, settings, where, record, page, place } = q
   const permitted = book
     ? permissionSteps(catalog, permissionQuery(def, book, where, q.actor, ctx), ctx)
@@ -379,17 +381,31 @@ function action(
           : []
   if (isInStageEntry(def.target))
     return book
-      ? decide([known, userOnly, participation, ...permitted, ...placeSteps(catalog, def, book, where)])
+      ? decide([known, userOnly, visitorLocal, participation, ...permitted, ...placeSteps(catalog, def, book, where)])
       : page
-        ? decide([known, userOnly, participation, ...permitted, ...typeSteps(def, pageType(catalog, page.page.type))])
-        : decide([known, userOnly, participation])
+        ? decide([
+            known,
+            userOnly,
+            visitorLocal,
+            participation,
+            ...permitted,
+            ...typeSteps(def, pageType(catalog, page.page.type)),
+          ])
+        : decide([known, userOnly, visitorLocal, participation])
   const center = controlCenter === NO_CONTROL_CENTER ? undefined : catalog.controlCenters.get(controlCenter)
   if (!center)
-    return decide([known, userOnly, participation, { from: { source: "controlCenter", id: null }, value: false }])
+    return decide([
+      known,
+      userOnly,
+      visitorLocal,
+      participation,
+      { from: { source: "controlCenter", id: null }, value: false },
+    ])
   const items = userSettingSteps(catalog, def.target === "settings" ? (settings ?? []) : [], q.actor, center)
   return decide([
     known,
     userOnly,
+    visitorLocal,
     participation,
     ...items.userOnly,
     ...permitted,
