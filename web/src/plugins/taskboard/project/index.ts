@@ -18,6 +18,7 @@ export {
   LANE_SHOWS_DEFAULT,
   LANES,
   type LaneShows,
+  laneToWorkOn,
   NO_DONE_LANE,
   PREFIX,
   PREFIX_PATTERN,
