@@ -2,7 +2,7 @@
 // 新しく書く伝言は、上に送り先（空室でないワークルームの鳥と名前の縦の並び。SHOWN_ROWS 行より多ければ並びの中で送り、選んだ行が見えるように開く）、
 // 文のテキストForm、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 空室でないワークルームが無ければ、送り先の代わりに知らせを出し、どちらも押せない。
-// 付けた伝言は、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
+// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef } from "react"
@@ -32,6 +32,7 @@ import { useNow } from "../utils/useNow"
 import {
   isNewNote,
   NOTE,
+  NOTE_LAST_RECIPIENT,
   NOTE_REMOVE,
   NOTE_SEND,
   NOTE_STAND,
@@ -45,6 +46,7 @@ import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { GrowingText } from "./NoteForm"
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
+import { RecipientLine } from "./Recipient"
 
 const FACE = 20 // 送り先の行の鳥の顔の大きさ
 
@@ -108,6 +110,7 @@ type NewNoteState = Extract<NoteStandState, { workroom: string }>
 function NewNote({ stand }: { stand: NewNoteState }) {
   const t = useMessages(kit)
   const set = useSetPluginState(kit, NOTE_STAND)
+  const setLast = useSetPluginState(kit, NOTE_LAST_RECIPIENT)
   const reset = useResetPluginState(kit, NOTE_STAND)
   const send = useCommand(NOTE_SEND.id)
   const run = usePerformOrToast(kit.message("The mark was refused"))
@@ -129,6 +132,7 @@ function NewNote({ stand }: { stand: NewNoteState }) {
     if (!done) return
     const mark = (done as { mark?: string }).mark
     if (mark) setArriving([...readArriving(), mark])
+    setLast(recipient)
     reset()
   }
   return (
@@ -140,7 +144,10 @@ function NewNote({ stand }: { stand: NewNoteState }) {
       ) : (
         <Recipients
           value={recipient}
-          onChange={workroom => set({ ...stand, workroom })}
+          onChange={workroom => {
+            set({ ...stand, workroom })
+            setLast(workroom)
+          }}
           options={rows.map(r => ({
             value: r.room.id,
             label: r.room.name,
@@ -215,6 +222,7 @@ function NoteEditor({ stand, note }: { stand: NoteStandState; note: Annotation }
   }
   return (
     <StandBox anchor={lastAnchor(anchors)} written={edited && text !== props.text} label={t("Note")}>
+      <RecipientLine workroom={props.workroom} size={FACE} />
       <GrowingText
         value={text}
         onChange={v => set({ ...stand, text: v })}

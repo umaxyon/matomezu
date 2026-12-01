@@ -30,11 +30,13 @@ import { NOTE, NOTE_OPEN, NOTE_REMOVE, NOTE_UPDATE, type NoteProps } from "."
 import styles from "./NoteLayer.module.css"
 import { NoteStand } from "./NoteStand"
 import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./panel-id"
+import { RecipientFace } from "./Recipient"
 
 export const BUBBLE_CHARS = 20 // 吹き出しに出す、文の始めの字数
 const POINTER = 24 // マークポインタの丸の大きさ（マークと同じ）
 const BUBBLE_W = 180 // 吹き出しの幅と、範囲の右の端で止めたときに縮める下限
 const BUBBLE_MIN_W = 72
+const BUBBLE_FACE = 16 // 吹き出しの頭の鳥の顔の大きさ
 const TAIL_W = 14 // 吹き出しの尾の幅と高さ（尾の先は左下。吹き出しの左の、物とのすき間に出す）
 const TAIL_H = 16
 
@@ -148,7 +150,7 @@ function BubbleStand({ id, anchors, props }: NoteViewProps) {
     <StandAt anchor={anchor} side="right" turn="none" minRoom={BUBBLE_MIN_W} edgePinned label={t("Note")}>
       <Away pointer={<NotePointer anchor={anchor} center={{ x: POINTER / 2, y: POINTER / 2 }} onOpen={open} />}>
         <Ask items={asks} opens="hover" place="aboveRight">
-          {() => <BubbleButton text={props.text} onClick={open} />}
+          {() => <BubbleButton text={props.text} workroom={props.workroom} onClick={open} />}
         </Ask>
       </Away>
     </StandAt>
@@ -267,8 +269,16 @@ function Away({ pointer, children }: { pointer: ReactNode; children: ReactNode }
   return useStandAway() !== NOT_AWAY ? pointer : children
 }
 
-// 伝言の吹き出し: 幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
-function BubbleButton({ text, onClick }: { text: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }) {
+// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
+function BubbleButton({
+  text,
+  workroom,
+  onClick,
+}: {
+  text: string
+  workroom: string
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void
+}) {
   const t = useMessages(kit)
   const room = useStandFacing()?.room ?? BUBBLE_W
   return (
@@ -279,7 +289,10 @@ function BubbleButton({ text, onClick }: { text: string; onClick: (e: MouseEvent
       aria-label={t("Open note")}
       onClick={onClick}
     >
-      {clampChars(text, BUBBLE_CHARS)}
+      <span>
+        <RecipientFace workroom={workroom} size={BUBBLE_FACE} />
+        {clampChars(text, BUBBLE_CHARS)}
+      </span>
       <BubbleTail />
     </button>
   )

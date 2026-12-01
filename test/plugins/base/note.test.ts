@@ -340,6 +340,18 @@ test("右クリックの「AIに伝える」は、ステージのプラグイン
   expect(stand()).toMatchObject({ anchors: [a] })
 })
 
+test("「AIに伝える」は、この窓で前に付けた伝言の送り先を選んでおく", () => {
+  const { store, a, room } = ready()
+  const other = joinedWorkroom(store, "X")
+  const stand = () => pluginValueOf(store.state.getState().pluginValues, "s1", NOTE_STAND)
+  store.actions.command("s1", "@matomezu/base:tell-ai", a)
+  store.setPluginState(NOTE_STAND.id, "s1", { ...(stand() as object), workroom: other, text: "見て" })
+  expect(store.actions.command("s1", "@matomezu/base:note-send")).toBe(true)
+  store.actions.command("s1", "@matomezu/base:tell-ai", a)
+  expect(stand()).toMatchObject({ workroom: other })
+  expect(other).not.toBe(room)
+})
+
 test("参加中の AI がいなければ、「AIに伝える」は押せず、伝言もマークも付けられない", () => {
   const store = newStore()
   store.actions.resizeStage("s1", { w: 1400, h: 1000 })

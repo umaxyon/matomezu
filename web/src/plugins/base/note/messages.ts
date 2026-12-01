@@ -11,6 +11,7 @@ export const NOTE_MESSAGES = defineMessages({
   "Point out": { en: "Point out", ja: "示す" },
   "Send note": { en: "Send note", ja: "伝言" },
   "Send to": { en: "Send to", ja: "送り先" },
+  "Note for {name}": { en: "Note for {name}", ja: "{name}への伝言" },
   "No AI has joined": { en: "No AI has joined", ja: "参加中の AI がいません" },
   "Add note": { en: "Add note", ja: "伝言を付ける" },
   "Mark note read": { en: "Mark note read", ja: "伝言を既読にする" },
