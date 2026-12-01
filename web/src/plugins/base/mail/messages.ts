@@ -45,6 +45,7 @@ export const MAIL_MESSAGES = defineMessages({
   "{first}–{last} of {count}": { en: "{first}–{last} of {count}", ja: "{first}–{last} / {count}" },
   "Remove the checked mail": { en: "Remove the checked mail", ja: "チェックした郵便を消す" },
   "Check {title}": { en: "Check {title}", ja: "{title} をチェック" },
+  "Check all mail on this page": { en: "Check all mail on this page", ja: "このページの郵便を全部チェック" },
   "Remove {count} mail?": { en: "Remove {count} mail?", ja: "{count} 通の郵便を消しますか？" },
   Remove: { en: "Remove", ja: "消す" },
   "Could not remove the mail": { en: "Could not remove the mail", ja: "郵便を消せませんでした" },

@@ -222,7 +222,9 @@ test("ソースのエディタは既定で行番号を出し、設定画面の�
   const field = source.getByRole("textbox")
   await field.click()
   const long = "長い行".repeat(40)
-  await page.keyboard.type(`# 見出し\n- 項目 　末尾\n\tcode\n${long}`)
+  await page.keyboard.type("# 見出し\n- 項目 　末尾\n\tcode\n")
+  // 長い行は 1 字ずつ打つと、字ごとに描き直すので込んだ機械で時間切れになる。まとめて入れる
+  await page.keyboard.insertText(long)
   await expect(source.locator("[data-line-numbers='true']")).toHaveCount(1)
   await expect(source.locator("[data-line]")).toHaveCount(4)
   // 書く所は 4 行目（折り返した長い行）
