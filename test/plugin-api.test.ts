@@ -554,6 +554,7 @@ test("matomezu/ui が出す名前", () => {
     "useAliveNow",
     "useAllowed",
     "useAllowedOn",
+    "useAllowedOnRecords",
     "useAnchorRef",
     "useAnchorShapeRef",
     "useArrangedScreens",
