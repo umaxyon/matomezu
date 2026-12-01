@@ -1,6 +1,5 @@
 // 送り先のワークルームに結び付くアノテーション（種類の定義の recipient）: 消えたワークルームを送り先に持つアノテーションを、どのページからも消す。
 // アクションの書き込み（core/perform-world.ts）と、種類が機能台帳に戻ったときに消す書き込み（core の読む関数が決めて常駐が書く）で同じ決まりを使う
-import { NO_WORKROOM } from "../actor"
 import type { Annotation, Annotations } from "../annotation"
 import type { CoreCatalog } from "../core-catalog"
 import type { RecordSource } from "../record-source"
@@ -16,14 +15,13 @@ export function workroomsGone(catalog: CoreCatalog, records: readonly RecordChan
   return new Set(records.flatMap(c => (rooms.has(c.subject) && c.record === REMOVED ? [c.id] : [])))
 }
 
-// アノテーション a の送り先のワークルームの id（種類が送り先を答えない・形が合わない・どの AI にもなら undefined）
+// アノテーション a の送り先のワークルームの id（種類が送り先を答えない・形が合わないなら undefined）
 export function recipientOf(catalog: CoreCatalog, a: Annotation): string | undefined {
   const def = catalog.annotations.get(a.annotation)
   if (def?.recipient === undefined) return undefined
   const parsed = def.props.safeParse(a.props)
   if (!parsed.success) return undefined
-  const room = def.recipient(parsed.data)
-  return room === NO_WORKROOM ? undefined : room
+  return def.recipient(parsed.data)
 }
 
 // ページごとのアノテーション all から、送り先が gone に当たる物を除いた並び（除いた物のあるページだけ。全部除いたページは空の並び）
