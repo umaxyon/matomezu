@@ -23,6 +23,9 @@ export const textColorRef = (id: string): string => {
   return kit.name(name) === id ? name : id
 }
 
+// 1 行の入力Formで改行の所に出す印（RichInput の newlineMarks。入力Formの幅を測る側も使う）
+export const NEWLINE_MARK = "↵"
+
 // 前に \ を置くとただの文字になる字
 const ESCAPED = "*{}\\"
 

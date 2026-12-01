@@ -85,6 +85,7 @@ test("matomezu が出す名前", () => {
     "MARKDOWN_PANE_MODES",
     "MY_WORKDESK",
     "NEST_PADDING",
+    "NEWLINE_MARK",
     "NOTHING_OPENED",
     "NOT_CALLED",
     "NOT_DRAWN",

@@ -5,7 +5,7 @@
 // （編集の道具では 125%、ほかの道具では 100% に。選ぶ節が替わると紙の動きをなめらかにする）。
 // 選んでいる節には＋（子・前と後ろの兄弟。中央の木の根は上下左右の子。ふだんは小さな点で、ポインタを近づけると＋の丸に開く）を出し、押すと空の節を足して、その場で編集し始める。ダブルクリック（と F2 のコマンド）でも編集し始める
 // （根はページの設定のダイアログを開く）。節の形が下線でも、根は箱で描く。
-// その場で編集中は、書いている字で節の大きさを決め直し、装飾を見たまま書く入力Form（base の RichInput）と、そのすぐ上に装飾のボックス（base の RichBar。太字と文字の色）を出す（押しても焦点は外れない）。キャプションは普通の太さで、装飾して描く。節の形が下線なら、入力Formと選んでいる印も下線で描く。Enter か入力Formの外を押すと確定、Escape で取り消す（確定と取り消しは in-place.ts のコマンド。入力Formは base の useInPlaceInput で、書いている字は TREE_DRAFT に置く）。空のまま終えた、キャプションの空の子は消す。
+// その場で編集中は、書いている字で節の大きさを決め直し、装飾を見たまま書く入力Form（base の RichInput）と、そのすぐ上に装飾のボックス（base の RichBar。太字と文字の色）を出す（押しても焦点は外れない）。キャプションは普通の太さで、装飾して描く。節の形が下線なら、入力Formと選んでいる印も下線で描く。1 行で描く節（伸びる・最大で固定）の入力Formは、キャプションの改行を ↵ の印で見せる（折り返す節は改行で行を分けたまま）。改行は AI が入れる物で、貼り付けた改行はどの節でも空白にする。Enter か入力Formの外を押すと確定、Escape で取り消す（確定と取り消しは in-place.ts のコマンド。入力Formは base の useInPlaceInput で、書いている字は TREE_DRAFT に置く）。空のまま終えた、キャプションの空の子は消す。
 // 編集の道具の間は、根でない節を押して動かすとドラッグになり、落とした所で子孫ごと付け替える（落とす先は drag.ts が決める。節の写しがポインタに付き、元の節と子孫は薄く、
 // 子として入る節には点線の枠、兄弟の間に入る所には線を出す）。押している間は、選んだ節を真ん中に持ってこない（離してから）。
 // ドラッグの間は倍率を 100% にし、ポインタが端に近ければ紙をずらす（遠くの節にも落とせる）。終えたら編集の倍率に戻す。
@@ -84,11 +84,12 @@ import {
 import { GROW } from "../grow"
 import { TREE_DRAFT, TREE_EDIT_COMMIT, TREE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
-import { editorWidth, type LaidNode } from "../layout"
+import { editorWidth, type LaidNode, marksNewlines } from "../layout"
 import { LINE_SHAPE, treePath } from "../line-shape"
 import { treeRootOf } from "../node"
 import { laidArea, laidOrigin, laidPage } from "../print"
 import { NODE_SHAPE } from "../shape"
+import { NODE_SIZE } from "../size"
 import { TREE_FOCUS_RELEASED_STATE } from "../states"
 import { EDIT_TOOL } from "../tools"
 import { NODE_CONTEXT, NODE_FILL, TREE_CONTEXT, TREE_PAGE_SETTINGS_DIALOG } from "../tree"
@@ -232,6 +233,9 @@ const Tree = memo(function Tree({
     })
   }
   const { nodes, lines } = laid
+  // 書いている節の入力Formで、改行を ↵ の印にするか（節の大きさの選び方。根と、選び方を持たない子はページの選び方）
+  const pageSize = settingValue(catalog, page, NODE_SIZE)
+  const marks = marksNewlines(selected === tree.id ? pageSize : (nodeOf(tree, selected)?.size ?? pageSize))
   // ドラッグで動かしている節（押しただけでまだ動かしていなければ null）と、落とす先
   const dragging = drag.state !== NOT_PRESSED && drag.state.moved ? drag.state : null
   const moving = dragging ? subtreeIds(nodeOf(tree, dragging.id) ?? { id: dragging.id, caption: "" }) : null
@@ -337,10 +341,15 @@ const Tree = memo(function Tree({
           data={{ ...caption.input.data, "data-shape": selected === tree.id ? "box" : shape }}
           label={t("Caption")}
           value={text ?? at.caption}
+          newlineMarks={marks}
           style={{
             left: at.x,
             top: at.y,
-            width: editorWidth((caption.composing !== NOT_COMPOSING ? caption.composing : text) ?? at.caption, at.w),
+            width: editorWidth(
+              (caption.composing !== NOT_COMPOSING ? caption.composing : text) ?? at.caption,
+              at.w,
+              marks,
+            ),
             height: at.h,
           }}
         />
