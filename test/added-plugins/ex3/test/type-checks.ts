@@ -4,7 +4,8 @@ import { BUILTIN_CONTROL_CENTER, BUILTIN_UI, createMatomezu } from "matomezu/tes
 import EX3_UI from "../ui"
 
 const instance = createMatomezu({
-  plugins: [...BUILTIN_UI, EX3_UI],
+  plugins: BUILTIN_UI,
+  added: [EX3_UI],
   controlCenter: BUILTIN_CONTROL_CENTER,
 })
 createBookIn(instance, "s1", { title: "ボード", page: { type: "ex3:board" } })

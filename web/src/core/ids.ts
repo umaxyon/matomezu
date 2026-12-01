@@ -4,11 +4,6 @@
 import { fail } from "./errors"
 import { sameData } from "./same"
 
-// ページの id: newId の値をそのまま使う（uuid）。taken と重なれば振り直す
-export function freshPageId(newId: () => string, taken: Iterable<string>): string {
-  return maker(newId, taken, raw => raw)()
-}
-
 // 続けて何個も振る関数: 振った id を使われている id に足しながら振るので、振った id どうしも重ならない
 export function idMaker(newId: () => string, taken: Iterable<string>): () => string {
   return maker(newId, taken, shortId)

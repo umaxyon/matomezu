@@ -5,7 +5,8 @@ import EX16 from ".."
 
 const make = () =>
   createMatomezu({
-    plugins: [...BUILTIN, EX16],
+    plugins: BUILTIN,
+    added: [EX16],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

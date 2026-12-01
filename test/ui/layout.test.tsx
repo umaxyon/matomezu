@@ -517,8 +517,9 @@ describe("取り込むときの UI マッピングの確かめ", () => {
   test("UI マッピングが食い違うプラグインは取り込むときに食い違い（E317 の details の E318）になり、食い違わない物だけなら、それで画面を描く", () => {
     const instance = createMatomezu({ plugins: BUILTIN_UI, controlCenter: BUILTIN_CONTROL_CENTER })
     showFirstBook(instance)
-    const check = (all: readonly Plugin[]) => {
-      shownLayout(placeAdded(DEFAULT_LAYOUT, all), all, assembleUi(all))
+    const check = (builtin: readonly Plugin[], added: readonly Plugin[]) => {
+      const all = [...builtin, ...added]
+      shownLayout(placeAdded(DEFAULT_LAYOUT, all), all, assembleUi(builtin, added))
     }
     expect(() => instance.use([nowhere, fine], check)).toThrow(
       expect.objectContaining({

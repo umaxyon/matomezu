@@ -11,7 +11,7 @@ import { assemble } from "../../web/src/store/plugin"
 import { drawingPage, testBook } from "../lineup"
 import { worldRows } from "../support"
 
-const ASSEMBLED = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
+const ASSEMBLED = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
 const NOW = "2026-11-20T00:00:00.000Z"
 const BOX = "@matomezu/box:shape-nest-box"
 

@@ -3,7 +3,7 @@
 
 import type { NO_PAGE } from "../core/book"
 import type { ActionId, DialogId, ItemId, SubjectId, ToolId } from "../core/catalog"
-import type { PageTarget } from "../core/def/action"
+import type { ActionOn, PageTarget } from "../core/def/action"
 import type { Point, Size } from "../core/geom"
 import type { ArgsOf, Refused, ResultOf, TargetOf } from "../core/perform"
 import type { ItemPage } from "../core/placed"
@@ -58,6 +58,8 @@ export interface WindowActions {
   // 画面が中身を持っていない行を読むアクションは、画面で先に行わずに常駐へ送り、result に SENT_TO_HOST を返す（同じアクションバルクの後ろのアクションも送る。
   // 状態は常駐の知らせで変わる。結果は confirmed で待つ）。ホストが無ければ、そのアクションは断る
   perform<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Performed<Id>
+  // perform と同じく行う。どのアクションかを型で言えないとき（作業の種類が名乗るアクション・利用者が選んだ手順など）に、id を文字で渡す（無いアクションなら断る）
+  performById(id: string, args: unknown, on?: ActionOn): Performed<ActionId>
   // perform と同じく行い、ホストが確かめた答えを待って返す（ホストが断ったら、その reason。ホストが無ければ行った結果をそのまま返す。
   // 先に行わずに送ったアクションなら、常駐が行った結果）。ほかの窓だけが知る事（ほかの窓の編集ロックなど）で断られたことを、利用者に知らせたいときに使う
   performConfirmed<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Promise<Finished<Id> | HostRefused>
@@ -267,6 +269,7 @@ export const KEY_WAITS = "waits"
 const NOTHING = () => {}
 export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   perform: () => ({ ok: false, reason: "no-book" }),
+  performById: () => ({ ok: false, reason: "no-book" }),
   performConfirmed: async () => ({ ok: false, reason: "no-book" }),
   withContentsOf: NOTHING,
   holdContents: () => NOTHING,
@@ -304,6 +307,7 @@ export interface Actions extends WindowActions, FrameActions, PlaceActions, Prob
 // 窓に向ける操作の名前（WindowActions に操作を足したら、ここにも書く。書き忘れは型の誤り）。プラグインに渡す操作は、store の操作からこれと場所に向ける物だけを選ぶ
 export const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   perform: true,
+  performById: true,
   performConfirmed: true,
   withContentsOf: true,
   holdContents: true,

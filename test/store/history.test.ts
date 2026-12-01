@@ -288,8 +288,8 @@ test("いくつものブックを変えた画面の履歴の段は、どれか�
 test("いくつものブックを変えた画面の履歴の段は、どれかのブックが行った後の確かめで断られても、どのブックも置き直さず、トーストで知らせ、画面の履歴の段は残る", async () => {
   const kit = pluginKit("@ex/keep-b2", defineMessages({ keep: { en: "Keep b2", ja: "b2 を残す" } }))
   const store = createMatomezu({
-    plugins: [
-      ...BUILTIN,
+    plugins: BUILTIN,
+    added: [
       kit.plugin({
         permissions: [
           kit.definePermission({

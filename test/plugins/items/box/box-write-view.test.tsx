@@ -156,7 +156,7 @@ test("箱が紙に収まらなくなる字は受け付けない", () => {
   expect(editingOf(stage())).toBe("none")
 })
 
-test("箱を置くと、選んで最初のブロックを書き始める。何も書かずに終えると箱は残らず、元に戻すのは置く前", async () => {
+test("箱を置くと、選んで最初のブロックを書き始める。何も書かずに終えても箱はブロックの無いまま選んで残り、元に戻すのは置く前", async () => {
   const { store, stage, page, texts, input, key, write } = renderBox()
   const place = () => {
     act(() => store.actions.togglePlacing("s1", NEST_BOX))
@@ -173,8 +173,13 @@ test("箱を置くと、選んで最初のブロックを書き始める。何�
   expect(editingOf(stage())).toBe(PLACED_WRITE)
   expect(input()).not.toBeNull()
   key("Escape")
-  expect(page().items).toHaveLength(1)
-  expect(page().items!.some(i => i.id === placed)).toBe(false)
+  expect(page().items).toHaveLength(2)
+  expect(texts(placed)).toEqual([])
+  expect(stage().selection).toEqual([placed])
+  expect(editingOf(stage())).toBe("none")
+  await steps()
+  act(() => void store.actions.command("s1", "@matomezu/base:undo"))
+  expect(page().items).toHaveLength(1) // 置いて何も書かないのは置くだけの 1 段
   await steps()
   const again = place()
   await steps()

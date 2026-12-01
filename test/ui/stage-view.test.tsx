@@ -28,7 +28,8 @@ test("パンしても、book-layers のレイヤーは描き直さない", () =>
     widgets: [defineWidget({ id: "count:layer", slots: [BOOK_LAYERS], view: Counter, place: BOOK_LAYERS })],
   })
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, counter],
+    plugins: BUILTIN_UI,
+    added: [counter],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,

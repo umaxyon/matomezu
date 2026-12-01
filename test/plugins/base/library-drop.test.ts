@@ -1,6 +1,5 @@
 // 書庫の画面のドラッグで落とす先（base/library/drop.ts）: 落とせるか・行の間の位置・名前が重なるときに確かめる事が、動かすアクションと合う。ステージエントリが持つ項目の値が消える移動か
 import { expect, test } from "bun:test"
-import { entriesIn, isMoveRefusal, movedWithBinders } from "../../../web/src/core/entries"
 import { HOME_ID, type HomeFolder, type Library, type PlainFolder } from "../../../web/src/core/folders"
 import type { AnyPage, BinderEntry } from "../../../web/src/core/schema/book"
 import {
@@ -12,7 +11,10 @@ import {
   moveClashOf,
 } from "../../../web/src/plugins/base/library/drop"
 import { movesInto } from "../../../web/src/plugins/base/library/entries"
+import { movedWithBinders } from "../../../web/src/plugins/base/library/moves"
 import { PRINT_PREVIEW_FLOW } from "../../../web/src/plugins/base/print-preview"
+import { entriesIn } from "../../../web/src/plugins/base/utils/entries-in"
+import { isMoveRefusal } from "../../../web/src/plugins/base/utils/placed-entry"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith, NAMING, newStore } from "../../support"
 

@@ -8,8 +8,7 @@ import { NO_CHANGES, TRASH_ID } from "../../web/src/core/folders"
 import { bookOf, tablesOf } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
 import { idMaker, idsIn } from "../../web/src/core/ids"
-import { perform, runAction } from "../../web/src/core/perform"
-import { allowedOnBook } from "../../web/src/core/perform-permit"
+import { perform, performById, runAction } from "../../web/src/core/perform"
 import { performIn, permittedIn } from "../../web/src/core/perform-world"
 import type { ItemPage } from "../../web/src/core/placed"
 import type { Book } from "../../web/src/core/schema/book"
@@ -80,6 +79,53 @@ const swap = defineAction({
   run: page => ({ next: { ...page, id: "other" }, result: {} }),
 })
 
+// 名指したページに、アクションデリゲートで箱を足す（使えるかの問いの答えと、振った id の数を結果に返す。断られたら、そのわけで断る）
+const DELEGATING = "test:delegating"
+const delegating = defineAction({
+  id: DELEGATING,
+  title: "@matomezu/base:Change pages",
+  aiDescription: "",
+  target: "book",
+  attach: { books: true },
+  permissionScope: { page: "page" },
+  args: z.strictObject({ page: z.string(), action: z.string().default(ADD), args: z.unknown().default({}) }),
+  run: (b, args, ctx) => {
+    const allowed = ctx.delegate.allows({ book: b, page: args.page }, args.action, args.args)
+    const done = ctx.delegate.perform({ book: b, page: args.page }, args.action, args.args)
+    if (!done.ok) return { declined: done.reason }
+    return { next: done.next, result: { allowed, newIds: done.newIds, inner: done.result } }
+  },
+})
+
+// ほかのレコードも変える（アクションデリゲートでは断られる）
+const OTHERS = "test:others"
+const others = defineAction({
+  id: OTHERS,
+  title: "@matomezu/base:Change pages",
+  aiDescription: "",
+  target: "page",
+  attach: { pages: true },
+  permissionScope: "page",
+  args: z.strictObject({}),
+  run: page => ({ next: page, result: {}, others: [{ subject: "x", id: "y", next: {} }] }) as never,
+})
+
+// run が受けた文脈に、レコードが対象のアクションだけが受ける物が在るかを返す
+const PEEK = "test:peek"
+const peek = defineAction({
+  id: PEEK,
+  title: "@matomezu/base:Change pages",
+  aiDescription: "",
+  target: "page",
+  attach: { pages: true },
+  permissionScope: "page",
+  args: z.strictObject({}),
+  run: (page, _args, ctx) => ({
+    next: page,
+    result: (["books", "records", "received", "number", "permittedPages"] as const).filter(k => k in ctx),
+  }),
+})
+
 const catalog = {
   ...CORE_CATALOG,
   actions: new Map<string, unknown>([
@@ -88,6 +134,9 @@ const catalog = {
     [RETITLE, retitle],
     [RENAME, rename],
     [SWAP, swap],
+    [DELEGATING, delegating],
+    [OTHERS, others],
+    [PEEK, peek],
   ]),
 } as unknown as typeof CORE_CATALOG
 
@@ -153,9 +202,45 @@ test("使えるかは宛先のページのタイプで決まり、ロックは�
   // 引数が形に合わなければ bad-args（認可ステップが止めるなら、そちらが先）
   expect(act(book, "p1", RETITLE, { item: 1 })).toEqual({ ok: false, reason: "bad-args" })
   expect(act(book, "p2", RETITLE, { item: 1 })).toEqual({ ok: false, reason: "denied", permission: LOCK })
-  expect(allowedOnBook(catalog, book, ADD, {}, "p1")).toBe(true)
-  expect(allowedOnBook(catalog, book, ADD, {}, "m1")).toBe(false)
-  expect(allowedOnBook(catalog, book, ADD, {})).toBe(false)
+})
+
+test("アクションデリゲートは、ページのタイプと付く先で使えるかを問い、認可ステップはかけずに run を行う。振った id の数を返す", () => {
+  const ran = (b: Book, page: string, newId?: () => string) =>
+    runAction(delegating as never, b, { page, action: ADD, args: {} }, { ...ctxOf(newId), naming: undefined as never })
+  // 文書のページには箱を置けない
+  expect(ran(book, "m1")).toEqual({ declined: "not-allowed" })
+  // 無いページ
+  expect(ran(book, "nope")).toEqual({ declined: "no-page" })
+  // ロックしたページにも行う（認可ステップは、外のアクションの perform が 1 回かける）
+  const done = ran(book, "p2", sequence())
+  if (!done || "declined" in done) throw new Error("declined")
+  expect(done.result).toMatchObject({ allowed: true, newIds: 1 })
+  expect(pageOf(done.next as Book, "p2").items?.map(i => i.id)).toHaveLength(2)
+  // 引数が形に合わない・ほかのレコードも変える物は断る。中の run には、レコードが対象のアクションだけが受ける物を渡さない
+  const inner = (action: string, args: unknown) =>
+    runAction(
+      delegating as never,
+      book,
+      { page: "p1", action, args },
+      {
+        ...ctxOf(),
+        naming: undefined as never,
+        records: {},
+        books: {},
+        number: () => 1,
+        permittedPages: ["p1"],
+        received: { plugin: "x" } as never,
+      },
+    )
+  expect(inner(RETITLE, { item: 1 })).toEqual({ declined: "bad-args" })
+  expect(inner(OTHERS, {})).toEqual({ declined: "refused" })
+  expect(inner(PEEK, {})).toMatchObject({ result: { inner: [] } })
+  // 外の perform では、ロックを認可ステップが止める
+  expect(performById(book, DELEGATING, { page: "p2" }, ctxOf() as never)).toEqual({
+    ok: false,
+    reason: "denied",
+    permission: LOCK,
+  })
 })
 
 test("run が振る id は、そのページの中の id と重ならない（重なる値を飛ばす。同じ値の並びなら同じ id）。ほかのページの id とは重なってよい", () => {

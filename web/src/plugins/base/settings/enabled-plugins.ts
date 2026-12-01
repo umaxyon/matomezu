@@ -6,7 +6,7 @@ import type { MessageKey } from "../../../core/catalog"
 import { BROKEN } from "../../../core/folders"
 import type { UnreadableItem } from "../../../core/folders-unreadable"
 import type { Warning } from "../../../core/warnings"
-import { isBuiltin, type Plugin } from "../../../store/plugin"
+import type { Plugin } from "../../../store/plugin"
 import type { PluginProblems, UnmetDependency } from "../../../store/state"
 import { kit } from "../kit"
 
@@ -24,9 +24,6 @@ export function withPluginEnabled(enabled: readonly string[], id: string, on: bo
   const rest = enabled.filter(e => e !== id)
   return on ? [...rest, id] : rest
 }
-
-// 入れた追加プラグイン（ビルトインプラグインを除く。入れた順）
-export const addedPluginsOf = <P extends Plugin>(plugins: readonly P[]): P[] => plugins.filter(p => !isBuiltin(p))
 
 // プラグイン p を画面に出す名前: 名乗った名前（文言の鍵を t で引く）、無ければ id
 export const pluginLabel = (p: Pick<Plugin, "id" | "title">, t: (key: MessageKey) => string): string =>

@@ -103,8 +103,8 @@ test("use は前に足したものと置き換える（外したプラグイン�
 
 test("check が投げた追加プラグインも食い違いとして E317 を投げ、E318 の reason は check の error の文（画面は見た目の台帳アセンブルで確かめる）", () => {
   const instance = make()
-  const error = useError(instance, [notes], all => {
-    if (all.includes(notes)) throw new Error("no view")
+  const error = useError(instance, [notes], (_builtin, added) => {
+    if (added.includes(notes)) throw new Error("no view")
   })
   expect(error?.details).toEqual([{ code: "E318", params: { plugin: "notes", reason: "no view" } }])
   expect(instance.catalog.core.actions.has("notes:rename")).toBe(false)
@@ -119,6 +119,6 @@ test("無効にしたプラグインは、名乗り（id・名前・概要）と
   expect(off.description as string).toBe("@ex/off:About")
   expect(off.messages).toBe(plugin.messages)
   expect("keys" in off).toBe(false)
-  const { core } = assemble([...BUILTIN, off, { id: "@ex/on" } as Plugin]).catalog
+  const { core } = assemble(BUILTIN, [off, { id: "@ex/on" } as Plugin]).catalog
   expect([...core.disabledPlugins]).toEqual(["@ex/off"])
 })

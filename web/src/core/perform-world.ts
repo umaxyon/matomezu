@@ -39,7 +39,7 @@ import {
   noPage,
   type PageAt,
   type PageOutsideBook,
-  perform,
+  performById,
   type Refused,
   titleTaken,
 } from "./perform"
@@ -232,12 +232,6 @@ function performed(
   const naming = namingOf(given.catalog, world.settings)
   const ctx: ActionContext = { ...given, naming, ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
-  const loose = perform as (
-    subject: unknown,
-    id: string,
-    args: unknown,
-    ctx: ActionContext,
-  ) => ReturnType<typeof perform>
   const unheld = unheldFor(ctx.catalog, world, target, id, args, on)
   if (unheld.length > 0) return { ok: false, reason: "needs-rows", books: unheld }
   if (target !== undefined && isRecordTarget(ctx.catalog, target))
@@ -247,15 +241,15 @@ function performed(
     if (!at) return { ok: false, reason: "no-book" }
     const changed =
       "binder" in at
-        ? changedLibrary(naming, world, loose(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at, loose(at, id, args, ctx))
+        ? changedLibrary(naming, world, performById(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at, performById(at, id, args, ctx))
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "annotations") {
     const at = targetPageIn(world, on)
     if ("ok" in at) return at
     const annotations = world.annotations[at.page] ?? []
-    const done = loose({ ...at, annotations }, id, args, ctx)
+    const done = performById({ ...at, annotations }, id, args, ctx)
     if (!done.ok) return done
     const next = (done.next as PageAnnotations).annotations
     return next === annotations
@@ -267,20 +261,20 @@ function performed(
     if ("ok" in at) return at
     const changed =
       at.book === NOT_IN_BOOK
-        ? changedPage(ctx.naming, world, at, loose(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at.book, loose(at, id, args, ctx))
+        ? changedPage(ctx.naming, world, at, performById(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at.book, performById(at, id, args, ctx))
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "library") {
     const library: Library = { pages: world.pages, folders: world.folders }
     const subjects = ctx.catalog.actions.get(id)?.readsSubjects?.(ctx.catalog)
     const read = subjects ? readerOf(ctx.catalog, sourceIn(ctx), subjects) : undefined
-    const done = loose(library, id, args, read ? { ...ctx, record: read.record, find: read.find } : ctx)
+    const done = performById(library, id, args, read ? { ...ctx, record: read.record, find: read.find } : ctx)
     const changed = changedLibrary(naming, world, done)
     if (!changed.ok || !done.ok) return changed
     return withOthersFollowed(world, ctx, id, changed, done.others ?? [])
   }
-  const done = loose(world.settings, id, args, ctx)
+  const done = performById(world.settings, id, args, ctx)
   if (!done.ok) return done
   const next = done.next as Settings
   const same = sameData(next, world.settings)
@@ -303,7 +297,7 @@ function performed(
 // 書庫を変えるアクション（書庫が対象か、ブックの外のバインダに行った、ブックが対象のアクション）の結果 done を、変わった物だけの形にする。
 // 足したブックと無くなったブックの置き場所を書き、木の決まりと名前の重なりを確かめ、無くなったページと、ゴミ箱に入ったページ（ゴミ箱に入った物の中のページも）のアノテーションは消し、
 // 変わったページでは、無くなった物をアノテーションのアンカーから外す（名前は naming で引く）
-function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof perform>): PerformedIn {
+function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof performById>): PerformedIn {
   if (!done.ok) return done
   const library: Library = { pages: world.pages, folders: world.folders }
   const made = rowChanges(library, done.next as Library)
@@ -339,7 +333,7 @@ const collides = (world: Library, before: readonly Book[], changes: TableChanges
 
 // ブックを変えるアクションの結果 done を、変わった物だけの形にする（book は行う前のブック。残れなくなったほかのブックの参照エントリも外す）。
 // ブックの id を変えていたら断り、変わったページでは無くなった物をアノテーションのアンカーから外し、無くなったページのアノテーションは消す（名前は naming で引く）
-function changedBook(naming: Naming, world: World, book: Book, done: ReturnType<typeof perform>): PerformedIn {
+function changedBook(naming: Naming, world: World, book: Book, done: ReturnType<typeof performById>): PerformedIn {
   if (!done.ok) return done
   const next = done.next as Book
   if (next.id !== book.id) return { ok: false, reason: "refused" }
@@ -380,7 +374,12 @@ function changedBook(naming: Naming, world: World, book: Book, done: ReturnType<
 // ブックの外のページを変えるアクションの結果 done を、変わった物だけの形にする（at は行う前の宛先）。
 // 入っているバインダの中の紙と向きがそろわなくなるなら断り、名前を変えて同じフォルダの中の名前と重なるなら名前が重なる断りにする（名前は naming で引く）。
 // 無くなった物は、そのページのアノテーションのアンカーから外す
-function changedPage(naming: Naming, world: World, at: PageOutsideBook, done: ReturnType<typeof perform>): PerformedIn {
+function changedPage(
+  naming: Naming,
+  world: World,
+  at: PageOutsideBook,
+  done: ReturnType<typeof performById>,
+): PerformedIn {
   if (!done.ok) return done
   const next = done.next as ItemPage
   if (next === at.held) return { ok: true, result: done.result }
@@ -453,12 +452,7 @@ function performRecord(
         }
       : {}),
   }
-  const done = (perform as (s: unknown, id: string, a: unknown, c: ActionContext) => ReturnType<typeof perform>)(
-    now,
-    id,
-    args,
-    withBase,
-  )
+  const done = performById(now, id, args, withBase)
   if (!done.ok) return done
   const next = done.next as unknown
   const changes: RecordChange[] = []

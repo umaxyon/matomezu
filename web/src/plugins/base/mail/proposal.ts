@@ -8,9 +8,8 @@
 
 import { z } from "zod"
 import { USER } from "../../../core/actor"
-import type { ActionContext } from "../../../core/def/action"
-import { perform, runAction } from "../../../core/perform"
-import { allowedOnBook } from "../../../core/perform-permit"
+import type { ActionContext, RunContext } from "../../../core/def/action"
+import { performById } from "../../../core/perform"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -74,21 +73,14 @@ const unsettled = (p: ProposalProps): boolean => !p.appliedAt && !p.failedAt
 export const proposalOf = (mail: Mail | undefined): ProposalProps | undefined =>
   mail?.mail === MAIL_PROPOSAL.id ? ProposalSchema.safeParse(mail.props).data : undefined
 
-// アクションを id で行う（乗せた変更は、どのアクションかを型で言えない）
-const performLoose = perform as (
-  subject: unknown,
-  id: string,
-  args: unknown,
-  ctx: ActionContext,
-) => ReturnType<typeof perform>
-
 // 乗せた変更 changes を、ブック book に順に行った結果（利用者のアクションとして。どれかが乗せられない・断られたら、その理由の英語の文）。
-// tried なら、1 つずつ perform で試す（送るとき。ノーマライズと認可ステップもかける）。そうでなければ、1 つずつ run だけを行い、
-// ノーマライズと認可ステップは、反映のアクションを行う perform に 1 回だけ任せる（中で整えると、整えた所を run が書いたことになって断られるため）
+// tried なら、1 つずつ perform で試す（送るとき。読むだけのブックに、ノーマライズと認可ステップもかける）。そうでなければ、アクションデリゲートで 1 つずつ行い
+// （送ってから反映するまでにプラグインが変わっていても、所のタイプで使えないアクションは行わない）、ノーマライズと認可ステップは、反映のアクションを行う perform に 1 回だけ任せる
+// （中で整えると、整えた所を run が書いたことになって断られるため）。変更提案郵便は履歴に入らない・編集ロックを扱うアクションを乗せない（郵便の方針）
 function carry(
   book: Book,
   changes: readonly Change[],
-  ctx: ActionContext,
+  ctx: RunContext,
   tried: boolean,
 ): { after: Book } | { declined: string } {
   const { actor: _, books: __, records: ___, number: ____, ...rest } = ctx
@@ -105,18 +97,19 @@ function carry(
     if (def.target === "book" && c.on !== undefined)
       return { declined: `${what}: its target is book; leave on out (it is done on the book of the mail)` }
     // 対象: ブックが対象なら郵便のブック、ページが対象ならそのブックの宛先のページ（ブックに無いページなら、行う側が断る）
-    const subject = () => (c.on === undefined ? after : { book: after, page: c.on.page })
-    let adds = false
-    const counted = {
-      ...user,
-      newId: () => {
-        adds = true
-        return user.newId()
-      },
-    }
+    const subject = c.on === undefined ? after : { book: after, page: c.on.page }
+    const adds = `${what}: it adds things; only changes to things there now can be carried`
     if (tried) {
-      const done = performLoose(subject(), c.action, c.args, counted)
-      if (adds) return { declined: `${what}: it adds things; only changes to things there now can be carried` }
+      let added = false
+      const counted = {
+        ...user,
+        newId: () => {
+          added = true
+          return user.newId()
+        },
+      }
+      const done = performById(subject, c.action, c.args, counted)
+      if (added) return { declined: adds }
       if (!done.ok)
         return {
           declined: `${what} is refused (${done.reason}${"detail" in done && done.detail ? `: ${done.detail}` : ""})`,
@@ -124,14 +117,13 @@ function carry(
       after = done.next as Book
       continue
     }
-    // 送ってから反映するまでにプラグインが変わっていても、所（宛先のページと、引数が名指すページ）のタイプで使えないアクションは行わない（認可ステップは反映の perform が見る）
-    if (!allowedOnBook(ctx.catalog, after, c.action, c.args, c.on?.page))
-      return { declined: `${what}: it cannot be done on this book` }
-    const parsed = def.args.safeParse(c.args)
-    const ran = parsed.success ? runAction(def, subject(), parsed.data, counted) : null
-    if (adds) return { declined: `${what}: it adds things; only changes to things there now can be carried` }
-    if (!ran || "declined" in ran) return { declined: `${what} is refused` }
-    after = ran.next as Book
+    const done = ctx.delegate.perform(subject, c.action, c.args)
+    if (done.ok && done.newIds > 0) return { declined: adds }
+    if (!done.ok)
+      return {
+        declined: done.reason === "refused" ? `${what} is refused` : `${what}: it cannot be done on this book`,
+      }
+    after = done.next
   }
   return { after }
 }

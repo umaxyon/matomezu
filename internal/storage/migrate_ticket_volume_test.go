@@ -28,8 +28,8 @@ func TestTicketVolumeIsAdded(t *testing.T) {
 	want := map[string]string{
 		`SELECT body FROM rec_1 WHERE id = 't1'`:   `{"id":"t1","priority":"high","volume":"none"}`,
 		`SELECT body FROM rec_1 WHERE id = 't2'`:   `{"id":"t2","volume":"l"}`,
-		`SELECT body FROM rec_2 WHERE id = 'p1'`:   `{"cardShows":{"priority":false,"volume":true},"id":"p1","laneShows":{"count":true}}`,
-		`SELECT body FROM rec_2 WHERE id = 'p2'`:   `{"cardShows":{"priority":true,"volume":false},"id":"p2","laneShows":{"count":true}}`,
+		`SELECT body FROM rec_2 WHERE id = 'p1'`:   `{"cardShows":{"priority":false,"volume":true},"id":"p1","laneShows":{"count":true},"storyPrefix":"S"}`,
+		`SELECT body FROM rec_2 WHERE id = 'p2'`:   `{"cardShows":{"priority":true,"volume":false},"id":"p2","laneShows":{"count":true},"storyPrefix":"S"}`,
 		`SELECT body FROM records WHERE id = 't3'`: `{"id":"t3","volume":"none"}`,
 		`SELECT body FROM records WHERE id = 'o1'`: `{"id":"o1"}`,
 	}

@@ -14,8 +14,9 @@ import {
   useRef,
   useState,
 } from "react"
-import { NO_STAGE, toPaperDelta } from "../../../core/stage"
+import { NO_STAGE } from "../../../core/stage"
 import { useStage } from "../../../ui/view-hooks"
+import { toPaperDelta } from "../utils/paper-delta"
 import styles from "./BlocksView.module.css"
 import { type BlockLook, blockSides, blocksLayout, blockWidthAfter } from "./blocks"
 import { FULL_WIDTH } from "./caption-body"
