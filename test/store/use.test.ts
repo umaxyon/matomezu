@@ -119,6 +119,6 @@ test("無効にしたプラグインは、名乗り（id・名前・概要）と
   expect(off.description as string).toBe("@ex/off:About")
   expect(off.messages).toBe(plugin.messages)
   expect("keys" in off).toBe(false)
-  const { core } = assemble([...BUILTIN, off, { id: "@ex/on" } as Plugin]).catalog
+  const { core } = assemble(BUILTIN, [off, { id: "@ex/on" } as Plugin]).catalog
   expect([...core.disabledPlugins]).toEqual(["@ex/off"])
 })

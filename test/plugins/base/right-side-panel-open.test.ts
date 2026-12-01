@@ -31,7 +31,8 @@ const OPEN_PANEL = kit.defineCommand({
 function ready(books = SAMPLE_BOOKS) {
   answers.length = 0
   const store = createMatomezuInstance({
-    plugins: [...BUILTIN, kit.plugin({ commands: [OPEN_PANEL] })],
+    plugins: BUILTIN,
+    added: [kit.plugin({ commands: [OPEN_PANEL] })],
     controlCenter: BUILTIN_CONTROL_CENTER,
     books,
     lang: "ja",

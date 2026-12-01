@@ -141,6 +141,7 @@ const catalogOf = (steps: readonly (FollowStepDef | EntryFollowStepDef)[], cente
         followSteps: steps.filter(s => s !== ECHO_TALLY),
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
 
@@ -275,6 +276,7 @@ test("フォローステップがバックヤードの中にした事（ブッ�
         controlCenters: [{ id: CENTER, actions: [], subjects: "all" }],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   const done = performIn(
@@ -319,6 +321,7 @@ test("バルクは、フォローステップだけがバックヤードの中�
         controlCenters: [{ id: CENTER, actions: EDITS.map(e => e.id), subjects: "all" }],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   const step = (action: string, args: unknown, on?: ActionOn) => ({ action, args, ...(on ? { on } : {}), ...at })

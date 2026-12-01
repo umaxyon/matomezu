@@ -28,7 +28,8 @@ function renderBoard(added: typeof EX | ReturnType<typeof withoutUi>) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
-    plugins: [...BUILTIN_UI, added as typeof EX],
+    plugins: BUILTIN_UI,
+    added: [added as typeof EX],
   })
   const project = store.actions.perform("@matomezu/taskboard:project-add", {})
   render(

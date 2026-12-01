@@ -56,7 +56,7 @@ const JOB_PLUGIN = defineBuiltin({
   ],
   controlCenters: [{ id: CENTER, actions: [], subjects: "all" }],
 } as never)
-const catalog = assemble([...BUILTIN, JOB_PLUGIN], CENTER).catalog.core
+const catalog = assemble([...BUILTIN, JOB_PLUGIN], [], CENTER).catalog.core
 
 // tickets-history に、ワークルーム r1 のブック own と、作業 j1 のブック jb（どちらもページ 1 枚。そのページに伝言 1 つ）
 function yardWorld(): World {

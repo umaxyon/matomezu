@@ -219,7 +219,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   options: StoreOptions<Ps>,
 ): MatomezuInstance<Ps> {
   const { plugins } = options
-  let defs = assemble(plugins, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin)
+  const added = options.added ?? []
+  let defs = assemble(plugins, added, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin)
   let { controlCenter } = defs
   let catalog = defs.catalog.core
   // 設定の言語の項目が選んでいないときの言語
@@ -1401,7 +1402,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   }
   const instance: MatomezuInstance<Ps> = {
     ...defs,
-    plugins,
+    plugins: [...plugins, ...added] as readonly Plugin[] as Ps,
+    added,
     state,
     actions,
     receive: (world, replay, change) => {
@@ -1628,15 +1630,19 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (getState().lastWindow !== last) setState({ lastWindow: last })
     },
     keys: () => keysFor(getState().settings),
-    use: (added, check) => {
+    use: (more, check) => {
       const failed: Problem[] = []
       let used: Plugin[] = []
-      let next = assemble(plugins, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin)
-      for (const p of added) {
+      let next = assemble(plugins, added, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin)
+      for (const p of more) {
         try {
-          const all = [...plugins, ...used, p]
-          const tried = assemble(all, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin)
-          check?.(all)
+          const tried = assemble(
+            plugins,
+            [...added, ...used, p],
+            options.controlCenter ?? NO_CONTROL_CENTER,
+            options.autoSkin,
+          )
+          check?.([...plugins, ...added, ...used, p])
           used = [...used, p]
           next = tried
         } catch (error) {
@@ -1651,7 +1657,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       catalog = next.catalog.core
       keyCache = null
       fallback = startLang(catalog, options.lang)
-      Object.assign(instance, next, { plugins: [...plugins, ...used] })
+      Object.assign(instance, next, { plugins: [...plugins, ...added, ...used], added: [...added, ...used] })
       resetUnseen()
       const { settings } = getState()
       setState(initialState(booksAndTrashOf, catalog, loadRows(), settings, langOf(catalog, settings, fallback)), true)

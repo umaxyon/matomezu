@@ -24,7 +24,7 @@ import { SAMPLE_BOOKS } from "./sample-books"
 
 export const CORE_CATALOG = assemble(BUILTIN).catalog.core
 // 追加プラグイン @ex/off を無効にして組んだ機能台帳（そのプラグインの物は機能台帳に無いが、warning にしない）
-export const OFF_CATALOG = assemble([...BUILTIN, withoutParts({ id: "@ex/off" } as Plugin)]).catalog.core
+export const OFF_CATALOG = assemble(BUILTIN, [withoutParts({ id: "@ex/off" } as Plugin)]).catalog.core
 export const BUILTIN_PARTS = CORE_CATALOG.parts
 
 // 順に n1, n2, … を返す newId（振った id を読みやすく、決まった値にする）

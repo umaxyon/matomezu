@@ -60,7 +60,8 @@ const PLUGIN = definePlugin(notes.plugin({ pageTypes: [NOTE], commands: [GHOST],
 
 test("without・add・performs の間違いは warning（W001〜W003・W012）で、その行だけ効かず、プラグインのほかは動く", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN, PLUGIN],
+    plugins: BUILTIN,
+    added: [PLUGIN],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
   })
@@ -106,7 +107,8 @@ const BOARD = boards.definePageType({
 
 test("線を置けないタイプが line-connect を足していても、線を引くのは断る", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN, definePlugin(boards.plugin({ pageTypes: [BOARD] }))],
+    plugins: BUILTIN,
+    added: [definePlugin(boards.plugin({ pageTypes: [BOARD] }))],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
   })

@@ -301,7 +301,8 @@ function withAllShown(atStart = false) {
   })
   return shown(
     createMatomezu({
-      plugins: [...BUILTIN, kit.plugin({ screenArrangements: [ALL] })],
+      plugins: BUILTIN,
+      added: [kit.plugin({ screenArrangements: [ALL] })],
       controlCenter: BUILTIN_CONTROL_CENTER,
       books: SAMPLE_BOOKS,
       lang: "ja",
@@ -361,7 +362,8 @@ test("ステージを並べるスクリーンの定義を 2 つが名乗ると�
   let codes: string[] = []
   try {
     createMatomezu({
-      plugins: [...BUILTIN, kit.plugin({ screens: [OTHER] })],
+      plugins: BUILTIN,
+      added: [kit.plugin({ screens: [OTHER] })],
       controlCenter: BUILTIN_CONTROL_CENTER,
       books: SAMPLE_BOOKS,
       lang: "ja",

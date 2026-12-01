@@ -367,7 +367,7 @@ test("matomezu/ui の Stand は角（side の corner）に立てられない（�
   expect([String(corner), String(edge)]).toEqual(["corner", "edge"])
 })
 
-test("ビルトインの印（defineBuiltin）は外に出さない（追加プラグインがキーバインドでビルトインとして扱われないように）", () => {
+test("ビルトインプラグインを書く入口（defineBuiltin）は外に出さない（ビルトインだけが書ける部品を、追加プラグインが型で書けないように）", () => {
   expect("defineBuiltin" in api).toBe(false)
 })
 
@@ -1096,6 +1096,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "openScreen",
     "panStageBy",
     "perform",
+    "performById",
     "performConfirmed",
     "pressKey",
     "previewDialog",

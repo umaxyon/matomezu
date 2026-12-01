@@ -16,7 +16,8 @@ afterEach(cleanup)
 
 test("メモのスクリーン: このボードの済んでいないメモを新しい順に出し、✓ で済みにすると消える", () => {
   const m = createMatomezu({
-    plugins: [...BUILTIN_UI, EX13_UI],
+    plugins: BUILTIN_UI,
+    added: [EX13_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
