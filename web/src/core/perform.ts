@@ -12,9 +12,12 @@ import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
   type ActionDef,
+  type ActionDelegate,
   type ActionTarget,
   type AIEditTicketChange,
   type Declined,
+  type Delegated,
+  type DelegatedSubject,
   type Done,
   isReceiverPayload,
   type OtherRecord,
@@ -22,6 +25,7 @@ import {
   type ReceiverDestination,
   type Receives,
   type RefreshRequest,
+  type RunContext,
   type SentPayload,
   type SubjectData,
   takesBook,
@@ -36,7 +40,7 @@ import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesF
 import { splitId } from "./names"
 import { isRecordTarget, librarySettles, outsidePagesSettle, recordSettles, settles } from "./perform-checks"
 import { backyardBreach, brokenIn, normalizedLibrary, systemFoldersKept } from "./perform-library"
-import { type Denied, NOT_IN_BOOK, permits } from "./perform-permit"
+import { type Denied, delegateAllows, NOT_IN_BOOK, permits } from "./perform-permit"
 import { backyardEntryIn } from "./permission-input"
 import type { ItemPage } from "./placed"
 import { sourceIn } from "./record-source"
@@ -154,7 +158,9 @@ export function runAction(
   args: unknown,
   ctx: ActionContext,
 ): Done<ActionTarget, unknown> | Declined | null {
-  const run = action.run as (subject: unknown, args: unknown, ctx: ActionContext) => ReturnType<ActionDef["run"]>
+  const own = action.run as (subject: unknown, args: unknown, ctx: RunContext) => ReturnType<ActionDef["run"]>
+  const run = (subject: unknown, args: unknown, given: ActionContext) =>
+    own(subject, args, { ...given, delegate: delegateOf(given) })
   if (action.target === "book") {
     const ran = run(subject, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn((subject as StageLineup).lineup)) })
     // 並びを受けるアクションからは、並びだけを受け取る（run が返した、並びのほかのフィールドは見ない）
@@ -181,12 +187,69 @@ export function runAction(
   return { ...ran, next: next === page ? at.book : putPage(at.book, next) }
 }
 
+// アクションデリゲートに行わせるアクションの対象（手元の値の種類）
+const DELEGATED_TARGETS: readonly ActionTarget[] = ["book", "page", "library"]
+
+// 文脈 ctx の run に渡すアクションデリゲート（決まりは core/def/action.ts の ActionDelegate）。
+// 中のアクションの run には、ctx からレコードが対象のアクションだけが受ける物と permittedPages を除いた文脈を渡し、振る id は ctx の newId から振る（外の run が振る id とも重ならない）
+function delegateOf(ctx: ActionContext): ActionDelegate {
+  const {
+    permittedPages: _pages,
+    books: _books,
+    records: _records,
+    keys: _keys,
+    record: _record,
+    find: _find,
+    number: _number,
+    numberOf: _numberOf,
+    received: _received,
+    ...inner
+  } = ctx
+  // 行う前の確かめ: アクションと引数の形を通した値（断るなら、そのわけ）
+  const checked = (subject: DelegatedSubject, id: string, args: unknown) => {
+    const action: ActionDef | undefined = ctx.catalog.actions.get(id)
+    if (!action || !DELEGATED_TARGETS.includes(action.target)) return { ok: false as const, reason: "unknown" as const }
+    if (action.target === "page") {
+      const at = subject as { book: StageLineup; page: string }
+      if (findPage(at.book, at.page) === NO_PAGE) return { ok: false as const, reason: "no-page" as const }
+    }
+    const parsed = action.args.safeParse(args)
+    if (!parsed.success) return { ok: false as const, reason: "bad-args" as const }
+    if (!delegateAllows(inner, action, subject, parsed.data))
+      return { ok: false as const, reason: "not-allowed" as const }
+    return { ok: true as const, action, args: parsed.data }
+  }
+  return {
+    allows: (subject, id, args) => checked(subject, id, args).ok,
+    perform: <S extends DelegatedSubject>(subject: S, id: string, args: unknown) => {
+      const c = checked(subject, id, args)
+      if (!c.ok) return c
+      let newIds = 0
+      const counted = () => {
+        newIds++
+        return inner.newId()
+      }
+      const ran = runAction(c.action, subject, c.args, { ...inner, newId: counted })
+      if (!ran) return { ok: false, reason: "refused" }
+      if ("declined" in ran) return { ok: false, reason: "refused", detail: ran.declined }
+      if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }
+      return { ok: true, next: ran.next, result: ran.result, newIds } as Delegated<never>
+    },
+  }
+}
+
+// 対象 subject に、アクション id を引数 args で行う
 export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf<Id>>(
   subject: S,
   id: Id,
   args: ArgsOf<Id>,
   ctx: ActionContext,
 ): Performed<Id, S> {
+  return performById(subject, id, args, ctx) as Performed<Id, S>
+}
+
+// perform と同じく行う。どのアクションかを型で言えないとき（乗せた変更・世界から引いた対象など）に、id を文字で渡す（無いアクションなら unknown で断る）
+export function performById(subject: unknown, id: string, args: unknown, ctx: ActionContext): Performed<ActionId> {
   const action: ActionDef | undefined = ctx.catalog.actions.get(id)
   if (!action) return { ok: false, reason: "unknown" }
   // レシーバーは、届いた 1 通からだけ行う（AI や画面が直に行えば、届いた 1 通のふりになる）
@@ -208,11 +271,11 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
     }
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
-    if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<Id, S>
+    if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
     if (findPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK)
-    return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<Id, S>
+    return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<ActionId>
   // ブックを変えるアクション（ブックが対象か、ページが対象）の、行う前のブック
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
@@ -302,7 +365,7 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
       : {}),
     ...(payloads.length > 0 ? { payloads: payloads.map(p => ({ ...p, plugin: pluginOf(action.id) })) } : {}),
     ...(refresh ? { refreshRequest: refresh } : {}),
-  } as Performed<Id, S>
+  } as Performed<ActionId>
 }
 
 // アクション id のプラグイン（名前空間の無い土台のアクションは空）
