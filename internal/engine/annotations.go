@@ -44,6 +44,32 @@ func (e *Engine) AnnotationsWithout(plugin string, list json.RawMessage) (out js
 	return got.Annotations, got.Changed, nil
 }
 
+// AnnotationsSentTo は、アノテーションの並び list から、送り先のワークルーム（種類の workroom）が rooms（ワークルームの id）に無い物を除いた並びと、除いたかを返す
+func (e *Engine) AnnotationsSentTo(list json.RawMessage, rooms []string) (out json.RawMessage, changed bool, err error) {
+	if rooms == nil {
+		rooms = []string{}
+	}
+	r, err := json.Marshal(rooms)
+	if err != nil {
+		return nil, false, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("engine: %v", r)
+		}
+	}()
+	var got struct {
+		Annotations json.RawMessage `json:"annotations"`
+		Changed     bool            `json:"changed"`
+	}
+	if err := json.Unmarshal([]byte(e.sentTo(string(list), string(r))), &got); err != nil {
+		return nil, false, err
+	}
+	return got.Annotations, got.Changed, nil
+}
+
 // TalkActions は、利用者トリガートークのときに、アノテーションのあるブックごとに行うアクションの id
 func (e *Engine) TalkActions() (ids []string, err error) {
 	e.mu.Lock()

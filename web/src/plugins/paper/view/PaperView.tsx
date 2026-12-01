@@ -66,7 +66,7 @@ import {
   roomOf,
   shownRects,
 } from "../../base"
-import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt, useFollowsSelection } from "../../base/ui"
+import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt } from "../../base/ui"
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
@@ -131,7 +131,6 @@ export function PaperView() {
   const page = shownPage === NO_PAGE ? undefined : shownPage
   const toPaperAt = useToPaper()
   const sweep = useRef<Sweep | null>(null)
-  const followed = useFollowsSelection()
   const placed = usePlaceTarget(placing ? pointer : null) // 置こうとしている間の、押すと置く所
   const [box, setBox] = useState<Rect | null>(null) // 範囲のドラッグの四角（紙の上）
   // 外から落としたファイルのスクラップを、落とした所に置く（左上が落とした所に来る）
@@ -186,7 +185,7 @@ export function PaperView() {
     sweep.current = {
       pointer: e.pointerId,
       start: local(e, ref.current),
-      base: !mod ? [] : followed || !page ? stage.selection : lifted(page, stage.selection),
+      base: !mod ? [] : !page ? stage.selection : lifted(page, stage.selection),
       mod,
     }
   }
@@ -311,7 +310,6 @@ function PageItems({
   const ui = useUiCatalog()
   // 描くページが、開いている物の中のページか（何も開いていなければ false）
   const opened = usePageById(page.id) !== NO_PAGE
-  const followed = useFollowsSelection()
   // 可変ページなら、形を置ける広さ（空きの印刷区画を含む。base の roomOf）をステージの広さとして知らせる
   const room = useMemo(
     () => (opened && growOf(catalog, page) !== NO_GROW ? roomOf(catalog, page) : NO_AREA),
@@ -347,9 +345,8 @@ function PageItems({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>, id: string) => {
     if (e.button !== 0 || pans || stage.placing !== NO_PLACING) return
     // Mod で足す・外す（placing/selection.ts の pressSelection）
-    const press = pressSelection(page, stage.selection, id, { mod: modPressed(e), followed })
+    const press = pressSelection(page, stage.selection, id, { mod: modPressed(e) })
     select(press.now)
-    if (followed) return
     const items = shapesIn(page, press.drag)
     // 動かせないとき（認可ステップが止めるなど、コマンドを押せない。親の違う形が混じっている）は選ぶだけ
     const movable = move.enabled && opened && movableTogether(catalog, page, items)

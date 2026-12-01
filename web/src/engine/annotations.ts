@@ -4,6 +4,7 @@
 import { annotationBriefs, annotationsForAi, checkAnnotations, restoreAnnotations, unexpired } from "../core/annotation"
 import { pagesOf, readablePage, restoreBooks } from "../core/book"
 import type { CoreCatalog } from "../core/core-catalog"
+import { recipientOf } from "../core/mediator"
 import { splitId } from "../core/names"
 import type { ItemPage } from "../core/placed"
 import { restoreSettings } from "../core/settings"
@@ -74,6 +75,17 @@ export function aiBriefsOf(of: Assembled, pairs: string): string {
 export function annotationsWithout(plugin: string, list: string): string {
   const all = restoreAnnotations(JSON.parse(list))
   const kept = all.filter(a => splitId(String(a.annotation)).owner !== plugin)
+  return JSON.stringify({ annotations: kept, changed: kept.length !== all.length })
+}
+
+// engine.ts の matomezuSentToRooms の中身
+export function sentToRooms(of: Assembled, list: string, rooms: string): string {
+  const all = restoreAnnotations(JSON.parse(list))
+  const there = new Set(JSON.parse(rooms) as string[])
+  const kept = all.filter(a => {
+    const to = recipientOf(of.catalog.core, a)
+    return to === undefined || there.has(to)
+  })
   return JSON.stringify({ annotations: kept, changed: kept.length !== all.length })
 }
 

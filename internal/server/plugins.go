@@ -187,6 +187,9 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	if err := h.checkRecords(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the records:", err)
 	}
+	if err := h.dropStrayRecipients(); err != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not drop the annotations sent to no workroom:", err)
+	}
 	// 定義の warning は止めずに、新しく出たものだけ常駐のログ（標準エラー）に書く
 	for _, n := range h.engine.Warnings() {
 		if !slices.Contains(before, n) {

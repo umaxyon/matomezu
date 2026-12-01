@@ -185,7 +185,7 @@ describe("UI マッピング", () => {
       ...DEFAULT_LAYOUT,
       id: "typed",
       // @ts-expect-error tool-set は道具の id だけを取る
-      anchorMenu: ["@matomezu/base:note-new", "@matomezu/base:stage-split", "@matomezu/base:tool-set"],
+      anchorMenu: ["@matomezu/base:tell-ai", "@matomezu/base:stage-split", "@matomezu/base:tool-set"],
     })
   })
 

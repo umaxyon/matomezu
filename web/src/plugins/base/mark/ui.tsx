@@ -1,9 +1,9 @@
-// マークの見た目のウィジェット: ブックのレイヤーに置き、開いているブックのマークと、マークの種類を選ぶ所をスタンドで出す
+// マークの見た目のウィジェット: ブックのレイヤーに置き、開いているブックのマークをスタンドで出す
 import { defineWidget } from "../../../ui/layout"
-import type { Bird } from "../birds"
-import { useBirdFace } from "../birds/use-bird-sheet"
 import { kit } from "../kit"
 import { defineAnnotationIcon } from "../outbox/ui"
+import { BirdFaceView } from "../participant/BirdFaceView"
+import { useWorkrooms } from "../participant/hooks"
 import { BOOK_LAYERS } from "../workspace/slots"
 import { MARK, type MarkProps } from "."
 import { MarkLayer } from "./MarkLayer"
@@ -11,18 +11,20 @@ import styles from "./MarkLayer.module.css"
 
 export const MARK_LAYER = defineWidget({ id: kit.name("mark-layer"), slots: [BOOK_LAYERS], view: MarkLayer })
 
-// 送信トレイの行の絵: 鳥の顔
+const LISTED_FACE = 20 // 送信トレイの行の鳥の顔の大きさ
+
+// 送信トレイの行の絵: 送り先のワークルームの鳥の顔（ワークルームの記録がまだ無ければ点の大きさの空き）
 export const MARK_ICON = defineAnnotationIcon({
   id: kit.name("mark-icon"),
   annotation: MARK.id,
-  view: ({ annotation }) => {
-    const kind = (annotation.props as MarkProps).kind
-    return <ListedFace bird={kind} />
-  },
+  view: ({ annotation }) => <ListedFace workroom={(annotation.props as MarkProps).workroom} />,
 })
 
-// 送信トレイの行の鳥の顔（色を塗り終わるまでは丸だけ）
-function ListedFace({ bird }: { bird: Bird }) {
-  const face = useBirdFace(bird)
-  return <span className={styles.listedFace} style={face ? { backgroundImage: `url(${face})` } : {}} />
+function ListedFace({ workroom }: { workroom: string }) {
+  const room = useWorkrooms().find(r => r.id === workroom)
+  return (
+    <span className={styles.listedFace}>
+      {room && <BirdFaceView bird={room.bird} palette={room.palette} size={LISTED_FACE} />}
+    </span>
+  )
 }
