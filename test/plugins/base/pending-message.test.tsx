@@ -6,6 +6,7 @@ import { PendingMessageDialog } from "../../../web/src/plugins/base/participant/
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import type { PendingMessage } from "../../../web/src/store/state"
+import { DialogViewScope } from "../../../web/src/ui/dialog-view-scope"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 
 afterEach(cleanup)
@@ -37,7 +38,9 @@ function setup(answers: [string, string][]) {
 function renderDialog(store: ReturnType<typeof setup>, onClose: () => void = () => {}) {
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <PendingMessageDialog args={{ message: "m1" }} onClose={onClose} />
+      <DialogViewScope>
+        <PendingMessageDialog args={{ message: "m1" }} onClose={onClose} />
+      </DialogViewScope>
     </MatomezuProvider>,
   )
 }

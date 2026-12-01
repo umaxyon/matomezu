@@ -3,6 +3,8 @@
 export {
   BLOCK_RULE,
   type Block,
+  type BlockLines,
+  BlockLinesSchema,
   type BlockLook,
   BlockSchema,
   type BlocksLayout,
@@ -34,6 +36,7 @@ export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
 export {
   clampRich,
+  NEWLINE_MARK,
   parseRich,
   plainOf,
   type RichLine,

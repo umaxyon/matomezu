@@ -52,7 +52,15 @@ export const BOX_SET_BLOCK = kit.defineCommand({
   run: (
     ctx,
     a,
-    { box, block, props }: { box: string; block: string; props: { align?: Block["align"]; width?: number | null } },
+    {
+      box,
+      block,
+      props,
+    }: {
+      box: string
+      block: string
+      props: { align?: Block["align"]; width?: number | null; lines?: Block["lines"] | null }
+    },
   ) => {
     if (hasOpenedPage(ctx)) a.perform(BLOCK_UPDATE.id, { box, block, props }, { page: ctx.page.id })
   },

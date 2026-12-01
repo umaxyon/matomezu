@@ -37,7 +37,8 @@
   opacity: 0.45;
   cursor: default;
 }
-.button[aria-checked="true"] {
+.button[aria-checked="true"],
+.button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--skin-accent) 30%, transparent);
 }
 .button svg {

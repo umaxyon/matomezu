@@ -46,6 +46,27 @@ test("ブロックを足すと id を返し、before の前（無ければ最後
   expect(add(store, "nope", "x")).toMatchObject({ ok: false })
 })
 
+test("1 行にしても字の改行はそのままで、null で折り返すに戻せる。折り返すは lines を持たない形にそろえる", () => {
+  const store = sizedStore()
+  placeBox(store, { at: { x: 100, y: 100 } }, "", ON)
+  const done = add(store, "n1", "一つ目\n二つ目")
+  const block = (done as { result: { block: string } }).result.block
+  const update = (props: object) =>
+    store.actions.perform("@matomezu/box:block-update", { box: "n1", block, props } as never, ON as never)
+  expect(update({ lines: "single" }).ok).toBe(true)
+  expect((shape(store, "n1") as { blocks: object[] }).blocks[0]).toMatchObject({
+    text: "一つ目\n二つ目",
+    lines: "single",
+  })
+  expect(update({ lines: null }).ok).toBe(true)
+  expect((shape(store, "n1") as { blocks: object[] }).blocks[0]).not.toHaveProperty("lines")
+  expect(update({ lines: "single" }).ok && update({ lines: "wrap" }).ok).toBe(true)
+  expect((shape(store, "n1") as { blocks: object[] }).blocks[0]).not.toHaveProperty("lines")
+  expect(blocks(store)).toEqual(["一つ目\n二つ目"])
+  store.actions.perform("@matomezu/box:block-add", { box: "n1", props: { text: "五\n六", lines: "single" } }, ON)
+  expect(blocks(store)).toEqual(["一つ目\n二つ目", "五\n六"])
+})
+
 test("箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の行", () => {
   const store = sizedStore()
   placeBox(store, { at: { x: 100, y: 100 } }, "**見出し**\n二行目", ON)

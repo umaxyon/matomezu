@@ -23,6 +23,9 @@ export const textColorRef = (id: string): string => {
   return kit.name(name) === id ? name : id
 }
 
+// 1 行の入力Formで改行の所に出す印（RichInput の newlineMarks。入力Formの幅を測る側も使う）
+export const NEWLINE_MARK = "↵"
+
 // 前に \ を置くとただの文字になる字
 const ESCAPED = "*{}\\"
 
@@ -127,6 +130,37 @@ export function wrapRich(text: string, width: number, font: Font): RichLine[] {
     const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
     return breakParagraph(s.chars, widths, width).map(([a, b]) => runsOf(s, a, b))
   })
+}
+
+// 本文の段落を空白でつないだ 1 つの並びにする（記号は改行までの中でだけ対にする）
+function joinParagraphs(text: string): Styled {
+  const s: Styled = { chars: [], bold: [], color: [] }
+  text.split("\n").forEach((p, i) => {
+    const one = parseParagraph(p)
+    if (i > 0) {
+      s.chars.push(" ")
+      s.bold.push(false)
+      s.color.push(null)
+    }
+    s.chars.push(...one.chars)
+    s.bold.push(...one.bold)
+    s.color.push(...one.color)
+  })
+  return s
+}
+
+// 本文の改行を空白にしてつないだ 1 行（幅で切らない）
+export function joinedRich(text: string): RichLine {
+  const s = joinParagraphs(text)
+  return runsOf(s, 0, s.chars.length)
+}
+
+// 本文を幅 width（px）の 1 行にする（改行は空白にしてつなぐ。収まらない分は … で切る）
+export function oneLineRich(text: string, width: number, font: Font): RichLine {
+  const s = joinParagraphs(text)
+  const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
+  const lines = breakParagraph(s.chars, widths, width).map(([a, b]) => runsOf(s, a, b))
+  return clampRich(lines, 1, width, font)[0] ?? []
 }
 
 const runWidth = (r: Run, font: Font) => [...r.text].reduce((w, ch) => w + charWidth(ch, fontOf(font, r.bold)), 0)

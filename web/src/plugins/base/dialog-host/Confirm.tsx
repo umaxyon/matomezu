@@ -224,21 +224,13 @@ function ModalFrame({
     focus.current?.focus()
     return () => d.close()
   }, [focus])
-  const onKey = (e: KeyboardEvent) => {
-    // 後ろのスクリーンのキーバインドには、どのキーも渡さない
-    e.stopPropagation()
-    if (e.key === "Escape") {
-      e.preventDefault()
-      onEscape?.()
-    }
-  }
   return (
     <dialog
       ref={ref}
       className={`${styles.dialog} ${styles.confirm}`}
       role={role}
       aria-label={message}
-      onKeyDown={onKey}
+      onKeyDown={keysStopped(onEscape)}
       onCancel={e => e.preventDefault()}
       onPointerDown={onPointerDown}
       onClick={e => {
@@ -246,17 +238,47 @@ function ModalFrame({
         onClick?.(e)
       }}
     >
-      <div className={styles.confirmBody}>
-        <p className={styles.confirmText}>{message}</p>
-        {detail?.map((line, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 行は並びが変わらない
-          <p key={i} className={styles.confirmDetail}>
-            {line}
-          </p>
-        ))}
-        {content}
-        <div className={styles.headActions}>{children}</div>
-      </div>
+      <ModalCard message={message} detail={detail} content={content}>
+        {children}
+      </ModalCard>
     </dialog>
   )
 }
+
+// モーダルの中身（ModalFrame と AreaModal）: 文 message・行 detail・中身 content と、ボタンの並び children
+export function ModalCard({
+  message,
+  detail,
+  content,
+  children,
+}: {
+  message: string
+  detail: readonly string[] | undefined
+  content?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className={styles.confirmBody}>
+      <p className={styles.confirmText}>{message}</p>
+      {detail?.map((line, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 行は並びが変わらない
+        <p key={i} className={styles.confirmDetail}>
+          {line}
+        </p>
+      ))}
+      {content}
+      <div className={styles.headActions}>{children}</div>
+    </div>
+  )
+}
+
+// モーダルの中のキー（ModalFrame と AreaModal）: 後ろのキーバインドには、どのキーも渡さない。Escape は onEscape（無ければ何もしない）
+export const keysStopped =
+  (onEscape: (() => void) | undefined) =>
+  (e: KeyboardEvent): void => {
+    e.stopPropagation()
+    if (e.key === "Escape") {
+      e.preventDefault()
+      onEscape?.()
+    }
+  }

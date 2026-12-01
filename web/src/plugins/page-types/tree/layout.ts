@@ -11,6 +11,7 @@ import {
   bodyHeight,
   clampRich,
   type GrowSides,
+  NEWLINE_MARK,
   NO_EXTENT,
   NO_GROW,
   parseRich,
@@ -77,9 +78,18 @@ export function nodeSize(
   }
 }
 
-// その場の編集の入力Formの幅: 節の幅 w か、書いた字 raw を 1 行で描いた幅（記号は外し、太字は太字の幅。余白と入力Formの枠を足す）の広いほう
-export const editorWidth = (raw: string, w: number) =>
-  Math.max(w, Math.ceil(richWidth(parseRich(raw).flat(), FONT)) + TEXT_LOOK.padX * 2 + 4)
+// 大きさの選び方 size の節を書いている間、入力Formで改行を ↵ の印にして 1 行で見せるか（折り返すは、紙と同じく改行で行を分けて見せる）
+export const marksNewlines = (size: NodeSize) => sizeRule(size).mode !== "wrap"
+
+// その場の編集の入力Formの幅: 節の幅 w か、書いた字 raw を描いた幅（記号は外し、太字は太字の幅。余白と入力Formの枠を足す）の広いほう。
+// 描いた幅は、marks なら改行を ↵ の印にした 1 行の幅、そうでなければ改行で分けた行の一番長い幅
+export function editorWidth(raw: string, w: number, marks: boolean): number {
+  const widths = parseRich(raw).map(l => richWidth(l, FONT))
+  const text = marks
+    ? widths.reduce((sum, x) => sum + x, 0) + textWidth(NEWLINE_MARK, FONT) * (widths.length - 1)
+    : Math.max(...widths)
+  return Math.max(w, Math.ceil(text) + TEXT_LOOK.padX * 2 + 4)
+}
 
 const vertical = (side: Side) => side === "up" || side === "down"
 const gapOf = (side: Side) => (vertical(side) ? SIBLING_ACROSS_COLUMNS : SIBLING_ACROSS_ROWS)

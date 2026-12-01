@@ -132,6 +132,58 @@ test("図のページ・question-ask・answer-sheet-open を 1 回のバルク�
   ])
 })
 
+test("可変ページの図の範囲は、中身をずらす前の位置で持つ。ずらしたあとの位置（read_page の位置）で渡して元のページからはみ出せば、渡せる範囲とずらした量を添えて断る", () => {
+  const { bulk, ai, book } = world()
+  // 左・上へも伸びる可変ページに形を置くと、中身は紙 1 枚分（A4 横 1123×794）右下へずれる
+  const ask = (area: { x: number; y: number; w: number; h: number }) =>
+    bulk(ai, [
+      {
+        action: "@matomezu/base:worker-page-add",
+        args: { type: "@matomezu/drawing:drawing", title: "図", grows: "all" },
+      },
+      {
+        action: "@matomezu/paper:item-place",
+        args: { item: "@matomezu/box:shape-nest-box", at: { x: 40, y: 40 } },
+        fill: [{ into: "on.page", result: 0, path: "page" }],
+      },
+      {
+        action: ASK,
+        args: { title: "相談", questions: [{ ...NAME, scrap: { page: "x", area } }] },
+        fill: [{ into: "args.questions.0.scrap.page", result: 0, path: "page" }],
+      },
+    ])
+  const refused = ask({ x: 1163, y: 834, w: 200, h: 100 })
+  expect(refused).toMatchObject({ ok: false, at: 2 })
+  expect(JSON.stringify(refused)).toContain("its contents were shifted by 1123,794")
+  const done = ask({ x: 40, y: 40, w: 200, h: 100 })
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  const asked = done.results[2] as { book: string; pages: string[] }
+  const found = findPage(book(asked.book), asked.pages[0] as string)
+  if (found === NO_PAGE) throw new Error("no page")
+  expect(found.page.items?.[0]?.props).toMatchObject({ area: { x: 40, y: 40, w: 200, h: 100 } })
+})
+
+test("図の大きさ（範囲 × 倍率）が 1360×1020 を超えれば、聞きたい所だけ切り抜くよう断る", () => {
+  const { bulk, ai } = world()
+  const ask = (scrap: { area: { x: number; y: number; w: number; h: number }; scale?: number }) =>
+    bulk(ai, [
+      {
+        action: "@matomezu/base:worker-page-add",
+        args: { type: "@matomezu/drawing:drawing", title: "図", grows: "right" },
+      },
+      {
+        action: ASK,
+        args: { title: "相談", questions: [{ ...NAME, scrap: { page: "x", ...scrap } }] },
+        fill: [{ into: "args.questions.0.scrap.page", result: 0, path: "page" }],
+      },
+    ])
+  expect(ask({ area: { x: 0, y: 0, w: 1000, h: 500 }, scale: 1.5 })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("must be at most 1360x1020"),
+  })
+  expect(ask({ area: { x: 0, y: 0, w: 1000, h: 500 } }).ok).toBe(true)
+})
+
 test("ワーカーブックが在れば、その最後にクエスチョンを足す。問いは 5 つまで", () => {
   const { act } = world()
   const r1: Actor = { kind: "ai", workroom: { id: "r1" } }
