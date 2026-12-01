@@ -67,7 +67,7 @@ export const MAIL_SEND = kit.defineAction({
 export const MAIL_SEEN = kit.defineAction({
   id: "mail-seen",
   aiDescription:
-    "Done by the user's screen when the user opens the letter named by on.record (only the user). Refused if it was seen.",
+    "Done by the user's screen when the user opens the letter named by on.record, or handles it from the notice beside its sender in the participant list (only the user). Refused if it was seen.",
   title: "Mark mail seen",
   target: MAIL.id,
   userOnly: true,

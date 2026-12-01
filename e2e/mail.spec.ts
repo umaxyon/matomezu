@@ -32,6 +32,7 @@ const mailbox = async (page: Page) =>
     id: string
     seenAt?: string
     visitedAt?: string
+    brief?: string
   }[]
 
 // 画面を開き、窓が見ているブックの id を返す
@@ -458,4 +459,51 @@ test("AI がアンサーシートを開くとクエスチョン郵便が質問�
   await row.getByRole("button").click()
   await letter(page).getByRole("button", { name: "開く", exact: true }).click()
   await expect(row).toContainText("回答中")
+})
+
+test("参加者リストの封筒の吹き出しの［開く］でクエスチョンを開くと、郵便も行き先も見たことになり、封筒としおりが両方消える", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" }) // 封筒の点滅を止めて押す
+  await page.goto(CONTROL_CENTER_URL)
+  const joined = await page.request.post("/api/ai/join", {
+    headers: aiAuth(),
+    data: { ai: "claude", model: "e2e", env: "e2e", link: crypto.randomUUID(), sessionId: crypto.randomUUID() },
+  })
+  const { participant } = (await joined.json()) as { participant: string }
+  const accepted = await page.request.post("/api/perform", {
+    data: {
+      actions: [
+        {
+          action: "@matomezu/base:participant-accept",
+          args: { newWorkroom: { name: "問う部屋", bird: "inko" } },
+          on: { record: participant },
+        },
+      ],
+    },
+  })
+  expect(await accepted.json()).toMatchObject({ ok: true })
+  const ai = { ...aiAuth(), "X-Matomezu-Participant": participant }
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "封筒の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
+    },
+    ai,
+  )
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, binder } = asked.result as { book: string; binder: string }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+
+  const bookmark = page.getByRole("button", { name: "封筒の相談", exact: true })
+  const notice = page.getByRole("listitem").filter({ hasText: "問う部屋" }).locator("[data-mail-notice]")
+  await expect(bookmark).toBeVisible()
+  await notice.click()
+  await page.getByRole("dialog", { name: "答えを待つ郵便" }).getByRole("button", { name: "開く", exact: true }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(bookmark).toHaveCount(0)
+  const sent = (await mailbox(page)).find(m => m.brief === "封筒の相談")
+  expect(sent).toMatchObject({ seenAt: expect.any(String), visitedAt: expect.any(String) })
 })
