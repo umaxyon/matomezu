@@ -4,7 +4,7 @@
 // 稼働中は、待ち受けアドレスに WSLプロキシの番地（Windows の LAN の番地）を出す。WSL で WSLプロキシが稼働していないときは、
 // このホストから相手の待ち受けアドレスを入れてつなぐ案内と、開くと出る、相手からも見つけられるようにする手引き。
 // Windows で直に動くときは、つなぐの下にファイアウォールの［許可する｜許可しない］（許可している間だけ入口を開き、待ち受けアドレスを出す）。
-// 一番下に、ほかのマシンのブラウザから使うかの項目と、入のときの行（LanScreen.tsx）。つなぐが切でこちらが入なら、WSLプロキシの札とファイアウォールの行はこの項目の下に出す
+// 一番下に、ほかのマシンのブラウザから使うかの項目と、入のときの行（LanEntrance.tsx）。つなぐが切でこちらが入なら、WSLプロキシの札とファイアウォールの行はこの項目の下に出す
 // （1 回の許可で、ホストどうしの入口と画面の入口の両方のポートを許可する）
 import { useState } from "react"
 import { type LISTED_WORKROOMS, NOT_SET } from "../../plugin-api"
@@ -30,7 +30,7 @@ import {
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
-import { CopyButton, LanScreenRows } from "./LanScreen"
+import { CopyButton, LanScreenRows } from "./LanEntrance"
 import styles from "./NetworkCategory.module.css"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
@@ -107,7 +107,9 @@ export function NetworkCategory() {
       {status.failed === "port-in-use" && (
         <p className={`${styles.note} ${styles.taken}`}>
           {t("Port {port} is used by another program", { port: status.port === NO_PORT ? "" : status.port })}
-          <ActionButton onClick={() => openDialog(PORT_REPICK_DIALOG.id)}>{t("Use another port")}</ActionButton>
+          <ActionButton onClick={() => openDialog(PORT_REPICK_DIALOG.id, { entrance: "hosts" })}>
+            {t("Use another port")}
+          </ActionButton>
         </p>
       )}
       {status.failed === "listen" && <p className={styles.note}>{t("Could not open the entrance for other hosts")}</p>}
@@ -146,7 +148,7 @@ function FirewallSetting({
   if (status.firewall === NO_FIREWALL) return null
   const firewall = worstFirewall([
     ...(connect ? [status.firewall] : []),
-    ...(screen && status.screen.firewall !== NO_FIREWALL ? [status.screen.firewall] : []),
+    ...(screen && status.lan.firewall !== NO_FIREWALL ? [status.lan.firewall] : []),
   ])
   const value = asking !== "none" ? asking : firewall === "allowed" ? "allow" : "deny"
   const set = (v: "allow" | "deny") => {
@@ -237,7 +239,9 @@ function WslProxyNote({ status }: { status: HostEntrance }) {
       {label}
       <HelpButton text={why} label={label} />
       {status.wslProxy === "port-in-use" && (
-        <ActionButton onClick={() => openDialog(PORT_REPICK_DIALOG.id)}>{t("Use another port")}</ActionButton>
+        <ActionButton onClick={() => openDialog(PORT_REPICK_DIALOG.id, { entrance: "hosts" })}>
+          {t("Use another port")}
+        </ActionButton>
       )}
       {RESTARTABLE.has(status.wslProxy) && (
         <ActionButton onClick={() => void ask({ kind: "restart-wsl-proxy" }).catch(() => setFailed(true))}>

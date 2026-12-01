@@ -26,7 +26,7 @@ import (
 )
 
 // LAN の画面の入口: 利用者の設定で、LAN のほかのマシンのブラウザから画面を使うときだけ開く、127.0.0.1 の待ち受けとは別の待ち受け。
-// 画面の口（screen で包んだ物）と、画面 cookie の無いブラウザが短いコードを打つ口と、画面のファイルだけを通し、AI の口などほかの口は無い物として答える。
+// 画面の口（screen で包んだ物）と、画面 cookie の無いブラウザが画面コードを打つ口と、画面のファイルだけを通し、AI の口などほかの口は無い物として答える。
 // ブラウザと HTTPS で結ぶ（画面は https か localhost でしか動かない物を使うため）。証明書は自前で作り（ホストの鍵の ed25519 はブラウザが受けないので、別の ECDSA P-256 の鍵）、
 // LAN の番地とホスト名が変わらない間は同じ物を使う（ブラウザが警告を越えた覚えを保つため）
 
@@ -139,6 +139,59 @@ func (h *Hub) applyLANScreen(e *hostEntrance, on, allowed bool) {
 		e.status.Screen.Firewall = e.fwScreen
 	}
 	h.listenWSLProxyScreen(e)
+}
+
+// RepickScreenPort は、LAN の画面の入口の覚えたポートがほかに使われているとき（このホストでも、WSLプロキシの待つ Windows でも）、空いている番号を取り直して覚え、
+// その番号で開き直す（利用者が［別のポートにする］を確かめたとき）。規則を読み書きする常駐では、規則を取り直した番号へ付け替え（UAC 1 回）、そろわなければポートは変えず、許可が効かない様子にする
+func (h *Hub) RepickScreenPort() error {
+	e := h.entrance.Load()
+	if e == nil {
+		return errors.New("there is no screen entrance")
+	}
+	e.fwMu.Lock()
+	defer e.fwMu.Unlock()
+	e.mu.Lock()
+	c := e.screenConfig
+	if e.closed || c == nil || c.Port == 0 || (e.status.Screen.Failed != HostPortInUse && e.status.Screen.WSLProxy != peer.WSLProxyPortInUse) {
+		e.mu.Unlock()
+		return errors.New("the kept port of the screen entrance is not taken")
+	}
+	from, host, rules := c.Port, e.config.Port, e.rules()
+	e.mu.Unlock()
+	to, err := freeScreenPort(rules, host, from)
+	if err != nil {
+		return err
+	}
+	if rules == nil {
+		e.mu.Lock()
+		e.moveScreenPort(to)
+		e.mu.Unlock()
+		h.kickHostEntrance()
+		return nil
+	}
+	moved := rules.Move(from, to)
+	r, read := rules.Read()
+	if h.lostWSLProxy(e, moved, read) {
+		return nil
+	}
+	ok := moved == nil && read == nil && firewall.Decide(r, to, false) == firewall.Allowed
+	e.mu.Lock()
+	if ok {
+		e.moveScreenPort(to)
+	}
+	e.changedFirewall(!ok, r, read)
+	e.mu.Unlock()
+	h.kickHostEntrance()
+	return nil
+}
+
+// moveScreenPort は、LAN の画面の入口のポートを port にして覚え、開いていれば閉じる（次の開け閉めでその番号で開く。e.mu を持って呼ぶ）
+func (e *hostEntrance) moveScreenPort(port int) {
+	e.keepScreenPort(port)
+	if e.screen != nil {
+		e.closeLANScreen()
+	}
+	e.status.Screen = LANScreenStatus{}
 }
 
 // viaWSLProxy は、LAN から WSLプロキシを通して受けるか（NAT の WSL で、WSLプロキシが立たないと分かっていない間。e.mu を持って呼ぶ）

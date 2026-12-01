@@ -6,11 +6,11 @@ import { userSetting } from "../../../web/src/core/settings"
 import { SETTINGS_SET, USER_NAME } from "../../../web/src/plugins/base/settings"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { LAN_SCREEN } from "../../../web/src/plugins/network"
-import { minutesSeconds, screenUrl, shownCode } from "../../../web/src/plugins/network/LanScreen"
+import { minutesSeconds, screenUrl, shownCode } from "../../../web/src/plugins/network/LanEntrance"
 import { worstFirewall } from "../../../web/src/plugins/network/NetworkCategory"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import type { HostRequest, HostStatus, ScreenBrowser } from "../../../web/src/store/state"
+import type { BrowserListed, HostRequest, HostStatus } from "../../../web/src/store/state"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 
@@ -18,7 +18,7 @@ afterEach(cleanup)
 
 const HOST_ID = "7f3a91c20b5ed4a8".padEnd(64, "0")
 
-function openNetwork(browsers: ScreenBrowser[] = []) {
+function openNetwork(browsers: BrowserListed[] = []) {
   const asked: HostRequest[] = []
   const revoked: string[] = []
   let codes = 0
@@ -143,4 +143,27 @@ test("使っているブラウザの一覧は、名前・開いた所（この�
   })
   expect(revoked).toEqual(["b"])
   expect(within(dialog()).queryByText("Safari（Mac）")).toBeNull()
+})
+
+test("画面のポートが使われていれば［別のポートにする］を出し、確かめのダイアログで画面の入口の取り直しを頼む。Windows で使われているときも同じ", async () => {
+  const { panel, setStatus, asked } = openNetwork()
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンのブラウザから使う" }))
+  for (const screenStatus of [
+    { open: false, port: 43120, failed: "port-in-use" as const },
+    { open: true, port: 43120, addrs: [], wslProxy: "port-in-use" as const },
+  ]) {
+    setStatus({ screen: screenStatus })
+    fireEvent.click(within(panel()).getByRole("button", { name: "別のポートにする" }))
+    const dialog = screen.getByRole("dialog", { name: "別のポートにする" })
+    expect(within(dialog).getByText("ポート 43120 がほかのプログラムに使われていて開けません")).toBeTruthy()
+    expect(within(dialog).getByText(/ほかのマシンのブラウザで開いていた画面のアドレス/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "別のポートにする" }))
+    })
+  }
+  expect(asked.filter(r => r.kind === "repick-screen-port")).toEqual([
+    { kind: "repick-screen-port" },
+    { kind: "repick-screen-port" },
+  ])
+  expect(asked.some(r => r.kind === "repick-port")).toBe(false)
 })

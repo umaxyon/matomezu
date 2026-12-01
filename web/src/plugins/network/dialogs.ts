@@ -1,8 +1,8 @@
 // ネットワークのダイアログ
 import { kit } from "./kit"
 
-// 覚えたポートがほかに使われているとき、別のポートで開き直すかの確かめ（閉じたら、設定の「ネットワーク」に戻る）
-export const PORT_REPICK_DIALOG = kit.defineDialog({ id: "port-repick" })
+// 覚えたポートがほかに使われているとき、別のポートで開き直すかの確かめ（閉じたら、設定の「ネットワーク」に戻る）。入口 entrance は、ホストどうしの入口（hosts）か LAN の画面の入口（lan）
+export const PORT_REPICK_DIALOG = kit.defineDialogWith<{ entrance: "hosts" | "lan" }>()({ id: "port-repick" })
 
 // ホストをつなぐ（このホストからペアリングを頼む）: 見つかったホストか、手で入れた待ち受けアドレスを選び、接続確認コードを見せて相手の答えを待つ
 export const PAIRING_DIALOG = kit.defineDialog({ id: "pairing" })
@@ -27,11 +27,11 @@ export const PAIRED_HOST_INFO_DIALOG = kit.defineDialogWith<{ pairedHost: string
 // 未配達のメッセージ（「ほかのホスト」の行の封筒から開く）: ペアリングしたホスト pairedHost（レコードの id）への未配達のメッセージの一覧と、1 通ずつ捨てる
 export const HELD_MESSAGES_DIALOG = kit.defineDialogWith<{ pairedHost: string }>()({ id: "held-messages" })
 
-// ほかのマシンで開く（設定の「ほかのマシンで開く」の［コードを出す］から開く）: 開くアドレスと、ほかのマシンのブラウザで打つ短いコード
-export const SCREEN_CODE_DIALOG = kit.defineDialog({ id: "screen-code" })
+// ほかのマシンで開く（設定の「ほかのマシンで開く」の［コードを出す］から開く）: 開くアドレスと、画面コード
+export const BROWSER_CODE_DIALOG = kit.defineDialog({ id: "browser-code" })
 
 // 使っているブラウザ（設定の「使っているブラウザ」の［一覧］から開く）: 画面 cookie を持つブラウザの一覧と取り消し
-export const SCREEN_BROWSERS_DIALOG = kit.defineDialog({ id: "screen-browsers" })
+export const BROWSERS_IN_USE_DIALOG = kit.defineDialog({ id: "browsers-in-use" })
 
 // つながらないホストを片付ける（「ほかのホスト」の見出しの右のアイコンから開く）: つながっていないペアリングしたホストを選んで、まとめてペアリングを解く
 export const CLEAN_UP_HOSTS_DIALOG = kit.defineDialog({ id: "clean-up-hosts" })

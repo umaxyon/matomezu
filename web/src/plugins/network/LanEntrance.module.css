@@ -49,6 +49,12 @@
   font-size: 12px;
   color: var(--skin-text-muted);
 }
+
+.taken {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 /* コードのダイアログ: 手順と、大きなコードと残り */
 .steps {
   margin: 0 0 12px;

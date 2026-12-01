@@ -1609,15 +1609,15 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (!options.hostsHost) fail("E412")
       await options.hostsHost.ask(request)
     },
-    screenCode: async () => {
+    browserCode: async () => {
       if (!options.browsersHost) fail("E421")
       return await options.browsersHost.code()
     },
-    screenBrowsers: async () => {
+    browsersInUse: async () => {
       if (!options.browsersHost) fail("E421")
       return await options.browsersHost.list()
     },
-    revokeScreenBrowser: async id => {
+    revokeBrowser: async id => {
       if (!options.browsersHost) fail("E421")
       return await options.browsersHost.revoke(id)
     },

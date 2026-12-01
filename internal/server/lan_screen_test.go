@@ -129,8 +129,8 @@ func TestTheLANScreenFollowsTheSetting(t *testing.T) {
 	}
 }
 
-// LAN の画面の入口は、画面の口・短いコードを打つ口・画面のファイルのほかは無い物として答える（AI の口は合言葉があっても通さない）。
-// 宛先がこの常駐の名前でない頼み・ほかのサイトのページからの頼みは断る。短いコードで受けた cookie は Secure で、その cookie で画面の口を使える
+// LAN の画面の入口は、画面の口・画面コードを打つ口・画面のファイルのほかは無い物として答える（AI の口は合言葉があっても通さない）。
+// 宛先がこの常駐の名前でない頼み・ほかのサイトのページからの頼みは断る。画面コードで受けた cookie は Secure で、その cookie で画面の口を使える
 func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	t.Parallel()
 	crossesHosts(t)
@@ -188,7 +188,7 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 		t.Errorf("data by the host name = %d", code)
 	}
 
-	// 短いコードで cookie を受ける（Secure）
+	// 画面コードで cookie を受ける（Secure）
 	w := l.hub.Join()
 	code, _ := l.cookies.NewShortCode(CookieRoleUser)
 	status, body, res := lanDo(t, c, "POST", url+"/cookie/code", "", `{"code":"`+code+`"}`, map[string]string{"Content-Type": "application/json", "Origin": url, "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
@@ -317,5 +317,76 @@ func TestTheWSLProxyListensForTheLANScreen(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("WSL did not ask the WSL proxy to stop listening for the screen")
+	}
+}
+
+// LAN の画面の入口の覚えたポートが使われているとき、利用者が選び直すと、ホストどうしの入口のでない空いている番号で開いてその番号を覚える。使われていなければ断る
+func TestRepickingTheLANScreenPortOpensOnAFreeOne(t *testing.T) {
+	t.Parallel()
+	crossesHosts(t)
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	kept := taken.Addr().(*net.TCPAddr).Port
+	l := newLANScreenHost(t, nil, kept)
+	if err := l.hub.RepickScreenPort(); err == nil {
+		t.Fatal("repicked a port that is not taken")
+	}
+	setHostSettings(t, l.hub, `{"@matomezu/network:lan-screen":true}`)
+	if s := waitHost(t, l.hub, func(s HostStatus) bool { return s.Screen.Failed != "" }); s.Screen.Failed != HostPortInUse || s.Screen.Port != kept {
+		t.Fatalf("taken = %+v", s.Screen)
+	}
+	if err := l.hub.RepickScreenPort(); err != nil {
+		t.Fatal(err)
+	}
+	s := waitHost(t, l.hub, func(s HostStatus) bool { return s.Screen.Open })
+	if s.Screen.Port == kept || l.port != s.Screen.Port || s.Screen.Failed != "" || s.Screen.Port == s.Port {
+		t.Fatalf("repicked = %+v, kept %d, saved %d", s.Screen, kept, l.port)
+	}
+	if code, _, _ := lanDo(t, lanClient(nil), "GET", "https://"+net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Screen.Port))+"/", "", "", nil); code != 200 {
+		t.Fatalf("the repicked entrance answered %d", code)
+	}
+	if err := l.hub.RepickScreenPort(); err == nil {
+		t.Fatal("repicked an open entrance")
+	}
+}
+
+// Windows: 選び直すと、画面のポートの規則を空いている番号へ付け替え（UAC 1 回）、そろったらその番号で開く。断られたらポートは変えない
+func TestRepickingTheLANScreenPortMovesTheRule(t *testing.T) {
+	t.Parallel()
+	crossesHosts(t)
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	kept := taken.Addr().(*net.TCPAddr).Port
+	h := emptyHub(t)
+	saved, screenPort := 0, kept
+	f := newFakeFirewall()
+	firewallHost(t, h, 0, &saved, f)
+	h.SetLANScreen(LANScreenConfig{Handler: screenOnly, Port: kept, SavePort: func(p int) error { screenPort = p; return nil }})
+	setHostSettings(t, h, `{"@matomezu/network:lan-screen":true}`)
+	waitHost(t, h, func(s HostStatus) bool { return s.Screen.Firewall == firewall.Absent })
+	if err := h.SetFirewall(true); err != nil {
+		t.Fatal(err)
+	}
+	waitHost(t, h, func(s HostStatus) bool { return s.Screen.Failed == HostPortInUse })
+	f.set(func(f *fakeFirewall) { f.refuse = true })
+	if err := h.RepickScreenPort(); err != nil {
+		t.Fatal(err)
+	}
+	if elevated, _ := f.count(); elevated != 2 || screenPort != kept || !f.allowed[kept] {
+		t.Fatalf("refused: %d UAC, port %d, rules %v", elevated, screenPort, f.allowed)
+	}
+	f.set(func(f *fakeFirewall) { f.refuse = false })
+	if err := h.RepickScreenPort(); err != nil {
+		t.Fatal(err)
+	}
+	s := waitHost(t, h, func(s HostStatus) bool { return s.Screen.Open })
+	if elevated, _ := f.count(); elevated != 3 || s.Screen.Port != screenPort || screenPort == kept || f.allowed[kept] || !f.allowed[screenPort] || !f.allowed[saved] || s.Screen.Firewall != firewall.Allowed {
+		t.Fatalf("moved: %d UAC, %+v, port %d, rules %v", elevated, s.Screen, screenPort, f.allowed)
 	}
 }

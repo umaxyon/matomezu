@@ -21,6 +21,10 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "ポート {port} がほかのプログラムに使われていて開けません",
   },
   "Use another port": { en: "Use another port", ja: "別のポートにする" },
+  "With another port, the screen address opened on other machines stops working": {
+    en: "With another port, the screen address opened on other machines stops working",
+    ja: "別のポートにすると、ほかのマシンのブラウザで開いていた画面のアドレスは使えなくなります",
+  },
   "With another port, firewall rules for port {port} and addresses typed in on other hosts stop working": {
     en: "With another port, firewall rules for port {port} and addresses typed in on other hosts stop working",
     ja: "別のポートにすると、ポート {port} に足したファイアウォールの規則と、ほかのホストで手で入れた待ち受けアドレスが効かなくなります",

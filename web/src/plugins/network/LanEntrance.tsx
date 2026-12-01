@@ -1,13 +1,14 @@
 // ほかのマシンのブラウザから画面を使う所（LAN の画面の入口）の行とダイアログ。
 // 設定の行: 入なら、画面のアドレス（番地ごとに https の URL と［コピー］）・ほかのマシンで開く［コードを出す］・使っているブラウザの数と［一覧］。
 // 入口を開けなかったら、その理由の 1 行。
-// コードのダイアログ: 開くアドレス・警告の越え方・6 桁の短いコード（開くたびに出し直す。前のコードは使えなくなる）と、切れるまでの残り（切れたら［もう一度出す］）。
+// コードのダイアログ: 開くアドレス・警告の越え方・6 桁の画面コード（開くたびに出し直す。前のコードは使えなくなる）と、切れるまでの残り（切れたら［もう一度出す］）。
 // ブラウザの一覧のダイアログ: 画面 cookie を持つブラウザ（このマシンの物も）の、名前・開いた所・最後に使った時刻と［取り消す］。
 // どちらのダイアログも設定のダイアログから開くので（ダイアログは 1 つだけ）、閉じたら設定の「ネットワーク」に戻る
 import { useEffect, useState } from "react"
 import { type DialogProps, type UserSettingControlProps, useActions, useMessages } from "../../plugin-api/ui"
 import {
   ActionButton,
+  type BrowserCode,
   type BrowserInUse,
   Dialog,
   Elapsed,
@@ -16,18 +17,17 @@ import {
   NO_PORT,
   NOT_TOLD,
   ON_THIS_MACHINE,
-  type ScreenCode,
   SettingRow,
   Switch,
   TextAround,
+  useBrowsersInUse,
   useCopied,
   useHostStatus,
   useOpenSettings,
-  useScreenBrowsers,
 } from "../base/ui"
-import { SCREEN_BROWSERS_DIALOG, SCREEN_CODE_DIALOG } from "./dialogs"
+import { BROWSER_CODE_DIALOG, BROWSERS_IN_USE_DIALOG, PORT_REPICK_DIALOG } from "./dialogs"
 import { kit } from "./kit"
-import styles from "./LanScreen.module.css"
+import styles from "./LanEntrance.module.css"
 
 const TICK_MS = 1000
 
@@ -35,7 +35,7 @@ const TICK_MS = 1000
 export const screenUrl = (addr: string, port: number): string =>
   `https://${addr.includes(":") ? `[${addr}]` : addr}:${port}`
 
-// 短いコードの見せ方（3 桁ずつ空ける。例 482 913）
+// 画面コードの見せ方（3 桁ずつ空ける。例 482 913）
 export const shownCode = (code: string): string => code.replace(/^(\d{3})(\d{3})$/, "$1 $2")
 
 // 「ほかのマシンのブラウザから使う」の項目のビュー: 入口が設定に合わせ終えるまで、切り替えの横に回る印を出す
@@ -46,8 +46,8 @@ export function LanScreenSetting({ label, value, onChange }: UserSettingControlP
   const on = value === true
   const waiting =
     status !== NO_HOST_STATUS &&
-    on !== status.screen.open &&
-    status.screen.failed === "none" &&
+    on !== status.lan.open &&
+    status.lan.failed === "none" &&
     !(on && blockedByFirewall(status))
   return (
     <SettingRow label={label}>
@@ -61,37 +61,40 @@ export function LanScreenSetting({ label, value, onChange }: UserSettingControlP
 
 // 画面のポートが Windows のファイアウォールで許可されていないか（許可するまで開かない）
 const blockedByFirewall = (status: HostEntrance): boolean =>
-  status.screen.firewall === "absent" || status.screen.firewall === "ineffective"
+  status.lan.firewall === "absent" || status.lan.firewall === "ineffective"
 
 // 入のときの行: 開いていれば画面のアドレス・コード・ブラウザ、開けなければ理由
 export function LanScreenRows({ status }: { status: HostEntrance }) {
   const t = useMessages(kit)
   const { openDialog } = useActions()
-  const screen = status.screen
-  if (screen.failed === "port-in-use" || screen.wslProxy === "port-in-use")
+  const lan = status.lan
+  if (lan.failed === "port-in-use" || lan.wslProxy === "port-in-use")
     return (
-      <p className={styles.note}>
-        {t("Port {port} is used by another program", { port: screen.port === NO_PORT ? "" : screen.port })}
+      <p className={`${styles.note} ${styles.taken}`}>
+        {t("Port {port} is used by another program", { port: lan.port === NO_PORT ? "" : lan.port })}
+        <ActionButton onClick={() => openDialog(PORT_REPICK_DIALOG.id, { entrance: "lan" })}>
+          {t("Use another port")}
+        </ActionButton>
       </p>
     )
-  if (screen.failed === "listen")
+  if (lan.failed === "listen")
     return <p className={styles.note}>{t("Could not open the entrance for browsers on other machines")}</p>
-  if (!screen.open || screen.port === NO_PORT) return null
-  const port = screen.port
+  if (!lan.open || lan.port === NO_PORT) return null
+  const port = lan.port
   return (
     <div className={styles.rows}>
       <SettingRow label={t("Screen address")}>
         <span className={styles.addrs}>
-          {screen.addrs.map(a => (
+          {lan.addrs.map(a => (
             <CopyLine key={a} text={screenUrl(a, port)} />
           ))}
         </span>
       </SettingRow>
       <SettingRow label={t("Open on another machine")}>
-        <ActionButton onClick={() => openDialog(SCREEN_CODE_DIALOG.id)}>{t("Show a code")}</ActionButton>
+        <ActionButton onClick={() => openDialog(BROWSER_CODE_DIALOG.id)}>{t("Show a code")}</ActionButton>
       </SettingRow>
       <SettingRow label={t("Browsers in use")}>
-        <BrowserCount onList={() => openDialog(SCREEN_BROWSERS_DIALOG.id)} />
+        <BrowserCount onList={() => openDialog(BROWSERS_IN_USE_DIALOG.id)} />
       </SettingRow>
     </div>
   )
@@ -100,7 +103,7 @@ export function LanScreenRows({ status }: { status: HostEntrance }) {
 // 使っているブラウザの数と［一覧］（数は描いたときに聞く。聞けなければ数を出さない）
 function BrowserCount({ onList }: { onList: () => void }) {
   const t = useMessages(kit)
-  const { list } = useScreenBrowsers()
+  const { list } = useBrowsersInUse()
   const [count, setCount] = useState<number | "unknown">("unknown")
   useEffect(() => {
     let live = true
@@ -139,13 +142,13 @@ export function CopyButton({ text }: { text: string }) {
 
 const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } as const
 
-type Asked = { state: "asking" } | { state: "got"; code: ScreenCode } | { state: "failed" }
+type Asked = { state: "asking" } | { state: "got"; code: BrowserCode } | { state: "failed" }
 
 // コードのダイアログ
-export function ScreenCodeDialog(_: DialogProps) {
+export function BrowserCodeDialog(_: DialogProps) {
   const t = useMessages(kit)
   const status = useHostStatus()
-  const { code } = useScreenBrowsers()
+  const { code } = useBrowsersInUse()
   const back = useOpenSettings(kit.name("settings"))
   const [asked, setAsked] = useState<Asked>({ state: "asking" })
   const [round, setRound] = useState(0)
@@ -162,9 +165,9 @@ export function ScreenCodeDialog(_: DialogProps) {
       live = false
     }
   }, [code, round])
-  const screen = status === NO_HOST_STATUS ? undefined : status.screen
-  const addr = screen?.addrs[0]
-  const url = addr !== undefined && screen && screen.port !== NO_PORT ? screenUrl(addr, screen.port) : ""
+  const lan = status === NO_HOST_STATUS ? undefined : status.lan
+  const addr = lan?.addrs[0]
+  const url = addr !== undefined && lan && lan.port !== NO_PORT ? screenUrl(addr, lan.port) : ""
   const left = asked.state === "got" ? Math.max(0, Date.parse(asked.code.expiry) - now) : 0
   return (
     <Dialog
@@ -225,9 +228,9 @@ export const minutesSeconds = (ms: number): string => {
 type Listed = { state: "asking" } | { state: "got"; browsers: readonly BrowserInUse[] } | { state: "failed" }
 
 // ブラウザの一覧のダイアログ
-export function ScreenBrowsersDialog(_: DialogProps) {
+export function BrowsersInUseDialog(_: DialogProps) {
   const t = useMessages(kit)
-  const { list, revoke } = useScreenBrowsers()
+  const { list, revoke } = useBrowsersInUse()
   const back = useOpenSettings(kit.name("settings"))
   const [listed, setListed] = useState<Listed>({ state: "asking" })
   const [round, setRound] = useState(0)

@@ -271,6 +271,7 @@ import type { PrintSheetProps } from "./print-preview/ui"
 // ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（ページのタイプの設定のダイアログが使う）
 export { type SettingsPatch, useSettingControls } from "./book-settings/ui"
 export {
+  type BrowserCode,
   type BrowserInUse,
   type EnabledPlugin,
   type FoundHost,
@@ -278,7 +279,7 @@ export {
   type HostPairing,
   type HostPeers,
   type HostRequest,
-  type LanScreen,
+  type LanEntrance,
   NO_FIREWALL,
   NO_HOST_PEERS,
   NO_HOST_STATUS,
@@ -292,13 +293,12 @@ export {
   PEER_UNKNOWN,
   type PeerLive,
   type PeerState,
-  type ScreenCode,
   useAskHosts,
+  useBrowsersInUse,
   useEnabledPlugins,
   useHostPeers,
   useHostStatus,
   usePairedHosts,
-  useScreenBrowsers,
 } from "./host/ui"
 export type { RightSidePanelOpen } from "./right-side-panel/ui"
 export {

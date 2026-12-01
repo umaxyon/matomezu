@@ -20,12 +20,12 @@ import (
 // 画面 cookie: 画面からの入口（screen で包んだ物）は、画面 cookie を持つブラウザの cookie の鍵がある頼みだけを通す。
 // 鍵はブラウザの cookie にだけ置き、常駐は鍵のハッシュだけを持つ。鍵を渡すコードは 2 つ:
 //   - 長いコード: 常駐がブラウザを開くときの URL にだけ載せ、どの返事にも載せない（matomezu open）
-//   - 短いコード: 画面がほかのマシンのブラウザのために出し（画面の口の返事にだけ載せる）、利用者がほかのマシンのブラウザで打つ。1 つだけ持ち、出し直すと前の物は消える。
+//   - 画面コード: 画面がほかのマシンのブラウザのために出し（画面の口の返事にだけ載せる）、利用者がほかのマシンのブラウザで打つ。1 つだけ持ち、出し直すと前の物は消える。
 //     打ち間違いは、打った者を問わずコードごとに数え、上限で消す
 // AI はコードも鍵も受け取れず、自分では画面の頼みを通せない。鍵ごとに、役（CookieRole）と、コードを受けたブラウザの名前と開いた所を持ち、画面の一覧で取り消せる
 
 const (
-	// cookieCodeTTL はcookie のコードが使える長さ（長いコードも短いコードも）
+	// cookieCodeTTL はcookie のコードが使える長さ（長いコードも画面コードも）
 	cookieCodeTTL = 5 * time.Minute
 	// maxCookieKeys は役ごとに持つ鍵の数の上限（最後に使った順に残す）
 	maxCookieKeys = 20
@@ -33,9 +33,9 @@ const (
 	cookieAge = 400 * 24 * time.Hour
 	// cookieUsedEvery は、使った時刻を保存し直す間隔（頼みのたびには書かない）
 	cookieUsedEvery = 10 * time.Minute
-	// shortCodeDigits は短いコードの桁数
+	// shortCodeDigits は画面コードの桁数
 	shortCodeDigits = 6
-	// shortCodeTries は、短いコードを打ち間違えてよい回数（超えたらそのコードは消える）
+	// shortCodeTries は、画面コードを打ち間違えてよい回数（超えたらそのコードは消える）
 	shortCodeTries = 5
 )
 
@@ -56,7 +56,7 @@ type CookieKey struct {
 	Added   time.Time  `json:"added,omitzero"`
 }
 
-// shortCode は短いコードの中身
+// shortCode は画面コードの中身
 type shortCode struct {
 	code   string
 	expiry time.Time
@@ -68,7 +68,7 @@ type shortCode struct {
 type ScreenCookies struct {
 	mu      sync.Mutex
 	codes   map[string]time.Time // 長いコード → 期限
-	short   *shortCode           // 短いコード（無ければ nil）
+	short   *shortCode           // 画面コード（無ければ nil）
 	keys    []CookieKey
 	saved   map[string]time.Time     // ハッシュ → 保存した使った時刻
 	revoked map[string]chan struct{} // ハッシュ → 取り消したら閉じる（その鍵でつないでいる知らせを切る）
@@ -143,7 +143,7 @@ func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
 	return p.addKeyLocked(CookieRoleUser, v, now), true
 }
 
-// NewShortCode は短いコードを作る（前の短いコードは消える）。期限を返す
+// NewShortCode は画面コードを作る（前の画面コードは消える）。期限を返す
 func (p *ScreenCookies) NewShortCode(role CookieRole) (code string, expiry time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -156,7 +156,7 @@ func (p *ScreenCookies) NewShortCode(role CookieRole) (code string, expiry time.
 	return code, p.short.expiry
 }
 
-// RedeemShort は短いコードを 1 度だけ受け付け、コードを出したときの役の新しい鍵を作って返す。
+// RedeemShort は画面コードを 1 度だけ受け付け、コードを出したときの役の新しい鍵を作って返す。
 // 違えば打ち間違いを数え、shortCodeTries を超えたらコードを消す。期限切れ・無いなら false
 func (p *ScreenCookies) RedeemShort(code string, v Visit) (secret string, ok bool) {
 	code = strings.Join(strings.Fields(code), "")
@@ -430,7 +430,7 @@ func (o Options) giveCookie(w http.ResponseWriter, r *http.Request) {
 }
 
 // giveCookieByShortCode は POST /cookie/code（本文 {"code"}。画面 cookie の無いブラウザの開き方の案内から）。
-// 短いコードを受け付けたら鍵を cookie に置いて {"ok": true}、違えば {"ok": false}（数は返さない）
+// 画面コードを受け付けたら鍵を cookie に置いて {"ok": true}、違えば {"ok": false}（数は返さない）
 func (o Options) giveCookieByShortCode(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var in struct {
@@ -447,7 +447,7 @@ func (o Options) giveCookieByShortCode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": ok})
 }
 
-// shortCodeAPI は POST /api/screen/code（画面から）。ほかのマシンのブラウザで打つ短いコードを出す（利用者の役）
+// shortCodeAPI は POST /api/screen/code（画面から）。画面コードを出す（利用者の役）
 func (o Options) shortCodeAPI(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	code, expiry := o.Cookies.NewShortCode(CookieRoleUser)

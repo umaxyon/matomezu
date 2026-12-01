@@ -1,6 +1,8 @@
 // ホストどうしの入口の見た目の部品: 入口の様子・ほかのホストの様子のフックと、ほかのホストについてホストに頼むフック
 import { useMemo } from "react"
 import type {
+  BrowserCode,
+  BrowserListed,
   EnabledPlugin,
   FoundHost as GivenFound,
   HostPairing as GivenPairing,
@@ -8,13 +10,11 @@ import type {
   HostRequest,
   HostStatus,
   LanScreenStatus,
-  ScreenBrowser,
-  ScreenCode,
 } from "../../../store/state"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { NO_AVATAR } from "../settings/user-settings"
 
-export type { EnabledPlugin, HostRequest, ScreenCode } from "../../../store/state"
+export type { BrowserCode, EnabledPlugin, HostRequest } from "../../../store/state"
 
 // ホストどうしの入口の様子がまだ届いていないときの値（useHostStatus）
 export const NO_HOST_STATUS = "none"
@@ -43,12 +43,12 @@ export interface HostEntrance {
   wslProxyAddrs: readonly string[]
   firewall: NonNullable<HostStatus["firewall"]> | typeof NO_FIREWALL
   connect: boolean
-  screen: LanScreen
+  lan: LanEntrance
 }
 
 // プラグインに渡す、LAN の画面の入口（ほかのマシンのブラウザから画面を使う入口）の様子（LanScreenStatus の、無い物を名前の付いた値にした物。
 // addrs はほかのマシンのブラウザが開く番地（開いているときだけ。無ければ空）、firewall はそのポートの規則の様子か NO_FIREWALL、wslProxy は WSLプロキシがそのポートで待つ様子か NO_WSL_PROXY）
-export interface LanScreen {
+export interface LanEntrance {
   open: boolean
   port: number | typeof NO_PORT
   addrs: readonly string[]
@@ -71,7 +71,7 @@ const entranceOf = (s: HostStatus): HostEntrance => ({
   wslProxyAddrs: s.wslProxyAddrs ?? [],
   firewall: s.firewall ?? NO_FIREWALL,
   connect: s.connect === true,
-  screen: {
+  lan: {
     open: s.screen?.open === true,
     port: s.screen?.port ?? NO_PORT,
     addrs: s.screen?.addrs ?? [],
@@ -96,7 +96,7 @@ export const NOT_TOLD: unique symbol = Symbol("not told")
 // 画面 cookie を受けたのがこのマシンのブラウザのときの、開いた所の値（BrowserInUse の from）
 export const ON_THIS_MACHINE: unique symbol = Symbol("on this machine")
 
-// プラグインに渡す、画面 cookie を持つブラウザ 1 つ（ScreenBrowser の、無い物を名前の付いた値にした物）: id（取り消すときに渡す）、
+// プラグインに渡す、画面 cookie を持つブラウザ 1 つ（BrowserListed の、無い物を名前の付いた値にした物）: id（取り消すときに渡す）、
 // browser・os は User-Agent から決めた名前か NOT_TOLD、from はコードを受けた番地か ON_THIS_MACHINE、used は最後に使った時刻（ISO）、current は頼んだブラウザ自身か
 export interface BrowserInUse {
   id: string
@@ -107,7 +107,7 @@ export interface BrowserInUse {
   current: boolean
 }
 
-const browserInUse = (b: ScreenBrowser): BrowserInUse => ({
+const browserInUse = (b: BrowserListed): BrowserInUse => ({
   id: b.id,
   browser: b.browser ?? NOT_TOLD,
   os: b.os ?? NOT_TOLD,
@@ -278,26 +278,26 @@ export const useEnabledPlugins = (): readonly EnabledPlugin[] =>
 // ほかのホストについてホストに頼む（様子は useHostPeers に入る）
 export const useAskHosts = (): ((request: HostRequest) => Promise<void>) => useInstance().askHosts
 
-// ほかのマシンのブラウザについてホストに頼む物: 短いコードを出す（前のコードは使えなくなる）・画面 cookie を持つブラウザの一覧・取り消す（もう無ければ何もしない。どれも頼めなければ投げる）
-export const useScreenBrowsers = (): {
-  code: () => Promise<ScreenCode>
+// ほかのマシンのブラウザについてホストに頼む物: 画面コードを出す（前のコードは使えなくなる）・画面 cookie を持つブラウザの一覧・取り消す（もう無ければ何もしない。どれも頼めなければ投げる）
+export const useBrowsersInUse = (): {
+  code: () => Promise<BrowserCode>
   list: () => Promise<readonly BrowserInUse[]>
   revoke: (id: string) => Promise<void>
 } => {
   const instance = useInstance()
   return useMemo(
     () => ({
-      code: instance.screenCode,
-      list: async () => (await instance.screenBrowsers()).map(browserInUse),
+      code: instance.browserCode,
+      list: async () => (await instance.browsersInUse()).map(browserInUse),
       revoke: async id => {
-        await instance.revokeScreenBrowser(id)
+        await instance.revokeBrowser(id)
       },
     }),
     [instance],
   )
 }
 
-// 短いコードを打って画面 cookie を受ける物（開き方の案内が使う）: can は打てる窓か（HTTPS で開いた窓）、redeem は受けたら true
+// 画面コードを打って画面 cookie を受ける物（開き方の案内が使う）: can は打てる窓か（HTTPS で開いた窓）、redeem は受けたら true
 export const useRedeemCode = (): { can: boolean; redeem: (code: string) => Promise<boolean> } => {
   const instance = useInstance()
   return useMemo(() => ({ can: instance.canRedeemCode(), redeem: instance.redeemCode }), [instance])

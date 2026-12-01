@@ -548,17 +548,9 @@ func (e *hostEntrance) screenRulePort(host int) (int, error) {
 		}
 		return c.Port, nil
 	}
-	free := windowsPortFree(e.rules())
+	rules := e.rules()
 	e.mu.Unlock()
-	port, err := freePortAlso(func(p int) (bool, error) {
-		if p == host {
-			return false, nil
-		}
-		if free == nil {
-			return true, nil
-		}
-		return free(p)
-	})
+	port, err := freeScreenPort(rules, host)
 	if err != nil {
 		return 0, err
 	}
@@ -569,6 +561,20 @@ func (e *hostEntrance) screenRulePort(host int) (int, error) {
 	}
 	e.keepScreenPort(port)
 	return port, nil
+}
+
+// freeScreenPort は、LAN の画面の入口に使える空いている番号（freePortAlso の番号のうち、ホストどうしの入口のポート host と not のどれでもない物）
+func freeScreenPort(rules firewall.Rules, host int, not ...int) (int, error) {
+	free := windowsPortFree(rules)
+	return freePortAlso(func(p int) (bool, error) {
+		if p == host || slices.Contains(not, p) {
+			return false, nil
+		}
+		if free == nil {
+			return true, nil
+		}
+		return free(p)
+	})
 }
 
 // keepScreenPort は、LAN の画面の入口のポートを port にして覚える（e.mu を持って呼ぶ）
