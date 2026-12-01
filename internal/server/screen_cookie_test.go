@@ -185,8 +185,8 @@ func TestScreenFilesNeedNoCookie(t *testing.T) {
 }
 
 // 画面コード: 画面が出し、画面 cookie の無いブラウザが打って鍵を受ける。1 度だけ・期限・出し直すと前の物は消える。
-// 打ち間違いは打った者を問わずコードごとに数え、shortCodeTries 回でコードが消える（正しいコードでも受けない）
-func TestShortCodeGivesACookie(t *testing.T) {
+// 打ち間違いは打った者を問わずコードごとに数え、browserCodeTries 回でコードが消える（正しいコードでも受けない）
+func TestBrowserCodeGivesACookie(t *testing.T) {
 	t.Parallel()
 	p := NewScreenCookies(nil, nil)
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -199,7 +199,7 @@ func TestShortCodeGivesACookie(t *testing.T) {
 			Code   string    `json:"code"`
 			Expiry time.Time `json:"expiry"`
 		}
-		if code != 200 || json.Unmarshal([]byte(body), &out) != nil || len(out.Code) != shortCodeDigits || !out.Expiry.Equal(now.Add(cookieCodeTTL)) {
+		if code != 200 || json.Unmarshal([]byte(body), &out) != nil || len(out.Code) != browserCodeDigits || !out.Expiry.Equal(now.Add(cookieCodeTTL)) {
 			t.Fatalf("code = %d %s", code, body)
 		}
 		return out.Code
@@ -248,7 +248,7 @@ func TestShortCodeGivesACookie(t *testing.T) {
 	}
 	// 打ち間違いが上限に届くと、正しいコードも受けない
 	code = issue()
-	for range shortCodeTries - 1 {
+	for range browserCodeTries - 1 {
 		if ok, _ := redeem(wrong(code)); ok {
 			t.Fatal("a wrong code is taken")
 		}
@@ -257,7 +257,7 @@ func TestShortCodeGivesACookie(t *testing.T) {
 		t.Error("the code is not taken after fewer misses than the limit")
 	}
 	code = issue()
-	for range shortCodeTries {
+	for range browserCodeTries {
 		redeem(wrong(code))
 	}
 	if ok, _ := redeem(code); ok {

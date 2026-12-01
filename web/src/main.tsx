@@ -10,7 +10,7 @@ import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
-import { redeemShortCode } from "./host-client/server"
+import { redeemBrowserCode } from "./host-client/server"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
@@ -36,7 +36,7 @@ const { client, loaded } =
     : await stopWith(
         root,
         UNKNOWN_BROWSER_LAYOUT,
-        location.protocol === "https:" ? { redeemCode: code => redeemShortCode(code) } : {},
+        location.protocol === "https:" ? { redeemCode: code => redeemBrowserCode(code) } : {},
       )
 const store = createMatomezu({
   plugins: BUILTIN_UI,

@@ -40,7 +40,7 @@ export const shownCode = (code: string): string => code.replace(/^(\d{3})(\d{3})
 
 // 「ほかのマシンのブラウザから使う」の項目のビュー: 入口が設定に合わせ終えるまで、切り替えの横に回る印を出す
 // （ファイアウォールで許可する前・許可が効かないときは、合わせ終えないので出さない）
-export function LanScreenSetting({ label, value, onChange }: UserSettingControlProps<boolean>) {
+export function LanEntranceSetting({ label, value, onChange }: UserSettingControlProps<boolean>) {
   const t = useMessages(kit)
   const status = useHostStatus()
   const on = value === true
@@ -64,7 +64,7 @@ const blockedByFirewall = (status: HostEntrance): boolean =>
   status.lan.firewall === "absent" || status.lan.firewall === "ineffective"
 
 // 入のときの行: 開いていれば画面のアドレス・コード・ブラウザ、開けなければ理由
-export function LanScreenRows({ status }: { status: HostEntrance }) {
+export function LanEntranceRows({ status }: { status: HostEntrance }) {
   const t = useMessages(kit)
   const { openDialog } = useActions()
   const lan = status.lan

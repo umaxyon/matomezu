@@ -19,13 +19,13 @@ import (
 
 // 画面 cookie: 画面からの入口（screen で包んだ物）は、画面 cookie を持つブラウザの cookie の鍵がある頼みだけを通す。
 // 鍵はブラウザの cookie にだけ置き、常駐は鍵のハッシュだけを持つ。鍵を渡すコードは 2 つ:
-//   - 長いコード: 常駐がブラウザを開くときの URL にだけ載せ、どの返事にも載せない（matomezu open）
+//   - 常駐がブラウザを開く URL のコード: その URL にだけ載せ、どの返事にも載せない（matomezu open）
 //   - 画面コード: 画面がほかのマシンのブラウザのために出し（画面の口の返事にだけ載せる）、利用者がほかのマシンのブラウザで打つ。1 つだけ持ち、出し直すと前の物は消える。
 //     打ち間違いは、打った者を問わずコードごとに数え、上限で消す
 // AI はコードも鍵も受け取れず、自分では画面の頼みを通せない。鍵ごとに、役（CookieRole）と、コードを受けたブラウザの名前と開いた所を持ち、画面の一覧で取り消せる
 
 const (
-	// cookieCodeTTL はcookie のコードが使える長さ（長いコードも画面コードも）
+	// cookieCodeTTL はcookie のコードが使える長さ（常駐がブラウザを開く URL のコードも画面コードも）
 	cookieCodeTTL = 5 * time.Minute
 	// maxCookieKeys は役ごとに持つ鍵の数の上限（最後に使った順に残す）
 	maxCookieKeys = 20
@@ -33,10 +33,10 @@ const (
 	cookieAge = 400 * 24 * time.Hour
 	// cookieUsedEvery は、使った時刻を保存し直す間隔（頼みのたびには書かない）
 	cookieUsedEvery = 10 * time.Minute
-	// shortCodeDigits は画面コードの桁数
-	shortCodeDigits = 6
-	// shortCodeTries は、画面コードを打ち間違えてよい回数（超えたらそのコードは消える）
-	shortCodeTries = 5
+	// browserCodeDigits は画面コードの桁数
+	browserCodeDigits = 6
+	// browserCodeTries は、画面コードを打ち間違えてよい回数（超えたらそのコードは消える）
+	browserCodeTries = 5
 )
 
 // CookieRole は画面 cookie の役
@@ -56,8 +56,8 @@ type CookieKey struct {
 	Added   time.Time  `json:"added,omitzero"`
 }
 
-// shortCode は画面コードの中身
-type shortCode struct {
+// browserCode は画面コードの中身
+type browserCode struct {
 	code   string
 	expiry time.Time
 	role   CookieRole
@@ -66,14 +66,14 @@ type shortCode struct {
 
 // ScreenCookies は画面 cookie（コードと鍵のハッシュ）。save は鍵の並びが変わったときの保存（無ければ保存しない）
 type ScreenCookies struct {
-	mu      sync.Mutex
-	codes   map[string]time.Time // 長いコード → 期限
-	short   *shortCode           // 画面コード（無ければ nil）
-	keys    []CookieKey
-	saved   map[string]time.Time     // ハッシュ → 保存した使った時刻
-	revoked map[string]chan struct{} // ハッシュ → 取り消したら閉じる（その鍵でつないでいる知らせを切る）
-	save    func([]CookieKey) error
-	now     func() time.Time
+	mu          sync.Mutex
+	codes       map[string]time.Time // 常駐がブラウザを開く URL のコード → 期限
+	browserCode *browserCode         // 画面コード（無ければ nil）
+	keys        []CookieKey
+	saved       map[string]time.Time     // ハッシュ → 保存した使った時刻
+	revoked     map[string]chan struct{} // ハッシュ → 取り消したら閉じる（その鍵でつないでいる知らせを切る）
+	save        func([]CookieKey) error
+	now         func() time.Time
 }
 
 // NewScreenCookies は、保存してあった鍵 keys を持つ画面 cookie を作る（役の無い鍵は、役ができる前に手元で作った物なので利用者の役）
@@ -130,7 +130,7 @@ type Visit struct {
 	From    string
 }
 
-// Redeem は長いコードを 1 度だけ受け付け、新しい鍵（利用者の役）を作って返す。コードが無い・使った・期限切れなら false
+// Redeem は常駐がブラウザを開く URL のコードを 1 度だけ受け付け、新しい鍵（利用者の役）を作って返す。コードが無い・使った・期限切れなら false
 func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -143,42 +143,42 @@ func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
 	return p.addKeyLocked(CookieRoleUser, v, now), true
 }
 
-// NewShortCode は画面コードを作る（前の画面コードは消える）。期限を返す
-func (p *ScreenCookies) NewShortCode(role CookieRole) (code string, expiry time.Time) {
+// NewBrowserCode は画面コードを作る（前の画面コードは消える）。期限を返す
+func (p *ScreenCookies) NewBrowserCode(role CookieRole) (code string, expiry time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
 		panic(err) // 乱数が読めないなら、コードを作れない
 	}
-	code = fmt.Sprintf("%0*d", shortCodeDigits, n.Int64())
-	p.short = &shortCode{code: code, expiry: p.now().Add(cookieCodeTTL), role: role}
-	return code, p.short.expiry
+	code = fmt.Sprintf("%0*d", browserCodeDigits, n.Int64())
+	p.browserCode = &browserCode{code: code, expiry: p.now().Add(cookieCodeTTL), role: role}
+	return code, p.browserCode.expiry
 }
 
-// RedeemShort は画面コードを 1 度だけ受け付け、コードを出したときの役の新しい鍵を作って返す。
-// 違えば打ち間違いを数え、shortCodeTries を超えたらコードを消す。期限切れ・無いなら false
-func (p *ScreenCookies) RedeemShort(code string, v Visit) (secret string, ok bool) {
+// RedeemBrowserCode は画面コードを 1 度だけ受け付け、コードを出したときの役の新しい鍵を作って返す。
+// 違えば打ち間違いを数え、browserCodeTries を超えたらコードを消す。期限切れ・無いなら false
+func (p *ScreenCookies) RedeemBrowserCode(code string, v Visit) (secret string, ok bool) {
 	code = strings.Join(strings.Fields(code), "")
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
-	s := p.short
+	s := p.browserCode
 	if s == nil {
 		return "", false
 	}
 	if !s.expiry.After(now) {
-		p.short = nil
+		p.browserCode = nil
 		return "", false
 	}
 	if subtle.ConstantTimeCompare([]byte(code), []byte(s.code)) != 1 {
 		s.missed++
-		if s.missed >= shortCodeTries {
-			p.short = nil
+		if s.missed >= browserCodeTries {
+			p.browserCode = nil
 		}
 		return "", false
 	}
-	p.short = nil
+	p.browserCode = nil
 	return p.addKeyLocked(s.role, v, now), true
 }
 
@@ -429,9 +429,9 @@ func (o Options) giveCookie(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// giveCookieByShortCode は POST /cookie/code（本文 {"code"}。画面 cookie の無いブラウザの開き方の案内から）。
+// giveCookieByBrowserCode は POST /cookie/code（本文 {"code"}。画面 cookie の無いブラウザの開き方の案内から）。
 // 画面コードを受け付けたら鍵を cookie に置いて {"ok": true}、違えば {"ok": false}（数は返さない）
-func (o Options) giveCookieByShortCode(w http.ResponseWriter, r *http.Request) {
+func (o Options) giveCookieByBrowserCode(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var in struct {
 		Code string `json:"code"`
@@ -440,17 +440,17 @@ func (o Options) giveCookieByShortCode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	secret, ok := o.Cookies.RedeemShort(in.Code, visitOf(r))
+	secret, ok := o.Cookies.RedeemBrowserCode(in.Code, visitOf(r))
 	if ok {
 		setScreenCookie(w, r, secret)
 	}
 	writeJSON(w, map[string]any{"ok": ok})
 }
 
-// shortCodeAPI は POST /api/screen/code（画面から）。画面コードを出す（利用者の役）
-func (o Options) shortCodeAPI(w http.ResponseWriter, _ *http.Request) {
+// browserCodeAPI は POST /api/screen/code（画面から）。画面コードを出す（利用者の役）
+func (o Options) browserCodeAPI(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	code, expiry := o.Cookies.NewShortCode(CookieRoleUser)
+	code, expiry := o.Cookies.NewBrowserCode(CookieRoleUser)
 	writeJSON(w, map[string]any{"code": code, "expiry": expiry})
 }
 

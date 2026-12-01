@@ -192,9 +192,9 @@ function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
   }
 }
 
-// redeemShortCode は、画面 cookie の無いブラウザが、画面コード code を打って画面 cookie を受ける（POST cookie/code）。受けたら true。
+// redeemBrowserCode は、画面 cookie の無いブラウザが、画面コード code を打って画面 cookie を受ける（POST cookie/code）。受けたら true。
 // 違う・期限切れなら false（違った回数は常駐が数える）、つながらなければ投げる
-export async function redeemShortCode(code: string, net: Net = browserNet): Promise<boolean> {
+export async function redeemBrowserCode(code: string, net: Net = browserNet): Promise<boolean> {
   const res = await net.fetch("cookie/code", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
