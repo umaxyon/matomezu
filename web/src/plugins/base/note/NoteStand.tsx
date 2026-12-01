@@ -113,10 +113,10 @@ function NewNote({ stand }: { stand: NewNoteState }) {
   const run = usePerformOrToast(kit.message("The mark was refused"))
   const readArriving = useReadPluginState(kit, MARK_ARRIVING)
   const setArriving = useSetPluginState(kit, MARK_ARRIVING)
-  const markable = useAllowed(MARK_ADD.id).ok
   const rows = useWorkroomRows().filter(r => r.participant !== NO_OCCUPANT)
   const occupied = rows.map(r => r.room.id)
   const recipient = shownRecipient(stand.workroom, occupied)
+  const markable = useAllowed(MARK_ADD.id).ok
   // 選んでいるものとして出す送り先を、送るコマンドが読む値に書いておく
   useEffect(() => {
     if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
@@ -184,7 +184,7 @@ function Recipients({
 }) {
   const t = useMessages(kit)
   const ref = useRef<HTMLDivElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 開いたときに一度だけ
+  // 開いたときに一度だけ
   useEffect(() => {
     ref.current?.querySelector("input:checked")?.closest("label")?.scrollIntoView({ block: "nearest" })
   }, [])

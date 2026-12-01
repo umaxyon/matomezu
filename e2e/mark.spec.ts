@@ -1,28 +1,21 @@
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { joinedAiIn } from "./helpers/ai"
 import { addList, addRow } from "./helpers/list"
+import { pointOut } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
 
 const right = (box: { x: number; width: number } | null) => (box ? box.x + box.width : Number.NaN)
 
-async function pickMark(page: Page, box: ReturnType<typeof items>, kind: string) {
-  await box.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに示す" }).click()
-  const picker = page.getByRole("group", { name: "マークを付ける" })
-  await expect(picker.getByRole("button")).toHaveCount(5)
-  await picker.getByRole("button", { name: kind }).click()
-  await expect(picker).toHaveCount(0)
-}
-
 // 飛んでくる・顔を出す動きは単体のテスト（mark-flight）が見る。ここは動きを減らす設定で、降りた所だけを見る
-test("箱の右クリックの「AIに示す」で 5 つの種類を選ぶスタンドが出て、選んだ鳥が箱の上の辺に乗る。押すと「外す？」が出て、はいで外れる", async ({
+test("箱の右クリックの「AIに伝える」のスタンドの「示す」で、送り先のワークルームの鳥が箱の上の辺に乗る。押すと「外す？」が出て、はいで外れる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
-  await pickMark(page, box, "ツナギドリ")
-  const bird = page.getByRole("button", { name: "ツナギドリ" })
+  await pointOut(page, box)
+  const bird = page.getByRole("button", { name: "e2eへのマーク" })
   await expect(bird).toHaveCount(1)
   // 足元は、押したブロックの上の辺のあたり（箱の中の字を押すと、そのブロックに付ける）
   const b = (await box.locator("[data-block]").boundingBox())!
@@ -41,17 +34,20 @@ test("箱の右クリックの「AIに示す」で 5 つの種類を選ぶスタ
   await expect(bird).toHaveCount(0)
 })
 
-test("1 つの箱のマークは 1 つで、別の種類を選ぶと置き換わる。ほかを押すかポインタが離れると「外す？」が隠れる", async ({
+test("1 つの箱のマークは 1 つで、別の送り先で示すと置き換わり、その送り先の鳥になる。ほかを押すかポインタが離れると「外す？」が隠れる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
-  await pickMark(page, box, "フクロウ")
-  await pickMark(page, box, "ツナギドリ")
-  await expect(page.getByRole("button", { name: "フクロウ" })).toHaveCount(0)
-  const bird = page.getByRole("button", { name: "ツナギドリ" })
+  await joinedAiIn(page, "梟の部屋", "fukurou")
+  await joinedAiIn(page, "燕の部屋", "tsunagidori")
+  await pointOut(page, box, "梟の部屋")
+  await expect(page.getByRole("button", { name: "梟の部屋へのマーク" })).toHaveCount(1)
+  await pointOut(page, box, "燕の部屋")
+  await expect(page.getByRole("button", { name: "梟の部屋へのマーク" })).toHaveCount(0)
+  const bird = page.getByRole("button", { name: "燕の部屋へのマーク" })
   await bird.click()
   const ask = page.getByRole("group", { name: "外す？" })
   await expect(ask).toBeVisible()
@@ -65,18 +61,6 @@ test("1 つの箱のマークは 1 つで、別の種類を選ぶと置き換わ
   await expect(ask).toHaveCount(0)
 })
 
-test("種類を選ぶスタンドは Esc で付けずに閉じる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 200, 150, "一")
-  const box = items(page).filter({ hasText: "一" })
-  await box.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに示す" }).click()
-  const picker = page.getByRole("group", { name: "マークを付ける" })
-  await expect(picker.getByRole("button").first()).toBeFocused()
-  await page.keyboard.press("Escape")
-  await expect(picker).toHaveCount(0)
-})
-
 test("箱の上の辺が画面の外に出ると、鳥はマークポインタ（鳥の顔の丸）に替わって画面の縁に付く。押すと紙がずれて箱が見え、鳥に戻る", async ({
   page,
 }) => {
@@ -84,8 +68,8 @@ test("箱の上の辺が画面の外に出ると、鳥はマークポインタ�
   await page.setViewportSize({ width: 900, height: 560 })
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "一")
-  await pickMark(page, items(page).filter({ hasText: "一" }), "インコ")
-  const bird = page.getByRole("button", { name: "インコ", exact: true })
+  await pointOut(page, items(page).filter({ hasText: "一" }))
+  const bird = page.getByRole("button", { name: "e2eへのマーク", exact: true })
   await expect(bird).toHaveCount(1)
   const stage = (await page.locator("[data-stage]").boundingBox())!
   // 紙を上へずらして、箱を画面の上の外へ出す
@@ -115,8 +99,8 @@ test("リストの中のスクロールで行の上の辺が隠れると、鳥�
   for (const n of [1, 2, 3, 4, 5]) await addRow(page, list, `行 ${n}`)
   const rows = list.locator("ul").locator("..")
   const last = list.getByRole("listitem").last()
-  await pickMark(page, last, "文鳥")
-  const bird = page.getByRole("button", { name: "文鳥", exact: true })
+  await pointOut(page, last)
+  const bird = page.getByRole("button", { name: "e2eへのマーク", exact: true })
   const pointer = page.getByRole("button", { name: "行 5を見せる" })
   await expect(bird).toHaveCount(1)
   // 行の並びを上へ戻して、印を付けた行をリストの下に隠す

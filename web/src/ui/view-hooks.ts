@@ -16,6 +16,7 @@ import { type ArgsOf, noPage, type TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
 import { permittedIn } from "../core/perform-world"
 import { findShape, type ItemPage, NO_ITEM, type PlacedOf } from "../core/placed"
+import { SOURCE, sourceOf } from "../core/record-source"
 import type { BinderEntry, Book } from "../core/schema/book"
 import { type Settings, userSetting } from "../core/settings"
 import { pageWithDraft } from "../core/shown-draft"
@@ -168,7 +169,9 @@ export function useAllowed(action: ActionId, where?: Where | { settings: readonl
     const page = place?.page ?? (shown === NO_PAGE ? undefined : shown)
     const on = { ...(page ? { page } : {}), ...(ids ? { ids: ids.split("\n") } : {}) }
     const changed = settings === undefined ? {} : { settings: settings === "" ? [] : settings.split("\n") }
-    const done = openedAnswer(catalog, action, asked, on, { controlCenter }, changed)
+    // 認可ステップが readsSubjects で読むレコードは、今のレコードから引く（行うときと同じ）
+    const ctx = { controlCenter, [SOURCE]: sourceOf(s.records) }
+    const done = openedAnswer(catalog, action, asked, on, ctx, changed)
     return done.value === true ? OK : (deniedBy(done) ?? NOT_ALLOWED)
   })
   return allowedOf(answer)
