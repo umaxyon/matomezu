@@ -31,11 +31,11 @@ func emptyHub(t *testing.T) *Hub {
 func TestHelloTellsTheBuild(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
-	if e := <-h.Join("").ch; e.name != "hello" || string(e.data) != `{"client":"c1"}` {
+	if e := <-h.Join("").ch; e.name != "hello" || string(e.data) != `{"client":"c1","role":"user"}` {
 		t.Fatalf("before SetBuild: %s %s", e.name, e.data)
 	}
 	h.SetBuild(Build{Version: "1.2.3", DataVersion: 7})
-	if e := <-h.Join("").ch; string(e.data) != `{"build":{"version":"1.2.3","dataVersion":7},"client":"c2"}` {
+	if e := <-h.Join("").ch; string(e.data) != `{"build":{"version":"1.2.3","dataVersion":7},"client":"c2","role":"user"}` {
 		t.Fatalf("after SetBuild: %s", e.data)
 	}
 }
@@ -44,7 +44,7 @@ func TestHelloTellsTheWebPrint(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
 	h.SetBuild(Build{Version: "dev", DataVersion: 7, Web: "abc"})
-	if e := <-h.Join("").ch; string(e.data) != `{"build":{"version":"dev","dataVersion":7,"web":"abc"},"client":"c1"}` {
+	if e := <-h.Join("").ch; string(e.data) != `{"build":{"version":"dev","dataVersion":7,"web":"abc"},"client":"c1","role":"user"}` {
 		t.Fatalf("hello: %s", e.data)
 	}
 }

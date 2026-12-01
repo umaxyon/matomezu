@@ -152,10 +152,10 @@ func Handler(o Options) http.Handler {
 			go o.Stop()
 		}
 	}))
-	mux.Handle("GET /api/data", o.screen(o.data))
-	mux.Handle("GET /api/search", o.screen(o.search(true)))
-	mux.Handle("GET /api/events", o.screen(o.events))
-	mux.Handle("GET /api/plugins/{n}/{file}", o.screen(o.pluginFile))
+	mux.Handle("GET /api/data", o.screenForVisitors(o.data))
+	mux.Handle("GET /api/search", o.screenForVisitors(o.search(true)))
+	mux.Handle("GET /api/events", o.screenForVisitors(o.events))
+	mux.Handle("GET /api/plugins/{n}/{file}", o.screenForVisitors(o.pluginFile))
 	mux.Handle("GET /cookie", http.HandlerFunc(o.giveCookie))
 	mux.HandleLAN("POST /cookie/code", sameOrigin(o.giveCookieByBrowserCode))
 	mux.Handle("POST /api/screen/code", o.screen(o.browserCodeAPI))
@@ -166,10 +166,10 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/plugins/remove", o.auth(o.unlinkPlugin))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
-	mux.Handle("GET /api/assets/{id}", o.screen(o.serveAsset))
+	mux.Handle("GET /api/assets/{id}", o.screenForVisitors(o.serveAsset))
 	mux.Handle("POST /api/view", o.screen(o.view))
-	mux.Handle("POST /api/hold", o.screen(o.hold))
-	mux.Handle("POST /api/asset-pages", o.screen(o.assetPages))
+	mux.Handle("POST /api/hold", o.screenForVisitors(o.hold))
+	mux.Handle("POST /api/asset-pages", o.screenForVisitors(o.assetPages))
 	mux.Handle("POST /api/warnings", o.screen(o.warnings))
 	mux.Handle("POST /api/log", o.screen(o.windowLog))
 	mux.Handle("POST /api/ai-edit-tickets", o.screen(o.aiEditTicket))
@@ -240,7 +240,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/message/approve", o.screen(o.approveMessage))
 	mux.Handle("POST /api/message/cancel", o.screen(o.cancelMessage))
 	mux.Handle("POST /api/unreadable/if-off", o.screen(o.movedIfOff))
-	mux.Handle("POST /api/page-users", o.screen(o.pageUsers))
+	mux.Handle("POST /api/page-users", o.screenForVisitors(o.pageUsers))
 	mux.Handle("GET /api/ai/view", o.ai(o.aiView))
 	mux.Handle("GET /api/ai/books", o.ai(o.aiBooks))
 	mux.Handle("GET /api/ai/books/{id}", o.ai(o.aiBook))
@@ -565,8 +565,14 @@ func (o Options) ownClient(w http.ResponseWriter, r *http.Request, client string
 }
 
 func (o Options) events(w http.ResponseWriter, r *http.Request) {
-	c := o.Hub.Join(hashOf(cookieSecret(r)))
-	defer o.Hub.Leave(c.conn)
+	owner := hashOf(cookieSecret(r))
+	var c *conn
+	if roleOf(r) == CookieRoleVisitor {
+		c = o.Hub.JoinVisitor(owner)
+	} else {
+		c = o.Hub.Join(owner).conn
+	}
+	defer o.Hub.Leave(c)
 	// 画面 cookie を取り消したら、その鍵でつないでいる知らせを切る（ブラウザはつなぎ直して断られ、開き方の案内になる）
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()

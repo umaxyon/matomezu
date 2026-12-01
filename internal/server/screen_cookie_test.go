@@ -136,7 +136,7 @@ func TestCookieCodeIsOnlyInTheBrowserURL(t *testing.T) {
 	}
 }
 
-// 常駐が起こし直されても、保存した鍵のハッシュで通る。鍵は最後に使った順に maxCookieKeys 件まで
+// 常駐が起こし直されても、保存した鍵のハッシュで通る。鍵は最後に使った順に maxCookieKeys の件数まで
 func TestCookieKeysSurviveARestartAndAreLimited(t *testing.T) {
 	t.Parallel()
 	var saved []CookieKey
@@ -151,19 +151,19 @@ func TestCookieKeysSurviveARestartAndAreLimited(t *testing.T) {
 	if !again.Check(first) || again.Check("other") || again.Check("") {
 		t.Error("the restarted cookies does not know the key")
 	}
-	for range maxCookieKeys {
+	for range maxCookieKeys[CookieRoleUser] {
 		now = now.Add(time.Minute)
 		p.Redeem(p.NewCode(), Visit{})
 	}
-	if len(saved) != maxCookieKeys {
-		t.Fatalf("keys = %d; want %d", len(saved), maxCookieKeys)
+	if len(saved) != maxCookieKeys[CookieRoleUser] {
+		t.Fatalf("keys = %d; want %d", len(saved), maxCookieKeys[CookieRoleUser])
 	}
 	if p.Check(first) {
 		t.Error("the oldest key is kept")
 	}
 	// 使うと最後に使った時刻が新しくなり、残る
 	kept, _ := p.Redeem(p.NewCode(), Visit{})
-	for range maxCookieKeys - 1 {
+	for range maxCookieKeys[CookieRoleUser] - 1 {
 		now = now.Add(time.Minute)
 		p.Check(kept)
 		p.Redeem(p.NewCode(), Visit{})
