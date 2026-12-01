@@ -1,6 +1,7 @@
 // 文字の幅と折り返し: 幅はフォントのデータの表（noto-sans-jp.ts）を足し合わせて出し、ブラウザには測らせない。
 // 折り返しもここで決め、画面は行ごとに分けて描く（ブラウザには折り返させない）。どこで計算しても同じ行になる
 
+import { emojiSequence, graphemes } from "./graphemes"
 import { NOTO_SANS_JP } from "./noto-sans-jp"
 
 export type Weight = 400 | 700
@@ -46,10 +47,18 @@ function units(cp: number, weight: Weight): number {
   return missing(cp)
 }
 
+// 見た目の 1 字の幅（1 em を 1000 にした値）。絵文字の並びは、どの絵柄でも 1 em。ほかは符号ごとの幅を足す
+function glyphUnits(g: string, weight: Weight): number {
+  if (emojiSequence(g)) return 1000
+  let sum = 0
+  for (const ch of g) sum += units(ch.codePointAt(0) as number, weight)
+  return sum
+}
+
 // 文字列の幅（px）
 export function textWidth(text: string, font: Font): number {
   let sum = 0
-  for (const ch of text) sum += units(ch.codePointAt(0) as number, font.weight)
+  for (const g of graphemes(text)) sum += glyphUnits(g, font.weight)
   return (sum * font.size) / 1000
 }
 
@@ -91,9 +100,8 @@ const trimEnd = (s: string) => s.replace(/ +$/, "")
 // 幅を足し合わせたときの小数の誤差で、ちょうど収まる行をはみ出しにしないための遊び（px）
 export const SLACK = 0.001
 
-// 1 字の幅（px）
-export const charWidth = (ch: string, font: Font) =>
-  (units(ch.codePointAt(0) as number, font.weight) * font.size) / 1000
+// 見た目の 1 字（graphemes で割った物）の幅（px）
+export const charWidth = (ch: string, font: Font) => (glyphUnits(ch, font.weight) * font.size) / 1000
 
 // 1 段落の字 chars（字ごとの幅 widths）を幅 width（px）の行に分け、行ごとの字の範囲を返す。行の終わりの空白は数えずに落とし、
 // 折り返した行の頭の空白も落とす。禁則に合う切れ目が無いか、禁則で次の行へ送ると次の行に収まらなければ、禁則を見ずに折る。1 行に収まらない語は字で切る
@@ -163,7 +171,7 @@ export function breakParagraph(chars: readonly string[], widths: readonly number
 // 文を幅 width（px）の行に分ける。改行はそのまま行を分ける
 export function wrap(text: string, width: number, font: Font): string[] {
   return text.split("\n").flatMap(p => {
-    const chars = [...p]
+    const chars = graphemes(p)
     const widths = chars.map(ch => charWidth(ch, font))
     return breakParagraph(chars, widths, width).map(([a, b]) => chars.slice(a, b).join(""))
   })
@@ -171,9 +179,9 @@ export function wrap(text: string, width: number, font: Font): string[] {
 
 export const ELLIPSIS = "…"
 
-// 文を max 字までにする（改行は空白にし、超えたら max 字で切って … を足す。字はコードポイントで数える）
+// 文を max 字までにする（改行は空白にし、超えたら max 字で切って … を足す。字は見た目の 1 字で数える）
 export function clampChars(text: string, max: number): string {
-  const chars = [...text.replace(/\s*\n\s*/g, " ").trim()]
+  const chars = graphemes(text.replace(/\s*\n\s*/g, " ").trim())
   return chars.length <= max ? chars.join("") : trimEnd(chars.slice(0, max).join("")) + ELLIPSIS
 }
 
@@ -181,7 +189,7 @@ export function clampChars(text: string, max: number): string {
 export function clampLines(lines: readonly string[], max: number, width: number, font: Font): string[] {
   if (lines.length <= max) return [...lines]
   const kept = lines.slice(0, max)
-  const chars = [...(kept[max - 1] as string)]
+  const chars = graphemes(kept[max - 1] as string)
   while (chars.length > 0 && textWidth(chars.join("") + ELLIPSIS, font) > width + SLACK) chars.pop()
   kept[max - 1] = trimEnd(chars.join("")) + ELLIPSIS
   return kept

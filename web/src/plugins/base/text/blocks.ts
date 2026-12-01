@@ -6,6 +6,7 @@
 
 import { z } from "zod"
 import { type BodyColumn, FULL_WIDTH } from "./caption-body"
+import { graphemes } from "./graphemes"
 import {
   clampRich,
   joinedRich,
@@ -129,7 +130,7 @@ export function blocksPlaceWidth(blocks: readonly BlockLook[]): number {
   const shown: Run[] = []
   const line = first.lines === "single" ? joinedRich(first.text) : (parseRich(first.text)[0] ?? [])
   for (const r of line) {
-    const chars = [...r.text].slice(0, left)
+    const chars = graphemes(r.text).slice(0, left)
     if (chars.length === 0) break
     shown.push({ ...r, text: chars.join("") })
     left -= chars.length
