@@ -328,7 +328,6 @@ test("matomezu が出す名前", () => {
     "survivesRenewedIds",
     "textColorId",
     "textColorRef",
-    "textForLines",
     "textNew",
     "textPatch",
     "textProps",

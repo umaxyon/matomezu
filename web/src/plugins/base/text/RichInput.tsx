@@ -1,8 +1,9 @@
 // 本文の装飾を見たまま編集する入力Form（contenteditable）。記号は見せず、太字・文字の色の区切りを span で描き、書き換えるたびに本文の文字列（rich.ts の記号の形）に戻して onChange に渡す。
 // 字の並びと装飾は edit.ts で扱い、位置は平文の位置。value が外から変わったときだけ描き直す（打っている間の字の並びは入力Form のものを正とする）。
-// ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
+// ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に。newlineMarks なら改行のまま）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
-// 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける
+// 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける。
+// newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -48,6 +49,7 @@ export function RichInput({
   onChange,
   onCompose,
   multiline,
+  newlineMarks = false,
   maxLength = Number.POSITIVE_INFINITY,
   accepts,
   id,
@@ -66,6 +68,7 @@ export function RichInput({
   onChange: (text: string) => void
   onCompose?: (text: string | typeof NOT_COMPOSING) => void // 変換中の字（確定する前）。変換を終えたら NOT_COMPOSING
   multiline: boolean
+  newlineMarks?: boolean // 1 行でも字の改行を残し、↵ の印で見せる
   maxLength?: number
   accepts?: (text: string) => boolean // 書き換えた本文（記号の形）を受け付けるか。受け付けなければ取り消す
   id?: string
@@ -131,8 +134,13 @@ export function RichInput({
     change.current(emitted.current)
   }
 
-  // 外から value が変わったら描き直す（自分が渡した値なら描き直さない）
+  // 外から value が変わったら描き直す（自分が渡した値なら描き直さない）。1 行と複数行が替わったら、改行の見せ方を替えて描き直す
+  const lines = useRef(multiline)
   useLayoutEffect(() => {
+    if (lines.current !== multiline) {
+      lines.current = multiline
+      if (value === emitted.current) draw(chars.current, selectionOf(el.current))
+    }
     if (value === emitted.current) return
     emitted.current = value
     steps.current = { past: [], future: [] }
@@ -226,7 +234,7 @@ export function RichInput({
     const onPaste = (e: ClipboardEvent) => {
       e.preventDefault()
       const text = (e.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n")
-      replace(multiline ? text : text.replace(/\n/g, " "))
+      replace(multiline || newlineMarks ? text : text.replace(/\n/g, " "))
     }
     root.addEventListener("beforeinput", onBeforeInput)
     root.addEventListener("input", onInput)
@@ -274,17 +282,32 @@ export function RichInput({
   )
 }
 
+// 1 行の入力Formで改行の所に出す印
+const NEWLINE_MARK = "↵"
+
 interface Snapshot {
   chars: StyledChar[]
   sel: Selection
 }
 
-// 字の並びを、装飾の続きごとの span にして描く（太字は data-bold、色は data-color。改行は字のまま、終わりの改行の後ろには br を置いて行を見せる）
+// 字の並びを、装飾の続きごとの span にして描く（太字は data-bold、色は data-color。改行は字のまま、終わりの改行の後ろには br を置いて行を見せる）。
+// 1 行の入力Formの改行は、書き換えられない ↵ の印（data-newline）にする
 function paint(root: HTMLElement, chars: readonly StyledChar[]) {
   root.replaceChildren()
+  const single = root.getAttribute("aria-multiline") === "false"
   let span: HTMLSpanElement | null = null
   let last: Style | null = null
   for (const c of chars) {
+    if (single && c.ch === "\n") {
+      const mark = document.createElement("span")
+      mark.dataset.newline = "true"
+      mark.contentEditable = "false"
+      mark.textContent = NEWLINE_MARK
+      mark.style.opacity = "0.5"
+      root.append(mark)
+      span = null
+      continue
+    }
     if (!span || !last || last.bold !== c.bold || last.color !== c.color) {
       span = document.createElement("span")
       if (c.bold) {
@@ -314,11 +337,13 @@ function readChars(root: Node, multiline: boolean, tail = true): StyledChar[] {
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     last = n
     if (n instanceof HTMLElement) {
+      if (n.dataset.newline === "true") newline()
       if (!multiline) continue
       if (n.tagName === "BR") newline()
       else if ((n.tagName === "DIV" || n.tagName === "P") && out.length > 0 && out.at(-1)?.ch !== "\n") newline()
       continue
     }
+    if ((n as Text).parentElement?.closest("[data-newline]")) continue
     const span = (n as Text).parentElement?.closest("span")
     const inside = span && root.contains(span) ? span : null
     const style: Style = { bold: inside?.dataset.bold === "true", color: inside?.dataset.color ?? null }
