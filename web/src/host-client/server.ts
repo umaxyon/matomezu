@@ -528,7 +528,7 @@ export function serverClient(net: Net = browserNet): HostClient {
               act,
               actions: e.actions ?? [],
               ...(e.library ? { library: e.library } : {}),
-              ...(e.followedOnly ? { followedOnly: e.followedOnly } : {}),
+              ...(e.actionRows ? { actionRows: e.actionRows } : {}),
               pages: e.pages.map(p => p.id),
             }
           : undefined,
