@@ -1,5 +1,5 @@
 // 問いの図: スクラップを、置いた所の幅に収まるよう縮めて描く（大きくはしない）。高さは図の縦横の比のまま。
-// AI は問いの画面で図が何 px で出るかを知らないので、切り抜いた所がまるごと見えるよう、ここで合わせる
+// AI は問いの画面で図が何 px で出るかを知らないので、切り抜いた所がまるごと見えるよう、ここで合わせる（広い窓での幅は ask.ts の FIGURE_WIDTH）
 import { useLayoutEffect, useRef, useState } from "react"
 import { type Scrap, scrapSize } from "../../../base"
 import { ScrapView } from "../../../base/ui"
