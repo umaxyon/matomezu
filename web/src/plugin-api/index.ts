@@ -68,8 +68,13 @@ export type { AnnotationDef } from "../core/def/annotation"
 export type { EnumDef, EnumValueDef } from "../core/def/enum"
 export type {
   BackyardFollow,
+  EntryChangeKind,
+  EntryFollowStepDef,
+  EntryPlace,
+  EntryWatch,
   FollowContext,
   FollowedChange,
+  FollowedEntryChange,
   FollowedRecord,
   FollowOut,
   FollowStepDef,
