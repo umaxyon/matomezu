@@ -1,9 +1,17 @@
 // チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す・ロックを外すは利用者だけ
 import { z as zod } from "zod"
 import { type ActionContext, type Actor, isUser, NO_WORKROOM, type Payload, workroomOfActor } from "../../../plugin-api"
-import { AFTER_SWITCH, type AfterSwitch, isAdminActor, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
+import { isAdminActor, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
 import { byOf, type Records, readsBy, recordIn, workroomsOf } from "../by"
-import { CURRENT_WORK, currentWorkSet } from "../current-work/work"
+import {
+  CURRENT_WORK,
+  type CurrentWork,
+  currentWorksOf,
+  currentWorkWrite,
+  READS_CURRENT_WORK,
+  switchedWork,
+  withWaitTickets,
+} from "../current-work/work"
 import { kit } from "../kit"
 import { firstWorkingLane, inDoneLane, inWorkingLane, laneToWorkOn, PROJECT, type Project, UNSORTED } from "../project"
 import { projectOf } from "../project/actions"
@@ -92,23 +100,26 @@ function assignedMessages(
     }))
 }
 
-// 担当に新しく入れたワークルームのカレントワークを、このチケットにする指定（makeCurrent。afterSwitch はそのあと始めるか待つか）
-const MAKE_CURRENT_ARG = zod.enum(AFTER_SWITCH).optional()
+// 担当に新しく入れたワークルームのカレントワークを、このチケットにする指定（makeCurrent）
+const MAKE_CURRENT_ARG = zod.literal(true).optional()
+// 待機指定するワークルーム（担当のうち、このチケットがカレントワークになったら AI が利用者の指示を待つ物。id か名前）
+const WAITING_ARG = zod.array(zod.string().min(1)).optional()
 const MAKE_CURRENT_TEXT =
-  "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). makeCurrent (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees, even when they have current work (that work stays assigned to them, as with ticket-start): start has their AI start it without waiting (also after its conversation is cleared), wait has it wait for the user's instructions (use wait when the user asked so). With makeCurrent, the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
+  "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent, the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
+const WAITING_UPDATE_TEXT =
+  "In ticket-update, waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work)."
 
-// makeCurrent のときの、レーンと、カレントワークを書く others（指定が無ければ lane のまま、others は空）。
+// makeCurrent のときの、レーンと、カレントワークをこのチケットにするワークルーム（指定が無ければ lane のまま、ワークルームは無し）。
 // lane は指定が無いときのレーン、given は引数でレーンを指したか、added は担当に新しく入れたワークルーム
 function makeCurrentFor(
-  afterSwitch: AfterSwitch | undefined,
+  makeCurrent: true | undefined,
   ctx: Records & Pick<ActionContext, "actor">,
   project: Project,
   lane: string,
   given: boolean,
-  ticket: string,
   added: readonly string[],
-): { lane: string; others: ReturnType<typeof currentWorkSet>[] } | { declined: string } {
-  if (afterSwitch === undefined) return { lane, others: [] }
+): { lane: string; rooms: readonly string[] } | { declined: string } {
+  if (makeCurrent === undefined) return { lane, rooms: [] }
   if (!isUser(ctx.actor) && !isAdminActor(ctx.actor, ctx))
     return { declined: "makeCurrent is only for the administrator's AI and the user: ask the administrator" }
   if (added.length === 0) return { declined: "makeCurrent needs a workroom newly added to the assignees" }
@@ -116,7 +127,49 @@ function makeCurrentFor(
     return { declined: "with makeCurrent, give a working lane or leave lane out" }
   const working = laneToWorkOn(project, lane)
   if (typeof working !== "string") return working
-  return { lane: working, others: added.map(w => currentWorkSet(w, ticket, afterSwitch)) }
+  return { lane: working, rooms: added }
+}
+
+// 待機指定（waitingAssignees の refs。無ければ変えない）と makeCurrent（rooms をこのチケットにする）の、カレントワークの書き込み（ワークルームごとに 1 件）。
+// ticket はチケットの id、assignees は変えたあとの担当、works は読んだカレントワーク。
+// 担当でないワークルーム・カレントワークが既にこのチケットのワークルームに新しく付けるのは断る。管理者の AI と利用者でなければ、自分のワークルームのほかの印を変えると断る
+function currentWorkWritesFor(
+  ctx: Records & Pick<ActionContext, "actor">,
+  ticket: string,
+  refs: readonly string[] | undefined,
+  assignees: readonly string[],
+  rooms: readonly string[],
+): ReturnType<typeof currentWorkWrite>[] | { declined: string } {
+  const works = currentWorksOf(ctx)
+  const prev = (room: string): CurrentWork | undefined => works.find(w => w.id === room)
+  const next = new Map<string, CurrentWork>()
+  if (refs !== undefined) {
+    const picked = pickAll(refs, [], ref => resolve(ref, workroomsOf(ctx), "workroom"), "a workroom is there twice")
+    if ("declined" in picked) return picked
+    if (picked.ids.some(w => !assignees.includes(w)))
+      return { declined: "waitingAssignees are workrooms among the assignees" }
+    const own = workroomOfActor(ctx.actor)
+    const anyRoom = isUser(ctx.actor) || isAdminActor(ctx.actor, ctx)
+    for (const room of assignees) {
+      const was = prev(room)
+      const marked = was?.waitTickets?.includes(ticket) ?? false
+      const wanted = picked.ids.includes(room)
+      if (marked === wanted) continue
+      if (!anyRoom && room !== own)
+        return {
+          declined:
+            "only the administrator's AI and the user set waitingAssignees for other workrooms: an AI sets it only for its own workroom",
+        }
+      if (wanted && was?.ticket === ticket)
+        return {
+          declined: "the ticket is already the current work of a workroom in waitingAssignees: it cannot wait now",
+        }
+      const waits = was?.waitTickets ?? []
+      next.set(room, withWaitTickets(room, was, wanted ? [...waits, ticket] : waits.filter(t => t !== ticket)))
+    }
+  }
+  for (const room of rooms) next.set(room, switchedWork(room, ticket, next.get(room) ?? prev(room)))
+  return [...next.values()].map(currentWorkWrite)
 }
 
 // レーンを指さずに担当を before から after に変えたときの、チケットのレーン（変える前は lane）。
@@ -140,8 +193,8 @@ export const TICKET_ADD = kit.defineAction({
   writes: [CURRENT_WORK.id],
   reads: (args, actor) => [
     { subject: PROJECT.id, id: args.project },
-    ...(args.assignees?.length || args.makeCurrent ? [READS_WORKROOM_KEYS] : []),
-    ...(args.makeCurrent ? [READS_ADMIN] : []),
+    ...(args.assignees?.length || args.makeCurrent || args.waitingAssignees ? [READS_WORKROOM_KEYS] : []),
+    ...(args.makeCurrent || args.waitingAssignees ? [READS_ADMIN, READS_CURRENT_WORK] : []),
     ...readsBy(actor),
   ],
   args: zod.strictObject({
@@ -154,6 +207,7 @@ export const TICKET_ADD = kit.defineAction({
     priority: zod.enum(PRIORITIES).optional(),
     volume: zod.enum(VOLUMES).optional(),
     makeCurrent: MAKE_CURRENT_ARG,
+    waitingAssignees: WAITING_ARG,
   }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
@@ -168,8 +222,10 @@ export const TICKET_ADD = kit.defineAction({
     if ("declined" in assignees) return assignees
     const assumed = args.lane === undefined ? laneForNewAssignees(project, picked.id, [], assignees.ids) : picked.id
     const id = ctx.newId()
-    const made = makeCurrentFor(args.makeCurrent, ctx, project, assumed, args.lane !== undefined, id, assignees.ids)
+    const made = makeCurrentFor(args.makeCurrent, ctx, project, assumed, args.lane !== undefined, assignees.ids)
     if ("declined" in made) return made
+    const others = currentWorkWritesFor(ctx, id, args.waitingAssignees, assignees.ids, made.rooms)
+    if ("declined" in others) return others
     const lane = made.lane
     if (!ctx.number) return null
     const createdBy = byOf(ctx.actor, ctx)
@@ -189,18 +245,10 @@ export const TICKET_ADD = kit.defineAction({
       updatedAt: ctx.now,
       tags: tags.ids,
     }
-    const messages = assignedMessages(
-      ctx.actor,
-      [],
-      ticket.assignees,
-      ticket,
-      project,
-      workroomsOf(ctx),
-      made.others.map(o => o.id),
-    )
+    const messages = assignedMessages(ctx.actor, [], ticket.assignees, ticket, project, workroomsOf(ctx), made.rooms)
     return {
       next: ticket,
-      ...(made.others.length > 0 ? { others: made.others } : {}),
+      ...(others.length > 0 ? { others } : {}),
       ...(messages.length > 0 ? { payloads: messages } : {}),
       result: {
         ticket: ticket.id,
@@ -238,13 +286,13 @@ function nextBody(
 export const TICKET_UPDATE = kit.defineAction({
   id: "ticket-update",
   title: "update ticket",
-  aiDescription: `Change the name, the body, the priority, the volume (as in ticket-add), the lane, the tags or the assignees of the ticket named by on.record. tags is the whole new list of tags (empty: no tag). assignees is the whole new list of workrooms by their ids or names, in order (the first is the lead; no workroom twice, each a workroom that is there; a workroom that was removed stays on the ticket until the list is changed). The same rules as ticket-add apply to the lane and the tags, by their ids or names; a ticket cannot be moved into the done lane here (use ticket-complete), and a ticket in the done lane takes no assignees until it is moved out (a tag that is not enabled any more, or was removed, can stay on the ticket until the list is changed). Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line. When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend. ${MAKE_CURRENT_TEXT}`,
+  aiDescription: `Change the name, the body, the priority, the volume (as in ticket-add), the lane, the tags or the assignees of the ticket named by on.record. tags is the whole new list of tags (empty: no tag). assignees is the whole new list of workrooms by their ids or names, in order (the first is the lead; no workroom twice, each a workroom that is there; a workroom that was removed stays on the ticket until the list is changed). The same rules as ticket-add apply to the lane and the tags, by their ids or names; a ticket cannot be moved into the done lane here (use ticket-complete), and a ticket in the done lane takes no assignees until it is moved out (a tag that is not enabled any more, or was removed, can stay on the ticket until the list is changed). Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line. When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend. ${MAKE_CURRENT_TEXT} ${WAITING_UPDATE_TEXT}`,
   target: TICKET.id,
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id],
   reads: args => [
-    ...(args.assignees?.length || args.makeCurrent ? [READS_WORKROOM_KEYS] : []),
-    ...(args.makeCurrent ? [READS_ADMIN] : []),
+    ...(args.assignees?.length || args.makeCurrent || args.waitingAssignees ? [READS_WORKROOM_KEYS] : []),
+    ...(args.makeCurrent || args.waitingAssignees ? [READS_ADMIN, READS_CURRENT_WORK] : []),
   ],
   args: zod.strictObject({
     name: zod.string().trim().min(1).max(TICKET_NAME_MAX).optional(),
@@ -260,6 +308,7 @@ export const TICKET_UPDATE = kit.defineAction({
     tags: zod.array(zod.string().min(1)).optional(),
     assignees: zod.array(zod.string().min(1)).optional(),
     makeCurrent: MAKE_CURRENT_ARG,
+    waitingAssignees: WAITING_ARG,
   }),
   run: (now, args, ctx) => {
     if (now === "none") return null
@@ -278,15 +327,7 @@ export const TICKET_UPDATE = kit.defineAction({
     const added = (assignees?.ids ?? []).filter(w => !now.assignees.includes(w))
     const assumed =
       picked?.id ?? (assignees ? laneForNewAssignees(project, now.lane, now.assignees, assignees.ids) : undefined)
-    const made = makeCurrentFor(
-      args.makeCurrent,
-      ctx,
-      project,
-      assumed ?? now.lane,
-      picked !== undefined,
-      now.id,
-      added,
-    )
+    const made = makeCurrentFor(args.makeCurrent, ctx, project, assumed ?? now.lane, picked !== undefined, added)
     if ("declined" in made) return made
     const lane = args.makeCurrent ? made.lane : assumed
     if (assignees && assignees.ids.length > 0 && inDoneLane(project, lane ?? now.lane))
@@ -307,7 +348,10 @@ export const TICKET_UPDATE = kit.defineAction({
     const changed = (Object.keys(next) as (keyof Ticket)[]).some(
       k => JSON.stringify(next[k]) !== JSON.stringify(now[k]),
     )
-    if (!changed) return { next: now, result: {} }
+    const others = currentWorkWritesFor(ctx, now.id, args.waitingAssignees, next.assignees, made.rooms)
+    if ("declined" in others) return others
+    // 待機指定はカレントワークに持つので、それだけを変えたらチケットは変えない（更新の時刻も動かさない）
+    if (!changed) return { next: now, ...(others.length > 0 ? { others } : {}), result: {} }
     const messages = assignedMessages(
       ctx.actor,
       now.assignees,
@@ -315,11 +359,11 @@ export const TICKET_UPDATE = kit.defineAction({
       next,
       project,
       workroomsOf(ctx),
-      made.others.map(o => o.id),
+      made.rooms,
     )
     return {
       next: { ...next, updatedAt: ctx.now },
-      ...(made.others.length > 0 ? { others: made.others } : {}),
+      ...(others.length > 0 ? { others } : {}),
       ...(messages.length > 0 ? { payloads: messages } : {}),
       result: {},
     }
