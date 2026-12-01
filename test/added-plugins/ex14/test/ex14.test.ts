@@ -85,3 +85,20 @@ test("棚が閉じられると、同じ 1 回で、その棚のスタンプに�
     ["◎", false],
   ])
 })
+
+test("図面のページを作る・名前を変える・完全に消すと、同じ 1 回で名前の写しが直る（ブック・ページを見るフォローステップ）", () => {
+  const instance = make()
+  const perform = instance.actions.perform as unknown as (
+    id: string,
+    args: unknown,
+    on?: { book?: string; page?: string },
+  ) => { ok: boolean; result?: Record<string, string> }
+  const titles = () => instance.state.getState().records["ex14:page-title"] ?? {}
+  const book = perform("@matomezu/base:book-create", { title: "本" }).result?.book ?? ""
+  const page =
+    perform("@matomezu/base:page-add", { type: "@matomezu/drawing:drawing", title: "図 1" }, { book }).result?.page ??
+    ""
+  expect(titles()[page]).toEqual({ id: page, title: "図 1" })
+  expect(perform("@matomezu/base:page-update", { title: "図 2" }, { page }).ok).toBe(true)
+  expect(titles()[page]).toEqual({ id: page, title: "図 2" })
+})

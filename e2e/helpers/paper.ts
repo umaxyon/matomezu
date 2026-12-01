@@ -35,15 +35,16 @@ export async function onPaper(page: Page, x: number, y: number) {
   return { x: at.x + x, y: at.y + y }
 }
 
-// 開いている箱の追加のダイアログで、キャプションを入れて追加する
-export async function confirmBox(page: Page, caption = "") {
-  const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
-  await dialog.getByLabel("キャプション", { exact: true }).fill(caption)
-  await dialog.getByRole("button", { name: "追加" }).click()
-  await expect(dialog).toBeHidden()
+// その場で書いている箱のブロック（置いた直後の最初のブロック・＋文追加のブロック）に字 text を書き、Escape で書き終える（空なら「箱」）
+export async function confirmBox(page: Page, text = "") {
+  const writer = page.getByLabel("ブロックを書く")
+  await expect(writer).toBeFocused()
+  await page.keyboard.type(text || "箱")
+  await page.keyboard.press("Escape")
+  await expect(writer).toBeHidden()
 }
 
-// 箱のツールを押し、紙の (x, y) に、キャプションを付けた箱を置く
+// 箱のツールを押し、紙の (x, y) に、最初のブロックに字 caption を書いた箱を置く（置いた箱を選んだまま）
 export async function addBox(page: Page, x: number, y: number, caption = "") {
   await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, x, y)
@@ -51,14 +52,9 @@ export async function addBox(page: Page, x: number, y: number, caption = "") {
   await confirmBox(page, caption)
 }
 
-// 本文を入れた箱を置き、選んだままにする
+// 「見出し」と本文 BODY の 2 つのブロックを書いた箱を置き、選んだままにする
 export async function addBodyBox(page: Page) {
-  await pickFooterMenuTool(page, "箱")
-  const at = await onPaper(page, 120, 120)
-  await page.mouse.click(at.x, at.y)
-  const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
-  await dialog.getByLabel("キャプション", { exact: true }).fill("見出し")
-  await dialog.getByLabel("本文", { exact: true }).fill(BODY)
-  await dialog.getByRole("button", { name: "追加" }).click()
-  await expect(dialog).toBeHidden()
+  await addBox(page, 120, 120, "見出し")
+  await page.getByRole("button", { name: "＋文追加" }).click()
+  await confirmBox(page, BODY)
 }

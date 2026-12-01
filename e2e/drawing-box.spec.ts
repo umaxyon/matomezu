@@ -1,6 +1,6 @@
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { footerMenuTool, pickFooterMenuTool } from "./helpers/footer-menu"
-import { keyLabel } from "./helpers/keys"
+import { keyLabel, TO_TEXT_END, TO_TEXT_START } from "./helpers/keys"
 import { addBodyBox, addBox, confirmBox, items, onPaper, zoomOf } from "./helpers/paper"
 import { BODY, coreWidthOf } from "./text-widths"
 
@@ -96,78 +96,58 @@ test("ハンドの道具の間は、紙の外でも箱の上でもポインタ�
   expect(await cursor(`${stage} [data-item]`)).toBe("grab")
 })
 
-test("追加のダイアログは見出しの右にキャンセルと追加を並べ、キャンセルでは置かない。区切り線は初めは切れていて、本文が無くても入れられ、Enter で追加する", async ({
+// 箱のブロックを書く入力Form
+const writer = (page: Page) => page.getByLabel("ブロックを書く")
+
+test("箱を置くと、すぐ最初のブロックを書く。何も書かずに Escape で終えると箱は残らず、書いて終えると置いた箱を選んだまま", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
-  const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
-  const title = (await dialog.getByRole("heading", { name: "ボックスの追加" }).boundingBox())!
-  const cancel = (await dialog.getByRole("button", { name: "キャンセル" }).boundingBox())!
-  const add = (await dialog.getByRole("button", { name: "追加" }).boundingBox())!
-  expect(Math.abs(cancel.y + cancel.height / 2 - (title.y + title.height / 2))).toBeLessThan(4)
-  expect(cancel.x).toBeGreaterThan(title.x + title.width)
-  expect(add.x).toBeGreaterThan(cancel.x)
-  await expect(dialog.getByLabel("キャプション", { exact: true })).toBeFocused()
-  await dialog.getByRole("button", { name: "キャンセル" }).click()
-  await expect(dialog).toBeHidden()
+  await expect(writer(page)).toBeFocused()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(writer(page)).toBeHidden()
   await expect(items(page)).toHaveCount(0)
-  await expect(await footerMenuTool(page, "箱")).toHaveAttribute("aria-pressed", "false")
 
-  await pickFooterMenuTool(page, "箱")
-  await page.mouse.click(at.x, at.y)
-  const rule = dialog.getByRole("switch", { name: "区切り線" })
-  await expect(rule).toHaveAttribute("aria-checked", "false")
-  await dialog.getByLabel("本文", { exact: true }).fill("一行目\n二行目")
-  await expect(rule).toHaveAttribute("aria-checked", "false")
-  await dialog.getByLabel("本文", { exact: true }).fill("")
-  await rule.click()
-  await expect(rule).toHaveAttribute("aria-checked", "true")
-  await dialog.getByLabel("キャプション", { exact: true }).fill("見出し")
-  await dialog.getByLabel("キャプション", { exact: true }).press("Enter")
-  await expect(dialog).toBeHidden()
+  await addBox(page, 200, 150, "見出し")
   await expect(items(page)).toHaveCount(1)
-  await expect(items(page).locator("hr")).toHaveCount(1) // 本文が無くても区切り線を引く
+  await expect(items(page)).toHaveText("見出し")
+  await expect(items(page)).toHaveAttribute("data-selected", "true")
 })
 
-test("選択の道具で箱をダブルクリックすると、今の中身の入った編集のダイアログが開き、確定で変わり、キャンセルでは変わらない", async ({
+test("ブロックをダブルクリックすると、そのブロックを書き、Escape で書いた字のまま終える。ダブルクリックでダイアログは開かない", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "前")
   const box = items(page)
-  const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-  await box.dblclick()
-  await expect(dialog.getByLabel("キャプション", { exact: true })).toHaveValue("前")
-  await expect(dialog.getByLabel("キャプション", { exact: true })).toBeFocused()
-  await dialog.getByLabel("キャプション", { exact: true }).fill("取りやめ")
-  await dialog.getByRole("button", { name: "キャンセル" }).click()
-  await expect(box).toHaveText("前")
-
-  await box.dblclick()
-  await dialog.getByLabel("キャプション", { exact: true }).fill("後")
-  await dialog.getByLabel("本文", { exact: true }).fill("本文")
-  await dialog.getByRole("switch", { name: "区切り線" }).click()
-  await dialog.getByRole("button", { name: "確定" }).click()
-  await expect(dialog).toBeHidden()
-  await expect(box).toContainText("後")
-  await expect(box).toContainText("本文")
-  await expect(box.locator("hr")).toHaveCount(1)
-  // 本文のテキストFormは縦にだけ伸ばせる
-  await box.dblclick()
-  await expect(dialog.getByLabel("本文", { exact: true })).toHaveCSS("resize", "vertical")
+  await box.locator("[data-block]").dblclick()
+  await expect(writer(page)).toBeFocused()
+  await expect(writer(page)).toHaveText("前")
+  await page.keyboard.press(TO_TEXT_END)
+  await page.keyboard.type("と後")
+  await page.keyboard.press("Escape")
+  await expect(writer(page)).toBeHidden()
+  await expect(box).toHaveText("前と後")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
-test("選んだ箱は Delete で消える。ダイアログの入力Formの中の Delete では消えない", async ({ page }) => {
+test("選んだ箱は Delete で消える。書いている間の Delete は字を消すだけで、箱もブロックも消えない", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "消す")
-  await items(page).dblclick()
-  const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-  await dialog.getByLabel("キャプション", { exact: true }).press("Delete")
-  await dialog.getByRole("button", { name: "キャンセル" }).click()
-  await expect(items(page)).toHaveCount(1)
+  await items(page).locator("[data-block]").dblclick()
+  await page.keyboard.press(TO_TEXT_START)
+  await page.keyboard.press("Delete")
+  await page.keyboard.press("Escape")
+  await expect(items(page)).toHaveText("す")
+  // 何も無い所を押して外し、箱を押して選び直す
+  const empty = await onPaper(page, 700, 500)
+  await page.mouse.click(empty.x, empty.y)
+  await items(page).click()
+  await expect(items(page)).toHaveAttribute("data-selected", "true")
   await page.keyboard.press("Delete")
   await expect(items(page)).toHaveCount(0)
 })
@@ -200,7 +180,7 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
   await expect(second).toHaveAttribute("data-selected", "false")
   await menu.getByRole("menuitem", { name: "設定" }).click()
   const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-  await expect(dialog.getByLabel("キャプション", { exact: true })).toHaveValue("一")
+  await expect(dialog).toBeVisible()
   await dialog.getByRole("button", { name: "キャンセル" }).click()
 
   await second.click({ button: "right" })
@@ -208,24 +188,29 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
   await expect(items(page)).toHaveText(["一"])
 })
 
-test("キーはキーバインドの表で効く: 本文のテキストFormの Enter は改行、キャプションのテキストFormの Enter で決める、メニューは Escape で閉じる", async ({
+test("書いている間の Enter は改行、Tab で次のブロックへ（最後からは最初へ）、Shift+Tab で前へ。メニューは Escape で閉じる", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
-  const dialog = page.getByRole("dialog", { name: "ボックスの追加" })
-  const body = dialog.getByLabel("本文", { exact: true })
-  await body.click()
   await page.keyboard.type("一")
   await page.keyboard.press("Enter")
   await page.keyboard.type("二")
-  await expect(body).toHaveText("一\n二")
-  await expect(dialog).toBeVisible()
-  await dialog.getByLabel("キャプション", { exact: true }).press("Enter")
-  await expect(dialog).toBeHidden()
-  await expect(items(page)).toHaveCount(1)
+  await expect(writer(page)).toHaveText("一\n二")
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "＋文追加" }).click()
+  await page.keyboard.type("三")
+  await page.keyboard.press("Tab")
+  await expect(writer(page)).toHaveText("一\n二")
+  await page.keyboard.press("Tab")
+  await expect(writer(page)).toHaveText("三")
+  await page.keyboard.press("Shift+Tab")
+  await expect(writer(page)).toHaveText("一\n二")
+  await page.keyboard.press("Escape")
+  await expect(items(page).locator("[data-block]")).toHaveCount(2)
+  await expect(items(page).locator("[data-line]")).toHaveText(["一", "二", "三"])
 
   await items(page).click({ button: "right" })
   await expect(page.getByRole("menu")).toBeVisible()
@@ -234,7 +219,7 @@ test("キーはキーバインドの表で効く: 本文のテキストFormの E
   await expect(items(page)).toHaveCount(1)
 })
 
-test("本文は折り返した行ごとに描き（置いたときは 5 行まで）、描いた字の幅は core の計算（フォントの表）と 1px 未満で合う", async ({
+test("ブロックは折り返した行ごとに描き（箱は全部の行が見える高さまで伸びる）、描いた字の幅は core の計算（フォントの表）と 1px 未満で合う", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -250,10 +235,14 @@ test("本文は折り返した行ごとに描き（置いたときは 5 行ま�
       return { text: el.textContent ?? "", width: range.getBoundingClientRect().width }
     }),
   )
-  const shown = drawn.map(d => d.text.replace(/…$/, "")).join("")
-  expect(BODY.replace(/ /g, "").startsWith(shown.replace(/ /g, ""))).toBe(true)
+  const shown = drawn
+    .slice(1)
+    .map(d => d.text)
+    .join("")
+  expect(drawn[0]?.text).toBe("見出し")
+  expect(shown.replace(/ /g, "")).toBe(BODY.replace(/ /g, ""))
   expect(await page.evaluate(() => document.fonts.check('13px "Noto Sans JP"'))).toBe(true)
-  for (const d of drawn) {
+  for (const d of drawn.slice(1)) {
     const core = coreWidthOf(d.text)
     expect(core, d.text).toBeDefined()
     expect(Math.abs(d.width / zoom - core!)).toBeLessThan(1)
@@ -292,69 +281,54 @@ test("選んだ箱の四辺と四隅でポインタが矢印になる。右下�
   expect(Math.abs(after.y - before.y)).toBeLessThan(1)
 })
 
-test("下の辺を上へ縮めると本文は収まる行だけになって … で切れ、さらに縮めると本文と区切り線が消えてキャプションだけが残る", async ({
-  page,
-}) => {
+test("下の辺を上へ縮めると、ブロックは収まる行だけになって … で切れる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBodyBox(page)
   const lines = page.locator("[data-item] [data-line]")
-  await expect(lines).toHaveCount(5)
-  await expect(lines.nth(4)).toHaveText(/…$/)
+  const all = await lines.count()
+  await expect(lines.nth(all - 1)).not.toHaveText(/…$/)
   const zoom = await zoomOf(page)
   await dragGrip(page, "bottom", 0, -36 * zoom)
-  await expect(lines).toHaveCount(3)
-  await expect(lines.nth(2)).toHaveText(/…$/)
-  await dragGrip(page, "bottom", 0, -200 * zoom)
-  await expect(lines).toHaveCount(0)
-  await expect(page.locator("[data-item] hr")).toHaveCount(0)
-  await expect(page.locator("[data-item]")).toHaveText("見出し")
+  await expect.poll(() => lines.count()).toBeLessThan(all)
+  await expect(lines.last()).toHaveText(/…$/)
+  await expect(lines.first()).toHaveText("見出し")
 })
 
-test("置いた箱の幅はキャプションに合わせ、20 字までは切れずに出る。20 字を超えると、20 字と … が見える幅で切れる", async ({
+test("置いた箱の幅は最初のブロックの最初の行に合わせ、20 字までは 1 行で出る。20 字を超えると、20 字の見える幅で折り返す", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await page.evaluate(() => document.fonts.ready)
-  const caption = (i: number) => page.locator("[data-item]").nth(i).locator("[data-align]").first()
-  const cut = (i: number) => caption(i).evaluate(el => el.scrollWidth > el.clientWidth)
+  const lines = (i: number) => page.locator("[data-item]").nth(i).locator("[data-line]")
   for (const [i, text, y] of [
     [0, "あいうえおかきくけこさしすせそたちつてと", 100],
     [1, "あいうえおかきくけこさしすせそたちつてとなにぬねの", 200],
   ] as const) {
     await addBox(page, 100, y, text)
-    await page.evaluate(() => document.fonts.ready)
-    expect(await cut(i)).toBe(i === 1)
+    await expect(lines(i)).toHaveCount(i === 0 ? 1 : 2)
   }
   const [a, b] = [
     (await page.locator("[data-item]").nth(0).boundingBox())!,
     (await page.locator("[data-item]").nth(1).boundingBox())!,
   ]
-  expect(b.width).toBeGreaterThan(a.width)
-  expect(b.width - a.width).toBeLessThan(20)
+  expect(Math.abs(b.width - a.width)).toBeLessThan(20)
 })
 
-test("編集でキャプションを長くすると、20 字が見える幅まで箱が右へ広がる", async ({ page }) => {
+test("書いて長くすると、20 字が見える幅まで箱が右へ広がる", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 100, 100, "短い")
   const box = page.locator("[data-item]")
   const before = (await box.boundingBox())!
-  await box.dblclick()
-  const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-  await dialog.getByLabel("キャプション", { exact: true }).fill("あいうえおかきくけこさしすせそたちつてと")
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await box.locator("[data-block]").dblclick()
+  await page.keyboard.press(TO_TEXT_END)
+  await page.keyboard.type("あいうえおかきくけこさしすせそたちつ")
+  await page.keyboard.press("Escape")
   await expect.poll(async () => (await box.boundingBox())!.width).toBeGreaterThan(before.width * 2)
   expect(Math.abs((await box.boundingBox())!.x - before.x)).toBeLessThan(1)
-  expect(
-    await box
-      .locator("div")
-      .nth(1)
-      .evaluate(el => el.scrollWidth > el.clientWidth),
-  ).toBe(false)
+  await expect(box.locator("[data-line]")).toHaveCount(1)
 })
 
-test("ダイアログでキャプションと本文の寄せを選ぶと、箱の中の文がその寄せになる。既定はキャプションが中央、本文が左", async ({
-  page,
-}) => {
+test("ブロックのバーで横の寄せを選ぶと、そのブロックの文がその寄せになる。既定は左", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBodyBox(page)
   const box = page.locator("[data-item]")
@@ -363,20 +337,13 @@ test("ダイアログでキャプションと本文の寄せを選ぶと、箱�
       .locator("[data-align]")
       .nth(i)
       .evaluate(el => getComputedStyle(el).textAlign)
-  expect([await align(0), await align(1)]).toEqual(["center", "left"])
-  await box.dblclick()
-  const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
-  await expect(
-    dialog.getByRole("group", { name: "キャプションの寄せ" }).getByRole("radio", { name: "中央寄せ" }),
-  ).toBeChecked()
-  await dialog
-    .getByRole("group", { name: "キャプションの寄せ" })
-    .getByRole("radio", { name: "左寄せ" })
-    .check({ force: true })
-  await dialog.getByRole("group", { name: "本文の寄せ" }).getByRole("radio", { name: "右寄せ" }).check({ force: true })
-  await dialog.getByRole("button", { name: "確定" }).click()
-  await expect(dialog).toBeHidden()
-  expect([await align(0), await align(1)]).toEqual(["left", "right"])
+  expect([await align(0), await align(1)]).toEqual(["left", "left"])
+  await box.locator("[data-block]").nth(1).click() // 箱を選んでいる間に押すと、ブロックを選ぶ
+  const bar = page.getByRole("toolbar", { name: "ブロックを変える" })
+  await bar.getByRole("button", { name: "横の寄せ" }).click()
+  await bar.getByRole("menuitemradio", { name: "右" }).click()
+  await expect.poll(() => align(1)).toBe("right")
+  expect(await align(0)).toBe("left")
 })
 
 test("ダイアログで箱のテーマを付箋紙にすると黄色の付箋になって右上が折り返り、ブックのテーマに戻すと元の見た目に戻る", async ({
@@ -392,7 +359,7 @@ test("ダイアログで箱のテーマを付箋紙にすると黄色の付箋�
     }))
   expect(await look()).toEqual({ fill: "rgb(255, 255, 255)", fold: "0px" })
   const choose = async (label: string) => {
-    await page.locator("[data-item]").dblclick()
+    await page.getByRole("button", { name: "ボックスの設定" }).click()
     const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
     await dialog.getByLabel("テーマ").selectOption({ label })
     await dialog.getByRole("button", { name: "確定" }).click()
@@ -404,38 +371,26 @@ test("ダイアログで箱のテーマを付箋紙にすると黄色の付箋�
   expect(await look()).toEqual({ fill: "rgb(255, 255, 255)", fold: "0px" })
 })
 
-test("編集のダイアログでテーマと寄せを選ぶと、確定の前から箱に出る。キャンセルで元に戻り、確定でそのままになる", async ({
+test("箱のバーの歯車で編集のダイアログを開き、テーマを選ぶと確定の前から箱に出る。キャンセルで元に戻り、確定でそのままになる", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBodyBox(page)
   const box = page.locator("[data-item] [data-valign]")
   const fill = () => box.evaluate(el => getComputedStyle(el).backgroundColor)
-  const bodyAlign = () =>
-    page
-      .locator("[data-item] [data-align]")
-      .nth(1)
-      .evaluate(el => getComputedStyle(el).textAlign)
   const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
   const choose = async () => {
-    await page.locator("[data-item]").dblclick()
+    await page.getByRole("button", { name: "ボックスの設定" }).click()
     await dialog.getByLabel("テーマ").selectOption({ label: "付箋紙" })
-    await dialog
-      .getByRole("group", { name: "本文の寄せ" })
-      .getByRole("radio", { name: "右寄せ" })
-      .check({ force: true })
     await expect.poll(fill).toBe("rgb(255, 243, 166)")
-    expect(await bodyAlign()).toBe("right")
   }
   await choose()
   await dialog.getByRole("button", { name: "キャンセル" }).click()
   await expect.poll(fill).toBe("rgb(255, 255, 255)")
-  expect(await bodyAlign()).toBe("left")
   await choose()
   await dialog.getByRole("button", { name: "確定" }).click()
   await expect(dialog).toBeHidden()
   expect(await fill()).toBe("rgb(255, 243, 166)")
-  expect(await bodyAlign()).toBe("right")
 })
 
 test("編集のダイアログの色のボタンでポップアップを開き、テーマの色を選ぶと箱がその色になる。Escape はポップアップだけを閉じ、キャンセルで元に戻る", async ({
@@ -448,7 +403,7 @@ test("編集のダイアログの色のボタンでポップアップを開き�
     box.evaluate(el => ({ fill: getComputedStyle(el).backgroundColor, text: getComputedStyle(el).color }))
   const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
   const picker = page.getByRole("dialog", { name: "色を選ぶ" })
-  await page.locator("[data-item]").dblclick()
+  await page.getByRole("button", { name: "ボックスの設定" }).click()
   await dialog.getByRole("button", { name: "色", exact: true }).click()
   await picker.getByRole("button", { name: "テーマの色 1" }).click()
   await expect.poll(look).toEqual({ fill: "rgb(59, 130, 246)", text: "rgb(255, 255, 255)" })
@@ -469,7 +424,7 @@ test("テーマの色はテーマを変えるとそのテーマの色になり�
   const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
   const picker = page.getByRole("dialog", { name: "色を選ぶ" })
   const edit = async (change: () => Promise<void>) => {
-    await page.locator("[data-item]").dblclick()
+    await page.getByRole("button", { name: "ボックスの設定" }).click()
     await change()
     await dialog.getByRole("button", { name: "確定" }).click()
     await expect(dialog).toBeHidden()
@@ -583,8 +538,7 @@ test("箱を右へ広げて、押した右の箱が紙の右の端で詰まる�
     await addBox(page, x, 120, caption)
   }
   const right = page.locator("[data-item]", { hasText: "右" })
-  // 右の箱を広げて、紙の右の端の近くまで伸ばす
-  await right.click()
+  // 右の箱（置いたので選んだまま）を広げて、紙の右の端の近くまで伸ばす
   await dragGrip(page, "right", paper.x + paper.width - 20 * zoom - (await right.boundingBox())!.x - 64 * zoom, 0)
   const wide = (await right.boundingBox())!
   expect(wide.width).toBeGreaterThan(400 * zoom)

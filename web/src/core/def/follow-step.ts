@@ -1,10 +1,13 @@
 // フォローステップ: ある種類のレコード（ほかのプラグインの物でもよい）が変わったら、その前と後を受けて、自分のプラグインのレコードの変わりを返す口。
-// perform が、レコードを変えたアクションのあとに、同じアクションの変わりとして当てる（同じトランザクション。画面がその場で行うときも、常駐が行うときも同じ）。
+// ブック・ページを見るフォローステップ（EntryFollowStepDef）は、アクションが変えたブック・ページ（あるバックヤードの物か、あるタイプのページ）の前と後を受ける。
+// perform が、レコード・ブック・ページを変えたアクションのあとに、同じアクションの変わりとして当てる（同じトランザクション。画面がその場で行うときも、常駐が行うときも同じ。
+// 元に戻す・やり直すも、書庫のアクションなので同じに当たる）。
 // 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションを行った者の認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
 // フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る
 import type { SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
-import type { WorkKey } from "../folders"
+import type { BookFolder, WorkKey } from "../folders"
+import type { AnyPage } from "../schema/book"
 import type { ActionContext, OtherRecord, RecordOf, RecordRead } from "./action"
 
 // 応じる変わり 1 つ: 種類 subject の id のレコードが、before（作ったなら none）から after（消したなら removed）に変わった
@@ -38,6 +41,55 @@ export interface FollowStepDef<W extends SubjectId = SubjectId> {
   reads?(change: FollowedChange<W>, catalog: CoreCatalog): readonly RecordRead[]
   // 変わり change に応じて変える物: レコード（writes の種類だけ）と、バックヤードの中の物（backyards のバックヤードだけ）と、送る常駐メッセージ
   follow(change: FollowedChange<W>, ctx: FollowContext): FollowOut
+}
+
+// ブック・ページを見る形: バックヤード booksIn に直に在るブックと、その中のページ（前か後に在れば当たる）か、
+// どこに在っても、タイプが pagesOfType のページ（前か後のタイプが当たれば当たる。バインダは中のページのタイプで拾う）
+export type EntryWatch = { booksIn: string } | { pagesOfType: string }
+
+// ブック・ページの変わりの種類: 作った（made）・中身（content。ページはアイテムなど名前のほか、ブックは並び）・名前（title）・
+// 置き場（place。入れているフォルダか、ゴミ箱の中か。ブックごとゴミ箱に入れたときの中のページも）・消えた（removed。完全に消えた。ゴミ箱に入れたのは place）
+export type EntryChangeKind = "made" | "content" | "title" | "place" | "removed"
+
+// ブック・ページの置き場: 入れているフォルダ folder、入っているブック book（ブックの外のページと、ブックそのものは無い）、
+// ブックが直に在るバックヤード backyard（ページは入っているブックの物）、ゴミ箱の中（何段下でも）か
+export interface EntryPlace {
+  folder: string
+  book?: string
+  backyard?: string
+  inTrash: boolean
+}
+
+// 応じるブック・ページの変わり 1 つ: before（作ったなら none）から after（完全に消えたなら removed）へ。place も同じ。
+// ページは中身まで（アクションを行う前に、変えうるページの中身を持っている）
+export type FollowedEntryChange =
+  | {
+      entry: "book"
+      id: string
+      kinds: readonly EntryChangeKind[]
+      before: BookFolder | "none"
+      after: BookFolder | "removed"
+      placeBefore: EntryPlace | "none"
+      placeAfter: EntryPlace | "removed"
+    }
+  | {
+      entry: "page"
+      id: string
+      kinds: readonly EntryChangeKind[]
+      before: AnyPage | "none"
+      after: AnyPage | "removed"
+      placeBefore: EntryPlace | "none"
+      placeAfter: EntryPlace | "removed"
+    }
+
+// ブック・ページを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
+// フォローステップがバックヤードの中に行った事（BackyardFollow）には応じない（きっかけは、アクションが変えたブック・ページだけ。アノテーションは見ない）
+export interface EntryFollowStepDef {
+  watches: EntryWatch
+  writes: readonly SubjectId[]
+  backyards?: readonly string[]
+  reads?(change: FollowedEntryChange, catalog: CoreCatalog): readonly RecordRead[]
+  follow(change: FollowedEntryChange, ctx: FollowContext): FollowOut
 }
 
 // 応じる側が返す物（変えないなら空）
