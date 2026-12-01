@@ -1,0 +1,11 @@
+// ビルトインプラグインとこのプラグインで matomezu を組み、ノートを足すアクションを行う
+import { expect, test } from "bun:test"
+import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
+import PLUGIN, { NOTE, NOTE_ADD } from ".."
+
+test("ノートを足すと、レコードが 1 つ増える", () => {
+  const instance = createMatomezu({ plugins: [...BUILTIN, PLUGIN], controlCenter: BUILTIN_CONTROL_CENTER })
+  const done = instance.actions.perform(NOTE_ADD.id, { text: "hello" })
+  expect(done.ok).toBe(true)
+  expect(Object.values(instance.state.getState().records[NOTE.id] ?? {})).toHaveLength(1)
+})

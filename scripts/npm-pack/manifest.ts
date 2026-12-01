@@ -18,8 +18,17 @@ export const platformPackageName = (t: Target) => `@matomezu/cli-${t.os}-${t.cpu
 
 export const exeName = (t: Target) => (t.os === "win32" ? "matomezu.exe" : "matomezu")
 
+const labStamp = (now: Date) => now.toISOString().replace(/\D/g, "").slice(2, 14)
+
 /** 利用者向けの版（0.1.0 など）と区別できる、内部の npm レジストリで試す版。時刻から決めるので、publish のたびに新しくなる */
-export const labVersion = (now: Date) => `0.0.0-lab.${now.toISOString().replace(/\D/g, "").slice(2, 14)}`
+export const labVersion = (now: Date) => `0.0.0-lab.${labStamp(now)}`
+
+/** 内部の npm レジストリで試す回の @matomezu/plugin-sdk の版: プラグイン API の版の小さな桁を、本体の試しの版と同じ時刻にする。
+ * 雛形の範囲（^<API の版>）に入り、publish のたびに新しくなる */
+export const labPluginSdkVersion = (apiVersion: string, now: Date) => {
+  const [major, minor] = apiVersion.split(".")
+  return `${major}.${minor}.${labStamp(now)}`
+}
 
 /** publish するときの dist-tag。全部の OS と CPU を出すときだけ lab で出して latest をその版にする。
  * 一部だけ（--target で絞った）のときは partial で出して latest を動かさない（動かすと、出していない OS では latest が入らなくなる） */
@@ -59,6 +68,52 @@ export const opencodePackageJson = (version: string) => ({
   main: "index.ts",
   files: OPENCODE_FILES,
 })
+
+/** 開発者プロジェクトに型と matomezu/testing を配るパッケージ。作り手は "matomezu": "npm:@matomezu/plugin-sdk@^<版>" の別名で入れ、
+ * import の名前（matomezu・matomezu/ui など）のまま読む。版はプラグイン API の版（internal/plugin/api-version.txt） */
+export const PLUGIN_SDK_NAME = "@matomezu/plugin-sdk"
+
+/** パッケージが出す名前と、それぞれの型（types/ の下）と実物（js/ の下）。web/src からの入口のパス（拡張子なし） */
+export const PLUGIN_SDK_ENTRIES = {
+  ".": "plugin-entry/index",
+  "./ui": "plugin-entry/ui",
+  "./catalog": "core/catalog",
+  "./testing": "testing/index",
+  "./testing/preload": "testing/preload",
+} as const
+
+/** 中に入れず、作り手の node_modules から読む物。版はこのリポジトリが入れている版に固定し、型と実物を同じ写しにする。
+ * react・react-dom・@types/react は作り手のプラグインと 1 つの写しを使うので peer。csstype は @types/react の型が読み、厳しい入れ方（pnpm）でも解けるように直に持つ。
+ * @happy-dom/global-registrator は matomezu/testing/preload が DOM を用意するのに読む */
+export const PLUGIN_SDK_DEPENDENCIES = ["zod", "zustand", "csstype", "@happy-dom/global-registrator"]
+export const PLUGIN_SDK_PEERS = ["react", "react-dom", "@types/react"]
+
+export const pluginSdkPackageJson = (version: string, installed: Record<string, string>) => {
+  const pinned = (names: string[]) =>
+    Object.fromEntries(
+      names.map(n => {
+        const v = installed[n]
+        if (!v) throw new Error(`the version of ${n} is not known`)
+        return [n, v]
+      }),
+    )
+  const peerRange = (names: string[]) => Object.fromEntries(Object.entries(pinned(names)).map(([n, v]) => [n, `^${v}`]))
+  return {
+    name: PLUGIN_SDK_NAME,
+    version,
+    description: "Types and matomezu/testing for a developer project of a matomezu plugin (install it as matomezu)",
+    type: "module",
+    files: ["types", "js"],
+    exports: Object.fromEntries(
+      Object.entries(PLUGIN_SDK_ENTRIES).map(([name, entry]) => [
+        name,
+        { types: `./types/${entry}.d.ts`, default: `./js/${entry}.js` },
+      ]),
+    ),
+    dependencies: pinned(PLUGIN_SDK_DEPENDENCIES),
+    peerDependencies: peerRange(PLUGIN_SDK_PEERS),
+  }
+}
 
 /** プラグインの plugin.json の版を、本体の版に合わせる（版が同じままだと、入れ済みのプラグインに更新が届かないため） */
 export const withPluginVersion = (pluginJson: string, version: string) => {

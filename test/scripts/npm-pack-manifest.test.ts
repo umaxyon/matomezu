@@ -3,12 +3,18 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   binEntry,
+  labPluginSdkVersion,
   labVersion,
   mainPackageJson,
   OPENCODE_FILES,
   opencodePackageJson,
+  PLUGIN_SDK_DEPENDENCIES,
+  PLUGIN_SDK_ENTRIES,
+  PLUGIN_SDK_NAME,
+  PLUGIN_SDK_PEERS,
   platformPackageJson,
   platformPackageName,
+  pluginSdkPackageJson,
   publishTags,
   TARGETS,
   withPluginVersion,
@@ -68,4 +74,27 @@ test("全部の OS を出すときだけ latest を動かし、一部の OS だ�
   expect(publishTags([...TARGETS].reverse())).toEqual({ tag: "lab", latest: true })
   expect(publishTags(TARGETS.filter(t => t.os === "darwin"))).toEqual({ tag: "partial", latest: false })
   expect(publishTags(TARGETS.slice(1))).toEqual({ tag: "partial", latest: false })
+})
+
+test("開発者プロジェクトに配るパッケージは、入口ごとに型と実物を出し、依存は入っている版に固定し、react などは peer にする", () => {
+  const installed = Object.fromEntries([...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS].map(n => [n, "1.2.3"]))
+  const sdk = pluginSdkPackageJson("0.1.0", installed)
+  expect(sdk.name).toBe(PLUGIN_SDK_NAME)
+  expect(sdk.version).toBe("0.1.0")
+  expect(Object.keys(sdk.exports)).toEqual(Object.keys(PLUGIN_SDK_ENTRIES))
+  expect(sdk.exports["."]).toEqual({ types: "./types/plugin-entry/index.d.ts", default: "./js/plugin-entry/index.js" })
+  expect(sdk.dependencies).toEqual(Object.fromEntries(PLUGIN_SDK_DEPENDENCIES.map(n => [n, "1.2.3"])))
+  expect(sdk.peerDependencies).toEqual(Object.fromEntries(PLUGIN_SDK_PEERS.map(n => [n, "^1.2.3"])))
+  const { zod: _, ...withoutZod } = installed
+  expect(() => pluginSdkPackageJson("0.1.0", withoutZod)).toThrow("zod")
+})
+
+test("試しの回の開発者プロジェクトに配るパッケージの版は、API の版の小さな桁を本体と同じ時刻にし、雛形の範囲に入る", () => {
+  const now = new Date("2026-11-14T10:20:30Z")
+  expect(labPluginSdkVersion("0.1.0", now)).toBe("0.1.261114102030")
+  expect(labVersion(now).endsWith(labPluginSdkVersion("0.1.0", now).split(".")[2] ?? "-")).toBe(true)
+  expect(Bun.semver.satisfies(labPluginSdkVersion("0.1.3", now), "^0.1.0")).toBe(true)
+  expect(
+    Bun.semver.order(labPluginSdkVersion("0.1.0", new Date("2026-11-14T10:20:31Z")), labPluginSdkVersion("0.1.0", now)),
+  ).toBe(1)
 })

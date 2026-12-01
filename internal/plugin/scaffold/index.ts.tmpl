@@ -1,0 +1,42 @@
+// matomezu の追加プラグイン: ノート（レコード）と、ノートを足すアクション。ホストのエンジンで動く入口なので、見た目（React）は読まない
+import { definePlugin, pluginKit, z } from "matomezu"
+import { MESSAGES } from "./messages"
+
+export const kit = pluginKit("{{.ID}}", MESSAGES)
+
+// ノート: 本文だけを持つレコード
+export const NOTE = kit.defineSubject({
+  id: "note",
+  title: "note",
+  aiDescription: "A short note. Add one with {{.ID}}:note-add.",
+  record: z.strictObject({ id: z.string(), text: z.string().max(2000) }),
+  keys: { text: { type: "text", of: note => note.text } },
+  aiBrief: note => note.text,
+})
+
+// ノートを足す
+export const NOTE_ADD = kit.defineAction({
+  id: "note-add",
+  title: "add note",
+  aiDescription: "Add a note with the text.",
+  target: NOTE.id,
+  args: z.strictObject({ text: z.string().min(1).max(2000) }),
+  run: (now, args, ctx) => {
+    if (now !== "none") return null
+    return { next: { id: ctx.newId(), text: args.text }, result: {} }
+  },
+})
+
+const PLUGIN = definePlugin(kit.plugin({ subjects: [NOTE], actions: [NOTE_ADD] }))
+export default PLUGIN
+
+// 自分の定義の id を型に足す（ほかのプラグインやテストが id で名指せるように）
+declare module "matomezu/catalog" {
+  interface MessageTable extends Readonly<typeof kit.messages> {}
+  interface SubjectTable {
+    "{{.ID}}:note": typeof NOTE
+  }
+  interface ActionTable {
+    "{{.ID}}:note-add": typeof NOTE_ADD
+  }
+}
