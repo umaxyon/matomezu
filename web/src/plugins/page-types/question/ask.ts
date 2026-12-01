@@ -2,20 +2,34 @@
 // 問いは 5 つまで。図は、同じワーカーブックのほかのページ（図面など）の一部を、問いごとに 1 つのスクラップボックスで映す（映すだけなので、図を直すときは元のページを直す）。
 // 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる
 import { z } from "zod"
-import { findPage, NO_PAGE, NO_WORKROOM, putPage, workroomOfActor } from "../../../plugin-api"
-import { CANNOT_WRITE, type NewPageResult, pageAddedTo, withWorkerBook, workerBookReadsOf } from "../../base"
+import { findPage, NO_PAGE, NO_WORKROOM, type Point, putPage, type Rect, workroomOfActor } from "../../../plugin-api"
+import {
+  CANNOT_WRITE,
+  type NewPageResult,
+  pageAddedTo,
+  SCRAP_AREA_AI,
+  type Scrap,
+  scrapAreaRange,
+  scrapSize,
+  withWorkerBook,
+  workerBookReadsOf,
+} from "../../base"
 import { NEW_CHOICES, QUESTION_TEXT } from "./fields"
 import { kit } from "./kit"
 import { QUESTION, SCRAP_BOX } from "./question"
 
 export const MAX_QUESTIONS = 5
+// 問いの画面の図の枠の、広い窓での幅（px）。図はこれに縮めて描く（view/FittedScrap）
+export const FIGURE_WIDTH = 680
+// 図の大きさ（範囲 × 倍率）の上限: 枠の 2 倍。半分より小さく縮めると字が読めない（高さは枠の 4:3 の比で）
+export const FIGURE_MAX = { w: FIGURE_WIDTH * 2, h: FIGURE_WIDTH * 1.5 }
 
 const SCRAP = z
   .strictObject({
     page: z.string().min(1).describe("The id of the page to show a part of (draw it first, in your worker book)"),
     area: z
       .strictObject({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
-      .describe("The part shown, in that page's own pixels (x and y from its top-left)"),
+      .describe(SCRAP_AREA_AI),
     scale: z.number().positive().describe("How much it is enlarged (1 without it)").optional(),
   })
   .describe(
@@ -40,7 +54,7 @@ const JOINED_HINT = `Whenever you ask the user something (anything about your cu
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",
@@ -49,6 +63,7 @@ export const QUESTION_ASK = kit.defineAction({
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
+    let declined: string | null = null // 問いの図を断るときの、AI への断りの文（範囲が元のページからはみ出したとき・図が大きすぎるとき）
     const done = withWorkerBook(library, room, ctx, book => {
       let next = book
       let binder: string | undefined
@@ -67,6 +82,10 @@ export const QUESTION_ASK = kit.defineAction({
         binder ??= made.result.binder
         pages.push(made.result.page)
         if (q.scrap) {
+          const source = findPage(next, q.scrap.page)
+          declined = source === NO_PAGE ? null : areaOutside(scrapAreaRange(ctx.catalog, source.page), q.scrap.area)
+          declined ??= figureTooLarge({ area: q.scrap.area, scale: q.scrap.scale ?? 1 })
+          if (declined !== null) return CANNOT_WRITE
           const found = findPage(next, made.result.page)
           if (found === NO_PAGE) return CANNOT_WRITE
           const props = { page: q.scrap.page, area: q.scrap.area, scale: q.scrap.scale ?? 1 }
@@ -75,7 +94,27 @@ export const QUESTION_ASK = kit.defineAction({
       }
       return binder === undefined ? CANNOT_WRITE : { book: next, result: { binder, pages } }
     })
+    if (declined !== null) return { declined }
     if (done === CANNOT_WRITE) return null
     return { next: done.next, result: { book: done.book, ...done.result } }
   },
 })
+
+// 図の大きさ（範囲 × 倍率）が上限を超えていれば、AI への断りの文
+function figureTooLarge(scrap: Pick<Scrap, "area" | "scale">): string | null {
+  const size = scrapSize(scrap)
+  if (size.w <= FIGURE_MAX.w && size.h <= FIGURE_MAX.h) return null
+  return `the figure (area × scale, ${size.w}x${size.h}) must be at most ${FIGURE_MAX.w}x${FIGURE_MAX.h} pixels: cut out only the part you ask about, or split it into questions`
+}
+
+// 図の範囲 area が元のページで切り抜ける範囲 range からはみ出していれば、AI への断りの文（渡せる範囲と、可変ページの中身をずらした量を添える）
+function areaOutside({ range, shift }: { range: Rect; shift: Point }, area: Rect): string | null {
+  const inside =
+    area.x >= range.x &&
+    area.y >= range.y &&
+    area.x + area.w <= range.x + range.w &&
+    area.y + area.h <= range.y + range.h
+  if (inside) return null
+  const moved = shift.x !== 0 || shift.y !== 0
+  return `the scrap's area must be within x ${range.x}..${range.x + range.w}, y ${range.y}..${range.y + range.h} of that page${moved ? ` (its contents were shifted by ${shift.x},${shift.y}: subtract that from the positions read_page gives)` : ""}`
+}

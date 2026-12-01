@@ -212,11 +212,9 @@
   border-radius: 10px;
   overflow: hidden;
 }
-/* 図: 横は列の幅まで縮め、縦は図の比のまま */
+/* 図: 横は列の幅まで縮め、縦は図の比のまま（FittedScrap） */
 .scrap {
   position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
 }
 .source {
   display: flex;
