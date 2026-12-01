@@ -16,7 +16,9 @@ export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: 
         const messages = row.live?.heldMessages ?? []
         return (
           <>
-            <p className={styles.muted}>{t("They are sent again when this host connects with that host")}</p>
+            <p className={styles.muted}>
+              {t("They are sent again when this host connects with that host (dropped after 24 hours)")}
+            </p>
             {messages.length === 0 ? (
               <p className={styles.muted}>{t("No undelivered messages")}</p>
             ) : (

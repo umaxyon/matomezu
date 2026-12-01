@@ -25,6 +25,8 @@ type hostQueues struct {
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
+	// 未配達のメッセージを送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
+	retryFirst, retryMax time.Duration
 }
 
 // 届かなかった結果の理由（届かなかった結果の先へ渡す物は、このどれか）
