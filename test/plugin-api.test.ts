@@ -592,6 +592,7 @@ test("matomezu/ui が出す名前", () => {
     "useFilePasteAt",
     "useFolderEntries",
     "useFollowsSelection",
+    "useHasKindView",
     "useHighlightRanges",
     "useHostPeers",
     "useHostStatus",
