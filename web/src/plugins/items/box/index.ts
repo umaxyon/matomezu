@@ -11,6 +11,7 @@ import {
   BOX_SET_VALIGN,
 } from "./commands"
 import {
+  BOX_ADD_ALIGN,
   BOX_ADD_WRITE,
   BOX_DRAFT,
   BOX_WRITE_END,
@@ -40,7 +41,7 @@ export const BOX_PLUGIN = defineBuiltin(
     ],
     keys: [...BOX_KEYS, ...BOX_WRITE_KEYS],
     keyScopes: [BOX_BLOCKS_KEY_SCOPE, BOX_WRITE_KEY_SCOPE],
-    pluginStates: [BOX_DRAFT],
+    pluginStates: [BOX_DRAFT, BOX_ADD_ALIGN],
     dialogs: [BOX_EDIT_DIALOG],
     tokens: BOX_TOKENS,
   }),
@@ -76,6 +77,7 @@ declare module "../../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/box:in-place-draft": typeof BOX_DRAFT
+    "@matomezu/box:add-align": typeof BOX_ADD_ALIGN
   }
   interface DialogTable {
     "@matomezu/box:box-edit": typeof BOX_EDIT_DIALOG

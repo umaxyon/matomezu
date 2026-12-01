@@ -4,7 +4,7 @@
 // 書き始めは、ブロックのダブルクリック・ブロックを 1 つ選んでいる間の Enter・＋文追加・箱を置いたとき（紙が "@matomezu/paper:in-place" の added を始める）。
 // 書き終えてすることは write.ts の writeEnd が決める。書き換えが断られたら、トーストで知らせる
 import type { CommandContext, ItemPage } from "../../../plugin-api"
-import { findShape, NO_ITEM } from "../../../plugin-api"
+import { findShape, NO_ITEM, NO_STATE } from "../../../plugin-api"
 import {
   type Block,
   endInPlace,
@@ -25,6 +25,18 @@ const ITEM_REMOVE = "@matomezu/paper:item-remove"
 
 // 書いている字（どのブロックか、足すブロックならどの箱か）
 export const BOX_DRAFT = kit.definePluginStateOf<InPlaceDraft>()({ id: "in-place-draft", scope: "stage" })
+
+// 一番下に足すブロックを書いている間に、ブロックのバーで選んだ横の寄せ（どの箱のか）。書き終えたら消す
+export const BOX_ADD_ALIGN = kit.definePluginStateOf<{ box: string; align: Block["align"] }>()({
+  id: "add-align",
+  scope: "stage",
+})
+
+// 箱 box の一番下に足すブロックの横の寄せ（BOX_ADD_ALIGN の値 state から。選んでいなければ左）
+export const addAlignOf = (
+  state: { box: string; align: Block["align"] } | typeof NO_STATE,
+  box: string,
+): Block["align"] => (state !== NO_STATE && state.box === box ? state.align : "left")
 
 // ブロックを書く入力Formが名乗るキーの範囲
 export const BOX_WRITE_KEY_SCOPE = kit.defineKeyScope({
@@ -71,6 +83,7 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
   if (!w || !hasOpenedPage(ctx)) return
   const on = { page: ctx.page.id }
   const draft = inPlaceText(ctx, BOX_DRAFT, w.key)
+  const align = addAlignOf(ctx.pluginState(BOX_ADD_ALIGN), w.box)
   const todo = writeEnd(w.blocks, w.target, draft === NO_DRAFT ? null : draft, w.placed)
   const ids = w.blocks.map(b => b.id)
   const at = w.target.block === NEW_BLOCK ? ids.length : ids.indexOf(w.target.block)
@@ -95,9 +108,10 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
       todo.kind === "update"
         ? a.perform(BLOCK_UPDATE.id, { box: w.box, block: todo.block, props: { text: todo.text } }, on)
         : todo.kind === "add"
-          ? a.perform(BLOCK_ADD.id, { box: w.box, props: { text: todo.text, align: "left" } }, on)
+          ? a.perform(BLOCK_ADD.id, { box: w.box, props: { text: todo.text, align } }, on)
           : a.perform(BLOCK_REMOVE.id, { box: w.box, blocks: [todo.block] }, on)
   })
+  a.resetPluginState(BOX_ADD_ALIGN)
   if (todo.kind === "none") {
     after(w.target.block === NEW_BLOCK ? null : w.key)
     return

@@ -9,6 +9,8 @@ import { editingDraftOf, editingOf, NO_EDITING_DRAFT } from "../../../../web/src
 import { screenOf } from "../../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { PLACE_OFFSET } from "../../../../web/src/plugins/base"
+import { NEW_NOTE } from "../../../../web/src/plugins/base/note/panel-id"
+import { RIGHT_SIDE_PANEL_STATE } from "../../../../web/src/plugins/base/right-side-panel/state"
 import { ADDED_WRITE, BLOCK_WRITE, PLACED_WRITE } from "../../../../web/src/plugins/items/box/box"
 import { settledDraft } from "../../../../web/src/plugins/paper/placing/draft"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
@@ -185,4 +187,58 @@ test("箱を置くと、選んで最初のブロックを書き始める。何�
   expect(stage().selection).toEqual([again]) // 置いた箱を選んだまま
   act(() => void store.actions.command("s1", "@matomezu/base:undo"))
   expect(page().items).toHaveLength(1) // 置いたのと書いたのは 1 段
+})
+
+const bar = (name: string) => document.querySelector(`[role="toolbar"][aria-label="${name}"]`)
+
+test("＋文追加で書いている間は、箱のバーの代わりに足すブロックのバーを出す。横の寄せは押しても書き続け、選んだ寄せで足す", () => {
+  const { store, stage, shape, input, key, write } = renderBox()
+  act(() => store.actions.select("s1", ["a"]))
+  expect(bar("ボックスを変える")).not.toBeNull()
+  act(() => void fireEvent.click([...document.querySelectorAll("button")].find(b => b.textContent === "＋文追加")!))
+  expect(bar("ボックスを変える")).toBeNull()
+  expect(bar("ブロックを変える")).not.toBeNull()
+  write("三")
+  const align = bar("ブロックを変える")!.querySelector<HTMLElement>('[aria-label="横の寄せ"]')!
+  expect(fireEvent.mouseDown(align)).toBe(false) // 焦点を移さない
+  act(() => void fireEvent.click(align))
+  const center = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(b =>
+    b.textContent?.includes("中央"),
+  )!
+  expect(fireEvent.mouseDown(center)).toBe(false)
+  act(() => void fireEvent.click(center))
+  expect(editingOf(stage())).toBe(ADDED_WRITE)
+  expect(input()).not.toBeNull()
+  key("Escape")
+  const added = (shape("a").blocks ?? []).at(-1) as { text: string; align?: string }
+  expect(added.text).toBe("三")
+  expect(added.align).toBe("center")
+  // 次の＋文追加は左から
+  act(() => store.actions.select("s1", ["a"]))
+  act(() => void fireEvent.click([...document.querySelectorAll("button")].find(b => b.textContent === "＋文追加")!))
+  write("四")
+  key("Escape")
+  expect(((shape("a").blocks ?? []).at(-1) as { align?: string }).align).toBe("left")
+})
+
+test("伝言を書いている間（選択に従う右サイドパネルが開いている間）は、箱とブロックのバーを出さない", () => {
+  const { store } = renderBox()
+  act(() => store.actions.select("s1", ["a"]))
+  expect(bar("ボックスを変える")).not.toBeNull()
+  const open = (anchors: string[]) =>
+    act(() =>
+      store.setPluginState(RIGHT_SIDE_PANEL_STATE.id, "s1", {
+        widget: "@matomezu/base:note-panel",
+        subject: NEW_NOTE,
+        anchors,
+        current: anchors[0]!,
+        book: "n1",
+        page: "p1",
+      }),
+    )
+  open(["a"])
+  expect(bar("ボックスを変える")).toBeNull()
+  act(() => store.actions.select("s1", ["a-b0"]))
+  open(["a-b0"])
+  expect(bar("ブロックを変える")).toBeNull()
 })
