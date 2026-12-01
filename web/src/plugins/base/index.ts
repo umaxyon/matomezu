@@ -407,6 +407,8 @@ export {
   pageFieldsWay,
 } from "./pages"
 export {
+  AFTER_SWITCH,
+  type AfterSwitch,
   adminWorkroom,
   aiUiText,
   type ContextGauge,

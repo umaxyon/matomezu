@@ -7,6 +7,7 @@ import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
 import type { Participant, Workroom } from "."
+import { AFTER_SWITCH } from "./activity"
 
 // 作業のレコードの印（種類と id）
 const WORK_KEY = z.strictObject({ subject: z.string().min(1), id: z.string().min(1) })
@@ -17,7 +18,7 @@ export const WORKROOM = kit.defineSubject({
   id: "workroom",
   title: "workroom",
   aiDescription:
-    "A workroom: a name (up to 20 characters, not repeated), a bird and its palette. A workroom with no participant in it is empty. work is the record of its current work (none when idle); handoffTarget is the work it had before that (its AI writes the handoff page into that work's worker book with refresh-request, or into the current work's worker book when there is no handoffTarget; while there is a handoffTarget, an AI program that can have its conversation cleared asks its AI for it at the end of each turn; handoffTarget is cleared when its handoff page is written and when another participant enters the workroom).",
+    "A workroom: a name (up to 20 characters, not repeated), a bird and its palette. A workroom with no participant in it is empty. work is the record of its current work (none when idle); handoffTarget is the work it had before that (its AI writes the handoff page into that work's worker book with refresh-request, or into the current work's worker book when there is no handoffTarget; while there is a handoffTarget, an AI program that can have its conversation cleared asks its AI for it at the end of each turn; handoffTarget is cleared when its handoff page is written and when another participant enters the workroom); afterSwitch, kept with handoffTarget, tells what the AI does after its conversation is cleared, as decided by whoever changed its work: start (read the current work and start it) or wait (wait for the user's instructions).",
   role: "workrooms",
   record: z.strictObject({
     id: z.string().min(1),
@@ -29,6 +30,8 @@ export const WORKROOM = kit.defineSubject({
     // どちらも base のフォローステップ（work-change.ts）が、作業が替わった書き込みの中で書く（引継ぎ対象チケットを外すのは、refresh-request と参加者の受け入れ）
     work: WORK_KEY.optional(),
     handoffTarget: WORK_KEY.optional(),
+    // 引継ぎ対象チケットと同じ間だけ持つ、作業を替えた者が決めた、会話を空にしたあとに始めるか待つか（決めていなければ無い）
+    afterSwitch: z.enum(AFTER_SWITCH).optional(),
   }),
   keys: {
     name: { type: "text", of: w => w.name },
