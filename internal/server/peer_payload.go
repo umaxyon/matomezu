@@ -19,11 +19,12 @@ import (
 // hostQueueMax は、1 つのホストへ運ぶのを待つ 1 通の数の上限（超えた 1 通は運ばずに unreachable にする）
 const hostQueueMax = 100
 
-// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通の行列（運ぶ者はホストごとに 1 つ）
+// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通の行列（運ぶ者はホストごとに 1 つ）と、送り直しを待つメッセージ
 type hostQueues struct {
 	mu      sync.Mutex
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
+	held    map[string]*heldQueue // ホスト id → 送り直しを待つメッセージ（held_message.go）
 }
 
 // 届かなかった結果の理由（届かなかった結果の先へ渡す物は、このどれか）
@@ -231,19 +232,12 @@ func (h *Hub) carryOne(d delivery) {
 		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: "where host " + d.host + " listens is not known"})
 		return
 	}
-	sent := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	sent, _ := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
 	if !sent.OK {
 		h.notCarried(d, Performed{OK: false, Reason: undeliveredReason(sent.Reason), Detail: sent.Detail})
 		return
 	}
-	if d.from != "" && d.envelope.To.Workroom != "" {
-		// 受け手が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go）
-		h.mu.Lock()
-		h.dropRepliedHeld(func(p pendingMessage) bool {
-			return p.Receiver == d.from && p.SenderHost == d.toHost && p.SenderRoom == d.envelope.To.Workroom
-		})
-		h.mu.Unlock()
-	}
+	h.carried(d)
 }
 
 // notCarriedText は、ほかのホストへの 1 通 d が届かなかった（理由 why）ことを、送り手の AI に知らせる文
@@ -310,7 +304,11 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	if len(mustJSON(env)) > envelopeBodyMax {
 		return MessageSent{Reason: "refused", Detail: "the reply is too large to send to host " + label}
 	}
-	return h.carryEnvelope(e, c, hostID, label, base, env)
+	sent, _ := h.carryEnvelope(e, c, hostID, label, base, env)
+	if sent.Reason == "no-answer" {
+		sent.Detail += ", so do not send it again before you hear from that host"
+	}
+	return sent
 }
 
 // receiveReply は、ほかのホストの AI が、こちらのアクションが返事を待つ 1 通へ送り返した返事の封筒 env を、返事を受けるレシーバーで行い、その答えを返す。

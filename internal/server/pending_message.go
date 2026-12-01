@@ -237,16 +237,11 @@ func (h *Hub) CancelPending(id string) bool {
 	return true
 }
 
-// sendCancelToHost は、ほかのホストの送り手へ、承認待ち p をキャンセルしたことを封筒で運ぶ（2 度まで試す。届かなくても、こちらの動きは変えず、常駐のログに残す）
+// sendCancelToHost は、ほかのホストの送り手へ、承認待ち p をキャンセルしたことを封筒で運ぶ（届かなくても、こちらの動きは変えず、常駐のログに残す）
 func (h *Hub) sendCancelToHost(p pendingMessage) {
 	e := h.entrance.Load()
 	// 送り手がそのホストの利用者なら、知らせる AI がいない（届かなかった結果の先を行うなら、それに知らせる）
 	if e == nil || (p.SenderRoom == "" && !p.undelivered) {
-		return
-	}
-	c, base, ok := h.peerTarget(e, p.SenderHost)
-	if !ok {
-		fmt.Fprintln(os.Stderr, stamp(), "the cancel of message", p.ID, "was not sent: where host", p.SenderHostName, "listens is not known")
 		return
 	}
 	env := Envelope{
@@ -260,15 +255,9 @@ func (h *Hub) sendCancelToHost(p pendingMessage) {
 		// 送り手のホストは、届かなかった結果の先を行い、送り手の AI には知らせない
 		Undelivered: p.undelivered,
 	}
-	body := mustJSON(env)
-	var err error
-	for try := 0; try < 2; try++ {
-		if _, err = h.postEnvelope(e, c, p.SenderHost, base, body); err == nil || notSent(err) {
-			break
-		}
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, stamp(), "the cancel of message", p.ID, "did not reach host", p.SenderHostName+":", err)
+	// 届かず、あとで通り得るなら、送り直しを待つメッセージとして持つ（held_message.go）
+	if sent := h.carryOrHold(e, delivery{envelope: env, toHost: p.SenderHost, host: p.SenderHostName}, time.Now()); !sent.OK {
+		fmt.Fprintln(os.Stderr, stamp(), "the cancel of message", p.ID, "did not reach host", p.SenderHostName+":", sent.Reason, sent.Detail)
 	}
 }
 

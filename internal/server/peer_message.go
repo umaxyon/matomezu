@@ -55,40 +55,44 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	if utf8.RuneCountInString(req.To) > workroomNameMax {
 		return MessageSent{Reason: "unknown-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
 	}
-	c, base, ok := h.peerTarget(e, target.HostID)
-	if !ok {
-		return MessageSent{Reason: "unreachable", Detail: "where host " + req.Host + " listens is not known yet; the message was not sent"}
-	}
 	self := e.config.Identity.HostID
 	h.mu.Lock()
 	rally := h.rallyCountSent(fromID, target.HostID, req.To)
 	h.mu.Unlock()
-	env := Envelope{
-		ID:     newEnvelopeID(),
-		From:   Address{Host: self, Workroom: from},
-		To:     Address{Host: target.HostID, Workroom: req.To},
-		Text:   req.Text,
-		SentAt: storage.Stamp(now),
-		Rally:  rally,
-		Sender: "ai",
+	d := delivery{
+		envelope: Envelope{
+			ID:     newEnvelopeID(),
+			From:   Address{Host: self, Workroom: from},
+			To:     Address{Host: target.HostID, Workroom: req.To},
+			Text:   req.Text,
+			SentAt: storage.Stamp(now),
+			Rally:  rally,
+			Sender: "ai",
+		},
+		from:   fromID,
+		toHost: target.HostID,
+		host:   req.Host,
 	}
-	sent := h.carryEnvelope(e, c, target.HostID, req.Host, base, env)
-	if sent.OK {
-		// 受け手が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go）
-		h.mu.Lock()
-		h.dropRepliedHeld(func(p pendingMessage) bool {
-			return p.Receiver == fromID && p.SenderHost == target.HostID && p.SenderRoom == req.To
-		})
-		h.mu.Unlock()
+	return h.carryOrHold(e, d, now)
+}
+
+// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 受け手が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go。h.mu を持たずに呼ぶ）
+func (h *Hub) carried(d delivery) {
+	if d.from == "" || d.envelope.To.Workroom == "" {
+		return
 	}
-	return sent
+	h.mu.Lock()
+	h.dropRepliedHeld(func(p pendingMessage) bool {
+		return p.Receiver == d.from && p.SenderHost == d.toHost && p.SenderRoom == d.envelope.To.Workroom
+	})
+	h.mu.Unlock()
 }
 
 // carryEnvelope は、ホスト hostID（ホストエイリアス label）の頼む先 base へ封筒 env を運び、答えを返す。答えが無ければ同じ封筒をもう 1 回送り、
-// 届いていないと確かに言える失敗は unreachable・unknown-host・protocol-mismatch、2 回とも答えが無ければ no-answer（h.mu を持たずに呼ぶ）
-func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base string, env Envelope) MessageSent {
+// 届いていないと確かに言える失敗は unreachable・unknown-host・protocol-mismatch、2 回とも答えが無ければ no-answer。
+// later は、届いておらず、あとで通り得る失敗か: つなげなかった・TLS を結べなかった・答えが無い・受けるホストに窓が無い（鍵の食い違いと、相手が断った物は入らない。h.mu を持たずに呼ぶ）
+func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base string, env Envelope) (sent MessageSent, later bool) {
 	body := mustJSON(env)
-	var sent MessageSent
 	var err error
 	for try := 0; try < 2; try++ {
 		sent, err = h.postEnvelope(e, c, hostID, base, body)
@@ -98,18 +102,24 @@ func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base
 	}
 	switch {
 	case err == nil:
-		return sent
+		return sent, !sent.OK && sent.Reason == reasonNoWindow
 	case errors.Is(err, peer.ErrNotPaired):
-		return MessageSent{Reason: "unknown-host", Detail: "host " + label + " is not paired with this host any more; the message was not sent"}
+		return MessageSent{Reason: "unknown-host", Detail: "host " + label + " is not paired with this host any more; the message was not sent"}, false
 	case errors.As(err, new(peer.ProtocolMismatchError)):
-		return h.protocolRefused(e, hostID, label, err)
+		return h.protocolRefused(e, hostID, label, err), false
 	case errors.As(err, new(answeredError)):
-		return MessageSent{Reason: "unreachable", Detail: "host " + label + " did not take the message (" + err.Error() + "); the message was not sent"}
+		return MessageSent{Reason: "unreachable", Detail: "host " + label + " did not take the message (" + err.Error() + "); the message was not sent"}, false
 	case notSent(err):
-		return MessageSent{Reason: "unreachable", Detail: "host " + label + " could not be reached; the message was not sent"}
+		return MessageSent{Reason: "unreachable", Detail: "host " + label + " could not be reached; the message was not sent"}, mayPassLater(err)
 	default:
-		return MessageSent{Reason: "no-answer", Detail: "host " + label + " did not answer, twice; the message may have arrived, so do not send it again before you hear from that AI"}
+		return MessageSent{Reason: "no-answer", Detail: "host " + label + " did not answer, twice; the message may have arrived"}, true
 	}
+}
+
+// mayPassLater は、頼みの失敗 err が、あとで通り得る物か: つなげなかった・TLS を結べなかった・答えが無い。
+// ペアリングしていない・鍵が合わない・常駐間通信プロトコルの版が合わない・相手が受けなかったと答えた、は送り直しても通らない
+func mayPassLater(err error) bool {
+	return !errors.Is(err, peer.ErrNotPaired) && !errors.Is(err, peer.ErrKeyMismatch) && !errors.As(err, new(peer.ProtocolMismatchError)) && !errors.As(err, new(answeredError))
 }
 
 // answeredError は、相手が 200 でない答えで封筒を受けなかったこと（受けていないと相手が言った）
@@ -235,8 +245,11 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	if e == nil {
 		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
 	}
-	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）のほかは断る。返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
+	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）のほかは断る（送ったホストは持って、窓が開いたら送り直す）。返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
 	if env.Cancel == "" && h.noWindow(time.Now()) {
+		h.mu.Lock()
+		h.refusedNoWindow = true
+		h.mu.Unlock()
 		return MessageSent{Reason: reasonNoWindow, Detail: "the user of the receiving host has no matomezu screen open now, so it did not arrive (it may be sent again after the screen is open)"}
 	}
 	if env.Receiver != nil {
