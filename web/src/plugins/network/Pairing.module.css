@@ -75,3 +75,36 @@
   gap: 8px;
   margin-top: 16px;
 }
+/* 未配達のメッセージのダイアログの行: 送り手 → 送り先と本文の頭、送ってからの時間、［捨てる］ */
+.held {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.heldRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--skin-border);
+}
+.heldRow:last-child {
+  border-bottom: 0;
+}
+.heldText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.gist {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--skin-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
