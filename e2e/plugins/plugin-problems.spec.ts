@@ -25,7 +25,8 @@ const page = (id: string, type: string) => ({
   items: [],
 })
 test.use({
-  hostArgs: ["--plugin", "test/added-plugins/ex2", "--plugin", broken],
+  // ex14 は ex9 を依存先に書くが、ex9 は入れない
+  hostArgs: ["--plugin", "test/added-plugins/ex2", "--plugin", broken, "--plugin", "test/added-plugins/ex14"],
   books: [{ id: "book-1", title: "ブック", lineup: [page("flow-p1", "ex2:flow"), page("stamp-p1", "ex17:board")] }],
 })
 
@@ -45,4 +46,21 @@ test("立つときに外した追加プラグインは、押せないスイッ�
   await row.getByRole("button", { name: "開く" }).click()
   await expect(settingsDialog(window)).toBeHidden()
   await expect(window.getByText("stamp-p1")).toBeVisible()
+})
+
+test("依存先が入っていない追加プラグインは、スイッチを入れると、動いていない訳を行に出す", async ({ page: window }) => {
+  await window.goto(BOOK_SCREEN_URL)
+  await openSettings(window)
+  const dialog = settingsDialog(window)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
+  const row = dialog.locator("label", { hasText: "ex14" })
+  await expect(row).not.toContainText("⚠")
+  await row.getByRole("checkbox").check()
+  // 有効の設定が変わると窓は読み直す（設定のダイアログは閉じる）ので、開き直して見る
+  await expect(dialog).toBeHidden()
+  await openSettings(window)
+  await settingsDialog(window).getByRole("tab", { name: "プラグイン" }).click()
+  await expect(settingsDialog(window).locator("label", { hasText: "ex14" })).toContainText(
+    "⚠ 動いていません: 依存先の ex9 が入っていません",
+  )
 })

@@ -60,12 +60,13 @@ func (h *Hub) forgetDroppedOf(used []*plugin.Bundle) {
 	})
 }
 
-// PluginProblems は、プラグインごとの問題（GET /api/data の pluginProblems）。利用者が無効にしたプラグインの物は除く
+// PluginProblems は、プラグインごとの問題（GET /api/data の pluginProblems）。利用者が無効にしたプラグインの物は除く（依存先が足りずに無効で組んだ物は除かない）
 // （無効のプラグインは、その定義が台帳に無いので読めない物の持ち主になるが、行に問題は出さない。定義の warning は、定義を外して組むので出ない）
 type PluginProblems struct {
-	Dropped []DroppedPlugin     `json:"dropped"`
-	Owners  map[string][]string `json:"owners"` // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
-	Warned  []string            `json:"warned"` // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
+	Dropped []DroppedPlugin           `json:"dropped"`
+	Owners  map[string][]string       `json:"owners"` // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
+	Warned  []string                  `json:"warned"` // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
+	Unmet   map[string][]plugin.Unmet `json:"unmet"`  // 依存先が足りないプラグインごとの、足りない依存先（依存先の id の順。輪は 1 つ）
 }
 
 // DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）
@@ -97,18 +98,21 @@ func windowWarnedOf(warnings json.RawMessage) []string {
 
 // pluginProblems は、今のプラグインごとの問題（h.mu を持って呼ぶ）
 func (h *Hub) pluginProblems() PluginProblems {
-	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}}
+	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}, Unmet: map[string][]plugin.Unmet{}}
+	maps.Copy(out.Unmet, h.unmet)
+	// 利用者が無効にした物（無効で組んだ物のうち、依存先が足りない物でない物）
+	userOff := func(id string) bool { _, unmet := h.unmet[id]; return slices.Contains(h.disabled, id) && !unmet }
 	for i, d := range h.dropped {
 		out.Dropped[i] = DroppedPlugin{ID: d.id, Folder: filepath.Base(d.dir)}
 	}
 	for id, owners := range h.unreadableOwners {
-		if kept := slices.DeleteFunc(slices.Clone(owners), func(p string) bool { return slices.Contains(h.disabled, p) }); len(kept) > 0 {
+		if kept := slices.DeleteFunc(slices.Clone(owners), userOff); len(kept) > 0 {
 			out.Owners[id] = kept
 		}
 	}
 	add := func(ids []string) {
 		for _, id := range ids {
-			if !slices.Contains(out.Warned, id) && !slices.Contains(h.disabled, id) {
+			if !slices.Contains(out.Warned, id) && !userOff(id) {
 				out.Warned = append(out.Warned, id)
 			}
 		}

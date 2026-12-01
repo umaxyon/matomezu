@@ -15,7 +15,7 @@ import type {
   WidgetTable,
 } from "../core/catalog"
 import type { NOT_SET, SettingHolder } from "../core/def/setting"
-import { fail } from "../core/errors"
+import { causedText, fail, problem } from "../core/errors"
 import type { Size } from "../core/geom"
 import { isOwnedBy } from "../core/names"
 import type { Page } from "../core/schema/book"
@@ -246,6 +246,26 @@ interface LooseUi {
     dialogViews?: Record<string, AnyDialogView>
     widgets?: Record<string, (props: never) => ReactNode>
   }
+}
+
+// 追加プラグイン added のうち、ビルトインプラグイン builtin と依存先 closures[id]（常駐が決めた組。無い物は確かめない）だけで見た目を組めない物と、その訳（E326 と中の error の文）。
+// 依存先に書いていないほかの追加プラグインの見た目を差し替えている（overrides）と組めない。利用者が無効にした物も、見た目を結んだままの形で確かめる
+export function undeclaredUi(
+  builtin: readonly Plugin[],
+  added: readonly AnyPluginUi[],
+  closures: Readonly<Record<string, readonly string[]>>,
+): { plugin: string; reason: string }[] {
+  const byId = new Map(added.map(p => [p.id, p]))
+  return added.flatMap(p => {
+    const deps = closures[p.id]
+    if (deps === undefined) return []
+    try {
+      assembleUi([...builtin, ...deps.flatMap(d => byId.get(d) ?? []), p])
+      return []
+    } catch (e) {
+      return [{ plugin: p.id, reason: causedText(problem("E326", { plugin: p.id }), e) }]
+    }
+  })
 }
 
 // プラグインの見た目を 1 つの表にする。見た目を結んでいないプラグイン・ビューの無い id・知らない id の差し替え・2 つの差し替えは error。

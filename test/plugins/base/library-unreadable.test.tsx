@@ -27,7 +27,7 @@ function setup(settings: Record<string, unknown> = {}) {
         purged.push(id)
         return PURGED
       },
-      movedIfOff: async () => [],
+      movedIfOff: async () => ({ moved: [], stops: [] }),
     },
   })
   showFirstBook(store)

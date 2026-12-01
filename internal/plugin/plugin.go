@@ -17,11 +17,9 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Masterminds/semver/v3"
 	"github.com/evanw/esbuild/pkg/api"
 )
-
-// versionPattern は、プラグインの版の形: semver 2.0.0（https://semver.org の正規表現。頭に v を付けない）
-var versionPattern = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`)
 
 // ManifestFile は、フォルダに置くプラグインの説明のファイルの名前
 const ManifestFile = "matomezu.json"
@@ -29,12 +27,14 @@ const ManifestFile = "matomezu.json"
 // Manifest は、コードを動かす前に読むプラグインの説明
 type Manifest struct {
 	ID      string `json:"id"`      // プラグインの id（engine の default の id と同じ）
-	Version string `json:"version"` // プラグインの版（semver の形。versionPattern）
+	Version string `json:"version"` // プラグインの版（semver 2.0.0 の形。頭に v を付けない）
 	Engine  string `json:"engine"`  // ホストのエンジンで動かす入口（フォルダからのパス）
 	UI      string `json:"ui"`      // 画面で読む入口（フォルダからのパス）
 	// 【ユーザー指示】作ったときのプラグイン API の版。プラグインを配ったあと、本体の版と合うかを確かめるためのフィールドで、外の作り手が書く約束（matomezu.json の形）の一部。
 	// 比べる相手のプラグイン API の版と、合わないときの扱いは決めていないので、ホストは読むだけで比べない。使う所が無くても、要らない物として消さない
 	PluginAPI string `json:"pluginApi,omitempty"`
+	// Dependencies は依存先プラグイン: 使うほかの追加プラグインの id と版の範囲（npm と同じ書き方。^1.2.0 など）
+	Dependencies map[string]string `json:"dependencies,omitempty"`
 }
 
 // Bundle は変換した追加プラグイン 1 つ
@@ -115,8 +115,11 @@ func readManifest(dir string) (Manifest, error) {
 			return m, fmt.Errorf("plugin %s: %s needs %q", dir, ManifestFile, name)
 		}
 	}
-	if !versionPattern.MatchString(m.Version) {
+	if _, err := semver.StrictNewVersion(m.Version); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: version %q is not a semver version (such as 1.2.0)", dir, ManifestFile, m.Version)
+	}
+	if err := checkDependencies(m); err != nil {
+		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
 	for _, entry := range []string{m.Engine, m.UI} {
 		if filepath.IsAbs(entry) || !filepath.IsLocal(entry) {

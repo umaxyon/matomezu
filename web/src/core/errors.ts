@@ -144,6 +144,7 @@ export const ERRORS = {
   E323: "plugin {plugin}: its id is longer than {max} characters",
   E324: "plugin {plugin}: only built-in plugins may have irreversible types",
   E325: "plugin {plugin}: only built-in plugins may let a user setting or a kind of record point at assets ({id})",
+  E326: "plugin {plugin}: it names definitions of an added plugin it does not have in dependencies (matomezu.json), so it cannot be assembled with only its dependencies",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -189,6 +190,15 @@ export function problem<C extends ErrorCode>(code: C, ...params: ParamsArg<C>): 
 export function problemText(p: Problem): string {
   const text = (ERRORS[p.code] as string).replace(/\{(\w+)\}/g, (all, name: string) => String(p.params[name] ?? all))
   return `${p.code} ${text}`
+}
+
+// p の文のあとに、原因 cause の error の文を字下げして添えた文
+export function causedText(p: Problem, cause: unknown): string {
+  const why = (cause instanceof Error ? cause.message : String(cause))
+    .split("\n")
+    .map(line => `  ${line}`)
+    .join("\n")
+  return `${problemText(p)}\n${why}`
 }
 
 // 投げる error。code で見分け、details は束ねた error（定義の組の食い違いの一覧など）

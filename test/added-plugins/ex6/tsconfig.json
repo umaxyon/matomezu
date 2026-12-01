@@ -10,5 +10,5 @@
       "ex6-spec": ["../ex6-spec/index.ts"]
     }
   },
-  "include": ["../../setup.ts", "../../../web/src/css.d.ts", "."]
+  "include": ["../../../web/src/css.d.ts", "."]
 }

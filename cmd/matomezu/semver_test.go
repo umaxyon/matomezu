@@ -17,6 +17,12 @@ func TestVersionLess(t *testing.T) {
 		{"1.0.0-1", "1.0.0-alpha", true},
 		{"0.0.0-lab.261121165037", "0.0.0-lab.261121180048", true},
 		{"0.0.0-lab.261121180048", "0.0.0-lab.261121165037", false},
+		{"1.0.0+build.1", "1.0.0+build.2", false},
+		{"1.0.0-alpha.1", "1.0.0-alpha", false},
+		{"1.0.0-alpha", "1.0.0-alpha.1", true},
+		{"1.0.0-alpha.beta", "1.0.0-beta", true},
+		{"dev", "1.0.0", false},
+		{"1.0", "1.0.0", true},
 	} {
 		if got := versionLess(c.a, c.b); got != c.less {
 			t.Errorf("versionLess(%q, %q) = %v; want %v", c.a, c.b, got, c.less)
