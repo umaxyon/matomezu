@@ -40,7 +40,7 @@ export type Source =
   | { source: "action"; id: string; field: "attach.books" | "attach.pages" } // アクションが、どのブック・どのページにも付くか（ページを名指さないとき）
   | { source: "action"; id: string; field: "run" } // 名指した所がブックに無い: ここでは止めず、行う側（run）が断る
   | { source: "action"; id: string; field: "userOnly" } // 利用者だけが行うアクションを、AI が頼んだ
-  // 参加が確定していない AI が、参加を頼む役のほかのアクションを頼んだ（not-joined）か、ビジターが頼んだ（visitor）
+  // 参加が確定していない AI が、参加を頼む役のほかのアクションを頼んだ（not-joined）か、ビジターがその窓の中だけで行えるアクション（visitorLocal）のほかを頼んだ（visitor）
   | { source: "participation"; id: string; because: "not-joined" | "visitor" }
   | { source: "userSetting"; id: string; field: "userOnly" } // 利用者だけが変える利用者の設定の項目を、AI が変えようとした
   | { source: "controlCenter"; id: string; field: "actions" } // コントロールセンターが許すアクション
@@ -346,7 +346,7 @@ function action(
     value: def.userOnly && !isUser(q.actor) ? false : null,
   }
   const participation: Step<boolean> = isVisitor(q.actor)
-    ? { from: { source: "participation", id: def.id, because: "visitor" }, value: false }
+    ? { from: { source: "participation", id: def.id, because: "visitor" }, value: def.visitorLocal ? null : false }
     : {
         from: { source: "participation", id: def.id, because: "not-joined" },
         value: !canAct(q.actor) && !joinsWithoutParticipation(def) ? false : null,
