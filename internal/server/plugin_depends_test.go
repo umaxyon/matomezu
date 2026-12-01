@@ -76,9 +76,14 @@ func TestAPluginWithoutItsDependencyIsOff(t *testing.T) {
 	if out, err := h.Perform(performOne("@matomezu/base:page-add", json.RawMessage(`{"type":"ex2:flow","title":"P"}`), &engine.On{Book: made.Book})); err != nil || !out.OK {
 		t.Fatalf("page-add = %+v, %v", out, err)
 	}
-	moved, _, err := h.MovedIfOff([]string{"ex13"})
-	if err != nil || len(moved) != 1 {
-		t.Fatalf("moved if ex13 is off = %+v, %v", moved, err)
+	moved, _, stops, err := h.MovedIfOff([]string{"ex13"})
+	if err != nil || len(moved) != 1 || !reflect.DeepEqual(stops, []string{"ex2"}) {
+		t.Fatalf("moved if ex13 is off = %+v, stops %v, %v", moved, stops, err)
+	}
+	// 依存元が止まっていれば（利用者が無効にした）、止まる物には入れない
+	enable(`["ex13"]`)
+	if _, _, stops, err := h.MovedIfOff([]string{"ex13"}); err != nil || len(stops) != 0 {
+		t.Fatalf("stops while ex2 is off = %v, %v", stops, err)
 	}
 }
 
@@ -99,5 +104,33 @@ func TestABuiltinDependencyIsRefused(t *testing.T) {
 	}
 	if _, err := h.LinkPlugin(dir); err == nil || !strings.Contains(err.Error(), "built-in plugin") {
 		t.Fatalf("link = %v, want a built-in dependency refused", err)
+	}
+}
+
+// 依存先の定義を本当に参照する物（ex14 は ex9 の種類を書く）も、依存先が入っていなければ、足したうえで無効で組む（台帳アセンブルで落とさない）。
+// 利用者が有効にしていても同じで、行の問題に「入っていない」を出す
+func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex14, err := plugin.Build("../../test/added-plugins/ex14", eng.Modules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex14.Manifest.Dependencies = map[string]string{"ex9": "*"}
+	h, err := NewHub(joinStore(t), eng, ex14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex14"]}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("enable ex14 = %+v, %v", out, err)
+	}
+	files, _ := h.Plugins()
+	problems := h.PluginProblems()
+	want := map[string][]plugin.Unmet{"ex14": {{Kind: plugin.UnmetMissing, Dependency: "ex9"}}}
+	if len(files) != 1 || !files[0].Disabled || len(problems.Dropped) != 0 || !reflect.DeepEqual(problems.Unmet, want) {
+		t.Fatalf("plugins = %+v, problems = %+v", files, problems)
 	}
 }

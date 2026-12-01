@@ -48,8 +48,9 @@ export const MOVED_IF_OFF_ANSWER = z.union([
         type: z.string().optional(),
       }),
     ),
+    stops: z.array(z.string()).optional(), // 依存先が足りなくなって止まる物（古い常駐は送らない）
   }),
-  z.object({ ok: z.literal(false), reason: z.literal(BROKEN) }),
+  z.object({ ok: z.literal(false), reason: z.literal(BROKEN), stops: z.array(z.string()).optional() }),
 ])
 
 export const NoticeSchema = z.object({

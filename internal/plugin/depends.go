@@ -175,6 +175,47 @@ func inCycles(byID map[string]Manifest) []string {
 	return out
 }
 
+// Closures は、確かめる追加プラグインごとの依存先（推移的。足されている物だけ、id の順）: 追加プラグインを、ビルトインプラグインとこの依存先だけで組めるかを
+// 確かめるのに使う（宣言していないほかの追加プラグインの定義を名指していれば組めない）。自分か依存先のどれかの依存先が、入っていない・版が合わない・輪になっている物は、
+// その組では確かめられないので入れない（足りない事は unmet が知らせる）
+func Closures(manifests []Manifest, unmet map[string][]Unmet) map[string][]string {
+	byID := map[string]Manifest{}
+	for _, m := range manifests {
+		if _, ok := byID[m.ID]; !ok {
+			byID[m.ID] = m
+		}
+	}
+	broken := func(id string) bool {
+		return slices.ContainsFunc(unmet[id], func(u Unmet) bool { return u.Kind != UnmetOff })
+	}
+	out := map[string][]string{}
+	for _, id := range sortedKeys(byID) {
+		seen := map[string]bool{id: true}
+		queue := []string{id}
+		ok := true
+		for len(queue) > 0 && ok {
+			cur := queue[0]
+			queue = queue[1:]
+			if broken(cur) {
+				ok = false
+				break
+			}
+			for _, dep := range sortedKeys(byID[cur].Dependencies) {
+				if _, present := byID[dep]; present && !seen[dep] {
+					seen[dep] = true
+					queue = append(queue, dep)
+				}
+			}
+		}
+		if !ok {
+			continue
+		}
+		delete(seen, id)
+		out[id] = sortedKeys(seen)
+	}
+	return out
+}
+
 // DependencyOrder は、bundles を依存先が先に来る順に並べ直す（依存の無い物どうしは元の順。輪の物は輪の中で元の順。同じ id が 2 つあれば、依存先として引くのは前の物）
 func DependencyOrder(bundles []*Bundle) []*Bundle {
 	first := map[string]*Bundle{}

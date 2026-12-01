@@ -740,7 +740,10 @@ export function serverClient(net: Net = browserNet): HostClient {
         .catch(() => null)
       if (!res?.ok) fail("E408", { status: res ? `${res.status}` : "no answer" })
       const answer = MOVED_IF_OFF_ANSWER.parse(await res.json())
-      return answer.ok ? answer.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })) : BROKEN
+      return {
+        moved: answer.ok ? answer.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })) : BROKEN,
+        stops: answer.stops ?? [],
+      }
     },
     pageUsers: async ids => {
       const res = await net

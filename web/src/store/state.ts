@@ -8,7 +8,7 @@ import type { ControlCenterId, MessageKey, SkinId } from "../core/catalog"
 import type { ClipboardUse, ClipTransfer } from "../core/clipboard"
 import type { CoreCatalog } from "../core/core-catalog"
 import type { ActionOn } from "../core/def/action"
-import type { BROKEN, Folder, Folders, Library, PageRow, Pages } from "../core/folders"
+import type { Folder, Folders, Library, PageRow, Pages } from "../core/folders"
 import type { UnreadableItem } from "../core/folders-unreadable"
 import type { History, HistoryStep, RowChange } from "../core/history"
 import type { Lang, Params } from "../core/i18n/i18n"
@@ -18,7 +18,7 @@ import type { Written } from "../core/patch"
 import type { Counters, Records } from "../core/records"
 import type { Book } from "../core/schema/book"
 import type { Settings } from "../core/settings"
-import type { MovedIfOff, Purged, UnreadableNotice } from "../core/unreadable"
+import type { IfOff, Purged, UnreadableNotice } from "../core/unreadable"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import { newWindow, type WindowState } from "../core/window"
@@ -399,9 +399,9 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 読めない物のフォルダの直下の物 id を完全に消すのをホストに頼む（アクションでなく、画面の履歴に入らない。変わった行はホストの知らせで入る）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   purgeUnreadable(id: string): Promise<Purged>
-  // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物を、ホストに書かずに数えてもらう（BROKEN なら、読めない物のフォルダの行が形に合わず、何も移らない）。
+  // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる物を、ホストに書かずに数えてもらう（core/unreadable.ts の IfOff）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
-  movedIfOff(ids: readonly string[]): Promise<readonly MovedIfOff[] | typeof BROKEN>
+  movedIfOff(ids: readonly string[]): Promise<IfOff>
   // ページ ids のそれぞれを使っている見える所のページを、ホストに引いてもらう（書庫の全部のページを見るため。core/page-users.ts）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   pageUsers(ids: readonly string[]): Promise<PageUsers>
@@ -612,7 +612,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   // 読めない物のフォルダについてホストに頼む口（完全に消す・無効にしたら移る物を数える）。無ければ、頼むと投げる（E406）
   unreadableHost?: {
     purge(id: string): Promise<Purged>
-    movedIfOff(ids: readonly string[]): Promise<readonly MovedIfOff[] | typeof BROKEN>
+    movedIfOff(ids: readonly string[]): Promise<IfOff>
   }
   // ページを使っている所をホストに引いてもらう口。無ければ、頼むと投げる（E418）
   pageUsers?: (ids: readonly string[]) => Promise<PageUsers>

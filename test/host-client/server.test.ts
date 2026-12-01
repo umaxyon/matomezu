@@ -1446,11 +1446,11 @@ test("読めない物のフォルダの直下の物を完全に消すと頼み�
 
 test("無効にしたら移る物を数えてもらい、移る物の並びか、読めない物のフォルダが形に合わなければ BROKEN。常駐が断るか、つながらなければ E408", async () => {
   const moved = { id: "p1", kind: "page", holder: "b1", code: "W027", type: "ex2:flow" } as const
-  const asked = removing({ status: 200, body: { ok: true, moved: [moved] } }, "api/unreadable/if-off")
-  expect(await asked.host.movedIfOff(["ex2"])).toEqual([moved])
+  const asked = removing({ status: 200, body: { ok: true, moved: [moved], stops: ["ex3"] } }, "api/unreadable/if-off")
+  expect(await asked.host.movedIfOff(["ex2"])).toEqual({ moved: [moved], stops: ["ex3"] })
   expect(asked.sent).toEqual([{ ids: ["ex2"] }])
   const broken = removing({ status: 200, body: { ok: false, reason: "broken" } }, "api/unreadable/if-off")
-  expect(await broken.host.movedIfOff(["ex2"])).toBe(BROKEN)
+  expect(await broken.host.movedIfOff(["ex2"])).toEqual({ moved: BROKEN, stops: [] })
   for (const answer of [{ status: 500, body: {} }, null])
     await expect(removing(answer, "api/unreadable/if-off").host.movedIfOff(["ex2"])).rejects.toMatchObject({
       code: "E408",
