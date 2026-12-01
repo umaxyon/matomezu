@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { emojiRows } from "../../../scripts/emoji"
+import { readFileSync } from "node:fs"
+import { emojiRows, tableSource } from "../../../scripts/emoji"
 import { emojiGlyph, graphemes } from "../../../web/src/plugins/base/text/graphemes"
 import { clampChars, type Font, textWidth, wrap } from "../../../web/src/plugins/base/text/text"
 
@@ -35,8 +36,25 @@ test("絵で描く字は、表の全部の絵文字と肌色の違いで、幅 1
   }
 })
 
+test("絵文字の字の表は、今のデータと画像から作った物と同じ", () => {
+  const now = readFileSync("web/src/plugins/base/text/emoji-singles.ts", "utf8")
+  if (now !== tableSource()) throw new Error("絵文字の字の表が古い。bun scripts/emoji.ts table で作り直す")
+})
+
 test("絵文字でない字は絵で描かない", () => {
-  for (const g of ["あ", "a", "\u304b\u3099", "\u2764", "\u00a9", "#", "1", "\u{1F1EF}"])
+  for (const g of [
+    "あ",
+    "a",
+    "\u304b\u3099",
+    "\u2764",
+    "\u00a9",
+    "#",
+    "1",
+    "\u{1F1EF}",
+    "a\u200db",
+    "a\ufe0f",
+    "\u3042\u20e3",
+  ])
     expect(emojiGlyph(g)).toBe(false)
 })
 

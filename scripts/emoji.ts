@@ -69,36 +69,38 @@ function copy(dir: string) {
   }
 }
 
-// 1 つの符号で絵文字になる字（表の文字と肌色の違いのうち、符号が 1 つの物）を、続く符号の並び [最初の符号, 数] にして書く
-function table(file: string) {
-  const cps = [
-    ...new Set(
-      emojiRows()
-        .flatMap(r => [r[0], ...r[7]])
-        .filter(t => [...t].length === 1)
-        .map(t => t.codePointAt(0) as number),
-    ),
-  ].sort((a, b) => a - b)
+// 符号の集まりを、続く符号の並び [最初の符号, 数] にして平たく並べる
+function runsOf(cps: Iterable<number>): number[] {
   const runs: number[][] = []
-  for (const cp of cps) {
+  for (const cp of [...new Set(cps)].sort((a, b) => a - b)) {
     const last = runs.at(-1)
     if (last && (last[0] as number) + (last[1] as number) === cp) last[1] = (last[1] as number) + 1
     else runs.push([cp, 1])
   }
+  return runs.flat()
+}
+
+// 絵文字の字の表（web/src/plugins/base/text/emoji-singles.ts）の中身。表の文字と肌色の違いから、
+// 符号が 1 つの物（それだけで絵文字）と、2 つ以上の物の最初の符号（並びの頭になれる字）を分けて並べる
+export function tableSource(): string {
+  const texts = emojiRows().flatMap(r => [r[0], ...r[7]])
+  const first = (t: string) => t.codePointAt(0) as number
+  const singles = runsOf(texts.filter(t => [...t].length === 1).map(first))
+  const bases = runsOf(texts.filter(t => [...t].length > 1).map(first))
   const version = JSON.parse(readFileSync(join(DATA, "package.json"), "utf8")).version
-  writeFileSync(
-    file,
-    `// 作ったもの（bun scripts/emoji.ts table）。手で直さない。
-// 1 つの符号で絵文字になる字（emojibase-data ${version} と third_party/noto-emoji の両方にある物）。続く符号の並び [最初の符号, 数] を並べる
-export const EMOJI_SINGLES: readonly number[] = [${runs.flat().join(",")}]
-`,
-  )
+  return `// 作ったもの（bun scripts/emoji.ts table）。手で直さない。
+// 絵文字の字（emojibase-data ${version} と third_party/noto-emoji の両方にある物）。どちらも続く符号の並び [最初の符号, 数] を並べる
+// それだけで絵文字になる字
+export const EMOJI_SINGLES: readonly number[] = [${singles.join(",")}]
+// 2 つ以上の符号でできた絵文字の頭になる字
+export const EMOJI_BASES: readonly number[] = [${bases.join(",")}]
+`
 }
 
 if (import.meta.main) {
   const [cmd, dir] = process.argv.slice(2)
   if (cmd === "copy" && dir) copy(dir)
-  else if (cmd === "table") table(dir ?? SINGLES)
+  else if (cmd === "table") writeFileSync(dir ?? SINGLES, tableSource())
   else {
     console.error("usage: bun scripts/emoji.ts copy <dir> | table [<file>]")
     process.exit(1)

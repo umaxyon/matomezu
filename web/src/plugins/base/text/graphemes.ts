@@ -2,7 +2,7 @@
 // 結合文字の付いた字を 1 字に束ねる。常駐のエンジン（goja）には Intl.Segmenter が無く、正規表現の Unicode の性質は画面とエンジンで版がずれ得るので、
 // 符号の範囲だけで決める（画面でも常駐でも同じ字に割れる）。Unicode の書記素の決まり（UAX #29）のうち、matomezu が描く字に要る所だけを写す
 
-import { EMOJI_SINGLES } from "./emoji-singles"
+import { EMOJI_BASES, EMOJI_SINGLES } from "./emoji-singles"
 
 const ZWJ = 0x200d
 
@@ -53,15 +53,15 @@ export function graphemes(text: string): string[] {
   return out
 }
 
-// 1 つの符号で絵文字になる字か（表 EMOJI_SINGLES を二分探索する）
-function single(cp: number): boolean {
+// 符号 cp が表 runs（続く符号の並び [最初の符号, 数] の平たい並び）にあるか（二分探索）
+function inRuns(runs: readonly number[], cp: number): boolean {
   let lo = 0
-  let hi = EMOJI_SINGLES.length / 2 - 1
+  let hi = runs.length / 2 - 1
   while (lo <= hi) {
     const mid = (lo + hi) >> 1
-    const start = EMOJI_SINGLES[mid * 2] as number
+    const start = runs[mid * 2] as number
     if (cp < start) hi = mid - 1
-    else if (cp >= start + (EMOJI_SINGLES[mid * 2 + 1] as number)) lo = mid + 1
+    else if (cp >= start + (runs[mid * 2 + 1] as number)) lo = mid + 1
     else return true
   }
   return false
@@ -70,11 +70,11 @@ function single(cp: number): boolean {
 // 絵で描く字か: 1 つの符号で絵文字になる字か、絵文字の並び。幅は、どの絵柄のセットでも 1 em。幅の計算と描く所の両方がこれで決める
 export function emojiGlyph(g: string): boolean {
   const first = g.codePointAt(0) as number
-  if (g.length === (first > 0xffff ? 2 : 1)) return single(first)
-  return emojiSequence(g)
+  if (g.length === (first > 0xffff ? 2 : 1)) return inRuns(EMOJI_SINGLES, first)
+  return (inRuns(EMOJI_SINGLES, first) || inRuns(EMOJI_BASES, first)) && emojiSequence(g)
 }
 
-// 2 つ以上の符号でできた字が、絵文字の並びか（絵文字を作る符号を含む）
+// 2 つ以上の符号でできた字が、絵文字を作る符号を含むか（頭の字は emojiGlyph が確かめる）
 function emojiSequence(g: string): boolean {
   for (const ch of g) {
     const cp = ch.codePointAt(0) as number
