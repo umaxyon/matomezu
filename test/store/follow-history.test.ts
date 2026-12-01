@@ -10,6 +10,7 @@ import { LIBRARY_HISTORY } from "../../web/src/core/history"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { patchesToward } from "../../web/src/plugins/base/history/restore"
 import { defineBuiltin } from "../../web/src/store/plugin"
+import type { AIEditTicketOutcome } from "../../web/src/store/state"
 import { createMatomezuInstance } from "../../web/src/store/store"
 import { worldOf } from "../../web/src/store/world"
 import { drawingPage, testBook } from "../lineup"
@@ -32,7 +33,7 @@ const RETITLE_YARD: EntryFollowStepDef = {
 }
 
 // ブック b1（ページ p1）をバックヤードに、ブック b2（ページ p2）を書庫ホームに置いた store
-function setup(steps: readonly EntryFollowStepDef[] = [RETITLE_YARD]) {
+function setup(steps: readonly EntryFollowStepDef[] = [RETITLE_YARD], aiEditTicket?: (c: AIEditTicketOutcome) => void) {
   const library = libraryWith([testBook("b1", "B1", [drawingPage("p1")]), testBook("b2", "B2", [drawingPage("p2")])])
   const folders = {
     ...library.folders,
@@ -50,6 +51,7 @@ function setup(steps: readonly EntryFollowStepDef[] = [RETITLE_YARD]) {
     saved: { pages: Object.values(library.pages), folders: Object.values(folders) } as never,
     lang: "ja",
     newId: sequence(),
+    ...(aiEditTicket ? { aiEditTicket } : {}),
   })
   const state = () => store.state.getState()
   return { store, state }
@@ -161,4 +163,30 @@ test("AI の変更でも、応じた変わりはまだ見ていない変更に�
   expect(theirs).toHaveLength(1)
   expect(theirs).toEqual(both.stepOf(both.mine.history.b1))
   expect(theirs?.[0]?.folders).toMatchObject({ b1: { before: { title: "B1" }, after: { title: "B1" } } })
+})
+
+test("AI の変更でも、応じた変わりが上書きした、まだ見ていない変更は捨て、消えたと AI に知らせる", () => {
+  const told: AIEditTicketOutcome[] = []
+  const { store, state } = setup([RETITLE_YARD], c => told.push(c))
+  const rowsOf = (t: { pages: object; folders: object }) =>
+    ({ pages: Object.values(t.pages), folders: Object.values(t.folders), settings: {} }) as never
+  store.receive(rowsOf(state()), [])
+  const retitled = (title: string) => ({
+    ...state(),
+    folders: { ...state().folders, b1: { ...state().folders.b1, title } },
+  })
+  // AI が b1 の名前を変える（b1 は開いていないので、まだ見ていない）
+  store.receive(rowsOf(retitled("AI")), [], { by: "ai", act: "1", actions: ["@matomezu/base:entry-rename"] })
+  expect(told).toEqual([])
+  // 次の AI の変更に応じて、フォローステップだけが b1 の名前を変える
+  const was = state().folders.b1
+  store.receive(rowsOf(retitled("応じた")), [], {
+    by: "ai",
+    act: "2",
+    actions: ["@matomezu/base:page-update"],
+    actionRows: { pages: {}, folders: { b1: { before: was, after: was } } },
+  })
+  expect(told).toMatchObject([{ act: "1", outcome: "lost", entry: "b1" }])
+  store.actions.showBook("b1")
+  expect(state().history.b1).toBeUndefined()
 })

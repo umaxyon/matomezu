@@ -201,6 +201,44 @@ func TestAIEditTicketChangesMatchTheirOwnSubject(t *testing.T) {
 	}
 }
 
+// AI の Perform の AI 編集チケットは、フォローステップだけがバックヤードの中で変えた物（FollowOnly）を、見られるのを待たない（窓は、それを見えたと返さない）
+func TestAIEditTicketDoesNotWaitForFollowOnlyRows(t *testing.T) {
+	t.Parallel()
+	hub, _, _ := bulkHub(t)
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	pages, _ := hub.tables()
+	var row json.RawMessage
+	for _, p := range pages {
+		if p.ID == "p1" {
+			row = p.Body
+		}
+	}
+	unseenOf := func(out engine.Output) []string {
+		plan, err := hub.planWrites(out, "ai", "a1", "t1")
+		if err != nil || plan == nil {
+			t.Fatalf("plan = %+v, %v", plan, err)
+		}
+		if plan.tickets == nil {
+			return nil
+		}
+		for _, k := range *plan.tickets {
+			if k.Act == "a1" {
+				return k.Unseen
+			}
+		}
+		return nil
+	}
+	changed := engine.Output{OK: true, Pages: []engine.RowChange{{ID: "p1", Row: row}}}
+	if got := unseenOf(changed); !slices.Equal(got, []string{"p1"}) {
+		t.Fatalf("unseen = %v; want [p1]", got)
+	}
+	changed.FollowOnly = []string{"p1"}
+	if got := unseenOf(changed); got != nil {
+		t.Fatalf("unseen with followOnly = %v; want none", got)
+	}
+}
+
 // 置き場所が書けなかった Perform は、エラーを返して何も変えない（メモリも窓への知らせも）。同じ番号（Key）で行い直すと、行われる
 func TestPerformChangesNothingWhenTheWriteFails(t *testing.T) {
 	t.Parallel()

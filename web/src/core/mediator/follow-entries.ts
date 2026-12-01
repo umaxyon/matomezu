@@ -1,4 +1,5 @@
 // アクションが変えたブック・ページを、ブック・ページを見るフォローステップに渡す変わり（FollowedEntryChange）にする所
+import type { CoreCatalog } from "../core-catalog"
 import type { EntryChangeKind, EntryPlace, EntryWatch, FollowedEntryChange } from "../def/follow-step"
 import { backyardEntryOf, placeOf, rowsWithin } from "../entries"
 import type { Folders, Library, TableChanges } from "../folders"
@@ -21,8 +22,15 @@ function placeIn(folders: Folders, id: string, entry: "book" | "page"): EntryPla
 }
 
 // 行う前の書庫 before から、変わり changes を当てた書庫 after になったときの、ブック・ページの変わり
-// （変わった行と、入れているフォルダが変わった物と、その中の物。ゴミ箱に入れたブックの中のページも）
-export function entryChangesOf(before: Library, after: Library, changes: TableChanges): FollowedEntryChange[] {
+// （変わった行と、入れているフォルダが変わった物と、その中の物。ゴミ箱に入れたブックの中のページも）。
+// 台帳 catalog にブック・ページを見るフォローステップが無ければ、空
+export function entryChangesOf(
+  catalog: Pick<CoreCatalog, "entryFollowSteps">,
+  before: Library,
+  after: Library,
+  changes: TableChanges,
+): FollowedEntryChange[] {
+  if (catalog.entryFollowSteps.length === 0) return []
   const ids = new Set<string>([...Object.keys(changes.pages), ...Object.keys(changes.folders)])
   // 並びが変わったフォルダごとに、前と後の並びの差（入った物・出た物）が、入れているフォルダの変わった物（同じ並びの中の並べ替えは入らない）
   for (const id of Object.keys(changes.folders)) {
