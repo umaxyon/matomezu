@@ -1,7 +1,9 @@
 // 人への郵便: 郵便箱の画面の［書く］と、参加者リストのほかのホストの行の封筒とペンのボタンで、書くダイアログを開く（後者は送り先を選んで開く）。
 // 題と画像（ファイルから選ぶ）を入れて［送る］と、送信箱にレターが「送った」で並ぶ。届かなければ（ここでは相手の常駐が無い）理由を添えて「下書き」に戻り、
-// ［直して送る］で同じ中身の書くダイアログが開く。ペアリングしたホストどうしで届く事は Go のテスト（internal/server/peer_letter_test.go）が確かめる
+// ［直して送る］で同じ中身の書くダイアログが開く。届いた人の郵便は、送り手のアバターと名前・画像の並びを見せ、［返信］で送り手のホストを選んだ書くダイアログを開き、
+// 画像を「画像」のフォルダに保存できる。ペアリングしたホストどうしで届く事は Go のテスト（internal/server/peer_letter_test.go）が確かめる
 import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
 import { openSettings, settingsDialog } from "./helpers/settings"
 
 const HOST = "a1c9".repeat(16)
@@ -85,4 +87,56 @@ test("参加者リストのほかのホストの行の封筒とペンのボタ�
   await page.getByRole("button", { name: "taro へ郵便を書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
   await expect(dialog.getByRole("radio", { name: /taro/ })).toBeChecked()
+})
+
+test("ペアリングしたホストの利用者から届いた郵便は、人のタブに送り手のアバターと名前で並ぶ。画像を並べ、［返信］で送り手を選んだ書くダイアログを開き、画像を郵便の題で「画像」のフォルダに保存する", {
+  tag: "@net",
+}, async ({ page }) => {
+  await ready(page)
+  const put = await page.request.post("/api/assets", {
+    headers: { "Content-Type": "application/octet-stream" },
+    data: PNG,
+  })
+  const { asset } = (await put.json()) as { asset: string }
+  // taro のホストから届いたことにする（画像はもう置き場にあるので、取りに行かない）
+  const got = await page.request.post("/api/received-for-test", {
+    data: {
+      id: "e1",
+      from: { host: HOST, workroom: "" },
+      to: { host: "", workroom: "" },
+      text: "",
+      sentAt: new Date().toISOString(),
+      sender: "user",
+      plugin: "@matomezu/base",
+      receiver: { receiver: "@matomezu/base:mail-receive" },
+      args: { title: "報告 v1.2", body: "見てください", images: [asset] },
+      assets: [asset],
+    },
+  })
+  expect(await got.json()).toMatchObject({ ok: true })
+  await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
+  await mailboxPane(page).getByRole("tab", { name: "人" }).click()
+  const row = mailboxPane(page).getByRole("listitem").filter({ hasText: "報告 v1.2" })
+  await expect(row).toContainText("taro")
+  await row.getByRole("button").click()
+  const reader = mailboxPane(page).locator("article")
+  await expect(reader).toContainText("taro")
+  await expect(reader.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+  await page.screenshot({ path: "e2e/.results/mail-people-received.png" })
+
+  await reader.getByRole("button", { name: "画像を「画像」のフォルダに保存" }).click()
+  await expect(page.getByText("1 枚を「画像」のフォルダに保存しました")).toBeVisible()
+  await reader.getByRole("button", { name: "画像を「画像」のフォルダに保存" }).click()
+  await expect(page.getByText("画像はもう保存してあります")).toBeVisible()
+
+  await reader.getByRole("button", { name: "返信" }).click()
+  const dialog = page.getByRole("dialog", { name: "郵便を書く" })
+  await expect(dialog.getByRole("radio", { name: /taro/ })).toBeChecked()
+
+  await dialog.getByRole("button", { name: "キャンセル" }).click()
+
+  // 名前は郵便の題のまま（「.」から後ろを落とさない）
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "画像", exact: true }).dblclick()
+  await expect(page.getByRole("list", { name: "画像 の中身" }).getByRole("button")).toHaveText(["報告 v1.2"])
 })
