@@ -1,5 +1,13 @@
-// network の絵: ペアリングを解く（切れた鎖）、AI 用ホストリストに載せる（開いた目）・隠す（斜線の入った目）
+// network の絵: 未配達のメッセージ（封筒）、ペアリングを解く（切れた鎖）、AI 用ホストリストに載せる（開いた目）・隠す（斜線の入った目）
 import { LineIcon } from "../base/ui"
+
+// 封筒（未配達のメッセージ）
+export const EnvelopeIcon = ({ size = 14 }: { size?: number }) => (
+  <LineIcon size={size}>
+    <rect x="3" y="6" width="18" height="12" rx="1.5" />
+    <path d="M3.5 7l8.5 6.5 8.5-6.5" />
+  </LineIcon>
+)
 
 export const UnpairIcon = ({ size = 16 }: { size?: number }) => (
   <LineIcon size={size} stroke={1.7}>
