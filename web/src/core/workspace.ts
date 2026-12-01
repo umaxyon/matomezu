@@ -231,8 +231,9 @@ function followIn(catalog: CoreCatalog, ws: Workspace, stage: Stage, book: Book,
 
 const onlyBook = (book: Book): ToolWorld => bookChange({ books: { [book.id]: book }, pages: {}, folders: {} })
 
-// ブックや書庫が変わる前と後の道具を比べるときの物: 比べるのはブックと書庫で決まる違いだけなので、レコードは前にも後にも持たせない
-// （レコードを読む認可ステップは、どちらにも同じに答える）
+// ブックや書庫が変わる前と後の道具を比べるときの物: レコードは前にも後にも持たせない。レコードを読む認可ステップがどちらでも止める道具は、
+// 前も後も組の次の使える道具に読み替わる。止められて読み替わる道具（鳥）は、その間その場の編集が始まらない道具なので、比べる意味のある、
+// 編集中の今の道具は読み替わらず、比べる答えは変わらない
 const bookChange = (from: LibraryAndBooks): ToolWorld => ({ ...from, records: {} })
 
 // ステージ stage を next に合わせたとき、今の道具が替わった（before と now で、使える道具が違う）なら、その場の編集を終えた next

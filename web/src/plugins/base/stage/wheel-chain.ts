@@ -37,17 +37,12 @@ export function wheelTaker(latch: WheelLatch | null, at: number, inner: boolean)
 
 // 要素 from から outer の手前までの祖先に、量 (dx, dy) の向きへまだスクロールできる物があるか（スクロールする物は、overflow が auto か scroll のもの）
 export function scrollsInside(from: EventTarget | null, outer: Element, dx: number, dy: number): boolean {
-  return scrollerInside(from, outer, dx, dy) !== null
-}
-
-// from から outer の手前までの外側へたどって、(dx, dy) の向きへまだスクロールできる一番近い物（無ければ null）
-export function scrollerInside(from: EventTarget | null, outer: Element, dx: number, dy: number): Element | null {
   for (let el = from instanceof Element ? from : null; el && el !== outer; el = el.parentElement) {
     const style = getComputedStyle(el)
     const scrolls = (overflow: string) => overflow === "auto" || overflow === "scroll"
-    if (scrolls(style.overflowY) && scrollsToward(span(el.scrollTop, el.scrollHeight, el.clientHeight), dy)) return el
-    if (scrolls(style.overflowX) && scrollsToward(span(el.scrollLeft, el.scrollWidth, el.clientWidth), dx)) return el
+    if (scrolls(style.overflowY) && scrollsToward(span(el.scrollTop, el.scrollHeight, el.clientHeight), dy)) return true
+    if (scrolls(style.overflowX) && scrollsToward(span(el.scrollLeft, el.scrollWidth, el.clientWidth), dx)) return true
   }
-  return null
+  return false
 }
 const span = (scroll: number, content: number, seen: number): ScrollSpan => ({ scroll, content, seen })
