@@ -71,7 +71,7 @@ import {
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
-let assembled = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
+let assembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
 
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
@@ -85,7 +85,7 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
   let disabled: string[] = []
   if (settings !== undefined) {
     // 有効の設定の項目はビルトインプラグインの物なので、ビルトインプラグインだけで組んだ台帳で読む（無効にする物の定義を入れて組むと、それが名指す依存先が無いときに組めない）
-    const builtin = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
+    const builtin = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
     const off = new Set(
       disabledPluginsOf(
         builtin.catalog.core,
@@ -97,7 +97,7 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
     disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
-  const next = assemble([...BUILTIN, ...used], BUILTIN_CONTROL_CENTER)
+  const next = assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
   const ai = aiCatalog(next)
   assembled = next
   lastAdded = added
@@ -118,7 +118,7 @@ function undeclaredReferences(added: readonly Plugin[], closures: Record<string,
     if (self === undefined) continue
     const with_ = deps.flatMap(d => byId.get(d) ?? [])
     try {
-      assemble([...BUILTIN, ...with_, self], BUILTIN_CONTROL_CENTER)
+      assemble(BUILTIN, [...with_, self], BUILTIN_CONTROL_CENTER)
     } catch (e) {
       const err = matomezuError(problem("E326", { plugin: id }))
       err.message = causedText(problem("E326", { plugin: id }), e) // 組めない訳を添える
@@ -454,7 +454,8 @@ const UI_EXPORTS = uiExports()
   ))
     off.add(id)
   const catalog = assemble(
-    [...BUILTIN, ...lastAdded.map(p => (off.has(p.id) ? withoutParts(p) : p))],
+    BUILTIN,
+    lastAdded.map(p => (off.has(p.id) ? withoutParts(p) : p)),
     BUILTIN_CONTROL_CENTER,
   ).catalog.core
   return movedIfOffOf(catalog, pages, folders, restored, now)

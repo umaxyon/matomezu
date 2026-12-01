@@ -27,7 +27,8 @@ test("引数のページのタイプで使えるアクションなら、開い�
     books: SAMPLE_BOOKS,
     lang: "ja",
     partial: true,
-    plugins: [...BUILTIN, kit.plugin({ commands: [ADD_ENTRY] })],
+    plugins: BUILTIN,
+    added: [kit.plugin({ commands: [ADD_ENTRY] })],
   })
   showFirstBook(store)
   const added = store.actions.perform(

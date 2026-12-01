@@ -16,7 +16,8 @@ afterEach(cleanup)
 // ビルトインプラグインと ex1 だけで組み、動いている matomezu の画面と同じく、置いてほしい所に足した UI マッピングで描く
 const make = () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX1_UI],
+    plugins: BUILTIN_UI,
+    added: [EX1_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

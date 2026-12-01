@@ -155,7 +155,7 @@ test("台帳アセンブルは、読めないキー・無いコマンド・追�
     when: () => true,
   })
   const plugin = (keys: unknown) => definePlugin({ id: "k", commands: [own, screen], keys: keys as never })
-  const make = (keys: unknown) => () => createMatomezu({ plugins: [...BUILTIN, plugin(keys)], partial: true })
+  const make = (keys: unknown) => () => createMatomezu({ plugins: BUILTIN, added: [plugin(keys)], partial: true })
   expect(thrown(make([{ id: "k:a", key: "Hyper+K", command: "k:own", scope: "stage" }]))).toEqual(["E022"])
   expect(thrown(make([{ id: "k:a", key: "K", command: "k:none", scope: "stage" }]))).toEqual(["E024"])
   expect(thrown(make([{ id: "k:a", key: "K", command: "@matomezu/paper:paper-delete", scope: "stage" }]))).toEqual([
@@ -190,7 +190,7 @@ test("スクリーンから呼ぶコマンドの範囲（dialog・menu・左サ�
     keyScopes: [{ id: "k:panel", title: "@matomezu/drawing:Drawing", commandsFrom: "screen" }],
     presentations: [{ id: "k:shown", keyScope: "k:panel" }],
   } as never)
-  expect(thrown(() => createMatomezu({ plugins: [...BUILTIN, plugin], partial: true }))).toEqual(["E072"])
+  expect(thrown(() => createMatomezu({ plugins: BUILTIN, added: [plugin], partial: true }))).toEqual(["E072"])
 })
 
 test("追加プラグインの既定のキーバインドがビルトインの行に負けたら W008、id の順で先の追加プラグインの行に負けたら W021 の warning を残す（負けた行は効かない）", () => {
@@ -204,7 +204,8 @@ test("追加プラグインの既定のキーバインドがビルトインの�
       keys: [{ id: `${id}:own-key`, key, command: `${id}:own`, scope: "stage" }],
     } as never)
   const instance = createMatomezu({
-    plugins: [...BUILTIN, plugin("a", "Delete"), plugin("b", "K"), plugin("c", "K"), plugin("d", "J")],
+    plugins: BUILTIN,
+    added: [plugin("a", "Delete"), plugin("b", "K"), plugin("c", "K"), plugin("d", "J")],
     partial: true,
   })
   expect(warningsOf(instance.catalog).map(warningText)).toEqual([
@@ -216,11 +217,11 @@ test("追加プラグインの既定のキーバインドがビルトインの�
 test("既定のキーバインドは id で機能台帳に並び、同じ id は error。頭が自分のプラグインの id でない id も error", () => {
   const own = defineCommand({ id: "k:own", title: "@matomezu/drawing:Drawing", run: () => {}, when: () => true })
   const plugin = (keys: unknown) => definePlugin({ id: "k", commands: [own], keys: keys as never })
-  const make = (keys: unknown) => () => createMatomezu({ plugins: [...BUILTIN, plugin(keys)], partial: true })
+  const make = (keys: unknown) => () => createMatomezu({ plugins: BUILTIN, added: [plugin(keys)], partial: true })
   const one = { id: "k:a", key: "K", command: "k:own", scope: "stage" }
   expect(thrown(make([one, { ...one, key: "J" }]))).toEqual(["E001"])
   expect(() => make([{ ...one, id: "z:a" }])()).toThrow("E301")
-  const instance = createMatomezu({ plugins: [...BUILTIN, plugin([one])], partial: true })
+  const instance = createMatomezu({ plugins: BUILTIN, added: [plugin([one])], partial: true })
   expect(instance.catalog.store.keys.get("k:a")?.binding).toEqual({ key: "K", command: "k:own", scope: "stage" })
   expect(instance.catalog.store.keys.get("@matomezu/paper:paper-delete-delete")?.binding.key).toBe("Delete")
 })
@@ -230,7 +231,7 @@ test("キーの範囲は定義（KeyScopeDef）で機能台帳に並び、題名
   const scope = kit.defineKeyScope({ id: "panel", title: "Panel", commandsFrom: "stage" })
   expect(scope).toEqual({ id: "k:panel", title: "k:Panel", commandsFrom: "stage" })
   const make = (scopes: readonly unknown[]) => () =>
-    createMatomezu({ plugins: [...BUILTIN, kit.plugin({ keyScopes: scopes as never })], partial: true })
+    createMatomezu({ plugins: BUILTIN, added: [kit.plugin({ keyScopes: scopes as never })], partial: true })
   const instance = make([scope])()
   expect(instance.catalog.store.keyScopes.get("k:panel")?.title).toBe("k:Panel")
   expect(instance.catalog.store.keyScopes.get("@matomezu/tree:tree")?.title).toBe("@matomezu/tree:Tree")

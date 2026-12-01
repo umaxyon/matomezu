@@ -36,7 +36,8 @@ const probe = definePluginUi(definePlugin(kit.plugin({ pluginStates: [PICKED], d
 
 test("ステージを持たずにスクリーンから開いたダイアログは、そのスクリーンに向き、スクリーンの範囲のプラグイン状態を読み書きする", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, probe],
+    plugins: BUILTIN_UI,
+    added: [probe],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",

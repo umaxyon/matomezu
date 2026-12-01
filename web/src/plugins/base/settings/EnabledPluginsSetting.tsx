@@ -23,7 +23,6 @@ import { settingOr } from "../utils/setting-or"
 import { usePutViewInside } from "../window/views-inside-hooks"
 import styles from "./EnabledPluginsSetting.module.css"
 import {
-  addedPluginsOf,
   droppedRowsOf,
   pluginLabel,
   type RowProblems,
@@ -53,7 +52,7 @@ interface Asking {
 
 export function EnabledPluginsSetting({ label, value, onChange }: UserSettingControlProps<readonly string[]>) {
   const t = useMessages(kit)
-  const added = addedPluginsOf(useInstance().plugins)
+  const added = useInstance().added
   const enabled = settingOr(value, NO_PLUGINS)
   const versions = useMatomezuState(s => s.hostPlugins?.versions)
   // プラグイン id の行に出す id と版（版を常駐がまだ知らせていなければ id だけ）

@@ -65,7 +65,8 @@ describe("見た目のプラグイン", () => {
     // id は n1、n2、… と振る（ブックとその最初のページの id は、重ならない）
     let made = 0
     const instance = createMatomezu({
-      plugins: [...BUILTIN_UI, notesUi],
+      plugins: BUILTIN_UI,
+      added: [notesUi],
       partial: true,
       controlCenter: BUILTIN_CONTROL_CENTER,
       lang: "ja",

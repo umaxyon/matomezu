@@ -4,7 +4,8 @@ import { kit } from "../kit"
 import EX1_UI from "../ui"
 
 const instance = createMatomezu({
-  plugins: [...BUILTIN_UI, EX1_UI],
+  plugins: BUILTIN_UI,
+  added: [EX1_UI],
   controlCenter: BUILTIN_CONTROL_CENTER,
 })
 instance.actions.command("s1", "ex1:lang", "ja")
