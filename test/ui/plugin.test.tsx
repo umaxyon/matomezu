@@ -11,7 +11,7 @@ import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { defineWidget } from "../../web/src/ui/layout"
-import { assembleUi, type DialogProps, definePluginUi } from "../../web/src/ui/plugin"
+import { assembleUi, type DialogProps, definePluginUi, undeclaredUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { showFirstBook } from "../support"
@@ -224,4 +224,20 @@ describe("見た目のプラグイン", () => {
     )
     expect(typeOnly).toBeFunction()
   })
+})
+
+test("ほかの追加プラグインのウィジェットを差し替える物は、それを依存先に書いていなければ、相手が入っていても組めない物にする（依存先に書けば組める。依存先の組が無い物は確かめない）", () => {
+  const tabs = definePluginUi(definePlugin({ id: "tabs" }), {
+    widgets: [defineWidget({ id: "tabs:bar" as never, slots: ["@matomezu/base:stage-top"], view: () => null })],
+  })
+  const skin = definePluginUi(definePlugin({ id: "skin" }), {
+    // @ts-expect-error ほかの追加プラグインのウィジェットは、型に無い
+    overrides: { widgets: { "tabs:bar": () => null } },
+  })
+  expect(() => assembleUi([...BUILTIN_UI, tabs, skin])).not.toThrow()
+  const [found] = undeclaredUi(BUILTIN_UI, [tabs, skin], { tabs: [], skin: [] })
+  expect(found?.plugin).toBe("skin")
+  expect(found?.reason).toMatch(/^E326 plugin skin: .*\n {2}E205 plugin skin: overrides unknown widget tabs:bar/)
+  expect(undeclaredUi(BUILTIN_UI, [tabs, skin], { tabs: [], skin: ["tabs"] })).toEqual([])
+  expect(undeclaredUi(BUILTIN_UI, [tabs, skin], { tabs: [] })).toEqual([])
 })

@@ -7,7 +7,7 @@
 
 import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
-import { matomezuError, problem } from "../core/errors"
+import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions } from "../core/hosts"
 import { endActions, joinActions } from "../core/participant"
@@ -121,14 +121,8 @@ function undeclaredReferences(added: readonly Plugin[], closures: Record<string,
     try {
       assemble([...BUILTIN, ...with_, self], BUILTIN_CONTROL_CENTER)
     } catch (e) {
-      if (!(e instanceof Error)) throw e
-      // 組めない訳の文を字下げして添える
-      const why = e.message
-        .split("\n")
-        .map(line => `  ${line}`)
-        .join("\n")
       const err = matomezuError(problem("E326", { plugin: id }))
-      err.message += `\n${why}`
+      err.message = causedText(problem("E326", { plugin: id }), e) // 組めない訳を添える
       throw err
     }
   }

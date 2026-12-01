@@ -161,6 +161,7 @@ func (h *Hub) dropAnnotationsOf(id string) error {
 // usePlugins はホストのエンジンを組み直し、窓に知らせる。by は、組み直しを起こした設定の変更を頼んだ窓（設定の変更でなければ空）。
 // 知らせ plugins には、読めない物のフォルダへ移した物（訳ごとの数）と戻した物の数と by を添える（窓は読み直したあとに知らせる。h.mu を持って呼ぶ）
 func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
+	next = plugin.DependencyOrder(next) // 足す・入れ替えるときも依存先を先に（画面は、この順に既定の UI マッピングへ足す）
 	before := h.engine.Warnings()
 	unmet, err := h.useFor(next)
 	if err != nil {
@@ -253,6 +254,17 @@ func (h *Hub) Plugins() ([]PluginFiles, int64) {
 		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, UI: b.UI, CSS: b.CSS, Disabled: slices.Contains(h.disabled, b.Manifest.ID)}
 	}
 	return files, h.pluginsVersion
+}
+
+// PluginClosures は、画面が見た目を確かめる追加プラグインごとの依存先（plugin.Closures。常駐が組むときと同じ組）
+func (h *Hub) PluginClosures() map[string][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	manifests := make([]plugin.Manifest, len(h.plugins))
+	for i, b := range h.plugins {
+		manifests[i] = b.Manifest
+	}
+	return plugin.Closures(manifests)
 }
 
 // reusePluginsForSettings は、利用者の設定が変わったあと、無効になる追加プラグインか依存先が足りない訳が変わっていれば、エンジンを組み直す
