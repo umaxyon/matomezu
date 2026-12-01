@@ -7,7 +7,7 @@
 // - ページを整える: normalized・normalizedPage（perform）
 // - レコード・ブック・ページの変わりに応じる: entryChangesOf・followChanges（perform）
 // - 消えたエントリに連れて消す: boundRemovals（perform・常駐が読めない物を完全に消す書き込み）
-// - 送り先のワークルームに結び付ける: strayRecipients（無いワークルームに送る物を断る）・newlyAwaiting（起こす送り先を見る。常駐）・workroomsGone・workroomRemovals（消えたワークルームに連れて消す。perform・種類が機能台帳に戻ったときに常駐が消す書き込み）
+// - 送り先のワークルームに結び付ける: strayRecipients（無いワークルームに送る物を断る）・newlyAwaiting（起こす送り先を見る。常駐）・workroomsGone・workroomRemovals（消えたワークルームに連れて消す。perform）・recipientOf（送り先を読む。AI に見せる物と、種類が機能台帳に戻ったときに常駐が消す物）
 // - 行った後に確かめる: broken・brokenPage・brokenRecord・brokenPlace・followedOnly（perform）
 // - 書いてよいかを見る: makesBookIn・receivesFromPlugin（perform）
 // - 画面の履歴に入れるかを見る: isIrreversible・anyIrreversible（画面の履歴の irreversibleRowsIn）

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -48,19 +49,20 @@ func nextChanged(t *testing.T, lines <-chan string) string {
 
 // AI は、ブックの外のページ（書庫ホームに直に在る h1）にも、page を宛先にするアクションとアノテーションのアクションを行える:
 // 行が書かれ、版が進み、AI 編集チケットがそのページで開き、窓に changed が届く。利用者がそのページを直している間は being-edited で断られ、何も変わらない
-// 書庫ホームの直下のページ h1 に箱 a を置いた物と、a に付けた読まれていない伝言 c-h1、ブックの外のバインダ n1 の中のページ n1b に四角 s を描いた物と、s に付けた読まれていない伝言 c-n1b
+// 書庫ホームの直下のページ h1 に箱 a を置いた物と、a に付けた読まれていない伝言 c-h1、ブックの外のバインダ n1 の中のページ n1b に四角 s を描いた物と、s に付けた読まれていない伝言 c-n1b（伝言の送り先は writerAI の AI のワークルーム aiRoom）
 const (
 	outsideH1 = `{"kind":"page","id":"h1","type":"@matomezu/drawing:drawing","title":"H1","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
 		`{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"a-b0","text":"A"}]}]}`
-	outsideH1Note  = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
+	outsideH1Note  = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
 	outsideN1b     = `{"kind":"page","id":"n1b","type":"@matomezu/slide-page:slide","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","slide":[{"id":"s","item":"@matomezu/slide:slide-rectangle","x":30,"y":40,"w":60,"h":20,"props":{}}]}`
-	outsideN1bNote = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
+	outsideN1bNote = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
 )
 
-// outsidePageStore は、entriesStore の h1 を outsideH1 に、n1b を outsideN1b にし、伝言 outsideH1Note を h1 に、outsideN1bNote を n1b に付けた置き場所
+// outsidePageStore は、entriesStore の h1 を outsideH1 に、n1b を outsideN1b にし、伝言 outsideH1Note を h1 に、outsideN1bNote を n1b に付け、伝言の送り先のワークルーム aiRoom を置いた置き場所
 func outsidePageStore(t *testing.T) storage.Storage {
 	t.Helper()
 	store := entriesStore(t)
+	putRoom(t, store, aiRoom)
 	if err := store.Apply(storage.Batch{
 		Pages: []storage.RowWrite{
 			{ID: "h1", Base: storedPage(t, store, "h1").Version, Body: json.RawMessage(outsideH1)},
@@ -79,9 +81,10 @@ func outsidePageStore(t *testing.T) storage.Storage {
 func TestTheAIReadsAPageOutsideBooks(t *testing.T) {
 	t.Parallel()
 	s, _ := newServerOn(t, Options{}, outsidePageStore(t))
-	const waiting = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"h1","awaits":true}`
+	reader := writerAI(t, s.URL) // 伝言の送り先のワークルームの AI
+	const waiting = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"h1","awaits":true,"workroom":"` + aiRoom + `"}`
 	const head = `{"annotations":[` + waiting + `],"entry":{"kind":"page","id":"h1"},"folder":"library-home",`
-	const inBinder = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"n1b","awaits":true}`
+	const inBinder = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"n1b","awaits":true,"workroom":"` + aiRoom + `"}`
 	for path, want := range map[string]string{
 		"/api/ai/pages/h1":           head + `"page":` + outsideH1 + `,"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"version":2}`,
 		"/api/ai/pages/h1?outline=1": head + `"page":{`,
@@ -90,27 +93,27 @@ func TestTheAIReadsAPageOutsideBooks(t *testing.T) {
 		"/api/ai/pages/n1b":          `{"annotations":[` + inBinder + `],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1b",`,
 		"/api/ai/pages/g1":           `{"annotations":[{"id":"c-g1","annotation":"@matomezu/note:note","anchors":[],"props":{},"page":"g1","awaits":false}],"entry":{"kind":"page","id":"g1"},"folder":"d2",`,
 	} {
-		if code, body := send(t, "GET", s.URL+path, "", ai); code != 200 || !strings.HasPrefix(body, want) {
+		if code, body := send(t, "GET", s.URL+path, "", reader); code != 200 || !strings.HasPrefix(body, want) {
 			t.Fatalf("%s = %d %s; want it to begin with %s", path, code, body, want)
 		}
 	}
 	for _, page := range []string{"t1", "tn1", "dt1", "none"} {
-		if code, body := send(t, "GET", s.URL+"/api/ai/pages/"+page, "", ai); code != 404 {
+		if code, body := send(t, "GET", s.URL+"/api/ai/pages/"+page, "", reader); code != 404 {
 			t.Fatalf("page %s = %d %s; want 404", page, code, body)
 		}
 	}
 	// read_folder は、応えを待つ物の在るページとブックの行に、その数を添える
-	if _, got := send(t, "GET", s.URL+"/api/ai/folder", "", ai); !strings.Contains(got, `{"kind":"page","id":"h1","title":"H1","type":"@matomezu/drawing:drawing","awaiting":1}`) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/folder", "", reader); !strings.Contains(got, `{"kind":"page","id":"h1","title":"H1","type":"@matomezu/drawing:drawing","awaiting":1}`) {
 		t.Fatalf("read_folder = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=d1", "", ai); !strings.Contains(got, `{"kind":"binder","id":"n1","title":"N1","pageType":"@matomezu/slide-page:slide","awaiting":1}`) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=d1", "", reader); !strings.Contains(got, `{"kind":"binder","id":"n1","title":"N1","pageType":"@matomezu/slide-page:slide","awaiting":1}`) {
 		t.Fatalf("read_folder d1 = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=n1", "", ai); !strings.Contains(got, `"lineup":[{"kind":"page","id":"n1a","title":"A","type":"@matomezu/slide-page:slide"},{"kind":"page","id":"n1b","title":"B","type":"@matomezu/slide-page:slide","awaiting":1}]`) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=n1", "", reader); !strings.Contains(got, `"lineup":[{"kind":"page","id":"n1a","title":"A","type":"@matomezu/slide-page:slide"},{"kind":"page","id":"n1b","title":"B","type":"@matomezu/slide-page:slide","awaiting":1}]`) {
 		t.Fatalf("read_folder n1 = %s", got)
 	}
 	want := `{"awaiting":[{"entry":{"kind":"page","id":"h1"},"title":"H1","annotation":` + waiting + `,"brief":"x"},{"entry":{"kind":"binder","id":"n1"},"title":"N1","annotation":` + inBinder + `,"brief":"y"}],`
-	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting", "", ai); !strings.HasPrefix(got, want) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session="+reader[aiwire.ParticipantHeader], "", ai); !strings.HasPrefix(got, want) {
 		t.Fatalf("awaiting = %s; want it to begin with %s", got, want)
 	}
 }

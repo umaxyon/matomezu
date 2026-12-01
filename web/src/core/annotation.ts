@@ -115,7 +115,7 @@ export function checkAnnotations(catalog: CoreCatalog, page: ItemPage, annotatio
   })
 }
 
-// AI に見せるアノテーション: 付いているページと、AI の応えを待っているか（種類の awaits）と、送り先のワークルームの id（種類の workroom。どの AI にもなら無い）を添える
+// AI に見せるアノテーション: 付いているページと、AI の応えを待っているか（種類の awaits）と、送り先のワークルームの id（種類の recipient。どの AI にもなら無い）を添える
 export interface AiAnnotation extends Annotation {
   page: string
   awaits: boolean
