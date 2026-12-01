@@ -69,17 +69,8 @@ export const TICKET = kit.defineSubject({
     unlisted:
       "completed tickets (in the done lane of their project: list them with unlisted include or only, or with where project and lane)",
   },
-  // 作業が終わる: プロジェクトの完了のレーンに入った（ほかのレーンから。作ったときに完了のレーンにあっても）
-  completesWorkReads: (_before, after) => {
-    const t = after as TicketRecord | "removed"
-    return t === "removed" ? [] : [{ subject: PROJECT.id, id: t.project }]
-  },
-  completesWork: (before, after, record) => {
-    const was = before as TicketRecord | "none"
-    return ticketDone(after as TicketRecord, record) && (was === "none" || !ticketDone(was, record))
-  },
-  // クローズリクエストの［閉じて OK］で行う、作業を閉じるアクション（completion/index.ts の TICKET_COMPLETE。そちらがこの種類を読むので名前で名指す）と、
-  // 閉じているか（プロジェクトの完了のレーンにある）
+  // 作業が閉じているか（プロジェクトの完了のレーンにある。ほかのレーンから入るか、作ったときに完了のレーンにあると作業が終わる）と、
+  // クローズリクエストの［閉じて OK］で行う、作業を閉じるアクション（completion/index.ts の TICKET_COMPLETE。そちらがこの種類を読むので名前で名指す）
   closeWorkAction: kit.name("ticket-complete"),
   workClosedReads: [PROJECT.id],
   workClosed: (record, read) => ticketDone(record as TicketRecord, read.record),

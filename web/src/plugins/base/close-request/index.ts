@@ -13,24 +13,19 @@ import { problem } from "../../../core/errors"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { SENT_BODY_MAX } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
-import { narrowed, readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
+import { readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
+import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
 import { WORK_KEY, WORKROOM, workroomIn } from "../participant/workroom"
 import { keyRowsIn } from "../utils/key-rows"
 
 declare module "../../../core/catalog" {
   interface SubjectExtras {
-    // 作業のレコードの種類（workroomWorkSubjects に書かれた種類）が名乗る、その作業を閉じるアクションの id（completesWork とは別。completesWork は閉じた変わりを見分ける）。
+    // 作業のレコードの種類（workroomWorkSubjects に書かれた種類）が名乗る、その作業を閉じるアクションの id。
     // 対象はその種類（on.record に作業のレコード）で、引数は {}。クローズリクエストの［閉じて OK］が行う。無ければ、その種類の作業にはクローズリクエストを出せない
     closeWorkAction?: string
-    // 作業のレコード record が閉じているか（クローズリクエストを、閉じた・取り下げたのどちらで終えるかに使う）。無ければ閉じていない。
-    // read はレコードの読み口で、読めるのは workClosedReads に書いた種類だけ（ほかは none と空）
-    workClosed?(record: unknown, read: RecordReader): boolean
-    // workClosed が読む種類
-    workClosedReads?: readonly string[]
   }
 }
 
@@ -196,19 +191,6 @@ export const CLOSE_REQUEST_WITHDRAW = kit.defineAction({
     return { next: { ...now, state: "withdrawn" as const, settledAt: ctx.now }, result: {} }
   },
 })
-
-// 機能台帳 catalog で、作業のレコードが閉じているかを答えるのに読む種類（workClosed を持つ種類と、その workClosedReads）
-const workClosedReadsOf = (catalog: CoreCatalog): readonly string[] => [
-  ...new Set([...catalog.subjects.values()].flatMap(s => (s.workClosed ? [s.id, ...(s.workClosedReads ?? [])] : []))),
-]
-
-// 読み口 read から、作業のレコード key が閉じているか（種類が workClosed を持たない・レコードが無ければ閉じていない）
-function workClosedIn(catalog: CoreCatalog, read: RecordReader, key: WorkKey): boolean {
-  const def = catalog.subjects.get(key.subject)
-  if (!def?.workClosed) return false
-  const record = read.record(key.subject, key.id)
-  return record !== NO_RECORD && def.workClosed(record, narrowed(read, def.workClosedReads ?? []))
-}
 
 // ワークルームの作業が替わったら、同じ書き込みで、そのワークルームの尋ねているクローズリクエストのうち、今の作業でなくなった物を終える:
 // 作業の種類が閉じたと答えれば閉じた、そうでなければ取り下げた
