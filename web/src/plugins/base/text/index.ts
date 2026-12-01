@@ -34,6 +34,15 @@ export {
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
+export {
+  EMOJI_SET,
+  EMOJI_SET_NOTO,
+  type EmojiPlace,
+  type EmojiSetData,
+  emojiPlaceOf,
+  NOTO_PLACE,
+  USER_EMOJI_SET,
+} from "./emoji-set"
 export { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
 export {
   clampRich,

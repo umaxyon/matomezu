@@ -1,0 +1,17 @@
+/* 絵で描く字の 1em の箱。字は箱からはみ出さない（測った幅は 1em） */
+.glyph {
+  display: inline-block;
+  width: 1em;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  vertical-align: bottom;
+  text-indent: 0;
+}
+
+/* 絵を描くとき: 字は透明にして残し（選ぶ・写す・探す）、絵を背景に描く。印刷でも背景を刷る */
+.drawn {
+  color: transparent;
+  background: center / 1em 1em no-repeat;
+  print-color-adjust: exact;
+}

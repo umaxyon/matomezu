@@ -44,6 +44,8 @@ export interface HostClient {
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（GET /api/assets/{id}）
   assetUrl(id: string): string
+  // プラグイン plugin が配るファイル path を読む URL。ビルトインプラグインは、ビルドが画面の隣の files/<名前>/ に写した物。追加プラグインはまだ配れない（NO_PLUGIN_FILE_URL）
+  pluginFileUrl(plugin: string, path: string): string
   // load が開いた知らせのつながりを閉じる（起動を止めた窓が connect の前に呼ぶ）。常駐はこの窓を、AI の view・show の向け先に数えなくなる。
   // 閉じたあとは「plugins」の知らせでも読み直さない。removeScreenPlugins は閉じたあとも使える
   closeEvents(): void

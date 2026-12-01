@@ -21,7 +21,7 @@ const goBuild = (out: string) =>
   Bun.spawn(["go", "build", "-buildvcs=false", "-o", out, "./cmd/matomezu"], inherit).exited
 const copyFonts = async () => {
   const fonts = await Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
-  return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist/emoji"], inherit).exited
+  return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist"], inherit).exited
 }
 
 const built = await goBuild(exe)

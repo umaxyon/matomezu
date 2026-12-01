@@ -14,6 +14,8 @@ export const TEXT_MESSAGES = defineMessages({
     en: "The colors you can give part of a text in a text box. Used in the body of a box on a drawing and so on",
     ja: "マルチ入力ボックスで変更可能な文字色の指定。図面ボックスの本文などで使用",
   },
+  "Emoji set": { en: "Emoji set", ja: "絵文字セット" },
+  Noto: { en: "Noto", ja: "Noto" },
   Caption: { en: "Caption", ja: "キャプション" },
   "Caption alignment": { en: "Caption alignment", ja: "キャプションの寄せ" },
   Divider: { en: "Divider", ja: "区切り線" },

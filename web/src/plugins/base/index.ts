@@ -340,7 +340,14 @@ import {
   type WIDE_STAGE,
 } from "./stage"
 import { REVEAL_REQUEST_STATES, type REVEALING_STATE } from "./stand"
-import { TEXT_COLORS, THEME_TEXT_COLORS_CHECK, USER_TEXT_COLORS } from "./text"
+import {
+  EMOJI_SET,
+  EMOJI_SET_NOTO,
+  TEXT_COLORS,
+  THEME_TEXT_COLORS_CHECK,
+  USER_EMOJI_SET,
+  USER_TEXT_COLORS,
+} from "./text"
 import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
 import { HAND_TOOL, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
@@ -705,6 +712,7 @@ export const BASE = defineBuiltin(
       SKIN,
       KEYS,
       USER_TEXT_COLORS,
+      USER_EMOJI_SET,
       TOOL_PICKER_HOLD,
       NOTE_EXPIRY,
       MAILBOX_UNREAD,
@@ -718,6 +726,8 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
+    enums: [EMOJI_SET],
+    enumValues: [EMOJI_SET_NOTO],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
@@ -959,6 +969,13 @@ declare module "../../core/catalog" {
     "@matomezu/base:skin": typeof SKIN
     "@matomezu/base:keys": typeof KEYS
     "@matomezu/base:text-colors": typeof USER_TEXT_COLORS
+    "@matomezu/base:emoji-set": typeof USER_EMOJI_SET
+  }
+  interface EnumTable {
+    "@matomezu/base:emoji-set": typeof EMOJI_SET
+  }
+  interface EnumValueTable {
+    "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
   }
   interface ActionTable {
     "@matomezu/base:book-create": typeof BOOK_CREATE

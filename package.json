@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun scripts/dev.ts",
-    "build": "rm -rf web/dist && bun scripts/web-build.ts web/dist --production && bun scripts/fonts.ts copy web/dist/fonts && bun scripts/emoji.ts copy web/dist/emoji",
+    "build": "rm -rf web/dist && bun scripts/web-build.ts web/dist --production && bun scripts/fonts.ts copy web/dist/fonts && bun scripts/emoji.ts copy web/dist",
     "typecheck": "bun scripts/typecheck.ts -p . -p test/added-plugins/ex1 -p test/added-plugins/ex2 -p test/added-plugins/ex3 -p test/added-plugins/ex4 -p test/added-plugins/ex4/tsconfig.without-tests.json -p test/added-plugins/ex5 -p test/added-plugins/ex6-spec -p test/added-plugins/ex6 -p test/added-plugins/ex7 -p test/added-plugins/ex8 -p test/added-plugins/ex9 -p test/added-plugins/ex10 -p test/added-plugins/ex11 -p test/added-plugins/ex12 -p test/added-plugins/ex13 -p test/added-plugins/ex14 -p test/added-plugins/ex15 -p test/added-plugins/ex16 -p test/type-checks/unowned-names",
     "test": "bun test",
     "e2e": "playwright test",
