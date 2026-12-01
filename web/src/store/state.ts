@@ -171,11 +171,21 @@ export interface HostPlugins {
 }
 
 // 設定画面の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
-// 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン（利用者が無効にしたプラグインの物は入らない）
+// 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン・依存先が足りないプラグインごとの足りない依存先（利用者が無効にしたプラグインの物は入らない）
 export interface PluginProblems {
   dropped: readonly { id?: string; folder: string }[]
   owners: Readonly<Record<string, readonly string[]>>
   warned: readonly string[]
+  unmet?: Readonly<Record<string, readonly UnmetDependency[]>>
+}
+
+// 足りない依存先 1 つ: kind は訳（missing 足されていない・off 無効・version 版が範囲に合わない・cycle 依存が輪になっている）。
+// dependency は依存先の id（輪のときは無い）、range と version は版が合わないときの、書いた範囲と依存先の版
+export interface UnmetDependency {
+  kind: "missing" | "off" | "version" | "cycle"
+  dependency?: string
+  range?: string
+  version?: string
 }
 
 // mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）

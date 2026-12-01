@@ -124,13 +124,24 @@ func (h *Hub) PurgeUnreadable(id string) (bool, error) {
 }
 
 // MovedIfOff は、画面が頼んだ、追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物（移す順。書かない。今の設定で無効の物はもとから無効として数える）。
+// ids を無効にすると依存先が足りなくなる物（推移的に）と、もとから依存先が足りない物も無効として数える。
 // broken なら、読めない物のフォルダの行が形に合わず、何も移らない。組むのに時間が掛かるので、行と設定を写してから h.mu を離して組む
 func (h *Hub) MovedIfOff(ids []string) (moved []engine.MovedUnit, broken bool, err error) {
 	h.mu.Lock()
 	pages, folders := h.allRows()
 	settings := h.settingsForPlugins()
+	unmet, err := h.unmetIfOff(h.plugins, ids)
 	h.mu.Unlock()
-	return h.engine.MovedIfOff(ids, pages, folders, settings, stamp())
+	if err != nil {
+		return nil, false, err
+	}
+	off := slices.Clone(ids)
+	for id := range unmet {
+		if !slices.Contains(off, id) {
+			off = append(off, id)
+		}
+	}
+	return h.engine.MovedIfOff(off, pages, folders, settings, stamp())
 }
 
 // PageUsers は、画面が頼んだ、ページ ids のそれぞれを使っている見える所のページ（完全に消す前の確かめ。書かない）。

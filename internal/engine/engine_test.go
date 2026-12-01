@@ -412,7 +412,7 @@ func TestAnAddedPluginIsOffUntilTheUserTurnsItOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	off := json.RawMessage(`{}`)
-	if _, err := e.UseFor([]*plugin.Bundle{b}, off); err != nil {
+	if _, err := e.UseFor([]*plugin.Bundle{b}, off, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.Disabled(); len(got) != 1 || got[0] != "ex2" {
@@ -430,13 +430,13 @@ func TestAnAddedPluginIsOffUntilTheUserTurnsItOn(t *testing.T) {
 		t.Fatalf("records left by an off plugin and a removed plugin = %v, %v", lines, err)
 	}
 	on := json.RawMessage(`{"@matomezu/base:enabled-plugins":["ex2"]}`)
-	if now, err := e.DisabledFor(on); err != nil || len(now) != 0 {
+	if now, err := e.DisabledFor(on, nil); err != nil || len(now) != 0 {
 		t.Fatalf("disabled for the enabled setting = %v, %v", now, err)
 	}
-	if now, err := e.DisabledFor(off); err != nil || len(now) != 1 {
+	if now, err := e.DisabledFor(off, nil); err != nil || len(now) != 1 {
 		t.Fatalf("disabled for the empty setting = %v, %v", now, err)
 	}
-	if _, err := e.UseFor([]*plugin.Bundle{b}, on); err != nil {
+	if _, err := e.UseFor([]*plugin.Bundle{b}, on, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(e.Disabled()) != 0 || !strings.Contains(string(e.AICatalogForTest()), `"id":"ex2:diamond"`) {
@@ -794,7 +794,7 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 
 // UseAllForTest は追加プラグインを全部有効にして組み直す（UseFor に設定を渡さない形。ホストは UseFor を使う）
 func (e *Engine) UseAllForTest(bundles []*plugin.Bundle) (ids []string, err error) {
-	return e.UseFor(bundles, nil)
+	return e.UseFor(bundles, nil, nil)
 }
 
 // 参加者のセッションが終わったときに常駐が行うアクションは、アクションの定義が役 runsWhenAIEnds で名乗る（Go は id を知らない）

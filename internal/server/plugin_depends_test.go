@@ -1,0 +1,103 @@
+package server
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/plugin"
+)
+
+// 依存先が足りない追加プラグインは、利用者が有効にしていても無効で組み、行の問題（unmet）に訳を出す。利用者が無効にした物は訳を出さない。
+// 無効の組が同じで訳だけ変わっても（依存元を有効にした）、組み直して窓に知らせる。起動は依存先を先に足す
+func TestAPluginWithoutItsDependencyIsOff(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex2, err := plugin.Build("../../test/added-plugins/ex2", eng.Modules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex13, err := plugin.Build("../../test/added-plugins/ex13", eng.Modules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex2.Manifest.Dependencies = map[string]string{"ex13": "^1.0.0"}
+	h, err := NewHub(joinStore(t), eng, ex2, ex13)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _ := h.Plugins()
+	if len(files) != 2 || files[0].ID != "ex13" || files[1].ID != "ex2" {
+		t.Fatalf("plugins = %+v, want ex13 before ex2", files)
+	}
+	enable := func(ids string) {
+		t.Helper()
+		if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":`+ids+`}}`), nil)); err != nil || !out.OK {
+			t.Fatalf("enable %s = %+v, %v", ids, out, err)
+		}
+	}
+	state := func() (map[string]bool, map[string][]plugin.Unmet, int64) {
+		t.Helper()
+		files, version := h.Plugins()
+		off := map[string]bool{}
+		for _, f := range files {
+			off[f.ID] = f.Disabled
+		}
+		return off, h.PluginProblems().Unmet, version
+	}
+	off, unmet, before := state()
+	if !off["ex2"] || !off["ex13"] || len(unmet) != 0 {
+		t.Fatalf("before enabling: off = %v, unmet = %v", off, unmet)
+	}
+	enable(`["ex2"]`)
+	off, unmet, after := state()
+	want := map[string][]plugin.Unmet{"ex2": {{Kind: plugin.UnmetOff, Dependency: "ex13"}}}
+	if !off["ex2"] || !off["ex13"] || !reflect.DeepEqual(unmet, want) || after == before {
+		t.Fatalf("ex2 without ex13: off = %v, unmet = %v, version %d -> %d", off, unmet, before, after)
+	}
+	enable(`["ex2","ex13"]`)
+	if off, unmet, _ := state(); off["ex2"] || off["ex13"] || len(unmet) != 0 {
+		t.Fatalf("both on: off = %v, unmet = %v", off, unmet)
+	}
+	// 依存先を無効にしたときに移る物の数えは、依存元も無効として数える（ex2 のページ）
+	var made struct{ Book string }
+	out, err := h.Perform(performOne("@matomezu/base:book-create", json.RawMessage(`{"title":"F"}`), nil))
+	if err != nil || !out.OK {
+		t.Fatalf("book-create = %+v, %v", out, err)
+	}
+	_ = json.Unmarshal(out.Result, &made)
+	if out, err := h.Perform(performOne("@matomezu/base:page-add", json.RawMessage(`{"type":"ex2:flow","title":"P"}`), &engine.On{Book: made.Book})); err != nil || !out.OK {
+		t.Fatalf("page-add = %+v, %v", out, err)
+	}
+	moved, _, err := h.MovedIfOff([]string{"ex13"})
+	if err != nil || len(moved) != 1 {
+		t.Fatalf("moved if ex13 is off = %+v, %v", moved, err)
+	}
+}
+
+// ビルトインプラグインは依存先に書けない（足さずに断る）
+func TestABuiltinDependencyIsRefused(t *testing.T) {
+	t.Parallel()
+	_, h := newServerOn(t, Options{}, joinStore(t))
+	dir := t.TempDir()
+	files := map[string]string{
+		plugin.ManifestFile: `{"id":"@t/lane","version":"1.0.0","engine":"index.ts","ui":"ui.tsx","dependencies":{"@matomezu/box":"*"}}`,
+		"index.ts":          "export default { id: \"@t/lane\" }\n",
+		"ui.tsx":            "export default { id: \"@t/lane\" }\n",
+	}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := h.LinkPlugin(dir); err == nil || !strings.Contains(err.Error(), "built-in plugin") {
+		t.Fatalf("link = %v, want a built-in dependency refused", err)
+	}
+}

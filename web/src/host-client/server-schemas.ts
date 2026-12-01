@@ -191,6 +191,20 @@ export const DataSchema = z.object({
       dropped: z.array(z.object({ id: z.string().optional(), folder: z.string() })),
       owners: z.record(z.string(), z.array(z.string())),
       warned: z.array(z.string()),
+      // 依存先が足りないプラグインごとの、足りない依存先（常駐の plugin.Unmet）。古い常駐は送らない
+      unmet: z
+        .record(
+          z.string(),
+          z.array(
+            z.object({
+              kind: z.enum(["missing", "off", "version", "cycle"]),
+              dependency: z.string().optional(),
+              range: z.string().optional(),
+              version: z.string().optional(),
+            }),
+          ),
+        )
+        .optional(),
     })
     .optional(),
   participantCalls: z.record(z.string(), z.string()).optional(),
