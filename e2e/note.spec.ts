@@ -325,7 +325,7 @@ test("付ける先がいくつかあるときは、カレントの物に明る�
     const t = (await thing.boundingBox())!
     return Math.abs(f.x - t.x) < 4 && Math.abs(f.y - t.y) < 4
   }
-  await expect.poll(() => near(two)).toBe(true)
+  await expect.poll(() => near(two.locator("[data-block]"))).toBe(true) // Ctrl で箱の中の字を押したので、ブロック
   await panel(page).getByRole("button", { name: "一", exact: true }).click()
   await expect.poll(() => near(one.locator("[data-block]"))).toBe(true) // 右クリックで箱の中の字に付けたので、ブロック
 })
