@@ -83,7 +83,7 @@ export const TicketCardView = memo(function TicketCardView({
             </span>
           ) : null}
           <span className={styles.cardId}>{ticketLabel(prefix, ticket.number)}</span>
-          <OneLineText className={styles.cardName} text={ticket.name} />
+          <OneLineText text={ticket.name} />
           <span className={styles.foot} data-volume={volumeShown || undefined}>
             <CardTags tags={tags} lines={size === "large" ? 3 : 1} />
             {shows.priority ? <PriorityMark priority={ticket.priority} /> : null}
