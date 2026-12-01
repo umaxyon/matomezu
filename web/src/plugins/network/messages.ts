@@ -321,7 +321,7 @@ export const NETWORK_MESSAGES = defineMessages({
     en: "If it says the connection is not secure, go on from the details",
     ja: "「安全でない」と出たら、詳細から進む",
   },
-  "Type this code in the box shown": { en: "Type this code in the box shown", ja: "出た欄にこのコードを入れる" },
+  "Type this code in the box shown": { en: "Type this code in the box shown", ja: "出た画面にこのコードを入れる" },
   "Expires in {time}": { en: "Expires in {time}", ja: "あと {time} で切れます" },
   "The code has expired": { en: "The code has expired", ja: "コードが切れました" },
   "Show a new code": { en: "Show a new code", ja: "もう一度出す" },

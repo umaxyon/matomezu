@@ -1,8 +1,8 @@
 // 開き方の案内（ウィジェット open-guide。カードの上の辺をツナギドリが歩く。UI マッピング UNKNOWN_BROWSER_LAYOUT で根に置く）: 常駐は立っているが、このブラウザを知らない（画面 cookie が無い・合わない）ときに、
 // 画面を組む代わりに出す。AI に頼むか、ターミナルで matomezu open（Windows で npm から入れたなら matomezu.cmd open）を実行すると、常駐が cookie を渡して新しいタブで開く。この窓はそのまま止まる。
 // コピーを押すと、ボタンの字を少しの間だけ、書けたか書けなかったかに替える。
-// ほかのマシンのブラウザ（HTTPS で開いた窓）には、matomezu open の案内の代わりに、matomezu を動かしているマシンの画面に出た画面コードの欄と［開く］を出す。
-// 受けたら窓を読み込み直し（画面 cookie で開く）、違う・切れていれば欄の下にそう出す
+// ほかのマシンのブラウザ（HTTPS で開いた窓）には、matomezu open の案内の代わりに、matomezu を動かしているマシンの画面に出た画面コードを入れる所と［開く］を出す。
+// 受けたら窓を読み込み直し（画面 cookie で開く）、違う・切れていれば入れる所の下にそう出す
 import { type FormEvent, useState } from "react"
 
 import { useMessages } from "../../../ui/i18n"
@@ -34,19 +34,19 @@ function OpenGuide() {
   )
 }
 
-// 画面コードの欄と［開く］（ほかのマシンのブラウザ）
+// 画面コードを入れる所と［開く］（ほかのマシンのブラウザ）
 function CodeEntry() {
   const t = useMessages(kit)
   const { redeem } = useRedeemCode()
   const reload = useReloadWindow()
   const [code, setCode] = useState("")
-  const [state, setState] = useState<"typing" | "asking" | "wrong" | "failed">("typing")
+  const [step, setStep] = useState<"typing" | "asking" | "wrong" | "failed">("typing")
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    setState("asking")
+    setStep("asking")
     void redeem(code.replace(/\s/g, "")).then(
-      ok => (ok ? reload() : setState("wrong")),
-      () => setState("failed"),
+      ok => (ok ? reload() : setStep("wrong")),
+      () => setStep("failed"),
     )
   }
   return (
@@ -66,12 +66,12 @@ function CodeEntry() {
           maxLength={7}
           aria-label={t("Code")}
         />
-        <button type="submit" className={styles.open} disabled={state === "asking" || code.trim() === ""}>
+        <button type="submit" className={styles.open} disabled={step === "asking" || code.trim() === ""}>
           {t("Open")}
         </button>
       </form>
-      {state === "wrong" && <p className={styles.wrong}>{t("The code is wrong or has expired")}</p>}
-      {state === "failed" && <p className={styles.wrong}>{t("Could not reach matomezu")}</p>}
+      {step === "wrong" && <p className={styles.wrong}>{t("The code is wrong or has expired")}</p>}
+      {step === "failed" && <p className={styles.wrong}>{t("Could not reach matomezu")}</p>}
     </>
   )
 }
