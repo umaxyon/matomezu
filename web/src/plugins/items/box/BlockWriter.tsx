@@ -5,14 +5,14 @@
 
 import { type Ref, useEffect, useRef } from "react"
 import { findShape, NO_ITEM, NO_PAGE } from "../../../plugin-api"
-import { useActions, useCoreCatalog, useMessages, usePage } from "../../../plugin-api/ui"
+import { useActions, useCoreCatalog, useMessages, usePage, usePluginState } from "../../../plugin-api/ui"
 import { type Block, NO_DRAFT } from "../../base"
 import { RichInput, type RichInputHandle, useEditLock, useInPlaceInput } from "../../base/ui"
 import { writingDraft } from "./actions"
 import { BOX_BAR_ATTR } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import type { BoxShape } from "./box"
-import { BOX_DRAFT, BOX_WRITE_END, BOX_WRITE_KEY_SCOPE } from "./in-place"
+import { addAlignOf, BOX_ADD_ALIGN, BOX_DRAFT, BOX_WRITE_END, BOX_WRITE_KEY_SCOPE } from "./in-place"
 import { kit } from "./kit"
 
 // まだ無いブロックを書いている間、下書きの並びの一番下に置くブロックの id（ブロックの id には使わない形）
@@ -44,6 +44,7 @@ export function BlockWriter({
   const found = page === NO_PAGE ? NO_ITEM : findShape(page, box)
   const blocks: readonly Block[] = found === NO_ITEM ? [] : ((found.shape as BoxShape).blocks ?? [])
   const adding = block === NEW_BLOCK_ID
+  const align = addAlignOf(usePluginState(kit, BOX_ADD_ALIGN), box)
   const initial = adding ? "" : (blocks.find(b => b.id === block)?.text ?? "")
   const text = input.text === NO_DRAFT ? initial : input.text
 
@@ -51,10 +52,22 @@ export function BlockWriter({
   const draftWith = (next: string) => {
     if (page === NO_PAGE) return null
     const written = adding
-      ? [...blocks, { id: NEW_BLOCK_ID, text: next, align: "left" as const }]
+      ? [...blocks, { id: NEW_BLOCK_ID, text: next, align }]
       : blocks.map(b => (b.id === block ? { ...b, text: next } : b))
     return writingDraft(catalog, page, box, written)
   }
+
+  // 足すブロックの横の寄せを替えたら、下書きも替える
+  const redraft = useRef(draftWith)
+  redraft.current = draftWith
+  const textNow = useRef(text)
+  textNow.current = text
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 横の寄せが替わったときに描き直す
+  useEffect(() => {
+    if (!adding) return
+    const draft = redraft.current(textNow.current)
+    if (draft) previewEditing(draft)
+  }, [adding, align, previewEditing])
 
   // 入力Formとバーの外を押したら、選びが替わるより先に書き終える
   const field = useRef<HTMLDivElement | null>(null)

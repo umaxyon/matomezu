@@ -1,6 +1,6 @@
 // 箱のバー（箱を選んでいる間、箱の上に立つ）: 縦の位置・歯車（テーマと色の編集のダイアログ）。
 // ブロックのバー（ブロックを選んでいる間、ブロックの上に立つ）: 装飾（太字・文字の色。ブロックの字の全部に付け、全部に付いていれば外す）・横の寄せ。
-// 縦の位置と横の寄せは、今の値のアイコンを押すと選べる物が下に開く（選ぶか外を押すと閉じる）
+// 縦の位置と横の寄せは、今の値のアイコンを押すと選べる物が下に開く（選ぶか外を押すと閉じる。押しても焦点を移さず、ブロックを書いている間なら書き続ける）
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
@@ -30,6 +30,9 @@ const ALIGN_LOOK: Record<Align, { label: MessageKey; icon: ReactNode }> = {
   center: { label: kit.message("Center"), icon: alignIcon(w => 12 - w / 2) },
   right: { label: kit.message("Right"), icon: alignIcon(w => 20 - w) },
 }
+
+// 押しても焦点を移さない（ブロックを書いている入力Formから焦点が外れて書き終えないように）
+const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
 
 // 今の値 value のアイコンを出し、押すと選べる物 options を下に開く
 function Choice<V extends string>({
@@ -68,6 +71,7 @@ function Choice<V extends string>({
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
+        onMouseDown={keepFocus}
         onClick={() => setOpen(!open)}
       >
         {look[value].icon}
@@ -82,6 +86,7 @@ function Choice<V extends string>({
               role="menuitemradio"
               aria-checked={v === value}
               className={styles.button}
+              onMouseDown={keepFocus}
               onClick={() => {
                 setOpen(false)
                 onChoose(v)
@@ -144,15 +149,18 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
 }
 
 // 箱 box のブロック block のバー
-// editor はブロックを書いている入力Form（書いている間は、装飾をその選んだ範囲に付ける）
+// editor はブロックを書いている入力Form（書いている間は、装飾をその選んだ範囲に付ける）。
+// onAlign があれば、横の寄せはそれで替える（まだ無い、一番下に足すブロック）
 export function BlockBar({
   box,
   block,
   editor,
+  onAlign,
 }: {
   box: string
   block: Block
   editor?: RefObject<RichInputHandle | null>
+  onAlign?: (align: Align) => void
 }) {
   const t = useMessages(kit)
   const align = useCommand(BOX_SET_BLOCK.id)
@@ -170,8 +178,8 @@ export function BlockBar({
             value={block.align}
             options={ALIGNS}
             look={ALIGN_LOOK}
-            disabled={!align.enabled}
-            onChoose={v => align.run({ box, block: block.id, props: { align: v } })}
+            disabled={!onAlign && !align.enabled}
+            onChoose={v => (onAlign ? onAlign(v) : align.run({ box, block: block.id, props: { align: v } }))}
           />
         </div>
       </div>

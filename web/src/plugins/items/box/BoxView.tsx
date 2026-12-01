@@ -4,22 +4,43 @@
 // 色（color）があれば、塗りと文字のテーマキーをその色で上書きする（paint.ts）。
 // ブロックは 2 段で選ぶ（select.ts）: 箱かそのブロックを選んでいる間に、ブロックを押して動かさずに離すと、そのブロックを選ぶ（押すことは紙へも渡し、箱を運べる）。
 // 箱だけを選んでいる間は箱のバーを、箱のブロックを 1 つだけ選んでいる間はブロックのバー（BoxBars.tsx）と、ブロックの列の幅を変えるつまみを出す。
+// 一番下に足すブロックを書いている間は、箱のバーの代わりに、そのブロックのバーを出す。
+// 伝言を書いている間（選択に従う右サイドパネルが開いている間。選びは付ける先を選ぶ物になる）は、バーとつまみを出さない（付ける先の鳥を隠さない）。
 // ブロックにはアンカーを付ける（そばにスタンドを立て、伝言やマークを付けられる）。押すと並びに焦点が入り、選んだブロックを Delete・Backspace で消せる。
 // ブロックをダブルクリックするか、選んで Enter を押すと、そのブロックをその場で書く（in-place.ts。書いている間は、そのブロックの行の代わりに BlockWriter を描く）。
 // ＋文追加と、箱を置いたときは、一番下に足すブロックを書く。書き終えたら並びに焦点を戻す（続けて Enter で書ける）
 
 import { type CSSProperties, type PointerEvent, useEffect, useRef } from "react"
-import { findShape, type ItemProps, NO_ITEM, NO_PAGE, NO_STAGE } from "../../../plugin-api"
-import { type ItemViewProps, useActions, useCommand, useCoreCatalog, usePage, useStage } from "../../../plugin-api/ui"
+import { findShape, type ItemProps, NO_ITEM, NO_PAGE, NO_STAGE, NO_STATE } from "../../../plugin-api"
+import {
+  type ItemViewProps,
+  useActions,
+  useCommand,
+  useCoreCatalog,
+  usePage,
+  usePluginState,
+  useResetPluginState,
+  useSetPluginState,
+  useStage,
+} from "../../../plugin-api/ui"
 import { type Block, DRAG_START, FULL_WIDTH } from "../../base"
-import { BlocksView, modPressed, NO_THEME, type RichInputHandle, useAnchorRef, useThemeVars } from "../../base/ui"
+import {
+  BlocksView,
+  modPressed,
+  NO_THEME,
+  type RichInputHandle,
+  useAnchorRef,
+  useFollowsSelection,
+  useThemeVars,
+} from "../../base/ui"
 import { writingDraft } from "./actions"
 import { BlockWriter, NEW_BLOCK_ID } from "./BlockWriter"
 import { BlockBar, BoxBar } from "./BoxBars"
 import styles from "./BoxView.module.css"
 import { ADDED_WRITE, BLOCK_WRITE, type BOX, BOX_BLOCKS_SCOPE, BOX_TOKENS, PLACED_WRITE } from "./box"
 import { BOX_SET_BLOCK } from "./commands"
-import { BOX_WRITE_START } from "./in-place"
+import { addAlignOf, BOX_ADD_ALIGN, BOX_WRITE_START } from "./in-place"
+import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
 import { boxTextArea, vAlignOf } from "./size"
@@ -57,6 +78,15 @@ export function BoxView({
   // その場で書いているブロック（今あるブロックか、一番下に足すブロック。書いていなければ undefined）
   const adding = only === id && (editing === ADDED_WRITE || editing === PLACED_WRITE)
   const writing = editing === BLOCK_WRITE && stored.some(b => b.id === only) ? only : adding ? NEW_BLOCK_ID : undefined
+  // 足すブロックの横の寄せ（書いていない間に残っていれば消す）
+  const addAlign = usePluginState(kit, BOX_ADD_ALIGN)
+  const setAddAlign = useSetPluginState(kit, BOX_ADD_ALIGN)
+  const resetAddAlign = useResetPluginState(kit, BOX_ADD_ALIGN)
+  const align = addAlignOf(addAlign, id)
+  const staleAlign = !adding && addAlign !== NO_STATE && addAlign.box === id
+  useEffect(() => {
+    if (staleAlign) resetAddAlign()
+  }, [staleAlign, resetAddAlign])
   // 足すブロックは、書き始めから 1 行ぶんの場所をとる（下書きに空のブロックを足す）
   const catalog = useCoreCatalog()
   const page = usePage()
@@ -66,14 +96,12 @@ export function BoxView({
     if (!adding || drafted || page === NO_PAGE) return
     const now = findShape(page, id)
     const committed = now === NO_ITEM ? [] : ((now.shape as { blocks?: readonly Block[] }).blocks ?? [])
-    const draft = writingDraft(catalog, page, id, [...committed, { id: NEW_BLOCK_ID, text: "", align: "left" }])
+    const draft = writingDraft(catalog, page, id, [...committed, { id: NEW_BLOCK_ID, text: "", align }])
     if (draft) previewEditing(draft)
-  }, [adding, drafted, page, catalog, id, previewEditing])
+  }, [adding, drafted, page, catalog, id, align, previewEditing])
   // 下書きが届くまでも、一番下に描く
   const blocks =
-    adding && !stored.some(b => b.id === NEW_BLOCK_ID)
-      ? [...stored, { id: NEW_BLOCK_ID, text: "", align: "left" as const }]
-      : stored
+    adding && !stored.some(b => b.id === NEW_BLOCK_ID) ? [...stored, { id: NEW_BLOCK_ID, text: "", align }] : stored
   const editor = useRef<RichInputHandle>(null)
   const list = useRef<HTMLDivElement>(null)
   // 書き終えたら、焦点が外へ行っていなければ並びに戻す
@@ -116,7 +144,9 @@ export function BoxView({
     },
   })
   const vAlign = vAlignOf(props.vAlign, blocks, hasChildren)
-  const chosen = stored.find(b => b.id === only)
+  // バーを出すブロック（選んでいるブロックか、足すブロック）
+  const followed = useFollowsSelection()
+  const chosen = adding ? blocks.find(b => b.id === NEW_BLOCK_ID) : stored.find(b => b.id === only)
   return (
     <div className={styles.frame} style={vars} data-theme={theme}>
       <div
@@ -131,7 +161,7 @@ export function BoxView({
           lineColor="var(--box-line)"
           blockAttrs={blockAttrs}
           attrs={{ "data-key-scope": BOX_BLOCKS_SCOPE, tabIndex: -1, ref: list }}
-          {...(chosen && setBlock.enabled && writing === undefined ? { grips: chosen.id } : {})}
+          {...(chosen && setBlock.enabled && writing === undefined && !followed ? { grips: chosen.id } : {})}
           {...(writing !== undefined
             ? {
                 editor: {
@@ -145,8 +175,15 @@ export function BoxView({
           }
         />
       </div>
-      {only === id && <BoxBar box={id} vAlign={vAlign} />}
-      {chosen && <BlockBar box={id} block={chosen} {...(writing === chosen.id ? { editor } : {})} />}
+      {only === id && !adding && !followed && <BoxBar box={id} vAlign={vAlign} />}
+      {chosen && !followed && (
+        <BlockBar
+          box={id}
+          block={chosen}
+          {...(writing === chosen.id ? { editor } : {})}
+          {...(adding ? { onAlign: (to: Block["align"]) => setAddAlign({ box: id, align: to }) } : {})}
+        />
+      )}
     </div>
   )
 }
