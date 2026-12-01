@@ -484,6 +484,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_WRITING",
     "NO_WSL_PROXY",
     "Notice",
+    "OneLineText",
     "PAN_NOT_WATCHED",
     "PEER_UNKNOWN",
     "PageProblemsView",

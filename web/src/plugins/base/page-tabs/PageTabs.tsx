@@ -26,6 +26,7 @@ import { useStageHere } from "../../../ui/scope"
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
+import { EmojiText } from "../text/EmojiText"
 import { DragGhost } from "../utils/DragGhost"
 import { referenceLook } from "../utils/reference-look"
 import { BINDER_CONTEXT, BINDER_OPEN, PAGE_CONTEXT, PAGE_OPEN, REFERENCE_CONTEXT, REFERENCE_OPEN } from "."
@@ -143,7 +144,7 @@ export function PageTabs() {
               <span className={styles.typeIcon} aria-hidden="true">
                 {e.kind === "reference" ? <ReferenceIcon icon={icon} /> : icon}
               </span>
-              {look?.title ?? t("No Data")}
+              <EmojiText text={look?.title ?? t("No Data")} />
             </button>
             {e.kind === "page" && e.locked && (
               <span className={styles.lock} role="img" aria-label={t("Locked")}>
@@ -156,7 +157,7 @@ export function PageTabs() {
       {tabDrag.bar !== null && <div className={styles.dropBar} style={{ left: tabDrag.bar }} />}
       {drag && grabbed && (
         <DragGhost x={drag.x} y={drag.y} grab={drag.grab}>
-          {shownOf(grabbed, { pages, folders })?.title}
+          <EmojiText text={shownOf(grabbed, { pages, folders })?.title ?? ""} />
         </DragGhost>
       )}
       <AddPageMenu first={firstType === NO_PAGE_TYPE ? null : firstType} />

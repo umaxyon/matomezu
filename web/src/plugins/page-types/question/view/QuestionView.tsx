@@ -20,7 +20,7 @@ import {
   useShownPage,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
-import { ActionButton, EmojiText, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
+import { ActionButton, EmojiText, OneLineText, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
@@ -162,9 +162,7 @@ function Outline({
                   <span className={styles.outlineMark} aria-hidden="true">
                     {done(p) ? "✓" : i + 1}
                   </span>
-                  <span className={styles.outlineTitle}>
-                    <EmojiText text={p.title} />
-                  </span>
+                  <OneLineText className={styles.outlineTitle} text={p.title} />
                 </button>
               </li>
             ))}

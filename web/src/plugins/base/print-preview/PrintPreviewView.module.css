@@ -49,8 +49,6 @@
   left: 12px;
   top: 10px;
   max-width: calc(100% - 24px);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .sheetNumber {
   left: 50%;

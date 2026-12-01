@@ -1,7 +1,7 @@
 // ワークルームの枠の、情報の列の右に並べる 2 列: 現在のタスク（カレントチケットのプロジェクト・番号と名前・最新の履歴。線の下に、当てられているだけのチケットを薄い文字で 1 行ずつ）と、
 // カレントチケットの履歴（新しい順）。中身が無ければ「なし」
 import { useMessages, useRecords } from "../../../plugin-api/ui"
-import { Elapsed } from "../../base/ui"
+import { Elapsed, OneLineText } from "../../base/ui"
 import { useBoardVisit } from "../board/useBoardVisit"
 import { TargetIcon } from "../icons"
 import { kit } from "../kit"
@@ -44,9 +44,12 @@ export function WorkroomColumns({ workroom }: { workroom: string }) {
               <hr className={styles.split} />
               <p className={styles.note}>{t("Assigned")}</p>
               {assigned.map(({ ticket, project }) => (
-                <p key={ticket.id} className={styles.assigned}>
-                  {ticketLabel(project.prefix, ticket.number)} {ticket.name}
-                </p>
+                <OneLineText
+                  as="p"
+                  key={ticket.id}
+                  className={styles.assigned}
+                  text={`${ticketLabel(project.prefix, ticket.number)} ${ticket.name}`}
+                />
               ))}
             </div>
           ) : null}

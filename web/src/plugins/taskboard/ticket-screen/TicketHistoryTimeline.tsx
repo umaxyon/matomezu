@@ -4,6 +4,7 @@
 // 開いているシートの吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる
 import { useRef, useState } from "react"
 import { useMessages, useSettings } from "../../../plugin-api/ui"
+import { EmojiText } from "../../base/ui"
 import type { By } from "../by"
 import { kit } from "../kit"
 import { LinkedText } from "./LinkedText"
@@ -150,7 +151,7 @@ function RowText({
   return (
     <>
       <span ref={ref} className={expanded ? styles.full : styles.clip}>
-        {linked ? <LinkedText text={text} find={linked.find} open={linked.open} /> : text}
+        {linked ? <LinkedText text={text} find={linked.find} open={linked.open} /> : <EmojiText text={text} />}
         {expanded && toggle}
       </span>
       {!expanded && toggle}

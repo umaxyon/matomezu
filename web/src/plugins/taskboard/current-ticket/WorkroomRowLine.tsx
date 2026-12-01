@@ -4,7 +4,7 @@
 // カレントチケットがあれば、番号の行の右隣に照準を付ける（押すと、ワークルームの枠の［ボードで見る］と同じく、ボードでそのワークルームの鳥を出す。押せなければ薄くして、押しは下へ通る）
 import { useMessages } from "../../../plugin-api/ui"
 import { NO_WORKER_BOOK } from "../../base"
-import { BookIcon, useBookOpenChoice, useWorkroomWorkerBook } from "../../base/ui"
+import { BookIcon, OneLineText, useBookOpenChoice, useWorkroomWorkerBook } from "../../base/ui"
 import { useBoardVisit } from "../board/useBoardVisit"
 import { TargetIcon } from "../icons"
 import { kit } from "../kit"
@@ -29,7 +29,7 @@ export function WorkroomRowLine({ workroom, empty }: { workroom: string; admin: 
         )}
         {current ? <VisitMark workroom={workroom} ticket={current.ticket.id} project={current.project.id} /> : null}
       </span>
-      {current ? <span className={styles.line}>{current.ticket.name}</span> : null}
+      {current ? <OneLineText className={styles.line} text={current.ticket.name} /> : null}
     </>
   )
 }
@@ -71,6 +71,6 @@ const LineFace = ({ label }: { label: string }) => (
     <span className={styles.bookIcon}>
       <BookIcon size={13} />
     </span>
-    <span className={styles.line}>{label}</span>
+    <OneLineText className={styles.line} text={label} />
   </>
 )

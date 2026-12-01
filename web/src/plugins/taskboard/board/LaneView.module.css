@@ -94,9 +94,6 @@
   background: var(--skin-accent-subtle);
 }
 .cardName {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .cardId {
   font-size: 11px;

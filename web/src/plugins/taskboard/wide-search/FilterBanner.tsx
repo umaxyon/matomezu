@@ -1,6 +1,6 @@
 // タスクボードの上の、絞りが効いている間の印: 「検索中: …」と、絞りを全部外す ×
 import { useMessages } from "../../../plugin-api/ui"
-import { IconButton } from "../../base/ui"
+import { IconButton, OneLineText } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./FilterBanner.module.css"
 import type { TicketFilter } from "./filter"
@@ -16,9 +16,7 @@ export function FilterBanner({ filter, onClear }: { filter: TicketFilter; onClea
   ].filter(p => p !== "")
   return (
     <div className={styles.banner} role="status">
-      <span className={styles.text}>
-        {t("Filtering")}: {parts.join(" · ")}
-      </span>
+      <OneLineText className={styles.text} text={`${t("Filtering")}: ${parts.join(" · ")}`} />
       <IconButton small label={t("Clear the filter")} onClick={onClear}>
         ×
       </IconButton>

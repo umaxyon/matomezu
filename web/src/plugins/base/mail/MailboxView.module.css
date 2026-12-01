@@ -144,11 +144,8 @@
 .from {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   color: var(--skin-text-muted);
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .time {
   flex: none;
@@ -157,10 +154,7 @@
 }
 .title {
   min-width: 0;
-  overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .row[data-read="false"] .title {
   font-weight: 600;
@@ -186,10 +180,7 @@
 }
 .senderName {
   min-width: 0;
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .sentAt {
   flex: none;

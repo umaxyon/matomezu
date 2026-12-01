@@ -1,6 +1,6 @@
 // リストの行のカードの中身（地・キャプション・線・本文）と、行のドラッグでポインタに付く行の写し
 import type { CSSProperties } from "react"
-import { EmojiText, RichText } from "../../base/ui"
+import { OneLineText, RichText } from "../../base/ui"
 import styles from "./ListView.module.css"
 import type { ListRow } from "./list"
 import type { GhostLook } from "./row-drag"
@@ -14,9 +14,7 @@ export function RowFace({ row, look }: { row: ListRow; look: RowLayout | undefin
         <div className={styles.card} />
       </div>
       <div className={styles.text}>
-        <div className={styles.caption} data-align={row.props.captionAlign}>
-          <EmojiText text={row.props.caption} />
-        </div>
+        <OneLineText as="div" className={styles.caption} data-align={row.props.captionAlign} text={row.props.caption} />
         {look?.rule && <hr className={styles.rule} />}
         {look && look.body.length > 0 && (
           <div data-align={row.props.bodyAlign} style={{ width: look.width }}>

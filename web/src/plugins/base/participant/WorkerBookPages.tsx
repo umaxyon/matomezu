@@ -3,6 +3,7 @@
 import { useShallow } from "zustand/react/shallow"
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { PAGE } from "../library/icons"
+import { OneLineText } from "../text/OneLineText"
 import { openablePageRow } from "../utils/page-row"
 import { useBookOpenChoice } from "../window/useBookOpenChoice"
 import styles from "./WorkerBookPages.module.css"
@@ -53,7 +54,7 @@ function PageRow({
     <li>
       <button type="button" className={styles.row} data-worker-page={page} onClick={choice.onClick}>
         <span className={styles.icon}>{icon ?? PAGE}</span>
-        <span className={styles.title}>{title}</span>
+        <OneLineText className={styles.title} text={title} />
       </button>
       {choice.bubble}
     </li>

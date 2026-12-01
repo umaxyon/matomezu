@@ -14,6 +14,7 @@ import { useCloseLeftSidePanel, useLeftSidePanelShows, useToggleLeftSidePanel } 
 import type { LeftSidePanelEntry } from "../left-side-panel/state"
 import { useReadNaming } from "../library/hooks"
 import { paperSize } from "../place/grow"
+import { OneLineText } from "../text/OneLineText"
 import { useCanPlace } from "../toolbox/use-can-place"
 import footer from "../utils/FooterButtons.module.css"
 import { refusalMessage } from "../utils/refusal"
@@ -101,7 +102,7 @@ function Row({ id, scrap }: { id: string; scrap: Scrap }) {
             <ScrapView scrap={scrap} zoom={fit} />
           </span>
         </span>
-        <span className={styles.label}>{label}</span>
+        <OneLineText className={styles.label} text={label} />
       </button>
       <button
         type="button"

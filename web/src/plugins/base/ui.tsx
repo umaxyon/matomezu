@@ -332,6 +332,7 @@ export {
   EmojiText,
   NO_WRITING,
   NOT_COMPOSING,
+  OneLineText,
   RichBar,
   RichBody,
   RichInput,
