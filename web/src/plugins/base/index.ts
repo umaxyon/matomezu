@@ -272,6 +272,7 @@ import {
   RIGHT_SIDE_PANEL_CLOSE,
   RIGHT_SIDE_PANEL_KEY_SCOPE,
   RIGHT_SIDE_PANEL_KEYS,
+  RIGHT_SIDE_PANEL_OPEN,
   type RIGHT_SIDE_PANEL_RESTORE_STATE,
   type RIGHT_SIDE_PANEL_STATE,
   RIGHT_SIDE_PANEL_STATES,
@@ -524,6 +525,7 @@ export {
   sheetShapes,
   sheetsOfShape,
 } from "./print-preview"
+export type { RightSidePanelOpen } from "./right-side-panel"
 export {
   type PageFromFile,
   type PutAsset,
@@ -820,6 +822,7 @@ export const BASE = defineBuiltin(
       NOTE_SEND,
       MARK_NEW,
       RIGHT_SIDE_PANEL_CLOSE,
+      RIGHT_SIDE_PANEL_OPEN,
       LEFT_SIDE_PANEL_CLOSE,
       WIDE_SEARCH_TOGGLE,
       PRINT_PREVIEW_OPEN,
@@ -1173,6 +1176,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:note-send": typeof NOTE_SEND
     "@matomezu/base:mark-new": typeof MARK_NEW
     "@matomezu/base:right-side-panel-close": typeof RIGHT_SIDE_PANEL_CLOSE
+    "@matomezu/base:right-side-panel-open": typeof RIGHT_SIDE_PANEL_OPEN
     "@matomezu/base:search-open": typeof SEARCH_OPEN
     "@matomezu/base:search-open-book": typeof SEARCH_OPEN_BOOK
     "@matomezu/base:search-open-replace": typeof SEARCH_OPEN_REPLACE

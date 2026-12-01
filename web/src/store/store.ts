@@ -851,10 +851,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setPluginState(id, at, value)
     return true
   }
+  // 行っている最中のコマンドの run の深さ（run の中から command で呼んだコマンドは、外のコマンドの 1 回の中として行う）
+  let running = 0
   // コマンドを行う（command の中身。クリップボードのイベントの中でも呼ぶ）
   const runCommand = (stage: string, id: CommandId, ...args: unknown[]): boolean =>
     together(() => {
-      if (!open?.continued) closeStep() // continueStep で続けている段は、このコマンドが行うアクションを足すまで閉じない
+      // continueStep で続けている段は、このコマンドが行うアクションを足すまで閉じない。run の中から呼んだコマンドは、外のコマンドの段に入れる
+      if (running === 0 && !open?.continued) closeStep()
       const state = getState()
       const call = called(defs, state, stage, id)
       if (!call || !isEnabled(defs, state, stage, id, args[0])) return false
@@ -917,7 +920,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       givenScreenWrites.set(given, updatePluginStateAt)
       givenScreenResets.set(given, resetPluginStateAt)
       givenWindowReads.set(given, () => getState().window)
-      run(call.ctx, given, args[0] as never)
+      running++
+      try {
+        run(call.ctx, given, args[0] as never)
+      } finally {
+        running--
+      }
       if (pending.length > 0) {
         const now = getState().pluginValues
         const next = working()
@@ -959,6 +967,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     // 1 回のコマンドの書き込みは、購読に 1 回で知らせる（together）
     command: (stage, id, ...args) => {
+      // run の中から呼んだコマンドは、外のコマンドの 1 回の中としてその場で行う（待たせた物を行ったり捨てたりしない）
+      if (running > 0) return runCommand(stage, id, ...args)
       runWaiting()
       // 送ったアクションの答えを待つなら、並べて行ったことにする（キーは次の範囲へ流さない）。押せるかは行う時に見る。もう並べていれば、捨てる
       if (sentAwaiting > 0 && defs.catalog.store.commands.get(id)?.whileSent === "waits") {
