@@ -184,7 +184,7 @@ func TestScreenFilesNeedNoCookie(t *testing.T) {
 	}
 }
 
-// 短いコード: 画面が出し、画面 cookie の無いブラウザが打って鍵を受ける。1 度だけ・期限・出し直すと前の物は消える。
+// 画面コード: 画面が出し、画面 cookie の無いブラウザが打って鍵を受ける。1 度だけ・期限・出し直すと前の物は消える。
 // 打ち間違いは打った者を問わずコードごとに数え、shortCodeTries 回でコードが消える（正しいコードでも受けない）
 func TestShortCodeGivesACookie(t *testing.T) {
 	t.Parallel()

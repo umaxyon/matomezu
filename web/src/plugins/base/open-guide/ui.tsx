@@ -1,7 +1,7 @@
 // 開き方の案内（ウィジェット open-guide。カードの上の辺をツナギドリが歩く。UI マッピング UNKNOWN_BROWSER_LAYOUT で根に置く）: 常駐は立っているが、このブラウザを知らない（画面 cookie が無い・合わない）ときに、
 // 画面を組む代わりに出す。AI に頼むか、ターミナルで matomezu open（Windows で npm から入れたなら matomezu.cmd open）を実行すると、常駐が cookie を渡して新しいタブで開く。この窓はそのまま止まる。
 // コピーを押すと、ボタンの字を少しの間だけ、書けたか書けなかったかに替える。
-// ほかのマシンのブラウザ（HTTPS で開いた窓）には、matomezu open の案内の代わりに、matomezu を動かしているマシンの画面に出た短いコードの欄と［開く］を出す。
+// ほかのマシンのブラウザ（HTTPS で開いた窓）には、matomezu open の案内の代わりに、matomezu を動かしているマシンの画面に出た画面コードの欄と［開く］を出す。
 // 受けたら窓を読み込み直し（画面 cookie で開く）、違う・切れていれば欄の下にそう出す
 import { type FormEvent, useState } from "react"
 
@@ -34,7 +34,7 @@ function OpenGuide() {
   )
 }
 
-// 短いコードの欄と［開く］（ほかのマシンのブラウザ）
+// 画面コードの欄と［開く］（ほかのマシンのブラウザ）
 function CodeEntry() {
   const t = useMessages(kit)
   const { redeem } = useRedeemCode()

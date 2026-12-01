@@ -11,19 +11,19 @@ import { BELOW_PARTICIPANTS, PICKED_DETAIL } from "./control-center-ids"
 import {
   ACCEPT_RECEIVER_PAYLOADS_DIALOG,
   AS_USER_DIALOG,
+  BROWSER_CODE_DIALOG,
+  BROWSERS_IN_USE_DIALOG,
   CLEAN_UP_HOSTS_DIALOG,
   HELD_MESSAGES_DIALOG,
   PAIRED_HOST_INFO_DIALOG,
   PAIRING_DIALOG,
   PAIRING_REQUEST_DIALOG,
   PORT_REPICK_DIALOG,
-  SCREEN_BROWSERS_DIALOG,
-  SCREEN_CODE_DIALOG,
   UNPAIR_DIALOG,
 } from "./dialogs"
 import { HeldMessagesDialog } from "./HeldMessagesDialog"
 import { kit } from "./kit"
-import { LanScreenSetting, ScreenBrowsersDialog, ScreenCodeDialog } from "./LanScreen"
+import { BrowserCodeDialog, BrowsersInUseDialog, LanScreenSetting } from "./LanEntrance"
 import { ConnectHostsSetting, HostNameSetting, ListedWorkroomsSetting, NetworkCategory } from "./NetworkCategory"
 import { OtherHosts } from "./OtherHosts"
 import { PairedHostDetail } from "./PairedHostDetail"
@@ -80,8 +80,8 @@ export const NETWORK_UI = definePluginUi(NETWORK_PLUGIN, {
     [PAIRED_HOST_INFO_DIALOG.id]: PairedHostInfoDialog,
     [CLEAN_UP_HOSTS_DIALOG.id]: CleanUpHostsDialog,
     [HELD_MESSAGES_DIALOG.id]: HeldMessagesDialog,
-    [SCREEN_CODE_DIALOG.id]: ScreenCodeDialog,
-    [SCREEN_BROWSERS_DIALOG.id]: ScreenBrowsersDialog,
+    [BROWSER_CODE_DIALOG.id]: BrowserCodeDialog,
+    [BROWSERS_IN_USE_DIALOG.id]: BrowsersInUseDialog,
   },
 })
 

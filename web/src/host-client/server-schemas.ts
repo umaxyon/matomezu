@@ -115,10 +115,10 @@ export const HostStatusSchema = z.object({
     })
     .optional(),
 })
-// 短いコード（常駐の shortCodeAPI）
-export const ScreenCodeSchema = z.object({ code: z.string(), expiry: z.string() })
+// 画面コード（常駐の shortCodeAPI）
+export const BrowserCodeSchema = z.object({ code: z.string(), expiry: z.string() })
 // 画面 cookie を持つブラウザの一覧（常駐の browsersAPI）
-export const ScreenBrowsersSchema = z.object({
+export const BrowsersInUseSchema = z.object({
   browsers: z.array(
     z.object({
       id: z.string(),
@@ -133,7 +133,7 @@ export const ScreenBrowsersSchema = z.object({
     }),
   ),
 })
-// 取り消し・短いコードを打った答え（常駐の revokeBrowserAPI・giveCookieByShortCode）
+// 取り消し・画面コードを打った答え（常駐の revokeBrowserAPI・giveCookieByShortCode）
 export const OkSchema = z.object({ ok: z.boolean() })
 export const HostPeersSchema = z.object({
   paired: z.array(

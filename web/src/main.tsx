@@ -29,7 +29,7 @@ loadFonts()
 const root = document.getElementById("root")
 if (!root) fail("E202")
 const opened = await openClient()
-// HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で短いコードを打てる
+// HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる
 const { client, loaded } =
   opened.state === "opened"
     ? opened
@@ -59,9 +59,9 @@ const store = createMatomezu({
   updateHost: { check: () => client.checkUpdate(), ask: workroom => client.askUpdate(workroom) },
   hostsHost: { ask: request => client.askHosts(request) },
   browsersHost: {
-    code: () => client.screenCode(),
-    list: () => client.screenBrowsers(),
-    revoke: id => client.revokeScreenBrowser(id),
+    code: () => client.browserCode(),
+    list: () => client.browsersInUse(),
+    revoke: id => client.revokeBrowser(id),
   },
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
   log: (text, ...more) => client.log(text, ...more),
