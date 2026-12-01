@@ -4,8 +4,8 @@
 // 書けたら、ワークルームの引継ぎ対象チケットを外す（無ければ、ワークルームのレコードを変えない）。
 // 引継ぎページを足すのと頼むのが 1 つのアクションなので、書かずに空にすることは無い。空にできると名乗っていない参加者の頼みは、常駐が断る。
 // 引継ぎ対象チケットがある間は、ターンの終わりに AI のプログラムの部品が止めて書かせる（handoffDueIn の文を常駐が渡す）。
-// 引継ぎ対象チケットに書いて空にしたあとの会話は、利用者に、作業を替えるときに一緒に出した指示をもう一度出してもらう。
-// ただし作業を替えた者が始めると決めていたら（ワークルームの afterSwitch が start）、待たずに今の作業を読んで始める
+// 引継ぎ対象チケットに書いて空にしたあとの会話は、今の作業の afterSwitch（ワークルームのレコードが写して持つ）が start なら、待たずに今の作業を読んで始める。
+// wait か、今の作業が無ければ、利用者に、作業を替えるときに一緒に出した指示をもう一度出してもらい、待つ
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { type RecordSource, readerOf } from "../../../core/record-source"
@@ -31,7 +31,7 @@ const withoutHandoff = <T extends { handoffTarget?: unknown; afterSwitch?: unkno
 
 export const REFRESH_REQUEST = kit.defineAction({
   id: "refresh-request",
-  aiDescription: `Write the handoff page and have your conversation cleared at the end of this turn. The page (the same arguments as worker-page-add, without workroom; a markdown page fits) is added at the end of the worker book of your handoff target (handoffTarget in your workroom's record: the work your workroom had before its current work), or of your worker book (the one read_folder with folder ${MY_WORKDESK} shows: of your current work, or your workroom's own while you have none) when there is no handoff target: write the state so far (what you were asked, what you found, what is left). After the conversation is cleared, the new conversation is told to read that page and your workdesk; when the page went to your handoff target, it is also told to ask the user to give again any instructions given together with the change of work (or, when whoever changed your work decided you start it, to start it). While your workroom has a handoff target, you are asked for this at the end of each turn. When the page goes to your handoff target, your workroom's handoff target is cleared, so it is written once. Returns what worker-page-add returns. Refused when your AI program cannot have its conversation cleared from matomezu; then your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared.`,
+  aiDescription: `Write the handoff page and have your conversation cleared at the end of this turn. The page (the same arguments as worker-page-add, without workroom; a markdown page fits) is added at the end of the worker book of your handoff target (handoffTarget in your workroom's record: the work your workroom had before its current work), or of your worker book (the one read_folder with folder ${MY_WORKDESK} shows: of your current work, or your workroom's own while you have none) when there is no handoff target: write the state so far (what you were asked, what you found, what is left). After the conversation is cleared, the new conversation is told to read that page and your workdesk; when the page went to your handoff target, it is also told to start your current work, or, when your current work is to wait for the user's instructions (or you have none), to ask the user to give again any instructions given together with the change of work. While your workroom has a handoff target, you are asked for this at the end of each turn. When the page goes to your handoff target, your workroom's handoff target is cleared, so it is written once. Returns what worker-page-add returns. Refused when your AI program cannot have its conversation cleared from matomezu; then your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared.`,
   title: "Write the handoff page and refresh the conversation",
   target: "library",
   permissionScope: "unknown",
