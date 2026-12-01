@@ -130,7 +130,7 @@ export const HostPeersSchema = z.object({
       acceptsPluginMessages: z.boolean().optional(),
       enabledPlugins: z.array(EnabledPluginSchema).optional(),
       // そのホストへの未配達のメッセージ（送った順。無ければ送らない）
-      undelivered: z
+      heldMessages: z
         .array(z.object({ id: z.string(), from: z.string(), to: z.string(), gist: z.string(), sentAt: z.string() }))
         .optional(),
     }),

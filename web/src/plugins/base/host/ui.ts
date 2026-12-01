@@ -99,11 +99,11 @@ export interface PeerLive {
   avatar: string | typeof NO_AVATAR // 相手のアバターのアセットの id（AvatarView の asset に渡す）
   acceptsPluginMessages: boolean | typeof PEER_UNKNOWN // 相手が、このホストからのプラグインメッセージを許可しているか
   enabledPlugins: readonly EnabledPlugin[] | typeof PEER_UNKNOWN // 相手の有効のプラグインの id と版（ビルトインプラグインも。その版は相手の matomezu の版）
-  undelivered: readonly UndeliveredMessage[] // このホストの AI が送って、そのホストへ届かず、このホストが送り直しを待つ物（送った順）
+  heldMessages: readonly HeldMessage[] // このホストの AI が送って、そのホストへ届かず、このホストが送り直しを待つ物（送った順）
 }
 
 // 未配達のメッセージ 1 通: 封筒の id・送り手と送り先のワークルームの名前・本文の頭・送った時刻（ISO 8601）
-export interface UndeliveredMessage {
+export interface HeldMessage {
   id: string
   from: string
   to: string
@@ -168,7 +168,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     userName: told(l.userName),
     avatar: l.avatar || NO_AVATAR,
     ...pluginsOf(l),
-    undelivered: l.undelivered ?? [],
+    heldMessages: l.heldMessages ?? [],
   })),
   found: p.found.map((f: GivenFound) => ({
     ...f,

@@ -157,7 +157,7 @@ func TestOnlyFailuresThatMayPassLaterAreHeld(t *testing.T) {
 }
 
 // 未配達のメッセージは、ペアリングしたホストの様子に送った順で載り（キャンセルの知らせは載せない）、利用者が捨てると消え、送り手の AI に知らせる
-func TestTheUserDropsAnUndeliveredMessage(t *testing.T) {
+func TestTheUserDropsAHeldMessage(t *testing.T) {
 	t.Parallel()
 	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
@@ -171,9 +171,9 @@ func TestTheUserDropsAnUndeliveredMessage(t *testing.T) {
 		t.Fatalf("sent = %+v", sent)
 	}
 	a.holdMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: Address{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now())
-	rows := a.HostPeers().Paired[0].Undelivered
+	rows := a.HostPeers().Paired[0].HeldMessages
 	if len(rows) != 1 || rows[0].From != "s1" || rows[0].To != "s2" || rows[0].Gist != "やあ" {
-		t.Fatalf("undelivered = %+v", rows)
+		t.Fatalf("held = %+v", rows)
 	}
 	waitFor(t, "not sending now", func() bool {
 		q := &a.hostQueues
@@ -181,9 +181,9 @@ func TestTheUserDropsAnUndeliveredMessage(t *testing.T) {
 		defer q.mu.Unlock()
 		return !q.held[b.selfHostID()].sending
 	})
-	a.DropUndelivered(b.selfHostID(), rows[0].ID)
-	if rows := a.HostPeers().Paired[0].Undelivered; len(rows) != 0 {
-		t.Fatalf("undelivered = %+v", rows)
+	a.DropHeld(b.selfHostID(), rows[0].ID)
+	if rows := a.HostPeers().Paired[0].HeldMessages; len(rows) != 0 {
+		t.Fatalf("held = %+v", rows)
 	}
 	if got := wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "was not delivered (dropped: the user of this host dropped it)") {
 		t.Fatalf("wakes = %q", got)

@@ -7,23 +7,23 @@ import { HostDialog } from "./HostDialog"
 import { kit } from "./kit"
 import styles from "./Pairing.module.css"
 
-export function UndeliveredDialog({ args, onClose }: DialogProps<{ pairedHost: string }>) {
+export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: string }>) {
   const t = useMessages(kit)
   const ask = useAskHosts()
   return (
     <HostDialog pairedHost={args.pairedHost} title={t("Undelivered messages")} width={520} onClose={onClose}>
       {row => {
-        const messages = row.live?.undelivered ?? []
+        const messages = row.live?.heldMessages ?? []
         return (
           <>
             <p className={styles.muted}>{t("They are sent again when this host connects with that host")}</p>
             {messages.length === 0 ? (
               <p className={styles.muted}>{t("No undelivered messages")}</p>
             ) : (
-              <ul className={styles.undelivered}>
+              <ul className={styles.held}>
                 {messages.map(m => (
-                  <li key={m.id} className={styles.undeliveredRow}>
-                    <span className={styles.undeliveredText}>
+                  <li key={m.id} className={styles.heldRow}>
+                    <span className={styles.heldText}>
                       <span className={styles.name}>
                         {m.from} → {m.to}
                       </span>
@@ -34,9 +34,7 @@ export function UndeliveredDialog({ args, onClose }: DialogProps<{ pairedHost: s
                     </span>
                     <ActionButton
                       danger
-                      onClick={() =>
-                        void ask({ kind: "drop-undelivered", host: row.record.hostId, id: m.id }).catch(() => {})
-                      }
+                      onClick={() => void ask({ kind: "drop-held", host: row.record.hostId, id: m.id }).catch(() => {})}
                     >
                       {t("Drop")}
                     </ActionButton>

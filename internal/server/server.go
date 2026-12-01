@@ -184,7 +184,7 @@ func Handler(o Options) http.Handler {
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
-	mux.Handle("POST /api/hosts/undelivered/drop", o.screen(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /api/hosts/held/drop", o.screen(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Host string `json:"host"`
 			ID   string `json:"id"`
@@ -193,7 +193,7 @@ func Handler(o Options) http.Handler {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		o.Hub.DropUndelivered(body.Host, body.ID)
+		o.Hub.DropHeld(body.Host, body.ID)
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
 	mux.Handle("POST /api/hosts/firewall", o.screen(func(w http.ResponseWriter, r *http.Request) {
