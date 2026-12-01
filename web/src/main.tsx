@@ -10,6 +10,7 @@ import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
+import { browserCodeRedeemer } from "./host-client/server"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
@@ -18,7 +19,7 @@ import { BUILTIN_UI, DEFAULT_LAYOUT, STARTUP_ERROR_LAYOUT, UNKNOWN_BROWSER_LAYOU
 import { createMatomezu } from "./store/create"
 import type { StoreOptions } from "./store/state"
 import { type LayoutDef, placeAdded, placeAddedWithWarnings } from "./ui/layout"
-import { type AnyPluginUi, assembleUi, undeclaredUi, withoutUi } from "./ui/plugin"
+import { type AnyPluginUi, assembleUi, assembleUiOf, undeclaredUi, withoutUi } from "./ui/plugin"
 import { MatomezuProvider, shownLayout } from "./ui/store-context"
 import { WindowRoot } from "./ui/WindowRoot"
 import "./ui/skin.css"
@@ -28,7 +29,9 @@ loadFonts()
 const root = document.getElementById("root")
 if (!root) fail("E202")
 const opened = await openClient()
-const { client, loaded } = opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT)
+// HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる
+const { client, loaded } =
+  opened.state === "opened" ? opened : await stopWith(root, UNKNOWN_BROWSER_LAYOUT, browserCodeRedeemer())
 const store = createMatomezu({
   plugins: BUILTIN_UI,
   controlCenter: BUILTIN_CONTROL_CENTER,
@@ -49,6 +52,11 @@ const store = createMatomezu({
   pageUsers: ids => client.pageUsers(ids),
   updateHost: { check: () => client.checkUpdate(), ask: workroom => client.askUpdate(workroom) },
   hostsHost: { ask: request => client.askHosts(request) },
+  browsersHost: {
+    code: () => client.browserCode(),
+    list: () => client.browsersInUse(),
+    revoke: id => client.revokeBrowser(id),
+  },
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
   log: (text, ...more) => client.log(text, ...more),
   ...browserWindowIo(),
@@ -58,8 +66,9 @@ const store = createMatomezu({
 // 利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（ホストのエンジンも同じ。設定の「プラグイン」に並べる）
 const offered = (loaded.plugins as AnyPluginUi[]).map(p => (loaded.disabled.includes(p.id) ? withoutUi(p) : p))
 const broken = pluginsNotAdded(loaded.failed, () =>
-  store.use(offered, all => {
-    shownLayout(placeAdded(DEFAULT_LAYOUT, all), all, assembleUi(all))
+  store.use(offered, (builtin, added) => {
+    const all = [...builtin, ...added]
+    shownLayout(placeAdded(DEFAULT_LAYOUT, all), all, assembleUi(builtin, added))
   }),
 )
 // 依存先に書いていない追加プラグインの見た目を差し替えている物も組めない物に入れる（相手が入っていれば組めてしまうので、依存先だけで組んで確かめる）
@@ -81,7 +90,7 @@ const placed = placeAddedWithWarnings(DEFAULT_LAYOUT, store.plugins)
 const layout = placed.layout
 // 画面が見つけた warning をホストに知らせる（ホストが集めてログと AI に出す）: 置く所が並びに無くて置かなかったウィジェット（W016）と、UI マッピングで飛ばした物（W010）
 const screenWarnings = placed.warnings
-client.reportWarnings([...screenWarnings, ...shownLayout(layout, store.plugins, assembleUi(store.plugins)).warnings])
+client.reportWarnings([...screenWarnings, ...shownLayout(layout, store.plugins, assembleUiOf(store)).warnings])
 client.connect(store)
 // 窓を開いたときのアクション（窓の言語を、まだ選ばれていなければ設定に書くなど）を行う
 store.startWindow()
@@ -106,7 +115,7 @@ createRoot(root).render(
 async function stopWith(
   at: HTMLElement,
   layout: LayoutDef,
-  extra: Pick<StoreOptions, "settings" | "startupError"> = {},
+  extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode"> = {},
 ): Promise<never> {
   const stopped = createMatomezu({ plugins: BUILTIN_UI, lang: navigator.languages, ...browserWindowIo(), ...extra })
   createRoot(at).render(

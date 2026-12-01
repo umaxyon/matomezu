@@ -213,3 +213,24 @@ export function shapeOf(page: ItemPage, id: string): ShapeOnPage {
   if (found === NO_ITEM) throw new Error(`no shape ${id}`)
   return found
 }
+
+// ワークルーム name を作り、AI を参加させる（伝言とマークの送り先になる）。ワークルームの id を返す
+export function joinedWorkroom(store: Pick<ReturnType<typeof newStore>, "actions">, name = "W"): string {
+  const perform = store.actions.perform as unknown as (
+    id: string,
+    args: unknown,
+    on?: { record: string },
+  ) => { ok: boolean; result?: Record<string, string> }
+  const room = perform("@matomezu/base:workroom-add", { name, bird: "inko" }).result!.workroom!
+  const who = perform("@matomezu/base:participant-request", {
+    ai: "claude",
+    model: "opus",
+    env: "wsl",
+    sessionName: name,
+    link: `link-${name}`,
+  }).result!.participant!
+  if (!perform("@matomezu/base:participant-accept", { workroom: room }, { record: who }).ok) {
+    throw new Error(`could not join ${name}`)
+  }
+  return room
+}

@@ -28,15 +28,7 @@ import {
   useStage,
 } from "../../../plugin-api/ui"
 import { DRAG_START, resolveTokens, toPaperDelta } from "../../base"
-import {
-  GhostArea,
-  modPressed,
-  NO_THEME,
-  useAnchorRef,
-  useFollowsSelection,
-  useRevealable,
-  useThemeVars,
-} from "../../base/ui"
+import { GhostArea, modPressed, NO_THEME, useAnchorRef, useRevealable, useThemeVars } from "../../base/ui"
 import { LIST_ADD_ROW, LIST_CHECK, LIST_EDIT_ROW, LIST_MOVE_ROW, LIST_STRETCH_ROW } from "./commands"
 import { edgeScroller } from "./edge-scroll"
 import { kit } from "./kit"
@@ -138,13 +130,12 @@ export function ListView({
         selection,
         rows.map(r => r.id),
         row.id,
-        { mod, followed },
+        { mod },
       )
       if (next === "list") return
       e.stopPropagation()
       select(next)
-      // 選択に従う右サイドパネルを開いている間は、選ぶだけで行を運ばない
-      if (mod || followed) return
+      if (mod) return
       if (!moveRow.enabled || !canCarry({ props }, row)) return
       carry.current = {
         pointer: e.pointerId,
@@ -175,7 +166,6 @@ export function ListView({
   const { select } = useActions()
   const at = useStage()
   const selection = at === NO_STAGE ? [] : at.selection
-  const followed = useFollowsSelection()
   // 紙をずらす道具（ハンドなど）の間は、行を運ぶことも行の高さを変えることも、ダブルクリックで行の編集を開くこともしない（つまみも出さない）
   const pans = at !== NO_STAGE && at.pans
   const stretch = useRef<Stretch | null>(null)

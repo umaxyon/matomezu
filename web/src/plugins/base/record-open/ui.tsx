@@ -1,5 +1,7 @@
-// レコードの開き方: 種類の持ち主が、その種類のレコードをどう開くかを名乗る（スロット record-openers に置く）。横断検索の当たりと、作業のレコードへのリンクが引く
+// レコードの開き方: 種類の持ち主が、その種類のレコードをどう開くかを名乗る（スロット record-openers に置く）。横断検索の当たりと、作業のレコードへのリンクと、郵便の行き先のボタンが引く
+import { problem } from "../../../core/errors"
 import { defineWidget } from "../../../ui/layout"
+import type { UiCatalogCheckDef } from "../../../ui/plugin"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import type { RecordOpener } from "./hooks"
 import { RECORD_OPENERS } from "./slots"
@@ -22,6 +24,22 @@ export const defineRecordOpener = <const Id extends string>(def: {
     recordOpener: { useOpen: def.useOpen, ...(def.useLabel ? { useLabel: def.useLabel } : {}) },
     view: () => null,
   })
+
+// 見た目の台帳アセンブルのときの確かめ: スクリーンが見せるレコード（showsRecord）の種類は、レコードの開き方も名乗る（無ければ E139）。
+// 郵便の行き先（レコード）は、送るときに showsRecord の種類かを確かめ、開くときはレコードの開き方で開くので、開き方の無い種類は送れても開けない。
+// 確かめるのは開き方のウィジェットが在るかまで（UI マッピングに置くかは、置く側が決める。置かれていなければ行き先のボタンを出さない）
+export const RECORD_OPENER_CHECK: UiCatalogCheckDef = (plugins, ui) => {
+  const opened = new Set(
+    [...ui.widgets.values()].flatMap(w => (w.forKind !== undefined && w.recordOpener ? [w.forKind] : [])),
+  )
+  return plugins.flatMap(p =>
+    (p.screens ?? []).flatMap(s =>
+      s.showsRecord === undefined || opened.has(s.showsRecord.kind)
+        ? []
+        : [problem("E139", { id: s.id, kind: s.showsRecord.kind })],
+    ),
+  )
+}
 
 export {
   NO_RECORD_PARENT,

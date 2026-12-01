@@ -278,6 +278,9 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	if err := h.checkRecords(); err != nil {
 		return nil, err
 	}
+	if err := h.dropStrayRecipients(); err != nil {
+		return nil, err
+	}
 	return h, nil
 }
 

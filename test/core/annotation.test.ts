@@ -30,11 +30,12 @@ const book = testBook("d", "D", [
 
 const page = pageOf(book, "p")
 
-const note = (id: string, props: unknown): Annotation => ({
+// 送り先のワークルーム w の伝言
+const note = (id: string, props: object): Annotation => ({
   id,
   annotation: "@matomezu/base:note",
   anchors: ["a"],
-  props,
+  props: { workroom: "w", ...props },
 })
 const GOOD = note("c1", { text: "x", bubble: true, addedAt: "t" })
 const BAD = note("c2", { ask: "later" })
@@ -119,12 +120,11 @@ test("AI に知らせる 1 行は、種類の aiBrief を、改行と続く空�
     id: "m1",
     annotation: "@matomezu/base:mark",
     anchors: ["a"],
-    props: { kind: "suzume", addedAt: "t" },
+    props: { workroom: "w", addedAt: "t" },
   }
   expect(annotationBriefs(CORE_CATALOG, page, [GOOD, long, mark, BAD, GONE])).toEqual({
     c1: "x",
     c6: `${"あ".repeat(30)} ${"い".repeat(9)}… (61 chars)`,
-    m1: "suzume",
   })
 })
 

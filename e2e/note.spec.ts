@@ -1,114 +1,246 @@
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { drawingPage, testBook } from "../test/lineup"
+import { BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiPerform, joinedAiIn } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
-import { stillBox } from "./helpers/motion"
-import { panel, writeNote } from "./helpers/note"
+import { chooseRecipient, noteStand, noteText, openTell, pointOut, tellStand, writeNote } from "./helpers/note"
 import { addBox, items, settled } from "./helpers/paper"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
 
-const stands = (page: Page) => page.locator("[data-stand]")
+// 伝言の吹き出し・付けた伝言のスタンド・たたんだ伝言の絵
+const notesShown = (page: Page) =>
+  page.getByRole("group", { name: "伝言", exact: true }).or(page.locator("button[data-note]"))
 
-test("箱の右クリックの「AIに伝言」で右サイドパネルが開き、書いて Ctrl+Enter（Mac は Cmd+Enter）で付けると文の始めだけの吹き出しで出る。押すと右サイドパネルに出て、文を直して Ctrl+Enter で再送できる。消すと無くなる", async ({
+test("箱の右クリックの「AIに伝える」で箱のそばにスタンドが出て、書いて「伝言」で付けると文の始めだけの吹き出しで出る。押すとそばのスタンドに出て、文を直して「再送」できる。消すと無くなる", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await openTell(page, box)
+  const text = noteText(tellStand(page))
+  await expect(text).toBeFocused()
+  await expect(text).toHaveAttribute("placeholder", "AI に伝えることを書く…")
+  // スタンドは箱の右
+  const b = (await box.locator("[data-block]").boundingBox())! // 箱の中の字を押したので、付ける先はブロック
+  expect((await tellStand(page).boundingBox())!.x).toBeGreaterThanOrEqual(b.x + b.width - 1)
+  // 文が空の間は「示す」だけ押せ、書くと「伝言」だけ押せる
+  const point = tellStand(page).getByRole("button", { name: "示す", exact: true })
+  const send = tellStand(page).getByRole("button", { name: "伝言", exact: true })
+  await expect(point).toBeEnabled()
+  await expect(send).toBeDisabled()
+  await text.fill("ここを直してほしい、二行目まで読んでから\n三行目")
+  await expect(point).toBeDisabled()
+  await expect(send).toBeEnabled()
+  await send.click()
+  await expect(tellStand(page)).toHaveCount(0)
+
+  // 吹き出しは文の始めの 20 字と …
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toHaveText("ここを直してほしい、二行目まで読んでから…")
+  await bubble.click()
+  const field = noteText(noteStand(page))
+  await expect(field).toHaveValue("ここを直してほしい、二行目まで読んでから\n三行目")
+  const save = noteStand(page).getByRole("button", { name: "再送" })
+  await expect(save).toBeDisabled()
+  await field.fill("短く")
+  await save.click()
+  await expect(noteStand(page)).toHaveCount(0)
+  await expect(bubble).toHaveText("短く")
+  await bubble.click()
+  await noteStand(page).getByRole("button", { name: "消す" }).click()
+  await expect(notesShown(page)).toHaveCount(0)
+})
+
+test("スタンドの文のテキストFormで Ctrl+Enter（Mac は Cmd+Enter）を押すと、書いていれば付け、付けた伝言は文を変えていれば再送する", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  await openTell(page, items(page).filter({ hasText: "一" }))
+  const text = noteText(tellStand(page))
+  await text.press("ControlOrMeta+Enter") // 書いていない間は送らない
+  await expect(tellStand(page)).toHaveCount(1)
+  await text.fill("キーで付ける")
+  await text.press("ControlOrMeta+Enter")
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toHaveText("キーで付ける")
+  await bubble.click()
+  const field = noteText(noteStand(page))
+  await field.press("ControlOrMeta+Enter") // 変えていない間は送らない
+  await expect(noteStand(page)).toHaveCount(1)
+  await field.fill("キーで再送")
+  await field.press("ControlOrMeta+Enter")
+  await expect(noteStand(page)).toHaveCount(0)
+  await expect(bubble).toHaveText("キーで再送")
+})
+test("送り先の並びは参加中の AI のワークルームの名前で、選んだ送り先に伝言が付き、その AI だけが既読にできる", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  const east = await joinedAiIn(page, "東の部屋")
+  const west = await joinedAiIn(page, "西の部屋", "suzume")
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await openTell(page, box)
+  const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
+  await expect(recipients.getByRole("radio")).toHaveCount(3) // テストの用意の口の AI（e2e）と、2 つ
+  await expect(recipients).toContainText("東の部屋")
+  await expect(recipients).toContainText("西の部屋")
+  await page.keyboard.press("Escape")
+  await writeNote(page, box, "西へ", "西の部屋")
+  const view = (await (await page.request.get("/api/ai/view", { headers: west })).json()) as {
+    entry: { id: string }
+    page: string
+  }
+  const notes = (await (await page.request.get(`/api/ai/books/${view.entry.id}`, { headers: west })).json())
+    .annotations as { id: string; props: { workroom: string; text: string } }[]
+  const rooms = (await (await page.request.get("/api/data")).json()).records["@matomezu/base:workroom"] as Record<
+    string,
+    { name: string }
+  >
+  expect(notes).toHaveLength(1)
+  expect(rooms[notes[0]!.props.workroom]?.name).toBe("西の部屋")
+  const read = (headers: Record<string, string>) =>
+    aiPerform(
+      page,
+      { action: "@matomezu/base:note-read", args: { note: notes[0]!.id }, on: { page: view.page } },
+      headers,
+    )
+  expect(await read(east)).toMatchObject({ ok: false })
+  expect(await read(west)).toMatchObject({ ok: true })
+})
+
+test("付けた伝言は、吹き出しの頭に送り先の鳥の顔（乗せると送り先の名前）を出し、開くと送り先を読むだけの 1 行で出す。次に「AIに伝える」を開くと、前に付けた送り先を選んである", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await joinedAiIn(page, "東の部屋")
+  await joinedAiIn(page, "西の部屋", "suzume")
+  await addBox(page, 200, 150, "一")
+  await addBox(page, 200, 400, "二")
+  const one = items(page).filter({ hasText: "一" })
+  await writeNote(page, one, "西へ", "西の部屋")
+  await expect(page.getByTitle("西の部屋への伝言")).toBeVisible()
+  await page.getByRole("button", { name: "伝言を開く" }).click()
+  const line = noteStand(page).locator("[data-note-recipient]")
+  await expect(line).toHaveText(/送り先\s*西の部屋/)
+  await expect(noteStand(page).getByRole("radio")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await openTell(page, items(page).filter({ hasText: "二" }))
+  await expect(
+    tellStand(page).getByRole("group", { name: "送り先", exact: true }).getByRole("radio", { name: "西の部屋" }),
+  ).toBeChecked()
+})
+
+test("スタンドで選んでいる送り先の鳥が付ける先の上の辺に乗り、選び直すと鳥が替わる。「示す」で付けるとその送り先のマークの鳥だけが残り、「伝言」で付けたときと閉じたときは鳥が消える", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(BOOK_SCREEN_URL)
+  await joinedAiIn(page, "東の部屋")
+  await joinedAiIn(page, "西の部屋", "suzume")
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  const birdFor = (name: string) =>
+    page.getByRole("group", { name: `${name}への伝言`, exact: true }).locator("[data-recipient-bird]")
+  const birds = page.locator("[data-recipient-bird]")
+  await openTell(page, box)
+  await expect(birds).toHaveCount(1)
+  await chooseRecipient(page, "東の部屋")
+  await expect(birdFor("東の部屋")).toHaveCount(1)
+  // 足元は、付ける先（箱の中の字を押すと、そのブロック）の上の辺のあたり
+  const b = (await box.locator("[data-block]").boundingBox())!
+  const w = (await birdFor("東の部屋").boundingBox())!
+  expect(Math.abs(w.y + w.height - b.y)).toBeLessThan(12)
+  await chooseRecipient(page, "西の部屋")
+  await expect(birdFor("西の部屋")).toHaveCount(1)
+  await expect(birds).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(birds).toHaveCount(0)
+  await pointOut(page, box, "西の部屋")
+  await expect(birds).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "西の部屋へのマーク" })).toHaveCount(1)
+  await writeNote(page, box, "西へ", "東の部屋")
+  await expect(birds).toHaveCount(0)
+})
+
+test("参加中の AI がいなければ「AIに伝える」は押せない。スタンドを開いている間に AI がいなくなると、送り先の代わりに知らせを出し、示すも伝言も押せない", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await box.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  const text = panel(page).getByLabel("伝言", { exact: true })
-  await expect(text).toBeFocused()
-  // 付ける先は名前のバッジで出る（カレントは押されている見た目）
-  await expect(panel(page).getByRole("button", { name: "一" })).toHaveAttribute("aria-pressed", "true")
-  const add = panel(page).getByRole("button", { name: "付ける" })
-  await expect(add).toBeDisabled()
-  await text.press("ControlOrMeta+Enter") // 書いていない間は送らない
-  await expect(panel(page)).toHaveCount(1)
-  await text.fill("ここを直してほしい、二行目まで読んでから\n三行目")
-  await text.press("ControlOrMeta+Enter")
-  await expect(panel(page)).toHaveCount(0)
-
-  // 吹き出しは文の始めの 20 字と …
-  const bubble = page.getByRole("button", { name: "伝言を開く" })
-  await expect(bubble).toHaveText("ここを直してほしい、二行目まで読んでから…")
-  await bubble.click()
-  const field = panel(page).getByLabel("伝言", { exact: true })
-  await expect(field).toHaveValue("ここを直してほしい、二行目まで読んでから\n三行目")
-  const save = panel(page).getByRole("button", { name: "再送" })
-  await expect(save).toBeDisabled()
-  await field.press("ControlOrMeta+Enter") // 変えていない間は送らない
-  await expect(panel(page)).toHaveCount(1)
-  await field.fill("短く")
-  await field.press("ControlOrMeta+Enter")
-  await expect(panel(page)).toHaveCount(0)
-  await expect(bubble).toHaveText("短く")
-  await bubble.click()
-  await panel(page).getByRole("button", { name: "消す" }).click()
-  await expect(stands(page)).toHaveCount(0)
-  await expect(panel(page)).toHaveCount(0)
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "AIに伝える" })).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  const ai = await joinedAiIn(page, "去る部屋")
+  // 参加中の AI は「去る部屋」の 1 人だけ（テストの用意の口の AI は参加させない）
+  await box.click({ button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝える" }).click()
+  await noteText(tellStand(page)).fill("書きかけ")
+  const left = await page.request.post("/api/perform", {
+    data: {
+      actions: [
+        { action: "@matomezu/base:participant-remove", args: {}, on: { record: ai["X-Matomezu-Participant"] } },
+      ],
+    },
+  })
+  expect(await left.json()).toMatchObject({ ok: true })
+  await expect(tellStand(page).getByRole("status")).toHaveText("参加中の AI がいません")
+  await expect(tellStand(page).getByRole("button", { name: "示す", exact: true })).toBeDisabled()
+  await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
 })
 
-test("書いている間は、物を押すと付ける先が替わり、Ctrl+クリックで足す（押しても物は動かない）。バッジを押すとカレントが替わる。付けた伝言を開いて付ける先を変えて再送できる。何も無い所を押すと付ける先と選択が外れるが、閉じない（書きかけは残る）", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" })
+test("書いている間は Esc で付けずに閉じ、開き直すと書きかけは残っていない", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 100, 150, "一")
-  await addBox(page, 400, 150, "二")
-  const one = items(page).filter({ hasText: "一" })
-  const two = items(page).filter({ hasText: "二" })
-  await one.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  const badge = (name: string) => panel(page).getByRole("button", { name, exact: true })
-  await panel(page).getByLabel("伝言", { exact: true }).fill("両方")
-  const before = (await two.boundingBox())!
-  await two.click()
-  await expect(badge("二")).toHaveAttribute("aria-pressed", "true")
-  await expect(badge("一")).toHaveCount(0)
-  const after = (await two.boundingBox())!
-  expect(Math.round(after.width)).toBe(Math.round(before.width))
-  await page.keyboard.down("ControlOrMeta")
-  await one.click()
-  await page.keyboard.up("ControlOrMeta")
-  await expect(badge("一")).toHaveAttribute("aria-pressed", "true")
-  await expect(badge("二")).toHaveAttribute("aria-pressed", "false")
-  await badge("二").click()
-  await expect(badge("二")).toHaveAttribute("aria-pressed", "true")
-  // 書きかけは付ける先を替えても残る
-  await expect(panel(page).getByLabel("伝言", { exact: true })).toHaveValue("両方")
-  await panel(page).getByRole("button", { name: "付ける" }).click()
-  await expect(panel(page)).toHaveCount(0)
-  await expect(one).toHaveAttribute("data-selected", "false")
-  // 吹き出しはカレント（二）のそば
-  const bubble = page.getByRole("button", { name: "伝言を開く" })
-  // 閉じると見え方を戻すので、紙が止まってから測る
-  const t = await stillBox(two)
-  const b = await stillBox(bubble)
-  expect(b.x).toBeGreaterThan(t.x + t.width - 1)
-  // 付けた伝言を開くと、付けた先を選んだ状態になる。一だけにして再送すると、吹き出しは一のそばへ
-  await bubble.click()
-  await expect(badge("一")).toBeVisible()
-  await one.click()
-  await expect(badge("二")).toHaveCount(0)
-  await panel(page).getByRole("button", { name: "再送" }).click()
-  await expect(panel(page)).toHaveCount(0)
-  const o = (await one.boundingBox())!
-  const moved = (await bubble.boundingBox())!
-  expect(Math.abs(moved.x - (o.x + o.width))).toBeLessThan(40)
-  // 何も無い所を押すと、付ける先と選択が外れるが閉じない。書きかけは残り、付ける先が無いので付けられない
-  await two.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  await panel(page).getByRole("textbox").fill("書きかけ")
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("やめる")
+  await noteText(tellStand(page)).press("Escape")
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveCount(0)
+  await openTell(page, box)
+  await expect(noteText(tellStand(page))).toHaveValue("")
+})
+
+test("書きかけのまま付ける先の箱をドラッグすると、箱が動き、スタンドも付いて動き、書きかけは残る", async ({ page }) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("書きかけ")
+  const before = (await box.boundingBox())!
+  const standBefore = (await tellStand(page).boundingBox())!
+  await page.mouse.move(before.x + 10, before.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(before.x + 60, before.y + 110, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => (await box.boundingBox())!.y).toBeGreaterThan(before.y + 50)
+  const after = (await box.boundingBox())!
+  const standAfter = (await tellStand(page).boundingBox())!
+  expect(standAfter.x - standBefore.x).toBeCloseTo(after.x - before.x, 0)
+  expect(standAfter.y - standBefore.y).toBeCloseTo(after.y - before.y, 0)
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
+})
+
+test("スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない", async ({ page }) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
+  await openTell(page, box)
   await page.mouse.click(paper.x + 30, paper.y + 500)
-  await expect(two).toHaveAttribute("data-selected", "false")
-  await expect(panel(page).getByRole("textbox")).toHaveValue("書きかけ")
-  await expect(panel(page).getByRole("button", { name: "付ける" })).toBeDisabled()
-  await page.keyboard.press("Escape")
-  await expect(panel(page)).toHaveCount(0)
-  await expect(bubble).toHaveCount(1)
+  await expect(tellStand(page)).toHaveCount(0)
+  await openTell(page, box)
+  await noteText(tellStand(page)).fill("書きかけ")
+  await page.mouse.click(paper.x + 30, paper.y + 500)
+  await expect(tellStand(page)).toBeVisible()
+  await expect(noteText(tellStand(page))).toHaveValue("書きかけ")
 })
 
 test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリックでは、ブラウザのメニューも紙のメニューも出さない", async ({
@@ -122,7 +254,7 @@ test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリッ�
   await bubble.click({ button: "right" })
   await expect(page.getByRole("menu")).toHaveCount(0)
   await bubble.click()
-  await panel(page).getByRole("button", { name: "隠す" }).click()
+  await noteStand(page).getByRole("button", { name: "隠す" }).click()
   const folded = page.locator("button[data-note]")
   await expect(folded).toHaveCount(1)
   expect(await browserMenuStopped(folded)).toBe(true)
@@ -159,7 +291,7 @@ test("吹き出しに乗せると上に「隠す」が出て、はいで角の�
   await page.getByRole("group", { name: "隠す" }).getByRole("button", { name: "はい" }).click()
   await folded.hover()
   await page.getByRole("group", { name: "消す" }).getByRole("button", { name: "はい" }).click()
-  await expect(stands(page)).toHaveCount(0)
+  await expect(notesShown(page)).toHaveCount(0)
 })
 
 test("吹き出しは右に入らなくても左に回さず、物にも重ねない。尾の先は物の右の端のまま、画面の右の端に押されて幅が縮む。縮めきれなければ縁のマークポインタになり、押すと箱が見えて吹き出しに戻る", async ({
@@ -213,123 +345,6 @@ test("吹き出しは右に入らなくても左に回さず、物にも重ね�
   await expect(pointer).toHaveCount(0)
 })
 
-test("書いている間は Esc で付けずに閉じ、開き直すと書きかけは残っていない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 200, 150, "一")
-  const box = items(page).filter({ hasText: "一" })
-  await box.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  await panel(page).getByLabel("伝言", { exact: true }).fill("やめる")
-  await panel(page).getByLabel("伝言", { exact: true }).press("Escape")
-  await expect(panel(page)).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveCount(0)
-  await box.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  await expect(panel(page).getByLabel("伝言", { exact: true })).toHaveValue("")
-})
-
-test("書いている間は付ける先に鳥が出て、付ける先を足すと鳥も増える。鳥を押すと「外す？」が出て、「はい」で付ける先から外れる。最後の 1 羽を外すと閉じる", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 100, 150, "一")
-  await addBox(page, 400, 150, "二")
-  const one = items(page).filter({ hasText: "一" })
-  const two = items(page).filter({ hasText: "二" })
-  await one.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  const birds = page.locator("[data-note-bird]")
-  await expect(birds).toHaveCount(1)
-  await page.keyboard.down("ControlOrMeta")
-  await two.click()
-  await page.keyboard.up("ControlOrMeta")
-  await expect(birds).toHaveCount(2)
-  const badge = (name: string) => panel(page).getByRole("button", { name, exact: true })
-  await page.locator("[data-note-bird]").first().click()
-  await page.getByRole("group", { name: "外す？" }).getByRole("button", { name: "はい" }).click()
-  await expect(badge("一")).toHaveCount(0)
-  await expect(badge("二")).toHaveAttribute("aria-pressed", "true")
-  await expect(birds).toHaveCount(1)
-  await birds.first().click()
-  await page.getByRole("group", { name: "外す？" }).getByRole("button", { name: "はい" }).click()
-  await expect(panel(page)).toHaveCount(0)
-  await expect(birds).toHaveCount(0)
-})
-
-test("書いている間に別の伝言の吹き出しを押すと、吹き出しの物を押したのと同じに付ける先が替わり、書きかけは残る。Ctrl+クリックなら足す", async ({
-  page,
-}) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 100, 150, "一")
-  await addBox(page, 400, 150, "二")
-  const one = items(page).filter({ hasText: "一" })
-  const two = items(page).filter({ hasText: "二" })
-  await writeNote(page, one, "前の伝言")
-  await two.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  const text = panel(page).getByLabel("伝言", { exact: true })
-  await text.fill("書きかけ")
-  const badge = (name: string) => panel(page).getByRole("button", { name, exact: true })
-  const bubble = page.getByRole("button", { name: "伝言を開く" })
-  await bubble.click()
-  await expect(badge("一")).toHaveAttribute("aria-pressed", "true")
-  await expect(badge("二")).toHaveCount(0)
-  await expect(text).toHaveValue("書きかけ")
-  await two.click()
-  await page.keyboard.down("ControlOrMeta")
-  await bubble.click()
-  await page.keyboard.up("ControlOrMeta")
-  await expect(badge("一")).toHaveAttribute("aria-pressed", "true")
-  await expect(badge("二")).toHaveCount(1)
-  await expect(text).toHaveValue("書きかけ")
-})
-
-test("表示領域より高いリストを付ける先にすると、リストの上の辺に乗る鳥が切れない所まで見せる", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
-  const list = await addList(page, "多い")
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await addRow(page, list, `行 ${n}`)
-  await page.setViewportSize({ width: 1200, height: 230 })
-  await list.getByRole("listitem").nth(6).click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  await expect(panel(page)).toBeVisible()
-  // 見出しを押すと付ける先がリストになり、鳥はリストの上の辺に移る
-  await list.getByText("多い").first().click()
-  const bird = page.getByRole("button", { name: "伝言の鳥" })
-  await expect
-    .poll(async () => {
-      const b = await bird.boundingBox()
-      const l = await list.boundingBox()
-      return !!b && !!l && b.y >= 0 && Math.abs(b.y + b.height - l.y) < 4
-    })
-    .toBe(true)
-})
-
-test("付ける先がいくつかあるときは、カレントの物に明るい枠が重なる（1 つなら出さない）。カレントを替えると枠も移る", async ({
-  page,
-}) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await addBox(page, 200, 150, "一")
-  await addBox(page, 500, 150, "二")
-  const one = items(page).filter({ hasText: "一" })
-  const two = items(page).filter({ hasText: "二" })
-  await one.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝言" }).click()
-  const frame = page.locator("[data-anchor-frame]")
-  await expect(frame).toHaveCount(0)
-  await two.click({ modifiers: ["ControlOrMeta"] })
-  await expect(frame).toHaveCount(1)
-  const near = async (thing: typeof one) => {
-    const f = (await frame.boundingBox())!
-    const t = (await thing.boundingBox())!
-    return Math.abs(f.x - t.x) < 4 && Math.abs(f.y - t.y) < 4
-  }
-  await expect.poll(() => near(two.locator("[data-block]"))).toBe(true) // Ctrl で箱の中の字を押したので、ブロック
-  await panel(page).getByRole("button", { name: "一", exact: true }).click()
-  await expect.poll(() => near(one.locator("[data-block]"))).toBe(true) // 右クリックで箱の中の字に付けたので、ブロック
-})
-
 test("リストの行に付けた伝言の吹き出しは、リストの幅を変えると行の右に付いて動く", async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
   const list = await addList(page, "多い")
@@ -351,30 +366,6 @@ test("リストの行に付けた伝言の吹き出しは、リストの幅を�
   await page.mouse.up()
   await expect.poll(async () => (await row.boundingBox())!.width).toBeGreaterThan(200)
   await expect.poll(async () => Math.abs((await beside()) - gap)).toBeLessThan(2)
-})
-
-test("分けた左のステージのリストの行の伝言は、右サイドパネルを開いてステージが広がっても、閉じて狭まっても、行の右に付いたまま", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1400, height: 700 })
-  await page.goto(BOOK_SCREEN_URL)
-  const list = await addList(page, "多い")
-  await addRow(page, list, "行 1")
-  const row = list.getByRole("listitem").first()
-  await writeNote(page, row, "見て")
-  await splitWith(page, "画面の構成")
-  const bubble = page.getByRole("button", { name: "伝言を開く" })
-  // 吹き出しの左の端と、行の右の端の差（行の右に付いていれば、すき間の分だけ正）
-  const beside = async () =>
-    (await bubble.boundingBox())!.x - ((await row.boundingBox())!.x + (await row.boundingBox())!.width)
-  await expect.poll(beside).toBeGreaterThan(0)
-  await bubble.click()
-  await expect(panel(page)).toBeVisible()
-  await expect.poll(beside).toBeGreaterThan(0)
-  await panel(page).getByRole("button", { name: "右サイドパネルを閉じる" }).click()
-  await expect(panel(page)).toHaveCount(0)
-  // ステージの幅が縮み終えたあとも、行の右に付き直す（縮む途中の幅で置いたまま残らない）
-  await expect.poll(beside).toBeGreaterThan(0)
 })
 
 test("分けたステージの境目を左へドラッグして左のステージを狭めると、伝言の吹き出しは右の端に押されて縮み、入らなくなると縁のマークポインタになる。戻すと吹き出しに戻る", async ({
@@ -412,7 +403,7 @@ test("分けたステージの境目を左へドラッグして左のステー�
   await expect(pointer).toHaveCount(0)
 })
 
-test("物がステージより広く、見せても吹き出しが入らない間は、縁のマークポインタを押すと伝言が右サイドパネルに開く", async ({
+test("物がステージより広く、見せても吹き出しが入らない間は、縁のマークポインタを押すと伝言がスタンドに開く", async ({
   page,
 }) => {
   // 右サイドパネルの開け閉めの動きを止め、ステージの幅が動かない所で拡大する（動きの間に拡大すると、広がったステージで吹き出しが入り、縁のマークポインタが出ない）
@@ -437,7 +428,7 @@ test("物がステージより広く、見せても吹き出しが入らない�
   await settled(page, box)
   await expect(pointer).toHaveAccessibleName("伝言を開く")
   await pointer.click()
-  await expect(panel(page).getByLabel("伝言", { exact: true })).toHaveValue("広い物")
+  await expect(noteText(noteStand(page))).toHaveValue("広い物")
 })
 
 test("読まれていない伝言は、箱の上の辺が画面の外に出ると、吹き出しが縁のマークポインタ（丸の中に伝言の絵）に替わり、押すと箱が見えて吹き出しに戻る。AI が読んだ伝言は縁に緑の丸のチェックを出す", async ({
@@ -542,12 +533,12 @@ test("リストの行に付けた AI が読んだ伝言も、リストが画面�
 async function foldNote(page: Page, target: ReturnType<typeof items>, text: string) {
   await writeNote(page, target, text)
   await page.getByRole("button", { name: "伝言を開く" }).filter({ hasText: text }).click()
-  await panel(page).getByRole("button", { name: "隠す" }).click()
+  await noteStand(page).getByRole("button", { name: "隠す" }).click()
   await page.keyboard.press("Escape")
-  await expect(panel(page)).toHaveCount(0)
+  await expect(noteStand(page)).toHaveCount(0)
 }
 
-test("物の角に 2 つ以上あれば、先頭の 2 つを重ねた絵にまとまり、乗せると広がる吹き出しから 1 つずつ選べる。右サイドパネルがほかの伝言を出している間は、伝言は薄く押せない", async ({
+test("物の角に 2 つ以上あれば、先頭の 2 つを重ねた絵にまとまり、乗せると広がる吹き出しから 1 つずつ選べ、選んだ伝言がそばのスタンドに開く", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -603,18 +594,12 @@ test("物の角に 2 つ以上あれば、先頭の 2 つを重ねた絵にま�
     .filter(n => n.props.readAt)
     .sort((a, b) => (b.props.addedAt ?? "").localeCompare(a.props.addedAt ?? ""))
   const older = read.findIndex(n => n.props.text === "古い")
-  // 古い既読の伝言を選ぶと、右サイドパネルにその伝言だけが出る
+  // 古い既読の伝言を選ぶと、そばのスタンドにその伝言が出る。書き直していなければ、外を押すと閉じる
   await bubble.locator("[data-read]").nth(older).click()
-  await expect(panel(page).getByLabel("伝言", { exact: true })).toHaveValue("古い")
-  // 開いている間は、ほかの伝言は薄く押せない（開いている伝言は押せる）
-  await stack.hover()
-  await expect(bubble.locator("[data-read]").nth(1 - older)).toBeDisabled()
-  await expect(bubble.locator("[data-read]").nth(older)).toBeEnabled()
-  await expect(bubble.getByRole("button").nth(0)).toBeDisabled()
-  await page.keyboard.press("Escape")
-  await expect(bubble).toHaveCount(0)
-  await panel(page).getByRole("button", { name: "右サイドパネルを閉じる" }).click()
-  await expect(panel(page)).toHaveCount(0)
+  await expect(noteText(noteStand(page))).toHaveValue("古い")
+  const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
+  await page.mouse.click(paper.x + 30, paper.y + 500)
+  await expect(noteStand(page)).toHaveCount(0)
 })
 
 test("角のまとめた絵は、押しても Enter でも開き、離れて少し経つか、ほかを押すと閉じる。上に入れば上に、入らなければ下に広がる。物が画面の外の間は縁の印が 1 つだけで、戻ると乗せて開く", async ({
@@ -630,6 +615,8 @@ test("角のまとめた絵は、押しても Enter でも開き、離れて少�
     await foldNote(page, box, `${name}の伝言一`)
     await foldNote(page, box, `${name}の伝言二`)
   }
+  // 下の箱のそばにスタンドを出したときに、スタンドが入るよう紙がずれたので、読み直して紙のずれを初めに戻す
+  await page.reload()
   const stacks = page.getByRole("button", { name: "角の 2 件を見る" })
   await expect(stacks).toHaveCount(2)
   const bubble = page.getByRole("group", { name: "角の物" })
@@ -725,4 +712,64 @@ test("設定画面の「コーナーステータスの並び」で、角に出�
   await expect(bubble.getByRole("button").nth(1)).not.toHaveAttribute("data-read")
   // 既読の伝言のツールチップは「AI既読: 」と文の始め
   await expect(bubble.getByRole("button").nth(0)).toHaveAttribute("title", "AI既読: 読む")
+})
+
+test.describe("2 枚のページのブック", () => {
+  test.use({
+    books: [
+      testBook("note-pages", "伝言の図", [
+        drawingPage("np1", { title: "一枚目" }),
+        drawingPage("np2", { title: "二枚目" }),
+      ]),
+    ],
+  })
+
+  test("書いている間にほかのページへ移るとスタンドは隠れ、戻ると書きかけのまま出る", async ({ page }) => {
+    await page.goto(bookScreenUrl("note-pages", "np1"))
+    await addBox(page, 200, 150, "一")
+    const box = items(page).filter({ hasText: "一" })
+    await openTell(page, box)
+    await noteText(tellStand(page)).fill("あとで送る")
+    await page.getByRole("tab", { name: "二枚目" }).click()
+    await expect(tellStand(page)).toHaveCount(0)
+    await page.getByRole("tab", { name: "一枚目" }).click()
+    await expect(noteText(tellStand(page))).toHaveValue("あとで送る")
+    await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+    await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("あとで送る")
+  })
+
+  test("送り先が 6 つ以上なら並びの中で送れる。選んだ送り先は、ほかのページへ移って戻っても残り、開くとその行が見える所に送ってある", async ({
+    page,
+  }) => {
+    await page.goto(bookScreenUrl("note-pages", "np1"))
+    await joinedAiAuth()
+    for (const n of [1, 2, 3, 4, 5, 6]) await joinedAiIn(page, `部屋${n}`)
+    await addBox(page, 200, 150, "一")
+    const box = items(page).filter({ hasText: "一" })
+    await openTell(page, box)
+    const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
+    await expect(recipients.getByRole("radio")).toHaveCount(7)
+    // 並びの中で送れる（並びの見える高さより中身が高い）
+    const scroller = recipients.locator("..")
+    const { client, scroll } = await scroller.evaluate(el => ({ client: el.clientHeight, scroll: el.scrollHeight }))
+    expect(scroll).toBeGreaterThan(client)
+    // 最後の行を選び、書きかけのまま、ほかのページへ移って戻ると、選んだ行が見える所に送ってある
+    const last = recipients.getByText("部屋6", { exact: true })
+    await last.scrollIntoViewIfNeeded()
+    await last.click()
+    await noteText(tellStand(page)).fill("最後の部屋へ")
+    await scroller.evaluate(el => {
+      el.scrollTop = 0
+    })
+    await page.getByRole("tab", { name: "二枚目" }).click()
+    await expect(tellStand(page)).toHaveCount(0)
+    await page.getByRole("tab", { name: "一枚目" }).click()
+    await expect(tellStand(page)).toBeVisible()
+    await expect(recipients.getByRole("radio", { name: "部屋6" })).toBeChecked()
+    await expect(recipients.getByText("部屋6", { exact: true })).toBeInViewport()
+    const r = (await scroller.boundingBox())!
+    const row = (await recipients.getByText("部屋6", { exact: true }).boundingBox())!
+    expect(row.y).toBeGreaterThanOrEqual(r.y - 1)
+    expect(row.y + row.height).toBeLessThanOrEqual(r.y + r.height + 1)
+  })
 })

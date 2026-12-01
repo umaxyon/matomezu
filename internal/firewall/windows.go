@@ -82,6 +82,6 @@ func elevated(script string, err error) error {
 	return err
 }
 
-func (windowsRules) Allow(port int) error    { return elevated(AllowScript(port)) }
-func (windowsRules) Deny(port int) error     { return elevated(DenyScript(port)) }
-func (windowsRules) Move(from, to int) error { return elevated(MoveScript(from, to)) }
+func (windowsRules) Allow(ports ...int) error { return elevated(AllowScript(ports...)) }
+func (windowsRules) Deny(ports ...int) error  { return elevated(DenyScript(ports...)) }
+func (windowsRules) Move(from, to int) error  { return elevated(MoveScript(from, to)) }

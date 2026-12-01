@@ -1,7 +1,7 @@
 // 送信トレイ（ウィジェット outbox。左サイドパネルのタブ。開く側が渡したステージで開いているブック）: 伝言とマークを、ページごとに、付けた時点の新しい順に並べる（並べ方は rows.ts）。
 // 行の出し方は種類が答える（定義の listed。listed.ts）: 左に種類の絵（スロット annotation-icon のウィジェット）、文（無ければ付けた物の名前。吹き出しと同じ字数まで）、付けた時刻。
-// AI が読んだ物は薄くして「既読」。行を押すと（左サイドパネルは閉じず）、ほかのページならそのページを開いてから、種類が答えた右サイドパネルの中身で開くか（伝言）、
-// 倍率そのままで付けた物を真ん中に見せる（マークなど）。「取消」は確かめてから、種類が答えたアクションで消す
+// AI が読んだ物は薄くして「既読」。行を押すと（左サイドパネルは閉じず）、ほかのページならそのページを開いてから、倍率そのままで付けた物を真ん中に見せ、
+// 種類が答えたコマンドがあれば行う（伝言なら、そばのスタンドで開く）。「取消」は確かめてから、種類が答えたアクションで消す
 
 import { useMemo } from "react"
 import type { AiAnnotation, Annotation } from "../../../core/annotation"
@@ -12,7 +12,6 @@ import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useActions, useAllowed, useCoreCatalog, useStage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
-import { useOpenRightSidePanel } from "../right-side-panel/hooks"
 import { useRevealHere } from "../stand/reveal-request"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
@@ -64,7 +63,7 @@ function Row({ annotation: a, now }: { annotation: AiAnnotation; now: Date }) {
   const withdraw = listed?.def.withdraw
   return (
     <li className={rows.row} data-read={!a.awaits}>
-      <button type="button" className={rows.open} onClick={() => go(a, listed?.def.panel)}>
+      <button type="button" className={rows.open} onClick={() => go(a, listed?.def.open)}>
         <Icon annotation={a} />
         <span className={rows.text}>{text}</span>
         {!a.awaits && <span className={styles.read}>{t("Read")}</span>}
@@ -108,21 +107,16 @@ function Icon({ annotation: a }: { annotation: Annotation }) {
   )
 }
 
-// 行を押したときの動き: ほかのページならそのページを開いてから、種類が右サイドパネルの中身 panel を答えていればそこで開き、
-// 無ければ付けた物を倍率そのままで見せる
-function useGo(): (a: AiAnnotation, panel: string | undefined) => void {
+// 行を押したときの動き: ほかのページならそのページを開いてから、付けた物を倍率そのままで見せ（ほかのページを開いたあとは、描かれるのを待つ）、
+// 種類がコマンド open を答えていれば、そのステージで行う
+function useGo(): (a: AiAnnotation, open: string | undefined) => void {
   const stage = useStage()
   const opened = stage === NO_STAGE ? NOTHING_OPENED : stage.opened
-  const { openPage } = useActions()
-  const openPanel = useOpenRightSidePanel()
+  const { openPage, command } = useActions()
   const reveal = useRevealHere()
-  return (a, panel) => {
+  return (a, open) => {
     if (a.page && shownPageId(opened) !== a.page) openPage(a.page)
-    if (panel) {
-      openPanel({ widget: panel, subject: a.id, anchors: a.anchors, current: lastAnchor(a.anchors) })
-      return
-    }
-    // 付けた物が描かれたら見せる（ほかのページを開いたあとは、描かれるのを待つ）
     reveal(a.anchors)
+    if (open) (command as (id: string, args: unknown) => boolean)(open, { note: a.id, page: a.page })
   }
 }

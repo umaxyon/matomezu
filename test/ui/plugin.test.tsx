@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
+import { z } from "zod"
 import { definePageType } from "../../web/src/core/def/page-type"
 import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
@@ -11,7 +12,7 @@ import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { defineWidget } from "../../web/src/ui/layout"
-import { assembleUi, type DialogProps, definePluginUi, undeclaredUi } from "../../web/src/ui/plugin"
+import { assembleUi, assembleUiOf, type DialogProps, definePluginUi, undeclaredUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { showFirstBook } from "../support"
@@ -97,10 +98,12 @@ describe("見た目のプラグイン", () => {
     expect(ui.dialogViews.has("@matomezu/base:binder-delete")).toBe(true)
   })
 
-  test("見た目の表は、同じプラグインの配列なら組み直さず、別の配列なら組み直す", () => {
-    const plugins = [...BUILTIN_UI, notesUi]
-    expect(assembleUi(plugins)).toBe(assembleUi(plugins))
-    expect(assembleUi([...plugins])).not.toBe(assembleUi(plugins))
+  test("インスタンスの見た目の表は、同じプラグインの配列なら組み直さず、別の配列なら組み直す。追加プラグインは追加として組む", () => {
+    const instance = { plugins: [...BUILTIN_UI, notesUi], added: [notesUi] }
+    expect(assembleUiOf(instance)).toBe(assembleUiOf(instance))
+    expect(assembleUiOf({ ...instance, plugins: [...instance.plugins] })).not.toBe(assembleUiOf(instance))
+    const checking = { ...notesUi, ui: { ...notesUi.ui, checks: [] } }
+    expect(() => assembleUiOf({ plugins: [...BUILTIN_UI, checking], added: [checking] })).toThrow(/E327/)
   })
 
   test("コマンドのアイコンとその見せ方は自分のコマンドにだけ付けられる（ほかのプラグインのコマンドなら E307）", () => {
@@ -175,6 +178,26 @@ describe("見た目のプラグイン", () => {
     expect(thrown(() => assembleUi([...BUILTIN_UI, raw]))).toMatchObject({ code: "E312" })
     const own = definePluginUi(definePlugin({ id: "icons" }), { widgets: [opener("icons:open-note", "icons:note")] })
     expect(() => assembleUi([...BUILTIN_UI, own])).not.toThrow()
+  })
+
+  test("スクリーンが見せるレコードの種類は、レコードの開き方も名乗る（無ければ E139）。見た目の確かめはビルトインプラグインだけが持てる（E327）", () => {
+    const screen = {
+      id: "icons:note-screen",
+      title: "note screen",
+      aiDescription: "a note",
+      props: z.strictObject({ note: z.string() }),
+      showsRecord: { kind: "icons:note", idOf: (p: { note: string }) => p.note },
+    }
+    const opener = defineRecordOpener({ id: "icons:open-note", kind: "icons:note", useOpen: () => () => "opened" })
+    const without = definePluginUi(definePlugin({ id: "icons", screens: [screen] } as never), {})
+    expect(thrown(() => assembleUi([...BUILTIN_UI, without]))).toMatchObject({
+      code: "E016",
+      details: [{ code: "E139", params: { id: "icons:note-screen", kind: "icons:note" } }],
+    })
+    const opened = definePluginUi(definePlugin({ id: "icons", screens: [screen] } as never), { widgets: [opener] })
+    expect(() => assembleUi([...BUILTIN_UI, opened])).not.toThrow()
+    const checking = definePluginUi(definePlugin({ id: "icons" }), { checks: [() => []] })
+    expect(thrown(() => assembleUi(BUILTIN_UI, [checking]))).toMatchObject({ code: "E327" })
   })
 
   test("郵便箱の画面の選んだ郵便のボタンと送信トレイの行の絵も、種類の持ち主のプラグインだけが名乗れる（持ち主が違えば E312、同じなら通る）", () => {

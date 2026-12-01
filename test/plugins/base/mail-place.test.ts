@@ -1,18 +1,22 @@
 // 郵便の行き先の今の場所（base/mail/place.ts の mailPlace）: ブック・ページ・物のどれが無くなっても無い（GONE）。物は 1 つでも残っていれば有る。
-// ページを指す郵便は、ページの id で今のブックを探す
+// ページを指す郵便は、ページの id で今のブックを探す。レコードを指す郵便は、レコードの表で探す
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
 import { HOME_ID, type Library, pageMetaRowOf } from "../../../web/src/core/folders"
+import type { Records } from "../../../web/src/core/records"
 import { addPageIn, createBookIn } from "../../../web/src/plugins/base"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { GONE, mailPlace } from "../../../web/src/plugins/base/mail/place"
 import { drawingPage, testBook } from "../../lineup"
 import { libraryWith, newStore } from "../../support"
 
+// レコードの表を足した書庫 l（records が無ければ、レコードを持たない）
+const withRecords = (l: Library, records: Records = {}) => ({ ...l, records })
+
 // 郵便 m の行き先が今あるか（無い郵便は null）
 const placeExists = (m: Mail, from: Library) => {
-  const place = mailPlace(m, from)
+  const place = mailPlace(m, withRecords(from))
   return place === null ? null : place !== GONE
 }
 
@@ -60,7 +64,7 @@ test("物を指しているときは、1 つでも今もあれば true、どれ�
 test("ページを指す郵便は、ページが別のブックへ移っていれば、移った先のブックを行き先にする（言うブックに在れば、そのブック）", () => {
   const b1 = testBook("b1", "前", [drawingPage("p2", { title: "2" })])
   const b2 = testBook("b2", "後", [drawingPage("p1", { title: "1" })])
-  const books = libraryWith([b1, b2])
+  const books = withRecords(libraryWith([b1, b2]))
   expect(mailPlace(mail({ book: "b1", page: "p1" }), books)).toEqual({ book: "b2", page: "p1" })
   expect(mailPlace(mail({ book: "b1", page: "p2" }), books)).toEqual({ book: "b1", page: "p2" })
   expect(mailPlace(mail({ book: "gone", page: "p1" }), books)).toEqual({ book: "b2", page: "p1" })
@@ -69,8 +73,8 @@ test("ページを指す郵便は、ページが別のブックへ移ってい�
 
 test("ブックとページは中身を持っていなくても表で探し、物は中身を持っていないページでは確かめない（在るとする）", () => {
   const b1 = testBook("b1", "前", [drawingPage("p1", { title: "1" })])
-  const library = libraryWith([b1])
-  const unheld: Library = { ...library, pages: { p1: pageMetaRowOf(library.pages.p1!) } }
+  const library = withRecords(libraryWith([b1]))
+  const unheld = { ...library, pages: { p1: pageMetaRowOf(library.pages.p1!) } }
   expect(mailPlace(mail({ book: "b1" }), unheld)).toEqual({ book: "b1" })
   expect(mailPlace(mail({ book: "x", page: "p1" }), unheld)).toEqual({ book: "b1", page: "p1" })
   expect(mailPlace(mail({ book: "b1", page: "p1", ids: ["gone"] }), unheld)).toEqual({
@@ -79,4 +83,11 @@ test("ブックとページは中身を持っていなくても表で探し、�
     ids: ["gone"],
   })
   expect(mailPlace(mail({ book: "b1", page: "p1", ids: ["gone"] }), library)).toBe(GONE)
+})
+
+test("レコードを指す郵便は、その種類のそのレコードがレコードの表に在れば、郵便の言うまま。無ければ GONE", () => {
+  const library = withRecords(libraryWith([]), { "@x/a:ticket": { t1: { id: "t1" } } })
+  expect(mailPlace(mail({ kind: "@x/a:ticket", id: "t1" }), library)).toEqual({ kind: "@x/a:ticket", id: "t1" })
+  expect(mailPlace(mail({ kind: "@x/a:ticket", id: "t2" }), library)).toBe(GONE)
+  expect(mailPlace(mail({ kind: "@x/a:other", id: "t1" }), library)).toBe(GONE)
 })

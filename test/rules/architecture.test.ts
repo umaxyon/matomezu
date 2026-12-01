@@ -195,7 +195,6 @@ test("プラグイン状態の宣言（kit.definePluginState・definePluginState
     .map(f => f.text.match(/\bkit\.definePluginState(?:Of\b<[^()]*>\(\))?\(/g)?.length ?? 0)
     .reduce((a, b) => a + b, 0)
   const instance = createMatomezu({ plugins: BUILTIN, controlCenter: BUILTIN_CONTROL_CENTER })
-  // 鍵ごとに宣言を作る関数（anchorTargetState）は 1 つの書き方で、呼ぶ所ごとに宣言が 1 つ増える
   expect(instance.catalog.store.pluginStates.size).toBe(written)
 })
 

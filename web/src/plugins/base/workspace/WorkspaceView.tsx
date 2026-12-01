@@ -6,8 +6,7 @@
 // ドラッグでは、並べた枠の左からポインタまでの長さと枠の幅をそのまま store に渡す（境目の部品は SplitHandle。割合の計算と収め方は workspace の側）。
 // 列の右に右サイドパネルを置く。開いている間は、開いたステージの列を広げ、もう片方の列の幅を 0 にする（share は変えないので、閉じれば元の割合に戻る）。
 // 下の行の「□」でステージを広げている間（WIDE_STAGE）も同じ。
-// 左サイドパネルは窓の左（window/WindowView.tsx）にあり、開けばこの画面ごと押し縮める。
-// 開いた物を見せ、閉じたら見え方を戻すのは、幅を動かし終えてから（RevealAndRestore）
+// 左サイドパネルは窓の左（window/WindowView.tsx）にあり、開けばこの画面ごと押し縮める
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { previewing } from "../../../core/stage"
@@ -21,7 +20,6 @@ import { useMatomezuState, useStoreActions } from "../../../ui/store-context"
 import { useHoldsContents } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { PressClosedContext, useOpenedRightSidePanel, useSidePanelSliding } from "../right-side-panel/hooks"
-import { RevealAndRestore } from "../right-side-panel/RevealAndRestore"
 import { RightSidePanel } from "../right-side-panel/RightSidePanel"
 import { columnGrow } from "../right-side-panel/state"
 import { shownWideStage, WIDE_STAGE } from "../stage/states"
@@ -86,7 +84,6 @@ export function WorkspaceView() {
           </div>
         ))}
         <RightSidePanel />
-        <RevealAndRestore sliding={sliding} />
       </PressClosedContext.Provider>
     </main>
   )

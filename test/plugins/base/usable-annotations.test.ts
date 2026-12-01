@@ -16,11 +16,12 @@ const book = testBook("d", "D", [
 
 const page = pageOf(book, "p")
 
-const note = (id: string, props: unknown): Annotation => ({
+// 送り先のワークルーム w の伝言
+const note = (id: string, props: object): Annotation => ({
   id,
   annotation: "@matomezu/base:note",
   anchors: ["a"],
-  props,
+  props: { workroom: "w", ...props },
 })
 const GOOD = note("c1", { text: "x", bubble: true, addedAt: "t" })
 const BAD = note("c2", { ask: "later" })

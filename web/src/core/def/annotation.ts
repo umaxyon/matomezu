@@ -12,6 +12,9 @@ export interface AnnotationDef<P extends z.ZodType = z.ZodType, Tt extends strin
   aiDescription: string // AI 向けの説明（英語。MCP の actions で見せる。何のための物で、AI がどう応えるか）
   props: P // 種類ごとの形
   awaits?(props: z.output<P>): boolean // AI の応えを待っているか（無ければ待たない。待っている物を AI に知らせる）
+  // 送り先のワークルームの id（書かない種類は送り先を持たず、どの AI にも見せて知らせる）。待っている物は送り先の AI にだけ知らせ、
+  // 送り先のワークルームが消えると、core が同じ書き込みでどのページからも消す（core/mediator/bound-workroom.ts）
+  recipient?(props: z.output<P>): string
   // AI に知らせる 1 行（待っている物を AI のターンの始まりに添えるときの、見分けに要る物。利用者が書いた文はそのまま、決まった言葉は英語で返す）。
   // 長さは core が切る（切れたら「…」と全体の字数が付く）ので、見分けに要る物を頭に置く。無ければ種類の id だけ。画面の行の文（listed の text）とは別
   aiBrief?(props: z.output<P>): string

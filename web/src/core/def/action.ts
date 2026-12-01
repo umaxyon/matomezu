@@ -112,6 +112,9 @@ export interface ActionContext {
   numberOf?(subject: string, scope: string): number
   // レシーバー（receives を書いたアクション）だけが、届いた 1 通から行うときに受ける（ほかのアクションと、届いた 1 通でない時には無い）
   received?: Received
+  // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
+  // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
+  talkedWorkroom?: string
 }
 
 // run が受ける文脈: 行う文脈に、アクションデリゲート（delegate。run の中で、手元の値にほかのアクションを行う・使えるかを問う口。決まりは ActionDelegate）を core が足した物
