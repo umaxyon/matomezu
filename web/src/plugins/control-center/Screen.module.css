@@ -83,6 +83,13 @@
 .footer[data-max="true"] {
   transform: translateY(calc(100% + var(--off-screen)));
 }
+/* コンテンツエリアの全部を覆う間: AreaModal の覆いと同じ暗さを重ねる */
+.footer[data-covered="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.2);
+}
 /* フッタフレームを出す画面（定義の footer を書いた物。プロジェクト・郵便箱など）の置き場、メインフレーム（フッタフレームの高さを除いた全部）。
    置いた画面が全部を使う。画面いっぱいを使う名乗りでフッタフレームが退く間は、下の端まで広がる */
 .aboveRoom {

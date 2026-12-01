@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { Dialog } from "../../../web/src/plugins/base/dialog-host/Dialog"
 import { DialogHost } from "../../../web/src/plugins/base/dialog-host/DialogHost"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
@@ -51,4 +52,23 @@ test("ステージを持たずにスクリーンから開いたダイアログ�
   fireEvent.click(screen.getByRole("button", { name: "picked none" }))
   expect(instance.state.getState().pluginValues.screens[opener]).toEqual({ "probe:picked": "b" })
   expect(screen.getByRole("button", { name: "picked b" })).toBeTruthy()
+})
+
+test("ダイアログに結んだビューの外で Dialog を描くと E137 で止める", () => {
+  const instance = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
+  const quiet = console.error
+  console.error = () => {}
+  try {
+    expect(() =>
+      render(
+        <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
+          <Dialog title="終局" onClose={() => {}}>
+            <span>盤</span>
+          </Dialog>
+        </MatomezuProvider>,
+      ),
+    ).toThrow("E137")
+  } finally {
+    console.error = quiet
+  }
 })

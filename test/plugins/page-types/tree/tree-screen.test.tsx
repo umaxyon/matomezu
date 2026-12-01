@@ -417,6 +417,23 @@ test("F2 かダブルクリックで、選んでいる子の節をその場で�
   expect(within(paper()).queryByRole("textbox")).toBeNull()
 })
 
+test("改行のあるキャプションを書くとき、1 行で描く節（伸びる・最大で固定）の入力Formは改行を ↵ の印で見せる。折り返す節は印を出さない", () => {
+  const { store, id } = setup()
+  const done = addTree(store, id, { caption: "根", children: [{ caption: "上\n下" }] })
+  const a = done.fields!.root.children[0]!.id
+  const paper = () => screen.getByRole("img", { name: "紙" })
+  const marks = () => within(paper()).getByRole("textbox").querySelectorAll("[data-newline]").length
+  fireEvent.doubleClick(paper().querySelector(`[data-node="${a}"]`)!)
+  expect(marks()).toBe(1) // 既定は 20 字で固定
+  fireEvent.keyDown(within(paper()).getByRole("textbox"), { key: "Escape" })
+  act(() => {
+    store.actions.perform("@matomezu/tree:node-update", { node: a, size: "wrap-10" }, { page: done.page })
+  })
+  fireEvent.doubleClick(paper().querySelector(`[data-node="${a}"]`)!)
+  expect(marks()).toBe(0)
+  expect(within(paper()).getByRole("textbox").textContent).toBe("上\n下")
+})
+
 // 認可ステップがアクション stopped を止めるプラグインを入れて開く
 function frozen(stopped: readonly string[]) {
   const kit = pluginKit("@ex/freeze", defineMessages({ freeze: { en: "Frozen", ja: "凍結" } }))
