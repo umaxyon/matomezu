@@ -6,7 +6,7 @@ import { isRecordPlace, LETTER_IMAGES_MAX, PlaceArgSchema, recordPlaceKinds, SEN
 import { ticketsOnRemoved } from "./removed"
 import { MAIL, mailAdded, readsMailSender } from "./subject"
 
-const LetterSchema = z.strictObject({
+export const LetterSchema = z.strictObject({
   title: z.string().trim().min(1).max(80), // 題（一覧・しおり・郵便箱の画面の見出し）
   body: z.string().max(4000), // 本文（空でもよい）
   images: z.array(ASSET_ID).max(LETTER_IMAGES_MAX).optional(), // 添えた画像（アセットの id。並べた順）

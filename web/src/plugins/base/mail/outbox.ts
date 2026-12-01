@@ -24,6 +24,10 @@ const OutboxLetterSchema = z.object({
 })
 export type OutboxLetter = z.output<typeof OutboxLetterSchema>
 
+// 送信箱のレターの並び（新しい順）
+export const outboxInOrder = (letters: readonly OutboxLetter[]): readonly OutboxLetter[] =>
+  [...letters].sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))
+
 export const OUTBOX_LETTER = kit.defineSubject({
   id: "outbox-letter",
   title: "Outbox letter",

@@ -1,0 +1,195 @@
+// 人へ郵便を書くダイアログ: 送り先（ペアリングしたホスト。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚）。
+// 画像は足したときにアセットの置き場に置き、レターはその id を持つ。［送る］で送信箱のレターを送る（下書きから開いたら、その下書きを直して送る）。
+// 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない）
+import { type ClipboardEvent, type DragEvent, useRef, useState } from "react"
+import { useMessages, useT } from "../../../ui/i18n"
+import type { DialogProps } from "../../../ui/plugin"
+import { useMatomezuState } from "../../../ui/store-context"
+import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { useImportAsset } from "../assets/hooks"
+import { ASSET_MIME_TYPES } from "../assets/kinds"
+import { Dialog } from "../dialog-host/Dialog"
+import { ActionButton, controlClass, Field, Form, NO_CHOICE, Problem, RowChoices } from "../dialog-host/FormParts"
+import { kit } from "../kit"
+import { AvatarView } from "../settings/AvatarView"
+import { refusalMessage } from "../utils/refusal"
+import { useAddressees } from "./addressees"
+import { LetterImages } from "./LetterImages"
+import styles from "./LetterWrite.module.css"
+import { LETTER_IMAGES_MAX } from "./mail"
+import { LETTER_SEND, OUTBOX_LETTER, type OutboxLetter } from "./outbox"
+
+const TITLE_MAX = 80
+const BODY_MAX = 4000
+const AVATAR = 18
+const FORM = "letter-write-form"
+
+const isImage = (f: File) => (ASSET_MIME_TYPES as readonly string[]).includes(f.type)
+
+export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: string; draft?: string }>) {
+  const t = useMessages(kit)
+  const text = useT()
+  const catalog = useCoreCatalog()
+  const { perform, showToast } = useActions()
+  const put = useImportAsset()
+  const addressees = useAddressees()
+  const draft = useMatomezuState(s =>
+    args.draft === undefined ? undefined : (s.records[OUTBOX_LETTER.id]?.[args.draft] as OutboxLetter | undefined),
+  )
+  const [to, setTo] = useState<string | typeof NO_CHOICE>(draft?.addressee ?? args.addressee ?? NO_CHOICE)
+  const [title, setTitle] = useState(draft?.title ?? "")
+  const [body, setBody] = useState(draft?.body ?? "")
+  const [images, setImages] = useState<readonly string[]>(draft?.images ?? [])
+  const [putting, setPutting] = useState(0) // 置き場に置いている最中の画像の数
+  const [problem, setProblem] = useState<string | null>(null)
+  const [over, setOver] = useState(false)
+  const choose = useRef<HTMLInputElement>(null)
+
+  const picked = to === NO_CHOICE ? undefined : addressees.find(a => a.hostId === to)
+  const ready = !!picked && !picked.unsendable && title.trim() !== "" && putting === 0
+
+  // ファイルを画像として足す（画像でない物・入りきらない分は足さず、訳を出す）
+  const add = async (files: readonly File[]) => {
+    setProblem(null)
+    const room = LETTER_IMAGES_MAX - images.length - putting
+    const taken = files.filter(isImage)
+    if (taken.length < files.length) setProblem(t("Only images can be added (PNG, JPEG, GIF, WebP, SVG)"))
+    if (taken.length > room) setProblem(t("Up to {count} images", { count: LETTER_IMAGES_MAX }))
+    const adding = taken.slice(0, Math.max(0, room))
+    setPutting(n => n + adding.length)
+    for (const file of adding) {
+      const done = await put(file).catch(() => null)
+      setPutting(n => n - 1)
+      if (!done?.ok) {
+        setProblem(
+          done?.reason === "too-large"
+            ? t("{name} is larger than 25MB", { name: file.name || t("The image") })
+            : t("{name} could not be added", { name: file.name || t("The image") }),
+        )
+        continue
+      }
+      setImages(now => (now.includes(done.asset) ? now : [...now, done.asset]))
+    }
+  }
+  const pasted = (e: ClipboardEvent) => {
+    const files = [...e.clipboardData.files]
+    if (files.length === 0) return
+    e.preventDefault()
+    void add(files)
+  }
+  const dropped = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes("Files")) return
+    e.preventDefault()
+    setOver(false)
+    void add([...e.dataTransfer.files])
+  }
+  const send = () => {
+    if (!picked) return
+    const done = perform(
+      LETTER_SEND.id,
+      { addressee: picked.hostId, title: title.trim(), body, ...(images.length ? { images: [...images] } : {}) },
+      draft ? { record: draft.id } : undefined,
+    )
+    if (!done.ok) {
+      setProblem(text(refusalMessage(catalog, done, kit.message("Could not send the letter"))))
+      return
+    }
+    showToast({ kind: "success", message: kit.message("Sent the letter") })
+    onClose()
+  }
+
+  return (
+    <Dialog
+      title={draft ? t("Send the draft again") : t("Write mail")}
+      width={480}
+      onClose={onClose}
+      actions={
+        <>
+          <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
+          <ActionButton form={FORM} primary disabled={!ready}>
+            {t("Send")}
+          </ActionButton>
+        </>
+      }
+    >
+      <Form id={FORM} ready={ready} onSubmit={send}>
+        <div onPaste={pasted}>
+          {addressees.length === 0 ? (
+            <p className={styles.none}>{t("No paired host to send to")}</p>
+          ) : (
+            <RowChoices
+              label={t("Send to")}
+              clearable
+              value={to}
+              onChange={setTo}
+              options={addressees.map(a => ({
+                value: a.hostId,
+                label: a.label,
+                icon: <AvatarView asset={a.avatar} size={AVATAR} />,
+                disabled: !!a.unsendable,
+                ...(a.unsendable ? { aside: <span className={styles.why}>{text(a.unsendable)}</span> } : {}),
+              }))}
+            />
+          )}
+          <Field label={t("Letter title")}>
+            {id => (
+              <input
+                id={id}
+                className={controlClass}
+                value={title}
+                maxLength={TITLE_MAX}
+                onChange={e => setTitle(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t("Body")}>
+            {id => (
+              <textarea
+                id={id}
+                className={`${controlClass} ${styles.body}`}
+                value={body}
+                maxLength={BODY_MAX}
+                rows={6}
+                onChange={e => setBody(e.target.value)}
+              />
+            )}
+          </Field>
+          <section
+            className={styles.images}
+            aria-label={t("Images")}
+            data-over={over || undefined}
+            onDragOver={e => {
+              if (!e.dataTransfer.types.includes("Files")) return
+              e.preventDefault()
+              setOver(true)
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={dropped}
+          >
+            <span className={styles.imagesTitle}>{t("Images (paste, drop or choose a file)")}</span>
+            <div className={styles.imagesRow}>
+              <LetterImages images={images} onRemove={id => setImages(now => now.filter(i => i !== id))} />
+              {images.length + putting < LETTER_IMAGES_MAX && (
+                <button type="button" className={styles.add} onClick={() => choose.current?.click()}>
+                  {putting > 0 ? t("Adding…") : t("+ Add an image")}
+                </button>
+              )}
+            </div>
+            <input
+              ref={choose}
+              type="file"
+              accept={ASSET_MIME_TYPES.join(",")}
+              multiple
+              hidden
+              onChange={e => {
+                void add([...(e.target.files ?? [])])
+                e.target.value = ""
+              }}
+            />
+          </section>
+          {problem && <Problem>{problem}</Problem>}
+        </div>
+      </Form>
+    </Dialog>
+  )
+}

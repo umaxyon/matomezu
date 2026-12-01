@@ -80,6 +80,7 @@ test("matomezu が出す名前", () => {
     "IN_BACKYARD",
     "KEY_WAITS",
     "LEN",
+    "LETTER_WRITE_DIALOG",
     "LISTED_WORKROOMS",
     "MARKDOWN_DOCUMENT_TOKENS",
     "MARKDOWN_PANE_MODES",

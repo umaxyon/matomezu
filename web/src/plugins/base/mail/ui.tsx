@@ -7,6 +7,9 @@ import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { BOOK_LAYERS } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { MailBookmarks } from "./Bookmarks"
+import { LETTER_IMAGE_DIALOG, LETTER_WRITE_DIALOG } from "./dialogs"
+import { LetterImageDialog } from "./LetterImageDialog"
+import { LetterWriteDialog } from "./LetterWriteDialog"
 import { MailboxButton } from "./MailboxButton"
 import { MailLayer } from "./MailLayer"
 import { MailWatch } from "./MailWatch"
@@ -84,3 +87,9 @@ export { MailMarkLabel, type MailMarkTone } from "./MailMark"
 export { MailNotice } from "./MailNotice"
 export { MAILBOX_SCREEN_VIEW } from "./screen-ui"
 export { MAIL_ACTIONS, MAIL_MARK, type MailActionsProps, type MailMarkProps } from "./slots"
+
+// 郵便のダイアログのビュー
+export const MAIL_DIALOG_VIEWS = {
+  [LETTER_WRITE_DIALOG.id]: LetterWriteDialog,
+  [LETTER_IMAGE_DIALOG.id]: LetterImageDialog,
+}

@@ -1,0 +1,39 @@
+// 人への郵便の送り先: ペアリングしたホスト（の利用者）。参加者リストの行と同じ名前とアバターで出し、送れないホストには訳を添える。
+// つながっていないだけのホストには送れる（届かなければ、レターが下書きに戻る）。鍵が合わない・版が違うホストには送れない
+import { useMemo } from "react"
+import type { MessageKey } from "../../../core/catalog"
+import { NO_HOST_PEERS, type PeerState, useHostPeers } from "../host/ui"
+import { kit } from "../kit"
+import { NO_AVATAR } from "../settings"
+
+export interface Addressee {
+  hostId: string
+  label: string // 参加者リストの行と同じ名前（利用者名。重なればホスト id の頭を添える）
+  avatar: string | typeof NO_AVATAR
+  unsendable?: MessageKey // 送れない訳（送れるなら無い）
+}
+
+const UNSENDABLE: Partial<Record<PeerState, MessageKey>> = {
+  "key-mismatch": kit.message("The key of that host does not match"),
+  "update-this": kit.message("Update matomezu on this host"),
+  "update-that": kit.message("matomezu on that host needs an update"),
+}
+
+// ペアリングしたホストの送り先（常駐がまだ知らせていなければ空）
+export function useAddressees(): readonly Addressee[] {
+  const peers = useHostPeers()
+  return useMemo(
+    () =>
+      peers === NO_HOST_PEERS
+        ? []
+        : peers.paired.map(p => {
+            const unsendable = UNSENDABLE[p.state]
+            return { hostId: p.hostId, label: p.userLabel, avatar: p.avatar, ...(unsendable ? { unsendable } : {}) }
+          }),
+    [peers],
+  )
+}
+
+// ホスト hostId の送り先の名前とアバター（ペアリングを解いたホストなら、ホスト id の頭と人の絵）
+export const addresseeOf = (addressees: readonly Addressee[], hostId: string): Addressee =>
+  addressees.find(a => a.hostId === hostId) ?? { hostId, label: hostId.slice(0, 8), avatar: NO_AVATAR }
