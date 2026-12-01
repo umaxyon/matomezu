@@ -11,7 +11,7 @@ export const STORY_MESSAGES = defineMessages({
   "link story": { en: "Draw a story arrow", ja: "ストーリーの矢印を引く" },
   "unlink story": { en: "Remove a story arrow", ja: "ストーリーの矢印を消す" },
   "No story": { en: "No story", ja: "ストーリー無し" },
-  // ストーリーの地図（地図の下の帯・題の帯の［↑］）
+  // ストーリーの地図（ストーリーの地図の下の帯・題の帯の［↑］）
   Story: { en: "Story", ja: "ストーリー" },
   "Story map": { en: "Story map", ja: "ストーリーの地図" },
   "New story": { en: "New story", ja: "新しいストーリー" },
@@ -25,7 +25,13 @@ export const STORY_MESSAGES = defineMessages({
   "Remove the story": { en: "Remove", ja: "消す" },
   "Show board": { en: "Show board", ja: "ボード表示" },
   Progress: { en: "Progress", ja: "進捗" },
-  "Done tickets": { en: "Done", ja: "完了" },
+  "Done {done} / {all}": { en: "Done {done} / {all}", ja: "完了 {done} / {all}" },
+  "Tickets {all}": { en: "Tickets {all}", ja: "チケット {all}" },
+  "The story could not be changed": {
+    en: "The story could not be changed (it may have been changed elsewhere)",
+    ja: "ストーリーを直せませんでした（ほかで直されたかもしれません）",
+  },
+  "{project} {board}": { en: "{project} — {board}", ja: "{project}　{board}" },
   "Story name": { en: "Story name", ja: "ストーリー名" },
   "Due date": { en: "Due date", ja: "期限" },
   "Story body": { en: "Body", ja: "本文" },

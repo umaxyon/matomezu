@@ -47,3 +47,13 @@ export function arrowsOf(stories: readonly Story[]): { from: Story; to: Story }[
     }),
   )
 }
+
+// ストーリーの進捗の数: 全部のチケットの数と、完了のレーン doneLane があれば、そのレーンのチケットの数
+export function progressOf(
+  tickets: readonly { lane: string }[],
+  doneLane: string | undefined,
+): { all: number; done?: number } {
+  return doneLane === undefined
+    ? { all: tickets.length }
+    : { all: tickets.length, done: tickets.filter(t => t.lane === doneLane).length }
+}

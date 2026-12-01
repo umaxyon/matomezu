@@ -1,5 +1,5 @@
 // ストーリーの地図のストーリーカード 1 枚: 番号と名前（名前は 2 行で切る）。閉じた物は色を変えて ✓。
-// クリックで選び、ダブルクリック（キーなら Enter）でそのストーリーのボード。掴んで動かせ、選んでいる間は右の縁に矢印を引く点を出す
+// クリックで選び、ダブルクリック（キーなら Enter）でそのストーリーのボード。動かせるなら掴んで動かせ、矢印を引けるなら、選んでいる間は右の縁に矢印を引く点を出す
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { useClickOrDouble } from "../../base/ui"
@@ -18,6 +18,7 @@ type DragHandlers = {
 
 export function StoryCard({
   label,
+  name,
   story,
   selected,
   at,
@@ -28,12 +29,13 @@ export function StoryCard({
   onOpen,
 }: {
   label: string // 番号の見せ方（例 S01）
+  name: string // 読み上げの名前（番号と名前。閉じていれば ✓）
   story: Story
   selected: boolean
   at: Rect // 面の上の置き場（ドラッグの間は掴んだ所）
   dragging: boolean
-  moveHandlers: DragHandlers
-  linkHandlers: DragHandlers
+  moveHandlers: DragHandlers | undefined // 動かせなければ無い
+  linkHandlers: DragHandlers | undefined // 矢印を引けなければ無い
   onSelect: () => void
   onOpen: () => void
 }) {
@@ -60,7 +62,7 @@ export function StoryCard({
       data-closed={story.closed}
       data-dragging={dragging}
       aria-pressed={selected}
-      aria-label={`${label} ${story.name}${story.closed ? ` (${t("Done")})` : ""}`}
+      aria-label={name}
       onClick={click}
       onKeyDown={onKeyDown}
       {...moveHandlers}
@@ -70,7 +72,7 @@ export function StoryCard({
         {label}
       </span>
       <span className={styles.cardName}>{story.name}</span>
-      {selected ? (
+      {selected && linkHandlers ? (
         // biome-ignore lint/a11y/useSemanticElements: ストーリーカード（role が button の div）の中に置くので、button 要素にできない
         <span
           className={styles.linkHandle}

@@ -1,16 +1,17 @@
-// ストーリーの地図で選んだストーリーの枠（地図の右）: 番号・名前・［完了］・期限・本文・ストーリープロンプト・進捗（段 3 で決める。今はチケットの数）・［ボード表示］・［消す］。
+// ストーリーの地図で選んだストーリーの枠（ストーリーの地図の右）: 番号・名前・［完了］・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・［消す］。
 // 入力Formは、離れたときに変わっていれば、その入力Formだけを直すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
-import { useActions, useAllowedOn, useCoreCatalog, useMessages } from "../../../plugin-api/ui"
-import { refusalMessage } from "../../base"
+import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { ActionButton, controlClass, Field, Problem } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
 import { STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
 import styles from "./StoryMap.module.css"
+import { progressOf } from "./shown"
 import { STORY_NAME_MAX, type Story, storyLabel } from "./story"
+import { useStoryRefusal } from "./useStoryRefusal"
 
 type FieldKey = "name" | "due" | "body" | "prompt"
 const fieldValue = (s: Story, k: FieldKey): string => (k === "due" ? (s.due ?? "") : s[k])
@@ -29,7 +30,6 @@ export function StorySide({
   onShowBoard: () => void
 }) {
   const t = useMessages(kit)
-  const catalog = useCoreCatalog()
   const actions = useActions()
   const nameInput = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState<FieldKey | "none">("none")
@@ -39,7 +39,7 @@ export function StorySide({
     body: story.body,
     prompt: story.prompt,
   }))
-  const [refused, setRefused] = useState<string | null>(null)
+  const { refused, check: done } = useStoryRefusal()
   const on = { record: story.id }
   const canUpdate = useAllowedOn(STORY_UPDATE.id, {}, on).ok
   const canSwitch = useAllowedOn(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on).ok
@@ -57,18 +57,6 @@ export function StorySide({
     if (focusName) nameInput.current?.select()
   }, [focusName])
 
-  const done = (d: { ok: boolean; reason?: string; permission?: string | symbol }) =>
-    setRefused(
-      d.ok
-        ? null
-        : t(
-            refusalMessage(
-              catalog,
-              { reason: d.reason ?? "", ...(d.permission === undefined ? {} : { permission: d.permission }) },
-              kit.message("Changed elsewhere: open the settings again"),
-            ),
-          ),
-    )
   // 入力Form k を離れた: 変わっていれば、その入力Formだけを直す
   const leave = (k: FieldKey) => {
     setEditing("none")
@@ -88,12 +76,9 @@ export function StorySide({
     onBlur: () => leave(k),
     onChange: (e: { target: { value: string } }) => setDraft(d => ({ ...d, [k]: e.target.value })),
   })
-  // 進捗（見せ方は段 3 で決める。今は数だけ）: 完了のレーンがあれば、そのレーンのチケットの数と全部の数
-  const doneLane = project.doneLane
+  const p = progressOf(tickets, project.doneLane)
   const progress =
-    doneLane === undefined
-      ? `${t("Tickets")} ${tickets.length}`
-      : `${t("Done tickets")} ${tickets.filter(x => x.lane === doneLane).length} / ${tickets.length}`
+    p.done === undefined ? t("Tickets {all}", { all: p.all }) : t("Done {done} / {all}", { done: p.done, all: p.all })
 
   return (
     <aside className={styles.side} aria-label={t("Story")}>

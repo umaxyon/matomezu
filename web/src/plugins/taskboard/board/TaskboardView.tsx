@@ -1,6 +1,6 @@
 // コントロールセンターのプロジェクトの画面に置くタスクボード: 出しているプロジェクトのタスクボードを縦に並べる（1 枚ずつ、題の帯・歯車〈プロジェクト設定。直せないプロジェクトには出さない〉・最大化のボタンと中身）。
-// 中身は、はじめはストーリーの地図。地図からプロジェクトボード（全部のチケット）か、ストーリーのボード（そのストーリーのチケットだけ）に入り、題の帯の［↑］で地図に戻る。
-// どちらのボードも、プロジェクトのレーンに並べる（どれを見せているかは窓の中だけ）。
+// 中身は、はじめはストーリーの地図。ストーリーの地図からプロジェクトボード（全部のチケット）か、ストーリーのボード（そのストーリーのチケットだけ）に入り、
+// 題の帯の［↑］でストーリーの地図に戻る。どちらのボードも、プロジェクトのレーンに並べる（どれを見せているかは画面の場所に入り、読み直しても残る）。
 // タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）
 
 import { useState } from "react"
@@ -13,13 +13,14 @@ import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { useOpenProjectSettings } from "../project-settings/useOpenProjectSettings"
-import { STORY, storyLabel } from "../story"
+import { STORY } from "../story"
 import {
   PROJECT_BOARD_SHOWN,
   type ShownBoard,
   STORY_MAP_SHOWN,
   shownBoardOf,
   storiesOf,
+  storyChoiceLabel,
   ticketsOfBoard,
 } from "../story/shown"
 import { StoryMap } from "../story/ui"
@@ -71,7 +72,10 @@ export function TaskboardView() {
         const title =
           shown.kind === "map"
             ? project.name
-            : `${project.name}　${shownStory ? `${storyLabel(project.storyPrefix, shownStory.number)} ${shownStory.name}` : t("Project board")}`
+            : t("{project} {board}", {
+                project: project.name,
+                board: shownStory ? storyChoiceLabel(project.storyPrefix, shownStory) : t("Project board"),
+              })
         const laneMax = maximized !== NO_STATE && maximized.board === project.id ? maximized.lane : undefined
         return (
           <div
