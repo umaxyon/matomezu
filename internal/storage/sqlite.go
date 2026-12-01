@@ -263,6 +263,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ビジター（ワークルームを持たない、読むだけの AI）の参加者を消す（Go の移し替え。migrate_visitor_participants.go）
 	`SELECT 1;`,
+	// チケットを指すカレントワークに、始めるか待つか（afterSwitch）を足す（Go の移し替え。migrate_current_work_after_switch.go）
+	`SELECT 1;`,
 	// 送り先のワークルームを持たない伝言とマークを外す（Go の移し替え。migrate_recipientless_notes.go）
 	`SELECT 1;`,
 }
@@ -298,7 +300,8 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	50: boxesToBlocks,
 	51: addMailSenderWorkroom,
 	52: dropVisitorParticipants,
-	53: dropRecipientlessNotes,
+	53: addCurrentWorkAfterSwitch,
+	54: dropRecipientlessNotes,
 }
 
 type sqliteStorage struct {

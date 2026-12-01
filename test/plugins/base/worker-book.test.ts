@@ -29,7 +29,9 @@ describe("認可ステップを直に問う", () => {
           workroomWorkSubjects: ["t"],
           workroomWork: (room: string, read: { record(s: string, id: string): unknown }) => {
             const w = read.record("w", room) as { ticket?: string }
-            return w?.ticket ? { kind: "working", key: { subject: "t", id: w.ticket } } : { kind: "idle" }
+            return w?.ticket
+              ? { kind: "working", key: { subject: "t", id: w.ticket }, afterSwitch: "start" }
+              : { kind: "idle" }
           },
         },
       ],
@@ -232,7 +234,7 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
           {
             id: "s",
             workroomWorkSubjects: listed,
-            workroomWork: () => ({ kind: "working", key: { subject: kind, id: "k1" } }),
+            workroomWork: () => ({ kind: "working", key: { subject: kind, id: "k1" }, afterSwitch: "start" }),
           },
         ],
       ]),
