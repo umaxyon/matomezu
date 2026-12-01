@@ -1,6 +1,6 @@
 // 描くときに投げて止めた所（ui/plugin-view-boundary.tsx のログ）を集める。止めた所はテストを落とさないので、
-// setup.ts が各テストのあとに集めた物を見て、残っていればそのテストを落とす。わざと止めるテストは takeStoppedViews で取り出す
-import { STOPPED_VIEW_LOG } from "../web/src/ui/plugin-view-boundary"
+// preload.ts が各テストのあとに集めた物を見て、残っていればそのテストを落とす。わざと止めるテストは takeStoppedViews で取り出す
+import { STOPPED_VIEW_LOG } from "../ui/plugin-view-boundary"
 
 let stopped: string[] = []
 
