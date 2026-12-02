@@ -103,7 +103,7 @@ export const MAIL_MESSAGES = defineMessages({
   "From AIs and people": { en: "From AIs and people", ja: "AI と人の合計" },
   "From AIs": { en: "From AIs", ja: "AI からの郵便" },
   "From people": { en: "From people", ja: "人からの郵便" },
-  Questions: { en: "Questions", ja: "質問" },
+  "Inbox section": { en: "Inbox section", ja: "受信トレイの区分" },
   "Sender AI": { en: "AI", ja: "AI" },
   "Sender people": { en: "People", ja: "人" },
   Inbox: { en: "Inbox", ja: "受信トレイ" },
