@@ -171,6 +171,11 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	if code, _, _ := lanDo(t, c, "GET", url+"/api/data", "", "", data); code != 200 {
 		t.Fatalf("data = %d", code)
 	}
+	// LAN の画面の入口では、利用者の役の鍵でもビジター（利用者だけが使える口は断る）
+	headers := map[string]string{"Cookie": cookie, "Content-Type": "application/json", "Origin": url}
+	if code, body, _ := lanDo(t, c, "POST", url+"/api/screen/code", "", `{}`, headers); code != 403 || !strings.Contains(body, "visitor-refused") {
+		t.Errorf("a user key on the LAN screen = %d %s; want visitor-refused", code, body)
+	}
 	for name, h := range map[string]struct{ host, origin string }{
 		"another name": {"evil.example:" + strconv.Itoa(s.Screen.Port), ""},
 		"another site": {"", "https://evil.example"},
@@ -190,7 +195,7 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 
 	// 画面コードで cookie を受ける（Secure）
 	w := l.hub.Join("")
-	code, _ := l.cookies.NewBrowserCode(CookieRoleUser)
+	code, _ := l.cookies.NewBrowserCode()
 	status, body, res := lanDo(t, c, "POST", url+"/cookie/code", "", `{"code":"`+code+`"}`, map[string]string{"Content-Type": "application/json", "Origin": url, "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
 	if status != 200 || body != `{"ok":true}` || len(res.Cookies()) != 1 || !res.Cookies()[0].Secure {
 		t.Fatalf("short code = %d %s %+v", status, body, res.Cookies())
