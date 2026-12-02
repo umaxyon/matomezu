@@ -38,6 +38,7 @@ export const STORY_MESSAGES = defineMessages({
   },
   "Story name": { en: "Story name", ja: "ストーリー名" },
   "Due date": { en: "Due date", ja: "期限" },
+  "Pick the due date": { en: "Pick the due date", ja: "期限を選ぶ" },
   "Story body": { en: "Body", ja: "本文" },
   "Story prompt": { en: "Story prompt", ja: "ストーリープロンプト" },
 })

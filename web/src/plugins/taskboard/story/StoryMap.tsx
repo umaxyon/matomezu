@@ -1,6 +1,7 @@
 // ストーリーの地図: タスクボードの題の帯の下に、プロジェクトのストーリーをストーリーカードとして格子の目に置き、ストーリーの矢印でつないで見せる。
 // カードをクリックで選ぶと右にストーリーの枠、ドラッグで別の空いた目へ動かす（離したときに 1 回だけ直す）、ダブルクリックでそのストーリーのボード。
 // 選んだカードの右の縁の点から引いて別のカードで離すと矢印を足し、矢印をクリックで選んで Delete で外す。空いた所のドラッグで面をずらし、Ctrl+ホイールで拡大縮小。
+// 右の枠の幅は、地図との境目をつかんで変える（ダブルクリックで元の幅。この窓の中だけ）。
 // 下の帯に、ストーリーを足す・倍率（［−］100%［＋］）・全体を見せる（全部のストーリーカードが窓に収まる倍率と位置）を置く。選びと倍率は、この窓の中だけ。
 // ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に未登録のストーリーカード（この窓の中だけ。番号は振らない）を置いて選ぶ。
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
@@ -14,6 +15,7 @@ import {
   NOT_DRAGGING,
   type PointerDrag,
   Problem,
+  SplitHandle,
   usePointerDrag,
 } from "../../base/ui"
 import { FitIcon, MinusIcon, PlusIcon } from "../icons"
@@ -32,6 +34,8 @@ import {
   FACE_H,
   FACE_W,
   fitView,
+  SIDE_W,
+  sideWidthAt,
   ZOOM_MAX,
   ZOOM_MIN,
   zoomed,
@@ -70,6 +74,8 @@ export function StoryMap({
   const [addedFromUnregistered, setAddedFromUnregistered] = useState<string>(NO_SELECTION) // 未登録のストーリーカードから足したストーリー（枠を作り直さず、入力を続けさせる）
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
+  const main = useRef<HTMLDivElement>(null)
+  const [sideWidth, setSideWidth] = useState(SIDE_W)
   const scrollTo = useRef<{ left: number; top: number } | null>(null) // 全体を見せるとき、新しい倍率で描いてから移るスクロールの位置
   const face = useRef<HTMLDivElement>(null)
   const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE })
@@ -212,7 +218,7 @@ export function StoryMap({
 
   return (
     <div className={styles.root} data-story-map={project.id}>
-      <div className={styles.main}>
+      <div ref={main} className={styles.main}>
         <div
           ref={viewport}
           role="application"
@@ -317,7 +323,18 @@ export function StoryMap({
           </div>
         </div>
         {side ? (
+          <SplitHandle
+            direction="row"
+            frame={main}
+            onMove={(at, length) => setSideWidth(sideWidthAt(at, length))}
+            onReset={() => setSideWidth(SIDE_W)}
+            className={styles.sideSplitter}
+            data-side-splitter
+          />
+        ) : null}
+        {side ? (
           <StorySide
+            width={sideWidth}
             key={
               side.kind === "unregistered-card" || side.story.id === addedFromUnregistered
                 ? "unregistered-card"

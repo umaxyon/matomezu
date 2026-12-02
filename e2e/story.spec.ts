@@ -17,6 +17,7 @@ type Story = {
   number: number
   pos: { x: number; y: number }
   links: string[]
+  due?: string
   updatedAt: string
 }
 type Ticket = { id: string; name: string; story?: string }
@@ -159,6 +160,28 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   await expect(toProject).toHaveCount(0)
   await toMap.click()
   await expect(current).toHaveText("ストーリーマップ")
+})
+
+test("右の枠: 期限はカレンダーで選んで右に日付を出し、境目をつかむと枠の幅が変わる", async ({ page }) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "期限つき")
+  const story = (await storyNamed(page, "期限つき"))!
+  await board.locator(`[data-story-card="${story.id}"]`).click()
+  const side = board.getByRole("complementary", { name: "ストーリー" })
+  await expect(side.getByRole("button", { name: "期限を選ぶ" })).toBeVisible()
+  await expect(side.locator("[data-due]")).toHaveCount(0)
+  await side.locator('input[type="date"]').fill("2026-12-20", { force: true })
+  await expect(side.locator("[data-due]")).toHaveText("2026-12-20")
+  await expect.poll(async () => (await storyNamed(page, "期限つき"))?.due).toBe("2026-12-20")
+
+  const before = (await side.boundingBox())!
+  const handle = board.locator("[data-side-splitter]")
+  const h = (await handle.boundingBox())!
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(h.x + h.width / 2 - 60, h.y + h.height / 2, { steps: 4 })
+  await page.mouse.up()
+  expect((await side.boundingBox())!.width).toBeCloseTo(before.width + 60, -1)
 })
 
 test("ストーリーの地図の下の帯の［全体を見せる］で、全部のストーリーカードが窓に収まる。プロジェクトボードへのボタンは無い", async ({

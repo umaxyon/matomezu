@@ -33,6 +33,14 @@ export const SortIcon = () => (
   </LineIcon>
 )
 
+// ストーリーの期限を選ぶ: カレンダー
+export const CalendarIcon = () => (
+  <LineIcon size={16} stroke={1.7}>
+    <rect x="4" y="5.5" width="16" height="14" rx="1.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+  </LineIcon>
+)
+
 // ストーリーの地図の全体を見せる: 四隅のかぎ
 export const FitIcon = () => (
   <LineIcon size={14} stroke={2}>

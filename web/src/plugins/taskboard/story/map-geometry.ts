@@ -16,6 +16,13 @@ const ZOOM_STEP = 0.1
 export const zoomed = (zoom: number, steps: number): number =>
   Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom + steps * ZOOM_STEP)) * 10) / 10
 
+// 右の枠の幅: はじめの幅と、境目のドラッグで変えられる範囲（地図の側にも最小の幅を残す）。at は並べた枠の左から境目まで、length は並べた枠の幅
+export const SIDE_W = 340
+const SIDE_MIN = 260
+const MAP_MIN = 240
+export const sideWidthAt = (at: number, length: number): number =>
+  Math.round(Math.max(SIDE_MIN, Math.min(length - MAP_MIN, length - at)))
+
 // 全体を見せる: 目 cells（ストーリーのある目）が全部、広さ view の窓に収まる倍率（刻みに切り下げ、範囲に収める）と、
 // 収めた目の真ん中を窓の真ん中に置くスクロールの位置。目が無ければ undefined
 export function fitView(
