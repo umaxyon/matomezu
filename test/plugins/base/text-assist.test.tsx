@@ -1,5 +1,5 @@
-// 入力の補助（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（base のコマンド text-assist-open）で補助を開き、
-// パネルから挿した字はキャレットの所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の候補は ↓・Enter で選び、前の字を置き換える
+// 入力補助パネル（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（base のコマンド text-assist-open）で補助を開き、
+// パネルから挿した字はキャレットの所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の入力サジェストは ↓・Enter で選び、前の字を置き換える
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -194,7 +194,7 @@ test("text-assist-open は、もう一度行うと閉じる。焦点に入力For
   expect(screen.queryByLabelText("探す")).toBeNull()
 })
 
-test(": の候補は打つと書いている所の下に出し、↓ と Enter で選んだ行の字に前の字を置き換える。Escape で閉じ、キーバインドには渡さない", () => {
+test(": の入力サジェストは打つと書いている所の下に出し、↓ と Enter で選んだ行の字に前の字を置き換える。Escape で閉じ、キーバインドには渡さない", () => {
   const { field } = setup()
   act(() => field.focus())
   fireEvent.input(field, { target: { value: "ab:sm" } })
@@ -211,7 +211,7 @@ test(": の候補は打つと書いている所の下に出し、↓ と Enter �
   expect(screen.queryByRole("listbox")).toBeNull()
 })
 
-test("候補を出している間にキャレットを動かすと聞き直す（候補が無ければ閉じる）。並びの中の ↓ では閉じない", () => {
+test("入力サジェストを出している間にキャレットを動かすと聞き直す（入力サジェストが無ければ閉じる）。並びの中の ↓ では閉じない", () => {
   const { field } = setup()
   act(() => field.focus())
   fireEvent.input(field, { target: { value: "ab:sm" } })

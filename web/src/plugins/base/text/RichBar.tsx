@@ -1,4 +1,4 @@
-// 装飾のボックス: スロット rich-bar に置いたボタン（base は太字と、文字の色の丸・色なし）と、入力の補助を開くボタンを並べる。
+// 装飾のボックス: スロット rich-bar に置いたボタン（base は太字と、文字の色の丸・色なし）と、入力補助パネルを開くボタンを並べる。
 // ボタンは、入力Form target（RichInput）の選んだ範囲に装飾を付ける（もう付いていれば外す。範囲が無ければ、次に書く字に付ける。edit.ts）。
 // 押しても入力Form から焦点を外さない（その場の編集は焦点が外れると終わるため）。色の丸は効いている色（ステージが開いているページのテーマの色と、利用者の上書き）
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"

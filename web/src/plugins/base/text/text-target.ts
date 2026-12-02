@@ -1,15 +1,15 @@
-// 入力の補助（絵文字のパネル・: の候補など）から見た入力Form: 文字を打つ入力Form（TextField・TextArea・RichInput）が、焦点を受けられる要素ごとに名乗る。
+// 入力補助パネル（絵文字のパネル・: の入力サジェストなど）から見た入力Form: 文字を打つ入力Form（TextField・TextArea・RichInput）が、焦点を受けられる要素ごとに名乗る。
 // 名乗りは要素に付く表（WeakMap）に置き、画面の状態にしない（焦点と選びはブラウザが持つので、要素から引く）。
-// 補助のポップオーバー（パネル・候補）も、どの入力Form の物かを要素に付く表で名乗る。入力Form は、焦点がそこへ移っても離れたと扱わない（その場の編集を終えない）
+// 補助のポップオーバー（パネル・入力サジェスト）も、どの入力Form の物かを要素に付く表で名乗る。入力Form は、焦点がそこへ移っても離れたと扱わない（その場の編集を終えない）
 
-// 入力の補助から見た入力Form 1 つ
+// 入力補助パネルから見た入力Form 1 つ
 export interface TextTarget {
   readonly key: string // 入力Form を見分けるキー（開いている補助のプラグイン状態に書く。描き直しても変わらない）
   readonly element: HTMLElement
   before(): string // キャレットの前の字（範囲を選んでいれば、その頭の前。焦点が外れていれば、外れたときの所）
   // 選んでいた所に字 text を挿す（焦点を入力Form に戻す）。replaces を渡せば、キャレットの前が replaces で終わるときだけ、それごと置き換える
   insert(text: string, replaces?: string): void
-  caretRect(): DOMRect // キャレットの画面の上の位置（候補を、書いている所のすぐ下に出す）
+  caretRect(): DOMRect // キャレットの画面の上の位置（入力サジェストを、書いている所のすぐ下に出す）
 }
 
 // 焦点のある所に入力Form が無いときの値

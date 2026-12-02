@@ -500,7 +500,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:wide-search-modes": WideSearchModeProps // 横断検索のタブに並べるモード（入力の下のパネル）
     "@matomezu/base:record-openers": Record<string, never> // 種類ごとの、レコードの開き方（何も描かない。窓の根が開ける）
     "@matomezu/base:text-assists": Record<string, never> // 入力Form に出す補助（何も描かない。窓の根が開ける）
-    "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から候補を出す物（何も描かない。窓の根が開ける）
+    "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から入力サジェストを出す物（何も描かない。窓の根が開ける）
     "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
@@ -533,9 +533,9 @@ declare module "../../core/catalog" {
     wideSearchMode?: { title: MessageKey }
     // レコードの開き方のスロットに置く物の、レコードを開く関数を返すフックと、その名前を画面の物から作る関数を返すフック（任意）。開く種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
     recordOpener?: RecordOpener
-    // 入力の補助のスロットに置く物の、ボタンの名前と絵とパネル（assist.tsx）
+    // 入力補助パネルのスロットに置く物の、ボタンの名前と絵とパネル（assist.tsx）
     textAssist?: TextAssist
-    // 候補のスロットに置く物の、候補を返す関数を返すフック（assist.tsx）
+    // 入力サジェストのスロットに置く物の、入力サジェストを返す関数を返すフック（assist.tsx）
     textSuggester?: TextSuggester
     // コーナーステータスのスロットに置く物の名前（文言の鍵。設定画面の「コーナーステータスの並び」に出す）
     cornerStatus?: { title: MessageKey }

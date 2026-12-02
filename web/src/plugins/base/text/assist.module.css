@@ -15,7 +15,7 @@
 .button[aria-pressed="true"] {
   background: var(--skin-btn-hover);
 }
-/* 開いた補助と候補の並び: 窓の上に重ねる吹き出し（見た目はほかの吹き出しと同じ） */
+/* 開いた補助と入力サジェスト: 窓の上に重ねる吹き出し（見た目はほかの吹き出しと同じ） */
 .popover,
 .suggestions {
   position: fixed;

@@ -1,8 +1,8 @@
-// 入力の補助: 入力Form（TextField・TextArea・RichInput）に、プラグインが補助（絵文字のパネルなど）と候補（: の候補など）を足す定義と、入力Form の側でそれを描くフック。
+// 入力補助パネル: 入力Form（TextField・TextArea・RichInput）に、プラグインが補助（絵文字のパネルなど）と入力サジェスト（: の入力サジェストなど）を足す定義と、入力Form の側でそれを描くフック。
 // 補助は、焦点がある間のボタン（TextField・TextArea の右の端と、装飾のボックス）か、base のコマンド text-assist-open（キーバインドの引数で補助を選ぶ）で開き、入力Form の下にポップオーバーで出す。
-// 開いている補助は base のプラグイン状態 text-assist（窓に 1 つ）。候補は、打つたびに、書いている所の前の字を、置いた順に聞き、最初に返した物を書いている所のすぐ下に出す。
-// 焦点が入力Form から補助（ボタンの並び・パネル・候補の並び。どれもその入力Form の物と名乗る）へ移っても、入力Form を離れたと扱わない。
-// 候補を出している間の ↑・↓・Enter・Tab・Escape は、入力Form が直に受ける（キーバインドに渡さない）。日本語の変換中のキーは見ない
+// 開いている補助は base のプラグイン状態 text-assist（窓に 1 つ）。入力サジェストは、打つたびに、書いている所の前の字を、置いた順に聞き、最初に返した物を書いている所のすぐ下に出す。
+// 焦点が入力Form から補助（ボタンの並び・パネル・入力サジェスト。どれもその入力Form の物と名乗る）へ移っても、入力Form を離れたと扱わない。
+// 入力サジェストを出している間の ↑・↓・Enter・Tab・Escape は、入力Form が直に受ける（キーバインドに渡さない）。日本語の変換中のキーは見ない
 import {
   type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -41,27 +41,27 @@ export interface TextAssist {
   Panel: (props: TextAssistPanelProps) => ReactNode
 }
 
-// 候補が無いときの値
+// 入力サジェストが無いときの値
 export const NO_SUGGESTIONS: unique symbol = Symbol("no suggestions")
-// 候補 1 行: 挿す字 text と、並びに出す物 label
+// 入力サジェストの 1 行: 挿す字 text と、並びに出す物 label
 export interface Suggestion {
   id: string
   text: string
   label: ReactNode
 }
-// 候補の並び: 選んだら、書いている所の前の replaces（: と名前の頭など）を、選んだ行の字に置き換える
+// 入力サジェスト: 選んだら、書いている所の前の replaces（: と名前の頭など）を、選んだ行の字に置き換える
 export interface Suggestions {
   replaces: string
   items: readonly Suggestion[]
 }
-// 書いている所の前の字 before から、候補を返す関数
+// 書いている所の前の字 before から、入力サジェストを返す関数
 type Suggest = (before: string) => Suggestions | typeof NO_SUGGESTIONS
-// 候補を出す物: 候補を返す関数を返すフック
+// 入力サジェストを出す物: 入力サジェストを返す関数を返すフック
 export interface TextSuggester {
   useSuggest: () => Suggest
 }
 
-// 入力の補助（スロット text-assists に置く）
+// 入力補助パネル（スロット text-assists に置く）
 export const defineTextAssist = <const Id extends string>(def: { id: Id; place?: PlaceInSlot } & TextAssist) =>
   defineWidget({
     id: def.id,
@@ -71,7 +71,7 @@ export const defineTextAssist = <const Id extends string>(def: { id: Id; place?:
     view: () => null,
   })
 
-// 候補を出す物（スロット text-suggesters に置く）
+// 入力サジェストを出す物（スロット text-suggesters に置く）
 export const defineTextSuggester = <const Id extends string>(def: { id: Id; place?: PlaceInSlot } & TextSuggester) =>
   defineWidget({
     id: def.id,
@@ -81,7 +81,7 @@ export const defineTextSuggester = <const Id extends string>(def: { id: Id; plac
     view: () => null,
   })
 
-// 候補の並びに出す行の数の上限
+// 入力サジェストに出す行の数の上限
 const SUGGESTIONS_MAX = 6
 
 interface Shown extends Suggestions {
@@ -93,7 +93,7 @@ interface Shown extends Suggestions {
 // 入力Form の側で補助を描くフック。target は補助から見た入力Form（まだ描いていなければ null）。焦点の受け渡しもここで持つ:
 // 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側のハンドラ given は、焦点が入力Form と補助（名乗った所。text-target.ts）の外へ移ったときにだけ呼ぶ
 // （補助へ移って戻っても呼ばない。補助から外へ移ったら、そこで onBlur を呼んで補助を閉じる）。
-// buttons は補助を開くボタンの並び（呼ぶ側が焦点のある間に置く）、overlay は開いた補助と候補の並び（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
+// buttons は補助を開くボタンの並び（呼ぶ側が焦点のある間に置く）、overlay は開いた補助と入力サジェスト（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
 // 呼ぶ側は、打つたびに refresh を、キャレットを動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ
 export function useTextAssist<E extends Element>(
   target: TextTarget | null,
@@ -284,7 +284,7 @@ function useAssists(): readonly (TextAssist & { id: string })[] {
   })
 }
 
-// スロット text-suggesters に置かれた物の、候補を返す関数を表 into に集める（フックは置いた物ごとの部品の中で呼ぶ）
+// スロット text-suggesters に置かれた物の、入力サジェストを返す関数を表 into に集める（フックは置いた物ごとの部品の中で呼ぶ）
 function SuggesterHooks({ into }: { into: Map<string, Suggest> }) {
   const ids = useSlotWidgetIds(TEXT_SUGGESTERS)
   const { widgets } = useUiCatalog()
@@ -360,7 +360,7 @@ function AssistPopover({
   )
 }
 
-// 候補の並び: 書いている所のすぐ下（入らなければ上）。押しても入力Form から焦点を外さない（焦点が外れたら閉じる）
+// 入力サジェスト: 書いている所のすぐ下（入らなければ上）。押しても入力Form から焦点を外さない（焦点が外れたら閉じる）
 function SuggestionList({
   target,
   shown,
