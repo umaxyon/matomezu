@@ -143,7 +143,8 @@ test("… で切る CSS は OneLineText と、並びの容器ごと切る所だ�
     "plugins/taskboard/board/LaneView.module.css": "カードの行（番号・題・印を並べた行）",
     "plugins/taskboard/ticket-screen/TicketHistoryTimeline.module.css": "履歴の行（変わった前と後を並べた行）",
     "plugins/base/utils/DragGhost.module.css": "引いている物の影（中身を写した要素）",
-    "plugins/base/utils/Tip.module.css": "吹き出しの行（画面の文言で、データの文字を出さない）",
+    "plugins/base/utils/Tip.module.css":
+      "吹き出しの行（データの文字の行は、呼ぶ側が lineView で EmojiText に描かせる）",
   }
   const cut = filesEnding(SRC, ".css")
     .map(f => ({ rel: relative(SRC, f), text: readFileSync(f, "utf8") }))
