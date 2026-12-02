@@ -1,6 +1,6 @@
 // 文字を打つ入力Form（テキストForm）: 1 行の TextField（input の text・search）と、複数行の TextArea（textarea）。
 // 受ける props は input・textarea のもの（value・onChange・ref など）で、そのまま渡す。足すのは入力の補助（assist.tsx）だけ:
-// 焦点がある間だけ右の端に補助を開くボタンを出し、打つたびに候補を聞き、入力Form を字を挿す先（TextTarget）として名乗る。
+// 焦点がある間だけ右の端に補助を開くボタンを出し、打つたびに候補を聞き、入力Form を補助から見た入力Form（TextTarget）として名乗る。
 // 焦点が補助へ移っても、呼ぶ側の onBlur は呼ばない（補助から外へ焦点が移ったときに呼ぶ）。assists={false} なら補助を出さない（補助のパネルの中の入力Form など）
 import {
   type FocusEvent,
@@ -71,7 +71,7 @@ type FieldHandlers<E extends FieldElement> = Pick<
   "className" | "style" | "onFocus" | "onBlur" | "onKeyDown" | "onKeyUp" | "onPointerUp" | "onInput"
 >
 
-// 補助の付いた入力Form の、要素に渡す物（ref と受け口）と、窓の上に重ねる物
+// 補助の付いた入力Form の、要素に渡す物（ref とハンドラ）と、窓の上に重ねる物
 function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assists: boolean, given: FieldHandlers<E>) {
   const el = useRef<E>(null)
   useImperativeHandle(ref, () => el.current as E)
