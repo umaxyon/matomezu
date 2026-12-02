@@ -152,6 +152,7 @@ test("matomezu が出す名前", () => {
     "PLACE_OFFSET",
     "READS_ADMIN",
     "READS_WORKROOM_KEYS",
+    "RESET_SETTING",
     "SCRAP_AREA_AI",
     "SCRAP_SCALE_MAX",
     "SCRAP_SCALE_TOO_SMALL",
