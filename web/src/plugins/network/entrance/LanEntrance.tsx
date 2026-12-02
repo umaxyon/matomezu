@@ -10,6 +10,7 @@ import {
   ActionButton,
   type BrowserCode,
   type BrowserInUse,
+  CopyButton,
   Dialog,
   Elapsed,
   type HostEntrance,
@@ -21,7 +22,6 @@ import {
   Switch,
   TextAround,
   useBrowsersInUse,
-  useCopied,
   useHostStatus,
   useOpenSettings,
 } from "../../base/ui"
@@ -132,15 +132,6 @@ function CopyLine({ text }: { text: string }) {
     </span>
   )
 }
-
-// text を写す［コピー］（押すと、字を少しの間だけ、書けたか書けなかったかに替える）
-export function CopyButton({ text }: { text: string }) {
-  const t = useMessages(kit)
-  const { copied, copy } = useCopied()
-  return <ActionButton onClick={() => copy(text)}>{t(COPY_LABELS[copied])}</ActionButton>
-}
-
-const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } as const
 
 type Asked = { state: "asking" } | { state: "got"; code: BrowserCode } | { state: "failed" }
 
