@@ -4,7 +4,7 @@ import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/fo
 import { foldersOver, inTrash } from "../../../core/folders-tree"
 import type { Workdesk } from "../participant/workdesks"
 import { entriesIn } from "../utils/entries-in"
-import { childrenOf, deskHolds } from "./outline"
+import { childrenOf, deskHolds } from "./library-rows"
 import {
   deskBookRowId,
   deskPathOf,
@@ -55,7 +55,7 @@ export function pathTo(folders: Folders, folder: string, desks: readonly Workdes
   ]
 }
 
-// 書庫の画面が、中身を並べて見せているフォルダ: 右の枠で開いているフォルダ opened（ゴミ箱を開いていればゴミ箱）と、ツリーで中を出しているフォルダ
+// 書庫の画面が、中身を並べて見せているフォルダ: 中身の一覧で開いているフォルダ opened（ゴミ箱を開いていればゴミ箱）と、ツリーで中を出しているフォルダ
 // （unfolded のうち、上のフォルダが全部 unfolded に在る物。ゴミ箱の中は、ツリーに出さない）
 // 作業机とその下の行は、実の物の id で答える（実の物の無い行は答えない）
 export function shownFoldersOf(
@@ -78,7 +78,7 @@ export function shownFoldersOf(
 // ツリーで中を出せる行か: 中へ入れる行で、ゴミ箱でない（ゴミ箱の中は、ツリーに出さない）。holds は、中へ入れる行か
 export const unfoldable = (id: string, holds: boolean): boolean => holds && id !== TRASH_ID && id !== UNREADABLE_ID
 
-// 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 右の枠に中身を出すフォルダ folder
+// 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 中身の一覧に中身を出すフォルダ folder
 // （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道を、今の now に足した物。足す物が無ければ now のまま）
 export function arrivedAt(
   folders: Folders,
@@ -140,7 +140,7 @@ export function tabStopOf(ids: readonly string[], want: string | undefined, fall
   return want !== undefined && ids.includes(want) ? want : fallback
 }
 
-// ツリーで今いる行: 中へ入れない行（ページなど）を選んでいればその行、ほかは、右の枠に中身を出しているフォルダ opened
+// ツリーで今いる行: 中へ入れない行（ページなど）を選んでいればその行、ほかは、中身の一覧に中身を出しているフォルダ opened
 export function treeCurrentOf(
   folders: Folders,
   opened: string,

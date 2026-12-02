@@ -1,4 +1,4 @@
-// 書庫の画面（コントロールセンターの中）: 左のツリーと右の枠で書庫を見て、フォルダへ入り、ブックを 2 回押して開く。ブックとフォルダを作り、矢印で選ぶ行を動かす
+// 書庫の画面（コントロールセンターの中）: 左のツリーと中身の一覧で書庫を見て、フォルダへ入り、ブックを 2 回押して開く。ブックとフォルダを作り、矢印で選ぶ行を動かす
 
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
@@ -27,7 +27,7 @@ test("書庫でフォルダへ入るとパンくずが伸び、ブラウザの�
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   const path = page.getByRole("navigation", { name: "場所" })
   await expect(path.getByRole("button")).toHaveText(["書庫"])
-  // 右の枠のフォルダを 2 回押すと中へ入る
+  // 中身の一覧のフォルダを 2 回押すと中へ入る
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "仕事" }).click()
   await expect(home.getByRole("button", { name: "仕事" })).toHaveAttribute("aria-pressed", "true")
@@ -114,7 +114,7 @@ test("書庫の「フォルダ新規作成」で開いているフォルダに�
   await page.keyboard.press("Enter")
   await expect(inside.getByRole("button", { name: "ブックの隣" })).toBeVisible()
 
-  // 矢印キーが右の枠とツリーに届く（動きの細かな所は library-commands.test.ts）
+  // 矢印キーが中身の一覧とツリーに届く（動きの細かな所は library-commands.test.ts）
   await page.getByRole("button", { name: "フォルダ新規作成" }).click()
   await name.fill("ブックの隣 2")
   await page.keyboard.press("Enter")
@@ -122,7 +122,7 @@ test("書庫の「フォルダ新規作成」で開いているフォルダに�
   await page.keyboard.press("ArrowRight")
   await expect(inside.getByRole("button", { name: "ブックの隣 2" })).toHaveAttribute("aria-pressed", "true")
   await expect(inside.getByRole("button", { name: "ブックの隣 2" })).toBeFocused()
-  // Tab で止まるのは、右の枠は選んでいる行、ツリーは今いる行だけ
+  // Tab で止まるのは、中身の一覧は選んでいる行、ツリーは今いる行だけ
   await expect(inside.locator("[data-library-row][tabindex='0']")).toHaveText(["ブックの隣 2"])
   await expect(
     page.getByRole("navigation", { name: "フォルダ" }).locator("[data-library-row][tabindex='0']"),
@@ -147,7 +147,7 @@ test("書庫の「フォルダ新規作成」で開いているフォルダに�
   await expect(inside.locator("[data-library-row]")).toHaveCount(2)
 })
 
-test("書庫の右の枠の上下の矢印は、描いた段の真上・真下の行を選ぶ。窓の幅が変わると段の列の数を測り直す", async ({
+test("書庫の中身の一覧の上下の矢印は、描いた段の真上・真下の行を選ぶ。窓の幅が変わると段の列の数を測り直す", async ({
   page,
 }) => {
   await page.goto("/")
@@ -174,7 +174,7 @@ test("書庫の右の枠の上下の矢印は、描いた段の真上・真下�
   }
 })
 
-test("書庫のツリー・右の枠の行の外（余白）を押したあとも矢印は効き、移った行に焦点が戻る。余白を押した直後の Delete は何もしない", async ({
+test("書庫のツリー・中身の一覧の行の外（余白）を押したあとも矢印は効き、移った行に焦点が戻る。余白を押した直後の Delete は何もしない", async ({
   page,
 }) => {
   await page.goto("/")
@@ -184,7 +184,7 @@ test("書庫のツリー・右の枠の行の外（余白）を押したあと�
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const treeRows = tree.locator("[data-library-row]")
   const names = await treeRows.allTextContents()
-  // ツリー: 右の枠に中身を出しているフォルダは、枠で囲う
+  // ツリー: 中身の一覧に中身を出しているフォルダは、枠で囲う
   await treeRows.nth(1).click()
   await expect(tree.locator("[aria-current=true]")).toHaveText(names[1] as string)
   await expect(tree.locator("[aria-current=true]")).toHaveCSS("outline-style", "solid")
@@ -196,7 +196,7 @@ test("書庫のツリー・右の枠の行の外（余白）を押したあと�
   await page.keyboard.press("ArrowUp")
   await expect(tree.locator("[aria-current=true]")).toHaveText(names[0] as string)
   await expect(treeRows.first()).toBeFocused()
-  // 右の枠: 余白を押すと選びが外れ、矢印で最初の行を選ぶ
+  // 中身の一覧: 余白を押すと選びが外れ、矢印で最初の行を選ぶ
   const rows = home.locator("[data-library-row]")
   const count = await rows.count()
   await rows.nth(1).click()

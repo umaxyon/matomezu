@@ -1,11 +1,11 @@
-// 書庫の検索: 名前に言葉を含む物を右の枠に並べ、結果を押すとツリーのその行へ移る
+// 書庫の検索: 名前に言葉を含む物を中身の一覧に並べ、結果を押すとツリーのその行へ移る
 
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { BOOK_SCREEN_DEF, urlCurrentScreen } from "./helpers/url"
 
-test("書庫の検索は、名前に言葉を含む物を右の枠に並べる。行を押すとツリーのその行へ移り、Enter で開く。結果の枠の何も無い所を押すと結果の選んだ行が外れる。入力Formを空にすると元の表示に戻る", async ({
+test("書庫の検索は、名前に言葉を含む物を中身の一覧に並べる。行を押すとツリーのその行へ移り、Enter で開く。結果の枠の何も無い所を押すと結果の選んだ行が外れる。入力Formを空にすると元の表示に戻る", async ({
   page,
 }) => {
   await page.goto("/")
@@ -54,7 +54,7 @@ test("書庫の検索は、名前に言葉を含む物を右の枠に並べる�
     "検索の試しの所",
     "検索の試しの帳面",
   ])
-  // 結果のフォルダを 2 回押すと、検索をやめて、右の枠にそのフォルダの中身を出す（入力Formも空になる）
+  // 結果のフォルダを 2 回押すと、検索をやめて、中身の一覧にそのフォルダの中身を出す（入力Formも空になる）
   await field.fill("検索の試し")
   await page.keyboard.press("Enter")
   await found.getByRole("button", { name: /^検索の試しの所/ }).dblclick()

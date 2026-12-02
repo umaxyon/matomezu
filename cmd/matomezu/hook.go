@@ -231,7 +231,7 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	_ = json.NewEncoder(out).Encode(answer)
 }
 
-// hostSpace は、フックが添える AI のプログラムのプロセス id host の通じる範囲の印（host が空なら空。常駐は、同じ範囲の watch の通り道にだけ、後の会話を覚えさせる）
+// hostSpace は、フックが添える AI のプログラムのプロセス id host の通じる範囲の印（host が空なら空。常駐は、同じ範囲の watch の起こす知らせの通り道にだけ、後の会話を覚えさせる）
 func hostSpace(host string) string {
 	if host == "" {
 		return ""

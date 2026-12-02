@@ -142,7 +142,7 @@ describe("UI マッピング", () => {
     expect(checkLayout(bare, ui, commands, screens)).toEqual([])
   })
 
-  test("ステージの骨組みは defineWorkspace で差し替えられる（ベーススロットを全部開ける）", () => {
+  test("ステージの骨組みは defineWorkspace で差し替えられる（ステージごとに必ず開けるスロットを全部開ける）", () => {
     const MyWorkspace = () => <p>my workspace</p>
     const MY_WORKSPACE = defineWorkspace({ id: "w:workspace", view: MyWorkspace })
     expect(MY_WORKSPACE.opens).toEqual(STAGE_BASE_SLOTS)

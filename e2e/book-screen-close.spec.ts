@@ -14,7 +14,7 @@ const PLAIN = "section [data-top]"
 const NOW = "2026-11-23T00:00:00.000Z"
 
 // AI を 1 人参加させてワークルーム name に受け入れ、そのワーカーブックにページを 1 枚足す（参加者一覧の番号の行から開けるように）
-async function memberWithPage(page: Page, name: string, title: string) {
+async function participantWithPage(page: Page, name: string, title: string) {
   const { headers: ai } = await joinParticipant(page, name, { now: NOW })
   const added = await aiPerform(
     page,
@@ -28,7 +28,7 @@ test("分割で開いたブックスクリーンの下の行に閉じると □ 
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await memberWithPage(page, "しらべ", "作業のメモ")
+  await participantWithPage(page, "しらべ", "作業のメモ")
   const line = page.locator("[data-workroom]").filter({ hasText: "しらべ" }).locator("[data-current-line]")
   const close = page.locator("[data-footer-close]").locator("visible=true")
   const maximize = page.locator("[data-footer-widen]").locator("visible=true")
@@ -82,8 +82,8 @@ test("ブックスクリーンを 2 枚分割で開くと 2 段で見え、そ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await memberWithPage(page, "あお", "あおのメモ")
-  await memberWithPage(page, "あか", "あかのメモ")
+  await participantWithPage(page, "あお", "あおのメモ")
+  await participantWithPage(page, "あか", "あかのメモ")
   const lineOf = (name: string) =>
     page.locator("[data-workroom]").filter({ hasText: name }).locator("[data-current-line]")
   const close = page.locator("[data-footer-close]").locator("visible=true")
@@ -115,7 +115,7 @@ test("ブックスクリーンと並んだコントロールセンターの書�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await memberWithPage(page, "あお", "あおのメモ")
+  await participantWithPage(page, "あお", "あおのメモ")
   const line = page.locator("[data-workroom]").filter({ hasText: "あお" }).locator("[data-current-line]")
   const close = page.locator("[data-footer-close]").locator("visible=true")
   await line.click()
@@ -157,7 +157,7 @@ test("分割で開くと、コントロールセンターが上に縮んでか�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await memberWithPage(page, "しらべ", "作業のメモ")
+  await participantWithPage(page, "しらべ", "作業のメモ")
   const line = page.locator("[data-workroom]").filter({ hasText: "しらべ" }).locator("[data-current-line]")
   await line.click()
   const height = await page.evaluate(() => innerHeight)
@@ -197,7 +197,7 @@ test("下の段にだけブックスクリーンがあるとき、書庫から�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await memberWithPage(page, "あお", "あおのメモ")
+  await participantWithPage(page, "あお", "あおのメモ")
   const line = page.locator("[data-workroom]").filter({ hasText: "あお" }).locator("[data-current-line]")
   await line.click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
@@ -223,7 +223,7 @@ test("最初から窓いっぱいに開いたブックスクリーンにも □ 
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await memberWithPage(page, "あお", "あおのメモ")
+  await participantWithPage(page, "あお", "あおのメモ")
   const line = page.locator("[data-workroom]").filter({ hasText: "あお" }).locator("[data-current-line]")
   await line.click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
@@ -268,7 +268,7 @@ test("ブックスクリーンの紙の右クリックのメニューの「画�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  await memberWithPage(page, "あお", "あおのメモ")
+  await participantWithPage(page, "あお", "あおのメモ")
   const line = page.locator("[data-workroom]").filter({ hasText: "あお" }).locator("[data-current-line]")
   await line.click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()

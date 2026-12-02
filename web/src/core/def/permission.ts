@@ -60,7 +60,7 @@ interface Ref {
   subject: string
   id: string
 }
-export interface Referred extends Ref {
+export interface ReferredRecord extends Ref {
   record: unknown
 }
 
@@ -71,7 +71,7 @@ interface RecordPermissionQuery {
   subject: string
   def: SubjectDef // 対象の定義（ステップが、種類が足した拡張ポイントを読むのに使う）
   record: unknown
-  refs: readonly Referred[]
+  refs: readonly ReferredRecord[]
   actor: Actor
 }
 
@@ -141,7 +141,7 @@ interface RecordPermissionCheck {
   def: SubjectDef
   before: unknown
   after: unknown
-  refs: readonly Referred[]
+  refs: readonly ReferredRecord[]
   actor: Actor
 }
 
