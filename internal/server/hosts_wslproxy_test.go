@@ -566,7 +566,7 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	}
 }
 
-// 版を確かめ合ったあとで WSLプロキシが答えなくなり、終わりも来なければ、規則を読む頼みの時限で終わらせて立て直し、入口を開く（M-0362）
+// 版を確かめ合ったあとで WSLプロキシが答えなくなり、終わりも来なければ、規則を読む頼みの時限で終わらせて立て直し、入口を開く
 func TestAWSLProxyThatDoesNotAnswerIsStartedAgain(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間と答えの時限（パッケージの変数）を替える")
 	crossesHosts(t)
