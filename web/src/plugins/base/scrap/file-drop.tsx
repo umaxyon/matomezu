@@ -15,7 +15,7 @@ import { NO_ASSET, useFileAsset, usePageFromAsset } from "../assets/file-asset"
 import { kit } from "../kit"
 import { paperSize } from "../place/grow"
 import { useCanPlace } from "../toolbox/use-can-place"
-import { useScrapFrame } from "./ScrapTray"
+import { useScrapFrame } from "./frame"
 import { type Scrap, scrapSize, scrapToPlace, wholeScrapOf } from "./scrap"
 
 // 何枚も落としたときの、並べたスクラップの間（紙の px）

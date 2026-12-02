@@ -7,7 +7,7 @@ import { systemFolderOf } from "../../../core/folders-tree"
 import { kit } from "../kit"
 
 // 物を置かせない印（定義オブジェクトの拡張ポイントに書き足す）。true を書いたシステムフォルダとその下には、利用者も AI も物を入れない・作らない（HOLDS_NOTHING が止める）。
-// フォルダの中身の代わりに出すビュー（見た目の systemFolderViews）を名乗れるのは、この印のあるシステムフォルダだけ（中に物が在っても見えないため）
+// フォルダの中身の代わりに出すビュー（スロット @matomezu/base:system-folder-view。folder-view.tsx）を名乗れるのは、この印のあるシステムフォルダだけ（中に物が在っても見えないため）
 declare module "../../../core/catalog" {
   interface SystemFolderExtras {
     holdsNothing?: true

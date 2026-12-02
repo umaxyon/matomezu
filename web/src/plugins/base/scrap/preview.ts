@@ -15,14 +15,13 @@ export interface ScrapPreviewArgs {
 }
 export const SCRAP_PREVIEW_DIALOG = kit.defineDialogWith<ScrapPreviewArgs>()({ id: "scrap-preview" })
 
-// 置く先のステージの、置こうとしている間の状態: スクラップのレコード record、開いた書庫のスクリーン library、開く前の見え方 back（置けたか、やめたら戻す）、
-// carrying は掴んで運んでいる間（ダイアログは閉じている）
+// 置く先のステージの、プレビューを開いてから終えるまでの状態: スクラップのレコード record、開いた書庫のスクリーン library、開く前の見え方 back（置けたか、やめたら戻す）。
+// 掴んで運んでいる間は、ステージの「離したときに置く」印（toolbox/release.ts）も立てる
 export interface ScrapPreview {
   record: string
   library: string
   back: ViewAt
-  carrying: boolean
 }
-export const SCRAP_PREVIEW = kit.definePluginStateOf<ScrapPreview>()({ id: "scrap-carry", scope: "stage" })
+export const SCRAP_PREVIEW = kit.definePluginStateOf<ScrapPreview>()({ id: "scrap-preview", scope: "stage" })
 
 export const SCRAP_PREVIEW_STATES = [SCRAP_PREVIEW] as const

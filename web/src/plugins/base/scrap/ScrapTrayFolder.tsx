@@ -1,7 +1,7 @@
 // スクラップトレイ（書庫のシステムフォルダ）を書庫の画面で開いたときに、中身の代わりに出す一覧: 利用者が切り抜いたスクラップを、切り抜いた新しい順に、決まった大きさのサムネイルで並べる。
 // 押すとプレビューのダイアログを開く（preview.ts）。上下に並んだブックスクリーンのカレントのステージに置けるなら置く形で、置けなければ見るだけで
 
-import { NO_PAGE_TYPE, NO_STAGE, shownType } from "../../../core/stage"
+import { NO_STAGE } from "../../../core/stage"
 import { screenOfStage, stageIn } from "../../../core/window"
 import { useSetPluginStateAt, useStageAt } from "../../../ui/at-hooks"
 import { useMessages } from "../../../ui/i18n"
@@ -9,17 +9,16 @@ import { useRecords } from "../../../ui/record-hooks"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useCatalog, useInstance, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { useReadNaming } from "../library/hooks"
 import { OneLineText } from "../text/OneLineText"
 import { placesHere } from "../toolbox/toolbox"
 import { stageAboveLower } from "../window/lower-row"
 import { SPLIT_ROWS, withWide } from "../window/split"
-import { scrapFrameIn } from "."
-import { pagePlaceOf } from "./page-place"
+import { scrapFrameOfStage } from "./frame"
 import { SCRAP_PREVIEW, SCRAP_PREVIEW_DIALOG } from "./preview"
 import styles from "./ScrapTrayFolder.module.css"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, type Scrap, scrapSize } from "./scrap"
+import { usePageLabel } from "./use-page-label"
 
 // サムネイルの大きさ（px）
 const THUMB_W = 120
@@ -40,13 +39,7 @@ export function ScrapTrayFolder() {
 }
 
 function Thumb({ id, scrap, onOpen }: { id: string; scrap: Scrap; onOpen: (record: string) => void }) {
-  const t = useMessages(kit)
-  const naming = useReadNaming()
-  const label = useMatomezuState(s => {
-    const at = pagePlaceOf(s, scrap.page, naming())
-    if (!at) return t("No Data")
-    return at.within === undefined ? at.title : `${at.within.title} › ${at.title}`
-  })
+  const label = usePageLabel(scrap.page)
   const size = scrapSize(scrap)
   const fit = Math.min(THUMB_W / size.w, THUMB_H / size.h)
   return (
@@ -82,9 +75,7 @@ function useOpenPreview(): (record: string) => void {
           here,
         ),
   )
-  const view = useStageAt(stage)
-  const type = view === NO_STAGE ? NO_PAGE_TYPE : shownType(view.opened)
-  const frame = view !== NO_STAGE && type !== NO_PAGE_TYPE ? scrapFrameIn(catalog, type, view.edits) : null
+  const frame = scrapFrameOfStage(catalog, useStageAt(stage))
   const setAt = useSetPluginStateAt(kit, SCRAP_PREVIEW)
   return record => {
     if (here === undefined) return
@@ -95,7 +86,7 @@ function useOpenPreview(): (record: string) => void {
       store.openDialog(here, SCRAP_PREVIEW_DIALOG.id, { record, library: here, places: false })
       return
     }
-    setAt(stage, { record, library: here, back: { zoom: now.zoom, pan: now.pan }, carrying: false })
+    setAt(stage, { record, library: here, back: { zoom: now.zoom, pan: now.pan } })
     store.setScreenArrangement(SPLIT_ROWS.id, withWide(win.arrangementValue, upper))
     store.makeScreenCurrent(upper)
     store.openDialog(stage, SCRAP_PREVIEW_DIALOG.id, { record, library: here, places: true })

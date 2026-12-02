@@ -5,6 +5,7 @@
 import { z } from "zod"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { UNREADABLE_ID } from "../../../core/folders"
+import { systemFolderOf } from "../../../core/folders-tree"
 import { holdsNewReference } from "../../../core/references"
 import { type Actions, SCREEN_REFUSED } from "../../../store/actions"
 import {
@@ -97,6 +98,32 @@ export const LIBRARY_PLACE_OPEN = kit.defineScreenCommand({
   },
   when: () => true,
   accepts: (ctx, args) => placeOf(ctx, args) !== NO_LIBRARY_PLACE,
+})
+
+// システムフォルダを書庫で開く: 書庫を開き（書庫を開くと同じ所に出す）、中身の一覧に印 systemFolder のシステムフォルダを出す（検索していればやめ、選んでいる行は外す）。
+// その印のシステムフォルダが書庫に無ければ受けない。フッタのスクラップトレイのボタンと、切り抜いたあとが呼ぶ
+const systemFolderArgs = z.strictObject({ systemFolder: z.string().min(1) })
+const systemFolderRowOf = (ctx: ScreenCommandContext, args: unknown): string | undefined => {
+  const parsed = systemFolderArgs.safeParse(args)
+  if (!parsed.success) return undefined
+  return Object.values(ctx.folders).find(f => systemFolderOf(f) === parsed.data.systemFolder)?.id
+}
+
+export const LIBRARY_SYSTEM_FOLDER_OPEN = kit.defineScreenCommand({
+  id: "library-system-folder-open",
+  title: "Open the folder in the library",
+  run: (ctx, a, args: z.infer<typeof systemFolderArgs>) => {
+    const folder = systemFolderRowOf(ctx, args)
+    if (folder === undefined) return
+    const library = openLibrary(ctx, a)
+    if (library === SCREEN_REFUSED) return
+    updatePluginStateAtOf(a)(library, LIBRARY_FOLDER, () => folder)
+    const reset = resetPluginStateAtOf(a)
+    reset(library, LIBRARY_PICKED)
+    reset(library, LIBRARY_QUERY)
+  },
+  when: () => true,
+  accepts: (ctx, args) => systemFolderRowOf(ctx, args) !== undefined,
 })
 
 // 参照…（ページタブの＋のメニュー）: 書庫を開き（書庫を開くと同じ所に出す）、開いているブックに置く参照エントリの指す先を選び始める（検索していればやめ、選んでいる行は外す）。
