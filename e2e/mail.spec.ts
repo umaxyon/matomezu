@@ -442,7 +442,7 @@ test("AI がアンサーシートを開くとクエスチョン郵便が質問�
   expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await (await fromMenu(page, "郵便箱")).click()
   const tabs = mailboxPane(page).getByRole("tab")
-  await expect(tabs).toHaveText(["質問1", "AI", "人"])
+  await expect(tabs).toHaveText(["質問1", "AI", "人", "送信箱"])
   await expect(rows(page)).toHaveCount(0)
   await tabs.first().click()
   const row = rows(page).first()

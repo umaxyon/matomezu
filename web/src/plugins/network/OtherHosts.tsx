@@ -1,13 +1,13 @@
 // コントロールセンターの「ほかのホスト」の節（スロット below-participants に置く。「ホストとつなぐ」が入のときだけ）: 見出しの右に［↻］（つながりを確かめ直し、ワークルームの写しを取り直す）と、
 // つながっていないホストがあるときだけ片付けのアイコン（つながらないホストを片付けるダイアログ）と、［＋］（ホストをつなぐのダイアログ）、
 // ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、相手のアバター（無ければ人の絵）、利用者名（重なればホスト id の頭を添える）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目、
-// そのホストへの未配達のメッセージがあれば右端に封筒と数（押すと未配達のメッセージのダイアログ））。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
+// そのホストへの未配達のメッセージがあれば封筒と数（押すと未配達のメッセージのダイアログ）、右端に、そのホストの利用者へ郵便を書くボタン（ペンを添えた封筒。書くダイアログ））。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
 // ▸ を押すと行を開き、相手のワークルームの行（名前と作業中・空き、AI が生きていなければ薄くして応答なし。常駐が持つ相手の一覧の写しから。見るだけ）を出す。つながっていなければ「つながっていません」だけ。
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
 import { useEffect, useState } from "react"
 import { NO_STATE } from "../../plugin-api"
 import { useActions, useMessages, useRecords, useSetPluginStateById, useSettings } from "../../plugin-api/ui"
-import { NO_AVATAR } from "../base"
+import { NO_AVATAR, OUTBOX_LETTER_WRITE_DIALOG } from "../base"
 import {
   AvatarView,
   Band,
@@ -20,6 +20,8 @@ import {
   type PeerLive,
   useAskHosts,
   useHostPeers,
+  useOutboxLetterWritable,
+  WriteMailIcon,
 } from "../base/ui"
 import { PICKED_STATE } from "./control-center-ids"
 import { CLEAN_UP_HOSTS_DIALOG, HELD_MESSAGES_DIALOG, PAIRING_DIALOG } from "./dialogs"
@@ -46,6 +48,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
+  const writable = useOutboxLetterWritable()
   const setById = useSetPluginStateById()
   const records = useRecords(PAIRED_HOST.id, { where: [] })
   const rows = hostRows(records, pairedOf(useHostPeers()))
@@ -139,6 +142,16 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   {row.live.heldMessages.length}
                 </button>
               ) : null}
+              <button
+                type="button"
+                className={styles.write}
+                title={t("Write mail to {name}", { name: row.userLabel })}
+                aria-label={t("Write mail to {name}", { name: row.userLabel })}
+                disabled={!writable}
+                onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { addressee: row.record.hostId })}
+              >
+                <WriteMailIcon />
+              </button>
             </div>
             {opened.has(row.record.id) ? <Workrooms live={row.live} /> : null}
           </li>
