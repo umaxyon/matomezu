@@ -28,6 +28,24 @@ export const NEW_CHOICES = z
 
 export const QUESTION_TEXT = z.string().trim().min(1)
 
+export const MAX_SNIPPETS = 5
+
+// スニペット: 利用者に写させる文。文字どおりに見せて写すので、trim せず、\n も改行にしない
+const SNIPPET = z.strictObject({
+  text: z
+    .string()
+    .refine(t => t.trim() !== "", "a snippet must not be blank")
+    .describe("The text the user copies, exactly as written (kept as it is: a \\n stays a backslash and n)"),
+  label: z.string().trim().min(1).describe("A short heading shown above it (to tell snippets apart)").optional(),
+})
+
+export const SNIPPETS = z
+  .array(SNIPPET)
+  .min(1)
+  .max(MAX_SNIPPETS)
+  .describe(`Texts for the user to copy (such as a command), each in a box with a Copy button, ${MAX_SNIPPETS} at most`)
+export type QuestionSnippets = z.output<typeof SNIPPETS>
+
 const OPTION = NEW_OPTION.extend({ id: z.string().min(1) })
 
 export const CHOICES = z
@@ -41,10 +59,14 @@ const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => str
   options: choices.options.map(o => ({ id: makeId(), ...o })),
 })
 
-// 作るときも直すときも、質問文と選択肢を受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする）
-const write = (input: { question?: string; choices?: z.output<typeof NEW_CHOICES> | null }, makeId: () => string) => ({
+// 作るときも直すときも、質問文と選択肢とスニペットを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets を null にすると外す）
+const write = (
+  input: { question?: string; choices?: z.output<typeof NEW_CHOICES> | null; snippets?: QuestionSnippets | null },
+  makeId: () => string,
+) => ({
   fields: {
     ...(input.question === undefined ? {} : { question: input.question }),
+    ...(input.snippets === undefined ? {} : { snippets: input.snippets ?? undefined }),
     ...(input.choices === undefined
       ? {}
       : { choices: input.choices === null ? undefined : choicesWithIds(input.choices, makeId) }),
@@ -53,7 +75,11 @@ const write = (input: { question?: string; choices?: z.output<typeof NEW_CHOICES
 
 export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
   add: pageFieldsWay({
-    args: z.strictObject({ question: QUESTION_TEXT.describe("The question"), choices: NEW_CHOICES.optional() }),
+    args: z.strictObject({
+      question: QUESTION_TEXT.describe("The question"),
+      choices: NEW_CHOICES.optional(),
+      snippets: SNIPPETS.optional(),
+    }),
     write: (_page, input, makeId) => write(input, makeId),
   }),
   update: pageFieldsWay({
@@ -62,6 +88,7 @@ export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
       choices: NEW_CHOICES.nullable()
         .describe("The choices, replacing them (new ids are given); null removes them")
         .optional(),
+      snippets: SNIPPETS.nullable().describe("The snippets, replacing them; null removes them").optional(),
     }),
     write: (_page, input, makeId) => write(input, makeId),
   }),

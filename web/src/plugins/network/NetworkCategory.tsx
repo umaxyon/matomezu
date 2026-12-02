@@ -13,6 +13,7 @@ import {
   ActionButton,
   Choices,
   ChoiceText,
+  CopyButton,
   HelpButton,
   type HostEntrance,
   NO_FIREWALL,
@@ -31,7 +32,7 @@ import {
 import { PORT_REPICK_DIALOG } from "./dialogs"
 import { shownHostKey } from "./hosts"
 import { kit } from "./kit"
-import { CopyButton, LanEntranceRows } from "./LanEntrance"
+import { LanEntranceRows } from "./LanEntrance"
 import styles from "./NetworkCategory.module.css"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 

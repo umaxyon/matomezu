@@ -21,12 +21,16 @@ export function BirdToolLayer() {
 
 // 鳥の道具が受けない所（スタンドのレイヤーの中）
 const STAND_LAYER = "[data-stand-layer]"
+// ビューの操作の所（ペインの切り替えのツールバーなど）。アンカーの外にあれば、鳥の道具は受けず、いつもどおり押せる
+const CONTROL = "button, a[href], [role=toolbar]"
 
 // 押した要素 target が、鳥の道具の受ける所なら、その物のアンカーの id（アンカーの無い所なら null）。受けない所なら undefined
 function pressedAnchor(target: EventTarget | null): string | null | undefined {
   const el = target instanceof Element ? target : null
   if (!el || el.closest(STAND_LAYER)) return undefined
-  return anchorOf(el) ?? null
+  const anchor = anchorOf(el)
+  if (anchor === undefined && el.closest(CONTROL)) return undefined
+  return anchor ?? null
 }
 
 // 左ボタンで押したのと、その続き（離す・クリック・ダブルクリック）
