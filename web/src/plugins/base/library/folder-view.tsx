@@ -6,19 +6,22 @@ import { problem } from "../../../core/errors"
 import { defineWidget } from "../../../ui/layout"
 import type { UiCatalogCheckDef } from "../../../ui/plugin"
 import { kit } from "../kit"
+import { type PlaceInSlot, placeIn } from "../utils/place-in"
 
 export const SYSTEM_FOLDER_VIEW = kit.name("system-folder-view")
 
-// システムフォルダ folder の中身の代わりに出すビューのウィジェット（folder の持ち主のプラグインだけが書ける。opens はビューが開けるスロット）
+// システムフォルダ folder の中身の代わりに出すビューのウィジェット（folder の持ち主のプラグインだけが書ける。opens はビューが開けるスロット。追加プラグインは、既定の UI マッピングに置く所を place に書く）
 export const defineSystemFolderView = <const Id extends string>(def: {
   id: Id
   folder: string
   opens?: readonly SlotId[]
+  place?: PlaceInSlot
   view: () => ReactNode
 }) =>
   defineWidget({
     id: def.id,
     slots: [SYSTEM_FOLDER_VIEW],
+    ...(def.place ? { place: placeIn(SYSTEM_FOLDER_VIEW, def.place) } : {}),
     forKind: def.folder,
     ...(def.opens ? { opens: def.opens } : {}),
     view: def.view,

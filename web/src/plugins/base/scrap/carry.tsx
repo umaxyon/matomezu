@@ -28,7 +28,7 @@ export function ScrapCarry() {
     const back = () => {
       actions.stopPlacing()
       resetRelease()
-      actions.openDialog(SCRAP_PREVIEW_DIALOG.id, { record: shown.record, library: shown.library, places: true })
+      actions.openDialog(SCRAP_PREVIEW_DIALOG.id, { record: shown.record, places: true })
     }
     // 離したあと（ページのビューが置いたあと）
     const released = () => {

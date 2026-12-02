@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
 import { fail } from "../../../core/errors"
 import { useInDialogView } from "../../../ui/dialog-view-scope"
 import { useMatomezuState } from "../../../ui/store-context"
+import { EmojiText } from "../text/EmojiText"
 import styles from "./Dialog.module.css"
 
 // 上辺をずらすときに残す、画面の上下の端との間
@@ -117,7 +118,9 @@ export function Dialog({
         }
       >
         <div className={styles.head}>
-          <h2 className={styles.title}>{title}</h2>
+          <h2 className={styles.title}>
+            <EmojiText text={title} />
+          </h2>
           {aside}
           {actions && <div className={styles.headActions}>{actions}</div>}
         </div>

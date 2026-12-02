@@ -7,10 +7,9 @@
 import { kit } from "../kit"
 import type { ViewAt } from "../zoom"
 
-// プレビューのダイアログ: スクラップのレコード record、開いた書庫のスクリーン library。places は、開いたステージに置けるか（false なら書庫のスクリーンに開き、見るだけ）
+// プレビューのダイアログ: スクラップのレコード record。places は、開いたステージに置けるか（false なら書庫のスクリーンに開き、見るだけ）
 export interface ScrapPreviewArgs {
   record: string
-  library: string
   places: boolean
 }
 export const SCRAP_PREVIEW_DIALOG = kit.defineDialogWith<ScrapPreviewArgs>()({ id: "scrap-preview" })
