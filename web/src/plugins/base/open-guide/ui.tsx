@@ -80,7 +80,7 @@ function CodeEntry() {
 // matomezu open の案内とコピー（このマシンのブラウザ）
 function OpenCommand() {
   const t = useMessages(kit)
-  const { copied, copy } = useCopied()
+  const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} open`
   return (
     <>
@@ -91,7 +91,7 @@ function OpenCommand() {
           <span className={styles.dot} />
           <span className={styles.dot} />
           <button type="button" className={styles.copy} onClick={() => copy(command)}>
-            {t(COPY_LABELS[copied])}
+            {copyLabel}
           </button>
         </div>
         <div className={styles.line}>
@@ -102,7 +102,5 @@ function OpenCommand() {
     </>
   )
 }
-
-const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } as const
 
 export const OPEN_GUIDE = defineWidget({ id: kit.name("open-guide"), slots: ["root"], view: OpenGuide })

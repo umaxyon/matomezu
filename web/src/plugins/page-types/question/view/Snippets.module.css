@@ -1,0 +1,36 @@
+/* スニペットを縦に並べる */
+.snippets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* スニペットの枠 */
+.snippet {
+  padding: 10px 12px;
+  border: 1.5px solid var(--theme-accent);
+  border-radius: 10px;
+}
+.label {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: bold;
+}
+/* 文と［コピー］: 文は残りの幅で折り返し、ボタンは右上 */
+.body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--question-line);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
