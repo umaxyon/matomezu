@@ -2,7 +2,7 @@
 // テーマはページのタイプが使えるテーマから選ぶ（theme-types.ts。ページのタイプの既定のテーマを選べば値を消す）。紙の色は色を選ぶポップアップで、背景の見本か好きな色を選ぶ（「なし」はテーマの紙の色）
 
 import { useMemo } from "react"
-import { withSettings } from "../../../core/book"
+import { RESET_SETTING, withSettings } from "../../../core/book"
 import { pageType } from "../../../core/core-catalog"
 import { NOT_SET } from "../../../core/def/setting"
 import { NO_PAGE } from "../../../core/stage"
@@ -51,7 +51,7 @@ export function PaperColorSetting({ label, value, page, onChange, onReset }: Set
   // 「なし」のときの紙の色: 選んでいるテーマの紙の色
   const none = useMemo(() => {
     if (page === NO_PAGE) return "#ffffff"
-    const paper = pageTokens(catalog, withSettings(page, { [PAGE_PAPER_COLOR.id]: null })).paper
+    const paper = pageTokens(catalog, withSettings(page, { [PAGE_PAPER_COLOR.id]: RESET_SETTING })).paper
     return paper ? shadeOf(paper, dark) : "#ffffff"
   }, [catalog, page, dark])
   const swatches = PAPER_PRESETS.map(hex => ({ name: hex, hex, label: hex }))

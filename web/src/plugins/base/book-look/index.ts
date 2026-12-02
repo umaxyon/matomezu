@@ -2,7 +2,7 @@
 // アクション pages-update（ブックのページの設定の項目を、まとめて変える）。テーマと紙の色はページの設定の項目（look.ts）で、選んだタイプのページだけが持つ
 
 import { z } from "zod"
-import { findPage, NO_PAGE, pagesOf, putPage, withSettings } from "../../../core/book"
+import { findPage, NO_PAGE, pagesOf, putPage, settingsFromArgs, withSettings } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import type { Book } from "../../../core/schema/book"
@@ -30,7 +30,7 @@ export function withOutermostSettings<T extends object>(
   group: SettingGroup = "general",
 ): T | Declined {
   const parsed = (outermostSettingsPatch(catalog, group) ?? z.strictObject({})).safeParse(settings)
-  if (parsed.success) return withSettings<T>(holder, parsed.data as Record<string, unknown>)
+  if (parsed.success) return withSettings<T>(holder, settingsFromArgs(parsed.data))
   const reasons = parsed.error.issues.map(issue =>
     issue.code === "unrecognized_keys"
       ? issue.keys.map(key => `${key} is not a setting this action changes${elsewhere(catalog, key, group)}`).join("; ")
