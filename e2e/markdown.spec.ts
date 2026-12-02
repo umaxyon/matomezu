@@ -1,6 +1,7 @@
 // マークダウンのページ（@matomezu/markdown）: 紙を置かず、ソースとプレビューのペインを（選んでいなければ空のページは左右、本文のあるページはプレビューだけで）開く。上の行のボタンで並べ方を変え、見出しのドラッグで入れ替え、境目のドラッグで大きさを変え（どれも読み直しても戻る）、右クリックでページの設定を開く
-import { pageIn } from "./books"
+
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { pageIn } from "./helpers/books"
 import { TO_TEXT_START } from "./helpers/keys"
 import { addPage, newMarkdownBook } from "./helpers/new-book"
 import { backToBook, openGeneral, openSettings, settingsDialog } from "./helpers/settings"

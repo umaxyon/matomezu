@@ -5,9 +5,8 @@ import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from ".
 import { expect, test } from "./fixtures"
 import { dropFiles } from "./helpers/files"
 import { openLibraryScreen } from "./helpers/library"
-import { panel } from "./helpers/note"
-import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
+import { leftSidePanel, rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { bookScreenUrl } from "./helpers/url"
 
@@ -104,8 +103,8 @@ test("画像のページの印刷は、画像を読み終えるまで印刷の�
   await home.getByRole("button", { name: "画像", exact: true }).dblclick()
   await page.getByRole("list", { name: "画像 の中身" }).getByRole("button", { name: "待つ", exact: true }).dblclick()
   await pickFromMenu(page, "印刷プレビュー")
-  await expect(panel(page)).toContainText("印刷プレビュー")
-  const print = panel(page).getByRole("button", { name: "印刷", exact: true })
+  await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
+  const print = rightSidePanel(page).getByRole("button", { name: "印刷", exact: true })
   await expect(page.locator("[data-sheet]")).toHaveCount(1)
   await expect(print).toBeDisabled()
   release()
@@ -151,7 +150,7 @@ test.describe("画像のページのスクラップ", () => {
     const tabs = (await page.locator("[data-page-tabs]").first().boundingBox())!
     await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
     await page.getByRole("button", { name: "スクラップトレイを開く" }).click()
-    const rows = leftPanel(page).locator("[data-scrap-row]")
+    const rows = leftSidePanel(page).locator("[data-scrap-row]")
     await expect(rows).toHaveCount(2) // 書庫から作った物と、切り抜いた物
     await rows.first().getByRole("button").first().click()
     const at = await onPaper(page, 250, 300)

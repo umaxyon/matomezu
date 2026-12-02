@@ -3,6 +3,7 @@
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
@@ -37,8 +38,6 @@ async function setupOnBoard(page: Page, word: string) {
   return made
 }
 
-const panel = (page: Page) => page.locator("[data-left-side-panel]")
-
 test("虫メガネで左サイドパネルに横断検索が開き、全文で打つと横断検索の当たりが並び、押すとチケットスクリーンが開いてもパネルは開いたまま", async ({
   page,
 }) => {
@@ -46,7 +45,7 @@ test("虫メガネで左サイドパネルに横断検索が開き、全文で�
   const { hit } = await setup(page, word)
   const opener = page.getByRole("button", { name: "横断検索" })
   await opener.click()
-  const side = panel(page)
+  const side = leftSidePanel(page)
   // もう一度押すと閉じる
   await opener.click()
   await expect(side.getByRole("textbox", { name: "検索する言葉" })).toHaveCount(0)
@@ -69,7 +68,7 @@ test("コントロールセンターで Ctrl+Shift+F を押すと横断検索が
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const words = panel(page).getByRole("textbox", { name: "検索する言葉" })
+  const words = leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" })
   await expect(page.getByRole("button", { name: "横断検索" })).toBeVisible()
   await page.keyboard.press("ControlOrMeta+Shift+F")
   await expect(words).toBeFocused()
@@ -81,7 +80,7 @@ test("コントロールセンターで Ctrl+Shift+F を押すと横断検索が
 test("開き直すと、チケットモードが残した言葉が検索する言葉の入力に戻り、全部選ばれている", async ({ page }) => {
   const word = `えらぶ${Date.now()}`
   const { other } = await setupOnBoard(page, word)
-  const words = panel(page).getByRole("textbox", { name: "検索する言葉" })
+  const words = leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" })
   // ボードが出るまでは、画面がキーを受けていない
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
   await page.keyboard.press("ControlOrMeta+Shift+F")
@@ -106,7 +105,7 @@ test("チケットモードは、パネルを開いたままボードを絞り�
   const { hit, other } = await setupOnBoard(page, word)
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
   await page.getByRole("button", { name: "横断検索" }).click()
-  const side = panel(page)
+  const side = leftSidePanel(page)
   await expect(side.getByRole("button", { name: "チケット" })).toHaveAttribute("aria-pressed", "true")
   await side.getByRole("textbox", { name: "検索する言葉" }).fill(word)
   // パネルを開いたまま、ボードが絞られて見える
@@ -141,10 +140,10 @@ test("絞っている間だけ題の帯に押した状態のろうとが出て�
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   await expect(indicator).toHaveCount(0)
   await page.getByRole("button", { name: "横断検索" }).click()
-  await panel(page).getByRole("textbox", { name: "検索する言葉" }).fill(word)
+  await leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" }).fill(word)
   await expect(page.locator(`[data-card="${other}"]`)).toHaveCount(0)
   await page.keyboard.press("Escape")
-  await expect(panel(page).getByRole("textbox", { name: "検索する言葉" })).toHaveCount(0)
+  await expect(leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" })).toHaveCount(0)
   // 絵は線だけ（塗らない）。押すと絞りが解け、ろうとも消える
   expect(await indicator.locator("svg").evaluate(e => getComputedStyle(e).fill)).toBe("none")
   await indicator.click()
@@ -162,7 +161,7 @@ test("パネルを開いたまま、ろうとや「検索中」の × で絞り�
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   const mark = page.getByRole("status").filter({ hasText: "検索中" })
   await page.getByRole("button", { name: "横断検索" }).click()
-  const box = panel(page).getByRole("textbox", { name: "検索する言葉" })
+  const box = leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" })
   // ろうとで解くと、入力の言葉も消える
   await box.fill(word)
   await expect(page.locator(`[data-card="${other}"]`)).toHaveCount(0)
@@ -196,7 +195,7 @@ test("コンテンツエリアに書庫が出ていても、チケットモー�
   await openLibraryScreen(page)
   await expect(page.getByRole("button", { name: "書庫", exact: true }).first()).toHaveAttribute("aria-pressed", "true")
   await page.getByRole("button", { name: "横断検索" }).click()
-  await panel(page).getByRole("textbox", { name: "検索する言葉" }).fill(label)
+  await leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" }).fill(label)
   // コンテンツエリアの書庫の表示が引っ込み、プロジェクトの表示が出て、番号に当たったチケットのカードが見える
   // （打つのを待ってから常駐に問い合わせ、答えで絞ってから表示が替わる。重いときは 5 秒を超えるので長く待つ）
   await expect(page.getByRole("button", { name: "プロジェクト" }).first()).toHaveAttribute("aria-pressed", "true", {
@@ -219,7 +218,7 @@ test("全文モードで続けて別のチケットを開いても、スクリ�
     args: { project: first.id, name: `${word}の二枚目`, lane },
   })
   await page.getByRole("button", { name: "横断検索" }).click()
-  const side = panel(page)
+  const side = leftSidePanel(page)
   await side.getByRole("button", { name: "全文" }).click()
   await side.getByRole("textbox", { name: "検索する言葉" }).fill(word)
   await expect(side.locator("mark").first()).toHaveText(new RegExp(word, "i"))
