@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import { assetsInUse } from "../../../web/src/core/assets"
-import type { Received } from "../../../web/src/core/def/action"
+import type { Received } from "../../../web/src/core/def/payload"
 import { unattendedReceivers } from "../../../web/src/core/hosts"
 import { performIn } from "../../../web/src/core/perform-world"
 import { NO_SETTINGS } from "../../../web/src/core/settings"

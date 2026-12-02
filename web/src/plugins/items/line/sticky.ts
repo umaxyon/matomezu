@@ -3,7 +3,7 @@
 import type { Rect } from "../../../plugin-api"
 import type { DrawnLine } from "./drawn"
 import type { PlacedLine } from "./placed"
-import type { EndMemory } from "./route"
+import type { EndMemory } from "./route-shape"
 
 export interface StickyScene {
   lines: readonly PlacedLine[] // 描くページの線

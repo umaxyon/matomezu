@@ -1,11 +1,11 @@
-// 書庫の画面のツリー: 描いた行の並びが、キーの矢印が使う並び（outline.ts の treeRowsOf）と同じ
+// 書庫の画面のツリー: 描いた行の並びが、キーの矢印が使う並び（tree.ts の treeRowsOf）と同じ
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { HOME_ID } from "../../../web/src/core/folders"
-import { treeRowsOf } from "../../../web/src/plugins/base/library/outline"
 import { LIBRARY_TREE_WIDTH, LIBRARY_UNFOLDED } from "../../../web/src/plugins/base/library/state"
+import { treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { DEFAULT_TREE_WIDTH } from "../../../web/src/plugins/base/library/tree-width"
 import { NO_DESKS } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"

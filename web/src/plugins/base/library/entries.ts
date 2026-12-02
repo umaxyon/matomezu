@@ -2,18 +2,8 @@
 
 import { typesAndPaperHold } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import {
-  type EntryKind,
-  freeTitle,
-  isWithin,
-  type MoveRefusal,
-  type Naming,
-  placeOf,
-  removedEntry,
-  retitled,
-  titleOf,
-  titlesIn,
-} from "../../../core/entries"
+import { type EntryKind, isWithin, type MoveRefusal, placeOf, removedEntry } from "../../../core/entries"
+import { freeTitle, type Naming, retitled, titleOf, titlesIn } from "../../../core/entry-titles"
 import {
   type AnyEntryRef,
   type Folder,

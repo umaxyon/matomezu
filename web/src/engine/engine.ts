@@ -67,17 +67,9 @@ import {
   subjectRolesOf,
   unlistedOf,
 } from "./records"
-import {
-  handoffDue,
-  isChosenAdminWorkroom,
-  joinedText,
-  leftTitle,
-  myWorkdesk,
-  windowWarningLines,
-  workroomActivities,
-  workTitle,
-} from "./texts"
+import { joinedText, leftTitle, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
+import { handoffDue, isChosenAdminWorkroom, myWorkdesk, workroomActivities, workTitle } from "./workrooms"
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
@@ -463,7 +455,7 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuWarningLines?: (warnings: string) => string }).matomezuWarningLines = warnings =>
   windowWarningLines(warnings)
 
-// 書庫を今の機能台帳に合わせて整える: 読めない物を読めない物のフォルダへ移し、読めるようになった物を戻す（core/unreadable.ts の settleLibrary。名前は利用者の設定 settings の言語で比べる。移した時刻は now）。
+// 書庫を今の機能台帳に合わせて整える: 読めない物を読めない物のフォルダへ移し、読めるようになった物を戻す（core/library-settle.ts の settleLibrary。名前は利用者の設定 settings の言語で比べる。移した時刻は now）。
 // 常駐が起動したときと機能台帳が変わったときに、置き場所の行の全部 pages・folders で呼ぶ。返すのは、書く行の変わり（engine の Output の pages・folders と同じ形）と、
 // 移した物（id と理由の番号）と戻した物の id と、名前に番号を付けた物（id と付けた名前）と、そのあとの warning W032 の 1 行（読めない物が無ければ空）と、
 // そのあとの読めない物のフォルダの直下の物ごとの、原因の定義のプラグイン（owners。library.ts の unreadableOwnersOf）。
@@ -499,7 +491,7 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuSettleFailed?: (reason: string) => string }).matomezuSettleFailed = reason =>
   settleFailedLine(reason)
 
-// 読めない物のフォルダの直下の物 id を完全に消す行の変わり（core/unreadable.ts の purgedRows）と、そのあとの warning W032 の 1 行。直下に無ければ none
+// 読めない物のフォルダの直下の物 id を完全に消す行の変わり（core/library-settle.ts の purgedRows）と、そのあとの warning W032 の 1 行。直下に無ければ none
 ;(globalThis as { matomezuPurgedRows?: (pages: string, folders: string, id: string) => string }).matomezuPurgedRows = (
   pages,
   folders,

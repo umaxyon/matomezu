@@ -11,7 +11,7 @@ import {
   reparentedAt,
   reparentTarget,
   STAY,
-} from "../../../web/src/plugins/paper/placing/items"
+} from "../../../web/src/plugins/paper/placing/reparent"
 import { dragLook } from "../../../web/src/plugins/paper/placing/shown"
 import { drawingPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"

@@ -1,19 +1,9 @@
-// ブックを変える: ブックの設定のダイアログと、それを開くコマンド。アクション book-update（ブックの名前と、ブックが持つ設定の項目 settings。plugins/base/book-settings）と、
+// ブックを変える: ブックの設定のダイアログと、それを開くコマンド（ブックの名前と設定の項目を変えるアクション book-update は plugins/base/book-settings）と、
 // アクション pages-update（ブックのページの設定の項目を、まとめて変える）。テーマと紙の色はページの設定の項目（look.ts）で、選んだタイプのページだけが持つ
 
 import { z } from "zod"
-import { findPage, NO_PAGE, pagesOf, putPage, withSettings } from "../../../core/book"
-import type { CoreCatalog } from "../../../core/core-catalog"
-import type { Declined } from "../../../core/def/action"
-import type { Book } from "../../../core/schema/book"
-import {
-  groupOf,
-  outermostSettingsPatch,
-  type SettingGroup,
-  settingsArgs,
-  settingsFromArgs,
-  settleBook,
-} from "../book-settings"
+import { findPage, NO_PAGE, pagesOf, putPage } from "../../../core/book"
+import { BOOK_UPDATE, settingsArgs, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK } from "../lock"
 import { pageProblems } from "../pages/page-problems"
@@ -22,57 +12,6 @@ import { withPageSettings } from "./page-settings"
 export { PAGE_PAPER_COLOR, PAGE_THEME, pageTheme } from "./look"
 
 export { resolveTokens } from "./tokens"
-
-const ARGS = z.strictObject({
-  title: z.string().trim().min(1).optional(),
-  settings: z.record(z.string(), z.unknown()).optional(), // ブックが持つ設定の項目（印刷プレビューの組を除く。形は機能台帳で決まるので AI には describeArgs で見せる）
-})
-
-// ステージエントリ holder に、ステージエントリが持つ設定の項目 settings（組 group の項目だけ。null は消す）を当てた物（book-update と print-preview-update が使う）。
-// 組に無い項目や形に合わない値があれば、どの項目かを添えて断る
-export function withOutermostSettings<T extends object>(
-  catalog: CoreCatalog,
-  holder: T,
-  settings: unknown,
-  group: SettingGroup = "general",
-): T | Declined {
-  const parsed = (outermostSettingsPatch(catalog, group) ?? z.strictObject({})).safeParse(settings)
-  if (parsed.success) return withSettings<T>(holder, settingsFromArgs(parsed.data))
-  const reasons = parsed.error.issues.map(issue =>
-    issue.code === "unrecognized_keys"
-      ? issue.keys.map(key => `${key} is not a setting this action changes${elsewhere(catalog, key, group)}`).join("; ")
-      : `${issue.path.map(String).join(".")}: ${issue.message}`,
-  )
-  return { declined: reasons.join("; ") }
-}
-
-// 項目 id が、組 group でない、ステージエントリが持つ設定の項目なら、どちらの組かの添え書き
-function elsewhere(catalog: CoreCatalog, id: string, group: SettingGroup): string {
-  const def = catalog.settings.get(id)
-  if (def?.holder !== "outermost" || groupOf(def) === group) return ""
-  return def.printPreview ? " (it is a print preview setting)" : " (it is not a print preview setting)"
-}
-
-// 渡した項目だけを変える。名前は前後の空白を除いて 1 字以上（空にはできない）。
-// settings はブックが持つ設定の項目だけ（形に合わない・印刷プレビューの設定の項目（printPreview）なら、どの項目かを添えて断る。印刷プレビューの設定は print-preview-update が変える。null は消す）
-export const BOOK_UPDATE = kit.defineAction({
-  id: "book-update",
-  attach: { books: true },
-  aiDescription:
-    "Change a book: title (not empty) and settings, the ones a book holds, keyed by the setting's id. Only what is given changes; null removes a setting (back to its default). The look of pages (theme, paper color and so on) belongs to each page: change it with page-update, or for many pages at once with pages-update. The print preview settings are changed by @matomezu/base:print-preview-update, not here (refused).",
-  title: "Change book",
-  target: "book",
-  permissionScope: "book",
-  args: ARGS,
-  describeArgs: catalog =>
-    ARGS.extend({ settings: (outermostSettingsPatch(catalog) ?? z.strictObject({})).optional() }),
-  run: (book, args, ctx) => {
-    const next: Book = args.title === undefined ? book : { ...book, title: args.title }
-    if (args.settings === undefined) return { next, result: null }
-    const settled = withOutermostSettings(ctx.catalog, next, args.settings)
-    return "declined" in settled ? settled : { next: settled, result: null }
-  },
-})
 
 const PAGES_ARGS = z.strictObject({
   pages: z.union([z.literal("all"), z.array(z.string().min(1)).min(1)]), // 変えるページ: ブックの全部（all）か、ページの id の並び
