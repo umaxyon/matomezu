@@ -79,3 +79,89 @@ test("鳥の道具の間も、ホイールは下のリストの行の並びを�
   await expect.poll(() => rows.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
   expect(await paper.boundingBox()).toEqual(before)
 })
+
+test("鳥の道具で押したまま動かすと四角で囲み、全部入った物（入れ子なら一番外の物だけ）に付けるスタンドが出る。物の上から引き始めてもよい", async ({
+  page,
+}) => {
+  const ai = await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  await addBox(page, 420, 150, "二")
+  await addBox(page, 200, 400, "三")
+  await addBox(page, 450, 600, "四")
+  const at = await onPaper(page, 800, 800)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await pickTool(page, "鳥ツール")
+
+  // 「一」の上から「二」の右下まで囲む（「三」は入らない）
+  const one = (await items(page).filter({ hasText: "一" }).boundingBox())!
+  const two = (await items(page).filter({ hasText: "二" }).boundingBox())!
+  await page.mouse.move(one.x - 10, one.y - 10)
+  await page.mouse.down()
+  await page.mouse.move(two.x + two.width + 10, two.y + two.height + 10, { steps: 8 })
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(2)
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("この二つ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+
+  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as { page: string }
+  const read = (await (await page.request.get(`/api/ai/pages/${view.page}`, { headers: ai })).json()) as {
+    annotations: { anchors: string[] }[]
+    page: { items: { id: string }[] }
+  }
+  const idOf = (text: string) => read.page.items.find(i => JSON.stringify(i).includes(text))?.id
+  expect([...(read.annotations[0]?.anchors ?? [])].sort()).toEqual([idOf("一"), idOf("二")].sort())
+
+  // 物（「三」）の上から引き始めても、押した物を選ばずに囲む（「三」は全部は入らないので付かない）
+  const three = (await items(page).filter({ hasText: "三" }).boundingBox())!
+  const four = (await items(page).filter({ hasText: "四" }).boundingBox())!
+  await page.mouse.move(three.x + three.width - 3, three.y + three.height - 3)
+  await page.mouse.down()
+  await page.mouse.move(four.x + four.width + 10, four.y + four.height + 10, { steps: 8 })
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(1)
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("四だけ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const again = (await (await page.request.get(`/api/ai/pages/${view.page}`, { headers: ai })).json()) as {
+    annotations: { anchors: string[] }[]
+  }
+  expect(again.annotations[1]?.anchors).toEqual([idOf("四")])
+})
+
+test("四角で囲むとき、リストの行の並びのスクロールで隠れた行は入らない", async ({ page }) => {
+  const ai = await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  const list = await addList(page, "多い")
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await addRow(page, list, `行 ${n}`)
+  const rows = list.locator("ul").locator("..")
+  const at = await onPaper(page, 600, 450)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await pickTool(page, "鳥ツール")
+  // 行の並びは下までスクロールしていて、上の行は隠れている。並びの下の端の少し上から、上へ大きくはみ出して囲む
+  const r = (await rows.boundingBox())!
+  const bottom = r.y + r.height - 2
+  const tops = await list
+    .locator("ul [data-anchor]")
+    .evaluateAll(els => els.map(el => [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom]))
+  expect(tops.filter(([, b]) => (b ?? 0) <= r.y).length).toBeGreaterThan(0)
+  // 右下（紙の上）から引き始めて、左上へ（ステージの外まで）
+  await page.mouse.move(r.x + r.width + 5, bottom)
+  await page.mouse.down()
+  await page.mouse.move(r.x - 5, 1, { steps: 8 })
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("見えている行")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as { page: string }
+  const read = (await (await page.request.get(`/api/ai/pages/${view.page}`, { headers: ai })).json()) as {
+    annotations: { anchors: string[] }[]
+  }
+  const shown = tops.filter(([t, b]) => (t ?? 0) >= r.y - 1 && (b ?? 0) <= bottom).length
+  expect(shown).toBeGreaterThan(0)
+  expect(read.annotations[0]?.anchors.length).toBe(shown)
+})
