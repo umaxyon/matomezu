@@ -5,10 +5,10 @@ import type { MessageMap } from "../../../core/i18n/messages"
 type Clash<A, B> = {
   [K in keyof A & keyof B]: [A[K]] extends [B[K]] ? ([B[K]] extends [A[K]] ? never : K) : K
 }[keyof A & keyof B]
-// 並びの表で、前のどれかの表と同じ鍵に違う訳を書いた鍵（Seen は前の表を重ねたもの）
-type Clashes<T extends readonly unknown[], Seen = unknown> = T extends readonly [infer H, ...infer R]
-  ? Clash<Seen, H> | Clashes<R, Seen & H>
-  : never
+// 並びの表で、前のどれかの表と同じ鍵に違う訳を書いた鍵（Seen は前の表を重ねたもの、Found はそれまでに見つけた鍵。末尾で呼び直すので、表が多くても型が深くなりすぎない）
+type Clashes<T extends readonly unknown[], Seen = unknown, Found = never> = T extends readonly [infer H, ...infer R]
+  ? Clashes<R, Seen & H, Found | Clash<Seen, H>>
+  : Found
 // 並びの表を重ねたもの
 type Joined<T extends readonly unknown[], Seen = unknown> = T extends readonly [infer H, ...infer R]
   ? Joined<R, Seen & H>

@@ -1,10 +1,17 @@
 // クエスチョンのページのタイプ: クエスチョンのページ 1 枚が 1 つの質問で、いつもクエスチョン（このタイプのバインダ）に入る。AI だけが書く（base の認可ステップ question-by-ai が、答えの形を書いたタイプとして守る）。
-// 名前が問いの見出し、フィールドが質問文と選択肢（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
+// 名前が問いの見出し、フィールドが質問文と選択肢とスニペット（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
 import { z } from "zod"
 import type { ItemPage } from "../../../plugin-api"
 import { DOCUMENT_THEME_TYPE, NO_ANSWER, PAPER_IDS, type Scrap, ScrapSchema } from "../../base"
-import { CHOICES, pageFieldsInput, QUESTION_TEXT, type QuestionChoices } from "./fields"
+import {
+  CHOICES,
+  pageFieldsInput,
+  QUESTION_TEXT,
+  type QuestionChoices,
+  type QuestionSnippets,
+  SNIPPETS,
+} from "./fields"
 import { kit } from "./kit"
 
 export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
@@ -49,6 +56,12 @@ export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
+// ページ page のスニペット（無いか形に合わなければ空）
+export const snippetsOf = (page: ItemPage): QuestionSnippets => {
+  const parsed = SNIPPETS.safeParse((page as { snippets?: unknown }).snippets)
+  return parsed.success ? parsed.data : []
+}
+
 // 答え answer が、ページ page の今の選択肢に合わない理由（合えば null。答えが無くても送れる）
 function answerProblem(page: ItemPage, answer: unknown): string | null {
   if (answer === NO_ANSWER) return null
@@ -88,6 +101,7 @@ export const QUESTION = kit.definePageType({
   fields: {
     question: QUESTION_TEXT.describe("The question"),
     choices: CHOICES.describe("The choices, each with its id (none: the user only writes an answer)").optional(),
+    snippets: SNIPPETS.optional(),
   },
   items: { allowed: [SCRAP_BOX] },
   holds,

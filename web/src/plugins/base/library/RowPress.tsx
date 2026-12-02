@@ -1,5 +1,5 @@
 // 書庫の行の押し方: ブックスクリーンに開く行（ページの在るブックと、ブックの中のページ）は、クリックで「開く／分割で開く」の吹き出し、
-// ダブルクリックで開く。ほかの行は、クリックで行う事とダブルクリックで開く事だけ（書庫の右の枠・ツリー・検索の結果が共に使う）。
+// ダブルクリックで開く。ほかの行は、クリックで行う事とダブルクリックで開く事だけ（書庫の中身の一覧・ツリー・検索の結果が共に使う）。
 // 参照エントリを置くために選んでいる間は、選べる行はクリックで［参照を置く］か［ここに置く］の吹き出し、ダブルクリックで置く。ほかの行は、クリックで行う事とダブルクリック（中へ入る物は入る）だけで、
 // 選べず中へも入らない行は薄く描く（faded）
 import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from "react"
@@ -15,8 +15,8 @@ import { useBookOpenChoice } from "../window/useBookOpenChoice"
 import { useScreenSplit } from "../window/useScreenSplit"
 import { LIBRARY_CHOOSE_PLACE } from "./commands"
 import { useChooseOf, useWorkdesks } from "./hooks"
+import type { LibraryRow } from "./library-rows"
 import { type BookOpened, bookOpenedFrom } from "./open-target"
-import type { LibraryRow } from "./outline"
 import { LIBRARY_SCREEN } from "./screen"
 
 // 書庫の行 row を開くと出すブックとページ（bookOpenedFrom）と、ブックスクリーンと上下に並んでいるか（beside）。

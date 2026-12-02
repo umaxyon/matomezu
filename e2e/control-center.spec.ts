@@ -6,7 +6,7 @@ import { openLibraryScreen } from "./helpers/library"
 const NOW = "2026-11-12T00:00:00.000Z"
 
 // AI を 1 人参加させ、名前・鳥のワークルームに受け入れる（セッション id を運ぶ AI なので、受け入れた直後から準備中でない）。aiUi は MCP が添える AI の UI
-async function member(page: Page, name: string, bird: string, aiUi?: string) {
+async function participant(page: Page, name: string, bird: string, aiUi?: string) {
   const joined = (await (
     await page.request.post("/api/ai/join", {
       headers: aiAuth(),
@@ -121,8 +121,8 @@ test("ワークルームの一覧は管理者が先頭で、選ぶと枠に情�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const a = await member(page, "sub_a", "inko")
-  await member(page, "sub_b", "buncho", "desktop")
+  const a = await participant(page, "sub_a", "inko")
+  await participant(page, "sub_b", "buncho", "desktop")
   await page.request.get("/api/ai/books?projects=default", {
     headers: { ...aiAuth(), "X-Matomezu-Participant": a.participant },
   })
@@ -151,8 +151,8 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await member(page, "sub_a", "inko")
-  await member(page, "sub_b", "buncho")
+  await participant(page, "sub_a", "inko")
+  await participant(page, "sub_b", "buncho")
   await expect(rows(page)).toHaveCount(2)
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "退室" }).click()
@@ -194,8 +194,8 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const a = await member(page, "sub_a", "inko")
-  await member(page, "sub_b", "buncho")
+  const a = await participant(page, "sub_a", "inko")
+  await participant(page, "sub_b", "buncho")
   await page.request.post("/api/ai/talked", { headers: aiAuth(), data: { sessionId: "s-sub_a", refreshable: true } })
   const question = "コンテキストをクリアする指示を送りますか？"
   // 名乗っていない参加者: ダイアログは開くが、送るは押せない
@@ -234,8 +234,8 @@ test("起動し直さないと更新が入らない参加者は、枠の王冠�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await member(page, "sub_a", "inko")
-  await member(page, "sub_b", "buncho")
+  await participant(page, "sub_a", "inko")
+  await participant(page, "sub_b", "buncho")
   await page.request.post("/api/ai/talked", {
     headers: aiAuth(),
     data: { sessionId: "s-sub_b", pendingUpdate: "restart", installed: "r1/m1" },

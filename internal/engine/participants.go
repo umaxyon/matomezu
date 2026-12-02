@@ -117,11 +117,20 @@ func (e *Engine) WorkroomActivities(workrooms []string, src Source) (out map[str
 	return out, err
 }
 
-// MyWorkdesk は、AI のワークルームの作業机（base の myWorkdeskIn）: ワークルームのフォルダの id（無ければ空）、ワーカーブックの id（まだ無ければ空）、参加の文に足す英語の文
+// MyWorkdesk は、AI のワークルームの作業机（base の myWorkdeskIn）: ワークルームのフォルダの id（無ければ空）、ワーカーブックの id（まだ無ければ空）、
+// 作業中なら取り組んでいる作業のレコード（空きなら nil）、参加の文に足す英語の文
 type MyWorkdesk struct {
-	Workrooms string `json:"workrooms"`
-	Book      string `json:"book"`
-	ForAI     string `json:"forAi"`
+	Workrooms string  `json:"workrooms"`
+	Book      string  `json:"book"`
+	Work      *MyWork `json:"work"`
+	ForAI     string  `json:"forAi"`
+}
+
+// MyWork は、作業机が答える、取り組んでいる作業のレコード: 種類 Kind（read_records の kind）と ID と、AI に呼ぶ名前 Title
+type MyWork struct {
+	Kind  string `json:"kind"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
 }
 
 // MyWorkdesk は、ワークルーム workroom の作業机。folders は書庫のフォルダの行の全部。作業はレコードから決まるので、レコードを引く口 src を渡す

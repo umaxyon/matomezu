@@ -1,4 +1,4 @@
-// スライドのレイヤーが描く物と、離したときに渡す値: ドラッグの途中の様子を重ねた形、複数を選んだときの全体の四角、選んだ 1 つ、
+// slide のレイヤーが描く物と、離したときに渡す値: ドラッグの途中の様子を重ねた形、複数を選んだときの全体の四角、選んだ 1 つ、
 // ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect } from "../../../plugin-api"
 import { NO_SIZE, placedSize, stretchOf, writesSize } from "../../base"

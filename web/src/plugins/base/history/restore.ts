@@ -6,7 +6,7 @@ import type { Library } from "../../../core/folders"
 import { libraryOf, tablesOf } from "../../../core/folders-books"
 import { rowChanges } from "../../../core/folders-changes"
 import type { RowPatches } from "../../../core/folders-restore"
-import { inTrash, outsideBinderIn, outsidePageIn, type StageEntry } from "../../../core/folders-tree"
+import { inTrash, type Outermost, outsideBinderIn, outsidePageIn } from "../../../core/folders-tree"
 import { changesByOutermost, type RowChange } from "../../../core/history"
 import type { Books } from "../../../core/library"
 import { type ListPatch, type Patch, patchOf } from "../../../core/patch"
@@ -48,7 +48,7 @@ export const RevertArgs = z.strictObject({
       z.strictObject({
         kind: z.enum(["book", "page", "binder"]),
         id: z.string().min(1),
-      }) satisfies z.ZodType<StageEntry>,
+      }) satisfies z.ZodType<Outermost>,
     )
     .min(1),
   pages: z.record(z.string(), PatchSchema),
@@ -90,7 +90,7 @@ export function restoredBooks(all: Books, books: readonly string[], patches: Row
 }
 
 // 書庫 library に、ステージエントリ e が名指した種類のとおりに在るか（ブックは、ゴミ箱の外のブックの行。ページは、開けるブックの外のページ。バインダは、開けるブックの外のバインダ）
-const standsIn = (library: Library, e: StageEntry): boolean => {
+const standsIn = (library: Library, e: Outermost): boolean => {
   if (e.kind === "book") return library.folders[e.id]?.folderRole === "book" && !inTrash(library.folders, e.id)
   return (e.kind === "page" ? outsidePageIn(library, e.id) : outsideBinderIn(library, e.id)) !== undefined
 }
@@ -100,7 +100,7 @@ const standsIn = (library: Library, e: StageEntry): boolean => {
 // 置き直しても何も変わらなければ UNCHANGED
 export function restoredLibrary(
   library: Library,
-  outermosts: readonly StageEntry[],
+  outermosts: readonly Outermost[],
   patches: RowPatches,
 ): Library | typeof UNCHANGED | null {
   if (!outermosts.every(e => standsIn(library, e))) return null

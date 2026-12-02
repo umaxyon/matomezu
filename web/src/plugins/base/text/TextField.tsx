@@ -159,14 +159,16 @@ const INSET = 4
 const BUTTONS_HEIGHT = 20
 
 // ボタンの並びを置く所（画面の上の位置）: 入力Form の中の、枠とスクロールバーを除いた右の端から INSET 内側。
-// 1 行の入力Form は縦の真ん中、複数行は上の端から INSET 下
+// 1 行の入力Form は縦の真ん中、複数行は上の端から INSET 下。
+// 1 行の input の clientLeft・clientWidth は、ブラウザ（Windows の Chrome など）によって内側の余白も除くので使わず、外の箱と枠の太さで測る
 const placeOf = (field: HTMLElement) => {
   const r = field.getBoundingClientRect()
-  const top = r.top + field.clientTop
-  return {
-    right: r.left + field.clientLeft + field.clientWidth - INSET,
-    top: field instanceof HTMLTextAreaElement ? top + INSET : top + (field.clientHeight - BUTTONS_HEIGHT) / 2,
-  }
+  if (!(field instanceof HTMLTextAreaElement))
+    return {
+      right: r.right - Number.parseFloat(getComputedStyle(field).borderRightWidth) - INSET,
+      top: r.top + (r.height - BUTTONS_HEIGHT) / 2,
+    }
+  return { right: r.left + field.clientLeft + field.clientWidth - INSET, top: r.top + field.clientTop + INSET }
 }
 const samePlace = (a: ReturnType<typeof placeOf>, b: ReturnType<typeof placeOf>) =>
   a.right === b.right && a.top === b.top

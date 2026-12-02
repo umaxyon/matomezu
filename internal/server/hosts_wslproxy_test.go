@@ -247,6 +247,14 @@ func quickRestarts(t *testing.T, waits ...time.Duration) {
 	cleanup(t, func() { wslRestartWaits = old })
 }
 
+// quickRecheck は、版が合わない・立たない WSLプロキシを確かめ直すまでの間を wait にする（テストのあいだだけ）
+func quickRecheck(t *testing.T, wait time.Duration) {
+	t.Helper()
+	old := wslRecheckWait
+	wslRecheckWait = wait
+	cleanup(t, func() { wslRecheckWait = old })
+}
+
 // connectWSLHost は、WSLプロキシを立てる WSL のホストを組み、つなぐを入れる（許可はしない）
 func connectWSLHost(t *testing.T, f *fakeWSLProxy) *Hub {
 	t.Helper()
@@ -650,5 +658,56 @@ func TestASteadyWSLProxyIsAlwaysStartedAgain(t *testing.T) {
 		time.Sleep(150 * time.Millisecond)
 		f.endEach <- struct{}{}
 		f.started(t)
+	}
+}
+
+// Windows の matomezu が古い・無いあいだは間を置いて確かめ直し、入れたり更新したりしたら［立て直す］を待たずに立つ（確かめ直しの間、窓に starting を見せない）
+func TestTheWSLProxyIsCheckedAgainUntilWindowsIsUpdated(t *testing.T) {
+	serial(t, "WSLプロキシを確かめ直すまでの間（パッケージの変数）を替える")
+	crossesHosts(t)
+	quickRecheck(t, 50*time.Millisecond)
+	for _, c := range []struct {
+		first string
+		end   bool
+		st    peer.WSLProxyState
+	}{
+		{`{"v":4}`, false, peer.WSLProxyUpdateWindows},
+		{`'matomezu' is not recognized as an internal or external command`, true, peer.WSLProxyUnavailable},
+	} {
+		t.Run(string(c.st), func(t *testing.T) {
+			f := newFakeWSLProxy()
+			f.first = func(n int) (string, bool) {
+				if n <= 2 {
+					return c.first, c.end
+				}
+				return `{"v":5}`, false
+			}
+			h := connectWSLHost(t, f)
+			f.started(t)
+			waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == c.st })
+			starting := watchHostStatus(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyStarting })
+			f.started(t) // 2 回目も古いまま
+			f.started(t) // 3 回目で更新された
+			s := waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyNotListening && s.Firewall == firewall.Absent })
+			if !s.Connect || starting() {
+				t.Fatalf("status %+v, told starting %v", s, starting())
+			}
+		})
+	}
+}
+
+// この WSL の matomezu が古いときは確かめ直さない（更新すると常駐が起動し直す）
+func TestTheWSLProxyIsNotCheckedAgainWhenThisIsOld(t *testing.T) {
+	serial(t, "WSLプロキシを確かめ直すまでの間（パッケージの変数）を替える")
+	crossesHosts(t)
+	quickRecheck(t, 20*time.Millisecond)
+	f := newFakeWSLProxy()
+	f.first = func(int) (string, bool) { return `{"v":6}`, false }
+	h := connectWSLHost(t, f)
+	f.started(t)
+	waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyUpdateThis })
+	time.Sleep(200 * time.Millisecond)
+	if len(f.start) != 0 {
+		t.Fatal("the WSL proxy was checked again though this side is old")
 	}
 }

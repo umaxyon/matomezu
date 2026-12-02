@@ -61,7 +61,7 @@ test("ステージに紙が 1 枚あり、下の行のフッタメニューに�
   expect(screen.getByRole("button", { name: "まとめ図の構想" }).getAttribute("aria-expanded")).toBe("false")
 })
 
-// 下に出た書庫のスクリーンの、右の枠の中身
+// 下に出た書庫のスクリーンの、中身の一覧
 const lowerLibrary = () => screen.getAllByRole("list", { name: "書庫 の中身", hidden: true }).at(-1)!
 
 test("分割すると、右のステージは何も開いておらず、下に書庫のスクリーンが出る。もう一度押すと 1 つに戻る", () => {

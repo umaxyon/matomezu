@@ -14,17 +14,17 @@ import (
 )
 
 // followWSLProxy は、NAT の WSL で、LAN で待つ物が要る（つなぐか、ほかのマシンのブラウザから使うが入の）あいだ WSLプロキシを立てておく（e.mu を持って呼ぶ。開け閉めのループだけが呼ぶ）。
-// 立たない・止まって立て直しを使い切ったら、利用者の［立て直す］か、入れ直しを待つ
+// 版が合わない・立たないときは間を置いて確かめ直す。止まって立て直しを使い切ったら、利用者の［立て直す］か、入れ直しを待つ
 func (h *Hub) followWSLProxy(e *hostEntrance, lan bool) {
 	if e.config.WSLProxy == nil {
 		return
 	}
 	if !lan {
 		h.stopBeacon(e)
-		e.wslNoProxy, e.wslRestarts, e.wslRunning, e.wslServed, e.wslScreen = false, 0, time.Time{}, nil, nil
+		e.wslNoProxy, e.wslRestarts, e.wslRunning, e.wslServed, e.wslScreen, e.wslRecheck = false, 0, time.Time{}, nil, nil, false
 		return
 	}
-	if e.wslLink() == nil && (e.status.WSLProxy == "" || e.status.WSLProxy == peer.WSLProxyStarting) {
+	if e.wslLink() == nil && (e.status.WSLProxy == "" || e.status.WSLProxy == peer.WSLProxyStarting || e.wslRecheck) {
 		h.startWSLProxy(e)
 	}
 }
@@ -61,7 +61,8 @@ func (e *hostEntrance) wslLink() *peer.WSLProxyLink {
 	return link
 }
 
-// startWSLProxy は、WSLプロキシを立てる。様子は立ったあとで知らせる（e.mu を持って呼ぶ。待たない）
+// startWSLProxy は、WSLプロキシを立てる。様子は立ったあとで知らせる（e.mu を持って呼ぶ。待たない）。
+// 確かめ直しの間は、答えが来るまで窓に見せる様子を前の物のままにする。cmd.exe を立てられないのは Windows の matomezu を更新しても直らないので、確かめ直さない
 func (h *Hub) startWSLProxy(e *hostEntrance) {
 	var link *peer.WSLProxyLink
 	ready := make(chan struct{})
@@ -80,10 +81,12 @@ func (h *Hub) startWSLProxy(e *hostEntrance) {
 	close(ready)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: the WSL proxy could not start:", err)
-		e.status.WSLProxy, e.wslNoProxy = peer.WSLProxyUnavailable, true
+		e.status.WSLProxy, e.wslNoProxy, e.wslRecheck = peer.WSLProxyUnavailable, true, false
 		return
 	}
-	e.status.WSLProxy, e.status.WSLProxyAddrs = link.State(), nil
+	if !e.wslRecheck {
+		e.status.WSLProxy, e.status.WSLProxyAddrs = link.State(), nil
+	}
 	e.peers.mu.Lock()
 	e.peers.beacon = link
 	e.peers.mu.Unlock()
@@ -126,9 +129,14 @@ var wslRestartWaits = []time.Duration{2 * time.Second, 10 * time.Second, 30 * ti
 // wslSteady は、WSLプロキシがこれだけ続けて動いてから終わったら、立て直しの数を数え直す間（すぐ終わる物は使い切って止まり、まれに終わる物はいつまでも立て直す）
 var wslSteady = time.Minute
 
+// wslRecheckWait は、版が合わない・立たない WSLプロキシを確かめ直すまでの間（Windows の matomezu を入れたり更新したりすれば、利用者の［立て直す］を待たずに立つ）
+var wslRecheckWait = 15 * time.Second
+
 // wslProxyState は、WSLプロキシの答えで様子が変わったとき: 今の WSLプロキシの今の様子なら書き、窓に知らせ、開け閉めし直す。
 // 版を確かめ合ったら規則を読み直し、立たないと分かったら許可を見ずに開く。終わったら、WSLプロキシの見つけたホストも消えているので、
-// ほかのホストの一覧も知らせる。版を確かめ合ったあとで終わったら、間を置いて立て直す（そのあいだは starting。規則の様子は持ち越す）
+// ほかのホストの一覧も知らせる（確かめ直して前と同じ様子なら、見つけたホストは変わっていないので知らせない）。
+// 版を確かめ合ったあとで終わったら、間を置いて立て直す（そのあいだは starting。規則の様子は持ち越す）。
+// Windows の側が古い・立たないときは、間を置いて確かめ直す（この WSL の側が古いときは、更新すると常駐が起動し直すので確かめ直さない）
 func (h *Hub) wslProxyState(e *hostEntrance, link *peer.WSLProxyLink, st peer.WSLProxyState, addrs []string) {
 	e.mu.Lock()
 	if e.wslLink() != link || link.State() != st {
@@ -136,10 +144,15 @@ func (h *Hub) wslProxyState(e *hostEntrance, link *peer.WSLProxyLink, st peer.WS
 		return
 	}
 	was := e.status
+	same := e.wslRecheck && was.WSLProxy == st
+	e.wslRecheck = false
 	switch st {
 	case peer.WSLProxyNotListening:
 		e.wslNoProxy, e.wslRunning, e.fwReread = false, time.Now(), true
-	case peer.WSLProxyUnavailable, peer.WSLProxyUpdateWindows, peer.WSLProxyUpdateThis:
+	case peer.WSLProxyUnavailable, peer.WSLProxyUpdateWindows:
+		e.wslNoProxy = true
+		time.AfterFunc(wslRecheckWait, func() { h.recheckWSLProxy(e, link) })
+	case peer.WSLProxyUpdateThis:
 		e.wslNoProxy = true
 	case peer.WSLProxyStopped:
 		if !e.wslRunning.IsZero() && time.Since(e.wslRunning) >= wslSteady {
@@ -156,7 +169,7 @@ func (h *Hub) wslProxyState(e *hostEntrance, link *peer.WSLProxyLink, st peer.WS
 	now := e.status
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
-	if st != peer.WSLProxyStarting && st != peer.WSLProxyRunning {
+	if st != peer.WSLProxyStarting && st != peer.WSLProxyRunning && !same {
 		h.tellPeers()
 	}
 	h.kickHostEntrance()
@@ -176,7 +189,22 @@ func (h *Hub) restartWSLProxy(e *hostEntrance, old *peer.WSLProxyLink) {
 	h.kickHostEntrance()
 }
 
-// wslRestartable は、利用者の［立て直す］で立て直せる WSLプロキシの様子か（立たなかった・止まった。Windows の側を直したあとで試せるように）。
+// recheckWSLProxy は、版が合わなかった・立たなかった WSLプロキシ old を外し、開け閉めのループに立て直させて版を確かめ直す（old がまだ今の物のときだけ）
+func (h *Hub) recheckWSLProxy(e *hostEntrance, old *peer.WSLProxyLink) {
+	e.mu.Lock()
+	if e.closed || e.wslLink() != old {
+		e.mu.Unlock()
+		return
+	}
+	e.wslRecheck = true
+	e.peers.mu.Lock()
+	e.peers.beacon = nil
+	e.peers.mu.Unlock()
+	e.mu.Unlock()
+	h.kickHostEntrance()
+}
+
+// wslRestartable は、利用者の［立て直す］で立て直せる WSLプロキシの様子か（立たなかった・止まった。Windows の側を直したあとで、確かめ直しを待たずに試せるように）。
 // Windows でポートが使われているときは［別のポートにする］で、立てている最中と動いているときは立て直さない
 func wslRestartable(st peer.WSLProxyState) bool {
 	switch st {

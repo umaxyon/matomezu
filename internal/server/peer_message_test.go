@@ -203,7 +203,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	good := Envelope{ID: "e1", From: Address{Host: a.selfHostID(), Workroom: "s1"}, To: Address{Host: bID, Workroom: "s2"}, Text: "hi", Sender: "ai"}
+	good := Envelope{ID: "e1", From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: bID, Workroom: "s2"}, Text: "hi", Sender: "ai"}
 	forged := good
 	forged.From.Host = strings.Repeat("c", 64)
 	elsewhere := good

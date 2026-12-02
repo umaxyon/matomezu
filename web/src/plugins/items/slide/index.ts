@@ -1,4 +1,4 @@
-// スライドのプラグイン: スライドに描くアイテムと、置く・動かす・大きさを変える・項目を変える・重ねを変える・消すアクション。
+// slide プラグイン: ページの slide（背景・本体）に置く描画シェイプと、置く・動かす・大きさを変える・項目を変える・重ねを変える・消すアクション。
 // 置き場はページの slide で、ページのタイプが選ぶ（タイプの slide.allowed）。描いて操作を受けるレイヤー（book-layers）と、そのコマンドとキーも持つ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
@@ -86,7 +86,7 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-to-back": typeof SLIDE_TO_BACK
   }
   interface KeyScopeTable {
-    "@matomezu/slide:slide": typeof SLIDE_KEY_SCOPE // スライドのレイヤーで操作している間のキー
+    "@matomezu/slide:slide": typeof SLIDE_KEY_SCOPE // slide のレイヤーで操作している間のキー
     "@matomezu/slide:in-place": typeof SLIDE_TEXT_KEY_SCOPE // 文字枠の文字を書き換えている間のキー
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
