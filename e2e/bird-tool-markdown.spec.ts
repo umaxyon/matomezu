@@ -1,4 +1,4 @@
-// マークダウンのページの鳥の道具: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き、吹き出しはその字のそばに出る。
+// マークダウンのページの鳥の道具: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き（AI にはその字も見せる）、吹き出しはその字のそばに出る。
 // 字に書いている間は、AI はそのページを変えられない（編集ロック）。付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間と書く所がその字の中にある間だけ吹き出しを出す
 import { testBook, testPage } from "../test/lineup"
 import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
@@ -63,9 +63,11 @@ test("プレビューで字を選ぶと、その字のそばにスタンドが�
   const read = (await (await page.request.get("/api/ai/pages/m1", { headers: ai })).json()) as {
     annotations: { anchors: unknown[] }[]
   }
-  const [span] = (read.annotations[0]?.anchors ?? []) as { field: string; start: number; end: number }[]
+  const [span] = (read.annotations[0]?.anchors ?? []) as { field: string; start: number; end: number; quote: string }[]
   expect(span?.field).toBe("text")
   expect(TEXT.slice(span?.start, span?.end)).toBe("午後に移す")
+  // AI には、位置と一緒にその字を見せる
+  expect(span?.quote).toBe("午後に移す")
 })
 
 test("付いた字は薄く塗る。ソースだけの並べ方では、付いた字に乗せている間と、書く所がその字の中にある間だけ吹き出しが出る", async ({
