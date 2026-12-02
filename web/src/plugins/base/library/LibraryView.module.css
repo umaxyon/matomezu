@@ -155,46 +155,6 @@
   height: 40px;
   stroke-width: 1.2;
 }
-/* ロック中のページ・ブックの鍵: アイコンの右上に小さく重ねる */
-.icon,
-.bigIcon {
-  position: relative;
-}
-.lock {
-  position: absolute;
-  top: -3px;
-  right: -4px;
-  display: flex;
-  color: var(--skin-palette-warn); /* 外観枠の代表色の warn */
-}
-.icon .lock svg {
-  width: 9px;
-  height: 9px;
-}
-.bigIcon .lock {
-  top: -2px;
-  right: -2px;
-}
-.bigIcon .lock svg {
-  width: 16px;
-  height: 16px;
-}
-/* タイプが名乗ったページのアイコン: 絵が決めた色と線のまま、枠いっぱいに広げる */
-.typed {
-  stroke: none;
-}
-.typed > svg {
-  width: 100%;
-  height: 100%;
-}
-/* 参照エントリのアイコン（ReferenceIcon）も、中の絵ごと枠いっぱいに広げる */
-.typed > [data-reference-icon],
-.typed > [data-reference-icon] > span,
-.typed > [data-reference-icon] > span > span,
-.typed > [data-reference-icon] svg {
-  width: 100%;
-  height: 100%;
-}
 .name {
   display: flex;
   flex: 1;
@@ -534,4 +494,44 @@
 /* 参照エントリを置くために選んでいる間の、選べず中へも入らない行 */
 [data-unchoosable] {
   opacity: 0.4;
+}
+/* タイプが名乗ったページのアイコン: 絵が決めた色と線のまま、枠いっぱいに広げる */
+.typed {
+  stroke: none;
+}
+.typed > svg {
+  width: 100%;
+  height: 100%;
+}
+/* 参照エントリのアイコン（ReferenceIcon）も、中の絵ごと枠いっぱいに広げる */
+.typed > [data-reference-icon],
+.typed > [data-reference-icon] > span,
+.typed > [data-reference-icon] > span > span,
+.typed > [data-reference-icon] svg {
+  width: 100%;
+  height: 100%;
+}
+/* ロック中のページ・ブックの鍵: アイコンの右上に小さく重ねる */
+.icon,
+.bigIcon {
+  position: relative;
+}
+.lock {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  display: flex;
+  color: var(--skin-palette-warn); /* 外観枠の代表色の warn */
+}
+.icon .lock svg {
+  width: 9px;
+  height: 9px;
+}
+.bigIcon .lock {
+  top: -2px;
+  right: -2px;
+}
+.bigIcon .lock svg {
+  width: 16px;
+  height: 16px;
 }
