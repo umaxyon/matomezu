@@ -429,9 +429,11 @@ export {
   CANNOT_WRITE,
   type NewPageArgs,
   type NewPageResult,
+  occursOnce,
   type PageFieldsWay,
   pageAddedTo,
   pageFieldsWay,
+  wholeTextFields,
 } from "./pages"
 export {
   AFTER_SWITCH,
