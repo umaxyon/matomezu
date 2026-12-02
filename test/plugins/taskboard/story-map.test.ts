@@ -1,4 +1,4 @@
-// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端、タスクボードが見せる物とそのチケット・矢印の組・進捗の数
+// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端、タスクボードが見せる物とそのチケット・矢印の組・進捗の数・ストーリーの様子と閉じられるか
 
 import { expect, test } from "bun:test"
 import {
@@ -12,10 +12,13 @@ import {
 } from "../../../web/src/plugins/taskboard/story/map-geometry"
 import {
   arrowsOf,
+  finishable,
   PROJECT_BOARD_SHOWN,
   progressOf,
   STORY_MAP_SHOWN,
+  type StoryState,
   shownBoardOf,
+  storyStateOf,
   ticketsOfBoard,
 } from "../../../web/src/plugins/taskboard/story/shown"
 import type { Story } from "../../../web/src/plugins/taskboard/story/story"
@@ -100,4 +103,32 @@ test("矢印は、元と先のストーリーの組。進捗は全部の数と�
   const tickets = [{ lane: "done" }, { lane: "doing" }, { lane: "done" }]
   expect(progressOf(tickets, "done")).toEqual({ all: 3, done: 2 })
   expect(progressOf(tickets, undefined)).toEqual({ all: 3 })
+})
+
+test("ストーリーの様子と［終了させる］: 作業中か完了のレーンに 1 枚でも進行中、全部が完了のレーンで閉じられる（完了のレーンが無ければいつも）", () => {
+  const lanes = [
+    { kind: "lane", id: "todo" },
+    { kind: "lane", id: "doing", working: true as const },
+    { kind: "lane", id: "done" },
+  ]
+  const withDone = { doneLane: "done", lanes }
+  const noDone = { lanes }
+  const open = story("s", 0, 0)
+  const closed = { ...open, closed: true }
+  const at = (...ls: string[]) => ls.map(lane => ({ lane }))
+  const rows: [Story, { lane: string }[], typeof withDone | typeof noDone, StoryState, boolean][] = [
+    [open, at(), withDone, "not-started", false],
+    [open, at("todo"), withDone, "not-started", false],
+    [open, at("todo", "doing"), withDone, "in-progress", false],
+    [open, at("todo", "done"), withDone, "in-progress", false],
+    [open, at("done", "done"), withDone, "in-progress", true],
+    [open, at(), noDone, "not-started", true],
+    [open, at("doing"), noDone, "in-progress", true],
+    [closed, at("done"), withDone, "closed", false],
+    [closed, at(), noDone, "closed", false],
+  ]
+  for (const [s, tickets, project, state, canFinish] of rows) {
+    expect(storyStateOf(s, tickets, project)).toBe(state)
+    expect(finishable(s, tickets, project)).toBe(canFinish)
+  }
 })
