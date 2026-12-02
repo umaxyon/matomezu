@@ -1,4 +1,4 @@
-// アイテムの部品の見た目: 揃えのアイコンと、テーマ・色を読むフック
+// アイテムの部品の見た目: 揃えのアイコンと、テーマ・色を読むフックと、編集のダイアログの下書きを重ねるフック
 export {
   ALIGN_ICONS,
   NO_SWATCHES,
@@ -11,3 +11,4 @@ export {
   useSwatches,
   useThemeVars,
 } from "./parts"
+export { useDialogPreview } from "./use-dialog-preview"
