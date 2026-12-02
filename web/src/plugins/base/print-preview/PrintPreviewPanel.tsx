@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react"
 import { NOT_SET } from "../../../core/def/setting"
-import { NO_NAME } from "../../../core/entries"
+import { NO_NAME } from "../../../core/entry-titles"
 import { previewing as isPreviewing, NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"

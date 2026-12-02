@@ -34,7 +34,9 @@ import {
   survivesRenewedIds,
 } from "../../base"
 import { ancestorsOf, crowded, movedShapes, NO_FREE_SPOT } from "./crowd"
-import { freeAt, parsePlaced, stepToward, subtreeOf } from "./items"
+import { stepToward } from "./items"
+import { freeAt, parsePlaced } from "./place-target"
+import { subtreeOf } from "./reparent"
 
 export interface Clip {
   shapes: PlacedShape[] // 写した形。x・y は紙の上の左上

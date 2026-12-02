@@ -13,6 +13,7 @@ import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
 import { NO_PERMISSION, useActions, useAllowed, useBook, usePerform } from "../../../ui/view-hooks"
+import { BOOK_UPDATE } from "../book-settings"
 import { useSettingControls } from "../book-settings/SettingControls"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
@@ -23,7 +24,6 @@ import { PageProblemsView, usePageProblems } from "../page-tabs/PageProblems"
 import { TextField } from "../text/TextField"
 import { changeWithLock } from "../utils/lock"
 import { titleTaken } from "../utils/refusal"
-import { BOOK_UPDATE } from "."
 
 export function BookSettingsDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)

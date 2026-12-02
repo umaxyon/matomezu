@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { checkBooks } from "../../web/src/core/book"
+import { checkBooks } from "../../web/src/core/book-read"
 import { warningText } from "../../web/src/core/warnings"
 import { drawingPage, testBook } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"

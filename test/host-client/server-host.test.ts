@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { VISITOR } from "../../web/src/core/actor"
 import { BROKEN } from "../../web/src/core/folders"
-import { NOT_INSIDE, PURGED } from "../../web/src/core/unreadable"
+import { NOT_INSIDE, PURGED } from "../../web/src/core/library-settle"
 import { serverClient } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, showCenter } from "../support"

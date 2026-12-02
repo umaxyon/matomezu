@@ -1,7 +1,7 @@
-// 読めない物のフォルダ（core/unreadable.ts）: 読めない物は在った所から移り、読めるようになると在った所へ戻る。行の中身には手を付けない
+// 読めない物のフォルダ（core/library-settle.ts）: 読めない物は在った所から移り、読めるようになると在った所へ戻る。行の中身には手を付けない
 
 import { describe, expect, test } from "bun:test"
-import { checkBooks, readLibrary, unreadableUnitsOf } from "../../web/src/core/book"
+import { checkBooks, readLibrary, unreadableUnitsOf } from "../../web/src/core/book-read"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import {
   BROKEN,
@@ -15,7 +15,7 @@ import {
 } from "../../web/src/core/folders"
 import { foldersOver, rowsHoldTree, treeHolds } from "../../web/src/core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../../web/src/core/folders-unreadable"
-import { purgedRows, type Settled, settleLibrary } from "../../web/src/core/unreadable"
+import { purgedRows, type Settled, settleLibrary } from "../../web/src/core/library-settle"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { IMAGES } from "../../web/src/plugins/page-types/image/image"
 import { DRAWING, drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"

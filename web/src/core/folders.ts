@@ -67,7 +67,7 @@ export interface HomeFolder {
   lineup: readonly AnyEntryRef[]
 }
 // フォルダ（ブックでもバインダでもない物）: 名前と、エントリの id の並び。システムフォルダ（core/def/system-folder.ts）は、名前の代わりに
-// 印 systemFolder（システムフォルダの定義の id）を持つ（名前は定義から引く。core/entries.ts の rowTitle）
+// 印 systemFolder（システムフォルダの定義の id）を持つ（名前は定義から引く。core/entry-titles.ts の rowTitle）
 export type PlainFolder = {
   folderRole: "folder"
   id: string

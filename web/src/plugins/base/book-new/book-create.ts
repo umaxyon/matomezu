@@ -2,7 +2,7 @@
 // 最初のページも一緒に作れる（page。page-add と同じ引数。1 回のアクションで、ブックとページを作る）。置くフォルダは into（言わなければ、日付フォルダ。library/date-folder.ts）の、
 // at が first なら先頭（書庫ホームではシステムフォルダの後）、last なら末尾（言わなければ先頭。新しい物が前に並ぶ。画面から作るときは last を渡して末尾に置く）
 import { z } from "zod"
-import type { LibraryTargets } from "../../../core/def/action"
+import type { LibraryTargets } from "../../../core/def/permission-scope"
 import { TOP_FOLDERS } from "../../../core/folders"
 import { pinnedCount } from "../../../core/folders-tree"
 import type { Book } from "../../../core/schema/book"

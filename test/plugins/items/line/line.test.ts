@@ -2,7 +2,8 @@
 
 import { expect, test } from "bun:test"
 import { USER } from "../../../../web/src/core/actor"
-import { checkBooks, pagesOf } from "../../../../web/src/core/book"
+import { pagesOf } from "../../../../web/src/core/book"
+import { checkBooks } from "../../../../web/src/core/book-read"
 import { buildCoreCatalog } from "../../../../web/src/core/core-catalog"
 import { NO_CONTROL_CENTER } from "../../../../web/src/core/def/action"
 import { perform } from "../../../../web/src/core/perform"

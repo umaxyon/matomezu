@@ -5,7 +5,7 @@
 
 import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
-import { UNDELIVERED_ARGS } from "../../../core/def/action"
+import { UNDELIVERED_ARGS } from "../../../core/def/payload"
 import { kit } from "../kit"
 import { keyRowsIn } from "../utils/key-rows"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"

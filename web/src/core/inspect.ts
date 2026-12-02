@@ -16,11 +16,11 @@ import {
   isInStageEntry,
   isOnPage,
   NO_CONTROL_CENTER,
-  type Where,
 } from "./def/action"
 import type { ControlCenterDef } from "./def/control-center"
 import type { PageTypeDef } from "./def/page-type"
 import type { PageWhere, PermissionQuery, PlaceEntry, PlaceFolder, Referred } from "./def/permission"
+import type { Where } from "./def/permission-scope"
 import type { SubjectDef } from "./def/subject"
 import { type Folder, type PageMeta, pageMetaOf } from "./folders"
 import { bookMetaFrom } from "./folders-books"

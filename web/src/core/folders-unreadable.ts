@@ -1,5 +1,5 @@
 // 置き場所から読んだままの行から、読めない物のフォルダとその中の物を外し（outsideUnreadable）、残りからブックの本文を組む（rawBooksOf）。
-// 書庫を整える（読めない物のフォルダへ移す・戻す）のは core/unreadable.ts
+// 書庫を整える（読めない物のフォルダへ移す・戻す）のは core/library-settle.ts
 
 import { BROKEN, isBookRole, isUnreadableRole, type UnreadableRef, UnreadableRefSchema } from "./folders"
 import { type Kept, sameParts } from "./folders-books"
@@ -89,7 +89,7 @@ export function outsideUnreadable(pageRows: readonly unknown[], folderRows: read
   return out
 }
 
-// 置き場所から読んだままのページとフォルダ（形を確かめる前の値）から、ブックの本文（並びにページとバインダの中身ごと持つ形）を組む。確かめるのは、組んだ後（core/book.ts の checkBooks）。
+// 置き場所から読んだままのページとフォルダ（形を確かめる前の値）から、ブックの本文（並びにページとバインダの中身ごと持つ形）を組む。確かめるのは、組んだ後（core/book-read.ts の checkBooks）。
 // 読めない物のフォルダの中の物は組まない（outsideUnreadable。常駐も画面も、ここを通る）。ブックにするのは、役（folderRole）が書庫ホーム・ゴミ箱・フォルダ・バインダのどれでもないフォルダ（形の壊れた物も、そのまま 1 冊として返す。読めないブックとして見える）。
 // エントリが id だけの物（kind と id だけを持つ）なら、表から引いて中身に替える（表に無ければ、そのまま残す）。それより多くを持つエントリは、中身ごと残っている物として、そのまま使う。
 // 同じフォルダと同じ中身からは、同じ値を返す（確かめ直しを減らす）

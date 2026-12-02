@@ -1,10 +1,10 @@
-// 書庫の画面が描く物を、書庫の表（ページの行とフォルダの行）から出す: フォルダの直下の行・ゴミ箱の行・パンくず・行を開いたときの行き先
+// 書庫の画面が描く物を、書庫の表（ページの行とフォルダの行）から出す: フォルダの直下の行・ゴミ箱の行・読めない物の行。ツリーは library/tree.ts、行を開いたときの行き先は library/open-target.ts、参照エントリを置くために選ぶ間は library/choosing.ts
 
-import { type EntryKind, inBackyard, type Naming, placeOf, rowsWithin, rowTitle, titleOf } from "../../../core/entries"
+import type { EntryKind } from "../../../core/entries"
+import { type Naming, rowTitle, titleOf } from "../../../core/entry-titles"
 import {
   type AnyEntryRef,
   BROKEN,
-  type Folder,
   type Folders,
   HOME_ID,
   type Library,
@@ -14,33 +14,18 @@ import {
   UNREADABLE_ID,
   type UnreadableRef,
 } from "../../../core/folders"
-import { atOutsidePagePlace, foldersOver, inTrash, systemFolderOf } from "../../../core/folders-tree"
+import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
 import type { UnreadableItem } from "../../../core/folders-unreadable"
-import { bookLineupOf, holdsNewReference, referableIn, referableTarget } from "../../../core/references"
+import type { MovedIfOff } from "../../../core/library-settle"
+import { bookLineupOf } from "../../../core/references"
 import type { ReferenceEntry } from "../../../core/schema/book"
-import type { MovedIfOff } from "../../../core/unreadable"
-import type { MatomezuState } from "../../../store/state"
 import type { Workdesk } from "../participant/workdesks"
 import { entriesIn } from "../utils/entries-in"
 import { referenceLook } from "../utils/reference-look"
 import { restoreTargetOf } from "./entries"
 import { trashRefsOf } from "./moves"
-import { bookOfReference } from "./reference-entries"
 import { WORKROOMS } from "./system-folders"
-import {
-  type DeskPlace,
-  deskBookRowId,
-  deskEntryRowId,
-  deskPathOf,
-  deskPlaceOf,
-  deskRowId,
-  deskTitleOf,
-  GONE,
-  isDeskRow,
-  NO_DESKS,
-  realOf,
-  workroomsFolderOf,
-} from "./workdesk-rows"
+import { type DeskPlace, deskBookRowId, deskEntryRowId, deskPlaceOf, deskRowId, GONE } from "./workdesk-rows"
 
 // 行 1 つ（描くのに要る物だけ）。title は名前（名前の無い物は NO_TITLE）、type はページのタイプの id（バインダなら入れるページのタイプ。無ければ NO_TYPE）、
 // readable は読めるか（表に無い物は false）。参照エントリの行（kind が reference。ブックの中身にだけ出る）は、id が参照エントリの id、名前とタイプが指す先の物
@@ -133,7 +118,11 @@ interface DeskChild {
 }
 
 // フォルダ folder の直下の、作業机とその下の行（ワークルームのフォルダなら作業机、作業机とその下の行なら、その下の行）。ほかのフォルダなら undefined
-function childrenOf(folders: Folders, folder: string, desks: readonly Workdesk[]): readonly DeskChild[] | undefined {
+export function childrenOf(
+  folders: Folders,
+  folder: string,
+  desks: readonly Workdesk[],
+): readonly DeskChild[] | undefined {
   if (systemFolderOf(folders[folder]) === WORKROOMS.id) return desks.map(deskChild)
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined) return undefined
@@ -180,7 +169,7 @@ const bookChild = (desk: Workdesk): DeskChild => ({
 })
 
 // 作業机とその下の行 place が、中へ入れる行か
-const deskHolds = (folders: Folders, place: DeskPlace): boolean =>
+export const deskHolds = (folders: Folders, place: DeskPlace): boolean =>
   place.at === "desk" ? true : place.at === "book" ? place.real !== undefined : folders[place.real] !== undefined
 
 // ゴミ箱の行 1 つ: 行と、入れた時刻 trashed と、戻すと入るフォルダの id into（元いたフォルダ。戻れなければ、その上の今も在るフォルダ）と、その名前 place（名前の無い物は NO_TITLE）
@@ -337,293 +326,3 @@ export function unreadableRowsOf(
 
 // 行の中へ入れるか（右の枠にその中身を出せるか）: フォルダ・ブック・バインダで、表に在る物
 export const holdsRows = (row: LibraryRow): boolean => row.kind !== "page" && row.readable && row.nothingIn !== true
-
-// 書庫の画面で開いているフォルダ: 値 folder のフォルダが在ればそれ、無ければ書庫ホーム。ゴミ箱の中のフォルダは開けないので、ゴミ箱。
-// 読めない物のフォルダは、書庫の表に無くても開ける（ツリーに出していなくても、ツリーの下の「⚠ 読めない物」から開く）
-// 作業机とその下の行は、その行が今在れば、それ。無くなっていれば、残っている一番近い上の行（作業机も無ければ、ワークルームのフォルダ）
-export const openedFolderOf = (folders: Folders, folder: string, desks: readonly Workdesk[]): string =>
-  isDeskRow(folder)
-    ? openedDeskRow(folders, folder, desks)
-    : folder === UNREADABLE_ID
-      ? UNREADABLE_ID
-      : !folders[folder]
-        ? HOME_ID
-        : inTrash(folders, folder)
-          ? TRASH_ID
-          : folder
-
-function openedDeskRow(folders: Folders, folder: string, desks: readonly Workdesk[]): string {
-  const place = deskPlaceOf(desks, folders, folder)
-  if (place === undefined || place === GONE) return workroomsFolderOf(folders) ?? HOME_ID
-  if (deskHolds(folders, place)) return place.id
-  return place.at === "entry" ? deskBookRowId(place.desk.room) : deskRowId(place.desk.room)
-}
-
-// ツリーで中を出しているフォルダ: 値 unfolded が無ければ、書庫ホームだけ
-export const AT_FIRST: readonly string[] = [HOME_ID]
-
-// パンくず: 一番上（書庫ホームかゴミ箱）からフォルダ folder までの、フォルダの id の列
-// 作業机とその下の行なら、ワークルームのフォルダまでの道に、作業机からその行までを続ける
-export function pathTo(folders: Folders, folder: string, desks: readonly Workdesk[]): string[] {
-  const place = deskPlaceOf(desks, folders, folder)
-  const rooms = place === undefined ? undefined : workroomsFolderOf(folders)
-  if (place !== undefined && place !== GONE && rooms !== undefined)
-    return [...pathTo(folders, rooms, desks), ...deskPathOf(folders, place)]
-  return [
-    ...foldersOver(folders, folder)
-      .map(f => f.id)
-      .reverse(),
-    folder,
-  ]
-}
-
-// ブックの外のページ page を入れている、ブックの外のバインダの行（page がバインダに直に入っていて、そのバインダがブックにもゴミ箱にも入っていないとき。ほかは undefined）
-function outsideBinderOver(folders: Folders, page: string): Folder | undefined {
-  const [near, ...above] = foldersOver(folders, page)
-  if (near?.folderRole !== "binder" || folders[page] !== undefined || inTrash(folders, page)) return undefined
-  return above.some(f => f.folderRole === "book") ? undefined : near
-}
-
-// 開いている物 entry（ブック・ブックの外のバインダ・ブックの外のページ）の、書庫の画面の上の置き場所: 右の枠に出すフォルダ folder（作業机とその下の行の id も）、
-// そこで選ぶ行 picked、パンくず path（folder までの id の列）。ブックの外のバインダの中のページは、そのバインダの行。
-// ワーカーブックは、それを映している作業机（desksOf が出す。2 つあれば先頭）の下のブックの行。作業机に映っていないバックヤードの中の物・ゴミ箱の中の物・書庫の表に無い物は NO_LIBRARY_PLACE
-export interface LibraryPlace {
-  folder: string
-  picked: string
-  path: readonly string[]
-}
-export const NO_LIBRARY_PLACE = "none"
-
-export function entryPlaceOf(
-  folders: Folders,
-  entry: string,
-  desksOf: () => readonly Workdesk[],
-): LibraryPlace | typeof NO_LIBRARY_PLACE {
-  // 作業机に映るワーカーブックはバックヤードの中にあるので、作業机はバックヤードの中の物のときだけ出す
-  const desks = inBackyard(folders, entry) ? desksOf() : NO_DESKS
-  const desk = desks.find(d => d.book === entry)
-  if (desk !== undefined) {
-    const folder = deskRowId(desk.room)
-    return { folder, picked: deskBookRowId(desk.room), path: pathTo(folders, folder, desks) }
-  }
-  if (inBackyard(folders, entry) || inTrash(folders, entry)) return NO_LIBRARY_PLACE
-  const row =
-    folders[entry] !== undefined || atOutsidePagePlace(folders, entry) ? entry : outsideBinderOver(folders, entry)?.id
-  const holder = row === undefined ? undefined : foldersOver(folders, row)[0]
-  if (row === undefined || holder === undefined) return NO_LIBRARY_PLACE
-  return { folder: holder.id, picked: row, path: pathTo(folders, holder.id, NO_DESKS) }
-}
-
-// パンくずのフォルダ id の名前（作業机とその下の行も。名前を持たない物・無い物は NO_TITLE）
-export const folderTitleOf = (s: MatomezuState, id: string, naming: Naming, desks: readonly Workdesk[]): string =>
-  (isDeskRow(id)
-    ? deskTitleOf(desks, s.folders, id, real => titleOf(s, s.folders[real] ? "folder" : "page", real, naming))
-    : titleOf(s, "folder", id, naming)) ?? NO_TITLE
-
-// 行を開いたとき（2 回押し）の行き先: フォルダは中へ入る、ブックとその中のページ・バインダはブックを窓に出す、ブックの外のページはそのページを、
-// ブックの外のバインダはそのバインダを（中のページの行なら、そのページで）窓に出す。ゴミ箱の中の物・読めない物は開かない（NOT_OPENED）
-export type OpenTarget =
-  | { to: "folder"; folder: string }
-  | { to: "book"; book: string; page?: string; binder?: string; reference?: string }
-  | { to: "page"; page: string }
-  | { to: "binder"; binder: string; page?: string }
-  | typeof NOT_OPENED
-export const NOT_OPENED = "not-opened"
-
-// 作業机とその下の行: 作業机は中へ入る、ワーカーブックとその中の物は実の物で開く（実のブックがまだ無ければ開かない）
-export function openTargetOf(
-  folders: Folders,
-  row: Pick<LibraryRow, "id" | "kind" | "readable">,
-  desks: readonly Workdesk[],
-): OpenTarget {
-  const place = deskPlaceOf(desks, folders, row.id)
-  if (place !== undefined) {
-    if (place === GONE) return NOT_OPENED
-    if (place.at === "desk") return { to: "folder", folder: place.id }
-    return place.real === undefined ? NOT_OPENED : openTargetOf(folders, { ...row, id: place.real }, desks)
-  }
-  if (row.kind === "reference") {
-    const book = bookOfReference(folders, row.id)
-    return book && !inTrash(folders, book.id) ? { to: "book", book: book.id, reference: row.id } : NOT_OPENED
-  }
-  if (!row.readable || row.id === TRASH_ID || inTrash(folders, row.id)) return NOT_OPENED
-  if (row.kind === "folder") return { to: "folder", folder: row.id }
-  if (row.kind === "book") return { to: "book", book: row.id }
-  const book = foldersOver(folders, row.id).find(f => f.folderRole === "book")
-  if (book)
-    return row.kind === "page"
-      ? { to: "book", book: book.id, page: row.id }
-      : { to: "book", book: book.id, binder: row.id }
-  if (row.kind === "binder") return { to: "binder", binder: row.id }
-  if (row.kind !== "page") return NOT_OPENED
-  if (atOutsidePagePlace(folders, row.id)) return { to: "page", page: row.id }
-  const binder = outsideBinderOver(folders, row.id)
-  return binder ? { to: "binder", binder: binder.id, page: row.id } : NOT_OPENED
-}
-
-// 行を開くと出すブックと、そのページ
-export interface BookOpened {
-  book: string
-  page?: string // 開くページ（参照エントリの行なら、その参照エントリ。showBook）
-}
-
-// 書庫の行 row を、ブックスクリーンに開くなら、開くブックとページか参照エントリ（ページの無いブック・バインダ・ブックの外の物・フォルダは undefined）。
-// ワーカーブックの行は、実のブックで開く（ページが在るときだけ）
-export function bookOpenedFrom(
-  folders: Folders,
-  row: Pick<LibraryRow, "id" | "kind" | "readable">,
-  desks: readonly Workdesk[],
-): BookOpened | undefined {
-  const pagesIn = (book: string) => rowsWithin(folders, book).pages.length
-  if (isDeskRow(row.id)) {
-    const place = deskPlaceOf(desks, folders, row.id)
-    if (place === undefined || place === GONE || place.at !== "book" || place.real === undefined) return undefined
-    return pagesIn(place.real) > 0 ? { book: place.real } : undefined
-  }
-  const target = openTargetOf(folders, row, desks)
-  if (target === NOT_OPENED || target.to !== "book" || target.binder !== undefined) return undefined
-  if (target.reference !== undefined) return { book: target.book, page: target.reference }
-  if (target.page !== undefined) return { book: target.book, page: target.page }
-  return pagesIn(target.book) > 0 ? { book: target.book } : undefined
-}
-
-// 書庫の画面が、中身を並べて見せているフォルダ: 右の枠で開いているフォルダ opened（ゴミ箱を開いていればゴミ箱）と、ツリーで中を出しているフォルダ
-// （unfolded のうち、上のフォルダが全部 unfolded に在る物。ゴミ箱の中は、ツリーに出さない）
-// 作業机とその下の行は、実の物の id で答える（実の物の無い行は答えない）
-export function shownFoldersOf(
-  folders: Folders,
-  opened: string,
-  unfolded: readonly string[],
-  desks: readonly Workdesk[],
-): string[] {
-  const open = new Set(unfolded)
-  const inTree = unfolded.filter(id =>
-    isDeskRow(id)
-      ? pathTo(folders, id, desks)
-          .slice(0, -1)
-          .every(f => open.has(f))
-      : id !== TRASH_ID && folders[id] !== undefined && foldersOver(folders, id).every(f => open.has(f.id)),
-  )
-  return [...new Set([opened, ...inTree].map(id => realOf(desks, folders, id)).filter(id => !isDeskRow(id)))]
-}
-
-// ツリーで中を出せる行か: 中へ入れる行で、ゴミ箱でない（ゴミ箱の中は、ツリーに出さない）。holds は、中へ入れる行か
-export const unfoldable = (id: string, holds: boolean): boolean => holds && id !== TRASH_ID && id !== UNREADABLE_ID
-
-// 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 右の枠に中身を出すフォルダ folder
-// （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道を、今の now に足した物。足す物が無ければ now のまま）
-export function arrivedAt(
-  folders: Folders,
-  row: { id: string; holder: string; holds: boolean },
-  now: readonly string[],
-  desks: readonly Workdesk[],
-): { folder: string; picked: string | undefined; unfolded: readonly string[] } {
-  const folder = row.holds ? row.id : row.holder
-  const over = row.holds ? pathTo(folders, folder, desks).slice(0, -1) : pathTo(folders, folder, desks)
-  const more = over.filter(id => !now.includes(id))
-  return {
-    folder,
-    picked: row.holds ? undefined : row.id,
-    unfolded: more.length === 0 ? now : [...now, ...more],
-  }
-}
-
-// ツリーに出ている行 1 つ: holder は行を持つフォルダ（一番上の行は、自分）、holds は中へ入れる行か（フォルダ・ブック・バインダで、表に在る物）、
-// unfolded は中を出しているか（中を出せない行: ページ・読めない物・ゴミ箱は NOT_UNFOLDABLE）
-export interface TreeRow {
-  id: string
-  holder: string
-  holds: boolean
-  unfolded: boolean | typeof NOT_UNFOLDABLE
-}
-export const NOT_UNFOLDABLE = "not-unfoldable"
-
-// ツリーの一番上に並ぶ行の id: 書庫ホームとゴミ箱と、読めない物のフォルダを出す設定 unreadableShown がオンなら読めない物のフォルダ
-const TOP_IDS: readonly string[] = [HOME_ID, TRASH_ID]
-const TOP_IDS_WITH_UNREADABLE: readonly string[] = [...TOP_IDS, UNREADABLE_ID]
-export const topIdsOf = (unreadableShown: boolean): readonly string[] =>
-  unreadableShown ? TOP_IDS_WITH_UNREADABLE : TOP_IDS
-
-// ツリーに出ている行（上から順）: 一番上の行（topIdsOf）と、中を出しているフォルダ unfolded の下の行
-// （ワークルームのフォルダの下は、作業机とその下の行。desks は作業机）
-export function treeRowsOf(
-  folders: Folders,
-  unfolded: readonly string[],
-  unreadableShown: boolean,
-  desks: readonly Workdesk[],
-): TreeRow[] {
-  const open = new Set(unfolded)
-  const under = (id: string, holder: string, holds: boolean): TreeRow[] => {
-    if (!unfoldable(id, holds)) return [{ id, holder, holds, unfolded: NOT_UNFOLDABLE }]
-    const shown = open.has(id)
-    if (!shown) return [{ id, holder, holds, unfolded: false }]
-    const projected = childrenOf(folders, id, desks)
-    const below = projected
-      ? projected.map(c => ({ id: c.id, holds: c.holds }))
-      : entriesIn(folders, id).map(r => ({ id: r.id, holds: r.kind !== "page" && folders[r.id] !== undefined }))
-    return [{ id, holder, holds, unfolded: true }, ...below.flatMap(c => under(c.id, id, c.holds))]
-  }
-  // 一番上の行は、表に行が無くても（何も入れた事のないゴミ箱）、中へ入れる
-  return topIdsOf(unreadableShown).flatMap(id => under(id, id, true))
-}
-
-// 行の並び ids のうち、Tab で止まる行: 止めたい行 want が並びに在ればそれ、無ければ fallback（言わなければ最初の行。並びが空なら undefined）
-export function tabStopOf(ids: readonly string[], want: string | undefined, fallback = ids[0]): string | undefined {
-  return want !== undefined && ids.includes(want) ? want : fallback
-}
-
-// ツリーで今いる行: 中へ入れない行（ページなど）を選んでいればその行、ほかは、右の枠に中身を出しているフォルダ opened
-export function treeCurrentOf(
-  folders: Folders,
-  opened: string,
-  picked: string | undefined,
-  desks: readonly Workdesk[],
-): string {
-  if (picked === undefined) return opened
-  const place = deskPlaceOf(desks, folders, picked)
-  const holds = place === undefined ? folders[picked] !== undefined : place !== GONE && deskHolds(folders, place)
-  return holds ? opened : picked
-}
-
-// 書庫で参照エントリを置くために選んでいる間の物: ブック book に置く参照エントリの指す先を選ぶ（referred。ページタブの＋の「参照…」から）か、of を指す参照エントリを置くブックを選ぶ（book。書庫の右クリックの「参照を置く…」から）
-export type Choosing = { choose: "referred"; book: string } | { choose: "book"; of: ReferenceEntry["of"] }
-
-// 選んでいる物 choosing が今も続けられるか（置く先のブック・指す先が、書庫の見える所に在る）。続けられなければ undefined（参照エントリを置くために選んでいない間と同じに扱う）
-export function choosingNow(folders: Folders, choosing: Choosing | undefined): Choosing | undefined {
-  if (choosing === undefined) return undefined
-  if (choosing.choose === "referred") return holdsNewReference(folders, choosing.book) ? choosing : undefined
-  return referableTarget(folders, choosing.of) ? choosing : undefined
-}
-
-// 選んでいる物 choosing での行 id の扱い: 選べるなら chosen に置き先と指す先。選べないとき、中へ入れる行なら enters（フォルダと、置く参照エントリを置くために選んでいるときのブック）。
-// どちらでもない行は薄く描き、押しても何もしない
-export function chooseLookOf(
-  folders: Folders,
-  choosing: Choosing,
-  id: string,
-  desks: readonly Workdesk[],
-): { chosen: { book: string; of: ReferenceEntry["of"] } | undefined; enters: boolean } {
-  const chosen = chosenBy(folders, choosing, id, desks)
-  const kind = placeOf(folders, realOf(desks, folders, id))?.ref.kind
-  return {
-    chosen,
-    enters: chosen === undefined && (kind === "folder" || (choosing.choose === "referred" && kind === "book")),
-  }
-}
-
-// 選んでいる物 choosing で、行 id を選べるか（作業机の下の行は実の物で）。選べるなら、置く参照エントリの置き先と指す先
-export function chosenBy(
-  folders: Folders,
-  choosing: Choosing,
-  id: string,
-  desks: readonly Workdesk[],
-): { book: string; of: ReferenceEntry["of"] } | undefined {
-  const real = realOf(desks, folders, id)
-  const kind = placeOf(folders, real)?.ref.kind
-  if (choosing.choose === "referred") {
-    if (kind !== "page" && kind !== "binder") return undefined
-    const of = { kind, id: real }
-    return referableIn(folders, choosing.book, of) ? { book: choosing.book, of } : undefined
-  }
-  return kind === "book" && referableIn(folders, real, choosing.of) ? { book: real, of: choosing.of } : undefined
-}

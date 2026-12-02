@@ -1,14 +1,14 @@
 // ページの設定の項目と、ステージエントリ（ブック・ブックの外のバインダ・ブックの外のページ 1 枚）が持つ設定の項目。
-// 項目のコンポーネントの並び（useSettingControls。SettingControls.tsx）も、このフォルダに置く
+// 項目のコンポーネントの並び（useSettingControls。SettingControls.tsx）と、ブックの名前と設定の項目を変えるアクション book-update も、このフォルダに置く
 // ページの項目: ページのタイプが設定の定義（core/def/setting.ts。holder が "page"）を id で選び、機能台帳がページの形に settings のフィールド（項目の id → 値）を足す。
 // ステージエントリが持つ項目: holder が "outermost" の設定の定義で、タイプに依らず、どのステージエントリも持てる。ブックかバインダの中へ入った物は持たない。
 // 変える base のアクション（page-update・pages-update・book-update・print-preview-update）は、名前などの共通の項目に加えて、項目を settings（項目の id → 値）として受け付ける。書いた項目だけを変え、null は項目を消す（既定に戻す）。
 // 変えたあとはページを整える（settleBook）。値は、値があればその値、無ければ定義の既定（settingValue）。ページの項目がステージエントリの値を引き継ぐことは無い。
 // AI には、タイプごとの項目を引数の形に入れて見せる（settingsArgs）
 import { z } from "zod"
-import { pagesOf, putPage, RESET_SETTING } from "../../../core/book"
-
+import { pagesOf, putPage, RESET_SETTING, withSettings } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
+import type { Declined } from "../../../core/def/action"
 import {
   type DefaultedSettingDef,
   type HeldSettingDef,
@@ -20,8 +20,9 @@ import {
 } from "../../../core/def/setting"
 import { fail } from "../../../core/errors"
 import type { ItemPage } from "../../../core/placed"
-import type { Page, StageLineup } from "../../../core/schema/book"
+import type { Book, Page, StageLineup } from "../../../core/schema/book"
 import { settingSchema } from "../../../core/settings"
+import { kit } from "../kit"
 import { tidyConnectors } from "../place/placed"
 
 // アクションの引数の settings（AI や常駐とのやり取りは JSON なので、消す項目を null で書く）を、withSettings の patch にする（null を RESET_SETTING に）
@@ -36,7 +37,7 @@ export const settingsToArgs = (patch: Readonly<Record<string, unknown>>): Readon
 // general はそのほか（page-update・pages-update・book-update が受け、設定のダイアログに並べる）
 export type SettingGroup = "general" | "print-preview"
 
-export const groupOf = (def: SettingDef): SettingGroup => (def.printPreview ? "print-preview" : "general")
+const groupOf = (def: SettingDef): SettingGroup => (def.printPreview ? "print-preview" : "general")
 
 // タイプ type が選んだ、ページの設定の定義（選んだ順）
 export function settingDefs(catalog: CoreCatalog, type: string): PageSettingDef[] {
@@ -151,3 +152,54 @@ export function settleBook<B extends StageLineup>(catalog: CoreCatalog, book: B)
   }
   return next
 }
+
+const ARGS = z.strictObject({
+  title: z.string().trim().min(1).optional(),
+  settings: z.record(z.string(), z.unknown()).optional(), // ブックが持つ設定の項目（印刷プレビューの組を除く。形は機能台帳で決まるので AI には describeArgs で見せる）
+})
+
+// ステージエントリ holder に、ステージエントリが持つ設定の項目 settings（組 group の項目だけ。null は消す）を当てた物（book-update と print-preview-update が使う）。
+// 組に無い項目や形に合わない値があれば、どの項目かを添えて断る
+export function withOutermostSettings<T extends object>(
+  catalog: CoreCatalog,
+  holder: T,
+  settings: unknown,
+  group: SettingGroup = "general",
+): T | Declined {
+  const parsed = (outermostSettingsPatch(catalog, group) ?? z.strictObject({})).safeParse(settings)
+  if (parsed.success) return withSettings<T>(holder, settingsFromArgs(parsed.data))
+  const reasons = parsed.error.issues.map(issue =>
+    issue.code === "unrecognized_keys"
+      ? issue.keys.map(key => `${key} is not a setting this action changes${elsewhere(catalog, key, group)}`).join("; ")
+      : `${issue.path.map(String).join(".")}: ${issue.message}`,
+  )
+  return { declined: reasons.join("; ") }
+}
+
+// 項目 id が、組 group でない、ステージエントリが持つ設定の項目なら、どちらの組かの添え書き
+function elsewhere(catalog: CoreCatalog, id: string, group: SettingGroup): string {
+  const def = catalog.settings.get(id)
+  if (def?.holder !== "outermost" || groupOf(def) === group) return ""
+  return def.printPreview ? " (it is a print preview setting)" : " (it is not a print preview setting)"
+}
+
+// 渡した項目だけを変える。名前は前後の空白を除いて 1 字以上（空にはできない）。
+// settings はブックが持つ設定の項目だけ（形に合わない・印刷プレビューの設定の項目（printPreview）なら、どの項目かを添えて断る。印刷プレビューの設定は print-preview-update が変える。null は消す）
+export const BOOK_UPDATE = kit.defineAction({
+  id: "book-update",
+  attach: { books: true },
+  aiDescription:
+    "Change a book: title (not empty) and settings, the ones a book holds, keyed by the setting's id. Only what is given changes; null removes a setting (back to its default). The look of pages (theme, paper color and so on) belongs to each page: change it with page-update, or for many pages at once with pages-update. The print preview settings are changed by @matomezu/base:print-preview-update, not here (refused).",
+  title: "Change book",
+  target: "book",
+  permissionScope: "book",
+  args: ARGS,
+  describeArgs: catalog =>
+    ARGS.extend({ settings: (outermostSettingsPatch(catalog) ?? z.strictObject({})).optional() }),
+  run: (book, args, ctx) => {
+    const next: Book = args.title === undefined ? book : { ...book, title: args.title }
+    if (args.settings === undefined) return { next, result: null }
+    const settled = withOutermostSettings(ctx.catalog, next, args.settings)
+    return "declined" in settled ? settled : { next: settled, result: null }
+  },
+})
