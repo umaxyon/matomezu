@@ -196,7 +196,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 		t.Fatal("b cannot be asked")
 	}
 	post := func(env Envelope) int {
-		resp, err := c.Post(base+"/peer/v1/message", "application/json", bytes.NewReader(mustJSON(env)))
+		resp, err := c.Post(base+peer.MessagePath, "application/json", bytes.NewReader(mustJSON(env)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -353,7 +353,7 @@ func TestAIFindsAWorkroomBeyondTheOverview(t *testing.T) {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
 	for _, q := range []string{"?name=win_note&host=b", "?name=win_note&offset=0"} {
-		if got := read(q); !strings.Contains(got, `"reason":"bad-arguments"`) {
+		if got := read(q); !strings.Contains(got, `"reason":"bad-args"`) {
 			t.Fatalf("%s = %s", q, got)
 		}
 	}
