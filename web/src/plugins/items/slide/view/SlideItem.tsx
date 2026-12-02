@@ -2,7 +2,7 @@
 // 操作を受けるレイヤー（SlideLayer）は edit を渡す: アイテムに操作の印（data-item）とアンカーを付け、文字枠は書き換え中ならテキストForm にする。
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { PlacedOf, PlacedShape, Rect } from "../../../../plugin-api"
-import { useAnchorRef, useEndWhenBlocked } from "../../../base/ui"
+import { TextArea, useAnchorRef, useEndWhenBlocked } from "../../../base/ui"
 import { SLIDE_SET } from "../commands"
 import { fittedRect, rotationOf } from "../rect"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
@@ -100,10 +100,9 @@ function TextEditor({
     onGrow(fittedRect(base.current, rotation, fit))
   }, [text, wraps])
   return (
-    <textarea
+    <TextArea
       ref={area}
       className={`${styles.editor} ${face.face}`}
-      // biome-ignore lint/a11y/noAutofocus: 文字を書き換え始めたときに、そのまま打てるようにする
       autoFocus
       wrap={wraps === true ? "soft" : "off"}
       value={text}

@@ -7,6 +7,7 @@ import { useAligns } from "../item-parts/parts"
 import { kit } from "../kit"
 import styles from "./CaptionBodyFields.module.css"
 import { RichBody } from "./RichBody"
+import { TextField } from "./TextField"
 import { type Align, BODY_MAX } from "./text-fields"
 
 export interface TextDraft {
@@ -45,7 +46,7 @@ export function CaptionField<T extends Pick<TextDraft, "caption" | "captionAlign
       }
     >
       {id => (
-        <input
+        <TextField
           id={id}
           className={controlClass}
           value={text.caption}

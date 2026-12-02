@@ -8,6 +8,7 @@ import type { DialogProps } from "../../../ui/plugin"
 import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import { whenAnswered } from "../utils/performed"
 import { titleTaken } from "../utils/refusal"
 import type { BOOK_CREATE } from "./book-create"
@@ -46,8 +47,13 @@ export function NewBookForm({
     >
       <Field label={t("Book name")}>
         {id => (
-          // biome-ignore lint/a11y/noAutofocus: 開いたダイアログの最初の入力Form
-          <input id={id} className={controlClass} value={title} autoFocus onChange={e => setTitle(e.target.value)} />
+          <TextField
+            id={id}
+            className={controlClass}
+            value={title}
+            autoFocus
+            onChange={e => setTitle(e.target.value)}
+          />
         )}
       </Field>
       {taken && <Problem>{t("The name is taken")}</Problem>}

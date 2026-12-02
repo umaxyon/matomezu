@@ -22,6 +22,7 @@ import type { MarkdownDocument } from "../../../base"
 import {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
+  TextArea,
   useEditLock,
   useHighlightRanges,
   useSearchHits,
@@ -209,7 +210,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
             </div>
           ))}
         </pre>
-        <textarea
+        <TextArea
           ref={field}
           className={`${styles.source} ${styles.sourceField}`}
           value={draft}

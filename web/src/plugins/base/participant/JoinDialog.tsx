@@ -15,6 +15,7 @@ import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
+import { TextField } from "../text/TextField"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
@@ -196,12 +197,11 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
           <Field label={t("Workroom name")}>
             {id => (
               <>
-                <input
+                <TextField
                   id={id}
                   className={controlClass}
                   value={name}
                   maxLength={WORKROOM_NAME_MAX}
-                  // biome-ignore lint/a11y/noAutofocus: 開いたダイアログの最初の入力Form
                   autoFocus
                   onChange={e => setName(e.target.value)}
                 />

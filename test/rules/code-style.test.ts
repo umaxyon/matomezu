@@ -131,3 +131,23 @@ test("@typeCheckOnly（knip が見ない印）は、satisfies で型を確かめ
   expect(files.flatMap(f => [...f.text.matchAll(/\/\*\* @typeCheckOnly \*\//g)]).length).toBe(marked.length)
   expect(marked.filter(m => !/\bsatisfies\b/.test(m.decl)).map(m => m.rel)).toEqual([])
 })
+
+// データから来る文字を 1 行で … で切るのは base の OneLineText（中は EmojiText）。呼ぶ側の CSS に … で切る決まりを書かない。
+// 書いてよいのは、中に字のほかの物（光らせた当たり・アイコン・いくつもの要素）を並べ、その並びの容器ごと切る所だけ
+test("… で切る CSS は OneLineText と、並びの容器ごと切る所だけに書く", () => {
+  const containers: Record<string, string> = {
+    "plugins/base/text/OneLineText.module.css": "1 行で切る部品そのもの",
+    "plugins/base/wide-search/WideSearch.module.css": "検索の当たり（光らせた当たりの要素を並べた行）",
+    "plugins/base/page-tabs/PageTabs.module.css": "タブ（アイコンと題を並べた箱）",
+    "plugins/base/library/PagePlace.module.css": "パンくずの頭（いくつもの名前と区切りを並べた行）",
+    "plugins/taskboard/board/LaneView.module.css": "カードの行（番号・題・印を並べた行）",
+    "plugins/taskboard/ticket-screen/TicketHistoryTimeline.module.css": "履歴の行（変わった前と後を並べた行）",
+    "plugins/base/utils/DragGhost.module.css": "引いている物の影（中身を写した要素）",
+    "plugins/base/utils/Tip.module.css": "吹き出しの行（画面の文言で、データの文字を出さない）",
+  }
+  const cut = filesEnding(SRC, ".css")
+    .map(f => ({ rel: relative(SRC, f), text: readFileSync(f, "utf8") }))
+    .filter(f => /text-overflow:\s*ellipsis/.test(f.text))
+    .map(f => f.rel)
+  expect(cut.filter(rel => containers[rel] === undefined)).toEqual([])
+})

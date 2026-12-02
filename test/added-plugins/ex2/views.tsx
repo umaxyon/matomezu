@@ -5,6 +5,7 @@ import {
   type DialogProps,
   type ItemViewProps,
   type SettingControlProps,
+  TextField,
   useItem,
   useMessages,
   usePageById,
@@ -51,7 +52,7 @@ export function AddDiamondDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
     <Dialog title={t("addDecision")} onClose={onClose}>
       <label>
         {t("caption")}
-        <input value={caption} onChange={e => setCaption(e.target.value)} />
+        <TextField value={caption} onChange={e => setCaption(e.target.value)} />
       </label>
       {refused && <p role="alert">{t(refused)}</p>}
       <button type="button" onClick={add}>
