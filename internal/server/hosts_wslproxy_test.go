@@ -45,16 +45,19 @@ type proxyAsk struct {
 	UnlistenScreen bool
 	Firewall       *proxyFirewallAsk
 	PortFree       *proxyPortFreeAsk
+	Beat           *struct{ ID int }
 }
 
 // fakeWSLProxy は、WSLプロキシの代わり: 最初の行を start に渡して first の行を返し、待ち始める・やめる頼みを asked に渡して答え、
 // 規則の読み書きは fw で行う。標準入力が閉じるか、end か endEach が閉じるまで動く（first の end なら、最初の行のあとで終わる）。
 // 流すのはテストが LAN の相手の代わりに行う（forwardAs）
 type fakeWSLProxy struct {
-	first     func(n int) (line string, end bool) // 立てた回数 n（1 から）ごとの最初の答え（nil なら版だけ答えて動く）
-	listened  func(k int) string                  // 待ち始める k 回目（立て直しを通して 1 から）の失敗（"" なら待つ）
-	taken     func(port int) bool                 // Windows でほかに使われているポートか（nil なら全部空いている）
-	after     []string                            // 待ち始めたあとに返す行
+	first    func(n int) (line string, end bool) // 立てた回数 n（1 から）ごとの最初の答え（nil なら版だけ答えて動く）
+	listened func(k int) string                  // 待ち始める k 回目（立て直しを通して 1 から）の失敗（"" なら待つ）
+	taken    func(port int) bool                 // Windows でほかに使われているポートか（nil なら全部空いている）
+	after    []string                            // 待ち始めたあとに返す行
+	// stuck は、立てた回数 n の物が、版だけ答えてあとの頼みに答えず、標準入力を閉じても終わらないか（WSL の側の中継が、Windows の側が消えても残ったとき。Kill で終わる）
+	stuck     func(n int) bool
 	fw        *fakeFirewall
 	dropAllow atomic.Bool // 次の許可の頼みで、規則を作ってから答えずに終わる（UAC の途中で終わった代わり）
 	start     chan peer.WSLProxyStart
@@ -80,7 +83,7 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 	f.n++
 	n := f.n
 	f.mu.Unlock()
-	first, end := `{"v":4}`, false
+	first, end := `{"v":5}`, false
 	if f.first != nil {
 		first, end = f.first(n)
 	}
@@ -101,6 +104,10 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 			write(first)
 			if end {
 				_ = outW.Close()
+			}
+			if f.stuck != nil && f.stuck(n) {
+				_, _ = io.Copy(io.Discard, inR)
+				return
 			}
 			go func() {
 				select {
@@ -131,12 +138,15 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 				go f.answerFirewall(*a.Firewall, write, outW)
 			case a.PortFree != nil:
 				f.answerPortFree(*a.PortFree, write)
+			case a.Beat != nil:
+				b, _ := json.Marshal(map[string]any{"beat": map[string]any{"id": a.Beat.ID}})
+				write(string(b))
 			}
 		}
 		_ = outW.Close()
 		f.stopped <- struct{}{}
 	}()
-	return peer.WSLProxyProcess{Stdin: inW, Stdout: outR}, nil
+	return peer.WSLProxyProcess{Stdin: inW, Stdout: outR, Kill: func() { _ = outW.Close() }}, nil
 }
 
 func (f *fakeWSLProxy) answerListen(l proxyListen, write func(string)) {
@@ -525,7 +535,7 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	crossesHosts(t)
 	quickRestarts(t, 20*time.Millisecond, 20*time.Millisecond)
 	f := newFakeWSLProxy()
-	f.first = func(n int) (string, bool) { return `{"v":4}`, n != 1 && n != 8 }
+	f.first = func(n int) (string, bool) { return `{"v":5}`, n != 1 && n != 8 }
 	h, _, _ := openWSLHost(t, f)
 	closed := watchHostStatus(t, h, func(s HostStatus) bool { return !s.Open })
 	f.endEach <- struct{}{}
@@ -553,6 +563,40 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	waitHost(t, h, func(s HostStatus) bool { return s.Open && s.WSLProxy == peer.WSLProxyRunning })
 	if err := h.RestartWSLProxy(); err == nil {
 		t.Fatal("a running WSL proxy was started again")
+	}
+}
+
+// 版を確かめ合ったあとで WSLプロキシが答えなくなり、終わりも来なければ、規則を読む頼みの時限で終わらせて立て直し、入口を開く
+func TestAWSLProxyThatDoesNotAnswerIsStartedAgain(t *testing.T) {
+	serial(t, "WSLプロキシの立て直しの間と答えの時限（パッケージの変数）を替える")
+	crossesHosts(t)
+	quickRestarts(t, 20*time.Millisecond)
+	was := peer.WSLProxyAnswerWait
+	peer.WSLProxyAnswerWait = 200 * time.Millisecond
+	cleanup(t, func() { peer.WSLProxyAnswerWait = was })
+	f := newFakeWSLProxy()
+	f.stuck = func(n int) bool { return n == 1 }
+	h := connectWSLHost(t, f)
+	f.started(t)
+	f.started(t) // 1 回目が答えず、時限で終わらせて立て直した
+	waitHost(t, h, func(s HostStatus) bool { return s.Firewall == firewall.Absent })
+	if err := h.SetFirewall(true); err != nil {
+		t.Fatal(err)
+	}
+	waitHost(t, h, func(s HostStatus) bool { return s.Open })
+}
+
+// つなぐが入でも入口が開いていなければ（WSLプロキシが答えない間）、AI への断りは設定が切とは言わず、訳を見る所を添える
+func TestARefusalWhileTheEntranceIsNotOpenSaysTheSettingIsOn(t *testing.T) {
+	t.Parallel()
+	f := newFakeWSLProxy()
+	f.stuck = func(int) bool { return true }
+	h := connectWSLHost(t, f)
+	f.started(t)
+	waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyNotListening })
+	_, target, refused := h.pairedByLabel("b")
+	if target != nil || refused.Reason != "host-closed" || !strings.Contains(refused.Detail, "though the user's setting is on") || !strings.Contains(refused.Detail, "network settings") {
+		t.Fatalf("refused = %+v", refused)
 	}
 }
 
