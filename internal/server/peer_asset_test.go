@@ -37,12 +37,12 @@ func TestEnvelopeAssetsFitOnlyReceiverEnvelopes(t *testing.T) {
 			t.Errorf("%s: fitsAssets = %v", x.name, got)
 		}
 	}
-	to := Address{Host: "h2"}
+	to := WorkroomAddress{Host: "h2"}
 	receiver := Envelope{To: to, Sender: "user", Plugin: "@matomezu/base", Receiver: &engine.ReceiverDestination{Receiver: "@matomezu/base:mail-receive"}, Assets: many(1)}
 	if !fitsBody(receiver) {
 		t.Error("a receiver envelope with an asset does not fit")
 	}
-	message := Envelope{To: Address{Host: "h2", Workroom: "すずめ"}, Sender: "ai", Text: "hello", Assets: many(1)}
+	message := Envelope{To: WorkroomAddress{Host: "h2", Workroom: "すずめ"}, Sender: "ai", Text: "hello", Assets: many(1)}
 	if fitsBody(message) {
 		t.Error("a message to a workroom fits with an asset")
 	}
