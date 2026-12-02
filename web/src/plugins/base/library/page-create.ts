@@ -82,8 +82,6 @@ export const PAGE_CREATE_OVER = kit.defineAction({
 
 type Args = z.output<typeof NEW_PAGE_ARGS>
 type Ctx = RunContext
-// page-add の結果
-type Added = NewPageResult
 
 // ページのタイプ type が page-add を使わせるか（ブックの外に作る前に問う。ブックの中は、page-add をアクションデリゲートで行う）
 const typeLetsAdd = (ctx: Ctx, type: string): boolean =>
@@ -101,7 +99,7 @@ function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, repla
     const done = book && ctx.delegate.perform(book, PAGE_ADD.id, args)
     if (!done) return null
     if (!done.ok) return delegatedDeclined(done, PAGE_ADD.id)
-    return { next: withBook(library, done.next), result: { ...(done.result as Added), folder } }
+    return { next: withBook(library, done.next), result: { ...(done.result as NewPageResult), folder } }
   }
   if (holder?.folderRole === "binder") {
     // ブックの外のバインダ: その中に足す（into は書かないか、そのバインダを名指す）
