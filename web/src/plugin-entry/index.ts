@@ -138,6 +138,7 @@ export {
   grownArea,
   growOf,
   inPaper,
+  inTextAssist,
   isAdminActor,
   isChosenAdminWorkroomIn,
   itemAiPlaced,

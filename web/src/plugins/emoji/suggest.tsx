@@ -12,8 +12,8 @@ export function useEmojiSuggest() {
   const table = useEmojiTable()
   const { tone } = useSkinTone()
   const { add } = useRecent()
-  const added = useRef(add)
-  added.current = add
+  const latestAdd = useRef(add)
+  latestAdd.current = add
   return useCallback(
     (before: string) => {
       const query = colonQuery(before)
@@ -37,7 +37,7 @@ export function useEmojiSuggest() {
       })
       return items.length === 0
         ? NO_SUGGESTIONS
-        : { replaces: query, items, chosen: (item: Suggestion) => added.current(item.text) }
+        : { replaces: query, items, chosen: (item: Suggestion) => latestAdd.current(item.text) }
     },
     [table, tone],
   )

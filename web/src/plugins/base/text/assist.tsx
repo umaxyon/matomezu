@@ -7,6 +7,7 @@ import {
   type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type SyntheticEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -339,6 +340,9 @@ function SuggesterHook({
 // 窓の上に重ねる所（入力Form がモーダルのダイアログの中なら、その中。外に出すとダイアログの下に隠れる）
 const layerOf = (el: Element): Element => el.closest("dialog") ?? document.body
 
+// ポップオーバーは portal で描くので、中を押したイベントが React の木で入力Form の側（箱・ステージなど）へ伝わらないように止める
+const stopInPortal = (e: SyntheticEvent) => e.stopPropagation()
+
 // 開いた補助: 入力Form の下（入らなければ上）に出す。Escape で閉じて入力Form に焦点を戻す（中の物が Escape を受けたら閉じない）。
 // 中に焦点があるまま消えるときは、入力Form に焦点を戻す
 function AssistPopover({
@@ -376,6 +380,10 @@ function AssistPopover({
       className={styles.popover}
       data-assist={assistKey}
       style={{ left: placed.x, top: placed.y }}
+      onPointerDown={stopInPortal}
+      onMouseDown={stopInPortal}
+      onClick={stopInPortal}
+      onDoubleClick={stopInPortal}
       onKeyDown={e => {
         if (e.key !== "Escape" || e.defaultPrevented) return
         e.preventDefault()

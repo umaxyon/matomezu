@@ -11,30 +11,38 @@ export function useEmojiTable(): EmojiTable | typeof NOT_LOADED | typeof NO_PLUG
   return useLoadedPluginFile(kit.id, "data.json", parseEmojiTable)
 }
 
-const stringList = (value: unknown): readonly string[] =>
-  Array.isArray(value) && value.every(v => typeof v === "string") ? value : []
-
-// 最近使った物（新しい順）と、字を足す関数（設定を変えられなければ足さない）
-export function useRecent(): { recent: readonly string[]; add: (char: string) => void } {
-  const recent = stringList(useUserSetting(RECENT.id)).slice(0, RECENT_MAX)
+// 利用者の設定の項目 id 1 つを読み（read で形を整える）、変えるフック。変えられるか（コントロールセンターが変えさせない項目でないか）を先に問い、変えられなければ書かない
+function useOwnSetting<T>(
+  id: typeof RECENT.id | typeof SKIN_TONE.id,
+  read: (value: unknown) => T,
+): { value: T; canChange: boolean; set: (value: unknown) => void } {
+  const value = useUserSetting(id)
   const set = useCommand("@matomezu/base:settings-set")
-  const allowed = useAllowed("@matomezu/base:settings-set", { settings: [RECENT.id] }).ok
+  const allowed = useAllowed("@matomezu/base:settings-set", { settings: [id] }).ok
+  const canChange = set.enabled && allowed
   return {
-    recent,
-    add: char => {
-      if (set.enabled && allowed) set.run({ [RECENT.id]: recentWith(recent, char, RECENT_MAX) })
+    value: read(value),
+    canChange,
+    set: value => {
+      if (canChange) set.run({ [id]: value })
     },
   }
 }
 
-// 肌色の番号（0 は指定なし、1〜5）と、変える関数（変えられなければ null）
-export function useSkinTone(): { tone: number; set: ((tone: number) => void) | null } {
-  const value = useUserSetting(SKIN_TONE.id)
-  const tone = Math.max(0, SKIN_TONE_VALUES.indexOf(value as (typeof SKIN_TONE_VALUES)[number]))
-  const set = useCommand("@matomezu/base:settings-set")
-  const allowed = useAllowed("@matomezu/base:settings-set", { settings: [SKIN_TONE.id] }).ok
-  return {
-    tone,
-    set: set.enabled && allowed ? t => set.run({ [SKIN_TONE.id]: SKIN_TONE_VALUES[t] ?? "none" }) : null,
-  }
+const recentOf = (value: unknown): readonly string[] =>
+  Array.isArray(value) && value.every(v => typeof v === "string") ? value.slice(0, RECENT_MAX) : []
+
+// 最近使った物（新しい順）と、字を足す関数（設定を変えられなければ足さない）
+export function useRecent(): { recent: readonly string[]; add: (char: string) => void } {
+  const { value: recent, set } = useOwnSetting(RECENT.id, recentOf)
+  return { recent, add: char => set(recentWith(recent, char, RECENT_MAX)) }
+}
+
+const toneOf = (value: unknown): number =>
+  Math.max(0, SKIN_TONE_VALUES.indexOf(value as (typeof SKIN_TONE_VALUES)[number]))
+
+// 肌色の番号（0 は指定なし、1〜5）と、変えられるかと、変える関数（変えられなければ変えない）
+export function useSkinTone(): { tone: number; canChange: boolean; set: (tone: number) => void } {
+  const { value: tone, canChange, set } = useOwnSetting(SKIN_TONE.id, toneOf)
+  return { tone, canChange, set: t => set(SKIN_TONE_VALUES[t] ?? "none") }
 }

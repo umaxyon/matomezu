@@ -241,6 +241,7 @@ test("matomezu が出す名前", () => {
     "hasOpenedPage",
     "inPaper",
     "inPlaceText",
+    "inTextAssist",
     "isAI",
     "isAdminActor",
     "isChosenAdminWorkroomIn",

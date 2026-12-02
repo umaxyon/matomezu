@@ -1,10 +1,10 @@
 // 絵文字パネル（入力補助パネル）: 探す入力Form・肌色・種類のタブ・一覧（最近使った物と種類ごと）・指した物の名前。選ぶと字を挿して閉じ、入力Form に戻る。
 // 開いたら探す入力Formに焦点。探す入力Formの ↓ で一覧へ、一覧は ↑↓←→ でマスを動かし Enter で挿す（一番上の行の ↑ で探す入力Formへ）。Tab はふつうに焦点を送る
-import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { useMessages } from "../../plugin-api/ui"
 import { EmojiText, NO_PLUGIN_FILE, NOT_LOADED, type TextAssistPanelProps, TextField } from "../base/ui"
 import styles from "./EmojiPanel.module.css"
-import { type At, type Cell, movedAt, NO_EMOJI, panelSections, type Section, TABS, TO_SEARCH } from "./grid"
+import { type At, type Cell, COLUMNS, movedAt, NO_EMOJI, panelSections, type Section, TABS, TO_SEARCH } from "./grid"
 import { kit } from "./kit"
 import { SKIN_TONE_TITLES, SKIN_TONE_VALUES } from "./settings"
 import { type EmojiTable, withSkinTone } from "./table"
@@ -15,12 +15,17 @@ export function EmojiPanel(props: TextAssistPanelProps) {
   const table = useEmojiTable()
   if (table === NOT_LOADED || table === NO_PLUGIN_FILE)
     return (
-      <div className={styles.panel}>
+      <div className={styles.panel} style={COLUMNS_STYLE}>
         <p className={styles.note}>{t(table === NOT_LOADED ? "Loading emoji" : "No emoji found")}</p>
       </div>
     )
   return <EmojiPanelView {...props} table={table} />
 }
+
+// 一覧の列の数（grid.ts の COLUMNS）を CSS に渡す
+const COLUMNS_STYLE = { "--columns": COLUMNS } as CSSProperties
+// 名前を出しているマスが無い
+const NO_POINTED: unique symbol = Symbol("no pointed")
 
 const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"])
 const atKey = (a: At) => `${a.section}-${a.index}`
@@ -33,11 +38,17 @@ function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table
   const skin = useSkinTone()
   const [search, setSearch] = useState("")
   const [at, setAt] = useState<At>({ section: 0, index: 0 })
-  const [pointed, setPointed] = useState<Cell | null>(null)
+  const [pointed, setPointed] = useState<Cell | typeof NO_POINTED>(NO_POINTED)
   const [skinOpen, setSkinOpen] = useState(false)
   const sections = useMemo(() => panelSections(table, recent, search, skin.tone), [table, recent, search, skin.tone])
   const list = useRef<HTMLDivElement>(null)
   const searchField = useRef<HTMLInputElement>(null)
+  const skinButton = useRef<HTMLButtonElement>(null)
+  // 肌色の行を閉じ、焦点を肌色のボタンへ戻す（行の中の焦点が消えて Esc がパネルに届かなくならないように）
+  const closeSkin = () => {
+    setSkinOpen(false)
+    skinButton.current?.focus()
+  }
   useEffect(() => searchField.current?.focus(), [])
 
   const pick = (cell: Cell) => {
@@ -64,7 +75,7 @@ function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table
   const sample = table.byChar.get(SKIN_SAMPLE)
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} style={COLUMNS_STYLE}>
       <div className={styles.head}>
         <TextField
           ref={searchField}
@@ -82,26 +93,28 @@ function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table
         />
         {sample ? (
           <button
+            ref={skinButton}
             type="button"
             className={styles.skin}
             title={t("Skin tone")}
             aria-label={t("Skin tone")}
             aria-expanded={skinOpen}
-            disabled={skin.set === null}
+            disabled={!skin.canChange}
             onClick={() => setSkinOpen(!skinOpen)}
           >
             <EmojiText text={withSkinTone(sample, skin.tone)} />▾
           </button>
         ) : null}
       </div>
-      {skinOpen && sample && skin.set ? (
+      {skinOpen && sample && skin.canChange ? (
         <fieldset
           className={styles.tones}
           aria-label={t("Skin tone")}
           onKeyDown={e => {
             if (e.key !== "Escape") return
             e.preventDefault()
-            setSkinOpen(false)
+            e.stopPropagation()
+            closeSkin()
           }}
         >
           {SKIN_TONE_VALUES.map((value, tone) => (
@@ -112,8 +125,8 @@ function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table
               aria-pressed={tone === skin.tone}
               className={styles.cell}
               onClick={() => {
-                skin.set?.(tone)
-                setSkinOpen(false)
+                skin.set(tone)
+                closeSkin()
               }}
             >
               <EmojiText text={withSkinTone(sample, tone)} />
@@ -155,7 +168,7 @@ function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table
         ))}
       </div>
       <div className={styles.foot} aria-live="polite">
-        {pointed ? (
+        {pointed !== NO_POINTED ? (
           <>
             <span className={styles.footGlyph}>
               <EmojiText text={pointed.char} />
