@@ -7,6 +7,7 @@ import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { namingOf } from "../../../core/entry-titles"
 import { HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
+import { systemFolderOf } from "../../../core/folders-tree"
 import { useCommand } from "../../../ui/commands"
 import { useContextMenu, useToggledMenu } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
@@ -16,6 +17,7 @@ import {
   useResetPluginState,
   useSetPluginState,
 } from "../../../ui/plugin-state-hooks"
+import { NO_KIND, NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
@@ -37,6 +39,7 @@ import {
 import { holderForNewPage } from "./entries"
 import { FoundView } from "./FoundView"
 import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
+import { SYSTEM_FOLDER_VIEW } from "./folder-view"
 import { HistoryButtons } from "./HistoryButtons"
 import { useChoosing, useKeepFocusIn, useLibraryRows, useNameOf, useWorkdesks } from "./hooks"
 import { CHEVRON, RowIcon, TRASH } from "./icons"
@@ -119,6 +122,11 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   const desks = useWorkdesks()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, desks))
+  // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
+  const FolderView = useKindView(
+    SYSTEM_FOLDER_VIEW,
+    useMatomezuState(s => systemFolderOf(s.folders[opened]) ?? NO_KIND),
+  )
   const path = useMatomezuState(useShallow(s => pathTo(s.folders, opened, desks)))
   const catalog = useCatalog().core
   const titles = useMatomezuState(
@@ -351,7 +359,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   </span>
                 ))}
               </nav>
-              {opened !== TRASH_ID && opened !== UNREADABLE_ID && (
+              {opened !== TRASH_ID && opened !== UNREADABLE_ID && FolderView === NO_KIND_VIEW && (
                 <div className={styles.tools}>
                   {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
                   {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
@@ -396,7 +404,9 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   <HistoryButtons />
                 </div>
               )}
-              {opened === TRASH_ID ? (
+              {FolderView !== NO_KIND_VIEW ? (
+                <FolderView />
+              ) : opened === TRASH_ID ? (
                 <TrashView picked={picked} onPick={setPicked} />
               ) : opened === UNREADABLE_ID ? (
                 <UnreadableView picked={picked} onPick={setPicked} />

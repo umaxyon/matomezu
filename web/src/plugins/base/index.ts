@@ -295,6 +295,9 @@ import {
   SCRAP_CUT_DIALOG,
   SCRAP_FRAME_CHECK,
   SCRAP_OPEN_ORIGINAL,
+  type SCRAP_PREVIEW,
+  SCRAP_PREVIEW_DIALOG,
+  SCRAP_PREVIEW_STATES,
   SCRAP_REMOVE,
   SCRAP_TRAY,
 } from "./scrap"
@@ -887,6 +890,7 @@ export const BASE = defineBuiltin(
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
+      SCRAP_PREVIEW_DIALOG,
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
       PAGE_SETTINGS_DIALOG,
@@ -925,6 +929,7 @@ export const BASE = defineBuiltin(
       ...MEASURES_STATES,
       ...STAGE_STATES,
       ...MINIMAP_STATES,
+      ...SCRAP_PREVIEW_STATES,
       ...MAIL_STATES,
       NOTE_LAST_RECIPIENT,
       NOTE_STAND,
@@ -1302,6 +1307,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:wide-stage": typeof WIDE_STAGE
     "@matomezu/base:print-areas-hidden": typeof PRINT_AREAS_HIDDEN
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
+    "@matomezu/base:scrap-carry": typeof SCRAP_PREVIEW
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
@@ -1337,6 +1343,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-settings": typeof BINDER_SETTINGS_DIALOG
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
+    "@matomezu/base:scrap-preview": typeof SCRAP_PREVIEW_DIALOG
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
