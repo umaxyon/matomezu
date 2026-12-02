@@ -15,10 +15,10 @@ import { SCRAP, scrapSpaceOf, wholePage } from "../../../../web/src/plugins/base
 import { IMAGE, IMAGES, imageSizeOf, NO_IMAGE_SIZE } from "../../../../web/src/plugins/page-types/image/image"
 import { isShown, screenCommandContext } from "../../../../web/src/store/commands"
 import { worldOf } from "../../../../web/src/store/world"
+import { DRAWING } from "../../../lineup"
 import { CORE_CATALOG, newStore, sequence, settleIn } from "../../../support"
 
 const NOW = "2026-11-27T01:00:00.000Z"
-const DRAWING = "@matomezu/drawing:drawing"
 const ASSET = "a".repeat(64)
 
 const ctxOf = (): Omit<ActionContext, "naming"> => ({

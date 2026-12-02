@@ -5,12 +5,13 @@ import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET } from "../../../../web/src/plugins/base"
+import { WORKROOM } from "../../../../web/src/plugins/base/participant/workroom"
 import { QUESTION as QUESTION_TYPE } from "../../../../web/src/plugins/page-types/question/question"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { MatomezuProvider } from "../../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
-import { WORKROOM, YARD } from "../../../backyard"
+import { YARD } from "../../../backyard"
 import { testBinder, testBook, testPage } from "../../../lineup"
 import { showFirstBook, worldRows } from "../../../support"
 
@@ -61,7 +62,7 @@ function setup({ worker, rooms }: { worker: boolean; rooms: boolean }) {
     : rows.folders
   const records = {
     [SHEET]: { s1: sheet },
-    ...(rooms ? { [WORKROOM]: { r1: room } } : {}),
+    ...(rooms ? { [WORKROOM.id]: { r1: room } } : {}),
     [TICKET]: { t1: ticket },
     [PROJECT]: { p1: project },
   }

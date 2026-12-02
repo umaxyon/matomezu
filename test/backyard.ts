@@ -5,11 +5,11 @@ import { backyardIdOf, HOME_ID } from "../web/src/core/folders"
 import type { World } from "../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
 import { TICKETS_HISTORY } from "../web/src/plugins/base/library/backyards"
+import { WORKROOM } from "../web/src/plugins/base/participant/workroom"
 import { drawingPage, testBook } from "./lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "./support"
 
-export const WORKROOM = "@matomezu/base:workroom"
-export const roomKey = (id: string) => ({ subject: WORKROOM, id })
+export const roomKey = (id: string) => ({ subject: WORKROOM.id, id })
 export const YARD = backyardIdOf(TICKETS_HISTORY.id)
 
 export function yardWorld(): World {
