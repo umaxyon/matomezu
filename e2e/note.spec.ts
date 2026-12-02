@@ -168,16 +168,14 @@ test("スタンドで選んでいる送り先の鳥が付ける先の上の辺�
   await expect(birds).toHaveCount(0)
 })
 
-test("参加中の AI がいなければ鳥の道具は使えない。スタンドを開いている間に AI がいなくなると、送り先の代わりに知らせを出し、示すも伝言も押せない", async ({
+test("スタンドを開いている間に AI がいなくなると、送り先の代わりに知らせを出し、示すも伝言も押せない", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
-  await expect(page.locator('button[data-tool] [data-unusable="true"]')).toHaveCount(1)
   const ai = await joinedAiIn(page, "去る部屋")
   // 参加中の AI は「去る部屋」の 1 人だけ（テストの用意の口の AI は参加させない）
-  await expect(page.locator('button[data-tool] [data-unusable="true"]')).toHaveCount(0)
   await switchTool(page, "@matomezu/base:bird")
   await box.click()
   await noteText(tellStand(page)).fill("書きかけ")

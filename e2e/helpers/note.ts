@@ -17,7 +17,9 @@ export const noteText = (stand: Locator) => stand.getByRole("textbox", { name: "
 // 前の道具を返す（戻すときに switchTool に渡す）
 export async function openTell(page: Page, target: Locator): Promise<string> {
   await joinedAiAuth()
-  const was = (await toolNow(page)) ?? BIRD
+  const was = await toolNow(page)
+  expect(was).not.toBeNull() // 道具の輪の無いページでは開けない
+  if (was === null) return BIRD
   await switchTool(page, BIRD)
   await target.click()
   await expect(tellStand(page)).toBeVisible()
