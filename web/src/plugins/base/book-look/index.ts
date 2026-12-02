@@ -2,11 +2,18 @@
 // アクション pages-update（ブックのページの設定の項目を、まとめて変える）。テーマと紙の色はページの設定の項目（look.ts）で、選んだタイプのページだけが持つ
 
 import { z } from "zod"
-import { findPage, NO_PAGE, pagesOf, putPage, settingsFromArgs, withSettings } from "../../../core/book"
+import { findPage, NO_PAGE, pagesOf, putPage, withSettings } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import type { Book } from "../../../core/schema/book"
-import { groupOf, outermostSettingsPatch, type SettingGroup, settingsArgs, settleBook } from "../book-settings"
+import {
+  groupOf,
+  outermostSettingsPatch,
+  type SettingGroup,
+  settingsArgs,
+  settingsFromArgs,
+  settleBook,
+} from "../book-settings"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK } from "../lock"
 import { pageProblems } from "../pages/page-problems"

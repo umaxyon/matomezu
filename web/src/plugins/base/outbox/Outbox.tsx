@@ -74,7 +74,7 @@ function Row({ annotation: a, now }: { annotation: AiAnnotation; now: Date }) {
           name={text}
           action={withdraw.action}
           page={a.page}
-          // 取消のアクションは種類の定義が文字で答える（listed.ts）ので、型で言えない（M-0354 の送信箱が入ってから型付きに合わせる）
+          // 取消のアクションの id は、種類の定義（listed.ts）が文字列で答えるので、型で言えない
           onWithdraw={() => run(withdraw.action as PageActionId, withdraw.args(a.id) as never, a.page)}
         />
       )}
