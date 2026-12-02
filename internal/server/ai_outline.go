@@ -23,15 +23,6 @@ type outlinedPage struct {
 	Version int64  `json:"version"`
 }
 
-// pageID は、ページの行 p の id（読めなければ空）
-func pageID(p json.RawMessage) string {
-	var head struct {
-		ID string `json:"id"`
-	}
-	_ = json.Unmarshal(p, &head)
-	return head.ID
-}
-
 // Referred は、参照エントリの指す先の名前とタイプ（バインダは入れるページのタイプ）と、画面に見えるか（ゴミ箱・読めない物のフォルダの中なら見えない）。指す先が表に無ければ ok が偽
 type Referred struct {
 	Title   string
