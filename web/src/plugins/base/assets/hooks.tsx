@@ -11,3 +11,8 @@ export function useImportAsset(): (bytes: Blob) => Promise<AssetPut> {
 export function useAssetUrl(): (id: string) => string {
   return useInstance().assetUrl
 }
+
+// アセットの種類（MIME の type）を聞く関数（ホストが無いか分からなければ undefined）
+export function useAssetType(): (id: string) => Promise<string | undefined> {
+  return useInstance().assetType
+}

@@ -38,13 +38,16 @@ test("アセットの id の形でない値と、機能台帳に無い項目の�
   })
 })
 
-test("レコードが指すアセット（ペアリングしたホストのアバター）も数える。機能台帳に無い種類と、指さないレコードは数えない", () => {
+test("レコードが指すアセット（ペアリングしたホストのアバター）も数える。指さないレコードは数えない", () => {
   const ON_RECORD = "c".repeat(64)
-  const records = {
-    [PAIRED_HOST.id]: { h1: { id: "h1", avatar: ON_RECORD }, h2: { id: "h2" } },
-    "@ex/gone:thing": { t1: { id: "t1", avatar: AS_AVATAR } },
-  }
+  const records = { [PAIRED_HOST.id]: { h1: { id: "h1", avatar: ON_RECORD }, h2: { id: "h2" } } }
   expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, records)).toEqual({ ids: [ON_RECORD], sure: true })
+})
+
+test("機能台帳に無い種類（外したプラグインの物）のレコードがあれば、数えきれていない。レコードの無い種類は止めない", () => {
+  const gone = { "@ex/gone:thing": { t1: { id: "t1", avatar: AS_AVATAR } } }
+  expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, gone).sure).toBe(false)
+  expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, { "@ex/gone:thing": {} }).sure).toBe(true)
 })
 
 test("答えられないレコード（種類の assetsOf が投げた）があれば、数えきれていない", () => {
