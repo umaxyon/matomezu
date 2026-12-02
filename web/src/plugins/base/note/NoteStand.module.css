@@ -50,3 +50,10 @@
   color: var(--skin-text-muted);
   font-size: 11px;
 }
+/* ビジターの窓で見せる伝言の文（書く所の代わり） */
+.viewOnly {
+  margin: 4px 0;
+  max-width: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

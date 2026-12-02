@@ -1,10 +1,11 @@
-// ステージの下の行の頭の「閉じる」と、右端の「□」（広げる）。
+// ステージの下の行の頭の「閉じる」と、右端（ビジターの窓の札と「□」〈広げる〉）。
 // 閉じる: ステージを分けていれば、このステージを閉じる。分けていなければ、ブックスクリーンを閉じる（上下に分けた並びの中なら、並びから外してから。窓の最後の 1 枚なら出さない）。
 // □: ステージを分けていれば、このステージだけを広げて見せる（もう一度で戻す）。分けていなくて、上下に分けた並びの中なら、並びを覚えたまま、このスクリーンだけを窓いっぱいにする（もう一度で並びに戻す）。
 // 最初から窓いっぱいに開いていれば、戻す絵で出し、後ろのコントロールセンターなどを上、このスクリーンを下に分ける。窓が低い・後ろに何も無ければ出さない
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
+import { VisitorChip } from "../visitor/VisitorMarks"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { useScreenSplit } from "../window/useScreenSplit"
 import { STAGE_CLOSE, STAGE_WIDEN } from "."
@@ -34,7 +35,17 @@ export function FooterCloseButton() {
   )
 }
 
+// 下の行の右端: ビジターの窓の札と「□」
 export function FooterWidenButton() {
+  return (
+    <div className={styles.end}>
+      <VisitorChip />
+      <WidenButton />
+    </div>
+  )
+}
+
+function WidenButton() {
   const t = useMessages(kit)
   const widen = useCommand(STAGE_WIDEN.id)
   const split = useScreenSplit()

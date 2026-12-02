@@ -16,8 +16,12 @@
 .close {
   border-right: 1px solid var(--skin-border);
 }
-.maximize {
+.end {
+  flex: none;
+  display: flex;
   margin-left: auto;
+}
+.maximize {
   border-left: 1px solid var(--skin-border);
 }
 .close:hover,

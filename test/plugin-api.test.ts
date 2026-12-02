@@ -522,6 +522,7 @@ test("matomezu/ui が出す名前", () => {
     "WIDE_SEARCH_OPENS",
     "WorkRecordLink",
     "WorkerBookPages",
+    "YouOrVisitor",
     "belowOf",
     "controlClass",
     "defineAnnotationIcon",

@@ -16,6 +16,7 @@ import {
   useUpdateStatus,
   useUserName,
   useWideSearchPanel,
+  YouOrVisitor,
 } from "../base/ui"
 import { SearchIcon } from "./icons"
 import { kit } from "./kit"
@@ -87,29 +88,54 @@ export function UserPanel({
           )}
           {t("Control center")}
         </h1>
-        <IconButton label={t("Global settings")} onClick={() => settings.run()}>
-          <GearIcon />
-        </IconButton>
+        {settings.shown && (
+          <IconButton label={t("Global settings")} onClick={() => settings.run()}>
+            <GearIcon />
+          </IconButton>
+        )}
       </Band>
       <div className={styles.me}>
-        <AvatarView asset={avatar} size={32} />
-        <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
+        <YouOrVisitor
+          nameClass={styles.meName}
+          you={
+            <>
+              <AvatarView asset={avatar} size={32} />
+              <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
+            </>
+          }
+        />
       </div>
       <div className={styles.tiles}>
-        {tiles.map(tile => (
-          <Tip key={tile.label} text={tile.label} align="start" command={tile.command}>
-            <button
-              type="button"
-              className={styles.tile}
-              aria-label={tile.label}
-              aria-pressed={tile.pressed}
-              onClick={tile.onClick}
-            >
-              {tile.icon}
-            </button>
-          </Tip>
-        ))}
+        {tiles.map(tile =>
+          tile.command ? (
+            <CommandTile key={tile.label} tile={tile} command={tile.command} />
+          ) : (
+            <TileButton key={tile.label} tile={tile} />
+          ),
+        )}
       </div>
     </Panel>
+  )
+}
+
+// 替えるコマンドのある画面のボタン（そのコマンドを出さない窓では描かない）
+function CommandTile({ tile, command }: { tile: Tile; command: CommandId }) {
+  return useCommand(command).shown ? <TileButton tile={tile} /> : null
+}
+
+// 画面のボタン 1 つ
+function TileButton({ tile }: { tile: Tile }) {
+  return (
+    <Tip text={tile.label} align="start" command={tile.command}>
+      <button
+        type="button"
+        className={styles.tile}
+        aria-label={tile.label}
+        aria-pressed={tile.pressed}
+        onClick={tile.onClick}
+      >
+        {tile.icon}
+      </button>
+    </Tip>
   )
 }
