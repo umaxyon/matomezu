@@ -1,4 +1,4 @@
-// 書庫の画面が描く物（base/library/outline.ts・tree.ts・open-target.ts）: フォルダの直下の行・パンくず・行を開いたときの行き先
+// 書庫の画面が描く物（base/library/library-rows.ts・tree.ts・open-target.ts）: フォルダの直下の行・パンくず・行を開いたときの行き先
 
 import { expect, test } from "bun:test"
 import { BROKEN, FIRST, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
@@ -6,19 +6,19 @@ import type { UnreadableItem } from "../../../web/src/core/folders-unreadable"
 import { restorePlanOf, SAME_TITLE } from "../../../web/src/plugins/base/library/entries"
 import { FOLDER_CREATE } from "../../../web/src/plugins/base/library/entry-move"
 import {
-  entryPlaceOf,
-  NO_LIBRARY_PLACE,
-  NOT_OPENED,
-  openTargetOf,
-} from "../../../web/src/plugins/base/library/open-target"
-import {
   movedPlacesOf,
   NO_TYPE,
   placeIdOf,
   rowsIn,
   trashRowsOf,
   unreadableRowsOf,
-} from "../../../web/src/plugins/base/library/outline"
+} from "../../../web/src/plugins/base/library/library-rows"
+import {
+  entryPlaceOf,
+  NO_LIBRARY_PLACE,
+  NOT_OPENED,
+  openTargetOf,
+} from "../../../web/src/plugins/base/library/open-target"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import {
   NOT_UNFOLDABLE,
@@ -186,10 +186,10 @@ test("戻すときに確かめる事: 元いたフォルダが無いか、入る
   })
 })
 
-test("見せているフォルダは、右の枠で開いているフォルダと、ツリーで中を出しているフォルダ（上のフォルダが閉じていれば入らず、ゴミ箱の中はツリーに出さない）", () => {
+test("見せているフォルダは、中身の一覧で開いているフォルダと、ツリーで中を出しているフォルダ（上のフォルダが閉じていれば入らず、ゴミ箱の中はツリーに出さない）", () => {
   const { library, folder } = setup()
   const folders = library().folders
-  // 右の枠で開いているフォルダは、ツリーで閉じていても入る
+  // 中身の一覧で開いているフォルダは、ツリーで閉じていても入る
   expect(shownFoldersOf(folders, folder, [], NO_DESKS)).toEqual([folder])
   expect(shownFoldersOf(folders, TRASH_ID, [], NO_DESKS)).toEqual([TRASH_ID])
   // フォルダの中のブック b2 は、上のフォルダ（書庫ホームとそのフォルダ）も全部開いているときだけ

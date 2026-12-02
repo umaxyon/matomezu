@@ -1,7 +1,7 @@
 // 書庫の画面のコマンド: 選んでいる物（右クリックのメニューからは右クリックした物、ツリーのキーからはツリーで今いる行）を開く・名前を変える・ゴミ箱に入れる・（ブックやバインダの中の物を）消す、中にブック・フォルダを作る、
-// ドラッグで落とした物を動かす、矢印キーでツリーの行・右の枠の隣の行へ移る、書庫の履歴を元に戻す・やり直す（library-revert で、最後の画面の履歴の段が変えた所を置き直す）。
-// 置き直しても何も変わらない段は、動かして飛ばし、その次の段を置き直す。断られたらトーストで知らせる。その間のほかの変更とぶつかって断られた（土台かアクションが断った）なら、
-// 2 行目にそう出し、その画面の履歴の段を捨てる（次はその前の段を置き直す）。認可ステップが止めた（ロック中など）なら、その画面の履歴の段は動かさない
+// ドラッグで落とした物を動かす、矢印キーでツリーの行・中身の一覧の隣の行へ移る、書庫の履歴を元に戻す・やり直す（library-revert で、最後の画面の履歴の段が変えた所を置き直す）。
+// 置き直しても何も変わらない書庫の履歴の段は、動かして飛ばし、その次の書庫の履歴の段を置き直す。断られたらトーストで知らせる。その間のほかの変更とぶつかって断られた（土台かアクションが断った）なら、
+// 2 行目にそう出し、その画面の履歴の段を捨てる（次はその前の画面の履歴の段を置き直す）。認可ステップが止めた（ロック中など）なら、その画面の履歴の段は動かさない
 // キーとキーの範囲は library/keys.ts
 
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -47,9 +47,9 @@ import { ENTRY_DUPLICATE } from "./entry-duplicate"
 import { ENTRY_MOVE, ENTRY_MOVE_OVER, ENTRY_RENAME, FOLDER_CREATE } from "./entry-move"
 import { ENTRY_REMOVE } from "./entry-remove"
 import { ENTRY_TRASH } from "./entry-trash"
+import { contentIdsOf, type RowKind } from "./library-rows"
 import { openFromLibrary, openSplitFromLibrary, opensBeside, placeChosen } from "./open-from"
 import { type BookOpened, bookOpenedFrom, NOT_OPENED, type OpenTarget, openTargetOf } from "./open-target"
-import { paneIdsOf, type RowKind } from "./outline"
 import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
@@ -70,7 +70,7 @@ import { createdIn, isDeskRow, realOf } from "./workdesk-rows"
 // 作る物を問うときの名前（名前は問いに渡らない。行う前は許可スコープから出した所で問い、run を呼ばない。作るブックは空のブックで問う。定義と機能台帳の「認可ステップ」）
 const ASKED_TITLE = "-"
 
-// 書庫の履歴の最後の段を、from の向きに置き直す（ステージエントリの画面の履歴の restore と同じ決まり。plugins/base/history/index.ts）
+// 最後の書庫の履歴の段を、from の向きに置き直す（ステージエントリの画面の履歴の restore と同じ決まり。plugins/base/history/index.ts）
 function restore(ctx: ScreenCommandContext, a: CommandActions, from: "undo" | "redo"): void {
   const to = from === "undo" ? "before" : "after"
   const steps = [...ctx.libraryHistory[from]].reverse()
@@ -102,7 +102,7 @@ export const LIBRARY_REDO = kit.defineScreenCommand({
   enabled: ctx => ctx.libraryHistory.redo.length > 0,
 })
 
-// 書庫の画面の右クリックのメニュー: 行（ツリーの行・右の枠のアイコン）のメニューと、右の枠の何も無い所のメニュー（受け取るのは、開いているフォルダ）
+// 書庫の画面の右クリックのメニュー: 行（ツリーの行・中身の一覧のアイコン）のメニューと、中身の一覧の何も無い所のメニュー（受け取るのは、開いているフォルダ）
 export const LIBRARY_ENTRY_CONTEXT = kit.name("library-entry-context")
 export const LIBRARY_FOLDER_CONTEXT = kit.name("library-folder-context")
 // 書庫の画面の、ブックの中身に並ぶ参照エントリの行のメニュー（受け取るのは、参照エントリの id。エントリのコマンドが参照エントリの id を受けないよう、行のメニューとは分ける）
@@ -223,7 +223,7 @@ function lookIn(ctx: ScreenCommandContext, choosing: Choosing, named?: Named) {
 // 選んでいる物 choosing で、扱う行を選んで置くときの置き先と指す先（選べない行なら undefined）
 const chosenIn = (ctx: ScreenCommandContext, choosing: Choosing, named?: Named) => lookIn(ctx, choosing, named)?.chosen
 
-// 参照エントリを置くために選んでいる間の開く: 選べる行は、選んで置く。中へ入れる行（chooseLookOf）は右の枠で中へ入る（窓には開かない）。ほかの行は何もしない
+// 参照エントリを置くために選んでいる間の開く: 選べる行は、選んで置く。中へ入れる行（chooseLookOf）は中身の一覧で中へ入る（窓には開かない）。ほかの行は何もしない
 function openWhileChoosing(ctx: ScreenCommandContext, a: CommandActions, choosing: Choosing, named?: Named): void {
   const look = lookIn(ctx, choosing, named)
   if (look?.chosen) {
@@ -283,7 +283,7 @@ export const LIBRARY_REFERENCE_PLACE = kit.defineScreenCommand({
   accepts: findsNamed(placeable),
 })
 
-// 開く: フォルダは右の枠で中へ入り、ブック・ページ・バインダ・ブックの外のページは窓に出す（書庫の画面の行を 2 回押す・Enter・右クリックのメニューの「開く」の、ただ 1 つの道）。
+// 開く: フォルダは中身の一覧で中へ入り、ブック・ページ・バインダ・ブックの外のページは窓に出す（書庫の画面の行を 2 回押す・Enter・右クリックのメニューの「開く」の、ただ 1 つの道）。
 // 名指した物が開けるときだけ出す（フォルダも）。参照エントリを置くために選んでいる間は、窓に出さず（openWhileChoosing）、右クリックのメニューにも出さない
 export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   id: "library-entry-open",
@@ -582,7 +582,7 @@ export const LIBRARY_ENTRY_MOVE = kit.defineScreenCommand({
   when: () => true,
 })
 
-// ツリーの行 row へ移る（開くフォルダ・選ぶ行・中を出すフォルダは、ビューが行を押したときと同じに決める）。フォルダの中へ入るなら、検索をやめる（右の枠にその中身を出す）
+// ツリーの行 row へ移る（開くフォルダ・選ぶ行・中を出すフォルダは、ビューが行を押したときと同じに決める）。フォルダの中へ入るなら、検索をやめる（中身の一覧にその中身を出す）
 function goTo(
   ctx: ScreenCommandContext,
   a: CommandActions,
@@ -656,14 +656,14 @@ export const LIBRARY_TREE_UNFOLD_OR_NEXT = kit.defineScreenCommand({
   when: () => true,
 })
 
-// 右の枠で、選んでいる行の前・次の行か、上・下の段の行を選ぶ（選んでいなければ、最初の行）。行の順はビューと同じ paneIdsOf、段の列の数は、ビューが測った LIBRARY_COLUMNS
+// 中身の一覧で、選んでいる行の前・次の行か、上・下の段の行を選ぶ（選んでいなければ、最初の行）。行の順はビューと同じ contentIdsOf、段の列の数は、ビューが測った LIBRARY_COLUMNS
 export const LIBRARY_PICK_MOVE = kit.defineScreenCommand({
   id: "library-pick-move",
   shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Pick the neighbour",
   run: (ctx, a, { to }: { to: PickTo }) => {
-    const ids = paneIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), desksIn(ctx))
+    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), desksIn(ctx))
     const picked = pickedIn(ctx)
     const i = picked === undefined ? -1 : ids.indexOf(picked)
     const next = i < 0 ? ids[0] : ids[pickedAfter(to, i, ids.length, ctx.pluginState(LIBRARY_COLUMNS))]

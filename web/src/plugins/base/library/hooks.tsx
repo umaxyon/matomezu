@@ -16,7 +16,7 @@ import { kit } from "../kit"
 import type { Workdesk } from "../participant/workdesks"
 import { inTextAssist } from "../text/text-target"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
-import { type LibraryRow, NO_TITLE, rowsIn } from "./outline"
+import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
 import { LIBRARY_CHOOSING } from "./state"
 import { NO_DESKS, workdesksIn } from "./workdesk-rows"
 

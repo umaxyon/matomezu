@@ -74,7 +74,7 @@ function HelpBubble({
     <div ref={box} id={id} role="note" className={styles.bubble} style={{ left: placed.x, top: placed.y }}>
       {text}
     </div>,
-    // モーダルのダイアログは最上層に描くので、その中で押したときはダイアログの中に出す（外に出すとダイアログの下に隠れる）
+    // モーダルのダイアログはいちばん手前に描くので、その中で押したときはダイアログの中に出す（外に出すとダイアログの下に隠れる）
     anchor.current?.closest("dialog") ?? document.body,
   )
 }
