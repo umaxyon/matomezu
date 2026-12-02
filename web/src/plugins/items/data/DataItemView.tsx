@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react"
 import { type ItemProps, NO_PAGE } from "../../../plugin-api"
 import { type ItemViewProps, useMessages, usePerform, useStage } from "../../../plugin-api/ui"
 import { FULL_WIDTH, stagePageId } from "../../base"
-import { CaptionBodyView, NO_THEME, useBodyGrips, useThemeVars } from "../../base/ui"
+import { CaptionBodyView, EmojiText, NO_THEME, useBodyGrips, useThemeVars } from "../../base/ui"
 import { areasOf } from "./areas"
 import { ChartView } from "./ChartView"
 import styles from "./DataItemView.module.css"
@@ -104,7 +104,7 @@ function TableView({ table }: { table: Table }) {
           <tr>
             {table.columns.map((c, i) => (
               <th key={c.id} data-type={c.type} style={cell(0, i)}>
-                {c.name}
+                <EmojiText text={c.name} />
               </th>
             ))}
           </tr>
@@ -114,7 +114,7 @@ function TableView({ table }: { table: Table }) {
             <tr key={r.id}>
               {r.cells.map((value, i) => (
                 <td key={table.columns[i]?.id} data-type={table.columns[i]?.type} style={cell(row + 1, i)}>
-                  {cellText(value)}
+                  <EmojiText text={cellText(value)} />
                 </td>
               ))}
             </tr>

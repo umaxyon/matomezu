@@ -8,6 +8,7 @@ import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { type BookWork, bookWorkOf } from "../participant/activity"
+import { EmojiText } from "../text/EmojiText"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { NO_RECORD_PARENT, openerOrigin, type RecordOpener, type RecordRef, useRecordOpener } from "./hooks"
 import styles from "./WorkRecordLink.module.css"
@@ -49,7 +50,7 @@ function Link({ opener, to, label }: { opener: RecordOpener; to: RecordRef; labe
           setAsked({ choices: opened, at: e.detail === 0 ? belowOf(e.currentTarget) : { x: e.clientX, y: e.clientY } })
         }}
       >
-        {t("Go to {kind} “{name}”", { kind: kind ? tt(kind.title) : "", name: label })}
+        <EmojiText text={t("Go to {kind} “{name}”", { kind: kind ? tt(kind.title) : "", name: label })} />
         <span aria-hidden="true"> →</span>
       </button>
       {asked ? <ChoiceBubble at={asked.at} choices={asked.choices} onClose={close} /> : null}

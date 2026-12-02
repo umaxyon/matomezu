@@ -15,6 +15,7 @@ import {
 } from "react"
 import type { Size } from "../../../plugin-api"
 import { useMessages } from "../../../plugin-api/ui"
+import { EmojiSvgText, EmojiText } from "../../base/ui"
 import styles from "./ChartView.module.css"
 import { barPath, type CartesianLayout, CHART_LOOK, cartesianLayout } from "./cartesian"
 import { DATA_VIEW_TITLES, type DataProps } from "./data"
@@ -122,12 +123,16 @@ export function ChartView({
       {grip}
       {tip && (
         <div className={styles.tip} style={{ left: tip.x + 10, top: tip.y + 10 }} role="tooltip">
-          <div className={styles.tipTitle}>{tip.title}</div>
+          <div className={styles.tipTitle}>
+            <EmojiText text={tip.title} />
+          </div>
           {tip.lines.map((l, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: 同じ名前の系列が 2 つあっても重ならない鍵にする（並びは吹き出しごとに決まる）
             <div key={`${i}:${l.name}`} className={styles.tipLine}>
               {l.color !== undefined && <span className={styles.tipKey} style={{ background: color(l.color) }} />}
-              <span>{l.name}</span>
+              <span>
+                <EmojiText text={l.name} />
+              </span>
               <span className={styles.tipValue}>{l.value}</span>
             </div>
           ))}
@@ -164,9 +169,13 @@ function Legend({
             rx={2}
             fill={color(item.series ?? item.color ?? 0)}
           />
-          <text className={styles.text} x={item.x + L.swatch + 4} y={item.y + L.legend / 2 + 4}>
-            {item.name ?? item.text}
-          </text>
+          <EmojiSvgText
+            className={styles.text}
+            text={item.name ?? item.text ?? ""}
+            font={L.font}
+            x={item.x + L.swatch + 4}
+            y={item.y + L.legend / 2 + 4}
+          />
         </g>
       ))}
     </g>
@@ -223,25 +232,37 @@ function CartesianChart({
           .filter(k => k.shown)
           .map(k =>
             horizontal ? (
-              <text key={k.row} className={styles.text} x={plot.x - L.tickGap} y={k.center + 4} textAnchor="end">
-                {k.text}
-              </text>
-            ) : c.rotate ? (
-              // 45 度に傾け、文字の終わりを項目の真ん中の下に置く
-              <text
+              <EmojiSvgText
                 key={k.row}
                 className={styles.text}
+                text={k.text}
+                font={L.font}
+                x={plot.x - L.tickGap}
+                y={k.center + 4}
+                textAnchor="end"
+              />
+            ) : c.rotate ? (
+              // 45 度に傾け、文字の終わりを項目の真ん中の下に置く
+              <EmojiSvgText
+                key={k.row}
+                className={styles.text}
+                text={k.text}
+                font={L.font}
                 x={k.center + 4}
                 y={c.labelArea.y + 8}
                 textAnchor="end"
                 transform={`rotate(-45 ${k.center + 4} ${c.labelArea.y + 8})`}
-              >
-                {k.text}
-              </text>
+              />
             ) : (
-              <text key={k.row} className={styles.text} x={k.center} y={c.labelArea.y + 11} textAnchor="middle">
-                {k.text}
-              </text>
+              <EmojiSvgText
+                key={k.row}
+                className={styles.text}
+                text={k.text}
+                font={L.font}
+                x={k.center}
+                y={c.labelArea.y + 11}
+                textAnchor="middle"
+              />
             ),
           )}
       </g>

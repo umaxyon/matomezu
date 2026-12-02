@@ -5,7 +5,7 @@ import { useState } from "react"
 import type { PageSettingsArgs } from "../../../plugin-api"
 import { type DialogProps, useMessages, usePageById } from "../../../plugin-api/ui"
 import { BODY_MAX } from "../../base"
-import { controlClass, Field, PageSettingsDialogView, RichBody, rowClass, Switch } from "../../base/ui"
+import { controlClass, Field, PageSettingsDialogView, RichBody, rowClass, Switch, TextField } from "../../base/ui"
 import { kit } from "./kit"
 import { treeRootOf } from "./node"
 
@@ -27,7 +27,9 @@ export function TreePageSettingsDialog({ args, onClose }: DialogProps<PageSettin
       draft={page => ({ ...page, root: draftRoot })}
     >
       <Field label={t("Root caption")}>
-        {fid => <input id={fid} className={controlClass} value={caption} onChange={e => setCaption(e.target.value)} />}
+        {fid => (
+          <TextField id={fid} className={controlClass} value={caption} onChange={e => setCaption(e.target.value)} />
+        )}
       </Field>
       <Field label={t("Root body")}>
         {fid => (
