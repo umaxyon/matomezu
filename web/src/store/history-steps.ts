@@ -1,4 +1,4 @@
-// 画面の履歴の段とアクションバルク: 同じ同期の処理の中で行ったアクションを、開いている段に集め、処理が終わったら閉じて、アクションバルクを observe に送り、段を画面の履歴に入れる。
+// 画面の履歴の段とアクションバルク: 同じ同期の処理の中で行ったアクションを、開いている画面の履歴の段に集め、処理が終わったら閉じて、アクションバルクを observe に送り、画面の履歴の段を画面の履歴に入れる。
 // インスタンスごとに 1 つ作る（createMatomezuInstance）。組み直しで差し替わる機能台帳は、呼ぶたびに getter から読む
 
 import type { CoreCatalog } from "../core/core-catalog"
@@ -35,10 +35,10 @@ interface OpenStep {
   answer?: Promise<HostAnswer>
   settle?: (a: HostAnswer) => void
   outermosts: string[]
-  also: string[] // 段の履歴には入れず、戻す・やり直すときに一緒に置き直すステージエントリ（HistoryStep の also）
+  also: string[] // 画面の履歴の段を入れる履歴には入れず、戻す・やり直すときに一緒に置き直すステージエントリ（HistoryStep の also）
   pages: Record<string, RowChange<PageRow>>
   folders: Record<string, RowChange<Folder>>
-  // 書庫が対象のアクションが変えたページとフォルダ（書庫の履歴に、別の段として入れる）と、閉じて入れたその段
+  // 書庫が対象のアクションが変えたページとフォルダ（書庫の履歴に、別の書庫の履歴の段として入れる）と、閉じて入れたその書庫の履歴の段
   library?: { pages: Record<string, RowChange<PageRow>>; folders: Record<string, RowChange<Folder>> }
   libraryStep?: HistoryStep
   continued?: true
@@ -100,10 +100,10 @@ export function createHistorySteps(deps: {
       if (!a.ok) dropRefused(was)
     })
   }
-  // 同じ段の中で足して無くした物は、前も後も無いので持たない
+  // 同じ画面の履歴の段の中で足して無くした物は、前も後も無いので持たない
   const keptRows = <T>(rows: Record<string, RowChange<T>>) =>
     Object.fromEntries(Object.entries(rows).filter(([, r]) => r.before !== "none" || r.after !== "none"))
-  // 閉じた段のうち、書庫が対象のアクションが変えた分を、書庫の履歴に入れる（入れる前にホストが断ったなら入れない）。
+  // 閉じた画面の履歴の段のうち、書庫が対象のアクションが変えた分を、書庫の履歴に入れる（入れる前にホストが断ったなら入れない）。
   // 先に行わずに送ったアクションを持つバルクは、常駐の答えを待って入れる（putSentLibraryStep。画面が持っていない行の前の値を、常駐からもらう）
   const putLibraryStep = (was: OpenStep) => {
     if (!was.library || was.refused || was.irreversible || was.sentFrom !== undefined) return
@@ -130,12 +130,12 @@ export function createHistorySteps(deps: {
     // 答えを待っていた操作の書庫の履歴の段（始めた順の位置に入る）は、並べたコマンドが押された時に待っていた物なので、捨てない
     if (place === atEnd) dropHeld()
   }
-  // 閉じた段を画面の履歴に入れる
+  // 閉じた画面の履歴の段を画面の履歴に入れる
   const putStep = (was: OpenStep) => {
     if (visitorWindow) return
     putLibraryStep(was)
     if (was.outermosts.length === 0 && !was.continued) return
-    // 戻せないタイプの物を変えたアクションバルクは、段ごと入れない（続けた段なら、続ける前の段に戻す）
+    // 戻せないタイプの物を変えたアクションバルクは、画面の履歴の段ごと入れない（続けた画面の履歴の段なら、続ける前の画面の履歴の段に戻す）
     if (was.irreversible) {
       if (was.prior) putBack(was.prior)
       return
@@ -225,7 +225,7 @@ export function createHistorySteps(deps: {
       })
     })
   }
-  // 開いている段とアクションバルク（無ければ開き、同期の流れが終わったら閉じる）
+  // 開いている画面の履歴の段とアクションバルク（無ければ開き、同期の流れが終わったら閉じる）
   const opened = (): OpenStep => {
     if (!open) {
       open = { seq: nextSeq(), done: [], after: [], outermosts: [], also: [], pages: {}, folders: {} }
@@ -307,8 +307,8 @@ export function createHistorySteps(deps: {
     }
     setState({ history: next })
   }
-  // moveHistory と同じく、先に開いている段を閉じて画面の履歴に入れ（同じ処理の中で行ったアクションの段も、最後の段として捨てられるように）、
-  // 段が触ったブックの最後に入れた段を忘れる（元に戻す・やり直すのあとは、continueStep で前の段に足さない）
+  // moveHistory と同じく、先に開いている画面の履歴の段を閉じて画面の履歴に入れ（同じ処理の中で行ったアクションの画面の履歴の段も、最後の画面の履歴の段として捨てられるように）、
+  // 画面の履歴の段が触ったブックの最後に入れた画面の履歴の段を忘れる（元に戻す・やり直すのあとは、continueStep で前の画面の履歴の段に足さない）
   const dropHistory = (outermost: string, from: "undo" | "redo") => {
     closeStep()
     const { history } = getState()
@@ -323,7 +323,7 @@ export function createHistorySteps(deps: {
     setState({ history: next })
   }
   return {
-    openStep: () => open, // 開いている段（無ければ null）
+    openStep: () => open, // 開いている画面の履歴の段（無ければ null）
     opened,
     closeStep,
     record,

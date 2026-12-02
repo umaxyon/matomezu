@@ -457,7 +457,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         }
       } else {
         // ブックかページが対象のアクションが変えるのは、開けるブック 1 冊か、ブックの外のページ 1 枚（と、指す先を消されて参照エントリが外れたほかのブック。
-        // その分は、消した側の段に寄せる。changesByCause）
+        // その分は、消した側の画面の履歴の段に寄せる。changesByCause）
         const mine = withChanges({ pages, folders }, own)
         const caused = changesByCause({ pages, folders }, mine, own)
         const recorded = catalog.actions.get(id)?.history !== false && !irreversible
@@ -641,7 +641,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // コマンドを行う（command の中身。クリップボードのイベントの中でも呼ぶ）
   const runCommand = (stage: string, id: CommandId, ...args: unknown[]): boolean =>
     together(() => {
-      // continueStep で続けている段は、このコマンドが行うアクションを足すまで閉じない。run の中から呼んだコマンドは、外のコマンドの段に入れる
+      // continueStep で続けている画面の履歴の段は、このコマンドが行うアクションを足すまで閉じない。run の中から呼んだコマンドは、外のコマンドの画面の履歴の段に入れる
       if (runs.length === 0 && !openStep()?.continued) closeStep()
       const state = getState()
       const call = called(defs, state, stage, id)

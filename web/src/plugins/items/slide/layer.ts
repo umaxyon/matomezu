@@ -1,4 +1,4 @@
-// スライドのレイヤーが描く物と、押したときと離したときに決める物: 押した所から始めるドラッグ、ドラッグの途中の様子を重ねた形、
+// slide のレイヤーが描く物と、押したときと離したときに決める物: 押した所から始めるドラッグ、ドラッグの途中の様子を重ねた形、
 // 複数を選んだときの全体の四角、選んだ 1 つ、ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect } from "../../../plugin-api"
 import { NO_SIZE, placedSize, stretchOf, writesSize } from "../../base"
@@ -216,7 +216,7 @@ export interface Press {
   additive: boolean
 }
 
-// 押したときのスライドの様子: 置こうとしているアイテム placing（無ければ null）、描く形 shapes、選び selection、選んでいるアイテム chosen（重ねの順）と、
+// 押したときの slide のレイヤーの様子: 置こうとしているアイテム placing（無ければ null）、描く形 shapes、選び selection、選んでいるアイテム chosen（重ねの順）と、
 // 1 つだけ選んでいるときのそれ selected、押せるコマンド（置く put・動かす moveTo・大きさを変える reshape・項目を変える set）
 export interface PressScene {
   placing: ItemId | null

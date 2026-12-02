@@ -14,7 +14,7 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
-import { keyRowsIn } from "../utils/key-rows"
+import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { ADMIN_MARK, READS_ADMIN } from "./admin-mark"
 import { WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 
@@ -62,7 +62,7 @@ export const PARTICIPANT = kit.defineSubject({
       model: z.string(),
       env: z.string(), // 環境名
       sessionName: z.string(), // 元のセッション名（空でもよい）
-      link: z.string().min(1), // 使い捨ての合言葉（画面には出さない。同じ link の要求は 1 人にまとまる）
+      link: z.string().min(1), // 使い捨ての join の link（画面には出さない。同じ link の要求は 1 人にまとまる）
       wantedName: z.string().trim().min(1).max(WORKROOM_NAME_MAX).optional(), // 要求中が入りたいワークルームの名前
       adeWorkspace: ADE_WORKSPACE.optional(), // 要求中が添えた、ADE のワークスペースの名前（受け入れるときに見せる）
       aiUi: AI_UI.optional(), // AI の UI（分からなければ無い。受け入れても残し、頼み直しで書き換わる）
@@ -121,10 +121,10 @@ const REQUEST_ARGS = z.strictObject({
 export const PARTICIPANT_REQUEST = kit.defineAction({
   id: "participant-request",
   aiDescription:
-    "Ask to join the user's workroom as a participant. ai (your AI name, such as claude or codex), model, env (the environment name) and link (a one-time passphrase uuid you made for this session) are required; sessionName (the name of the original session) is optional; adeWorkspace (the name of the ADE workspace the session runs in, up to 120 characters; the host fills it, so leave it out) is optional; aiUi (where the user talks with the session, such as terminal or desktop; the host fills it, so leave it out) is optional; wantedName (a workroom name to start with, up to 20 characters) is optional. The participant waits as requested until the user accepts it on the screen. Refused when a participant has the link already, or when too many requests wait. Returns the participant's id.",
+    "Ask to join the user's workroom as a participant. ai (your AI name, such as claude or codex), model, env (the environment name) and link (a one-time uuid you made for this session) are required; sessionName (the name of the original session) is optional; adeWorkspace (the name of the ADE workspace the session runs in, up to 120 characters; the host fills it, so leave it out) is optional; aiUi (where the user talks with the session, such as terminal or desktop; the host fills it, so leave it out) is optional; wantedName (a workroom name to start with, up to 20 characters) is optional. The participant waits as requested until the user accepts it on the screen. Refused when a participant has the link already, or when too many requests wait. Returns the participant's id.",
   title: "Request to participate",
   target: PARTICIPANT.id,
-  // 同じ合言葉の参加者と、要求中の参加者の、索引キーだけ
+  // 同じ join の link の参加者と、要求中の参加者の、索引キーだけ
   reads: args => [
     { subject: PARTICIPANT.id, where: [{ key: "link", eq: args.link }], keysOnly: true },
     { subject: PARTICIPANT.id, where: [{ key: "state", eq: "requested" }], keysOnly: true },
@@ -133,7 +133,7 @@ export const PARTICIPANT_REQUEST = kit.defineAction({
   args: REQUEST_ARGS,
   run: (now, args, ctx) => {
     if (now !== "none") return null
-    const all = keyRowsIn(ctx, PARTICIPANT.id)
+    const all = indexKeyRowsIn(ctx, PARTICIPANT.id)
     if (all.some(p => p.keys.link === args.link)) return { declined: "a participant has the link already" }
     if (all.filter(p => p.keys.state === "requested").length >= PARTICIPANTS_LIMIT)
       return { declined: "too many requests are waiting for the user" }
@@ -190,7 +190,7 @@ const OCCUPANT = z.string().min(1).optional()
 
 // ワークルーム room に入っている参加者のうち、外す参加者 occupant だけなら、外す id の並びを返す（誰もいなければ空。別の参加者がいれば null）
 const leaving = (ctx: Pick<ActionContext, "keys">, room: string, occupant: string | undefined): string[] | null => {
-  const inRoom = keyRowsIn(ctx, PARTICIPANT.id)
+  const inRoom = indexKeyRowsIn(ctx, PARTICIPANT.id)
     .filter(p => p.keys.workroom === room)
     .map(p => p.id)
   if (inRoom.length === 0) return []
@@ -270,7 +270,9 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     const gone = discarding === undefined ? [] : leaving(ctx, discarding.workroom, discarding.occupant)
     if (gone === null) return { declined: "a participant is in the workroom to discard" }
     // 同じ名前は、捨てるワークルームだけが持っていてよい
-    if (keyRowsIn(ctx, WORKROOM.id).some(w => w.keys.name === args.newWorkroom.name && w.id !== discarding?.workroom))
+    if (
+      indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.keys.name === args.newWorkroom.name && w.id !== discarding?.workroom)
+    )
       return { declined: `a workroom named ${args.newWorkroom.name} already exists` }
     const room: Workroom = {
       id: ctx.newId(),
@@ -344,7 +346,7 @@ export const WORKROOM_ADD = kit.defineAction({
   args: z.strictObject({ name: NAME, ...BIRD_ARGS }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
-    if (keyRowsIn(ctx, WORKROOM.id).length > 0) return { declined: `a workroom named ${args.name} already exists` }
+    if (indexKeyRowsIn(ctx, WORKROOM.id).length > 0) return { declined: `a workroom named ${args.name} already exists` }
     const room: Workroom = {
       id: ctx.newId(),
       name: args.name,
@@ -368,7 +370,7 @@ export const WORKROOM_UPDATE = kit.defineAction({
   args: z.strictObject({ name: NAME.optional(), bird: BIRD_ARGS.bird.optional(), palette: BIRD_ARGS.palette }),
   run: (now, args, ctx) => {
     if (now === "none") return null
-    if (args.name !== undefined && keyRowsIn(ctx, WORKROOM.id).some(w => w.id !== now.id))
+    if (args.name !== undefined && indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.id !== now.id))
       return { declined: `a workroom named ${args.name} already exists` }
     return {
       next: {

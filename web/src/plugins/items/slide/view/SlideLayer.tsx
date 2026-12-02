@@ -1,4 +1,4 @@
-// スライドのレイヤー（スロット book-layers に置くウィジェット）: 紙の枠の中に、開いたページの slide のアイテムを重ねの順に描き、選ぶ・動かす・大きさを変える・回す・置く・文字の書き換えを受ける。
+// slide のレイヤー（スロット book-layers に置くウィジェット）: 紙の枠の中に、開いたページの slide のアイテムを重ねの順に描き、選ぶ・動かす・大きさを変える・回す・置く・文字の書き換えを受ける。
 // ページのタイプが slide を選んでいるブックだけで描く（選んでいなければ何も出さない）。ポインタを受けるのは、アイテムと選んだ物のつまみ・バーの上と、置こうとしている間の紙の上、
 // 置けるアイテムが slide だけのタイプでは何も無い所も（選びを外す）。それ以外はステージ（と下のレイヤー）へ通す。
 // アイテムは書いた位置と大きさ（紙の左上から。負でも、紙より大きくてもよい）に置き、角度（rotation）は枠の中心でかける。紙の外にはみ出た部分は切る（切るのはアイテムを描く所だけで、選んだ物のつまみは切らない）。
@@ -152,7 +152,7 @@ function SlidePageView({
   const placeFile = (d: FileDrop) =>
     drop.run({ page: d.page, item: d.item as ItemId, props: d.props, at: d.at, shift: d.shift })
   const files = useFileDrop(e => paperAt(e) ?? NO_PAPER, placeFile)
-  // Ctrl+V で貼ったファイルも、最後にポインタが在った所に置く（紙の外でも、はみ出て映らなくてもその所。ポインタが窓の中を動いていなければ、スライドの左上に）
+  // Ctrl+V で貼ったファイルも、最後にポインタが在った所に置く（紙の外でも、はみ出て映らなくてもその所。ポインタが窓の中を動いていなければ、紙の左上に）
   useFilePasteAt(SLIDE_PASTE_FILES.id, p => paperAt(p) ?? NO_PAPER, placeFile)
   const finish = () => {
     drag.current = null
