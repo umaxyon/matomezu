@@ -1,8 +1,6 @@
-/* 画面全体の枠と配置。動きの長さ・大きさ・色の変数は、ここで持つ（各部品の CSS が読む） */
+/* 画面全体の枠と配置。大きさ・色の変数は、ここで持つ（各部品の CSS が読む。動きの長さ --motion・--motion-fast は base が窓の全体に置く） */
 .screen {
   --gap: 6px;
-  --motion: 0.3s;
-  --motion-fast: 0.25s;
   --left-width: 230px;
   --room-height: 130px;
   --screen-min-height: 700px;

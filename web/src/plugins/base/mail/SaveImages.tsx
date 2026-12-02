@@ -5,12 +5,12 @@ import { useState } from "react"
 import { NO_PAGE } from "../../../core/stage"
 import { useMessages, useT } from "../../../ui/i18n"
 import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { useFileAsset, usePageFromAsset } from "../assets/file-asset"
 import { useAssetType, useAssetUrl } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
+import type { PageFromFile, PageFromFileDef, PutAsset } from "../assets/page-from-file"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useFileAsset, usePageFromAsset } from "../scrap/file-drop"
-import type { PageFromFile, PageFromFileDef, PutAsset } from "../scrap/page-from-file"
 
 export function SaveImages({ images, title }: { images: readonly string[]; title: string }) {
   const t = useMessages(kit)

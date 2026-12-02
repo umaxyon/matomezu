@@ -5,7 +5,6 @@
 import { useActions, useAllowedOn, useMessages } from "../../plugin-api/ui"
 import { Choices, ChoiceText, EmojiText, GearIcon, IconButton, TextAround, Tip } from "../base/ui"
 import { ACCEPT_RECEIVER_PAYLOADS_DIALOG, AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "./dialogs"
-import { usePairedHostRow } from "./HostDialog"
 import { EyeHiddenIcon, EyeIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
@@ -16,6 +15,7 @@ import {
   PAIRED_HOST_REMOVE,
   PAIRED_HOST_REQUESTS_SET,
 } from "./pairing"
+import { usePairedHostRow } from "./useHostRows"
 
 export function PairedHostDetail({ id }: { id: string }) {
   const t = useMessages(kit)

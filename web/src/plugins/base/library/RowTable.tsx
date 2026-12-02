@@ -3,10 +3,10 @@
 // 矢印キーのコマンド library-pick-move は、同じ行の順を paneIdsOf から読む。RowTable は、ゴミ箱と読めない物のフォルダの表の形（見出しの行・列・選んだ行のボタン）
 import type { MouseEvent, ReactNode } from "react"
 import { useColumnsMeasure } from "./arrows"
-import { LIBRARY_CONTENTS_AROUND_SCOPE, LIBRARY_CONTENTS_SCOPE } from "./commands"
 import { outsideRow } from "./hooks"
+import { LIBRARY_CONTENTS_AROUND_SCOPE, LIBRARY_CONTENTS_SCOPE } from "./keys"
 import styles from "./LibraryView.module.css"
-import { tabStopOf } from "./outline"
+import { tabStopOf } from "./tree"
 
 // 見せる順の行 ids のうち、選んでいる行 picked を onPick で選び直す枠: 一覧の要素に付ける list と、行のボタンに付ける row(id)
 export function usePickRows(

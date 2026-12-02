@@ -24,17 +24,9 @@ export {
   PAPER_PASTE_CLIPBOARD,
 } from "./copy-paste"
 export type { Came } from "./drag"
-export {
-  dragging,
-  dragHolders,
-  movableTogether,
-  type PlaceTarget,
-  placeTarget,
-  placingShape,
-  reparentTarget,
-  STAY,
-  trackDrag,
-} from "./items"
+export { dragging, movableTogether, trackDrag } from "./items"
+export { type PlaceTarget, placeTarget, placingShape } from "./place-target"
+export { dragHolders, reparentTarget, STAY } from "./reparent"
 export {
   lifted,
   pressSelection,

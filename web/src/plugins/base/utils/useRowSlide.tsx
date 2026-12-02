@@ -2,11 +2,11 @@
 // 元の位置は from で決める: "last" は前の描画の位置、"snapshot" は並べ替えを確定する直前に snapshot で取った位置（取っていなければ動かさない）。
 // 要素には register(id) を ref に渡す
 import { useLayoutEffect, useRef } from "react"
+import { MOTION_MS } from "./motion-ms"
+import { reducedMotion } from "./reduced-motion"
 
-const SLIDE_MS = 300 // CSS の --motion と同じ
+const SLIDE_MS = MOTION_MS
 const CLEAR_MS = SLIDE_MS + 20 // 動き終えてから transition の指定を外すまでの待ち
-
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const topsOf = (elements: ReadonlyMap<string, HTMLElement>) =>
   new Map([...elements].map(([id, el]) => [id, el.getBoundingClientRect().top]))
@@ -20,7 +20,7 @@ export function useRowSlide(order: readonly string[], { from = "last" }: { from?
     const before = tops.current
     const now = topsOf(elements.current)
     tops.current = from === "last" ? now : null
-    if (!before || reduced()) return
+    if (!before || reducedMotion()) return
     for (const [id, el] of elements.current) {
       const was = before.get(id)
       const top = now.get(id)

@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
-import { checkBooks, readLibrary } from "../../web/src/core/book"
+import { checkBooks, readLibrary } from "../../web/src/core/book-read"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { warning, warningText } from "../../web/src/core/warnings"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"

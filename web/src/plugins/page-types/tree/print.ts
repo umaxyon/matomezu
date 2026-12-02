@@ -1,10 +1,9 @@
 // ツリーのページの印刷: 木を並べ（layout.ts。ビューと同じ並べ方と座標）、可変ページなら節が入るだけ並べた印刷区画の数と、節が載る印刷区画を返す（プレゼンテーションの printSheets）。
 // 線は節から決まるので数えない。印刷では、印刷区画の境目をまたぐ節とそれより先を次の印刷区画へ送る（改ページ。printLaid）
-import type { CoreCatalog, ItemPage, Point, Size } from "../../../plugin-api"
+import type { CoreCatalog, ItemPage, Point } from "../../../plugin-api"
 import {
   breakShift,
   type GrowSides,
-  grownArea,
   NO_GROW,
   type PrintSheets,
   paperSize,
@@ -12,30 +11,7 @@ import {
   type SettingReader,
   type SheetPurpose,
 } from "../../base"
-import { GROW } from "./grow"
-import { laidExtent, layoutTree, MARGIN, type TreeLayout } from "./layout"
-import { type TreeRoot, treeRootOf } from "./node"
-import { NODE_SHAPE } from "./shape"
-import { NODE_SIZE } from "./size"
-
-// ページ page の木を並べたもの（根の無いページは null）。setting はそのページで効いている設定の値、grow はページの増やす向き。
-// root は並べる木（ビューの、書いている字を重ねた木など。無ければページの根）
-export function laidPage(
-  catalog: CoreCatalog,
-  page: ItemPage,
-  { setting, grow }: { setting: SettingReader; grow: GrowSides | typeof NO_GROW },
-  root: TreeRoot | undefined = treeRootOf(page),
-): TreeLayout | null {
-  const paper = paperSize(catalog, page)
-  return root ? layoutTree(root, setting(GROW), paper, setting(NODE_SIZE), setting(NODE_SHAPE), grow) : null
-}
-
-// 並べた木 laid が右・下へずれている印刷区画の数（可変ページで左（上）へ増やすとき。ビューがステージに知らせる量と、ページのタイプの contentOrigin が返す量は、これ 1 つ）
-export const laidOrigin = (laid: TreeLayout | null): Point => laid?.origin ?? { x: 0, y: 0 }
-
-// 可変ページで、並べた木 laid の節が入るだけ印刷区画を並べた数と広さ（spare なら、増やす向きに空きの印刷区画を足す。ビューがステージに知らせる広さ）
-export const laidArea = (paper: Size, grow: GrowSides, laid: TreeLayout, spare: boolean) =>
-  grownArea(paper, grow, laidExtent(laid.nodes), spare)
+import { laidExtent, laidPage, MARGIN, type TreeLayout } from "./layout"
 
 // 印刷のときの並べ方: 可変ページなら、印刷区画の境目をまたぐ節と、それより先（右・下）の節と線を、次の印刷区画の頭（余白 MARGIN の内側）まで
 // 送る（改ページ。横と縦のそれぞれで。ビューの並びは変えない）

@@ -3,6 +3,9 @@
 export const BIRD_IDS = ["tsunagidori", "inko", "buncho", "suzume", "fukurou"] as const
 export type Bird = (typeof BIRD_IDS)[number]
 
+// 参加者の記録の鳥（文字）を鳥の id にする
+export const asBird = (bird: string | undefined): Bird | null => BIRD_IDS.find(b => b === bird) ?? null
+
 // 鳥の名前の文言の鍵（画面に出すときは t() を通す）
 export const BIRD_TITLES = {
   tsunagidori: "Tsunagidori",

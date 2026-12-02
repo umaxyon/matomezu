@@ -1,4 +1,4 @@
-// システムフォルダ: base のドキュメントとワークルーム。足りない行を足し、名前の当たる物に番号を付けるのは、core の読む関数（core/unreadable.ts の settleLibrary）
+// システムフォルダ: base のドキュメントとワークルーム。足りない行を足し、名前の当たる物に番号を付けるのは、core の読む関数（core/library-settle.ts の settleLibrary）
 
 import type { PlaceFolder } from "../../../core/def/permission"
 import { systemFolderOf } from "../../../core/folders-tree"

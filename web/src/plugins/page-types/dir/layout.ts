@@ -5,11 +5,24 @@
 // 説明は、いちばん右まで伸びた行の右から NOTE_GAP 空けた所に、どの行もそろえて 1 行で置く。紙の右に収まらない分は … で切り、
 // 行が紙の幅の NOTE_LIMIT を超えて右へ伸びていれば、説明はどれも出さない。
 // ページの設定の項目（notes.ts）で、説明を出さない・説明の前に「・・・」を付ける・説明の列の左から DIVIDER_GAP 空けた所に紙を縦に分ける区切り線を引く、を選べる
-import type { Point } from "../../../plugin-api"
-import { clampRich, parseRich, type RichLine, richWidth, TEXT_LOOK, wrapRich } from "../../base"
+// ページの行と説明を並べた物（laidPage）と、その外枠と広さ（laidExtentOf・laidArea）も置く（ビュー・印刷が使う）
+import type { CoreCatalog, ItemPage, Point, Rect, Size } from "../../../plugin-api"
+import {
+  clampRich,
+  type GrowSides,
+  grownArea,
+  NO_GROW,
+  paperSize,
+  parseRich,
+  type RichLine,
+  richWidth,
+  type SettingReader,
+  TEXT_LOOK,
+  wrapRich,
+} from "../../base"
 import { rowsOf } from "./edit"
-import type { DirFolder, Kind } from "./node"
-import { NOTE_DEFAULT, type NoteLook } from "./notes"
+import { type DirFolder, dirRootOf, type Kind } from "./node"
+import { NOTE_DEFAULT, NOTES, type NoteLook } from "./notes"
 
 export const MARGIN = 24 // 紙の辺と、いちばん外の行の間
 export const ROW = 24 // 1 行の高さ
@@ -148,8 +161,27 @@ function wideNotes(rows: readonly LaidRow[], texts: readonly (string | null)[]):
 }
 
 // 並べた行の下端に余白を足した高さ（可変ページの広さを測るのに使う）
-export const laidBottom = (rows: readonly LaidRow[]): number => Math.max(0, ...rows.map(r => r.y + r.h)) + MARGIN
+const laidBottom = (rows: readonly LaidRow[]): number => Math.max(0, ...rows.map(r => r.y + r.h)) + MARGIN
 
 // 並べた行と説明の右端に余白を足した幅（可変ページの広さを測るのに使う）
 export const laidRight = (laid: DirLayout): number =>
   Math.max(0, ...laid.rows.map(r => r.x + r.w), laid.notes ? laid.notes.x + laid.notes.w : 0) + MARGIN
+
+// ページ page の行と説明を並べたもの（根の無いページは null）。setting はそのページで効いている設定の値、grow はページの増やす向き。
+// root は並べる根（ビューが、書いている字を重ねた根を渡す。無ければページの根）
+export function laidPage(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  { setting, grow }: { setting: SettingReader; grow: GrowSides | typeof NO_GROW },
+  root: DirFolder | undefined = dirRootOf(page),
+): DirLayout | null {
+  const paper = paperSize(catalog, page)
+  return root ? layoutDir(root, paper, setting(NOTES), grow !== NO_GROW) : null
+}
+
+// 可変ページで、並べた行と説明 laid が入るだけ印刷区画を並べた数と広さ（spare なら、増やす向きに空きの印刷区画を足す。ビューがステージに知らせる広さ）
+export const laidArea = (paper: Size, grow: GrowSides, laid: DirLayout, spare: boolean) =>
+  grownArea(paper, grow, laidExtentOf(laid), spare)
+
+// 並べた行と説明 laid の外枠（左上は紙の原点）
+export const laidExtentOf = (laid: DirLayout): Rect => ({ x: 0, y: 0, w: laidRight(laid), h: laidBottom(laid.rows) })
