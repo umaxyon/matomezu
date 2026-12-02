@@ -4,7 +4,7 @@
 export type { Actor } from "../core/actor"
 export { isAI, isPairedHost, isUser, NO_WORKROOM, workroomOfActor } from "../core/actor"
 export type { Anchor, Anchors, Annotation, PageAnnotations } from "../core/annotation"
-export { anchorKey, anchorsOf, isIdAnchor, NO_ANCHORS } from "../core/annotation"
+export { anchorsOf, isIdAnchor, NO_ANCHORS } from "../core/annotation"
 export { NO_ASSET_URL } from "../core/assets"
 export {
   bindersOf,

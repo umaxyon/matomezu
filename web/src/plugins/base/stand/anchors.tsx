@@ -5,7 +5,9 @@
 // Revealable（リストの行の並びなど）の重なり）の外に出たら（StandAt の minRoom より、いつもの立ち位置から範囲の端までが狭いときも）寄せずに付いて行き、中の物は useStandAway で、縁に寄せる点と、その物を見せる
 // （囲む物の中のスクロールと、紙をずらしてアンカーを真ん中へ）関数を受け取る。
 // 線のように形を持つ物は、形の要素（SVG の polyline）を useAnchorShapeRef で同じ id に知らせる。スタンドの中の物は useStandShape で、形の点（スタンドの左上から）を受け取る。
-// スパン（ページのフィールドの字の所）に結び付く物のためには、ビューが字を描く要素をスパンの持ち手として知らせる（useSpanHost。フィールドごとに、スパン ⇔ Range の引き方）。
+// スパン（ページのフィールドの字の所）に結び付く物のためには、ビューが字を描く要素をスパンの持ち手として知らせる（useSpanHost。描いた字と、その字の位置のスパン ⇔ Range の引き方）。
+// 描いた字は、ページの今の字と違うことがある（読み直しを待つ間・書いている途中など）。位置はここで、今の字と描いた字の違いで写して照らす（選んだ字が今の字に無ければ、選べない）。
+// 持ち手は 1 つのフィールドにいくつもあってよく、立て方を名乗る: いつも立てる（always）か、乗せている間だけ立てる（hover）。スタンドは always の持ち手に立て、無ければ hover の持ち手に立てる。
 // スタンドは、スパンを指せばその字の Range のそばに立つ。持ち手の中は、鳥の道具で字を選べる（BirdToolLayer）。
 // アンカーの表（id → 要素、フィールド → スパンの持ち手）はステージごとに 1 つで、ステージのビューが渡す。ブックのデータにも画面の状態にも入れず、描いている間だけ持つ
 
@@ -22,11 +24,12 @@ import {
   useSyncExternalStore,
 } from "react"
 import { createPortal } from "react-dom"
-import { type Anchor, anchorKey, isIdAnchor } from "../../../core/annotation"
+import { type Anchor, isIdAnchor, textField } from "../../../core/annotation"
 import type { Point, Rect, Size } from "../../../core/geom"
-import { NO_STAGE } from "../../../core/stage"
-import type { TextSpan } from "../../../core/text-span"
-import { useActions, useStage, useStagePan } from "../../../ui/view-hooks"
+import { NO_PAGE, NO_STAGE } from "../../../core/stage"
+import { GONE, type TextSpan } from "../../../core/text-span"
+import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
+import { anchorKey } from "../utils/anchors"
 import { glidePan } from "../utils/glide-pan"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { stageElement } from "../utils/stage-element"
@@ -35,6 +38,7 @@ import { ZOOM_MS } from "../utils/useZoomMotion"
 import styles from "./anchors.module.css"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, revealablesAround } from "./revealable"
+import { type HeldHost, heldHost, NO_SPAN, type SpanHost } from "./span-host"
 import {
   intersectRect,
   pointInto,
@@ -50,21 +54,13 @@ import {
   unionRect,
 } from "./stand-place"
 
-// スパンの持ち手: ビューが字を描く要素の上の、スパン ⇔ Range の引き方（フィールド 1 つ分）
-export interface SpanHost {
-  rangesOf(span: TextSpan): readonly Range[] // スパンの字を描いた所（行ごとなど、いくつにも分かれる。描いていなければ空）
-  spanOf(range: Range): TextSpan | typeof NO_SPAN // 要素の中の Range の字のスパン（原文の字に当たらなければ NO_SPAN）
-}
-// Range の字が、原文の字に当たらない
-export const NO_SPAN = "none"
-
 // 持ち手を知らせた要素は、そのフィールドを属性に持つ（選んだ字から、持ち手を探すため）
 const SPAN_HOST_ATTR = "data-span-host"
 
-// ステージのアンカーの表: id → 要素、フィールド → スパンの持ち手と、変わったときに知らせる先
+// ステージのアンカーの表: id → 要素、フィールド → スパンの持ち手の並びと、変わったときに知らせる先
 interface Anchors {
-  setHost(field: string, host: { el: Element; host: SpanHost } | null): void
-  host(field: string): { el: Element; host: SpanHost } | undefined
+  addHost(field: string, host: HeldHost): () => void // 外す関数を返す
+  hosts(field: string): readonly HeldHost[]
   ref(id: string): (el: Element | null) => void // id のアンカーを付ける ref（id ごとに同じ関数なので、付け直しで描き直さない）
   shapeRef(id: string): (el: Element | null) => void // id のアンカーの形の要素を付ける ref
   element(id: string): Element | undefined
@@ -78,7 +74,7 @@ function newAnchors(): Anchors {
   const shapes = new Map<string, Element>()
   const refs = new Map<string, (el: Element | null) => void>()
   const shapeRefs = new Map<string, (el: Element | null) => void>()
-  const hosts = new Map<string, { el: Element; host: SpanHost }>()
+  const hosts = new Map<string, readonly HeldHost[]>()
   const listeners = new Set<() => void>()
   let version = 0
   const changed = () => {
@@ -86,14 +82,19 @@ function newAnchors(): Anchors {
     for (const l of listeners) l()
   }
   return {
-    setHost: (field, host) => {
-      if (host) {
-        hosts.set(field, host)
-        host.el.setAttribute(SPAN_HOST_ATTR, field)
-      } else hosts.delete(field)
+    addHost: (field, held) => {
+      hosts.set(field, [...(hosts.get(field) ?? []), held])
+      held.el.setAttribute(SPAN_HOST_ATTR, field)
       changed()
+      return () => {
+        hosts.set(
+          field,
+          (hosts.get(field) ?? []).filter(h => h !== held),
+        )
+        changed()
+      }
     },
-    host: field => hosts.get(field),
+    hosts: field => hosts.get(field) ?? [],
     ref: id => {
       let r = refs.get(id)
       if (!r) {
@@ -158,9 +159,16 @@ function placeOf(anchors: Anchors, anchor: Anchor): Place | undefined {
     const el = anchors.element(anchor)
     return el && { el, boxes: [el] }
   }
-  const held = anchors.host(anchor.field)
-  const boxes = held?.host.rangesOf(anchor) ?? []
+  const all = anchors.hosts(anchor.field)
+  const held = all.find(h => h.host.stands === "always") ?? all[0]
+  const boxes = held ? rangesIn(held, anchor) : []
   return held && boxes.length > 0 ? { el: held.el, boxes } : undefined
+}
+
+// 持ち手 held の上の、今の字の位置のスパン span の字を描いた所（描いた字に無ければ空）
+function rangesIn(held: HeldHost, span: TextSpan): readonly Range[] {
+  const drawn = held.toDrawn(span)
+  return drawn === GONE ? [] : held.host.rangesOf(drawn)
 }
 
 interface StandContext {
@@ -197,15 +205,17 @@ export function useAnchorShapeRef(): (id: string) => (el: Element | null) => voi
   return useCallback((id: string) => (anchors ? anchors.shapeRef(id) : NO_REF), [anchors])
 }
 
-// ビューが、字を描くフィールド field のスパンの持ち手 host を知らせる。返した ref を字を描く要素に付ける（描いている間。host が替われば知らせ直し、スタンドは測り直す）
+// 描いているページのフィールド field の字を描くビューが、スパンの持ち手 host を知らせる。返した ref を字を描く要素に付ける
+// （描いている間。host かページの字が替われば知らせ直し、スタンドは測り直す）
 export function useSpanHost(field: string, host: SpanHost): (el: Element | null) => void {
   const anchors = useContext(Context)?.anchors
+  const page = usePage()
+  const now = page === NO_PAGE ? host.text : textField(page, field)
   const [el, setEl] = useState<Element | null>(null)
   useLayoutEffect(() => {
     if (!anchors || !el) return
-    anchors.setHost(field, { el, host })
-    return () => anchors.setHost(field, null)
-  }, [anchors, field, el, host])
+    return anchors.addHost(field, heldHost(el, host, now))
+  }, [anchors, field, el, host, now])
   return setEl
 }
 
@@ -217,9 +227,10 @@ export function useSpanOfRange(): (range: Range) => TextSpan | null {
       const node = range.commonAncestorContainer
       const el = (node instanceof Element ? node : node.parentElement)?.closest(`[${SPAN_HOST_ATTR}]`)
       const field = el?.getAttribute(SPAN_HOST_ATTR)
-      const held = field ? anchors?.host(field) : undefined
-      const span = held && held.el === el ? held.host.spanOf(range) : NO_SPAN
-      return span === NO_SPAN ? null : span
+      const held = field ? anchors?.hosts(field).find(h => h.el === el) : undefined
+      const drawn = held ? held.host.spanOf(range) : NO_SPAN
+      const span = held && drawn !== NO_SPAN ? held.toNow(drawn) : GONE
+      return span === GONE ? null : span
     },
     [anchors],
   )

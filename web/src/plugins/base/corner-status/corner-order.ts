@@ -2,8 +2,9 @@
 // 物ごとに分け、コーナーステータスの並びで先の物が先、同じコーナーステータスなら at（ISO 8601 の時点）の新しい物が先、同じなら後に登録した物が先。
 // 並びは、利用者の設定の並び（今のインスタンスに無い物は飛ばす）のあとに、そこに無い物を既定の並び（スロット corner-statuses の並び）で足した物
 import { z } from "zod"
-import { type Anchor, anchorKey } from "../../../core/annotation"
+import type { Anchor } from "../../../core/annotation"
 import { kit } from "../kit"
+import { anchorKey } from "../utils/anchors"
 
 // コーナーステータスの並び（id の並び。既定は空で、スロット corner-statuses の並びのまま）。今のインスタンスに無い id も残す（プラグインを戻せばまた効く）
 export const CORNER_STATUS_ORDER = kit.defineSetting({

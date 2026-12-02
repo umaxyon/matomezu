@@ -1,10 +1,11 @@
 // 物の画面に出す名前を読むフック（引き方は labels.ts）
 import { useMemo } from "react"
-import { type Anchor, anchorKey } from "../../../core/annotation"
+import type { Anchor } from "../../../core/annotation"
 import { NO_PAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { useCoreCatalog, usePage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { anchorKey } from "../utils/anchors"
 import { useOpenedPages } from "../utils/useOpenedPages"
 import { anchorLabel } from "./labels"
 

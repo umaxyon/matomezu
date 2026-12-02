@@ -26,7 +26,7 @@ const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff
 const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff
 
 // s の at が、サロゲートペアの 2 字目の前（ペアの途中）か
-export const splitsPair = (s: string, at: number): boolean =>
+const splitsPair = (s: string, at: number): boolean =>
   at > 0 && at < s.length && isLow(s.charCodeAt(at)) && isHigh(s.charCodeAt(at - 1))
 
 // 字の違いを細かく求める上限（違いの字の数。超えたら、違いの行の所を前後の同じ字を除いた 1 つの違いにする）
