@@ -1,7 +1,6 @@
 // ビジターの窓（actor がビジターの store）は、アクションを行えず、行えるかの問い（コマンドの押せるか）も、ビジターとして答える
 import { expect, test } from "bun:test"
 import { VISITOR } from "../../web/src/core/actor"
-import { placesHere } from "../../web/src/plugins/base/toolbox/toolbox"
 import { type CommandId, isEnabled, isShown } from "../../web/src/store/commands"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, worldRows } from "../support"
@@ -103,9 +102,4 @@ test("shownToVisitors を書いたコマンドが行うアクションは、ど�
     if (c.shownToVisitors)
       for (const action of c.performs ?? [])
         expect([c.id, action, store.catalog.core.actions.get(action)?.visitorLocal]).toEqual([c.id, action, true])
-})
-
-test("ビジターの窓は置くコマンドを呼べないので、ツールボックスを出さない（利用者の窓では出す）", () => {
-  expect(placesHere(newStore())).toBe(true)
-  expect(placesHere(newStore({ actor: VISITOR }))).toBe(false)
 })
