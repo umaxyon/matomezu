@@ -305,7 +305,7 @@ var tools = []tool{
 				path += "?" + q.Encode()
 			}
 			return api.Get(path)
-		}, nil, refusedAnswer),
+		}, nil, workroomsRefused),
 		true,
 	},
 }
@@ -322,6 +322,23 @@ var listWorkroomsSchema = map[string]any{
 }
 
 // refusedAnswer は、常駐の答えが {"ok": false, "reason", "detail"} なら、断った理由の 1 行
+// workroomsRefused は、list_workrooms の答えが断りなら、その AI に返す 1 行。断りは常駐が決めた物だけなので、
+// bad-args でも常駐の説明（detail）を添える（refusalText の bad-args の文は、アクションの args が合わないときの物）
+func workroomsRefused(out json.RawMessage) (string, bool) {
+	var r struct {
+		OK     *bool  `json:"ok"`
+		Reason string `json:"reason"`
+		Detail string `json:"detail"`
+	}
+	if json.Unmarshal(out, &r) != nil || r.OK == nil || *r.OK {
+		return "", false
+	}
+	if r.Detail != "" {
+		return r.Reason + ": " + r.Detail, true
+	}
+	return refusalText(r.Reason, ""), true
+}
+
 func refusedAnswer(out json.RawMessage) (string, bool) {
 	var r struct {
 		OK     *bool  `json:"ok"`

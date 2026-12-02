@@ -41,6 +41,8 @@ func (f *fakeAPI) Get(path string, header http.Header) (json.RawMessage, http.He
 		return json.RawMessage(`{"ok":true}`), f.replied, nil
 	case "api/ai/catalog":
 		return json.RawMessage(aiCatalogJSON), f.replied, nil
+	case "api/ai/workrooms?host=b&name=w":
+		return json.RawMessage(`{"ok":false,"reason":"bad-args","detail":"name is given alone, without host or offset"}`), f.replied, nil
 	case "api/ai/catalog?ids=%40matomezu%2Fpaper%3Aitem-place", "api/ai/catalog?ids=a&ids=b":
 		return json.RawMessage(aiCatalogJSON), f.replied, nil
 	case "api/ai/books/b1?outline=1", "api/ai/pages/p1?item=x1", "api/ai/pages/p1?outline=1":
@@ -428,6 +430,12 @@ func TestListWorkroomsQueries(t *testing.T) {
 	want := "api/ai/workrooms api/ai/workrooms?name=win_note api/ai/workrooms?host=b&offset=50"
 	if strings.Join(api.gets, " ") != want {
 		t.Fatalf("gets = %v", api.gets)
+	}
+	// 常駐の断りは、bad-args でも常駐の説明をそのまま返す
+	got := talk(t, api,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_workrooms","arguments":{"name":"w","host":"b"}}}`)
+	if text := textOf(got[0]); text != "bad-args: name is given alone, without host or offset" {
+		t.Fatalf("refused = %q", text)
 	}
 }
 

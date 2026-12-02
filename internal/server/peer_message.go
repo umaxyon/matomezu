@@ -108,11 +108,11 @@ func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base
 	case errors.As(err, new(peer.ProtocolMismatchError)):
 		return h.protocolRefused(e, hostID, label, err), false
 	case errors.As(err, new(answeredError)):
-		return MessageSent{Reason: "unreachable", Detail: "host " + label + " did not take the message (" + err.Error() + "); the message was not sent"}, false
+		return MessageSent{Reason: reasonUnreachable, Detail: "host " + label + " did not take the message (" + err.Error() + "); the message was not sent"}, false
 	case notSent(err):
-		return MessageSent{Reason: "unreachable", Detail: "host " + label + " could not be reached; the message was not sent"}, mayPassLater(err)
+		return MessageSent{Reason: reasonUnreachable, Detail: "host " + label + " could not be reached; the message was not sent"}, mayPassLater(err)
 	default:
-		return MessageSent{Reason: "no-answer", Detail: "host " + label + " did not answer, twice; the message may have arrived"}, true
+		return MessageSent{Reason: reasonNoAnswer, Detail: "host " + label + " did not answer, twice; the message may have arrived"}, true
 	}
 }
 
@@ -163,7 +163,7 @@ func (h *Hub) protocolRefused(e *hostEntrance, hostID, label string, err error) 
 
 // postEnvelope は、ホスト hostID へ、頼む先 base（peerTarget）へ封筒 body を渡し、相手の答えを返す。相手が「ペアリングしていない」と答えたら、こちらも消す
 func (h *Hub) postEnvelope(e *hostEntrance, c *http.Client, hostID, base string, body []byte) (MessageSent, error) {
-	resp, err := c.Post(base+"/peer/v1/message", "application/json", bytes.NewReader(body))
+	resp, err := c.Post(base+peer.MessagePath, "application/json", bytes.NewReader(body))
 	if errors.Is(err, peer.ErrNotPaired) {
 		h.dropPairedHost(e.peers, hostID, "because it answered that it is not paired")
 	}

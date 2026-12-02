@@ -7,7 +7,6 @@ import { type ItemPage, shapesOf } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { screenOf } from "../../../web/src/core/window"
 import { amongSelected, onlySelected, toggledSelection } from "../../../web/src/plugins/base"
-import { anchorsFor } from "../../../web/src/plugins/base/context-menu/anchor-targets"
 import { linesOf } from "../../../web/src/plugins/items/line/placed"
 import { rowPress } from "../../../web/src/plugins/items/list/rows"
 import { movableTogether } from "../../../web/src/plugins/paper/placing/items"
@@ -61,11 +60,6 @@ test("押したときの選び方: Mod なら足す（選んでいる物は、�
   expect(amongSelected(["a", "b"], "a")).toBe(true)
   expect(amongSelected(["a"], "a")).toBe(false)
   expect(amongSelected(["a", "b"], "c")).toBe(false)
-})
-
-test("伝言・マークの付ける先は選んでいる物全部で、押した物を最後にする（押した物のそばに出す）", () => {
-  expect(anchorsFor("a", ["a", "b", "c"])).toEqual(["b", "c", "a"])
-  expect(anchorsFor("x", ["a", "b"])).toEqual(["x"])
 })
 
 test("ブックが変わったら、選択から無くなった物を外す（AI などが消した物も）。まとめて消すのは残っている物", () => {

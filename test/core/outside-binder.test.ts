@@ -99,10 +99,10 @@ test("ブックの外のバインダを開くと、ステージエントリは�
 test("書庫が変わると、ブックの外のバインダを開いたステージは、ページが残っていれば合わせ、無くなれば隣、バインダがゴミ箱に入るか無くなれば閉じる", () => {
   const before = withBooks(library())
   const plain = opened("s2")
-  expect(followLibrary(CORE_CATALOG, plain, before, before)).toBe(plain)
+  expect(followLibrary(CORE_CATALOG, plain, before, {}, before)).toBe(plain)
   // ページに無い物は選択から外す
   const picked = { ...plain, stages: plain.stages.map(s => select(s, ["gone"])) }
-  const kept = followLibrary(CORE_CATALOG, picked, before, before)
+  const kept = followLibrary(CORE_CATALOG, picked, before, {}, before)
   expect(kept === NO_STAGES_LEFT ? kept : kept.stages.map(s => s.selection)).toEqual([[]])
 
   const n1 = { kind: "binder" as const, id: "n1" }
@@ -111,16 +111,16 @@ test("書庫が変わると、ブックの外のバインダを開いたステ�
     const now = library(ids)
     return { ...now, pages: Object.fromEntries(ids.map(id => [id, now.pages[id]])), books: {} } as LibraryAndBooks
   }
-  expect(shown(followLibrary(CORE_CATALOG, plain, gone(["s1", "s3"]), before))).toEqual([[n1, "s3"]])
-  expect(shown(followLibrary(CORE_CATALOG, opened("s3"), gone(["s1", "s2"]), before))).toEqual([[n1, "s2"]])
+  expect(shown(followLibrary(CORE_CATALOG, plain, gone(["s1", "s3"]), {}, before))).toEqual([[n1, "s3"]])
+  expect(shown(followLibrary(CORE_CATALOG, opened("s3"), gone(["s1", "s2"]), {}, before))).toEqual([[n1, "s2"]])
   // バインダごと別のフォルダへ移っても、開いたまま
   const folder: Folder = { folderRole: "folder", id: "f1", title: "フォルダ", lineup: [{ kind: "binder", id: "n1" }] }
   const moved = withBooks(library(undefined, { folders: [folder], home: [{ kind: "folder", id: "f1" }] }))
-  expect(followLibrary(CORE_CATALOG, plain, moved, before)).toBe(plain)
+  expect(followLibrary(CORE_CATALOG, plain, moved, {}, before)).toBe(plain)
   // バインダが無くなれば閉じる
   const none = withBooks(library(undefined, { home: [] }))
   delete (none.folders as Record<string, Folder>).n1
-  expect(followLibrary(CORE_CATALOG, plain, none, before)).toBe(NO_STAGES_LEFT)
+  expect(followLibrary(CORE_CATALOG, plain, none, {}, before)).toBe(NO_STAGES_LEFT)
 })
 
 test("開いていたページがよそへ移されたら: ブックの中か別のブックの外のバインダなら移った先で開き直し、バインダごとブックへ入っても開き直す", () => {
@@ -134,20 +134,20 @@ test("開いていたページがよそへ移されたら: ブックの中か別
       { kind: "binder", id: "n2" },
     ],
   })
-  expect(shown(followLibrary(CORE_CATALOG, plain, withBooks(other), before))).toEqual([
+  expect(shown(followLibrary(CORE_CATALOG, plain, withBooks(other), {}, before))).toEqual([
     [{ kind: "binder", id: "n1" }, "s3"],
   ])
   // 最後の 1 枚が別のバインダへ移り、元のバインダが消えた: 移った先のバインダで開き直す
   const last = library([], { folders: [binder("n2", "s1", "s2", "s3")], home: [{ kind: "binder", id: "n2" }] })
   delete (last.folders as Record<string, Folder>).n1
-  expect(shown(followLibrary(CORE_CATALOG, plain, withBooks(last), before))).toEqual([
+  expect(shown(followLibrary(CORE_CATALOG, plain, withBooks(last), {}, before))).toEqual([
     [{ kind: "binder", id: "n2" }, "s2"],
   ])
   // バインダごとブックの中へ: そのブックのページとして開き直す
   const book = testBook("b1", "ブック", [testBinder("n1", "n1", s1.type, s1, s2, s3)])
   const bookRow: Folder = { folderRole: "book", id: "b1", title: "ブック", lineup: [{ kind: "binder", id: "n1" }] }
   const inBook = library(undefined, { folders: [bookRow], home: [{ kind: "book", id: "b1" }] })
-  expect(shown(followLibrary(CORE_CATALOG, plain, { ...inBook, books: { b1: book } }, before))).toEqual([
+  expect(shown(followLibrary(CORE_CATALOG, plain, { ...inBook, books: { b1: book } }, {}, before))).toEqual([
     [{ kind: "book", id: "b1" }, "s2"],
   ])
 })

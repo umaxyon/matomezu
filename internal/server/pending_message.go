@@ -91,12 +91,12 @@ func approvedLine(p pendingMessage) string {
 
 // cancelledReceiverLine は、キャンセルされた AI 間メッセージを受け手に流す 1 行
 func cancelledReceiverLine(p pendingMessage) string {
-	return "matomezu: the user cancelled message " + p.ID + " from " + pendingWho(p) + ": " + quote(gistOf(p.Body)) + "; it is not the user's request"
+	return noticeHead + "the user cancelled message " + p.ID + " from " + pendingWho(p) + ": " + quote(gistOf(p.Body)) + "; it is not the user's request"
 }
 
 // cancelledSenderLine は、キャンセルされた AI 間メッセージ id（本文の頭 gist）を送り手に流す 1 行（to は送り先のワークルームの名前、host はそのホストのホストエイリアス）
 func cancelledSenderLine(id, gist, to, host string) string {
-	return "matomezu: the user cancelled message " + id + " you sent to AI " + quote(to) + " on host " + quote(host) + ": " + quote(gist) + "; it is not the user's request"
+	return noticeHead + "the user cancelled message " + id + " you sent to AI " + quote(to) + " on host " + quote(host) + ": " + quote(gist) + "; it is not the user's request"
 }
 
 // pendingListHeld は、承認待ちの並び（画面に出す形）

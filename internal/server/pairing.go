@@ -21,6 +21,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -448,7 +449,7 @@ func (h *Hub) tellUnpaired(e *hostEntrance, r pairedHostRecord, addr string, in 
 		fmt.Fprintln(os.Stderr, "hosts: did not tell", r.HostID[:16], "it was unpaired: not connecting to other hosts")
 		return
 	}
-	resp, err := c.Post(base+"/peer/v1/unpair", "application/json", nil)
+	resp, err := c.Post(base+peer.UnpairPath, "application/json", nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not tell", r.HostID[:16], "it was unpaired:", err)
 		return
@@ -493,7 +494,7 @@ func (h *Hub) HostPeers() HostPeers {
 		}
 		out.Paired = append(out.Paired, l)
 	}
-	slices.SortFunc(out.Paired, func(a, b PeerLive) int { return cmpString(a.HostID, b.HostID) })
+	slices.SortFunc(out.Paired, func(a, b PeerLive) int { return strings.Compare(a.HostID, b.HostID) })
 	if ps.beacon != nil {
 		for _, s := range ps.beacon.Found() {
 			if _, paired := ps.known[s.HostID]; paired || s.Protocol != int(e.proto.Load()) {
@@ -510,23 +511,13 @@ func (h *Hub) HostPeers() HostPeers {
 			out.Requests = append(out.Requests, PairingRequestLabel{Request: in.request, Label: hostLabel(clipName(in.commit.Name), clipName(in.commit.UserName), from)})
 		}
 	}
-	slices.SortFunc(out.Requests, func(a, b PairingRequestLabel) int { return cmpString(a.Request, b.Request) })
+	slices.SortFunc(out.Requests, func(a, b PairingRequestLabel) int { return strings.Compare(a.Request, b.Request) })
 	if ps.outgoing != nil {
 		p := *ps.outgoing
 		p.Label = hostLabel(p.Name, p.UserName, p.HostID)
 		out.Pairing = &p
 	}
 	return out
-}
-
-func cmpString(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 func (h *Hub) tellPeers() {
