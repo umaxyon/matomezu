@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { stagePlacesOf } from "../../web/src/core/address"
 import { HOME_ID } from "../../web/src/core/folders"
 import { NO_OUTERMOST } from "../../web/src/core/folders-tree"
+import { sourceOf } from "../../web/src/core/record-source"
 import { askedOutermostOf, openedEntry, shownPageId } from "../../web/src/core/stage"
 import { toolUsable } from "../../web/src/core/tools"
 import { stageIn } from "../../web/src/core/window"
@@ -187,7 +188,13 @@ test("ロックしたブックの外のページでは、行うアクション�
   const usable = () => {
     const state = store.state.getState()
     const opened = stageIn(state.window, stage)?.opened
-    return toolUsable(store.catalog.core, "@matomezu/tree:edit", askedOutermostOf(state, opened) ?? null, "o1")
+    return toolUsable(
+      store.catalog.core,
+      "@matomezu/tree:edit",
+      askedOutermostOf(state, opened) ?? null,
+      "o1",
+      sourceOf(state.records),
+    )
   }
   expect(usable()).toBe(true)
   store.actions.perform("@matomezu/base:page-lock", {}, { page: "o1" })

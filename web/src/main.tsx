@@ -50,6 +50,7 @@ const store = createMatomezu({
     put: bytes => client.putAsset(bytes),
     url: id => client.assetUrl(id),
     pages: asset => client.assetPages(asset),
+    type: id => client.assetType(id),
   },
   ...(loaded.unreadableNotice ? { unreadableNotice: loaded.unreadableNotice } : {}),
   unreadableHost: { purge: id => client.purgeUnreadable(id), movedIfOff: ids => client.movedIfOff(ids) },

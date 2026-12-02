@@ -22,8 +22,8 @@ export interface PageFromFileDef {
   accepts(type: string): boolean // 受けるファイルの種類（MIME の type）か
   refusal(reason: Extract<AssetPut, { ok: false }>["reason"]): MessageKey // 置き場が断った訳の文
   same(page: ItemPage, asset: PutAsset): boolean // 在るページ page が、置いたアセットと中身が同じページか
-  // 作るページの形。text は文言を利用者の言語の文にする
-  page(file: File, asset: PutAsset, text: (key: MessageKey) => string): PageFromFile
+  // 作るページの形。name はファイルの名前（貼り付けなど名前が無ければ空）、text は文言を利用者の言語の文にする
+  page(name: string, asset: PutAsset, text: (key: MessageKey) => string): PageFromFile
 }
 
 declare module "../../../core/catalog" {

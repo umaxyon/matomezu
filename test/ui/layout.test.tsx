@@ -336,7 +336,7 @@ describe("取り込んだプラグインの置き場所", () => {
       "p:edit",
     ])
     // 押した物にアンカーがあるときのメニュー（anchorMenu）にも、末尾に足す
-    expect(layout.anchorMenu as readonly unknown[] | undefined).toEqual([...DEFAULT_LAYOUT.anchorMenu, "p:note"])
+    expect(layout.anchorMenu as readonly unknown[] | undefined).toEqual(["p:note"])
     expect(placeAdded(layout, [added])).toEqual(layout)
     const all = assembleUi([...BUILTIN_UI, added])
     const commandsWith = new Set([...commands, "p:open", "p:edit", "p:note"])
@@ -414,6 +414,7 @@ describe("取り込んだプラグインの置き場所", () => {
       "q:under",
       "@matomezu/base:book-content",
       "@matomezu/base:reference-layer",
+      "@matomezu/base:bird-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
       "@matomezu/base:mark-layer",
@@ -462,9 +463,9 @@ describe("組み込まれていないプラグインの物", () => {
     ])
     expect((layout.contextMenus as Record<string, unknown>)[LINE_CONTEXT]).toBeUndefined()
     // anchorMenu の持ち主のいないコマンドも除く
-    const anchored = { ...DEFAULT_LAYOUT, anchorMenu: [...DEFAULT_LAYOUT.anchorMenu, "@matomezu/line:line-note"] }
+    const anchored = { ...DEFAULT_LAYOUT, anchorMenu: ["@matomezu/line:line-note"] }
     const noted = skipAbsent(anchored as LayoutDef, present)
-    expect(noted.layout.anchorMenu).toEqual(DEFAULT_LAYOUT.anchorMenu)
+    expect(noted.layout.anchorMenu).toEqual([])
     expect(noted.warnings.at(-1)?.params).toEqual({
       layout: DEFAULT_LAYOUT.id,
       kind: "command",

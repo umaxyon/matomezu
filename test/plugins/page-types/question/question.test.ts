@@ -8,6 +8,7 @@ import { HOME_ID } from "../../../../web/src/core/folders"
 import { bookOf } from "../../../../web/src/core/folders-books"
 import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
+import type { ItemPage } from "../../../../web/src/core/placed"
 import { sourceOf } from "../../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../../web/src/core/records"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
@@ -15,6 +16,7 @@ import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base
 import { MAIL } from "../../../../web/src/plugins/base/mail"
 import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
+import { SCRAP_BOX, scrapOf } from "../../../../web/src/plugins/page-types/question/question"
 import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
 import { sequence } from "../../../support"
@@ -308,4 +310,13 @@ test("参加した AI に、参加の文（作業机の forAi）で、利用者�
   expect(forAi).toContain(
     `ask with ${ASK} and an answer sheet, not with your AI program's own tool for asking the user.`,
   )
+})
+
+test("図のスクラップは、スクラップボックスの項目のうちスクラップの物だけを確かめて取る（枠線の色を付けた枠でも取れ、形に合わない枠なら図は無い）", () => {
+  const page = (props: object) =>
+    ({ id: "p", type: QUESTION, items: [{ id: "s", item: SCRAP_BOX, x: 0, y: 0, props }] }) as unknown as ItemPage
+  const scrap = { page: "x", area: { x: 0, y: 0, w: 200, h: 100 }, scale: 1 }
+  expect(scrapOf(page({ ...scrap, line: "#ff0000" }))).toEqual(scrap)
+  expect(scrapOf(page({ ...scrap, scale: -1 }))).toBeUndefined()
+  expect(scrapOf({ id: "p", type: QUESTION } as unknown as ItemPage)).toBeUndefined()
 })

@@ -417,13 +417,14 @@ test("タイプがページに足すフィールド（fields）は、そのタ�
   ])
 })
 
-test("図面とフローチャートは、同じ紙の道具の組（選択とハンド）を名指す", () => {
+test("図面とフローチャートは、同じ紙の道具の組（選択・ハンド・鳥）を名指す", () => {
   const toolsOf = (type: string) => {
     const set = BUILTIN_PARTS.pageTypes.find(t => t.id === type)!.tools
     return BUILTIN_PARTS.toolSets.find(s => s.id === set)!.tools
   }
-  expect(toolsOf("@matomezu/drawing:drawing")).toEqual(["@matomezu/base:select", "@matomezu/base:hand"])
-  expect(toolsOf("@matomezu/flowchart:flowchart")).toEqual(["@matomezu/base:select", "@matomezu/base:hand"])
+  const set = ["@matomezu/base:select", "@matomezu/base:hand", "@matomezu/base:bird"]
+  expect(toolsOf("@matomezu/drawing:drawing")).toEqual(set)
+  expect(toolsOf("@matomezu/flowchart:flowchart")).toEqual(set)
   const setOf = (type: string) => BUILTIN_PARTS.pageTypes.find(t => t.id === type)!.tools
   expect(setOf("@matomezu/flowchart:flowchart")).toBe(setOf("@matomezu/drawing:drawing"))
 })

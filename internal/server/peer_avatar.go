@@ -50,7 +50,7 @@ func (h *Hub) tellHelloChanged(e *hostEntrance) {
 		ps.mu.Lock()
 		targets := ps.connectedLocked(nil)
 		ps.mu.Unlock()
-		h.postToPeers(e, targets, "/peer/v1/hello", nil)
+		h.postToPeers(e, targets, peer.HelloPath, nil)
 	}()
 }
 
@@ -66,22 +66,22 @@ func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) string {
 	if a, err := h.Asset(told); err == nil && a != nil {
 		return told
 	}
-	if err := h.fetchAvatar(c, base, told); err != nil {
+	if err := h.fetchPeerAsset(c, base+peer.AvatarPath, told); err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not take the avatar of a paired host:", err)
 		return was
 	}
 	return told
 }
 
-// fetchAvatar は、c で base の avatar の口から画像を取り、置き場に入れる。置いた物の id が want でなければ断る（置いた物は、指す物が無いので次の起動で消える）
-func (h *Hub) fetchAvatar(c *http.Client, base, want string) error {
-	resp, err := c.Get(base + "/peer/v1/avatar")
+// fetchPeerAsset は、c で url（ペアリングしたホストのアセットを配る口）から画像を取り、置き場に入れる。置いた物の id が want でなければ断る（置いた物は、指す物が無いので次の起動で消える）
+func (h *Hub) fetchPeerAsset(c *http.Client, url, want string) error {
+	resp, err := c.Get(url)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("avatar answered %d", resp.StatusCode)
+		return fmt.Errorf("it answered %d", resp.StatusCode)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxAsset+1))
 	if err != nil {
@@ -92,7 +92,7 @@ func (h *Hub) fetchAvatar(c *http.Client, base, want string) error {
 		return err
 	}
 	if info.Asset != want {
-		return errors.New("the avatar is not the one it told")
+		return errors.New("the image is not the one it told")
 	}
 	return nil
 }

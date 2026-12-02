@@ -1,6 +1,7 @@
 import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { tellStand } from "./helpers/note"
 import { addBox, items, onPaper, zoomOf } from "./helpers/paper"
+import { switchTool } from "./helpers/tool-picker"
 
 // 始の箱の port の〇から、終の箱へ線を引く
 async function connect(page: Page, to: { x: number; y: number }, port: "r" | "b" = "r") {
@@ -28,7 +29,7 @@ async function connect(page: Page, to: { x: number; y: number }, port: "r" | "b"
 // 線 line に、テストの用意の口で参加させた AI（ワークルーム e2e）へのマークを付ける
 async function markLine(page: Page, line: ReturnType<typeof page.locator>) {
   await joinedAiAuth()
-  // 線の最初の区間の真ん中を右クリックする
+  // 鳥の道具で、線の最初の区間の真ん中を押す
   const pts = (await line.locator("polyline").first().getAttribute("points"))!
     .split(" ")
     .map(p => p.split(",").map(Number))
@@ -38,8 +39,8 @@ async function markLine(page: Page, line: ReturnType<typeof page.locator>) {
     x: paperBox.x + ((pts[0]![0]! + pts[1]![0]!) / 2) * zoom,
     y: paperBox.y + ((pts[0]![1]! + pts[1]![1]!) / 2) * zoom,
   }
-  await page.mouse.click(at.x, at.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "AIに伝える" }).click()
+  await switchTool(page, "@matomezu/base:bird")
+  await page.mouse.click(at.x, at.y)
   await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)
 }

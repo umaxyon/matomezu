@@ -4,7 +4,7 @@ package main
 // 部品の行を動かす PATH の matomezu が、部品より古いことがある（PATH に別の古い matomezu がある・開発で本体を作り直す前）。
 // その本体が知らない引数（--name と --name=value）は読み飛ばして動く。部品は、古い本体に読み飛ばされても困らない引数だけを足し、値は --name=value で書く
 // （空白で区切った値は、知らない引数の値か位置引数か見分けられない）。人が打つコマンドは、知らない引数を断る。
-// それでも読めない行（知らないサブコマンドなど）は、原因の部品と直し方を AI に渡す（server.PartMismatch）:
+// それでも読めない行（知らないサブコマンドなど）は、原因の部品と直し方を AI に渡す（aiwire.PartMismatch）:
 // フック（`hook:""` の付いた組の下）は、話しかけと会話の始まりのイベントでだけ AI に足す文として出し、何があっても 0 で終える。フックでない物（MCP など）は標準エラーに出して 1 で終える
 
 import (
@@ -19,7 +19,7 @@ import (
 	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
 	codexlaunch "github.com/umaxyon/matomezu/clients/codex/launch"
 	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
-	"github.com/umaxyon/matomezu/internal/server"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // partCall は、AI ごとの部品が呼んだコマンドの様子（部品が呼んだのでなければ program が空）。コマンドの Run が受け取る（kong.Bind）
@@ -116,9 +116,9 @@ func collectFlags(node *kong.Node, known map[string]*kong.Flag) {
 }
 
 // mismatch は、部品が、それを動かすこの matomezu より新しい事の中身（failed は動かせなかった部品の行。読み飛ばして動いたなら空）
-func (c partCall) mismatch(failed string) server.PartMismatch {
+func (c partCall) mismatch(failed string) aiwire.PartMismatch {
 	p := partPrograms[c.program]
-	m := server.PartMismatch{
+	m := aiwire.PartMismatch{
 		Program: p.title, PartVersion: partVersion(c.program), Exe: selfExecutable(), Version: version,
 		Dev: version == devVersion, Remove: strings.Join(p.remove, " "), Failed: failed,
 	}
@@ -130,7 +130,7 @@ func (c partCall) mismatch(failed string) server.PartMismatch {
 
 // newerPart は、部品がこの matomezu より新しいと分かるなら、その中身を返す（分からない・新しくないなら nil）。
 // 知らない引数を読み飛ばしたか、部品の版がこの matomezu の版より新しい（どちらもリリースの版のときだけ比べる）
-func (c partCall) newerPart() *server.PartMismatch {
+func (c partCall) newerPart() *aiwire.PartMismatch {
 	if c.program == "" {
 		return nil
 	}

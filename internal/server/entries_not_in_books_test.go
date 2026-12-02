@@ -80,7 +80,7 @@ func entriesStore(t *testing.T) storage.Storage {
 func idsOf(rows []json.RawMessage) []string {
 	ids := []string{}
 	for _, r := range rows {
-		ids = append(ids, pageID(r))
+		ids = append(ids, pageIDForTest(r))
 	}
 	return ids
 }
@@ -378,4 +378,13 @@ func TestRowsKeepTheirSettings(t *testing.T) {
 			t.Fatalf("the row %s to the engine = %s; want it with its settings", id, rows[id])
 		}
 	}
+}
+
+// pageIDForTest は、ページの行 p の id（読めなければ空）
+func pageIDForTest(p json.RawMessage) string {
+	var head struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(p, &head)
+	return head.ID
 }

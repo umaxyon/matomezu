@@ -23,7 +23,7 @@ import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, typ
 import { ActionButton, EmojiText, OneLineText, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
-import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, SCRAP_BOX } from "../question"
+import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, scrapOf } from "../question"
 import { answered } from "./answered"
 import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
@@ -217,7 +217,7 @@ function Asked({
   const open = allowed ? answering : NO_ANSWER_SHEET
   const answer = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
   const choices = choicesOf(page)
-  const scrap = (page.items ?? []).find(i => i.item === SCRAP_BOX)
+  const scrap = scrapOf(page)
   const at = binder.pages.findIndex(p => p.id === page.id)
   const last = at === binder.pages.length - 1
   const [text, setText] = useState(answer.text ?? "")
@@ -244,7 +244,7 @@ function Asked({
           <EmojiText text={page.title} />
         </h2>
         <QuestionText className={styles.text} text={questionOf(page)} />
-        {scrap && <Figure book={book} scrap={scrap.props as Scrap} />}
+        {scrap && <Figure book={book} scrap={scrap} />}
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
             {choices.options.map(o => {

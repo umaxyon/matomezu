@@ -87,7 +87,7 @@ export function useLibraryFileDrop(): LibraryFileDrop {
       }
       const put = await files.put(file, maker)
       if (put === NO_ASSET) continue
-      await create(folder, { type: maker.type, ...maker.page(file, put, key => text(key)) })
+      await create(folder, { type: maker.type, ...maker.page(file.name, put, key => text(key)) })
     }
   }
   return {

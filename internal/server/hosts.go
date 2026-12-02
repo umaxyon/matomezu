@@ -80,7 +80,7 @@ type hostEntrance struct {
 	kick         chan struct{}
 	done         chan struct{}    // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
 	closed       bool             // CloseHostEntrance のあとは開かない
-	peers        *peerState       // ペアリングとペアリングしたホストの様子（pairing.go）
+	peers        *peerState       // ペアリングとペアリングしたホストの様子（peer_state.go）
 	user         string           // mDNS で知らせている利用者名
 	avatar       string           // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
 	wslRestarts  int              // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）

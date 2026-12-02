@@ -90,3 +90,8 @@ export function useLoadedPluginFile<T>(
   if (now.kind === "failed") throw now.error
   return now.kind === "done" ? (now.value as T) : NOT_LOADED
 }
+
+// アセットの種類（MIME の type）を聞く関数（ホストが無いか分からなければ undefined）
+export function useAssetType(): (id: string) => Promise<string | undefined> {
+  return useInstance().assetType
+}

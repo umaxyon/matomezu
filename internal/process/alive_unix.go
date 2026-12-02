@@ -1,14 +1,14 @@
 //go:build !windows
 
-package server
+package process
 
 import (
 	"strconv"
 	"syscall"
 )
 
-// ProcessAlive は、プロセス id pid のプロセスがまだ居るか（数でなければ居るとみなす）
-func ProcessAlive(pid string) bool {
+// Alive は、プロセス id pid のプロセスがまだ居るか（数でなければ居るとみなす）
+func Alive(pid string) bool {
 	n, err := strconv.Atoi(pid)
 	if err != nil || n <= 0 {
 		return true

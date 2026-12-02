@@ -8,6 +8,7 @@ package server
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,11 +26,15 @@ type hostQueues struct {
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
+	lent    map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
+	// 封筒の id → ほかのホストから届いたレシーバー宛ての封筒を行った答えと、覚えた順（peer_asset.go の receiveOnce）
+	received      map[string]*receivedOnce
+	receivedOrder []string
 	// 未配達のメッセージを送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
 }
 
-// 届かなかった結果の理由（届かなかった結果の先へ渡す物は、このどれか）
+// 断りの理由のうち、ほかのホストとのやり取りと AI 間メッセージで使う物（届かなかった結果の先へ渡す物は、このどれか）
 const (
 	reasonNotAccepted = "not-accepted" // 受けるホストの利用者が、そのホストのプラグインメッセージを許可していない
 	reasonRefused     = "refused"
@@ -137,6 +142,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	if m.To.Receiver != "" {
 		env.Receiver = &engine.ReceiverDestination{Receiver: m.To.Receiver, On: m.To.On}
 		env.Args = m.Args
+		env.Assets = m.Assets
 	} else {
 		env.Reply = m.ReplyReceiver != nil
 		if sender.Kind == "ai" {
@@ -150,24 +156,42 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 }
 
 // receiveFromHost は、ほかのホストから届いたレシーバー宛ての封筒 env を、そのペアリングしたホストを行う者にして行い、最初のレシーバーの答えを返す
-// （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ not-accepted で断る（h.mu を持たずに呼ぶ）
+// （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ、留守受けレシーバー宛てのほかは
+// not-accepted で断る。同じ id の封筒は 1 回だけ行う（receiveOnce。h.mu を持たずに呼ぶ）
 func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	host := env.From.Host
 	r, label, ok := e.peers.pairedRecord(host)
 	if !ok {
-		return MessageSent{Reason: "refused", Detail: "this host is not paired with the host that sent the payload"}
+		return MessageSent{Reason: reasonRefused, Detail: "this host is not paired with the host that sent the payload"}
 	}
-	if r.ReceiverPayloads != receiverPayloadsAccepted {
+	if r.ReceiverPayloads != receiverPayloadsAccepted && !h.unattendedReceiver(env) {
 		return MessageSent{Reason: reasonNotAccepted, Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
 	}
-	spent := env.Spent
-	from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
-	done, more := h.receiveOne(pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin})
-	go h.receiveAll(more)
-	if !done.OK {
-		return MessageSent{Reason: done.Reason, Detail: done.Detail}
+	return h.receiveOnce(env.ID, func() MessageSent {
+		if err := h.fetchEnvelopeAssets(e, host, env); err != nil {
+			return MessageSent{Reason: reasonRefused, Detail: "the receiving host could not take the images the payload names from host " + label + ": " + err.Error()}
+		}
+		spent := env.Spent
+		from := engine.PayloadSender{Kind: env.Sender, Workroom: env.From.Workroom, HostID: host}
+		done, more := h.receiveOne(pendingReceive{envelope: env.ID, to: *env.Receiver, args: env.Args, pairedHost: host, from: from, hops: env.Hops, spent: &spent, plugin: env.Plugin})
+		go h.receiveAll(more)
+		if !done.OK {
+			return MessageSent{Reason: done.Reason, Detail: done.Detail}
+		}
+		return MessageSent{OK: true}
+	})
+}
+
+// unattendedReceiver は、封筒 env が、留守受けレシーバー（定義の unattended）宛てか（窓が無い間も、プラグインメッセージを受けない間も通す）
+func (h *Hub) unattendedReceiver(env Envelope) bool {
+	if env.Receiver == nil || env.InReplyTo != "" {
+		return false
 	}
-	return MessageSent{OK: true}
+	ids, err := h.engine.UnattendedReceivers()
+	if err != nil {
+		return false
+	}
+	return slices.Contains(ids, env.Receiver.Receiver)
 }
 
 // carryLaterHeld は、ほかのホストへ運ぶ 1 通 ds を、ホストごとの行列に入れる（行列が一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）。
@@ -234,7 +258,12 @@ func (h *Hub) carryOne(d delivery) {
 		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: "where host " + d.host + " listens is not known"})
 		return
 	}
+	if len(d.envelope.Assets) > 0 {
+		c = carrying(c)
+	}
+	done := h.lendAssets(d)
 	sent, _ := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
+	done()
 	if !sent.OK {
 		h.notCarried(d, Performed{OK: false, Reason: undeliveredReason(sent.Reason), Detail: sent.Detail})
 		return
@@ -292,7 +321,7 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	}
 	c, base, ok := h.peerTarget(e, hostID)
 	if !ok {
-		return MessageSent{Reason: "unreachable", Detail: "where host " + label + " listens is not known yet; the reply was not sent"}
+		return MessageSent{Reason: reasonUnreachable, Detail: "where host " + label + " listens is not known yet; the reply was not sent"}
 	}
 	env := Envelope{
 		ID:        newEnvelopeID(),
@@ -304,10 +333,10 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 		InReplyTo: req.ReplyTo,
 	}
 	if len(mustJSON(env)) > envelopeBodyMax {
-		return MessageSent{Reason: "refused", Detail: "the reply is too large to send to host " + label}
+		return MessageSent{Reason: reasonRefused, Detail: "the reply is too large to send to host " + label}
 	}
 	sent, _ := h.carryEnvelope(e, c, hostID, label, base, env)
-	if sent.Reason == "no-answer" {
+	if sent.Reason == reasonNoAnswer {
 		sent.Detail += ", so do not send it again before you hear from that host"
 	}
 	return sent
@@ -321,7 +350,7 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 	r := pendingReceive{envelope: env.ID, args: env.Args, pairedHost: host, inReplyTo: env.InReplyTo,
 		from: engine.PayloadSender{Kind: "ai", Workroom: env.From.Workroom, HostID: host}}
 	h.mu.Lock()
-	if done, ok := h.performed[receiveKey("envelope", r)]; ok {
+	if done, ok := h.performed.get(receiveKey("envelope", r)); ok {
 		h.mu.Unlock()
 		return replySent(done)
 	}
@@ -353,7 +382,7 @@ func replySent(done Performed) MessageSent {
 }
 
 // 承認を待つかもしれない 1 通: ほかのホストのワークルームへ運んだ、届かなかった結果の先を書いた 1 通は、送り先のホストで承認待ちのまま終わったら
-// （キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
+// （キャンセル・上限で捨てる・送り先の参加者が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
 // 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えはメモリだけで、起動し直すと消え、approvalWaitsMax 件を超えたら古い物から忘れる
 
 // approvalWaitsMax は、承認を待つかもしれない 1 通を覚えておく数

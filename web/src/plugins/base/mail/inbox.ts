@@ -1,4 +1,4 @@
-// 受信トレイ（郵便箱のスクリーンの左の、届いた郵便の一覧）の純粋な計算: タブ（質問・AI・人）の行の並び、未読の数、↑↓で移した先の行、全選択
+// 受信トレイ（郵便箱の画面で、届いた郵便を並べる一覧）の純粋な計算: タブ（質問・AI・人。送信箱のタブには郵便は無い）の行の並び、未読の数、↑↓で移した先の行、全選択
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { QUESTION_MAIL } from "../answer-sheet/question-mail"
 import type { Mail, MailSenderKind } from "./mail"
@@ -9,12 +9,16 @@ export type UnreadOf = MailSenderKind | "all"
 // 受信トレイのタブ: クエスチョン郵便（question）と、ほかの郵便の送り手が AI か人か
 export type InboxTab = "question" | MailSenderKind
 
+// 郵便箱の画面のタブ: 受信トレイのタブと、送信箱（利用者が人へ書いたレター）
+export const OUTBOX_LETTER_TAB = "outbox"
+export type MailboxTab = InboxTab | typeof OUTBOX_LETTER_TAB
+
 // 郵便 m が入るタブ
 export const inboxTabOf = (m: Pick<Mail, "mail" | "senderKind">): InboxTab =>
   m.mail === QUESTION_MAIL.id ? "question" : m.senderKind
 
 // 郵便箱 mailbox（届いた順）のうち、タブ tab に入る郵便を新しい順に
-export const inboxOf = (mailbox: readonly Mail[], tab: InboxTab): readonly Mail[] =>
+export const inboxOf = (mailbox: readonly Mail[], tab: MailboxTab): readonly Mail[] =>
   mailbox.filter(m => inboxTabOf(m) === tab).reverse()
 
 // 郵便箱 mailbox の、まだ見ていない郵便のうち、タブ tab に入る物の数

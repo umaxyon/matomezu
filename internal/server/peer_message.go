@@ -76,7 +76,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	return h.carryOrHold(e, d, now)
 }
 
-// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 受け手が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go。h.mu を持たずに呼ぶ）
+// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 送り先の参加者が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go。h.mu を持たずに呼ぶ）
 func (h *Hub) carried(d delivery) {
 	if d.from == "" || d.envelope.To.Workroom == "" {
 		return
@@ -108,11 +108,11 @@ func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base
 	case errors.As(err, new(peer.ProtocolMismatchError)):
 		return h.protocolRefused(e, hostID, label, err), false
 	case errors.As(err, new(answeredError)):
-		return MessageSent{Reason: "unreachable", Detail: "host " + label + " did not take the message (" + err.Error() + "); the message was not sent"}, false
+		return MessageSent{Reason: reasonUnreachable, Detail: "host " + label + " did not take the message (" + err.Error() + "); the message was not sent"}, false
 	case notSent(err):
-		return MessageSent{Reason: "unreachable", Detail: "host " + label + " could not be reached; the message was not sent"}, mayPassLater(err)
+		return MessageSent{Reason: reasonUnreachable, Detail: "host " + label + " could not be reached; the message was not sent"}, mayPassLater(err)
 	default:
-		return MessageSent{Reason: "no-answer", Detail: "host " + label + " did not answer, twice; the message may have arrived"}, true
+		return MessageSent{Reason: reasonNoAnswer, Detail: "host " + label + " did not answer, twice; the message may have arrived"}, true
 	}
 }
 
@@ -163,7 +163,7 @@ func (h *Hub) protocolRefused(e *hostEntrance, hostID, label string, err error) 
 
 // postEnvelope は、ホスト hostID へ、頼む先 base（peerTarget）へ封筒 body を渡し、相手の答えを返す。相手が「ペアリングしていない」と答えたら、こちらも消す
 func (h *Hub) postEnvelope(e *hostEntrance, c *http.Client, hostID, base string, body []byte) (MessageSent, error) {
-	resp, err := c.Post(base+"/peer/v1/message", "application/json", bytes.NewReader(body))
+	resp, err := c.Post(base+peer.MessagePath, "application/json", bytes.NewReader(body))
 	if errors.Is(err, peer.ErrNotPaired) {
 		h.dropPairedHost(e.peers, hostID, "because it answered that it is not paired")
 	}
@@ -211,7 +211,10 @@ func fitsBody(env Envelope) bool {
 	if env.Receiver != nil {
 		return env.Receiver.Receiver != "" && len(env.Receiver.Receiver) <= envelopeIDMax && len(env.Receiver.On) <= envelopeIDMax && env.Plugin != "" && len(env.Plugin) <= envelopeIDMax &&
 			env.To.Workroom == "" && env.Text == "" && env.Cancel == "" && env.InReplyTo == "" &&
-			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax
+			env.Hops >= 0 && env.Hops <= hopLimit && env.Spent >= 0 && env.Spent <= receivesMax && fitsAssets(env.Assets)
+	}
+	if len(env.Assets) > 0 {
+		return false
 	}
 	// 届かなかった結果の先を行う送り手へのキャンセルの知らせは、送り手が利用者ならワークルームが無い
 	if !(fitsName(env.To.Workroom) || (env.Cancel != "" && env.Undelivered && env.To.Workroom == "")) || len(env.Args) > 0 || env.Hops != 0 || env.Spent != 0 {
@@ -245,8 +248,9 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	if e == nil {
 		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
 	}
-	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）のほかは断る（送ったホストは持って、窓が開いたら送り直す）。返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
-	if env.Cancel == "" && h.noWindow(time.Now()) {
+	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）と、留守受けレシーバー宛てのほかは断る（送ったホストは持って、窓が開いたら送り直す）。
+	// 返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
+	if env.Cancel == "" && !h.unattendedReceiver(env) && h.noWindow(time.Now()) {
 		h.mu.Lock()
 		h.refusedNoWindow = true
 		h.mu.Unlock()
