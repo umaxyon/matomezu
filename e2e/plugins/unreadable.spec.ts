@@ -64,7 +64,7 @@ test("無効にする窓は移る物を確かめてから無効にし、ほか�
   await expect(list.getByRole("button")).toHaveCount(1)
   await expect(list.getByRole("button").first()).toContainText("P")
   await expect(list.getByRole("button").first()).toContainText("フロー")
-  // 矢印キーは右の枠の共用の枠で、読めない物の行も選ぶ
+  // 矢印キーは中身の一覧の共用の枠で、読めない物の行も選ぶ
   await list.getByRole("button").first().focus()
   await other.keyboard.press("ArrowDown")
   await expect(list.getByRole("button").first()).toHaveAttribute("aria-pressed", "true")

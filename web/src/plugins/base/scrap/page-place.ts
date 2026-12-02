@@ -1,7 +1,7 @@
 // ページの名前と、それを入れている物の名前（スクラップトレイの行と、使っている所の一覧で、ページを「ブック › ページ」と呼ぶため）
 import { type Naming, titleOf } from "../../../core/entry-titles"
 import type { Library } from "../../../core/folders"
-import type { StageEntry } from "../../../core/folders-tree"
+import type { Outermost } from "../../../core/folders-tree"
 import { openablePageRow } from "../utils/page-row"
 
 // 開けるページ page の名前 title と、それを入れているブックかブックの外のバインダ within（ブックの外のページ 1 枚なら無し）。開けなければ undefined。
@@ -10,7 +10,7 @@ export function pagePlaceOf(
   from: Library,
   page: string,
   naming: Naming,
-): { title: string; within?: { entry: StageEntry; title: string } } | undefined {
+): { title: string; within?: { entry: Outermost; title: string } } | undefined {
   const at = openablePageRow(from, page)
   if (!at) return undefined
   const { outermost, row } = at

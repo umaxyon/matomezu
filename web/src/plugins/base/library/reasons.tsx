@@ -7,7 +7,7 @@ import { useInstance } from "../../../ui/store-context"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { ENABLED_PLUGINS, pluginLabel } from "../settings/enabled-plugins"
-import { NO_TYPE } from "./outline"
+import { NO_TYPE } from "./library-rows"
 
 // 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）・タイプのプラグインが無効（入れてあるが有効でない）・無い（入っていない。持ち主の分からないタイプも）（W027）
 export type Reason =

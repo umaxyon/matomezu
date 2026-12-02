@@ -9,7 +9,7 @@ test.describe("ブックごと読めないブック", () => {
   // 並びが並びの形でない（W005）ブック。読めない物のフォルダへ移り、書庫に入らない
   test.use({ books: [{ id: "broken-1", title: "壊れたブック", lineup: "no" }] })
 
-  test("書庫の右の枠にもツリーにも出ない", async ({ page }) => {
+  test("書庫の中身の一覧にもツリーにも出ない", async ({ page }) => {
     await page.goto("/")
     await page.bringToFront()
     await openLibraryScreen(page)

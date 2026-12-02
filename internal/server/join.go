@@ -241,7 +241,7 @@ func (h *Hub) putParticipantNotes() error {
 	return h.store.PutParticipantNotes(user, body)
 }
 
-// askedArgs は、参加の要求のアクションに渡す、頼んだ AI についての引数（画面で受け入れる道と、合言葉で入り直す道で同じにする）。
+// askedArgs は、参加の要求のアクションに渡す、頼んだ AI についての引数（画面で受け入れる道と、入り直しの link で入り直す道で同じにする）。
 // ADE のワークスペース・望むワークルームの名前は、画面で受け入れる道だけが足す
 func (req JoinRequest) askedArgs() map[string]any {
 	args := map[string]any{"ai": req.AI, "model": req.Model, "env": req.Env}
@@ -339,7 +339,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 			return Joined{}, err
 		}
 	}
-	// 開発用: 前もって承認した合言葉で、そのワークルームの続きを頼んだら、画面を通さずに受け入れる（rejoin_pass.go）
+	// 開発用: 前もって承認した入り直しの link で、そのワークルームの続きを頼んだら、画面を通さずに受け入れる（rejoin_pass.go）
 	if done, ok, err := h.joinByPass(req, ids, roomID, occupant); ok || err != nil {
 		return done, err
 	}

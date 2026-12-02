@@ -43,7 +43,7 @@ type watchCmd struct {
 	Deliver   []string      `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
 }
 
-// wakeOut は、常駐が通り道に流す知らせ 1 つ（server.WakeOut と同じ形）
+// wakeOut は、常駐が起こす知らせの通り道に流す知らせ 1 つ（server.WakeOut と同じ形）
 type wakeOut struct {
 	Line    int64  `json:"line"`
 	ID      string `json:"id"`
