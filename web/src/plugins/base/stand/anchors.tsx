@@ -134,11 +134,41 @@ function newAnchors(): Anchors {
 }
 
 // アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）
-export const ANCHOR_ATTR = "data-anchor"
+const ANCHOR_ATTR = "data-anchor"
 
 // 要素 el か、その外側で一番近い、アンカーの付いた物の id（無ければ undefined）
 export function anchorOf(el: Element | null): string | undefined {
   return el?.closest(`[${ANCHOR_ATTR}]`)?.getAttribute(ANCHOR_ATTR) ?? undefined
+}
+
+// 画面の位置の四角
+export interface ScreenBox {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+// ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物の id（入れ子なら一番外の物だけ）。
+// 物を囲む Revealable（中のスクロールなど）で隠れた所は入らない。スタンドのレイヤーの中は除く
+export function anchorsInBox(view: Element, box: ScreenBox): string[] {
+  const within = (r: { left: number; top: number; right: number; bottom: number }, b: ScreenBox) =>
+    r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
+  const inside = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
+    if (el.closest("[data-stand-layer]")) return false
+    const r = el.getBoundingClientRect()
+    if (r.width + r.height === 0 || !within(r, box)) return false
+    return revealablesAround(el, view).every(at => {
+      const seen = at.getBoundingClientRect()
+      return within(r, { left: seen.left - 1, top: seen.top - 1, right: seen.right + 1, bottom: seen.bottom + 1 })
+    })
+  })
+  const outer = inside.filter(el => {
+    for (let up = el.parentElement?.closest(`[${ANCHOR_ATTR}]`); up; up = up.parentElement?.closest(`[${ANCHOR_ATTR}]`))
+      if (inside.includes(up)) return false
+    return true
+  })
+  return [...new Set(outer.map(el => el.getAttribute(ANCHOR_ATTR) ?? "").filter(id => id !== ""))]
 }
 
 // ステージ stage の表示領域（ステージのビューの要素）と、その中で id のアンカーが付いた要素（どちらか無ければ null。

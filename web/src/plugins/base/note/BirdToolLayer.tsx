@@ -6,11 +6,11 @@
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない
 import { useEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
 import { NO_STAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useStage } from "../../../ui/view-hooks"
-import { ANCHOR_ATTR, AnchorFrame, anchorOf, inAnchorText, useSpanOfRange } from "../stand/anchors"
+import { AnchorFrame, anchorOf, anchorsInBox, inAnchorText, type ScreenBox, useSpanOfRange } from "../stand/anchors"
+import { GhostArea } from "../utils/GhostArea"
 import { BIRD_TOOL, TELL_AI } from "."
 import styles from "./BirdToolLayer.module.css"
 
@@ -35,42 +35,17 @@ const PRESSES = ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "d
 // 押したままこれより動かしたら（画面の px）、四角で囲む
 const DRAG_FROM = 4
 
-// 囲む四角（画面の位置）
-interface Box {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
-
-const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): Box => ({
+const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): ScreenBox => ({
   left: Math.min(a.x, b.x),
   top: Math.min(a.y, b.y),
   right: Math.max(a.x, b.x),
   bottom: Math.max(a.y, b.y),
 })
 
-// ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物の id（入れ子なら一番外の物だけ。スタンドのレイヤーの中は除く）
-function anchorsInBox(view: Element, box: Box): string[] {
-  const inside = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
-    if (el.closest(STAND_LAYER)) return false
-    const r = el.getBoundingClientRect()
-    return (
-      r.width + r.height > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom
-    )
-  })
-  const outer = inside.filter(el => {
-    for (let up = el.parentElement?.closest(`[${ANCHOR_ATTR}]`); up; up = up.parentElement?.closest(`[${ANCHOR_ATTR}]`))
-      if (inside.includes(up)) return false
-    return true
-  })
-  return [...new Set(outer.map(el => el.getAttribute(ANCHOR_ATTR) ?? "").filter(id => id !== ""))]
-}
-
 function Catcher() {
   const tell = useCommand(TELL_AI.id)
   const [hovered, setHovered] = useState<string | undefined>(undefined)
-  const [boxed, setBoxed] = useState<{ box: Box; ids: readonly string[] } | undefined>(undefined)
+  const [boxed, setBoxed] = useState<{ box: ScreenBox; ids: readonly string[] } | undefined>(undefined)
   const marker = useRef<HTMLSpanElement>(null)
   const press = useRef(tell)
   press.current = tell
@@ -83,7 +58,7 @@ function Catcher() {
     // 字のアンカーの中で押し始めた物（離すまで。字のアンカーの外で離しても、選んだ字を読む）
     let selecting: { anchor: string | null } | null = null
     // 字のアンカーの外で押し始めた所と物（離すまで）と、四角で囲んでいるか
-    let pressing: { x: number; y: number; anchor: string | null; box: Box | null } | null = null
+    let pressing: { x: number; y: number; anchor: string | null; box: ScreenBox | null } | null = null
     const onDrag = (e: PointerEvent) => {
       if (!pressing) return
       const far = Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > DRAG_FROM
@@ -102,6 +77,10 @@ function Catcher() {
       }
       const ids = anchorsInBox(view, was.box)
       if (ids.length > 0) press.current.run(ids)
+    }
+    const onCancel = () => {
+      pressing = null
+      setBoxed(undefined)
     }
     const onPress = (e: Event) => {
       if (e instanceof MouseEvent && e.button !== 0) return
@@ -151,10 +130,12 @@ function Catcher() {
     // 囲んでいる間は、ステージの外へ動かしても・離しても受ける
     document.addEventListener("pointermove", onDrag, true)
     document.addEventListener("pointerup", onRelease)
+    document.addEventListener("pointercancel", onCancel)
     view.classList.add(held)
     return () => {
       document.removeEventListener("pointermove", onDrag, true)
       document.removeEventListener("pointerup", onRelease)
+      document.removeEventListener("pointercancel", onCancel)
       for (const type of PRESSES) view.removeEventListener(type, onPress, true)
       view.removeEventListener("contextmenu", onMenu, true)
       view.removeEventListener("pointermove", onMove, true)
@@ -169,8 +150,8 @@ function Catcher() {
       {boxed?.ids.map(id => (
         <AnchorFrame key={id} anchor={id} className={styles.hovered} />
       ))}
-      {boxed &&
-        createPortal(
+      {boxed && (
+        <GhostArea>
           <div
             className={styles.box}
             style={{
@@ -179,9 +160,9 @@ function Catcher() {
               width: boxed.box.right - boxed.box.left,
               height: boxed.box.bottom - boxed.box.top,
             }}
-          />,
-          document.body,
-        )}
+          />
+        </GhostArea>
+      )}
     </>
   )
 }
