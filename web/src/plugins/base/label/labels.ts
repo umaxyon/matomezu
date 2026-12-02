@@ -1,7 +1,9 @@
+import { type Anchor, isIdAnchor, textField } from "../../../core/annotation"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { idsIn } from "../../../core/ids"
 import { connectorsOf, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
+import { spanFits } from "../../../core/text-span"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { parseRich, plainOf } from "../text/rich"
 
@@ -14,8 +16,18 @@ function plain(text: string | null | undefined): { text: string } | null {
   return line === "" ? null : { text: line }
 }
 
-// ページの並び pages（ステージで開いている物のページの全部）の物 id の名前（どのページにも無ければ null）
-export function anchorLabel(catalog: CoreCatalog, pages: readonly Page[], id: string): AnchorLabel | null {
+// ページの並び pages（ステージで開いている物のページの全部）の結び付く物の名前（どのページにも無ければ null）。スパンは、ページ page の字（page が無ければ null）
+export function anchorLabel(
+  catalog: CoreCatalog,
+  pages: readonly Page[],
+  anchor: Anchor,
+  page?: string,
+): AnchorLabel | null {
+  if (!isIdAnchor(anchor)) {
+    const on = pages.find(p => p.id === page)
+    return on ? spanLabel(on, anchor) : null
+  }
+  const id = anchor
   for (const page of pages) {
     const type = pageType(catalog, page.type)
     // 中の形は別に歩くので、形の中の物から外す
@@ -38,4 +50,10 @@ export function anchorLabel(catalog: CoreCatalog, pages: readonly Page[], id: st
     if (idsIn(page).includes(id)) return plain(type.labelOf?.(page, id)) ?? { title: type.title }
   }
   return null
+}
+
+// ページ page のスパンの名前: スパンの字（続く空白は 1 つに）。字に収まらなければ null
+function spanLabel(page: Page, span: Exclude<Anchor, string>): AnchorLabel | null {
+  const text = textField(page, span.field)
+  return spanFits(span, text) ? plain(text.slice(span.start, span.end).replace(/\s+/g, " ")) : null
 }

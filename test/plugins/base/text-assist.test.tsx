@@ -1,5 +1,5 @@
 // 入力補助パネル（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（補助を足すプラグインが textAssistCommand で作ったコマンド）で補助を開き、
-// パネルから挿した字はキャレットの所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の入力サジェストは ↓・Enter で選び、前の字を置き換える
+// パネルから挿した字は書く所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の入力サジェストは ↓・Enter で選び、前の字を置き換える
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -148,7 +148,7 @@ function setup() {
   return { blurs, field: screen.getByLabelText("題名") as HTMLInputElement }
 }
 
-test("焦点がある間だけ右の端にボタンを出し、Alt+; でパネルを開く。挿すとキャレットの所に入り、パネルへ移っても onBlur は呼ばない", () => {
+test("焦点がある間だけ右の端にボタンを出し、Alt+; でパネルを開く。挿すと書く所に入り、パネルへ移っても onBlur は呼ばない", () => {
   const { blurs, field } = setup()
   expect(screen.queryByRole("button", { name: "笑顔" })).toBeNull()
   act(() => field.focus())
@@ -236,7 +236,7 @@ test(": の入力サジェストは打つと書いている所の下に出し、
   expect(screen.queryByRole("listbox")).toBeNull()
 })
 
-test("入力サジェストを出している間にキャレットを動かすと聞き直す（入力サジェストが無ければ閉じる）。並びの中の ↓ では閉じない", () => {
+test("入力サジェストを出している間に書く所を動かすと聞き直す（入力サジェストが無ければ閉じる）。並びの中の ↓ では閉じない", () => {
   const { field } = setup()
   act(() => field.focus())
   fireEvent.input(field, { target: { value: "ab:sm" } })
