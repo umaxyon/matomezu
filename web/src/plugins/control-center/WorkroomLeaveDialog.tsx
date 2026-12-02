@@ -4,7 +4,7 @@ import { useEffect } from "react"
 import type { DialogProps } from "../../plugin-api/ui"
 import { useMessages } from "../../plugin-api/ui"
 import { NO_OCCUPANT } from "../base"
-import { ActionButton, Dialog, useOwnBookPages, useWorkroomActions, useWorkroomRows } from "../base/ui"
+import { ActionButton, Dialog, EmojiText, useOwnBookPages, useWorkroomActions, useWorkroomRows } from "../base/ui"
 import { Bird } from "./Bird"
 import { kit } from "./kit"
 import styles from "./WorkroomLeaveDialog.module.css"
@@ -29,7 +29,7 @@ export function WorkroomLeaveDialog({ args, onClose }: DialogProps<{ workroom: s
       <p className={styles.text}>
         <span className={styles.room}>
           <Bird row={row} />
-          {row.room.name}
+          <EmojiText text={row.room.name} />
         </span>
         {occupant === undefined ? t("Deleting the workroom") : t("Leaving the workroom")}
       </p>

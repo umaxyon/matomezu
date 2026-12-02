@@ -12,7 +12,14 @@ import {
   useSetPluginStateById,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { ChoiceText, MultiChoices, useWideSearch, WIDE_SEARCH_LIMIT_MAX, type WideSearchModeProps } from "../../base/ui"
+import {
+  ChoiceText,
+  EmojiText,
+  MultiChoices,
+  useWideSearch,
+  WIDE_SEARCH_LIMIT_MAX,
+  type WideSearchModeProps,
+} from "../../base/ui"
 import { SHOWN_BOARD } from "../board"
 import { orderedProjects, PRIORITIES, shownProjects, VOLUMES } from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
@@ -155,7 +162,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
             pressed={f.projects.includes(p.id)}
             onClick={() => change(now => ({ ...now, projects: toggled(now.projects, p.id) }))}
           >
-            {p.name}
+            <EmojiText text={p.name} />
           </FilterChip>
         ))}
       </Group>
@@ -178,7 +185,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
                 pressed={f.tags.includes(tag.id)}
                 onClick={() => change(now => ({ ...now, tags: toggled(now.tags, tag.id) }))}
               >
-                {tag.name}
+                <EmojiText text={tag.name} />
               </FilterChip>
             ))}
           </Group>

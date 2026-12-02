@@ -100,3 +100,6 @@ export function withSkinTone(e: Emoji, tone: number): string {
 export function recentWith(recent: readonly string[], char: string, max: number): string[] {
   return [char, ...recent.filter(c => c !== char)].slice(0, max)
 }
+
+// 絵文字 e の、言語 lang で出す名前（日本語なら ja、ほかは en）
+export const nameIn = (e: Emoji, lang: string): string => (lang === "ja" ? e.ja : e.en)

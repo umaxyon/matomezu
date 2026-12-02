@@ -91,6 +91,7 @@ interface Shown extends Suggestions {
   at: DOMRect
   index: number
   before: string // 聞いたときの前の字
+  from: string // 返した入力サジェスト（スロット text-suggesters に置いた物の id）
 }
 
 // 入力Form の側で補助を描くフック。target は補助から見た入力Form（まだ描いていなければ null）。焦点の受け渡しもここで持つ:
@@ -189,11 +190,18 @@ export function useTextAssist<E extends Element>(
   const refresh = () => {
     if (!target) return
     const before = target.before()
-    for (const suggest of suggests.current.values()) {
+    for (const [from, suggest] of suggests.current) {
       const found = suggest(before)
       if (found !== NO_SUGGESTIONS && found.items.length > 0) {
         asked.current = { before, found: true }
-        setShown({ ...found, items: found.items.slice(0, SUGGESTIONS_MAX), at: target.caretRect(), index: 0, before })
+        setShown({
+          ...found,
+          items: found.items.slice(0, SUGGESTIONS_MAX),
+          at: target.caretRect(),
+          index: 0,
+          before,
+          from,
+        })
         return
       }
     }
@@ -435,7 +443,9 @@ function SuggestionList({
           onClick={() => onPick(item)}
           onKeyDown={() => {}}
         >
-          {item.label}
+          <PluginViewBoundary origin={{ kind: TEXT_SUGGESTERS, id: shown.from }} fallback={null}>
+            {item.label}
+          </PluginViewBoundary>
         </div>
       ))}
     </div>,
