@@ -1,5 +1,5 @@
 // Package server は matomezu の常駐の HTTP サーバー。下の口は 127.0.0.1 で待つ。
-// ほかに、利用者の設定で開く待ち受けが 2 つある: LAN の画面の入口（lan_screen.go。画面の口と画面のファイルだけを通す）と、ホストどうしの入口（hosts.go）。
+// ほかに、利用者の設定で開く待ち受けが 2 つある: LAN の画面の入口（lan_screen.go。「画面から」の口と、画面のファイルと POST /cookie/code だけを通す）と、ホストどうしの入口（hosts.go）。
 //
 //	/                     画面（ビルドした web/dist）。そのほかの API に当たらない道はファイルとして配る
 //	GET  /api/ping        {"version", "pid"} 立っているかの確認                                  … 要合言葉
@@ -14,7 +14,7 @@
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
 //	                      {"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く。result は最後のアクションの結果）を返す。読めないページで断ったら code に理由の warning の番号。
 //	                      変わったものは /api/events で知らせる                                     … 画面から
-//	POST /api/warnings     {"client", "warnings": [{"code", "plugin", "params"}]} 窓が見つけた warning（その窓の分を入れ替える）。常駐が集めてログと、MCP 公開ツールの actions が返す物に出す
+//	POST /api/warnings     {"client", "warnings": [{"code", "plugin", "params"}]} 窓が見つけた warning（その窓の分を入れ替える）。常駐が集めてログと、MCP 公開ツールの actions が返す物に出す  … 画面から
 //	POST /api/log         {"client", "lines": [{"at", "text"}]} 窓が書き残した事（つながりが切れた・読み直せなかったなど。at は窓の時刻）。常駐のログに出す  … 画面から
 //	POST /api/ai-edit-tickets  {"act", "places", "outcome", "entry", "lost"} 窓が、AI の変更のうちページとフォルダ places を見た（seen）・見られる前に消えた（lost。ステージエントリ entry の、消えた所と AI の値）（ai_edit_tickets.go）  … 画面から
 //	POST /api/screen-plugins/remove {"ids"} 窓が組み込めなかった追加プラグイン ids を、並びの順に外す（POST /api/plugins/remove と同じ。止めた窓の［外して開く］）。
@@ -33,7 +33,7 @@
 //	                      知らない窓なら 404。名乗った後の changed は、その中のページだけを中身ごと、ほかをページメタだけにする  … 画面から
 //	POST /api/asset-pages {"asset"} アセット asset を指すページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も。hold.go）。{"pages": [ページの id]}（中身は、窓が名乗って取る）。
 //	                      落としたファイルと同じアセットを指すページを、窓の持つ表でなく書庫の全部から引く。答えられなければ 500  … 画面から
-//	GET  /api/search      横断検索（search.go。GET /api/ai/search と同じ形で、載せない物を既定で含める）  … 画面から
+//	GET  /api/search      横断検索（search.go。頼みは GET /api/ai/search と同じ形。aiBrief の無い種類も探し、当たりに label を添え、載せない物を既定で含める）  … 画面から
 //	POST /api/assets      本文が画像のバイト列。アセットの置き場に入れ、{"ok", "asset", "mime", "width", "height"} か {"ok": false, "reason"}（assets.go）  … 画面から
 //	GET  /api/assets/{id} アセットの中身（ずっと使い回させる。assets.go）  … 画面から
 //	POST /api/page-users  {"ids"} ページ ids のそれぞれを使っている見える所のページ {"users": {id: [ページの id]}, "sure"}（書かない。core/page-users.ts）  … 画面から
@@ -58,7 +58,7 @@
 //	GET  /api/ai/pages/{page}  {"entry", "folder", "page", "version", "annotations", "placed"}（entry はそのページのステージエントリ {"kind", "id"}（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの。?outline=1 でページの中の物の目次、?item=id でその物だけ。ai_outline.go）
 //	GET  /api/ai/pages/{page}/image  画像のページの画像を AI に渡す形で {"ok", "reason", "mime", "width", "height", "sentWidth", "sentHeight", "data" か "svg"}（MCP 公開ツール read_image。ai_image.go）
 //	GET  /api/ai/search      横断検索（search.go。AI に見せる種類だけを探し、載せない物を既定で除く）
-//	POST /api/ai/assets      本文が画像のバイト列。POST /api/assets と同じ（ワークルームに入った AI だけ。MCP 公開ツール import_image。assets.go）
+//	POST /api/ai/assets      本文が画像のバイト列。POST /api/assets と同じ（ワークルームに入った AI だけ。入っていなければ {"ok": false, "reason": "not-joined", "detail"}。MCP 公開ツール import_image。assets.go）
 //	GET  /api/ai/folder[?folder=ID]  書庫ホーム（folder が無いとき）かフォルダかブックの外のバインダ 1 つの {"id", "kind", "title", "path", "lineup"}（書庫ホームからの道筋と、直下のエントリを 1 段だけ。folder が my-workdesk なら呼んだ AI の作業机。ai_folder.go）
 //	GET  /api/ai/records?kind=K[&id=ID | &ids=a&ids=b | &where.key=value&is.key=absent&limit=N&before=ID]  AI に見せる種類（対象の定義の aiBrief）のレコード（ai_records.go）。
 //	                      id はその 1 件の全文、ids は何件かの全文、どちらも無ければ一覧（索引キーで探す種類は {"kind","records","total","older"}）
@@ -101,6 +101,8 @@
 //	POST /api/screen/code         画面コードを出す {"code", "expiry"}  … 画面から
 //	GET  /api/screen/browsers     画面 cookie を持つブラウザの一覧 {"browsers"}  … 画面から
 //	POST /api/screen/browsers/revoke {"id"} そのブラウザの鍵を取り消す。{"ok"}（取り消したか）  … 画面から
+//
+// ほかに、開発用とテスト用のビルドでだけ足す口がある（rejoin_pass.go・books_for_test_e2e.go）。
 package server
 
 import (
