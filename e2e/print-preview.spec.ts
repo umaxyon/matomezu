@@ -3,8 +3,8 @@
 import { expect, type Locator, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
 import { addPage, newBook } from "./helpers/new-book"
-import { panel } from "./helpers/note"
 import { addBox, items, onPaper, settled } from "./helpers/paper"
+import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
@@ -14,7 +14,7 @@ const sheets = (page: Page) => page.locator("[data-sheet]")
 // 印刷プレビューを開き、右サイドパネルに中身が出るまで待つ
 async function openPreview(page: Page) {
   await pickFromMenu(page, "印刷プレビュー")
-  await expect(panel(page)).toContainText("印刷プレビュー")
+  await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
 }
 
 test("印刷プレビューを開くと、中身のあるページの印刷区画を並べ（何も載っていないページは並べない）、ページのタブを隠す。初めは幅に合わせ、元に戻すは効かず、Esc で閉じると編集に戻る", async ({
@@ -28,7 +28,7 @@ test("印刷プレビューを開くと、中身のあるページの印刷区�
   await expect(sheets(page)).toHaveCount(1)
   await expect(page.getByRole("tablist")).toHaveCount(0)
   // 初めは幅に合わせ（右サイドパネルの帯の「幅に合わせる」は押した状態）、1 枚目の紙の幅がステージの幅から余白を除いた幅になる
-  await expect(panel(page).getByRole("button", { name: "幅に合わせる" })).toBeDisabled()
+  await expect(rightSidePanel(page).getByRole("button", { name: "幅に合わせる" })).toBeDisabled()
   const stage = (await page.locator("[data-stage]").boundingBox())!
   await expect(async () => {
     const first = (await sheets(page).first().boundingBox())!
@@ -53,7 +53,7 @@ test("並べる向きを横にすると、印刷区画が横に並ぶ。印刷�
   await openPreview(page)
   const [a, b] = [sheets(page).nth(0), sheets(page).nth(1)]
   expect((await b.boundingBox())!.y).toBeGreaterThan((await a.boundingBox())!.y)
-  await panel(page).getByTitle("横", { exact: true }).click()
+  await rightSidePanel(page).getByTitle("横", { exact: true }).click()
   await expect(async () => {
     expect((await b.boundingBox())!.x).toBeGreaterThan((await a.boundingBox())!.x)
   }).toPass()
@@ -72,17 +72,17 @@ test("ロック中のブックで設定を変えると、書き換えてよい�
 }) => {
   await openFirstBook(page)
   await openPreview(page)
-  const lock = panel(page).getByRole("button", { name: "ブックをロックする" })
+  const lock = rightSidePanel(page).getByRole("button", { name: "ブックをロックする" })
   await lock.click()
-  const unlock = panel(page).getByRole("button", { name: "ブックのロックを外す" })
+  const unlock = rightSidePanel(page).getByRole("button", { name: "ブックのロックを外す" })
   await expect(unlock).toHaveAttribute("aria-pressed", "true")
-  const across = panel(page).getByRole("radio", { name: "横", exact: true })
+  const across = rightSidePanel(page).getByRole("radio", { name: "横", exact: true })
   const ask = page.getByRole("alertdialog", { name: "ロック中ですが書き換えてもいいですか？" })
-  await panel(page).getByTitle("横", { exact: true }).click()
+  await rightSidePanel(page).getByTitle("横", { exact: true }).click()
   await ask.getByRole("button", { name: "キャンセル" }).click()
   await expect(ask).toBeHidden()
   await expect(across).not.toBeChecked()
-  await panel(page).getByTitle("横", { exact: true }).click()
+  await rightSidePanel(page).getByTitle("横", { exact: true }).click()
   await ask.getByRole("button", { name: "確定" }).click()
   await expect(across).toBeChecked()
   await expect(unlock).toHaveAttribute("aria-pressed", "true")
@@ -185,8 +185,8 @@ test("可変ページで印刷区画の境目をまたいだ箱があると、�
   // 1 つ目の印刷区画の右の端（A4 横は幅 1123）をまたぐ箱
   await addBox(page, 1090, 200, "跨ぐ")
   await openPreview(page)
-  await expect(panel(page)).toContainText("印刷区画をまたいだボックスを直してください")
-  await expect(panel(page).getByRole("button", { name: "跨ぐ" })).toBeVisible()
+  await expect(rightSidePanel(page)).toContainText("印刷区画をまたいだボックスを直してください")
+  await expect(rightSidePanel(page).getByRole("button", { name: "跨ぐ" })).toBeVisible()
   await expect(preview(page)).toHaveCount(0)
   await expect(page.getByRole("tab")).toHaveCount(1) // 印刷プレビューにならず、編集のまま
 })
@@ -297,7 +297,7 @@ test("マークダウンの画像は、紙の残りに半分以上入れば縮�
   await openPreview(page)
   await expect(async () => expect(await sheets(page).count()).toBe(2)).toPass()
   // 右サイドパネルが滑り込み、幅に合わせ終えて紙が止まってから測る（動いている間は、測るたびに倍率が違う）
-  await expect(panel(page).getByRole("button", { name: "幅に合わせる" })).toBeDisabled()
+  await expect(rightSidePanel(page).getByRole("button", { name: "幅に合わせる" })).toBeDisabled()
   await settled(page, sheets(page).nth(1))
   const box = async (i: number) => (await sheets(page).nth(i).boundingBox())!
   const within = (r: { y: number; height: number }, b: { y: number; height: number }) =>
@@ -325,7 +325,7 @@ test("印刷プレビューの右端のスクロールバーは、つまみの�
   await openPreview(page)
   await expect(async () => expect(await sheets(page).count()).toBeGreaterThan(2)).toPass()
   // 右サイドパネルが滑り込み、幅に合わせ終わるまで待つ
-  await expect(panel(page).getByRole("button", { name: "幅に合わせる" })).toBeDisabled()
+  await expect(rightSidePanel(page).getByRole("button", { name: "幅に合わせる" })).toBeDisabled()
   const bar = page.locator('[data-preview-scrollbar="y"]')
   const thumb = bar.locator("div")
   await expect(bar).toBeVisible()
@@ -377,11 +377,11 @@ test("印刷のボタンと Ctrl+P は、並べた印刷区画を 1 つずつ紙
   // 編集の画面で Ctrl+P を押すと、刷らずに印刷プレビューを開く
   await page.locator("[data-stage]").click({ position: { x: 5, y: 5 } })
   await page.keyboard.press("ControlOrMeta+p")
-  await expect(panel(page)).toContainText("印刷プレビュー")
+  await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
   await expect(sheets(page)).toHaveCount(2)
   expect(await printed()).toBe(0)
   // 印刷のボタンと、印刷プレビューの間の Ctrl+P で刷る
-  await panel(page).getByRole("button", { name: "印刷", exact: true }).click()
+  await rightSidePanel(page).getByRole("button", { name: "印刷", exact: true }).click()
   await page.keyboard.press("ControlOrMeta+p")
   await expect(async () => expect(await printed()).toBe(2)).toPass()
   // 刷る物は印刷区画 1 つが紙 1 枚（紙の大きさの名前付きの @page。既定の紙は A4 横）。刷るときは画面を隠し、刷る物だけを出す
@@ -412,13 +412,13 @@ test("印刷のボタンと Ctrl+P は、並べた印刷区画を 1 つずつ紙
   await page.emulateMedia({ media: "screen" })
   // 印刷区画の番号とブック名を入れると、印刷プレビューにも刷る物にも出る（番号は通し）
   await expect(page.locator("[data-sheet-number]")).toHaveCount(0)
-  await panel(page).getByRole("switch", { name: "ページ番号を入れる" }).click()
+  await rightSidePanel(page).getByRole("switch", { name: "ページ番号を入れる" }).click()
   await expect(sheets(page).last().locator("[data-sheet-number]")).toHaveText("2 / 2")
   await expect(output.locator("[data-sheet-number]").last()).toHaveText("2 / 2")
   // ブック名とページ名を入れると左上に出し、両方なら「ブック名 - ページ名」
   const title = sheets(page).last().locator("[data-sheet-title]")
-  const bookSwitch = panel(page).getByRole("switch", { name: "ブック名を入れる" })
-  const pageSwitch = panel(page).getByRole("switch", { name: "ページ名を入れる" })
+  const bookSwitch = rightSidePanel(page).getByRole("switch", { name: "ブック名を入れる" })
+  const pageSwitch = rightSidePanel(page).getByRole("switch", { name: "ページ名を入れる" })
   await expect(title).toHaveCount(0)
   await bookSwitch.click()
   await expect(title).toHaveCount(1)

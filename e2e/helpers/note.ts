@@ -1,8 +1,6 @@
 import { expect, joinedAiAuth, type Locator, type Page } from "../fixtures"
 import { switchTool, toolNow } from "./tool-picker"
 
-export const panel = (page: Page) => page.getByRole("complementary", { name: "右サイドパネル" })
-
 // 鳥の道具で物を押すと出る、新しく書く伝言のスタンド
 export const tellStand = (page: Page) => page.getByRole("group", { name: "AIに伝える", exact: true })
 

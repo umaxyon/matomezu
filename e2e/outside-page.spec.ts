@@ -3,9 +3,10 @@ import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
 import { openLibraryScreen } from "./helpers/library"
-import { panel, pointOut, writeNote } from "./helpers/note"
-import { leftPanel, openOutbox } from "./helpers/outbox"
+import { pointOut, writeNote } from "./helpers/note"
+import { openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
+import { leftSidePanel, rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { BOOK_SCREEN_DEF, openFirstBook, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
@@ -97,7 +98,7 @@ test("ブックの外のページの物に付けた伝言とマークは、送�
   await writeNote(page, items(page).filter({ hasText: "一" }), "一つ目を見て")
   await pointOut(page, items(page).filter({ hasText: "二" }))
   await openOutbox(page)
-  const rows = leftPanel(page).getByRole("listitem")
+  const rows = leftSidePanel(page).getByRole("listitem")
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText("二")
   await expect(rows.nth(1)).toContainText("一つ目を見て")
@@ -231,21 +232,21 @@ test("ブックの外のページでも印刷プレビューを開け、変え�
   await addBox(page, 200, 150, "一")
   const open = async () => {
     await pickFromMenu(page, "印刷プレビュー")
-    await expect(panel(page)).toContainText("印刷プレビュー")
+    await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
   }
   await open()
   const sheet = page.locator("[data-sheet]")
   await expect(sheet).toHaveCount(1)
-  await expect(panel(page).getByRole("switch", { name: "ブック名を入れる" })).toHaveCount(0)
-  await expect(panel(page).getByRole("button", { name: "ページをロックする" })).toBeVisible()
+  await expect(rightSidePanel(page).getByRole("switch", { name: "ブック名を入れる" })).toHaveCount(0)
+  await expect(rightSidePanel(page).getByRole("button", { name: "ページをロックする" })).toBeVisible()
   // ページ名を入れると、紙の左上はページ名だけ
-  await panel(page).getByRole("switch", { name: "ページ名を入れる" }).click()
+  await rightSidePanel(page).getByRole("switch", { name: "ページ名を入れる" }).click()
   await expect(sheet.locator("[data-sheet-title]")).toHaveText("ブックの外のページ")
   await sheet.dblclick()
   await expect(page.locator("[data-print-preview]")).toHaveCount(0)
   await page.reload()
   await open()
-  await expect(panel(page).getByRole("switch", { name: "ページ名を入れる" })).toBeChecked()
+  await expect(rightSidePanel(page).getByRole("switch", { name: "ページ名を入れる" })).toBeChecked()
   await expect(sheet.locator("[data-sheet-title]")).toHaveText("ブックの外のページ")
 })
 

@@ -2,6 +2,7 @@
 // 広げると押した 1 枚だけを全画面にし、もう 1 枚は閉じる。窓が低くなれば、カレントの 1 枚を残して全画面に戻す
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
@@ -136,7 +137,7 @@ test("横断検索の当たりは、何も開いていなければ下に開き�
   await page.goto(CONTROL_CENTER_URL)
   const tag = `${Date.now()}`
   await twoTickets(page, tag)
-  const side = page.locator("[data-left-side-panel]")
+  const side = leftSidePanel(page)
   await page.getByRole("button", { name: "横断検索" }).click()
   await side.getByRole("button", { name: "全文" }).click()
   const search = async (word: string) => {
