@@ -4,7 +4,9 @@
 // 動きを減らす設定（prefers-reduced-motion）では、鳥は降りた所で正面を向いたまま動かない。
 // 物の上の辺が見える所（画面と Revealable〈リストの行の並びなど〉の重なり）の外に出たら、縁にマークポインタを出す。
 // 押すと、囲む物の中のスクロールと紙をずらして付けた物を見せる
+
 import { useState } from "react"
+import type { Anchor } from "../../../core/annotation"
 import { useMessages } from "../../../ui/i18n"
 import { useAllowed } from "../../../ui/view-hooks"
 import type { Bird } from "../birds"
@@ -33,7 +35,7 @@ export function MarkLayer() {
 }
 
 // 送り先のワークルーム room の鳥と配色のマーク。乗せると、送り先のワークルームの名前を出す
-function MarkStand({ id, anchor, room }: { id: string; anchor: string; room: Workroom }) {
+function MarkStand({ id, anchor, room }: { id: string; anchor: Anchor; room: Workroom }) {
   const t = useMessages(kit)
   const run = usePerformOrToast(kit.message("The mark was refused"))
   const remove = () => run(MARK_REMOVE.id, { mark: id })

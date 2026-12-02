@@ -6,6 +6,7 @@
 // 並べる順は、コーナーステータスの並びで先の物が先、同じコーナーステータスなら at（ISO 8601 の時点）の新しい物が先、同じなら後に登録した物が先。
 // 物が見える所の外にある間は、並びの先頭の、縁の印を持つ物の印だけを出す（無ければ何も出さない）。
 // 登録の表はステージごとに 1 つで、ステージのビューが CornersProvider で渡す。描いている間だけ持つ
+
 import {
   createContext,
   type ReactNode,
@@ -20,6 +21,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { createPortal } from "react-dom"
+import type { Anchor } from "../../../core/annotation"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { userSetting } from "../../../core/settings"
 import { useMessages } from "../../../ui/i18n"
@@ -164,7 +166,7 @@ export function AtCorner({
   pointer = null,
   children,
 }: {
-  anchor: string
+  anchor: Anchor
   status: string
   at: string
   pointer?: ReactNode | null
@@ -205,8 +207,14 @@ function CornerStands({ corners }: { corners: Corners }) {
   const groups = useMemo(() => cornersByAnchor(entries, statuses), [entries, statuses])
   return (
     <>
-      {[...groups].map(([anchor, group]) => (
-        <StandAt key={anchor} anchor={anchor} side="corner" edgePinned label={t("Corner")}>
+      {[...groups].map(([key, group]) => (
+        <StandAt
+          key={key}
+          anchor={(group[0] as (typeof group)[number]).entry.anchor}
+          side="corner"
+          edgePinned
+          label={t("Corner")}
+        >
           <Corner corners={corners} group={group} />
         </StandAt>
       ))}

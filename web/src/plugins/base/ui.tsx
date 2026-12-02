@@ -1,5 +1,6 @@
 // base の見た目: 機能ごとのフォルダのダイアログ・ウィジェット・メニューのアイコンを集める。
 // 末尾で、骨組みが描くスロット・ウィジェット・メニューを core/catalog.ts に書き足す
+import "./motion/ui" // 画面の動きの長さを窓の全体に置く（全体に効く指定）
 import "./scrollbar/ui" // 窓の中の全部のスクロールバーを細くする（全体に効く指定）
 import type { Point } from "../../core/geom"
 import { definePluginUi } from "../../ui/plugin"
@@ -170,6 +171,7 @@ export {
   NO_THEME,
   type Swatches,
   useAligns,
+  useDialogPreview,
   useOutermostOf,
   usePageTheme,
   usePageThemes,
@@ -215,8 +217,10 @@ export {
 export {
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
+  type MarkdownRead,
   markdownDocumentOnSkin,
   useMarkdownDocument,
+  useMarkdownRead,
 } from "./markdown/ui"
 export { KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
@@ -265,6 +269,9 @@ export {
 export { type FileDrop, ScrapForm, ScrapView, type ScrapViewProps, useFileDrop, useFilePasteAt } from "./scrap/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
+  type AnchorText,
+  NO_CARET,
+  NO_SPAN,
   NOT_AWAY,
   type Revealable,
   Stand,
@@ -272,6 +279,7 @@ export {
   type StandSide,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorTextRef,
   useRevealable,
   useStandAway,
 } from "./stand/ui"
@@ -330,7 +338,6 @@ export type { SearchHit } from "./search/ui"
 export {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
-  useHighlightRanges,
   useSearchHits,
   useSearchPick,
 } from "./search/ui"

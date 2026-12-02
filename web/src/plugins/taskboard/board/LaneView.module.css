@@ -1,7 +1,6 @@
 /* レーンの間は margin で空ける（畳んだレーンの分の間を消せるように） */
 .lane {
   --lane-width: 240px;
-  --motion: 0.3s;
   --lane-gap: 10px;
   --drop-gap: var(--lane-gap);
   --drop-border: 1px;

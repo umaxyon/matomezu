@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../../web/src/core/actor"
-import type { Annotation } from "../../../web/src/core/annotation"
+import type { Anchors, Annotation } from "../../../web/src/core/annotation"
 import { pagesOf } from "../../../web/src/core/book"
 import { defineAction, NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
@@ -15,7 +15,10 @@ import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient } from "../../../w
 import { expiryOutlook } from "../../../web/src/plugins/base/note/expiry"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
+import { testPage } from "../../lineup"
 import { CORE_CATALOG, joinedWorkroom, newStore } from "../../support"
+
+const MD = testPage("@matomezu/markdown:markdown", "m", { text: "" })
 
 type Drawing = Book
 const ON = { page: "p1" }
@@ -298,26 +301,51 @@ test("読まれた伝言が消えるまでの見込み: 利用者トリガート
 })
 
 test("スタンドで送る物: 新しい伝言は文と送り先があれば付け、付けた伝言は文が変わったときだけ再送する", () => {
-  const fresh = (text: string, workroom = "w") => ({ page: "p1", note: NEW_NOTE, anchors: ["a", "b"], workroom, text })
-  expect(noteSendOf(fresh("見て"), undefined)).toEqual({
+  const fresh = (text: string, workroom = "w") => ({
+    page: "p1",
+    note: NEW_NOTE,
+    anchors: ["a", "b"] as Anchors,
+    texts: {},
+    workroom,
+    text,
+  })
+  expect(noteSendOf(fresh("見て"), undefined, MD)).toEqual({
     action: "@matomezu/base:note-add",
     args: { workroom: "w", anchors: ["a", "b"], text: "見て" },
   })
-  expect(noteSendOf(fresh("  "), undefined)).toBeNull() // 空白だけの文
-  expect(noteSendOf(fresh("見て", NO_RECIPIENT), undefined)).toBeNull() // 送り先を選んでいない
+  expect(noteSendOf(fresh("  "), undefined, MD)).toBeNull() // 空白だけの文
+  expect(noteSendOf(fresh("見て", NO_RECIPIENT), undefined, MD)).toBeNull() // 送り先を選んでいない
   const note: Annotation = {
     id: "n1",
     annotation: "@matomezu/base:note",
     anchors: ["a"],
     props: { workroom: "w", text: "前", bubble: true, addedAt: "2026-11-21T00:00:00.000Z" },
   }
-  expect(noteSendOf({ page: "p1", note: "n1" }, note)).toBeNull() // 書き直していない
-  expect(noteSendOf({ page: "p1", note: "n1", text: "前" }, note)).toBeNull() // 何も変わらない
-  expect(noteSendOf({ page: "p1", note: "n1", text: "" }, note)).toBeNull() // 空の文
-  expect(noteSendOf({ page: "p1", note: "n1", text: "後" }, note)).toEqual({
+  expect(noteSendOf({ page: "p1", note: "n1" }, note, MD)).toBeNull() // 書き直していない
+  expect(noteSendOf({ page: "p1", note: "n1", text: "前" }, note, MD)).toBeNull() // 何も変わらない
+  expect(noteSendOf({ page: "p1", note: "n1", text: "" }, note, MD)).toBeNull() // 空の文
+  expect(noteSendOf({ page: "p1", note: "n1", text: "後" }, note, MD)).toEqual({
     action: "@matomezu/base:note-update",
     args: { note: "n1", text: "後" },
   })
+})
+
+test("新しい伝言のスパンは、選んだときから字が変われば今の字の位置で付け、選んだ字が無くなれば送れない", () => {
+  const stand = {
+    page: "m",
+    note: NEW_NOTE,
+    anchors: [{ field: "text", start: 2, end: 4 }] as Anchors,
+    texts: { text: "前 ここ 後" },
+    workroom: "w",
+    text: "見て",
+  }
+  const now = (text: string) => testPage("@matomezu/markdown:markdown", "m", { text })
+  expect(noteSendOf(stand, undefined, now("まえがき 前 ここ 後"))?.args).toEqual({
+    workroom: "w",
+    anchors: [{ field: "text", start: 7, end: 9 }],
+    text: "見て",
+  })
+  expect(noteSendOf(stand, undefined, now("前 後"))).toBeNull()
 })
 
 test("スタンドが選んでいるものとする送り先: 選んだワークルームが空室でなければそれ、でなければ空室でない先頭（無ければ選んでいない）", () => {
@@ -332,7 +360,7 @@ test("「AIに伝える」は、ステージのプラグイン状態に、新し
   const stand = () => pluginValueOf(store.state.getState().pluginValues, "s1", NOTE_STAND)
   store.actions.command("s1", "@matomezu/base:tool-set", "@matomezu/base:bird")
   expect(store.actions.command("s1", "@matomezu/base:tell-ai", a)).toBe(true)
-  expect(stand()).toEqual({ page: "p1", note: NEW_NOTE, anchors: [a], workroom: "", text: "" })
+  expect(stand()).toEqual({ page: "p1", note: NEW_NOTE, anchors: [a], texts: {}, workroom: "", text: "" })
   store.actions.select("s1", [b, a])
   store.actions.command("s1", "@matomezu/base:tell-ai", a)
   expect(stand()).toMatchObject({ anchors: [a] })

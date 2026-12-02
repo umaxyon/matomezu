@@ -1,0 +1,13 @@
+/* 最大化できる画面: 領域いっぱいに広げ、中身が残りの高さを使う */
+.area {
+  flex: 1;
+  min-height: 0;
+}
+/* 中身: 題の帯に付け（帯との間を空けない）、領域の左右と下の詰めの分だけ外へ広げる（スクロールバーと区切りの線を枠の端まで） */
+.content {
+  margin: calc(-1 * var(--area-gap)) calc(-1 * var(--area-pad-x)) calc(-1 * var(--area-pad-bottom));
+}
+/* 郵便箱: 残りの高さを全部使う */
+.fill {
+  flex: 1;
+}
