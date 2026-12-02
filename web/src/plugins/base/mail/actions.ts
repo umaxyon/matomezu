@@ -14,7 +14,7 @@ import {
 import { ticketsOnRemoved } from "./removed"
 import { MAIL, mailAdded, readsMailSender } from "./subject"
 
-export const LetterSchema = z.strictObject({
+const LetterSchema = z.strictObject({
   title: z.string().trim().min(1).max(LETTER_TITLE_MAX), // 題（一覧・しおり・郵便箱の画面の見出し）
   body: z.string().max(LETTER_BODY_MAX), // 本文（空でもよい）
   images: z.array(ASSET_ID).max(LETTER_IMAGES_MAX).optional(), // 添えた画像（アセットの id。並べた順）

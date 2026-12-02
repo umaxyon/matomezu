@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/peer"
@@ -145,7 +146,7 @@ func (h *Hub) fetchEnvelopeAssets(e *hostEntrance, host string, env Envelope) er
 	}
 	c = carrying(c)
 	for _, id := range missing {
-		if err := h.fetchPeerAsset(c, base+peer.AssetsPath+id+"?envelope="+url.QueryEscape(env.ID), id); err != nil {
+		if err := h.fetchPeerAsset(c, base+strings.Replace(peer.AssetPath, "{id}", id, 1)+"?envelope="+url.QueryEscape(env.ID), id); err != nil {
 			return err
 		}
 	}

@@ -107,6 +107,7 @@ export const ERRORS = {
   E137: "Dialog {title} is drawn outside a dialog view (open it with openDialog; to lay a modal over a part of a screen, use AreaModal)",
   E138: "subject {id}: closeWorkAction is {ref}, which is not an action of the catalog aimed at {id}, or it lacks workClosed (a close request is settled as closed through workClosed)",
   E139: "screen {id}: showsRecord names the kind {kind}, which has no record opener (the owner of a kind a screen shows must add a record opener for it, so that a mail can open the record)",
+  E140: "mail {id}: it cannot answer its images (its kind {kind} is not in the catalog, or its props do not fit the kind)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
