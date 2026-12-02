@@ -348,6 +348,26 @@ function SuggesterHook({
 // 窓の上に重ねる所（入力Form がモーダルのダイアログの中なら、その中。外に出すとダイアログの下に隠れる）
 const layerOf = (el: Element): Element => el.closest("dialog") ?? document.body
 
+// 重ねる層 layer の中で、窓に固定して置く物（position: fixed）の原点の、窓の上の位置。層（ダイアログ）が transform・translate などを持つと、
+// 固定して置く物はその層を基準に置かれるので、窓の上の位置から引いて置く
+function layerOrigin(layer: Element): { x: number; y: number } {
+  const probe = document.createElement("div")
+  probe.style.cssText = "position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden"
+  layer.appendChild(probe)
+  const r = probe.getBoundingClientRect()
+  probe.remove()
+  return { x: r.left, y: r.top }
+}
+// layerOrigin を、描いたあとに測って持つ
+function useLayerOrigin(layer: Element): { x: number; y: number } {
+  const [origin, setOrigin] = useState({ x: 0, y: 0 })
+  useLayoutEffect(() => {
+    const next = layerOrigin(layer)
+    setOrigin(now => (now.x === next.x && now.y === next.y ? now : next))
+  })
+  return origin
+}
+
 // ポップオーバーは portal で描くので、中を押したイベントが React の木で入力Form の側（箱・ステージなど）へ伝わらないように止める
 const stopInPortal = (e: SyntheticEvent) => e.stopPropagation()
 
@@ -369,6 +389,7 @@ function AssistPopover({
   const box = useRef<HTMLDivElement>(null)
   const r = target.element.getBoundingClientRect()
   const placed = usePlacedBubble(box, { x: r.left, y: r.bottom, above: r.top })
+  const origin = useLayerOrigin(layerOf(target.element))
   const close = useRef(onClose)
   close.current = onClose
   useLayoutEffect(() => {
@@ -387,7 +408,7 @@ function AssistPopover({
       aria-label={label}
       className={styles.popover}
       data-assist={assistKey}
-      style={{ left: placed.x, top: placed.y }}
+      style={{ left: placed.x - origin.x, top: placed.y - origin.y }}
       onPointerDown={stopInPortal}
       onMouseDown={stopInPortal}
       onClick={stopInPortal}
@@ -419,6 +440,7 @@ function SuggestionList({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const placed = usePlacedBubble(box, { x: shown.at.left, y: shown.at.bottom, above: shown.at.top })
+  const origin = useLayerOrigin(layerOf(target.element))
   useLayoutEffect(() => {
     const el = box.current
     return el ? bindAssistArea(el, target.key) : undefined
@@ -428,7 +450,7 @@ function SuggestionList({
       ref={box}
       role="listbox"
       className={styles.suggestions}
-      style={{ left: placed.x, top: placed.y }}
+      style={{ left: placed.x - origin.x, top: placed.y - origin.y }}
       onPointerDown={e => e.preventDefault()}
       onMouseDown={e => e.preventDefault()}
     >
