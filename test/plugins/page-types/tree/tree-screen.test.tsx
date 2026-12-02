@@ -19,8 +19,8 @@ import { BUILTIN_UI } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { pluginKit } from "../../../../web/src/store/kit"
 import { type AnyPluginUi, definePluginUi } from "../../../../web/src/ui/plugin"
+import { renderScreen } from "../../../screen"
 import { writeRich } from "../../../ui/rich-input"
-import { renderScreen } from "../../../ui/support"
 
 afterEach(cleanup)
 
@@ -31,7 +31,7 @@ function addTreePage() {
 }
 
 function setup(added: readonly AnyPluginUi[] = []) {
-  const store = renderScreen({ added })
+  const store = renderScreen({ books: [], added })
   act(() => {
     expect(createBookIn(store, "s1", { into: HOME_ID, title: "木" })).toBe(true)
   })

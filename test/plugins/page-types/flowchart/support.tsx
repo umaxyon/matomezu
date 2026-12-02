@@ -7,11 +7,11 @@ import { HOME_ID } from "../../../../web/src/core/folders"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { screenOf } from "../../../../web/src/core/window"
 import { addPageIn, createBookIn } from "../../../../web/src/plugins/base"
-import { renderScreen } from "../../../ui/support"
+import { renderScreen } from "../../../screen"
 
 // ブックを作り、フローチャートのページを 1 つ足して開く
 export function flowchart() {
-  const store = renderScreen()
+  const store = renderScreen({ books: [] })
   act(() => {
     expect(createBookIn(store, "s1", { into: HOME_ID, title: "流れ" })).toBe(true)
   })
