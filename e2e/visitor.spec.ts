@@ -1,0 +1,56 @@
+// ビジターの窓（LAN のブラウザ = 見るだけ）: ブックスクリーンの下の行の右にビジターの札を出し、書く物（フッタメニューの元に戻す・ツールボックス・郵便箱、右クリックのコピーと AI に伝える）を出さない。
+// 伝言の吹き出しを押すと、文だけを見せる（書く所もボタンも無い）。コントロールセンターは利用者の札でなくビジターの札で、郵便箱の画面と歯車が無く、場所が郵便箱を名指してもプロジェクトを出す
+import { bookScreenUrl, CONTROL_CENTER_URL, expect, test } from "./fixtures"
+import { writeNote } from "./helpers/note"
+import { addBox, items } from "./helpers/paper"
+
+test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、伝言は文だけ見せ、コントロールセンターに郵便箱と歯車が無い", async ({
+  page,
+  newVisitorPage,
+}) => {
+  await page.goto(bookScreenUrl("b1", "p1"))
+  await addBox(page, 300, 120, "受注")
+  await page.keyboard.press("Escape")
+  await writeNote(page, items(page).filter({ hasText: "受注" }), "ここを直してほしい")
+
+  const v = await newVisitorPage()
+  await v.goto(bookScreenUrl("b1", "p1"))
+  await expect(v.getByText("ビジター（見るだけ）")).toBeVisible()
+  const box = items(v).filter({ hasText: "受注" })
+  await expect(box).toBeVisible()
+
+  // フッタメニュー: 見え方の物は出し、書く物は出さない
+  await v.getByRole("button", { name: "まとめ図の構想" }).first().click()
+  await expect(v.getByRole("button", { name: "コントロールセンター" }).first()).toBeVisible()
+  for (const name of ["元に戻す", "やり直す", "郵便箱を開く", "スクラップトレイを開く"]) {
+    await expect(v.getByRole("button", { name })).toHaveCount(0)
+  }
+  await v.keyboard.press("Escape")
+
+  // 右クリック: コピーも AI に伝えるも無い
+  await box.click({ button: "right" })
+  const menu = v.getByRole("menu")
+  for (const name of ["コピー", "AIに伝える"]) await expect(menu.getByRole("menuitem", { name })).toHaveCount(0)
+  await v.keyboard.press("Escape")
+
+  // 伝言は、開いても文だけ
+  await v.getByRole("button", { name: "伝言を開く" }).click()
+  // 開いたスタンド（吹き出しのスタンドも名前は「伝言」なので、吹き出しのボタンの無い物）
+  const stand = v
+    .getByRole("group", { name: "伝言", exact: true })
+    .filter({ hasNot: v.getByRole("button", { name: "伝言を開く" }) })
+  await expect(stand.getByText("ここを直してほしい")).toBeVisible()
+  await expect(stand.getByRole("textbox")).toHaveCount(0)
+  await expect(stand.getByRole("button")).toHaveCount(0)
+
+  // コントロールセンター: ビジターの札、郵便箱と歯車が無い。利用者の窓の郵便箱の場所を開いてもプロジェクトを出す
+  await page.goto(CONTROL_CENTER_URL)
+  await page.getByRole("button", { name: "郵便箱" }).first().click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  await v.goto(page.url())
+  await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
+  await expect(v.getByRole("button", { name: "郵便箱" })).toHaveCount(0)
+  await expect(v.getByRole("button", { name: "全体設定" })).toHaveCount(0)
+  await expect(v.getByRole("region", { name: "郵便箱" })).toHaveCount(0)
+  await expect(v.getByRole("button", { name: "プロジェクト", pressed: true })).toBeVisible()
+})
