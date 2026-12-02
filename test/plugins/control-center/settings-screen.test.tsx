@@ -4,13 +4,12 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { BUILTIN_UI } from "../../../web/src/plugins/ui"
 import type { AnyPluginUi } from "../../../web/src/ui/plugin"
-import { SAMPLE_BOOKS } from "../../sample-books"
-import { renderScreen } from "../../ui/support"
+import { renderScreen } from "../../screen"
 
 afterEach(cleanup)
 
 test("コントロールセンターの「全体設定」で設定画面が開き、項目を押すと右の部分がその項目になり、閉じるで閉じる", () => {
-  renderScreen({ books: SAMPLE_BOOKS })
+  renderScreen()
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
   const dialog = screen.getByRole("dialog", { name: "設定" })
   const tab = (name: string) => screen.getByRole("tab", { name })
@@ -26,7 +25,7 @@ test("コントロールセンターの「全体設定」で設定画面が開�
 
 // コントロールセンターから設定画面を開き、ショートカットキーの部分にする
 function openKeys(plugins: readonly AnyPluginUi[] = BUILTIN_UI) {
-  const store = renderScreen({ books: SAMPLE_BOOKS, plugins })
+  const store = renderScreen({ plugins })
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
   fireEvent.click(screen.getByRole("tab", { name: "ショートカットキー" }))
   const keys = () => store.state.getState().settings["@matomezu/base:keys"] as { added: unknown[]; removed: unknown[] }

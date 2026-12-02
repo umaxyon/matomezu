@@ -6,12 +6,12 @@ import { describe, expect, test } from "bun:test"
 import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { NO_RECORD } from "../../web/src/core/records"
+import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { type RecordsQuery, useRecord, useRecords } from "../../web/src/ui/record-hooks"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 
-const WORKROOM = "@matomezu/base:workroom"
 const TICKET = "@matomezu/taskboard:ticket"
 const MAIL = "@matomezu/base:mail" as const
 const letter = (n: number, seen: boolean) => ({
@@ -46,7 +46,7 @@ function setup() {
 describe("レコードを読むフック", () => {
   test("ワークルームを足すと id の順に並び、1 件も引ける。別の種類が変わっても、同じ参照のまま", () => {
     const { store, wrapper } = setup()
-    const rooms = renderHook(() => useRecords(WORKROOM, { where: [] }), { wrapper })
+    const rooms = renderHook(() => useRecords(WORKROOM.id, { where: [] }), { wrapper })
     expect(rooms.result.current).toEqual([])
     act(() => {
       store.actions.perform("@matomezu/base:workroom-add", { name: "あ", bird: "inko" })
@@ -54,9 +54,9 @@ describe("レコードを読むフック", () => {
     })
     const list = rooms.result.current
     expect(list.map(r => r.name)).toEqual(["あ", "い"])
-    const one = renderHook(() => useRecord(WORKROOM, list[1]?.id ?? ""), { wrapper })
+    const one = renderHook(() => useRecord(WORKROOM.id, list[1]?.id ?? ""), { wrapper })
     expect(one.result.current).toMatchObject({ name: "い" })
-    expect(renderHook(() => useRecord(WORKROOM, "nothing"), { wrapper }).result.current).toBe(NO_RECORD)
+    expect(renderHook(() => useRecord(WORKROOM.id, "nothing"), { wrapper }).result.current).toBe(NO_RECORD)
     // 別の種類のレコードが変わっても、ワークルームの配列は変わらない
     act(() => {
       store.actions.perform("@matomezu/taskboard:project-add", {})

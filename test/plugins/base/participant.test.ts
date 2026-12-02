@@ -10,10 +10,10 @@ import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PARTICIPANT_CANCEL } from "../../../web/src/plugins/base/participant"
 import { leftTitleIn } from "../../../web/src/plugins/base/participant/work-title"
+import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { BUILTIN_PARTS, CORE_CATALOG, newStore } from "../../support"
 
 const PARTICIPANT = "@matomezu/base:participant"
-const WORKROOM = "@matomezu/base:workroom"
 const REQUEST = "@matomezu/base:participant-request"
 const REJOIN = "@matomezu/base:participant-rejoin"
 const ACCEPT = "@matomezu/base:participant-accept"
@@ -34,7 +34,8 @@ function ready() {
   const table = (kind: string) => store.state.getState().records[kind] ?? {}
   const people = () =>
     Object.values(table(PARTICIPANT)) as { id: string; state: string; workroom?: string; wantedName?: string }[]
-  const rooms = () => Object.values(table(WORKROOM)) as { id: string; name: string; bird: string; palette?: string }[]
+  const rooms = () =>
+    Object.values(table(WORKROOM.id)) as { id: string; name: string; bird: string; palette?: string }[]
   const perform = store.actions.perform as unknown as (id: string, args: unknown, on?: { record: string }) => Done
   const request = (args: object = WHO) => perform(REQUEST, args) as Done & { result: { participant: string } }
   const addRoom = (name: string, bird = "inko") =>
@@ -293,14 +294,17 @@ test("いる参加者を外して入れると、そのワークルームの引�
   const { store, request, perform, holder, room } = roomWith("L1", "A")
   const key = { subject: "@matomezu/taskboard:ticket", id: "t1" }
   const records = store.state.getState().records
-  const was = records[WORKROOM]?.[room] as object
+  const was = records[WORKROOM.id]?.[room] as object
   // 引継ぎ対象チケットは作業の替わりのフォローステップが書く物なので、ここでは置き場所に直に置く
   ;(store.state as unknown as { setState: (s: object) => void }).setState({
-    records: { ...records, [WORKROOM]: { ...records[WORKROOM], [room]: { ...was, work: key, handoffTarget: key } } },
+    records: {
+      ...records,
+      [WORKROOM.id]: { ...records[WORKROOM.id], [room]: { ...was, work: key, handoffTarget: key } },
+    },
   })
   const next = request({ ...WHO, link: "L2" }).result.participant
   expect(perform(ACCEPT, { workroom: room, occupant: holder }, { record: next }).ok).toBe(true)
-  const after = store.state.getState().records[WORKROOM]?.[room] as { work?: unknown; handoffTarget?: unknown }
+  const after = store.state.getState().records[WORKROOM.id]?.[room] as { work?: unknown; handoffTarget?: unknown }
   expect(after.work).toEqual(key)
   expect("handoffTarget" in after).toBe(false)
 })
