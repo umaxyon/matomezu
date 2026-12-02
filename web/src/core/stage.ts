@@ -743,9 +743,9 @@ export function stopPlacing(stage: Stage): Stage {
   return stage.placing === NO_PLACING ? stage : { ...stage, placing: NO_PLACING }
 }
 
-// 道具のアイコンを開く（紙が無ければ開かない）・閉じる
+// 道具のアイコンを開く（ページを開いていなければ開かない。道具の組があるかは、呼ぶ側が台帳で確かめる）・閉じる
 export function openPicker(stage: Stage, at: Point | null): Stage {
-  return paperOf(stage) !== NO_PAPER && !previewing(stage) ? { ...stage, picker: { at } } : stage
+  return openedPage(stage.opened) !== NO_PAGE && !previewing(stage) ? { ...stage, picker: { at } } : stage
 }
 
 export function closePicker(stage: Stage): Stage {
