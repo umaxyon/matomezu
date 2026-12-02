@@ -83,7 +83,7 @@ test("行の編集で書いた本文は、確定の前からリストの行に�
   const add = page.getByRole("dialog", { name: "リストの追加" })
   await add.getByLabel("キャプション", { exact: true }).fill("予定")
   await add.getByRole("button", { name: "追加" }).click()
-  const list = page.locator("[data-item]", { hasText: "予定" })
+  const list = items(page).filter({ hasText: "予定" })
   await list.getByRole("button", { name: "行の追加" }).click()
   const row = page.getByRole("dialog", { name: "行の追加" })
   await row.getByLabel("キャプション", { exact: true }).fill("会議")

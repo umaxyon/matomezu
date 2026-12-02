@@ -2,7 +2,7 @@
 // 右サイドパネルを閉じる（Esc）か読み直すと編集に戻る。印刷区画をダブルクリックすると、そのページの編集に戻る。右端にスクロールバーを出す
 import { expect, type Locator, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
-import { addFromTabs, newBook } from "./helpers/new-book"
+import { addPage, newBook } from "./helpers/new-book"
 import { panel } from "./helpers/note"
 import { addBox, items, onPaper, settled } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -10,13 +10,6 @@ import { openFirstBook } from "./helpers/url"
 
 const preview = (page: Page) => page.locator("[data-print-preview]")
 const sheets = (page: Page) => page.locator("[data-sheet]")
-
-// ＋で開くダイアログで、ページを 1 つ足す
-async function addPage(page: Page) {
-  await addFromTabs(page)
-  await page.keyboard.press("Enter")
-  await expect(page.getByRole("dialog", { name: /^新しい/ })).toBeHidden()
-}
 
 // 印刷プレビューを開き、右サイドパネルに中身が出るまで待つ
 async function openPreview(page: Page) {

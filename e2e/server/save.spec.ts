@@ -6,7 +6,7 @@ import { aiPerform } from "../helpers/ai"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
 import { noteStand, noteText, openTell, tellStand, writeNote } from "../helpers/note"
-import { addBox } from "../helpers/paper"
+import { addBox, items } from "../helpers/paper"
 import { openGeneral } from "../helpers/settings"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
 import { bookScreenUrl, openFirstBook, urlStages } from "../helpers/url"
@@ -47,9 +47,9 @@ test("置いた箱は少し待って常駐に残り、読み直しても同じ�
   await openFirstBook(page)
   await addBox(page, 200, 150, "残る箱")
   await expect.poll(() => storedPageVersion(page.request, pagesIn<{ id: string }>(book)[0]!.id)).toBe(3) // 置いたのと、書いた最初のブロック
-  const before = (await page.locator("[data-item]").boundingBox())!
+  const before = (await items(page).boundingBox())!
   await page.reload()
-  const item = page.locator("[data-item]")
+  const item = items(page)
   await expect(item).toHaveText("残る箱")
   expect(await item.boundingBox()).toEqual(before)
 })
@@ -74,10 +74,10 @@ test("1 つの窓で置いた箱は、同じブックを開いているほかの
   for (const page of [a, b]) {
     await openFirstBook(page)
     await expect(page.getByRole("tablist")).toHaveAttribute("aria-label", E2E_1.title)
-    await expect(page.locator("[data-item]")).toHaveCount(1)
+    await expect(items(page)).toHaveCount(1)
   }
   await addBox(a, 500, 300, "共有の箱")
-  const shared = (page: typeof a) => page.locator("[data-item]", { hasText: "共有の箱" })
+  const shared = (page: typeof a) => items(page).filter({ hasText: "共有の箱" })
   await expect(shared(b)).toBeVisible()
   const before = (await shared(a).boundingBox())!
   const at = (await shared(b).boundingBox())!
@@ -120,7 +120,7 @@ test("AI の入口からは、最後にフォーカスした窓が見ている�
     ai,
   )
   expect(written).toMatchObject({ ok: true })
-  await expect(page.locator("[data-item]", { hasText: "AI の箱" })).toBeVisible()
+  await expect(items(page).filter({ hasText: "AI の箱" })).toBeVisible()
 })
 
 test("AI が show で頼むと、最後にフォーカスした窓が、分けたステージでそのブックを開く", async ({ page }) => {

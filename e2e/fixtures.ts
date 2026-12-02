@@ -50,16 +50,20 @@ export type HostOptions = { hostArgs: string[] }
 // テストごとの Playwright の option
 export type TestOptions = { enabledPlugins: readonly string[] }
 
-// ブラウザ（context）を常駐の画面 cookie を持たせる（テストの用意の口でコードをもらい、本物の /cookie を通って cookie を受け取る）
-const giveCookie = async (host: Host, context: BrowserContext) => {
+// 常駐 host の画面 cookie を受け取るコード（テストの用意の口でもらう。本物の /cookie に渡すと、1 度だけ画面 cookie を受け取れる）
+export const cookieCode = async (host: Host): Promise<string> => {
   const made = await fetch(`${host.url}/api/cookie-code-for-test`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
   })
   if (!made.ok) throw new Error(`cookie-code-for-test: ${made.status} ${await made.text()}`)
-  const { code } = (await made.json()) as { code: string }
-  const done = await context.request.get(`${host.url}/cookie?code=${code}`)
+  return ((await made.json()) as { code: string }).code
+}
+
+// ブラウザ（context）を常駐の画面 cookie を持たせる（コードをもらい、本物の /cookie を通って cookie を受け取る）
+const giveCookie = async (host: Host, context: BrowserContext) => {
+  const done = await context.request.get(`${host.url}/cookie?code=${await cookieCode(host)}`)
   if (!done.ok()) throw new Error(`cookie: ${done.status()}`)
 }
 

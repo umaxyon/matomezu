@@ -7,6 +7,7 @@ import { aiPerform } from "../helpers/ai"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
 import { openNewBookDialog } from "../helpers/new-book"
+import { items } from "../helpers/paper"
 import { enablePlugins } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
@@ -71,7 +72,7 @@ test("追加プラグインの形を動かすと、常駐のエンジンも同�
   page,
 }) => {
   await openFirstBook(page)
-  const diamond = page.locator("[data-item]")
+  const diamond = items(page)
   const before = (await diamond.boundingBox())!
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
   await page.mouse.down()
@@ -82,7 +83,7 @@ test("追加プラグインの形を動かすと、常駐のエンジンも同�
   expect(moved.x).toBeGreaterThan(before.x)
   await page.reload()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
-  expect(await page.locator("[data-item]").boundingBox()).toEqual(moved)
+  expect(await items(page).boundingBox()).toEqual(moved)
 })
 
 test("追加プラグインの形の道具を使うと、その形の追加のダイアログ（追加プラグインのビュー）が開く", async ({ page }) => {

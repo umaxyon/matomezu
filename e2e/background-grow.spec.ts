@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
-import { addBox, onPaper, paper, settled } from "./helpers/paper"
+import { addBox, items, onPaper, paper, settled } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
@@ -43,9 +43,9 @@ async function placeEllipse(page: Page, x: number, y: number) {
 test("図面: 上下左右へ増やす可変ページにしても、背景は中身の箱に対する位置を保つ", async ({ page }) => {
   await openFirstBook(page)
   await addBox(page, 300, 300, "元")
-  const box = page.locator("[data-item]").filter({ hasText: "元" })
+  const box = items(page).filter({ hasText: "元" })
   await placeEllipse(page, 500, 200)
-  const ellipse = page.locator("[data-item]").filter({ has: page.locator("ellipse") })
+  const ellipse = items(page).filter({ has: page.locator("ellipse") })
   await expect(ellipse).toHaveCount(1)
   const before = await gap(box, ellipse)
   await makeGrowing(page, true)
@@ -64,7 +64,7 @@ test("ツリー: 上下左右へ増やす可変ページにしても、背景は
   await settled(page)
   const root = page.locator('[data-root="true"]')
   await placeEllipse(page, 700, 200)
-  const ellipse = page.locator("[data-item]").filter({ has: page.locator("ellipse") })
+  const ellipse = items(page).filter({ has: page.locator("ellipse") })
   await expect(ellipse).toHaveCount(1)
   const before = await gap(root, ellipse)
   await makeGrowing(page, false) // 増やす向きは、ツリーの設定（中央は四方）が決める

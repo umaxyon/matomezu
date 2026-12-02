@@ -2,12 +2,10 @@
 // 上の段で箱を見て、「反映」を押すと箱が変わり、選んだ郵便と受信トレイの行に「反映済み」が出る（読み直しても両方が残る）。ほかの窓でその箱を直している間は、反映を断ってトーストで知らせる
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { letter, mailboxPane, visibleMailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
-
-const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" })
-const letter = (page: Page) => mailboxPane(page).locator("article")
 
 // AI が、箱 box の最初のブロックの字を text に書き換える変更（ブロックの id は画面から読む）
 async function rewrite(page: Page, on: string, box: string, text: string) {
@@ -155,7 +153,7 @@ test("宛先のブックを開いていない窓で反映が断られると、�
   await page.goto(CONTROL_CENTER_URL)
   await page.bringToFront()
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
-  const panes = mailboxPane(page).locator("visible=true")
+  const panes = visibleMailboxPane(page)
   await panes
     .getByRole("listitem")
     .getByRole("button", { name: /二つ直す/ })

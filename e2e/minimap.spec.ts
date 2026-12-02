@@ -1,21 +1,12 @@
 // ミニマップ（base/minimap）: 下の行に乗ると上がるフッタメニューのものと、右ボタンの長押しのアイコンから出すもの。
 // 見えている範囲の四角をドラッグすると、紙がついて動く
 import { expect, type Page, test } from "./fixtures"
+import { footerMenu } from "./helpers/footer-menu"
 import { paper, settled } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
 const seen = (page: Page, where: "footer-menu" | "picker") =>
   page.locator(`[data-minimap=${where}] [data-minimap-seen]`)
-
-// 下の行に乗せて、フッタメニューを上げる
-async function footerMenu(page: Page) {
-  const tabs = (await page.getByRole("tablist").first().boundingBox())!
-  await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
-  await expect(page.locator('[data-book-name] button[aria-haspopup="menu"]').first()).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  )
-}
 
 // Ctrl+ホイールを 100 回したときの倍率（回した量に合わせて滑らかに変える。base/zoom の wheelZoom）
 const WHEEL_100 = 1.16

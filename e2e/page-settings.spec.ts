@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures"
 import { footerMenu } from "./helpers/footer-menu"
 import { addFromTabs } from "./helpers/new-book"
-import { addBodyBox, addBox, onPaper } from "./helpers/paper"
+import { addBodyBox, addBox, items, onPaper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
 test("ページの設定のダイアログでテーマと紙の色を選ぶと、確定の前から紙と中の箱に出る。キャンセルで戻り、確定でそのままになる", async ({
@@ -103,7 +103,7 @@ test("「ページの設定」で可変ページにして上下左右へ増や�
 }) => {
   await openFirstBook(page)
   await addBox(page, 200, 200, "元")
-  const origin = page.locator("[data-item]").filter({ hasText: "元" })
+  const origin = items(page).filter({ hasText: "元" })
   const before = (await origin.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
@@ -145,7 +145,7 @@ test("上下左右へ増やす可変ページを開くと、左上の空きの�
 }) => {
   await openFirstBook(page)
   await addBox(page, 200, 200, "元")
-  const box = page.locator("[data-item]").filter({ hasText: "元" })
+  const box = items(page).filter({ hasText: "元" })
   const before = (await box.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })

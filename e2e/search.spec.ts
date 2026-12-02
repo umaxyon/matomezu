@@ -2,14 +2,11 @@
 // ブック全体の検索は、当たりのある次のページを開いて移る。ダイアログは見出しを掴んで動かせる
 import { expect, type Page, test } from "./fixtures"
 import { TO_TEXT_START } from "./helpers/keys"
-import { addFromTabs, newBook } from "./helpers/new-book"
-import { openFirstBook } from "./helpers/url"
+import { addFromTabs, newMarkdownBook } from "./helpers/new-book"
 
 // ブックスクリーンでマークダウンのページを作り、ページの原文を text にする
 async function markdownBook(page: Page, text: string) {
-  await openFirstBook(page)
-  const add = await newBook(page, "メモ", "マークダウン")
-  await add.getByRole("button", { name: "作成" }).click()
+  await newMarkdownBook(page)
   // 並べ方を選んでおく（選ばないと、本文のあるページに替えたときプレビューだけで開く）
   await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "左右に並べる" }).click()
   await page.getByRole("region", { name: "ソース" }).getByRole("textbox").click()

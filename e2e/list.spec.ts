@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { afterFrames } from "./helpers/frames"
 import { addList, addRow } from "./helpers/list"
-import { addBox, zoomOf } from "./helpers/paper"
+import { addBox, items, zoomOf } from "./helpers/paper"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
@@ -232,7 +232,7 @@ test("行を押して動かすと行のドラッグになり、行の間に光�
   const add = page.getByRole("dialog", { name: "リストの追加" })
   await add.getByLabel("キャプション", { exact: true }).fill("右")
   await add.getByRole("button", { name: "追加" }).click()
-  const second = page.locator("[data-item]", { hasText: "右" })
+  const second = items(page).filter({ hasText: "右" })
   const rows = (list: typeof first) => list.getByRole("listitem")
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, during?: () => Promise<void>) => {
     await page.mouse.move(from.x, from.y)
@@ -410,7 +410,7 @@ test("行を押すと行だけを選び（行に選択枠）、見出しを押�
   await expect(list).toHaveAttribute("data-selected", "true")
   // 行を選んで箱を Ctrl+クリックすると、リストと箱を選ぶ
   await addBox(page, 700, 450)
-  const box = page.locator("[data-item]").filter({ hasNotText: "買い物" })
+  const box = items(page).filter({ hasNotText: "買い物" })
   await rows.nth(0).click()
   await page.keyboard.down("ControlOrMeta")
   await box.click()
@@ -478,7 +478,7 @@ test("チェック済みを最後に寄せたリストで、チェックの無�
   const add = page.getByRole("dialog", { name: "リストの追加" })
   await add.getByLabel("キャプション", { exact: true }).fill("右")
   await add.getByRole("button", { name: "追加" }).click()
-  const second = page.locator("[data-item]", { hasText: "右" })
+  const second = items(page).filter({ hasText: "右" })
   await second.getByText("右").dblclick()
   await dialog.getByRole("switch", { name: "チェックリスト" }).click()
   await dialog.getByRole("button", { name: "確定" }).click()

@@ -1,6 +1,7 @@
 // スクロールバーが幅を取る環境（Windows など）での見た目。ヘッドレスのブラウザは既定でスクロールバーを隠すので、隠さずに起動する
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { items } from "./helpers/paper"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } })
@@ -40,7 +41,7 @@ test("リストの行が収まらず縦のスクロールバーが出ても、�
   for (const bodyAlign of ["left", "right"])
     await perform("@matomezu/list:row-add", { list, props: { caption: bodyAlign, body, bodyAlign } }, { page: shown })
   await perform("@matomezu/list:row-lines", { list, lines: "fit" }, { page: shown })
-  const measured = await page.locator("[data-item]").evaluate((item: HTMLElement) => {
+  const measured = await items(page).evaluate((item: HTMLElement) => {
     const rows = [...item.querySelectorAll<HTMLElement>("*")].find(e => getComputedStyle(e).overflowY === "auto")!
     const lines = [...item.querySelectorAll<HTMLElement>("[data-align] > div")]
     return {

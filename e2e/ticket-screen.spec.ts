@@ -1,7 +1,7 @@
 // チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
-import { aiAuth, expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
 import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketScreen } from "./helpers/url"
@@ -10,59 +10,41 @@ import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketSc
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const NOW = "2026-11-12T00:00:00.000Z"
+// 利用者として行うアクションの、言葉と時刻
+const AT_NOW = { lang: "ja", now: NOW }
 const TICKET = "@matomezu/taskboard:ticket"
 // チケット ticket のチケットスクリーンがカレントスクリーンになっている場所の URL（後ろにブックスクリーン c2 とコントロールセンター c1）
 const open = (ticket: string) =>
   placeUrl([controlCenterScreen, bookScreen([{ book: null }]), ticketScreen(ticket)], ["c2", "c1", "c3"])
 
-async function perform(page: Page, action: string, args: object, on?: object) {
-  const res = await page.request.post("/api/perform", {
-    data: { actions: [{ action, args, ...(on ? { on } : {}), lang: "ja", now: NOW }] },
-  })
-  return (await res.json()) as { ok: boolean; result?: Record<string, string> }
-}
-
 // プロジェクトを作ってチケットを足し、チケット履歴を書く
 async function setup(page: Page) {
-  const made = await perform(page, "@matomezu/taskboard:project-add", { prefix: "T-" })
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" }, undefined, AT_NOW)
   const project = made.result?.project ?? ""
-  const added = await perform(page, "@matomezu/taskboard:ticket-add", {
-    project,
-    name: "ログイン画面を直す",
-    body: "# 本文\n\nはじめの文",
-  })
-  const ticket = added.result?.ticket ?? ""
-  await perform(page, "@matomezu/taskboard:ticket-history-add", {
-    ticket,
-    topic: "@matomezu/taskboard:topic-status",
-    text: "調べています",
-  })
-  return { project, ticket }
-}
-
-// AI を 1 人参加させ、ワークルーム name に受け入れる。AI の入口に付けるヘッダを返す
-async function member(page: Page, name: string) {
-  const joined = (await (
-    await page.request.post("/api/ai/join", {
-      headers: aiAuth(),
-      data: {
-        ai: "claude",
-        model: "opus-5",
-        env: "wsl-linux",
-        sessionName: name,
-        link: `link-${name}`,
-        sessionId: `s-${name}`,
-      },
-    })
-  ).json()) as { participant: string }
-  const made = await perform(page, "@matomezu/base:workroom-add", { name, bird: "buncho" })
-  await perform(
+  const added = await userPerform(
     page,
-    "@matomezu/base:participant-accept",
-    { workroom: made.result?.workroom ?? "" },
-    { record: joined.participant },
+    "@matomezu/taskboard:ticket-add",
+    {
+      project,
+      name: "ログイン画面を直す",
+      body: "# 本文\n\nはじめの文",
+    },
+    undefined,
+    AT_NOW,
   )
-  return { ...aiAuth(), "X-Matomezu-Participant": joined.participant }
+  const ticket = added.result?.ticket ?? ""
+  await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-history-add",
+    {
+      ticket,
+      topic: "@matomezu/taskboard:topic-status",
+      text: "調べています",
+    },
+    undefined,
+    AT_NOW,
+  )
+  return { project, ticket }
 }
 
 test("URL でチケットを開くと、チケットの枠と本文が右から出る。チケット履歴の行は押せない", async ({ page }) => {
@@ -153,9 +135,8 @@ test("名前・優先度・チケットボリューム・本文は直したそ�
   await screen.getByRole("textbox", { name: "本文（マークダウン）" }).fill("書き直した本文")
   await expect
     .poll(async () => {
-      const body = await (await page.request.get("/api/data")).json()
       const t = (
-        Object.values(body.records[TICKET] ?? {}) as { name: string; priority: string; volume: string; body: string }[]
+        await storedRecords<{ name: string; priority: string; volume: string; body: string }>(page.request, TICKET)
       )[0]
       return t ? [t.name, t.priority, t.volume, t.body] : []
     })
@@ -171,7 +152,7 @@ test("名前・優先度・チケットボリューム・本文は直したそ�
 test("ロック中のチケットは直せず、帯のロックで外すと直せる。無いチケットは「ありません」と出る", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  await perform(page, "@matomezu/taskboard:ticket-lock", {}, { record: ticket })
+  await userPerform(page, "@matomezu/taskboard:ticket-lock", {}, { record: ticket }, AT_NOW)
   await page.goto(open(ticket))
   const screen = page.getByRole("region", { name: "チケット" }).first()
   await expect(screen.getByRole("button", { name: "名前を編集" })).toHaveCount(0)
@@ -216,13 +197,11 @@ test("本文を直してチケットスクリーンから離れると、チケ�
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
   const lines = async () => {
-    const body = await (await page.request.get("/api/data")).json()
     return (
-      Object.values(body.records["@matomezu/taskboard:ticket-history"] ?? {}) as {
-        topic: string
-        text: string
-        by: { kind: string }
-      }[]
+      await storedRecords<{ topic: string; text: string; by: { kind: string } }>(
+        page.request,
+        "@matomezu/taskboard:ticket-history",
+      )
     ).filter(l => l.topic === "@matomezu/taskboard:topic-body")
   }
   // 本文を直さずに（優先度だけ変えて）開いて戻る: 足されない
@@ -255,15 +234,26 @@ test("ボードのカードを押すとチケットスクリーンが開き、�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   // レーンに入れたチケットが、ボードのカードになる（未分類のチケットは、レーンには出ない）
-  const made = await page.request.post("/api/perform", {
-    data: { actions: [{ action: "@matomezu/taskboard:project-add", args: { prefix: "T-" }, lang: "ja", now: NOW }] },
-  })
-  const { result } = (await made.json()) as { result: { project: string; lanes: { id: string }[] } }
-  const added = await perform(page, "@matomezu/taskboard:ticket-add", {
-    project: result.project,
-    name: "ログイン画面を直す",
-    lane: result.lanes[0]?.id ?? "",
-  })
+  const result = (
+    await userPerform<{ project: string; lanes: { id: string }[] }>(
+      page,
+      "@matomezu/taskboard:project-add",
+      { prefix: "T-" },
+      undefined,
+      AT_NOW,
+    )
+  ).result!
+  const added = await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-add",
+    {
+      project: result.project,
+      name: "ログイン画面を直す",
+      lane: result.lanes[0]?.id ?? "",
+    },
+    undefined,
+    AT_NOW,
+  )
   const ticket = added.result?.ticket ?? ""
   await showProjectBoard(page.locator(`[data-board="${result.project}"]`))
   const card = page.locator(`[data-card="${ticket}"]`)
@@ -307,21 +297,32 @@ test("タグは「＋」の一覧から付け、バッヂの × で外す。付�
 
 test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並び、入らない分は「+N」になる", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await page.request.post("/api/perform", {
-    data: { actions: [{ action: "@matomezu/taskboard:project-add", args: { prefix: "T-" }, lang: "ja", now: NOW }] },
-  })
-  const { result } = (await made.json()) as { result: { project: string; lanes: { id: string }[] } }
+  const result = (
+    await userPerform<{ project: string; lanes: { id: string }[] }>(
+      page,
+      "@matomezu/taskboard:project-add",
+      { prefix: "T-" },
+      undefined,
+      AT_NOW,
+    )
+  ).result!
   const names = ["調べ物", "見直し", "画面", "サーバー", "急ぎ", "あとで", "相談", "文書"]
   const tags = names.map(name => ({ name, color: "primary", enabled: true, prompt: "" }))
-  expect((await perform(page, "@matomezu/taskboard:project-update", { tags }, { record: result.project })).ok).toBe(
-    true,
+  expect(
+    (await userPerform(page, "@matomezu/taskboard:project-update", { tags }, { record: result.project }, AT_NOW)).ok,
+  ).toBe(true)
+  const added = await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-add",
+    {
+      project: result.project,
+      name: "タグの多いチケット",
+      lane: result.lanes[0]?.id ?? "",
+      tags: names,
+    },
+    undefined,
+    AT_NOW,
   )
-  const added = await perform(page, "@matomezu/taskboard:ticket-add", {
-    project: result.project,
-    name: "タグの多いチケット",
-    lane: result.lanes[0]?.id ?? "",
-    tags: names,
-  })
   await showProjectBoard(page.locator(`[data-board="${result.project}"]`))
   const card = page.locator(`[data-card="${added.result?.ticket ?? ""}"]`)
   const shown = card.locator("[data-tag]")
@@ -332,7 +333,13 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
   expect(inOne).toBeGreaterThan(0)
   await expect(more).toHaveText(`+${names.length - inOne}`)
   // L: 3 行まで並ぶので、M より多く並ぶ
-  await perform(page, "@matomezu/taskboard:project-update", { cardSize: "large" }, { record: result.project })
+  await userPerform(
+    page,
+    "@matomezu/taskboard:project-update",
+    { cardSize: "large" },
+    { record: result.project },
+    AT_NOW,
+  )
   await expect(card).toHaveAttribute("data-size", "large")
   await expect.poll(() => shown.count()).toBeGreaterThan(inOne)
 })
@@ -341,22 +348,35 @@ test("本文・履歴の文の、今あるチケットの番号がリンクに�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await perform(page, "@matomezu/taskboard:project-add", { prefix: "L-" })
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "L-" }, undefined, AT_NOW)
   const project = made.result?.project ?? ""
-  const first = (await perform(page, "@matomezu/taskboard:ticket-add", { project, name: "行き先のチケット" })).result
-    ?.ticket as string
-  const from = (
-    await perform(page, "@matomezu/taskboard:ticket-add", {
-      project,
-      name: "元のチケット",
-      body: "続きは L-0001 を見る。`L-0001` はコード。L-0099 は無い。",
-    })
+  const first = (
+    await userPerform(page, "@matomezu/taskboard:ticket-add", { project, name: "行き先のチケット" }, undefined, AT_NOW)
   ).result?.ticket as string
-  await perform(page, "@matomezu/taskboard:ticket-history-add", {
-    ticket: from,
-    topic: "@matomezu/taskboard:topic-status",
-    text: "L-0001 を調べた",
-  })
+  const from = (
+    await userPerform(
+      page,
+      "@matomezu/taskboard:ticket-add",
+      {
+        project,
+        name: "元のチケット",
+        body: "続きは L-0001 を見る。`L-0001` はコード。L-0099 は無い。",
+      },
+      undefined,
+      AT_NOW,
+    )
+  ).result?.ticket as string
+  await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-history-add",
+    {
+      ticket: from,
+      topic: "@matomezu/taskboard:topic-status",
+      text: "L-0001 を調べた",
+    },
+    undefined,
+    AT_NOW,
+  )
   await page.goto(open(from))
   const screen = page.getByRole("region", { name: "チケット" }).first()
   await expect(screen.getByRole("heading", { name: "元のチケット" })).toBeVisible()
@@ -377,12 +397,19 @@ test("番号のリンクで別のチケットへ移ると履歴に積まれ、�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await perform(page, "@matomezu/taskboard:project-add", { prefix: "B-" })
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "B-" }, undefined, AT_NOW)
   const project = made.result?.project ?? ""
-  const target = (await perform(page, "@matomezu/taskboard:ticket-add", { project, name: "リンク先" })).result
-    ?.ticket as string
+  const target = (
+    await userPerform(page, "@matomezu/taskboard:ticket-add", { project, name: "リンク先" }, undefined, AT_NOW)
+  ).result?.ticket as string
   const from = (
-    await perform(page, "@matomezu/taskboard:ticket-add", { project, name: "リンク元", body: "先は B-0001 です" })
+    await userPerform(
+      page,
+      "@matomezu/taskboard:ticket-add",
+      { project, name: "リンク元", body: "先は B-0001 です" },
+      undefined,
+      AT_NOW,
+    )
   ).result?.ticket as string
   expect(target).not.toBe(from)
   // 直接開いた直後は、戻る先が無いので押せない。巣箱はある
@@ -411,17 +438,30 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await perform(page, "@matomezu/taskboard:project-add", { prefix: "W-" })
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "W-" }, undefined, AT_NOW)
   const project = made.result?.project ?? ""
-  const ticket = (await perform(page, "@matomezu/taskboard:ticket-add", { project, name: "長い履歴のチケット" })).result
-    ?.ticket as string
+  const ticket = (
+    await userPerform(
+      page,
+      "@matomezu/taskboard:ticket-add",
+      { project, name: "長い履歴のチケット" },
+      undefined,
+      AT_NOW,
+    )
+  ).result?.ticket as string
   const long = `${"長い文の続き。".repeat(40)}W-0001 で終わる`
   for (const text of ["短い行", long]) {
-    await perform(page, "@matomezu/taskboard:ticket-history-add", {
-      ticket,
-      topic: "@matomezu/taskboard:topic-status",
-      text,
-    })
+    await userPerform(
+      page,
+      "@matomezu/taskboard:ticket-history-add",
+      {
+        ticket,
+        topic: "@matomezu/taskboard:topic-status",
+        text,
+      },
+      undefined,
+      AT_NOW,
+    )
   }
   await page.goto(open(ticket))
   const screen = page.getByRole("region", { name: "チケット" }).first()
@@ -452,7 +492,7 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
   const started = await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } },
@@ -503,7 +543,7 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
   await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
   const asked = await aiPerform(
     page,
@@ -540,7 +580,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
   await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
   const first = await aiPerform(
     page,
@@ -603,7 +643,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
 test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
   await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
   const asked = await aiPerform(
     page,
@@ -616,8 +656,14 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
   const { book, binder } = asked.result as { book: string; binder: string }
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
   const sheet = (opened.result as { sheet: string }).sheet
-  await perform(page, "@matomezu/base:answer-sheet-settle", { book, outcome: "cancelled" }, { record: sheet })
+  await userPerform(
+    page,
+    "@matomezu/base:answer-sheet-settle",
+    { book, outcome: "cancelled" },
+    { record: sheet },
+    AT_NOW,
+  )
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
-  expect((await perform(page, "@matomezu/base:binder-remove", { binder }, { book })).ok).toBe(true)
+  expect((await userPerform(page, "@matomezu/base:binder-remove", { binder }, { book }, AT_NOW)).ok).toBe(true)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)
 })

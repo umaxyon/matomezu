@@ -2,7 +2,7 @@
 // 伝言の吹き出しを押すと、文だけを見せる（書く所もボタンも無い）。コントロールセンターは利用者の札でなくビジターの札で、郵便箱の画面と歯車が無く、場所が郵便箱を名指してもプロジェクトを出す。
 // ワークルームの一覧は、部屋の名前と、管理者なら押せない王冠だけ（鳥も空室・空きも出さない）
 import { expect, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, userPerform } from "./helpers/ai"
 import { writeNote } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
@@ -60,18 +60,10 @@ test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、
   await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
   // 部屋 e2e を管理者にする（王冠を見るため）
   const rooms = await storedRecords<{ id: string; name: string }>(page.request, "@matomezu/base:workroom")
-  const admin = await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/base:admin-set",
-          args: { workroom: rooms.find(r => r.name === "e2e")?.id ?? "" },
-        },
-      ],
-    },
+  const admin = await userPerform(page, "@matomezu/base:admin-set", {
+    workroom: rooms.find(r => r.name === "e2e")?.id ?? "",
   })
-  const adminRes = await admin.json()
-  expect(adminRes, JSON.stringify(adminRes)).toMatchObject({ ok: true })
+  expect(admin, JSON.stringify(admin)).toMatchObject({ ok: true })
   await v.goto(page.url())
   await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
   await expect(v.getByRole("button", { name: "郵便箱" })).toHaveCount(0)

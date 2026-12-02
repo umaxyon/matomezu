@@ -266,7 +266,7 @@ test("選んだ箱の四辺と四隅でポインタが矢印になる。右下�
 }) => {
   await openFirstBook(page)
   await addBodyBox(page)
-  const box = page.locator("[data-item]")
+  const box = items(page)
   await expect(box.locator("[data-grip]")).toHaveCount(8)
   const cursor = (at: string) => box.locator(`[data-grip="${at}"]`).evaluate(el => getComputedStyle(el).cursor)
   expect(await cursor("right")).toBe("ew-resize")
@@ -300,7 +300,7 @@ test("置いた箱の幅は最初のブロックの最初の行に合わせ、20
 }) => {
   await openFirstBook(page)
   await page.evaluate(() => document.fonts.ready)
-  const lines = (i: number) => page.locator("[data-item]").nth(i).locator("[data-line]")
+  const lines = (i: number) => items(page).nth(i).locator("[data-line]")
   for (const [i, text, y] of [
     [0, "あいうえおかきくけこさしすせそたちつてと", 100],
     [1, "あいうえおかきくけこさしすせそたちつてとなにぬねの", 200],
@@ -308,17 +308,14 @@ test("置いた箱の幅は最初のブロックの最初の行に合わせ、20
     await addBox(page, 100, y, text)
     await expect(lines(i)).toHaveCount(i === 0 ? 1 : 2)
   }
-  const [a, b] = [
-    (await page.locator("[data-item]").nth(0).boundingBox())!,
-    (await page.locator("[data-item]").nth(1).boundingBox())!,
-  ]
+  const [a, b] = [(await items(page).nth(0).boundingBox())!, (await items(page).nth(1).boundingBox())!]
   expect(Math.abs(b.width - a.width)).toBeLessThan(20)
 })
 
 test("書いて長くすると、20 字が見える幅まで箱が右へ広がる", async ({ page }) => {
   await openFirstBook(page)
   await addBox(page, 100, 100, "短い")
-  const box = page.locator("[data-item]")
+  const box = items(page)
   const before = (await box.boundingBox())!
   await box.locator("[data-block]").dblclick()
   await page.keyboard.press(TO_TEXT_END)
@@ -332,7 +329,7 @@ test("書いて長くすると、20 字が見える幅まで箱が右へ広が�
 test("ブロックのバーで横の寄せを選ぶと、そのブロックの文がその寄せになる。既定は左", async ({ page }) => {
   await openFirstBook(page)
   await addBodyBox(page)
-  const box = page.locator("[data-item]")
+  const box = items(page)
   const align = (i: number) =>
     box
       .locator("[data-align]")
@@ -471,7 +468,7 @@ test("箱の右の辺を右の箱へ向けて広げると、手を離したと�
   ] as const) {
     await addBox(page, x, 120, caption)
   }
-  const boxes = page.locator("[data-item]")
+  const boxes = items(page)
   const before = (await boxes.nth(1).boundingBox())!
   await boxes.nth(0).click()
   await dragGrip(page, "right", 120, 0)
@@ -495,8 +492,8 @@ test("ドラッグ中はほかの箱が薄くなって動かず、右の箱に�
     await addBox(page, x, 120, caption)
   }
   const zoom = await zoomOf(page)
-  const left = page.locator("[data-item]", { hasText: "左" })
-  const right = page.locator("[data-item]", { hasText: "右" })
+  const left = items(page).filter({ hasText: "左" })
+  const right = items(page).filter({ hasText: "右" })
   const x = async (box: typeof left) => (await box.boundingBox())!.x
   const drag = async (dx: number, during?: () => Promise<void>) => {
     const b = (await left.boundingBox())!
@@ -538,13 +535,13 @@ test("箱を右へ広げて、押した右の箱が紙の右の端で詰まる�
   ] as const) {
     await addBox(page, x, 120, caption)
   }
-  const right = page.locator("[data-item]", { hasText: "右" })
+  const right = items(page).filter({ hasText: "右" })
   // 右の箱（置いたので選んだまま）を広げて、紙の右の端の近くまで伸ばす
   await dragGrip(page, "right", paper.x + paper.width - 20 * zoom - (await right.boundingBox())!.x - 64 * zoom, 0)
   const wide = (await right.boundingBox())!
   expect(wide.width).toBeGreaterThan(400 * zoom)
   // 左の箱を右へ大きく広げる: 右の箱は押されて縮む。右の端は紙の中、幅はキャプションが切れない幅（64）以上
-  const left = page.locator("[data-item]", { hasText: "左" })
+  const left = items(page).filter({ hasText: "左" })
   await left.click()
   await dragGrip(page, "right", 300 * zoom, 0)
   await expect.poll(async () => (await right.boundingBox())!.width).toBeLessThan(wide.width - 100 * zoom)
@@ -561,8 +558,8 @@ test("箱の大きさを変えるドラッグの間は、ほかの箱が薄く�
   ] as const) {
     await addBox(page, x, 120, caption)
   }
-  const left = page.locator("[data-item]", { hasText: "左" })
-  const right = page.locator("[data-item]", { hasText: "右" })
+  const left = items(page).filter({ hasText: "左" })
+  const right = items(page).filter({ hasText: "右" })
   await left.click()
   const grip = (await left.locator('[data-grip="bottom"]').boundingBox())!
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)

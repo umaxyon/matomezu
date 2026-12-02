@@ -2,7 +2,9 @@
 // 受け入れるは、ワークルームの名前・鳥・配色を決めるダイアログを開き、決めるとコントロールセンターの参加者リストに出る。断ると何も残さず、AI の次の呼び出しで断られたと分かる。
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
 import { aiAuth, expect, type Page, test } from "./fixtures"
+import { userPerform } from "./helpers/ai"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { storedParticipantCalls, storedRecords, storedRecordTable } from "./helpers/stored"
 import { openFirstBook } from "./helpers/url"
 
 const JOINED = "ワークルームに入れます"
@@ -27,18 +29,17 @@ async function join(page: Page, link: string, sessionName = "", workroom = "", s
 
 // 参加者の表（要求が届いた順）。入っているワークルームの名前・鳥・配色を workroom・bird・palette に引き、要求中は希望の名前を workroom に置く
 async function participants(page: Page) {
-  const body = await (await page.request.get("/api/data")).json()
-  const rooms = (body.records?.["@matomezu/base:workroom"] ?? {}) as Record<
-    string,
-    { name: string; bird: string; palette?: string }
-  >
-  const people = Object.values(body.records?.["@matomezu/base:participant"] ?? {}) as {
+  const rooms = await storedRecordTable<{ name: string; bird: string; palette?: string }>(
+    page.request,
+    "@matomezu/base:workroom",
+  )
+  const people = await storedRecords<{
     id: string
     state: string
     workroom?: string
     wantedName?: string
     requestedAt: string
-  }[]
+  }>(page.request, "@matomezu/base:participant")
   return people
     .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt) || a.id.localeCompare(b.id))
     .map(p => {
@@ -387,20 +388,19 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
   await closeWelcome(page)
   await expect.poll(async () => (await participants(page)).filter(p => p.state === "joined").length).toBe(2)
   // 1 人目のワーカー（あいう）は受け入れで管理者になり、いつも先頭に出る。並びだけを見るため、管理者を置かない形にする
-  const noAdmin = await page.request.post("/api/perform", {
-    data: { actions: [{ action: "@matomezu/base:admin-set", args: { workroom: "none" }, on: { record: "admin" } }] },
-  })
-  expect(await noAdmin.json()).toMatchObject({ ok: true })
+  const noAdmin = await userPerform(page, "@matomezu/base:admin-set", { workroom: "none" }, { record: "admin" })
+  expect(noAdmin).toMatchObject({ ok: true })
   await pickFromMenu(page, "コントロールセンター")
   const names = () => page.locator("[data-workroom]").evaluateAll(els => els.map(e => e.textContent ?? ""))
   const order = async () => (await names()).map(t => (t.includes("あいう") ? "あいう" : "かきく"))
   // 常駐に残った時刻（呼ばれた時刻と参加した時刻の新しいほう）の新しい順。マシンの時計は合わせ直しで後ろへ戻ることがあり、
   // 戻った直後に残った時刻は前の時刻より古くなるので、画面の並びはコメントの並びでなく、この並びと比べる
   const byTimes = async () => {
-    const body = await (await page.request.get("/api/data")).json()
+    const joined = await storedRecordTable<{ joinedAt: string }>(page.request, "@matomezu/base:participant")
+    const calls = await storedParticipantCalls(page.request)
     const at = (p: { participant: string }) => {
-      const joinedAt = body.records["@matomezu/base:participant"][p.participant].joinedAt as string
-      const calledAt = body.participantCalls?.[p.participant] as string | undefined
+      const joinedAt = joined[p.participant]!.joinedAt
+      const calledAt = calls[p.participant]
       return Math.max(Date.parse(joinedAt), calledAt ? Date.parse(calledAt) : 0)
     }
     return at(first) > at(second) ? ["あいう", "かきく"] : ["かきく", "あいう"]
@@ -409,8 +409,7 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
     const [shown, recorded] = [await order(), await byTimes()]
     return shown.join() === recorded.join() ? "follows" : `shown ${shown}, by the times ${recorded}`
   }
-  const calledOf = async (p: { participant: string }) =>
-    (await (await page.request.get("/api/data")).json()).participantCalls?.[p.participant]
+  const calledOf = async (p: { participant: string }) => (await storedParticipantCalls(page.request))[p.participant]
   // あとから参加したほうが上
   await expect.poll(followsTimes).toBe("follows")
   // 先に参加したほうが呼ばれると、上へ来る

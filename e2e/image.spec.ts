@@ -269,7 +269,7 @@ test.describe("画像のファイルを落として置く", () => {
     const at = await onPaper(page, 100, 80)
     await page.mouse.click(at.x, at.y)
     await pasteFiles(page, [{ name: "写真.png", type: "image/png", bytes: PNG }])
-    const placed = layer.locator("[data-item]").filter({ has: page.locator('[data-scrap="shown"]') })
+    const placed = items(layer).filter({ has: page.locator('[data-scrap="shown"]') })
     await expect(placed).toHaveCount(1)
     const box = (await placed.boundingBox())!
     expect(Math.abs(box.x - at.x)).toBeLessThan(4)
@@ -281,7 +281,7 @@ test.describe("画像のファイルを落として置く", () => {
     const layer = page.locator("[data-slide-layer]")
     const at = await onPaper(page, 100, 80)
     await dropFiles(page, layer, at, [{ name: "写真.png", type: "image/png", bytes: PNG }])
-    const placed = layer.locator("[data-item]").filter({ has: page.locator('[data-scrap="shown"]') })
+    const placed = items(layer).filter({ has: page.locator('[data-scrap="shown"]') })
     await expect(placed).toHaveCount(1)
     const box = (await placed.boundingBox())!
     expect(Math.abs(box.x - at.x)).toBeLessThan(4)

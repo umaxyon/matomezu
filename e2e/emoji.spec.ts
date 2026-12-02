@@ -30,7 +30,7 @@ test("グラフの項目の名前の絵文字は、透明に残した字の所�
   await pickFooterMenuTool(page, "データ")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
-  const data = page.locator("[data-item]").filter({ has: page.locator("[data-empty]") })
+  const data = items(page).filter({ has: page.locator("[data-empty]") })
   await data.dblclick()
   const dialog = page.getByRole("dialog", { name: "データの編集" })
   for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
@@ -64,7 +64,7 @@ test("絵文字の絵が読めなくても、字を見せて印刷を待たせ�
   })
   await openFirstBook(page)
   await addBox(page, 200, 150, "刷る 🎉")
-  const glyph = page.locator("[data-item]").getByText("🎉", { exact: true })
+  const glyph = items(page).getByText("🎉", { exact: true })
   await expect(glyph).toHaveCSS("background-image", "none")
   await expect(glyph).not.toHaveCSS("color", "rgba(0, 0, 0, 0)")
   await pickFromMenu(page, "印刷プレビュー")
@@ -170,8 +170,7 @@ test("1 行の入力Form の 😀 は右の端の少し内側の縦の真ん中�
   await pickFooterMenuTool(page, "データ")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
-  await page
-    .locator("[data-item]")
+  await items(page)
     .filter({ has: page.locator("[data-empty]") })
     .dblclick()
   const dialog = page.getByRole("dialog", { name: "データの編集" })
