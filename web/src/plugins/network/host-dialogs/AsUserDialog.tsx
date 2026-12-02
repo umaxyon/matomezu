@@ -1,9 +1,9 @@
 // ほかのホストからの AI 間メッセージを、利用者の頼みとして受けるようにする確かめ: ホスト（名前と利用者名）と、何が変わるかの一言、
 // キャンセル・ユーザーの指示として扱う。ホストが居なくなっていれば、すぐ閉じる
-import { type DialogProps, useActions, useMessages } from "../../plugin-api/ui"
+import { type DialogProps, useActions, useMessages } from "../../../plugin-api/ui"
+import { kit } from "../kit"
+import { PAIRED_HOST_REQUESTS_SET } from "../pairing"
 import { HostConfirm } from "./HostConfirm"
-import { kit } from "./kit"
-import { PAIRED_HOST_REQUESTS_SET } from "./pairing"
 
 export function AsUserDialog({ args, onClose }: DialogProps<{ pairedHost: string }>) {
   const t = useMessages(kit)

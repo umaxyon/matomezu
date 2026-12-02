@@ -4,7 +4,7 @@
 // 待っている間は、相手のホスト名と接続確認コードと［やめる］。受け入れられたらダイアログを閉じ、そのホストの行を選ぶ。うまくいかなければ理由の 1 行と［やり直す］。
 // × と Esc は［やめる］と同じ（頼みを取り下げる。閉じたあとの頼みを見る所が無いため）。どの閉じ方でも、終わった様子を常駐から消す
 import { type FormEvent, useEffect, useId, useState } from "react"
-import { type DialogProps, useMessages, useRecords, useSetPluginStateById } from "../../plugin-api/ui"
+import { type DialogProps, useMessages, useRecords, useSetPluginStateById } from "../../../plugin-api/ui"
 import {
   ActionButton,
   Dialog,
@@ -19,12 +19,12 @@ import {
   useAskHosts,
   useHostPeers,
   useHostStatus,
-} from "../base/ui"
-import { CONTROL_CENTER_SCREEN, PICKED_STATE } from "./control-center-ids"
-import { ipOf } from "./hosts"
-import { kit } from "./kit"
-import styles from "./Pairing.module.css"
-import { PAIRED_HOST } from "./pairing"
+} from "../../base/ui"
+import { CONTROL_CENTER_SCREEN, PICKED_STATE } from "../control-center-ids"
+import { kit } from "../kit"
+import { ipOf } from "../other-hosts/hosts"
+import styles from "../Pairing.module.css"
+import { PAIRED_HOST } from "../pairing"
 
 export function PairingDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)

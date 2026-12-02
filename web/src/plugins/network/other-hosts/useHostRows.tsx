@@ -1,8 +1,8 @@
 // ペアリングしたホストの行を引くフック: 全部の行（useHostRows）と、1 つの行（usePairedHostRow）。行はペアリングしたホストのレコードと、常駐が知らせるホストの様子から作る
-import { useRecords } from "../../plugin-api/ui"
-import { type HostPeers, NO_HOST_PEERS, type PeerLive, useHostPeers } from "../base/ui"
+import { useRecords } from "../../../plugin-api/ui"
+import { type HostPeers, NO_HOST_PEERS, type PeerLive, useHostPeers } from "../../base/ui"
+import { PAIRED_HOST } from "../pairing"
 import { type HostRow, hostRows } from "./hosts"
-import { PAIRED_HOST } from "./pairing"
 
 // ペアリングしたホストの様子（まだ届いていなければ空）
 const pairedOf = (peers: HostPeers | typeof NO_HOST_PEERS): readonly PeerLive[] =>

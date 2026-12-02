@@ -1,11 +1,11 @@
 // 未配達のメッセージのダイアログ（「ほかのホスト」の行の封筒から開く）: このホストの AI がそのホストへ送って届かず、このホストが送り直しを待つ物を送った順に、
 // 1 通ずつ「送り手 → 送り先」・本文の頭・送ってからの時間と［捨てる］（捨てると、送り手の AI に届かなかった事が知らされる）。
 // 届いた物・捨てた物は一覧から消え、無くなったら一言を出す。ホストが居なくなっていれば、すぐ閉じる
-import { type DialogProps, useMessages } from "../../plugin-api/ui"
-import { ActionButton, Elapsed, EmojiText, OneLineText, useAskHosts } from "../base/ui"
+import { type DialogProps, useMessages } from "../../../plugin-api/ui"
+import { ActionButton, Elapsed, EmojiText, OneLineText, useAskHosts } from "../../base/ui"
+import { kit } from "../kit"
+import styles from "../Pairing.module.css"
 import { HostDialog } from "./HostDialog"
-import { kit } from "./kit"
-import styles from "./Pairing.module.css"
 
 export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: string }>) {
   const t = useMessages(kit)

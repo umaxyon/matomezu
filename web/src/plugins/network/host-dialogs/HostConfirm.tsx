@@ -1,10 +1,10 @@
 // ペアリングしたホスト 1 つについての確かめのダイアログの形: ホスト（ホストエイリアス）、一言、キャンセル・決めるボタン（danger）。
 // ホストが居なくなっていれば、すぐ閉じる。決めるボタンの onConfirm が true を返したら閉じる
-import { useMessages } from "../../plugin-api/ui"
-import { ActionButton } from "../base/ui"
+import { useMessages } from "../../../plugin-api/ui"
+import { ActionButton } from "../../base/ui"
+import { kit } from "../kit"
+import styles from "../Pairing.module.css"
 import { HostDialog } from "./HostDialog"
-import { kit } from "./kit"
-import styles from "./Pairing.module.css"
 
 export function HostConfirm({
   pairedHost,

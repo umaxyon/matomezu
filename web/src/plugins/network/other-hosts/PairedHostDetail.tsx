@@ -2,19 +2,19 @@
 // 目（AI 用ホストリストに載せる・隠すを替える）、歯車（待ち受けアドレス・鍵の印・つながっていなければ最後につながった時刻のダイアログ）。覚えた鍵と合わない相手が答えたときと、常駐間通信プロトコルの版が合わないときは、題の下に一言。
 // 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」（ユーザーに替えるときは確かめのダイアログ）。
 // 右下にペアリングを解くアイコン（ワークルームの退室と同じ置き方。押すと確かめのダイアログ）
-import { useActions, useAllowedOn, useMessages } from "../../plugin-api/ui"
-import { Choices, ChoiceText, EmojiText, GearIcon, IconButton, TextAround, Tip } from "../base/ui"
-import { ACCEPT_RECEIVER_PAYLOADS_DIALOG, AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "./dialogs"
-import { EyeHiddenIcon, EyeIcon, UnpairIcon } from "./icons"
-import { kit } from "./kit"
-import styles from "./OtherHosts.module.css"
-import { ProtocolWarning } from "./ProtocolWarning"
+import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
+import { Choices, ChoiceText, EmojiText, GearIcon, IconButton, TextAround, Tip } from "../../base/ui"
+import { ACCEPT_RECEIVER_PAYLOADS_DIALOG, AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "../dialogs"
+import { EyeHiddenIcon, EyeIcon, UnpairIcon } from "../icons"
+import { kit } from "../kit"
 import {
   PAIRED_HOST_LISTED_SET,
   PAIRED_HOST_RECEIVER_PAYLOADS_SET,
   PAIRED_HOST_REMOVE,
   PAIRED_HOST_REQUESTS_SET,
-} from "./pairing"
+} from "../pairing"
+import styles from "./OtherHosts.module.css"
+import { ProtocolWarning } from "./ProtocolWarning"
 import { usePairedHostRow } from "./useHostRows"
 
 export function PairedHostDetail({ id }: { id: string }) {
