@@ -1693,7 +1693,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       Object.assign(instance, next, { plugins: [...plugins, ...added, ...used], added: [...added, ...used] })
       resetUnseen()
       const { settings } = getState()
-      setState(initialState(booksAndTrashOf, catalog, loadRows(), settings, langOf(catalog, settings, fallback)), true)
+      setState(
+        { ...initialState(booksAndTrashOf, catalog, loadRows(), settings, langOf(catalog, settings, fallback)), actor },
+        true,
+      )
       instance.locate(at)
     },
   }
