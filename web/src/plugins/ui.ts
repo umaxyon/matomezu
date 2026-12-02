@@ -163,8 +163,6 @@ export const DEFAULT_LAYOUT = defineLayout({
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
   },
-  // 押した物にアンカーがあれば、どの右クリックのメニューにも末尾に出す
-  anchorMenu: ["@matomezu/base:tell-ai"],
   // 紙（何も無い所）の右クリックのメニューは、一番上にページ全体を収める・初めの位置に戻す・画面の分割（分割中は、右クリックしたステージを閉じる）・ブックスクリーンを閉じるを置き、区切り線で分ける
   contextMenus: {
     "@matomezu/paper:paper-context": [

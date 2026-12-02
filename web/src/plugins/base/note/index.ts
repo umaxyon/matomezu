@@ -3,14 +3,13 @@
 // AI が読んだかは readAt（AI が読んだ時点）で持ち、利用者が文か付ける先を変えると未読に戻る。
 // 読まれたあと、利用者トリガートークがあると会話の時点 talkedAt を持ち、そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
 // ロック中のブックにも付けられる（ロックはアノテーションを止めない）
-// 右クリックのメニューのコマンド tell-ai（押した物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
+// 鳥の道具が呼ぶコマンド tell-ai（押した物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
 
 import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
 import type { Anchors, Annotation } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
-import { anchorsFor } from "../context-menu/anchor-targets"
 import { kit } from "../kit"
 import { MARK_ADD } from "../mark"
 import { AnchorsArg } from "../utils/anchors"
@@ -206,8 +205,8 @@ export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note
 export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandState, { note: typeof NEW_NOTE }> =>
   stand.note === NEW_NOTE
 
-// 伝言のコマンド: 押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。UI マッピングの anchorMenu に置き、鳥の道具のレイヤーも押した物で呼ぶ。
-// 付ける先は、鳥の道具の間は押した物だけ。ほかの道具では、押した物が選んでいる物のうちなら選んでいる物の全部（押した物を最後に）、でなければ押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
+// 伝言のコマンド: 押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。鳥の道具のレイヤーが押した物で呼ぶ。
+// 付ける先は押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
 // ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
 const lastRecipient = (ctx: CommandContext): string => {
   const last = ctx.pluginState(NOTE_LAST_RECIPIENT)
@@ -224,7 +223,7 @@ export const TELL_AI = kit.defineCommand({
     a.updatePluginState(NOTE_STAND, () => ({
       page,
       note: NEW_NOTE,
-      anchors: ctx.stage.tool === BIRD_TOOL.id ? [anchor] : anchorsFor(anchor, ctx.stage.selection),
+      anchors: [anchor],
       workroom: lastRecipient(ctx),
       text: "",
     }))
