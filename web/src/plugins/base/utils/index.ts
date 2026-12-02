@@ -11,6 +11,7 @@ export { type Elapsed, elapsedOf } from "./elapsed"
 export { contentIdMaker, renewedIds, survivesRenewedIds } from "./ids"
 export { endInPlace, type InPlaceDraft, type InPlaceDraftState, inPlaceText, NO_DRAFT } from "./in-place"
 export { joinMessages } from "./join-messages"
+export { lineBreaks } from "./line-breaks"
 export {
   addBinder,
   addPage,
@@ -21,6 +22,7 @@ export {
   removePage,
   siblingsOf,
 } from "./lineup"
+export { type LinkTarget, linkTarget } from "./link-target"
 export { changeWithLock } from "./lock"
 export { MOTION_MS } from "./motion-ms"
 export { hasOpenedPage, stagePageId } from "./opened-page"
@@ -32,4 +34,5 @@ export { refusalMessage } from "./refusal"
 export { sectorPath } from "./sector"
 export { amongSelected, onlySelected, toggledSelection } from "./selection"
 export { settingOr } from "./setting-or"
+export { shrinkTo } from "./shrink"
 export { themeVar } from "./theme-var"

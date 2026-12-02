@@ -1,0 +1,17 @@
+// HTML のプラグインの見た目: ビューと、タイプのアイコン。末尾で、ビューが開く右クリックのメニューを core/catalog.ts に書き足す
+import { definePluginUi } from "../../../plugin-api/ui"
+import { HTML_PLUGIN } from "."
+import { HTML, HTML_PRESENTATION } from "./html"
+import { HtmlIcon } from "./type-icon"
+import { HTML_VIEW } from "./view/ui"
+
+export const HTML_UI = definePluginUi(HTML_PLUGIN, {
+  pageTypeIcons: { [HTML.id]: <HtmlIcon /> },
+  presentationViews: { [HTML_PRESENTATION.id]: HTML_VIEW },
+})
+
+declare module "../../../core/catalog" {
+  interface ContextMenuTable {
+    "@matomezu/html:page-context": Record<string, never> // 文書の上（何も受け取らない）
+  }
+}

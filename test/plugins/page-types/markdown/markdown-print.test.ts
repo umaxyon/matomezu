@@ -1,8 +1,8 @@
-// マークダウンの印刷の決まり: 描く画像だけのブロック・行の切れ目・紙の高さで切る（markdown/print.ts）
+// マークダウンの印刷の決まり: 描く画像だけのブロック・紙の高さで切る（markdown/print.ts）
 import { describe, expect, test } from "bun:test"
-import { cutSheets, isImageBlock, lineBreaks } from "../../../../web/src/plugins/page-types/markdown/print"
+import { cutSheets, isImageBlock } from "../../../../web/src/plugins/page-types/markdown/print"
 
-describe("マークダウンの印刷の決まり（isImageBlock・lineBreaks）", () => {
+describe("マークダウンの印刷の決まり（isImageBlock）", () => {
   const image = (url = "data:image/png;base64,AA==") => ({
     kind: "image" as const,
     url,
@@ -18,21 +18,6 @@ describe("マークダウンの印刷の決まり（isImageBlock・lineBreaks）
     expect(isImageBlock(paragraph([image(), image()]))).toBe(false) // 2 つ以上は行で分ける
     expect(isImageBlock(paragraph([image(), text("説明")]))).toBe(false)
     expect(isImageBlock(paragraph([image("https://example.com/a.png")]))).toBe(false) // 描かない画像
-  })
-
-  test("切ってよい所は、どの四角にもまたがれていない四角の下端（切り上げ）", () => {
-    // 字の行 0〜20・20〜40 と、20〜60 にまたがる画像の箱: 40 は画像にまたがれるので切らない
-    expect(
-      lineBreaks(
-        [
-          { top: 0, bottom: 20.2 },
-          { top: 20.2, bottom: 40 },
-          { top: 25, bottom: 60 },
-          { top: 60, bottom: 80 },
-        ],
-        80,
-      ),
-    ).toEqual([21, 60])
   })
 })
 

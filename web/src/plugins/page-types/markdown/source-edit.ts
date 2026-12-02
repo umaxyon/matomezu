@@ -2,7 +2,7 @@
 // 送る先の原文 target の中でちょうど 1 か所になるまで前後の字を足した find と、その replace にする（ほかの変更と重なっても、変わった所だけを置き換える）。
 // 字はサロゲートペアの途中で切らない。原文が空なら丸ごと（text）。広げても 1 か所にならなければ送れない（conflict）。
 // 続けて書いた物は 1 つの画面の履歴の段にまとめる（書いている間 Writing）。間が WRITING_PAUSE_MS 空く・書く所を動かす・テキストFormから出る・送れない・ほかから原文が変わると、次は別の画面の履歴の段
-import { onlyPlace } from "./page-fields"
+import { occursOnce } from "../../base"
 
 type SourceFields = { text: string } | { find: string; replace: string }
 export type SourceEdit = { kind: "same" } | { kind: "send"; fields: SourceFields } | { kind: "conflict" }
@@ -42,7 +42,7 @@ export function sourceEdit(base: string, draft: string, target: string): SourceE
   // 前と後へ交互に 1 字ずつ広げる
   for (let left = true; ; left = !left) {
     const find = base.slice(start, end)
-    if (find !== "" && onlyPlace(target, find) !== null)
+    if (find !== "" && occursOnce(target, find))
       return { kind: "send", fields: { find, replace: draft.slice(start, draft.length - (base.length - end)) } }
     if (start === 0 && end === base.length) return { kind: "conflict" }
     if ((left && start > 0) || end === base.length) start = charBefore(base, start)
