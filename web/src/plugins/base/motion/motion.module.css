@@ -1,0 +1,6 @@
+/* 画面の動きの長さ（窓の全体に置く。各プラグインの CSS は自分で決めずにこれを読む）: --motion は出入り・開け閉めなどの動き、--motion-fast は小さな部品の動き。
+   TS で動きの終わりを待つときは、--motion と同じ値の MOTION_MS（motion.ts）を使う */
+:global(:root) {
+  --motion: 0.3s;
+  --motion-fast: 0.25s;
+}
