@@ -93,8 +93,10 @@ function RowWithdraw({
   page: string
   onWithdraw: () => void
 }) {
-  const allowed = useAllowed(action as ActionId, { page }).ok
-  return <Withdraw name={name} allowed={allowed} onWithdraw={onWithdraw} />
+  const allowed = useAllowed(action as ActionId, { page })
+  // ビジターの窓では取り消せないので、ボタンを出さない
+  if (!allowed.ok && allowed.hidden) return null
+  return <Withdraw name={name} allowed={allowed.ok} onWithdraw={onWithdraw} />
 }
 
 // 行の左の絵: 種類ごとに、スロット annotation-icon に置いたウィジェットのうち、その種類の物が描く（無ければ点）
