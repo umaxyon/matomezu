@@ -391,12 +391,23 @@ export {
 export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
+// HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
+export {
+  type HtmlDocument,
+  type HtmlElement,
+  type HtmlNode,
+  type HtmlText,
+  parseHtml,
+  visibleTextOf,
+} from "./html"
 export { MY_WORKDESK } from "./library"
 export { PAPER_IDS } from "./looks"
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
+  type LinkTarget,
+  linkTarget,
   MARKDOWN_DOCUMENT_TOKENS,
   MARKDOWN_PANE_MODES,
   type MarkdownAlign,
