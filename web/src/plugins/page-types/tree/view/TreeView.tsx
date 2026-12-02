@@ -68,10 +68,9 @@ import {
 import { GROW } from "../grow"
 import { TREE_DRAFT, TREE_EDIT_COMMIT, TREE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
-import { editorWidth, type LaidNode, marksNewlines } from "../layout"
+import { editorWidth, type LaidNode, laidArea, laidOrigin, laidPage, marksNewlines } from "../layout"
 import { LINE_SHAPE, treePath } from "../line-shape"
 import { treeRootOf } from "../node"
-import { laidArea, laidOrigin, laidPage } from "../print"
 import { NODE_SHAPE } from "../shape"
 import { NODE_SIZE } from "../size"
 import { EDIT_TOOL } from "../tools"
@@ -187,7 +186,7 @@ const Tree = memo(function Tree({
   const lineShape = settingValue(catalog, page ?? NO_HOLDER, LINE_SHAPE)
   // ページの増やす向き（可変ページでなければ NO_GROW）
   const growing = page ? growOf(catalog, page) : NO_GROW
-  // 印刷と同じ並べ方（print.ts の laidPage）で、書いている字を重ねた木を並べる
+  // 印刷と同じ並べ方（layout.ts の laidPage）で、書いている字を重ねた木を並べる
   const laid =
     page && shown
       ? laidPage(catalog, page, { setting: pageContext(catalog, page).setting, grow: growing }, shown)

@@ -3,9 +3,9 @@
 // 選んだテーマと色は、決める前から箱に重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
 // 書き換えは、箱の項目を変えるアクション item-update。断られたら閉じずに理由を出す
 
-import { useCallback, useEffect, useId, useState } from "react"
-import { type ItemProps, type MessageKey, NO_DIALOG_PREVIEW, NO_ITEM, NO_OUTERMOST } from "../../../plugin-api"
-import { type DialogProps, useActions, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
+import { useEffect, useId, useState } from "react"
+import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST } from "../../../plugin-api"
+import { type DialogProps, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
 import {
   ActionButton,
@@ -18,6 +18,7 @@ import {
   NO_SWATCHES,
   Problem,
   rowClass,
+  useDialogPreview,
   useOutermostOf,
   usePageTheme,
   usePageThemes,
@@ -41,7 +42,6 @@ export function EditBoxDialog({ args, onClose }: DialogProps<{ page: string; ite
   const box = useItem(args.page, args.item, BOX.id)
   const nestBox = useItem(args.page, args.item, NEST_BOX.id)
   const start = box !== NO_ITEM ? box.props : nestBox !== NO_ITEM ? nestBox.props : undefined
-  const { previewDialog } = useActions()
   const perform = usePerform()
   const themes = usePageThemes() // ページのタイプが使えるテーマ
   // 始めのテーマ（使えないテーマが残っていれば「ページのテーマ」から始める。データのテーマは変えない限り残す）
@@ -52,13 +52,7 @@ export function EditBoxDialog({ args, onClose }: DialogProps<{ page: string; ite
   // 色の見本: 箱の（無ければページの）テーマの代表色と塗り
   const swatches = useSwatches(theme || pageTheme, BOX_FILL)
   const changed = theme !== startTheme || color !== start?.color
-  const preview = useCallback(
-    (look: Look | null) =>
-      previewDialog(
-        look && outermost !== NO_OUTERMOST ? { outermost, item: args.item, props: look } : NO_DIALOG_PREVIEW,
-      ),
-    [outermost, args.item, previewDialog],
-  )
+  const preview = useDialogPreview<Look>(args.item)
   useEffect(() => {
     preview(changed ? { theme: theme || undefined, color } : null)
   }, [changed, theme, color, preview])

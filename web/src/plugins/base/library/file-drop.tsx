@@ -7,9 +7,9 @@ import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
 import { useT } from "../../../ui/i18n"
 import { useCatalog, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
+import { NO_ASSET, useFileAsset } from "../assets/file-asset"
+import type { PageFromFileDef } from "../assets/page-from-file"
 import { kit } from "../kit"
-import { NO_ASSET, useFileAsset } from "../scrap/file-drop"
-import type { PageFromFileDef } from "../scrap/page-from-file"
 import { useCreatePageAskingIn } from "./useCreatePageAsking"
 
 type Handlers = {

@@ -10,6 +10,7 @@ import { useResetPluginStateAt, useSetPluginStateAt } from "../../../ui/at-hooks
 import { useStageId } from "../../../ui/scope"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { reducedMotion } from "../utils/reduced-motion"
 import { SLIDE_MS } from "../window/slide"
 import { panelPageOf, RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "./state"
 
@@ -82,8 +83,7 @@ export function useSidePanelSliding(stage: string | null): boolean {
   const [settled, setSettled] = useState(stage)
   useEffect(() => {
     if (settled === stage) return
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-    const timer = setTimeout(() => setSettled(stage), reduced ? 0 : SLIDE_MS)
+    const timer = setTimeout(() => setSettled(stage), reducedMotion() ? 0 : SLIDE_MS)
     return () => clearTimeout(timer)
   }, [stage, settled])
   return stage !== settled
