@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 // SearchText は、レコード 1 件の、横断検索に使う文字（題と本文。どちらも空でありうる）
@@ -38,13 +37,7 @@ type AIList struct {
 
 // Kinds は、今の機能台帳のレコードの種類と、索引キーの宣言
 func (e *Engine) Kinds() (kinds []Kind, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.kinds()), &kinds)
 	return kinds, err
 }
@@ -56,15 +49,9 @@ func (e *Engine) AIRows(kind string, records []json.RawMessage, src Source) (row
 	if err != nil {
 		return nil, false, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	out := e.aiRows(kind, string(b))
 	if out == "null" {
 		return nil, false, nil
@@ -79,13 +66,7 @@ func (e *Engine) KeysOf(subject string, records map[string]json.RawMessage) (key
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.keysOf(subject, string(b))), &keys)
 	return keys, err
 }
@@ -96,13 +77,7 @@ func (e *Engine) SearchTextsOf(subject string, records map[string]json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.searchOf(subject, string(b))), &texts)
 	return texts, err
 }
@@ -119,13 +94,7 @@ func (e *Engine) ParentsOf(subject string, records map[string]json.RawMessage) (
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.parentsOf(subject, string(b))), &parents)
 	return parents, err
 }
@@ -137,15 +106,9 @@ func (e *Engine) UnlistedOf(subject string, records map[string]json.RawMessage, 
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	err = json.Unmarshal([]byte(e.unlisted(subject, string(b))), &ids)
 	return ids, err
 }
@@ -156,26 +119,14 @@ func (e *Engine) CheckRecords(records map[string]map[string]json.RawMessage) (ou
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.records(string(body))), &out)
 	return out, err
 }
 
 // SubjectRoles は、常駐が読む種類の役（participants・workrooms）ごとの、対象の定義の id（役を名乗る定義が無ければ入らない）
 func (e *Engine) SubjectRoles() (roles map[string]string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.roles()), &roles)
 	return roles, err
 }
@@ -189,15 +140,9 @@ type RecordBrief struct {
 // AIRecords は、AI に見せる種類 kind のレコードの一覧（トップの項目が where の値と同じ物のうち、unlisted の hide は目次に載せる物だけ・include は全部・only は載せない物だけ。
 // 種類が決めた並び）と、hide のときの載せなかった数を返す。指す先のレコードは src から引く（呼ぶ側が置き場所を止めておく）。AI に見せない種類・無い種類は ok が false
 func (e *Engine) AIRecords(kind string, records []json.RawMessage, where map[string]string, unlisted string, src Source) (rows []RecordBrief, hidden int, ok bool, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	in, err := json.Marshal(records)
 	if err != nil {
 		return nil, 0, false, err
@@ -236,13 +181,7 @@ func (e *Engine) RecordBooks(kind string, ids []string, folders []json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.recordBooks(kind, string(in), string(f))), &out)
 	return out, err
 }

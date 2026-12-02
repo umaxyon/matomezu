@@ -286,13 +286,7 @@ func rowKeys(rows []json.RawMessage) []string {
 
 // RunOnceActions は、常駐が初めて起動したときに 1 度だけ行うアクション（runsOnceAtStart）の id の並び
 func (e *Engine) RunOnceActions() (ids []string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.once()), &ids)
 	return ids, err
 }
@@ -300,13 +294,7 @@ func (e *Engine) RunOnceActions() (ids []string, err error) {
 // ActionNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、
 // 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id と、書庫からは名前だけを読むかを返す
 func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionNeeds, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.needs(action, string(args))), &needs)
 	return needs, err
 }

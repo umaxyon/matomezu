@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
+	"github.com/umaxyon/matomezu/internal/browser"
 )
 
 type updateCmd struct{}
@@ -179,7 +180,7 @@ func (u updater) versions() []foundMatomezu {
 func findAllOnPath(name string) []string {
 	var found []string
 	seen := map[string]bool{}
-	wsl := onWSL()
+	wsl := browser.OnWSL()
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
 		if dir == "" {
 			continue

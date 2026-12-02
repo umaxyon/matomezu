@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/server"
@@ -55,7 +56,18 @@ func (c *mcpCmd) Run() error {
 			}
 		}()
 	}
-	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, version, mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi}, gitBranch, host, hostSpace(host), session, sessionPid(c.SessionEndsWith, host), sessionPidSpace(c.SessionEndsWith), mcp.Meta{Session: c.MetaSession, Model: c.MetaModel}, joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)))
+	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, mcp.Options{
+		Version:     version,
+		Joining:     mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi},
+		Branch:      gitBranch,
+		Host:        host,
+		HostSpace:   hostSpace(host),
+		HostSession: session,
+		SessionPid:  sessionPid(c.SessionEndsWith, host),
+		PidSpace:    sessionPidSpace(c.SessionEndsWith),
+		Meta:        mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},
+		Note:        joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
+	})
 }
 
 // joinNotes は、MCP が AI に見せる知らせ notes のうち、空でない物を空白でつないだ物
@@ -97,22 +109,10 @@ func sessionPidSpace(endsWith string) string {
 
 // envName は MCP が参加のときに常駐へ渡す環境名（runtime.GOOS。Linux の中で WSL と分かれば wsl- を頭に付ける）
 func envName() string {
-	if onWSL() {
+	if browser.OnWSL() {
 		return "wsl-linux"
 	}
 	return runtime.GOOS
-}
-
-// onWSL は、WSL の Linux の中で動いているか
-func onWSL() bool {
-	if runtime.GOOS != "linux" {
-		return false
-	}
-	if os.Getenv("WSL_DISTRO_NAME") != "" {
-		return true
-	}
-	v, err := os.ReadFile("/proc/sys/kernel/osrelease")
-	return err == nil && strings.Contains(strings.ToLower(string(v)), "microsoft")
 }
 
 // gitBranchWait は、git のブランチを読むのを待つ長さ

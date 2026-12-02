@@ -276,6 +276,18 @@ func New() (*Engine, error) {
 	return e, nil
 }
 
+// lock は、エンジンをほかの呼び出しと重ならないように取り、返す関数で放す。放す前に、engine.js が投げた物（panic）を受け止めて err にする。
+// 使い方: 名前付きの戻り値 err を持つ関数の頭で defer e.lock(&err)()（返す関数を defer に直に渡すので、その中の recover が効く）
+func (e *Engine) lock(err *error) func() {
+	e.mu.Lock()
+	return func() {
+		if r := recover(); r != nil {
+			*err = fmt.Errorf("engine: %v", r)
+		}
+		e.mu.Unlock()
+	}
+}
+
 // Builtin は、ビルトインプラグインか
 func (e *Engine) Builtin(id string) bool {
 	return slices.Contains(e.builtin, id)
@@ -291,13 +303,7 @@ func (e *Engine) Modules() plugin.Modules {
 // closures（追加プラグインの id から依存先の id。plugin.Closures）を渡すと、その物をビルトインプラグインと依存先だけで組めるかを先に確かめ、組めなければ E326（依存先に書いていない追加プラグインを名指している）。
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
 func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	plugins := make([]any, 0, len(bundles))
 	for _, b := range bundles {
 		// CommonJS の JS を module の中で動かし、default で出したものを受け取る

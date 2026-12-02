@@ -2,58 +2,33 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 // AIPlaced は、ブックのページの id ごとの、形の描いた位置と大きさ（{id, x, y, w, h} の並び。紙の上の左上から）を返す。
 // プレゼンテーションが答えないブック・読めないブックなら null（JSON の null）
 func (e *Engine) AIPlaced(book json.RawMessage) (out json.RawMessage, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return json.RawMessage(e.placed(string(book))), nil
 }
 
 // AIPagePlaced は、ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、形の描いた位置と大きさ（{id, x, y, w, h} の並び。紙の上の左上から）を返す。
 // プレゼンテーションが答えないページ・読めないページなら null（JSON の null）
 func (e *Engine) AIPagePlaced(page json.RawMessage) (out json.RawMessage, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return json.RawMessage(e.pagePlaced(string(page))), nil
 }
 
 // AIPage は、AI に見せるページ（read_page の page）を返す。背景を持つタイプのページは、背景の形（slide）の図形の情報を見せず、背景の文字だけを background に入れる。
 // ほかのページと、読めないページは、渡したまま返す
 func (e *Engine) AIPage(page json.RawMessage) (out json.RawMessage, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return json.RawMessage(e.aiPage(string(page))), nil
 }
 
 // WarningLines は、窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする。
 // 表に無い番号・形の合わないものは捨てる（窓が作った文は使わない）
 func (e *Engine) WarningLines(warnings json.RawMessage) (out []string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.lines(string(warnings))), &out); err != nil {
 		return nil, err
 	}
@@ -66,37 +41,19 @@ func (e *Engine) AISettings(settings json.RawMessage) (out json.RawMessage, err 
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return json.RawMessage(e.settings(string(settings))), nil
 }
 
 // AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）
 func (e *Engine) AIPageOutline(page json.RawMessage) (out json.RawMessage, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return json.RawMessage(e.pageOutline(string(page))), nil
 }
 
 // AIItem は、ページ（JSON）の中の、どの深さの形も、つなぐものも、id で探した物（item）と、その物と子の形の id の全部（ids）。無ければ found が偽（core の探し方で探す）
 func (e *Engine) AIItem(page json.RawMessage, id string) (item json.RawMessage, ids []string, found bool, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	var got *struct {
 		Item json.RawMessage `json:"item"`
 		IDs  []string        `json:"ids"`
