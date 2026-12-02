@@ -5,12 +5,9 @@
 // 見張りは 2 つを前提にする: window の pointerup は、ページのビューの onPointerUp（React は根で受ける）のあとに来る。置くコマンドは、置けたら置こうとするのをやめる
 import { useEffect } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
-import { NO_PLACING } from "../../../core/stage"
-import { stageIn } from "../../../core/window"
+import { NO_PLACING, NO_STAGE } from "../../../core/stage"
 import { usePluginState, useResetPluginState } from "../../../ui/plugin-state-hooks"
-import { useStageId } from "../../../ui/scope"
-import { useReadState } from "../../../ui/store-context"
-import { useActions } from "../../../ui/view-hooks"
+import { useActions, useReadStage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { PLACES_ON_RELEASE } from "../toolbox/release"
 import { usePlacesOnRelease } from "../toolbox/use-places-on-release"
@@ -18,8 +15,7 @@ import { moveHere } from "../zoom"
 import { SCRAP_PREVIEW, SCRAP_PREVIEW_DIALOG } from "./preview"
 
 export function ScrapCarry() {
-  const stage = useStageId()
-  const read = useReadState()
+  const readStage = useReadStage()
   const actions = useActions()
   const state = usePluginState(kit, SCRAP_PREVIEW)
   const onRelease = usePlacesOnRelease()
@@ -36,8 +32,8 @@ export function ScrapCarry() {
     }
     // 離したあと（ページのビューが置いたあと）
     const released = () => {
-      const now = stageIn(read().window, stage)
-      if (now && now.placing === NO_PLACING) {
+      const now = readStage()
+      if (now !== NO_STAGE && now.placing === NO_PLACING) {
         moveHere(actions, now, shown.back)
         resetRelease()
         resetPreview()
@@ -59,6 +55,6 @@ export function ScrapCarry() {
       window.removeEventListener("blur", back)
       window.removeEventListener("keydown", onKey, { capture: true })
     }
-  }, [onRelease, shown, actions, read, stage, resetPreview, resetRelease])
+  }, [onRelease, shown, actions, readStage, resetPreview, resetRelease])
   return null
 }

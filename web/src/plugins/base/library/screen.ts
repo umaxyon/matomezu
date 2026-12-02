@@ -52,21 +52,22 @@ export const LIBRARY_OPEN = kit.defineScreenCommand({
   when: () => true,
 })
 
+// 書庫を開き、中身の一覧にフォルダ folder を出す（検索していればやめ、選んでいる行は外す）
+function openLibraryAt(ctx: ScreenCommandContext, a: CommandActions, folder: string): void {
+  const library = openLibrary(ctx, a)
+  if (library === SCREEN_REFUSED) return
+  updatePluginStateAtOf(a)(library, LIBRARY_FOLDER, () => folder)
+  const reset = resetPluginStateAtOf(a)
+  reset(library, LIBRARY_PICKED)
+  reset(library, LIBRARY_QUERY)
+}
+
 // 読めない物のフォルダを開く: 書庫を開き（書庫を開くと同じ所に出す）、中身の一覧に読めない物のフォルダを出す（ツリーに出す設定がオフでも開く。検索していればやめ、選んでいる行は外す）。
 // 読めない物が移ったときの知らせのダイアログの［見る］が呼ぶ
 export const LIBRARY_UNREADABLE_OPEN = kit.defineScreenCommand({
   id: "library-unreadable-open",
   title: "Open the unreadable folder",
-  run: (ctx, a) => {
-    const library = openLibrary(ctx, a)
-    if (library === SCREEN_REFUSED) return
-    // 検索をやめ、選んでいる行も外して、読めない物のフォルダを出す
-    const write = updatePluginStateAtOf(a)
-    write(library, LIBRARY_FOLDER, () => UNREADABLE_ID)
-    const reset = resetPluginStateAtOf(a)
-    reset(library, LIBRARY_PICKED)
-    reset(library, LIBRARY_QUERY)
-  },
+  run: (ctx, a) => openLibraryAt(ctx, a, UNREADABLE_ID),
   when: () => true,
 })
 
@@ -114,13 +115,7 @@ export const LIBRARY_SYSTEM_FOLDER_OPEN = kit.defineScreenCommand({
   title: "Open the folder in the library",
   run: (ctx, a, args: z.infer<typeof systemFolderArgs>) => {
     const folder = systemFolderRowOf(ctx, args)
-    if (folder === undefined) return
-    const library = openLibrary(ctx, a)
-    if (library === SCREEN_REFUSED) return
-    updatePluginStateAtOf(a)(library, LIBRARY_FOLDER, () => folder)
-    const reset = resetPluginStateAtOf(a)
-    reset(library, LIBRARY_PICKED)
-    reset(library, LIBRARY_QUERY)
+    if (folder !== undefined) openLibraryAt(ctx, a, folder)
   },
   when: () => true,
   accepts: (ctx, args) => systemFolderRowOf(ctx, args) !== undefined,
