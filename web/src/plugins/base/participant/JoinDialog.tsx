@@ -25,7 +25,7 @@ import { PARTICIPANT_WELCOME_DIALOG } from "./dialogs"
 import { useIsAlive, useOwnBookPages, useParticipantLive, useParticipants, usePresenceOf, useWorkrooms } from "./hooks"
 import { shownModel } from "./live"
 import styles from "./Participant.module.css"
-import { nameInUse, occupantOf, takeable } from "./workroom"
+import { type JoinMode, joinChoice, NO_SUBMIT, occupantOf, START_NEW, takeable } from "./workroom"
 
 export function ParticipantJoinDialog({ args, onClose }: DialogProps<{ participant: string }>) {
   const t = useMessages(kit)
@@ -36,8 +36,6 @@ export function ParticipantJoinDialog({ args, onClose }: DialogProps<{ participa
     </Dialog>
   )
 }
-
-type Mode = "new" | "takeover"
 
 function JoinForm({ participant, onClose }: { participant: string; onClose: () => void }) {
   const t = useMessages(kit)
@@ -53,7 +51,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   const presenceOf = usePresenceOf()
   const quiet = takeable(rooms, participants, presenceOf, isAlive, nowMs)
   const asked = quiet.find(r => r.name === first?.wantedName)
-  const [mode, setMode] = useState<Mode>(asked ? "takeover" : "new")
+  const [mode, setMode] = useState<JoinMode>(asked ? "takeover" : "new")
   const [pick, setPick] = useState<string | undefined>(asked?.id)
   // 確かめている途中の、引き継ぐワークルーム（無ければ、まだ確かめていない）
   const [confirming, setConfirming] = useState<{ target: Workroom; discardable: boolean } | undefined>(undefined)
@@ -64,9 +62,6 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   const [palette, setPalette] = useState<string | undefined>(undefined)
   const shown = palette ?? originalPalette(bird)
   const trimmed = name.trim()
-  const sameName = nameInUse(rooms, name)
-  const inUse = sameName !== undefined && !quiet.some(r => r.id === sameName.id)
-  const sameQuiet = sameName !== undefined && quiet.some(r => r.id === sameName.id) ? sameName : undefined
   const shownTitle = PALETTE_TITLES[shown as keyof typeof PALETTE_TITLES]
   const paletteName = shownTitle ? t(shownTitle) : ""
   const chosen = quiet.find(r => r.id === pick)
@@ -77,6 +72,8 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
     { record: participant },
   ).ok
   const allowedAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: "-" }, { record: participant }).ok
+  const choice = joinChoice({ mode, rooms, quiet, name, chosen, allowedNew, allowedAccept })
+  const { inUse, sameQuiet, ready } = choice
   const refused = (done: Parameters<typeof refusalMessage>[1]) =>
     showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not answer the request")) })
   const allowedCancel = useAllowedOn(PARTICIPANT_CANCEL.id, {}, { record: participant }).ok
@@ -104,12 +101,10 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   }
   // OK: 名前が引き継げるワークルームと同じ、または一覧から選んだなら、最後に確かめる
   const submit = () => {
-    if (mode === "takeover") {
-      if (chosen) setConfirming({ target: chosen, discardable: false })
-    } else if (sameQuiet) setConfirming({ target: sameQuiet, discardable: true })
-    else accept({ newWorkroom: room })
+    const { submit: does } = choice
+    if (does === START_NEW) accept({ newWorkroom: room })
+    else if (does !== NO_SUBMIT) setConfirming({ target: does.confirm, discardable: does.discardable })
   }
-  const ready = mode === "takeover" ? chosen !== undefined && allowedAccept : trimmed !== "" && !inUse && allowedNew
   if (confirming) {
     const { target, discardable } = confirming
     const stillQuiet = quiet.some(r => r.id === target.id)
