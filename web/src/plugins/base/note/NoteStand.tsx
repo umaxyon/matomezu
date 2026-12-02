@@ -6,7 +6,7 @@
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
-// 書いている間は、新しく書く伝言なら付ける先に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
+// 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -127,7 +127,8 @@ function NewNote({ stand }: { stand: NewNoteState }) {
   useEffect(() => {
     if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
   }, [recipient, stand, set])
-  useEditLock(stand.page, stand.anchors.filter(isIdAnchor))
+  // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）
+  useEditLock(stand.page, [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : stand.page)))])
   const written = stand.text.trim() !== ""
   const ready = noteSendOf(stand, undefined) !== null
   const point = () => {

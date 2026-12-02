@@ -1,5 +1,5 @@
 // マークダウンのページの鳥の道具: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き、吹き出しはその字のそばに出る。
-// 付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間だけ吹き出しを出す
+// 字に書いている間は、AI はそのページを変えられない（編集ロック）。付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間と書く所がその字の中にある間だけ吹き出しを出す
 import { testBook, testPage } from "../test/lineup"
 import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { noteText, tellStand } from "./helpers/note"
@@ -44,6 +44,17 @@ test("プレビューで字を選ぶと、その字のそばにスタンドが�
   // スタンドは選んだ字の近く（下）に立つ
   const stand = (await tellStand(page).boundingBox())!
   expect(Math.abs(stand.y - to.y)).toBeLessThan(80)
+  // 字に書いている間は、AI はそのページの原文を変えられない
+  const update = async () =>
+    (
+      await (
+        await page.request.post("/api/ai/perform", {
+          headers: ai,
+          data: { action: "@matomezu/base:page-update", args: { fields: { text: "消した" } }, on: { page: "m1" } },
+        })
+      ).json()
+    ).reason as string | undefined
+  await expect.poll(update).toBe("being-edited")
   await noteText(tellStand(page)).fill("ここは午前に")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)
@@ -57,7 +68,9 @@ test("プレビューで字を選ぶと、その字のそばにスタンドが�
   expect(TEXT.slice(span?.start, span?.end)).toBe("午後に移す")
 })
 
-test("付いた字は薄く塗る。ソースだけの並べ方では、付いた字に乗せている間だけ吹き出しが出る", async ({ page }) => {
+test("付いた字は薄く塗る。ソースだけの並べ方では、付いた字に乗せている間と、書く所がその字の中にある間だけ吹き出しが出る", async ({
+  page,
+}) => {
   await joinedAiAuth()
   await page.goto(BOOK_SCREEN_URL)
   await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")
@@ -82,5 +95,11 @@ test("付いた字は薄く塗る。ソースだけの並べ方では、付い�
   await page.mouse.move(word.from.x + 4, word.from.y)
   await expect(bubble).toBeVisible()
   await page.mouse.move(word.from.x, word.from.y + 200)
+  await expect(bubble).toHaveCount(0)
+  // 書く所がその字の中にある間も出る
+  await page.mouse.click(word.from.x + 4, word.from.y)
+  await page.mouse.move(word.from.x, word.from.y + 200)
+  await expect(bubble).toBeVisible()
+  await page.keyboard.press("ControlOrMeta+End")
   await expect(bubble).toHaveCount(0)
 })

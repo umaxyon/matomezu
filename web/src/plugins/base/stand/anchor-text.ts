@@ -5,6 +5,7 @@ import { followSpan, GONE, type TextSpan, textChanges } from "../../../core/text
 export interface AnchorText {
   text: string // 描いた字（ページのフィールドの、描いたときの文字列）
   stands: "always" | "hover" // スタンドの立て方
+  caret?: number // 書く所（描いた字の位置。字を書いている間だけ。hover のスタンドは、書く所が字の中にある間も立てる）
   rangesOf(span: TextSpan): readonly Range[] // 描いた字の位置のスパンの字を描いた所（行ごとなど、いくつにも分かれる。描いていなければ空）
   spanOf(range: Range): TextSpan | typeof NO_SPAN // 要素の中の Range の字の、描いた字の位置のスパン（描いた字に当たらなければ NO_SPAN）
 }

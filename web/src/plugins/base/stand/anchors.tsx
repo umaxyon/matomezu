@@ -404,7 +404,7 @@ export function StandAt({
   )
 }
 
-// 乗せている間だけ立てる字のアンカー（hover）にだけ描いた物のスタンドで、ポインタがその字の上にもスタンドの上にも無いか（ほかの物は、いつも false）
+// 乗せている間だけ立てる字のアンカー（hover）にだけ描いた物のスタンドで、ポインタがその字の上にもスタンドの上にも無く、書く所もその字の中に無いか（ほかの物は、いつも false）
 function usePointerAway(
   ctx: StandContext | null,
   anchors: readonly Anchor[],
@@ -416,6 +416,20 @@ function usePointerAway(
     const places = ctx ? anchors.map(a => placeOf(ctx.anchors, a)) : []
     return places.length > 0 && places.every(p => p?.hover)
   }, [ctx, anchors, version])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 字のアンカーが知らせ直すたび（version）に見直す
+  const caretIn = useMemo(
+    () =>
+      ctx !== null &&
+      anchors.some(
+        a =>
+          !isIdAnchor(a) &&
+          ctx.anchors.texts(a.field).some(held => {
+            const drawn = held.caret === undefined ? GONE : held.toDrawn(a)
+            return held.caret !== undefined && drawn !== GONE && held.caret >= drawn.start && held.caret <= drawn.end
+          }),
+      ),
+    [ctx, anchors, version],
+  )
   const [away, setAway] = useState(true)
   useEffect(() => {
     if (!ctx || !hoverOnly) return
@@ -433,7 +447,7 @@ function usePointerAway(
     document.addEventListener("pointermove", onMove, true)
     return () => document.removeEventListener("pointermove", onMove, true)
   }, [ctx, anchors, hoverOnly, stand])
-  return hoverOnly && away
+  return hoverOnly && away && !caretIn
 }
 
 // スパンの字を薄く塗る名前（CSS の ::highlight() で色を付ける。anchors.module.css）
