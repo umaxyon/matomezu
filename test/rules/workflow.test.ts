@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, posix } from "node:path"
 import { e2eEntries, e2eReads, e2eTrace } from "../../scripts/e2e-reads"
+import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
 // 単体のテストの置き場: test の直下は全体を見張るテストだけ。test/<クレート> はそのクレート（かその置き場の手伝い）を、test/plugins/<置き場> はそのプラグインを、test/scripts は scripts のスクリプトを、test/clients/<AI の名前> はその AI ごとの部品を読む
@@ -84,6 +85,12 @@ test("e2e は web/src の値を読まない（型は読んでよい。e2e が読
   expect(reached.has("test/lineup.ts")).toBe(true)
   expect(intoSrc.filter(i => i.typeOnly).length).toBeGreaterThan(0)
   expect(intoSrc.filter(i => !i.typeOnly).map(i => `${i.from}: ${i.to}`)).toEqual([])
+})
+
+// e2e は web/src の値を読まないので、画面と取り決めた値は e2e の側に写して持つ。写しが元とずれると、e2e の見張りが黙って空振りする
+test("e2e が写して持つ web/src の値は、元と同じ", () => {
+  const watch = readFileSync(join(ROOT, "e2e/helpers/watch.ts"), "utf8")
+  expect(watch).toContain(`const STOPPED_VIEW_LOG = ${JSON.stringify(STOPPED_VIEW_LOG)}`)
 })
 
 // 取り込みのキューは、差分が e2e の読まない物だけなら e2e を流さない。e2e が読む物は、相対の import とリポジトリからのパスの文字列を辿って決める（scripts/e2e-reads.ts）。
