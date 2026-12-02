@@ -1,6 +1,6 @@
 // ほかのホストの行の中身: ペアリングしたホストのレコードに、常駐だけが持つ様子（つながっているか・出す名前など）をホスト id で重ねる。
 // ホスト id から見せる鍵の印（shownHostKey）も置く
-import type { PairedHost } from "./pairing"
+import type { PairedHost } from "../pairing"
 
 // 常駐だけが持つ様子（base の PeerLive）の、行に使う所
 interface LiveName {

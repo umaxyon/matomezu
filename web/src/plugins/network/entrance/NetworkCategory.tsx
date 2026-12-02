@@ -7,8 +7,8 @@
 // 一番下に、ほかのマシンのブラウザから使うかの項目と、入のときの行（LanEntrance.tsx）。つなぐが切でこちらが入なら、WSLプロキシの札とファイアウォールの行はこの項目の下に出す
 // （1 回の許可で、ホストどうしの入口と画面の入口の両方のポートを許可する）
 import { useState } from "react"
-import { type LISTED_WORKROOMS, NOT_SET } from "../../plugin-api"
-import { type UserSettingControlProps, useActions, useMessages, useSettings } from "../../plugin-api/ui"
+import { type LISTED_WORKROOMS, NOT_SET } from "../../../plugin-api"
+import { type UserSettingControlProps, useActions, useMessages, useSettings } from "../../../plugin-api/ui"
 import {
   ActionButton,
   Choices,
@@ -27,13 +27,13 @@ import {
   useAskHosts,
   useHostStatus,
   useUserNameGuard,
-} from "../base/ui"
-import { PORT_REPICK_DIALOG } from "./dialogs"
-import { shownHostKey } from "./hosts"
-import { kit } from "./kit"
+} from "../../base/ui"
+import { PORT_REPICK_DIALOG } from "../dialogs"
+import { kit } from "../kit"
+import { shownHostKey } from "../other-hosts/hosts"
+import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "../settings"
 import { CopyButton, LanEntranceRows } from "./LanEntrance"
 import styles from "./NetworkCategory.module.css"
-import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
 export function NetworkCategory() {
   const t = useMessages(kit)

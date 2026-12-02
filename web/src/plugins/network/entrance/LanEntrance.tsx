@@ -5,7 +5,7 @@
 // ブラウザの一覧のダイアログ: 画面 cookie を持つブラウザ（このマシンの物も）の、名前・開いた所・最後に使った時刻と［取り消す］。
 // どちらのダイアログも設定のダイアログから開くので（ダイアログは 1 つだけ）、閉じたら設定の「ネットワーク」に戻る
 import { useEffect, useState } from "react"
-import { type DialogProps, type UserSettingControlProps, useActions, useMessages } from "../../plugin-api/ui"
+import { type DialogProps, type UserSettingControlProps, useActions, useMessages } from "../../../plugin-api/ui"
 import {
   ActionButton,
   type BrowserCode,
@@ -24,9 +24,9 @@ import {
   useCopied,
   useHostStatus,
   useOpenSettings,
-} from "../base/ui"
-import { BROWSER_CODE_DIALOG, BROWSERS_IN_USE_DIALOG, PORT_REPICK_DIALOG } from "./dialogs"
-import { kit } from "./kit"
+} from "../../base/ui"
+import { BROWSER_CODE_DIALOG, BROWSERS_IN_USE_DIALOG, PORT_REPICK_DIALOG } from "../dialogs"
+import { kit } from "../kit"
 import styles from "./LanEntrance.module.css"
 
 const TICK_MS = 1000

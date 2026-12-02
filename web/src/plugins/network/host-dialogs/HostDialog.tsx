@@ -1,10 +1,10 @@
 // ペアリングしたホストについてのダイアログの枠 HostDialog: 頭にホスト（ホストエイリアス）。
 // ホストが居なくなっていれば、すぐ閉じる
 import { type ReactNode, useEffect } from "react"
-import { Dialog, EmojiText, type PeerLive } from "../base/ui"
-import type { HostRow } from "./hosts"
-import styles from "./Pairing.module.css"
-import { usePairedHostRow } from "./useHostRows"
+import { Dialog, EmojiText, type PeerLive } from "../../base/ui"
+import type { HostRow } from "../other-hosts/hosts"
+import { usePairedHostRow } from "../other-hosts/useHostRows"
+import styles from "../Pairing.module.css"
 
 export function HostDialog({
   pairedHost,

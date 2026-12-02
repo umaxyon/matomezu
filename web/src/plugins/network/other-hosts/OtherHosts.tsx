@@ -5,9 +5,9 @@
 // ▸ を押すと行を開き、相手のワークルームの行（名前と作業中・空き、AI が生きていなければ薄くして応答なし。常駐が持つ相手の一覧の写しから。見るだけ）を出す。つながっていなければ「つながっていません」だけ。
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
 import { useEffect, useState } from "react"
-import { NO_STATE } from "../../plugin-api"
-import { useActions, useMessages, useSetPluginStateById, useSettings } from "../../plugin-api/ui"
-import { NO_AVATAR, OUTBOX_LETTER_WRITE_DIALOG } from "../base"
+import { NO_STATE } from "../../../plugin-api"
+import { useActions, useMessages, useSetPluginStateById, useSettings } from "../../../plugin-api/ui"
+import { NO_AVATAR, OUTBOX_LETTER_WRITE_DIALOG } from "../../base"
 import {
   AvatarView,
   Band,
@@ -20,15 +20,15 @@ import {
   useAskHosts,
   useOutboxLetterWritable,
   WriteMailIcon,
-} from "../base/ui"
-import { PICKED_STATE } from "./control-center-ids"
-import { CLEAN_UP_HOSTS_DIALOG, HELD_MESSAGES_DIALOG, PAIRING_DIALOG } from "./dialogs"
+} from "../../base/ui"
+import { PICKED_STATE } from "../control-center-ids"
+import { CLEAN_UP_HOSTS_DIALOG, HELD_MESSAGES_DIALOG, PAIRING_DIALOG } from "../dialogs"
+import { EnvelopeIcon, EyeHiddenIcon, UnpairIcon } from "../icons"
+import { kit } from "../kit"
+import { PAIRED_HOST } from "../pairing"
+import { CONNECT_HOSTS } from "../settings"
 import { notConnected } from "./hosts"
-import { EnvelopeIcon, EyeHiddenIcon, UnpairIcon } from "./icons"
-import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
-import { PAIRED_HOST } from "./pairing"
-import { CONNECT_HOSTS } from "./settings"
 import { useHostRows } from "./useHostRows"
 
 // 行のアバターの大きさ（上の参加者リストの鳥と同じ。px）

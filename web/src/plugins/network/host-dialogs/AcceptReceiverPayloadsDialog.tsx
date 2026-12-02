@@ -1,9 +1,9 @@
 // ほかのホストのプラグインメッセージ（レシーバー宛ての 1 通）を許可する確かめ: ホストと、何が変わるかの一言、
 // キャンセル・許可する。ホストが居なくなっていれば、すぐ閉じる
-import { type DialogProps, useActions, useMessages } from "../../plugin-api/ui"
+import { type DialogProps, useActions, useMessages } from "../../../plugin-api/ui"
+import { kit } from "../kit"
+import { PAIRED_HOST_RECEIVER_PAYLOADS_SET } from "../pairing"
 import { HostConfirm } from "./HostConfirm"
-import { kit } from "./kit"
-import { PAIRED_HOST_RECEIVER_PAYLOADS_SET } from "./pairing"
 
 export function AcceptReceiverPayloadsDialog({ args, onClose }: DialogProps<{ pairedHost: string }>) {
   const t = useMessages(kit)

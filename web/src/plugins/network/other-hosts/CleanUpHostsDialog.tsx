@@ -1,12 +1,12 @@
 // つながらないホストを片付けるダイアログ（「ほかのホスト」の見出しの右のアイコンから開く）: つながっていないペアリングしたホストの行（チェック・ホストエイリアス・最後につながった時刻）。
 // 最後につながってから 7 日より経った物（hosts.ts の staleIds）には、開いたときにチェックを付けておく。［解く］で、チェックした物のペアリングを 1 つずつ解く（相手にも知らせる）
 import { useState } from "react"
-import { type DialogProps, useActions, useMessages } from "../../plugin-api/ui"
-import { ActionButton, Dialog, Elapsed, EmojiText } from "../base/ui"
+import { type DialogProps, useActions, useMessages } from "../../../plugin-api/ui"
+import { ActionButton, Dialog, Elapsed, EmojiText } from "../../base/ui"
+import { kit } from "../kit"
+import styles from "../Pairing.module.css"
+import { PAIRED_HOST_REMOVE } from "../pairing"
 import { notConnected, staleIds } from "./hosts"
-import { kit } from "./kit"
-import styles from "./Pairing.module.css"
-import { PAIRED_HOST_REMOVE } from "./pairing"
 import { useHostRows } from "./useHostRows"
 
 export function CleanUpHostsDialog({ onClose }: DialogProps) {

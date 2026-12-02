@@ -2,7 +2,7 @@
 // 覚えたポートがこのホストで使われているときと、WSLプロキシの待つ Windows で使われているとき（WSLプロキシもその番号で待ち直す）に開く。
 // 設定のダイアログから開くので（ダイアログは 1 つだけ）、どちらで閉じても設定の「ネットワーク」に戻る。入口がもう使われていない様子なら、すぐ戻る
 import { useEffect, useState } from "react"
-import { type DialogProps, useMessages } from "../../plugin-api/ui"
+import { type DialogProps, useMessages } from "../../../plugin-api/ui"
 import {
   ActionButton,
   Dialog,
@@ -12,8 +12,8 @@ import {
   useAskHosts,
   useHostStatus,
   useOpenSettings,
-} from "../base/ui"
-import { kit } from "./kit"
+} from "../../base/ui"
+import { kit } from "../kit"
 import styles from "./NetworkCategory.module.css"
 
 type RepickedEntrance = "hosts" | "lan"

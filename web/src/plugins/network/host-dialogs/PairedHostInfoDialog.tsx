@@ -1,14 +1,14 @@
 // ペアリングしたホストの様子のダイアログ（詳しい所の歯車から開く）: つながっているか・つながっていなければ最後につながった時刻（常駐間通信プロトコルの版が合わないときは、その下に一言）、待ち受けアドレス、鍵の印（覚えた鍵と合わない相手が答えたときは、その横に一言）、
 // そのホストから届く AI ラリーの回数制限（利用者が替える）。
 // ホストが居なくなっていれば、すぐ閉じる
-import { type DialogProps, useMessages } from "../../plugin-api/ui"
-import { ActionButton, Elapsed, NOT_TOLD } from "../base/ui"
+import { type DialogProps, useMessages } from "../../../plugin-api/ui"
+import { ActionButton, Elapsed, NOT_TOLD } from "../../base/ui"
+import { kit } from "../kit"
+import { shownHostKey } from "../other-hosts/hosts"
+import styles from "../other-hosts/OtherHosts.module.css"
+import { ProtocolWarning } from "../other-hosts/ProtocolWarning"
+import pairingStyles from "../Pairing.module.css"
 import { HostDialog } from "./HostDialog"
-import { shownHostKey } from "./hosts"
-import { kit } from "./kit"
-import styles from "./OtherHosts.module.css"
-import pairingStyles from "./Pairing.module.css"
-import { ProtocolWarning } from "./ProtocolWarning"
 import { RallyLimitField } from "./RallyLimitField"
 
 export function PairedHostInfoDialog({ args, onClose }: DialogProps<{ pairedHost: string }>) {
