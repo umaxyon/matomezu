@@ -746,7 +746,7 @@ type NoneKeys<T> = T extends unknown
   ? {
       [K in keyof T]-?: string extends K
         ? never
-        : {} extends Pick<T, K>
+        : Partial<Pick<T, K>> extends Pick<T, K>
           ? K
           : unknown extends T[K]
             ? never
