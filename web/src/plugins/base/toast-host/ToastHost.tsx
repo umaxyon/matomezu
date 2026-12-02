@@ -8,6 +8,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import styles from "./ToastHost.module.css"
 
 // トーストを出しておく時間（ms）。null は時間では消さない
@@ -49,7 +50,9 @@ function Marquee({ toast }: { toast: Toast }) {
         if (e.target === e.currentTarget) dismissToast(toast.id)
       }}
     >
-      <span className={styles.flow}>{t(toast.message, toast.params)}</span>
+      <span className={styles.flow}>
+        <EmojiText text={t(toast.message, toast.params)} />
+      </span>
     </div>
   )
 }
@@ -71,8 +74,12 @@ function ToastView({ toast }: { toast: Toast }) {
       role={toast.kind === "info" || toast.kind === "success" ? "status" : "alert"}
       onClick={() => dismissToast(toast.id)}
     >
-      {t(toast.message, toast.params)}
-      {toast.detail && <span className={styles.detail}>{t(toast.detail.message, toast.detail.params)}</span>}
+      <EmojiText text={t(toast.message, toast.params)} />
+      {toast.detail && (
+        <span className={styles.detail}>
+          <EmojiText text={t(toast.detail.message, toast.detail.params)} />
+        </span>
+      )}
     </button>
   )
 }

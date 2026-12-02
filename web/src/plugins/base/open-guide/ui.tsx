@@ -10,6 +10,7 @@ import { defineWidget } from "../../../ui/layout"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { useRedeemCode } from "../host/ui"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import { useReloadWindow } from "../update/hooks"
 import { useCopied, useMatomezuCommand, useWindowTitle } from "../window-io/hooks"
 import styles from "./OpenGuide.module.css"
@@ -57,7 +58,7 @@ function CodeEntry() {
         )}
       </p>
       <form className={styles.code} onSubmit={submit}>
-        <input
+        <TextField
           className={styles.codeInput}
           value={code}
           onChange={e => setCode(e.target.value)}

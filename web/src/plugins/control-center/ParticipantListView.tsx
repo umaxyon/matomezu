@@ -11,6 +11,7 @@ import {
   Band,
   CrownIcon,
   MailNotice,
+  OneLineText,
   Panel,
   PendingBalloon,
   useContextGauge,
@@ -72,7 +73,7 @@ export function ParticipantListView() {
                 )}
                 <span className={styles.who}>
                   <span className={styles.nameLine}>
-                    <span className={styles.name}>{row.room.name}</span>
+                    <OneLineText className={styles.name} text={row.room.name} />
                     {row.state === "unknown" && row.admin ? (
                       <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
                         <CrownIcon width={14} />

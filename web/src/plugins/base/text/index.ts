@@ -1,5 +1,7 @@
 // 文字: 文字の項目と寸法（fields.ts）・幅と折り返し（text.ts）と、本文の装飾（rich.ts。太字と文字の色）・base の文字の色（colors.ts）・ブックと利用者の文字の色の上書き（text-colors.ts）
 
+export { TEXT_ASSIST_OPEN, textAssistCommand } from "./assist-command"
+export { TEXT_ASSIST_STATE } from "./assist-state"
 export {
   BLOCK_RULE,
   type Block,
@@ -34,6 +36,8 @@ export {
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
+export { EMOJI_SET, EMOJI_SET_NOTO, USER_EMOJI_SET } from "./emoji-set"
+export { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
 export {
   clampRich,
   NEWLINE_MARK,
@@ -65,3 +69,4 @@ export {
   textPatch,
   textProps,
 } from "./text-fields"
+export { inTextAssist } from "./text-target"

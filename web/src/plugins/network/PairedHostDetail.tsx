@@ -3,7 +3,7 @@
 // 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」（ユーザーに替えるときは確かめのダイアログ）。
 // 右下にペアリングを解くアイコン（ワークルームの退室と同じ置き方。押すと確かめのダイアログ）
 import { useActions, useAllowedOn, useMessages } from "../../plugin-api/ui"
-import { Choices, ChoiceText, GearIcon, IconButton, TextAround, Tip } from "../base/ui"
+import { Choices, ChoiceText, EmojiText, GearIcon, IconButton, TextAround, Tip } from "../base/ui"
 import { ACCEPT_RECEIVER_PAYLOADS_DIALOG, AS_USER_DIALOG, PAIRED_HOST_INFO_DIALOG, UNPAIR_DIALOG } from "./dialogs"
 import { usePairedHostRow } from "./HostDialog"
 import { EyeHiddenIcon, EyeIcon, UnpairIcon } from "./icons"
@@ -36,7 +36,7 @@ export function PairedHostDetail({ id }: { id: string }) {
   return (
     <div className={styles.detail}>
       <h2 className={styles.title}>
-        {row.label}
+        <EmojiText text={row.label} />
         <span
           className={styles.dot}
           data-connected={row.live?.state === "connected"}

@@ -21,6 +21,7 @@ import { FOOTER_MENU_SLOTS } from "../footer-menu/footer-menu"
 import { FooterMenuContext } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
+import { OneLineText } from "../text/OneLineText"
 import { useBottomHover } from "../workspace/bottom-hover"
 import styles from "./BookName.module.css"
 import { BOOK_NAME_HEAD } from "./head"
@@ -99,7 +100,7 @@ export function BookName() {
           title={title || undefined}
           onClick={show}
         >
-          {title}
+          <OneLineText className={styles.triggerText} text={title} />
         </button>
       </div>
       <FooterMenu

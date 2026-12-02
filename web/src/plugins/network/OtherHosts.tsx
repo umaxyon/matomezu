@@ -16,6 +16,7 @@ import {
   IconButton,
   LineIcon,
   NO_HOST_PEERS,
+  OneLineText,
   Panel,
   type PeerLive,
   useAskHosts,
@@ -123,7 +124,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   aria-label={row.live?.state === "connected" ? t("Connected") : t("Not connected")}
                 />
                 <AvatarView asset={row.record.avatar ?? NO_AVATAR} size={AVATAR_SIZE} />
-                <span className={styles.name}>{row.userLabel}</span>
+                <OneLineText className={styles.name} text={row.userLabel} />
                 {row.record.listed === "hidden" ? (
                   <span className={styles.hidden} role="img" aria-label={t("Hidden from the host list for AIs")}>
                     <EyeHiddenIcon size={12} />
@@ -170,7 +171,7 @@ function Workrooms({ live }: { live: PeerLive | undefined }) {
     <ul className={styles.rooms} aria-label={t("Workrooms of {name}", { name: live.label })}>
       {live.workrooms.map(w => (
         <li key={w.name} className={styles.room} data-lapsed={w.alive === "lapsed"}>
-          <span className={styles.roomName}>{w.name}</span>
+          <OneLineText className={styles.roomName} text={w.name} />
           {w.activity === "unknown" && w.alive !== "lapsed" ? null : (
             <span className={styles.activity}>
               {[
