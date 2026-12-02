@@ -1,4 +1,4 @@
-// ストーリーの地図の描き方の寸法と計算（倍率 1 の面の上の px）: 目の大きさ・ストーリーカードの置き場・点のある目・矢印の両端
+// ストーリーの地図の描き方の寸法と計算（倍率 1 の面の上の px）: 目の大きさ・倍率・全体を見せる倍率と位置・ストーリーカードの置き場・点のある目・矢印の両端
 import { type Cell, STORY_MAP_COLUMNS, STORY_MAP_ROWS } from "./story-map"
 
 export const CELL_W = 180 // 目の幅
@@ -15,6 +15,34 @@ export const ZOOM_MAX = 1.5
 const ZOOM_STEP = 0.1
 export const zoomed = (zoom: number, steps: number): number =>
   Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom + steps * ZOOM_STEP)) * 10) / 10
+
+// 右の枠の幅: はじめの幅と、境目のドラッグで変えられる範囲（地図の側にも最小の幅を残す）。at は並べた枠の左から境目まで、length は並べた枠の幅
+export const SIDE_W = 340
+const SIDE_MIN = 260
+const MAP_MIN = 240
+export const sideWidthAt = (at: number, length: number): number =>
+  Math.round(Math.max(SIDE_MIN, Math.min(length - MAP_MIN, length - at)))
+
+// 全体を見せる: 目 cells（ストーリーのある目）が全部、広さ view の窓に収まる倍率（刻みに切り下げ、範囲に収める）と、
+// 収めた目の真ん中を窓の真ん中に置くスクロールの位置。目が無ければ undefined
+export function fitView(
+  cells: readonly Cell[],
+  view: { w: number; h: number },
+): { zoom: number; left: number; top: number } | undefined {
+  if (cells.length === 0) return undefined
+  const x0 = Math.min(...cells.map(c => c.x)) * CELL_W
+  const y0 = Math.min(...cells.map(c => c.y)) * CELL_H
+  const w = (Math.max(...cells.map(c => c.x)) + 1) * CELL_W - x0
+  const h = (Math.max(...cells.map(c => c.y)) + 1) * CELL_H - y0
+  const raw = Math.min(view.w / w, view.h / h)
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.floor(raw / ZOOM_STEP + 1e-9) * ZOOM_STEP))
+  const z = Math.round(zoom * 10) / 10
+  return {
+    zoom: z,
+    left: Math.max(0, x0 * z - (view.w - w * z) / 2),
+    top: Math.max(0, y0 * z - (view.h - h * z) / 2),
+  }
+}
 
 export interface Rect {
   x: number

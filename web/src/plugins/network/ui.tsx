@@ -4,9 +4,6 @@
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { defineBookmarks, defineSettingsCategory } from "../base/ui"
 import { NETWORK_PLUGIN } from "."
-import { AcceptReceiverPayloadsDialog } from "./AcceptReceiverPayloadsDialog"
-import { AsUserDialog } from "./AsUserDialog"
-import { CleanUpHostsDialog } from "./CleanUpHostsDialog"
 import { BELOW_PARTICIPANTS, PICKED_DETAIL } from "./control-center-ids"
 import {
   ACCEPT_RECEIVER_PAYLOADS_DIALOG,
@@ -21,19 +18,28 @@ import {
   PORT_REPICK_DIALOG,
   UNPAIR_DIALOG,
 } from "./dialogs"
-import { HeldMessagesDialog } from "./HeldMessagesDialog"
+import {
+  BrowserCodeDialog,
+  BrowsersInUseDialog,
+  ConnectHostsSetting,
+  HostNameSetting,
+  LanEntranceSetting,
+  ListedWorkroomsSetting,
+  NetworkCategory,
+  PortRepickDialog,
+} from "./entrance/ui"
+import {
+  AcceptReceiverPayloadsDialog,
+  AsUserDialog,
+  HeldMessagesDialog,
+  PairedHostInfoDialog,
+  UnpairDialog,
+} from "./host-dialogs/ui"
 import { kit } from "./kit"
-import { BrowserCodeDialog, BrowsersInUseDialog, LanEntranceSetting } from "./LanEntrance"
-import { ConnectHostsSetting, HostNameSetting, ListedWorkroomsSetting, NetworkCategory } from "./NetworkCategory"
-import { OtherHosts } from "./OtherHosts"
-import { PairedHostDetail } from "./PairedHostDetail"
-import { PairedHostInfoDialog } from "./PairedHostInfoDialog"
-import { PairingDialog } from "./PairingDialog"
-import { PairingRequestBookmarks, PairingRequestDialog, PairingRequestWatch } from "./PairingRequest"
-import { PortRepickDialog } from "./PortRepickDialog"
+import { CleanUpHostsDialog, OtherHosts, PairedHostDetail } from "./other-hosts/ui"
+import { PairingDialog, PairingRequestBookmarks, PairingRequestDialog, PairingRequestWatch } from "./pair-requests/ui"
 import { PAIRED_HOST } from "./pairing"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
-import { UnpairDialog } from "./UnpairDialog"
 
 const NETWORK_CATEGORY = defineSettingsCategory({
   id: kit.name("settings"),

@@ -2,12 +2,12 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen } from "@testing-library/react"
 import { TOAST_HOST } from "../../../web/src/plugins/base/toast-host/ui"
-import { renderScreen } from "../../ui/support"
+import { renderScreen } from "../../screen"
 
 afterEach(cleanup)
 
 test("トーストは画面の下に出て、押すと消える", () => {
-  const store = renderScreen()
+  const store = renderScreen({ books: [] })
   expect(TOAST_HOST.slots).toEqual(["root"])
   act(() => {
     store.actions.showToast({ kind: "warn", message: "@matomezu/base:Could not undo" })
@@ -20,7 +20,7 @@ test("トーストは画面の下に出て、押すと消える", () => {
 })
 
 test("トーストの原因（detail）は 2 行目に出す", () => {
-  const store = renderScreen()
+  const store = renderScreen({ books: [] })
   act(() => {
     store.actions.showToast({
       kind: "warn",

@@ -20,7 +20,7 @@ import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK, LOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
-import { PageProblemsView, usePageProblems } from "../page-tabs/PageProblems"
+import { PageProblemsView, usePageProblems } from "../pages/PageProblems"
 import { TextField } from "../text/TextField"
 import { changeWithLock } from "../utils/lock"
 import { titleTaken } from "../utils/refusal"

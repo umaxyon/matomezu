@@ -1,4 +1,4 @@
-// ワークルームの鳥（control-center/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない
+// ワークルームの鳥（control-center/participants/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない
 import { afterEach, expect, setSystemTime, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import {
@@ -12,7 +12,7 @@ import {
   type WorkroomRow,
 } from "../../../web/src/plugins/base"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
-import { Bird } from "../../../web/src/plugins/control-center/Bird"
+import { Bird } from "../../../web/src/plugins/control-center/participants/Bird"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"

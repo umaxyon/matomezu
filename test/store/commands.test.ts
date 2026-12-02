@@ -1,15 +1,22 @@
 import { describe, expect, test } from "bun:test"
+import { USER } from "../../web/src/core/actor"
+import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import { NO_STATE } from "../../web/src/core/def/plugin-state"
 import { defineMessages } from "../../web/src/core/i18n/messages"
+import type { Book } from "../../web/src/core/schema/book"
+import { NO_PAPER, NO_PLACING, NOTHING_OPENED, shownPageId } from "../../web/src/core/stage"
+import { NO_TOOL } from "../../web/src/core/tools"
 import { screenOf } from "../../web/src/core/window"
+import { stageView, toolOf } from "../../web/src/core/workspace"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
-import { isActive, isEnabled, isShown, screenCommandContext } from "../../web/src/store/commands"
-import { screensOf, updatePluginStateAtOf } from "../../web/src/store/commands/def"
+import { commandContext, isActive, isEnabled, isShown, screenCommandContext } from "../../web/src/store/commands"
+import { NO_BOOK, NO_PAGE, screensOf, updatePluginStateAtOf } from "../../web/src/store/commands/def"
+import { NO_DIALOG } from "../../web/src/store/dialogs"
 import { pluginKit } from "../../web/src/store/kit"
 import { definePlugin } from "../../web/src/store/plugin"
 import { createMatomezuInstance } from "../../web/src/store/store"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { newStore, sequence, showFirstBook, shown } from "../support"
+import { CORE_CATALOG, newStore, pageOf, sequence, showFirstBook, shown } from "../support"
 
 describe("コマンドを出すかは、呼んだ場所の様子で決まる", () => {
   test("分割していなければ分割を出し、分割していれば、やめると閉じるを出す", () => {
@@ -315,4 +322,40 @@ describe("accepts は、呼ぶ引数が分かっているときだけ呼ばれ�
     expect(command("s1", "@x/pick:pick", { item: "ok" })).toBe(true)
     expect(seen).toEqual(["no", "ok", "run"])
   })
+})
+
+test("コマンドに見せるステージは、プラグインに見せるステージと同じ物", () => {
+  const store = newStore()
+  const state = store.state.getState()
+  const stage = screenOf(state.window).stages.find(s => s.id === "s1")!
+  const tool = toolOf(store.catalog.core, screenOf(state.window), "s1", state, USER)
+  expect(
+    commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")?.stage,
+  ).toEqual(stageView(store.catalog.core, stage, tool))
+})
+
+test("コマンドの文脈の page は、開いているページ（ブックの並びの中のページと同じ物）", () => {
+  const state = newStore().state.getState()
+  const ctx = commandContext(CORE_CATALOG, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")!
+  const page = shownPageId(ctx.stage.opened)
+  expect(page).not.toBe(NO_PAGE)
+  expect(ctx.book).not.toBe(NO_BOOK)
+  expect(ctx.page).toBe(pageOf(ctx.book as Book, page))
+})
+
+test("何も開いていないステージのコマンドの文脈は、開いている物・置こうとしている物・道具・book・page・ダイアログ・右クリックのメニューも none", () => {
+  const ctx = commandContext(
+    CORE_CATALOG,
+    NO_CONTROL_CENTER,
+    USER,
+    newStore({ books: [] }).state.getState(),
+    "s1",
+    "@matomezu/base:stage-split",
+  )!
+  expect(ctx.stage.opened).toBe(NOTHING_OPENED)
+  expect([ctx.stage.placing, ctx.stage.tool]).toEqual([NO_PLACING, NO_TOOL])
+  expect([ctx.book, ctx.page]).toEqual([NO_BOOK, NO_PAGE])
+  expect([ctx.dialog, ctx.contextMenuOpen]).toEqual([NO_DIALOG, false])
+  expect(ctx.controlCenter).toBe(NO_CONTROL_CENTER)
+  expect(ctx.toPaper({ x: 0, y: 0 })).toBe(NO_PAPER)
 })

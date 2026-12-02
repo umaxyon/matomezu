@@ -17,8 +17,8 @@ import { MatomezuProvider } from "../../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
 import { blocksOf, NEST_BOX } from "../../../boxes"
 import { drawingPage, testBook } from "../../../lineup"
+import { writeRich } from "../../../rich-input"
 import { placedOf, savedRows, showFirstBook } from "../../../support"
-import { writeRich } from "../../../ui/rich-input"
 
 afterEach(cleanup)
 

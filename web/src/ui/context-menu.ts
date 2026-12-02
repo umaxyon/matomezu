@@ -8,30 +8,9 @@ import { isShown } from "../store/commands"
 import type { MenuOpens } from "../store/context-menus"
 import { editableOf } from "./editable"
 import { type AnchorMenuCommandId, type ContextMenuEntry, SEPARATOR, tidySeparators } from "./layout"
+import { openOnRightRelease, rightPressSuppressed, suppressRightPress } from "./right-press"
 import { useAt } from "./scope"
 import { useInstance, useLayout, useMatomezuState, useStoreActions } from "./store-context"
-
-// 右ボタンの押し続け: ブラウザが右クリックを知らせるのは、Windows では離したとき、Mac・Linux では押したとき。
-// 右ボタンを押している間に開こうとしたメニューは待たせ、離したときに開く（どの OS でも離したときに出る）。
-// 長押しでほかのもの（道具のアイコンなど）を出したら suppressContextMenu を呼び、待たせていたメニューと、離したあとに届く右クリックを捨てる
-const press = { held: false, pending: null as (() => void) | null, suppressed: false }
-if (typeof window !== "undefined") {
-  window.addEventListener(
-    "pointerdown",
-    e => {
-      if (e.button !== 2 || e.pointerType !== "mouse") return
-      Object.assign(press, { held: true, pending: null, suppressed: false })
-    },
-    true,
-  )
-  window.addEventListener("mouseup", e => {
-    if (e.button !== 2 || !press.held) return
-    const open = press.suppressed ? null : press.pending
-    Object.assign(press, { held: false, pending: null })
-    open?.()
-  })
-  window.addEventListener("blur", () => Object.assign(press, { held: false, pending: null }))
-}
 
 // 右クリック e のブラウザのメニューを止める（テキストFormの中は止めない）。画面の根と、知らせを外へ渡さない所（スタンドなど）が呼ぶ
 export const stopBrowserMenu = (e: Pick<MouseEvent, "target" | "preventDefault">): void => {
@@ -40,7 +19,7 @@ export const stopBrowserMenu = (e: Pick<MouseEvent, "target" | "preventDefault">
 
 // 今の右ボタンの押し続けでは、右クリックのメニューを出さない（待たせていたものも、離したあとに届くものも）
 export function suppressContextMenu(): void {
-  Object.assign(press, { pending: null, suppressed: true })
+  suppressRightPress()
 }
 
 // 向け先（ステージか、ステージを持たないスクリーン）で、右クリックされた物 target のメニュー id を、押した位置に開く。ブラウザのメニューは出さない。
@@ -97,10 +76,8 @@ export function useOpenContextMenu(): <M extends ContextMenuId>(
     e.preventDefault()
     e.stopPropagation()
     taken.add("nativeEvent" in e ? (e as { nativeEvent: Event }).nativeEvent : (e as unknown as Event))
-    if (press.suppressed) return
-    const open = () => openContextMenu(stage, id, target, { x: e.clientX, y: e.clientY })
-    if (press.held) press.pending = open
-    else open()
+    if (rightPressSuppressed()) return
+    openOnRightRelease(() => openContextMenu(stage, id, target, { x: e.clientX, y: e.clientY }))
   }
 }
 

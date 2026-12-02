@@ -23,6 +23,7 @@ import { brokenIn, libraryAsksOf } from "../../web/src/core/perform-library"
 import { performIn, permittedIn, type World } from "../../web/src/core/perform-world"
 import type { ItemPage } from "../../web/src/core/placed"
 import type { Book } from "../../web/src/core/schema/book"
+import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { pluginKit } from "../../web/src/store/kit"
 import { DRAWING, drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "../support"
@@ -308,7 +309,7 @@ test("ロックしたブックの外のページは、ページが対象のア�
   expect(permittedIn(w, UPDATE, { title: "改" }, { page: "x2" }, libraryCtx())).toEqual(denied)
   // 送り先のワークルームと、そこに参加した AI
   const records = {
-    "@matomezu/base:workroom": { r1: { id: "r1", name: "R", bird: "inko", createdAt: "t" } },
+    [WORKROOM.id]: { r1: { id: "r1", name: "R", bird: "inko", createdAt: "t" } },
     "@matomezu/base:participant": { q1: { id: "q1", state: "joined", workroom: "r1" } },
   }
   const noted = performIn(

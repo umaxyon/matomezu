@@ -1,57 +1,11 @@
 // コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と右の領域（プロジェクト・書庫）。
 // コンテンツエリアに出す画面を替えると履歴に積まれ、戻れる。郵便箱はコンテンツエリアの画面の 1 つで、歯車は設定画面を開く。ワークルームは選ぶと枠に出て、王冠で管理者にし、退室で空室にするか消し、丸い矢印でコンテキストをクリアする指示を AI に送る
-import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { aiAuth, expect, type Page, test } from "./fixtures"
+import { joinParticipant } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const NOW = "2026-11-12T00:00:00.000Z"
-
-// AI を 1 人参加させ、名前・鳥のワークルームに受け入れる（セッション id を運ぶ AI なので、受け入れた直後から準備中でない）。aiUi は MCP が添える AI の UI
-async function participant(page: Page, name: string, bird: string, aiUi?: string) {
-  const joined = (await (
-    await page.request.post("/api/ai/join", {
-      headers: aiAuth(),
-      data: {
-        ai: "claude",
-        model: "opus-5",
-        env: "wsl-linux",
-        sessionName: name,
-        link: `link-${name}`,
-        sessionId: `s-${name}`,
-        ...(aiUi ? { aiUi } : {}),
-      },
-    })
-  ).json()) as { participant: string }
-  const made = (await (
-    await page.request.post("/api/perform", {
-      data: {
-        actions: [
-          {
-            action: "@matomezu/base:workroom-add",
-            args: { name, bird },
-            lang: "ja",
-            ids: [`room-${name}`],
-            now: NOW,
-          },
-        ],
-      },
-    })
-  ).json()) as { result?: { workroom: string } }
-  const room = made.result?.workroom ?? ""
-  await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/base:participant-accept",
-          args: { workroom: room },
-          on: { record: joined.participant },
-          lang: "ja",
-          now: NOW,
-        },
-      ],
-    },
-  })
-  return { participant: joined.participant, room }
-}
 
 const rows = (page: Page) => page.getByRole("listitem")
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name })
@@ -121,10 +75,10 @@ test("ワークルームの一覧は管理者が先頭で、選ぶと枠に情�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const a = await participant(page, "sub_a", "inko")
-  await participant(page, "sub_b", "buncho", "desktop")
+  const a = await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "buncho", aiUi: "desktop", ids: ["room-sub_b"], now: NOW })
   await page.request.get("/api/ai/books?projects=default", {
-    headers: { ...aiAuth(), "X-Matomezu-Participant": a.participant },
+    headers: a.headers,
   })
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).first()).toContainText("sub_a")
@@ -151,8 +105,8 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await participant(page, "sub_a", "inko")
-  await participant(page, "sub_b", "buncho")
+  await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
   await expect(rows(page)).toHaveCount(2)
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "退室" }).click()
@@ -194,8 +148,8 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const a = await participant(page, "sub_a", "inko")
-  await participant(page, "sub_b", "buncho")
+  const a = await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
   await page.request.post("/api/ai/talked", { headers: aiAuth(), data: { sessionId: "s-sub_a", refreshable: true } })
   const question = "コンテキストをクリアする指示を送りますか？"
   // 名乗っていない参加者: ダイアログは開くが、送るは押せない
@@ -220,7 +174,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   await expect
     .poll(async () => {
       const res = await page.request.get("/api/ai/settings", {
-        headers: { ...aiAuth(), "X-Matomezu-Participant": a.participant },
+        headers: a.headers,
       })
       told += decodeURIComponent((res.headers()["x-matomezu-notice"] ?? "").replaceAll("+", " "))
       return told
@@ -234,8 +188,8 @@ test("起動し直さないと更新が入らない参加者は、枠の王冠�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await participant(page, "sub_a", "inko")
-  await participant(page, "sub_b", "buncho")
+  await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
   await page.request.post("/api/ai/talked", {
     headers: aiAuth(),
     data: { sessionId: "s-sub_b", pendingUpdate: "restart", installed: "r1/m1" },

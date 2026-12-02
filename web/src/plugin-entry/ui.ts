@@ -70,6 +70,7 @@ export {
   highlightCode,
   InheritChoices,
   inlineClass,
+  inTextAssist,
   KEEP_DRAWN,
   type LanEntrance,
   LEFT_SIDE_PANEL,

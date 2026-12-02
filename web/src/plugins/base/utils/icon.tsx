@@ -43,8 +43,8 @@ export const ChevronIcon = ({ size, className }: { size: number; className?: str
   </LineIcon>
 )
 
-export const TrashIcon = () => (
-  <LineIcon size={16} stroke={1.7}>
+export const TrashIcon = ({ size = 16 }: { size?: number }) => (
+  <LineIcon size={size} stroke={1.7}>
     <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" />
   </LineIcon>
 )

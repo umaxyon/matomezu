@@ -11,7 +11,7 @@ import { openedAt } from "../../../store/dialogs"
 import { DialogViewScope } from "../../../ui/dialog-view-scope"
 import { ActsOnScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
-import { openedLineup } from "../page-tabs/opened-lineup"
+import { openedLineup } from "../pages/opened-lineup"
 import { useEditLock } from "../utils/useEditLock"
 import { locksOf } from "./locks"
 

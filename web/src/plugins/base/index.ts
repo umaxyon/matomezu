@@ -193,42 +193,40 @@ import {
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
+  AI_WRITTEN,
   BINDER_DELETE,
   BINDER_DELETE_DIALOG,
+  BINDER_DUPLICATE,
   BINDER_DUPLICATE_COMMAND,
+  BINDER_MOVE,
   BINDER_OPEN,
+  BINDER_REMOVE,
   BINDER_SETTINGS,
   BINDER_SETTINGS_DIALOG,
   BINDER_SETTINGS_OPENED,
+  BINDER_UPDATE,
   NEW_PAGE_DIALOG,
+  PAGE_ADD,
   PAGE_ADD_AFTER,
   PAGE_DELETE,
   PAGE_DELETE_DIALOG,
+  PAGE_DUPLICATE,
   PAGE_DUPLICATE_COMMAND,
+  PAGE_MOVE,
   PAGE_NEW,
   PAGE_NEW_IN_FOLDER,
   PAGE_OPEN,
+  PAGE_REMOVE,
   PAGE_SETTINGS,
   PAGE_SETTINGS_DIALOG,
   PAGE_SETTINGS_OF,
-  REFERENCE_DELETE,
-  REFERENCE_OPEN,
-  REFERENCE_SOURCE,
-} from "./page-tabs"
-import {
-  AI_WRITTEN,
-  BINDER_DUPLICATE,
-  BINDER_MOVE,
-  BINDER_REMOVE,
-  BINDER_UPDATE,
-  PAGE_ADD,
-  PAGE_DUPLICATE,
-  PAGE_MOVE,
-  PAGE_REMOVE,
   PAGE_UPDATE,
   REFERENCE_ADD,
+  REFERENCE_DELETE,
   REFERENCE_MOVE,
+  REFERENCE_OPEN,
   REFERENCE_REMOVE,
+  REFERENCE_SOURCE,
   VARIABLE_PAGES,
 } from "./pages"
 import {
@@ -614,7 +612,6 @@ export {
   emojiGlyph,
   FULL_WIDTH,
   graphemes,
-  inTextAssist,
   type LaidBlock,
   mayHaveEmoji,
   NEWLINE_MARK,
@@ -639,6 +636,8 @@ export {
 
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
+// 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
+export { SCREEN_TOGGLE } from "./window"
 
 export const BASE = defineBuiltin(
   kit.plugin({

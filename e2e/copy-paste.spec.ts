@@ -1,12 +1,13 @@
 // 図面のコピー・貼り付け: 選んだ箱を Ctrl+C で写して Ctrl+V で貼ると、同じ箱が増えて貼った箱が選ばれる。Ctrl+Z で 1 段戻る。右クリックのメニューにも出る。
 // 写しは OS のクリップボードにも書くので、別のタブの Ctrl+V でも貼れる
-import { BOOK_SCREEN_URL, expect, startingAtFirstBook, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { addBox, items, onPaper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 test("箱を選んで Ctrl+C・Ctrl+V で貼ると箱が増えて貼った箱が選ばれ、Ctrl+Z で 1 段戻る。Ctrl+D は選んだ箱を複製する", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 150)
   await expect(items(page)).toHaveCount(1)
   const box = (await items(page).first().boundingBox())!
@@ -27,7 +28,7 @@ test("箱を選んで Ctrl+C・Ctrl+V で貼ると箱が増えて貼った箱が
 })
 
 test("箱を右クリックしたメニューから切り取って、紙を右クリックしたメニューから貼る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 150)
   const box = (await items(page).first().boundingBox())!
   await items(page).first().click({ button: "right" })
@@ -39,12 +40,12 @@ test("箱を右クリックしたメニューから切り取って、紙を右�
 })
 
 test("メニューから写した箱を、別のタブで Ctrl+V で貼る", async ({ page, context }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 150)
   await items(page).first().click({ button: "right" })
   await page.getByRole("menuitem", { name: "コピー" }).click()
-  const other = startingAtFirstBook(await context.newPage())
-  await other.goto(BOOK_SCREEN_URL)
+  const other = await context.newPage()
+  await openFirstBook(other)
   await expect(items(other)).toHaveCount(1)
   const box = (await items(other).first().boundingBox())!
   await other.mouse.click(box.x + 400, box.y + 200)
@@ -53,7 +54,7 @@ test("メニューから写した箱を、別のタブで Ctrl+V で貼る", asy
 })
 
 test("箱を Ctrl+X で切り取って、Ctrl+V で貼る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 150) // 置いた箱は選んだまま
   await page.keyboard.press("ControlOrMeta+x")
   await expect(items(page)).toHaveCount(0)

@@ -5,7 +5,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import type { CommandActions, CommandContext } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { TEXT_ASSIST_STATE } from "./assist-state"
-import { focusedTextTarget, NO_TEXT_TARGET } from "./text-target"
+import { focusedTextTarget, NO_TEXT_TARGET } from "./focus"
 
 const assistArgs = z.strictObject({ assist: z.string().min(1) })
 

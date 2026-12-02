@@ -1,11 +1,12 @@
 // 「定義と機能台帳」の決まりを見張る: 参照の向き、テーマ、ページのタイプ、アクション、拡張ポイント、id
 import { expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import {
   ADDED,
   added,
   crateOf,
+  filesEnding,
   isView,
   pluginRoot,
   plugins,
@@ -154,3 +155,71 @@ test("拡張ポイントへの書き足しは、base は短い名前、ほかの
   expect(owners.some(({ f }) => augmented(f.text).some(a => EXTRAS.has(a.name)))).toBe(true)
   expect(bad).toEqual([])
 })
+
+test("base のテーマは、ほかのプラグインのテーマキーを名指さない（値は宣言したプラグインが themeValues に持つ）", async () => {
+  const { CORE_CATALOG } = await import("../support")
+  const { splitId } = await import("../../web/src/core/names")
+  const BASE = "@matomezu/base"
+  const ofBase = [...CORE_CATALOG.themes.values()].filter(t => splitId(t.id).owner === BASE)
+  expect(ofBase.length).toBeGreaterThan(0)
+  for (const t of ofBase)
+    for (const key of Object.keys(t.tokens ?? {}))
+      expect({ theme: t.id, owner: splitId(key).owner }).toEqual({ theme: t.id, owner: BASE })
+})
+
+test("ビルトインプラグインと画面の CSS とビューが書いた --theme-… は土台のテーマキー、var(--…) は自分のテーマキーか自分で置く変数", async () => {
+  const { BUILTIN_PARTS } = await import("../support")
+  const { PALETTE } = await import("../../web/src/core/color")
+  const { THEME_TOKENS, tokenVarName } = await import("../../web/src/core/def/theme")
+  const core = new Set(
+    [...THEME_TOKENS, ...PALETTE.flatMap(name => [`palette.${name}`, `palette.${name}.ink`])].map(tokenVarName),
+  )
+  const own = new Map<string, Set<string>>() // プラグインのフォルダ → 自分のテーマキーの --名前（アイテム・タイプ・プラグインが持つもの）
+  for (const t of [
+    ...[...BUILTIN_PARTS.pageTypes, ...BUILTIN_PARTS.items].flatMap(d => d.tokens),
+    ...BUILTIN_PARTS.tokens,
+  ]) {
+    const dir = tokenOwnerDir(t.id)
+    own.set(dir, (own.get(dir) ?? new Set()).add(`--${t.id.split(":")[1]}`))
+  }
+  const inView = (rel: string) => rel.startsWith("plugins/") || rel.startsWith("ui/")
+  const files = [
+    ...sources.filter(f => inView(f.rel)),
+    ...["plugins", "ui"].flatMap(dir =>
+      filesEnding(join(SRC, dir), ".css").map(path => ({
+        path,
+        rel: relative(SRC, path),
+        text: readFileSync(path, "utf8"),
+      })),
+    ),
+  ]
+  // コードが置く変数（style の "--名前" と CSS の --名前:）
+  const placed = new Set(
+    files.flatMap(f => [...f.text.matchAll(/"(--[a-z][a-z0-9-]*)"|(--[a-z][a-z0-9-]*):/g)].map(m => m[1] ?? m[2]!)),
+  )
+  const unknown: string[] = []
+  for (const { rel, text } of files) {
+    for (const [, name] of text.matchAll(/(--theme-[a-z0-9-]+)(?![a-z0-9-]*\$)/g))
+      if (!core.has(name as string)) unknown.push(`${rel}: ${name}`)
+    const dir = [...own.keys()].find(d => rel.startsWith(d))
+    if (!dir) continue
+    // 名前を組み立てる所（var(--data-series-${…})）は見ない
+    for (const [, name] of text.matchAll(/var\((--[a-z][a-z0-9-]*)(?![a-z0-9-]*\$)/g))
+      if (
+        !name!.startsWith("--theme-") &&
+        !name!.startsWith("--skin-") &&
+        !own.get(dir)?.has(name!) &&
+        !placed.has(name!)
+      )
+        unknown.push(`${rel}: ${name}`)
+  }
+  expect(unknown).toEqual([])
+})
+
+// テーマキーの持ち主のビルトインプラグインのフォルダ（web/src から見た、アイテムかブックのプラグイン）。知らない持ち主なら落とす（見張る範囲から黙って抜けないように）
+const tokenOwnerDir = (id: string) => {
+  const name = id.split(":")[0]!.replace(/^@matomezu\//, "")
+  const dir = ["items", "page-types"].map(kind => `plugins/${kind}/${name}`).find(d => existsSync(join(SRC, d)))
+  if (!dir) throw new Error(`テーマキーの持ち主のフォルダが無い: ${id}`)
+  return `${dir}/`
+}
