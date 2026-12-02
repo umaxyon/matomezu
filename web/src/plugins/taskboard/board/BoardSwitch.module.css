@@ -1,0 +1,39 @@
+/* 題の帯の中ほどの、見せる物の切り替えのバッジ: 今見ている物は太字、移れる先は下線のリンク */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--skin-accent-subtle);
+  color: var(--skin-accent);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.current {
+  min-width: 0;
+  font-weight: 600;
+}
+.divider {
+  opacity: 0.5;
+}
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link:hover {
+  opacity: 0.8;
+}
+.link:focus-visible {
+  outline: 2px solid var(--skin-focus, var(--skin-accent));
+  outline-offset: 1px;
+  border-radius: 2px;
+}

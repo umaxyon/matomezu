@@ -1,28 +1,20 @@
 // コントロールセンターのプロジェクトの画面に置くタスクボード: 出しているプロジェクトのタスクボードを縦に並べる（1 枚ずつ、題の帯・歯車〈プロジェクト設定。直せないプロジェクトには出さない〉・最大化のボタンと中身）。
-// 中身は、はじめはストーリーの地図。ストーリーの地図からプロジェクトボード（全部のチケット）か、ストーリーのボード（そのストーリーのチケットだけ）に入り、
-// 題の帯の［↑］でストーリーの地図に戻る。どちらのボードも、プロジェクトのレーンに並べる（どれを見せているかは画面の場所に入り、読み直しても残る）。
+// 中身は、はじめはストーリーの地図。題の帯の中ほどの切り替えのバッジで、ストーリーの地図とプロジェクトボード（全部のチケット）を替え、
+// ストーリーの地図からはストーリーのボード（そのストーリーのチケットだけ）にも入る。替えるときは中身を上下に滑らせる（BoardSlide）。
+// どちらのボードも、プロジェクトのレーンに並べる（どれを見せているかは画面の場所に入り、読み直しても残る）。
 // タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）
 
 import { useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useAllowedOn, useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
-import { EmojiText, GearIcon, IconButton, TitledArea, useControlCenterMaximize } from "../../base/ui"
+import { GearIcon, IconButton, TitledArea, useControlCenterMaximize } from "../../base/ui"
 import { WORKROOM_SUBJECT } from "../by"
-import { UpIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { useOpenProjectSettings } from "../project-settings/useOpenProjectSettings"
 import { STORY } from "../story"
-import {
-  PROJECT_BOARD_SHOWN,
-  type ShownBoard,
-  STORY_MAP_SHOWN,
-  shownBoardOf,
-  storiesOf,
-  storyChoiceLabel,
-  ticketsOfBoard,
-} from "../story/shown"
+import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, ticketsOfBoard } from "../story/shown"
 import { StoryMap } from "../story/ui"
 import { TICKET } from "../ticket"
 import { TICKET_FILTER } from "../wide-search"
@@ -30,6 +22,8 @@ import { FilterIndicator } from "../wide-search/FilterIndicator"
 import { filterTickets } from "../wide-search/filter"
 import { MAXIMIZED, SHOWN_BOARD } from "."
 import { BoardLanes } from "./BoardLanes"
+import { BoardSlide } from "./BoardSlide"
+import { BoardSwitch } from "./BoardSwitch"
 import { CardVisitView } from "./CardVisitView"
 import { maximizedAmong, maximizedBoard, released, toggleBoard, toggleLane } from "./maximize"
 import { orderedProjects, shownProjects, ticketsByLane } from "./shown"
@@ -69,12 +63,6 @@ export function TaskboardView() {
         const shown = shownBoardOf(shownBoards[project.id], projectStories)
         const show = (board: ShownBoard) => updateShownBoards(now => ({ ...now, [project.id]: board }))
         const shownStory = shown.kind === "story" ? projectStories.find(s => s.id === shown.story) : undefined
-        const boardName =
-          shown.kind === "map"
-            ? undefined
-            : shownStory
-              ? storyChoiceLabel(project.storyPrefix, shownStory)
-              : t("Project board")
         const laneMax = maximized !== NO_STATE && maximized.board === project.id ? maximized.lane : undefined
         return (
           <div
@@ -93,38 +81,37 @@ export function TaskboardView() {
                 </>
               }
               center={
-                boardName === undefined ? undefined : (
-                  <>
-                    <span className={styles.boardName} data-board-name>
-                      <EmojiText text={boardName} />
-                    </span>
-                    <IconButton small label={t("Back to the story map")} onClick={() => show(STORY_MAP_SHOWN)}>
-                      <UpIcon />
-                    </IconButton>
-                  </>
-                )
+                <BoardSwitch
+                  shown={shown}
+                  storyName={shownStory ? storyChoiceLabel(project.storyPrefix, shownStory) : ""}
+                  onShow={show}
+                />
               }
               maximized={maximizedBoard(maximized) === project.id} // レーンの最大化の間も、タスクボードは最大化している（押すと全部を元に戻す）
               onToggleMaximize={() => updateMaximized(now => toggleBoard(now, project.id))}
             >
-              {shown.kind === "map" ? (
-                <StoryMap
-                  project={project}
-                  stories={projectStories}
-                  tickets={allTickets.filter(x => x.project === project.id)}
-                  onShowStory={story => show({ kind: "story", story })}
-                  onShowProject={() => show(PROJECT_BOARD_SHOWN)}
-                />
-              ) : (
-                <BoardLanes
-                  project={project}
-                  byLane={ticketsByLane(ticketsOfBoard(tickets, shown), project)}
-                  workrooms={workrooms}
-                  stories={projectStories}
-                  laneMax={laneMax}
-                  onToggleMaximize={lane => updateMaximized(now => toggleLane(now, project.id, lane))}
-                />
-              )}
+              <BoardSlide
+                shown={shown}
+                render={board =>
+                  board.kind === "map" ? (
+                    <StoryMap
+                      project={project}
+                      stories={projectStories}
+                      tickets={allTickets.filter(x => x.project === project.id)}
+                      onShowStory={story => show({ kind: "story", story })}
+                    />
+                  ) : (
+                    <BoardLanes
+                      project={project}
+                      byLane={ticketsByLane(ticketsOfBoard(tickets, board), project)}
+                      workrooms={workrooms}
+                      stories={projectStories}
+                      laneMax={laneMax}
+                      onToggleMaximize={lane => updateMaximized(now => toggleLane(now, project.id, lane))}
+                    />
+                  )
+                }
+              />
             </TitledArea>
           </div>
         )

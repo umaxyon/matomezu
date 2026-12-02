@@ -1,5 +1,5 @@
 // ストーリー: タスクボードは、はじめにストーリーの地図を見せる。ストーリーカードをダブルクリックすると、そのストーリーのチケットだけのボードになり、
-// チケットカードの番号にストーリーの番号が付く。題の帯の［↑］で地図に戻り、地図の下の帯の［プロジェクトボード］で全部のチケットのボードになる。
+// チケットカードの番号にストーリーの番号が付く。題の帯の切り替えのバッジで、地図と全部のチケットのボード（プロジェクトボード）を替え、ストーリーのボードから地図に戻る。
 // 地図では、下の帯の［＋ ストーリー］で未登録のストーリーカードを置き、右の枠の名前を変えて離れると足し（何も変えずに外せば足さず、番号も進まない）、
 // 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出す。カードを空いた目へドラッグすると 1 回だけ動き、
 // 選んだカードの右の点から別のカードへ引くと矢印を足し、矢印を選んで Delete で外す。チケットスクリーンでチケットのストーリーを選べる
@@ -76,12 +76,12 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
   const card = board.locator(`[data-story-card="${story.id}"]`)
   const inside = board.locator("[data-card]", { hasText: "ストーリーの中" })
   const outside = board.locator("[data-card]", { hasText: "ストーリーの外" })
-  const back = board.getByRole("button", { name: "ストーリーの地図に戻る" })
+  const back = board.getByRole("button", { name: "ストーリーマップ" })
   // はじめはストーリーの地図（チケットカードは出ない）
   await expect(card).toBeVisible()
   await expect(inside).toHaveCount(0)
 
-  // ダブルクリックで、そのストーリーのチケットだけ（番号に S01# が付く）。［↑］で地図
+  // ダブルクリックで、そのストーリーのチケットだけ（番号に S01# が付く）。バッジのストーリーマップで地図
   await card.dblclick()
   await expect(inside).toContainText(`${project.storyPrefix}01#`)
   await expect(outside).toHaveCount(0)
@@ -116,7 +116,7 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
     .toBe(true)
 })
 
-test("題の帯: 地図ではプロジェクト名と歯車だけ。ボードでは、歯車はプロジェクト名の隣、ボードの名前のバッヂと［↑］は帯の中ほど", async ({
+test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
@@ -124,38 +124,68 @@ test("題の帯: 地図ではプロジェクト名と歯車だけ。ボードで
   const story = (await storyNamed(page, "決済"))!
   const head = board.locator("h3").first()
   const gear = board.getByRole("button", { name: "プロジェクト設定" })
-  const badge = board.locator("[data-board-name]")
-  const back = board.getByRole("button", { name: "ストーリーの地図に戻る" })
-  await expect(head).toHaveText(project.name)
-  await expect(gear).toBeVisible()
-  await expect(badge).toHaveCount(0)
-  await expect(back).toHaveCount(0)
+  const badge = board.locator("[data-board-switch]")
+  const current = badge.locator("[data-board-name]")
+  const toProject = badge.getByRole("button", { name: "プロジェクトボード" })
+  const toMap = badge.getByRole("button", { name: "ストーリーマップ" })
+  const storyName = `${project.storyPrefix}${String(story.number).padStart(2, "0")} 決済`
 
-  for (const [enter, label] of [
-    [() => board.getByRole("button", { name: "プロジェクトボード" }).click(), "プロジェクトボード"],
-    [
-      () => board.locator(`[data-story-card="${story.id}"]`).dblclick(),
-      `${project.storyPrefix}${String(story.number).padStart(2, "0")} 決済`,
-    ],
-  ] as const) {
-    await enter()
-    await expect(head).toHaveText(project.name)
-    await expect(badge).toHaveText(label)
-    const [h, g, b, u, band] = await Promise.all([
-      head.boundingBox(),
-      gear.boundingBox(),
-      badge.boundingBox(),
-      back.boundingBox(),
-      head.locator("xpath=../..").boundingBox(),
-    ])
-    // 歯車は題のすぐ右、バッヂは帯の中ほど、［↑］はバッヂのすぐ右
-    expect(g!.x).toBeGreaterThan(h!.x + h!.width)
-    expect(g!.x - (h!.x + h!.width)).toBeLessThan(20)
-    expect(Math.abs(b!.x + b!.width / 2 - (band!.x + band!.width / 2))).toBeLessThan(60)
-    expect(u!.x).toBeGreaterThan(b!.x + b!.width)
-    expect(u!.x - (b!.x + b!.width)).toBeLessThan(20)
-    await back.click()
-    await expect(badge).toHaveCount(0)
+  // 地図: （リンクのプロジェクトボード｜ストーリーマップ）
+  await expect(head).toHaveText(project.name)
+  await expect(current).toHaveText("ストーリーマップ")
+  await expect(toMap).toHaveCount(0)
+  const [h, g, b, band] = await Promise.all([
+    head.boundingBox(),
+    gear.boundingBox(),
+    badge.boundingBox(),
+    head.locator("xpath=../..").boundingBox(),
+  ])
+  expect(g!.x).toBeGreaterThan(h!.x + h!.width)
+  expect(g!.x - (h!.x + h!.width)).toBeLessThan(20)
+  expect(Math.abs(b!.x + b!.width / 2 - (band!.x + band!.width / 2))).toBeLessThan(60)
+  await expect(board.getByRole("button", { name: "ストーリーの地図に戻る" })).toHaveCount(0)
+
+  // プロジェクトボード: （プロジェクトボード｜リンクのストーリーマップ）
+  await toProject.click()
+  await expect(current).toHaveText("プロジェクトボード")
+  await expect(toProject).toHaveCount(0)
+  await toMap.click()
+  await expect(current).toHaveText("ストーリーマップ")
+
+  // ストーリーのボード: （ストーリーの名前｜リンクのストーリーマップ）。プロジェクトボードへは地図を通る
+  await board.locator(`[data-story-card="${story.id}"]`).dblclick()
+  await expect(current).toHaveText(storyName)
+  await expect(toProject).toHaveCount(0)
+  await toMap.click()
+  await expect(current).toHaveText("ストーリーマップ")
+})
+
+test("地図の下の帯の［全体を見せる］で、全部のストーリーカードが窓に収まる。プロジェクトボードへのボタンは無い", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  for (const name of ["左上", "右下"]) await addStory(page, project.id, name)
+  const far = (await storyNamed(page, "右下"))!
+  expect(
+    (
+      await aiPerform(page, {
+        action: "@matomezu/taskboard:story-update",
+        args: { pos: { x: 4, y: 3 } },
+        on: { record: far.id },
+      })
+    ).ok,
+  ).toBe(true)
+  const map = board.locator(`[data-story-map="${project.id}"]`)
+  await expect(map.getByRole("button", { name: "プロジェクトボード" })).toHaveCount(0)
+  const viewport = map.getByRole("application", { name: "ストーリーの地図" })
+  await map.getByRole("button", { name: "全体を見せる" }).click()
+  const v = (await viewport.boundingBox())!
+  for (const name of ["左上", "右下"]) {
+    const c = (await board.locator("[data-story-card]", { hasText: name }).boundingBox())!
+    expect(c.x).toBeGreaterThanOrEqual(v.x - 1)
+    expect(c.y).toBeGreaterThanOrEqual(v.y - 1)
+    expect(c.x + c.width).toBeLessThanOrEqual(v.x + v.width + 1)
+    expect(c.y + c.height).toBeLessThanOrEqual(v.y + v.height + 1)
   }
 })
 

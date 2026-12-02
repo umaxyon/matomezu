@@ -33,10 +33,10 @@ export const SortIcon = () => (
   </LineIcon>
 )
 
-// ストーリーの地図へ戻る: 上向きの矢印
-export const UpIcon = () => (
-  <LineIcon size={16} stroke={2}>
-    <path d="M12 19V5M6 11l6-6 6 6" />
+// ストーリーの地図の全体を見せる: 四隅のかぎ
+export const FitIcon = () => (
+  <LineIcon size={14} stroke={2}>
+    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
   </LineIcon>
 )
 

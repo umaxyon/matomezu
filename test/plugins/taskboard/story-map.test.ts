@@ -1,4 +1,4 @@
-// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端、タスクボードが見せる物とそのチケット・矢印の組・進捗の数・ストーリーの様子と閉じられるか
+// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端・全体を見せる倍率と位置、タスクボードが見せる物とそのチケット・替えるときの向き・矢印の組・進捗の数・ストーリーの様子と閉じられるか
 
 import { expect, test } from "bun:test"
 import {
@@ -9,6 +9,9 @@ import {
   CELL_W,
   cardRect,
   cellAt,
+  fitView,
+  ZOOM_MAX,
+  ZOOM_MIN,
 } from "../../../web/src/plugins/taskboard/story/map-geometry"
 import {
   arrowsOf,
@@ -20,6 +23,7 @@ import {
   STORY_MAP_SHOWN,
   type StoryState,
   shownBoardOf,
+  slideFrom,
   storyStateOf,
   ticketsOfBoard,
 } from "../../../web/src/plugins/taskboard/story/shown"
@@ -96,6 +100,42 @@ test("見せる物は、覚えていなければストーリーの地図。無�
   const tickets = [{ id: "1", story: "a" }, { id: "2" }]
   expect(ticketsOfBoard(tickets, { kind: "story", story: "a" }).map(t => t.id)).toEqual(["1"])
   expect(ticketsOfBoard(tickets, PROJECT_BOARD_SHOWN).map(t => t.id)).toEqual(["1", "2"])
+})
+
+test("替えるとき、プロジェクトボードとストーリーのボードは上から、ストーリーの地図は下から入る。同じ段の間は滑らせない", () => {
+  const s1 = { kind: "story", story: "a" } as const
+  expect(slideFrom(STORY_MAP_SHOWN, PROJECT_BOARD_SHOWN)).toBe("above")
+  expect(slideFrom(STORY_MAP_SHOWN, s1)).toBe("above")
+  expect(slideFrom(PROJECT_BOARD_SHOWN, STORY_MAP_SHOWN)).toBe("below")
+  expect(slideFrom(s1, STORY_MAP_SHOWN)).toBe("below")
+  expect(slideFrom(s1, PROJECT_BOARD_SHOWN)).toBe("none")
+  expect(slideFrom(s1, { kind: "story", story: "b" })).toBe("none")
+})
+
+test("全体を見せる: ストーリーのある目が全部収まる倍率（刻みに切り下げ、範囲の中）で、真ん中に置く。目が無ければ無い", () => {
+  expect(fitView([], { w: 800, h: 600 })).toBeUndefined()
+  // 目 (1,1)〜(3,2) は 540×200。窓 800×600 なら 1.48 → 1.4。真ん中に置く
+  const f = fitView(
+    [
+      { x: 1, y: 1 },
+      { x: 3, y: 2 },
+    ],
+    { w: 800, h: 600 },
+  )!
+  expect(f.zoom).toBe(1.4)
+  expect(f.left).toBeCloseTo(CELL_W * 1.4 - (800 - 540 * 1.4) / 2)
+  expect(f.top).toBe(0) // 面の上の端より上へはずらさない
+  // 狭い窓・1 枚だけの広い窓は、倍率の範囲に収める
+  expect(
+    fitView(
+      [
+        { x: 0, y: 0 },
+        { x: 20, y: 20 },
+      ],
+      { w: 300, h: 300 },
+    )!.zoom,
+  ).toBe(ZOOM_MIN)
+  expect(fitView([{ x: 0, y: 0 }], { w: 2000, h: 2000 })!.zoom).toBe(ZOOM_MAX)
 })
 
 test("矢印は、元と先のストーリーの組", () => {
