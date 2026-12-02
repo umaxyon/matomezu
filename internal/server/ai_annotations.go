@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
-	"strings"
-	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -17,95 +15,6 @@ type aiAnnotation struct {
 	Awaits   bool     `json:"awaits"`
 	Anchors  []string `json:"anchors"`
 	Workroom string   `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
-}
-
-// stageEntry は、ステージエントリ（ブックか、ブックの外のページ・バインダ）を AI に指し示す形（{"kind", "id"}。kind は book・page・binder）
-type stageEntry struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
-}
-
-// stageEntriesNotInBooks は、ブックの外のステージエントリ（書庫ホームかフォルダの直下に在るページとバインダ。ゴミ箱の中・読めない物は入れない）の全部
-// （entriesNotInBooks の順。entriesNotInBooks はエンジンに渡す行のための並びで、ゴミ箱の直下の物も持つ。h.mu を持って呼ぶ）
-func (h *Hub) stageEntriesNotInBooks() []stageEntry {
-	out := []stageEntry{}
-	for _, id := range h.entriesNotInBooks() {
-		switch {
-		case h.entryNotInBook(id) == id:
-			out = append(out, stageEntry{Kind: storage.KindPage, ID: id})
-		case h.binderNotInBook(id):
-			out = append(out, stageEntry{Kind: storage.KindBinder, ID: id})
-		}
-	}
-	return out
-}
-
-// binderNotInBook は、id がブックの外のバインダ（書庫ホームかフォルダの直下に在るバインダ。ゴミ箱の中・読めない物は当たらない）か（h.mu を持って呼ぶ）
-func (h *Hub) binderNotInBook(id string) bool {
-	binder, ok := h.folders[id]
-	return ok && binder.role == storage.RoleBinder && h.folders[h.places[id]].isOpen() && !h.outOfSight(id)
-}
-
-// pagesNotInBooks は、ブックの外のページ（書庫ホームかフォルダの直下に在るページと、その直下のバインダの中のページ。ゴミ箱の中・読めない物は入れない）の id の全部
-// （stageEntriesNotInBooks の順、バインダの中は並びの順。h.mu を持って呼ぶ）
-func (h *Hub) pagesNotInBooks() []string {
-	out := []string{}
-	for _, e := range h.stageEntriesNotInBooks() {
-		if e.Kind == storage.KindPage {
-			out = append(out, e.ID)
-			continue
-		}
-		for _, page := range h.folders[e.ID].entries {
-			if _, ok := h.pages[page]; ok {
-				out = append(out, page)
-			}
-		}
-	}
-	return out
-}
-
-// StageEntriesNotInBooks は、ブックの外のステージエントリの全部（stageEntriesNotInBooks）と、その名前（同じ順）
-func (h *Hub) StageEntriesNotInBooks() (entries []stageEntry, titles []string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	entries = h.stageEntriesNotInBooks()
-	for _, e := range entries {
-		title, _ := h.titleOfStageEntry(e.ID)
-		titles = append(titles, title)
-	}
-	return entries, titles
-}
-
-// AIPageOf は、AI に見せるページ want と、それを開くステージエントリ（ブックの中ならブック、外ならページかバインダ）。
-// 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、無いページは nil
-func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {
-	entry, page := h.PageNotInBook(want)
-	if b := h.Book(h.BookOn(&engine.On{Page: want})); b != nil {
-		entry = stageEntry{Kind: "book", ID: b.ID}
-		for _, p := range pagesOfBook(b.Body) {
-			var head struct {
-				ID string `json:"id"`
-			}
-			if json.Unmarshal(p, &head) == nil && head.ID == want {
-				page = p
-			}
-		}
-	}
-	return entry, page
-}
-
-// PageNotInBook は、ブックの外のページ id（pagesNotInBooks と同じ決まり）のステージエントリ（そのページか、それを持つバインダ）と本文（ブックの外のページでなければ本文は nil）
-func (h *Hub) PageNotInBook(id string) (stageEntry, json.RawMessage) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	switch e := h.entryNotInBook(id); e {
-	case "":
-		return stageEntry{}, nil
-	case id:
-		return stageEntry{Kind: storage.KindPage, ID: id}, h.pages[id].body
-	default:
-		return stageEntry{Kind: storage.KindBinder, ID: e}, h.pages[id].body
-	}
 }
 
 // annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は世界の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
@@ -389,94 +298,6 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"awaiting": out, "undone": undone, "failed": failed, "removed": removed})
-}
-
-// aiTalked は、AI のターンの始まりを受ける（AI のフックが知らせる。{"sessionId", "host", "candidates", "woken", "prompt"}）。
-// ターンの入力 prompt が通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら woken と同じ。candidates が無く woken でなければ利用者トリガートークのときに行うアクションを行い、入力が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと伝える文（wokenText）を添える。有れば会話のセッションの結びつけだけを行う（talk_session.go）
-// aiWorkTitle は、セッションの作業名を答える（読むだけ。ターンの終わりのフックが、ADE のワークスペースの表示名に書くのに読む）
-func (o Options) aiWorkTitle(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID string `json:"sessionId"`
-	}
-	if r.ContentLength != 0 && !readJSON(w, r, &req) {
-		return
-	}
-	writeJSON(w, map[string]string{"workTitle": o.Hub.WorkTitle(req.SessionID)})
-}
-
-func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		SessionID  string   `json:"sessionId"`
-		Host       string   `json:"host"`
-		HostSpace  string   `json:"hostSpace"` // host が通じるプロセス id の範囲の印
-		Candidates []string `json:"candidates"`
-		Woken      bool     `json:"woken"`  // 裏の知らせで始まったターン（利用者トリガートークでない）
-		Prompt     string   `json:"prompt"` // ターンの入力
-		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
-		ChatThread string `json:"chatThread"`
-		// Refreshable は、AI のプログラムが会話を空にできると名乗った（その部品がリフレッシュリクエストを受けて空にする。refresh.go）
-		Refreshable bool `json:"refreshable"`
-		// PendingUpdate は、会話が読み込んだ AI ごとの部品が古いときの直し方（reload か restart。古くなければ無い）、Installed は今入っている部品の印（client_update.go）
-		PendingUpdate string `json:"pendingUpdate"`
-		Installed     string `json:"installed"`
-		// PartMismatch は、AI ごとの部品が、それを動かす matomezu より新しい事（part_mismatch.go。新しくなければ無い）
-		PartMismatch *PartMismatch `json:"partMismatch"`
-	}
-	if r.ContentLength != 0 && !readJSON(w, r, &req) {
-		return
-	}
-	p := aiProgram{req.Host, req.HostSpace}
-	o.Hub.NoteLaterSession(req.SessionID, p)
-	lent := false
-	if len(req.Candidates) == 0 {
-		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		lent = o.Hub.WokenBy(req.Prompt)
-		if err := o.Hub.RefreshStarted(req.Prompt); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if !req.Woken && !lent {
-			o.Hub.UserTalkedIn(req.SessionID)
-			if err := o.Hub.Talked(time.Now(), o.Hub.workroomOfSession(req.SessionID)); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-		}
-	}
-	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if err := o.Hub.NoteChatThread(req.SessionID, req.ChatThread); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if req.Refreshable && len(req.Candidates) == 0 {
-		if err := o.Hub.NoteRefreshable(req.SessionID); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}
-	if len(req.Candidates) == 0 {
-		if err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if req.PartMismatch != nil {
-			done.PartMismatchSeen = true
-			if told := o.Hub.NotePartMismatch(req.SessionID, *req.PartMismatch, !req.Woken && !lent); told != "" {
-				done.ForAI = strings.TrimSpace(done.ForAI + "\n" + told)
-			}
-		}
-	}
-	if lent {
-		done.ForAI = strings.TrimSpace(wokenText + "\n" + done.ForAI)
-	}
-	writeJSON(w, done)
 }
 
 // workroomOfSession は、会話のセッション session に結んだ、参加が確定した参加者の入っているワークルームの id（無ければ noWorkroom）
