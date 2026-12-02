@@ -15,6 +15,7 @@ export {
   pagesIn,
   pagesOf,
   putPage,
+  RESET_SETTING,
   withSettings,
 } from "../core/book"
 export type {
