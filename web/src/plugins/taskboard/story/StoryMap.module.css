@@ -104,8 +104,8 @@
   background: var(--skin-surface-muted);
   color: var(--skin-text-muted);
 }
-/* 新しいストーリー（まだ足していないカード） */
-.card[data-new-story] {
+/* 未登録のストーリーカード */
+.card[data-unregistered-card] {
   border-style: dashed;
   cursor: default;
 }
