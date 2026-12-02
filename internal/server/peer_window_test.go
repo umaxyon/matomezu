@@ -49,15 +49,15 @@ func TestNoWindowRefusesEnvelopes(t *testing.T) {
 	b.windowsGoneAt = time.Now().Add(-2 * windowGrace)
 	b.keepReplyHeld("r1", replyWait{to: engine.ReceiverDestination{Receiver: "ex16:tally-reply"}, peer: a.selfHostID()})
 	b.mu.Unlock()
-	from := Address{Host: a.selfHostID(), Workroom: "la"}
-	to := Address{Host: b.selfHostID()}
-	toRoom := Address{Host: b.selfHostID(), Workroom: "s2"}
+	from := WorkroomAddress{Host: a.selfHostID(), Workroom: "la"}
+	to := WorkroomAddress{Host: b.selfHostID()}
+	toRoom := WorkroomAddress{Host: b.selfHostID(), Workroom: "s2"}
 	for _, c := range []struct {
 		name    string
 		env     Envelope
 		refused bool
 	}{
-		{"a payload to a receiver", Envelope{ID: "e1", From: Address{Host: a.selfHostID()}, To: to, Sender: "user", Plugin: "ex16", Receiver: &engine.ReceiverDestination{Receiver: "ex16:tally-add"}, Args: json.RawMessage("{}")}, true},
+		{"a payload to a receiver", Envelope{ID: "e1", From: WorkroomAddress{Host: a.selfHostID()}, To: to, Sender: "user", Plugin: "ex16", Receiver: &engine.ReceiverDestination{Receiver: "ex16:tally-add"}, Args: json.RawMessage("{}")}, true},
 		{"a reply", Envelope{ID: "e2", From: from, To: to, Sender: "ai", InReplyTo: "r1", Args: json.RawMessage("{}")}, true},
 		{"a message to a workroom", Envelope{ID: "e3", From: from, To: toRoom, Sender: "ai", Text: "やあ"}, true},
 		{"a cancel notice", Envelope{ID: "e4", From: from, To: toRoom, Sender: "ai", Text: "やあ", Cancel: "e0"}, false},

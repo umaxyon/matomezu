@@ -17,13 +17,13 @@ import (
 // acceptAction は、要求中の参加者をワークルームに受け入れるアクション（開発用だけなので、役を通さずに名指す）
 const acceptAction = "@matomezu/base:participant-accept"
 
-// rejoinPasses は、ワークルームの名前 → 前もって承認した合言葉（join の link）。1 回使えば消える。常駐のメモリにだけ持つ
+// rejoinPasses は、ワークルームの名前 → 前もって承認した入り直しの link（join の link）。1 回使えば消える。常駐のメモリにだけ持つ
 type rejoinPasses struct {
 	mu    sync.Mutex
 	links map[string]string
 }
 
-// routesForDev は、開発用の HTTP のパスを足す。POST /api/dev/rejoin-pass {"workroom", "link"}: そのワークルームの続きを、その合言葉で頼んだ join を前もって承認する（同じワークルームの前の承認は置き換える）
+// routesForDev は、開発用の HTTP のパスを足す。POST /api/dev/rejoin-pass {"workroom", "link"}: そのワークルームの続きを、その入り直しの link で頼んだ join を前もって承認する（同じワークルームの前の承認は置き換える）
 func routesForDev(mux *http.ServeMux, o Options) {
 	mux.Handle("POST /api/dev/rejoin-pass", o.auth(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -48,7 +48,7 @@ func routesForDev(mux *http.ServeMux, o Options) {
 	}))
 }
 
-// takePass は、ワークルーム room の承認が合言葉 link なら、それを消して true（1 回だけ使える）
+// takePass は、ワークルーム room の承認が入り直しの link（引数の link）なら、それを消して true（1 回だけ使える）
 func (p *rejoinPasses) takePass(room, link string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -59,7 +59,7 @@ func (p *rejoinPasses) takePass(room, link string) bool {
 	return true
 }
 
-// joinByPass は、前もって承認した合言葉で、今あるワークルーム roomID の続きを頼んだ join を、参加者を作るのと受け入れるのを 1 つのバルクで、利用者として行う。
+// joinByPass は、前もって承認した入り直しの link で、今あるワークルーム roomID の続きを頼んだ join を、参加者を作るのと受け入れるのを 1 つのバルクで、利用者として行う。
 // occupant はワークルームにいる生きていない参加者（いれば受け入れで外す）。承認が無い・合わない・ワークルームが無いときは ok が false（参加の要求として、利用者が画面で受け入れる）。
 // h.joinMu を持って呼ぶ
 func (h *Hub) joinByPass(req JoinRequest, ids *engine.JoinActions, roomID, occupant string) (Joined, bool, error) {

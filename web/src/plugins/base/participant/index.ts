@@ -62,7 +62,7 @@ export const PARTICIPANT = kit.defineSubject({
       model: z.string(),
       env: z.string(), // 環境名
       sessionName: z.string(), // 元のセッション名（空でもよい）
-      link: z.string().min(1), // 使い捨ての合言葉（画面には出さない。同じ link の要求は 1 人にまとまる）
+      link: z.string().min(1), // 使い捨ての join の link（画面には出さない。同じ link の要求は 1 人にまとまる）
       wantedName: z.string().trim().min(1).max(WORKROOM_NAME_MAX).optional(), // 要求中が入りたいワークルームの名前
       adeWorkspace: ADE_WORKSPACE.optional(), // 要求中が添えた、ADE のワークスペースの名前（受け入れるときに見せる）
       aiUi: AI_UI.optional(), // AI の UI（分からなければ無い。受け入れても残し、頼み直しで書き換わる）
@@ -124,7 +124,7 @@ export const PARTICIPANT_REQUEST = kit.defineAction({
     "Ask to join the user's workroom as a participant. ai (your AI name, such as claude or codex), model, env (the environment name) and link (a one-time passphrase uuid you made for this session) are required; sessionName (the name of the original session) is optional; adeWorkspace (the name of the ADE workspace the session runs in, up to 120 characters; the host fills it, so leave it out) is optional; aiUi (where the user talks with the session, such as terminal or desktop; the host fills it, so leave it out) is optional; wantedName (a workroom name to start with, up to 20 characters) is optional. The participant waits as requested until the user accepts it on the screen. Refused when a participant has the link already, or when too many requests wait. Returns the participant's id.",
   title: "Request to participate",
   target: PARTICIPANT.id,
-  // 同じ合言葉の参加者と、要求中の参加者の、索引キーだけ
+  // 同じ join の link の参加者と、要求中の参加者の、索引キーだけ
   reads: args => [
     { subject: PARTICIPANT.id, where: [{ key: "link", eq: args.link }], keysOnly: true },
     { subject: PARTICIPANT.id, where: [{ key: "state", eq: "requested" }], keysOnly: true },
