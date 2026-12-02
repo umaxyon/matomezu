@@ -2,7 +2,7 @@
 // 画面には読む口（state）と操作（actions）だけを渡し、setState は渡さない。計算は core の純粋な関数に任せる
 
 import { createStore } from "zustand/vanilla"
-import { isVisitor } from "../core/actor"
+import { isVisitor, USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
 import { NO_ASSET_URL, pagesUsingAsset } from "../core/assets"
@@ -123,7 +123,7 @@ import {
   SENT_TO_HOST,
   windowActionsOf,
 } from "./actions"
-import { called, commandOwner, isEnabled } from "./commands"
+import { called, commandOwner, type Defs, isEnabled } from "./commands"
 import {
   type CommandActions,
   calledScreenIdOf,
@@ -221,7 +221,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
 ): MatomezuInstance<Ps> {
   const { plugins } = options
   const added = options.added ?? []
-  let defs = assemble(plugins, added, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin)
+  const actor = options.actor ?? USER
+  let defs: Defs = { ...assemble(plugins, added, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin), actor }
   let { controlCenter } = defs
   let catalog = defs.catalog.core
   // 設定の言語の項目が選んでいないときの言語
@@ -245,11 +246,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     }
   }
   const savedSettings = restoreSettings(options.settings)
-  const made =
+  const initial =
     options.initial ??
     initialState(booksAndTrashOf, catalog, loadRows(), savedSettings, langOf(catalog, savedSettings, fallback))
-  const actor = options.actor ?? made.actor
-  const initial = actor === made.actor ? made : { ...made, actor }
   // ビジターの窓は、行ったアクション（その窓の中だけで行えるアクション）を常駐に送らず、ここに溜めて、常駐から読み直すたびに行い直す（窓を閉じるまで。
   // 行い直しで断られた物は捨てる）。画面の履歴にも入れない（元に戻すを持たない）
   const visitorWindow = isVisitor(actor)
@@ -1416,6 +1415,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   }
   const instance: MatomezuInstance<Ps> = {
     ...defs,
+    actor,
     plugins: [...plugins, ...added] as readonly Plugin[] as Ps,
     added,
     state,
@@ -1685,7 +1685,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (failed.length > 0) throw matomezuError(problem("E317", { count: failed.length }), failed)
       // 開いていたスクリーンは、組み直したあとに同じ場所へ当てはめ直す
       const at = addressNow()
-      defs = next
+      defs = { ...next, actor }
       controlCenter = next.controlCenter
       catalog = next.catalog.core
       keyCache = null
@@ -1693,10 +1693,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       Object.assign(instance, next, { plugins: [...plugins, ...added, ...used], added: [...added, ...used] })
       resetUnseen()
       const { settings } = getState()
-      setState(
-        { ...initialState(booksAndTrashOf, catalog, loadRows(), settings, langOf(catalog, settings, fallback)), actor },
-        true,
-      )
+      setState(initialState(booksAndTrashOf, catalog, loadRows(), settings, langOf(catalog, settings, fallback)), true)
       instance.locate(at)
     },
   }

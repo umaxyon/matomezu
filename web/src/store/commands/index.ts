@@ -60,7 +60,7 @@ type ArgOf<Id extends CommandId> = CommandTable[Id] extends CommandDef<infer A> 
 export type CommandArgs<Id extends CommandId> = [ArgOf<Id>] extends [undefined] ? [] : [ArgOf<Id>]
 
 // インスタンスのコマンド。知らない id なら error（型に書き足したのに、そのプラグインをインスタンスに渡していないとき）
-export function commandDef(defs: Assembled, id: string): CommandDef<never> {
+export function commandDef(defs: Defs, id: string): CommandDef<never> {
   return defs.catalog.store.commands.get(id) ?? fail("E107", { id })
 }
 
@@ -86,11 +86,15 @@ const openScreensOf = (win: WindowState): readonly OpenScreen[] =>
 
 const NO_SUBJECTS: readonly string[] = []
 
+// コマンドを問う相手: 台帳アセンブルしたものと、この窓で行う者（インスタンス）
+export type Defs = Assembled & { readonly actor: Actor }
+
 // コマンド command を at（ステージの id か、開いているスクリーンの id。どちらでもなければ、スクリーンの外から呼んだ物としてカレントスクリーン）から
 // 呼んだときの、スクリーンから呼ぶコマンドの文脈。reads は、コマンドの定義が readsSubjects に書いた、読むレコードの種類。プラグイン状態は、コマンドを持つプラグインの宣言だけを読める
 export function screenCommandContext(
   catalog: CoreCatalog,
   controlCenter: string | typeof NO_CONTROL_CENTER,
+  actor: Actor,
   state: MatomezuState,
   at: string,
   command: string,
@@ -102,7 +106,7 @@ export function screenCommandContext(
   const ctx: ScreenCommandContext = {
     catalog,
     controlCenter,
-    actor: state.actor,
+    actor,
     screen: calledScreen(screen),
     arrangement: { id: win.arrangement },
     settings,
@@ -141,6 +145,7 @@ const NO_ANNOTATIONS: readonly never[] = []
 export function commandContext(
   catalog: CoreCatalog,
   controlCenter: string | typeof NO_CONTROL_CENTER,
+  actor: Actor,
   state: MatomezuState,
   stageId: string,
   command: string,
@@ -156,8 +161,8 @@ export function commandContext(
     withScreenFrame(
       withWorkspace(
         {
-          ...screenCommandContext(catalog, controlCenter, state, stageId, command),
-          stage: stageView(catalog, stage, toolOf(catalog, workspace, stageId, state, state.actor)),
+          ...screenCommandContext(catalog, controlCenter, actor, state, stageId, command),
+          stage: stageView(catalog, stage, toolOf(catalog, workspace, stageId, state, actor)),
           book,
           outsideBinder: (entry?.kind === "binder" && outsideBinderIn(state, entry.id)) || NO_OUTSIDE_BINDER,
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
@@ -181,8 +186,8 @@ type Called = (
 ) & { asked: Asked }
 // 同じインスタンス・同じ状態で、同じ場所から同じコマンドを呼ぶときは、作った組を使い回す（状態は書き換えないので、状態が同じなら文脈も同じ。
 // 出ているボタンごとに、出すか・押せるか・押されているかを問うたびに、文脈を一から作り直さないため）
-const calledMade = new WeakMap<Assembled, WeakMap<MatomezuState, Map<string, Called | null>>>()
-export function called(defs: Assembled, state: MatomezuState, at: string, id: CommandId | string): Called | null {
+const calledMade = new WeakMap<Defs, WeakMap<MatomezuState, Map<string, Called | null>>>()
+export function called(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
   let byState = calledMade.get(defs)
   if (!byState) {
     byState = new WeakMap()
@@ -201,7 +206,7 @@ export function called(defs: Assembled, state: MatomezuState, at: string, id: Co
   return c
 }
 
-function makeCalled(defs: Assembled, state: MatomezuState, at: string, id: CommandId | string): Called | null {
+function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
   const def = commandDef(defs, id)
   if (def.from === "screen")
     return {
@@ -209,6 +214,7 @@ function makeCalled(defs: Assembled, state: MatomezuState, at: string, id: Comma
       ctx: screenCommandContext(
         defs.catalog.core,
         defs.controlCenter,
+        defs.actor,
         state,
         at,
         id,
@@ -216,16 +222,16 @@ function makeCalled(defs: Assembled, state: MatomezuState, at: string, id: Comma
       ),
       asked: askedOf(defs, state),
     }
-  const ctx = commandContext(defs.catalog.core, defs.controlCenter, state, at, id)
+  const ctx = commandContext(defs.catalog.core, defs.controlCenter, defs.actor, state, at, id)
   return ctx ? { def, ctx, asked: askedOf(defs, state) } : null
 }
 
 // 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンター・この窓で行う者と、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
 type Asked = { catalog: CoreCatalog; controlCenter: CommandContext["controlCenter"]; actor: Actor } & WithSource
-const askedOf = (defs: Assembled, state: MatomezuState): Asked => ({
+const askedOf = (defs: Defs, state: MatomezuState): Asked => ({
   catalog: defs.catalog.core,
   controlCenter: defs.controlCenter,
-  actor: state.actor,
+  actor: defs.actor,
   [SOURCE]: sourceOf(state.records),
 })
 
@@ -277,7 +283,7 @@ const accepted = (c: Called, given: Given): boolean =>
   ((c.def.accepts as ((ctx: ScreenCommandContext, args: unknown) => boolean) | undefined)?.(c.ctx, given[0]) ?? true)
 
 // 出すか: 行うアクションが使え、when が出すとし、分かっている引数を accepts が受け付けるとき（given は、押す前から分かっている引数）
-export function isShown(defs: Assembled, state: MatomezuState, at: string, id: CommandId, ...given: Given): boolean {
+export function isShown(defs: Defs, state: MatomezuState, at: string, id: CommandId, ...given: Given): boolean {
   const c = called(defs, state, at, id)
   return c !== null && performable(c, given[0]) && ask(c, "when") === true && accepted(c, given)
 }
@@ -326,7 +332,7 @@ const allowed = (c: Called, state: MatomezuState, given: Given): boolean =>
   performable(c, given[0]) && permitted(c, state, given)
 
 // 押せるか: 出していて、行うアクションのどれかを認可ステップが止めず、enabled が押せるとするとき
-export function isEnabled(defs: Assembled, state: MatomezuState, at: string, id: CommandId, ...given: Given): boolean {
+export function isEnabled(defs: Defs, state: MatomezuState, at: string, id: CommandId, ...given: Given): boolean {
   const c = called(defs, state, at, id)
   return (
     c !== null &&
@@ -338,18 +344,18 @@ export function isEnabled(defs: Assembled, state: MatomezuState, at: string, id:
 }
 
 // 行うアクションを、開いているページのタイプなどの許可スコープの所で使えるか（認可ステップは見ない）
-export function isPerformable(defs: Assembled, state: MatomezuState, at: string, id: CommandId): boolean {
+export function isPerformable(defs: Defs, state: MatomezuState, at: string, id: CommandId): boolean {
   const c = called(defs, state, at, id)
   return c !== null && performable(c)
 }
 
 // 行うアクションの所では押せるか（when・accepts・enabled は見ない）。押す前の状態を作るボタン（置こうとするボタンなど）が、その先のコマンドを押せる所かを問う
-export function isPermitted(defs: Assembled, state: MatomezuState, at: string, id: CommandId): boolean {
+export function isPermitted(defs: Defs, state: MatomezuState, at: string, id: CommandId): boolean {
   const c = called(defs, state, at, id)
   return c !== null && allowed(c, state, [])
 }
 
-export function isActive(defs: Assembled, state: MatomezuState, at: string, id: CommandId): boolean {
+export function isActive(defs: Defs, state: MatomezuState, at: string, id: CommandId): boolean {
   const c = called(defs, state, at, id)
   return c !== null && (ask(c, "active") ?? false)
 }
@@ -360,7 +366,7 @@ export const LOOK_ENABLED = 2
 export const LOOK_ACTIVE = 4
 
 // isShown・isEnabled・isActive を 1 度に問う（when・accepts・アクションの答えを 1 回ずつだけ解く）。答えは LOOK_* の和
-export function commandLook(defs: Assembled, state: MatomezuState, at: string, id: CommandId, ...given: Given): number {
+export function commandLook(defs: Defs, state: MatomezuState, at: string, id: CommandId, ...given: Given): number {
   const c = called(defs, state, at, id)
   if (c === null) return 0
   const active = (ask(c, "active") ?? false) ? LOOK_ACTIVE : 0

@@ -1,3 +1,4 @@
+import { USER } from "../../web/src/core/actor"
 // ブックの外のページを窓に出す（store の showOutsidePageStage）: 開く・そのページを変える・よその変更でゴミ箱に入ると閉じる
 
 import { expect, test } from "bun:test"
@@ -187,13 +188,7 @@ test("ロックしたブックの外のページでは、行うアクション�
   const usable = () => {
     const state = store.state.getState()
     const opened = stageIn(state.window, stage)?.opened
-    return toolUsable(
-      store.catalog.core,
-      "@matomezu/tree:edit",
-      askedOutermostOf(state, opened) ?? null,
-      "o1",
-      state.actor,
-    )
+    return toolUsable(store.catalog.core, "@matomezu/tree:edit", askedOutermostOf(state, opened) ?? null, "o1", USER)
   }
   expect(usable()).toBe(true)
   store.actions.perform("@matomezu/base:page-lock", {}, { page: "o1" })

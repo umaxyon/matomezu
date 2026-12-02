@@ -1,7 +1,7 @@
 // 画面の状態とインスタンスの形: store が持つ状態・インスタンスとそれを作るときに渡す物・ホストとやり取りする形と、最初の状態を組む関数
 
 import type { StoreApi } from "zustand/vanilla"
-import { type Actor, USER } from "../core/actor"
+import type { Actor } from "../core/actor"
 import type { Address } from "../core/address"
 import type { Annotations } from "../core/annotation"
 import type { AssetPut } from "../core/assets"
@@ -80,8 +80,6 @@ export interface MatomezuState {
   // 窓の変わりをブラウザの履歴に積まずに書き換えてほしいと頼んだ回数（replaceHistory で増える。ホストクライアントが、
   // 増えたら、その同期の処理の中の変わりをまとめて書き換える）
   historyReplaces: number
-  // この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。インスタンスを作るときに決まり、変わらない）。行えるかの問いも、この者で問う
-  actor: Actor
 }
 
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
@@ -389,6 +387,8 @@ export type ReadonlyStore = Pick<StoreApi<MatomezuState>, "getState" | "getIniti
 // インスタンス: 台帳アセンブルしたもの（機能台帳と、台帳アセンブルで決まる値）と、状態と操作。plugins は、台帳のもとにしたプラグイン（ビルトインと追加。画面の側が見た目を引く）、
 // added はそのうちの追加プラグイン（作ったときに渡した物と、use で足した物。入れた順）
 export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin[]> extends Assembled {
+  // この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。インスタンスを作るときに決まり、組み直しても変わらない）。行えるかの問いも、この者で問う
+  readonly actor: Actor
   plugins: Ps
   added: readonly Plugin[]
   state: ReadonlyStore
@@ -587,7 +587,6 @@ export function initialState(
     pendingMessages: [],
     askedContents: [],
     lastWindow: false,
-    actor: USER,
     history: {},
     pluginValues: NO_PLUGIN_STATES,
     editLocks: {},

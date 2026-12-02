@@ -51,6 +51,7 @@ import { useStageAt } from "./at-hooks"
 import type { UiCatalog } from "./plugin"
 import { bookOf, openedOf, outsideBinderOf, pageOf, useAt, useScope, useStageId } from "./scope"
 import {
+  useActor,
   useCatalog,
   useControlCenter,
   useMatomezuState,
@@ -155,6 +156,7 @@ export function useAllowed(action: ActionId, where?: Where | { settings: readonl
   const at = useAt()
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
+  const actor = useActor()
   const settings = where && "settings" in where ? where.settings.join("\n") : undefined
   const place = where && !("settings" in where) ? where : undefined
   const ids = place?.ids?.join("\n")
@@ -169,7 +171,7 @@ export function useAllowed(action: ActionId, where?: Where | { settings: readonl
     const on = { ...(page ? { page } : {}), ...(ids ? { ids: ids.split("\n") } : {}) }
     const changed = settings === undefined ? {} : { settings: settings === "" ? [] : settings.split("\n") }
     // 認可ステップが readsSubjects で読むレコードは、今のレコードから引く（行うときと同じ）
-    const ctx = { controlCenter, actor: s.actor, [SOURCE]: sourceOf(s.records) }
+    const ctx = { controlCenter, actor, [SOURCE]: sourceOf(s.records) }
     const done = openedAnswer(catalog, action, asked, on, ctx, changed)
     return done.value === true ? OK : (deniedBy(done) ?? NOT_ALLOWED)
   })
@@ -188,11 +190,12 @@ const allowedOf = (answer: string): Allowed =>
 export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, on?: ActionOn): Allowed {
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
+  const actor = useActor()
   const answer = useMatomezuState(s => {
     const done: Permitted | { ok: false; reason: string } = permittedIn(worldOf(s), action, args, on, {
       catalog,
       controlCenter,
-      actor: s.actor,
+      actor,
     })
     return done.ok ? OK : done.reason === "denied" && "permission" in done ? done.permission : NOT_ALLOWED
   })
@@ -207,10 +210,11 @@ export function useAllowedOnRecords<Id extends ActionId>(
 ): ReadonlySet<string> {
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
+  const actor = useActor()
   const allowed = useMatomezuState(s => {
     const world = worldOf(s)
     return records
-      .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor: s.actor }).ok)
+      .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor }).ok)
       .join("\n")
   })
   return useMemo(() => new Set(allowed === "" ? [] : allowed.split("\n")), [allowed])

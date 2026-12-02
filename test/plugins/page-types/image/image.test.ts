@@ -202,6 +202,7 @@ test("スクリーンのコマンドの文脈の pageOf は、開けるページ
     screenCommandContext(
       store.catalog.core,
       NO_CONTROL_CENTER,
+      USER,
       store.state.getState(),
       "",
       "@matomezu/image:scrap-make",
