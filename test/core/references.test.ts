@@ -8,7 +8,7 @@ import { withChanges } from "../../web/src/core/folders-changes"
 import { changesByCause } from "../../web/src/core/history"
 import { normalizedLibrary } from "../../web/src/core/perform-library"
 import { performIn, type World } from "../../web/src/core/perform-world"
-import { deadReferences, referable, referableIn, referredOf, UNSEEN } from "../../web/src/core/references"
+import { deadReferences, referable, referableIn, targetInSight, UNSEEN } from "../../web/src/core/references"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "../support"
@@ -89,8 +89,8 @@ test("指す先がゴミ箱に入っても、ブックの外へ動いても残�
   const trashed = after(moved, "entry-trash", { entry: "a1" }) as World
   expect(refsIn(trashed, "B")).toEqual(["a1"])
   const ref = referencesOf(bookOf(trashed, "B")!)[0]!
-  expect(referredOf(trashed, ref)).toBe(UNSEEN)
-  expect(referredOf(moved, ref)).toEqual({ kind: "page", page: moved.pages.a1! })
+  expect(targetInSight(trashed, ref)).toBe(UNSEEN)
+  expect(targetInSight(moved, ref)).toEqual({ kind: "page", page: moved.pages.a1! })
 })
 
 test("指す先を完全に消すと、同じ書き込みで参照も消える", () => {

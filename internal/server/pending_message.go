@@ -246,8 +246,8 @@ func (h *Hub) sendCancelToHost(p pendingMessage) {
 	}
 	env := Envelope{
 		ID:     newEnvelopeID(),
-		From:   Address{Host: e.config.Identity.HostID, Workroom: p.toRoom},
-		To:     Address{Host: p.SenderHost, Workroom: p.SenderRoom},
+		From:   WorkroomAddress{Host: e.config.Identity.HostID, Workroom: p.toRoom},
+		To:     WorkroomAddress{Host: p.SenderHost, Workroom: p.SenderRoom},
 		Text:   gistOf(p.Body), // 送り手のホストは送った本文を持たないので、どの 1 通かを示す頭を運ぶ
 		SentAt: storage.Stamp(time.Now()),
 		Sender: "ai", // 送り手は、取り消された元の 1 通の送り先の参加者の AI

@@ -215,7 +215,7 @@ export function createUnseenChanges(deps: {
       pages: of(rows.pages, was.pages, to.pages),
       folders: of(rows.folders, was.folders, to.folders),
     }
-    // 何も変えていない段と、戻せないタイプの物を作る・変える・消す段は入れない
+    // 何も変えていない書庫の履歴の段と、戻せないタイプの物を作る・変える・消す書庫の履歴の段は入れない
     if (Object.keys(step.pages).length + Object.keys(step.folders).length === 0) return
     if (irreversibleRowsIn(deps.catalog(), step).length > 0) return
     // 常駐が AI 編集チケットに入れるのは、変えたページと、ブック・バインダ（書庫ホーム・ゴミ箱・フォルダは入れない）
@@ -224,8 +224,8 @@ export function createUnseenChanges(deps: {
     const near = foldersNear(step, was.folders, to.folders)
     unseenInLibrary = [...unseenInLibrary, { step, act: change.act, near, places }].slice(-HISTORY_LIMIT)
   }
-  // まだ見ていない変更の段 step が書いた値のうち、表が was から now になって消えた所と値（行ごと。無ければ空）。
-  // 段が足した行は、行が残っていれば、書いたフィールドごとに比べる（ロックなど、ほかのフィールドが変わっただけなら消えていない）。行が無くなったら、足した行まるごと 1 つ
+  // まだ見ていない変更の書庫の履歴の段 step が書いた値のうち、表が was から now になって消えた所と値（行ごと。無ければ空）。
+  // 書庫の履歴の段が足した行は、行が残っていれば、書いたフィールドごとに比べる（ロックなど、ほかのフィールドが変わっただけなら消えていない）。行が無くなったら、足した行まるごと 1 つ
   const lostIn = (step: HistoryStep, was: Library, now: Library): LostValue[] => {
     const of = <T extends object>(
       rows: Readonly<Record<string, RowChange<T>>>,
@@ -261,7 +261,7 @@ export function createUnseenChanges(deps: {
     unseenInLibrary = unseenInLibrary.filter(u => {
       const lost = lostIn(u.step, was, now)
       if (lost.length === 0) return true
-      // AI の物は、段ごと捨てるので、変えたページとフォルダ places のステージエントリごとに、消えたと知らせる（消えた所と値は、そのステージエントリの分だけ。
+      // AI の物は、書庫の履歴の段ごと捨てるので、変えたページとフォルダ places のステージエントリごとに、消えたと知らせる（消えた所と値は、そのステージエントリの分だけ。
       // 消えたのがその外の並びだけなら、値は空）
       if (u.step.by === "ai")
         for (const entry of new Set(u.places.flatMap(id => entryOf(id) ?? []))) {
@@ -305,7 +305,7 @@ export function createUnseenChanges(deps: {
       also,
       ...rowChangesOf(was, changes),
     }
-    // 戻せないタイプの物を作る・変える・消す段は入れない（その段ごと。一部の行だけ外すと、並びの参照だけが残る）
+    // 戻せないタイプの物を作る・変える・消す画面の履歴の段は入れない（その画面の履歴の段ごと。一部の行だけ外すと、並びの参照だけが残る）
     if (irreversibleRowsIn(deps.catalog(), step).length > 0) return
     const places = [...Object.keys(changes.pages), ...Object.keys(changes.folders)]
     unseen = [...unseen.filter(u => u !== over), { step, act: change.act, outermost, places }]

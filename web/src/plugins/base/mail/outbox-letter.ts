@@ -7,7 +7,7 @@ import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { UNDELIVERED_ARGS } from "../../../core/def/payload"
 import { kit } from "../kit"
-import { keyRowsIn } from "../utils/key-rows"
+import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"
 import { imagesIn } from "./image-ids"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
@@ -160,7 +160,7 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
 
 // 送ったレターを 1 通足すと OUTBOX_SENT_MAX 通を超える分の、古い送ったレターの id（足すレター adding を除く）
 function sentOverLimit(ctx: Pick<ActionContext, "keys">, adding: string): readonly string[] {
-  const sent = keyRowsIn(ctx, OUTBOX_LETTER.id)
+  const sent = indexKeyRowsIn(ctx, OUTBOX_LETTER.id)
     .filter(l => l.id !== adding && l.keys.state === "sent")
     .sort((a, b) => String(a.keys.writtenAt).localeCompare(String(b.keys.writtenAt)))
   return sent.slice(0, Math.max(0, sent.length + 1 - OUTBOX_SENT_MAX)).map(l => l.id)
