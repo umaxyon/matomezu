@@ -4,7 +4,8 @@
 // 本体が同じなので、ページのタイプが page-add を外していれば（without）、これもそのタイプで断る
 import { z } from "zod"
 import { findBinder, NO_BINDER } from "../../../core/book"
-import { CREATES_NOTHING, type RunContext } from "../../../core/def/action"
+import type { RunContext } from "../../../core/def/action"
+import { CREATES_NOTHING } from "../../../core/def/permission-scope"
 import { titlesIn } from "../../../core/entry-titles"
 import { HOME_ID, type HomeOrFolder, type Library } from "../../../core/folders"
 import { bookOf, withBinderEntry } from "../../../core/folders-books"

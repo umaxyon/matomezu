@@ -2,7 +2,7 @@
 // reference-add・reference-remove と同じ（core/book.ts）。置けるか（指す先が描ける・同じ先を指す物がまだ無い）は referable で確かめる（土台の perform も、新しく置いた物が描けるかを確かめ直す）
 import { z } from "zod"
 import { findReference, lineupOf } from "../../../core/book"
-import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
+import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { bookOf } from "../../../core/folders-books"
 import { referable } from "../../../core/references"
 import { kit } from "../kit"
