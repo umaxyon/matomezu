@@ -1,11 +1,11 @@
 // HTML のページのビュー（プレゼンテーション html）: プレゼンテーションのビューのレイヤー（book-content）が描く。ステージに紙は無く、ステージいっぱいのスクロールする所に、
 // ページの紙の幅で、紙の色の面に文書を描き、下へいくらでも伸びる（紙の高さより短ければ紙の高さ）。ステージが紙より狭いときだけ、紙の幅のまま縮めて収める。
-// 文書は枠（iframe）の中に描く（frame.ts。スクリプトは動かず、外から物を読み込まない）。枠の高さは中の文書に合わせる: 測るときは枠を紙の高さにしてから中の高さを読む
-// （100vh などの、枠の高さに合わせて伸びる物で、伸び続けないように）。枠は高さを決めた入れ物の上に重ね、測る間に入れ物の高さを動かさない（スクロールの位置がずれない）。
+// 文書は枠（iframe）の中に描く（HtmlFrame.tsx・frame.ts。スクリプトは動かず、外から物を読み込まない）。枠の高さは中の文書に合わせる。
+// 枠は高さを決めた入れ物の上に重ね、測る間に入れ物の高さを動かさない（スクロールの位置がずれない）。
 // 枠の中の字は、原文 html の字のアンカー（鳥の道具で字を選び、スタンドはその字のそばに立つ）。検索の当たり（見える字の位置）を光らせ、今の当たりが見えるようにスクロールする。
 // リンクを押したら、親が扱う（base の linkTarget: http・https・mailto は新しいタブ、#… は文書の中のその所へスクロール、ほかは開かない）。
 // 枠の中のキーと右クリックは、ステージへ渡す（キーバインドと、右クリックのメニュー page-context が効く）
-import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react"
 import { type ItemPage, NO_PAGE } from "../../../../plugin-api"
 import { useContextMenu, useCoreCatalog, useShownPage } from "../../../../plugin-api/ui"
 import { linkTarget, paperSize, parseHtml, shrinkTo } from "../../../base"
@@ -21,27 +21,13 @@ import {
   useSearchHits,
 } from "../../../base/ui"
 import { htmlOf, PAGE_CONTEXT } from "../html"
-import {
-  type DrawnText,
-  drawInto,
-  FRAME_SRCDOC,
-  fontsHref,
-  rangesOfSource,
-  rangesOfVisible,
-  sourceOfRange,
-} from "./frame"
+import { rangesOfSource, rangesOfVisible, sourceOfRange } from "./frame"
+import { type Drawn, HtmlFrame } from "./HtmlFrame"
 import styles from "./HtmlView.module.css"
 
 export function HtmlView() {
   const page = useShownPage()
   return page !== NO_PAGE ? <HtmlPage page={page} /> : null
-}
-
-// 組んだ文書: 枠の文書と、描いた字のノードと、描いたときの原文
-interface Drawn {
-  doc: Document
-  texts: readonly DrawnText[]
-  source: string
 }
 
 function HtmlPage({ page }: { page: ItemPage }) {
@@ -52,34 +38,14 @@ function HtmlPage({ page }: { page: ItemPage }) {
   const paper = paperSize(catalog, page)
   const scroll = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement | null>(null)
-  const [loaded, setLoaded] = useState<Document | null>(null)
-  const [drawn, setDrawn] = useState<Drawn | null>(null)
+  // 組んだ文書と、組んだときの原文
+  const [drawn, setDrawn] = useState<(Drawn & { source: string }) | null>(null)
   const [height, setHeight] = useState(paper.h)
-  // 枠の高さを中の文書に合わせる（紙の高さより短くしない）
-  const measure = useRef(() => {})
-  measure.current = () => {
-    const f = frame.current
-    const doc = f?.contentDocument
-    if (!f || !doc?.documentElement) return
-    f.style.height = `${paper.h}px`
-    const h = Math.max(paper.h, Math.ceil(doc.documentElement.scrollHeight))
-    f.style.height = `${h}px`
-    setHeight(h)
-  }
-  useLayoutEffect(() => {
-    if (!loaded) return
-    setDrawn({ doc: loaded, texts: drawInto(loaded, tree, fontsHref()), source })
-    measure.current()
-  }, [loaded, tree, source])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 紙の大きさが替われば測り直す
-  useLayoutEffect(() => measure.current(), [paper.w, paper.h])
-  // 中の大きさの変化（字や画像を読み終えたなど）で測り直し、押したリンクを扱い、鳥の道具などに枠を知らせ、キーと右クリックをステージへ渡す
+  // 押したリンクを扱い、鳥の道具などに枠を知らせ、キーと右クリックをステージへ渡す
+  const doc = drawn?.doc
   useEffect(() => {
     const f = frame.current
-    if (!loaded || !f) return
-    const watch = new ResizeObserver(() => measure.current())
-    watch.observe(loaded.documentElement)
-    if (loaded.body) watch.observe(loaded.body)
+    if (!doc || !f) return
     const onClick = (e: globalThis.MouseEvent) => {
       const a = (e.target as Node | null) && closestLink(e.target as Node)
       if (!a) return
@@ -88,16 +54,15 @@ function HtmlPage({ page }: { page: ItemPage }) {
       if (target.kind === "open") window.open(target.url, "_blank", "noopener,noreferrer")
       else if (target.kind === "fragment") jumpTo(f, target.fragment, scroll.current)
     }
-    loaded.addEventListener("click", onClick)
+    doc.addEventListener("click", onClick)
     const removeFrame = addStageFrame(f)
     const stopForward = forwardFrameEvents(f)
     return () => {
-      watch.disconnect()
-      loaded.removeEventListener("click", onClick)
+      doc.removeEventListener("click", onClick)
       removeFrame()
       stopForward()
     }
-  }, [loaded])
+  }, [doc])
   // 描いた字を、原文 html の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ）
   const textAnchor = useMemo(
     () => ({
@@ -139,16 +104,17 @@ function HtmlPage({ page }: { page: ItemPage }) {
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div ref={scroll} className={styles.scroll} onContextMenu={(e: MouseEvent) => openMenu(e, {})}>
       <article className={styles.paper} style={{ width: paper.w, height, zoom }}>
-        <iframe
-          ref={el => {
+        <HtmlFrame
+          tree={tree}
+          title={page.title}
+          className={styles.frame}
+          minHeight={paper.h}
+          frameRef={el => {
             frame.current = el
             anchorRef(el)
           }}
-          className={styles.frame}
-          title={page.title}
-          sandbox="allow-same-origin"
-          srcDoc={FRAME_SRCDOC}
-          onLoad={e => setLoaded(e.currentTarget.contentDocument)}
+          onDrawn={d => setDrawn({ ...d, source })}
+          onHeight={setHeight}
         />
       </article>
     </div>

@@ -23,3 +23,17 @@
   border: 0;
   background: transparent;
 }
+/* 印刷で描く文書（測るだけのビューと、印刷区画 1 つのビュー）。紙の色は印刷区画の枠が塗る */
+.printed {
+  position: relative;
+}
+/* 印刷区画 1 つのビューの、切った所だけを見せる枠（位置と大きさはビューが決める） */
+.sheetClip {
+  position: absolute;
+  left: 0;
+  overflow: hidden;
+}
+.sheetClip > .printed {
+  position: absolute;
+  left: 0;
+}

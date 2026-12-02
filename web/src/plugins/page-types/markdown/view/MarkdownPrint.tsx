@@ -6,9 +6,9 @@
 // 読み込みで）だけ（同じ結果なら印刷プレビューは並べ直さない）
 import { memo, useLayoutEffect, useMemo, useRef } from "react"
 import { useUserSetting } from "../../../../plugin-api/ui"
-import { type MarkdownDocument, parseMarkdown, SOFT_BREAK, softBreakOf } from "../../../base"
+import { lineBreaks, type MarkdownDocument, parseMarkdown, SOFT_BREAK, softBreakOf } from "../../../base"
 import { MarkdownDocumentView, NOT_MEASURED, type PrintMeasureProps, type PrintSheetProps } from "../../../base/ui"
-import { cutSheets, isImageBlock, lineBreaks, type MeasuredBlock, pageText, type SheetCut } from "../print"
+import { cutSheets, isImageBlock, type MeasuredBlock, pageText, type SheetCut } from "../print"
 import styles from "./MarkdownView.module.css"
 
 // 測るだけのビューが知らせ、印刷区画 1 つのビューが受け取るデータ: 印刷区画ごとの切った所と、上の余白（px）、
@@ -78,7 +78,7 @@ function documentOf(page: string, text: string): MarkdownDocument {
 function measureBlocks(el: HTMLElement, document: MarkdownDocument, top: number, end: number): MeasuredBlock[] {
   const base = el.getBoundingClientRect().top + top
   const at = (b: HTMLElement) => b.getBoundingClientRect().top - base
-  // 字の行と中の要素の箱（表の行・セル・画像など）の四角から、どれにもまたがれていない下端（print.ts の lineBreaks）
+  // 字の行と中の要素の箱（表の行・セル・画像など）の四角から、どれにもまたがれていない下端（base の lineBreaks）
   const breaksOf = (b: HTMLElement, bottom: number): number[] => {
     const range = window.document.createRange()
     range.selectNodeContents(b)
