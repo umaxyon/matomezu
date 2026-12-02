@@ -69,4 +69,4 @@ export {
   LIBRARY_UNFOLDED,
   UNREADABLE_NOTICE_CLOSED,
 } from "./state"
-export { DOCUMENTS, IN_WORKROOMS, MY_WORKDESK, WORKROOMS } from "./system-folders"
+export { DOCUMENTS, HOLDS_NOTHING, MY_WORKDESK, WORKROOMS } from "./system-folders"
