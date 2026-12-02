@@ -168,10 +168,22 @@ export function withOutermostSettings<T extends object>(
 ): T | Declined {
   const parsed = (outermostSettingsPatch(catalog, group) ?? z.strictObject({})).safeParse(settings)
   if (parsed.success) return withSettings<T>(holder, settingsFromArgs(parsed.data))
-  const reasons = parsed.error.issues.map(issue =>
+  return settingsDeclined(
+    parsed.error.issues,
+    key => `${key} is not a setting this action changes${elsewhere(catalog, key, group)}`,
+  )
+}
+
+// 設定の項目の形に合わなかった所 issues の、AI への断り。知らない項目の文は unknown が作り、ほかは位置（前に at を付ける）と zod の文
+export function settingsDeclined(
+  issues: readonly z.core.$ZodIssue[],
+  unknown: (key: string) => string,
+  at = "",
+): Declined {
+  const reasons = issues.map(issue =>
     issue.code === "unrecognized_keys"
-      ? issue.keys.map(key => `${key} is not a setting this action changes${elsewhere(catalog, key, group)}`).join("; ")
-      : `${issue.path.map(String).join(".")}: ${issue.message}`,
+      ? issue.keys.map(unknown).join("; ")
+      : `${at}${issue.path.map(String).join(".")}: ${issue.message}`,
   )
   return { declined: reasons.join("; ") }
 }
