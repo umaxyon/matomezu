@@ -8,6 +8,7 @@ export const NOTE_MESSAGES = defineMessages({
     ja: "伝言とマークは参加中の AI に送る",
   },
   "Tell AI": { en: "Tell AI", ja: "AIに伝える" },
+  "Bird tool": { en: "Bird tool", ja: "鳥ツール" },
   "Point out": { en: "Point out", ja: "示す" },
   "Send note": { en: "Send note", ja: "伝言" },
   "Send to": { en: "Send to", ja: "送り先" },

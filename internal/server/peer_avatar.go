@@ -50,7 +50,7 @@ func (h *Hub) tellHelloChanged(e *hostEntrance) {
 		ps.mu.Lock()
 		targets := ps.connectedLocked(nil)
 		ps.mu.Unlock()
-		h.postToPeers(e, targets, "/peer/v1/hello", nil)
+		h.postToPeers(e, targets, peer.HelloPath, nil)
 	}()
 }
 
@@ -75,7 +75,7 @@ func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) string {
 
 // fetchAvatar は、c で base の avatar の口から画像を取り、置き場に入れる。置いた物の id が want でなければ断る（置いた物は、指す物が無いので次の起動で消える）
 func (h *Hub) fetchAvatar(c *http.Client, base, want string) error {
-	resp, err := c.Get(base + "/peer/v1/avatar")
+	resp, err := c.Get(base + peer.AvatarPath)
 	if err != nil {
 		return err
 	}

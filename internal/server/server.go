@@ -507,7 +507,7 @@ func (o Options) askUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
-		writeJSON(w, map[string]any{"ok": false, "reason": "no-recipient"})
+		writeJSON(w, map[string]any{"ok": false, "reason": reasonNoRecipient})
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true})

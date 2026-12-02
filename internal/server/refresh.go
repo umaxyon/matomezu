@@ -9,9 +9,6 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// refreshHead は、リフレッシュリクエストの文の頭（AI のプログラムが空にしたあとの新しい会話に打つ。利用者の話には数えない）
-const refreshHead = "matomezu: "
-
 // refreshRefused は、リフレッシュリクエスト req を、参加者 participant の頼みとして受けられないときの断り（受けられる・頼みが無いなら nil）。
 // 受けるのは、結んだ会話の AI のプログラムが、会話を空にできると名乗った参加者だけ（h.mu を持って呼ぶ）
 func (h *Hub) refreshRefused(req *engine.RefreshRequest, participant string) *Performed {
@@ -29,7 +26,7 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	}
 	was := h.participantNotes[participant]
 	n := was
-	n.RefreshDue = refreshHead + req.Text
+	n.RefreshDue = noticeHead + req.Text // AI のプログラムが空にしたあとの新しい会話に打つ（利用者の話には数えない）
 	n.RefreshLent = ""
 	h.participantNotes[participant] = n
 	if err := h.putParticipantNotes(); err != nil {

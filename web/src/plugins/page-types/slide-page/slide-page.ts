@@ -1,10 +1,11 @@
 // スライドのページのタイプ: ページ 1 枚がスライド 1 枚で、中身はページの slide（ケイパビリティ on-slide を持つ形: 描画シェイプとスクラップボックスの並び）だけで出来ている。ページの items に置く箱や線などのアイテムは置かない。
 // 描画シェイプは押し合わず、紙をはみ出てもよい（紙は表示の範囲で、スライドとして見せるときははみ出た所が切れる）。
-// プレゼンテーションは専用（slide）で、紙のプレゼンテーション（paper）の置く・動かす・大きさを変えるアクションは付かない
+// プレゼンテーションは専用（slide）で、紙のプレゼンテーション（paper）の置く・動かす・大きさを変えるアクションは付かない。道具は自分の組（tools.ts。選択・ハンド・鳥）
 import { DIAGRAM_THEME_TYPE, itemMinimapMarks, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { kit } from "./kit"
 import { slidePrintSheets } from "./print"
 import { SLIDE_PRINT } from "./print-setting"
+import { SLIDE_TOOLS } from "./tools"
 
 export const SLIDE_PRESENTATION = kit.definePresentation({
   id: "slide",
@@ -36,5 +37,6 @@ export const SLIDE_PAGE = kit.definePageType({
   themeTypes: [DIAGRAM_THEME_TYPE],
   presentation: SLIDE_PRESENTATION.id,
   tokens: [],
+  tools: SLIDE_TOOLS.id,
   settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, SLIDE_PRINT.id],
 })

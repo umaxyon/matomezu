@@ -27,7 +27,7 @@ export function GrowingText({
     el.style.height = "auto"
     el.style.height = `${el.scrollHeight}px`
   }, [value])
-  // 右クリックのメニューで「AIに伝える」を選んだら、すぐ書ける（スタンドは測り終えるまで隠れているので、見えてから焦点を入れる）
+  // 鳥の道具で物を押したら、すぐ書ける（スタンドは測り終えるまで隠れているので、見えてから焦点を入れる）
   useEffect(() => {
     if (!autoFocus) return
     let frame = 0

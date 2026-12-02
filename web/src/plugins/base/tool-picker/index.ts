@@ -5,7 +5,7 @@
 import type { ToolId } from "../../../core/catalog"
 import { NO_PAPER, paperOf } from "../../../core/stage"
 import { toolUsable } from "../../../core/tools"
-import { askedIn, calledStageOf } from "../../../store/commands/def"
+import { askedIn, calledStageOf, recordSourceOf } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { hasOpenedPage } from "../utils/opened-page"
 
@@ -13,7 +13,8 @@ export const TOOL_SET = kit.defineCommand({
   id: "tool-set",
   title: "Set tool",
   run: (ctx, a, tool: ToolId) => {
-    if (toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, hasOpenedPage(ctx) ? ctx.page.id : null)) a.setTool(tool)
+    const page = hasOpenedPage(ctx) ? ctx.page.id : null
+    if (toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, page, recordSourceOf(ctx))) a.setTool(tool)
   },
   when: ctx => paperOf(ctx.stage) !== NO_PAPER,
 })
