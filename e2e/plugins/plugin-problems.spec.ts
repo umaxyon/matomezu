@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { BOOK_SCREEN_URL, expect, test } from "../fixtures"
+import { expect, test } from "../fixtures"
 import { openSettings, settingsDialog } from "../helpers/settings"
+import { openFirstBook } from "../helpers/url"
 
 // 設定画面の追加プラグインの行の問題: 立つときに読めずに外した追加プラグインは、押せないスイッチの行に訳の短い文を出し、
 // そのプラグインのタイプのページが読めない物のフォルダにあれば、数と［開く］を出す
@@ -33,7 +34,7 @@ test.use({
 test("立つときに外した追加プラグインは、押せないスイッチの行に外した訳と、読めない物のフォルダにあるページの数を出し、［開く］で読めない物のフォルダを開く", async ({
   page: window,
 }) => {
-  await window.goto(BOOK_SCREEN_URL)
+  await openFirstBook(window)
   await openSettings(window)
   const dialog = settingsDialog(window)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
@@ -49,7 +50,7 @@ test("立つときに外した追加プラグインは、押せないスイッ�
 })
 
 test("依存先が入っていない追加プラグインは、スイッチを入れると、動いていない訳を行に出す", async ({ page: window }) => {
-  await window.goto(BOOK_SCREEN_URL)
+  await openFirstBook(window)
   await openSettings(window)
   const dialog = settingsDialog(window)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()

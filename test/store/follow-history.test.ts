@@ -13,10 +13,9 @@ import { defineBuiltin } from "../../web/src/store/plugin"
 import type { AIEditTicketOutcome } from "../../web/src/store/state"
 import { createMatomezuInstance } from "../../web/src/store/store"
 import { worldOf } from "../../web/src/store/world"
-import { drawingPage, testBook } from "../lineup"
+import { DRAWING, drawingPage, testBook } from "../lineup"
 import { libraryWith, sequence } from "../support"
 
-const DRAWING = "@matomezu/drawing:drawing"
 const CARD = "@ex/card:card"
 const YARD = "@ex/card:yard"
 const YARD_FOLDER = `library-backyard-${YARD}`

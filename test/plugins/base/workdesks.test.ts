@@ -119,7 +119,7 @@ test("ワークルーム自身のワーカーブックのページの数（バ�
       id: YARD,
       backyard: TICKETS_HISTORY.id,
       lineup: [
-        { kind: "book", id: "own", workKey: { subject: "@matomezu/base:workroom", id: "r1" } },
+        { kind: "book", id: "own", workKey: { subject: WORKROOM.id, id: "r1" } },
         { kind: "book", id: "tk", workKey: { subject: "@matomezu/taskboard:ticket", id: "r1" } },
       ],
     },

@@ -1,11 +1,12 @@
 // 背景（ページの slide）: 図面のページで、中身の下に敷かれ、ふだんは触れない。フッタの「背景を編集」ボタンかページの右クリックのメニューで背景編集モードに入ると、
 // 中身が薄くなって触れず、ページタブが消え、帯が出て、背景の形を選んで直せる。終了・ボタンをもう一度・Escape で出る。印刷には、中身の載った印刷区画にだけ背景が出る（印刷対象で変えられる）
 import { drawingPage, testBook, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { footerMenuTool } from "./helpers/footer-menu"
 import { addBox, items, onPaper } from "./helpers/paper"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 const backdrop = {
   id: "bg1",
@@ -36,7 +37,7 @@ async function enter(page: Page) {
 test("背景はふだん描かれるだけで触れず、背景編集モードに入ると、ページタブが消え、帯が出て、背景の形を選んで消せる。終了で戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(bg(page)).toHaveCount(1)
   await expect(page.getByRole("tab")).toHaveCount(2)
   await addBox(page, 600, 400, "中身の箱")
@@ -62,7 +63,7 @@ test("背景はふだん描かれるだけで触れず、背景編集モード�
 test("「コンテンツを隠す」を押している間は中身を描かず、モードを出ると戻る。フッタのボタンをもう一度押すか Escape で出る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 600, 400, "中身の箱")
   await enter(page)
   await band(page).getByRole("button", { name: "コンテンツを隠す" }).click()
@@ -79,7 +80,7 @@ test("「コンテンツを隠す」を押している間は中身を描かず�
 test("ページのタブの右クリックのメニューの「背景を編集」で、そのページを開いて背景編集モードに入り、ページは替わらない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.getByRole("tab", { name: "ページ 2" }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "背景を編集" }).click()
   await expect(band(page)).toBeVisible()
@@ -89,7 +90,7 @@ test("ページのタブの右クリックのメニューの「背景を編集�
 test("印刷プレビューには、中身の載ったページにだけ背景が敷かれる。背景編集モードのフッタの「印刷対象」を「必ず」にすると、中身の無いページにも出る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 600, 400, "中身の箱")
   await pickFromMenu(page, "印刷プレビュー")
   await expect(page.locator("[data-sheet]")).toHaveCount(1) // 背景だけのページ 2 は並べない
@@ -106,7 +107,7 @@ test("印刷プレビューには、中身の載ったページにだけ背景�
 test("背景編集モードのツールボックスは背景の 4 つの形だけに替わり、楕円をドラッグで置ける。モードを出ると箱が戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await enter(page)
   await (await fromMenu(page, "背景を編集")).hover()
   await expect(page.getByRole("button", { name: "箱", exact: true })).toHaveCount(0)

@@ -6,7 +6,7 @@ import { readFileSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
 import { type BrowserContext, test as base, type Page } from "@playwright/test"
 import { SAMPLE_BOOKS } from "../test/sample-books"
-import { storedBooks } from "./helpers/stored"
+import { throttleCPU, watchStoppedViews } from "./helpers/watch"
 
 // test のほか（expect・Page など）は Playwright のまま
 export * from "@playwright/test"
@@ -50,104 +50,21 @@ export type HostOptions = { hostArgs: string[] }
 // テストごとの Playwright の option
 export type TestOptions = { enabledPlugins: readonly string[] }
 
-// 開いた直後（URL が無いとき）はコントロールセンターがカレントスクリーンになる。ブックスクリーンから始めるテストは BOOK_SCREEN_URL、コントロールセンターから始めるテストは CONTROL_CENTER_URL を開く
-// （BOOK_SCREEN_URL は startingAtFirstBook が置き換える印で、matomezu の場所ではない）
-export const BOOK_SCREEN_URL = "/?e2e=first-book"
-
-// ステージごとにブック book（null は何も開かないステージ）のページ page（無ければ開かない）を開き、カレントのステージを current にしたブックスクリーンが
-// カレントスクリーンになっている場所の URL（コントロールセンター c1 の後ろに、ブックスクリーン c2）
-export const stagesUrl = (stages: readonly { book: string | null; page?: string }[], current = 0): string =>
-  `/?sc=${encodeURIComponent(
-    JSON.stringify({
-      s: [
-        { i: "c1", d: "@matomezu/control-center:screen" },
-        {
-          i: "c2",
-          d: "@matomezu/base:book-screen",
-          g: { l: stages.map(({ book, page }) => ({ b: book, p: page, v: [1, 0, 0] })), c: current, r: 0.5 },
-        },
-      ],
-      o: ["c1", "c2"],
-    }),
-  )}`
-
-// ブック book（無ければ、何も開かないステージ）のページ page（無ければ開かない）を開いたブックスクリーンがカレントスクリーンになっている場所の URL
-export const bookScreenUrl = (book: string | null, page?: string): string => stagesUrl([{ book, page }])
-
-// page.goto(BOOK_SCREEN_URL) を、そのとき常駐に在る最初のブックを開いたブックスクリーンの URL へ行かせる（窓はブックスクリーン 0 枚で始まるため）
-export function startingAtFirstBook<P extends Page>(page: P): P {
-  const goto = page.goto.bind(page)
-  page.goto = (async (url, options) => {
-    if (url !== BOOK_SCREEN_URL) return goto(url, options)
-    const first = (await storedBooks(page.request))[0] as { id: string } | undefined
-    return goto(bookScreenUrl(first?.id ?? null), options)
-  }) as Page["goto"]
-  return page
-}
-export const CONTROL_CENTER_URL = "/"
-
-// URL に書かれた画面の場所（host-client/location.ts の sc の値。無ければ null）
-export interface UrlPlace {
-  s: { i: string; d: string; p?: unknown; t?: Record<string, unknown>; g?: { l: UrlStage[]; c: number; r: number } }[]
-  o: string[]
-  w?: Record<string, unknown>
-}
-export interface UrlStage {
-  b: string | null
-  p?: string
-  v: [number, number, number]
-  s?: Record<string, unknown>
-}
-export const urlPlace = (page: { url(): string }): UrlPlace | null =>
-  JSON.parse(new URL(page.url()).searchParams.get("sc") ?? "null")
-// URL の、カレントスクリーンの定義の id
-export const urlCurrentScreen = (page: { url(): string }): string | undefined => {
-  const place = urlPlace(page)
-  return place?.s.find(x => x.i === place.o.at(-1))?.d
-}
-// URL の、いちばん最近カレントにしたブックスクリーンのステージの並び（左から）
-export const urlStages = (page: { url(): string }): UrlStage[] => {
-  const place = urlPlace(page)
-  const recent = [...(place?.o ?? [])].reverse().find(id => place?.s.find(x => x.i === id)?.g)
-  return place?.s.find(x => x.i === recent)?.g?.l ?? []
-}
-export const CONTROL_CENTER_SCREEN_DEF = "@matomezu/control-center:screen"
-export const BOOK_SCREEN_DEF = "@matomezu/base:book-screen"
-
-// プラグインのビューが描くときに投げて止まった記録（web/src/ui/plugin-view-boundary.tsx の STOPPED_VIEW_LOG。e2e は web/src を読まない）が
-// 窓のコンソールに出たら、テストを落とす（止めても画面は動くので、見張らないと気づかない）
-const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"
-const watchStoppedViews = (page: Page): (() => void) => {
-  const lines: string[] = []
-  page.on("console", m => {
-    if (m.text().includes(STOPPED_VIEW_LOG)) lines.push(m.text())
-  })
-  return () => {
-    if (lines.length > 0) throw new Error(`a plugin's view stopped while the test ran:\n${lines.join("\n")}`)
-  }
-}
-
-// ブラウザ（context）を常駐の画面 cookie を持たせる（テストの用意の口でコードをもらい、本物の /cookie を通って cookie を受け取る）
-const giveCookie = async (host: Host, context: BrowserContext) => {
+// 常駐 host の画面 cookie を受け取るコード（テストの用意の口でもらう。本物の /cookie に渡すと、1 度だけ画面 cookie を受け取れる）
+export const cookieCode = async (host: Host): Promise<string> => {
   const made = await fetch(`${host.url}/api/cookie-code-for-test`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
   })
   if (!made.ok) throw new Error(`cookie-code-for-test: ${made.status} ${await made.text()}`)
-  const { code } = (await made.json()) as { code: string }
-  const done = await context.request.get(`${host.url}/cookie?code=${code}`)
-  if (!done.ok()) throw new Error(`cookie: ${done.status()}`)
+  return ((await made.json()) as { code: string }).code
 }
 
-// MATOMEZU_E2E_CPU_THROTTLE=4 のように数を置くと、窓の CPU をその倍だけ遅くする（重いときにだけ揺れるテストを手元で出す）。1 未満と数でない値は掛けない。
-// CDP を使うので Chromium だけで掛ける（WebKit では掛けずに流す）
-const CPU_THROTTLE = Number(process.env.MATOMEZU_E2E_CPU_THROTTLE)
-
-async function throttleCPU(page: Page) {
-  if (!(CPU_THROTTLE >= 1) || page.context().browser()?.browserType().name() !== "chromium") return
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_THROTTLE })
+// ブラウザ（context）を常駐の画面 cookie を持たせる（コードをもらい、本物の /cookie を通って cookie を受け取る）
+const giveCookie = async (host: Host, context: BrowserContext) => {
+  const done = await context.request.get(`${host.url}/cookie?code=${await cookieCode(host)}`)
+  if (!done.ok()) throw new Error(`cookie: ${done.status()}`)
 }
 
 export const test = base.extend<
@@ -217,7 +134,7 @@ export const test = base.extend<
       const page = await context.newPage()
       watched.push(watchStoppedViews(page))
       await throttleCPU(page)
-      return startingAtFirstBook(page)
+      return page
     })
     for (const check of watched) check()
   },
@@ -231,14 +148,14 @@ export const test = base.extend<
       const page = await context.newPage()
       watched.push(watchStoppedViews(page))
       await throttleCPU(page)
-      return startingAtFirstBook(page)
+      return page
     })
     for (const check of watched) check()
   },
   page: async ({ page }, use) => {
     const check = watchStoppedViews(page)
     await throttleCPU(page)
-    await use(startingAtFirstBook(page))
+    await use(page)
     check()
   },
   reset: [

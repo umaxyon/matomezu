@@ -14,13 +14,13 @@ import { draggable, droppable, moveClashOf } from "../../../web/src/plugins/base
 import { replaceBlockedOf, restorePlanOf } from "../../../web/src/plugins/base/library/entries"
 import { DOCUMENTS as DOCUMENTS_DEF } from "../../../web/src/plugins/base/library/system-folders"
 import { worldOf } from "../../../web/src/store/world"
+import { DRAWING } from "../../lineup"
 import { CORE_CATALOG, newStore, sequence, settleIn } from "../../support"
 
 const NOW = "2026-11-19T01:00:00.000Z"
 const DOCUMENTS = DOCUMENTS_DEF.id
 const WORKROOMS = "@matomezu/base:workrooms"
 const IMAGES = "@matomezu/image:images"
-const DRAWING = "@matomezu/drawing:drawing"
 const GONE = "@x/gone:folder" // 定義が機能台帳に無いシステムフォルダ（プラグインを外した間）
 const JA = { "@matomezu/base:lang": "matomezu:ja" }
 const EN = { "@matomezu/base:lang": "matomezu:en" }

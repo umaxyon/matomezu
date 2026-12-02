@@ -17,6 +17,7 @@ import {
 } from "../../web/src/store/commands"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
+import { MARKDOWN } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { pageOf, showFirstBook } from "../support"
 
@@ -76,7 +77,6 @@ test("keeps だけを書いた認可ステップでも、そのタイプのペ�
 
 test("認可ステップは、作るページのタイプを行う前に見られる（所の creates）。止めたタイプは、ページを足すコマンドが出たまま押せず、行っても断る。ほかのタイプは足せる", () => {
   const kit = pluginKit("@ex/no-markdown", defineMessages({ noMarkdown: { en: "No documents", ja: "文書は作らない" } }))
-  const MARKDOWN = "@matomezu/markdown:markdown"
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,

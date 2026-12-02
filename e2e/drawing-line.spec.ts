@@ -1,10 +1,11 @@
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { addBox, items, onPaper, zoomOf } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 test("選択の道具で、選んでいない箱にポインタを乗せると四辺に〇が出る。〇から相手の箱へドラッグして離すと、終点に矢印の付いた線が引かれる。何も無い所や Escape では引かない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, caption] of [
     [150, "始"],
     [550, "終"],
@@ -62,7 +63,7 @@ test("選択の道具で、選んでいない箱にポインタを乗せると�
 })
 
 test("〇から線を引いている途中にホイールで紙をずらしても、引いている線の先はポインタの所にある", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 150, 150, "始")
   const empty = await onPaper(page, 600, 500)
   await page.mouse.click(empty.x, empty.y) // 選択を外す
@@ -91,7 +92,7 @@ test("〇から線を引いている途中にホイールで紙をずらして�
 })
 
 test("〇から同じ箱へ戻して離すと、自分に戻る線が引かれる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 300, 250, "輪")
   const empty = await onPaper(page, 700, 600)
   await page.mouse.click(empty.x, empty.y)
@@ -122,7 +123,7 @@ async function drawLine(page: Page, from: string, to: string) {
 }
 
 test("ロック中のページでは、箱にポインタを乗せても線を引く〇が出ず、選んだ線の両端に丸が出ない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, caption] of [
     [150, "始"],
     [550, "終"],
@@ -166,7 +167,7 @@ test("ロック中のページでは、箱にポインタを乗せても線を�
 test("線をダブルクリックすると線の編集のダイアログが開き、線の種類と端の形を変えて確定すると線が変わる。「線を消す」で消える", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, y, caption] of [
     [150, 150, "始"],
     [550, 350, "終"],
@@ -208,7 +209,7 @@ test("線をダブルクリックすると線の編集のダイアログが開�
 test("紙の右クリックの「ページの設定」で、線の既定の通り方を直線にすると、確定の前から、斜めに離れた箱どうしの線が 2 点の直線になる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, y, caption] of [
     [150, 150, "始"],
     [550, 350, "終"],
@@ -234,7 +235,7 @@ test("紙の右クリックの「ページの設定」で、線の既定の通�
 test("選んだ線の両端に丸が出る。終点の丸を別の箱へ運んで離すとつなぎ替わり、折れ線の途中の区間をつまむと横にずれる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, y, caption] of [
     [150, 150, "始"],
     [550, 250, "終"],
@@ -288,7 +289,7 @@ test("選んだ線の両端に丸が出る。終点の丸を別の箱へ運ん�
 test("箱をドラッグしている間、つながる線はその箱に付いてくる（〇から引いた線は端が固定なので、端は同じ辺の上）。離したあともつながったまま", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, y, caption] of [
     [150, 150, "始"],
     [500, 150, "終"],
@@ -324,7 +325,7 @@ test("箱をドラッグしている間、つながる線はその箱に付い�
 test("線のキャプションを押すと線が選ばれ、ドラッグすると線から離れた所へ動く。端の丸を同じ箱のふちに沿って動かすと、端の位置が変わる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, y, caption] of [
     [150, 150, "始"],
     [550, 150, "終"],
@@ -365,7 +366,7 @@ test("線のキャプションを押すと線が選ばれ、ドラッグする�
 test("線の色は、灰色を紙の色に 4 割混ぜた色。利用者の OS が暗い明暗でも同じ色で、白い紙の上で見える", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, y, caption] of [
     [150, 150, "始"],
     [550, 150, "終"],
@@ -391,7 +392,7 @@ test("線の色は、灰色を紙の色に 4 割混ぜた色。利用者の OS �
 
 // 線の手直し（途中の区間を動かした折れ目）は、つなぐ両端の形をまとめてドラッグしている最中も、形と一緒に平行に動く
 test("手直しした線は、形を全部選んでドラッグしている間も形を保って平行に動く", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 150, "始")
   await addBox(page, 500, 350, "終")
   const empty = await onPaper(page, 900, 600)

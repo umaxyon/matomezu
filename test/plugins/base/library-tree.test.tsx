@@ -10,14 +10,13 @@ import { DEFAULT_TREE_WIDTH } from "../../../web/src/plugins/base/library/tree-w
 import { NO_DESKS } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../lineup"
-import { SAMPLE_BOOKS } from "../../sample-books"
+import { renderScreen } from "../../screen"
 import { sequence } from "../../support"
-import { renderScreen } from "../../ui/support"
 
 afterEach(cleanup)
 
 test("ツリーに描いた行の並びは、treeRowsOf の並びと同じ（フォルダ・ブック・バインダの中を出しても）", () => {
-  const store = renderScreen({ books: SAMPLE_BOOKS })
+  const store = renderScreen()
   const perform = store.actions.perform as (id: string, args: unknown) => { ok: boolean; result?: unknown }
   const folder = (title: string, into: string = HOME_ID) =>
     (perform("@matomezu/base:folder-create", { title, into }).result as { folder: string }).folder
@@ -42,7 +41,7 @@ test("ツリーに描いた行の並びは、treeRowsOf の並びと同じ（フ
 })
 
 test("ツリーの幅は窓のプラグイン状態の値で、境目のダブルクリックで値を消して既定の幅に戻す", () => {
-  const store = renderScreen({ books: SAMPLE_BOOKS })
+  const store = renderScreen()
   fireEvent.click(screen.getAllByRole("button", { name: "書庫", hidden: true })[0] as HTMLElement)
   // ツリー（nav）の親が左の列、その親が書庫の画面
   const library = () =>
@@ -56,7 +55,7 @@ test("ツリーの幅は窓のプラグイン状態の値で、境目のダブ�
 })
 
 test("書庫ではシステムフォルダごとのアイコンを出し、ツリーを開いても同じ絵を使う", () => {
-  const store = renderScreen({ books: SAMPLE_BOOKS })
+  const store = renderScreen()
   const perform = store.actions.perform as (id: string, args: unknown) => { ok: boolean }
   act(() => {
     expect(perform("@matomezu/base:folder-create", { title: "普通のフォルダ", into: HOME_ID }).ok).toBe(true)

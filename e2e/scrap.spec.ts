@@ -2,16 +2,20 @@
 // スクラップトレイの 1 つを押して紙を押すと、その値のスクラップボックスが置かれ、中に元のページの箱が見える。スクラップトレイには残り、× で消える。
 // 置いたスクラップボックスをダブルクリックすると設定のダイアログが開き、枠線を切り替えられる。大きさは、四隅のつまみで比を保って変える
 import { drawingPage, MARKDOWN, SLIDE, TREE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, bookScreenUrl, expect, type Page, test } from "./fixtures"
-import { leftPanel } from "./helpers/outbox"
+import { expect, type Page, test } from "./fixtures"
 import { addBox, items, onPaper, paper } from "./helpers/paper"
+import { leftSidePanel } from "./helpers/side-panel"
+import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 // フッタメニューを開き、ツールボックスの並びの「スクラップトレイを開く」を押す
 async function openScrapTray(page: Page) {
   const tabs = (await page.locator("[data-page-tabs]").first().boundingBox())!
   await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
   await page.getByRole("button", { name: "スクラップトレイを開く" }).click()
-  await expect(leftPanel(page).getByRole("tab", { name: "スクラップトレイ" })).toHaveAttribute("aria-selected", "true")
+  await expect(leftSidePanel(page).getByRole("tab", { name: "スクラップトレイ" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  )
 }
 
 // ページの id はブックをまたいで重ならない（スクラップはページの id だけで指す）。共有の見本はどのブックも p1 なので、ここでは自分のブックを置く
@@ -23,7 +27,7 @@ test("ページを切り抜いてスクラップトレイに入れ、スクラ�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "元の箱")
 
   // 紙の何も無い所を右クリックして切り抜く（範囲はページ全体のまま）。スクラップトレイに入れる
@@ -36,8 +40,11 @@ test("ページを切り抜いてスクラップトレイに入れ、スクラ�
   await expect(cut).toBeHidden()
 
   // スクラップトレイが開き、切り抜いたスクラップが 1 つ並ぶ
-  await expect(leftPanel(page).getByRole("tab", { name: "スクラップトレイ" })).toHaveAttribute("aria-selected", "true")
-  const rows = leftPanel(page).locator("[data-scrap-row]")
+  await expect(leftSidePanel(page).getByRole("tab", { name: "スクラップトレイ" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  )
+  const rows = leftSidePanel(page).locator("[data-scrap-row]")
   await expect(rows).toHaveCount(1)
 
   // 押して、紙を押すと置かれる（中に元の箱の字が見える）
@@ -123,11 +130,11 @@ test.describe("マークダウンのページ", () => {
     await expect(cut).toBeHidden()
     // マークダウンには置けないので、スクラップトレイは開かず、入れたことだけを知らせる。スクラップトレイを開くボタンも出ない
     await expect(page.getByText("スクラップトレイに入れました")).toBeVisible()
-    await expect(leftPanel(page)).toHaveCount(0)
+    await expect(leftSidePanel(page)).toHaveCount(0)
     await expect(page.locator("[data-scrap-tray-opener]")).toHaveCount(0)
     await page.goto(bookScreenUrl("scrap-to"))
     await openScrapTray(page)
-    await leftPanel(page).locator("[data-scrap-row]").first().getByRole("button").first().click()
+    await leftSidePanel(page).locator("[data-scrap-row]").first().getByRole("button").first().click()
     const at = await onPaper(page, 300, 200)
     await page.mouse.click(at.x, at.y)
     const placed = items(page).filter({ has: page.locator('[data-scrap="shown"]') })
@@ -137,7 +144,7 @@ test.describe("マークダウンのページ", () => {
     await placed.click({ button: "right" })
     await page.getByRole("menu").getByRole("menuitem", { name: "元のページを開く" }).click()
     await expect(page.getByRole("tab", { name: "本文" })).toBeVisible()
-    await expect(leftPanel(page)).toHaveCount(0)
+    await expect(leftSidePanel(page)).toHaveCount(0)
   })
 })
 
@@ -183,7 +190,7 @@ test.describe("スライドに置くスクラップ", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await addBox(page, 200, 150, "元の箱")
     const empty = await onPaper(page, 700, 500)
     await page.mouse.click(empty.x, empty.y, { button: "right" })
@@ -194,7 +201,7 @@ test.describe("スライドに置くスクラップ", () => {
 
     await page.goto(bookScreenUrl("slide-scrap-book"))
     await openScrapTray(page)
-    await leftPanel(page).locator("[data-scrap-row]").first().getByRole("button").first().click()
+    await leftSidePanel(page).locator("[data-scrap-row]").first().getByRole("button").first().click()
     // 置こうとしている間は、紙と同じく、足す印のポインタと、ポインタから左上へ離した所に置く大きさの点線の箱。押すとその箱の所に置く
     const at = await onPaper(page, 100, 80)
     await page.mouse.move(at.x, at.y)
@@ -206,7 +213,7 @@ test.describe("スライドに置くスクラップ", () => {
     expect(shown.x).toBeLessThan(at.x)
     expect(shown.y).toBeLessThan(at.y)
     await page.mouse.click(at.x, at.y)
-    const placed = layer.locator("[data-item]").filter({ has: page.locator('[data-scrap="shown"]') })
+    const placed = items(layer).filter({ has: page.locator('[data-scrap="shown"]') })
     await expect(placed).toHaveCount(1)
     await expect(placed).toContainText("元の箱")
     await expect(ghost).toHaveCount(0)
@@ -254,11 +261,11 @@ test.describe("開いていないページのスクラップ", () => {
     await page.getByRole("menu").getByRole("menuitem", { name: "スクラップを切り抜く" }).click()
     const cut = page.getByRole("dialog", { name: "スクラップを切り抜く" })
     await cut.getByRole("button", { name: "トレイに入れる" }).click()
-    await expect(leftPanel(page).locator("[data-scrap-row]")).toHaveCount(1)
+    await expect(leftSidePanel(page).locator("[data-scrap-row]")).toHaveCount(1)
     // ほかのブックだけを開いた窓で、スクラップトレイを開く
     await page.goto(bookScreenUrl("scrap-other"))
     await openScrapTray(page)
-    const row = leftPanel(page).locator("[data-scrap-row]")
+    const row = leftSidePanel(page).locator("[data-scrap-row]")
     await expect(row.locator('[data-scrap="shown"]')).toContainText("元の箱")
   })
 })

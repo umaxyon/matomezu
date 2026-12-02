@@ -79,6 +79,10 @@ export const workTitleOf = (catalog: CoreCatalog, read: RecordReader, key: WorkK
   return name ? workRecordTitleOf(name) : key.id
 }
 
+// 作業のレコード key の読み方を AI に言う文（作業が替わった知らせと、参加の文の作業机に添える）
+export const readWorkRecordText = (key: WorkKey): string =>
+  `Read it: read_records with kind "${key.subject}" and id "${key.id}".`
+
 // 機能台帳 catalog で、作業のレコードの名前を引くのに読む種類（workRecordName を持つ種類と、その workRecordNameReads）
 export const workRecordNameReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set(

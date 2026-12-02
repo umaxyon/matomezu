@@ -3,12 +3,11 @@
 import { expect, test } from "bun:test"
 import { HOME_ID, TRASH_ID } from "../../../web/src/core/folders"
 import { scrapUsersOf } from "../../../web/src/plugins/base"
+import { DRAWING, SLIDE } from "../../lineup"
 import { newStore } from "../../support"
 
 const SCRAP = "@matomezu/scrap:shape-scrap-box"
 const NEST = "@matomezu/box:shape-nest-box"
-const DRAWING = "@matomezu/drawing:drawing"
-const SLIDE = "@matomezu/slide-page:slide"
 
 const scrapTo = (id: string, page: string) => ({
   id,
