@@ -1,4 +1,4 @@
-// 郵便に添えた画像を大きく見るダイアログ: 並びの at 枚目を窓いっぱいに出し、前後の画像へ送る（1 枚なら送るボタンは無い）
+// 画像を大きく見るダイアログ: 並びの at 枚目を窓いっぱいに出し、前後の画像へ送る（1 枚なら送るボタンは無い）
 import { useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"

@@ -1,4 +1,4 @@
-// 画像の並び（郵便の種類の shown が答えた物と、送信箱のレターの物）: 縮めた絵を横に並べる。届いた郵便では押すと大きく見る（IMAGE_VIEW_DIALOG）。書くダイアログでは右上の × で外す
+// 画像の並び（郵便の種類の shown が答えた物と、送信箱のレターの物）: 縮めた絵を横に並べる。書くダイアログでは右上の × で外し、ほかでは押すと大きく見る（IMAGE_VIEW_DIALOG）
 import { useMessages } from "../../../ui/i18n"
 import { useActions } from "../../../ui/view-hooks"
 import { useAssetUrl } from "../assets/hooks"
