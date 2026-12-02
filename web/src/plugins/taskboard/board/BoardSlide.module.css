@@ -1,0 +1,68 @@
+/* タスクボードの中身を上下に滑らせる入れ物: 滑らせる間だけ、前と今の中身を重ねて動かし、はみ出しを隠す */
+.slide {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.slide:not([data-slide="none"]) {
+  overflow: hidden;
+}
+.pane {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.slide:not([data-slide="none"]) > .pane {
+  position: absolute;
+  inset: 0;
+  animation-duration: var(--motion);
+  animation-timing-function: ease;
+  animation-fill-mode: both;
+}
+.slide[data-slide="above"] > .pane[data-pane="enter"] {
+  animation-name: in-from-above;
+}
+.slide[data-slide="above"] > .pane[data-pane="leave"] {
+  animation-name: out-to-below;
+}
+.slide[data-slide="below"] > .pane[data-pane="enter"] {
+  animation-name: in-from-below;
+}
+.slide[data-slide="below"] > .pane[data-pane="leave"] {
+  animation-name: out-to-above;
+}
+@keyframes in-from-above {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes out-to-below {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes in-from-below {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes out-to-above {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}

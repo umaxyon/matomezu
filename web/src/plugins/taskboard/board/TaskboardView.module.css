@@ -75,14 +75,3 @@
   font-size: 13px;
   color: var(--skin-text-muted);
 }
-/* 題の帯の中ほどの、見ているボードの名前（プロジェクトボード・ストーリーの名前）のバッヂ */
-.boardName {
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--skin-accent-subtle);
-  color: var(--skin-accent);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-}
