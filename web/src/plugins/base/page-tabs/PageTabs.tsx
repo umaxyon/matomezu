@@ -36,7 +36,7 @@ import { ReferenceIcon } from "./ReferenceIcon"
 import { useTabDrag } from "./useTabDrag"
 
 // 横にあふれた要素の上で、ホイールの縦の回転を横のスクロールにする（あふれていない・横に回したときは、そのまま）。
-// 止める（preventDefault）ために、React の onWheel ではなく passive でない受け手を付ける
+// 止める（preventDefault）ために、React の onWheel ではなく passive でないリスナーを付ける
 function sideways(el: HTMLElement | null): (() => void) | undefined {
   if (!el) return
   const onWheel = (e: WheelEvent) => {

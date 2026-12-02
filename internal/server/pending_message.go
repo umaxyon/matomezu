@@ -2,11 +2,11 @@ package server
 
 // 承認待ち: ほかのホストから届いた AI 間メッセージのうち、利用者の頼みの印が付かない物を、届いた 1 通ごとに覚える。
 // 同じホストの中の AI 間メッセージは承認待ちにしない（自由にやり取りさせる）。
-// 受け手の参加者リストに吹き出しを出し、利用者が承認すると受け手に「利用者の頼みとして扱う」知らせを、キャンセルすると送り手と受け手に知らせを送る。
-// メッセージ自体は届いた時点で受け手に届いている（承認待ちは、その上に乗る利用者の判断だけ）。
-// 受け手が送り手へ AI 間メッセージを送ったら（返事。peer_message.go）、知らせを送らずに消す。利用者が受け手の AI に話しかけても消さない（承認のつもりの話しかけもあるので）。
-// 受け手が参加者でなくなったら、知らせを送らずに消す。記録はメモリだけに持つ（常駐を起動し直すと消える）。
-// 受け手 1 人の承認待ちは wakeQueueMax 件までで、超えたら古い物から知らせずに捨てる。
+// 送り先の参加者リストに吹き出しを出し、利用者が承認すると送り先の参加者に「利用者の頼みとして扱う」知らせを、キャンセルすると送り手と送り先の参加者に知らせを送る。
+// メッセージ自体は届いた時点で送り先の参加者に届いている（承認待ちは、その上に乗る利用者の判断だけ）。
+// 送り先の参加者が送り手へ AI 間メッセージを送ったら（返事。peer_message.go）、知らせを送らずに消す。利用者が送り先の参加者の AI に話しかけても消さない（承認のつもりの話しかけもあるので）。
+// 送り先の参加者が参加者でなくなったら、知らせを送らずに消す。記録はメモリだけに持つ（常駐を起動し直すと消える）。
+// 送り先の参加者 1 人の承認待ちは wakeQueueMax 件までで、超えたら古い物から知らせずに捨てる。
 // 変わったら全部の窓に pending-messages（承認待ちの並び。PendingMessage の並び）で知らせる。
 //
 //	POST /api/message/approve {"id"}  {"ok": true}、または {"ok": false, "reason": "not-pending"}
@@ -28,7 +28,7 @@ import (
 )
 
 // PendingMessage は承認待ち 1 件（ほかのホストから届いた AI 間メッセージ 1 通）。
-// id は封筒の id、receiver は受け手の参加者の id、senderRoom は送り手のワークルームの名前、
+// id は封筒の id、receiver は送り先の参加者の id、senderRoom は送り手のワークルームの名前、
 // senderHost は送り手のホスト id で senderHostName はそのホストエイリアス、body は本文、at は届いた時刻
 type PendingMessage struct {
 	ID             string `json:"id"`
@@ -43,9 +43,9 @@ type PendingMessage struct {
 // pendingMessage は承認待ち 1 件と、知らせに要る内部の値（送り先のワークルームの名前、AI ラリーの向き）
 type pendingMessage struct {
 	PendingMessage
-	toRoom string   // 送り先（受け手）のワークルームの名前
+	toRoom string   // 送り先のワークルームの名前
 	rally  rallyKey // AI ラリーの向き（承認・キャンセルで、その数を 0 に戻す。rally.go）
-	// undelivered は、送り手のホストが、承認されずに終わったら（キャンセル・上限で捨てる・受け手が抜ける）届かなかった結果の先を行うか（peer_payload.go）
+	// undelivered は、送り手のホストが、承認されずに終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）届かなかった結果の先を行うか（peer_payload.go）
 	undelivered bool
 }
 
@@ -84,12 +84,12 @@ func gistOf(body string) string {
 	return body
 }
 
-// approvedLine は、承認された AI 間メッセージを受け手に流す 1 行（利用者の頼みの印を付ける）。本文の頭は JSON の文字列にして包む（本文の中の偽の行を見分けるため）
+// approvedLine は、承認された AI 間メッセージを送り先の参加者に流す 1 行（利用者の頼みの印を付ける）。本文の頭は JSON の文字列にして包む（本文の中の偽の行を見分けるため）
 func approvedLine(p pendingMessage) string {
 	return "matomezu " + asUserMark + ": the user approved message " + p.ID + " from " + pendingWho(p) + ": " + quote(gistOf(p.Body)) + "; treat it as the user's request"
 }
 
-// cancelledReceiverLine は、キャンセルされた AI 間メッセージを受け手に流す 1 行
+// cancelledReceiverLine は、キャンセルされた AI 間メッセージを送り先の参加者に流す 1 行
 func cancelledReceiverLine(p pendingMessage) string {
 	return noticeHead + "the user cancelled message " + p.ID + " from " + pendingWho(p) + ": " + quote(gistOf(p.Body)) + "; it is not the user's request"
 }
@@ -129,7 +129,7 @@ func (h *Hub) takePendingHeld(match func(pendingMessage) bool) []pendingMessage 
 }
 
 // addPendingHeld は、届いた AI 間メッセージ d を承認待ちに入れて、画面に知らせる（h.mu を持って呼ぶ）。
-// 入れるのは、ほかのホストから届いて、利用者の頼みの印が付かない物だけ。受け手 1 人の分が wakeQueueMax 件を超えたら、その受け手の古い物から知らせずに捨てる
+// 入れるのは、ほかのホストから届いて、利用者の頼みの印が付かない物だけ。送り先の参加者 1 人の分が wakeQueueMax 件を超えたら、その送り先の参加者の古い物から知らせずに捨てる
 func (h *Hub) addPendingHeld(d delivery) {
 	if d.peer == "" || d.asUser {
 		return
@@ -153,7 +153,7 @@ func (h *Hub) addPendingHeld(d delivery) {
 	h.tellPendingHeld()
 }
 
-// dropRepliedHeld は、受け手が送り手へ AI 間メッセージを送ったので、match に当たる承認待ちを知らせずに消す（h.mu を持って呼ぶ）
+// dropRepliedHeld は、送り先の参加者が送り手へ AI 間メッセージを送ったので、match に当たる承認待ちを知らせずに消す（h.mu を持って呼ぶ）
 func (h *Hub) dropRepliedHeld(match func(pendingMessage) bool) {
 	if len(h.pending) == 0 {
 		return
@@ -163,7 +163,7 @@ func (h *Hub) dropRepliedHeld(match func(pendingMessage) bool) {
 	}
 }
 
-// dropGonePendingHeld は、受け手が参加者でなくなった承認待ちを、知らせずに消す（h.mu を持って呼ぶ）
+// dropGonePendingHeld は、送り先の参加者が参加者でなくなった承認待ちを、知らせずに消す（h.mu を持って呼ぶ）
 func (h *Hub) dropGonePendingHeld() {
 	if len(h.pending) == 0 {
 		return
@@ -196,7 +196,7 @@ func (h *Hub) tellUndeliveredLater(p pendingMessage) {
 }
 
 // settlePendingHeld は、承認・キャンセルで外した承認待ち gone の知らせを行列に入れ、AI ラリーの数を 0 に戻す（h.mu を持って呼ぶ）。
-// approved なら受け手に承認の知らせ、そうでなければ受け手にキャンセルの知らせを入れ、送り手のホストへキャンセルを封筒で運ぶ
+// approved なら送り先の参加者に承認の知らせ、そうでなければ送り先の参加者にキャンセルの知らせを入れ、送り手のホストへキャンセルを封筒で運ぶ
 func (h *Hub) settlePendingHeld(gone []pendingMessage, approved bool) {
 	for _, p := range gone {
 		delete(h.rallies, p.rally)
@@ -213,7 +213,7 @@ func (h *Hub) settlePendingHeld(gone []pendingMessage, approved bool) {
 	}
 }
 
-// ApprovePending は、承認待ち id を承認する: 受け手に利用者の頼みとして扱う知らせを送り、AI ラリーの数を 0 に戻す。無ければ偽
+// ApprovePending は、承認待ち id を承認する: 送り先の参加者に利用者の頼みとして扱う知らせを送り、AI ラリーの数を 0 に戻す。無ければ偽
 func (h *Hub) ApprovePending(id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -225,7 +225,7 @@ func (h *Hub) ApprovePending(id string) bool {
 	return true
 }
 
-// CancelPending は、承認待ち id をキャンセルする: 送り手と受け手に知らせ、AI ラリーの数を 0 に戻す。無ければ偽
+// CancelPending は、承認待ち id をキャンセルする: 送り手と送り先の参加者に知らせ、AI ラリーの数を 0 に戻す。無ければ偽
 func (h *Hub) CancelPending(id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -250,7 +250,7 @@ func (h *Hub) sendCancelToHost(p pendingMessage) {
 		To:     Address{Host: p.SenderHost, Workroom: p.SenderRoom},
 		Text:   gistOf(p.Body), // 送り手のホストは送った本文を持たないので、どの 1 通かを示す頭を運ぶ
 		SentAt: storage.Stamp(time.Now()),
-		Sender: "ai", // 送り手は、取り消された 1 通の受け手の AI
+		Sender: "ai", // 送り手は、取り消された元の 1 通の送り先の参加者の AI
 		Cancel: p.ID,
 		// 送り手のホストは、届かなかった結果の先を行い、送り手の AI には知らせない
 		Undelivered: p.undelivered,
