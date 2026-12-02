@@ -315,7 +315,6 @@ function PrintPreviewBody({ id }: { id: string }) {
       </div>
       {shown && ready && waiting.size === 0 && opened && (
         <PrintOutput
-          stage={id}
           sheets={layout.sheets.map(s => ({
             ...s,
             key: keyOf(s),

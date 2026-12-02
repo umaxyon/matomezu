@@ -6,7 +6,7 @@
 //   何も置いていない所: 描いているスクリーン（ui/screen-context.tsx）が向け先。スクリーンの外（窓の根）なら窓
 // フック（ui/view-hooks.ts など）は、読む物を描くページから、操作を向け先から引く。向け先が無い所からは、何も行えない。
 // コンテキストの値は id と数だけで、同じ場所の間は同じ参照（ブックやページの中身・選択・紙をずらす量は入れない。変わるたびに中の全部を描き直さないため）
-import { createContext, type ReactNode, useCallback, useContext, useMemo } from "react"
+import { createContext, type ReactNode, useContext, useMemo } from "react"
 import type { PageTypeId } from "../core/catalog"
 import { pageIn } from "../core/folders"
 import { outsideBinderIn } from "../core/folders-tree"
@@ -16,7 +16,7 @@ import { NO_PAGE, NO_STAGE, NOTHING_OPENED, type Stage, shownPageId } from "../c
 import { stageIn } from "../core/window"
 import type { MatomezuState } from "../store/state"
 import { useScreenIdHere } from "./screen-context"
-import { useMatomezuState, useReadState } from "./store-context"
+import { useMatomezuState } from "./store-context"
 
 // 操作の向け先: ステージ・スクリーン・窓（スクリーンの外の、何も置いていない所）・無し（見るだけ）
 export type ActsOn =
@@ -157,11 +157,4 @@ export function useZoomHere(): number {
 export function useStageHere<T>(pick: (stage: Stage | null, s: MatomezuState) => T): T {
   const id = useStageId()
   return useMatomezuState(s => pick(id === NO_STAGE ? null : (stageIn(s.window, id) ?? null), s))
-}
-
-// 向け先のステージの今の素の状態を返す関数（描き直さない。イベントや effect の中で使う）
-export function useReadStageHere(): () => Stage | null {
-  const id = useStageId()
-  const read = useReadState()
-  return useCallback(() => (id === NO_STAGE ? null : (stageIn(read().window, id) ?? null)), [read, id])
 }

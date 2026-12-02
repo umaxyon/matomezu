@@ -165,8 +165,6 @@ export const entersLibraryHistory = (action: { target: string; history?: false }
 // 行った値。同じ物をほかのアクションも変えていたら、その分は後の値に入らない）
 export type LibraryRows = Pick<HistoryStep, "pages" | "folders">
 
-export const NO_LIBRARY_ROWS: LibraryRows = { pages: {}, folders: {} }
-
 // 表 table の行 id を変えていない、前と後（無ければ none）
 function unchanged<T>(table: Readonly<Record<string, T>>, id: string): RowChange<T> {
   const was = table[id] ?? "none"
