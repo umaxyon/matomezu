@@ -166,15 +166,16 @@ export function annotationsForAi(
     const fit = fits(catalog, page, ids, a)
     const awaits = def?.awaits !== undefined && fit && def.awaits(a.props)
     const workroom = fit ? recipientOf(catalog, a) : undefined
-    const [first, ...rest] = a.anchors
-    const anchors: Anchors = [quoted(page, first), ...rest.map(x => quoted(page, x))]
+    // 読み戻した形の合わない物（結び付く物が空など）も、並びの形のまま見せる
+    const anchors = a.anchors.map(x => quoted(page, x)) as unknown as Anchors
     return { ...a, anchors, page: page.id, awaits, ...(workroom !== undefined ? { workroom } : {}) }
   })
 }
 
 // AI に見せる結び付く物 anchor（スパンなら、ページ page のその字を quote に添える）
 function quoted(page: ItemPage, anchor: Anchor): Anchor {
-  if (isIdAnchor(anchor)) return anchor
+  // 読み戻した形の合わない物は、そのまま
+  if (isIdAnchor(anchor) || !TextSpanSchema.safeParse(anchor).success) return anchor
   const withQuote = { ...anchor, quote: textField(page, anchor.field).slice(anchor.start, anchor.end) }
   return withQuote
 }
