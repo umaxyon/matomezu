@@ -16,9 +16,17 @@ function plain(text: string | null | undefined): { text: string } | null {
   return line === "" ? null : { text: line }
 }
 
-// ページの並び pages（ステージで開いている物のページの全部）の物 id の名前（どのページにも無ければ null）
-export function anchorLabel(catalog: CoreCatalog, pages: readonly Page[], anchor: Anchor): AnchorLabel | null {
-  if (!isIdAnchor(anchor)) return spanLabel(pages, anchor)
+// ページの並び pages（ステージで開いている物のページの全部）の結び付く物の名前（どのページにも無ければ null）。スパンは、ページ page の字（page が無ければ null）
+export function anchorLabel(
+  catalog: CoreCatalog,
+  pages: readonly Page[],
+  anchor: Anchor,
+  page?: string,
+): AnchorLabel | null {
+  if (!isIdAnchor(anchor)) {
+    const on = pages.find(p => p.id === page)
+    return on ? spanLabel(on, anchor) : null
+  }
   const id = anchor
   for (const page of pages) {
     const type = pageType(catalog, page.type)
@@ -44,11 +52,8 @@ export function anchorLabel(catalog: CoreCatalog, pages: readonly Page[], anchor
   return null
 }
 
-// スパンの名前: スパンの字（改行は空白に）。字の収まるページが無ければ null
-function spanLabel(pages: readonly Page[], span: Exclude<Anchor, string>): AnchorLabel | null {
-  for (const page of pages) {
-    const text = textField(page, span.field)
-    if (text !== undefined && spanFits(span, text)) return plain(text.slice(span.start, span.end).replace(/\s+/g, " "))
-  }
-  return null
+// ページ page のスパンの名前: スパンの字（続く空白は 1 つに）。字に収まらなければ null
+function spanLabel(page: Page, span: Exclude<Anchor, string>): AnchorLabel | null {
+  const text = textField(page, span.field)
+  return spanFits(span, text) ? plain(text.slice(span.start, span.end).replace(/\s+/g, " ")) : null
 }

@@ -51,21 +51,21 @@ function charChanges(a: string, aFrom: number, aTo: number, b: string, bFrom: nu
     i = x + 1
     j = y + 1
   }
-  return merged(out)
+  return out
 }
 
 // 違いの大きさ（消した字と足した字の多い方）
 const sizeOf = (c: TextChange) => Math.max(c.end - c.start, c.length)
 
-// 違いの並び changes の、短い同じ字を挟んだ 2 つの違いを 1 つにした並び: 間の同じ字が、前と後のどちらの違いより長くなければまとめる
-// （「ここ」を「そこ」にしたのを、「そ」を足して「こ」を消したと読まず、字を置き換えたと読むため）
-function merged(changes: readonly TextChange[]): TextChange[] {
+// 違いの並び changes を、スパン span から見てまとめた並び: 間の同じ字がスパンの中にあり、前と後のどちらの違いより長くなければ、2 つの違いを 1 つにする
+// （「ここ」を「そこ」にしたのを、「そ」を足して「こ」を消したと読まず、字を置き換えたと読むため。スパンの外の同じ字は挟まないので、離れた 2 つの違いでスパンは広がらない）
+function merged(changes: readonly TextChange[], span: TextSpan): TextChange[] {
   const out: TextChange[] = []
   for (const c of changes) {
     let next = c
     for (let last = out[out.length - 1]; last; last = out[out.length - 1]) {
       const gap = next.start - last.end
-      if (gap > sizeOf(last) || gap > sizeOf(next)) break
+      if (last.end < span.start || next.start > span.end || gap > sizeOf(last) || gap > sizeOf(next)) break
       out.pop()
       next = { start: last.start, end: next.end, length: last.length + gap + next.length }
     }
@@ -192,8 +192,9 @@ function follow(at: number, changes: readonly TextChange[], side: "start" | "end
 // スパン span を、文字列の違い changes の後へ写す（字が全部消えたら GONE）
 export function followSpan(span: TextSpan, changes: readonly TextChange[]): TextSpan | typeof GONE {
   if (changes.length === 0) return span
-  const start = follow(span.start, changes, "start")
-  const end = follow(span.end, changes, "end")
+  const near = merged(changes, span)
+  const start = follow(span.start, near, "start")
+  const end = follow(span.end, near, "end")
   if (end <= start) return GONE
   return start === span.start && end === span.end ? span : { ...span, start, end }
 }

@@ -56,7 +56,7 @@ function Row({ annotation: a, now }: { annotation: AiAnnotation; now: Date }) {
   const go = useGo()
   const run = usePerformOrToast(kit.message("Could not withdraw"))
   const catalog = useCoreCatalog()
-  const name = useAnchorName(lastAnchor(a.anchors))
+  const name = useAnchorName(lastAnchor(a.anchors), a.page ?? undefined)
   const listed = listedOf(catalog, a)
   const at = listed?.def.addedAt(listed.props as never) ?? null
   const text = clampChars(listed?.def.text?.(listed.props as never) ?? name, ROW_CHARS)
