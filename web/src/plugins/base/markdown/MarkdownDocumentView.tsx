@@ -1,5 +1,5 @@
 // 描いた文書: ページの原文を読んだ形（MarkdownDocument）を、ブロックの順に描き、脚注を最後にまとめる。ステージもストアも読まない。
-// リンクと画像は link-target.ts が選んだ物だけを開き・描く。# のリンクは、location を変えずに、この文書の中の飛ぶ先へスクロールする。
+// リンクと画像は link-target.ts（リンクは utils の物）が選んだ物だけを開き・描く。# のリンクは、location を変えずに、この文書の中の飛ぶ先へスクロールする。
 // 付ける目印（base の外の、マークダウンのページの検索・ソースのペインへのスクロールの追従・印刷の測りが読む。属性の名前は約束）:
 //   data-markdown-document: 文書の根。data-soft-break に、段落の中の改行 1 つの見せ方（SoftBreak）を持つ
 //   data-markdown-block: いちばん外のブロック。値は描いたときの原文の頭の位置で、中身が同じなら描き直さないので、上に書くとずれる（読む側が今の位置との差で直す）。何番目のブロックかは並びで決まる
@@ -22,8 +22,9 @@ import {
 } from "react"
 import { highlightCode } from "../code-highlight/highlight"
 import { EmojiText } from "../text/EmojiText"
+import { linkTarget } from "../utils/link-target"
 import { blockKeys } from "./block-keys"
-import { drawsMarkdownImage, footnoteFragment, footnoteRefFragment, linkTarget } from "./link-target"
+import { drawsMarkdownImage, footnoteFragment, footnoteRefFragment } from "./link-target"
 import styles from "./MarkdownDocumentView.module.css"
 import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownTableCell } from "./parse"
 import type { SoftBreak } from "./soft-break"
