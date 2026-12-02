@@ -7,15 +7,15 @@ import { LINE, LINE_EDIT_DIALOG, LINE_ROUTE } from "./line"
 import { LINE_CONTEXT } from "./menu"
 import { RouteSetting } from "./RouteSetting"
 
-export const LINE_CONNECTOR_UI = {
+const LINE_CONNECTOR_UI = {
   view: LineView,
   overlay: PortOverlay,
   contextMenus: [LINE_CONTEXT],
 } as const satisfies ConnectorUi
 
-export const LINE_DIALOG_VIEWS = { [LINE_EDIT_DIALOG.id]: EditLineDialog }
+const LINE_DIALOG_VIEWS = { [LINE_EDIT_DIALOG.id]: EditLineDialog }
 
-export const LINE_SETTING_VIEWS = { [LINE_ROUTE.id]: { control: RouteSetting } }
+const LINE_SETTING_VIEWS = { [LINE_ROUTE.id]: { control: RouteSetting } }
 
 export const LINE_UI = definePluginUi(LINE_PLUGIN, {
   connectors: { [LINE.id]: LINE_CONNECTOR_UI },

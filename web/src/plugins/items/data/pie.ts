@@ -21,7 +21,7 @@ export interface Slice {
   share: number // 割合（0〜1）
   path: string
 }
-export interface PieLegendItem {
+interface PieLegendItem {
   color: number
   text: string // ラベルと割合（入る幅で切る）
   x: number

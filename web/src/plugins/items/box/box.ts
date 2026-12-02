@@ -28,7 +28,7 @@ export const BLOCK_WRITE = kit.name("block-write")
 export const ADDED_WRITE = kit.name("added-write")
 export const PLACED_WRITE = kit.name("placed-write")
 
-export const BoxPropsSchema = z
+const BoxPropsSchema = z
   .strictObject({
     theme: z.string().min(1).optional(), // 箱に当てるテーマの id（無ければページのテーマ）
     color: ColorSchema.optional(), // 塗りの色（代表色の名前か #rrggbb。無ければテーマの塗り）
@@ -45,7 +45,7 @@ export const BoxPropsSchema = z
   )
 
 // 箱の中身の、ブロックの並び（上から。間にはいつも区切り線）
-export const BOX_CONTENT = { blocks: z.array(BlockSchema) }
+const BOX_CONTENT = { blocks: z.array(BlockSchema) }
 // 箱の形のデータ（項目とブロックの並び）
 export type BoxShape = { w?: number; h?: number; props: z.output<typeof BoxPropsSchema>; blocks?: readonly Block[] }
 

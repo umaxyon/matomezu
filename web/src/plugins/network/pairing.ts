@@ -83,7 +83,6 @@ export const PAIRING_REQUEST = kit.defineSubject({
 })
 
 export type PairedHost = z.output<typeof PAIRED_HOST.record>
-export type PairingRequest = z.output<typeof PAIRING_REQUEST.record>
 
 // 同じホスト id の頼み・ペアリングしたホストを、索引キーだけ読む
 const readsRequest = (hostId: string) =>

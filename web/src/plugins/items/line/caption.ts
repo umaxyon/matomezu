@@ -6,8 +6,8 @@
 import type { Point } from "../../../plugin-api"
 import { leftNormalAt, pointAt, polylineLength } from "./geom"
 
-export const CAPTION_MAX_W = 160
-export const CAPTION_MIN_W = 48
+const CAPTION_MAX_W = 160
+const CAPTION_MIN_W = 48
 const CAPTION_MARGIN = 16
 export const CAPTION_BOX_H = 200
 // キャプションを線から離せる量（±）

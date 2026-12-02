@@ -17,7 +17,7 @@ export type { Rect }
 // 線の向き（横か縦）
 export type Axis = "horizontal" | "vertical"
 // 2 つの箱の並び。横に並ぶ、縦に並ぶ、斜め、重なっている
-export type Arrangement = "side" | "stack" | "diagonal" | "overlap"
+type Arrangement = "side" | "stack" | "diagonal" | "overlap"
 
 // 折れ線の形（描いているもの。手で直していなければ自動で決めたもの）
 export interface RouteShape {
@@ -65,13 +65,13 @@ export interface RouteInput {
 }
 
 // 線の端をつまんで動かせる道（箱のふち一周。割合は exitAt / enterAt と同じ）
-export interface EndPaths {
+interface EndPaths {
   exit: Point[]
   enter: Point[]
 }
 
 // データに書き戻すこと（描画の側ではデータを書き換えない。graph が受け取って直す。箱や線をドラッグしている間は、離すまで待つ）
-export interface RouteFix {
+interface RouteFix {
   clearVia?: boolean // 手で直した via を消す（もう引けない、端が自由になった）
 }
 
@@ -88,18 +88,18 @@ export interface Route {
 }
 
 // 片方の隙間がもう片方のこれだけより小さければ、L 字ではなく Z 字にする
-export const ELBOW_Z_RATIO = 1 / 3
+const ELBOW_Z_RATIO = 1 / 3
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
-export const LOOP_DEPTH = 24
+const LOOP_DEPTH = 24
 // Z 字の中棒の位置を探すときの刻み
 const BEND_STEP = 4
 // 自由な端が前に描いた辺と位置を保つ形で引くときの、折れ目の数の上限（端を動かすより折れ目を増やす）
-export const STICKY_BENDS = 3
+const STICKY_BENDS = 3
 
 const flip = (a: Axis): Axis => (a === "horizontal" ? "vertical" : "horizontal")
 
 // 2 つの箱の並び。横に並ぶ（上下の範囲が重なり、左右に離れている）、縦に並ぶ、斜め、重なっている
-export function arrangementOf(a: Rect, b: Rect): Arrangement {
+function arrangementOf(a: Rect, b: Rect): Arrangement {
   const [y0, y1] = overlapSpan(a, b, "y"),
     [x0, x1] = overlapSpan(a, b, "x")
   const yOverlap = y1 > y0,
@@ -687,7 +687,7 @@ export interface Candidate {
 }
 
 // 探す折れ目の数の上限（L 字 1、Z 字・コの字 2、3、S 字 4）
-export const MAX_BENDS = 4
+const MAX_BENDS = 4
 
 // ほかの箱を通らない折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側。route は pickCandidate）。
 // 固定の端があれば、その辺と位置から出入りする形だけ
@@ -705,7 +705,7 @@ export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS): Candidate[
 }
 
 // 線の側の選び方: 折れ目の少ない方、同じなら短い方、それも同じならほかの箱から離れた方（同じなら先に挙げた方）
-export function pickCandidate(list: Candidate[]): Candidate | null {
+function pickCandidate(list: Candidate[]): Candidate | null {
   let best: Candidate | null = null
   for (const c of list) {
     if (!best || c.bends < best.bends) {

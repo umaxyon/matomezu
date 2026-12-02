@@ -5,7 +5,7 @@ import { GROWS, type Grow } from "./grow"
 import { GROW_ICONS } from "./icons"
 import { kit } from "./kit"
 
-export const GROW_NAMES = { up: "Up", down: "Down", left: "Left", right: "Right", center: "Center" } as const
+const GROW_NAMES = { up: "Up", down: "Down", left: "Left", right: "Right", center: "Center" } as const
 
 export function useGrowOptions() {
   const t = useMessages(kit)

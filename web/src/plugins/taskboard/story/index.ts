@@ -9,4 +9,4 @@ export {
   STORY_UNLINK,
   STORY_UPDATE,
 } from "./actions"
-export { DUE, STORY, STORY_NAME_MAX, STORY_NUMBER_MAX, type Story, storyLabel, storyLabelIn } from "./story"
+export { STORY, type Story, storyLabel, storyLabelIn } from "./story"

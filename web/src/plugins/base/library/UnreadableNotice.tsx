@@ -20,7 +20,7 @@ import { NOTICE_CLOSED, UNREADABLE_NOTICE_CLOSED } from "./state"
 // 名前を出す訳の行の数（ほかは数だけ）
 const SHOWN_REASONS = 3
 
-export function UnreadableNoticeView() {
+function UnreadableNoticeView() {
   const notice = useUnreadableNotice()
   const closed = usePluginState(kit, UNREADABLE_NOTICE_CLOSED) === NOTICE_CLOSED
   const setClosed = useSetPluginState(kit, UNREADABLE_NOTICE_CLOSED)

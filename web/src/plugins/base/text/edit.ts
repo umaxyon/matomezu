@@ -13,7 +13,7 @@ export type Style = Omit<StyledChar, "ch">
 // 付ける装飾: 太字、文字の色（文字の色の id）、色を外す
 export type Decoration = { bold: true } | { color: string } | { color: null }
 
-export const PLAIN: Style = { bold: false, color: null }
+const PLAIN: Style = { bold: false, color: null }
 
 export function charsOf(text: string): StyledChar[] {
   return parseRich(text).flatMap((line, i) => [

@@ -26,7 +26,7 @@ const SPLIT_VALUE = z.strictObject({
   wide: z.string().optional(),
 })
 export type SplitValue = z.output<typeof SPLIT_VALUE>
-export const NO_SPLIT: SplitValue = { screens: [] }
+const NO_SPLIT: SplitValue = { screens: [] }
 
 // 開いているスクリーンの並びのうち、生きている物（開いている・重ならない）
 export function splitOf(screens: readonly Pick<OpenedScreen, "id">[], value: unknown): readonly string[] {

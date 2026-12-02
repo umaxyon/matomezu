@@ -11,7 +11,7 @@ import {
 } from "../../base"
 import { kit } from "./kit"
 
-export const FLOW_DIRECTIONS = ["down", "right"] as const
+const FLOW_DIRECTIONS = ["down", "right"] as const
 export type FlowDirection = (typeof FLOW_DIRECTIONS)[number]
 
 // 流れの向き（ページの設定の項目。無ければ下へ）

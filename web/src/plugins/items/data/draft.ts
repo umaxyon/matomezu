@@ -9,7 +9,7 @@ export interface DraftColumn {
   name: string
   type: ColumnType
 }
-export interface DraftRow {
+interface DraftRow {
   id?: string
   cells: string[]
 }
@@ -42,7 +42,7 @@ const blank = (type: ColumnType): string => (type === "number" ? "0" : "")
 export const cellOk = (type: ColumnType, text: string): boolean => type === "text" || parseNumber(text) !== null
 
 // どのセルも、列の型で確定できるか
-export const draftOk = (d: Draft): boolean =>
+const draftOk = (d: Draft): boolean =>
   d.rows.every(r => r.cells.every((text, i) => cellOk(d.columns[i]?.type ?? "text", text)))
 
 export function addColumn(d: Draft, name: string): Draft {

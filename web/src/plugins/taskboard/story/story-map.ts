@@ -9,7 +9,7 @@ export interface Cell {
   y: number
 }
 
-export const sameCell = (a: Cell, b: Cell): boolean => a.x === b.x && a.y === b.y
+const sameCell = (a: Cell, b: Cell): boolean => a.x === b.x && a.y === b.y
 
 // 使っている目 taken を避けて、左上から行の順に最初の空いた目（全部埋まっていれば undefined）
 export function firstFreeCell(taken: readonly Cell[]): Cell | undefined {

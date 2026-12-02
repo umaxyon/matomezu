@@ -3,7 +3,7 @@
 import { z } from "zod"
 import { kit } from "./kit"
 
-export const SLIDE_PRINTS = ["auto", "always", "never"] as const
+const SLIDE_PRINTS = ["auto", "always", "never"] as const
 export type SlidePrint = (typeof SLIDE_PRINTS)[number]
 
 export const SLIDE_PRINT = kit.defineSetting({

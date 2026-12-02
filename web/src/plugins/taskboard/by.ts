@@ -38,7 +38,7 @@ export function recordIn(ctx: Records, subject: string, id: string): unknown | u
   return read === NO_RECORD ? undefined : read
 }
 
-export const workroomOf = (ctx: Records, id: string) =>
+const workroomOf = (ctx: Records, id: string) =>
   recordIn(ctx, WORKROOM_SUBJECT, id) as RecordOf<typeof WORKROOM_SUBJECT> | undefined
 
 // 書いた者を写す（byOf）アクションが読む物: 行う者が入っているワークルーム

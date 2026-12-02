@@ -53,7 +53,7 @@ export interface DirLayout {
 const iconX = (depth: number) => MARGIN + INDENT + depth * INDENT
 
 // 名前の幅
-export const nameWidth = (name: string): number => {
+const nameWidth = (name: string): number => {
   const [line] = parseRich(name.replace(/\n/g, " "))
   return Math.ceil(richWidth(line ?? [], FONT))
 }

@@ -80,9 +80,9 @@ export const PAGE_SETTINGS_DIALOG = kit.defineDialogWith<PageSettingsArgs>()({
 
 // タイプ type のページを作るダイアログと、ページの設定のダイアログ（タイプが名指していなければ base のダイアログ）。
 // 受ける値が合うことは definePlugin が型で、名指したダイアログがあることは台帳アセンブルが確かめる
-export function pageDialog(catalog: CoreCatalog, type: string, of: "add"): DialogTaking<NewPageDialogArgs>
-export function pageDialog(catalog: CoreCatalog, type: string, of: "settings"): DialogTaking<PageSettingsArgs>
-export function pageDialog(catalog: CoreCatalog, type: string, of: "add" | "settings"): string {
+function pageDialog(catalog: CoreCatalog, type: string, of: "add"): DialogTaking<NewPageDialogArgs>
+function pageDialog(catalog: CoreCatalog, type: string, of: "settings"): DialogTaking<PageSettingsArgs>
+function pageDialog(catalog: CoreCatalog, type: string, of: "add" | "settings"): string {
   return pageType(catalog, type).dialogs?.[of] ?? (of === "add" ? NEW_PAGE_DIALOG.id : PAGE_SETTINGS_DIALOG.id)
 }
 

@@ -12,8 +12,8 @@ import { BOOK_LOCK, BOOK_UNLOCK } from "../lock"
 import { pageProblems } from "../pages/page-problems"
 import { withPageSettings } from "./page-settings"
 
-export { PAGE_PAPER_COLOR, PAGE_THEME, pageTheme, pageTokens } from "./look"
-export { withPageSettings } from "./page-settings"
+export { PAGE_PAPER_COLOR, PAGE_THEME, pageTheme } from "./look"
+
 export { resolveTokens } from "./tokens"
 
 const ARGS = z.strictObject({

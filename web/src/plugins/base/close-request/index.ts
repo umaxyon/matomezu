@@ -69,7 +69,7 @@ export const closeRequestMailOf = (props: unknown): CloseRequestMailProps | unde
   CloseRequestMailSchema.safeParse(props).data
 
 // 読み口 read の、id のクローズリクエスト（無い・形が合わなければ undefined）
-export const closeRequestIn = (read: Pick<RecordReader, "record">, id: string): CloseRequest | undefined =>
+const closeRequestIn = (read: Pick<RecordReader, "record">, id: string): CloseRequest | undefined =>
   CLOSE_REQUEST.record.safeParse(read.record(CLOSE_REQUEST.id, id)).data
 
 export const CLOSE_REQUEST_MAIL = kit.defineMail({

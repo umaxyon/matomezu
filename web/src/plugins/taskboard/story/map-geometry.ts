@@ -12,7 +12,7 @@ export const ARROW_SHIFT = 6 // 両向きの矢印を、向きの左へずらす
 // 倍率の範囲と刻み（倍率は窓の中だけ）
 export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 1.5
-export const ZOOM_STEP = 0.1
+const ZOOM_STEP = 0.1
 export const zoomed = (zoom: number, steps: number): number =>
   Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom + steps * ZOOM_STEP)) * 10) / 10
 

@@ -8,7 +8,5 @@ export {
   TICKET,
   TICKET_NAME_MAX,
   type Ticket,
-  UNSORTED,
-  VOLUME_DEFAULT,
   VOLUMES,
 } from "./ticket"

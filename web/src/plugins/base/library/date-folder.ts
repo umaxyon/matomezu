@@ -9,7 +9,7 @@ import { DOCUMENTS } from "./system-folders"
 const documentsOf = ({ folders }: Library) => Object.values(folders).find(f => systemFolderOf(f) === DOCUMENTS.id)
 
 // 書庫 library の、日付 today の日付フォルダの id（ドキュメントの直下の、名前が today のフォルダ。無ければ undefined）
-export function dateFolderIn(library: Library, today: string): string | undefined {
+function dateFolderIn(library: Library, today: string): string | undefined {
   return documentsOf(library)?.lineup.find(r => {
     const row = r.kind === "folder" ? library.folders[r.id] : undefined
     return row?.folderRole === "folder" && row.title === today
