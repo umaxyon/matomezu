@@ -11,6 +11,7 @@ export { type Elapsed, elapsedOf } from "./elapsed"
 export { contentIdMaker, renewedIds, survivesRenewedIds } from "./ids"
 export { endInPlace, type InPlaceDraft, type InPlaceDraftState, inPlaceText, NO_DRAFT } from "./in-place"
 export { joinMessages } from "./join-messages"
+export { lineBreaks } from "./line-breaks"
 export {
   addBinder,
   addPage,

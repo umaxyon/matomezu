@@ -264,6 +264,7 @@ test("matomezu が出す名前", () => {
     "keepApart",
     "lastAnchor",
     "latestAnswerSheet",
+    "lineBreaks",
     "lineupOf",
     "linkTarget",
     "mayHaveEmoji",
