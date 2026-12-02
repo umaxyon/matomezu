@@ -21,7 +21,7 @@ import { isOwnedBy } from "../core/names"
 import type { Page } from "../core/schema/book"
 import type { NO_PAGE } from "../core/stage"
 import type { DialogArgsOf, DialogDef } from "../store/dialogs"
-import { type IdsOf, isBuiltin, type Plugin, withoutParts } from "../store/plugin"
+import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
 import { guardMarked, guardNode, guardView, OnStopped, type ViewKind, type ViewOrigin } from "./plugin-view-boundary"
@@ -82,13 +82,13 @@ export interface SettingControlProps<V = unknown> extends UserSettingControlProp
   page: Page | typeof NO_PAGE
 }
 // 設定の項目のビュー: 設定のダイアログに並べるコンポーネント
-export interface SettingUi {
+interface SettingUi {
   // biome-ignore lint/suspicious/noExplicitAny: 値の型は項目ごとに違うので、表の上では見ない
   control: ComponentType<SettingControlProps<any>>
 }
 
 // 利用者の設定の項目のビュー: 設定の画面に並べるコンポーネント（無ければ、値の形から作った入力を出す）
-export interface UserSettingUi {
+interface UserSettingUi {
   // biome-ignore lint/suspicious/noExplicitAny: 値の型は項目ごとに違うので、表の上では見ない
   control: ComponentType<UserSettingControlProps<any>>
 }
@@ -129,7 +129,7 @@ type DialogArgsOfPlugin<P, Id> = P extends { dialogs?: readonly (infer D)[] }
 // そのプラグインに id が無ければ、そのフィールドは書かなくてよい
 type Field<Ids, Name extends string, V> = [Ids] extends [never] ? { [n in Name]?: never } : { [n in Name]: V }
 
-export type PluginViews<P> = Field<
+type PluginViews<P> = Field<
   IdsOf<P, "presentations">,
   "presentationViews",
   { [id in IdsOf<P, "presentations">]: PresentationViewDef }
@@ -149,7 +149,7 @@ export type PluginViews<P> = Field<
 type WidgetProps<W extends WidgetId> = WidgetTable[W] extends { view: (props: infer P) => ReactNode } ? P : never
 
 // ほかのプラグインのビューとウィジェットの差し替え。core/catalog.ts にある id だけ（ウィジェットは置けるスロットを変えず、描くコンポーネントだけを替える）
-export interface Overrides {
+interface Overrides {
   presentationViews?: { [id in PresentationId]?: PresentationViewDef }
   dialogViews?: { [id in DialogId]?: ComponentType<DialogProps<DialogArgsOf<id>>> }
   widgets?: { [id in WidgetId]?: (props: WidgetProps<id>) => ReactNode }
@@ -194,7 +194,7 @@ export interface ContextMenuRow {
 }
 
 // アイコンの見せ方（line は線の絵でスキンの色、picture は絵の元の色。書かなければ line）
-export type IconLook = "line" | "picture"
+type IconLook = "line" | "picture"
 
 // メニュー M の行を、開いたときに受け取った物 target から出すフック（中で文言や機能台帳のフックを使える）
 export type ContextMenuRows<M extends ContextMenuId = ContextMenuId> = (
@@ -266,7 +266,7 @@ export function undeclaredUi(
     const deps = closures[p.id]
     if (deps === undefined) return []
     try {
-      assembleUi([...builtin, ...deps.flatMap(d => byId.get(d) ?? []), p])
+      assembleUi(builtin, [...deps.flatMap(d => byId.get(d) ?? []), p])
       return []
     } catch (e) {
       return [{ plugin: p.id, reason: causedText(problem("E326", { plugin: p.id }), e) }]
@@ -276,17 +276,28 @@ export function undeclaredUi(
 
 // プラグインの見た目を 1 つの表にする。見た目を結んでいないプラグイン・ビューの無い id・知らない id の差し替え・2 つの差し替えは error。
 // 表に入れるコンポーネントと絵は、描くときに投げたらその所だけを止める物に包む（ui/plugin-view-boundary.tsx。画面の部品は印を出し、図の中の物と絵は何も描かず、ダイアログは閉じる）。
-// 表はプラグインの配列ごとに覚え、同じ配列なら組み直さない（画面の入口と MatomezuProvider が同じインスタンスの plugins を渡す）
+// ビルトインプラグインは builtin で渡した物（見た目の確かめ checks を持てる）、added は追加プラグイン
+export function assembleUi(builtin: readonly Plugin[], added: readonly Plugin[] = []): UiCatalog {
+  return buildUi([...builtin, ...added], new Set(builtin))
+}
+
+// インスタンス instance の見た目の台帳（ビルトインと追加プラグインを分けて組む）。表はインスタンスの plugins の配列ごとに覚え、同じ配列なら組み直さない
+// （画面の入口と MatomezuProvider が同じインスタンスを渡す）
 const assembled = new WeakMap<readonly Plugin[], UiCatalog>()
-export function assembleUi(plugins: readonly Plugin[]): UiCatalog {
-  const known = assembled.get(plugins)
+export function assembleUiOf(instance: { plugins: readonly Plugin[]; added: readonly Plugin[] }): UiCatalog {
+  const known = assembled.get(instance.plugins)
   if (known) return known
-  const ui = buildUi(plugins)
-  assembled.set(plugins, ui)
+  const added = new Set(instance.added)
+  const ui = assembleUi(
+    instance.plugins.filter(p => !added.has(p)),
+    instance.plugins.filter(p => added.has(p)),
+  )
+  assembled.set(instance.plugins, ui)
   return ui
 }
 
-function buildUi(plugins: readonly Plugin[]): UiCatalog {
+function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCatalog {
+  const isBuiltin = (p: Plugin) => builtin.has(p)
   const presentationViews = new Map<string, PresentationViewDef>()
   const presentationOwners = new Map<string, string>()
   const ownedPresentation = (v: PresentationViewDef, origin: ViewOrigin) => {

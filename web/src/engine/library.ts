@@ -173,7 +173,7 @@ function warningLineOf(written: unknown, folders: readonly unknown[]): string {
 
 // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（core/unreadable-owners.ts。持ち主の分からない物は入れない）。
 // 常駐が書庫を整えたあとの行 pageRows・folderRows で組み、設定画面の追加プラグインの行が、窓の手元の読めない物のフォルダの物を数えるのに使う
-export function unreadableOwnersOf(
+function unreadableOwnersOf(
   catalog: CoreCatalog,
   pageRows: readonly unknown[],
   folderRows: readonly unknown[],

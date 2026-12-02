@@ -17,7 +17,7 @@ import type { Point, Rect, Size } from "../../../plugin-api"
 import { type Axis, apart, evenGap, type Gap, inPaper, LEN, newClash, tooClose } from "../../base"
 import { edgeLines, nearestOf } from "./spots"
 
-export type Dir = "left" | "right" | "up" | "down"
+type Dir = "left" | "right" | "up" | "down"
 export const DIRS = ["left", "right", "up", "down"] as const
 // 相手ごとの、先端が来た向き
 export type Came = Readonly<Record<string, Dir>>

@@ -249,7 +249,8 @@ test("積むと宣言したステージに結ばない値は変わるたびに�
   })
   const MODE = kit.definePluginState({ id: "mode", scope: "stage", schema: z.string(), address: "replace" })
   const store = createMatomezu({
-    plugins: [...BUILTIN, kit.plugin({ pluginStates: [TAB, MODE] })],
+    plugins: BUILTIN,
+    added: [kit.plugin({ pluginStates: [TAB, MODE] })],
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
     lang: "ja",

@@ -12,7 +12,7 @@ import { MarkdownIcon } from "./type-icon"
 import { MARKDOWN_VIEW, PANE_LAYOUT_ICONS, TabKeySetting } from "./view/ui"
 
 // 設定カテゴリ「マークダウン」: Tab キーとソースのペインの見た目と、描いた文書の段落の中の改行 1 つ（base の設定の項目）
-export const MARKDOWN_SETTINGS_CATEGORY = defineSettingsCategory({
+const MARKDOWN_SETTINGS_CATEGORY = defineSettingsCategory({
   id: kit.name("settings"),
   title: kit.message("Markdown"),
   settings: [TAB_KEY.id, ...SOURCE_LOOK_SETTINGS.map(s => s.id), SOFT_BREAK.id],

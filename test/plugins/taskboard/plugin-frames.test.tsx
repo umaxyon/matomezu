@@ -1,7 +1,8 @@
-// プラグインフレーム: タスクボードが作るスロット（@matomezu/taskboard:plugin-frames）に追加プラグインが置いたウィジェットが、プロジェクトのレーンの右に並ぶ（そのボードのプロジェクトの id を受け取る）。
+// プラグインフレーム: タスクボードが作るスロット（@matomezu/taskboard:plugin-frames）に追加プラグインが置いたウィジェットが、ボード（プロジェクトボード・ストーリーのボード）のレーンの右に並ぶ（そのボードのプロジェクトの id を受け取る）。
+// はじめに見せるストーリーの地図にはレーンが無いので、プロジェクトボードに入ってから見る。
 // 無効のプラグイン（名乗りと文言だけで組んだ物）は、ウィジェットを置かない
 import { afterEach, expect, test } from "bun:test"
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PLUGIN_FRAMES } from "../../../web/src/plugins/taskboard/board/slots"
@@ -28,7 +29,8 @@ function renderBoard(added: typeof EX | ReturnType<typeof withoutUi>) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
-    plugins: [...BUILTIN_UI, added as typeof EX],
+    plugins: BUILTIN_UI,
+    added: [added as typeof EX],
   })
   const project = store.actions.perform("@matomezu/taskboard:project-add", {})
   render(
@@ -36,6 +38,7 @@ function renderBoard(added: typeof EX | ReturnType<typeof withoutUi>) {
       <WindowRoot />
     </MatomezuProvider>,
   )
+  fireEvent.click(screen.getByRole("button", { name: "プロジェクトボード" }))
   return project.ok ? (project.result as { project: string }).project : ""
 }
 

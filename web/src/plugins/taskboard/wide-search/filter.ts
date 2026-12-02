@@ -1,7 +1,9 @@
 // チケットの絞り（横断検索のチケットモードが決め、タスクボードが従う。見た目でない。窓のプラグイン状態に持つ）:
-// 言葉に当たったチケットの id の集合（言葉が無ければ null）と、プロジェクト・タグ・優先度・チケットボリュームの選び（空なら絞らない）
+// 言葉に当たったチケットの id の集合（言葉が無ければ null）と、プロジェクト・タグ・ストーリー・優先度・チケットボリュームの選び（空なら絞らない）
 import { NO_STATE, type WideSearchHit } from "../../../plugin-api"
 import { type Project, prefixKey } from "../project"
+import type { Story } from "../story"
+import { storyOf } from "../story/shown"
 import type { Ticket } from "../ticket"
 import { ticketLabelParts } from "../ticket/label"
 
@@ -10,19 +12,35 @@ export interface TicketFilter {
   hits: readonly string[] | null // 言葉に当たったチケットの id（term が空のときは null）
   projects: readonly string[]
   tags: readonly string[]
+  stories: readonly string[]
   priorities: readonly string[]
   volumes: readonly string[]
 }
 
 // タグの選びの「タグなし」（タグを付けていないチケットに当たる）
 export const NO_TAGS = "none"
+// ストーリーの選びの「ストーリー無し」（ストーリーの無いチケット・無いストーリーを指すチケットに当たる。絞りの状態の値で、ticket-update の none とは別の物）
+export const NO_STORY = "none"
 
-export const NO_FILTER: TicketFilter = { term: "", hits: null, projects: [], tags: [], priorities: [], volumes: [] }
+export const NO_FILTER: TicketFilter = {
+  term: "",
+  hits: null,
+  projects: [],
+  tags: [],
+  stories: [],
+  priorities: [],
+  volumes: [],
+}
 
 // 絞りが効いているか
 export const isFiltering = (f: TicketFilter | typeof NO_STATE): f is TicketFilter =>
   f !== NO_STATE &&
-  (f.hits !== null || f.projects.length > 0 || f.tags.length > 0 || f.priorities.length > 0 || f.volumes.length > 0)
+  (f.hits !== null ||
+    f.projects.length > 0 ||
+    f.tags.length > 0 ||
+    f.stories.length > 0 ||
+    f.priorities.length > 0 ||
+    f.volumes.length > 0)
 
 // 横断検索の当たりから、当たったチケットの id を取り出す（チケットの当たりは自分の id、チケット履歴の当たりは親のチケットの id）。重ならない
 export function ticketIdsOf(hits: readonly WideSearchHit[], ticketKind: string): string[] {
@@ -30,16 +48,21 @@ export function ticketIdsOf(hits: readonly WideSearchHit[], ticketKind: string):
   return [...new Set(ids)]
 }
 
-// 言葉のほかの選びが、選びの初めの状態（出しているプロジェクトだけで、タグ・優先度・ボリュームは選ばない）か
+// 言葉のほかの選びが、選びの初めの状態（出しているプロジェクトだけで、タグ・ストーリー・優先度・ボリュームは選ばない）か
 export const isInitialChoice = (f: TicketFilter, shownIds: readonly string[]): boolean =>
   f.tags.length === 0 &&
+  f.stories.length === 0 &&
   f.priorities.length === 0 &&
   f.volumes.length === 0 &&
   f.projects.length === shownIds.length &&
   f.projects.every(id => shownIds.includes(id))
 
-// 絞りに合うチケットだけを残す（絞りが無いか効いていなければ、そのまま）
-export function filterTickets(tickets: readonly Ticket[], filter: TicketFilter | typeof NO_STATE): readonly Ticket[] {
+// 絞りに合うチケットだけを残す（絞りが無いか効いていなければ、そのまま）。stories はストーリー全部（チケットのストーリーが今在るかを見る）
+export function filterTickets(
+  tickets: readonly Ticket[],
+  filter: TicketFilter | typeof NO_STATE,
+  stories: readonly Story[],
+): readonly Ticket[] {
   if (!isFiltering(filter)) return tickets
   const hits = filter.hits === null ? null : new Set(filter.hits)
   const has = (chosen: readonly string[], value: string) => chosen.length === 0 || chosen.includes(value)
@@ -48,6 +71,7 @@ export function filterTickets(tickets: readonly Ticket[], filter: TicketFilter |
       (hits === null || hits.has(t.id)) &&
       has(filter.projects, t.project) &&
       hasTag(filter.tags, t.tags) &&
+      has(filter.stories, storyOf(t, stories)?.id ?? NO_STORY) &&
       has(filter.priorities, t.priority) &&
       has(filter.volumes, t.volume),
   )

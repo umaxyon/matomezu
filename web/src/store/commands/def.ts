@@ -32,7 +32,7 @@ import type { NO_DIALOG, OpenedDialog } from "../dialogs"
 // { page } には、ページの id が入っている引数の名前を書く（右クリックしたページのように、引数が所を決めるとき）。
 // { entry } にはエントリ（ページかバインダ）の id、{ creates } には作るページのタイプの id が入っている引数の名前を書く（アクションの許可スコープと同じ）。
 // 言葉で言えなければ、呼ばれた場所の様子と引数（まだ無ければ undefined）から所を返す関数
-export type CommandScope<A = unknown> =
+type CommandScope<A = unknown> =
   | "book"
   | "opened-page"
   | "selection"
@@ -319,7 +319,7 @@ type NamedTarget<Id extends ActionId> = {
   [K in Id]: ActionTable[K] extends { target: "library" | "settings" } ? K : never
 }[Id]
 // スクリーンから呼ぶコマンドが名乗る、行うアクション 1 つとその引数
-export type PerformedWith<Id extends ActionId = ActionId> = {
+type PerformedWith<Id extends ActionId = ActionId> = {
   [K in NamedTarget<Id>]: { action: K; args: ArgsOf<K> }
 }[NamedTarget<Id>]
 // performsWith の、引数がまだ分からないときの答え

@@ -18,7 +18,7 @@ export interface Grip {
 const rad = (deg: number): number => (deg * Math.PI) / 180
 
 // 点 p を原点のまわりに deg 度（時計回り）回す
-export function turn(p: Point, deg: number): Point {
+function turn(p: Point, deg: number): Point {
   const c = Math.cos(rad(deg))
   const s = Math.sin(rad(deg))
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c }

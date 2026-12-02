@@ -31,7 +31,7 @@ const captionText = () =>
       "Caption, drawn in normal weight. **bold** makes it bold and {name:text} colors it with a text color (name from textColors); unpaired marks stay as they are, and a \\ before *, {, } or \\ keeps that character as it is",
     )
 
-export const TreeNodeSchema: z.ZodType<TreeNode> = z.strictObject({
+const TreeNodeSchema: z.ZodType<TreeNode> = z.strictObject({
   id: z.string().min(1),
   caption: captionText(),
   side: z.enum(SIDE_NAMES).optional(),

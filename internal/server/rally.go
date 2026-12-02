@@ -14,7 +14,7 @@ import (
 // rallyLocalLimit は、同じホストの中の AI ラリーの上限（向きごとの数）
 const rallyLocalLimit = 50
 
-// ペアリングしたホストの rallyLimit（そのホストから届く AI ラリーの上限）の既定と範囲（core/def/subject.ts の PAIRED_HOST_RALLY_LIMIT）
+// ペアリングしたホストの rallyLimit（そのホストから届く AI ラリーの上限）の既定と範囲（web/src/plugins/network/pairing.ts の PAIRED_HOST_RALLY_LIMIT）
 const (
 	rallyLimitDefault = 15
 	rallyLimitMin     = 1

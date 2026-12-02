@@ -170,13 +170,15 @@ export const ERRORS = {
   E418: "this window has no server to ask what uses pages",
   E419: "the server could not tell what uses the pages: {status}",
   E420: "the server could not tell which pages show the asset: {status}",
+  E421: "this window has no server to ask about browsers",
+  E422: "the server could not do {request} for browsers: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
 
 // 文の {name} の名前
 type Names<S extends string> = S extends `${string}{${infer N}}${infer Rest}` ? N | Names<Rest> : never
-export type ErrorParams<C extends ErrorCode> = Readonly<Record<Names<(typeof ERRORS)[C]>, string | number>>
+type ErrorParams<C extends ErrorCode> = Readonly<Record<Names<(typeof ERRORS)[C]>, string | number>>
 // 値を渡す error には値を、渡さない error には何も渡さない
 type ParamsArg<C extends ErrorCode> = [Names<(typeof ERRORS)[C]>] extends [never] ? [] : [ErrorParams<C>]
 

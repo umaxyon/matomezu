@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -62,6 +63,7 @@ type HostStatus struct {
 	// WSLProxy は WSLプロキシの様子（立てる WSL で、つなぐが入のあいだ）、WSLProxyAddrs は WSLプロキシの待ち受けアドレスの番地（running のときだけ）
 	WSLProxy      peer.WSLProxyState `json:"wslProxy,omitempty"`
 	WSLProxyAddrs []string           `json:"wslProxyAddrs,omitempty"`
+	Screen        LANScreenStatus    `json:"screen"` // LAN の画面の入口の様子（lan_screen.go）
 	// Firewall は、ファイアウォールの規則の様子（規則を読み書きでき、つなぐが入のときだけ）
 	Firewall firewall.State `json:"firewall,omitempty"`
 	// Connect は、入口がどちらの「ほかのホストとつなぐ」に合わせ終えたか（画面は、設定と違う間、待つ印を出す。Windows では規則を読み終えるまで）
@@ -69,29 +71,33 @@ type HostStatus struct {
 }
 
 type hostEntrance struct {
-	mu          sync.Mutex // 開け閉めの鍵（h.mu とは別。開け閉めのあいだ h.mu を持たない）
-	config      HostConfig
-	srv         *http.Server
-	handler     http.Handler // srv が答える口（hostsHandler）。こちらが張ったリバース接続の上でも同じ物で答える
-	ln          net.Listener // srv が受けている所
-	status      HostStatus
-	kick        chan struct{}
-	done        chan struct{}  // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
-	closed      bool           // CloseHostEntrance のあとは開かない
-	peers       *peerState     // ペアリングとペアリングしたホストの様子（pairing.go）
-	user        string         // mDNS で知らせている利用者名
-	avatar      string         // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
-	wslRestarts int            // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
-	wslRunning  time.Time      // WSLプロキシと最後に版を確かめ合った時刻
-	wslNoProxy  bool           // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
-	wslServed   *http.Server   // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
-	fwMu        sync.Mutex     // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
-	fwFailed    bool           // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
-	fwState     firewall.State // 最後に読んで決めた規則の様子（"" はまだ読んでいない）。開け閉めはこれを使い、読み直すのは要るときだけ
-	fwReread    bool           // 次の開け閉めで規則を読み直す（画面がネットワークを開いたとき）
-	fwGen       uint64         // 規則を変えるたびに進める。変える前に始めた読みが、変えたあとの様子を上書きしないため
-	lan         atomic.Bool    // ほかのホストへ頼みに行ってよいか（つなぐが入で、規則を見るときは許可している間。開け閉めが決める）
-	proto       atomic.Int64   // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
+	mu           sync.Mutex // 開け閉めの鍵（h.mu とは別。開け閉めのあいだ h.mu を持たない）
+	config       HostConfig
+	srv          *http.Server
+	handler      http.Handler // srv が答える口（hostsHandler）。こちらが張ったリバース接続の上でも同じ物で答える
+	ln           net.Listener // srv が受けている所
+	status       HostStatus
+	kick         chan struct{}
+	done         chan struct{}    // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
+	closed       bool             // CloseHostEntrance のあとは開かない
+	peers        *peerState       // ペアリングとペアリングしたホストの様子（pairing.go）
+	user         string           // mDNS で知らせている利用者名
+	avatar       string           // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
+	wslRestarts  int              // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
+	wslRunning   time.Time        // WSLプロキシと最後に版を確かめ合った時刻
+	wslNoProxy   bool             // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
+	wslServed    *http.Server     // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
+	wslScreen    *http.Server     // 同じく、LAN の画面の入口
+	fwMu         sync.Mutex       // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
+	fwFailed     bool             // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
+	fwState      firewall.State   // 最後に読んで決めた、ホストどうしの入口のポートの規則の様子（"" はまだ読んでいない）。開け閉めはこれを使い、読み直すのは要るときだけ
+	fwScreen     firewall.State   // 同じく、LAN の画面の入口のポートの規則の様子（LAN の画面の入口を用意していなければ ""）
+	fwReread     bool             // 次の開け閉めで規則を読み直す（画面がネットワークを開いたとき）
+	fwGen        uint64           // 規則を変えるたびに進める。変える前に始めた読みが、変えたあとの様子を上書きしないため
+	lan          atomic.Bool      // ほかのホストへ頼みに行ってよいか（つなぐが入で、規則を見るときは許可している間。開け閉めが決める）
+	screenConfig *LANScreenConfig // LAN の画面の入口の用意（SetLANScreen の前は nil）
+	screen       *lanScreen       // 開いている LAN の画面の入口（閉じていれば nil）
+	proto        atomic.Int64     // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
 }
 
 // SetHostEntrance は、ホストどうしの入口の用意を渡し、設定に合わせて開け閉めし始める（立ったときに 1 度、SetBuild のあとに呼ぶ。相手に答えるビルトインプラグインの版は常駐の版）
@@ -173,6 +179,9 @@ func (h *Hub) CloseHostEntrance() {
 		e.srv.Close()
 		e.srv, e.handler = nil, nil
 	}
+	if e.screen != nil {
+		e.closeLANScreen()
+	}
 	h.stopBeacon(e)
 	h.closeReverse(e)
 }
@@ -191,9 +200,11 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		return
 	}
 	was := e.status
-	h.followWSLProxy(e, s.Connect)
+	// LAN で待つ物（規則・WSLプロキシ）は、ホストどうしの入口と LAN の画面の入口のどちらかが要る間だけ
+	lan := s.Connect || s.LANScreen
+	h.followWSLProxy(e, lan)
 	e.mu.Unlock()
-	if s.Connect {
+	if lan {
 		e.refreshFirewall()
 	}
 	e.mu.Lock()
@@ -201,11 +212,11 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		e.mu.Unlock()
 		return
 	}
-	if !s.Connect {
-		e.fwState = "" // つなぐを入れ直したら読み直す
+	if !lan {
+		e.fwState, e.fwScreen = "", "" // 入れ直したら読み直す
 	}
 	fw := firewall.State("")
-	if s.Connect && e.rules() != nil {
+	if lan && e.rules() != nil {
 		fw = e.fwState
 	}
 	e.status.Firewall = fw
@@ -242,6 +253,7 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		e.status.Port, e.status.Failed = 0, ""
 	}
 	h.listenWSLProxy(e)
+	h.applyLANScreen(e, s.LANScreen, !gated || e.fwScreen == firewall.Allowed)
 	now := e.status
 	e.mu.Unlock()
 	h.tellHostStatus(was, now)
@@ -366,11 +378,20 @@ func (h *Hub) SetFirewall(allow bool) error {
 	if err != nil {
 		return err
 	}
+	ports := []int{port}
+	screenPort, err := e.screenRulePort(port)
+	if err != nil {
+		return err
+	}
+	if screenPort != 0 {
+		ports = append(ports, screenPort)
+	}
+	// 1 回の許可で、ホストどうしの入口と LAN の画面の入口の両方のポートを許可する（どちらを使うかに関係なく）
 	var done error
 	if allow {
-		done = rules.Allow(port)
+		done = rules.Allow(ports...)
 	} else {
-		done = rules.Deny(port)
+		done = rules.Deny(ports...)
 	}
 	r, read := rules.Read()
 	if h.lostWSLProxy(e, done, read) {
@@ -379,7 +400,7 @@ func (h *Hub) SetFirewall(allow bool) error {
 	if done != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not change the firewall rules:", done)
 	}
-	failed := allow && (done != nil || read != nil || firewall.Decide(r, port, false) != firewall.Allowed)
+	failed := allow && (done != nil || read != nil || slices.ContainsFunc(ports, func(p int) bool { return firewall.Decide(r, p, false) != firewall.Allowed }))
 	e.mu.Lock()
 	e.changedFirewall(failed, r, read)
 	e.mu.Unlock()
@@ -395,9 +416,21 @@ func (e *hostEntrance) changedFirewall(failed bool, r firewall.Reading, read err
 	if read != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not read the firewall rules:", read)
 		e.fwState = firewall.Ineffective
+		if e.screenConfig != nil {
+			e.fwScreen = firewall.Ineffective
+		}
 		return
 	}
 	e.fwState = firewall.Decide(r, e.config.Port, failed)
+	e.fwScreen = e.decideScreen(r, failed)
+}
+
+// decideScreen は、読んだ規則 r から、LAN の画面の入口のポートの様子を決める（e.mu を持って呼ぶ。用意していない・ポートを覚えていなければ ""）
+func (e *hostEntrance) decideScreen(r firewall.Reading, failed bool) firewall.State {
+	if e.screenConfig == nil || e.screenConfig.Port == 0 {
+		return ""
+	}
+	return firewall.Decide(r, e.screenConfig.Port, failed)
 }
 
 // lostWSLProxy は、頼みの途中で WSLプロキシが終わって運べなかったか（errs のどれか）。運べなかったら、規則の様子を変えずに、
@@ -440,40 +473,45 @@ func (e *hostEntrance) refreshFirewall() {
 	if !need {
 		return
 	}
-	st, ok := e.readFirewall(rules)
+	st, screen, ok := e.readFirewall(rules)
 	if !ok {
 		return
 	}
 	e.mu.Lock()
 	if e.fwGen == gen {
-		e.fwState = st
+		e.fwState, e.fwScreen = st, screen
 	}
 	e.mu.Unlock()
 }
 
-// readFirewall は、規則を読んで、入口のポートについての様子を決める（e.mu を持たずに呼ぶ）。読めなければ効かない様子。
+// readFirewall は、規則を読んで、ホストどうしの入口と LAN の画面の入口のポートについての様子を決める（e.mu を持たずに呼ぶ）。読めなければ効かない様子。
 // WSLプロキシが終わって読めなかったら、偽を返す
-func (e *hostEntrance) readFirewall(rules firewall.Rules) (firewall.State, bool) {
+func (e *hostEntrance) readFirewall(rules firewall.Rules) (host, screen firewall.State, ok bool) {
 	port, err := e.rulePort()
+	if err == nil {
+		_, err = e.screenRulePort(port)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not pick a port:", err)
-		return firewall.Ineffective, true
+		return firewall.Ineffective, firewall.Ineffective, true
 	}
 	r, err := rules.Read()
 	if errors.Is(err, peer.ErrWSLProxyClosed) {
 		e.mu.Lock()
 		e.fwReread = true
 		e.mu.Unlock()
-		return "", false
+		return "", "", false
 	}
 	e.mu.Lock()
-	failed := e.fwFailed
-	e.mu.Unlock()
+	defer e.mu.Unlock()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not read the firewall rules:", err)
-		return firewall.Ineffective, true
+		if e.screenConfig != nil {
+			screen = firewall.Ineffective
+		}
+		return firewall.Ineffective, screen, true
 	}
-	return firewall.Decide(r, port, failed), true
+	return firewall.Decide(r, port, e.fwFailed), e.decideScreen(r, e.fwFailed), true
 }
 
 // rulePort は、規則を付ける入口のポート。まだ覚えていなければ、空いている番号を取って覚える（LAN で待つ前に規則を作るため。e.mu を持たずに呼ぶ）。
@@ -497,6 +535,57 @@ func (e *hostEntrance) rulePort() (int, error) {
 	}
 	e.keepPort(port)
 	return port, nil
+}
+
+// screenRulePort は、規則を付ける LAN の画面の入口のポート（用意していなければ 0）。まだ覚えていなければ、ホストどうしの入口のポート host でない空いている番号を取って覚える（rulePort と同じ。e.mu を持たずに呼ぶ）
+func (e *hostEntrance) screenRulePort(host int) (int, error) {
+	e.mu.Lock()
+	c := e.screenConfig
+	if c == nil || c.Port != 0 {
+		defer e.mu.Unlock()
+		if c == nil {
+			return 0, nil
+		}
+		return c.Port, nil
+	}
+	rules := e.rules()
+	e.mu.Unlock()
+	port, err := freeScreenPort(rules, host)
+	if err != nil {
+		return 0, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if c.Port != 0 {
+		return c.Port, nil
+	}
+	e.keepScreenPort(port)
+	return port, nil
+}
+
+// freeScreenPort は、LAN の画面の入口に使える空いている番号（freePortAlso の番号のうち、ホストどうしの入口のポート host と not のどれでもない物）
+func freeScreenPort(rules firewall.Rules, host int, not ...int) (int, error) {
+	free := windowsPortFree(rules)
+	return freePortAlso(func(p int) (bool, error) {
+		if p == host || slices.Contains(not, p) {
+			return false, nil
+		}
+		if free == nil {
+			return true, nil
+		}
+		return free(p)
+	})
+}
+
+// keepScreenPort は、LAN の画面の入口のポートを port にして覚える（e.mu を持って呼ぶ）
+func (e *hostEntrance) keepScreenPort(port int) {
+	c := e.screenConfig
+	if c.SavePort != nil {
+		if err := c.SavePort(port); err != nil {
+			fmt.Fprintln(os.Stderr, "hosts: could not keep the port of the screen entrance:", err)
+		}
+	}
+	c.Port = port
 }
 
 // keepPort は、入口のポートを port にして覚える（e.mu を持って呼ぶ）

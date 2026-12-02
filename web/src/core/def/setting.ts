@@ -11,6 +11,7 @@ import type { MessageKey } from "../i18n/i18n"
 // 土台が読む利用者の設定の項目の role: lang は言語（値は言語パックの id）、skin はスキン（スキンの id か "auto"）、keys はキーバインドの、利用者の変更、
 // participant-alive は参加者が「生きている」とする長さ（値は分の数。数か、数の文字）、enabled-plugins は有効にした追加プラグインの id の並び（足したときは無効）、
 // update-check は常駐が新しい版を自分で確かめるか（値は真偽）、connect-hosts はほかのホストとつなぐか（値は真偽。入なら常駐がホストどうしの入口を開く）、
+// lan-screen は LAN のほかのマシンのブラウザから画面を使うか（値は真偽。入なら常駐が LAN の画面の入口を開く）、
 // host-name はホスト名（値は字。無ければ OS のホスト名）、listed-workrooms は AI 用ホストリストに、このホストのワークルームを全部載せるか
 // 最近変わった物だけにするか（値は LISTED_WORKROOMS の 1 つ。無ければ全部）、avatar はアバター（値はアセットの id か NO_AVATAR。常駐がほかのホストに見せる）
 export type SettingRole =
@@ -21,6 +22,7 @@ export type SettingRole =
   | "enabled-plugins"
   | "update-check"
   | "connect-hosts"
+  | "lan-screen"
   | "host-name"
   | "user-name"
   | "listed-workrooms"
@@ -48,8 +50,6 @@ export type SettingHolder = "page" | "outermost"
 
 // 設定の項目に値が無いときの値（項目を変えるコンポーネントに渡す。どの値とも重ならないよう、値の形の物にしない）
 export const NOT_SET: unique symbol = Symbol("not set")
-// 設定の項目の値 value（NOT_SET なら or）
-export const settingOr = <V, O>(value: V | typeof NOT_SET, or: O): V | O => (value === NOT_SET ? or : value)
 // ページの設定の項目・ステージエントリが持つ設定の項目・利用者の設定の項目（holder で分かれる。読む関数は、合う holder の項目だけを受ける）
 export type PageSettingDef<S extends z.ZodType = z.ZodType> = SettingDef<S> & { holder: "page" }
 export type OutermostSettingDef<S extends z.ZodType = z.ZodType> = SettingDef<S> & { holder: "outermost" }
@@ -62,10 +62,4 @@ export type SettingOwner = { pageType: string } | "outermost" | "user"
 // 既定を持つ設定の項目の定義（どこにも値が無くても、読めば既定の値がある）
 export type DefaultedSettingDef<S extends z.ZodType = z.ZodType, Tt extends string = MessageKey> = SettingDef<S, Tt> & {
   default: z.output<S>
-}
-
-export function defineSetting<const Id extends string, S extends z.ZodType>(
-  def: SettingDef<S> & { id: Id },
-): SettingDef<S> & { id: Id } {
-  return def
 }

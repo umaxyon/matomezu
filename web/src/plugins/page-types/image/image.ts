@@ -25,7 +25,7 @@ const IMAGE_PX = z.number().int().positive()
 export const IMAGE_MARGIN = 38
 
 // 画像のページの印刷区画: 紙は 1 枚で（増えない）、いつも載っている（中身は画像 1 枚で、紙いっぱいを使う）
-export function imagePrintSheets(catalog: CoreCatalog, page: ItemPage): PrintSheets {
+function imagePrintSheets(catalog: CoreCatalog, page: ItemPage): PrintSheets {
   const paper = paperSize(catalog, page)
   return printSheetsOf(paper, [{ x: 0, y: 0, w: paper.w, h: paper.h }], NO_GROW, NO_EXTENT)
 }
@@ -104,7 +104,7 @@ type Folders = Parameters<typeof foldersOver>[0]
 type Folder = Folders[string]
 
 // フォルダ f が画像のフォルダか
-export const isImagesFolder = (f: Folder | object): boolean =>
+const isImagesFolder = (f: Folder | object): boolean =>
   "folderRole" in f && f.folderRole === "folder" && "systemFolder" in f && f.systemFolder === IMAGES.id
 
 // 書庫のフォルダの列 over（近い順）の、どれかが画像のフォルダか（none は書庫のフォルダの中でない）

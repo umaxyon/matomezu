@@ -2,20 +2,21 @@
 // メニューの行（useAddPageRows。メニューが自分で出す行）は、開いているページのタイプを先頭に、ほかは機能台帳の順。
 // 選んだタイプのページを作るダイアログを開く（コマンド page-new）。UI マッピングが末尾に置く「参照…」は、書庫で選んでこのブックに参照エントリを置く（書庫のコマンド library-reference-choose）
 import type { CoreCatalog } from "../../../core/core-catalog"
+import { inspect } from "../../../core/inspect"
 import { useCommand } from "../../../ui/commands"
 import { useToggledMenu } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
 import type { ContextMenuRow } from "../../../ui/plugin"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { pageFolderFor, typeLets } from "../library/entries"
+import { pageFolderFor } from "../library/entries"
 import { PAGE_ADD } from "../pages/page-add"
 import { ADD_PAGE_MENU, PAGE_NEW, PAGE_NEW_IN_FOLDER } from "."
 import { FileIcon } from "./FileIcon"
 import styles from "./PageTabs.module.css"
 
 // メニューに並べるタイプの id: 開いているページのタイプ first を先頭に、ほかは機能台帳の順
-export function typesToAdd(catalog: CoreCatalog, first: string | null): string[] {
+function typesToAdd(catalog: CoreCatalog, first: string | null): string[] {
   const all = [...catalog.pageTypes.keys()]
   return first !== null && all.includes(first) ? [first, ...all.filter(id => id !== first)] : all
 }
@@ -79,7 +80,7 @@ export function useAddPageInRows({ folder }: { folder: string }): readonly Conte
   const folders = useMatomezuState(s => s.folders)
   return typesToAdd(catalog, null).flatMap(type => {
     const into = pageFolderFor(folders, folder, type)
-    if (!catalog.pageTypes.has(type) || into === undefined || !typeLets(catalog, PAGE_ADD.id, type)) return []
+    if (into === undefined || inspect(catalog, { kind: "type", action: PAGE_ADD.id, type }).value !== true) return []
     return [{ ...look(type), command: PAGE_NEW_IN_FOLDER.id, args: { type, folder: into } }]
   })
 }

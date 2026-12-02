@@ -2,10 +2,12 @@
 // 新しく書く伝言は、上に送り先（空室でないワークルームの鳥と名前の縦の並び。SHOWN_ROWS 行より多ければ並びの中で送り、選んだ行が見えるように開く）、
 // 文のテキストForm、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 空室でないワークルームが無ければ、送り先の代わりに知らせを出し、どちらも押せない。
+// 選んでいる送り先の鳥が、付ける先の最後の 1 つへ飛んできて上の辺を歩く（選び直すと前の鳥は消えて新しい鳥が飛んでくる。降りた送り先は landed に覚え、ほかのページから戻っても飛ばない）。
+// 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
-import { type KeyboardEvent, useEffect, useRef } from "react"
+import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import type { Annotation } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { NO_PAGE } from "../../../core/stage"
@@ -13,18 +15,21 @@ import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import {
   usePluginState,
-  useReadPluginState,
   useResetPluginState,
   useSetPluginState,
+  useUpdatePluginState,
 } from "../../../ui/plugin-state-hooks"
 import { useAllowed, usePage, useUserSetting } from "../../../ui/view-hooks"
+import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { MARK_ADD, MARK_ARRIVING } from "../mark"
+import { useAnchorName } from "../label/anchor-name"
+import { MARK_ADD } from "../mark"
+import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
-import { Stand } from "../stand/anchors"
+import { Stand, StandAt } from "../stand/anchors"
 import { lastAnchor } from "../utils/anchors"
 import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
 import { useEditLock } from "../utils/useEditLock"
@@ -114,8 +119,6 @@ function NewNote({ stand }: { stand: NewNoteState }) {
   const reset = useResetPluginState(kit, NOTE_STAND)
   const send = useCommand(NOTE_SEND.id)
   const run = usePerformOrToast(kit.message("The mark was refused"))
-  const readArriving = useReadPluginState(kit, MARK_ARRIVING)
-  const setArriving = useSetPluginState(kit, MARK_ARRIVING)
   const rows = useWorkroomRows().filter(r => r.participant !== NO_OCCUPANT)
   const occupied = rows.map(r => r.room.id)
   const recipient = shownRecipient(stand.workroom, occupied)
@@ -128,54 +131,79 @@ function NewNote({ stand }: { stand: NewNoteState }) {
   const written = stand.text.trim() !== ""
   const ready = noteSendOf(stand, undefined) !== null
   const point = () => {
-    const done = run(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] })
-    if (!done) return
-    const mark = (done as { mark?: string }).mark
-    if (mark) setArriving([...readArriving(), mark])
+    if (!run(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] })) return
     setLast(recipient)
     reset()
   }
+  const room = rows.find(r => r.room.id === recipient)?.room
   return (
-    <StandBox anchor={lastAnchor(stand.anchors)} written={written} label={t("Tell AI")}>
-      {rows.length === 0 ? (
-        <p className={styles.none} role="status">
-          {t("No AI has joined")}
-        </p>
-      ) : (
-        <Recipients
-          value={recipient}
-          onChange={workroom => {
-            set({ ...stand, workroom })
-            setLast(workroom)
-          }}
-          options={rows.map(r => ({
-            value: r.room.id,
-            label: r.room.name,
-            icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
-          }))}
-        />
+    <>
+      {room && (
+        <RecipientBird key={room.id} anchor={lastAnchor(stand.anchors)} room={room} landed={stand.landed === room.id} />
       )}
-      <GrowingText
-        value={stand.text}
-        onChange={text => set({ ...stand, text })}
-        placeholder={t("Note…")}
-        label={t("Note")}
-        autoFocus
-      />
-      <div className={form.buttons}>
-        <button
-          type="button"
-          className={form.primary}
-          disabled={written || !markable || rows.length === 0}
-          onClick={point}
-        >
-          {t("Point out")}
-        </button>
-        <button type="button" className={form.primary} disabled={!ready || !send.enabled} onClick={() => send.run()}>
-          {t("Send note")}
-        </button>
-      </div>
-    </StandBox>
+      <StandBox anchor={lastAnchor(stand.anchors)} written={written} label={t("Tell AI")}>
+        {rows.length === 0 ? (
+          <p className={styles.none} role="status">
+            {t("No AI has joined")}
+          </p>
+        ) : (
+          <Recipients
+            value={recipient}
+            onChange={workroom => {
+              set({ ...stand, workroom })
+              setLast(workroom)
+            }}
+            options={rows.map(r => ({
+              value: r.room.id,
+              label: r.room.name,
+              icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
+            }))}
+          />
+        )}
+        <GrowingText
+          value={stand.text}
+          onChange={text => set({ ...stand, text })}
+          placeholder={t("Note…")}
+          label={t("Note")}
+          autoFocus
+        />
+        <div className={form.buttons}>
+          <button
+            type="button"
+            className={form.primary}
+            disabled={written || !markable || rows.length === 0}
+            onClick={point}
+          >
+            {t("Point out")}
+          </button>
+          <button type="button" className={form.primary} disabled={!ready || !send.enabled} onClick={() => send.run()}>
+            {t("Send note")}
+          </button>
+        </div>
+      </StandBox>
+    </>
+  )
+}
+
+// 選んでいる送り先 room の鳥: 付ける先 anchor の上の辺へ飛んできて歩く（landed なら飛ばずに降りた所から）。降りたら、新しく書く伝言の landed に覚える
+function RecipientBird({ anchor, room, landed }: { anchor: string; room: Workroom; landed: boolean }) {
+  const t = useMessages(kit)
+  const update = useUpdatePluginState(kit, NOTE_STAND)
+  const [arrival] = useState(landed ? ("none" as const) : ("fly" as const))
+  useEffect(() => {
+    update(now => (now !== NO_STATE && isNewNote(now) && now.landed !== room.id ? { ...now, landed: room.id } : now))
+  }, [update, room.id])
+  return (
+    <StandAt anchor={anchor} side="edge" span edgePinned label={t("Note for {name}", { name: room.name })} through>
+      <BirdWalk
+        bird={room.bird}
+        palette={room.palette}
+        arrival={arrival}
+        awayLabel={t("Show {name}", { name: useAnchorName(anchor) })}
+      >
+        {style => <span className={birdClass} style={style} data-recipient-bird />}
+      </BirdWalk>
+    </StandAt>
   )
 }
 

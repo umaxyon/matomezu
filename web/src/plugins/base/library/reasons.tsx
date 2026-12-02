@@ -6,7 +6,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useInstance } from "../../../ui/store-context"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { addedPluginsOf, ENABLED_PLUGINS, pluginLabel } from "../settings/enabled-plugins"
+import { ENABLED_PLUGINS, pluginLabel } from "../settings/enabled-plugins"
 import { NO_TYPE } from "./outline"
 
 // 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）・タイプのプラグインが無効（入れてあるが有効でない）・無い（入っていない。持ち主の分からないタイプも）（W027）
@@ -35,7 +35,7 @@ export function reasonOf(
 // 読めない訳の言葉を引く関数（今の入れた追加プラグインと有効の設定で決める）
 export function useReasonOf(): (code: MovedCode, type: string) => string {
   const t = useMessages(kit)
-  const added = addedPluginsOf(useInstance().plugins)
+  const added = useInstance().added
   const enabled = useUserSetting(ENABLED_PLUGINS.id) as readonly string[]
   return (code, type) => {
     const reason = reasonOf(code, type, added, enabled)

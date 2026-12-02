@@ -3,13 +3,13 @@
 import { useMemo } from "react"
 import { lineupOf, referencesOf } from "../../../core/book"
 import { outsidePageIn } from "../../../core/folders-tree"
-import { type ReferredPage, referredLineup } from "../../../core/references"
 import { openedEntry } from "../../../core/stage"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { useStageHere } from "../../../ui/scope"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useBook, useOutsideBinder } from "../../../ui/view-hooks"
 import { type PreviewedEntry, previewedOf } from "./previewed"
+import { type ReferredPage, referredLineup } from "./referred"
 
 // 描いている場所のステージの、印刷プレビューで開いているステージエントリ（何も開いていなければ null）
 export function usePreviewed(): PreviewedEntry | null {
@@ -27,7 +27,7 @@ export function usePreviewed(): PreviewedEntry | null {
 
 // 刷る物: previewed の並びの参照エントリを指す先の物に置き換えたステージエントリ（指す先が見えない物は飛ばす）と、置き換えたページの id → 持ち主と参照エントリ。
 // 境目をまたぐ形の確かめは置き換える前の previewed で行う（指す先の形は、置いたブックからは直せない）
-export const NOT_REFERRED: ReadonlyMap<string, ReferredPage> = new Map()
+const NOT_REFERRED: ReadonlyMap<string, ReferredPage> = new Map()
 export function usePrinted(previewed: PreviewedEntry | null): {
   printed: PreviewedEntry | null
   referred: ReadonlyMap<string, ReferredPage>

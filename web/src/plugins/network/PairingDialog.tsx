@@ -159,7 +159,7 @@ function Asked({ pairing, onClose }: { pairing: HostPairing; onClose: () => void
 }
 
 // うまくいかなかったときの 1 行
-export function failureText(p: HostPairing) {
+function failureText(p: HostPairing) {
   switch (p.phase) {
     case "declined":
       return "{name} declined"

@@ -1,4 +1,4 @@
-// チケットのチケットカード（レーンの中の 1 枚）: 番号（プレフィクス＋番号）・名前・タグのバッヂ・優先度の印と右下のチケットボリュームの分銅（プロジェクトの cardShows が出すときだけ。見積もっていないチケットボリュームは出さない）・右上に担当の鳥。
+// チケットのチケットカード（レーンの中の 1 枚）: 番号（プレフィクス＋番号。ストーリーがあればその番号と # を頭に付ける）・名前・タグのバッヂ・優先度の印と右下のチケットボリュームの分銅（プロジェクトの cardShows が出すときだけ。見積もっていないチケットボリュームは出さない）・右上に担当の鳥。
 // 大きさ（チケットサイズ）で形が変わる: large は名前とタグを折り返し（タグは 3 行まで）、medium は名前を 1 行で … で切りタグも 1 行、small は番号と名前の 1 行だけ（… で切る）。
 // タグはプロジェクトの順で、入らない分は「+N」
 // 押すとチケットスクリーンを開く（上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。上下に分けて見せているチケットのカードは色を付ける（data-open）。
@@ -11,7 +11,6 @@ import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { kit } from "../kit"
 import type { CardShows, CardSize } from "../project"
 import type { Ticket } from "../ticket"
-import { ticketLabel } from "../ticket/label"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
 import { CARD_VISIT } from "."
 import { AssigneeStack } from "./AssigneeStack"
@@ -35,14 +34,14 @@ export const TicketCardView = memo(function TicketCardView({
   size,
   shows,
   ticket,
-  prefix,
+  label,
   tags,
   assignees,
 }: {
   size: CardSize
   shows: CardShows
   ticket: Ticket
-  prefix: string
+  label: string // 番号の見せ方（ストーリーがあれば S01#M-0001）
   tags: readonly TagRecord[]
   assignees: readonly WorkroomRecord[]
 }) {
@@ -73,7 +72,7 @@ export const TicketCardView = memo(function TicketCardView({
     >
       {size === "small" ? (
         <span className={styles.cardLine}>
-          <span className={styles.cardId}>{ticketLabel(prefix, ticket.number)}</span> <EmojiText text={ticket.name} />
+          <span className={styles.cardId}>{label}</span> <EmojiText text={ticket.name} />
         </span>
       ) : (
         <>
@@ -82,8 +81,14 @@ export const TicketCardView = memo(function TicketCardView({
               <AssigneeStack rooms={assignees} working={working} />
             </span>
           ) : null}
-          <span className={styles.cardId}>{ticketLabel(prefix, ticket.number)}</span>
-          <OneLineText text={ticket.name} />
+          <span className={styles.cardId}>{label}</span>
+          {size === "large" ? (
+            <span className={styles.cardName}>
+              <EmojiText text={ticket.name} />
+            </span>
+          ) : (
+            <OneLineText text={ticket.name} />
+          )}
           <span className={styles.foot} data-volume={volumeShown || undefined}>
             <CardTags tags={tags} lines={size === "large" ? 3 : 1} />
             {shows.priority ? <PriorityMark priority={ticket.priority} /> : null}

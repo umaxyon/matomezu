@@ -33,7 +33,7 @@ export interface OpenedScreen {
 // ステージを並べるスクリーン（ブックスクリーン）
 export type BookScreen = OpenedScreen & { stages: Workspace }
 
-// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。コントロールセンター・書庫のスクリーン・チケットスクリーンなど）
+// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。プラグインが足す、ステージを並べないスクリーン）
 export type CurrentKind = "plain-screen" | "book-screen"
 
 export interface WindowState {
@@ -46,7 +46,7 @@ export interface WindowState {
 }
 
 // 機能台帳にスクリーンアレンジメントの定義が無いときの値（見えているのは、カレントスクリーンだけ）
-export const NO_ARRANGEMENT = "none"
+const NO_ARRANGEMENT = "none"
 
 // 機能台帳にステージを並べるスクリーンの定義が無いときに、ステージの並びを持たせるスクリーンの定義の id（定義は無い）
 export const NO_SCREEN_DEF = "none"
@@ -108,7 +108,10 @@ export function currentScreen(win: Pick<WindowState, "screens" | "order">): Open
 }
 
 // いちばん最近カレントにした、種類 kind のスクリーン（stages はステージを並べるスクリーン、plain はそうでないスクリーン。無ければ undefined）
-function recent(win: Pick<WindowState, "screens" | "order">, kind: "stages" | "plain"): OpenedScreen | undefined {
+export function recent(
+  win: Pick<WindowState, "screens" | "order">,
+  kind: "stages" | "plain",
+): OpenedScreen | undefined {
   for (let i = win.order.length - 1; i >= 0; i--) {
     const s = win.screens.find(x => x.id === win.order[i])
     if (s && holdsStages(s) === (kind === "stages")) return s
@@ -119,10 +122,6 @@ function recent(win: Pick<WindowState, "screens" | "order">, kind: "stages" | "p
 // いちばん最近カレントにした、ステージを並べるスクリーン（ほかのスクリーンがカレントの間も、残っている物。1 枚も無ければ undefined）
 export const recentBookScreen = (win: Pick<WindowState, "screens" | "order">): BookScreen | undefined =>
   recent(win, "stages") as BookScreen | undefined
-
-// いちばん最近カレントにした、ステージを並べないスクリーン（無ければ undefined）
-export const recentPlainScreen = (win: Pick<WindowState, "screens" | "order">): OpenedScreen | undefined =>
-  recent(win, "plain")
 
 // いちばん最近カレントにしたブックスクリーンの中（ステージの並び）。ブックスクリーンが 1 枚も無い窓では呼ばない（E117）
 export function screenOf(win: Pick<WindowState, "screens" | "order">): Workspace {

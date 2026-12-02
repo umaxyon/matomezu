@@ -1,31 +1,35 @@
 // 書庫からブックやバインダの中の物を消す: entry-remove は、ブックの中のページ・バインダか、ブックの外のバインダの中のページを消す（本体はページタブの page-remove・binder-remove と同じ）。
 // 書庫が対象なので、書庫の画面の履歴に入り、書庫で元に戻せる。ゴミ箱には入らない。書庫ホームかフォルダの直下の物は、ゴミ箱に入れる（entry-trash）
 import { z } from "zod"
-import { findBinder, findPage, NO_BINDER, NO_PAGE, removeBinder, removePage } from "../../../core/book"
-import type { CoreCatalog } from "../../../core/core-catalog"
+import { findBinder, NO_BINDER } from "../../../core/book"
+import type { RunContext } from "../../../core/def/action"
 import type { Library } from "../../../core/folders"
-import { withBinderEntry, withBook } from "../../../core/folders-books"
+import { withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn } from "../../../core/folders-tree"
+import { inspect } from "../../../core/inspect"
 import { kit } from "../kit"
 import { BINDER_REMOVE } from "../pages/binders"
 import { PAGE_REMOVE } from "../pages/page-remove"
-import { bookHolding, placedOutsideTrash, removesInside, typeLets } from "./entries"
+import { removePage } from "../utils/lineup"
+import { withBook } from "../utils/with-book"
+import { bookHolding, placedOutsideTrash, removesInside } from "./entries"
 
-// 書庫 library から entry を消した書庫（消す物（removesInside）でないか、ページのタイプが本体のアクションを外していれば null）
-export function withoutEntry(catalog: CoreCatalog, library: Library, entry: string): Library | null {
+// 書庫 library から entry を消した書庫（消す物（removesInside）でないか、ページのタイプが本体のアクションを外していれば null）。
+// ブックの中の物は、本体のアクションをアクションデリゲートで行う。ブックの外のバインダの中のページは、ページのタイプで page-remove を使えるかを問う
+function withoutEntry(library: Library, entry: string, ctx: RunContext): Library | null {
   if (!removesInside(library.folders, entry)) return null
   const book = bookHolding(library, entry)
   if (book) {
-    const binder = findBinder(book, entry)
-    if (binder !== NO_BINDER)
-      return typeLets(catalog, BINDER_REMOVE.id, binder.pageType) ? withBook(library, removeBinder(book, entry)) : null
-    const page = findPage(book, entry)
-    if (page === NO_PAGE || !typeLets(catalog, PAGE_REMOVE.id, page.page.type)) return null
-    return withBook(library, removePage(book, entry))
+    const done =
+      findBinder(book, entry) !== NO_BINDER
+        ? ctx.delegate.perform(book, BINDER_REMOVE.id, { binder: entry })
+        : ctx.delegate.perform(book, PAGE_REMOVE.id, { page: entry })
+    return done.ok ? withBook(library, done.next) : null
   }
   const holder = placedOutsideTrash(library.folders, entry)?.holder
   const was = holder?.folderRole === "binder" ? outsideBinderIn(library, holder.id) : undefined
-  if (!was || !typeLets(catalog, PAGE_REMOVE.id, was.pageType)) return null
+  if (!was || inspect(ctx.catalog, { kind: "type", action: PAGE_REMOVE.id, type: was.pageType }).value !== true)
+    return null
   const now = findBinder(removePage({ id: was.id, lineup: [was] }, entry), was.id)
   return now === NO_BINDER ? null : withBinderEntry(library, was, now)
 }
@@ -39,7 +43,7 @@ export const ENTRY_REMOVE = kit.defineAction({
   permissionScope: { entry: "entry", where: "all-pages" },
   args: z.strictObject({ entry: z.string().min(1) }),
   run: (library, args, ctx) => {
-    const next = withoutEntry(ctx.catalog, library, args.entry)
+    const next = withoutEntry(library, args.entry, ctx)
     return next ? { next, result: {} } : null
   },
 })

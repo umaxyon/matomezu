@@ -49,7 +49,8 @@ describe("スキン", () => {
 
   test("プラグインのスキンを持ち込み、自動のスキンにでき、設定で選べる", () => {
     const instance = createMatomezu({
-      plugins: [...BUILTIN, acme],
+      plugins: BUILTIN,
+      added: [acme],
       partial: true,
       controlCenter: BUILTIN_CONTROL_CENTER,
       autoSkin: { dark: "acme:dark" as "@matomezu/base:dark" },

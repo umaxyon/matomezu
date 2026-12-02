@@ -208,7 +208,7 @@ function PageAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
 }
 
 // チケットスクリーンが、ワーカーブックのクエスチョンを右の枠に縮めて並べるための拡張ポイントの名前
-export const ANSWER_VIEW = kit.name("answer-view")
+const ANSWER_VIEW = kit.name("answer-view")
 
 declare module "../../../core/catalog" {
   interface PresentationViewExtras {

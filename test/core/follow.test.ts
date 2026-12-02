@@ -119,7 +119,7 @@ const plugins = (tally: Partial<Plugin> = {}, echo: Partial<Plugin> = {}) => [
   defineBuiltin({ id: "@ex/echo", subjects: [subject(ECHO)], followSteps: [FOLLOW_TALLY], ...echo } as never),
 ]
 // 台帳の並びを逆にしても、依る順（タリーが先）に当てる
-const catalog = assemble(plugins().reverse(), CENTER).catalog.core
+const catalog = assemble(plugins().reverse(), [], CENTER).catalog.core
 
 const world = (records: World["records"] = {}): World => ({
   pages: {},
@@ -233,7 +233,7 @@ test("台帳アセンブルは、自分のでない種類・台帳に無い種�
   const broken =
     (tally: Partial<Plugin>, echo: Partial<Plugin> = {}) =>
     () =>
-      assemble(plugins(tally, echo), CENTER)
+      assemble(plugins(tally, echo), [], CENTER)
   expect(broken({ followSteps: [{ ...FOLLOW_CARD, writes: [ECHO as never] }] })).toThrow(/E078|not its own/)
   expect(broken({ followSteps: [{ ...FOLLOW_CARD, writes: ["@ex/tally:none" as never] }] })).toThrow(/E079/)
   expect(broken({ subjects: [subject(TALLY, { numbered: true })], followSteps: [FOLLOW_CARD] })).toThrow(/E079/)
@@ -241,7 +241,7 @@ test("台帳アセンブルは、自分のでない種類・台帳に無い種�
   expect(
     broken({ followSteps: [FOLLOW_CARD, { ...FOLLOW_CARD, watches: ECHO as never }] }, { followSteps: [FOLLOW_TALLY] }),
   ).toThrow(/E080/)
-  const unwatched = assemble(plugins({ followSteps: [{ ...FOLLOW_CARD, watches: "@ex/gone:x" as never }] }), CENTER)
+  const unwatched = assemble(plugins({ followSteps: [{ ...FOLLOW_CARD, watches: "@ex/gone:x" as never }] }), [], CENTER)
   expect(unwatched.catalog.core.warnings.map(w => w.code)).toContain("W034")
   expect(unwatched.catalog.core.followSteps.map(f => f.plugin).filter(p => p.startsWith("@ex/"))).toEqual(["@ex/echo"])
 })
@@ -254,6 +254,7 @@ test("コントロールセンターは、変える種類に応じるフォロ�
           ? ({ ...p, controlCenters: [{ id: CENTER, actions: [], subjects: subjects as never }] } as never)
           : p,
       ),
+      [],
       CENTER,
     ).catalog.core
   const renameIn = (catalog: ReturnType<typeof only>) =>
@@ -268,6 +269,7 @@ test("応じる側の返す物が決まりに外れたら、きっかけのア�
       plugins({
         followSteps: [{ ...FOLLOW_CARD, writes: [TALLY as never], follow: () => ({ records: out as never }) }],
       }),
+      [],
       CENTER,
     ).catalog.core
     const done = performIn(
@@ -298,6 +300,7 @@ test("応じる側が、アクションの前と同じ値を作り直して返�
         },
       ],
     }),
+    [],
     CENTER,
   ).catalog.core
   const done = performIn(had, "@ex/card:card-rename", { label: "b" }, { record: "c1" }, { ...ctx, ...at, catalog })
@@ -328,13 +331,13 @@ test("フォローステップが書くバックヤードは、自分のプラ�
       backyards: [{ id: "@ex/echo:yard" }],
     } as never,
   )
-  expect(() => assemble(others, CENTER)).toThrow(/E320/)
-  expect(() => assemble(yardPlugins({ ...PURGE_CARD, backyards: ["@ex/card:none"] }), CENTER)).toThrow(/E320/)
+  expect(() => assemble(others, [], CENTER)).toThrow(/E320/)
+  expect(() => assemble(yardPlugins({ ...PURGE_CARD, backyards: ["@ex/card:none"] }), [], CENTER)).toThrow(/E320/)
 })
 
 test("宣言に無いバックヤードの中に行う事を返したら、きっかけのアクションごと断る", () => {
   const step: FollowStepDef = { ...PURGE_CARD, backyards: [] }
-  const c = assemble(plugins({ backyards: [{ id: YARD_DEF }], followSteps: [step] } as never), CENTER).catalog.core
+  const c = assemble(plugins({ backyards: [{ id: YARD_DEF }], followSteps: [step] } as never), [], CENTER).catalog.core
   expect(performIn(world(), "@ex/card:card-remove", {}, { record: "c1" }, { ...ctx, catalog: c, ...at })).toMatchObject(
     {
       ok: false,
@@ -344,7 +347,7 @@ test("宣言に無いバックヤードの中に行う事を返したら、き�
 })
 
 test("バックヤードの行は在るが、ブックの行を持っていなければ needs-rows でそのブックを名指す。ブックが無ければ何もしない", () => {
-  const c = assemble(yardPlugins(PURGE_CARD), CENTER).catalog.core
+  const c = assemble(yardPlugins(PURGE_CARD), [], CENTER).catalog.core
   const yardId = `library-backyard-${YARD_DEF}`
   const w = (lineup: unknown[]): World => ({
     ...world(),
@@ -369,7 +372,7 @@ test("見る種類をメソッドで指すと、そのメソッドを持つ種�
       return {}
     },
   }
-  const none = assemble(plugins({ followSteps: [step] } as never), CENTER).catalog.core
+  const none = assemble(plugins({ followSteps: [step] } as never), [], CENTER).catalog.core
   expect(none.warnings.filter(x => x.code === "W034")).toEqual([])
   const having = assemble(
     [
@@ -381,6 +384,7 @@ test("見る種類をメソッドで指すと、そのメソッドを持つ種�
         controlCenters: [{ id: CENTER, actions: [], subjects: "all" }],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   performIn(world(), "@ex/card:card-rename", { label: "b" }, { record: "c1" }, { ...ctx, catalog: having, ...at })
@@ -418,14 +422,14 @@ const CLEAR_CARD: FollowStepDef = {
 }
 
 test("purge はブックと中のページを消してバックヤードの並びから外し、clear-annotations はページのアノテーションだけを消す", () => {
-  const purge = assemble(yardPlugins(PURGE_CARD), CENTER).catalog.core
+  const purge = assemble(yardPlugins(PURGE_CARD), [], CENTER).catalog.core
   const purged = performIn(yardWorld(), "@ex/card:card-remove", {}, { record: "c1" }, { ...ctx, catalog: purge, ...at })
   expect(purged).toMatchObject({
     ok: true,
     changes: { pages: { p1: REMOVED }, folders: { b1: REMOVED, [`library-backyard-${YARD_DEF}`]: { lineup: [] } } },
     annotations: { p1: [] },
   })
-  const clear = assemble(yardPlugins(CLEAR_CARD), CENTER).catalog.core
+  const clear = assemble(yardPlugins(CLEAR_CARD), [], CENTER).catalog.core
   const cleared = performIn(
     yardWorld(),
     "@ex/card:card-rename",
@@ -452,7 +456,7 @@ test("retitle はブックの名前を変える。今と同じ名前なら変わ
       { record: "c1" },
       {
         ...ctx,
-        catalog: assemble(yardPlugins(step), CENTER).catalog.core,
+        catalog: assemble(yardPlugins(step), [], CENTER).catalog.core,
         ...at,
       },
     )
@@ -493,6 +497,7 @@ test("バックヤードの中に行う事にも、followed を持つ認可ス�
             followSteps: [PURGE_CARD],
             permissions: [NO_TALLY, keep(followed)],
           } as never),
+          [],
           CENTER,
         ).catalog.core,
         ...at,
@@ -527,6 +532,7 @@ const filedCatalog = (step: FollowStepDef, file: ActionDef) =>
         controlCenters: [{ id: CENTER, actions: [file.id], subjects: "all" }],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
 

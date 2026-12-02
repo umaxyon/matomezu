@@ -4,16 +4,20 @@
 // 本体が同じなので、ページのタイプが page-add を外していれば（without）、これもそのタイプで断る
 import { z } from "zod"
 import { findBinder, NO_BINDER } from "../../../core/book"
-import { type ActionContext, CREATES_NOTHING } from "../../../core/def/action"
-import { isMoveRefusal, placedMade, titlesIn } from "../../../core/entries"
+import { CREATES_NOTHING, type RunContext } from "../../../core/def/action"
+import { titlesIn } from "../../../core/entries"
 import { HOME_ID, type HomeOrFolder, type Library } from "../../../core/folders"
-import { bookOf, withBinderEntry, withBook } from "../../../core/folders-books"
+import { bookOf, withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, pinnedCount } from "../../../core/folders-tree"
+import { inspect } from "../../../core/inspect"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { describeNewPage, NEW_PAGE_ARGS, PAGE_ADD, untitledAmong, withNewPage } from "../pages/page-add"
+import { isMoveRefusal } from "../utils/placed-entry"
+import { withBook } from "../utils/with-book"
 import { withDateFolder } from "./date-folder"
-import { holdsEntries, isNotOverwritten, overwritten, placedOutsideTrash, REPLACES_NOTHING, typeLets } from "./entries"
+import { holdsEntries, isNotOverwritten, overwritten, placedOutsideTrash, REPLACES_NOTHING } from "./entries"
+import { placedMade } from "./moves"
 
 // 入れるフォルダを言わないときは、位置 index も言えない（日付フォルダが、まだ無いかもしれない）
 const withFolder = <T extends typeof NEW_PAGE_ARGS>(args: T) =>
@@ -40,10 +44,8 @@ export const PAGE_CREATE = kit.defineAction({
   }),
   args: PAGE_CREATE_ARGS,
   describeArgs: catalog => withFolder(describeNewPage(catalog) as typeof NEW_PAGE_ARGS),
-  run: (library, { folder, ...args }, ctx) => {
-    if (!typeLets(ctx.catalog, PAGE_ADD.id, args.type)) return null
-    return folder === undefined ? createdInDateFolder(library, args, ctx) : createdIn(library, folder, args, ctx)
-  },
+  run: (library, { folder, ...args }, ctx) =>
+    folder === undefined ? createdInDateFolder(library, args, ctx) : createdIn(library, folder, args, ctx),
 })
 
 // 上書きして作る: 書庫ホーム・フォルダの直下の、同じ名前の物を中身ごと消し（ゴミ箱に入れない）、新しいページをその位置に作る（書庫の履歴の 1 段で、両方戻る）。利用者だけ
@@ -64,13 +66,19 @@ export const PAGE_CREATE_OVER = kit.defineAction({
   args: PAGE_CREATE_OVER_ARGS,
   describeArgs: catalog => withReplaced(describeNewPage(catalog) as typeof NEW_PAGE_ARGS),
   run: (library, { folder, replaces, ...args }, ctx) => {
-    if (!typeLets(ctx.catalog, PAGE_ADD.id, args.type) || !holdsEntries(library.folders, folder)) return null
+    if (!holdsEntries(library.folders, folder)) return null
     return createdIn(library, folder, args, ctx, replaces)
   },
 })
 
 type Args = z.output<typeof NEW_PAGE_ARGS>
-type Ctx = ActionContext
+type Ctx = RunContext
+// page-add の結果
+type Added = NonNullable<ReturnType<typeof withNewPage>>["result"]
+
+// ページのタイプ type が page-add を使わせるか（ブックの外に作る前に問う。ブックの中は、page-add をアクションデリゲートで行う）
+const typeLetsAdd = (ctx: Ctx, type: string): boolean =>
+  inspect(ctx.catalog, { kind: "type", action: PAGE_ADD.id, type }).value === true
 
 // フォルダ folder（ブック・ブックの外のバインダ・書庫ホーム・フォルダ）にページを作る。
 // replaces（REPLACES_NOTHING でなければ）は、書庫ホーム・フォルダの直下の同じ名前のその物を消して、その位置に作る（同じ名前の物がそれと違えば断る）
@@ -78,13 +86,18 @@ function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, repla
   const holder = library.folders[folder]
   if (holder?.folderRole === "book") {
     const book = placedOutsideTrash(library.folders, folder) === undefined ? undefined : bookOf(library, folder)
-    const done = book && withNewPage(ctx.catalog, book, args, ctx)
-    return done ? { next: withBook(library, done.book), result: { ...done.result, folder } } : null
+    const done = book && ctx.delegate.perform(book, PAGE_ADD.id, args)
+    return done?.ok ? { next: withBook(library, done.next), result: { ...(done.result as Added), folder } } : null
   }
   if (holder?.folderRole === "binder") {
     // ブックの外のバインダ: その中に足す（into は書かないか、そのバインダを名指す）
     const binder = outsideBinderIn(library, folder)
-    if (!binder || (args.into && !("binder" in args.into && args.into.binder === folder))) return null
+    if (
+      !binder ||
+      !typeLetsAdd(ctx, args.type) ||
+      (args.into && !("binder" in args.into && args.into.binder === folder))
+    )
+      return null
     const done = withNewPage(
       ctx.catalog,
       { id: binder.id, lineup: [binder] },
@@ -115,6 +128,7 @@ function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, repla
 // フォルダ holder に置く、ブックの外のページ（バインダにまとまるタイプなら、そのページだけの新しいバインダ）を作った物と、page-add の result（作れなければ null）。
 // 名前を言わなければ、置くフォルダの名前と重ならない「（無題）」（バインダにまとまるタイプは、フォルダに並ぶのがバインダなので、ページの名前は本体に任せる）
 function madeOutside(library: Library, holder: HomeOrFolder, args: Omit<Args, "index">, ctx: Ctx) {
+  if (!typeLetsAdd(ctx, args.type)) return null
   const title =
     args.title ?? (args.into ? undefined : untitledAmong(ctx.catalog, ctx.lang, titlesIn(library, holder, ctx.naming)))
   const empty: StageLineup = { id: holder.id, lineup: [] }

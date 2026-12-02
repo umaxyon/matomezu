@@ -20,7 +20,7 @@ export const PANE_MODES = MARKDOWN_PANE_MODES // 値の並びと型は base が�
 export type PaneMode = MarkdownPaneMode
 
 export const EVEN_PANE_SHARE = 0.5
-export const MIN_PANE_SHARE = 0.15 // 片方のペインの割合の下限（ステージの境目と同じ）
+const MIN_PANE_SHARE = 0.15 // 片方のペインの割合の下限（ステージの境目と同じ）
 
 const PANE_LAYOUT = z.object({
   mode: z.enum(PANE_MODES),
@@ -36,7 +36,7 @@ export type ChosenLayout = z.infer<typeof PANE_LAYOUT>
 export type PaneLayout = Required<ChosenLayout>
 
 // 入れ替えていないときの、左（上）のペイン: 左右はソース、上下はプレビュー
-export const defaultFirstOf = (mode: PaneMode): Pane => (mode === "split-column" ? "rendered" : "source")
+const defaultFirstOf = (mode: PaneMode): Pane => (mode === "split-column" ? "rendered" : "source")
 
 const DEFAULT = { mode: "split-row", share: EVEN_PANE_SHARE } as const
 

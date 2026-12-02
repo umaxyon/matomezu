@@ -31,7 +31,7 @@ export const sources = filesUnder(SRC).map(path => ({
 }))
 export const crateOf = (rel: string) => rel.split("/")[0]!
 // 読んでよい物をクレートで 1 行に書いたクレートは、自分のフォルダの中のファイルも読んでよい（ファイルごとに書いたクレートは、その行のとおり）
-export const READS_OWN = ["core", "store", "ui", "host-client", "engine"]
+const READS_OWN = ["core", "store", "ui", "host-client", "engine"]
 export const inOwnCrate = (rel: string, target: string) =>
   READS_OWN.includes(crateOf(rel)) && topOf(target) === crateOf(rel)
 
@@ -102,7 +102,7 @@ export const added = filesUnder(ADDED)
 export const folders = readdirSync(ADDED).filter(name => statSync(join(ADDED, name)).isDirectory())
 export const plugins = folders.filter(name => existsSync(join(ADDED, name, "matomezu.json"))) // 見本のプラグイン（フォルダの名前が id）
 // 連携ポイント: 名前が「<見本>-spec」で、matomezu.json を持たず、対になる見本（その連携ポイントの持ち主）がある
-export const SPEC = /^(.+)-spec$/
+const SPEC = /^(.+)-spec$/
 export const specs = folders.filter(name => !plugins.includes(name) && plugins.includes(SPEC.exec(name)?.[1] ?? ""))
 export const specOwner = (spec: string) => SPEC.exec(spec)![1]!
 export const named = (names: readonly string[], s: string) => names.some(n => s === n || s.startsWith(`${n}/`))

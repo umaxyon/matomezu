@@ -27,10 +27,10 @@ type proxyListen struct {
 }
 
 type proxyFirewallAsk struct {
-	ID   int
-	Op   string
-	Port int
-	To   int
+	ID    int
+	Op    string
+	Ports []int
+	To    int
 }
 
 type proxyPortFreeAsk struct {
@@ -39,10 +39,12 @@ type proxyPortFreeAsk struct {
 }
 
 type proxyAsk struct {
-	Listen   *proxyListen
-	Unlisten bool
-	Firewall *proxyFirewallAsk
-	PortFree *proxyPortFreeAsk
+	Listen         *proxyListen
+	Unlisten       bool
+	ListenScreen   *proxyListen
+	UnlistenScreen bool
+	Firewall       *proxyFirewallAsk
+	PortFree       *proxyPortFreeAsk
 }
 
 // fakeWSLProxy は、WSLプロキシの代わり: 最初の行を start に渡して first の行を返し、待ち始める・やめる頼みを asked に渡して答え、
@@ -57,17 +59,19 @@ type fakeWSLProxy struct {
 	dropAllow atomic.Bool // 次の許可の頼みで、規則を作ってから答えずに終わる（UAC の途中で終わった代わり）
 	start     chan peer.WSLProxyStart
 	asked     chan proxyAsk
-	stopped   chan struct{}
-	end       chan struct{}
-	endEach   chan struct{} // 受けるたびに、そのとき動いている物が 1 つ終わる
-	mu        sync.Mutex
-	n         int
-	listens   int
-	probed    []int // 空いているか確かめたポート（順に）
+	// screenAsked は、LAN の画面の入口の分を待ち始める・やめる頼み（待ち始める頼みには、Windows の番地 192.0.2.1 で待つと答える）
+	screenAsked chan proxyAsk
+	stopped     chan struct{}
+	end         chan struct{}
+	endEach     chan struct{} // 受けるたびに、そのとき動いている物が 1 つ終わる
+	mu          sync.Mutex
+	n           int
+	listens     int
+	probed      []int // 空いているか確かめたポート（順に）
 }
 
 func newFakeWSLProxy() *fakeWSLProxy {
-	return &fakeWSLProxy{fw: newFakeFirewall(), start: make(chan peer.WSLProxyStart, 16), asked: make(chan proxyAsk, 32),
+	return &fakeWSLProxy{fw: newFakeFirewall(), start: make(chan peer.WSLProxyStart, 16), asked: make(chan proxyAsk, 32), screenAsked: make(chan proxyAsk, 32),
 		stopped: make(chan struct{}, 16), end: make(chan struct{}), endEach: make(chan struct{}, 4)}
 }
 
@@ -76,7 +80,7 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 	f.n++
 	n := f.n
 	f.mu.Unlock()
-	first, end := `{"v":3}`, false
+	first, end := `{"v":4}`, false
 	if f.first != nil {
 		first, end = f.first(n)
 	}
@@ -117,6 +121,12 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 				f.answerListen(*a.Listen, write)
 			case a.Unlisten:
 				f.asked <- a
+			case a.ListenScreen != nil:
+				f.screenAsked <- a
+				b, _ := json.Marshal(map[string]any{"listenedScreen": map[string]any{"id": a.ListenScreen.ID, "addrs": []string{"192.0.2.1"}}})
+				write(string(b))
+			case a.UnlistenScreen:
+				f.screenAsked <- a
 			case a.Firewall != nil:
 				go f.answerFirewall(*a.Firewall, write, outW)
 			case a.PortFree != nil:
@@ -178,15 +188,15 @@ func (f *fakeWSLProxy) answerFirewall(a proxyFirewallAsk, write func(string), ou
 		r, err = f.fw.Read()
 		done["reading"] = r
 	case "allow":
-		err = f.fw.Allow(a.Port)
+		err = f.fw.Allow(a.Ports...)
 		if f.dropAllow.CompareAndSwap(true, false) {
 			_ = out.Close()
 			return
 		}
 	case "deny":
-		err = f.fw.Deny(a.Port)
+		err = f.fw.Deny(a.Ports...)
 	case "move":
-		err = f.fw.Move(a.Port, a.To)
+		err = f.fw.Move(a.Ports[0], a.To)
 	}
 	if err != nil {
 		done["err"] = err.Error()
@@ -515,7 +525,7 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	crossesHosts(t)
 	quickRestarts(t, 20*time.Millisecond, 20*time.Millisecond)
 	f := newFakeWSLProxy()
-	f.first = func(n int) (string, bool) { return `{"v":3}`, n != 1 && n != 8 }
+	f.first = func(n int) (string, bool) { return `{"v":4}`, n != 1 && n != 8 }
 	h, _, _ := openWSLHost(t, f)
 	closed := watchHostStatus(t, h, func(s HostStatus) bool { return !s.Open })
 	f.endEach <- struct{}{}

@@ -86,7 +86,8 @@ describe("インスタンスを作る", () => {
     // id は n1、n2、… と振る（ブックとその最初のページの id は、重ならない）
     let made = 0
     const instance = createMatomezu({
-      plugins: [...BUILTIN, notes],
+      plugins: BUILTIN,
+      added: [notes],
       partial: true,
       controlCenter: BUILTIN_CONTROL_CENTER,
       newId: () => `n${++made}`,
@@ -115,7 +116,7 @@ describe("インスタンスを作る", () => {
   test("プラグインの id は、頭にプラグインの id と : を付け、名前は英小文字・数字・- だけ", () => {
     // @ts-expect-error 頭が無い id
     const bad = definePlugin({ id: "notes", dialogs: [defineDialog({ id: "shot" })] })
-    expect(thrown(() => createMatomezu({ plugins: [...BUILTIN, bad], partial: true }))).toMatchObject({
+    expect(thrown(() => createMatomezu({ plugins: BUILTIN, added: [bad], partial: true }))).toMatchObject({
       code: "E301",
     })
   })
@@ -125,7 +126,7 @@ describe("インスタンスを作る", () => {
       id: "greet",
       messages: { id: "greet:messages", messages: { "greet:hi": { en: "Hi", ja: "やあ" } } },
     })
-    const instance = createMatomezu({ plugins: [...BUILTIN, greet], partial: true })
+    const instance = createMatomezu({ plugins: BUILTIN, added: [greet], partial: true })
     showFirstBook(instance)
     expect(instance.catalog.core.messages.get("greet:hi")).toEqual({ en: "Hi", ja: "やあ" })
     // 訳の無い言語では英語の文を出す
@@ -134,7 +135,7 @@ describe("インスタンスを作る", () => {
       id: "nameless",
       commands: [defineCommand({ id: "nameless:run", title: "無い名前" as never, run: () => {}, when: () => true })],
     })
-    const e = thrown(() => createMatomezu({ plugins: [...BUILTIN, nameless], partial: true }))
+    const e = thrown(() => createMatomezu({ plugins: BUILTIN, added: [nameless], partial: true }))
     expect(e).toMatchObject({ name: "MatomezuError" })
     expect((e as MatomezuError).details.map(problemText)).toEqual([
       "E018 command nameless:run: title 無い名前 is not in the messages",
@@ -149,15 +150,17 @@ describe("インスタンスを作る", () => {
       id: "greet",
       messages: { id: "greet:messages", messages: { "greet:hi": { ja: "やあ" } } },
     })
-    expect(thrown(() => createMatomezu({ plugins: [...BUILTIN, bare], partial: true }))).toMatchObject({ code: "E303" })
-    expect(thrown(() => createMatomezu({ plugins: [...BUILTIN, noEnglish], partial: true }))).toMatchObject({
+    expect(thrown(() => createMatomezu({ plugins: BUILTIN, added: [bare], partial: true }))).toMatchObject({
+      code: "E303",
+    })
+    expect(thrown(() => createMatomezu({ plugins: BUILTIN, added: [noEnglish], partial: true }))).toMatchObject({
       code: "E304",
     })
   })
 
   test("同じ id のコマンドやダイアログを 2 つのプラグインが持てば作らない", () => {
     const again = definePlugin({ id: "notes", dialogs: [defineDialog({ id: "notes:shot" })] })
-    const e = thrown(() => createMatomezu({ plugins: [...BUILTIN, notes, again], partial: true }))
+    const e = thrown(() => createMatomezu({ plugins: BUILTIN, added: [notes, again], partial: true }))
     expect(e).toMatchObject({ name: "MatomezuError", code: "E016", details: [{ code: "E001" }] })
     expect((e as MatomezuError).details).toHaveLength(1)
   })
@@ -209,7 +212,8 @@ describe("インスタンスを作る", () => {
     // ブックの id は n1。断られる page-add も id を 1 つずつ使うので、作れたページの id は見て確かめる
     const ids = ["n1", "x1", "x2", "leaf"]
     const instance = createMatomezu({
-      plugins: [...BUILTIN, plugin],
+      plugins: BUILTIN,
+      added: [plugin],
       partial: true,
       controlCenter: BUILTIN_CONTROL_CENTER,
       newId: () => ids.shift() ?? "spare",
@@ -244,7 +248,7 @@ describe("インスタンスを作る", () => {
 
   test("ページのタイプが名指すページのダイアログが無ければ E031 で作らない", () => {
     const plugin = definePlugin({ id: "notes", pageTypes: [LEAF] })
-    const e = thrown(() => createMatomezu({ plugins: [...BUILTIN, plugin], partial: true }))
+    const e = thrown(() => createMatomezu({ plugins: BUILTIN, added: [plugin], partial: true }))
     expect(e).toMatchObject({ name: "MatomezuError" })
     expect((e as MatomezuError).details.map(problemText)).toEqual([
       "E031 pageType notes:leaf: unknown dialog notes:leaf-new",
@@ -257,7 +261,7 @@ describe("インスタンスを作る", () => {
       // @ts-expect-error ビルトインプラグインを渡していない（書き足した id が足りない）
       createMatomezu({ plugins: [] })
       // @ts-expect-error core/catalog.ts に書き足していないプラグインを渡した
-      createMatomezu({ plugins: [...BUILTIN, notes] })
+      createMatomezu({ plugins: BUILTIN, added: [notes] })
       // @ts-expect-error ビルトインプラグインを 1 つの並びにしたものではない
       createMatomezu({ plugins: [{ ...BASE, commands: [] }, BUILTIN[1], BUILTIN[2]] })
     }

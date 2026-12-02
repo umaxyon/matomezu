@@ -1,9 +1,8 @@
-// 書庫の木: 書庫ホームとフォルダと、木の決まり、ブックを足す・消すときの置き場所の書き込み
+// 書庫の木: 書庫ホームとフォルダと、木の決まり、ブックを足す・消すときの置き場所の書き込み（ブックの値を表に置き直すのと、確かめて置き直すのは base。test/plugins/base/with-book.test.ts・restored-tables.test.ts）
 
 import { describe, expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
 import { keepsTypesIn } from "../../web/src/core/book"
-import { trashedEntry } from "../../web/src/core/entries"
 import {
   type Folder,
   HOME_ID,
@@ -16,15 +15,16 @@ import {
   type TrashFolder,
   UNREADABLE_ID,
 } from "../../web/src/core/folders"
-import { bookOf, libraryOf, withBook, withoutBook } from "../../web/src/core/folders-books"
+import { libraryOf } from "../../web/src/core/folders-books"
 import { placedChanges, rowChanges, withChanges } from "../../web/src/core/folders-changes"
-import { restoredTables } from "../../web/src/core/folders-restore"
 import { bookIdOf, foldersOver, rowsHoldTree as rowsHold, treeHolds } from "../../web/src/core/folders-tree"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { REMOVED } from "../../web/src/core/records"
 import type { Book } from "../../web/src/core/schema/book"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { trashedEntry } from "../../web/src/plugins/base/library/moves"
+import { restoredTables } from "../../web/src/plugins/base/utils/restored-tables"
 import { drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence, worldTablesOf } from "../support"
 
@@ -266,41 +266,6 @@ describe("木の決まり", () => {
   })
 })
 
-describe("ブックの値を書庫に置く・外す", () => {
-  test("置き換えると、ブックに無くなったバインダとページは外れ、変わらない行は前の値のまま。ほかのブックと、入れているフォルダの並びは変わらない", () => {
-    const t = tables()
-    const kept = bookOf(t, "b1")!
-    expect(withBook(t, kept).pages.p1).toBe(t.pages.p1)
-    expect(rowChanges(t, withBook(t, kept))).toEqual(NO_CHANGES)
-    const next = withBook(t, { ...kept, title: "改名", lineup: [kept.lineup[0]!] })
-    expect(bookOf(next, "b1")).toEqual({ ...kept, title: "改名", lineup: [kept.lineup[0]!] })
-    expect(Object.keys(rowChanges(t, next).pages)).toEqual(["s1"])
-    expect(Object.keys(rowChanges(t, next).folders).sort()).toEqual(["b1", "f1"])
-    expect(next.folders.old).toBe(t.folders.old)
-    expect(treeHolds(next)).toBe(true)
-  })
-
-  test("1 冊を置き換えても、ほかのブックは、書庫から組むと前と同じ値（perform が、変わったブックだけを確かめるのに頼る）", () => {
-    const t = tables()
-    const next = withBook(t, { ...bookOf(t, "b1")!, title: "改名" })
-    expect(libraryOf(next).old).toBe(libraryOf(t).old)
-    expect(libraryOf(next).b1).not.toBe(libraryOf(t).b1)
-  })
-
-  test("新しいブックは、行が足されるだけで、どのフォルダの並びにも入らない。外すと、ブックと中のバインダとページの行が無くなる", () => {
-    const t = tables()
-    const b3 = testBook("b3", "三", [drawingPage("p3")])
-    const added = withBook(t, b3)
-    expect(bookOf(added, "b3")).toEqual(b3)
-    expect(added.folders.old).toBe(t.folders.old)
-    const gone = withoutBook(t, "b1")
-    expect(Object.keys(rowChanges(t, gone).pages).sort()).toEqual(["p1", "s1"])
-    expect(rowChanges(t, gone).folders).toEqual({ b1: REMOVED, f1: REMOVED })
-    expect(withoutBook(t, "old")).toBe(t)
-    expect(withoutBook(t, "none")).toBe(t)
-  })
-})
-
 describe("表の変わり", () => {
   test("変わった・足した・無くなった行だけを出す。作り直しただけで中身が同じ行は、変わりにしない", () => {
     const t = tables()
@@ -387,69 +352,6 @@ describe("ブックを足す・消すときの置き場所", () => {
     const world = worldOf(worldTablesOf([b1, b2], []))
     const done = performIn(world, "@matomezu/base:book-create", { into: HOME_ID, title: "新" }, undefined, ctx as never)
     expect(done).toEqual({ ok: false, reason: "refused" })
-  })
-})
-
-describe("置き直し（元に戻す）", () => {
-  test("無かった行を丸ごと置く値は、違う中身の行が今在れば断る（その間の変更を、行ごと消さない）。同じ中身の行が在れば済んでいるとして飛ばす。行が無ければ置く", () => {
-    const t = tables()
-    const row = t.folders.b2 as Folder
-    const locked = withFolders(t, { ...row, locked: true } as Folder)
-    expect(restoredTables(locked, { pages: {}, folders: { b2: { set: row } } })).toBeNull()
-    const page = t.pages.p2!
-    expect(restoredTables(t, { pages: { p2: { set: { ...page, title: "別" } } }, folders: {} })).toBeNull()
-    expect(restoredTables(t, { pages: { p2: { set: page } }, folders: {} })).toBe(t)
-    // 同じ中身の行が、置き直す並びとは別の所に在れば、2 か所に置かずに断る
-    const b1 = t.folders.b1 as Folder
-    expect(
-      restoredTables(t, {
-        pages: { p2: { set: page } },
-        folders: {
-          b1: {
-            fields: {
-              lineup: { list: [{ id: "p2", index: b1.lineup.length, patch: { set: { kind: "page", id: "p2" } } }] },
-            },
-          },
-        },
-      }),
-    ).toBeNull()
-    // 行が無ければ置く（入れ先の並びも一緒に置き直す）
-    const gone = restoredTables(t, {
-      pages: { p2: { absent: true, was: page } },
-      folders: { b2: { absent: true, was: row } },
-    }) as Library
-    expect(gone.folders.b2).toBeUndefined()
-    const back = restoredTables(gone, {
-      pages: { p2: { set: page } },
-      folders: { b2: { set: row }, old: { fields: { lineup: { set: old.lineup } } } },
-    }) as Library
-    expect(back.folders.b2).toEqual(row)
-    expect(back.pages.p2).toEqual(page)
-  })
-
-  test("置き直しても中身が何も変わらなければ、同じ表を返す", () => {
-    const t = tables()
-    // 無い行を無くす・表に中身の無いエントリを並びに足す（足した所は落ちる）
-    expect(restoredTables(t, { pages: { nope: { absent: true, was: {} } }, folders: {} })).toBe(t)
-    const lineup = [...(t.folders.b2 as Folder).lineup, { kind: "page" as const, id: "nope" }]
-    expect(
-      restoredTables(t, {
-        pages: {},
-        folders: { b2: { fields: { lineup: { set: lineup, was: (t.folders.b2 as Folder).lineup } } } },
-      }),
-    ).toBe(t)
-  })
-
-  test("ブックのページを置き直しても、書庫ホームとフォルダは残る", () => {
-    const t = tables()
-    const b2Lineup = (t.folders.b2 as Folder).lineup
-    const next = restoredTables(t, {
-      pages: { p2: { absent: true, was: t.pages.p2 } },
-      folders: { b2: { fields: { lineup: { set: b2Lineup.filter(r => r.id !== "p2"), was: b2Lineup } } } },
-    }) as Library
-    expect(next.folders[HOME_ID]).toBe(t.folders[HOME_ID]!)
-    expect(next.folders.old).toBe(t.folders.old!)
-    expect(treeHolds(next)).toBe(true)
   })
 })
 

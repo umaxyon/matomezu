@@ -1,5 +1,5 @@
 // 箱のブロックをその場で書き終えたときにすること（データを書き換えない計算）。書く先は、今あるブロックか、まだ無いブロック（＋文追加・置いた直後。一番下に足す）。
-// 記号だけで字の無い本文（**** など）は空とみなす。空にしたブロックは消し、置いた直後の箱がブロックの無いまま終われば箱ごと消す。まだ無いブロックを空のまま終えたら何もしない
+// 記号だけで字の無い本文（**** など）は空とみなす。空にしたブロックは消す。まだ無いブロックを空のまま終えたら何もしない（置いた直後の箱もブロックの無いまま残る）
 import { type Block, parseRich, plainOf } from "../../base"
 
 // まだ無いブロックを書いているときの書く先
@@ -10,27 +10,20 @@ export type WriteEnd =
   | { kind: "update"; block: string; text: string }
   | { kind: "add"; text: string }
   | { kind: "remove"; block: string }
-  | { kind: "remove-box" }
   | { kind: "none" }
 
 const isEmpty = (text: string) => parseRich(text).every(l => plainOf(l) === "")
 
-// 箱のブロック blocks のうち target を、字 text（書き換えていなければ null）で書き終えたときにすること。placed は置いた直後の箱を書いているか
-export function writeEnd(
-  blocks: readonly Block[],
-  target: WriteTarget,
-  text: string | null,
-  placed: boolean,
-): WriteEnd {
+// 箱のブロック blocks のうち target を、字 text（書き換えていなければ null）で書き終えたときにすること
+export function writeEnd(blocks: readonly Block[], target: WriteTarget, text: string | null): WriteEnd {
   if (target.block === NEW_BLOCK) {
-    if (text !== null && !isEmpty(text)) return { kind: "add", text }
-    return placed && blocks.length === 0 ? { kind: "remove-box" } : { kind: "none" }
+    return text !== null && !isEmpty(text) ? { kind: "add", text } : { kind: "none" }
   }
   const id = target.block
   const old = blocks.find(b => b.id === id)
   if (!old) return { kind: "none" }
   const written = text ?? old.text
-  if (isEmpty(written)) return placed && blocks.length === 1 ? { kind: "remove-box" } : { kind: "remove", block: id }
+  if (isEmpty(written)) return { kind: "remove", block: id }
   return written === old.text ? { kind: "none" } : { kind: "update", block: id, text: written }
 }
 

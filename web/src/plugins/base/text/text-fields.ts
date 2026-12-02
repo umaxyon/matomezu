@@ -32,7 +32,7 @@ export const bodyText = () =>
     )
 
 // 文字の項目の形（既定を付ける前）。使う側が既定を付ける（キャプションの寄せの既定は形ごとに違う）
-export const textFields = () => ({
+const textFields = () => ({
   caption: z.string(),
   rule: z.boolean(), // キャプションの下の区切り線（本文が無くても引くかは形ごと。リストの行は本文があるときだけ）
   body: bodyText(),

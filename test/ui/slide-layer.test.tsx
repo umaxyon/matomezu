@@ -44,7 +44,8 @@ const layer = () => document.querySelector<HTMLElement>("[data-slide-layer]")
 describe("スライドのレイヤー", () => {
   test("背景を持つタイプのページでは描かれ、背景編集モードで置こうとしている間（slide のアイテム）だけ押しを受ける", () => {
     const instance = createMatomezu({
-      plugins: [...BUILTIN_UI, backUi],
+      plugins: BUILTIN_UI,
+      added: [backUi],
       partial: true,
       controlCenter: BUILTIN_CONTROL_CENTER,
       lang: "ja",

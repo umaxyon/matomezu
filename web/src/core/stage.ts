@@ -27,7 +27,6 @@ import {
   outsideAsked,
   outsideBinderIn,
   outsideBinderMetaIn,
-  outsidePageIn,
   outsidePageMetaIn,
   type StageEntry,
 } from "./folders-tree"
@@ -57,10 +56,10 @@ export type Opened = OpenedNone | OpenedBinder | OpenedPage | OpenedReference
 interface OpenedBook {
   outermost: StageEntry // 開いているステージエントリ
 }
-export interface OpenedNone extends OpenedBook {
+interface OpenedNone extends OpenedBook {
   kind: "none"
 }
-export interface OpenedBinder extends OpenedBook {
+interface OpenedBinder extends OpenedBook {
   kind: "binder"
   binder: string // バインダの id
   type: PageTypeId
@@ -383,20 +382,6 @@ export function askedOutermostOf(
   if (!page) return undefined
   const asked = outsideAsked(from.folders, page)
   return binder ? { ...asked, binder } : asked
-}
-
-// ブックでないステージエントリ（ブックの外のページ・バインダ）を開いているときの、開いているページ（ブックを開いている・何も開いていない・もう無ければ undefined）
-export function openedOutside(
-  library: Library,
-  opened: Opened | typeof NOTHING_OPENED | undefined,
-): ItemPage | undefined {
-  if (opened === undefined || opened === NOTHING_OPENED || opened.kind !== "page") return undefined
-  const { kind, id } = opened.outermost
-  if (kind === "page") return outsidePageIn(library, id)
-  if (kind !== "binder") return undefined
-  return outsideBinderIn(library, id)?.lineup.some(p => p.id === opened.page)
-    ? pageIn(library.pages, opened.page)
-    : undefined
 }
 
 const entryOf = (book: Pick<Book, "id">): StageEntry => ({ kind: "book", id: book.id })
@@ -802,11 +787,6 @@ export function toPaper(stage: Pick<Stage, "opened" | "pan" | "zoom">, p: Point)
   const at = placement(stage)
   if (at === NO_PAPER) return NO_PAPER
   return { x: (p.x - at.x) / at.zoom, y: (p.y - at.y) / at.zoom }
-}
-
-// 画面の上で動いた量を、紙の上で動いた量に直す
-export function toPaperDelta(stage: Pick<Stage, "zoom">, d: Point): Point {
-  return { x: d.x / stage.zoom, y: d.y / stage.zoom }
 }
 
 // ステージが開いている物 opened（outermost は、そのステージエントリの id）の中の、id のページ: ブックならその中のページ、ブックの外のページならそのページ自身、

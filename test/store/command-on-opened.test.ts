@@ -22,7 +22,8 @@ function ready() {
     books: SAMPLE_BOOKS,
     lang: "ja",
     partial: true,
-    plugins: [...BUILTIN, kit.plugin({ commands: [ON_OPENED, ANYWHERE] })],
+    plugins: BUILTIN,
+    added: [kit.plugin({ commands: [ON_OPENED, ANYWHERE] })],
   })
   showFirstBook(store)
   const enabled = (id: string) => isEnabled(store, store.state.getState(), "s1", id as never)

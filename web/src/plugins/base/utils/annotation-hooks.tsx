@@ -2,12 +2,13 @@
 
 import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
-import { type Annotation, type Annotations, unexpired, usableAnnotations } from "../../../core/annotation"
+import { type Annotation, type Annotations, unexpired } from "../../../core/annotation"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { NO_PAGE } from "../../../core/stage"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, usePage, usePerform } from "../../../ui/view-hooks"
 import { refusalMessage } from "./refusal"
+import { usableAnnotations } from "./usable-annotations"
 import { useNow } from "./useNow"
 import { useOpenedPages } from "./useOpenedPages"
 
@@ -20,7 +21,7 @@ const EXPIRY_CHECK_MS = 60_000
 const useNowIso = (): string => new Date(useNow(EXPIRY_CHECK_MS)).toISOString()
 
 // 描いているページの、効くアノテーション（usableAnnotations）。期限の過ぎた物は、常駐が消すまでの間も出さない（この窓で利用者が直している物は出す）
-export function useAnnotationsIn(): readonly Annotation[] {
+function useAnnotationsIn(): readonly Annotation[] {
   const catalog = useCoreCatalog()
   const shown = usePage()
   const page = shown === NO_PAGE ? null : shown.id

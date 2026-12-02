@@ -48,7 +48,7 @@ const EX = {
   actions: [SEND, OWN, NAMED, ANY],
   controlCenters: [{ id: CENTER, actions: [], subjects: [CARD] }],
 } as unknown as Plugin
-const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], CENTER).catalog.core
+const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], [], CENTER).catalog.core
 const empty: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
 const run = (actor: Actor) =>
   performIn(empty, SEND.id as never, {}, undefined, {

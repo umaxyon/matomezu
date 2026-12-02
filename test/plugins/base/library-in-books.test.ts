@@ -508,7 +508,8 @@ const NOTES = definePlugin(
 
 test("entry-duplicate・page-create は、ページのタイプが page-duplicate・page-add を外していれば、そのタイプで断る", () => {
   const store = createMatomezuInstance({
-    plugins: [...BUILTIN, NOTES],
+    plugins: BUILTIN,
+    added: [NOTES],
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
     lang: "ja",
@@ -536,7 +537,8 @@ test("entry-duplicate・page-create は、ページのタイプが page-duplicat
 
 test("ページ一覧の複製のコマンドは、ロックしたページでも押せる。タイプが page-duplicate を外したページと、ロックしたブックのページでは押せない", async () => {
   const store = createMatomezuInstance({
-    plugins: [...BUILTIN, NOTES],
+    plugins: BUILTIN,
+    added: [NOTES],
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
     lang: "ja",

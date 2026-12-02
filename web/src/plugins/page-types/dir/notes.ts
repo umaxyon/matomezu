@@ -3,7 +3,7 @@ import { z } from "zod"
 import { kit } from "./kit"
 
 // 説明の見せ方（layout.ts が使う）
-export const NoteLookSchema = z.object({ shown: z.boolean(), dots: z.boolean(), divider: z.boolean() })
+const NoteLookSchema = z.object({ shown: z.boolean(), dots: z.boolean(), divider: z.boolean() })
 export type NoteLook = z.infer<typeof NoteLookSchema>
 
 export const NOTE_DEFAULT: NoteLook = { shown: true, dots: false, divider: false }

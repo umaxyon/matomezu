@@ -9,7 +9,7 @@ import { ELLIPSE, FREE_LINE, RECTANGLE, STRAIGHT_LINE, TEXT_FRAME } from "./slid
 import { SlideLayer, SlideSheet } from "./view/ui"
 
 // スライドのレイヤー: ページのタイプが slide を選んでいるブックで、描画シェイプを描いて操作を受ける
-export const SLIDE_LAYER = defineWidget({
+const SLIDE_LAYER = defineWidget({
   id: kit.name("slide-layer"),
   slots: ["@matomezu/base:book-layers"],
   contextMenus: [SLIDE_ITEM_CONTEXT],
@@ -17,7 +17,7 @@ export const SLIDE_LAYER = defineWidget({
 })
 
 // スライドの印刷区画のレイヤー: ページの slide のアイテムを、ブックの中身の下に見るだけで描く（印刷プレビュー・印刷・ページ一覧のサムネイル）
-export const SLIDE_SHEET = defineWidget({
+const SLIDE_SHEET = defineWidget({
   id: kit.name("slide-sheet"),
   slots: ["@matomezu/base:sheet-layers"],
   view: SlideSheet,

@@ -18,7 +18,8 @@ afterEach(cleanup)
 // ex3 だけでも組める（ほかの見本が無くても動く）
 const make = () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX3_UI],
+    plugins: BUILTIN_UI,
+    added: [EX3_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

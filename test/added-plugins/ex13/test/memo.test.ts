@@ -5,7 +5,8 @@ import EX13 from ".."
 
 test("ボードに 100 件を超えて足すと古い物から消え、別のボードのメモは残る。済みにできるのは 1 度だけ", () => {
   const m = createMatomezu({
-    plugins: [...BUILTIN, EX13],
+    plugins: BUILTIN,
+    added: [EX13],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

@@ -1,20 +1,12 @@
 // 書庫の画面のドラッグで落とす先: 落とせるか・行の間へ落とすときの位置・名前が重なるときに確かめる事を、動かすアクション（entry-move・entry-move-over）と同じ読み方で出す
 import { outsideHolds } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import {
-  carriedEntry,
-  entriesIn,
-  isMoveRefusal,
-  movedWithBinders,
-  type Naming,
-  NEW_BINDER,
-  namingIn,
-  placeOf,
-  titleOf,
-} from "../../../core/entries"
+import { type Naming, namingIn, placeOf, titleOf } from "../../../core/entries"
 import type { AnyEntryRef, Folders, Library } from "../../../core/folders"
 import { systemFolderOf, treeHolds } from "../../../core/folders-tree"
 import { rowsLosingOutermostSettings } from "../../../core/perform-library"
+import { entriesIn } from "../utils/entries-in"
+import { isMoveRefusal } from "../utils/placed-entry"
 import {
   freeTitleIn,
   isNotOverwritten,
@@ -25,6 +17,7 @@ import {
   placedOutsideTrash,
   sameTitled,
 } from "./entries"
+import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
 
 // 落とす先: フォルダ into の index 番目（掴んだ物を除いて数える。言わなければ末尾）か、ゴミ箱
 export type Drop = { to: "folder"; into: string; index?: number } | { to: "trash" }
@@ -35,9 +28,13 @@ export const draggable = (folders: Folders, entry: string): boolean =>
 
 // 落とせるかを読むときに、作るバインダに振る id の頭（読むだけで、書庫には残さない）。振るのは、頭に 0 から順の番号を足した id（書庫に在る id と重なれば、次の番号）
 const DROP_CHECK_BINDER_ID = "library-drop"
-const dropCheckIds = (): (() => string) => {
+const dropCheckIds = (library: Library): (() => string) => {
   let n = 0
-  return () => `${DROP_CHECK_BINDER_ID}-${n++}`
+  return () => {
+    let id = `${DROP_CHECK_BINDER_ID}-${n++}`
+    while (Object.hasOwn(library.pages, id) || Object.hasOwn(library.folders, id)) id = `${DROP_CHECK_BINDER_ID}-${n++}`
+    return id
+  }
 }
 
 // エントリ entry を drop へ落とせるか（動かしても同じ場所になる所・自分の中・持てない種類の所と、動かすアクションが扱わない所 movesInto へは落とせない。
@@ -48,7 +45,7 @@ export function droppable(catalog: CoreCatalog, library: Library, entry: string,
   if (drop.to === "trash") return placedOutsideBooks(library.folders, entry) !== undefined
   if (!movesInto(catalog, library, entry, drop.into)) return false
   const naming = namingIn(catalog, "en")
-  const moved = movedWithBinders(catalog, library, entry, drop.into, drop.index, naming, dropCheckIds())
+  const moved = movedWithBinders(catalog, library, entry, drop.into, drop.index, naming, dropCheckIds(library))
   return !isMoveRefusal(moved) && treeHolds(moved.next) && outsideHolds(catalog, library, moved.next)
 }
 
@@ -72,7 +69,7 @@ export function indexBefore(
 export function clearsOutermostSettings(library: Library, entry: string, drop: Drop, naming: Naming): boolean {
   if (drop.to !== "folder") return false
   const { catalog } = naming
-  const moved = movedWithBinders(catalog, library, entry, drop.into, drop.index, naming, dropCheckIds())
+  const moved = movedWithBinders(catalog, library, entry, drop.into, drop.index, naming, dropCheckIds(library))
   if (isMoveRefusal(moved)) return false
   const lost = rowsLosingOutermostSettings(catalog, library, moved.next)
   if (Object.keys(lost.pages).length > 0 || Object.keys(lost.folders).length > 0) return true
