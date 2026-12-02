@@ -268,9 +268,9 @@ func TestWSLProxyStates(t *testing.T) {
 	}{
 		{"missing", lines(false, "'matomezu' is not recognized"), []WSLProxyState{WSLProxyUnavailable}},
 		{"old", lines(false), []WSLProxyState{WSLProxyUnavailable}},
-		{"newer Windows", lines(true, `{"v":5,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
-		{"older Windows", lines(true, `{"v":0}`, `{"v":3,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
-		{"ended", lines(false, `{"v":4}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
+		{"newer Windows", lines(true, `{"v":6,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
+		{"older Windows", lines(true, `{"v":0}`, `{"v":4,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
+		{"ended", lines(false, `{"v":5}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -310,7 +310,7 @@ func TestWSLProxySightings(t *testing.T) {
 	sent := make(chan string, 8)
 	changes := make(chan bool, 4)
 	states := make(chan WSLProxyState, 4)
-	out := lines(true, `{"v":4}`)
+	out := lines(true, `{"v":5}`)
 	link, err := StartWSLProxy(WSLProxyOptions{Loopback: true, Launch: scriptedProxy(out, sent),
 		OnChange: func(_ Sighting, gone bool) { changes <- gone },
 		OnState:  func(st WSLProxyState, _ []string) { states <- st }})
@@ -318,7 +318,7 @@ func TestWSLProxySightings(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer link.Close()
-	if l := sentLine(t, sent); l != `{"v":4,"discover":false,"loopback":true}` {
+	if l := sentLine(t, sent); l != `{"v":5,"discover":false,"loopback":true}` {
 		t.Fatalf("start = %s", l)
 	}
 	waitState(t, states, WSLProxyNotListening)
@@ -527,7 +527,7 @@ func stuckProxy(killed chan struct{}) WSLProxyLaunch {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
 		go func() { _, _ = io.Copy(io.Discard, inR) }()
-		go func() { _, _ = io.WriteString(outW, `{"v":4}`+"\n") }()
+		go func() { _, _ = io.WriteString(outW, `{"v":5}`+"\n") }()
 		var once sync.Once
 		kill := func() {
 			once.Do(func() {
@@ -621,4 +621,35 @@ func TestWSLProxyIsKilledWhenClosingDoesNotEndIt(t *testing.T) {
 	waitState(t, states, WSLProxyNotListening)
 	link.Close()
 	waitKilled(t, killed)
+}
+
+// 版を確かめ合ったあとは wslBeatEvery ごとに生きているか確かめ、答えるあいだは動いたまま。頼みが無くても、答えが来なくなれば終わらせる（M-0362）
+func TestWSLProxyBeats(t *testing.T) {
+	shorten(t, &wslBeatEvery, 30*time.Millisecond)
+	shorten(t, &WSLProxyAnswerWait, 200*time.Millisecond)
+	t.Run("answered", func(t *testing.T) {
+		link, states, _ := startInProcess(t, nil)
+		time.Sleep(10 * wslBeatEvery)
+		select {
+		case st := <-states:
+			t.Fatalf("state %s while it answers", st)
+		default:
+		}
+		if st := link.State(); st != WSLProxyNotListening {
+			t.Fatalf("state = %s", st)
+		}
+	})
+	t.Run("silent", func(t *testing.T) {
+		killed := make(chan struct{})
+		states := make(chan WSLProxyState, 4)
+		link, err := StartWSLProxy(WSLProxyOptions{Launch: stuckProxy(killed), Loopback: true,
+			OnState: func(st WSLProxyState, _ []string) { states <- st }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer link.Close()
+		waitState(t, states, WSLProxyNotListening)
+		waitState(t, states, WSLProxyStopped)
+		waitKilled(t, killed)
+	})
 }
