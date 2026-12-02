@@ -5,7 +5,7 @@ package main
 // その本体が知らない引数（--name と --name=value）は読み飛ばして動く。部品は、古い本体に読み飛ばされても困らない引数だけを足し、値は --name=value で書く
 // （空白で区切った値は、知らない引数の値か位置引数か見分けられない）。人が打つコマンドは、知らない引数を断る。
 // それでも読めない行（知らないサブコマンドなど）は、原因の部品と直し方を AI に渡す（aiwire.PartMismatch）:
-// フック（`hook:""` の付いた組の下）は、話しかけと会話の始まりのイベントでだけ AI に足す文として出し、何があっても 0 で終える。フックでない物（MCP など）は標準エラーに出して 1 で終える
+// フック（`hook:""` の付いた組の下）は、話しかけと会話の始まりのイベントでだけ AI に足す文として出し（talked --format split の形で読む部品は、どのフックでも split の forAi に）、何があっても 0 で終える。フックでない物（MCP など）は標準エラーに出して 1 で終える
 
 import (
 	"encoding/json"
@@ -142,6 +142,10 @@ func partFailed(c partCall, args []string, err error, hook func() hookInput, out
 	if !c.hook {
 		fmt.Fprintf(errOut, "error: %v\n%s\n", err, text)
 		return 1
+	}
+	if a, ok := aiClientNamed(c.program); ok && a.splitAnswer {
+		_ = json.NewEncoder(out).Encode(talkedSplit{ForAI: text})
+		return 0
 	}
 	in := hook()
 	switch in.eventName() {

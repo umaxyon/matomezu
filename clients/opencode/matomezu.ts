@@ -118,7 +118,7 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
   }
 }
 
-// talkedAnswer は、matomezu opencode hook prompt の答え（matomezu talked --format split と同じ形）
+// TalkedAnswer は、matomezu opencode hook prompt の答え（matomezu talked --format split と同じ形）
 type TalkedAnswer = { message?: string; forAi?: string; sessionTitle?: string }
 
 const readAnswer = (out: string): TalkedAnswer => {

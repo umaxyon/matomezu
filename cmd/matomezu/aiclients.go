@@ -1,7 +1,7 @@
 package main
 
 // matomezu が部品を配る AI のプログラムの表（clients/<AI の名前> と同じ名前）。AI の名前を受けるコマンド（plugin・plugin-path・plugin remove・update）と、
-// 部品の食い違いの知らせは、この表だけを見る。AI ごとの事情は clients/<AI の名前> が持ち、表はそれを並べるだけ
+// 部品の食い違いの知らせは、この表を見る（update の opencode の入れ直しは、npm のパッケージで入れるので opencodeprogram を直に使う）。AI ごとの事情は clients/<AI の名前> が持ち、表はそれを並べるだけ
 
 import (
 	"fmt"
@@ -24,6 +24,8 @@ type aiClient struct {
 	// pluginRootEnvs・manifest は、AI のプログラムが部品の行に渡す部品の場所の環境変数と、その下の plugin.json のフォルダ（部品の版を読む。読めなければ空）
 	pluginRootEnvs []string
 	manifest       string
+	// splitAnswer は、部品のフックが答えを talked --format split の形で読むか（偽なら Claude Code のフックの形）
+	splitAnswer bool
 	// plugin は、matomezu plugin install・enable・disable と update が扱う、同梱のプラグイン（AI のプログラムが npm から入れるなら nil）
 	plugin func() aiPlugin
 }
@@ -60,7 +62,7 @@ var aiClients = []aiClient{
 			}
 		},
 	},
-	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove},
+	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true},
 }
 
 // aiClientNamed は、名前 name（部品の組の名前か、受ける別名）の AI のプログラム
@@ -98,8 +100,11 @@ func withPlugin(c aiClient) bool { return c.plugin != nil }
 // aiPluginFor は、名前 name の AI のプログラムの同梱のプラグイン（知らない名前か、同梱のプラグインが無ければ断る）
 func aiPluginFor(name string) (aiPlugin, error) {
 	c, ok := aiClientNamed(name)
-	if !ok || c.plugin == nil {
+	if !ok {
 		return aiPlugin{}, fmt.Errorf("unknown AI client %q (%s)", name, aiClientNames(withPlugin))
+	}
+	if c.plugin == nil {
+		return aiPlugin{}, fmt.Errorf("%s has no bundled plugin (%s have one)", c.name, aiClientNames(withPlugin))
 	}
 	return c.plugin(), nil
 }
