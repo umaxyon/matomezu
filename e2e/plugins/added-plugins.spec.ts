@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { pagesIn } from "../books"
-import { aiAuth, BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "../fixtures"
+import { aiAuth, expect, joinedAiAuth, type Page, test } from "../fixtures"
 import { aiPerform } from "../helpers/ai"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
@@ -10,7 +10,7 @@ import { openNewBookDialog } from "../helpers/new-book"
 import { enablePlugins } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
-import { bookScreenUrl, urlPlace } from "../helpers/url"
+import { bookScreenUrl, openFirstBook, urlPlace } from "../helpers/url"
 
 // 追加プラグインの見本 ex2 のフォルダを結んで立てた常駐（playwright.config.ts の plugins）を使う。ex1・ex3 などは、使うテストが自分で足し、テストが終われば外す
 
@@ -56,7 +56,7 @@ test("常駐が結んだ追加プラグインを画面に渡し、画面はそ�
   expect((await data(page)).plugins).toEqual([
     { id: "ex2", version: "1.0.0", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
   ])
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toHaveAccessibleName("判断")
   // ひし形はテーマキー ex2:diamond-fill の色で塗る（見た目では --diamond-fill。変数が無ければ黒になる）
   const paint = await page.locator("[data-ex2-diamond] polygon").evaluate(el => ({
@@ -70,7 +70,7 @@ test("常駐が結んだ追加プラグインを画面に渡し、画面はそ�
 test("追加プラグインの形を動かすと、常駐のエンジンも同じアクションを行って残し、読み直しても同じ所にある", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const diamond = page.locator("[data-item]")
   const before = (await diamond.boundingBox())!
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
@@ -86,7 +86,7 @@ test("追加プラグインの形を動かすと、常駐のエンジンも同�
 })
 
 test("追加プラグインの形の道具を使うと、その形の追加のダイアログ（追加プラグインのビュー）が開く", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "判断")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 400, paper.y + 300)
@@ -104,7 +104,7 @@ const loaded = (page: Page) =>
 test("動いている常駐にプラグインを足すと、開いている画面が読み直して取り込む。外すと読み直して消える", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   const mark = () => page.evaluate(() => Object.assign(window, { notReloaded: true }))
   const reloaded = () => page.waitForFunction(() => !("notReloaded" in window))
@@ -140,7 +140,7 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   page.on("console", m => {
     if (m.type() === "error") errors.push(m.text())
   })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const linked = await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir } })
   expect(await linked.json()).toEqual({ ok: true, id: "ex3" })
   // 足したときは無効（名乗りと文言だけで組むので、見た目は食い違わない）。有効にすると、見た目の台帳アセンブルで食い違う
@@ -161,20 +161,20 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
 
 test("起動エラーの画面で止めた窓が 2 枚あり、片方で外して開いたあとでも、もう片方の［外して開く］で開ける（もう外れているプラグインはホストが飛ばす）", async ({
   page,
-  context,
+  newPage,
 }) => {
   const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
   temps.push(dir)
   cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
   const ui = join(dir, "ui.tsx")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir } })
   await page.request.post("/api/enable-plugins-for-test", { data: { ids: ["ex2", "ex3"] } })
   const stopped = (p: Page) => p.getByRole("heading", { name: "matomezu を開けません" })
   await expect(stopped(page)).toBeVisible()
-  const other = await context.newPage()
-  await other.goto(BOOK_SCREEN_URL)
+  const other = await newPage()
+  await openFirstBook(other)
   await expect(stopped(other)).toBeVisible()
   await other.getByRole("button", { name: "外して開く" }).click()
   await expect(stopped(other)).toHaveCount(0)
@@ -191,7 +191,7 @@ test("起動エラーの画面で外したプラグインのページを持つ�
   cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
   const ui = join(dir, "ui.tsx")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   expect(await (await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir } })).json()).toEqual({
     ok: true,
     id: "ex3",
@@ -219,7 +219,7 @@ test("起動エラーの画面で外したプラグインのページを持つ�
 test("取り込んだプラグインが置いてほしいと書いたウィジェットは、既定の UI マッピングに足されて出る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(page.getByRole("button", { name: "あいさつする" })).toHaveCount(0)
   const mark = () => page.evaluate(() => Object.assign(window, { notReloaded: true }))
   await mark()
@@ -264,7 +264,7 @@ test("3 つを読ませると、作り手の違うプラグインのボタンが
 }) => {
   await linkOnly(page, "test/added-plugins/ex1", "test/added-plugins/ex3")
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex1", "ex3"])
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   await enablePlugins(page, "ex1", "ex3")
   await expect(page.getByRole("button", { name: "あいさつする" })).toBeVisible()
@@ -279,7 +279,7 @@ test("AI は actions で追加プラグインのアクションを読み、perfo
   page,
 }) => {
   await link(page, "test/added-plugins/ex3")
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   // 目次に追加プラグインのアクションとアイテムが出て、ids で全文を引ける
   const { index } = await (await page.request.get("/api/ai/catalog", { headers: aiAuth() })).json()
   expect(index.actions.map((a: { id: string }) => a.id)).toContain("ex2:diamond-answer")
@@ -312,7 +312,7 @@ test("新しいブックのダイアログに追加プラグインのタイプ�
   page,
 }) => {
   await link(page, "test/added-plugins/ex3")
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFromMenu(page, "画面を分割")
   const dialog = await openNewBookDialog(page)
   await page.keyboard.type("星のボード")
@@ -439,7 +439,7 @@ test("ex10 のステージに結ばない宣言（address が push）は、変�
   page,
 }) => {
   await linkOnly(page, "test/added-plugins/ex10")
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await enablePlugins(page, "ex10")
   const tabs = page.locator("[data-ex10-tabs]")
   await expect(tabs).toHaveAttribute("data-tab", "one")
@@ -456,7 +456,7 @@ test("ex12 のスクリーンアレンジメントに替えると、スクリー
   page,
 }) => {
   await linkOnly(page, "test/added-plugins/ex12")
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await enablePlugins(page, "ex12")
   await page.locator("[data-ex12-switch] button").nth(0).click()
   const rows = page.locator("[data-ex12-row]")

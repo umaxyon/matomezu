@@ -1,14 +1,15 @@
 // 文の装飾（base の RichBar・RichInput・RichText）: 箱のブロックを書く入力Form は装飾を見たまま書き、ブロックのバーで選んだ範囲を太字・文字の色にし、箱に装飾して描く
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { TO_LINE_END } from "./helpers/keys"
 import { addBox, items, onPaper } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
+import { openFirstBook } from "./helpers/url"
 
 // 箱を置き、そのブロックをダブルクリックして、字を消して書き始める（書く入力Formとブロックのバーを返す）
 async function placeAndWrite(page: Page) {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "x")
   await items(page).locator("[data-block]").dblclick()
   const writer = page.getByLabel("ブロックを書く")
@@ -75,7 +76,7 @@ test("記号の字を打てばそのまま字として残り、箱でも装飾�
 })
 
 test("行の編集で書いた本文は、確定の前からリストの行に重ねて見せ、キャンセルでは元に戻る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "リスト")
   const at = await onPaper(page, 120, 120)
   await page.mouse.click(at.x, at.y)
@@ -120,7 +121,7 @@ test("設定画面の「全体」で文字の色を自分用に変えると、�
 test("箱を置いて書き始めたブロックは、書いている間にブロックのバーで太字と横の寄せを替えられ、押しても書き続ける", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)

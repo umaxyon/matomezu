@@ -2,11 +2,11 @@
 // 題と画像（ファイルから選ぶ）を入れて［送る］と、送信箱にレターが「送った」で並ぶ（題が空なら「無題」。画像だけでも送れる）。届かなければ（ここでは相手の常駐が無い）理由を添えて「下書き」に戻り、
 // ［直して送る］で同じ中身の書くダイアログが開く。届いた人の郵便は、送り手のアバターと名前・画像の並びを見せ、［返信］で送り手のホストを選んだ書くダイアログを開き、
 // 画像を「画像」のフォルダに保存できる。郵便箱を狭くしても、タブと［書く］の文字は縦に割れない。ペアリングしたホストどうしで届く事は Go のテスト（internal/server/peer_letter_test.go）が確かめる
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { openSettings, settingsDialog } from "./helpers/settings"
 import { pickFromMenu } from "./helpers/stage-menu"
-import { CONTROL_CENTER_URL } from "./helpers/url"
+import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 const HOST = "a1c9".repeat(16)
 const PNG = Buffer.from(
@@ -103,7 +103,7 @@ test("題も本文も無く画像だけでも送れて、題は「無題」に�
 
 test("郵便箱を狭くしても、タブと［書く］の文字は 1 行のまま（縦に割れず、切れない）", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 700 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFromMenu(page, "郵便箱")
   const pane = mailboxPane(page)
   const inbox = pane.getByRole("region", { name: "受信トレイ" })

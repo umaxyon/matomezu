@@ -1,10 +1,10 @@
 // 変更提案郵便: 利用者が直している箱を AI が変えようとして断られ（being-edited）、変更を郵便で送る。利用者は郵便箱で郵便を選び、行き先のボタン「開く」で郵便箱を開いたまま
 // 上の段で箱を見て、「反映」を押すと箱が変わり、選んだ郵便と受信トレイの行に「反映済み」が出る（読み直しても両方が残る）。ほかの窓でその箱を直している間は、反映を断ってトーストで知らせる
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, startingAtFirstBook, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
-import { CONTROL_CENTER_URL } from "./helpers/url"
+import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" })
 const letter = (page: Page) => mailboxPane(page).locator("article")
@@ -17,7 +17,7 @@ async function rewrite(page: Page, on: string, box: string, text: string) {
 
 async function ready(page: Page): Promise<{ book: string; page: string }> {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
@@ -67,8 +67,8 @@ test("断られた変更を変更提案郵便で送り、行き先のボタン�
   await expect(page.locator("[data-mail-bird]")).toBeVisible()
   await expect(mail).toBeVisible()
   // ほかの窓でその箱を直している間は、反映を断ってトーストで知らせ、郵便は残す
-  const other = startingAtFirstBook(await context.newPage())
-  await other.goto(BOOK_SCREEN_URL)
+  const other = await context.newPage()
+  await openFirstBook(other)
   const otherEditing = other.getByLabel("ブロックを書く")
   await items(other).filter({ hasText: "一" }).locator("[data-block]").dblclick()
   await expect(otherEditing).toBeVisible()

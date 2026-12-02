@@ -1,5 +1,5 @@
 import { drawingPage, testBook } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
@@ -8,7 +8,7 @@ import { addBox, items, settled } from "./helpers/paper"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
 import { switchTool } from "./helpers/tool-picker"
-import { bookScreenUrl } from "./helpers/url"
+import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 // 伝言の吹き出し・付けた伝言のスタンド・たたんだ伝言の絵
 const notesShown = (page: Page) =>
@@ -17,7 +17,7 @@ const notesShown = (page: Page) =>
 test("箱の右クリックの「AIに伝える」で箱のそばにスタンドが出て、書いて「伝言」で付けると文の始めだけの吹き出しで出る。押すとそばのスタンドに出て、文を直して「再送」できる。消すと無くなる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await openTell(page, box)
@@ -58,7 +58,7 @@ test("箱の右クリックの「AIに伝える」で箱のそばにスタンド
 test("スタンドの文のテキストFormで Ctrl+Enter（Mac は Cmd+Enter）を押すと、書いていれば付け、付けた伝言は文を変えていれば再送する", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await openTell(page, items(page).filter({ hasText: "一" }))
   const text = noteText(tellStand(page))
@@ -81,7 +81,7 @@ test("スタンドの文のテキストFormで Ctrl+Enter（Mac は Cmd+Enter）
 test("送り先の並びは参加中の AI のワークルームの名前で、選んだ送り先に伝言が付き、その AI だけが既読にできる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const east = await joinedAiIn(page, "東の部屋")
   const west = await joinedAiIn(page, "西の部屋", "suzume")
   await addBox(page, 200, 150, "一")
@@ -118,7 +118,7 @@ test("送り先の並びは参加中の AI のワークルームの名前で、�
 test("付けた伝言は、吹き出しの頭に送り先の鳥の顔（乗せると送り先の名前）を出し、開くと送り先を読むだけの 1 行で出す。次に「AIに伝える」を開くと、前に付けた送り先を選んである", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await joinedAiIn(page, "東の部屋")
   await joinedAiIn(page, "西の部屋", "suzume")
   await addBox(page, 200, 150, "一")
@@ -141,7 +141,7 @@ test("スタンドで選んでいる送り先の鳥が付ける先の上の辺�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await joinedAiIn(page, "東の部屋")
   await joinedAiIn(page, "西の部屋", "suzume")
   await addBox(page, 200, 150, "一")
@@ -172,7 +172,7 @@ test("スタンドで選んでいる送り先の鳥が付ける先の上の辺�
 test("スタンドを開いている間に AI がいなくなると、送り先の代わりに知らせを出し、示すも伝言も押せない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   const ai = await joinedAiIn(page, "去る部屋")
@@ -194,7 +194,7 @@ test("スタンドを開いている間に AI がいなくなると、送り先�
 })
 
 test("書いている間は Esc で付けずに閉じ、開き直すと書きかけは残っていない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await openTell(page, box)
@@ -207,7 +207,7 @@ test("書いている間は Esc で付けずに閉じ、開き直すと書きか
 })
 
 test("書きかけのまま付ける先の箱をドラッグすると、箱が動き、スタンドも付いて動き、書きかけは残る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   const was = await openTell(page, box)
@@ -228,7 +228,7 @@ test("書きかけのまま付ける先の箱をドラッグすると、箱が�
 })
 
 test("スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
@@ -245,7 +245,7 @@ test("スタンドの外を押すと、書きかけが無ければ閉じ、あ�
 test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリックでは、ブラウザのメニューも紙のメニューも出さない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await writeNote(page, items(page).filter({ hasText: "一" }), "右クリック")
   const bubble = page.getByRole("button", { name: "伝言を開く" })
@@ -264,7 +264,7 @@ test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリッ�
 test("吹き出しに乗せると上に「隠す」が出て、はいで角の伝言の絵になる。絵に乗せると「表示」「消す」が出て、表示で吹き出しに戻り、消すで無くなる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await writeNote(page, items(page).filter({ hasText: "一" }), "隠す")
   const bubble = page.getByRole("group", { name: "伝言", exact: true }).getByRole("button", { name: "伝言を開く" })
@@ -296,7 +296,7 @@ test("吹き出しに乗せると上に「隠す」が出て、はいで角の�
 test("吹き出しは右に入らなくても左に回さず、物にも重ねない。尾の先は物の右の端のまま、画面の右の端に押されて幅が縮む。縮めきれなければ縁のマークポインタになり、押すと箱が見えて吹き出しに戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await writeNote(page, box, "右の端")
@@ -345,7 +345,7 @@ test("吹き出しは右に入らなくても左に回さず、物にも重ね�
 })
 
 test("リストの行に付けた伝言の吹き出しは、リストの幅を変えると行の右に付いて動く", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = await addList(page, "多い")
   await addRow(page, list, "行 1")
   await writeNote(page, list.getByRole("listitem").first(), "見て")
@@ -371,7 +371,7 @@ test("分けたステージの境目を左へドラッグして左のステー�
   page,
 }) => {
   await page.setViewportSize({ width: 1400, height: 700 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await writeNote(page, box, "境目に押される")
@@ -408,7 +408,7 @@ test("物がステージより広く、見せても吹き出しが入らない�
   // 右サイドパネルの開け閉めの動きを止め、ステージの幅が動かない所で拡大する（動きの間に拡大すると、広がったステージで吹き出しが入り、縁のマークポインタが出ない）
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 600, height: 600 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 150, "横に長い見出しの箱です、とても長い見出しの箱です")
   const box = items(page).filter({ hasText: "横に長い" })
   await writeNote(page, box, "広い物")
@@ -436,7 +436,7 @@ test("読まれていない伝言は、箱の上の辺が画面の外に出る�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 900, height: 560 })
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
@@ -491,7 +491,7 @@ test("リストの行に付けた AI が読んだ伝言も、リストが画面�
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ai = await joinedAiAuth()
   await page.setViewportSize({ width: 560, height: 480 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
@@ -542,7 +542,7 @@ test("物の角に 2 つ以上あれば、先頭の 2 つを重ねた絵にま�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
@@ -606,7 +606,7 @@ test("角のまとめた絵は、押しても Enter でも開き、離れて少�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 900, height: 480 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 40, "上")
   await addBox(page, 200, 300, "下")
   for (const name of ["上", "下"]) {
@@ -668,7 +668,7 @@ test("設定画面の「コーナーステータスの並び」で、角に出�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const general = await openGeneral(page)
   const order = general.getByRole("group", { name: "コーナーステータスの並び" })
   const names = order.getByRole("listitem").locator(":scope > span")
@@ -684,7 +684,7 @@ test("設定画面の「コーナーステータスの並び」で、角に出�
   await backToBook(page)
 
   // 既読の伝言とたたんだ伝言を付けると、既読の伝言が先に並ぶ
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
     .toHaveProperty("stage")

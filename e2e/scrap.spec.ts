@@ -2,10 +2,10 @@
 // スクラップトレイの 1 つを押して紙を押すと、その値のスクラップボックスが置かれ、中に元のページの箱が見える。スクラップトレイには残り、× で消える。
 // 置いたスクラップボックスをダブルクリックすると設定のダイアログが開き、枠線を切り替えられる。大きさは、四隅のつまみで比を保って変える
 import { drawingPage, MARKDOWN, SLIDE, TREE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { leftPanel } from "./helpers/outbox"
 import { addBox, items, onPaper, paper } from "./helpers/paper"
-import { bookScreenUrl } from "./helpers/url"
+import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 // フッタメニューを開き、ツールボックスの並びの「スクラップトレイを開く」を押す
 async function openScrapTray(page: Page) {
@@ -24,7 +24,7 @@ test("ページを切り抜いてスクラップトレイに入れ、スクラ�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "元の箱")
 
   // 紙の何も無い所を右クリックして切り抜く（範囲はページ全体のまま）。スクラップトレイに入れる
@@ -184,7 +184,7 @@ test.describe("スライドに置くスクラップ", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await addBox(page, 200, 150, "元の箱")
     const empty = await onPaper(page, 700, 500)
     await page.mouse.click(empty.x, empty.y, { button: "right" })

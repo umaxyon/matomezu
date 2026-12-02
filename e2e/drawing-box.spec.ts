@@ -1,13 +1,14 @@
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { footerMenuTool, pickFooterMenuTool } from "./helpers/footer-menu"
 import { keyLabel, TO_TEXT_END, TO_TEXT_START } from "./helpers/keys"
 import { addBodyBox, addBox, confirmBox, items, onPaper, zoomOf } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 import { BODY, coreWidthOf } from "./text-widths"
 
 test("箱のツールを押すとポインタに点線の箱が付き、紙の上で押して追加のダイアログで追加すると、そこに置かれて選ばれ、道具は選択に戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "箱")
   await expect(await footerMenuTool(page, "箱")).toHaveAttribute("aria-pressed", "true")
   const at = await onPaper(page, 200, 150)
@@ -29,7 +30,7 @@ test("箱のツールを押すとポインタに点線の箱が付き、紙の�
 })
 
 test("紙からはみ出す所では点線の箱が薄くなり、押しても置かない。Escape で取り消す", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 5, 5)
   await page.mouse.move(at.x, at.y)
@@ -45,7 +46,7 @@ test("紙からはみ出す所では点線の箱が薄くなり、押しても�
 test("選択の道具で箱をドラッグすると動き、何も無い所を押すと選択が外れる。ハンドの道具では箱ごと紙がずれる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150)
   const box = items(page)
   const before = (await box.boundingBox())!
@@ -75,7 +76,7 @@ test("選択の道具で箱をドラッグすると動き、何も無い所を�
 })
 
 test("ハンドの道具の間は、紙の外でも箱の上でもポインタが手になり、押している間は握った手になる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "見出し")
   const cursor = (selector: string) =>
     page
@@ -102,7 +103,7 @@ const writer = (page: Page) => page.getByLabel("ブロックを書く")
 test("箱を置くと、すぐ最初のブロックを書く。何も書かずに Escape で終えても箱は残り、書いて終えても置いた箱を選んだまま", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
@@ -123,7 +124,7 @@ test("箱を置くと、すぐ最初のブロックを書く。何も書かず�
 test("ブロックをダブルクリックすると、そのブロックを書き、Escape で書いた字のまま終える。ダブルクリックでダイアログは開かない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "前")
   const box = items(page)
   await box.locator("[data-block]").dblclick()
@@ -138,7 +139,7 @@ test("ブロックをダブルクリックすると、そのブロックを書�
 })
 
 test("選んだ箱は Delete で消える。書いている間の Delete は字を消すだけで、箱もブロックも消えない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "消す")
   await items(page).locator("[data-block]").dblclick()
   await page.keyboard.press(TO_TEXT_START)
@@ -157,7 +158,7 @@ test("選んだ箱は Delete で消える。書いている間の Delete は字�
 test("箱を右クリックすると選ばれ、設定・区切り線・切り取り・コピー・貼り付け・区切り線・削除のメニューが出る。設定で編集のダイアログ、削除で消える", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, caption] of [
     [200, "一"],
     [450, "二"],
@@ -191,7 +192,7 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
 test("書いている間の Enter は改行、Tab で次のブロックへ（最後からは最初へ）、Shift+Tab で前へ。メニューは Escape で閉じる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "箱")
   const at = await onPaper(page, 200, 150)
   await page.mouse.click(at.x, at.y)
@@ -222,7 +223,7 @@ test("書いている間の Enter は改行、Tab で次のブロックへ（最
 test("ブロックは折り返した行ごとに描き（箱は全部の行が見える高さまで伸びる）、描いた字の幅は core の計算（フォントの表）と 1px 未満で合う", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   await page.evaluate(() => document.fonts.ready)
   const lines = page.locator("[data-item] [data-line]")
@@ -263,7 +264,7 @@ async function dragGrip(page: Page, at: string, dx: number, dy: number) {
 test("選んだ箱の四辺と四隅でポインタが矢印になる。右下の角をドラッグすると幅と高さが変わり、左上はそのまま", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const box = page.locator("[data-item]")
   await expect(box.locator("[data-grip]")).toHaveCount(8)
@@ -282,7 +283,7 @@ test("選んだ箱の四辺と四隅でポインタが矢印になる。右下�
 })
 
 test("下の辺を上へ縮めると、ブロックは収まる行だけになって … で切れる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const lines = page.locator("[data-item] [data-line]")
   const all = await lines.count()
@@ -297,7 +298,7 @@ test("下の辺を上へ縮めると、ブロックは収まる行だけにな�
 test("置いた箱の幅は最初のブロックの最初の行に合わせ、20 字までは 1 行で出る。20 字を超えると、20 字の見える幅で折り返す", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.evaluate(() => document.fonts.ready)
   const lines = (i: number) => page.locator("[data-item]").nth(i).locator("[data-line]")
   for (const [i, text, y] of [
@@ -315,7 +316,7 @@ test("置いた箱の幅は最初のブロックの最初の行に合わせ、20
 })
 
 test("書いて長くすると、20 字が見える幅まで箱が右へ広がる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 100, "短い")
   const box = page.locator("[data-item]")
   const before = (await box.boundingBox())!
@@ -329,7 +330,7 @@ test("書いて長くすると、20 字が見える幅まで箱が右へ広が�
 })
 
 test("ブロックのバーで横の寄せを選ぶと、そのブロックの文がその寄せになる。既定は左", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const box = page.locator("[data-item]")
   const align = (i: number) =>
@@ -349,7 +350,7 @@ test("ブロックのバーで横の寄せを選ぶと、そのブロックの�
 test("ダイアログで箱のテーマを付箋紙にすると黄色の付箋になって右上が折り返り、ブックのテーマに戻すと元の見た目に戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const box = page.locator("[data-item] [data-valign]")
   const look = () =>
@@ -374,7 +375,7 @@ test("ダイアログで箱のテーマを付箋紙にすると黄色の付箋�
 test("箱のバーの歯車で編集のダイアログを開き、テーマを選ぶと確定の前から箱に出る。キャンセルで元に戻り、確定でそのままになる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const box = page.locator("[data-item] [data-valign]")
   const fill = () => box.evaluate(el => getComputedStyle(el).backgroundColor)
@@ -396,7 +397,7 @@ test("箱のバーの歯車で編集のダイアログを開き、テーマを�
 test("編集のダイアログの色のボタンでポップアップを開き、テーマの色を選ぶと箱がその色になる。Escape はポップアップだけを閉じ、キャンセルで元に戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const box = page.locator("[data-item] [data-valign]")
   const look = () =>
@@ -417,7 +418,7 @@ test("編集のダイアログの色のボタンでポップアップを開き�
 test("テーマの色はテーマを変えるとそのテーマの色になり、値のテキストFormに書いた色はどのテーマでもその色。なしで元の塗りに戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const box = page.locator("[data-item] [data-valign]")
   const fill = () => box.evaluate(el => getComputedStyle(el).backgroundColor)
@@ -463,7 +464,7 @@ test("テーマの色はテーマを変えるとそのテーマの色になり�
 })
 
 test("箱の右の辺を右の箱へ向けて広げると、手を離したときに右の箱が押されて右へずれる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, caption] of [
     [120, "左"],
     [260, "右"],
@@ -486,7 +487,7 @@ test("箱の右の辺を右の箱へ向けて広げると、手を離したと�
 test("ドラッグ中はほかの箱が薄くなって動かず、右の箱に浅く入れて離すと手前へ戻る。半分入れるとその場で入れ替わり、離すと入れ替わった並びになる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, caption] of [
     [120, "左"],
     [260, "右"],
@@ -528,7 +529,7 @@ test("ドラッグ中はほかの箱が薄くなって動かず、右の箱に�
 test("箱を右へ広げて、押した右の箱が紙の右の端で詰まると、右の箱が縮んで収まる（キャプションが切れない幅まで）", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   const zoom = await zoomOf(page)
   for (const [x, caption] of [
@@ -553,7 +554,7 @@ test("箱を右へ広げて、押した右の箱が紙の右の端で詰まる�
 })
 
 test("箱の大きさを変えるドラッグの間は、ほかの箱が薄くなり、離すと戻る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   for (const [x, caption] of [
     [120, "左"],
     [260, "右"],

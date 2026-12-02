@@ -1,12 +1,12 @@
 // スクリーンの動き: 窓いっぱいに開くブックスクリーンは、ほかのスクリーンの上を右から滑り込む（後ろの物は動かない）。
 // 「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { motionAt, passesMidway, track } from "./helpers/motion"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
-import { CONTROL_CENTER_URL } from "./helpers/url"
+import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 const BOOK = "[data-over]:not([data-leaving])"
 const PLAIN = "section [data-top]"
@@ -27,7 +27,7 @@ const settled = (page: Page) =>
     .toBe(0)
 
 test("「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await settled(page)
   const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const menu = await fromMenu(page, "画面を分割")
@@ -85,7 +85,7 @@ test("窓いっぱいの書庫のスクリーンでは、ブックとページ�
   await expect(page.locator("[data-footer-close]").locator("visible=true")).toHaveCount(1)
 
   // 「画面を分割」の下の段の書庫では出さない（ダブルクリックで上の段に開く）
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFromMenu(page, "画面を分割")
   const below = page.getByRole("list", { name: "書庫 の中身" })
   await below.getByRole("button", { name: "残課題" }).click()

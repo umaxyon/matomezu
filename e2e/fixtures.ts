@@ -6,8 +6,6 @@ import { readFileSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
 import { type BrowserContext, test as base, type Page } from "@playwright/test"
 import { SAMPLE_BOOKS } from "../test/sample-books"
-import { storedBooks } from "./helpers/stored"
-import { bookScreenUrl } from "./helpers/url"
 
 // test のほか（expect・Page など）は Playwright のまま
 export * from "@playwright/test"
@@ -51,20 +49,6 @@ export type HostOptions = { hostArgs: string[] }
 // テストごとの Playwright の option
 export type TestOptions = { enabledPlugins: readonly string[] }
 
-// ブックスクリーンから始めるテストは BOOK_SCREEN_URL を開く
-// （BOOK_SCREEN_URL は startingAtFirstBook が置き換える印で、matomezu の場所ではない）
-export const BOOK_SCREEN_URL = "/?e2e=first-book"
-
-// page.goto(BOOK_SCREEN_URL) を、そのとき常駐に在る最初のブックを開いたブックスクリーンの URL へ行かせる（窓はブックスクリーン 0 枚で始まるため）
-export function startingAtFirstBook<P extends Page>(page: P): P {
-  const goto = page.goto.bind(page)
-  page.goto = (async (url, options) => {
-    if (url !== BOOK_SCREEN_URL) return goto(url, options)
-    const first = (await storedBooks(page.request))[0] as { id: string } | undefined
-    return goto(bookScreenUrl(first?.id ?? null), options)
-  }) as Page["goto"]
-  return page
-}
 // プラグインのビューが描くときに投げて止まった記録（web/src/ui/plugin-view-boundary.tsx の STOPPED_VIEW_LOG。e2e は web/src を読まない）が
 // 窓のコンソールに出たら、テストを落とす（止めても画面は動くので、見張らないと気づかない）
 const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"
@@ -168,7 +152,7 @@ export const test = base.extend<
       const page = await context.newPage()
       watched.push(watchStoppedViews(page))
       await throttleCPU(page)
-      return startingAtFirstBook(page)
+      return page
     })
     for (const check of watched) check()
   },
@@ -182,14 +166,14 @@ export const test = base.extend<
       const page = await context.newPage()
       watched.push(watchStoppedViews(page))
       await throttleCPU(page)
-      return startingAtFirstBook(page)
+      return page
     })
     for (const check of watched) check()
   },
   page: async ({ page }, use) => {
     const check = watchStoppedViews(page)
     await throttleCPU(page)
-    await use(startingAtFirstBook(page))
+    await use(page)
     check()
   },
   reset: [
