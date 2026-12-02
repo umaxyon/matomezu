@@ -1,4 +1,4 @@
-// HTML のページの印刷: 文書を紙の幅で描いて、紙の高さに入る所で、字の行を切らずに次の紙へ続ける
+// HTML のページの印刷: 文書を紙の幅で描いて、紙の中身の高さに入る所で、字の行を切らずに次の紙へ続ける。紙ごとに上の余白を空け、CSS の改ページの所で切る
 import { testBook, testPage } from "../test/lineup"
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
@@ -6,7 +6,7 @@ import { rightSidePanel } from "./helpers/note"
 import { pickFromMenu } from "./helpers/stage-menu"
 
 const LINES = 80
-const HTML = `<html><head><style>p{margin:0;font-size:24px;line-height:1.4}</style></head><body><main>${Array.from(
+const HTML = `<html><head><style>p{margin:0;font-size:24px;line-height:1.4} p:nth-child(11){break-before:page}</style></head><body><main>${Array.from(
   { length: LINES },
   (_, i) => `<p>行 ${i + 1}</p>`,
 ).join("")}</main></body></html>`
@@ -21,7 +21,7 @@ test.use({
 
 const sheets = (page: Page) => page.locator("[data-sheet]")
 
-test("HTML のページは、紙の高さに入る所で字の行を切らずに次の紙へ続けて印刷区画に並べ、そのまま刷る", {
+test("HTML のページは、紙の中身の高さに入る所で字の行を切らずに次の紙へ続け（改ページの指定の所では切り）、紙ごとに余白を空けて印刷区画に並べ、そのまま刷る", {
   tag: "@chromium",
 }, async ({ page }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -53,6 +53,21 @@ test("HTML のページは、紙の高さに入る所で字の行を切らずに
       }),
     )
     .toBe(LINES)
+  // 2 枚目は改ページを指定した「行 11」から始まる。どの紙も、切った所を紙の上の端から余白（24px）だけ下に置く
+  const placed = await page.evaluate(() =>
+    [...document.querySelectorAll("[data-print-preview] [data-html-cut]")].map(clip => {
+      const sheet = clip.closest("[data-sheet]")!.getBoundingClientRect()
+      const frame = clip.querySelector("iframe")!
+      const at = frame.getBoundingClientRect()
+      const scale = at.width / (frame.contentWindow?.innerWidth || at.width)
+      const first = [...frame.contentDocument!.querySelectorAll("p")].find(
+        p => at.top + p.getBoundingClientRect().top * scale >= clip.getBoundingClientRect().top - scale,
+      )
+      return { gap: (clip.getBoundingClientRect().top - sheet.top) / scale, first: first?.textContent }
+    }),
+  )
+  expect(placed[1]?.first).toBe("行 11")
+  for (const { gap } of placed) expect(gap).toBeCloseTo(24, 0)
   const count = await sheets(page).count()
   await page.emulateMedia({ media: "print" })
   await afterFrames(page)
