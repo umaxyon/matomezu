@@ -1,5 +1,5 @@
 // ストーリー: タスクボードは、はじめにストーリーの地図を見せる。ストーリーカードをダブルクリックすると、そのストーリーのチケットだけのボードになり、
-// チケットカードの番号にストーリーの番号が付く。題の帯の切り替えのバッジで、地図と全部のチケットのボード（プロジェクトボード）を替え、ストーリーのボードから地図に戻る。
+// チケットカードの番号にストーリーの番号が付く。題の帯の切り替えのバッジで、ストーリーの地図と全部のチケットのボード（プロジェクトボード）を替え、ストーリーのボードからストーリーの地図に戻る。
 // 地図では、下の帯の［＋ ストーリー］で未登録のストーリーカードを置き、右の枠の名前を変えて離れると足し（何も変えずに外せば足さず、番号も進まない）、
 // 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出す。カードを空いた目へドラッグすると 1 回だけ動き、
 // 選んだカードの右の点から別のカードへ引くと矢印を足し、矢印を選んで Delete で外す。チケットスクリーンでチケットのストーリーを選べる
@@ -81,7 +81,7 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
   await expect(card).toBeVisible()
   await expect(inside).toHaveCount(0)
 
-  // ダブルクリックで、そのストーリーのチケットだけ（番号に S01# が付く）。バッジのストーリーマップで地図
+  // ダブルクリックで、そのストーリーのチケットだけ（番号に S01# が付く）。バッジのストーリーマップでストーリーの地図
   await card.dblclick()
   await expect(inside).toContainText(`${project.storyPrefix}01#`)
   await expect(outside).toHaveCount(0)
@@ -130,7 +130,7 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   const toMap = badge.getByRole("button", { name: "ストーリーマップ" })
   const storyName = `${project.storyPrefix}${String(story.number).padStart(2, "0")} 決済`
 
-  // 地図: （リンクのプロジェクトボード｜ストーリーマップ）
+  // ストーリーの地図: （リンクのプロジェクトボード｜ストーリーマップ）
   await expect(head).toHaveText(project.name)
   await expect(current).toHaveText("ストーリーマップ")
   await expect(toMap).toHaveCount(0)
@@ -152,7 +152,7 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   await toMap.click()
   await expect(current).toHaveText("ストーリーマップ")
 
-  // ストーリーのボード: （ストーリーの名前｜リンクのストーリーマップ）。プロジェクトボードへは地図を通る
+  // ストーリーのボード: （ストーリーの名前｜リンクのストーリーマップ）。プロジェクトボードへはストーリーの地図を通る
   await board.locator(`[data-story-card="${story.id}"]`).dblclick()
   await expect(current).toHaveText(storyName)
   await expect(toProject).toHaveCount(0)
@@ -160,7 +160,7 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   await expect(current).toHaveText("ストーリーマップ")
 })
 
-test("地図の下の帯の［全体を見せる］で、全部のストーリーカードが窓に収まる。プロジェクトボードへのボタンは無い", async ({
+test("ストーリーの地図の下の帯の［全体を見せる］で、全部のストーリーカードが窓に収まる。プロジェクトボードへのボタンは無い", async ({
   page,
 }) => {
   const { project, board } = await ready(page)

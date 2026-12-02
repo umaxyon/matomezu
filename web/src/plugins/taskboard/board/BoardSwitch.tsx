@@ -31,12 +31,19 @@ export function BoardSwitch({
   )
 }
 
+// 今見ている物: ストーリーの名前（データから来る文字）
 const Current = ({ text }: { text: string }) => (
   <OneLineText className={styles.current} aria-current="true" data-board-name text={text} />
 )
 
+// プロジェクトボード・ストーリーの地図の区画（画面の文言）: 今見ている物なら文字、ほかはリンク
 function Part({ text, current, onShow }: { text: string; current: boolean; onShow: () => void }) {
-  if (current) return <Current text={text} />
+  if (current)
+    return (
+      <span className={styles.current} aria-current="true" data-board-name>
+        {text}
+      </span>
+    )
   return (
     <button type="button" className={styles.link} onClick={onShow}>
       {text}
