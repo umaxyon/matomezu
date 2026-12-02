@@ -356,7 +356,7 @@ import {
   USER_TEXT_COLORS,
 } from "./text"
 import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
-import { HAND_TOOL, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
+import { HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
 import type {} from "./toolbox"
 import { TOOLBOX_CANCEL, TOOLBOX_KEYS } from "./toolbox"
@@ -747,6 +747,7 @@ export const BASE = defineBuiltin(
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL, BIRD_TOOL],
+    toolSets: [SELECT_BIRD_TOOLS],
     permissions: [
       LOCK,
       WORKER_BOOK,
@@ -1143,6 +1144,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:select": typeof SELECT_TOOL
     "@matomezu/base:hand": typeof HAND_TOOL
     "@matomezu/base:bird": typeof BIRD_TOOL
+  }
+  interface ToolSetTable {
+    "@matomezu/base:select-bird": typeof SELECT_BIRD_TOOLS
   }
   interface SkinTable {
     "@matomezu/base:dark": typeof DARK

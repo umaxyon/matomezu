@@ -20,9 +20,12 @@ import {
 import { useActions, useAllowed, usePerform, useUserSetting } from "../../../../plugin-api/ui"
 import type { MarkdownDocument } from "../../../base"
 import {
+  NO_CARET,
+  NO_SPAN,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   TextArea,
+  useAnchorTextRef,
   useEditLock,
   useHighlightRanges,
   useSearchHits,
@@ -56,6 +59,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
   const underlined = useUserSetting(CURRENT_LINE.id) === true
   const blanks = useUserSetting(SHOW_WHITESPACE.id) === true
   const [caretLine, setCaretLine] = useState<number | null>(null) // 書く所のある行の番号（テキストFormにフォーカスがある間）
+  const [caretAt, setCaretAt] = useState<number | typeof NO_CARET>(NO_CARET) // 書く所（テキストFormにフォーカスがある間）
   // 書いている間（テキストFormにフォーカスがある間）は、そのページに編集ロックを掛ける（開いているだけでは掛けない）
   useEditLock(page, caretLine === null ? NO_LOCK : [page])
   const [draft, setDraft] = useState(text)
@@ -75,6 +79,18 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     const current = search.current === "none" ? [] : mirrorRanges(mirror.current, [search.current])
     setLit({ all: mirrorRanges(mirror.current, search.hits), current })
   }, [search, draft])
+  // 写しを、原文の text の字のアンカーにする（書いている物 draft の字。付いた字を塗り、ほかのペインが無ければ乗せている間か書く所が字の中にある間だけ鳥とスタンドを立てる）
+  const textAnchor = useMemo(
+    () => ({
+      text: draft,
+      stands: "hover" as const,
+      caret: caretAt,
+      rangesOf: (span: { start: number; end: number }) => mirrorRanges(mirror.current, [span]),
+      spanOf: () => NO_SPAN,
+    }),
+    [draft, caretAt],
+  )
+  const anchorRef = useAnchorTextRef("text", textAnchor)
   useHighlightRanges(SEARCH_HIGHLIGHT, lit.all)
   useHighlightRanges(SEARCH_CURRENT_HIGHLIGHT, lit.current)
   const currentAt = search.current === "none" ? "none" : `${search.current.start}`
@@ -141,6 +157,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     const el = field.current
     if (el && !composing.current) writing.current = caretMoved(writing.current, el.selectionStart, el.selectionEnd)
     if (el) setCaretLine(lineAt(el.value, el.selectionStart))
+    if (el) setCaretAt(el.selectionStart)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) return
@@ -187,7 +204,14 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
   return (
     <div ref={scrollRef} className={styles.scroll} onScroll={onScroll}>
       <div className={styles.sourceBox} style={look} data-line-numbers={numbered}>
-        <pre ref={mirror} className={`${styles.source} ${styles.sourceCopy}`} aria-hidden>
+        <pre
+          ref={el => {
+            mirror.current = el
+            anchorRef(el)
+          }}
+          className={`${styles.source} ${styles.sourceCopy}`}
+          aria-hidden
+        >
           {lines.map(line => (
             <div
               key={line.start}
@@ -220,10 +244,14 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
           onChange={onChange}
           onSelect={onSelect}
           onKeyDown={onKeyDown}
-          onFocus={e => setCaretLine(lineAt(e.currentTarget.value, e.currentTarget.selectionStart))}
+          onFocus={e => {
+            setCaretLine(lineAt(e.currentTarget.value, e.currentTarget.selectionStart))
+            setCaretAt(e.currentTarget.selectionStart)
+          }}
           onBlur={() => {
             writing.current = PAUSED
             setCaretLine(null)
+            setCaretAt(NO_CARET)
           }}
           onCompositionStart={() => {
             composing.current = true

@@ -92,3 +92,15 @@ test("ツリーの節と、ディレクトリの行は、ページのタイプ�
   expect(label(dir, "root")).toEqual({ text: "src" })
   expect(label(dir, "f")).toEqual({ text: "main.ts" })
 })
+
+test("スパンは、名指したページの字（続く空白は 1 つに）。ページを名指さないか、字に収まらなければ名前は無い", () => {
+  const book = testBook("b1", "見本", [
+    testPage("@matomezu/markdown:markdown", "m1", { text: "一枚目 ここ" }),
+    testPage("@matomezu/markdown:markdown", "m2", { text: "二枚目\nそ  こ" }),
+  ])
+  const span = { field: "text", start: 4, end: 8 }
+  expect(anchorLabel(CORE_CATALOG, pagesOf(book), span, "m2")).toEqual({ text: "そ こ" })
+  expect(anchorLabel(CORE_CATALOG, pagesOf(book), span)).toBeNull()
+  expect(anchorLabel(CORE_CATALOG, pagesOf(book), { field: "text", start: 4, end: 6 }, "m1")).toEqual({ text: "ここ" })
+  expect(anchorLabel(CORE_CATALOG, pagesOf(book), { field: "text", start: 4, end: 40 }, "m1")).toBeNull()
+})

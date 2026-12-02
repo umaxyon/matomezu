@@ -2,4 +2,4 @@
 export { MarkdownDocumentView } from "./MarkdownDocumentView"
 export { markdownDocumentOnSkin } from "./on-skin"
 export { MARKDOWN_PANE_MODE_ICONS } from "./pane-mode-icons"
-export { useMarkdownDocument } from "./use-markdown-document"
+export { type MarkdownRead, useMarkdownDocument, useMarkdownRead } from "./use-markdown-document"

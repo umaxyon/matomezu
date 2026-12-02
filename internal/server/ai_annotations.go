@@ -11,10 +11,10 @@ import (
 
 // aiAnnotation は AI に見せるアノテーションのうち、常駐が読み分けに使うフィールド（ほかは engine が返したまま渡す）
 type aiAnnotation struct {
-	Page     *string  `json:"page"`
-	Awaits   bool     `json:"awaits"`
-	Anchors  []string `json:"anchors"`
-	Workroom string   `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
+	Page     *string           `json:"page"`
+	Awaits   bool              `json:"awaits"`
+	Anchors  []json.RawMessage `json:"anchors"`  // 結び付く物（物の id の文字列か、スパンのオブジェクト）
+	Workroom string            `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
 }
 
 // annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は世界の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
@@ -145,6 +145,18 @@ func pick(list []json.RawMessage, keep func(aiAnnotation) bool) []json.RawMessag
 	return out
 }
 
+// anchorIDs は、アノテーション a の結び付く物のうち、物の id（スパンは除く）
+func anchorIDs(a aiAnnotation) []string {
+	ids := []string{}
+	for _, raw := range a.Anchors {
+		var id string
+		if json.Unmarshal(raw, &id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
 // awaitingFor は、ワークルーム room（入っていなければ noWorkroom）の AI の応えを待っているか: 待っていて、送り先が room かどの AI にも
 func awaitingFor(room string) func(aiAnnotation) bool {
 	return func(a aiAnnotation) bool { return a.Awaits && (a.Workroom == "" || a.Workroom == room) }
@@ -215,7 +227,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		}
 		within := func(id string) bool { return slices.Contains(ids, id) }
 		onItem := pick(list, func(a aiAnnotation) bool {
-			return a.Page != nil && *a.Page == want && slices.ContainsFunc(a.Anchors, within)
+			return a.Page != nil && *a.Page == want && slices.ContainsFunc(anchorIDs(a), within)
 		})
 		var boxes []map[string]any
 		_ = json.Unmarshal(placed, &boxes)
