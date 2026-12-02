@@ -13,7 +13,9 @@ import { useCatalog } from "../../../ui/store-context"
 import { useBook } from "../../../ui/view-hooks"
 import { controlClass, Field, rowClass, Switch } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import type { PageProblem } from "../pages/page-problems"
+import { canGrow, growChoices, withGrows } from "../place/grow"
+import { PaperFields } from "./PaperFields"
+import type { PageProblem } from "./page-problems"
 import {
   defaultPaper,
   normalizedPage,
@@ -22,9 +24,7 @@ import {
   paperChoices,
   paperChoicesFor,
   typePaperChoices,
-} from "../pages/pages"
-import { canGrow, growChoices, withGrows } from "../place/grow"
-import { PaperFields } from "./PaperFields"
+} from "./pages"
 import { NO_LINEUP } from "./useNewPage"
 
 // 増やす向きの名前

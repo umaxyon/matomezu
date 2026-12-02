@@ -6,8 +6,8 @@ import { useMessages } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
 import { Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { pageProblems } from "../pages/page-problems"
 import { EmojiText } from "../text/EmojiText"
+import { pageProblems } from "./page-problems"
 
 export function usePageProblems(draft: Book | typeof NO_BOOK, pages?: readonly string[]) {
   const catalog = useCatalog().core

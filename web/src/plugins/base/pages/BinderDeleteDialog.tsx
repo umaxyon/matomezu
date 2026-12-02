@@ -10,7 +10,7 @@ import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useIrreversibleNote } from "../library/useIrreversibleNote"
-import { BINDER_REMOVE } from "../pages/binders"
+import { BINDER_REMOVE } from "./binders"
 import type { BinderSettingsArgs } from "./commands"
 
 export function BinderDeleteDialog({ args, onClose }: DialogProps<BinderSettingsArgs>) {
