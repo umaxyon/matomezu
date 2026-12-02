@@ -8,6 +8,7 @@ import {
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
+  INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
   QUESTION_TYPES,
@@ -134,6 +135,10 @@ import {
 import type {} from "./mail"
 import {
   IMAGE_VIEW_DIALOG,
+  INBOX_AI,
+  INBOX_SECTION,
+  INBOX_SECTION_CHECK,
+  INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
@@ -746,6 +751,9 @@ export const BASE = defineBuiltin(
       FOLLOW_CLOSE_REQUEST_SETTLED,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
+    enums: [INBOX_SECTION],
+    // 受信トレイの区分は、この並びでタブに出る
+    enumValues: [INBOX_QUESTION, INBOX_AI, INBOX_USER],
     subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, OUTBOX_LETTER, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
@@ -760,6 +768,7 @@ export const BASE = defineBuiltin(
       OPTION_TITLES_CHECK,
       THEME_TEXT_COLORS_CHECK,
       THEME_TYPES_CHECK,
+      INBOX_SECTION_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
@@ -1096,6 +1105,14 @@ declare module "../../core/catalog" {
     "@matomezu/base:scrap": typeof SCRAP
     "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
     "@matomezu/base:close-request": typeof CLOSE_REQUEST
+  }
+  interface EnumTable {
+    "@matomezu/base:inbox-section": typeof INBOX_SECTION
+  }
+  interface EnumValueTable {
+    "@matomezu/base:inbox-question": typeof INBOX_QUESTION
+    "@matomezu/base:inbox-ai": typeof INBOX_AI
+    "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface MailTable {
     "@matomezu/base:letter": typeof MAIL_LETTER

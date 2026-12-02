@@ -18,7 +18,8 @@ import {
 import { kit } from "../kit"
 import { closeInLowerRow, expandLowerRow, openInLowerRow } from "../window/lower-row"
 import { MAIL_SEEN } from "./actions"
-import { inboxOf, inboxTabOf, OUTBOX_LETTER_TAB, pickMoved } from "./inbox"
+import { inboxOf, isOutboxTab, pickMoved, shownSection } from "./inbox"
+import { inboxSectionOf } from "./inbox-section"
 import { type Mail, mailsInOrder } from "./mail"
 import { OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./outbox-letter"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
@@ -28,7 +29,7 @@ export const MAILBOX_SCREEN = kit.defineScreen({
   id: "mailbox-screen",
   title: "Mailbox",
   aiDescription:
-    "The user's mailbox alone: the inbox (the letters that came, newest first, in tabs for letters from AIs and from people) on the left and the picked letter on the right, with buttons that open the place it points at. Below a book screen, the place opens in that book screen's current stage, and the mailbox stays open. Over the whole window, it opens in a book screen of its own.",
+    "The user's mailbox alone: the inbox (the mail that came, newest first, in a tab for each inbox section: questions, mail from AIs and from people, and the sections other plugins add) and the outbox (the letters the user wrote to people) on the left and the picked mail or letter on the right, with buttons that open the place it points at. Below a book screen, the place opens in that book screen's current stage, and the mailbox stays open. Over the whole window, it opens in a book screen of its own.",
   props: z.strictObject({}),
   maxOpen: 1,
 })
@@ -59,7 +60,7 @@ export const MAILBOX_OPEN = kit.defineScreenCommand({
       resetPluginStateAtOf(a)(screen, MAILBOX_PICKED)
       return
     }
-    write(screen, MAILBOX_TAB, () => inboxTabOf(mail))
+    write(screen, MAILBOX_TAB, () => ({ section: inboxSectionOf(ctx.catalog, mail) }))
     write(screen, MAILBOX_PICKED, () => mail.id)
     if (!mail.seenAt) a.perform(MAIL_SEEN.id, {}, { record: mail.id })
   },
@@ -75,14 +76,14 @@ export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
   run: (ctx, a, { to }: { to: "up" | "down" }) => {
     const tab = ctx.pluginState(MAILBOX_TAB)
     // 送信箱のタブでは、レターの行を移して選ぶだけ（見たことは無い）
-    if (tab === OUTBOX_LETTER_TAB) {
+    if (isOutboxTab(tab)) {
       const letters = outboxInOrder(ctx.read.find(OUTBOX_LETTER.id, []) as readonly OutboxLetter[])
       const next = pickMoved(letters, ctx.pluginState(MAILBOX_PICKED), to)
       if (next !== NO_STATE) a.updatePluginState(MAILBOX_PICKED, () => next)
       return
     }
     const mailbox = mailsInOrder(ctx.read.find(MAIL.id, []))
-    const rows = inboxOf(mailbox, tab)
+    const rows = inboxOf(ctx.catalog, mailbox, shownSection(ctx.catalog, tab.section))
     const next = pickMoved(rows, ctx.pluginState(MAILBOX_PICKED), to)
     if (next === NO_STATE) return
     a.updatePluginState(MAILBOX_PICKED, () => next)
