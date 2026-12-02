@@ -109,6 +109,10 @@
   stroke: currentColor;
   stroke-width: 1.8;
 }
-.write:hover {
+.write:hover:not(:disabled) {
   filter: brightness(1.08);
+}
+.write:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

@@ -285,7 +285,11 @@
   color: var(--skin-text-muted);
   cursor: pointer;
 }
-.write:hover {
+.write:hover:not(:disabled) {
   background: var(--skin-btn-hover);
   color: var(--skin-text);
+}
+.write:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

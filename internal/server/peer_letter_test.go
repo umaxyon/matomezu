@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	letterSend   = "@matomezu/base:letter-send"
+	outboxLetterSend   = "@matomezu/base:outbox-letter-send"
 	mailSubject  = "@matomezu/base:mail"
 	outboxLetter = "@matomezu/base:outbox-letter"
 )
@@ -26,17 +26,17 @@ func sendLetter(t *testing.T, a *Hub, to, title string, images ...string) string
 		m["images"] = images
 	}
 	args, _ := json.Marshal(m)
-	p := performOne(letterSend, args, nil)
+	p := performOne(outboxLetterSend, args, nil)
 	p.Client = "window-1"
 	out, err := a.Perform(p)
 	if err != nil || !out.OK {
-		t.Fatalf("letter-send = %+v, %v", out, err)
+		t.Fatalf("outbox-letter-send = %+v, %v", out, err)
 	}
 	var r struct {
 		Letter string `json:"letter"`
 	}
 	if err := json.Unmarshal(out.Result, &r); err != nil || r.Letter == "" {
-		t.Fatalf("letter-send result = %s, %v", out.Result, err)
+		t.Fatalf("outbox-letter-send result = %s, %v", out.Result, err)
 	}
 	return r.Letter
 }

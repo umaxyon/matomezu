@@ -18,11 +18,11 @@ import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
 import { LetterImages } from "./LetterImages"
 import styles from "./LetterWrite.module.css"
-import { LETTER_KEEP, LETTER_SEND, OUTBOX_LETTER, type OutboxLetter } from "./letter-outbox"
+import { OUTBOX_LETTER, OUTBOX_LETTER_KEEP, OUTBOX_LETTER_SEND, type OutboxLetter } from "./letter-outbox"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 
 const AVATAR = 18
-const FORM = "letter-write-form"
+const FORM = "outbox-letter-write-form"
 
 const isImage = (f: File) => (ASSET_MIME_TYPES as readonly string[]).includes(f.type)
 
@@ -54,7 +54,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
   const picked = to === NO_CHOICE ? undefined : addressees.find(a => a.hostId === to)
   // 送れるか（受け手と題を決める前も問えるように、空の所は「-」で埋めて問う）
   const sendable = useAllowedOn(
-    LETTER_SEND.id,
+    OUTBOX_LETTER_SEND.id,
     { addressee: picked?.hostId ?? "-", title: title.trim() || "-", body },
     draft ? { record: draft.id } : undefined,
   ).ok
@@ -98,7 +98,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
   const send = () => {
     if (!picked) return
     const done = perform(
-      LETTER_SEND.id,
+      OUTBOX_LETTER_SEND.id,
       { addressee: picked.hostId, title: title.trim(), body, ...(images.length ? { images: [...images] } : {}) },
       draft ? { record: draft.id } : undefined,
     )
@@ -120,7 +120,7 @@ export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: s
       (draft.images ?? []).join() === images.join()
     if (written && !unchanged)
       perform(
-        LETTER_KEEP.id,
+        OUTBOX_LETTER_KEEP.id,
         {
           ...(addressee ? { addressee } : {}),
           title: title.trim(),

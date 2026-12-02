@@ -16,9 +16,15 @@ import { AvatarView } from "../settings/AvatarView"
 import { refusalMessage } from "../utils/refusal"
 import { shownTime } from "../utils/shown-time"
 import { type Addressee, addresseeOf, useAddressees } from "./addressees"
-import { LETTER_WRITE_DIALOG } from "./dialogs"
+import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import { LetterImages } from "./LetterImages"
-import { LETTER_KEEP, LETTER_REMOVE, OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./letter-outbox"
+import {
+  OUTBOX_LETTER,
+  OUTBOX_LETTER_KEEP,
+  OUTBOX_LETTER_REMOVE,
+  type OutboxLetter,
+  outboxInOrder,
+} from "./letter-outbox"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
@@ -101,11 +107,11 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
   const to = shownAddressee(addressees, letter.addressee)
   const [asking, setAsking] = useState(false)
   const why = letter.undelivered ? undeliveredText(letter.undelivered) : undefined
-  const removable = useAllowedOn(LETTER_REMOVE.id, {}, { record: letter.id }).ok
-  const fixable = useAllowedOn(LETTER_KEEP.id, { title: "", body: "" }, { record: letter.id }).ok
+  const removable = useAllowedOn(OUTBOX_LETTER_REMOVE.id, {}, { record: letter.id }).ok
+  const fixable = useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: "", body: "" }, { record: letter.id }).ok
   const remove = () => {
     setAsking(false)
-    const done = perform(LETTER_REMOVE.id, {}, { record: letter.id })
+    const done = perform(OUTBOX_LETTER_REMOVE.id, {}, { record: letter.id })
     if (!done.ok)
       showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not remove the letter")) })
   }
@@ -132,16 +138,18 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
           </p>
         )}
         <div className={own.buttons}>
-          {letter.state === "draft" && fixable && (
-            <ActionButton primary onClick={() => openDialog(LETTER_WRITE_DIALOG.id, { draft: letter.id })}>
+          {letter.state === "draft" && (
+            <ActionButton
+              primary
+              disabled={!fixable}
+              onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { draft: letter.id })}
+            >
               {t("Fix and send")}
             </ActionButton>
           )}
-          {removable && (
-            <ActionButton danger onClick={() => setAsking(true)}>
-              {t("Remove")}
-            </ActionButton>
-          )}
+          <ActionButton danger disabled={!removable} onClick={() => setAsking(true)}>
+            {t("Remove")}
+          </ActionButton>
         </div>
       </div>
       {asking && (

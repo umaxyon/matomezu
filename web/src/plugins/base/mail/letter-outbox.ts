@@ -97,8 +97,8 @@ export const MAIL_RECEIVE = kit.defineAction({
 })
 
 // 届かなかった結果: 送ったレターを、理由を添えて下書きに戻す（もう下書きなら何もしない）
-export const LETTER_UNDELIVERED = kit.defineAction({
-  id: "letter-undelivered",
+export const OUTBOX_LETTER_UNDELIVERED = kit.defineAction({
+  id: "outbox-letter-undelivered",
   title: "Letter not delivered",
   aiDescription:
     "Puts back a letter that did not arrive into a draft, with the reason (only from an undelivered result).",
@@ -112,8 +112,8 @@ export const LETTER_UNDELIVERED = kit.defineAction({
 })
 
 // 書いたレターを送る（利用者だけ）: on を省けば新しいレターを作り、下書きを on で指せば直して送る。送ったレターは送り直せない
-export const LETTER_SEND = kit.defineAction({
-  id: "letter-send",
+export const OUTBOX_LETTER_SEND = kit.defineAction({
+  id: "outbox-letter-send",
   title: "Send letter",
   aiDescription:
     "Done by the user's screen to send a letter to the user of a paired host (only the user): addressee (the paired host's id), title, body and images (asset ids, up to " +
@@ -151,7 +151,7 @@ export const LETTER_SEND = kit.defineAction({
           to: { receiver: MAIL_RECEIVE.id, hostId: args.addressee },
           args: { title: args.title, body: args.body, ...(images ? { images } : {}) },
           ...(images ? { assets: images } : {}),
-          undelivered: { receiver: LETTER_UNDELIVERED.id, on: id },
+          undelivered: { receiver: OUTBOX_LETTER_UNDELIVERED.id, on: id },
         },
       ],
     }
@@ -167,8 +167,8 @@ function sentOverLimit(ctx: Pick<ActionContext, "keys">, adding: string): readon
 }
 
 // 書きかけのレターを下書きに入れる（利用者だけ。書くダイアログを閉じたとき）: on を省けば新しい下書きを作り、下書きを on で指せば書き換える。送ったレターは書き換えない
-export const LETTER_KEEP = kit.defineAction({
-  id: "letter-keep",
+export const OUTBOX_LETTER_KEEP = kit.defineAction({
+  id: "outbox-letter-keep",
   title: "Keep letter as draft",
   aiDescription:
     "Done by the user's screen to keep a letter being written as a draft in the outbox (only the user): addressee (optional), title (may be empty), body and images. Without on.record it makes a new draft; with a draft in on.record it changes that draft. Returns the letter's id.",
@@ -197,8 +197,8 @@ export const LETTER_KEEP = kit.defineAction({
 })
 
 // レターを消す（利用者だけ）
-export const LETTER_REMOVE = kit.defineAction({
-  id: "letter-remove",
+export const OUTBOX_LETTER_REMOVE = kit.defineAction({
+  id: "outbox-letter-remove",
   title: "Remove letter",
   aiDescription: "Remove the letter named by on.record from the outbox (only the user).",
   target: OUTBOX_LETTER.id,

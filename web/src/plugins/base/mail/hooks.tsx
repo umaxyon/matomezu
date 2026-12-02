@@ -14,7 +14,7 @@ import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
 import { mailboxOf } from "."
 import { MAIL_VISITED } from "./actions"
 import { useSetBirdVisitAt } from "./bird-visit"
-import { LETTER_KEEP } from "./letter-outbox"
+import { OUTBOX_LETTER_KEEP } from "./letter-outbox"
 import { isRecordPlace, type Mail } from "./mail"
 import { placeNow } from "./place"
 import { MAILBOX_OPEN, MAILBOX_SCREEN, MAILBOX_SCREEN_CLOSE } from "./screen"
@@ -120,4 +120,4 @@ export function useMailboxScreen(): { open: boolean; toggle: () => void; show: (
 }
 
 // 送信箱のレターを書けるか: 書くダイアログはレターを下書きに入れるか送るので、新しいレターを作れなければ開かない（［書く］・［返信］）
-export const useLetterWritable = (): boolean => useAllowedOn(LETTER_KEEP.id, { title: "", body: "" }).ok
+export const useLetterWritable = (): boolean => useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: "", body: "" }).ok
