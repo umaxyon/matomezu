@@ -67,17 +67,9 @@ import {
   subjectRolesOf,
   unlistedOf,
 } from "./records"
-import {
-  handoffDue,
-  isChosenAdminWorkroom,
-  joinedText,
-  leftTitle,
-  myWorkdesk,
-  windowWarningLines,
-  workroomActivities,
-  workTitle,
-} from "./texts"
+import { joinedText, leftTitle, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
+import { handoffDue, isChosenAdminWorkroom, myWorkdesk, workroomActivities, workTitle } from "./workrooms"
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
