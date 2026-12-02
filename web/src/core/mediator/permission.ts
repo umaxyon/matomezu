@@ -15,7 +15,7 @@ import type {
 import type { SubjectDef } from "../def/subject"
 import type { Step } from "../inspect"
 import { readerOf, sourceIn } from "../record-source"
-import { recordRefsOf } from "../refs"
+import { referredRecordsOf } from "../refs"
 import type { Book } from "../schema/book"
 
 // 認可ステップ p に渡す物: 機能台帳と、文脈 ctx の読み口から p が宣言した種類だけを読む読み口
@@ -89,8 +89,8 @@ export function brokenRecord(
 ): string | "unreadable" | null {
   const reads = ctx.records ?? {}
   const source = sourceIn(ctx)
-  const was = recordRefsOf(ctx.catalog, subject, before, reads, source)
-  const now = recordRefsOf(ctx.catalog, subject, after, reads, source)
+  const was = referredRecordsOf(ctx.catalog, subject, before, reads, source)
+  const now = referredRecordsOf(ctx.catalog, subject, after, reads, source)
   if (was === "unreadable" || now === "unreadable") return "unreadable"
   const refs = [...was, ...now.filter(n => !was.some(w => w.subject === n.subject && w.id === n.id))]
   for (const p of ctx.catalog.permissions.values())
