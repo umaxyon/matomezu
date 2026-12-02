@@ -76,7 +76,7 @@ function renderGeneral(
   return { store, value, general: screen.getByRole("tabpanel", { name: "全体" }) }
 }
 
-test("「全体」は base の項目を見出しなしで先に、どの設定カテゴリも並べていないプラグインの項目をプラグインの id の見出しの下に並べる（マークダウンの項目は「マークダウン」に並べるので出さない）。ショートカットキーの行は出さない（設定画面のショートカットキーで変える）", () => {
+test("「全体」は base の項目を見出しなしで先に、どの設定カテゴリも並べていないプラグインの項目をプラグインの名前（名乗っていなければ id）の見出しの下に並べる（マークダウンの項目は「マークダウン」に並べるので出さない）。ショートカットキーの行は出さない（設定画面のショートカットキーで変える）", () => {
   const { general } = renderGeneral()
   expect(within(general).getByLabelText("言語")).toBeTruthy()
   expect(within(general).getByLabelText("スキン")).toBeTruthy()
@@ -85,7 +85,7 @@ test("「全体」は base の項目を見出しなしで先に、どの設定�
     within(general)
       .getAllByRole("heading", { level: 4 })
       .map(h => h.textContent),
-  ).toEqual(["@matomezu/emoji", "@ex/s"])
+  ).toEqual(["絵文字", "@ex/s"])
   expect(within(general).queryByText("Tabキー")).toBeNull()
   // 入力Form を作れない形の項目は出さない
   expect(within(general).queryByText("一覧")).toBeNull()

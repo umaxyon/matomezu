@@ -195,6 +195,7 @@ export {
   useBookOpenChoice,
   useBookWork,
   useBrowsersInUse,
+  useChangeUserSettings,
   useCloseLeftSidePanel,
   useCloseRightSidePanel,
   useContentAreaShown,

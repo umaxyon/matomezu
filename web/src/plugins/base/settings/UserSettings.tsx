@@ -11,9 +11,9 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { splitId } from "../../../core/names"
 import { userSetting } from "../../../core/settings"
 import { useCommand } from "../../../ui/commands"
-import { useMessages } from "../../../ui/i18n"
+import { useMessages, useT } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
-import { useCatalog, useLayout, useUiCatalog } from "../../../ui/store-context"
+import { useCatalog, useInstance, useLayout, useUiCatalog } from "../../../ui/store-context"
 import { useAllowed, useSettings } from "../../../ui/view-hooks"
 import { Switch } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -28,6 +28,8 @@ import { type AutoInput, autoInputOf } from "./user-settings"
 
 export function UserSettings({ settings }: { settings?: readonly string[] | undefined }) {
   const t = useMessages(kit)
+  const tr = useT()
+  const plugins = useInstance().plugins
   const catalog = useCatalog().core
   const views = useUiCatalog().userSettingViews
   const { values } = useSettings()
@@ -69,9 +71,14 @@ export function UserSettings({ settings }: { settings?: readonly string[] | unde
       </SettingItem>,
     ])
   }
+  // 見出しはプラグインの名乗った名前（無ければ id）
+  const headingOf = (owner: string) => {
+    const title = plugins.find(p => p.id === owner)?.title
+    return title ? tr(title) : owner
+  }
   return [...groups].map(([owner, rows]) => (
     <div key={owner}>
-      {owner !== kit.id && <h4 className={styles.heading}>{owner}</h4>}
+      {owner !== kit.id && <h4 className={styles.heading}>{headingOf(owner)}</h4>}
       {rows}
     </div>
   ))

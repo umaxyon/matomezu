@@ -16,7 +16,7 @@ export function EmojiPanel(props: TextAssistPanelProps) {
   if (table === NOT_LOADED || table === NO_PLUGIN_FILE)
     return (
       <div className={styles.panel} style={COLUMNS_STYLE}>
-        <p className={styles.note}>{t(table === NOT_LOADED ? "Loading emoji" : "No emoji found")}</p>
+        <p className={styles.note}>{t(table === NOT_LOADED ? "Loading emoji" : "Cannot read emoji")}</p>
       </div>
     )
   return <EmojiPanelView {...props} table={table} />

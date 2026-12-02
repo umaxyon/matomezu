@@ -37,6 +37,7 @@ const RECENT_TITLE = kit.message("Recently used")
 const TAB_ICONS: readonly [section: number | "recent", icon: string][] = [
   ["recent", "🕘"],
   [0, "😀"],
+  [1, "👋"],
   [3, "🐶"],
   [4, "🍎"],
   [5, "✈️"],
@@ -59,7 +60,7 @@ export function panelSections(table: EmojiTable, recent: readonly string[], sear
   const toned = (e: Emoji): Cell => ({ char: withSkinTone(e, tone), emoji: e })
   if (search.trim() !== "") {
     const found = searchEmoji(table, search)
-    return found.length === 0 ? [] : [{ id: "found", title: kit.message("Search"), cells: found.map(toned) }]
+    return found.length === 0 ? [] : [{ id: "found", title: kit.message("Search results"), cells: found.map(toned) }]
   }
   const groups = new Map<number, Emoji[]>()
   for (const e of table.emojis) groups.set(e.group, [...(groups.get(e.group) ?? []), e])
