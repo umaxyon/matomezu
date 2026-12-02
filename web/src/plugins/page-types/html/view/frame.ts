@@ -14,8 +14,10 @@ export function frameSrcdoc(fonts: string): string {
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}"></head><body></body></html>`
 }
 
-// 枠の文書の土台の見た目: matomezu の字。背景は透かし、紙の色は親が塗る（AI の CSS が後ろで変えられる）
-const BASE_STYLE = "html { font-family: 'Noto Sans JP', sans-serif; background: transparent; color: #222 }"
+// 枠の文書の土台の見た目: matomezu の字。背景は透かし、紙の色は親が塗る（AI の CSS が後ろで変えられる）。
+// リンク・画像を引いても、HTML のドラッグを始めない（AI の CSS では変えられない）
+const BASE_STYLE =
+  "html { font-family: 'Noto Sans JP', sans-serif; background: transparent; color: #222 } * { -webkit-user-drag: none !important }"
 
 const NAMESPACE_URI = {
   html: "http://www.w3.org/1999/xhtml",
