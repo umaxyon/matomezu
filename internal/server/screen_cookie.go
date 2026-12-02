@@ -76,7 +76,6 @@ type CookieKey struct {
 type browserCode struct {
 	code   string
 	expiry time.Time
-	role   CookieRole
 	missed int
 }
 
@@ -159,8 +158,8 @@ func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
 	return p.addKeyLocked(CookieRoleUser, v, now), true
 }
 
-// NewBrowserCode は画面コードを作る（前の画面コードは消える）。期限を返す
-func (p *ScreenCookies) NewBrowserCode(role CookieRole) (code string, expiry time.Time) {
+// NewBrowserCode は画面コードを作る（前の画面コードは消える）。期限を返す。画面コードで渡す鍵は、いつもビジターの役
+func (p *ScreenCookies) NewBrowserCode() (code string, expiry time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
@@ -168,11 +167,11 @@ func (p *ScreenCookies) NewBrowserCode(role CookieRole) (code string, expiry tim
 		panic(err) // 乱数が読めないなら、コードを作れない
 	}
 	code = fmt.Sprintf("%0*d", browserCodeDigits, n.Int64())
-	p.browserCode = &browserCode{code: code, expiry: p.now().Add(cookieCodeTTL), role: role}
+	p.browserCode = &browserCode{code: code, expiry: p.now().Add(cookieCodeTTL)}
 	return code, p.browserCode.expiry
 }
 
-// RedeemBrowserCode は画面コードを 1 度だけ受け付け、コードを出したときの役の新しい鍵を作って返す。
+// RedeemBrowserCode は画面コードを 1 度だけ受け付け、ビジターの役の新しい鍵を作って返す。
 // 違えば打ち間違いを数え、browserCodeTries を超えたらコードを消す。期限切れ・無いなら false
 func (p *ScreenCookies) RedeemBrowserCode(code string, v Visit) (secret string, ok bool) {
 	code = strings.Join(strings.Fields(code), "")
@@ -195,7 +194,7 @@ func (p *ScreenCookies) RedeemBrowserCode(code string, v Visit) (secret string, 
 		return "", false
 	}
 	p.browserCode = nil
-	return p.addKeyLocked(s.role, v, now), true
+	return p.addKeyLocked(CookieRoleVisitor, v, now), true
 }
 
 // addKeyLocked は新しい鍵を足して保存し、鍵を返す（p.mu を持って呼ぶ）
@@ -347,6 +346,7 @@ func cookieName(r *http.Request) string {
 }
 
 // withCookie は、役が roles のどれかの画面 cookie を持つブラウザの頼みだけを、役を context に置いて通す。
+// LAN の画面の入口で受けた頼みは、鍵の役を問わずビジターの役とする（LAN のブラウザはいつもビジター）。
 // 鍵の無い・知らないブラウザは cookie-required、ビジターが使えない口は visitor-refused で断る（画面は、cookie-required のときだけ開き方の案内へ移る）
 func (o Options) withCookie(h http.HandlerFunc, roles ...CookieRole) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -356,15 +356,19 @@ func (o Options) withCookie(h http.HandlerFunc, roles ...CookieRole) http.Handle
 			return
 		}
 		k, ok := o.Cookies.find(c.Value, visitOf(r))
+		role := k.Role
+		if lanScreenOf(r.Context()) != nil {
+			role = CookieRoleVisitor
+		}
 		switch {
 		case !ok:
 			http.Error(w, "cookie-required", http.StatusForbidden)
-		case !slices.Contains(roles, k.Role) && k.Role == CookieRoleVisitor:
+		case !slices.Contains(roles, role) && role == CookieRoleVisitor:
 			http.Error(w, "visitor-refused", http.StatusForbidden)
-		case !slices.Contains(roles, k.Role):
+		case !slices.Contains(roles, role):
 			http.Error(w, "cookie-required", http.StatusForbidden)
 		default:
-			h(w, r.WithContext(context.WithValue(r.Context(), screenRoleKey{}, k.Role)))
+			h(w, r.WithContext(context.WithValue(r.Context(), screenRoleKey{}, role)))
 		}
 	}
 }
@@ -481,24 +485,10 @@ func (o Options) giveCookieByBrowserCode(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, map[string]any{"ok": ok})
 }
 
-// browserCodeAPI は POST /api/screen/code（画面から。本文 {"role"}、役を書かなければ利用者の役）。画面コードを出す
+// browserCodeAPI は POST /api/screen/code（画面から）。画面コード（ビジターの役の鍵を渡す）を出す
 func (o Options) browserCodeAPI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	var in struct {
-		Role CookieRole `json:"role"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if in.Role == "" {
-		in.Role = CookieRoleUser
-	}
-	if maxCookieKeys[in.Role] == 0 {
-		http.Error(w, "unknown role", http.StatusBadRequest)
-		return
-	}
-	code, expiry := o.Cookies.NewBrowserCode(in.Role)
+	code, expiry := o.Cookies.NewBrowserCode()
 	writeJSON(w, map[string]any{"code": code, "expiry": expiry})
 }
 

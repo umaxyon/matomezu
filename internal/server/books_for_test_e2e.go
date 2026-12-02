@@ -36,7 +36,7 @@ func routesForTest(mux *http.ServeMux, o Options) {
 	}))
 	// ビジターの画面 cookie を置く（画面コードを受け付ける口は LAN の待ち受けにしか無いので、テストでは手元の待ち受けでここから受ける）
 	mux.Handle("GET /api/visitor-cookie-for-test", sameOrigin(func(w http.ResponseWriter, r *http.Request) {
-		code, _ := o.Cookies.NewBrowserCode(CookieRoleVisitor)
+		code, _ := o.Cookies.NewBrowserCode()
 		secret, _ := o.Cookies.RedeemBrowserCode(code, visitOf(r))
 		setScreenCookie(w, r, secret)
 		writeJSON(w, map[string]any{"ok": true})

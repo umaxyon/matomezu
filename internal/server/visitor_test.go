@@ -24,7 +24,7 @@ func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
 	}
 	p := NewScreenCookies(nil, nil)
 	s := newServerWith(t, Options{Cookies: p})
-	code, _ := p.NewBrowserCode(CookieRoleVisitor)
+	code, _ := p.NewBrowserCode()
 	secret, ok := p.RedeemBrowserCode(code, Visit{})
 	if !ok {
 		t.Fatal("the visitor's code is not taken")
@@ -89,29 +89,22 @@ func TestAVisitorWindowIsNotAWindow(t *testing.T) {
 	}
 }
 
-// 画面コードは、頼んだ役（書かなければ利用者の役）の鍵を渡す。知らない役は出さない。鍵の上限は役ごと
-func TestTheBrowserCodeCarriesTheRole(t *testing.T) {
+// 画面コードは、いつもビジターの役の鍵を渡す（本文に役を書いても変わらない）。鍵の上限は役ごと
+func TestTheBrowserCodeGivesAVisitorKey(t *testing.T) {
 	t.Parallel()
 	p := NewScreenCookies(nil, nil)
 	s := newServerWith(t, Options{Cookies: p})
-	if code, body := send(t, "POST", s.URL+"/api/screen/code", `{"role":"admin"}`, nil); code != 400 {
-		t.Errorf("an unknown role = %d %s", code, body)
-	}
-	for _, role := range []CookieRole{CookieRoleVisitor, CookieRoleUser} {
-		body := `{"role":"` + string(role) + `"}`
-		if role == CookieRoleUser {
-			body = `{}`
-		}
+	for _, body := range []string{`{}`, `{"role":"user"}`} {
 		code, got := send(t, "POST", s.URL+"/api/screen/code", body, nil)
 		var out struct {
 			Code string `json:"code"`
 		}
 		if code != 200 || json.Unmarshal([]byte(got), &out) != nil {
-			t.Fatalf("code for %s = %d %s", role, code, got)
+			t.Fatalf("code for %s = %d %s", body, code, got)
 		}
 		secret, ok := p.RedeemBrowserCode(out.Code, Visit{})
-		if k, found := p.find(secret, Visit{}); !ok || !found || k.Role != role {
-			t.Errorf("the key of a code for %s = %+v", role, k)
+		if k, found := p.find(secret, Visit{}); !ok || !found || k.Role != CookieRoleVisitor {
+			t.Errorf("the key of a code for %s = %+v", body, k)
 		}
 	}
 	if maxCookieKeys[CookieRoleVisitor] != 100 || maxCookieKeys[CookieRoleUser] != 20 {
@@ -129,7 +122,7 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 	}
 	cleanup(t, func() { store.Close() })
 	s, hub := newServerOn(t, Options{Cookies: p}, store)
-	code, _ := p.NewBrowserCode(CookieRoleVisitor)
+	code, _ := p.NewBrowserCode()
 	secret, _ := p.RedeemBrowserCode(code, Visit{})
 	visitor := map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret}
 	read := func(headers map[string]string) map[string]json.RawMessage {
