@@ -15,5 +15,5 @@ export function useIrreversibleNote(id: string | undefined): string | undefined 
     const s = read()
     return holdsIrreversible(catalog, { pages: s.pages, folders: s.folders }, id)
   })
-  return holds ? t("The question is deleted with its answers and cannot be undone") : undefined
+  return holds ? t("Deletes pages that undo cannot bring back") : undefined
 }
