@@ -1,9 +1,10 @@
-// スライドのページのプラグイン: スライドのページのタイプと、そのプレゼンテーション。描画シェイプとアクションは slide プラグインの物
+// スライドのページのプラグイン: スライドのページのタイプと、そのプレゼンテーションと、道具の組。描画シェイプとアクションは slide プラグインの物
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { kit } from "./kit"
 import { SLIDE_PAGE_NODE_ICON } from "./node-icon"
 import { SLIDE_PRINT } from "./print-setting"
 import { SLIDE_PAGE, SLIDE_PRESENTATION } from "./slide-page"
+import { SLIDE_TOOLS } from "./tools"
 
 export const SLIDE_PAGE_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -11,6 +12,7 @@ export const SLIDE_PAGE_PLUGIN = defineBuiltin(
     enumValues: [SLIDE_PAGE_NODE_ICON],
     presentations: [SLIDE_PRESENTATION],
     settings: [SLIDE_PRINT],
+    toolSets: [SLIDE_TOOLS],
   }),
 )
 
@@ -26,6 +28,9 @@ declare module "../../../core/catalog" {
   }
   interface PresentationTable {
     "@matomezu/slide-page:slide": typeof SLIDE_PRESENTATION
+  }
+  interface ToolSetTable {
+    "@matomezu/slide-page:slide": typeof SLIDE_TOOLS
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }
