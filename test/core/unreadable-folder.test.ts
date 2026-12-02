@@ -666,7 +666,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
   const WORKROOMS = "@matomezu/base:workrooms"
   // 足すシステムフォルダの行の id は、印の順に docs・rooms
   const full = (rows: Rows, now = NOW) => {
-    const ids = ["docs", "rooms", "images"]
+    const ids = ["docs", "rooms", "images", "info"]
     return settleLibrary(CORE_CATALOG, rows.pages, rows.folders, {
       naming: NAMING,
       now,
@@ -695,10 +695,11 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       { id: "docs", systemFolder: DOCUMENTS },
       { id: "rooms", systemFolder: WORKROOMS },
       { id: "images", systemFolder: IMAGES.id },
+      { id: "info", systemFolder: "@matomezu/taskboard:project-info" },
     ])
     expect(done.numbered).toEqual([{ kind: "folder", id: "u", title: "Documents 2" }])
     const after = applied(rows, done)
-    expect(folderOf(after, HOME_ID).lineup.map(r => r.id)).toEqual(["docs", "rooms", "images", "b1", "u"])
+    expect(folderOf(after, HOME_ID).lineup.map(r => r.id)).toEqual(["docs", "rooms", "images", "info", "b1", "u"])
     expect(folderOf(after, "docs") as unknown).toEqual({
       folderRole: "folder",
       id: "docs",

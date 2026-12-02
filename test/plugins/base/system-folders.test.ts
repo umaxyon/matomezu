@@ -69,9 +69,9 @@ function prepared(settings = {}): World {
     {
       ...home,
       lineup: [
-        ...home.lineup.slice(0, 3),
+        ...home.lineup.slice(0, 4),
         { kind: "folder", id: "gone" },
-        ...home.lineup.slice(3),
+        ...home.lineup.slice(4),
         { kind: "folder", id: "f" },
       ],
     },
@@ -96,11 +96,11 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
   )
   const rows: [string, World, string, unknown, boolean][] = [
     ["ドキュメントを、ほかのフォルダへ動かす", world, "entry-move", { entry: "sf1", into: "f" }, false],
-    ["ドキュメントを、書庫ホームの中で動かす", world, "entry-move", { entry: "sf1", into: HOME_ID, index: 4 }, false],
+    ["ドキュメントを、書庫ホームの中で動かす", world, "entry-move", { entry: "sf1", into: HOME_ID, index: 5 }, false],
     ["ドキュメントの名前を変える", world, "entry-rename", { entry: "sf1", title: "x" }, false],
     ["定義の在るドキュメントをゴミ箱に入れる", world, "entry-trash", { entry: "sf1" }, false],
     ["ほかの物を、システムフォルダより前に置く", world, "entry-move", { entry: "f", into: HOME_ID, index: 0 }, false],
-    ["ほかの物を、システムフォルダの後に置く", world, "entry-move", { entry: "f", into: HOME_ID, index: 4 }, true],
+    ["ほかの物を、システムフォルダの後に置く", world, "entry-move", { entry: "f", into: HOME_ID, index: 5 }, true],
     ["書庫ホームに、同じ名前のフォルダを作る", world, "folder-create", { title: "Documents", into: HOME_ID }, false],
     [
       "ページを、システムフォルダより前に作る",
@@ -109,7 +109,7 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
       { folder: HOME_ID, type: DRAWING, index: 0 },
       false,
     ],
-    ["ページを、システムフォルダの後に作る", world, "page-create", { folder: HOME_ID, type: DRAWING, index: 4 }, true],
+    ["ページを、システムフォルダの後に作る", world, "page-create", { folder: HOME_ID, type: DRAWING, index: 5 }, true],
     ["ドキュメントの中に、ページを作る", world, "page-create", { folder: "sf1", type: DRAWING }, true],
     ["ドキュメントの中に、フォルダを作る", world, "folder-create", { title: "a", into: "sf1" }, true],
     ["定義の無いシステムフォルダの名前は数えない", world, "folder-create", { title: "gone", into: HOME_ID }, true],
@@ -130,9 +130,9 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
   const back = after(trashedGone, run(trashedGone, "entry-restore", { entry: "gone" }))
   expect(
     homeOf(back)
-      .slice(0, 4)
+      .slice(0, 5)
       .map(r => systemFolderOf(back.folders[r.id])),
-  ).toEqual([DOCUMENTS, WORKROOMS, IMAGES, GONE])
+  ).toEqual([DOCUMENTS, WORKROOMS, IMAGES, "@matomezu/taskboard:project-info", GONE])
 })
 
 test("名前は利用者の設定の言語で引く: 日本語ならドキュメントと当たる物に番号を付け、言語を変えて当たるなら断る", () => {
@@ -162,7 +162,12 @@ test("日本語を選んでいれば、ブックをドキュメントの名前�
   const store = newStore({ now: () => NOW, settings: JA })
   const { actions, state } = store
   expect(settleIn(store)).toMatchObject({
-    added: [{ systemFolder: DOCUMENTS }, { systemFolder: WORKROOMS }, { systemFolder: IMAGES }],
+    added: [
+      { systemFolder: DOCUMENTS },
+      { systemFolder: WORKROOMS },
+      { systemFolder: IMAGES },
+      { systemFolder: "@matomezu/taskboard:project-info" },
+    ],
   })
   const book = state.getState().folders[HOME_ID]!.lineup.find(r => r.kind === "book")!.id
   expect(actions.perform("@matomezu/base:book-update", { title: "ドキュメント" }, { book })).toMatchObject({
@@ -239,7 +244,7 @@ test("書庫の画面: システムフォルダは掴めず、書庫ホームの
   expect(draggable(world.folders, "sf1")).toBe(false)
   expect(draggable(world.folders, "gone")).toBe(false)
   expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: HOME_ID, index: 0 })).toBe(false)
-  expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: HOME_ID, index: 4 })).toBe(true)
+  expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: HOME_ID, index: 5 })).toBe(true)
   expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: "sf1" })).toBe(true)
 })
 

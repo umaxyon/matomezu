@@ -18,6 +18,7 @@ import { FLOWCHART_UI } from "./page-types/flowchart/ui"
 import { IMAGE_UI } from "./page-types/image/ui"
 import { MARKDOWN_UI } from "./page-types/markdown/ui"
 import { QUESTION_UI } from "./page-types/question/ui"
+import { RELEASE_NOTES_UI } from "./page-types/release-notes/ui"
 import { SLIDE_PAGE_UI } from "./page-types/slide-page/ui"
 import { TREE_UI } from "./page-types/tree/ui"
 import { PAPER_UI } from "./paper/ui"
@@ -43,6 +44,7 @@ export const BUILTIN_UI = [
   QUESTION_UI,
   SLIDE_PAGE_UI,
   IMAGE_UI,
+  RELEASE_NOTES_UI,
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,

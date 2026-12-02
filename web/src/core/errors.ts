@@ -50,7 +50,6 @@ export const ERRORS = {
   E056: "action {id}: writes {ref} is not a subject",
   E057: "action {id}: writes has the target {target} itself",
   E058: "action {id}: {ref} belongs to another plugin that does not allow it (writableBy)",
-  E059: "action {id}: targets the library and writes {ref}, which is numbered",
   E060: "action {id}: lockSwitch cannot have writes",
   E061: "subject {id}: aiListed and aiList cannot be given together",
   E076: "subject {id}: aiRow needs aiList (it adds fields to the rows of that list)",

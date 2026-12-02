@@ -1,10 +1,13 @@
 // プラグインの見た目が使う、レコードのフック（matomezu/ui）: 対象の定義の種類のレコードを、索引キーの条件と並びで読む
 
 import { useMemo } from "react"
+import { useShallow } from "zustand/react/shallow"
 import type { SubjectId } from "../core/catalog"
 import type { RecordOf } from "../core/def/action"
+import { backyardEntryOf } from "../core/entries"
+import type { BackyardEntry } from "../core/folders"
 import { type Condition, type ConditionOf, inOrder, type Order, type OrderOf, unknownKey } from "../core/record-keys"
-import { find, sourceOf } from "../core/record-source"
+import { find, type RecordReader, readerOf, sourceOf } from "../core/record-source"
 import { NO_RECORD } from "../core/records"
 import { useMatomezuState } from "./store-context"
 import { useCoreCatalog } from "./view-hooks"
@@ -46,4 +49,22 @@ export function useRecord<const T extends SubjectId>(subject: T, id: string): Re
     const record = catalog.subjects.get(subject)?.record
     return one !== undefined && record?.safeParse(one).success ? (one as RecordOf<T>) : NO_RECORD
   }, [catalog, subject, one])
+}
+
+// ブックがバックヤードに直に無いときの、useBackyardEntry の答え
+export const NO_BACKYARD_ENTRY = "none"
+
+// ブック book がバックヤードに直に在れば、そのバックヤードの印と workKey（無ければ NO_BACKYARD_ENTRY）
+export function useBackyardEntry(book: string): BackyardEntry | typeof NO_BACKYARD_ENTRY {
+  return useMatomezuState(useShallow(s => backyardEntryOf(s.folders, book) ?? NO_BACKYARD_ENTRY))
+}
+
+// 種類 subjects のレコードを読む読み口（窓に在るレコードから。ほかの種類は none と空）
+export function useRecordReader(subjects: readonly string[]): RecordReader {
+  const catalog = useCoreCatalog()
+  const tables = useMatomezuState(
+    useShallow(s => Object.fromEntries(subjects.flatMap(k => (s.records[k] ? [[k, s.records[k]]] : [])))),
+  )
+  const named = subjects.join("\n")
+  return useMemo(() => readerOf(catalog, sourceOf(tables), named.split("\n")), [catalog, tables, named])
 }
