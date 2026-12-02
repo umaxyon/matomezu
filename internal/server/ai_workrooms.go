@@ -315,7 +315,7 @@ func (h *Hub) sendableClause(names []string, readAll, none string) string {
 func (h *Hub) pairedByLabel(label string) (*hostEntrance, *pairedHostRecord, MessageSent) {
 	e := h.entrance.Load()
 	if e == nil || !h.HostStatus().Open {
-		return nil, nil, MessageSent{Reason: "host-closed", Detail: "this host does not connect to other hosts now (the user's setting is off)"}
+		return nil, nil, MessageSent{Reason: "host-closed", Detail: settingOff}
 	}
 	target, labels := e.peers.byLabel(label)
 	if target == nil {

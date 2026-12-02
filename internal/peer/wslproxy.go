@@ -30,6 +30,14 @@ const (
 	wslReadyWait    = 30 * time.Second // WSLプロキシの最初の行を待つ上限
 )
 
+var (
+	// WSLProxyAnswerWait は、UAC を待たない頼み（規則を読む・ポートが空いているか）の答えを待つ上限（Windows で規則を読むのは数秒。ほかのパッケージのテストも縮める）。
+	// 過ぎたら WSLプロキシが答えないとみなして終わらせる（立て直しに乗る）
+	WSLProxyAnswerWait = 30 * time.Second
+	// wslEndWait は、標準入力を閉じてから WSLプロキシが終わるのを待つ上限（過ぎたら Kill する）
+	wslEndWait = 5 * time.Second
+)
+
 // WSLProxyStart は、WSL が WSLプロキシの標準入力の最初の行で渡す物
 type WSLProxyStart struct {
 	V        int  `json:"v"`
