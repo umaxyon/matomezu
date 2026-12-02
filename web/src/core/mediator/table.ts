@@ -87,6 +87,7 @@ const CATALOG_KEYS: { readonly [K in keyof MediatedCatalog]-?: true } = {
 export const MEDIATED_CATALOG_KEYS = Object.keys(CATALOG_KEYS) as (keyof MediatedCatalog)[]
 
 // core 台帳の定義の組の、定義の種類でもまたぐ決まりでもない並び（組に並びを足したら、ここかメディエーターの並びに書かないと型の error になる）
+/** @typeCheckOnly */
 export const PLAIN_CATALOG_LISTS = { messages: true, languages: true, tokens: true } as const satisfies {
   readonly [K in Exclude<keyof CoreCatalogParts, CorePart | MediatedKey>]-?: true
 }
