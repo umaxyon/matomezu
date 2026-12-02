@@ -97,3 +97,33 @@ test("ドラッグはポインタのイベントで作る（HTML のドラッグ
     /(?<![-\w.])draggable(=(?!\{false\})|:\s*(?!false\b)|(?=\s*\/?>|\s+(?:[\w-]+=|\{\.\.\.)))|\bonDrag(Start|Enter|End)(Capture)?\b|"drag(start|enter|end)"/
   expect(sources.filter(f => /\.tsx?$/.test(f.rel) && native.test(f.text)).map(f => f.rel)).toEqual([])
 })
+
+test("ほかのファイルが読まない名前は export しない（knip。入口と見る範囲は knip.json）", async () => {
+  const run = Bun.spawn(
+    [process.execPath, join(ROOT, "node_modules/knip/bin/knip.js"), "--reporter", "json", "--no-progress"],
+    {
+      cwd: ROOT,
+      stdout: "pipe",
+      stderr: "inherit",
+    },
+  )
+  const out = await new Response(run.stdout).text()
+  await run.exited
+  type Found = { name: string }
+  type Issue = { file: string; exports: Found[]; types: Found[]; nsExports: Found[]; nsTypes: Found[] }
+  const issues: Issue[] = out.trim() === "" ? [] : JSON.parse(out).issues
+  expect(
+    issues.flatMap(i => [...i.exports, ...i.types, ...i.nsExports, ...i.nsTypes].map(f => `${i.file}: ${f.name}`)),
+  ).toEqual([])
+}, 60_000)
+
+test("@typeCheckOnly（knip が見ない印）は、satisfies で型を確かめるだけの値に付ける", () => {
+  const marked = sources.flatMap(f =>
+    [...f.text.matchAll(/\/\*\* @typeCheckOnly \*\/\n(export const \w+[\s\S]*?)\n\n/g)].map(m => ({
+      rel: f.rel,
+      decl: m[1]!,
+    })),
+  )
+  expect(marked.length).toBeGreaterThan(0)
+  expect(marked.filter(m => !/\bsatisfies\b/.test(m.decl)).map(m => m.rel)).toEqual([])
+})
