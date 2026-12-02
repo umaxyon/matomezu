@@ -52,7 +52,7 @@ export interface StagePlace {
 }
 
 // ステージを並べるスクリーンの中の場所
-export interface StagesPlace {
+interface StagesPlace {
   places: readonly StagePlace[] // 左から順
   current: number // カレントのステージの、左からの番号
   share: number // 分けている境目の割合（左のステージの幅）

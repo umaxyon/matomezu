@@ -39,7 +39,7 @@ export function browserWindowIo(): WindowIo {
 // イベントの来る早さはブラウザで違う（Linux の Chromium ではキーを押した処理の続きで来るが、Mac の Chrome では Command+V が編集のメニューを通るので 20 ms ほどあとに来る）
 // キーで待たせたコマンドが、そのイベントを待つ長さ（ミリ秒）。来なければ、インスタンスはクリップボード無しで行う（イベントを起こさないブラウザでも、窓の写しで効くように）。
 // 遅いブラウザでも来るよう、人が待ったと感じない長さで大きめに取る
-export const CLIPBOARD_EVENT_WAIT_MS = 300
+const CLIPBOARD_EVENT_WAIT_MS = 300
 
 export const CLIPBOARD_KEYS: Readonly<Record<string, ClipboardUse>> = {
   "Mod+C": "copy",

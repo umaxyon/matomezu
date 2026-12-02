@@ -9,9 +9,3 @@ export interface SystemFolderDef<Tt extends string = MessageKey> extends SystemF
   title: Tt // フォルダの名前（文言の鍵）
   aiDescription: string // AI 向けの説明（英語。何を入れるフォルダか）
 }
-
-export function defineSystemFolder<const Id extends string>(
-  def: SystemFolderDef & { id: Id },
-): SystemFolderDef & { id: Id } {
-  return def
-}

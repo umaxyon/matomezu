@@ -56,10 +56,10 @@ export type Opened = OpenedNone | OpenedBinder | OpenedPage | OpenedReference
 interface OpenedBook {
   outermost: StageEntry // 開いているステージエントリ
 }
-export interface OpenedNone extends OpenedBook {
+interface OpenedNone extends OpenedBook {
   kind: "none"
 }
-export interface OpenedBinder extends OpenedBook {
+interface OpenedBinder extends OpenedBook {
   kind: "binder"
   binder: string // バインダの id
   type: PageTypeId

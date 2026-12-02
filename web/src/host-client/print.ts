@@ -6,7 +6,7 @@ export interface Printer {
   print(): void
 }
 
-export const browserPrinter: Printer = { print: () => window.print() }
+const browserPrinter: Printer = { print: () => window.print() }
 
 // 印刷を頼まれるたびに刷る。やめる関数を返す
 export function followPrint(instance: Pick<MatomezuInstance, "state">, printer: Printer = browserPrinter): () => void {

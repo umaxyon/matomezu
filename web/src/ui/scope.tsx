@@ -19,7 +19,7 @@ import { useScreenIdHere } from "./screen-context"
 import { useMatomezuState } from "./store-context"
 
 // 操作の向け先: ステージ・スクリーン・窓（スクリーンの外の、何も置いていない所）・無し（見るだけ）
-export type ActsOn =
+type ActsOn =
   | { kind: "stage"; stage: string }
   | { kind: "screen"; screen: string }
   | { kind: "window" }
@@ -140,7 +140,7 @@ export function pageTypeOf(s: MatomezuState, scope: Scope): PageTypeId | undefin
 }
 
 // 描くページの倍率（ステージの外で見るだけに描くページは渡された倍率、ステージはそのステージの倍率。描くページが無ければ null）
-export function zoomOf(s: MatomezuState, scope: Scope): number | null {
+function zoomOf(s: MatomezuState, scope: Scope): number | null {
   const ref = scope.page
   if (!ref) return null
   return ref.from === "page" ? ref.zoom : (stageIn(s.window, ref.stage)?.zoom ?? null)

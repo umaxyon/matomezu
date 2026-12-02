@@ -152,7 +152,7 @@ type Done = Extract<PerformedIn, { ok: true }>
 type NotDone = Exclude<PerformedIn, { ok: true }>
 
 // AI 編集チケットの変え方 1 つと、それを返したアクションの対象の種類（変え方は種類ごとに当てる）
-export interface BulkTicketChange {
+interface BulkTicketChange {
   subject: string
   change: AIEditTicketChange
 }

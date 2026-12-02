@@ -42,7 +42,7 @@ import {
 import { hasTool, NO_TOOL, nextTool, placingTool, type Tools, toolDef, toolIn, toolSetOf, toolUsable } from "./tools"
 
 // 横に並べる。share は分割したときの左のステージの幅の割合（分割をやめても覚えていて、次に分割したときもその割合で分ける）
-export interface Arrangement {
+interface Arrangement {
   direction: "row"
   share: number
 }
