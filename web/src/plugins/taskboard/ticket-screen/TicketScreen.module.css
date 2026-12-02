@@ -239,6 +239,16 @@
   flex-wrap: wrap;
   gap: 4px 20px;
 }
+/* チケットのストーリーの選び */
+.storySelect {
+  max-width: 100%;
+  padding: 1px 4px;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  background: var(--skin-surface);
+  color: inherit;
+  font: inherit;
+}
 /* 担当を横に並べ、入らなければ折り返す */
 .assigneeList {
   display: flex;

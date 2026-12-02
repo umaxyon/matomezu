@@ -12,7 +12,7 @@ const BOX = "@matomezu/box:shape-nest-box"
 const box = (id: string, props: object) => ({ id, item: BOX, x: 0, y: 0, props })
 
 test("書庫を整えると、読めない物のフォルダの直下の物ごとに、原因の定義のプラグインを添える", () => {
-  const of = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
+  const of = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
   const rows = worldRows(
     [],
     [
@@ -31,7 +31,7 @@ test("書庫を整えると、読めない物のフォルダの直下の物ご�
 test("定義の warning のある追加プラグイン", () => {
   const notes = pluginKit("notes", { Note: { en: "Note" } })
   const scribble = notes.defineTool({ id: "scribble", title: "Note", performs: ["notes:nothing" as never] })
-  const of = assemble([...BUILTIN, definePlugin(notes.plugin({ tools: [scribble] }))], BUILTIN_CONTROL_CENTER)
+  const of = assemble(BUILTIN, [definePlugin(notes.plugin({ tools: [scribble] }))], BUILTIN_CONTROL_CENTER)
   expect(warnedPluginsOf(of.catalog)).toEqual(["notes"])
-  expect(warnedPluginsOf(assemble(BUILTIN, BUILTIN_CONTROL_CENTER).catalog)).toEqual([])
+  expect(warnedPluginsOf(assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER).catalog)).toEqual([])
 })

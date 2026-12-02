@@ -49,12 +49,18 @@ const EX_PLUGIN = kit.plugin({
 const EX = definePluginUi(EX_PLUGIN, {})
 
 // book のブックを開いた（無ければブックを開いていない）ステージで、設定画面を開いて「全体」の中身（tabpanel）を返す（コントロールセンターの「全体設定」で）
-function renderGeneral(plugins: readonly AnyPluginUi[] = [...BUILTIN_UI, EX], book?: string, assets = true) {
+function renderGeneral(
+  added: readonly AnyPluginUi[] = [EX],
+  book?: string,
+  assets = true,
+  builtin: readonly AnyPluginUi[] = BUILTIN_UI,
+) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: book === undefined ? [] : SAMPLE_BOOKS,
     lang: "ja",
-    plugins,
+    plugins: builtin,
+    added,
     ...(assets
       ? { assetsHost: { url: (id: string) => `api/assets/${id}`, put: () => Promise.reject(new Error("no host")) } }
       : {}),
@@ -121,7 +127,11 @@ test("値の形から入力Form を作る: 真偽はスイッチ、選択肢は�
 test("コントロールセンターが変えさせない項目は、灰色で押せない", () => {
   const fixed = { ...CONTROL_CENTER, fixedUserSettings: ["@matomezu/base:skin", "@ex/s:on"] }
   const [base, center, ...rest] = BUILTIN_UI
-  const { general: view } = renderGeneral([base, { ...center, controlCenters: [fixed] } as AnyPluginUi, ...rest, EX])
+  const { general: view } = renderGeneral([EX], undefined, true, [
+    base,
+    { ...center, controlCenters: [fixed] } as AnyPluginUi,
+    ...rest,
+  ])
   expect((within(view).getByLabelText("スキン") as HTMLSelectElement).closest("fieldset")?.disabled).toBe(true)
   expect((within(view).getByRole("switch", { name: "入り" }) as HTMLButtonElement).closest("fieldset")?.disabled).toBe(
     true,
@@ -194,7 +204,11 @@ test("ダイアログを開くとユーザー名の入力Formに焦点があり�
 test("コントロールセンターがアバターかユーザー名を変えさせないなら、頭の行は灰色で押せない", () => {
   const fixed = { ...CONTROL_CENTER, fixedUserSettings: [AVATAR.id] }
   const [base, center, ...rest] = BUILTIN_UI
-  const { general } = renderGeneral([base, { ...center, controlCenters: [fixed] } as AnyPluginUi, ...rest, EX])
+  const { general } = renderGeneral([EX], undefined, true, [
+    base,
+    { ...center, controlCenters: [fixed] } as AnyPluginUi,
+    ...rest,
+  ])
   for (const name of ["アバター", "あなた", "変える"])
     expect((within(general).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true)
 })
@@ -232,7 +246,7 @@ test("追加プラグインは設定カテゴリを足せる（置いてほし�
     settings: ["@ex/s:mode", "@ex/s:on"],
     place: { after: "@matomezu/base:settings-general" },
   })
-  const { general } = renderGeneral([...BUILTIN_UI, definePluginUi(EX_PLUGIN, { widgets: [category] })])
+  const { general } = renderGeneral([definePluginUi(EX_PLUGIN, { widgets: [category] })])
   expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual([
     "全体",
     "モード",

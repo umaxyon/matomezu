@@ -6,7 +6,7 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { REFRESH_ASK } from "../../../web/src/plugins/base/participant/refresh-ask"
-import { REFRESH_REQUEST_ID } from "../../../web/src/plugins/base/participant/refresh-request-id"
+import { REFRESH_REQUEST } from "../../../web/src/plugins/base/participant/refresh-request"
 import { CORE_CATALOG } from "../../support"
 
 type Done = PerformedIn & { result?: { workroom?: string }; payloads?: unknown }
@@ -43,7 +43,7 @@ test("利用者が行うと、ワークルームの名前と参加者を送り�
   expect(done.payloads).toEqual([
     {
       to: { workroom: "桜", participant: "p1" },
-      text: expect.stringContaining(REFRESH_REQUEST_ID),
+      text: expect.stringContaining(REFRESH_REQUEST.id),
       plugin: "@matomezu/base",
     },
   ])

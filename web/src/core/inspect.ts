@@ -34,7 +34,7 @@ import type { BinderMeta, BookMeta } from "./schema/book"
 
 // ステップの出どころ
 export type Source =
-  | { source: "catalog"; table: "actions"; id: string } // 表にその定義があるか
+  | { source: "catalog"; table: "actions" | "pageTypes"; id: string } // 表にその定義があるか
   | { source: "pageType"; id: string; field: "actions.without" | "actions.add" } // ページのタイプが外す・足すアクション
   | { source: "action"; id: string; field: "attach"; pageType: string } // アクションの付く先が、そのタイプのページに当てはまるか
   | { source: "action"; id: string; field: "attach.books" | "attach.pages" } // アクションが、どのブック・どのページにも付くか（ページを名指さないとき）
@@ -69,21 +69,25 @@ export interface Inspected<V> {
 export type Query =
   // アクションを使えるか。book はアクションが変えるブック（ブックが対象のアクションは、そのブック）、where はその中の所（分からなければ無い）、actor は誰が行うか。
   // 認可ステップは book か record があるときに見る。settings は、利用者の設定が対象のアクションで変える項目の id（項目ごとに見る）
-  {
-    kind: "action"
-    action: string
-    book?: BookMeta
-    settings?: readonly string[]
-    where?: Where
-    actor: Actor
-    // レコードが対象のアクションの宛先のレコード（作るなら none）と、そのレコードが指すほかのレコード。認可ステップは record があるときに見る
-    record?: { record: unknown; refs: readonly Referred[] }
-    // ブックの中でなく、ページそのもので問うときのページ（ブックの外のページか、ブックの外のバインダの中のページか、作るページ）。認可ステップには kind "page" で問い、
-    // ブック・ページ・アノテーションが対象のアクションを使えるかは、そのページのタイプで決める
-    page?: AskedPage
-    // 書庫のフォルダに入れる・作る物で問うときの、入れる先と物。認可ステップには kind "place" で問う
-    place?: AskedPlace
-  }
+  | {
+      kind: "action"
+      action: string
+      book?: BookMeta
+      settings?: readonly string[]
+      where?: Where
+      actor: Actor
+      // レコードが対象のアクションの宛先のレコード（作るなら none）と、そのレコードが指すほかのレコード。認可ステップは record があるときに見る
+      record?: { record: unknown; refs: readonly Referred[] }
+      // ブックの中でなく、ページそのもので問うときのページ（ブックの外のページか、ブックの外のバインダの中のページか、作るページ）。認可ステップには kind "page" で問い、
+      // ブック・ページ・アノテーションが対象のアクションを使えるかは、そのページのタイプで決める
+      page?: AskedPage
+      // 書庫のフォルダに入れる・作る物で問うときの、入れる先と物。認可ステップには kind "place" で問う
+      place?: AskedPlace
+    }
+  // ページのタイプ type のページで、アクション action を使えるか（タイプが外す・足す物とアクションの付く先だけで決まる。行う者・コントロールセンター・認可ステップは見ない）。
+  // ブック自身だけを変えるアクション（許可スコープが "book"）は、タイプでは決まらないので、タイプに依らない付く先（attach の books）で決める。
+  // AI や一覧に並べるのと、ブックの外に作る・写す物のタイプを確かめるのに使う
+  | { kind: "type"; action: string; type: string }
 
 // 置き場所で問うときの、入れる先の書庫のフォルダの列と、入れる・作る物（core/def/permission.ts の PlacePermissionQuery）
 export interface AskedPlace {
@@ -110,7 +114,24 @@ export function inspect(
   query: Query,
   ctx?: Pick<ActionContext, "controlCenter"> & WithSource & WithFolders,
 ): Inspected<boolean> {
+  if (query.kind === "type") return typeAnswer(catalog, query)
   return action(catalog, query, ctx ?? { controlCenter: NO_CONTROL_CENTER })
+}
+
+// タイプだけで問う答え（Query の kind "type"）: 表にあるか → タイプが表にあるか → タイプで使えるか（ブック自身だけを変えるアクションは、タイプに依らない付く先）
+function typeAnswer(catalog: CoreCatalog, q: Extract<Query, { kind: "type" }>): Inspected<boolean> {
+  const def: ActionDef | undefined = catalog.actions.get(q.action)
+  const type = catalog.pageTypes.get(q.type)
+  const known: Step<boolean>[] = [
+    { from: { source: "catalog", table: "actions", id: q.action }, value: def ? null : false },
+    { from: { source: "catalog", table: "pageTypes", id: q.type }, value: type ? null : false },
+  ]
+  if (!def || !type) return decide(known)
+  if (!changesBookOnly(def)) return decide([...known, ...typeSteps(def, type)])
+  return decide([
+    ...known,
+    { from: { source: "action", id: def.id, field: "attach.books" }, value: def.attach?.books === true },
+  ])
 }
 
 // アクション action を、開いているブック book の所 where で使えるかの問い。ブック・ページ・アノテーションが対象のアクションだけ book と where を渡す
@@ -235,9 +256,6 @@ function typesAt(
 export const decidedByPlace = (answer: Inspected<boolean>): boolean =>
   answer.decidedBy?.source === "pageType" ||
   (answer.decidedBy?.source === "action" && answer.decidedBy.field !== "userOnly")
-
-// タイプ type でアクションを使えるか（typeSteps で決まる答え）
-export const typeAllows = (def: ActionDef, type: PageTypeDef): boolean => decide(typeSteps(def, type)).value === true
 
 // 認可ステップへの行う前の問い: ページ・アノテーションが対象で、宛先のページが分かっていれば、そのページと、入れているフォルダの列で問う。
 // ほかは、ブックで問う

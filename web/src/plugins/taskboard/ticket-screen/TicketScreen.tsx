@@ -1,4 +1,4 @@
-// チケットスクリーン: コントロールセンターの画面の上に全体を覆って重なる（スクリーンの重ね場所が右から滑り込ませる）。左にチケットの枠（番号・タグ・名前・起票日時と最終更新・担当・優先度・ナレッジ・履歴）、
+// チケットスクリーン: コントロールセンターの画面の上に全体を覆って重なる（スクリーンの重ね場所が右から滑り込ませる）。左にチケットの枠（番号・タグ・名前・起票日時と最終更新・担当・ストーリー・優先度・ナレッジ・履歴）、
 // 右に本文（マークダウン）。本文は最初からプレビューで出ていて、ナレッジの「本文」で出し入れし、4 つの並べ方（編集・縦分割・横分割・プレビュー）を切り替える。本文の最大化で、左の枠は戻るボタンだけに畳む。
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
@@ -22,16 +22,19 @@ import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { BodyIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
+import { STORY } from "../story"
+import { storiesOf } from "../story/shown"
 import { PRIORITIES, TICKET, type Ticket, VOLUMES } from "../ticket"
 import { TICKET_LOCK, TICKET_UNLOCK, TICKET_UPDATE } from "../ticket/actions"
 import { assigneesOf } from "../ticket/assignees"
-import { ticketLabel } from "../ticket/label"
+import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { HISTORY } from "../ticket-history"
 import { knowledgePatch, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
 import { AssigneeBirds } from "./AssigneeBirds"
 import { BackBar } from "./BackBar"
 import { OpenChoiceHost } from "./OpenChoice"
+import { StoryPicker } from "./StoryPicker"
 import { sheetBubbles, timelineOf } from "./sheets"
 import { TagPicker } from "./TagPicker"
 import { Fact, NameField, StepSlider } from "./TicketFacts"
@@ -105,7 +108,9 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
     priority?: (typeof PRIORITIES)[number]
     volume?: (typeof VOLUMES)[number]
     tags?: string[]
+    story?: string
   }) => perform(TICKET_UPDATE.id, patch, { record: id })
+  const stories = storiesOf(useRecords(STORY.id, { where: [{ key: "project", eq: ticket.project }] }), ticket.project)
   const tags = project !== NO_RECORD ? tagsOf(project, ticket) : []
   const tagChoices =
     project !== NO_RECORD ? project.tags.filter(tag => tag.enabled && !ticket.tags.includes(tag.id)) : []
@@ -137,7 +142,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
           <div className={styles.content} inert={view.maximized}>
             <div className={styles.head}>
               <span className={styles.id}>
-                {ticketLabel(project !== NO_RECORD ? project.prefix : "", ticket.number)}
+                {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
               </span>
               <TagPicker tags={tags} choices={tagChoices} canEdit={canEdit} onChange={next => edit({ tags: next })} />
             </div>
@@ -152,6 +157,15 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 {assignees.length > 0 ? <AssigneeBirds workrooms={assignees} working={working} /> : t("No assignees")}
               </span>
             </div>
+            {project !== NO_RECORD ? (
+              <StoryPicker
+                ticket={ticket}
+                project={project}
+                stories={stories}
+                canEdit={canEdit}
+                onChange={story => edit({ story })}
+              />
+            ) : null}
             <div className={styles.steps}>
               <StepSlider
                 title={t("Priority")}

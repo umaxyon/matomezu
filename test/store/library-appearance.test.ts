@@ -42,7 +42,8 @@ test("書庫アピアランスは、kit が id に頭を付けて store 台帳�
     })
   const make = (appearances: readonly unknown[], names: readonly string[]) => () =>
     createMatomezu({
-      plugins: [...BUILTIN, kit.plugin({ libraryAppearances: appearances as never, screens: [screen(names)] })],
+      plugins: BUILTIN,
+      added: [kit.plugin({ libraryAppearances: appearances as never, screens: [screen(names)] })],
       partial: true,
     })
   const instance = make([appearance], ["k:shelf"])()
@@ -65,8 +66,8 @@ test("書庫アピアランスとスクリーンの定義のメソッドが受�
     libraryAppearances: [appearance.id] as never,
   })
   const m = createMatomezuInstance({
-    plugins: [
-      ...BUILTIN,
+    plugins: BUILTIN,
+    added: [
       other.plugin({ pluginStates: [theirs] }),
       kit.plugin({ libraryAppearances: [appearance], screens: [screen] }),
     ],

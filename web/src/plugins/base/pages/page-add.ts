@@ -6,12 +6,9 @@
 
 import { z } from "zod"
 import {
-  addPage,
   findBinder,
   findPage,
   lineupOf,
-  type NewPage,
-  type NewPageInto,
   NO_BINDER,
   NO_PAGE,
   ownTitlesOf,
@@ -29,6 +26,7 @@ import { settingsArgs, settingsPatchOf, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { growsValue } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
+import { addPage, type NewPage, type NewPageInto } from "../utils/lineup"
 import { fieldsArgs, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
 import { canChoose, defaultPaper, paperChoices } from "./pages"

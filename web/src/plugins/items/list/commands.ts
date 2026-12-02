@@ -1,6 +1,6 @@
 // リストの行のコマンド: 行の追加・編集のダイアログを開く、行を消す（選んでいる行を Delete で消すのも）、チェックを入れ切りする、行を動かす、行の下の端をドラッグして高さを変える（リストのビューと、行の右クリックのメニューから呼ぶ）
-import { type CommandContext, type ItemPage, type Point, toPaperDelta, walkShapes } from "../../../plugin-api"
-import { hasOpenedPage } from "../../base"
+import { type CommandContext, type ItemPage, type Point, walkShapes } from "../../../plugin-api"
+import { hasOpenedPage, toPaperDelta } from "../../base"
 import { ROW_ADD, ROW_CHECK, ROW_LINES, ROW_MOVE, ROW_REMOVE, ROW_UPDATE } from "./actions"
 import { kit } from "./kit"
 import { LIST, LIST_ROWS_SCOPE, type ListRow, ROW_ADD_DIALOG, ROW_EDIT_DIALOG } from "./list"

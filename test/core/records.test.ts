@@ -177,7 +177,7 @@ const EX = {
   ],
   controlCenters: [{ id: CENTER, actions: [], subjects: [CARD as never, NOTE as never] }],
 } as unknown as Plugin
-const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], CENTER).catalog.core
+const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], [], CENTER).catalog.core
 
 const empty: World = {
   pages: {},
@@ -294,6 +294,7 @@ test("コントロールセンターが種類の id で許すと、その種類�
   expect(ok).toEqual({ ok: true })
   const closed = assemble(
     [...BUILTIN, defineBuiltin({ ...EX, controlCenters: [{ id: CENTER, actions: [] }] } as never)],
+    [],
     CENTER,
   ).catalog.core
   expect(
@@ -309,7 +310,7 @@ test("コントロールセンターが種類の id で許すと、その種類�
 })
 
 test("定義の組の確かめ: レコードに id が無い・対象が種類でない・コントロールセンターが知らない種類を許す、は error", () => {
-  const broken = (plugin: Plugin) => () => assemble([...BUILTIN, defineBuiltin(plugin as never)], CENTER)
+  const broken = (plugin: Plugin) => () => assemble([...BUILTIN, defineBuiltin(plugin as never)], [], CENTER)
   expect(broken({ ...EX, subjects: [{ ...SUBJECT, record: z.strictObject({ label: z.string() }) } as never] })).toThrow(
     /E016/,
   )
@@ -385,7 +386,7 @@ test("ロックしたレコードをロックの印を外す形で変えるの�
       }),
     ],
   } as never)
-  const locked = assemble([...BUILTIN, LOCKED], CENTER).catalog.core
+  const locked = assemble([...BUILTIN, LOCKED], [], CENTER).catalog.core
   const world: World = { ...empty, records: { [CARD]: { c1: { id: "c1", label: "a", locked: true } } } }
   const open = (actor: typeof USER) =>
     performIn(world, "@ex/rec:card-open", {}, { record: "c1" }, { ...ctx(), catalog: locked, actor })
@@ -488,7 +489,7 @@ test("認可ステップは、変える全部にかかる（宛先でないロ�
       NOTES,
     ],
   } as never)
-  const locked = assemble([...BUILTIN, LOCKED], CENTER).catalog.core
+  const locked = assemble([...BUILTIN, LOCKED], [], CENTER).catalog.core
   const world: World = {
     ...empty,
     records: { [CARD]: { c1: { id: "c1", label: "a" }, c2: { id: "c2", label: "b", locked: true } } },
@@ -621,6 +622,7 @@ test("認可ステップは、writes に書いた別の種類のレコードに�
         ],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   const world: World = {
@@ -638,6 +640,7 @@ test("コントロールセンターが writes の種類を許していなけれ
       ...BUILTIN,
       defineBuiltin({ ...EX, controlCenters: [{ id: CENTER, actions: [], subjects: [CARD as never] }] } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   const ask = (id: string, cat = catalog) =>
@@ -664,6 +667,7 @@ test("コントロールセンターが writes の種類を許していなけれ
         controlCenters: [{ id: CENTER, actions: ["@ex/rec:card-many-notes" as never], subjects: [] }],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   expect(ask("card-many-notes", listed)).toMatchObject({ ok: false, reason: "not-allowed" })
@@ -671,7 +675,7 @@ test("コントロールセンターが writes の種類を許していなけれ
 
 test("定義の組の確かめ: writes が種類でない・宛先そのもの・書庫が対象で番号を振る種類、別のプラグインの種類を宛先か writes にする、ロックの切り替えが writes を持つ、は error", () => {
   const broken = (actions: ActionDef[]) => () =>
-    assemble([...BUILTIN, defineBuiltin({ ...EX, actions } as never)], CENTER)
+    assemble([...BUILTIN, defineBuiltin({ ...EX, actions } as never)], [], CENTER)
   const w = (id: string, over: Record<string, unknown>) => action(id, { run: (() => null) as never, ...over })
   expect(broken([w("a", { writes: ["@ex/rec:nothing"] })])).toThrow(/E056/)
   expect(broken([w("a", { writes: [CARD] })])).toThrow(/E057/)
@@ -710,6 +714,7 @@ test("別のプラグインの種類を宛先か writes にできるのは、持
         defineBuiltin({ ...EX, subjects: [SUBJECT, { ...NOTES, ...cardOver } as never] } as never),
         defineBuiltin({ id: OTHER, subjects: [mine({})], actions, controlCenters: [] } as never),
       ],
+      [],
       CENTER,
     )
   const writes = writer("w", { writes: [NOTE_ID] })

@@ -4,25 +4,17 @@
 export type { Actor } from "../core/actor"
 export { isAI, isPairedHost, isUser, NO_WORKROOM, workroomOfActor } from "../core/actor"
 export type { Anchors, Annotation, PageAnnotations } from "../core/annotation"
+export { anchorsOf, NO_ANCHORS } from "../core/annotation"
 export { NO_ASSET_URL } from "../core/assets"
-export type { PageInto } from "../core/book"
 export {
-  addBinder,
-  addPage,
-  allowedItems,
   bindersOf,
   findBinder,
   findPage,
   lineupOf,
-  moveEntry,
   NO_BINDER,
   pagesIn,
   pagesOf,
-  putBinder,
   putPage,
-  removeBinder,
-  removePage,
-  siblingsOf,
   withSettings,
 } from "../core/book"
 export type {
@@ -42,7 +34,7 @@ export type {
   WidgetId,
 } from "../core/catalog"
 export { type Clipboard, type ClipboardUse, NO_CLIP_DATA, NO_CLIPBOARD, OTHER_HOST } from "../core/clipboard"
-export { HEX, isLight, isPaletteName, PALETTE } from "../core/color"
+export { HEX, isLight, PALETTE } from "../core/color"
 export type { CoreCatalog, ItemProps } from "../core/core-catalog"
 export { pageType } from "../core/core-catalog"
 export type {
@@ -102,19 +94,17 @@ export {
   type StateRead,
 } from "../core/def/plugin-state"
 export type { PresentationDef } from "../core/def/presentation"
-export { NOT_SET, type SettingDef, settingOr } from "../core/def/setting"
+export { NOT_SET, type SettingDef } from "../core/def/setting"
 export type { SkinDef } from "../core/def/skin"
 export type { SubjectDef } from "../core/def/subject"
 export {
   PAIRED_HOST_LISTED,
-  PAIRED_HOST_RALLY_LIMIT,
   PAIRED_HOST_RECEIVER_PAYLOADS,
   PAIRED_HOST_REQUESTS,
 } from "../core/def/subject"
 export type { SystemFolderDef } from "../core/def/system-folder"
 export type { TextColorDef } from "../core/def/text-color"
 export type { ThemeDef } from "../core/def/theme"
-export { themeVar } from "../core/def/theme"
 export { freeTitle, IN_BACKYARD, NO_NAME, TITLE_TAKEN } from "../core/entries"
 export { enumValuesOf } from "../core/enum"
 export type { BackyardEntry, BinderFolder, BookFolder, EntryRef, Folder, PageMeta, WorkKey } from "../core/folders"
@@ -128,7 +118,6 @@ export { defineMessages } from "../core/i18n/messages"
 export type { Owned } from "../core/names"
 export type { ItemPage, PlacedConnector, PlacedOf, PlacedShape, ShapeOnPage, ShapeParent } from "../core/placed"
 export {
-  connectableShape,
   connectorSchema,
   connectorsOf,
   findShape,
@@ -166,7 +155,6 @@ export {
   shownPageId,
   shownType,
   toPaper,
-  toPaperDelta,
 } from "../core/stage"
 export { NO_TOOL } from "../core/tools"
 export type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../core/wide-search"
@@ -175,7 +163,7 @@ export { KEY_WAITS, NO_DENIED_BY, NO_REFUSAL_KIND, SENT_TO_HOST } from "../store
 export type { CalledScreen, CommandContext, ScreenCommandContext } from "../store/commands/def"
 export { NO_BOOK, NO_OUTSIDE_BINDER, NO_PAGE } from "../store/commands/def"
 export type { NewPageDialogArgs, PageSettingsArgs } from "../store/dialogs"
-export { NO_DIALOG, NO_DIALOG_PREVIEW, shapeDialogs } from "../store/dialogs"
+export { NO_DIALOG, NO_DIALOG_PREVIEW } from "../store/dialogs"
 export type { OwnedMessages } from "../store/kit"
 export { pluginKit } from "../store/kit"
 export type { Plugin } from "../store/plugin"

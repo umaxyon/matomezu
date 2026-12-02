@@ -14,7 +14,7 @@ import type { Folders } from "../../../core/folders"
 import { isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
 import { LIBRARY_HISTORY } from "../../../core/history"
-import { bookOfReference, inSight, referableTarget, referenceEntryOf } from "../../../core/references"
+import { inSight, referableTarget } from "../../../core/references"
 import type { OpenTo } from "../../../store/actions"
 import {
   type CommandActions,
@@ -68,6 +68,7 @@ import {
 } from "./outline"
 import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
+import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
 import { unreadableShownIn } from "./show-unreadable"
 import {

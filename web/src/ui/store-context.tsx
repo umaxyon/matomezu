@@ -9,8 +9,11 @@ import type { Actions } from "../store/actions"
 import type { Catalog, Plugin } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
 import { checkLayout, type LayoutDef, STOPPED_SLOT, skipAbsent } from "./layout"
-import { type AnyPluginUi, assembleUi, type UiCatalog } from "./plugin"
+import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
+
+// ホストが知らせる有効のプラグイン 1 つと、ほかのホストについてホストに頼む事（プラグインのフックが受け渡す形）
+export type { EnabledPlugin, HostRequest } from "../store/state"
 
 interface MatomezuContext {
   store: MatomezuInstance
@@ -52,7 +55,7 @@ export function MatomezuProvider({
   warnings?: readonly Warning[]
   children: ReactNode
 }) {
-  const ui = useMemo(() => assembleUi(instance.plugins), [instance])
+  const ui = useMemo(() => assembleUiOf(instance), [instance])
   const value = useMemo(() => {
     const shown = shownLayout(layout, instance.plugins, ui)
     return { store: instance, ui, layout: shown.layout, warnings: [...warnings, ...shown.warnings] }

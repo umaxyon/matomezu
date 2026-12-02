@@ -24,7 +24,8 @@ interface Page {
 
 const shelf = () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX5_UI],
+    plugins: BUILTIN_UI,
+    added: [EX5_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

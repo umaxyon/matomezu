@@ -10,21 +10,23 @@ import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { showFirstBook } from "../support"
 
 export interface RenderOptions {
-  plugins?: readonly AnyPluginUi[] // 既定はビルトインのプラグイン
+  plugins?: readonly AnyPluginUi[] // ビルトインのプラグイン。既定は BUILTIN_UI
+  added?: readonly AnyPluginUi[] // 追加プラグイン
   books?: readonly Book[] // 無ければブックを持たない
 }
 
 // 最初のブックをブックスクリーン（c2 のステージ s1）に出して描く（ブックが無ければ、何も開かないステージ s1）。
-// ほかのプラグインを足す・外すとき（plugins を渡すとき）は partial: true。渡さなければ、ビルトインを全部渡すので、型の確かめが効く
+// ほかのプラグインを足す・外すとき（plugins か added を渡すとき）は partial: true。渡さなければ、ビルトインを全部渡すので、型の確かめが効く
 export function renderScreen(options: RenderOptions = {}) {
   const base = {
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
     ...(options.books ? { books: options.books } : {}),
   } as const
-  const store = options.plugins
-    ? createMatomezu({ ...base, plugins: options.plugins, partial: true })
-    : createMatomezu({ ...base, plugins: BUILTIN_UI })
+  const store =
+    options.plugins || options.added
+      ? createMatomezu({ ...base, plugins: options.plugins ?? BUILTIN_UI, added: options.added ?? [], partial: true })
+      : createMatomezu({ ...base, plugins: BUILTIN_UI })
   showFirstBook(store)
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>

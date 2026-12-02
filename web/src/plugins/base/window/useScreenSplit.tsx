@@ -6,7 +6,7 @@ import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { sameData } from "../../../core/same"
 import { NO_STAGE, NOTHING_OPENED } from "../../../core/stage"
-import { currentScreen, recentPlainScreen, stageIn, type WindowState } from "../../../core/window"
+import { currentScreen, stageIn, type WindowState } from "../../../core/window"
 import { SCREEN_REFUSED } from "../../../store/actions"
 import { useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useStageId } from "../../../ui/scope"
@@ -14,6 +14,7 @@ import { NO_SCREEN, useScreenContext } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { applySplitFrom, showBookSplit } from "./apply-split"
+import { recentPlainScreen } from "./recent-plain"
 import {
   planAt,
   planClose,
