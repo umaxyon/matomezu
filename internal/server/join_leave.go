@@ -9,14 +9,15 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
-// sessionEnded は、参加者 id が、セッションと同じだけ生きるプロセスを名乗っていて、そのプロセスが終わっているか（ProcessSpaceEnded。名乗っていない・確かめられないなら false で、退室させない側に倒す）
+// sessionEnded は、参加者 id が、セッションと同じだけ生きるプロセスを名乗っていて、そのプロセスが終わっているか（process.SpaceEnded。名乗っていない・確かめられないなら false で、退室させない側に倒す）
 func (h *Hub) sessionEnded(id string) bool {
 	h.mu.Lock()
 	n := h.participantNotes[id]
 	h.mu.Unlock()
-	return n.SessionPid != "" && ProcessSpaceEnded(n.SessionPidSpace, ProcessSpace(), n.SessionPid, ProcessAlive)
+	return n.SessionPid != "" && process.SpaceEnded(n.SessionPidSpace, process.Space(), n.SessionPid, process.Alive)
 }
 
 // leaveEnded は、セッションが終わった参加者 id を、利用者として退室させる（ワークルームは空室で残る。アクションは定義が役 runsWhenAIEnds で名乗る）。

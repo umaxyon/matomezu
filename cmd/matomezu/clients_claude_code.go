@@ -1,0 +1,203 @@
+package main
+
+// Claude Code のコマンド（matomezu claude-code ...）。AI を問わない部分は clients.go
+
+import (
+	"os"
+
+	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
+)
+
+// claudeCodeCmd は、Claude Code のプラグインが呼ぶコマンドの組
+type claudeCodeCmd struct {
+	MCP        claudeMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for Claude Code (with the development server when the project is the matomezu repository)."`
+	Hook       claudeHookCmd       `cmd:"" hook:"" help:"Claude Code's hooks."`
+	Watch      claudeWatchCmd      `cmd:"" help:"Claude Code's monitor: print one line for each thing that should wake this session (with --via mod, for the plugin's mod in Claude Desktop, which submits each line as a prompt)."`
+	RefreshDue claudeRefreshDueCmd `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: print the text to submit after clearing the conversation when the session's AI asked to have its conversation refreshed (refresh-request), or nothing."`
+	ReloadDue  claudeReloadDueCmd  `cmd:"" name:"reload-due" help:"For the plugin's mod at the end of a turn: print reload when the session's plugin is older than the installed one and /reload-plugins brings the update, or nothing."`
+}
+
+type claudeReloadDueCmd struct {
+	Session string `required:"" help:"The session id."`
+}
+
+// Run は、ターンの終わりに、セッションの会話が読み込んだプラグインを今読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・常駐が立っていなければ何も出さない）
+func (c claudeReloadDueCmd) Run() error {
+	claudeDev()
+	reloadDue(os.Stdout, c.Session, runningAPI("api/ai/reload-due"))
+	return nil
+}
+
+type claudeRefreshDueCmd struct {
+	Session string `required:"" help:"The session id."`
+}
+
+// Run は、ターンの終わりに、セッションの AI が受けたリフレッシュリクエストを常駐に訊き、あれば空にしたあとに打つ文を 1 行出す（無い・常駐が立っていなければ何も出さない）
+func (c claudeRefreshDueCmd) Run() error {
+	claudeDev()
+	refreshDue(os.Stdout, c.Session, runningAPI("api/ai/refresh-due"))
+	return nil
+}
+
+// claudeDev は、Claude Code が開いているプロジェクトが matomezu のリポジトリなら、開発の常駐を使い（起動し直すことがある）、その根を返す。
+// monitor には ProjectDirEnv が渡らないので、無ければ今いるフォルダ（Claude Code はプロジェクトのフォルダで立てる）で見る
+func claudeDev() string {
+	root := devRoot(claudeProjectDir())
+	if root != "" {
+		useDev(root)
+	}
+	return root
+}
+
+// claudeProjectDir は、Claude Code が開いているプロジェクトのフォルダ（ProjectDirEnv、無ければ今いるフォルダ）
+func claudeProjectDir() string {
+	if d := os.Getenv(claudelaunch.ProjectDirEnv); d != "" {
+		return d
+	}
+	d, _ := os.Getwd()
+	return d
+}
+
+type claudeMCPCmd struct {
+	// ReloadStamp は、プラグインを入れる側が .mcp.json の引数に書いた印（読まない。印が変わると、/reload-plugins が MCP のプロセスを新しい本体で立て直す）
+	ReloadStamp string `name:"reload-stamp" help:"The stamp the plugin's installer writes, so that /reload-plugins starts this MCP again when the plugin or matomezu changed (not read)."`
+}
+
+// Run は、Claude Code の MCP を出す
+func (claudeMCPCmd) Run() error {
+	c := claudeMCP(sessionEndsWith(claudelaunch.SessionEndsWith))
+	if root := claudeDev(); root != "" {
+		c.serverFlags = devServerFlags(root)
+	}
+	return c.Run()
+}
+
+// claudeMCP は、Claude Code の MCP の mcp コマンド（endsWith は --session-ends-with の値）。Claude Code が渡すセッション id と、起動のされ方から決めた AI の UI を添える
+func claudeMCP(endsWith string) mcpCmd {
+	return mcpCmd{SessionEndsWith: endsWith, Session: os.Getenv(claudelaunch.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudelaunch.AiUi(os.Getenv(claudelaunch.EntrypointEnv))}
+}
+
+type claudeHookCmd struct {
+	Prompt     claudePromptCmd     `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
+	Model      claudeModelCmd      `cmd:"" help:"SessionStart and PostModelSwitch: tell matomezu the session's model."`
+	Permission claudePermissionCmd `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking."`
+	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu how much context the session uses, and keep the turn going once when the session's AI must write a handoff page first (refresh-request) or be told its conversation could not be cleared."`
+	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse: tell matomezu how much context the session uses, read from its transcript (prints nothing)."`
+}
+
+type claudeStopCmd struct{}
+
+// Run は、ターンの終わりに、作業名を ADE のワークスペースの表示名に書き、コンテキストの量を知らせ、AI がする事が残っていればターンを止めずに続けさせる
+func (claudeStopCmd) Run() error {
+	claudeDev()
+	hook := stdinHook()
+	hook.Host = hookHost(claudelaunch.HooksSendHost)
+	hookStop(hook)
+	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
+	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"))
+	return nil
+}
+
+type claudeContextUseCmd struct{}
+
+// Run は、ツールを使ったあとに、コンテキストの量を知らせる
+func (claudeContextUseCmd) Run() error {
+	claudeDev()
+	hook := stdinHook()
+	hook.Host = hookHost(claudelaunch.HooksSendHost)
+	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
+	return nil
+}
+
+// claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と物差しを読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
+func claudeContextUse(hook hookInput) (contextUse, bool) {
+	project := os.Getenv(claudelaunch.ProjectDirEnv)
+	if project == "" {
+		project = hook.Cwd
+	}
+	u := claudelaunch.ReadContextUse(hook.TranscriptPath, project, claudelaunch.ConfigDir(), os.Getenv)
+	if u == claudelaunch.NoContextUse {
+		return contextUse{}, false
+	}
+	return contextUse{Used: u.Used, AIScale: u.AIScale}, true
+}
+
+type claudePromptCmd struct {
+	// Refreshable は、フックを呼ぶプラグインが、リフレッシュリクエストを受けて会話を空にする部品（mod）を持つ（プラグインの hooks.json が渡す。同じ版のプラグインが名乗りと空にする事を揃えて持つ）
+	Refreshable bool `help:"The plugin calling this hook clears the conversation on a refresh request (its mod), so tell matomezu the session can be refreshed."`
+	// Reloadable は、フックを呼ぶプラグインの mod が、ターンの終わりに matomezu claude-code reload-due を訊いて、自分で /reload-plugins を打つ（名乗りと読み直す事を同じ版のプラグインが揃えて持つ）
+	Reloadable bool `help:"The plugin calling this hook reloads itself (its mod runs /reload-plugins when matomezu claude-code reload-due says so)."`
+	// ReloadStamp・RestartStamp は、プラグインを入れる側が、入れた写しの hooks.json に書いた印（会話が読み込んだ物。claudelaunch.CompareStamps）
+	ReloadStamp  string `name:"reload-stamp" help:"The stamp of what /reload-plugins loads, written by the plugin's installer (compared with the installed plugin's)."`
+	RestartStamp string `name:"restart-stamp" help:"The stamp of what only a restart loads (the monitor), written by the plugin's installer."`
+}
+
+// Run は、ターンの始まりを知らせ、待つアノテーションを添える
+func (c claudePromptCmd) Run(call partCall) error {
+	claudeDev()
+	hookPrompt(promptClient{
+		mismatch:    call.newerPart(),
+		host:        hookHost(claudelaunch.HooksSendHost),
+		titled:      claudelaunch.HookSetsTitle,
+		woken:       claudelaunch.Woken,
+		thread:      claudelaunch.ChatThread,
+		refreshable: c.Refreshable,
+		update:      c.update(),
+	})
+	return nil
+}
+
+// update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら Fix が空）
+func (c claudePromptCmd) update() updateReport {
+	installed, ok := claudelaunch.InstalledStamps(claudelaunch.ConfigDir(), os.Getenv(claudelaunch.PluginRootEnv))
+	if !ok {
+		return updateReport{}
+	}
+	switch u := claudelaunch.CompareStamps(claudelaunch.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, installed, c.Reloadable); u {
+	case claudelaunch.UpdateReload, claudelaunch.UpdateRestart:
+		return updateReport{Fix: string(u), Installed: installed.Key()}
+	default:
+		return updateReport{}
+	}
+}
+
+type claudeModelCmd struct{}
+
+// Run は、セッションのモデルとコンテキストの量を知らせる
+func (claudeModelCmd) Run() error {
+	claudeDev()
+	hook := stdinHook()
+	hook.Host = hookHost(claudelaunch.HooksSendHost)
+	hookModel(hook)
+	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
+	return nil
+}
+
+type claudePermissionCmd struct{}
+
+// Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える（常駐を使わない）
+func (claudePermissionCmd) Run() error {
+	permission(os.Stdout, stdinHook())
+	return nil
+}
+
+type claudeWatchCmd struct {
+	Via string `enum:"monitor,mod" default:"monitor" help:"Who reads the lines: monitor (the plugin's monitor) or mod (the plugin's mod, which runs this only where the monitor is not started; it prints nothing outside Claude Desktop)."`
+}
+
+// Run は、このセッションへの起こす知らせを 1 行ずつ出す。送り先エッジは、たどった AI のプログラムと、Claude Code が立てたときのセッション id
+// （Windows では、monitor から AI のプログラムまでたどれないことがある。そのときはセッション id だけで合わせる）
+func (c claudeWatchCmd) Run() error {
+	claudeDev()
+	w := watchCmd{Host: hostProcess(), Session: os.Getenv(claudelaunch.SessionEnv), MaxLine: claudelaunch.MaxLine, MaxNotice: claudelaunch.MaxNotice, Gap: claudelaunch.Gap}
+	if c.Via == "mod" {
+		if !claudelaunch.ModWakes(os.Getenv(claudelaunch.EntrypointEnv)) {
+			return nil
+		}
+		w.MaxLine, w.MaxNotice, w.Gap, w.Escaped = claudelaunch.ModMaxLine, claudelaunch.ModMaxNotice, claudelaunch.ModGap, claudelaunch.ModEscaped
+	}
+	if w.Host == "" && w.Session == "" {
+		return nil
+	}
+	return w.Run()
+}

@@ -470,11 +470,12 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   storage: [],
   plugin: [],
   engine: ["plugin"],
-  server: ["aiwire", "engine", "firewall", "peer", "plugin", "storage"],
+  server: ["aiwire", "engine", "firewall", "peer", "plugin", "process", "storage"],
   mcp: ["aiwire"],
   home: [],
   browser: [],
   aiwire: [],
+  process: [],
   peer: [],
   firewall: [],
 }
@@ -499,6 +500,15 @@ test("Go のパッケージは internal の下と、実行ファイルの入口�
     /"github\.com\/umaxyon\/matomezu\/clients\//.test(readFileSync(f, "utf8")),
   )
   expect(readsClients).toEqual([])
+})
+
+// cmd/matomezu の AI の側のコマンド（フック・MCP・watch）は server を読まない（共に使う物は aiwire・process）。読むのは常駐を立てる所だけ
+test("cmd/matomezu で internal/server を読むのは、常駐を立てる所（serve.go・hosts.go）だけ", () => {
+  const dir = join(ROOT, "cmd/matomezu")
+  const readsServer = readdirSync(dir)
+    .filter(f => f.endsWith(".go") && !f.endsWith("_test.go"))
+    .filter(f => /"github\.com\/umaxyon\/matomezu\/internal\/server"/.test(readFileSync(join(dir, f), "utf8")))
+  expect(readsServer.sort()).toEqual(["hosts.go", "serve.go"])
 })
 
 test("Go の internal のパッケージは、決めたパッケージだけを読む", () => {
