@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
+import { VISITOR } from "../../web/src/core/actor"
 import { putPage } from "../../web/src/core/book"
 import { defineAction } from "../../web/src/core/def/action"
 import { definePageType } from "../../web/src/core/def/page-type"
@@ -65,6 +66,19 @@ test("取り込んだ追加プラグインを use で足すと組み直し、作
   expect(instance.state.getState().unreadable).toEqual([])
   const perform = instance.actions.perform as unknown as (id: string, args: unknown, on: { book: string }) => unknown
   expect(perform("notes:rename", { page: "p1", title: "新" }, { book: "n1" })).toEqual({ ok: true, result: {} })
+})
+
+test("ビジターの窓の store は、use で組み直してもビジターのまま（行う者は窓で決まり、組み直しで利用者に戻らない）", () => {
+  const instance = shown(
+    createMatomezu({
+      plugins: BUILTIN,
+      controlCenter: BUILTIN_CONTROL_CENTER,
+      saved: savedRows([saved]),
+      actor: VISITOR,
+    }),
+  )
+  instance.use([notes])
+  expect(instance.state.getState().actor).toEqual(VISITOR)
 })
 
 // use が投げた error（投げなければ null）

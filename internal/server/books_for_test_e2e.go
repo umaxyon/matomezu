@@ -34,6 +34,13 @@ func routesForTest(mux *http.ServeMux, o Options) {
 	mux.Handle("POST /api/cookie-code-for-test", sameOrigin(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"code": o.Cookies.NewCode()})
 	}))
+	// ビジターの画面 cookie を置く（画面コードを受け付ける口は LAN の待ち受けにしか無いので、テストでは手元の待ち受けでここから受ける）
+	mux.Handle("GET /api/visitor-cookie-for-test", sameOrigin(func(w http.ResponseWriter, r *http.Request) {
+		code, _ := o.Cookies.NewBrowserCode(CookieRoleVisitor)
+		secret, _ := o.Cookies.RedeemBrowserCode(code, visitOf(r))
+		setScreenCookie(w, r, secret)
+		writeJSON(w, map[string]any{"ok": true})
+	}))
 }
 
 // booksForTest は、PUT /api/books-for-test/{id}（ブックを丸ごと置く。アクションも認可も通さない、テストの用意だけの入口）の処理
