@@ -13,13 +13,13 @@ import {
   attachedTo,
   BASE_TARGETS,
   changesBookOnly,
-  isInStageEntry,
+  isInOutermost,
   isOnPage,
   NO_CONTROL_CENTER,
 } from "./def/action"
 import type { ControlCenterDef } from "./def/control-center"
 import type { PageTypeDef } from "./def/page-type"
-import type { PageWhere, PermissionQuery, PlaceEntry, PlaceFolder, Referred } from "./def/permission"
+import type { PageWhere, PermissionQuery, PlaceEntry, PlaceFolder, ReferredRecord } from "./def/permission"
 import type { Where } from "./def/permission-scope"
 import type { SubjectDef } from "./def/subject"
 import { type Folder, type PageMeta, pageMetaOf } from "./folders"
@@ -78,7 +78,7 @@ export type Query =
       where?: Where
       actor: Actor
       // レコードが対象のアクションの宛先のレコード（作るなら none）と、そのレコードが指すほかのレコード。認可ステップは record があるときに見る
-      record?: { record: unknown; refs: readonly Referred[] }
+      record?: { record: unknown; refs: readonly ReferredRecord[] }
       // ブックの中でなく、ページそのもので問うときのページ（ブックの外のページか、ブックの外のバインダの中のページか、作るページ）。認可ステップには kind "page" で問い、
       // ブック・ページ・アノテーションが対象のアクションを使えるかは、そのページのタイプで決める
       page?: AskedPage
@@ -148,7 +148,7 @@ export function actionQuery(
 ): Query {
   const target = catalog.actions.get(action)?.target
   const base = { kind: "action" as const, action, actor }
-  if (on === undefined || !isInStageEntry(target)) return base
+  if (on === undefined || !isInOutermost(target)) return base
   if (target === "book" && !("book" in on)) return base
   return openedQuery(action, on, actor, where)
 }
@@ -381,7 +381,7 @@ function action(
               ctx,
             )
           : []
-  if (isInStageEntry(def.target))
+  if (isInOutermost(def.target))
     return book
       ? decide([known, visitorLocal, userOnly, participation, ...permitted, ...placeSteps(catalog, def, book, where)])
       : page

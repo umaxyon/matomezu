@@ -12,7 +12,7 @@ import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } 
 import { icon } from "../utils/icon"
 import { LIBRARY_REDO, LIBRARY_UNDO } from "./commands"
 import styles from "./LibraryView.module.css"
-import type { LibraryRow } from "./outline"
+import type { LibraryRow } from "./library-rows"
 import { LIBRARY_OPEN, LIBRARY_REFERENCE_CHOOSE } from "./screen"
 import { DOCUMENTS, WORKROOMS } from "./system-folders"
 

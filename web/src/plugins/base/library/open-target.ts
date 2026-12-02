@@ -6,7 +6,7 @@ import { type Folder, type Folders, TRASH_ID } from "../../../core/folders"
 import { atOutsidePagePlace, foldersOver, inTrash } from "../../../core/folders-tree"
 import type { MatomezuState } from "../../../store/state"
 import type { Workdesk } from "../participant/workdesks"
-import { type LibraryRow, NO_TITLE } from "./outline"
+import { type LibraryRow, NO_TITLE } from "./library-rows"
 import { bookOfReference } from "./reference-entries"
 import { pathTo } from "./tree"
 import { deskBookRowId, deskPlaceOf, deskRowId, deskTitleOf, GONE, isDeskRow, NO_DESKS } from "./workdesk-rows"
@@ -18,7 +18,7 @@ function outsideBinderOver(folders: Folders, page: string): Folder | undefined {
   return above.some(f => f.folderRole === "book") ? undefined : near
 }
 
-// 開いている物 entry（ブック・ブックの外のバインダ・ブックの外のページ）の、書庫の画面の上の置き場所: 右の枠に出すフォルダ folder（作業机とその下の行の id も）、
+// 開いている物 entry（ブック・ブックの外のバインダ・ブックの外のページ）の、書庫の画面の上の置き場所: 中身の一覧に出すフォルダ folder（作業机とその下の行の id も）、
 // そこで選ぶ行 picked、パンくず path（folder までの id の列）。ブックの外のバインダの中のページは、そのバインダの行。
 // ワーカーブックは、それを映している作業机（desksOf が出す。2 つあれば先頭）の下のブックの行。作業机に映っていないバックヤードの中の物・ゴミ箱の中の物・書庫の表に無い物は NO_LIBRARY_PLACE
 export interface LibraryPlace {
