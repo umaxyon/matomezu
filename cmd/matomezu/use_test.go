@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -270,7 +271,7 @@ func TestCounterpartCommand(t *testing.T) {
 
 // WSL が NAT モードなら、Windows の常駐に届かないので、use windows は断る
 func TestCounterpartWindowsRefusesNATNetworking(t *testing.T) {
-	if !onWSL() {
+	if !browser.OnWSL() {
 		t.Skip("only on WSL")
 	}
 	dir := t.TempDir()

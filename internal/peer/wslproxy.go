@@ -228,7 +228,7 @@ func (p *wslProxy) listen(l wslListenAsk) {
 	ln, err := net.Listen("tcp4", net.JoinHostPort(p.bind(), strconv.Itoa(l.Port)))
 	if err != nil {
 		failed := WSLProxyListen
-		if portTaken(err) {
+		if PortTaken(err) {
 			failed = WSLProxyPortInUse
 		}
 		fmt.Fprintln(os.Stderr, "wsl-proxy: could not listen:", err)
@@ -252,7 +252,7 @@ func (p *wslProxy) listenScreen(l wslListenAsk) {
 	ln, err := net.Listen("tcp4", net.JoinHostPort(p.bind(), strconv.Itoa(l.Port)))
 	if err != nil {
 		failed := WSLProxyListen
-		if portTaken(err) {
+		if PortTaken(err) {
 			failed = WSLProxyPortInUse
 		}
 		fmt.Fprintln(os.Stderr, "wsl-proxy: could not listen for the screen:", err)
