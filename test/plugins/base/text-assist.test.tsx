@@ -1,4 +1,4 @@
-// 入力補助パネル（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（補助を足すプラグインが textAssistCommand で作ったコマンド）で補助を開き、
+// 入力補助パネル（base/text の assist.tsx・TextField.tsx・text-target.tsx・focus.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（補助を足すプラグインが textAssistCommand で作ったコマンド）で補助を開き、
 // パネルから挿した字は書く所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の入力サジェストは ↓・Enter で選び、前の字を置き換える
 
 import { afterEach, expect, test } from "bun:test"
