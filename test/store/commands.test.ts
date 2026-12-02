@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { USER } from "../../web/src/core/actor"
 import { NO_STATE } from "../../web/src/core/def/plugin-state"
 import { defineMessages } from "../../web/src/core/i18n/messages"
 import { screenOf } from "../../web/src/core/window"
@@ -55,7 +54,6 @@ describe("コマンドを出すかは、呼んだ場所の様子で決まる", (
     const ctx = screenCommandContext(
       store.catalog.core,
       store.controlCenter,
-      USER,
       state.getState(),
       center,
       "@matomezu/base:settings-open",
@@ -71,7 +69,6 @@ describe("コマンドを出すかは、呼んだ場所の様子で決まる", (
       screenCommandContext(
         store.catalog.core,
         store.controlCenter,
-        USER,
         state.getState(),
         "s1",
         "@matomezu/base:settings-open",

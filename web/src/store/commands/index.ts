@@ -27,7 +27,7 @@ import {
   type WindowState,
   workspaceOf,
 } from "../../core/window"
-import { stageView, toolOf } from "../../core/workspace"
+import { stageView, toolOf, usableIn } from "../../core/workspace"
 import { NO_DIALOG } from "../dialogs"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
@@ -94,7 +94,6 @@ export type Defs = Assembled & { readonly actor: Actor }
 export function screenCommandContext(
   catalog: CoreCatalog,
   controlCenter: string | typeof NO_CONTROL_CENTER,
-  actor: Actor,
   state: MatomezuState,
   at: string,
   command: string,
@@ -106,7 +105,6 @@ export function screenCommandContext(
   const ctx: ScreenCommandContext = {
     catalog,
     controlCenter,
-    actor,
     screen: calledScreen(screen),
     arrangement: { id: win.arrangement },
     settings,
@@ -161,8 +159,9 @@ export function commandContext(
     withScreenFrame(
       withWorkspace(
         {
-          ...screenCommandContext(catalog, controlCenter, actor, state, stageId, command),
+          ...screenCommandContext(catalog, controlCenter, state, stageId, command),
           stage: stageView(catalog, stage, toolOf(catalog, workspace, stageId, state, actor)),
+          toolUsable: usableIn(catalog, stage, state, actor),
           book,
           outsideBinder: (entry?.kind === "binder" && outsideBinderIn(state, entry.id)) || NO_OUTSIDE_BINDER,
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
@@ -214,7 +213,6 @@ function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId 
       ctx: screenCommandContext(
         defs.catalog.core,
         defs.controlCenter,
-        defs.actor,
         state,
         at,
         id,

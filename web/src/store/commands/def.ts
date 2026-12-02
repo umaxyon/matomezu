@@ -1,7 +1,6 @@
 // コマンドの定義: 画面の入口。ボタン・メニュー・キーなどから id で呼ぶ。
 // データを変えるのはアクションで、コマンドは store の操作（ステージ・ダイアログ・アクション）を呼ぶだけ
 
-import type { Actor } from "../../core/actor"
 import type { Annotation } from "../../core/annotation"
 import type { ActionId, ActionTable, CommandExtras, ContextMenuId, ContextMenuTable, MenuId } from "../../core/catalog"
 import type { Clipboard, ClipboardUse } from "../../core/clipboard"
@@ -89,7 +88,6 @@ export interface CalledScreen {
 export interface ScreenCommandContext {
   catalog: CoreCatalog
   controlCenter: string | typeof NO_CONTROL_CENTER // インスタンスのコントロールセンターの定義の id（無ければ NO_CONTROL_CENTER）
-  actor: Actor // この窓でアクションを行う者（利用者か、ビジターの窓ならビジター）
   screen: CalledScreen // 呼ばれた場所のスクリーン（スクリーンの外から呼ばれたら、カレントスクリーン）
   arrangement: { id: string } // 窓のスクリーンアレンジメントの定義の id（値は並べるスクリーンを名指すので持たない）
   settings: Settings
@@ -117,6 +115,7 @@ export { NO_PAGE }
 // ステージから呼ぶコマンド（defineCommand）が受け取る、呼ばれた場所の様子
 export interface CommandContext extends ScreenCommandContext {
   stage: StageView // 呼ばれた場所のステージ（読むだけ。見た目の useStage と同じ）
+  toolUsable(tool: string): boolean // この窓が、そのステージで開いている物のページで、道具 tool を使えるか
   book: Book | typeof NO_BOOK // そのステージで開いているブック（開いている物がブックでなければ NO_BOOK）
   outsideBinder: BinderEntry | typeof NO_OUTSIDE_BINDER // そのステージで開いているブックの外のバインダ（中のページごと。開いている物がブックの外のバインダでなければ NO_OUTSIDE_BINDER）
   page: ItemPage | typeof NO_PAGE // そのステージで開いているページ（ブックの中でも外でも。ページを開いていなければ NO_PAGE）
