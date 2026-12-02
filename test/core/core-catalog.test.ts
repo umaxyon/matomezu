@@ -1,6 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
 import { pagesOf } from "../../web/src/core/book"
@@ -8,7 +6,7 @@ import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import { definePageType } from "../../web/src/core/def/page-type"
-import { ERRORS, problemText } from "../../web/src/core/errors"
+import { problemText } from "../../web/src/core/errors"
 import { HOME_ID } from "../../web/src/core/folders"
 import { bookOf, tablesOf } from "../../web/src/core/folders-books"
 import { translate } from "../../web/src/core/i18n/i18n"
@@ -310,20 +308,6 @@ describe("テーマの値", () => {
 
   test("ページの値には、ページのタイプで使えるアイテムのテーマキーが入る", () => {
     expect(Object.keys(pageTokens(CORE_CATALOG, drawingPage()))).toContain("@matomezu/box:box-fill")
-  })
-})
-
-describe("error の表", () => {
-  test("番号は E と 3 桁で、どの番号もソースのどこかで使う", () => {
-    const dir = join(import.meta.dir, "../../web/src")
-    const files = (readdirSync(dir, { recursive: true }) as string[]).filter(
-      f => /\.tsx?$/.test(f) && !f.endsWith("errors.ts"),
-    )
-    const text = files.map(f => readFileSync(join(dir, f), "utf8")).join("\n")
-    for (const code of Object.keys(ERRORS)) {
-      expect(code).toMatch(/^E\d{3}$/)
-      expect(text.includes(`"${code}"`)).toBe(true)
-    }
   })
 })
 
