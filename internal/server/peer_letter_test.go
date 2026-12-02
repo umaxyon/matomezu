@@ -113,7 +113,7 @@ func TestTheSameLetterEnvelopeIsReceivedOnce(t *testing.T) {
 	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	env := Envelope{
-		ID: "e1", From: Address{Host: a.selfHostID()}, To: Address{Host: b.selfHostID()}, Sender: "user", Plugin: "@matomezu/base",
+		ID: "e1", From: WorkroomAddress{Host: a.selfHostID()}, To: WorkroomAddress{Host: b.selfHostID()}, Sender: "user", Plugin: "@matomezu/base",
 		Receiver: &engine.ReceiverDestination{Receiver: "@matomezu/base:mail-receive"}, Args: json.RawMessage(`{"title":"二度","body":""}`),
 	}
 	answers := make(chan MessageSent, 3)
@@ -141,8 +141,8 @@ func TestOnlyUnattendedReceiversSkipTheWindowCheck(t *testing.T) {
 	b.mu.Lock()
 	b.windowsGoneAt = time.Now().Add(-2 * windowGrace)
 	b.mu.Unlock()
-	to := Address{Host: b.selfHostID()}
-	from := Address{Host: a.selfHostID()}
+	to := WorkroomAddress{Host: b.selfHostID()}
+	from := WorkroomAddress{Host: a.selfHostID()}
 	mail := &engine.ReceiverDestination{Receiver: "@matomezu/base:mail-receive"}
 	if !b.unattendedReceiver(Envelope{Receiver: mail}) {
 		t.Fatal("mail-receive is not an unattended receiver")

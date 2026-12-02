@@ -19,7 +19,7 @@ test("開いたときのブックとページを開いている間だけ、開�
   expect(stillOn(OPEN, { opened: NOTHING_OPENED })).toBe(false)
 })
 
-test("開いている間は、開いたステージの列が 1・もう片方が 0。閉じていれば分けた割合", () => {
+test("開いている間は、開いたステージが 1・もう片方が 0。閉じていれば分けた割合", () => {
   expect(columnGrow("s1", 0, "s2", 0.3)).toBe(0)
   expect(columnGrow("s2", 1, "s2", 0.3)).toBe(1)
   expect(columnGrow("s1", 0, null, 0.3)).toBe(0.3)

@@ -34,7 +34,7 @@ import {
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { CORNER_STATUS_ORDER } from "./corner-status"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
-import { HISTORY_KEYS, HISTORY_RESTORE, REDO, UNDO } from "./history"
+import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
@@ -667,7 +667,7 @@ export const BASE = defineBuiltin(
       TRASH_EMPTY,
       LIBRARY_REVERT,
       SETTINGS_SET,
-      HISTORY_RESTORE,
+      HISTORY_REVERT,
       NOTE_ADD,
       NOTE_UPDATE,
       NOTE_READ,
@@ -1047,7 +1047,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-revert": typeof LIBRARY_REVERT
     "@matomezu/base:trash-empty": typeof TRASH_EMPTY
     "@matomezu/base:settings-set": typeof SETTINGS_SET
-    "@matomezu/base:history-revert": typeof HISTORY_RESTORE
+    "@matomezu/base:history-revert": typeof HISTORY_REVERT
     "@matomezu/base:note-add": typeof NOTE_ADD
     "@matomezu/base:note-update": typeof NOTE_UPDATE
     "@matomezu/base:note-read": typeof NOTE_READ
@@ -1313,9 +1313,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:wide-search-words": typeof WIDE_SEARCH_WORDS_KEY_SCOPE // 横断検索の検索語のテキストFormの中のキー
     "@matomezu/base:note-text": typeof NOTE_TEXT_KEY_SCOPE // 右サイドパネルの伝言のテキストFormの中のキー
     "@matomezu/base:library-tree": typeof LIBRARY_TREE_KEY_SCOPE // 書庫の画面のツリーの中にフォーカスがある間のキー
-    "@matomezu/base:library-contents": typeof LIBRARY_CONTENTS_KEY_SCOPE // 書庫の画面の右の枠の中身の中にフォーカスがある間のキー
+    "@matomezu/base:library-contents": typeof LIBRARY_CONTENTS_KEY_SCOPE // 書庫の画面の中身の一覧の中にフォーカスがある間のキー
     "@matomezu/base:library-tree-around": typeof LIBRARY_TREE_AROUND_KEY_SCOPE // 書庫の画面のツリーの、行の外にフォーカスがある間のキー（矢印だけ）
-    "@matomezu/base:library-contents-around": typeof LIBRARY_CONTENTS_AROUND_KEY_SCOPE // 書庫の画面の右の枠の中身の、行の外にフォーカスがある間のキー（矢印だけ）
+    "@matomezu/base:library-contents-around": typeof LIBRARY_CONTENTS_AROUND_KEY_SCOPE // 書庫の画面の中身の一覧の、行の外にフォーカスがある間のキー（矢印だけ）
     "@matomezu/base:library-found": typeof LIBRARY_FOUND_KEY_SCOPE // 書庫の画面の検索の結果の中にフォーカスがある間のキー
     "@matomezu/base:library": typeof LIBRARY_KEY_SCOPE // 書庫の画面の中にフォーカスがある間のキー
     "@matomezu/base:library-screen": typeof LIBRARY_SCREEN_KEY_SCOPE // 書庫のスクリーンの中にフォーカスがある間のキー

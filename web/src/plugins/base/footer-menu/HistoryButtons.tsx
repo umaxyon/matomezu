@@ -5,7 +5,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useUiCatalog } from "../../../ui/store-context"
 import { REDO, UNDO } from "../history"
 import { kit } from "../kit"
-import styles from "../utils/FooterButtons.module.css"
+import styles from "../utils/FooterMenuButtons.module.css"
 
 export function HistoryButtons() {
   if (!useCommand(UNDO.id).shown) return null
