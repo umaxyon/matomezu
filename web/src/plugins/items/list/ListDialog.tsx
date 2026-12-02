@@ -8,15 +8,8 @@
 // 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集はリストの項目を書き換える（item-update）
 
 import { useCallback, useEffect, useId, useState } from "react"
-import {
-  type ItemProps,
-  type MessageKey,
-  NO_DIALOG_PREVIEW,
-  NO_ITEM,
-  NO_OUTERMOST,
-  type ShapeAddArgs,
-} from "../../../plugin-api"
-import { type DialogProps, useActions, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
+import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST, type ShapeAddArgs } from "../../../plugin-api"
+import { type DialogProps, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
 import {
   ActionButton,
@@ -36,6 +29,7 @@ import {
   SelectButton,
   Switch,
   SwitchPanel,
+  useDialogPreview,
   useOutermostOf,
   usePageTheme,
   usePageThemes,
@@ -98,19 +92,20 @@ export function EditListDialog({ args, onClose }: DialogProps<{ page: string; it
   const pageTheme = usePageTheme()
   const item = useItem(args.page, args.item, LIST.id)
   const found = item === NO_ITEM ? undefined : item
-  const { previewDialog } = useActions()
+  const show = useDialogPreview<Look>(args.item)
   const perform = usePerform()
   // 行の高さの下書き（rowLines）は、行の行数を書き換えた行の並びとして見せる（項目の下書きを当てたリストで数える）
   const preview = useCallback(
     (look: Look | null, rowLines?: RowsLines) => {
-      if (!look || outermost === NO_OUTERMOST || !found) return previewDialog(NO_DIALOG_PREVIEW)
-      const content =
+      if (!look || !found) return show(null)
+      show(
+        look,
         rowLines === undefined
           ? undefined
-          : { children: withRowLines({ ...found, props: { ...found.props, ...look } }, rowLines).children }
-      previewDialog({ outermost, item: args.item, props: look, ...(content ? { content } : {}) })
+          : { children: withRowLines({ ...found, props: { ...found.props, ...look } }, rowLines).children },
+      )
     },
-    [outermost, args.item, found, previewDialog],
+    [found, show],
   )
   if (outermost === NO_OUTERMOST || !found) return null
   const rows: readonly ListRow[] = found.children ?? []

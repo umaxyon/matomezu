@@ -22,6 +22,7 @@ export {
   siblingsOf,
 } from "./lineup"
 export { changeWithLock } from "./lock"
+export { MOTION_MS } from "./motion-ms"
 export { hasOpenedPage, stagePageId } from "./opened-page"
 export { actionsOfPage } from "./page-actions"
 export { toPaperDelta } from "./paper-delta"
