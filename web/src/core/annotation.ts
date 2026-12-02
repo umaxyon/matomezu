@@ -174,7 +174,7 @@ export function annotationsForAi(
 }
 
 // AI に見せる結び付く物: id か、その字 quote を添えたスパン
-export type AiAnchor = string | (TextSpan & { quote: string })
+type AiAnchor = string | (TextSpan & { quote: string })
 
 // AI に見せる結び付く物 anchor（スパンなら、ページ page のその字を quote に添える）
 function quoted(page: ItemPage, anchor: Anchor): AiAnchor {

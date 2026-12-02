@@ -1,4 +1,5 @@
-// 字のアンカー（ビューが字を描く要素。stand/anchors.tsx の useAnchorTextRef）の、引き方の形と、描いた字とページの今の字の位置を照らす所
+// 字のアンカー（ビューが字を描く要素。stand/anchors.tsx の useAnchorTextRef）の、引き方の形と、描いた字とページの今の字の位置を照らす所。
+// 字の変わる前と今とでスパンを写す carrySpan は、書きかけの伝言のスパンも使う
 import { followSpan, GONE, type TextSpan, textChanges } from "../../../core/text-span"
 
 // 字のアンカー: ビューが字を描く要素の上の、スパン ⇔ Range の引き方（フィールド 1 つ分）と、スタンドの立て方
@@ -24,16 +25,11 @@ export type HeldText = AnchorText & {
 // 要素 el の字のアンカー drawn を、ページの今の字 now と照らす形にする（違いは使うときに 1 回だけ求める）
 export function heldText(el: Element, drawn: AnchorText, now: string): HeldText {
   const there = once(() => textChanges(now, drawn.text))
-  const back = once(() => textChanges(drawn.text, now))
   return {
     ...drawn,
     el,
     toDrawn: span => (now === drawn.text ? span : followSpan(span, there())),
-    toNow: span => {
-      if (now === drawn.text) return span
-      const at = followSpan(span, back())
-      return at !== GONE && now.slice(at.start, at.end) === drawn.text.slice(span.start, span.end) ? at : GONE
-    },
+    toNow: span => carrySpan(span, drawn.text, now),
   }
 }
 
@@ -44,4 +40,11 @@ function once<T>(make: () => T): () => T {
     if (!made) made = { value: make() }
     return made.value
   }
+}
+
+// 字 before の上のスパン span を、字 now の上へ写す（字が変わっていなければそのまま。写した所の字が span の字と違えば GONE）
+export function carrySpan(span: TextSpan, before: string, now: string): TextSpan | typeof GONE {
+  if (before === now) return span
+  const at = followSpan(span, textChanges(before, now))
+  return at !== GONE && now.slice(at.start, at.end) === before.slice(span.start, span.end) ? at : GONE
 }
