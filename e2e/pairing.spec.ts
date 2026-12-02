@@ -195,3 +195,49 @@ test("ペアリングしたホストの行に、常駐が受けた相手のア�
   })
   await expect(row.locator(`img[src='api/assets/${asset}']`)).toHaveCount(1)
 })
+
+test("ホストの詳しい所は、届いた指示を 1 行に並べ、収まらない幅では中をスクロールして最後の行（プラグインメッセージの許可）まで見せる", {
+  tag: "@net",
+}, async ({ page }) => {
+  await connectHosts(page)
+  await page.request.post("/api/perform", {
+    data: {
+      actions: [
+        {
+          action: "@matomezu/network:paired-host-add",
+          args: {
+            hostId: "a1c9".repeat(16),
+            name: "teshimamasanobunoMacBook-Air.local",
+            userName: "mac_uma",
+            addr: "192.168.11.20:7240",
+          },
+          lang: "ja",
+          now: NOW,
+        },
+      ],
+    },
+  })
+  await page.getByRole("button", { name: /^つながっていない ?mac_uma$/ }).click()
+  const head = page.getByText(/から届いた指示:$/)
+  const allow = page.getByText("プラグインメッセージを許可する:")
+  // 詳しい所の枠と、その中の最後の行（許可の行）の、見えている上下
+  const bounds = () =>
+    allow.evaluate(el => {
+      const row = el.parentElement!.getBoundingClientRect()
+      const frame = el.parentElement!.parentElement!.getBoundingClientRect()
+      return { rowTop: row.top, rowBottom: row.bottom, frameTop: frame.top, frameBottom: frame.bottom }
+    })
+  // 広い窓: 届いた指示の文言と選ぶボタンは 1 行に並び、最後の行は枠の内に収まる
+  const ai = page.getByRole("radio", { name: /^AI の指示:/ })
+  const headBox = (await head.boundingBox())!
+  const aiBox = (await ai.boundingBox())!
+  expect(Math.abs(headBox.y + headBox.height / 2 - (aiBox.y + aiBox.height / 2))).toBeLessThan(6)
+  let b = await bounds()
+  expect(b.rowBottom).toBeLessThanOrEqual(b.frameBottom + 0.5)
+  // 狭い窓: 行が折り返して枠に収まらなくても、枠の中をスクロールすれば最後の行が枠の内に見える（はみ出して切れない）
+  await page.setViewportSize({ width: 760, height: 800 })
+  await allow.locator("..").scrollIntoViewIfNeeded()
+  b = await bounds()
+  expect(b.rowTop).toBeGreaterThanOrEqual(b.frameTop - 0.5)
+  expect(b.rowBottom).toBeLessThanOrEqual(b.frameBottom + 0.5)
+})
