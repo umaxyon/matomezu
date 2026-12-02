@@ -3,7 +3,7 @@
 import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
-import { paper } from "./helpers/paper"
+import { items, paper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
 async function flowchartBook(page: Page) {
@@ -47,7 +47,7 @@ test("図面のパネルのシェイプを置くと、絵の足元にキャプ�
   const add = page.getByRole("dialog", { name: "絵の追加" })
   await add.getByLabel("キャプション").fill("利用者")
   await add.getByRole("button", { name: "追加" }).click()
-  const item = page.locator("[data-item]").first()
+  const item = items(page).first()
   await expect(item.locator('[data-part="figure"]').first()).toBeVisible()
   await expect(item).toContainText("利用者")
   const grips = item.locator("[data-grip]")

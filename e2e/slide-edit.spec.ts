@@ -1,7 +1,7 @@
 // 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・線の端点
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
-import { onPaper, paper } from "./helpers/paper"
+import { items, onPaper, paper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
 const ellipse = (id: string, x: number) => ({
@@ -40,7 +40,7 @@ async function at(page: Page, x: number, y: number) {
   return { x: origin.x + x * z, y: origin.y + y * z, z }
 }
 
-const order = (page: Page) => page.locator("[data-item]").evaluateAll(els => els.map(e => e.getAttribute("data-item")))
+const order = (page: Page) => items(page).evaluateAll(els => els.map(e => e.getAttribute("data-item")))
 
 test("右クリックのメニューで重なり順を変えられ、選んだ物を消すのもここから", async ({ page }) => {
   await openFirstBook(page)

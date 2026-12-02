@@ -2,25 +2,17 @@
 import { pageIn } from "./books"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { TO_TEXT_START } from "./helpers/keys"
-import { addFromTabs, newBook } from "./helpers/new-book"
+import { addPage, newMarkdownBook } from "./helpers/new-book"
 import { backToBook, openGeneral, openSettings, settingsDialog } from "./helpers/settings"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook, urlStages } from "./helpers/url"
-
-// ブックを作り、マークダウンのページを 1 つ作る
-async function markdownBook(page: Page) {
-  await openFirstBook(page)
-  const add = await newBook(page, "メモ", "マークダウン")
-  await expect(add.getByText("可変ページ")).toHaveCount(0) // いつも可変ページなので選ばせない
-  await add.getByRole("button", { name: "作成" }).click()
-}
 
 const pane = (page: Page, name: string) => page.getByRole("region", { name })
 
 test("紙を置かずに、ソースとプレビューを左右に並べて開く。上の行のボタンで、ソースだけ・プレビューだけ・上下に並べるに変える（押したボタンは押した見た目）", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const stage = page.locator("[data-stage]").first()
   await expect(stage).toHaveAttribute("data-paper", "false")
   await expect(pane(page, "ソース")).toBeVisible()
@@ -52,7 +44,7 @@ test("紙を置かずに、ソースとプレビューを左右に並べて開�
 })
 
 test("並べ方のボタンは、画面を分割しても上の行の左端に並ぶ", async ({ page }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   await pickFromMenu(page, "画面を分割")
   const stage = page.locator("[data-stage]").first()
   const bar = (await stage.getByRole("toolbar", { name: "ペイン" }).boundingBox())!
@@ -76,7 +68,7 @@ const middle = (box: { x: number; y: number; width: number; height: number }) =>
 test("見出しを掴んでもう片方のペインの上で離すと入れ替わり、ほかの所で離すと戻る。入れ替えてもソースに書き続けられる", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const box = async (name: string) => (await pane(page, name).boundingBox())!
   await pane(page, "ソース").getByRole("textbox").click()
   await page.keyboard.type("書き")
@@ -99,7 +91,7 @@ test("見出しを掴んでもう片方のペインの上で離すと入れ替�
 test("境目を掴んで動かすとペインの大きさが変わり、ダブルクリックで半分に戻る。並べ方・入れ替えた順・境目は読み直しても戻る", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const box = async (name: string) => (await pane(page, name).boundingBox())!
   const splitter = page.locator("[data-pane-splitter]")
   const panes = { x: (await box("ソース")).x, w: (await box("ソース")).width + (await box("プレビュー")).width }
@@ -137,7 +129,7 @@ test("境目を掴んで動かすとペインの大きさが変わり、ダブ�
 test("並べ方を選んでいないとき、空のページは左右で開き、書いても左右のまま。本文のあるページは開き直すとプレビューだけで開く。選んだ並べ方は本文があっても優先する", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const button = (name: string) => page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name })
   await expect(button("左右に並べる")).toHaveAttribute("aria-pressed", "true")
   await pane(page, "ソース").getByRole("textbox").click()
@@ -158,7 +150,7 @@ test("並べ方を選んでいないとき、空のページは左右で開き�
 test("言語名の付いたコードの塊と生の HTML は、キーワード・文字列などを字と違う色で描く。言語名の無い塊は色付けしない", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   await pane(page, "ソース").getByRole("textbox").click()
   await page.keyboard.insertText('```ts\nconst a = "s"\n```\n\n```\nconst b = 1\n```\n\n<div class="x">h</div>')
   const preview = pane(page, "プレビュー")
@@ -176,7 +168,7 @@ test("言語名の付いたコードの塊と生の HTML は、キーワード�
 })
 
 test("プレビューのペインの右クリックで、ページの設定を開いてページの名前を変えられる", async ({ page }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   await pane(page, "プレビュー").click({ button: "right", position: { x: 60, y: 120 } })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
   const dialog = page.getByRole("dialog", { name: "ページの設定" })
@@ -189,7 +181,7 @@ test("プレビューのペインの右クリックで、ページの設定を�
 test("ソースのペインに書くと描いた文書が変わる（読むのは Web Worker）。Tab キーは Tab 文字を書き、続けて書いた物を Mod+Z で元に戻し、Mod+Shift+Z でやり直す", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const field = () => pane(page, "ソース").getByRole("textbox")
   await field().click()
   await page.keyboard.type("# 見出し")
@@ -218,7 +210,7 @@ test("ソースのエディタは既定で行番号を出し、設定画面の�
   await markdown.getByRole("switch", { name: "空白と Tab を見せる" }).click()
   await expect(markdown.getByRole("switch", { name: "空白と Tab を見せる" })).toBeChecked()
   await page.keyboard.press("Escape")
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const source = pane(page, "ソース")
   const field = source.getByRole("textbox")
   await field.click()
@@ -245,7 +237,7 @@ test("ソースのエディタは既定で行番号を出し、設定画面の�
 test("描いた文書は、段落の中の改行 1 つを既定で改行にし、設定画面の「マークダウン」で空白（GFM のとおり）に変えられる", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   await pane(page, "ソース").getByRole("textbox").click()
   await page.keyboard.type("一行目\n二行目")
   const paragraph = pane(page, "プレビュー").locator("p")
@@ -273,7 +265,7 @@ test("ソースのペインで Mod+Z で戻すと、自分が書いた所だけ�
   page,
 }) => {
   const ai = await joinedAiAuth()
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const field = () => pane(page, "ソース").getByRole("textbox")
   await field().click()
   await page.keyboard.type("# 見出し")
@@ -317,7 +309,7 @@ test("ソースのペインで Mod+Z で戻すと、自分が書いた所だけ�
 test("ページの設定のテーマは、マークダウンのページが選べるテーマ（標準と GitHub 風）だけを並べ、GitHub 風にすると描いた文書の字が大きくなる", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   await pane(page, "ソース").getByRole("textbox").click()
   await page.keyboard.type("本文")
   const paragraph = pane(page, "プレビュー").locator("p")
@@ -336,7 +328,7 @@ test("ページの設定のテーマは、マークダウンのページが選�
 test("ソースに書いている間（テキストFormにフォーカスがある間）は、AI がそのページを変えると断られ（being-edited）、フォーカスを外すと変えられる", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   const ai = await joinedAiAuth()
   const field = pane(page, "ソース").getByRole("textbox")
   await field.click()
@@ -367,17 +359,10 @@ test("ソースに書いている間（テキストFormにフォーカスがあ�
 // 本文を長くして、プレビューが縦にスクロールできるようにする
 const LONG = Array.from({ length: 120 }, (_, i) => `段落 ${i + 1}`).join("\n\n")
 
-// ＋で開くダイアログで、ページを 1 つ足す
-async function addPage(page: Page) {
-  await addFromTabs(page, "マークダウン")
-  await page.keyboard.press("Enter")
-  await expect(page.getByRole("dialog", { name: /^新しい/ })).toBeHidden()
-}
-
 test("スクロール位置は、初めて開いたページは先頭から。スクロールしたら覚え、ほかのページに替えて戻したときと、読み直したときに前回の位置で開く", async ({
   page,
 }) => {
-  await markdownBook(page)
+  await newMarkdownBook(page)
   await pane(page, "ソース").getByRole("textbox").click()
   await page.keyboard.insertText(LONG)
   const scroller = pane(page, "プレビュー").locator("[class*=scroll]")
@@ -389,7 +374,7 @@ test("スクロール位置は、初めて開いたページは先頭から。�
   expect(kept).toBeGreaterThan(0)
   await expect.poll(() => urlStages(page)[0]?.s).toBeTruthy() // 覚えた位置は画面の場所に入る
   // 初めて開くページは先頭から
-  await addPage(page)
+  await addPage(page, "マークダウン")
   await expect(page.getByRole("tab", { name: "ページ 2" })).toHaveAttribute("aria-selected", "true")
   expect(await scroller.evaluate(el => el.scrollTop)).toBe(0)
   // 戻すと前回の位置

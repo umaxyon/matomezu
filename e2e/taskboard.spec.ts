@@ -1,6 +1,6 @@
 // タスクボード: コントロールセンターの左の一覧でプロジェクトのタスクボードを出す・隠す、レーンにチケットのチケットカードが並ぶ、レーンの最大化と並べ方の一覧
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
@@ -106,12 +106,8 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   // 利用者が、そのレーンに作業中の印を付ける
   const marked = first.lanes!.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
-  const updated = await page.request.post("/api/perform", {
-    data: {
-      actions: [{ action: "@matomezu/taskboard:project-update", args: { lanes: marked }, on: { record: first.id } }],
-    },
-  })
-  expect(((await updated.json()) as { ok: boolean }).ok).toBe(true)
+  const updated = await userPerform(page, "@matomezu/taskboard:project-update", { lanes: marked }, { record: first.id })
+  expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
     args: { project: first.id, name: "立ち寄り先" },
@@ -127,12 +123,11 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   const task = page.locator('[data-column="task"]')
   await expect(task).toContainText("なし")
   // 利用者が足した空のワークルームを主担当に、AI が自分のワークルームを 2 人目の担当にして、作業中のレーンへ入れると、現在のタスクにそのチケットが出る
-  const roomAdded = await page.request.post("/api/perform", {
-    data: {
-      actions: [{ action: "@matomezu/base:workroom-add", args: { name: `主担当${Date.now() % 1e6}`, bird: "inko" } }],
-    },
+  const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
+    name: `主担当${Date.now() % 1e6}`,
+    bird: "inko",
   })
-  const lead = ((await roomAdded.json()) as { result?: { workroom: string } }).result!.workroom
+  const lead = roomAdded.result!.workroom
   expect(
     (
       await aiPerform(page, {
@@ -164,24 +159,19 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const marked = first.lanes!.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
-  const updated = await page.request.post("/api/perform", {
-    data: {
-      actions: [{ action: "@matomezu/taskboard:project-update", args: { lanes: marked }, on: { record: first.id } }],
-    },
-  })
-  expect(((await updated.json()) as { ok: boolean }).ok).toBe(true)
+  const updated = await userPerform(page, "@matomezu/taskboard:project-update", { lanes: marked }, { record: first.id })
+  expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
     args: { project: first.id, name: "照準の行き先" },
   })
   const ticket = added.result!.ticket!
   // 利用者が足した空のワークルームを担当にして、作業中のレーンへ入れる（そのワークルームのカレントチケットになる）
-  const roomAdded = await page.request.post("/api/perform", {
-    data: {
-      actions: [{ action: "@matomezu/base:workroom-add", args: { name: `照準${Date.now() % 1e6}`, bird: "inko" } }],
-    },
+  const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
+    name: `照準${Date.now() % 1e6}`,
+    bird: "inko",
   })
-  const room = ((await roomAdded.json()) as { result?: { workroom: string } }).result!.workroom
+  const room = roomAdded.result!.workroom
   expect(
     (
       await aiPerform(page, {

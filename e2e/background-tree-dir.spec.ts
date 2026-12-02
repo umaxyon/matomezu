@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
-import { paper, settled } from "./helpers/paper"
+import { items, paper, settled } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
@@ -145,7 +145,7 @@ test("ツリーの背景編集モード: 確定した文字枠は、文字の上
   await page.mouse.up()
   await page.keyboard.type("組織図")
   await page.mouse.click(box.x + 500, box.y + 400) // 確定。選択も外れる
-  const item = page.locator("[data-item]").filter({ hasText: "組織図" })
+  const item = items(page).filter({ hasText: "組織図" })
   await expect(item).toBeVisible()
   const at = (await item.boundingBox())!
   // 未選択のまま、文字の上
@@ -175,7 +175,7 @@ test("ディレクトリ構成図の背景編集モード: 確定した文字枠
   await page.mouse.up()
   await page.keyboard.type("メモ")
   await page.mouse.click(box.x + 600, box.y + 500)
-  const item = page.locator("[data-item]").filter({ hasText: "メモ" })
+  const item = items(page).filter({ hasText: "メモ" })
   const at = (await item.boundingBox())!
   await realDoubleClick(page, at.x + 8, at.y + at.height / 2)
   await expect(page.locator("textarea")).toBeFocused()

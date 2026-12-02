@@ -1,4 +1,4 @@
-import { expect, test } from "../fixtures"
+import { cookieCode, expect, test } from "../fixtures"
 import { CONTROL_CENTER_URL } from "../helpers/url"
 
 // 画面 cookie を持たないブラウザは、画面の入口（データも perform も）を断られ、画面に開き方の案内が出る。コードで画面 cookie を渡すと使える
@@ -12,12 +12,7 @@ test("画面 cookie を持たないブラウザは断られ、画面 cookie を�
   await expect(page).toHaveTitle("matomezu の開き方")
   await expect(page.getByText(/^\$ matomezu open$/)).toBeVisible()
 
-  const made = await fetch(`${host.url}/api/cookie-code-for-test`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: "{}",
-  })
-  const { code } = (await made.json()) as { code: string }
+  const code = await cookieCode(host)
   await page.goto(`${host.url}/cookie?code=${code}`)
   await expect(page).not.toHaveURL(/cookie/)
   expect((await page.request.get(`${host.url}/api/data`)).status()).toBe(200)

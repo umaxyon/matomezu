@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { items } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
 // グラフの動きで棒や点の大きさが変わる間に測らないよう、OS の動きを減らす設定で開く（動きを確かめるテストは除く）
@@ -10,7 +11,7 @@ async function addData(page: Page) {
   await pickFooterMenuTool(page, "データ")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
-  const placed = page.locator("[data-item]").filter({ has: page.locator("[data-empty]") })
+  const placed = items(page).filter({ has: page.locator("[data-empty]") })
   await expect(placed).toHaveCount(1)
   return page.locator(`[data-item="${await placed.getAttribute("data-item")}"]`)
 }

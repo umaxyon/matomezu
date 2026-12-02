@@ -207,7 +207,7 @@ test.describe("スライドに置くスクラップ", () => {
     expect(shown.x).toBeLessThan(at.x)
     expect(shown.y).toBeLessThan(at.y)
     await page.mouse.click(at.x, at.y)
-    const placed = layer.locator("[data-item]").filter({ has: page.locator('[data-scrap="shown"]') })
+    const placed = items(layer).filter({ has: page.locator('[data-scrap="shown"]') })
     await expect(placed).toHaveCount(1)
     await expect(placed).toContainText("元の箱")
     await expect(ghost).toHaveCount(0)

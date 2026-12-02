@@ -3,7 +3,9 @@
 // ［直して送る］で同じ中身の書くダイアログが開く。届いた人の郵便は、送り手のアバターと名前・画像の並びを見せ、［返信］で送り手のホストを選んだ書くダイアログを開き、
 // 画像を「画像」のフォルダに保存できる。郵便箱を狭くしても、タブと［書く］の文字は縦に割れない。ペアリングしたホストどうしで届く事は Go のテスト（internal/server/peer_letter_test.go）が確かめる
 import { expect, type Page, test } from "./fixtures"
+import { userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { visibleMailboxPane } from "./helpers/mail"
 import { openSettings, settingsDialog } from "./helpers/settings"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
@@ -13,8 +15,6 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGNQaFiAFTEMpAQAfZU8AWKo3u8AAAAASUVORK5CYII=",
   "base64",
 )
-
-const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" }).locator("visible=true")
 
 // ユーザー名を決めてホストとつなぐを入にし、相手の常駐の居ないペアリングしたホスト taro を足す
 async function ready(page: Page) {
@@ -30,17 +30,13 @@ async function ready(page: Page) {
   await dialog.getByRole("tab", { name: "ネットワーク" }).click()
   await dialog.getByRole("switch", { name: "ホストとつなぐ" }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
-  await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/network:paired-host-add",
-          args: { hostId: HOST, name: "desk", userName: "taro", addr: "127.0.0.1:1" },
-          lang: "ja",
-        },
-      ],
-    },
-  })
+  await userPerform(
+    page,
+    "@matomezu/network:paired-host-add",
+    { hostId: HOST, name: "desk", userName: "taro", addr: "127.0.0.1:1" },
+    undefined,
+    { lang: "ja" },
+  )
   await expect(page.getByRole("button", { name: "taro へ郵便を書く" })).toBeVisible()
 }
 
@@ -49,7 +45,7 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
 }, async ({ page }) => {
   await ready(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
-  await mailboxPane(page).getByRole("button", { name: "書く" }).click()
+  await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
   const send = dialog.getByRole("button", { name: "送る" })
   // 送り先と中身（題・本文・画像のどれか）が無いうちは送れない
@@ -65,13 +61,13 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
   await send.click()
   await expect(dialog).toBeHidden()
 
-  await mailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
-  const row = mailboxPane(page).getByRole("listitem").filter({ hasText: "画面が崩れる" })
+  await visibleMailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
+  const row = visibleMailboxPane(page).getByRole("listitem").filter({ hasText: "画面が崩れる" })
   await expect(row).toContainText("taro へ")
   // 相手の常駐が居ないので、届かずに下書きに戻る
   await expect(row).toContainText("下書き", { timeout: 20000 })
   await row.getByRole("button").click()
-  const reader = mailboxPane(page).locator("article")
+  const reader = visibleMailboxPane(page).locator("article")
   await expect(reader).toContainText("届きませんでした")
   await expect(reader.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
   await page.screenshot({ path: "e2e/.results/mail-people-outbox.png" })
@@ -85,7 +81,7 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
 test("題も本文も無く画像だけでも送れて、題は「無題」になる", { tag: "@net" }, async ({ page }) => {
   await ready(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
-  await mailboxPane(page).getByRole("button", { name: "書く" }).click()
+  await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
   const send = dialog.getByRole("button", { name: "送る" })
   await dialog.getByRole("radio", { name: /taro/ }).check({ force: true })
@@ -96,8 +92,8 @@ test("題も本文も無く画像だけでも送れて、題は「無題」に�
   await expect(dialog.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
   await send.click()
   await expect(dialog).toBeHidden()
-  await mailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
-  const row = mailboxPane(page).getByRole("listitem").filter({ hasText: "taro へ" })
+  await visibleMailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
+  const row = visibleMailboxPane(page).getByRole("listitem").filter({ hasText: "taro へ" })
   await expect(row).toContainText("無題")
 })
 
@@ -105,7 +101,7 @@ test("郵便箱を狭くしても、タブと［書く］の文字は 1 行の�
   await page.setViewportSize({ width: 640, height: 700 })
   await openFirstBook(page)
   await pickFromMenu(page, "郵便箱")
-  const pane = mailboxPane(page)
+  const pane = visibleMailboxPane(page)
   const inbox = pane.getByRole("region", { name: "受信トレイ" })
   await expect(inbox.getByRole("tab", { name: "送信箱" })).toBeVisible()
   // 受信トレイの幅に収まり、どの文字も箱の中で 1 行（縦に割れると中身が箱より高くなる）
@@ -125,19 +121,19 @@ test("書くダイアログを［キャンセル］で閉じると、書いた�
 }, async ({ page }) => {
   await ready(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
-  await mailboxPane(page).getByRole("button", { name: "書く" }).click()
+  await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
   await dialog.getByLabel("本文").fill("あとで書く")
   await dialog.getByRole("button", { name: "キャンセル" }).click()
   await expect(dialog).toBeHidden()
-  await mailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
-  const rows = mailboxPane(page).getByRole("listitem")
+  await visibleMailboxPane(page).getByRole("tab", { name: "送信箱" }).click()
+  const rows = visibleMailboxPane(page).getByRole("listitem")
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText("送り先なし")
   await expect(rows.first()).toContainText("（題なし）")
   await expect(rows.first()).toContainText("下書き")
   await rows.first().getByRole("button").click()
-  await mailboxPane(page).locator("article").getByRole("button", { name: "直して送る" }).click()
+  await visibleMailboxPane(page).locator("article").getByRole("button", { name: "直して送る" }).click()
   const again = page.getByRole("dialog", { name: "下書きを送る" })
   await expect(again.getByLabel("本文")).toHaveValue("あとで書く")
   await page.keyboard.press("Escape")
@@ -180,11 +176,11 @@ test("ペアリングしたホストの利用者から届いた郵便は、人�
   })
   expect(await got.json()).toMatchObject({ ok: true })
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
-  await mailboxPane(page).getByRole("tab", { name: "人" }).click()
-  const row = mailboxPane(page).getByRole("listitem").filter({ hasText: "報告 v1.2" })
+  await visibleMailboxPane(page).getByRole("tab", { name: "人" }).click()
+  const row = visibleMailboxPane(page).getByRole("listitem").filter({ hasText: "報告 v1.2" })
   await expect(row).toContainText("taro")
   await row.getByRole("button").click()
-  const reader = mailboxPane(page).locator("article")
+  const reader = visibleMailboxPane(page).locator("article")
   await expect(reader).toContainText("taro")
   await expect(reader.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
   await page.screenshot({ path: "e2e/.results/mail-people-received.png" })

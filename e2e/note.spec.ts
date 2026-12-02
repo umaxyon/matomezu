@@ -1,12 +1,13 @@
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, joinedAiIn } from "./helpers/ai"
+import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
 import { chooseRecipient, noteStand, noteText, openTell, pointOut, tellStand, writeNote } from "./helpers/note"
 import { addBox, items, settled } from "./helpers/paper"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
+import { storedRecordTable } from "./helpers/stored"
 import { switchTool } from "./helpers/tool-picker"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
@@ -99,10 +100,7 @@ test("送り先の並びは参加中の AI のワークルームの名前で、�
   }
   const notes = (await (await page.request.get(`/api/ai/books/${view.entry.id}`, { headers: west })).json())
     .annotations as { id: string; props: { workroom: string; text: string } }[]
-  const rooms = (await (await page.request.get("/api/data")).json()).records["@matomezu/base:workroom"] as Record<
-    string,
-    { name: string }
-  >
+  const rooms = await storedRecordTable<{ name: string }>(page.request, "@matomezu/base:workroom")
   expect(notes).toHaveLength(1)
   expect(rooms[notes[0]!.props.workroom]?.name).toBe("西の部屋")
   const read = (headers: Record<string, string>) =>
@@ -180,14 +178,13 @@ test("スタンドを開いている間に AI がいなくなると、送り先�
   await switchTool(page, "@matomezu/base:bird")
   await box.click()
   await noteText(tellStand(page)).fill("書きかけ")
-  const left = await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        { action: "@matomezu/base:participant-remove", args: {}, on: { record: ai["X-Matomezu-Participant"] } },
-      ],
-    },
-  })
-  expect(await left.json()).toMatchObject({ ok: true })
+  const left = await userPerform(
+    page,
+    "@matomezu/base:participant-remove",
+    {},
+    { record: ai["X-Matomezu-Participant"] },
+  )
+  expect(left).toMatchObject({ ok: true })
   await expect(tellStand(page).getByRole("status")).toHaveText("参加中の AI がいません")
   await expect(tellStand(page).getByRole("button", { name: "示す", exact: true })).toBeDisabled()
   await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
