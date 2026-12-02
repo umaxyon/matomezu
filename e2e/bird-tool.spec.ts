@@ -131,3 +131,37 @@ test("鳥の道具で押したまま動かすと四角で囲み、全部入っ�
   }
   expect(again.annotations[1]?.anchors).toEqual([idOf("四")])
 })
+
+test("四角で囲むとき、リストの行の並びのスクロールで隠れた行は入らない", async ({ page }) => {
+  const ai = await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  const list = await addList(page, "多い")
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await addRow(page, list, `行 ${n}`)
+  const rows = list.locator("ul").locator("..")
+  const at = await onPaper(page, 600, 450)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await pickTool(page, "鳥ツール")
+  // 行の並びは下までスクロールしていて、上の行は隠れている。並びの下の端の少し上から、上へ大きくはみ出して囲む
+  const r = (await rows.boundingBox())!
+  const bottom = r.y + r.height - 2
+  const tops = await list
+    .locator("ul [data-anchor]")
+    .evaluateAll(els => els.map(el => [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom]))
+  expect(tops.filter(([, b]) => (b ?? 0) <= r.y).length).toBeGreaterThan(0)
+  // 右下（紙の上）から引き始めて、左上へ（ステージの外まで）
+  await page.mouse.move(r.x + r.width + 5, bottom)
+  await page.mouse.down()
+  await page.mouse.move(r.x - 5, 1, { steps: 8 })
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("見えている行")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as { page: string }
+  const read = (await (await page.request.get(`/api/ai/pages/${view.page}`, { headers: ai })).json()) as {
+    annotations: { anchors: string[] }[]
+  }
+  const shown = tops.filter(([t, b]) => (t ?? 0) >= r.y - 1 && (b ?? 0) <= bottom).length
+  expect(shown).toBeGreaterThan(0)
+  expect(read.annotations[0]?.anchors.length).toBe(shown)
+})

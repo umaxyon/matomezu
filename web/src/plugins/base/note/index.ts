@@ -3,7 +3,7 @@
 // AI が読んだかは readAt（AI が読んだ時点）で持ち、利用者が文か付ける先を変えると未読に戻る。
 // 読まれたあと、利用者トリガートークがあると会話の時点 talkedAt を持ち、そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
 // ロック中のブックにも付けられる（ロックはアノテーションを止めない）
-// 鳥の道具が呼ぶコマンド tell-ai（押した物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
+// 鳥の道具が呼ぶコマンド tell-ai（押した物・選んだ字・囲んだ物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
 
 import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
@@ -205,8 +205,8 @@ export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note
 export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandState, { note: typeof NEW_NOTE }> =>
   stand.note === NEW_NOTE
 
-// 伝言のコマンド: 押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。鳥の道具のレイヤーが押した物で呼ぶ。
-// 付ける先は押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
+// 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
+// 鳥の道具のレイヤーと、物の右クリックのメニューが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
 // ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
 const lastRecipient = (ctx: CommandContext): string => {
   const last = ctx.pluginState(NOTE_LAST_RECIPIENT)
@@ -233,7 +233,7 @@ export const TELL_AI = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// 鳥の道具: 押した物 1 つのそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
+// 鳥の道具: 押した物 1 つ（字なら選んだ字、四角で囲めば囲んだ物）のそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
 // 組に入れるのは、道具を使うプレゼンテーションのプラグイン。伝言もマークも付けられなければ使えない
 export const BIRD_TOOL = kit.defineTool({ id: "bird", title: "Bird tool", performs: [NOTE_ADD.id, MARK_ADD.id] })
 

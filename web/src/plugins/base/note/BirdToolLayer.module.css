@@ -12,10 +12,9 @@
   border-radius: 2px;
   pointer-events: none;
 }
-/* 囲んでいる四角（画面の位置） */
+/* 囲んでいる四角（画面の位置。ゴーストエリアに描く） */
 .box {
   position: fixed;
-  z-index: 1000;
   border: 1px dashed var(--skin-accent);
   background: color-mix(in srgb, var(--skin-accent) 8%, transparent);
   pointer-events: none;
