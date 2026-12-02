@@ -1,7 +1,6 @@
 .accordion {
   --panel-gap: 0;
   --gap: 6px;
-  --motion-fast: 0.25s;
 }
 .head {
   display: flex;

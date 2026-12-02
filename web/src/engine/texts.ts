@@ -1,24 +1,12 @@
-// 常駐が利用者とログに出す文: 参加を利用者に伝える文と、窓が送ってきた warning の 1 行。
+// 常駐が利用者とログに出す文: 参加を利用者に伝える文と、ワークルームから外れたセッションに書く名前と、窓が送ってきた warning の 1 行。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { z } from "zod"
-import { rowsLibraryOf } from "../core/folders-tree"
 import { translate } from "../core/i18n/i18n"
-import { readerOf, sourceOf } from "../core/record-source"
 import { langOf, restoreSettings } from "../core/settings"
 import { WARNINGS, warning, warningText } from "../core/warnings"
-import {
-  handoffDueIn,
-  isChosenAdminWorkroomIn,
-  JOINED_MESSAGE,
-  leftTitleIn,
-  myWorkdeskIn,
-  READS_ADMIN,
-  workroomActivitiesFrom,
-  workTitleIn,
-} from "../plugins/base"
+import { JOINED_MESSAGE, leftTitleIn } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
-import { hostSource } from "./records"
 
 // engine.ts の matomezuJoinedText の中身
 export function joinedText(of: Assembled, settings: string, workroom: string): string {
@@ -30,43 +18,9 @@ export function joinedText(of: Assembled, settings: string, workroom: string): s
   )
 }
 
-// engine.ts の matomezuIsChosenAdminWorkroom の中身: ワークルーム（id）が、利用者が選んだ管理者のワークルームか（isChosenAdminWorkroomIn。レコードはホストの読み口から引く）
-export function isChosenAdminWorkroom(of: Assembled, workroom: string): boolean {
-  const source = hostSource({}) ?? sourceOf({})
-  return isChosenAdminWorkroomIn(readerOf(of.catalog.core, source, [READS_ADMIN.subject]), workroom)
-}
-
-// engine.ts の matomezuWorkTitle の中身: ワークルーム（id と名前）に参加しているセッションの作業名（WorkTitle の JSON）。レコードはホストの読み口から引く
-export function workTitle(of: Assembled, settings: string, workroom: string, name: string): string {
-  // ホストの読み口が無ければ、レコードが無い物として作る（設定が止めていれば off のまま）
-  const source = hostSource({}) ?? sourceOf({})
-  return JSON.stringify(
-    workTitleIn(of.catalog.core, restoreSettings(JSON.parse(settings)), source, { id: workroom, name }),
-  )
-}
-
 // engine.ts の matomezuLeftTitle の中身: ワークルームの名前 name から外れたセッションに書く名前（作業名ではない。WorkTitle の型の JSON）
 export function leftTitle(of: Assembled, settings: string, name: string): string {
   return JSON.stringify(leftTitleIn(of.catalog.core, restoreSettings(JSON.parse(settings)), name))
-}
-
-// engine.ts の matomezuMyWorkdesk の中身: ワークルーム workroom の作業机（MyWorkdesk の JSON）。folders は書庫のフォルダの行の全部。レコードはホストの読み口から引く
-export function myWorkdesk(of: Assembled, workroom: string, folders: string): string {
-  const source = hostSource({}) ?? sourceOf({})
-  const { folders: table } = rowsLibraryOf(JSON.parse(folders) as unknown[], {})
-  return JSON.stringify(myWorkdeskIn(of.catalog.core, source, table, workroom))
-}
-
-// engine.ts の matomezuHandoffDue の中身: ワークルーム workroom の AI が、ターンを終える前に書く引継ぎページの頼み（無ければ空）。レコードはホストの読み口から引く
-export function handoffDue(of: Assembled, workroom: string): string {
-  const source = hostSource({}) ?? sourceOf({})
-  return handoffDueIn(of.catalog.core, source, workroom)
-}
-
-// engine.ts の matomezuWorkroomActivities の中身: ワークルームの id の並び workrooms（JSON）それぞれの作業の様子（id → working・idle・unknown の JSON）。レコードはホストの読み口から引く
-export function workroomActivities(of: Assembled, workrooms: string): string {
-  const source = hostSource({}) ?? sourceOf({})
-  return JSON.stringify(workroomActivitiesFrom(of.catalog.core, source, JSON.parse(workrooms) as string[]))
 }
 
 const WindowWarningSchema = z.object({

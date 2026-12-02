@@ -1,18 +1,18 @@
 // つながらないホストを片付けるダイアログ（「ほかのホスト」の見出しの右のアイコンから開く）: つながっていないペアリングしたホストの行（チェック・ホストエイリアス・最後につながった時刻）。
 // 最後につながってから 7 日より経った物（hosts.ts の staleIds）には、開いたときにチェックを付けておく。［解く］で、チェックした物のペアリングを 1 つずつ解く（相手にも知らせる）
 import { useState } from "react"
-import { type DialogProps, useActions, useMessages, useRecords } from "../../plugin-api/ui"
-import { ActionButton, Dialog, Elapsed, EmojiText, useHostPeers } from "../base/ui"
-import { hostRows, notConnected, staleIds } from "./hosts"
+import { type DialogProps, useActions, useMessages } from "../../plugin-api/ui"
+import { ActionButton, Dialog, Elapsed, EmojiText } from "../base/ui"
+import { notConnected, staleIds } from "./hosts"
 import { kit } from "./kit"
-import { pairedOf } from "./OtherHosts"
 import styles from "./Pairing.module.css"
-import { PAIRED_HOST, PAIRED_HOST_REMOVE } from "./pairing"
+import { PAIRED_HOST_REMOVE } from "./pairing"
+import { useHostRows } from "./useHostRows"
 
 export function CleanUpHostsDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
   const { perform } = useActions()
-  const rows = notConnected(hostRows(useRecords(PAIRED_HOST.id, { where: [] }), pairedOf(useHostPeers())))
+  const rows = notConnected(useHostRows())
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set(staleIds(rows, Date.now())))
   const picked = rows.filter(r => checked.has(r.record.id))
   const toggle = (id: string) =>

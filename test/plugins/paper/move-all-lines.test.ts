@@ -2,7 +2,8 @@
 // 位置が小数で、via を持つ線が 2 本ある図を使う
 
 import { expect, test } from "bun:test"
-import { pagesOf, restoreBooks } from "../../../web/src/core/book"
+import { pagesOf } from "../../../web/src/core/book"
+import { restoreBooks } from "../../../web/src/core/book-read"
 import { CANNOT_PLACE } from "../../../web/src/plugins/base"
 import { moveItems } from "../../../web/src/plugins/paper/placing/items"
 import { drawingPage, testBook } from "../../lineup"

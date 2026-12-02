@@ -58,11 +58,10 @@ import {
   writingNote,
 } from "../in-place"
 import { kit } from "../kit"
-import { editorWidth, ICON, type LaidRow, nameLeft } from "../layout"
+import { editorWidth, ICON, type LaidRow, laidArea, laidPage, nameLeft } from "../layout"
 import { dirRootOf } from "../node"
 import { NodeIcon } from "../node-icon"
 import { FileIcon } from "../node-icons"
-import { laidArea, laidPage } from "../print"
 import { PENCIL_TOOL } from "../tools"
 import styles from "./DirView.module.css"
 
@@ -133,7 +132,7 @@ const Rows = memo(function Rows({
   const shown =
     root && text !== null && selected !== undefined ? (changeNode(root, selected, { name: text }) ?? root) : root
   const growing = page ? growOf(catalog, page) : NO_GROW // ページの増やす向き（可変ページでなければ NO_GROW）
-  // 印刷と同じ並べ方（print.ts の laidPage）で、書いている字を重ねた根を 1 度だけ並べる
+  // 印刷と同じ並べ方（layout.ts の laidPage）で、書いている字を重ねた根を 1 度だけ並べる
   const laid =
     page && shown
       ? laidPage(catalog, page, { setting: pageContext(catalog, page).setting, grow: growing }, shown)

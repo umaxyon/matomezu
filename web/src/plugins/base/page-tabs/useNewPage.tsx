@@ -5,7 +5,7 @@
 
 import { useMemo } from "react"
 import { lineupOf, ownTitlesOf, pagesIn } from "../../../core/book"
-import { freeTitle, titlesIn } from "../../../core/entries"
+import { freeTitle, titlesIn } from "../../../core/entry-titles"
 import { bookMetaOf } from "../../../core/folders-books"
 import { outsideBinderMetaIn } from "../../../core/folders-tree"
 import type { ArgsOf } from "../../../core/perform"

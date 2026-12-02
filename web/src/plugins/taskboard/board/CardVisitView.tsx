@@ -12,6 +12,7 @@ import {
   useResetPluginState,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
+import { reducedMotion } from "../../base"
 import { BirdWalk } from "../../base/ui"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
@@ -137,7 +138,7 @@ function Visiting({ visit, root }: { visit: CardVisit; root: HTMLElement | null 
       }
       const first = await settled(find, cancelled)
       if (!first) return cancelled() ? undefined : give()
-      reveal(first, root, !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      reveal(first, root, !reducedMotion())
       const card = await settled(find, cancelled)
       if (!card) return cancelled() ? undefined : give()
       setBox({ card, at: rectOf(card), placed: rectOf(root) })

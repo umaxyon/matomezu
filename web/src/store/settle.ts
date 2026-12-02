@@ -1,8 +1,8 @@
 // ホスト無しで組むインスタンス（matomezu/testing のテスト）の書庫を、起動したときのホストと同じく整える
-// （core/unreadable.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける。ホストの在る窓は使わない）
-import { namingOf } from "../core/entries"
+// （core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける。ホストの在る窓は使わない）
+import { namingOf } from "../core/entry-titles"
 import { BROKEN } from "../core/folders"
-import { settleLibrary } from "../core/unreadable"
+import { settleLibrary } from "../core/library-settle"
 import { createMatomezu } from "./create"
 import type { MatomezuInstance } from "./state"
 

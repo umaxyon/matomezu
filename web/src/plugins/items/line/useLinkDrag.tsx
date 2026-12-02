@@ -6,7 +6,7 @@ import { type CoreCatalog, type ItemPage, NO_PAPER, type Point, type Rect } from
 import { NO_POINT, useCommand, useToPaper } from "../../../plugin-api/ui"
 import { LINE_DRAW } from "./commands"
 import { portAt, targetsFrom } from "./connect"
-import type { Side } from "./route"
+import type { Side } from "./route-shape"
 
 // 引いているドラッグ: 引き始めた形と辺、引ける相手、押したときのポインタの位置
 export interface Link {

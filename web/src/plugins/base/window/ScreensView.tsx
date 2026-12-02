@@ -19,6 +19,7 @@ import { Slot } from "../../../ui/Slot"
 import { useLayout, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
 import footerRow from "../utils/FooterRow.module.css"
+import { reducedMotion } from "../utils/reduced-motion"
 import { recentPlainScreen } from "./recent-plain"
 import styles from "./ScreensView.module.css"
 import { ScreenSlidingContext } from "./screen-sliding"
@@ -26,8 +27,6 @@ import { SLIDE_MS } from "./slide"
 import { SCREEN_FOOTER } from "./slots"
 import { SCREEN_FLASH, SPLIT_ROWS } from "./split"
 import { splitIn, useTallEnough, wideIn } from "./useScreenSplit"
-
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const NO_ROWS: readonly string[] = []
 
@@ -87,7 +86,7 @@ export function ScreensView() {
   lastBooks.current = stageScreens
   useEffect(() => {
     if (!instant) return
-    const timer = setTimeout(() => setInstant(false), reduced() ? 0 : SLIDE_MS)
+    const timer = setTimeout(() => setInstant(false), reducedMotion() ? 0 : SLIDE_MS)
     return () => clearTimeout(timer)
   }, [instant])
   // 閉じられたスクリーンは、滑り出る間だけ、閉じたときの位置で描き続ける
@@ -188,7 +187,7 @@ export function ScreensView() {
         setOver(undefined)
         setInstant(true)
       },
-      reduced() ? 0 : SLIDE_MS,
+      reducedMotion() ? 0 : SLIDE_MS,
     )
     return () => clearTimeout(timer)
   }, [over])
@@ -304,7 +303,7 @@ function useSlideFrames(
   }, [entered, goal, setEntered])
   useEffect(() => {
     if (!waits || !entered) return
-    const timer = setTimeout(() => setWaits(false), reduced() ? 0 : SLIDE_MS * 2)
+    const timer = setTimeout(() => setWaits(false), reducedMotion() ? 0 : SLIDE_MS * 2)
     return () => clearTimeout(timer)
   }, [waits, entered, setWaits])
 }
@@ -359,7 +358,7 @@ function BookScreen({
   lastIndex.current = row?.index
   useEffect(() => {
     if (!moves) return
-    const timer = setTimeout(() => setMoves(false), reduced() ? 0 : SLIDE_MS * 2)
+    const timer = setTimeout(() => setMoves(false), reducedMotion() ? 0 : SLIDE_MS * 2)
     return () => clearTimeout(timer)
   }, [moves])
   const box = useRef<HTMLDivElement>(null)
@@ -418,7 +417,7 @@ function useSlideOutWhenClosed(
     const node = box.current
     const parent = node?.parentElement
     return () => {
-      if (!node || !parent || reduced()) return
+      if (!node || !parent || reducedMotion()) return
       if (read().window.screens.some(s => s.id === screen)) return
       const copy = node.cloneNode(true) as HTMLDivElement
       copy.removeAttribute("data-current")
@@ -486,8 +485,8 @@ function PlainScreen({
   const leaveRef = useRef(leave)
   leaveRef.current = leave
   useEffect(() => {
-    if (!closed || (entered && !reduced())) return
-    const timer = setTimeout(() => leaveRef.current(), reduced() ? 0 : SLIDE_MS * 4)
+    if (!closed || (entered && !reducedMotion())) return
+    const timer = setTimeout(() => leaveRef.current(), reducedMotion() ? 0 : SLIDE_MS * 4)
     return () => clearTimeout(timer)
   }, [closed, entered])
   const slidOut = (e: TransitionEvent<HTMLDivElement>) => {

@@ -21,7 +21,7 @@ import { SCRAP } from "../../../../web/src/plugins/base/scrap/scrap"
 import { SCRAP_BOX } from "../../../../web/src/plugins/items/scrap"
 import { lineColor } from "../../../../web/src/plugins/items/scrap/ScrapBoxView"
 import { sizedShapes } from "../../../../web/src/plugins/items/slide/layer"
-import { placingShape } from "../../../../web/src/plugins/paper/placing/items"
+import { placingShape } from "../../../../web/src/plugins/paper/placing/place-target"
 import { placedOf, sizedStore } from "../../../support"
 
 const BOX = SCRAP_BOX.id
