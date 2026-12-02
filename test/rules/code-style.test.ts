@@ -121,13 +121,13 @@ test("ほかのファイルが読まない名前は export しない（knip。�
 test("@typeCheckOnly（knip が見ない印）は、satisfies で型を確かめるだけの値に付ける", () => {
   const files = wordedFiles()
   const marked = files.flatMap(f =>
-    [...f.text.matchAll(/\/\*\* @typeCheckOnly \*\/\n(export const \w+[\s\S]*?)\n\n/g)].map(m => ({
+    [...f.text.matchAll(/\/\*\* @typeCheckOnly \*\/\n(export const \w+[\s\S]*?)(?:\n\n|\n*$)/g)].map(m => ({
       rel: f.rel,
       decl: m[1]!,
     })),
   )
   expect(marked.length).toBeGreaterThan(0)
-  // 印は、export const の値の直前に置き、宣言のあとに空の行を置く（それ以外の所の印は、ここで確かめられない）
+  // 印は、export const の値の直前に置き、宣言のあとに空の行かファイルの終わりを置く（それ以外の所の印は、ここで確かめられない）
   expect(files.flatMap(f => [...f.text.matchAll(/\/\*\* @typeCheckOnly \*\//g)]).length).toBe(marked.length)
   expect(marked.filter(m => !/\bsatisfies\b/.test(m.decl)).map(m => m.rel)).toEqual([])
 })
