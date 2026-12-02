@@ -172,6 +172,7 @@ export const ERRORS = {
   E420: "the server could not tell which pages show the asset: {status}",
   E421: "this window has no server to ask about browsers",
   E422: "the server could not do {request} for browsers: {status}",
+  E423: "pageType {id}: annotations.texts names {field}, which is not in its fields",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

@@ -11,7 +11,7 @@
 // 表示で吹き出しに戻し、消すで伝言を消す（タッチでは出さず、スタンドのボタンを使う。既読のチェックには出さない。変えられないときは出さない）。
 // 吹き出しの色はスキンの bubble だけで、物や伝言の様子では変えない。AI に伝えるスタンドもこのレイヤーに出す
 import type { MouseEvent, ReactNode } from "react"
-import type { Anchors } from "../../../core/annotation"
+import { type Anchor, type Anchors, anchorKey } from "../../../core/annotation"
 import { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
@@ -78,7 +78,7 @@ function ReadNote({ id, anchors, props }: NoteViewProps) {
   const open = useOpenNote(id)
   return (
     <AtCorner
-      anchor={anchor}
+      anchor={anchorKey(anchor)}
       status={READ_NOTE_STATUS_ID}
       at={props.addedAt}
       pointer={<ReadPointer anchor={anchor} center={{ x: POINTER / 2, y: POINTER / 2 }} />}
@@ -104,7 +104,7 @@ function NotePointer({
   center,
   onOpen,
 }: {
-  anchor: string
+  anchor: Anchor
   center: { x: number; y: number }
   onOpen: (e: MouseEvent<HTMLButtonElement>) => void
 }) {
@@ -126,7 +126,7 @@ function NotePointer({
 }
 
 // AI が読んだ伝言の、付けた物が見える所の外にある間のマークポインタ（緑の丸のチェック。押すと付けた物を見せる）
-function ReadPointer({ anchor, center }: { anchor: string; center: { x: number; y: number } }) {
+function ReadPointer({ anchor, center }: { anchor: Anchor; center: { x: number; y: number } }) {
   const t = useMessages(kit)
   return (
     <StandPointer
@@ -147,7 +147,7 @@ function BubbleStand({ id, anchors, props }: NoteViewProps) {
   const open = useOpenNote(id)
   const asks = useNoteAsks(id, "hide")
   return (
-    <StandAt anchor={anchor} side="right" turn="none" minRoom={BUBBLE_MIN_W} edgePinned label={t("Note")}>
+    <StandAt anchor={anchorKey(anchor)} side="right" turn="none" minRoom={BUBBLE_MIN_W} edgePinned label={t("Note")}>
       <Away pointer={<NotePointer anchor={anchor} center={{ x: POINTER / 2, y: POINTER / 2 }} onOpen={open} />}>
         <Ask items={asks} opens="hover" place="aboveRight">
           {() => <BubbleButton text={props.text} workroom={props.workroom} onClick={open} />}
@@ -165,7 +165,7 @@ function FoldedNote({ id, anchors, props }: NoteViewProps) {
   const asks = useNoteAsks(id, "showOrRemove")
   return (
     <AtCorner
-      anchor={anchor}
+      anchor={anchorKey(anchor)}
       status={FOLDED_NOTE_STATUS_ID}
       at={props.addedAt}
       pointer={<NotePointer anchor={anchor} center={{ x: POINTER / 2, y: POINTER / 2 }} onOpen={open} />}

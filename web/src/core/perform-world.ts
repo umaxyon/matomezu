@@ -313,7 +313,8 @@ function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof pe
     const page = changes.pages[p]
     if (page === REMOVED || (inTrash(after.folders, p) && !inTrash(world.folders, p))) changed[p] = []
     else if (page !== undefined) {
-      const kept = prune(list, page)
+      const was = world.pages[p]
+      const kept = prune(list, was?.kind === "page" ? was : page, page)
       if (kept !== list) changed[p] = kept
     }
   }
@@ -359,7 +360,7 @@ function changedBook(naming: Naming, world: World, book: Book, done: ReturnType<
     const list = annotations[was.id]
     if (!list || list.length === 0) continue
     const page = now.get(was.id)
-    const kept = !page ? [] : page === was ? list : prune(list, page)
+    const kept = !page ? [] : page === was ? list : prune(list, was, page)
     if (kept !== list) changed[was.id] = kept
   }
   return {
@@ -397,7 +398,7 @@ function changedPage(
     if (clashes.length > 0) return titleTaken(after, clashes, naming)
   }
   const list = world.annotations[next.id]
-  const kept = list && list.length > 0 ? prune(list, next) : list
+  const kept = list && list.length > 0 ? prune(list, at.held, next) : list
   return {
     ok: true,
     result: done.result,

@@ -7,7 +7,7 @@
 
 import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
-import type { Anchors, Annotation } from "../../../core/annotation"
+import type { Anchor, Anchors, Annotation } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
 import { kit } from "../kit"
@@ -253,7 +253,7 @@ export function noteSendOf(
   stand: NoteStandState,
   note: Annotation | undefined,
 ):
-  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: string[]; text: string } }
+  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: Anchor[]; text: string } }
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
   | null {
   if (isNewNote(stand)) {

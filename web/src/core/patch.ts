@@ -31,7 +31,7 @@ export interface ListPatch {
   patch: Patch
 }
 // 行の違い 1 つ: from の start 行目から end 行目の前までを、lines に替える
-interface TextHunk {
+export interface TextHunk {
   start: number
   end: number
   lines: readonly string[]
@@ -262,7 +262,7 @@ function matchLines(a: readonly string[], b: readonly string[]): Map<number, num
 }
 
 // 行の並び from を to にする行の違い（from の行番号の順）
-function hunksOf(from: readonly string[], to: readonly string[]): TextHunk[] {
+export function hunksOf(from: readonly string[], to: readonly string[]): TextHunk[] {
   const pairs = [...matchLines(from, to)].sort(([x], [y]) => x - y)
   const hunks: TextHunk[] = []
   let i = 0

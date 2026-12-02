@@ -8,7 +8,7 @@
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
-import type { Annotation } from "../../../core/annotation"
+import { type Anchor, type Annotation, anchorKey, isIdAnchor } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
@@ -78,7 +78,7 @@ function StandBox({
   label,
   children,
 }: {
-  anchor: string
+  anchor: Anchor
   written: boolean
   label: string
   children: React.ReactNode
@@ -100,7 +100,7 @@ function StandBox({
     reset()
   }
   return (
-    <Stand anchor={anchor} side="right" label={label}>
+    <Stand anchor={anchorKey(anchor)} side="right" label={label}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Esc で閉じるだけ（書くのと押すのは中のテキストFormとボタン） */}
       <div ref={ref} className={styles.stand} onKeyDown={onKeyDown}>
         {children}
@@ -127,7 +127,7 @@ function NewNote({ stand }: { stand: NewNoteState }) {
   useEffect(() => {
     if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
   }, [recipient, stand, set])
-  useEditLock(stand.page, stand.anchors)
+  useEditLock(stand.page, stand.anchors.filter(isIdAnchor))
   const written = stand.text.trim() !== ""
   const ready = noteSendOf(stand, undefined) !== null
   const point = () => {
@@ -186,7 +186,7 @@ function NewNote({ stand }: { stand: NewNoteState }) {
 }
 
 // 選んでいる送り先 room の鳥: 付ける先 anchor の上の辺へ飛んできて歩く（landed なら飛ばずに降りた所から）。降りたら、新しく書く伝言の landed に覚える
-function RecipientBird({ anchor, room, landed }: { anchor: string; room: Workroom; landed: boolean }) {
+function RecipientBird({ anchor, room, landed }: { anchor: Anchor; room: Workroom; landed: boolean }) {
   const t = useMessages(kit)
   const update = useUpdatePluginState(kit, NOTE_STAND)
   const [arrival] = useState(landed ? ("none" as const) : ("fly" as const))
@@ -194,7 +194,14 @@ function RecipientBird({ anchor, room, landed }: { anchor: string; room: Workroo
     update(now => (now !== NO_STATE && isNewNote(now) && now.landed !== room.id ? { ...now, landed: room.id } : now))
   }, [update, room.id])
   return (
-    <StandAt anchor={anchor} side="edge" span edgePinned label={t("Note for {name}", { name: room.name })} through>
+    <StandAt
+      anchor={anchorKey(anchor)}
+      side="edge"
+      span
+      edgePinned
+      label={t("Note for {name}", { name: room.name })}
+      through
+    >
       <BirdWalk
         bird={room.bird}
         palette={room.palette}

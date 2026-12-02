@@ -44,6 +44,7 @@ export const MARKDOWN = kit.definePageType({
     orientation: "portrait",
   },
   fields: { text: z.string().describe("The page's document, in Markdown").optional() }, // 無ければ空の文書
+  annotations: { texts: ["text"] }, // 原文の字の所（スパン）にもアノテーションを付けられる
   items: { allowed: [] },
   actions: {},
   theme: "@matomezu/base:standard",
