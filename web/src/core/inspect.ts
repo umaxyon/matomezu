@@ -424,3 +424,7 @@ export const NO_PERMISSION = "none"
 // 答えを止めたのが認可ステップなら、そのステップの id（使えるか、ほかのステップが止めたなら null）
 export const deniedBy = (answer: Inspected<boolean>): string | null =>
   answer.value === false && answer.decidedBy?.source === "permission" ? answer.decidedBy.id : null
+
+// 止めたのが、ビジターの窓が行えないアクションだからか（visitorLocal のステップ）
+export const refusedToVisitor = (answer: Inspected<boolean>): boolean =>
+  answer.value === false && answer.decidedBy?.source === "action" && answer.decidedBy.field === "visitorLocal"

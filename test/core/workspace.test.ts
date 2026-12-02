@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { USER } from "../../web/src/core/actor"
+import { USER, VISITOR } from "../../web/src/core/actor"
 import { HOME_ID } from "../../web/src/core/folders"
 import type { LibraryAndBooks } from "../../web/src/core/library"
 import {
@@ -167,6 +167,12 @@ describe("workspace", () => {
       // その場の編集の下書きも一緒に消える
       const drafted = mapStage(editing, "s1", s => previewEditing(s, { item: "a", props: {} }))
       expect(editingDraftOf(stage(followBook(CORE_CATALOG, drafted, locked, open)))).toBe(NO_EDITING_DRAFT)
+    })
+
+    test("ビジターの窓では、書く道具（ツリーの編集）は使えず、組の次の道具（ハンド）になる", () => {
+      const from = { books: { b2: open }, ...EMPTY }
+      expect(toolOf(CORE_CATALOG, toolEditing, "s1", from, USER)).toBe("@matomezu/tree:edit")
+      expect(toolOf(CORE_CATALOG, toolEditing, "s1", from, VISITOR)).toBe("@matomezu/base:hand")
     })
 
     test("道具が替わらなければ、その場の編集は続く", () => {
