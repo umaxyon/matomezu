@@ -10,7 +10,7 @@ import { minutesSeconds, screenUrl, shownCode } from "../../../web/src/plugins/n
 import { worstFirewall } from "../../../web/src/plugins/network/NetworkCategory"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import type { BrowserListed, HostRequest, HostStatus } from "../../../web/src/store/state"
+import type { BrowserListed, HostRequest, HostStatus } from "../../../web/src/store/host-state"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 

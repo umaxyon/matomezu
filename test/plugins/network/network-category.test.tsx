@@ -8,7 +8,7 @@ import { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "../../../web
 import { shownHostKey } from "../../../web/src/plugins/network/hosts"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import type { HostStatus } from "../../../web/src/store/state"
+import type { HostStatus } from "../../../web/src/store/host-state"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 
