@@ -280,7 +280,7 @@ func (h *Hub) joinedAIForTest() (string, error) {
 	return id, nil
 }
 
-// resetRecordsForTest は、レコードと番号の表を空にする（置き場所もメモリも。窓には知らせない）。h.mu を持って呼ぶ
+// resetRecordsForTest は、レコードと番号の表と、横断検索の探す文字を空にする（置き場所もメモリも。窓には知らせない）。h.mu を持って呼ぶ
 func (h *Hub) resetRecordsForTest() error {
 	var batch storage.Batch
 	for subject, table := range h.recordTables {
@@ -294,6 +294,10 @@ func (h *Hub) resetRecordsForTest() error {
 		}
 	}
 	if err := h.store.Apply(batch); err != nil {
+		return err
+	}
+	// 種類を 1 つも挙げずに入れ直すと、どの種類の探す文字も残らない
+	if err := h.store.SyncSearch(nil, nil); err != nil {
 		return err
 	}
 	h.recordTables = map[string]map[string]recordEntry{}
