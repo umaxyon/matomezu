@@ -421,13 +421,9 @@ test("受信トレイの上の［書く］・全選択・ゴミ箱は縦の中�
   await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "題" } })
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
   const pane = mailboxPane(page).locator("visible=true")
-  const [write, all, trash] = await Promise.all(
-    [
-      pane.getByRole("button", { name: "書く" }),
-      pane.getByRole("checkbox", { name: "このページの郵便を全部チェック" }),
-      pane.getByRole("button", { name: "チェックした郵便を消す" }),
-    ].map(stillBox),
-  )
+  const write = await stillBox(pane.getByRole("button", { name: "書く" }))
+  const all = await stillBox(pane.getByRole("checkbox", { name: "このページの郵便を全部チェック" }))
+  const trash = await stillBox(pane.getByRole("button", { name: "チェックした郵便を消す" }))
   const middle = (b: { y: number; height: number }) => b.y + b.height / 2
   expect(middle(all)).toBeCloseTo(middle(write), 1)
   expect(middle(trash)).toBeCloseTo(middle(write), 1)
