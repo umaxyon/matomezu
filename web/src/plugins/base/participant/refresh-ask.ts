@@ -3,12 +3,12 @@
 // 送り先は参加者まで名指すので、画面を開いた後にワークルームの AI が入れ替わっていれば、届かずに断られる
 import { z } from "zod"
 import { kit } from "../kit"
-import { REFRESH_REQUEST_ID } from "./refresh-request-id"
+import { REFRESH_REQUEST } from "./refresh-request"
 import { WORKROOM } from "./workroom"
 
 // 頼まれた AI に送る文（AI に見せる英語）
 const REFRESH_ASK_TEXT =
-  `At a good point in your work, use the action ${REFRESH_REQUEST_ID} to write the handoff page ` +
+  `At a good point in your work, use the action ${REFRESH_REQUEST.id} to write the handoff page ` +
   "(into the worker book of your handoff target, or of your worker book when there is none) and have your conversation cleared."
 
 export const REFRESH_ASK = kit.defineAction({

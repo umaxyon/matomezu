@@ -22,8 +22,8 @@ function setup() {
     books: SAMPLE_BOOKS,
     lang: "ja",
     partial: true,
-    plugins: [
-      ...BUILTIN,
+    plugins: BUILTIN,
+    added: [
       kit.plugin({
         permissions: [
           kit.definePermission({

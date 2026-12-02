@@ -14,8 +14,9 @@ import { findShape, type ItemPage, NO_ITEM, type ShapeOnPage } from "../web/src/
 import type { AnyPage, BinderEntry, Book, StageLineup } from "../web/src/core/schema/book"
 import { NO_SETTINGS } from "../web/src/core/settings"
 import { NO_PAGE, NO_PAPER, NO_PLACING, openedPage, type Placing, paperOf, placement } from "../web/src/core/stage"
-import { recentBookScreen, recentPlainScreen, stagesDefOf } from "../web/src/core/window"
+import { recentBookScreen, stagesDefOf } from "../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
+import { recentPlainScreen } from "../web/src/plugins/base/window/recent-plain"
 import { assemble, type Plugin, withoutParts } from "../web/src/store/plugin"
 import type { StoreOptions } from "../web/src/store/state"
 import { createMatomezuInstance } from "../web/src/store/store"
@@ -23,7 +24,7 @@ import { SAMPLE_BOOKS } from "./sample-books"
 
 export const CORE_CATALOG = assemble(BUILTIN).catalog.core
 // 追加プラグイン @ex/off を無効にして組んだ機能台帳（そのプラグインの物は機能台帳に無いが、warning にしない）
-export const OFF_CATALOG = assemble([...BUILTIN, withoutParts({ id: "@ex/off" } as Plugin)]).catalog.core
+export const OFF_CATALOG = assemble(BUILTIN, [withoutParts({ id: "@ex/off" } as Plugin)]).catalog.core
 export const BUILTIN_PARTS = CORE_CATALOG.parts
 
 // 順に n1, n2, … を返す newId（振った id を読みやすく、決まった値にする）

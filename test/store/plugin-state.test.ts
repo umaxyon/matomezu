@@ -24,7 +24,8 @@ const PICK = kit.definePluginStateOf<number>()({ id: "pick", scope: "stage" })
 const make = () =>
   shown(
     createMatomezu({
-      plugins: [...BUILTIN, kit.plugin({ pluginStates: [TAB, MODE, NOTE, PICK] })],
+      plugins: BUILTIN,
+      added: [kit.plugin({ pluginStates: [TAB, MODE, NOTE, PICK] })],
       controlCenter: BUILTIN_CONTROL_CENTER,
       books: SAMPLE_BOOKS,
       lang: "ja",
@@ -48,7 +49,7 @@ test("宣言は id を持ち、kit が頭を付ける。積むと宣言した宣
   expect(instance.pushing().has("k:mode")).toBe(false)
   expect(instance.catalog.store.pluginStates.get("k:mode")?.scope).toBe("stage")
   expect(() =>
-    shown(createMatomezu({ plugins: [...BUILTIN, kit.plugin({ pluginStates: [TAB, TAB] })], partial: true })),
+    shown(createMatomezu({ plugins: BUILTIN, added: [kit.plugin({ pluginStates: [TAB, TAB] })], partial: true })),
   ).toThrow("E001")
 })
 

@@ -281,12 +281,10 @@ export { type SettingsPatch, useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,
   type BrowserInUse,
-  type EnabledPlugin,
   type FoundHost,
   type HostEntrance,
   type HostPairing,
   type HostPeers,
-  type HostRequest,
   type LanEntrance,
   NO_FIREWALL,
   NO_HOST_PEERS,

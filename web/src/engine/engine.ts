@@ -68,7 +68,7 @@ import {
 } from "./records"
 import {
   handoffDue,
-  isAdminWorkroom,
+  isChosenAdminWorkroom,
   joinedText,
   leftTitle,
   myWorkdesk,
@@ -79,7 +79,7 @@ import {
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
-let assembled = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
+let assembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
 
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
@@ -93,7 +93,7 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
   let disabled: string[] = []
   if (settings !== undefined) {
     // 有効の設定の項目はビルトインプラグインの物なので、ビルトインプラグインだけで組んだ台帳で読む（無効にする物の定義を入れて組むと、それが名指す依存先が無いときに組めない）
-    const builtin = assemble(BUILTIN, BUILTIN_CONTROL_CENTER)
+    const builtin = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
     const off = new Set(
       disabledPluginsOf(
         builtin.catalog.core,
@@ -105,7 +105,7 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
     disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
-  const next = assemble([...BUILTIN, ...used], BUILTIN_CONTROL_CENTER)
+  const next = assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
   const ai = aiCatalog(next)
   assembled = next
   lastAdded = added
@@ -126,7 +126,7 @@ function undeclaredReferences(added: readonly Plugin[], closures: Record<string,
     if (self === undefined) continue
     const with_ = deps.flatMap(d => byId.get(d) ?? [])
     try {
-      assemble([...BUILTIN, ...with_, self], BUILTIN_CONTROL_CENTER)
+      assemble(BUILTIN, [...with_, self], BUILTIN_CONTROL_CENTER)
     } catch (e) {
       const err = matomezuError(problem("E326", { plugin: id }))
       err.message = causedText(problem("E326", { plugin: id }), e) // 組めない訳を添える
@@ -390,9 +390,9 @@ const UI_EXPORTS = uiExports()
   workroom,
 ) => joinedText(assembled, settings, workroom)
 
-// ワークルーム（id）が、このホストの管理者のワークルームか（管理者の印が指す。常駐が、同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに読む。読み口を置いている間に呼ぶ）
-;(globalThis as { matomezuIsAdminWorkroom?: (workroom: string) => boolean }).matomezuIsAdminWorkroom = workroom =>
-  isAdminWorkroom(assembled, workroom)
+// ワークルーム（id）が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。受け入れで自動に付いた印は数えない。常駐が、同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに読む。読み口を置いている間に呼ぶ）
+;(globalThis as { matomezuIsChosenAdminWorkroom?: (workroom: string) => boolean }).matomezuIsChosenAdminWorkroom =
+  workroom => isChosenAdminWorkroom(assembled, workroom)
 
 // ワークルーム（id と名前）に参加している AI のセッションの作業名（利用者の設定が書くのを止めていれば off。常駐が、話しかけとターンの終わりのフックに答える）
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
@@ -470,7 +470,8 @@ const UI_EXPORTS = uiExports()
   ))
     off.add(id)
   const catalog = assemble(
-    [...BUILTIN, ...lastAdded.map(p => (off.has(p.id) ? withoutParts(p) : p))],
+    BUILTIN,
+    lastAdded.map(p => (off.has(p.id) ? withoutParts(p) : p)),
     BUILTIN_CONTROL_CENTER,
   ).catalog.core
   return movedIfOffOf(catalog, pages, folders, restored, now)

@@ -1,7 +1,8 @@
 // ページを消す: アクション page-remove（ページの中のアイテムと線もいっしょに消える。最後の 1 枚も消せる。バインダの最後の 1 枚を消しても、バインダは残る）
 import { z } from "zod"
-import { findPage, NO_PAGE, removePage } from "../../../core/book"
+import { findPage, NO_PAGE } from "../../../core/book"
 import { kit } from "../kit"
+import { removePage } from "../utils/lineup"
 
 // ブックの外のバインダ binder から 1 枚消してよいか: 最後の 1 枚でないとき（ブックの外のバインダは空にならない。バインダごとゴミ箱に入れる）
 export const leavesOutsideBinder = (binder: { lineup: readonly unknown[] }): boolean => binder.lineup.length > 1

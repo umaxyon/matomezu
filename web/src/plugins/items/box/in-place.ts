@@ -21,8 +21,6 @@ import { kit } from "./kit"
 import { selectedBlocks } from "./select"
 import { cycled, NEW_BLOCK, type WriteTarget, writeEnd } from "./write"
 
-const ITEM_REMOVE = "@matomezu/paper:item-remove"
-
 // 書いている字（どのブロックか、足すブロックならどの箱か）
 export const BOX_DRAFT = kit.definePluginStateOf<InPlaceDraft>()({ id: "in-place-draft", scope: "stage" })
 
@@ -87,7 +85,7 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
   const on = { page: ctx.page.id }
   const draft = inPlaceText(ctx, BOX_DRAFT, w.key)
   const look = addLookOf(ctx.pluginState(BOX_ADD_LOOK), w.box)
-  const todo = writeEnd(w.blocks, w.target, draft === NO_DRAFT ? null : draft, w.placed)
+  const todo = writeEnd(w.blocks, w.target, draft === NO_DRAFT ? null : draft)
   const ids = w.blocks.map(b => b.id)
   const at = w.target.block === NEW_BLOCK ? ids.length : ids.indexOf(w.target.block)
   const to = step ? cycled(ids.length + (w.target.block === NEW_BLOCK ? 1 : 0), at, step) : at
@@ -102,10 +100,6 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
   // 書き換え（その場の編集をやめてから、結果で選び直す。やめる前に選ぶと、やめるのが続けて書くのを消す）
   let done: ReturnType<Actions["perform"]> | null = null
   endInPlace(ctx, a, BOX_DRAFT, w.placed, () => {
-    if (todo.kind === "remove-box") {
-      if (a.perform(ITEM_REMOVE, { items: [w.box] }, on).ok) a.select([])
-      return
-    }
     if (todo.kind === "none") return
     done =
       todo.kind === "update"
@@ -137,7 +131,7 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
 // 書いている字のまま書き終える（Escape。焦点が外れたとき・ほかの物を押したときはビューが行う）
 export const BOX_WRITE_END = kit.defineCommand({
   id: "box-write-end",
-  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id, ITEM_REMOVE],
+  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id],
   permissionScope: "opened-page",
   title: "OK",
   run: (ctx, a) => endWrite(ctx, a),
@@ -147,7 +141,7 @@ export const BOX_WRITE_END = kit.defineCommand({
 // 1 行のブロックを書いている間の Enter: 書いている字のまま書き終える（折り返すブロックでは行えず、Enter は入力Formの改行になる）
 export const BOX_WRITE_END_LINE = kit.defineCommand({
   id: "box-write-end-line",
-  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id, ITEM_REMOVE],
+  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id],
   permissionScope: "opened-page",
   title: "OK",
   run: (ctx, a) => endWrite(ctx, a),
@@ -181,7 +175,7 @@ export const BOX_SET_ADD_LOOK = kit.defineCommand({
 // 書いている字のまま、次のブロックを書く（最後のブロックからは最初へ）
 export const BOX_WRITE_NEXT = kit.defineCommand({
   id: "box-write-next",
-  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id, ITEM_REMOVE],
+  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id],
   permissionScope: "opened-page",
   title: "Next block",
   run: (ctx, a) => endWrite(ctx, a, 1),
@@ -191,7 +185,7 @@ export const BOX_WRITE_NEXT = kit.defineCommand({
 // 書いている字のまま、前のブロックを書く（最初のブロックからは最後へ）
 export const BOX_WRITE_PREV = kit.defineCommand({
   id: "box-write-prev",
-  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id, ITEM_REMOVE],
+  performs: [BLOCK_UPDATE.id, BLOCK_ADD.id, BLOCK_REMOVE.id],
   permissionScope: "opened-page",
   title: "Previous block",
   run: (ctx, a) => endWrite(ctx, a, -1),

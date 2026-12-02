@@ -3,7 +3,6 @@
 // 形の位置（x・y）は、写したときの紙の上の左上（子の形も、根の形にして写す）。貼るときは id をページで重ならないように振り直す
 
 import {
-  allowedItems,
   type CoreCatalog,
   connectorSchema,
   connectorsOf,
@@ -22,6 +21,7 @@ import {
   walkShapes,
 } from "../../../plugin-api"
 import {
+  allowedItems,
   CANNOT_PLACE,
   NO_SHAPE_DEF,
   NO_SIZE,

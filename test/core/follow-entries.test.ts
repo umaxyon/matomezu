@@ -8,11 +8,11 @@ import { performBulk } from "../../web/src/core/bulk"
 import type { ActionDef, ActionOn } from "../../web/src/core/def/action"
 import type { EntryFollowStepDef, FollowedEntryChange, FollowStepDef } from "../../web/src/core/def/follow-step"
 import type { SubjectDef } from "../../web/src/core/def/subject"
-import { trashedEntry } from "../../web/src/core/entries"
 import { HOME_ID, type Library } from "../../web/src/core/folders"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { REMOVED } from "../../web/src/core/records"
 import { BUILTIN } from "../../web/src/plugins"
+import { trashedEntry } from "../../web/src/plugins/base/library/moves"
 import { assemble, defineBuiltin } from "../../web/src/store/plugin"
 import { drawingPage, testBook } from "../lineup"
 import { libraryWith } from "../support"
@@ -141,6 +141,7 @@ const catalogOf = (steps: readonly (FollowStepDef | EntryFollowStepDef)[], cente
         followSteps: steps.filter(s => s !== ECHO_TALLY),
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
 
@@ -275,6 +276,7 @@ test("フォローステップがバックヤードの中にした事（ブッ�
         controlCenters: [{ id: CENTER, actions: [], subjects: "all" }],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   const done = performIn(
@@ -319,6 +321,7 @@ test("バルクは、フォローステップだけがバックヤードの中�
         controlCenters: [{ id: CENTER, actions: EDITS.map(e => e.id), subjects: "all" }],
       } as never),
     ],
+    [],
     CENTER,
   ).catalog.core
   const step = (action: string, args: unknown, on?: ActionOn) => ({ action, args, ...(on ? { on } : {}), ...at })

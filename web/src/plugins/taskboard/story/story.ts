@@ -1,0 +1,69 @@
+// ストーリー: プロジェクトの中で、チケットをまとめる単位。1 件が 1 件のレコードで、プロジェクトの id（project）を持つ。
+// 番号（number）はプロジェクトごとの連番で、使い回さない（番号の表の区切りがプロジェクトの id）。S01〜S99 の 2 桁までで、100 本目は足せない。
+// チケットはストーリーを id で 0 か 1 つ指す（消したときにチケットは書き換えず、読む側が「無いストーリーはストーリー無し」とする）。
+// 完了は持たず、チケットから数える。閉じる（closed）は利用者か AI が決め、閉じたストーリーには新しくチケットを入れられない（今入っている物はそのまま）。
+// 作業のレコードではない（担当・カレントワーク・ワーカーブックを持たない）
+import { z } from "zod"
+import { BY } from "../by"
+import { kit } from "../kit"
+import { PROJECT } from "../project"
+
+export const STORY_NAME_MAX = 30
+export const STORY_NUMBER_MAX = 99 // 番号は 2 桁まで（ストーリープレフィクスと合わせて 3 字の固定）
+// 期限: 日付だけ（YYYY-MM-DD）
+export const DUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+export const DUE = z.string().regex(DUE_PATTERN)
+
+const STORY_RECORD = z.strictObject({
+  id: z.string().min(1),
+  project: z.string().min(1),
+  number: z.number().int().min(1).max(STORY_NUMBER_MAX),
+  name: z.string().trim().min(1).max(STORY_NAME_MAX),
+  body: z.string(), // ねらい・受け入れ条件など（markdown）
+  prompt: z.string(), // AI がそのストーリーのチケットをどう扱うかの指示（直せるのは利用者だけ）
+  closed: z.boolean(),
+  due: DUE.optional(), // 期限（無ければ持たない）
+  createdAt: z.string(),
+  createdBy: BY,
+  updatedAt: z.string(),
+})
+
+type StoryRecord = z.output<typeof STORY_RECORD>
+
+// ストーリーの番号の見せ方: ストーリープレフィクスに、番号を 2 桁に 0 で埋めてつなぐ。例 S01
+export const storyLabel = (prefix: string, number: number): string => `${prefix}${String(number).padStart(2, "0")}`
+
+// ストーリー s の番号の見せ方（record でプロジェクトが読めなければプレフィクス無し。チケットの aiBrief も使う）
+export function storyLabelIn(
+  s: { project: string; number: number },
+  record: (subject: string, id: string) => unknown,
+): string {
+  const project = record(PROJECT.id, s.project) as { storyPrefix?: string } | "none"
+  return storyLabel(project === "none" ? "" : (project.storyPrefix ?? ""), s.number)
+}
+
+export const STORY = kit.defineSubject({
+  id: "story",
+  title: "story",
+  aiDescription:
+    "A story: a group of tickets in a project, between the project and its tickets. It has the project's id, a number (counted for each project and never reused, 1 to 99; shown with the project's story prefix as two digits, such as S01), a name, a body (markdown: its aim and when it is done), a prompt (it tells you how to handle the tickets of the story; only the user changes it), closed (no ticket can be put into a closed story; the tickets in it stay), due (the date it is due, YYYY-MM-DD, when it has one) and who made it and when. A ticket belongs to no story or to one story of its project (the story of the ticket). A story has no lanes of its own: its tickets are on the lanes of the project. A story is not completed by itself: count its tickets in the done lane (read_records for tickets with where project and story). A closed story is left out of the list by default: the list says how many it left out.",
+  record: STORY_RECORD,
+  refers: s => [{ subject: PROJECT.id, id: s.project }],
+  // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1
+  keys: {
+    project: { type: "text", of: s => s.project },
+    number: { type: "number", of: s => s.number },
+    name: { type: "text", of: s => s.name },
+    closed: { type: "number", of: s => (s.closed ? 1 : 0) },
+  },
+  numbered: true,
+  aiOrder: s => s.number,
+  aiBrief: (s, ctx) => `${storyLabelIn(s, ctx.record)} ${s.name}${s.closed ? " (closed)" : ""}`,
+  aiListed: {
+    when: (s: StoryRecord) => !s.closed,
+    unlisted: "closed stories (list them with unlisted include or only)",
+  },
+})
+
+// ストーリーのレコードの形
+export type Story = z.output<typeof STORY.record>

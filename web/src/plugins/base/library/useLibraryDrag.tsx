@@ -3,12 +3,12 @@
 // 中をしまっているツリーの行の上で少し待つと、中を出す。Escape で取り消す。先に同じ名前の物が在れば、離したときに確かめる（asking）
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { entriesIn } from "../../../core/entries"
 import { HOME_ID, type Library, TRASH_ID } from "../../../core/folders"
 import { useCommand } from "../../../ui/commands"
 import { useCatalog, useReadState } from "../../../ui/store-context"
 import { useActions, useAllowed, useAllowedOn } from "../../../ui/view-hooks"
 import { DRAG_START } from "../utils"
+import { entriesIn } from "../utils/entries-in"
 import { LIBRARY_ENTRY_MOVE, LIBRARY_TREE_SCOPE } from "./commands"
 import {
   clearsOutermostSettings,

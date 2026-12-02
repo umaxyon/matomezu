@@ -1,7 +1,8 @@
 // 物の自分の値（base/mail/own-values.ts）: 物のある所（ページかブック）ごとに比べる。物の id はページの中でだけ重ならないので、同じ id の物が 2 ページにあっても取り違えない
 import { expect, test } from "bun:test"
-import { putBinder, putPage } from "../../../web/src/core/book"
+import { putPage } from "../../../web/src/core/book"
 import { ownChangedIn, ownValuesIn } from "../../../web/src/plugins/base/mail/own-values"
+import { putBinder } from "../../../web/src/plugins/base/utils/lineup"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 
 const box = (id: string, caption: string) => ({

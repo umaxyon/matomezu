@@ -4,13 +4,13 @@ import { enumValuesOf, z } from "matomezu"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import EX11 from ".."
 
-const make = (plugins = [...BUILTIN, EX11]) =>
-  createMatomezu({ plugins, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
+const make = (added: readonly (typeof EX11)[] = [EX11]) =>
+  createMatomezu({ plugins: BUILTIN, added, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
 
 test("足した題でチケットの履歴に書ける。足さなければ、その題は断る", () => {
   for (const [plugins, ok] of [
-    [[...BUILTIN, EX11], true],
-    [[...BUILTIN], false],
+    [[EX11], true],
+    [[], false],
   ] as const) {
     const instance = make([...plugins])
     const { actions, state } = instance

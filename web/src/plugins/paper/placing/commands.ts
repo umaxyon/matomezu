@@ -14,12 +14,12 @@ import {
   PAGE_ITSELF,
   type Point,
   type ShapeAddArgs,
+  type ShapeEditArgs,
   type ShapeParent,
   type StageView,
-  shapeDialogs,
   shapesOf,
-  toPaperDelta,
 } from "../../../plugin-api"
+import type { DialogTaking } from "../../../plugin-api/builtin"
 import {
   amongSelected,
   CANNOT_RESIZE,
@@ -29,6 +29,7 @@ import {
   PLACE_OFFSET,
   refusalMessage,
   shapeDefOf,
+  toPaperDelta,
   whenPerformed,
 } from "../../base"
 import { kit } from "../kit"
@@ -36,6 +37,17 @@ import { ITEM_MOVE, ITEM_PLACE, ITEM_REMOVE, ITEM_REPARENT, ITEM_RESIZE, ITEM_UP
 import { NO_FREE_SPOT } from "./crowd"
 import type { Came } from "./drag"
 import { leastPushReparent, nearestMove, nearestReparent, placeTarget, placingShape, stretchedBy } from "./items"
+
+// 形の定義 def が名指す追加と編集のダイアログ（定義が書いていないダイアログは NO_DIALOG）。受ける値が ShapeAddArgs・ShapeEditArgs であることは definePlugin が型で、
+// 名指したダイアログがあることは台帳アセンブルが確かめる。形の定義の dialogs は id の文字で、型の上で「その値を受けるダイアログ」とは書けないので、その確かめを根拠にここで言い張る
+// （ページのタイプが名指すダイアログを引く base の pageDialog も同じ作り）
+function shapeDialogs(def: { dialogs?: { add?: string; edit?: string } }): {
+  add: DialogTaking<ShapeAddArgs> | typeof NO_DIALOG
+  edit: DialogTaking<ShapeEditArgs> | typeof NO_DIALOG
+} {
+  const dialogs = (def.dialogs ?? {}) as { add?: DialogTaking<ShapeAddArgs>; edit?: DialogTaking<ShapeEditArgs> }
+  return { add: dialogs.add ?? NO_DIALOG, edit: dialogs.edit ?? NO_DIALOG }
+}
 
 // 置こうとしているアイテムの左上（紙の上）。ポインタ（表示領域の左上から）を PLACE_OFFSET だけ戻した所を、toPaperAt で紙の上の点に直す
 // 貼ったファイルを置く所: ステージの上の点 pointer が、ステージ stage の描く広さ（伸びるページなら印刷区画を並べた広さ）の紙の上なら pointer、外なら NO_PAPER（最初の空きに置く）

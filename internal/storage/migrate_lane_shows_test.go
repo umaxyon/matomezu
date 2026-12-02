@@ -24,9 +24,9 @@ func TestLaneShowsIsAdded(t *testing.T) {
 		return b
 	}
 	want := map[string]string{
-		`SELECT body FROM rec_2 WHERE id = 'p1'`:   `{"id":"p1","laneShows":{"count":true}}`,
-		`SELECT body FROM rec_2 WHERE id = 'p2'`:   `{"id":"p2","laneShows":{"count":false}}`,
-		`SELECT body FROM records WHERE id = 'p3'`: `{"id":"p3","laneShows":{"count":true}}`,
+		`SELECT body FROM rec_2 WHERE id = 'p1'`:   `{"id":"p1","laneShows":{"count":true},"storyPrefix":"S"}`,
+		`SELECT body FROM rec_2 WHERE id = 'p2'`:   `{"id":"p2","laneShows":{"count":false},"storyPrefix":"S"}`,
+		`SELECT body FROM records WHERE id = 'p3'`: `{"id":"p3","laneShows":{"count":true},"storyPrefix":"S"}`,
 		`SELECT body FROM records WHERE id = 'o1'`: `{"id":"o1"}`,
 	}
 	for q, w := range want {

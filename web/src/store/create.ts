@@ -1,6 +1,6 @@
 // インスタンスを作る入口: 渡したプラグインから定義の表と store を作る。作った後は、プラグインを足したり変えたりしない。
 // 型では、core/catalog.ts に書き足した id と、渡したプラグインの id がそろっているかを確かめる（型と実物のずれを、書いた時点で捕まえる）。
-// 1 つのプロジェクトの createMatomezu には、型を書き足したプラグインを全部渡す。全部は渡さないインスタンスと、型を書き足していないプラグインも渡すインスタンス（テストなど）は partial: true
+// 1 つのプロジェクトの createMatomezu には、型を書き足したプラグインを全部渡す（ビルトインプラグインは plugins、追加プラグインは added）。全部は渡さないインスタンスと、型を書き足していないプラグインも渡すインスタンス（テストなど）は partial: true
 
 import type {
   CapabilityTable,
@@ -48,13 +48,20 @@ type Check<P> = [Gaps<P> | MessageGaps<P> | NameGaps<P>] extends [never]
   ? unknown
   : { [gap in Gaps<P> | MessageGaps<P> | NameGaps<P>]: "core/catalog.ts と合わない id" }
 
-export interface MatomezuOptions<Ps extends readonly Plugin[], Partial extends boolean> extends StoreOptions<Ps> {
+// plugins はビルトインプラグイン、added は追加プラグイン（型は、両方を合わせて確かめる）
+export interface MatomezuOptions<Ps extends readonly Plugin[], As extends readonly Plugin[], Partial extends boolean>
+  extends StoreOptions<Ps> {
   plugins: Ps
+  added?: As
   partial?: Partial
 }
 
-export function createMatomezu<const Ps extends readonly Plugin[], const Partial extends boolean = false>(
-  options: MatomezuOptions<Ps, Partial> & (Partial extends true ? unknown : Check<Ps[number]>),
+export function createMatomezu<
+  const Ps extends readonly Plugin[],
+  const As extends readonly Plugin[] = [],
+  const Partial extends boolean = false,
+>(
+  options: MatomezuOptions<Ps, As, Partial> & (Partial extends true ? unknown : Check<Ps[number] | As[number]>),
 ): MatomezuInstance<Ps> {
   const { partial: _, ...rest } = options
   return createMatomezuInstance(rest)

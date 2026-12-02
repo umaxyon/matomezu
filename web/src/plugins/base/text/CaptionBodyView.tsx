@@ -3,8 +3,9 @@
 // grips なら、本文の列の動かせる端（bodySides）につまみを出す。つまみを横にドラッグすると本文の列の幅を描き直し、離したら onBodyWidth に本文の幅を渡す
 // （中いっぱいになれば null。変わっていなければ呼ばない）。区切り線の色は lineColor（CSS の値）
 import { type CSSProperties, type PointerEvent, useRef, useState } from "react"
-import { NO_STAGE, toPaperDelta } from "../../../core/stage"
+import { NO_STAGE } from "../../../core/stage"
 import { useStage } from "../../../ui/view-hooks"
+import { toPaperDelta } from "../utils/paper-delta"
 import styles from "./CaptionBodyView.module.css"
 import { bodySides, bodyWidthAfter, type CaptionBodyProps, captionBodyLayout, FULL_WIDTH } from "./caption-body"
 import { RichText } from "./RichText"

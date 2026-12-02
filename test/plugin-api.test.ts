@@ -144,7 +144,6 @@ test("matomezu が出す名前", () => {
     "PAGE_PAPER_COLOR",
     "PAGE_THEME",
     "PAIRED_HOST_LISTED",
-    "PAIRED_HOST_RALLY_LIMIT",
     "PAIRED_HOST_RECEIVER_PAYLOADS",
     "PAIRED_HOST_REQUESTS",
     "PALETTE",
@@ -207,7 +206,6 @@ test("matomezu が出す名前", () => {
     "clampRich",
     "colorPaint",
     "commitChildren",
-    "connectableShape",
     "connectorSchema",
     "connectorsOf",
     "contentIdMaker",
@@ -242,6 +240,7 @@ test("matomezu が出す名前", () => {
     "inPlaceText",
     "isAI",
     "isAdminActor",
+    "isChosenAdminWorkroomIn",
     "isLight",
     "isPairedHost",
     "isPaletteName",
@@ -307,7 +306,6 @@ test("matomezu が出す名前", () => {
     "settingValue",
     "settleChildren",
     "shapeDefOf",
-    "shapeDialogs",
     "shapeSchema",
     "shapeThemeFits",
     "shapesOf",
@@ -370,7 +368,7 @@ test("matomezu/ui の Stand は角（side の corner）に立てられない（�
   expect([String(corner), String(edge)]).toEqual(["corner", "edge"])
 })
 
-test("ビルトインの印（defineBuiltin）は外に出さない（追加プラグインがキーバインドでビルトインとして扱われないように）", () => {
+test("ビルトインプラグインを書く入口（defineBuiltin）は外に出さない（ビルトインだけが書ける部品を、追加プラグインが型で書けないように）", () => {
   expect("defineBuiltin" in api).toBe(false)
 })
 
@@ -1101,6 +1099,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "openScreen",
     "panStageBy",
     "perform",
+    "performById",
     "performConfirmed",
     "pressKey",
     "previewDialog",

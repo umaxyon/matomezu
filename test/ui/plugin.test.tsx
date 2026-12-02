@@ -12,7 +12,7 @@ import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { defineWidget } from "../../web/src/ui/layout"
-import { assembleUi, type DialogProps, definePluginUi, undeclaredUi } from "../../web/src/ui/plugin"
+import { assembleUi, assembleUiOf, type DialogProps, definePluginUi, undeclaredUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { showFirstBook } from "../support"
@@ -66,7 +66,8 @@ describe("見た目のプラグイン", () => {
     // id は n1、n2、… と振る（ブックとその最初のページの id は、重ならない）
     let made = 0
     const instance = createMatomezu({
-      plugins: [...BUILTIN_UI, notesUi],
+      plugins: BUILTIN_UI,
+      added: [notesUi],
       partial: true,
       controlCenter: BUILTIN_CONTROL_CENTER,
       lang: "ja",
@@ -97,10 +98,12 @@ describe("見た目のプラグイン", () => {
     expect(ui.dialogViews.has("@matomezu/base:binder-delete")).toBe(true)
   })
 
-  test("見た目の表は、同じプラグインの配列なら組み直さず、別の配列なら組み直す", () => {
-    const plugins = [...BUILTIN_UI, notesUi]
-    expect(assembleUi(plugins)).toBe(assembleUi(plugins))
-    expect(assembleUi([...plugins])).not.toBe(assembleUi(plugins))
+  test("インスタンスの見た目の表は、同じプラグインの配列なら組み直さず、別の配列なら組み直す。追加プラグインは追加として組む", () => {
+    const instance = { plugins: [...BUILTIN_UI, notesUi], added: [notesUi] }
+    expect(assembleUiOf(instance)).toBe(assembleUiOf(instance))
+    expect(assembleUiOf({ ...instance, plugins: [...instance.plugins] })).not.toBe(assembleUiOf(instance))
+    const checking = { ...notesUi, ui: { ...notesUi.ui, checks: [] } }
+    expect(() => assembleUiOf({ plugins: [...BUILTIN_UI, checking], added: [checking] })).toThrow(/E327/)
   })
 
   test("コマンドのアイコンとその見せ方は自分のコマンドにだけ付けられる（ほかのプラグインのコマンドなら E307）", () => {
@@ -194,7 +197,7 @@ describe("見た目のプラグイン", () => {
     const opened = definePluginUi(definePlugin({ id: "icons", screens: [screen] } as never), { widgets: [opener] })
     expect(() => assembleUi([...BUILTIN_UI, opened])).not.toThrow()
     const checking = definePluginUi(definePlugin({ id: "icons" }), { checks: [() => []] })
-    expect(thrown(() => assembleUi([...BUILTIN_UI, checking]))).toMatchObject({ code: "E327" })
+    expect(thrown(() => assembleUi(BUILTIN_UI, [checking]))).toMatchObject({ code: "E327" })
   })
 
   test("郵便箱の画面の選んだ郵便のボタンと送信トレイの行の絵も、種類の持ち主のプラグインだけが名乗れる（持ち主が違えば E312、同じなら通る）", () => {

@@ -57,7 +57,8 @@ const ADD_AROUND = kit.defineCommand({
 
 function ready() {
   const store = createMatomezuInstance({
-    plugins: [...BUILTIN, kit.plugin({ commands: [PLACE_ONE, PLACE_TWO, ADD_ONE, ADD_AROUND], pluginStates: [COUNT] })],
+    plugins: BUILTIN,
+    added: [kit.plugin({ commands: [PLACE_ONE, PLACE_TWO, ADD_ONE, ADD_AROUND], pluginStates: [COUNT] })],
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
     lang: "ja",

@@ -23,7 +23,8 @@ const PLUGIN = definePlugin(ex.plugin({ settings: [MARGIN] }))
 
 const storeWith = () =>
   createMatomezuInstance({
-    plugins: [...BUILTIN, PLUGIN],
+    plugins: BUILTIN,
+    added: [PLUGIN],
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
     lang: "ja",
@@ -71,7 +72,7 @@ test("printPreview はブックが持つ設定の項目だけが書ける（ペ�
     printPreview: true,
   })
   const broken = definePlugin(onPage.plugin({ settings: [PAGE_MARGIN] }))
-  expect(() => createMatomezu({ plugins: [...BUILTIN, broken], partial: true })).toThrow(/E129/)
+  expect(() => createMatomezu({ plugins: BUILTIN, added: [broken], partial: true })).toThrow(/E129/)
   const USER_MARGIN = onPage.defineSetting({
     id: "user-margin",
     title: "Margin",
@@ -80,5 +81,5 @@ test("printPreview はブックが持つ設定の項目だけが書ける（ペ�
     printPreview: true,
   })
   const brokenUser = definePlugin(onPage.plugin({ userSettings: [USER_MARGIN] }))
-  expect(() => createMatomezu({ plugins: [...BUILTIN, brokenUser], partial: true })).toThrow(/E129/)
+  expect(() => createMatomezu({ plugins: BUILTIN, added: [brokenUser], partial: true })).toThrow(/E129/)
 })

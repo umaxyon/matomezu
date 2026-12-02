@@ -42,6 +42,7 @@ const project = (id: string, over: Partial<Project> = {}): Project => ({
   cardSize: "medium",
   cardShows: { priority: true, volume: true },
   laneShows: { count: true },
+  storyPrefix: "S",
   ...over,
 })
 const ticket = (id: string, over: Partial<Ticket> = {}): Ticket => ({

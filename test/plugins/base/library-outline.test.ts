@@ -1,7 +1,6 @@
 // 書庫の画面が描く物（base/library/outline.ts）: フォルダの直下の行・パンくず・行を開いたときの行き先
 
 import { expect, test } from "bun:test"
-import { entriesIn } from "../../../web/src/core/entries"
 import { BROKEN, FIRST, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
 import type { UnreadableItem } from "../../../web/src/core/folders-unreadable"
 import { restorePlanOf, SAME_TITLE } from "../../../web/src/plugins/base/library/entries"
@@ -27,6 +26,7 @@ import {
 } from "../../../web/src/plugins/base/library/outline"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import { NO_DESKS } from "../../../web/src/plugins/base/library/workdesk-rows"
+import { entriesIn } from "../../../web/src/plugins/base/utils/entries-in"
 import { DRAWING, drawingPage, testBinder } from "../../lineup"
 import { libraryWith, NAMING, newStore, worldRows } from "../../support"
 

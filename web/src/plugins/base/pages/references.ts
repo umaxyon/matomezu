@@ -1,8 +1,9 @@
 // 参照エントリのアクション: ブックの並びに、ほかの所のページ（バインダの外の物）かバインダを見るだけで置く・動かす・消す。
 // 指す先が書庫に在り、ゴミ箱に無く、このブックの中に無く、同じ先を指す参照エントリがこのブックに無いかは、土台が書庫を読んで確かめる（core/references.ts）
 import { z } from "zod"
-import { addReference, findReference, lineupOf, moveEntry, removeReference } from "../../../core/book"
+import { findReference, lineupOf } from "../../../core/book"
 import { kit } from "../kit"
+import { addReference, moveEntry, removeReference } from "../utils/lineup"
 
 export const REFERENCE_ADD = kit.defineAction({
   id: "reference-add",

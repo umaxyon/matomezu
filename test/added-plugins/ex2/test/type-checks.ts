@@ -6,7 +6,8 @@ import { EX2 } from ".."
 import EX2_UI from "../ui"
 
 const instance = createMatomezu({
-  plugins: [...BUILTIN_UI, EX2_UI],
+  plugins: BUILTIN_UI,
+  added: [EX2_UI],
   controlCenter: BUILTIN_CONTROL_CENTER,
 })
 // @ts-expect-error 自分のアクションの引数の形が違う

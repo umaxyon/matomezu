@@ -441,7 +441,8 @@ test("認可ステップがページの削除を止めていれば、ページ�
     controlCenter: BUILTIN_CONTROL_CENTER,
     books: SAMPLE_BOOKS,
     lang: "ja",
-    plugins: [...BUILTIN_UI, keep],
+    plugins: BUILTIN_UI,
+    added: [keep],
     partial: true,
   })
   showFirstBook(store)
