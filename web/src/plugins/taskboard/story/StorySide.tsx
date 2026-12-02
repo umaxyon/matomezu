@@ -1,4 +1,4 @@
-// ストーリーの地図で選んだストーリーの枠（ストーリーの地図の右）: 番号・名前・［完了］・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・消す（ごみ箱のアイコン）。
+// ストーリーの地図で選んだストーリーの枠（ストーリーの地図の右）: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・消す（ごみ箱のアイコン）。
 // 入力Formは、離れたときに変わっていれば、その入力Formだけを直すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
@@ -9,11 +9,16 @@ import type { Project } from "../project"
 import type { Ticket } from "../ticket"
 import { STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
 import styles from "./StoryMap.module.css"
-import { progressOf } from "./shown"
+import { finishable, progressOf, type StoryState, storyStateOf } from "./shown"
 import { STORY_NAME_MAX, type Story, storyLabel } from "./story"
 import { useStoryRefusal } from "./useStoryRefusal"
 
 type FieldKey = "name" | "due" | "body" | "prompt"
+const STATE_TEXT: Record<StoryState, "Not started" | "In progress" | "Finished"> = {
+  "not-started": "Not started",
+  "in-progress": "In progress",
+  closed: "Finished",
+}
 const fieldValue = (s: Story, k: FieldKey): string => (k === "due" ? (s.due ?? "") : s[k])
 
 export function StorySide({
@@ -76,6 +81,7 @@ export function StorySide({
     onBlur: () => leave(k),
     onChange: (e: { target: { value: string } }) => setDraft(d => ({ ...d, [k]: e.target.value })),
   })
+  const state = storyStateOf(story, tickets, project)
   const p = progressOf(tickets, project.doneLane)
   const progress =
     p.done === undefined ? t("Tickets {all}", { all: p.all }) : t("Done {done} / {all}", { done: p.done, all: p.all })
@@ -84,13 +90,20 @@ export function StorySide({
     <aside className={styles.side} aria-label={t("Story")}>
       <div className={styles.sideHead}>
         <span className={styles.sideLabel}>{storyLabel(project.storyPrefix, story.number)}</span>
-        <ActionButton
-          pressed={story.closed}
-          disabled={!canSwitch}
-          onClick={() => done(actions.perform(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on))}
-        >
-          {t("Done")}
-        </ActionButton>
+        <span className={styles.sideState}>
+          <span className={styles.stateLabel} data-state={state}>
+            {t(STATE_TEXT[state])}
+          </span>
+          {story.closed ? (
+            <ActionButton disabled={!canSwitch} onClick={() => done(actions.perform(STORY_REOPEN.id, {}, on))}>
+              {t("Reopen")}
+            </ActionButton>
+          ) : finishable(story, tickets, project) ? (
+            <ActionButton primary disabled={!canSwitch} onClick={() => done(actions.perform(STORY_CLOSE.id, {}, on))}>
+              {t("Finish")}
+            </ActionButton>
+          ) : null}
+        </span>
       </div>
       <Field label={t("Story name")}>
         {id => (

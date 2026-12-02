@@ -162,6 +162,26 @@
   font-size: 13px;
   font-weight: 600;
 }
+.sideState {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stateLabel {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--skin-border);
+  color: var(--skin-text-muted);
+}
+.stateLabel[data-state="in-progress"] {
+  border-color: var(--skin-accent);
+  color: var(--skin-accent);
+}
+.stateLabel[data-state="closed"] {
+  border-color: var(--skin-success);
+  color: var(--skin-success);
+}
 .sideText {
   min-height: 72px;
   resize: vertical;
