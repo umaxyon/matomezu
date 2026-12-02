@@ -7,9 +7,6 @@ export const OPEN_GUIDE_MESSAGES = defineMessages({
     en: "Ask your AI to “run {command}”, or run it in a terminal",
     ja: "AI に「{command} を実行して」と頼むか、ターミナルで実行してください",
   },
-  Copy: { en: "Copy", ja: "コピー" },
-  Copied: { en: "Copied", ja: "コピーしました" },
-  "Could not copy": { en: "Could not copy", ja: "コピーできません" },
   "Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)": {
     en: "Type the code shown on the screen of the machine running matomezu (Settings › Network › Open on another machine)",
     ja: "matomezu を動かしているマシンの画面（設定 › ネットワーク › ほかのマシンで開く）に出たコードを入れてください",

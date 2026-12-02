@@ -16,10 +16,10 @@ export interface RowChange<T> {
 // 画面の履歴の段を作った物: この窓の利用者・AI・ほかの窓
 type HistoryBy = "user" | "ai" | "window"
 
-// 画面の履歴の段: 変えたページとフォルダごとの前と後（足した物の前と、無くした物の後は "none"）。seq は、この窓で段を始めた順の番号
-// （利用者の段は始めたとき、AI とほかの窓の段は届いたときに振る。マシンの時計は合わせ直しで後ろへ戻ることがあるので、並びは時計で決めない）。
-// outermosts は、この段を入れる履歴の鍵: 変えた物を持つステージエントリの id（1 回の操作が、いくつかのステージエントリを変えることがある）。書庫の段は LIBRARY_HISTORY
-// also は、この段の履歴には入れないが、戻す・やり直すときに一緒に置き直すステージエントリ: 指す先を同じ書き込みで消されて、参照エントリが外れただけのブック（changesByCause）
+// 画面の履歴の段: 変えたページとフォルダごとの前と後（足した物の前と、無くした物の後は "none"）。seq は、この窓で画面の履歴の段を始めた順の番号
+// （利用者の画面の履歴の段は始めたとき、AI とほかの窓の画面の履歴の段は届いたときに振る。マシンの時計は合わせ直しで後ろへ戻ることがあるので、並びは時計で決めない）。
+// outermosts は、この画面の履歴の段を入れる履歴の鍵: 変えた物を持つステージエントリの id（1 回の操作が、いくつかのステージエントリを変えることがある）。書庫の履歴の段は LIBRARY_HISTORY
+// also は、この画面の履歴の段を入れる履歴には入れないが、戻す・やり直すときに一緒に置き直すステージエントリ: 指す先を同じ書き込みで消されて、参照エントリが外れただけのブック（changesByCause）
 export interface HistoryStep {
   seq: number
   by: HistoryBy
@@ -115,7 +115,7 @@ export interface History {
   redo: readonly HistoryStep[]
 }
 export const NO_HISTORY: History = { undo: [], redo: [] }
-// 書庫の履歴の鍵（ステージエントリごとの履歴と同じ表に、この鍵で持つ）: 書庫が対象のアクションが変えたページとフォルダの段。ブックが対象・ページが対象のアクションの段は、ステージエントリの履歴に入る
+// 書庫の履歴の鍵（ステージエントリごとの履歴と同じ表に、この鍵で持つ）: 書庫が対象のアクションが変えたページとフォルダの書庫の履歴の段。ブックが対象・ページが対象のアクションの画面の履歴の段は、ステージエントリの履歴に入る
 export const LIBRARY_HISTORY = "library"
 export const HISTORY_LIMIT = 100 // ステージエントリごとに覚える画面の履歴の段の数（まだ見ていない画面の履歴の段も、ステージエントリごとにこの数まで）
 
@@ -126,8 +126,8 @@ export function insertStep(was: History, step: HistoryStep): History {
   return { ...was, undo: [...was.undo.slice(0, i), step, ...was.undo.slice(i)].slice(-HISTORY_LIMIT) }
 }
 
-// 履歴 was の、戻す・やり直すで動かした段 step を、動かす前に在った側 from へ戻した履歴（動かした先に無ければ was のまま）。
-// 戻す所は始めた順の位置（戻せる側は古い順、やり直せる側は新しい順。その間にほかの段を動かしていても、並びを保つ）
+// 履歴 was の、戻す・やり直すで動かした画面の履歴の段 step を、動かす前に在った側 from へ戻した履歴（動かした先に無ければ was のまま）。
+// 戻す所は始めた順の位置（戻せる側は古い順、やり直せる側は新しい順。その間にほかの画面の履歴の段を動かしていても、並びを保つ）
 export function putBackStep(was: History, step: HistoryStep, from: "undo" | "redo"): History {
   const to = from === "undo" ? "redo" : "undo"
   if (!was[to].includes(step)) return was

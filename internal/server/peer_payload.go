@@ -131,8 +131,8 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	}
 	env := Envelope{
 		ID:          id,
-		From:        Address{Host: e.config.Identity.HostID, Workroom: fromRoom},
-		To:          Address{Host: m.To.HostID, Workroom: m.To.Workroom},
+		From:        WorkroomAddress{Host: e.config.Identity.HostID, Workroom: fromRoom},
+		To:          WorkroomAddress{Host: m.To.HostID, Workroom: m.To.Workroom},
 		Text:        m.Text,
 		SentAt:      storage.Stamp(now),
 		Sender:      sender.Kind,
@@ -325,8 +325,8 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	}
 	env := Envelope{
 		ID:        newEnvelopeID(),
-		From:      Address{Host: e.config.Identity.HostID, Workroom: room},
-		To:        Address{Host: hostID},
+		From:      WorkroomAddress{Host: e.config.Identity.HostID, Workroom: room},
+		To:        WorkroomAddress{Host: hostID},
 		SentAt:    storage.Stamp(time.Now()),
 		Sender:    "ai",
 		Args:      req.Args,

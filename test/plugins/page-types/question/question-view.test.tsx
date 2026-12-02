@@ -37,9 +37,14 @@ const second = testPage(QUESTION, "p2", {
 } as never)
 const BOOK = testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, first, second)])
 
-function setup(sheets: Record<string, object>) {
-  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
-  act(() => store.receive({ ...worldRows([BOOK]), settings: {}, records: { [SHEET]: sheets } }, []))
+function setup(sheets: Record<string, object>, book = BOOK, copyText?: (text: string) => Promise<void>) {
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+    plugins: BUILTIN_UI,
+    ...(copyText ? { copyText } : {}),
+  })
+  act(() => store.receive({ ...worldRows([book]), settings: {}, records: { [SHEET]: sheets } }, []))
   showFirstBook(store)
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
@@ -134,4 +139,25 @@ test("クエスチョンのビューの右クリックで、画面の分割と�
   fireEvent.contextMenu(screen.getByText("一覧の列はどちらに？"))
   expect(screen.getByRole("menuitem", { name: "画面を分割" })).toBeTruthy()
   expect(screen.getByRole("menuitem", { name: "スクリーンを閉じる" })).toBeTruthy()
+})
+
+test("スニペットは、見出し（あれば）と文を文字どおりに出し、［コピー］で文をそのまま写して「コピーしました」に替わる", async () => {
+  const line = 'console.log("a\\nb")'
+  const page = testPage(QUESTION, "p1", {
+    title: "確かめ",
+    orientation: "portrait",
+    question: "下の 1 行を Console に貼ってください",
+    snippets: [{ text: line, label: "Console に貼る 1 行" }, { text: "ls" }],
+  } as never)
+  const copied: string[] = []
+  setup({}, testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, page)]), async text => {
+    copied.push(text)
+  })
+  expect(screen.getByText("Console に貼る 1 行")).toBeTruthy()
+  expect(screen.getByText(line)).toBeTruthy()
+  const [copy] = screen.getAllByRole("button", { name: "コピー" })
+  if (!copy) throw new Error("no copy button")
+  await act(async () => fireEvent.click(copy))
+  expect(copied).toEqual([line])
+  expect(screen.getByRole("button", { name: "コピーしました" })).toBeTruthy()
 })

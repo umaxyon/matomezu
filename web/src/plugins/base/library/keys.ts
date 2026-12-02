@@ -1,6 +1,6 @@
-// 書庫の画面のキーとキーの範囲: キーは、書庫の画面（LibraryView）の中に焦点がある間だけ効く（キーの範囲 library。矢印・F2・Delete は、ツリーの中 library-tree と、右の枠の中身の中 library-contents。
+// 書庫の画面のキーとキーの範囲: キーは、書庫の画面（LibraryView）の中に焦点がある間だけ効く（キーの範囲 library。矢印・F2・Delete は、ツリーの中 library-tree と、中身の一覧の中 library-contents。
 // 行の外（余白）に焦点がある間は、矢印だけが効く（library-tree-around・library-contents-around）。
-// F2・Delete をツリーと重ならない範囲に置くのは、ツリーで止められたキーが外の範囲へ落ちて、右の枠で選んでいる別の行に効かないように）。
+// F2・Delete をツリーと重ならない範囲に置くのは、ツリーで止められたキーが外の範囲へ落ちて、中身の一覧で選んでいる別の行に効かないように）。
 
 import { kit } from "../kit"
 import {
@@ -20,7 +20,7 @@ import {
 export const LIBRARY_SCOPE = kit.name("library")
 export const LIBRARY_KEY_SCOPE = kit.defineKeyScope({ id: "library", title: "Library", commandsFrom: "screen" })
 
-// ツリーの中・右の枠の中身の中に焦点がある間のキーの範囲（矢印キー。LibraryView のその要素が名乗る）
+// ツリーの中・中身の一覧の中に焦点がある間のキーの範囲（矢印キー。LibraryView のその要素が名乗る）
 export const LIBRARY_TREE_SCOPE = kit.name("library-tree")
 export const LIBRARY_TREE_KEY_SCOPE = kit.defineKeyScope({
   id: "library-tree",
@@ -34,7 +34,7 @@ export const LIBRARY_CONTENTS_KEY_SCOPE = kit.defineKeyScope({
   commandsFrom: "screen",
 })
 
-// ツリー・右の枠の中身の、行の外（余白）に焦点がある間のキーの範囲（矢印キーだけ。LibraryView のその要素が名乗る）。
+// ツリー・中身の一覧の、行の外（余白）に焦点がある間のキーの範囲（矢印キーだけ。LibraryView のその要素が名乗る）。
 // 矢印で移った行へ LibraryView が焦点を移すので、そのあとは行の範囲のキー（Enter・F2・Delete）も効く
 export const LIBRARY_TREE_AROUND_SCOPE = kit.name("library-tree-around")
 export const LIBRARY_TREE_AROUND_KEY_SCOPE = kit.defineKeyScope({
@@ -194,7 +194,7 @@ export const LIBRARY_KEYS = [
     args: { to: "down" },
     scope: LIBRARY_CONTENTS_AROUND_SCOPE,
   }),
-  // 行のボタンが自分で範囲を名乗るので、焦点のある行の上の Enter が効く（右の枠は選んでいる行、ツリーと検索の結果はツリーで今いる行）
+  // 行のボタンが自分で範囲を名乗るので、焦点のある行の上の Enter が効く（中身の一覧は選んでいる行、ツリーと検索の結果はツリーで今いる行）
   kit.defineKey({
     id: "library-entry-open-enter",
     title: "Open",

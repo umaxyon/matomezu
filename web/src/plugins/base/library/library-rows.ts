@@ -213,9 +213,9 @@ function unreadableOrder(items: readonly UnreadableItem[]): readonly UnreadableI
   return [...newestFirst(fits, i => i.ref.moved), ...items.filter(i => i.ref === BROKEN)]
 }
 
-// 書庫の画面の右の枠が見せている行の id（見せる順）: 開いているフォルダ opened がゴミ箱・読めない物のフォルダ（直下の物 unreadable）なら、その一覧の順、ほかは並びの順。
-// ビューと、右の枠で行を選ぶコマンドが、同じ順を使う
-export function paneIdsOf(
+// 書庫の画面の中身の一覧が見せている行の id（見せる順）: 開いているフォルダ opened がゴミ箱・読めない物のフォルダ（直下の物 unreadable）なら、その一覧の順、ほかは並びの順。
+// ビューと、中身の一覧で行を選ぶコマンドが、同じ順を使う
+export function contentIdsOf(
   folders: Folders,
   unreadable: readonly UnreadableItem[],
   opened: string,
@@ -324,5 +324,5 @@ export function unreadableRowsOf(
   })
 }
 
-// 行の中へ入れるか（右の枠にその中身を出せるか）: フォルダ・ブック・バインダで、表に在る物
+// 行の中へ入れるか（中身の一覧にその中身を出せるか）: フォルダ・ブック・バインダで、表に在る物
 export const holdsRows = (row: LibraryRow): boolean => row.kind !== "page" && row.readable && row.nothingIn !== true

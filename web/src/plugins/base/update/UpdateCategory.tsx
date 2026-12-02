@@ -31,7 +31,7 @@ export function UpdateCategory() {
   const t = useMessages(kit)
   const status = useUpdateStatus()
   const check = useCheckUpdate()
-  const { copied, copy } = useCopied()
+  const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} update`
   const [checking, setChecking] = useState<Checking>("idle")
   const ask = useAskUpdate()
@@ -109,7 +109,7 @@ export function UpdateCategory() {
             <span>{t("Type this in a terminal to update")}</span>
             <span className={styles.command}>
               <code>{command}</code>
-              <ActionButton onClick={() => copy(command)}>{t(COPY_LABELS[copied])}</ActionButton>
+              <ActionButton onClick={() => copy(command)}>{copyLabel}</ActionButton>
             </span>
           </div>
         </SettingRow>
@@ -117,5 +117,3 @@ export function UpdateCategory() {
     </div>
   )
 }
-
-const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } as const

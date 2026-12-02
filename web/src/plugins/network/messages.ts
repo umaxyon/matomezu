@@ -31,7 +31,6 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "別のポートにすると、ポート {port} に足したファイアウォールの規則と、ほかのホストで手で入れた待ち受けアドレスが効かなくなります",
   },
   Cancel: { en: "Cancel", ja: "キャンセル" },
-  Copy: { en: "Copy", ja: "コピー" },
   "Other hosts": { en: "Other hosts", ja: "ほかのホスト" },
   "Pair with a host": { en: "Pair with a host", ja: "ホストをつなぐ" },
   "No paired hosts": { en: "No paired hosts", ja: "ペアリングしたホストはありません" },
@@ -120,8 +119,6 @@ export const NETWORK_MESSAGES = defineMessages({
   Decline: { en: "Decline", ja: "断る" },
   Accept: { en: "Accept", ja: "受け入れる" },
   "Already answered": { en: "Already answered", ja: "返事済み" },
-  Copied: { en: "Copied", ja: "コピーしました" },
-  "Could not copy": { en: "Could not copy", ja: "コピーできませんでした" },
   "WSL proxy running": { en: "WSL proxy running", ja: "WSLプロキシ稼働中" },
   "WSL proxy not running": { en: "WSL proxy not running", ja: "WSLプロキシ非稼働" },
   "Windows forwards the access to WSL": {
