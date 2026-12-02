@@ -260,22 +260,22 @@ export const bookIdOf = (folders: Folders, page: string): string | undefined =>
 export const NO_OUTERMOST = "none"
 
 // ステージエントリ（ステージで開く単位のエントリ）: ブックか、ブックの外のページか、ブックの外のバインダ。どれも id で持つ
-export interface StageEntry {
+export interface Outermost {
   kind: "book" | "page" | "binder"
   id: string
 }
-export type Outermost = StageEntry | typeof NO_OUTERMOST
+export type OutermostOrNone = Outermost | typeof NO_OUTERMOST
 
 // id の物のステージエントリ: ブックか、ブックの中の物ならそのブック。ブックの外のバインダか、その中のページならバインダ。ブックの外の、バインダに入っていないページならそのページ。
 // フォルダ・書庫ホーム・ゴミ箱・表に無い id・どのフォルダにも入っていないページは NO_OUTERMOST。ゴミ箱の中の物も、外と同じに引く（bookIdOf と同じ）
-export function outermostOf({ pages, folders }: Library, id: string): Outermost {
-  const entry = stageEntryByFolders(folders, id)
+export function outermostOf({ pages, folders }: Library, id: string): OutermostOrNone {
+  const entry = outermostByFolders(folders, id)
   if (entry === NO_OUTERMOST || entry.kind === "book" || folders[id]?.folderRole === "binder") return entry
   return Object.hasOwn(pages, id) ? entry : NO_OUTERMOST
 }
 
 // フォルダの表だけで決める、id の物のステージエントリ（id がブックでもバインダでもないとき、ページの行を持つかは見ず、ページとして引く。どのフォルダにも入っていなければ NO_OUTERMOST）
-function stageEntryByFolders(folders: Folders, id: string): Outermost {
+function outermostByFolders(folders: Folders, id: string): OutermostOrNone {
   const row = folders[id]
   if (row?.folderRole === "book") return { kind: "book", id }
   const over = foldersOver(folders, id)
@@ -290,7 +290,7 @@ function stageEntryByFolders(folders: Folders, id: string): Outermost {
 // ページ page が、ステージで開けるブックの外のページの置き場所に在るか: ブックにもバインダにも入っておらず、フォルダ（か書庫ホーム）に入っていて、ゴミ箱の中でない。
 // フォルダの表だけで決める（page がページの行を持つかは見ない。持つかも確かめるのは outsidePageIn）
 export function atOutsidePagePlace(folders: Folders, page: string): boolean {
-  const entry = stageEntryByFolders(folders, page)
+  const entry = outermostByFolders(folders, page)
   if (entry === NO_OUTERMOST || entry.kind !== "page" || folders[page] !== undefined) return false
   return !inTrash(folders, page)
 }
@@ -329,6 +329,6 @@ export function outsideBinderMetaIn({ pages, folders }: Library, id: string): Bi
 // バインダ id が、ステージで開けるブックの外のバインダの置き場所に在るか: ブックに入っておらず、ゴミ箱の中でない。フォルダの表だけで決める（中のページの行が在るかは見ない）
 export function atOutsideBinderPlace(folders: Folders, id: string): boolean {
   if (folders[id]?.folderRole !== "binder" || inTrash(folders, id)) return false
-  const entry = stageEntryByFolders(folders, id)
+  const entry = outermostByFolders(folders, id)
   return entry !== NO_OUTERMOST && entry.kind === "binder"
 }

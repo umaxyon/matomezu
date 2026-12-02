@@ -2,7 +2,7 @@
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
-import styles from "../utils/FooterButtons.module.css"
+import styles from "../utils/FooterMenuButtons.module.css"
 import { PRINT_PREVIEW_OPEN } from "."
 
 export function PrintPreviewButton() {

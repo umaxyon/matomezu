@@ -27,20 +27,21 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// Address は、AI 間メッセージの送り手か送り先: どのホストの、どのワークルームか。送り先の参加者は、送り先のホストが受けたときに引く（送り手のホストは知らない）
-type Address struct {
+// WorkroomAddress は、封筒の送り手か送り先: どのホストの、どのワークルームか（利用者が送り手の物と、レシーバー宛ての物は、ワークルームが空）。
+// 送り先の参加者は、送り先のホストが受けたときに引く（送り手のホストは知らない）
+type WorkroomAddress struct {
 	Host     string `json:"host"`     // ホスト id（自分のホストも自分の id）
 	Workroom string `json:"workroom"` // ワークルームの名前
 }
 
-// Envelope は、AI 間メッセージ 1 通
+// Envelope は封筒: matomezu ペイロードか AI 間メッセージ 1 通を運ぶ形。ほかのホストへは、返事（InReplyTo）とキャンセルの知らせ（Cancel）も運ぶ
 type Envelope struct {
-	ID     string  `json:"id"`
-	From   Address `json:"from"`
-	To     Address `json:"to"`
-	Text   string  `json:"text"`
-	SentAt string  `json:"sentAt"`
-	Rally  int     `json:"rally,omitempty"` // ほかのホストへ送る物の、送り手の AI の利用者トリガートークの後に、その送り先へ送った何通目か（rally.go。載せないホストもある）
+	ID     string          `json:"id"`
+	From   WorkroomAddress `json:"from"`
+	To     WorkroomAddress `json:"to"`
+	Text   string          `json:"text"`
+	SentAt string          `json:"sentAt"`
+	Rally  int             `json:"rally,omitempty"` // ほかのホストへ送る物の、送り手の AI の利用者トリガートークの後に、その送り先へ送った何通目か（rally.go。載せないホストもある）
 	// Cancel は、ほかのホストへ運ぶ、キャンセルの知らせの封筒だけが持つ: 送り先（送り手の AI）が送った封筒の、利用者がキャンセルした id。Text はその本文の頭（pending_message.go）
 	Cancel string `json:"cancel,omitempty"`
 	// Sender は送り手の種類（ai か user。どの封筒も書く）。user なら送り手はそのホストの利用者で、From.Workroom は空。ここから下は matomezu ペイロードを運ぶ封筒の値（peer_payload.go）
@@ -246,8 +247,8 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		}
 		d := delivery{to: to, from: from, asUser: asUser && to != from, fromUser: fromUser, unrallied: to == from, reply: m.ReplyReceiver, plugin: m.Plugin, envelope: Envelope{
 			ID:     id,
-			From:   Address{Host: self, Workroom: roomName(rooms, fromRoom)},
-			To:     Address{Host: self, Workroom: m.To.Workroom},
+			From:   WorkroomAddress{Host: self, Workroom: roomName(rooms, fromRoom)},
+			To:     WorkroomAddress{Host: self, Workroom: m.To.Workroom},
 			Text:   m.Text,
 			SentAt: storage.Stamp(now),
 			Sender: sender.Kind,
@@ -255,7 +256,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		if fromHost != nil {
 			// そのホストから届いた物と同じに届ける（そのホストの利用者からの物は AI ラリーに数えない）
 			d.peer, d.host, d.limit, d.asUser, d.unrallied = fromHost.hostID, fromHost.label, fromHost.limit, fromHost.asUser, sender.Kind == "user"
-			d.envelope.From = Address{Host: fromHost.hostID, Workroom: sender.Workroom}
+			d.envelope.From = WorkroomAddress{Host: fromHost.hostID, Workroom: sender.Workroom}
 		}
 		if !fromUser && !d.unrallied && h.rallyOver(d, ahead[to]) {
 			h.rallyStop(d)
@@ -347,8 +348,8 @@ func (h *Hub) sendHeld(records []participantRecord, rooms []workroomRecord, req 
 	self := h.selfHostID()
 	if !h.deliver(delivery{to: occupant[to.ID], from: from.ID, asUser: h.chosenAdminWorkroomHeld(from.Workroom), envelope: Envelope{
 		ID:     newEnvelopeID(),
-		From:   Address{Host: self, Workroom: roomName(rooms, from.Workroom)},
-		To:     Address{Host: self, Workroom: to.Name},
+		From:   WorkroomAddress{Host: self, Workroom: roomName(rooms, from.Workroom)},
+		To:     WorkroomAddress{Host: self, Workroom: to.Name},
 		Text:   req.Text,
 		SentAt: storage.Stamp(now),
 		Sender: "ai",
@@ -461,8 +462,13 @@ func quote(s string) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// newEnvelopeID は、封筒の id（uuid の形の乱数）
+// newEnvelopeID は、封筒の id
 func newEnvelopeID() string {
+	return newRandomID()
+}
+
+// newRandomID は、uuid の形の乱数（版 4）。封筒・参加者の id と、ほかのホストに見せるワークルームの一覧の epoch に使う
+func newRandomID() string {
 	var b [16]byte
 	_, _ = rand.Read(b[:])
 	b[6] = b[6]&0x0f | 0x40

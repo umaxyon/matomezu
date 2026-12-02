@@ -49,7 +49,7 @@ async function setup(page: Page) {
 }
 
 // AI を 1 人参加させ、ワークルーム name に受け入れる。AI の入口に付けるヘッダを返す
-async function member(page: Page, name: string) {
+async function participant(page: Page, name: string) {
   const joined = (await (
     await page.request.post("/api/ai/join", {
       headers: aiAuth(),
@@ -460,7 +460,7 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = await participant(page, "たずね")
   const started = await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } },
@@ -511,7 +511,7 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = await participant(page, "たずね")
   await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
   const asked = await aiPerform(
     page,
@@ -548,7 +548,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = await participant(page, "たずね")
   await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
   const first = await aiPerform(
     page,
@@ -611,7 +611,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
 test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
   const { ticket } = await setup(page)
-  const ai = await member(page, "たずね")
+  const ai = await participant(page, "たずね")
   await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
   const asked = await aiPerform(
     page,

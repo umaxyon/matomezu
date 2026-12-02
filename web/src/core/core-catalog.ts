@@ -80,7 +80,7 @@ export type CoreCatalogParts = { readonly [K in CorePart]: readonly PartDefTable
 export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDefTable[K]> } & {
   parts: CoreCatalogParts
   pageSchemas: ReadonlyMap<string, z.ZodObject> // ブックかバインダの中のページの形（タイプの id → 形）
-  stageEntryPageSchemas: ReadonlyMap<string, z.ZodObject> // ブックの外のページ 1 枚の形（ステージエントリが持つ設定の項目の値も受ける）
+  outermostPageSchemas: ReadonlyMap<string, z.ZodObject> // ブックの外のページ 1 枚の形（ステージエントリが持つ設定の項目の値も受ける）
   messageSets: ReadonlyMap<string, MessageSetDef> // 文言の組（土台の組を含む）
   languagePacks: ReadonlyMap<string, LanguagePackDef> // 言語パック（土台の言語を含む）
   messages: Messages // 文言の組と言語パックを重ねた、文言の鍵 → 言語ごとの訳
@@ -122,7 +122,7 @@ export function buildCoreCatalog(
     ...tables,
     parts,
     pageSchemas,
-    stageEntryPageSchemas: new Map(
+    outermostPageSchemas: new Map(
       parts.pageTypes.flatMap(t => {
         const inner = pageSchemas.get(t.id)
         return inner

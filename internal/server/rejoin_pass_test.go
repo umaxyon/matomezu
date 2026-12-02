@@ -10,7 +10,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// passFor は、開発用の口でワークルーム room の続きを合言葉 link で前もって承認する
+// passFor は、開発用の口でワークルーム room の続きを入り直しの link（引数の link）で前もって承認する
 func passFor(t *testing.T, url, room, link string) {
 	t.Helper()
 	if got, _ := call(t, "POST", url+"/api/dev/rejoin-pass", `{"workroom":"`+room+`","link":"`+link+`"}`, nil); !strings.Contains(got, `"ok":true`) {
@@ -18,7 +18,7 @@ func passFor(t *testing.T, url, room, link string) {
 	}
 }
 
-// 前もって承認した合言葉でワークルームの続きを頼むと、画面を通さずに受け入れ、前の参加者を外す。承認は 1 回で消える
+// 前もって承認した入り直しの link でワークルームの続きを頼むと、画面を通さずに受け入れ、前の参加者を外す。承認は 1 回で消える
 func TestJoinWithARejoinPassIsAcceptedWithoutTheScreen(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -54,7 +54,7 @@ func TestJoinWithARejoinPassIsAcceptedWithoutTheScreen(t *testing.T) {
 	}
 }
 
-// 合言葉が違う・ワークルームの参加者が生きている・承認が無いワークルームの名前は、参加の要求（画面で受け入れる）になるか、断る
+// 入り直しの link が違う・ワークルームの参加者が生きている・承認が無いワークルームの名前は、参加の要求（画面で受け入れる）になるか、断る
 func TestJoinWithoutAMatchingRejoinPassGoesThroughTheScreen(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -87,7 +87,7 @@ func TestRejoinPassNeedsTheToken(t *testing.T) {
 	}
 }
 
-// 合言葉で入り直すときも、AI の UI は画面で受け入れる道と同じに参加者に残る
+// 入り直しの link で入り直すときも、AI の UI は画面で受け入れる道と同じに参加者に残る
 func TestJoinWithARejoinPassKeepsTheAiUi(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -105,7 +105,7 @@ func TestJoinWithARejoinPassKeepsTheAiUi(t *testing.T) {
 	}
 }
 
-// 合言葉で受け入れても、窓の受け入れと同じく、その参加者が join したプロセス id の通り道に、ワークルーム名つきの 1 行が届く
+// 入り直しの link で受け入れても、窓の受け入れと同じく、その参加者が join したプロセス id の起こす知らせの通り道に、ワークルーム名つきの 1 行が届く
 func TestJoinWithARejoinPassWakesTheJoinedProcess(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

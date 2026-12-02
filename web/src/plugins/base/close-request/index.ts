@@ -19,7 +19,7 @@ import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
 import { WORK_KEY, WORKROOM, workroomIn } from "../participant/workroom"
-import { keyRowsIn } from "../utils/key-rows"
+import { indexKeyRowsIn } from "../utils/index-key-rows"
 
 declare module "../../../core/catalog" {
   interface SubjectExtras {
@@ -139,8 +139,8 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     if (!closeWorkActionOf(ctx.catalog, room.work))
       return { declined: `your current work (a record of ${room.work.subject}) cannot be closed with a close request` }
     // 郵便が残っている物と、郵便の消えた物（消す）
-    const mails = new Set(keyRowsIn(ctx, MAIL.id).map(r => r.id))
-    const requests = keyRowsIn(ctx, CLOSE_REQUEST.id).map(r => ({
+    const mails = new Set(indexKeyRowsIn(ctx, MAIL.id).map(r => r.id))
+    const requests = indexKeyRowsIn(ctx, CLOSE_REQUEST.id).map(r => ({
       id: r.id,
       state: r.keys.state,
       mail: r.keys.mail ?? "",

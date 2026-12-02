@@ -41,7 +41,7 @@ func remoteDelivery(to, id, text string) delivery {
 		peer:     "H2",
 		host:     "h2",
 		limit:    rallyLimitDefault,
-		envelope: Envelope{ID: id, From: Address{Host: "H2", Workroom: "ひよこ"}, To: Address{Host: "H1", Workroom: "すずめ"}, Text: text, Sender: "ai"},
+		envelope: Envelope{ID: id, From: WorkroomAddress{Host: "H2", Workroom: "ひよこ"}, To: WorkroomAddress{Host: "H1", Workroom: "すずめ"}, Text: text, Sender: "ai"},
 	}
 }
 
@@ -153,7 +153,7 @@ func TestOnlyAnUnmarkedMessageFromAnotherHostMakesAPending(t *testing.T) {
 		t.Fatalf("sent = %+v", sent)
 	}
 	local := func(id string, asUser bool) delivery {
-		return delivery{to: b, from: a, asUser: asUser, envelope: Envelope{ID: id, From: Address{Workroom: "ひよこ"}, To: Address{Workroom: "すずめ"}, Text: "t"}}
+		return delivery{to: b, from: a, asUser: asUser, envelope: Envelope{ID: id, From: WorkroomAddress{Workroom: "ひよこ"}, To: WorkroomAddress{Workroom: "すずめ"}, Text: "t"}}
 	}
 	marked := remoteDelivery(b, "as-user host", "t")
 	marked.asUser = true

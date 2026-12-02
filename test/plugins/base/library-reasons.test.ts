@@ -1,6 +1,6 @@
 // 読めない訳: 番号と無いタイプと入れた追加プラグイン・有効の設定から、形・決まり・無効・無いのどれかを決める
 import { expect, test } from "bun:test"
-import { NO_TYPE } from "../../../web/src/plugins/base/library/outline"
+import { NO_TYPE } from "../../../web/src/plugins/base/library/library-rows"
 import { NO_OWNER, reasonOf } from "../../../web/src/plugins/base/library/reasons"
 
 const STAMPS = { id: "@ex/stamps" }

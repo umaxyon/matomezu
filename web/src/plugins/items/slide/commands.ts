@@ -1,4 +1,4 @@
-// スライドのコマンド: 画面の操作（置く・動かす・大きさを変える・項目を変える・消す）から、スライドのアクション（slide プラグイン）を呼ぶ。
+// 描画シェイプのコマンド: 画面の操作（置く・動かす・大きさを変える・項目を変える・消す）から、描画シェイプのアクション（slide プラグイン）を呼ぶ。
 // 位置と大きさは、プレゼンテーションが決めた紙の上の px で受け取る。置けたら置くのをやめ、置いたアイテムを選ぶ
 import {
   type ItemId,
@@ -70,7 +70,7 @@ export const SLIDE_PUT = kit.defineCommand({
   when: ctx => hasOpenedPage(ctx) && ctx.stage.placing !== NO_PLACING,
 })
 
-// 外から落としたか貼ったファイルから作ったアイテム item（項目の値 props。大きさが項目で決まる形）を、左上が at（紙の上。NO_PAPER ならスライドの左上）から右へ shift の所になるよう置く（置こうとしている物は変えない）。
+// 外から落としたか貼ったファイルから作ったアイテム item（項目の値 props。大きさが項目で決まる形）を、左上が at（紙の上。NO_PAPER なら紙の左上）から右へ shift の所になるよう置く（置こうとしている物は変えない）。
 // ファイルを取り込む間に開いているページが替わっていたら（落としたページ page でなければ）置かない。置けなければトーストで知らせる
 export const SLIDE_DROP = kit.defineCommand({
   id: "slide-drop",
@@ -97,7 +97,7 @@ export const SLIDE_DROP = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// OS のクリップボードのファイル（画像など）を、スライドのレイヤーに渡す（キー。レイヤーが取り込んでスクラップを置く。ほかの物は貼らない）
+// OS のクリップボードのファイル（画像など）を、slide のレイヤーに渡す（キー。レイヤーが取り込んでスクラップを置く。ほかの物は貼らない）
 export const SLIDE_PASTE_FILES = kit.defineCommand({
   id: "slide-paste-files",
   title: "Paste",
