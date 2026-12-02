@@ -5,15 +5,13 @@ import type { CommandId, MessageKey, NO_STATE, WidgetId } from "../../plugin-api
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, MAIL_MARK, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
-import { LIBRARY_AREA_SHOW, MAILBOX_AREA_SHOW, PROJECTS_AREA_SHOW } from "./commands"
+import { LIBRARY_AREA_SHOW, MAILBOX_AREA_SHOW, PROJECTS_AREA_SHOW } from "./content-areas"
+import { LibraryArea, MailboxArea, ProjectsArea } from "./content-areas/ui"
 import { CONTROL_CENTER_SCREEN, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
 import { LibraryIcon, MailIcon, ProjectIcon } from "./icons"
 import { kit } from "./kit"
-import { LibraryArea, MailboxArea } from "./MaximizableArea"
-import { ProjectsArea } from "./ProjectsArea"
-import { RefreshAskDialog } from "./RefreshAskDialog"
-import type { RowOccupancy } from "./rows"
-import { ControlCenterScreen } from "./Screen"
+import type { RowOccupancy } from "./participants"
+import { ControlCenterScreen } from "./screen/ui"
 import {
   BELOW_PARTICIPANTS,
   CONTENT_AREA_TILE,
@@ -29,8 +27,7 @@ import {
   WORKROOM_FOOTER,
   WORKROOM_ROW_LINE,
 } from "./slots"
-import { WorkroomFooter } from "./WorkroomFooter"
-import { WorkroomLeaveDialog } from "./WorkroomLeaveDialog"
+import { RefreshAskDialog, WorkroomFooter, WorkroomLeaveDialog } from "./workroom/ui"
 
 const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
   id: kit.name("screen"),
@@ -118,7 +115,7 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:content-areas": Record<string, never> // コンテンツエリアに出す画面（何も受け取らない。出している 1 つのほかは描いたまま隠す）
     "@matomezu/control-center:footer-frames": Record<string, never> // フッタフレームの中身（何も受け取らない。出している画面が名指す 1 つを描く）
     "@matomezu/control-center:workroom-columns": { workroom: string } // ワークルームの枠の、情報の列の右に並べる列（選んでいるワークルームの id を受け取る）
-    "@matomezu/control-center:workroom-row-line": { workroom: string; admin: boolean; occupancy: RowOccupancy } // 参加者の一覧の、参加済みと空室（と様子の分からない）行の名前の下（その行のワークルームの id と、管理者か・人がいるか（rows.ts の RowOccupancy）を受け取る。行は何行でもよい。中のボタンは押しを受け、ほかの所の押しは下の、行を選ぶボタンへ通る）
+    "@matomezu/control-center:workroom-row-line": { workroom: string; admin: boolean; occupancy: RowOccupancy } // 参加者の一覧の、参加済みと空室（と様子の分からない）行の名前の下（その行のワークルームの id と、管理者か・人がいるか（participants/rows.ts の RowOccupancy）を受け取る。行は何行でもよい。中のボタンは押しを受け、ほかの所の押しは下の、行を選ぶボタンへ通る）
   }
   interface WidgetTable {
     "@matomezu/control-center:screen": typeof CONTROL_CENTER_SCREEN_WIDGET

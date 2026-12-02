@@ -12,7 +12,7 @@ import {
   type WorkroomRow,
 } from "../../../web/src/plugins/base"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
-import { Bird } from "../../../web/src/plugins/control-center/Bird"
+import { Bird } from "../../../web/src/plugins/control-center/participants/Bird"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"

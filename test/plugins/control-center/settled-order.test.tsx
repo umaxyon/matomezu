@@ -1,4 +1,4 @@
-// 列の並びを、行が途中の様子に入った直後は前の並びで待つ（control-center/rows.ts の passingRow・settleOrder と、それを使う useSettledOrder）
+// 列の並びを、行が途中の様子に入った直後は前の並びで待つ（control-center/participants/rows.ts の passingRow・settleOrder と、それを使う useSettledOrder）
 import { afterEach, expect, setSystemTime, test } from "bun:test"
 import { cleanup, renderHook } from "@testing-library/react"
 import {
@@ -11,8 +11,8 @@ import {
   NOT_REQUESTED,
   type WorkroomRow,
 } from "../../../web/src/plugins/base"
-import { PASSING_WAIT_MS, passingRow } from "../../../web/src/plugins/control-center/rows"
-import { useSettledOrder } from "../../../web/src/plugins/control-center/useSettledOrder"
+import { PASSING_WAIT_MS, passingRow } from "../../../web/src/plugins/control-center/participants/rows"
+import { useSettledOrder } from "../../../web/src/plugins/control-center/participants/useSettledOrder"
 
 afterEach(() => {
   cleanup()

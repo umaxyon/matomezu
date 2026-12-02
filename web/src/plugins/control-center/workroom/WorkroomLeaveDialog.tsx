@@ -1,12 +1,12 @@
 // 退室の確認: 退室するワークルーム（鳥と名前）と、キャンセル・「部屋を出る」（空室になる）・「部屋を削除する」（行が消える）。
 // 空室なら削除の確認になり、キャンセル・「部屋を削除する」だけを出す。ワークルームが無くなっていれば、すぐ閉じる
 import { useEffect } from "react"
-import type { DialogProps } from "../../plugin-api/ui"
-import { useMessages } from "../../plugin-api/ui"
-import { NO_OCCUPANT } from "../base"
-import { ActionButton, Dialog, EmojiText, useOwnBookPages, useWorkroomActions, useWorkroomRows } from "../base/ui"
-import { Bird } from "./Bird"
-import { kit } from "./kit"
+import type { DialogProps } from "../../../plugin-api/ui"
+import { useMessages } from "../../../plugin-api/ui"
+import { NO_OCCUPANT } from "../../base"
+import { ActionButton, Dialog, EmojiText, useOwnBookPages, useWorkroomActions, useWorkroomRows } from "../../base/ui"
+import { kit } from "../kit"
+import { Bird } from "../participants/Bird"
 import styles from "./WorkroomLeaveDialog.module.css"
 
 export function WorkroomLeaveDialog({ args, onClose }: DialogProps<{ workroom: string }>) {
