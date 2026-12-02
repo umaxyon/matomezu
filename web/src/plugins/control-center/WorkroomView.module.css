@@ -113,6 +113,15 @@
 .crown[aria-pressed="true"] svg {
   stroke: var(--crown-line);
 }
+/* 押せない王冠（ビジターの窓の、管理者の部屋の名前の右） */
+.crownMark {
+  display: flex;
+  padding: var(--crown-pad);
+  color: var(--crown);
+}
+.crownMark svg {
+  stroke: var(--crown-line);
+}
 .facts {
   font-weight: normal;
   display: grid;

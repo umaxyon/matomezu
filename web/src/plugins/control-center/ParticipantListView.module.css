@@ -84,6 +84,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 鳥の無い行（ビジターの窓）の、管理者の部屋の名前の右の王冠 */
+.crownMark {
+  display: flex;
+  flex: none;
+  color: var(--crown);
+}
+.crownMark svg {
+  stroke: var(--crown-line);
+}
 .detail {
   font-size: 11px;
   color: var(--skin-text-muted);

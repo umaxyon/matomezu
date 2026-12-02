@@ -61,13 +61,19 @@ function Empty({ row }: { row: WorkroomRow }) {
   )
 }
 
-// 様子の分からない部屋（ビジターの窓）: 名前と、スロット workroom-columns の列だけ（鳥・情報・ボタンは出さない）
+// 様子の分からない部屋（ビジターの窓）: 名前と、管理者なら金の王冠（押せない）と、スロット workroom-columns の列だけ（鳥・情報・ボタンは出さない）
 function Unknown({ row }: { row: WorkroomRow }) {
+  const t = useMessages(kit)
   return (
     <div className={styles.body}>
       <div className={styles.info}>
         <div className={styles.head}>
           <span className={styles.name}>{row.room.name}</span>
+          {row.admin ? (
+            <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
+              <CrownIcon />
+            </span>
+          ) : null}
         </div>
       </div>
       <Slot name={WORKROOM_COLUMNS} props={{ workroom: row.room.id }} />
