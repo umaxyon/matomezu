@@ -23,11 +23,11 @@ import {
   NO_SPAN,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
+  useAnchorTextRef,
   useEditLock,
   useHighlightRanges,
   useSearchHits,
   useSearchPick,
-  useSpanHost,
 } from "../../../base/ui"
 import { SOURCE_KEY_SCOPE } from "../markdown"
 import { blankRuns, sourceLines } from "../scroll-sync"
@@ -76,8 +76,8 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     const current = search.current === "none" ? [] : mirrorRanges(mirror.current, [search.current])
     setLit({ all: mirrorRanges(mirror.current, search.hits), current })
   }, [search, draft])
-  // 写しを、原文の text のスパンの持ち手にする（書いている物 draft の字。付いた字を塗り、ほかのペインが無ければ乗せている間だけ鳥とスタンドを立てる）
-  const host = useMemo(
+  // 写しを、原文の text の字のアンカーにする（書いている物 draft の字。付いた字を塗り、ほかのペインが無ければ乗せている間だけ鳥とスタンドを立てる）
+  const textAnchor = useMemo(
     () => ({
       text: draft,
       stands: "hover" as const,
@@ -86,7 +86,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     }),
     [draft],
   )
-  const hostRef = useSpanHost("text", host)
+  const anchorRef = useAnchorTextRef("text", textAnchor)
   useHighlightRanges(SEARCH_HIGHLIGHT, lit.all)
   useHighlightRanges(SEARCH_CURRENT_HIGHLIGHT, lit.current)
   const currentAt = search.current === "none" ? "none" : `${search.current.start}`
@@ -202,7 +202,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
         <pre
           ref={el => {
             mirror.current = el
-            hostRef(el)
+            anchorRef(el)
           }}
           className={`${styles.source} ${styles.sourceCopy}`}
           aria-hidden

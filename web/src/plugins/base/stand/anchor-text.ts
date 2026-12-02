@@ -1,8 +1,8 @@
-// スパンの持ち手（ビューが字を描く要素。stand/anchors.tsx の useSpanHost）の、引き方の形と、描いた字とページの今の字の位置を照らす所
+// 字のアンカー（ビューが字を描く要素。stand/anchors.tsx の useAnchorTextRef）の、引き方の形と、描いた字とページの今の字の位置を照らす所
 import { followSpan, GONE, type TextSpan, textChanges } from "../../../core/text-span"
 
-// スパンの持ち手: ビューが字を描く要素の上の、スパン ⇔ Range の引き方（フィールド 1 つ分）
-export interface SpanHost {
+// 字のアンカー: ビューが字を描く要素の上の、スパン ⇔ Range の引き方（フィールド 1 つ分）
+export interface AnchorText {
   text: string // 描いた字（ページのフィールドの、描いたときの文字列）
   stands: "always" | "hover" // スタンドの立て方
   rangesOf(span: TextSpan): readonly Range[] // 描いた字の位置のスパンの字を描いた所（行ごとなど、いくつにも分かれる。描いていなければ空）
@@ -11,26 +11,25 @@ export interface SpanHost {
 // Range の字が、原文の字に当たらない
 export const NO_SPAN = "none"
 
-// 知らせた持ち手: 要素と、引き方と、ページの今の字と描いた字の違いで写す関数
-export interface HeldHost {
+// 知らせた字のアンカー: 要素と、引き方と、ページの今の字と描いた字の違いで写す関数
+export interface HeldText extends AnchorText {
   el: Element
-  host: SpanHost
   toDrawn(span: TextSpan): TextSpan | typeof GONE // 今の字の位置 → 描いた字の位置
   toNow(span: TextSpan): TextSpan | typeof GONE // 描いた字の位置 → 今の字の位置（字が違えば GONE）
 }
 
-// 要素 el の持ち手 host を、ページの今の字 now と照らす形にする（違いは使うときに 1 回だけ求める）
-export function heldHost(el: Element, host: SpanHost, now: string): HeldHost {
-  const there = once(() => textChanges(now, host.text))
-  const back = once(() => textChanges(host.text, now))
+// 要素 el の字のアンカー drawn を、ページの今の字 now と照らす形にする（違いは使うときに 1 回だけ求める）
+export function heldText(el: Element, drawn: AnchorText, now: string): HeldText {
+  const there = once(() => textChanges(now, drawn.text))
+  const back = once(() => textChanges(drawn.text, now))
   return {
+    ...drawn,
     el,
-    host,
-    toDrawn: span => (now === host.text ? span : followSpan(span, there())),
+    toDrawn: span => (now === drawn.text ? span : followSpan(span, there())),
     toNow: span => {
-      if (now === host.text) return span
+      if (now === drawn.text) return span
       const at = followSpan(span, back())
-      return at !== GONE && now.slice(at.start, at.end) === host.text.slice(span.start, span.end) ? at : GONE
+      return at !== GONE && now.slice(at.start, at.end) === drawn.text.slice(span.start, span.end) ? at : GONE
     },
   }
 }

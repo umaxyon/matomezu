@@ -28,11 +28,11 @@ import {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   SplitHandle,
+  useAnchorTextRef,
   useHighlightRanges,
   useMarkdownRead,
   useResize,
   useSearchHits,
-  useSpanHost,
 } from "../../../base/ui"
 import { PANE_LAYOUT_COMMANDS } from "../commands"
 import { kit } from "../kit"
@@ -221,8 +221,8 @@ function Rendered({
     const current = search.current === "none" ? [] : renderedRanges(root, document.blocks, [search.current])
     setLit({ all: renderedRanges(root, document.blocks, search.hits), current })
   }, [search, document, ref])
-  // 描いた文書の字を、原文の text のスパンの持ち手にする（鳥の道具で字を選び、スタンドはその字のそばに立つ。drawn は描いた文書を読んだ原文）
-  const host = useMemo(
+  // 描いた文書の字を、原文の text の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ。drawn は描いた文書を読んだ原文）
+  const textAnchor = useMemo(
     () => ({
       text: drawn,
       stands: "always" as const,
@@ -235,7 +235,7 @@ function Rendered({
     }),
     [document, drawn, ref],
   )
-  const hostRef = useSpanHost("text", host)
+  const anchorRef = useAnchorTextRef("text", textAnchor)
   useHighlightRanges(SEARCH_HIGHLIGHT, lit.all)
   useHighlightRanges(SEARCH_CURRENT_HIGHLIGHT, lit.current)
   const currentAt = search.current === "none" ? "none" : `${search.current.start}`
@@ -255,7 +255,7 @@ function Rendered({
     <div
       ref={el => {
         ref.current = el
-        hostRef(el)
+        anchorRef(el)
       }}
       className={`${styles.scroll} ${styles.rendered}`}
       onScroll={onScroll}
