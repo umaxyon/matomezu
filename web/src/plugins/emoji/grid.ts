@@ -3,7 +3,7 @@ import type { MessageKey } from "../../plugin-api"
 import { kit } from "./kit"
 import { type Emoji, type EmojiTable, searchEmoji, withSkinTone } from "./table"
 
-const COLUMNS = 8
+export const COLUMNS = 8
 export const RECENT_MAX = 16
 
 // マス 1 つ: 挿す字と、その絵文字（名前を出す。最近使った物で表に無い字は NO_EMOJI）
@@ -31,18 +31,26 @@ const GROUP_TITLES: Readonly<Record<number, MessageKey>> = {
   9: kit.message("Flags"),
 }
 
-// 種類のタブ: 絵と送る先の節
-export const TABS: readonly { icon: string; section: string; title: MessageKey }[] = [
-  { icon: "🕘", section: "recent", title: kit.message("Recently used") },
-  { icon: "😀", section: "g0", title: kit.message("Smileys & emotion") },
-  { icon: "🐶", section: "g3", title: kit.message("Animals & nature") },
-  { icon: "🍎", section: "g4", title: kit.message("Food & drink") },
-  { icon: "✈️", section: "g5", title: kit.message("Travel & places") },
-  { icon: "⚽", section: "g6", title: kit.message("Activities") },
-  { icon: "💡", section: "g7", title: kit.message("Objects") },
-  { icon: "🔣", section: "g8", title: kit.message("Symbols") },
-  { icon: "🏁", section: "g9", title: kit.message("Flags") },
+const RECENT_TITLE = kit.message("Recently used")
+
+// 種類のタブ: 絵と、送る先の節と、その節の見出し
+const TAB_ICONS: readonly [section: number | "recent", icon: string][] = [
+  ["recent", "🕘"],
+  [0, "😀"],
+  [3, "🐶"],
+  [4, "🍎"],
+  [5, "✈️"],
+  [6, "⚽"],
+  [7, "💡"],
+  [8, "🔣"],
+  [9, "🏁"],
 ]
+export const TABS: readonly { icon: string; section: string; title: MessageKey }[] = TAB_ICONS.flatMap(
+  ([section, icon]) => {
+    const title = section === "recent" ? RECENT_TITLE : GROUP_TITLES[section]
+    return title ? [{ icon, section: section === "recent" ? "recent" : `g${section}`, title }] : []
+  },
+)
 
 const cellOf = (table: EmojiTable, char: string): Cell => ({ char, emoji: table.byChar.get(char) ?? NO_EMOJI })
 
@@ -57,7 +65,7 @@ export function panelSections(table: EmojiTable, recent: readonly string[], sear
   for (const e of table.emojis) groups.set(e.group, [...(groups.get(e.group) ?? []), e])
   const recentCells = recent.slice(0, RECENT_MAX).map(c => cellOf(table, c))
   return [
-    ...(recentCells.length > 0 ? [{ id: "recent", title: kit.message("Recently used"), cells: recentCells }] : []),
+    ...(recentCells.length > 0 ? [{ id: "recent", title: RECENT_TITLE, cells: recentCells }] : []),
     ...[...groups].flatMap(([group, emojis]) => {
       const title = GROUP_TITLES[group]
       return title ? [{ id: `g${group}`, title, cells: emojis.map(toned) }] : []

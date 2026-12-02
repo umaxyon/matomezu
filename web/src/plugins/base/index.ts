@@ -588,6 +588,7 @@ export {
   emojiGlyph,
   FULL_WIDTH,
   graphemes,
+  inTextAssist,
   type LaidBlock,
   mayHaveEmoji,
   NEWLINE_MARK,

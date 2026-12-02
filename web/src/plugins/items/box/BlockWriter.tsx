@@ -6,7 +6,7 @@
 import { type Ref, useEffect, useRef } from "react"
 import { findShape, NO_ITEM, NO_PAGE } from "../../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, usePage, usePluginState } from "../../../plugin-api/ui"
-import { type Block, NO_DRAFT } from "../../base"
+import { type Block, inTextAssist, NO_DRAFT } from "../../base"
 import { RichInput, type RichInputHandle, useEditLock, useInPlaceInput } from "../../base/ui"
 import { writingDraft } from "./actions"
 import { BOX_BAR_ATTR } from "./BoxBars"
@@ -82,14 +82,14 @@ export function BlockWriter({
     if (draft) previewEditing(draft)
   }, [adding, align, lines, blocks, previewEditing])
 
-  // 入力Formとバーの外を押したら、選びが替わるより先に書き終える
+  // 入力Formとバーと入力Form の補助の外を押したら、選びが替わるより先に書き終える
   const field = useRef<HTMLDivElement | null>(null)
   const settle = useRef(input.settle)
   settle.current = input.settle
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const at = e.target instanceof Element ? e.target : null
-      if (at && (field.current?.contains(at) || at.closest(`[${BOX_BAR_ATTR}]`))) return
+      if (at && (field.current?.contains(at) || at.closest(`[${BOX_BAR_ATTR}]`) || inTextAssist(at))) return
       settle.current()
     }
     document.addEventListener("pointerdown", down, true)

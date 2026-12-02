@@ -4,6 +4,7 @@ import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList, addRow } from "./helpers/list"
 import { panel } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
+import { openGeneral } from "./helpers/settings"
 import { pickFromMenu } from "./helpers/stage-menu"
 
 test("リストの行のキャプションと本文の絵文字は Noto の絵で 1em に描き、字は残る", async ({ page }) => {
@@ -86,7 +87,7 @@ async function writeInBox(page: Page) {
   return writer
 }
 
-test(": と英字 2 字で、書いている所の下に絵文字の入力サジェストを Noto の絵で出し、Enter で選ぶと : と名前を絵文字に置き換える", async ({
+test(": と英字 2 字で、書いている所の下に絵文字の入力サジェストを Noto の絵で出し、Enter で選ぶと : と名前を絵文字に置き換え、最近使った物に入れる", async ({
   page,
 }) => {
   const writer = await writeInBox(page)
@@ -102,9 +103,12 @@ test(": と英字 2 字で、書いている所の下に絵文字の入力サジ
   await expect(list).toBeHidden()
   await page.keyboard.type(" 10:30")
   await expect(list).toBeHidden()
+  await page.keyboard.press("ControlOrMeta+;")
+  const recent = page.getByRole("dialog", { name: "絵文字" }).getByRole("region", { name: "最近使った物" })
+  await expect(recent.getByRole("button").first()).toHaveText("🎉")
 })
 
-test("Mod+; で絵文字パネルを開き、探す入力Form で引いて ↓ と Enter で挿すと閉じて書く所に戻る。次に開くと最近使った物の頭に出る。開いても絵は見えている所だけ読む", async ({
+test("Mod+; で絵文字パネルを開き、探す入力Form で引いて ↓ と Enter で挿すと閉じて書く所に戻る。次に開くと最近使った物の頭に出る。開いても絵は見えている所だけ読む（旗の節は読まない）", async ({
   page,
 }) => {
   const pictures: string[] = []
@@ -118,7 +122,7 @@ test("Mod+; で絵文字パネルを開き、探す入力Form で引いて ↓ �
   const search = panel.getByLabel("探す")
   await expect(search).toBeFocused()
   await expect(panel.getByRole("button", { name: "笑顔" }).first()).toBeVisible()
-  expect(new Set(pictures).size).toBeLessThan(200)
+  expect(pictures.filter(u => /emoji_u1f1[ef][0-9a-f]_1f1/.test(u))).toEqual([])
   await page.keyboard.type("寿司")
   await expect(panel.getByRole("region", { name: "探す" }).getByRole("button")).toHaveCount(1)
   await page.keyboard.press("ArrowDown")
@@ -132,4 +136,28 @@ test("Mod+; で絵文字パネルを開き、探す入力Form で引いて ↓ �
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
   await expect(writer).toBeFocused()
+})
+
+test("肌色を選ぶと、一覧の字をその肌色で書いて覚え、設定画面の「全体」にも 6 つの選択肢で出る。選んだら焦点は肌色のボタンに戻り、Esc でパネルを閉じる", async ({
+  page,
+}) => {
+  const writer = await writeInBox(page)
+  await page.keyboard.press("ControlOrMeta+;")
+  const panel = page.getByRole("dialog", { name: "絵文字" })
+  const skin = panel.getByRole("button", { name: "肌色", exact: true })
+  await skin.click()
+  await panel.getByRole("group", { name: "肌色" }).getByRole("button", { name: "中間" }).click()
+  await expect(skin).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(writer).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+;")
+  await panel.getByLabel("探す").fill("いいね")
+  await expect(panel.getByRole("region", { name: "探す" }).getByRole("button").first()).toHaveText("👍🏽")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  const general = await openGeneral(page)
+  const tone = general.getByLabel("絵文字の肌色")
+  await expect(tone).toHaveValue("medium")
+  await expect(tone.locator("option")).toHaveCount(6)
 })

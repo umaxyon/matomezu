@@ -46,6 +46,15 @@ export function bindAssistArea(el: Element, key: string): () => void {
   }
 }
 
+// 押した所 at が、どれかの入力Form の補助のポップオーバー（入力補助パネル・入力サジェスト・装飾の帯）の中か。
+// 入力Form の外を押したら書き終える所は、ここを押したときに書き終えない
+export function inTextAssist(at: Element): boolean {
+  for (let e: Element | null = at; e; e = e.parentElement) {
+    if (assistAreas.has(e)) return true
+  }
+  return false
+}
+
 // 焦点の移る先 next が、キー key の入力Form の補助のポップオーバーの中か（離れたと扱わない）
 export function staysWithTarget(key: string, next: EventTarget | null): boolean {
   for (let e = next instanceof Element ? next : null; e; e = e.parentElement) {
