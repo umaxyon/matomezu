@@ -54,8 +54,6 @@ export interface Written {
   av?: unknown
   w?: Record<string, unknown>
 }
-// a を省いてよい Written（e2e が手で組む URL の形。a が無ければ、読むときにスクリーンアレンジメントを空とする）
-export type WrittenWithoutArrangement = Omit<Written, "a"> & { a?: string }
 export interface WrittenStages {
   l: {
     b: string | null

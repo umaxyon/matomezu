@@ -1,7 +1,10 @@
 // 画面の場所の URL（host-client/location.ts の sc の値）を組む・読む e2e の補助。形は location.ts の型を読む（値は読まない）
 import type { Page } from "@playwright/test"
-import type { Written, WrittenStages, WrittenWithoutArrangement } from "../../web/src/host-client/location"
+import type { Written, WrittenStages } from "../../web/src/host-client/location"
 import { storedBooks } from "./stored"
+
+// a を省いてよい Written（手で組む URL の形。a が無ければ、読むときにスクリーンアレンジメントを空とする）
+type WrittenWithoutArrangement = Omit<Written, "a"> & { a?: string }
 
 // 開いた直後（URL が無いとき）はコントロールセンターがカレントスクリーンになる
 export const CONTROL_CENTER_URL = "/"
