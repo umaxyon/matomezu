@@ -271,8 +271,8 @@ func openWSLHost(t *testing.T, f *fakeWSLProxy) (*Hub, HostStatus, proxyListen) 
 // watchHostStatus は、これから窓に知らせる入口の様子のどれかが bad だったかを返す物
 func watchHostStatus(t *testing.T, h *Hub, bad func(HostStatus) bool) func() bool {
 	t.Helper()
-	c := h.Join()
-	cleanup(t, func() { h.Leave(c) })
+	c := h.Join("")
+	cleanup(t, func() { h.Leave(c.conn) })
 	var seen atomic.Bool
 	go func() {
 		for ev := range c.ch {
@@ -466,8 +466,8 @@ func TestTheWSLProxyEndingDropsItsSightings(t *testing.T) {
 	f.after = []string{string(seen)}
 	h, _, _ := openWSLHost(t, f)
 	waitFor(t, "the sighting through the WSL proxy", func() bool { return len(h.HostPeers().Found) == 1 })
-	c := h.Join()
-	cleanup(t, func() { h.Leave(c) })
+	c := h.Join("")
+	cleanup(t, func() { h.Leave(c.conn) })
 	close(f.end)
 	told := false
 	for deadline := time.After(5 * time.Second); !told; {
@@ -492,8 +492,8 @@ func TestTheWSLProxyStopsListeningWhenTheEntranceStops(t *testing.T) {
 	f := newFakeWSLProxy()
 	h, _, _ := openWSLHost(t, f)
 	waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyRunning })
-	c := h.Join()
-	cleanup(t, func() { h.Leave(c) })
+	c := h.Join("")
+	cleanup(t, func() { h.Leave(c.conn) })
 	e := h.entrance.Load()
 	e.mu.Lock()
 	e.ln.Close()

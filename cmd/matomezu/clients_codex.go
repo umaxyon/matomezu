@@ -3,7 +3,7 @@ package main
 // Codex のコマンド（matomezu codex ...）。AI を問わない部分は clients.go
 
 import (
-	codexlaunch "github.com/umaxyon/matomezu/clients/codex/launch"
+	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
 )
 
@@ -16,7 +16,7 @@ type codexCmd struct {
 
 // codexDev は、Codex のプラグインを matomezu のリポジトリから入れたなら、開発の常駐を使い（起動し直すことがある）、その根を返す
 func codexDev() string {
-	root := devRoot(codexlaunch.InstalledFrom(codexlaunch.Home()))
+	root := devRoot(codexprogram.InstalledFrom(codexprogram.Home()))
 	if root != "" {
 		useDev(root)
 	}
@@ -35,7 +35,7 @@ func codexSessionEndsWith(watch codexsessionend.Process) string {
 
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexlaunch.MetaModel, DevDir: codexlaunch.InstalledFrom(codexlaunch.Home()), Deliver: append([]string{selfExecutable()}, codexlaunch.DeliverArgs...), AdeWorkspace: adeWorkspaceName}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: append([]string{selfExecutable()}, codexprogram.DeliverArgs...), AdeWorkspace: adeWorkspaceName}
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
@@ -55,7 +55,7 @@ type codexStopCmd struct{}
 func (codexStopCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
-	hook.Host = hookHost(codexlaunch.HooksSendHost)
+	hook.Host = hookHost(codexprogram.HooksSendHost)
 	hookStop(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	return nil
@@ -67,15 +67,15 @@ type codexContextUseCmd struct{}
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
-	hook.Host = hookHost(codexlaunch.HooksSendHost)
+	hook.Host = hookHost(codexprogram.HooksSendHost)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	return nil
 }
 
-// codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と物差しを読む（codexlaunch の context.go）
+// codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と物差しを読む（codexprogram の context.go）
 func codexContextUse(hook hookInput) (contextUse, bool) {
-	u := codexlaunch.ReadContextUse(hook.TranscriptPath)
-	if u == codexlaunch.NoContextUse {
+	u := codexprogram.ReadContextUse(hook.TranscriptPath)
+	if u == codexprogram.NoContextUse {
 		return contextUse{}, false
 	}
 	return contextUse{Used: u.Used, AIScale: u.AIScale}, true
@@ -86,7 +86,7 @@ type codexPromptCmd struct{}
 // Run は、ターンの始まりを知らせ、待つアノテーションを添える
 func (codexPromptCmd) Run(call partCall) error {
 	codexDev()
-	hookPrompt(promptClient{host: hookHost(codexlaunch.HooksSendHost), titled: codexlaunch.HookSetsTitle, mismatch: call.newerPart()})
+	hookPrompt(promptClient{host: hookHost(codexprogram.HooksSendHost), titled: codexprogram.HookSetsTitle, mismatch: call.newerPart()})
 	return nil
 }
 
@@ -96,7 +96,7 @@ type codexModelCmd struct{}
 func (codexModelCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
-	hook.Host = hookHost(codexlaunch.HooksSendHost)
+	hook.Host = hookHost(codexprogram.HooksSendHost)
 	hookModel(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	return nil

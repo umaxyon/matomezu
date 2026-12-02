@@ -311,8 +311,6 @@ const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
   // 名前（モジュール:名前）→ 何を隠しているか
   "store/commands/def:tryPerformOf":
     "コマンドに渡した操作の中の、行わずに確かめる操作（base の元に戻す・やり直すだけに渡す）",
-  "store/commands/def:recordSourceOf":
-    "コマンドの文脈の、窓のレコード（道具を使えるかの問いに、レコードを読む認可ステップへ渡す。base の道具を替えるコマンドだけに渡す）",
   "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
   "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
 }
@@ -538,7 +536,7 @@ test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に�
 })
 
 // 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen）。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「ホストとブラウザとのやり取り」）
-test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen のどれかで包む", () => {
+test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors のどれかで包む", () => {
   const text = readFileSync(join(ROOT, "internal/server/server.go"), "utf8")
   const routes = [...text.matchAll(/mux\.Handle\("([^"]*)",\s*(.*)$/gm)].map(m => ({
     path: m[1]!,
@@ -546,7 +544,9 @@ test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・scree
   }))
   expect(routes.length).toBeGreaterThan(10)
   const open = new Set(["GET /cookie", "/api/", "/"])
-  const bad = routes.filter(r => !open.has(r.path) && !/^o\.(auth|ai|screen)\(/.test(r.handler)).map(r => r.path)
+  const bad = routes
+    .filter(r => !open.has(r.path) && !/^o\.(auth|ai|screen|screenForVisitors)\(/.test(r.handler))
+    .map(r => r.path)
   expect(bad).toEqual([])
 })
 
@@ -563,4 +563,20 @@ test("Go のホストどうしの入口（hosts_routes.go の mux.Handle）は�
   expect(routes.length).toBe([...text.matchAll(/mux\.Handle(?:Func)?\(/g)].length)
   expect(routes.filter(r => !/^peer\.(Pinned|Unpinned)\(/.test(r.handler)).map(r => r.path)).toEqual([])
   expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual([`"POST"+peer.PairingPath`])
+})
+
+// 行えるかの問いと行う所は、窓の行う者（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、行う者を決める所と、利用者だけが行う所に限る
+test("行う者を利用者と決め打つ USER を読むのは、行う者を決める所と利用者だけが行う所だけ", () => {
+  const allowed = [
+    "core/actor.ts", // 定義
+    "core/workspace.ts", // その場の編集を終えるか（その場の編集は利用者の窓だけが始める）
+    "main.tsx", // 窓の行う者を、画面 cookie の役から決める
+    "store/store.ts", // インスタンスを作るときに、行う者を渡されなければ利用者にする
+    "plugins/base/mail/proposal.ts", // 変更提案郵便を受ける利用者のアクションの中で、提案を当てる
+  ]
+  const readers = sources
+    .filter(s => /\bUSER\b/.test(s.text) && /from "[./]*(core\/)?actor"/.test(s.text))
+    .map(s => s.rel)
+    .filter(rel => !allowed.includes(rel))
+  expect(readers).toEqual([])
 })

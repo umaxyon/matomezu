@@ -72,6 +72,7 @@ function scrapOf(ctx: CommandContext, item: string | undefined): Scrap | null {
 // 元のページを開く: 右クリックしたスクラップ（スクラップフレームの形）の、指すページを、このステージで開く。指す先が無ければ何もしない
 export const SCRAP_OPEN_ORIGINAL = kit.defineCommand({
   id: "scrap-open-original",
+  shownToVisitors: true,
   title: "Open the original page",
   run: (ctx, a, { item }: { item: string }) => {
     const scrap = scrapOf(ctx, item)

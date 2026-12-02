@@ -61,8 +61,8 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 0 {
 		t.Fatalf("it arrived without a window: %q", got)
 	}
-	c := b.Join()
-	defer b.Leave(c)
+	c := b.Join("")
+	defer b.Leave(c.conn)
 	var got []string
 	waitFor(t, "both arrive", func() bool {
 		got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)

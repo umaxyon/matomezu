@@ -8,16 +8,17 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-const readImageDescription = "See the image of an image page (page: its id; where image pages are is told by the system folders in actions; see read_folder or read_book). " +
+var readImageDescription = "See the image of an image page (page: its id; where image pages are is told by the system folders in actions; see read_folder or read_book). " +
 	"Use it only when you need to see what the image shows (such as to read its text or draw it as shapes): an image is heavy, and read_page already tells its size and title. " +
 	"It answers width and height (the image's own size in pixels) and sent (the size of the image given here, smaller when it is large), then the image itself; an SVG is given as its text instead (svg), with no image. " +
-	"Refused with no-page (no such page you can read), no-image (the page shows no image), too-large (too large to open, or an SVG over 60000 characters) and cannot-read (the image cannot be opened to make it smaller)."
+	"Refused with no-page (no such page you can read), no-image (the page shows no image), too-large (too large to open, or an SVG over " + strconv.Itoa(maxAnswer) + " characters) and cannot-read (the image cannot be opened to make it smaller)."
 
 var readImageSchema = map[string]any{
 	"type": "object",
@@ -81,7 +82,7 @@ func readImage(c *conn, args map[string]any) (string, bool) {
 	return answerText(map[string]any{"mime": got.Mime, "width": got.Width, "height": got.Height, "sent": map[string]int{"width": got.SentWidth, "height": got.SentHeight}}), false
 }
 
-const tooLargeSVG = "too-large: the SVG is over 60000 characters"
+var tooLargeSVG = "too-large: the SVG is over " + strconv.Itoa(maxAnswer) + " characters"
 
 // answerText は、read_image の答えの文（JSON。SVG の < > をそのまま読めるよう、HTML のための書き換えをしない）
 func answerText(v any) string {

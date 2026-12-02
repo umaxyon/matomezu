@@ -2,12 +2,13 @@
 // 同じ組を使うステージどうしは、開いているブックやそのタイプが違っても同じ道具になる。
 // 道具の行うアクション（performs）がどれも認可ステップに止められるステージでは、その道具は使えず、組の使える道具を使う（覚えている道具は変えない）
 
+import type { Actor } from "./actor"
 import type { ToolId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { NO_CONTROL_CENTER } from "./def/action"
 import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail } from "./errors"
-import { type AskedOutermost, actionQuery, deniedBy, inspect } from "./inspect"
+import { type AskedOutermost, actionQuery, deniedBy, inspect, refusedToVisitor } from "./inspect"
 import type { LibraryAndBooks } from "./library"
 import { type RecordSource, SOURCE } from "./record-source"
 import type { Records } from "./records"
@@ -44,7 +45,7 @@ export function toolIn(catalog: CoreCatalog, tools: Tools, set: string): ToolId 
 export type ToolWorld = LibraryAndBooks & { records: Records }
 
 // 道具を、開いている物 on（ブックか、ブックの外のページ。core/stage.ts の askedOutermostOf）のページ page で使えるか:
-// 行うアクションが無いか、どれかを認可ステップが止めない（何も開いていなければ使える）。認可ステップには source のレコードを読ませる。
+// 行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える（何も開いていなければ使える）。認可ステップには source のレコードを読ませる。
 // 道具が行うのはブック・ページ・アノテーションが対象のアクションなので、コントロールセンターは問わない
 export function toolUsable(
   catalog: CoreCatalog,
@@ -52,13 +53,15 @@ export function toolUsable(
   on: AskedOutermost | null,
   page: string | null,
   source: RecordSource,
+  actor: Actor,
 ): boolean {
   const performs = toolDef(catalog, tool).performs ?? []
   if (!on || performs.length === 0) return true
   const asked = { controlCenter: NO_CONTROL_CENTER, [SOURCE]: source }
-  return performs.some(
-    action => deniedBy(inspect(catalog, actionQuery(catalog, action, on, page ? { page } : undefined), asked)) === null,
-  )
+  return performs.some(action => {
+    const answer = inspect(catalog, actionQuery(catalog, action, on, actor, page ? { page } : undefined), asked)
+    return deniedBy(answer) === null && !refusedToVisitor(answer)
+  })
 }
 
 // 組の回す順で次の道具（usable が使えないとする道具は飛ばす。どれも使えなければ今の道具）

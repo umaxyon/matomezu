@@ -11,6 +11,7 @@ export const DIALOG_SUBMIT = kit.defineScreenCommand({
 
 export const DIALOG_CLOSE = kit.defineScreenCommand({
   id: "dialog-close",
+  shownToVisitors: true,
   title: "Close dialog",
   run: (_ctx, a) => a.closeDialog(),
   when: ctx => ctx.dialog !== NO_DIALOG,

@@ -250,7 +250,7 @@ func TestTalkStartsNoteExpiry(t *testing.T) {
 		t.Fatalf("after talking = %s", got)
 	}
 	// 窓で直している間は消さない
-	c := h.Join()
+	c := h.Join("")
 	h.SetView(c.id, json.RawMessage(`{}`), map[string][]string{"p1": {"c1"}}, nil, true, 1)
 	if err := h.Expire(talked.Add(3 * time.Hour)); err != nil {
 		t.Fatal(err)
@@ -258,7 +258,7 @@ func TestTalkStartsNoteExpiry(t *testing.T) {
 	if got := ids(); got != "c1:2026-11-05T01:00:00.000Z c2:" {
 		t.Fatalf("while editing = %s", got)
 	}
-	h.Leave(c)
+	h.Leave(c.conn)
 	if err := h.Expire(talked.Add(3 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}

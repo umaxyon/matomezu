@@ -1,4 +1,4 @@
-package launch
+package program
 
 import (
 	"encoding/json"
@@ -8,7 +8,7 @@ import (
 
 // 外すコマンドが名指すプラグインと置き場所の名前は、置き場所の marketplace.json の名前
 func TestRemoveNamesTheMarketplace(t *testing.T) {
-	b, err := os.ReadFile("../.claude-plugin/marketplace.json")
+	b, err := os.ReadFile("../.agents/plugins/marketplace.json")
 	if err != nil {
 		t.Fatal(err)
 	}

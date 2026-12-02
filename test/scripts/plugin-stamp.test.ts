@@ -38,7 +38,7 @@ test("stampPlugin writes the stamps the hook reads", () => {
 
 // 印の引数の名前は、比べる側（stamp.go の定数）と、受けるコマンドの引数（clients_claude_code.go の kong の名前）と同じ
 test("the stamp flag names match the Go side", () => {
-  const stamp = readFileSync("clients/claude-code/launch/stamp.go", "utf8")
+  const stamp = readFileSync("clients/claude-code/program/stamp.go", "utf8")
   expect(stamp).toContain(`ReloadStampFlag  = "${RELOAD_FLAG}"`)
   expect(stamp).toContain(`RestartStampFlag = "${RESTART_FLAG}"`)
   const clients = readFileSync("cmd/matomezu/clients_claude_code.go", "utf8")

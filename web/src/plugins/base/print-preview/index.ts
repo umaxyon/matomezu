@@ -73,6 +73,7 @@ const ARGS = z.strictObject({
 export const PRINT_PREVIEW_UPDATE = kit.defineAction({
   id: "print-preview-update",
   history: false,
+  visitorLocal: true,
   aiDescription:
     "Change the print preview settings (how the print preview arranges and labels the print areas) of a book, or of a page or a binder that is not in a book: entry is its id (not in the trash), settings the values keyed by the setting's id; the settings and their values are in args. Only what is given changes; null goes back to the default. Refused for a page or a binder in a book, and for a page in a binder (they have no print preview settings). The other settings of a book are changed by @matomezu/base:book-update (refused here). The user's undo does not take it back.",
   title: "Change print preview",
@@ -99,6 +100,7 @@ export const PRINT_PREVIEW_UPDATE = kit.defineAction({
 // 印刷プレビューで、並べる向きと交わる辺（縦に並べるなら幅、横なら高さ）を表示領域に合わせる（開いたときもこの見え方。もうこの見え方なら押せない）
 export const PRINT_PREVIEW_FIT = kit.defineCommand({
   id: "print-preview-fit",
+  shownToVisitors: true,
   title: "Fit to width",
   run: (ctx, a) => {
     const stage = calledStageOf(ctx)
@@ -132,15 +134,18 @@ function openPreview(ctx: CommandContext, a: CommandActions) {
 
 export const PRINT_PREVIEW_OPEN = kit.defineCommand({
   id: "print-preview-open",
+  shownToVisitors: true,
   title: "Print preview",
   run: (ctx, a) => openPreview(ctx, a),
   when: ctx => previewedIn(ctx) !== null && ctx.stage.mode === "edit",
 })
 
 // 印刷: 印刷プレビューの間は、並べた印刷区画を刷る（印刷ダイアログ。測っている途中と、並べる物が無い間は押せない）。
+// 刷ってもブックは変えないので、ビジターの窓でも刷れる（出さないと Mod+P がブラウザのふつうの印刷に流れ、画面がそのまま刷られる）。
 // 編集している間は、印刷プレビューを開く（すぐには刷らない）
 export const PRINT = kit.defineCommand({
   id: "print",
+  shownToVisitors: true,
   title: "Print",
   run: (ctx, a) => {
     if (ctx.stage.mode === "edit") openPreview(ctx, a)

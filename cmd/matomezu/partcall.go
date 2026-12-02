@@ -5,7 +5,7 @@ package main
 // その本体が知らない引数（--name と --name=value）は読み飛ばして動く。部品は、古い本体に読み飛ばされても困らない引数だけを足し、値は --name=value で書く
 // （空白で区切った値は、知らない引数の値か位置引数か見分けられない）。人が打つコマンドは、知らない引数を断る。
 // それでも読めない行（知らないサブコマンドなど）は、原因の部品と直し方を AI に渡す（aiwire.PartMismatch）:
-// フック（`hook:""` の付いた組の下）は、話しかけと会話の始まりのイベントでだけ AI に足す文として出し、何があっても 0 で終える。フックでない物（MCP など）は標準エラーに出して 1 で終える
+// フック（`hook:""` の付いた組の下）は、話しかけと会話の始まりのイベントでだけ AI に足す文として出し（talked --format split の形で読む部品は、どのフックでも split の forAi に）、何があっても 0 で終える。フックでない物（MCP など）は標準エラーに出して 1 で終える
 
 import (
 	"encoding/json"
@@ -16,9 +16,6 @@ import (
 	"strings"
 
 	"github.com/alecthomas/kong"
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
-	codexlaunch "github.com/umaxyon/matomezu/clients/codex/launch"
-	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
@@ -27,16 +24,6 @@ type partCall struct {
 	program string   // 部品の組の名前（claude-code など）
 	hook    bool     // フックの行
 	skipped []string // 読み飛ばした引数の名前
-}
-
-// partPrograms は、部品の組の名前 → 部品を入れた AI のプログラムの名前と、部品を外すコマンド
-var partPrograms = map[string]struct {
-	title  string
-	remove []string
-}{
-	"claude-code": {"Claude Code", claudelaunch.Remove[0]},
-	"codex":       {"Codex", codexlaunch.Remove[0]},
-	"opencode":    {"opencode", opencodelaunch.Remove[0]},
 }
 
 // partArgs は、コマンドの引数 args が部品の呼ぶコマンドなら、その組の下で誰も知らない引数を除いた物と、その様子を返す（ほかはそのまま）。
@@ -117,13 +104,9 @@ func collectFlags(node *kong.Node, known map[string]*kong.Flag) {
 
 // mismatch は、部品が、それを動かすこの matomezu より新しい事の中身（failed は動かせなかった部品の行。読み飛ばして動いたなら空）
 func (c partCall) mismatch(failed string) aiwire.PartMismatch {
-	p := partPrograms[c.program]
-	m := aiwire.PartMismatch{
-		Program: p.title, PartVersion: partVersion(c.program), Exe: selfExecutable(), Version: version,
-		Dev: version == devVersion, Remove: strings.Join(p.remove, " "), Failed: failed,
-	}
-	if m.Program == "" {
-		m.Program = c.program
+	m := aiwire.PartMismatch{Program: c.program, Exe: selfExecutable(), Version: version, Dev: version == devVersion, Failed: failed}
+	if p, ok := aiClientNamed(c.program); ok {
+		m.Program, m.PartVersion, m.Remove = p.title, partVersion(p), strings.Join(p.remove[0], " ")
 	}
 	return m
 }
@@ -142,18 +125,10 @@ func (c partCall) newerPart() *aiwire.PartMismatch {
 }
 
 // partVersion は、AI のプログラムが部品の行に渡した部品の場所から読んだ、部品の版（その AI の事情で読めなければ空）
-func partVersion(program string) string {
-	var envs []string
-	manifest := ""
-	switch program {
-	case "claude-code":
-		envs, manifest = []string{claudelaunch.PluginRootEnv}, claudelaunch.ManifestDir
-	case "codex":
-		envs, manifest = codexlaunch.PluginRootEnvs, codexlaunch.ManifestDir
-	}
-	for _, env := range envs {
+func partVersion(p aiClient) string {
+	for _, env := range p.pluginRootEnvs {
 		if root := os.Getenv(env); root != "" {
-			if v, err := pluginVersion(filepath.Join(root, manifest, "plugin.json")); err == nil {
+			if v, err := pluginVersion(filepath.Join(root, p.manifest, "plugin.json")); err == nil {
 				return v
 			}
 		}
@@ -167,6 +142,10 @@ func partFailed(c partCall, args []string, err error, hook func() hookInput, out
 	if !c.hook {
 		fmt.Fprintf(errOut, "error: %v\n%s\n", err, text)
 		return 1
+	}
+	if a, ok := aiClientNamed(c.program); ok && a.splitAnswer {
+		_ = json.NewEncoder(out).Encode(talkedSplit{ForAI: text})
+		return 0
 	}
 	in := hook()
 	switch in.eventName() {

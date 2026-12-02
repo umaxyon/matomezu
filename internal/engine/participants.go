@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 	"time"
 )
 
@@ -15,13 +14,7 @@ type JoinActions struct {
 
 // JoinActions は、AI が参加を頼むときに行うアクション。アクションの定義が役を名乗る（Go はアクションの id を知らない）
 func (e *Engine) JoinActions() (ids *JoinActions, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.join()), &ids)
 	return ids, err
 }
@@ -33,13 +26,7 @@ type EndActions struct {
 
 // EndActions は、参加者のセッションが終わったときに常駐が行うアクション。アクションの定義が役を名乗る（Go はアクションの id を知らない）。無ければ nil
 func (e *Engine) EndActions() (ids *EndActions, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.end()), &ids)
 	return ids, err
 }
@@ -49,13 +36,7 @@ func (e *Engine) JoinedText(settings json.RawMessage, workroom string) (text str
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return e.joinedMsg(string(settings), workroom), nil
 }
 
@@ -65,13 +46,7 @@ func (e *Engine) ParticipantAlive(settings json.RawMessage, calledAt, wake strin
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return e.alive(string(settings), calledAt, wake, float64(now.UnixMilli())), nil
 }
 
@@ -80,13 +55,7 @@ func (e *Engine) ParticipantLapsesAt(settings json.RawMessage, calledAt string) 
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	ms := e.lapsesAt(string(settings), calledAt)
 	if ms <= 0 {
 		return time.Time{}, false, nil
@@ -106,15 +75,9 @@ func (e *Engine) WorkTitle(settings json.RawMessage, workroom, name string, src 
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	var got struct {
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
@@ -130,13 +93,7 @@ func (e *Engine) LeftTitle(settings json.RawMessage, name string) (title string,
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	var got struct {
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
@@ -153,15 +110,9 @@ func (e *Engine) WorkroomActivities(workrooms []string, src Source) (out map[str
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	err = json.Unmarshal([]byte(e.activities(string(b))), &out)
 	return out, err
 }
@@ -179,15 +130,9 @@ func (e *Engine) MyWorkdesk(workroom string, folders []json.RawMessage, src Sour
 	if err != nil {
 		return out, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	err = json.Unmarshal([]byte(e.myWorkdesk(workroom, string(f))), &out)
 	return out, err
 }
@@ -195,29 +140,17 @@ func (e *Engine) MyWorkdesk(workroom string, folders []json.RawMessage, src Sour
 // HandoffDue は、ワークルーム workroom の AI が、ターンを終える前に書く引継ぎページの頼み（AI に渡す英語の文。引継ぎ対象チケットが無い・書けなければ空）。
 // 引継ぎ対象チケットはレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) HandoffDue(workroom string, src Source) (text string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	return e.handoffDue(workroom), nil
 }
 
 // IsChosenAdminWorkroom は、ワークルーム（id）が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。受け入れで自動に付いた印は数えない）。同じホストの管理者の AI 間メッセージに、利用者の頼みの印を付けるかを決める。
 // 管理者の印はレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) IsChosenAdminWorkroom(workroom string, src Source) (chosen bool, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	return e.isChosenAdmin(workroom), nil
 }

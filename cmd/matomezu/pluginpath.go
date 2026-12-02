@@ -8,22 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
-	codexlaunch "github.com/umaxyon/matomezu/clients/codex/launch"
 )
 
 // packageDirEnv は、matomezu の npm の入口が、本体のパッケージのフォルダを子の実行ファイルに伝える環境変数
 const packageDirEnv = "MATOMEZU_PACKAGE_DIR"
 
 type pluginPathCmd struct {
-	AI string `arg:"" enum:"claude-code,codex" help:"The AI program to add the plugin to: claude-code or codex."`
-}
-
-// packageFolders は、AI の名前から、npm のパッケージの中のプラグインのフォルダ
-var packageFolders = map[string]string{
-	"claude-code": claudelaunch.PackageFolder,
-	"codex":       codexlaunch.PackageFolder,
+	AI string `arg:"" enum:"claude-code,claude,codex" help:"The AI program to add the plugin to: claude-code (or claude) or codex."`
 }
 
 // Run は、プラグインのフォルダを 1 行で出す
@@ -38,8 +29,13 @@ func (c *pluginPathCmd) Run() error {
 
 // pluginPath は、AI の名前 ai のプラグインのフォルダ。pkg は入口が伝えた本体のパッケージのフォルダ（無ければ空）、exe はこの実行ファイル
 func pluginPath(ai, pkg, exe string) (string, error) {
+	c, ok := aiClientNamed(ai)
+	if !ok || c.packageFolder == "" {
+		return "", fmt.Errorf("unknown AI program %q (%s)", ai, aiClientNames(func(c aiClient) bool { return c.packageFolder != "" }))
+	}
+	ai = c.name
 	if pkg != "" {
-		dir := filepath.Join(pkg, packageFolders[ai])
+		dir := filepath.Join(pkg, c.packageFolder)
 		if isDir(dir) {
 			return dir, nil
 		}

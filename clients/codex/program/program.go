@@ -1,6 +1,6 @@
-// Package launch は、Codex のプラグインの外し方と、プラグインが matomezu を起動するときの、Codex の事情（matomezu codex の中身のうち、Codex に依る所）。
+// Package program は、Codex のプラグインの外し方と、プラグインが matomezu を起動するときの、Codex の事情（matomezu codex の中身のうち、Codex に依る所）。
 // Codex は MCP にもフックにも開いているプロジェクトのフォルダを教えないので、プラグインを入れた元（設定の [marketplaces.matomezu] の source）で開発の常駐を見分ける
-package launch
+package program
 
 import (
 	"bufio"

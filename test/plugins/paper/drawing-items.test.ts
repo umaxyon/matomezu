@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { USER } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
 import type { ShapeAddArgs } from "../../../web/src/core/def/item"
 import type { Point } from "../../../web/src/core/geom"
@@ -26,7 +27,7 @@ const page = (store: ReturnType<typeof newStore>, book = "b1", i = 0) =>
 
 // そのステージの今の道具
 const toolAt = (store: ReturnType<typeof newStore>, stage = "s1") =>
-  toolOf(store.catalog.core, screenOf(store.state.getState().window), stage, store.state.getState())
+  toolOf(store.catalog.core, screenOf(store.state.getState().window), stage, store.state.getState(), USER)
 
 const ready = () => sizedStore()
 

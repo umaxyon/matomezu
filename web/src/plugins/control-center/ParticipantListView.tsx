@@ -9,6 +9,7 @@ import { Slot, useMessages, usePluginState, useSetPluginState } from "../../plug
 import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../base"
 import {
   Band,
+  CrownIcon,
   MailNotice,
   OneLineText,
   Panel,
@@ -65,12 +66,19 @@ export function ParticipantListView() {
                 onClick={() => setPicked({ kind: WORKROOM_KIND, id: row.room.id })}
               />
               <div className={styles.face}>
-                <span className={styles.lead}>
-                  <Bird row={row} />
-                </span>
+                {row.state === "unknown" ? null : (
+                  <span className={styles.lead}>
+                    <Bird row={row} />
+                  </span>
+                )}
                 <span className={styles.who}>
                   <span className={styles.nameLine}>
                     <OneLineText className={styles.name} text={row.room.name} />
+                    {row.state === "unknown" && row.admin ? (
+                      <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
+                        <CrownIcon width={14} />
+                      </span>
+                    ) : null}
                     {row.participant === NO_OCCUPANT ? null : <PendingBalloon receiver={row.participant.id} />}
                     <MailNotice workroom={row.room.id} />
                   </span>
@@ -78,7 +86,7 @@ export function ParticipantListView() {
                   {kind !== "preparing" ? (
                     <Slot
                       name={WORKROOM_ROW_LINE}
-                      props={{ workroom: row.room.id, admin: row.admin, empty: kind === "empty" }}
+                      props={{ workroom: row.room.id, admin: row.admin, occupancy: kind.slot }}
                     />
                   ) : null}
                   <ContextGaugeView use={row.contextUse} />

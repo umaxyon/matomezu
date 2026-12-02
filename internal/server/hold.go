@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 )
 
@@ -17,7 +18,7 @@ import (
 func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	c, ok := h.clients[id]
+	c, ok := h.conns[id]
 	if !ok {
 		return nil, false
 	}
@@ -25,10 +26,15 @@ func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool
 	for _, e := range entries {
 		c.holding[e] = true
 	}
+	// ビジターの窓には、見せるページだけを渡す（visitor.go）
+	_, window := h.clients[id]
 	pages = []map[string]any{}
 	for _, page := range slices.Sorted(maps.Keys(h.pages)) {
-		if h.holds(c, page) {
+		if h.holds(c, page) && (window || h.visitorSees(page)) {
 			r := h.pages[page]
+			if !window {
+				h.visitorHanded[page] = true
+			}
 			pages = append(pages, map[string]any{"id": page, "page": r.body, "version": r.version})
 		}
 	}
@@ -58,7 +64,7 @@ func (h *Hub) AssetPages(asset string) ([]string, error) {
 }
 
 // holds は、窓 c が、ページ page の中身を持つか: ページか、それを入れているフォルダのどれかを名乗った（h.mu を持って呼ぶ）
-func (h *Hub) holds(c *client, page string) bool {
+func (h *Hub) holds(c *conn, page string) bool {
 	if c.holding[page] {
 		return true
 	}
@@ -71,7 +77,7 @@ func (h *Hub) holds(c *client, page string) bool {
 }
 
 // pagesFor は、窓 c に知らせるページの行 notices（rowNotice の形）: 中身を持たないページは、ページメタだけ（{"id", "page": ページメタだけの行, "version"}。消したページはそのまま）。h.mu を持って呼ぶ
-func (h *Hub) pagesFor(c *client, notices []map[string]any) []map[string]any {
+func (h *Hub) pagesFor(c *conn, notices []map[string]any) []map[string]any {
 	out := make([]map[string]any, len(notices))
 	for i, n := range notices {
 		id, _ := n["id"].(string)
@@ -105,14 +111,37 @@ func (h *Hub) pageMeta(id string, body json.RawMessage) json.RawMessage {
 	return meta
 }
 
-// broadcastChanged は、changed の知らせ event を、窓ごとに、中身を持たないページをページメタだけにして送る（h.mu を持って呼ぶ）
+// nothingIn は、知らせ event の項目が、どれも空の並びか表か
+func nothingIn(event map[string]any) bool {
+	for _, v := range event {
+		r := reflect.ValueOf(v)
+		if (r.Kind() != reflect.Slice && r.Kind() != reflect.Map) || r.Len() != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけにして送る。
+// ビジターの窓には、ビジターの窓に送る物だけにして送る（visitor.go。送る物が残らなければ送らない。h.mu を持って呼ぶ）
 func (h *Hub) broadcastChanged(event map[string]any) {
-	pages, _ := event["pages"].([]map[string]any)
-	for _, c := range h.clients {
-		own := make(map[string]any, len(event))
-		for k, v := range event {
+	var forVisitor map[string]any
+	for id, c := range h.conns {
+		from := event
+		if _, window := h.clients[id]; !window {
+			if forVisitor == nil {
+				forVisitor = h.changedForVisitor(event)
+			}
+			if nothingIn(forVisitor) {
+				continue
+			}
+			from = forVisitor
+		}
+		own := make(map[string]any, len(from))
+		for k, v := range from {
 			own[k] = v
 		}
+		pages, _ := from["pages"].([]map[string]any)
 		own["pages"] = h.pagesFor(c, pages)
 		h.send(c, "changed", own)
 	}

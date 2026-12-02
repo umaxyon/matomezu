@@ -16,6 +16,7 @@ export const WORKROOM_NAME_MAX = 20 // ワークルームの名前の長さの�
 
 export const WORKROOM = kit.defineSubject({
   id: "workroom",
+  shownToVisitors: true,
   title: "workroom",
   aiDescription:
     "A workroom: a name (up to 20 characters, not repeated), a bird and its palette. A workroom with no participant in it is empty. work is the record of its current work (none when idle); handoffTarget is the work it had before that (its AI writes the handoff page into that work's worker book with refresh-request, or into the current work's worker book when there is no handoffTarget; while there is a handoffTarget, an AI program that can have its conversation cleared asks its AI for it at the end of each turn; handoffTarget is cleared when its handoff page is written and when another participant enters the workroom); afterSwitch, kept with handoffTarget while the workroom has current work, tells what the AI does after its conversation is cleared, as its current work answers: start (read the current work and start it) or wait (wait for the user's instructions).",

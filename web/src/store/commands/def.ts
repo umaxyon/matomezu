@@ -19,8 +19,7 @@ import type { AskedOutermost } from "../../core/inspect"
 import type { Books } from "../../core/library"
 import type { ArgsOf } from "../../core/perform"
 import type { ItemPage } from "../../core/placed"
-import { type RecordReader, type RecordSource, sourceOf } from "../../core/record-source"
-import type { Records } from "../../core/records"
+import type { RecordReader } from "../../core/record-source"
 import type { BinderEntry, Book } from "../../core/schema/book"
 import type { Settings } from "../../core/settings"
 import { NO_PAGE, NO_PAPER, NOTHING_OPENED, type Stage, shownPageId, toPaper } from "../../core/stage"
@@ -116,6 +115,7 @@ export { NO_PAGE }
 // ステージから呼ぶコマンド（defineCommand）が受け取る、呼ばれた場所の様子
 export interface CommandContext extends ScreenCommandContext {
   stage: StageView // 呼ばれた場所のステージ（読むだけ。見た目の useStage と同じ）
+  toolUsable(tool: string): boolean // この窓が、そのステージで開いている物のページで、道具 tool を使えるか
   book: Book | typeof NO_BOOK // そのステージで開いているブック（開いている物がブックでなければ NO_BOOK）
   outsideBinder: BinderEntry | typeof NO_OUTSIDE_BINDER // そのステージで開いているブックの外のバインダ（中のページごと。開いている物がブックの外のバインダでなければ NO_OUTSIDE_BINDER）
   page: ItemPage | typeof NO_PAGE // そのステージで開いているページ（ブックの中でも外でも。ページを開いていなければ NO_PAGE）
@@ -172,10 +172,7 @@ const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 // コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・道具のアイコンなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）
-const workspaces = new WeakMap<
-  CommandContext,
-  { workspace: Workspace; stage: string; books: Books; records: Records }
->()
+const workspaces = new WeakMap<CommandContext, { workspace: Workspace; stage: string; books: Books }>()
 
 // ctx に、ステージの並び workspace から紙の上の点を求める toPaper を足した、コマンドの文脈（books は、開けるブックの一覧）
 export function withWorkspace(
@@ -183,7 +180,6 @@ export function withWorkspace(
   workspace: Workspace,
   stageId: string,
   books: Books,
-  records: Records,
 ): CommandContext {
   const full: CommandContext = {
     ...ctx,
@@ -192,7 +188,7 @@ export function withWorkspace(
       return stage ? toPaper(stage, p) : NO_PAPER
     },
   }
-  workspaces.set(full, { workspace, stage: stageId, books, records })
+  workspaces.set(full, { workspace, stage: stageId, books })
   return full
 }
 
@@ -209,9 +205,6 @@ export function askedIn(ctx: CommandContext): AskedOutermost | undefined {
   const binder = ctx.outsideBinder
   return binder === NO_OUTSIDE_BINDER ? asked : { ...asked, binder }
 }
-
-// コマンドの文脈 ctx の、今のレコードの読み口（道具を使えるかを、認可ステップにレコードを読ませて問うため。プラグイン API の文脈には出さない）
-export const recordSourceOf = (ctx: CommandContext): RecordSource => sourceOf(workspaces.get(ctx)?.records ?? {})
 
 // コマンドの文脈 ctx の、開けるブックの一覧（プラグイン API の文脈には出さない。base のコマンドが、開いていないブックの名前を読む）
 export const booksOf = (ctx: CommandContext): Books => workspaces.get(ctx)?.books ?? {}
@@ -277,6 +270,8 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   // 行うアクション。どれかが、許可スコープの所（ブック・ページ・アノテーションが対象でなければコントロールセンター）で使えなければ、土台はこのコマンドを出さない。
   // どれも認可ステップに止められるなら、土台はこのコマンドを押せなくする（どれか 1 つでも行えれば押せる。設定のダイアログのように、行えるアクションだけを選んで行うコマンドのため）
   performs?: readonly ActionId[]
+  // ビジターの窓にも出すか（見え方を変えるだけのコマンドに書く）。書かなければ、ビジターの窓では出さず、キーからも呼べない
+  shownToVisitors?: boolean
   // "waits" なら、常駐へ送ったアクション（画面で先に行わなかった物）の答えを待つ間に呼ばれたとき、土台が 1 つだけ並べ、送った物の答えが全部来てから行う
   // （元に戻すのように、送った物が入れる履歴を読むコマンドのため。押せるかは行う時に見る）。待つ間に続けて呼ばれた物は捨て、ほかのコマンドを行ったか
   // 利用者の操作が履歴に入ったら、並べた物も捨てる。書かなければ、待たずにその場で行う

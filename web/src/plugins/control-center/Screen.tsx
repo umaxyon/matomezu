@@ -4,7 +4,14 @@
 // 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。出している画面がコンテンツエリアの全部を覆う名乗り（AreaModal）の間は、フッタフレームも暗くして押せなくする。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
 // コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無いか、その画面が置かれていなければプロジェクト。プロジェクトも無ければ並びの最初）
 import { type ReactNode, useRef } from "react"
-import { Slot, usePluginState, useSetPluginState, useSlotWidgetIds, useUiCatalog } from "../../plugin-api/ui"
+import {
+  Slot,
+  useCommandsShown,
+  usePluginState,
+  useSetPluginState,
+  useSlotWidgetIds,
+  useUiCatalog,
+} from "../../plugin-api/ui"
 import { ControlCenterMaximizeScope, useControlCenterCovered, useControlCenterMaximized } from "../base/ui"
 import { CONTENT_AREA, PICKED } from "./control-center"
 import { kit } from "./kit"
@@ -21,13 +28,16 @@ export function ControlCenterScreen() {
   const chosen = usePluginState(kit, PICKED)
   const { widgets } = useUiCatalog()
   const footers = useSlotWidgetIds(FOOTER_FRAMES)
-  const areas = useSlotWidgetIds(CONTENT_AREAS).flatMap(id => {
+  const placed = useSlotWidgetIds(CONTENT_AREAS).flatMap(id => {
     const w = widgets.get(id)
     const tile = w?.[CONTENT_AREA_TILE]
     if (!w || !tile) return []
     const footer = namesPlacedFooter(tile.footer, footers) ? tile.footer : undefined
     return [{ id, title: tile.title, icon: tile.icon, command: tile.command, footer, View: w.view as () => ReactNode }]
   })
+  // 替えるコマンドを出さない窓（ビジターの窓の郵便箱）では、その画面を置かれていない物として扱う（場所の値が名指しても出さない）
+  const shownAreas = useCommandsShown(placed.map(a => a.command))
+  const areas = placed.filter((_, i) => shownAreas[i])
   const current = areas.find(a => a.id === shownId) ?? areas.find(a => a.id === PROJECTS_AREA) ?? areas[0]
   const retreat = retreatOf(current?.footer !== undefined, useControlCenterMaximized())
   // 出している画面がコンテンツエリアの全部を覆っている間は、フッタフレームも薄く暗くして押せなくする

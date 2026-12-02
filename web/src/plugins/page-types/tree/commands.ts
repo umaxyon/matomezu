@@ -35,6 +35,7 @@ const editingTree = (ctx: CommandContext) => ctx.stage.tool === EDIT_TOOL.id && 
 
 export const NODE_SELECT_MOVE = kit.defineCommand({
   id: "node-select-move",
+  shownToVisitors: true,
   title: "Move selection",
   run: (ctx, a, args: { to: Arrow }) => {
     const tree = treeAt(ctx)
@@ -47,6 +48,7 @@ export const NODE_SELECT_MOVE = kit.defineCommand({
 // 根を選ぶ
 export const NODE_SELECT_ROOT = kit.defineCommand({
   id: "node-select-root",
+  shownToVisitors: true,
   title: "Select root",
   run: (ctx, a) => {
     const tree = treeAt(ctx)

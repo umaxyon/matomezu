@@ -8,14 +8,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-const importImageDescription = "Put an image in matomezu: path is a file on this machine (PNG, JPEG, GIF, WebP or SVG, up to 25MB), or svg is the text of an SVG you write (give one of them). " +
+// assetMB は、取り込める画像の大きさの上限（aiwire.MaxAsset）を MB で書いた物（説明と断りの文に出す）
+var assetMB = strconv.Itoa(aiwire.MaxAsset>>20) + "MB"
+
+var importImageDescription = "Put an image in matomezu: path is a file on this machine (PNG, JPEG, GIF, WebP or SVG, up to " + assetMB + "), or svg is the text of an SVG you write (give one of them). " +
 	"It answers asset (the image's id: the same image always has the same id), mime, width and height (in pixels). It makes no page: to show the image, " +
 	"make an image page as the system folder for images tells (see the system folders in actions). Only an AI that has joined a workroom can put images (refused with not-joined). An image no page points at is deleted when matomezu starts. " +
-	"Refused with too-large (over 25MB) and not-image (not an image of those kinds; an SVG with scripts is kept without them, and one whose style loads from outside is refused)."
+	"Refused with too-large (over " + assetMB + ") and not-image (not an image of those kinds; an SVG with scripts is kept without them, and one whose style loads from outside is refused)."
 
 var importImageSchema = map[string]any{
 	"type": "object",
@@ -71,7 +75,7 @@ func importImage(api caller, args map[string]any) (string, bool) {
 	return refusalText(put.Reason, put.Detail), false
 }
 
-const tooLargeImage = "too-large: the image is larger than 25MB"
+var tooLargeImage = "too-large: the image is larger than " + assetMB
 
 // readImageFile は、path のファイルの中身（上限を超えるか読めなければ、AI に返す断りの 1 行）
 func readImageFile(path string) ([]byte, string) {
