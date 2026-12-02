@@ -2,7 +2,7 @@
 // 作業のレコードの名前（短く呼ぶ名前か名前）に言葉を含むブックと、名前に言葉を含む中のバインダ・ページを探す
 
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { type Naming, titleOf } from "../../../core/entries"
+import { type Naming, titleOf } from "../../../core/entry-titles"
 import type { Library } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { type WorkRecordName, workRecordNameOf } from "../participant/activity"

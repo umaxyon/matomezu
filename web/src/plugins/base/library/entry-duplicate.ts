@@ -3,7 +3,7 @@
 import { z } from "zod"
 import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { ActionContext, Declined } from "../../../core/def/action"
-import { freeTitle, titlesIn } from "../../../core/entries"
+import { freeTitle, titlesIn } from "../../../core/entry-titles"
 import type { Library } from "../../../core/folders"
 import { withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, outsidePageIn } from "../../../core/folders-tree"

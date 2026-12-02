@@ -6,39 +6,33 @@
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
 import { useEffect, useState } from "react"
 import { NO_STATE } from "../../plugin-api"
-import { useActions, useMessages, useRecords, useSetPluginStateById, useSettings } from "../../plugin-api/ui"
+import { useActions, useMessages, useSetPluginStateById, useSettings } from "../../plugin-api/ui"
 import { NO_AVATAR, OUTBOX_LETTER_WRITE_DIALOG } from "../base"
 import {
   AvatarView,
   Band,
   ChevronIcon,
-  type HostPeers,
   IconButton,
   LineIcon,
-  NO_HOST_PEERS,
   OneLineText,
   Panel,
   type PeerLive,
   useAskHosts,
-  useHostPeers,
   useOutboxLetterWritable,
   WriteMailIcon,
 } from "../base/ui"
 import { PICKED_STATE } from "./control-center-ids"
 import { CLEAN_UP_HOSTS_DIALOG, HELD_MESSAGES_DIALOG, PAIRING_DIALOG } from "./dialogs"
-import { hostRows, notConnected } from "./hosts"
+import { notConnected } from "./hosts"
 import { EnvelopeIcon, EyeHiddenIcon, UnpairIcon } from "./icons"
 import { kit } from "./kit"
 import styles from "./OtherHosts.module.css"
 import { PAIRED_HOST } from "./pairing"
 import { CONNECT_HOSTS } from "./settings"
+import { useHostRows } from "./useHostRows"
 
 // 行のアバターの大きさ（上の参加者リストの鳥と同じ。px）
 const AVATAR_SIZE = 22
-
-// ペアリングしたホストの様子（まだ届いていなければ空）
-export const pairedOf = (peers: HostPeers | typeof NO_HOST_PEERS): readonly PeerLive[] =>
-  peers === NO_HOST_PEERS ? [] : peers.paired
 
 export function OtherHosts({ picked }: { picked: { kind: string; id: string } | typeof NO_STATE }) {
   const on = useSettings().values[CONNECT_HOSTS.id] === true
@@ -51,8 +45,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
   const { openDialog } = useActions()
   const writable = useOutboxLetterWritable()
   const setById = useSetPluginStateById()
-  const records = useRecords(PAIRED_HOST.id, { where: [] })
-  const rows = hostRows(records, pairedOf(useHostPeers()))
+  const rows = useHostRows()
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const toggle = (id: string) =>
     setOpened(now => {

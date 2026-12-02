@@ -3,8 +3,8 @@
 // 戻すのは、カレントのステージで開いているステージエントリ（ブックか、ブックの外のページか、ブックの外のバインダ）の最後の画面の履歴の段。その画面の履歴の段がいくつかのステージエントリを変えていれば、その全部を戻す
 
 import { pagesOf } from "../../../core/book"
-import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
-import { NO_NAME } from "../../../core/entries"
+import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
+import { NO_NAME } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"
 import { foldersOver, inTrash } from "../../../core/folders-tree"
 import type { HistoryStep } from "../../../core/history"
@@ -19,6 +19,7 @@ import {
   tryPerformOf,
 } from "../../../store/commands/def"
 import { kit } from "../kit"
+import { deniedStep } from "../utils/refusal"
 import {
   DECLINED_UNCHANGED,
   isRevertUnchanged,
@@ -96,7 +97,7 @@ function pageToOpen(
 // 画面の履歴 history（ステージエントリの id か LIBRARY_HISTORY）の戻す・やり直すが断られたら: トーストで知らせ（認可ステップが止めたなら、2 行目にその名前。
 // 止めたブックかブックの外のページの名前 name が分かれば添える。土台かアクションが断ったなら、2 行目に clash を出す）、土台かアクションが断った（その間のほかの変更とぶつかった）なら、
 // その画面の履歴の段を捨てる（次はその前の段を置き直す）。認可ステップが止めた（ロック中など、待てば通る）なら、段は動かさない
-export function notRestored(
+function notRestored(
   ctx: ScreenCommandContext,
   a: Pick<CommandActions, "showToast" | "dropHistory">,
   history: string,
@@ -104,10 +105,7 @@ export function notRestored(
   refused: { reason: string; permission?: string | symbol },
   { name, clash }: { name?: string; clash?: MessageKey } = {},
 ): void {
-  const denied =
-    refused.reason === "denied" && typeof refused.permission === "string"
-      ? ctx.catalog.permissions.get(refused.permission)
-      : undefined
+  const denied = deniedStep(ctx.catalog, refused)
   a.showToast({
     kind: "warn",
     message: from === "undo" ? kit.message("Could not undo") : kit.message("Could not redo"),
@@ -129,7 +127,7 @@ type RestoreAnswer =
 
 // 置き直しの答え done が決まったら fn に渡す: 画面で行えた・断られたなら今、常駐へ送った（SENT_TO_HOST）なら常駐が行うか断ったとき
 // （送った物は、行えたと分かってから画面の履歴の段を動かし、断られたら画面で断られたときと同じに分ける）
-export function whenRestored(
+function whenRestored(
   done: RestoreAnswer | { ok: true; confirmed: Promise<RestoreAnswer> } | undefined,
   fn: (answer: RestoreAnswer | undefined) => void,
 ): void {
@@ -144,7 +142,7 @@ type Tried = { ok: boolean; reason?: string; kind?: string } | undefined
 // 続けてぶつかる物もまとめて捨てる。画面の履歴の段ごとに tries で置き直しを行わずに確かめ、ぶつかる（土台かアクションが断る）物は捨てる。
 // 置き直しても何も変わらない物は、いつもの戻す・やり直すと同じに動かして飛ばす。置き直せる物・認可ステップが止める物に当たったら、そこで止める
 // （その画面の履歴の段は残し、次に押したときに置き直す）。何も置き直さない
-export function dropClashing(
+function dropClashing(
   a: Pick<CommandActions, "dropHistory" | "moveHistory">,
   history: string,
   from: "undo" | "redo",
@@ -157,6 +155,47 @@ export function dropClashing(
     else if (!tried.ok && tried.reason === "refused") a.dropHistory(history, from)
     else return
   }
+}
+
+// 画面の履歴 history（ステージエントリの id か LIBRARY_HISTORY）の from の側の段 steps（新しい側から並べた物）を、新しい側から置き直す（ステージエントリの画面の履歴と書庫の履歴で同じ決まり）。
+// perform で段を置き直し（置き直す値が無ければ done は undefined）、置き直しても何も変わらなければ段を動かして次の段へ。行えたら段を動かして restored を呼ぶ。
+// 断られたら notRestored で知らせ（認可ステップが止めたなら、nameOf で止めたブックかページの名前を引いて添える）、ぶつかって断られたら、続けてぶつかる段も dropClashing で捨てる（tries で確かめる）
+export function restoreSteps(
+  ctx: ScreenCommandContext,
+  a: Pick<CommandActions, "showToast" | "dropHistory" | "moveHistory">,
+  history: string,
+  from: "undo" | "redo",
+  steps: readonly HistoryStep[],
+  {
+    perform,
+    tries,
+    nameOf,
+  }: {
+    perform: (step: HistoryStep, i: number) => { done: Parameters<typeof whenRestored>[0]; restored?: () => void }
+    tries: (step: HistoryStep) => Tried
+    nameOf?: (refused: RestoreAnswer & { ok: false }) => string | undefined
+  },
+): void {
+  // 新しい側から i 番目の段を置き直す
+  const restoreAt = (i: number): void => {
+    const step = steps[i]
+    if (!step) return
+    const { done, restored } = perform(step, i)
+    whenRestored(done, result => {
+      if (result && !result.ok && !isRevertUnchanged(result)) {
+        notRestored(ctx, a, history, from, result, {
+          name: result.reason === "denied" ? nameOf?.(result) : undefined,
+          clash: kit.message("Clashes with other changes"),
+        })
+        if (result.reason === "refused") dropClashing(a, history, from, steps.slice(i + 1), tries)
+        return
+      }
+      a.moveHistory(history, from)
+      if (!result?.ok) return restoreAt(i + 1)
+      restored?.()
+    })
+  }
+  restoreAt(0)
 }
 
 // 最後の画面の履歴の段を、from が undo なら前へ戻し、redo なら後へやり直す（変えたブックがいくつ在っても、1 回のアクションで置き直す）。
@@ -181,10 +220,8 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
   }
   const changes = (args: RevertArgs) => Object.keys(args.pages).length + Object.keys(args.folders).length > 0
   const steps = [...ctx.history[from]].reverse()
-  // 新しい側から i 番目の画面の履歴の段を置き直す（置き直しても何も変わらなければ動かして、次の画面の履歴の段へ）
-  const restoreAt = (i: number): void => {
-    const step = steps[i]
-    if (!step) return
+  // 画面の履歴の段を置き直す（行えたら、その段で開いていたページを開く）
+  const perform = (step: HistoryStep) => {
     const args = argsOf(step)
     const { kind, id } = opened.outermost
     const page =
@@ -193,28 +230,25 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
         : kind === "binder"
           ? pageToOpenInBinder(ctx.folders, step, to, id)
           : undefined
-    whenRestored(changes(args) ? a.perform(HISTORY_RESTORE.id, args) : undefined, result => {
-      if (result && !result.ok && !isRevertUnchanged(result)) {
-        const denied = result.reason === "denied" ? result : undefined
-        const book = denied?.book ? booksOf(ctx)[denied.book]?.title : undefined
-        const page = denied?.page ? ctx.pageTitle(denied.page) : NO_NAME
-        notRestored(ctx, a, opened.outermost.id, from, result, {
-          name: book ?? (page === NO_NAME ? undefined : page),
-          clash: kit.message("Clashes with other changes"),
-        })
-        if (result.reason === "refused")
-          dropClashing(a, opened.outermost.id, from, steps.slice(i + 1), s => {
-            const next = argsOf(s)
-            return changes(next) ? tryPerformOf(a)(HISTORY_RESTORE.id, next) : undefined
-          })
-        return
-      }
-      a.moveHistory(opened.outermost.id, from)
-      if (!result?.ok) return restoreAt(i + 1)
-      if (page && page !== shownPageId(opened)) a.openPage(page)
-    })
+    return {
+      done: changes(args) ? a.perform(HISTORY_RESTORE.id, args) : undefined,
+      restored: () => {
+        if (page && page !== shownPageId(opened)) a.openPage(page)
+      },
+    }
   }
-  restoreAt(0)
+  restoreSteps(ctx, a, opened.outermost.id, from, steps, {
+    perform,
+    tries: s => {
+      const next = argsOf(s)
+      return changes(next) ? tryPerformOf(a)(HISTORY_RESTORE.id, next) : undefined
+    },
+    nameOf: denied => {
+      const book = denied.book ? booksOf(ctx)[denied.book]?.title : undefined
+      const page = denied.page ? ctx.pageTitle(denied.page) : NO_NAME
+      return book ?? (page === NO_NAME ? undefined : page)
+    },
+  })
 }
 
 // 開いているステージエントリの画面の履歴に、from の側の段が在るか

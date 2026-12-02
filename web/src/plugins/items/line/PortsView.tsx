@@ -3,7 +3,7 @@
 import type { CSSProperties, PointerEvent } from "react"
 import type { Point } from "../../../plugin-api"
 import styles from "./PortsView.module.css"
-import type { Side } from "./route"
+import type { Side } from "./route-shape"
 
 interface PortsProps {
   sides: readonly Side[] // 〇を出す辺

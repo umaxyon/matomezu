@@ -2,7 +2,7 @@
 // 常駐の読み方（metaRows を渡さない）では、そうした行は形に合わない物として判じる
 
 import { expect, test } from "bun:test"
-import { readLibrary } from "../../web/src/core/book"
+import { readLibrary } from "../../web/src/core/book-read"
 import { pageMetaRowOf } from "../../web/src/core/folders"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"

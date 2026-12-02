@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { modPressed } from "../utils/ui"
 import { useTextAssist } from "./assist"
 import {
   charsOf,
@@ -352,11 +353,12 @@ export function RichInput({
         className={className}
         style={{ whiteSpace: multiline ? "pre-wrap" : "pre", ...(colors ? textColorVars(colors) : {}), ...style }}
         onKeyDown={e => {
-          // 元に戻す・やり直しは自前の履歴で（描き直した字の並びはブラウザの履歴に無い）
+          // 元に戻す・やり直しは自前の履歴で、修飾キー Mod（Mac は Cmd、ほかは Ctrl）と Z・Y で（描き直した字の並びはブラウザの履歴に無い）。
+          // Mod でない側（Mac の Ctrl）と Z・Y は、ブラウザの取り消しを動かさないよう止めるだけ
           const z = e.key.toLowerCase() === "z"
           if ((e.ctrlKey || e.metaKey) && !e.altKey && (z || e.key.toLowerCase() === "y")) {
             e.preventDefault()
-            restore(z && !e.shiftKey ? "past" : "future")
+            if (modPressed(e)) restore(z && !e.shiftKey ? "past" : "future")
             return
           }
           if (assist.onKeyDown(e)) return

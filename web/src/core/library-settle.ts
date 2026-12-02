@@ -3,18 +3,10 @@
 // アクションでなく、常駐が起動したときと機能台帳が変わったときに行う。行の中身で変えるのは、どのフォルダの並びに入っているかと、番号を付けた名前だけ
 // （番号はロック中の物にも付ける）
 
-import { type UnreadableUnit, unreadableUnitsOf } from "./book"
+import { type UnreadableUnit, unreadableUnitsOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
-import {
-  canHold,
-  type EntryKind,
-  type FreedTitle,
-  type Naming,
-  rowsWithin,
-  withBackyards,
-  withFreeTitles,
-  withSystemFolders,
-} from "./entries"
+import { canHold, type EntryKind, rowsWithin, withBackyards, withSystemFolders } from "./entries"
+import { type FreedTitle, type Naming, withFreeTitles } from "./entry-titles"
 import {
   type AnyEntryRef,
   type BackyardRef,
