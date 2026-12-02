@@ -40,7 +40,7 @@
 //	POST /api/message/approve・/api/message/cancel {"id"} ほかのホストから届いた承認待ちの AI 間メッセージを承認する・キャンセルする。{"ok"} か {"ok": false, "reason": "not-pending"}（pending_message.go）  … 画面から
 //	POST /api/screen/port     LAN の画面の入口のポートを取り直す（lan_screen.go の RepickScreenPort）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts.go の RepickHostPort）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（peers.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（hosts_wslproxy.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts.go の SetFirewall）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージを捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
 //	POST /api/hosts/pair      {"addr", "manual"} addr（番地:ポート）のホストにペアリングを頼み始める。様子は host-peers で知らせる。{"ok": true} か 409  … 画面から
@@ -84,7 +84,7 @@
 //	GET  /api/ai/join-rules  参加を頼む AI が読む手順。
 //	POST /api/ai/join        {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi"} 参加を頼む（参加者を作り、利用者に知らせる郵便を送る）。{"ok", "participant"} か弾いた理由（join.go）
 //	POST /api/ai/message     {"to", "host", "text"} AI 間メッセージを、ワークルーム to の参加者に送る（host はペアリングしたホストのホストエイリアス。受け取られるまで送り先の常駐が持つ）。{"ok", "queued"} か断った理由（message.go）
-//	GET  /api/ai/workrooms?host=  送れるワークルームの一覧。host が無ければ、このホストの一覧とペアリングしたホストのホストエイリアス、あればそのホストの写し（peer_rooms.go の aiWorkrooms）
+//	GET  /api/ai/workrooms?host=  送れるワークルームの一覧。host が無ければ、このホストの一覧とペアリングしたホストのホストエイリアス、あればそのホストの写し（ai_workrooms.go の aiWorkrooms）
 //	POST /api/ai/show        {"book", "page", "stage", "split"} 最後にフォーカスされた窓にブックを出す（Hub.Show）。
 //	                         窓が無ければブラウザで開き、つながるのを待ってから出す。{"ok", "opened"} か {"ok": false, "reason", "url"} を返す
 //

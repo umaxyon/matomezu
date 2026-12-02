@@ -330,15 +330,6 @@ func (h *Hub) pairedByLabel(label string) (*hostEntrance, *pairedHostRecord, Mes
 	return e, target, MessageSent{}
 }
 
-func rowsOf(rows map[string]roomState) []RoomRow {
-	out := make([]RoomRow, 0, len(rows))
-	for name, st := range rows {
-		out = append(out, RoomRow{Name: name, Activity: st.activity, Alive: st.alive})
-	}
-	slices.SortFunc(out, func(a, b RoomRow) int { return strings.Compare(a.Name, b.Name) })
-	return out
-}
-
 func (o Options) aiWorkrooms(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	query := WorkroomsQuery{Host: q.Get("host"), Name: q.Get("name")}

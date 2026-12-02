@@ -21,7 +21,6 @@ var listWorkroomsSchema = map[string]any{
 	"additionalProperties": false,
 }
 
-// refusedAnswer は、常駐の答えが {"ok": false, "reason", "detail"} なら、断った理由の 1 行
 // workroomsRefused は、list_workrooms の答えが断りなら、その AI に返す 1 行。断りは常駐が決めた物だけなので、
 // bad-args でも常駐の説明（detail）を添える（refusalText の bad-args の文は、アクションの args が合わないときの物）
 func workroomsRefused(out json.RawMessage) (string, bool) {

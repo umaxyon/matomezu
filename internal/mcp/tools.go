@@ -307,6 +307,7 @@ var tools = []tool{
 	},
 }
 
+// refusedAnswer は、常駐の答えが {"ok": false, "reason", "detail"} なら、断った理由の 1 行
 func refusedAnswer(out json.RawMessage) (string, bool) {
 	var r struct {
 		OK     *bool  `json:"ok"`

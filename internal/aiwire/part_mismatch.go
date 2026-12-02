@@ -1,5 +1,7 @@
 package aiwire
 
+// 部品の食い違い（AI ごとの部品が、それを動かす matomezu より新しい）の中身と、AI に伝える文。セッションごとに 1 度だけ伝える覚えは server/part_mismatch.go
+
 import "fmt"
 
 // NoticeHead は、matomezu が AI に届ける文の頭（起こす知らせ・常駐メッセージ・キャンセルの知らせ・リフレッシュリクエストの文、部品の食い違いの文など）
