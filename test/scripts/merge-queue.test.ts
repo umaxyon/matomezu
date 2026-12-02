@@ -556,8 +556,8 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       // conventions/<名前>.md が在るかだけを見る
       "test/rules/workflow.test.ts folder",
       // ホームかプロジェクトの .claude の settings や会話の記録（md でない）
-      "clients/claude-code/launch/context.go folder",
-      "clients/claude-code/launch/context_test.go folder",
+      "clients/claude-code/program/context.go folder",
+      "clients/claude-code/program/context_test.go folder",
       "scripts/ask-log.ts folder",
       "scripts/merge-queue.ts folder",
       "scripts/restart-subs.ts folder",

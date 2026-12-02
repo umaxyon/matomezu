@@ -28,6 +28,7 @@ import {
   pairClass,
   rowClass,
   Section,
+  TextField,
   useOutermostOf,
 } from "../../base/ui"
 import { LINE_UPDATE } from "./actions"
@@ -162,7 +163,7 @@ export function EditLineDialog({ args, onClose }: DialogProps<{ page: string; it
       <Form id={form} ready onSubmit={submit}>
         <Field label={t("Caption")}>
           {id => (
-            <input
+            <TextField
               id={id}
               className={controlClass}
               value={caption}

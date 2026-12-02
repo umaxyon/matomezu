@@ -41,6 +41,7 @@ export const MESSAGES = defineMessages({
   // 土台のキーの範囲の題名（store/keys.ts）
   "Whole screen": { ja: "画面全体" },
   "Screens without stages": { ja: "ブックスクリーン以外の画面" },
+  "While writing text": { ja: "文字を書いている間" },
   Stage: { ja: "ステージ" },
   "While a dialog is open": { ja: "ダイアログが開いている間" },
   "While a context menu is open": { ja: "右クリックのメニューが開いている間" },

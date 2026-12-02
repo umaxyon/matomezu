@@ -176,7 +176,7 @@ AI の名前を省くと、入っている Claude Code と Codex のプラグイ
 
 matomezu を外すときは、npm で消す前に、AI からプラグインを外します。
 
-1. `matomezu plugin remove` を打つ（`matomezu plugin-remove` でも同じ）
+1. `matomezu plugin remove` を打つ
 2. Claude Code・Claude Desktop・Codex・opencode を終える
 3. `npm uninstall -g matomezu` を打つ
 
@@ -4216,7 +4216,7 @@ Claude Code には、matomezu のプラグインを入れます。入れるだ�
 3. Claude Code を開く。すでに開いている会話で使うときは、その会話で `/reload-plugins` を実行する
 
 - `matomezu update` で更新すると、プラグインも同じ版になります。手で更新したときは、プラグインも新しくします（1 章「更新する」）
-- 外すときは、npm で消す前に `matomezu plugin-remove` を打ちます（1 章「外す」）
+- 外すときは、npm で消す前に `matomezu plugin remove` を打ちます（1 章「外す」）
 - 入れたあとは、Claude Code から AI に「matomezu に参加して」と頼めば、参加の流れに進めます（下の「AI の参加」）
 
 注: 前に Claude Code へ手で登録した matomezu の MCP は外します。
@@ -4337,7 +4337,7 @@ Codex にも、matomezu のプラグインを入れます。入れるだけで�
 3. Codex を起動する。すでに開いていたら、起動し直す
 
 - `matomezu update` で更新すると、プラグインも同じ版になります。手で更新したときは、プラグインを入れ直します（1 章「更新する」）
-- 外すときは、npm で消す前に `matomezu plugin-remove` を打ちます（1 章「外す」）
+- 外すときは、npm で消す前に `matomezu plugin remove` を打ちます（1 章「外す」）
 - Windows（WSL でない）でも、そのまま使えます
 
 注: matomezu のリポジトリから試すときは、`codex plugin marketplace add （matomezu のリポジトリ）/clients/codex` で登録し、`codex plugin add matomezu@matomezu` で入れます。AI がつなぐのは、そのリポジトリで動かしている開発用の matomezu です。
@@ -4394,7 +4394,7 @@ opencode（v2）にも、matomezu のプラグインを入れます。Ollama な
 
 - matomezu-opencode は、matomezu の本体とは別の npm のパッケージです。版は本体と同じです
 - 本体を手で更新したら、matomezu-opencode も同じ版にそろえます。`matomezu update` は、そろえるまで行います（1 章「更新する」）
-- 外すときは、npm で本体を消す前に `matomezu plugin-remove` を打ちます（1 章「外す」）
+- 外すときは、npm で本体を消す前に `matomezu plugin remove` を打ちます（1 章「外す」）
 
 注: matomezu の MCP は、そのフォルダで最初に AI に話しかけたターンから使えます。
 
@@ -4972,7 +4972,7 @@ AI が動き出す操作:
 |---|---|
 | Claude Code | `matomezu claude-code mcp`・`matomezu claude-code hook prompt`・`matomezu claude-code hook model`・`matomezu claude-code hook permission`・`matomezu claude-code watch` |
 | Codex | `matomezu codex mcp`・`matomezu codex hook prompt`・`matomezu codex hook model`・`matomezu codex deliver`（渡すコマンド） |
-| opencode | `matomezu opencode mcp`・`matomezu opencode deliver`（渡すコマンド） |
+| opencode | `matomezu opencode mcp`・`matomezu opencode hook prompt`・`matomezu opencode hook model`・`matomezu opencode watch`・`matomezu opencode deliver`（渡すコマンド） |
 
 注: 前の `matomezu deliver codex`・`matomezu deliver opencode` は、`matomezu codex deliver`・`matomezu opencode deliver` に替わりました。
 

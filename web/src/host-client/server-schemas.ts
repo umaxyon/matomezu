@@ -279,7 +279,12 @@ const BuildSchema = z.object({
   dataVersion: z.number().int(),
   web: z.string().optional(),
 }) satisfies z.ZodType<Build>
-export const HelloSchema = z.object({ client: z.string(), build: BuildSchema.optional() })
+// role は画面 cookie の役（無ければ利用者。cookie を使わない口から開いた窓）
+export const HelloSchema = z.object({
+  client: z.string(),
+  role: z.enum(["user", "visitor"]).optional(),
+  build: BuildSchema.optional(),
+})
 const Mark = { client: z.string().optional(), seq: z.number().int().optional() }
 // 変わったページ・フォルダ 1 つ（消したなら removed が true で、中身と版は無い）
 const rowSchema = <K extends "page" | "folder">(field: K) =>

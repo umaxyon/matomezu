@@ -11,6 +11,7 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { Bubble, belowOf } from "../utils/ChoiceBubble"
 import type { BubbleAt } from "../utils/fit"
 import { MAIL_SEEN } from "./actions"
@@ -110,7 +111,7 @@ function AwaitingMail({ mail, onDone }: { mail: Mail; onDone: () => void }) {
           mailbox.show(mail.id)
         }}
       >
-        {title}
+        <OneLineText className={styles.titleText} text={title} />
       </button>
       <div className={styles.actions}>
         {mail.to &&

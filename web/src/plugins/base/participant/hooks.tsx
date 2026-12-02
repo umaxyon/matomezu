@@ -1,12 +1,13 @@
 // 参加者・ワークルームのレコードと、最後に呼ばれた時刻・モデルとブランチを読むフック
 import { useCallback, useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
+import { isVisitor } from "../../../core/actor"
 import type { WorkKey } from "../../../core/folders"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
 import type { ContextUse, ParticipantLive, PendingMessage } from "../../../store/state"
-import { useInstance, useMatomezuState } from "../../../ui/store-context"
+import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { refusalMessage } from "../utils/refusal"
@@ -49,7 +50,7 @@ export const useParticipantLive = (): Readonly<Record<string, ParticipantLive>> 
 // 準備中でない参加者の id
 const useParticipantReady = (): readonly string[] => useMatomezuState(s => s.participantReady)
 
-// 受け手の参加者 receiver の承認待ちの最初の 1 通（無ければ undefined）
+// 送り先の参加者 receiver の承認待ちの最初の 1 通（無ければ undefined）
 export const usePendingMessageFor = (receiver: string): PendingMessage | undefined =>
   useMatomezuState(s => s.pendingMessages.find(m => m.receiver === receiver))
 
@@ -109,12 +110,14 @@ export function useWorkroomRows(): readonly WorkroomRow[] {
   const ready = useParticipantReady()
   const live = useParticipantLive()
   const calls = useParticipantCalls()
+  // ビジターの窓には、shownToVisitors を書かない参加者のレコードを常駐が渡さない（いないのでなく、分からない）
+  const unreached = isVisitor(useActor()) && catalog.subjects.get(PARTICIPANT.id)?.shownToVisitors !== true
   const activities = useMatomezuState(
     useShallow(s => Object.fromEntries(rooms.map(r => [r.id, workroomActivityOf(catalog, s.records, r.id)]))),
   )
   return useMemo(
-    () => workroomRows({ rooms, participants, admin, ready, live, calls, activities }),
-    [rooms, participants, admin, ready, live, calls, activities],
+    () => workroomRows({ rooms, participants, admin, ready, live, calls, activities, ...(unreached && { unreached }) }),
+    [rooms, participants, admin, ready, live, calls, activities, unreached],
   )
 }
 

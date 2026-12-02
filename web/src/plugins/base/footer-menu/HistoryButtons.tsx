@@ -1,4 +1,5 @@
-// 履歴のボタン（ウィジェット history-buttons）: 元に戻す・やり直すを横に並べる。続けて押せるように、押してもフッタメニューは下げない
+// 履歴のボタン（ウィジェット history-buttons）: 元に戻す・やり直すを横に並べる。続けて押せるように、押してもフッタメニューは下げない。
+// 元に戻すを出さない窓（ビジターの窓）では、どちらも描かない
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useUiCatalog } from "../../../ui/store-context"
@@ -7,6 +8,7 @@ import { kit } from "../kit"
 import styles from "../utils/FooterButtons.module.css"
 
 export function HistoryButtons() {
+  if (!useCommand(UNDO.id).shown) return null
   return (
     <div className={styles.buttons}>
       <HistoryButton id={UNDO.id} />

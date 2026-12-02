@@ -133,10 +133,12 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  IMAGE_VIEW_DIALOG,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
   MAIL_PROPOSAL,
+  MAIL_RECEIVE,
   MAIL_REMOVE,
   MAIL_SEEN,
   MAIL_SEND,
@@ -152,6 +154,12 @@ import {
   MAILBOX_SCREEN_EXPAND,
   type MAILBOX_TAB,
   MAILBOX_UNREAD,
+  OUTBOX_LETTER,
+  OUTBOX_LETTER_KEEP,
+  OUTBOX_LETTER_REMOVE,
+  OUTBOX_LETTER_SEND,
+  OUTBOX_LETTER_UNDELIVERED,
+  OUTBOX_LETTER_WRITE_DIALOG,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -332,7 +340,16 @@ import {
   type WIDE_STAGE,
 } from "./stage"
 import { REVEAL_REQUEST_STATES, type REVEALING_STATE } from "./stand"
-import { TEXT_COLORS, THEME_TEXT_COLORS_CHECK, USER_TEXT_COLORS } from "./text"
+import {
+  EMOJI_SET,
+  EMOJI_SET_NOTO,
+  TEXT_ASSIST_OPEN,
+  TEXT_ASSIST_STATE,
+  TEXT_COLORS,
+  THEME_TEXT_COLORS_CHECK,
+  USER_EMOJI_SET,
+  USER_TEXT_COLORS,
+} from "./text"
 import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
 import { HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
@@ -370,6 +387,7 @@ export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
 export { MY_WORKDESK } from "./library"
 export { PAPER_IDS } from "./looks"
+export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
@@ -576,8 +594,13 @@ export {
   clampLines,
   clampRich,
   type Decoration,
+  emojiFileName,
+  emojiGlyph,
   FULL_WIDTH,
+  graphemes,
+  inTextAssist,
   type LaidBlock,
+  mayHaveEmoji,
   NEWLINE_MARK,
   PLACE_LINES,
   parseRich,
@@ -587,6 +610,7 @@ export {
   richWidth,
   stringifyRich,
   TEXT_LOOK,
+  textAssistCommand,
   textColorId,
   textColorRef,
   textNew,
@@ -650,6 +674,11 @@ export const BASE = defineBuiltin(
       MAIL_SEEN,
       MAIL_VISITED,
       MAIL_REMOVE,
+      MAIL_RECEIVE,
+      OUTBOX_LETTER_SEND,
+      OUTBOX_LETTER_UNDELIVERED,
+      OUTBOX_LETTER_KEEP,
+      OUTBOX_LETTER_REMOVE,
       SCRAP_CUT,
       SCRAP_REMOVE,
       PROPOSAL_SEND,
@@ -694,6 +723,7 @@ export const BASE = defineBuiltin(
       SKIN,
       KEYS,
       USER_TEXT_COLORS,
+      USER_EMOJI_SET,
       TOOL_PICKER_HOLD,
       NOTE_EXPIRY,
       MAILBOX_UNREAD,
@@ -707,6 +737,8 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
+    enums: [EMOJI_SET],
+    enumValues: [EMOJI_SET_NOTO],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
@@ -733,7 +765,7 @@ export const BASE = defineBuiltin(
       FOLLOW_CLOSE_REQUEST_SETTLED,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
-    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
+    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, OUTBOX_LETTER, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
@@ -751,6 +783,7 @@ export const BASE = defineBuiltin(
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
     commands: [
+      TEXT_ASSIST_OPEN,
       SCRAP_CUT_COMMAND,
       SCRAP_OPEN_ORIGINAL,
       BOOK_NEW,
@@ -849,6 +882,8 @@ export const BASE = defineBuiltin(
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
+      OUTBOX_LETTER_WRITE_DIALOG,
+      IMAGE_VIEW_DIALOG,
       PAGE_SETTINGS_DIALOG,
       BOOK_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
@@ -880,6 +915,7 @@ export const BASE = defineBuiltin(
       LIBRARY_TREE_WIDTH,
       UNREADABLE_NOTICE_CLOSED,
       ...REVEAL_REQUEST_STATES,
+      TEXT_ASSIST_STATE,
       ...PRINT_PREVIEW_STATES,
       ...MEASURES_STATES,
       ...STAGE_STATES,
@@ -956,6 +992,13 @@ declare module "../../core/catalog" {
     "@matomezu/base:skin": typeof SKIN
     "@matomezu/base:keys": typeof KEYS
     "@matomezu/base:text-colors": typeof USER_TEXT_COLORS
+    "@matomezu/base:emoji-set": typeof USER_EMOJI_SET
+  }
+  interface EnumTable {
+    "@matomezu/base:emoji-set": typeof EMOJI_SET
+  }
+  interface EnumValueTable {
+    "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
   }
   interface ActionTable {
     "@matomezu/base:book-create": typeof BOOK_CREATE
@@ -1005,6 +1048,11 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-seen": typeof MAIL_SEEN
     "@matomezu/base:mail-visited": typeof MAIL_VISITED
     "@matomezu/base:mail-remove": typeof MAIL_REMOVE
+    "@matomezu/base:mail-receive": typeof MAIL_RECEIVE
+    "@matomezu/base:outbox-letter-send": typeof OUTBOX_LETTER_SEND
+    "@matomezu/base:outbox-letter-undelivered": typeof OUTBOX_LETTER_UNDELIVERED
+    "@matomezu/base:outbox-letter-keep": typeof OUTBOX_LETTER_KEEP
+    "@matomezu/base:outbox-letter-remove": typeof OUTBOX_LETTER_REMOVE
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT
     "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE
     "@matomezu/base:proposal-send": typeof PROPOSAL_SEND
@@ -1072,6 +1120,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant": typeof PARTICIPANT
     "@matomezu/base:admin-mark": typeof ADMIN_MARK
     "@matomezu/base:mail": typeof MAIL
+    "@matomezu/base:outbox-letter": typeof OUTBOX_LETTER
     "@matomezu/base:scrap": typeof SCRAP
     "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
     "@matomezu/base:close-request": typeof CLOSE_REQUEST
@@ -1135,6 +1184,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
     "@matomezu/base:library-place-open": typeof LIBRARY_PLACE_OPEN
+    "@matomezu/base:text-assist-open": typeof TEXT_ASSIST_OPEN
     "@matomezu/base:library-screen-expand": typeof LIBRARY_SCREEN_EXPAND
     "@matomezu/base:library-folder-new": typeof LIBRARY_FOLDER_NEW
     "@matomezu/base:library-page-new": typeof LIBRARY_PAGE_NEW
@@ -1235,6 +1285,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-query": typeof LIBRARY_QUERY
     "@matomezu/base:library-tree-width": typeof LIBRARY_TREE_WIDTH
     "@matomezu/base:revealing": typeof REVEALING_STATE
+    "@matomezu/base:text-assist": typeof TEXT_ASSIST_STATE
     "@matomezu/base:print-ready": typeof PRINT_READY_STATE
     "@matomezu/base:print-measures": typeof PRINT_MEASURES
     "@matomezu/base:content-hidden": typeof CONTENT_HIDDEN
@@ -1276,6 +1327,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-settings": typeof BINDER_SETTINGS_DIALOG
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
+    "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
+    "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG

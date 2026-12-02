@@ -163,13 +163,23 @@ type Joining struct {
 	AiUi         string        // 利用者がその会話と話している AI の UI（空なら添えない）
 }
 
+// Options は、Serve が MCP のサーバーとして名乗る事柄と、常駐に添える事柄
+type Options struct {
+	Version string        // matomezu の版
+	Joining Joining       // join で常駐に添える事柄
+	Branch  func() string // git のブランチを読む関数（参加の id と一緒に常駐に添える）
+	// Host は AI のプログラムのプロセス id、HostSession は AI のプログラムが MCP を立てたときのセッション id（どちらもいつも添える。送り先エッジに書く物）。
+	// HostSpace は Host が通じる範囲の印（分からなければ空）
+	Host, HostSpace, HostSession string
+	// SessionPid が空でなければ、それがセッションと同じだけ生きるプロセスだと名乗り（PidSpace はその印）、居なくなったら、常駐が退室させる
+	SessionPid, PidSpace string
+	Meta                 Meta   // 呼び出しの _meta のどこにセッション id とモデルがあるか
+	Note                 string // AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
+}
+
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
-// joining は join で常駐に添える事柄。branch は git のブランチを読む関数（参加の id と一緒に常駐に添える）、host は AI のプログラムのプロセス id、
-// hostSession は AI のプログラムが MCP を立てたときのセッション id（どちらもいつも添える。送り先エッジに書く物）。
-// sessionPid が空でなければ、それがセッションと同じだけ生きるプロセスだと名乗り（pidSpace はその印）、居なくなったら、常駐が退室させる。
-// meta は、呼び出しの _meta のどこにセッション id とモデルがあるか。note は、AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
-func Serve(in io.Reader, out io.Writer, api API, version string, joining Joining, branch func() string, host, hostSpace, hostSession, sessionPid, pidSpace string, meta Meta, note string) error {
-	c := &conn{api: api, version: version, ai: "unknown", joining: joining, branch: branch, host: host, hostSpace: hostSpace, hostSession: hostSession, sessionPid: sessionPid, pidSpace: pidSpace, meta: meta, note: note, participants: map[string]string{}}
+func Serve(in io.Reader, out io.Writer, api API, o Options) error {
+	c := &conn{api: api, version: o.Version, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {

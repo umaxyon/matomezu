@@ -5,10 +5,12 @@ import { PluginViewBoundary, useCoreCatalog, useMessages, useUiCatalog, useUserS
 import { NO_ANSWER, wordLinksOf } from "../../base"
 import {
   ActionButton,
+  EmojiText,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   MaxButton,
   markdownDocumentOnSkin,
+  TextArea,
   useBookOpenChoice,
   useMarkdownDocument,
 } from "../../base/ui"
@@ -99,7 +101,7 @@ export function BodyPanes({
       </div>
       <div className={styles.panes} data-mode={mode}>
         {mode !== "rendered-only" ? (
-          <textarea
+          <TextArea
             className={styles.source}
             aria-label={t("Body (markdown)")}
             readOnly={!canEdit}
@@ -156,7 +158,9 @@ export function AnswerSheetSide({
   return (
     <>
       <div className={styles.band}>
-        <span className={styles.bandTitle}>{t("「{title}」", { title })}</span>
+        <span className={styles.bandTitle}>
+          <EmojiText text={t("「{title}」", { title })} />
+        </span>
         {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
           {whenOf(sheet.openedAt)} {t(SHEET_STATES[sheet.state])}
@@ -193,7 +197,12 @@ function PageAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
   const ui = useUiCatalog()
   const presentation = pageType(catalog, page.type).presentation
   const View = ui.presentationViews.get(presentation)?.[ANSWER_VIEW]
-  if (!View) return <span className={styles.answerTitle}>{page.title}</span>
+  if (!View)
+    return (
+      <span className={styles.answerTitle}>
+        <EmojiText text={page.title} />
+      </span>
+    )
   // 答えのビューが投げたら、その 1 枚にだけ止めた印を出す
   return (
     <PluginViewBoundary

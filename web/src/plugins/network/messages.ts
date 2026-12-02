@@ -2,6 +2,7 @@
 import { defineMessages } from "../../plugin-api"
 
 export const NETWORK_MESSAGES = defineMessages({
+  "Write mail to {name}": { en: "Write mail to {name}", ja: "{name} へ郵便を書く" },
   Network: { en: "Network", ja: "ネットワーク" },
   "Host name": { en: "Host name", ja: "ホスト名" },
   "Connect with other hosts": { en: "Connect with other hosts", ja: "ホストとつなぐ" },

@@ -1,0 +1,46 @@
+package main
+
+import (
+	"testing"
+
+	"github.com/alecthomas/kong"
+)
+
+// AI の表の名前は、部品の組（matomezu <AI の名前>）と同じ。別名も引ける。知らない名前は断る（黙って Claude Code にしない）
+func TestAIClientsMatchThePartGroups(t *testing.T) {
+	t.Parallel()
+	parser, err := kong.New(&cli{}, cliOptions()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := map[string]bool{}
+	for _, c := range parser.Model.Node.Children {
+		if c.Tag.Has("part") {
+			parts[c.Name] = true
+		}
+	}
+	for _, c := range aiClients {
+		if !parts[c.name] {
+			t.Errorf("%s is not a part group of the CLI", c.name)
+		}
+		delete(parts, c.name)
+		if len(c.remove) == 0 || len(c.remove[0]) == 0 {
+			t.Errorf("%s has no command to remove its plugin", c.name)
+		}
+	}
+	if len(parts) > 0 {
+		t.Errorf("part groups missing from aiClients: %v", parts)
+	}
+	if c, ok := aiClientNamed("claude"); !ok || c.name != "claude-code" {
+		t.Errorf("claude: %+v %v", c, ok)
+	}
+	if _, err := aiPluginFor("gemini"); err == nil {
+		t.Error("an unknown AI program was accepted")
+	}
+	if _, err := aiPluginFor("opencode"); err == nil {
+		t.Error("opencode has no bundled plugin")
+	}
+	if got := aiClientNames(withPlugin); got != "claude-code or codex" {
+		t.Errorf("names: %q", got)
+	}
+}

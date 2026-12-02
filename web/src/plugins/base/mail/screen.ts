@@ -18,8 +18,9 @@ import {
 import { kit } from "../kit"
 import { closeInLowerRow, expandLowerRow, openInLowerRow } from "../window/lower-row"
 import { MAIL_SEEN } from "./actions"
-import { inboxOf, inboxTabOf, pickMoved } from "./inbox"
+import { inboxOf, inboxTabOf, OUTBOX_LETTER_TAB, pickMoved } from "./inbox"
 import { type Mail, mailsInOrder } from "./mail"
+import { OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./outbox-letter"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
 import { MAIL } from "./subject"
 
@@ -65,15 +66,23 @@ export const MAILBOX_OPEN = kit.defineScreenCommand({
   when: () => true,
 })
 
-// 郵便箱の画面の、選んでいる行を上下に移して選び、見たことにする（郵便箱の画面の中の ↑↓）
+// 郵便箱の画面の、選んでいる行を上下に移して選び、見たことにする（郵便箱の画面の中の ↑↓。送信箱のタブではレターの行を移す）
 export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
   id: "mailbox-pick-move",
   title: "Pick the neighbour",
-  readsSubjects: () => [MAIL.id],
+  readsSubjects: () => [MAIL.id, OUTBOX_LETTER.id],
   performs: [MAIL_SEEN.id],
   run: (ctx, a, { to }: { to: "up" | "down" }) => {
+    const tab = ctx.pluginState(MAILBOX_TAB)
+    // 送信箱のタブでは、レターの行を移して選ぶだけ（見たことは無い）
+    if (tab === OUTBOX_LETTER_TAB) {
+      const letters = outboxInOrder(ctx.read.find(OUTBOX_LETTER.id, []) as readonly OutboxLetter[])
+      const next = pickMoved(letters, ctx.pluginState(MAILBOX_PICKED), to)
+      if (next !== NO_STATE) a.updatePluginState(MAILBOX_PICKED, () => next)
+      return
+    }
     const mailbox = mailsInOrder(ctx.read.find(MAIL.id, []))
-    const rows = inboxOf(mailbox, ctx.pluginState(MAILBOX_TAB))
+    const rows = inboxOf(mailbox, tab)
     const next = pickMoved(rows, ctx.pluginState(MAILBOX_PICKED), to)
     if (next === NO_STATE) return
     a.updatePluginState(MAILBOX_PICKED, () => next)

@@ -20,7 +20,7 @@ import (
 )
 
 // Protocol は、常駐間通信プロトコルの版。入口の包み（Pinned・Unpinned）が、どの頼みでも見出しで確かめ、合わなければ断る。mDNS の知らせにも載せる
-const Protocol = 5 // 3: 封筒がキャンセルの知らせ（Envelope.Cancel）を運ぶ。4: 封筒が matomezu ペイロード（レシーバー宛て・返事・利用者が送り手の物）を運ぶ。5: GET /peer/v1/plugins の enabledPlugins が id と版の組の並び
+const Protocol = 6 // 3: 封筒がキャンセルの知らせ（Envelope.Cancel）を運ぶ。4: 封筒が matomezu ペイロード（レシーバー宛て・返事・利用者が送り手の物）を運ぶ。5: GET /peer/v1/plugins の enabledPlugins が id と版の組の並び。6: レシーバー宛ての封筒が添えるアセット（Envelope.Assets）と、それを取る GET /peer/v1/assets/{id}
 
 // Identity は、このホストの鍵: TLS で見せる証明書と、その公開鍵から決まるホスト id
 type Identity struct {

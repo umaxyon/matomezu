@@ -28,7 +28,7 @@ package server
 //	touched   {"book", "at"} ブックに触れた時刻（開いた・変えた。touched.go）
 //	update-status {"state", "version", "latest"?, "checkedAt"?, "askedAt"?} 新しい版の確かめの結果が変わった（update.go）
 //	host-status {"hostId", "name", "osHostName", "open", "port"?, "addrs"?, "wsl"?, "failed"?, "wslProxy"?, "wslProxyAddrs"?, "screen", "firewall"?, "connect"?} ホストどうしの入口と LAN の画面の入口の様子が変わった（hosts.go の HostStatus）
-//	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（pairing.go の HostPeers）
+//	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（peer_state.go の HostPeers）
 //	pending-messages [PendingMessage...] 承認待ちの並びが変わった（届いた・承認・キャンセル・消えた。pending_message.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
 //	keep      {} keepAlive ごとに送る。窓は、これも含めて知らせが QUIET_MS（host-client/server.ts）届かなければ、黙って切れたとみてつなぎ直す
 
@@ -107,18 +107,23 @@ type Hub struct {
 	books            map[string]entry     // ブックの id → 組んだブック（pages と folders から組んだ物。変わったブックだけ組み直す）
 	order            []string             // ブックの id の並び（AI に見せる一覧の順。読んだ順に、足したブックを後ろへ）
 	settings         json.RawMessage
-	annotations      map[string]json.RawMessage        // ページの id → アノテーションの並び（1 つも無いページは持たない）
-	roles            map[string]string                 // 常駐が読む種類の役（participants・workrooms）→ 対象の定義の id（records.go）
-	recordTables     map[string]map[string]recordEntry // 対象の定義が足した種類のレコード（種類の id → id → レコード。records.go）
-	kinds            map[string]engine.Kind            // 今のプラグインのレコードの種類（種類の id → 索引キーの宣言と、AI に見せる一覧の決まり。records.go の syncKinds）
-	counters         map[string]map[string]int64       // 番号を振る種類の、区切り → 次の番号（種類の id → 区切り → 次の番号。records.go）
-	participantNotes map[string]participantNote        // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
-	joinMu           sync.Mutex                        // 参加の頼みを 1 つずつ受ける（join.go）
-	rejoin           rejoinPasses                      // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
-	departures       []departure                       // 外れた・断られた・キャンセルされた参加者の、その会話にまだ伝えていない記録（古い順。departure.go。置き場所に残す）
-	heardModels      recent[heardModel]                // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（heardModelsMax 件まで。model.go。残さない）
-	heardContexts    recent[heardContext]              // セッション id → フックが知らせた今のコンテキストの量（結ばれていない物は heardContextsMax 件まで。context_use.go。残さない）
-	clients          map[string]*client
+	annotations      map[string]json.RawMessage         // ページの id → アノテーションの並び（1 つも無いページは持たない）
+	roles            map[string]string                  // 常駐が読む種類の役（participants・workrooms）→ 対象の定義の id（records.go）
+	recordTables     map[string]map[string]recordEntry  // 対象の定義が足した種類のレコード（種類の id → id → レコード。records.go）
+	kinds            map[string]engine.Kind             // 今のプラグインのレコードの種類（種類の id → 索引キーの宣言と、AI に見せる一覧の決まり。records.go の syncKinds）
+	counters         map[string]map[string]int64        // 番号を振る種類の、区切り → 次の番号（種類の id → 区切り → 次の番号。records.go）
+	participantNotes map[string]participantNote         // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
+	joinMu           sync.Mutex                         // 参加の頼みを 1 つずつ受ける（join.go）
+	rejoin           rejoinPasses                       // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
+	departures       []departure                        // 外れた・断られた・キャンセルされた参加者の、その会話にまだ伝えていない記録（古い順。departure.go。置き場所に残す）
+	heardModels      recent[heardModel]                 // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（heardModelsMax 件まで。model.go。残さない）
+	heardContexts    recent[heardContext]               // セッション id → フックが知らせた今のコンテキストの量（結ばれていない物は heardContextsMax 件まで。context_use.go。残さない）
+	clients          map[string]*client                 // 窓（window.go）
+	conns            map[string]*conn                   // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
+	visitorAssets    map[string]bool                    // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
+	visitorHanded    map[string]bool                    // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
+	visitorHidden    map[string]bool                    // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
+	visitorNotes     map[string]bool                    // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
 	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	refusedNoWindow  bool                               // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）
@@ -248,7 +253,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}
@@ -260,6 +265,9 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 		return nil, err
 	}
 	if err := h.syncKinds(); err != nil {
+		return nil, err
+	}
+	if err := h.loadVisitorShown(); err != nil {
 		return nil, err
 	}
 	h.loadSystemFolderTitles()

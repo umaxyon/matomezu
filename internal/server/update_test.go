@@ -26,7 +26,7 @@ func TestCheckUpdateTellsTheWindows(t *testing.T) {
 	if s := h.UpdateStatus(); s.State != UpdateUnchecked || s.Version != "1.0.0" {
 		t.Fatalf("before = %+v", s)
 	}
-	w := h.Join()
+	w := h.Join("")
 	<-w.ch // hello
 	s, _ := h.CheckUpdate(context.Background())
 	if s.State != UpdateNewer || s.Latest != "1.1.0" || s.CheckedAt == "" {
@@ -49,7 +49,7 @@ func TestUpdateStatusIsToldUnderTheLockWhileWindowsComeAndGo(t *testing.T) {
 	go func() {
 		defer close(done)
 		for range 200 {
-			h.Leave(h.Join())
+			h.Leave(h.Join("").conn)
 		}
 	}()
 	for range 200 {

@@ -5,7 +5,7 @@
 import { useId, useState } from "react"
 import { NO_ITEM } from "../../../plugin-api"
 import { type DialogProps, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
-import { ActionButton, Dialog, Form, Problem } from "../../base/ui"
+import { ActionButton, Dialog, Form, Problem, TextField } from "../../base/ui"
 import { AxesFields } from "./AxesFields"
 import { DATA_SET } from "./actions"
 import styles from "./DataDialog.module.css"
@@ -130,7 +130,7 @@ function DataDialog({
                 {draft.columns.map((c, i) => (
                   <th key={c.id ?? `new-${i}`}>
                     <div className={styles.head}>
-                      <input
+                      <TextField
                         className={styles.input}
                         size={1}
                         aria-label={t("Column name")}
@@ -198,7 +198,7 @@ function DataDialog({
                     return (
                       // biome-ignore lint/suspicious/noArrayIndexKey: セルは列の順の並び
                       <td key={col}>
-                        <input
+                        <TextField
                           className={styles.input}
                           size={1}
                           data-type={type}

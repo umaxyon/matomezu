@@ -199,6 +199,8 @@ func rowNotice(field string, put rowPut) map[string]any {
 func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act string) {
 	// 木が変わりうる書き込み（ページかフォルダの行が増えた・消えた、書庫ホーム・ゴミ箱・フォルダの行を書いた）のあとは、木の決まりを確かめ直す
 	tree := false
+	// ビジターの窓に見せない物を決める行（バックヤード・ゴミ箱・読めない物のフォルダ）を書いたか
+	tops := false
 	was := h.inSight()
 	pages := make([]map[string]any, 0, len(plan.pages))
 	for _, put := range plan.pages {
@@ -220,10 +222,16 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 			h.folders[put.id] = newFolderRow(put.body, put.version)
 		}
 		tree = tree || put.removed || !known || was.isOpen() || h.folders[put.id].isOpen()
+		tops = tops || hidesFromVisitors(was.role) || hidesFromVisitors(h.folders[put.id].role)
 		folders = append(folders, rowNotice("folder", put))
 	}
 	if tree {
 		h.checkLibrary()
+	}
+	if tops {
+		if err := h.loadVisitorShown(); err != nil {
+			fmt.Fprintln(os.Stderr, stamp(), "engine: could not decide what visitor windows are shown:", err)
+		}
 	}
 	for _, e := range plan.batch.Entries {
 		if e.Folder == "" {

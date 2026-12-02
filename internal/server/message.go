@@ -57,8 +57,10 @@ type Envelope struct {
 	Reply bool `json:"reply,omitempty"`
 	// InReplyTo は、返事の封筒だけが持つ: 返事した元の封筒の id
 	InReplyTo string `json:"inReplyTo,omitempty"`
-	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・受け手が抜ける）、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
+	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
 	Undelivered bool `json:"undelivered,omitempty"`
+	// Assets は、レシーバー宛ての封筒が添えるアセットの id。受けたホストは、レシーバーを行う前に、送ったホストへ取りに行く（peer_asset.go）
+	Assets []string `json:"assets,omitempty"`
 }
 
 // MessageRequest は AI 間メッセージを送る頼み。Participant は呼び出しに付いていた参加の id
@@ -515,8 +517,8 @@ func (h *Hub) deliverHost(e hostEnvelope) {
 	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: hostLine(e.text)})
 }
 
-// noticeHead は、matomezu が AI に届ける文の頭（起こす知らせ・常駐メッセージ・キャンセルの知らせ・リフレッシュリクエストの文など）
-const noticeHead = "matomezu: "
+// noticeHead は、matomezu が AI に届ける文の頭（aiwire.NoticeHead）
+const noticeHead = aiwire.NoticeHead
 
 // hostLine は、常駐メッセージの届く 1 行。本文は JSON の文字列にして包む（本文の中の偽の知らせの行と見分けるため。本文はプラグインが書く）
 func hostLine(text string) string {

@@ -68,3 +68,13 @@ test("最近呼ばれた・matomezu watch がつながっている・準備中�
   })
   expect(asleep(row({ state: "preparing" }))).toEqual({ marked: "false", zzz: false })
 })
+
+test("様子の分からない行（ビジターの窓）は、鳥も空室の丸も描かない", () => {
+  const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  const { container } = render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <Bird row={row({ state: "unknown" })} />
+    </MatomezuProvider>,
+  )
+  expect(container.innerHTML).toBe("")
+})

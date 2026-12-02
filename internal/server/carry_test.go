@@ -8,6 +8,7 @@ import (
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/process"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -16,7 +17,7 @@ import (
 func claudeIn(t *testing.T, srv, link, host, session, room string) string {
 	t.Helper()
 	got, _ := call(t, "POST", srv+"/api/ai/join", `{"ai":"claude","model":"opus","env":"windows","link":"`+link+`"}`,
-		map[string]string{aiwire.HostHeader: host, aiwire.HostSessionHeader: session, aiwire.SessionPidHeader: host, aiwire.SessionPidSpaceHeader: ProcessSpace()})
+		map[string]string{aiwire.HostHeader: host, aiwire.HostSessionHeader: session, aiwire.SessionPidHeader: host, aiwire.SessionPidSpaceHeader: process.Space()})
 	var joined Joined
 	if json.Unmarshal([]byte(got), &joined) != nil || joined.Participant == "" {
 		t.Fatalf("join = %s", got)
@@ -192,7 +193,7 @@ func TestALineOfTheBoundConversationTakesTheWakeTarget(t *testing.T) {
 func TestJoinBySessionNameOfAnEndedSessionAsksAgain(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
-	ended := map[string]string{aiwire.SessionPidHeader: "999999999", aiwire.SessionPidSpaceHeader: ProcessSpace()}
+	ended := map[string]string{aiwire.SessionPidHeader: "999999999", aiwire.SessionPidSpaceHeader: process.Space()}
 	got, _ := call(t, "POST", s.URL+"/api/ai/join", joinBody("L1", "work"), ended)
 	var first Joined
 	_ = json.Unmarshal([]byte(got), &first)

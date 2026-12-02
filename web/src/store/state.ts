@@ -1,6 +1,7 @@
 // 画面の状態とインスタンスの形: store が持つ状態・インスタンスとそれを作るときに渡す物・ホストとやり取りする形と、最初の状態を組む関数
 
 import type { StoreApi } from "zustand/vanilla"
+import type { Actor } from "../core/actor"
 import type { Address } from "../core/address"
 import type { Annotations } from "../core/annotation"
 import type { AssetPut } from "../core/assets"
@@ -255,7 +256,7 @@ export interface HostPeers {
   pairing?: HostPairing
 }
 
-// 承認待ちの AI 間メッセージ 1 通（ほかのホストから届いた物。常駐だけが持つ）。receiver は受け手の参加者 id、
+// 承認待ちの AI 間メッセージ 1 通（ほかのホストから届いた物。常駐だけが持つ）。receiver は送り先の参加者 id、
 // senderRoom は送り手のワークルームの名前、senderHost は送り手のホスト id で senderHostName はそのホストエイリアス
 export interface PendingMessage {
   id: string
@@ -386,6 +387,8 @@ export type ReadonlyStore = Pick<StoreApi<MatomezuState>, "getState" | "getIniti
 // インスタンス: 台帳アセンブルしたもの（機能台帳と、台帳アセンブルで決まる値）と、状態と操作。plugins は、台帳のもとにしたプラグイン（ビルトインと追加。画面の側が見た目を引く）、
 // added はそのうちの追加プラグイン（作ったときに渡した物と、use で足した物。入れた順）
 export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin[]> extends Assembled {
+  // この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。インスタンスを作るときに決まり、組み直しても変わらない）。行えるかの問いも、この者で問う
+  readonly actor: Actor
   plugins: Ps
   added: readonly Plugin[]
   state: ReadonlyStore
@@ -428,6 +431,12 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（ホストが無ければ NO_ASSET_URL）。base のフック useAssetUrl を通して使う
   assetUrl(id: string): string
+  // プラグイン plugin（プラグインの id）が配るファイル path（そのプラグインのファイルの中の道）を読む URL（配れなければ NO_PLUGIN_FILE_URL）。base のフックを通して使う
+  pluginFileUrl(plugin: string, path: string): string
+  // プラグイン plugin が配る JSON のファイル path の中身（形は読む側が確かめる）。base のフックを通して使う。配れないか読めなければ投げる
+  readPluginFile(plugin: string, path: string): Promise<unknown>
+  // アセット id の種類（MIME の type。ホストが無いか分からなければ undefined）。base のフック useAssetType を通して使う
+  assetType(id: string): Promise<string | undefined>
   // アセット asset を指すページの id（ホストが在れば、書庫の全部からホストに引いてもらう。ホストが無いか答えなければ、窓の表の中身を持つページから）。
   // 落としたファイルと同じ物を探すのに使う（プラグインに渡す actions には入れない。中身は withContentsOf で取る）
   assetPages(asset: string): Promise<readonly string[]>
@@ -457,7 +466,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 画面の場所を address にする（core/address.ts の placeAt と、画面の場所に入れるプラグイン状態）。
   // ホストクライアントだけが使う（ブラウザの URL などの外から戻すとき。プラグインに渡す actions には入れない）
   locate(address: Address): void
-  // 窓を開いて常駐につながったときに 1 度、窓を開いたときのアクション（ActionDef の runsAtWindowStart）を、それが窓から決まる事で答えた引数で、利用者として行う
+  // 窓を開いて常駐につながったときに 1 度、窓を開いたときのアクション（ActionDef の runsAtWindowStart）を、それが窓から決まる事で答えた引数で、窓の行う者として行う（ビジターの窓では visitorLocal の物だけが通る）
   // （それで変わったデータに合わせて足す物は、常駐が足す）。画面の入口が、ホストクライアントの connect のあとに呼ぶ（プラグインに渡す actions には入れない）
   startWindow(): void
   // 常駐とのつながりが、しばらく切れたままか（offline）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
@@ -631,6 +640,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   settings?: unknown // 残しておいた設定（ホストが読んだもの）。言語の項目が選んだ言語パックは、lang より優先して使う
   initial?: MatomezuState // 最初の状態をそのまま渡す（books と lang より優先する）
   newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どの世界でも重ならない uuid
+  actor?: Actor // この窓でアクションを行う者（利用者かビジター。無ければ利用者）
   now?: () => string // アクションを行う時点（UTC の ISO 8601）を決める。無ければ今の時刻
   // アクションバルクを閉じたときに、行えたアクションの並びを知らせる（行い直しは知らせない）。ホストが確かめた答えを返せば、断られたアクションバルクの画面の履歴の段を捨てる
   observe?: (bulk: DoneBulk) => Promise<HostAnswer> | undefined
@@ -645,12 +655,16 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   // キーで待たせたクリップボードを使うコマンドが、ブラウザのクリップボードのイベントを待つ長さ（ミリ秒）。無ければ次のタイマーまで
   clipboardEventWaitMs?: number
   // アセット（画像のバイト列）をホストに置く口と、中身を読む URL。無ければ、置くと投げ（E416）、URL は NO_ASSET_URL
-  // pages は、アセットを指すページの id を書庫の全部からホストに引いてもらう口（窓の表は変えない。無ければ、窓の表の中身を持つページから探す）
+  // pages は、アセットを指すページの id を書庫の全部からホストに引いてもらう口（窓の表は変えない。無ければ、窓の表の中身を持つページから探す）。
+  // type は、アセットの種類（MIME の type）をホストに聞く口（無いか分からなければ undefined）
   assetsHost?: {
     put(bytes: Blob): Promise<AssetPut>
     url(id: string): string
     pages?(asset: string): Promise<readonly string[]>
+    type?(id: string): Promise<string | undefined>
   }
+  // プラグインが配るファイルの URL を作る口（プラグインの id と、そのプラグインのファイルの中の道から）。無ければ NO_PLUGIN_FILE_URL
+  pluginFilesHost?: { url(plugin: string, path: string): string; read?(plugin: string, path: string): Promise<unknown> }
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・ワークルームの AI に更新を頼むのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; ask(workroom: string): Promise<boolean> }

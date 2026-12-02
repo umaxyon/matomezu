@@ -190,6 +190,7 @@ func TestPartFailed(t *testing.T) {
 		{"session start", partCall{program: "codex", hook: true}, "SessionStart", 0, true, false},
 		{"stop", partCall{program: "claude-code", hook: true}, "Stop", 0, false, false},
 		{"mcp", partCall{program: "claude-code"}, "", 1, false, true},
+		{"opencode prompt", partCall{program: "opencode", hook: true}, "", 0, true, false},
 	}
 	for _, c := range cases {
 		var out, errOut strings.Builder
@@ -199,6 +200,10 @@ func TestPartFailed(t *testing.T) {
 		}
 		if c.out && (!strings.Contains(out.String(), "x-future") || !strings.Contains(out.String(), "plugin uninstall") && !strings.Contains(out.String(), "plugin remove")) {
 			t.Errorf("%s: out %q", c.name, out.String())
+		}
+		var split talkedSplit
+		if c.call.program == "opencode" && (json.Unmarshal([]byte(out.String()), &split) != nil || !strings.Contains(split.ForAI, "x-future")) {
+			t.Errorf("%s: not a split answer: %q", c.name, out.String())
 		}
 	}
 }

@@ -29,6 +29,7 @@ export const BASE_KEY_SCOPES = {
   menu: { title: "While a context menu is open", commandsFrom: "screen" },
   picker: { title: "While the tool icons are open", commandsFrom: "stage" },
   screen: { title: "Screens without stages", commandsFrom: "screen" },
+  text: { title: "While writing text", commandsFrom: "screen" }, // テキストFormの中（テキストFormに任せたキーを、その要素の範囲の次に引く）
 } as const satisfies Readonly<Record<BaseKeyScope, { title: MessageKey; commandsFrom: KeyScopeCommandsFrom }>>
 
 // 範囲 S に置くキーバインドが呼ぶコマンド（プラグインの範囲は KeyScopeTable の定義の型から）

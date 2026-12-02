@@ -642,7 +642,7 @@ func TestPerformTellsEveryScreen(t *testing.T) {
 	s := newServer(t, nil)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
 	a, b := listen(t, s.URL), listen(t, s.URL)
-	if got := next(t, a); got != `hello {"client":"c1"}` {
+	if got := next(t, a); got != `hello {"client":"c1","role":"user"}` {
 		t.Fatalf("a hello = %s", got)
 	}
 	next(t, b)

@@ -129,7 +129,7 @@ func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *
 	if (*ran)[len(*ran)-1] != "restart the server" {
 		t.Fatalf("ran %q", *ran)
 	}
-	want := "環境にバージョンの違うmatomezuが複数みつかりました。全てupdateしてください:\n  /old/bin/matomezu update   (1.0.0)\n  /bin/matomezu update   (2.0.0)\n"
+	want := "matomezu of different versions are found on this machine. Update all of them:\n  /old/bin/matomezu update   (1.0.0)\n  /bin/matomezu update   (2.0.0)\n"
 	if !strings.Contains(out.String(), want) {
 		t.Fatalf("out = %s", out)
 	}

@@ -13,6 +13,7 @@ import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { ModalForm } from "../dialog-host/Confirm"
 import { ActionButton, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import styles from "./AvatarDialog.module.css"
 import { type Crop, cropGrab, cropMoved, cropResized, cropSource, cropStart, imageRect } from "./avatar-crop"
 import { SETTINGS_SET_COMMAND } from "./commands"
@@ -99,9 +100,8 @@ export function AvatarDialog({ onClose }: { onClose: () => void }) {
       onOk={decide}
       onCancel={close}
     >
-      <input
+      <TextField
         className={styles.name}
-        type="text"
         aria-label={t("User name")}
         placeholder={t("You")}
         maxLength={40}

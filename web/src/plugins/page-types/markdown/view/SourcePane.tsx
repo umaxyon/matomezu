@@ -24,6 +24,7 @@ import {
   NO_SPAN,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
+  TextArea,
   useAnchorTextRef,
   useEditLock,
   useHighlightRanges,
@@ -233,7 +234,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
             </div>
           ))}
         </pre>
-        <textarea
+        <TextArea
           ref={field}
           className={`${styles.source} ${styles.sourceField}`}
           value={draft}

@@ -6,6 +6,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { CONTROL_CENTER_URL, expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
 
 type Project = { id: string; name: string; storyPrefix: string; lanes: { kind: string; id: string }[] }
@@ -25,6 +26,7 @@ const storyNamed = async (page: Page, name: string) =>
 
 // 掴んだ物の真ん中から (dx, dy) だけマウスで引いて離す
 async function dragBy(page: Page, target: Locator, dx: number, dy: number) {
+  await stillBox(target) // 開いた直後は面の置き場が動くことがある
   const box = (await target.boundingBox())!
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
@@ -186,6 +188,10 @@ test("［＋ ストーリー］は名前を変えて離れるまで足さず、�
   await expect(card).toHaveAttribute("data-state", "in-progress")
   await expect(side.getByText("進行中")).toBeVisible()
   await expect(side.getByRole("button", { name: "終了させる" })).toHaveCount(0)
+  // 進捗: レーンごとの行と、進行中のカードの下の縁の棒
+  await expect(side.locator(`[data-lane-count="${lanes[1]!.id}"]`)).toContainText("1")
+  await expect(side.getByText("完了 0 / 1")).toBeVisible()
+  await expect(card.locator('[data-role="working"]')).toHaveCount(1)
   expect(
     (
       await aiPerform(page, {

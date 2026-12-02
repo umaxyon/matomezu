@@ -21,6 +21,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/peer"
 	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/server"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -168,7 +169,7 @@ func (c *serveCmd) Run() error {
 		return err
 	}
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if errors.Is(err, errAddrInUse) {
+	if peer.PortTaken(err) {
 		return fmt.Errorf("port %d is in use (by another program or the server of another vault): choose another with --port", port)
 	}
 	if err != nil {

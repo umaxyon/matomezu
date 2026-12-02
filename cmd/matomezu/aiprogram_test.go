@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
 // desktopTree は、Desktop の置き場をまねた木を作る（%APPDATA% に versions、ストアの形の置き場に msix の版）
@@ -40,7 +40,7 @@ func finder(onPath map[string]bool, appData, localAppData string) programFinder 
 			}
 			return "", errors.New("not found")
 		},
-		desktopRoots: claudelaunch.DesktopRoots("windows", "", appData, localAppData),
+		desktopRoots: claudeprogram.DesktopRoots("windows", "", appData, localAppData),
 		exe:          "claude.exe",
 	}
 }
@@ -84,7 +84,7 @@ func TestFindProgramRefusesWhenClaudeIsNowhere(t *testing.T) {
 // macOS では Desktop の置き場の CLI は claude.app の中にある
 func TestFindProgramTakesTheDesktopCLIOnMac(t *testing.T) {
 	home := t.TempDir()
-	exe := claudelaunch.Exe("darwin")
+	exe := claudeprogram.Exe("darwin")
 	p := filepath.Join(home, "Library", "Application Support", "Claude", "claude-code", "2.1.330", "4262a1273231", exe)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestFindProgramTakesTheDesktopCLIOnMac(t *testing.T) {
 	}
 	f := programFinder{
 		lookPath:     func(string) (string, error) { return "", errors.New("not found") },
-		desktopRoots: claudelaunch.DesktopRoots("darwin", home, "", ""),
+		desktopRoots: claudeprogram.DesktopRoots("darwin", home, "", ""),
 		exe:          exe,
 	}
 	if got, err := f.find("claude"); err != nil || got != p {

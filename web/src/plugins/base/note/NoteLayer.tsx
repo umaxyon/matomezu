@@ -23,6 +23,7 @@ import { Ask, type AskItem } from "../stand/Ask"
 import { NOT_AWAY, StandAt, useStandAway, useStandFacing } from "../stand/anchors"
 import { StandPointer } from "../stand/StandPointer"
 import { facingY } from "../stand/stand-place"
+import { EmojiText } from "../text/EmojiText"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
 import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
@@ -291,7 +292,7 @@ function BubbleButton({
     >
       <span>
         <RecipientFace workroom={workroom} size={BUBBLE_FACE} />
-        {clampChars(text, BUBBLE_CHARS)}
+        <EmojiText text={clampChars(text, BUBBLE_CHARS)} />
       </span>
       <BubbleTail />
     </button>

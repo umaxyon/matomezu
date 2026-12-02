@@ -36,6 +36,7 @@ import {
 import type { MailActionsProps, MailMarkProps } from "./mail/ui"
 import {
   MAIL_BOOKMARKS,
+  MAIL_DIALOG_VIEWS,
   MAIL_LAYER,
   MAIL_WATCH,
   MAILBOX_BUTTON,
@@ -90,9 +91,11 @@ import {
   REFERENCE_LAYER,
   STAGE_ICONS,
   STAND_LAYER,
+  VISITOR_CHIP,
 } from "./stage/ui"
 import { STARTUP_ERROR } from "./startup-error/ui"
 import { STOPPED_MARK } from "./stopped-mark/ui"
+import { RICH_BAR_BOLD, RICH_BAR_COLORS, type RichBarProps, type TextAssist, type TextSuggester } from "./text/ui"
 import { TOAST_HOST } from "./toast-host/ui"
 import { TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
@@ -104,7 +107,15 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
-export { useAssetUrl, useImportAsset } from "./assets/ui"
+export {
+  NO_PLUGIN_FILE,
+  NOT_LOADED,
+  useAssetUrl,
+  useImportAsset,
+  useLoadedPluginFile,
+  usePluginFileUrl,
+  useReadPluginFile,
+} from "./assets/ui"
 export { BirdWalk } from "./birds/ui"
 export {
   BOOKMARKS,
@@ -198,6 +209,8 @@ export {
   type MailMarkTone,
   MailNotice,
   useMailboxScreen,
+  useOutboxLetterWritable,
+  WriteMailIcon,
 } from "./mail/ui"
 export {
   MARKDOWN_PANE_MODE_ICONS,
@@ -333,6 +346,7 @@ export {
   TextSettingControl,
   UserSettings,
   useAvatar,
+  useChangeUserSettings,
   useOpenSettings,
   useUserName,
   useUserNameGuard,
@@ -343,20 +357,33 @@ export {
   CaptionBodyView,
   CaptionField,
   DividerField,
+  defineTextAssist,
+  defineTextSuggester,
+  EmojiSvgText,
+  EmojiText,
+  NO_SUGGESTIONS,
   NO_WRITING,
   NOT_COMPOSING,
+  OneLineText,
   RichBar,
   RichBody,
   RichInput,
   type RichInputHandle,
   RichText,
+  type Suggestion,
+  type Suggestions,
+  TextArea,
+  type TextAssistPanelProps,
   type TextDraft,
+  TextField,
+  type TextTarget,
   useBodyGrips,
   useEndWhenBlocked,
   useInPlaceInput,
 } from "./text/ui"
 export { NO_LATEST, NO_UPDATE_STATUS, NOT_ASKED, NOT_CHECKED, useUpdateStatus } from "./update/ui"
 export * from "./utils/ui"
+export { YouOrVisitor } from "./visitor/ui"
 export {
   BOOK_SCREEN,
   type BookOpenChoiceOptions,
@@ -389,6 +416,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...SETTINGS_DIALOG_VIEWS,
     ...PARTICIPANT_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
+    ...MAIL_DIALOG_VIEWS,
   },
   settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,
@@ -434,6 +462,8 @@ export const BASE_UI = definePluginUi(BASE, {
     JOIN_REQUEST_BOOKMARKS,
     JOIN_REQUEST_WATCH,
     EDIT_LOCK,
+    RICH_BAR_BOLD,
+    RICH_BAR_COLORS,
     OPEN_GUIDE,
     STARTUP_ERROR,
     STOPPED_MARK,
@@ -463,6 +493,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PAGE_TABS,
     PAGE_LIST,
     FOOTER_CLOSE_BUTTON,
+    VISITOR_CHIP,
     FOOTER_WIDEN_BUTTON,
     GENERAL_CATEGORY,
     KEYS_CATEGORY,
@@ -498,6 +529,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-mark": MailMarkProps // 郵便箱の画面の受信トレイの行に添える、その種類の印
     "@matomezu/base:wide-search-modes": WideSearchModeProps // 横断検索のタブに並べるモード（入力の下のパネル）
     "@matomezu/base:record-openers": Record<string, never> // 種類ごとの、レコードの開き方（何も描かない。窓の根が開ける）
+    "@matomezu/base:text-assists": Record<string, never> // 入力Form に出す補助（何も描かない。窓の根が開ける）
+    "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から入力サジェストを出す物（何も描かない。窓の根が開ける）
+    "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>
@@ -529,6 +563,10 @@ declare module "../../core/catalog" {
     wideSearchMode?: { title: MessageKey }
     // レコードの開き方のスロットに置く物の、レコードを開く関数を返すフックと、その名前を画面の物から作る関数を返すフック（任意）。開く種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
     recordOpener?: RecordOpener
+    // 入力補助パネルのスロットに置く物の、ボタンの名前と絵とパネル（assist.tsx）
+    textAssist?: TextAssist
+    // 入力サジェストのスロットに置く物の、入力サジェストを返す関数を返すフック（assist.tsx）
+    textSuggester?: TextSuggester
     // コーナーステータスのスロットに置く物の名前（文言の鍵。設定画面の「コーナーステータスの並び」に出す）
     cornerStatus?: { title: MessageKey }
   }
@@ -570,6 +608,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:join-request-bookmarks": typeof JOIN_REQUEST_BOOKMARKS
     "@matomezu/base:join-request-watch": typeof JOIN_REQUEST_WATCH
     "@matomezu/base:edit-lock": typeof EDIT_LOCK
+    "@matomezu/base:rich-bar-bold": typeof RICH_BAR_BOLD
+    "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
     "@matomezu/base:startup-error": typeof STARTUP_ERROR
     "@matomezu/base:stopped-mark": typeof STOPPED_MARK
@@ -604,6 +644,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-list": typeof PAGE_LIST
     "@matomezu/base:footer-close-button": typeof FOOTER_CLOSE_BUTTON
     "@matomezu/base:footer-widen-button": typeof FOOTER_WIDEN_BUTTON
+    "@matomezu/base:visitor-chip": typeof VISITOR_CHIP
     "@matomezu/base:settings-general": typeof GENERAL_CATEGORY
     "@matomezu/base:settings-keys": typeof KEYS_CATEGORY
     "@matomezu/base:settings-plugins": typeof PLUGINS_CATEGORY

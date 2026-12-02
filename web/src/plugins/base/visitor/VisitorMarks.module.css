@@ -1,0 +1,25 @@
+/* ビジターの窓の印 */
+.chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  margin: 0 8px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: var(--skin-accent-subtle);
+  color: var(--skin-accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.eye {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.note {
+  font-size: 12px;
+  color: var(--skin-text-muted);
+}

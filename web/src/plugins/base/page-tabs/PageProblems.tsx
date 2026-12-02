@@ -7,6 +7,7 @@ import { useCatalog } from "../../../ui/store-context"
 import { Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { pageProblems } from "../pages/page-problems"
+import { EmojiText } from "../text/EmojiText"
 
 export function usePageProblems(draft: Book | typeof NO_BOOK, pages?: readonly string[]) {
   const catalog = useCatalog().core
@@ -17,7 +18,11 @@ export function PageProblemsView({ problems }: { problems: ReturnType<typeof use
   const t = useMessages(kit)
   return problems.flatMap(({ page, problem }) =>
     problem.message
-      ? [<Problem key={page.id}>{t("{page}: {problem}", { page: page.title, problem: t(problem.message) })}</Problem>]
+      ? [
+          <Problem key={page.id}>
+            <EmojiText text={t("{page}: {problem}", { page: page.title, problem: t(problem.message) })} />
+          </Problem>,
+        ]
       : [],
   )
 }

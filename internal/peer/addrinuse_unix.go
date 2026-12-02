@@ -7,5 +7,5 @@ import (
 	"syscall"
 )
 
-// portTaken は、待ち受けるポートをほかが使っていて取れない OS の誤りか
-func portTaken(err error) bool { return errors.Is(err, syscall.EADDRINUSE) }
+// PortTaken は、待ち受けるポートをほかが使っていて取れない OS の誤りか
+func PortTaken(err error) bool { return errors.Is(err, syscall.EADDRINUSE) }

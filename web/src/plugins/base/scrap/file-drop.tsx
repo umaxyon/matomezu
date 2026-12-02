@@ -18,7 +18,7 @@ import { useReadNaming } from "../library/hooks"
 import { PAGE_CREATE } from "../library/page-create"
 import { paperSize } from "../place/grow"
 import { useCanPlace } from "../toolbox/use-can-place"
-import type { PageFromFileDef, PutAsset } from "./page-from-file"
+import type { PageFromFile, PageFromFileDef, PutAsset } from "./page-from-file"
 import { useScrapFrame } from "./ScrapTray"
 import { type Scrap, scrapSize, scrapToPlace, wholeScrapOf } from "./scrap"
 
@@ -89,12 +89,10 @@ function useFilePlace(place: (drop: FileDrop) => void): {
   const frame = useScrapFrame()
   const canPlace = useCanPlace()
   const shown = usePage()
-  const read = useReadState()
-  const { perform, withContentsOf } = useActions()
-  const naming = useReadNaming()
+  const { withContentsOf } = useActions()
   const text = useT()
   const files = useFileAsset()
-  const instance = useInstance()
+  const pageFrom = usePageFromAsset()
 
   // ページ ids の中身を一時に持って、pick で読んだ物（持っていれば今）
   const withContents = <R,>(ids: readonly string[], pick: (pageOf: (id: string) => ItemPage | typeof NO_PAGE) => R) =>
@@ -109,27 +107,12 @@ function useFilePlace(place: (drop: FileDrop) => void): {
     }
     const put = await files.put(file, maker)
     if (put === NO_ASSET) return NO_PAGE
-    // 同じアセットを指すページを、窓が中身を持たないページからも探す（常駐に id を引いてもらい、その中身を一時に持って比べる）
-    const using = await instance.assetPages(put.asset)
-    const same = await withContents(using, pageOf =>
-      using.find(id => {
-        const at = pageOf(id)
-        return at !== NO_PAGE && at.type === maker.type && maker.same(at, put)
-      }),
+    const got = await pageFrom(
+      put,
+      maker,
+      maker.page(file.name, put, key => text(key)),
     )
-    if (same !== undefined) return same
-    const state = read()
-    const into = Object.entries(state.folders).find(([, f]) => systemFolderOf(f) === maker.into)
-    if (!into) {
-      files.refuse(file, kit.message("It could not be made"))
-      return NO_PAGE
-    }
-    const made = maker.page(file, put, key => text(key))
-    const title = freeTitle(made.title, titlesIn(state, into[1], naming()))
-    const done = perform(PAGE_CREATE.id, { type: maker.type, ...made, title, folder: into[0] })
-    // 書庫が対象のアクションは常駐へ送ることがあるので、そのときは常駐の答えを待つ
-    const finished = done.ok && "confirmed" in done ? await done.confirmed : done
-    if (finished.ok) return finished.result.page
+    if (got !== NO_PAGE) return got.page
     files.refuse(file, kit.message("It could not be made"))
     return NO_PAGE
   }
@@ -154,6 +137,42 @@ function useFilePlace(place: (drop: FileDrop) => void): {
         }
       })()
     },
+  }
+}
+
+// 置き場に置いたアセット put から、ファイルからページを作るプレゼンテーション maker の形 made でページを作る。同じ物のページ（maker.same）がもうあれば作らずにそれを使う
+// （窓が中身を持たないページからも、常駐に id を引いてもらい、その中身を一時に持って比べる）。名前は made.title で、フォルダに同じ名前があれば番号を付ける。
+// ページの id と作ったか（作れなければ NO_PAGE。訳は知らせない。外から落としたファイルと、届いた郵便の画像の保存）
+export function usePageFromAsset() {
+  const read = useReadState()
+  const { perform, withContentsOf } = useActions()
+  const naming = useReadNaming()
+  const instance = useInstance()
+  return async (
+    put: PutAsset,
+    maker: PageFromFileDef,
+    made: PageFromFile,
+  ): Promise<{ page: string; made: boolean } | typeof NO_PAGE> => {
+    const using = await instance.assetPages(put.asset)
+    const same = await new Promise<string | undefined>(done =>
+      withContentsOf(using, pageOf =>
+        done(
+          using.find(id => {
+            const at = pageOf(id)
+            return at !== NO_PAGE && at.type === maker.type && maker.same(at, put)
+          }),
+        ),
+      ),
+    )
+    if (same !== undefined) return { page: same, made: false }
+    const state = read()
+    const into = Object.entries(state.folders).find(([, f]) => systemFolderOf(f) === maker.into)
+    if (!into) return NO_PAGE
+    const title = freeTitle(made.title, titlesIn(state, into[1], naming()))
+    const done = perform(PAGE_CREATE.id, { type: maker.type, ...made, title, folder: into[0] })
+    // 書庫が対象のアクションは常駐へ送ることがあるので、そのときは常駐の答えを待つ
+    const finished = done.ok && "confirmed" in done ? await done.confirmed : done
+    return finished.ok ? { page: finished.result.page, made: true } : NO_PAGE
   }
 }
 

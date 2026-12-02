@@ -42,6 +42,8 @@ export const MailSchema = z.object({
     })
     .optional(), // 送信時に参加済みだった送り手と、そのワークルーム、その時の鳥と配色
   senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションを行った者の種類）
+  // ペアリングしたホストの利用者が送った郵便の、そのホストの id（名前とアバターは、見せるときにペアリングしたホストのレコードから引く。返信の受け手）
+  fromHost: z.string().min(1).optional(),
 })
 export type Mail = z.output<typeof MailSchema>
 export type MailSenderKind = Mail["senderKind"]
@@ -60,6 +62,12 @@ export const recordPlaceKinds = (catalog: Pick<CoreCatalog, "screens">): Readonl
 // 郵便を送るアクション（mail-send・proposal-send）の本文の上限。長い事はブックのページに書き、郵便はそこを案内する。
 // 送るときの上限で、残した郵便を確かめる郵便の種類の props の上限とは別
 export const SENT_BODY_MAX = 300
+
+// 手紙 1 通に添えられる画像の数（アセットの id の並び）
+export const LETTER_IMAGES_MAX = 5
+// 手紙の題と本文の長さの上限（送信箱のレターも同じ）
+export const LETTER_TITLE_MAX = 80
+export const LETTER_BODY_MAX = 4000
 
 // 番号を振る区切りの名前（郵便は利用者に 1 つの並びなので、区切りは 1 つ）
 export const MAIL_ORDER_SCOPE = "mail"

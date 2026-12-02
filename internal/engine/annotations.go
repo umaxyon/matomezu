@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 // CheckAnnotations はステージエントリのアノテーションを今の機能台帳で確かめ、効かないもの（種類が無い・形が合わない）の warning の 1 行ずつを、付いているページの id ごとに返す（データには手を付けない）。
@@ -12,13 +11,7 @@ func (e *Engine) CheckAnnotations(pairs []Annotated) (out map[string][]string, e
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.notes(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -27,13 +20,7 @@ func (e *Engine) CheckAnnotations(pairs []Annotated) (out map[string][]string, e
 
 // AnnotationsWithout は、アノテーションの並び list から、プラグイン plugin が足した種類のアノテーションを除いた並びと、除いたかを返す
 func (e *Engine) AnnotationsWithout(plugin string, list json.RawMessage) (out json.RawMessage, changed bool, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	var got struct {
 		Annotations json.RawMessage `json:"annotations"`
 		Changed     bool            `json:"changed"`
@@ -53,13 +40,7 @@ func (e *Engine) AnnotationsSentTo(list json.RawMessage, rooms []string) (out js
 	if err != nil {
 		return nil, false, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	var got struct {
 		Annotations json.RawMessage `json:"annotations"`
 		Changed     bool            `json:"changed"`
@@ -72,26 +53,14 @@ func (e *Engine) AnnotationsSentTo(list json.RawMessage, rooms []string) (out js
 
 // TalkActions は、利用者トリガートークのときに、アノテーションのあるブックごとに行うアクションの id
 func (e *Engine) TalkActions() (ids []string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.talk()), &ids)
 	return ids, err
 }
 
 // PageMetaRow は、ページの行 page の、ページメタだけの行（core/folders.ts の pageMetaRowOf。ページの中身を持たない窓に送る）
 func (e *Engine) PageMetaRow(page json.RawMessage) (row json.RawMessage, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return json.RawMessage(e.metaRow(string(page))), nil
 }
 
@@ -108,13 +77,7 @@ func (e *Engine) AnnotationsUnexpired(list, settings json.RawMessage, now string
 	if len(settings) == 0 {
 		settings = json.RawMessage("{}")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	var got struct {
 		Annotations json.RawMessage `json:"annotations"`
 		Changed     bool            `json:"changed"`
@@ -132,13 +95,7 @@ func (e *Engine) AIAnnotations(pairs []Annotated) (out []json.RawMessage, err er
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.forAI(string(b))), &out); err != nil {
 		return nil, err
 	}
@@ -152,13 +109,7 @@ func (e *Engine) AIBriefs(pairs []Annotated) (out []map[string]map[string]string
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.briefs(string(b))), &out); err != nil {
 		return nil, err
 	}

@@ -7,7 +7,17 @@ import { useState } from "react"
 import { NO_STATE } from "../../plugin-api"
 import { Slot, useMessages, usePluginState, useSetPluginState } from "../../plugin-api/ui"
 import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../base"
-import { Band, MailNotice, Panel, PendingBalloon, useContextGauge, useRowSlide, useWorkroomRows } from "../base/ui"
+import {
+  Band,
+  CrownIcon,
+  MailNotice,
+  OneLineText,
+  Panel,
+  PendingBalloon,
+  useContextGauge,
+  useRowSlide,
+  useWorkroomRows,
+} from "../base/ui"
 import { Bird } from "./Bird"
 import { PICKED, WORKROOM_KIND } from "./control-center"
 import { kit } from "./kit"
@@ -56,12 +66,19 @@ export function ParticipantListView() {
                 onClick={() => setPicked({ kind: WORKROOM_KIND, id: row.room.id })}
               />
               <div className={styles.face}>
-                <span className={styles.lead}>
-                  <Bird row={row} />
-                </span>
+                {row.state === "unknown" ? null : (
+                  <span className={styles.lead}>
+                    <Bird row={row} />
+                  </span>
+                )}
                 <span className={styles.who}>
                   <span className={styles.nameLine}>
-                    <span className={styles.name}>{row.room.name}</span>
+                    <OneLineText className={styles.name} text={row.room.name} />
+                    {row.state === "unknown" && row.admin ? (
+                      <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
+                        <CrownIcon width={14} />
+                      </span>
+                    ) : null}
                     {row.participant === NO_OCCUPANT ? null : <PendingBalloon receiver={row.participant.id} />}
                     <MailNotice workroom={row.room.id} />
                   </span>
@@ -69,7 +86,7 @@ export function ParticipantListView() {
                   {kind !== "preparing" ? (
                     <Slot
                       name={WORKROOM_ROW_LINE}
-                      props={{ workroom: row.room.id, admin: row.admin, empty: kind === "empty" }}
+                      props={{ workroom: row.room.id, admin: row.admin, occupancy: kind.slot }}
                     />
                   ) : null}
                   <ContextGaugeView use={row.contextUse} />

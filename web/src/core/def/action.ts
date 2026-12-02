@@ -205,11 +205,16 @@ export type WorkroomPayload = WhenUndelivered<WorkroomDestination> & {
 }
 
 // レシーバーへの 1 通: 引数 args（レシーバーの args の形で確かめる）。id は封筒の id（run が ctx.newId で振る。届かなかった結果とレシーバーの ctx.received に載る）。
+// assets は添えるアセットの id（PAYLOAD_ASSETS_MAX まで）: ほかのホストへ送るなら、受けるホストがレシーバーを行う前にこのホストから取る（取れなければ届かなかった 1 通）。
 // レシーバーが断ったときも、届かなかった 1 通になる
 export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
   id: string
   args: unknown
+  assets?: readonly string[]
 }
+
+// レシーバーへの 1 通が添えられるアセットの数の上限（常駐の封筒の上限と同じ）
+export const PAYLOAD_ASSETS_MAX = 10
 
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
 
@@ -543,6 +548,9 @@ export interface ActionDef<
   // ブック・ページ・アノテーションが対象のアクションの付く先。どれか 1 つに当てはまるタイプのブックで使える（無ければ、タイプの actions.add で選ばれたときだけ）
   attach?: At
   userOnly?: true // 利用者だけが行える（AI には断り、MCP 公開ツールの actions に出さない。core/inspect.ts のステップ）
+  // ビジターの窓でも、その窓の中だけで行える（見え方だけを変えるアクション。ビジターの窓は常駐に送らず、窓を閉じるまで、常駐から読み直すたびに行い直す。
+  // ほかのアクションは、ビジターには断る。core/inspect.ts のステップと store）
+  visitorLocal?: true
   history?: false // 画面の履歴（Undo）に入れない（図の内容でなくブックの扱いを変えるアクション。ロックの掛け外しや、戻す・やり直すの置き直しなど）
   // "alone" は、同じ同期の処理の中で行っても、ほかのアクションと別の、自分だけのアクションバルクにする（郵便の既読のように、ほかのアクションの成否と一緒に決めないレコードの変更。
   // 成否を共にすべき物〈変更提案郵便の反映と、反映したと郵便に残すアクションなど〉には書かない）。書かなければ、同じ処理のほかのアクションと 1 つのアクションバルクになる。種類が対象のアクションだけが書ける
@@ -571,7 +579,10 @@ export interface ActionDef<
   receives?: T extends SubjectId ? Receives : never
   // レシーバーに送ってよいプラグイン（ReceivesFrom。省けば own）。receives を書いたアクションだけが書ける
   receivesFrom?: T extends SubjectId ? ReceivesFrom : never
-  // 画面の窓を開いて常駐につながったときに、その窓が利用者として 1 度行う。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
+  // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
+  // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
+  unattended?: T extends SubjectId ? true : never
+  // 画面の窓を開いて常駐につながったときに、その窓の行う者として 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null
   // "runs" なら、印刷プレビューの間のステージからも行える（印刷プレビューの見せ方の設定を変えるアクションなど。無ければ、ブック・ページ・アノテーションが対象なら止める。core/stage.ts の stageBlocks）

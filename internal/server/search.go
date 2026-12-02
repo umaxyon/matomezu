@@ -45,8 +45,10 @@ type SearchQuery struct {
 	// MaxLimit は Limit の上限（0 なら searchLimitMax）
 	Unlisted string
 	MaxLimit int
-	// Screen は画面の口か（aiBrief を書かない種類も探す）。AI の口は searchTexts と aiBrief の両方を書いた種類だけ探す
-	Screen bool
+	// Screen は画面の口か（aiBrief を書かない種類も探す）。AI の口は searchTexts と aiBrief の両方を書いた種類だけ探す。
+	// Visitor はビジターの窓の頼みか（ビジターの窓に見せる種類だけ探す）
+	Screen  bool
+	Visitor bool
 }
 
 // RecordHit は横断検索の当たり 1 件。ID はレコードの id、Brief はその種類の aiBrief の 1 行、Snippet は当たった所の前後、Of はそのレコードの親（定義の refers の先頭 1 件。親の種類も探せる種類のときだけ付ける）
@@ -109,7 +111,7 @@ func (h *Hub) Search(q SearchQuery) (answer SearchAnswer, refusal string, err er
 	h.mu.Lock()
 	searchable := map[string]bool{}
 	for subject, k := range h.kinds {
-		if k.Search && (k.AI || q.Screen) {
+		if k.Search && (k.AI || q.Screen) && (k.Visitor || !q.Visitor) {
 			searchable[subject] = true
 		}
 	}
@@ -286,7 +288,7 @@ func (o Options) search(screen bool) http.HandlerFunc {
 
 func (o Options) searchWith(w http.ResponseWriter, r *http.Request, screen bool) {
 	q := r.URL.Query()
-	query := SearchQuery{Terms: q["term"], Unlisted: q.Get("unlisted"), Screen: screen}
+	query := SearchQuery{Terms: q["term"], Unlisted: q.Get("unlisted"), Screen: screen, Visitor: roleOf(r) == CookieRoleVisitor}
 	if screen {
 		query.MaxLimit = screenSearchLimitMax
 		if query.Unlisted == "" {
