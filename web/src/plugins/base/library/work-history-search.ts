@@ -7,8 +7,8 @@ import type { Library } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { type WorkRecordName, workRecordNameOf } from "../participant/activity"
 import { TICKETS_HISTORY } from "./backyards"
+import { type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./library-rows"
 import { backyardBooksOf } from "./moves"
-import { type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./outline"
 import { NO_DESKS } from "./workdesk-rows"
 
 // 作業履歴の見つかった行 1 つ: 行 row（ブック・バインダ・ページ）と、その作業のレコードの名前 work と、押したときに開く行 opens

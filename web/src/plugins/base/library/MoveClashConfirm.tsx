@@ -9,7 +9,7 @@ import { LIBRARY_ENTRY_MOVE } from "./commands"
 import { replaceBlockedOf } from "./entries"
 import { ENTRY_MOVE_OVER } from "./entry-move"
 import { useNameOf, useReadNaming } from "./hooks"
-import { NO_TITLE } from "./outline"
+import { NO_TITLE } from "./library-rows"
 import { TitleClashConfirm } from "./TitleClashConfirm"
 import type { AskingMove } from "./useLibraryDrag"
 

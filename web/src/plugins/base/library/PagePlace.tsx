@@ -17,7 +17,7 @@ import { OneLineText } from "../text/OneLineText"
 import { FolderIcon } from "../utils/folder-icons"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { useNameOf, useWorkdesks } from "./hooks"
-import { entryPlaceOf, folderTitleOf, NO_LIBRARY_PLACE } from "./outline"
+import { entryPlaceOf, folderTitleOf, NO_LIBRARY_PLACE } from "./library-rows"
 import styles from "./PagePlace.module.css"
 import { LIBRARY_PLACE_OPEN } from "./screen"
 

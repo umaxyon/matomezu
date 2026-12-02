@@ -1,7 +1,7 @@
 // 書庫の画面: 左にツリー（書庫ホームとゴミ箱が一番上に並ぶ）、右にパンくずと、開いているフォルダの中身。
-// 1 回押すと選び（ツリーのフォルダ・ブック・バインダは、右の枠にその中身を出す）、2 回押すと開く（フォルダは中へ入り、ブックとその中のページ・バインダは窓に出す）。
+// 1 回押すと選び（ツリーのフォルダ・ブック・バインダは、中身の一覧にその中身を出す）、2 回押すと開く（フォルダは中へ入り、ブックとその中のページ・バインダは窓に出す）。
 // ブックスクリーンに開く行（ページの在るブック・ワーカーブックと、ブックの中のページ）は、1 回押すと選んで「開く／分割で開く」を出し、2 回押すと全画面で開く（「画面を分割」で出した書庫のスクリーンでは出さない）。
-// ゴミ箱は、ツリーでは中を出さず、右の枠に捨てた物の一覧を出す（TrashView.tsx）。読めない物は、選べるだけ。開いているフォルダは画面の場所に入り、選んでいる行は入らない（state.ts）
+// ゴミ箱は、ツリーでは中を出さず、中身の一覧に捨てた物の一覧を出す（TrashView.tsx）。読めない物は、選べるだけ。開いているフォルダは画面の場所に入り、選んでいる行は入らない（state.ts）
 import { type CSSProperties, type MouseEvent, useCallback, useEffect, useId, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -47,7 +47,6 @@ import { HistoryButtons } from "./HistoryButtons"
 import { useChoosing, useKeepFocusIn, useLibraryRows, useNameOf, useWorkdesks } from "./hooks"
 import { CHEVRON, RowIcon, TRASH } from "./icons"
 import styles from "./LibraryView.module.css"
-import { MoveClashConfirm } from "./MoveClashConfirm"
 import {
   arrivedAt,
   folderTitleOf,
@@ -63,7 +62,8 @@ import {
   treeCurrentOf,
   treeRowsOf,
   unfoldable,
-} from "./outline"
+} from "./library-rows"
+import { MoveClashConfirm } from "./MoveClashConfirm"
 import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
@@ -98,7 +98,7 @@ interface Handlers {
   picked: string | undefined
   shown: ReadonlySet<string> // 中を出しているフォルダ
   toggle(id: string): void
-  enter(folder: string): void // フォルダの中身を右の枠に出す
+  enter(folder: string): void // フォルダの中身を中身の一覧に出す
   pick(row: LibraryRow, holder: string): void
   open(row: LibraryRow): void
   menu(e: MouseEvent, row: LibraryRow): void // 行の右クリックのメニューを開く
@@ -177,7 +177,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   useEffect(() => {
     if (query === undefined) setTyped("")
   }, [query])
-  // フォルダの中へ入る（ツリーのフォルダの行・パンくず）: 検索していればやめ、右の枠にその中身を出す
+  // フォルダの中へ入る（ツリーのフォルダの行・パンくず）: 検索していればやめ、中身の一覧にその中身を出す
   const enter = (folder: string) => {
     if (query !== undefined) resetQuery()
     arrive({ id: folder, holder: folder, holds: true })
@@ -197,7 +197,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
     const now = readUnfolded()
     if (!now.includes(id) && read().folders[id] !== undefined && id !== TRASH_ID) setUnfolded([...now, id])
   })
-  // Tab で止まる行: ツリーは今いる行（出ていなければ書庫ホーム）、右の枠は選んでいる行（無ければ最初の行）
+  // Tab で止まる行: ツリーは今いる行（出ていなければ書庫ホーム）、中身の一覧は選んでいる行（無ければ最初の行）
   const current = useMatomezuState(st => treeCurrentOf(st.folders, opened, picked, desks))
   const treeStop = useMatomezuState(
     st =>
@@ -225,7 +225,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
     open: row => openEntry({ entry: row.id }),
     tabbable: treeStop,
   }
-  // キーで選ぶ行が変わったら、焦点もその行へ移す（ツリー・検索の結果の中に焦点があればツリーの今いる行へ、右の枠の中身の中に在れば選んでいる行へ。
+  // キーで選ぶ行が変わったら、焦点もその行へ移す（ツリー・検索の結果の中に焦点があればツリーの今いる行へ、中身の一覧の中に在れば選んでいる行へ。
   // 行の外（余白）に焦点が在っても、その側の行へ移す）。行のボタンは、入っている所の範囲を自分で名乗る
   useEffect(() => {
     const at = document.activeElement
@@ -462,7 +462,7 @@ const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) => ({
   "data-drop": drag?.aim?.zone === zone && drag.aim.row === row ? drag.aim.where : undefined,
 })
 
-// 右の枠の中身の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
+// 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
 function ContentEntry({
   row,
   pressProps,

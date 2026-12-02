@@ -9,7 +9,7 @@ import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
 import { useNameOf, useReadNaming } from "./hooks"
 import styles from "./LibraryView.module.css"
-import { type Choosing, NO_TITLE } from "./outline"
+import { type Choosing, NO_TITLE } from "./library-rows"
 import { LIBRARY_CHOOSE_CANCEL } from "./screen"
 
 export function ChooseBand({ choosing }: { choosing: Choosing }) {

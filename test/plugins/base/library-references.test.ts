@@ -10,11 +10,11 @@ import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library"
 import {
   bookOpenedFrom,
   chosenBy,
+  contentIdsOf,
   NOT_OPENED,
   openTargetOf,
-  paneIdsOf,
   rowsIn,
-} from "../../../web/src/plugins/base/library/outline"
+} from "../../../web/src/plugins/base/library/library-rows"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
 import { NO_DESKS } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { isShown } from "../../../web/src/store/commands"
@@ -44,7 +44,7 @@ test("ブックの中身には、参照エントリも並びの所に、指す�
   const rows = rowsIn(state.getState(), "b2", NAMING, NO_DESKS)
   expect(rows.map(r => r.kind)).toEqual(["page", "reference"])
   expect(rows[1]).toMatchObject({ id: ref, title: "ページ 1", type: "@matomezu/drawing:drawing", readable: true })
-  expect(paneIdsOf(state.getState().folders, [], "b2", NO_DESKS)).toEqual(rows.map(r => r.id))
+  expect(contentIdsOf(state.getState().folders, [], "b2", NO_DESKS)).toEqual(rows.map(r => r.id))
   expect(rowsIn(state.getState(), HOME_ID, NAMING, NO_DESKS).some(r => r.kind === "reference")).toBe(false)
 })
 

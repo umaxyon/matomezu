@@ -24,7 +24,7 @@ import { kit } from "../kit"
 import { workdesksOf, workdesksReadsOf } from "../participant/workdesks"
 import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
-import { choosingNow, entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./outline"
+import { choosingNow, entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./library-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
@@ -50,7 +50,7 @@ export const LIBRARY_OPEN = kit.defineScreenCommand({
   when: () => true,
 })
 
-// 読めない物のフォルダを開く: 書庫を開き（書庫を開くと同じ所に出す）、右の枠に読めない物のフォルダを出す（ツリーに出す設定がオフでも開く。検索していればやめ、選んでいる行は外す）。
+// 読めない物のフォルダを開く: 書庫を開き（書庫を開くと同じ所に出す）、中身の一覧に読めない物のフォルダを出す（ツリーに出す設定がオフでも開く。検索していればやめ、選んでいる行は外す）。
 // 読めない物が移ったときの知らせのダイアログの［見る］が呼ぶ
 export const LIBRARY_UNREADABLE_OPEN = kit.defineScreenCommand({
   id: "library-unreadable-open",
@@ -68,7 +68,7 @@ export const LIBRARY_UNREADABLE_OPEN = kit.defineScreenCommand({
   when: () => true,
 })
 
-// 開いている物の置き場所を、書庫で開く: 書庫を開き（書庫を開くと同じ所に出す。ステージは開いたまま）、右の枠にその物の入っているフォルダ（ワーカーブックなら、
+// 開いている物の置き場所を、書庫で開く: 書庫を開き（書庫を開くと同じ所に出す。ステージは開いたまま）、中身の一覧にその物の入っているフォルダ（ワーカーブックなら、
 // それを映している作業机）を出して、その物の行を選ぶ（検索していればやめる）。引数 entry は開いている物（ブック・ブックの外のバインダ・ブックの外のページ）の id。
 // ステージの下の行の、置き場所の表示が呼ぶ。書庫の上に置き場所の無い物（entryPlaceOf）には出さない
 const placeArgs = z.strictObject({ entry: z.string().min(1) })

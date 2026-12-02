@@ -1,4 +1,4 @@
-// 書庫の画面の検索の結果（右の枠）: 名前に言葉を含む物の一覧（種類のアイコン・名前・置き場所）と、その後に見出し「作業履歴」で分けたワーカーブックの物。
+// 書庫の画面の検索の結果（中身の一覧）: 名前に言葉を含む物の一覧（種類のアイコン・名前・置き場所）と、その後に見出し「作業履歴」で分けたワーカーブックの物。
 // 書庫の物の行を押すと、その行を選び、ツリーのその行へ移る。2 回押す・Enter で開く（ツリーで今いる行を開く）。
 // 作業履歴の行はツリーへ移らず、クリックで選んで「開く／分割で開く」、ダブルクリック・Enter で全画面で開く。Enter・Mod+Enter が開くのは、焦点のある
 // 作業履歴の行の開く物（LIBRARY_FOUND_PICKED。書庫の物の行に焦点が移ると外す）。右クリックのメニューは出さない。
@@ -15,7 +15,7 @@ import { LIBRARY_FOUND_SCOPE } from "./commands"
 import { outsideRow, useLibraryRows, useNameOf } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
-import { type LibraryRow, tabStopOf } from "./outline"
+import { type LibraryRow, tabStopOf } from "./library-rows"
 import { RowPressOf } from "./RowPress"
 import { type FoundRow, foundRowsOf, searchWord } from "./search"
 import { LIBRARY_FOUND_PICKED } from "./state"
