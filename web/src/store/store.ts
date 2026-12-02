@@ -82,6 +82,7 @@ import {
   mapScreen,
   mapScreenOfStage,
   mapScreens,
+  NO_SCREEN_DEF,
   type OpenedScreen,
   openScreen,
   screenOfStage,
@@ -252,6 +253,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // ビジターの窓は、行ったアクション（その窓の中だけで行えるアクション）を常駐に送らず、ここに溜めて、常駐から読み直すたびに行い直す（窓を閉じるまで。
   // 行い直しで断られた物は捨てる）。画面の履歴にも入れない（元に戻すを持たない）
   const visitorWindow = isVisitor(actor)
+  // この窓に開くスクリーンの定義か（ビジターの窓は、定義に shownToVisitors を書いたスクリーンだけ）
+  const screenHere = (def: string) => !visitorWindow || catalog.screens.get(def)?.shownToVisitors === true
   let localBulks: DoneBulk[] = []
   const observe: StoreOptions["observe"] = visitorWindow
     ? bulk => {
@@ -1103,7 +1106,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     openScreenId: (def, props) => {
       const fits = catalog.screens.get(def)?.props.safeParse(props)
-      if (!fits?.success) return SCREEN_REFUSED
+      if (!fits?.success || !screenHere(def)) return SCREEN_REFUSED
       const before = getState().window
       const { win, id } = openScreen(before, catalog, def, fits.data)
       commit({ window: withinLimits(win, catalog, before) })
@@ -1541,7 +1544,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     ...(options.unreadableNotice ? { unreadableNotice: options.unreadableNotice } : {}),
     address: () => addressNow(),
-    locate: address => {
+    locate: named => {
+      // この窓に開かないスクリーンは、画面の場所が名指しても開かない
+      const shown = named.screens.filter(s => s.def === NO_SCREEN_DEF || screenHere(s.def))
+      const address =
+        shown.length === named.screens.length
+          ? named
+          : { ...named, screens: shown, order: named.order.filter(id => shown.some(s => s.id === id)) }
       const now = getState()
       if (sameData(addressNow(), address)) {
         const kept = keepPlace(now.window)
