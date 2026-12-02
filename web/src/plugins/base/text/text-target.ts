@@ -6,10 +6,10 @@
 export interface TextTarget {
   readonly key: string // 入力Form を見分けるキー（開いている補助のプラグイン状態に書く。描き直しても変わらない）
   readonly element: HTMLElement
-  before(): string // キャレットの前の字（範囲を選んでいれば、その頭の前。焦点が外れていれば、外れたときの所）
-  // 選んでいた所に字 text を挿す（焦点を入力Form に戻す）。replaces を渡せば、キャレットの前が replaces で終わるときだけ、それごと置き換える
+  before(): string // 書く所の前の字（範囲を選んでいれば、その頭の前。焦点が外れていれば、外れたときの所）
+  // 選んでいた所に字 text を挿す（焦点を入力Form に戻す）。replaces を渡せば、書く所の前が replaces で終わるときだけ、それごと置き換える
   insert(text: string, replaces?: string): void
-  caretRect(): DOMRect // キャレットの画面の上の位置（入力サジェストを、書いている所のすぐ下に出す）
+  caretRect(): DOMRect // 書く所の画面の上の位置（入力サジェストを、書いている所のすぐ下に出す）
 }
 
 // 焦点のある所に入力Form が無いときの値
@@ -88,7 +88,7 @@ export function insertIntoField(el: HTMLInputElement | HTMLTextAreaElement, rang
   el.dispatchEvent(new Event("input", { bubbles: true }))
 }
 
-// input・textarea の位置 at のキャレットの、画面の上の位置（写しの要素に同じ字を並べて測る）
+// input・textarea の位置 at の書く所の、画面の上の位置（写しの要素に同じ字を並べて測る）
 export function fieldCaretRect(el: HTMLInputElement | HTMLTextAreaElement, at: number): DOMRect {
   const box = el.getBoundingClientRect()
   const style = getComputedStyle(el)
