@@ -12,6 +12,7 @@ import { holdsEntries } from "../library/entries"
 import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, PAGE_ADD } from "../pages/page-add"
 import { WRITE_IN_WORKER_BOOK } from "../participant/worker-page-add"
 import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
+import { delegatedDeclined } from "../utils/refusal"
 import { withBook } from "../utils/with-book"
 
 const ARGS = z.strictObject({
@@ -38,7 +39,7 @@ export const BOOK_CREATE = kit.defineAction({
     if (empty.id in library.folders || empty.id in library.pages) return null
     // 最初のページは、page-add をアクションデリゲートで行う（タイプが page-add を外していれば作れない）
     const opening = args.page === undefined ? null : ctx.delegate.perform(empty, PAGE_ADD.id, args.page)
-    if (opening && !opening.ok) return null
+    if (opening && !opening.ok) return delegatedDeclined(opening, PAGE_ADD.id)
     const made = opening && { book: opening.next, result: opening.result as NewPageResult }
     // 日付フォルダの id は、ブックとページの id の後に、いつも引く（日付フォルダがもう在っても、振る id の順が変わらない）
     const placed =

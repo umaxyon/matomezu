@@ -1,6 +1,7 @@
 // 断りの文言: アクションが断った結果を、利用者に伝える文言の鍵にする
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
+import type { Declined, Delegated } from "../../../core/def/action"
 import { TITLE_TAKEN } from "../../../core/entry-titles"
 
 // 断りが認可ステップが止めたものなら、そのステップの定義（ほかの理由の断りと、機能台帳に無いステップは undefined）
@@ -19,3 +20,19 @@ export function refusalMessage(
 // 同じフォルダの中に同じ名前の物が在って、断られたか
 export const titleTaken = (done: { ok: boolean; kind?: string | symbol }): boolean =>
   !done.ok && done.kind === TITLE_TAKEN
+
+// アクションデリゲートで行ったアクション id が断った答え done の、AI への断り（run が理由を添えていれば、その理由）
+export function delegatedDeclined(done: Exclude<Delegated<unknown>, { ok: true }>, id: string): Declined {
+  switch (done.reason) {
+    case "refused":
+      return done.declined ?? { declined: `${id} could not be done here` }
+    case "not-allowed":
+      return { declined: `${id} is not allowed here (such as for a page type that leaves it out)` }
+    case "bad-args":
+      return { declined: `the args do not fit ${id}` }
+    case "no-page":
+      return { declined: "there is no such page" }
+    case "unknown":
+      return { declined: `${id} cannot be done here` }
+  }
+}

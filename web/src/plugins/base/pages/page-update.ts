@@ -44,7 +44,7 @@ export const PAGE_UPDATE = kit.defineAction({
   permissionScope: "page",
   run: (found, args, ctx) => {
     const written = writeFields(ctx.catalog, found, args.fields, "update", contentIdMaker(found, ctx.newId))
-    if (!written) return null
+    if ("declined" in written) return written
     const papered = withPaper(ctx.catalog, written.page, args)
     if (!papered) return null
     const page = { ...papered, ...(args.title === undefined ? {} : { title: args.title }) }

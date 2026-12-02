@@ -344,6 +344,7 @@ describe("機能台帳ごとに別の世界", () => {
     expect(perform(book, "@matomezu/base:page-add", { type: "notes" }, ctxOf(CORE_CATALOG))).toEqual({
       ok: false,
       reason: "refused",
+      detail: "type: there is no page type notes (pageTypes in actions)",
     })
   })
 })
