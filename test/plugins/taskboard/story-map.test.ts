@@ -44,7 +44,6 @@ const story = (id: string, x: number, y: number, links: string[] = []): Story =>
   number: 1,
   name: id,
   body: "",
-  prompt: "",
   closed: false,
   pos: { x, y },
   links,
