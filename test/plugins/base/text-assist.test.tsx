@@ -3,7 +3,7 @@
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { textAssistCommand } from "../../../web/src/plugins/base"
@@ -76,15 +76,38 @@ const ui = definePluginUi(plugin, {
           : NO_SUGGESTIONS
       },
     }),
+    // 答えが遅れて届く入力サジェスト（= と英字 2 字。届くまで何も出さない）
+    defineTextSuggester({
+      id: "t:late",
+      useSuggest: () => {
+        const ready = useSyncExternalStore(
+          l => {
+            late.listeners.add(l)
+            return () => late.listeners.delete(l)
+          },
+          () => late.ready,
+        )
+        return before => {
+          const m = /=[a-z]{2,}$/.exec(before)
+          return m && ready ? { replaces: m[0], items: [{ id: "c", text: "🍣", label: "=sushi" }] } : NO_SUGGESTIONS
+        }
+      },
+    }),
   ],
 })
+const late = { ready: false, listeners: new Set<() => void>() }
+const arrive = () =>
+  act(() => {
+    late.ready = true
+    for (const l of late.listeners) l()
+  })
 // テストのウィジェットは表（WidgetTable）に無いので、型を通さずに置く
 const layout = {
   ...DEFAULT_LAYOUT,
   slots: {
     ...DEFAULT_LAYOUT.slots,
     "@matomezu/base:text-assists": [ASSIST],
-    "@matomezu/base:text-suggesters": ["t:colon"],
+    "@matomezu/base:text-suggesters": ["t:colon", "t:late"],
   },
 }
 
@@ -250,4 +273,27 @@ test("見たまま編集の入力Form（RichInput）も、Mod+; でパネルを�
   fireEvent.click(screen.getByRole("button", { name: "笑顔を挿す" }))
   expect(values.at(-1)).toContain("😀")
   expect(blurs).toEqual([])
+})
+
+test("入力サジェストの答えが遅れて届いたら、最後に聞いた所から動いていなければ聞き直して出す。離れて焦点を戻しただけでは出さない", () => {
+  late.ready = false
+  const { field } = setup()
+  act(() => field.focus())
+  fireEvent.input(field, { target: { value: "ab=su" } })
+  field.setSelectionRange(5, 5)
+  fireEvent.input(field, { target: { value: "ab=su" } })
+  expect(screen.queryByRole("listbox")).toBeNull()
+  arrive()
+  expect(screen.getAllByRole("option").map(o => o.textContent)).toEqual(["=sushi"])
+  cleanup()
+
+  late.ready = false
+  const again = setup()
+  act(() => again.field.focus())
+  fireEvent.input(again.field, { target: { value: "ab=su" } })
+  again.field.setSelectionRange(5, 5)
+  act(() => (screen.getByRole("button", { name: "ほか" }) as HTMLButtonElement).focus())
+  act(() => again.field.focus())
+  arrive()
+  expect(screen.queryByRole("listbox")).toBeNull()
 })

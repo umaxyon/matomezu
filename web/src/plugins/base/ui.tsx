@@ -97,7 +97,15 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
-export { useAssetUrl, useImportAsset, usePluginFileUrl, useReadPluginFile } from "./assets/ui"
+export {
+  NO_PLUGIN_FILE,
+  NOT_LOADED,
+  useAssetUrl,
+  useImportAsset,
+  useLoadedPluginFile,
+  usePluginFileUrl,
+  useReadPluginFile,
+} from "./assets/ui"
 export { BirdWalk } from "./birds/ui"
 export {
   BOOKMARKS,

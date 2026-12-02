@@ -56,7 +56,8 @@ export interface Suggestions {
 }
 // 書いている所の前の字 before から、入力サジェストを返す関数
 type Suggest = (before: string) => Suggestions | typeof NO_SUGGESTIONS
-// 入力サジェストを出す物: 入力サジェストを返す関数を返すフック
+// 入力サジェストを出す物: 入力サジェストを返す関数を返すフック。返す関数は、答えが変わり得るときだけ替える
+// （替わったら、焦点を得てから最後に聞いた所で何も出せなかったときだけ、そこで聞き直す。表を読み終えた、など）
 export interface TextSuggester {
   useSuggest: () => Suggest
 }
@@ -116,6 +117,7 @@ export function useTextAssist<E extends Element>(
   const suggests = useRef(new Map<string, Suggest>())
   const [shown, setShown] = useState<Shown | null>(null)
   const [focused, setFocused] = useState(false)
+  const asked = useRef<{ before: string; found: boolean } | null>(null) // 焦点を得てから最後に聞いた前の字と、出せたか
   const deferred = useRef<FocusEvent<E> | null>(null) // 補助へ移ったので呼ばなかった onBlur の知らせ
   const handlers = useRef(given)
   handlers.current = given
@@ -136,6 +138,7 @@ export function useTextAssist<E extends Element>(
   const leave = (e: FocusEvent<E> | null) => {
     setFocused(false)
     setShown(null)
+    asked.current = null
     if (openNow.current) reset()
     const blurred = e ?? deferred.current
     deferred.current = null
@@ -186,11 +189,19 @@ export function useTextAssist<E extends Element>(
     for (const suggest of suggests.current.values()) {
       const found = suggest(before)
       if (found !== NO_SUGGESTIONS && found.items.length > 0) {
+        asked.current = { before, found: true }
         setShown({ ...found, items: found.items.slice(0, SUGGESTIONS_MAX), at: target.caretRect(), index: 0, before })
         return
       }
     }
+    asked.current = { before, found: false }
     setShown(null)
+  }
+  // 入力サジェストを出す物の返す関数が替わった: 最後に聞いた所から動かず、何も出せなかったなら聞き直す
+  const onSuggesterChanged = useRef(() => {})
+  onSuggesterChanged.current = () => {
+    const last = asked.current
+    if (last && !last.found && target && target.before() === last.before) refresh()
   }
   // キャレットが動いたら聞き直す（並びの中で動かしただけなら、前の字は変わらない）
   const onCaret = () => {
@@ -213,7 +224,7 @@ export function useTextAssist<E extends Element>(
 
   const overlay = (
     <>
-      {focused ? <SuggesterHooks into={suggests.current} /> : null}
+      {focused ? <SuggesterHooks into={suggests.current} changed={onSuggesterChanged} /> : null}
       {openHere && target ? (
         <AssistPopover
           key={openHere.id}
@@ -285,7 +296,8 @@ function useAssists(): readonly (TextAssist & { id: string })[] {
 }
 
 // スロット text-suggesters に置かれた物の、入力サジェストを返す関数を表 into に集める（フックは置いた物ごとの部品の中で呼ぶ）
-function SuggesterHooks({ into }: { into: Map<string, Suggest> }) {
+// changed は、置いた物の返す関数が替わったときに呼ぶ
+function SuggesterHooks({ into, changed }: { into: Map<string, Suggest>; changed: { current: () => void } }) {
   const ids = useSlotWidgetIds(TEXT_SUGGESTERS)
   const { widgets } = useUiCatalog()
   useLayoutEffect(() => {
@@ -296,14 +308,29 @@ function SuggesterHooks({ into }: { into: Map<string, Suggest> }) {
     const s = widgets.get(id)?.textSuggester
     return s ? (
       <PluginViewBoundary key={id} origin={{ kind: TEXT_SUGGESTERS, id }} fallback={null}>
-        <SuggesterHook id={id} use={s.useSuggest} into={into} />
+        <SuggesterHook id={id} use={s.useSuggest} into={into} changed={changed} />
       </PluginViewBoundary>
     ) : null
   })
 }
 
-function SuggesterHook({ id, use, into }: { id: string; use: () => Suggest; into: Map<string, Suggest> }) {
-  into.set(id, use())
+function SuggesterHook({
+  id,
+  use,
+  into,
+  changed,
+}: {
+  id: string
+  use: () => Suggest
+  into: Map<string, Suggest>
+  changed: { current: () => void }
+}) {
+  const suggest = use()
+  into.set(id, suggest)
+  const first = useRef(suggest)
+  useLayoutEffect(() => {
+    if (suggest !== first.current) changed.current()
+  }, [suggest, changed])
   return null
 }
 
