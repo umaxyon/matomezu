@@ -14,7 +14,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/mcp"
-	"github.com/umaxyon/matomezu/internal/server"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
 type mcpCmd struct {
@@ -104,7 +104,7 @@ func sessionPidSpace(endsWith string) string {
 	if endsWith == "" {
 		return ""
 	}
-	return server.ProcessSpace()
+	return process.Space()
 }
 
 // envName は MCP が参加のときに常駐へ渡す環境名（runtime.GOOS。Linux の中で WSL と分かれば wsl- を頭に付ける）
