@@ -157,7 +157,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			return nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
 		}
 		fromRoom = actor.Workroom
-		asUser = h.adminWorkroomHeld(actor.Workroom)
+		asUser = h.chosenAdminWorkroomHeld(actor.Workroom)
 		sender = engine.PayloadSender{Kind: "ai", Workroom: roomName(rooms, fromRoom)}
 	}
 	self := h.selfHostID()
@@ -343,7 +343,7 @@ func (h *Hub) sendHeld(records []participantRecord, rooms []workroomRecord, req 
 		return sendDecision{noRecipient: true, open: open}
 	}
 	self := h.selfHostID()
-	if !h.deliver(delivery{to: occupant[to.ID], from: from.ID, asUser: h.adminWorkroomHeld(from.Workroom), envelope: Envelope{
+	if !h.deliver(delivery{to: occupant[to.ID], from: from.ID, asUser: h.chosenAdminWorkroomHeld(from.Workroom), envelope: Envelope{
 		ID:     newEnvelopeID(),
 		From:   Address{Host: self, Workroom: roomName(rooms, from.Workroom)},
 		To:     Address{Host: self, Workroom: to.Name},
@@ -452,10 +452,10 @@ func userPayloadHead() string {
 	return "matomezu from the user " + asUserMark + ":"
 }
 
-// adminWorkroomHeld は、ワークルーム id が、このホストの管理者のワークルームか（管理者の印が指す。同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに使う）。h.mu を持って呼ぶ
-func (h *Hub) adminWorkroomHeld(id string) bool {
-	admin, err := h.engine.IsAdminWorkroom(id, recordSource{h})
-	return err == nil && admin
+// chosenAdminWorkroomHeld は、ワークルーム id が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに使う）。h.mu を持って呼ぶ
+func (h *Hub) chosenAdminWorkroomHeld(id string) bool {
+	chosen, err := h.engine.IsChosenAdminWorkroom(id, recordSource{h})
+	return err == nil && chosen
 }
 
 // quote は、文字列を JSON の文字列にする（< > & を逃がさない）

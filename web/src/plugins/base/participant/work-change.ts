@@ -10,7 +10,6 @@ import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { FollowStepDef, HostMessage } from "../../../core/def/follow-step"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
 import {
   type AfterSwitch,
@@ -23,12 +22,10 @@ import {
   workroomWorkReadsOf,
   workTitleOf,
 } from "./activity"
-import { REFRESH_REQUEST_ID } from "./refresh-request-id"
+import { ADMIN_MARK } from "./admin-mark"
+import { REFRESH_REQUEST } from "./refresh-request"
 import { adminRoomOf } from "./rows"
 import { WORKROOM } from "./workroom"
-
-// 管理者の印の種類（index.ts の ADMIN_MARK。index.ts がこのファイルを読むので名前で引く）
-const ADMIN_MARK_ID = kit.name("admin-mark")
 
 // 作業を答えるのに読む種類と、作業の名前と、作業でなくなった作業のレコードの今を言う句と、空きのワークルームの AI に添える文が読む種類（どれも全部。ワークルームごとに答えを決めるため）
 const readsOf = (catalog: CoreCatalog): string[] => [
@@ -47,11 +44,11 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
   reads: (_change, catalog) =>
     [
       { subject: WORKROOM.id, where: [] },
-      { subject: ADMIN_MARK_ID, where: [] },
+      { subject: ADMIN_MARK.id, where: [] },
       ...readsOf(catalog).map((subject): AnyRecordRead => ({ subject, where: [] })),
     ] as readonly RecordRead[],
   follow: (_change, ctx) => {
-    const read = readerOf(ctx.catalog, sourceOf(ctx.records), [WORKROOM.id, ADMIN_MARK_ID, ...readsOf(ctx.catalog)])
+    const read = readerOf(ctx.catalog, sourceOf(ctx.records), [WORKROOM.id, ADMIN_MARK.id, ...readsOf(ctx.catalog)])
     const records = []
     const hostMessages: HostMessage[] = []
     const rooms: { id: string; name: string; line: string }[] = []
@@ -99,9 +96,9 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       })
     }
     const admin = adminRoomOf(
-      read.find(ADMIN_MARK_ID, []).flatMap(m => {
-        const workroom = (m as { workroom?: unknown }).workroom
-        return typeof workroom === "string" ? [{ workroom }] : []
+      read.find(ADMIN_MARK.id, []).flatMap(m => {
+        const mark = ADMIN_MARK.record.safeParse(m)
+        return mark.success ? [mark.data] : []
       })[0],
       read.find(WORKROOM.id, []).flatMap(r => {
         const id = (r as { id?: unknown }).id
@@ -148,7 +145,7 @@ function workChangeText(
       : `${from ? `Your current work changed from ${from} to ${to}.${former}` : `Your current work is now ${to}.`} Read it: read_records with kind "${now.key.subject}" and id "${now.key.id}". Then read your worker book (the book of your current work): ${desk}. To write to the user about this work (to consult), add a page to that worker book with worker-page-add instead of making a book with book-create; to ask the user something, ask as you were told when you joined.`
   const afterSwitch = now.kind === "working" ? now.afterSwitch : undefined
   if (!handoff) return afterSwitch ? `${head} ${AFTER_SWITCH_TEXT[afterSwitch]}` : head
-  const wait = `Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write the handoff page of ${from} with ${REFRESH_REQUEST_ID}, and your conversation is cleared.`
+  const wait = `Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write the handoff page of ${from} with ${REFRESH_REQUEST.id}, and your conversation is cleared.`
   if (afterSwitch === "start")
     return `${head} ${wait} After it is cleared, your current work is started without waiting: if the user gave instructions for it together with the change of work, tell the user to give them again after your conversation is cleared. If it cannot be cleared, write nothing for ${from} and start your current work now.`
   return `${head} ${wait}`
