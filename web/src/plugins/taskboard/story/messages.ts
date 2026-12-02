@@ -21,7 +21,11 @@ export const STORY_MESSAGES = defineMessages({
   "Zoom in": { en: "Zoom in", ja: "拡大" },
   "Draw an arrow": { en: "Draw an arrow", ja: "矢印を引く" },
   // ストーリーの地図の右の枠
-  Done: { en: "Done", ja: "完了" },
+  "Not started": { en: "Not started", ja: "開始前" },
+  "In progress": { en: "In progress", ja: "進行中" },
+  Finished: { en: "Finished", ja: "終了" },
+  Finish: { en: "Finish", ja: "終了させる" },
+  Reopen: { en: "Reopen", ja: "再開" },
   "Remove the story": { en: "Remove", ja: "消す" },
   "Show board": { en: "Show board", ja: "ボード表示" },
   Progress: { en: "Progress", ja: "進捗" },
