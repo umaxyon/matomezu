@@ -2,6 +2,8 @@
 // カードをクリックで選ぶと右にストーリーの枠、ドラッグで別の空いた目へ動かす（離したときに 1 回だけ直す）、ダブルクリックでそのストーリーのボード。
 // 選んだカードの右の縁の点から引いて別のカードで離すと矢印を足し、矢印をクリックで選んで Delete で外す。空いた所のドラッグで面をずらし、Ctrl+ホイールで拡大縮小。
 // 下の帯に、ストーリーを足す・プロジェクトボードへ・倍率（［−］100%［＋］）を置く。選びと倍率は、この窓の中だけ。
+// ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に新しいストーリー（この窓の中だけのカード。番号は振らない）を置いて選ぶ。
+// 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
@@ -35,13 +37,17 @@ import {
 } from "./map-geometry"
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
-import { StorySide } from "./StorySide"
-import { arrowsOf, storyChoiceLabel } from "./shown"
+import { type SideShown, StorySide } from "./StorySide"
+import { arrowsOf, storyChoiceLabel, storyStateOf } from "./shown"
 import { type Story, storyLabel } from "./story"
-import { movableTo, storyIn } from "./story-map"
+import { firstFreeCell, movableTo, storyIn } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
 const NO_SELECTION = "none"
+// 選んでいる物: 無し・ストーリー・新しいストーリー（［＋ ストーリー］で置いた、まだ足していないカード）
+type Selection = { kind: "none" } | { kind: "story"; id: string } | { kind: "new-story" }
+const NOTHING: Selection = { kind: "none" }
+const NEW_STORY: Selection = { kind: "new-story" }
 const PROBE = "-" // 行えるかを問うときの名前・矢印の先（中身は、行えるかに関わらない）
 type Arrow = { from: string; to: string }
 
@@ -60,9 +66,9 @@ export function StoryMap({
 }) {
   const t = useMessages(kit)
   const actions = useActions()
-  const [selected, setSelected] = useState<string>(NO_SELECTION)
+  const [selected, setSelected] = useState<Selection>(NOTHING)
   const [arrow, setArrow] = useState<Arrow | typeof NO_SELECTION>(NO_SELECTION)
-  const [justAdded, setJustAdded] = useState<string>(NO_SELECTION) // 足したばかりのストーリー（枠の名前に入力を移す）
+  const [addedFromNew, setAddedFromNew] = useState<string>(NO_SELECTION) // 新しいストーリーから足したストーリー（枠を作り直さず、入力を続けさせる）
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
   const face = useRef<HTMLDivElement>(null)
@@ -72,7 +78,9 @@ export function StoryMap({
   const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE }, ids)
   const unlinkable = useAllowedOnRecords(STORY_UNLINK.id, { target: PROBE }, ids)
   const { refused, check } = useStoryRefusal()
-  const story = stories.find(s => s.id === selected)
+  const story = selected.kind === "story" ? stories.find(s => s.id === selected.id) : undefined
+  const newCell = firstFreeCell(stories.map(s => s.pos)) // 新しいストーリーを置く目（無ければ足せない）
+  const newStory = selected.kind === "new-story" && newCell ? newCell : undefined
 
   // 窓の座標を、倍率 1 の面の上の点に
   const toFace = (x: number, y: number) => {
@@ -141,7 +149,7 @@ export function StoryMap({
     },
     onPointerUp: () => {
       if (pan.current && !pan.current.moved) {
-        setSelected(NO_SELECTION)
+        setSelected(NOTHING)
         setArrow(NO_SELECTION)
       }
       pan.current = null
@@ -152,15 +160,11 @@ export function StoryMap({
   }
 
   const add = () => {
-    const done = actions.perform(STORY_ADD.id, { project: project.id, name: t("New story") })
-    const made = done.ok ? (done.result as { story?: string } | undefined)?.story : undefined
-    if (!made) return
-    setSelected(made)
+    setSelected(NEW_STORY)
     setArrow(NO_SELECTION)
-    setJustAdded(made)
   }
   const select = (id: string) => {
-    setSelected(id)
+    setSelected({ kind: "story", id })
     setArrow(NO_SELECTION)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -178,6 +182,11 @@ export function StoryMap({
   const linkFrom = linking ? stories.find(s => s.id === linking.key) : undefined
   const linkTo = linking ? toFace(linking.x, linking.y) : undefined
   const pct = Math.round(zoom * 100)
+  const side: SideShown | undefined = story
+    ? { kind: "story", story, tickets: tickets.filter(x => x.story === story.id) }
+    : newStory
+      ? { kind: "new-story", pos: newStory }
+      : undefined
 
   return (
     <div className={styles.root} data-story-map={project.id}>
@@ -230,7 +239,7 @@ export function StoryMap({
                           onPointerDown={ev => ev.stopPropagation()}
                           onClick={() => {
                             setArrow({ from: from.id, to: to.id })
-                            setSelected(NO_SELECTION)
+                            setSelected(NOTHING)
                             viewport.current?.focus()
                           }}
                         />
@@ -246,36 +255,58 @@ export function StoryMap({
                   />
                 ) : null}
               </svg>
-              {stories.map(s => (
-                <StoryCard
-                  key={s.id}
-                  label={storyLabel(project.storyPrefix, s.number)}
-                  name={storyChoiceLabel(project.storyPrefix, s)}
-                  story={s}
-                  selected={s.id === selected}
-                  at={
-                    moving?.key === s.id
-                      ? ghostRect(toFace(moving.x - moving.grab.x, moving.y - moving.grab.y))
-                      : cardRect(s.pos)
-                  }
-                  dragging={moving?.key === s.id}
-                  moveHandlers={movable.has(s.id) ? move.handlers(s.id) : undefined}
-                  linkHandlers={linkable.has(s.id) ? link.handlers(s.id) : undefined}
-                  onSelect={() => select(s.id)}
-                  onOpen={() => onShowStory(s.id)}
-                />
-              ))}
+              {stories.map(s => {
+                const state = storyStateOf(
+                  s,
+                  tickets.filter(x => x.story === s.id),
+                  project,
+                )
+                return (
+                  <StoryCard
+                    key={s.id}
+                    label={storyLabel(project.storyPrefix, s.number)}
+                    name={`${storyChoiceLabel(project.storyPrefix, s)}${state === "in-progress" ? ` ${t("In progress")}` : ""}`}
+                    story={s}
+                    state={state}
+                    selected={selected.kind === "story" && s.id === selected.id}
+                    at={
+                      moving?.key === s.id
+                        ? ghostRect(toFace(moving.x - moving.grab.x, moving.y - moving.grab.y))
+                        : cardRect(s.pos)
+                    }
+                    dragging={moving?.key === s.id}
+                    moveHandlers={movable.has(s.id) ? move.handlers(s.id) : undefined}
+                    linkHandlers={linkable.has(s.id) ? link.handlers(s.id) : undefined}
+                    onSelect={() => select(s.id)}
+                    onOpen={() => onShowStory(s.id)}
+                  />
+                )
+              })}
+              {newStory ? (
+                <div
+                  className={styles.card}
+                  style={rectStyle(cardRect(newStory))}
+                  data-new-story={project.id}
+                  data-selected={true}
+                >
+                  <span className={styles.cardLabel} />
+                  <span className={styles.cardName}>{t("New story")}</span>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
-        {story ? (
+        {side ? (
           <StorySide
-            key={story.id}
+            key={side.kind === "new-story" || side.story.id === addedFromNew ? "new-story" : side.story.id}
             project={project}
-            story={story}
-            tickets={tickets.filter(x => x.story === story.id)}
-            focusName={justAdded === story.id}
-            onShowBoard={() => onShowStory(story.id)}
+            shown={side}
+            onShowBoard={() => story && onShowStory(story.id)}
+            onAdded={id => {
+              setAddedFromNew(id)
+              setSelected({ kind: "story", id })
+            }}
+            onDiscard={() => setSelected(NOTHING)}
           />
         ) : null}
       </div>
@@ -285,7 +316,7 @@ export function StoryMap({
         </div>
       ) : null}
       <div className={styles.footer}>
-        <button type="button" className={styles.footerButton} disabled={!canAdd} onClick={add}>
+        <button type="button" className={styles.footerButton} disabled={!canAdd || !newCell} onClick={add}>
           <PlusIcon />
           {t("Story")}
         </button>
