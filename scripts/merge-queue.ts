@@ -219,7 +219,7 @@ export function stack(queue: string, base: string, candidates: Candidate[], rege
   return { tip, onTip, already, conflicts, regenerated }
 }
 
-// GENERATED を package.json のスクリプトで作り直す。NODE_ENV は test/engine.test.ts と同じ production で組む
+// GENERATED を package.json のスクリプトで作り直す。NODE_ENV は test/rules/workflow.test.ts の engine.js の見張りと同じ production で組む
 export function regenerateWith(logs: string): Regenerate {
   return queue => {
     mkdirSync(logs, { recursive: true })

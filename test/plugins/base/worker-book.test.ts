@@ -13,7 +13,8 @@ import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards
 import { WORK_SUBJECTS_CHECK } from "../../../web/src/plugins/base/participant"
 import { workerBookOf } from "../../../web/src/plugins/base/participant/worker-book"
 import { WORKER_BOOK } from "../../../web/src/plugins/base/participant/worker-book-permission"
-import { roomKey, WORKROOM, YARD, yardCtx, yardWorld } from "../../backyard"
+import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
+import { roomKey, YARD, yardCtx, yardWorld } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
@@ -80,7 +81,7 @@ describe("認可ステップを直に問う", () => {
 
   test("空きのワークルームの AI は、ワークルーム自身のブックを書ける。バックヤードに無いブックと、ほかのバックヤードのブックは止めない", () => {
     const idle = { kind: "ai", workroom: { id: "idle" } } as const
-    expect([denies(idle, entry(WORKROOM, "idle")), denies(idle, entry("t", "t1"))]).toEqual([false, true])
+    expect([denies(idle, entry(WORKROOM.id, "idle")), denies(idle, entry("t", "t1"))]).toEqual([false, true])
     expect([denies(idle), denies(idle, entry("t", "t1", "@x/y:yard"))]).toEqual([false, false])
   })
 
@@ -102,7 +103,7 @@ describe("認可ステップを直に問う", () => {
   })
 
   test("読むのは、ワークルームの作業を答える種類が宣言した種類とワークルームだけ", () => {
-    expect(WORKER_BOOK.readsSubjects?.(catalog)).toEqual(["w", WORKROOM])
+    expect(WORKER_BOOK.readsSubjects?.(catalog)).toEqual(["w", WORKROOM.id])
   })
 })
 
@@ -247,8 +248,8 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
 
   test("workroomWorkSubjects に書いた、workClosed を持つ種類の作業なら、その作業のブック。ほかはワークルーム自身のブック", () => {
     expect(keyOf("t", ["t"])).toEqual({ subject: "t", id: "k1" })
-    expect(keyOf("t", [])).toEqual({ subject: WORKROOM, id: "r1" })
-    expect(keyOf("u", ["u"])).toEqual({ subject: WORKROOM, id: "r1" })
+    expect(keyOf("t", [])).toEqual({ subject: WORKROOM.id, id: "r1" })
+    expect(keyOf("u", ["u"])).toEqual({ subject: WORKROOM.id, id: "r1" })
   })
 
   test("workroomWorkSubjects の種類が、台帳に無いか workClosed か workRecordName を持たなければ、台帳アセンブルで E133", () => {
@@ -276,7 +277,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
       }),
     }
     return performIn(
-      { ...yardWorld(), records: { [WORKROOM]: rooms } as never },
+      { ...yardWorld(), records: { [WORKROOM.id]: rooms } as never },
       opts.action ?? "@matomezu/base:refresh-request",
       { type: "@matomezu/drawing:drawing", title: "Handoff" },
       undefined,
@@ -306,7 +307,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     if (!start.ok) throw new Error("refused")
     expect(start.refreshRequest?.text).toContain("start your current work")
     expect(start.refreshRequest?.text).not.toContain("given again")
-    expect(start.records).toEqual([{ subject: WORKROOM, id: "r2", record: room("r2") }])
+    expect(start.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2") }])
     const wait = ask({ afterSwitch: "wait" })
     if (!wait.ok) throw new Error("refused")
     expect(wait.refreshRequest?.text).toContain("given again")
@@ -315,7 +316,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
   test("書けたら、同じ書き込みでワークルームの引継ぎ対象チケットを外す（ほかの物は残す）", () => {
     const done = ask()
     if (!done.ok) throw new Error("refused")
-    expect(done.records).toEqual([{ subject: WORKROOM, id: "r2", record: room("r2") }])
+    expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2") }])
   })
 
   test("ほかのアクションでは、引継ぎ対象チケットのワーカーブックに書けない（worker-page-add は自分のワークルームのブックに書く）", () => {
@@ -323,7 +324,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     const direct = performIn(
       {
         ...yardWorld(),
-        records: { [WORKROOM]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1") }) } } as never,
+        records: { [WORKROOM.id]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1") }) } } as never,
       },
       "@matomezu/base:page-add",
       { type: "@matomezu/drawing:drawing", title: "x" },
@@ -336,7 +337,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
   // r1 の AI が、引継ぎ対象チケットを持たず、今の作業（work）が r1 自身の作業のとき
   const askOnWork = (work: boolean) =>
     performIn(
-      { ...yardWorld(), records: { [WORKROOM]: { r1: room("r1", work ? { work: roomKey("r1") } : {}) } } as never },
+      { ...yardWorld(), records: { [WORKROOM.id]: { r1: room("r1", work ? { work: roomKey("r1") } : {}) } } as never },
       "@matomezu/base:refresh-request",
       { type: "@matomezu/drawing:drawing", title: "Handoff" },
       undefined,
@@ -358,7 +359,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
       {
         ...yardWorld(),
         records: {
-          [WORKROOM]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1"), work: roomKey("r2") }) },
+          [WORKROOM.id]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1"), work: roomKey("r2") }) },
         } as never,
       },
       "@matomezu/base:refresh-request",
@@ -368,7 +369,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     )
     expect(lineupOf(done)).toEqual(["p1", expect.any(String)])
     if (!done.ok) throw new Error("refused")
-    expect(done.records).toEqual([{ subject: WORKROOM, id: "r2", record: room("r2", { work: roomKey("r2") }) }])
+    expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2", { work: roomKey("r2") }) }])
   })
 
   test("引継ぎ対象チケットも今の作業も無ければ、ワークルーム自身のワーカーブックに書き、文はワークルームの名前で呼ぶ", () => {
@@ -383,13 +384,13 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     const done = ask({ gone: true })
     if (!done.ok) throw new Error("refused")
     expect(lineupOf(done)).toBeUndefined()
-    expect(done.records).toEqual([{ subject: WORKROOM, id: "r2", record: room("r2") }])
+    expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2") }])
     expect(done.refreshRequest?.text).toContain("The handoff page of your workroom r2 is page")
     expect(done.refreshRequest?.text).not.toContain("given again")
     const byUser = performIn(
       {
         ...yardWorld(),
-        records: { [WORKROOM]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1") }) } } as never,
+        records: { [WORKROOM.id]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1") }) } } as never,
       },
       "@matomezu/base:refresh-request",
       { type: "@matomezu/drawing:drawing", title: "x" },

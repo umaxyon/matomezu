@@ -11,11 +11,12 @@ import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { TICKETS_HISTORY } from "../../web/src/plugins/base/library/backyards"
 import { placedInBackyard } from "../../web/src/plugins/base/participant/placed-in-backyard"
 import { withBook } from "../../web/src/plugins/base/utils/with-book"
-import { roomKey, WORKROOM, yardCtx, yardWorld } from "../backyard"
+import { roomKey, yardCtx, yardWorld } from "../backyard"
 import { CORE_CATALOG } from "../support"
 
 const PARTICIPANT = "@matomezu/base:participant"
 
+import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { drawingPage, testBook } from "../lineup"
 
 test("バックヤードのブックは、書庫が対象のアクションでもブックが対象のアクションでも、利用者も名前を変えられない。中のページの名前は変えられる", () => {
@@ -53,13 +54,13 @@ test("書庫が対象のアクションは、readsSubjects に書いた種類の
     target: "library",
     permissionScope: "unknown",
     args: z.strictObject({}),
-    readsSubjects: () => [WORKROOM],
+    readsSubjects: () => [WORKROOM.id],
     run: (library: Library, _args: unknown, ctx: ActionContext) => ({
       next: library,
       result: [
-        ctx.record?.(WORKROOM, "r1"),
+        ctx.record?.(WORKROOM.id, "r1"),
         ctx.record?.(PARTICIPANT, "p1"),
-        ctx.find?.(WORKROOM, []).length,
+        ctx.find?.(WORKROOM.id, []).length,
         ctx.find?.(PARTICIPANT, []).length,
       ],
     }),
@@ -71,7 +72,7 @@ test("書庫が対象のアクションは、readsSubjects に書いた種類の
     controlCenters: new Map([[BUILTIN_CONTROL_CENTER, { ...center, actions: [...center.actions, id] }]]),
   } as unknown as CoreCatalog
   const room = { id: "r1", name: "r1", bird: "sparrow", createdAt: "2026-11-22T00:00:00.000Z" }
-  const world = { ...yardWorld(), records: { [WORKROOM]: { r1: room }, [PARTICIPANT]: { p1: { id: "p1" } } } }
+  const world = { ...yardWorld(), records: { [WORKROOM.id]: { r1: room }, [PARTICIPANT]: { p1: { id: "p1" } } } }
   const done = performIn(world as never, id, {}, undefined, yardCtx(USER, { catalog }))
   expect(done).toMatchObject({ ok: true, result: [room, "none", 1, 0] })
 })

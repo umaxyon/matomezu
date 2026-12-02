@@ -8,7 +8,7 @@ import { ownSettings } from "../../../../web/src/plugins/base/book-settings"
 import { linesOf } from "../../../../web/src/plugins/items/line/placed"
 import { ALIGN_MARGIN } from "../../../../web/src/plugins/page-types/flowchart/actions"
 import { BOX, placeBox } from "../../../boxes"
-import { flowchart } from "./support"
+import { flowchart } from "../../../flowchart-screen"
 
 afterEach(cleanup)
 

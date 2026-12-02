@@ -8,11 +8,11 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { drawingPage, testBook } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
-const WORKROOM = "@matomezu/base:workroom"
 const YARD = backyardIdOf(TICKETS_HISTORY.id)
 type Done = PerformedIn & { result?: Record<string, string> }
 
@@ -61,7 +61,7 @@ function setup() {
         lineup: [
           { kind: "book", id: "b1", workKey: { subject: A("ticket"), id: t1 } },
           { kind: "book", id: "b2", workKey: { subject: A("ticket"), id: t2 } },
-          { kind: "book", id: "own", workKey: { subject: WORKROOM, id: room } },
+          { kind: "book", id: "own", workKey: { subject: WORKROOM.id, id: room } },
         ],
       },
     } as never,
