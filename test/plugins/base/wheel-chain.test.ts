@@ -1,4 +1,4 @@
-// ホイールを受ける物（base の stage/wheel-chain.ts）: 一続きの回しは始めに決めた物が受け、手を止めてから回すと決め直す
+// ホイールを受ける物（base の stage/wheel-chain.tsx）: 一続きの回しは始めに決めた物が受け、手を止めてから回すと決め直す
 import { expect, test } from "bun:test"
 import { scrollsToward, WHEEL_GAP, wheelTaker } from "../../../web/src/plugins/base/stage/wheel-chain"
 

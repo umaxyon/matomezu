@@ -1,7 +1,8 @@
 // 背景の印刷「必ず」: 可変ページで、中身の外枠の外にある背景だけの印刷区画も、印刷プレビューに並ぶ（「中身があれば」では並ばない）
 import { drawingPage, testBook, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 const farEllipse = {
   id: "far",
@@ -38,7 +39,7 @@ const bookWith = (print?: "always") =>
 test.describe("必ず", () => {
   test.use({ books: [bookWith("always")] })
   test("背景だけの印刷区画も印刷プレビューに並び、背景が描かれる", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await pickFromMenu(page, "印刷プレビュー")
     await expect(page.locator("[data-sheet]")).toHaveCount(4)
     await expect(page.locator("[data-sheet]").nth(3).locator("svg").first()).toBeVisible() // 右下の印刷区画の背景の楕円
@@ -48,7 +49,7 @@ test.describe("必ず", () => {
 test.describe("中身があれば", () => {
   test.use({ books: [bookWith()] })
   test("背景だけの印刷区画は並ばない", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await pickFromMenu(page, "印刷プレビュー")
     await expect(page.locator("[data-sheet]")).toHaveCount(1)
   })

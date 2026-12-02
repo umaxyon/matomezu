@@ -14,7 +14,7 @@ import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
 // ホストが知らせる有効のプラグイン 1 つと、ほかのホストについてホストに頼む事（プラグインのフックが受け渡す形）
-export type { EnabledPlugin, HostRequest } from "../store/state"
+export type { EnabledPlugin, HostRequest } from "../store/host-state"
 
 interface MatomezuContext {
   store: MatomezuInstance

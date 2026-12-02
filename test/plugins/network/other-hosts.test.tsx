@@ -7,7 +7,7 @@ import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { PAIRED_HOST, PAIRING_REQUEST } from "../../../web/src/plugins/network"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import type { HostPairing, HostRequest, PeerLive } from "../../../web/src/store/state"
+import type { HostPairing, HostRequest, PeerLive } from "../../../web/src/store/host-state"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 

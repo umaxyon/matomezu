@@ -24,7 +24,7 @@ import * as api from "../web/src/plugin-entry/index"
 import * as ui from "../web/src/plugin-entry/ui"
 import * as plugin from "../web/src/plugins/base"
 import type { MarkdownBlock } from "../web/src/plugins/base/markdown/parse"
-import type { PaperPatch } from "../web/src/plugins/base/page-tabs/PaperControls"
+import type { PaperPatch } from "../web/src/plugins/base/pages/PaperControls"
 import type { PageProblem } from "../web/src/plugins/base/pages/page-problems"
 import type { PrintMeasureProps, PrintSheetProps } from "../web/src/plugins/base/print-preview/PrintPreviewView"
 import type { Run } from "../web/src/plugins/base/text/rich"
@@ -156,6 +156,7 @@ test("matomezu が出す名前", () => {
     "SCRAP_AREA_AI",
     "SCRAP_SCALE_MAX",
     "SCRAP_SCALE_TOO_SMALL",
+    "SCREEN_TOGGLE",
     "SENT_TO_HOST",
     "SOFT_BREAK",
     "STRETCH_BOTH",
@@ -242,7 +243,6 @@ test("matomezu が出す名前", () => {
     "hasOpenedPage",
     "inPaper",
     "inPlaceText",
-    "inTextAssist",
     "isAI",
     "isAdminActor",
     "isChosenAdminWorkroomIn",
@@ -565,6 +565,7 @@ test("matomezu/ui が出す名前", () => {
     "defineWorkspace",
     "dividerClass",
     "highlightCode",
+    "inTextAssist",
     "inlineClass",
     "markdownDocumentOnSkin",
     "modPressed",

@@ -9,20 +9,11 @@
 // - マークダウン: 原文 1000・3000・5000 行のページを左右に並べて開き直すまで・ソースのペインの末尾と先頭に書く・ソースのペインをホイールでスクロールする（描いた文書が付いて行く）のを測る
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
-import {
-  BOOK_SCREEN_URL,
-  bookScreenUrl,
-  CONTROL_CENTER_URL,
-  expect,
-  joinedAiAuth,
-  type Page,
-  stagesUrl,
-  test,
-  urlStages,
-} from "../fixtures"
+import { expect, joinedAiAuth, type Page, test } from "../fixtures"
 import { TO_TEXT_END, TO_TEXT_START } from "../helpers/keys"
 import { openLibraryScreen } from "../helpers/library"
 import { storedRecords } from "../helpers/stored"
+import { bookScreenUrl, CONTROL_CENTER_URL, openFirstBook, stagesUrl, urlStages } from "../helpers/url"
 import { BOX_SIZE, boxAt, dirBook, gridBook, markdownBook, namedGridBook, PAGE, treeBook } from "./books"
 import { awaitItems, installProbe, readyAt, startRecording, stopRecording } from "./probe"
 
@@ -204,7 +195,7 @@ for (const o of OTHERS)
 
 test("アクション: AI の入口から箱と線を 300 まで足す", async ({ page, request }) => {
   const headers = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const perform = async (body: Record<string, unknown>) => {
     const start = performance.now()
     const res = await request.post("/api/ai/perform", { headers, data: body })

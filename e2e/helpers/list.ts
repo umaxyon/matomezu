@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { pickFooterMenuTool } from "./footer-menu"
+import { items } from "./paper"
 
 // リストを置こうとして紙の (x, y) で押し、追加のダイアログでキャプションを入れて追加する
 export async function addList(page: Page, caption: string) {
@@ -10,7 +11,7 @@ export async function addList(page: Page, caption: string) {
   await dialog.getByLabel("キャプション", { exact: true }).fill(caption)
   await dialog.getByRole("button", { name: "追加" }).click()
   await expect(dialog).toBeHidden()
-  return page.locator("[data-item]", { hasText: caption })
+  return items(page).filter({ hasText: caption })
 }
 
 export async function addRow(page: Page, list: ReturnType<Page["locator"]>, caption: string, body = "") {

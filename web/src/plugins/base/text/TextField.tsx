@@ -19,17 +19,9 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import { useTextAssist } from "./assist"
+import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
 import styles from "./TextField.module.css"
-import {
-  bindAssistArea,
-  bindTextTarget,
-  type FieldRange,
-  fieldCaretRect,
-  insertIntoField,
-  newTextTargetKey,
-  type TextTarget,
-  widenedBy,
-} from "./text-target"
+import { bindAssistArea, type FieldRange, fieldCaretRect, insertIntoField, widenedBy } from "./text-target"
 
 type FieldElement = HTMLInputElement | HTMLTextAreaElement
 

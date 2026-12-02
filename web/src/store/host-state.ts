@@ -1,0 +1,201 @@
+// 常駐だけが持つホストの様子の形: 新しい版の確かめ・ホストどうしの入口（ファイアウォール・WSLプロキシ・LAN の画面の入口）・画面 cookie を持つブラウザ・ペアリングしたホストと見つけたホスト・プラグインの版・承認待ちの AI 間メッセージと、ほかのホストについてホストに頼む事
+
+// 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
+// checkedAt は最後に聞けた時刻、askedAt は管理者に更新を頼んだ時刻（ISO 8601 の UTC）
+export interface UpdateStatus {
+  state: "unchecked" | "current" | "newer" | "dev"
+  version: string
+  latest?: string
+  checkedAt?: string
+  askedAt?: string
+}
+
+// ホストどうしの入口の様子: hostId はこのホストの id（鍵の指紋）、name はホスト名（設定か、無ければ OS のホスト名 osHostName）、
+// open は入口が開いているか（port と、待ち受けアドレスの番地 addrs）、wsl は WSL で動いているか、failed は開こうとして開けなかったときの理由、
+// wslProxy は WSLプロキシの様子と wslProxyAddrs はその待ち受けアドレスの番地（NAT の WSL で入口が開いているときだけ）、
+// firewall は Windows のファイアウォールの規則の様子（Windows で直に動き、つなぐが入のときだけ。許可している間だけ入口を開く）、
+// connect は入口がどちらの「ほかのホストとつなぐ」に合わせ終えたか（無ければ切）
+// （port-in-use は覚えたポート port がほかに使われていた、listen はそのほか。覚えたポートは取り直さない。足してもらったファイアウォールの規則や相手が覚えた番号を壊さないため）
+export interface HostStatus {
+  hostId: string
+  name: string
+  osHostName: string
+  open: boolean
+  port?: number
+  addrs?: readonly string[]
+  wsl?: boolean
+  failed?: "port-in-use" | "listen"
+  wslProxy?: WslProxyState
+  wslProxyAddrs?: readonly string[]
+  firewall?: FirewallState
+  connect?: boolean
+  screen?: LanScreenStatus
+}
+
+// LAN の画面の入口（ほかのマシンのブラウザから画面を使う入口）の様子: open は開いているか、port はそのポート、addrs はほかのマシンのブラウザが開く番地（開いているときだけ。
+// NAT の WSL では WSLプロキシが待つ Windows の番地）、failed は開けなかった理由、firewall はそのポートの規則の様子（規則を見る常駐で、ほかのマシンのブラウザから使うが入のときだけ）、
+// wslProxy は WSLプロキシがそのポートで待つ様子（NAT の WSL で開いているときだけ）
+export interface LanScreenStatus {
+  open: boolean
+  port?: number
+  addrs?: readonly string[]
+  failed?: "port-in-use" | "listen"
+  firewall?: FirewallState
+  wslProxy?: WslProxyState
+}
+
+// 画面コード（code）と、使える期限（expiry。ISO の時刻）
+export interface BrowserCode {
+  code: string
+  expiry: string
+}
+
+// 画面 cookie を持つブラウザ 1 つ: id（取り消すときに渡す）、browser・os は User-Agent から決めた名前（分からなければ無い）、from はコードを受けた番地（このマシンなら無い）、
+// used は最後に使った時刻（ISO）、current は頼んだブラウザ自身か
+export interface BrowserListed {
+  id: string
+  browser?: string
+  os?: string
+  from?: string
+  used: string
+  current: boolean
+}
+
+// Windows のファイアウォールの規則の様子: allowed は規則がそろって効いている、absent は matomezu の規則が無い（許可していない）、
+// ineffective は許可しようとしたがつなげない（UAC が通らない・PC の設定で効かない など。理由は分けない）
+type FirewallState = "allowed" | "absent" | "ineffective"
+
+// WSLプロキシ（NAT の WSL の常駐が Windows で立てる matomezu）の様子: starting は立てている（終わって立て直しを待つ間も）、
+// not-listening は版を確かめ合ったが Windows の LAN で待っていない（許可する前。規則は読み書きできる）、running は Windows の LAN で待っている、
+// unavailable は立たない（Windows に matomezu が無い・古い）、update-windows・update-this はやり取りの版が合わない（古い方を更新する）、
+// port-in-use は Windows でそのポートがほかに使われている、listen は Windows で待てない（そのほか）、stopped は版を確かめ合ったあとで終わり、立て直しも使い切った
+type WslProxyState =
+  | "starting"
+  | "not-listening"
+  | "running"
+  | "unavailable"
+  | "update-windows"
+  | "update-this"
+  | "port-in-use"
+  | "listen"
+  | "stopped"
+
+// ペアリングしたホストの、常駐だけが持つ様子: state はつながりの様子（確かめた時点で）、addr は待ち受けアドレス（番地:ポート）、
+// reverseOnly は相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）、
+// name と userName は相手の今のホスト名と利用者名（つながったときに聞いた物）、
+// label はホストエイリアス（常駐が組む。利用者名@ホスト名とホスト id の頭）、userLabel は参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）、
+// acceptsPluginMessages は相手がこのホストからのプラグインメッセージを許可しているか、enabledPlugins は相手の有効のプラグインの id と版（どちらも、つながっていて写しのあるときだけ）
+export interface PeerLive {
+  hostId: string
+  label: string
+  userLabel: string
+  state: "connected" | "unreachable" | "key-mismatch" | "update-this" | "update-that"
+  workrooms?: readonly {
+    name: string
+    activity: "working" | "idle" | "unknown"
+    alive: "alive" | "lapsed" | "unknown" // そこにいる AI が生きているか（分からなければ unknown）
+  }[]
+  addr?: string
+  reverseOnly?: boolean
+  name?: string
+  userName?: string
+  avatar?: string // 相手のアバターのアセットの id（ペアリングしたホストのレコードの物。無ければ送られない）
+  acceptsPluginMessages?: boolean
+  enabledPlugins?: readonly EnabledPlugin[]
+  heldMessages?: readonly { id: string; from: string; to: string; gist: string; sentAt: string }[]
+}
+
+// 有効のプラグイン 1 つ: id と、プラグインの版（追加プラグインは matomezu.json の version、ビルトインプラグインは常駐の版。semver とは限らない）
+export interface EnabledPlugin {
+  id: string
+  version: string
+}
+
+// このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）、
+// problems は設定画面の追加プラグインの行に出す問題（常駐が送らなければ無い）。
+// どれも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない（problems の読めない物は、手元の読めない物のフォルダにある物だけ数える）
+export interface HostPlugins {
+  enabled: readonly EnabledPlugin[]
+  versions: Readonly<Record<string, string>>
+  problems?: PluginProblems
+}
+
+// 設定画面の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
+// 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン・依存先が足りないプラグインごとの足りない依存先（利用者が無効にしたプラグインの物は入らない）
+export interface PluginProblems {
+  dropped: readonly { id?: string; folder: string }[]
+  owners: Readonly<Record<string, readonly string[]>>
+  warned: readonly string[]
+  unmet?: Readonly<Record<string, readonly UnmetDependency[]>>
+}
+
+// 足りない依存先 1 つ: kind は訳（missing 足されていない・off 無効・version 版が範囲に合わない・cycle 依存が輪になっている）。
+// dependency は依存先の id（輪のときは無い）、range と version は版が合わないときの、書いた範囲と依存先の版
+export interface UnmetDependency {
+  kind: "missing" | "off" | "version" | "cycle"
+  dependency?: string
+  range?: string
+  version?: string
+}
+
+// mDNS で見つけた、ペアリングしていないホスト（相手が名乗ったまま）。label は出す名前（常駐が組む。ホスト名を名乗っていなければ空）、addr は待ち受けアドレス（番地:ポート）
+export interface FoundHost {
+  hostId: string
+  name: string
+  userName: string
+  label: string
+  addr: string
+}
+
+// 受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
+interface PairingRequestLabel {
+  request: string
+  label: string
+}
+
+// このホストが頼んでいるペアリングの様子: asking は相手に届けている所、waiting は相手の利用者の答えを待っている所（code は接続確認コード）、
+// accepted・declined・timed-out は相手の答え、unreachable は届かなかった、refused は相手が受けなかった（reason は相手の理由。self は自分自身）、key-mismatch は 2 回目で鍵が変わった
+export interface HostPairing {
+  phase: "asking" | "waiting" | "accepted" | "declined" | "timed-out" | "unreachable" | "refused" | "key-mismatch"
+  addr: string
+  hostId?: string
+  name?: string
+  userName?: string
+  label?: string // 出す名前（常駐が組む。相手が名乗ってから）
+  code?: string
+  reason?: string
+}
+
+// ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・受け付け中のペアリングの頼みに出す名前・頼んでいるペアリング
+export interface HostPeers {
+  paired: readonly PeerLive[]
+  found: readonly FoundHost[]
+  requests: readonly PairingRequestLabel[]
+  pairing?: HostPairing
+}
+
+// 承認待ちの AI 間メッセージ 1 通（ほかのホストから届いた物。常駐だけが持つ）。receiver は送り先の参加者 id、
+// senderRoom は送り手のワークルームの名前、senderHost は送り手のホスト id で senderHostName はそのホストエイリアス
+export interface PendingMessage {
+  id: string
+  receiver: string
+  senderRoom: string
+  senderHost: string
+  senderHostName: string
+  body: string
+  at: string
+}
+
+// ほかのホストについてホストに頼む事: pair は addr（番地:ポート）のホストにペアリングを頼む（manual は利用者が手で入れたか）、end-pairing は頼んでいるのをやめる（終わった様子も消す）、
+// check はペアリングしたホストとつながっているか確かめる、discover は mDNS で今すぐ問う、repick-port は覚えたポートが使われているとき別の番号で開き直す（repick-screen-port は LAN の画面の入口の分）、
+// restart-wsl-proxy は止まった WSLプロキシを立て直す
+export type HostRequest =
+  | { kind: "pair"; addr: string; manual: boolean }
+  | { kind: "end-pairing" }
+  | { kind: "check" }
+  | { kind: "discover" }
+  | { kind: "repick-port" }
+  | { kind: "repick-screen-port" }
+  | { kind: "restart-wsl-proxy" }
+  | { kind: "firewall"; allow: boolean }
+  | { kind: "drop-held"; host: string; id: string }

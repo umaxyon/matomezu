@@ -28,7 +28,8 @@ import { usePlacedBubble } from "../utils/use-placed-bubble"
 import styles from "./assist.module.css"
 import { TEXT_ASSISTS, TEXT_SUGGESTERS } from "./assist-slots"
 import { TEXT_ASSIST_STATE } from "./assist-state"
-import { bindAssistArea, staysWithTarget, type TextTarget } from "./text-target"
+import type { TextTarget } from "./focus"
+import { bindAssistArea, staysWithTarget } from "./text-target"
 
 // 補助のパネルが受け取る物: 字を挿す入力Form と、閉じる関数
 export interface TextAssistPanelProps {
@@ -95,7 +96,7 @@ interface Shown extends Suggestions {
 }
 
 // 入力Form の側で補助を描くフック。target は補助から見た入力Form（まだ描いていなければ null）。焦点の受け渡しもここで持つ:
-// 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側のハンドラ given は、焦点が入力Form と補助（名乗った所。text-target.ts）の外へ移ったときにだけ呼ぶ
+// 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側のハンドラ given は、焦点が入力Form と補助（名乗った所。text-target.tsx）の外へ移ったときにだけ呼ぶ
 // （補助へ移って戻っても呼ばない。補助から外へ移ったら、そこで onBlur を呼んで補助を閉じる）。
 // buttons は補助を開くボタンの並び（呼ぶ側が焦点のある間に置く）、overlay は開いた補助と入力サジェスト（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
 // 呼ぶ側は、打つたびに refresh を、書く所を動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ

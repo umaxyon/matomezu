@@ -1,23 +1,17 @@
 // ブックの外のバインダ（書庫ホームに直に置いたスライドのバインダ）を、ステージで開く
-import { BOOK_SCREEN_DEF, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
+import { SLIDE, testBinder, testPage } from "../test/lineup"
+import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
-import { leftPanel } from "./helpers/outbox"
+import { leftSidePanel } from "./helpers/side-panel"
+import { BOOK_SCREEN_DEF, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
-const slide = (id: string, title: string) => ({
-  kind: "page",
-  id,
-  type: "@matomezu/slide-page:slide",
-  title,
-  paper: "@matomezu/base:a4",
-  orientation: "landscape",
-})
-const BINDER = {
-  kind: "binder",
-  id: "n1",
-  title: "発表スライド",
-  pageType: "@matomezu/slide-page:slide",
-  lineup: [slide("n1a", "表紙"), slide("n1b", "本題")],
-}
+const BINDER = testBinder(
+  "n1",
+  "発表スライド",
+  SLIDE,
+  testPage(SLIDE, "n1a", { title: "表紙" }),
+  testPage(SLIDE, "n1b", { title: "本題" }),
+)
 
 test.use({ outsidePages: [BINDER] })
 
@@ -93,7 +87,7 @@ test("ブックの外のバインダのページ一覧から切り抜くと、�
   await cut.getByRole("button", { name: "トレイに入れる" }).click()
   await expect(cut).toBeHidden()
   // 開いたスクラップトレイの行は、バインダの名前を前に付けてページを言う
-  await expect(leftPanel(page).locator("[data-scrap-row]")).toHaveText([/発表スライド › 本題/])
+  await expect(leftSidePanel(page).locator("[data-scrap-row]")).toHaveText([/発表スライド › 本題/])
 })
 
 test("ブックの外のバインダの歯車は「スライドの設定」を開き、名前と向きを変えられる。削除は出ない", async ({ page }) => {

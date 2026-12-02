@@ -5,7 +5,7 @@ import { PendingBalloon } from "../../../web/src/plugins/base/participant/Pendin
 import { PendingMessageDialog } from "../../../web/src/plugins/base/participant/PendingMessageDialog"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import type { PendingMessage } from "../../../web/src/store/state"
+import type { PendingMessage } from "../../../web/src/store/host-state"
 import { DialogViewScope } from "../../../web/src/ui/dialog-view-scope"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 

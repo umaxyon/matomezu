@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import type { UnreadableItem } from "../../../web/src/core/folders-unreadable"
 import { droppedRowsOf, rowProblemsOf } from "../../../web/src/plugins/base/settings/enabled-plugins"
-import type { PluginProblems } from "../../../web/src/store/state"
+import type { PluginProblems } from "../../../web/src/store/host-state"
 
 const item = (id: string, kind: string): UnreadableItem =>
   ({ id, row: {}, ref: { entry: { kind, id }, code: "W027" } }) as unknown as UnreadableItem
