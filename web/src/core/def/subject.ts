@@ -70,7 +70,7 @@ export interface RecordKeyDef<Rec = never> {
 }
 
 // 索引キーの宣言の組（名前 → 宣言）
-export type SubjectKeys<Rec = never> = Readonly<Record<string, RecordKeyDef<Rec>>>
+type SubjectKeys<Rec = never> = Readonly<Record<string, RecordKeyDef<Rec>>>
 // 名前 → 値の型（text か number）の組と、レコードの形 R から、索引キーの宣言の組の型を作る（kit.defineSubject が、書いた宣言から値の型だけを読み取るのに使う）
 export type KeysOfTypes<Kt extends Readonly<Record<string, RecordKeyDef["type"]>>, R extends z.ZodObject> = {
   readonly [N in keyof Kt]: {

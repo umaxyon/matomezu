@@ -173,10 +173,9 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
     `コピー${keyLabel("Mod+C")}`,
     "貼り付け",
     "削除Delete",
-    "AIに伝える",
   ])
   await expect(menu.getByRole("menuitem", { name: "削除" }).locator("kbd")).toHaveText("Delete")
-  await expect(menu.locator("hr")).toHaveCount(3)
+  await expect(menu.locator("hr")).toHaveCount(2)
   await expect(items(page).filter({ hasText: "一" })).toHaveAttribute("data-selected", "true")
   await expect(second).toHaveAttribute("data-selected", "false")
   await menu.getByRole("menuitem", { name: "設定" }).click()

@@ -65,9 +65,3 @@ export type SettingOwner = { pageType: string } | "outermost" | "user"
 export type DefaultedSettingDef<S extends z.ZodType = z.ZodType, Tt extends string = MessageKey> = SettingDef<S, Tt> & {
   default: z.output<S>
 }
-
-export function defineSetting<const Id extends string, S extends z.ZodType>(
-  def: SettingDef<S> & { id: Id },
-): SettingDef<S> & { id: Id } {
-  return def
-}

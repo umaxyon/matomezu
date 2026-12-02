@@ -12,7 +12,7 @@ import { captionLines } from "./size"
 type ArtProps = ItemProps<typeof PERSON.item.id>
 
 // 絵の SVG（ビューとアイコンが共に使う）
-export function PictureSvg({ picture, className }: { picture: Picture; className?: string }) {
+function PictureSvg({ picture, className }: { picture: Picture; className?: string }) {
   const { w, h } = picture.size
   return (
     <svg className={className} viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">

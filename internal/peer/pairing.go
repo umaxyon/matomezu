@@ -21,9 +21,6 @@ import (
 // PairingWait は、B が利用者の答えを待ついちばん長い時間（A は、これに余裕を足して待つ）
 const PairingWait = 2 * time.Minute
 
-// PairingPath は、ペアリングの頼みの口
-const PairingPath = "/peer/v1/pairing"
-
 // PairingCommit は、A の 1 回目の頼み
 type PairingCommit struct {
 	Step     string `json:"step"` // "commit"

@@ -1,7 +1,7 @@
-// 右の下のワークルームの枠: 選んでいる参加者の鳥・名前・管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）・情報（最終アクセス・ブランチ（あれば）・model・os・インターフェース（あれば）・
-// matomezu の更新（起動し直さないと会話に入らないときだけ。（？）に直し方））・カレントチケット・チケット履歴。
-// 情報の列の右下に、引継ぎページを書いて会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columnsに置かれたウィジェットの列（カレントチケット・チケット履歴など）が並ぶ。
-// ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
+// 右の下のワークルームの枠: 選んでいるワークルームの参加者の鳥・名前・matomezu の更新（起動し直さないと会話に入らないときだけ。（？）に直し方）・
+// 管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）と、情報（最終アクセス・ブランチ（あれば）・モデル・環境・インターフェース（あれば））。
+// 情報の列の右下に、引継ぎページを書いて会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columns に置かれたウィジェットの列が並ぶ。
+// 空室なら、名前と（空室）と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../plugin-api/ui"
 import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../base"
 import { CrownIcon, Elapsed, IconButton, Panel, Tip, useWorkroomActions } from "../base/ui"

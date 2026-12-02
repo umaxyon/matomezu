@@ -29,7 +29,6 @@ export const NEW_CHOICES = z
 export const QUESTION_TEXT = z.string().trim().min(1)
 
 const OPTION = NEW_OPTION.extend({ id: z.string().min(1) })
-export type QuestionOption = z.output<typeof OPTION>
 
 export const CHOICES = z
   .strictObject({ pick: z.enum(["one", "many"]), options: z.array(OPTION).min(2) })
@@ -37,7 +36,7 @@ export const CHOICES = z
 export type QuestionChoices = z.output<typeof CHOICES>
 
 // 受けた選択肢 choices に id を振った物
-export const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => string): QuestionChoices => ({
+const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => string): QuestionChoices => ({
   pick: choices.pick,
   options: choices.options.map(o => ({ id: makeId(), ...o })),
 })

@@ -23,7 +23,7 @@ export {
   PAPER_PASTE_AT,
   PAPER_PASTE_CLIPBOARD,
 } from "./copy-paste"
-export { type Came, DIRS, type Dir } from "./drag"
+export type { Came } from "./drag"
 export {
   dragging,
   dragHolders,
@@ -37,9 +37,7 @@ export {
 } from "./items"
 export {
   lifted,
-  type Press,
   pressSelection,
-  sameLevel,
   shapesIn,
   sweptBox,
   sweptItems,

@@ -33,7 +33,7 @@ import {
 import { WorkroomFooter } from "./WorkroomFooter"
 import { WorkroomLeaveDialog } from "./WorkroomLeaveDialog"
 
-export const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
+const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
   id: kit.name("screen"),
   slots: [CONTROL_CENTER_SCREEN.id],
   opens: [
@@ -49,7 +49,7 @@ export const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
 })
 
 // コンテンツエリアに出す画面（スロット content-areas に置く。並びは既定の UI マッピングで、郵便箱・書庫・プロジェクト）
-export const PROJECTS_AREA_WIDGET = defineWidget({
+const PROJECTS_AREA_WIDGET = defineWidget({
   id: PROJECTS_AREA,
   slots: [CONTENT_AREAS],
   opens: [PROJECTS],
@@ -62,7 +62,7 @@ export const PROJECTS_AREA_WIDGET = defineWidget({
   view: ProjectsArea,
 })
 
-export const LIBRARY_AREA_WIDGET = defineWidget({
+const LIBRARY_AREA_WIDGET = defineWidget({
   id: LIBRARY_AREA,
   slots: [CONTENT_AREAS],
   contextMenus: [...LIBRARY_CONTEXT_MENUS],
@@ -71,14 +71,14 @@ export const LIBRARY_AREA_WIDGET = defineWidget({
 })
 
 // フッタフレームに出す、選んでいる物の詳しい所（スロット footer-frames に置く）
-export const WORKROOM_FOOTER_WIDGET = defineWidget({
+const WORKROOM_FOOTER_WIDGET = defineWidget({
   id: WORKROOM_FOOTER,
   slots: [FOOTER_FRAMES],
   opens: [PICKED_DETAIL, WORKROOM_COLUMNS],
   view: WorkroomFooter,
 })
 
-export const MAILBOX_AREA_WIDGET = defineWidget({
+const MAILBOX_AREA_WIDGET = defineWidget({
   id: MAILBOX_AREA,
   slots: [CONTENT_AREAS],
   opens: [MAIL_ACTIONS, MAIL_MARK],
@@ -94,7 +94,7 @@ export const MAILBOX_AREA_WIDGET = defineWidget({
 // スロット content-areas に置く物の、利用者パネルのボタンの名前（文言の鍵）と絵と、フッタフレームに出すウィジェット（スロット footer-frames に置いた物の id。書かなければフッタフレームを出さず、コンテンツエリアの全部を使う）。
 // command は、その画面に替えるコマンド（書けば、ボタンの吹き出しにそのコマンドに効いているキーを添える）。
 // 画面いっぱいを使う間（最大化）は、useControlCenterMaximize で名乗る（左の列とフッタフレームが退く）
-export type ContentAreaTile = { title: MessageKey; icon: ReactNode; footer?: WidgetId; command?: CommandId }
+type ContentAreaTile = { title: MessageKey; icon: ReactNode; footer?: WidgetId; command?: CommandId }
 
 export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
   widgets: [

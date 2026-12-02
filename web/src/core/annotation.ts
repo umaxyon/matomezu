@@ -11,7 +11,7 @@ import type { ItemPage } from "./placed"
 import { type Settings, userSetting } from "./settings"
 import { type Warning, warning } from "./warnings"
 
-export const AnnotationSchema = z.object({
+const AnnotationSchema = z.object({
   id: z.string().min(1),
   annotation: z.string().min(1), // 種類の id
   anchors: z.tuple([z.string().min(1)], z.string().min(1)), // 結び付く物の id（1 つ以上）

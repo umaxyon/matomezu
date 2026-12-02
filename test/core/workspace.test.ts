@@ -104,16 +104,15 @@ describe("workspace", () => {
     const two = showPage(CORE_CATALOG, split(ws, "s2"), "s1", book, "p2")
     const both = mapStage(two, "s2", s => ({ ...s, opened: two.stages[0]!.opened }))
     const removed = { ...book, lineup: [p1] }
-    expect(followBook(CORE_CATALOG, both, removed).stages.map(s => shownPageId(s.opened ?? NOTHING_OPENED))).toEqual([
-      "p1",
-      "p1",
-    ])
+    expect(
+      followBook(CORE_CATALOG, both, removed, {}).stages.map(s => shownPageId(s.opened ?? NOTHING_OPENED)),
+    ).toEqual(["p1", "p1"])
     const a3 = { ...book, lineup: [p1, { ...p2, paper: "@matomezu/base:a3" }] }
-    expect(openedPageOf(followBook(CORE_CATALOG, both, a3).stages[0]!.opened).paper).toMatchObject({
+    expect(openedPageOf(followBook(CORE_CATALOG, both, a3, {}).stages[0]!.opened).paper).toMatchObject({
       status: "known",
       size: { w: 1587, h: 1123 },
     })
-    expect(followBook(CORE_CATALOG, both, book)).toBe(both)
+    expect(followBook(CORE_CATALOG, both, book, {})).toBe(both)
   })
 
   test("変わる前のブックを渡すと、開いていたページが無くなったときは隣のページ（後ろ、無ければ前）を開く", () => {
@@ -121,19 +120,19 @@ describe("workspace", () => {
     const three = { ...book, lineup: [page("p1"), page("p2"), page("p3")] }
     const at = (id: string) => showPage(CORE_CATALOG, ws, "s1", three, id)
     const without = (id: string) => ({ ...three, lineup: three.lineup.filter(p => p.id !== id) })
-    expect(shownPageId(followBook(CORE_CATALOG, at("p2"), without("p2"), three).stages[0]!.opened)).toBe("p3")
-    expect(shownPageId(followBook(CORE_CATALOG, at("p3"), without("p3"), three).stages[0]!.opened)).toBe("p2")
-    expect(shownPageId(followBook(CORE_CATALOG, at("p1"), { ...three, lineup: [] }, three).stages[0]!.opened)).toBe(
+    expect(shownPageId(followBook(CORE_CATALOG, at("p2"), without("p2"), {}, three).stages[0]!.opened)).toBe("p3")
+    expect(shownPageId(followBook(CORE_CATALOG, at("p3"), without("p3"), {}, three).stages[0]!.opened)).toBe("p2")
+    expect(shownPageId(followBook(CORE_CATALOG, at("p1"), { ...three, lineup: [] }, {}, three).stages[0]!.opened)).toBe(
       NO_PAGE,
     )
   })
 
   test("ブックの一覧が変わると、無くなったブックを開いていたステージは閉じる。1 つも残らなければ NO_STAGES_LEFT", () => {
     const two = split(ws, "s2")
-    const left = followLibrary(CORE_CATALOG, two, { books: {}, ...EMPTY })
+    const left = followLibrary(CORE_CATALOG, two, { books: {}, ...EMPTY }, {})
     expect(left === NO_STAGES_LEFT ? left : left.stages.map(s => s.opened)).toEqual([NOTHING_OPENED])
-    expect(followLibrary(CORE_CATALOG, ws, { books: {}, ...EMPTY })).toBe(NO_STAGES_LEFT)
-    expect(followLibrary(CORE_CATALOG, two, { books: { b1: book }, ...EMPTY })).toBe(two)
+    expect(followLibrary(CORE_CATALOG, ws, { books: {}, ...EMPTY }, {})).toBe(NO_STAGES_LEFT)
+    expect(followLibrary(CORE_CATALOG, two, { books: { b1: book }, ...EMPTY }, {})).toBe(two)
   })
 
   test("境目を動かすと左の幅の割合が変わり、端には寄り切らない。分割をやめても覚えていて、真ん中に戻せる", () => {
@@ -158,26 +157,26 @@ describe("workspace", () => {
     const stage = (w: ReturnType<typeof newWorkspace>) => w.stages[0]!
 
     test("ロックで今の道具が使えなくなり組の次の道具になると、その場の編集を終える", () => {
-      expect(toolOf(CORE_CATALOG, editing, "s1", { books: { b2: open }, ...EMPTY }, USER)).not.toBe(
-        toolOf(CORE_CATALOG, editing, "s1", { books: { b2: locked }, ...EMPTY }, USER),
+      expect(toolOf(CORE_CATALOG, editing, "s1", { books: { b2: open }, ...EMPTY, records: {} }, USER)).not.toBe(
+        toolOf(CORE_CATALOG, editing, "s1", { books: { b2: locked }, ...EMPTY, records: {} }, USER),
       )
-      const after = followBook(CORE_CATALOG, editing, locked, open)
+      const after = followBook(CORE_CATALOG, editing, locked, {}, open)
       expect(editingOf(stage(after))).toBe("none")
       expect(stage(after).selection).toEqual(["a"])
       // その場の編集の下書きも一緒に消える
       const drafted = mapStage(editing, "s1", s => previewEditing(s, { item: "a", props: {} }))
-      expect(editingDraftOf(stage(followBook(CORE_CATALOG, drafted, locked, open)))).toBe(NO_EDITING_DRAFT)
+      expect(editingDraftOf(stage(followBook(CORE_CATALOG, drafted, locked, {}, open)))).toBe(NO_EDITING_DRAFT)
     })
 
     test("ビジターの窓では、書く道具（ツリーの編集）は使えず、組の次の道具（ハンド）になる", () => {
-      const from = { books: { b2: open }, ...EMPTY }
+      const from = { books: { b2: open }, ...EMPTY, records: {} }
       expect(toolOf(CORE_CATALOG, toolEditing, "s1", from, USER)).toBe("@matomezu/tree:edit")
       expect(toolOf(CORE_CATALOG, toolEditing, "s1", from, VISITOR)).toBe("@matomezu/base:hand")
     })
 
     test("道具が替わらなければ、その場の編集は続く", () => {
       const renamed = { ...open, title: "木 2" }
-      expect(editingOf(stage(followBook(CORE_CATALOG, editing, renamed, open)))).toBe("test:edit")
+      expect(editingOf(stage(followBook(CORE_CATALOG, editing, renamed, {}, open)))).toBe("test:edit")
     })
 
     test("ブックの一覧が変わったときも、道具が替われば、その場の編集を終える", () => {
@@ -185,6 +184,7 @@ describe("workspace", () => {
         CORE_CATALOG,
         editing,
         { books: { b2: locked }, ...EMPTY },
+        {},
         { books: { b2: open }, ...EMPTY },
       )
       expect(after).not.toBe(NO_STAGES_LEFT)
@@ -205,7 +205,7 @@ describe("workspace", () => {
         setEditing(select(s, ["a"]), "test:edit"),
       )
       const follow = (page: typeof o1) => {
-        const after = followLibrary(CORE_CATALOG, outside, tables(page), tables(o1))
+        const after = followLibrary(CORE_CATALOG, outside, tables(page), {}, tables(o1))
         return after === NO_STAGES_LEFT ? after : editingOf(stage(after))
       }
       expect(follow({ ...o1, locked: true })).toBe("none")

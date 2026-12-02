@@ -62,7 +62,7 @@ export function keyLabel(key: string, mac: boolean): string {
 }
 
 // キーバインドの 1 行: キーをどの範囲で押したら、どのコマンドを呼ぶか（args はコマンドに渡す決まった値）
-export const KeyBindingSchema = z.strictObject({
+const KeyBindingSchema = z.strictObject({
   key: z.string().min(1),
   command: z.string().min(1),
   scope: z.string().min(1),

@@ -34,7 +34,7 @@ export const BASE_TARGETS: readonly string[] = ["library", "book", "page", "sett
 export type ActionTarget = keyof Subjects | SubjectId
 
 // AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）: 参加者を作る・受け入れ済みの参加者の頼み直しを書く
-export type JoinRole = "make-participant" | "rejoin-participant"
+type JoinRole = "make-participant" | "rejoin-participant"
 
 // 対象の定義の種類 T のレコード 1 件（形は定義の record）
 export type RecordOf<T extends string> = T extends keyof SubjectTable
@@ -49,7 +49,7 @@ export type SubjectData<T extends ActionTarget> = T extends keyof Subjects
     ? RecordOf<T> | "none"
     : never
 // アクションが返す新しい対象: 土台の対象はそのデータ、種類の対象は新しいレコードか、消すときの removed
-export type SubjectNext<T extends ActionTarget> = T extends keyof Subjects
+type SubjectNext<T extends ActionTarget> = T extends keyof Subjects
   ? Subjects[T]
   : T extends SubjectId
     ? RecordOf<T> | "removed"
@@ -124,7 +124,7 @@ export type RunContext = ActionContext & { delegate: ActionDelegate }
 // ブックかその並びと、その中のページの id（ページが対象のアクション）。書庫は手元の値にならない
 export type DelegatedSubject = StageLineup | { book: StageLineup; page: string }
 // 手元の値 S にアクションを行った後の値（ページが対象なら、ページを書き戻したブックかその並び）
-export type DelegatedNext<S extends DelegatedSubject> = S extends { book: infer B; page: string } ? B : S
+type DelegatedNext<S extends DelegatedSubject> = S extends { book: infer B; page: string } ? B : S
 
 // アクションデリゲートが行った答え: 行えば、行った後の値 next と run の結果 result と、run が振った id の数 newIds。
 // 断れば、そのわけ: unknown（無いアクションか、ブック・ページが対象でない）・no-page（ブックに無いページ）・bad-args（引数が形に合わない）・
@@ -168,7 +168,7 @@ export interface ReceiverDestination {
 }
 
 // 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。省けばこのホスト
-export interface AtHost {
+interface AtHost {
   hostId?: string
 }
 
@@ -241,7 +241,7 @@ export type Receives = "messages" | "undelivered"
 // レシーバーに送ってよいプラグイン: own は同じプラグインだけ、プラグインの id の並びは、その並びと同じプラグイン、any はどのプラグインでも。
 // 送ったプラグインは、そのレシーバーを名指した 1 通（送り先・返事を受けるレシーバー・届かなかった結果の先）を返したアクションのプラグイン。
 // ほかのホストから届いた物は、さらに利用者がそのホストからのレシーバー宛ての 1 通を受ける（receiverPayloads）にしたときだけ届く
-export type ReceivesFrom = "own" | readonly string[] | "any"
+type ReceivesFrom = "own" | readonly string[] | "any"
 
 // レコードが対象のアクションが、宛先の 1 件のほかに変えるレコード 1 件（record は新しいレコードか、消すなら removed）。
 // subject を省けば、対象の種類 T のレコード。別の種類のレコードは subject に種類の id を書く（アクションの定義の writes に書いた種類だけ）
@@ -296,7 +296,7 @@ export interface ActionAttach {
 
 // run が受け取る対象: ブックが対象なら、ブック自身だけを変えるアクション（許可スコープ Sc が "book"）と、takesBook を書いたアクション（Tk が true）はブック、
 // ほかは並び（StageLineup）。ページが対象ならページ
-export type RunSubject<T extends ActionTarget, Sc, Tk = unknown> = T extends "book"
+type RunSubject<T extends ActionTarget, Sc, Tk = unknown> = T extends "book"
   ? [Sc] extends ["book"]
     ? Book
     : [Tk] extends [true]
@@ -347,7 +347,7 @@ export type ArgsOfType<A, V> = { [K in keyof A & string]-?: NonNullable<A[K]> ex
 // creates には、作るページのタイプの id が入っている引数の名前を書く。引数の名前で言えなければ、引数から所を返す関数を書く。
 // pages と denied: "skip" は、いくつものページをまとめて変えるアクションが書く: pages にはページの id の並びか "all"（ブックの全部のページ）が入っている引数の名前を書く。
 // 認可ステップとページのタイプには 1 枚ごとに問い、止められたページは変えずに飛ばす（止められなかったページの id を、run の ctx.permittedPages で受ける）。全部止められたら断る
-export type PermissionScope<A = unknown> =
+type PermissionScope<A = unknown> =
   | "book"
   | { pages: ArgsOfType<A, "all" | readonly string[]>; denied: "skip" }
   | { page: ArgsOfType<A, string> }
@@ -358,7 +358,7 @@ export type PermissionScope<A = unknown> =
 // ページが対象のアクションの許可スコープ: そのページのどこを変えるかの宣言（ページは宛先で決まる）。
 // "page" はページ全体（ページのフィールドや、どの物でも）。item・items には、アイテムの id・アイテムの id の並びが入っている引数の名前を書く。
 // 引数の名前で言えなければ、引数から変える物の id の並びを返す関数を書く
-export type PagePermissionScope<A = unknown> =
+type PagePermissionScope<A = unknown> =
   | "page"
   | { item: ArgsOfType<A, string> }
   | { items: ArgsOfType<A, readonly string[]> }
@@ -395,7 +395,7 @@ export type AnyPermissionScope =
 
 // 利用者の設定が対象のアクションの許可スコープ: どの項目を変えるかの宣言。使えるかは、行う前に項目ごとに問う（core/inspect.ts）。
 // settings には、変える項目の id を鍵に持つ引数の名前を書く。引数の名前で言えなければ、引数から変える項目の id を返す関数を書く
-export type SettingsScope<A = unknown> =
+type SettingsScope<A = unknown> =
   | { settings: ArgsOfType<A, Readonly<Record<string, unknown>>> }
   | ((args: A) => readonly string[])
 
@@ -412,7 +412,7 @@ export type AnySettingsScope = { settings: string } | ((args: never) => readonly
 // ブックの外のページならそのページに、ブックの外のバインダなら中のページの全部に（名前だけ・複製だけ・設定の項目の値だけなら問わない）、ページへの問いとして、エントリの変え方を where の entry に添えて）。
 // entry の動かす先のフォルダの id が入っている引数の名前を into に書けば、先がほかのブックかその中のとき、そのブックにも入るエントリとして問う。
 // 引数の名前で言えなければ、引数から変えるブックを返す関数を書く。行う前に変えるブックが分からなければ "unknown"（行った後の確かめだけで止める）
-export type LibraryScope<A = unknown> =
+type LibraryScope<A = unknown> =
   | "unknown"
   | { book: ArgsOfType<A, string>; where?: "all-pages" }
   | { books: ArgsOfType<A, readonly string[]>; where?: "all-pages" }
@@ -521,7 +521,7 @@ export function settingsScopeOf(scope: AnySettingsScope | undefined, args: unkno
 }
 
 // 窓を開いたときのアクション（ActionDef の runsAtWindowStart）が受ける、窓から決まる事。lang は窓の言語（その窓の ctx.lang と同じ値）
-export type WindowStart = { lang: Lang }
+type WindowStart = { lang: Lang }
 
 // 引数から読むブックの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
 type BooksOfArgs<A> = { booksOf(args: A): readonly string[] }["booksOf"]

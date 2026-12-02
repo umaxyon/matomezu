@@ -51,7 +51,7 @@ func serveStore(t *testing.T, path string) (*httptest.Server, *Hub) {
 
 // rowOf は、常駐が持つページかフォルダの行の本文（無ければ nil）
 func rowOf(h *Hub, id string) json.RawMessage {
-	pages, folders := h.Tables()
+	pages, folders := h.tablesForTest()
 	for _, p := range pages {
 		if p.ID == id {
 			return p.Body

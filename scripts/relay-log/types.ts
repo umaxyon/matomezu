@@ -81,15 +81,15 @@ export type Split = {
 // AI 間のメッセージの道: Claude Code の SendMessage と、matomezu の send_message
 export type Via = "SendMessage" | "send_message"
 // サブエージェントの呼び出し（Agent の tool_use）。callId は tool_use の id
-export type Spawn = { callId: string; agentType: string; description: string }
+type Spawn = { callId: string; agentType: string; description: string }
 // 呼び出しの結果から分かった、その呼び出しの子の id（スレッドの名前と同じ）
-export type Started = { callId: string; agentId: string }
+type Started = { callId: string; agentId: string }
 // 子の戻り: 同期の呼び出しの結果、非同期の子が止まった知らせ（task-notification）、子の報告（agent-message）
 export type Return = { agentId: string; how: "result" | "notification" | "handback" }
 // 送信。to は宛先（SendMessage はセッション名・uds: のアドレス・子の id、send_message はワークルーム名）
-export type Send = { callId: string; via: Via; to: string; text: string }
+type Send = { callId: string; via: Via; to: string; text: string }
 // 受信。from は送った側のセッションの名前（SendMessage は from-name、send_message は送ったワークルームの名前）
-export type Receipt = { via: Via; from: string; text: string }
+type Receipt = { via: Via; from: string; text: string }
 export type ItemFacts = { spawns: Spawn[]; started: Started[]; returns: Return[]; sends: Send[]; receipts: Receipt[] }
 
 // セッションの中の会話の糸（親と、サブエージェントの 1 つずつ）の、親の糸の名前

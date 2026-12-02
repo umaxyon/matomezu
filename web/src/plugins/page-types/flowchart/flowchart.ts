@@ -10,9 +10,8 @@ import {
   type SettingReader,
 } from "../../base"
 import { kit } from "./kit"
-import { FLOWCHART_TOOLS } from "./tools"
 
-export const FLOW_DIRECTIONS = ["down", "right"] as const
+const FLOW_DIRECTIONS = ["down", "right"] as const
 export type FlowDirection = (typeof FLOW_DIRECTIONS)[number]
 
 // 流れの向き（ページの設定の項目。無ければ下へ）
@@ -110,7 +109,7 @@ export const FLOWCHART = kit.definePageType({
   themeTypes: [DIAGRAM_THEME_TYPE], // 使えるテーマのテーマタイプ
   presentation: "@matomezu/paper:paper",
   tokens: [],
-  tools: FLOWCHART_TOOLS.id,
+  tools: "@matomezu/paper:paper", // 図面と同じ紙の道具の組（今の道具も共有する）
   // キャプションで形が広がるときは、流れが下へなら横の真ん中を保ち（本筋の縦の線がずれない）、右へなら左を保つ
   growFrom: setting => (turnedRight(setting) ? { x: "start", y: "center" } : { x: "center", y: "start" }),
   settings: [

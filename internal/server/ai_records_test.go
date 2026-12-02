@@ -52,7 +52,7 @@ func TestAIReadsRecords(t *testing.T) {
 		t.Fatalf("history where text = %d %s", code, got)
 	}
 	// where は索引キーだけ: 索引キーでない名前は断り（理由に索引キーを並べ）、数のキーは数で受ける
-	if code, got := send(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&where.name=first", "", ai); code != 400 || !strings.Contains(got, "name is not an index key of this kind (its index keys: project, lane, assigned, lead, number)") {
+	if code, got := send(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&where.name=first", "", ai); code != 400 || !strings.Contains(got, "name is not an index key of this kind (its index keys: project, lane, assigned, lead, number, story)") {
 		t.Fatalf("where name = %d %s", code, got)
 	}
 	if code, got := send(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&where.number=two", "", ai); code != 400 || !strings.Contains(got, "number is a number") {

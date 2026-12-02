@@ -197,7 +197,7 @@ export type BookWork = {
   readonly name: string
 }
 // ワーカーブックでない・作業のレコードの名前が引けないときの、ブックの作業のレコード
-export const NO_BOOK_WORK: BookWork = { subject: "", id: "", label: "", name: "" }
+const NO_BOOK_WORK: BookWork = { subject: "", id: "", label: "", name: "" }
 
 // ブック book が作業のレコードのワーカーブックなら、その作業のレコード（名前が引けなければ NO_BOOK_WORK）
 export function bookWorkOf(catalog: CoreCatalog, folders: Folders, records: Records, book: string): BookWork {

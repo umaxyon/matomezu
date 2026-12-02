@@ -5,7 +5,7 @@ import { pluginMessages } from "../../../store/kit"
 import { joinMessages } from "./join-messages"
 import { BASE_ID } from "./plugin-id"
 
-export const ELAPSED_MESSAGES = defineMessages({
+const ELAPSED_MESSAGES = defineMessages({
   "Just now": { en: "Just now", ja: "たった今" },
   "The name is taken": { en: "The name is taken", ja: "同じ名前があります" },
   "{n} min ago": { en: "{n} min ago", ja: "{n} 分前" },
@@ -17,7 +17,7 @@ export const ELAPSED_MESSAGES = defineMessages({
 })
 
 // 一覧の行の「取消」（Withdraw.tsx）
-export const WITHDRAW_MESSAGES = defineMessages({
+const WITHDRAW_MESSAGES = defineMessages({
   "Withdraw?": { en: "Withdraw?", ja: "取り消しますか？" },
   Keep: { en: "Keep", ja: "やめる" },
   Withdraw: { en: "Withdraw", ja: "取消" },
@@ -25,7 +25,7 @@ export const WITHDRAW_MESSAGES = defineMessages({
 })
 
 // 領域の最大化のボタン（MaxButton.tsx）
-export const MAX_BUTTON_MESSAGES = defineMessages({
+const MAX_BUTTON_MESSAGES = defineMessages({
   "Maximize area": { en: "Maximize", ja: "最大化" },
   "Restore area": { en: "Restore size", ja: "元の大きさに戻す" },
 })

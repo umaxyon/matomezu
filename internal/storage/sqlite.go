@@ -267,6 +267,10 @@ var migrations = []string{
 	`SELECT 1;`,
 	// 送り先のワークルームを持たない伝言とマークを外す（Go の移し替え。migrate_recipientless_notes.go）
 	`SELECT 1;`,
+	// プロジェクトに、ストーリープレフィクス（storyPrefix）を足す（Go の移し替え。migrate_story_prefix.go）
+	`SELECT 1;`,
+	// ストーリーに、ストーリーの地図の上の位置（pos）とストーリーの矢印（links）を足す（Go の移し替え。migrate_story_map.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -302,6 +306,8 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	52: dropVisitorParticipants,
 	53: addCurrentWorkAfterSwitch,
 	54: dropRecipientlessNotes,
+	55: addStoryPrefix,
+	56: addStoryMapPlaces,
 }
 
 type sqliteStorage struct {

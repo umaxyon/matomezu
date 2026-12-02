@@ -54,7 +54,7 @@ import type { LanguagePackDef, MessageSetDef } from "../i18n/messages"
 type Own<T, E> = Exclude<keyof T, keyof E> & string
 
 // またぐ決まりか（mediated）、そうでないか（plain）
-export type Mediation = "mediated" | "plain"
+type Mediation = "mediated" | "plain"
 
 type Kinds = {
   pageTypes: Own<PageTypeDef, PageTypeExtras>
@@ -88,7 +88,7 @@ type Kinds = {
 const m = "mediated"
 const p = "plain"
 
-export const DEF_FIELDS = {
+const DEF_FIELDS = {
   pageTypes: {
     actions: p,
     annotations: p,

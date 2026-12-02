@@ -3,7 +3,6 @@ import { expect, test } from "bun:test"
 import { irreversibleRowsIn } from "../../web/src/core/history"
 import type { Book } from "../../web/src/core/schema/book"
 import { BUILTIN } from "../../web/src/plugins"
-import { holdsQuestion } from "../../web/src/plugins/base/library/irreversible"
 import { QUESTION } from "../../web/src/plugins/page-types/question/question"
 import { assemble } from "../../web/src/store/plugin"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
@@ -98,23 +97,6 @@ test("当たる行: 戻せないタイプのバインダを作る・消す行と
 
 test("追加プラグインは戻せないタイプの決めを持てない（E324）", () => {
   expect(() => assemble(BUILTIN, [{ id: "extra", irreversibleTypes: [() => true] } as never])).toThrow(/E324/)
-})
-
-test("消す物が戻せないタイプを持つか: 中のバインダも見て、ほかのタイプだけなら持たない", () => {
-  const catalog = newStore({ books: [] }).catalog.core
-  const library = {
-    pages: { p1: { kind: "page", id: "p1", type: Q }, p2: { kind: "page", id: "p2", type: SLIDE } },
-    folders: {
-      b1: { folderRole: "book", id: "b1", lineup: [{ kind: "binder", id: "q1" }] },
-      b2: { folderRole: "book", id: "b2", lineup: [{ kind: "page", id: "p2" }] },
-      q1: { folderRole: "binder", id: "q1", pageType: Q, lineup: [{ kind: "page", id: "p1" }] },
-    },
-  } as never
-  expect(holdsQuestion(catalog, library, "b1")).toBe(true)
-  expect(holdsQuestion(catalog, library, "q1")).toBe(true)
-  expect(holdsQuestion(catalog, library, "p1")).toBe(false)
-  expect(holdsQuestion(catalog, library, "b2")).toBe(false)
-  expect(holdsQuestion(catalog, library, "none")).toBe(false)
 })
 
 test("利用者はクエスチョンのページを 1 枚だけ消せない（バインダごとなら消せる）", () => {

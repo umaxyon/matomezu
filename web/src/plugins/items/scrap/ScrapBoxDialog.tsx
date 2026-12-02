@@ -20,14 +20,14 @@ import {
   usePageTheme,
   useSwatches,
 } from "../../base/ui"
-import { NO_LINE, type SCRAP_BOX, SCRAP_LINE } from "."
+import { NO_LINE, SCRAP_BOX, SCRAP_LINE } from "."
 import { kit } from "./kit"
 
 type ScrapProps = ItemProps<typeof SCRAP_BOX.id>
 
 export function EditScrapBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
-  const placed = useItem(args.page, args.item)
-  const start = placed === NO_ITEM ? undefined : (placed.props as ScrapProps)
+  const placed = useItem(args.page, args.item, SCRAP_BOX.id)
+  const start: ScrapProps | undefined = placed === NO_ITEM ? undefined : placed.props
   return start ? <Editor args={args} start={start} onClose={onClose} /> : null
 }
 

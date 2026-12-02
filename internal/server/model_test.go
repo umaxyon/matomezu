@@ -134,23 +134,23 @@ func TestHeardModelReachesTheSessionsParticipant(t *testing.T) {
 	}
 	// セッション id が空なら何もしない
 	model(`{"sessionId":"","model":"x"}`)
-	if len(hub.heardModels) != 0 || noteOf(hub, p1).Model != "opus-5" {
-		t.Fatalf("an empty session: %v", hub.heardModels)
+	if len(hub.heardModels.byKey) != 0 || noteOf(hub, p1).Model != "opus-5" {
+		t.Fatalf("an empty session: %v", hub.heardModels.byKey)
 	}
 
 	// join で MCP が運ぶ前
 	model(`{"sessionId":"S2","model":"sonnet"}`)
 	p2 := joinedID(t, s.URL, `{"ai":"codex","model":"gpt","env":"linux","link":"L2","sessionId":"S2"}`)
-	if n := noteOf(hub, p2); n.Model != "sonnet" || len(hub.heardModels) != 0 {
-		t.Fatalf("join: %+v, %v", n, hub.heardModels)
+	if n := noteOf(hub, p2); n.Model != "sonnet" || len(hub.heardModels.byKey) != 0 {
+		t.Fatalf("join: %+v, %v", n, hub.heardModels.byKey)
 	}
 
 	// UserPromptSubmit のフックが結ぶ前
 	model(`{"sessionId":"S3","model":"haiku"}`)
 	p3 := joinedID(t, s.URL, `{"ai":"claude","model":"opus","env":"linux","link":"6f1c2a3e-1111-4222-8333-444455556666"}`)
 	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"S3","host":"300","candidates":["6f1c2a3e-1111-4222-8333-444455556666"]}`, nil)
-	if n := noteOf(hub, p3); n.SessionID != "S3" || n.Model != "haiku" || n.Host != "300" || len(hub.heardModels) != 0 {
-		t.Fatalf("talked: %+v, %v", n, hub.heardModels)
+	if n := noteOf(hub, p3); n.SessionID != "S3" || n.Model != "haiku" || n.Host != "300" || len(hub.heardModels.byKey) != 0 {
+		t.Fatalf("talked: %+v, %v", n, hub.heardModels.byKey)
 	}
 	if got := hub.ParticipantLive(); got[p2].Model != "sonnet" || got[p3].Model != "haiku" {
 		t.Fatalf("live = %v", got)
@@ -180,14 +180,14 @@ func TestHeardModelsAreDroppedWhenOldOrTooMany(t *testing.T) {
 	if err := hub.HeardModel("S0", "m", aiProgram{}, t0.Add(heardModelKeep+time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := hub.heardModels["old"]; ok {
+	if _, ok := hub.heardModels.get("old"); ok {
 		t.Fatal("an old one was kept")
 	}
 	for i := 1; i <= heardModelsMax; i++ {
 		_ = hub.HeardModel("S"+strconv.Itoa(i), "m", aiProgram{}, t0.Add(heardModelKeep+time.Duration(i+1)*time.Minute))
 	}
-	if _, ok := hub.heardModels["S0"]; ok || len(hub.heardModels) != heardModelsMax {
-		t.Fatalf("kept %d, S0 kept: %v", len(hub.heardModels), ok)
+	if _, ok := hub.heardModels.get("S0"); ok || len(hub.heardModels.byKey) != heardModelsMax {
+		t.Fatalf("kept %d, S0 kept: %v", len(hub.heardModels.byKey), ok)
 	}
 }
 

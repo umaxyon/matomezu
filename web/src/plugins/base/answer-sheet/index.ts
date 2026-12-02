@@ -11,7 +11,9 @@ import type { PermissionCheck, PermissionInput, PermissionQuery } from "../../..
 import type { ItemPage } from "../../../core/placed"
 import type { BinderEntry, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
+import { ENTRY_REMOVE } from "../library/entry-remove"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
+import { PAGE_REMOVE } from "../pages/page-remove"
 import { readerIn } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
 import { keyRowsIn } from "../utils/key-rows"
@@ -60,7 +62,7 @@ export const NO_ANSWER: unique symbol = Symbol("no answer")
 const answerOf = (catalog: CoreCatalog, page: ItemPage) => catalog.pageTypes.get(page.type)?.answer
 
 // 答え answer が、ページ page の今の問いに合わない理由（合えば null。答えの形を書いていないタイプのページなら、その旨）
-export function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null {
+function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null {
   const def = answerOf(catalog, page)
   if (!def) return `page ${page.id} takes no answer`
   if (answer !== undefined && !def.schema.safeParse(answer).success)
@@ -307,7 +309,7 @@ const takesAnswers = (catalog: CoreCatalog, type: string | undefined): boolean =
   type !== undefined && catalog.pageTypes.get(type)?.answer !== undefined
 
 // ページを 1 枚消すアクション（バインダの中のページも名指せる物）
-const REMOVES_ONE: ReadonlySet<string> = new Set([kit.name("page-remove"), kit.name("entry-remove")])
+const REMOVES_ONE: ReadonlySet<string> = new Set([PAGE_REMOVE.id, ENTRY_REMOVE.id])
 
 // 行う前: 利用者が、答えの形を書いたタイプのページを作る・中身を変える・名前を変える・1 枚だけ消すか（置き場所を変える・バインダごと消すなら止めない）
 

@@ -35,7 +35,7 @@ export function ImagePicture({ asset, margin = IMAGE_MARGIN }: { asset: string; 
 }
 
 // 画像が無いときの絵（アセットは要らない。コードで描く）
-export function MissingImage() {
+function MissingImage() {
   const t = useMessages(kit)
   return (
     <div className={styles.missing} data-image-missing="">

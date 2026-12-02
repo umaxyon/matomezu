@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 )
@@ -165,10 +166,10 @@ func (h *Hub) BookWarnings() map[string]engine.BookWarning {
 // recordWarningLines は、効かないレコードの warning の 1 行ずつ（種類の id、レコードの id の順。h.mu を持って呼ぶ）
 func (h *Hub) recordWarningLines() []string {
 	keys := slices.SortedFunc(maps.Keys(h.recordLines), func(a, b recordKey) int {
-		if c := compareStrings(a.subject, b.subject); c != 0 {
+		if c := strings.Compare(a.subject, b.subject); c != 0 {
 			return c
 		}
-		return compareStrings(a.id, b.id)
+		return strings.Compare(a.id, b.id)
 	})
 	out := []string{}
 	for _, k := range keys {

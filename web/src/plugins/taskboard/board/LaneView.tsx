@@ -8,8 +8,10 @@ import { kit } from "../kit"
 import { LANE_SETTLE_MS } from "../motion"
 import type { Project } from "../project"
 import type { GripProps, useGripDrag } from "../reorder/useGripDrag"
+import type { Story } from "../story"
 import type { Ticket } from "../ticket"
 import { assigneesOf } from "../ticket/assignees"
+import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { LANE_SORTS } from "."
 import styles from "./LaneView.module.css"
@@ -30,6 +32,7 @@ export function LaneView({
   lane,
   tickets,
   workrooms,
+  stories,
   maximized,
   folded,
   onToggleMaximize,
@@ -39,6 +42,7 @@ export function LaneView({
   lane: LaneInfo
   tickets: readonly Ticket[]
   workrooms: readonly WorkroomRecord[] // ワークルーム全部（担当の鳥を引く）
+  stories: readonly Story[] // プロジェクトのストーリー（チケットの番号の頭に付ける）
   maximized: boolean // このレーンだけで広がる
   folded: boolean // ほかのレーンが最大化されている間（畳んで消す）
   onToggleMaximize: () => void
@@ -124,7 +128,7 @@ export function LaneView({
             size={size}
             shows={project.cardShows}
             ticket={ticket}
-            prefix={project.prefix}
+            label={ticketLabelWithStory(ticket, project, stories)}
             tags={tagsOf(project, ticket)}
             assignees={assigneesOf(ticket, workrooms)}
           />

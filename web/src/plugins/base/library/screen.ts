@@ -195,7 +195,7 @@ export function vacantStageBeside(
 type Store = Pick<Actions, "closeStage" | "closeScreen" | "setScreenArrangement" | "makeScreenCurrent">
 
 // 書庫のスクリーン library を閉じる: 空のステージを閉じ、並びから外す（並びが 1 枚になれば、残った物を窓いっぱいに見せる）
-export function closeLibrary(store: Store, screens: readonly Arranged[], value: unknown, library: string): void {
+function closeLibrary(store: Store, screens: readonly Arranged[], value: unknown, library: string): void {
   const vacant = vacantStageBeside(screens, value, library)
   if (vacant !== NO_STAGE) store.closeStage(vacant)
   leaveLibrary(store, screens, value, library)

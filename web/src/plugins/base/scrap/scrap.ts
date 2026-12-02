@@ -11,7 +11,7 @@ import { pageArea, paperSize } from "../place/grow"
 // 倍率の上限（1 が等倍）
 export const SCRAP_SCALE_MAX = 4
 // 置いた大きさ（見る範囲 × 倍率）の、短い辺の下限（px。つかめて、見分けられる大きさ）
-export const SCRAP_MIN_SIDE = 24
+const SCRAP_MIN_SIDE = 24
 
 // 見る範囲 area の倍率の下限: 置いた短い辺が SCRAP_MIN_SIDE になる倍率（等倍でもそれに届かない小さな範囲は、等倍）
 export const scrapScaleMin = (area: Pick<Rect, "w" | "h">): number =>
@@ -101,7 +101,7 @@ export const SCRAP_REMOVE = kit.defineAction({
 })
 
 // 可変ページの中身をずらした量（px。ページのずらした印刷区画の数 × 紙の大きさ）
-export function shiftOf(catalog: CoreCatalog, page: ItemPage): Point {
+function shiftOf(catalog: CoreCatalog, page: ItemPage): Point {
   const paper = paperSize(catalog, page)
   return { x: (page.shift?.x ?? 0) * paper.w, y: (page.shift?.y ?? 0) * paper.h }
 }
@@ -147,7 +147,7 @@ export const wholeScrapOf = (catalog: CoreCatalog, pageId: string, page: ItemPag
 })
 
 // 範囲の一番小さい大きさ（ページの px）
-export const SCRAP_AREA_MIN = 16
+const SCRAP_AREA_MIN = 16
 
 // 範囲 r の、つかんだ所 grip（dx・dy が 0 なら枠の中で、動かす。-1・1 はその向きの辺・角で、大きさを変える）を by だけ動かした範囲（ページ size の中に収め、一番小さい大きさを保つ）
 export function movedArea(r: Rect, grip: { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }, by: Point, size: Size): Rect {

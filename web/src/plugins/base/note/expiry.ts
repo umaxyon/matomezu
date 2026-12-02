@@ -3,7 +3,7 @@ import { z } from "zod"
 import { kit } from "../kit"
 
 // 選べる伝言期限: 分の数（0 は利用者トリガートークがあったらすぐ）と、消さない（never）
-export const NOTE_EXPIRY_CHOICES = ["0", "5", "15", "30", "60", "480", "never"] as const
+const NOTE_EXPIRY_CHOICES = ["0", "5", "15", "30", "60", "480", "never"] as const
 export const NOTE_EXPIRY = kit.defineSetting({
   id: "note-expiry",
   title: "Note expiry",

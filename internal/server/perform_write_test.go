@@ -170,7 +170,7 @@ func TestABulkActsOnAPageItAdded(t *testing.T) {
 	if err != nil || !done.OK {
 		t.Fatalf("perform = %+v, %v", done, err)
 	}
-	pages, _ := hub.Tables()
+	pages, _ := hub.tablesForTest()
 	added := ""
 	for _, p := range pages {
 		if p.ID == "p2" {
@@ -275,7 +275,7 @@ func TestPerformChangesNothingWhenTheWriteFails(t *testing.T) {
 		}
 		return len(got)
 	}
-	pages, folders := hub.Tables()
+	pages, folders := hub.tablesForTest()
 	if len(pages) != 1 || pages[0].Version != 1 || len(folders) != 4 || folders[0].Version != 1 || strings.Contains(string(folders[0].Body), "追加") || entries() != 2 {
 		t.Fatalf("the book changed: %+v %+v", pages, folders)
 	}
@@ -293,7 +293,7 @@ func TestPerformChangesNothingWhenTheWriteFails(t *testing.T) {
 		t.Fatalf("perform again = %+v, %v", done, err)
 	}
 	// 起動したときに書けなかったシステムフォルダ（ドキュメント）は、書庫を整える次の時（起動し直す・機能台帳が変わる）まで足さない（書庫を整える失敗の warning W033 を持つ）
-	pages, folders = hub.Tables()
+	pages, folders = hub.tablesForTest()
 	b1 := slices.IndexFunc(folders, func(f storage.Folder) bool { return f.ID == "b1" })
 	if len(pages) != 2 || len(folders) != 4 || b1 < 0 || folders[b1].Version != 2 || entries() != 3 || len(documentsOf(t, hub)) != 0 || hub.settleWarning == "" {
 		t.Fatalf("the book did not change: %+v %+v", pages, folders)
@@ -592,4 +592,11 @@ func TestAIBulkKeepsItsFill(t *testing.T) {
 	if !strings.Contains(book, `"id":"`+done.Results[0].Page+`"`) || !strings.Contains(book, `"title":"足した"`) {
 		t.Fatalf("b1 = %s; want the page made, with its title", book)
 	}
+}
+
+// tablesForTest は、全部のページとフォルダ（版つき。ゴミ箱の中の分も。id の順）
+func (h *Hub) tablesForTest() ([]storage.Page, []storage.Folder) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.tables()
 }

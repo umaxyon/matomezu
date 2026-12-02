@@ -24,6 +24,7 @@ export const MAIL_MESSAGES = defineMessages({
   "Mark mail place seen": { en: "Mark mail place seen", ja: "郵便の行き先を見た" },
   "Remove mail": { en: "Remove mail", ja: "郵便を消す" },
   Open: { en: "Open", ja: "開く" },
+  "Show {kind}": { en: "Show {kind}", ja: "{kind}表示" },
   "Open in split": { en: "Open in split", ja: "分割で開く" },
   "Open on the left": { en: "Open on the left", ja: "左に開く" },
   "Open on the right": { en: "Open on the right", ja: "右に開く" },

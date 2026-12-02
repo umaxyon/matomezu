@@ -38,7 +38,7 @@ const openedOf = (state: MatomezuState, stage: Stage) => {
 // そのブックスクリーンが見えているスクリーンでなければ、それらを hidden に分けて添える（見えていない物として、常駐は開いたことにしない）。
 // ブックスクリーンが 1 枚も無ければ、bookScreen が NO_BOOK_SCREEN。
 // records は、見えているスクリーンが見せるレコード（種類 kind と id。カレントスクリーンの物は current: true）の並び（無ければ添えない）
-export const NO_BOOK_SCREEN = "none"
+const NO_BOOK_SCREEN = "none"
 export function viewOf(catalog: CoreCatalog, state: MatomezuState) {
   const shown = shownRecords(catalog, state.window)
   const records =
