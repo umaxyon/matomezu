@@ -3,8 +3,8 @@ import type { Orientation } from "../../../core/def/paper"
 import type { BinderEntry, Book, StageLineup } from "../../../core/schema/book"
 import { type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { ENTRY_RENAME } from "../library/entry-move"
-import { BINDER_UPDATE } from "../pages/binders"
-import { leavesOutsideBinder } from "../pages/page-remove"
+import { BINDER_UPDATE } from "./binders"
+import { leavesOutsideBinder } from "./page-remove"
 
 // 開いている物の並びが無いときの値（ブックもブックの外のバインダも開いていない）
 export const NO_LINEUP = "none"

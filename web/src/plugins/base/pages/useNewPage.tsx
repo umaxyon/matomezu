@@ -17,9 +17,9 @@ import { useBook } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { useReadNaming } from "../library/hooks"
 import { useCreatePage } from "../library/useCreatePage"
-import type { PAGE_ADD } from "../pages/page-add"
-import { nextPageTitle, type PaperPlace } from "../pages/pages"
 import type { NewPageDialogArgs } from "./commands"
+import type { PAGE_ADD } from "./page-add"
+import { nextPageTitle, type PaperPlace } from "./pages"
 import { useAddPage } from "./useAddPage"
 
 // ページを作る先が無いときの値

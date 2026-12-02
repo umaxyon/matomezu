@@ -1,4 +1,4 @@
-// ワークルームの鳥（control-center/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない
+// ワークルームの鳥（control-center/participants/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない
 import { afterEach, expect, setSystemTime, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import {

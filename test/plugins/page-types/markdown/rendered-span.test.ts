@@ -1,4 +1,4 @@
-// 描いた文書の上の Range から、原文の位置を引く（markdown/view/search-ranges.ts の renderedSpan）: 文中の字（data-markdown-at）の中ならその位置、
+// 描いた文書の上の Range から、原文の位置を引く（markdown/view/search-ranges.tsx の renderedSpan）: 文中の字（data-markdown-at）の中ならその位置、
 // 端が文中の字の外（記号・コードの塊など）なら、頭は後ろの最初の文中の字へ、終わりは前の最後の文中の字へ寄せる。原文の範囲から Range を作って逆に引くと元に戻る
 import { expect, test } from "bun:test"
 import type { MarkdownBlock } from "../../../../web/src/plugins/base"
