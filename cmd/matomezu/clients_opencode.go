@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"os"
 
-	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
+	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
 // opencodeCmd は、opencode のプラグインが呼ぶコマンドの組
@@ -24,7 +24,7 @@ type opencodeMCPCmd struct {
 
 // Run は、opencode の MCP を出す
 func (c opencodeMCPCmd) Run() error {
-	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodelaunch.MetaSession, AdeWorkspace: adeWorkspaceName}
+	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName}
 	return m.Run()
 }
 
@@ -35,7 +35,7 @@ type opencodeWatchCmd struct {
 
 // Run は、起こす知らせを matomezu opencode deliver で opencode の会話に渡し続ける
 func (c opencodeWatchCmd) Run() error {
-	w := watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, opencodelaunch.DeliverArgs...)}
+	w := watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, opencodeprogram.DeliverArgs...)}
 	return w.Run()
 }
 

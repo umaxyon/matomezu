@@ -21,7 +21,7 @@ import (
 	"regexp"
 	"strings"
 
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/process"
@@ -360,8 +360,8 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 // permission は、ツールを使う前のフックの出力。読むだけの matomezu の MCP 公開ツール（MCP 公開ツールの表の印）なら、聞かずに使ってよいと答える。ほかのツールには何も言わず、利用者に聞く。
 // ツールの名前と答えの形は Claude Code の物（clients/claude-code）
 func permission(out io.Writer, hook hookInput) {
-	if name, ok := claudelaunch.MatomezuTool(hook.ToolName); ok && mcp.ReadOnly(name) {
-		claudelaunch.AllowTool(out, "matomezu tool that only reads")
+	if name, ok := claudeprogram.MatomezuTool(hook.ToolName); ok && mcp.ReadOnly(name) {
+		claudeprogram.AllowTool(out, "matomezu tool that only reads")
 	}
 }
 

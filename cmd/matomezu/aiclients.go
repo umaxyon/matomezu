@@ -8,9 +8,9 @@ import (
 	"os"
 	"strings"
 
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
-	codexlaunch "github.com/umaxyon/matomezu/clients/codex/launch"
-	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
+	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
+	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
 // aiClient は、部品を配る AI のプログラム 1 つ
@@ -31,36 +31,36 @@ type aiClient struct {
 // aiClients は、部品を配る AI のプログラム（並びはプラグインを外す順と、全部を扱うときの順）
 var aiClients = []aiClient{
 	{
-		name: "claude-code", aliases: []string{"claude"}, title: "Claude Code", remove: claudelaunch.Remove,
-		packageFolder: claudelaunch.PackageFolder, pluginRootEnvs: []string{claudelaunch.PluginRootEnv}, manifest: claudelaunch.ManifestDir,
+		name: "claude-code", aliases: []string{"claude"}, title: "Claude Code", remove: claudeprogram.Remove,
+		packageFolder: claudeprogram.PackageFolder, pluginRootEnvs: []string{claudeprogram.PluginRootEnv}, manifest: claudeprogram.ManifestDir,
 		plugin: func() aiPlugin {
 			return aiPlugin{
-				name: "claude-code", program: "claude", manifest: claudelaunch.ManifestDir,
-				list: claudelaunch.ListPlugins, listMarketplaces: claudelaunch.ListMarketplaces,
-				install: claudelaunch.InstallPlugin, update: claudelaunch.UpdatePlugin,
-				status: claudelaunch.PluginStatus, marketplacePath: claudelaunch.MarketplacePath,
+				name: "claude-code", program: "claude", manifest: claudeprogram.ManifestDir,
+				list: claudeprogram.ListPlugins, listMarketplaces: claudeprogram.ListMarketplaces,
+				install: claudeprogram.InstallPlugin, update: claudeprogram.UpdatePlugin,
+				status: claudeprogram.PluginStatus, marketplacePath: claudeprogram.MarketplacePath,
 				setEnabled: func(executable string, enabled bool) error {
-					return runPluginCommand(executable, claudelaunch.SetEnabledArgs(enabled)...)
+					return runPluginCommand(executable, claudeprogram.SetEnabledArgs(enabled)...)
 				},
 			}
 		},
 	},
 	{
-		name: "codex", title: "Codex", remove: codexlaunch.Remove,
-		packageFolder: codexlaunch.PackageFolder, pluginRootEnvs: codexlaunch.PluginRootEnvs, manifest: codexlaunch.ManifestDir,
+		name: "codex", title: "Codex", remove: codexprogram.Remove,
+		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, manifest: codexprogram.ManifestDir,
 		plugin: func() aiPlugin {
 			return aiPlugin{
-				name: "codex", program: "codex", manifest: codexlaunch.ManifestDir,
-				list: codexlaunch.ListPlugins, listMarketplaces: codexlaunch.ListMarketplaces,
-				install: codexlaunch.InstallPlugin, update: codexlaunch.InstallPlugin,
-				status: codexlaunch.PluginStatus, marketplacePath: codexlaunch.MarketplacePath,
+				name: "codex", program: "codex", manifest: codexprogram.ManifestDir,
+				list: codexprogram.ListPlugins, listMarketplaces: codexprogram.ListMarketplaces,
+				install: codexprogram.InstallPlugin, update: codexprogram.InstallPlugin,
+				status: codexprogram.PluginStatus, marketplacePath: codexprogram.MarketplacePath,
 				setEnabled: func(executable string, enabled bool) error {
-					return codexlaunch.SetPluginEnabled(executable, enabled, os.Stderr)
+					return codexprogram.SetPluginEnabled(executable, enabled, os.Stderr)
 				},
 			}
 		},
 	},
-	{name: "opencode", title: "opencode", remove: opencodelaunch.Remove},
+	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove},
 }
 
 // aiClientNamed は、名前 name（部品の組の名前か、受ける別名）の AI のプログラム

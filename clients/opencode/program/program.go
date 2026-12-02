@@ -1,5 +1,5 @@
-// Package launch は、opencode のプラグイン（npm のパッケージ matomezu-opencode）の入れ方・外し方のうち、opencode に依る所。
-package launch
+// Package program は、opencode のプラグイン（npm のパッケージ matomezu-opencode）の入れ方・外し方のうち、opencode に依る所。
+package program
 
 import (
 	"os"

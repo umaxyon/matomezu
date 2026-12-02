@@ -1,4 +1,4 @@
-package launch
+package program
 
 // 会話が読み込んだプラグインと、今入っているプラグインの見比べ。
 // 動いている Claude Code の会話は、起動したときの hooks.json のコマンドの行・mod・monitor・MCP の引数を使い続ける（プラグインのファイルを入れ替えても変わらない）。
