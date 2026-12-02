@@ -1,7 +1,9 @@
+import { type Anchor, isIdAnchor, textField } from "../../../core/annotation"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { idsIn } from "../../../core/ids"
 import { connectorsOf, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
+import { spanFits } from "../../../core/text-span"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { parseRich, plainOf } from "../text/rich"
 
@@ -15,7 +17,9 @@ function plain(text: string | null | undefined): { text: string } | null {
 }
 
 // ページの並び pages（ステージで開いている物のページの全部）の物 id の名前（どのページにも無ければ null）
-export function anchorLabel(catalog: CoreCatalog, pages: readonly Page[], id: string): AnchorLabel | null {
+export function anchorLabel(catalog: CoreCatalog, pages: readonly Page[], anchor: Anchor): AnchorLabel | null {
+  if (!isIdAnchor(anchor)) return spanLabel(pages, anchor)
+  const id = anchor
   for (const page of pages) {
     const type = pageType(catalog, page.type)
     // 中の形は別に歩くので、形の中の物から外す
@@ -36,6 +40,15 @@ export function anchorLabel(catalog: CoreCatalog, pages: readonly Page[], id: st
       return plain(def?.kind === "connector" ? def.labelOf?.(line) : null) ?? { title: def?.title ?? line.item }
     }
     if (idsIn(page).includes(id)) return plain(type.labelOf?.(page, id)) ?? { title: type.title }
+  }
+  return null
+}
+
+// スパンの名前: スパンの字（改行は空白に）。字の収まるページが無ければ null
+function spanLabel(pages: readonly Page[], span: Exclude<Anchor, string>): AnchorLabel | null {
+  for (const page of pages) {
+    const text = textField(page, span.field)
+    if (text !== undefined && spanFits(span, text)) return plain(text.slice(span.start, span.end).replace(/\s+/g, " "))
   }
   return null
 }

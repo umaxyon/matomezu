@@ -6,7 +6,7 @@ import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
 import { type Annotation, anchorsOf, NO_ANCHORS } from "../../../core/annotation"
 import { kit } from "../kit"
-import { AnchorsArg } from "../utils/anchors"
+import { AnchorsArg, hasAnchor } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 
 const MarkSchema = z.strictObject({
@@ -53,8 +53,8 @@ export const MARK_ADD = kit.defineAction({
     const anchors = args.anchors
     // 付ける物から、ほかのマークを外す（付く物が無くなったマークは消す）
     const kept = annotations.flatMap(a => {
-      if (!isMark(a) || !a.anchors.some(id => anchors.includes(id))) return [a]
-      const rest = anchorsOf(a.anchors.filter(id => !anchors.includes(id)))
+      if (!isMark(a) || !a.anchors.some(x => hasAnchor(anchors, x))) return [a]
+      const rest = anchorsOf(a.anchors.filter(x => !hasAnchor(anchors, x)))
       return rest !== NO_ANCHORS ? [{ ...a, anchors: rest }] : []
     })
     const id = freshId(

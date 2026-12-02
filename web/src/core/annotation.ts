@@ -1,5 +1,6 @@
 // アノテーション: ページの中の物に結び付き、ページのデータとは別に残る物（種類は core/def/annotation.ts）。ページごとに並びで持つ。
-// 結び付く物は、そのページの中の id を持つ物（ページそのものは含まない。ほかのページの物には結び付かない）。結び付く物が全部無くなったアノテーションは残らない。
+// 結び付く物は、そのページの中の id を持つ物か、ページのタイプが名乗ったフィールドのスパン（core/text-span.ts）。ページそのものは含まず、ほかのページの物には結び付かない。
+// 結び付く物が全部無くなったアノテーションは残らない（スパンは、フィールドの文字列が変わると写し、字が全部消えたら無くなる）。
 // 種類の期限（expiresAt）の過ぎたアノテーションも残らない（消すのは常駐で、画面はそれまで出さない）
 import { z } from "zod"
 import { briefLine } from "./brief"
@@ -9,24 +10,36 @@ import { recipientOf } from "./mediator"
 import { splitId } from "./names"
 import type { ItemPage } from "./placed"
 import { type Settings, userSetting } from "./settings"
+import { followSpan, GONE, spanFits, TextSpanSchema, textChanges } from "./text-span"
 import { type Warning, warning } from "./warnings"
+
+// 結び付く物 1 つ: ページの中の物の id か、スパン
+export const AnchorSchema = z.union([z.string().min(1), TextSpanSchema])
+export type Anchor = z.output<typeof AnchorSchema>
 
 const AnnotationSchema = z.object({
   id: z.string().min(1),
   annotation: z.string().min(1), // 種類の id
-  anchors: z.tuple([z.string().min(1)], z.string().min(1)), // 結び付く物の id（1 つ以上）
+  anchors: z.tuple([AnchorSchema], AnchorSchema), // 結び付く物（1 つ以上）
   props: z.unknown(), // 種類ごとの形（種類の props で確かめる）
 })
 export type Annotation = z.output<typeof AnnotationSchema>
 
-// 結び付く物の id の並び（1 つ以上）
+// 結び付く物の並び（1 つ以上）
 export type Anchors = Annotation["anchors"]
+
+// 結び付く物 anchor が、ページの中の物の id か（でなければスパン）
+export const isIdAnchor = (anchor: Anchor): anchor is string => typeof anchor === "string"
+
+// 結び付く物を見分ける文字列（id はそのまま。スパンはフィールドと位置から作り、id と重ならない形）。画面の表や、同じ物かを比べるのに使う
+export const anchorKey = (anchor: Anchor): string =>
+  isIdAnchor(anchor) ? anchor : `span:${anchor.field}:${anchor.start}:${anchor.end}`
 
 // 結び付く物が 1 つも無いときの値
 export const NO_ANCHORS = "none"
 
-// 並び ids を、結び付く物の id の並びにする（1 つも無ければ NO_ANCHORS）
-export function anchorsOf(ids: readonly string[]): Anchors | typeof NO_ANCHORS {
+// 並び ids を、結び付く物の並びにする（1 つも無ければ NO_ANCHORS）
+export function anchorsOf(ids: readonly Anchor[]): Anchors | typeof NO_ANCHORS {
   const [first, ...rest] = ids
   return first === undefined ? NO_ANCHORS : [first, ...rest]
 }
@@ -49,32 +62,66 @@ export function anchorIds({ id: _page, ...content }: ItemPage): ReadonlySet<stri
   return new Set(idsIn(content))
 }
 
-// ページ page に無い物の id を結び付く物から外し、結び付く物が全部無くなったアノテーションを消す（変わらなければ同じ並び）
-export function prune(annotations: readonly Annotation[], page: ItemPage): readonly Annotation[] {
+// ページのフィールド field の文字列（文字列でなければ空）
+export const textField = (page: ItemPage, field: string): string => {
+  const v = (page as unknown as Record<string, unknown>)[field]
+  return typeof v === "string" ? v : ""
+}
+
+// prune で、外した結び付く物（id の結び付く物と見分けるため、文字列にしない）
+const DROPPED: unique symbol = Symbol("dropped")
+
+// ページが before から page に変わったとき: page に無い物の id を結び付く物から外し、スパンはフィールドの文字列の違いで写して、字が全部消えた物を外し、
+// 結び付く物が全部無くなったアノテーションを消す（変わらなければ同じ並び）
+export function prune(annotations: readonly Annotation[], before: ItemPage, page: ItemPage): readonly Annotation[] {
   if (annotations.length === 0) return annotations
   const ids = anchorIds(page)
+  const changes = new Map<string, ReturnType<typeof textChanges>>()
+  const changesOf = (field: string) => {
+    const known = changes.get(field)
+    if (known) return known
+    const c = textChanges(textField(before, field), textField(page, field))
+    changes.set(field, c)
+    return c
+  }
+  const follow = (anchor: Anchor): Anchor | typeof DROPPED => {
+    if (isIdAnchor(anchor)) return ids.has(anchor) ? anchor : DROPPED
+    const span = followSpan(anchor, changesOf(anchor.field))
+    return span === GONE ? DROPPED : span
+  }
   let changed = false
   const next = annotations.flatMap(a => {
     if (!Array.isArray(a.anchors)) return [a]
-    const kept = a.anchors.filter(id => ids.has(id))
-    if (kept.length === a.anchors.length) return [a]
+    const moved = a.anchors.map(follow)
+    if (moved.every((m, i) => m === a.anchors[i])) return [a]
     changed = true
-    const anchors = anchorsOf(kept)
+    const anchors = anchorsOf(moved.filter((m): m is Anchor => m !== DROPPED))
     return anchors !== NO_ANCHORS ? [{ ...a, anchors }] : []
   })
   return changed ? next : annotations
+}
+
+// タイプ type のページで、フィールド field にスパンを付けられるか（タイプが annotations.texts で名乗る）
+const spanAllowed = (catalog: CoreCatalog, type: string, field: string): boolean =>
+  pageType(catalog, type).annotations?.texts?.includes(field) ?? false
+
+// 結び付く物 anchor が、ページ page（ids はその中の物の id）の中に在るか
+function anchorFits(catalog: CoreCatalog, page: ItemPage, ids: ReadonlySet<string>, anchor: Anchor): boolean {
+  if (isIdAnchor(anchor)) return ids.has(anchor)
+  return spanAllowed(catalog, page.type, anchor.field) && spanFits(anchor, textField(page, anchor.field))
 }
 
 // タイプ type のページで、種類 id のアノテーションを使えるか（種類が機能台帳にあり、タイプが外していない）
 const annotationAllowed = (catalog: CoreCatalog, type: string, id: string): boolean =>
   catalog.annotations.has(id) && !(pageType(catalog, type).annotations?.without?.includes(id as never) ?? false)
 
-// 1 つのアノテーションが決まりを守っているか: 形が合い、種類の形に合い、結び付く物がどれもページ page の中（ids はその中の物の id）にあり、そのページのタイプが種類を使える
+// 1 つのアノテーションが決まりを守っているか: 形が合い、種類の形に合い、結び付く物がどれもページ page の中（ids はその中の物の id。スパンは、タイプが名乗ったフィールドの、
+// 空でない所で、サロゲートペアの途中で切れていない）にあり、そのページのタイプが種類を使える
 export function fits(catalog: CoreCatalog, page: ItemPage, ids: ReadonlySet<string>, a: Annotation): boolean {
   if (!AnnotationSchema.safeParse(a).success) return false
   const def = catalog.annotations.get(a.annotation)
   if (!def?.props.safeParse(a.props).success) return false
-  return annotationAllowed(catalog, page.type, a.annotation) && a.anchors.every(id => ids.has(id))
+  return annotationAllowed(catalog, page.type, a.annotation) && a.anchors.every(x => anchorFits(catalog, page, ids, x))
 }
 
 // アクションが返した並び after が決まりを守っているか: id が重ならず、前の並び before から足した・変えた物はどれも決まりを守る。

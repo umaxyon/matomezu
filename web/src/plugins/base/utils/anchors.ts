@@ -1,17 +1,27 @@
-// アノテーションの結び付く物の id の並び（core の Anchors。1 つ以上）を、base の機能が扱う所
+// アノテーションの結び付く物の並び（core の Anchors。1 つ以上。物の id かスパン）を、base の機能が扱う所
 import { z } from "zod"
-import { type Anchors, anchorsOf, NO_ANCHORS } from "../../../core/annotation"
+import { type Anchor, AnchorSchema, type Anchors, anchorKey, anchorsOf, NO_ANCHORS } from "../../../core/annotation"
 
-// アクションの引数の、結び付く物の id: id の並び（1 つ以上）で受け、同じ id を 1 つにまとめる（AI には id の並びとして見せる）
+// アクションの引数の、結び付く物: 物の id かスパンの並び（1 つ以上）で受け、同じ物を 1 つにまとめる
 export const AnchorsArg = z
-  .array(z.string().min(1))
+  .array(AnchorSchema)
   .min(1)
-  .transform((ids, ctx) => {
-    const anchors = anchorsOf([...new Set(ids)])
+  .transform((list, ctx) => {
+    const anchors = anchorsOf(distinct(list))
     if (anchors !== NO_ANCHORS) return anchors
-    ctx.issues.push({ code: "custom", message: "anchors must not be empty", input: ids })
+    ctx.issues.push({ code: "custom", message: "anchors must not be empty", input: list })
     return z.NEVER
   })
 
+// 並び list の、同じ物（anchorKey が同じ）を 1 つにした並び
+function distinct(list: readonly Anchor[]): Anchor[] {
+  const seen = new Set<string>()
+  return list.filter(a => !seen.has(anchorKey(a)) && seen.add(anchorKey(a)))
+}
+
+// 並び list に、anchor と同じ物があるか
+export const hasAnchor = (list: readonly Anchor[], anchor: Anchor): boolean =>
+  list.some(a => anchorKey(a) === anchorKey(anchor))
+
 // 結び付く物の最後の 1 つ（吹き出しや目印はその傍に立つ）
-export const lastAnchor = (anchors: Readonly<Anchors>): string => anchors[anchors.length - 1] ?? anchors[0]
+export const lastAnchor = (anchors: Readonly<Anchors>): Anchor => anchors[anchors.length - 1] ?? anchors[0]

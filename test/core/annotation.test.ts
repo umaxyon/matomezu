@@ -87,17 +87,17 @@ test("並びを、結び付く物の id の並び（1 つ以上）にする", ()
 
 test("prune は無くなった物を結び付く物から外し、全部無くなった物を消す。変わらなければ同じ並び", () => {
   const list: Annotation[] = [GOOD, { ...GOOD, id: "c4", anchors: ["a", "x"] }, { ...GOOD, id: "c5", anchors: ["x"] }]
-  expect(prune(list, page).map(a => [a.id, a.anchors])).toEqual([
+  expect(prune(list, page, page).map(a => [a.id, a.anchors])).toEqual([
     ["c1", ["a"]],
     ["c4", ["a"]],
   ])
   const same = [GOOD]
-  expect(prune(same, page)).toBe(same)
+  expect(prune(same, page, page)).toBe(same)
 })
 
 test("prune は anchors の形が壊れた物を消さずに残す（形の確かめは別の所で行う）", () => {
   const broken = { ...GOOD, id: "c6", anchors: "a" } as unknown as typeof GOOD
-  expect(prune([broken], page)).toEqual([broken])
+  expect(prune([broken], page, page)).toEqual([broken])
 })
 
 test("AI に見せるアノテーションは、付いているページと、AI の応えを待っているか（種類の awaits。形が合わない物と種類の無い物は待たない）を添える", () => {
