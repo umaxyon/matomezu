@@ -25,9 +25,11 @@ func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool
 	for _, e := range entries {
 		c.holding[e] = true
 	}
+	// ビジターの窓には、見せるページだけを渡す（visitor.go）
+	_, window := h.clients[id]
 	pages = []map[string]any{}
 	for _, page := range slices.Sorted(maps.Keys(h.pages)) {
-		if h.holds(c, page) {
+		if h.holds(c, page) && (window || h.visitorSees(page)) {
 			r := h.pages[page]
 			pages = append(pages, map[string]any{"id": page, "page": r.body, "version": r.version})
 		}
@@ -108,7 +110,6 @@ func (h *Hub) pageMeta(id string, body json.RawMessage) json.RawMessage {
 // broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけにして送る。
 // ビジターの窓には、ビジターの窓に送る物だけにして送る（visitor.go。h.mu を持って呼ぶ）
 func (h *Hub) broadcastChanged(event map[string]any) {
-	pages, _ := event["pages"].([]map[string]any)
 	var forVisitor map[string]any
 	for id, c := range h.conns {
 		from := event
@@ -122,6 +123,7 @@ func (h *Hub) broadcastChanged(event map[string]any) {
 		for k, v := range from {
 			own[k] = v
 		}
+		pages, _ := from["pages"].([]map[string]any)
 		own["pages"] = h.pagesFor(c, pages)
 		h.send(c, "changed", own)
 	}
