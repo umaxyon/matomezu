@@ -1,7 +1,8 @@
 // ブックの外のバインダ（書庫ホームに直に置いたスライドのバインダ）を、ステージで開く
-import { BOOK_SCREEN_DEF, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { leftPanel } from "./helpers/outbox"
+import { BOOK_SCREEN_DEF, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
 const slide = (id: string, title: string) => ({
   kind: "page",

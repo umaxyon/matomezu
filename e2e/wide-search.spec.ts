@@ -1,10 +1,11 @@
 // 横断検索: コントロールセンターの虫メガネか Ctrl+Shift+F で左サイドパネルに開く。全文で打つと横断検索の当たりが並び、押すとチケットスクリーンが開く（パネルは開いたまま）。
 // チケットモードは、パネルを開いたままボードを絞り（書庫が前なら引っ込めてボードを出し）、閉じても絞ったままにして、ボードの上の印の × で戻す
-import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const PROJECT = "@matomezu/taskboard:project"
 type Project = { id: string; lanes: { kind: string; id: string }[] }

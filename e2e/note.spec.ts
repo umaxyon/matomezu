@@ -1,5 +1,5 @@
 import { drawingPage, testBook } from "../test/lineup"
-import { BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
@@ -8,6 +8,7 @@ import { addBox, items, settled } from "./helpers/paper"
 import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
 import { switchTool } from "./helpers/tool-picker"
+import { bookScreenUrl } from "./helpers/url"
 
 // 伝言の吹き出し・付けた伝言のスタンド・たたんだ伝言の絵
 const notesShown = (page: Page) =>

@@ -2,11 +2,12 @@
 
 import type { Locator } from "@playwright/test"
 import { drawingPage, testBook } from "../test/lineup"
-import { BOOK_SCREEN_DEF, expect, joinedAiAuth, test, urlCurrentScreen, urlStages } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { keyLabel } from "./helpers/keys"
 import { openLibraryScreen } from "./helpers/library"
 import { storedBook, storedBooks } from "./helpers/stored"
+import { BOOK_SCREEN_DEF, urlCurrentScreen, urlStages } from "./helpers/url"
 
 test("書庫でフォルダへ入るとパンくずが伸び、ブラウザの戻るで前のフォルダへ戻る。ブックを 2 回押すと新しいブックスクリーンで開く", async ({
   page,

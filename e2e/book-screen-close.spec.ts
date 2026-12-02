@@ -1,10 +1,11 @@
 // ブックスクリーンの下の行の「閉じる」（頭）と「□」（右端）: 上下に分けた並びの中では、閉じるで並びから外し、□ でこのスクリーンだけを窓いっぱいにする。
 // 窓いっぱいの間の □ は、並びに戻す・上下に分ける。閉じるで前のスクリーンへ戻る。分割で開くブックスクリーンは、右から滑り込む
-import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { aiAuth, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { motionAt, passesMidway, track } from "./helpers/motion"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const BOOK = "[data-current][data-row='true']:not([data-leaving])"
 const WHOLE_OR_ROW = "[data-over]:not([data-leaving])"

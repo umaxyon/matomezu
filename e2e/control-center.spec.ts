@@ -1,7 +1,8 @@
 // コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と右の領域（プロジェクト・書庫）。
 // コンテンツエリアに出す画面を替えると履歴に積まれ、戻れる。郵便箱はコンテンツエリアの画面の 1 つで、歯車は設定画面を開く。ワークルームは選ぶと枠に出て、王冠で管理者にし、退室で空室にするか消し、丸い矢印でコンテキストをクリアする指示を AI に送る
-import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { aiAuth, expect, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const NOW = "2026-11-12T00:00:00.000Z"
 

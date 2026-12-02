@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { pagesIn } from "../books"
-import { aiAuth, BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test, urlPlace } from "../fixtures"
+import { aiAuth, BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "../fixtures"
 import { aiPerform } from "../helpers/ai"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
@@ -10,6 +10,7 @@ import { openNewBookDialog } from "../helpers/new-book"
 import { enablePlugins } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
+import { bookScreenUrl, urlPlace } from "../helpers/url"
 
 // 追加プラグインの見本 ex2 のフォルダを結んで立てた常駐（playwright.config.ts の plugins）を使う。ex1・ex3 などは、使うテストが自分で足し、テストが終われば外す
 

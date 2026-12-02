@@ -1,17 +1,10 @@
 // 変更提案郵便: 利用者が直している箱を AI が変えようとして断られ（being-edited）、変更を郵便で送る。利用者は郵便箱で郵便を選び、行き先のボタン「開く」で郵便箱を開いたまま
 // 上の段で箱を見て、「反映」を押すと箱が変わり、選んだ郵便と受信トレイの行に「反映済み」が出る（読み直しても両方が残る）。ほかの窓でその箱を直している間は、反映を断ってトーストで知らせる
-import {
-  BOOK_SCREEN_URL,
-  CONTROL_CENTER_URL,
-  expect,
-  joinedAiAuth,
-  type Page,
-  startingAtFirstBook,
-  test,
-} from "./fixtures"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, startingAtFirstBook, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" })
 const letter = (page: Page) => mailboxPane(page).locator("article")

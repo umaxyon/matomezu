@@ -1,5 +1,5 @@
 // ブックの外のページ（書庫ホームに直に置いたページ）を、ステージで開く
-import { BOOK_SCREEN_DEF, BOOK_SCREEN_URL, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
+import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
 import { openLibraryScreen } from "./helpers/library"
@@ -7,6 +7,7 @@ import { panel, pointOut, writeNote } from "./helpers/note"
 import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { BOOK_SCREEN_DEF, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
 const OUTSIDE = {
   kind: "page",
