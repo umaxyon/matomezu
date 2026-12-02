@@ -234,11 +234,11 @@ describe("アクションを行う", () => {
   })
 
   test("名前が空のページとブックは断る", () => {
-    expect(perform(book, "@matomezu/base:page-add", { type: DRAWING, title: "  " }, ctx)).toEqual({
+    expect(perform(book, "@matomezu/base:page-add", { type: DRAWING, title: "  " }, ctx)).toMatchObject({
       ok: false,
       reason: "bad-args",
     })
-    expect(perform(library, "@matomezu/base:book-create", { into: HOME_ID, title: "" }, ctx)).toEqual({
+    expect(perform(library, "@matomezu/base:book-create", { into: HOME_ID, title: "" }, ctx)).toMatchObject({
       ok: false,
       reason: "bad-args",
     })

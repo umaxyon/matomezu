@@ -115,8 +115,11 @@ export type NotAllowed = {
 }
 // 宛先のページが無い（ブックのどこにも無い・ゴミ箱のブックにある・2 冊にある）。detail は AI への説明に載る英語の文
 export type NoPage = { ok: false; reason: "no-page"; detail: string }
+// 引数が形に合わない。issues は zod が見つけた合わない所（AI への文は engine が作る）
+export type BadArgs = { ok: false; reason: "bad-args"; issues: readonly z.core.$ZodIssue[] }
 export type Refused =
-  | { ok: false; reason: Exclude<Refusal, "not-allowed" | "refused"> }
+  | { ok: false; reason: Exclude<Refusal, "not-allowed" | "refused" | "bad-args"> }
+  | BadArgs
   | NoPage
   // kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
   | { ok: false; reason: "refused"; detail?: string; kind?: string; systemFolder?: string }
@@ -243,6 +246,8 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
   }
 }
 
+const badArgs = (error: z.ZodError): BadArgs => ({ ok: false, reason: "bad-args", issues: error.issues })
+
 // 対象 subject に、アクション id を引数 args で行う
 export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf<Id>>(
   subject: S,
@@ -287,7 +292,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   const parsed = action.args.safeParse(args)
   const permitted = permits(ctx, action, subject, parsed)
   if (!permitted.ok) return permitted
-  if (!parsed.success) return { ok: false, reason: "bad-args" }
+  if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(
     action,
     subject,
@@ -447,7 +452,7 @@ function performOutsideBinder(
   const parsed = action.args.safeParse(args)
   const permitted = permits(ctx, action, at, parsed)
   if (!permitted.ok) return permitted
-  if (!parsed.success) return { ok: false, reason: "bad-args" }
+  if (!parsed.success) return badArgs(parsed.error)
   // run が振る id は、書庫のどの行の id とも、バインダの中のどの id とも重ならない
   const newId = skipping(ctx.newId, () => rowIdsIn(at.library))
   const given: StageLineup = { id: was.id, lineup: [was] }
@@ -484,7 +489,7 @@ function performOutsidePage(
   const parsed = action.args.safeParse(args)
   const permitted = permits(ctx, action, at, parsed)
   if (!permitted.ok) return permitted
-  if (!parsed.success) return { ok: false, reason: "bad-args" }
+  if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(action, at, parsed.data, ctx)
   if (!ran) return { ok: false, reason: "refused" }
   if ("declined" in ran)
