@@ -160,14 +160,14 @@ export function dropClashing(
 }
 
 // 最後の画面の履歴の段を、from が undo なら前へ戻し、redo なら後へやり直す（変えたブックがいくつ在っても、1 回のアクションで置き直す）。
-// 置き直しても何も変わらない段（もうその側の値になっている）は、動かして飛ばし、その次の段を置き直す。
+// 置き直しても何も変わらない画面の履歴の段（もうその側の値になっている）は、動かして飛ばし、その次の画面の履歴の段を置き直す。
 // 断られたら notRestored で知らせ（認可ステップが止めたなら、2 行目にそのブックの名前と認可ステップの名前）、ぶつかって断られた画面の履歴の段は捨て、
 // 認可ステップが止めた物は動かさない。ぶつかって断られたら、続けてぶつかる画面の履歴の段もまとめて捨てる（dropClashing。トーストは 1 つ）
 function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"): void {
   const opened = ctx.stage.opened
   if (opened === NOTHING_OPENED) return
   const to = from === "undo" ? "before" : "after"
-  // 一緒に置き直すブック（also）のうち、もうゴミ箱の外のブックでない物は、その行（並び）を置き直さずに外す（段の持ち主のブックは戻せるように）
+  // 一緒に置き直すブック（also）のうち、もうゴミ箱の外のブックでない物は、その行（並び）を置き直さずに外す（画面の履歴の段の持ち主のブックは戻せるように）
   const argsOf = (step: HistoryStep) => {
     const also = (step.also ?? []).filter(id => !step.outermosts.includes(id))
     const gone = new Set(also.filter(id => ctx.folders[id]?.folderRole !== "book" || inTrash(ctx.folders, id)))
@@ -217,7 +217,7 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
   restoreAt(0)
 }
 
-// 開いているステージエントリの画面の履歴に、from の側の段が在るか
+// 開いているステージエントリの画面の履歴に、from の側の画面の履歴の段が在るか
 const hasSteps = (ctx: CommandContext, from: "undo" | "redo"): boolean => ctx.history[from].length > 0
 
 export const UNDO = kit.defineCommand({
