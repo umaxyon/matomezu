@@ -1,17 +1,20 @@
 // ホストどうしの入口の見た目の部品: 入口の様子・ほかのホストの様子のフックと、ほかのホストについてホストに頼むフック
 import { useMemo } from "react"
 import type {
+  BrowserCode,
+  BrowserListed,
   EnabledPlugin,
   FoundHost as GivenFound,
   HostPairing as GivenPairing,
   HostPeers as GivenPeers,
   HostRequest,
   HostStatus,
+  LanScreenStatus,
 } from "../../../store/state"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { NO_AVATAR } from "../settings/user-settings"
 
-export type { EnabledPlugin, HostRequest } from "../../../store/state"
+export type { BrowserCode } from "../../../store/state"
 
 // ホストどうしの入口の様子がまだ届いていないときの値（useHostStatus）
 export const NO_HOST_STATUS = "none"
@@ -40,6 +43,18 @@ export interface HostEntrance {
   wslProxyAddrs: readonly string[]
   firewall: NonNullable<HostStatus["firewall"]> | typeof NO_FIREWALL
   connect: boolean
+  lan: LanEntrance
+}
+
+// プラグインに渡す、LAN の画面の入口（ほかのマシンのブラウザから画面を使う入口）の様子（LanScreenStatus の、無い物を名前の付いた値にした物。
+// addrs はほかのマシンのブラウザが開く番地（開いているときだけ。無ければ空）、firewall はそのポートの規則の様子か NO_FIREWALL、wslProxy は WSLプロキシがそのポートで待つ様子か NO_WSL_PROXY）
+export interface LanEntrance {
+  open: boolean
+  port: number | typeof NO_PORT
+  addrs: readonly string[]
+  failed: NonNullable<LanScreenStatus["failed"]> | typeof NOT_FAILED
+  firewall: NonNullable<LanScreenStatus["firewall"]> | typeof NO_FIREWALL
+  wslProxy: NonNullable<LanScreenStatus["wslProxy"]> | typeof NO_WSL_PROXY
 }
 
 // ホストが渡す入口の様子 s の、プラグインに渡す形
@@ -56,6 +71,14 @@ const entranceOf = (s: HostStatus): HostEntrance => ({
   wslProxyAddrs: s.wslProxyAddrs ?? [],
   firewall: s.firewall ?? NO_FIREWALL,
   connect: s.connect === true,
+  lan: {
+    open: s.screen?.open === true,
+    port: s.screen?.port ?? NO_PORT,
+    addrs: s.screen?.addrs ?? [],
+    failed: s.screen?.failed ?? NOT_FAILED,
+    firewall: s.screen?.firewall ?? NO_FIREWALL,
+    wslProxy: s.screen?.wslProxy ?? NO_WSL_PROXY,
+  },
 })
 
 // ホストどうしの入口の様子（常駐が持つ物。まだ届いていなければ NO_HOST_STATUS）
@@ -70,12 +93,35 @@ export const NO_HOST_PEERS = "none"
 export const NO_PAIRING = "none"
 // 常駐がまだ知らない・相手が名乗っていない文字列の値（名前・番地・時刻・接続確認コードなど）
 export const NOT_TOLD: unique symbol = Symbol("not told")
+// 画面 cookie を受けたのがこのマシンのブラウザのときの、開いた所の値（BrowserInUse の from）
+export const ON_THIS_MACHINE: unique symbol = Symbol("on this machine")
+
+// プラグインに渡す、画面 cookie を持つブラウザ 1 つ（BrowserListed の、無い物を名前の付いた値にした物）: id（取り消すときに渡す）、
+// browser・os は User-Agent から決めた名前か NOT_TOLD、from はコードを受けた番地か ON_THIS_MACHINE、used は最後に使った時刻（ISO）、current は頼んだブラウザ自身か
+export interface BrowserInUse {
+  id: string
+  browser: string | typeof NOT_TOLD
+  os: string | typeof NOT_TOLD
+  from: string | typeof ON_THIS_MACHINE
+  used: string
+  current: boolean
+}
+
+const browserInUse = (b: BrowserListed): BrowserInUse => ({
+  id: b.id,
+  browser: b.browser ?? NOT_TOLD,
+  os: b.os ?? NOT_TOLD,
+  from: b.from ?? ON_THIS_MACHINE,
+  used: b.used,
+  current: b.current,
+})
+
 // ペアリングしたホストから聞いていない値（つながっていない・まだ取っていない・相手が古い版で答えない）。PeerLive の acceptsPluginMessages・enabledPlugins
 export const PEER_UNKNOWN = "unknown"
 
 // ほかのホストのワークルーム 1 つ（相手の一覧の写し）: 名前と作業の様子（作業中・空き。答える種類が相手に無ければ unknown）と、
 // そこにいる AI が生きているか（生きている・生きていない。相手が古い版で答えなければ unknown）
-export interface PeerWorkroom {
+interface PeerWorkroom {
   name: string
   activity: "working" | "idle" | typeof PEER_UNKNOWN
   alive: "alive" | "lapsed" | typeof PEER_UNKNOWN
@@ -103,7 +149,7 @@ export interface PeerLive {
 }
 
 // 未配達のメッセージ 1 通: 封筒の id・送り手と送り先のワークルームの名前・本文の頭・送った時刻（ISO 8601）
-export interface HeldMessage {
+interface HeldMessage {
   id: string
   from: string
   to: string
@@ -133,7 +179,7 @@ export interface FoundHost {
 }
 
 // プラグインに渡す、受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
-export interface PairingRequestLabel {
+interface PairingRequestLabel {
   request: string
   label: string
 }
@@ -231,3 +277,28 @@ export const useEnabledPlugins = (): readonly EnabledPlugin[] =>
 
 // ほかのホストについてホストに頼む（様子は useHostPeers に入る）
 export const useAskHosts = (): ((request: HostRequest) => Promise<void>) => useInstance().askHosts
+
+// ほかのマシンのブラウザについてホストに頼む物: 画面コードを出す（前のコードは使えなくなる）・画面 cookie を持つブラウザの一覧・取り消す（もう無ければ何もしない。どれも頼めなければ投げる）
+export const useBrowsersInUse = (): {
+  code: () => Promise<BrowserCode>
+  list: () => Promise<readonly BrowserInUse[]>
+  revoke: (id: string) => Promise<void>
+} => {
+  const instance = useInstance()
+  return useMemo(
+    () => ({
+      code: instance.browserCode,
+      list: async () => (await instance.browsersInUse()).map(browserInUse),
+      revoke: async id => {
+        await instance.revokeBrowser(id)
+      },
+    }),
+    [instance],
+  )
+}
+
+// 画面コードを打って画面 cookie を受ける物（開き方の案内が使う）: can は打てる窓か（HTTPS で開いた窓）、redeem は受けたら true
+export const useRedeemCode = (): { can: boolean; redeem: (code: string) => Promise<boolean> } => {
+  const instance = useInstance()
+  return useMemo(() => ({ can: instance.canRedeemCode(), redeem: instance.redeemCode }), [instance])
+}

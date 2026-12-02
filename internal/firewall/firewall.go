@@ -1,4 +1,4 @@
-// Package firewall は、Windows のファイアウォールに、ホストどうしの入口の受けの規則を作り・消し・読む。
+// Package firewall は、Windows のファイアウォールに、LAN で待つ入口（ホストどうしの入口と LAN の画面の入口）の受けの規則を作り・消し・読む。
 //
 // 規則は入口の TCP のポートごとに 2 本と、mDNS の UDP 5353 の 1 本（どれもグループ matomezu、網の種類は全部）:
 //   - matomezu-tcp-<ポート>-block: プライベートアドレス（10/8・172.16/12・192.168/16）の外から、そのポートへ届く物を止める
@@ -51,11 +51,11 @@ type Reading struct {
 	ExeBlocked bool   `json:"exeBlocked"` // 動いている exe を止める規則がある（ダイアログでキャンセルした物）
 }
 
-// Rules は、規則を読み書きする物（Windows のほかは無い）。Allow・Deny・Move は UAC を出し、利用者が答えるまで返らない
+// Rules は、規則を読み書きする物（Windows のほかは無い）。Allow・Deny・Move は UAC を出し、利用者が答えるまで返らない（Allow と Deny は、いくつのポートでも 1 回）
 type Rules interface {
 	Read() (Reading, error)
-	Allow(port int) error
-	Deny(port int) error
+	Allow(ports ...int) error
+	Deny(ports ...int) error
 	Move(from, to int) error // to の規則を作り、from の規則を消す（UAC 1 回）
 }
 
@@ -101,26 +101,30 @@ const scriptHead = "$ProgressPreference='SilentlyContinue'\n$ErrorActionPreferen
 // exe を止める規則と、古い版の exe ごとの規則（ダイアログが作った物）。管理者として流すと $env:USERPROFILE が利用者のものとは限らないので、場所の形で探す
 const dropExeRules = "Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*\\.matomezu\\bin\\*\\matomezu.exe' } | Get-NetFirewallRule | Remove-NetFirewallRule\n"
 
-func allowScript(port int) string {
+func allowScript(ports ...int) string {
 	var b strings.Builder
 	b.WriteString(dropExeRules)
-	fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPRuleName(port))
-	fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPBlockRuleName(port))
-	// 止める規則を先に作る（許可だけができて、誰からでも届く間を作らない）
-	fmt.Fprintf(&b, "New-NetFirewallRule -Name '%s' -DisplayName 'matomezu (TCP %d) LAN の外を止める' -Group '%s' -Direction Inbound -Action Block -Protocol TCP -LocalPort %d -RemoteAddress %s -Profile Any | Out-Null\n",
-		TCPBlockRuleName(port), port, Group, port, outsidePrivate)
-	fmt.Fprintf(&b, "New-NetFirewallRule -Name '%s' -DisplayName 'matomezu (TCP %d)' -Group '%s' -Direction Inbound -Action Allow -Protocol TCP -LocalPort %d -Profile Any | Out-Null\n",
-		TCPRuleName(port), port, Group, port)
+	for _, port := range ports {
+		fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPRuleName(port))
+		fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPBlockRuleName(port))
+		// 止める規則を先に作る（許可だけができて、誰からでも届く間を作らない）
+		fmt.Fprintf(&b, "New-NetFirewallRule -Name '%s' -DisplayName 'matomezu (TCP %d) LAN の外を止める' -Group '%s' -Direction Inbound -Action Block -Protocol TCP -LocalPort %d -RemoteAddress %s -Profile Any | Out-Null\n",
+			TCPBlockRuleName(port), port, Group, port, outsidePrivate)
+		fmt.Fprintf(&b, "New-NetFirewallRule -Name '%s' -DisplayName 'matomezu (TCP %d)' -Group '%s' -Direction Inbound -Action Allow -Protocol TCP -LocalPort %d -Profile Any | Out-Null\n",
+			TCPRuleName(port), port, Group, port)
+	}
 	fmt.Fprintf(&b, "if (-not (Get-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name '%s' -DisplayName 'matomezu (UDP %d mDNS)' -Group '%s' -Direction Inbound -Action Allow -Protocol UDP -LocalPort %d -RemoteAddress %s -Profile Any | Out-Null }\n",
 		MDNSRuleName, MDNSRuleName, MDNSPort, Group, MDNSPort, private)
 	return b.String()
 }
 
-func denyScript(port int) string {
+func denyScript(ports ...int) string {
 	var b strings.Builder
-	// 許可を先に消す（止める規則だけが残る間はあっても、誰からでも届く間を作らない）
-	fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPRuleName(port))
-	fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPBlockRuleName(port))
+	for _, port := range ports {
+		// 許可を先に消す（止める規則だけが残る間はあっても、誰からでも届く間を作らない）
+		fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPRuleName(port))
+		fmt.Fprintf(&b, "Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue\n", TCPBlockRuleName(port))
+	}
 	// mDNS の規則は、どのポートの許可も無くなったら消す（同じ PC のほかの入口が使っている間は残す）
 	fmt.Fprintf(&b, "if (-not (Get-NetFirewallRule -Group '%s' -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'matomezu-tcp-*' })) { Remove-NetFirewallRule -Name '%s' -ErrorAction SilentlyContinue }\n",
 		Group, MDNSRuleName)
@@ -130,19 +134,32 @@ func denyScript(port int) string {
 // ValidPort は、規則に埋めてよいポートの番号か
 func ValidPort(port int) bool { return port > 0 && port < 65536 }
 
-// AllowScript・DenyScript・MoveScript は、管理者として流す中身（ポートが番号の範囲の外なら error）
-func AllowScript(port int) (string, error) {
-	if !ValidPort(port) {
-		return "", fmt.Errorf("firewall: not a port: %d", port)
+// validPorts は、ports が 1 つ以上で、どれも規則に埋めてよいポートの番号か
+func validPorts(ports []int) error {
+	if len(ports) == 0 {
+		return fmt.Errorf("firewall: no ports")
 	}
-	return scriptHead + allowScript(port), nil
+	for _, p := range ports {
+		if !ValidPort(p) {
+			return fmt.Errorf("firewall: not a port: %d", p)
+		}
+	}
+	return nil
 }
 
-func DenyScript(port int) (string, error) {
-	if !ValidPort(port) {
-		return "", fmt.Errorf("firewall: not a port: %d", port)
+// AllowScript・DenyScript・MoveScript は、管理者として流す中身（ポートが無い・番号の範囲の外なら error）
+func AllowScript(ports ...int) (string, error) {
+	if err := validPorts(ports); err != nil {
+		return "", err
 	}
-	return scriptHead + denyScript(port), nil
+	return scriptHead + allowScript(ports...), nil
+}
+
+func DenyScript(ports ...int) (string, error) {
+	if err := validPorts(ports); err != nil {
+		return "", err
+	}
+	return scriptHead + denyScript(ports...), nil
 }
 
 func MoveScript(from, to int) (string, error) {

@@ -1,11 +1,31 @@
 // 画面がブラウザの窓に頼む物（ホストクライアントがインスタンスに渡した口）を、見た目から使うフック
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useInstance } from "../../../ui/store-context"
 
 // ブラウザのクリップボードに文字を書く関数。書けなければ投げる
 export function useCopyText(): (text: string) => Promise<void> {
   return useInstance().copyText
+}
+
+// 写した結果を見せる間（ミリ秒）
+const COPIED_MS = 1500
+
+// ［コピー］のボタンの字を替える物: copy(text) でクリップボードに書き、copied は COPIED_MS の間だけ、書けたか（done）書けなかったか（failed）。ほかは none
+export function useCopied(): { copied: "none" | "done" | "failed"; copy: (text: string) => void } {
+  const copyText = useCopyText()
+  const [copied, setCopied] = useState<"none" | "done" | "failed">("none")
+  useEffect(() => {
+    if (copied === "none") return
+    const timer = setTimeout(() => setCopied("none"), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copied])
+  const copy = (text: string) =>
+    void copyText(text).then(
+      () => setCopied("done"),
+      () => setCopied("failed"),
+    )
+  return { copied, copy }
 }
 
 // 利用者が端末で打つ matomezu の名前（Windows で npm から入れたなら matomezu.cmd。matomezu.ps1 は PowerShell の既定で止まる）

@@ -1,6 +1,8 @@
-// タスクボードの画面の状態: レーンごとの並べ方（画面の場所に入り、読み直しても残る）・タスクボードとレーンの最大化・鳥のチケットカードへの立ち寄り（この 2 つは窓の中だけ。読み直すと消える）
+// タスクボードの画面の状態: レーンごとの並べ方とタスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）（この 2 つは画面の場所に入り、読み直しても残る）・
+// タスクボードとレーンの最大化・鳥のチケットカードへの立ち寄り（この 2 つは窓の中だけ。読み直すと消える）
 import { z } from "zod"
 import { kit } from "../kit"
+import type { ShownBoard } from "../story/shown"
 import type { Maximized } from "./maximize"
 import { SORT_KEYS } from "./sort"
 import type { CardVisit } from "./visit"
@@ -28,5 +30,26 @@ export const MAXIMIZED = kit.definePluginStateOf<Maximized>()({ id: "maximized",
 
 // 鳥がチケットカードに立ち寄っているか（無ければ立ち寄りなし）
 export const CARD_VISIT = kit.definePluginStateOf<CardVisit>()({ id: "card-visit", scope: "window" })
+
+// タスクボードが見せている物: プロジェクトの id → ストーリーの地図・プロジェクトボード・ストーリーのボード（無ければストーリーの地図）。
+// 画面の場所に入れ、読み直しても同じ物を見せる。コンテンツエリアの表示と同じく、見せる物を替えるとブラウザの履歴に積む（戻るで前に見せていた物に戻る）
+const SHOWN_BOARD_SCHEMA = z
+  .record(
+    z.string(),
+    z.union([
+      z.strictObject({ kind: z.literal("map") }),
+      z.strictObject({ kind: z.literal("project") }),
+      z.strictObject({ kind: z.literal("story"), story: z.string().min(1) }),
+    ]),
+  )
+  .readonly()
+const NO_SHOWN_BOARD: Readonly<Record<string, ShownBoard>> = {}
+export const SHOWN_BOARD = kit.definePluginState({
+  id: "shown-board",
+  scope: "window",
+  schema: SHOWN_BOARD_SCHEMA,
+  address: "push",
+  default: NO_SHOWN_BOARD,
+})
 
 export { PROJECT_ORDER, SHOWN_PROJECTS } from "./user-settings"

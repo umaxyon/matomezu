@@ -20,14 +20,3 @@ export interface ToolSetDef extends ToolSetExtras {
   id: string
   tools: readonly string[]
 }
-
-export function defineTool<const Id extends string>(def: ToolDef & { id: Id }): ToolDef & { id: Id } {
-  return def
-}
-
-export function defineToolSet<const Id extends string, const T extends readonly string[]>(def: {
-  id: Id
-  tools: T
-}): ToolSetDef & { id: Id; tools: T } {
-  return def
-}

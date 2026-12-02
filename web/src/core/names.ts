@@ -2,7 +2,7 @@
 // : の無い名前は土台の言葉（スロットの root、キーの範囲の stage、土台のテーマキーの accent など）。土台の文言の組と言語パックの id だけは matomezu:名前
 import { fail } from "./errors"
 
-export const NAME = /^[a-z][a-z0-9-]*$/
+const NAME = /^[a-z][a-z0-9-]*$/
 
 // プラグインの id の長さの上限（npm のパッケージ名と同じ。ペアリングしたホストに伝える並びも、これを超える id を落とす）
 export const PLUGIN_ID_MAX = 214

@@ -38,6 +38,7 @@
     "@types/react-dom": "^19.3.0",
     "emojibase-data": "18.0.0",
     "fontkit": "^2.0.4",
+    "knip": "6.50.0",
     "typescript": "7.0.2"
   }
 }

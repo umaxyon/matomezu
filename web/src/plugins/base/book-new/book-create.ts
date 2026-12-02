@@ -3,16 +3,16 @@
 // at が first なら先頭（書庫ホームではシステムフォルダの後）、last なら末尾（言わなければ先頭。新しい物が前に並ぶ。画面から作るときは last を渡して末尾に置く）
 import { z } from "zod"
 import type { LibraryTargets } from "../../../core/def/action"
-import { isMoveRefusal, placedEntry } from "../../../core/entries"
 import { TOP_FOLDERS } from "../../../core/folders"
-import { withBook } from "../../../core/folders-books"
 import { pinnedCount } from "../../../core/folders-tree"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { withDateFolder } from "../library/date-folder"
 import { holdsEntries } from "../library/entries"
-import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, withNewPage } from "../pages/page-add"
+import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, PAGE_ADD } from "../pages/page-add"
 import { WRITE_IN_WORKER_BOOK } from "../participant/worker-page-add"
+import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
+import { withBook } from "../utils/with-book"
 
 const ARGS = z.strictObject({
   title: z.string().trim().min(1),
@@ -23,7 +23,7 @@ const ARGS = z.strictObject({
 
 export const BOOK_CREATE = kit.defineAction({
   id: "book-create",
-  aiDescription: `${WRITE_IN_WORKER_BOOK} Create a book: title is its name, into the id of the folder to put it in (see read_folder; without it, the folder named today's date (YYYY-MM-DD) in the documents folder, made when missing), and at where in it: first (the default; in the library home, after its system folders) or last. A book has no type and starts with no pages; page (the same arguments as page-add) makes its first page with it, in this one call. Returns the new book's id, into (the id of the folder it was put in), and page: what page-add returns for the first page (when page is given). Refused when the first page cannot be made, and (title-taken) when that folder already has an entry with the same title.`,
+  aiDescription: `${WRITE_IN_WORKER_BOOK} Create a book: title is its name, into the id of the folder to put it in (see read_folder; without it, the folder named today's date (YYYY-MM-DD) in the documents folder, made when missing), and at where in it: first (the default; in the library home, after its system folders) or last. A book has no type and starts with no pages; page (the same arguments as page-add) makes its first page with it, in this one call. Returns the new book's id, into (the id of the folder it was put in), and page: what page-add returns for the first page (when page is given). Refused when the first page cannot be made (as page-add refuses, and for a page type that leaves page-add out), and (title-taken) when that folder already has an entry with the same title.`,
   title: "New book",
   target: "library",
   permissionScope: (args: { into?: string }): LibraryTargets => ({
@@ -36,8 +36,10 @@ export const BOOK_CREATE = kit.defineAction({
   run: (library, args, ctx) => {
     const empty: Book = { id: ctx.newId(), title: args.title, lineup: [] }
     if (empty.id in library.folders || empty.id in library.pages) return null
-    const made = args.page === undefined ? null : withNewPage(ctx.catalog, empty, args.page, ctx)
-    if (args.page !== undefined && !made) return null
+    // 最初のページは、page-add をアクションデリゲートで行う（タイプが page-add を外していれば作れない）
+    const opening = args.page === undefined ? null : ctx.delegate.perform(empty, PAGE_ADD.id, args.page)
+    if (opening && !opening.ok) return null
+    const made = opening && { book: opening.next, result: opening.result as NewPageResult }
     // 日付フォルダの id は、ブックとページの id の後に、いつも引く（日付フォルダがもう在っても、振る id の順が変わらない）
     const placed =
       args.into === undefined ? withDateFolder(library, ctx.today, ctx.newId()) : { library, folder: args.into }

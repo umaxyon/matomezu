@@ -13,11 +13,10 @@ export function useLibraryPerform(): (
   refused: Parameters<typeof kit.message>[0],
   then?: () => void,
 ) => void {
-  const { perform, showToast } = useActions()
+  const { performById, showToast } = useActions()
   const catalog = useCatalog().core
-  const run = perform as (action: string, args: unknown) => Parameters<typeof whenAnswered<unknown>>[0]
   return (action, args, refused, then) => {
-    const done = run(action, args)
+    const done = performById(action, args)
     // 常駐へ送ったなら、答えを待たずに then を呼ぶ（断られたら、断りのトーストで知らせる）
     if (done.ok) then?.()
     whenAnswered(done, settled => {

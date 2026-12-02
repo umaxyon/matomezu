@@ -21,7 +21,8 @@ afterEach(cleanup)
 
 test("単語帳を開くと、カードのプレゼンテーションのビューがページのカードを並べる（カードが無ければ無いと出す）", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX8_UI],
+    plugins: BUILTIN_UI,
+    added: [EX8_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
@@ -52,7 +53,8 @@ test("単語帳を開くと、カードのプレゼンテーションのビュ�
 
 test("自分で足したテーマタイプのテーマ（黒板）は、それを使う単語帳のページでだけ使え、図面のページでは使えない", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX8_UI],
+    plugins: BUILTIN_UI,
+    added: [EX8_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
@@ -66,7 +68,8 @@ test("自分で足したテーマタイプのテーマ（黒板）は、それ�
 
 test("カードの並べ方は画面の場所に入り（読み直しても戻る）、押して選んだカードは入らない", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX8_UI],
+    plugins: BUILTIN_UI,
+    added: [EX8_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

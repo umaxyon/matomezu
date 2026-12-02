@@ -1,13 +1,14 @@
 // 節の大きさの選び方のコンポーネント（設定の項目 node-size のビュー）: 伸びる・N 字で折り返す・N 字で固定から選ぶ。
 // 既定を選べば値を消す
-import { settingOr } from "../../../plugin-api"
+
 import { type SettingControlProps, useMessages } from "../../../plugin-api/ui"
+import { settingOr } from "../../base"
 import { controlClass, rowClass } from "../../base/ui"
 import { kit } from "./kit"
 import { DEFAULT_NODE_SIZE, NODE_SIZES, type NodeSize, sizeRule } from "./size"
 
 // 選び方の名前を引く関数
-export function useSizeName() {
+function useSizeName() {
   const t = useMessages(kit)
   return (size: NodeSize) => {
     const { mode, chars } = sizeRule(size)

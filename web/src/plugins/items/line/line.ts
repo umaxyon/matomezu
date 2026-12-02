@@ -3,8 +3,8 @@
 // 端は自由か、形のふちの上に固定（exitAt・enterAt。ふちを左上から時計回りに一周した割合）。手で直した折れ線の途中の区間（via）は、両端が固定のときだけ持つ。
 // 道筋は持たず、つないだ形の位置から描くたびに決める（route.ts）
 import { z } from "zod"
-import { allowedItems, type CoreCatalog, type ItemId, type ItemPage, type MessageKey } from "../../../plugin-api"
-import { settingValue } from "../../base"
+import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-api"
+import { allowedItems, settingValue } from "../../base"
 import { CAPTION_OFFSET_MAX } from "./caption"
 import { linesBelongingPoints, linesBounds, linesMinimap } from "./drawn"
 import { HEADS } from "./heads"
@@ -12,9 +12,9 @@ import { kit } from "./kit"
 import { lineGaps, linesHold, tidyLines, unpinLines } from "./placed"
 import { shiftLines } from "./shift"
 
-export const ROUTES = ["straight", "elbow"] as const
+const ROUTES = ["straight", "elbow"] as const
 export type LineRoute = (typeof ROUTES)[number]
-export const DASHES = ["solid", "dashed"] as const
+const DASHES = ["solid", "dashed"] as const
 
 // ふち一周の割合・線の長さに対する割合
 const Frac = z.number().min(0).max(1)
@@ -94,7 +94,7 @@ export interface LineOptions {
 }
 
 // ページのタイプが線に渡す指定（無ければ空）
-export const lineOptionsOf = (catalog: CoreCatalog, page: Pick<ItemPage, "type">): LineOptions =>
+const lineOptionsOf = (catalog: CoreCatalog, page: Pick<ItemPage, "type">): LineOptions =>
   catalog.pageTypes.get(page.type)?.items.options?.[LINE.id] ?? {}
 
 // 始点が from のアイテムの線の、キャプションの候補（文言の鍵）

@@ -20,7 +20,7 @@ const innerOf = (w: number) => w - 2 * (F.border + F.padX)
 export const captionWidthOf = (caption: string): number => captionTextWidth(caption) + 2 * (F.border + F.padX)
 
 // 文字の領域を出すか
-export const textShown = (p: Pick<DataProps, "textAt" | "caption" | "body">): boolean =>
+const textShown = (p: Pick<DataProps, "textAt" | "caption" | "body">): boolean =>
   p.textAt !== "none" && !captionBodyEmpty(p)
 
 export interface DataAreas {

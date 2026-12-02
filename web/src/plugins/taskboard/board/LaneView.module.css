@@ -99,7 +99,7 @@
   color: var(--skin-text-muted);
 }
 /* large: 名前を折り返す（長い語も枠の中で折る） */
-.card[data-size="large"] .cardName {
+.cardName {
   white-space: normal;
   overflow-wrap: anywhere;
 }

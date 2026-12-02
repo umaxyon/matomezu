@@ -13,7 +13,7 @@ import { ticketLabel } from "../ticket/label"
 import { TICKET, type Ticket } from "../ticket/ticket"
 
 // カレントワークの種類の id（定義 CURRENT_WORK の workroomWork が、定義より先に使う）と、無いことを表す値
-export const CURRENT_WORK_ID = kit.name("current-work")
+const CURRENT_WORK_ID = kit.name("current-work")
 export const NO_TICKET = "none"
 
 // チケット ticket が、ワークルーム workroom のカレントチケットになれるか: 担当に入っていて、プロジェクトの作業中のレーンにある
@@ -56,7 +56,7 @@ export const ticketText = (ticket: TicketLike & { id: string; name: string }, pr
 
 // カレントチケットの無いワークルーム workroom の AI に、担当で作業中のレーンにあるチケット（except を除く）を並べ、どれにするかを利用者に聞くように言う文（無ければ空）。
 // 常駐メッセージ（notices.ts）と、参加の文・作業机（aiWorkroomIdle）に出す
-export function waitingLineOf(
+function waitingLineOf(
   workroom: string,
   tickets: readonly (TicketLike & { id: string; name: string })[],
   projectOf: (id: string) => Project | undefined,

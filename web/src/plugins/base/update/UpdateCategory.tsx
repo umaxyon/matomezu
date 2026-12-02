@@ -1,7 +1,7 @@
 // 設定カテゴリ「更新」: 今の版・新しい版（無ければ「最新です」）・確かめた時刻と［更新を確認］・自動で確かめるかのスイッチ。
 // 新しい版があれば、管理者のワークルームに生きている AI がいれば［管理者（名前）に更新を頼む］（頼んだら「頼みました 時刻」）、
 // いなければ、端末で打つと更新するコマンド matomezu update（Windows で npm から入れたなら matomezu.cmd update）を［コピー］付きで出す
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -10,7 +10,7 @@ import { SettingRow } from "../settings/SettingRow"
 import { UserSettings } from "../settings/UserSettings"
 import { EmojiText } from "../text/EmojiText"
 import { shownTime } from "../utils/shown-time"
-import { useCopyText, useMatomezuCommand } from "../window-io/hooks"
+import { useCopied, useMatomezuCommand } from "../window-io/hooks"
 import {
   NO_LATEST,
   NO_UPDATE_STATUS,
@@ -23,10 +23,7 @@ import {
 import { UPDATE_CHECK } from "./setting"
 import styles from "./UpdateCategory.module.css"
 
-const COPIED_MS = 1500
-
 type Checking = "idle" | "checking" | "failed"
-type Copied = "none" | "done" | "failed"
 // 管理者に頼んだ様子: 頼んでいる途中・頼めなかった（常駐が断った）・そこに AI がいなかった
 type Asking = "idle" | "asking" | "failed" | "nobody"
 
@@ -34,20 +31,14 @@ export function UpdateCategory() {
   const t = useMessages(kit)
   const status = useUpdateStatus()
   const check = useCheckUpdate()
-  const copyText = useCopyText()
+  const { copied, copy } = useCopied()
   const command = `${useMatomezuCommand()} update`
   const [checking, setChecking] = useState<Checking>("idle")
-  const [copied, setCopied] = useState<Copied>("none")
   const ask = useAskUpdate()
   const [asking, setAsking] = useState<Asking>("idle")
   const isAlive = useIsAlive()
   const admin = useWorkroomRows().find(r => r.admin)
   const adminHere = admin?.state === "ready" && isAlive(admin, Date.now()) && asking !== "nobody"
-  useEffect(() => {
-    if (copied === "none") return
-    const timer = setTimeout(() => setCopied("none"), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
   if (status === NO_UPDATE_STATUS) return null
   const dev = status.state === "dev"
   const latest =
@@ -118,16 +109,7 @@ export function UpdateCategory() {
             <span>{t("Type this in a terminal to update")}</span>
             <span className={styles.command}>
               <code>{command}</code>
-              <ActionButton
-                onClick={() =>
-                  void copyText(command).then(
-                    () => setCopied("done"),
-                    () => setCopied("failed"),
-                  )
-                }
-              >
-                {t(COPY_LABELS[copied])}
-              </ActionButton>
+              <ActionButton onClick={() => copy(command)}>{t(COPY_LABELS[copied])}</ActionButton>
             </span>
           </div>
         </SettingRow>

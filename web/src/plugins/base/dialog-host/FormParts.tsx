@@ -64,8 +64,6 @@ export function Field({
   )
 }
 
-// 選択肢から 1 つを選ぶボタンの並び（名前は label。選択肢ごとに値・名前・中身のアイコン。中は見えないラジオボタン）。
-// clearable なら、どれも選ばない（undefined）を許し、選んでいる物をもう一度押すと外す。disabled の選択肢は灰色で押せない
 // 選択肢のどれも選んでいないときの値（Choices の clearable と InheritChoices。選択肢の値は文字列なので、文字列でない値）
 export const NO_CHOICE: unique symbol = Symbol("no choice")
 
@@ -74,6 +72,8 @@ type ChoiceValue<V extends string> =
   | { value: V; onChange: (value: V) => void; clearable?: false }
   | { value: V | typeof NO_CHOICE; onChange: (value: V | typeof NO_CHOICE) => void; clearable: true }
 
+// 選択肢から 1 つを選ぶボタンの並び（名前は label。選択肢ごとに値・名前・中身のアイコン。中は見えないラジオボタン）。
+// clearable なら、どれも選ばない（NO_CHOICE）を許し、選んでいる物をもう一度押すと外す。disabled の選択肢は灰色で押せない
 export function Choices<V extends string>({
   label,
   value,
@@ -237,8 +237,8 @@ export function ChoiceText({ children }: { children: ReactNode }) {
   return <span className={styles.choiceText}>{children}</span>
 }
 
-// 継承できる設定の、選択肢から 1 つを選ぶボタンの並び（レーンのチケットサイズがプロジェクトの値を継承するときなど）。左端に継承のボタン
-// （文字で inherit.label、ポインタを乗せた名前は inherit.title。選ぶと値は undefined）を置き、続けて選択肢を Choices と同じに並べる
+// 継承できる設定の、選択肢から 1 つを選ぶボタンの並び（値を持たなければ、上の物の値を継ぐ設定）。左端に継承のボタン
+// （文字で inherit.label、ポインタを乗せた名前は inherit.title。選ぶと値は NO_CHOICE）を置き、続けて選択肢を Choices と同じに並べる
 export function InheritChoices<V extends string>({
   label,
   inherit,

@@ -3,7 +3,7 @@
 
 import type { NO_PAGE } from "../core/book"
 import type { ActionId, DialogId, ItemId, SubjectId, ToolId } from "../core/catalog"
-import type { PageTarget } from "../core/def/action"
+import type { ActionOn, PageTarget } from "../core/def/action"
 import type { Point, Size } from "../core/geom"
 import type { ArgsOf, Refused, ResultOf, TargetOf } from "../core/perform"
 import type { ItemPage } from "../core/placed"
@@ -20,7 +20,7 @@ export const SCREEN_REFUSED = "refused"
 
 // アクションの宛先。ブックが対象のアクションは、どのブックかを渡し、ページとページのアノテーションが対象のアクションは、どのページかを渡す（一覧と設定は 1 つしかないので渡さない）
 // （対象の定義が足した種類のアクションは、直す・消すなら 1 件を指し、作るなら指さない）
-export type PerformArgs<Id extends ActionId> =
+type PerformArgs<Id extends ActionId> =
   TargetOf<Id> extends "book"
     ? [args: ArgsOf<Id>, on: { book: string }]
     : TargetOf<Id> extends PageTarget
@@ -58,6 +58,8 @@ export interface WindowActions {
   // 画面が中身を持っていない行を読むアクションは、画面で先に行わずに常駐へ送り、result に SENT_TO_HOST を返す（同じアクションバルクの後ろのアクションも送る。
   // 状態は常駐の知らせで変わる。結果は confirmed で待つ）。ホストが無ければ、そのアクションは断る
   perform<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Performed<Id>
+  // perform と同じく行う。どのアクションかを型で言えないとき（作業の種類が名乗るアクション・利用者が選んだ手順など）に、id を文字で渡す（無いアクションなら断る）
+  performById(id: string, args: unknown, on?: ActionOn): Performed<ActionId>
   // perform と同じく行い、ホストが確かめた答えを待って返す（ホストが断ったら、その reason。ホストが無ければ行った結果をそのまま返す。
   // 先に行わずに送ったアクションなら、常駐が行った結果）。ほかの窓だけが知る事（ほかの窓の編集ロックなど）で断られたことを、利用者に知らせたいときに使う
   performConfirmed<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Promise<Finished<Id> | HostRefused>
@@ -113,7 +115,7 @@ export type OpenTo =
   | { to: "binder"; binder: string; page?: string }
 
 // 画面の操作のうち、ほかのスクリーン・ステージを id で名指す物と、開いた 1 枚の id を返す開き方。プラグイン API には出さない（土台と base の決まったファイルが、素の操作として使う）
-export interface FrameActions {
+interface FrameActions {
   // スクリーンを 1 枚開いてカレントにし、開いた 1 枚の id を返す（開かなければ SCREEN_REFUSED）。ほかは openScreen と同じ
   openScreenId(def: string, props: unknown): string
   // ブックを窓に出し、出したステージの id を返す（無いブックなら何もせず NO_STAGE）。ほかは showBook と同じ
@@ -206,7 +208,7 @@ export interface BoundPlaceActions extends Omit<Bound<PlaceActions>, "command" |
 }
 
 // 場所に向ける操作の名前（PlaceActions に操作を足したら、ここにも書く。書き忘れは型の誤り）
-export const PLACE_ACTIONS: { readonly [K in keyof PlaceActions]: true } = {
+const PLACE_ACTIONS: { readonly [K in keyof PlaceActions]: true } = {
   command: true,
   openDialog: true,
   openContextMenu: true,
@@ -267,6 +269,7 @@ export const KEY_WAITS = "waits"
 const NOTHING = () => {}
 export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   perform: () => ({ ok: false, reason: "no-book" }),
+  performById: () => ({ ok: false, reason: "no-book" }),
   performConfirmed: async () => ({ ok: false, reason: "no-book" }),
   withContentsOf: NOTHING,
   holdContents: () => NOTHING,
@@ -302,8 +305,9 @@ export interface ProbeActions {
 export interface Actions extends WindowActions, FrameActions, PlaceActions, ProbeActions {}
 
 // 窓に向ける操作の名前（WindowActions に操作を足したら、ここにも書く。書き忘れは型の誤り）。プラグインに渡す操作は、store の操作からこれと場所に向ける物だけを選ぶ
-export const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
+const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   perform: true,
+  performById: true,
   performConfirmed: true,
   withContentsOf: true,
   holdContents: true,

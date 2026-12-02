@@ -1,0 +1,24 @@
+// ストーリーの地図と右の枠で、行ったアクションが断られたときの文（断られなければ null に戻す）
+import { useState } from "react"
+import { useCoreCatalog, useMessages } from "../../../plugin-api/ui"
+import { refusalMessage } from "../../base"
+import { kit } from "../kit"
+
+export function useStoryRefusal() {
+  const t = useMessages(kit)
+  const catalog = useCoreCatalog()
+  const [refused, setRefused] = useState<string | null>(null)
+  const check = (d: { ok: boolean; reason?: string; permission?: string | symbol }) =>
+    setRefused(
+      d.ok
+        ? null
+        : t(
+            refusalMessage(
+              catalog,
+              { reason: d.reason ?? "", ...(d.permission === undefined ? {} : { permission: d.permission }) },
+              kit.message("The story could not be changed"),
+            ),
+          ),
+    )
+  return { refused, check }
+}

@@ -78,6 +78,11 @@ export function connectHostsOn(catalog: CoreCatalog, settings: Settings): boolea
   return byRole(catalog, settings, "connect-hosts") === true
 }
 
+// LAN のほかのマシンのブラウザから画面を使うか: role が lan-screen の項目の値が true（項目が無ければ使わない）
+export function lanScreenOn(catalog: CoreCatalog, settings: Settings): boolean {
+  return byRole(catalog, settings, "lan-screen") === true
+}
+
 // ホスト名: role が host-name の項目の、空でない値（無ければ undefined。読む側が OS のホスト名を使う）
 export function hostNameOf(catalog: CoreCatalog, settings: Settings): string | undefined {
   const name = byRole(catalog, settings, "host-name")
@@ -113,7 +118,7 @@ export function updateCheckOn(catalog: CoreCatalog, settings: Settings): boolean
 }
 
 // 参加者に、起こす知らせを渡せる matomezu watch がつながっているか（常駐だけが知り、画面は常駐から受ける）: reaches（つながっている）・none
-export const WAKE_REACH = ["reaches", "none"] as const
+const WAKE_REACH = ["reaches", "none"] as const
 export type WakeReach = (typeof WAKE_REACH)[number]
 
 // 参加者の、生きているかを決める様子: 最後に呼ばれた時刻 calledAt（無ければ呼ばれていない）と、起こす知らせを渡せる matomezu watch がつながっているか

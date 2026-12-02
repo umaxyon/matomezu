@@ -71,6 +71,7 @@ export type PluginParts = { readonly [K in Part]?: readonly PartDefTable[K][] } 
 } & MediatedPluginParts // プラグインをまたぐ決まりの並び（core/mediator/table.ts。ビルトインプラグインだけの物は、definePlugin の型と台帳アセンブルで止める）
 
 // プラグインが持つ定義の、定義の種類でもまたぐ決まり（core/mediator）でもない並び（並びを足したら、ここかメディエーターの並びに書かないと型の error になる）
+/** @typeCheckOnly */
 export const PLAIN_PLUGIN_LISTS = {
   messages: true,
   languages: true,
@@ -84,6 +85,7 @@ export const PLAIN_PLUGIN_LISTS = {
 // store の定義の種類とキーの定義のフィールド（定義にフィールドを足したら、ここに書かないと型の error になる。拡張ポイントに書き足したフィールドは除く）。
 // どれもまたぐ決まりでない
 type OwnFields<T, E> = Exclude<keyof T, keyof E> & string
+/** @typeCheckOnly */
 export const PLAIN_STORE_FIELDS = {
   commands: {
     accepts: true,
@@ -225,15 +227,11 @@ export const definePlugin = <const P extends Plugin>(
 export type { CatalogCheckDef }
 export { problem, warning, writtenValues }
 
-// ビルトインプラグインの印: キーバインドで、ビルトインプラグインを先に扱う（id の決まりはほかのプラグインと同じ）。
-// 印は symbol の項目に持つ（見た目を結ぶときなど、プラグインを写しても印が残る）
-const BUILTIN_MARK = Symbol("matomezu.builtin")
-export function defineBuiltin<const P extends Plugin>(
+// ビルトインプラグインを書く入口: definePlugin と同じく型で確かめ、ビルトインだけが書ける部品（checks・コントロールセンターなど）も書ける。印は付けない
+// （ビルトインか追加かは、台帳アセンブルにどちらで渡したかで決まる）
+export const defineBuiltin = <const P extends Plugin>(
   plugin: P & PrefixCheck<P> & ShapeDialogCheck<P> & PageDialogCheck<P> & TypeActionsCheck<P>,
-): P {
-  return Object.assign(plugin, { [BUILTIN_MARK]: true })
-}
-export const isBuiltin = (p: Plugin) => (p as { [BUILTIN_MARK]?: boolean })[BUILTIN_MARK] === true
+): P => plugin
 
 // store 台帳: コマンド・ダイアログ・キーの範囲・キーの既定のキーバインド
 export interface StoreCatalog {
@@ -259,12 +257,16 @@ export interface Assembled {
   autoSkin: AutoSkin | null // 自動のスキンで使う明と暗のスキン（スキンが無ければ null）
 }
 
-// プラグインを 1 つの表にする。id の頭・同じ id の重なり・表どうしの参照・コントロールセンターが表にあるか・自動のスキンの明暗を確かめ、食い違いがあれば作らない
+// プラグイン（builtin はビルトインプラグイン、added は追加プラグイン。ビルトインかは、どちらで渡したかで決まる）を 1 つの表にする。id の頭・同じ id の重なり・表どうしの参照・コントロールセンターが表にあるか・自動のスキンの明暗を確かめ、食い違いがあれば作らない
 export function assemble(
-  plugins: readonly Plugin[],
+  builtin: readonly Plugin[],
+  added: readonly Plugin[] = [],
   controlCenter: string | typeof NO_CONTROL_CENTER = NO_CONTROL_CENTER,
   auto: Partial<Record<Scheme, string>> = {},
 ): Assembled {
+  const plugins = [...builtin, ...added]
+  // ビルトインプラグインか: builtin で渡した物（追加プラグインは added で渡す）
+  const isBuiltin = (p: Plugin) => builtin.includes(p)
   for (const p of plugins) {
     if (p.id.length > PLUGIN_ID_MAX) fail("E323", { plugin: p.id, max: PLUGIN_ID_MAX })
     if (p.checks !== undefined && !isBuiltin(p)) fail("E308", { plugin: p.id })
@@ -356,7 +358,12 @@ export function assemble(
     ...checked.filter((c): c is Problem => !c.code.startsWith("W")),
   ]
   if (untitled.length > 0) throw matomezuError(problem("E016", { count: untitled.length }), untitled)
-  const { keys, warnings: unscoped } = defaultKeys(plugins, new Map(commands.map(c => [c.id, c])), scopeCommands)
+  const { keys, warnings: unscoped } = defaultKeys(
+    plugins,
+    isBuiltin,
+    new Map(commands.map(c => [c.id, c])),
+    scopeCommands,
+  )
   if (controlCenter !== NO_CONTROL_CENTER && !catalog.controlCenters.has(controlCenter))
     fail("E110", { id: controlCenter })
   return {
@@ -395,6 +402,7 @@ function keyScopeCommands(scopes: readonly KeyScopeDef[]): ReadonlyMap<string, K
 // よそのプラグインの範囲が無ければ（そのプラグインがいないか、その範囲を持たない）、その行だけ使わず warning（W031）
 function defaultKeys(
   plugins: readonly Plugin[],
+  isBuiltin: (p: Plugin) => boolean,
   commands: ReadonlyMap<string, Pick<CommandDef, "from">>,
   scopes: ReadonlyMap<string, KeyScopeCommandsFrom>,
 ): { keys: DefaultKey[]; warnings: Warning[] } {

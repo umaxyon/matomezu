@@ -19,7 +19,8 @@ afterEach(cleanup)
 const settled = () => Promise.resolve()
 const make = () =>
   createMatomezu({
-    plugins: [...BUILTIN_UI, EX15_UI],
+    plugins: BUILTIN_UI,
+    added: [EX15_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

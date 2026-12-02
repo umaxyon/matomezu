@@ -80,6 +80,17 @@ export const UpdateStatusSchema = z.object({
   checkedAt: z.string().optional(),
   askedAt: z.string().optional(),
 })
+const WSL_PROXY_STATES = z.enum([
+  "starting",
+  "not-listening",
+  "running",
+  "unavailable",
+  "update-windows",
+  "update-this",
+  "port-in-use",
+  "listen",
+  "stopped",
+])
 export const HostStatusSchema = z.object({
   hostId: z.string(),
   name: z.string(),
@@ -89,23 +100,41 @@ export const HostStatusSchema = z.object({
   addrs: z.array(z.string()).optional(),
   wsl: z.boolean().optional(),
   failed: z.enum(["port-in-use", "listen"]).optional(),
-  wslProxy: z
-    .enum([
-      "starting",
-      "not-listening",
-      "running",
-      "unavailable",
-      "update-windows",
-      "update-this",
-      "port-in-use",
-      "listen",
-      "stopped",
-    ])
-    .optional(),
+  wslProxy: WSL_PROXY_STATES.optional(),
   wslProxyAddrs: z.array(z.string()).optional(),
   firewall: z.enum(["allowed", "absent", "ineffective"]).optional(),
   connect: z.boolean().optional(),
+  screen: z
+    .object({
+      open: z.boolean(),
+      port: z.number().int().optional(),
+      addrs: z.array(z.string()).optional(),
+      failed: z.enum(["port-in-use", "listen"]).optional(),
+      firewall: z.enum(["allowed", "absent", "ineffective"]).optional(),
+      wslProxy: WSL_PROXY_STATES.optional(),
+    })
+    .optional(),
 })
+// 画面コード（常駐の browserCodeAPI）
+export const BrowserCodeSchema = z.object({ code: z.string(), expiry: z.string() })
+// 画面 cookie を持つブラウザの一覧（常駐の browsersAPI）
+export const BrowsersInUseSchema = z.object({
+  browsers: z.array(
+    z.object({
+      id: z.string(),
+      browser: z.string().optional(),
+      os: z.string().optional(),
+      from: z.string().optional(),
+      used: z.string(),
+      current: z
+        .boolean()
+        .optional()
+        .transform(v => v === true),
+    }),
+  ),
+})
+// 取り消し・画面コードを打った答え（常駐の revokeBrowserAPI・giveCookieByBrowserCode）
+export const OkSchema = z.object({ ok: z.boolean() })
 export const HostPeersSchema = z.object({
   paired: z.array(
     z.object({
@@ -164,7 +193,7 @@ export const HostPeersSchema = z.object({
 // 参加者の会話の今のコンテキストの量と、AI の側の物差し（どちらもトークン。分からなければ常駐が省く）
 const CONTEXT_USE = z.object({ used: z.number(), aiScale: z.number().positive() })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
-export const WarningSchema = z.object({
+const WarningSchema = z.object({
   code: z.enum(Object.keys(WARNINGS) as [WarningCode, ...WarningCode[]]),
   plugin: z.string(),
   params: z.record(z.string(), z.string()),
@@ -234,7 +263,7 @@ export const DataSchema = z.object({
     .optional(),
 })
 // build は常駐の版とデータの形の番号（移し替えの数）。build の無い hello もある
-export const BuildSchema = z.object({ version: z.string(), dataVersion: z.number().int(), web: z.string().optional() })
+const BuildSchema = z.object({ version: z.string(), dataVersion: z.number().int(), web: z.string().optional() })
 export const HelloSchema = z.object({ client: z.string(), build: BuildSchema.optional() })
 const Mark = { client: z.string().optional(), seq: z.number().int().optional() }
 // 変わったページ・フォルダ 1 つ（消したなら removed が true で、中身と版は無い）

@@ -7,7 +7,7 @@ import type { DataProps } from "./data"
 import type { Table } from "./table"
 
 // 印ごとに選べる動き方（none は動かさない）
-export const MOTIONS = {
+const MOTIONS = {
   bar: ["grow", "fade", "none"], // grow: 0 の線から伸びる
   line: ["draw", "fade", "none"], // draw: 左から線を引く
   dot: ["pop", "fade", "none"], // pop: 真ん中から膨らむ
@@ -16,7 +16,7 @@ export const MOTIONS = {
 export type MotionMark = keyof typeof MOTIONS
 export type ChartMotions = { [K in MotionMark]: (typeof MOTIONS)[K][number] }
 
-export const MOTION_TRIGGERS = ["draw", "data", "look"] as const
+const MOTION_TRIGGERS = ["draw", "data", "look"] as const
 export type MotionTrigger = (typeof MOTION_TRIGGERS)[number]
 
 // テーマが印の動き方のテーマキーに書いてよい値（テーマキーの id → 言葉の一覧）

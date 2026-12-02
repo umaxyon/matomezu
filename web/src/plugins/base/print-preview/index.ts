@@ -5,8 +5,8 @@
 
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { withStageEntryRow } from "../../../core/entries"
-import { inTrash, NO_OUTERMOST, outermostOf } from "../../../core/folders-tree"
+import type { Folder, Library, PageRow } from "../../../core/folders"
+import { inTrash, NO_OUTERMOST, outermostOf, type StageEntry } from "../../../core/folders-tree"
 import type { ItemPage } from "../../../core/placed"
 import { openedEntry } from "../../../core/stage"
 import type { CommandActions, CommandContext } from "../../../store/commands/def"
@@ -155,3 +155,10 @@ export { breakShift } from "./breaks"
 export { printSheetsOf, sheetShapes, sheetsOfShape } from "./filled"
 export { MEASURES_STATES, type PRINT_MEASURES } from "./measures-state"
 export { PRINT_PREVIEW_STATES, type PRINT_READY_STATE } from "./print-state"
+
+// ステージエントリ entry の行を row に替えた書庫
+function withStageEntryRow(library: Library, entry: StageEntry, row: PageRow | Folder): Library {
+  return entry.kind === "page"
+    ? { pages: { ...library.pages, [entry.id]: row as PageRow }, folders: library.folders }
+    : { pages: library.pages, folders: { ...library.folders, [entry.id]: row as Folder } }
+}

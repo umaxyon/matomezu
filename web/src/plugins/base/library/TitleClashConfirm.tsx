@@ -26,7 +26,7 @@ export function TitleClashConfirm({
   numbered: string // 番号を付けた名前
   blocked: ReplaceBlocked | null
   notes?: readonly string[] // 続けて出す行（入れると起きる、ほかの事）
-  replaces?: string // 上書きすると消える物の id（クエスチョンを持てば、元に戻せないと添える）
+  replaces?: string // 上書きすると消える物の id（戻せないタイプのバインダを持てば、元に戻せないと添える）
   onNumber(): void
   onReplace(): void
   onCancel(): void

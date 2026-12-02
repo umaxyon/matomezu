@@ -2,7 +2,8 @@
 // 〇は形の四辺の真ん中（の少し外）。引いた線の始点は〇の辺の真ん中、終点は離した所に一番近いふちの点に固定し、終点に矢印を付ける。
 // 同じ形で離せば自分に戻る線で、離した所に一番近い角が、自動で選ぶ角と違い、空いていれば、端をその角に固定する（同じなら自動のまま）
 
-import { type CoreCatalog, connectableShape, type ItemPage, type Point, walkShapes } from "../../../plugin-api"
+import { type CoreCatalog, findShape, type ItemPage, NO_ITEM, type Point, walkShapes } from "../../../plugin-api"
+import { isConnectable } from "../../../plugin-api/builtin"
 import type { PortArea } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
@@ -16,8 +17,11 @@ export const SIDES: readonly Side[] = ["t", "r", "b", "l"]
 export const PORT_OUT = 10 // 〇の中心を、辺の真ん中からこれだけ外に置く（画面の px）
 const OUTWARD: Record<Side, Point> = { t: { x: 0, y: -1 }, r: { x: 1, y: 0 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 } }
 
-// ページの、線をつなげる形（connectable の形）か
-export const connectable = connectableShape
+// ページの形 id（どの深さの形でも）が、線をつなげる形（connectable の形）か
+export function connectable(catalog: CoreCatalog, page: ItemPage, id: string): boolean {
+  const found = findShape(page, id)
+  return found !== NO_ITEM && isConnectable(catalog, found.shape)
+}
 
 // 形 from から線を引ける相手（どの深さの子の形も。from 自身は自分に戻る線として入る）。from がつなげる形でなければ無い
 export function targetsFrom(catalog: CoreCatalog, page: ItemPage, from: string): Set<string> {

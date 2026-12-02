@@ -41,7 +41,8 @@ const OWNER = definePlugin({ id: "ex9", subjects: [SHELF], actions: [SHELF_ADD, 
 
 const make = () =>
   createMatomezu({
-    plugins: [...BUILTIN, OWNER, EX14] as never,
+    plugins: BUILTIN,
+    added: [OWNER, EX14] as never,
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
     partial: true,

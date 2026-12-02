@@ -142,7 +142,7 @@ export function workroomNameOf(body: MessagesBody): string | undefined {
 }
 
 // Claude Code が起動のときに残りの枠を確かめるリクエスト: max_tokens が 1 で、本文が "quota" の 1 通だけ
-export function probeOf(body: MessagesBody): Entry["probe"] {
+function probeOf(body: MessagesBody): Entry["probe"] {
   const only = body.messages?.length === 1 ? body.messages[0] : undefined
   const text = typeof only?.content === "string" ? only.content : undefined
   return body.max_tokens === 1 && text === "quota" ? "quota" : undefined
@@ -162,7 +162,7 @@ export function tokens(u: Usage) {
 
 // サブエージェントのリクエストには、その子の id（Agent の結果の agentId と同じ）がヘッダーに付く。親には付かない。
 // 値を残していない記録（名前だけの <dropped>）は、子だとは分かるが、どの子かは分からない
-export function threadOf(headers: Headers): string {
+function threadOf(headers: Headers): string {
   const id = headers.get("x-claude-code-agent-id")
   if (!id) return MAIN_THREAD
   return id === "<dropped>" ? UNNAMED_AGENT_THREAD : id
@@ -184,7 +184,7 @@ const textOf = (content: unknown) =>
       ? content
       : ""
 
-export function factsOf(item: unknown): ItemFacts {
+function factsOf(item: unknown): ItemFacts {
   const facts: ItemFacts = { spawns: [], started: [], returns: [], sends: [], receipts: [] }
   const m = item as Message | null
   if (!m || (typeof m.content !== "string" && !Array.isArray(m.content))) return facts

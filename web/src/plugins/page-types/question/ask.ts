@@ -20,9 +20,9 @@ import { QUESTION, SCRAP_BOX } from "./question"
 
 export const MAX_QUESTIONS = 5
 // 問いの画面の図の枠の、広い窓での幅（px）。図はこれに縮めて描く（view/FittedScrap）
-export const FIGURE_WIDTH = 680
+const FIGURE_WIDTH = 680
 // 図の大きさ（範囲 × 倍率）の上限: 枠の 2 倍。半分より小さく縮めると字が読めない（高さは枠の 4:3 の比で）
-export const FIGURE_MAX = { w: FIGURE_WIDTH * 2, h: FIGURE_WIDTH * 1.5 }
+const FIGURE_MAX = { w: FIGURE_WIDTH * 2, h: FIGURE_WIDTH * 1.5 }
 
 const SCRAP = z
   .strictObject({

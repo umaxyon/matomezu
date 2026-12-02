@@ -167,7 +167,8 @@ describe("コマンドは、自分のプラグインのプラグイン状態を�
   const make = (plugin = kit.plugin({ pluginStates: [MODE, FLIPPED], commands: [TOGGLE, BOTH] })) =>
     shown(
       createMatomezuInstance({
-        plugins: [...BUILTIN, definePlugin(plugin)],
+        plugins: BUILTIN,
+        added: [definePlugin(plugin)],
         controlCenter: BUILTIN_CONTROL_CENTER,
         books: SAMPLE_BOOKS,
         lang: "ja",
@@ -227,7 +228,8 @@ describe("コマンドは、自分のプラグインのプラグイン状態を�
     })
     const store = shown(
       createMatomezuInstance({
-        plugins: [...BUILTIN, definePlugin(plugin)],
+        plugins: BUILTIN,
+        added: [definePlugin(plugin)],
         controlCenter: BUILTIN_CONTROL_CENTER,
         books: SAMPLE_BOOKS,
         lang: "ja",
@@ -250,8 +252,8 @@ describe("コマンドは、自分のプラグインのプラグイン状態を�
       when: () => true,
     })
     const store = createMatomezuInstance({
-      plugins: [
-        ...BUILTIN,
+      plugins: BUILTIN,
+      added: [
         definePlugin(kit.plugin({ pluginStates: [MODE, FLIPPED], commands: [TOGGLE, BOTH] })),
         definePlugin(other.plugin({ commands: [STEAL] })),
       ],
@@ -285,7 +287,8 @@ describe("accepts は、呼ぶ引数が分かっているときだけ呼ばれ�
   const make = () =>
     shown(
       createMatomezuInstance({
-        plugins: [...BUILTIN, definePlugin(kit.plugin({ commands: [PICK] }))],
+        plugins: BUILTIN,
+        added: [definePlugin(kit.plugin({ commands: [PICK] }))],
         controlCenter: BUILTIN_CONTROL_CENTER,
         books: SAMPLE_BOOKS,
         lang: "ja",

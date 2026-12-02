@@ -6,7 +6,7 @@ import { z } from "zod"
 export const COLUMN_TYPES = ["number", "text"] as const
 export type ColumnType = (typeof COLUMN_TYPES)[number]
 
-export const ColumnSchema = z.strictObject({
+const ColumnSchema = z.strictObject({
   id: z.string().min(1),
   name: z.string(), // 見出しに出す列の名前
   type: z.enum(COLUMN_TYPES),
@@ -22,7 +22,7 @@ export const MAX_CELL_CHARS = 200
 export const CellSchema = z.union([z.number().finite(), z.string().max(MAX_CELL_CHARS)])
 export type Cell = z.infer<typeof CellSchema>
 
-export const TableRowSchema = z.strictObject({
+const TableRowSchema = z.strictObject({
   id: z.string().min(1),
   cells: z.array(CellSchema), // 列の順に、列の数だけ
 })

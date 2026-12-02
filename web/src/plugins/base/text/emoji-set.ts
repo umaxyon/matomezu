@@ -16,7 +16,7 @@ export const EMOJI_SET = kit.defineEnum({
   value: z.strictObject({ dir: z.string().regex(/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/) }),
 })
 
-export type EmojiSetData = z.output<typeof EMOJI_SET.value>
+type EmojiSetData = z.output<typeof EMOJI_SET.value>
 
 const NOTO_DATA: EmojiSetData = { dir: "emoji/noto" }
 

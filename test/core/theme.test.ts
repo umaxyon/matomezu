@@ -3,7 +3,7 @@ import { existsSync } from "node:fs"
 import { Glob } from "bun"
 import { PALETTE } from "../../web/src/core/color"
 import { buildCoreCatalog } from "../../web/src/core/core-catalog"
-import { defineTheme, THEME_TOKENS, themeVar, tokenVarName } from "../../web/src/core/def/theme"
+import { defineTheme, THEME_TOKENS, tokenVarName } from "../../web/src/core/def/theme"
 import { splitId } from "../../web/src/core/names"
 import { resolveTokens, shades } from "../../web/src/plugins/base/book-look/tokens"
 import { STANDARD } from "../../web/src/plugins/base/looks/standard"
@@ -36,8 +36,6 @@ test("テーマキーの CSS 変数の名前: 土台のテーマキーは --them
   expect(tokenVarName("palette.primary.ink")).toBe("--theme-palette-primary-ink")
   expect(tokenVarName("@matomezu/box:box-fill")).toBe("--theme-_40matomezu_2fbox_3abox-fill")
   expect(tokenVarName("a.b:fill")).not.toBe(tokenVarName("a-b:fill"))
-  expect(themeVar("palette.primary.ink")).toBe("var(--theme-palette-primary-ink)")
-  expect(themeVar("ex3:star-fill")).toBe("var(--star-fill)")
   expect(Object.keys(themeVars({ "ex3:star-fill": shades("#ffd34d") }))).toContain(tokenVarName("ex3:star-fill"))
   // プラグインの見た目に置くのは、そのプラグインのテーマキーだけ
   expect(ownTokenVars(["ex3:star-fill", "ex2:diamond-fill", "accent"], "ex3") as Record<string, string>).toEqual({

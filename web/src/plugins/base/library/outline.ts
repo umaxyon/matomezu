@@ -1,16 +1,6 @@
 // 書庫の画面が描く物を、書庫の表（ページの行とフォルダの行）から出す: フォルダの直下の行・ゴミ箱の行・パンくず・行を開いたときの行き先
 
-import {
-  type EntryKind,
-  entriesIn,
-  inBackyard,
-  type Naming,
-  placeOf,
-  rowsWithin,
-  rowTitle,
-  titleOf,
-  trashRefsOf,
-} from "../../../core/entries"
+import { type EntryKind, inBackyard, type Naming, placeOf, rowsWithin, rowTitle, titleOf } from "../../../core/entries"
 import {
   type AnyEntryRef,
   BROKEN,
@@ -26,19 +16,16 @@ import {
 } from "../../../core/folders"
 import { atOutsidePagePlace, foldersOver, inTrash, systemFolderOf } from "../../../core/folders-tree"
 import type { UnreadableItem } from "../../../core/folders-unreadable"
-import {
-  bookLineupOf,
-  bookOfReference,
-  holdsNewReference,
-  referableIn,
-  referableTarget,
-} from "../../../core/references"
+import { bookLineupOf, holdsNewReference, referableIn, referableTarget } from "../../../core/references"
 import type { ReferenceEntry } from "../../../core/schema/book"
 import type { MovedIfOff } from "../../../core/unreadable"
 import type { MatomezuState } from "../../../store/state"
 import type { Workdesk } from "../participant/workdesks"
+import { entriesIn } from "../utils/entries-in"
 import { referenceLook } from "../utils/reference-look"
 import { restoreTargetOf } from "./entries"
+import { trashRefsOf } from "./moves"
+import { bookOfReference } from "./reference-entries"
 import { WORKROOMS } from "./system-folders"
 import {
   type DeskPlace,
@@ -271,7 +258,7 @@ export type UnreadableRow =
     }
   | { shape: typeof BROKEN; id: string; title: string }
 // 読めない物が在った所: そのフォルダかブックの id・名前 title（名前の無い物は NO_TITLE）・ブックか trash（ゴミ箱に居た物なら true。id は、ゴミ箱に入れる前に居た所）
-export interface UnreadablePlace {
+interface UnreadablePlace {
   id: string
   title: string
   book: boolean

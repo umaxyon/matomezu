@@ -41,7 +41,7 @@ export const SKIN_TOKENS = [
   "font",
 ] as const
 
-export type SkinToken = (typeof SKIN_TOKENS)[number]
+type SkinToken = (typeof SKIN_TOKENS)[number]
 export type Scheme = "light" | "dark"
 
 export interface SkinDef extends SkinExtras {

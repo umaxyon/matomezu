@@ -99,7 +99,7 @@ test("ハンドの道具の間は、紙の外でも箱の上でもポインタ�
 // 箱のブロックを書く入力Form
 const writer = (page: Page) => page.getByLabel("ブロックを書く")
 
-test("箱を置くと、すぐ最初のブロックを書く。何も書かずに Escape で終えると箱は残らず、書いて終えると置いた箱を選んだまま", async ({
+test("箱を置くと、すぐ最初のブロックを書く。何も書かずに Escape で終えても箱は残り、書いて終えても置いた箱を選んだまま", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -110,12 +110,14 @@ test("箱を置くと、すぐ最初のブロックを書く。何も書かず�
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(writer(page)).toBeHidden()
-  await expect(items(page)).toHaveCount(0)
-
-  await addBox(page, 200, 150, "見出し")
   await expect(items(page)).toHaveCount(1)
-  await expect(items(page)).toHaveText("見出し")
+  await expect(items(page)).toHaveText("")
   await expect(items(page)).toHaveAttribute("data-selected", "true")
+
+  await addBox(page, 200, 300, "見出し")
+  await expect(items(page)).toHaveCount(2)
+  await expect(items(page).nth(1)).toHaveText("見出し")
+  await expect(items(page).nth(1)).toHaveAttribute("data-selected", "true")
 })
 
 test("ブロックをダブルクリックすると、そのブロックを書き、Escape で書いた字のまま終える。ダブルクリックでダイアログは開かない", async ({

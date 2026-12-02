@@ -5,7 +5,7 @@
 export const PALETTE = ["primary", "secondary", "success", "warn", "danger", "muted"] as const
 export type PaletteName = (typeof PALETTE)[number]
 
-// コードの色の種類（コードの塊の色付け。マークダウンのテーマキー markdown-code-color-<種類> と、スキンの --skin-code-<種類> の名前になる）
+// コードの色の種類（コードの塊の色付け。スキンの --skin-code-<種類> の名前になり、コードを描くプラグインは、種類ごとのテーマキーの名前に使う）
 export const CODE_COLORS = [
   "comment",
   "keyword",
@@ -30,9 +30,6 @@ export const PALETTE_MEANINGS: Readonly<Record<PaletteName, string>> = {
   danger: "a problem, danger",
   muted: "subdued",
 }
-
-export const isPaletteName = (v: unknown): v is PaletteName =>
-  typeof v === "string" && (PALETTE as readonly string[]).includes(v)
 
 // 色の値の書き方: #rrggbb
 export const HEX = /^#[0-9a-fA-F]{6}$/

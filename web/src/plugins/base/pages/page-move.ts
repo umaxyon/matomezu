@@ -1,8 +1,9 @@
 // ページを動かす: アクション page-move（同じブックかバインダの中で並びを入れ替える。ページの中身は変わらない）。
 // 並びに直に入っているページはブックの並びの中、バインダの中のページはそのバインダの中で動く（ブックやバインダをまたいでは動かさない）
 import { z } from "zod"
-import { findPage, moveEntry, NO_PAGE, siblingsOf } from "../../../core/book"
+import { findPage, NO_PAGE } from "../../../core/book"
 import { kit } from "../kit"
+import { moveEntry, siblingsOf } from "../utils/lineup"
 
 const ARGS = z.strictObject({ page: z.string().min(1), index: z.number().int().min(0).optional() })
 

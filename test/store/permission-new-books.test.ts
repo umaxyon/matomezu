@@ -28,8 +28,8 @@ test("keeps だけを書いた認可ステップでも、そのタイプのペ�
     books: SAMPLE_BOOKS,
     lang: "ja",
     partial: true,
-    plugins: [
-      ...BUILTIN,
+    plugins: BUILTIN,
+    added: [
       kit.plugin({
         permissions: [
           kit.definePermission({
@@ -82,8 +82,8 @@ test("認可ステップは、作るページのタイプを行う前に見ら�
     books: SAMPLE_BOOKS,
     lang: "ja",
     partial: true,
-    plugins: [
-      ...BUILTIN,
+    plugins: BUILTIN,
+    added: [
       kit.plugin({
         permissions: [
           kit.definePermission({

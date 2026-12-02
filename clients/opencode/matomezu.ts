@@ -54,7 +54,7 @@ export type Processes = {
   spawn(m: Matomezu, args: string[]): WatchChild
 }
 
-export const processes: Processes = {
+const processes: Processes = {
   run: (m, args, input = "") =>
     new Promise<string>(resolve => {
       const child = execFile(m.bin, args, { env: envOf(m), timeout: COMMAND_TIMEOUT }, (err, stdout) =>
@@ -131,7 +131,7 @@ const readAnswer = (out: string): TalkedAnswer => {
 
 // opencode のプラグインの setup が受け取る物のうち、使う所
 export type PromptEvent = { sessionID: string; prompt?: { text?: string }; metadata?: Record<string, unknown> }
-export type ContextMessage = {
+type ContextMessage = {
   id?: string
   role?: string
   content?: { type?: string; text?: string }[]
@@ -173,7 +173,7 @@ export const mcpServer = (m: Matomezu): McpServer => {
 export const quietly = (fn: () => unknown) => Promise.resolve().then(fn).then(ignore, ignore)
 
 // isChild は、会話 sessionID が親を持つ（サブエージェントの会話）か。聞けなければ持たないとする
-export const isChild = async (session: SessionApi, sessionID: string) => {
+const isChild = async (session: SessionApi, sessionID: string) => {
   const known = children().get(sessionID)
   if (known !== undefined) return known
   const info = await session.get({ sessionID }).catch(() => undefined)

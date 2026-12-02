@@ -3,9 +3,8 @@
 
 import type { ReactNode } from "react"
 import type { z } from "zod"
-import { themeVar } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { colorPaint } from "../../base"
+import { colorPaint, themeVar } from "../../base"
 import { EmojiText } from "../../base/ui"
 import {
   DEFAULT_FONT_SIZE,

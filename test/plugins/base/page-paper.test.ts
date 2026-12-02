@@ -79,7 +79,8 @@ const SHEET = definePageType({
 test("伸びられるタイプのページは、作るときもあとからも可変ページにでき、grows は向きの次に並ぶ。バインダに入らないタイプのページは、ほかのページがあっても紙を変えられる", () => {
   const ids = ["n1", "n2", "n3"]
   const instance = createMatomezu({
-    plugins: [...BUILTIN, definePlugin({ id: "notes", pageTypes: [SHEET] })],
+    plugins: BUILTIN,
+    added: [definePlugin({ id: "notes", pageTypes: [SHEET] })],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
     newId: () => ids.shift() ?? "nx",
@@ -111,7 +112,8 @@ const SCROLL = definePageType({
 
 test("可変ページは、伸びない向き（下へだけ伸びるなら横）だけ紙 1 枚に収まればよい。伸びるのをやめるのは、形が紙 1 枚に入るときだけ", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN, definePlugin({ id: "notes", pageTypes: [SCROLL] })],
+    plugins: BUILTIN,
+    added: [definePlugin({ id: "notes", pageTypes: [SCROLL] })],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
     newId: sequence(),
@@ -213,7 +215,8 @@ const SHIFTER = defineAction({
 
 test("ページの shift は可変ページを整えるステップだけが書く。アクションが書けば断る", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN, definePlugin({ id: "notes", actions: [SHIFTER] })],
+    plugins: BUILTIN,
+    added: [definePlugin({ id: "notes", actions: [SHIFTER] })],
     partial: true,
     controlCenter: BUILTIN_CONTROL_CENTER,
     newId: sequence(),

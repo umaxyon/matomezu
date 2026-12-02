@@ -2,7 +2,7 @@
 import { z } from "zod"
 import { kit } from "../kit"
 
-export const HOLD_MS_CHOICES = ["150", "200", "250", "300", "350", "400", "450", "500"] as const
+const HOLD_MS_CHOICES = ["150", "200", "250", "300", "350", "400", "450", "500"] as const
 const DEFAULT_HOLD_MS = 250
 
 export const TOOL_PICKER_HOLD = kit.defineSetting({

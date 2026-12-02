@@ -42,7 +42,7 @@ function CloseButton({ action, record }: { action: string; record: string }) {
   const id = action as ActionId
   const allowed = useAllowedOn(id, {} as never, { record }).ok
   const close = () => {
-    const done = performLoose(actions.perform)(action, {}, { record })
+    const done = actions.performById(action, {}, { record })
     if (!done.ok) actions.showToast({ kind: "warn", message: kit.message("Could not close") })
   }
   return (
@@ -51,7 +51,3 @@ function CloseButton({ action, record }: { action: string; record: string }) {
     </ActionButton>
   )
 }
-
-// 閉じるアクションを id で行う（作業の種類が名乗るアクションは、どれかを型で言えない）
-const performLoose = (perform: unknown) =>
-  perform as (id: string, args: unknown, on: { record: string }) => { ok: boolean }

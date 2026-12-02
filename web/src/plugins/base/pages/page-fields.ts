@@ -43,7 +43,7 @@ function defaultArgs(catalog: CoreCatalog, type: string): z.ZodObject | null {
 const wayOf = (catalog: CoreCatalog, type: string, of: FieldsOf) => pageType(catalog, type).pageFieldsInput?.[of]
 
 // タイプ type のページの、作るとき・直すときに受ける形（フィールドの無いタイプは null）
-export function fieldsArgsOf(catalog: CoreCatalog, type: string, of: FieldsOf): z.ZodObject | null {
+function fieldsArgsOf(catalog: CoreCatalog, type: string, of: FieldsOf): z.ZodObject | null {
   const args = wayOf(catalog, type, of)?.args
   return (typeof args === "function" ? args(catalog) : args) ?? defaultArgs(catalog, type)
 }

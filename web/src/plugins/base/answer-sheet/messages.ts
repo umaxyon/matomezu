@@ -5,7 +5,7 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
   "Answer sheet": { en: "Answer sheet", ja: "アンサーシート" },
   "Open an answer sheet": { en: "Open an answer sheet", ja: "アンサーシートを開く" },
   "Answer a question": { en: "Answer a question", ja: "クエスチョンのページに答える" },
-  "Settle an answer sheet": { en: "Settle an answer sheet", ja: "アンサーシートをサブミットかキャンセルする" },
+  "Settle an answer sheet": { en: "Settle an answer sheet", ja: "アンサーシートをサブミットか答えずに閉じる" },
   "Withdraw an answer sheet": { en: "Withdraw an answer sheet", ja: "アンサーシートを取り下げる" },
   "A question being answered stays as it is": {
     en: "A question being answered stays as it is",
@@ -16,7 +16,7 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
   "Question not opened": { en: "Not opened", ja: "未開封" },
   "Question answering": { en: "Answering", ja: "回答中" },
   "Question submitted": { en: "Done", ja: "完了" },
-  "Question cancelled": { en: "Cancelled", ja: "キャンセル" },
+  "Question cancelled": { en: "Closed without answering", ja: "答えずに閉じた" },
   "Question withdrawn": { en: "Withdrawn", ja: "取り下げ" },
   "Question gone": { en: "Question gone", ja: "問いが消えた" },
 })

@@ -3,7 +3,7 @@ import { z } from "zod"
 import { kit } from "../kit"
 
 // 選べる有効時間: 分の数
-export const PARTICIPANT_ALIVE_CHOICES = ["15", "30", "60", "120", "480"] as const
+const PARTICIPANT_ALIVE_CHOICES = ["15", "30", "60", "120", "480"] as const
 export const PARTICIPANT_ALIVE = kit.defineSetting({
   id: "participant-alive",
   title: "Participation lasts",

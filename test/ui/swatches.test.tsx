@@ -37,10 +37,10 @@ const DUSK = kit.defineTheme({
   palette: { ...standard.palette, primary: { light: "#3366cc", dark: "#99bbff" } },
   tokens: { "@matomezu/box:box-fill": { light: "#ffffff", dark: "#202020" } },
 })
-const PLUGINS = [...BUILTIN_UI, definePluginUi(kit.plugin({ themes: [DUSK] }), {})]
+const ADDED = [definePluginUi(kit.plugin({ themes: [DUSK] }), {})]
 
 function swatchesIn(theme: string) {
-  const store = createMatomezu({ plugins: PLUGINS, partial: true })
+  const store = createMatomezu({ plugins: BUILTIN_UI, added: ADDED, partial: true })
   let got: ReturnType<typeof useSwatches> = NO_SWATCHES
   const Probe = () => {
     got = useSwatches(theme, BOX_FILL)

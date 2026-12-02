@@ -10,7 +10,8 @@ import EX7_UI from "../ui"
 
 test("ex6 のページの重さは、ex7 の木箱が ex6:weight で答えた重さを足し合わせる", () => {
   const instance = createMatomezu({
-    plugins: [...BUILTIN_UI, EX6_UI, EX7_UI],
+    plugins: BUILTIN_UI,
+    added: [EX6_UI, EX7_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })

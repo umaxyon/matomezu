@@ -4,7 +4,7 @@
 // 確定していない AI（参加者でない・要求中・準備中）は "none"。
 // 利用者でない者（AI とペアリングしたホスト）は、利用者だけのアクション・項目を行えず、編集ロックで止まる（!isUser で見る）。
 // 外（ホスト・AI の口）からは WireActor で来る（actorOfWire）。無ければ利用者
-export type Workroom = "none" | { readonly id: string }
+type Workroom = "none" | { readonly id: string }
 
 export type Actor =
   | { readonly kind: "user" }

@@ -34,15 +34,7 @@ export {
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
-export {
-  EMOJI_SET,
-  EMOJI_SET_NOTO,
-  type EmojiPlace,
-  type EmojiSetData,
-  emojiPlaceOf,
-  NOTO_PLACE,
-  USER_EMOJI_SET,
-} from "./emoji-set"
+export { EMOJI_SET, EMOJI_SET_NOTO, USER_EMOJI_SET } from "./emoji-set"
 export { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
 export {
   clampRich,
@@ -61,7 +53,6 @@ export type { Font, Weight } from "./text"
 export { clampLines, textWidth, wrap } from "./text"
 export {
   THEME_TEXT_COLORS_CHECK,
-  textColorsOf,
   textColorVars,
   USER_TEXT_COLORS,
 } from "./text-colors"

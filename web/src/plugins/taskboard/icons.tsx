@@ -33,6 +33,20 @@ export const SortIcon = () => (
   </LineIcon>
 )
 
+// ストーリーの地図へ戻る: 上向きの矢印
+export const UpIcon = () => (
+  <LineIcon size={16} stroke={2}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </LineIcon>
+)
+
+// ストーリーの地図を縮める: 横棒
+export const MinusIcon = () => (
+  <LineIcon size={12} stroke={2}>
+    <path d="M5 12h14" />
+  </LineIcon>
+)
+
 // チケットスクリーンの線画のアイコン（16px の格子）
 export const BackIcon = () => (
   <LineIcon size={16} stroke={2}>

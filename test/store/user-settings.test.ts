@@ -43,7 +43,7 @@ const ctx = (catalog = CORE_CATALOG, actor: Actor = USER) => ({
 })
 
 test("利用者だけが変える項目は、AI には変えさせず、AI が読む設定と AI に見せる引数の形にも出さない", () => {
-  const catalog = assemble([...BUILTIN, EX], BUILTIN_CONTROL_CENTER).catalog.core
+  const catalog = assemble(BUILTIN, [EX], BUILTIN_CONTROL_CENTER).catalog.core
   const world = {
     pages: {},
     folders: {},
@@ -105,7 +105,7 @@ test("role・userOnly・assetsOf は利用者の設定の項目だけが持ち�
 
 test("追加プラグインの項目は role を持てない", () => {
   const bad: Plugin = { id: "@ex/r", userSettings: [{ ...OPEN, id: "@ex/r:lang", role: "lang" }] }
-  expect(() => assemble([...BUILTIN, bad])).toThrow("E309")
+  expect(() => assemble(BUILTIN, [bad])).toThrow("E309")
 })
 
 test("アバターは利用者だけが変え、AI の読む設定にも出さない", () => {
@@ -115,10 +115,10 @@ test("アバターは利用者だけが変え、AI の読む設定にも出さ�
 
 test("追加プラグインの項目と種類はアセットを指せない（assetsOf はビルトインプラグインの利用者の設定の項目と種類だけ）", () => {
   const bad: Plugin = { id: "@ex/a", userSettings: [{ ...OPEN, id: "@ex/a:picture", assetsOf: () => [] }] }
-  expect(() => assemble([...BUILTIN, bad])).toThrow("E325")
+  expect(() => assemble(BUILTIN, [bad])).toThrow("E325")
   const { role: _, ...thing } = PAIRED_HOST
   const badSubject: Plugin = { id: "@ex/a", subjects: [{ ...thing, id: "@ex/a:thing" }] }
-  expect(() => assemble([...BUILTIN, badSubject])).toThrow("E325")
+  expect(() => assemble(BUILTIN, [badSubject])).toThrow("E325")
 })
 
 test("選択肢の名前（optionTitles）の文言の鍵が文言に無ければ、台帳アセンブルで誤り", () => {
@@ -126,19 +126,19 @@ test("選択肢の名前（optionTitles）の文言の鍵が文言に無けれ�
     id: "@ex/o",
     userSettings: [{ ...OPEN, id: "@ex/o:mode", schema: z.enum(["a"]), optionTitles: { a: "@ex/o:none" } }],
   }
-  expect(() => assemble([...BUILTIN, named])).toThrow("E018")
+  expect(() => assemble(BUILTIN, [named])).toThrow("E018")
 })
 
 test("設定の項目の説明（help）の文言の鍵が文言に無ければ、利用者の設定の項目でもページの設定の項目でも、台帳アセンブルで誤り", () => {
   const user: Plugin = { id: "@ex/h", userSettings: [{ ...OPEN, id: "@ex/h:mode", help: "@ex/h:none" }] }
-  expect(() => assemble([...BUILTIN, user])).toThrow("E018")
+  expect(() => assemble(BUILTIN, [user])).toThrow("E018")
   const page: Plugin = {
     id: "@ex/h",
     settings: [
       { id: "@ex/h:look", title: "@matomezu/base:Language", schema: z.number(), holder: "page", help: "@ex/h:none" },
     ],
   }
-  expect(() => assemble([...BUILTIN, page])).toThrow("E018")
+  expect(() => assemble(BUILTIN, [page])).toThrow("E018")
 })
 
 test("参加者が生きているとする長さは、role が participant-alive の項目（分の数）から決まる", () => {

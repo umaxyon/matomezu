@@ -17,6 +17,8 @@ import {
   PROJECT_NAME_MAX,
   type Project,
   prefixKey,
+  STORY_PREFIX,
+  STORY_PREFIX_DEFAULT,
   TAG,
   TAG_NAME_MAX,
   TAGS,
@@ -27,12 +29,29 @@ import { projectNameOf, sayIn, templateOf } from "./template"
 export const projectOf = (ctx: Records, id: string): Project | undefined =>
   recordIn(ctx, PROJECT.id, id) as Project | undefined
 
-// チケットプレフィクス prefix と重なるプロジェクトの、索引キーだけを読む
+// プレフィクス prefix（チケットプレフィクスかストーリープレフィクス）と、チケットプレフィクスかストーリープレフィクスが同じプロジェクトの、索引キーだけを読む
 const readsPrefix = (prefix: string) =>
-  [{ subject: PROJECT.id, where: [{ key: "prefix", eq: prefixKey(prefix) }], keysOnly: true as const }] as const
-// 読んだ中に、id が except でない、プレフィクスの重なるプロジェクトがあるか
-const prefixTaken = (ctx: Records, except?: string) =>
-  Object.keys(ctx.keys?.[PROJECT.id] ?? {}).some(id => id !== except)
+  [
+    { subject: PROJECT.id, where: [{ key: "prefix", eq: prefixKey(prefix) }], keysOnly: true },
+    { subject: PROJECT.id, where: [{ key: "storyPrefix", eq: prefixKey(prefix) }], keysOnly: true },
+  ] as const
+// 読んだ中に、id が except でないプロジェクトで、索引キー keys のどれかが prefix と同じ物があるか
+const taken = (ctx: Records, prefix: string, keys: readonly ("prefix" | "storyPrefix")[], except?: string) =>
+  Object.entries(ctx.keys?.[PROJECT.id] ?? {}).some(
+    ([id, k]) => id !== except && keys.some(key => k[key] === prefixKey(prefix)),
+  )
+// チケットプレフィクス prefix とストーリープレフィクス story が、自分どうしかほかのプロジェクトと重なるときの断り（重ならなければ undefined）。
+// チケットプレフィクスは、ほかのプロジェクトのチケットプレフィクスともストーリープレフィクスとも重ならない。ストーリープレフィクスは、チケットプレフィクスとだけ重ならない
+// （ストーリーの番号は文中で探さないので、ストーリープレフィクスどうしは重なってよい）。except は直すプロジェクト自身
+function prefixesTaken(ctx: Records, prefix: string, story: string, except?: string): string | undefined {
+  if (prefixKey(prefix) === prefixKey(story))
+    return `the story prefix ${story} is the same as the ticket prefix: give another letter`
+  if (taken(ctx, prefix, ["prefix", "storyPrefix"], except))
+    return `a project has the prefix ${prefix} already (as its ticket prefix or story prefix): give another prefix`
+  if (taken(ctx, story, ["prefix"], except))
+    return `a project has the ticket prefix ${story}: give another story prefix`
+  return undefined
+}
 
 const PREFIX_DEFAULT = "T-"
 
@@ -40,18 +59,24 @@ export const PROJECT_ADD = kit.defineAction({
   id: "project-add",
   title: "add project",
   aiDescription:
-    "Add a project (a task board) with the lanes and the ticket tags of the template: to do, in progress and done, the tags task and bug, each with a prompt. name (up to 30 characters) and prefix (the head of the ticket numbers: 1 to 3 letters and at most one hyphen at the end, such as T- or ABC; not the same as another project's, whatever the case) are optional when it is the first project. Returns the project's id, its prefix, and its lanes and tags as {id, name} (point at a lane or tag by its id or name; a lane named like the reserved unsorted is pointed at by its id).",
+    "Add a project (a task board) with the lanes and the ticket tags of the template: to do, in progress and done, the tags task and bug, each with a prompt. name (up to 30 characters) and prefix (the head of the ticket numbers: 1 to 3 letters and at most one hyphen at the end, such as T- or ABC; not the same as another project's ticket prefix or story prefix, whatever the case) are optional when it is the first project. storyPrefix (one letter, the head of the story numbers such as S01; S when left out) is not the same as a project's ticket prefix, whatever the case. Returns the project's id, its prefix, and its lanes and tags as {id, name} (point at a lane or tag by its id or name; a lane named like the reserved unsorted is pointed at by its id).",
   target: PROJECT.id,
-  reads: args => readsPrefix(args.prefix ?? PREFIX_DEFAULT),
+  reads: args => [
+    ...readsPrefix(args.prefix ?? PREFIX_DEFAULT),
+    ...readsPrefix(args.storyPrefix ?? STORY_PREFIX_DEFAULT),
+  ],
   runsOnceAtStart: true,
   args: zod.strictObject({
     name: zod.string().trim().min(1).max(PROJECT_NAME_MAX).optional(),
     prefix: PREFIX.optional(),
+    storyPrefix: STORY_PREFIX.optional(),
   }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
     const prefix = args.prefix ?? PREFIX_DEFAULT
-    if (prefixTaken(ctx)) return { declined: `a project has the prefix ${prefix} already: give another prefix` }
+    const storyPrefix = args.storyPrefix ?? STORY_PREFIX_DEFAULT
+    const refusal = prefixesTaken(ctx, prefix, storyPrefix)
+    if (refusal !== undefined) return { declined: refusal }
     const say = sayIn(ctx.catalog.messages, ctx.lang)
     const project: Project = {
       id: ctx.newId(),
@@ -59,6 +84,7 @@ export const PROJECT_ADD = kit.defineAction({
       prefix,
       closed: false,
       ...templateOf(say, ctx.newId),
+      storyPrefix,
     }
     const lanes = project.lanes.flatMap(l => (l.kind === "lane" ? [{ id: l.id, name: l.name }] : []))
     const tags = project.tags.map(t => ({ id: t.id, name: t.name }))
@@ -102,13 +128,14 @@ export const PROJECT_UPDATE = kit.defineAction({
   id: "project-update",
   title: "update project",
   aiDescription:
-    "Change the name, the prefix (as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while a ticket in that lane has assignees, and when that lane is a working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. A lane row with working: true is a working lane (any number of them); changing the working marks changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag.",
+    "Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while a ticket in that lane has assignees, and when that lane is a working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. A lane row with working: true is a working lane (any number of them); changing the working marks changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag.",
   target: PROJECT.id,
   // 完了のレーンを選ぶときは、そのレーンのチケットに担当がいないかを確かめるために、プロジェクトのチケットの索引キーを読む
   // （project は ticket を読まない向きなので、id だけを書く）
   // （レーンの作業中の印が変わったときのカレントワークの直しは、プロジェクトの変わりに応じるフォローステップが行う）
   reads: (args, _actor, on) => [
     ...(args.prefix === undefined ? [] : readsPrefix(args.prefix)),
+    ...(args.storyPrefix === undefined ? [] : readsPrefix(args.storyPrefix)),
     ...(on === undefined || args.doneLane === undefined
       ? []
       : [{ subject: TICKET_ID, where: [{ key: "project" as const, eq: on }], keysOnly: true as const }]),
@@ -117,6 +144,7 @@ export const PROJECT_UPDATE = kit.defineAction({
   args: zod.strictObject({
     name: zod.string().trim().min(1).max(PROJECT_NAME_MAX).optional(),
     prefix: PREFIX.optional(),
+    storyPrefix: STORY_PREFIX.optional(),
     lanes: zod.array(LANE_INPUT).optional(),
     tags: zod.array(TAG_INPUT).optional(),
     doneLane: zod.string().min(1).optional(),
@@ -126,8 +154,10 @@ export const PROJECT_UPDATE = kit.defineAction({
   }),
   run: (now, args, ctx) => {
     if (now === "none") return null
-    if (args.prefix !== undefined && prefixTaken(ctx, now.id))
-      return { declined: `a project has the prefix ${args.prefix} already` }
+    if (args.prefix !== undefined || args.storyPrefix !== undefined) {
+      const refusal = prefixesTaken(ctx, args.prefix ?? now.prefix, args.storyPrefix ?? now.storyPrefix, now.id)
+      if (refusal !== undefined) return { declined: refusal }
+    }
     const knownLanes = new Set(now.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])))
     if (args.lanes?.some(l => l.kind === "lane" && l.id !== undefined && !knownLanes.has(l.id)))
       return { declined: "a lane has an id that is not in the project: leave the id out to make a new lane" }
@@ -157,6 +187,7 @@ export const PROJECT_UPDATE = kit.defineAction({
       ...kept,
       ...(args.name === undefined ? {} : { name: args.name }),
       ...(args.prefix === undefined ? {} : { prefix: args.prefix }),
+      ...(args.storyPrefix === undefined ? {} : { storyPrefix: args.storyPrefix }),
       ...(lanes === undefined ? {} : { lanes: lanes as Project["lanes"] }),
       ...(tags === undefined ? {} : { tags: tags as Project["tags"] }),
       ...(done.id === NO_DONE_LANE ? {} : { doneLane: done.id }),

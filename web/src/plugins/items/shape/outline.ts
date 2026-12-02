@@ -3,7 +3,7 @@
 import type { Size } from "../../../plugin-api"
 import type { Ports } from "../../base"
 
-export const SHAPE_KINDS = [
+const SHAPE_KINDS = [
   "rounded",
   "diamond",
   "parallelogram",

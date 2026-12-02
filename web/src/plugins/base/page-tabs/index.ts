@@ -1,11 +1,10 @@
 // ページ: ページを作る・開くコマンドと、ページを作るダイアログ（作るものはダイアログで決める）。ページの設定のダイアログと、それを開くコマンド。
 // ページを作るダイアログとページの設定のダイアログは、ページのタイプが自分のものにできる（dialogs。行うアクションは同じ page-add・page-update）
 
-import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE, siblingsOf } from "../../../core/book"
+import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { MessageKey } from "../../../core/catalog"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
-import { entriesIn } from "../../../core/entries"
 import { binderOf, editingBackground } from "../../../core/stage"
 import { type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import type { DialogTaking, NewPageDialogArgs, PageSettingsArgs } from "../../../store/dialogs"
@@ -23,6 +22,8 @@ import {
   REFERENCE_REMOVE,
   UNRENEWABLE_SHAPE,
 } from "../pages"
+import { entriesIn } from "../utils/entries-in"
+import { siblingsOf } from "../utils/lineup"
 import { hasOpenedPage } from "../utils/opened-page"
 import { whenPerformed } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
@@ -79,9 +80,9 @@ export const PAGE_SETTINGS_DIALOG = kit.defineDialogWith<PageSettingsArgs>()({
 
 // タイプ type のページを作るダイアログと、ページの設定のダイアログ（タイプが名指していなければ base のダイアログ）。
 // 受ける値が合うことは definePlugin が型で、名指したダイアログがあることは台帳アセンブルが確かめる
-export function pageDialog(catalog: CoreCatalog, type: string, of: "add"): DialogTaking<NewPageDialogArgs>
-export function pageDialog(catalog: CoreCatalog, type: string, of: "settings"): DialogTaking<PageSettingsArgs>
-export function pageDialog(catalog: CoreCatalog, type: string, of: "add" | "settings"): string {
+function pageDialog(catalog: CoreCatalog, type: string, of: "add"): DialogTaking<NewPageDialogArgs>
+function pageDialog(catalog: CoreCatalog, type: string, of: "settings"): DialogTaking<PageSettingsArgs>
+function pageDialog(catalog: CoreCatalog, type: string, of: "add" | "settings"): string {
   return pageType(catalog, type).dialogs?.[of] ?? (of === "add" ? NEW_PAGE_DIALOG.id : PAGE_SETTINGS_DIALOG.id)
 }
 

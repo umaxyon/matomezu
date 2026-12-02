@@ -3,10 +3,11 @@
 import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
+import { showProjectBoard } from "./helpers/taskboard"
 
 type Row = { id: string; lanes?: { kind: string; id: string }[] }
 
-// 最初のプロジェクトに、チケット 2 枚を足す
+// 最初のプロジェクトに、チケット 2 枚を足し、プロジェクトボードを見せる
 async function twoTickets(page: Page, tag = "") {
   if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
     await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
@@ -28,6 +29,7 @@ async function twoTickets(page: Page, tag = "") {
       lane,
     },
   })
+  await showProjectBoard(page.locator(`[data-board="${first.id}"]`))
   return { a: a.result?.ticket ?? "", b: b.result?.ticket ?? "" }
 }
 
