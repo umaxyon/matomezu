@@ -1,29 +1,31 @@
-// 受信トレイ（郵便箱の画面で、届いた郵便を並べる一覧）の純粋な計算: タブ（質問・AI・人。送信箱のタブには郵便は無い）の行の並び、未読の数、↑↓で移した先の行、全選択
+// 受信トレイ（郵便箱の画面で、届いた郵便を並べる一覧）の純粋な計算: 区分（inbox-section.ts）の行の並び、未読の数、↑↓で移した先の行、全選択
+import type { CoreCatalog } from "../../../core/core-catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
-import { QUESTION_MAIL } from "../answer-sheet/question-mail"
+import { INBOX_AI, inboxSectionOf, inboxSectionsOf } from "./inbox-section"
 import type { Mail, MailSenderKind } from "./mail"
 
 // 未読の数を数える送り手: AI と人の合計（all）か、どちらかだけ
 export type UnreadOf = MailSenderKind | "all"
 
-// 受信トレイのタブ: クエスチョン郵便（question）と、ほかの郵便の送り手が AI か人か
-export type InboxTab = "question" | MailSenderKind
+type SectionCatalog = Pick<CoreCatalog, "enums" | "enumValues" | "mails">
 
-// 郵便箱の画面のタブ: 受信トレイのタブと、送信箱（利用者が人へ書いたレター）
-export const OUTBOX_LETTER_TAB = "outbox"
-export type MailboxTab = InboxTab | typeof OUTBOX_LETTER_TAB
+// 郵便箱の画面のタブ: 受信トレイの区分（値の id）か、送信箱（利用者が人へ書いたレター）
+export type MailboxTab = { section: string } | { outbox: true }
+export const OUTBOX_LETTER_TAB: MailboxTab = { outbox: true }
+export const isOutboxTab = (tab: MailboxTab): tab is { outbox: true } => "outbox" in tab
+export const FIRST_TAB: MailboxTab = { section: INBOX_AI.id } // 値が無いときのタブ
 
-// 郵便 m が入るタブ
-export const inboxTabOf = (m: Pick<Mail, "mail" | "senderKind">): InboxTab =>
-  m.mail === QUESTION_MAIL.id ? "question" : m.senderKind
+// 区分のタブが見せる区分: 区分 section が機能台帳に無ければ、値が無いときの区分（AI）
+export const shownSection = (catalog: Pick<CoreCatalog, "enums" | "enumValues">, section: string): string =>
+  inboxSectionsOf(catalog).includes(section) ? section : INBOX_AI.id
 
-// 郵便箱 mailbox（届いた順）のうち、タブ tab に入る郵便を新しい順に
-export const inboxOf = (mailbox: readonly Mail[], tab: MailboxTab): readonly Mail[] =>
-  mailbox.filter(m => inboxTabOf(m) === tab).reverse()
+// 郵便箱 mailbox（届いた順）のうち、区分 section に入る郵便を新しい順に
+export const inboxOf = (catalog: SectionCatalog, mailbox: readonly Mail[], section: string): readonly Mail[] =>
+  mailbox.filter(m => inboxSectionOf(catalog, m) === section).reverse()
 
-// 郵便箱 mailbox の、まだ見ていない郵便のうち、タブ tab に入る物の数
-export const unreadInTab = (mailbox: readonly Mail[], tab: InboxTab): number =>
-  mailbox.filter(m => !m.seenAt && inboxTabOf(m) === tab).length
+// 郵便箱 mailbox の、まだ見ていない郵便のうち、区分 section に入る物の数
+export const unreadInSection = (catalog: SectionCatalog, mailbox: readonly Mail[], section: string): number =>
+  mailbox.filter(m => !m.seenAt && inboxSectionOf(catalog, m) === section).length
 
 // 郵便箱 mailbox の、まだ見ていない郵便のうち、送り手が of の物の数
 export const unreadOf = (mailbox: readonly Mail[], of: UnreadOf): number =>
