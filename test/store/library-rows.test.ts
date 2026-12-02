@@ -39,7 +39,7 @@ const tablesOf = (store: ReturnType<typeof newStore>) => {
   return { pages, folders }
 }
 
-test("外のページ・バインダの行を受けた窓の書庫の表は、readLibrary の表と同じ（機能台帳を組み直した後も）", () => {
+test("ブックの外のページ・バインダの行を受けた窓の書庫の表は、readLibrary の表と同じ（機能台帳を組み直した後も）", () => {
   const { store, rows } = received()
   const read = readLibrary(store.catalog.core, rows.pages, rows.folders)
   expect(tablesOf(store)).toEqual(read.library as never)
@@ -49,7 +49,7 @@ test("外のページ・バインダの行を受けた窓の書庫の表は、re
   expect(tablesOf(store)).toEqual(readLibrary(store.catalog.core, rows.pages, rows.folders).library as never)
 })
 
-test("外のページが在る窓で entry-move が通り、ホストのエンジンの答えと同じ表になり、元に戻す・やり直すができる", async () => {
+test("ブックの外のページが在る窓で entry-move が通り、ホストのエンジンの答えと同じ表になり、元に戻す・やり直すができる", async () => {
   const { store, rows } = received()
   const before = tablesOf(store)
   const done = store.actions.perform(MOVE, { entry: "x1", into: "a" })
@@ -116,7 +116,7 @@ test("受けた行の読めないブックの warning は常駐と同じ（check
   expect(unreadable).toEqual(readLibrary(store.catalog.core, rows.pages, [...rows.folders, 42]).warnings as never)
 })
 
-test("窓で、外のページの名前を変え・ゴミ箱に入れられ、書庫の検索は外のページ・バインダ・中のページを見つける", async () => {
+test("窓で、ブックの外のページの名前を変え・ゴミ箱に入れられ、書庫の検索はブックの外のページ・バインダ・中のページを見つける", async () => {
   const { store } = received()
   expect(store.actions.perform("@matomezu/base:entry-rename", { entry: "x1", title: "外の新" }).ok).toBe(true)
   await Promise.resolve()
@@ -131,7 +131,7 @@ test("窓で、外のページの名前を変え・ゴミ箱に入れられ、�
   expect(foundRowsOf(tablesOf(store), "外の新", NAMING)).toEqual([])
 })
 
-test("AI が外のページを動かした変更は、まだ見ていない書庫の変更になり、書庫の画面がホームを見せたら書庫の履歴に入る", () => {
+test("AI がブックの外のページを動かした変更は、まだ見ていない書庫の変更になり、書庫の画面が書庫ホームを見せたら書庫の履歴に入る", () => {
   const here = received().store
   const there = received().store
   const was = there.state.getState()
