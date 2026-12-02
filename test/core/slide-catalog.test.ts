@@ -11,10 +11,10 @@ import { itemMinimapMarks, NOT_DRAWN } from "../../web/src/plugins/base/minimap/
 import { NO_GROW } from "../../web/src/plugins/base/place/grow"
 import { filledSheets } from "../../web/src/plugins/base/print-preview/filled"
 import { toolboxOf } from "../../web/src/plugins/base/toolbox/toolbox"
-import { SLIDE, testBinder, testBook, testPage, withSlide } from "../lineup"
-import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
+import { DRAWING, MARKDOWN, SLIDE, testBinder, testBook, testPage, withSlide } from "../lineup"
+import { BUILTIN_PARTS, CORE_CATALOG, pageTypeOf } from "../support"
 
-const slideType = BUILTIN_PARTS.pageTypes.find(t => t.id === SLIDE)!
+const slideType = pageTypeOf(SLIDE)
 const TEXT = "@matomezu/slide:slide-text"
 const page = testPage(SLIDE, "p1", { title: "P", paper: "@matomezu/base:ratio-16x9" })
 const bookWith = (slide: object[]) => testBook("s1", "S", [testBinder("s1-slides", "S", SLIDE, withSlide(page, slide))])
@@ -47,9 +47,9 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   expect(placeableOf(slideType)).toEqual(slideType.slide!.allowed)
   const update = BUILTIN_PARTS.actions.find(a => a.id === "@matomezu/slide:slide-update")!
   expect(attachedTo(update, slideType)).toBe(true)
-  const drawing = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/drawing:drawing")!
+  const drawing = pageTypeOf(DRAWING)
   expect(attachedTo(update, drawing)).toBe(true) // 図面は背景（slide）を持つ
-  const markdown = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/markdown:markdown")!
+  const markdown = pageTypeOf(MARKDOWN)
   expect(attachedTo(update, markdown)).toBe(false)
   // slide にだけ置けるアイテムのテーマキーも、タイプの宣言に入る
   const box = BUILTIN_PARTS.items.find(i => i.id === "@matomezu/list:shape-list")!
@@ -104,7 +104,7 @@ test("ミニマップと印刷区画の既定は、ページの slide の形も�
 })
 
 test("slide のアクション（attach.slides）は、slide を持つタイプに付く", () => {
-  const drawing = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/drawing:drawing")!
+  const drawing = pageTypeOf(DRAWING)
   const place = BUILTIN_PARTS.actions.find(a => a.id === "@matomezu/slide:slide-place")!
   const { slide: _, ...noSlide } = drawing
   expect(attachedTo(place, drawing)).toBe(true)

@@ -14,9 +14,8 @@ import {
   startBackground,
 } from "../../web/src/core/stage"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../lineup"
-import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
+import { CORE_CATALOG, pageTypeOf } from "../support"
 
-const typeOf = (id: string) => BUILTIN_PARTS.pageTypes.find(t => t.id === id)!
 const ELLIPSE = "@matomezu/slide:slide-ellipse"
 const backdrop = { id: "bg", item: ELLIPSE, x: 10, y: 10, w: 100, h: 60, props: {} }
 const pages = ["p1", "p2"].map(id => withSlide(drawingPage(id, { title: id.slice(1) }), [backdrop]))
@@ -26,10 +25,10 @@ const book = (type: typeof DRAWING | typeof SLIDE) =>
   testBook("b1", "B", type === SLIDE ? [testBinder("b1-slides", "B", SLIDE, ...slides)] : pages)
 
 test("slide が背景か本体かは、タイプが slide に background を書いたかで決まる", () => {
-  expect(slideIsBackground(typeOf(DRAWING))).toBe(true)
-  expect(slideIsBackground(typeOf("@matomezu/flowchart:flowchart"))).toBe(true)
-  expect(slideIsBackground(typeOf(SLIDE))).toBe(false)
-  expect(slideIsBackground(typeOf("@matomezu/markdown:markdown"))).toBe(false) // slide を持たない
+  expect(slideIsBackground(pageTypeOf(DRAWING))).toBe(true)
+  expect(slideIsBackground(pageTypeOf("@matomezu/flowchart:flowchart"))).toBe(true)
+  expect(slideIsBackground(pageTypeOf(SLIDE))).toBe(false)
+  expect(slideIsBackground(pageTypeOf("@matomezu/markdown:markdown"))).toBe(false) // slide を持たない
 })
 
 test("背景編集モードには、背景を持つタイプのページを開いている間だけ入れる。入ると選択と置こうとしている物を捨てる", () => {

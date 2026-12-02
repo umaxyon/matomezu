@@ -15,9 +15,9 @@ import { perform } from "../../web/src/core/perform"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { pageTokens, tokenDefsOf } from "../../web/src/plugins/base/book-look/look"
 import { resolveTokens } from "../../web/src/plugins/base/book-look/tokens"
-import { DRAWING, drawingPage, testBook } from "../lineup"
+import { DRAWING, drawingPage, FLOWCHART, MARKDOWN, TREE, testBook } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { BUILTIN_PARTS, CORE_CATALOG, libraryWith, NAMING } from "../support"
+import { BUILTIN_PARTS, CORE_CATALOG, libraryWith, NAMING, pageTypeOf } from "../support"
 
 describe("機能台帳", () => {
   test("ビルトインプラグインのテーマが上書きするテーマキーは、どれもビルトインプラグインのアイテム・タイプ・プラグインが宣言している（インスタンスに無いアイテムのテーマキーの上書きは error にせず、使わないだけ）", () => {
@@ -35,7 +35,7 @@ describe("機能台帳", () => {
   })
 
   test("食い違いのある定義の組からは表を作らず、直す所を並べる", () => {
-    const drawing = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/drawing:drawing")!
+    const drawing = pageTypeOf(DRAWING)
     const broken = {
       ...BUILTIN_PARTS,
       pageTypes: [drawing, drawing],
@@ -171,9 +171,7 @@ describe("機能台帳", () => {
 
   test("作った表は id で引け、ブックのデータの形を持つ", () => {
     const catalog = buildCoreCatalog(BUILTIN_PARTS)
-    expect(catalog.pageTypes.get("@matomezu/drawing:drawing")).toBe(
-      BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/drawing:drawing"),
-    )
+    expect(catalog.pageTypes.get("@matomezu/drawing:drawing")).toBe(pageTypeOf(DRAWING))
     expect(catalog.items.get("nope")).toBeUndefined()
     expect(catalog.bookSchema.safeParse(SAMPLE_BOOKS[0]).success).toBe(true)
     expect(catalog.bookSchema.safeParse({ type: "nope", id: "x" }).success).toBe(false)
@@ -370,7 +368,7 @@ test("プラグインが持つテーマキーを、アイテムでも宣言し�
 })
 
 test("タイプが allowed に無いアイテムへ指定を渡したら E029", () => {
-  const flowchart = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/flowchart:flowchart")!
+  const flowchart = pageTypeOf(FLOWCHART)
   const without = flowchart.items.allowed.filter(id => id !== "@matomezu/line:connector-line")
   const bad = { ...flowchart, items: { ...flowchart.items, allowed: without } }
   const parts = { ...BUILTIN_PARTS, pageTypes: BUILTIN_PARTS.pageTypes.map(t => (t === flowchart ? bad : t)) }
@@ -378,7 +376,7 @@ test("タイプが allowed に無いアイテムへ指定を渡したら E029", 
 })
 
 test("タイプがページに足すフィールド（fields）は、そのタイプのページの形に入る。土台のページのフィールドと同じ名前なら E030", () => {
-  const tree = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/tree:tree")!
+  const tree = pageTypeOf(TREE)
   const withRoot = { ...tree, fields: { root: z.strictObject({ caption: z.string() }) } }
   const parts = { ...BUILTIN_PARTS, pageTypes: BUILTIN_PARTS.pageTypes.map(t => (t === tree ? withRoot : t)) }
   expect(checkCoreCatalog(parts)).toEqual([])
@@ -402,7 +400,7 @@ test("タイプがページに足すフィールド（fields）は、そのタ�
 })
 
 test("スパンを付けられるフィールド（annotations.texts）がタイプの fields に無いか、文字列のフィールドでなければ E425", () => {
-  const md = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/markdown:markdown")!
+  const md = pageTypeOf(MARKDOWN)
   const bad = { ...md, fields: { ...md.fields, count: z.number() }, annotations: { texts: ["text", "body", "count"] } }
   const parts = { ...BUILTIN_PARTS, pageTypes: BUILTIN_PARTS.pageTypes.map(t => (t === md ? bad : t)) }
   expect(checkCoreCatalog(parts).map(p => [p.code, p.params.field])).toEqual([
@@ -413,13 +411,13 @@ test("スパンを付けられるフィールド（annotations.texts）がタイ
 
 test("図面とフローチャートは、同じ紙の道具の組（選択・ハンド・鳥）を名指す", () => {
   const toolsOf = (type: string) => {
-    const set = BUILTIN_PARTS.pageTypes.find(t => t.id === type)!.tools
+    const set = pageTypeOf(type).tools
     return BUILTIN_PARTS.toolSets.find(s => s.id === set)!.tools
   }
   const set = ["@matomezu/base:select", "@matomezu/base:hand", "@matomezu/base:bird"]
   expect(toolsOf("@matomezu/drawing:drawing")).toEqual(set)
   expect(toolsOf("@matomezu/flowchart:flowchart")).toEqual(set)
-  const setOf = (type: string) => BUILTIN_PARTS.pageTypes.find(t => t.id === type)!.tools
+  const setOf = (type: string) => pageTypeOf(type).tools
   expect(setOf("@matomezu/flowchart:flowchart")).toBe(setOf("@matomezu/drawing:drawing"))
 })
 
@@ -427,7 +425,7 @@ test("道具の組に無い道具を並べたら E032、道具の無い組は E0
   const set = BUILTIN_PARTS.toolSets.find(s => s.id === "@matomezu/paper:paper")!
   const unknown = { ...set, tools: [...set.tools, "@matomezu/base:pencil"] }
   const empty = { id: "@matomezu/paper:empty", tools: [] }
-  const tree = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/tree:tree")!
+  const tree = pageTypeOf(TREE)
   const lost = { ...tree, tools: "@matomezu/tree:none" }
   const parts = {
     ...BUILTIN_PARTS,
