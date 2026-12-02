@@ -23,6 +23,7 @@ import { useAllowed, useUserSetting } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import { SETTINGS_SET } from "./actions"
 import { SETTINGS_SET_COMMAND } from "./commands"
 import styles from "./KeysPane.module.css"
@@ -94,7 +95,7 @@ export function KeysPane() {
   return (
     <div className={styles.pane}>
       <div className={styles.head}>
-        <input
+        <TextField
           className={styles.search}
           type="search"
           aria-label={t("Search shortcut keys")}

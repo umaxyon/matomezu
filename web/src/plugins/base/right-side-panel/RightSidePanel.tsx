@@ -14,6 +14,7 @@ import { StageScope } from "../../../ui/scope"
 import { useLayout, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { inTextAssist } from "../text/text-target"
 import { POPUP_KEEPS } from "../utils/popup-keeps"
 import {
   PressClosedContext,
@@ -61,7 +62,8 @@ export function RightSidePanel() {
       const inside = ref.current?.contains(target) ?? false
       const st = stageIn(s.window, stage)
       const pans = !!st && stageView(catalog, st, tool).pans // 紙をずらしているか（ずらす道具の間と、印刷プレビューの間）
-      if (!pressCloses({ button: e.button, inside, kept: !!target.closest(KEEPS), pans })) return
+      if (!pressCloses({ button: e.button, inside, kept: !!target.closest(KEEPS) || inTextAssist(target), pans }))
+        return
       pressClosed.current = true
       close(stage)
     }

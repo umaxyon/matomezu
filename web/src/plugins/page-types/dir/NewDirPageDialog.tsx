@@ -3,7 +3,7 @@
 import { useState } from "react"
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { type DialogProps, useMessages } from "../../../plugin-api/ui"
-import { controlClass, Dialog, Field, Form, NO_LINEUP, useNewPage } from "../../base/ui"
+import { controlClass, Dialog, Field, Form, NO_LINEUP, TextField, useNewPage } from "../../base/ui"
 import { DIR } from "./dir"
 import { kit } from "./kit"
 
@@ -21,12 +21,18 @@ export function NewDirPageDialog({ args, onClose }: DialogProps<NewPageDialogArg
       <Form submit={t("Create")} ready={title.trim() !== ""} onSubmit={create}>
         <Field label={t("Page name")}>
           {id => (
-            <input id={id} className={controlClass} value={title} autoFocus onChange={e => setTitle(e.target.value)} />
+            <TextField
+              id={id}
+              className={controlClass}
+              value={title}
+              autoFocus
+              onChange={e => setTitle(e.target.value)}
+            />
           )}
         </Field>
         <Field label={t("Root folder name")}>
           {id => (
-            <input id={id} className={controlClass} value={name ?? title} onChange={e => setName(e.target.value)} />
+            <TextField id={id} className={controlClass} value={name ?? title} onChange={e => setName(e.target.value)} />
           )}
         </Field>
       </Form>

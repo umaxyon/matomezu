@@ -2,7 +2,7 @@
 // 1 通ずつ「送り手 → 送り先」・本文の頭・送ってからの時間と［捨てる］（捨てると、送り手の AI に届かなかった事が知らされる）。
 // 届いた物・捨てた物は一覧から消え、無くなったら一言を出す。ホストが居なくなっていれば、すぐ閉じる
 import { type DialogProps, useMessages } from "../../plugin-api/ui"
-import { ActionButton, Elapsed, useAskHosts } from "../base/ui"
+import { ActionButton, Elapsed, EmojiText, OneLineText, useAskHosts } from "../base/ui"
 import { HostDialog } from "./HostDialog"
 import { kit } from "./kit"
 import styles from "./Pairing.module.css"
@@ -27,9 +27,9 @@ export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: 
                   <li key={m.id} className={styles.heldRow}>
                     <span className={styles.heldText}>
                       <span className={styles.name}>
-                        {m.from} → {m.to}
+                        <EmojiText text={`${m.from} → ${m.to}`} />
                       </span>
-                      <span className={styles.gist}>{m.gist}</span>
+                      <OneLineText className={styles.gist} text={m.gist} />
                     </span>
                     <span className={styles.when}>
                       <Elapsed at={m.sentAt} />

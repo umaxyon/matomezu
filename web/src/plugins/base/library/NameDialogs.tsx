@@ -8,6 +8,7 @@ import { useActions } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import { refusalMessage } from "../utils"
 import { whenAnswered } from "../utils/performed"
 import { titleTaken } from "../utils/refusal"
@@ -50,11 +51,10 @@ function NameForm({
     >
       <Field label={label}>
         {id => (
-          <input
+          <TextField
             id={id}
             className={controlClass}
             value={title}
-            // biome-ignore lint/a11y/noAutofocus: 開いたダイアログの最初の入力Form
             autoFocus
             onFocus={e => e.target.select()}
             onChange={e => setTitle(e.target.value)}

@@ -2,7 +2,7 @@
 // ホストが居なくなっていれば、すぐ閉じる
 import { type ReactNode, useEffect } from "react"
 import { useRecords } from "../../plugin-api/ui"
-import { Dialog, type PeerLive, useHostPeers } from "../base/ui"
+import { Dialog, EmojiText, type PeerLive, useHostPeers } from "../base/ui"
 import { type HostRow, hostRows } from "./hosts"
 import { pairedOf } from "./OtherHosts"
 import styles from "./Pairing.module.css"
@@ -36,7 +36,9 @@ export function HostDialog({
   return (
     <Dialog title={title} width={width} onClose={onClose}>
       <p className={styles.request}>
-        <span className={styles.name}>{row.label}</span>
+        <span className={styles.name}>
+          <EmojiText text={row.label} />
+        </span>
       </p>
       {children(row)}
     </Dialog>

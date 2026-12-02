@@ -10,6 +10,7 @@ import {
   MarkdownDocumentView,
   MaxButton,
   markdownDocumentOnSkin,
+  TextArea,
   useBookOpenChoice,
   useMarkdownDocument,
 } from "../../base/ui"
@@ -100,7 +101,7 @@ export function BodyPanes({
       </div>
       <div className={styles.panes} data-mode={mode}>
         {mode !== "rendered-only" ? (
-          <textarea
+          <TextArea
             className={styles.source}
             aria-label={t("Body (markdown)")}
             readOnly={!canEdit}

@@ -16,6 +16,7 @@ import {
 } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import styles from "./ColorPicker.module.css"
 import { type Hsv, hexToHsv, hsvToHex, parseHex } from "./hsv"
 
@@ -275,8 +276,8 @@ function Mixer({
           />
         </div>
       </div>
-      <input
-        type="text"
+      <TextField
+        assists={false}
         className={styles.value}
         aria-label={t("Color value (#rrggbb)")}
         spellCheck={false}

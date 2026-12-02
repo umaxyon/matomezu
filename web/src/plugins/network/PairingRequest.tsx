@@ -8,6 +8,7 @@ import {
   ActionButton,
   type Bookmark,
   Dialog,
+  EmojiText,
   LETTER_ICON,
   NO_HOST_PEERS,
   useArrivalMarquee,
@@ -67,7 +68,10 @@ export function PairingRequestDialog({ args, onClose }: DialogProps<{ request: s
       {request !== NO_RECORD ? (
         <>
           <p className={styles.request}>
-            <span className={styles.name}>{label ?? request.name}</span> <span className={styles.ip}>{ip}</span>
+            <span className={styles.name}>
+              <EmojiText text={label ?? request.name} />
+            </span>{" "}
+            <span className={styles.ip}>{ip}</span>
           </p>
           <Code code={request.code} />
           <div className={styles.buttons}>

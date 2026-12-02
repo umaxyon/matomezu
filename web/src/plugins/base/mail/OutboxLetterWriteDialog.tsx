@@ -14,6 +14,7 @@ import { ActionButton, controlClass, Field, Form, NO_CHOICE, Problem, RowChoices
 import { useAskHosts } from "../host/ui"
 import { kit } from "../kit"
 import { AvatarView } from "../settings/AvatarView"
+import { TextArea, TextField } from "../text/TextField"
 import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
 import { ImageThumbs } from "./ImageThumbs"
@@ -168,7 +169,7 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
           )}
           <Field label={t("Letter title")}>
             {id => (
-              <input
+              <TextField
                 id={id}
                 className={controlClass}
                 value={title}
@@ -179,7 +180,7 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
           </Field>
           <Field label={t("Body")}>
             {id => (
-              <textarea
+              <TextArea
                 id={id}
                 className={`${controlClass} ${styles.body}`}
                 value={body}

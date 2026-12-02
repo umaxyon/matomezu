@@ -8,12 +8,14 @@ import { type DialogProps, useMessages, useRecords, useSetPluginStateById } from
 import {
   ActionButton,
   Dialog,
+  EmojiText,
   type FoundHost,
   type HostPairing,
   NO_HOST_PEERS,
   NO_HOST_STATUS,
   NO_PAIRING,
   NOT_TOLD,
+  TextField,
   useAskHosts,
   useHostPeers,
   useHostStatus,
@@ -89,7 +91,8 @@ function Choose({ onCancel }: { onCancel: () => void }) {
       {wsl ? <p className={styles.muted}>{t("On WSL, other machines are not listed")}</p> : null}
       <details className={styles.manual} open={typing} onToggle={e => setTyping(e.currentTarget.open)}>
         <summary>{t("If the host is not listed, type where it listens")}</summary>
-        <input
+        <TextField
+          assists={false}
           className={styles.addr}
           aria-label={t("Listening at")}
           placeholder="192.168.11.20:7240"
@@ -114,7 +117,9 @@ function FoundRow({ host, checked, onPick }: { host: FoundHost; checked: boolean
     <li>
       <label className={styles.foundRow}>
         <input type="radio" name="host" checked={checked} onChange={onPick} />
-        <span className={styles.name}>{host.label === NOT_TOLD ? ip : host.label}</span>
+        <span className={styles.name}>
+          <EmojiText text={host.label === NOT_TOLD ? ip : host.label} />
+        </span>
         <span className={styles.ip}>{ip}</span>
       </label>
     </li>

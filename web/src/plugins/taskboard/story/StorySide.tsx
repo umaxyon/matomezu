@@ -5,7 +5,7 @@
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, controlClass, Field, IconButton, Problem, TrashIcon } from "../../base/ui"
+import { ActionButton, controlClass, Field, IconButton, Problem, TextArea, TextField, TrashIcon } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
@@ -117,24 +117,17 @@ export function StorySide({
       </div>
       <Field label={t("Story name")}>
         {id => (
-          <input
-            ref={nameInput}
-            id={id}
-            type="text"
-            className={controlClass}
-            maxLength={STORY_NAME_MAX}
-            {...field("name")}
-          />
+          <TextField ref={nameInput} id={id} className={controlClass} maxLength={STORY_NAME_MAX} {...field("name")} />
         )}
       </Field>
       <Field label={t("Due date")}>
         {id => <input id={id} type="date" className={controlClass} {...field("due")} />}
       </Field>
       <Field label={t("Story body")}>
-        {id => <textarea id={id} className={`${controlClass} ${styles.sideText}`} {...field("body")} />}
+        {id => <TextArea id={id} className={`${controlClass} ${styles.sideText}`} {...field("body")} />}
       </Field>
       <Field label={t("Story prompt")}>
-        {id => <textarea id={id} className={`${controlClass} ${styles.sideText}`} {...field("prompt")} />}
+        {id => <TextArea id={id} className={`${controlClass} ${styles.sideText}`} {...field("prompt")} />}
       </Field>
       {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}

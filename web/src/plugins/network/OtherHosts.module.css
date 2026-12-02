@@ -72,10 +72,7 @@
   min-height: 22px;
 }
 .roomName {
-  overflow: hidden;
   color: var(--skin-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .activity {
   flex: none;
@@ -101,11 +98,8 @@
   cursor: pointer;
 }
 .name {
-  overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* ● つながっている・○ つながっていない */
 .dot {

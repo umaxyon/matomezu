@@ -5,7 +5,7 @@ import { useState } from "react"
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { type DialogProps, useCoreCatalog, useMessages } from "../../../plugin-api/ui"
 import { NO_HOLDER, settingValue } from "../../base"
-import { Choices, controlClass, Dialog, Field, Form, NO_LINEUP, useNewPage } from "../../base/ui"
+import { Choices, controlClass, Dialog, Field, Form, NO_LINEUP, TextField, useNewPage } from "../../base/ui"
 import { useGrowOptions } from "./GrowSetting"
 import { GROW, type Grow } from "./grow"
 import { kit } from "./kit"
@@ -37,7 +37,13 @@ export function NewTreePageDialog({ args, onClose }: DialogProps<NewPageDialogAr
       <Form submit={t("Create")} ready={title.trim() !== ""} onSubmit={create}>
         <Field label={t("Page name")}>
           {id => (
-            <input id={id} className={controlClass} value={title} autoFocus onChange={e => setTitle(e.target.value)} />
+            <TextField
+              id={id}
+              className={controlClass}
+              value={title}
+              autoFocus
+              onChange={e => setTitle(e.target.value)}
+            />
           )}
         </Field>
         <Field label={t("Grow direction")}>
@@ -51,7 +57,9 @@ export function NewTreePageDialog({ args, onClose }: DialogProps<NewPageDialogAr
           )}
         </Field>
         <Field label={t("Root caption")}>
-          {id => <input id={id} className={controlClass} value={caption} onChange={e => setCaption(e.target.value)} />}
+          {id => (
+            <TextField id={id} className={controlClass} value={caption} onChange={e => setCaption(e.target.value)} />
+          )}
         </Field>
       </Form>
     </Dialog>

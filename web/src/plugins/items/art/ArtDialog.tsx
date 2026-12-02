@@ -24,6 +24,7 @@ import {
   NO_SWATCHES,
   Problem,
   rowClass,
+  TextField,
   useOutermostOf,
   usePageTheme,
   useSwatches,
@@ -153,7 +154,9 @@ function ArtDialog({
         }}
       >
         <Field label={t("Caption")}>
-          {id => <input id={id} className={controlClass} value={caption} onChange={e => setCaption(e.target.value)} />}
+          {id => (
+            <TextField id={id} className={controlClass} value={caption} onChange={e => setCaption(e.target.value)} />
+          )}
         </Field>
         {swatches !== NO_SWATCHES && (
           <div className={rowClass}>

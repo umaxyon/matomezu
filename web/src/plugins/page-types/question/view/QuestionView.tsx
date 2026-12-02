@@ -20,7 +20,7 @@ import {
   useShownPage,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
-import { ActionButton, EmojiText, OneLineText, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
+import { ActionButton, EmojiText, OneLineText, TextArea, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, scrapOf } from "../question"
@@ -274,7 +274,7 @@ function Asked({
             })}
           </ul>
         )}
-        <textarea
+        <TextArea
           className={styles.write}
           aria-label={t("Other answer or note")}
           placeholder={t("Other answer or note")}

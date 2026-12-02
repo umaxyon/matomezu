@@ -8,6 +8,7 @@ import { useCatalog } from "../../../ui/store-context"
 import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import type { NewPageDialogArgs } from "."
 import { usePaperControls } from "./PaperControls"
 import { type NewPage, NO_LINEUP, useNewPage } from "./useNewPage"
@@ -43,8 +44,13 @@ function NewPageForm({ to, type, onDone }: { to: NewPage; type: string; onDone: 
     >
       <Field label={t(newBinder ? "Name" : "Page name")}>
         {id => (
-          // biome-ignore lint/a11y/noAutofocus: 開いたダイアログの最初の入力Form
-          <input id={id} className={controlClass} value={title} autoFocus onChange={e => setTitle(e.target.value)} />
+          <TextField
+            id={id}
+            className={controlClass}
+            value={title}
+            autoFocus
+            onChange={e => setTitle(e.target.value)}
+          />
         )}
       </Field>
       {paper.controls}

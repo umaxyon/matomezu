@@ -4,7 +4,7 @@
 // 項目のビューがあればそれを、無ければ値の形から作った入力Form（真偽はスイッチ、選択肢はセレクトForm、数と文字はテキストForm）を出し、どちらも作れない項目は出さない。
 // 変えるとコマンド settings-set を呼ぶ。コマンドが押せないときと、アクション settings-set がその項目で使えないとき（コントロールセンターが変えさせない項目）は、灰色で押せない
 
-import { type ReactNode, useState } from "react"
+import { type ChangeEvent, type KeyboardEvent, type ReactNode, useState } from "react"
 import type { SettingDef } from "../../../core/def/setting"
 import { NOT_SET } from "../../../core/def/setting"
 import type { MessageKey } from "../../../core/i18n/i18n"
@@ -17,6 +17,7 @@ import { useCatalog, useLayout, useUiCatalog } from "../../../ui/store-context"
 import { useAllowed, useSettings } from "../../../ui/view-hooks"
 import { Switch } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import { settingOr } from "../utils/setting-or"
 import { SETTINGS_SET } from "./actions"
 import { SETTINGS_SET_COMMAND } from "./commands"
@@ -200,18 +201,16 @@ function TextInput({
     if (draft !== null) onCommit(draft)
     setDraft(null)
   }
-  return (
-    <input
-      className={styles.control}
-      type={type}
-      aria-label={label}
-      placeholder={placeholder}
-      value={draft ?? (value === undefined ? "" : String(value))}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) commit()
-      }}
-    />
-  )
+  const props = {
+    className: styles.control,
+    "aria-label": label,
+    placeholder,
+    value: draft ?? (value === undefined ? "" : String(value)),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value),
+    onBlur: commit,
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter" && !e.nativeEvent.isComposing) commit()
+    },
+  }
+  return type === "number" ? <input type="number" {...props} /> : <TextField {...props} />
 }
