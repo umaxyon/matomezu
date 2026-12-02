@@ -7,7 +7,7 @@ import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { BOOK_LAYERS } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { MailBookmarks } from "./Bookmarks"
-import { LETTER_IMAGE_DIALOG, LETTER_WRITE_DIALOG } from "./dialogs"
+import { LETTER_IMAGE_DIALOG, OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import { LetterImageDialog } from "./LetterImageDialog"
 import { LetterWriteDialog } from "./LetterWriteDialog"
 import { MailboxButton } from "./MailboxButton"
@@ -91,6 +91,6 @@ export { WriteMailIcon } from "./WriteMailIcon"
 
 // 郵便のダイアログのビュー
 export const MAIL_DIALOG_VIEWS = {
-  [LETTER_WRITE_DIALOG.id]: LetterWriteDialog,
+  [OUTBOX_LETTER_WRITE_DIALOG.id]: LetterWriteDialog,
   [LETTER_IMAGE_DIALOG.id]: LetterImageDialog,
 }

@@ -34,7 +34,7 @@ import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
 import { mailSenderBird } from "./bookmark-display"
-import { LETTER_WRITE_DIALOG } from "./dialogs"
+import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import { useLetterWritable, useMailbox, useShowMailPlaceAt } from "./hooks"
 import {
   checkAllState,
@@ -165,12 +165,15 @@ export function MailboxView({ className }: { className?: string }) {
               )
             })}
           </div>
-          {writable && (
-            <button type="button" className={own.write} onClick={() => openDialog(LETTER_WRITE_DIALOG.id, {})}>
-              <WriteMailIcon />
-              {t("Write")}
-            </button>
-          )}
+          <button
+            type="button"
+            className={own.write}
+            disabled={!writable}
+            onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, {})}
+          >
+            <WriteMailIcon />
+            {t("Write")}
+          </button>
           {tab !== LETTER_OUTBOX_TAB && (
             <>
               <CheckAll
@@ -372,11 +375,11 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
         {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
         <span className={styles.senderName}>{person?.label ?? mail.from}</span>
         <time className={styles.sentAt}>{new Date(mail.sentAt).toLocaleString()}</time>
-        {person && writable && (
+        {person && (
           <span className={own.reply}>
             <ActionButton
-              disabled={!!person.unsendable}
-              onClick={() => openDialog(LETTER_WRITE_DIALOG.id, { addressee: person.hostId })}
+              disabled={!writable || !!person.unsendable}
+              onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { addressee: person.hostId })}
             >
               {t("Reply")}
             </ActionButton>

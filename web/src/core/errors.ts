@@ -147,7 +147,7 @@ export const ERRORS = {
   E322: "plugin {plugin}: binderTypeIcons has {id}, which is not its own page type",
   E323: "plugin {plugin}: its id is longer than {max} characters",
   E324: "plugin {plugin}: only built-in plugins may have irreversible types",
-  E325: "plugin {plugin}: only built-in plugins may let a user setting or a kind of record point at assets ({id})",
+  E325: "plugin {plugin}: only built-in plugins may let a user setting point at assets ({id})",
   E326: "plugin {plugin}: it names definitions of an added plugin it does not have in dependencies (matomezu.json), so it cannot be assembled with only its dependencies",
   E327: "plugin {plugin}: only built-in plugins may have ui checks",
   E328: "plugin {plugin}: only built-in plugins may have receivers that take payloads unattended ({id})",

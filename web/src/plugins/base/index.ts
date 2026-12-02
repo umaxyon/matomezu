@@ -134,11 +134,6 @@ import {
 import type {} from "./mail"
 import {
   LETTER_IMAGE_DIALOG,
-  LETTER_KEEP,
-  LETTER_REMOVE,
-  LETTER_SEND,
-  LETTER_UNDELIVERED,
-  LETTER_WRITE_DIALOG,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
@@ -160,6 +155,11 @@ import {
   type MAILBOX_TAB,
   MAILBOX_UNREAD,
   OUTBOX_LETTER,
+  OUTBOX_LETTER_KEEP,
+  OUTBOX_LETTER_REMOVE,
+  OUTBOX_LETTER_SEND,
+  OUTBOX_LETTER_UNDELIVERED,
+  OUTBOX_LETTER_WRITE_DIALOG,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -377,7 +377,7 @@ export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
 export { MY_WORKDESK } from "./library"
 export { PAPER_IDS } from "./looks"
-export { LETTER_WRITE_DIALOG } from "./mail"
+export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
@@ -659,10 +659,10 @@ export const BASE = defineBuiltin(
       MAIL_VISITED,
       MAIL_REMOVE,
       MAIL_RECEIVE,
-      LETTER_SEND,
-      LETTER_UNDELIVERED,
-      LETTER_KEEP,
-      LETTER_REMOVE,
+      OUTBOX_LETTER_SEND,
+      OUTBOX_LETTER_UNDELIVERED,
+      OUTBOX_LETTER_KEEP,
+      OUTBOX_LETTER_REMOVE,
       SCRAP_CUT,
       SCRAP_REMOVE,
       PROPOSAL_SEND,
@@ -861,7 +861,7 @@ export const BASE = defineBuiltin(
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
-      LETTER_WRITE_DIALOG,
+      OUTBOX_LETTER_WRITE_DIALOG,
       LETTER_IMAGE_DIALOG,
       PAGE_SETTINGS_DIALOG,
       BOOK_SETTINGS_DIALOG,
@@ -1020,10 +1020,10 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-visited": typeof MAIL_VISITED
     "@matomezu/base:mail-remove": typeof MAIL_REMOVE
     "@matomezu/base:mail-receive": typeof MAIL_RECEIVE
-    "@matomezu/base:letter-send": typeof LETTER_SEND
-    "@matomezu/base:letter-undelivered": typeof LETTER_UNDELIVERED
-    "@matomezu/base:letter-keep": typeof LETTER_KEEP
-    "@matomezu/base:letter-remove": typeof LETTER_REMOVE
+    "@matomezu/base:outbox-letter-send": typeof OUTBOX_LETTER_SEND
+    "@matomezu/base:outbox-letter-undelivered": typeof OUTBOX_LETTER_UNDELIVERED
+    "@matomezu/base:outbox-letter-keep": typeof OUTBOX_LETTER_KEEP
+    "@matomezu/base:outbox-letter-remove": typeof OUTBOX_LETTER_REMOVE
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT
     "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE
     "@matomezu/base:proposal-send": typeof PROPOSAL_SEND
@@ -1292,7 +1292,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-settings": typeof BINDER_SETTINGS_DIALOG
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
-    "@matomezu/base:letter-write": typeof LETTER_WRITE_DIALOG
+    "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:letter-image": typeof LETTER_IMAGE_DIALOG
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS_DIALOG

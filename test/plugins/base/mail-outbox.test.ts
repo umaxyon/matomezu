@@ -10,9 +10,9 @@ import { OUTBOX_SENT_MAX } from "../../../web/src/plugins/base/mail/letter-outbo
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, newStore } from "../../support"
 
-const SEND = "@matomezu/base:letter-send"
+const SEND = "@matomezu/base:outbox-letter-send"
 const RECEIVE = "@matomezu/base:mail-receive"
-const UNDELIVERED = "@matomezu/base:letter-undelivered"
+const UNDELIVERED = "@matomezu/base:outbox-letter-undelivered"
 const OUTBOX = "@matomezu/base:outbox-letter"
 const MAIL = "@matomezu/base:mail"
 const HOST = "a".repeat(64)
@@ -136,7 +136,7 @@ test("送ったレターは OUTBOX_SENT_MAX 通まで残し、超えたら古い
     args: unknown,
     on?: { record: string },
   ) => { ok: boolean; result?: unknown }
-  const draft = perform("@matomezu/base:letter-keep", { title: "", body: "書きかけ" })
+  const draft = perform("@matomezu/base:outbox-letter-keep", { title: "", body: "書きかけ" })
   expect(draft.ok).toBe(true)
   const sent: string[] = []
   for (let n = 1; n <= OUTBOX_SENT_MAX + 1; n++) {
@@ -159,15 +159,15 @@ test("書きかけは、送り先と題が無くても下書きに入れられ�
     args: unknown,
     on?: { record: string },
   ) => { ok: boolean; result?: unknown }
-  const kept = perform("@matomezu/base:letter-keep", { title: "", body: "", images: [IMAGE] })
+  const kept = perform("@matomezu/base:outbox-letter-keep", { title: "", body: "", images: [IMAGE] })
   expect(kept.ok).toBe(true)
   const id = (kept.result as { letter: string }).letter
-  expect(perform("@matomezu/base:letter-keep", { addressee: HOST, title: "崩れ", body: "" }, { record: id }).ok).toBe(
-    true,
-  )
+  expect(
+    perform("@matomezu/base:outbox-letter-keep", { addressee: HOST, title: "崩れ", body: "" }, { record: id }).ok,
+  ).toBe(true)
   expect(store.state.getState().records[OUTBOX]?.[id]).toMatchObject({ addressee: HOST, title: "崩れ", state: "draft" })
   // 送り先と題が無い下書きは送れない
   expect(perform(SEND, { title: "", body: "" }, { record: id }).ok).toBe(false)
   expect(perform(SEND, { addressee: HOST, title: "崩れ", body: "" }, { record: id }).ok).toBe(true)
-  expect(perform("@matomezu/base:letter-keep", { title: "変える", body: "" }, { record: id }).ok).toBe(false)
+  expect(perform("@matomezu/base:outbox-letter-keep", { title: "変える", body: "" }, { record: id }).ok).toBe(false)
 })
