@@ -69,4 +69,3 @@ export {
   textPatch,
   textProps,
 } from "./text-fields"
-export { inTextAssist } from "./text-target"

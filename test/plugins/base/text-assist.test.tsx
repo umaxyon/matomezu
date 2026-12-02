@@ -7,7 +7,8 @@ import { useState, useSyncExternalStore } from "react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { textAssistCommand } from "../../../web/src/plugins/base"
-import { focusedTextTarget, NO_TEXT_TARGET, widenedBy } from "../../../web/src/plugins/base/text/text-target"
+import { focusedTextTarget, NO_TEXT_TARGET } from "../../../web/src/plugins/base/text/focus"
+import { widenedBy } from "../../../web/src/plugins/base/text/text-target"
 import {
   defineTextAssist,
   defineTextSuggester,

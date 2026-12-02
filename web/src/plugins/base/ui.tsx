@@ -364,6 +364,7 @@ export {
   defineTextSuggester,
   EmojiSvgText,
   EmojiText,
+  inTextAssist,
   NO_SUGGESTIONS,
   NO_WRITING,
   NOT_COMPOSING,
