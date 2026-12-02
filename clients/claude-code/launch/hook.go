@@ -28,6 +28,11 @@ func AllowTool(out io.Writer, reason string) {
 	}})
 }
 
+// KeepTurnGoing は、ターンの終わりのフック（Stop）の、ターンを終えずに続けさせる答えを書く（reason は AI に渡す、続けてする事）
+func KeepTurnGoing(out io.Writer, reason string) {
+	_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": reason})
+}
+
 // Woken は、話しかけのフックの入力 prompt が、利用者トリガートークでなく裏の知らせ（プラグインの monitor の 1 行・裏で走らせた物の終わりなど）で
 // 始まったターンの物か。Claude Code は、そのターンの入力を <task-notification> で包む（フックに --woken を渡せない）
 func Woken(prompt string) bool {

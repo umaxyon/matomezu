@@ -4972,7 +4972,7 @@ AI が動き出す操作:
 |---|---|
 | Claude Code | `matomezu claude-code mcp`・`matomezu claude-code hook prompt`・`matomezu claude-code hook model`・`matomezu claude-code hook permission`・`matomezu claude-code watch` |
 | Codex | `matomezu codex mcp`・`matomezu codex hook prompt`・`matomezu codex hook model`・`matomezu codex deliver`（渡すコマンド） |
-| opencode | `matomezu opencode mcp`・`matomezu opencode deliver`（渡すコマンド） |
+| opencode | `matomezu opencode mcp`・`matomezu opencode hook prompt`・`matomezu opencode hook model`・`matomezu opencode watch`・`matomezu opencode deliver`（渡すコマンド） |
 
 注: 前の `matomezu deliver codex`・`matomezu deliver opencode` は、`matomezu codex deliver`・`matomezu opencode deliver` に替わりました。
 

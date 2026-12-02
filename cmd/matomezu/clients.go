@@ -6,9 +6,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
-	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -47,26 +44,6 @@ func hookHost(send bool) string {
 		return ""
 	}
 	return hostProcess()
-}
-
-// blockForHandoff は、セッションの AI がターンを終える前にする事（引継ぎページの頼みか、会話を空にできなかった知らせ）を常駐に訊き、
-// あれば Claude Code の Stop フックの答え {"decision":"block","reason"} を出して続けさせる。
-// 止めて続けさせたターンの終わり（stop_hook_active）は止めない（1 ターンに 1 度。利用者がそのワーカーブックを直している間は書けず、止め続けると抜けられない）。
-// サブエージェント・常駐に届かない・する事が無いなら何も出さない
-func blockForHandoff(out io.Writer, hook hookInput, api hookAPI) {
-	if api == nil || hook.SessionID == "" || hook.AgentID != "" || hook.StopHookActive {
-		return
-	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
-	got, err := api(body)
-	var reply struct {
-		Text string `json:"text"`
-	}
-	if err != nil || json.Unmarshal(got, &reply) != nil || reply.Text == "" {
-		return
-	}
-	b, _ := json.Marshal(map[string]string{"decision": "block", "reason": reply.Text})
-	fmt.Fprintln(out, string(b))
 }
 
 // promptClient は、話しかけのフックの、AI のプログラムごとの事情（無い物はゼロ値）

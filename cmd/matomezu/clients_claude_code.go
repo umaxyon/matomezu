@@ -3,6 +3,8 @@ package main
 // Claude Code のコマンド（matomezu claude-code ...）。AI を問わない部分は clients.go
 
 import (
+	"encoding/json"
+	"io"
 	"os"
 
 	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
@@ -200,4 +202,23 @@ func (c claudeWatchCmd) Run() error {
 		return nil
 	}
 	return w.Run()
+}
+
+// blockForHandoff は、セッションの AI がターンを終える前にする事（引継ぎページの頼みか、会話を空にできなかった知らせ）を常駐に訊き、
+// あれば止めて続けさせる答えを出す（claudelaunch.KeepTurnGoing）。
+// 止めて続けさせたターンの終わり（stop_hook_active）は止めない（1 ターンに 1 度。利用者がそのワーカーブックを直している間は書けず、止め続けると抜けられない）。
+// サブエージェント・常駐に届かない・する事が無いなら何も出さない
+func blockForHandoff(out io.Writer, hook hookInput, api hookAPI) {
+	if api == nil || hook.SessionID == "" || hook.AgentID != "" || hook.StopHookActive {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
+	got, err := api(body)
+	var reply struct {
+		Text string `json:"text"`
+	}
+	if err != nil || json.Unmarshal(got, &reply) != nil || reply.Text == "" {
+		return
+	}
+	claudelaunch.KeepTurnGoing(out, reply.Text)
 }
