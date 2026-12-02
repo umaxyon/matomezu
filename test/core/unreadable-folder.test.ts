@@ -16,6 +16,7 @@ import {
 import { foldersOver, rowsHoldTree, treeHolds } from "../../web/src/core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../../web/src/core/folders-unreadable"
 import { purgedRows, type Settled, settleLibrary } from "../../web/src/core/unreadable"
+import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { IMAGES } from "../../web/src/plugins/page-types/image/image"
 import { DRAWING, drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, NAMING, worldRows } from "../support"
@@ -616,7 +617,6 @@ describe("バックヤードに在った物", () => {
 describe("バックヤードに在った物の持ち主", () => {
   const TICKETS = "@matomezu/base:tickets-history"
   const YARD = backyardIdOf(TICKETS)
-  const WORKROOM = "@matomezu/base:workroom"
   const rows = (subject: string): Rows => {
     const r = worldRows([testBook("b5", "B5", [drawingPage("p5")])])
     return {
@@ -649,14 +649,14 @@ describe("バックヤードに在った物の持ち主", () => {
     }) as Settled
 
   test("workKey が指すレコードがもう無ければ、戻さずに中の物ごと完全に消す", () => {
-    const done = with_(rows(WORKROOM), false)
+    const done = with_(rows(WORKROOM.id), false)
     expect([done.returned, done.purged]).toEqual([[], ["b5"]])
     expect([done.writes.removedFolders, done.writes.removedPages]).toEqual([["b5"], ["p5"]])
   })
 
   test("レコードが在るか、在るか分からないか、種類が機能台帳に無ければ戻す", () => {
-    expect(with_(rows(WORKROOM), true).returned).toEqual(["b5"])
-    expect(with_(rows(WORKROOM), undefined).returned).toEqual(["b5"])
+    expect(with_(rows(WORKROOM.id), true).returned).toEqual(["b5"])
+    expect(with_(rows(WORKROOM.id), undefined).returned).toEqual(["b5"])
     expect(with_(rows("@ex/none:none"), false).returned).toEqual(["b5"])
   })
 })

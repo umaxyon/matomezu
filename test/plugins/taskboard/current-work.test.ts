@@ -334,7 +334,7 @@ test("ワークルームの作業: カレントチケットがあれば作業中
   const records = () => world().records as Record<string, Record<string, unknown>>
   expect(workroomWorkOf(CORE_CATALOG, records(), a)).toEqual({ kind: "idle" })
   expect(workerBookOf(CORE_CATALOG, reader(CORE_CATALOG, records()), a)).toEqual({
-    workKey: { subject: "@matomezu/base:workroom", id: a },
+    workKey: { subject: WORKROOM.id, id: a },
     title: "あ",
   })
   const t1 = add({ name: "鳥と表示名" })
@@ -350,7 +350,7 @@ test("ワークルームの作業: カレントチケットがあれば作業中
   })
   const none = { ...CORE_CATALOG, subjects: new Map() } as CoreCatalog
   expect(workerBookOf(none, reader(none, records()), a).workKey).toEqual({
-    subject: "@matomezu/base:workroom",
+    subject: WORKROOM.id,
     id: a,
   })
 })
