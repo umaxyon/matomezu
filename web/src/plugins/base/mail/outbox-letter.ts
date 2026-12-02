@@ -9,7 +9,7 @@ import { UNDELIVERED_ARGS } from "../../../core/def/action"
 import { kit } from "../kit"
 import { keyRowsIn } from "../utils/key-rows"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"
-import { imagesIn } from "./letter-images"
+import { imagesIn } from "./image-ids"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 import { MAIL, mailAdded, READS_MAILBOX_KEYS } from "./subject"
 

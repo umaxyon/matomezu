@@ -59,7 +59,7 @@ export function assetsInUse(
     if (!def.assetsOf) continue
     for (const record of Object.values(table)) {
       try {
-        for (const asset of def.assetsOf(record)) ids.add(asset)
+        for (const asset of def.assetsOf(record, catalog)) ids.add(asset)
       } catch {
         recordsSure = false
       }

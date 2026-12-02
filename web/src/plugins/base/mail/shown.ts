@@ -17,6 +17,17 @@ declare module "../../../core/catalog" {
   }
 }
 
+// 郵便のレコード record が添えた画像（種類の shown が答える）。種類が機能台帳に無いか、形が合わなければ投げる（郵便箱が、指されないアセットを数えるのに使う。
+// 数えきれない郵便があれば、常駐はアセットを消さない）
+export function shownImagesOf(catalog: CoreCatalog, record: unknown): readonly string[] {
+  const m = record as { mail?: unknown; props?: unknown } | null
+  const def = typeof m?.mail === "string" ? catalog.mails.get(m.mail) : undefined
+  if (!def) throw new Error("a mail of a kind not in the catalog")
+  if (!def.shown?.images) return []
+  if (!def.props.safeParse(m?.props).success) throw new Error("a mail that does not fit its kind")
+  return def.shown.images(m?.props as never)
+}
+
 // 郵便 m の題と本文と添えた画像（種類が答えなければ null。props が形に合わなければ null）。t は今の言語の t()
 export function shownOf(
   catalog: CoreCatalog,

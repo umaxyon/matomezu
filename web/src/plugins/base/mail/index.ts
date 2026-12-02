@@ -13,7 +13,7 @@ export {
   OUTBOX_LETTER_STATES,
   OUTBOX_LETTER_UNDELIVERED,
   type OutboxLetter,
-} from "./letter-outbox"
+} from "./outbox-letter"
 export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
 export { MAIL, mailboxOf } from "./subject"
 

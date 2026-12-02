@@ -1,4 +1,4 @@
-// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左にタブ（質問・AI・人と送信箱）と［書く］と、選んだタブの一覧（受信トレイは全選択・消すボタン・届いた郵便の行、送信箱はレターの行。LetterOutboxView）、右に選んだ郵便かレター。
+// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左にタブ（質問・AI・人と送信箱）と［書く］と、選んだタブの一覧（受信トレイは全選択・消すボタン・届いた郵便の行、送信箱はレターの行。OutboxLetterView）、右に選んだ郵便かレター。
 // 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、消すボタン（ゴミ箱の絵）から確かめてまとめて消す（同じアクションバルク）。消すボタンの左の全選択は、今の範囲の消せる郵便を全部チェックする（全部チェックしていれば全部外す）。
 // 受信トレイは INBOX_ROWS 通ずつ出し、下の帯で新しい方・古い方の範囲へ送る（範囲はこの見た目だけが持ち、履歴に積まない。外から選ばれた郵便が範囲の外なら、その範囲を出す）。
 // チェックはタブと範囲ごとで、タブか範囲を替えると外れる。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
@@ -36,6 +36,7 @@ import { usePersonSender } from "./addressees"
 import { mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import { useMailbox, useOutboxLetterWritable, useShowMailPlaceAt } from "./hooks"
+import { ImageThumbs } from "./ImageThumbs"
 import {
   checkAllState,
   checkAllToggled,
@@ -44,16 +45,15 @@ import {
   type InboxShown,
   inboxFrom,
   inboxOf,
-  LETTER_OUTBOX_TAB,
   type MailboxTab,
+  OUTBOX_LETTER_TAB,
   unreadInTab,
 } from "./inbox"
-import { LetterImages } from "./LetterImages"
-import { LetterOutboxReader, LetterOutboxRows } from "./LetterOutboxView"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
 import { isRecordPlace, type Mail } from "./mail"
+import { OutboxLetterReader, OutboxLetterRows } from "./OutboxLetterView"
 import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
 import { GONE, mailPlace, placeNow } from "./place"
 import { RecordPlaceButton } from "./RecordPlaceButton"
@@ -81,7 +81,7 @@ const TABS: readonly { kind: MailboxTab; title: "Questions" | "Sender AI" | "Sen
   { kind: "question", title: "Questions" },
   { kind: "ai", title: "Sender AI" },
   { kind: "user", title: "Sender people" },
-  { kind: LETTER_OUTBOX_TAB, title: "Mail outbox" },
+  { kind: OUTBOX_LETTER_TAB, title: "Mail outbox" },
 ]
 const CHOICE_TITLES = {
   here: "Open",
@@ -144,11 +144,11 @@ export function MailboxView({ className }: { className?: string }) {
       data-key-scope={MAILBOX_SCOPE}
       tabIndex={-1}
     >
-      <section className={styles.inbox} aria-label={tab === LETTER_OUTBOX_TAB ? t("Mail outbox") : t("Inbox")}>
+      <section className={styles.inbox} aria-label={tab === OUTBOX_LETTER_TAB ? t("Mail outbox") : t("Inbox")}>
         <div className={styles.head}>
           <div className={styles.tabs} role="tablist">
             {TABS.map(({ kind, title }) => {
-              const count = kind === LETTER_OUTBOX_TAB ? 0 : unreadInTab(mailbox, kind)
+              const count = kind === OUTBOX_LETTER_TAB ? 0 : unreadInTab(mailbox, kind)
               return (
                 <button
                   key={kind}
@@ -173,7 +173,7 @@ export function MailboxView({ className }: { className?: string }) {
             <WriteMailIcon />
             {t("Write")}
           </button>
-          {tab !== LETTER_OUTBOX_TAB && (
+          {tab !== OUTBOX_LETTER_TAB && (
             <>
               <CheckAll
                 ids={shownRows.filter(m => removable.has(m.id)).map(m => m.id)}
@@ -184,8 +184,8 @@ export function MailboxView({ className }: { className?: string }) {
             </>
           )}
         </div>
-        {tab === LETTER_OUTBOX_TAB ? (
-          <LetterOutboxRows />
+        {tab === OUTBOX_LETTER_TAB ? (
+          <OutboxLetterRows />
         ) : rows.length === 0 ? (
           <p className={styles.empty}>{t("No mail")}</p>
         ) : (
@@ -205,7 +205,7 @@ export function MailboxView({ className }: { className?: string }) {
             ))}
           </ul>
         )}
-        {tab !== LETTER_OUTBOX_TAB && rows.length > INBOX_ROWS && (
+        {tab !== OUTBOX_LETTER_TAB && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
             <IconButton small label={t("Newer mail")} disabled={from === 0} onClick={() => showFrom(from - INBOX_ROWS)}>
               {NEWER}
@@ -229,8 +229,8 @@ export function MailboxView({ className }: { className?: string }) {
         )}
       </section>
       <section className={styles.reader}>
-        {tab === LETTER_OUTBOX_TAB ? (
-          <LetterOutboxReader />
+        {tab === OUTBOX_LETTER_TAB ? (
+          <OutboxLetterReader />
         ) : (
           picked && <Reader mail={picked} participants={participants} />
         )}
@@ -389,7 +389,7 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
       {shown?.body && <MailBody text={shown.body} of={mail.id} />}
       {images.length > 0 && (
         <div className={own.images}>
-          <LetterImages images={images} />
+          <ImageThumbs images={images} />
           <SaveImages images={images} title={shown?.title ?? t("Mail")} />
         </div>
       )}

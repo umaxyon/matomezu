@@ -17,17 +17,17 @@ import { refusalMessage } from "../utils/refusal"
 import { shownTime } from "../utils/shown-time"
 import { type Addressee, addresseeOf, useAddressees } from "./addressees"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
-import { LetterImages } from "./LetterImages"
+import { ImageThumbs } from "./ImageThumbs"
+import own from "./Mail.module.css"
+import { MailBody } from "./MailBody"
+import styles from "./MailboxView.module.css"
 import {
   OUTBOX_LETTER,
   OUTBOX_LETTER_KEEP,
   OUTBOX_LETTER_REMOVE,
   type OutboxLetter,
   outboxInOrder,
-} from "./letter-outbox"
-import own from "./Mail.module.css"
-import { MailBody } from "./MailBody"
-import styles from "./MailboxView.module.css"
+} from "./outbox-letter"
 import { MAILBOX_PICKED } from "./states"
 
 const AVATAR = 14
@@ -51,7 +51,7 @@ const undeliveredText = (reason: string) =>
 const shownAddressee = (addressees: readonly Addressee[], hostId: string | undefined): Addressee | undefined =>
   hostId === undefined ? undefined : addresseeOf(addressees, hostId)
 
-export function LetterOutboxRows() {
+export function OutboxLetterRows() {
   const t = useMessages(kit)
   const letters = useMatomezuState(useShallow(s => outboxOf(s.records)))
   const addressees = useAddressees()
@@ -91,7 +91,7 @@ export function LetterOutboxRows() {
 }
 
 // 選んだレター（送信箱に無ければ何も出さない）
-export function LetterOutboxReader() {
+export function OutboxLetterReader() {
   const picked = usePluginState(kit, MAILBOX_PICKED)
   const letter = useMatomezuState(s =>
     picked === NO_STATE ? undefined : (s.records[OUTBOX_LETTER.id]?.[picked] as OutboxLetter | undefined),
@@ -124,7 +124,7 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
       </p>
       <h3 className={styles.subject}>{letter.title || t("No title")}</h3>
       {letter.body && <MailBody text={letter.body} of={letter.id} />}
-      {letter.images && letter.images.length > 0 && <LetterImages images={letter.images} />}
+      {letter.images && letter.images.length > 0 && <ImageThumbs images={letter.images} />}
       <div className={styles.actions}>
         {letter.state === "draft" && (
           <p className={own.gone}>

@@ -10,8 +10,8 @@ export type UnreadOf = MailSenderKind | "all"
 export type InboxTab = "question" | MailSenderKind
 
 // 郵便箱の画面のタブ: 受信トレイのタブと、送信箱（利用者が人へ書いたレター）
-export const LETTER_OUTBOX_TAB = "outbox"
-export type MailboxTab = InboxTab | typeof LETTER_OUTBOX_TAB
+export const OUTBOX_LETTER_TAB = "outbox"
+export type MailboxTab = InboxTab | typeof OUTBOX_LETTER_TAB
 
 // 郵便 m が入るタブ
 export const inboxTabOf = (m: Pick<Mail, "mail" | "senderKind">): InboxTab =>
