@@ -29,10 +29,10 @@ import {
   styled,
   textOf,
 } from "./edit"
+import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
 import styles from "./RichInput.module.css"
 import { NEWLINE_MARK } from "./rich"
 import { textColorVarName, textColorVars } from "./text-colors"
-import { bindTextTarget, newTextTargetKey, type TextTarget } from "./text-target"
 import { useTextColors } from "./use-text-colors"
 
 // 変換中の字が無いときの値（変換中の字はどんな文字列にもなるので、文字列でない定数）
