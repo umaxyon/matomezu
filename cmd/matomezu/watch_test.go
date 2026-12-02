@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
-	"github.com/umaxyon/matomezu/internal/server"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
 // watch は SSE の wake の知らせの文だけを 1 行ずつ書き、ほかの知らせ（keep）は書かない
@@ -41,7 +41,7 @@ func TestEscapedPrintsOneJSONLinePerNotice(t *testing.T) {
 
 // プロセス id のプロセスが居なければ、読むのをやめる。居るプロセス（自分）と、数でない id は居るとみなす
 func TestProcessAliveAndReadWakesStops(t *testing.T) {
-	if !server.ProcessAlive(strconv.Itoa(os.Getpid())) || !server.ProcessAlive("x") || server.ProcessAlive("999999999") {
+	if !process.Alive(strconv.Itoa(os.Getpid())) || !process.Alive("x") || process.Alive("999999999") {
 		t.Fatal("processAlive")
 	}
 	called := false
@@ -53,7 +53,7 @@ func TestProcessAliveAndReadWakesStops(t *testing.T) {
 // 受け取る側の流し方は、名乗った物だけを常駐の口に渡す
 func TestWatchQueryCarriesTheLimits(t *testing.T) {
 	c := watchCmd{Host: "42", Session: "S", MaxLine: 480, MaxNotice: 2800, Gap: time.Second}
-	space := url.QueryEscape(server.ProcessSpace())
+	space := url.QueryEscape(process.Space())
 	if got := c.query(); got != "gap=1000&host=42&hostSpace="+space+"&maxLine=480&maxNotice=2800&session=S" {
 		t.Fatalf("query = %s", got)
 	}
