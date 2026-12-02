@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { type CommandId, type MessageKey, NO_NAME } from "../../../plugin-api"
 import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
+import { SCREEN_TOGGLE } from "../../base"
 import {
   AvatarView,
   Band,
@@ -22,8 +23,6 @@ import { SearchIcon } from "../icons"
 import { kit } from "../kit"
 import styles from "./UserPanel.module.css"
 
-// 巣箱のボタンのコマンドの id（別のプラグインの定義は id で選ぶ。絵を引くのに使う）
-const BIRDHOUSE_COMMAND = "@matomezu/base:screen-toggle"
 // 設定画面の「更新」の設定カテゴリの id
 const UPDATE_CATEGORY = "@matomezu/base:settings-update"
 
@@ -48,7 +47,7 @@ export function UserPanel({
   const wideSearch = useWideSearchPanel()
   const settings = useCommand("@matomezu/base:settings-open")
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
-  const birdhouse = useUiCatalog().commandIcons.get(BIRDHOUSE_COMMAND)
+  const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const update = useUpdateStatus()
   const newer = update !== NO_UPDATE_STATUS && update.state === "newer"
   const openUpdates = useOpenSettings(UPDATE_CATEGORY)
