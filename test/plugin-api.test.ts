@@ -472,6 +472,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_RECORD_PARENT",
     "NO_RIGHT_SIDE_PANEL",
     "NO_SCREEN",
+    "NO_SPAN",
     "NO_SWATCHES",
     "NO_TARGET",
     "NO_THEME",
@@ -662,6 +663,7 @@ test("matomezu/ui が出す名前", () => {
     "useShownBook",
     "useShownPage",
     "useSlotWidgetIds",
+    "useSpanHost",
     "useStage",
     "useStageArea",
     "useStagePan",
@@ -865,7 +867,7 @@ type ArgNone<V> = unknown extends V
           ? never
           : ArgFields<V>
 // 引数に渡す関数 F（onChange・updater の now・replaceShape の f など）を、API が呼ぶときに渡す値の、決まりに合わない所の名前（(0) は 1 番目の引数）。
-// 渡す値そのものが null・undefined を含むか、オブジェクトなら 1 段目のフィールドが null・undefined・任意のフィールドか。データの形・定義の形（プラグイン状態の宣言も）・DOM と React のイベント・Date は見ない
+// 渡す値そのものが null・undefined を含むか、オブジェクトなら 1 段目のフィールドが null・undefined・任意のフィールドか。データの形・定義の形（プラグイン状態の宣言も）・DOM の要素と Range・DOM と React のイベント・Date は見ない
 type CallbackParamsNone<F> = F extends (...args: infer P) => unknown
   ? { [I in keyof P]-?: Named<`(${I & string})`, CallbackValueNone<P[I]>> }[number]
   : never
@@ -881,6 +883,7 @@ type CallbackValueNone<V> = unknown extends V
             | readonly unknown[]
             | Fn
             | Element
+            | Range
             | Event
             | SyntheticEvent
             | Date

@@ -252,14 +252,17 @@ export {
 export { type FileDrop, ScrapForm, ScrapView, type ScrapViewProps, useFileDrop, useFilePasteAt } from "./scrap/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
+  NO_SPAN,
   NOT_AWAY,
   type Revealable,
+  type SpanHost,
   Stand,
   type StandAway,
   type StandSide,
   useAnchorRef,
   useAnchorShapeRef,
   useRevealable,
+  useSpanHost,
   useStandAway,
 } from "./stand/ui"
 export {

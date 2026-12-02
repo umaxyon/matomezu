@@ -1,0 +1,57 @@
+// マークダウンのページの鳥の道具: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き、吹き出しはその字のそばに出る
+import { testBook, testPage } from "../test/lineup"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { noteText, tellStand } from "./helpers/note"
+import { switchTool } from "./helpers/tool-picker"
+
+const TEXT = "# 予定\n\n明日の会議を午後に移す話をしたい。\n"
+
+test.use({
+  books: [testBook("b1", "メモ", [testPage("@matomezu/markdown:markdown", "m1", { title: "1", text: TEXT })])],
+})
+
+// プレビューの中の字 word の、頭と終わりの画面の位置
+async function wordEnds(page: Page, word: string) {
+  return page.getByRole("region", { name: "プレビュー" }).evaluate((pane, word) => {
+    const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const at = (n as Text).data.indexOf(word)
+      if (at < 0) continue
+      const range = document.createRange()
+      range.setStart(n, at)
+      range.setEnd(n, at + word.length)
+      const r = range.getBoundingClientRect()
+      return { from: { x: r.left + 1, y: r.top + r.height / 2 }, to: { x: r.right - 1, y: r.top + r.height / 2 } }
+    }
+    throw new Error(`no ${word}`)
+  }, word)
+}
+
+test("プレビューで字を選ぶと、その字のそばにスタンドが出る。伝言を付けると原文のその字の所に付き、吹き出しが出る", async ({
+  page,
+}) => {
+  const ai = await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")
+  await switchTool(page, "@matomezu/base:bird")
+  const { from, to } = await wordEnds(page, "午後に移す")
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 5 })
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  // スタンドは選んだ字の近く（下）に立つ
+  const stand = (await tellStand(page).boundingBox())!
+  expect(Math.abs(stand.y - to.y)).toBeLessThan(80)
+  await noteText(tellStand(page)).fill("ここは午前に")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toBeVisible()
+
+  const read = (await (await page.request.get("/api/ai/pages/m1", { headers: ai })).json()) as {
+    annotations: { anchors: unknown[] }[]
+  }
+  const [span] = (read.annotations[0]?.anchors ?? []) as { field: string; start: number; end: number }[]
+  expect(span?.field).toBe("text")
+  expect(TEXT.slice(span?.start, span?.end)).toBe("午後に移す")
+})
