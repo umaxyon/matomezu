@@ -100,9 +100,14 @@
   box-shadow: 0 0 0 1px var(--skin-accent);
 }
 /* 閉じた（完了した）ストーリー: 色を変えて ✓ */
-.card[data-closed="true"] {
+.card[data-state="closed"] {
   background: var(--skin-surface-muted);
   color: var(--skin-text-muted);
+}
+/* 新しいストーリー（まだ足していないカード） */
+.card[data-new-story] {
+  border-style: dashed;
+  cursor: default;
 }
 .card[data-dragging="true"] {
   z-index: 2;
