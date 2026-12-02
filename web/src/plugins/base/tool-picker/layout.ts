@@ -22,8 +22,13 @@ export interface PickerLayout {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
 
-// n 個のアイコンと、大きさ map のミニマップを at の近くに置く
-export function pickerSlots(at: Point, n: number, map: Size, view: Size): PickerLayout {
+// ミニマップを並べないとき（紙の無いステージ）の、pickerSlots の map
+export const NO_MAP = "none"
+
+// n 個のアイコンと、大きさ map のミニマップ（NO_MAP なら並べない）を at の近くに置く
+export function pickerSlots(at: Point, n: number, card: Size | typeof NO_MAP, view: Size): PickerLayout {
+  if (card === NO_MAP) return { ...pickerSlots(at, n, { w: 0, h: 0 }, view), map: null }
+  const map = card
   const span = n * ICON + (n - 1) * GAP
   const lay: Lay = at.x + span / 2 > view.w - MARGIN ? "left" : at.x - span / 2 < MARGIN ? "right" : "row"
   if (lay !== "row") {

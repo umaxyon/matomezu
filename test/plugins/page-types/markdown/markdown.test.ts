@@ -292,7 +292,7 @@ test("ほかのタイプのブックでは、ペインの並べ方のコマン�
   expect(LAYOUT_COMMANDS.filter(c => isShown(store, store.state.getState(), "s1", c))).toEqual([])
 })
 
-test("ページを切り替えても、紙を変えても、ステージに紙を置かない。紙で決まる倍率・道具のアイコンのコマンドは出さない", () => {
+test("ページを切り替えても、紙を変えても、ステージに紙を置かない。紙で決まる倍率のコマンドは出さず、道具のアイコンのコマンドは出す（選択と鳥の組）", () => {
   const { store, book } = markdownStore()
   const { state, actions } = store
   addPageIn(store, "s1", { type: "@matomezu/markdown:markdown", title: "ページ 2" })
@@ -302,8 +302,8 @@ test("ページを切り替えても、紙を変えても、ステージに紙�
   expect(screenOf(state.getState().window).stages[0]!.opened).toMatchObject({ page: first, paper: NO_PAPER })
   actions.perform("@matomezu/base:page-update", { paper: "@matomezu/base:a3" }, { page: first })
   expect(screenOf(state.getState().window).stages[0]!.opened).toMatchObject({ page: first, paper: NO_PAPER })
-  for (const c of ["@matomezu/base:zoom-in", "@matomezu/base:tool-picker"] as const)
-    expect(isShown(store, state.getState(), "s1", c)).toBe(false)
+  expect(isShown(store, state.getState(), "s1", "@matomezu/base:zoom-in")).toBe(false)
+  expect(isShown(store, state.getState(), "s1", "@matomezu/base:tool-picker")).toBe(true)
 })
 
 test("ソースのペインで書いた所は、ホストで AI の変更のあとに行い直しても、重ならなければ残り、重なって 1 か所にならなければ落ちる", async () => {

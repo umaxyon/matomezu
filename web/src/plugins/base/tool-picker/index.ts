@@ -3,8 +3,7 @@
 // Space で開いた道具のアイコンは、もう一度 Space で閉じる）
 
 import type { ToolId } from "../../../core/catalog"
-import { NO_PAPER, paperOf } from "../../../core/stage"
-import { toolUsable } from "../../../core/tools"
+import { toolSetOf, toolUsable } from "../../../core/tools"
 import { askedIn, calledStageOf, recordSourceOf } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { hasOpenedPage } from "../utils/opened-page"
@@ -16,7 +15,7 @@ export const TOOL_SET = kit.defineCommand({
     const page = hasOpenedPage(ctx) ? ctx.page.id : null
     if (toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, page, recordSourceOf(ctx))) a.setTool(tool)
   },
-  when: ctx => paperOf(ctx.stage) !== NO_PAPER,
+  when: ctx => toolSetOf(ctx.catalog, ctx.stage) !== null,
 })
 
 // 開く所は画面が決める（最後のポインタの位置。ステージの外なら真ん中）
@@ -24,7 +23,7 @@ export const TOOL_PICKER = kit.defineCommand({
   id: "tool-picker",
   title: "Tool picker",
   run: (_ctx, a) => a.openPicker(null),
-  when: ctx => paperOf(ctx.stage) !== NO_PAPER,
+  when: ctx => toolSetOf(ctx.catalog, ctx.stage) !== null,
 })
 
 // 開いているかは、呼ばれたステージの状態から読む（プラグイン API には出さない）
