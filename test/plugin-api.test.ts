@@ -1008,7 +1008,6 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
       )!,
     ),
   ).toEqual([
-    "actor",
     "annotations",
     "arrangement",
     "book",
@@ -1030,6 +1029,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "settings",
     "stage",
     "toPaper",
+    "toolUsable",
   ])
 })
 
