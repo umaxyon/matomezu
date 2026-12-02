@@ -2,7 +2,7 @@
 import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList, addRow } from "./helpers/list"
-import { panel } from "./helpers/note"
+import { rightSidePanel } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
 import { openGeneral } from "./helpers/settings"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -67,8 +67,8 @@ test("絵文字の絵が読めなくても、字を見せて印刷を待たせ�
   await expect(glyph).toHaveCSS("background-image", "none")
   await expect(glyph).not.toHaveCSS("color", "rgba(0, 0, 0, 0)")
   await pickFromMenu(page, "印刷プレビュー")
-  await expect(panel(page)).toContainText("印刷プレビュー")
-  await panel(page).getByRole("button", { name: "印刷", exact: true }).click()
+  await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
+  await rightSidePanel(page).getByRole("button", { name: "印刷", exact: true }).click()
   await expect(async () =>
     expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1),
   ).toPass()

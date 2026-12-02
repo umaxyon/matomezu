@@ -3,7 +3,7 @@ import type { SubjectId } from "../../../core/catalog"
 import type { ActionContext } from "../../../core/def/action"
 import type { KeyValuesOf } from "../../../core/record-keys"
 
-export const keyRowsIn = <S extends SubjectId>(
+export const indexKeyRowsIn = <S extends SubjectId>(
   ctx: Pick<ActionContext, "keys">,
   subject: S,
 ): { id: string; keys: KeyValuesOf<S> }[] =>
