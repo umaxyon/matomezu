@@ -206,6 +206,7 @@ export {
   useCopied,
   useCopyText,
   useCreatePageAsking,
+  useDialogPreview,
   useDrawnMinimap,
   useEnabledPlugins,
   useEndWhenBlocked,
