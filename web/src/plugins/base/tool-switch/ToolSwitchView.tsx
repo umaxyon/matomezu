@@ -10,7 +10,7 @@ import { workspaceOf } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useStageHere } from "../../../ui/scope"
-import { useCatalog, useUiCatalog } from "../../../ui/store-context"
+import { useActor, useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { useStage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { TOOL_NEXT } from "."
@@ -41,6 +41,7 @@ export function ToolSwitchView() {
   const t = useMessages(kit)
   const next = useCommand(TOOL_NEXT.id)
   const catalog = useCatalog().core
+  const actor = useActor()
   const toolIcons = useUiCatalog().toolIcons
   const set = useStageHere(st => (st ? toolSetOf(catalog, st) : null))
   const order: readonly ToolId[] = set ? toolsIn(catalog, set) : []
@@ -49,7 +50,7 @@ export function ToolSwitchView() {
   const tool = now !== NO_TOOL ? now : (order[0] ?? null)
   // 使えない道具（斜めの線を引く）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useStageHere((st, s) =>
-    st ? unusableTools(catalog, workspaceOf(s.window, st.id), st.id, s, s.actor).join("\n") : "",
+    st ? unusableTools(catalog, workspaceOf(s.window, st.id), st.id, s, actor).join("\n") : "",
   ).split("\n")
   const icons = useRef<(HTMLSpanElement | null)[]>([])
   const shown = useRef<ToolId | null>(tool)

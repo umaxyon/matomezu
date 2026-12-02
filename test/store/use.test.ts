@@ -78,7 +78,7 @@ test("ビジターの窓の store は、use で組み直してもビジターの
     }),
   )
   instance.use([notes])
-  expect(instance.state.getState().actor).toEqual(VISITOR)
+  expect(instance.actor).toEqual(VISITOR)
 })
 
 // use が投げた error（投げなければ null）

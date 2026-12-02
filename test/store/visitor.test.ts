@@ -8,7 +8,7 @@ import { newStore, worldRows } from "../support"
 test("ビジターの窓の store は、アクションを断り（理由は visitor）、状態は変えない", () => {
   const store = newStore({ actor: VISITOR })
   const before = store.state.getState()
-  expect(before.actor).toEqual(VISITOR)
+  expect(store.actor).toEqual(VISITOR)
   expect(store.actions.perform("@matomezu/base:book-create", { title: "新しい本" })).toMatchObject({
     ok: false,
     reason: "not-allowed",

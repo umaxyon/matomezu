@@ -18,7 +18,7 @@ import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
 import { useMessages } from "../../../ui/i18n"
 import { StageScope } from "../../../ui/scope"
-import { useCatalog, useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
+import { useActor, useCatalog, useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { useStage, useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { MINIMAP_SIZE } from "../minimap/geometry"
@@ -163,6 +163,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const t = useMessages(kit)
   const opened = useMatomezuState(s => allStages(s.window).find(st => st.picker !== null))
   const catalog = useCatalog().core
+  const actor = useActor()
   const toolIcons = useUiCatalog().toolIcons
   const view = useStage()
   const current = view === NO_STAGE ? NO_TOOL : view.tool
@@ -170,7 +171,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const picks: readonly ToolId[] = set ? toolsIn(catalog, set) : []
   // 使えない道具（開いているページで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useMatomezuState(s =>
-    opened ? unusableTools(catalog, workspaceOf(s.window, opened.id), opened.id, s, s.actor).join("\n") : "",
+    opened ? unusableTools(catalog, workspaceOf(s.window, opened.id), opened.id, s, actor).join("\n") : "",
   ).split("\n")
   const { closePicker } = useStoreActions()
   const setTool = useCommand(TOOL_SET.id)
