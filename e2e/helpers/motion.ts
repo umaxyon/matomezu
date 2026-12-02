@@ -118,3 +118,22 @@ export async function stillBox(locator: Locator) {
     .toBe(true)
   return (await locator.boundingBox())!
 }
+
+// 窓の中の動き（CSS の transition・animation）が全部終わるまで待つ。ignore を渡せば、その物の中の動きは待たない（流れ続けるマーキーなど）
+export const animationsDone = (page: Page, ignore?: string) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        ignore =>
+          document
+            .getAnimations()
+            .filter(a => a.playState === "running")
+            .filter(
+              a =>
+                ignore === undefined ||
+                !((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest(ignore),
+            ).length,
+        ignore,
+      ),
+    )
+    .toBe(0)

@@ -5,7 +5,7 @@ import {
   type LIBRARY_AREA_SHOW,
   MAILBOX_AREA_SHOW,
   PROJECTS_AREA_SHOW,
-} from "../../../web/src/plugins/control-center/commands"
+} from "../../../web/src/plugins/control-center/content-areas"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
 import { isActive } from "../../../web/src/store/commands"
 import { newStore, showBooks, showCenter } from "../../support"

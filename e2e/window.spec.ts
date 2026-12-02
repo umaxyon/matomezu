@@ -1,21 +1,18 @@
 // 窓: コントロールセンターかブックスクリーンをカレントスクリーンにする。開いた直後はコントロールセンター。ブックスクリーンからはメニューで行き、書庫で開いているブックを開くと戻る。戻ってもブックスクリーンの中は残る。
 // カレントスクリーンを替えるのはブラウザの履歴に 1 つ積み、戻る・進むで戻る
-import {
-  BOOK_SCREEN_DEF,
-  BOOK_SCREEN_URL,
-  bookScreenUrl,
-  CONTROL_CENTER_SCREEN_DEF,
-  expect,
-  joinedAiAuth,
-  type Page,
-  test,
-  urlCurrentScreen,
-} from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { onPaper, paper, settled } from "./helpers/paper"
 import { lowerLibrary, splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedTrashedAt } from "./helpers/stored"
+import {
+  BOOK_SCREEN_DEF,
+  bookScreenUrl,
+  CONTROL_CENTER_SCREEN_DEF,
+  openFirstBook,
+  urlCurrentScreen,
+} from "./helpers/url"
 
 const center = (page: Page) => page.getByRole("heading", { name: "コントロールセンター" })
 
@@ -32,7 +29,7 @@ test("開いた直後（URL が無いとき）はコントロールセンター�
 test("コントロールセンターへ行き、書庫で開いているブックを開くと、同じブックスクリーンへ戻る。戻ってもステージの中は残る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(center(page)).toBeHidden()
   await splitWith(page, "画面の構成")
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
@@ -52,7 +49,7 @@ test("コントロールセンターへ行き、書庫で開いているブッ�
 })
 
 test("カレントスクリーンを替えるのはブラウザの履歴に 1 つ積み、戻る・進むで戻る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await expect.poll(() => urlCurrentScreen(page)).toBe(CONTROL_CENTER_SCREEN_DEF)
@@ -65,7 +62,7 @@ test("カレントスクリーンを替えるのはブラウザの履歴に 1 �
 
 // コントロールセンターから始め、後ろのブックスクリーンが開いているブックの id を返す
 async function startOnCenter(page: Page): Promise<string> {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
@@ -132,7 +129,7 @@ test("コントロールセンターの間にしおりの「ほか n 件」を�
 })
 
 test("コントロールセンターがカレントスクリーンの間の Esc では、ブックスクリーンへ戻らない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await page.keyboard.press("Escape")
@@ -197,7 +194,7 @@ test("ブックスクリーンが無い窓でしおりを押すと、コント�
 test("ブラウザの戻るでブックスクリーンへ戻っても、可変ページは並べた広さのまま（紙 1 枚ぶんに縮まない）", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()

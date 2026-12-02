@@ -1,4 +1,4 @@
-// コントロールセンターの画面の、見た目でない決め事（rows.ts・frame.ts・control-center.ts の CONTENT_AREA の既定）: 一覧の下の 1 行の種類と、選んだワークルームの引き方、コンテンツエリアに出す画面の既定
+// コントロールセンターの画面の、見た目でない決め事（participants/rows.ts・screen/frame.ts・control-center.ts の CONTENT_AREA の既定）: 一覧の下の 1 行の種類と、選んだワークルームの引き方、コンテンツエリアに出す画面の既定
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import {
@@ -12,8 +12,14 @@ import {
   type WorkroomRow,
 } from "../../../web/src/plugins/base"
 import { CONTENT_AREA } from "../../../web/src/plugins/control-center/control-center"
-import { footerOf, NO_FOOTER, namesPlacedFooter, retreatOf } from "../../../web/src/plugins/control-center/frame"
-import { lastAccessOf, orderHeld, orderRows, pickedRow, rowDetail } from "../../../web/src/plugins/control-center/rows"
+import {
+  lastAccessOf,
+  orderHeld,
+  orderRows,
+  pickedRow,
+  rowDetail,
+} from "../../../web/src/plugins/control-center/participants/rows"
+import { footerOf, NO_FOOTER, namesPlacedFooter, retreatOf } from "../../../web/src/plugins/control-center/screen/frame"
 
 const row = (state: WorkroomRow["state"], admin = false, id = "a"): WorkroomRow => ({
   room: { id, name: id, bird: "inko", createdAt: "t" },

@@ -58,7 +58,8 @@ import {
 import { OPEN_GUIDE } from "./open-guide/ui"
 import type { AnnotationIconProps } from "./outbox/ui"
 import { OUTBOX, OUTBOX_BUTTON } from "./outbox/ui"
-import { PAGE_CONTEXT_MENU_ROWS, PAGE_DIALOG_VIEWS, PAGE_LIST, PAGE_SETTINGS_ICONS, PAGE_TABS } from "./page-tabs/ui"
+import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
+import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
 import { JOIN_REQUEST_BOOKMARKS, JOIN_REQUEST_WATCH, PARTICIPANT_DIALOG_VIEWS, WORKER_BIRDS } from "./participant/ui"
 import {
   PRINT_CHECK_PANEL,
@@ -233,7 +234,7 @@ export {
   useNewPage,
   usePageProblems,
   usePaperControls,
-} from "./page-tabs/ui"
+} from "./pages/ui"
 export {
   AdminCrown,
   BirdFaceView,
@@ -363,6 +364,7 @@ export {
   defineTextSuggester,
   EmojiSvgText,
   EmojiText,
+  inTextAssist,
   NO_SUGGESTIONS,
   NO_WRITING,
   NOT_COMPOSING,

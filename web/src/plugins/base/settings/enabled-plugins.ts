@@ -6,8 +6,8 @@ import type { MessageKey } from "../../../core/catalog"
 import { BROKEN } from "../../../core/folders"
 import type { UnreadableItem } from "../../../core/folders-unreadable"
 import type { Warning } from "../../../core/warnings"
+import type { PluginProblems, UnmetDependency } from "../../../store/host-state"
 import type { Plugin } from "../../../store/plugin"
-import type { PluginProblems, UnmetDependency } from "../../../store/state"
 import { kit } from "../kit"
 
 export const ENABLED_PLUGINS = kit.defineSetting({

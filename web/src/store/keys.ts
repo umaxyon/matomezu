@@ -12,9 +12,14 @@ import type {
   KeyScopeTable,
   MessageKey,
 } from "../core/catalog"
+import type { CoreCatalog } from "../core/core-catalog"
 import type { Inspected, Source, Step } from "../core/inspect"
 import { type KeyBinding, type KeyChanges, normalizeKey, sameBinding } from "../core/keys"
+import { NO_PAGE, NO_STAGE, NOTHING_OPENED, openedPage } from "../core/stage"
+import { bookScreenCurrent, currentScreen, stageIn } from "../core/window"
 import type { CommandArgs } from "./commands"
+import { openedAt } from "./dialogs"
+import type { MatomezuState } from "./state"
 
 // キーの範囲が、そこに置くキーバインドに呼ばせるコマンド: ステージで呼ぶコマンド（stage）か、スクリーンから呼ぶコマンド（screen）か。
 // ステージに属さない要素（ダイアログ・右クリックのメニュー・左サイドパネルなど、ステージを並べないスクリーンでも出る物）が名乗る範囲は screen。
@@ -146,6 +151,41 @@ export function keyScopes(
   // カレントスクリーンがステージを並べないスクリーンの間は、ステージの範囲（stage・global・プレゼンテーションの範囲）を引かない
   if (open.center) return [...scopes, "screen"]
   return [...scopes, ...(shown && !scopes.includes(shown) ? [shown] : []), "stage", "global"]
+}
+
+// 押したキーの宛先と、引く範囲を選ぶのに要る物。stage はコマンドを呼ぶ所（ステージか、ステージを持たないスクリーンの id）、
+// open は開いている物（keyScopes に渡す）、shown は宛先のステージのプレゼンテーションが名乗ったキーの範囲
+interface KeyTarget {
+  stage: string
+  open: { menu: boolean; picker: boolean; dialog: boolean; center: boolean }
+  shown: string | undefined
+}
+
+// 押したキーの宛先: 右クリックのメニューを開いた場所（ステージか、ステージを持たないスクリーン）・長押しの道具のアイコンを開いたステージ・ダイアログを開いたステージ。
+// 無ければ（ステージを持たずに開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを持たなければ、そのスクリーン）
+export function keyTargetOf(
+  state: Pick<MatomezuState, "contextMenu" | "dialog" | "window">,
+  catalog: Pick<CoreCatalog, "pageTypes" | "presentations">,
+): KeyTarget {
+  const { contextMenu, dialog, window } = state
+  // 長押しの道具のアイコンを開いているステージ（どのブックスクリーンのステージでも）
+  const picker = window.screens.flatMap(x => x.stages?.stages ?? []).find(st => st.picker !== null)?.id
+  const opener = dialog && dialog.stage !== NO_STAGE ? dialog.stage : undefined
+  const current = currentScreen(window)
+  const stage =
+    (contextMenu ? openedAt(contextMenu) : undefined) ?? picker ?? opener ?? current.stages?.current ?? current.id
+  // プレゼンテーションのキーの範囲は、ページを開いているときだけ（空のバインダでは、プレゼンテーションのビューを描かない）
+  const shownPage = openedPage(stageIn(window, stage)?.opened ?? NOTHING_OPENED)
+  const type = shownPage === NO_PAGE ? undefined : shownPage.type
+  const presentation = type && catalog.pageTypes.get(type)?.presentation
+  const shown = presentation ? catalog.presentations.get(presentation)?.keyScope : undefined
+  const open = {
+    menu: contextMenu !== null,
+    picker: picker !== undefined,
+    dialog: dialog !== null,
+    center: !bookScreenCurrent(window),
+  }
+  return { stage, open, shown }
 }
 
 const sourceOf = (e: KeyEntry, dropped?: DroppedKey["reason"]): Source => ({

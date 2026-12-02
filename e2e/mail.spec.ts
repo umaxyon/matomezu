@@ -1,27 +1,17 @@
 // 郵便: AI が手紙を送ると、フォーカスのある窓にマーキーが流れ、画面の上からしおりがぶら下がる。フッタの郵便箱のボタン（封筒）に未読の数が出る。
 // しおりか郵便箱のボタンで、ブックスクリーンの下の段に郵便箱のスクリーンが開く。受信トレイの行を選ぶと右に本文が見え（見たことになる）、「開く」などで行き先へ移る（行き先を見たことになる）。
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
-import {
-  BOOK_SCREEN_URL,
-  CONTROL_CENTER_URL,
-  expect,
-  joinedAiAuth,
-  type Page,
-  stagesUrl,
-  test,
-  urlPlace,
-  urlStages,
-} from "./fixtures"
-import { aiPerform, joinInNewWorkroom } from "./helpers/ai"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiPerform, joinInNewWorkroom, userPerform } from "./helpers/ai"
+import { letter, mailboxPane } from "./helpers/mail"
 import { stillBox } from "./helpers/motion"
 import { addBox, items } from "./helpers/paper"
 import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
+import { CONTROL_CENTER_URL, openFirstBook, stagesUrl, urlPlace, urlStages } from "./helpers/url"
 
-// 郵便箱の画面と、その受信トレイの行・選んだ郵便
-const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" })
+// 郵便箱の画面の受信トレイの行
 const rows = (page: Page) => mailboxPane(page).getByRole("listitem")
-const letter = (page: Page) => mailboxPane(page).locator("article")
 const mailbox = async (page: Page) =>
   (
     await (
@@ -37,7 +27,7 @@ const mailbox = async (page: Page) =>
 // 画面を開き、窓が見ているブックの id を返す
 async function ready(page: Page): Promise<string> {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
@@ -108,7 +98,7 @@ test("1 画面で「分割で開く」は、上の段で右に分けたステー
   await letter(page).getByRole("button", { name: "分割で開く" }).click()
   const stages = page.locator("[data-stage]")
   await expect(stages).toHaveCount(2)
-  await expect(stages.nth(1).locator("[data-item]").filter({ hasText: "右の箱" })).toBeVisible()
+  await expect(items(stages.nth(1)).filter({ hasText: "右の箱" })).toBeVisible()
   await expect(stages.nth(1).locator("[data-mail-bird]")).toBeVisible()
   await expect(mailboxPane(page)).toBeVisible()
 })
@@ -128,7 +118,7 @@ test("2 画面なら「左に開く」「右に開く」", async ({ page }) => {
   await page.getByRole("button", { name: "二つ", exact: true }).click()
   await expect(letter(page).getByRole("button")).toHaveText(["左に開く", "右に開く"])
   await letter(page).getByRole("button", { name: "右に開く" }).click()
-  await expect(stages.nth(1).locator("[data-item]").filter({ hasText: "二つの箱" })).toBeVisible()
+  await expect(items(stages.nth(1)).filter({ hasText: "二つの箱" })).toBeVisible()
   await expect(stages.nth(1).locator("[data-mail-bird]")).toBeVisible()
 })
 
@@ -204,23 +194,19 @@ test("フッタの封筒で郵便箱を開け閉めし、受信トレイの中�
 test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退室でもしおりの色を保つ。郵便箱の行にも参加済みの送り手の鳥を出し、退室すると出さない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const userAction = async (action: string, args: object, on?: object) => {
-    const response = await page.request.post("/api/perform", { data: { actions: [{ action, args, on }] } })
-    expect(await response.json()).toMatchObject({ ok: true })
+    expect(await userPerform(page, action, args, on)).toMatchObject({ ok: true })
   }
   const { participant, headers: ai } = await joinInNewWorkroom(page, {
     name: "郵便を送る部屋",
     bird: "inko",
     palette: "orange",
   })
-  const send = async (title: string) => {
-    const response = await page.request.post("/api/ai/perform", {
-      headers: ai,
-      data: { action: "@matomezu/base:mail-send", args: { from: "同じ表示名", title } },
-    })
-    expect(await response.json()).toMatchObject({ ok: true })
-  }
+  const send = async (title: string) =>
+    expect(
+      await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "同じ表示名", title } }, ai),
+    ).toMatchObject({ ok: true })
   await userAction("@matomezu/base:mail-send", { from: "同じ表示名", title: "封筒の郵便" })
   const envelope = page.getByRole("button", { name: "封筒の郵便", exact: true })
   await expect(envelope.locator("svg")).toBeVisible()

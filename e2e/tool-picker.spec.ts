@@ -1,8 +1,9 @@
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { onPaper } from "./helpers/paper"
 import { backToBook, openSettings } from "./helpers/settings"
 import { openWith, splitWith } from "./helpers/split"
 import { picker, pickTool } from "./helpers/tool-picker"
+import { openFirstBook } from "./helpers/url"
 
 async function longPress(page: Page, at: { x: number; y: number }) {
   await page.mouse.move(at.x, at.y)
@@ -13,7 +14,7 @@ async function longPress(page: Page, at: { x: number; y: number }) {
 test("紙の上で右ボタンを長押しすると、ポインタの近くに道具のアイコンが出て、右クリックのメニューは出ない。ハンドを押すとハンドになる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const at = await onPaper(page, 400, 300)
   await longPress(page, at)
   await expect(picker(page)).toBeVisible()
@@ -48,7 +49,7 @@ test("紙の上で右ボタンを長押しすると、ポインタの近くに�
 test("広がる前に左クリックしても、ポインタの所なら閉じるだけで道具は替わらず、アイコンの定位置ならその道具になる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const at = await onPaper(page, 400, 300)
   // 広がり始める前で止めて、開いてすぐの様子にする
   const freeze = () =>
@@ -75,7 +76,7 @@ test("短い右クリックはメニューを出す。押している間に動�
   page,
 }) => {
   await page.clock.install()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const at = await onPaper(page, 400, 300)
   await page.mouse.click(at.x, at.y, { button: "right" })
   await expect(page.getByRole("menu")).toBeVisible()
@@ -91,7 +92,7 @@ test("短い右クリックはメニューを出す。押している間に動�
 })
 
 test("Escape・離れる・外を押すと閉じる。Space で開いて、もう一度 Space で閉じる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const at = await onPaper(page, 400, 300)
   await longPress(page, at)
   await page.mouse.up({ button: "right" })
@@ -118,7 +119,7 @@ test("Escape・離れる・外を押すと閉じる。Space で開いて、も�
 })
 
 test("分けて別の図面を開いても、道具は左右で同じ。左でハンドにすると右もハンドになる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await splitWith(page, "週次の振り返り")
   const stages = page.getByRole("region", { name: "ステージ" })
   await expect(page.getByRole("img", { name: "紙" })).toHaveCount(2)
@@ -135,7 +136,7 @@ test("設定で長押しの時間を 500 ミリ秒にすると、300 ミリ秒�
   page,
 }) => {
   await page.clock.install()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await openWith(page, "週次の振り返り")
   await openSettings(page)
   await page.getByLabel("ツールの切り替えを出す長押しの時間（ミリ秒）").selectOption("500")

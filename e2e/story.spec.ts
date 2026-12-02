@@ -4,10 +4,11 @@
 // 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出す。カードを空いた目へドラッグすると 1 回だけ動き、
 // 選んだカードの右の点から別のカードへ引くと矢印を足し、矢印を選んで Delete で外す。チケットスクリーンでチケットのストーリーを選べる
 import type { Locator, Page } from "@playwright/test"
-import { CONTROL_CENTER_URL, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Project = { id: string; name: string; storyPrefix: string; lanes: { kind: string; id: string }[] }
 type Story = {

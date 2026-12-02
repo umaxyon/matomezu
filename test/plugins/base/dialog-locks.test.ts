@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import type { BinderEntry } from "../../../web/src/core/schema/book"
 import { NO_PAGE } from "../../../web/src/core/stage"
 import { locksOf } from "../../../web/src/plugins/base/dialog-host/locks"
-import { NO_LINEUP } from "../../../web/src/plugins/base/page-tabs/opened-lineup"
+import { NO_LINEUP } from "../../../web/src/plugins/base/pages/opened-lineup"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 
 const binder = testBinder("n1", "束", SLIDE, testPage(SLIDE, "s1", { title: "1" })) as BinderEntry

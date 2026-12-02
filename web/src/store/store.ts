@@ -10,31 +10,18 @@ import { findReference } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { bulkActionOf, entersLibraryHistory, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId } from "../core/catalog"
-import { type ClipboardUse, type ClipTransfer, clipboardOn, NO_CLIPBOARD } from "../core/clipboard"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
-import { type Folder, homeOver, isHeld, type Library, type PageRow, type TableChanges } from "../core/folders"
+import { homeOver, isHeld } from "../core/folders"
 import { holdsContents, recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
 import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
 import { deepFreeze } from "../core/freeze"
 import { heldEntriesIn } from "../core/held"
-import {
-  changesByCause,
-  HISTORY_LIMIT,
-  type History,
-  type HistoryStep,
-  insertStep,
-  irreversibleRowsIn,
-  LIBRARY_HISTORY,
-  NO_HISTORY,
-  putBackStep,
-  type RowChange,
-  rowChangesOf,
-} from "../core/history"
+import { changesByCause, irreversibleRowsIn, rowChangesOf } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
 import { openablePage, openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform"
@@ -52,7 +39,6 @@ import {
   openBook,
   openedBookMeta,
   openedEntry,
-  openedPage,
   openOutsideBinder,
   openOutsidePage,
   openPicker,
@@ -74,9 +60,7 @@ import {
 } from "../core/stage"
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {
-  bookScreenCurrent,
   closeScreen,
-  currentScreen,
   followLibraryIn,
   issueStage,
   makeCurrent,
@@ -125,6 +109,7 @@ import {
   SENT_TO_HOST,
   windowActionsOf,
 } from "./actions"
+import { createClipboardWait } from "./clipboard-wait"
 import { called, commandOwner, type Defs, isEnabled } from "./commands"
 import {
   type CommandActions,
@@ -136,8 +121,9 @@ import {
   type ResetPluginStateAt,
   type UpdatePluginStateAt,
 } from "./commands/def"
-import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace, openedAt } from "./dialogs"
-import { findKey, type KeyTable, keyScopes, keyTable } from "./keys"
+import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
+import { createHistorySteps } from "./history-steps"
+import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
 import { assemble, type Plugin } from "./plugin"
 import {
   keptOutside,
@@ -156,12 +142,10 @@ import {
   booksAndTrashMaker,
   type DoneAction,
   type DoneBulk,
-  type ForeignLibraryRows,
   type HostAnswer,
   initialState,
   type LibraryLoaded,
   type LibraryRows,
-  librarySidesOf,
   type MatomezuInstance,
   type MatomezuState,
   type ReadonlyStore,
@@ -173,37 +157,6 @@ import { worldOf } from "./world"
 // 場所 at（スクリーンの id か、ステージの id）のスクリーン
 const screenAt = (win: WindowState, at: string): OpenedScreen | undefined =>
   win.screens.find(s => s.id === at) ?? screenOfStage(win, at)
-
-// 開いている画面の履歴の段と、そのアクションバルク（同じ区切りなので 1 つで持つ）。step は閉じて画面の履歴に入れた段、refused はホストがアクションバルクを断ったこと。
-// continued は続けた画面の履歴の段（continueStep）で、prior は続ける前の画面の履歴の段（断られたらこの段に戻す。続ける前に通っていた変更は元に戻せるまま残す）。
-// outermosts が空なら、画面の履歴に入れる変更が無い（アクションバルクだけ）。done は行ったアクションの並び、answer はホストの答え（settle で返す）
-interface OpenStep {
-  seq: number
-  done: DoneAction[]
-  after: (() => void)[] // このアクションバルクを送った後ろで送る、自分だけのアクションバルク（bulk: "alone"）
-  answer?: Promise<HostAnswer>
-  settle?: (a: HostAnswer) => void
-  outermosts: string[]
-  also: string[] // 画面の履歴の段を入れる履歴には入れず、戻す・やり直すときに一緒に置き直すステージエントリ（HistoryStep の also）
-  pages: Record<string, RowChange<PageRow>>
-  folders: Record<string, RowChange<Folder>>
-  // 書庫が対象のアクションが変えたページとフォルダ（書庫の履歴に、別の書庫の履歴の段として入れる）と、閉じて入れたその書庫の履歴の段
-  library?: { pages: Record<string, RowChange<PageRow>>; folders: Record<string, RowChange<Folder>> }
-  libraryStep?: HistoryStep
-  continued?: true
-  prior?: HistoryStep
-  step?: HistoryStep
-  // このアクションバルク（戻す・やり直す）を行って動かした画面の履歴の段と、動かす前に在った側（ホストが断ったら、その側へ戻す）
-  moved?: { step: HistoryStep; from: "undo" | "redo" }
-  refused?: true
-  irreversible?: true // 戻せないタイプの物を変えたアクションがあった（このアクションバルクは、画面の履歴の段にしない）
-  // 画面で先に行わずに常駐へ送った最初のアクションの番号（done の中の位置。それより後ろのアクションも先に行わずに送る）
-  sentFrom?: number
-}
-
-// 書庫の履歴の戻せる側に書庫の履歴の段を置く所: 最後か、始めた順の位置（答えを待つ間に入れたほかの書庫の履歴の段より前）
-const atEnd = (now: History, step: HistoryStep) => [...now.undo, step].slice(-HISTORY_LIMIT)
-const inStartOrder = (now: History, step: HistoryStep) => insertStep(now, step).undo
 
 // ホストの断り a を、呼び手に返す形にする
 const hostRefused = (a: { reason: string; kind?: string; permission?: string }): HostRefused => ({
@@ -399,118 +352,27 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const next = change(win)
     if (next !== win) commit({ window: next })
   }
-  // 開いている画面の履歴の段: 同じ処理（同期の 1 回の流れ。コマンド・ダイアログの確定・ドラッグの離しなど）の中で行ったアクションを 1 つの画面の履歴の段にまとめ、処理が終わったら
-  // 画面の履歴に入れる（入れた画面の履歴の段が変えたステージエントリの、やり直せる画面の履歴の段は消す）。コマンドを行う前にも入れる（戻すコマンドが、すぐ前の操作を見られるように）
-  let open: OpenStep | null = null
-  // ステージエントリごとの、最後に画面の履歴に入れた画面の履歴の段（元に戻す・やり直すで動かしたら消す。continueStep で続けられるのはこれだけ）
-  let lastPut: Record<string, HistoryStep> = {}
-  const closeStep = () => {
-    if (!open) return
-    const was = open
-    open = null
-    sendBulk(was)
-    for (const send of was.after) send()
-    putStep(was)
-  }
-  // 閉じたアクションバルクを observe に渡し、答えを待っている所に返す（断られたら画面の履歴の段を捨てる）
-  const sendBulk = (was: OpenStep) => {
-    if (was.done.length === 0) return
-    const answer = observe?.(was.done)
-    if (!answer) {
-      was.settle?.({ ok: true })
-      return
-    }
-    void answer.then(a => {
-      if (
-        a.ok &&
-        was.sentFrom !== undefined &&
-        a.library &&
-        !was.irreversible &&
-        irreversibleRowsIn(catalog, librarySidesOf(a.library)).length === 0
-      )
-        putSentLibraryStep(was, a.library)
-      was.settle?.(a)
-      if (!a.ok) dropRefused(was)
-    })
-  }
-  // 同じ画面の履歴の段の中で足して無くした物は、前も後も無いので持たない
-  const keptRows = <T>(rows: Record<string, RowChange<T>>) =>
-    Object.fromEntries(Object.entries(rows).filter(([, r]) => r.before !== "none" || r.after !== "none"))
-  // 閉じた画面の履歴の段のうち、書庫が対象のアクションが変えた分を、書庫の履歴に入れる（入れる前にホストが断ったなら入れない）。
-  // 先に行わずに送ったアクションを持つバルクは、常駐の答えを待って入れる（putSentLibraryStep。画面が持っていない行の前の値を、常駐からもらう）
-  const putLibraryStep = (was: OpenStep) => {
-    if (!was.library || was.refused || was.irreversible || was.sentFrom !== undefined) return
-    putLibrary(was, { pages: keptRows(was.library.pages), folders: keptRows(was.library.folders) }, atEnd)
-  }
-  // 先に行わずに送ったアクションを持つバルクの、書庫の履歴に入る分（常駐が書く前と後。バルクの全部のアクションの分）を、書庫の履歴に、始めた順の位置で入れる
-  // （答えを待つ間に入れたほかの書庫の履歴の段より前に）
-  const putSentLibraryStep = (was: OpenStep, rows: ForeignLibraryRows) => {
-    const sides = librarySidesOf(rows)
-    putLibrary(was, { pages: keptRows(sides.pages), folders: keptRows(sides.folders) }, inStartOrder)
-  }
-  // 書庫の履歴の段を入れる（place が戻せる側のどこに置くか決める）。やり直せる書庫の履歴の段は消す
-  const putLibrary = (
-    was: OpenStep,
-    rows: Pick<HistoryStep, "pages" | "folders">,
-    place: (now: History, step: HistoryStep) => readonly HistoryStep[],
-  ) => {
-    const step: HistoryStep = { seq: was.seq, by: "user", outermosts: [LIBRARY_HISTORY], also: [], ...rows }
-    if ([...Object.values(step.pages), ...Object.values(step.folders)].every(r => sameData(r.before, r.after))) return
-    was.libraryStep = step
-    const history = { ...getState().history }
-    history[LIBRARY_HISTORY] = { undo: place(history[LIBRARY_HISTORY] ?? NO_HISTORY, step), redo: [] }
-    setState({ history })
-    // 答えを待っていた操作の書庫の履歴の段（始めた順の位置に入る）は、並べたコマンドが押された時に待っていた物なので、捨てない
-    if (place === atEnd) dropHeld()
-  }
-  // 閉じた画面の履歴の段を画面の履歴に入れる
-  const putStep = (was: OpenStep) => {
-    if (visitorWindow) return
-    putLibraryStep(was)
-    if (was.outermosts.length === 0 && !was.continued) return
-    // 戻せないタイプの物を変えたアクションバルクは、画面の履歴の段ごと入れない（続けた画面の履歴の段なら、続ける前の画面の履歴の段に戻す）
-    if (was.irreversible) {
-      if (was.prior) putBack(was.prior)
-      return
-    }
-    const { seq, continued } = was
-    const kept = keptRows
-    const also = was.also.filter(id => !was.outermosts.includes(id))
-    const step: HistoryStep = {
-      seq,
-      by: "user",
-      outermosts: was.outermosts,
-      also,
-      pages: kept(was.pages),
-      folders: kept(was.folders),
-    }
-    // 入れる前にホストが断ったなら入れない（続けた画面の履歴の段なら、続ける前の画面の履歴の段に戻す）
-    if (was.refused) {
-      if (was.prior) putBack(was.prior)
-      return
-    }
-    // 続けた画面の履歴の段で何も変わらなかった（足した物を書かずに消したなど）なら入れない
-    if (
-      continued &&
-      [...Object.values(step.pages), ...Object.values(step.folders)].every(r => sameData(r.before, r.after))
-    )
-      return
-    was.step = step
-    const history = { ...getState().history }
-    for (const id of step.outermosts)
-      history[id] = { undo: [...(history[id] ?? NO_HISTORY).undo, step].slice(-HISTORY_LIMIT), redo: [] }
-    setState({ history })
-    lastPut = { ...lastPut, ...Object.fromEntries(step.outermosts.map(id => [id, step])) }
-    dropHeld()
-  }
-  // 続ける前の画面の履歴の段 prior を、画面の履歴の最後に戻す（続けた画面の履歴の段が断られたとき）
-  const putBack = (prior: HistoryStep) => {
-    const history = { ...getState().history }
-    for (const id of prior.outermosts)
-      history[id] = { undo: [...(history[id] ?? NO_HISTORY).undo, prior].slice(-HISTORY_LIMIT), redo: [] }
-    setState({ history })
-    lastPut = { ...lastPut, ...Object.fromEntries(prior.outermosts.map(id => [id, prior])) }
-  }
+  // 画面の履歴の段とアクションバルク（history-steps.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const {
+    openStep,
+    opened,
+    closeStep,
+    record,
+    recordLibrary,
+    joinBulk,
+    sendAlone,
+    continueStep,
+    moveHistory,
+    dropHistory,
+  } = createHistorySteps({
+    getState,
+    setState,
+    catalog: () => catalog,
+    observe,
+    nextSeq,
+    dropHeld: () => dropHeld(),
+    visitorWindow,
+  })
   // まだ見ていない、AI とほかの窓の変更（unseen.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const {
     checkSeen,
@@ -525,95 +387,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     nextSeq,
     options,
   })
-  // ステージエントリ outermost の物を、表 was から changes のとおりに変えたことを、開いている画面の履歴の段に足す（同じ物を続けて変えたら、最初の前と最後の後を持つ）
-  const record = (outermost: string, was: Library, changes: TableChanges, also: readonly string[] = []): OpenStep => {
-    const into = opened()
-    if (!into.outermosts.includes(outermost)) into.outermosts.push(outermost)
-    for (const id of also) if (!into.also.includes(id)) into.also.push(id)
-    const rows = rowChangesOf(was, changes)
-    for (const [id, r] of Object.entries(rows.pages))
-      into.pages[id] = { before: into.pages[id]?.before ?? r.before, after: r.after }
-    for (const [id, r] of Object.entries(rows.folders))
-      into.folders[id] = { before: into.folders[id]?.before ?? r.before, after: r.after }
-    return into
-  }
-  // 書庫が対象のアクションが、表 was を changes のとおりに変えたことを、開いている画面の履歴の段の、書庫の分に足す
-  const recordLibrary = (was: Library, changes: TableChanges) => {
-    const into = opened()
-    const mine = into.library ?? { pages: {}, folders: {} }
-    into.library = mine
-    const rows = rowChangesOf(was, changes)
-    for (const [id, r] of Object.entries(rows.pages))
-      mine.pages[id] = { before: mine.pages[id]?.before ?? r.before, after: r.after }
-    for (const [id, r] of Object.entries(rows.folders))
-      mine.folders[id] = { before: mine.folders[id]?.before ?? r.before, after: r.after }
-  }
-  // 行ったアクション sent を、開いているアクションバルクに足し、そのアクションバルクへのホストの答えを返す
-  const joinBulk = (sent: DoneAction): Promise<HostAnswer> | undefined => {
-    const bulk = opened()
-    bulk.done.push(sent)
-    if (observe && !bulk.answer)
-      bulk.answer = new Promise<HostAnswer>(settle => {
-        bulk.settle = settle
-      })
-    return bulk.answer
-  }
-  // bulk: "alone" のアクション sent を、自分だけのアクションバルクで送り、ホストの答えを返す（開いているアクションバルクがあれば、それを送った後ろに回す。
-  // 同じ処理の中で前に行ったアクションが作った物を、このアクションが変えることがあるため）。種類が対象のアクションだけなので、画面の履歴の段は無い
-  const sendAlone = (sent: DoneAction): Promise<HostAnswer> | undefined => {
-    if (!observe) return undefined
-    const behind = open
-    if (!behind) return observe([sent])
-    return new Promise<HostAnswer>(settle => {
-      behind.after.push(() => {
-        const answer = observe?.([sent])
-        if (answer) void answer.then(settle)
-        else settle({ ok: true })
-      })
-    })
-  }
-  // 開いている画面の履歴の段とアクションバルク（無ければ開き、同期の流れが終わったら閉じる）
-  const opened = (): OpenStep => {
-    if (!open) {
-      open = { seq: nextSeq(), done: [], after: [], outermosts: [], also: [], pages: {}, folders: {} }
-      queueMicrotask(closeStep)
-    }
-    return open
-  }
-  // ホストが断ったアクションを入れた画面の履歴の段 at を捨てる（その段は、断られた変更を戻そうとして、その間のほかの変更を消してしまうため。
-  // 同じ段のほかのアクションの変更も、元に戻すで戻せなくなる。ただし続けた画面の履歴の段なら、続ける前の画面の履歴の段は戻し、その変更は元に戻せるまま残す）
-  const dropRefused = (at: OpenStep) => {
-    at.refused = true
-    if (at.moved) {
-      const { step: moved, from } = at.moved
-      const history = { ...getState().history }
-      for (const id of moved.outermosts) history[id] = putBackStep(history[id] ?? NO_HISTORY, moved, from)
-      setState({ history })
-    }
-    const inLibrary = at.libraryStep
-    if (inLibrary) {
-      const was = getState().history[LIBRARY_HISTORY] ?? NO_HISTORY
-      setState({
-        history: {
-          ...getState().history,
-          [LIBRARY_HISTORY]: {
-            undo: was.undo.filter(s => s !== inLibrary),
-            redo: was.redo.filter(s => s !== inLibrary),
-          },
-        },
-      })
-    }
-    const step = at.step
-    if (!step) return
-    const history = { ...getState().history }
-    for (const id of step.outermosts) {
-      const was = history[id] ?? NO_HISTORY
-      history[id] = { undo: was.undo.filter(s => s !== step), redo: was.redo.filter(s => s !== step) }
-    }
-    lastPut = Object.fromEntries(Object.entries(lastPut).filter(([, s]) => s !== step))
-    setState({ history })
-    if (at.prior) putBack(at.prior)
-  }
   // アクションを行い、入れる状態の差分を返す（入れるのは呼んだ側。ほかの変更と一度に入れられるように）
   const run = (
     id: string,
@@ -633,7 +406,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     if (staleBuild && staleBuild.from.dataVersion !== staleBuild.to.dataVersion)
       return { ok: false, reason: "refused", kind: "stale-build" }
     // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の世界に、送った物の変更がまだ無いため）
-    if (open?.sentFrom !== undefined) return sendAhead(id, args, on)
+    if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on)
     const ids: string[] = []
     const c = ctx()
     const done = performIn(worldOf(getState()), id, args, on, {
@@ -828,33 +601,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     return screen === undefined ? undefined : { stage: inWindow(at) ? at : NO_STAGE, screen }
   }
   let toasts = 0 // トーストの id の番号（出すたびに 1 つ進める）
-  // クリップボードを使うコマンドの、続くブラウザのクリップボードのイベントを待っている物（キーを押した時か、メニューから copy を起こしてもらう時に置く）。
-  // イベントを待つのは、ホストクライアントが言う長さ（clipboardEventWaitMs。無ければ次のタイマーまで）。来なければ、そこでクリップボード無しで行う（窓の写しを使う）。
-  // 行う時に待ちを空にするので、イベントが遅れて来ても 2 度は行わない。
-  // 待つ間にほかのコマンドやアクションを行うときは、先に待っている物をクリップボード無しで行う（押した順に行うため。Ctrl+C のすぐ後の Ctrl+V が、写す前に貼らないように）
-  // ran は、イベントの中で行ったときの、行えたか
-  let waiting: { stage: string; id: CommandId; args: unknown[]; use: ClipboardUse; ran?: boolean } | null = null
-  const runWaiting = () => {
-    const w = waiting
-    if (w === null) return
-    waiting = null
-    runCommand(w.stage, w.id, ...w.args)
-  }
-  const wait = (w: NonNullable<typeof waiting>) => {
-    runWaiting()
-    waiting = w
-    setTimeout(() => {
-      if (waiting === w) runWaiting()
-    }, options.clipboardEventWaitMs ?? 0)
-  }
-  // 今行っている、クリップボードのイベントの中のコマンドに渡す物（イベントの外なら null）
-  let inEvent: { transfer: ClipTransfer; host: string } | null = null
-  const fileReceivers = new Map<string, (files: readonly File[]) => void>() // ステージと貼り付けのコマンドごとの、貼ったファイルを受けるビュー
-  const receiverKey = (stage: string, command: string) => `${stage}\n${command}`
-  const clipboardUseOf = (id: string): ClipboardUse | undefined => {
-    const def = defs.catalog.store.commands.get(id)
-    return def && def.from !== "screen" ? def.clipboard : undefined
-  }
+  // クリップボードを使うコマンドが、続くブラウザのクリップボードのイベントを待つ所（clipboard-wait.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const { wait, runWaiting, clipboardUseOf, clipboardFor, clipboardEvent, copyInEvent, receivePastedFiles } =
+    createClipboardWait({
+      storeCatalog: () => defs.catalog.store,
+      runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
+      options,
+    })
   // プラグイン状態の宣言 id の値を value にした値の組 values（plugin-state.ts の withPluginValueIn。今の台帳の宣言と今の窓で決める）
   const withPluginValue = (values: PluginValues, id: string, at: PluginPlace, value: unknown): PluginValues =>
     withPluginValueIn(defs.catalog.store.pluginStates, getState().window, values, id, at, value)
@@ -886,7 +639,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const runCommand = (stage: string, id: CommandId, ...args: unknown[]): boolean =>
     together(() => {
       // continueStep で続けている画面の履歴の段は、このコマンドが行うアクションを足すまで閉じない。run の中から呼んだコマンドは、外のコマンドの画面の履歴の段に入れる
-      if (runs.length === 0 && !open?.continued) closeStep()
+      if (runs.length === 0 && !openStep()?.continued) closeStep()
       const state = getState()
       const call = called(defs, state, stage, id)
       if (!call || !isEnabled(defs, state, stage, id, args[0])) return false
@@ -935,15 +688,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ...boundActions(actions, stage),
         updatePluginState,
         resetPluginState,
-        clipboard:
-          inEvent === null
-            ? NO_CLIPBOARD
-            : clipboardOn(inEvent.transfer, inEvent.host, owner, files => {
-                const receive = fileReceivers.get(receiverKey(stage, id))
-                if (!receive) return false
-                receive(files)
-                return true
-              }),
+        clipboard: clipboardFor(stage, id, owner),
       }
       givenActions.set(given, actions)
       givenScreenWrites.set(given, updatePluginStateAt)
@@ -965,19 +710,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       flush()
       return true
     })
-  // ブラウザのクリップボードのイベントで、待たせているコマンドを行う（インスタンスの clipboardEvent）
-  const clipboardEvent = (use: ClipboardUse, transfer: ClipTransfer, host: string): boolean => {
-    const w = waiting
-    if (w === null || (use === "paste") !== (w.use === "paste")) return false
-    waiting = null
-    inEvent = { transfer, host }
-    try {
-      w.ran = runCommand(w.stage, w.id, ...w.args)
-      return w.ran
-    } finally {
-      inEvent = null
-    }
-  }
   const actions: Actions = {
     perform: (id, ...[args, on]) => actions.performById(id, args, on) as Performed<typeof id>,
     performById: (id, args, on) => {
@@ -1014,15 +746,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
       dropHeld()
       // メニューなどから呼んだ copy・cut: ブラウザに copy のイベントを起こしてもらい、その中で行う（起きなければ、クリップボード無しで下で行う）
-      const use = clipboardUseOf(id)
-      if ((use === "copy" || use === "cut") && inEvent === null && options.requestCopyEvent) {
+      const ran = copyInEvent(stage, id, args, () => {
         const state = getState()
-        if (!called(defs, state, stage, id) || !isEnabled(defs, state, stage, id, args[0])) return false
-        const w: NonNullable<typeof waiting> = { stage, id, args, use }
-        wait(w)
-        if (options.requestCopyEvent() && w.ran !== undefined) return w.ran
-        waiting = null
-      }
+        return called(defs, state, stage, id) !== null && isEnabled(defs, state, stage, id, args[0])
+      })
+      if (ran !== undefined) return ran
       return runCommand(stage, id, ...args)
     },
     openDialog: (at, id, ...args) => {
@@ -1043,29 +771,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (dialog) setState({ dialog: { ...dialog, submitted: dialog.submitted + 1 } })
     },
     pressKey: (key, scopes, reach) => {
-      const { contextMenu, dialog, window, settings, staleBuild } = getState()
+      const { settings, staleBuild } = getState()
       if (staleBuild) return false // 読み込み直すのを待つ間は、どのキーも効かせない
       const table = keysFor(settings)
-      // 長押しの道具のアイコンを開いているステージ（どのブックスクリーンのステージでも）
-      const picker = window.screens.flatMap(x => x.stages?.stages ?? []).find(st => st.picker !== null)?.id
-      // キーの宛先: 右クリックのメニューを開いた場所（ステージか、ステージを持たないスクリーン）・長押しの道具・ダイアログを開いたステージ。
-      // 無ければ（ステージを持たずに開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを持たなければ、そのスクリーン）
-      const opener = dialog && dialog.stage !== NO_STAGE ? dialog.stage : undefined
-      const current = currentScreen(window)
-      const stage =
-        (contextMenu ? openedAt(contextMenu) : undefined) ?? picker ?? opener ?? current.stages?.current ?? current.id
-      // プレゼンテーションのキーの範囲は、ページを開いているときだけ（空のバインダでは、プレゼンテーションのビューを描かない）
-      const shownPage = openedPage(stageIn(window, stage)?.opened ?? NOTHING_OPENED)
-      const type = shownPage === NO_PAGE ? undefined : shownPage.type
-      const presentation = type && catalog.pageTypes.get(type)?.presentation
-      const shown = presentation ? catalog.presentations.get(presentation)?.keyScope : undefined
-      const openNow = {
-        menu: contextMenu !== null,
-        picker: picker !== undefined,
-        dialog: dialog !== null,
-        center: !bookScreenCurrent(window),
-      }
-      for (const scope of keyScopes(openNow, scopes, shown, reach)) {
+      const { stage, open, shown } = keyTargetOf(getState(), catalog)
+      for (const scope of keyScopes(open, scopes, shown, reach)) {
         const hit = findKey(table, scope, key)
         if (!hit) continue
         const { command, args } = hit.binding
@@ -1124,13 +834,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return id
     },
     openScreen: (def, props) => actions.openScreenId(def, props) !== SCREEN_REFUSED,
-    receivePastedFiles: (stage, command, receive) => {
-      const key = receiverKey(stage, command)
-      fileReceivers.set(key, receive)
-      return () => {
-        if (fileReceivers.get(key) === receive) fileReceivers.delete(key)
-      }
-    },
+    receivePastedFiles,
     showBookStage: (bookId, page) => {
       const book = openableBookMetaIn(getState(), bookId)
       if (!book) return NO_STAGE
@@ -1371,61 +1075,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       commit({ window: next, ...(opened && contextMenu ? { contextMenu: null } : {}) })
     },
     closePicker: () => withWindow(pickersClosed),
-    continueStep: outermost => {
-      closeStep()
-      const { history } = getState()
-      const step = history[outermost]?.undo.at(-1)
-      if (!step || step !== lastPut[outermost]) return
-      const next = { ...history }
-      for (const id of step.outermosts) {
-        const was = next[id] ?? NO_HISTORY
-        next[id] = { ...was, undo: was.undo.filter(s => s !== step) }
-      }
-      setState({ history: next })
-      open = {
-        seq: step.seq,
-        done: [],
-        after: [],
-        outermosts: [...step.outermosts],
-        also: [...step.also],
-        pages: { ...step.pages },
-        folders: { ...step.folders },
-        continued: true,
-        prior: step,
-      }
-      queueMicrotask(closeStep)
-    },
-    moveHistory: (outermost, from) => {
-      const bulk = open
-      closeStep()
-      const to = from === "undo" ? "redo" : "undo"
-      const { history } = getState()
-      const step = (history[outermost] ?? NO_HISTORY)[from].at(-1)
-      if (!step) return
-      if (bulk) bulk.moved = { step, from }
-      lastPut = Object.fromEntries(Object.entries(lastPut).filter(([id]) => !step.outermosts.includes(id)))
-      const next = { ...history }
-      for (const id of step.outermosts) {
-        const was = next[id] ?? NO_HISTORY
-        next[id] = { ...was, [from]: was[from].filter(s => s !== step), [to]: [...was[to], step] } as History
-      }
-      setState({ history: next })
-    },
-    // moveHistory と同じく、先に開いている画面の履歴の段を閉じて画面の履歴に入れ（同じ処理の中で行ったアクションの画面の履歴の段も、最後の画面の履歴の段として捨てられるように）、
-    // 画面の履歴の段が触ったブックの最後に入れた画面の履歴の段を忘れる（元に戻す・やり直すのあとは、continueStep で前の画面の履歴の段に足さない）
-    dropHistory: (outermost, from) => {
-      closeStep()
-      const { history } = getState()
-      const step = (history[outermost] ?? NO_HISTORY)[from].at(-1)
-      if (!step) return
-      lastPut = Object.fromEntries(Object.entries(lastPut).filter(([id]) => !step.outermosts.includes(id)))
-      const next = { ...history }
-      for (const id of step.outermosts) {
-        const was = next[id] ?? NO_HISTORY
-        next[id] = { ...was, [from]: was[from].filter(s => s !== step) } as History
-      }
-      setState({ history: next })
-    },
+    continueStep,
+    moveHistory,
+    dropHistory,
   }
   const instance: MatomezuInstance<Ps> = {
     ...defs,

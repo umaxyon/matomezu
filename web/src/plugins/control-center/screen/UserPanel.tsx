@@ -1,0 +1,140 @@
+// 左の列の最上段: 題（全体設定の歯車）・あなた・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
+// 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
+import type { ReactNode } from "react"
+import { type CommandId, type MessageKey, NO_NAME } from "../../../plugin-api"
+import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
+import { SCREEN_TOGGLE } from "../../base"
+import {
+  AvatarView,
+  Band,
+  GearIcon,
+  IconButton,
+  NO_UPDATE_STATUS,
+  Panel,
+  Tip,
+  useAvatar,
+  useOpenSettings,
+  useUpdateStatus,
+  useUserName,
+  useWideSearchPanel,
+  YouOrVisitor,
+} from "../../base/ui"
+import { SearchIcon } from "../icons"
+import { kit } from "../kit"
+import styles from "./UserPanel.module.css"
+
+// 設定画面の「更新」の設定カテゴリの id
+const UPDATE_CATEGORY = "@matomezu/base:settings-update"
+
+type Tile = { label: string; icon: ReactNode; onClick: () => void; pressed: boolean; command?: CommandId }
+
+// コンテンツエリアの画面のボタン 1 つ（ウィジェットの id と、定義の content-area-tile の名前と絵と、その画面に替えるコマンド。コマンドがあれば、吹き出しにそのキーを添える）
+export type ContentAreaButton = { id: string; title: MessageKey; icon: ReactNode; command?: CommandId }
+
+export function UserPanel({
+  areas,
+  shown,
+  onShow,
+}: {
+  areas: readonly ContentAreaButton[]
+  shown: string | undefined
+  onShow: (to: string) => void
+}) {
+  const t = useMessages(kit)
+  const translate = useT()
+  const userName = useUserName()
+  const avatar = useAvatar()
+  const wideSearch = useWideSearchPanel()
+  const settings = useCommand("@matomezu/base:settings-open")
+  // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
+  const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
+  const update = useUpdateStatus()
+  const newer = update !== NO_UPDATE_STATUS && update.state === "newer"
+  const openUpdates = useOpenSettings(UPDATE_CATEGORY)
+  const tiles: Tile[] = [
+    ...areas.map(a => ({
+      label: translate(a.title),
+      // コンテンツエリアを置くプラグインの絵が投げたら、絵を出さない（名前は tip と aria-label に残る）
+      icon: (
+        <PluginViewBoundary origin={{ kind: kit.name("content-area-tile"), id: a.id }} fallback={null}>
+          {a.icon}
+        </PluginViewBoundary>
+      ),
+      onClick: () => onShow(a.id),
+      pressed: a.id === shown,
+      command: a.command,
+    })),
+    { label: t("Wide search"), icon: <SearchIcon />, onClick: wideSearch.toggle, pressed: wideSearch.open },
+  ]
+  return (
+    <Panel>
+      <Band spread>
+        <h1 className={styles.title}>
+          {newer ? (
+            <Tip text={t("An update is available")} align="start">
+              <button
+                type="button"
+                className={styles.birdhouse}
+                data-newer=""
+                aria-label={t("An update is available")}
+                onClick={openUpdates}
+              >
+                {birdhouse}
+              </button>
+            </Tip>
+          ) : (
+            <span className={styles.birdhouse}>{birdhouse}</span>
+          )}
+          {t("Control center")}
+        </h1>
+        {settings.shown && (
+          <IconButton label={t("Global settings")} onClick={() => settings.run()}>
+            <GearIcon />
+          </IconButton>
+        )}
+      </Band>
+      <div className={styles.me}>
+        <YouOrVisitor
+          nameClass={styles.meName}
+          you={
+            <>
+              <AvatarView asset={avatar} size={32} />
+              <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
+            </>
+          }
+        />
+      </div>
+      <div className={styles.tiles}>
+        {tiles.map(tile =>
+          tile.command ? (
+            <CommandTile key={tile.label} tile={tile} command={tile.command} />
+          ) : (
+            <TileButton key={tile.label} tile={tile} />
+          ),
+        )}
+      </div>
+    </Panel>
+  )
+}
+
+// 替えるコマンドのある画面のボタン（そのコマンドを出さない窓では描かない）
+function CommandTile({ tile, command }: { tile: Tile; command: CommandId }) {
+  return useCommand(command).shown ? <TileButton tile={tile} /> : null
+}
+
+// 画面のボタン 1 つ
+function TileButton({ tile }: { tile: Tile }) {
+  return (
+    <Tip text={tile.label} align="start" command={tile.command}>
+      <button
+        type="button"
+        className={styles.tile}
+        aria-label={tile.label}
+        aria-pressed={tile.pressed}
+        onClick={tile.onClick}
+      >
+        {tile.icon}
+      </button>
+    </Tip>
+  )
+}
