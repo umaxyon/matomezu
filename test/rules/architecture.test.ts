@@ -187,6 +187,16 @@ test("error は error の表（core/errors.ts）の番号で投げる（ほか�
   expect(offenders).toEqual([])
 })
 
+test("error の表の番号は E と 3 桁で、どの番号もソースのどこかで使う", async () => {
+  const { ERRORS } = await import("../../web/src/core/errors")
+  const text = sources
+    .filter(f => f.rel !== "core/errors.ts")
+    .map(f => f.text)
+    .join("\n")
+  const bad = Object.keys(ERRORS).filter(code => !/^E\d{3}$/.test(code) || !text.includes(`"${code}"`))
+  expect(bad).toEqual([])
+})
+
 test("プラグイン状態の宣言（kit.definePluginState・definePluginStateOf）は、書いたものがすべて、ビルトインプラグインの pluginStates に載っている", async () => {
   const { BUILTIN } = await import("../../web/src/plugins")
   const { createMatomezu } = await import("../../web/src/store/create")

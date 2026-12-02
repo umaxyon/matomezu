@@ -6,20 +6,23 @@ import { type Actor, AI, USER } from "../../web/src/core/actor"
 import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import type { HeldSettingDef, UserSettingDef } from "../../web/src/core/def/setting"
+import { NO_KEY_CHANGES } from "../../web/src/core/keys"
 import { performIn } from "../../web/src/core/perform-world"
 import {
   aiSettings,
   disabledPluginsOf,
   isParticipantAlive,
+  keyChangesOf,
   langOf,
   participantAliveMs,
   participantLapsesAt,
+  skinOf,
   userSetting,
 } from "../../web/src/core/settings"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { PAIRED_HOST } from "../../web/src/plugins/network"
 import { assemble, type Plugin } from "../../web/src/store/plugin"
-import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
+import { BUILTIN_PARTS, CORE_CATALOG, newStore } from "../support"
 
 // 利用者だけが変える項目を 1 つ持つ追加プラグイン
 const SECRET: UserSettingDef = {
@@ -172,4 +175,23 @@ test("無効の（有効にしていない）追加プラグインの id の集�
   expect(off(["@a/x", 3])).toEqual(["@a/x", "@a/y"]) // 形に合わない値は項目の既定（無し）
   expect([...disabledPluginsOf(CORE_CATALOG, {}, added)]).toEqual(["@a/x", "@a/y"])
   expect([...disabledPluginsOf(CORE_CATALOG, {}, [])]).toEqual([])
+})
+
+test("残した設定は捨てずに持ち、このインスタンスで使えない値（無い言語パック・無いスキン・形の合わない値）は、読むときに既定にする", () => {
+  const pick = (settings: unknown) => newStore({ settings, lang: "ja" }).state.getState()
+  const good = pick({ "@matomezu/base:lang": "matomezu:en", "@matomezu/base:skin": "@matomezu/base:dark" })
+  expect(good.lang).toBe("en")
+  expect(skinOf(CORE_CATALOG, good.settings)).toBe("@matomezu/base:dark")
+  const bad = {
+    "@matomezu/base:lang": "matomezu:xx",
+    "@matomezu/base:skin": "nope",
+    "@matomezu/base:keys": { added: "bad" },
+    "@gone/x:y": 1,
+  }
+  const kept = pick(bad)
+  expect(kept.settings).toEqual(bad)
+  expect(kept.lang).toBe("ja")
+  expect(skinOf(CORE_CATALOG, kept.settings)).toBe("auto")
+  expect(keyChangesOf(CORE_CATALOG, kept.settings)).toEqual(NO_KEY_CHANGES)
+  expect(pick("broken").settings).toEqual({})
 })

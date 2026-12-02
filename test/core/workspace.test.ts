@@ -35,7 +35,7 @@ import {
   toolOf,
   unsplit,
 } from "../../web/src/core/workspace"
-import { drawingPage, testBook, testPage } from "../lineup"
+import { drawingPage, TREE, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, openedPageOf } from "../support"
 
 // ページもフォルダも無い表
@@ -147,7 +147,6 @@ describe("workspace", () => {
   })
 
   describe("その場の編集と、認可ステップで替わる道具", () => {
-    const TREE = "@matomezu/tree:tree" as const
     const tree = (id: string) => testPage(TREE, id, { root: { id: "a", caption: "根" } })
     const open = testBook("b2", "木", [tree("q1")])
     const locked = { ...open, locked: true as const }

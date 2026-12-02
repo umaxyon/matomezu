@@ -17,11 +17,9 @@ import type { ArgsOf, Refused } from "../web/src/core/perform"
 import type { ItemPage, PlacedItem } from "../web/src/core/placed"
 import type { BinderEntry, Book, LineupEntry, StageLineup } from "../web/src/core/schema/book"
 import type { Opened, Placing, StageMode } from "../web/src/core/stage"
-import { NO_PAPER, NO_PLACING, NOTHING_OPENED, newStage, shownPageId } from "../web/src/core/stage"
-import { NO_TOOL } from "../web/src/core/tools"
-import { screenOf } from "../web/src/core/window"
+import { newStage } from "../web/src/core/stage"
 import type { StageView } from "../web/src/core/workspace"
-import { stageView, toolOf } from "../web/src/core/workspace"
+import { stageView } from "../web/src/core/workspace"
 import * as api from "../web/src/plugin-entry/index"
 import * as ui from "../web/src/plugin-entry/ui"
 import * as plugin from "../web/src/plugins/base"
@@ -34,10 +32,8 @@ import * as pluginUi from "../web/src/plugins/base/ui"
 import { boundActions, windowActionsOf } from "../web/src/store/actions"
 import { commandContext, commandDef } from "../web/src/store/commands"
 import type { CalledScreen, CommandContext, ScreenCommandContext } from "../web/src/store/commands/def"
-import { NO_BOOK, NO_PAGE } from "../web/src/store/commands/def"
 import type { OpenedContextMenu } from "../web/src/store/context-menus"
 import type { OpenedDialog } from "../web/src/store/dialogs"
-import { NO_DIALOG } from "../web/src/store/dialogs"
 import * as testing from "../web/src/testing"
 import type { ShapeScene } from "../web/src/ui/connector"
 import type {
@@ -47,7 +43,7 @@ import type {
   SettingControlProps,
   UserSettingControlProps,
 } from "../web/src/ui/plugin"
-import { CORE_CATALOG, newStore, pageOf } from "./support"
+import { CORE_CATALOG, newStore } from "./support"
 
 const names = (m: object) => Object.keys(m).sort()
 
@@ -1024,16 +1020,6 @@ test("プラグインに見せるステージ（StageView）のフィールド",
   ])
 })
 
-test("コマンドに見せるステージは、プラグインに見せるステージと同じ物", () => {
-  const store = newStore()
-  const state = store.state.getState()
-  const stage = screenOf(state.window).stages.find(s => s.id === "s1")!
-  const tool = toolOf(store.catalog.core, screenOf(state.window), "s1", state, USER)
-  expect(
-    commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")?.stage,
-  ).toEqual(stageView(store.catalog.core, stage, tool))
-})
-
 test("コマンドが受け取る文脈（CommandContext）のフィールド（ステージの並び・表示領域の大きさなどは渡さない）", () => {
   const store = newStore()
   expect(
@@ -1071,32 +1057,6 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "toPaper",
     "toolUsable",
   ])
-})
-
-test("コマンドの文脈の page は、開いているページ（ブックの並びの中のページと同じ物）", () => {
-  const state = newStore().state.getState()
-  const ctx = commandContext(CORE_CATALOG, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")!
-  const page = shownPageId(ctx.stage.opened)
-  expect(page).not.toBe(NO_PAGE)
-  expect(ctx.book).not.toBe(NO_BOOK)
-  expect(ctx.page).toBe(pageOf(ctx.book as Book, page))
-})
-
-test("何も開いていないステージのコマンドの文脈は、開いている物・置こうとしている物・道具・book・page・ダイアログ・右クリックのメニューも none", () => {
-  const ctx = commandContext(
-    CORE_CATALOG,
-    NO_CONTROL_CENTER,
-    USER,
-    newStore({ books: [] }).state.getState(),
-    "s1",
-    "@matomezu/base:stage-split",
-  )!
-  expect(ctx.stage.opened).toBe(NOTHING_OPENED)
-  expect([ctx.stage.placing, ctx.stage.tool]).toEqual([NO_PLACING, NO_TOOL])
-  expect([ctx.book, ctx.page]).toEqual([NO_BOOK, NO_PAGE])
-  expect([ctx.dialog, ctx.contextMenuOpen]).toEqual([NO_DIALOG, false])
-  expect(ctx.controlCenter).toBe(NO_CONTROL_CENTER)
-  expect(ctx.toPaper({ x: 0, y: 0 })).toBe(NO_PAPER)
 })
 
 test("コマンドの run が受け取る操作（CommandActions）は、useActions の操作と、自分のプラグイン状態を変える updatePluginState・resetPluginState（インスタンスだけが持つ receive・locate・setOffline・setLastWindow・setCanGoBack・setPluginState・setPluginStates は渡さない）", () => {

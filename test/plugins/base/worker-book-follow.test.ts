@@ -9,11 +9,11 @@ import { REMOVED } from "../../../web/src/core/records"
 import { BUILTIN } from "../../../web/src/plugins"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK } from "../../../web/src/plugins/base/participant"
+import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { assemble, defineBuiltin } from "../../../web/src/store/plugin"
 import { drawingPage, testBook } from "../../lineup"
 import { libraryWith } from "../../support"
 
-const WORKROOM = "@matomezu/base:workroom"
 const JOB = "@ex/job:job"
 const CENTER = "@ex/job:center"
 const CODE = "@ex/job:code"
@@ -75,7 +75,7 @@ function yardWorld(): World {
         id: YARD,
         backyard: TICKETS_HISTORY.id,
         lineup: [
-          { kind: "book", id: "own", workKey: { subject: WORKROOM, id: "r1" } },
+          { kind: "book", id: "own", workKey: { subject: WORKROOM.id, id: "r1" } },
           { kind: "book", id: "jb", workKey: { subject: JOB, id: "j1" } },
         ],
       },
@@ -83,7 +83,7 @@ function yardWorld(): World {
     settings: {},
     annotations: { "own-p": [note], "jb-p": [note] } as never,
     records: {
-      [WORKROOM]: { r1: { id: "r1", name: "r1", bird: "inko", createdAt: "t" } },
+      [WORKROOM.id]: { r1: { id: "r1", name: "r1", bird: "inko", createdAt: "t" } },
       [JOB]: { j1: { id: "j1", done: false } },
       [CODE]: { c1: { id: "c1", code: "Q-" } },
       [SWITCH]: { s1: { id: "s1" } },

@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { ownTitlesOf, pagesIn } from "../../../web/src/core/book"
 import { A4, WIDE } from "../../../web/src/plugins/base/looks/papers"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { renderScreen } from "../../ui/support"
+import { renderScreen } from "../../screen"
 
 afterEach(cleanup)
 

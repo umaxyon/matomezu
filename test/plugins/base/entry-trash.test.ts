@@ -12,7 +12,7 @@ import { createBookIn } from "../../../web/src/plugins/base/book-new/create-book
 import { restoreTargetOf } from "../../../web/src/plugins/base/library/entries"
 import { addPageIn } from "../../../web/src/plugins/base/pages/add-page"
 import { worldOf } from "../../../web/src/store/world"
-import { memoryClient } from "../../host-client/memory"
+import { memoryClient } from "../../memory-client"
 import { newStore } from "../../support"
 
 const NOW = "2026-10-29T01:00:00.000Z"

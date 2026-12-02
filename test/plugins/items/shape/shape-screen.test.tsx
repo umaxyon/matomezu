@@ -10,8 +10,8 @@ import { linesOf } from "../../../../web/src/plugins/items/line/placed"
 import { SHAPE_RULES, SLANT, TURNED_SLANT } from "../../../../web/src/plugins/items/shape/outline"
 import { SHAPES } from "../../../../web/src/plugins/items/shape/shapes"
 import { placedWidth } from "../../../../web/src/plugins/items/shape/size"
+import { flowchart } from "../../../flowchart-screen"
 import { placingItemOf } from "../../../support"
-import { flowchart } from "../../page-types/flowchart/support"
 
 afterEach(cleanup)
 

@@ -1,0 +1,135 @@
+// 常駐とつなぐホストクライアント（server.ts）: 窓が見ているものの知らせと、show で届く開き方（server-view.ts）
+import { expect, test } from "bun:test"
+import { openedEntry } from "../../web/src/core/stage"
+import { screenOf } from "../../web/src/core/window"
+import { drawingPage, SLIDE, testBinder, testPage } from "../lineup"
+import { SAMPLE_BOOKS } from "../sample-books"
+import { worldRows } from "../support"
+import { connected, fakeServer } from "./fake-server"
+
+test("窓が見ているものと、窓がフォーカスされたことを、増やす番号を付けて知らせる。変わらなければ知らせない", async () => {
+  const s = await connected()
+  const view = (selection: string[]) => ({
+    current: "book-screen",
+    entry: { kind: "book", id: "b1" },
+    page: "p1",
+    mode: "edit",
+    selection,
+    stage: "s1",
+    stages: [{ id: "s1", entry: { kind: "book", id: "b1" }, page: "p1", mode: "edit" }],
+    canSplit: true,
+  })
+  const views = () => s.sent.filter(x => x.url === "api/view")
+  expect(views()).toEqual([
+    { url: "api/view", client: "c1", view: view([]), editLocks: {}, recordLocks: {}, focused: true, seq: 1 },
+  ])
+  s.store.actions.select("s1", ["x"])
+  s.store.actions.resizeStage("s1", { w: 100, h: 100 })
+  s.focus()
+  expect(views().slice(1)).toEqual([
+    { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: false, seq: 2 },
+    { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: true, seq: 3 },
+  ])
+})
+
+test("利用者が直している物（useEditLock）を、その物のあるページかブックごとにまとめて見ているものと一緒に知らせる。まとめた物が変わったときだけ知らせ、全部外したら空で知らせる", async () => {
+  const s = await connected()
+  const views = () => s.sent.filter(x => x.url === "api/view")
+  s.store.setEditLock("a", { within: "p1", ids: ["n1"] })
+  s.store.setEditLock("b", { within: "p1", ids: ["n1", "n2"] })
+  expect(views().at(-1)).toMatchObject({ editLocks: { p1: ["n1", "n2"] }, seq: 3 })
+  s.store.setEditLock("a", { within: "p1", ids: ["n1"] })
+  expect(views()).toHaveLength(3)
+  // 外しても、まとめた物が変わらなければ知らせない
+  s.store.setEditLock("a", null)
+  expect(views()).toHaveLength(3)
+  s.store.setEditLock("b", null)
+  expect(views().at(-1)).toMatchObject({ editLocks: {}, seq: 4 })
+})
+
+test("分けた窓は、ステージごとに見ているものを知らせ、もう分けられない", async () => {
+  const s = await connected()
+  s.store.actions.split("s1")
+  expect(s.sent.at(-1)?.view).toEqual({
+    current: "book-screen",
+    entry: { kind: "book", id: "b1" },
+    page: "p1",
+    mode: "edit",
+    selection: [],
+    stage: "s1",
+    stages: [
+      { id: "s1", entry: { kind: "book", id: "b1" }, page: "p1", mode: "edit" },
+      { id: "s2", page: null, mode: "edit" },
+    ],
+    canSplit: false,
+  })
+})
+
+test("show が届いたら、言われたステージでブックを開き、カレントにする", async () => {
+  const s = await connected()
+  s.store.actions.split("s1")
+  s.emit("show", { to: "book", book: "b1", stage: "s2" })
+  const ws = screenOf(s.store.state.getState().window)
+  expect(ws.current).toBe("s2")
+  expect(ws.stages.map(st => openedEntry(st.opened)?.id ?? null)).toEqual(["b1", "b1"])
+})
+
+test("show の mode が print-preview なら、印刷プレビューで開く", async () => {
+  const s = await connected()
+  s.emit("show", { to: "book", book: "b1", mode: "print-preview" })
+  expect(screenOf(s.store.state.getState().window).stages[0]?.mode.kind).toBe("print-preview")
+  expect(s.sent.at(-1)?.view).toMatchObject({ mode: "print-preview" })
+})
+
+test("show の split は、そのステージを分けて右にできたステージに開く", async () => {
+  const s = await connected()
+  s.emit("show", { to: "book", book: "b1", split: true })
+  const ws = screenOf(s.store.state.getState().window)
+  expect(ws.stages.map(st => st.id)).toEqual(["s1", "s2"])
+  expect(ws.current).toBe("s2")
+  expect(openedEntry(ws.stages[1]?.opened)?.id).toBe("b1")
+})
+
+test("show の to が binder なら、ブックの外のバインダを名指したページで出す。常駐に知らせる view の entry はそのバインダ", async () => {
+  const n1 = testBinder("n1", "発表", SLIDE, testPage(SLIDE, "n1a", { title: "表紙" }), testPage(SLIDE, "n1b"))
+  const rows = worldRows([SAMPLE_BOOKS[0]!], [n1])
+  const versioned = <T extends { id: string }>(list: readonly unknown[], key: "page" | "folder") =>
+    (list as T[]).map(row => ({ id: row.id, [key]: row, version: 1 }))
+  const s = await connected(
+    fakeServer({ pages: versioned(rows.pages, "page"), folders: versioned(rows.folders, "folder"), settings: null }),
+  )
+  s.emit("show", { to: "binder", binder: "n1", page: "n1b" })
+  expect(s.sent.at(-1)?.view).toMatchObject({ entry: { kind: "binder", id: "n1" }, page: "n1b" })
+  const stage = (s.sent.at(-1) as { view: { stage: string } }).view.stage
+  s.emit("show", { to: "binder", binder: "n1", page: "n1a", stage })
+  expect(s.sent.at(-1)?.view).toMatchObject({ entry: { kind: "binder", id: "n1" }, page: "n1a", stage })
+})
+
+test("show の to が page なら、ブックの外のページを出す（窓に・言われたステージに・分けて右に）。常駐に知らせる view の entry はそのページ", async () => {
+  const rows = worldRows([SAMPLE_BOOKS[0]!], [drawingPage("h1", { title: "外" })])
+  const versioned = <T extends { id: string }>(list: readonly unknown[], key: "page" | "folder") =>
+    (list as T[]).map(row => ({ id: row.id, [key]: row, version: 1 }))
+  const s = await connected(
+    fakeServer({ pages: versioned(rows.pages, "page"), folders: versioned(rows.folders, "folder"), settings: null }),
+  )
+  const outermosts = () =>
+    s.store.state
+      .getState()
+      .window.screens.flatMap(sc => ("stages" in sc ? (sc.stages?.stages ?? []) : []))
+      .map(st => openedEntry(st.opened) ?? null)
+  s.emit("show", { to: "page", page: "h1" })
+  expect(outermosts()).toContainEqual({ kind: "page", id: "h1" })
+  expect(s.sent.at(-1)?.view).toMatchObject({ entry: { kind: "page", id: "h1" }, page: "h1" })
+  const stage = (s.sent.at(-1) as { view: { stage: string } }).view.stage
+  s.emit("show", { to: "book", book: "b1", stage })
+  expect(s.sent.at(-1)?.view).toMatchObject({ entry: { kind: "book", id: "b1" } })
+  s.emit("show", { to: "page", page: "h1", stage })
+  expect(s.sent.at(-1)?.view).toMatchObject({ entry: { kind: "page", id: "h1" }, stage })
+  s.emit("show", { to: "page", page: "h1", split: true })
+  const { view } = s.sent.at(-1) as { view: { stage: string; stages: { id: string; entry?: unknown }[] } }
+  expect(view.stage).not.toBe(stage)
+  expect(view.stages.map(st => st.entry)).toEqual([
+    { kind: "page", id: "h1" },
+    { kind: "page", id: "h1" },
+  ])
+})

@@ -16,13 +16,13 @@ import {
   NODE_UPDATE,
   PATHS_ADD,
 } from "../../../../web/src/plugins/page-types/dir/actions"
-import { writeRich } from "../../../ui/rich-input"
-import { renderScreen } from "../../../ui/support"
+import { writeRich } from "../../../rich-input"
+import { renderScreen } from "../../../screen"
 
 afterEach(cleanup)
 
 function setup() {
-  const store = renderScreen()
+  const store = renderScreen({ books: [] })
   act(() => {
     expect(createBookIn(store, "s1", { into: HOME_ID, title: "構成" })).toBe(true)
   })
