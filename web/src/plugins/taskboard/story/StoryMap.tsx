@@ -38,7 +38,7 @@ import {
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
 import { type SideShown, StorySide } from "./StorySide"
-import { arrowsOf, storyChoiceLabel, storyStateOf } from "./shown"
+import { arrowsOf, laneCountsOf, storyChoiceLabel, storyStateOf } from "./shown"
 import { type Story, storyLabel } from "./story"
 import { firstFreeCell, movableTo, storyIn } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
@@ -256,11 +256,8 @@ export function StoryMap({
                 ) : null}
               </svg>
               {stories.map(s => {
-                const state = storyStateOf(
-                  s,
-                  tickets.filter(x => x.story === s.id),
-                  project,
-                )
+                const own = tickets.filter(x => x.story === s.id)
+                const state = storyStateOf(s, own, project)
                 return (
                   <StoryCard
                     key={s.id}
@@ -268,6 +265,7 @@ export function StoryMap({
                     name={`${storyChoiceLabel(project.storyPrefix, s)}${state === "in-progress" ? ` ${t("In progress")}` : ""}`}
                     story={s}
                     state={state}
+                    counts={state === "in-progress" ? laneCountsOf(own, project) : undefined}
                     selected={selected.kind === "story" && s.id === selected.id}
                     at={
                       moving?.key === s.id

@@ -1,5 +1,6 @@
-// Package launch は、opencode のプラグイン（npm のパッケージ matomezu-opencode）の入れ方・外し方のうち、opencode に依る所。
-package launch
+// Package program は、opencode のプラグイン（npm のパッケージ matomezu-opencode）の入れ方・外し方と、プラグインが matomezu を起動するときの、
+// opencode の事情（matomezu opencode の中身のうち、opencode に依る所）。
+package program
 
 import (
 	"os"
@@ -12,6 +13,9 @@ const Package = "matomezu-opencode"
 
 // MetaSession は、opencode が MCP のツールの呼び出しの _meta に添えるセッション id の置き場所（matomezu mcp --meta-session の値。JSON Pointer）
 var MetaSession = []string{"/ai.opencode~1sessionID"}
+
+// DeliverArgs は、起こす知らせを opencode の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（matomezu opencode watch が渡す）
+var DeliverArgs = []string{"opencode", "deliver"}
 
 // Remove は、opencode から matomezu のプラグインを外すコマンド
 var Remove = [][]string{

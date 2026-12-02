@@ -104,7 +104,7 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
   const w = all.get(key) ?? { users: 0 }
   all.set(key, w)
   if (w.child === undefined || w.child.exitCode !== null || w.child.signalCode !== null) {
-    w.child = p.spawn(m, ["watch", "--host", String(process.pid), "--", m.bin, "opencode", "deliver"])
+    w.child = p.spawn(m, ["opencode", "watch", "--host", String(process.pid)])
   }
   w.users++
   let released = false
@@ -118,7 +118,7 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
   }
 }
 
-// talkedAnswer は、matomezu talked --format split の答え
+// TalkedAnswer は、matomezu opencode hook prompt の答え（matomezu talked --format split と同じ形）
 type TalkedAnswer = { message?: string; forAi?: string; sessionTitle?: string }
 
 const readAnswer = (out: string): TalkedAnswer => {
@@ -187,9 +187,8 @@ type Turn = { sessionID: string; prompt: string; woken: boolean }
 
 // answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、答えを返す
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
-  const notes = await p.run(m, ["annotations", "--session", turn.sessionID])
-  // --host は渡さない: 常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある
-  const args = ["talked", "--context", notes, "--format", "split"]
+  // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
+  const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
   const answer = readAnswer(await p.run(m, args, JSON.stringify({ session_id: turn.sessionID, prompt: turn.prompt })))
   const entry = { sessionID: turn.sessionID, key: ENTRY_KEY }
@@ -242,10 +241,10 @@ export const wokenTurn = async (
   if (answer.forAi) e.system?.push({ type: "text", text: answer.forAi })
 }
 
-// sendModel は、会話 e のモデルが前に知らせた物と違えば、matomezu m に知らせる（--host は talked と同じ理由で渡さない）
+// sendModel は、会話 e のモデルが前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）
 export const sendModel = async (session: SessionApi, m: Matomezu, e: ContextEvent, p: Processes = processes) => {
   const model = e.model?.id ? [e.model.providerID, e.model.id].filter(Boolean).join("/") : ""
   if (model === "" || models().get(e.sessionID) === model || (await isChild(session, e.sessionID))) return
   models().set(e.sessionID, model)
-  await p.run(m, ["model"], JSON.stringify({ session_id: e.sessionID, model }))
+  await p.run(m, ["opencode", "hook", "model"], JSON.stringify({ session_id: e.sessionID, model }))
 }

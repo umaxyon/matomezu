@@ -191,11 +191,98 @@
   min-height: 72px;
   resize: vertical;
 }
+/* 進捗: 上に完了の数、下に円グラフとレーンごとの行 */
 .progress {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 6px;
   font-size: 12px;
   color: var(--skin-text-muted);
+}
+.progressHead {
+  display: flex;
+  justify-content: space-between;
+}
+.progressBody {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pie {
+  flex: none;
+}
+.pieEmpty {
+  fill: none;
+  stroke: var(--skin-border);
+}
+/* 扇の境目は枠の地の色で切る */
+.slice {
+  stroke: var(--skin-surface);
+  stroke-width: 1;
+}
+.legend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legendName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--skin-text);
+}
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+/* レーンの役の色（扇・行の印・カードの棒）。同じ役が続く 2 つ目は淡く */
+.slice[data-role="working"],
+.swatch[data-role="working"],
+.cardBar > [data-role="working"] {
+  fill: var(--skin-accent);
+  background: var(--skin-accent);
+}
+.slice[data-role="done"],
+.swatch[data-role="done"],
+.cardBar > [data-role="done"] {
+  fill: var(--skin-success);
+  background: var(--skin-success);
+}
+.slice[data-role="other"],
+.swatch[data-role="other"],
+.cardBar > [data-role="other"] {
+  fill: var(--skin-border-strong);
+  background: var(--skin-border-strong);
+}
+.slice[data-alt="true"],
+.swatch[data-alt="true"],
+.cardBar > [data-alt="true"] {
+  opacity: 0.55;
+}
+/* 地図のストーリーカードの下の縁の細い棒（進行中のカードだけ） */
+.cardBar {
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+  left: 6px;
+  display: flex;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
 }
 .sideButtons {
   display: flex;
