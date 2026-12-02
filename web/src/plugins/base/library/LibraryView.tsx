@@ -5,7 +5,7 @@
 import { type CSSProperties, type MouseEvent, useCallback, useEffect, useId, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
-import { namingOf } from "../../../core/entries"
+import { namingOf } from "../../../core/entry-titles"
 import { HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
 import { useCommand } from "../../../ui/commands"
 import { useContextMenu, useToggledMenu } from "../../../ui/context-menu"

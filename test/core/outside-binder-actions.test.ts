@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
-import { readLibrary, unreadableUnitsOf } from "../../web/src/core/book"
+import { readLibrary, unreadableUnitsOf } from "../../web/src/core/book-read"
 import { defineAction, NO_CONTROL_CENTER, type Where } from "../../web/src/core/def/action"
 import { HOME_ID, type Library, TRASH_ID } from "../../web/src/core/folders"
 import { bookOf, withBinderEntry } from "../../web/src/core/folders-books"

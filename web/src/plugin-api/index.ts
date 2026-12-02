@@ -112,7 +112,8 @@ export {
 export type { SystemFolderDef } from "../core/def/system-folder"
 export type { TextColorDef } from "../core/def/text-color"
 export type { ThemeDef } from "../core/def/theme"
-export { freeTitle, IN_BACKYARD, NO_NAME, TITLE_TAKEN } from "../core/entries"
+export { IN_BACKYARD } from "../core/entries"
+export { freeTitle, NO_NAME, TITLE_TAKEN } from "../core/entry-titles"
 export { enumValuesOf } from "../core/enum"
 export type { BackyardEntry, BinderFolder, BookFolder, EntryRef, Folder, PageMeta, WorkKey } from "../core/folders"
 // 書庫ホームとゴミ箱の id（どのマシンでも同じ）

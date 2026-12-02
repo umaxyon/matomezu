@@ -2,7 +2,7 @@
 // 読めるかは core/book.ts の確かめる関数が決め、ここは決まった訳（番号）から、原因の定義を今の機能台帳で引くだけ（データには書かない）。
 // 引けない物（ブックごと読めない物・バインダの設定の項目が形に合わない物）は、持ち主の無い物（空の集まり）
 
-import { unreadableCodeOf } from "./book"
+import { unreadableCodeOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
 import type { MovedCode } from "./folders"
 import { splitId } from "./names"

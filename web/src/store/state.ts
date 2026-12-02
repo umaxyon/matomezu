@@ -14,12 +14,12 @@ import type { UnreadableItem } from "../core/folders-unreadable"
 import type { History, HistoryStep, RowChange } from "../core/history"
 import type { Lang, Params } from "../core/i18n/i18n"
 import { type Books, splitTrash } from "../core/library"
+import type { IfOff, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Written } from "../core/patch"
 import type { Counters, Records } from "../core/records"
 import type { Book } from "../core/schema/book"
 import type { Settings } from "../core/settings"
-import type { IfOff, Purged, UnreadableNotice } from "../core/unreadable"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import { newWindow, type WindowState } from "../core/window"
@@ -445,7 +445,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 読めない物のフォルダの直下の物 id を完全に消すのをホストに頼む（アクションでなく、画面の履歴に入らない。変わった行はホストの知らせで入る）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   purgeUnreadable(id: string): Promise<Purged>
-  // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる物を、ホストに書かずに数えてもらう（core/unreadable.ts の IfOff）。
+  // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる物を、ホストに書かずに数えてもらう（core/library-settle.ts の IfOff）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   movedIfOff(ids: readonly string[]): Promise<IfOff>
   // ページ ids のそれぞれを使っている見える所のページを、ホストに引いてもらう（書庫の全部のページを見るため。core/page-users.ts）。

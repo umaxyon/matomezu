@@ -5,7 +5,7 @@
 
 import { type DragEvent, useEffect, useRef } from "react"
 import type { CommandId, MessageKey } from "../../../core/catalog"
-import { freeTitle, titlesIn } from "../../../core/entries"
+import { freeTitle, titlesIn } from "../../../core/entry-titles"
 import { systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
 import type { ItemPage } from "../../../core/placed"

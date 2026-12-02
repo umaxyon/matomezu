@@ -1,7 +1,8 @@
 // 書庫の画面のドラッグで落とす先: 落とせるか・行の間へ落とすときの位置・名前が重なるときに確かめる事を、動かすアクション（entry-move・entry-move-over）と同じ読み方で出す
 import { outsideHolds } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { type Naming, namingIn, placeOf, titleOf } from "../../../core/entries"
+import { placeOf } from "../../../core/entries"
+import { type Naming, namingIn, titleOf } from "../../../core/entry-titles"
 import type { AnyEntryRef, Folders, Library } from "../../../core/folders"
 import { systemFolderOf, treeHolds } from "../../../core/folders-tree"
 import { rowsLosingOutermostSettings } from "../../../core/perform-library"
