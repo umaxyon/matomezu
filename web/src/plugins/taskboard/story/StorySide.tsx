@@ -1,5 +1,5 @@
 // ストーリーの地図で選んだ物の枠（ストーリーの地図の右）。
-// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・消す（ごみ箱のアイコン）。
+// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（レーンごとの枚数の円グラフと、完了の数）・［ボード表示］・消す（ごみ箱のアイコン）。
 // 未登録のストーリーカードなら: 名前・期限・本文・ストーリープロンプト・消す。
 // 入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
@@ -11,7 +11,8 @@ import type { Project } from "../project"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
 import styles from "./StoryMap.module.css"
-import { finishable, progressOf, type StoryState, storyStateOf } from "./shown"
+import { StoryProgress } from "./StoryProgress"
+import { finishable, laneCountsOf, type StoryState, storyStateOf } from "./shown"
 import { STORY_NAME_MAX, type Story, storyLabel } from "./story"
 import type { Cell } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
@@ -135,7 +136,7 @@ export function StorySide({
       <Field label={t("Story prompt")}>
         {id => <textarea id={id} className={`${controlClass} ${styles.sideText}`} {...field("prompt")} />}
       </Field>
-      {story ? <Progress project={project} tickets={tickets} /> : null}
+      {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
         {story ? <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton> : <span />}
@@ -185,21 +186,5 @@ function StoryStateHead({
         </ActionButton>
       ) : null}
     </span>
-  )
-}
-
-// 進捗: 完了のレーンのチケットの数と全部の数（完了のレーンが無ければ全部の数）
-function Progress({ project, tickets }: { project: Project; tickets: readonly Ticket[] }) {
-  const t = useMessages(kit)
-  const p = progressOf(tickets, project.doneLane)
-  return (
-    <div className={styles.progress}>
-      <span>{t("Progress")}</span>
-      <span>
-        {p.done === undefined
-          ? t("Tickets {all}", { all: p.all })
-          : t("Done {done} / {all}", { done: p.done, all: p.all })}
-      </span>
-    </div>
   )
 }

@@ -305,6 +305,7 @@ test("matomezu が出す名前", () => {
     "scrapScaleMin",
     "scrapSize",
     "scrapUsersOf",
+    "sectorPath",
     "settingOr",
     "settingValue",
     "settleChildren",
