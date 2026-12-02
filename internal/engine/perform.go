@@ -173,7 +173,8 @@ type Payload struct {
 	ID            string               `json:"id,omitempty"`
 	Args          json.RawMessage      `json:"args,omitempty"`
 	Undelivered   *ReceiverDestination `json:"undelivered,omitempty"`
-	Plugin        string               `json:"plugin"` // それを返したアクションのプラグイン（core が添える）
+	Assets        []string             `json:"assets,omitempty"` // レシーバー宛ての 1 通が添えるアセットの id（ほかのホストへ送るときは、受けるホストがこのホストから取る）
+	Plugin        string               `json:"plugin"`           // それを返したアクションのプラグイン（core が添える）
 }
 
 // Received は、レシーバーを、届いた 1 通から行うときの、その 1 通（core の Received）

@@ -172,6 +172,7 @@ export {
   NOT_REQUESTED,
   newClash,
   nextItemId,
+  OUTBOX_LETTER_WRITE_DIALOG,
   PAGE_PAPER_COLOR,
   PAGE_THEME,
   PAPER_IDS,

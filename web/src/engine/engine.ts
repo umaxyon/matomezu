@@ -9,7 +9,7 @@ import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
-import { hostActions } from "../core/hosts"
+import { hostActions, unattendedReceivers } from "../core/hosts"
 import { endActions, joinActions } from "../core/participant"
 import { checkRecords, restoreRecords } from "../core/records"
 import {
@@ -345,6 +345,10 @@ const UI_EXPORTS = uiExports()
 // ペアリングと、ペアリングしたホストとのつながりについて常駐が利用者として行うアクション（runsBetweenHosts）の、役ごとの id（常駐が、ホストどうしの入口で使う）
 ;(globalThis as { matomezuHostActions?: () => string }).matomezuHostActions = () =>
   JSON.stringify(hostActions(assembled.catalog.core))
+
+// 留守受けレシーバーの id の並び（常駐が、ほかのホストから届いたレシーバー宛ての封筒を、窓が無い間・プラグインメッセージを受けない間も通すか決める）
+;(globalThis as { matomezuUnattendedReceivers?: () => string }).matomezuUnattendedReceivers = () =>
+  JSON.stringify(unattendedReceivers(assembled.catalog.core))
 
 // 参加者が時点 nowMs（ミリ秒）で生きているか（wake は起こす知らせを渡せる matomezu watch がつながっているか。利用者の設定の参加の有効時間で決まる。
 // 常駐が、同じ名前の参加者を引き継げるかと、ワークルームの一覧の生きているかを決めるのに読む）
