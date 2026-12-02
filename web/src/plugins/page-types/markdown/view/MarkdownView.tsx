@@ -29,7 +29,7 @@ import {
   SEARCH_HIGHLIGHT,
   SplitHandle,
   useHighlightRanges,
-  useMarkdownDocument,
+  useMarkdownRead,
   useResize,
   useSearchHits,
   useSpanHost,
@@ -90,7 +90,8 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
   const source = useRef<HTMLDivElement>(null)
   const rendered = useRef<HTMLDivElement>(null)
   const text = "text" in page && typeof page.text === "string" ? page.text : ""
-  const document = useMarkdownDocument(text, page.id)
+  const read = useMarkdownRead(text, page.id)
+  const document = read.document
   // ページを開いたとき（替えたとき）に決めた並べ方を書く（本文を打っても決め直さない）
   const openedId = shownPage.id
   const openedText = shownPage.text
@@ -159,6 +160,7 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
                 <Rendered
                   page={page.id}
                   document={document}
+                  drawn={read.text}
                   width={width}
                   scrollRef={rendered}
                   onScroll={() => memory.moved("rendered")}
@@ -196,6 +198,7 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
 function Rendered({
   page,
   document,
+  drawn,
   width,
   scrollRef: ref,
   onScroll,
@@ -204,6 +207,7 @@ function Rendered({
 }: {
   page: string
   document: MarkdownDocument
+  drawn: string
   width: number | undefined
   scrollRef: RefObject<HTMLDivElement | null>
   onScroll: () => void
@@ -217,9 +221,11 @@ function Rendered({
     const current = search.current === "none" ? [] : renderedRanges(root, document.blocks, [search.current])
     setLit({ all: renderedRanges(root, document.blocks, search.hits), current })
   }, [search, document, ref])
-  // 描いた文書の字を、原文の text のスパンの持ち手にする（鳥の道具で字を選び、スタンドはその字のそばに立つ）
+  // 描いた文書の字を、原文の text のスパンの持ち手にする（鳥の道具で字を選び、スタンドはその字のそばに立つ。drawn は描いた文書を読んだ原文）
   const host = useMemo(
     () => ({
+      text: drawn,
+      stands: "always" as const,
       rangesOf: (span: { start: number; end: number }) => renderedRanges(ref.current, document.blocks, [span]),
       spanOf: (range: Range) => {
         const root = ref.current
@@ -227,7 +233,7 @@ function Rendered({
         return at ? { field: "text", ...at } : NO_SPAN
       },
     }),
-    [document, ref],
+    [document, drawn, ref],
   )
   const hostRef = useSpanHost("text", host)
   useHighlightRanges(SEARCH_HIGHLIGHT, lit.all)

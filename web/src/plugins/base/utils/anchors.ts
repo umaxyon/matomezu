@@ -1,6 +1,10 @@
 // アノテーションの結び付く物の並び（core の Anchors。1 つ以上。物の id かスパン）を、base の機能が扱う所
 import { z } from "zod"
-import { type Anchor, AnchorSchema, type Anchors, anchorKey, anchorsOf, NO_ANCHORS } from "../../../core/annotation"
+import { type Anchor, AnchorSchema, type Anchors, anchorsOf, isIdAnchor, NO_ANCHORS } from "../../../core/annotation"
+
+// 結び付く物を見分ける文字列（id はそのまま。スパンはフィールドと位置から作り、id と重ならない形）。画面の表や、同じ物かを比べるのに使う
+export const anchorKey = (anchor: Anchor): string =>
+  isIdAnchor(anchor) ? anchor : `span:${anchor.field}:${anchor.start}:${anchor.end}`
 
 // アクションの引数の、結び付く物: 物の id かスパンの並び（1 つ以上）で受け、同じ物を 1 つにまとめる
 export const AnchorsArg = z

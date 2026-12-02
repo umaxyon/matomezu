@@ -202,8 +202,10 @@ export {
 export {
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
+  type MarkdownRead,
   markdownDocumentOnSkin,
   useMarkdownDocument,
+  useMarkdownRead,
 } from "./markdown/ui"
 export { KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"

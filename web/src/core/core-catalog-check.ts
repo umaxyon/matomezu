@@ -255,9 +255,11 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     // lineup は、エントリのうちバインダだけが持つ名前（置き直しの Patch が、この名前でバインダを見分ける）
     for (const field of [...Object.keys(PageSchema.shape), "items", "slide", "settings", "lineup"])
       if (field in (t.fields ?? {})) problems.push(problem("E030", { id: t.id, field }))
-    // スパンを付けられるフィールドは、タイプが足すフィールド（core/text-span.ts。読むのは fields の値の文字列）
-    for (const field of t.annotations?.texts ?? [])
-      if (!(field in (t.fields ?? {}))) problems.push(problem("E423", { id: t.id, field }))
+    // スパンを付けられるフィールドは、タイプが足す、文字列のフィールド（core/text-span.ts）
+    for (const field of t.annotations?.texts ?? []) {
+      const shape = t.fields?.[field]
+      if (!shape?.safeParse("x").success) problems.push(problem("E423", { id: t.id, field }))
+    }
     for (const id of t.items.allowed)
       if (!items.has(id)) problems.push(problem("E008", { id: t.id, kind: "item", ref: id }))
     for (const id of t.slide?.allowed ?? []) {

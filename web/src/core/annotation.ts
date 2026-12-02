@@ -31,10 +31,6 @@ export type Anchors = Annotation["anchors"]
 // 結び付く物 anchor が、ページの中の物の id か（でなければスパン）
 export const isIdAnchor = (anchor: Anchor): anchor is string => typeof anchor === "string"
 
-// 結び付く物を見分ける文字列（id はそのまま。スパンはフィールドと位置から作り、id と重ならない形）。画面の表や、同じ物かを比べるのに使う
-export const anchorKey = (anchor: Anchor): string =>
-  isIdAnchor(anchor) ? anchor : `span:${anchor.field}:${anchor.start}:${anchor.end}`
-
 // 結び付く物が 1 つも無いときの値
 export const NO_ANCHORS = "none"
 

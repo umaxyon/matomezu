@@ -9,7 +9,7 @@ import { tablesOf } from "../../web/src/core/folders-books"
 import { performIn } from "../../web/src/core/perform-world"
 import { followSpan, GONE, spanFits, type TextSpan, textChanges } from "../../web/src/core/text-span"
 import { testBook, testPage } from "../lineup"
-import { CORE_CATALOG, pageOf } from "../support"
+import { CORE_CATALOG, libraryWith } from "../support"
 
 // before の中の字 word に付けたスパンを、after へ写した先の字（無くなれば GONE）
 function moved(before: string, word: string, after: string): string | typeof GONE {
@@ -103,33 +103,39 @@ test("タイプが名乗らないフィールドのスパンと、文字列の�
   expect(warn({ field: "text", start: 2, end: 40 })).toEqual(["W019"])
 })
 
-test("原文を変える書き込みで、そのページのスパンが写る（ブックのページ）", () => {
-  const book = testBook("d", "D", [md("前 ここ 後")])
+const CTX = {
+  catalog: CORE_CATALOG,
+  controlCenter: NO_CONTROL_CENTER,
+  lang: "en",
+  newId: () => "n",
+  now: "2026-11-01T00:00:00.000Z",
+  today: "2026-11-01",
+  actor: USER,
+} as const
+
+// 世界 tables の、ページ m の原文の「前」を「まえがき」に替えたときの、m のアノテーション
+function rewritten(tables: ReturnType<typeof libraryWith>) {
   const world = {
-    ...tablesOf([book]),
+    ...tables,
     settings: {},
     annotations: { m: [spanNote("n1", { field: "text", start: 2, end: 4 })] },
     participants: [],
     records: {},
     counters: {},
   }
-  const done = performIn(
+  return performIn(
     world,
     "@matomezu/base:page-update",
     { fields: { find: "前", replace: "まえがき" } },
     { page: "m" },
-    {
-      catalog: CORE_CATALOG,
-      controlCenter: NO_CONTROL_CENTER,
-      lang: "en",
-      newId: () => "n",
-      now: "2026-11-01T00:00:00.000Z",
-      today: "2026-11-01",
-      actor: USER,
-    },
+    CTX,
   )
-  expect(done).toMatchObject({ ok: true, annotations: { m: [{ anchors: [{ field: "text", start: 5, end: 7 }] }] } })
-  expect(pageOf(book, "m")).toBeDefined()
+}
+
+test("原文を変える書き込みで、そのページのスパンが写る（ブックのページと、ブックの外のページ）", () => {
+  const moved = { ok: true, annotations: { m: [{ anchors: [{ field: "text", start: 5, end: 7 }] }] } }
+  expect(rewritten(tablesOf([testBook("d", "D", [md("前 ここ 後")])]) as never)).toMatchObject(moved)
+  expect(rewritten(libraryWith([], [md("前 ここ 後")]))).toMatchObject(moved)
 })
 
 test("違いの字が多すぎる行は、前後の同じ字を除いた 1 つの違いにする", () => {

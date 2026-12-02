@@ -417,11 +417,14 @@ test("タイプがページに足すフィールド（fields）は、そのタ�
   ])
 })
 
-test("スパンを付けられるフィールド（annotations.texts）がタイプの fields に無ければ E423", () => {
+test("スパンを付けられるフィールド（annotations.texts）がタイプの fields に無いか、文字列のフィールドでなければ E423", () => {
   const md = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/markdown:markdown")!
-  const bad = { ...md, annotations: { texts: ["text", "body"] } }
+  const bad = { ...md, fields: { ...md.fields, count: z.number() }, annotations: { texts: ["text", "body", "count"] } }
   const parts = { ...BUILTIN_PARTS, pageTypes: BUILTIN_PARTS.pageTypes.map(t => (t === md ? bad : t)) }
-  expect(checkCoreCatalog(parts).map(p => [p.code, p.params.field])).toEqual([["E423", "body"]])
+  expect(checkCoreCatalog(parts).map(p => [p.code, p.params.field])).toEqual([
+    ["E423", "body"],
+    ["E423", "count"],
+  ])
 })
 
 test("図面とフローチャートは、同じ紙の道具の組（選択・ハンド・鳥）を名指す", () => {
