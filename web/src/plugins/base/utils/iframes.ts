@@ -1,8 +1,8 @@
-// ステージの中の枠（iframe。HTML のページの文書など、同じオリジンの別の文書を描く所）: 枠の中の物を、ステージの物と同じに扱うための所。
-// 枠の中の要素・Range の画面の位置は、枠の要素の位置と倍率で、いちばん外の窓の位置にする（screenRect）。要素を囲む物は、枠の文書の外（枠の要素の側）まで探す（closestOut）。
-// 枠の中の物は別の窓の物なので、instanceof では見分けない（nodeType で見る）。
-// 枠を描くビューは、文書を組んだら知らせる（addStageFrame）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた枠の文書でも受ける（onStageFrames）。
-// 枠の中で押したキー・右クリックは、枠の要素で起きたことにして、ステージへ渡す（forwardFrameEvents。キーバインド・右クリックのメニューが効く）
+// ステージの中の iframe（HTML のページの文書など、同じオリジンの別の文書を描く所）: iframe の中の物を、ステージの物と同じに扱うための所。
+// iframe の中の要素・Range の画面の位置は、iframe の要素の位置と倍率で、いちばん外の窓の位置にする（screenRect）。要素を囲む物は、iframe の文書の外（iframe の要素の側）まで探す（closestOut）。
+// iframe の中の物は別の窓の物なので、instanceof では見分けない（nodeType で見る）。
+// iframe を描くビューは、文書を組んだら知らせる（addStageIframe）。知らせた iframe の中で押したキー・右クリックは、iframe の要素で起きたことにしてステージへ渡す
+// （キーバインド・右クリックのメニューが効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）
 
 // node が要素か（どの窓の物でも）
 const isElementNode = (node: unknown): node is Element =>
@@ -14,8 +14,8 @@ export function elementOf(node: EventTarget | Node | null): Element | null {
   return isElementNode(node) ? node : (node as Node).parentElement
 }
 
-// 文書 doc を描いている枠の要素（いちばん外の文書なら null）
-export function frameOf(doc: Document): Element | null {
+// 文書 doc を描いている iframe の要素（いちばん外の文書なら null）
+export function iframeOf(doc: Document): Element | null {
   try {
     return doc.defaultView?.frameElement ?? null
   } catch {
@@ -23,12 +23,12 @@ export function frameOf(doc: Document): Element | null {
   }
 }
 
-// node から外へ、selector に合う一番近い要素（枠の文書の根まで来たら、枠の要素から続けて探す）
+// node から外へ、selector に合う一番近い要素（iframe の文書の根まで来たら、iframe の要素から続けて探す）
 export function closestOut(node: Node | null, selector: string): Element | null {
   for (let el = node ? elementOf(node) : null; el; ) {
     const found = el.closest(selector)
     if (found) return found
-    el = frameOf(el.ownerDocument)
+    el = iframeOf(el.ownerDocument)
   }
   return null
 }
@@ -41,16 +41,21 @@ export interface ScreenRect {
   height: number
 }
 
-// 要素か Range の、いちばん外の窓の中の四角（枠の中の物なら、枠の位置と倍率で移す）
+// iframe の倍率（iframe の中の 1px が、iframe の外の何 px か）
+export function iframeScale(frame: Element): number {
+  const inner = (frame as HTMLIFrameElement).contentWindow?.innerWidth ?? 0
+  return inner > 0 ? frame.getBoundingClientRect().width / inner : 1
+}
+
+// 要素か Range の、いちばん外の窓の中の四角（iframe の中の物なら、iframe の位置と倍率で移す）
 export function screenRect(box: Element | Range): ScreenRect {
   const own = box.getBoundingClientRect()
   let r: ScreenRect = { left: own.left, top: own.top, width: own.width, height: own.height }
   const doc =
     "ownerDocument" in box && box.ownerDocument ? box.ownerDocument : (box as Range).startContainer.ownerDocument
-  for (let at = doc ? frameOf(doc) : null; at; at = frameOf(at.ownerDocument)) {
+  for (let at = doc ? iframeOf(doc) : null; at; at = iframeOf(at.ownerDocument)) {
     const frame = at.getBoundingClientRect()
-    const inner = (at as HTMLIFrameElement).contentWindow?.innerWidth ?? 0
-    const scale = inner > 0 ? frame.width / inner : 1
+    const scale = iframeScale(at)
     r = {
       left: frame.left + r.left * scale,
       top: frame.top + r.top * scale,
@@ -61,28 +66,30 @@ export function screenRect(box: Element | Range): ScreenRect {
   return r
 }
 
-// 知らせた枠と、知らせを待つ物
-const frames = new Set<HTMLIFrameElement>()
+// 知らせた iframe と、知らせを待つ物
+const iframes = new Set<HTMLIFrameElement>()
 const watchers = new Set<(frame: HTMLIFrameElement) => void>()
 
-// 枠 frame の文書を組んだ（組み直した）と知らせる。返した関数で外す
-export function addStageFrame(frame: HTMLIFrameElement): () => void {
-  frames.add(frame)
+// iframe frame の文書を組んだと知らせ、その文書で押したキーと右クリックをステージへ渡す。返した関数で外す
+export function addStageIframe(frame: HTMLIFrameElement): () => void {
+  iframes.add(frame)
   for (const w of watchers) w(frame)
+  const stopForward = forwardEvents(frame)
   return () => {
-    frames.delete(frame)
+    iframes.delete(frame)
+    stopForward()
   }
 }
 
-// ステージのビュー view の中の、知らせた枠の文書ごとに attach を行う（あとから知らせた枠にも。同じ文書には 1 回）。attach が返した関数は、外すときに呼ぶ
-export function onStageFrames(view: Element, attach: (doc: Document) => () => void): () => void {
+// ステージのビュー view の中の、知らせた iframe の文書ごとに attach を行う（あとから知らせた iframe にも。同じ文書には 1 回）。attach が返した関数は、外すときに呼ぶ
+export function onStageIframes(view: Element, attach: (doc: Document) => () => void): () => void {
   const attached = new Map<Document, () => void>()
   const add = (frame: HTMLIFrameElement) => {
     const doc = frame.contentDocument
     if (!doc || attached.has(doc) || !view.contains(frame)) return
     attached.set(doc, attach(doc))
   }
-  for (const f of frames) add(f)
+  for (const f of iframes) add(f)
   watchers.add(add)
   return () => {
     watchers.delete(add)
@@ -90,8 +97,8 @@ export function onStageFrames(view: Element, attach: (doc: Document) => () => vo
   }
 }
 
-// 枠 frame の文書で押したキーと右クリックを、枠の要素で起きたことにしてステージへ渡す（右クリックの位置は、いちばん外の窓の位置にする）。返した関数で外す
-export function forwardFrameEvents(frame: HTMLIFrameElement): () => void {
+// iframe frame の文書で押したキーと右クリックを、iframe の要素で起きたことにしてステージへ渡す（右クリックの位置は、いちばん外の窓の位置にする）。返した関数で外す
+function forwardEvents(frame: HTMLIFrameElement): () => void {
   const doc = frame.contentDocument
   if (!doc) return () => {}
   const onKey = (e: KeyboardEvent) => {
@@ -111,8 +118,7 @@ export function forwardFrameEvents(frame: HTMLIFrameElement): () => void {
   }
   const onMenu = (e: MouseEvent) => {
     const frameRect = frame.getBoundingClientRect()
-    const inner = frame.contentWindow?.innerWidth ?? 0
-    const scale = inner > 0 ? frameRect.width / inner : 1
+    const scale = iframeScale(frame)
     const again = new MouseEvent("contextmenu", {
       clientX: frameRect.left + e.clientX * scale,
       clientY: frameRect.top + e.clientY * scale,

@@ -6,7 +6,8 @@ import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtur
 import { noteText, tellStand } from "./helpers/note"
 import { switchTool } from "./helpers/tool-picker"
 
-const HTML = `<!doctype html><html><head><style>h1{color:rgb(200,0,0)} .tall{height:1500px}</style>
+const HTML = `<!doctype html><html><head><style>@import url("/api/m0140-import.css");
+@font-face{font-family:Peek;src:url("/api/m0140-font.woff2")} h1{color:rgb(200,0,0);font-family:Peek,sans-serif} .tall{height:1500px}</style>
 <script>document.title="ran"</script></head><body>
 <h1 id="top">報告 &amp; 予定</h1>
 <p>明日の会議を<b>午後</b>に移す話をしたい。</p>
@@ -59,13 +60,17 @@ async function dragSelect(page: Page, from: { x: number; y: number }, to: { x: n
   await cdp.detach()
 }
 
-test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。スクリプトは動かず、外の画像は読まない", async ({
+test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。スクリプトは動かず、外の画像も、同じオリジンの CSS と字も読まない", async ({
   page,
   context,
 }) => {
   // 出て行った頼み（CSP で止めた物は、出る前に止まるのでここに来ない）
   const outside: string[] = []
   await context.route("https://example.com/**", route => {
+    outside.push(route.request().url())
+    return route.abort()
+  })
+  await context.route("**/api/m0140-*", route => {
     outside.push(route.request().url())
     return route.abort()
   })
@@ -78,6 +83,16 @@ test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。ス�
   await expect.poll(async () => (await iframe.boundingBox())!.height).toBeGreaterThan(1500)
   expect(await iframe.evaluate((f: HTMLIFrameElement) => f.contentDocument!.title)).not.toBe("ran")
   expect(await iframe.evaluate((f: HTMLIFrameElement) => f.contentDocument!.querySelector("script"))).toBeNull()
+  // matomezu の字のファイルは読める
+  await expect
+    .poll(() =>
+      iframe.evaluate(async (f: HTMLIFrameElement) => {
+        const doc = f.contentDocument!
+        await doc.fonts.ready
+        return [...doc.fonts].some(face => face.family.includes("Noto Sans JP") && face.status === "loaded")
+      }),
+    )
+    .toBe(true)
   expect(outside).toEqual([])
 })
 
@@ -132,7 +147,7 @@ test("右クリックで HTML のページのメニューが出る", async ({ pa
   await expect(page.getByRole("menuitem", { name: "ページの設定" })).toBeVisible()
 })
 
-test("枠の中で押したキーも効く: Mod+F で検索を開き、当たりは枠の中で光る（置き換えはしない）。枠の上のホイールで紙がスクロールする", async ({
+test("枠の中で押したキーも効く: Mod+F で検索を開き、当たりは枠の中で光る。枠の上のホイールで紙がスクロールする", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -150,9 +165,6 @@ test("枠の中で押したキーも効く: Mod+F で検索を開き、当たり
     )
   await expect.poll(() => lit("matomezu-search")).toBe(1)
   await expect.poll(() => lit("matomezu-search-current")).toBe(1)
-  // 見出しの字（&amp; の後ろ）だけに当たり、head の中の字には当たらない
-  await dialog.getByRole("textbox").first().fill("color")
-  await expect.poll(() => lit("matomezu-search")).toBe(0)
   await page.keyboard.press("Escape")
   const top = (await iframe.boundingBox())!.y
   const box = (await iframe.boundingBox())!

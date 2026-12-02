@@ -9,7 +9,7 @@
 // 描いた字は、ページの今の字と違うことがある（読み直しを待つ間・書いている途中など）。位置はここで、今の字と描いた字の違いで写して照らす（選んだ字が今の字に無ければ、選べない）。
 // 字のアンカーは 1 つのフィールドにいくつもあってよく、立て方を名乗る: いつも立てる（always）か、乗せている間だけ立てる（hover）。スタンドは always の字のアンカーに立て、無ければ hover の字のアンカーに立てる。
 // スタンドは、スパンを指せばその字の Range のそばに立つ。字のアンカーの中は、鳥の道具で字を選べる（BirdToolLayer）。
-// 字を枠（iframe）の中に描くビューは、枠の要素を字のアンカーにし、Range は枠の文書の物を返す（位置は utils/frames.ts の screenRect で、いちばん外の窓の位置にして測る）。
+// 字を iframe の中に描くビューは、iframe の要素を字のアンカーにし、Range は iframe の文書の物を返す（位置は utils/iframes.ts の screenRect で、いちばん外の窓の位置にして測る）。
 // アンカーの表（id → 要素、フィールド → 字のアンカー）はステージごとに 1 つで、ステージのビューが渡す。ブックのデータにも画面の状態にも入れず、描いている間だけ持つ
 
 import {
@@ -32,8 +32,8 @@ import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE, type TextSpan } from "../../../core/text-span"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
 import { anchorKey } from "../utils/anchors"
-import { closestOut, type ScreenRect, screenRect } from "../utils/frames"
 import { useHighlightRanges } from "../utils/highlight-ranges"
+import { closestOut, type ScreenRect, screenRect } from "../utils/iframes"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { stageElement } from "../utils/stage-element"
 import { useOpenedPages } from "../utils/useOpenedPages"

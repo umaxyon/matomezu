@@ -1,7 +1,7 @@
 // 光らせる Range を、名前ごとに窓の表（CSS Custom Highlight API）へ足し・外すフック（検索の当たり・スパンの字の塗りなど。色は名前ごとに CSS の ::highlight() で付ける）。
-// 表は窓ごとにあるので、枠（iframe）の文書の Range は、その枠の窓の表に入れる。枠の文書には、外の窓の ::highlight() の決まりを写して入れる（色に使う変数は、枠の要素で読んだ値にする）
+// 表は窓ごとにあるので、iframe の文書の Range は、その iframe の窓の表に入れる。iframe の文書には、外の窓の ::highlight() の決まりを写して入れる（色に使う変数は、iframe の要素で読んだ値にする）
 import { useEffect, useRef } from "react"
-import { frameOf } from "./frames"
+import { iframeOf } from "./iframes"
 
 // 名前ごとの、ビューが足した Range（ビューごと）。足す・外すたびに、その名前の光らせる物を作り直す
 const owned = new Map<string, Map<symbol, readonly Range[]>>()
@@ -37,10 +37,10 @@ function redraw(name: string) {
 // 写した ::highlight() の決まりを入れる style の印
 const COPIED = "data-matomezu-highlights"
 
-// 枠の文書 doc に、外の窓の ::highlight() の決まりを写す（まだ無ければ。var() は枠の要素で読んだ値にする）
+// iframe の文書 doc に、外の窓の ::highlight() の決まりを写す（var() は iframe の要素で読んだ値にする）。光らせ直すたびに写し直す
+// （スキンやテーマを替えたあとの色にする。同じなら触らない）
 function copyHighlightRules(doc: Document) {
-  if (doc.head?.querySelector(`style[${COPIED}]`)) return
-  const frame = frameOf(doc)
+  const frame = iframeOf(doc)
   const look = frame ? getComputedStyle(frame) : null
   const rules: string[] = []
   for (const sheet of document.styleSheets) {
@@ -58,6 +58,11 @@ function copyHighlightRules(doc: Document) {
       const value = look?.getPropertyValue(name).trim()
       return value ? value : (fallback ?? all)
     })
+  const was = doc.head?.querySelector(`style[${COPIED}]`)
+  if (was) {
+    if (was.textContent !== resolved) was.textContent = resolved
+    return
+  }
   const style = doc.createElement("style")
   style.setAttribute(COPIED, "")
   style.textContent = resolved

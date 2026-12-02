@@ -22,6 +22,7 @@ export {
   removePage,
   siblingsOf,
 } from "./lineup"
+export { type LinkTarget, linkTarget } from "./link-target"
 export { changeWithLock } from "./lock"
 export { MOTION_MS } from "./motion-ms"
 export { hasOpenedPage, stagePageId } from "./opened-page"

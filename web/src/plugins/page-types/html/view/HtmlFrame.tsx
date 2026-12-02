@@ -3,7 +3,7 @@
 // 伸び続けないように）。中の大きさが変わったら（画像を読み終えたなど）と、字を読み終えたら測り直す。組んだら onDrawn、高さを決めたら onHeight で知らせる
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { HtmlDocument } from "../../../base"
-import { type DrawnText, drawInto, FRAME_SRCDOC, fontsHref } from "./frame"
+import { type DrawnText, drawInto, fontsHref, frameSrcdoc } from "./frame"
 
 // 組んだ文書: 枠の文書と、描いた字のノード
 export interface Drawn {
@@ -84,7 +84,7 @@ export function HtmlFrame({
       className={className}
       title={title}
       sandbox="allow-same-origin"
-      srcDoc={FRAME_SRCDOC}
+      srcDoc={frameSrcdoc(fontsHref())}
       onLoad={e => setLoaded(e.currentTarget.contentDocument)}
     />
   )
