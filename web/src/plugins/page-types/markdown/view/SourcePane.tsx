@@ -20,12 +20,14 @@ import {
 import { useActions, useAllowed, usePerform, useUserSetting } from "../../../../plugin-api/ui"
 import type { MarkdownDocument } from "../../../base"
 import {
+  NO_SPAN,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   useEditLock,
   useHighlightRanges,
   useSearchHits,
   useSearchPick,
+  useSpanHost,
 } from "../../../base/ui"
 import { SOURCE_KEY_SCOPE } from "../markdown"
 import { blankRuns, sourceLines } from "../scroll-sync"
@@ -74,6 +76,17 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     const current = search.current === "none" ? [] : mirrorRanges(mirror.current, [search.current])
     setLit({ all: mirrorRanges(mirror.current, search.hits), current })
   }, [search, draft])
+  // 写しを、原文の text のスパンの持ち手にする（書いている物 draft の字。付いた字を塗り、ほかのペインが無ければ乗せている間だけ鳥とスタンドを立てる）
+  const host = useMemo(
+    () => ({
+      text: draft,
+      stands: "hover" as const,
+      rangesOf: (span: { start: number; end: number }) => mirrorRanges(mirror.current, [span]),
+      spanOf: () => NO_SPAN,
+    }),
+    [draft],
+  )
+  const hostRef = useSpanHost("text", host)
   useHighlightRanges(SEARCH_HIGHLIGHT, lit.all)
   useHighlightRanges(SEARCH_CURRENT_HIGHLIGHT, lit.current)
   const currentAt = search.current === "none" ? "none" : `${search.current.start}`
@@ -186,7 +199,14 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
   return (
     <div ref={scrollRef} className={styles.scroll} onScroll={onScroll}>
       <div className={styles.sourceBox} style={look} data-line-numbers={numbered}>
-        <pre ref={mirror} className={`${styles.source} ${styles.sourceCopy}`} aria-hidden>
+        <pre
+          ref={el => {
+            mirror.current = el
+            hostRef(el)
+          }}
+          className={`${styles.source} ${styles.sourceCopy}`}
+          aria-hidden
+        >
           {lines.map(line => (
             <div
               key={line.start}
