@@ -623,7 +623,7 @@ func TestWSLProxyIsKilledWhenClosingDoesNotEndIt(t *testing.T) {
 	waitKilled(t, killed)
 }
 
-// 版を確かめ合ったあとは wslBeatEvery ごとに生きているか確かめ、答えるあいだは動いたまま。頼みが無くても、答えが来なくなれば終わらせる（M-0362）
+// 版を確かめ合ったあとは wslBeatEvery ごとに生きているか確かめ、答えるあいだは動いたまま。頼みが無くても、答えが来なくなれば終わらせる
 func TestWSLProxyBeats(t *testing.T) {
 	shorten(t, &wslBeatEvery, 30*time.Millisecond)
 	shorten(t, &WSLProxyAnswerWait, 200*time.Millisecond)
