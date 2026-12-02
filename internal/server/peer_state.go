@@ -116,7 +116,7 @@ func newPeerState() *peerState {
 	return &peerState{
 		incoming: map[string]*incomingPairing{}, live: map[string]*PeerLive{}, known: map[string]pairedHostRecord{}, dropping: map[string]bool{}, kick: make(chan struct{}, 1), moved: make(chan struct{}),
 		reverseIn: map[string]*http.Client{}, reverseOut: map[string]*reverseDial{},
-		rooms:  localRooms{epoch: newEnvelopeID(), rows: map[string]roomEntry{}},
+		rooms:  localRooms{epoch: newRandomID(), rows: map[string]roomEntry{}},
 		copies: map[string]*peerCopy{}, fetching: map[string]int{}, roomsKick: make(chan struct{}, 1),
 		helloAsked: map[string]uint64{}, helloShown: map[string]uint64{},
 	}

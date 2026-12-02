@@ -80,7 +80,7 @@ func (h *Hub) joinByPass(req JoinRequest, ids *engine.JoinActions, roomID, occup
 		return Joined{}, true, err
 	}
 	// 参加者の id は先に決めて、要求のアクションに振らせる（受け入れのアクションの宛先にする）
-	id := newEnvelopeID()
+	id := newRandomID()
 	// 準備中にならないよう、受け入れる前にセッション id と送り先エッジを結ぶ
 	h.noteSession(id, req.SessionID)
 	h.noteJoinHost(id, req)
