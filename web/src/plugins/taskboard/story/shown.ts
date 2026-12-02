@@ -53,7 +53,7 @@ export function arrowsOf(stories: readonly Story[]): { from: Story; to: Story }[
 // ストーリーの進捗のレーンごとの枚数（円グラフの扇と地図のストーリーカードの棒）: レーンの並びの順に、チケットのある物だけ。
 // 未分類の行（隠していても）と、無いレーンを指すチケットは未分類に数える。役は色を決める: 作業中の印のレーン・完了のレーン・ほか。
 // 同じ役が並ぶと境目が見えないので、続く 2 つ目には alt を付ける（淡く描く）
-export type LaneRole = "working" | "done" | "other"
+type LaneRole = "working" | "done" | "other"
 export interface LaneCount {
   key: string // レーンの id（未分類は unsorted）
   name: string | undefined // レーンの名前（未分類は undefined）
