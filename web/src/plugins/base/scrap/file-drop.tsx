@@ -1,6 +1,6 @@
 // 外から落としたファイルを、スクラップにして置く: ファイルからページを作れるプレゼンテーション（ビューの定義の拡張ポイント pageFromFile。画像のページなど）の言う形で、
 // ファイルをアセットの置き場に置いてページを作り（中身が同じページが開ける所に在れば、作らずにそれを使う）、そのページ全体のスクラップを、開いているページのスクラップフレームのアイテムで、
-// 落とした所に置く（大きさはスクラップトレイから置くのと同じく、紙の半分に収める）。どこに置くかは、落とされたビュー（紙・スライドのレイヤー）が決める。
+// 落とした所に置く（大きさはスクラップトレイから置くのと同じく、紙の半分に収める）。どこに置くかは、落とされたビュー（紙・slide のレイヤー）が決める。
 // ファイルが何枚でも、1 枚ずつ作って、落とした所から右へ並べて置く
 
 import { type DragEvent, useEffect, useRef } from "react"
@@ -35,7 +35,7 @@ export interface FileDrop {
   shift: number
 }
 
-// ファイルを受けるビュー（紙・スライドのレイヤー）が使う、落としたファイルの口。atOf は落とした所を、ビューが自分の測り方で読む（紙の外なら NO_PAPER で、置かない）
+// ファイルを受けるビュー（紙・slide のレイヤー）が使う、落としたファイルの口。atOf は落とした所を、ビューが自分の測り方で読む（紙の外なら NO_PAPER で、置かない）
 export function useFileDrop(
   atOf: (e: DragEvent<HTMLElement>) => Point | typeof NO_PAPER,
   place: (drop: FileDrop) => void,
@@ -46,7 +46,7 @@ export function useFileDrop(
     onDragOver: e => {
       if (!takes(e)) return
       e.preventDefault()
-      e.stopPropagation() // 重なったビュー（紙の上のスライドのレイヤーなど）は、上の物だけが受ける
+      e.stopPropagation() // 重なったビュー（紙の上のslide のレイヤーなど）は、上の物だけが受ける
       e.dataTransfer.dropEffect = "copy"
     },
     onDrop: e => {
