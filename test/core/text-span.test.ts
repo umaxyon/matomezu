@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
-import { type Annotation, checkAnnotations, prune } from "../../web/src/core/annotation"
+import { type Annotation, annotationsForAi, checkAnnotations, prune } from "../../web/src/core/annotation"
 import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import { tablesOf } from "../../web/src/core/folders-books"
 import { performIn } from "../../web/src/core/perform-world"
@@ -142,4 +142,18 @@ test("違いの字が多すぎる行は、前後の同じ字を除いた 1 つ�
   const before = `x${"a".repeat(1500)}y`
   const after = `x${"b".repeat(1500)}y`
   expect(textChanges(before, after)).toEqual([{ start: 1, end: 1501, length: 1500 }])
+})
+
+test("AI に見せるスパンの結び付く物には、その字を quote に添える（id はそのまま）", () => {
+  const page = md("前 ここ 後")
+  const note: Annotation = {
+    id: "n",
+    annotation: "@matomezu/base:note",
+    anchors: ["x", { field: "text", start: 2, end: 4 }],
+    props: {},
+  }
+  expect(annotationsForAi(CORE_CATALOG, page, [note])[0]?.anchors).toEqual([
+    "x",
+    { field: "text", start: 2, end: 4, quote: "ここ" },
+  ])
 })
