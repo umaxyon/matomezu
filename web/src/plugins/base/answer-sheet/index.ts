@@ -317,7 +317,7 @@ function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean
   if (q.kind === "record" || isAI(q.actor)) return false
   if (q.kind === "place")
     return q.entry.kind === "page" && "made" in q.entry && takesAnswers(input.catalog, q.entry.pageType)
-  // アノテーション（付箋など）は、クエスチョンのページにも付けられる
+  // アノテーション（伝言・マーク）は、クエスチョンのページにも付けられる
   if (q.kind === "page")
     return q.action.target !== "annotations" && takesAnswers(input.catalog, q.page.type) && q.where?.entry !== "place"
   const where = q.where
