@@ -66,7 +66,7 @@ export function StoryMap({
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
   const face = useRef<HTMLDivElement>(null)
-  const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE }).ok
+  const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE })
   const ids = stories.map(s => s.id)
   const movable = useAllowedOnRecords(STORY_UPDATE.id, {}, ids)
   const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE }, ids)
@@ -285,10 +285,13 @@ export function StoryMap({
         </div>
       ) : null}
       <div className={styles.footer}>
-        <button type="button" className={styles.footerButton} disabled={!canAdd} onClick={add}>
-          <PlusIcon />
-          {t("Story")}
-        </button>
+        {/* ビジターの窓では出さない */}
+        {adding.ok || !adding.hidden ? (
+          <button type="button" className={styles.footerButton} disabled={!adding.ok} onClick={add}>
+            <PlusIcon />
+            {t("Story")}
+          </button>
+        ) : null}
         <button type="button" className={styles.footerButton} onClick={onShowProject}>
           {t("Project board")}
         </button>

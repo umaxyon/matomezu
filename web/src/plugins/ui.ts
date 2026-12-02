@@ -108,6 +108,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:book-name",
       "@matomezu/base:page-place",
       "@matomezu/base:page-tabs",
+      "@matomezu/base:visitor-chip",
       "@matomezu/base:footer-widen-button",
     ],
     "@matomezu/base:book-name-head": ["@matomezu/base:worker-birds", "@matomezu/base:book-place"],

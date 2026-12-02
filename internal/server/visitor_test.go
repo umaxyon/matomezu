@@ -175,7 +175,10 @@ func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
 	h.mu.Lock()
 	h.broadcast("participant-calls", map[string]any{})
 	h.broadcastAll("touched", map[string]any{})
-	h.broadcastChanged(map[string]any{"pages": []map[string]any{}, "folders": []any{}, "books": []string{}, "window": "c1", "results": []any{},
+	// 見せる物の無い知らせは送らない
+	h.broadcastChanged(map[string]any{"pages": []map[string]any{}, "window": "c1",
+		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}})
+	h.broadcastChanged(map[string]any{"pages": []map[string]any{{"id": "p", "page": json.RawMessage(`{}`), "version": 1}}, "folders": []any{}, "books": []string{}, "window": "c1", "results": []any{},
 		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}, "counters": map[string]map[string]int64{"@matomezu/base:mail": {"": 1}}})
 	h.mu.Unlock()
 	if e := <-v.ch; e.name != "touched" {
@@ -268,8 +271,8 @@ func TestAVisitorGetsOnlyTheAssetsOfWhatItSees(t *testing.T) {
 	}
 }
 
-// 中を見せると名乗らないバックヤード（定義の無い物も）の行と中の物は、ビジターの窓に渡さない: 読み物から除き、変わりの知らせでは消した物にし、
-// アノテーション・触った時刻・持つページにも数えない。中を見せると名乗ったバックヤード（チケット履歴）の中は渡す
+// 中を見せると名乗らないバックヤード（定義の無い物も）の行と中の物は、ビジターの窓に渡さない: 読み物からも変わりの知らせからも除き
+// （渡していない物は、消した知らせにもしない）、アノテーション・触った時刻・持つページにも数えない。中を見せると名乗ったバックヤード（チケット履歴）の中は渡す
 func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
@@ -289,6 +292,9 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	h.pages["hidden-page"] = row{body: json.RawMessage(`{"id":"hidden-page"}`), version: 1}
 	h.pages["shown-page"] = row{body: json.RawMessage(`{"id":"shown-page"}`), version: 1}
 	h.places["hidden-page"], h.places["shown-page"] = "hidden-book", "shown-book"
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
 	pages, folders := h.tables()
 	data := h.forVisitor(map[string]any{
 		"pages": pages, "folders": folders,
@@ -344,8 +350,8 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	if e.name != "changed" || json.Unmarshal(e.data, &changed) != nil {
 		t.Fatalf("visitor got %s %s", e.name, e.data)
 	}
-	if len(changed.Pages) != 3 || changed.Pages[0]["removed"] != true || changed.Pages[0]["page"] != nil ||
-		changed.Pages[1]["removed"] != nil || changed.Pages[2]["removed"] != true || !slices.Equal(changed.Books, []string{"shown-book"}) {
+	if len(changed.Pages) != 1 || changed.Pages[0]["id"] != "shown-page" || changed.Pages[0]["removed"] != nil ||
+		!slices.Equal(changed.Books, []string{"shown-book"}) || strings.Contains(string(e.data), "hidden") || strings.Contains(string(e.data), "gone") {
 		t.Errorf("changed for a visitor = %s", e.data)
 	}
 	if e := <-v.ch; e.name != "touched" || !strings.Contains(string(e.data), "shown-book") {
@@ -357,6 +363,102 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 	held, _ := h.Hold(v.id, []string{"hidden-book", "shown-book"})
 	if len(held) != 1 || held[0]["id"] != "shown-page" {
 		t.Errorf("held for a visitor = %v", held)
+	}
+}
+
+// ビジターの窓に渡したページが見せないバックヤードへ移ったら、消した知らせを 1 度だけ送る
+func TestAVisitorIsToldOnceWhenAPageItSawMovesIntoAnUnshownBackyard(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	h.mu.Lock()
+	h.folders["hidden-yard"] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"hidden-yard","backyard":"@someone/else:secret","lineup":[]}`), 1)
+	h.pages["p"] = row{body: json.RawMessage(`{"id":"p"}`), version: 1}
+	h.places["p"] = storage.HomeID
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
+	page := func(v int) map[string]any {
+		return map[string]any{"pages": []map[string]any{{"id": "p", "page": json.RawMessage(`{}`), "version": v}}}
+	}
+	h.broadcastChanged(page(2))
+	h.places["p"] = "hidden-yard"
+	h.broadcastChanged(page(3))
+	h.broadcastChanged(page(4))
+	h.mu.Unlock()
+	for i, want := range []string{`"page":{"unheld":true}`, `"removed":true`} {
+		if e := <-v.ch; e.name != "changed" || !strings.Contains(string(e.data), want) {
+			t.Errorf("change %d for a visitor = %s %s", i, e.name, e.data)
+		}
+	}
+	if extra := drained(&client{conn: v}); len(extra) != 0 {
+		t.Errorf("a visitor window also got %v", extra)
+	}
+}
+
+// ビジターの窓が 1 つも無い間に見せないバックヤードへ移った物は、あとで来たビジターの窓に、消した知らせとしても送らない
+func TestALaterVisitorIsNotToldOfWhatMovedIntoAnUnshownBackyardWhileNoVisitorWasThere(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	first := h.JoinVisitor("k")
+	<-first.ch // hello
+	h.mu.Lock()
+	h.folders["hidden-yard"] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"hidden-yard","backyard":"@someone/else:secret","lineup":[]}`), 1)
+	h.pages["p"] = row{body: json.RawMessage(`{"id":"p"}`), version: 1}
+	h.places["p"] = storage.HomeID
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
+	change := func(v int) {
+		h.broadcastChanged(map[string]any{"pages": []map[string]any{{"id": "p", "page": json.RawMessage(`{}`), "version": v}}})
+	}
+	change(2)
+	h.mu.Unlock()
+	h.Leave(first)
+	h.mu.Lock()
+	h.places["p"] = "hidden-yard"
+	change(3)
+	h.mu.Unlock()
+	later := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(later) })
+	<-later.ch // hello
+	h.mu.Lock()
+	change(4)
+	h.mu.Unlock()
+	if got := drained(&client{conn: later}); len(got) != 0 {
+		t.Errorf("a later visitor window got %v", got)
+	}
+}
+
+// 見せないバックヤードからゴミ箱か読めない物のフォルダへ移った物は、ビジターの窓に見せない（並びからも除く）
+func TestAVisitorDoesNotSeeWhatLeftAnUnshownBackyard(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.folders["hidden-yard"] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"hidden-yard","backyard":"@someone/else:secret","lineup":[]}`), 1)
+	h.folders[storage.TrashID] = newFolderRow(json.RawMessage(`{"folderRole":"trash","id":"`+storage.TrashID+`","lineup":[`+
+		`{"kind":"book","id":"secret-book","trashed":"t","from":["hidden-yard"]},{"kind":"book","id":"open-book","trashed":"t","from":["`+storage.HomeID+`"]}]}`), 1)
+	h.folders[storage.UnreadableID] = newFolderRow(json.RawMessage(`{"folderRole":"unreadable","id":"`+storage.UnreadableID+`","lineup":[`+
+		`{"entry":{"kind":"book","id":"lost-book","workKey":{"subject":"s","id":"r"}},"from":["hidden-yard"],"after":"none","code":"W027","moved":"t"}]}`), 1)
+	for _, id := range []string{"secret-book", "open-book"} {
+		h.folders[id] = newFolderRow(json.RawMessage(`{"folderRole":"book","id":"`+id+`","lineup":[]}`), 1)
+		h.places[id] = storage.TrashID
+	}
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
+	_, folders := h.tables()
+	data, _ := json.Marshal(h.forVisitor(map[string]any{"folders": folders}, visitorDataKeys))
+	for _, hidden := range []string{"secret-book", "lost-book", "hidden-yard"} {
+		if strings.Contains(string(data), hidden) {
+			t.Errorf("a visitor window got %s: %s", hidden, data)
+		}
+	}
+	if !strings.Contains(string(data), "open-book") {
+		t.Errorf("a visitor window did not get open-book: %s", data)
 	}
 }
 

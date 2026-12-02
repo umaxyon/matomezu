@@ -17,6 +17,18 @@ test("ビジターの窓の store は、アクションを断り（理由は vis
   expect(store.state.getState().folders).toBe(before.folders)
 })
 
+test("ビジターの窓では、利用者だけが行うアクションも、引数が形に合わないアクションも、ビジターだから断る", () => {
+  const store = newStore({ actor: VISITOR })
+  for (const [action, args] of [
+    ["@matomezu/base:mark-add", { workroom: "w", anchors: ["x"] }],
+    ["@matomezu/base:page-update", { nonsense: 1 }],
+  ] as const)
+    expect(store.actions.perform(action, args, { page: "p1" })).toMatchObject({
+      reason: "not-allowed",
+      because: "visitor",
+    })
+})
+
 test("ビジターの窓では、アクションを行うコマンドは押せない（利用者の窓では押せる）", () => {
   const enabled = (store: ReturnType<typeof newStore>) =>
     isEnabled(store, store.state.getState(), "s1", "@matomezu/base:page-new")

@@ -103,6 +103,10 @@ func (h *Hub) drop(c *conn) {
 	if len(h.clients) == 0 {
 		h.windowsGoneAt = time.Now()
 	}
+	// ビジターの窓が 1 つも無い間は変わりを見ていないので、渡した物の覚えを捨てる（あとで来た窓に、見せない所へ移った物の id を送らない）
+	if len(h.conns) == len(h.clients) {
+		clear(h.visitorHanded)
+	}
 	delete(h.windowWarnings, c.id)
 	delete(h.windowWarned, c.id)
 	close(c.ch)

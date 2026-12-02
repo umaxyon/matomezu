@@ -5,7 +5,6 @@
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
-import { VisitorChip } from "../visitor/VisitorMarks"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { useScreenSplit } from "../window/useScreenSplit"
 import { STAGE_CLOSE, STAGE_WIDEN } from "."
@@ -35,11 +34,10 @@ export function FooterCloseButton() {
   )
 }
 
-// 下の行の右端: ビジターの窓の札と「□」
+// 下の行の右端: 「□」
 export function FooterWidenButton() {
   return (
     <div className={styles.end}>
-      <VisitorChip />
       <WidenButton />
     </div>
   )
