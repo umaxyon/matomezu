@@ -1,6 +1,6 @@
 // ビジターの窓（LAN のブラウザ = 見るだけ）: ブックスクリーンの下の行の右にビジターの札を出し、書く物（フッタメニューの元に戻す・ツールボックス・郵便箱、右クリックのコピーと AI に伝える）を出さない。
 // 伝言の吹き出しを押すと、文だけを見せる（書く所もボタンも無い）。コントロールセンターは利用者の札でなくビジターの札で、郵便箱の画面と歯車が無く、場所が郵便箱を名指してもプロジェクトを出す。
-// ワークルームの一覧は、部屋の名前だけ（鳥も空室・空きも出さない）
+// ワークルームの一覧は、部屋の名前と、管理者なら押せない王冠だけ（鳥も空室・空きも出さない）
 import { bookScreenUrl, CONTROL_CENTER_URL, expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { writeNote } from "./helpers/note"
@@ -57,6 +57,20 @@ test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、
   await page.goto(CONTROL_CENTER_URL)
   await page.getByRole("button", { name: "郵便箱" }).first().click()
   await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  // 部屋 e2e を管理者にする（王冠を見るため）
+  const rooms = await storedRecords<{ id: string; name: string }>(page.request, "@matomezu/base:workroom")
+  const admin = await page.request.post("/api/perform", {
+    data: {
+      actions: [
+        {
+          action: "@matomezu/base:admin-set",
+          args: { workroom: rooms.find(r => r.name === "e2e")?.id ?? "" },
+        },
+      ],
+    },
+  })
+  const adminRes = await admin.json()
+  expect(adminRes, JSON.stringify(adminRes)).toMatchObject({ ok: true })
   await v.goto(page.url())
   await expect(v.getByText("見るだけ", { exact: true })).toBeVisible()
   await expect(v.getByRole("button", { name: "郵便箱" })).toHaveCount(0)
@@ -68,6 +82,12 @@ test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、
   await expect(room).toBeVisible()
   await expect(room.locator("[data-asleep], [data-preparing]")).toHaveCount(0)
   for (const text of ["（空室）", "（空き）"]) await expect(room.getByText(text)).toHaveCount(0)
+  // 管理者の部屋は、名前の右に王冠（押せない）。選んだ右の枠も同じ
+  await expect(room.getByRole("img", { name: "管理者" })).toBeVisible()
+  await room.getByRole("button", { name: "e2e", exact: true }).dispatchEvent("click")
+  const panel = v.locator("[data-workroom-panel]")
+  await expect(panel.getByRole("img", { name: "管理者" })).toBeVisible()
+  await expect(panel.getByRole("button", { name: "管理者" })).toHaveCount(0)
 })
 
 test("ビジターの窓のタスクボードは、ストーリーの地図にストーリーを見せ、足すボタンを出さない", async ({

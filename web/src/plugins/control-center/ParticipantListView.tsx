@@ -7,7 +7,16 @@ import { useState } from "react"
 import { NO_STATE } from "../../plugin-api"
 import { Slot, useMessages, usePluginState, useSetPluginState } from "../../plugin-api/ui"
 import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../base"
-import { Band, MailNotice, Panel, PendingBalloon, useContextGauge, useRowSlide, useWorkroomRows } from "../base/ui"
+import {
+  Band,
+  CrownIcon,
+  MailNotice,
+  Panel,
+  PendingBalloon,
+  useContextGauge,
+  useRowSlide,
+  useWorkroomRows,
+} from "../base/ui"
 import { Bird } from "./Bird"
 import { PICKED, WORKROOM_KIND } from "./control-center"
 import { kit } from "./kit"
@@ -64,6 +73,11 @@ export function ParticipantListView() {
                 <span className={styles.who}>
                   <span className={styles.nameLine}>
                     <span className={styles.name}>{row.room.name}</span>
+                    {row.state === "unknown" && row.admin ? (
+                      <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
+                        <CrownIcon width={14} />
+                      </span>
+                    ) : null}
                     {row.participant === NO_OCCUPANT ? null : <PendingBalloon receiver={row.participant.id} />}
                     <MailNotice workroom={row.room.id} />
                   </span>
