@@ -1,4 +1,4 @@
-// ページの名前と、それを入れている物の名前（スクラップトレイの行と、使っている所の一覧で、ページを「ブック › ページ」と呼ぶため）
+// ページの名前と、それを入れている物の名前（スクラップトレイのサムネイルと、使っている所の一覧で、ページを「ブック › ページ」と呼ぶため）
 import { type Naming, titleOf } from "../../../core/entry-titles"
 import type { Library } from "../../../core/folders"
 import type { Outermost } from "../../../core/folders-tree"

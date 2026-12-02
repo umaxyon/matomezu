@@ -9,9 +9,10 @@ import { openablePage } from "../../../core/library"
 import { NO_RECORD } from "../../../core/records"
 import { NO_PAGE, NO_PLACING } from "../../../core/stage"
 import { stageIn } from "../../../core/window"
-import { usePluginStateAt, useResetPluginStateAt, useUpdatePluginStateAt } from "../../../ui/at-hooks"
+import { usePluginStateAt, useResetPluginStateAt } from "../../../ui/at-hooks"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
+import { useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useRecord } from "../../../ui/record-hooks"
 import { useStageId } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
@@ -20,20 +21,20 @@ import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useReadNaming } from "../library/hooks"
 import { PAGE_UPDATE } from "../pages"
 import { canGrow, paperSize } from "../place/grow"
+import { PLACES_ON_RELEASE } from "../toolbox/release"
 import { useCanPlace } from "../toolbox/use-can-place"
 import { refusalMessage } from "../utils/refusal"
 import { showBookInUpperRow } from "../window/lower-row"
 import { SPLIT_ROWS, withWide } from "../window/split"
 import { fitView, moveHere } from "../zoom"
 import { useScrapFrame } from "./frame"
-import { pagePlaceOf } from "./page-place"
 import { SCRAP_PREVIEW, type ScrapPreviewArgs } from "./preview"
 import styles from "./ScrapPreviewDialog.module.css"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, SCRAP_REMOVE, type Scrap, scrapSize, scrapToPlace } from "./scrap"
+import { usePageLabel } from "./use-page-label"
 
 // ダイアログの中の絵の大きさの上限（px）
 const PREVIEW_W = 560
@@ -70,17 +71,6 @@ function Picture({ scrap, onGrab }: { scrap: Scrap; onGrab?: (e: React.PointerEv
   )
 }
 
-// スクラップのページの「ブック名 › ページ名」
-function usePlaceLabel(scrap: Scrap | null): string {
-  const t = useMessages(kit)
-  const naming = useReadNaming()
-  return useMatomezuState(s => {
-    const at = scrap ? pagePlaceOf(s, scrap.page, naming()) : undefined
-    if (!at) return t("No Data")
-    return at.within === undefined ? at.title : `${at.within.title} › ${at.title}`
-  })
-}
-
 // 置く先のステージで開くダイアログ
 function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => void }) {
   const t = useMessages(kit)
@@ -93,9 +83,9 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
   const canPlace = useCanPlace()
   const page = usePage()
   const state = usePluginStateAt(kit, SCRAP_PREVIEW, stage)
-  const update = useUpdatePluginStateAt(kit, SCRAP_PREVIEW)
+  const setOnRelease = useSetPluginState(kit, PLACES_ON_RELEASE)
   const reset = useResetPluginStateAt(kit, SCRAP_PREVIEW)
-  const label = usePlaceLabel(scrap)
+  const label = usePageLabel(scrap?.page ?? null)
   const shown = state === NO_STATE ? undefined : state
   // 置く先のページ全体を、表示領域に収める（書庫を引っ込めて表示領域が変わったときと、可変ページを変えたときにも収め直す）
   const view = useMatomezuState(useShallow(s => stageIn(s.window, stage)?.view ?? null))
@@ -133,7 +123,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
     // 同じ物を置こうとしていれば、togglePlacing はやめてしまうので、先にやめておく
     if (read().window && stageIn(read().window, stage)?.placing !== NO_PLACING) actions.stopPlacing()
     actions.togglePlacing(frame, props)
-    update(stage, now => (now === NO_STATE ? now : { ...now, carrying: true }))
+    setOnRelease(true)
     onClose()
   }
   const grows = page !== NO_PAGE && canGrow(catalog, page.type)
@@ -187,7 +177,7 @@ function LookDialog({
   const read = useReadState()
   const store = useStoreActions()
   const { perform, showToast } = useActions()
-  const label = usePlaceLabel(scrap)
+  const label = usePageLabel(scrap?.page ?? null)
   const removable = useAllowedOn(SCRAP_REMOVE.id, {}, { record }).ok
   const outermost = useMatomezuState(s => (scrap ? (openablePage(s, scrap.page)?.outermost.id ?? null) : null))
   const [asking, setAsking] = useState(false)

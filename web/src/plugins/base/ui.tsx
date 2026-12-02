@@ -17,7 +17,6 @@ import { DIALOG_HOST } from "./dialog-host/ui"
 import { EDIT_LOCK } from "./edit-lock/ui"
 import { FOOTER_MENU_MINIMAP, HISTORY_BUTTONS, STAGE_MENU_BUTTONS } from "./footer-menu/ui"
 import { HISTORY_ICONS } from "./history/ui"
-import { SYSTEM_FOLDER_VIEW_CHECK } from "./library/folder-view"
 import {
   BOOK_PLACE,
   LIBRARY_COMMAND_ICON_LOOKS,
@@ -33,6 +32,7 @@ import {
   LibraryRemoveDialog,
   LibraryRenameDialog,
   PAGE_PLACE,
+  SYSTEM_FOLDER_VIEW_CHECK,
   UNREADABLE_NOTICE,
 } from "./library/ui"
 import type { MailActionsProps, MailMarkProps } from "./mail/ui"
@@ -193,6 +193,7 @@ export {
   useOpenLeftSidePanel,
 } from "./left-side-panel/ui"
 export {
+  defineSystemFolderView,
   type FolderEntry,
   LIBRARY_CONTEXT_MENUS,
   LibraryView,
@@ -275,7 +276,6 @@ export {
   type ScrapViewProps,
   useFileDrop,
   useFilePasteAt,
-  useScrapCarried,
 } from "./scrap/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
@@ -293,6 +293,7 @@ export {
   useRevealable,
   useStandAway,
 } from "./stand/ui"
+export { usePlacesOnRelease } from "./toolbox/ui"
 export {
   defineWideSearchMode,
   useWideSearch,
@@ -415,7 +416,7 @@ export {
 } from "./window/ui"
 export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
-import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW, SCRAP_TRAY_TAB } from "./scrap/ui"
+import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
   dialogViews: {
@@ -467,7 +468,6 @@ export const BASE_UI = definePluginUi(BASE, {
     MAILBOX_BUTTON,
     OUTBOX,
     OUTBOX_BUTTON,
-    SCRAP_TRAY_TAB,
     SCRAP_TRAY_BUTTON,
     SCRAP_TRAY_FOLDER_VIEW,
     SCRAP_CARRY,
@@ -616,7 +616,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-button": typeof MAILBOX_BUTTON
     "@matomezu/base:outbox": typeof OUTBOX
     "@matomezu/base:outbox-button": typeof OUTBOX_BUTTON
-    "@matomezu/base:scrap-tray": typeof SCRAP_TRAY_TAB
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON
     "@matomezu/base:scrap-tray-view": typeof SCRAP_TRAY_FOLDER_VIEW
     "@matomezu/base:scrap-carry": typeof SCRAP_CARRY

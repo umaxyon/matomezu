@@ -6,7 +6,8 @@ import { expect, test } from "./fixtures"
 import { dropFiles } from "./helpers/files"
 import { openLibraryScreen } from "./helpers/library"
 import { items, onPaper } from "./helpers/paper"
-import { leftSidePanel, rightSidePanel } from "./helpers/side-panel"
+import { carryTo, openScrapTray, thumbs } from "./helpers/scrap"
+import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { bookScreenUrl } from "./helpers/url"
 
@@ -147,14 +148,10 @@ test.describe("画像のページのスクラップ", () => {
 
     // 図面のブックを開き、スクラップトレイから置く
     await page.goto(bookScreenUrl("img-scrap-book"))
-    const tabs = (await page.locator("[data-page-tabs]").first().boundingBox())!
-    await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
-    await page.getByRole("button", { name: "スクラップトレイを開く" }).click()
-    const rows = leftSidePanel(page).locator("[data-scrap-row]")
-    await expect(rows).toHaveCount(2) // 書庫から作った物と、切り抜いた物
-    await rows.first().getByRole("button").first().click()
-    const at = await onPaper(page, 250, 300)
-    await page.mouse.click(at.x, at.y)
+    await openScrapTray(page)
+    await expect(thumbs(page)).toHaveCount(2) // 書庫から作った物と、切り抜いた物
+    await thumbs(page).first().click()
+    await carryTo(page, await onPaper(page, 250, 300))
     const placed = items(page).filter({ has: page.locator('[data-scrap="shown"]') })
     await expect(placed).toHaveCount(1)
     await expect(placed.locator("img")).toBeVisible()
