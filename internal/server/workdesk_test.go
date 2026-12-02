@@ -136,6 +136,9 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		return ids
 	}
 	own := add()
+	if got, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+myWorkdeskFolder, "", as); strings.Contains(got, `"work"`) {
+		t.Fatalf("workdesk with no current work = %s", got)
+	}
 	var project string
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
@@ -154,11 +157,25 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	if json.Unmarshal([]byte(got), &work) != nil || work.Work.Kind != "@matomezu/taskboard:ticket" || work.Work.ID == "" || !strings.HasSuffix(work.Work.Title, " y") {
 		t.Fatalf("workdesk's work = %s", got)
 	}
-	hub.mu.Lock()
-	desk, _ := hub.myWorkdeskHeld(hub.actorOfParticipantHeld(a).Workroom)
-	hub.mu.Unlock()
-	if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `". `; !strings.HasPrefix(desk.ForAI, want) {
-		t.Fatalf("joined text = %q, want it to start with %q", desk.ForAI, want)
+	records, err := hub.records()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range records {
+		if r.ID != a {
+			continue
+		}
+		found = true
+		hub.mu.Lock()
+		text := hub.joinedTextHeld(r, nil)
+		hub.mu.Unlock()
+		if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `".`; !strings.Contains(text, want) {
+			t.Fatalf("joined text = %q, want %q", text, want)
+		}
+	}
+	if !found {
+		t.Fatalf("participant %s is not in the records", a)
 	}
 	ticket := add()
 	if ids := lineup(); ticket == own || len(ids) != 1 || ids[0] != ticket {
