@@ -1,5 +1,6 @@
 // 郵便箱のボタン（ブックスクリーンのフッタの封筒）: 押すと郵便箱のスクリーンを下の段に開き、もう一度押すと閉じる。
-// 角の未読の数は、利用者の設定 mailbox-unread の送り手で数える（AI と人の合計・AI から・人から）
+// 角の未読の数は、利用者の設定 mailbox-unread の送り手で数える（AI と人の合計・AI から・人から）。郵便箱を開くコマンドを出さない窓（ビジターの窓）では描かない
+import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
@@ -8,12 +9,15 @@ import styles from "../utils/FooterButtons.module.css"
 import { useMailbox, useMailboxScreen } from "./hooks"
 import { unreadOf } from "./inbox"
 import own from "./Mail.module.css"
+import { MAILBOX_OPEN } from "./screen"
 import { MAILBOX_UNREAD, unreadChoiceOf } from "./unread-setting"
 
 export function MailboxButton() {
   const t = useMessages(kit)
   const screen = useMailboxScreen()
   const unread = unreadOf(useMailbox(), unreadChoiceOf(useUserSetting(MAILBOX_UNREAD.id)))
+  const opener = useCommand(MAILBOX_OPEN.id)
+  if (!opener.shown) return null
   return (
     <button
       type="button"

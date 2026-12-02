@@ -205,9 +205,14 @@ export function called(defs: Defs, state: MatomezuState, at: string, id: Command
   return c
 }
 
+// この窓がコマンド id を呼べるか（ビジターの窓は、定義に shownToVisitors を書いたコマンドだけ）
+export function callableHere(defs: Defs, id: CommandId | string): boolean {
+  return !isVisitor(defs.actor) || commandDef(defs, id).shownToVisitors === true
+}
+
 function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
+  if (!callableHere(defs, id)) return null
   const def = commandDef(defs, id)
-  if (isVisitor(defs.actor) && !def.shownToVisitors) return null
   if (def.from === "screen")
     return {
       def,
