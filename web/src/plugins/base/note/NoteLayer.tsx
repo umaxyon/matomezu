@@ -28,9 +28,9 @@ import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
 import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
 import { NOTE, NOTE_OPEN, NOTE_REMOVE, NOTE_UPDATE, type NoteProps } from "."
+import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./ids"
 import styles from "./NoteLayer.module.css"
 import { NoteStand } from "./NoteStand"
-import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./panel-id"
 import { RecipientFace } from "./Recipient"
 
 const BUBBLE_CHARS = 20 // 吹き出しに出す、文の始めの字数

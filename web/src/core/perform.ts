@@ -6,7 +6,8 @@ import type { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
 import { type Annotation, annotationsSettle, type PageAnnotations } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
-import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, pageSettles, putPage } from "./book"
+import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, putPage } from "./book"
+import { pageSettles } from "./book-read"
 import type { ActionId, ActionTable } from "./catalog"
 import { pageChangeOf } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
@@ -20,20 +21,23 @@ import {
   type Delegated,
   type DelegatedSubject,
   type Done,
-  isReceiverPayload,
   type OtherRecord,
+  type RefreshRequest,
+  type RunContext,
+  type SubjectData,
+  takesBook,
+} from "./def/action"
+import {
+  isReceiverPayload,
   PAYLOAD_ASSETS_MAX,
   type Payload,
   type ReceiverDestination,
   type Receives,
-  type RefreshRequest,
-  type RunContext,
   type SentPayload,
-  type SubjectData,
-  takesBook,
-} from "./def/action"
+} from "./def/payload"
 import type { BackyardEntries } from "./def/permission"
-import { clashedSystemFolder, IN_BACKYARD, type Naming, TITLE_TAKEN, titleClashes } from "./entries"
+import { IN_BACKYARD } from "./entries"
+import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./entry-titles"
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"

@@ -1,5 +1,5 @@
 // ブックの外のページ・バインダを、ブックかバインダの中へ入れると印刷の設定が既定に戻るときの確かめ（入れるか・やめるか）
-import { titleOf } from "../../../core/entries"
+import { titleOf } from "../../../core/entry-titles"
 import { useMessages } from "../../../ui/i18n"
 import { useReadState } from "../../../ui/store-context"
 import { Confirm } from "../dialog-host/Confirm"

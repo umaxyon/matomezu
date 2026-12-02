@@ -10,7 +10,7 @@ import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { readsOnlyNames } from "../core/perform-world"
 import { type Condition, type KeyValues, keyValuesOf } from "../core/record-keys"
-import type { RecordSource } from "../core/record-source"
+import { type RecordSource, sourceOf } from "../core/record-source"
 import { REMOVED, type RecordChange, restoreRecords } from "../core/records"
 import type { Assembled } from "../store/plugin"
 import { parseOr } from "./wire"
@@ -49,6 +49,9 @@ export function hostSource(given: Readonly<Record<string, Readonly<Record<string
       Object.fromEntries(Object.entries(found(subject, where, true)).map(([id, row]) => [id, row.keys ?? {}])),
   }
 }
+
+// ホストの読み口（hostSource。受けたレコードは無い）。ホストが口を置いていなければ、レコードが 1 件も無い読み口
+export const hostSourceOrEmpty = (): RecordSource => hostSource({}) ?? sourceOf({})
 
 // 変えたレコード 1 件に、索引キーの値を添える（置き場所が中身とは別に置く。消したレコードと、索引キーの無い種類には添えない）
 export function withKeys(

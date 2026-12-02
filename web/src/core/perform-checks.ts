@@ -1,6 +1,7 @@
 // アクションの結果が形と決まりに合うかを確かめ、認可ステップに渡す変わりを組む（ページ・ブック・書庫・レコード。整えと認可ステップの守らせること（keeps）は core/mediator）
 
-import { distinctBooks, holds, pageSettles } from "./book"
+import { holds } from "./book"
+import { distinctBooks, pageSettles } from "./book-read"
 import { pageChangeOf } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
 import type { BackyardEntries, PlaceChange } from "./def/permission"

@@ -1,17 +1,17 @@
 // ブックと書庫の確かめと整え: 残したブック・フォルダの行の確かめ・システムフォルダ・読めない物のフォルダへの出し入れと完全に消す行。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
-import { checkBooks, checkOutsidePages } from "../core/book"
+import { checkBooks, checkOutsidePages } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
-import { namingOf } from "../core/entries"
+import { namingOf } from "../core/entry-titles"
 import { BROKEN, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
 import { rowsHoldTree } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf, rowsById } from "../core/folders-unreadable"
 import { translate } from "../core/i18n/i18n"
+import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/library-settle"
 import { boundRemovals } from "../core/mediator"
 import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
-import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/unreadable"
 import { unreadableOwners } from "../core/unreadable-owners"
 import { type Warning, warning, warningText } from "../core/warnings"
 import { type Assembled, type Catalog, warningsOf } from "../store/plugin"

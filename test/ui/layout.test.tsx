@@ -17,11 +17,12 @@ import {
   type LayoutDef,
   placeAdded,
   placeAddedWithWarnings,
+  shownLayout,
   skipAbsent,
   tidySeparators,
 } from "../../web/src/ui/layout"
 import { assembleUi, definePluginUi } from "../../web/src/ui/plugin"
-import { MatomezuProvider, shownLayout, useLayoutWarnings } from "../../web/src/ui/store-context"
+import { MatomezuProvider, useLayoutWarnings } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { showFirstBook, shown } from "../support"

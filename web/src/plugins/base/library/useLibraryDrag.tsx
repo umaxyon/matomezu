@@ -9,7 +9,7 @@ import { useCatalog, useReadState } from "../../../ui/store-context"
 import { useActions, useAllowed, useAllowedOn } from "../../../ui/view-hooks"
 import { DRAG_START } from "../utils"
 import { entriesIn } from "../utils/entries-in"
-import { LIBRARY_ENTRY_MOVE, LIBRARY_TREE_SCOPE } from "./commands"
+import { LIBRARY_ENTRY_MOVE } from "./commands"
 import {
   clearsOutermostSettings,
   type Drop,
@@ -22,6 +22,7 @@ import {
 import { ENTRY_MOVE } from "./entry-move"
 import { ENTRY_TRASH } from "./entry-trash"
 import { useReadNaming } from "./hooks"
+import { LIBRARY_TREE_SCOPE } from "./keys"
 
 const ROW = "[data-library-row]"
 const NO_ENTRY = "-" // ドラッグしていない間に問う、無いエントリ

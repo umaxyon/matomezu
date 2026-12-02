@@ -7,14 +7,9 @@ import { HOME_ID } from "../../../web/src/core/folders"
 import { openedEntry, openedReference } from "../../../web/src/core/stage"
 import { recentBookScreen, screenOf } from "../../../web/src/core/window"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library"
-import {
-  bookOpenedFrom,
-  chosenBy,
-  contentIdsOf,
-  NOT_OPENED,
-  openTargetOf,
-  rowsIn,
-} from "../../../web/src/plugins/base/library/library-rows"
+import { chosenBy } from "../../../web/src/plugins/base/library/choosing"
+import { contentIdsOf, rowsIn } from "../../../web/src/plugins/base/library/library-rows"
+import { bookOpenedFrom, NOT_OPENED, openTargetOf } from "../../../web/src/plugins/base/library/open-target"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
 import { NO_DESKS } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { isShown } from "../../../web/src/store/commands"

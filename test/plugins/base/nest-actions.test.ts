@@ -12,13 +12,9 @@ import { allRectsOf, NEST_PADDING, placedSize, portAreasOf } from "../../../web/
 import { floorsOf, resizedBy } from "../../../web/src/plugins/base/place/size"
 import { targetsFrom } from "../../../web/src/plugins/items/line/connect"
 import { routeInputOf } from "../../../web/src/plugins/items/line/drawn"
-import {
-  dropTarget,
-  nearestMove,
-  nearestReparent,
-  placeTarget,
-  placingShape,
-} from "../../../web/src/plugins/paper/placing/items"
+import { nearestMove } from "../../../web/src/plugins/paper/placing/items"
+import { placeTarget, placingShape } from "../../../web/src/plugins/paper/placing/place-target"
+import { dropTarget, nearestReparent } from "../../../web/src/plugins/paper/placing/reparent"
 import { blocksOf } from "../../boxes"
 import { CORE_CATALOG, newStore, pageOf, shapeOf } from "../../support"
 

@@ -2,7 +2,8 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { annotationBriefs, annotationsForAi, checkAnnotations, restoreAnnotations, unexpired } from "../core/annotation"
-import { pagesOf, readablePage, restoreBooks } from "../core/book"
+import { pagesOf } from "../core/book"
+import { readablePage, restoreBooks } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
 import { workroomRemovals } from "../core/mediator"
 import { splitId } from "../core/names"

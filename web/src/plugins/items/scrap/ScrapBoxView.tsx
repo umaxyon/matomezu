@@ -4,8 +4,8 @@ import type { ItemProps } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
 import { colorPaint } from "../../base"
 import { ScrapView } from "../../base/ui"
-import { NO_LINE, type SCRAP_BOX } from "."
 import styles from "./ScrapBoxView.module.css"
+import { NO_LINE, type SCRAP_BOX } from "./scrap-box"
 
 // 枠線の色（CSS の値。引かなければ null）: 無ければテーマの線の色、色ならその色
 export const lineColor = (line: string | undefined): string | null =>

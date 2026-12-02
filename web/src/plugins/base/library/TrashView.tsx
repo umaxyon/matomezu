@@ -4,7 +4,7 @@
 // 完全に消す・ゴミ箱を空にするときは、消えるページを使っている所（スクラップで指しているページ）を常駐に引いてもらい、答えが来てから確かめに並べる（引いている間は、消すボタンを押せない）
 
 import { useState } from "react"
-import { titleOf } from "../../../core/entries"
+import { titleOf } from "../../../core/entry-titles"
 import { useMessages } from "../../../ui/i18n"
 import { useReadState } from "../../../ui/store-context"
 import { useAllowedOn } from "../../../ui/view-hooks"

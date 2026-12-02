@@ -1,4 +1,4 @@
-// 作業机とその下の行（library/workdesk-rows.ts と outline.ts）: ワークルームのフォルダの下に作業机、その下にワーカーブックとその中の物を、作業机ごとの行 id で出す。
+// 作業机とその下の行（library/workdesk-rows.ts と outline.ts・tree.ts・open-target.ts）: ワークルームのフォルダの下に作業机、その下にワーカーブックとその中の物を、作業机ごとの行 id で出す。
 // 行 id から実の id へ直し、古い行 id（作業机が無くなった・作業が変わった・ブックがまだ無い）は残っている一番近い上の行へ戻す
 
 import { expect, test } from "bun:test"
@@ -12,20 +12,22 @@ import {
 } from "../../../web/src/core/folders"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { draggable, droppable } from "../../../web/src/plugins/base/library/drop"
+import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import {
-  arrivedAt,
   entryPlaceOf,
   NO_LIBRARY_PLACE,
   NOT_OPENED,
-  openedFolderOf,
   openTargetOf,
+} from "../../../web/src/plugins/base/library/open-target"
+import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
+import {
+  arrivedAt,
+  openedFolderOf,
   pathTo,
-  rowsIn,
   shownFoldersOf,
   treeCurrentOf,
   treeRowsOf,
-} from "../../../web/src/plugins/base/library/library-rows"
-import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
+} from "../../../web/src/plugins/base/library/tree"
 import {
   deskBookRowId,
   deskEntryRowId,

@@ -1,7 +1,7 @@
 package server
 
 // 封筒が添えるアセットの形: レシーバー宛てだけが添えられ、数は envelopeAssetsMax まで、重ならず、どれもアセットの id の形。
-// 上限は、送る側の画面とエンジンが断る数（web/src/core/def/action.ts の PAYLOAD_ASSETS_MAX）と同じ
+// 上限は、送る側の画面とエンジンが断る数（web/src/core/def/payload.ts の PAYLOAD_ASSETS_MAX）と同じ
 
 import (
 	"fmt"
@@ -54,7 +54,7 @@ func TestEnvelopeAssetsFitOnlyReceiverEnvelopes(t *testing.T) {
 
 func TestEnvelopeAssetsMaxIsTheScreensLimit(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile("../../web/src/core/def/action.ts")
+	b, err := os.ReadFile("../../web/src/core/def/payload.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

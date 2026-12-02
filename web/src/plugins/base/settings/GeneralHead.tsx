@@ -1,7 +1,7 @@
 // 全体設定の頭の行: 左にアバター、右にユーザー名（コントロールセンターの左上と同じ）と［変える］。見せるだけで、どれを押してもユーザー名とアバターを変えるダイアログを開く。
 // コマンド settings-set が押せないときと、アクション settings-set がユーザー名かアバターで使えないとき（コントロールセンターが変えさせない項目）は、灰色で押せない
 import { useState } from "react"
-import { NO_NAME } from "../../../core/entries"
+import { NO_NAME } from "../../../core/entry-titles"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useAllowed } from "../../../ui/view-hooks"

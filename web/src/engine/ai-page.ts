@@ -1,7 +1,7 @@
 // AI に見せるページの計算（MCP 公開ツールの read_page・read_book）: 形の描いた位置と大きさ・背景を名前だけにしたページ・ページの目次・id で探した物。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
-import { readablePage, restoreBooks } from "../core/book"
+import { readablePage, restoreBooks } from "../core/book-read"
 import { slideIsBackground } from "../core/def/page-type"
 import { findShape, type ItemPage, NO_ITEM, pageItemsOf, walkShapes } from "../core/placed"
 import { type AiPlaced, aiPlacedOf, aiPlacedOfPage, NO_AI_PLACED } from "../plugins/base"

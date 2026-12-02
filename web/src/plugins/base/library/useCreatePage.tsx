@@ -12,9 +12,9 @@ import type { PAGE_ADD } from "../pages/page-add"
 import { refusalMessage } from "../utils"
 import { whenAnswered } from "../utils/performed"
 import { titleTaken } from "../utils/refusal"
-import { openedFolderOf } from "./library-rows"
 import { PAGE_CREATE, PAGE_CREATE_OVER } from "./page-create"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "./state"
+import { openedFolderOf } from "./tree"
 import { NO_DESKS } from "./workdesk-rows"
 
 // replaces は、書庫ホーム・フォルダの直下で同じ名前の物を上書きするとき、消えると利用者が確かめた物の id（page-create-over の replaces）

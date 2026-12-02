@@ -1,7 +1,8 @@
 // 書庫から、ブックやバインダの中の物を消す前に確かめるダイアログ（アクション entry-remove）: 書くことはブックスクリーンのページ・バインダの削除のダイアログと同じ。
 // 消した物は書庫の画面の履歴で戻せる（クエスチョンを持つ物は戻せないので、そう添える）。断られたら、トーストで知らせて開いたままにする
 import { useState } from "react"
-import { placeOf, titleOf } from "../../../core/entries"
+import { placeOf } from "../../../core/entries"
+import { titleOf } from "../../../core/entry-titles"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useCatalog, useReadState } from "../../../ui/store-context"

@@ -24,7 +24,8 @@ import { kit } from "../kit"
 import { workdesksOf, workdesksReadsOf } from "../participant/workdesks"
 import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
-import { choosingNow, entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./library-rows"
+import { choosingNow } from "./choosing"
+import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
 
 export const LIBRARY_SCREEN = kit.defineScreen({

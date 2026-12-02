@@ -2,9 +2,9 @@
 
 import { pagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
+import { type ActionContext, type ActionDef, type Subjects, takesBook } from "./def/action"
+import type { ReferredRecord } from "./def/permission"
 import {
-  type ActionContext,
-  type ActionDef,
   type AnyLibraryScope,
   type AnyPagePermissionScope,
   type AnyPermissionScope,
@@ -12,13 +12,10 @@ import {
   libraryScopeOf,
   pageScopeOf,
   pagesScopeOf,
-  type Subjects,
   scopeOf,
   settingsScopeOf,
-  takesBook,
   type Where,
-} from "./def/action"
-import type { ReferredRecord } from "./def/permission"
+} from "./def/permission-scope"
 import type { Library } from "./folders"
 import { outsideBinderMetaIn, permissionFoldersOf } from "./folders-tree"
 import {

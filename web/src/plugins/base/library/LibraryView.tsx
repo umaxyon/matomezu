@@ -5,7 +5,7 @@
 import { type CSSProperties, type MouseEvent, useCallback, useEffect, useId, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
-import { namingOf } from "../../../core/entries"
+import { namingOf } from "../../../core/entry-titles"
 import { HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
 import { useCommand } from "../../../ui/commands"
 import { useContextMenu, useToggledMenu } from "../../../ui/context-menu"
@@ -27,18 +27,12 @@ import { ChooseBand } from "./ChooseBand"
 import {
   LIBRARY_ADD_PAGE_MENU,
   LIBRARY_BOOK_NEW,
-  LIBRARY_CONTENTS_AROUND_SCOPE,
-  LIBRARY_CONTENTS_SCOPE,
   LIBRARY_ENTRY_CONTEXT,
   LIBRARY_ENTRY_OPEN,
   LIBRARY_FOLDER_CONTEXT,
   LIBRARY_FOLDER_NEW,
-  LIBRARY_FOUND_SCOPE,
   LIBRARY_PAGE_NEW,
   LIBRARY_REFERENCE_CONTEXT,
-  LIBRARY_SCOPE,
-  LIBRARY_TREE_AROUND_SCOPE,
-  LIBRARY_TREE_SCOPE,
 } from "./commands"
 import { holderForNewPage } from "./entries"
 import { FoundView } from "./FoundView"
@@ -46,24 +40,18 @@ import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
 import { HistoryButtons } from "./HistoryButtons"
 import { useChoosing, useKeepFocusIn, useLibraryRows, useNameOf, useWorkdesks } from "./hooks"
 import { CHEVRON, RowIcon, TRASH } from "./icons"
-import styles from "./LibraryView.module.css"
 import {
-  arrivedAt,
-  folderTitleOf,
-  holdsRows,
-  type LibraryRow,
-  NO_TITLE,
-  NO_TYPE,
-  openedFolderOf,
-  pathTo,
-  rowsIn,
-  tabStopOf,
-  topIdsOf,
-  treeCurrentOf,
-  treeRowsOf,
-  unfoldable,
-} from "./library-rows"
+  LIBRARY_CONTENTS_AROUND_SCOPE,
+  LIBRARY_CONTENTS_SCOPE,
+  LIBRARY_FOUND_SCOPE,
+  LIBRARY_SCOPE,
+  LIBRARY_TREE_AROUND_SCOPE,
+  LIBRARY_TREE_SCOPE,
+} from "./keys"
+import styles from "./LibraryView.module.css"
+import { holdsRows, type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./library-rows"
 import { MoveClashConfirm } from "./MoveClashConfirm"
+import { folderTitleOf } from "./open-target"
 import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
@@ -71,6 +59,7 @@ import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
 import { LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY, LIBRARY_TREE_WIDTH, LIBRARY_UNFOLDED } from "./state"
 import { TrashView } from "./TrashView"
+import { arrivedAt, openedFolderOf, pathTo, tabStopOf, topIdsOf, treeCurrentOf, treeRowsOf, unfoldable } from "./tree"
 import { CONTENT_MIN_WIDTH, TREE_MIN_WIDTH, treeWidthAt } from "./tree-width"
 import { UnreadableView } from "./UnreadableView"
 import { type LibraryDrag, useLibraryDrag } from "./useLibraryDrag"

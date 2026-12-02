@@ -3,7 +3,7 @@
 // 1 つずつ聞くので、いくつも続けて作るときは、前の答えを待ってから次を頼む。confirm は、呼んだビューが描く確かめ（聞いていなければ null）
 
 import { type ReactNode, useState } from "react"
-import { freeTitle, titlesIn } from "../../../core/entries"
+import { freeTitle, titlesIn } from "../../../core/entry-titles"
 import type { AnyEntryRef } from "../../../core/folders"
 import { useCatalog, useReadState } from "../../../ui/store-context"
 import { useAllowedOn } from "../../../ui/view-hooks"

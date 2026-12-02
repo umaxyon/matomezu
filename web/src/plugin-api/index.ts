@@ -38,31 +38,8 @@ export { type Clipboard, type ClipboardUse, NO_CLIP_DATA, NO_CLIPBOARD, OTHER_HO
 export { HEX, isLight, PALETTE } from "../core/color"
 export type { CoreCatalog, ItemProps } from "../core/core-catalog"
 export { pageType } from "../core/core-catalog"
-export type {
-  ActionContext,
-  ActionDef,
-  Declined,
-  Destination,
-  NoRecipient,
-  Payload,
-  PayloadSender,
-  Received,
-  ReceiverDestination,
-  ReceiverPayload,
-  Receives,
-  RecordOf,
-  RecordRead,
-  Undelivered,
-  WorkroomDestination,
-  WorkroomPayload,
-} from "../core/def/action"
-export {
-  ANY_PAGE_TYPE,
-  isReceiverPayload,
-  NO_CONTROL_CENTER,
-  PAYLOAD_ASSETS_MAX,
-  UNDELIVERED_ARGS,
-} from "../core/def/action"
+export type { ActionContext, ActionDef, Declined, RecordOf, RecordRead } from "../core/def/action"
+export { ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../core/def/action"
 export type { AnnotationDef } from "../core/def/annotation"
 export type { EnumDef, EnumValueDef } from "../core/def/enum"
 export type {
@@ -91,6 +68,20 @@ export type { LibraryAppearanceDef } from "../core/def/library-appearance"
 export type { PageTypeDef } from "../core/def/page-type"
 export { slideIsBackground } from "../core/def/page-type"
 export type { PaperDef } from "../core/def/paper"
+export type {
+  Destination,
+  NoRecipient,
+  Payload,
+  PayloadSender,
+  Received,
+  ReceiverDestination,
+  ReceiverPayload,
+  Receives,
+  Undelivered,
+  WorkroomDestination,
+  WorkroomPayload,
+} from "../core/def/payload"
+export { isReceiverPayload, PAYLOAD_ASSETS_MAX, UNDELIVERED_ARGS } from "../core/def/payload"
 export type { PermissionDef, PermissionInput } from "../core/def/permission"
 export {
   NO_STATE,
@@ -112,7 +103,8 @@ export {
 export type { SystemFolderDef } from "../core/def/system-folder"
 export type { TextColorDef } from "../core/def/text-color"
 export type { ThemeDef } from "../core/def/theme"
-export { freeTitle, IN_BACKYARD, NO_NAME, TITLE_TAKEN } from "../core/entries"
+export { IN_BACKYARD } from "../core/entries"
+export { freeTitle, NO_NAME, TITLE_TAKEN } from "../core/entry-titles"
 export { enumValuesOf } from "../core/enum"
 export type { BackyardEntry, BinderFolder, BookFolder, EntryRef, Folder, PageMeta, WorkKey } from "../core/folders"
 // 書庫ホームとゴミ箱の id（どのマシンでも同じ）
