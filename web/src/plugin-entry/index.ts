@@ -12,6 +12,7 @@ import type {} from "../plugins"
 export type {
   AnswerSheet,
   Axis,
+  BackyardBookEdit,
   BodyColumn,
   CaptionBodyLayout,
   CaptionBodyProps,
@@ -75,6 +76,7 @@ export {
   adaptPage,
   addPageIn,
   adminWorkroom,
+  adminWorkroomIn,
   aiPlacedOf,
   aiPlacedOfPage,
   aiUiText,
@@ -248,6 +250,7 @@ export {
   unpinPage,
   wholeScrapOf,
   widenForCaption,
+  withBackyardBook,
   withWorkerBook,
   wordLinksOf,
   workerBookReadsOf,

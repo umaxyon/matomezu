@@ -1,0 +1,71 @@
+/* ステージいっぱいの入れ物（中を上下にスクロールする） */
+.notes {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  cursor: default;
+}
+/* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（クエスチョン・マークダウンの文書と同じ） */
+.column {
+  box-sizing: border-box;
+  max-width: 880px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px 28px 32px;
+  border-inline: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+  background: var(--theme-paper);
+}
+.empty {
+  color: color-mix(in srgb, var(--theme-text) 60%, transparent);
+}
+.day + .day {
+  margin-top: 20px;
+}
+.date {
+  margin: 0 0 6px;
+  font-size: 1.05em;
+  font-weight: 600;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+}
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* ストーリーの名前と、その下に字下げした行 */
+.group {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.group > .lines {
+  padding-left: 1.6em;
+  font-weight: normal;
+}
+/* 行 1 つ: 頭に半券、続けて文。押すとチケットを開く */
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+button.line {
+  cursor: pointer;
+}
+button.line:hover {
+  background: color-mix(in srgb, var(--theme-accent) 10%, transparent);
+}
+.stub {
+  flex: none;
+  display: inline-flex;
+  align-self: center;
+  color: var(--theme-accent);
+}

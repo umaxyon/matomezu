@@ -114,9 +114,9 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 		t.Fatalf("pages in two books = %v", got)
 	}
 	// 一覧が対象なら、全部のブックと、書庫ホーム・ゴミ箱を先にした、書庫ホーム・ゴミ箱・フォルダの全部（起動したときに足したシステムフォルダも）と、最後にバックヤード
-	if got := folders(step("@matomezu/base:book-create", `{"title":"N"}`, nil)); len(got) < 6 || !slices.Equal(got[:5], []string{"b1", "b2", "f1", storage.HomeID, storage.TrashID}) ||
-		!slices.Equal(slices.Sorted(slices.Values(got[5:len(got)-1])), slices.Sorted(slices.Values(append([]string{"d1", "d2"}, documentsOf(t, hub)...)))) ||
-		got[len(got)-1] != ticketsHistoryYard {
+	if got := folders(step("@matomezu/base:book-create", `{"title":"N"}`, nil)); len(got) < 5+len(builtinYards) || !slices.Equal(got[:5], []string{"b1", "b2", "f1", storage.HomeID, storage.TrashID}) ||
+		!slices.Equal(slices.Sorted(slices.Values(got[5:len(got)-len(builtinYards)])), slices.Sorted(slices.Values(append([]string{"d1", "d2"}, documentsOf(t, hub)...)))) ||
+		!endsWithYards(got) {
 		t.Fatalf("a list action = %v", got)
 	}
 }
@@ -155,7 +155,7 @@ func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
 			t.Fatalf("a page of a settings bulk = %s", p)
 		}
 	}
-	if got := ids(names.Folders); len(got) < 2 || !slices.Equal(got[:2], []string{storage.HomeID, storage.TrashID}) || got[len(got)-1] != ticketsHistoryYard {
+	if got := ids(names.Folders); len(got) < 2 || !slices.Equal(got[:2], []string{storage.HomeID, storage.TrashID}) || !endsWithYards(got) {
 		t.Fatalf("the folders of a settings bulk = %v", got)
 	}
 	mixed := inputs(settings, step("@matomezu/base:page-update", `{"title":"x"}`, &engine.On{Page: "p1"}))

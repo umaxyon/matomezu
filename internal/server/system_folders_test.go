@@ -17,6 +17,14 @@ import (
 // ticketsHistoryYard は、base の tickets-history のバックヤードの行の id（起動したときに足す。一覧のアクションには、フォルダの全部の後ろに渡す）
 const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
 
+// builtinYards は、ビルトインが定義するバックヤードの行の id（base の tickets-history と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
+var builtinYards = []string{ticketsHistoryYard, "library-backyard-@matomezu/taskboard:project-info"}
+
+// endsWithYards は、フォルダの並び got が、ビルトインのバックヤードで終わるか
+func endsWithYards(got []string) bool {
+	return len(got) >= len(builtinYards) && slices.Equal(got[len(got)-len(builtinYards):], builtinYards)
+}
+
 func documentsOf(t *testing.T, h *Hub) []string {
 	t.Helper()
 	ids := []string{}
@@ -41,8 +49,8 @@ func documentsRef(t *testing.T, h *Hub) string {
 	return refs
 }
 
-// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメントとワークルーム、画像のプラグインの画像）
-const baseSystemFolders = 3
+// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメントとワークルーム、画像のプラグインの画像、タスクボードのプロジェクト情報）
+const baseSystemFolders = 4
 
 // systemFolderRow は、/api/data の folders の、システムフォルダの行 1 つ（中身の無い物）
 var systemFolderRow = regexp.MustCompile(`\{"id":"([^"]+)","folder":\{"folderRole":"folder","id":"[^"]+","systemFolder":"[^"]+","lineup":\[\]\},"version":\d+\},?`)

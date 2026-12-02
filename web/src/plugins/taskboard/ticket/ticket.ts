@@ -19,11 +19,10 @@ export const VOLUMES = ["none", "xs", "s", "m", "l", "xl"] as const
 export const VOLUME_DEFAULT = "none"
 export const RELEASE_NOTE_MAX = 100
 // リリースノートの状態: ticket-complete で完了したチケットだけが持つ。未記入（pending）か、書いた 1 行（written）。完了のレーンから出すと外れる
-export const RELEASE_NOTE = z.union([
+const RELEASE_NOTE = z.union([
   z.strictObject({ state: z.literal("pending") }),
   z.strictObject({ state: z.literal("written"), text: z.string().trim().min(1).max(RELEASE_NOTE_MAX) }),
 ])
-export type ReleaseNote = z.output<typeof RELEASE_NOTE>
 
 const TICKET_RECORD = z.strictObject({
   id: z.string().min(1),

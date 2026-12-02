@@ -8,10 +8,11 @@ import { type PerformedIn, performIn, permittedIn, type World } from "../../web/
 import { checkRecords, RECORDS_MAX, REMOVED, withCounters, withRecords } from "../../web/src/core/records"
 import { BUILTIN } from "../../web/src/plugins"
 import { assemble, defineBuiltin, type Plugin } from "../../web/src/store/plugin"
-import { OFF_CATALOG } from "../support"
+import { libraryWith, OFF_CATALOG } from "../support"
 
 const CARD = "@ex/rec:card"
 const CENTER = "@ex/rec:center"
+const LIBRARY_CENTER = "@ex/rec:library-center" // 書庫が対象のアクション library-card を置いたコントロールセンター
 const NOTE_ID = "@ex/rec:note" as never
 const title = "@matomezu/base:Language" as never
 
@@ -157,6 +158,26 @@ const NOTE_CARD = action("note-card", {
     }
   }) as never,
 })
+// 書庫が対象で、writes に書いた番号を振る種類（カード）に番号付きのカードを 1 枚作る（書庫は変えない）
+const LIBRARY_CARD = action("library-card", {
+  target: "library",
+  permissionScope: "unknown",
+  readsSubjects: () => [CARD],
+  writes: [CARD],
+  args: z.strictObject({ label: z.string() }),
+  run: ((
+    now: unknown,
+    args: { label: string },
+    ctx: { newId(): string; numberOf(subject: string, scope: string): number },
+  ) => {
+    const card = ctx.newId()
+    return {
+      next: now,
+      others: [{ subject: CARD, id: card, record: { id: card, label: args.label, no: ctx.numberOf(CARD, "all") } }],
+      result: {},
+    }
+  }) as never,
+})
 const EX = {
   id: "@ex/rec",
   subjects: [SUBJECT, NOTES],
@@ -234,6 +255,28 @@ test("writes に書いた番号を振る種類にも、宛先の種類のアク�
   const second = run(apply(empty, first), "card-add", { label: "b" }, undefined, ["c3"])
   expect(second).toMatchObject({ ok: true, records: [{ id: "c3", record: { no: 2 } }] })
   expect(() => run(empty, "note-card", { label: "a", of: NOTE })).toThrow(/E136/)
+})
+
+test("書庫が対象のアクションも、writes に書いた番号を振る種類の番号を受け取り、進めた番号はその種類の表に返る", () => {
+  // 書庫が対象のアクションを置いたコントロールセンターで組む（ほかのテストの組は変えない）
+  const ex = {
+    ...EX,
+    actions: [...(EX as unknown as { actions: unknown[] }).actions, LIBRARY_CARD],
+    controlCenters: [{ id: LIBRARY_CENTER, actions: [LIBRARY_CARD.id], subjects: [CARD, NOTE] }],
+  }
+  const libraryCatalog = assemble([...BUILTIN, defineBuiltin(ex as never)], [], LIBRARY_CENTER).catalog.core
+  const inLibrary = (world: World, id: string, args: unknown, newIds?: string[]) =>
+    performIn(world, `@ex/rec:${id}`, args, undefined, {
+      ...ctx(newIds),
+      catalog: libraryCatalog,
+      controlCenter: LIBRARY_CENTER,
+    })
+  const home = { ...empty, ...libraryWith([]) }
+  const first = inLibrary(home, "library-card", { label: "a" })
+  expect(first).toMatchObject({ ok: true, records: [{ subject: CARD, id: "c1", record: { no: 1 } }] })
+  expect(first.ok && first.counters).toEqual({ [CARD]: { all: 2 } })
+  const second = inLibrary(apply(home, first), "library-card", { label: "b" }, ["c2"])
+  expect(second).toMatchObject({ ok: true, records: [{ id: "c2", record: { no: 2 } }] })
 })
 
 test("同じ入力なら同じ結果（番号も）", () => {
@@ -695,14 +738,14 @@ test("コントロールセンターが writes の種類を許していなけれ
   expect(ask("card-many-notes", listed)).toMatchObject({ ok: false, reason: "not-allowed" })
 })
 
-test("定義の組の確かめ: writes が種類でない・宛先そのもの・書庫が対象で番号を振る種類、別のプラグインの種類を宛先か writes にする、ロックの切り替えが writes を持つ、は error", () => {
+test("定義の組の確かめ: writes が種類でない・宛先そのもの、別のプラグインの種類を宛先か writes にする、ロックの切り替えが writes を持つ、は error", () => {
   const broken = (actions: ActionDef[]) => () =>
     assemble([...BUILTIN, defineBuiltin({ ...EX, actions } as never)], [], CENTER)
   const w = (id: string, over: Record<string, unknown>) => action(id, { run: (() => null) as never, ...over })
   expect(broken([w("a", { writes: ["@ex/rec:nothing"] })])).toThrow(/E056/)
   expect(broken([w("a", { writes: [CARD] })])).toThrow(/E057/)
   expect(broken([w("a", { target: NOTE_ID, writes: [CARD] })])).not.toThrow()
-  expect(broken([w("a", { target: "library", writes: [CARD] })])).toThrow(/E059/)
+  expect(broken([w("a", { target: "library", writes: [CARD] })])).not.toThrow()
   expect(broken([w("a", { writes: ["@matomezu/base:mail"] })])).toThrow(/E058/)
   expect(broken([w("a", { target: "@matomezu/base:mail", writes: [] })])).toThrow(/E058/)
   expect(broken([w("a", { writes: [NOTE_ID], lockSwitch: true })])).toThrow(/E060/)
