@@ -116,7 +116,20 @@ export const SEARCH_CLOSE = kit.defineCommand({
   when: opened,
 })
 
-// 今の当たりを置き換えて、次の当たりへ移る（今の当たりが無いか、もう当たりでなければ、置き換えずに次の当たりへ移るだけ）
+// 今の当たりのページが置き換えを持たない（検索の edit の無いプレゼンテーション。HTML のページなど）か
+function currentUnreplaceable(ctx: CommandContext): boolean {
+  const search = searchOf(ctx)
+  if (search === NO_STATE || search.current === "none") return false
+  const at = search.current.page
+  const searchable = searchableOf(
+    ctx.catalog,
+    within(ctx).find(p => p.id === at),
+  )
+  return searchable !== "none" && !searchable.edit
+}
+
+// 今の当たりを置き換えて、次の当たりへ移る（今の当たりが無いか、もう当たりでなければ、置き換えずに次の当たりへ移るだけ）。
+// 今の当たりが置き換えを持たないページにある間は押せない（「全部置換」は、置き換えを持つページだけを替える）
 export const SEARCH_REPLACE_ONE = kit.defineCommand({
   id: "search-replace-one",
   title: "Replace one",
@@ -135,6 +148,7 @@ export const SEARCH_REPLACE_ONE = kit.defineCommand({
     if (next !== "none" && next.page !== hereId(ctx)) a.openPage(next.page)
   },
   when: opened,
+  enabled: ctx => !currentUnreplaceable(ctx),
 })
 
 // 範囲の当たりを全部置き換える（範囲がブック全体なら全部のページ。同じ処理の中で行うので、元に戻す 1 回で全部戻る）

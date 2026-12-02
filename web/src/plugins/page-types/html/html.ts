@@ -11,7 +11,8 @@ import { kit } from "./kit"
 const HTML_FIELD =
   "The page's document, in HTML (a whole document or just the body). It is drawn as wide as the page's paper (A4 portrait: 794px) and grows down as long as it is. " +
   "No scripts run, and nothing is loaded from outside: script, iframe, object, embed, link, meta, base and form elements and on… attributes are dropped. " +
-  "Put the CSS in style elements or attributes, and pictures as inline SVG or data: images. Links to http, https and mailto open in a new tab, and #… links go to that place in the document"
+  "Put the CSS in style elements or attributes, and pictures as inline SVG or data: images. Links to http, https and mailto open in a new tab, and #… links go to that place in the document. " +
+  "When printed, it is cut into sheets between lines; CSS break-before / break-after: page starts a new sheet there, and break-inside: avoid keeps an element on one sheet when it fits"
 
 // HTML のプレゼンテーション: ステージに紙を置かない。
 // 探せる（base の検索）: 探すのは描いた文書の見える字（head と style の中は除く）。置き換えはしない（AI 書きのタイプ）

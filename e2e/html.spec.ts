@@ -148,7 +148,7 @@ test("右クリックで HTML のページのメニューが出る", async ({ pa
   await expect(page.getByRole("menuitem", { name: "ページの設定" })).toBeVisible()
 })
 
-test("枠の中で押したキーも効く: Mod+F で検索を開き、当たりは枠の中で光る。枠の上のホイールで紙がスクロールする", async ({
+test("枠の中で押したキーも効く: Mod+F で検索を開き、当たりは枠の中で光り、1 つ置換は押せない。枠の上のホイールで紙がスクロールする", async ({
   page,
 }) => {
   await page.goto(BOOK_SCREEN_URL)
@@ -166,6 +166,9 @@ test("枠の中で押したキーも効く: Mod+F で検索を開き、当たり
     )
   await expect.poll(() => lit("matomezu-search")).toBe(1)
   await expect.poll(() => lit("matomezu-search-current")).toBe(1)
+  // 当たりが HTML のページにある間は、1 つ置換を押せない
+  await page.keyboard.press("ControlOrMeta+h")
+  await expect(dialog.getByRole("button", { name: "1 つ置換" })).toBeDisabled()
   await page.keyboard.press("Escape")
   const top = (await iframe.boundingBox())!.y
   const box = (await iframe.boundingBox())!
