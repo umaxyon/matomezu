@@ -62,7 +62,7 @@ export const NO_ANSWER: unique symbol = Symbol("no answer")
 const answerOf = (catalog: CoreCatalog, page: ItemPage) => catalog.pageTypes.get(page.type)?.answer
 
 // 答え answer が、ページ page の今の問いに合わない理由（合えば null。答えの形を書いていないタイプのページなら、その旨）
-export function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null {
+function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null {
   const def = answerOf(catalog, page)
   if (!def) return `page ${page.id} takes no answer`
   if (answer !== undefined && !def.schema.safeParse(answer).success)

@@ -15,8 +15,8 @@ const LIST_ICON = (
   </svg>
 )
 
-export const LIST_ITEM_UI = { view: ListView, icon: LIST_ICON, contextMenus: [ROW_CONTEXT] } as const
-export const LIST_DIALOG_VIEWS = {
+const LIST_ITEM_UI = { view: ListView, icon: LIST_ICON, contextMenus: [ROW_CONTEXT] } as const
+const LIST_DIALOG_VIEWS = {
   [LIST_ADD_DIALOG.id]: AddListDialog,
   [LIST_EDIT_DIALOG.id]: EditListDialog,
   [ROW_ADD_DIALOG.id]: AddRowDialog,

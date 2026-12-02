@@ -9,7 +9,3 @@ export interface TextColorDef extends TextColorExtras {
   color: string // #rrggbb
   aiDescription: string // AI に見せる、役割の意味（英語）
 }
-
-export function defineTextColor<const T extends TextColorDef>(def: T): T {
-  return def
-}

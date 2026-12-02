@@ -10,7 +10,3 @@ export interface BackyardDef extends BackyardExtras {
   // 中に新しいブックを、持ち主でないプラグインのアクションも作れるか（書いた物だけ。無ければ持ち主のアクションだけが作る。止めるのは持ち主の認可ステップ）
   othersMakeBooks?: true
 }
-
-export function defineBackyard<const Id extends string>(def: BackyardDef & { id: Id }): BackyardDef & { id: Id } {
-  return def
-}

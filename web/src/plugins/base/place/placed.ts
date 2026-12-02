@@ -71,7 +71,7 @@ export function stretchOf(catalog: CoreCatalog, item: string): Stretch | typeof 
 export const PLACE_OFFSET: Point = { x: 16, y: 12 }
 
 // 機能台帳に無いアイテム（プラグインを外したなど）の形の大きさ（データに w・h が無いとき）
-export const UNKNOWN_SIZE: Size = { w: 64, h: 64 }
+const UNKNOWN_SIZE: Size = { w: 64, h: 64 }
 
 // 形の定義が無い（機能台帳に無いか、形でないアイテム）
 export const NO_SHAPE_DEF = "none"

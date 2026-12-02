@@ -20,9 +20,9 @@ export interface Place {
 }
 
 // 倍率・ずらす量などの書き換えをまとめる間（ms。紙をずらしている間に何度も書き換えない）
-export const REPLACE_AFTER = 300
+const REPLACE_AFTER = 300
 
-export const browserPlace: Place = {
+const browserPlace: Place = {
   search: () => window.location.search,
   index: () => {
     const state: unknown = window.history.state

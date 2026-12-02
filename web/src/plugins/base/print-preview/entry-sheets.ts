@@ -56,11 +56,7 @@ function backgroundCovered<S extends Omit<PrintSheets, "filled">>(catalog: CoreC
 export type MeasuredSheets = ReadonlyMap<string, number | "pending">
 
 // ステージエントリの並び entry の各ページの印刷区画。measured にあるページは、測った数（1 列）
-export function pageSheetsOf(
-  catalog: CoreCatalog,
-  entry: StageLineup,
-  measured: MeasuredSheets = new Map(),
-): PageSheets[] {
+function pageSheetsOf(catalog: CoreCatalog, entry: StageLineup, measured: MeasuredSheets = new Map()): PageSheets[] {
   return pagesOf(entry).flatMap(page => {
     const paper = paperSize(catalog, page)
     // 測るページは測った数（測っている途中と、測って何も無ければ並べない）

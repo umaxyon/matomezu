@@ -30,7 +30,7 @@ const FRAME = {
 }
 
 // 枠の中の点（枠の左上が 0, 0、右下が 1, 1）
-export const PointSchema = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
+const PointSchema = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
 
 // 線・楕円・長方形の枠の太さ（px）の既定と上限
 export const DEFAULT_STROKE_WIDTH = 1

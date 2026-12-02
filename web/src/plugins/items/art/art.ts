@@ -18,7 +18,7 @@ export const ART_TOKENS = [
   { id: kit.name("art-text"), fallback: "text" }, // キャプションと、色の無いスティックマン
 ] as const
 
-export const ArtPropsSchema = z.strictObject({
+const ArtPropsSchema = z.strictObject({
   caption: z.string().default(""),
   color: ColorSchema.optional(), // 絵の色（代表色の名前か #rrggbb。無ければテーマの絵の色）
 })

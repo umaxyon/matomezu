@@ -120,12 +120,6 @@ export function anchorElementIn(stage: string, id: string): { view: Element; el:
   return view && el ? { view, el } : null
 }
 
-// 描いている場所のステージの中で、id のアンカーが付いた要素を探す関数（ステージの中で描いているときだけ見つかる）
-export function useAnchorElement(): (id: string) => Element | null {
-  const stage = useContext(Context)?.stage
-  return useCallback((id: string) => (stage === undefined ? null : (anchorElementIn(stage, id)?.el ?? null)), [stage])
-}
-
 interface StandContext {
   stage: string
   anchors: Anchors
@@ -351,7 +345,7 @@ function RevealRequested({ ctx }: { ctx: StandContext }) {
 }
 
 // 物の要素 found（要素とアンカーの id）を、ステージの表示領域 view の中で囲む Revealable に見えるようにと頼んでから、まとめて囲む四角（base の左上から。無ければ null）
-export function revealedRect(base: Element, view: Element, found: readonly { el: Element; id: string }[]): Rect | null {
+function revealedRect(base: Element, view: Element, found: readonly { el: Element; id: string }[]): Rect | null {
   for (const { el, id } of found) revealAround(el, view, id)
   return (
     measureIn(

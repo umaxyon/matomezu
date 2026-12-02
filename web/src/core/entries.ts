@@ -220,7 +220,7 @@ export function clashedSystemFolder(library: Library, clashes: readonly string[]
 
 // フォルダ f の直下で、名前が重ならないように数えるか（ゴミ箱・読めない物のフォルダ・バックヤードの直下は、名前が重なってよい。ゴミ箱の中のフォルダの直下は数える。
 // バックヤードのブックは、持ち主のプラグインが名前でなくキーで引く）。重なりを確かめる titleClashes と、重なりに番号を付ける withFreeTitles の両方が、これで決める
-export const keepsTitlesApart = (f: Folder): boolean =>
+const keepsTitlesApart = (f: Folder): boolean =>
   f.folderRole !== "trash" && f.folderRole !== "backyard" && !isUnreadableRole(f.folderRole)
 
 // 書庫 library で、直下に同じ名前が重なっている書庫ホーム・フォルダ・ブック・バインダの id（keepsTitlesApart の物だけ。名前は naming で引く）
@@ -294,7 +294,7 @@ export function withFreeTitles(library: Library, naming: Naming): { next: Librar
 }
 
 // 書庫 library に足りないシステムフォルダの印（機能台帳 catalog に定義が在り、ゴミ箱の外に行が無い物。印の順）
-export function missingSystemFolders(library: Library, catalog: CoreCatalog): string[] {
+function missingSystemFolders(library: Library, catalog: CoreCatalog): string[] {
   const outside = new Set(
     Object.values(library.folders).flatMap(f => {
       const mark = systemFolderOf(f)

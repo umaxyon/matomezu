@@ -5,7 +5,7 @@ import { NO_DRAG_EDGE, NOT_DRAGGING, type PointerDrag, usePointerDrag } from "..
 import type { Pane } from "../panes"
 
 // ドラッグ中の様子: 掴んだペイン、ポインタの位置（画面の座標）、掴んだ所の見出しの左上からの距離、もう片方のペインの上か
-export interface PaneDrag {
+interface PaneDrag {
   pane: Pane
   x: number
   y: number

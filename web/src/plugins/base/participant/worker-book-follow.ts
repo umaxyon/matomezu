@@ -110,7 +110,7 @@ export const workClosedReadsOf = (catalog: CoreCatalog): readonly string[] => [
 ]
 
 // 読み口 read から、種類 subject の作業のレコード record が閉じているか（種類が workClosed を持たなければ閉じていない）
-export function workClosedOf(catalog: CoreCatalog, read: RecordReader, subject: string, record: unknown): boolean {
+function workClosedOf(catalog: CoreCatalog, read: RecordReader, subject: string, record: unknown): boolean {
   const def = catalog.subjects.get(subject)
   return def?.workClosed?.(record, narrowed(read, def.workClosedReads ?? [])) ?? false
 }

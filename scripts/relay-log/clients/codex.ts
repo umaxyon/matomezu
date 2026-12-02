@@ -16,8 +16,8 @@ import {
   type Usage,
 } from "../types"
 
-export type ContentPart = { type: string; text?: string; [key: string]: unknown }
-export type Tool = { type?: string; name?: string; tools?: Tool[]; [key: string]: unknown }
+type ContentPart = { type: string; text?: string; [key: string]: unknown }
+type Tool = { type?: string; name?: string; tools?: Tool[]; [key: string]: unknown }
 // input の項目。message・additional_tools・custom_tool_call・custom_tool_call_output・function_call など
 export type Item = {
   type: string
@@ -150,13 +150,13 @@ export function tokens(u: Usage) {
 // ---- スレッドと事実 ----
 
 // 会話の糸は thread-id のヘッダー。親の糸の thread-id はセッションの session-id と同じ
-export function threadOf(headers: Headers): string {
+function threadOf(headers: Headers): string {
   const thread = headers.get("thread-id")
   return !thread || thread === headers.get("session-id") ? MAIN_THREAD : thread
 }
 
 // Codex のサブエージェント（spawn_agent など）と AI 間メッセージの事実は取り出さない（空を返す）
-export const factsOf = (_item: unknown): ItemFacts => ({
+const factsOf = (_item: unknown): ItemFacts => ({
   spawns: [],
   started: [],
   returns: [],
@@ -213,7 +213,7 @@ const outputText = (output: unknown) =>
     : asText(output)
 
 // usage の attribution.items.<項目の id>.<種類> を、項目の id ごとのトークンに
-export function attributionOf(usage: Usage): Map<string, Omit<ItemTokens, "parts">> {
+function attributionOf(usage: Usage): Map<string, Omit<ItemTokens, "parts">> {
   const items = new Map<string, Omit<ItemTokens, "parts">>()
   for (const [key, value] of Object.entries(usage)) {
     const m = key.match(/^attribution\.items\.(.+)\.(input_tokens|cached_tokens|cache_write_tokens)$/)

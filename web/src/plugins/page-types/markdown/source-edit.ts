@@ -4,7 +4,7 @@
 // 続けて書いた物は 1 つの画面の履歴の段にまとめる（書いている間 Writing）。間が WRITING_PAUSE_MS 空く・書く所を動かす・テキストFormから出る・送れない・ほかから原文が変わると、次は別の画面の履歴の段
 import { onlyPlace } from "./page-fields"
 
-export type SourceFields = { text: string } | { find: string; replace: string }
+type SourceFields = { text: string } | { find: string; replace: string }
 export type SourceEdit = { kind: "same" } | { kind: "send"; fields: SourceFields } | { kind: "conflict" }
 
 // 変わった所: base の [start, end) が draft の [start, draftEnd) になった（前後の同じ字は除く）

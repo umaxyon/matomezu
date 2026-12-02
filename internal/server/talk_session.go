@@ -1,11 +1,11 @@
 package server
 
 // ターンの始まりと会話のセッションの結びつけ: AI が join の link に渡した使い捨ての uuid は、AI の会話の記録に残る。
-// UserPromptSubmit のフックが、記録から拾った uuid の形の文字列を常駐に送ると、link が合う参加者にセッション id を結ぶ（Codex など、MCP の呼び出しがセッション id を運ぶ AI は、join のときに結ばれている）。
+// ターンの始まりの AI のフック（Claude Code・Codex の UserPromptSubmit、opencode のプラグインの prompt のフックなど）が、記録から拾った uuid の形の文字列を常駐に送ると、link が合う参加者にセッション id を結ぶ（Codex など、MCP の呼び出しがセッション id を運ぶ AI は、join のときに結ばれている）。
 // 結ばれたセッションに受け入れ済みで「参加しました」をまだ伝えていない参加者がいれば、フックが利用者に見える形で伝える（伝えたと常駐だけが持つ参加者の記録に印を付けるので、MCP の返事に添える知らせとは二重にならない）。
 //
-// host（AI のプログラムのプロセス id）が添えてあれば、先に、同じプロセス id の参加者にそのセッション id を結び直す（Claude Code の /clear のあと、
-// 会話のセッション id は変わるが、MCP とフックの親の Claude Code のプロセスは変わらない。新しい会話の記録には link が無いので、記録からは結べない）。
+// host（AI のプログラムのプロセス id）が添えてあれば、先に、同じプロセス id の参加者にそのセッション id を結び直す（Claude Code の /clear のあとなど、
+// 会話のセッション id は変わるが、MCP とフックの親の AI のプログラムのプロセスは変わらない。新しい会話の記録には link が無いので、記録からは結べない）。
 //
 //	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread"}
 //	  chatThread は、この会話を動かすチャットスレッドの id（分かる AI だけ。どちらの形でも、結ばれた参加者に覚える。NoteChatThread）

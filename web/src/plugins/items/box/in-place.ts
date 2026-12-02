@@ -56,7 +56,7 @@ export interface Writing {
 }
 
 // ページ page で、ステージ stage がその場で書いている所（書いていなければ null）
-export function writingIn(page: ItemPage, stage: { editing: string; selection: readonly string[] }): Writing | null {
+function writingIn(page: ItemPage, stage: { editing: string; selection: readonly string[] }): Writing | null {
   const { editing, selection } = stage
   if (selection.length !== 1) return null
   const only = selection[0] as string

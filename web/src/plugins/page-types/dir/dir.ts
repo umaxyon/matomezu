@@ -12,7 +12,6 @@ import { pageFieldsInput } from "./page-fields"
 import { dirPrintSheets } from "./print"
 import { DIR_TOOLS } from "./tools"
 
-// ディレクトリ構成図のキーの範囲（このプレゼンテーションで描いている間に探す）
 // 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプとスクラップボックス）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
@@ -23,6 +22,7 @@ const BACKGROUND_ITEMS = [
   "@matomezu/scrap:shape-scrap-box",
 ] as const
 
+// ディレクトリ構成図のキーの範囲（このプレゼンテーションで描いている間に探す）
 export const DIR_KEY_SCOPE = kit.defineKeyScope({ id: "dir", title: "Directory", commandsFrom: "stage" })
 
 // ディレクトリ構成図のプレゼンテーション: 紙の上に、根のフォルダから下の中身を並べて描く。カレントのステージがこれで描いている間は、自分のキーの範囲を探す
