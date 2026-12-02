@@ -1,6 +1,6 @@
 // 利用者の設定のフック
 import { type ReactNode, useState } from "react"
-import { NO_NAME } from "../../../core/entries"
+import { NO_NAME } from "../../../core/entry-titles"
 import { type Settings, userSetting } from "../../../core/settings"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"

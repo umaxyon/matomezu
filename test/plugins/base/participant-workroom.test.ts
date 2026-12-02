@@ -1,9 +1,16 @@
-// 参加ダイアログと参加者リストの見方: 引き継げるワークルーム（空室か、いる参加者が生きていないワークルーム）と、名前が使われているか、画面に出すモデル、ワークルームの行
+// 参加ダイアログと参加者リストの見方: 引き継げるワークルーム（空室か、いる参加者が生きていないワークルーム）と、名前が使われているか、受け入れのダイアログの判断（joinChoice）、画面に出すモデル、ワークルームの行
 
 import { expect, test } from "bun:test"
 import { shownModel } from "../../../web/src/plugins/base/participant/live"
 import { isAdminParticipant, NO_OCCUPANT, workroomRows } from "../../../web/src/plugins/base/participant/rows"
-import { nameInUse, occupantOf, takeable } from "../../../web/src/plugins/base/participant/workroom"
+import {
+  joinChoice,
+  NO_SUBMIT,
+  nameInUse,
+  occupantOf,
+  START_NEW,
+  takeable,
+} from "../../../web/src/plugins/base/participant/workroom"
 
 const room = (id: string, name: string) => ({ id, name, bird: "inko", createdAt: "t" }) as never
 const joined = (id: string, workroom: string) => ({ id, state: "joined", workroom }) as never
@@ -45,4 +52,48 @@ test("ワークルームの行は、ワークルームごとにいる参加者�
   ])
   expect(rooms3[0]?.admin).toBe(true)
   expect([people[0], people[1]].map(p => isAdminParticipant(p as never, "r1"))).toEqual([true, false])
+})
+
+// 受け入れのダイアログの判断の入力: 桜（r1）は生きている参加者のワークルーム、梅（r2）と松（r3）は引き継げる
+const choose = (over: Partial<Parameters<typeof joinChoice>[0]>) =>
+  joinChoice({
+    mode: "new",
+    rooms,
+    quiet: [rooms[1], rooms[2]] as never,
+    name: "",
+    chosen: undefined,
+    allowedNew: true,
+    allowedAccept: true,
+    ...over,
+  })
+
+test("新しく始めるとき: 使われていない名前なら、OK を押せて、そのまま新しく始める", () => {
+  const c = choose({ name: " 竹 " })
+  expect(c).toEqual({ inUse: false, sameQuiet: undefined, ready: true, submit: START_NEW })
+})
+
+test("新しく始めるとき: 空の名前・生きている参加者のワークルームの名前・行えない受け入れでは、OK を押せない", () => {
+  expect(choose({ name: "  " }).ready).toBe(false)
+  const used = choose({ name: "桜" })
+  expect(used.inUse).toBe(true)
+  expect(used.ready).toBe(false)
+  expect(choose({ name: "竹", allowedNew: false }).ready).toBe(false)
+})
+
+test("新しく始めるとき: 引き継げるワークルームの名前なら、OK で、引き継ぐか消して新しく始めるかを確かめる", () => {
+  const c = choose({ name: "梅" })
+  expect(c.inUse).toBe(false)
+  expect(c.sameQuiet?.id).toBe("r2")
+  expect(c.ready).toBe(true)
+  expect(c.submit).toEqual({ confirm: rooms[1] as never, discardable: true })
+})
+
+test("引き継ぐとき: 一覧で選んでいれば、OK で、引き継ぐかを確かめる（消すは選べない）。選んでいないか行えなければ、OK を押せない", () => {
+  const c = choose({ mode: "takeover", chosen: rooms[2] as never, name: "桜" })
+  expect(c.ready).toBe(true)
+  expect(c.submit).toEqual({ confirm: rooms[2] as never, discardable: false })
+  const none = choose({ mode: "takeover" })
+  expect(none.ready).toBe(false)
+  expect(none.submit).toBe(NO_SUBMIT)
+  expect(choose({ mode: "takeover", chosen: rooms[2] as never, allowedAccept: false }).ready).toBe(false)
 })

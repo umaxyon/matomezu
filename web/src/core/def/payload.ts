@@ -1,0 +1,97 @@
+// matomezu ペイロード: レコードが対象のアクションが送る 1 通の、送り先・中身・届けられないときの扱いと、レシーバーが受ける 1 通と届かなかった結果の形
+
+import { z } from "zod"
+
+// ワークルームの送り先: 名前が workroom のワークルームの AI。
+// participant（参加者の id）を書けば、その参加者が今そのワークルームに入っているときだけ届く（入れ替わった別の AI には届かない）
+export interface WorkroomDestination {
+  workroom: string
+  participant?: string
+}
+
+// レシーバーの送り先: レシーバーのアクション receiver（定義に receives を書いた、レコードが対象のアクションの id）を、レコード on に行う。on を省けば、レコードを作る形で行う
+export interface ReceiverDestination {
+  receiver: string
+  on?: string
+}
+
+// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。省けばこのホスト
+interface AtHost {
+  hostId?: string
+}
+
+// matomezu ペイロードの送り先: どこかのホストの、ワークルームか、レシーバー
+export type Destination = (WorkroomDestination | ReceiverDestination) & AtHost
+
+// 送り先に届けられないときの扱い: refuse はアクションバルクごと断り、skip はその 1 通を送らないだけにする（送らなかったことは返さない）。
+// このホストの中の送り先にだけ書ける（ほかのホストに届いたかは、バルクを書いたあとに分かるので）
+export type NoRecipient = "refuse" | "skip"
+
+// 届けられないときに、バルクを止めるか（noRecipient）、送ったあとで届かなかった結果の先に知らせるか（undelivered。id が要る）。どちらか一方だけ書ける。
+// ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても知らせない
+type WhenUndelivered<To> =
+  | { to: To & { hostId?: undefined }; noRecipient?: NoRecipient; undelivered?: never }
+  | { to: To & AtHost; noRecipient?: never; undelivered?: never }
+  | { to: To & AtHost; noRecipient?: never; undelivered: ReceiverDestination }
+
+// レコードが対象のアクションが送る matomezu ペイロード 1 通。送り手は行った者で、ここには書かない。
+// 返せるのは、行う者が利用者か、ワークルームに入っている AI か、レシーバーを行うペアリングしたホストのときだけ（ペアリングしたホストの送り手は受けた 1 通の送り手）。常駐は、アクションバルクが通ったときだけ送る。
+// 利用者が画面で行ったアクションが送った物には、利用者の頼みの印が付く（常駐が利用者として行うアクションは送れない）。
+// 届けられないとき（ワークルーム宛てなら、参加の確定したほかの参加者がいない・AI ラリーの上限を超える。レシーバー宛てなら、段数の上限を超える）、
+// noRecipient が refuse（省いたとき）ならバルクごと断り（no-recipient・rally-limit・hop-limit）、skip ならその 1 通を送らないだけにする。
+// undelivered を書いた 1 通は、バルクを止めずに送り、届かなかったら（このホストで届けられない・ほかのホストが受けない・つながらない・答えが無い・
+// ワークルーム宛てなら承認待ちのまま終わった）、そのレシーバー（receives が "undelivered"）に届かなかった結果（Undelivered）を送り手と同じ者で行う
+export type Payload = WorkroomPayload | ReceiverPayload
+
+// ワークルームの AI への 1 通: 文 text（AI に見せる英語。利用者の言語に合わせない）。
+// replyReceiver を書けば、受けた AI は send_message の replyTo でこの 1 通に 1 回だけ返事でき、返事はそのレシーバーに届く（返事を受けるのは、送ったこのホスト）。
+// id は封筒の id（run が ctx.newId で振る）で、undelivered を書くなら要る（届かなかった結果に載る）
+export type WorkroomPayload = WhenUndelivered<WorkroomDestination> & {
+  id?: string
+  text: string
+  replyReceiver?: ReceiverDestination
+}
+
+// レシーバーへの 1 通: 引数 args（レシーバーの args の形で確かめる）。id は封筒の id（run が ctx.newId で振る。届かなかった結果とレシーバーの ctx.received に載る）。
+// assets は添えるアセットの id（PAYLOAD_ASSETS_MAX まで）: ほかのホストへ送るなら、受けるホストがレシーバーを行う前にこのホストから取る（取れなければ届かなかった 1 通）。
+// レシーバーが断ったときも、届かなかった 1 通になる
+export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
+  id: string
+  args: unknown
+  assets?: readonly string[]
+}
+
+// レシーバーへの 1 通が添えられるアセットの数の上限（常駐の封筒の上限と同じ）
+export const PAYLOAD_ASSETS_MAX = 10
+
+export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
+
+// レシーバーが受けた 1 通の、送り手（利用者か、ワークルームの AI〈ワークルームの名前〉か、常駐〈届かなかった結果。いつもこのホストの常駐〉）。
+// hostId は、ほかのホストから届いた物だけが持つ、そのペアリングしたホストの id（そのホストへ返すには、レシーバーが hostId をレコードに残し、このホストの利用者か AI のアクションで送る）
+export type PayloadSender =
+  | { kind: "user"; hostId?: string }
+  | { kind: "ai"; workroom: string; hostId?: string }
+  | { kind: "matomezu" }
+
+// レシーバーの run が受ける、届いた 1 通: 封筒の id・送り手・返事なら返した元の封筒の id・送ったプラグイン（そのレシーバーを名指した 1 通を返したアクションのプラグインの id）
+export interface Received {
+  envelope: string
+  from: PayloadSender
+  inReplyTo?: string
+  plugin: string
+}
+
+// 行ったバルクが送る matomezu ペイロード 1 通: run が返した物に、それを返したアクションのプラグインの id を core が添える（常駐が封筒に載せ、受けるレシーバーの Received.plugin になる）
+export type SentPayload = Payload & { readonly plugin: string }
+
+// 届かなかった結果（receives が "undelivered" のレシーバーの引数）: 届かなかった封筒の id・理由・AI への説明
+export const UNDELIVERED_ARGS = z.object({ envelope: z.string(), reason: z.string(), detail: z.string().optional() })
+export type Undelivered = z.infer<typeof UNDELIVERED_ARGS>
+
+// レシーバーの印: messages は matomezu ペイロードと AI の返事を受け、undelivered は届かなかった結果を受ける
+export type Receives = "messages" | "undelivered"
+
+// レシーバーに送ってよいプラグイン: own は同じプラグインだけ、プラグインの id の並びは、その並びと同じプラグイン、any はどのプラグインでも。
+// 送ったプラグインは、そのレシーバーを名指した 1 通（送り先・返事を受けるレシーバー・届かなかった結果の先）を返したアクションのプラグイン。
+// ほかのホストから届いた物は、さらに利用者がそのホストからのレシーバー宛ての 1 通を受ける（receiverPayloads）にしたときだけ届く
+export type ReceivesFrom = "own" | readonly string[] | "any"

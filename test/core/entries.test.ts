@@ -1,7 +1,8 @@
 // フォルダの中身の並びを読む計算: エントリの置き場所・同じ名前・バックヤードの行（動かす・ゴミ箱に出し入れするのは base。test/plugins/base/library-moves.test.ts）
 
 import { describe, expect, test } from "bun:test"
-import { aiBackyardBooksOf, canHold, isWithin, placeOf, titleClashes, withFreeTitles } from "../../web/src/core/entries"
+import { aiBackyardBooksOf, canHold, isWithin, placeOf } from "../../web/src/core/entries"
+import { titleClashes, withFreeTitles } from "../../web/src/core/entry-titles"
 import {
   backyardIdOf,
   type Folder,

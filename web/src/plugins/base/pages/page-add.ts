@@ -18,7 +18,7 @@ import {
 } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { GROW_CHOICES, ORIENTATIONS } from "../../../core/def/paper"
-import { freeTitle } from "../../../core/entries"
+import { freeTitle } from "../../../core/entry-titles"
 import { translate } from "../../../core/i18n/i18n"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"

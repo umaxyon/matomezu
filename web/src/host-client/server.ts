@@ -17,8 +17,8 @@
 import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
 import { BROKEN, namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
+import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/library-settle"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
-import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/unreadable"
 import type { Warning } from "../core/warnings"
 import type {
   BrowserCode,

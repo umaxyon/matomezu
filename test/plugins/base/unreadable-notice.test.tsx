@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { UNREADABLE_ID } from "../../../web/src/core/folders"
-import type { UnreadableNotice } from "../../../web/src/core/unreadable"
+import type { UnreadableNotice } from "../../../web/src/core/library-settle"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
 import { LIBRARY_FOLDER } from "../../../web/src/plugins/base/library/state"

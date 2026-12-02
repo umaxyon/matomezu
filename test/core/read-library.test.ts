@@ -1,6 +1,6 @@
 // 置き場所から読んだままの行を、機能台帳で読んだ書庫（readLibrary）: ブックの中はブックの読み方のまま、ブックの外のページとバインダも表に残す
 import { expect, test } from "bun:test"
-import { checkBooks, checkOutsidePages, readLibrary } from "../../web/src/core/book"
+import { checkBooks, checkOutsidePages, readLibrary } from "../../web/src/core/book-read"
 import { HOME_ID } from "../../web/src/core/folders"
 import { treeHolds } from "../../web/src/core/folders-tree"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"

@@ -1,6 +1,7 @@
 // 書庫の画面から、名前を決めるダイアログ: フォルダを作る（アクション folder-create）と、エントリの名前を変える（アクション entry-rename）
 import { type ReactNode, useState } from "react"
-import { placeOf, titleOf } from "../../../core/entries"
+import { placeOf } from "../../../core/entries"
+import { titleOf } from "../../../core/entry-titles"
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useCatalog, useReadState } from "../../../ui/store-context"

@@ -1,5 +1,5 @@
 // ドラッグで落とした先に同じ名前の物が在るときの確かめ: 番号を付けて動かすか・上書きして動かすか・やめるか。動かすと印刷の設定が既定に戻るなら、その行も出す
-import { titleOf } from "../../../core/entries"
+import { titleOf } from "../../../core/entry-titles"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useReadState } from "../../../ui/store-context"

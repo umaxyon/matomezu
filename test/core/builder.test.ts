@@ -1,7 +1,7 @@
 // 機能台帳が組み立てるブックの形: タイプが選んだアイテム・設定の項目・プレゼンテーションから作り、選んでいないものは受け付けない
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { checkBooks, restoreBooks } from "../../web/src/core/book"
+import { checkBooks, restoreBooks } from "../../web/src/core/book-read"
 import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import { BUILTIN } from "../../web/src/plugins"

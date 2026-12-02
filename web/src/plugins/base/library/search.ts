@@ -1,6 +1,6 @@
 // 書庫の画面の検索: 名前に言葉 query を含む物（フォルダ・ブック・バインダ・ページ）を、書庫ホームから下へ並びの順に探す。ゴミ箱の物は出ない
 
-import { type Naming, titleOf } from "../../../core/entries"
+import { type Naming, titleOf } from "../../../core/entry-titles"
 import { HOME_ID, type Library } from "../../../core/folders"
 import { entriesIn } from "../utils/entries-in"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./outline"
