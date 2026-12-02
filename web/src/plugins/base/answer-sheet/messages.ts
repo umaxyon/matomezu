@@ -3,6 +3,7 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const ANSWER_SHEET_MESSAGES = defineMessages({
   "Answer sheet": { en: "Answer sheet", ja: "アンサーシート" },
+  Questions: { en: "Questions", ja: "質問" },
   "Open an answer sheet": { en: "Open an answer sheet", ja: "アンサーシートを開く" },
   "Answer a question": { en: "Answer a question", ja: "クエスチョンのページに答える" },
   "Settle an answer sheet": { en: "Settle an answer sheet", ja: "アンサーシートをサブミットか答えずに閉じる" },

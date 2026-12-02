@@ -44,14 +44,25 @@ function worker(): Worker | "none" {
 type Read = { of: string; text: string; document: MarkdownDocument }
 
 export function useMarkdownDocument(text: string, of: string): MarkdownDocument {
+  return useMarkdownRead(text, of).document
+}
+
+// 読んだ物と、読んだ原文（読み直しを待つ間は、渡した原文より古い。読んだ物の位置は、この原文の位置）
+export interface MarkdownRead {
+  text: string
+  document: MarkdownDocument
+}
+
+// useMarkdownDocument と同じく読み、読んだ原文も返す（描いた字の位置を、ページの今の原文の位置と照らすときに使う）
+export function useMarkdownRead(text: string, of: string): MarkdownRead {
   const [by, setBy] = useState<ParsedBy>(() => (worker() === "none" ? "here" : "worker"))
   const [read, setRead] = useState<Read>(() => ({ of, text, document: parseMarkdown(text) }))
   // 読む物が替わったら、その場で読み直す
   const now = read.of === of ? read : { of, text, document: parseMarkdown(text) }
   if (now !== read) setRead(now)
   const deferred = useDeferredValue(text)
-  const here = useMemo(
-    () => (by === "here" && deferred !== now.text ? parseMarkdown(deferred) : now.document),
+  const here = useMemo<MarkdownRead>(
+    () => (by === "here" && deferred !== now.text ? { text: deferred, document: parseMarkdown(deferred) } : now),
     [by, deferred, now],
   )
   // 返りを待っている頼みの id（待っていなければ idle）
@@ -80,5 +91,5 @@ export function useMarkdownDocument(text: string, of: string): MarkdownDocument 
     asked.current = id
     w.postMessage({ id, text } satisfies ParseRequest)
   }, [by, text, now])
-  return by === "here" ? here : now.document
+  return by === "here" ? here : now
 }

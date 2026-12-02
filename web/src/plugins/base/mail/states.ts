@@ -1,6 +1,6 @@
 // 郵便のプラグイン状態の宣言: 行き先を開いた郵便の行き先の物（鳥を連れてきている間だけ持つ）と、郵便箱の画面の選んでいる郵便・タブ
 import { kit } from "../kit"
-import type { MailboxTab } from "./inbox"
+import { FIRST_TAB, type MailboxTab } from "./inbox"
 
 export interface BirdVisit {
   mail: string // 行き先を開いた郵便の id
@@ -15,11 +15,11 @@ export const MAIL_BIRD_VISIT = kit.definePluginStateOf<BirdVisit>()({ id: "mail-
 // 郵便箱の画面で選んでいる郵便の id（送信箱のタブではレターの id。郵便箱の画面を描くスクリーン 1 枚ごと。読み直すと消える。値が無い・今のタブに無い・消えた郵便なら、選んでいないのと同じ）
 export const MAILBOX_PICKED = kit.definePluginStateOf<string>()({ id: "mailbox-picked", scope: "screen" })
 
-// 郵便箱の画面のタブ（質問・AI・人・送信箱。スクリーン 1 枚ごと。読み直すと消える。値が無ければ AI）
+// 郵便箱の画面のタブ（受信トレイの区分か送信箱。スクリーン 1 枚ごと。読み直すと消える。値が無ければ AI の区分）
 export const MAILBOX_TAB = kit.definePluginStateOf<MailboxTab>()({
   id: "mailbox-tab",
   scope: "screen",
-  default: "ai",
+  default: FIRST_TAB,
 })
 
 export const MAIL_STATES = [MAIL_BIRD_VISIT, MAILBOX_PICKED, MAILBOX_TAB] as const

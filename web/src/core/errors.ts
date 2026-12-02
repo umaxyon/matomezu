@@ -177,6 +177,7 @@ export const ERRORS = {
   E422: "the server could not do {request} for browsers: {status}",
   E423: "this window cannot read the file {path} of the plugin {plugin}",
   E424: "could not read the file {path} of the plugin {plugin}: {status}",
+  E425: "pageType {id}: annotations.texts names {field}, which is not a string field in its fields",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

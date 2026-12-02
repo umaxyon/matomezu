@@ -161,3 +161,43 @@ test("肌色を選ぶと、一覧の字をその肌色で書いて覚え、設�
   await expect(tone).toHaveValue("medium")
   await expect(tone.locator("option")).toHaveCount(6)
 })
+
+test("1 行の入力Form の 😀 は右の端の少し内側の縦の真ん中に出る。translate のあるダイアログでも、😀 とパネルは入力Form に付く", async ({
+  page,
+}) => {
+  await page.goto(BOOK_SCREEN_URL)
+  await pickFooterMenuTool(page, "データ")
+  const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
+  await page.mouse.click(paper.x + 120, paper.y + 120)
+  await page
+    .locator("[data-item]")
+    .filter({ has: page.locator("[data-empty]") })
+    .dblclick()
+  const dialog = page.getByRole("dialog", { name: "データの編集" })
+  await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
+  // translate のあるダイアログ（窓に固定して置く物は、そのダイアログを基準に置かれる）
+  await dialog.evaluate(d => {
+    ;(d as HTMLElement).style.translate = "60px 30px"
+  })
+  const field = dialog.getByLabel("列の名前").first()
+  await field.focus()
+  // 入力Form の補助のボタンの並びはダイアログの最後に置く（前のは装飾の帯の 😀）
+  const button = dialog.getByRole("button", { name: "絵文字", exact: true }).last()
+  const sits = async () => {
+    const f = (await field.boundingBox())!
+    const b = (await button.boundingBox())!
+    expect(b.x + b.width).toBeLessThan(f.x + f.width)
+    expect(b.x + b.width).toBeGreaterThan(f.x + f.width - 10)
+    expect(b.y + b.height / 2).toBeCloseTo(f.y + f.height / 2, 0)
+  }
+  await expect(button).toBeVisible()
+  await sits()
+  await page.keyboard.press("Control+;")
+  const pop = page.getByRole("dialog", { name: "絵文字" })
+  await expect(pop).toBeVisible()
+  const f = (await field.boundingBox())!
+  const p = (await pop.boundingBox())!
+  expect(p.x).toBeCloseTo(f.x, 0)
+  // 下に入らなければ上に開く
+  expect(p.y >= f.y + f.height || p.y + p.height <= f.y).toBe(true)
+})

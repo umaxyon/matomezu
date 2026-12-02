@@ -20,7 +20,7 @@ import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { QUESTION_MAIL, type QuestionMailProps } from "./question-mail"
 import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
-export { QUESTION_MAIL } from "./question-mail"
+export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
 declare module "../../../core/catalog" {
