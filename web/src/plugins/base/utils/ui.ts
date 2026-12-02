@@ -1,7 +1,5 @@
 // プラグインに公開する共通の処理のうち見た目の物（フックなど）: ここで書き出した物は、プラグイン API の入口 matomezu/ui からそのまま出る
 
-import { isMac } from "../../../ui/keys"
-
 export { type MarqueeText, NO_MARQUEE, useArrivalMarquee } from "./arrival-marquee"
 export { Band } from "./Band"
 export { BookIcon, BookOpenIcon } from "./book-icons"
@@ -16,6 +14,7 @@ export { HelpButton } from "./HelpButton"
 export { IconButton } from "./IconButton"
 export { ChevronIcon, LineIcon, TrashIcon } from "./icon"
 export { MaxButton } from "./MaxButton"
+export { modPressed } from "./mod-pressed"
 export { useOpenDialogInRecentStage } from "./open-dialog-in-recent-stage"
 export { Panel } from "./Panel"
 export { PaperFrame } from "./PaperFrame"
@@ -32,6 +31,3 @@ export { type DragEdge, NO_DRAG_EDGE, NOT_DRAGGING, type PointerDrag, usePointer
 export { useResize } from "./useResize"
 export { useRowSlide } from "./useRowSlide"
 export { NO_MOTION, useZoomMotion } from "./useZoomMotion"
-
-// 選択に足す・外すクリックの修飾キー Mod（Mac は Cmd、ほかは Ctrl。キーの書き方の Mod と同じ）を押しているか
-export const modPressed = (e: { ctrlKey: boolean; metaKey: boolean }): boolean => (isMac() ? e.metaKey : e.ctrlKey)

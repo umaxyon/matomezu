@@ -20,11 +20,11 @@ import { useOpenedAnnotations, usePerformOrToast } from "../utils/annotation-hoo
 import rows from "../utils/PanelRows.module.css"
 import { shownTime } from "../utils/shown-time"
 import { useOpenedPages } from "../utils/useOpenedPages"
-import { Withdraw } from "../utils/Withdraw"
 import { listedOf } from "./listed"
 import styles from "./Outbox.module.css"
 import { listedPages } from "./rows"
 import { ANNOTATION_ICON } from "./slots"
+import { Withdraw } from "./Withdraw"
 
 const ROW_CHARS = 20 // 行に出す、文の始めの字数
 

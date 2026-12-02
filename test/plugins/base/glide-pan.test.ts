@@ -1,6 +1,6 @@
-// 紙を急ぎ目になめらかにずらす（plugins/base/utils/glide-pan.ts）: コマごとに少しずつずらし、合計は頼んだ量にきっちりなる。また呼ぶと前の動きは止まる
+// 紙を急ぎ目になめらかにずらす（plugins/base/stand/glide-pan.ts）: コマごとに少しずつずらし、合計は頼んだ量にきっちりなる。また呼ぶと前の動きは止まる
 import { expect, test } from "bun:test"
-import { type GlideClock, glidePan } from "../../../web/src/plugins/base/utils/glide-pan"
+import { type GlideClock, glidePan } from "../../../web/src/plugins/base/stand/glide-pan"
 
 // 頼まれたコマを、時刻を 16ms ずつ進めながら順に回す時計
 function fakeClock(still = false) {

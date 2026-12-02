@@ -1,4 +1,5 @@
-// ほかのホストの行の中身: ペアリングしたホストのレコードに、常駐だけが持つ様子（つながっているか・出す名前など）をホスト id で重ねる
+// ほかのホストの行の中身: ペアリングしたホストのレコードに、常駐だけが持つ様子（つながっているか・出す名前など）をホスト id で重ねる。
+// ホスト id から見せる鍵の印（shownHostKey）も置く
 import type { PairedHost } from "./pairing"
 
 // 常駐だけが持つ様子（base の PeerLive）の、行に使う所
@@ -41,3 +42,15 @@ export const staleIds = (rows: readonly HostRow<unknown>[], now: number): string
 
 // 番地:ポートの番地だけ（IPv6 の角括弧も外す）
 export const ipOf = (addr: string): string => addr.slice(0, addr.lastIndexOf(":")).replace(/^\[|\]$/g, "")
+
+// 鍵の印に見せる桁数（ホスト id の頭から）
+const SHOWN_DIGITS = 16
+
+// 鍵の印: ホスト id の頭 16 桁を大文字で 4 桁ずつ区切り、続きがあることを … で示す（例 7F3A 91C2 0B5E D4A8 …）
+export const shownHostKey = (hostId: string): string =>
+  `${(
+    hostId
+      .slice(0, SHOWN_DIGITS)
+      .toUpperCase()
+      .match(/.{1,4}/g) ?? []
+  ).join(" ")} …`

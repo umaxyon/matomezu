@@ -55,6 +55,9 @@ export function birdColors(bird: Bird, paletteId?: string): BirdColors {
   return BIRD_PALETTES.find(p => p.id === paletteId)?.colors ?? BIRD_ORIGINAL[bird]
 }
 
+// 鳥 bird の元の配色の id
+export const originalPalette = (bird: Bird): string => BIRD_PALETTES.find(p => p.bird === bird)?.id ?? ""
+
 // 配色の名前の文言の鍵（画面に出すときは t() を通す）
 export const PALETTE_TITLES = {
   "tsunagidori-green": "Tsunagidori Green",
