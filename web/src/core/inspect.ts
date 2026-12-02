@@ -20,7 +20,7 @@ import {
 } from "./def/action"
 import type { ControlCenterDef } from "./def/control-center"
 import type { PageTypeDef } from "./def/page-type"
-import type { PageWhere, PermissionQuery, PlaceEntry, PlaceFolder, RecordRef } from "./def/permission"
+import type { PageWhere, PermissionQuery, PlaceEntry, PlaceFolder, ReferredRecord } from "./def/permission"
 import type { SubjectDef } from "./def/subject"
 import { type Folder, type PageMeta, pageMetaOf } from "./folders"
 import { bookMetaFrom } from "./folders-books"
@@ -78,7 +78,7 @@ export type Query =
       where?: Where
       actor: Actor
       // レコードが対象のアクションの宛先のレコード（作るなら none）と、そのレコードが指すほかのレコード。認可ステップは record があるときに見る
-      record?: { record: unknown; refs: readonly RecordRef[] }
+      record?: { record: unknown; refs: readonly ReferredRecord[] }
       // ブックの中でなく、ページそのもので問うときのページ（ブックの外のページか、ブックの外のバインダの中のページか、作るページ）。認可ステップには kind "page" で問い、
       // ブック・ページ・アノテーションが対象のアクションを使えるかは、そのページのタイプで決める
       page?: AskedPage
