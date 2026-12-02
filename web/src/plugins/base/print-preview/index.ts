@@ -141,9 +141,11 @@ export const PRINT_PREVIEW_OPEN = kit.defineCommand({
 })
 
 // 印刷: 印刷プレビューの間は、並べた印刷区画を刷る（印刷ダイアログ。測っている途中と、並べる物が無い間は押せない）。
+// 刷ってもブックは変えないので、ビジターの窓でも刷れる（出さないと Mod+P がブラウザのふつうの印刷に流れ、画面がそのまま刷られる）。
 // 編集している間は、印刷プレビューを開く（すぐには刷らない）
 export const PRINT = kit.defineCommand({
   id: "print",
+  shownToVisitors: true,
   title: "Print",
   run: (ctx, a) => {
     if (ctx.stage.mode === "edit") openPreview(ctx, a)
