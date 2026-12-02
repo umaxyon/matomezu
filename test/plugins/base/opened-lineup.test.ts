@@ -1,4 +1,4 @@
-// ステージで開いている物の並びで変わる事（base/page-tabs/opened-lineup.ts）: 並び・削除を出すか・バインダの設定の確定で行うアクション
+// ステージで開いている物の並びで変わる事（base/pages/opened-lineup.ts）: 並び・削除を出すか・バインダの設定の確定で行うアクション
 
 import { expect, test } from "bun:test"
 import type { BinderEntry } from "../../../web/src/core/schema/book"
@@ -7,7 +7,7 @@ import {
   NO_LINEUP,
   openedLineup,
   showsPageDelete,
-} from "../../../web/src/plugins/base/page-tabs/opened-lineup"
+} from "../../../web/src/plugins/base/pages/opened-lineup"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../web/src/store/commands/def"
 import { SLIDE, testBinder, testBook, testPage } from "../../lineup"
 

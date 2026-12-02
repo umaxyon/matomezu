@@ -11,7 +11,7 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useIrreversibleNote } from "../library/useIrreversibleNote"
 import { BINDER_REMOVE } from "../pages/binders"
-import type { BinderSettingsArgs } from "."
+import type { BinderSettingsArgs } from "./commands"
 
 export function BinderDeleteDialog({ args, onClose }: DialogProps<BinderSettingsArgs>) {
   const t = useMessages(kit)

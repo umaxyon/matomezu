@@ -1,4 +1,4 @@
-// ページの紙・向き・伸びるか: page-add で決め、page-update であとから変える（plugins/base/page-tabs）
+// ページの紙・向き・伸びるか: page-add で決め、page-update であとから変える（plugins/base/pages）
 
 import { expect, test } from "bun:test"
 import { z } from "zod"

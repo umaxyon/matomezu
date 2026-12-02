@@ -19,7 +19,7 @@ import { useReadNaming } from "../library/hooks"
 import { useCreatePage } from "../library/useCreatePage"
 import type { PAGE_ADD } from "../pages/page-add"
 import { nextPageTitle, type PaperPlace } from "../pages/pages"
-import type { NewPageDialogArgs } from "."
+import type { NewPageDialogArgs } from "./commands"
 import { useAddPage } from "./useAddPage"
 
 // ページを作る先が無いときの値

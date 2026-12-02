@@ -21,7 +21,7 @@ import { ENTRY_RENAME } from "../library/entry-move"
 import { useIrreversibleNote } from "../library/useIrreversibleNote"
 import { BINDER_REMOVE, BINDER_UPDATE } from "../pages/binders"
 import { TextField } from "../text/TextField"
-import type { BinderSettingsArgs } from "."
+import type { BinderSettingsArgs } from "./commands"
 import { binderSettingsSteps, NO_LINEUP, openedLineup } from "./opened-lineup"
 import { PaperFields } from "./PaperFields"
 
