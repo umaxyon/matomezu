@@ -13,6 +13,7 @@ import {
   type RecordRef,
   useRecordOpener,
 } from "../record-open/hooks"
+import { EmojiText } from "../text/EmojiText"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { highlightParts } from "./highlight"
 import { useWideSearch } from "./hooks"
@@ -184,11 +185,13 @@ function Marked({ text, words }: { text: string; words: string }) {
         p.hit ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: 同じ文字の並びの中の位置で見分ける
           <mark key={i} className={styles.hit}>
-            {p.text}
+            <EmojiText text={p.text} />
           </mark>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: 同じ文字の並びの中の位置で見分ける
-          <span key={i}>{p.text}</span>
+          <span key={i}>
+            <EmojiText text={p.text} />
+          </span>
         ),
       )}
     </>

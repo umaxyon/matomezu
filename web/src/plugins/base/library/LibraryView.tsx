@@ -20,6 +20,8 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
+import { TextField } from "../text/TextField"
 import { SplitHandle } from "../utils/SplitHandle"
 import { ChooseBand } from "./ChooseBand"
 import {
@@ -287,7 +289,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                 else setQuery(typed.trim())
               }}
             >
-              <input
+              <TextField
                 className={controlClass}
                 aria-label={t("Search by name")}
                 placeholder={t("Search by name")}
@@ -577,7 +579,10 @@ function TreeNode({
               ) : (
                 <RowIcon row={row} className={styles.icon} open={open} />
               )}
-              <span className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}>{name}</span>
+              <OneLineText
+                className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+                text={name}
+              />
             </button>
           </div>
           {open && <TreeRows folder={row.id} depth={depth + 1} handlers={handlers} />}

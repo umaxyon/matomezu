@@ -237,7 +237,7 @@ test("キーの範囲は定義（KeyScopeDef）で機能台帳に並び、題名
   expect(instance.catalog.store.keyScopes.get("@matomezu/tree:tree")?.title).toBe("@matomezu/tree:Tree")
   expect(thrown(make([scope, scope]))).toEqual(["E001"])
   expect(thrown(make([{ id: "k:panel", title: "k:Panel" }]))).toEqual(["E074"])
-  expect(Object.keys(BASE_KEY_SCOPES)).toEqual(["global", "stage", "dialog", "menu", "picker", "screen"])
+  expect(Object.keys(BASE_KEY_SCOPES)).toEqual(["global", "stage", "dialog", "menu", "picker", "screen", "text"])
 })
 
 test("ステージを持たないスクリーンがカレントなら、キーはそのスクリーンに向く（ブックスクリーンが後ろにあっても）", () => {

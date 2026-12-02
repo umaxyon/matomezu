@@ -15,7 +15,7 @@ import {
   useRecords,
 } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
-import { ActionButton, controlClass, Dialog, Field, Form, Problem, SideTabs, Switch } from "../../base/ui"
+import { ActionButton, controlClass, Dialog, Field, Form, Problem, SideTabs, Switch, TextField } from "../../base/ui"
 import { kit } from "../kit"
 import { NO_DONE_LANE, PREFIX_PATTERN, PROJECT, PROJECT_NAME_MAX, STORY_PREFIX_PATTERN, sameName } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
@@ -140,9 +140,8 @@ function Settings({
             <div className={styles.section} hidden={tab !== "general"}>
               <Field label={t("Project name")} aside={nameMissing && <Required text={t("Required")} />}>
                 {id => (
-                  <input
+                  <TextField
                     id={id}
-                    type="text"
                     className={controlClass}
                     aria-invalid={nameMissing}
                     maxLength={PROJECT_NAME_MAX}
@@ -162,9 +161,8 @@ function Settings({
                 }
               >
                 {id => (
-                  <input
+                  <TextField
                     id={id}
-                    type="text"
                     className={`${controlClass} ${styles.prefixInput}`}
                     aria-invalid={prefixMissing || prefixTaken}
                     placeholder={t("Up to 3 letters and a hyphen")}
@@ -184,9 +182,8 @@ function Settings({
                 }
               >
                 {id => (
-                  <input
+                  <TextField
                     id={id}
-                    type="text"
                     className={`${controlClass} ${styles.prefixInput}`}
                     aria-invalid={storyPrefixMissing || storyPrefixTaken}
                     placeholder={t("One letter")}

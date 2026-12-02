@@ -5,18 +5,21 @@ import type { CommandId } from "../../../core/catalog"
 import { useKeyLabel } from "../../../ui/keys"
 import styles from "./Tip.module.css"
 
-// side は吹き出しを出す側（既定は下。画面の下の端に近い物は上に出す）。align はそろえる端（既定は右端。画面の左の端に近い物は左端）。command を渡すと、そのコマンドに効いているキー（右クリックのメニューと同じ名前）を題の右に添える
+// side は吹き出しを出す側（既定は下。画面の下の端に近い物は上に出す）。align はそろえる端（既定は右端。画面の左の端に近い物は左端）。command を渡すと、そのコマンドに効いているキー（右クリックのメニューと同じ名前）を題の右に添える。
+// lineView は行 1 つの描き方（既定は字のまま。データの文字（ワークルームの名前など）の行は、呼ぶ側が EmojiText で描かせる）
 export function Tip({
   text,
   side = "below",
   align = "end",
   command,
+  lineView = line => line,
   children,
 }: {
   text: string // 改行で行を分ける
   side?: "below" | "above"
   align?: "end" | "start"
   command?: CommandId
+  lineView?: (line: string) => ReactNode
   children: ReactNode
 }) {
   return (
@@ -27,7 +30,7 @@ export function Tip({
           {text.split("\n").map((line, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: 行は題から作り直すだけで、並べ替えない
             <span key={i} className={styles.line}>
-              {line}
+              {lineView(line)}
             </span>
           ))}
         </span>

@@ -1,7 +1,10 @@
 // 利用者の設定 2 つ（プロジェクトの並びと、出しているタスクボード）を読み、変えるフック。変えられるか（コントロールセンターが変えさせない項目でないか）を先に問い、変えられなければ押せなくする。
 // 設定の値はコマンド settings-set で書く（ステージの無いスクリーンでは、そのスクリーンで行う）
-import { useAllowed, useCommand, useUserSetting } from "../../../plugin-api/ui"
+import { useUserSetting } from "../../../plugin-api/ui"
+import { useChangeUserSettings } from "../../base/ui"
 import { PROJECT_ORDER, SHOWN_PROJECTS } from "./user-settings"
+
+const BOARD_SETTINGS = [PROJECT_ORDER.id, SHOWN_PROJECTS.id]
 
 const stringList = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.every(v => typeof v === "string") ? value : undefined
@@ -15,15 +18,15 @@ export interface BoardSettings {
 }
 
 export function useBoardSettings(): BoardSettings {
-  const set = useCommand("@matomezu/base:settings-set")
-  const orderAllowed = useAllowed("@matomezu/base:settings-set", { settings: [PROJECT_ORDER.id] }).ok
-  const shownAllowed = useAllowed("@matomezu/base:settings-set", { settings: [SHOWN_PROJECTS.id] }).ok
+  const order = stringList(useUserSetting(PROJECT_ORDER.id)) ?? []
+  const shown = stringList(useUserSetting(SHOWN_PROJECTS.id))
+  const { canChange, set } = useChangeUserSettings(BOARD_SETTINGS)
   return {
-    order: stringList(useUserSetting(PROJECT_ORDER.id)) ?? [],
-    shown: stringList(useUserSetting(SHOWN_PROJECTS.id)),
-    canChange: set.enabled && orderAllowed && shownAllowed,
+    order,
+    shown,
+    canChange,
     setOrder: (ids, pinShown) =>
-      set.run({ [PROJECT_ORDER.id]: [...ids], ...(pinShown ? { [SHOWN_PROJECTS.id]: [...pinShown] } : {}) }),
-    setShown: ids => set.run({ [SHOWN_PROJECTS.id]: [...ids] }),
+      set({ [PROJECT_ORDER.id]: [...ids], ...(pinShown ? { [SHOWN_PROJECTS.id]: [...pinShown] } : {}) }),
+    setShown: ids => set({ [SHOWN_PROJECTS.id]: [...ids] }),
   }
 }

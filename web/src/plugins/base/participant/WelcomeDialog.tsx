@@ -5,6 +5,7 @@ import type { DialogProps } from "../../../ui/plugin"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { AdminCrown } from "./AdminCrown"
 import { BirdFaceView } from "./BirdFaceView"
 import { asBird } from "./birds"
@@ -30,7 +31,9 @@ export function ParticipantWelcomeDialog({ args, onClose }: DialogProps<{ partic
               <BirdFaceView bird={bird} {...(room?.palette ? { palette: room.palette } : {})} size={56} />
             </AdminCrown>
           ) : null}
-          <p className={styles.name}>{t("{name} joined", { name: room ? room.name : who.ai })}</p>
+          <p className={styles.name}>
+            <EmojiText text={t("{name} joined", { name: room ? room.name : who.ai })} />
+          </p>
           <dl className={styles.welcomeFacts}>
             <dt>{t("Model")}</dt>
             <dd>{shownModel(who, live[who.id])}</dd>

@@ -2,11 +2,14 @@
 import { type ReactNode, useState } from "react"
 import { NO_NAME } from "../../../core/entries"
 import { type Settings, userSetting } from "../../../core/settings"
+import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
-import { useSettings } from "../../../ui/view-hooks"
+import { useAllowed, useSettings } from "../../../ui/view-hooks"
 import { Notice } from "../dialog-host/Confirm"
 import { kit } from "../kit"
+import { SETTINGS_SET } from "./actions"
+import { SETTINGS_SET_COMMAND } from "./commands"
 import { AVATAR, lacksUserName, NO_AVATAR, USER_NAME } from "./user-settings"
 
 // 利用者名（設定カテゴリ「全体」の項目「ユーザー名」の、空でない値。無ければ NO_NAME で、出す側が「あなた」と出す）
@@ -39,4 +42,18 @@ export function useUserNameGuard(): { guard: (patch: Settings, go: () => void) =
     <Notice message={t("Enter a user name")} close={t("Close")} onClose={() => setTold(false)} />
   ) : null
   return { guard, notice }
+}
+
+// 利用者の設定の項目 ids を変える口: 変えられるか（コマンド settings-set を行えて、コントロールセンターが ids のどれも変えさせない項目にしていないか）と、
+// 変える関数 set（patch は項目の id → 値。null は既定に戻す。settings-set と同じで、1 回で書く）。変えられなければ set は何もしない
+export function useChangeUserSettings(ids: readonly string[]): { canChange: boolean; set: (patch: Settings) => void } {
+  const command = useCommand(SETTINGS_SET_COMMAND.id)
+  const allowed = useAllowed(SETTINGS_SET.id, { settings: ids }).ok
+  const canChange = command.enabled && allowed
+  return {
+    canChange,
+    set: patch => {
+      if (canChange) command.run(patch)
+    },
+  }
 }

@@ -1,5 +1,6 @@
 // 伝言を書く所の部品（AI に伝えるスタンドで使う）: 文のテキストForm
 import { useEffect, useLayoutEffect, useRef } from "react"
+import { TextArea } from "../text/TextField"
 import { NOTE_TEXT_KEY_SCOPE } from "."
 import styles from "./NoteForm.module.css"
 
@@ -41,7 +42,7 @@ export function GrowingText({
     return () => cancelAnimationFrame(frame)
   }, [autoFocus])
   return (
-    <textarea
+    <TextArea
       ref={ref}
       className={styles.text}
       rows={4}

@@ -7,6 +7,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useAllowed } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { AvatarDialog } from "./AvatarDialog"
 import { AvatarView } from "./AvatarView"
 import { SETTINGS_SET } from "./actions"
@@ -31,7 +32,7 @@ export function GeneralHead() {
           <AvatarView asset={avatar} size={40} />
         </button>
         <button type="button" className={styles.name} disabled={!enabled} onClick={show}>
-          {name === NO_NAME ? t("You") : name}
+          <OneLineText className={styles.nameText} text={name === NO_NAME ? t("You") : name} />
         </button>
         <ActionButton disabled={!enabled} onClick={show}>
           {t("Change")}

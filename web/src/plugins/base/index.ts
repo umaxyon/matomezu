@@ -340,7 +340,16 @@ import {
   type WIDE_STAGE,
 } from "./stage"
 import { REVEAL_REQUEST_STATES, type REVEALING_STATE } from "./stand"
-import { TEXT_COLORS, THEME_TEXT_COLORS_CHECK, USER_TEXT_COLORS } from "./text"
+import {
+  EMOJI_SET,
+  EMOJI_SET_NOTO,
+  TEXT_ASSIST_OPEN,
+  TEXT_ASSIST_STATE,
+  TEXT_COLORS,
+  THEME_TEXT_COLORS_CHECK,
+  USER_EMOJI_SET,
+  USER_TEXT_COLORS,
+} from "./text"
 import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
 import { HAND_TOOL, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
@@ -585,8 +594,13 @@ export {
   clampLines,
   clampRich,
   type Decoration,
+  emojiFileName,
+  emojiGlyph,
   FULL_WIDTH,
+  graphemes,
+  inTextAssist,
   type LaidBlock,
+  mayHaveEmoji,
   NEWLINE_MARK,
   PLACE_LINES,
   parseRich,
@@ -596,6 +610,7 @@ export {
   richWidth,
   stringifyRich,
   TEXT_LOOK,
+  textAssistCommand,
   textColorId,
   textColorRef,
   textNew,
@@ -708,6 +723,7 @@ export const BASE = defineBuiltin(
       SKIN,
       KEYS,
       USER_TEXT_COLORS,
+      USER_EMOJI_SET,
       TOOL_PICKER_HOLD,
       NOTE_EXPIRY,
       MAILBOX_UNREAD,
@@ -721,6 +737,8 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
+    enums: [EMOJI_SET],
+    enumValues: [EMOJI_SET_NOTO],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
@@ -764,6 +782,7 @@ export const BASE = defineBuiltin(
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
     commands: [
+      TEXT_ASSIST_OPEN,
       SCRAP_CUT_COMMAND,
       SCRAP_OPEN_ORIGINAL,
       BOOK_NEW,
@@ -895,6 +914,7 @@ export const BASE = defineBuiltin(
       LIBRARY_TREE_WIDTH,
       UNREADABLE_NOTICE_CLOSED,
       ...REVEAL_REQUEST_STATES,
+      TEXT_ASSIST_STATE,
       ...PRINT_PREVIEW_STATES,
       ...MEASURES_STATES,
       ...STAGE_STATES,
@@ -971,6 +991,13 @@ declare module "../../core/catalog" {
     "@matomezu/base:skin": typeof SKIN
     "@matomezu/base:keys": typeof KEYS
     "@matomezu/base:text-colors": typeof USER_TEXT_COLORS
+    "@matomezu/base:emoji-set": typeof USER_EMOJI_SET
+  }
+  interface EnumTable {
+    "@matomezu/base:emoji-set": typeof EMOJI_SET
+  }
+  interface EnumValueTable {
+    "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
   }
   interface ActionTable {
     "@matomezu/base:book-create": typeof BOOK_CREATE
@@ -1153,6 +1180,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
     "@matomezu/base:library-place-open": typeof LIBRARY_PLACE_OPEN
+    "@matomezu/base:text-assist-open": typeof TEXT_ASSIST_OPEN
     "@matomezu/base:library-screen-expand": typeof LIBRARY_SCREEN_EXPAND
     "@matomezu/base:library-folder-new": typeof LIBRARY_FOLDER_NEW
     "@matomezu/base:library-page-new": typeof LIBRARY_PAGE_NEW
@@ -1253,6 +1281,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-query": typeof LIBRARY_QUERY
     "@matomezu/base:library-tree-width": typeof LIBRARY_TREE_WIDTH
     "@matomezu/base:revealing": typeof REVEALING_STATE
+    "@matomezu/base:text-assist": typeof TEXT_ASSIST_STATE
     "@matomezu/base:print-ready": typeof PRINT_READY_STATE
     "@matomezu/base:print-measures": typeof PRINT_MEASURES
     "@matomezu/base:content-hidden": typeof CONTENT_HIDDEN

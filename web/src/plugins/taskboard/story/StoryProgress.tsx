@@ -1,6 +1,7 @@
 // ストーリーの進捗の絵: 右の枠の円グラフ（レーンごとの枚数の扇と、レーンの名前と枚数の行。上に完了の数）と、地図のストーリーカードの下の縁の細い棒。
 // 扇と棒はレーンの並びの順に、12 時から右回り・左から右へ。色は役で決める（作業中の印のレーン・完了のレーン・ほか）
 import { useMessages } from "../../../plugin-api/ui"
+import { OneLineText } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./StoryMap.module.css"
 import { type LaneCount, pieSlicesOf, progressOf } from "./shown"
@@ -36,7 +37,11 @@ export function StoryProgress({ counts, doneLane }: { counts: readonly LaneCount
             {counts.map(c => (
               <li key={c.key} data-lane-count={c.key}>
                 <span className={styles.swatch} data-role={c.role} data-alt={c.alt} />
-                <span className={styles.legendName}>{c.name ?? t("Unsorted")}</span>
+                {c.name === undefined ? (
+                  <span className={styles.legendName}>{t("Unsorted")}</span>
+                ) : (
+                  <OneLineText className={styles.legendName} text={c.name} />
+                )}
                 <span>{c.count}</span>
               </li>
             ))}

@@ -13,6 +13,7 @@ import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import type { Workdesk } from "../participant/workdesks"
+import { inTextAssist } from "../text/text-target"
 import { type Choosing, chooseLookOf, choosingNow, type LibraryRow, NO_TITLE, rowsIn } from "./outline"
 import { LIBRARY_CHOOSING } from "./state"
 import { NO_DESKS, workdesksIn } from "./workdesk-rows"
@@ -158,7 +159,7 @@ export function useKeepFocusIn(root: RefObject<HTMLElement | null>): void {
       inside = true
     }
     // 中の要素が消えたときは、行き先の無い focusout が来るか、何も来ない。行き先が外の要素（ダイアログ・メニューを除く）のときだけ、外へ移したと見る
-    const overlay = (n: Node) => n instanceof Element && n.closest("dialog, [role=menu]") !== null
+    const overlay = (n: Node) => n instanceof Element && (n.closest("dialog, [role=menu]") !== null || inTextAssist(n))
     const onOut = (e: FocusEvent) => {
       const to = e.relatedTarget
       if (to instanceof Node && !el.contains(to) && !overlay(to)) inside = false

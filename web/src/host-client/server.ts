@@ -37,6 +37,7 @@ import type {
 } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
+import { builtinFileUrl, pluginFileReader } from "./plugin-files"
 import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
 import { createSendQueue, RETRY_MS } from "./send-queue"
 import {
@@ -833,6 +834,8 @@ export function serverClient(net: Net = browserNet): HostClient {
       return ASSET_PUT.parse(await res.json())
     },
     assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
+    pluginFileUrl: builtinFileUrl,
+    readPluginFile: pluginFileReader(builtinFileUrl, url => net.fetch(url)),
     assetType: async id => {
       const res = await net.fetch(`api/assets/${encodeURIComponent(id)}`, { method: "HEAD" }).catch(() => null)
       return res?.ok ? (res.headers.get("Content-Type") ?? undefined) : undefined

@@ -1,6 +1,6 @@
 // チケットカードの右上の、担当のワークルームの鳥: このチケットをカレントチケットにしているワークルーム（working）の鳥ははっきり、担当に入っているだけの鳥は薄く。
 // はっきりした鳥を前に並べ、2 羽以上なら重ね、4 羽目からは見せない。乗せると担当のワークルームの名前を鳥と同じ順に 1 行ずつ吹き出しで出す
-import { BirdFaceView, Tip } from "../../base/ui"
+import { BirdFaceView, EmojiText, Tip } from "../../base/ui"
 import styles from "./AssigneeStack.module.css"
 import type { WorkroomRecord } from "./shown"
 
@@ -26,5 +26,9 @@ export function AssigneeStack({ rooms, working }: { rooms: readonly WorkroomReco
       ))}
     </span>
   )
-  return <Tip text={ordered.map(r => r.name).join("\n")}>{birds}</Tip>
+  return (
+    <Tip text={ordered.map(r => r.name).join("\n")} lineView={line => <EmojiText text={line} />}>
+      {birds}
+    </Tip>
+  )
 }

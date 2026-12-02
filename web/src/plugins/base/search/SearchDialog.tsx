@@ -18,6 +18,7 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useBook, useCoreCatalog, usePage, useStage } from "../../../ui/view-hooks"
 import { controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import { DRAG_START } from "../utils/drag"
 import { stagePageId } from "../utils/opened-page"
 import { useOpenedPages } from "../utils/useOpenedPages"
@@ -121,7 +122,7 @@ function SearchDialog({ stage }: { stage: string }) {
         <label className={styles.label} htmlFor={`${stage}-search-find`}>
           {t("Find")}
         </label>
-        <input
+        <TextField
           id={`${stage}-search-find`}
           ref={find}
           className={`${controlClass} ${styles.input}`}
@@ -138,7 +139,7 @@ function SearchDialog({ stage }: { stage: string }) {
         <label className={styles.label} htmlFor={`${stage}-search-replace`}>
           {t("Replace with")}
         </label>
-        <input
+        <TextField
           id={`${stage}-search-replace`}
           ref={replace}
           className={`${controlClass} ${styles.input}`}
