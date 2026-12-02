@@ -52,7 +52,6 @@ import {
   openBook,
   openedBookMeta,
   openedEntry,
-  openedPage,
   openOutsideBinder,
   openOutsidePage,
   openPicker,
@@ -74,9 +73,7 @@ import {
 } from "../core/stage"
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {
-  bookScreenCurrent,
   closeScreen,
-  currentScreen,
   followLibraryIn,
   issueStage,
   makeCurrent,
@@ -136,8 +133,8 @@ import {
   type ResetPluginStateAt,
   type UpdatePluginStateAt,
 } from "./commands/def"
-import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace, openedAt } from "./dialogs"
-import { findKey, type KeyTable, keyScopes, keyTable } from "./keys"
+import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
+import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
 import { assemble, type Plugin } from "./plugin"
 import {
   keptOutside,
@@ -1043,29 +1040,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (dialog) setState({ dialog: { ...dialog, submitted: dialog.submitted + 1 } })
     },
     pressKey: (key, scopes, reach) => {
-      const { contextMenu, dialog, window, settings, staleBuild } = getState()
+      const { settings, staleBuild } = getState()
       if (staleBuild) return false // 読み込み直すのを待つ間は、どのキーも効かせない
       const table = keysFor(settings)
-      // 長押しの道具のアイコンを開いているステージ（どのブックスクリーンのステージでも）
-      const picker = window.screens.flatMap(x => x.stages?.stages ?? []).find(st => st.picker !== null)?.id
-      // キーの宛先: 右クリックのメニューを開いた場所（ステージか、ステージを持たないスクリーン）・長押しの道具・ダイアログを開いたステージ。
-      // 無ければ（ステージを持たずに開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを持たなければ、そのスクリーン）
-      const opener = dialog && dialog.stage !== NO_STAGE ? dialog.stage : undefined
-      const current = currentScreen(window)
-      const stage =
-        (contextMenu ? openedAt(contextMenu) : undefined) ?? picker ?? opener ?? current.stages?.current ?? current.id
-      // プレゼンテーションのキーの範囲は、ページを開いているときだけ（空のバインダでは、プレゼンテーションのビューを描かない）
-      const shownPage = openedPage(stageIn(window, stage)?.opened ?? NOTHING_OPENED)
-      const type = shownPage === NO_PAGE ? undefined : shownPage.type
-      const presentation = type && catalog.pageTypes.get(type)?.presentation
-      const shown = presentation ? catalog.presentations.get(presentation)?.keyScope : undefined
-      const openNow = {
-        menu: contextMenu !== null,
-        picker: picker !== undefined,
-        dialog: dialog !== null,
-        center: !bookScreenCurrent(window),
-      }
-      for (const scope of keyScopes(openNow, scopes, shown, reach)) {
+      const { stage, open, shown } = keyTargetOf(getState(), catalog)
+      for (const scope of keyScopes(open, scopes, shown, reach)) {
         const hit = findKey(table, scope, key)
         if (!hit) continue
         const { command, args } = hit.binding
