@@ -31,7 +31,7 @@ import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
-import { Stand, StandAt } from "../stand/anchors"
+import { AnchorFocus, Stand, StandAt } from "../stand/anchors"
 import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
 import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
@@ -151,6 +151,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage }) {
       {room && (
         <RecipientBird key={room.id} anchor={lastAnchor(anchors)} room={room} landed={stand.landed === room.id} />
       )}
+      <AnchorFocus anchors={anchors} />
       <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
         {rows.length === 0 ? (
           <p className={styles.none} role="status">
@@ -262,41 +263,44 @@ function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annota
     if (run(NOTE_REMOVE.id, { note: id })) reset()
   }
   return (
-    <StandBox anchor={lastAnchor(anchors)} written={edited && text !== props.text} label={t("Note")}>
-      <RecipientLine workroom={props.workroom} size={FACE} />
-      {viewOnly ? (
-        <p className={styles.viewOnly}>{props.text}</p>
-      ) : (
-        <>
-          <GrowingText
-            value={text}
-            onChange={v => set({ ...stand, text: v })}
-            placeholder={t("Note…")}
-            label={t("Note")}
-            readOnly={!updatable}
-          />
-          <ExpiryNote props={props} />
-          <div className={form.buttons}>
-            <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
-              {t("Resend")}
-            </button>
-            {props.readAt === undefined && (
-              <button
-                type="button"
-                className={form.button}
-                disabled={!updatable}
-                onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
-              >
-                {t(props.bubble ? "Hide" : "Show")}
+    <>
+      <AnchorFocus anchors={anchors} />
+      <StandBox anchor={lastAnchor(anchors)} written={edited && text !== props.text} label={t("Note")}>
+        <RecipientLine workroom={props.workroom} size={FACE} />
+        {viewOnly ? (
+          <p className={styles.viewOnly}>{props.text}</p>
+        ) : (
+          <>
+            <GrowingText
+              value={text}
+              onChange={v => set({ ...stand, text: v })}
+              placeholder={t("Note…")}
+              label={t("Note")}
+              readOnly={!updatable}
+            />
+            <ExpiryNote props={props} />
+            <div className={form.buttons}>
+              <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
+                {t("Resend")}
               </button>
-            )}
-            <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
-              {t("Remove")}
-            </button>
-          </div>
-        </>
-      )}
-    </StandBox>
+              {props.readAt === undefined && (
+                <button
+                  type="button"
+                  className={form.button}
+                  disabled={!updatable}
+                  onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
+                >
+                  {t(props.bubble ? "Hide" : "Show")}
+                </button>
+              )}
+              <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
+                {t("Remove")}
+              </button>
+            </div>
+          </>
+        )}
+      </StandBox>
+    </>
   )
 }
 
