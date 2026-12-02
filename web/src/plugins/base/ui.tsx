@@ -255,6 +255,7 @@ export { type FileDrop, ScrapForm, ScrapView, type ScrapViewProps, useFileDrop, 
 export { ChoiceSetting } from "./settings/ui"
 export {
   type AnchorText,
+  NO_CARET,
   NO_SPAN,
   NOT_AWAY,
   type Revealable,
@@ -322,7 +323,6 @@ export type { SearchHit } from "./search/ui"
 export {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
-  useHighlightRanges,
   useSearchHits,
   useSearchPick,
 } from "./search/ui"

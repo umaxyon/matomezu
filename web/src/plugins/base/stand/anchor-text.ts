@@ -1,19 +1,21 @@
 // 字のアンカー（ビューが字を描く要素。stand/anchors.tsx の useAnchorTextRef）の、引き方の形と、描いた字とページの今の字の位置を照らす所
 import { followSpan, GONE, type TextSpan, textChanges } from "../../../core/text-span"
 
-// 字のアンカー: ビューが字を描く要素の上の、スパン ⇔ Range の引き方（フィールド 1 つ分）
-export interface AnchorText {
+// 字のアンカー: ビューが字を描く要素の上の、スパン ⇔ Range の引き方（フィールド 1 つ分）と、スタンドの立て方
+// （いつも立てる always か、ポインタを乗せている間か書く所 caret が字の中にある間だけ立てる hover）
+export type AnchorText = AnchorTextWays & ({ stands: "always" } | { stands: "hover"; caret: number | typeof NO_CARET })
+interface AnchorTextWays {
   text: string // 描いた字（ページのフィールドの、描いたときの文字列）
-  stands: "always" | "hover" // スタンドの立て方
-  caret?: number // 書く所（描いた字の位置。字を書いている間だけ。hover のスタンドは、書く所が字の中にある間も立てる）
   rangesOf(span: TextSpan): readonly Range[] // 描いた字の位置のスパンの字を描いた所（行ごとなど、いくつにも分かれる。描いていなければ空）
   spanOf(range: Range): TextSpan | typeof NO_SPAN // 要素の中の Range の字の、描いた字の位置のスパン（描いた字に当たらなければ NO_SPAN）
 }
 // Range の字が、原文の字に当たらない
 export const NO_SPAN = "none"
+// 字を書いていない（書く所が無い。描いた字の位置で知らせる書く所の代わり）
+export const NO_CARET = "none"
 
 // 知らせた字のアンカー: 要素と、引き方と、ページの今の字と描いた字の違いで写す関数
-export interface HeldText extends AnchorText {
+export type HeldText = AnchorText & {
   el: Element
   toDrawn(span: TextSpan): TextSpan | typeof GONE // 今の字の位置 → 描いた字の位置
   toNow(span: TextSpan): TextSpan | typeof GONE // 描いた字の位置 → 今の字の位置（字が違えば GONE）

@@ -30,14 +30,14 @@ import type { Point, Rect, Size } from "../../../core/geom"
 import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE, type TextSpan } from "../../../core/text-span"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
-import { useHighlightRanges } from "../search/highlights"
 import { anchorKey } from "../utils/anchors"
 import { glidePan } from "../utils/glide-pan"
+import { useHighlightRanges } from "../utils/highlight-ranges"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { stageElement } from "../utils/stage-element"
 import { useOpenedPages } from "../utils/useOpenedPages"
 import { ZOOM_MS } from "../utils/useZoomMotion"
-import { type AnchorText, type HeldText, heldText, NO_SPAN } from "./anchor-text"
+import { type AnchorText, type HeldText, heldText, NO_CARET, NO_SPAN } from "./anchor-text"
 import styles from "./anchors.module.css"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, revealablesAround } from "./revealable"
@@ -454,8 +454,9 @@ function usePointerAway(
         a =>
           !isIdAnchor(a) &&
           ctx.anchors.texts(a.field).some(held => {
-            const drawn = held.caret === undefined ? GONE : held.toDrawn(a)
-            return held.caret !== undefined && drawn !== GONE && held.caret >= drawn.start && held.caret <= drawn.end
+            if (held.stands !== "hover" || held.caret === NO_CARET) return false
+            const drawn = held.toDrawn(a)
+            return drawn !== GONE && held.caret >= drawn.start && held.caret <= drawn.end
           }),
       ),
     [ctx, anchors, version],
