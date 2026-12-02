@@ -177,5 +177,5 @@ func rallyResumedForRecipient(d delivery) string {
 
 // rallyRefusal は、AI ラリーの上限を超えて届けなかった AI 間メッセージの、送り手への断り（to は送り先のワークルーム名）
 func rallyRefusal(to string, limit int) MessageSent {
-	return MessageSent{Reason: "rally-limit", Detail: rallyStoppedDetail(to, limit)}
+	return MessageSent{Reason: reasonRallyLimit, Detail: rallyStoppedDetail(to, limit)}
 }

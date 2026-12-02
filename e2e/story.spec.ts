@@ -1,6 +1,7 @@
 // ストーリー: タスクボードは、はじめにストーリーの地図を見せる。ストーリーカードをダブルクリックすると、そのストーリーのチケットだけのボードになり、
 // チケットカードの番号にストーリーの番号が付く。題の帯の［↑］で地図に戻り、地図の下の帯の［プロジェクトボード］で全部のチケットのボードになる。
-// 地図では、下の帯の［＋ ストーリー］で足し、右の枠の名前を離れると直り、カードを空いた目へドラッグすると 1 回だけ動き、
+// 地図では、下の帯の［＋ ストーリー］で未登録のストーリーカードを置き、右の枠の名前を変えて離れると足し（何も変えずに外せば足さず、番号も進まない）、
+// 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出す。カードを空いた目へドラッグすると 1 回だけ動き、
 // 選んだカードの右の点から別のカードへ引くと矢印を足し、矢印を選んで Delete で外す。チケットスクリーンでチケットのストーリーを選べる
 import type { Locator, Page } from "@playwright/test"
 import { CONTROL_CENTER_URL, expect, test } from "./fixtures"
@@ -8,7 +9,14 @@ import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 
 type Project = { id: string; name: string; storyPrefix: string; lanes: { kind: string; id: string }[] }
-type Story = { id: string; name: string; pos: { x: number; y: number }; links: string[]; updatedAt: string }
+type Story = {
+  id: string
+  name: string
+  number: number
+  pos: { x: number; y: number }
+  links: string[]
+  updatedAt: string
+}
 type Ticket = { id: string; name: string; story?: string }
 
 const STORY = "@matomezu/taskboard:story"
@@ -85,7 +93,7 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
   await expect(outside).not.toContainText("#")
   await back.click()
 
-  // ［＋ ストーリー］で足し、右の枠の名前を離れると直る
+  // ［＋ ストーリー］で置き、右の枠の名前を変えて離れると足す
   await board.getByRole("button", { name: "ストーリー", exact: true }).click()
   const name = board.getByLabel("ストーリー名")
   await expect(name).toBeFocused()
@@ -135,4 +143,65 @@ test("ストーリーカードを空いた目へドラッグすると 1 回だ�
   await expect(arrow).toHaveAttribute("data-selected", "true")
   await page.keyboard.press("Delete")
   await expect.poll(async () => (await storyNamed(page, "地図A"))?.links).toEqual([])
+})
+
+test("［＋ ストーリー］は名前を変えて離れるまで足さず、何も変えずに外せば番号は進まない。全部完了で［終了させる］、閉じたら［再開］", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  const lanes = project.lanes.filter(l => l.kind === "lane")
+  await addStory(page, project.id, "既存")
+  const before = await storedRecords<Story>(page.request, STORY)
+  const last = Math.max(...before.filter(s => s.name === "既存").map(s => s.number))
+  const plus = board.getByRole("button", { name: "ストーリー", exact: true })
+  const unregistered = board.locator("[data-unregistered-card]")
+
+  // 置いただけでは足さない。ほかのカードを選ぶと消え、ごみ箱でも消える
+  await plus.click()
+  await expect(unregistered).toBeVisible()
+  await board.locator(`[data-story-card="${(await storyNamed(page, "既存"))!.id}"]`).click()
+  await expect(unregistered).toHaveCount(0)
+  await plus.click()
+  await board.getByRole("button", { name: "消す" }).click()
+  await expect(unregistered).toHaveCount(0)
+  expect((await storedRecords<Story>(page.request, STORY)).length).toBe(before.length)
+
+  // 名前を変えて離れると、次の番号で足す
+  await plus.click()
+  const name = board.getByLabel("ストーリー名")
+  await name.fill("新規")
+  await name.blur()
+  await expect.poll(async () => (await storyNamed(page, "新規"))?.number).toBe(last + 1)
+  const made = (await storyNamed(page, "新規"))!
+  const card = board.locator(`[data-story-card="${made.id}"]`)
+  const side = board.getByRole("complementary", { name: "ストーリー" })
+  await expect(side.getByText("開始前")).toBeVisible()
+
+  // 作業中のレーンのチケットで進行中、完了させると［終了させる］、閉じると終了と［再開］
+  const added = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: project.id, name: "様子", lane: lanes[1]!.id, story: made.id },
+  })
+  expect(added.ok).toBe(true)
+  await expect(card).toHaveAttribute("data-state", "in-progress")
+  await expect(side.getByText("進行中")).toBeVisible()
+  await expect(side.getByRole("button", { name: "終了させる" })).toHaveCount(0)
+  // 進捗: レーンごとの行と、進行中のカードの下の縁の棒
+  await expect(side.locator(`[data-lane-count="${lanes[1]!.id}"]`)).toContainText("1")
+  await expect(side.getByText("完了 0 / 1")).toBeVisible()
+  await expect(card.locator('[data-role="working"]')).toHaveCount(1)
+  expect(
+    (
+      await aiPerform(page, {
+        action: "@matomezu/taskboard:ticket-complete",
+        args: {},
+        on: { record: added.result.ticket },
+      })
+    ).ok,
+  ).toBe(true)
+  await side.getByRole("button", { name: "終了させる" }).click()
+  await expect(card).toHaveAttribute("data-state", "closed")
+  await expect(side.getByText("終了", { exact: true })).toBeVisible()
+  await side.getByRole("button", { name: "再開" }).click()
+  await expect(card).toHaveAttribute("data-state", "in-progress")
 })

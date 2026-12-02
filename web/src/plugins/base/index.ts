@@ -133,10 +133,12 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  IMAGE_VIEW_DIALOG,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
   MAIL_PROPOSAL,
+  MAIL_RECEIVE,
   MAIL_REMOVE,
   MAIL_SEEN,
   MAIL_SEND,
@@ -152,6 +154,12 @@ import {
   MAILBOX_SCREEN_EXPAND,
   type MAILBOX_TAB,
   MAILBOX_UNREAD,
+  OUTBOX_LETTER,
+  OUTBOX_LETTER_KEEP,
+  OUTBOX_LETTER_REMOVE,
+  OUTBOX_LETTER_SEND,
+  OUTBOX_LETTER_UNDELIVERED,
+  OUTBOX_LETTER_WRITE_DIALOG,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -160,6 +168,7 @@ import { MARK, MARK_ADD, MARK_READ, MARK_REMOVE } from "./mark"
 import { SOFT_BREAK } from "./markdown"
 import { type MINIMAP_DRAWN, MINIMAP_STATES } from "./minimap"
 import {
+  BIRD_TOOL,
   NOTE,
   NOTE_ADD,
   NOTE_EXPIRY,
@@ -378,6 +387,7 @@ export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
 export { MY_WORKDESK } from "./library"
 export { PAPER_IDS } from "./looks"
+export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
@@ -664,6 +674,11 @@ export const BASE = defineBuiltin(
       MAIL_SEEN,
       MAIL_VISITED,
       MAIL_REMOVE,
+      MAIL_RECEIVE,
+      OUTBOX_LETTER_SEND,
+      OUTBOX_LETTER_UNDELIVERED,
+      OUTBOX_LETTER_KEEP,
+      OUTBOX_LETTER_REMOVE,
       SCRAP_CUT,
       SCRAP_REMOVE,
       PROPOSAL_SEND,
@@ -727,7 +742,7 @@ export const BASE = defineBuiltin(
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
-    tools: [SELECT_TOOL, HAND_TOOL],
+    tools: [SELECT_TOOL, HAND_TOOL, BIRD_TOOL],
     permissions: [
       LOCK,
       WORKER_BOOK,
@@ -749,7 +764,7 @@ export const BASE = defineBuiltin(
       FOLLOW_CLOSE_REQUEST_SETTLED,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
-    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
+    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, OUTBOX_LETTER, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
@@ -866,6 +881,8 @@ export const BASE = defineBuiltin(
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
+      OUTBOX_LETTER_WRITE_DIALOG,
+      IMAGE_VIEW_DIALOG,
       PAGE_SETTINGS_DIALOG,
       BOOK_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
@@ -1030,6 +1047,11 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-seen": typeof MAIL_SEEN
     "@matomezu/base:mail-visited": typeof MAIL_VISITED
     "@matomezu/base:mail-remove": typeof MAIL_REMOVE
+    "@matomezu/base:mail-receive": typeof MAIL_RECEIVE
+    "@matomezu/base:outbox-letter-send": typeof OUTBOX_LETTER_SEND
+    "@matomezu/base:outbox-letter-undelivered": typeof OUTBOX_LETTER_UNDELIVERED
+    "@matomezu/base:outbox-letter-keep": typeof OUTBOX_LETTER_KEEP
+    "@matomezu/base:outbox-letter-remove": typeof OUTBOX_LETTER_REMOVE
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT
     "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE
     "@matomezu/base:proposal-send": typeof PROPOSAL_SEND
@@ -1097,6 +1119,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant": typeof PARTICIPANT
     "@matomezu/base:admin-mark": typeof ADMIN_MARK
     "@matomezu/base:mail": typeof MAIL
+    "@matomezu/base:outbox-letter": typeof OUTBOX_LETTER
     "@matomezu/base:scrap": typeof SCRAP
     "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
     "@matomezu/base:close-request": typeof CLOSE_REQUEST
@@ -1110,6 +1133,7 @@ declare module "../../core/catalog" {
   interface ToolTable {
     "@matomezu/base:select": typeof SELECT_TOOL
     "@matomezu/base:hand": typeof HAND_TOOL
+    "@matomezu/base:bird": typeof BIRD_TOOL
   }
   interface SkinTable {
     "@matomezu/base:dark": typeof DARK
@@ -1299,6 +1323,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-settings": typeof BINDER_SETTINGS_DIALOG
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
+    "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
+    "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG

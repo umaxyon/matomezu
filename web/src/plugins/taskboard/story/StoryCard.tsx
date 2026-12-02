@@ -1,11 +1,14 @@
-// ストーリーの地図のストーリーカード 1 枚: 番号と名前（名前は 2 行で切る）。閉じた物は色を変えて ✓。
+// ストーリーの地図のストーリーカード 1 枚: 番号と名前（名前は 2 行で切る）。閉じた物は色を変えて ✓、進行中の物は番号の左に走る人と、下の縁にレーンごとの枚数の細い棒。
 // クリックで選び、ダブルクリック（キーなら Enter）でそのストーリーのボード。動かせるなら掴んで動かせ、矢印を引けるなら、選んでいる間は右の縁に矢印を引く点を出す
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { useClickOrDouble } from "../../base/ui"
+import { RunnerIcon } from "../icons"
 import { kit } from "../kit"
 import type { Rect } from "./map-geometry"
 import styles from "./StoryMap.module.css"
+import { StoryProgressBar } from "./StoryProgress"
+import type { LaneCount, StoryState } from "./shown"
 import type { Story } from "./story"
 
 type DragHandlers = {
@@ -20,6 +23,8 @@ export function StoryCard({
   label,
   name,
   story,
+  state,
+  counts,
   selected,
   at,
   dragging,
@@ -31,6 +36,8 @@ export function StoryCard({
   label: string // 番号の見せ方（例 S01）
   name: string // 読み上げの名前（番号と名前。閉じていれば ✓）
   story: Story
+  state: StoryState
+  counts: readonly LaneCount[] | undefined // 下の縁の棒に出すレーンごとの枚数（出さなければ無い）
   selected: boolean
   at: Rect // 面の上の置き場（ドラッグの間は掴んだ所）
   dragging: boolean
@@ -59,7 +66,7 @@ export function StoryCard({
       style={{ left: at.x, top: at.y, width: at.w, height: at.h }}
       data-story-card={story.id}
       data-selected={selected}
-      data-closed={story.closed}
+      data-state={state}
       data-dragging={dragging}
       aria-pressed={selected}
       aria-label={name}
@@ -68,10 +75,12 @@ export function StoryCard({
       {...moveHandlers}
     >
       <span className={styles.cardLabel}>
-        {story.closed ? <span className={styles.check}>✓</span> : null}
+        {state === "closed" ? <span className={styles.check}>✓</span> : null}
+        {state === "in-progress" ? <RunnerIcon /> : null}
         {label}
       </span>
       <span className={styles.cardName}>{story.name}</span>
+      {counts ? <StoryProgressBar counts={counts} /> : null}
       {selected && linkHandlers ? (
         // biome-ignore lint/a11y/useSemanticElements: ストーリーカード（role が button の div）の中に置くので、button 要素にできない
         <span

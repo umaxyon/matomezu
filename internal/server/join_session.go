@@ -70,9 +70,9 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 		n.Host, n.HostSpace = kept.Host, kept.Space
 	}
 	model := ""
-	if heard, ok := h.heardModels[sessionID]; ok {
+	if heard, ok := h.heardModels.get(sessionID); ok {
 		model = heard.model
-		delete(h.heardModels, sessionID)
+		h.heardModels.forget(sessionID)
 	} else {
 		for other, o := range h.participantNotes {
 			if other != id && o.SessionID == sessionID && o.Model != "" {

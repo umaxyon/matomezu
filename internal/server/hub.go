@@ -28,7 +28,7 @@ package server
 //	touched   {"book", "at"} ブックに触れた時刻（開いた・変えた。touched.go）
 //	update-status {"state", "version", "latest"?, "checkedAt"?, "askedAt"?} 新しい版の確かめの結果が変わった（update.go）
 //	host-status {"hostId", "name", "osHostName", "open", "port"?, "addrs"?, "wsl"?, "failed"?, "wslProxy"?, "wslProxyAddrs"?, "screen", "firewall"?, "connect"?} ホストどうしの入口と LAN の画面の入口の様子が変わった（hosts.go の HostStatus）
-//	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（pairing.go の HostPeers）
+//	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（peer_state.go の HostPeers）
 //	pending-messages [PendingMessage...] 承認待ちの並びが変わった（届いた・承認・キャンセル・消えた。pending_message.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
 //	keep      {} keepAlive ごとに送る。窓は、これも含めて知らせが QUIET_MS（host-client/server.ts）届かなければ、黙って切れたとみてつなぎ直す
 
@@ -116,8 +116,8 @@ type Hub struct {
 	joinMu           sync.Mutex                        // 参加の頼みを 1 つずつ受ける（join.go）
 	rejoin           rejoinPasses                      // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
 	departures       []departure                       // 外れた・断られた・キャンセルされた参加者の、その会話にまだ伝えていない記録（古い順。departure.go。置き場所に残す）
-	heardModels      map[string]heardModel             // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（model.go。残さない）
-	heardContexts    map[string]heardContext           // セッション id → フックが知らせた今のコンテキストの量（context_use.go。残さない）
+	heardModels      recent[heardModel]                // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（heardModelsMax 件まで。model.go。残さない）
+	heardContexts    recent[heardContext]              // セッション id → フックが知らせた今のコンテキストの量（結ばれていない物は heardContextsMax 件まで。context_use.go。残さない）
 	clients          map[string]*client
 	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	refusedNoWindow  bool                               // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
@@ -129,8 +129,7 @@ type Hub struct {
 	wakeAbsent       map[string]map[int64]bool          // 参加者の id → その会話が無い（absent）と答えた通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
 	wakeShown        map[string]bool                    // 窓に知らせた、起こす知らせを渡せる通り道がつながっている参加者の id（watch.go）
 	lentWakes        []string                           // 通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
-	seenEnvelopes    map[string]bool                    // 行列に入れた AI 間メッセージの封筒の id（message.go。二度入れない）
-	seenOrder        []string                           // seenEnvelopes に入れた順（古い物から忘れる）
+	seenEnvelopes    recent[struct{}]                   // 行列に入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
 	replies          recent[replyWait]                  // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go）
 	rallies          map[rallyKey]int                   // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped   map[rallyKey]bool                  // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
@@ -170,12 +169,11 @@ type Hub struct {
 	recordLines map[recordKey][]string
 	// 窓が見つけて知らせた warning（窓のつながりの id → warning の 1 行ずつ。warnings.go）。窓が離れたら消す
 	windowWarnings map[string][]string
-	touched        map[string]string    // ブックの id → 触れた時刻（touched.go）
-	performed      map[string]Performed // 最近行ったアクションバルクの番号（Perform の Key）→ その結果
-	performedOrder []string             // performed の番号を行った順に（古いものから忘れる）
-	acts           int64                // 行ったアクションの数（changed の知らせの act の後ろ。1 回の Perform に 1 つの印）
-	actPrefix      string               // changed の知らせの act の前（起動ごとに違う値。起動し直しても、前の act と重ならない）
-	aiEditTickets  []AIEditTicket       // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
+	touched        map[string]string // ブックの id → 触れた時刻（touched.go）
+	performed      recent[Performed] // 最近行ったアクションバルクの番号（Perform の Key）→ その結果（performedKeys 件まで）
+	acts           int64             // 行ったアクションの数（changed の知らせの act の後ろ。1 回の Perform に 1 つの印）
+	actPrefix      string            // changed の知らせの act の前（起動ごとに違う値。起動し直しても、前の act と重ならない）
+	aiEditTickets  []AIEditTicket    // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
 	// 今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語。read_folder の名前。起動したときとプラグインが変わったときに読み直す）
 	systemFolderTitles map[string]string
 	// AI ごとの部品が、それを動かす matomezu より新しいと AI に伝えたセッション → 伝えた食い違い（part_mismatch.go）
@@ -250,7 +248,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, performed: map[string]Performed{}, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}

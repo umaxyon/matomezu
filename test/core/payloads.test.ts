@@ -40,12 +40,39 @@ const receiver = (name: string, receivesFrom?: unknown) => ({
   run: (_now: unknown, _args: unknown, ctx: { newId(): string }) => ({ next: { id: ctx.newId() }, result: {} }),
 })
 const OWN = receiver("own")
+// 留守受けレシーバー（ペイロードを返そうとする）
+const QUIET = {
+  ...receiver("quiet"),
+  unattended: true,
+  run: (_now: unknown, _args: unknown, ctx: { newId(): string }) => ({
+    next: { id: ctx.newId() },
+    result: {},
+    payloads: [payload],
+  }),
+}
+const ASSET = (n: number) => n.toString(16).padStart(64, "0")
+// 添えるアセット assets のレシーバー宛てを 1 通返すアクション
+const sending = (assets: readonly string[]) => ({
+  ...SEND,
+  id: `@ex/pay:send-${assets.length}-${assets[0] ?? "none"}`,
+  run: (_now: unknown, _args: unknown, ctx: { newId(): string }) => ({
+    next: { id: ctx.newId() },
+    result: {},
+    payloads: [{ id: "p1", to: { receiver: OWN.id, hostId: "h1" }, args: {}, assets }],
+  }),
+})
+const ASSETS_SENT = [
+  sending(Array.from({ length: 10 }, (_, n) => ASSET(n + 1))),
+  sending(Array.from({ length: 11 }, (_, n) => ASSET(n + 1))),
+  sending([ASSET(1), ASSET(1)]),
+  sending(["not-an-asset"]),
+]
 const NAMED = receiver("named", ["@ex/other"])
 const ANY = receiver("any", "any")
 const EX = {
   id: "@ex/pay",
   subjects: [SUBJECT],
-  actions: [SEND, OWN, NAMED, ANY],
+  actions: [SEND, OWN, NAMED, ANY, QUIET, ...ASSETS_SENT],
   controlCenters: [{ id: CENTER, actions: [], subjects: [CARD] }],
 } as unknown as Plugin
 const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], [], CENTER).catalog.core
@@ -89,4 +116,40 @@ test("レシーバーは、receivesFrom の許すプラグインが送った 1 �
 
 test("ワークルームに入っていない AI は送れない（書けない AI は、アクションそのものを断られる）", () => {
   expect(run(AI_NOT_JOINED)).toMatchObject({ ok: false })
+})
+
+test("留守受けレシーバーは、matomezu ペイロードを返せない（返せば断る）", () => {
+  const got = performIn(empty, QUIET.id as never, {}, undefined, {
+    catalog,
+    controlCenter: CENTER,
+    lang: "en",
+    newId: () => "c1",
+    now: "2026-11-28T00:00:00.000Z",
+    today: "2026-11-28",
+    actor: USER,
+    received: { envelope: "e1", from: { kind: "user" }, plugin: "@ex/pay" },
+  })
+  expect(got).toMatchObject({ ok: false, reason: "refused" })
+})
+
+test("レシーバー宛ての 1 通が添えるアセットは 10 個まで、重ならず、どれもアセットの id の形（外れれば断る）", () => {
+  const sent = ASSETS_SENT.map(
+    a =>
+      performIn(empty, a.id as never, {}, undefined, {
+        catalog,
+        controlCenter: CENTER,
+        lang: "en",
+        newId: () => "c1",
+        now: "2026-11-28T00:00:00.000Z",
+        today: "2026-11-28",
+        actor: USER,
+      }).ok,
+  )
+  expect(sent).toEqual([true, false, false, false])
+})
+
+test("留守受けレシーバーは、ビルトインプラグインだけが持てる（追加プラグインが書けば E328）", () => {
+  expect(() =>
+    assemble(BUILTIN, [{ id: "@ex/pay", subjects: [SUBJECT], actions: [QUIET] } as unknown as Plugin]),
+  ).toThrow("E328")
 })

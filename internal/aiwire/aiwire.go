@@ -1,4 +1,4 @@
-// Package aiwire は、mcp とホストの AI の口（/api/ai/...）で同じでなければならない値（ヘッダの名前と、答えの値）
+// Package aiwire は、mcp・AI の側のコマンド（フック・watch）とホストの AI の口（/api/ai/...）で同じでなければならない値と形（ヘッダの名前、答えの値、部品の食い違いの中身と文）
 package aiwire
 
 const (

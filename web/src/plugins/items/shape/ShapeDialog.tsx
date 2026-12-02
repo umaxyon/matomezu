@@ -40,7 +40,7 @@ import {
   useSwatches,
 } from "../../base/ui"
 import { kit } from "./kit"
-import { type ROUNDED, SHAPE_FILL, startTurned, TURNABLE } from "./shapes"
+import { type ROUNDED, SHAPE_FILL, SHAPES, startTurned, TURNABLE } from "./shapes"
 
 // 形の項目（回せる形は向き turned も持つ）
 type ShapeProps = ItemProps<typeof ROUNDED.item.id> & { turned?: boolean }
@@ -48,6 +48,8 @@ type ShapeProps = ItemProps<typeof ROUNDED.item.id> & { turned?: boolean }
 // 選んだそばから形に見せる項目（寄せ・色）
 type Look = Pick<ShapeProps, "captionAlign" | "color">
 
+// 編集のダイアログが開く形の id
+const SHAPE_IDS = SHAPES.map(s => s.item.id)
 const EMPTY: ShapeProps = { caption: "", captionAlign: "center" }
 
 // 形 item を置く追加のダイアログ。回せる形（turnable）は、ページのタイプが渡す指定（ShapeOptions の turned）で最初の向きを選ぶ
@@ -81,9 +83,9 @@ export function EditShapeDialog({ args, onClose }: DialogProps<{ page: string; i
   const catalog = useCoreCatalog()
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
-  const placed = useItem(args.page, args.item)
+  const placed = useItem(args.page, args.item, SHAPE_IDS)
   // 回せる形は、向きの切り替えを出す（向きを書いていないデータは縦向き）
-  const props = placed === NO_ITEM ? undefined : (placed.props as ShapeProps)
+  const props: ShapeProps | undefined = placed === NO_ITEM ? undefined : placed.props
   const start =
     props && placed !== NO_ITEM && TURNABLE.includes(placed.item) ? { ...props, turned: props.turned ?? false } : props
   const { previewDialog } = useActions()

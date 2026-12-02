@@ -1,4 +1,4 @@
-// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端、タスクボードが見せる物とそのチケット・矢印の組・進捗の数
+// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端、タスクボードが見せる物とそのチケット・矢印の組・進捗の数・ストーリーの様子と閉じられるか
 
 import { expect, test } from "bun:test"
 import {
@@ -12,10 +12,15 @@ import {
 } from "../../../web/src/plugins/taskboard/story/map-geometry"
 import {
   arrowsOf,
+  finishable,
+  laneCountsOf,
   PROJECT_BOARD_SHOWN,
+  pieSlicesOf,
   progressOf,
   STORY_MAP_SHOWN,
+  type StoryState,
   shownBoardOf,
+  storyStateOf,
   ticketsOfBoard,
 } from "../../../web/src/plugins/taskboard/story/shown"
 import type { Story } from "../../../web/src/plugins/taskboard/story/story"
@@ -93,11 +98,72 @@ test("見せる物は、覚えていなければストーリーの地図。無�
   expect(ticketsOfBoard(tickets, PROJECT_BOARD_SHOWN).map(t => t.id)).toEqual(["1", "2"])
 })
 
-test("矢印は、元と先のストーリーの組。進捗は全部の数と、完了のレーンがあればその数", () => {
+test("矢印は、元と先のストーリーの組", () => {
   const a = story("a", 0, 0, ["b"])
   const b = story("b", 1, 0, ["a"])
   expect(arrowsOf([a, b]).map(x => `${x.from.id}>${x.to.id}`)).toEqual(["a>b", "b>a"])
-  const tickets = [{ lane: "done" }, { lane: "doing" }, { lane: "done" }]
-  expect(progressOf(tickets, "done")).toEqual({ all: 3, done: 2 })
-  expect(progressOf(tickets, undefined)).toEqual({ all: 3 })
+})
+
+test("進捗のレーンごとの枚数: レーンの並びの順に、チケットのある物だけ。未分類と無いレーンは未分類に数え、同じ役が続けば 2 つ目を淡く", () => {
+  const lane = (id: string, working?: true) => ({
+    kind: "lane" as const,
+    id,
+    name: id,
+    ...(working ? { working } : {}),
+  })
+  const project = {
+    doneLane: "done",
+    lanes: [lane("idea"), { kind: "unsorted" as const }, lane("todo"), lane("doing", true), lane("done")],
+  }
+  const at = (...ls: string[]) => ls.map(l => ({ lane: l }))
+  const counts = laneCountsOf(at("done", "todo", "gone", "unsorted", "doing", "done"), project)
+  expect(counts.map(c => [c.key, c.name, c.role, c.count, c.alt])).toEqual([
+    ["unsorted", undefined, "other", 2, false],
+    ["todo", "todo", "other", 1, true],
+    ["doing", "doing", "working", 1, false],
+    ["done", "done", "done", 2, false],
+  ])
+  expect(progressOf(counts, "done")).toEqual({ all: 6, done: 2 })
+  expect(progressOf(laneCountsOf(at("todo"), project), "done")).toEqual({ all: 1, done: 0 })
+  const noDone = { lanes: project.lanes }
+  expect(progressOf(laneCountsOf(at("done", "doing"), noDone), undefined)).toEqual({ all: 2 })
+  expect(laneCountsOf(at("done", "doing"), noDone).map(c => c.role)).toEqual(["working", "other"])
+  expect(laneCountsOf([], project)).toEqual([])
+})
+
+test("ストーリーの様子と［終了させる］: 作業中か完了のレーンに 1 枚でも進行中、全部が完了のレーンで閉じられる（完了のレーンが無ければいつも）", () => {
+  const lanes = [
+    { kind: "lane", id: "todo" },
+    { kind: "lane", id: "doing", working: true as const },
+    { kind: "lane", id: "done" },
+  ]
+  const withDone = { doneLane: "done", lanes }
+  const noDone = { lanes }
+  const open = story("s", 0, 0)
+  const closed = { ...open, closed: true }
+  const at = (...ls: string[]) => ls.map(lane => ({ lane }))
+  const rows: [Story, { lane: string }[], typeof withDone | typeof noDone, StoryState, boolean][] = [
+    [open, at(), withDone, "not-started", false],
+    [open, at("todo"), withDone, "not-started", false],
+    [open, at("todo", "doing"), withDone, "in-progress", false],
+    [open, at("todo", "done"), withDone, "in-progress", false],
+    [open, at("done", "done"), withDone, "in-progress", true],
+    [open, at(), noDone, "not-started", true],
+    [open, at("doing"), noDone, "in-progress", true],
+    [closed, at("done"), withDone, "closed", false],
+    [closed, at(), noDone, "closed", false],
+  ]
+  for (const [s, tickets, project, state, canFinish] of rows) {
+    expect(storyStateOf(s, tickets, project)).toBe(state)
+    expect(finishable(s, tickets, project)).toBe(canFinish)
+  }
+})
+
+test("進捗の円グラフの扇は 12 時から右回りに枚数の割合。1 つだけなら円", () => {
+  const c = (key: string, count: number) => ({ key, name: key, role: "other" as const, count, alt: false })
+  const [a, b] = pieSlicesOf([c("a", 1), c("b", 1)], 10)
+  expect(a!.d.startsWith("M10,10L10,0A10,10 0 0 1 10")).toBe(true)
+  expect(a!.d.endsWith(",20Z")).toBe(true)
+  expect(b!.d).toMatch(/^M10,10L10(\.0+\d*)?,20A10,10 0 0 1 /)
+  expect(pieSlicesOf([c("a", 3)], 10)[0]!.d).toBe("M10,0A10,10 0 1 1 10,20A10,10 0 1 1 10,0Z")
 })

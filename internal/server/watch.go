@@ -126,8 +126,8 @@ const (
 	wakeHost      = "host"      // 常駐メッセージ（フォローステップが返した、常駐からの知らせ。message.go）
 	wakeRally     = "rally"     // AI ラリーを上限で止め、送り先に届けなかったという知らせ（rally.go）
 
-	wakeMessageApproved  = "message-approved"  // 承認待ちの AI 間メッセージを利用者が承認した（受け手に、利用者の頼みとして。pending_message.go）
-	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と受け手に。pending_message.go）
+	wakeMessageApproved  = "message-approved"  // 承認待ちの AI 間メッセージを利用者が承認した（送り先の参加者に、利用者の頼みとして。pending_message.go）
+	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と送り先の参加者に。pending_message.go）
 	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
 )
 
@@ -489,11 +489,11 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 		text = pick.head + "\n" + pick.body
 	}
 	if pick.lentPointer {
-		head := "matomezu:"
+		head := noticeHead
 		if pick.kind == wakeMessage {
-			head = pick.head
+			head = pick.head + " "
 		}
-		text = head + " too long, call any matomezu tool"
+		text = head + "too long, call any matomezu tool"
 	}
 	text = l.limits.shape(text)
 	h.rememberLent(text)
@@ -707,13 +707,13 @@ func (h *Hub) wakeOnParticipants(before, cancelled map[string]bool) {
 		s, ok := now[id]
 		switch {
 		case !ok && cancelled[id]:
-			h.enqueueWake(wakeItem{participant: id, kind: wakeCancelled, line: noticeLine("matomezu: join cancelled")})
+			h.enqueueWake(wakeItem{participant: id, kind: wakeCancelled, line: noticeLine(noticeHead + "join cancelled")})
 		case !ok:
-			h.enqueueWake(wakeItem{participant: id, kind: wakeDeclined, line: noticeLine("matomezu: join declined")})
+			h.enqueueWake(wakeItem{participant: id, kind: wakeDeclined, line: noticeLine(noticeHead + "join declined")})
 		case s.State == stateJoined:
 			// 「参加しました」は、このターンの始まりのフック（talked）か、その参加者の次の呼び出しの返事の、先に来た方が 1 度だけ添える
 			// （伝えたと印を付けるので二重にならない。どちらが先かは AI のプログラムによるので、文は両方を言う）
-			h.enqueueWake(wakeItem{participant: id, kind: wakeAccepted, line: noticeLine("matomezu: joined as " + rooms[s.Workroom])})
+			h.enqueueWake(wakeItem{participant: id, kind: wakeAccepted, line: noticeLine(noticeHead + "joined as " + rooms[s.Workroom])})
 		}
 	}
 }

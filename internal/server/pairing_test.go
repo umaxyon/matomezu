@@ -358,7 +358,7 @@ func TestTheEntranceRefusesStrangers(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := peer.Client(other, bs.HostID, peer.Protocol, 5*time.Second)
-	if _, err := c.Get("https://" + addrOf(bs) + "/peer/v1/hello"); !errors.Is(err, peer.ErrNotPaired) {
+	if _, err := c.Get("https://" + addrOf(bs) + peer.HelloPath); !errors.Is(err, peer.ErrNotPaired) {
 		t.Fatalf("hello: want not paired, got %v", err)
 	}
 	res, err := c.Post("https://"+addrOf(bs)+peer.PairingPath, "application/json", strings.NewReader(`{"step":"reveal","nonce":"x"}`))

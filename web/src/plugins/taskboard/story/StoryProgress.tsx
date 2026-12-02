@@ -1,0 +1,59 @@
+// ストーリーの進捗の絵: 右の枠の円グラフ（レーンごとの枚数の扇と、レーンの名前と枚数の行。上に完了の数）と、地図のストーリーカードの下の縁の細い棒。
+// 扇と棒はレーンの並びの順に、12 時から右回り・左から右へ。色は役で決める（作業中の印のレーン・完了のレーン・ほか）
+import { useMessages } from "../../../plugin-api/ui"
+import { kit } from "../kit"
+import styles from "./StoryMap.module.css"
+import { type LaneCount, pieSlicesOf, progressOf } from "./shown"
+
+const R = 32 // 円グラフの半径
+
+// 右の枠の進捗。チケットが無ければ空の円だけ
+export function StoryProgress({ counts, doneLane }: { counts: readonly LaneCount[]; doneLane: string | undefined }) {
+  const t = useMessages(kit)
+  const p = progressOf(counts, doneLane)
+  return (
+    <div className={styles.progress} data-story-progress>
+      <div className={styles.progressHead}>
+        <span>{t("Progress")}</span>
+        <span>
+          {p.done === undefined
+            ? t("Tickets {all}", { all: p.all })
+            : t("Done {done} / {all}", { done: p.done, all: p.all })}
+        </span>
+      </div>
+      <div className={styles.progressBody}>
+        <svg className={styles.pie} width={2 * R} height={2 * R} viewBox={`0 0 ${2 * R} ${2 * R}`} aria-hidden="true">
+          {p.all === 0 ? (
+            <circle className={styles.pieEmpty} cx={R} cy={R} r={R - 0.5} />
+          ) : (
+            pieSlicesOf(counts, R).map(c => (
+              <path key={c.key} className={styles.slice} d={c.d} data-role={c.role} data-alt={c.alt} />
+            ))
+          )}
+        </svg>
+        {counts.length > 0 ? (
+          <ul className={styles.legend}>
+            {counts.map(c => (
+              <li key={c.key} data-lane-count={c.key}>
+                <span className={styles.swatch} data-role={c.role} data-alt={c.alt} />
+                <span className={styles.legendName}>{c.name ?? t("Unsorted")}</span>
+                <span>{c.count}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+// 地図のストーリーカードの下の縁の細い棒（レーンごとの枚数の幅）
+export function StoryProgressBar({ counts }: { counts: readonly LaneCount[] }) {
+  return (
+    <span className={styles.cardBar} aria-hidden="true">
+      {counts.map(c => (
+        <span key={c.key} data-role={c.role} data-alt={c.alt} style={{ flexGrow: c.count }} />
+      ))}
+    </span>
+  )
+}

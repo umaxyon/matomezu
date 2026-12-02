@@ -831,6 +831,10 @@ export function serverClient(net: Net = browserNet): HostClient {
     assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
     pluginFileUrl: builtinFileUrl,
     readPluginFile: pluginFileReader(builtinFileUrl, url => net.fetch(url)),
+    assetType: async id => {
+      const res = await net.fetch(`api/assets/${encodeURIComponent(id)}`, { method: "HEAD" }).catch(() => null)
+      return res?.ok ? (res.headers.get("Content-Type") ?? undefined) : undefined
+    },
     search: async q => {
       const res = await net.fetch(`api/search?${wideSearchParams(q)}`)
       if (!res.ok) fail("E403", { status: `${res.status}` })

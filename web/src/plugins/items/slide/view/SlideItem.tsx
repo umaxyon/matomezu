@@ -1,12 +1,12 @@
 // 描画シェイプ 1 つの絵: 書いた位置と大きさに、角度（rotation）を枠の中心でかけて、アイテムのビューを描く。
 // 操作を受けるレイヤー（SlideLayer）は edit を渡す: アイテムに操作の印（data-item）とアンカーを付け、文字枠は書き換え中ならテキストForm にする。
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import type { PlacedShape, Rect } from "../../../../plugin-api"
+import type { PlacedOf, PlacedShape, Rect } from "../../../../plugin-api"
 import { useAnchorRef, useEndWhenBlocked } from "../../../base/ui"
 import { SLIDE_SET } from "../commands"
 import { fittedRect, rotationOf } from "../rect"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
-import { DEFAULT_FONT_SIZE, TEXT_LINE_HEIGHT } from "../slide"
+import { DEFAULT_FONT_SIZE, TEXT_FRAME, TEXT_LINE_HEIGHT } from "../slide"
 import face from "../TextFace.module.css"
 import { textFitSize, wrapsIn } from "../text-fit"
 import { useSlideItemView } from "./item-view"
@@ -41,7 +41,7 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
       item={edit ? shape.id : undefined}
       cursor={edit ? undefined : "default"}
     >
-      {edit && editing ? (
+      {edit && editing && shape.item === TEXT_FRAME.id ? (
         <TextEditor shape={shape} onGrow={setGrown} onCommit={text => edit.onCommit(text, grown)} />
       ) : (
         View && <View props={shape.props} size={size} id={shape.id} content={{}} zoom={zoom} hasChildren={false} />
@@ -59,12 +59,12 @@ function TextEditor({
   onGrow,
   onCommit,
 }: {
-  shape: PlacedShape
+  shape: PlacedOf<typeof TEXT_FRAME.id>
   onGrow: (rect: Rect) => void
   onCommit: (text: string) => void
 }) {
-  const props = shape.props as { text?: string; fontSize?: number; align?: "left" | "center" | "right" }
-  const [text, setText] = useState(props.text ?? "")
+  const props = shape.props
+  const [text, setText] = useState(props.text)
   const [wraps, setWraps] = useState<boolean | null>(null) // 始めから折り返している枠か（始めに 1 度だけ測る）
   const ended = useRef(false) // 書き換えが外で終わり、このテキストForm を外しているところ
   useLayoutEffect(() => {

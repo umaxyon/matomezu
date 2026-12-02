@@ -85,7 +85,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if done, ok := h.performed[p.Key]; ok && p.Key != "" {
+	if done, ok := h.performed.get(p.Key); ok && p.Key != "" {
 		h.ack(p, done)
 		return done, nil, nil
 	}
@@ -183,7 +183,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	leaving, leavingRooms := h.leavingParticipants(out.Records)
 	h.applyWrites(plan, out, p, by, act)
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
-	h.dropGonePendingHeld()                    // 受け手が退室した承認待ちは、知らせずに消す（pending_message.go）
+	h.dropGonePendingHeld()                    // 送り先の参加者が退室した承認待ちは、知らせずに消す（pending_message.go）
 	h.dropGoneRepliesHeld()                    // 受けた参加者が退室した、返事を待つ 1 通も消す（receiver.go）
 	var toHosts []delivery
 	for _, e := range envelopes {
@@ -362,12 +362,7 @@ func (h *Hub) remember(key string, done Performed) {
 	if key == "" {
 		return
 	}
-	h.performed[key] = done
-	h.performedOrder = append(h.performedOrder, key)
-	if len(h.performedOrder) > performedKeys {
-		delete(h.performed, h.performedOrder[0])
-		h.performedOrder = h.performedOrder[1:]
-	}
+	h.performed.keep(key, done, performedKeys)
 }
 
 // actorOfHeld は、行う者を決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
