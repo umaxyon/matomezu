@@ -52,12 +52,12 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
       : `Your worker book (the book of your current work) is ${book}, with ${pages} page${pages === 1 ? "" : "s"}: read it with read_book.`
   const work = workroomWorkIn(catalog, read, room)
   const working = work !== "unknown" && work.kind === "working" ? work.key : undefined
-  const my: MyWork | undefined = working && {
+  const myWork: MyWork | undefined = working && {
     kind: working.subject,
     id: working.id,
     title: workTitleOf(catalog, read, working),
   }
-  const current = working && my ? `Your current work is ${my.title}. ${readWorkRecordText(working)} ` : ""
+  const current = working && myWork ? `Your current work is ${myWork.title}. ${readWorkRecordText(working)} ` : ""
   const idleText = work !== "unknown" && work.kind === "idle" ? aiWorkroomIdleIn(catalog, read, room) : ""
   const idle = idleText ? ` ${idleText}` : ""
   const hintsText = aiJoinedHintsIn(catalog)
@@ -66,7 +66,7 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
     workrooms,
     book,
     pages,
-    work: my,
+    work: myWork,
     forAi: `${current}${where}${idle} It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "${MY_WORKDESK}" shows it. ${WRITE_IN_WORKER_BOOK}${hints}`,
   }
 }
