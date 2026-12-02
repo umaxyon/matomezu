@@ -1,4 +1,5 @@
 // ブックの外のページ（書庫ホームに直に置いたページ）を、ステージで開く
+import { drawingPage } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
@@ -10,14 +11,7 @@ import { leftSidePanel, rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { BOOK_SCREEN_DEF, openFirstBook, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
-const OUTSIDE = {
-  kind: "page",
-  id: "o1",
-  type: "@matomezu/drawing:drawing",
-  title: "ブックの外のページ",
-  paper: "@matomezu/base:a4",
-  orientation: "landscape",
-}
+const OUTSIDE = drawingPage("o1", { title: "ブックの外のページ" })
 
 test.use({ outsidePages: [OUTSIDE] })
 

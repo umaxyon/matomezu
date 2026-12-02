@@ -142,10 +142,8 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
     if (m.type() === "error") errors.push(m.text())
   })
   await openFirstBook(page)
-  const linked = await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir } })
-  expect(await linked.json()).toEqual({ ok: true, id: "ex3" })
   // 足したときは無効（名乗りと文言だけで組むので、見た目は食い違わない）。有効にすると、見た目の台帳アセンブルで食い違う
-  await page.request.post("/api/enable-plugins-for-test", { data: { ids: ["ex2", "ex3"] } })
+  expect(await link(page, dir)).toEqual(["ex3"])
   await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toBeVisible()
   await expect(page).toHaveTitle("matomezu を開けません")
   await expect(page.getByText("ex3", { exact: true })).toBeVisible()
@@ -170,8 +168,7 @@ test("起動エラーの画面で止めた窓が 2 枚あり、片方で外し�
   const ui = join(dir, "ui.tsx")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
   await openFirstBook(page)
-  await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir } })
-  await page.request.post("/api/enable-plugins-for-test", { data: { ids: ["ex2", "ex3"] } })
+  await link(page, dir)
   const stopped = (p: Page) => p.getByRole("heading", { name: "matomezu を開けません" })
   await expect(stopped(page)).toBeVisible()
   const other = await newPage()
@@ -193,11 +190,7 @@ test("起動エラーの画面で外したプラグインのページを持つ�
   const ui = join(dir, "ui.tsx")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
   await openFirstBook(page)
-  expect(await (await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir } })).json()).toEqual({
-    ok: true,
-    id: "ex3",
-  })
-  await page.request.post("/api/enable-plugins-for-test", { data: { ids: ["ex2", "ex3"] } })
+  expect(await link(page, dir)).toEqual(["ex3"])
   // ホストのエンジンには ex3 が入っているので、AI は ex3 のページを持つブックを作れる
   const ai = await joinedAiAuth()
   const perform = (action: string, args: object, on?: object) => aiPerform(page, { action, args, on }, ai)
@@ -239,17 +232,19 @@ test("取り込んだプラグインが置いてほしいと書いたウィジ�
 })
 
 // 作り手の違う見本を一緒に使うテストは、使う見本を自分で足す
-// 足した追加プラグインは無効なので、足してから有効にする（テストの用意の口。有効にする操作そのものは、設定の「プラグイン」を使うテストが確かめる）。ex2 は、はじめから有効
-const link = async (page: Page, ...dirs: string[]) => {
-  const ids: string[] = ["ex2"]
+// 足した追加プラグインは無効なので、足してから有効にする（テストの用意の口。有効にする操作そのものは、設定の「プラグイン」を使うテストが確かめる）。ex2 は、はじめから有効。
+// 返すのは、足したプラグインの id（dirs の順）
+const link = async (page: Page, ...dirs: string[]): Promise<string[]> => {
+  const ids: string[] = []
   for (const dir of dirs) {
     const linked = await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir: resolve(dir) } })
     const body = await linked.json()
     expect(body.ok).toBe(true)
     ids.push(body.id)
   }
-  const enabled = await page.request.post("/api/enable-plugins-for-test", { data: { ids } })
+  const enabled = await page.request.post("/api/enable-plugins-for-test", { data: { ids: ["ex2", ...ids] } })
   expect(enabled.ok()).toBe(true)
+  return ids
 }
 // 足すだけ（有効にしない）
 const linkOnly = async (page: Page, ...dirs: string[]) => {
