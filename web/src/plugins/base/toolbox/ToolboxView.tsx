@@ -1,4 +1,4 @@
-// ツールボックスのビュー（ウィジェット toolbox）: ステージのブックのツールボックス（toolbox.ts）を横に並べる。出すツールが無ければ何も描かない。
+// ツールボックスのビュー（ウィジェット toolbox）: ステージのブックのツールボックス（toolbox.ts）を横に並べる。出すツールが無いか、この窓が置けない（ビジターの窓）なら何も描かない。
 // 押すとそのアイテムを置こうとし（もう一度押すと取り消す）、置こうとしているものは押されている見た目にする。
 // シェイプパネルに並べるアイテムがあれば、最後に「形」のボタンを 1 つ出す。押すと、その上に形のアイコンの格子（パネル）を開き、
 // 形を押すとその形を置こうとして、パネルを閉じる（フッタメニューの中ならフッタメニューも下げる）。パネルの外を押すか Escape でも閉じる。
@@ -10,12 +10,12 @@ import type { ItemId } from "../../../core/core-catalog"
 import { NO_PAGE_TYPE, NO_PLACING, NO_STAGE, NOTHING_OPENED, shownType } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { useStageHere } from "../../../ui/scope"
-import { useCatalog, useUiCatalog } from "../../../ui/store-context"
+import { useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context"
 import { useActions, useStage } from "../../../ui/view-hooks"
 import { useCloseFooterMenu } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
 import styles from "./ToolboxView.module.css"
-import { panelOf, toolboxOf } from "./toolbox"
+import { panelOf, placesHere, toolboxOf } from "./toolbox"
 import { useCanPlace } from "./use-can-place"
 
 export function ToolboxView() {
@@ -25,11 +25,12 @@ export function ToolboxView() {
   const catalog = useCatalog().core
   const canPlace = useCanPlace()
   const stage = useStage()
+  const shows = placesHere(useInstance())
   const edits = stage === NO_STAGE ? "items" : stage.edits
   const type = shownType(stage === NO_STAGE ? NOTHING_OPENED : stage.opened) // 開いているページのタイプ（ページを開いていなければ、何も出さない）
   const tools = type !== NO_PAGE_TYPE ? toolboxOf(catalog, type, edits) : []
   const panel = type !== NO_PAGE_TYPE ? panelOf(catalog, type, edits) : []
-  if (tools.length === 0 && panel.length === 0) return null
+  if (!shows || (tools.length === 0 && panel.length === 0)) return null
   return (
     <div className={styles.toolbox} role="toolbar" aria-label={t("Tools")}>
       {tools.map(id => (

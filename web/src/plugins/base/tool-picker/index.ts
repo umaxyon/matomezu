@@ -4,17 +4,15 @@
 
 import type { ToolId } from "../../../core/catalog"
 import { NO_PAPER, paperOf } from "../../../core/stage"
-import { toolUsable } from "../../../core/tools"
-import { askedIn, calledStageOf, recordSourceOf } from "../../../store/commands/def"
+import { calledStageOf } from "../../../store/commands/def"
 import { kit } from "../kit"
-import { hasOpenedPage } from "../utils/opened-page"
 
 export const TOOL_SET = kit.defineCommand({
   id: "tool-set",
+  shownToVisitors: true,
   title: "Set tool",
   run: (ctx, a, tool: ToolId) => {
-    const page = hasOpenedPage(ctx) ? ctx.page.id : null
-    if (toolUsable(ctx.catalog, tool, askedIn(ctx) ?? null, page, recordSourceOf(ctx))) a.setTool(tool)
+    if (ctx.toolUsable(tool)) a.setTool(tool)
   },
   when: ctx => paperOf(ctx.stage) !== NO_PAPER,
 })
@@ -22,6 +20,7 @@ export const TOOL_SET = kit.defineCommand({
 // 開く所は画面が決める（最後のポインタの位置。ステージの外なら真ん中）
 export const TOOL_PICKER = kit.defineCommand({
   id: "tool-picker",
+  shownToVisitors: true,
   title: "Tool picker",
   run: (_ctx, a) => a.openPicker(null),
   when: ctx => paperOf(ctx.stage) !== NO_PAPER,
@@ -30,6 +29,7 @@ export const TOOL_PICKER = kit.defineCommand({
 // 開いているかは、呼ばれたステージの状態から読む（プラグイン API には出さない）
 export const TOOL_PICKER_CLOSE = kit.defineCommand({
   id: "tool-picker-close",
+  shownToVisitors: true,
   title: "Close tool picker",
   run: (_ctx, a) => a.closePicker(),
   when: ctx => (calledStageOf(ctx)?.picker ?? null) !== null,

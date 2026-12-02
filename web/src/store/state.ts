@@ -1,6 +1,7 @@
 // 画面の状態とインスタンスの形: store が持つ状態・インスタンスとそれを作るときに渡す物・ホストとやり取りする形と、最初の状態を組む関数
 
 import type { StoreApi } from "zustand/vanilla"
+import type { Actor } from "../core/actor"
 import type { Address } from "../core/address"
 import type { Annotations } from "../core/annotation"
 import type { AssetPut } from "../core/assets"
@@ -386,6 +387,8 @@ export type ReadonlyStore = Pick<StoreApi<MatomezuState>, "getState" | "getIniti
 // インスタンス: 台帳アセンブルしたもの（機能台帳と、台帳アセンブルで決まる値）と、状態と操作。plugins は、台帳のもとにしたプラグイン（ビルトインと追加。画面の側が見た目を引く）、
 // added はそのうちの追加プラグイン（作ったときに渡した物と、use で足した物。入れた順）
 export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin[]> extends Assembled {
+  // この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。インスタンスを作るときに決まり、組み直しても変わらない）。行えるかの問いも、この者で問う
+  readonly actor: Actor
   plugins: Ps
   added: readonly Plugin[]
   state: ReadonlyStore
@@ -459,7 +462,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 画面の場所を address にする（core/address.ts の placeAt と、画面の場所に入れるプラグイン状態）。
   // ホストクライアントだけが使う（ブラウザの URL などの外から戻すとき。プラグインに渡す actions には入れない）
   locate(address: Address): void
-  // 窓を開いて常駐につながったときに 1 度、窓を開いたときのアクション（ActionDef の runsAtWindowStart）を、それが窓から決まる事で答えた引数で、利用者として行う
+  // 窓を開いて常駐につながったときに 1 度、窓を開いたときのアクション（ActionDef の runsAtWindowStart）を、それが窓から決まる事で答えた引数で、窓の行う者として行う（ビジターの窓では visitorLocal の物だけが通る）
   // （それで変わったデータに合わせて足す物は、常駐が足す）。画面の入口が、ホストクライアントの connect のあとに呼ぶ（プラグインに渡す actions には入れない）
   startWindow(): void
   // 常駐とのつながりが、しばらく切れたままか（offline）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
@@ -633,6 +636,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   settings?: unknown // 残しておいた設定（ホストが読んだもの）。言語の項目が選んだ言語パックは、lang より優先して使う
   initial?: MatomezuState // 最初の状態をそのまま渡す（books と lang より優先する）
   newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どの世界でも重ならない uuid
+  actor?: Actor // この窓でアクションを行う者（利用者かビジター。無ければ利用者）
   now?: () => string // アクションを行う時点（UTC の ISO 8601）を決める。無ければ今の時刻
   // アクションバルクを閉じたときに、行えたアクションの並びを知らせる（行い直しは知らせない）。ホストが確かめた答えを返せば、断られたアクションバルクの画面の履歴の段を捨てる
   observe?: (bulk: DoneBulk) => Promise<HostAnswer> | undefined

@@ -3,7 +3,7 @@
 // ステージは読むだけの StageView（プラグインが持つ状態は ui/plugin-state-hooks.ts の usePluginState・useSetPluginState）、ほかに機能台帳と利用者の設定。データを変える入口は usePerform（アクション）だけ。
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
-import { USER } from "../core/actor"
+import { type Actor, isVisitor } from "../core/actor"
 import { withSettings } from "../core/book"
 import type { ActionId, CommandId, ItemId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
@@ -52,6 +52,7 @@ import { useStageAt } from "./at-hooks"
 import type { UiCatalog } from "./plugin"
 import { bookOf, openedOf, outsideBinderOf, pageOf, useAt, useScope, useStageId } from "./scope"
 import {
+  useActor,
   useCatalog,
   useControlCenter,
   useMatomezuState,
@@ -153,15 +154,16 @@ export function useShownPage(): ItemPage | typeof NO_PAGE {
 // ブックかページが対象のアクションは、向け先のステージで開いているブックの where の所で問う（where を渡さなければ、開いているページ）。
 // 向け先が無い所（ステージの外で見るだけに描くページの中）では、行えない。
 // 利用者の設定が対象のアクションは、where に変える項目の id（settings）を渡して問う。
-// 止められたときに、薄くする・消すなどをどうするかは、使う側が決める
+// 止められたときに、薄くする・消すなどをどうするかは、使う側が決める。ただし hidden なら（ビジターの窓が行えないアクション）、それを行う物は出さない
 // Allowed の permission の、止めたのが認可ステップでない（タイプなどで使えない）ときの値は NO_PERMISSION（core/inspect.ts）
 export { NO_PERMISSION }
-export type Allowed = { ok: true } | { ok: false; permission: string | typeof NO_PERMISSION }
+export type Allowed = { ok: true } | { ok: false; permission: string | typeof NO_PERMISSION; hidden: boolean }
 
 export function useAllowed(action: ActionId, where?: Where | { settings: readonly string[] }): Allowed {
   const at = useAt()
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
+  const actor = useActor()
   const settings = where && "settings" in where ? where.settings.join("\n") : undefined
   const place = where && !("settings" in where) ? where : undefined
   const ids = place?.ids?.join("\n")
@@ -176,18 +178,29 @@ export function useAllowed(action: ActionId, where?: Where | { settings: readonl
     const on = { ...(page ? { page } : {}), ...(ids ? { ids: ids.split("\n") } : {}) }
     const changed = settings === undefined ? {} : { settings: settings === "" ? [] : settings.split("\n") }
     // 認可ステップが readsSubjects で読むレコードは、今のレコードから引く（行うときと同じ）
-    const ctx = { controlCenter, [SOURCE]: sourceOf(s.records) }
+    const ctx = { controlCenter, actor, [SOURCE]: sourceOf(s.records) }
     const done = openedAnswer(catalog, action, asked, on, ctx, changed)
-    return done.value === true ? OK : (deniedBy(done) ?? NOT_ALLOWED)
+    return done.value === true ? OK : visitorRefused(catalog, action, actor) ? HIDDEN : (deniedBy(done) ?? NOT_ALLOWED)
   })
   return allowedOf(answer)
 }
 
-// 答えは文字にして比べ、変わったときだけ描き直す（OK は使える、NOT_ALLOWED はタイプなどで使えない、ほかは止めた認可ステップの id）
+// 答えは文字にして比べ、変わったときだけ描き直す（OK は使える、NOT_ALLOWED はタイプなどで使えない、HIDDEN はビジターの窓が行えない、ほかは止めた認可ステップの id）
 const OK = ""
 const NOT_ALLOWED = "-"
+const HIDDEN = "~"
 const allowedOf = (answer: string): Allowed =>
-  answer === OK ? { ok: true } : { ok: false, permission: answer === NOT_ALLOWED ? NO_PERMISSION : answer }
+  answer === OK
+    ? { ok: true }
+    : {
+        ok: false,
+        permission: answer === NOT_ALLOWED || answer === HIDDEN ? NO_PERMISSION : answer,
+        hidden: answer === HIDDEN,
+      }
+
+// 行う者 actor がビジターで、アクション action がその窓の中だけで行えるアクション（visitorLocal）でないか
+const visitorRefused = (catalog: CoreCatalog, action: string, actor: Actor): boolean =>
+  isVisitor(actor) && catalog.actions.get(action)?.visitorLocal !== true
 
 // アクション action を引数 args で、行うときと同じ形（ブックかアノテーションが対象なら on のブック、ページが対象なら on のページ）で行えるか（認可ステップも見る。答えは useAllowed と同じ形）。
 // どのブックに問うかは、アクションの許可スコープ（permissionScope）と引数、ブックかページが対象なら on で決まるので、ステージが開いていないブックにも問える。
@@ -195,13 +208,16 @@ const allowedOf = (answer: string): Allowed =>
 export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, on?: ActionOn): Allowed {
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
+  const actor = useActor()
   const answer = useMatomezuState(s => {
     const done: Permitted | { ok: false; reason: string } = permittedIn(worldOf(s), action, args, on, {
       catalog,
       controlCenter,
-      actor: USER,
+      actor,
     })
-    return done.ok ? OK : done.reason === "denied" && "permission" in done ? done.permission : NOT_ALLOWED
+    if (done.ok) return OK
+    if (visitorRefused(catalog, action, actor)) return HIDDEN
+    return done.reason === "denied" && "permission" in done ? done.permission : NOT_ALLOWED
   })
   return allowedOf(answer)
 }
@@ -214,10 +230,11 @@ export function useAllowedOnRecords<Id extends ActionId>(
 ): ReadonlySet<string> {
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
+  const actor = useActor()
   const allowed = useMatomezuState(s => {
     const world = worldOf(s)
     return records
-      .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor: USER }).ok)
+      .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor }).ok)
       .join("\n")
   })
   return useMemo(() => new Set(allowed === "" ? [] : allowed.split("\n")), [allowed])

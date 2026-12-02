@@ -342,7 +342,7 @@ test("参加中の AI がいなければ、鳥の道具は使えない（伝言�
   const store = newStore()
   const tool = () => {
     const state = store.state.getState()
-    return toolOf(store.catalog.core, workspaceOf(state.window, "s1"), "s1", state)
+    return toolOf(store.catalog.core, workspaceOf(state.window, "s1"), "s1", state, USER)
   }
   store.actions.command("s1", "@matomezu/base:tool-set", "@matomezu/base:bird")
   expect(tool()).toBe("@matomezu/base:select")

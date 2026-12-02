@@ -341,7 +341,7 @@ func (h *Hub) ack(p Perform, done Performed) {
 				event["permission"] = done.Permission
 			}
 		}
-		h.send(c, "ack", event)
+		h.send(c.conn, "ack", event)
 	}
 }
 

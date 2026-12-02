@@ -25,6 +25,7 @@ import {
   restoreSettings,
   updateCheckOn,
   userNameOf,
+  visitorSettings,
 } from "../core/settings"
 import { warningText } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
@@ -76,6 +77,7 @@ import {
   workroomActivities,
   workTitle,
 } from "./texts"
+import { visitorHiddenOf, visitorNotesOf } from "./visitor"
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
@@ -182,6 +184,10 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuReadSettings?: (settings: string) => string }).matomezuReadSettings = settings =>
   JSON.stringify(aiSettings(assembled.catalog.core, restoreSettings(JSON.parse(settings))))
 
+// ビジターの窓に渡す設定: 残した設定 settings のうち、ビジターの窓に値を渡す項目の値だけ
+;(globalThis as { matomezuVisitorSettings?: (settings: string) => string }).matomezuVisitorSettings = settings =>
+  JSON.stringify(visitorSettings(assembled.catalog.core, restoreSettings(JSON.parse(settings))))
+
 // 置き場所から読んだままのページとフォルダの行（と行の鍵）から組んだブックを今の機能台帳で確かめ、warning のあるブック（ブックごと読めない W005・W006・読めないページを持つ W027〜W029、一部に無い物がある W007）の
 // id・番号・warning の 1 行・文に埋める値（params）と、ブックごと読めないか（unreadable）を返す（常駐が一覧に持ち、読めないブックは画面にも渡す）
 ;(globalThis as { matomezuCheckBooks?: (rows: string) => string }).matomezuCheckBooks = rows =>
@@ -260,6 +266,14 @@ const UI_EXPORTS = uiExports()
   subject,
   records,
 ) => unlistedOf(assembled, subject, records)
+
+// 今の機能台帳で、常駐がビジターの窓に渡す前に削るのに使う物（visitor.ts）: 一番上のフォルダの行 rows（JSON の並び。バックヤード・ゴミ箱・読めない物のフォルダ）から決めた、
+// ビジターの窓に見せない書庫の id と、見せるアノテーションの種類の id
+;(globalThis as { matomezuVisitorShown?: (rows: string) => string }).matomezuVisitorShown = rows =>
+  JSON.stringify({
+    hidden: visitorHiddenOf(assembled.catalog.core, JSON.parse(rows)),
+    annotations: visitorNotesOf(assembled.catalog.core),
+  })
 
 // 今の機能台帳の、レコードの種類と索引キーの宣言（常駐が置き場所に伝える。索引キーは宣言の順）
 ;(globalThis as { matomezuKinds?: () => string }).matomezuKinds = () => kindsOf(assembled)

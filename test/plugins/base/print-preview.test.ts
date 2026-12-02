@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { VISITOR } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
 import type { Book } from "../../../web/src/core/schema/book"
 import { stageBlocks } from "../../../web/src/core/stage"
@@ -254,21 +255,27 @@ test("測るページ（measured）は測った数だけ 1 列に並べ、測っ
   expect(cells).toEqual(["a:0,0", "a:0,1", "a:0,2", "d:0,0"])
 })
 
-test("印刷のコマンドは、編集している間は印刷プレビューを開いて刷らず、印刷プレビューの間は、測り終えてから刷る（それまでは押せない）", () => {
-  const store = newStore()
-  const state = () => store.state.getState()
-  const PRINT = "@matomezu/base:print"
-  expect(isShown(store, state(), "s1", PRINT)).toBe(true)
-  expect(isEnabled(store, state(), "s1", PRINT)).toBe(true)
-  expect(store.actions.command("s1", PRINT)).toBe(true)
-  expect(stageOf(store).mode.kind).toBe("print-preview")
-  expect(state().printRequests).toBe(0)
-  expect(isEnabled(store, state(), "s1", PRINT)).toBe(false)
-  store.setPluginState(PRINT_READY_STATE.id, "s1", true)
-  expect(isEnabled(store, state(), "s1", PRINT)).toBe(true)
-  store.actions.command("s1", PRINT)
-  expect(state().printRequests).toBe(1)
-})
+test.each([
+  ["利用者", {}],
+  ["ビジター", { actor: VISITOR }],
+] as const)(
+  "印刷のコマンドは、編集している間は印刷プレビューを開いて刷らず、印刷プレビューの間は、測り終えてから刷る（それまでは押せない。%sの窓）",
+  (_, options) => {
+    const store = newStore(options)
+    const state = () => store.state.getState()
+    const PRINT = "@matomezu/base:print"
+    expect(isShown(store, state(), "s1", PRINT)).toBe(true)
+    expect(isEnabled(store, state(), "s1", PRINT)).toBe(true)
+    expect(store.actions.command("s1", PRINT)).toBe(true)
+    expect(stageOf(store).mode.kind).toBe("print-preview")
+    expect(state().printRequests).toBe(0)
+    expect(isEnabled(store, state(), "s1", PRINT)).toBe(false)
+    store.setPluginState(PRINT_READY_STATE.id, "s1", true)
+    expect(isEnabled(store, state(), "s1", PRINT)).toBe(true)
+    store.actions.command("s1", PRINT)
+    expect(state().printRequests).toBe(1)
+  },
+)
 
 test("印刷プレビューの幅合わせは、印刷プレビューの間だけ出る", () => {
   const store = newStore()

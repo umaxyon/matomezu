@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { USER, VISITOR } from "../../web/src/core/actor"
 import { HOME_ID } from "../../web/src/core/folders"
 import type { LibraryAndBooks } from "../../web/src/core/library"
 import {
@@ -156,8 +157,8 @@ describe("workspace", () => {
     const stage = (w: ReturnType<typeof newWorkspace>) => w.stages[0]!
 
     test("ロックで今の道具が使えなくなり組の次の道具になると、その場の編集を終える", () => {
-      expect(toolOf(CORE_CATALOG, editing, "s1", { books: { b2: open }, ...EMPTY, records: {} })).not.toBe(
-        toolOf(CORE_CATALOG, editing, "s1", { books: { b2: locked }, ...EMPTY, records: {} }),
+      expect(toolOf(CORE_CATALOG, editing, "s1", { books: { b2: open }, ...EMPTY, records: {} }, USER)).not.toBe(
+        toolOf(CORE_CATALOG, editing, "s1", { books: { b2: locked }, ...EMPTY, records: {} }, USER),
       )
       const after = followBook(CORE_CATALOG, editing, locked, {}, open)
       expect(editingOf(stage(after))).toBe("none")
@@ -165,6 +166,12 @@ describe("workspace", () => {
       // その場の編集の下書きも一緒に消える
       const drafted = mapStage(editing, "s1", s => previewEditing(s, { item: "a", props: {} }))
       expect(editingDraftOf(stage(followBook(CORE_CATALOG, drafted, locked, {}, open)))).toBe(NO_EDITING_DRAFT)
+    })
+
+    test("ビジターの窓では、書く道具（ツリーの編集）は使えず、組の次の道具（ハンド）になる", () => {
+      const from = { books: { b2: open }, ...EMPTY, records: {} }
+      expect(toolOf(CORE_CATALOG, toolEditing, "s1", from, USER)).toBe("@matomezu/tree:edit")
+      expect(toolOf(CORE_CATALOG, toolEditing, "s1", from, VISITOR)).toBe("@matomezu/base:hand")
     })
 
     test("道具が替わらなければ、その場の編集は続く", () => {

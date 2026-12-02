@@ -110,6 +110,8 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
   const setVAlign = useCommand(BOX_SET_VALIGN.id)
   const settings = useCommand(BOX_OPEN_SETTINGS.id)
   const add = useCommand(BOX_ADD_WRITE.id)
+  // 出さないコマンドのボタンは描かない（どれも出さなければ、バーごと出さない）
+  if (!setVAlign.shown && !settings.shown && !add.shown) return null
   return (
     <Stand anchor={box} side="above" label={t("Change box")}>
       <div className={styles.barBox}>
@@ -120,36 +122,42 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
           {...{ [BOX_BAR_ATTR]: "" }}
           {...keepFocus}
         >
-          <Choice
-            label={t("Vertical position")}
-            value={vAlign}
-            options={VALIGNS}
-            look={VALIGN_LOOK}
-            disabled={!setVAlign.enabled}
-            onChoose={v => setVAlign.run({ box, vAlign: v })}
-          />
-          <button
-            type="button"
-            className={styles.button}
-            title={t("Box settings")}
-            aria-label={t("Box settings")}
-            disabled={!settings.enabled}
-            onClick={() => settings.run({ box })}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            title={t("Add text")}
-            disabled={!add.enabled}
-            onClick={() => add.run({ box })}
-          >
-            ＋{t("Add text")}
-          </button>
+          {setVAlign.shown && (
+            <Choice
+              label={t("Vertical position")}
+              value={vAlign}
+              options={VALIGNS}
+              look={VALIGN_LOOK}
+              disabled={!setVAlign.enabled}
+              onChoose={v => setVAlign.run({ box, vAlign: v })}
+            />
+          )}
+          {settings.shown && (
+            <button
+              type="button"
+              className={styles.button}
+              title={t("Box settings")}
+              aria-label={t("Box settings")}
+              disabled={!settings.enabled}
+              onClick={() => settings.run({ box })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+              </svg>
+            </button>
+          )}
+          {add.shown && (
+            <button
+              type="button"
+              className={styles.button}
+              title={t("Add text")}
+              disabled={!add.enabled}
+              onClick={() => add.run({ box })}
+            >
+              ＋{t("Add text")}
+            </button>
+          )}
         </div>
       </div>
     </Stand>
@@ -179,6 +187,7 @@ export function BlockBar({
   const whole = (decoration: Decoration) => decorate.run({ box, block: block.id, decoration })
   const target = useRef({ decorate: whole })
   target.current.decorate = decoration => (editor?.current ? editor.current.decorate(decoration) : whole(decoration))
+  if (!set.shown && !decorate.shown) return null
   return (
     <Stand anchor={block.id} side="above" label={t("Change block")}>
       <div className={styles.barBox}>

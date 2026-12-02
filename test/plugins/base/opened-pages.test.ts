@@ -1,3 +1,4 @@
+import { USER } from "../../../web/src/core/actor"
 // 「開いている物のページの全部」（plugins/base/utils/opened-page.ts の openedPagesOf）
 
 import { expect, test } from "bun:test"
@@ -16,6 +17,7 @@ test("ブックの外のバインダを開いたステージの「開いてい�
   const ctx = commandContext(
     store.catalog.core,
     NO_CONTROL_CENTER,
+    USER,
     store.state.getState(),
     stage,
     "@matomezu/base:page-open",

@@ -372,14 +372,20 @@ export function LibraryView({ className }: { className?: string } = {}) {
                       </span>
                     </ActionButton>
                   )}
-                  <ActionButton raised disabled={!folderNew.enabled} onClick={() => folderNew.run({ folder: opened })}>
-                    <span className={styles.create}>
-                      <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
-                      {t("New folder")}
-                    </span>
-                  </ActionButton>
+                  {folderNew.shown && (
+                    <ActionButton
+                      raised
+                      disabled={!folderNew.enabled}
+                      onClick={() => folderNew.run({ folder: opened })}
+                    >
+                      <span className={styles.create}>
+                        <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
+                        {t("New folder")}
+                      </span>
+                    </ActionButton>
+                  )}
 
-                  {pageInto !== undefined && (
+                  {pageInto !== undefined && pageNew.shown && (
                     <span ref={addPage} onPointerDown={addPageMenu.pressed}>
                       <ActionButton
                         raised

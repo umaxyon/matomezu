@@ -11,7 +11,8 @@ import { NOT_CALLED, occupantOf } from "./workroom"
 
 export { NOT_CALLED }
 
-export type WorkroomState = "empty" | "preparing" | "ready"
+// unknown: 参加者のレコードがこの窓に届かない（ビジターの窓。種類が shownToVisitors を書かない）ので、いるかも様子も分からない
+export type WorkroomState = "empty" | "preparing" | "ready" | "unknown"
 
 // 空室で、いる参加者が無いときの値
 export const NO_OCCUPANT = "none"
@@ -57,6 +58,7 @@ export function workroomRows(input: {
   live: Readonly<Record<string, ParticipantLive>>
   calls: Readonly<Record<string, string>> // 参加者の id → 最後に呼ばれた時刻
   activities: Readonly<Record<string, WorkroomActivity | "unknown">> // ワークルームの id → 作業の様子（無ければ unknown）
+  unreached?: true // 参加者のレコードがこの窓に届かない（どの行も、様子を unknown にする）
 }): WorkroomRow[] {
   const rows = input.rooms.map((room): WorkroomRow => {
     const participant = occupantOf(input.participants, room)
@@ -70,7 +72,13 @@ export function workroomRows(input: {
     return {
       room,
       participant: participant ?? NO_OCCUPANT,
-      state: !participant ? "empty" : input.ready.includes(participant.id) ? "ready" : "preparing",
+      state: input.unreached
+        ? "unknown"
+        : !participant
+          ? "empty"
+          : input.ready.includes(participant.id)
+            ? "ready"
+            : "preparing",
       admin: room.id === input.admin,
       model: participant ? shownModel(participant, live) : NO_MODEL,
       branch: live?.branch ? live.branch : NO_BRANCH,

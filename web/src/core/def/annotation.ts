@@ -11,6 +11,7 @@ export interface AnnotationDef<P extends z.ZodType = z.ZodType, Tt extends strin
   title: Tt
   aiDescription: string // AI 向けの説明（英語。MCP の actions で見せる。何のための物で、AI がどう応えるか）
   props: P // 種類ごとの形
+  shownToVisitors?: true // ビジターの窓に見せる種類（書かない種類は、常駐がビジターの窓に渡さない）
   awaits?(props: z.output<P>): boolean // AI の応えを待っているか（無ければ待たない。待っている物を AI に知らせる）
   // 送り先のワークルームの id（書かない種類は送り先を持たず、どの AI にも見せて知らせる）。待っている物は送り先の AI にだけ知らせ、
   // 送り先のワークルームが消えると、core が同じ書き込みでどのページからも消す（core/mediator/bound-workroom.ts）

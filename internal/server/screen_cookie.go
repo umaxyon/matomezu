@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -11,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -27,8 +29,6 @@ import (
 const (
 	// cookieCodeTTL はcookie のコードが使える長さ（常駐がブラウザを開く URL のコードも画面コードも）
 	cookieCodeTTL = 5 * time.Minute
-	// maxCookieKeys は役ごとに持つ鍵の数の上限（最後に使った順に残す）
-	maxCookieKeys = 20
 	// cookieAge は cookie の有効期間
 	cookieAge = 400 * 24 * time.Hour
 	// cookieUsedEvery は、使った時刻を保存し直す間隔（頼みのたびには書かない）
@@ -42,8 +42,24 @@ const (
 // CookieRole は画面 cookie の役
 type CookieRole string
 
-// CookieRoleUser は、手元の画面と同じに使える役
-const CookieRoleUser CookieRole = "user"
+const (
+	// CookieRoleUser は、手元の画面と同じに使える役
+	CookieRoleUser CookieRole = "user"
+	// CookieRoleVisitor は、ビジターの役: ビジターにも開く口（screenForVisitors）だけを使え、何も書けない
+	CookieRoleVisitor CookieRole = "visitor"
+)
+
+// maxCookieKeys は役ごとに持つ鍵の数の上限（最後に使った順に残す。知らない役は 0）
+var maxCookieKeys = map[CookieRole]int{CookieRoleUser: 20, CookieRoleVisitor: 100}
+
+// screenRoleKey は、画面からの頼みの context に、頼んだブラウザの画面 cookie の役を置くキー
+type screenRoleKey struct{}
+
+// roleOf は、screen・screenForVisitors で包んだ口の中で、頼んだブラウザの画面 cookie の役
+func roleOf(r *http.Request) CookieRole {
+	role, _ := r.Context().Value(screenRoleKey{}).(CookieRole)
+	return role
+}
 
 // CookieKey は画面 cookie を持つブラウザの鍵のハッシュと、最後に使った時刻・役・コードを受けたブラウザ（User-Agent から決めた名前）と開いた所（ループバックなら空）・足した時刻
 type CookieKey struct {
@@ -60,7 +76,6 @@ type CookieKey struct {
 type browserCode struct {
 	code   string
 	expiry time.Time
-	role   CookieRole
 	missed int
 }
 
@@ -143,8 +158,8 @@ func (p *ScreenCookies) Redeem(code string, v Visit) (secret string, ok bool) {
 	return p.addKeyLocked(CookieRoleUser, v, now), true
 }
 
-// NewBrowserCode は画面コードを作る（前の画面コードは消える）。期限を返す
-func (p *ScreenCookies) NewBrowserCode(role CookieRole) (code string, expiry time.Time) {
+// NewBrowserCode は画面コードを作る（前の画面コードは消える）。期限を返す。画面コードで渡す鍵は、いつもビジターの役
+func (p *ScreenCookies) NewBrowserCode() (code string, expiry time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
@@ -152,11 +167,11 @@ func (p *ScreenCookies) NewBrowserCode(role CookieRole) (code string, expiry tim
 		panic(err) // 乱数が読めないなら、コードを作れない
 	}
 	code = fmt.Sprintf("%0*d", browserCodeDigits, n.Int64())
-	p.browserCode = &browserCode{code: code, expiry: p.now().Add(cookieCodeTTL), role: role}
+	p.browserCode = &browserCode{code: code, expiry: p.now().Add(cookieCodeTTL)}
 	return code, p.browserCode.expiry
 }
 
-// RedeemBrowserCode は画面コードを 1 度だけ受け付け、コードを出したときの役の新しい鍵を作って返す。
+// RedeemBrowserCode は画面コードを 1 度だけ受け付け、ビジターの役の新しい鍵を作って返す。
 // 違えば打ち間違いを数え、browserCodeTries を超えたらコードを消す。期限切れ・無いなら false
 func (p *ScreenCookies) RedeemBrowserCode(code string, v Visit) (secret string, ok bool) {
 	code = strings.Join(strings.Fields(code), "")
@@ -179,7 +194,7 @@ func (p *ScreenCookies) RedeemBrowserCode(code string, v Visit) (secret string, 
 		return "", false
 	}
 	p.browserCode = nil
-	return p.addKeyLocked(s.role, v, now), true
+	return p.addKeyLocked(CookieRoleVisitor, v, now), true
 }
 
 // addKeyLocked は新しい鍵を足して保存し、鍵を返す（p.mu を持って呼ぶ）
@@ -191,14 +206,14 @@ func (p *ScreenCookies) addKeyLocked(role CookieRole, v Visit, now time.Time) st
 	return secret
 }
 
-// trim は鍵を、役ごとに、最後に使った順に maxCookieKeys 件へ絞る（外した鍵でつないでいる知らせも切る）
+// trim は鍵を、役ごとに、最後に使った順に maxCookieKeys の件数へ絞る（外した鍵でつないでいる知らせも切る）
 func (p *ScreenCookies) trim() {
 	sort.SliceStable(p.keys, func(i, j int) bool { return p.keys[i].Used.After(p.keys[j].Used) })
 	count := map[CookieRole]int{}
 	kept := p.keys[:0]
 	for _, k := range p.keys {
 		count[k.Role]++
-		if count[k.Role] > maxCookieKeys {
+		if count[k.Role] > maxCookieKeys[k.Role] {
 			p.cutLocked(k.Hash)
 			continue
 		}
@@ -330,19 +345,31 @@ func cookieName(r *http.Request) string {
 	return "matomezu-" + port
 }
 
-// withCookie は、利用者の役の画面 cookie を持つブラウザの頼みだけを通す
-func (o Options) withCookie(h http.HandlerFunc) http.HandlerFunc {
+// withCookie は、役が roles のどれかの画面 cookie を持つブラウザの頼みだけを、役を context に置いて通す。
+// LAN の画面の入口で受けた頼みは、鍵の役を問わずビジターの役とする（LAN のブラウザはいつもビジター）。
+// 鍵の無い・知らないブラウザは cookie-required、ビジターが使えない口は visitor-refused で断る（画面は、cookie-required のときだけ開き方の案内へ移る）
+func (o Options) withCookie(h http.HandlerFunc, roles ...CookieRole) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(cookieName(r))
 		if err != nil {
 			http.Error(w, "cookie-required", http.StatusForbidden)
 			return
 		}
-		if k, ok := o.Cookies.find(c.Value, visitOf(r)); !ok || k.Role != CookieRoleUser {
-			http.Error(w, "cookie-required", http.StatusForbidden)
-			return
+		k, ok := o.Cookies.find(c.Value, visitOf(r))
+		role := k.Role
+		if lanScreenOf(r.Context()) != nil {
+			role = CookieRoleVisitor
 		}
-		h(w, r)
+		switch {
+		case !ok:
+			http.Error(w, "cookie-required", http.StatusForbidden)
+		case !slices.Contains(roles, role) && role == CookieRoleVisitor:
+			http.Error(w, "visitor-refused", http.StatusForbidden)
+		case !slices.Contains(roles, role):
+			http.Error(w, "cookie-required", http.StatusForbidden)
+		default:
+			h(w, r.WithContext(context.WithValue(r.Context(), screenRoleKey{}, role)))
+		}
 	}
 }
 
@@ -409,13 +436,19 @@ func userAgentOf(ua string) (browser, os string) {
 	return browser, os
 }
 
-// screen は「画面から」の入口を包む（この常駐の画面からの頼みで、画面 cookie を持つブラウザから）。LAN の画面の入口でも通す。
+// screen は「画面から」の入口を包む（この常駐の画面からの頼みで、利用者の役の画面 cookie を持つブラウザから）。LAN の画面の入口でも通す。
 // 書く頼みの本文は JSON だけ。media を書けば、その種類だけ（バイト列を受ける口は octetStream）
 func (o Options) screen(h http.HandlerFunc, media ...string) http.Handler {
 	if len(media) == 1 {
-		return screenRoute{sameOriginWith(media[0], o.withCookie(h))}
+		return screenRoute{sameOriginWith(media[0], o.withCookie(h, CookieRoleUser))}
 	}
-	return screenRoute{sameOrigin(o.withCookie(h))}
+	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser))}
+}
+
+// screenForVisitors は、ビジターにも開く「画面から」の入口を包む（利用者の役とビジターの役の画面 cookie を持つブラウザから）。
+// 包むのは、何も書かず、窓の様子（AI の view・show・warning）にも関わらない読み取りの口だけ
+func (o Options) screenForVisitors(h http.HandlerFunc) http.Handler {
+	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser, CookieRoleVisitor))}
 }
 
 // octetStream は、本文にバイト列を受ける口の本文の種類
@@ -452,10 +485,10 @@ func (o Options) giveCookieByBrowserCode(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, map[string]any{"ok": ok})
 }
 
-// browserCodeAPI は POST /api/screen/code（画面から）。画面コードを出す（利用者の役）
-func (o Options) browserCodeAPI(w http.ResponseWriter, _ *http.Request) {
+// browserCodeAPI は POST /api/screen/code（画面から）。画面コード（ビジターの役の鍵を渡す）を出す
+func (o Options) browserCodeAPI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	code, expiry := o.Cookies.NewBrowserCode(CookieRoleUser)
+	code, expiry := o.Cookies.NewBrowserCode()
 	writeJSON(w, map[string]any{"code": code, "expiry": expiry})
 }
 
