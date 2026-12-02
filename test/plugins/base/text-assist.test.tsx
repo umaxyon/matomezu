@@ -56,7 +56,7 @@ function SmilePanel({ target, close }: TextAssistPanelProps) {
 const SMILE_OPEN = kit.defineScreenCommand({ id: "smile-open", title: "Smile", ...textAssistCommand(ASSIST) })
 const plugin = kit.plugin({
   commands: [SMILE_OPEN],
-  keys: [kit.defineKey({ id: "smile", key: "Mod+;", command: SMILE_OPEN.id as never, scope: "text" })],
+  keys: [kit.defineKey({ id: "smile", key: "Alt+;", command: SMILE_OPEN.id as never, scope: "text" })],
 })
 const ui = definePluginUi(plugin, {
   widgets: [
@@ -72,6 +72,7 @@ const ui = definePluginUi(plugin, {
                 { id: "a", text: "😺", label: ":smiley_cat:" },
                 { id: "b", text: "😄", label: ":smile:" },
               ],
+              chosen: item => chosen.push(item.id),
             }
           : NO_SUGGESTIONS
       },
@@ -89,12 +90,15 @@ const ui = definePluginUi(plugin, {
         )
         return before => {
           const m = /=[a-z]{2,}$/.exec(before)
-          return m && ready ? { replaces: m[0], items: [{ id: "c", text: "🍣", label: "=sushi" }] } : NO_SUGGESTIONS
+          return m && ready
+            ? { replaces: m[0], items: [{ id: "c", text: "🍣", label: "=sushi" }], chosen: () => {} }
+            : NO_SUGGESTIONS
         }
       },
     }),
   ],
 })
+const chosen: string[] = []
 const late = { ready: false, listeners: new Set<() => void>() }
 const arrive = () =>
   act(() => {
@@ -144,14 +148,14 @@ function setup() {
   return { blurs, field: screen.getByLabelText("題名") as HTMLInputElement }
 }
 
-test("焦点がある間だけ右の端にボタンを出し、Mod+; でパネルを開く。挿すとキャレットの所に入り、パネルへ移っても onBlur は呼ばない", () => {
+test("焦点がある間だけ右の端にボタンを出し、Alt+; でパネルを開く。挿すとキャレットの所に入り、パネルへ移っても onBlur は呼ばない", () => {
   const { blurs, field } = setup()
   expect(screen.queryByRole("button", { name: "笑顔" })).toBeNull()
   act(() => field.focus())
   expect(focusedTextTarget()).not.toBe(NO_TEXT_TARGET)
   expect(screen.getByRole("button", { name: "笑顔" })).toBeTruthy()
   field.setSelectionRange(1, 1)
-  fireEvent.keyDown(field, { key: ";", code: "Semicolon", ctrlKey: true })
+  fireEvent.keyDown(field, { key: ";", code: "Semicolon", altKey: true })
   const search = screen.getByLabelText("探す")
   // 焦点がパネルへ移っても、離れたと扱わない
   act(() => search.focus())
@@ -204,12 +208,12 @@ test("パネルに焦点があるときに補助を開くボタンへ焦点が�
 
 test("textAssistCommand で作ったコマンドは、もう一度行うと閉じる。焦点に入力Form が無ければ出さない", () => {
   const { field } = setup()
-  fireEvent.keyDown(document.body, { key: ";", code: "Semicolon", ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: ";", code: "Semicolon", altKey: true })
   expect(screen.queryByLabelText("探す")).toBeNull()
   act(() => field.focus())
-  fireEvent.keyDown(field, { key: ";", code: "Semicolon", ctrlKey: true })
+  fireEvent.keyDown(field, { key: ";", code: "Semicolon", altKey: true })
   expect(screen.getByLabelText("探す")).toBeTruthy()
-  fireEvent.keyDown(field, { key: ";", code: "Semicolon", ctrlKey: true })
+  fireEvent.keyDown(field, { key: ";", code: "Semicolon", altKey: true })
   expect(screen.queryByLabelText("探す")).toBeNull()
 })
 
@@ -221,8 +225,10 @@ test(": の入力サジェストは打つと書いている所の下に出し、
   fireEvent.input(field, { target: { value: "ab:sm" } })
   expect(screen.getAllByRole("option").map(o => o.textContent)).toEqual([":smiley_cat:", ":smile:"])
   fireEvent.keyDown(field, { key: "ArrowDown" })
+  chosen.length = 0
   fireEvent.keyDown(field, { key: "Enter" })
   expect(field.value).toBe("ab😄")
+  expect(chosen).toEqual(["b"])
   expect(screen.queryByRole("listbox")).toBeNull()
   fireEvent.input(field, { target: { value: "ab😄:sm" } })
   expect(screen.getByRole("listbox")).toBeTruthy()
@@ -249,7 +255,7 @@ function Rich({ blurs, values }: { blurs: string[]; values: string[] }) {
   return <RichInput label="本文" multiline value={value} onChange={setValue} onBlur={() => blurs.push(value)} />
 }
 
-test("見たまま編集の入力Form（RichInput）も、Mod+; でパネルを開き、挿した字を本文に入れる。パネルへ移っても onBlur は呼ばない", () => {
+test("見たまま編集の入力Form（RichInput）も、Alt+; でパネルを開き、挿した字を本文に入れる。パネルへ移っても onBlur は呼ばない", () => {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
@@ -267,7 +273,7 @@ test("見たまま編集の入力Form（RichInput）も、Mod+; でパネルを�
   )
   const box = screen.getByRole("textbox", { name: "本文" })
   act(() => box.focus())
-  fireEvent.keyDown(box, { key: ";", code: "Semicolon", ctrlKey: true })
+  fireEvent.keyDown(box, { key: ";", code: "Semicolon", altKey: true })
   act(() => screen.getByLabelText("探す").focus())
   expect(blurs).toEqual([])
   fireEvent.click(screen.getByRole("button", { name: "笑顔を挿す" }))

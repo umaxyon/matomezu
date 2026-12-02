@@ -1,0 +1,19 @@
+/* 入力サジェストの 1 行: 絵・:名前:・日本語の名前 */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.glyph {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.name {
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.ja {
+  color: var(--skin-text-muted);
+}

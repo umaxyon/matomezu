@@ -49,10 +49,11 @@ export interface Suggestion {
   text: string
   label: ReactNode
 }
-// 入力サジェスト: 選んだら、書いている所の前の replaces（: と名前の頭など）を、選んだ行の字に置き換える
+// 入力サジェスト: 選んだら、書いている所の前の replaces（: と名前の頭など）を、選んだ行の字に置き換え、chosen にその行を知らせる（最近使った物に足す、など。要らなければ何もしない関数）
 export interface Suggestions {
   replaces: string
   items: readonly Suggestion[]
+  chosen: (item: Suggestion) => void
 }
 // 書いている所の前の字 before から、入力サジェストを返す関数
 type Suggest = (before: string) => Suggestions | typeof NO_SUGGESTIONS
@@ -182,6 +183,7 @@ export function useTextAssist<E extends Element>(
   const choose = (s: Shown, item: Suggestion) => {
     setShown(null)
     target?.insert(item.text, s.replaces)
+    s.chosen(item)
   }
   const refresh = () => {
     if (!target) return

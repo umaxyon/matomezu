@@ -2,6 +2,7 @@
 import { defineLayout } from "../plugin-api/ui"
 import { BASE_UI } from "./base/ui"
 import { CONTROL_CENTER_UI } from "./control-center/ui"
+import { EMOJI_UI } from "./emoji/ui"
 import { ART_UI } from "./items/art/ui"
 import { BOX_UI } from "./items/box/ui"
 import { DATA_UI } from "./items/data/ui"
@@ -44,6 +45,7 @@ export const BUILTIN_UI = [
   IMAGE_UI,
   TASKBOARD_UI,
   NETWORK_UI,
+  EMOJI_UI,
 ] as const
 
 // 既定の UI マッピング。インスタンスは MatomezuProvider にこれか、これを写して直したものを渡す
@@ -148,6 +150,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:wide-search-full-text",
     ],
     "@matomezu/base:rich-bar": ["@matomezu/base:rich-bar-bold", "@matomezu/base:rich-bar-colors"],
+    "@matomezu/base:text-assists": ["@matomezu/emoji:panel"],
+    "@matomezu/base:text-suggesters": ["@matomezu/emoji:suggest"],
     "@matomezu/base:record-openers": [
       "@matomezu/taskboard:wide-search-open-ticket",
       "@matomezu/taskboard:wide-search-open-history",

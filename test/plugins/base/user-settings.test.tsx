@@ -85,7 +85,7 @@ test("「全体」は base の項目を見出しなしで先に、どの設定�
     within(general)
       .getAllByRole("heading", { level: 4 })
       .map(h => h.textContent),
-  ).toEqual(["@ex/s"])
+  ).toEqual(["@matomezu/emoji", "@ex/s"])
   expect(within(general).queryByText("Tabキー")).toBeNull()
   // 入力Form を作れない形の項目は出さない
   expect(within(general).queryByText("一覧")).toBeNull()

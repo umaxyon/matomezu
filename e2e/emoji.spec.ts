@@ -1,9 +1,9 @@
 // 絵文字: 紙の上の文字の絵文字は、選んだ絵文字セット（既定 Noto）の絵を 1em の箱に描く。字は箱の中にそのまま残る
-import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList, addRow } from "./helpers/list"
 import { panel } from "./helpers/note"
-import { addBox } from "./helpers/paper"
+import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
 
 test("リストの行のキャプションと本文の絵文字は Noto の絵で 1em に描き、字は残る", async ({ page }) => {
@@ -72,4 +72,64 @@ test("絵文字の絵が読めなくても、字を見せて印刷を待たせ�
     expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1),
   ).toPass()
   await expect(page.locator("[data-print-output]").getByText("🎉", { exact: true })).toHaveCount(1)
+})
+
+// 箱を置き、そのブロックをダブルクリックして、字を消して書き始める（書く入力Formを返す）
+async function writeInBox(page: Page) {
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "x")
+  await items(page).locator("[data-block]").dblclick()
+  const writer = page.getByLabel("ブロックを書く")
+  await expect(writer).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("Delete")
+  return writer
+}
+
+test(": と英字 2 字で、書いている所の下に絵文字の入力サジェストを Noto の絵で出し、Enter で選ぶと : と名前を絵文字に置き換える", async ({
+  page,
+}) => {
+  const writer = await writeInBox(page)
+  await page.keyboard.type("発表 :tad")
+  const list = page.getByRole("listbox")
+  await expect(list.getByRole("option").first()).toContainText(":tada:")
+  await expect(list.getByText("🎉", { exact: true }).first()).toHaveCSS(
+    "background-image",
+    /files\/base\/emoji\/noto\/emoji_u1f389\.svg/,
+  )
+  await page.keyboard.press("Enter")
+  await expect(writer).toHaveText("発表 🎉")
+  await expect(list).toBeHidden()
+  await page.keyboard.type(" 10:30")
+  await expect(list).toBeHidden()
+})
+
+test("Mod+; で絵文字パネルを開き、探す入力Form で引いて ↓ と Enter で挿すと閉じて書く所に戻る。次に開くと最近使った物の頭に出る。開いても絵は見えている所だけ読む", async ({
+  page,
+}) => {
+  const pictures: string[] = []
+  page.on("request", r => {
+    if (r.url().includes("/files/base/emoji/")) pictures.push(r.url())
+  })
+  const writer = await writeInBox(page)
+  await page.keyboard.type("昼は")
+  await page.keyboard.press("ControlOrMeta+;")
+  const panel = page.getByRole("dialog", { name: "絵文字" })
+  const search = panel.getByLabel("探す")
+  await expect(search).toBeFocused()
+  await expect(panel.getByRole("button", { name: "笑顔" }).first()).toBeVisible()
+  expect(new Set(pictures).size).toBeLessThan(200)
+  await page.keyboard.type("寿司")
+  await expect(panel.getByRole("region", { name: "探す" }).getByRole("button")).toHaveCount(1)
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect(panel).toBeHidden()
+  await expect(writer).toBeFocused()
+  await expect(writer).toHaveText("昼は🍣")
+  await page.keyboard.press("ControlOrMeta+;")
+  const recent = panel.getByRole("region", { name: "最近使った物" })
+  await expect(recent.getByRole("button").first()).toHaveText("🍣")
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(writer).toBeFocused()
 })

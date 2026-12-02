@@ -32,6 +32,7 @@ const table = parseEmojiTable(ROWS)
 test("形に合わない表は読まない", () => {
   expect(() => parseEmojiTable([["😄", "0"]])).toThrow()
   expect(table.byChar.get("😏")?.ja).toBe("にやにや")
+  expect(table.byChar.get("👍🏽")?.char).toBe("👍")
 })
 
 test(": と英字 2 字で当たる。数字の時刻・URL・ドライブの字・閉じた名前・1 字だけには出さない。日本語の直後には出す", () => {
@@ -53,7 +54,7 @@ test("入力サジェストは GitHub の名前の頭 → 名前の途中 → �
   expect(suggestEmoji(table, ":SM", 2).map(e => e.char)).toEqual(["😄", "😏"])
 })
 
-test("探す欄は日本語・英語の名前と検索語と GitHub の名前で引き、空白で分けた語が全部入る物", () => {
+test("探す入力Formは日本語・英語の名前と検索語と GitHub の名前で引き、空白で分けた語が全部入る物", () => {
   expect(searchEmoji(table, "わーい").map(e => e.char)).toEqual(["😄"])
   expect(searchEmoji(table, "猫").map(e => e.char)).toEqual(["😺"])
   expect(searchEmoji(table, "smile cat").map(e => e.char)).toEqual(["😺"])

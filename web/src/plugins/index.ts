@@ -1,6 +1,7 @@
 // ビルトインプラグインの一覧（React を使わないインスタンス用）。matomezu が何でできているかは、ここの並びと、それぞれの index.ts で分かる
 import { BASE } from "./base"
 import { CONTROL_CENTER, CONTROL_CENTER_PLUGIN } from "./control-center"
+import { EMOJI_PLUGIN } from "./emoji"
 import { ART_PLUGIN } from "./items/art"
 import { BOX_PLUGIN } from "./items/box"
 import { DATA_PLUGIN } from "./items/data"
@@ -43,6 +44,7 @@ export const BUILTIN = [
   IMAGE_PLUGIN,
   TASKBOARD_PLUGIN,
   NETWORK_PLUGIN,
+  EMOJI_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
