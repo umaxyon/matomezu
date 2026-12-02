@@ -1,4 +1,4 @@
-// 郵便の行き先がレコードのときの、行き先のボタン（「種類の題「名前」へ」。例: チケット「M-0034 …」へ）。押すと、その種類のレコードの開き方で開く
+// 郵便の行き先がレコードのときの、行き先のボタン（「種類の題表示」。例: チケット表示。名前が引けなければ「開く」）。押すと、その種類のレコードの開き方で開く
 // （開き方を選ばせるなら、押した所の下に吹き出しで出す）。開いたら行き先を見たと残す（選ばせたときは、見えているスクリーンが見せたときに見張りが残す）。
 // その種類の開き方が置かれていなければ、何も描かない
 import { useCallback, useState } from "react"
@@ -64,7 +64,7 @@ function Button({
           onOpened?.()
         }}
       >
-        {name === undefined ? t("Open") : t("Go to {kind} “{name}”", { kind: kind ? tt(kind.title) : "", name })}
+        {name === undefined || !kind ? t("Open") : t("Show {kind}", { kind: tt(kind.title) })}
       </ActionButton>
       {asked ? <ChoiceBubble at={asked.at} choices={asked.choices} onClose={close} /> : null}
     </>
