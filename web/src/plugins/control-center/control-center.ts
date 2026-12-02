@@ -1,5 +1,5 @@
 // コントロールセンター: ブックの一覧・利用者の設定・対象の定義の種類（郵便・参加者リストなどのレコード）を変えるアクションを許す。
-// 組織ごとのコントロールセンターは、このプラグインの代わりに自分のものを渡す
+// コントロールセンターはビルトインプラグインだけが持つ（追加プラグインが持つと E311）
 import { z } from "zod"
 import { kit } from "./kit"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "./slots"
