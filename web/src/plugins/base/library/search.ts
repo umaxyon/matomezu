@@ -3,7 +3,7 @@
 import { type Naming, titleOf } from "../../../core/entry-titles"
 import { HOME_ID, type Library } from "../../../core/folders"
 import { entriesIn } from "../utils/entries-in"
-import { type LibraryRow, NO_TITLE, rowsIn } from "./outline"
+import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
 import { NO_DESKS } from "./workdesk-rows"
 
 // 見つかった行 1 つ: 行と、それを持つフォルダ holder と、置き場所 place（書庫ホームの下から holder までのフォルダの名前。書庫ホームの直下なら空。名前の無い物は NO_TITLE）

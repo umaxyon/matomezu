@@ -49,7 +49,7 @@ export const PAGE_CREATE = kit.defineAction({
     folder === undefined ? createdInDateFolder(library, args, ctx) : createdIn(library, folder, args, ctx),
 })
 
-// 上書きして作る: 書庫ホーム・フォルダの直下の、同じ名前の物を中身ごと消し（ゴミ箱に入れない）、新しいページをその位置に作る（書庫の履歴の 1 段で、両方戻る）。利用者だけ
+// 上書きして作る: 書庫ホーム・フォルダの直下の、同じ名前の物を中身ごと消し（ゴミ箱に入れない）、新しいページをその位置に作る（書庫の履歴の段 1 つで、両方戻る）。利用者だけ
 export const PAGE_CREATE_OVER = kit.defineAction({
   id: "page-create-over",
   userOnly: true,
