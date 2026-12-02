@@ -16,13 +16,11 @@
 // ドラッグの途中の動いた量と、点線の箱のポインタの位置だけはビューに持つ。
 // 紙をずらしても、ずらすのは紙の枠だけで、アイテムは描き直さない（紙をずらす量を読むのは紙の枠と点線の箱だけ）
 
-import { memo, type PointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { memo, type PointerEvent, type ReactNode, useCallback, useMemo, useRef, useState } from "react"
 import {
   areaOf,
-  findShape,
   type ItemPage,
   NO_AREA,
-  NO_ITEM,
   NO_PAGE,
   NO_PAPER,
   NO_PLACING,
@@ -55,7 +53,6 @@ import {
 } from "../../../plugin-api/ui"
 import {
   allowedItems,
-  type Edges,
   followConnectors,
   growOf,
   minSize,
@@ -64,40 +61,30 @@ import {
   onlySelected,
   roomOf,
   shownRects,
-  toPaperDelta,
 } from "../../base"
 import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt } from "../../base/ui"
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
-  type Came,
-  dragging,
   dragHolders,
   lifted,
-  movableTogether,
   PAPER_DROP,
   PAPER_EDIT,
-  PAPER_MOVE,
   PAPER_PASTE_CLIPBOARD,
   PAPER_PLACE,
-  PAPER_REPARENT,
-  PAPER_RESIZE,
   pastedAt,
-  pressSelection,
-  reparentTarget,
-  STAY,
-  shapesIn,
   sweptBox,
   sweptItems,
   sweptSelection,
-  trackDrag,
 } from "../placing"
 import { inPlaceOf } from "../placing/actions"
 import { settledDraft } from "../placing/draft"
-import { shiftedBy, shownShape, slidShapes } from "../placing/shown"
+import { shownShape, slidShapes } from "../placing/shown"
 import { Item } from "./PaperItem"
 import styles from "./PaperView.module.css"
+import { type LocalOf, useItemDrag } from "./use-item-drag"
 import { type Placing, usePlaceTarget } from "./use-place-target"
+import { useStretch } from "./use-stretch"
 
 // 範囲のドラッグ: ポインタと、押した位置（紙のビューの左上から）、押す前の選択と、Mod を押していたか
 interface Sweep {
@@ -214,9 +201,6 @@ export function PaperView() {
   )
 }
 
-// localOf はポインタの位置を、紙のビューの左上から見た位置にする
-type LocalOf = (e: PointerEvent<Element>) => Point | typeof NO_POINT
-
 function Content({
   stage,
   pointer,
@@ -244,28 +228,6 @@ function Content({
       )}
     </PaperFrame>
   )
-}
-
-// ドラッグ中のポインタと、押した位置・動かすアイテム。アイテム 1 つなら、通り道で覚えた相手ごとの先端が来た向きと、前に覚えたときの動いた量（紙の上）
-interface Drag {
-  pointer: number
-  start: Point
-  items: readonly string[]
-  came: Came
-  prev: Point
-  swapped: boolean // このドラッグで入れ替えが起きたか（起きたら、動かす形の線は留まらずに一番よい形を追う）
-  dropInto: ShapeParent | typeof STAY // 離すと入れる先（reparentTarget）。今の親と同じなら STAY（入れ替えながら今の親の中で動かす）
-  movable: boolean // 動かせるか（動かせなければ、押して離したときの選び直しだけをする）
-  release: readonly string[] | null // 動かさずに離したときの選択（変えなければ null）
-  travelled: boolean // ポインタが動いたか
-}
-
-// 大きさを変えているドラッグ: つかんだ辺と、押したときのポインタの位置
-interface Stretch {
-  pointer: number
-  item: string
-  edges: Edges
-  start: Point
 }
 
 // 開いたページのアイテム（ページが無ければ何も描かない）
@@ -321,130 +283,22 @@ function PageItems({
     const c = ui.connectors.get(id)
     return c ? [{ id, ...c }] : []
   })
-  const move = useCommand(PAPER_MOVE.id)
-  const reparent = useCommand(PAPER_REPARENT.id)
-  // 形 1 つのドラッグで、離すと入れる先（形の id。ページなら PAGE_ITSELF。入れないなら STAY）
-  const [target, setTarget] = useState<ShapeParent | typeof STAY>(STAY)
+  const { target, onPointerDown, onPointerMove, endDrag, shift, dragged, shiftOf, reordered, released } = useItemDrag(
+    stage,
+    page,
+    opened,
+    localOf,
+  )
+  const { enabled: resizable, stretching, resizing, startStretch, moveStretch, endStretch } = useStretch(stage)
   const edit = useCommand(PAPER_EDIT.id)
   const openMenu = useContextMenu(ITEM_CONTEXT)
   const { select } = useActions()
-  const toPaperAt = useToPaper()
-  const drag = useRef<Drag | null>(null)
-  const [moved, setMoved] = useState<Point | null>(null)
-  const resize = useCommand(PAPER_RESIZE.id)
-  const stretch = useRef<Stretch | null>(null)
-  const [stretched, setStretched] = useState<Point>({ x: 0, y: 0 }) // 大きさを変えているドラッグの、画面の上で動いた量
   const pans = stage.pans
   const [hover, setHover] = useState<string | typeof NO_HOVER>(NO_HOVER) // ポインタを乗せている形
-  // 離したばかりの形（離したあとの 1 回の描画だけ、つなぐもののビューに渡す）
-  const settled = useRef<ReadonlySet<string>>(new Set())
-  useEffect(() => {
-    if (settled.current.size > 0) settled.current = new Set()
-  })
-
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>, id: string) => {
-    if (e.button !== 0 || pans || stage.placing !== NO_PLACING) return
-    // Mod で足す・外す（placing/selection.ts の pressSelection）
-    const press = pressSelection(page, stage.selection, id, { mod: modPressed(e) })
-    select(press.now)
-    const items = shapesIn(page, press.drag)
-    // 動かせないとき（認可ステップが止めるなど、コマンドを押せない。親の違う形が混じっている）は選ぶだけ
-    const movable = move.enabled && opened && movableTogether(catalog, page, items)
-    if (!movable && press.release === null) return
-    // 押した所（形の中の物）で捕まえる。離す・ダブルクリックは押した所に届き、形へは浮き上がって届く（形のビューが中の物ごとに受ける）
-    const at = e.target instanceof Element ? e.target : e.currentTarget
-    at.setPointerCapture(e.pointerId)
-    drag.current = {
-      pointer: e.pointerId,
-      start: { x: e.clientX, y: e.clientY },
-      items,
-      came: {},
-      prev: { x: 0, y: 0 },
-      swapped: false,
-      dropInto: STAY,
-      movable,
-      release: press.release,
-      travelled: false,
-    }
-  }
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current
-    if (d?.pointer !== e.pointerId) return
-    const screen = { x: e.clientX - d.start.x, y: e.clientY - d.start.y }
-    if (screen.x !== 0 || screen.y !== 0) d.travelled = true
-    if (!d.movable) return
-    const by = toPaperDelta(stage, screen)
-    if (d.items.length === 1 && opened) {
-      const id = d.items[0] as string
-      // ポインタの下で一番内側の子を持てる形（無ければページ）が今の親と違えば、離すとそこへ入れる（その間は入れ替えない）
-      const at = localOf(e)
-      const point = at === NO_POINT ? NO_PAPER : toPaperAt(at)
-      d.dropInto = reparent.enabled && point !== NO_PAPER ? reparentTarget(catalog, page, id, point) : STAY
-      setTarget(d.dropInto)
-    }
-    if (d.items.length === 1 && opened && d.dropInto === STAY) {
-      const id = d.items[0] as string
-      d.came = trackDrag(catalog, page, id, d.prev, by, d.came)
-      // 入れ替えが起きたら覚える（このドラッグの終わりまで）
-      const plan = dragging(catalog, page, id, by, d.came)
-      const moved = ([k, r]: [string, Rect]) => {
-        const now = findShape(page, k)
-        return k !== id && (now === NO_ITEM || r.x !== now.shape.x || r.y !== now.shape.y)
-      }
-      if ([...(plan ?? [])].some(moved)) d.swapped = true
-    }
-    d.prev = by
-    setMoved(screen)
-  }
-  const endDrag = (e: PointerEvent<HTMLDivElement>, drop: boolean) => {
-    const d = drag.current
-    if (d?.pointer !== e.pointerId) return
-    drag.current = null
-    setMoved(null)
-    setTarget(STAY)
-    settled.current = new Set(d.items)
-    if (drop && !d.travelled && d.release) select(d.release)
-    if (!drop || !d.movable || !moved || (moved.x === 0 && moved.y === 0)) return
-    if (d.dropInto !== STAY) reparent.run({ item: d.items[0] as string, parent: d.dropInto, by: moved })
-    else move.run({ items: d.items, by: moved, came: d.came })
-  }
-  const shift = moved && toPaperDelta(stage, moved)
-  const d = drag.current
-  const dragged = shift && d ? d.items : []
-  const plan =
-    shift && opened && d?.items.length === 1 && d.dropInto === STAY
-      ? dragging(catalog, page, d.items[0] as string, shift, d.came)
-      : null
-  // ドラッグ中にずらして描く量（紙の上）
-  const shiftOf = (item: PlacedShape): Point | null => shiftedBy(item, shift, plan, dragged)
-
-  const startStretch = (e: PointerEvent<HTMLDivElement>, item: string, edges: Edges) => {
-    if (e.button !== 0) return
-    e.stopPropagation()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    stretch.current = { pointer: e.pointerId, item, edges, start: { x: e.clientX, y: e.clientY } }
-  }
-  const moveStretch = (e: PointerEvent<HTMLDivElement>) => {
-    const st = stretch.current
-    if (st?.pointer === e.pointerId) setStretched({ x: e.clientX - st.start.x, y: e.clientY - st.start.y })
-  }
-  const endStretch = (e: PointerEvent<HTMLDivElement>, drop: boolean) => {
-    const st = stretch.current
-    if (st?.pointer !== e.pointerId) return
-    stretch.current = null
-    setStretched({ x: 0, y: 0 })
-    if (drop && (stretched.x !== 0 || stretched.y !== 0)) resize.run({ item: st.item, edges: st.edges, by: stretched })
-  }
   const area = areaOf(stage)
   const paper = area === NO_PAPER ? null : area
   // 大きさを変えている途中のアイテムは、変えたあとの左上と大きさで描く。ダイアログの下書きは、下書きを重ねたページ（useShownPage）のアイテムで描く（子の形も）
-  const stretching = stretch.current && {
-    item: stretch.current.item,
-    edges: stretch.current.edges,
-    by: toPaperDelta(stage, stretched),
-  }
   const shown = (placed: PlacedShape): PlacedShape => shownShape(catalog, shownPage, placed, stretching, paper)
-  const resizing = stretch.current && (stretched.x !== 0 || stretched.y !== 0) ? stretch.current.item : null
   const selectable = !pans && stage.placing === NO_PLACING
   // 描く形（下書き・大きさを変えている途中・ドラッグでずらした所を重ねたもの）
   const shapes = shapesOf(page).map(item => ({ item: shown(item), shift: shiftOf(item) }))
@@ -459,8 +313,8 @@ function PageItems({
     }),
     dragged,
     displaced: shapes.filter(({ item, shift }) => shift && !dragged.includes(item.id)).map(({ item }) => item.id),
-    reordered: d?.swapped ?? false,
-    released: settled.current,
+    reordered,
+    released,
     busy: dragged.length > 0 || resizing !== null,
     selectable,
     hover,
@@ -491,7 +345,7 @@ function PageItems({
         return render(shape, shiftOf(shape))
       })}
       stretchable={
-        selectable && onlySelected(stage.selection, item.id) && minSize(catalog, item) !== NO_SIZE && resize.enabled
+        selectable && onlySelected(stage.selection, item.id) && minSize(catalog, item) !== NO_SIZE && resizable
       }
       onStretch={{
         down: (e, edges) => startStretch(e, item.id, edges),
