@@ -11,7 +11,8 @@ package server
 //	                                              ブックとページには、AI の応えを待つアノテーションが在れば、その数 "awaiting" を、読めるが機能台帳に無い物を持てば、その warning の 1 行 "warning" を添える。
 //	                                              バインダには、中のページの awaiting の合計を添える。
 //	                                              folder が "my-workdesk" なら、呼んだ AI のワークルームの作業机（kind "workdesk"。データに無い物。id は "my-workdesk"、title はワークルームの名前、
-//	                                              path は書庫ホーム・ワークルームのフォルダ・作業机、lineup はワーカーブック〈バックヤードの中のブック〉1 つか、まだ無ければ空）。
+//	                                              path は書庫ホーム・ワークルームのフォルダ・作業机、lineup はワーカーブック〈バックヤードの中のブック〉1 つか、まだ無ければ空。
+//	                                              作業中なら work に取り組んでいる作業のレコード {"kind", "id", "title"}）。
 //	                                              ワークルームのフォルダを読めば、lineup に呼んだ AI の作業机 {"kind": "workdesk", "id": "my-workdesk", "title"} を 1 つ出す。
 //	                                              参加が確定していない AI の "my-workdesk" は {"refused": 断りの 1 行（理由 not-joined）}
 
@@ -68,6 +69,8 @@ type AIFolder struct {
 	SystemFolder string        `json:"systemFolder,omitempty"`
 	Path         []folderStep  `json:"path"`
 	Lineup       []folderEntry `json:"lineup"`
+	// Work は、作業机なら、取り組んでいる作業のレコード（空きなら無い）
+	Work *engine.MyWork `json:"work,omitempty"`
 }
 
 // rowHead は、ページかフォルダの行の本文のうち、常駐が読む土台のフィールド（名前・ページのタイプ・バインダが入れるタイプ。文字でなければ空）
@@ -178,7 +181,7 @@ func (h *Hub) myWorkdeskFolderHeld(room string) *AIFolder {
 		return nil
 	}
 	name := h.roomNameHeld(room)
-	out := &AIFolder{ID: myWorkdeskFolder, Kind: kindWorkdesk, Title: name, Path: []folderStep{{ID: storage.HomeID}}, Lineup: []folderEntry{}}
+	out := &AIFolder{ID: myWorkdeskFolder, Kind: kindWorkdesk, Title: name, Path: []folderStep{{ID: storage.HomeID}}, Lineup: []folderEntry{}, Work: d.Work}
 	if f, ok := h.folders[d.Workrooms]; ok && d.Workrooms != "" {
 		step := folderStep{ID: d.Workrooms}
 		step.Title, step.SystemFolder = h.folderTitle(f.body)
