@@ -147,7 +147,8 @@ export function checkAnnotations(catalog: CoreCatalog, page: ItemPage, annotatio
   })
 }
 
-// AI に見せるアノテーション: 付いているページと、AI の応えを待っているか（種類の awaits）と、送り先のワークルームの id（種類の recipient。どの AI にもなら無い）を添える
+// AI に見せるアノテーション: 付いているページと、AI の応えを待っているか（種類の awaits）と、送り先のワークルームの id（種類の recipient。どの AI にもなら無い）を添え、
+// スパンの結び付く物には、その字（quote。位置だけでは何の字か分からない）を添える
 export interface AiAnnotation extends Annotation {
   page: string
   awaits: boolean
@@ -165,8 +166,17 @@ export function annotationsForAi(
     const fit = fits(catalog, page, ids, a)
     const awaits = def?.awaits !== undefined && fit && def.awaits(a.props)
     const workroom = fit ? recipientOf(catalog, a) : undefined
-    return { ...a, page: page.id, awaits, ...(workroom !== undefined ? { workroom } : {}) }
+    const [first, ...rest] = a.anchors
+    const anchors: Anchors = [quoted(page, first), ...rest.map(x => quoted(page, x))]
+    return { ...a, anchors, page: page.id, awaits, ...(workroom !== undefined ? { workroom } : {}) }
   })
+}
+
+// AI に見せる結び付く物 anchor（スパンなら、ページ page のその字を quote に添える）
+function quoted(page: ItemPage, anchor: Anchor): Anchor {
+  if (isIdAnchor(anchor)) return anchor
+  const withQuote = { ...anchor, quote: textField(page, anchor.field).slice(anchor.start, anchor.end) }
+  return withQuote
 }
 
 // AI に知らせる 1 行の長さの上限（字。コードポイントで数える）
