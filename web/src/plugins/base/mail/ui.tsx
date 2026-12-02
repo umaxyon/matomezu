@@ -7,9 +7,12 @@ import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { BOOK_LAYERS } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { MailBookmarks } from "./Bookmarks"
+import { IMAGE_VIEW_DIALOG, OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
+import { ImageViewDialog } from "./ImageViewDialog"
 import { MailboxButton } from "./MailboxButton"
 import { MailLayer } from "./MailLayer"
 import { MailWatch } from "./MailWatch"
+import { OutboxLetterWriteDialog } from "./OutboxLetterWriteDialog"
 import { ProposalActions } from "./ProposalActions"
 import { ProposalMark } from "./ProposalMark"
 import { MAIL_PROPOSAL } from "./proposal"
@@ -78,9 +81,16 @@ export const MAILBOX_BUTTON = defineWidget({
   view: MailboxButton,
 })
 
-export { useMailboxScreen } from "./hooks"
+export { useMailboxScreen, useOutboxLetterWritable } from "./hooks"
 export { MailboxView } from "./MailboxView"
 export { MailMarkLabel, type MailMarkTone } from "./MailMark"
 export { MailNotice } from "./MailNotice"
 export { MAILBOX_SCREEN_VIEW } from "./screen-ui"
 export { MAIL_ACTIONS, MAIL_MARK, type MailActionsProps, type MailMarkProps } from "./slots"
+export { WriteMailIcon } from "./WriteMailIcon"
+
+// 郵便のダイアログのビュー
+export const MAIL_DIALOG_VIEWS = {
+  [OUTBOX_LETTER_WRITE_DIALOG.id]: OutboxLetterWriteDialog,
+  [IMAGE_VIEW_DIALOG.id]: ImageViewDialog,
+}

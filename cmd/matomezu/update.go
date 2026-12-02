@@ -12,7 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
+	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
+	"github.com/umaxyon/matomezu/internal/browser"
 )
 
 type updateCmd struct{}
@@ -82,10 +83,14 @@ func (c *updateCmd) Run() error {
 			return strings.TrimSpace(string(b)), err
 		},
 		pluginInstalled: func(ai, executable string) bool {
-			v, _, err := aiPluginFor(ai).installed(executable)
+			p, err := aiPluginFor(ai)
+			if err != nil {
+				return false
+			}
+			v, _, err := p.installed(executable)
 			return err == nil && v != ""
 		},
-		opencodeHasPlugin: opencodelaunch.Installed,
+		opencodeHasPlugin: opencodeprogram.Installed,
 		restartServer:     restartOlderServer,
 	}
 	return u.update(os.Getenv(packageDirEnv), version)
@@ -114,7 +119,7 @@ func (u updater) update(packageDir, from string) error {
 	// AI ごとの部品の行は PATH の matomezu を呼ぶ。版の違う matomezu がほかにもあれば、部品は入れない（新しい部品を古い本体が動かす組を作らない）。
 	// 全部を上げれば、最後に上げた物が、そろった版の部品を入れる
 	if found := u.versions(); len(found) > 1 {
-		fmt.Fprintln(u.out, "環境にバージョンの違うmatomezuが複数みつかりました。全てupdateしてください:")
+		fmt.Fprintln(u.out, "matomezu of different versions are found on this machine. Update all of them:")
 		for _, f := range found {
 			fmt.Fprintf(u.out, "  %s update   (%s)\n", f.path, f.version)
 		}
@@ -124,18 +129,21 @@ func (u updater) update(packageDir, from string) error {
 		return errors.New("other matomezu of other versions are found")
 	}
 	var failures []error
-	for _, name := range []string{"claude", "codex"} {
-		program := aiPluginFor(name).program
-		executable, err := u.findProgram(program)
-		if err != nil || !u.pluginInstalled(name, executable) {
+	for _, ai := range aiClients {
+		if !withPlugin(ai) {
 			continue
 		}
-		if err := u.run(self, "plugin", "install", name); err != nil {
+		program := ai.plugin().program
+		executable, err := u.findProgram(program)
+		if err != nil || !u.pluginInstalled(program, executable) {
+			continue
+		}
+		if err := u.run(self, "plugin", "install", program); err != nil {
 			failures = append(failures, fmt.Errorf("the plugin for %s: %w", program, err))
 		}
 	}
 	if _, err := u.findProgram("opencode"); err == nil && u.opencodeHasPlugin() {
-		add := opencodelaunch.Add(to)
+		add := opencodeprogram.Add(to)
 		if err := u.run(add[0], add[1:]...); err != nil {
 			failures = append(failures, fmt.Errorf("the plugin for opencode: %w", err))
 		}
@@ -179,7 +187,7 @@ func (u updater) versions() []foundMatomezu {
 func findAllOnPath(name string) []string {
 	var found []string
 	seen := map[string]bool{}
-	wsl := onWSL()
+	wsl := browser.OnWSL()
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
 		if dir == "" {
 			continue

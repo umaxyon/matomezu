@@ -17,6 +17,7 @@ import (
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/process"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -178,7 +179,7 @@ func TestJoinDropsTheRequestOfAnEndedSession(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s, hub := joinWorld(t, joinStore(t))
-			ended := map[string]string{aiwire.SessionPidHeader: "999999999", aiwire.SessionPidSpaceHeader: ProcessSpace()}
+			ended := map[string]string{aiwire.SessionPidHeader: "999999999", aiwire.SessionPidSpaceHeader: process.Space()}
 			got, _ := call(t, "POST", s.URL+"/api/ai/join", joinBody("L1", "work"), ended)
 			var first Joined
 			if json.Unmarshal([]byte(got), &first) != nil || !first.OK {
@@ -637,13 +638,13 @@ func TestJoinedTextComesFromTheMessageTable(t *testing.T) {
 	}
 }
 
-// 居なくなったプロセスの pid（終わらせて待った子プロセスの pid）
-// spaceHasBoot は、この機械の印が起動ごとの識別子を持つか（Linux のとき。持たなければ「起動し直された」を確かめられない）
+// spaceHasBoot は、この機械の印が起動ごとの識別子を持つか（Linux のとき。持たなければ「起動し直された」を確かめられない。印の形は process.Space）
 func spaceHasBoot() bool {
-	_, ok := bootOf(ProcessSpace())
-	return ok
+	parts := strings.Split(process.Space(), "|")
+	return len(parts) == 3 && parts[0] == "linux" && parts[2] != ""
 }
 
+// 居なくなったプロセスの pid（終わらせて待った子プロセスの pid）
 func deadPid(t *testing.T) string {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^$")
@@ -665,16 +666,16 @@ func TestJoinFreesTheRoomOfAParticipantWhoseSessionEnded(t *testing.T) {
 		frees  bool
 	}{
 		{"the AI's program is gone", func(dead string) map[string]string {
-			return map[string]string{aiwire.HostHeader: dead, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: ProcessSpace()}
+			return map[string]string{aiwire.HostHeader: dead, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: process.Space()}
 		}, true},
 		{"the MCP is gone while the AI's program (shared) is alive", func(dead string) map[string]string {
-			return map[string]string{aiwire.HostHeader: me, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: ProcessSpace()}
+			return map[string]string{aiwire.HostHeader: me, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: process.Space()}
 		}, true},
 		{"the machine was started again since", func(string) map[string]string {
 			return map[string]string{aiwire.HostHeader: me, aiwire.SessionPidHeader: me, aiwire.SessionPidSpaceHeader: "linux|ns0|boot-before"}
 		}, spaceHasBoot()},
 		{"the process is alive", func(string) map[string]string {
-			return map[string]string{aiwire.HostHeader: me, aiwire.SessionPidHeader: me, aiwire.SessionPidSpaceHeader: ProcessSpace()}
+			return map[string]string{aiwire.HostHeader: me, aiwire.SessionPidHeader: me, aiwire.SessionPidSpaceHeader: process.Space()}
 		}, false},
 		{"another space (the pid cannot be checked here)", func(dead string) map[string]string {
 			return map[string]string{aiwire.HostHeader: dead, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: "elsewhere"}
@@ -731,7 +732,7 @@ func TestJoinAfterAnEndedSessionLeftDoesNotAnswerWithIt(t *testing.T) {
 		t.Run("link "+c.link, func(t *testing.T) {
 			s, _ := joinWorld(t, joinStore(t))
 			dead := deadPid(t)
-			said := map[string]string{aiwire.HostHeader: dead, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: ProcessSpace()}
+			said := map[string]string{aiwire.HostHeader: dead, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: process.Space()}
 			got, _ := call(t, "POST", s.URL+"/api/ai/join", joinWith("L1", "sess", `,"sessionId":"S1"`), said)
 			var first Joined
 			_ = json.Unmarshal([]byte(got), &first)
@@ -759,8 +760,8 @@ func TestJoinAfterAnEndedSessionLeftDoesNotAnswerWithIt(t *testing.T) {
 func TestSweepDropsRequestsOfEndedSessions(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	ended := map[string]string{aiwire.SessionPidHeader: "999999999", aiwire.SessionPidSpaceHeader: ProcessSpace()}
-	alive := map[string]string{aiwire.SessionPidHeader: strconv.Itoa(os.Getpid()), aiwire.SessionPidSpaceHeader: ProcessSpace()}
+	ended := map[string]string{aiwire.SessionPidHeader: "999999999", aiwire.SessionPidSpaceHeader: process.Space()}
+	alive := map[string]string{aiwire.SessionPidHeader: strconv.Itoa(os.Getpid()), aiwire.SessionPidSpaceHeader: process.Space()}
 	var gone, waiting Joined
 	got, _ := call(t, "POST", s.URL+"/api/ai/join", joinBody("L1", ""), ended)
 	_ = json.Unmarshal([]byte(got), &gone)

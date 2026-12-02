@@ -5,6 +5,7 @@
 import type { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
 import { type Annotation, annotationsSettle, type PageAnnotations } from "./annotation"
+import { ASSET_ID_PATTERN } from "./assets"
 import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, pageSettles, putPage } from "./book"
 import type { ActionId, ActionTable } from "./catalog"
 import { pageChangeOf } from "./changes"
@@ -21,6 +22,7 @@ import {
   type Done,
   isReceiverPayload,
   type OtherRecord,
+  PAYLOAD_ASSETS_MAX,
   type Payload,
   type ReceiverDestination,
   type Receives,
@@ -335,6 +337,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   const payloads = isRecordTarget(ctx.catalog, action.target) ? (ran.payloads ?? []) : []
   if (payloads.length > 0 && isAI(ctx.actor) && workroomOfActor(ctx.actor) === NO_WORKROOM)
     return { ok: false, reason: "refused", detail: "only the user or an AI in a workroom sends payloads" }
+  if (payloads.length > 0 && action.unattended)
+    return { ok: false, reason: "refused", detail: `${id} takes payloads unattended, so it sends none` }
   const unreceived = payloads.map(p => payloadRefusal(ctx.catalog, p)).find(d => d !== null)
   if (unreceived) return { ok: false, reason: "refused", detail: unreceived }
   // リフレッシュリクエストは、書庫かレコードが対象のアクションで、行う者がワークルームに入っている AI のときだけ
@@ -384,10 +388,16 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
     return `the payload to ${where} has noRecipient, which is only for this host and not with undelivered`
   if ((isReceiverPayload(p) || p.undelivered !== undefined) && !p.id) return `the payload to ${where} has no id`
   const undelivered = not(p.undelivered, "undelivered")
+  if (isReceiverPayload(p) && p.assets && !fitsPayloadAssets(p.assets))
+    return `the payload to ${where} names more than ${PAYLOAD_ASSETS_MAX} assets, the same asset twice, or a string that is not an asset id`
   if (!isReceiverPayload(p)) return not(p.replyReceiver, "messages") ?? undelivered
   // ほかのホストのレシーバーは、そのホストが確かめる
   return (p.to.hostId === undefined ? not(p.to, "messages") : null) ?? undelivered
 }
+
+// レシーバーへの 1 通が添えるアセットの id が形に合うか（数が上限まで・どれもアセットの id の形・重ならない）
+const fitsPayloadAssets = (ids: readonly string[]): boolean =>
+  ids.length <= PAYLOAD_ASSETS_MAX && new Set(ids).size === ids.length && ids.every(id => ASSET_ID_PATTERN.test(id))
 
 // 書庫を was から next に変えるアクション action の結果の確かめ（書庫が対象のアクションと、ブックの外のバインダに行った、ブックが対象のアクションで同じ決まりを使う）。
 // 認可ステップの守らせること・ブックと書庫ホームやフォルダの行の形・システムフォルダ・バックヤード（in-backyard）・ページのタイプ・名前の重なり・ブックの外の決まりとページの形のどれかを守らなければ、その断り（守れば null）

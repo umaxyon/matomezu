@@ -46,6 +46,8 @@ export interface HostClient {
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（GET /api/assets/{id}）
   assetUrl(id: string): string
+  // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
+  assetType(id: string): Promise<string | undefined>
   // load が開いた知らせのつながりを閉じる（起動を止めた窓が connect の前に呼ぶ）。常駐はこの窓を、AI の view・show の向け先に数えなくなる。
   // 閉じたあとは「plugins」の知らせでも読み直さない。removeScreenPlugins は閉じたあとも使える
   closeEvents(): void

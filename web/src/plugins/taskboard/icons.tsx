@@ -110,3 +110,11 @@ export const FilterIcon = () => (
     <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />
   </LineIcon>
 )
+
+// 走る人（進行中のストーリー）
+export const RunnerIcon = () => (
+  <LineIcon size={14} stroke={2}>
+    <circle cx="15" cy="4.5" r="2" />
+    <path d="M13.5 8.5l-3 6.5 4 2.5-1.5 4.5M10.5 15l-4 1.5M13.5 8.5l3.5 3 3-1M13.5 8.5L9.5 9l-2 3" />
+  </LineIcon>
+)

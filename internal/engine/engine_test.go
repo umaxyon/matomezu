@@ -899,3 +899,18 @@ func TestChecksALibraryWithNoPages(t *testing.T) {
 		t.Fatalf("a library of the home alone has a warning: %q", line)
 	}
 }
+
+func TestLockTurnsAPanicIntoAnErrorAndFreesTheEngine(t *testing.T) {
+	t.Parallel()
+	e := &Engine{}
+	thrown := func() (err error) {
+		defer e.lock(&err)()
+		panic("boom")
+	}
+	if err := thrown(); err == nil || err.Error() != "engine: boom" {
+		t.Fatalf("err = %v", err)
+	}
+	if !e.mu.TryLock() {
+		t.Fatal("the engine is still locked")
+	}
+}

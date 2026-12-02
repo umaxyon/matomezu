@@ -271,7 +271,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		t.Fatal("c1 is not pending")
 	}
 	waitFor(t, "c1 cancelled", func() bool { _, log := tally(t, a, id); return slices.Contains(log, "undelivered:c1:cancelled") })
-	// 受け手が抜けたときも同じ
+	// 送り先の参加者が抜けたときも同じ
 	wait2 := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"c2","text":"抜ける前",%s}]`, bID, undelivered)
 	if out, err := a.Perform(fromWindow(wait2, id)); err != nil || !out.OK {
 		t.Fatalf("c2 = %+v, %v", out, err)

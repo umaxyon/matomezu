@@ -21,9 +21,10 @@ import (
 	"regexp"
 	"strings"
 
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
-	"github.com/umaxyon/matomezu/internal/server"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
 type talkedCmd struct {
@@ -104,7 +105,7 @@ type hookInput struct {
 	// Update は、会話が読み込んだ AI ごとの部品が、今入っている物より古いかの知らせ（話しかけに添える。分からない・古くないなら Fix が空）
 	Update updateReport `json:"-"`
 	// PartMismatch は、AI ごとの部品が、それを動かすこの matomezu より新しい事（話しかけに添える。常駐が受けなければ、フックが自分で AI に伝える。新しくなければ nil）
-	PartMismatch *server.PartMismatch `json:"-"`
+	PartMismatch *aiwire.PartMismatch `json:"-"`
 }
 
 // updateReport は、会話が読み込んだ AI ごとの部品（プラグイン）が、今入っている物より古いかの知らせ。
@@ -235,7 +236,7 @@ func hostSpace(host string) string {
 	if host == "" {
 		return ""
 	}
-	return server.ProcessSpace()
+	return process.Space()
 }
 
 // askTalked は、ターンの始まりを知らせ、結ばれていない参加者がいるなら会話の記録を後ろから調べて結ばせる。チャットスレッドの id が分かれば、どの呼び出しにも添える
@@ -359,8 +360,8 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 // permission は、ツールを使う前のフックの出力。読むだけの matomezu の MCP 公開ツール（MCP 公開ツールの表の印）なら、聞かずに使ってよいと答える。ほかのツールには何も言わず、利用者に聞く。
 // ツールの名前と答えの形は Claude Code の物（clients/claude-code）
 func permission(out io.Writer, hook hookInput) {
-	if name, ok := claudelaunch.MatomezuTool(hook.ToolName); ok && mcp.ReadOnly(name) {
-		claudelaunch.AllowTool(out, "matomezu tool that only reads")
+	if name, ok := claudeprogram.MatomezuTool(hook.ToolName); ok && mcp.ReadOnly(name) {
+		claudeprogram.AllowTool(out, "matomezu tool that only reads")
 	}
 }
 
