@@ -69,7 +69,7 @@ function pageOwners(catalog: CoreCatalog, code: MovedCode, row: Row): string[] {
 // タイプの形で読んだページ（ブックの外のページ 1 枚の形か、ブックかバインダの中のページの形）
 function parsedPage(catalog: CoreCatalog, row: Row): ItemPage | undefined {
   const type = row.type as string
-  for (const schemas of [catalog.stageEntryPageSchemas, catalog.pageSchemas]) {
+  for (const schemas of [catalog.outermostPageSchemas, catalog.pageSchemas]) {
     const parsed = schemas.get(type)?.safeParse(row)
     if (parsed?.success) return parsed.data as ItemPage
   }

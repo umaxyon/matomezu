@@ -1,10 +1,10 @@
-// workspace のビュー（ウィジェット workspace）: ステージの列を並べ、列ごとにステージのスロットを描く。並べ方は workspace の arrangement に従う。
-// 列は、上の行（stage-top）・本体（stage-body。左に stage-side）・下の行（stage-bottom）と、浮かぶ右上の角（stage-corner）・左下（stage-bottom-left）。何を置くかは UI マッピングが決める。
+// workspace のビュー（ウィジェット workspace）: ステージの並びを描き、ステージごとにステージのスロットを描く。並べ方は workspace の arrangement に従う。
+// ステージ 1 つは、上の行（stage-top）・本体（stage-body。左に stage-side）・下の行（stage-bottom）と、浮かぶ右上の角（stage-corner）・左下（stage-bottom-left）。何を置くかは UI マッピングが決める。
 // 下の行にポインタが乗っているかを、下の行に置いたウィジェットに渡す（bottom-hover.tsx）。
 // 右上の角は、ステージの中身が縦にスクロールするとき右端に出るスクロールバーに重ならないよう、スクロールバーの幅（この画面で測った値）だけ内側に浮かべる。
-// 分けているときは、カレントのステージの下の行の色を少し変えて示す。左の列の幅を arrangement の share の割合にし、列の境目をドラッグすると share が変わる（ダブルクリックで真ん中に戻る）。
+// 分けているときは、カレントのステージの下の行の色を少し変えて示す。左のステージの幅を arrangement の share の割合にし、ステージの境目をドラッグすると share が変わる（ダブルクリックで真ん中に戻る）。
 // ドラッグでは、並べた枠の左からポインタまでの長さと枠の幅をそのまま store に渡す（境目の部品は SplitHandle。割合の計算と収め方は workspace の側）。
-// 列の右に右サイドパネルを置く。開いている間は、開いたステージの列を広げ、もう片方の列の幅を 0 にする（share は変えないので、閉じれば元の割合に戻る）。
+// ステージの並びの右に右サイドパネルを置く。開いている間は、開いたステージを広げ、もう片方のステージの幅を 0 にする（share は変えないので、閉じれば元の割合に戻る）。
 // 下の行の「□」でステージを広げている間（WIDE_STAGE）も同じ。
 // 左サイドパネルは窓の左（window/WindowView.tsx）にあり、開けばこの画面ごと押し縮める
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react"
@@ -99,7 +99,7 @@ function scrollbarWidth(): number {
   return width
 }
 
-// ステージの列の中身。中の物の描いている場所を、そのステージにする（ui/scope.tsx）。
+// ステージ 1 つの中身。中の物の描いている場所を、そのステージにする（ui/scope.tsx）。
 // 印刷プレビューの間は、ステージの中身のほか（上・下の行と角）を出さない（中身の操作の道具を出さないため）。
 // 開いている物の中身が届くまでも、ステージの中身のほかを出さない（ステージも中身を描かない）
 function StageColumn({ stage }: { stage: string }) {

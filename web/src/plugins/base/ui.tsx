@@ -520,7 +520,7 @@ export const BASE_UI = definePluginUi(BASE, {
 
 declare module "../../core/catalog" {
   interface ContextMenuTable {
-    // 書庫の画面の行（右クリックしたエントリの id）と、右の枠の何も無い所（開いているフォルダの id）。pressed は、押した画面の位置
+    // 書庫の画面の行（右クリックしたエントリの id）と、中身の一覧の何も無い所（開いているフォルダの id）。pressed は、押した画面の位置
     "@matomezu/base:library-entry-context": { entry: string; pressed: Point }
     "@matomezu/base:library-folder-context": { folder: string; pressed: Point }
     "@matomezu/base:library-reference-context": { reference: string } // ブックの中身に並ぶ参照エントリの行（参照エントリの id）

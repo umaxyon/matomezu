@@ -12,7 +12,7 @@ import { useShallow } from "zustand/react/shallow"
 import { findBinder, findReference, NO_BINDER, pagesIn } from "../../../core/book"
 import { outermostOf } from "../../../core/folders-tree"
 import type { Size } from "../../../core/geom"
-import { referencePage, referredOf, UNSEEN } from "../../../core/references"
+import { referencePage, targetInSight, UNSEEN } from "../../../core/references"
 import type { Page } from "../../../core/schema/book"
 import {
   binderOf,
@@ -104,7 +104,7 @@ function ReferencedPageList({ opened }: { opened: OpenedReference }) {
     useShallow(s => {
       const book = s.books[opened.outermost.id]
       const ref = book ? findReference(book, opened.reference) : undefined
-      const to = ref ? referredOf(s, ref) : UNSEEN
+      const to = ref ? targetInSight(s, ref) : UNSEEN
       if (!ref || to === UNSEEN || to.kind !== "binder" || isQuestionType(catalog, to.binder.pageType))
         return { outermost: null, lineup: null, shown: null }
       const at = outermostOf(s, to.binder.id)

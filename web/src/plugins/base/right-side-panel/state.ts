@@ -33,7 +33,7 @@ export const panelPageOf = (opened: Opened | typeof NOTHING_OPENED): string | ty
 export const stillOn = (open: RightSidePanelOpen, stage: Pick<Stage, "opened">): boolean =>
   openedEntry(stage.opened)?.id === open.book && panelPageOf(stage.opened) === open.page
 
-// 分けたステージの列の伸び（flex-grow）: 右サイドパネルを開いていれば、開いたステージ panel が 1・もう片方が 0。開いていなければ分けた割合 share
+// ステージの並びで分けたステージそれぞれの伸び（flex-grow）: 右サイドパネルを開いていれば、開いたステージ panel が 1・もう片方が 0。開いていなければ分けた割合 share
 export const columnGrow = (stage: string, i: number, panel: string | null, share: number): number =>
   panel !== null ? (stage === panel ? 1 : 0) : i === 0 ? share : 1 - share
 
