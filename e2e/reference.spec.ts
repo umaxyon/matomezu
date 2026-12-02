@@ -1,11 +1,12 @@
 // 参照エントリ: ほかのブックのページを指すタブを押すと、指す先のページが見るだけで描かれる（道具も選択も始まらない）。
 // タブの右クリックの「参照元へ移動」で指す先のブックのページが開き、「削除」でタブが消える（指す先はそのまま）
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { bookScreenUrl, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { addBox } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { bookScreenUrl } from "./helpers/url"
 
 test.use({
   // 2 冊の並びは、値と設定の組 [値, {}] で渡す（そのままだと 2 冊目を設定と読む）

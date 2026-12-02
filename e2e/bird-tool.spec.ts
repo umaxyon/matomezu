@@ -1,15 +1,16 @@
 // 鳥の道具: 押した物 1 つのそばに AI に伝えるスタンドを出す。下の物は選ばれず、書き始めず、スタンドはいつもどおり使える
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { addList, addRow } from "./helpers/list"
 import { noteText, tellStand } from "./helpers/note"
 import { addBox, items, onPaper } from "./helpers/paper"
 import { picker, pickTool } from "./helpers/tool-picker"
+import { openFirstBook } from "./helpers/url"
 
 test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝えるスタンドが出る。乗せた物には枠が出て、ダブルクリックでも書き始めない。スタンドで伝言を付けられる。物の右クリックではメニューを出さない", async ({
   page,
 }) => {
   await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   const at = await onPaper(page, 500, 400)
@@ -54,7 +55,7 @@ test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝�
 })
 
 test("参加中の AI がいなければ、鳥の道具は押せない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const at = await onPaper(page, 400, 300)
   await page.mouse.move(at.x, at.y)
   await page.keyboard.press("Space")
@@ -63,7 +64,7 @@ test("参加中の AI がいなければ、鳥の道具は押せない", async (
 
 test("鳥の道具の間も、ホイールは下のリストの行の並びをスクロールし、紙はずれない", async ({ page }) => {
   await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = await addList(page, "多い")
   for (const n of [1, 2, 3, 4, 5]) await addRow(page, list, `行 ${n}`)
   const rows = list.locator("ul").locator("..")
@@ -84,7 +85,7 @@ test("鳥の道具で押したまま動かすと四角で囲み、全部入っ�
   page,
 }) => {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await addBox(page, 420, 150, "二")
   await addBox(page, 200, 400, "三")
@@ -132,9 +133,38 @@ test("鳥の道具で押したまま動かすと四角で囲み、全部入っ�
   expect(again.annotations[1]?.anchors).toEqual([idOf("四")])
 })
 
+test("四角で囲んで付けたマークの鳥を押すと、指す物すべてに枠が出る。書いている間も、付ける先すべてに枠が出る", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  await addBox(page, 420, 150, "二")
+  const at = await onPaper(page, 800, 800)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await pickTool(page, "鳥ツール")
+  const one = (await items(page).filter({ hasText: "一" }).boundingBox())!
+  const two = (await items(page).filter({ hasText: "二" }).boundingBox())!
+  await page.mouse.move(one.x - 10, one.y - 10)
+  await page.mouse.down()
+  await page.mouse.move(two.x + two.width + 10, two.y + two.height + 10, { steps: 8 })
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(2)
+  await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(0)
+
+  await page.getByRole("button", { name: /へのマーク$/ }).click()
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(2)
+  await page.mouse.move(at.x, at.y, { steps: 5 }) // 離れると「外す？」と一緒に隠す
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(0)
+})
+
 test("四角で囲むとき、リストの行の並びのスクロールで隠れた行は入らない", async ({ page }) => {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = await addList(page, "多い")
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await addRow(page, list, `行 ${n}`)
   const rows = list.locator("ul").locator("..")

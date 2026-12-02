@@ -4,11 +4,14 @@
   flex-direction: column;
   gap: 10px;
 }
-/* スニペットの枠 */
+/* スニペットの枠。［コピー］は、下のボタンと同じく、外観でなく紙のテーマの色で描く */
 .snippet {
   padding: 10px 12px;
   border: 1.5px solid var(--theme-accent);
   border-radius: 10px;
+  --skin-text: var(--theme-text);
+  --skin-border: var(--question-line);
+  --skin-btn-hover: color-mix(in srgb, var(--theme-text) 8%, transparent);
 }
 .label {
   margin: 0 0 6px;

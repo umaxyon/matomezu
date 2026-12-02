@@ -1,0 +1,34 @@
+/* 題の帯の中ほどの、見せる物の切り替えのバッジ: 区画ごとに 1 つのバッジを並べ、今見ている物を濃い地の色で目立たせる */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.badge {
+  min-width: 0;
+  padding: 1px 10px;
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+}
+.badge[aria-current="true"] {
+  background: var(--skin-accent);
+  color: var(--skin-on-accent);
+}
+button.badge {
+  background: var(--skin-accent-subtle);
+  color: var(--skin-accent);
+  cursor: pointer;
+}
+button.badge:hover {
+  filter: brightness(0.95);
+}
+button.badge:focus-visible {
+  outline: 2px solid var(--skin-focus, var(--skin-accent));
+  outline-offset: 1px;
+}

@@ -1,11 +1,12 @@
 // ストーリーの地図: タスクボードの題の帯の下に、プロジェクトのストーリーをストーリーカードとして格子の目に置き、ストーリーの矢印でつないで見せる。
 // カードをクリックで選ぶと右にストーリーの枠、ドラッグで別の空いた目へ動かす（離したときに 1 回だけ直す）、ダブルクリックでそのストーリーのボード。
 // 選んだカードの右の縁の点から引いて別のカードで離すと矢印を足し、矢印をクリックで選んで Delete で外す。空いた所のドラッグで面をずらし、Ctrl+ホイールで拡大縮小。
-// 下の帯に、ストーリーを足す・プロジェクトボードへ・倍率（［−］100%［＋］）を置く。選びと倍率は、この窓の中だけ。
+// 右の枠の幅は、地図との境目をつかんで変える（ダブルクリックで元の幅。この窓の中だけ）。
+// 下の帯に、ストーリーを足す・倍率（［−］100%［＋］）・全体を見せる（全部のストーリーカードが窓に収まる倍率と位置）を置く。選びと倍率は、この窓の中だけ。
 // ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に未登録のストーリーカード（この窓の中だけ。番号は振らない）を置いて選ぶ。
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
 import {
   type DragEdge,
@@ -14,9 +15,10 @@ import {
   NOT_DRAGGING,
   type PointerDrag,
   Problem,
+  SplitHandle,
   usePointerDrag,
 } from "../../base/ui"
-import { MinusIcon, PlusIcon } from "../icons"
+import { FitIcon, MinusIcon, PlusIcon } from "../icons"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
@@ -31,6 +33,9 @@ import {
   edgeToward,
   FACE_H,
   FACE_W,
+  fitView,
+  SIDE_W,
+  sideWidthAt,
   ZOOM_MAX,
   ZOOM_MIN,
   zoomed,
@@ -56,13 +61,11 @@ export function StoryMap({
   stories,
   tickets,
   onShowStory,
-  onShowProject,
 }: {
   project: Project
   stories: readonly Story[] // プロジェクトのストーリー（番号の順）
   tickets: readonly Ticket[] // プロジェクトのチケット（ストーリーの枠の数に使う）
   onShowStory: (story: string) => void
-  onShowProject: () => void
 }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -71,6 +74,9 @@ export function StoryMap({
   const [addedFromUnregistered, setAddedFromUnregistered] = useState<string>(NO_SELECTION) // 未登録のストーリーカードから足したストーリー（枠を作り直さず、入力を続けさせる）
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
+  const main = useRef<HTMLDivElement>(null)
+  const [sideWidth, setSideWidth] = useState(SIDE_W)
+  const scrollTo = useRef<{ left: number; top: number } | null>(null) // 全体を見せるとき、新しい倍率で描いてから移るスクロールの位置
   const face = useRef<HTMLDivElement>(null)
   const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE })
   const canAdd = adding.ok
@@ -110,6 +116,27 @@ export function StoryMap({
     if (!target || target.id === d.key) return
     check(actions.perform(STORY_LINK.id, { target: target.id }, { record: d.key }))
   }, edge)
+
+  // 全体を見せる: 倍率を変え、その倍率で描いた後にスクロールする
+  const fit = () => {
+    const el = viewport.current
+    const to = el
+      ? fitView(
+          stories.map(s => s.pos),
+          { w: el.clientWidth, h: el.clientHeight },
+        )
+      : undefined
+    if (!el || !to) return
+    if (to.zoom === zoom) return el.scrollTo(to.left, to.top)
+    scrollTo.current = { left: to.left, top: to.top }
+    setZoom(to.zoom)
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 倍率が変わって描いた直後に、全体を見せる位置へ移る
+  useLayoutEffect(() => {
+    const to = scrollTo.current
+    scrollTo.current = null
+    if (to) viewport.current?.scrollTo(to.left, to.top)
+  }, [zoom])
 
   // Ctrl+ホイールで拡大縮小（ページの拡大を止めるので、受け身でない聞き手で受ける）
   useEffect(() => {
@@ -191,7 +218,7 @@ export function StoryMap({
 
   return (
     <div className={styles.root} data-story-map={project.id}>
-      <div className={styles.main}>
+      <div ref={main} className={styles.main}>
         <div
           ref={viewport}
           role="application"
@@ -296,7 +323,18 @@ export function StoryMap({
           </div>
         </div>
         {side ? (
+          <SplitHandle
+            direction="row"
+            frame={main}
+            onMove={(at, length) => setSideWidth(sideWidthAt(at, length))}
+            onReset={() => setSideWidth(SIDE_W)}
+            className={styles.sideSplitter}
+            data-side-splitter
+          />
+        ) : null}
+        {side ? (
           <StorySide
+            width={sideWidth}
             key={
               side.kind === "unregistered-card" || side.story.id === addedFromUnregistered
                 ? "unregistered-card"
@@ -326,9 +364,6 @@ export function StoryMap({
             {t("Story")}
           </button>
         ) : null}
-        <button type="button" className={styles.footerButton} onClick={onShowProject}>
-          {t("Project board")}
-        </button>
         <span className={styles.spacer} />
         <IconButton small label={t("Zoom out")} disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(z => zoomed(z, -1))}>
           <MinusIcon />
@@ -338,6 +373,9 @@ export function StoryMap({
         </span>
         <IconButton small label={t("Zoom in")} disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(z => zoomed(z, 1))}>
           <PlusIcon />
+        </IconButton>
+        <IconButton small label={t("Show the whole map")} disabled={stories.length === 0} onClick={fit}>
+          <FitIcon />
         </IconButton>
       </div>
     </div>

@@ -2,6 +2,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import { stillBox } from "./motion"
 import { pickFromMenu } from "./stage-menu"
+import { openFirstBook } from "./url"
 
 // 画面を分け、下に出た書庫のスクリーンの「ブック新規作成」で、名前 title のブックを作って右のステージに開き（ブックは名前だけ）、
 // 左のステージを閉じて右のステージを全体にし、ページタブの＋のメニューでタイプ type（ページのタイプの名前）を選んで開いた新しいページのダイアログを返す
@@ -44,4 +45,19 @@ export async function addFromTabs(scope: Page | Locator, type = "図面") {
   // メニューは画面の根（右クリックのメニューの置き場）に出る
   const root = "page" in scope ? scope.page() : scope
   await root.getByRole("menu").getByRole("menuitem", { name: type, exact: true }).click()
+}
+
+// ページタブの＋のメニューでタイプ type（ページのタイプの名前）を選び、開いた新しいページのダイアログを Enter で決めて、ページを 1 つ足す
+export async function addPage(page: Page, type = "図面") {
+  await addFromTabs(page, type)
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("dialog", { name: /^新しい/ })).toBeHidden()
+}
+
+// 最初のブックを開き、名前「メモ」の新しいブックを、マークダウンのページ 1 つで作る（マークダウンはいつも可変ページなので、ダイアログで選ばせない）
+export async function newMarkdownBook(page: Page) {
+  await openFirstBook(page)
+  const add = await newBook(page, "メモ", "マークダウン")
+  await expect(add.getByText("可変ページ")).toHaveCount(0)
+  await add.getByRole("button", { name: "作成" }).click()
 }

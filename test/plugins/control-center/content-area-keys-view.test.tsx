@@ -2,15 +2,14 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { CONTROL_CENTER_MESSAGES } from "../../../web/src/plugins/control-center/messages"
-import { SAMPLE_BOOKS } from "../../sample-books"
+import { renderScreen } from "../../screen"
 import { showCenter } from "../../support"
-import { renderScreen } from "../../ui/support"
 
 afterEach(cleanup)
 
 // コントロールセンターをカレントスクリーンにして描く
 const renderCenter = () => {
-  const store = renderScreen({ books: SAMPLE_BOOKS })
+  const store = renderScreen()
   act(() => showCenter(store))
 }
 // 利用者パネル（全体設定の歯車のあるパネル）の中のボタン（フッタの郵便箱のボタンなど、同じ名前の物がほかにもある）

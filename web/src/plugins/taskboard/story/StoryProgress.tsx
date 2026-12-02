@@ -6,7 +6,7 @@ import { kit } from "../kit"
 import styles from "./StoryMap.module.css"
 import { type LaneCount, pieSlicesOf, progressOf } from "./shown"
 
-const R = 32 // 円グラフの半径
+const R = 44 // 円グラフの半径
 
 // 右の枠の進捗。チケットが無ければ空の円だけ
 export function StoryProgress({ counts, doneLane }: { counts: readonly LaneCount[]; doneLane: string | undefined }) {

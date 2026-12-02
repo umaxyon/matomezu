@@ -1,16 +1,17 @@
 // チケットを上下に分けて開く（M-0120）: 窓が高ければ、カードを押すとコントロールセンターの下にチケットが入り、2 枚目は上に入る。
 // 広げると押した 1 枚だけを全画面にし、もう 1 枚は閉じる。窓が低くなれば、カレントの 1 枚を残して全画面に戻す
-import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = { id: string; lanes?: { kind: string; id: string }[] }
 
-// 最初のプロジェクトに、チケット 2 枚を足し、プロジェクトボードを見せる
+// プロジェクトを足し（e2e の用意はレコードを空にする）、チケット 2 枚を足し、プロジェクトボードを見せる
 async function twoTickets(page: Page, tag = "") {
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const a = await aiPerform(page, {
@@ -133,9 +134,8 @@ test("横断検索の当たりは、何も開いていなければ下に開き�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(CONTROL_CENTER_URL)
-  const tag = `${Date.now()}`
-  await twoTickets(page, tag)
-  const side = page.locator("[data-left-side-panel]")
+  await twoTickets(page)
+  const side = leftSidePanel(page)
   await page.getByRole("button", { name: "横断検索" }).click()
   await side.getByRole("button", { name: "全文" }).click()
   const search = async (word: string) => {
@@ -146,22 +146,22 @@ test("横断検索の当たりは、何も開いていなければ下に開き�
       .click()
   }
   // 何も開いていなければ、聞かずに下に開く
-  await search(`上下の一枚目${tag}`)
+  await search(`上下の一枚目`)
   await expect(tickets(page)).toHaveCount(1)
-  expect((await boxOf(page, `上下の一枚目${tag}`)).y).toBeGreaterThan(300)
+  expect((await boxOf(page, `上下の一枚目`)).y).toBeGreaterThan(300)
   // 開いているチケットに当たると、閉じずに、その枠を一瞬光らせる
-  await search(`上下の一枚目${tag}`)
+  await search(`上下の一枚目`)
   await expect(tickets(page)).toHaveCount(1)
   await expect(page.locator('[class*="flash"]')).toHaveCount(1)
   // 分けている間は、上か下かを選ぶ。下を選ぶと、下の段が替わる
-  await search(`上下の二枚目${tag}`)
+  await search(`上下の二枚目`)
   await expect(page.getByRole("menuitem", { name: "上に開く" })).toBeVisible()
   await page.getByRole("menuitem", { name: "下に開く" }).click()
   await expect(tickets(page)).toHaveCount(1)
-  await expect(tickets(page).getByRole("heading", { name: `上下の二枚目${tag}` })).toBeVisible()
+  await expect(tickets(page).getByRole("heading", { name: `上下の二枚目` })).toBeVisible()
   // 広げて全画面にすると、開き方を選ぶ
   await tickets(page).getByRole("button", { name: "広げる" }).click()
-  await search(`上下の一枚目${tag}`)
+  await search(`上下の一枚目`)
   await expect(page.getByRole("menuitem", { name: "開く", exact: true })).toBeVisible()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(tickets(page)).toHaveCount(2)

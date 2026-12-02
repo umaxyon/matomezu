@@ -6,16 +6,8 @@ import type { IfOff, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
-import type {
-  AIEditTicketOutcome,
-  BrowserCode,
-  BrowserListed,
-  DoneBulk,
-  HostAnswer,
-  HostRequest,
-  LibraryRows,
-  MatomezuInstance,
-} from "../store/state"
+import type { BrowserCode, BrowserListed, HostRequest } from "../store/host-state"
+import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows, MatomezuInstance } from "../store/state"
 
 // 起動のときに読むもの
 export interface Loaded {

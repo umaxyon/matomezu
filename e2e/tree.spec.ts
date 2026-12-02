@@ -1,14 +1,15 @@
 // ツリーのページ（@matomezu/tree）: 道具の組は編集とハンド。編集の間はホイールでも紙のドラッグでも紙をずらさず（ミニマップを押すとハンドに替わる）、ハンドで紙をずらして見る
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
 import { imeCompose } from "./helpers/ime"
 import { newBook } from "./helpers/new-book"
 import { paper, settled } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
+import { openFirstBook } from "./helpers/url"
 
 // ブックを作り、根だけのツリーのページを作る（grow は伸びる向きのボタンの名前。無ければ既定の向き）
 async function treeBook(page: Page, grow?: string) {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   if (grow) await add.getByRole("radio", { name: grow }).check({ force: true })
   await add.getByLabel("根のキャプション").fill("根")

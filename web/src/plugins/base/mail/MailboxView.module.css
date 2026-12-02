@@ -117,13 +117,19 @@
   outline: 1px solid var(--skin-accent);
   outline-offset: -1px;
 }
+/* 行のチェックボックス（全選択とそろえて 14px） */
 .check {
   flex: none;
+  width: 14px;
+  height: 14px;
   margin: 3px 0 0;
 }
+/* 全選択は偶数の 14px（既定の 13px では 24px の帯の中ほどに置くと上が半端な 5.5px になり、倍率の掛かった画面で上へ丸められる） */
 .checkAll {
   flex: none;
-  margin: 0 4px;
+  width: 14px;
+  height: 14px;
+  margin: 0 4px 0 8px;
 }
 .open {
   display: flex;

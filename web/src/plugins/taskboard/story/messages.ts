@@ -11,12 +11,13 @@ export const STORY_MESSAGES = defineMessages({
   "link story": { en: "Draw a story arrow", ja: "ストーリーの矢印を引く" },
   "unlink story": { en: "Remove a story arrow", ja: "ストーリーの矢印を消す" },
   "No story": { en: "No story", ja: "ストーリー無し" },
-  // ストーリーの地図（ストーリーの地図の下の帯・題の帯の［↑］）
+  // ストーリーの地図（ストーリーの地図の下の帯・題の帯の切り替えのバッジ。バッジでは利用者の言い方の「ストーリーマップ」）
   Story: { en: "Story", ja: "ストーリー" },
   "Story map": { en: "Story map", ja: "ストーリーの地図" },
   "New story": { en: "New story", ja: "新しいストーリー" },
   "Project board": { en: "Project board", ja: "プロジェクトボード" },
-  "Back to the story map": { en: "Back to the story map", ja: "ストーリーの地図に戻る" },
+  "Story map (switch)": { en: "Story map", ja: "ストーリーマップ" },
+  "Show the whole map": { en: "Show the whole map", ja: "全体を見せる" },
   "Zoom out": { en: "Zoom out", ja: "縮小" },
   "Zoom in": { en: "Zoom in", ja: "拡大" },
   "Draw an arrow": { en: "Draw an arrow", ja: "矢印を引く" },
@@ -35,9 +36,8 @@ export const STORY_MESSAGES = defineMessages({
     en: "The story could not be changed (it may have been changed elsewhere)",
     ja: "ストーリーを直せませんでした（ほかで直されたかもしれません）",
   },
-  "{project} {board}": { en: "{project} — {board}", ja: "{project}　{board}" },
   "Story name": { en: "Story name", ja: "ストーリー名" },
   "Due date": { en: "Due date", ja: "期限" },
+  "Pick the due date": { en: "Pick the due date", ja: "期限を選ぶ" },
   "Story body": { en: "Body", ja: "本文" },
-  "Story prompt": { en: "Story prompt", ja: "ストーリープロンプト" },
 })

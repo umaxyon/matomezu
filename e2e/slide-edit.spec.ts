@@ -1,7 +1,8 @@
 // 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・線の端点
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
-import { onPaper, paper } from "./helpers/paper"
+import { expect, type Page, test } from "./fixtures"
+import { items, onPaper, paper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 const ellipse = (id: string, x: number) => ({
   id,
@@ -39,10 +40,10 @@ async function at(page: Page, x: number, y: number) {
   return { x: origin.x + x * z, y: origin.y + y * z, z }
 }
 
-const order = (page: Page) => page.locator("[data-item]").evaluateAll(els => els.map(e => e.getAttribute("data-item")))
+const order = (page: Page) => items(page).evaluateAll(els => els.map(e => e.getAttribute("data-item")))
 
 test("右クリックのメニューで重なり順を変えられ、選んだ物を消すのもここから", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect.poll(() => order(page)).toEqual(["e1", "e2", "e3"])
   const p = await at(page, 130, 300)
   await page.mouse.click(p.x, p.y, { button: "right" })
@@ -54,7 +55,7 @@ test("右クリックのメニューで重なり順を変えられ、選んだ�
 })
 
 test("キーで重なり順を変えられ、元に戻せる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const p = await at(page, 130, 300)
   await page.mouse.click(p.x, p.y)
   await page.keyboard.press("ControlOrMeta+Alt+]")
@@ -68,7 +69,7 @@ const topOf = async (page: Page, id: string) => (await page.locator(`[data-item=
 test("ドラッグ枠と Ctrl+クリック（Mac は Command）で複数を選び、全体の枠の縁やアイテムで一緒に動かし、重なり順も全部に効き（元に戻すは 1 回）、Delete で全部消せる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const from = await at(page, 50, 150)
   const to = await at(page, 650, 450)
   await page.mouse.move(from.x, from.y)
@@ -176,7 +177,7 @@ test.describe("線の端点", () => {
   test("直線は両端、自由な線は全部の点に丸いつまみが出て、ドラッグで点を動かせる。元に戻すは 1 回", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const p = await at(page, 300, 275)
     await page.mouse.click(p.x, p.y)
     await expect(page.locator("[data-point]")).toHaveCount(2)
@@ -202,7 +203,7 @@ test.describe("線の端点", () => {
   })
 
   test("Shift を押して動かすと、となりの点から 45 度ずつの向きに丸まる（水平にもなる）", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const p = await at(page, 300, 275)
     await page.mouse.click(p.x, p.y)
     await drag(page, '[data-point="1"]', [200, 8], true) // ほぼ真横へ

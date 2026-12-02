@@ -2,10 +2,11 @@
 // リンクは親が扱う（外のリンクは新しいタブ、#… は文書の中へスクロール）。鳥の道具で字を選ぶと、そのそばにスタンドが出て、伝言は原文の字の所に付く。
 // 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出る
 import { testBook, testPage } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
 import { noteText, tellStand } from "./helpers/note"
 import { switchTool } from "./helpers/tool-picker"
+import { openFirstBook } from "./helpers/url"
 
 const HTML = `<!doctype html><html><head><style>@import url("/api/m0140-import.css");
 @font-face{font-family:Peek;src:url("/api/m0140-font.woff2")} h1{color:rgb(200,0,0);font-family:Peek,sans-serif} .tall{height:1500px}</style>
@@ -75,7 +76,7 @@ test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。ス�
     outside.push(route.request().url())
     return route.abort()
   })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const frame = frameOf(page)
   await expect(frame.getByRole("heading", { name: "報告 & 予定" })).toBeVisible()
   await expect(frame.getByRole("heading", { name: "報告 & 予定" })).toHaveCSS("color", "rgb(200, 0, 0)")
@@ -98,7 +99,7 @@ test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。ス�
 })
 
 test("#… のリンクは文書の中へスクロールし、外のリンクは新しいタブで開く", async ({ page, context }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const frame = frameOf(page)
   await frame.getByRole("link", { name: "終わりへ" }).click()
   await expect(frame.getByText("終わり", { exact: true })).toBeInViewport()
@@ -112,7 +113,7 @@ test("鳥の道具で字を選ぶと、その字のそばにスタンドが出�
   page,
 }) => {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(frameOf(page).getByText("午後")).toBeVisible()
   await switchTool(page, "@matomezu/base:bird")
   const { from, to } = await wordEnds(page, "会議を")
@@ -143,7 +144,7 @@ test("鳥の道具で字を選ぶと、その字のそばにスタンドが出�
 })
 
 test("右クリックで HTML のページのメニューが出る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await frameOf(page).getByText("午後").click({ button: "right" })
   await expect(page.getByRole("menuitem", { name: "ページの設定" })).toBeVisible()
 })
@@ -151,7 +152,7 @@ test("右クリックで HTML のページのメニューが出る", async ({ pa
 test("枠の中で押したキーも効く: Mod+F で検索を開き、当たりは枠の中で光り、1 つ置換は押せない。枠の上のホイールで紙がスクロールする", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const iframe = page.locator("iframe[title='説明']")
   await frameOf(page).getByText("午後").click()
   await page.keyboard.press("ControlOrMeta+f")
@@ -178,7 +179,7 @@ test("枠の中で押したキーも効く: Mod+F で検索を開き、当たり
 })
 
 test("枠の中のリンクを引いても、HTML のドラッグを始めない", { tag: "@chromium" }, async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const link = frameOf(page).getByRole("link", { name: "外へ" })
   await expect(link).toBeVisible()
   const from = (await link.boundingBox())!

@@ -1,9 +1,10 @@
 // HTML のページの印刷: 文書を紙の幅で描いて、紙の中身の高さに入る所で、字の行を切らずに次の紙へ続ける。紙ごとに上の余白を空け、CSS の改ページの所で切る
 import { testBook, testPage } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
-import { rightSidePanel } from "./helpers/note"
+import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 const LINES = 80
 const HTML = `<html><head><style>p{margin:0;font-size:24px;line-height:1.4} p:nth-child(11){break-before:page}</style></head><body><main>${Array.from(
@@ -24,7 +25,7 @@ const sheets = (page: Page) => page.locator("[data-sheet]")
 test("HTML のページは、紙の中身の高さに入る所で字の行を切らずに次の紙へ続け（改ページの指定の所では切り）、紙ごとに余白を空けて印刷区画に並べ、そのまま刷る", {
   tag: "@chromium",
 }, async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFromMenu(page, "印刷プレビュー")
   await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
   await expect(async () => expect(await sheets(page).count()).toBeGreaterThan(1)).toPass()

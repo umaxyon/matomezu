@@ -204,7 +204,7 @@ const FRAMES = [
   "mail/hooks.tsx",
   "mail/screen.ts",
   "page-tabs/PageList.tsx",
-  "page-tabs/useAddPage.tsx",
+  "pages/useAddPage.tsx",
   "print-preview/PrintPreviewView.tsx",
   "print-preview/SheetFrame.tsx",
   "references/ReferenceLayer.tsx",

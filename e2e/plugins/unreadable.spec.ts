@@ -1,5 +1,6 @@
-import { BOOK_SCREEN_URL, expect, type Page, test } from "../fixtures"
+import { expect, type Page, test } from "../fixtures"
 import { openSettings, settingsDialog } from "../helpers/settings"
+import { openFirstBook } from "../helpers/url"
 
 // 読めない物のフォルダ: 追加プラグインを無効にすると、そのタイプのページが読めない物のフォルダへ移る。無効にした窓は先に確かめ、ほかの窓は読み直したあとに知らせる
 
@@ -35,9 +36,9 @@ test("無効にする窓は移る物を確かめてから無効にし、ほか�
   page,
   newPage,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const other = await newPage()
-  await other.goto(BOOK_SCREEN_URL)
+  await openFirstBook(other)
   await expect(other.locator("[data-ex2-diamond], [data-stage]").first()).toBeAttached()
 
   await toggleEx2(page)

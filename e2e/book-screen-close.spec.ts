@@ -1,10 +1,11 @@
 // ブックスクリーンの下の行の「閉じる」（頭）と「□」（右端）: 上下に分けた並びの中では、閉じるで並びから外し、□ でこのスクリーンだけを窓いっぱいにする。
 // 窓いっぱいの間の □ は、並びに戻す・上下に分ける。閉じるで前のスクリーンへ戻る。分割で開くブックスクリーンは、右から滑り込む
-import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { expect, type Page, test } from "./fixtures"
+import { aiPerform, joinParticipant } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
-import { motionAt, passesMidway, track } from "./helpers/motion"
+import { animationsDone, motionAt, passesMidway, track } from "./helpers/motion"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const BOOK = "[data-current][data-row='true']:not([data-leaving])"
 const WHOLE_OR_ROW = "[data-over]:not([data-leaving])"
@@ -12,36 +13,9 @@ const PLAIN = "section [data-top]"
 
 const NOW = "2026-11-23T00:00:00.000Z"
 
-async function perform(page: Page, action: string, args: object, on?: object) {
-  const res = await page.request.post("/api/perform", {
-    data: { actions: [{ action, args, ...(on ? { on } : {}), lang: "ja", now: NOW }] },
-  })
-  return (await res.json()) as { ok: boolean; result?: Record<string, string> }
-}
-
 // AI を 1 人参加させてワークルーム name に受け入れ、そのワーカーブックにページを 1 枚足す（参加者一覧の番号の行から開けるように）
 async function participantWithPage(page: Page, name: string, title: string) {
-  const joined = (await (
-    await page.request.post("/api/ai/join", {
-      headers: aiAuth(),
-      data: {
-        ai: "claude",
-        model: "opus-5",
-        env: "wsl-linux",
-        sessionName: name,
-        link: `link-${name}`,
-        sessionId: `s-${name}`,
-      },
-    })
-  ).json()) as { participant: string }
-  const made = await perform(page, "@matomezu/base:workroom-add", { name, bird: "buncho" })
-  await perform(
-    page,
-    "@matomezu/base:participant-accept",
-    { workroom: made.result?.workroom ?? "" },
-    { record: joined.participant },
-  )
-  const ai = { ...aiAuth(), "X-Matomezu-Participant": joined.participant }
+  const { headers: ai } = await joinParticipant(page, name, { now: NOW })
   const added = await aiPerform(
     page,
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title } },
@@ -49,10 +23,6 @@ async function participantWithPage(page: Page, name: string, title: string) {
   )
   expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
 }
-
-// 画面の動き（スクリーンが入ってくるなど）が止まるのを待つ
-const settled = (page: Page) =>
-  expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.playState === "running").length)).toBe(0)
 
 test("分割で開いたブックスクリーンの下の行に閉じると □ が出る。□ で窓いっぱいになり、閉じるでコントロールセンターへ戻る", async ({
   page,
@@ -68,7 +38,7 @@ test("分割で開いたブックスクリーンの下の行に閉じると □ 
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(1)
   await expect(maximize).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page)
   await page.screenshot({ path: "test-results/book-screen-footer-split.png" })
 
   // □: このスクリーンだけを、その場から窓いっぱいに伸ばす（右から入り直さない）。□ は「分割に戻す」に替わる
@@ -80,7 +50,7 @@ test("分割で開いたブックスクリーンの下の行に閉じると □ 
   await expect(line).toBeHidden()
   const restore = page.getByRole("button", { name: "分割に戻す" }).locator("visible=true")
   await expect(restore).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page)
   await page.screenshot({ path: "test-results/book-screen-footer-full.png" })
   // 分割に戻す: その場から縮み、コントロールセンターの段が戻る
   const [shrink] = await Promise.all([track(page, { book: WHOLE_OR_ROW }), restore.click()])
@@ -88,7 +58,7 @@ test("分割で開いたブックスクリーンの下の行に閉じると □ 
   expect(passesMidway(shrink, "book", "height", midHeight)).toBe(true)
   await expect(line).toBeVisible()
   await expect(maximize).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page)
   await maximize.click()
   await expect(line).toBeHidden()
 
@@ -122,7 +92,7 @@ test("ブックスクリーンを 2 枚分割で開くと 2 段で見え、そ�
   await lineOf("あお").click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page)
   // コントロールセンターの段から、もう 1 冊を分割で開く（押した側の段が替わる）
   await lineOf("あか").click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
@@ -130,7 +100,7 @@ test("ブックスクリーンを 2 枚分割で開くと 2 段で見え、そ�
   await expect(maximize).toHaveCount(2)
   await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(1)
   await expect(page.getByText("あかのメモ").locator("visible=true")).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page)
   await page.screenshot({ path: "test-results/book-screen-footer-two.png" })
 
   // 上の段（あか）の閉じる: 押した方だけ閉じ、残った 1 枚（あお）を窓いっぱいに見せる（替えたコントロールセンターの段には戻さない）
@@ -151,7 +121,7 @@ test("ブックスクリーンと並んだコントロールセンターの書�
   await line.click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page)
   await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
 
@@ -161,20 +131,20 @@ test("ブックスクリーンと並んだコントロールセンターの書�
   await expect(close).toHaveCount(2)
   await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(1)
   await expect(line).toBeHidden()
-  await settled(page)
+  await animationsDone(page)
 
   // 上の段を閉じると、残ったあおのブックスクリーンが窓いっぱいになる（コントロールセンターの段には戻さない）
   await page.locator("[data-over]").filter({ hasText: "残課題" }).locator("[data-footer-close]").click()
   await expect(line).toBeHidden()
   await expect(close).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page)
   // コントロールセンターへ戻って、もう一度あおを分割で開き、こんどは書庫から開く: 窓いっぱいに開き、並びのブックスクリーンは開いたまま見えなくなる
   await pickFromMenu(page, "コントロールセンター")
   await line.click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(1)
   await expect(line).toBeVisible()
-  await settled(page)
+  await animationsDone(page)
   await library.getByRole("button", { name: "残課題" }).click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
   await expect(line).toBeHidden()
@@ -210,7 +180,7 @@ test("分割で開くと、コントロールセンターが上に縮んでか�
   expect(passesMidway(motion, "book", "transform", b => b.left > 10 && b.left < width - 10)).toBe(true)
   const tops = new Set(frames.flatMap(f => (f.book && f.book.left < width - 1 ? [Math.round(f.book.top)] : [])))
   expect(tops.size).toBe(1)
-  await settled(page)
+  await animationsDone(page)
 
   const close = page.locator("[data-footer-close]").locator("visible=true")
   const [out] = await Promise.all([track(page, { leaving: "[data-leaving]" }), close.click()])
@@ -218,7 +188,7 @@ test("分割で開くと、コントロールセンターが上に縮んでか�
   expect(passesMidway(out, "leaving", "book-leave", l => l.left > 10 && l.left < width - 10)).toBe(true)
   const section = await page.locator("section[data-instant]").evaluate(e => e.getBoundingClientRect().left)
   expect(section).toBe(0)
-  await settled(page)
+  await animationsDone(page)
   await expect(page.locator("[data-leaving]")).toHaveCount(0)
   await expect(line).toBeVisible()
 })
@@ -231,7 +201,7 @@ test("下の段にだけブックスクリーンがあるとき、書庫から�
   const line = page.locator("[data-workroom]").filter({ hasText: "あお" }).locator("[data-current-line]")
   await line.click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
-  await settled(page)
+  await animationsDone(page)
   await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
   await library.getByRole("button", { name: "残課題" }).click()
@@ -245,7 +215,7 @@ test("下の段にだけブックスクリーンがあるとき、書庫から�
   expect(motion.frames.every(f => !f.book || f.book.left <= 10 || f.book.left >= width - 10 || f.book.top === 0)).toBe(
     true,
   )
-  await settled(page)
+  await animationsDone(page)
   await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(0)
 })
 
@@ -257,7 +227,7 @@ test("最初から窓いっぱいに開いたブックスクリーンにも □ 
   const line = page.locator("[data-workroom]").filter({ hasText: "あお" }).locator("[data-current-line]")
   await line.click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
-  await settled(page)
+  await animationsDone(page)
   await expect(line).toBeHidden()
   const rows = page.getByRole("button", { name: "上下に分ける" }).locator("visible=true")
   await expect(rows).toHaveCount(1)
@@ -286,7 +256,7 @@ test("書庫の行の右クリックのメニューの「開く」の下に「�
   await expect(page.getByRole("button", { name: "書庫", exact: true }).first()).toBeVisible()
   await close.click()
   await expect(close).toHaveCount(0)
-  await settled(page)
+  await animationsDone(page)
 
   await row.focus()
   await page.keyboard.press("ControlOrMeta+Enter")
@@ -302,7 +272,7 @@ test("ブックスクリーンの紙の右クリックのメニューの「画�
   const line = page.locator("[data-workroom]").filter({ hasText: "あお" }).locator("[data-current-line]")
   await line.click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
-  await settled(page)
+  await animationsDone(page)
   await page
     .getByRole("img", { name: "紙" })
     .locator("visible=true")

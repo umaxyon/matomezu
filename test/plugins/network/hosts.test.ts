@@ -1,6 +1,6 @@
 // ほかのホストの行: 出す名前は常駐が組んだホストエイリアスと行の名前で、様子がまだ無ければレコードが持つ最後に聞いたホスト名と、行は利用者名（無ければホスト名）
 import { expect, test } from "bun:test"
-import { hostRows, ipOf, notConnected, staleIds } from "../../../web/src/plugins/network/hosts"
+import { hostRows, ipOf, notConnected, staleIds } from "../../../web/src/plugins/network/other-hosts/hosts"
 
 const record = (id: string, hostId: string, name: string, userName: string) => ({
   id,

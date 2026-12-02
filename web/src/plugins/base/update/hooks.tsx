@@ -1,6 +1,7 @@
 // 版の更新のフック
 import { useMemo } from "react"
-import type { StaleBuild, UpdateStatus } from "../../../store/state"
+import type { UpdateStatus } from "../../../store/host-state"
+import type { StaleBuild } from "../../../store/state"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 
 // つなぎ直した常駐が、窓を開いたときと別の版か（同じなら null）
