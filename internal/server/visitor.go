@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
+
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // ビジターの窓に渡す物: ビジターの窓（JoinVisitor でつないだつながり）には、見せると決めた物だけを渡す（並びに無い物は渡さない）。
-// 書庫（ページ・フォルダ）・アノテーション・プラグインは全部、レコードは見せる種類（定義が shownToVisitors を書いた種類）だけ、
+// 書庫（ページ・フォルダ）とアノテーションは、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、プラグインは全部、
+// レコードは見せる種類（定義が shownToVisitors を書いた種類）だけ、
 // 利用者の設定は値を渡す項目（同じく定義が名乗る）だけ。参加者の様子・ホスト・更新・承認待ちの AI 間メッセージなどは渡さない。
 // 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastAll で送る物だけがビジターの窓に届く
 
@@ -39,6 +43,12 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 			continue
 		}
 		switch k {
+		case "pages", "folders":
+			v = h.visitorRows(v)
+		case "books":
+			v = h.visitorIDs(v)
+		case "annotations", "touched":
+			v = h.visitorByID(v)
 		case "settings":
 			v = h.visitorSettings(v)
 		case "records":
@@ -51,6 +61,92 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 			continue
 		}
 		out[k] = v
+	}
+	return out
+}
+
+// loadVisitorShown は、ビジターの窓に見せると名乗った物を、今の機能台帳から読み直す（読めなければ、どのバックヤードの中も見せない。h.mu を持って呼ぶ）
+func (h *Hub) loadVisitorShown() error {
+	h.visitorBackyards = map[string]bool{}
+	shown, err := h.engine.VisitorShown()
+	if err != nil {
+		return err
+	}
+	for _, b := range shown.Backyards {
+		h.visitorBackyards[b] = true
+	}
+	return nil
+}
+
+// visitorSees は、エントリかフォルダ id を、ビジターの窓に見せるか: それ自身と上のフォルダに、中を見せると名乗らないバックヤード（定義の無い物も）が無いか（h.mu を持って呼ぶ）
+func (h *Hub) visitorSees(id string) bool {
+	for _, at := range append([]string{id}, h.foldersAbove(id)...) {
+		if f, ok := h.folders[at]; ok && f.role == storage.RoleBackyard && !h.visitorBackyards[f.backyard] {
+			return false
+		}
+	}
+	return true
+}
+
+// broadcastAllAbout は、エントリ id についての知らせを、ビジターの窓も含めて全部のつながりに知らせる（ビジターの窓には、id を見せるときだけ。h.mu を持って呼ぶ）
+func (h *Hub) broadcastAllAbout(id, name string, v any) {
+	sees := h.visitorSees(id)
+	for cid, c := range h.conns {
+		if _, window := h.clients[cid]; window || sees {
+			h.send(c, name, v)
+		}
+	}
+}
+
+// visitorRows は、ページかフォルダの行（読み物の storage.Page・storage.Folder の並びか、知らせの {id, page か folder, version} の並び）の、ビジターの窓に渡す物。
+// 読み物は見せない行を除き、知らせは見せない行を消した知らせにする（見せない所へ移った行も、窓から消える。ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorRows(v any) any {
+	switch rows := v.(type) {
+	case []storage.Page:
+		return slices.DeleteFunc(slices.Clone(rows), func(p storage.Page) bool { return !h.visitorSees(p.ID) })
+	case []storage.Folder:
+		return slices.DeleteFunc(slices.Clone(rows), func(f storage.Folder) bool { return !h.visitorSees(f.ID) })
+	case []map[string]any:
+		out := make([]map[string]any, 0, len(rows))
+		for _, r := range rows {
+			id, _ := r["id"].(string)
+			if removed, _ := r["removed"].(bool); removed || h.visitorSees(id) {
+				out = append(out, r)
+				continue
+			}
+			out = append(out, map[string]any{"id": id, "removed": true, "version": r["version"]})
+		}
+		return out
+	}
+	return nil
+}
+
+// visitorIDs は、id の並びのうち、ビジターの窓に見せる物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorIDs(v any) any {
+	ids, ok := v.([]string)
+	if !ok {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !h.visitorSees(id) })
+}
+
+// visitorByID は、id を鍵にした物（ページ id → アノテーションの並び、ブック id → 触った時刻）のうち、ビジターの窓に見せる id の物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorByID(v any) any {
+	switch byID := v.(type) {
+	case map[string]json.RawMessage:
+		return visibleKeys(byID, h.visitorSees)
+	case map[string]string:
+		return visibleKeys(byID, h.visitorSees)
+	}
+	return nil
+}
+
+func visibleKeys[T any](in map[string]T, sees func(string) bool) map[string]T {
+	out := make(map[string]T, len(in))
+	for id, v := range in {
+		if sees(id) {
+			out[id] = v
+		}
 	}
 	return out
 }
@@ -106,7 +202,7 @@ func (h *Hub) visitorCounters(v any) any {
 	return out
 }
 
-// VisitorSeesAsset は、アセット id を、ビジターに返してよいか: どれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
+// VisitorSeesAsset は、アセット id を、ビジターに返してよいか: ビジターの窓に見せるどれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
 // 一度返してよいと分かった id は覚える（ビジターはもう見た物なので、指す物が消えても返す）。覚えていない id のときだけ数え直す
 func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	h.mu.Lock()
@@ -115,8 +211,10 @@ func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 		return true, nil
 	}
 	bodies := make([]json.RawMessage, 0, len(h.pages))
-	for _, p := range h.pages {
-		bodies = append(bodies, p.body)
+	for id, p := range h.pages {
+		if h.visitorSees(id) {
+			bodies = append(bodies, p.body)
+		}
 	}
 	records := map[string]map[string]json.RawMessage{}
 	for subject, table := range h.recordTables {

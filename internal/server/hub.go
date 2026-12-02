@@ -120,6 +120,7 @@ type Hub struct {
 	clients          map[string]*client                 // 窓（window.go）
 	conns            map[string]*conn                   // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
 	visitorAssets    map[string]bool                    // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
+	visitorBackyards map[string]bool                    // 中をビジターの窓に見せるバックヤードの定義の id（visitor.go。プラグインが変わると読み直す）
 	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	refusedNoWindow  bool                               // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）
@@ -263,6 +264,9 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 		return nil, err
 	}
 	if err := h.syncKinds(); err != nil {
+		return nil, err
+	}
+	if err := h.loadVisitorShown(); err != nil {
 		return nil, err
 	}
 	h.loadSystemFolderTitles()

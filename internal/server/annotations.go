@@ -78,7 +78,7 @@ func (h *Hub) putAnnotationLists(lists map[string]json.RawMessage) error {
 // applyAnnotations は、書き終えたページ page のアノテーションの並びを持ち、窓に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) applyAnnotations(page string, body json.RawMessage) {
 	body = h.holdAnnotations(page, body)
-	h.broadcastAll("annotations", map[string]any{"page": page, "annotations": body})
+	h.broadcastAllAbout(page, "annotations", map[string]any{"page": page, "annotations": body})
 }
 
 // holdAnnotations は、書き終えたページ page のアノテーションの並びを持ち、窓に知らせる並びを返す（空の並びなら消して "[]"。h.mu を持って呼ぶ）

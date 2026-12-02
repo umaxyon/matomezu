@@ -73,6 +73,7 @@ type Engine struct {
 	lines        func(string) string
 	settings     func(string) string
 	visitorSet   func(string) string
+	visitorShown func() string
 	notes        func(string) string
 	without      func(string, string) string
 	talk         func() string
@@ -200,6 +201,7 @@ func New() (*Engine, error) {
 		{"matomezuWarningLines", &e.lines},
 		{"matomezuReadSettings", &e.settings},
 		{"matomezuVisitorSettings", &e.visitorSet},
+		{"matomezuVisitorShown", &e.visitorShown},
 		{"matomezuCheckAnnotations", &e.notes},
 		{"matomezuAnnotationsWithout", &e.without},
 		{"matomezuAiAnnotations", &e.forAI},

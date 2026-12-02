@@ -91,6 +91,24 @@ func (e *Engine) VisitorSettings(settings json.RawMessage) (out json.RawMessage,
 	return json.RawMessage(e.visitorSet(string(settings))), nil
 }
 
+// VisitorShown は、今の機能台帳のうち、ビジターの窓に見せると名乗った物
+type VisitorShown struct {
+	Backyards []string `json:"backyards"` // 中を見せるバックヤードの定義の id
+}
+
+// VisitorShown は、今の機能台帳の、ビジターの窓に見せると名乗った物
+func (e *Engine) VisitorShown() (shown VisitorShown, err error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("engine: %v", r)
+		}
+	}()
+	err = json.Unmarshal([]byte(e.visitorShown()), &shown)
+	return shown, err
+}
+
 // AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）
 func (e *Engine) AIPageOutline(page json.RawMessage) (out json.RawMessage, err error) {
 	e.mu.Lock()

@@ -267,3 +267,95 @@ func TestAVisitorGetsOnlyTheAssetsOfWhatItSees(t *testing.T) {
 		}
 	}
 }
+
+// 中を見せると名乗らないバックヤード（定義の無い物も）の行と中の物は、ビジターの窓に渡さない: 読み物から除き、変わりの知らせでは消した物にし、
+// アノテーション・触った時刻・持つページにも数えない。中を見せると名乗ったバックヤード（チケット履歴）の中は渡す
+func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	h.mu.Lock()
+	yard := func(id, def string) {
+		h.folders[id] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"`+id+`","backyard":"`+def+`","lineup":[]}`), 1)
+	}
+	yard("hidden-yard", "@someone/else:secret")
+	yard("shown-yard", "@matomezu/base:tickets-history")
+	for book, at := range map[string]string{"hidden-book": "hidden-yard", "shown-book": "shown-yard"} {
+		h.folders[book] = newFolderRow(json.RawMessage(`{"folderRole":"book","id":"`+book+`","lineup":[]}`), 1)
+		h.places[book] = at
+	}
+	h.pages["hidden-page"] = row{body: json.RawMessage(`{"id":"hidden-page"}`), version: 1}
+	h.pages["shown-page"] = row{body: json.RawMessage(`{"id":"shown-page"}`), version: 1}
+	h.places["hidden-page"], h.places["shown-page"] = "hidden-book", "shown-book"
+	pages, folders := h.tables()
+	data := h.forVisitor(map[string]any{
+		"pages": pages, "folders": folders,
+		"annotations": map[string]json.RawMessage{"hidden-page": json.RawMessage(`[]`), "shown-page": json.RawMessage(`[]`)},
+		"touched":     map[string]string{"hidden-book": "t", "shown-book": "t"},
+	}, visitorDataKeys)
+	h.broadcastChanged(map[string]any{
+		"pages": []map[string]any{
+			{"id": "hidden-page", "page": json.RawMessage(`{}`), "version": 2},
+			{"id": "shown-page", "page": json.RawMessage(`{}`), "version": 2},
+			{"id": "gone", "removed": true, "version": 3},
+		},
+		"folders": []map[string]any{}, "books": []string{"hidden-book", "shown-book"},
+	})
+	h.touch("hidden-book", "9")
+	h.touch("shown-book", "9")
+	h.mu.Unlock()
+	ids := func(v any) []string {
+		out := []string{}
+		switch rows := v.(type) {
+		case []storage.Page:
+			for _, r := range rows {
+				out = append(out, r.ID)
+			}
+		case []storage.Folder:
+			for _, r := range rows {
+				out = append(out, r.ID)
+			}
+		case map[string]json.RawMessage:
+			for id := range rows {
+				out = append(out, id)
+			}
+		case map[string]string:
+			for id := range rows {
+				out = append(out, id)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	for k, want := range map[string]string{
+		"pages": "shown-page", "folders": "shown-book shown-yard", "annotations": "shown-page", "touched": "shown-book",
+	} {
+		if got := strings.Join(ids(data[k]), " "); !strings.HasSuffix(got, want) || strings.Contains(got, "hidden") {
+			t.Errorf("%s for a visitor = %s", k, got)
+		}
+	}
+	e := <-v.ch
+	var changed struct {
+		Pages []map[string]any `json:"pages"`
+		Books []string         `json:"books"`
+	}
+	if e.name != "changed" || json.Unmarshal(e.data, &changed) != nil {
+		t.Fatalf("visitor got %s %s", e.name, e.data)
+	}
+	if len(changed.Pages) != 3 || changed.Pages[0]["removed"] != true || changed.Pages[0]["page"] != nil ||
+		changed.Pages[1]["removed"] != nil || changed.Pages[2]["removed"] != true || !slices.Equal(changed.Books, []string{"shown-book"}) {
+		t.Errorf("changed for a visitor = %s", e.data)
+	}
+	if e := <-v.ch; e.name != "touched" || !strings.Contains(string(e.data), "shown-book") {
+		t.Errorf("a visitor window got %s %s", e.name, e.data)
+	}
+	if extra := drained(&client{conn: v}); len(extra) != 0 {
+		t.Errorf("a visitor window also got %v", extra)
+	}
+	held, _ := h.Hold(v.id, []string{"hidden-book", "shown-book"})
+	if len(held) != 1 || held[0]["id"] != "shown-page" {
+		t.Errorf("held for a visitor = %v", held)
+	}
+}

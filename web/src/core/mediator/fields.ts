@@ -189,7 +189,7 @@ export const DEF_FIELDS = {
   toolSets: { id: p, tools: p },
   annotations: { aiBrief: p, aiDescription: p, awaits: p, expiresAt: p, id: p, props: p, title: p, recipient: m },
   systemFolders: { id: p, title: p, aiDescription: p },
-  backyards: { id: p, aiShown: p, othersMakeBooks: m },
+  backyards: { id: p, aiShown: p, othersMakeBooks: m, shownToVisitors: p },
   mails: { aiBrief: p, aiDescription: p, id: p, props: p, title: p },
   subjects: {
     aiBrief: p,
