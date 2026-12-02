@@ -147,6 +147,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-ticket",
       "@matomezu/base:wide-search-full-text",
     ],
+    "@matomezu/base:rich-bar": ["@matomezu/base:rich-bar-bold", "@matomezu/base:rich-bar-colors"],
     "@matomezu/base:record-openers": [
       "@matomezu/taskboard:wide-search-open-ticket",
       "@matomezu/taskboard:wide-search-open-history",

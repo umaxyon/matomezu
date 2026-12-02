@@ -1,0 +1,44 @@
+/* 補助を開くボタン（入力Form の右の端と、装飾の帯） */
+.button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.button:hover,
+.button[aria-pressed="true"] {
+  background: var(--skin-btn-hover);
+}
+/* 開いた補助と候補の並び: 窓の上に重ねる吹き出し（見た目はほかの吹き出しと同じ） */
+.popover,
+.suggestions {
+  position: fixed;
+  z-index: 1000;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-bubble);
+  box-shadow: var(--skin-shadow-2);
+  color: var(--skin-text);
+  font-size: 12px;
+}
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  min-width: 160px;
+}
+.suggestion {
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.suggestion[aria-selected="true"] {
+  background: var(--skin-btn-hover);
+}

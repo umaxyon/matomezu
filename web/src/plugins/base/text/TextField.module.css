@@ -1,0 +1,8 @@
+/* 補助を開くボタンの並び: 入力Form の右の端の内側に、窓の上に重ねる */
+.buttons {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}

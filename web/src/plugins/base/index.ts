@@ -334,6 +334,8 @@ import { REVEAL_REQUEST_STATES, type REVEALING_STATE } from "./stand"
 import {
   EMOJI_SET,
   EMOJI_SET_NOTO,
+  TEXT_ASSIST_OPEN,
+  TEXT_ASSIST_STATE,
   TEXT_COLORS,
   THEME_TEXT_COLORS_CHECK,
   USER_EMOJI_SET,
@@ -763,6 +765,7 @@ export const BASE = defineBuiltin(
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
     commands: [
+      TEXT_ASSIST_OPEN,
       SCRAP_CUT_COMMAND,
       SCRAP_OPEN_ORIGINAL,
       BOOK_NEW,
@@ -892,6 +895,7 @@ export const BASE = defineBuiltin(
       LIBRARY_TREE_WIDTH,
       UNREADABLE_NOTICE_CLOSED,
       ...REVEAL_REQUEST_STATES,
+      TEXT_ASSIST_STATE,
       ...PRINT_PREVIEW_STATES,
       ...MEASURES_STATES,
       ...STAGE_STATES,
@@ -1150,6 +1154,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
     "@matomezu/base:library-place-open": typeof LIBRARY_PLACE_OPEN
+    "@matomezu/base:text-assist-open": typeof TEXT_ASSIST_OPEN
     "@matomezu/base:library-screen-expand": typeof LIBRARY_SCREEN_EXPAND
     "@matomezu/base:library-folder-new": typeof LIBRARY_FOLDER_NEW
     "@matomezu/base:library-page-new": typeof LIBRARY_PAGE_NEW
@@ -1250,6 +1255,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-query": typeof LIBRARY_QUERY
     "@matomezu/base:library-tree-width": typeof LIBRARY_TREE_WIDTH
     "@matomezu/base:revealing": typeof REVEALING_STATE
+    "@matomezu/base:text-assist": typeof TEXT_ASSIST_STATE
     "@matomezu/base:print-ready": typeof PRINT_READY_STATE
     "@matomezu/base:print-measures": typeof PRINT_MEASURES
     "@matomezu/base:content-hidden": typeof CONTENT_HIDDEN

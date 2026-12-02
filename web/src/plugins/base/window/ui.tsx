@@ -2,6 +2,7 @@
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { RECORD_OPENERS } from "../record-open/slots"
+import { RICH_BAR, TEXT_ASSISTS, TEXT_SUGGESTERS } from "../text/assist-slots"
 import { ONE_SCREEN } from "."
 import { ScreensView } from "./ScreensView"
 import { SCREEN_FOOTER } from "./slots"
@@ -12,7 +13,7 @@ export const WINDOW = defineWidget({
   id: kit.name("window"),
   slots: ["root"],
   screenArrangements: true,
-  opens: [RECORD_OPENERS],
+  opens: [RECORD_OPENERS, TEXT_ASSISTS, TEXT_SUGGESTERS, RICH_BAR],
   view: WindowView,
 })
 
