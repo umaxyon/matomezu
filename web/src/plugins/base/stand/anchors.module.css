@@ -11,3 +11,7 @@
   pointer-events: auto;
   cursor: default;
 }
+/* スタンドが指すスパンの字の薄い塗り（CSS Custom Highlight API。名前は anchors.tsx。検索の当たりより薄く） */
+:global(::highlight(matomezu-span)) {
+  background-color: color-mix(in srgb, var(--skin-accent, #4a90e2) 18%, transparent);
+}

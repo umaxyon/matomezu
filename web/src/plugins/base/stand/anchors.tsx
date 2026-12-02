@@ -14,6 +14,7 @@
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -29,6 +30,7 @@ import type { Point, Rect, Size } from "../../../core/geom"
 import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE, type TextSpan } from "../../../core/text-span"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
+import { useHighlightRanges } from "../search/highlights"
 import { anchorKey } from "../utils/anchors"
 import { glidePan } from "../utils/glide-pan"
 import { KEEP_INSIDE } from "../utils/keep-inside"
@@ -151,18 +153,19 @@ export function anchorElementIn(stage: string, id: string): { view: Element; el:
 interface Place {
   el: Element
   boxes: readonly (Element | Range)[]
+  hover: boolean // 乗せている間だけ立てる持ち手の上か
 }
 
 // アンカーの表 anchors の、結び付く物 anchor を描いた所（描いていなければ undefined）
 function placeOf(anchors: Anchors, anchor: Anchor): Place | undefined {
   if (isIdAnchor(anchor)) {
     const el = anchors.element(anchor)
-    return el && { el, boxes: [el] }
+    return el && { el, boxes: [el], hover: false }
   }
   const all = anchors.hosts(anchor.field)
   const held = all.find(h => h.host.stands === "always") ?? all[0]
   const boxes = held ? rangesIn(held, anchor) : []
-  return held && boxes.length > 0 ? { el: held.el, boxes } : undefined
+  return held && boxes.length > 0 ? { el: held.el, boxes, hover: held.host.stands === "hover" } : undefined
 }
 
 // 持ち手 held の上の、今の字の位置のスパン span の字を描いた所（描いた字に無ければ空）
@@ -326,7 +329,9 @@ export function StandAt({
   const { panStageBy } = useActions()
   const anchors = useAnchorList(anchor)
   const measured = useAnchorRect(ctx, anchors, edgePinned)
+  useSpanTint(ctx, anchors)
   const ref = useRef<HTMLDivElement>(null)
+  const pointerAway = usePointerAway(ctx, anchors, ref)
   const [size, setSize] = useState<Size | null>(null)
   useLayoutEffect(() => {
     const el = ref.current
@@ -340,7 +345,7 @@ export function StandAt({
     observer.observe(el)
     return () => observer.disconnect()
   })
-  if (!ctx?.layer || !measured) return null
+  if (!ctx?.layer || !measured || pointerAway) return null
   const { rect, clip, area } = measured
   const whole = { x: 0, y: 0, ...area }
   const room = roomBeside(rect, area, side)
@@ -397,6 +402,55 @@ export function StandAt({
     </div>,
     ctx.layer,
   )
+}
+
+// 乗せている間だけ立てる持ち手（hover）にだけ描いた物のスタンドで、ポインタがその字の上にもスタンドの上にも無いか（ほかの物は、いつも false）
+function usePointerAway(
+  ctx: StandContext | null,
+  anchors: readonly Anchor[],
+  stand: RefObject<HTMLDivElement | null>,
+): boolean {
+  const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 持ち手が知らせ直すたび（version）に見直す
+  const hoverOnly = useMemo(() => {
+    const places = ctx ? anchors.map(a => placeOf(ctx.anchors, a)) : []
+    return places.length > 0 && places.every(p => p?.hover)
+  }, [ctx, anchors, version])
+  const [away, setAway] = useState(true)
+  useEffect(() => {
+    if (!ctx || !hoverOnly) return
+    const onMove = (e: PointerEvent) => {
+      const onStand = e.target instanceof Node && stand.current?.contains(e.target) === true
+      const onText = anchors.some(a =>
+        (placeOf(ctx.anchors, a)?.boxes ?? []).some(b =>
+          [...b.getClientRects()].some(
+            r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom,
+          ),
+        ),
+      )
+      setAway(!onStand && !onText)
+    }
+    document.addEventListener("pointermove", onMove, true)
+    return () => document.removeEventListener("pointermove", onMove, true)
+  }, [ctx, anchors, hoverOnly, stand])
+  return hoverOnly && away
+}
+
+// スパンの字を薄く塗る名前（CSS の ::highlight() で色を付ける。anchors.module.css）
+const SPAN_HIGHLIGHT = "matomezu-span"
+
+// スタンドが指すスパンの字を、そのフィールドの持ち手の全部（立て方を問わない）で薄く塗る（スタンドを立てていない間も）
+function useSpanTint(ctx: StandContext | null, anchors: readonly Anchor[]): void {
+  const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 持ち手が知らせ直すたび（version）に引き直す
+  const ranges = useMemo(
+    () =>
+      ctx
+        ? anchors.flatMap(a => (isIdAnchor(a) ? [] : ctx.anchors.hosts(a.field).flatMap(held => rangesIn(held, a))))
+        : [],
+    [ctx, anchors, version],
+  )
+  useHighlightRanges(SPAN_HIGHLIGHT, ranges)
 }
 
 // 結び付く物 anchor（いくつも）の並び（同じ物を指す間は同じ並び）
