@@ -447,6 +447,7 @@ test("matomezu/ui が出す名前", () => {
     "NOT_MEASURED",
     "NOT_PRESSED",
     "NOT_TOLD",
+    "NO_CARET",
     "NO_CHOICE",
     "NO_COLOR",
     "NO_DRAG_EDGE",

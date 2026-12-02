@@ -89,6 +89,7 @@ export {
   ModalForm,
   MultiChoices,
   markdownDocumentOnSkin,
+  NO_CARET,
   NO_CHOICE,
   NO_COLOR,
   NO_FIREWALL,

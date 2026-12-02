@@ -20,6 +20,7 @@ import {
 import { useActions, useAllowed, usePerform, useUserSetting } from "../../../../plugin-api/ui"
 import type { MarkdownDocument } from "../../../base"
 import {
+  NO_CARET,
   NO_SPAN,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
@@ -57,7 +58,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
   const underlined = useUserSetting(CURRENT_LINE.id) === true
   const blanks = useUserSetting(SHOW_WHITESPACE.id) === true
   const [caretLine, setCaretLine] = useState<number | null>(null) // 書く所のある行の番号（テキストFormにフォーカスがある間）
-  const [caretAt, setCaretAt] = useState<number | undefined>(undefined) // 書く所（テキストFormにフォーカスがある間）
+  const [caretAt, setCaretAt] = useState<number | typeof NO_CARET>(NO_CARET) // 書く所（テキストFormにフォーカスがある間）
   // 書いている間（テキストFormにフォーカスがある間）は、そのページに編集ロックを掛ける（開いているだけでは掛けない）
   useEditLock(page, caretLine === null ? NO_LOCK : [page])
   const [draft, setDraft] = useState(text)
@@ -82,7 +83,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
     () => ({
       text: draft,
       stands: "hover" as const,
-      ...(caretAt === undefined ? {} : { caret: caretAt }),
+      caret: caretAt,
       rangesOf: (span: { start: number; end: number }) => mirrorRanges(mirror.current, [span]),
       spanOf: () => NO_SPAN,
     }),
@@ -249,7 +250,7 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
           onBlur={() => {
             writing.current = PAUSED
             setCaretLine(null)
-            setCaretAt(undefined)
+            setCaretAt(NO_CARET)
           }}
           onCompositionStart={() => {
             composing.current = true

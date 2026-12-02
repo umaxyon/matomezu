@@ -10,7 +10,7 @@ import { recipientOf } from "./mediator"
 import { splitId } from "./names"
 import type { ItemPage } from "./placed"
 import { type Settings, userSetting } from "./settings"
-import { followSpan, GONE, spanFits, TextSpanSchema, textChanges } from "./text-span"
+import { followSpan, GONE, spanFits, type TextSpan, TextSpanSchema, textChanges } from "./text-span"
 import { type Warning, warning } from "./warnings"
 
 // 結び付く物 1 つ: ページの中の物の id か、スパン
@@ -150,6 +150,7 @@ export function checkAnnotations(catalog: CoreCatalog, page: ItemPage, annotatio
 // AI に見せるアノテーション: 付いているページと、AI の応えを待っているか（種類の awaits）と、送り先のワークルームの id（種類の recipient。どの AI にもなら無い）を添え、
 // スパンの結び付く物には、その字（quote。位置だけでは何の字か分からない）を添える
 export interface AiAnnotation extends Annotation {
+  anchors: [AiAnchor, ...AiAnchor[]]
   page: string
   awaits: boolean
   workroom?: string
@@ -167,17 +168,20 @@ export function annotationsForAi(
     const awaits = def?.awaits !== undefined && fit && def.awaits(a.props)
     const workroom = fit ? recipientOf(catalog, a) : undefined
     // 読み戻した形の合わない物（結び付く物が空など）も、並びの形のまま見せる
-    const anchors = a.anchors.map(x => quoted(page, x)) as unknown as Anchors
+    const anchors = a.anchors.map(x => quoted(page, x)) as AiAnnotation["anchors"]
     return { ...a, anchors, page: page.id, awaits, ...(workroom !== undefined ? { workroom } : {}) }
   })
 }
 
+// AI に見せる結び付く物: id か、その字 quote を添えたスパン
+export type AiAnchor = string | (TextSpan & { quote: string })
+
 // AI に見せる結び付く物 anchor（スパンなら、ページ page のその字を quote に添える）
-function quoted(page: ItemPage, anchor: Anchor): Anchor {
-  // 読み戻した形の合わない物は、そのまま
-  if (isIdAnchor(anchor) || !TextSpanSchema.safeParse(anchor).success) return anchor
-  const withQuote = { ...anchor, quote: textField(page, anchor.field).slice(anchor.start, anchor.end) }
-  return withQuote
+function quoted(page: ItemPage, anchor: Anchor): AiAnchor {
+  if (isIdAnchor(anchor)) return anchor
+  // 読み戻した形の合わない物は、そのまま見せる
+  if (!TextSpanSchema.safeParse(anchor).success) return anchor as unknown as AiAnchor
+  return { ...anchor, quote: textField(page, anchor.field).slice(anchor.start, anchor.end) }
 }
 
 // AI に知らせる 1 行の長さの上限（字。コードポイントで数える）
