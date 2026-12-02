@@ -179,7 +179,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		t.Fatalf("b counted %d", n)
 	}
 	// 同じ封筒が二度届いても（答えが無いときの送り直し）、レシーバーは 1 回だけ行い、前の答えを返す
-	dup := Envelope{ID: "d1", From: Address{Host: aID}, To: Address{Host: bID}, Sender: "user", Plugin: "ex16",
+	dup := Envelope{ID: "d1", From: WorkroomAddress{Host: aID}, To: WorkroomAddress{Host: bID}, Sender: "user", Plugin: "ex16",
 		Receiver: &engine.ReceiverDestination{Receiver: "ex16:tally-receive", On: bTally}, Args: json.RawMessage(`{"n":10}`)}
 	for range 2 {
 		if sent := b.receiveEnvelope(dup); !sent.OK {
@@ -248,7 +248,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		t.Fatalf("ask2 = %+v, %v", out, err)
 	}
 	before, _ := tally(t, a, id)
-	answer := Envelope{ID: "a1", From: Address{Host: bID, Workroom: "s2"}, To: Address{Host: aID}, InReplyTo: "q2", Sender: "ai", Args: json.RawMessage(`{"n":1}`)}
+	answer := Envelope{ID: "a1", From: WorkroomAddress{Host: bID, Workroom: "s2"}, To: WorkroomAddress{Host: aID}, InReplyTo: "q2", Sender: "ai", Args: json.RawMessage(`{"n":1}`)}
 	for range 2 {
 		if sent := a.receiveReply(answer); !sent.OK {
 			t.Fatalf("answer = %+v", sent)
@@ -282,7 +282,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}
 	waitFor(t, "c2 cancelled", func() bool { _, log := tally(t, a, id); return slices.Contains(log, "undelivered:c2:cancelled") })
 	// 待っていない 1 通への返事の封筒は、受けるかの設定を通らずにレシーバーを行う道にならない
-	if sent := a.receiveReply(Envelope{ID: "x1", From: Address{Host: bID, Workroom: "s2"}, InReplyTo: "w1", Sender: "ai", Args: json.RawMessage(`{"n":1}`)}); sent.Reason != "no-reply-wait" {
+	if sent := a.receiveReply(Envelope{ID: "x1", From: WorkroomAddress{Host: bID, Workroom: "s2"}, InReplyTo: "w1", Sender: "ai", Args: json.RawMessage(`{"n":1}`)}); sent.Reason != "no-reply-wait" {
 		t.Fatalf("forged reply = %+v", sent)
 	}
 	// ペアリングを解いたら、そのホストとの間の、返事と承認を待つ覚えを忘れる

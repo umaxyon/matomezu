@@ -129,7 +129,7 @@
 .toggle[data-open="true"] {
   transform: rotate(90deg);
 }
-/* アイコンの置き場（線で描く）: ツリーの開閉の印・ツリーの行・右の枠の行 */
+/* アイコンの置き場（線で描く）: ツリーの開閉の印・ツリーの行・中身の一覧の行 */
 .mark,
 .icon,
 .bigIcon {
@@ -214,7 +214,7 @@
 .entry:hover {
   background: var(--skin-btn-hover);
 }
-/* 右の枠に中身を出しているフォルダ */
+/* 中身の一覧に中身を出しているフォルダ */
 .name[aria-current="true"] {
   font-weight: 700;
   background: var(--skin-btn);
@@ -357,7 +357,7 @@
   font: inherit;
   cursor: pointer;
 }
-/* 右の枠の行の名前は 2 行まで（収まらない分は … で切る） */
+/* 中身の一覧の行の名前は 2 行まで（収まらない分は … で切る） */
 .caption {
   display: -webkit-box;
   max-width: 100%;
@@ -451,7 +451,7 @@
   font-size: 13px;
 }
 
-/* ドラッグ: 掴んだ行は薄く、中へ落とす行は色、行の間へ落とす所は線（ツリーは行の上か下、右の枠はアイコンの左か右） */
+/* ドラッグ: 掴んだ行は薄く、中へ落とす行は色、行の間へ落とす所は線（ツリーは行の上か下、中身の一覧はアイコンの左か右） */
 .name[data-dragging],
 .entry[data-dragging] {
   opacity: 0.45;
