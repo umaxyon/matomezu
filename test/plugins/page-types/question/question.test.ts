@@ -11,20 +11,18 @@ import { type PerformedIn, performIn, type World } from "../../../../web/src/cor
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { sourceOf } from "../../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../../web/src/core/records"
-import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
 import { MAIL } from "../../../../web/src/plugins/base/mail"
 import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
 import { SCRAP_BOX, scrapOf } from "../../../../web/src/plugins/page-types/question/question"
-import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
-import { sequence } from "../../../support"
+import { CORE_CATALOG, sequence } from "../../../support"
 
 const QUESTION = "@matomezu/question:question"
 const ASK = "@matomezu/question:question-ask"
-const CATALOG = assemble(BUILTIN).catalog.core
-const CTX = { catalog: CATALOG, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" as const }
+const CTX = { catalog: CORE_CATALOG, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" as const }
 
 type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown }
 
@@ -306,7 +304,7 @@ test("決着したシートのクエスチョンが在るワーカーブック�
 })
 
 test("参加した AI に、参加の文（作業机の forAi）で、利用者に問うときはいつも question-ask とアンサーシートで問うと伝える", () => {
-  const forAi = myWorkdeskIn(CATALOG, sourceOf({}), {}, "r1").forAi
+  const forAi = myWorkdeskIn(CORE_CATALOG, sourceOf({}), {}, "r1").forAi
   expect(forAi).toContain(
     `ask with ${ASK} and an answer sheet, not with your AI program's own tool for asking the user.`,
   )

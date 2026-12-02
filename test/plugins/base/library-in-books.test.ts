@@ -15,11 +15,10 @@ import { SENT_TO_HOST } from "../../../web/src/store/actions"
 import { pluginKit } from "../../../web/src/store/kit"
 import { definePlugin } from "../../../web/src/store/plugin"
 import { createMatomezuInstance } from "../../../web/src/store/store"
+import { DRAWING, SLIDE } from "../../lineup"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { joinedWorkroom, newStore, showFirstBook } from "../../support"
 
-const DRAWING = "@matomezu/drawing:drawing"
-const SLIDE = "@matomezu/slide-page:slide"
 const taken = { ok: false, reason: "refused", kind: "title-taken" }
 const locked = { ok: false, reason: "denied", permission: "@matomezu/base:lock" }
 

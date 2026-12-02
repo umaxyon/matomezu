@@ -5,18 +5,17 @@ import { minimapMarks } from "../../../web/src/plugins/base/minimap/marks"
 import { sheetsOfPage } from "../../../web/src/plugins/base/print-preview/entry-sheets"
 import { placeableIn } from "../../../web/src/plugins/base/toolbox/toolbox"
 import { DRAWING, drawingPage, SLIDE, withSlide } from "../../lineup"
-import { BUILTIN_PARTS, CORE_CATALOG } from "../../support"
+import { BUILTIN_PARTS, CORE_CATALOG, pageTypeOf } from "../../support"
 
-const typeOf = (id: string) => BUILTIN_PARTS.pageTypes.find(t => t.id === id)!
 const ELLIPSE = "@matomezu/slide:slide-ellipse"
 const backdrop = { id: "bg", item: ELLIPSE, x: 10, y: 10, w: 100, h: 60, props: {} }
 const pages = ["p1", "p2"].map(id => withSlide(drawingPage(id, { title: id.slice(1) }), [backdrop]))
 
 test("ツールボックスで置ける物は直している並びで変わる。背景を持つタイプは並びごと、本体のタイプはどちらの並びでも slide", () => {
-  const drawing = typeOf(DRAWING)
+  const drawing = pageTypeOf(DRAWING)
   expect(placeableIn(drawing, "slide")).toEqual(drawing.slide!.allowed)
   expect(placeableIn(drawing, "items")).toEqual(drawing.items.allowed)
-  expect(placeableIn(typeOf(SLIDE), "items")).toEqual(typeOf(SLIDE).slide!.allowed) // 本体は、どちらの並びでも slide
+  expect(placeableIn(pageTypeOf(SLIDE), "items")).toEqual(pageTypeOf(SLIDE).slide!.allowed) // 本体は、どちらの並びでも slide
 })
 
 test("背景だけの印刷区画は載らない（auto）。印刷対象が always なら中身が無くても載り、never でも auto と同じに載らない", () => {

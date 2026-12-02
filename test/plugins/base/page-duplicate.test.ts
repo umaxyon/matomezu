@@ -6,10 +6,10 @@ import { HOME_ID } from "../../../web/src/core/folders"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { createBookIn } from "../../../web/src/plugins/base"
 import { createMatomezu } from "../../../web/src/store/create"
+import { SLIDE } from "../../lineup"
 import { newStore, sequence } from "../../support"
 
 const TEXT = "@matomezu/slide:slide-text"
-const SLIDE = "@matomezu/slide-page:slide"
 
 type Pages = { id: string; title: string; locked?: boolean; slide?: { id: string }[] }[]
 

@@ -14,14 +14,13 @@ import { REMOVED } from "../../web/src/core/records"
 import { BUILTIN } from "../../web/src/plugins"
 import { trashedEntry } from "../../web/src/plugins/base/library/moves"
 import { assemble, defineBuiltin } from "../../web/src/store/plugin"
-import { drawingPage, testBook } from "../lineup"
+import { DRAWING, drawingPage, testBook } from "../lineup"
 import { libraryWith } from "../support"
 
 const CARD = "@ex/card:card"
 const TALLY = "@ex/tally:tally"
 const CENTER = "@ex/card:center"
 const YARD = "@ex/card:yard"
-const DRAWING = "@matomezu/drawing:drawing"
 const title = "@matomezu/base:Language" as never
 
 const subject = (id: string, over: Record<string, unknown> = {}): SubjectDef =>
