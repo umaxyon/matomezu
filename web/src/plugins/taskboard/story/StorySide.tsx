@@ -1,9 +1,9 @@
-// ストーリーの地図で選んだストーリーの枠（ストーリーの地図の右）: 番号・名前・［完了］・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・［消す］。
+// ストーリーの地図で選んだストーリーの枠（ストーリーの地図の右）: 番号・名前・［完了］・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・消す（ごみ箱のアイコン）。
 // 入力Formは、離れたときに変わっていれば、その入力Formだけを直すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, controlClass, Field, Problem } from "../../base/ui"
+import { ActionButton, controlClass, Field, IconButton, Problem, TrashIcon } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
@@ -120,9 +120,14 @@ export function StorySide({
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
         <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton>
-        <ActionButton danger disabled={!canRemove} onClick={() => done(actions.perform(STORY_REMOVE.id, {}, on))}>
-          {t("Remove the story")}
-        </ActionButton>
+        <IconButton
+          className={styles.removeButton}
+          label={t("Remove the story")}
+          disabled={!canRemove}
+          onClick={() => done(actions.perform(STORY_REMOVE.id, {}, on))}
+        >
+          <TrashIcon />
+        </IconButton>
       </div>
     </aside>
   )
