@@ -2,10 +2,6 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const DIALOG_MESSAGES = defineMessages({
-  // ［コピー］の字（window-io の useCopied）
-  Copy: { en: "Copy", ja: "コピー" },
-  Copied: { en: "Copied", ja: "コピーしました" },
-  "Could not copy": { en: "Could not copy", ja: "コピーできませんでした" },
   "Confirm dialog": { en: "Confirm dialog", ja: "ダイアログを決める" },
   "Close dialog": { en: "Close dialog", ja: "ダイアログを閉じる" },
   "Choose a color": { en: "Choose a color", ja: "色を選ぶ" },
