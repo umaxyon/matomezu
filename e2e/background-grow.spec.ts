@@ -1,10 +1,11 @@
 // 可変ページで左・上へ増やすと、背景（ページの slide）は中身と同じだけずれて、中身に対する位置を保つ（図面は slide の座標をずらし、ツリーは描くときにずらす）
-import { BOOK_SCREEN_URL, expect, type Locator, type Page, test } from "./fixtures"
+import { expect, type Locator, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
 import { addBox, onPaper, paper, settled } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 // 2 つの物の左上の差
 async function gap(a: Locator, b: Locator) {
@@ -40,7 +41,7 @@ async function placeEllipse(page: Page, x: number, y: number) {
 }
 
 test("図面: 上下左右へ増やす可変ページにしても、背景は中身の箱に対する位置を保つ", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 300, 300, "元")
   const box = page.locator("[data-item]").filter({ hasText: "元" })
   await placeEllipse(page, 500, 200)
@@ -54,7 +55,7 @@ test("図面: 上下左右へ増やす可変ページにしても、背景は中
 })
 
 test("ツリー: 上下左右へ増やす可変ページにしても、背景は根の節に対する位置を保つ", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByRole("radio", { name: "中央" }).check({ force: true })
   await add.getByLabel("根のキャプション").fill("根")

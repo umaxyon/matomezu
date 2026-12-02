@@ -1,5 +1,7 @@
 // 画面の場所の URL（host-client/location.ts の sc の値）を組む・読む e2e の補助。形は location.ts の型を読む（値は読まない）
+import type { Page } from "@playwright/test"
 import type { Written, WrittenStages, WrittenWithoutArrangement } from "../../web/src/host-client/location"
+import { storedBooks } from "./stored"
 
 // 開いた直後（URL が無いとき）はコントロールセンターがカレントスクリーンになる
 export const CONTROL_CENTER_URL = "/"
@@ -38,6 +40,12 @@ export const stagesUrl = (stages: readonly { book: string | null; page?: string 
 
 // ブック book（無ければ、何も開かないステージ）のページ page（無ければ開かない）を開いたブックスクリーンがカレントスクリーンになっている場所の URL
 export const bookScreenUrl = (book: string | null, page?: string): string => stagesUrl([{ book, page }])
+
+// 常駐に在る最初のブック（無ければ、何も開かないステージ）を開いたブックスクリーンがカレントスクリーンになっている場所へ行く（開いた直後の窓はブックスクリーンを持たない）
+export async function openFirstBook(page: Page) {
+  const first = (await storedBooks(page.request))[0] as { id: string } | undefined
+  await page.goto(bookScreenUrl(first?.id ?? null))
+}
 
 // チケット ticket のチケットスクリーンがカレントスクリーンになっている場所の URL（後ろにコントロールセンター c1）
 export const ticketUrl = (ticket: string): string => placeUrl([controlCenterScreen, ticketScreen(ticket)])

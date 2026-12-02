@@ -1,6 +1,6 @@
 // 送信トレイ: フッタメニューのボタンで左サイドパネルを開くと、開いているブックの伝言とマークがページごとに、新しい順に並ぶ。
 // 伝言の行を押すと、その伝言がそばのスタンドに出る（左サイドパネルは閉じない）。マークの行は付けた物へ移るだけ。取消で消える。外を押しても閉じない。AI が読むと既読になる
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { addList, addRow } from "./helpers/list"
 import { noteStand, noteText, pointOut, tellStand, writeNote } from "./helpers/note"
@@ -8,12 +8,13 @@ import { leftPanel, openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
 import { splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 test("左サイドパネルの送信トレイに、伝言とマークが新しい順に並ぶ。伝言の行を押すとそばのスタンドに出る（閉じない）。マークの行は物へ移るだけ。取消は確かめてから消える。外を押しても閉じず、閉じるボタンで閉じる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await addBox(page, 500, 150, "二")
   await writeNote(page, items(page).filter({ hasText: "一" }), "一つ目を見て")
@@ -67,7 +68,7 @@ test("AI が伝言を読むと、上からマーキーが下りて「AIが伝言
 }) => {
   const ai = await joinedAiAuth()
   const perform = (data: { action: string; args: object; on?: object }) => aiPerform(page, data, ai)
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
@@ -106,7 +107,7 @@ test("AI が伝言を読むと、上からマーキーが下りて「AIが伝言
 
 test("開いているブックが替わっても、左サイドパネルは閉じない", async ({ page }) => {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
@@ -130,7 +131,7 @@ test("分けているとき左サイドパネルを開くと、窓の左に出�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await splitWith(page, "画面の構成")
   const stages = page.locator("[data-stage]")
   await expect(stages).toHaveCount(2)
@@ -153,7 +154,7 @@ test("コントロールセンターをカレントスクリーンにしても�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await openOutbox(page)
   await pickFromMenu(page, "コントロールセンター")
   await expect(page.getByRole("heading", { name: "コントロールセンター" })).toBeVisible()
@@ -172,7 +173,7 @@ test("リストの中のスクロールの奥の行に付けた伝言の行を�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = await addList(page, "多い")
   for (const n of [1, 2, 3, 4, 5]) await addRow(page, list, `行 ${n}`)
   const rows = list.locator("ul").locator("..")

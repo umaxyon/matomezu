@@ -1,9 +1,10 @@
 // マークダウンのページの鳥の道具: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き（AI にはその字も見せる）、吹き出しはその字のそばに出る。
 // 字に書いている間は、AI はそのページを変えられない（編集ロック）。付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間と書く所がその字の中にある間だけ吹き出しを出す
 import { testBook, testPage } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { noteText, tellStand } from "./helpers/note"
 import { switchTool } from "./helpers/tool-picker"
+import { openFirstBook } from "./helpers/url"
 
 const TEXT = "# 予定\n\n明日の会議を午後に移す話をしたい。\n"
 
@@ -32,7 +33,7 @@ test("プレビューで字を選ぶと、その字のそばにスタンドが�
   page,
 }) => {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")
   await switchTool(page, "@matomezu/base:bird")
   const { from, to } = await wordEnds(page, "午後に移す")
@@ -74,7 +75,7 @@ test("付いた字は薄く塗る。ソースだけの並べ方では、付い�
   page,
 }) => {
   await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")
   await switchTool(page, "@matomezu/base:bird")
   const { from, to } = await wordEnds(page, "午後に移す")

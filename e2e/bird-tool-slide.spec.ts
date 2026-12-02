@@ -1,8 +1,9 @@
 // スライドのページの道具: 選択・ハンド・鳥の組。鳥で描画シェイプを押すと、そばに AI に伝えるスタンドが出る。ハンドで紙をずらせる
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { tellStand } from "./helpers/note"
 import { picker, pickTool, switchTool } from "./helpers/tool-picker"
+import { openFirstBook } from "./helpers/url"
 
 test.use({
   books: [
@@ -31,7 +32,7 @@ test("スライドのページでも道具のアイコンに選択・ハンド�
   page,
 }) => {
   await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const text = page.locator('[data-stage] [data-item="t1"]').first()
   await expect(text).toBeVisible()
   const t = (await text.boundingBox())!

@@ -1,10 +1,11 @@
 // スライドのページ（@matomezu/slide-page）: ページの slide に置いたアイテム（文字枠・自由な線・直線・楕円）を、書いた位置と大きさ・角度で重ねの順に描く。紙の外にはみ出た部分は切る
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { onPaper, paper } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 // 文字枠・楕円・直線・自由な線を重ねたスライド 1 枚
 const SLIDE_BOOK = testBook("b1", "スライド", [
@@ -83,7 +84,7 @@ const SLIDE_BOOK = testBook("b1", "スライド", [
 test.use({ books: [SLIDE_BOOK] })
 
 test("描画シェイプは書いた位置に描かれ、紙の外にはみ出た部分は切れる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const items = page.locator("[data-item]")
   await expect(items).toHaveCount(6)
   await expect(items.first()).toHaveText("題名のスライド")
@@ -124,7 +125,7 @@ test.describe("スライドの操作", () => {
   test("道具を選んでドラッグすると、その四角に置いて選び、バーとつまみが出る。楕円・直線・自由な線も置ける", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await draw(page, "楕円", [100, 100], [400, 250])
     const e = page.locator("[data-item]").first()
     await expect(e).toBeVisible()
@@ -140,7 +141,7 @@ test.describe("スライドの操作", () => {
   })
 
   test("選んで動かす。角のつまみで大きさを変える。回すつまみで回し、「水平に戻す」で戻す", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const z = await draw(page, "楕円", [100, 100], [400, 250])
     const e = page.locator("[data-item]").first()
     const start = (await e.boundingBox())!
@@ -184,7 +185,7 @@ test.describe("スライドの操作", () => {
     test(`${tool}は、ドラッグしている間も${tool}が見え、Ctrl を押していれば${same}で置ける。角のつまみも Ctrl で${same}になる`, async ({
       page,
     }) => {
-      await page.goto(BOOK_SCREEN_URL)
+      await openFirstBook(page)
       await pickFooterMenuTool(page, tool)
       const at = await onPaper(page, 0, 0)
       const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
@@ -219,7 +220,7 @@ test.describe("スライドの操作", () => {
     })
 
     test(`Ctrl を先に押したままドラッグしても、${tool}は${same}で置け、角のつまみも${same}になる`, async ({ page }) => {
-      await page.goto(BOOK_SCREEN_URL)
+      await openFirstBook(page)
       await pickFooterMenuTool(page, tool)
       const at = await onPaper(page, 0, 0)
       const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
@@ -247,7 +248,7 @@ test.describe("スライドの操作", () => {
   }
 
   test("文字枠・直線・自由な線も、ドラッグしている間に線が見える", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const at = await onPaper(page, 0, 0)
     const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
     for (const [tool, shape, y] of [
@@ -267,7 +268,7 @@ test.describe("スライドの操作", () => {
   })
 
   test("直線を選ぶと、バーで色・太さ・点線・矢印を変えられる。楕円は塗りと枠の太さを変えられる", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await draw(page, "直線", [200, 200], [600, 400])
     const line = page.locator("[data-item]").first()
     const stroke = line.locator("polyline")
@@ -297,7 +298,7 @@ test.describe("スライドの操作", () => {
   })
 
   test("楕円の枠の色の「なし」を選ぶと枠が描かれず、色を選び直すと戻る（未設定は文字色の枠）", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await draw(page, "楕円", [700, 300], [1000, 500])
     const ellipse = page.locator("[data-item]").first().locator("ellipse")
     await expect(ellipse).toHaveAttribute("stroke", /.+/)
@@ -311,7 +312,7 @@ test.describe("スライドの操作", () => {
   })
 
   test("太さは打っている途中から見た目に反映され、元に戻すは 1 回で入力の前に戻る", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await draw(page, "直線", [200, 200], [600, 400])
     const stroke = page.locator("[data-item]").first().locator("polyline")
     const before = await stroke.getAttribute("stroke-width")
@@ -335,7 +336,7 @@ test.describe("スライドの操作", () => {
   }
 
   test("押しただけで置く文字枠は、高さが文字 1 行分、幅が 1 文字より狭い", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const z = await putTextAt(page, 200, 200)
     await expect(page.locator("textarea")).toBeFocused()
     const box = (await page.locator("[data-item]").first().boundingBox())!
@@ -344,7 +345,7 @@ test.describe("スライドの操作", () => {
   })
 
   test("何も書かずに終えた文字枠は、何も言わずに消え、元に戻す履歴に残らない", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await putTextAt(page, 200, 200)
     await expect(page.locator("textarea")).toBeFocused()
     await page.mouse.click(1, 1) // 何も書かずに外を押す
@@ -355,7 +356,7 @@ test.describe("スライドの操作", () => {
   test("書き直しの途中で Escape を押すと、書いた字と広げた枠を捨てて元の字と大きさに戻る。そのあと書かずに外を押しても、枠は変わらない", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await putTextAt(page, 200, 200)
     await page.keyboard.type("ab")
     await page.mouse.click(1, 1)
@@ -385,7 +386,7 @@ test.describe("スライドの操作", () => {
   test("書き直しの途中でブックがロックされると、書いた字を捨てて書き直しを終え、トーストで 1 回知らせる", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await putTextAt(page, 200, 200)
     await page.keyboard.type("ab")
     await page.mouse.click(1, 1)
@@ -408,7 +409,7 @@ test.describe("スライドの操作", () => {
   test("置いたばかりの文字枠で字を書いてから Escape を押すと、文字枠ごと消え、元に戻す履歴に残らない", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await putTextAt(page, 200, 200)
     await page.keyboard.type("ab")
     await page.keyboard.press("Escape")
@@ -420,7 +421,7 @@ test.describe("スライドの操作", () => {
   test("文字枠は文字の幅と高さに寄り、増えれば広がり、減れば縮む。置いて書いて寄せたのは 1 回で戻る", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const z = await putTextAt(page, 100, 100)
     const item = page.locator("[data-item]").first()
     const width = async () => (await item.boundingBox())!.width / z
@@ -449,7 +450,7 @@ test.describe("スライドの操作", () => {
   test("文字に寄せた枠の大きさ（フォントのデータで計算）は、ブラウザの描画と合い、書き換え中も決めたあとも文字が切れず折り返さない", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await putTextAt(page, 100, 100)
     await page.keyboard.type("Hello World 日本語のテキスト")
     const area = page.locator("textarea")
@@ -466,7 +467,7 @@ test.describe("スライドの操作", () => {
   })
 
   test("書き終えた文字枠はダブルクリックで中にカーソルが入って書き直せ、全部消して終えると消える", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await putTextAt(page, 200, 200)
     await page.keyboard.type("abcd")
     await page.mouse.click(1, 1)
@@ -489,7 +490,7 @@ test.describe("スライドの操作", () => {
   test("文字枠のバーに角度の入力は無く、「水平に戻す」は角度が付くと押せて、押すと真正面に戻る。楕円も同じで、直線には角度の入力がある", async ({
     page,
   }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await draw(page, "文字枠", [100, 100], [500, 180])
     await page.keyboard.type("見出し")
     await page.mouse.click(1, 1)
@@ -516,7 +517,7 @@ test.describe("スライドの操作", () => {
   })
 
   test("回すつまみで回せる。文字枠は置いたらそのまま打て、Delete で消せ、元に戻せる", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await draw(page, "文字枠", [100, 100], [500, 180])
     const editor = page.locator("textarea")
     await expect(editor).toBeFocused()
@@ -542,7 +543,7 @@ test.describe("スライドの印刷", () => {
   test.use({ books: [SLIDE_BOOK] })
 
   test("印刷プレビューに、描画シェイプが載った紙 1 枚が出る", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await pickFromMenu(page, "印刷プレビュー")
     await expect(page.locator("[data-print-preview]")).toBeVisible()
     await expect(page.locator("[data-sheet]")).toHaveCount(1)
@@ -563,7 +564,7 @@ test.describe("スライドの印刷の設定", () => {
   test.use({ books: [EMPTY] })
 
   test("何も無いスライドも、ページの設定が必ずなら 1 枚出る", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     await pickFromMenu(page, "印刷プレビュー")
     await expect(page.locator("[data-print-preview]")).toBeVisible()
     await expect(page.locator("[data-sheet]")).toHaveCount(1)

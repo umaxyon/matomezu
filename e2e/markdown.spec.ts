@@ -1,15 +1,15 @@
 // マークダウンのページ（@matomezu/markdown）: 紙を置かず、ソースとプレビューのペインを（選んでいなければ空のページは左右、本文のあるページはプレビューだけで）開く。上の行のボタンで並べ方を変え、見出しのドラッグで入れ替え、境目のドラッグで大きさを変え（どれも読み直しても戻る）、右クリックでページの設定を開く
 import { pageIn } from "./books"
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { TO_TEXT_START } from "./helpers/keys"
 import { addFromTabs, newBook } from "./helpers/new-book"
 import { backToBook, openGeneral, openSettings, settingsDialog } from "./helpers/settings"
 import { pickFromMenu } from "./helpers/stage-menu"
-import { urlStages } from "./helpers/url"
+import { openFirstBook, urlStages } from "./helpers/url"
 
 // ブックを作り、マークダウンのページを 1 つ作る
 async function markdownBook(page: Page) {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "メモ", "マークダウン")
   await expect(add.getByText("可変ページ")).toHaveCount(0) // いつも可変ページなので選ばせない
   await add.getByRole("button", { name: "作成" }).click()
@@ -209,7 +209,7 @@ test("ソースのペインに書くと描いた文書が変わる（読むの�
 test("ソースのエディタは既定で行番号を出し、設定画面の「マークダウン」でカーソルのある行の下線と空白の印を入れられる（印は字を足さず、テキストFormの字の並びとずれない）", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await openGeneral(page)
   await settingsDialog(page).getByRole("tab", { name: "マークダウン" }).click()
   const markdown = settingsDialog(page).getByRole("tabpanel", { name: "マークダウン" })

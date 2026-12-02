@@ -1,8 +1,9 @@
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { panel } from "./helpers/note"
 import { addBox } from "./helpers/paper"
 import { splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 // 隠した列も数えるので、役割ではなく名前で探す
 const stages = (page: Page) => page.locator('[aria-label="ステージ"]')
@@ -22,7 +23,7 @@ test("印刷プレビューを開くと、窓の右から中身の幅（280px）
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await splitWith(page, "画面の構成")
   const split = await widths(page)
@@ -45,7 +46,7 @@ test("印刷プレビューを開くと、窓の右から中身の幅（280px）
 
 test("窓が右サイドパネルの幅より狭ければ、右サイドパネルが窓の幅でステージを覆う。閉じれば戻る", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await page.setViewportSize({ width: 260, height: 700 })
   // 狭い窓ではフッタメニューが窓の外に出るので、キーで開く

@@ -1,7 +1,7 @@
 // スクロールバーが幅を取る環境（Windows など）での見た目。ヘッドレスのブラウザは既定でスクロールバーを隠すので、隠さずに起動する
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
-import { CONTROL_CENTER_URL } from "./helpers/url"
+import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } })
 
@@ -10,7 +10,7 @@ test("リストの行が収まらず縦のスクロールバーが出ても、�
 }) => {
   const ai = await joinedAiAuth()
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
