@@ -5,7 +5,7 @@ import { type MenuCommandId, type MenuItem, menuCommands } from "../../../ui/lay
 import { NO_MENU_COMMAND, useMenu, useMenuCommand } from "../../../ui/menu"
 import { useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
-import styles from "../utils/FooterButtons.module.css"
+import styles from "../utils/FooterMenuButtons.module.css"
 import { useCloseFooterMenu } from "./footer-menu-context"
 import { STAGE_MENU } from "./menu"
 

@@ -323,7 +323,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   if (before) {
     // アクションは、バックヤードに在るブックの名前を変えない（直すのは、持ち主のプラグインのフォローステップ）
     if (backyardEntryIn(ctx, before.id) && (done.next as Book).title !== before.title)
-      return inBackyard("a book in a backyard cannot be renamed")
+      return refusedInBackyard("a book in a backyard cannot be renamed")
     // ページのタイプは作ったあと変えない（アクションが替えていたら断る）
     if (!settles(ctx.catalog, done.next as Book) || !keepsPageTypes(before, done.next as Book))
       return { ok: false, reason: "refused" }
@@ -418,7 +418,7 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   if (!shaped) return refused
   if (!systemFoldersKept(ctx.catalog, was, next)) return refused
   const breach = backyardBreach(ctx.catalog, action, was, next)
-  if (breach) return inBackyard(breach)
+  if (breach) return refusedInBackyard(breach)
   // 行う前から在るページとバインダのタイプも、変えない（ブックの中と外の間を動いても）
   const typesKept = keepsTypesIn(was, next)
   // 同じ入れ物の中の名前の重なりは、ブックの決まりで断る前に、名前が重なる断りにする
@@ -589,4 +589,4 @@ export const languageTitleTaken = (library: Library, clashes: readonly string[],
   )
 
 // バックヤードの決まりを守らない断り（detail は AI への説明に載る英語の文）
-const inBackyard = (detail: string): Refused => ({ ok: false, reason: "refused", kind: IN_BACKYARD, detail })
+const refusedInBackyard = (detail: string): Refused => ({ ok: false, reason: "refused", kind: IN_BACKYARD, detail })

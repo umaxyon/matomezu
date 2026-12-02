@@ -14,7 +14,7 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
-import { keyRowsIn } from "../utils/key-rows"
+import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { ADMIN_MARK, READS_ADMIN } from "./admin-mark"
 import { WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 
@@ -133,7 +133,7 @@ export const PARTICIPANT_REQUEST = kit.defineAction({
   args: REQUEST_ARGS,
   run: (now, args, ctx) => {
     if (now !== "none") return null
-    const all = keyRowsIn(ctx, PARTICIPANT.id)
+    const all = indexKeyRowsIn(ctx, PARTICIPANT.id)
     if (all.some(p => p.keys.link === args.link)) return { declined: "a participant has the link already" }
     if (all.filter(p => p.keys.state === "requested").length >= PARTICIPANTS_LIMIT)
       return { declined: "too many requests are waiting for the user" }
@@ -190,7 +190,7 @@ const OCCUPANT = z.string().min(1).optional()
 
 // ワークルーム room に入っている参加者のうち、外す参加者 occupant だけなら、外す id の並びを返す（誰もいなければ空。別の参加者がいれば null）
 const leaving = (ctx: Pick<ActionContext, "keys">, room: string, occupant: string | undefined): string[] | null => {
-  const inRoom = keyRowsIn(ctx, PARTICIPANT.id)
+  const inRoom = indexKeyRowsIn(ctx, PARTICIPANT.id)
     .filter(p => p.keys.workroom === room)
     .map(p => p.id)
   if (inRoom.length === 0) return []
@@ -270,7 +270,9 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     const gone = discarding === undefined ? [] : leaving(ctx, discarding.workroom, discarding.occupant)
     if (gone === null) return { declined: "a participant is in the workroom to discard" }
     // 同じ名前は、捨てるワークルームだけが持っていてよい
-    if (keyRowsIn(ctx, WORKROOM.id).some(w => w.keys.name === args.newWorkroom.name && w.id !== discarding?.workroom))
+    if (
+      indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.keys.name === args.newWorkroom.name && w.id !== discarding?.workroom)
+    )
       return { declined: `a workroom named ${args.newWorkroom.name} already exists` }
     const room: Workroom = {
       id: ctx.newId(),
@@ -344,7 +346,7 @@ export const WORKROOM_ADD = kit.defineAction({
   args: z.strictObject({ name: NAME, ...BIRD_ARGS }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
-    if (keyRowsIn(ctx, WORKROOM.id).length > 0) return { declined: `a workroom named ${args.name} already exists` }
+    if (indexKeyRowsIn(ctx, WORKROOM.id).length > 0) return { declined: `a workroom named ${args.name} already exists` }
     const room: Workroom = {
       id: ctx.newId(),
       name: args.name,
@@ -368,7 +370,7 @@ export const WORKROOM_UPDATE = kit.defineAction({
   args: z.strictObject({ name: NAME.optional(), bird: BIRD_ARGS.bird.optional(), palette: BIRD_ARGS.palette }),
   run: (now, args, ctx) => {
     if (now === "none") return null
-    if (args.name !== undefined && keyRowsIn(ctx, WORKROOM.id).some(w => w.id !== now.id))
+    if (args.name !== undefined && indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.id !== now.id))
       return { declined: `a workroom named ${args.name} already exists` }
     return {
       next: {

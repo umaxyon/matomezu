@@ -16,7 +16,7 @@ import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { PAGE_REMOVE } from "../pages/page-remove"
 import { readerIn } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
-import { keyRowsIn } from "../utils/key-rows"
+import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { QUESTION_MAIL, type QuestionMailProps } from "./question-mail"
 import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
@@ -109,7 +109,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     if (!book) return { declined: `there is no book ${args.book}` }
     const pages = questionPages(ctx.catalog, book, args.binder)
     if (typeof pages === "string") return { declined: pages }
-    const open = keyRowsIn(ctx, ANSWER_SHEET.id).find(
+    const open = indexKeyRowsIn(ctx, ANSWER_SHEET.id).find(
       s => s.keys.binder === args.binder && s.keys.state === "answering",
     )
     if (open)
