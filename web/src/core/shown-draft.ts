@@ -1,6 +1,6 @@
 // 下書き: 決める前の値を、データを変えずに重ねて描く物（ダイアログの下書きと、その場の編集の下書き。この窓の中だけ）。
 // アイテム item の項目に props を重ね、content があればアイテムの中身のフィールド（フィールドの名前 → 値。リストの行など）をそれに替える。
-// item が無く page があればそのページの、どちらも無ければブックの、設定の項目の変更が props（項目の id → 値。null は消す）
+// item が無く page があればそのページの、どちらも無ければブックの、設定の項目の変更が props（項目の id → 値。RESET_SETTING は消す）
 import { withSettings } from "./book"
 import { type ItemPage, NO_ITEM, type PlacedItem, type PlacedShape, replaceShape } from "./placed"
 

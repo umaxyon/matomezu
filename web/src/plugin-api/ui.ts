@@ -49,6 +49,7 @@ export {
 export type { EnabledPlugin, HostRequest } from "../ui/store-context"
 export { useLayoutWarnings } from "../ui/store-context"
 export { TokenScope, themeVars, useTokenScope } from "../ui/theme-vars"
+export type { PageActionId, PerformInStage } from "../ui/view-hooks"
 export {
   type Allowed,
   NO_PERMISSION,

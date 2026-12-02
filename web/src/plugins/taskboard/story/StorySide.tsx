@@ -1,96 +1,118 @@
-// ストーリーの地図で選んだストーリーの枠（ストーリーの地図の右）: 番号・名前・［完了］・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・［消す］。
-// 入力Formは、離れたときに変わっていれば、その入力Formだけを直すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
+// ストーリーの地図で選んだ物の枠（ストーリーの地図の右）。
+// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・消す（ごみ箱のアイコン）。
+// 未登録のストーリーカードなら: 名前・期限・本文・ストーリープロンプト・消す。
+// 入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, controlClass, Field, Problem } from "../../base/ui"
+import { ActionButton, controlClass, Field, IconButton, Problem, TrashIcon } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
-import { STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
+import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
 import styles from "./StoryMap.module.css"
-import { progressOf } from "./shown"
+import { finishable, progressOf, type StoryState, storyStateOf } from "./shown"
 import { STORY_NAME_MAX, type Story, storyLabel } from "./story"
+import type { Cell } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
 type FieldKey = "name" | "due" | "body" | "prompt"
-const fieldValue = (s: Story, k: FieldKey): string => (k === "due" ? (s.due ?? "") : s[k])
+type Values = Record<FieldKey, string>
+const FIELD_KEYS = ["name", "due", "body", "prompt"] as const
+const STATE_TEXT: Record<StoryState, "Not started" | "In progress" | "Finished"> = {
+  "not-started": "Not started",
+  "in-progress": "In progress",
+  closed: "Finished",
+}
+const valuesOf = (s: Story): Values => ({ name: s.name, due: s.due ?? "", body: s.body, prompt: s.prompt })
+const NO_STORY = "-" // 未登録のストーリーカードのとき、ストーリーに行うアクションを問う宛先（どのストーリーでもない）
+
+// 枠に出す物: ストーリー（そのチケットと）か、未登録のストーリーカード（置いた目）
+export type SideShown =
+  | { kind: "story"; story: Story; tickets: readonly Ticket[] }
+  | { kind: "unregistered-card"; pos: Cell }
 
 export function StorySide({
   project,
-  story,
-  tickets,
-  focusName,
+  shown,
   onShowBoard,
+  onAdded,
+  onDiscard,
 }: {
   project: Project
-  story: Story
-  tickets: readonly Ticket[] // このストーリーのチケット
-  focusName: boolean // 足したばかり: 名前の入力Formに入力を移す
+  shown: SideShown
   onShowBoard: () => void
+  onAdded: (story: string) => void // 未登録のストーリーカードからストーリーを足した
+  onDiscard: () => void // 未登録のストーリーカードを消した
 }) {
   const t = useMessages(kit)
   const actions = useActions()
   const nameInput = useRef<HTMLInputElement>(null)
+  const story = shown.kind === "story" ? shown.story : undefined
+  const tickets = shown.kind === "story" ? shown.tickets : []
+  const values: Values = story ? valuesOf(story) : { name: t("New story"), due: "", body: "", prompt: "" }
   const [editing, setEditing] = useState<FieldKey | "none">("none")
-  const [draft, setDraft] = useState<Record<FieldKey, string>>(() => ({
-    name: story.name,
-    due: story.due ?? "",
-    body: story.body,
-    prompt: story.prompt,
-  }))
+  const [draft, setDraft] = useState<Values>(values)
   const { refused, check: done } = useStoryRefusal()
-  const on = { record: story.id }
+  const on = { record: story?.id ?? NO_STORY }
   const canUpdate = useAllowedOn(STORY_UPDATE.id, {}, on).ok
-  const canSwitch = useAllowedOn(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on).ok
+  const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: values.name }).ok
+  const canSwitch = useAllowedOn(story?.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on).ok
   const canRemove = useAllowedOn(STORY_REMOVE.id, {}, on).ok
+  const canEdit = story ? canUpdate : canAdd
 
   // 入力していない入力Formは、レコードの今の値にそろえる
   useEffect(() => {
+    if (!story) return
     setDraft(d => {
       const next = { ...d }
-      for (const k of ["name", "due", "body", "prompt"] as const) if (k !== editing) next[k] = fieldValue(story, k)
+      for (const k of FIELD_KEYS) if (k !== editing) next[k] = valuesOf(story)[k]
       return next
     })
   }, [story, editing])
+  const isUnregistered = shown.kind === "unregistered-card"
   useEffect(() => {
-    if (focusName) nameInput.current?.select()
-  }, [focusName])
+    if (isUnregistered) nameInput.current?.select()
+  }, [isUnregistered])
 
-  // 入力Form k を離れた: 変わっていれば、その入力Formだけを直す
+  // 入力Form k を離れた: 変わっていれば、ストーリーならその入力Formだけを直し、未登録のストーリーカードならその値で足す
   const leave = (k: FieldKey) => {
     setEditing("none")
     const v = draft[k]
-    if (v === fieldValue(story, k)) return
+    if (v === values[k]) return
     if (k === "name" && v.trim() === "") {
-      setDraft(d => ({ ...d, name: story.name }))
+      setDraft(d => ({ ...d, name: values.name }))
       return
     }
-    const args = k === "due" ? { due: v === "" ? "none" : v } : { [k]: v }
-    done(actions.perform(STORY_UPDATE.id, args, on))
+    if (shown.kind === "story") {
+      const args = k === "due" ? { due: v === "" ? "none" : v } : { [k]: v }
+      done(actions.perform(STORY_UPDATE.id, args, on))
+      return
+    }
+    const added = actions.perform(STORY_ADD.id, { project: project.id, name: values.name, pos: shown.pos, [k]: v })
+    done(added)
+    const id = added.ok ? (added.result as { story?: string } | undefined)?.story : undefined
+    if (id) onAdded(id)
   }
   const field = (k: FieldKey) => ({
     value: draft[k],
-    disabled: !canUpdate,
+    disabled: !canEdit,
     onFocus: () => setEditing(k),
     onBlur: () => leave(k),
     onChange: (e: { target: { value: string } }) => setDraft(d => ({ ...d, [k]: e.target.value })),
   })
-  const p = progressOf(tickets, project.doneLane)
-  const progress =
-    p.done === undefined ? t("Tickets {all}", { all: p.all }) : t("Done {done} / {all}", { done: p.done, all: p.all })
+  const remove = () => {
+    if (story) done(actions.perform(STORY_REMOVE.id, {}, on))
+    else onDiscard()
+  }
 
   return (
     <aside className={styles.side} aria-label={t("Story")}>
       <div className={styles.sideHead}>
-        <span className={styles.sideLabel}>{storyLabel(project.storyPrefix, story.number)}</span>
-        <ActionButton
-          pressed={story.closed}
-          disabled={!canSwitch}
-          onClick={() => done(actions.perform(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on))}
-        >
-          {t("Done")}
-        </ActionButton>
+        <span className={styles.sideLabel}>{story ? storyLabel(project.storyPrefix, story.number) : null}</span>
+        {story ? (
+          <StoryStateHead project={project} story={story} tickets={tickets} canSwitch={canSwitch} check={done} />
+        ) : null}
       </div>
       <Field label={t("Story name")}>
         {id => (
@@ -113,17 +135,71 @@ export function StorySide({
       <Field label={t("Story prompt")}>
         {id => <textarea id={id} className={`${controlClass} ${styles.sideText}`} {...field("prompt")} />}
       </Field>
-      <div className={styles.progress}>
-        <span>{t("Progress")}</span>
-        <span>{progress}</span>
-      </div>
+      {story ? <Progress project={project} tickets={tickets} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
-        <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton>
-        <ActionButton danger disabled={!canRemove} onClick={() => done(actions.perform(STORY_REMOVE.id, {}, on))}>
-          {t("Remove the story")}
-        </ActionButton>
+        {story ? <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton> : <span />}
+        <IconButton
+          className={styles.removeButton}
+          label={t("Remove the story")}
+          disabled={story ? !canRemove : false}
+          onClick={remove}
+        >
+          <TrashIcon />
+        </IconButton>
       </div>
     </aside>
+  )
+}
+
+// 枠の上の帯の右: 様子のラベルと、［終了させる］か［再開］
+function StoryStateHead({
+  project,
+  story,
+  tickets,
+  canSwitch,
+  check: done,
+}: {
+  project: Project
+  story: Story
+  tickets: readonly Ticket[]
+  canSwitch: boolean
+  check: ReturnType<typeof useStoryRefusal>["check"] // 断られたら枠の中に出す
+}) {
+  const t = useMessages(kit)
+  const actions = useActions()
+  const on = { record: story.id }
+  const state = storyStateOf(story, tickets, project)
+  return (
+    <span className={styles.sideState}>
+      <span className={styles.stateLabel} data-state={state}>
+        {t(STATE_TEXT[state])}
+      </span>
+      {story.closed ? (
+        <ActionButton disabled={!canSwitch} onClick={() => done(actions.perform(STORY_REOPEN.id, {}, on))}>
+          {t("Reopen")}
+        </ActionButton>
+      ) : finishable(story, tickets, project) ? (
+        <ActionButton primary disabled={!canSwitch} onClick={() => done(actions.perform(STORY_CLOSE.id, {}, on))}>
+          {t("Finish")}
+        </ActionButton>
+      ) : null}
+    </span>
+  )
+}
+
+// 進捗: 完了のレーンのチケットの数と全部の数（完了のレーンが無ければ全部の数）
+function Progress({ project, tickets }: { project: Project; tickets: readonly Ticket[] }) {
+  const t = useMessages(kit)
+  const p = progressOf(tickets, project.doneLane)
+  return (
+    <div className={styles.progress}>
+      <span>{t("Progress")}</span>
+      <span>
+        {p.done === undefined
+          ? t("Tickets {all}", { all: p.all })
+          : t("Done {done} / {all}", { done: p.done, all: p.all })}
+      </span>
+    </div>
   )
 }

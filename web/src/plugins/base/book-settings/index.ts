@@ -6,7 +6,7 @@
 // 変えたあとはページを整える（settleBook）。値は、値があればその値、無ければ定義の既定（settingValue）。ページの項目がステージエントリの値を引き継ぐことは無い。
 // AI には、タイプごとの項目を引数の形に入れて見せる（settingsArgs）
 import { z } from "zod"
-import { pagesOf, putPage } from "../../../core/book"
+import { pagesOf, putPage, RESET_SETTING } from "../../../core/book"
 
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import {
@@ -23,6 +23,14 @@ import type { ItemPage } from "../../../core/placed"
 import type { Page, StageLineup } from "../../../core/schema/book"
 import { settingSchema } from "../../../core/settings"
 import { tidyConnectors } from "../place/placed"
+
+// アクションの引数の settings（AI や常駐とのやり取りは JSON なので、消す項目を null で書く）を、withSettings の patch にする（null を RESET_SETTING に）
+export const settingsFromArgs = (settings: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, v === null ? RESET_SETTING : v]))
+
+// withSettings の patch を、アクションの引数の settings にする（RESET_SETTING を null に。settingsFromArgs の逆）
+export const settingsToArgs = (patch: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === RESET_SETTING ? null : v]))
 
 // 設定の項目の組: print-preview は printPreview を書いた項目（アクション print-preview-update が変え、印刷プレビューの右サイドパネルに出す）、
 // general はそのほか（page-update・pages-update・book-update が受け、設定のダイアログに並べる）
