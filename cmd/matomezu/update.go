@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
+	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
 type updateCmd struct{}
@@ -89,7 +89,7 @@ func (c *updateCmd) Run() error {
 			v, _, err := p.installed(executable)
 			return err == nil && v != ""
 		},
-		opencodeHasPlugin: opencodelaunch.Installed,
+		opencodeHasPlugin: opencodeprogram.Installed,
 		restartServer:     restartOlderServer,
 	}
 	return u.update(os.Getenv(packageDirEnv), version)
@@ -142,7 +142,7 @@ func (u updater) update(packageDir, from string) error {
 		}
 	}
 	if _, err := u.findProgram("opencode"); err == nil && u.opencodeHasPlugin() {
-		add := opencodelaunch.Add(to)
+		add := opencodeprogram.Add(to)
 		if err := u.run(add[0], add[1:]...); err != nil {
 			failures = append(failures, fmt.Errorf("the plugin for opencode: %w", err))
 		}

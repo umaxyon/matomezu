@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
 // claudeCodeCmd は、Claude Code のプラグインが呼ぶコマンドの組
@@ -53,7 +53,7 @@ func claudeDev() string {
 
 // claudeProjectDir は、Claude Code が開いているプロジェクトのフォルダ（ProjectDirEnv、無ければ今いるフォルダ）
 func claudeProjectDir() string {
-	if d := os.Getenv(claudelaunch.ProjectDirEnv); d != "" {
+	if d := os.Getenv(claudeprogram.ProjectDirEnv); d != "" {
 		return d
 	}
 	d, _ := os.Getwd()
@@ -67,7 +67,7 @@ type claudeMCPCmd struct {
 
 // Run は、Claude Code の MCP を出す
 func (claudeMCPCmd) Run() error {
-	c := claudeMCP(sessionEndsWith(claudelaunch.SessionEndsWith))
+	c := claudeMCP(sessionEndsWith(claudeprogram.SessionEndsWith))
 	if root := claudeDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
@@ -76,7 +76,7 @@ func (claudeMCPCmd) Run() error {
 
 // claudeMCP は、Claude Code の MCP の mcp コマンド（endsWith は --session-ends-with の値）。Claude Code が渡すセッション id と、起動のされ方から決めた AI の UI を添える
 func claudeMCP(endsWith string) mcpCmd {
-	return mcpCmd{SessionEndsWith: endsWith, Session: os.Getenv(claudelaunch.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudelaunch.AiUi(os.Getenv(claudelaunch.EntrypointEnv))}
+	return mcpCmd{SessionEndsWith: endsWith, Session: os.Getenv(claudeprogram.SessionEnv), DevDir: claudeProjectDir(), AdeWorkspace: adeWorkspaceName, AiUi: claudeprogram.AiUi(os.Getenv(claudeprogram.EntrypointEnv))}
 }
 
 type claudeHookCmd struct {
@@ -93,7 +93,7 @@ type claudeStopCmd struct{}
 func (claudeStopCmd) Run() error {
 	claudeDev()
 	hook := stdinHook()
-	hook.Host = hookHost(claudelaunch.HooksSendHost)
+	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookStop(hook)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"))
@@ -106,19 +106,19 @@ type claudeContextUseCmd struct{}
 func (claudeContextUseCmd) Run() error {
 	claudeDev()
 	hook := stdinHook()
-	hook.Host = hookHost(claudelaunch.HooksSendHost)
+	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	return nil
 }
 
 // claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と物差しを読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
 func claudeContextUse(hook hookInput) (contextUse, bool) {
-	project := os.Getenv(claudelaunch.ProjectDirEnv)
+	project := os.Getenv(claudeprogram.ProjectDirEnv)
 	if project == "" {
 		project = hook.Cwd
 	}
-	u := claudelaunch.ReadContextUse(hook.TranscriptPath, project, claudelaunch.ConfigDir(), os.Getenv)
-	if u == claudelaunch.NoContextUse {
+	u := claudeprogram.ReadContextUse(hook.TranscriptPath, project, claudeprogram.ConfigDir(), os.Getenv)
+	if u == claudeprogram.NoContextUse {
 		return contextUse{}, false
 	}
 	return contextUse{Used: u.Used, AIScale: u.AIScale}, true
@@ -129,7 +129,7 @@ type claudePromptCmd struct {
 	Refreshable bool `help:"The plugin calling this hook clears the conversation on a refresh request (its mod), so tell matomezu the session can be refreshed."`
 	// Reloadable は、フックを呼ぶプラグインの mod が、ターンの終わりに matomezu claude-code reload-due を訊いて、自分で /reload-plugins を打つ（名乗りと読み直す事を同じ版のプラグインが揃えて持つ）
 	Reloadable bool `help:"The plugin calling this hook reloads itself (its mod runs /reload-plugins when matomezu claude-code reload-due says so)."`
-	// ReloadStamp・RestartStamp は、プラグインを入れる側が、入れた写しの hooks.json に書いた印（会話が読み込んだ物。claudelaunch.CompareStamps）
+	// ReloadStamp・RestartStamp は、プラグインを入れる側が、入れた写しの hooks.json に書いた印（会話が読み込んだ物。claudeprogram.CompareStamps）
 	ReloadStamp  string `name:"reload-stamp" help:"The stamp of what /reload-plugins loads, written by the plugin's installer (compared with the installed plugin's)."`
 	RestartStamp string `name:"restart-stamp" help:"The stamp of what only a restart loads (the monitor), written by the plugin's installer."`
 }
@@ -139,10 +139,10 @@ func (c claudePromptCmd) Run(call partCall) error {
 	claudeDev()
 	hookPrompt(promptClient{
 		mismatch:    call.newerPart(),
-		host:        hookHost(claudelaunch.HooksSendHost),
-		titled:      claudelaunch.HookSetsTitle,
-		woken:       claudelaunch.Woken,
-		thread:      claudelaunch.ChatThread,
+		host:        hookHost(claudeprogram.HooksSendHost),
+		titled:      claudeprogram.HookSetsTitle,
+		woken:       claudeprogram.Woken,
+		thread:      claudeprogram.ChatThread,
 		refreshable: c.Refreshable,
 		update:      c.update(),
 	})
@@ -151,12 +151,12 @@ func (c claudePromptCmd) Run(call partCall) error {
 
 // update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら Fix が空）
 func (c claudePromptCmd) update() updateReport {
-	installed, ok := claudelaunch.InstalledStamps(claudelaunch.ConfigDir(), os.Getenv(claudelaunch.PluginRootEnv))
+	installed, ok := claudeprogram.InstalledStamps(claudeprogram.ConfigDir(), os.Getenv(claudeprogram.PluginRootEnv))
 	if !ok {
 		return updateReport{}
 	}
-	switch u := claudelaunch.CompareStamps(claudelaunch.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, installed, c.Reloadable); u {
-	case claudelaunch.UpdateReload, claudelaunch.UpdateRestart:
+	switch u := claudeprogram.CompareStamps(claudeprogram.Stamps{Reload: c.ReloadStamp, Restart: c.RestartStamp}, installed, c.Reloadable); u {
+	case claudeprogram.UpdateReload, claudeprogram.UpdateRestart:
 		return updateReport{Fix: string(u), Installed: installed.Key()}
 	default:
 		return updateReport{}
@@ -169,7 +169,7 @@ type claudeModelCmd struct{}
 func (claudeModelCmd) Run() error {
 	claudeDev()
 	hook := stdinHook()
-	hook.Host = hookHost(claudelaunch.HooksSendHost)
+	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookModel(hook)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	return nil
@@ -191,12 +191,12 @@ type claudeWatchCmd struct {
 // （Windows では、monitor から AI のプログラムまでたどれないことがある。そのときはセッション id だけで合わせる）
 func (c claudeWatchCmd) Run() error {
 	claudeDev()
-	w := watchCmd{Host: hostProcess(), Session: os.Getenv(claudelaunch.SessionEnv), MaxLine: claudelaunch.MaxLine, MaxNotice: claudelaunch.MaxNotice, Gap: claudelaunch.Gap}
+	w := watchCmd{Host: hostProcess(), Session: os.Getenv(claudeprogram.SessionEnv), MaxLine: claudeprogram.MaxLine, MaxNotice: claudeprogram.MaxNotice, Gap: claudeprogram.Gap}
 	if c.Via == "mod" {
-		if !claudelaunch.ModWakes(os.Getenv(claudelaunch.EntrypointEnv)) {
+		if !claudeprogram.ModWakes(os.Getenv(claudeprogram.EntrypointEnv)) {
 			return nil
 		}
-		w.MaxLine, w.MaxNotice, w.Gap, w.Escaped = claudelaunch.ModMaxLine, claudelaunch.ModMaxNotice, claudelaunch.ModGap, claudelaunch.ModEscaped
+		w.MaxLine, w.MaxNotice, w.Gap, w.Escaped = claudeprogram.ModMaxLine, claudeprogram.ModMaxNotice, claudeprogram.ModGap, claudeprogram.ModEscaped
 	}
 	if w.Host == "" && w.Session == "" {
 		return nil
@@ -205,7 +205,7 @@ func (c claudeWatchCmd) Run() error {
 }
 
 // blockForHandoff は、セッションの AI がターンを終える前にする事（引継ぎページの頼みか、会話を空にできなかった知らせ）を常駐に訊き、
-// あれば止めて続けさせる答えを出す（claudelaunch.KeepTurnGoing）。
+// あれば止めて続けさせる答えを出す（claudeprogram.KeepTurnGoing）。
 // 止めて続けさせたターンの終わり（stop_hook_active）は止めない（1 ターンに 1 度。利用者がそのワーカーブックを直している間は書けず、止め続けると抜けられない）。
 // サブエージェント・常駐に届かない・する事が無いなら何も出さない
 func blockForHandoff(out io.Writer, hook hookInput, api hookAPI) {
@@ -220,5 +220,5 @@ func blockForHandoff(out io.Writer, hook hookInput, api hookAPI) {
 	if err != nil || json.Unmarshal(got, &reply) != nil || reply.Text == "" {
 		return
 	}
-	claudelaunch.KeepTurnGoing(out, reply.Text)
+	claudeprogram.KeepTurnGoing(out, reply.Text)
 }

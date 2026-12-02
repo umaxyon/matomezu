@@ -13,7 +13,7 @@ import (
 
 	"github.com/gofrs/flock"
 
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
 type pluginCmd struct {
@@ -210,7 +210,7 @@ func (p aiPlugin) installBundled(executable string) error {
 	}
 	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
 	if fromDesktop(executable) {
-		fmt.Println(claudelaunch.RestartDesktopMessage)
+		fmt.Println(claudeprogram.RestartDesktopMessage)
 	}
 	return nil
 }
