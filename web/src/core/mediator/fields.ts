@@ -231,6 +231,7 @@ export const DEF_FIELDS = {
     props: p,
     shownLibraryAppearances: p,
     showsRecord: p,
+    shownToVisitors: p,
     stages: p,
     title: p,
   },

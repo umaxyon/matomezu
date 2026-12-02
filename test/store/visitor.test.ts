@@ -103,3 +103,17 @@ test("shownToVisitors を書いたコマンドが行うアクションは、ど�
       for (const action of c.performs ?? [])
         expect([c.id, action, store.catalog.core.actions.get(action)?.visitorLocal]).toEqual([c.id, action, true])
 })
+
+test("ビジターの窓は、shownToVisitors を書かないスクリーン（郵便箱）を開かず、画面の場所が名指しても開かない（利用者の窓は開く）", () => {
+  const MAILBOX = "@matomezu/base:mailbox-screen"
+  const defs = (store: ReturnType<typeof newStore>) => store.state.getState().window.screens.map(s => s.def)
+  const user = newStore()
+  expect(user.actions.openScreen(MAILBOX, {})).toBe(true)
+  const address = user.address()
+  expect(defs(user)).toContain(MAILBOX)
+  const visitor = newStore({ actor: VISITOR })
+  expect(visitor.actions.openScreen(MAILBOX, {})).toBe(false)
+  visitor.locate(address)
+  expect(defs(visitor)).not.toContain(MAILBOX)
+  expect(defs(visitor).length).toBeGreaterThan(0)
+})

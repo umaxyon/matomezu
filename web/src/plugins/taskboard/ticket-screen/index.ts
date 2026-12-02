@@ -8,6 +8,7 @@ import { TICKET_SCREEN_PROPS } from "./props"
 
 // チケットスクリーン: チケット 1 枚を見て直すスクリーン。開くときに渡す値は、チケットの id
 export const TICKET_SCREEN = kit.defineScreen({
+  shownToVisitors: true,
   id: "ticket-screen",
   title: "ticket screen",
   aiDescription:

@@ -14,6 +14,7 @@ import { planClose, planCloseAll, shownSplit, splitOf } from "./split"
 
 // ブックスクリーン: ステージを並べて、ブックを見る・直すスクリーン。渡す値は無い
 export const BOOK_SCREEN_DEF = kit.defineScreen({
+  shownToVisitors: true,
   id: "book-screen",
   title: "Book screen",
   aiDescription:

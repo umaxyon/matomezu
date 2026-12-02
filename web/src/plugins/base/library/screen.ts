@@ -28,6 +28,7 @@ import { choosingNow, entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
+  shownToVisitors: true,
   id: "library-screen",
   title: "Library",
   aiDescription:
