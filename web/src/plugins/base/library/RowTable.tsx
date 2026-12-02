@@ -1,6 +1,6 @@
-// 書庫の画面の右の枠で行を選ぶ一覧の枠と、その上に組んだ表。
+// 書庫の画面の中身の一覧で行を選ぶ一覧の枠と、その上に組んだ表。
 // usePickRows は、普通のフォルダの中身・ゴミ箱・読めない物のフォルダが共に使う、行を選ぶ枠（矢印キーの範囲・行の外の矢印キーの範囲・Tab で止まる行・選んでいる行・何も無い所を押すと外す・列の数を測る）。
-// 矢印キーのコマンド library-pick-move は、同じ行の順を paneIdsOf から読む。RowTable は、ゴミ箱と読めない物のフォルダの表の形（見出しの行・列・選んだ行のボタン）
+// 矢印キーのコマンド library-pick-move は、同じ行の順を contentIdsOf から読む。RowTable は、ゴミ箱と読めない物のフォルダの表の形（見出しの行・列・選んだ行のボタン）
 import type { MouseEvent, ReactNode } from "react"
 import { useColumnsMeasure } from "./arrows"
 import { outsideRow } from "./hooks"

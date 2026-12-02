@@ -1,4 +1,4 @@
-// 書庫の画面のコマンド（base/library/commands.ts）: 扱う物の決め方・ツリーと右の枠の矢印・落とした物を動かす
+// 書庫の画面のコマンド（base/library/commands.ts）: 扱う物の決め方・ツリーと中身の一覧の矢印・落とした物を動かす
 
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../../web/src/core/catalog"
@@ -96,7 +96,7 @@ test("ツリーの矢印: 上下は出ている行を移り、中へ入れる行
   expect(home.at(-1)).toBe(a)
 })
 
-test("右の枠の矢印: 選んでいる行の前・次を選ぶ。選んでいなければ最初の行。端では動かない", () => {
+test("中身の一覧の矢印: 選んでいる行の前・次を選ぶ。選んでいなければ最初の行。端では動かない", () => {
   const { run, at, ids } = setup()
   const home = ids(HOME_ID)
   run("library-pick-move", { to: "next" })
@@ -107,7 +107,7 @@ test("右の枠の矢印: 選んでいる行の前・次を選ぶ。選んでい
   expect(at().picked).toBe(home[1])
 })
 
-test("ゴミ箱の右の枠の矢印は、見せている順（入れた時刻の新しい順）に選ぶ", () => {
+test("ゴミ箱の中身の一覧の矢印は、見せている順（入れた時刻の新しい順）に選ぶ", () => {
   let now = "2026-11-18T01:00:00.000Z"
   const { store, run, at, set, center } = setup(() => now)
   const perform = store.actions.perform as (id: string, args: unknown) => { ok: boolean }
@@ -121,7 +121,7 @@ test("ゴミ箱の右の枠の矢印は、見せている順（入れた時刻�
   expect(at().picked).toBe("b1")
 })
 
-test("読めない物のフォルダの右の枠の矢印は、見せている順（移った時刻の新しい順、形に合わない物は最後）に選ぶ", () => {
+test("読めない物のフォルダの中身の一覧の矢印は、見せている順（移った時刻の新しい順、形に合わない物は最後）に選ぶ", () => {
   const { store, run, at, set, center } = setup()
   // 読めない物のフォルダの並び: 移った時刻の違う 2 つと、その間に形に合わない要素 1 つ（ホストが知らせる行の形）
   const ref = (id: string, moved: string) => ({
@@ -160,7 +160,7 @@ test("読めない物のフォルダの右の枠の矢印は、見せている�
   expect(picks).toEqual(["u3", "u1", "u2"])
 })
 
-test("右の枠の上下の矢印: ビューが測った列の数だけ前・後ろの行を選ぶ。真下に行が無ければ下の段の最後の行。測っていなければ 1 列", () => {
+test("中身の一覧の上下の矢印: ビューが測った列の数だけ前・後ろの行を選ぶ。真下に行が無ければ下の段の最後の行。測っていなければ 1 列", () => {
   const { center, run, at, ids, set } = setup()
   const home = ids(HOME_ID)
   // 3 列で 8 行: 0 1 2 / 3 4 5 / 6 7
@@ -371,7 +371,7 @@ test("書庫を開く: コントロールセンター（定義の viewsInside �
   expect(store.state.getState().window.order.at(-1)).toBe(center)
 })
 
-test("ツリーで今いる行のゴミ箱入れをロックが止めていれば、Delete を押しても、右の枠で選んでいる別のブックはゴミ箱に入らない。右の枠の Delete は、選んでいる行に効く。ロックしたブックの F2 は何もしない", () => {
+test("ツリーで今いる行のゴミ箱入れをロックが止めていれば、Delete を押しても、中身の一覧で選んでいる別のブックはゴミ箱に入らない。中身の一覧の Delete は、選んでいる行に効く。ロックしたブックの F2 は何もしない", () => {
   const { store, center, folder, ids, set, dialog } = setup()
   const perform = store.actions.perform as (id: string, args: unknown, on?: unknown) => { ok: boolean }
   const box = folder("箱")
@@ -445,7 +445,7 @@ test("検索している間に、フォルダを開く・ツリーの矢印で�
   expect(query()).toBeUndefined()
 })
 
-test("読めない物のフォルダを開く: 書庫を開き、検索していればやめ、選んでいる行も外して、右の枠に読めない物のフォルダを出す", () => {
+test("読めない物のフォルダを開く: 書庫を開き、検索していればやめ、選んでいる行も外して、中身の一覧に読めない物のフォルダを出す", () => {
   // コントロールセンターから呼ぶので、コントロールセンターの中の書庫の画面に出す
   const { store, run, set, center } = setup()
   const library = center

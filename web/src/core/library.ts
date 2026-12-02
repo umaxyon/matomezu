@@ -6,13 +6,13 @@ import { libraryOf } from "./folders-books"
 import {
   inTrash,
   NO_OUTERMOST,
+  type Outermost,
   openableBookMetaIn,
   outermostOf,
   outsideBinderIn,
   outsideBinderMetaIn,
   outsidePageIn,
   outsidePageMetaIn,
-  type StageEntry,
 } from "./folders-tree"
 import type { ItemPage } from "./placed"
 import type { Book } from "./schema/book"
@@ -26,7 +26,7 @@ export interface LibraryAndBooks extends Library {
 
 // id のページを、ステージで開ける所から引く: そのページと、それを開くステージエントリ（ブックの中ならそのブック、ブックの外のバインダの中ならそのバインダ、
 // ブックの外のページ 1 枚ならそのページ自身）。ゴミ箱の中・読めない物・無いページは undefined
-export function openablePage(from: LibraryAndBooks, id: string): { outermost: StageEntry; page: ItemPage } | undefined {
+export function openablePage(from: LibraryAndBooks, id: string): { outermost: Outermost; page: ItemPage } | undefined {
   const outermost = outermostOf(from, id)
   if (outermost === NO_OUTERMOST) return undefined
   const book = outermost.kind === "book" ? from.books[outermost.id] : undefined
@@ -40,7 +40,7 @@ export function openablePage(from: LibraryAndBooks, id: string): { outermost: St
 }
 
 // openablePage と同じ決まりで、ページメタを引く（中身を持っていない物も。開くのは、これで足りる）
-export function openablePageMeta(from: Library, id: string): { outermost: StageEntry; page: PageMeta } | undefined {
+export function openablePageMeta(from: Library, id: string): { outermost: Outermost; page: PageMeta } | undefined {
   const outermost = outermostOf(from, id)
   if (outermost === NO_OUTERMOST) return undefined
   const book = outermost.kind === "book" ? openableBookMetaIn(from, outermost.id) : undefined
