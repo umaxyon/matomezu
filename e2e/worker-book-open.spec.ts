@@ -17,7 +17,7 @@ async function perform(page: Page, action: string, args: object, on?: object) {
 }
 
 // AI を 1 人参加させ、ワークルーム name に受け入れる（セッション id を運ぶ AI なので、受け入れた直後から準備中でない）。AI の入口に付けるヘッダを返す
-async function member(page: Page, name: string) {
+async function participant(page: Page, name: string) {
   const joined = (await (
     await page.request.post("/api/ai/join", {
       headers: aiAuth(),
@@ -68,7 +68,7 @@ test("チケットのワーカーブックは、ページが足されると参�
     body: "",
   })
   const ticket = added.result?.ticket ?? ""
-  const ai = await member(page, "しらべ")
+  const ai = await participant(page, "しらべ")
   const started = await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } },
@@ -133,7 +133,7 @@ test("ワーカーブックは、番号の行のダブルクリックで全画�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   // チケットの無い AI のページは、ワークルーム自身のワーカーブックに入る
-  const ai = await member(page, "ひま")
+  const ai = await participant(page, "ひま")
   const added = await aiPerform(
     page,
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "空きのメモ" } },
@@ -178,7 +178,7 @@ test("書庫の検索は、チケットの番号と名前・ページの名前�
     name: "検索で見つける",
     body: "",
   })
-  const ai = await member(page, "さがし")
+  const ai = await participant(page, "さがし")
   await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: added.result?.ticket ?? "" } },
@@ -221,7 +221,7 @@ test("ワーカーブックの下の行は、名前の枠の中の名前の前�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const ai = await member(page, "とり")
+  const ai = await participant(page, "とり")
   const added = await aiPerform(
     page,
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "鳥のメモ" } },
@@ -254,7 +254,7 @@ test("チケットのワーカーブックのページの名前を、チケッ�
     name: "名前の写し",
     body: "",
   })
-  const ai = await member(page, "なまえ")
+  const ai = await participant(page, "なまえ")
   await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: added.result?.ticket ?? "" } },

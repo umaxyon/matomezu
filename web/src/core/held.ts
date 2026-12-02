@@ -6,7 +6,7 @@ import type { CoreCatalog } from "./core-catalog"
 import { NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
 import type { LibraryAndBooks } from "./library"
 import { type ItemPage, pagesDrawnOn } from "./placed"
-import { bookLineupOf, referredOf, UNSEEN } from "./references"
+import { bookLineupOf, targetInSight, UNSEEN } from "./references"
 import { NOTHING_OPENED } from "./stage"
 import type { WindowState } from "./window"
 
@@ -30,7 +30,7 @@ export function heldEntriesIn(catalog: CoreCatalog, from: LibraryAndBooks, win: 
   for (let id = todo.pop(); id !== undefined; id = todo.pop()) {
     for (const ref of bookLineupOf(from.folders, id)) {
       if (ref.kind !== "reference") continue
-      const found = referredOf(from, ref)
+      const found = targetInSight(from, ref)
       if (found !== UNSEEN) holdOuter(found.kind === "page" ? found.page.id : found.binder.id)
     }
     for (const page of heldPagesOf(from, id)) for (const to of pagesDrawnOn(catalog, page)) holdOuter(to)

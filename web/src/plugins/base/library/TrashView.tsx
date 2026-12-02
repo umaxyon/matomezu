@@ -1,4 +1,4 @@
-// 書庫の画面でゴミ箱を開いている間の右の枠: 上に「ゴミ箱を空にする」、下にゴミ箱の直下の物の一覧（種類のアイコン・名前・元の場所・捨てた日時。新しい順）。
+// 書庫の画面でゴミ箱を開いている間の中身の一覧: 上に「ゴミ箱を空にする」、下にゴミ箱の直下の物の一覧（種類のアイコン・名前・元の場所・捨てた日時。新しい順）。
 // 選んだ行に、戻すボタン（entry-restore）と完全に消すボタン（entry-purge）を出す。捨てたフォルダ・ブックの中身は開けない（戻してから見る）。
 // 戻すとき、元いたフォルダへ戻れなければ（無い・ゴミ箱の中）入る先を確かめ、入る先に同じ名前の物が在れば、番号を付けるかを確かめる。消すのは、戻せないので確かめてから。
 // 完全に消す・ゴミ箱を空にするときは、消えるページを使っている所（スクラップで指しているページ）を常駐に引いてもらい、答えが来てから確かめに並べる（引いている間は、消すボタンを押せない）
@@ -18,8 +18,8 @@ import { HistoryButtons } from "./HistoryButtons"
 import { useLibraryRows, useNameOf, usePageUsers, useReadNaming } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
+import { NO_TITLE, shownDateTime, type TrashRow, trashRowsOf } from "./library-rows"
 import { trashRefsOf } from "./moves"
-import { NO_TITLE, shownDateTime, type TrashRow, trashRowsOf } from "./outline"
 import { type PageUseLine, pagesPurgedWith, pageUseLinesOf } from "./page-users"
 import { type RowCell, RowTable } from "./RowTable"
 import { TitleClashConfirm } from "./TitleClashConfirm"

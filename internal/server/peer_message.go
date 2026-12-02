@@ -62,8 +62,8 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	d := delivery{
 		envelope: Envelope{
 			ID:     newEnvelopeID(),
-			From:   Address{Host: self, Workroom: from},
-			To:     Address{Host: target.HostID, Workroom: req.To},
+			From:   WorkroomAddress{Host: self, Workroom: from},
+			To:     WorkroomAddress{Host: target.HostID, Workroom: req.To},
 			Text:   req.Text,
 			SentAt: storage.Stamp(now),
 			Rally:  rally,
@@ -314,7 +314,7 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 }
 
 // followPeerLines は、行列に残っている、ほかのホストから届いた行を、ペアリングしたホストの今の様子に合わせる: ペアリングを解いたホスト（known に無い）から届いた物は
-// 捨て（返事の送り先をもう引けない）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。通り道に貸している行も同じにする
+// 捨て（返事の送り先をもう引けない）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。起こす知らせの通り道に貸している行も同じにする
 // （渡せなければ行列に戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れる（receiver.go・peer_payload.go）

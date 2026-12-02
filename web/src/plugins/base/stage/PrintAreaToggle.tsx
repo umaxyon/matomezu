@@ -4,7 +4,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useStage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { printAreaLines } from "../place/grow"
-import styles from "../utils/FooterButtons.module.css"
+import styles from "../utils/FooterMenuButtons.module.css"
 import { usePrintAreasHidden, useTogglePrintAreas } from "./print-areas"
 
 export function PrintAreaToggle() {

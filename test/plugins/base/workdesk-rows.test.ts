@@ -12,13 +12,13 @@ import {
 } from "../../../web/src/core/folders"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { draggable, droppable } from "../../../web/src/plugins/base/library/drop"
+import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import {
   entryPlaceOf,
   NO_LIBRARY_PLACE,
   NOT_OPENED,
   openTargetOf,
 } from "../../../web/src/plugins/base/library/open-target"
-import { rowsIn } from "../../../web/src/plugins/base/library/outline"
 import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import {
   arrivedAt,

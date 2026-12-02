@@ -10,7 +10,7 @@ import type { RowPatches } from "../../../web/src/core/folders-restore"
 import type { RowChange } from "../../../web/src/core/history"
 import { REMOVED } from "../../../web/src/core/records"
 import type { AnyPage, Book } from "../../../web/src/core/schema/book"
-import { HISTORY_RESTORE } from "../../../web/src/plugins/base/history"
+import { HISTORY_REVERT } from "../../../web/src/plugins/base/history"
 import {
   patchesToward,
   type RevertArgs,
@@ -150,7 +150,7 @@ test("置き直すページと最上位のアイテム: ページの中だけを
 })
 
 test("認可の所は、変えるブックが 1 冊で置き直すページが 1 つならそのページとアイテム、いくつもなら言わない", () => {
-  const scope = HISTORY_RESTORE.permissionScope as (args: RevertArgs) => unknown
+  const scope = HISTORY_REVERT.permissionScope as (args: RevertArgs) => unknown
   const before = book({}, [page("p", [item("a")]), page("q", [item("x")])])
   const one = book({}, [page("p", [item("a", "A")]), page("q", [item("x")])])
   const two = book({}, [page("p", [item("a", "A")]), page("q", [item("x", "X")])])

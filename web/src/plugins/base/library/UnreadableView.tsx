@@ -1,4 +1,4 @@
-// 書庫の画面で読めない物のフォルダを開いている間の右の枠: 読めない物の一覧（種類のアイコン・名前・元の場所・読めない訳・移った日時。新しい順、形に合わない物は名前だけで最後）。
+// 書庫の画面で読めない物のフォルダを開いている間の中身の一覧: 読めない物の一覧（種類のアイコン・名前・元の場所・読めない訳・移った日時。新しい順、形に合わない物は名前だけで最後）。
 // 選んだ行には「完全に消す」だけを出す（戻すのは、読めるようになれば常駐がする。ビジターの窓では、常駐が断るので出さない）。行は開けない・ドラッグできない。完全に消すのは、戻せないので確かめてから
 
 import { useState } from "react"
@@ -14,7 +14,7 @@ import { OneLineText } from "../text/OneLineText"
 import { useLibraryRows, useNameOf, usePurgeUnreadable } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
-import { NO_TYPE, shownDateTime, type UnreadableRow, unreadableRowsOf } from "./outline"
+import { NO_TYPE, shownDateTime, type UnreadableRow, unreadableRowsOf } from "./library-rows"
 import { type RowCell, RowTable } from "./RowTable"
 import { useReasonOf } from "./reasons"
 
