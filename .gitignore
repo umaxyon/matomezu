@@ -15,7 +15,6 @@ node_modules/
 /e2e/.dist/
 /e2e/.results-perf/
 /e2e/.results-webkit/
-/e2e/.perf-dist/
 /e2e/.perf/
 
 # 開発用の常駐の matomezu 保管庫フォルダ（bun run dev）

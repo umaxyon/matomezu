@@ -24,7 +24,7 @@ type PageFields<T> = T extends { fields: infer F extends Readonly<Record<string,
   : unknown
 
 // タイプ T のページ（置けるのは、タイプが選んだアイテムだけ。設定の項目の値は、タイプが選んだページの項目だけ）
-export type PageData<T> = Page &
+type PageData<T> = Page &
   (T extends { id: infer Id extends string } ? { type: Id } : unknown) &
   PageFields<T> & {
     items?: readonly PlacedOf<T extends { items: { allowed: readonly (infer I extends string)[] } } ? I : never>[]
@@ -35,7 +35,7 @@ export type AnyPage = { [K in PageTypeId]: PageData<PageTypeTable[K]> }[PageType
 export type PageOf<T extends PageTypeId> = PageData<PageTypeTable[T]>
 
 // 読めないページの理由の warning の番号（タイプが機能台帳に無い・タイプの形に合わない・タイプの決まりを守らない）
-export const UNREADABLE_CODES = ["W027", "W028", "W029"] as const satisfies readonly WarningCode[]
+const UNREADABLE_CODES = ["W027", "W028", "W029"] as const satisfies readonly WarningCode[]
 export type UnreadableCode = (typeof UNREADABLE_CODES)[number]
 
 // エントリ 1 つ: ページ（kind: "page"）か、1 つのタイプのページだけを入れるバインダ（kind: "binder"。中身も同じ並びで、入るのはページだけ）。
@@ -82,4 +82,3 @@ export type BookMeta = {
 export type BinderMeta = Omit<BinderEntry, "lineup"> & { lineup: readonly Page[] }
 
 export type { Page } from "./page"
-export { PageSchema } from "./page"

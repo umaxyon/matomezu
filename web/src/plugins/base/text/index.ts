@@ -51,7 +51,6 @@ export type { Font, Weight } from "./text"
 export { clampLines, textWidth, wrap } from "./text"
 export {
   THEME_TEXT_COLORS_CHECK,
-  textColorsOf,
   textColorVars,
   USER_TEXT_COLORS,
 } from "./text-colors"

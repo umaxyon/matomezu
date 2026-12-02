@@ -4,7 +4,7 @@
 import type { Size } from "../../../core/geom"
 import type { SheetFlow, SheetOrder } from "./settings"
 
-export const SHEET_GAP = 24 // 並べた印刷区画の間（px。0 なら間を空けずにつなぐ）
+const SHEET_GAP = 24 // 並べた印刷区画の間（px。0 なら間を空けずにつなぐ）
 
 // 1 ページの印刷区画: 紙の大きさ paper で区切った columns 列 × rows 行
 export interface PageSheets {
@@ -15,7 +15,7 @@ export interface PageSheets {
 }
 
 // 並べた印刷区画 1 つ: ページの column 列目・row 行目（0 から）の区画を、並べた中の x・y に置く。index は印刷の順（0 から）
-export interface Sheet {
+interface Sheet {
   page: string
   column: number
   row: number

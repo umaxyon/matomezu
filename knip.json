@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "web/src/main.tsx",
+    "web/src/engine/engine.ts",
+    "web/src/plugin-entry/*.ts",
+    "web/src/core/catalog.ts",
+    "web/src/plugin-modules/**/*.{ts,tsx}",
+    "web/src/testing/**/*.{ts,tsx}",
+    "test/**/*.test.{ts,tsx}",
+    "e2e/**/*.spec.ts",
+    "e2e/global-setup.ts",
+    "scripts/*.ts",
+    "clients/claude-code/hooks/*.ts",
+    "clients/opencode/index.ts",
+    "clients/opencode/tui.ts",
+    "playwright*.ts"
+  ],
+  "project": ["web/src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}", "e2e/**/*.ts", "scripts/**/*.ts", "clients/**/*.ts"],
+  "ignore": ["test/added-plugins/**", "test/type-checks/**"],
+  "include": ["exports", "types", "nsExports", "nsTypes"],
+  "tags": ["-typeCheckOnly"]
+}

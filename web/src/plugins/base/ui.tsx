@@ -240,7 +240,6 @@ export {
   NO_RECORD_PARENT,
   RECORD_OPENERS,
   type RecordOpened,
-  type RecordOpener,
   type RecordRef,
   useBookWork,
   WorkRecordLink,

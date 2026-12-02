@@ -88,7 +88,7 @@ export function intersectRect(a: Rect, b: Rect): Rect {
 }
 
 // 見せる物の上に残す余白: 物の上の辺に乗せるスタンド（伝言やマークの鳥。高さ 48px）が、表示領域の上で切れないように
-export const EDGE_STAND_ROOM = 52
+const EDGE_STAND_ROOM = 52
 
 // アンカーの四角 anchor を見せるのに、紙をずらす量: 上の辺の上に above の余白を足した四角の真ん中を、置ける範囲の真ん中へ。
 // 範囲より大きい向きは、端から pad の所に上の辺（左の辺。上は余白を足した所）をそろえる

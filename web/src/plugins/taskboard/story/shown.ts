@@ -1,4 +1,5 @@
-// ストーリーの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: プロジェクトのストーリーの並び・チケットのストーリー・選びの文字・ボードで選んだストーリーのチケット。
+// ストーリーの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: プロジェクトのストーリーの並び・チケットのストーリー・選びの文字・
+// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印。
 // 消したストーリーやほかのプロジェクトのストーリーを指しているチケットは書き換えず、ここで「ストーリー無し」と読み替える（チケットの番号の見せ方は ticket/story-label）
 import { type Story, storyLabel } from "./story"
 
@@ -16,15 +17,43 @@ export function storyOf(ticket: { project: string; story?: string | undefined },
 export const storyChoiceLabel = (storyPrefix: string, s: Story): string =>
   `${storyLabel(storyPrefix, s.number)} ${s.name}${s.closed ? " ✓" : ""}`
 
-// ストーリーを選んでいないとき（プロジェクト全体のボード）の値
-export const WHOLE_PROJECT = "all"
+// タスクボードが見せている物: ストーリーの地図・プロジェクトボード（プロジェクトの全部のチケット）・ストーリーのボード（そのストーリーのチケットだけ）
+export const STORY_MAP_SHOWN = { kind: "map" } as const
+export const PROJECT_BOARD_SHOWN = { kind: "project" } as const
+export type ShownBoard = typeof STORY_MAP_SHOWN | typeof PROJECT_BOARD_SHOWN | { kind: "story"; story: string }
 
-// ボードで選んでいるストーリー chosen（WHOLE_PROJECT ならプロジェクト全体）のチケットだけを残す。選んだストーリーが無くなっていれば全体
-export function ticketsOfStory<T extends { project: string; story?: string | undefined }>(
+// 今見せる物: 覚えている物（無ければストーリーの地図）。見せていたストーリーが無くなっていれば、ストーリーの地図に戻る
+export function shownBoardOf(remembered: ShownBoard | undefined, stories: readonly Story[]): ShownBoard {
+  if (remembered === undefined) return STORY_MAP_SHOWN
+  if (remembered.kind === "story" && !stories.some(s => s.id === remembered.story)) return STORY_MAP_SHOWN
+  return remembered
+}
+
+// ボード shown（ストーリーの地図でない物）に並べるチケット
+export function ticketsOfBoard<T extends { story?: string | undefined }>(
   tickets: readonly T[],
-  chosen: string,
-  stories: readonly Story[],
+  shown: ShownBoard,
 ): readonly T[] {
-  if (chosen === WHOLE_PROJECT || !stories.some(s => s.id === chosen)) return tickets
-  return tickets.filter(t => t.story === chosen)
+  return shown.kind === "story" ? tickets.filter(t => t.story === shown.story) : tickets
+}
+
+// ストーリーの地図に描く矢印（stories はプロジェクトのストーリー。矢印の先を、元と先のストーリーの組にする）
+export function arrowsOf(stories: readonly Story[]): { from: Story; to: Story }[] {
+  const byId = new Map(stories.map(s => [s.id, s]))
+  return stories.flatMap(from =>
+    from.links.flatMap(id => {
+      const to = byId.get(id)
+      return to ? [{ from, to }] : []
+    }),
+  )
+}
+
+// ストーリーの進捗の数: 全部のチケットの数と、完了のレーン doneLane があれば、そのレーンのチケットの数
+export function progressOf(
+  tickets: readonly { lane: string }[],
+  doneLane: string | undefined,
+): { all: number; done?: number } {
+  return doneLane === undefined
+    ? { all: tickets.length }
+    : { all: tickets.length, done: tickets.filter(t => t.lane === doneLane).length }
 }

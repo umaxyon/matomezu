@@ -71,6 +71,7 @@ export type PluginParts = { readonly [K in Part]?: readonly PartDefTable[K][] } 
 } & MediatedPluginParts // プラグインをまたぐ決まりの並び（core/mediator/table.ts。ビルトインプラグインだけの物は、definePlugin の型と台帳アセンブルで止める）
 
 // プラグインが持つ定義の、定義の種類でもまたぐ決まり（core/mediator）でもない並び（並びを足したら、ここかメディエーターの並びに書かないと型の error になる）
+/** @typeCheckOnly */
 export const PLAIN_PLUGIN_LISTS = {
   messages: true,
   languages: true,
@@ -84,6 +85,7 @@ export const PLAIN_PLUGIN_LISTS = {
 // store の定義の種類とキーの定義のフィールド（定義にフィールドを足したら、ここに書かないと型の error になる。拡張ポイントに書き足したフィールドは除く）。
 // どれもまたぐ決まりでない
 type OwnFields<T, E> = Exclude<keyof T, keyof E> & string
+/** @typeCheckOnly */
 export const PLAIN_STORE_FIELDS = {
   commands: {
     accepts: true,

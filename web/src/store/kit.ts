@@ -50,7 +50,7 @@ type Held<H> = H extends SettingHolder ? { holder: H } : { holder?: never }
 
 // 定義の関数の組。返す型は書いておく（文言の表を通して、この組の型が自分を参照するため）
 // 画面の場所に入れないプラグイン状態の宣言を作る関数（既定 default を持てば、値が無いときにそれを読む）
-export interface DefinePluginStateOf<P extends string, S> {
+interface DefinePluginStateOf<P extends string, S> {
   <const Id extends string, const Sc extends PluginStateScope>(
     def: Omit<PluginStateDef<S>, "id" | "scope" | "address" | "schema" | "default"> & { id: Id; scope: Sc; default: S },
   ): PluginStateDef<S> & { id: Owned<P, Id>; scope: Sc; address: "none"; default: S }

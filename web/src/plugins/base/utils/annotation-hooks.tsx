@@ -21,7 +21,7 @@ const EXPIRY_CHECK_MS = 60_000
 const useNowIso = (): string => new Date(useNow(EXPIRY_CHECK_MS)).toISOString()
 
 // 描いているページの、効くアノテーション（usableAnnotations）。期限の過ぎた物は、常駐が消すまでの間も出さない（この窓で利用者が直している物は出す）
-export function useAnnotationsIn(): readonly Annotation[] {
+function useAnnotationsIn(): readonly Annotation[] {
   const catalog = useCoreCatalog()
   const shown = usePage()
   const page = shown === NO_PAGE ? null : shown.id

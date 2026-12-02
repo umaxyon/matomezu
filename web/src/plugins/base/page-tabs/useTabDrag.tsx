@@ -13,7 +13,7 @@ const OUTSIDE = 24 // タブの並びの外へ出たと見る px
 const NO_BINDERS: ReadonlySet<string> = new Set()
 
 // ドラッグ中の様子: 掴んだページ（かバインダ）、ポインタの位置（画面の座標）、掴んだ所のタブの左からの距離、落とす所の index（掴んだタブを除いて数える。並びの外なら null）
-export interface TabDrag {
+interface TabDrag {
   id: string
   x: number
   y: number

@@ -66,10 +66,6 @@ export interface KeyScopeDef extends KeyScopeExtras {
   commandsFrom: KeyScopeCommandsFrom
 }
 
-export const defineKeyScope = <const Id extends string, const F extends KeyScopeCommandsFrom>(
-  def: KeyScopeDef & { id: Id; commandsFrom: F },
-): KeyScopeDef & { id: Id; commandsFrom: F } => def
-
 // 既定の 1 行と、それを書いたプラグイン（キーはそろえた書き方）
 export interface DefaultKey {
   id: string // 既定のキーバインドの id（KeyDef の id）
@@ -87,7 +83,7 @@ export interface KeyEntry {
 }
 
 // 使わなかった既定の行と、その理由（利用者が外した）
-export interface DroppedKey {
+interface DroppedKey {
   entry: KeyEntry
   reason: "removed"
 }

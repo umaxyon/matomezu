@@ -118,7 +118,7 @@ export function setClosed(root: DirFolder, id: string, closed: boolean): DirFold
 }
 
 // 名前の字（装飾の記号を除いた字）
-export const plainName = (name: string): string => parseRich(name).map(plainOf).join(" ")
+const plainName = (name: string): string => parseRich(name).map(plainOf).join(" ")
 
 const DIGITS = /(\d+)/
 
@@ -262,7 +262,7 @@ export function addAfter(root: DirFolder, id: string): AddAt | null {
 }
 
 // 中身 id の名前（無ければ空）
-export const nameOf = (root: DirFolder, id: string): string => nodeOf(root, id)?.name ?? ""
+const nameOf = (root: DirFolder, id: string): string => nodeOf(root, id)?.name ?? ""
 
 // その場の編集を終えたときにすること: 書いた字 text（取り消しなら null）で、中身 id を
 // 消す（名前の空の中身が空のまま終わった。根は消さない）・名前を替える・何もしない（変わらない・今ある名前を空にした）

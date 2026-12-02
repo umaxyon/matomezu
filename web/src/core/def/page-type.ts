@@ -9,29 +9,29 @@ import type { Page } from "../schema/page"
 import type { TokenDef } from "./theme"
 
 // タイプが選んだアイテムに渡す指定（アイテムの id → 指定。指定の形は、アイテムを作ったプラグインが ItemOptionTable に書き足して決める）
-export type ItemOptions = { readonly [K in keyof ItemOptionTable]?: ItemOptionTable[K] }
+type ItemOptions = { readonly [K in keyof ItemOptionTable]?: ItemOptionTable[K] }
 
 // 使えるアイテム（allowed。データに置け、画面からも AI からも置ける物）と、アイテムへの指定（渡せるのは allowed のアイテムだけ）
-export interface ItemChoice {
+interface ItemChoice {
   allowed: readonly string[]
   options?: ItemOptions
 }
 
 // タイプが足す・外すアクション
-export interface ActionChoice {
+interface ActionChoice {
   add?: readonly ActionId[]
   without?: readonly ActionId[]
 }
 
 // タイプのダイアログ: ページを作るダイアログ（add。NewPageDialogArgs を受ける）とページの設定のダイアログ（settings。PageSettingsArgs を受ける）の id で、タイプが自分のものにする。
 // 無ければ、ページを受け持つプラグインの既定のダイアログを使う。受ける値が合うかは definePlugin が型で、あるかは台帳アセンブルが確かめる
-export interface PageDialogs {
+interface PageDialogs {
   add?: string
   settings?: string
 }
 
 // ページのまとまり方: none は 1 枚ずつ並びに入る。binder は、このタイプのページだけを入れるバインダにいつも入る（エントリ 1 つになるのはバインダ。スライド）
-export type PageGrouping = "none" | "binder"
+type PageGrouping = "none" | "binder"
 
 export interface PageTypeDef extends PageTypeExtras {
   id: string // ページのデータの type の値

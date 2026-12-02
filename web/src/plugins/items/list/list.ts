@@ -23,7 +23,7 @@ export type RowProps = z.infer<typeof RowPropsSchema>
 
 // リストの行
 export const ROW_ITEM = "list.row" as const
-export const ListRowSchema = z.strictObject({ id: z.string().min(1), item: z.literal(ROW_ITEM), props: RowPropsSchema })
+const ListRowSchema = z.strictObject({ id: z.string().min(1), item: z.literal(ROW_ITEM), props: RowPropsSchema })
 export type ListRow = z.infer<typeof ListRowSchema>
 
 // リストの行の並びのキーの範囲（行を押すと行の並びに焦点が入り、選んだ行へのキーはここで受ける）
@@ -43,7 +43,7 @@ export const LIST_ADD_DIALOG = kit.defineDialogWith<ShapeAddArgs>()({ id: "list-
 export const LIST_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "list-edit", edits: a => [a.item] })
 
 // チェックリストでないリストの行から、チェックの状態を消す（チェックリストをやめたとき）
-export function settleChecks<L extends { props: { checklist: boolean }; children?: ListRow[] }>(list: L): L {
+function settleChecks<L extends { props: { checklist: boolean }; children?: ListRow[] }>(list: L): L {
   const rows = list.children ?? []
   if (list.props.checklist || !rows.some(r => r.props.checked !== undefined)) return list
   const children = rows.map(r => {

@@ -7,8 +7,6 @@ import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/u
 import { PROJECT_LIST } from "./project-list/ui"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
-import { STORY_DIALOG } from "./story"
-import { StoryDialog } from "./story/ui"
 import { TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
 import { HISTORY_OPENER, TICKET_MODE, TICKET_OPENER } from "./wide-search/ui"
 
@@ -23,7 +21,7 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     TICKET_OPENER,
     HISTORY_OPENER,
   ],
-  dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog, [STORY_DIALOG.id]: StoryDialog },
+  dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog },
 })
 
 declare module "../../core/catalog" {

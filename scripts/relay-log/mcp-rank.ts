@@ -4,12 +4,12 @@
 import type { ClientName } from "./types"
 
 export type McpCall = { session: string; at: string; tool: string; key: string; input: unknown; chars: number }
-export type McpToolRank = { key: string; calls: number; chars: number; max: number }
+type McpToolRank = { key: string; calls: number; chars: number; max: number }
 export type McpRank = { byTool: McpToolRank[]; top: McpCall[] }
 
 // 集計の単位: ツールの名前。perform だけは中で何をしたかで大きさが違うので、action ごとに分ける。
 // Codex の exec の入力は JavaScript の文（JSON でない）なので action を読まず、perform のまま数える
-export function rankKey(tool: string, input: unknown): string {
+function rankKey(tool: string, input: unknown): string {
   const action = (input as { action?: unknown } | null)?.action
   return tool === "perform" && typeof action === "string" ? `perform ${action}` : tool
 }

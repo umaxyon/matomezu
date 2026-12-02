@@ -33,7 +33,7 @@ export interface OpenedScreen {
 // ステージを並べるスクリーン（ブックスクリーン）
 export type BookScreen = OpenedScreen & { stages: Workspace }
 
-// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。コントロールセンター・書庫のスクリーン・チケットスクリーンなど）
+// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。プラグインが足す、ステージを並べないスクリーン）
 export type CurrentKind = "plain-screen" | "book-screen"
 
 export interface WindowState {
@@ -46,7 +46,7 @@ export interface WindowState {
 }
 
 // 機能台帳にスクリーンアレンジメントの定義が無いときの値（見えているのは、カレントスクリーンだけ）
-export const NO_ARRANGEMENT = "none"
+const NO_ARRANGEMENT = "none"
 
 // 機能台帳にステージを並べるスクリーンの定義が無いときに、ステージの並びを持たせるスクリーンの定義の id（定義は無い）
 export const NO_SCREEN_DEF = "none"

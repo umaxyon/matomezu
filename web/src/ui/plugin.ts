@@ -82,13 +82,13 @@ export interface SettingControlProps<V = unknown> extends UserSettingControlProp
   page: Page | typeof NO_PAGE
 }
 // 設定の項目のビュー: 設定のダイアログに並べるコンポーネント
-export interface SettingUi {
+interface SettingUi {
   // biome-ignore lint/suspicious/noExplicitAny: 値の型は項目ごとに違うので、表の上では見ない
   control: ComponentType<SettingControlProps<any>>
 }
 
 // 利用者の設定の項目のビュー: 設定の画面に並べるコンポーネント（無ければ、値の形から作った入力を出す）
-export interface UserSettingUi {
+interface UserSettingUi {
   // biome-ignore lint/suspicious/noExplicitAny: 値の型は項目ごとに違うので、表の上では見ない
   control: ComponentType<UserSettingControlProps<any>>
 }
@@ -129,7 +129,7 @@ type DialogArgsOfPlugin<P, Id> = P extends { dialogs?: readonly (infer D)[] }
 // そのプラグインに id が無ければ、そのフィールドは書かなくてよい
 type Field<Ids, Name extends string, V> = [Ids] extends [never] ? { [n in Name]?: never } : { [n in Name]: V }
 
-export type PluginViews<P> = Field<
+type PluginViews<P> = Field<
   IdsOf<P, "presentations">,
   "presentationViews",
   { [id in IdsOf<P, "presentations">]: PresentationViewDef }
@@ -149,7 +149,7 @@ export type PluginViews<P> = Field<
 type WidgetProps<W extends WidgetId> = WidgetTable[W] extends { view: (props: infer P) => ReactNode } ? P : never
 
 // ほかのプラグインのビューとウィジェットの差し替え。core/catalog.ts にある id だけ（ウィジェットは置けるスロットを変えず、描くコンポーネントだけを替える）
-export interface Overrides {
+interface Overrides {
   presentationViews?: { [id in PresentationId]?: PresentationViewDef }
   dialogViews?: { [id in DialogId]?: ComponentType<DialogProps<DialogArgsOf<id>>> }
   widgets?: { [id in WidgetId]?: (props: WidgetProps<id>) => ReactNode }
@@ -194,7 +194,7 @@ export interface ContextMenuRow {
 }
 
 // アイコンの見せ方（line は線の絵でスキンの色、picture は絵の元の色。書かなければ line）
-export type IconLook = "line" | "picture"
+type IconLook = "line" | "picture"
 
 // メニュー M の行を、開いたときに受け取った物 target から出すフック（中で文言や機能台帳のフックを使える）
 export type ContextMenuRows<M extends ContextMenuId = ContextMenuId> = (

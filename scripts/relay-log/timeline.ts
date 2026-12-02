@@ -40,14 +40,14 @@ export type TimelineRows = {
   facts: TimelineFact[]
 }
 
-export type End = { id: number; at: string; session: string; thread: string }
+type End = { id: number; at: string; session: string; thread: string }
 // call は子の呼び出し、return は子の戻り、resume は親が止まった子を続けさせる SendMessage、SendMessage と send_message はセッション間のメッセージ
-export type ArrowKind = "call" | "return" | "resume" | Via
+type ArrowKind = "call" | "return" | "resume" | Via
 export type Arrow = { kind: ArrowKind; from: End; to: End }
 // context はコンテキストの大きさ（input + cacheRead + cacheNew）
-export type TimelinePoint = { id: number; at: string; context: number; mark?: "error" | "probe" }
+type TimelinePoint = { id: number; at: string; context: number; mark?: "error" | "probe" }
 // agent は子を呼び出したときの種類と説明（呼び出しが記録に無ければ無い）
-export type TimelineThread = {
+type TimelineThread = {
   thread: string
   parent?: string
   depth: number
@@ -55,7 +55,7 @@ export type TimelineThread = {
   points: TimelinePoint[]
 }
 // matomezuShare は、期間のリクエストの結果の字数の和のうち matomezu の結果の割合（リクエストごとに送り直される分も重ねて数える）
-export type SessionStats = {
+type SessionStats = {
   requests: number
   input: number
   cacheRead: number
@@ -65,7 +65,7 @@ export type SessionStats = {
   maxContext: number
   matomezuShare: number | null
 }
-export type TimelineSession = {
+type TimelineSession = {
   session: string
   client: ClientName
   lastAt: string

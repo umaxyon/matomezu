@@ -21,7 +21,7 @@ import { expiryFrom, NOTE_EXPIRY } from "./expiry"
 import { NEW_NOTE } from "./panel-id"
 
 // 伝える文（空白だけの文は書かない。画面の「付ける」「再送」も、これで押せるかを決める）
-export const NoteTextSchema = z
+const NoteTextSchema = z
   .string()
   .max(2000)
   .refine(s => s.trim() !== "")

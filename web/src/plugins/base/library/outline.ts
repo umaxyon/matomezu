@@ -258,7 +258,7 @@ export type UnreadableRow =
     }
   | { shape: typeof BROKEN; id: string; title: string }
 // 読めない物が在った所: そのフォルダかブックの id・名前 title（名前の無い物は NO_TITLE）・ブックか trash（ゴミ箱に居た物なら true。id は、ゴミ箱に入れる前に居た所）
-export interface UnreadablePlace {
+interface UnreadablePlace {
   id: string
   title: string
   book: boolean

@@ -23,7 +23,7 @@ export {
   workroomRemovals,
   workroomsGone,
 } from "./bound-workroom"
-export { type Followed, followChanges } from "./follow"
+export { followChanges } from "./follow"
 export { entryChangesOf } from "./follow-entries"
 export { anyIrreversible, type IrreversibleTable, isIrreversible } from "./irreversible"
 export { normalized, normalizedPage } from "./normalize"
