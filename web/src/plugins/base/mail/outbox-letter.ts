@@ -17,7 +17,7 @@ import { MAIL, mailAdded, READS_MAILBOX_KEYS } from "./subject"
 export const OUTBOX_SENT_MAX = 200
 
 // レターの状態: 下書き（まだ送っていない・届かなかった）と、送った
-export const OUTBOX_LETTER_STATES = ["draft", "sent"] as const
+const OUTBOX_LETTER_STATES = ["draft", "sent"] as const
 
 const OutboxLetterSchema = z.object({
   id: z.string().min(1),
