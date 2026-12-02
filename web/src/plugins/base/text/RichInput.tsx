@@ -4,13 +4,12 @@
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
 // 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける。
 // newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）。
-// 入力の補助（assist.tsx）を TextField と同じに受ける（字を挿す先として名乗り、打つたびに候補を聞き、焦点が補助へ移っても onBlur を呼ばない）。assists={false} なら受けない
+// 入力の補助（assist.tsx）を TextField と同じに受ける（字を挿す先として名乗り、打つたびに候補を聞き、焦点が補助へ移っても onBlur を呼ばない。焦点の受け渡しは useTextAssist が持つ）。assists={false} なら受けない
 import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type Ref,
-  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -109,14 +108,10 @@ export function RichInput({
   const kept = useRef<Selection | null>(null) // 焦点が外れたときの選び（補助から挿す所）
   const [key] = useState(newTextTargetKey)
   const [target, setTarget] = useState<TextTarget | null>(null)
-  const deferred = useRef(false) // 補助へ移ったので onBlur を呼んでいない
-  const blur = useRef(onBlur)
-  blur.current = onBlur
-  const leave = useCallback(() => {
-    deferred.current = false
-    blur.current?.()
-  }, [])
-  const assist = useTextAssist(assists ? target : null, leave)
+  const assist = useTextAssist<HTMLDivElement>(assists ? target : null, {
+    onFocus: () => onFocus?.(),
+    onBlur: () => onBlur?.(),
+  })
   const refresh = useRef(assist.refresh)
   refresh.current = assist.refresh
 
@@ -367,22 +362,13 @@ export function RichInput({
           if (assist.onKeyDown(e)) return
           onKeyDown?.(e)
         }}
-        onFocus={() => {
-          // 補助から戻ったときは、離れていないので知らせない
-          if (deferred.current) {
-            deferred.current = false
-            return
-          }
-          onFocus?.()
-        }}
+        onFocus={assist.onFocus}
         onBlur={e => {
           kept.current = selectionOf(e.currentTarget) ?? kept.current
-          if (assist.staysOn(e.relatedTarget)) {
-            deferred.current = true
-            return
-          }
-          onBlur?.()
+          assist.onBlur(e)
         }}
+        onKeyUp={assist.onCaret}
+        onPointerUp={assist.onCaret}
         onPointerDown={onPointerDown}
         {...data}
       />

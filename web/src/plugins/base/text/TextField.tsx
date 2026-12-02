@@ -1,17 +1,17 @@
 // 文字を打つ入力Form（テキストForm）: 1 行の TextField（input の text・search）と、複数行の TextArea（textarea）。
 // 受ける props は input・textarea のもの（value・onChange・ref など）で、そのまま渡す。足すのは入力の補助（assist.tsx）だけ:
 // 焦点がある間だけ右の端に補助を開くボタンを出し、打つたびに候補を聞き、入力Form を字を挿す先（TextTarget）として名乗る。
-// 焦点が補助へ移っても、呼ぶ側の onBlur は呼ばない（補助の外を押して閉じたときに呼ぶ）。assists={false} なら補助を出さない（補助のパネルの中の入力Form など）
+// 焦点が補助へ移っても、呼ぶ側の onBlur は呼ばない（補助から外へ焦点が移ったときに呼ぶ）。assists={false} なら補助を出さない（補助のパネルの中の入力Form など）
 import {
   type FocusEvent,
   type HTMLAttributes,
   type InputHTMLAttributes,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
   type Ref,
   type TextareaHTMLAttributes,
   useCallback,
-  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -21,6 +21,7 @@ import { createPortal } from "react-dom"
 import { useTextAssist } from "./assist"
 import styles from "./TextField.module.css"
 import {
+  bindAssistArea,
   bindTextTarget,
   type FieldRange,
   fieldCaretRect,
@@ -67,7 +68,7 @@ export function TextArea({
 
 type FieldHandlers<E extends FieldElement> = Pick<
   HTMLAttributes<E>,
-  "className" | "style" | "onFocus" | "onBlur" | "onKeyDown" | "onInput"
+  "className" | "style" | "onFocus" | "onBlur" | "onKeyDown" | "onKeyUp" | "onPointerUp" | "onInput"
 >
 
 // 補助の付いた入力Form の、要素に渡す物（ref と受け口）と、窓の上に重ねる物
@@ -75,12 +76,8 @@ function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assis
   const el = useRef<E>(null)
   useImperativeHandle(ref, () => el.current as E)
   const [key] = useState(newTextTargetKey)
-  const [focused, setFocused] = useState(false)
   const kept = useRef<FieldRange | null>(null) // 焦点が外れたときの選び（補助から挿す所）
-  const deferred = useRef<FocusEvent<E> | null>(null) // 補助へ移ったので呼ばなかった、呼ぶ側の onBlur の知らせ
   const padEnd = useRef(0) // 呼ぶ側が決めた右の内側の空き
-  const handlers = useRef(given)
-  handlers.current = given
 
   const rangeOf = useCallback((): FieldRange => {
     const f = el.current
@@ -107,19 +104,8 @@ function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assis
     return bindTextTarget(f, t)
   }, [key, assists, rangeOf])
 
-  const leave = useCallback(() => {
-    const e = deferred.current
-    deferred.current = null
-    setFocused(false)
-    if (e) handlers.current.onBlur?.(e)
-  }, [])
-  const assist = useTextAssist(assists ? target : null, leave)
-  // 補助を閉じて焦点が戻ったら、呼ばなかった onBlur は捨てる（入力Form を離れていない）
-  useEffect(() => {
-    if (!focused) deferred.current = null
-  }, [focused])
-
-  const count = assists && focused && target ? assist.count : 0
+  const assist = useTextAssist<E>(assists ? target : null, given)
+  const count = assists && assist.focused && target ? assist.count : 0
   const width = count * BUTTON_WIDTH
   return {
     props: {
@@ -127,37 +113,35 @@ function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assis
       // ボタンの幅だけ、右の内側を空ける（字がボタンの下に入らない）
       style: count > 0 ? { ...given.style, paddingInlineEnd: padEnd.current + width } : given.style,
       onFocus: (e: FocusEvent<E>) => {
-        if (!focused) padEnd.current = Number.parseFloat(getComputedStyle(e.currentTarget).paddingInlineEnd) || 0
-        setFocused(true)
-        if (deferred.current) {
-          deferred.current = null
-          return
-        }
-        handlers.current.onFocus?.(e)
+        if (!assist.focused) padEnd.current = Number.parseFloat(getComputedStyle(e.currentTarget).paddingInlineEnd) || 0
+        assist.onFocus(e)
       },
       onBlur: (e: FocusEvent<E>) => {
         const f = e.currentTarget
         kept.current = { start: f.selectionStart ?? 0, end: f.selectionEnd ?? 0 }
-        if (assist.staysOn(e.relatedTarget)) {
-          deferred.current = e
-          return
-        }
-        setFocused(false)
-        handlers.current.onBlur?.(e)
+        assist.onBlur(e)
       },
       onKeyDown: (e: KeyboardEvent<E>) => {
         if (assist.onKeyDown(e)) return
-        handlers.current.onKeyDown?.(e)
+        given.onKeyDown?.(e)
+      },
+      onKeyUp: (e: KeyboardEvent<E>) => {
+        given.onKeyUp?.(e)
+        assist.onCaret()
+      },
+      onPointerUp: (e: PointerEvent<E>) => {
+        given.onPointerUp?.(e)
+        assist.onCaret()
       },
       onInput: (e: Parameters<NonNullable<FieldHandlers<E>["onInput"]>>[0]) => {
-        handlers.current.onInput?.(e)
+        given.onInput?.(e)
         if (assists) assist.refresh()
       },
     },
     overlay: (
       <>
         {count > 0 && target ? (
-          <AssistButtons field={target.element} width={width}>
+          <AssistButtons target={target} width={width}>
             {assist.buttons}
           </AssistButtons>
         ) : null}
@@ -170,26 +154,37 @@ function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assis
 // 補助を開くボタン 1 つの幅（px）
 const BUTTON_WIDTH = 20
 
-// 補助を開くボタンの並び（幅 width）: 入力Form の右の端の内側（上寄せ）に、窓の上に重ねて出す
-function AssistButtons({ field, width, children }: { field: HTMLElement; width: number; children: ReactNode }) {
-  const [at, setAt] = useState<DOMRect>(() => field.getBoundingClientRect())
+// 入力Form の中の、枠とスクロールバーを除いた右の端と上の端（画面の上の位置）
+const placeOf = (field: HTMLElement) => {
+  const r = field.getBoundingClientRect()
+  return { right: r.left + field.clientLeft + field.clientWidth, top: r.top + field.clientTop, height: r.height }
+}
+
+// 補助を開くボタンの並び（幅 width）: 入力Form の右の端の内側（スクロールバーの左。上寄せ）に、窓の上に重ねて出す。その入力Form の補助と名乗る
+function AssistButtons({ target, width, children }: { target: TextTarget; width: number; children: ReactNode }) {
+  const field = target.element
+  const box = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState(() => placeOf(field))
   useLayoutEffect(() => {
-    const move = () => setAt(field.getBoundingClientRect())
+    const move = () => setAt(placeOf(field))
     move()
     const observer = new ResizeObserver(move)
     observer.observe(field)
     window.addEventListener("scroll", move, true)
     window.addEventListener("resize", move)
+    const unbind = box.current ? bindAssistArea(box.current, target.key) : undefined
     return () => {
       observer.disconnect()
       window.removeEventListener("scroll", move, true)
       window.removeEventListener("resize", move)
+      unbind?.()
     }
-  }, [field])
+  }, [field, target.key])
   return createPortal(
     <div
+      ref={box}
       className={styles.buttons}
-      style={{ left: at.right - width - 2, top: at.top, width, height: Math.min(at.height, 28) }}
+      style={{ left: at.right - width, top: at.top, width, height: Math.min(at.height, 28) }}
     >
       {children}
     </div>,
