@@ -2,8 +2,10 @@
 // 伝言の吹き出しを押すと、文だけを見せる（書く所もボタンも無い）。コントロールセンターは利用者の札でなくビジターの札で、郵便箱の画面と歯車が無く、場所が郵便箱を名指してもプロジェクトを出す。
 // ワークルームの一覧は、部屋の名前だけ（鳥も空室・空きも出さない）
 import { bookScreenUrl, CONTROL_CENTER_URL, expect, test } from "./fixtures"
+import { aiPerform } from "./helpers/ai"
 import { writeNote } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
+import { storedRecords } from "./helpers/stored"
 
 test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、伝言は文だけ見せ、コントロールセンターに郵便箱と歯車が無い", async ({
   page,
@@ -66,4 +68,20 @@ test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、
   await expect(room).toBeVisible()
   await expect(room.locator("[data-asleep], [data-preparing]")).toHaveCount(0)
   for (const text of ["（空室）", "（空き）"]) await expect(room.getByText(text)).toHaveCount(0)
+})
+
+test("ビジターの窓のタスクボードは、ストーリーの地図にストーリーを見せ、足すボタンを出さない", async ({
+  page,
+  newVisitorPage,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const project = (await storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project"))[0]!
+  const story = { action: "@matomezu/taskboard:story-add", args: { project: project.id, name: "ログイン" } }
+  expect((await aiPerform(page, story)).ok).toBe(true)
+  const v = await newVisitorPage()
+  await v.goto(CONTROL_CENTER_URL)
+  await expect(v.getByText("ログイン")).toBeVisible()
+  await expect(v.getByRole("button", { name: "プロジェクトボード" })).toBeVisible()
+  await expect(v.getByRole("button", { name: "ストーリー", exact: true })).toHaveCount(0)
 })
