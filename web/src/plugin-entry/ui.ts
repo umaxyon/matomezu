@@ -37,6 +37,7 @@ export {
   ColorPicker,
   Confirm,
   ControlCenterMaximizeScope,
+  CopyButton,
   type CornerStatusProps,
   CrownIcon,
   controlClass,

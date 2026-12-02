@@ -1,7 +1,9 @@
 // 画面がブラウザの窓に頼む物（ホストクライアントがインスタンスに渡した口）を、見た目から使うフック
 
 import { useEffect, useState } from "react"
+import { useMessages } from "../../../ui/i18n"
 import { useInstance } from "../../../ui/store-context"
+import { kit } from "../kit"
 
 // ブラウザのクリップボードに文字を書く関数。書けなければ投げる
 export function useCopyText(): (text: string) => Promise<void> {
@@ -11,8 +13,11 @@ export function useCopyText(): (text: string) => Promise<void> {
 // 写した結果を見せる間（ミリ秒）
 const COPIED_MS = 1500
 
-// ［コピー］のボタンの字を替える物: copy(text) でクリップボードに書き、copied は COPIED_MS の間だけ、書けたか（done）書けなかったか（failed）。ほかは none
-export function useCopied(): { copied: "none" | "done" | "failed"; copy: (text: string) => void } {
+const COPY_LABELS = { none: "Copy", done: "Copied", failed: "Could not copy" } as const
+
+// ［コピー］のボタンの字を替える物: copy(text) でクリップボードに書き、copied は COPIED_MS の間だけ、書けたか（done）書けなかったか（failed）。ほかは none。label は copied に合うボタンの字
+export function useCopied(): { copied: "none" | "done" | "failed"; copy: (text: string) => void; label: string } {
+  const t = useMessages(kit)
   const copyText = useCopyText()
   const [copied, setCopied] = useState<"none" | "done" | "failed">("none")
   useEffect(() => {
@@ -25,7 +30,7 @@ export function useCopied(): { copied: "none" | "done" | "failed"; copy: (text: 
       () => setCopied("done"),
       () => setCopied("failed"),
     )
-  return { copied, copy }
+  return { copied, copy, label: t(COPY_LABELS[copied]) }
 }
 
 // 利用者が端末で打つ matomezu の名前（Windows で npm から入れたなら matomezu.cmd。matomezu.ps1 は PowerShell の既定で止まる）

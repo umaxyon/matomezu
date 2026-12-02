@@ -16,7 +16,8 @@ import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base
 import { MAIL } from "../../../../web/src/plugins/base/mail"
 import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
-import { SCRAP_BOX, scrapOf } from "../../../../web/src/plugins/page-types/question/question"
+import { MAX_SNIPPETS } from "../../../../web/src/plugins/page-types/question/fields"
+import { SCRAP_BOX, scrapOf, snippetsOf } from "../../../../web/src/plugins/page-types/question/question"
 import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
 import { sequence } from "../../../support"
@@ -274,6 +275,30 @@ test("クエスチョンのページは page-add では AI も作れず（作る
       { page: asked.pages[0] },
     ).ok,
   ).toBe(false)
+})
+
+test("スニペットは文字どおりに持つ（行頭の空白も文字どおりの \\n も保つ）。空白だけの文と 6 つ以上は断り、page-update で替え、null で外す", () => {
+  const { act, ai, book } = world()
+  const line = '  console.log("a\\nb")'
+  const asked = act(ai, ASK, {
+    title: "相談",
+    questions: [{ ...NAME, snippets: [{ text: line, label: "Console に貼る 1 行" }, { text: "ls" }] }],
+  }).result as { book: string; pages: [string] }
+  const page = () => {
+    const found = findPage(book(asked.book), asked.pages[0])
+    if (found === NO_PAGE) throw new Error("no page")
+    return found.page
+  }
+  expect(snippetsOf(page())).toEqual([{ text: line, label: "Console に貼る 1 行" }, { text: "ls" }])
+  expect(act(ai, ASK, { title: "空", questions: [{ ...NAME, snippets: [{ text: " \n " }] }] }).ok).toBe(false)
+  const many = Array.from({ length: MAX_SNIPPETS + 1 }, (_, i) => ({ text: `${i}` }))
+  expect(act(ai, ASK, { title: "多い", questions: [{ ...NAME, snippets: many }] }).ok).toBe(false)
+  const update = (snippets: unknown) =>
+    act(ai, "@matomezu/base:page-update", { fields: { snippets } }, { page: asked.pages[0] })
+  expect(update([{ text: "pwd" }]).ok).toBe(true)
+  expect(snippetsOf(page())).toEqual([{ text: "pwd" }])
+  expect(update(null).ok).toBe(true)
+  expect(snippetsOf(page())).toEqual([])
 })
 
 test("答えている途中のクエスチョンが在るワーカーブックは、ワークルームを消しても消えず、きっかけの操作ごと断る。決着すれば消せる", () => {
