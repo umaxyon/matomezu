@@ -9,7 +9,7 @@ import { Dialog } from "../dialog-host/Dialog"
 import { controlClass, Field, Form } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
-import type { NewPageDialogArgs } from "."
+import type { NewPageDialogArgs } from "./commands"
 import { usePaperControls } from "./PaperControls"
 import { type NewPage, NO_LINEUP, useNewPage } from "./useNewPage"
 

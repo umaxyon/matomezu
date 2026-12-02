@@ -10,9 +10,10 @@ import type { ContextMenuRow } from "../../../ui/plugin"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { pageFolderFor } from "../library/entries"
+import { PAGE_NEW, PAGE_NEW_IN_FOLDER } from "../pages"
+import { FileIcon } from "../pages/FileIcon"
 import { PAGE_ADD } from "../pages/page-add"
-import { ADD_PAGE_MENU, PAGE_NEW, PAGE_NEW_IN_FOLDER } from "."
-import { FileIcon } from "./FileIcon"
+import { ADD_PAGE_MENU } from "."
 import styles from "./PageTabs.module.css"
 
 // メニューに並べるタイプの id: 開いているページのタイプ first を先頭に、ほかは機能台帳の順

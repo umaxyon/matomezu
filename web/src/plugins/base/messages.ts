@@ -23,7 +23,8 @@ import { MINIMAP_MESSAGES } from "./minimap/messages"
 import { NOTE_MESSAGES } from "./note/messages"
 import { OPEN_GUIDE_MESSAGES } from "./open-guide/messages"
 import { OUTBOX_MESSAGES } from "./outbox/messages"
-import { PAGE_MESSAGES } from "./page-tabs/messages"
+import { PAGE_TABS_MESSAGES } from "./page-tabs/messages"
+import { PAGE_MESSAGES } from "./pages/messages"
 import { PARTICIPANT_MESSAGES } from "./participant/messages"
 import { PRINT_PREVIEW_MESSAGES } from "./print-preview/messages"
 import { RECORD_OPEN_MESSAGES } from "./record-open/messages"
@@ -65,6 +66,7 @@ export const BASE_MESSAGES = joinMessages(
   BOOK_NEW_MESSAGES,
   LIBRARY_MESSAGES,
   PAGE_MESSAGES,
+  PAGE_TABS_MESSAGES,
   LOCK_MESSAGES,
   PRINT_PREVIEW_MESSAGES,
   NOTE_MESSAGES,

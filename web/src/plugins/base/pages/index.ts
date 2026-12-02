@@ -1,9 +1,32 @@
 // ページとバインダ: ブックの並びのページとバインダを足す・動かす・消す・変える・複製するアクションと、参照エントリを置く・消すアクションと、ページのフィールド・ページの問題・可変ページのノーマライズステップ。
-// ページタブ・ページ一覧・ダイアログとそれを開くコマンドは page-tabs/
+// ページ・バインダ・参照エントリを作る・開く・変える・消すコマンドと、そのダイアログ（commands.ts）。ページタブとページ一覧は page-tabs/
 export { addPageIn } from "./add-page"
 export { BINDER_DUPLICATE, BINDER_MOVE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
+export {
+  BINDER_DELETE,
+  BINDER_DELETE_DIALOG,
+  BINDER_DUPLICATE_COMMAND,
+  BINDER_OPEN,
+  BINDER_SETTINGS,
+  BINDER_SETTINGS_DIALOG,
+  BINDER_SETTINGS_OPENED,
+  NEW_PAGE_DIALOG,
+  PAGE_ADD_AFTER,
+  PAGE_DELETE,
+  PAGE_DELETE_DIALOG,
+  PAGE_DUPLICATE_COMMAND,
+  PAGE_NEW,
+  PAGE_NEW_IN_FOLDER,
+  PAGE_OPEN,
+  PAGE_SETTINGS,
+  PAGE_SETTINGS_DIALOG,
+  PAGE_SETTINGS_OF,
+  REFERENCE_DELETE,
+  REFERENCE_OPEN,
+  REFERENCE_SOURCE,
+} from "./commands"
 export { CANNOT_WRITE, type NewPageArgs, type NewPageResult, PAGE_ADD, pageAddedTo } from "./page-add"
-export { PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-duplicate"
+export { PAGE_DUPLICATE } from "./page-duplicate"
 export { type PageFieldsWay, pageFieldsWay } from "./page-fields"
 export { PAGE_MOVE } from "./page-move"
 export type { PageProblem } from "./page-problems"
