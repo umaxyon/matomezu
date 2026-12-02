@@ -545,7 +545,7 @@ export interface LibraryRows {
   unreadableBooks?: readonly Warning[]
 }
 
-// 行を今の機能台帳で読んだ物: 書庫の表 library と、読めないブックの warning・読めるブックの中の問題（core/book.ts の readLibrary）と、読めない物のフォルダの直下の物
+// 行を今の機能台帳で読んだ物: 書庫の表 library と、読めないブックの warning・読めるブックの中の問題（core/book-read.ts の readLibrary）と、読めない物のフォルダの直下の物
 export interface LibraryLoaded {
   library: Library
   warnings: readonly Warning[]
