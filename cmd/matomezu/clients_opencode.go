@@ -44,7 +44,7 @@ type opencodeHookCmd struct {
 	Model  opencodeModelCmd  `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
 }
 
-// opencodePromptCmd は、ターンの始まりのフック。--host は渡さない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
+// opencodePromptCmd は、ターンの始まりのフック。AI のプログラムのプロセス id は添えない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
 type opencodePromptCmd struct {
 	Woken bool `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
 }
@@ -62,7 +62,7 @@ func (c opencodePromptCmd) Run(call partCall) error {
 
 type opencodeModelCmd struct{}
 
-// Run は、会話のモデルを知らせる（--host は opencodePromptCmd と同じ理由で渡さない）
+// Run は、会話のモデルを知らせる（AI のプログラムのプロセス id は、opencodePromptCmd と同じ理由で添えない）
 func (opencodeModelCmd) Run() error {
 	hookModel(stdinHook())
 	return nil

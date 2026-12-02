@@ -1,4 +1,5 @@
-// Package program は、opencode のプラグイン（npm のパッケージ matomezu-opencode）の入れ方・外し方のうち、opencode に依る所。
+// Package program は、opencode のプラグイン（npm のパッケージ matomezu-opencode）の入れ方・外し方と、プラグインが matomezu を起動するときの、
+// opencode の事情（matomezu opencode の中身のうち、opencode に依る所）。
 package program
 
 import (
