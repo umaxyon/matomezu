@@ -1,4 +1,4 @@
-// 入力補助パネル（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（base のコマンド text-assist-open）で補助を開き、
+// 入力補助パネル（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（補助を足すプラグインが textAssistCommand で作ったコマンド）で補助を開き、
 // パネルから挿した字はキャレットの所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の入力サジェストは ↓・Enter で選び、前の字を置き換える
 
 import { afterEach, expect, test } from "bun:test"
@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { textAssistCommand } from "../../../web/src/plugins/base"
 import { focusedTextTarget, NO_TEXT_TARGET, widenedBy } from "../../../web/src/plugins/base/text/text-target"
 import {
   defineTextAssist,
@@ -51,17 +52,11 @@ function SmilePanel({ target, close }: TextAssistPanelProps) {
   )
 }
 
+// 補助を足すプラグインは、textAssistCommand で自分のコマンドを作り、そこにキーを結ぶ（追加プラグインとして足すので、ほかのコマンドには結べない）
+const SMILE_OPEN = kit.defineScreenCommand({ id: "smile-open", title: "Smile", ...textAssistCommand(ASSIST) })
 const plugin = kit.plugin({
-  keys: [
-    kit.defineKey({
-      id: "smile",
-      key: "Mod+;",
-      command: "@matomezu/base:text-assist-open",
-      scope: "text",
-      args: { assist: ASSIST },
-      title: "Smile",
-    }),
-  ],
+  commands: [SMILE_OPEN],
+  keys: [kit.defineKey({ id: "smile", key: "Mod+;", command: SMILE_OPEN.id as never, scope: "text" })],
 })
 const ui = definePluginUi(plugin, {
   widgets: [
@@ -112,9 +107,10 @@ function setup() {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
-    plugins: [...BUILTIN_UI, ui],
+    plugins: [...BUILTIN_UI],
     partial: true,
   })
+  store.use([ui])
   const blurs: string[] = []
   render(
     <MatomezuProvider instance={store} layout={layout as never}>
@@ -183,7 +179,7 @@ test("パネルに焦点があるときに補助を開くボタンへ焦点が�
   expect(blurs).toEqual([])
 })
 
-test("text-assist-open は、もう一度行うと閉じる。焦点に入力Form が無ければ出さない", () => {
+test("textAssistCommand で作ったコマンドは、もう一度行うと閉じる。焦点に入力Form が無ければ出さない", () => {
   const { field } = setup()
   fireEvent.keyDown(document.body, { key: ";", code: "Semicolon", ctrlKey: true })
   expect(screen.queryByLabelText("探す")).toBeNull()
@@ -234,9 +230,10 @@ test("見たまま編集の入力Form（RichInput）も、Mod+; でパネルを�
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
-    plugins: [...BUILTIN_UI, ui],
+    plugins: [...BUILTIN_UI],
     partial: true,
   })
+  store.use([ui])
   const blurs: string[] = []
   const values: string[] = []
   render(
