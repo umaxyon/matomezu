@@ -9,14 +9,14 @@ import { WARNINGS, type WarningCode } from "../core/warnings"
 import type {
   BrowserCode,
   BrowserListed,
-  Build,
   EnabledPlugin,
   HostPeers,
   HostStatus,
   PendingMessage,
   PluginProblems,
   UpdateStatus,
-} from "../store/state"
+} from "../store/host-state"
+import type { Build } from "../store/state"
 
 const SHOW_AT = { stage: z.string().optional(), split: z.boolean().optional() }
 export const ShowSchema = z.discriminatedUnion("to", [

@@ -23,18 +23,14 @@ import type { Warning } from "../core/warnings"
 import type {
   BrowserCode,
   BrowserListed,
-  Build,
-  ContextUse,
-  ForeignChange,
   HostPeers,
   HostPlugins,
   HostRequest,
   HostStatus,
-  MatomezuInstance,
-  ParticipantLive,
   PendingMessage,
   UpdateStatus,
-} from "../store/state"
+} from "../store/host-state"
+import type { Build, ContextUse, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
 import { builtinFileUrl, pluginFileReader } from "./plugin-files"

@@ -6,7 +6,7 @@
 import { useState } from "react"
 import { BROKEN } from "../../../core/folders"
 import { currentScreen } from "../../../core/window"
-import type { UnmetDependency } from "../../../store/state"
+import type { UnmetDependency } from "../../../store/host-state"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
