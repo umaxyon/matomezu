@@ -196,7 +196,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 		t.Fatal("b cannot be asked")
 	}
 	post := func(env Envelope) int {
-		resp, err := c.Post(base+"/peer/v1/message", "application/json", bytes.NewReader(mustJSON(env)))
+		resp, err := c.Post(base+peer.MessagePath, "application/json", bytes.NewReader(mustJSON(env)))
 		if err != nil {
 			t.Fatal(err)
 		}

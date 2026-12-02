@@ -515,6 +515,9 @@ func (h *Hub) deliverHost(e hostEnvelope) {
 	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: hostLine(e.text)})
 }
 
+// noticeHead は、matomezu が AI に届ける文の頭（起こす知らせ・常駐メッセージ・キャンセルの知らせ・リフレッシュリクエストの文など）
+const noticeHead = "matomezu: "
+
 // hostLine は、常駐メッセージの届く 1 行。本文は JSON の文字列にして包む（本文の中の偽の知らせの行と見分けるため。本文はプラグインが書く）
 func hostLine(text string) string {
 	return noticeHead + quote(text)

@@ -27,10 +27,13 @@ func (r *recent[V]) put(k string, v V) {
 // trim は、spare に当たらない覚えが max 件を超えていたら、それを古い物から忘れる（spare が nil なら全部を数える）
 func (r *recent[V]) trim(max int, spare func(k string, v V) bool) {
 	spared := func(k string) bool { return spare != nil && spare(k, r.byKey[k]) }
-	n := 0
-	for _, k := range r.order {
-		if !spared(k) {
-			n++
+	n := len(r.order)
+	if spare != nil {
+		n = 0
+		for _, k := range r.order {
+			if !spared(k) {
+				n++
+			}
 		}
 	}
 	for i := 0; n > max && i < len(r.order); {
