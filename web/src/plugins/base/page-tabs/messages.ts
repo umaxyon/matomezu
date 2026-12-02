@@ -48,9 +48,9 @@ export const PAGE_MESSAGES = defineMessages({
     en: "The {type} and its pages will be deleted",
     ja: "{type}と中のページが消えます",
   },
-  "The question is deleted with its answers and cannot be undone": {
-    en: "The question is deleted with its answers and cannot be undone",
-    ja: "クエスチョンは答えごと消え、元に戻せません",
+  "Deletes pages that undo cannot bring back": {
+    en: "Deletes pages that undo cannot bring back",
+    ja: "元に戻すで戻せないページも消えます",
   },
   "Page {n}": { en: "Page {n}", ja: "ページ {n}" },
   Untitled: { en: "Untitled", ja: "（無題）" },

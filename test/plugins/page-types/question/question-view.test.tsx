@@ -109,10 +109,10 @@ test("問いの並びは、答えた問いに ✓ を付け、答えている間
   expect(row("配置").getAttribute("aria-current")).toBeNull()
 })
 
-test("クエスチョンを消すダイアログは、答えごと消えて元に戻せないと添える", () => {
+test("クエスチョンを消すダイアログは、元に戻すで戻せないページも消えると添える", () => {
   const { open } = setup({})
   open("q1")
-  expect(screen.getByText("クエスチョンは答えごと消え、元に戻せません")).toBeTruthy()
+  expect(screen.getByText("元に戻すで戻せないページも消えます")).toBeTruthy()
 })
 
 test("クエスチョンのページを 1 枚だけ消すダイアログは、削除を押せない", () => {

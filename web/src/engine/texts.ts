@@ -9,6 +9,7 @@ import { langOf, restoreSettings } from "../core/settings"
 import { WARNINGS, warning, warningText } from "../core/warnings"
 import {
   handoffDueIn,
+  isChosenAdminWorkroomIn,
   JOINED_MESSAGE,
   leftTitleIn,
   myWorkdeskIn,
@@ -29,15 +30,10 @@ export function joinedText(of: Assembled, settings: string, workroom: string): s
   )
 }
 
-// engine.ts の matomezuIsAdminWorkroom の中身: ワークルーム（id）が、このホストの管理者のワークルームか（レコードはホストの読み口から引く）
-export function isAdminWorkroom(of: Assembled, workroom: string): boolean {
+// engine.ts の matomezuIsChosenAdminWorkroom の中身: ワークルーム（id）が、利用者が選んだ管理者のワークルームか（isChosenAdminWorkroomIn。レコードはホストの読み口から引く）
+export function isChosenAdminWorkroom(of: Assembled, workroom: string): boolean {
   const source = hostSource({}) ?? sourceOf({})
-  return readerOf(of.catalog.core, source, [READS_ADMIN.subject])
-    .find(READS_ADMIN.subject, [])
-    .some(m => {
-      const mark = m as { workroom?: unknown; by?: unknown }
-      return mark.workroom === workroom && mark.by === "user"
-    })
+  return isChosenAdminWorkroomIn(readerOf(of.catalog.core, source, [READS_ADMIN.subject]), workroom)
 }
 
 // engine.ts の matomezuWorkTitle の中身: ワークルーム（id と名前）に参加しているセッションの作業名（WorkTitle の JSON）。レコードはホストの読み口から引く

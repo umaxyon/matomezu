@@ -1,22 +1,21 @@
 // 参加者・ワークルーム・管理者の印: 参加者リストのデータ（対象の定義。レコード）。
 // ワークルームは名前・鳥・配色を持つ独立したデータ（id は振り直さない）。空室は、入っている参加者がいないワークルーム（ワークルームの側には持たない）。
 // 参加者は AI のセッションが入る記録で、要求中（requested）か、受け入れ済みでワークルームに入っている（joined。そのワークルームの id を持つ）。
-// 管理者の印は全体に 1 つ（id は "admin"。ワークルームの id か "none"）。アクションは READS_ADMIN と READS_WORKROOM_KEYS で読み、adminWorkroom・isAdminActor で引く。
+// 管理者の印（admin-mark.ts）は全体に 1 つ（id は "admin"。ワークルームの id か "none"）。アクションは READS_ADMIN と READS_WORKROOM_KEYS で読み、adminWorkroom・isAdminActor で引く。
 // 指す先のワークルームが無ければ「無い」として読む。書き換えるのは、管理者がいないときにワーカーを受け入れる participant-accept だけ。
 // 要求する participant-request は AI も行え、ほかは利用者だけ。要求中の参加者は、受け入れる participant-accept・断る participant-decline・キャンセルする participant-cancel で終わる
 // （断りとキャンセルは AI への知らせが違う。キャンセルは、言われたら頼み直してよい）。participant-accept は、入るワークルームを作る・いる参加者を外す・捨てるワークルームを消す・
 // 管理者がいなければ入れたワークルームを管理者にする、まで 1 つのアクションで行う。
 // workroom-remove も、いる参加者を一緒に外す。外す参加者は id で渡し、渡した参加者がそのワークルームにいるときだけ外す（生きているかは、ダイアログが見る）
 import { z } from "zod"
-import { type Actor, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
-import type { ActionContext, RecordRead } from "../../../core/def/action"
+import type { ActionContext } from "../../../core/def/action"
 import { PARTICIPANT_STATES } from "../../../core/def/subject"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
 import { keyRowsIn } from "../utils/key-rows"
-import { adminRoomOf } from "./rows"
+import { ADMIN_MARK, READS_ADMIN } from "./admin-mark"
 import { WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 
 export { WORKROOM, WORKROOM_NAME_MAX }
@@ -84,32 +83,19 @@ export const PARTICIPANT = kit.defineSubject({
   },
 })
 
-export const ADMIN_MARK = kit.defineSubject({
-  id: "admin-mark",
-  title: "adminMark",
-  aiDescription:
-    "The administrator's mark: which workroom is the administrator (the id, or none). There is one, with the id admin.",
-  // id は "admin"（admin-set が作る）。by は、利用者が王冠で選んだか（user）、受け入れで自動に付いたか（auto）。無い物は auto と同じに扱う
-  record: z.strictObject({
-    id: z.string().min(1),
-    workroom: z.string().min(1),
-    by: z.enum(["user", "auto"]).optional(),
-  }),
-  refers: a => (a.workroom === "none" ? [] : [{ subject: WORKROOM.id, id: a.workroom }]),
-})
-
 // 参加を利用者に伝える文の鍵（常駐がUserPromptSubmit のフックで使う）
 export const JOINED_MESSAGE = kit.message("Joined matomezu. Workroom name: {name}")
 
 export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom } from "./activity"
+export { ADMIN_MARK, adminWorkroom, isAdminActor, isChosenAdminWorkroomIn, READS_ADMIN } from "./admin-mark"
 export { myWorkdeskIn } from "./my-workdesk"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
-export { REFRESH_REQUEST_ID } from "./refresh-request-id"
 export { FOLLOW_HANDOFF_GONE, FOLLOW_WORK_CHANGED } from "./work-change"
 export { leftTitleIn, SESSION_RENAME, workTitleIn } from "./work-title"
-export { type FoundWorkerBook, NO_WORKER_BOOK, WORKER_BOOK, workerBookReadsOf } from "./worker-book"
+export { type FoundWorkerBook, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
 export { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK, WORK_SUBJECTS_CHECK } from "./worker-book-follow"
+export { WORKER_BOOK } from "./worker-book-permission"
 export { WORKER_PAGE_ADD, type WorkerBookEdit, withWorkerBook } from "./worker-page-add"
 export { WORKER_PAGE_TITLE } from "./worker-page-title"
 
@@ -434,30 +420,6 @@ export const ADMIN_SET = kit.defineAction({
     return { next: { id: "admin", workroom: args.workroom, by: "user" }, result: {} }
   },
 })
-// 管理者の印を読むアクションが reads に足す物（印は全体に 1 件）
-export const READS_ADMIN: RecordRead = { subject: ADMIN_MARK.id, where: [] }
-
-// 管理者のワークルームの id（印が無い・none・指す先のワークルームが無ければ NO_WORKROOM。決め方は adminRoomOf）。
-// ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
-export function adminWorkroom(ctx: Pick<ActionContext, "records" | "keys">): string {
-  const mark = Object.values(ctx.records?.[ADMIN_MARK.id] ?? {}).flatMap(m => {
-    const read = ADMIN_MARK.record.safeParse(m)
-    return read.success ? [read.data] : []
-  })[0]
-  return (
-    adminRoomOf(
-      mark,
-      Object.keys(ctx.keys?.[WORKROOM.id] ?? {}).map(id => ({ id })),
-    ) ?? NO_WORKROOM
-  )
-}
-
-// actor が、管理者のワークルーム（adminWorkroom）に入っている AI か。ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
-export function isAdminActor(actor: Actor, ctx: Pick<ActionContext, "records" | "keys">): boolean {
-  const id = workroomOfActor(actor)
-  return id !== NO_WORKROOM && adminWorkroom(ctx) === id
-}
-
 export { PARTICIPANT_ALIVE } from "./alive"
 export {
   CONTEXT_SCALE,
