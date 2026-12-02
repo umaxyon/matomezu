@@ -1,4 +1,4 @@
-// 書庫の画面が描く物（base/library/outline.ts）: フォルダの直下の行・パンくず・行を開いたときの行き先
+// 書庫の画面が描く物（base/library/outline.ts・tree.ts・open-target.ts）: フォルダの直下の行・パンくず・行を開いたときの行き先
 
 import { expect, test } from "bun:test"
 import { BROKEN, FIRST, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
@@ -7,24 +7,28 @@ import { restorePlanOf, SAME_TITLE } from "../../../web/src/plugins/base/library
 import { FOLDER_CREATE } from "../../../web/src/plugins/base/library/entry-move"
 import {
   entryPlaceOf,
-  movedPlacesOf,
   NO_LIBRARY_PLACE,
-  NO_TYPE,
   NOT_OPENED,
-  NOT_UNFOLDABLE,
-  openedFolderOf,
   openTargetOf,
-  pathTo,
+} from "../../../web/src/plugins/base/library/open-target"
+import {
+  movedPlacesOf,
+  NO_TYPE,
   placeIdOf,
   rowsIn,
-  shownFoldersOf,
-  tabStopOf,
   trashRowsOf,
-  treeCurrentOf,
-  treeRowsOf,
   unreadableRowsOf,
 } from "../../../web/src/plugins/base/library/outline"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
+import {
+  NOT_UNFOLDABLE,
+  openedFolderOf,
+  pathTo,
+  shownFoldersOf,
+  tabStopOf,
+  treeCurrentOf,
+  treeRowsOf,
+} from "../../../web/src/plugins/base/library/tree"
 import { NO_DESKS } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { entriesIn } from "../../../web/src/plugins/base/utils/entries-in"
 import { DRAWING, drawingPage, testBinder } from "../../lineup"

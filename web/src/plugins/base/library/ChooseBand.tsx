@@ -7,9 +7,10 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
+import type { Choosing } from "./choosing"
 import { useNameOf, useReadNaming } from "./hooks"
 import styles from "./LibraryView.module.css"
-import { type Choosing, NO_TITLE } from "./outline"
+import { NO_TITLE } from "./outline"
 import { LIBRARY_CHOOSE_CANCEL } from "./screen"
 
 export function ChooseBand({ choosing }: { choosing: Choosing }) {

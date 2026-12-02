@@ -1,4 +1,4 @@
-// 許可スコープ（core/def/action.ts の scopeOf・pageScopeOf・libraryScopeOf）: アクションの宣言から、引数での所と、一覧が対象なら変えるブックとブックを作るかを出す
+// 許可スコープ（core/def/permission-scope.ts の scopeOf・pageScopeOf・libraryScopeOf）: アクションの宣言から、引数での所と、一覧が対象なら変えるブックとブックを作るかを出す
 import { expect, test } from "bun:test"
 import { libraryScopeOf, pageScopeOf, scopeOf } from "../../web/src/core/def/permission-scope"
 
