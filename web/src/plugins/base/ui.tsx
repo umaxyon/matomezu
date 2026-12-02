@@ -217,8 +217,10 @@ export {
 export {
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
+  type MarkdownRead,
   markdownDocumentOnSkin,
   useMarkdownDocument,
+  useMarkdownRead,
 } from "./markdown/ui"
 export { KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
@@ -267,6 +269,9 @@ export {
 export { type FileDrop, ScrapForm, ScrapView, type ScrapViewProps, useFileDrop, useFilePasteAt } from "./scrap/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
+  type AnchorText,
+  NO_CARET,
+  NO_SPAN,
   NOT_AWAY,
   type Revealable,
   Stand,
@@ -274,6 +279,7 @@ export {
   type StandSide,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorTextRef,
   useRevealable,
   useStandAway,
 } from "./stand/ui"
@@ -332,7 +338,6 @@ export type { SearchHit } from "./search/ui"
 export {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
-  useHighlightRanges,
   useSearchHits,
   useSearchPick,
 } from "./search/ui"

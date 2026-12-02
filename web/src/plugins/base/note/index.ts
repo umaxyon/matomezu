@@ -3,15 +3,26 @@
 // AI が読んだかは readAt（AI が読んだ時点）で持ち、利用者が文か付ける先を変えると未読に戻る。
 // 読まれたあと、利用者トリガートークがあると会話の時点 talkedAt を持ち、そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
 // ロック中のブックにも付けられる（ロックはアノテーションを止めない）
-// 鳥の道具が呼ぶコマンド tell-ai（押した物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
+// 鳥の道具が呼ぶコマンド tell-ai（押した物・選んだ字・囲んだ物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
 
 import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
-import type { Anchors, Annotation } from "../../../core/annotation"
+import {
+  type Anchor,
+  type Anchors,
+  type Annotation,
+  anchorsOf,
+  isIdAnchor,
+  NO_ANCHORS,
+  textField,
+} from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import type { ItemPage } from "../../../core/placed"
+import { GONE } from "../../../core/text-span"
 import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { MARK_ADD } from "../mark"
+import { carrySpan } from "../stand/anchor-text"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 import { hasOpenedPage } from "../utils/opened-page"
@@ -189,10 +200,19 @@ export const NOTE_REMOVE = kit.defineAction({
 export { NOTE_EXPIRY } from "./expiry"
 
 // 近くのスタンドで書いている伝言（ステージごと。ブックのデータには入れない）: 開いたページ page と、何を開いているか note。
-// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text を持ち、
+// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text と、
+// スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
 // 付けた伝言は、書き直している文 text（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
 export type NoteStandState =
-  | { page: string; note: typeof NEW_NOTE; anchors: Anchors; workroom: string; text: string; landed?: string }
+  | {
+      page: string
+      note: typeof NEW_NOTE
+      anchors: Anchors
+      texts: Readonly<Record<string, string>>
+      workroom: string
+      text: string
+      landed?: string
+    }
   | { page: string; note: string; text?: string }
 export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "stage" })
 
@@ -206,8 +226,8 @@ export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note
 export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandState, { note: typeof NEW_NOTE }> =>
   stand.note === NEW_NOTE
 
-// 伝言のコマンド: 押した物（アンカーの付いた物）のそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。鳥の道具のレイヤーが押した物で呼ぶ。
-// 付ける先は押した物だけ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
+// 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
+// 鳥の道具のレイヤーと、物の右クリックのメニューが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
 // ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
 const lastRecipient = (ctx: CommandContext): string => {
   const last = ctx.pluginState(NOTE_LAST_RECIPIENT)
@@ -218,13 +238,20 @@ export const TELL_AI = kit.defineCommand({
   id: "tell-ai",
   title: "Tell AI",
   performs: [NOTE_ADD.id, MARK_ADD.id],
-  run: (ctx, a, anchor: string) => {
+  run: (ctx, a, anchor: Anchor | readonly Anchor[]) => {
     if (ctx.page === NO_PAGE) return
     const page = ctx.page.id
+    const anchors = anchorsOf(Array.isArray(anchor) ? [...(anchor as readonly Anchor[])] : [anchor as Anchor])
+    if (anchors === NO_ANCHORS) return
+    const opened = ctx.page
+    const texts = Object.fromEntries(
+      anchors.flatMap(x => (isIdAnchor(x) ? [] : [[x.field, textField(opened, x.field)]])),
+    )
     a.updatePluginState(NOTE_STAND, () => ({
       page,
       note: NEW_NOTE,
-      anchors: [anchor],
+      anchors,
+      texts,
       workroom: lastRecipient(ctx),
       text: "",
     }))
@@ -232,7 +259,7 @@ export const TELL_AI = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// 鳥の道具: 押した物 1 つのそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
+// 鳥の道具: 押した物 1 つ（字なら選んだ字、四角で囲めば囲んだ物）のそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
 // 組に入れるのは、道具を使うプレゼンテーションのプラグイン。伝言もマークも付けられなければ使えない
 export const BIRD_TOOL = kit.defineTool({ id: "bird", title: "Bird tool", performs: [NOTE_ADD.id, MARK_ADD.id] })
 
@@ -249,18 +276,31 @@ export const NOTE_OPEN = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）。
-// 新しく書く伝言は、文が書けていて、送り先を選んでいれば付ける。付けた伝言は、文が書けていて変わったら再送する
+// 新しく書く伝言 stand の付ける先を、ページ page の今の字の位置にした物（選んだときから字が変わっていればスパンを写す。選んだ字が無くなっていれば GONE）
+export function newNoteAnchors(stand: NewNoteState, page: ItemPage): Anchors | typeof GONE {
+  const now = stand.anchors.map(x =>
+    isIdAnchor(x) ? x : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
+  )
+  return now.includes(GONE) ? GONE : (now as Anchors)
+}
+
+type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
+
+// スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ。
+// 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて変わったら再送する
 export function noteSendOf(
   stand: NoteStandState,
   note: Annotation | undefined,
+  page: ItemPage,
 ):
-  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: string[]; text: string } }
+  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: Anchor[]; text: string } }
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
   | null {
   if (isNewNote(stand)) {
     if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
-    return { action: NOTE_ADD.id, args: { workroom: stand.workroom, anchors: [...stand.anchors], text: stand.text } }
+    const anchors = newNoteAnchors(stand, page)
+    if (anchors === GONE) return null
+    return { action: NOTE_ADD.id, args: { workroom: stand.workroom, anchors: [...anchors], text: stand.text } }
   }
   if (!note || stand.text === undefined || !NoteTextSchema.safeParse(stand.text).success) return null
   return stand.text === (note.props as NoteProps).text
@@ -279,7 +319,7 @@ function sendIn(ctx: CommandContext) {
   if (stand === NO_STATE || ctx.page === NO_PAGE || ctx.page.id !== stand.page) return null
   const note = ctx.annotations.find(a => a.id === stand.note && a.annotation === NOTE.id)
   if (!note && !isNewNote(stand)) return null
-  return noteSendOf(stand, note)
+  return noteSendOf(stand, note, ctx.page)
 }
 
 // スタンドで書いている伝言を送る（新しく書く伝言は付け、付けた伝言は再送する）。送れたら閉じ、断られたらトーストで知らせる
