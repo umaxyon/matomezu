@@ -68,6 +68,7 @@ export type {
 export {
   AFTER_SWITCH,
   type AfterSwitch,
+  AI_WRITTEN,
   AlignSchema,
   ANSWER_SHEET,
   ASSET_ID,
@@ -178,6 +179,7 @@ export {
   newClash,
   nextItemId,
   OUTBOX_LETTER_WRITE_DIALOG,
+  occursOnce,
   PAGE_PAPER_COLOR,
   PAGE_THEME,
   PAPER_IDS,
@@ -247,6 +249,7 @@ export {
   tooClose,
   unpinPage,
   wholeScrapOf,
+  wholeTextFields,
   widenForCaption,
   withWorkerBook,
   wordLinksOf,

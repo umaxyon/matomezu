@@ -54,6 +54,7 @@ const names = (m: object) => Object.keys(m).sort()
 test("matomezu が出す名前", () => {
   expect(names(api)).toEqual([
     "AFTER_SWITCH",
+    "AI_WRITTEN",
     "ANSWER_SHEET",
     "ANY_PAGE_TYPE",
     "ASSET_ID",
@@ -269,6 +270,7 @@ test("matomezu が出す名前", () => {
     "moveEntry",
     "newClash",
     "nextItemId",
+    "occursOnce",
     "onlySelected",
     "openedPage",
     "pageAddedTo",
@@ -360,6 +362,7 @@ test("matomezu が出す名前", () => {
     "whenAnswered",
     "whenPerformed",
     "wholeScrapOf",
+    "wholeTextFields",
     "widenForCaption",
     "withSettings",
     "withWorkerBook",
