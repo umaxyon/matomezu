@@ -22,7 +22,7 @@ import { freeTitle } from "../../../core/entries"
 import { translate } from "../../../core/i18n/i18n"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
-import { settingsArgs, settingsPatchOf, settleBook } from "../book-settings"
+import { settingsArgs, settingsFromArgs, settingsPatchOf, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { growsValue } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
@@ -109,10 +109,7 @@ export function withNewPage<B extends StageLineup>(
   const written = writeFields(catalog, fresh, args.fields, "add", contentIdMaker(fresh, ctx.newId))
   if (!written) return null
   const next = settings
-    ? settleBook(
-        catalog,
-        putPage(placed, withSettings(written.page, settings.data as Record<string, unknown>) as ItemPage),
-      )
+    ? settleBook(catalog, putPage(placed, withSettings(written.page, settingsFromArgs(settings.data)) as ItemPage))
     : putPage(placed, written.page as ItemPage)
   const after = findPage(next, made.page)
   if (after === NO_PAGE || pageProblem(catalog, after.page)) return null

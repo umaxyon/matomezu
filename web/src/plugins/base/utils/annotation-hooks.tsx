@@ -4,9 +4,10 @@ import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { type Annotation, type Annotations, unexpired } from "../../../core/annotation"
 import type { MessageKey } from "../../../core/i18n/i18n"
+import type { ArgsOf } from "../../../core/perform"
 import { NO_PAGE } from "../../../core/stage"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useCoreCatalog, usePage, usePerform } from "../../../ui/view-hooks"
+import { type PageActionId, useActions, useCoreCatalog, usePage, usePerform } from "../../../ui/view-hooks"
 import { refusalMessage } from "./refusal"
 import { usableAnnotations } from "./usable-annotations"
 import { useNow } from "./useNow"
@@ -72,29 +73,25 @@ export function useAnnotationsOf(annotation: string): readonly Annotation[] {
 // refused は断りの理由が無いときの文言の鍵（呼ぶ機能の kit.message で頭を付けた物）
 export function usePerformOrToast(
   refused: MessageKey,
-): (action: string, args: unknown, page?: string) => false | object {
-  const perform = usePerform() as (
-    action: string,
-    args: unknown,
-    on: { page: string },
-  ) => { ok: boolean; result?: unknown; confirmed?: Promise<{ ok: boolean; result?: unknown }> }
+): <Id extends PageActionId>(action: Id, args: ArgsOf<Id>, page?: string) => false | object {
+  const perform = usePerform()
   const catalog = useCoreCatalog()
   const { showToast } = useActions()
   const shownPage = usePage()
   const drawn = shownPage === NO_PAGE ? undefined : shownPage.id
-  return (action, args, page) => {
+  return <Id extends PageActionId>(action: Id, args: ArgsOf<Id>, page?: string) => {
     const on = page ?? drawn
     // 宛先のページが無ければ行わず、断りの理由の無い断りと同じに知らせる
-    const done = on === undefined ? null : perform(action, args, { page: on })
+    const done = on === undefined ? null : perform<Id>(action, args, { page: on })
     // 常駐へ送ったなら、結果はまだ無い（常駐が断れば、そのときトーストに出す）
-    if (done?.ok && done.confirmed) {
+    if (done?.ok && "confirmed" in done) {
       void done.confirmed.then(d => {
-        if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d as never, refused) })
+        if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d, refused) })
       })
       return {}
     }
-    if (done?.ok) return (done.result as object | undefined) ?? {}
-    showToast({ kind: "warn", message: done ? refusalMessage(catalog, done as never, refused) : refused })
+    if (done?.ok) return done.result ?? {}
+    showToast({ kind: "warn", message: done ? refusalMessage(catalog, done, refused) : refused })
     return false
   }
 }
