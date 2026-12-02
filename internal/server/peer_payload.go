@@ -120,7 +120,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	}
 	e := h.entrance.Load()
 	if e == nil {
-		return delivery{}, &Performed{OK: false, Reason: reasonUnreachable, Detail: "this host does not connect to other hosts now (the user's setting is off), so the payload to host " + m.To.HostID + " cannot be sent"}
+		return delivery{}, &Performed{OK: false, Reason: reasonUnreachable, Detail: settingOff + ", so the payload to host " + m.To.HostID + " cannot be sent"}
 	}
 	_, label, ok := e.peers.pairedRecord(m.To.HostID)
 	if !ok {
@@ -250,7 +250,7 @@ func (h *Hub) carryQueue(hostID string) {
 func (h *Hub) carryOne(d delivery) {
 	e := h.entrance.Load()
 	if e == nil {
-		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: "this host does not connect to other hosts now (the user's setting is off)"})
+		h.notCarried(d, Performed{OK: false, Reason: reasonUnreachable, Detail: settingOff})
 		return
 	}
 	c, base, ok := h.peerTarget(e, d.toHost)
@@ -313,7 +313,7 @@ func (h *Hub) notCarried(d delivery, why Performed) {
 func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	e := h.entrance.Load()
 	if e == nil {
-		return MessageSent{Reason: "host-closed", Detail: "this host does not connect to other hosts now (the user's setting is off); the reply was not sent"}
+		return MessageSent{Reason: "host-closed", Detail: settingOff + "; the reply was not sent"}
 	}
 	_, label, ok := e.peers.pairedRecord(hostID)
 	if !ok {
