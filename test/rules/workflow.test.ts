@@ -118,7 +118,7 @@ test("e2e は、決まった時間だけ待って先へ進まない（e2e/perf �
 
 // WebKit の e2e（playwright.webkit.config.ts）は @chromium のテストを外す。Chromium にしか無い道具（CDP・PDF・クリップボードの許可）と、
 // Chrome で撮った画像と比べるスクリーンショットを使うテストには、その tag が要る。e2e/helpers の中でそれらを使う関数を呼ぶテストも同じ。
-// e2e/fixtures.ts の CPU を遅くする所は、自分で Chromium のときだけ掛けるので見ない
+// e2e/helpers/watch.ts の CPU を遅くする所は、自分で Chromium のときだけ掛け、e2e/fixtures.ts だけが呼ぶ（テストは呼ばない）
 const CHROMIUM_ONLY = /\bnewCDPSession\(|\.pdf\(|\bgrantPermissions\(|\btoHaveScreenshot\(|\btoMatchSnapshot\(/
 const TEST_CALL = /^\s*test(?:\.(?:only|fixme|fail))?\(/gm
 test("Chromium にしか無い道具とスクリーンショットを使う e2e のテストには、tag @chromium を付ける", () => {
