@@ -20,7 +20,7 @@ import (
 )
 
 // WSLProxyVersion は、WSL と WSLプロキシの間のやり取りの版（行の形を変えたら上げる）
-const WSLProxyVersion = 4
+const WSLProxyVersion = 5
 
 const (
 	wslHeaderPrefix = "MZWP"           // 頭の行の印（版は最初の行で確かめ合う）
@@ -28,6 +28,16 @@ const (
 	wslHeaderWait   = 5 * time.Second  // 頭の行を待つ上限
 	wslDialWait     = 3 * time.Second  // WSL の受け口へつなぐ上限（受け口の番地ごと）
 	wslReadyWait    = 30 * time.Second // WSLプロキシの最初の行を待つ上限
+)
+
+var (
+	// WSLProxyAnswerWait は、UAC を待たない頼み（規則を読む・ポートが空いているか）の答えを待つ上限（Windows で規則を読むのは数秒。ほかのパッケージのテストも縮める）。
+	// 過ぎたら WSLプロキシが答えないとみなして終わらせる（立て直しに乗る）
+	WSLProxyAnswerWait = 30 * time.Second
+	// wslBeatEvery は、版を確かめ合ったあと、WSLプロキシが生きているか確かめる間（答えを WSLProxyAnswerWait まで待つ。WSL の側の中継が、Windows の側が消えても終わらないことがあるため）
+	wslBeatEvery = 15 * time.Second
+	// wslEndWait は、標準入力を閉じてから WSLプロキシが終わるのを待つ上限（過ぎたら Kill する）
+	wslEndWait = 5 * time.Second
 )
 
 // WSLProxyStart は、WSL が WSLプロキシの標準入力の最初の行で渡す物
@@ -60,8 +70,14 @@ type wslPortFreeAsk struct {
 	Port int `json:"port"`
 }
 
+// wslBeat は、生きているかの確かめと、その答え（番号で突き合わせる）
+type wslBeat struct {
+	ID int `json:"id"`
+}
+
 // wslToProxy は、最初の行のあとに WSL が送る行
 type wslToProxy struct {
+	Beat           *wslBeat        `json:"beat,omitempty"`
 	Listen         *wslListenAsk   `json:"listen,omitempty"`
 	Unlisten       bool            `json:"unlisten,omitempty"` // 待つのと mDNS をやめる（規則の読み書きと、LAN の画面の入口の分は続ける）
 	ListenScreen   *wslListenAsk   `json:"listenScreen,omitempty"`
@@ -102,6 +118,7 @@ type wslFromProxy struct {
 	Firewall       *wslFirewallDone `json:"firewall,omitempty"`
 	PortFree       *wslPortFreeDone `json:"portFree,omitempty"`
 	Sighting       *wslSeen         `json:"sighting,omitempty"`
+	Beat           *wslBeat         `json:"beat,omitempty"`
 }
 
 type wslSeen struct {

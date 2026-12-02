@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -87,10 +89,12 @@ func (c *headedConn) Read(b []byte) (int, error) { return c.r.Read(b) }
 
 func (c *headedConn) RemoteAddr() net.Addr { return c.from }
 
-// WSLProxyProcess は、立てた WSLプロキシ: 標準入力（閉じると終わる）と標準出力
+// WSLProxyProcess は、立てた WSLプロキシ: 標準入力（閉じると終わる）と標準出力と、すぐ終わらせる物
 type WSLProxyProcess struct {
 	Stdin  io.WriteCloser
 	Stdout io.Reader // 終わったら EOF を返す
+	// Kill は、標準入力を閉じても終わらないときに終わらせる（そのあと Stdout は EOF を返す）。WSL の側の中継が、Windows の側が消えても終わらないことがある
+	Kill func()
 }
 
 // WSLProxyLaunch は、WSLプロキシを立てる（Windows の matomezu wsl-proxy。テストは偽の物）
@@ -124,6 +128,8 @@ type WSLProxyLink struct {
 	askID       int
 	closed      bool
 	stop        context.CancelFunc
+	kill        func()
+	ended       chan struct{} // 標準出力を読み終えたら閉じる
 }
 
 // WSLProxyOptions は、StartWSLProxy に渡す物
@@ -148,7 +154,7 @@ func StartWSLProxy(o WSLProxyOptions) (*WSLProxyLink, error) {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	l := &WSLProxyLink{stdin: proc.Stdin, loopback: o.Loopback, onChange: o.OnChange, onState: o.OnState, onScreen: o.OnScreen,
-		found: map[string]Sighting{}, asks: map[int]chan wslFromProxy{}, state: WSLProxyStarting, stop: stop}
+		found: map[string]Sighting{}, asks: map[int]chan wslFromProxy{}, state: WSLProxyStarting, stop: stop, kill: proc.Kill, ended: make(chan struct{})}
 	if err := l.send(WSLProxyStart{V: WSLProxyVersion, Discover: o.Discover, Loopback: o.Loopback}); err != nil {
 		l.Close()
 		return nil, err
@@ -338,7 +344,11 @@ func (l *WSLProxyLink) Unlisten() {
 // Firewall は、Windows のファイアウォールの規則を読み書きするよう頼み、答えを待つ（op は read・allow・deny・move。allow・deny は ports のどれも、move は ports の 1 つから to へ。allow・deny・move は UAC の答えまで）。
 // 読んだ中身は WSLプロキシの側の形のまま返す。WSLプロキシが終わったら ErrWSLProxyClosed
 func (l *WSLProxyLink) Firewall(op string, ports []int, to int) (json.RawMessage, error) {
-	m, err := l.ask(func(id int) wslToProxy {
+	wait := time.Duration(0) // allow・deny・move は利用者の UAC の答えを待つ
+	if op == "read" {
+		wait = WSLProxyAnswerWait
+	}
+	m, err := l.ask(wait, func(id int) wslToProxy {
 		return wslToProxy{Firewall: &wslFirewallAsk{ID: id, Op: op, Ports: ports, To: to}}
 	})
 	if err != nil {
@@ -356,7 +366,7 @@ func (l *WSLProxyLink) Firewall(op string, ports []int, to int) (json.RawMessage
 // PortFree は、port が Windows で空いているか（WSLプロキシが LAN で待つ番地に bind できるか。listen しないので、ファイアウォールのダイアログを出さない）。
 // WSLプロキシが終わったら ErrWSLProxyClosed
 func (l *WSLProxyLink) PortFree(port int) (bool, error) {
-	m, err := l.ask(func(id int) wslToProxy { return wslToProxy{PortFree: &wslPortFreeAsk{ID: id, Port: port}} })
+	m, err := l.ask(WSLProxyAnswerWait, func(id int) wslToProxy { return wslToProxy{PortFree: &wslPortFreeAsk{ID: id, Port: port}} })
 	if err != nil {
 		return false, err
 	}
@@ -366,8 +376,9 @@ func (l *WSLProxyLink) PortFree(port int) (bool, error) {
 	return m.PortFree.Free, nil
 }
 
-// ask は、番号を付けた頼みを送り、同じ番号の答えの行を待つ。WSLプロキシが終わったら ErrWSLProxyClosed
-func (l *WSLProxyLink) ask(line func(id int) wslToProxy) (wslFromProxy, error) {
+// ask は、番号を付けた頼みを送り、同じ番号の答えの行を待つ（wait が 0 でなければその間まで。過ぎたら WSLプロキシが答えないとみなして終わらせる）。
+// WSLプロキシが終わったら ErrWSLProxyClosed
+func (l *WSLProxyLink) ask(wait time.Duration, line func(id int) wslToProxy) (wslFromProxy, error) {
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()
@@ -384,11 +395,46 @@ func (l *WSLProxyLink) ask(line func(id int) wslToProxy) (wslFromProxy, error) {
 		l.mu.Unlock()
 		return wslFromProxy{}, ErrWSLProxyClosed
 	}
-	m, ok := <-answer
-	if !ok {
+	var late <-chan time.Time
+	if wait > 0 {
+		t := time.NewTimer(wait)
+		defer t.Stop()
+		late = t.C
+	}
+	select {
+	case m, ok := <-answer:
+		if !ok {
+			return wslFromProxy{}, ErrWSLProxyClosed
+		}
+		return m, nil
+	case <-late:
+		fmt.Fprintf(os.Stderr, "hosts: the WSL proxy did not answer within %s; ending it\n", wait)
+		l.end()
 		return wslFromProxy{}, ErrWSLProxyClosed
 	}
-	return m, nil
+}
+
+// beat は、wslBeatEvery ごとに WSLプロキシが生きているか確かめる（答えが来なければ ask が終わらせる）。終わったら戻る
+func (l *WSLProxyLink) beat(ctx context.Context) {
+	t := time.NewTicker(wslBeatEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if _, err := l.ask(WSLProxyAnswerWait, func(id int) wslToProxy { return wslToProxy{Beat: &wslBeat{ID: id}} }); err != nil {
+			return
+		}
+	}
+}
+
+// end は、答えない WSLプロキシを終わらせる: 止まった様子を知らせてから（閉じたあとは様子を知らせない）閉じ、すぐ終わらせる
+func (l *WSLProxyLink) end() {
+	l.setState(WSLProxyStopped, nil, nil)
+	l.Close()
+	l.kill()
 }
 
 func (l *WSLProxyLink) send(v any) error {
@@ -403,6 +449,7 @@ func (l *WSLProxyLink) send(v any) error {
 }
 
 func (l *WSLProxyLink) read(ctx context.Context, out io.Reader) {
+	defer close(l.ended)
 	first := make(chan struct{})
 	go func() { // 最初の行が来ないまま待ち続けない
 		select {
@@ -434,6 +481,7 @@ func (l *WSLProxyLink) read(ctx context.Context, out io.Reader) {
 				l.setState(WSLProxyUpdateThis, nil, nil)
 			case m.Failed == "":
 				l.setState(WSLProxyNotListening, nil, nil)
+				go l.beat(ctx)
 				continue
 			default:
 				l.setState(WSLProxyListen, nil, nil)
@@ -450,6 +498,8 @@ func (l *WSLProxyLink) read(ctx context.Context, out io.Reader) {
 			l.answered(m.Firewall.ID, m)
 		case m.PortFree != nil:
 			l.answered(m.PortFree.ID, m)
+		case m.Beat != nil:
+			l.answered(m.Beat.ID, m)
 		case m.Sighting != nil:
 			l.sighted(m.Sighting)
 		}
@@ -538,7 +588,7 @@ func (l *WSLProxyLink) Found() []Sighting {
 	return liveSightings(l.found)
 }
 
-// Close は、WSLプロキシを終わらせ（標準入力を閉じる）、専用の受け口を閉じ、待っている頼みに ErrWSLProxyClosed を返す。待たない
+// Close は、WSLプロキシを終わらせ（標準入力を閉じ、wslEndWait のあいだに終わらなければ Kill する）、専用の受け口を閉じ、待っている頼みに ErrWSLProxyClosed を返す。待たない
 func (l *WSLProxyLink) Close() {
 	l.mu.Lock()
 	if l.closed {
@@ -555,6 +605,15 @@ func (l *WSLProxyLink) Close() {
 	l.mu.Unlock()
 	l.stop()
 	_ = l.stdin.Close()
+	go func() {
+		t := time.NewTimer(wslEndWait)
+		defer t.Stop()
+		select {
+		case <-l.ended:
+		case <-t.C:
+			l.kill()
+		}
+	}()
 	if ln != nil {
 		_ = ln.Close()
 	}
