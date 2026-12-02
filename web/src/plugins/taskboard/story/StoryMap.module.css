@@ -99,7 +99,7 @@
   border-color: var(--skin-accent);
   box-shadow: 0 0 0 1px var(--skin-accent);
 }
-/* 閉じた（完了した）ストーリー: 色を変えて ✓ */
+/* 閉じたストーリー: 色を変えて ✓ */
 .card[data-state="closed"] {
   background: var(--skin-surface-muted);
   color: var(--skin-text-muted);
