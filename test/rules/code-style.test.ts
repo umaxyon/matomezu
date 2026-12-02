@@ -108,7 +108,8 @@ test("ほかのファイルが読まない名前は export しない（knip。�
     },
   )
   const out = await new Response(run.stdout).text()
-  await run.exited
+  // knip は、見つけた物が無ければ 0、あれば 1 で終わる。ほかは knip.json の誤りなどで見られなかったとき
+  expect([0, 1]).toContain(await run.exited)
   type Found = { name: string }
   type Issue = { file: string; exports: Found[]; types: Found[]; nsExports: Found[]; nsTypes: Found[] }
   const issues: Issue[] = out.trim() === "" ? [] : JSON.parse(out).issues
@@ -118,12 +119,15 @@ test("ほかのファイルが読まない名前は export しない（knip。�
 }, 60_000)
 
 test("@typeCheckOnly（knip が見ない印）は、satisfies で型を確かめるだけの値に付ける", () => {
-  const marked = sources.flatMap(f =>
+  const files = wordedFiles()
+  const marked = files.flatMap(f =>
     [...f.text.matchAll(/\/\*\* @typeCheckOnly \*\/\n(export const \w+[\s\S]*?)\n\n/g)].map(m => ({
       rel: f.rel,
       decl: m[1]!,
     })),
   )
   expect(marked.length).toBeGreaterThan(0)
+  // 印は、export const の値の直前に置き、宣言のあとに空の行を置く（それ以外の所の印は、ここで確かめられない）
+  expect(files.flatMap(f => [...f.text.matchAll(/\/\*\* @typeCheckOnly \*\//g)]).length).toBe(marked.length)
   expect(marked.filter(m => !/\bsatisfies\b/.test(m.decl)).map(m => m.rel)).toEqual([])
 })
