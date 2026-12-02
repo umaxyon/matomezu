@@ -48,6 +48,7 @@ import { brokenIn } from "./perform-library"
 import { NOT_IN_BOOK, type PermitContext, type Permitted, permitted } from "./perform-permit"
 import { FOLDERS, type WithFolders } from "./permission-input"
 import type { ItemPage } from "./placed"
+import { otherChanges } from "./record-changes"
 import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type WithSource } from "./record-source"
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
 import { deadReferences, newReferencesHold, unreadTargets } from "./references"
@@ -480,22 +481,6 @@ function performRecord(
     ...(done.payloads ? { payloads: done.payloads } : {}),
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),
   }
-}
-
-// run が返したほかのレコード others（種類を省いた物は target の種類。書庫が対象のアクションは省けず、perform が断っている）のうち、今と違う物の変わり
-function otherChanges(
-  source: RecordSource,
-  target: string | undefined,
-  others: readonly OtherRecord<never>[],
-): RecordChange[] {
-  return others.flatMap(o => {
-    const kind = o.subject ?? target
-    if (kind === undefined) return []
-    const had = source.byId(kind, o.id)
-    return (o.record === REMOVED ? had === undefined : o.record === had)
-      ? []
-      : [{ subject: kind, id: o.id, record: o.record as unknown }]
-  })
 }
 
 // フォローステップが応じた結果（records は、アクションが変えたレコードと、応じて変えたレコード）
