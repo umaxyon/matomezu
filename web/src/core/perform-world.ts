@@ -22,12 +22,12 @@ import { isHeld, type Library, type PageRow, type TableChanges } from "./folders
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
 import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
-import { followedInBackyard } from "./follow-backyard"
 import type { Books } from "./library"
 import {
   boundRemovals,
   entryChangesOf,
   followChanges,
+  followedInBackyard,
   strayRecipients,
   workroomRemovals,
   workroomsGone,

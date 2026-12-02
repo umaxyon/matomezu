@@ -1,9 +1,9 @@
 // フォローステップがバックヤードの中に行う事（core/def/follow-step.ts の BackyardFollow）を、書庫の変わりとアノテーションの変わりにする所
-import type { Annotation, Annotations } from "./annotation"
-import type { BackyardFollow } from "./def/follow-step"
-import { backyardBookOf, removedEntry, rowsWithin } from "./entries"
-import type { Library, TableChanges } from "./folders"
-import { noChanges, rowChanges } from "./folders-changes"
+import type { Annotation, Annotations } from "../annotation"
+import type { BackyardFollow } from "../def/follow-step"
+import { backyardBookOf, removedEntry, rowsWithin } from "../entries"
+import type { Library, TableChanges } from "../folders"
+import { noChanges, rowChanges } from "../folders-changes"
 
 // 当てた結果: 書庫の変わり changes（無ければ無い）と、アノテーションが変わったページの id → 新しい並び（消したなら空）。
 // 当てるブックの行を持っていなければ、その id の並び needs（常駐が、そのブックの行を足して行い直す）
