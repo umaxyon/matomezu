@@ -11,6 +11,8 @@ import { unheldIn } from "./folders-books"
 import { inTrash, NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
 import type { LibraryAndBooks } from "./library"
 import type { ItemPage } from "./placed"
+import { sourceOf } from "./record-source"
+import type { Records } from "./records"
 import type { BinderEntry, Book, BookMeta } from "./schema/book"
 import {
   askedOutermostOf,
@@ -39,7 +41,18 @@ import {
   stopPlacing,
   togglePlacing as togglePlacingOn,
 } from "./stage"
-import { hasTool, NO_TOOL, nextTool, placingTool, type Tools, toolDef, toolIn, toolSetOf, toolUsable } from "./tools"
+import {
+  hasTool,
+  NO_TOOL,
+  nextTool,
+  placingTool,
+  type Tools,
+  type ToolWorld,
+  toolDef,
+  toolIn,
+  toolSetOf,
+  toolUsable,
+} from "./tools"
 
 // 横に並べる。share は分割したときの左のステージの幅の割合（分割をやめても覚えていて、次に分割したときもその割合で分ける）
 interface Arrangement {
@@ -131,7 +144,7 @@ export function focus(ws: Workspace, id: string): Workspace {
 
 // ステージの今の道具（無いステージや、道具を使わないステージは null）。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページで使えなければ、
 // 組の回す順で次の使える道具（どれも使えなければ null）
-export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: LibraryAndBooks): ToolId | null {
+export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: ToolWorld): ToolId | null {
   const stage = ws.stages.find(s => s.id === id)
   const set = stage ? toolSetOf(catalog, stage) : null
   if (!stage || !set) return null
@@ -143,10 +156,11 @@ export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: Li
 }
 
 // ステージで道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
-export function usableIn(catalog: CoreCatalog, stage: Stage, from: LibraryAndBooks): (tool: string) => boolean {
+export function usableIn(catalog: CoreCatalog, stage: Stage, from: ToolWorld): (tool: string) => boolean {
   const on = askedOutermostOf(from, stage.opened) ?? null
   const page = shownPageId(stage.opened)
-  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page)
+  const source = sourceOf(from.records)
+  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page, source)
 }
 
 // ステージが使う道具の組の道具を替える。同じ組を使うステージは、全部その道具になる。組に無い道具には替えない。
@@ -209,14 +223,27 @@ export function showReference(
 }
 
 // ステージ stage を、変わったブック book に合わせる（stage.ts の followBook。before は変わる前のブック）。
-// 今の道具が替わった（認可ステップが今の道具を止め、組の次の使える道具になったときも）なら、その場の編集を終える
-function followIn(catalog: CoreCatalog, ws: Workspace, stage: Stage, book: Book, before?: Book): Stage {
+// 今の道具が替わった（認可ステップが今の道具を止め、組の次の使える道具になったときも）なら、その場の編集を終える。records は今のレコード
+function followIn(
+  catalog: CoreCatalog,
+  ws: Workspace,
+  stage: Stage,
+  book: Book,
+  records: Records,
+  before?: Book,
+): Stage {
   const next = followStage(catalog, stage, book, before)
   if (next.editing === "none" || !before || openedEntry(next.opened)?.id !== book.id) return next
-  return editEndedOnToolChange(catalog, ws, stage, next, onlyBook(before), onlyBook(book))
+  return editEndedOnToolChange(catalog, ws, stage, next, onlyBook(before, records), onlyBook(book, records))
 }
 
-const onlyBook = (book: Book): LibraryAndBooks => ({ books: { [book.id]: book }, pages: {}, folders: {} })
+// ブック book だけの、道具を比べるときの物（レコードは前と後で同じ今の物を読ませる）
+const onlyBook = (book: Book, records: Records): ToolWorld => ({
+  books: { [book.id]: book },
+  pages: {},
+  folders: {},
+  records,
+})
 
 // ステージ stage を next に合わせたとき、今の道具が替わった（before と now で、使える道具が違う）なら、その場の編集を終えた next
 function editEndedOnToolChange(
@@ -224,8 +251,8 @@ function editEndedOnToolChange(
   ws: Workspace,
   stage: Stage,
   next: Stage,
-  before: LibraryAndBooks,
-  now: LibraryAndBooks,
+  before: ToolWorld,
+  now: ToolWorld,
 ): Stage {
   if (next.editing === "none") return next
   const was = toolOf(catalog, { ...ws, stages: [stage] }, stage.id, before)
@@ -233,16 +260,22 @@ function editEndedOnToolChange(
   return was === is ? next : setEditing(next, "none")
 }
 
-// ブックが変わったとき、そのブックを開いている全部のステージを合わせる（followIn。before は変わる前のブック）
-export function followBook(catalog: CoreCatalog, ws: Workspace, book: Book, before?: Book): Workspace {
-  const stages = ws.stages.map(s => followIn(catalog, ws, s, book, before))
+// ブックが変わったとき、そのブックを開いている全部のステージを合わせる（followIn。before は変わる前のブック、records は今のレコード）
+export function followBook(
+  catalog: CoreCatalog,
+  ws: Workspace,
+  book: Book,
+  records: Records,
+  before?: Book,
+): Workspace {
+  const stages = ws.stages.map(s => followIn(catalog, ws, s, book, records, before))
   return stages.every((s, i) => s === ws.stages[i]) ? ws : { ...ws, stages }
 }
 
 // followLibrary の答え: 開いていたブックが全部無くなり、ステージが 1 つも残らない
 export const NO_STAGES_LEFT = "no-stages-left"
 
-// 書庫が変わったとき（now は今の、ブックの一覧とページとフォルダの表。before は変わる前のそれら）: 開いていた物が無くなったステージは閉じ（1 つも残らなければ NO_STAGES_LEFT）、
+// 書庫が変わったとき（now は今の、ブックの一覧とページとフォルダの表。before は変わる前のそれら。records は今のレコード）: 開いていた物が無くなったステージは閉じ（1 つも残らなければ NO_STAGES_LEFT）、
 // 残った物には合わせる。無くなったとするのは、ブックが一覧に無い・ブックの外のページやバインダが開ける物でなくなった（core/folders-tree.ts の outsidePageIn・outsideBinderIn）とき。
 // 中身をまだ持っていないページがあるだけの物（ゴミ箱の外）は、無くなったとせず、中身が届くまでそのままにする。
 // ただし、開いているページが一覧のブックの中か、ブックの外のバインダの中へ移されたなら、閉じずに、移った先のページとして開いた形にする。
@@ -251,6 +284,7 @@ export function followLibrary(
   catalog: CoreCatalog,
   ws: Workspace,
   now: LibraryAndBooks,
+  records: Records,
   before?: LibraryAndBooks,
 ): Workspace | typeof NO_STAGES_LEFT {
   const { books } = now
@@ -285,11 +319,11 @@ export function followLibrary(
           : at?.id === has.id
             ? followOutsideBinder(catalog, s, has, before && outsideBinderIn(before, has.id))
             : followInto(catalog, s, has)
-      return before ? editEndedOnToolChange(catalog, left, s, next, before, now) : next
+      return before ? editEndedOnToolChange(catalog, left, s, next, { ...before, records }, { ...now, records }) : next
     }
     if (at?.kind !== "book") return followInto(catalog, s, has)
     // 参照エントリを開いていれば、指す先の変わりにも合わせる
-    return followReference(followIn(catalog, left, s, has, before?.books[has.id]), has, now, before)
+    return followReference(followIn(catalog, left, s, has, records, before?.books[has.id]), has, now, before)
   })
   return stages.every((s, i) => s === left.stages[i]) ? left : { ...left, stages }
 }

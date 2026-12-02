@@ -34,9 +34,9 @@ func (m PartMismatch) Text() string {
 		part += " (version " + m.PartVersion + ")"
 	}
 	self := fmt.Sprintf("the matomezu that runs it (%s, version %s)", m.Exe, m.Version)
-	what := fmt.Sprintf("matomezu: %s is newer than %s, so some of matomezu's features do not work.", part, self)
+	what := fmt.Sprintf(noticeHead+"%s is newer than %s, so some of matomezu's features do not work.", part, self)
 	if m.Failed != "" {
-		what = fmt.Sprintf("matomezu: %s is newer than %s, and that matomezu could not run `%s`, so matomezu does not work in this conversation.", part, self, m.Failed)
+		what = fmt.Sprintf(noticeHead+"%s is newer than %s, and that matomezu could not run `%s`, so matomezu does not work in this conversation.", part, self, m.Failed)
 	}
 	update := fmt.Sprintf("update that matomezu (`%s update`)", m.Exe)
 	if m.Dev {

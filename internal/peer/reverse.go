@@ -21,9 +21,6 @@ import (
 	"golang.org/x/net/http2"
 )
 
-// ReversePath は、リバース接続を張る頼みの口
-const ReversePath = "/peer/v1/reverse"
-
 // reverseUpgrade は、張る頼みの Upgrade の見出しの値
 const reverseUpgrade = "matomezu-reverse"
 
