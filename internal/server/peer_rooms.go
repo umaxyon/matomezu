@@ -542,3 +542,13 @@ func peerClient(e *hostEntrance, hostID string) *http.Client {
 }
 
 // --- AI が読む ---
+
+// rowsOf は、ワークルームの名前ごとの様子 rows を、名前の順の行にした物
+func rowsOf(rows map[string]roomState) []RoomRow {
+	out := make([]RoomRow, 0, len(rows))
+	for name, st := range rows {
+		out = append(out, RoomRow{Name: name, Activity: st.activity, Alive: st.alive})
+	}
+	slices.SortFunc(out, func(a, b RoomRow) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}

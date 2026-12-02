@@ -40,9 +40,9 @@ func TestEscapedPrintsOneJSONLinePerNotice(t *testing.T) {
 }
 
 // プロセス id のプロセスが居なければ、読むのをやめる。居るプロセス（自分）と、数でない id は居るとみなす
-func TestProcessAliveAndReadWakesStops(t *testing.T) {
+func TestAliveAndReadWakesStops(t *testing.T) {
 	if !process.Alive(strconv.Itoa(os.Getpid())) || !process.Alive("x") || process.Alive("999999999") {
-		t.Fatal("processAlive")
+		t.Fatal("process.Alive")
 	}
 	called := false
 	if err := readWakes(strings.NewReader("event: wake\ndata: {\"text\":\"a\"}\n\n"), func() bool { return false }, func(wakeOut) { called = true }); err != nil || called {

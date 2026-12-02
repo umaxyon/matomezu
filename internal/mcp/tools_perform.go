@@ -10,7 +10,6 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// performSchema は perform の受ける形
 // performOnSchema は perform の on の形（アクション 1 つでも、actions の 1 つでも同じ）
 var performOnSchema = map[string]any{
 	"type":        "object",
@@ -40,6 +39,7 @@ var fillSchema = map[string]any{
 	},
 }
 
+// performSchema は perform の受ける形
 var performSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
