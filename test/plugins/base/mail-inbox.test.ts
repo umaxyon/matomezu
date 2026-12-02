@@ -1,7 +1,12 @@
-// 受信トレイの計算（base/mail/inbox.ts）: タブ（質問・AI・人）ごとの行は新しい順、未読の数はタブごとと、送り手ごとか合計、↑↓は端で止まる、全選択は範囲の郵便だけを全部チェックするか全部外す
+// 受信トレイの計算（base/mail/inbox.ts）: 受信トレイの区分（質問・AI・人と、ほかのプラグインが足した物）ごとの行は新しい順。種類が名乗った区分が無ければ送り手の区分に入り warning、未読の数はタブごとと、送り手ごとか合計、↑↓は端で止まる、全選択は範囲の郵便だけを全部チェックするか全部外す
 
 import { expect, test } from "bun:test"
+import type { CoreCatalog } from "../../../web/src/core/core-catalog"
+import type { EnumValueDef } from "../../../web/src/core/def/enum"
+import type { MailDef } from "../../../web/src/core/def/mail"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
+import { warningText } from "../../../web/src/core/warnings"
+import { INBOX_QUESTION } from "../../../web/src/plugins/base/answer-sheet"
 import {
   checkAllState,
   checkAllToggled,
@@ -9,10 +14,22 @@ import {
   inboxFrom,
   inboxOf,
   pickMoved,
-  unreadInTab,
+  shownSection,
+  unreadInSection,
   unreadOf,
 } from "../../../web/src/plugins/base/mail/inbox"
+import {
+  INBOX_AI,
+  INBOX_SECTION,
+  INBOX_SECTION_CHECK,
+  INBOX_USER,
+  inboxSectionsOf,
+} from "../../../web/src/plugins/base/mail/inbox-section"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
+import { CORE_CATALOG } from "../../support"
+
+const AI = INBOX_AI.id
+const USER = INBOX_USER.id
 
 const mail = (id: string, senderKind: Mail["senderKind"], seen = false, kind = "@matomezu/base:letter"): Mail => ({
   id,
@@ -27,23 +44,60 @@ const mail = (id: string, senderKind: Mail["senderKind"], seen = false, kind = "
 
 const box = [mail("a1", "ai", true), mail("u1", "user"), mail("a2", "ai"), mail("a3", "ai")]
 
-test("タブの行は送り手の種類で分け、新しい順。未読の数は送り手ごとか合計", () => {
-  expect(inboxOf(box, "ai").map(m => m.id)).toEqual(["a3", "a2", "a1"])
-  expect(inboxOf(box, "user").map(m => m.id)).toEqual(["u1"])
+test("区分を名乗らない種類の郵便は送り手の区分に入り、新しい順。未読の数は送り手ごとか合計", () => {
+  expect(inboxOf(CORE_CATALOG, box, AI).map(m => m.id)).toEqual(["a3", "a2", "a1"])
+  expect(inboxOf(CORE_CATALOG, box, USER).map(m => m.id)).toEqual(["u1"])
   expect([unreadOf(box, "all"), unreadOf(box, "ai"), unreadOf(box, "user")]).toEqual([3, 2, 1])
 })
 
-test("クエスチョン郵便は質問のタブだけに入り、AI のタブには出ない。未読の数はタブごと。送り手で数える未読の数では AI からに入る", () => {
+test("区分は機能台帳に入った順（質問・AI・人）。クエスチョン郵便は名乗った質問の区分だけに入り、AI の区分には出ない。未読の数は区分ごと。送り手で数える未読の数では AI からに入る", () => {
+  expect(inboxSectionsOf(CORE_CATALOG)).toEqual([INBOX_QUESTION.id, AI, USER])
   const q = (id: string, seen = false) => mail(id, "ai", seen, "@matomezu/base:question-mail")
   const withQuestions = [...box, q("q1", true), q("q2")]
-  expect(inboxOf(withQuestions, "question").map(m => m.id)).toEqual(["q2", "q1"])
-  expect(inboxOf(withQuestions, "ai").map(m => m.id)).toEqual(["a3", "a2", "a1"])
-  expect(["question", "ai", "user"].map(t => unreadInTab(withQuestions, t as never))).toEqual([1, 2, 1])
+  expect(inboxOf(CORE_CATALOG, withQuestions, INBOX_QUESTION.id).map(m => m.id)).toEqual(["q2", "q1"])
+  expect(inboxOf(CORE_CATALOG, withQuestions, AI).map(m => m.id)).toEqual(["a3", "a2", "a1"])
+  expect(inboxSectionsOf(CORE_CATALOG).map(t => unreadInSection(CORE_CATALOG, withQuestions, t))).toEqual([1, 2, 1])
   expect(unreadOf(withQuestions, "ai")).toBe(3)
 })
 
+// 組み込みの機能台帳に、ほかのプラグイン @x/z の区分 sections と郵便の種類 mails を足した物
+const withParts = (sections: readonly EnumValueDef[], mails: readonly MailDef[]): CoreCatalog => ({
+  ...CORE_CATALOG,
+  enumValues: new Map([...CORE_CATALOG.enumValues, ...sections.map(v => [v.id, v] as const)]),
+  mails: new Map([...CORE_CATALOG.mails, ...mails.map(d => [d.id, d] as const)]),
+})
+const section = (id: string, of: string = INBOX_SECTION.id) =>
+  ({ id, enum: of, title: INBOX_QUESTION.title, aiDescription: "s", data: {} }) as EnumValueDef
+const kindNaming = (id: string, inboxSection: string) =>
+  ({ id, title: "Mail", aiDescription: "k", props: {}, inboxSection }) as unknown as MailDef
+
+test("ほかのプラグインが足した区分は、組み込みの区分の後ろに並び、それを名乗った種類の郵便だけが入る", () => {
+  const catalog = withParts([section("@x/z:alerts")], [kindNaming("@x/z:alert", "@x/z:alerts")])
+  expect(inboxSectionsOf(catalog)).toEqual([INBOX_QUESTION.id, AI, USER, "@x/z:alerts"])
+  const withAlerts = [...box, mail("x1", "ai", false, "@x/z:alert")]
+  expect(inboxOf(catalog, withAlerts, "@x/z:alerts").map(m => m.id)).toEqual(["x1"])
+  expect(inboxOf(catalog, withAlerts, AI).map(m => m.id)).toEqual(["a3", "a2", "a1"])
+  expect(INBOX_SECTION_CHECK(catalog)).toEqual([])
+})
+
+test("種類が名乗った区分が機能台帳に無い（ほかの列挙の値も）なら warning にし、その郵便は送り手の区分に入る。タブの区分が無ければ AI の区分を見せる", () => {
+  const catalog = withParts(
+    [section("@x/z:other", "@x/z:another-enum")],
+    [kindNaming("@x/z:gone", "@x/z:nothing"), kindNaming("@x/z:wrong", "@x/z:other")],
+  )
+  const odd = [mail("g1", "user", false, "@x/z:gone"), mail("w1", "ai", false, "@x/z:wrong")]
+  expect(inboxOf(catalog, odd, USER).map(m => m.id)).toEqual(["g1"])
+  expect(inboxOf(catalog, odd, AI).map(m => m.id)).toEqual(["w1"])
+  expect(INBOX_SECTION_CHECK(catalog).map(w => ("plugin" in w ? warningText(w) : w))).toEqual([
+    "W036 @x/z: mail @x/z:gone: inboxSection names @x/z:nothing, which is not an inbox section in the catalog (its mail goes in the section of its sender)",
+    "W036 @x/z: mail @x/z:wrong: inboxSection names @x/z:other, which is not an inbox section in the catalog (its mail goes in the section of its sender)",
+  ])
+  expect(shownSection(catalog, "@x/z:nothing")).toBe(AI)
+  expect(shownSection(catalog, USER)).toBe(USER)
+})
+
 test("↑↓: 選んでいなければ下で先頭・上で末尾、端では動かない、行が無ければ選ばない", () => {
-  const rows = inboxOf(box, "ai")
+  const rows = inboxOf(CORE_CATALOG, box, AI)
   expect(pickMoved(rows, NO_STATE, "down")).toBe("a3")
   expect(pickMoved(rows, NO_STATE, "up")).toBe("a1")
   expect(pickMoved(rows, "a3", "down")).toBe("a2")
