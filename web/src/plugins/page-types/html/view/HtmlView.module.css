@@ -1,0 +1,25 @@
+/* ステージいっぱいのスクロールする所。縮めて縦のスクロールバーが消えても幅が変わらないよう、スクロールバーの所をいつも空けておく */
+.scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  background: var(--theme-surface);
+  cursor: default;
+}
+/* 紙: 紙の幅で紙の色を塗り、高さは中の文書に合わせる（ビューが決める） */
+.paper {
+  position: relative;
+  margin: 0 auto;
+  background: var(--theme-paper);
+}
+/* 文書を描く枠: 紙の上に重ね、高さはビューが測って決める（測る間も紙の高さは動かさない） */
+.frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}

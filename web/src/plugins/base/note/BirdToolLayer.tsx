@@ -4,12 +4,14 @@
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。
-// アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない
+// アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない。
+// ステージの中の枠（iframe）の文書で押したのも受ける（utils/frames.ts。枠の中の物は別の窓の物なので、instanceof では見分けない）
 import { useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useStage } from "../../../ui/view-hooks"
 import { AnchorFrame, anchorOf, anchorsInBox, inAnchorText, type ScreenBox, useSpanOfRange } from "../stand/anchors"
+import { elementOf, onStageFrames } from "../utils/frames"
 import { GhostArea } from "../utils/GhostArea"
 import { BIRD_TOOL, TELL_AI } from "."
 import styles from "./BirdToolLayer.module.css"
@@ -26,7 +28,7 @@ const CONTROL = "button, a[href], [role=toolbar]"
 
 // 押した要素 target が、鳥の道具の受ける所なら、その物のアンカーの id（アンカーの無い所なら null）。受けない所なら undefined
 function pressedAnchor(target: EventTarget | null): string | null | undefined {
-  const el = target instanceof Element ? target : null
+  const el = elementOf(target)
   if (!el || el.closest(STAND_LAYER)) return undefined
   const anchor = anchorOf(el)
   if (anchor === undefined && el.closest(CONTROL)) return undefined
@@ -60,7 +62,7 @@ function Catcher() {
     const held = styles.held
     if (!view || !held) return
     // 字のアンカーの中で押し始めた物（離すまで。字のアンカーの外で離しても、選んだ字を読む）
-    let selecting: { anchor: string | null } | null = null
+    let selecting: { anchor: string | null; doc: Document } | null = null
     // 字のアンカーの外で押し始めた所と物（離すまで）と、四角で囲んでいるか
     let pressing: { x: number; y: number; anchor: string | null; box: ScreenBox | null } | null = null
     const onDrag = (e: PointerEvent) => {
@@ -87,10 +89,10 @@ function Catcher() {
       setBoxed(undefined)
     }
     const onPress = (e: Event) => {
-      if (e instanceof MouseEvent && e.button !== 0) return
+      if ("button" in e && (e as MouseEvent).button !== 0) return
       if (selecting && e.type === "mouseup") {
         e.stopPropagation()
-        pickText(selecting.anchor)
+        pickText(selecting.anchor, selecting.doc)
         selecting = null
         return
       }
@@ -103,17 +105,20 @@ function Catcher() {
       const anchor = pressedAnchor(e.target)
       if (anchor === undefined) return
       e.stopPropagation()
-      if (e.target instanceof Element && inAnchorText(e.target)) {
-        if (e.type === "pointerdown") selecting = { anchor }
+      const el = elementOf(e.target)
+      if (el && inAnchorText(el)) {
+        if (e.type === "pointerdown") selecting = { anchor, doc: el.ownerDocument }
         return
       }
       e.preventDefault() // 文字を選び始めない
-      if (e.type === "pointerdown" && e instanceof PointerEvent)
-        pressing = { x: e.clientX, y: e.clientY, anchor, box: null }
+      if (e.type === "pointerdown" && "pointerId" in e) {
+        const p = e as PointerEvent
+        pressing = { x: p.clientX, y: p.clientY, anchor, box: null }
+      }
     }
-    // 字のアンカーの中で押して離したとき: 選んだ字のスパンか、無ければ押した物 anchor のそばに出す
-    const pickText = (anchor: string | null) => {
-      const selection = window.getSelection()
+    // 字のアンカーの中（文書 doc）で押して離したとき: 選んだ字のスパンか、無ければ押した物 anchor のそばに出す
+    const pickText = (anchor: string | null, doc: Document) => {
+      const selection = doc.getSelection()
       const range = selection && !selection.isCollapsed ? selection.getRangeAt(0) : null
       const span = range ? spanOf.current(range) : null
       if (span) selection?.removeAllRanges()
@@ -127,9 +132,18 @@ function Catcher() {
     }
     const onMove = (e: Event) => setHovered(pressedAnchor(e.target) ?? undefined)
     const onLeave = () => setHovered(undefined)
-    for (const type of PRESSES) view.addEventListener(type, onPress, true)
-    view.addEventListener("contextmenu", onMenu, true)
-    view.addEventListener("pointermove", onMove, true)
+    const listen = (at: EventTarget) => {
+      for (const type of PRESSES) at.addEventListener(type, onPress, true)
+      at.addEventListener("contextmenu", onMenu, true)
+      at.addEventListener("pointermove", onMove, true)
+      return () => {
+        for (const type of PRESSES) at.removeEventListener(type, onPress, true)
+        at.removeEventListener("contextmenu", onMenu, true)
+        at.removeEventListener("pointermove", onMove, true)
+      }
+    }
+    const unlisten = listen(view)
+    const unlistenFrames = onStageFrames(view, listen)
     view.addEventListener("pointerleave", onLeave)
     // 囲んでいる間は、ステージの外へ動かしても・離しても受ける
     document.addEventListener("pointermove", onDrag, true)
@@ -140,9 +154,8 @@ function Catcher() {
       document.removeEventListener("pointermove", onDrag, true)
       document.removeEventListener("pointerup", onRelease)
       document.removeEventListener("pointercancel", onCancel)
-      for (const type of PRESSES) view.removeEventListener(type, onPress, true)
-      view.removeEventListener("contextmenu", onMenu, true)
-      view.removeEventListener("pointermove", onMove, true)
+      unlisten()
+      unlistenFrames()
       view.removeEventListener("pointerleave", onLeave)
       view.classList.remove(held)
     }
