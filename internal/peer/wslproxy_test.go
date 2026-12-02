@@ -8,6 +8,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -50,7 +51,7 @@ func inProcessProxy(done chan struct{}, fw WSLProxyFirewall) WSLProxyLaunch {
 			_ = inR.Close()
 			close(done)
 		}()
-		return WSLProxyProcess{Stdin: inW, Stdout: outR}, nil
+		return WSLProxyProcess{Stdin: inW, Stdout: outR, Kill: func() { _ = outW.Close() }}, nil
 	}
 }
 
@@ -244,7 +245,7 @@ func scriptedProxy(out chan string, sent chan string) WSLProxyLaunch {
 			}
 			_ = outW.Close()
 		}()
-		return WSLProxyProcess{Stdin: inW, Stdout: outR}, nil
+		return WSLProxyProcess{Stdin: inW, Stdout: outR, Kill: func() { _ = outW.Close() }}, nil
 	}
 }
 
@@ -267,9 +268,9 @@ func TestWSLProxyStates(t *testing.T) {
 	}{
 		{"missing", lines(false, "'matomezu' is not recognized"), []WSLProxyState{WSLProxyUnavailable}},
 		{"old", lines(false), []WSLProxyState{WSLProxyUnavailable}},
-		{"newer Windows", lines(true, `{"v":5,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
-		{"older Windows", lines(true, `{"v":0}`, `{"v":3,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
-		{"ended", lines(false, `{"v":4}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
+		{"newer Windows", lines(true, `{"v":6,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateThis}},
+		{"older Windows", lines(true, `{"v":0}`, `{"v":4,"failed":"version"}`), []WSLProxyState{WSLProxyUpdateWindows}},
+		{"ended", lines(false, `{"v":5}`), []WSLProxyState{WSLProxyNotListening, WSLProxyStopped}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -309,7 +310,7 @@ func TestWSLProxySightings(t *testing.T) {
 	sent := make(chan string, 8)
 	changes := make(chan bool, 4)
 	states := make(chan WSLProxyState, 4)
-	out := lines(true, `{"v":4}`)
+	out := lines(true, `{"v":5}`)
 	link, err := StartWSLProxy(WSLProxyOptions{Loopback: true, Launch: scriptedProxy(out, sent),
 		OnChange: func(_ Sighting, gone bool) { changes <- gone },
 		OnState:  func(st WSLProxyState, _ []string) { states <- st }})
@@ -317,7 +318,7 @@ func TestWSLProxySightings(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer link.Close()
-	if l := sentLine(t, sent); l != `{"v":4,"discover":false,"loopback":true}` {
+	if l := sentLine(t, sent); l != `{"v":5,"discover":false,"loopback":true}` {
 		t.Fatalf("start = %s", l)
 	}
 	waitState(t, states, WSLProxyNotListening)
@@ -517,4 +518,138 @@ func TestDialFirstDoesNotWaitForDeadAddresses(t *testing.T) {
 	if d := time.Since(began); d > time.Second {
 		t.Fatalf("took %s", d)
 	}
+}
+
+// stuckProxy は、版だけ答えてあとの頼みに答えず、標準入力を閉じても終わらない偽の WSLプロキシ（WSL の側の中継が、Windows の側が消えても残ったとき）。
+// Kill で終わり、killed が閉じる
+func stuckProxy(killed chan struct{}) WSLProxyLaunch {
+	return func() (WSLProxyProcess, error) {
+		inR, inW := io.Pipe()
+		outR, outW := io.Pipe()
+		go func() { _, _ = io.Copy(io.Discard, inR) }()
+		go func() { _, _ = io.WriteString(outW, `{"v":5}`+"\n") }()
+		var once sync.Once
+		kill := func() {
+			once.Do(func() {
+				_ = outW.Close()
+				close(killed)
+			})
+		}
+		return WSLProxyProcess{Stdin: inW, Stdout: outR, Kill: kill}, nil
+	}
+}
+
+func shorten(t *testing.T, v *time.Duration, d time.Duration) {
+	was := *v
+	*v = d
+	t.Cleanup(func() { *v = was })
+}
+
+func waitKilled(t *testing.T, killed chan struct{}) {
+	t.Helper()
+	select {
+	case <-killed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the WSL proxy was not killed")
+	}
+}
+
+// 規則を読む頼みに答えが来なければ、時限で ErrWSLProxyClosed を返し、止まった様子を知らせてから終わらせる（立て直しに乗る）
+func TestWSLProxyEndsWhenItDoesNotAnswer(t *testing.T) {
+	shorten(t, &WSLProxyAnswerWait, 200*time.Millisecond)
+	killed := make(chan struct{})
+	states := make(chan WSLProxyState, 4)
+	link, err := StartWSLProxy(WSLProxyOptions{Launch: stuckProxy(killed), Loopback: true,
+		OnState: func(st WSLProxyState, _ []string) { states <- st }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer link.Close()
+	waitState(t, states, WSLProxyNotListening)
+	if _, err := link.Firewall("read", nil, 0); !errors.Is(err, ErrWSLProxyClosed) {
+		t.Fatalf("read = %v", err)
+	}
+	waitState(t, states, WSLProxyStopped)
+	waitKilled(t, killed)
+	if _, err := link.PortFree(7300); !errors.Is(err, ErrWSLProxyClosed) {
+		t.Fatalf("port ask after the end = %v", err)
+	}
+}
+
+// ポートが空いているかの頼みも同じ時限で終わらせる。UAC を待つ頼み（allow）は時限で切らない
+func TestWSLProxyAnswerWaitIsOnlyForAsksWithoutUAC(t *testing.T) {
+	shorten(t, &WSLProxyAnswerWait, 200*time.Millisecond)
+	killed := make(chan struct{})
+	states := make(chan WSLProxyState, 4)
+	link, err := StartWSLProxy(WSLProxyOptions{Launch: stuckProxy(killed), Loopback: true,
+		OnState: func(st WSLProxyState, _ []string) { states <- st }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer link.Close()
+	waitState(t, states, WSLProxyNotListening)
+	allowed := make(chan error, 1)
+	go func() {
+		_, err := link.Firewall("allow", []int{7300}, 0)
+		allowed <- err
+	}()
+	select {
+	case err := <-allowed:
+		t.Fatalf("allow returned before the end: %v", err)
+	case <-time.After(3 * WSLProxyAnswerWait):
+	}
+	if _, err := link.PortFree(7300); !errors.Is(err, ErrWSLProxyClosed) {
+		t.Fatalf("port ask = %v", err)
+	}
+	waitState(t, states, WSLProxyStopped)
+	waitKilled(t, killed)
+	if err := <-allowed; !errors.Is(err, ErrWSLProxyClosed) {
+		t.Fatalf("allow after the end = %v", err)
+	}
+}
+
+// 閉じても終わらない WSLプロキシは、wslEndWait のあとで Kill する
+func TestWSLProxyIsKilledWhenClosingDoesNotEndIt(t *testing.T) {
+	shorten(t, &wslEndWait, 100*time.Millisecond)
+	killed := make(chan struct{})
+	states := make(chan WSLProxyState, 4)
+	link, err := StartWSLProxy(WSLProxyOptions{Launch: stuckProxy(killed), Loopback: true,
+		OnState: func(st WSLProxyState, _ []string) { states <- st }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, states, WSLProxyNotListening)
+	link.Close()
+	waitKilled(t, killed)
+}
+
+// 版を確かめ合ったあとは wslBeatEvery ごとに生きているか確かめ、答えるあいだは動いたまま。頼みが無くても、答えが来なくなれば終わらせる
+func TestWSLProxyBeats(t *testing.T) {
+	shorten(t, &wslBeatEvery, 30*time.Millisecond)
+	shorten(t, &WSLProxyAnswerWait, 200*time.Millisecond)
+	t.Run("answered", func(t *testing.T) {
+		link, states, _ := startInProcess(t, nil)
+		time.Sleep(10 * wslBeatEvery)
+		select {
+		case st := <-states:
+			t.Fatalf("state %s while it answers", st)
+		default:
+		}
+		if st := link.State(); st != WSLProxyNotListening {
+			t.Fatalf("state = %s", st)
+		}
+	})
+	t.Run("silent", func(t *testing.T) {
+		killed := make(chan struct{})
+		states := make(chan WSLProxyState, 4)
+		link, err := StartWSLProxy(WSLProxyOptions{Launch: stuckProxy(killed), Loopback: true,
+			OnState: func(st WSLProxyState, _ []string) { states <- st }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer link.Close()
+		waitState(t, states, WSLProxyNotListening)
+		waitState(t, states, WSLProxyStopped)
+		waitKilled(t, killed)
+	})
 }

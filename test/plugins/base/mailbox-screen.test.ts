@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test"
 import type { WindowState } from "../../../web/src/core/window"
-import { MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
+import { INBOX_USER, MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
 import { mailboxFromOf } from "../../../web/src/plugins/base/mail/hooks"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "../../../web/src/plugins/base/mail/states"
@@ -70,11 +70,11 @@ test("ブックスクリーンから郵便を渡して開く: 下の段に出し
   expect(run("s1", "mailbox-open", { mail: id.u1 })).toBe(true)
   expect(win().arrangement).toBe("@matomezu/base:split-rows")
   expect(win().arrangementValue).toMatchObject({ screens: [book, of(MAILBOX)] })
-  expect([tab(), picked(), seen("u1"), seen("a2")]).toEqual(["user", id.u1, true, false])
+  expect([tab(), picked(), seen("u1"), seen("a2")]).toEqual([{ section: INBOX_USER.id }, id.u1, true, false])
   expect(startStage(win(), of(MAILBOX))).toBe("s1")
   // 渡さずに開き直すと、何も選ばない（タブはそのまま）
   run(of(MAILBOX), "mailbox-open")
-  expect([tab(), picked()]).toEqual(["user", undefined])
+  expect([tab(), picked()]).toEqual([{ section: INBOX_USER.id }, undefined])
 })
 
 test("↑↓: 今のタブの行（新しい順）を移して選び、見たことにする", () => {
@@ -116,7 +116,7 @@ test("コントロールセンター（定義の viewsInside で郵便箱の画�
   expect(of(MAILBOX)).toBe("")
   const values = store.state.getState().pluginValues
   expect([pluginValueOf(values, center, MAILBOX_TAB), pluginValueOf(values, center, MAILBOX_PICKED)]).toEqual([
-    "user",
+    { section: INBOX_USER.id },
     id.u1,
   ])
 })

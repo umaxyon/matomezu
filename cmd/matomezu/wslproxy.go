@@ -60,7 +60,7 @@ func launchWSLProxy() (peer.WSLProxyProcess, error) {
 	if err := cmd.Start(); err != nil {
 		return peer.WSLProxyProcess{}, err
 	}
-	return peer.WSLProxyProcess{Stdin: stdin, Stdout: &waitAtEOF{r: stdout, cmd: cmd}}, nil
+	return peer.WSLProxyProcess{Stdin: stdin, Stdout: &waitAtEOF{r: stdout, cmd: cmd}, Kill: func() { _ = cmd.Process.Kill() }}, nil
 }
 
 // waitAtEOF は、標準出力を読み終えたら、立てたプロセスの終わりを待つ（終わったプロセスを残さない）
