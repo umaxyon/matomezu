@@ -13,8 +13,18 @@ import {
   withWaitTickets,
 } from "../current-work/work"
 import { kit } from "../kit"
-import { firstWorkingLane, inDoneLane, inWorkingLane, laneToWorkOn, PROJECT, type Project, UNSORTED } from "../project"
+import {
+  firstWorkingLane,
+  inDoneLane,
+  inWorkingLane,
+  laneToWorkOn,
+  PROJECT,
+  type Project,
+  sameName,
+  UNSORTED,
+} from "../project"
 import { projectOf } from "../project/actions"
+import { STORY, storyLabel } from "../story"
 import { ticketLabel } from "./label"
 import { type Candidate, type Resolved, resolve } from "./resolve"
 import { PRIORITIES, PRIORITY_DEFAULT, TICKET, TICKET_NAME_MAX, type Ticket, VOLUME_DEFAULT, VOLUMES } from "./ticket"
@@ -63,6 +73,32 @@ const pickTags = (project: Project, refs: readonly string[], current: readonly s
     },
     "a tag is there twice",
   )
+
+// ストーリーを指すときに読む、ストーリーの索引キー（プロジェクトの物だけを候補にする。チケットを直すときは、チケットのプロジェクトを reads の引数〈on はチケットの id〉から引けないので全部を読み、プロジェクトで分ける）
+const readsStories = (project?: string) => ({
+  subject: STORY.id,
+  where: project === undefined ? [] : [{ key: "project" as const, eq: project }],
+  keysOnly: true as const,
+})
+
+// ストーリー無しにするときの、ticket-update の story の値
+export const NO_STORY = "none"
+
+// ストーリー ref（id・番号の見せ方〈S01〉・名前）を、プロジェクト project のストーリーの id に決める。今のストーリー current と同じ id ならそのまま通す（閉じた・消したストーリーのままでもよい）。
+// 新しく入れられるのは閉じていないストーリーだけ
+function pickStory(ctx: Records, project: Project, ref: string, current?: string): Resolved {
+  if (ref === current) return { id: ref }
+  const stories = Object.entries(ctx.keys?.[STORY.id] ?? {})
+    .filter(([, k]) => k.project === project.id)
+    .map(([id, k]) => ({ id, number: Number(k.number), name: String(k.name ?? ""), closed: k.closed === 1 }))
+    .sort((a, b) => a.number - b.number)
+  const byLabel = stories.find(s => sameName(storyLabel(project.storyPrefix, s.number), ref, true))
+  const found = byLabel ? { id: byLabel.id } : resolve(ref, stories, "story")
+  if ("declined" in found) return found
+  return stories.find(s => s.id === found.id)?.closed
+    ? { declined: `the story "${ref}" is closed: no ticket can be put into it` }
+    : found
+}
 
 // 担当 refs（ワークルームの id か名前の並び）を id の並びに決める（消したワークルームも、今の担当にあれば通す）
 const pickAssignees = (ctx: Records, refs: readonly string[], current: readonly string[]) =>
@@ -188,11 +224,12 @@ function laneForNewAssignees(
 export const TICKET_ADD = kit.defineAction({
   id: "ticket-add",
   title: "add ticket",
-  aiDescription: `Add a ticket to the project (its id). name is up to 50 characters, body is markdown. lane is a lane of the project by its id or name (left out or the word unsorted: unsorted, but the first working lane, if any, when assignees are given), tags are enabled tags of the project by their ids or names (left out or empty: no tag; no tag twice), assignees are the workrooms by their ids or names, in order (the first is the lead; no workroom twice), priority is lowest, low, medium (the default), high or highest, volume (how much work it is) is xs, s, m, l or xl, or none (the default: not estimated yet). The done lane of the project cannot be chosen (tickets get there with ticket-complete). A lane that is named like the word unsorted is pointed at by its id. A refusal for a name that is not there lists the names and ids to choose from. Read the prompts of the lanes and the tags of the project (read_records) and follow them. Refused when the project is closed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). Returns the ticket's id and number, the number with the prefix of the project as label (such as M-0001), and the lane, the tags and the assignees as the ids they were taken for. ${MAKE_CURRENT_TEXT}`,
+  aiDescription: `Add a ticket to the project (its id). name is up to 50 characters, body is markdown. lane is a lane of the project by its id or name (left out or the word unsorted: unsorted, but the first working lane, if any, when assignees are given), tags are enabled tags of the project by their ids or names (left out or empty: no tag; no tag twice), story is a story of the project that is not closed, by its id, its label (such as S01) or its name (left out: no story; read the prompt of the story and follow it), assignees are the workrooms by their ids or names, in order (the first is the lead; no workroom twice), priority is lowest, low, medium (the default), high or highest, volume (how much work it is) is xs, s, m, l or xl, or none (the default: not estimated yet). The done lane of the project cannot be chosen (tickets get there with ticket-complete). A lane that is named like the word unsorted is pointed at by its id. A refusal for a name that is not there lists the names and ids to choose from. Read the prompts of the lanes and the tags of the project (read_records) and follow them. Refused when the project is closed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). Returns the ticket's id and number, the number with the prefix of the project as label (such as M-0001), and the lane, the tags, the story and the assignees as the ids they were taken for. ${MAKE_CURRENT_TEXT}`,
   target: TICKET.id,
   writes: [CURRENT_WORK.id],
   reads: (args, actor) => [
     { subject: PROJECT.id, id: args.project },
+    ...(args.story === undefined ? [] : [readsStories(args.project)]),
     ...(args.assignees?.length || args.makeCurrent || args.waitingAssignees ? [READS_WORKROOM_KEYS] : []),
     ...(args.makeCurrent || args.waitingAssignees ? [READS_ADMIN, READS_CURRENT_WORK] : []),
     ...readsBy(actor),
@@ -203,6 +240,7 @@ export const TICKET_ADD = kit.defineAction({
     body: zod.string().optional(),
     lane: zod.string().min(1).optional(),
     tags: zod.array(zod.string().min(1)).optional(),
+    story: zod.string().min(1).optional(),
     assignees: zod.array(zod.string().min(1)).optional(),
     priority: zod.enum(PRIORITIES).optional(),
     volume: zod.enum(VOLUMES).optional(),
@@ -218,6 +256,8 @@ export const TICKET_ADD = kit.defineAction({
     if (inDoneLane(project, picked.id)) return { declined: DONE_LANE_REFUSAL }
     const tags = pickTags(project, args.tags ?? [], [])
     if ("declined" in tags) return tags
+    const story = args.story === undefined ? undefined : pickStory(ctx, project, args.story)
+    if (story && "declined" in story) return story
     const assignees = pickAssignees(ctx, args.assignees ?? [], [])
     if ("declined" in assignees) return assignees
     const assumed = args.lane === undefined ? laneForNewAssignees(project, picked.id, [], assignees.ids) : picked.id
@@ -244,6 +284,7 @@ export const TICKET_ADD = kit.defineAction({
       createdBy,
       updatedAt: ctx.now,
       tags: tags.ids,
+      ...(story === undefined ? {} : { story: story.id }),
     }
     const messages = assignedMessages(ctx.actor, [], ticket.assignees, ticket, project, workroomsOf(ctx), made.rooms)
     return {
@@ -256,6 +297,7 @@ export const TICKET_ADD = kit.defineAction({
         label: ticketLabel(project.prefix, ticket.number),
         lane: ticket.lane,
         tags: ticket.tags,
+        ...(ticket.story === undefined ? {} : { story: ticket.story }),
         assignees: ticket.assignees,
       },
     }
@@ -286,11 +328,12 @@ function nextBody(
 export const TICKET_UPDATE = kit.defineAction({
   id: "ticket-update",
   title: "update ticket",
-  aiDescription: `Change the name, the body, the priority, the volume (as in ticket-add), the lane, the tags or the assignees of the ticket named by on.record. tags is the whole new list of tags (empty: no tag). assignees is the whole new list of workrooms by their ids or names, in order (the first is the lead; no workroom twice, each a workroom that is there; a workroom that was removed stays on the ticket until the list is changed). The same rules as ticket-add apply to the lane and the tags, by their ids or names; a ticket cannot be moved into the done lane here (use ticket-complete), and a ticket in the done lane takes no assignees until it is moved out (a tag that is not enabled any more, or was removed, can stay on the ticket until the list is changed). Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line. When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend. ${MAKE_CURRENT_TEXT} ${WAITING_UPDATE_TEXT}`,
+  aiDescription: `Change the name, the body, the priority, the volume (as in ticket-add), the lane, the tags, the story or the assignees of the ticket named by on.record. tags is the whole new list of tags (empty: no tag). story is a story of the project as in ticket-add, or none to take the ticket out of its story (a story named none is pointed at by its id or label; a story that was closed or removed can stay on the ticket until it is changed). assignees is the whole new list of workrooms by their ids or names, in order (the first is the lead; no workroom twice, each a workroom that is there; a workroom that was removed stays on the ticket until the list is changed). The same rules as ticket-add apply to the lane and the tags, by their ids or names; a ticket cannot be moved into the done lane here (use ticket-complete), and a ticket in the done lane takes no assignees until it is moved out (a tag that is not enabled any more, or was removed, can stay on the ticket until the list is changed). Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line. When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend. ${MAKE_CURRENT_TEXT} ${WAITING_UPDATE_TEXT}`,
   target: TICKET.id,
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id],
   reads: args => [
+    ...(args.story === undefined || args.story === NO_STORY ? [] : [readsStories()]),
     ...(args.assignees?.length || args.makeCurrent || args.waitingAssignees ? [READS_WORKROOM_KEYS] : []),
     ...(args.makeCurrent || args.waitingAssignees ? [READS_ADMIN, READS_CURRENT_WORK] : []),
   ],
@@ -306,6 +349,7 @@ export const TICKET_UPDATE = kit.defineAction({
     volume: zod.enum(VOLUMES).optional(),
     lane: zod.string().min(1).optional(),
     tags: zod.array(zod.string().min(1)).optional(),
+    story: zod.string().min(1).optional(),
     assignees: zod.array(zod.string().min(1)).optional(),
     makeCurrent: MAKE_CURRENT_ARG,
     waitingAssignees: WAITING_ARG,
@@ -322,6 +366,9 @@ export const TICKET_UPDATE = kit.defineAction({
       return { declined: DONE_LANE_REFUSAL }
     const tags = args.tags === undefined ? undefined : pickTags(project, args.tags, now.tags)
     if (tags && "declined" in tags) return tags
+    const story =
+      args.story === undefined || args.story === NO_STORY ? undefined : pickStory(ctx, project, args.story, now.story)
+    if (story && "declined" in story) return story
     const assignees = args.assignees === undefined ? undefined : pickAssignees(ctx, args.assignees, now.assignees)
     if (assignees && "declined" in assignees) return assignees
     const added = (assignees?.ids ?? []).filter(w => !now.assignees.includes(w))
@@ -335,8 +382,11 @@ export const TICKET_UPDATE = kit.defineAction({
         declined:
           "a ticket in the done lane has no assignees: take it out of the done lane first (change its lane), then assign",
       }
+    const { story: _story, ...rest } = now
+    const nextStory = args.story === NO_STORY ? undefined : (story?.id ?? now.story)
     const next: Ticket = {
-      ...now,
+      ...rest,
+      ...(nextStory === undefined ? {} : { story: nextStory }),
       ...(assignees === undefined ? {} : { assignees: assignees.ids }),
       ...(args.name === undefined ? {} : { name: args.name }),
       ...(body === undefined ? {} : { body }),
@@ -345,7 +395,8 @@ export const TICKET_UPDATE = kit.defineAction({
       ...(lane === undefined ? {} : { lane }),
       ...(tags === undefined ? {} : { tags: tags.ids }),
     }
-    const changed = (Object.keys(next) as (keyof Ticket)[]).some(
+    // 外した項目（ストーリー無しにした story）も数えるため、前とあとの両方の項目を比べる
+    const changed = ([...new Set([...Object.keys(next), ...Object.keys(now)])] as (keyof Ticket)[]).some(
       k => JSON.stringify(next[k]) !== JSON.stringify(now[k]),
     )
     const others = currentWorkWritesFor(ctx, now.id, args.waitingAssignees, next.assignees, made.rooms)

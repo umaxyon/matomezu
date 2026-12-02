@@ -1,0 +1,129 @@
+// ストーリー（レコード）: 作る・直す・閉じる・消す、ストーリープレフィクス、チケットのストーリー、AI の権限、閉じたプロジェクト
+
+import { expect, test } from "bun:test"
+import { AI, type USER } from "../../../web/src/core/actor"
+import { performIn } from "../../../web/src/core/perform-world"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { PROJECT } from "../../../web/src/plugins/taskboard/project"
+import { STORY } from "../../../web/src/plugins/taskboard/story"
+import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
+import { CORE_CATALOG, newStore } from "../../support"
+
+const A = (id: string) => `@matomezu/taskboard:${id}`
+
+type Done = { ok: boolean; reason?: string; result?: Record<string, unknown> }
+type Project = { id: string; prefix: string; storyPrefix: string }
+type Story = { id: string; number: number; name: string; prompt: string; closed: boolean; due?: string }
+type Ticket = { id: string; story?: string }
+
+function ready() {
+  const store = newStore()
+  const ctx = (actor: typeof AI | typeof USER) => ({
+    catalog: CORE_CATALOG,
+    controlCenter: BUILTIN_CONTROL_CENTER as never,
+    lang: "ja" as const,
+    newId: () => `n${Math.random()}`,
+    now: "2026-12-02T00:00:00.000Z",
+    today: "2026-12-02",
+    actor,
+  })
+  // AI として行う（store には写さない）
+  const ai = (action: string, args: unknown, on?: { record: string }) => {
+    const s = store.state.getState()
+    const world = {
+      pages: {},
+      folders: {},
+      settings: s.settings,
+      annotations: {},
+      records: s.records,
+      counters: s.counters,
+    }
+    return performIn(world, A(action), args, on, ctx(AI)) as unknown as Done
+  }
+  const user = (action: string, args: unknown, on?: { record: string }) =>
+    (store.actions.perform as unknown as (id: string, a: unknown, o?: { record: string }) => Done)(A(action), args, on)
+  const all = <R>(subject: string) => Object.values(store.state.getState().records[subject] ?? {}) as R[]
+  const projects = () => all<Project>(PROJECT.id)
+  const stories = () => all<Story>(STORY.id)
+  const tickets = () => all<Ticket>(TICKET.id)
+  user("project-add", {})
+  const project = projects()[0] as Project
+  return { ai, user, project, projects, stories, tickets }
+}
+
+test("新しいプロジェクトのストーリープレフィクスは S。ストーリーの番号はプロジェクトごとに続き、S01 の形で返す", () => {
+  const { user, project, stories } = ready()
+  expect(project.storyPrefix).toBe("S")
+  expect(user("story-add", { project: project.id, name: "a" }).result).toMatchObject({ number: 1, label: "S01" })
+  user("story-remove", {}, { record: stories()[0]?.id as string })
+  expect(user("story-add", { project: project.id, name: "b" }).result).toMatchObject({ number: 2, label: "S02" })
+})
+
+test("ストーリープレフィクスは、どのプロジェクトのチケットプレフィクスとも重ならない（大文字小文字を分けない）", () => {
+  const { user, project, projects } = ready()
+  expect(user("project-add", { prefix: "s" }).ok).toBe(false) // ほかのプロジェクトのストーリープレフィクス S と重なる
+  expect(user("project-add", { prefix: "Q", storyPrefix: "q" }).ok).toBe(false) // 自分のチケットプレフィクスと重なる
+  expect(user("project-add", { prefix: "Q", storyPrefix: "S" }).ok).toBe(true) // ストーリープレフィクスどうしは重なってよい
+  expect(user("project-add", { prefix: "R-", storyPrefix: "q" }).ok).toBe(false) // ほかのプロジェクトのチケットプレフィクスと重なる
+  expect(user("project-update", { prefix: "S" }, { record: project.id }).ok).toBe(false)
+  expect(user("project-update", { prefix: "S", storyPrefix: "X" }, { record: project.id }).ok).toBe(false) // Q のプロジェクトのストーリープレフィクス S と重なる
+  expect(user("project-update", { storyPrefix: "X" }, { record: project.id }).ok).toBe(true)
+  expect(projects().find(p => p.id === project.id)?.storyPrefix).toBe("X")
+})
+
+test("ストーリーは 99 本まで（消した物も数える）", () => {
+  const { user, project } = ready()
+  for (let i = 0; i < 99; i++) user("story-add", { project: project.id, name: `s${i}` })
+  expect(user("story-add", { project: project.id, name: "over" }).ok).toBe(false)
+})
+
+test("AI はストーリーを直す・閉じる・消すができるが、プロンプトは書けない", () => {
+  const { ai, user, project, stories } = ready()
+  expect(ai("story-add", { project: project.id, name: "a", prompt: "p" }).ok).toBe(false)
+  user("story-add", { project: project.id, name: "a", prompt: "p", due: "2026-12-31" })
+  const s = stories()[0] as Story
+  expect(s).toMatchObject({ prompt: "p", due: "2026-12-31", closed: false })
+  expect(ai("story-update", { name: "b", body: "x", due: "none" }, { record: s.id }).ok).toBe(true)
+  expect(ai("story-update", { prompt: "q" }, { record: s.id }).ok).toBe(false)
+  expect(ai("story-update", { prompt: "p" }, { record: s.id }).ok).toBe(true) // 変えなければよい
+  for (const a of ["story-close", "story-remove"]) expect(ai(a, {}, { record: s.id }).ok).toBe(true)
+  user("story-update", { due: "none" }, { record: s.id })
+  expect(stories()[0]?.due).toBeUndefined()
+})
+
+test("チケットはストーリーを id・番号・名前で指せる。閉じたストーリーには新しく入れられず、入っている物はそのまま。none で外す", () => {
+  const { user, project, stories, tickets } = ready()
+  user("story-add", { project: project.id, name: "ログイン" })
+  user("story-add", { project: project.id, name: "検索" })
+  const [login, search] = stories() as [Story, Story]
+  expect(user("ticket-add", { project: project.id, name: "a", story: "s01" }).result).toMatchObject({ story: login.id })
+  expect(user("ticket-add", { project: project.id, name: "b", story: "検索" }).result).toMatchObject({
+    story: search.id,
+  })
+  expect(user("ticket-add", { project: project.id, name: "c", story: "無い" }).ok).toBe(false)
+  const t = tickets()[0] as Ticket
+  user("story-close", {}, { record: login.id })
+  expect(user("ticket-add", { project: project.id, name: "d", story: login.id }).ok).toBe(false)
+  expect(user("ticket-update", { name: "a2", story: login.id }, { record: t.id }).ok).toBe(true) // 今のストーリーのままはよい
+  expect(user("ticket-update", { story: "S02" }, { record: t.id }).ok).toBe(true)
+  expect(tickets()[0]?.story).toBe(search.id)
+  expect(user("ticket-update", { story: "none" }, { record: t.id }).ok).toBe(true)
+  expect(tickets()[0]?.story).toBeUndefined()
+})
+
+test("ほかのプロジェクトのストーリーには入れられない", () => {
+  const { user, project, projects, stories } = ready()
+  user("project-add", { prefix: "B-", storyPrefix: "R" })
+  const other = projects().find(p => p.prefix === "B-") as Project
+  user("story-add", { project: other.id, name: "x" })
+  const s = stories()[0] as Story
+  expect(user("ticket-add", { project: project.id, name: "a", story: s.id }).ok).toBe(false)
+})
+
+test("閉じたプロジェクトにはストーリーを足せないが、今あるストーリーは直せる", () => {
+  const { user, project, stories } = ready()
+  user("story-add", { project: project.id, name: "a" })
+  user("project-close", {}, { record: project.id })
+  expect(user("story-add", { project: project.id, name: "b" }).ok).toBe(false)
+  expect(user("story-update", { name: "c" }, { record: stories()[0]?.id as string }).ok).toBe(true)
+})
