@@ -152,7 +152,7 @@ test("AI に見せるスパンの結び付く物には、その字を quote に�
     anchors: ["x", { field: "text", start: 2, end: 4 }],
     props: {},
   }
-  expect(annotationsForAi(CORE_CATALOG, page, [note])[0]?.anchors).toEqual([
+  expect(annotationsForAi(CORE_CATALOG, page, [note])[0]?.anchors as unknown).toEqual([
     "x",
     { field: "text", start: 2, end: 4, quote: "ここ" },
   ])

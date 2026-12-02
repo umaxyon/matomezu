@@ -7,7 +7,7 @@
 
 import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
-import type { Anchor, Anchors, Annotation } from "../../../core/annotation"
+import { type Anchor, type Anchors, type Annotation, anchorsOf, NO_ANCHORS } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
 import { kit } from "../kit"
@@ -217,13 +217,15 @@ export const TELL_AI = kit.defineCommand({
   id: "tell-ai",
   title: "Tell AI",
   performs: [NOTE_ADD.id, MARK_ADD.id],
-  run: (ctx, a, anchor: Anchor) => {
+  run: (ctx, a, anchor: Anchor | readonly Anchor[]) => {
     if (ctx.page === NO_PAGE) return
     const page = ctx.page.id
+    const anchors = anchorsOf(Array.isArray(anchor) ? [...(anchor as readonly Anchor[])] : [anchor as Anchor])
+    if (anchors === NO_ANCHORS) return
     a.updatePluginState(NOTE_STAND, () => ({
       page,
       note: NEW_NOTE,
-      anchors: [anchor],
+      anchors,
       workroom: lastRecipient(ctx),
       text: "",
     }))

@@ -134,7 +134,7 @@ function newAnchors(): Anchors {
 }
 
 // アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）
-const ANCHOR_ATTR = "data-anchor"
+export const ANCHOR_ATTR = "data-anchor"
 
 // 要素 el か、その外側で一番近い、アンカーの付いた物の id（無ければ undefined）
 export function anchorOf(el: Element | null): string | undefined {
