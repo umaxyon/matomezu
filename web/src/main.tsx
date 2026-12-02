@@ -4,6 +4,7 @@
 // ホストが足した追加プラグインは、ホストクライアントが読んだものをビルトインプラグインの後ろに足す。追加プラグインが借りる実物（plugin-modules）は、読む前に globalThis.__matomezuModules に置く
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
+import { USER, VISITOR } from "./core/actor"
 import { fail } from "./core/errors"
 import { followClipboard } from "./host-client/clipboard"
 import { loadFonts } from "./host-client/fonts"
@@ -38,6 +39,7 @@ const store = createMatomezu({
   saved: loaded.saved,
   settings: loaded.settings,
   lang: navigator.languages,
+  actor: client.role() === "visitor" ? VISITOR : USER,
   observe: done => client.observe(done),
   aiEditTicket: change => client.reportAIEditTicket(change),
   visible: () => client.visible(),

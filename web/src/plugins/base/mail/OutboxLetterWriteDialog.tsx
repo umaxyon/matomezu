@@ -59,7 +59,8 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
     { addressee: picked?.hostId ?? "-", title: title.trim() || "-", body },
     draft ? { record: draft.id } : undefined,
   ).ok
-  const ready = !!picked && !picked.unsendable && title.trim() !== "" && putting === 0 && sendable
+  const written = title.trim() !== "" || body.trim() !== "" || images.length > 0
+  const ready = !!picked && !picked.unsendable && written && putting === 0 && sendable
 
   // ファイルを画像として足す（画像でない物・入りきらない分は足さず、訳を出す）
   const add = async (files: readonly File[]) => {
@@ -100,7 +101,12 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
     if (!picked) return
     const done = perform(
       OUTBOX_LETTER_SEND.id,
-      { addressee: picked.hostId, title: title.trim(), body, ...(images.length ? { images: [...images] } : {}) },
+      {
+        addressee: picked.hostId,
+        title: title.trim() || t("Untitled letter"),
+        body,
+        ...(images.length ? { images: [...images] } : {}),
+      },
       draft ? { record: draft.id } : undefined,
     )
     if (!done.ok) {
@@ -112,7 +118,6 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
   // 送らずに閉じる: 書いた物があれば下書きに入れる（下書きから開いて何も変えていなければ、そのまま）
   const close = () => {
     const addressee = to === NO_CHOICE ? undefined : to
-    const written = title.trim() !== "" || body.trim() !== "" || images.length > 0
     const unchanged =
       draft !== undefined &&
       draft.addressee === addressee &&

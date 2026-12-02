@@ -45,6 +45,7 @@ export const CONTENT_AREA = kit.definePluginState({
 
 // コントロールセンターのスクリーン: 窓を開いたときから開いている、利用者に 1 つの入口。渡す値は無い
 export const CONTROL_CENTER_SCREEN = kit.defineScreen({
+  shownToVisitors: true,
   id: "screen",
   title: "Control center",
   aiDescription:

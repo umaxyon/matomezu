@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useMemo } from "react"
 import { useStore } from "zustand"
+import type { Actor } from "../core/actor"
 import type { NO_CONTROL_CENTER } from "../core/def/action"
 import { fail, matomezuError, problem } from "../core/errors"
 import type { Warning } from "../core/warnings"
@@ -106,6 +107,11 @@ export function useMatomezuState<T>(selector: (s: MatomezuState) => T): T {
 // インスタンスのコントロールセンターの定義の id（一覧と設定のアクションを使えるかを決める。無ければ NO_CONTROL_CENTER）
 export function useControlCenter(): string | typeof NO_CONTROL_CENTER {
   return useMatomezuContext().store.controlCenter
+}
+
+// この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。行えるかの問いに渡す）
+export function useActor(): Actor {
+  return useMatomezuContext().store.actor
 }
 
 // 今の状態を読む関数（描き直さない。イベントや effect の中で、その時点の値を読むのに使う）

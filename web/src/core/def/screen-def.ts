@@ -13,6 +13,7 @@ export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends strin
   props: P // 開くときに渡す値の形（渡す値の無いスクリーンは、空のオブジェクトの形）
   stages?: true // ステージを並べるスクリーン
   atStart?: true // 窓を開いたときから開いているスクリーン（閉じられない）
+  shownToVisitors?: true // ビジターの窓にも開くスクリーン（書かないスクリーンは、ビジターの窓では開かず、画面の場所が名指しても開かない）
   // このスクリーンが見せることのある書庫アピアランス（定義の id）
   libraryAppearances?: readonly LibraryAppearanceId[]
   // libraryAppearances のうち、今見せている物の id（描いたまま隠している物は含めない）。read は、聞かれたスクリーンの、持ち主のプラグイン状態を読む

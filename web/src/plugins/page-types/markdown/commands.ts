@@ -43,24 +43,28 @@ const toMode = (mode: PaneMode) => ({
 
 export const PANE_SHOW_SOURCE = kit.defineCommand({
   id: "pane-show-source",
+  shownToVisitors: true,
   title: "Source only",
   ...toMode("source-only"),
 })
 
 export const PANE_SPLIT_ROW = kit.defineCommand({
   id: "pane-split-row",
+  shownToVisitors: true,
   title: "Side by side",
   ...toMode("split-row"),
 })
 
 export const PANE_SPLIT_COLUMN = kit.defineCommand({
   id: "pane-split-column",
+  shownToVisitors: true,
   title: "Top and bottom",
   ...toMode("split-column"),
 })
 
 export const PANE_SHOW_RENDERED = kit.defineCommand({
   id: "pane-show-rendered",
+  shownToVisitors: true,
   title: "Preview only",
   ...toMode("rendered-only"),
 })

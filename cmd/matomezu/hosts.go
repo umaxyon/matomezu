@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/firewall"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/peer"
@@ -22,7 +23,7 @@ func setHost(hub *server.Hub, h *home.Home) error {
 		return err
 	}
 	name, _ := os.Hostname()
-	wsl := onWSL()
+	wsl := browser.OnWSL()
 	proxy := wslProxyFor(wsl)
 	dropWSLProxyForTest(&proxy)
 	fw := firewall.ForThisOS()

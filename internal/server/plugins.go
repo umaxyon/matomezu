@@ -184,6 +184,9 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	if err := h.syncKinds(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not tell the storage the kinds of records:", err)
 	}
+	if err := h.loadVisitorShown(); err != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not read what visitor windows are shown:", err)
+	}
 	if err := h.checkRecords(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the records:", err)
 	}
@@ -222,7 +225,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	if by != "" && (len(moved) > 0 || returned > 0) {
 		told["by"] = by
 	}
-	h.broadcast("plugins", told)
+	h.broadcastAll("plugins", told)
 	return nil
 }
 

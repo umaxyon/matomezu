@@ -21,6 +21,7 @@ const isSplit = (ctx: CommandContext) => workspaceOf(ctx).stages.length > 1
 // 窓が低ければ、分けて並べる窓の決まり（ScreensView）が、カレントスクリーンだけを窓いっぱいに見せる
 export const STAGE_SPLIT = kit.defineCommand({
   id: "stage-split",
+  shownToVisitors: true,
   title: "Split screen",
   run: (ctx, a) => {
     const store = storeActionsOf(a)
@@ -37,6 +38,7 @@ export const STAGE_SPLIT = kit.defineCommand({
 
 export const STAGE_UNSPLIT = kit.defineCommand({
   id: "stage-unsplit",
+  shownToVisitors: true,
   title: "Unsplit",
   run: (_ctx, a) => {
     a.unsplit()
@@ -49,6 +51,7 @@ export const STAGE_UNSPLIT = kit.defineCommand({
 // 分けたステージのうち、呼ばれたステージだけを広げて見せる（もう一度で戻す）
 export const STAGE_WIDEN = kit.defineCommand({
   id: "stage-widen",
+  shownToVisitors: true,
   title: "Widen stage",
   run: (ctx, a) => {
     const here = calledStageOf(ctx)
@@ -70,6 +73,7 @@ export const STAGE_WIDEN = kit.defineCommand({
 
 export const STAGE_CLOSE = kit.defineCommand({
   id: "stage-close",
+  shownToVisitors: true,
   title: "Close stage",
   run: (_ctx, a) => {
     a.closeStage()

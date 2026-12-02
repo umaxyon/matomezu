@@ -1,3 +1,4 @@
+import { USER } from "../web/src/core/actor"
 // プラグイン API の入口と、テストで組む入口 matomezu/testing が出す名前（値）の一覧と、プラグインに見せるステージ（StageView）とコマンドの run が受け取る文脈と操作（CommandActions）のフィールドの一覧と、base の入口の名前がプラグイン API にもあること。
 // 追加プラグインとの約束なので、足す・消すときはここも直して、わざと変えたと分かるようにする
 
@@ -542,6 +543,7 @@ test("matomezu/ui が出す名前", () => {
     "WorkRecordLink",
     "WorkerBookPages",
     "WriteMailIcon",
+    "YouOrVisitor",
     "belowOf",
     "controlClass",
     "defineAnnotationIcon",
@@ -596,6 +598,7 @@ test("matomezu/ui が出す名前", () => {
     "useCloseLeftSidePanel",
     "useCloseRightSidePanel",
     "useCommand",
+    "useCommandsShown",
     "useContentAreaShown",
     "useContextGauge",
     "useContextMenu",
@@ -778,7 +781,7 @@ test("コマンドの文脈とプラグインに見せるステージのフィ�
   for (const books of [undefined, []] as const) {
     const store = newStore(books === undefined ? {} : { books })
     const state = store.state.getState()
-    const ctx = commandContext(store.catalog.core, NO_CONTROL_CENTER, state, "s1", "@matomezu/base:stage-split")!
+    const ctx = commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")!
     // ブック・ページ・台帳・設定・フォルダの表は、プラグインのデータの形（任意のフィールドを持つ）なので、たどらない
     const skip = new Set<unknown>([ctx.catalog, ctx.book, ctx.page, ctx.outsideBinder, ctx.settings, ctx.folders])
     expect(noneAt(ctx, "ctx", skip)).toEqual([])
@@ -1015,9 +1018,9 @@ test("コマンドに見せるステージは、プラグインに見せるス�
   const store = newStore()
   const state = store.state.getState()
   const stage = screenOf(state.window).stages.find(s => s.id === "s1")!
-  const tool = toolOf(store.catalog.core, screenOf(state.window), "s1", state)
+  const tool = toolOf(store.catalog.core, screenOf(state.window), "s1", state, USER)
   expect(
-    commandContext(store.catalog.core, NO_CONTROL_CENTER, state, "s1", "@matomezu/base:stage-split")?.stage,
+    commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")?.stage,
   ).toEqual(stageView(store.catalog.core, stage, tool))
 })
 
@@ -1028,6 +1031,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
       commandContext(
         store.catalog.core,
         NO_CONTROL_CENTER,
+        USER,
         store.state.getState(),
         "s1",
         "@matomezu/base:stage-split",
@@ -1055,12 +1059,13 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "settings",
     "stage",
     "toPaper",
+    "toolUsable",
   ])
 })
 
 test("コマンドの文脈の page は、開いているページ（ブックの並びの中のページと同じ物）", () => {
   const state = newStore().state.getState()
-  const ctx = commandContext(CORE_CATALOG, NO_CONTROL_CENTER, state, "s1", "@matomezu/base:stage-split")!
+  const ctx = commandContext(CORE_CATALOG, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")!
   const page = shownPageId(ctx.stage.opened)
   expect(page).not.toBe(NO_PAGE)
   expect(ctx.book).not.toBe(NO_BOOK)
@@ -1071,6 +1076,7 @@ test("何も開いていないステージのコマンドの文脈は、開い�
   const ctx = commandContext(
     CORE_CATALOG,
     NO_CONTROL_CENTER,
+    USER,
     newStore({ books: [] }).state.getState(),
     "s1",
     "@matomezu/base:stage-split",

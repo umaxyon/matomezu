@@ -2,7 +2,7 @@
 // 画面には読む口（state）と操作（actions）だけを渡し、setState は渡さない。計算は core の純粋な関数に任せる
 
 import { createStore } from "zustand/vanilla"
-import { USER } from "../core/actor"
+import { isVisitor, USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
 import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/assets"
@@ -82,6 +82,7 @@ import {
   mapScreen,
   mapScreenOfStage,
   mapScreens,
+  NO_SCREEN_DEF,
   type OpenedScreen,
   openScreen,
   screenOfStage,
@@ -123,7 +124,7 @@ import {
   SENT_TO_HOST,
   windowActionsOf,
 } from "./actions"
-import { called, commandOwner, isEnabled } from "./commands"
+import { called, commandOwner, type Defs, isEnabled } from "./commands"
 import {
   type CommandActions,
   calledScreenIdOf,
@@ -153,6 +154,7 @@ import {
 import {
   booksAndTrashMaker,
   type DoneAction,
+  type DoneBulk,
   type ForeignLibraryRows,
   type HostAnswer,
   initialState,
@@ -220,7 +222,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
 ): MatomezuInstance<Ps> {
   const { plugins } = options
   const added = options.added ?? []
-  let defs = assemble(plugins, added, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin)
+  const actor = options.actor ?? USER
+  let defs: Defs = { ...assemble(plugins, added, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin), actor }
   let { controlCenter } = defs
   let catalog = defs.catalog.core
   // 設定の言語の項目が選んでいないときの言語
@@ -247,6 +250,18 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const initial =
     options.initial ??
     initialState(booksAndTrashOf, catalog, loadRows(), savedSettings, langOf(catalog, savedSettings, fallback))
+  // ビジターの窓は、行ったアクション（その窓の中だけで行えるアクション）を常駐に送らず、ここに溜めて、常駐から読み直すたびに行い直す（窓を閉じるまで。
+  // 行い直しで断られた物は捨てる）。画面の履歴にも入れない（元に戻すを持たない）
+  const visitorWindow = isVisitor(actor)
+  // この窓に開くスクリーンの定義か（ビジターの窓は、定義に shownToVisitors を書いたスクリーンだけ）
+  const screenHere = (def: string) => !visitorWindow || catalog.screens.get(def)?.shownToVisitors === true
+  let localBulks: DoneBulk[] = []
+  const observe: StoreOptions["observe"] = visitorWindow
+    ? bulk => {
+        localBulks.push(bulk)
+        return undefined
+      }
+    : options.observe
   const newId = options.newId ?? (() => crypto.randomUUID())
   // この窓が決める時点（ctx.now）。時計が後ろへ戻っても、前に決めた時点より後にする（laterThan）
   const readClock = options.now ?? (() => new Date().toISOString())
@@ -361,7 +376,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
-    return { catalog, controlCenter, lang: getState().lang, newId, now, today: localDateOf(now), actor: USER }
+    return { catalog, controlCenter, lang: getState().lang, newId, now, today: localDateOf(now), actor }
   }
   // キーバインドの表（利用者の変更が変わったときだけ作り直す）
   let keyCache: { settings: Settings; table: KeyTable } | null = null
@@ -399,7 +414,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 閉じたアクションバルクを observe に渡し、答えを待っている所に返す（断られたら画面の履歴の段を捨てる）
   const sendBulk = (was: OpenStep) => {
     if (was.done.length === 0) return
-    const answer = options.observe?.(was.done)
+    const answer = observe?.(was.done)
     if (!answer) {
       was.settle?.({ ok: true })
       return
@@ -449,6 +464,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   }
   // 閉じた段を画面の履歴に入れる
   const putStep = (was: OpenStep) => {
+    if (visitorWindow) return
     putLibraryStep(was)
     if (was.outermosts.length === 0 && !was.continued) return
     // 戻せないタイプの物を変えたアクションバルクは、段ごと入れない（続けた段なら、続ける前の段に戻す）
@@ -535,7 +551,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const joinBulk = (sent: DoneAction): Promise<HostAnswer> | undefined => {
     const bulk = opened()
     bulk.done.push(sent)
-    if (options.observe && !bulk.answer)
+    if (observe && !bulk.answer)
       bulk.answer = new Promise<HostAnswer>(settle => {
         bulk.settle = settle
       })
@@ -544,12 +560,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // bulk: "alone" のアクション sent を、自分だけのアクションバルクで送り、ホストの答えを返す（開いているアクションバルクがあれば、それを送った後ろに回す。
   // 同じ処理の中で前に行ったアクションが作った物を、このアクションが変えることがあるため）。種類が対象のアクションだけなので、画面の履歴の段は無い
   const sendAlone = (sent: DoneAction): Promise<HostAnswer> | undefined => {
-    if (!options.observe) return undefined
+    if (!observe) return undefined
     const behind = open
-    if (!behind) return options.observe([sent])
+    if (!behind) return observe([sent])
     return new Promise<HostAnswer>(settle => {
       behind.after.push(() => {
-        const answer = options.observe?.([sent])
+        const answer = observe?.([sent])
         if (answer) void answer.then(settle)
         else settle({ ok: true })
       })
@@ -705,7 +721,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         confirmed: Promise<Finished<ActionId> | HostRefused>
       }
     | Refused => {
-    if (!options.observe) return { ok: false, reason: "refused" }
+    if (!observe || visitorWindow) return { ok: false, reason: "refused" }
     const c = ctx()
     const sent: DoneAction = {
       action: id,
@@ -1100,7 +1116,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     openScreenId: (def, props) => {
       const fits = catalog.screens.get(def)?.props.safeParse(props)
-      if (!fits?.success) return SCREEN_REFUSED
+      if (!fits?.success || !screenHere(def)) return SCREEN_REFUSED
       const before = getState().window
       const { win, id } = openScreen(before, catalog, def, fits.data)
       commit({ window: withinLimits(win, catalog, before) })
@@ -1412,6 +1428,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   }
   const instance: MatomezuInstance<Ps> = {
     ...defs,
+    actor,
     plugins: [...plugins, ...added] as readonly Plugin[] as Ps,
     added,
     state,
@@ -1432,7 +1449,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       let annotations = restoreAllAnnotations(world.annotations)
       let records = world.records === undefined ? getState().records : restoreRecords(world.records)
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
-      for (const bulk of replay) {
+      const refusedLocal = new Set<DoneBulk>()
+      for (const bulk of [...localBulks, ...replay]) {
         // 読み直した世界の上で行い直して投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
         // 画面が中身を持っていない行を読むアクション（先に行わずに送った物）で止まったら、その手前までを行い直す（手前は画面で先に行った物）
         const again = (steps: readonly DoneAction[]) => {
@@ -1440,7 +1458,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
             return performBulk(
               { ...tables, settings, annotations, records, counters },
               steps.map(done => bulkActionOf(done, newId, done.now, done.lang)),
-              { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor: USER },
+              { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor },
             )
           } catch {
             return null
@@ -1449,13 +1467,17 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const whole = again(bulk)
         const next =
           whole && !whole.ok && whole.reason === "needs-rows" && whole.at > 0 ? again(bulk.slice(0, whole.at)) : whole
-        if (!next?.ok) continue
+        if (!next?.ok) {
+          refusedLocal.add(bulk)
+          continue
+        }
         if (next.changes) tables = settledOn(withChanges(tables, next.changes), now)
         if (next.settings) settings = next.settings
         if (next.records) records = withRecords(records, next.records)
         counters = withCounters(counters, next.counters)
         annotations = withAnnotations(annotations, next.annotations)
       }
+      if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
       if (sameData(settings, now.settings)) settings = now.settings
       if (sameData(annotations, now.annotations)) annotations = now.annotations
@@ -1536,7 +1558,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     ...(options.unreadableNotice ? { unreadableNotice: options.unreadableNotice } : {}),
     address: () => addressNow(),
-    locate: address => {
+    locate: named => {
+      // この窓に開かないスクリーンは、画面の場所が名指しても開かない
+      const shown = named.screens.filter(s => s.def === NO_SCREEN_DEF || screenHere(s.def))
+      const address =
+        shown.length === named.screens.length
+          ? named
+          : { ...named, screens: shown, order: named.order.filter(id => shown.some(s => s.id === id)) }
       const now = getState()
       if (sameData(addressNow(), address)) {
         const kept = keepPlace(now.window)
@@ -1680,7 +1708,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (failed.length > 0) throw matomezuError(problem("E317", { count: failed.length }), failed)
       // 開いていたスクリーンは、組み直したあとに同じ場所へ当てはめ直す
       const at = addressNow()
-      defs = next
+      defs = { ...next, actor }
       controlCenter = next.controlCenter
       catalog = next.catalog.core
       keyCache = null

@@ -20,6 +20,7 @@ function HistoryButton({ id }: { id: typeof LIBRARY_UNDO.id | typeof LIBRARY_RED
   const command = useCommand(id)
   const icon = useUiCatalog().commandIcons.get(id)
   const t = useMessages(kit)
+  if (!command.shown) return null
   return (
     <button
       type="button"

@@ -9,6 +9,7 @@ export type SoftBreak = z.infer<typeof SoftBreakSchema>
 
 export const SOFT_BREAK = kit.defineSetting({
   id: "soft-break",
+  shownToVisitors: true,
   title: "Line breaks in a paragraph",
   schema: SoftBreakSchema,
   default: "line-break",

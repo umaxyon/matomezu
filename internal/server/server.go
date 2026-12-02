@@ -179,10 +179,10 @@ func Handler(o Options) http.Handler {
 			go o.Stop()
 		}
 	}))
-	mux.Handle("GET /api/data", o.screen(o.data))
-	mux.Handle("GET /api/search", o.screen(o.search(true)))
-	mux.Handle("GET /api/events", o.screen(o.events))
-	mux.Handle("GET /api/plugins/{n}/{file}", o.screen(o.pluginFile))
+	mux.Handle("GET /api/data", o.screenForVisitors(o.data))
+	mux.Handle("GET /api/search", o.screenForVisitors(o.search(true)))
+	mux.Handle("GET /api/events", o.screenForVisitors(o.events))
+	mux.Handle("GET /api/plugins/{n}/{file}", o.screenForVisitors(o.pluginFile))
 	mux.Handle("GET /cookie", http.HandlerFunc(o.giveCookie))
 	mux.HandleLAN("POST /cookie/code", sameOrigin(o.giveCookieByBrowserCode))
 	mux.Handle("POST /api/screen/code", o.screen(o.browserCodeAPI))
@@ -193,9 +193,9 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/plugins/remove", o.auth(o.unlinkPlugin))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
-	mux.Handle("GET /api/assets/{id}", o.screen(o.serveAsset))
+	mux.Handle("GET /api/assets/{id}", o.screenForVisitors(o.serveAsset))
 	mux.Handle("POST /api/view", o.screen(o.view))
-	mux.Handle("POST /api/hold", o.screen(o.hold))
+	mux.Handle("POST /api/hold", o.screenForVisitors(o.hold))
 	mux.Handle("POST /api/asset-pages", o.screen(o.assetPages))
 	mux.Handle("POST /api/warnings", o.screen(o.warnings))
 	mux.Handle("POST /api/log", o.screen(o.windowLog))
@@ -360,7 +360,11 @@ func sameOriginWith(media string, h http.HandlerFunc) http.Handler {
 
 func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	settings, annotations := o.Hub.Data()
-	pages, folders, unreadable := o.Hub.ScreenRows(r.URL.Query().Get("client"))
+	client := r.URL.Query().Get("client")
+	if !o.ownClient(w, r, client) {
+		return
+	}
+	pages, folders, unreadable := o.Hub.ScreenRows(client)
 	if settings == nil {
 		settings = json.RawMessage("null")
 	}
@@ -391,6 +395,9 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	if s := o.Hub.HostStatus(); s.HostID != "" {
 		data["host"] = s
 		data["hostPeers"] = o.Hub.HostPeers()
+	}
+	if roleOf(r) == CookieRoleVisitor {
+		data = o.Hub.VisitorData(data)
 	}
 	writeJSON(w, data)
 }
@@ -578,8 +585,23 @@ func (o Options) pageUsers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, users)
 }
 
+// ownClient は、頼みが名指す窓の id client が、ほかのブラウザのつながりの物なら、知らない窓と同じに断って false（空と知らない id は通す）
+func (o Options) ownClient(w http.ResponseWriter, r *http.Request, client string) bool {
+	if client == "" || o.Hub.ownsClient(client, hashOf(cookieSecret(r))) {
+		return true
+	}
+	http.Error(w, "unknown client", http.StatusNotFound)
+	return false
+}
+
 func (o Options) events(w http.ResponseWriter, r *http.Request) {
-	c := o.Hub.Join()
+	owner := hashOf(cookieSecret(r))
+	var c *conn
+	if roleOf(r) == CookieRoleVisitor {
+		c = o.Hub.JoinVisitor(owner)
+	} else {
+		c = o.Hub.Join(owner).conn
+	}
 	defer o.Hub.Leave(c)
 	// 画面 cookie を取り消したら、その鍵でつないでいる知らせを切る（ブラウザはつなぎ直して断られ、開き方の案内になる）
 	ctx, cancel := context.WithCancel(r.Context())
@@ -636,6 +658,9 @@ func (o Options) perform(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "actions must have at least one action", http.StatusBadRequest)
 		return
 	}
+	if !o.ownClient(w, r, p.Client) {
+		return
+	}
 	done, err := o.Hub.Perform(p)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -653,7 +678,7 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 		EditLocks   map[string][]string `json:"editLocks"`   // 利用者が直している物（ブックの id → 物の id の並び。editlock.go）
 		RecordLocks map[string][]string `json:"recordLocks"` // 利用者が直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	if !o.Hub.SetView(req.Client, req.View, req.EditLocks, req.RecordLocks, req.Focused, req.Seq) {
@@ -668,7 +693,7 @@ func (o Options) hold(w http.ResponseWriter, r *http.Request) {
 		Client  string   `json:"client"`
 		Entries []string `json:"entries"`
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	pages, ok := o.Hub.Hold(req.Client, req.Entries)
@@ -699,7 +724,7 @@ func (o Options) warnings(w http.ResponseWriter, r *http.Request) {
 		Client   string          `json:"client"`
 		Warnings json.RawMessage `json:"warnings"`
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	ok, err := o.Hub.SetWindowWarnings(req.Client, req.Warnings)
@@ -730,7 +755,7 @@ func (o Options) windowLog(w http.ResponseWriter, r *http.Request) {
 		Client string    `json:"client"`
 		Lines  []logLine `json:"lines"`
 	}
-	if !readJSON(w, r, &req) {
+	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
 	writeLog(os.Stderr, req.Client, req.Lines)

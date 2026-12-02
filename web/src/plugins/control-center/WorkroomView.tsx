@@ -30,6 +30,8 @@ export function WorkroomView({ row, detail }: { row: WorkroomRow | undefined; de
     <Panel className={styles.room} data-workroom-panel>
       {detail ? (
         <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
+      ) : row && row.state === "unknown" ? (
+        <Unknown row={row} />
       ) : row && row.state === "empty" ? (
         <Empty row={row} />
       ) : row ? (
@@ -65,6 +67,26 @@ function Empty({ row }: { row: WorkroomRow }) {
           </IconButton>
         </Tip>
       </span>
+    </div>
+  )
+}
+
+// 様子の分からない部屋（ビジターの窓）: 名前と、管理者なら金の王冠（押せない）と、スロット workroom-columns の列だけ（鳥・情報・ボタンは出さない）
+function Unknown({ row }: { row: WorkroomRow }) {
+  const t = useMessages(kit)
+  return (
+    <div className={styles.body}>
+      <div className={styles.info}>
+        <div className={styles.head}>
+          <span className={styles.name}>{row.room.name}</span>
+          {row.admin ? (
+            <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
+              <CrownIcon />
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <Slot name={WORKROOM_COLUMNS} props={{ workroom: row.room.id }} />
     </div>
   )
 }

@@ -22,6 +22,7 @@ import (
 
 	"github.com/gofrs/flock"
 
+	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -83,7 +84,7 @@ func (c *useWSLCmd) Run() error {
 }
 
 func (useWindowsCmd) Run() error {
-	if !onWSL() {
+	if !browser.OnWSL() {
 		return errors.New("matomezu use windows is for WSL: on Windows, run matomezu use wsl to use the server of WSL")
 	}
 	m, err := wslNetworkingMode()
