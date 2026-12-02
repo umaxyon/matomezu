@@ -31,7 +31,7 @@ import {
   UNCHANGED,
 } from "./restore"
 
-export const HISTORY_RESTORE = kit.defineAction({
+export const HISTORY_REVERT = kit.defineAction({
   id: "history-revert",
   userOnly: true,
   history: false,
@@ -96,7 +96,7 @@ function pageToOpen(
 
 // 画面の履歴 history（ステージエントリの id か LIBRARY_HISTORY）の戻す・やり直すが断られたら: トーストで知らせ（認可ステップが止めたなら、2 行目にその名前。
 // 止めたブックかブックの外のページの名前 name が分かれば添える。土台かアクションが断ったなら、2 行目に clash を出す）、土台かアクションが断った（その間のほかの変更とぶつかった）なら、
-// その画面の履歴の段を捨てる（次はその前の段を置き直す）。認可ステップが止めた（ロック中など、待てば通る）なら、段は動かさない
+// その画面の履歴の段を捨てる（次はその前の画面の履歴の段を置き直す）。認可ステップが止めた（ロック中など、待てば通る）なら、画面の履歴の段は動かさない
 function notRestored(
   ctx: ScreenCommandContext,
   a: Pick<CommandActions, "showToast" | "dropHistory">,
@@ -157,9 +157,9 @@ function dropClashing(
   }
 }
 
-// 画面の履歴 history（ステージエントリの id か LIBRARY_HISTORY）の from の側の段 steps（新しい側から並べた物）を、新しい側から置き直す（ステージエントリの画面の履歴と書庫の履歴で同じ決まり）。
-// perform で段を置き直し（置き直す値が無ければ done は undefined）、置き直しても何も変わらなければ段を動かして次の段へ。行えたら段を動かして restored を呼ぶ。
-// 断られたら notRestored で知らせ（認可ステップが止めたなら、nameOf で止めたブックかページの名前を引いて添える）、ぶつかって断られたら、続けてぶつかる段も dropClashing で捨てる（tries で確かめる）
+// 画面の履歴 history（ステージエントリの id か LIBRARY_HISTORY）の from の側の画面の履歴の段 steps（新しい側から並べた物）を、新しい側から置き直す（ステージエントリの画面の履歴と書庫の履歴で同じ決まり）。
+// perform で画面の履歴の段を置き直し（置き直す値が無ければ done は undefined）、置き直しても何も変わらなければ画面の履歴の段を動かして次の画面の履歴の段へ。行えたら画面の履歴の段を動かして restored を呼ぶ。
+// 断られたら notRestored で知らせ（認可ステップが止めたなら、nameOf で止めたブックかページの名前を引いて添える）、ぶつかって断られたら、続けてぶつかる画面の履歴の段も dropClashing で捨てる（tries で確かめる）
 export function restoreSteps(
   ctx: ScreenCommandContext,
   a: Pick<CommandActions, "showToast" | "dropHistory" | "moveHistory">,
@@ -176,7 +176,7 @@ export function restoreSteps(
     nameOf?: (refused: RestoreAnswer & { ok: false }) => string | undefined
   },
 ): void {
-  // 新しい側から i 番目の段を置き直す
+  // 新しい側から i 番目の画面の履歴の段を置き直す
   const restoreAt = (i: number): void => {
     const step = steps[i]
     if (!step) return
@@ -199,14 +199,14 @@ export function restoreSteps(
 }
 
 // 最後の画面の履歴の段を、from が undo なら前へ戻し、redo なら後へやり直す（変えたブックがいくつ在っても、1 回のアクションで置き直す）。
-// 置き直しても何も変わらない段（もうその側の値になっている）は、動かして飛ばし、その次の段を置き直す。
+// 置き直しても何も変わらない画面の履歴の段（もうその側の値になっている）は、動かして飛ばし、その次の画面の履歴の段を置き直す。
 // 断られたら notRestored で知らせ（認可ステップが止めたなら、2 行目にそのブックの名前と認可ステップの名前）、ぶつかって断られた画面の履歴の段は捨て、
 // 認可ステップが止めた物は動かさない。ぶつかって断られたら、続けてぶつかる画面の履歴の段もまとめて捨てる（dropClashing。トーストは 1 つ）
 function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"): void {
   const opened = ctx.stage.opened
   if (opened === NOTHING_OPENED) return
   const to = from === "undo" ? "before" : "after"
-  // 一緒に置き直すブック（also）のうち、もうゴミ箱の外のブックでない物は、その行（並び）を置き直さずに外す（段の持ち主のブックは戻せるように）
+  // 一緒に置き直すブック（also）のうち、もうゴミ箱の外のブックでない物は、その行（並び）を置き直さずに外す（画面の履歴の段の持ち主のブックは戻せるように）
   const argsOf = (step: HistoryStep) => {
     const also = (step.also ?? []).filter(id => !step.outermosts.includes(id))
     const gone = new Set(also.filter(id => ctx.folders[id]?.folderRole !== "book" || inTrash(ctx.folders, id)))
@@ -231,7 +231,7 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
           ? pageToOpenInBinder(ctx.folders, step, to, id)
           : undefined
     return {
-      done: changes(args) ? a.perform(HISTORY_RESTORE.id, args) : undefined,
+      done: changes(args) ? a.perform(HISTORY_REVERT.id, args) : undefined,
       restored: () => {
         if (page && page !== shownPageId(opened)) a.openPage(page)
       },
@@ -241,7 +241,7 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
     perform,
     tries: s => {
       const next = argsOf(s)
-      return changes(next) ? tryPerformOf(a)(HISTORY_RESTORE.id, next) : undefined
+      return changes(next) ? tryPerformOf(a)(HISTORY_REVERT.id, next) : undefined
     },
     nameOf: denied => {
       const book = denied.book ? booksOf(ctx)[denied.book]?.title : undefined
@@ -251,13 +251,13 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
   })
 }
 
-// 開いているステージエントリの画面の履歴に、from の側の段が在るか
+// 開いているステージエントリの画面の履歴に、from の側の画面の履歴の段が在るか
 const hasSteps = (ctx: CommandContext, from: "undo" | "redo"): boolean => ctx.history[from].length > 0
 
 export const UNDO = kit.defineCommand({
   id: "undo",
   title: "Undo",
-  performs: [HISTORY_RESTORE.id],
+  performs: [HISTORY_REVERT.id],
   whileSent: "waits",
   permissionScope: "book",
   run: (ctx, a) => restore(ctx, a, "undo"),
@@ -268,7 +268,7 @@ export const UNDO = kit.defineCommand({
 export const REDO = kit.defineCommand({
   id: "redo",
   title: "Redo",
-  performs: [HISTORY_RESTORE.id],
+  performs: [HISTORY_REVERT.id],
   whileSent: "waits",
   permissionScope: "book",
   run: (ctx, a) => restore(ctx, a, "redo"),

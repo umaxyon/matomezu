@@ -20,8 +20,8 @@ import type { ReferenceEntry, StageLineup } from "./schema/book"
 // 参照エントリ ref が指す物: 書庫に在り、見える所（ゴミ箱・読めない物のフォルダの外）に居る指す先（ページかバインダの行）。
 // 見えない所に居るか、無ければ UNSEEN（ゴミ箱の中なら戻り得るので、参照エントリは残る）
 export const UNSEEN = "unseen"
-export type Referred = { kind: "page"; page: PageRow } | { kind: "binder"; binder: BinderFolder }
-export function referredOf(library: Library, ref: ReferenceEntry): Referred | typeof UNSEEN {
+export type ReferenceTarget = { kind: "page"; page: PageRow } | { kind: "binder"; binder: BinderFolder }
+export function targetInSight(library: Library, ref: ReferenceEntry): ReferenceTarget | typeof UNSEEN {
   const found = targetOf(library, ref)
   return found === undefined || !inSight(library.folders, ref.of.id) ? UNSEEN : found
 }
@@ -33,7 +33,7 @@ export function inSight(folders: Folders, id: string): boolean {
 }
 
 // 参照エントリ ref の指す先の行（どこに居ても。ゴミ箱の中なども。書庫の表に無ければ undefined）
-export function targetOf({ pages, folders }: Library, ref: ReferenceEntry): Referred | undefined {
+export function targetOf({ pages, folders }: Library, ref: ReferenceEntry): ReferenceTarget | undefined {
   const row = ref.of.kind === "page" ? pages[ref.of.id] : undefined
   if (row !== undefined) return { kind: "page", page: row }
   const binder = ref.of.kind === "binder" ? folders[ref.of.id] : undefined
@@ -114,7 +114,7 @@ export function referableIn(folders: Folders, book: string, of: ReferenceEntry["
 // 参照エントリ ref を開いて見せるページの id: ページを指すならそのページ、バインダを指すなら、選んだページ chosen（そのバインダに無ければ最初のページ）。
 // 指す先が見えない・空のバインダなら NO_PAGE
 export function referencePage(library: Library, ref: ReferenceEntry, chosen: string): string {
-  const found = referredOf(library, ref)
+  const found = targetInSight(library, ref)
   if (found === UNSEEN) return NO_PAGE
   if (found.kind === "page") return found.page.id
   const ids = found.binder.lineup.map(p => p.id)

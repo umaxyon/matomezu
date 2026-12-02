@@ -80,7 +80,7 @@ function pair(visible: () => boolean = () => true, now?: () => string) {
   }
   // コントロールセンターのスクリーン（base の書庫を見せるスクリーン）
   const center = here.state.getState().window.screens.find(s => s.def === CENTER)?.id as string
-  // コントロールセンターの書庫の画面で、フォルダ folders を見せる（最初の物を右の枠で開き、全部をツリーで開く）。null なら、プロジェクトの画面に替える
+  // コントロールセンターの書庫の画面で、フォルダ folders を見せる（最初の物を中身の一覧で開き、全部をツリーで開く）。null なら、プロジェクトの画面に替える
   // （書庫は、描いたまま隠れる）。current が false なら、コントロールセンターのスクリーンを見えているスクリーンにしない
   const show = (folders: readonly string[] | null, current = true) => {
     if (current) here.actions.makeScreenCurrent(center)

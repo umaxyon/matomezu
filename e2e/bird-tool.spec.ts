@@ -132,6 +132,35 @@ test("鳥の道具で押したまま動かすと四角で囲み、全部入っ�
   expect(again.annotations[1]?.anchors).toEqual([idOf("四")])
 })
 
+test("四角で囲んで付けたマークの鳥を押すと、指す物すべてに枠が出る。書いている間も、付ける先すべてに枠が出る", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  await addBox(page, 420, 150, "二")
+  const at = await onPaper(page, 800, 800)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await pickTool(page, "鳥ツール")
+  const one = (await items(page).filter({ hasText: "一" }).boundingBox())!
+  const two = (await items(page).filter({ hasText: "二" }).boundingBox())!
+  await page.mouse.move(one.x - 10, one.y - 10)
+  await page.mouse.down()
+  await page.mouse.move(two.x + two.width + 10, two.y + two.height + 10, { steps: 8 })
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(2)
+  await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(0)
+
+  await page.getByRole("button", { name: /へのマーク$/ }).click()
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(2)
+  await page.mouse.move(at.x, at.y, { steps: 5 }) // 離れると「外す？」と一緒に隠す
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(0)
+})
+
 test("四角で囲むとき、リストの行の並びのスクロールで隠れた行は入らない", async ({ page }) => {
   const ai = await joinedAiAuth()
   await page.goto(BOOK_SCREEN_URL)

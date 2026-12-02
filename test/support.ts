@@ -90,7 +90,7 @@ export function showBooks(store: Pick<ReturnType<typeof newStore>, "state" | "ac
   if (to) store.actions.makeScreenCurrent(to.id)
 }
 
-// ブック books と、ブックの外のページ・バインダ outside を書庫ホームの直下に置いた書庫（ホームの並びは、ブックのあとに外の物）。
+// ブック books と、ブックの外のページ・バインダ outside を書庫ホームの直下に置いた書庫（書庫ホームの並びは、ブックのあとに外の物）。
 // 外の物は、テストの用意として表に直に置く（作るアクションは通さない）。バインダは、バインダの行（設定の項目の値も）と中のページの行に分ける
 export function libraryWith(books: readonly Book[], outside: readonly (AnyPage | BinderEntry)[] = []): Library {
   const tables = tablesOf(books)

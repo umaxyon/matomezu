@@ -111,7 +111,7 @@ func (h *Hub) rebindByHost(records []participantRecord, sessionID string, p aiPr
 
 // rebindByThread は、まだ誰にも結ばれていないセッション sessionID と同じチャットスレッド thread の、ほかのセッションに結ばれた参加（要求）中の参加者を、
 // セッション sessionID に移す（Claude Desktop の /clear のように、AI のプログラムごと替わるとき）。
-// join でセッション id を運んだ参加者と、今も届く通り道がある参加者（前の会話がまだ動いている）は移さない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
+// join でセッション id を運んだ参加者と、今も届く起こす知らせの通り道がある参加者（前の会話がまだ動いている）は移さない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) rebindByThread(records []participantRecord, sessionID string, p aiProgram, thread string) bool {
 	if sessionID == "" || thread == "" {
 		return false
@@ -146,8 +146,8 @@ func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
 
 // followHost は、セッション sessionID に結ばれた参加者 id の送り先エッジを、そのセッションを動かす AI のプログラム p に移す
 // （Claude Desktop は、会話の途中で CLI を --resume で起動し直し、/clear でも CLI ごと替える。どちらもプロセス id が変わる）。
-// 移すのは、p のプロセス id が分かって今の送り先エッジと違うプログラムで、今その参加者に届く通り道が無く、送り先エッジのセッションが sessionID か空か、前の会話から移したところ（moved）のときだけ
-// （端末の /clear は同じプロセスのまま、通り道は AI のプログラムを立てたときのセッション id で開いているので、移すと届かなくなる）。
+// 移すのは、p のプロセス id が分かって今の送り先エッジと違うプログラムで、今その参加者に届く起こす知らせの通り道が無く、送り先エッジのセッションが sessionID か空か、前の会話から移したところ（moved）のときだけ
+// （端末の /clear は同じプロセスのまま、起こす知らせの通り道は AI のプログラムを立てたときのセッション id で開いているので、移すと届かなくなる）。
 // p が今の送り先エッジと同じプログラムで、送り先エッジに範囲の印が無ければ、印だけ書き足す。
 // 移すときは、古いプロセスで退室の見張りをしないよう、セッションと同じだけ生きるプロセスの印を消す（次の MCP の呼び出しが名乗り直す）。h.mu を持って呼ぶ
 func (h *Hub) followHost(id, sessionID string, p aiProgram, moved bool) {
@@ -174,7 +174,7 @@ func (h *Hub) followHost(id, sessionID string, p aiProgram, moved bool) {
 	h.signalWakes(id)
 }
 
-// wakeReachKept は、参加者 id の送り先エッジを、書き直さずに残すか: 今その送り先エッジに届く通り道がある（h.mu を持って呼ぶ）
+// wakeReachKept は、参加者 id の送り先エッジを、書き直さずに残すか: 今その送り先エッジに届く起こす知らせの通り道がある（h.mu を持って呼ぶ）
 func (h *Hub) wakeReachKept(id string) bool {
 	return h.wakeReachLocked(id) == engine.WakeReaches
 }
@@ -282,7 +282,7 @@ func (h *Hub) settleNotes() error {
 // SessionParticipant は、セッション id session が結ばれた参加者の id（無ければ、AI のプログラムのプロセス id host の参加者。hostParticipantHeld）。受け入れ済みで準備中でない参加者が、ちょうど 1 人のときだけ返す（ほかは空。
 // フックは会話に出た link の参加者のどれにも同じセッション id を結ぶので、1 人に決まらなければ選ばない）。
 // 返すときは、送り先エッジを、この呼び出しの AI のプログラム p とセッション id に書き直す（起動し直した AI のプログラムは、プロセス id が変わる）。
-// 今その参加者に届く通り道があれば書き直さない（wakeReachKept。/clear のあとに立て直した MCP は新しいセッション id を添えるが、Claude Code の monitor は立てたときのセッション id を名乗り続ける）
+// 今その参加者に届く起こす知らせの通り道があれば書き直さない（wakeReachKept。/clear のあとに立て直した MCP は新しいセッション id を添えるが、Claude Code の monitor は立てたときのセッション id を名乗り続ける）
 func (h *Hub) SessionParticipant(session string, p aiProgram) string {
 	if session == "" {
 		return ""

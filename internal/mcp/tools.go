@@ -63,6 +63,7 @@ var tools = []tool{
 			"Read a folder or a binder in the lineup with read_folder (a binder answers pageType and its pages) and a book with read_book. What is in the trash is not answered. " +
 			"With folder \"my-workdesk\", it answers your workroom's workdesk (kind workdesk, id my-workdesk, title your workroom's name): its lineup is your worker book, the book of your current work (your workroom's own while you have no current work), " +
 			"which list_books does not list; the lineup is empty until the worker book's first page is added (worker-page-add). Your worker book changes when your current work changes. " +
+			"While you have current work, it also answers work: the record of your current work (kind, id, as read_records takes them, and title). " +
 			"The workrooms folder answers your workdesk in its lineup (kind workdesk, id my-workdesk). An AI that has not joined yet is refused (not-joined).",
 		map[string]any{
 			"type":                 "object",
