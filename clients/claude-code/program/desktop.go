@@ -1,4 +1,4 @@
-package launch
+package program
 
 // Claude Desktop だけを入れた人には PATH に claude が無い。Desktop は Code タブのために Claude Code の CLI を自分の置き場の claude-code/<版>/<hash>/ に置き
 // （Windows は claude.exe、macOS は claude.app/Contents/MacOS/claude）、その CLI も ~/.claude のプラグインを読み書きするので、matomezu はそれでプラグインを入れる。

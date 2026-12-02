@@ -2,7 +2,7 @@
 // 扇は 9 つ以上なら、大きい 7 つを残し、ほかを「その他」にまとめる（色は系列の色の 8 つまで）。
 // 値に負の数があるか、合計が 0 なら描かない。凡例は横に余裕があれば右に、無ければ下に、色の印とラベルと割合を並べる
 import type { Rect, Size } from "../../../plugin-api"
-import { textWidth } from "../../base"
+import { sectorPath, textWidth } from "../../base"
 import { CHART_LOOK, fitText, rowOrder } from "./cartesian"
 import type { DataProps } from "./data"
 import { formatNumber } from "./scale"
@@ -31,14 +31,6 @@ interface PieLegendItem {
 export type PieLayout =
   | { ok: true; center: { x: number; y: number }; r: number; slices: Slice[]; legend: PieLegendItem[] }
   | { ok: false; problem: "negative" | "zero" }
-
-// 中心 (cx, cy)・半径 r の、角度 a0〜a1（12 時から右回りのラジアン）の扇
-function arc(cx: number, cy: number, r: number, a0: number, a1: number): string {
-  if (a1 - a0 >= 2 * Math.PI - 1e-9)
-    return `M${cx},${cy - r}A${r},${r} 0 1 1 ${cx},${cy + r}A${r},${r} 0 1 1 ${cx},${cy - r}Z`
-  const p = (a: number) => `${cx + r * Math.sin(a)},${cy - r * Math.cos(a)}`
-  return `M${cx},${cy}L${p(a0)}A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)}Z`
-}
 
 // 割合の文字（小数 1 桁の %）
 export const shareText = (share: number): string => `${formatNumber(share * 100, 1)}%`
@@ -93,7 +85,7 @@ export function pieLayout(table: Table, props: DataProps, size: Size, other: str
       label: p.label,
       value: p.value,
       share,
-      path: share > 0 ? arc(cx, cy, r, a0, a) : "",
+      path: share > 0 ? sectorPath(cx, cy, r, a0, a) : "",
     }
   })
   const lx = side ? pie.x + pie.w + L.legendGap : inner.x

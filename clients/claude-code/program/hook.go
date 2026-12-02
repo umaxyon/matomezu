@@ -1,4 +1,4 @@
-package launch
+package program
 
 import (
 	"encoding/json"
@@ -26,6 +26,11 @@ func AllowTool(out io.Writer, reason string) {
 		"permissionDecision":       "allow",
 		"permissionDecisionReason": reason,
 	}})
+}
+
+// KeepTurnGoing は、ターンの終わりのフック（Stop）の、ターンを終えずに続けさせる答えを書く（reason は AI に渡す、続けてする事）
+func KeepTurnGoing(out io.Writer, reason string) {
+	_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": reason})
 }
 
 // Woken は、話しかけのフックの入力 prompt が、利用者トリガートークでなく裏の知らせ（プラグインの monitor の 1 行・裏で走らせた物の終わりなど）で
