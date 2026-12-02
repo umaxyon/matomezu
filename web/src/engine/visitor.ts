@@ -30,9 +30,9 @@ export function visitorHiddenOf(catalog: CoreCatalog, rows: readonly TopRow[]): 
   const hidden = new Set(yards.map(r => r.id as string))
   const moved = rows
     .filter(r => (r.folderRole === "trash" || r.folderRole === "unreadable") && Array.isArray(r.lineup))
-    .flatMap(r => (r.lineup as unknown[]).map(e => movedOf(r.folderRole, e)))
-    .filter(m => m !== undefined && m.from.some(at => typeof at === "string" && hidden.has(at)))
-    .map(m => m!.id)
+    .flatMap(r => (r.lineup as unknown[]).flatMap(e => movedOf(r.folderRole, e) ?? []))
+    .filter(m => m.from.some(at => typeof at === "string" && hidden.has(at)))
+    .map(m => m.id)
   return [...hidden, ...moved]
 }
 
