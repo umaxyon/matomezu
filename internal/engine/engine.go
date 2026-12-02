@@ -2,7 +2,7 @@
 //
 // engine.js は web/src/engine/engine.ts をまとめたもの（bun run build:engine。作り直して差分が無いことはテストが見張る）。
 // goja で動かす。goja の実行環境は同時に使えないので、1 つを鍵で守って順に使う。
-// 追加プラグインは、変換した JS（internal/plugin）を同じ実行環境で動かして受け取り、ビルトインプラグインに足して組み直す（Use）。
+// 追加プラグインは、変換した JS（internal/plugin）を同じ実行環境で動かして受け取り、ビルトインプラグインに足して組み直す（UseFor）。
 package engine
 
 import (

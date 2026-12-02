@@ -33,7 +33,7 @@ export interface OpenedScreen {
 // ステージを並べるスクリーン（ブックスクリーン）
 export type BookScreen = OpenedScreen & { stages: Workspace }
 
-// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。コントロールセンター・書庫のスクリーン・チケットスクリーンなど）
+// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。プラグインが足す、ステージを並べないスクリーン）
 export type CurrentKind = "plain-screen" | "book-screen"
 
 export interface WindowState {
