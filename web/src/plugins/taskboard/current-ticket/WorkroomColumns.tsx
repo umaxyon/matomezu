@@ -1,7 +1,7 @@
 // ワークルームの枠の、情報の列の右に並べる 2 列: 現在のタスク（カレントチケットのプロジェクト・番号と名前・最新の履歴。線の下に、当てられているだけのチケットを薄い文字で 1 行ずつ）と、
 // カレントチケットの履歴（新しい順）。中身が無ければ「なし」
 import { useMessages, useRecords } from "../../../plugin-api/ui"
-import { Elapsed, OneLineText } from "../../base/ui"
+import { Elapsed, EmojiText, OneLineText } from "../../base/ui"
 import { useBoardVisit } from "../board/useBoardVisit"
 import { TargetIcon } from "../icons"
 import { kit } from "../kit"
@@ -24,15 +24,17 @@ export function WorkroomColumns({ workroom }: { workroom: string }) {
           {current ? (
             <>
               <p className={styles.note}>
-                {t("Project:")} {current.project.name}
+                {t("Project:")} <EmojiText text={current.project.name} />
               </p>
               <p className={styles.strong}>
-                {ticketLabel(current.project.prefix, current.ticket.number)} {current.ticket.name}
+                <EmojiText
+                  text={`${ticketLabel(current.project.prefix, current.ticket.number)} ${current.ticket.name}`}
+                />
               </p>
               <VisitButton workroom={workroom} ticket={current.ticket.id} project={current.project.id} />
               {latest ? (
                 <p className={styles.note}>
-                  {t("Latest")}: {latest.text}
+                  {t("Latest")}: <EmojiText text={latest.text} />
                 </p>
               ) : null}
             </>
@@ -67,7 +69,7 @@ export function WorkroomColumns({ workroom }: { workroom: string }) {
                   <span className={styles.when}>
                     <Elapsed at={h.at} />
                   </span>{" "}
-                  {h.text}
+                  <EmojiText text={h.text} />
                 </li>
               ))}
             </ul>

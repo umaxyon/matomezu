@@ -1,13 +1,13 @@
 // 絵文字パネル（入力補助パネル）: 探す入力Form・肌色・種類のタブ・一覧（最近使った物と種類ごと）・指した物の名前。選ぶと字を挿して閉じ、入力Form に戻る。
 // 開いたら探す入力Formに焦点。探す入力Formの ↓ で一覧へ、一覧は ↑↓←→ でマスを動かし Enter で挿す（一番上の行の ↑ で探す入力Formへ）。Tab はふつうに焦点を送る
 import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react"
-import { useMessages } from "../../plugin-api/ui"
+import { useMessages, useSettings } from "../../plugin-api/ui"
 import { EmojiText, NO_PLUGIN_FILE, NOT_LOADED, type TextAssistPanelProps, TextField } from "../base/ui"
 import styles from "./EmojiPanel.module.css"
 import { type At, type Cell, COLUMNS, movedAt, NO_EMOJI, panelSections, type Section, TABS, TO_SEARCH } from "./grid"
 import { kit } from "./kit"
 import { SKIN_TONE_TITLES, SKIN_TONE_VALUES } from "./settings"
-import { type EmojiTable, withSkinTone } from "./table"
+import { type EmojiTable, nameIn, withSkinTone } from "./table"
 import { useEmojiTable, useRecent, useSkinTone } from "./use-emoji"
 
 export function EmojiPanel(props: TextAssistPanelProps) {
@@ -34,6 +34,7 @@ const SKIN_SAMPLE = "✋"
 
 function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table: EmojiTable }) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const { recent, add } = useRecent()
   const skin = useSkinTone()
   const [search, setSearch] = useState("")
@@ -175,7 +176,7 @@ function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table
             </span>
             {pointed.emoji === NO_EMOJI ? null : (
               <>
-                <span>{pointed.emoji.ja}</span>
+                <span>{nameIn(pointed.emoji, lang)}</span>
                 {pointed.emoji.names[0] === undefined ? null : (
                   <span className={styles.code}>:{pointed.emoji.names[0]}:</span>
                 )}
@@ -225,6 +226,7 @@ function SectionView({
   list: RefObject<HTMLElement | null>
 }) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
   const el = useRef<HTMLElement>(null)
   const near = useNear(el, list)
   return (
@@ -238,7 +240,7 @@ function SectionView({
             className={styles.cell}
             data-at={atKey({ section: sectionIndex, index: i })}
             tabIndex={at.section === sectionIndex && at.index === i ? 0 : -1}
-            aria-label={cell.emoji === NO_EMOJI ? cell.char : cell.emoji.ja}
+            aria-label={cell.emoji === NO_EMOJI ? cell.char : nameIn(cell.emoji, lang)}
             onClick={() => onPick(cell)}
             onPointerEnter={() => onPoint(cell)}
             onFocus={() => {

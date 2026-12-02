@@ -1,5 +1,5 @@
 // プラグインが配るファイルの URL。ビルトインプラグイン（@matomezu/<名前>）のファイルは、ビルドが画面の隣の files/<名前>/ に写す。
-// 追加プラグインのファイルは、常駐がまだ配らない
+// 追加プラグインのファイルは配らない（NO_PLUGIN_FILE_URL）
 import { NO_PLUGIN_FILE_URL } from "../core/assets"
 import { matomezuError, problem } from "../core/errors"
 

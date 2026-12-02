@@ -197,7 +197,12 @@ function PageAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
   const ui = useUiCatalog()
   const presentation = pageType(catalog, page.type).presentation
   const View = ui.presentationViews.get(presentation)?.[ANSWER_VIEW]
-  if (!View) return <span className={styles.answerTitle}>{page.title}</span>
+  if (!View)
+    return (
+      <span className={styles.answerTitle}>
+        <EmojiText text={page.title} />
+      </span>
+    )
   // 答えのビューが投げたら、その 1 枚にだけ止めた印を出す
   return (
     <PluginViewBoundary
