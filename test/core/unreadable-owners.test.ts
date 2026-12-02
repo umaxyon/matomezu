@@ -1,7 +1,7 @@
 // 読めない物の持ち主: 読めない物のフォルダの物 1 つを、原因の定義のプラグインに結ぶ（設定画面の追加プラグインの行に出すため）
 
 import { describe, expect, test } from "bun:test"
-import { unreadableCodeOf } from "../../web/src/core/book"
+import { unreadableCodeOf } from "../../web/src/core/book-read"
 import { unreadableOwners } from "../../web/src/core/unreadable-owners"
 import { drawingPage, SLIDE, testPage } from "../lineup"
 import { CORE_CATALOG } from "../support"

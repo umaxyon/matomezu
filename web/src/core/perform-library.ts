@@ -2,8 +2,9 @@
 
 import type { LibraryPageRows } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
-import type { ActionContext, ActionDef, EntryWhere, LibraryTargets, Where } from "./def/action"
+import type { ActionContext, ActionDef } from "./def/action"
 import type { PlaceEntry, PlaceEntryKind, PlaceFolder, PlacePermissionCheck } from "./def/permission"
+import type { EntryWhere, LibraryTargets, Where } from "./def/permission-scope"
 import { binnedBetween, type EntryKind, isWithin } from "./entries"
 import { type Folder, type Folders, isOpenRole, type Library, type PageMeta, type PageRow } from "./folders"
 import { bookMetaOf, libraryOf } from "./folders-books"

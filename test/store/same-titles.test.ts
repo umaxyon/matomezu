@@ -1,7 +1,7 @@
 // 同じ名前: 書庫ホームとフォルダの直下では、名前を重ねない（ゴミ箱の直下は許す）。作る・名前を変える・戻すで重なれば、断りの種類 title-taken で断る
 
 import { expect, test } from "bun:test"
-import { TITLE_TAKEN } from "../../web/src/core/entries"
+import { TITLE_TAKEN } from "../../web/src/core/entry-titles"
 import { HOME_ID, TRASH_ID } from "../../web/src/core/folders"
 import { SENT_TO_HOST } from "../../web/src/store/actions"
 import { newStore } from "../support"

@@ -1,7 +1,7 @@
 // 断りの文言: アクションが断った結果を、利用者に伝える文言の鍵にする
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { TITLE_TAKEN } from "../../../core/entries"
+import { TITLE_TAKEN } from "../../../core/entry-titles"
 
 // 断りが認可ステップが止めたものなら、そのステップの定義（ほかの理由の断りと、機能台帳に無いステップは undefined）
 export const deniedStep = (catalog: CoreCatalog, done: { reason: string; permission?: string | symbol }) =>

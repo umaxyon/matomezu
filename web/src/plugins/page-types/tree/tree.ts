@@ -7,10 +7,11 @@ import { nodeOf } from "./edit"
 import { treeFits } from "./fit"
 import { GROW, growSidesOf } from "./grow"
 import { kit } from "./kit"
+import { laidOrigin, laidPage } from "./layout"
 import { treeMinimap } from "./minimap"
 import { TreeRootSchema, treeRootOf } from "./node"
 import { pageFieldsInput } from "./page-fields"
-import { laidOrigin, laidPage, treePrintSheets } from "./print"
+import { treePrintSheets } from "./print"
 import { TREE_TOOLS } from "./tools"
 
 // ツリーのキーの範囲（ツリーのプレゼンテーションで描いている間に探す）

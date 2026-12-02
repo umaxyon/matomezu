@@ -3,8 +3,8 @@
 // 戻すのは、カレントのステージで開いているステージエントリ（ブックか、ブックの外のページか、ブックの外のバインダ）の最後の画面の履歴の段。その画面の履歴の段がいくつかのステージエントリを変えていれば、その全部を戻す
 
 import { pagesOf } from "../../../core/book"
-import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
-import { NO_NAME } from "../../../core/entries"
+import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
+import { NO_NAME } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"
 import { foldersOver, inTrash } from "../../../core/folders-tree"
 import type { HistoryStep } from "../../../core/history"

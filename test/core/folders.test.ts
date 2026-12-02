@@ -2,7 +2,8 @@
 
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
-import { checkBooks, putPage } from "../../web/src/core/book"
+import { putPage } from "../../web/src/core/book"
+import { checkBooks } from "../../web/src/core/book-read"
 import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import {
   type BinderFolder,

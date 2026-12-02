@@ -35,7 +35,9 @@ import { kit } from "../kit"
 import { pasted } from "./clip"
 import { ancestorsOf, CROWD_AI, CrowdSchema, crowded, movedShapes, NO_FREE_SPOT, PointSchema } from "./crowd"
 import { DIRS } from "./drag"
-import { freeAt, moveItems, parsePlaced, subtreeOf } from "./items"
+import { moveItems } from "./items"
+import { freeAt, parsePlaced } from "./place-target"
+import { subtreeOf } from "./reparent"
 
 // 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
 // - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければそのまま

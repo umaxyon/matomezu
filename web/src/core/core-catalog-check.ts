@@ -324,7 +324,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     for (const d of parts[k] as readonly { id: string; title?: unknown }[])
       if (typeof d.title === "string" && !messages.has(d.title))
         problems.push(problem("E018", { kind: PARTS[k].label, id: d.id, title: d.title }))
-  // どれかの言語で名前が同じになるシステムフォルダの定義（名前は core/entries.ts の rowTitle と同じく translate で引く。無い訳は英語）
+  // どれかの言語で名前が同じになるシステムフォルダの定義（名前は core/entry-titles.ts の rowTitle と同じく translate で引く。無い訳は英語）
   const merged = mergeMessages(parts)
   const langs = [...new Set(allLanguages(parts).map(p => p.lang))]
   for (const lang of langs) {

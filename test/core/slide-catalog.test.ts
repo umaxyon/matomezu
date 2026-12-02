@@ -1,7 +1,7 @@
 // ページの slide（形だけの並び）の土台の扱い: 台帳アセンブルの誤り（E042・E043・slide の E134）、読み込み（W007・W028）、置けるアイテムの一本化（attach・テーマキー・ツールボックス）
 
 import { expect, test } from "bun:test"
-import { checkBooks } from "../../web/src/core/book"
+import { checkBooks } from "../../web/src/core/book-read"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import { attachedTo } from "../../web/src/core/def/action"
 import { placeableOf } from "../../web/src/core/def/page-type"

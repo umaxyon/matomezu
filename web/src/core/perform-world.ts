@@ -11,12 +11,12 @@ import {
   type AIEditTicketChange,
   type OtherRecord,
   type RefreshRequest,
-  type SentPayload,
   takesBook,
 } from "./def/action"
 import type { FollowedEntryChange, HostMessage } from "./def/follow-step"
+import type { SentPayload } from "./def/payload"
 import { shownToAI } from "./def/subject"
-import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entries"
+import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entry-titles"
 import { fail } from "./errors"
 import { isHeld, type Library, type PageRow, type TableChanges } from "./folders"
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"

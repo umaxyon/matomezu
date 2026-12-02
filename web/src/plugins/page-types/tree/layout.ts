@@ -6,25 +6,29 @@
 // 長い方へ伸びる枝（横長の紙なら左右）を、重ならない所まで根から離す。それで紙から出るなら、入る限り木全体を余裕のある側へずらす。
 // 節の大きさは、節の大きさの選び方（節の size、無ければページで効いている選び方 size.ts）で決める: 伸びるはキャプション 1 行の幅、
 // 折り返すは N 字の幅で折り返した行、最大で固定は N 字の幅まで（超えた分は … で切る）
-import type { Point, Rect } from "../../../plugin-api"
+// ページの木を並べた物（laidPage）と、そのずれと広さ（laidOrigin・laidArea）も置く（ビュー・ミニマップ・印刷が使う）
+import type { CoreCatalog, ItemPage, Point, Rect, Size } from "../../../plugin-api"
 import {
   bodyHeight,
   clampRich,
   type GrowSides,
+  grownArea,
   NEWLINE_MARK,
   NO_EXTENT,
   NO_GROW,
+  paperSize,
   parseRich,
   type RichLine,
   richWidth,
+  type SettingReader,
   TEXT_LOOK,
   textWidth,
   wrapRich,
 } from "../../base"
-import type { Grow } from "./grow"
-import { SIDE_NAMES, type Side, sideOf, type TreeNode, type TreeRoot } from "./node"
-import { DEFAULT_NODE_SHAPE, type NodeShape } from "./shape"
-import { DEFAULT_NODE_SIZE, type NodeSize, sizeRule } from "./size"
+import { GROW, type Grow } from "./grow"
+import { SIDE_NAMES, type Side, sideOf, type TreeNode, type TreeRoot, treeRootOf } from "./node"
+import { DEFAULT_NODE_SHAPE, NODE_SHAPE, type NodeShape } from "./shape"
+import { DEFAULT_NODE_SIZE, NODE_SIZE, type NodeSize, sizeRule } from "./size"
 
 export const MARGIN = 24 // 根と紙の辺の間
 const LEVEL = 40 // 親と子の間（伸びる向き）
@@ -308,3 +312,22 @@ export function laidExtent(nodes: readonly Rect[]): Rect | typeof NO_EXTENT {
   const y = Math.min(...nodes.map(n => n.y))
   return { x, y, w: Math.max(...nodes.map(n => n.x + n.w)) - x, h: Math.max(...nodes.map(n => n.y + n.h)) - y }
 }
+
+// ページ page の木を並べたもの（根の無いページは null）。setting はそのページで効いている設定の値、grow はページの増やす向き。
+// root は並べる木（ビューの、書いている字を重ねた木など。無ければページの根）
+export function laidPage(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  { setting, grow }: { setting: SettingReader; grow: GrowSides | typeof NO_GROW },
+  root: TreeRoot | undefined = treeRootOf(page),
+): TreeLayout | null {
+  const paper = paperSize(catalog, page)
+  return root ? layoutTree(root, setting(GROW), paper, setting(NODE_SIZE), setting(NODE_SHAPE), grow) : null
+}
+
+// 並べた木 laid が右・下へずれている印刷区画の数（可変ページで左（上）へ増やすとき。ビューがステージに知らせる量と、ページのタイプの contentOrigin が返す量は、これ 1 つ）
+export const laidOrigin = (laid: TreeLayout | null): Point => laid?.origin ?? { x: 0, y: 0 }
+
+// 可変ページで、並べた木 laid の節が入るだけ印刷区画を並べた数と広さ（spare なら、増やす向きに空きの印刷区画を足す。ビューがステージに知らせる広さ）
+export const laidArea = (paper: Size, grow: GrowSides, laid: TreeLayout, spare: boolean) =>
+  grownArea(paper, grow, laidExtent(laid.nodes), spare)
