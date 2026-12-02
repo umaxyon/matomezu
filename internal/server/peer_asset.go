@@ -145,7 +145,7 @@ func (h *Hub) fetchEnvelopeAssets(e *hostEntrance, host string, env Envelope) er
 	}
 	c = carrying(c)
 	for _, id := range missing {
-		if err := h.fetchPeerAsset(c, base+"/peer/v1/assets/"+id+"?envelope="+url.QueryEscape(env.ID), id); err != nil {
+		if err := h.fetchPeerAsset(c, base+peer.AssetsPath+id+"?envelope="+url.QueryEscape(env.ID), id); err != nil {
 			return err
 		}
 	}

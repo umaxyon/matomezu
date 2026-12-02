@@ -19,9 +19,9 @@ test("紙の上で右ボタンを長押しすると、ポインタの近くに�
   await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
   await expect(page.getByRole("menu")).toHaveCount(0)
-  await expect(picker(page).locator(":scope > button")).toHaveCount(2) // 道具 2 つ（ミニマップのボタンは無い）
+  await expect(picker(page).locator(":scope > button")).toHaveCount(3) // 道具 3 つ（ミニマップのボタンは無い）
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
-  // 横並びでポインタの上。組の初めの道具（選択）が真ん中の前の方（2 つなので左）で、ハンドが右
+  // 横並びでポインタの上。組の初めの道具（選択）が真ん中で、ハンドが左、鳥が右
   const middle = (await picker(page).getByRole("button", { name: "選択ツール" }).boundingBox())!
   expect(middle.y + middle.height).toBeLessThan(at.y)
   expect(Math.abs(middle.x + middle.width / 2 - at.x)).toBeLessThan(30)

@@ -117,7 +117,7 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
 
   await page.getByRole("listitem").filter({ hasText: "ゆき" }).locator("[data-mail-notice]").click()
   const bubble = page.getByRole("dialog", { name: "答えを待つ郵便" })
-  await bubble.getByRole("button", { name: /^チケット「.*行き先の確かめ」へ$/ }).click()
+  await bubble.getByRole("button", { name: "チケット表示", exact: true }).click()
   await expect(
     page.getByRole("region", { name: "チケット" }).first().getByRole("heading", { name: "行き先の確かめ" }),
   ).toBeVisible()

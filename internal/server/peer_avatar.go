@@ -50,7 +50,7 @@ func (h *Hub) tellHelloChanged(e *hostEntrance) {
 		ps.mu.Lock()
 		targets := ps.connectedLocked(nil)
 		ps.mu.Unlock()
-		h.postToPeers(e, targets, "/peer/v1/hello", nil)
+		h.postToPeers(e, targets, peer.HelloPath, nil)
 	}()
 }
 
@@ -66,7 +66,7 @@ func (h *Hub) keepPeerAvatar(c *http.Client, base, was, told string) string {
 	if a, err := h.Asset(told); err == nil && a != nil {
 		return told
 	}
-	if err := h.fetchPeerAsset(c, base+"/peer/v1/avatar", told); err != nil {
+	if err := h.fetchPeerAsset(c, base+peer.AvatarPath, told); err != nil {
 		fmt.Fprintln(os.Stderr, "hosts: could not take the avatar of a paired host:", err)
 		return was
 	}

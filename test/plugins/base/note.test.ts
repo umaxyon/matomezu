@@ -9,6 +9,8 @@ import { pagesOf } from "../../../web/src/core/book"
 import { defineAction, NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
+import { workspaceOf } from "../../../web/src/core/window"
+import { toolOf } from "../../../web/src/core/workspace"
 import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient } from "../../../web/src/plugins/base/note"
 import { expiryOutlook } from "../../../web/src/plugins/base/note/expiry"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/panel-id"
@@ -325,19 +327,28 @@ test("スタンドが選んでいるものとする送り先: 選んだワーク
   expect(shownRecipient("b", [])).toBe(NO_RECIPIENT)
 })
 
-test("右クリックの「AIに伝える」は、ステージのプラグイン状態に、新しく書く伝言のスタンドを置く。選んでいる物の 1 つを押すと、選んでいる物の全部に付ける（押した物を最後に）", () => {
+test("「AIに伝える」は、ステージのプラグイン状態に、新しく書く伝言のスタンドを置く。選んでいる物があっても押した物だけに付ける", () => {
   const { store, a, b } = ready()
   const stand = () => pluginValueOf(store.state.getState().pluginValues, "s1", NOTE_STAND)
+  store.actions.command("s1", "@matomezu/base:tool-set", "@matomezu/base:bird")
   expect(store.actions.command("s1", "@matomezu/base:tell-ai", a)).toBe(true)
   expect(stand()).toEqual({ page: "p1", note: NEW_NOTE, anchors: [a], workroom: "", text: "" })
   store.actions.select("s1", [b, a])
   store.actions.command("s1", "@matomezu/base:tell-ai", a)
-  expect(stand()).toMatchObject({ anchors: [b, a] })
-  store.actions.command("s1", "@matomezu/base:tell-ai", b)
-  expect(stand()).toMatchObject({ anchors: [a, b] })
-  store.actions.select("s1", [b])
-  store.actions.command("s1", "@matomezu/base:tell-ai", a)
   expect(stand()).toMatchObject({ anchors: [a] })
+})
+
+test("参加中の AI がいなければ、鳥の道具は使えない（伝言もマークも付けられない）", () => {
+  const store = newStore()
+  const tool = () => {
+    const state = store.state.getState()
+    return toolOf(store.catalog.core, workspaceOf(state.window, "s1"), "s1", state)
+  }
+  store.actions.command("s1", "@matomezu/base:tool-set", "@matomezu/base:bird")
+  expect(tool()).toBe("@matomezu/base:select")
+  joinedWorkroom(store)
+  store.actions.command("s1", "@matomezu/base:tool-set", "@matomezu/base:bird")
+  expect(tool()).toBe("@matomezu/base:bird")
 })
 
 test("「AIに伝える」は、この窓で前に付けた伝言の送り先を選んでおく", () => {

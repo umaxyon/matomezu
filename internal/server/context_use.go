@@ -44,7 +44,7 @@ func (h *Hub) contextOfLocked(sessionID string) contextUse {
 	if sessionID == "" {
 		return noContextUse
 	}
-	if c, ok := h.heardContexts[sessionID]; ok {
+	if c, ok := h.heardContexts.get(sessionID); ok {
 		return c.use
 	}
 	return noContextUse
@@ -83,13 +83,10 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now
 // rememberContext は、セッション sessionID のコンテキストの量を覚える（noContextUse なら忘れる）。参加者に結ばれていないセッションのうち、
 // 古くなったものを捨て、上限を超えたら知らせた時点の古いものから捨てる（結ばれたセッションの物は、窓に出ているので捨てない。h.mu を持って呼ぶ）
 func (h *Hub) rememberContext(sessionID string, use contextUse, now time.Time) {
-	if h.heardContexts == nil {
-		h.heardContexts = map[string]heardContext{}
-	}
 	if use == noContextUse {
-		delete(h.heardContexts, sessionID)
+		h.heardContexts.forget(sessionID)
 	} else {
-		h.heardContexts[sessionID] = heardContext{use: use, at: now}
+		h.heardContexts.put(sessionID, heardContext{use: use, at: now})
 	}
 	bound := map[string]bool{}
 	for _, n := range h.participantNotes {
@@ -97,25 +94,8 @@ func (h *Hub) rememberContext(sessionID string, use contextUse, now time.Time) {
 			bound[n.SessionID] = true
 		}
 	}
-	loose := 0
-	for id, c := range h.heardContexts {
-		switch {
-		case bound[id]:
-		case now.Sub(c.at) > heardContextKeep:
-			delete(h.heardContexts, id)
-		default:
-			loose++
-		}
-	}
-	for ; loose > heardContextsMax; loose-- {
-		oldest := ""
-		for id, c := range h.heardContexts {
-			if !bound[id] && (oldest == "" || c.at.Before(h.heardContexts[oldest].at)) {
-				oldest = id
-			}
-		}
-		delete(h.heardContexts, oldest)
-	}
+	h.heardContexts.forgetIf(func(id string, c heardContext) bool { return !bound[id] && now.Sub(c.at) > heardContextKeep })
+	h.heardContexts.trim(heardContextsMax, func(id string, _ heardContext) bool { return bound[id] })
 }
 
 // readContextUse は、POST /api/ai/context-use の contextUse を読む（"unknown" か、量か物差しが正でない物は noContextUse。形に合わなければ ok が偽）

@@ -45,7 +45,15 @@ import {
   PROPOSAL_MARK,
 } from "./mail/ui"
 import { MARK_ICON, MARK_LAYER } from "./mark/ui"
-import { FOLDED_NOTE_STATUS, NOTE_ICON, NOTE_LAYER, NOTE_READ_NOTICE, READ_NOTE_STATUS } from "./note/ui"
+import {
+  BIRD_TOOL_ICONS,
+  BIRD_TOOL_LAYER,
+  FOLDED_NOTE_STATUS,
+  NOTE_ICON,
+  NOTE_LAYER,
+  NOTE_READ_NOTICE,
+  READ_NOTE_STATUS,
+} from "./note/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
 import type { AnnotationIconProps } from "./outbox/ui"
 import { OUTBOX, OUTBOX_BUTTON } from "./outbox/ui"
@@ -402,6 +410,7 @@ export const BASE_UI = definePluginUi(BASE, {
     BOOK_CONTENT,
     REFERENCE_LAYER,
     STAND_LAYER,
+    BIRD_TOOL_LAYER,
     NOTE_LAYER,
     MARK_LAYER,
     PRINT_AREA_TOGGLE,
@@ -471,7 +480,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...WINDOW_ICONS,
   },
   commandIconLooks: LIBRARY_COMMAND_ICON_LOOKS,
-  toolIcons: TOOL_ICONS,
+  toolIcons: { ...TOOL_ICONS, ...BIRD_TOOL_ICONS },
 })
 
 declare module "../../core/catalog" {
@@ -541,6 +550,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:book-content": typeof BOOK_CONTENT
     "@matomezu/base:reference-layer": typeof REFERENCE_LAYER
     "@matomezu/base:stand-layer": typeof STAND_LAYER
+    "@matomezu/base:bird-tool-layer": typeof BIRD_TOOL_LAYER
     "@matomezu/base:note-layer": typeof NOTE_LAYER
     "@matomezu/base:mark-layer": typeof MARK_LAYER
     "@matomezu/base:print-area-toggle": typeof PRINT_AREA_TOGGLE

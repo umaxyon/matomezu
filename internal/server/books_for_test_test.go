@@ -130,8 +130,7 @@ func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, enabledPlugins
 	}
 	h.reusePluginsForSettings("")
 	h.participantNotes = map[string]participantNote{}
-	h.performed = map[string]Performed{}
-	h.performedOrder = nil
+	h.performed = recent[Performed]{}
 	for i, body := range books {
 		if _, _, err := h.replaceBookQuietlyForTest(ids[i], body, 0); err != nil {
 			return err

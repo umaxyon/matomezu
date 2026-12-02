@@ -90,6 +90,7 @@ export const MAIL_MESSAGES = defineMessages({
   },
   "matomezu on that host needs an update": { en: "That host needs an update", ja: "相手の matomezu の更新が要ります" },
   Open: { en: "Open", ja: "開く" },
+  "Show {kind}": { en: "Show {kind}", ja: "{kind}表示" },
   "Open in split": { en: "Open in split", ja: "分割で開く" },
   "Open on the left": { en: "Open on the left", ja: "左に開く" },
   "Open on the right": { en: "Open on the right", ja: "右に開く" },
