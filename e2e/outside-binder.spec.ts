@@ -1,5 +1,4 @@
 // ブックの外のバインダ（書庫ホームに直に置いたスライドのバインダ）を、ステージで開く
-
 import { SLIDE, testBinder, testPage } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"

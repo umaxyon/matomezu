@@ -1,4 +1,4 @@
-// スクラップの見た目の、base の側: 切り抜くダイアログ（ScrapCutDialog.tsx）と、スクラップトレイ（左サイドパネルのタブ）と、それを開くボタン（ScrapTray.tsx）の定義
+// スクラップの見た目の、base の側: 切り抜くダイアログ（ScrapCutDialog.tsx）・プレビューのダイアログ（ScrapPreviewDialog.tsx）・運ぶ間の見張り（carry.tsx）・スクラップトレイを開くフッタのボタン（ScrapTrayButton.tsx）・スクラップトレイのフォルダのビュー（ScrapTrayFolder.tsx）の定義
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { defineSystemFolderView } from "../library/folder-view"
@@ -8,8 +8,8 @@ import { SCRAP_CUT_DIALOG, SCRAP_PREVIEW_DIALOG, SCRAP_TRAY } from "."
 import { ScrapCarry } from "./carry"
 import { ScrapCutDialog } from "./ScrapCutDialog"
 import { ScrapPreviewDialog } from "./ScrapPreviewDialog"
+import { ScrapTrayButton } from "./ScrapTrayButton"
 import { ScrapTrayFolder } from "./ScrapTrayFolder"
-import { ScrapTrayButton } from "./TrayButton"
 
 export const SCRAP_DIALOG_VIEWS = {
   [SCRAP_CUT_DIALOG.id]: ScrapCutDialog,

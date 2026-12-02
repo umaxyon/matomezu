@@ -3,20 +3,16 @@
 // 可変ページにできるタイプなら、可変ページかのトグルを出し、押したときにページを変える。
 // 置けないときは、書庫のスクリーンに開き、見るだけ（元のページを開く・消す・閉じる）
 import { useEffect, useState } from "react"
-import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { openablePage } from "../../../core/library"
 import { NO_RECORD } from "../../../core/records"
-import { NO_PAGE, NO_PLACING } from "../../../core/stage"
-import { stageIn } from "../../../core/window"
-import { usePluginStateAt, useResetPluginStateAt } from "../../../ui/at-hooks"
+import { NO_PAGE, NO_PLACING, NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
-import { useSetPluginState } from "../../../ui/plugin-state-hooks"
+import { usePluginState, useResetPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useRecord } from "../../../ui/record-hooks"
-import { useStageId } from "../../../ui/scope"
-import { useCatalog, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { useActions, useAllowedOn, usePage } from "../../../ui/view-hooks"
+import { useCatalog, useMatomezuState } from "../../../ui/store-context"
+import { useActions, useAllowedOn, usePage, useReadStage, useStageViewSize } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
@@ -26,11 +22,10 @@ import { canGrow, paperSize } from "../place/grow"
 import { PLACES_ON_RELEASE } from "../toolbox/release"
 import { useCanPlace } from "../toolbox/use-can-place"
 import { refusalMessage } from "../utils/refusal"
-import { showBookInUpperRow } from "../window/lower-row"
-import { SPLIT_ROWS, withWide } from "../window/split"
 import { fitView, moveHere } from "../zoom"
 import { useScrapFrame } from "./frame"
 import { SCRAP_PREVIEW, type ScrapPreviewArgs } from "./preview"
+import { useBackToLibrary, useOpenPageInUpperRow } from "./preview-screens"
 import styles from "./ScrapPreviewDialog.module.css"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, SCRAP_REMOVE, type Scrap, scrapSize, scrapToPlace } from "./scrap"
@@ -75,45 +70,42 @@ function Picture({ scrap, onGrab }: { scrap: Scrap; onGrab?: (e: React.PointerEv
 function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => void }) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
-  const stage = useStageId()
-  const read = useReadState()
-  const store = useStoreActions()
+  const readStage = useReadStage()
+  const backToLibrary = useBackToLibrary()
   const actions = useActions()
   const frame = useScrapFrame()
   const canPlace = useCanPlace()
   const page = usePage()
-  const state = usePluginStateAt(kit, SCRAP_PREVIEW, stage)
+  const state = usePluginState(kit, SCRAP_PREVIEW)
   const setOnRelease = useSetPluginState(kit, PLACES_ON_RELEASE)
-  const reset = useResetPluginStateAt(kit, SCRAP_PREVIEW)
+  const reset = useResetPluginState(kit, SCRAP_PREVIEW)
   const label = usePageLabel(scrap?.page ?? null)
   const shown = state === NO_STATE ? undefined : state
   // 置く先のページ全体を、表示領域に収める（書庫を引っ込めて表示領域が変わったときと、可変ページを変えたときにも収め直す）
-  const view = useMatomezuState(useShallow(s => stageIn(s.window, stage)?.view ?? null))
+  const viewSize = useStageViewSize()
+  const view = viewSize === NO_STAGE ? null : viewSize
   const extent = page === NO_PAGE ? null : paperSize(catalog, page)
   // 収め直す印（表示領域と紙の大きさ。どちらかが無ければ null）
   const fitKey = view && extent ? `${view.w}x${view.h}:${extent.w}x${extent.h}` : null
   useEffect(() => {
     if (fitKey === null) return
-    const now = stageIn(read().window, stage)
-    if (now) moveHere(actions, now, fitView(now))
-  }, [fitKey, read, stage, actions])
+    const now = readStage()
+    if (now !== NO_STAGE) moveHere(actions, now, fitView(now))
+  }, [fitKey, readStage, actions])
   // 開く前の見え方に戻す
   const restoreView = () => {
-    const now = stageIn(read().window, stage)
-    if (now && shown) moveHere(actions, now, shown.back)
+    const now = readStage()
+    if (now !== NO_STAGE && shown) moveHere(actions, now, shown.back)
   }
   const cancel = () => {
     restoreView()
-    reset(stage)
+    reset()
     onClose()
   }
   const backToScreen = () => {
     restoreView()
-    if (shown) {
-      store.setScreenArrangement(SPLIT_ROWS.id, withWide(read().window.arrangementValue, undefined))
-      store.makeScreenCurrent(shown.library)
-    }
-    reset(stage)
+    if (shown) backToLibrary(shown.library)
+    reset()
     onClose()
   }
   const grab = (e: React.PointerEvent) => {
@@ -121,7 +113,8 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
     e.preventDefault()
     const props = scrapToPlace(scrap, paperSize(catalog, page))
     // 同じ物を置こうとしていれば、togglePlacing はやめてしまうので、先にやめておく
-    if (read().window && stageIn(read().window, stage)?.placing !== NO_PLACING) actions.stopPlacing()
+    const now = readStage()
+    if (now !== NO_STAGE && now.placing !== NO_PLACING) actions.stopPlacing()
     actions.togglePlacing(frame, props)
     setOnRelease(true)
     onClose()
@@ -174,8 +167,7 @@ function LookDialog({
 }) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
-  const read = useReadState()
-  const store = useStoreActions()
+  const openPage = useOpenPageInUpperRow()
   const { perform, showToast } = useActions()
   const label = usePageLabel(scrap?.page ?? null)
   const removable = useAllowedOn(SCRAP_REMOVE.id, {}, { record }).ok
@@ -183,8 +175,7 @@ function LookDialog({
   const [asking, setAsking] = useState(false)
   const openOriginal = () => {
     if (!scrap || outermost === null) return
-    const stage = showBookInUpperRow(store, () => read().window, library, outermost)
-    store.openPageById(stage, scrap.page)
+    openPage(library, outermost, scrap.page)
     onClose()
   }
   const remove = () => {
