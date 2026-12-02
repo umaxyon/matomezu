@@ -7,6 +7,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { emojiFileName } from "../web/src/plugins/base"
+import type { EmojiRow } from "../web/src/plugins/emoji"
 
 const DATA = "node_modules/emojibase-data"
 const NOTO = "third_party/noto-emoji"
@@ -23,9 +24,6 @@ interface Compact {
 }
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(join(DATA, path), "utf8")) as T
-
-// 表の 1 行: [文字, 種類の番号, GitHub の名前, 日本語の名前, 日本語の検索語, 英語の名前, 英語の検索語, 肌色の違いの文字]
-export type EmojiRow = [string, number, string[], string, string[], string, string[], string[]]
 
 // Noto の画像があるか
 const drawn = (text: string) => ["svg", "flags"].some(sub => existsSync(join(NOTO, sub, emojiFileName(text))))

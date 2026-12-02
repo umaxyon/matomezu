@@ -30,7 +30,7 @@ export interface Emoji {
 
 export interface EmojiTable {
   emojis: readonly Emoji[] // 表の順（種類ごとに並ぶ）
-  byChar: ReadonlyMap<string, Emoji>
+  byChar: ReadonlyMap<string, Emoji> // 字（肌色の違いの字も）から絵文字
 }
 
 // data.json の中身から表を作る（形に合わなければ投げる）
@@ -47,7 +47,7 @@ export function parseEmojiTable(json: unknown): EmojiTable {
       skins,
     }),
   )
-  return { emojis, byChar: new Map(emojis.map(e => [e.char, e])) }
+  return { emojis, byChar: new Map(emojis.flatMap(e => [e.char, ...e.skins].map(c => [c, e] as const))) }
 }
 
 // 入力サジェストを出す前の字: : と英字 2 字以上で終わり、: の前が英数字・:・/ でない（10:30pm・http://・C:Users には出さない。日本語の直後には出す）
@@ -73,7 +73,7 @@ export function suggestEmoji(table: EmojiTable, query: string, max: number): Emo
   return ranks.flat().slice(0, max)
 }
 
-// 探す欄の字 text に当たる絵文字（日本語・英語の名前と検索語・GitHub の名前のどれかに、空白で分けた語が全部入る物）。空なら全部
+// 探す入力Formの字 text に当たる絵文字（日本語・英語の名前と検索語・GitHub の名前のどれかに、空白で分けた語が全部入る物）。空なら全部
 export function searchEmoji(table: EmojiTable, text: string): readonly Emoji[] {
   const words = lower(text)
     .split(/\s+/)
@@ -86,7 +86,6 @@ export function searchEmoji(table: EmojiTable, text: string): readonly Emoji[] {
 }
 
 // 肌色: 0 は指定なし、1〜5 は明るい物から暗い物（U+1F3FB〜U+1F3FF）
-export const SKIN_TONES = 6
 const TONE_MARKS = ["\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"] as const
 
 // 絵文字 e を肌色 tone で書いた字。肌色の違いの中から、肌色の印が全部その色の物を選ぶ（2 人の組は 2 人とも同じ色）。無ければ元の字
