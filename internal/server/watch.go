@@ -489,11 +489,11 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 		text = pick.head + "\n" + pick.body
 	}
 	if pick.lentPointer {
-		head := "matomezu:"
+		head := noticeHead
 		if pick.kind == wakeMessage {
-			head = pick.head
+			head = pick.head + " "
 		}
-		text = head + " too long, call any matomezu tool"
+		text = head + "too long, call any matomezu tool"
 	}
 	text = l.limits.shape(text)
 	h.rememberLent(text)
@@ -707,13 +707,13 @@ func (h *Hub) wakeOnParticipants(before, cancelled map[string]bool) {
 		s, ok := now[id]
 		switch {
 		case !ok && cancelled[id]:
-			h.enqueueWake(wakeItem{participant: id, kind: wakeCancelled, line: noticeLine("matomezu: join cancelled")})
+			h.enqueueWake(wakeItem{participant: id, kind: wakeCancelled, line: noticeLine(noticeHead + "join cancelled")})
 		case !ok:
-			h.enqueueWake(wakeItem{participant: id, kind: wakeDeclined, line: noticeLine("matomezu: join declined")})
+			h.enqueueWake(wakeItem{participant: id, kind: wakeDeclined, line: noticeLine(noticeHead + "join declined")})
 		case s.State == stateJoined:
 			// 「参加しました」は、このターンの始まりのフック（talked）か、その参加者の次の呼び出しの返事の、先に来た方が 1 度だけ添える
 			// （伝えたと印を付けるので二重にならない。どちらが先かは AI のプログラムによるので、文は両方を言う）
-			h.enqueueWake(wakeItem{participant: id, kind: wakeAccepted, line: noticeLine("matomezu: joined as " + rooms[s.Workroom])})
+			h.enqueueWake(wakeItem{participant: id, kind: wakeAccepted, line: noticeLine(noticeHead + "joined as " + rooms[s.Workroom])})
 		}
 	}
 }

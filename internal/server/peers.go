@@ -114,7 +114,7 @@ func (h *Hub) checkPeer(e *hostEntrance, r pairedHostRecord, addr string) {
 		direct = base != reverseBase
 		addr = strings.TrimPrefix(base, "https://")
 	}
-	resp, err := c.Get(base + "/peer/v1/hello?port=" + strconv.Itoa(h.HostStatus().Port))
+	resp, err := c.Get(base + peer.HelloPath + "?port=" + strconv.Itoa(h.HostStatus().Port))
 	var hello peerHello
 	if err == nil {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))

@@ -288,7 +288,7 @@ func (h *Hub) refreshRooms(e *hostEntrance) {
 	}
 	targets := ps.connectedLocked(nil)
 	ps.mu.Unlock()
-	h.postToPeers(e, targets, "/peer/v1/workrooms", mustJSON(d))
+	h.postToPeers(e, targets, peer.WorkroomsPath, mustJSON(d))
 }
 
 // lapseMargin は、参加の有効時間が過ぎる時点から、一覧を作り直すまでの余り（過ぎる前に作り直さないため）
@@ -319,7 +319,7 @@ func roomChanges(was, now map[string]roomState) []roomChange {
 			out = append(out, roomChange{Name: name, Removed: true})
 		}
 	}
-	slices.SortFunc(out, func(a, b roomChange) int { return cmpString(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b roomChange) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -366,7 +366,7 @@ func changesSince(history []roomDiff, since, version int) ([]roomChange, bool) {
 	for _, c := range last {
 		out = append(out, c)
 	}
-	slices.SortFunc(out, func(a, b roomChange) int { return cmpString(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b roomChange) int { return strings.Compare(a.Name, b.Name) })
 	return out, true
 }
 
@@ -491,7 +491,7 @@ func (h *Hub) fetchRooms(e *hostEntrance, hostID, epoch string, since int) {
 	if !ok {
 		return
 	}
-	resp, err := c.Get(base + "/peer/v1/workrooms?epoch=" + epoch + "&since=" + strconv.Itoa(since))
+	resp, err := c.Get(base + peer.WorkroomsPath + "?epoch=" + epoch + "&since=" + strconv.Itoa(since))
 	if err != nil {
 		return
 	}
@@ -617,7 +617,7 @@ func byRecent(rows []orderedRoom) []orderedRoom {
 		case a.seq < b.seq:
 			return 1
 		}
-		return cmpString(a.Name, b.Name)
+		return strings.Compare(a.Name, b.Name)
 	})
 	return rows
 }
@@ -716,14 +716,14 @@ func (h *Hub) pairedRoomsNow() []pairedRooms {
 		}
 		out = append(out, p)
 	}
-	slices.SortFunc(out, func(a, b pairedRooms) int { return cmpString(a.label, b.label) })
+	slices.SortFunc(out, func(a, b pairedRooms) int { return strings.Compare(a.label, b.label) })
 	return out
 }
 
 // Workrooms は、AI が送れるワークルームの一覧（aiHostList・workroomsNamed・workroomsPage か、断りの MessageSent）。ほかのホストは写しから答える（相手に聞かない）
 func (h *Hub) Workrooms(q WorkroomsQuery) (any, error) {
 	if q.Name != "" && (q.Host != "" || q.Paged) {
-		return MessageSent{Reason: "bad-arguments", Detail: "name is given alone, without host or offset"}, nil
+		return MessageSent{Reason: "bad-args", Detail: "name is given alone, without host or offset"}, nil
 	}
 	if q.Name != "" {
 		return h.workroomsNamed(q.Name)
@@ -767,7 +767,7 @@ func nameOrder(rows []orderedRoom) []RoomRow {
 	for _, r := range rows {
 		out = append(out, r.RoomRow)
 	}
-	slices.SortFunc(out, func(a, b RoomRow) int { return cmpString(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b RoomRow) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -867,7 +867,7 @@ func rowsOf(rows map[string]roomState) []RoomRow {
 	for name, st := range rows {
 		out = append(out, RoomRow{Name: name, Activity: st.activity, Alive: st.alive})
 	}
-	slices.SortFunc(out, func(a, b RoomRow) int { return cmpString(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b RoomRow) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 

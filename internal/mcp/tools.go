@@ -662,6 +662,7 @@ func show(api caller, args map[string]any) (string, bool) {
 }
 
 // refusalText は断った理由の、AI に返す 1 行。常駐が決めた理由のほかは、エンジンが添えた AI への説明（detail）を使う
+// （bad-args も、説明が添えてあればそれを使う。無いのはアクションの args が合わないとき）
 func refusalText(reason, detail string) string {
 	switch {
 	case reason == "open-on-screen":
@@ -669,7 +670,7 @@ func refusalText(reason, detail string) string {
 	case reason == "being-edited":
 		return "being-edited: the user is editing what this would change or remove (such as a note open on the screen), so nothing was changed; do it again later, " +
 			"or send the change to the user if actions offer a way (an action that carries actions for the user to apply)"
-	case reason == "bad-args":
+	case reason == "bad-args" && detail == "":
 		return "bad-args: the args do not fit the action"
 	case detail != "":
 		return reason + ": " + detail

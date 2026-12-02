@@ -112,7 +112,7 @@ func (h *Hub) refetchPlugins(e *hostEntrance, hostID string) {
 		if !ok {
 			return
 		}
-		resp, err := c.Get(base + "/peer/v1/plugins")
+		resp, err := c.Get(base + peer.PluginsPath)
 		if err != nil {
 			return
 		}
@@ -153,7 +153,7 @@ func (h *Hub) tellPluginsChanged(ids []string) {
 		ps.mu.Lock()
 		targets := ps.connectedLocked(ids)
 		ps.mu.Unlock()
-		h.postToPeers(e, targets, "/peer/v1/plugins", nil)
+		h.postToPeers(e, targets, peer.PluginsPath, nil)
 	}()
 }
 
