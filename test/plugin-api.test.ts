@@ -642,6 +642,7 @@ test("matomezu/ui が出す名前", () => {
     "usePluginState",
     "usePointerDrag",
     "usePrintHold",
+    "useReadPluginFile",
     "useReadPluginState",
     "useRecord",
     "useRecordEditLock",

@@ -16,3 +16,8 @@ export function useAssetUrl(): (id: string) => string {
 export function usePluginFileUrl(): (plugin: string, path: string) => string {
   return useInstance().pluginFileUrl
 }
+
+// プラグインが配る JSON のファイルの中身を読む関数（同じファイルは 1 度だけ読む。形は読む側が確かめる）。配れないか読めなければ投げる
+export function useReadPluginFile(): (plugin: string, path: string) => Promise<unknown> {
+  return useInstance().readPluginFile
+}
