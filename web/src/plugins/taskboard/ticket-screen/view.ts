@@ -12,7 +12,7 @@ export const namesLine = (names: readonly string[], lang: string): string =>
   new Intl.ListFormat(lang, { type: "unit", style: "narrow" }).format(names)
 
 export const FILED = "filed" // 起票の行の題（列挙の値でなく、画面が足す行）
-export const BODY_UPDATED = TOPIC_BODY.id // 本文更新の行の題（文を持たない行。文は画面が題から決める）
+const BODY_UPDATED = TOPIC_BODY.id // 本文更新の行の題（文を持たない行。文は画面が題から決める）
 
 // 題 topic の色の役割（起票の行は success。列挙の値の data の color）。列挙から無くなった題は undefined（色を付けない）
 export const topicColor = (topic: string, data: { color: string } | undefined): string | undefined =>
@@ -55,7 +55,7 @@ const parts = (at: string, timeZone: string | undefined, options: Intl.DateTimeF
   new Intl.DateTimeFormat("en-CA", { timeZone, ...options }).format(new Date(at))
 
 // 日の区切り（YYYY-MM-DD）と時刻（HH:MM）
-export const dayKey = (at: string, timeZone?: string): string =>
+const dayKey = (at: string, timeZone?: string): string =>
   parts(at, timeZone, { year: "numeric", month: "2-digit", day: "2-digit" })
 export const timeOf = (at: string, timeZone?: string): string =>
   parts(at, timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })

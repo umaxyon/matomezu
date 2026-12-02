@@ -3,7 +3,7 @@
 // 無ければ（縦・急な斜めだけ、横の区間が短い）、線の長さの真ん中の周りを周回する
 import type { Point } from "../../../core/geom"
 
-export const WALK_TILT = (10 * Math.PI) / 180 // 歩ける線の、横からの傾きの上限
+const WALK_TILT = (10 * Math.PI) / 180 // 歩ける線の、横からの傾きの上限
 const STRAIGHT = 1 // 一直線とみなす、点から直線までのずれ（px）
 
 export type LineMotion = { kind: "walk"; from: Point; to: Point } | { kind: "orbit" }

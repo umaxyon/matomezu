@@ -17,7 +17,7 @@ export interface Crop {
 // 丸の半径の下限（枠の上の px。画像がそれより小さければ、画像に収まる大きさ）
 export const MIN_RADIUS = 12
 // 縁をつかめる、縁からの距離（枠の上の px）
-export const EDGE_GRAB = 8
+const EDGE_GRAB = 8
 
 // 画像を枠に収めて描く所（枠の上の px）
 export function imageRect(view: number, image: CropImage): { x: number; y: number; w: number; h: number } {

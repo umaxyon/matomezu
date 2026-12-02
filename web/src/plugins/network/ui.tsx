@@ -35,28 +35,28 @@ import { PAIRED_HOST } from "./pairing"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 import { UnpairDialog } from "./UnpairDialog"
 
-export const NETWORK_CATEGORY = defineSettingsCategory({
+const NETWORK_CATEGORY = defineSettingsCategory({
   id: kit.name("settings"),
   title: kit.message("Network"),
   settings: [HOST_NAME.id, CONNECT_HOSTS.id, LISTED_WORKROOMS_SETTING.id, LAN_SCREEN.id],
   view: NetworkCategory,
 })
 
-export const OTHER_HOSTS = defineWidget({ id: kit.name("other-hosts"), slots: [BELOW_PARTICIPANTS], view: OtherHosts })
+const OTHER_HOSTS = defineWidget({ id: kit.name("other-hosts"), slots: [BELOW_PARTICIPANTS], view: OtherHosts })
 
-export const PAIRED_HOST_DETAIL = defineWidget({
+const PAIRED_HOST_DETAIL = defineWidget({
   id: kit.name("paired-host-detail"),
   slots: [PICKED_DETAIL],
   forKind: PAIRED_HOST.id,
   view: PairedHostDetail,
 })
 
-export const PAIRING_REQUEST_BOOKMARKS = defineBookmarks({
+const PAIRING_REQUEST_BOOKMARKS = defineBookmarks({
   id: kit.name("pairing-request-bookmarks"),
   view: PairingRequestBookmarks,
 })
 
-export const PAIRING_REQUEST_WATCH = defineWidget({
+const PAIRING_REQUEST_WATCH = defineWidget({
   id: kit.name("pairing-request-watch"),
   slots: ["root"],
   view: PairingRequestWatch,

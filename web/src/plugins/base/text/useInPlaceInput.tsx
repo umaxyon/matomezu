@@ -17,7 +17,7 @@ import { NOT_COMPOSING } from "./RichInput"
 export { NOT_COMPOSING } from "./RichInput"
 
 // その場の編集の入力Formで、書いている字と変換中の字
-export interface InPlaceWritten {
+interface InPlaceWritten {
   text: string | typeof NO_DRAFT
   composing: string | typeof NOT_COMPOSING
 }

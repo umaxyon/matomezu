@@ -36,7 +36,7 @@ export const CHOICES = z
 export type QuestionChoices = z.output<typeof CHOICES>
 
 // 受けた選択肢 choices に id を振った物
-export const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => string): QuestionChoices => ({
+const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => string): QuestionChoices => ({
   pick: choices.pick,
   options: choices.options.map(o => ({ id: makeId(), ...o })),
 })

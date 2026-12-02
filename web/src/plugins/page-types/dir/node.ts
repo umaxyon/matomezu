@@ -14,7 +14,7 @@ const ICON_DOC =
   "The id of a value of the enum node-icon for this kind, drawn at the head of the row (the default icon of its kind without it)"
 const iconText = (doc: string = ICON_DOC) => z.string().min(1).describe(doc)
 
-export interface DirFile {
+interface DirFile {
   id: string
   kind: "file"
   name: string

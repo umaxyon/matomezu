@@ -75,7 +75,7 @@ export function leftBox(box: Rect, lay: Lay, at: Point, p: Point): boolean {
 }
 
 // ポインタ p が四角 box から LEAVE_DIST より遠いか
-export function farFrom(box: Rect, p: Point): boolean {
+function farFrom(box: Rect, p: Point): boolean {
   const dx = Math.max(box.x - p.x, 0, p.x - (box.x + box.w))
   const dy = Math.max(box.y - p.y, 0, p.y - (box.y + box.h))
   return Math.hypot(dx, dy) > LEAVE_DIST

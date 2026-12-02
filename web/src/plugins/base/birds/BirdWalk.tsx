@@ -28,8 +28,7 @@ import { type Footing, footing, lengthOf, lineMotion } from "./line"
 import { ANCHOR_X, BODY_WIDTH, CELL, COLUMNS, FRAME, GROUND_Y, SHEET_SIZE } from "./sheets"
 import { useBirdFace, useBirdSheet } from "./use-bird-sheet"
 
-export const BIRD_SIZE = 48 // 歩く鳥の大きさ（画面の px）
-export { FRONT }
+const BIRD_SIZE = 48 // 歩く鳥の大きさ（画面の px）
 
 const POINTER = 24 // 鳥の顔の丸い絵の大きさ
 
@@ -215,7 +214,7 @@ function Walker({
 }
 
 // 鳥の絵の 1 コマ（シート sheet の index 番目。足元より下の空きは含めない）を、足元を原点に描く形（size は鳥の大きさ。flip なら足元で左右を返す）
-export function frameStyle(sheet: string, index: number, size: number, flip = false): CSSProperties {
+function frameStyle(sheet: string, index: number, size: number, flip = false): CSSProperties {
   const s = size / CELL
   const at = index >= 0 && index < COLUMNS * COLUMNS ? index : FRONT
   return {

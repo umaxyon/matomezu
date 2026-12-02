@@ -27,7 +27,7 @@ export function usePreviewed(): PreviewedEntry | null {
 
 // 刷る物: previewed の並びの参照エントリを指す先の物に置き換えたステージエントリ（指す先が見えない物は飛ばす）と、置き換えたページの id → 持ち主と参照エントリ。
 // 境目をまたぐ形の確かめは置き換える前の previewed で行う（指す先の形は、置いたブックからは直せない）
-export const NOT_REFERRED: ReadonlyMap<string, ReferredPage> = new Map()
+const NOT_REFERRED: ReadonlyMap<string, ReferredPage> = new Map()
 export function usePrinted(previewed: PreviewedEntry | null): {
   printed: PreviewedEntry | null
   referred: ReadonlyMap<string, ReferredPage>

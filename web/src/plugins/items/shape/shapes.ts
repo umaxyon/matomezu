@@ -21,14 +21,14 @@ export const SHAPE_TOKENS = [
   { id: kit.name("shape-shadow"), value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))", shades: "one" }, // 影（CSS の filter の値）
 ] as const
 
-export const ShapePropsSchema = z.strictObject({
+const ShapePropsSchema = z.strictObject({
   caption: z.string().default(""),
   captionAlign: AlignSchema.default("center"),
   color: ColorSchema.optional(), // 塗りの色（代表色の名前か #rrggbb。無ければテーマの塗り）
 })
 
 // 回せる形（台形とその逆）の項目: ほかの形の項目に、向き turned（true なら反時計回りに 90 度回した横向き。文字も縦になる）を足す
-export const TurnablePropsSchema = ShapePropsSchema.extend({ turned: z.boolean().default(false) })
+const TurnablePropsSchema = ShapePropsSchema.extend({ turned: z.boolean().default(false) })
 
 // タイプが回せる形に渡す指定（ItemOptionTable）。turned はそのブックで回せる形を横向きにするか（setting はそのページで効いている設定の値）。
 // 追加のダイアログが最初に選ぶ向きと、形をブックに合わせるとき（adapt）の向きに使う

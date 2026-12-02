@@ -128,7 +128,7 @@ function boxOf(catalog: CoreCatalog, shapes: readonly PlacedShape[]): { origin: 
 }
 
 // 貼ったときの、写しの大きさ（根の形が占める範囲）。大きさが決まらなければ null
-export const clipSize = (catalog: CoreCatalog, clip: Clip): Size | null => boxOf(catalog, clip.shapes)?.size ?? null
+const clipSize = (catalog: CoreCatalog, clip: Clip): Size | null => boxOf(catalog, clip.shapes)?.size ?? null
 
 export interface PasteArgs {
   parent?: string | undefined // 入れる先の形（無ければページ）。at はその左上から

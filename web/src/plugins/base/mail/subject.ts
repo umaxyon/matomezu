@@ -45,7 +45,7 @@ export const MAIL = kit.defineSubject({
 })
 
 // 郵便を 1 通足すアクションが読む物: 今ある郵便全部の、索引キーだけ（上限で消す古い郵便と、重ならない id を決めるのに使う。本文は読まない）
-export const READS_MAILBOX_KEYS = () => [{ subject: MAIL.id, where: [], keysOnly: true as const }]
+const READS_MAILBOX_KEYS = () => [{ subject: MAIL.id, where: [], keysOnly: true as const }]
 
 // 参加済みの AI から送るときは、送り手と鳥の配色をワークルームから引く
 export function readsMailSender(actor: Actor): readonly RecordRead[] {
@@ -84,7 +84,7 @@ export function mailNumbered(ctx: ActionContext): ActionContext {
 }
 
 // 郵便箱に残す、いちばん多い数。超えたら、見た郵便のうち古い物から消す（見ていない郵便しか無ければ、古い物から）
-export const MAILBOX_LIMIT = 200
+const MAILBOX_LIMIT = 200
 
 // 郵便箱 mailbox（届いた順）を上限までにするために消す郵便の id（アクション 1 回で変えられる数を超えない）
 function overLimit(mailbox: readonly MailKeys[]): readonly string[] {

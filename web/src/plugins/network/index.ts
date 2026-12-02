@@ -31,15 +31,7 @@ import {
 } from "./pairing"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
-export {
-  AS_USER_DIALOG,
-  PAIRED_HOST_INFO_DIALOG,
-  PAIRING_DIALOG,
-  PAIRING_REQUEST_DIALOG,
-  PORT_REPICK_DIALOG,
-  UNPAIR_DIALOG,
-} from "./dialogs"
-export { PAIRED_HOST, PAIRING_REQUEST, type PairedHost, type PairingRequest } from "./pairing"
+export { PAIRED_HOST, PAIRING_REQUEST } from "./pairing"
 export { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
 
 export const NETWORK_PLUGIN = defineBuiltin(

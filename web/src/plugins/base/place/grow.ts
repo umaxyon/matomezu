@@ -28,7 +28,7 @@ export interface GrowSides {
 }
 
 // 利用者が選んだ増やす向き（ページの grows）の上・下・左・右
-export const GROW_CHOICE_SIDES = {
+const GROW_CHOICE_SIDES = {
   "right-down": { up: false, down: true, left: false, right: true },
   right: { up: false, down: false, left: false, right: true },
   down: { up: false, down: true, left: false, right: false },

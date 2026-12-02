@@ -15,7 +15,7 @@ import { cellKey, STORY_MAP_COLUMNS, STORY_MAP_ROWS } from "./story-map"
 export const STORY_NAME_MAX = 30
 export const STORY_NUMBER_MAX = 99 // 番号は 2 桁まで（ストーリープレフィクスと合わせて 3 字の固定）
 // 期限: 日付だけ（YYYY-MM-DD）
-export const DUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const DUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 export const DUE = z.string().regex(DUE_PATTERN)
 
 // ストーリーの地図の格子の目（列 x・行 y）

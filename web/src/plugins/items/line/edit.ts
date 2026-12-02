@@ -15,7 +15,7 @@ import { perimeter } from "./selfloop"
 type Props = PlacedLine["props"]
 
 // 線の端が、ほかの線の端に吸い付く距離（紙の px）
-export const SNAP_DISTANCE = 8
+const SNAP_DISTANCE = 8
 
 // 途中の区間 index を、位置 at（区間の向きの座標。動かせる範囲に収める）へ動かした項目。
 // 手で直していない（自動の形の）線は、まず両端を今の位置に固定する（手で直した区間は、両端が固定のときだけ持つため）。動かせない区間なら null

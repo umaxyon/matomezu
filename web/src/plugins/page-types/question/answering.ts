@@ -12,7 +12,7 @@ export function pressed(answer: Answer, option: string, pick: "one" | "many"): A
 export const written = (answer: Answer, text: string): Answer | undefined => tidy({ ...answer, text })
 
 // 空の選択と空の文を除いた答え（何も無ければ undefined。答えを消す）
-export function tidy(answer: Answer): Answer | undefined {
+function tidy(answer: Answer): Answer | undefined {
   const chosen = answer.chosen && answer.chosen.length > 0 ? answer.chosen : undefined
   const text = answer.text?.trim() ? answer.text : undefined
   if (!chosen && text === undefined) return undefined
