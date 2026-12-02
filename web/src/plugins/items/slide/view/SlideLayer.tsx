@@ -33,7 +33,7 @@ import {
   useStage,
   useToPaper,
 } from "../../../../plugin-api/ui"
-import { NO_SIZE, PLACE_OFFSET, slideOffsetOf, stretchOf, writesSize } from "../../../base"
+import { NO_SIZE, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
 import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt } from "../../../base/ui"
 import {
   SLIDE_DELETE,
@@ -46,10 +46,11 @@ import {
 } from "../commands"
 import {
   CLICK,
+  type Drag,
+  dragOnPress,
   drawnPlacement,
   groupOf,
   type Live,
-  minSizeOf,
   movesBy,
   selectedItemOf,
   shownShapes,
@@ -58,13 +59,10 @@ import {
   sweptSelection,
 } from "../layer"
 import {
-  type Grip,
   movedPoint,
   pointsOnPaper,
-  rectOf,
   resizedRect,
   rotatedTo,
-  rotationOf,
   roundRect,
   shapeProps,
   snappedTo45,
@@ -72,7 +70,7 @@ import {
   squaredEnd,
 } from "../rect"
 import { ADDED_EDIT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
-import { FREE_LINE, linePointsOf, movedLineProps, STRAIGHT_LINE, squarable, TEXT_FRAME } from "../slide"
+import { FREE_LINE, movedLineProps, STRAIGHT_LINE, squarable, TEXT_FRAME } from "../slide"
 import { useSlideItemView } from "./item-view"
 import { GRIPS, GroupSelection, type SelectedItem, Selection } from "./Selection"
 import { SlideItem } from "./SlideItem"
@@ -81,42 +79,6 @@ import styles from "./SlideLayer.module.css"
 const TEXT = TEXT_FRAME.id
 const FREE = FREE_LINE.id
 const LINE = STRAIGHT_LINE.id
-
-type Drag =
-  | {
-      kind: "move"
-      pointer: number
-      items: readonly { id: string; rect: Rect }[]
-      start: Point
-      travelled: boolean
-      click: string // 押したアイテム（複数を選んでいて、動かさずに離したら、これだけを選ぶ）
-    }
-  | { kind: "dragFrame"; pointer: number; start: Point; base: readonly string[] }
-  | {
-      kind: "point"
-      pointer: number
-      start: Point
-      item: string
-      index: number
-      rect: Rect
-      rotation: number
-      points: readonly Point[] // 動かす前の点（枠の中の割合）
-      min: number
-    }
-  | {
-      kind: "grip"
-      pointer: number
-      item: string
-      start: Point
-      rect: Rect
-      rotation: number
-      grip: Grip
-      min: number
-      text: boolean
-      keep: "ratio" | "square" | "free" // 角を引くとき: ratio は比を保つ形（スクラップ）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）
-    }
-  | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
-  | { kind: "draw"; pointer: number; item: ItemId; start: Point }
 
 export function SlideLayer() {
   const stage = useStage()
@@ -164,7 +126,6 @@ function SlidePageView({
   const placing =
     operable && stage.placing !== NO_PLACING && placeable.includes(stage.placing.item) ? stage.placing.item : null
   const editing = stage.editing === TEXT_EDIT || stage.editing === ADDED_EDIT ? (selected?.id ?? null) : null // 文字を書き換えているアイテム（選んでいる 1 つ）
-  const minOf = (item: string): number => minSizeOf(catalog, item)
   // 置こうとしている形が、なぞらずに押した所に置く形（大きさが項目で決まる形）か。その間は紙と同じく、置く大きさの点線の箱を出し、ポインタは足す印
   const stamp = placing !== null && writesSize(catalog, placing)
   const placingProps =
@@ -207,103 +168,38 @@ function SlidePageView({
     e.currentTarget.focus({ preventScroll: true }) // 消すキーは、このビューが焦点を持つ間に効く
     const at = paperAt(e)
     if (!at) return
-    const capture = () => e.currentTarget.setPointerCapture(e.pointerId)
-    if (placing) {
-      if (!put.enabled) return
-      e.preventDefault()
-      capture()
-      // 大きさが項目で決まる形は、紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にして置く
-      const start = stamp ? (paperAt(e, PLACE_OFFSET) ?? at) : at
-      drag.current = { kind: "draw", pointer: e.pointerId, item: placing, start }
-      setDrawn([start])
-      return
-    }
-    const gripEl = target.closest<HTMLElement>("[data-grip]")
-    if (gripEl && selected && reshape.enabled) {
-      e.preventDefault()
-      capture()
-      const found = GRIPS.find(g => g.id === gripEl.dataset.grip)
-      const rect = rectOf(selected)
-      drag.current = {
-        kind: "grip",
-        pointer: e.pointerId,
-        item: selected.id,
-        start: at,
-        rect,
-        rotation: rotationOf(selected),
-        grip: found?.grip ?? {},
-        min: minOf(selected.item),
-        text: selected.item === TEXT,
-        keep: stretchOf(catalog, selected.item) === "ratio" ? "ratio" : squarable(selected.item) ? "square" : "free",
-      }
-      return
-    }
+    const gripId = target.closest<HTMLElement>("[data-grip]")?.dataset.grip
     const pointEl = target.closest<HTMLElement>("[data-point]")
-    if (pointEl && selected && reshape.enabled && set.enabled) {
-      e.preventDefault()
-      capture()
-      drag.current = {
-        kind: "point",
+    const pressed = dragOnPress(
+      catalog,
+      {
         pointer: e.pointerId,
-        start: at,
-        item: selected.id,
-        index: Number(pointEl.dataset.point),
-        rect: rectOf(selected),
-        rotation: rotationOf(selected),
-        points: linePointsOf(selected.item, shapeProps(selected)),
-        min: minOf(selected.item),
-      }
-      return
-    }
-    if (target.closest("[data-rotate]") && selected && set.enabled) {
-      e.preventDefault()
-      capture()
-      const rect = rectOf(selected)
-      drag.current = {
-        kind: "rotate",
-        pointer: e.pointerId,
-        item: selected.id,
-        start: at,
-        center: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 },
-        rotation: rotationOf(selected),
-        rect,
-      }
-      return
-    }
-    const additive = modPressed(e)
-    const itemEl = target.closest<HTMLElement>("[data-item]")
-    const shape = itemEl && shapes.find(s => s.id === itemEl.dataset.item)
-    if (shape && additive) {
-      // Ctrl（Mac は Command）を押しながら押すと、選びに足す・外す（図のページの選び方と同じ。base の modPressed）
-      select(
-        stage.selection.includes(shape.id)
-          ? stage.selection.filter(i => i !== shape.id)
-          : [...stage.selection, shape.id],
-      )
-      return
-    }
-    // 選んだ物の全体の縁を押したら、選んだ物を一緒に動かす
-    const edge = target.closest("[data-group-edge]") && chosen.length > 1
-    const grabbed = shape ?? (edge ? chosen.at(-1) : undefined)
-    if (grabbed) {
-      const group = stage.selection.includes(grabbed.id) ? chosen : [grabbed]
-      if (!stage.selection.includes(grabbed.id)) select([grabbed.id])
-      if (!moveTo.enabled) return
-      capture()
-      drag.current = {
-        kind: "move",
-        pointer: e.pointerId,
-        items: group.map(s => ({ id: s.id, rect: rectOf(s) })),
-        start: at,
-        travelled: false,
-        click: grabbed.id,
-      }
-      return
-    }
-    // 何も無い所からドラッグ枠（Ctrl〈Mac は Command〉を押していれば、今の選びに足す）
-    if (!additive) select([])
-    capture()
-    drag.current = { kind: "dragFrame", pointer: e.pointerId, start: at, base: additive ? stage.selection : [] }
+        at,
+        // 大きさが項目で決まる形は、紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にして置く
+        placeAt: placing && stamp ? (paperAt(e, PLACE_OFFSET) ?? at) : at,
+        grip: gripId === undefined ? null : (GRIPS.find(g => g.id === gripId)?.grip ?? {}),
+        point: pointEl ? Number(pointEl.dataset.point) : null,
+        rotate: target.closest("[data-rotate]") !== null,
+        item: target.closest<HTMLElement>("[data-item]")?.dataset.item ?? null,
+        groupEdge: target.closest("[data-group-edge]") !== null,
+        additive: modPressed(e),
+      },
+      {
+        placing,
+        shapes,
+        selection: stage.selection,
+        chosen,
+        selected,
+        can: { put: put.enabled, moveTo: moveTo.enabled, reshape: reshape.enabled, set: set.enabled },
+      },
+    )
+    if (pressed.select) select(pressed.select)
+    const d = pressed.drag
+    if (!d) return
+    if (d.kind !== "move" && d.kind !== "dragFrame") e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = d
+    if (d.kind === "draw") setDrawn([d.start])
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (stamp && !drag.current) setHover(paperAt(e, PLACE_OFFSET))
