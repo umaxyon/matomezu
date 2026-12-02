@@ -5,7 +5,7 @@ import { createStore } from "zustand/vanilla"
 import { isVisitor, USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
-import { NO_ASSET_URL, pagesUsingAsset } from "../core/assets"
+import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/assets"
 import { findReference, readLibrary } from "../core/book"
 import { bulkActionOf, entersLibraryHistory, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId } from "../core/catalog"
@@ -1530,6 +1530,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return await options.assetsHost.put(bytes)
     },
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
+    pluginFileUrl: (plugin, path) => options.pluginFilesHost?.url(plugin, path) ?? NO_PLUGIN_FILE_URL,
+    readPluginFile: (plugin, path) =>
+      options.pluginFilesHost?.read?.(plugin, path) ?? Promise.reject(matomezuError(problem("E423", { plugin, path }))),
     assetType: async id => await options.assetsHost?.type?.(id).catch(() => undefined),
     assetPages: async asset => {
       // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）

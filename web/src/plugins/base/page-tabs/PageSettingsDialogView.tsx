@@ -35,6 +35,7 @@ import { LockToggle } from "../lock/LockToggle"
 import { pageProblem } from "../pages/page-problems"
 import { PAGE_REMOVE } from "../pages/page-remove"
 import { PAGE_UPDATE } from "../pages/page-update"
+import { TextField } from "../text/TextField"
 import { changeWithLock } from "../utils/lock"
 import { showsPageDelete } from "./opened-lineup"
 import { PageProblemsView } from "./PageProblems"
@@ -128,7 +129,9 @@ export function PageSettingsDialogView({ page: id, onClose, children, fields, dr
     >
       <Form id={form} ready={ready} disabled={blocked} onSubmit={submit}>
         <Field label={t("Page name")}>
-          {fid => <input id={fid} className={controlClass} value={title} onChange={e => setTitle(e.target.value)} />}
+          {fid => (
+            <TextField id={fid} className={controlClass} value={title} onChange={e => setTitle(e.target.value)} />
+          )}
         </Field>
         {paper.controls}
         {settings.controls}

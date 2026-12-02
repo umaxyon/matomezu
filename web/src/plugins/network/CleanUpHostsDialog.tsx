@@ -2,7 +2,7 @@
 // 最後につながってから 7 日より経った物（hosts.ts の staleIds）には、開いたときにチェックを付けておく。［解く］で、チェックした物のペアリングを 1 つずつ解く（相手にも知らせる）
 import { useState } from "react"
 import { type DialogProps, useActions, useMessages, useRecords } from "../../plugin-api/ui"
-import { ActionButton, Dialog, Elapsed, useHostPeers } from "../base/ui"
+import { ActionButton, Dialog, Elapsed, EmojiText, useHostPeers } from "../base/ui"
 import { hostRows, notConnected, staleIds } from "./hosts"
 import { kit } from "./kit"
 import { pairedOf } from "./OtherHosts"
@@ -36,7 +36,9 @@ export function CleanUpHostsDialog({ onClose }: DialogProps) {
             <li key={r.record.id}>
               <label className={styles.foundRow}>
                 <input type="checkbox" checked={checked.has(r.record.id)} onChange={() => toggle(r.record.id)} />
-                <span className={styles.name}>{r.label}</span>
+                <span className={styles.name}>
+                  <EmojiText text={r.label} />
+                </span>
                 <span className={styles.when}>
                   {t("Last connected")} <Elapsed at={r.record.lastConnectedAt} />
                 </span>

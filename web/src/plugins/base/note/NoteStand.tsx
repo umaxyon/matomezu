@@ -30,6 +30,7 @@ import { BirdFaceView } from "../participant/BirdFaceView"
 import { useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
 import { Stand, StandAt } from "../stand/anchors"
+import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
 import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
 import { useEditLock } from "../utils/useEditLock"
@@ -89,7 +90,9 @@ function StandBox({
   writtenRef.current = written
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
-      if (!writtenRef.current && ref.current && !ref.current.contains(e.target as Node)) reset()
+      const at = e.target as Node
+      if (at instanceof Element && inTextAssist(at)) return
+      if (!writtenRef.current && ref.current && !ref.current.contains(at)) reset()
     }
     document.addEventListener("pointerdown", onPointerDown, true)
     return () => document.removeEventListener("pointerdown", onPointerDown, true)

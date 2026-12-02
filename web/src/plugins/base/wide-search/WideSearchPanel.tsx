@@ -6,6 +6,7 @@ import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hook
 import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { TextField } from "../text/TextField"
 import { WIDE_SEARCH_WORDS_KEY_SCOPE } from "./index"
 import { WIDE_SEARCH_MODES, type WideSearchModeProps } from "./slots"
 import { WIDE_SEARCH_MODE } from "./state"
@@ -43,7 +44,7 @@ export function WideSearchPanel() {
           </ActionButton>
         ))}
       </fieldset>
-      <input
+      <TextField
         className={controlClass}
         aria-label={t("Search words")}
         data-key-scope={WIDE_SEARCH_WORDS_KEY_SCOPE.id}

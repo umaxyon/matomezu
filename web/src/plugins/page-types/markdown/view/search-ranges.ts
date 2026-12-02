@@ -25,6 +25,19 @@ function mirrorSpot(lines: readonly HTMLElement[], at: number): Spot | null {
   return last ? { node: last, offset: last.data.length } : { node: line, offset: 0 }
 }
 
+// 要素 el の中の字の、頭から at 字目の所（絵で描く字は箱の中の字の並びに分かれるので、中の字を順に数える）
+function textSpot(el: HTMLElement, at: number): Spot | null {
+  let left = at
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  let last: Text | null = null
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    if (left <= n.data.length) return { node: n, offset: left }
+    left -= n.data.length
+    last = n
+  }
+  return last ? { node: last, offset: last.data.length } : null
+}
+
 // ソースのペインの写し mirror の上の、当たり hits の Range
 export function mirrorRanges(mirror: HTMLElement | null, hits: readonly { start: number; end: number }[]): Range[] {
   if (!mirror || hits.length === 0) return []
@@ -61,11 +74,12 @@ export function renderedRanges(
   return hits.flatMap(hit => {
     const inText = texts.flatMap(t => {
       const [from, to] = [Math.max(hit.start, t.start), Math.min(hit.end, t.start + t.length)]
-      const node = t.el.firstChild
-      if (from >= to || !node) return []
+      if (from >= to) return []
+      const [head, tail] = [textSpot(t.el, from - t.start), textSpot(t.el, to - t.start)]
+      if (!head || !tail) return []
       const range = document.createRange()
-      range.setStart(node, from - t.start)
-      range.setEnd(node, to - t.start)
+      range.setStart(head.node, head.offset)
+      range.setEnd(tail.node, tail.offset)
       return [range]
     })
     if (inText.length > 0) return inText

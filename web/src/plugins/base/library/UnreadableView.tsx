@@ -10,6 +10,7 @@ import { useActions } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { useLibraryRows, useNameOf, usePurgeUnreadable } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
@@ -46,23 +47,24 @@ export function UnreadableView({
     {
       head: t("Name"),
       width: "minmax(0, 2fr)",
-      render: row => <span className={`${styles.label} ${styles.unreadable}`}>{nameOf(row)}</span>,
+      render: row => <OneLineText className={`${styles.label} ${styles.unreadable}`} text={nameOf(row)} />,
     },
     {
       head: t("Was in"),
       width: "minmax(0, 1fr)",
       render: row =>
         row.shape === BROKEN ? null : (
-          <span className={styles.place}>
-            {row.place.trash ? t("Trash ({place})", { place: nameOf(row.place) }) : nameOf(row.place)}
-          </span>
+          <OneLineText
+            className={styles.place}
+            text={row.place.trash ? t("Trash ({place})", { place: nameOf(row.place) }) : nameOf(row.place)}
+          />
         ),
     },
     {
       head: t("Why it cannot be read"),
       width: "minmax(0, 1.5fr)",
       render: row =>
-        row.shape === BROKEN ? null : <span className={styles.place}>{reasonOf(row.code, row.type)}</span>,
+        row.shape === BROKEN ? null : <OneLineText className={styles.place} text={reasonOf(row.code, row.type)} />,
     },
     {
       head: t("Moved"),

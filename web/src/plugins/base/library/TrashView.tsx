@@ -11,6 +11,7 @@ import { useAllowedOn } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { type RestorePlan, replaceBlockedOf, restorePlanOf, SAME_TITLE } from "./entries"
 import { ENTRY_PURGE, ENTRY_RESTORE, TRASH_EMPTY } from "./entry-trash"
 import { HistoryButtons } from "./HistoryButtons"
@@ -117,13 +118,16 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
       head: t("Name"),
       width: "minmax(0, 2fr)",
       render: row => (
-        <span className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}>{nameOf(row)}</span>
+        <OneLineText
+          className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+          text={nameOf(row)}
+        />
       ),
     },
     {
       head: t("Returns to"),
       width: "minmax(0, 1fr)",
-      render: row => <span className={styles.place}>{nameOf({ id: row.into, title: row.place })}</span>,
+      render: row => <OneLineText className={styles.place} text={nameOf({ id: row.into, title: row.place })} />,
     },
     {
       head: t("Moved to trash"),

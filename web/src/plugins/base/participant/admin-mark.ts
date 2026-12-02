@@ -9,6 +9,7 @@ import { WORKROOM } from "./workroom"
 
 export const ADMIN_MARK = kit.defineSubject({
   id: "admin-mark",
+  shownToVisitors: true,
   title: "adminMark",
   aiDescription:
     "The administrator's mark: which workroom is the administrator (the id, or none). There is one, with the id admin.",

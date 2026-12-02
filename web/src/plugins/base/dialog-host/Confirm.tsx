@@ -11,6 +11,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react"
+import { EmojiText } from "../text/EmojiText"
 import styles from "./Dialog.module.css"
 
 // 確かめに並べる所（ブック・フォルダ・ページなど）の行の数の上限。超えた分は、more（数を受けて「ほか N か所」の文を返す）の 1 行にまとめる
@@ -259,11 +260,13 @@ export function ModalCard({
 }) {
   return (
     <div className={styles.confirmBody}>
-      <p className={styles.confirmText}>{message}</p>
+      <p className={styles.confirmText}>
+        <EmojiText text={message} />
+      </p>
       {detail?.map((line, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 行は並びが変わらない
         <p key={i} className={styles.confirmDetail}>
-          {line}
+          <EmojiText text={line} />
         </p>
       ))}
       {content}

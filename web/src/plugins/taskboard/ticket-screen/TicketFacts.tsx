@@ -1,7 +1,7 @@
 // チケットスクリーンの左の枠の項目: 題と値の組・チケットの名前（鉛筆で直す）・段を選ぶスライダー（優先度・チケットボリューム）
 import { type KeyboardEvent, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { IconButton } from "../../base/ui"
+import { IconButton, TextField } from "../../base/ui"
 import { PencilIcon } from "../icons"
 import { kit } from "../kit"
 import { TICKET_NAME_MAX } from "../ticket"
@@ -58,9 +58,8 @@ export function NameField({
           ) : null}
         </>
       ) : (
-        <input
+        <TextField
           ref={el => el?.focus()}
-          type="text"
           className={styles.nameInput}
           aria-label={t("Ticket name")}
           aria-invalid={draft.trim() === ""}

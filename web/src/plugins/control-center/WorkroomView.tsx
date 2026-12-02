@@ -4,7 +4,17 @@
 // 空室なら、名前と（空室）と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../plugin-api/ui"
 import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../base"
-import { CrownIcon, Elapsed, IconButton, Panel, Tip, TrashIcon, useWorkroomActions } from "../base/ui"
+import {
+  CrownIcon,
+  Elapsed,
+  EmojiText,
+  IconButton,
+  OneLineText,
+  Panel,
+  Tip,
+  TrashIcon,
+  useWorkroomActions,
+} from "../base/ui"
 import { Bird } from "./Bird"
 import { type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
 import { ClearIcon, LeaveIcon } from "./icons"
@@ -41,7 +51,7 @@ function Empty({ row }: { row: WorkroomRow }) {
   return (
     <div className={styles.empty}>
       <p className={text.note}>
-        {row.room.name}
+        <EmojiText text={row.room.name} />
         {t("(empty)")}
       </p>
       <span className={styles.leave}>
@@ -61,13 +71,19 @@ function Empty({ row }: { row: WorkroomRow }) {
   )
 }
 
-// 様子の分からない部屋（ビジターの窓）: 名前と、スロット workroom-columns の列だけ（鳥・情報・ボタンは出さない）
+// 様子の分からない部屋（ビジターの窓）: 名前と、管理者なら金の王冠（押せない）と、スロット workroom-columns の列だけ（鳥・情報・ボタンは出さない）
 function Unknown({ row }: { row: WorkroomRow }) {
+  const t = useMessages(kit)
   return (
     <div className={styles.body}>
       <div className={styles.info}>
         <div className={styles.head}>
           <span className={styles.name}>{row.room.name}</span>
+          {row.admin ? (
+            <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
+              <CrownIcon />
+            </span>
+          ) : null}
         </div>
       </div>
       <Slot name={WORKROOM_COLUMNS} props={{ workroom: row.room.id }} />
@@ -86,7 +102,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
       <div className={styles.info}>
         <div className={styles.head}>
           <Bird row={row} />
-          <span className={styles.name}>{row.room.name}</span>
+          <OneLineText className={styles.name} text={row.room.name} />
           <PendingUpdate pending={row.pendingUpdate} />
           <Tip text={row.admin ? t("Administrator") : t("Make administrator")}>
             <button

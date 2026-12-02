@@ -10,6 +10,7 @@ import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state
 import { useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
+import { OneLineText } from "../text/OneLineText"
 import { LIBRARY_FOUND_SCOPE } from "./commands"
 import { outsideRow, useLibraryRows, useNameOf } from "./hooks"
 import { RowIcon } from "./icons"
@@ -104,10 +105,11 @@ export function FoundView({
                     }}
                   >
                     <RowIcon row={row} className={styles.icon} />
-                    <span className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}>
-                      {nameOf(row)}
-                    </span>
-                    <span className={styles.place}>{row.place.join(" › ")}</span>
+                    <OneLineText
+                      className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+                      text={nameOf(row)}
+                    />
+                    <OneLineText className={styles.place} text={row.place.join(" › ")} />
                   </button>
                 </li>
               )}
@@ -178,8 +180,8 @@ function WorkHistoryEntry({
             onContextMenu={e => e.preventDefault()}
           >
             <RowIcon row={row} className={styles.icon} />
-            <span className={styles.label}>{isBook ? work.label : nameOf(row)}</span>
-            <span className={styles.place}>{isBook ? work.name : workRecordTitleOf(work)}</span>
+            <OneLineText className={styles.label} text={isBook ? work.label : nameOf(row)} />
+            <OneLineText className={styles.place} text={isBook ? work.name : workRecordTitleOf(work)} />
           </button>
         </li>
       )}
