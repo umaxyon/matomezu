@@ -121,13 +121,14 @@
   border-color: var(--skin-accent);
   background: var(--skin-accent);
 }
-/* フッタフレームの、ホストの詳しい所 */
+/* フッタフレームの、ホストの詳しい所。フッタフレームの高さは決まっているので、行が増えて収まらないときは中を縦にスクロールする（はみ出して下の行に重ねない） */
 .detail {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
   height: 100%;
+  overflow-y: auto;
 }
 .unpair {
   position: absolute;
@@ -140,11 +141,12 @@
   height: 24px;
   border-color: var(--skin-border-strong);
 }
-/* 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」 */
+/* 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」（下の「プラグインメッセージを許可する」と同じく 1 行に。収まらない幅では折り返す） */
 .requests {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
   font-size: 13px;
 }
 /* 「プラグインメッセージを許可する: ［いいえ｜はい］」（文言と選ぶボタンを 1 行に） */
