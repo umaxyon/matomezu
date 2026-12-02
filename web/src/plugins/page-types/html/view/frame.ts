@@ -3,15 +3,16 @@
 // 枠の文書に要素を組む。字のノードごとに読んだ木の字のノードを覚え、字の所（原文の位置）と描いた字を行き来する（鳥の道具の字・スタンド・検索の当たり）
 import type { HtmlDocument, HtmlNode, HtmlText } from "../../../base"
 
-// 枠の文書の CSP: 外の物を読まない。字は matomezu の字のファイル（同じオリジン）だけ。画像は data: だけ
-const CSP =
-  "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'"
-
-// 枠に最初に読ませる文書（srcdoc）
-export const FRAME_SRCDOC = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${CSP}"></head><body></body></html>`
-
 // 字のファイルの @font-face（host-client/fonts.ts と同じ所。画面の文書の場所から引く）
 export const fontsHref = (): string => new URL("fonts/noto-sans-jp.css", document.baseURI).href
+
+// 枠に最初に読ませる文書（srcdoc）。CSP で、外の物も同じオリジンの物も読まない（AI の CSS の @import・@font-face・url() も止まる）。
+// 読むのは、字のファイル fonts の @font-face と、その横の字のファイルだけ。画像は data: だけ
+export function frameSrcdoc(fonts: string): string {
+  const dir = new URL(".", fonts).href
+  const csp = `default-src 'none'; style-src 'unsafe-inline' ${fonts}; img-src data:; font-src ${dir}; base-uri 'none'; form-action 'none'`
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}"></head><body></body></html>`
+}
 
 // 枠の文書の土台の見た目: matomezu の字。背景は透かし、紙の色は親が塗る（AI の CSS が後ろで変えられる）
 const BASE_STYLE = "html { font-family: 'Noto Sans JP', sans-serif; background: transparent; color: #222 }"

@@ -5,14 +5,14 @@
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない。
-// ステージの中の枠（iframe）の文書で押したのも受ける（utils/frames.ts。枠の中の物は別の窓の物なので、instanceof では見分けない）
+// ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）
 import { useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useStage } from "../../../ui/view-hooks"
 import { AnchorFrame, anchorOf, anchorsInBox, inAnchorText, type ScreenBox, useSpanOfRange } from "../stand/anchors"
-import { elementOf, onStageFrames } from "../utils/frames"
 import { GhostArea } from "../utils/GhostArea"
+import { elementOf, onStageIframes } from "../utils/iframes"
 import { BIRD_TOOL, TELL_AI } from "."
 import styles from "./BirdToolLayer.module.css"
 
@@ -143,7 +143,7 @@ function Catcher() {
       }
     }
     const unlisten = listen(view)
-    const unlistenFrames = onStageFrames(view, listen)
+    const unlistenFrames = onStageIframes(view, listen)
     view.addEventListener("pointerleave", onLeave)
     // 囲んでいる間は、ステージの外へ動かしても・離しても受ける
     document.addEventListener("pointermove", onDrag, true)

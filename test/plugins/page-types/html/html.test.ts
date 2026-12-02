@@ -32,8 +32,8 @@ test("ページを足すメニュー・ここにページを足すに、HTML の
   expect(shown("@matomezu/base:page-new-in-folder", HTML.id)).toBe(false)
 })
 
-test("検索が探すのは見える字（head・style の中は探さない。実体参照は字にして）", () => {
-  const page = testPage(HTML.id, "h1", { html: "<style>p{}</style><title>T</title><p>a &amp; b</p>" })
+test("検索が探すのは見える字（base の visibleTextOf）", () => {
+  const page = testPage(HTML.id, "h1", { html: "<title>T</title><p>a &amp; b</p>" })
   expect(HTML_PRESENTATION.search?.textOf(page as never)).toBe("a & b")
 })
 

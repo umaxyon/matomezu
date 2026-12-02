@@ -10,8 +10,8 @@ import { type ItemPage, NO_PAGE } from "../../../../plugin-api"
 import { useContextMenu, useCoreCatalog, useShownPage } from "../../../../plugin-api/ui"
 import { linkTarget, paperSize, parseHtml, shrinkTo } from "../../../base"
 import {
-  addStageFrame,
-  forwardFrameEvents,
+  addStageIframe,
+  iframeScale,
   NO_SPAN,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
@@ -55,12 +55,10 @@ function HtmlPage({ page }: { page: ItemPage }) {
       else if (target.kind === "fragment") jumpTo(f, target.fragment, scroll.current)
     }
     doc.addEventListener("click", onClick)
-    const removeFrame = addStageFrame(f)
-    const stopForward = forwardFrameEvents(f)
+    const removeFrame = addStageIframe(f)
     return () => {
       doc.removeEventListener("click", onClick)
       removeFrame()
-      stopForward()
     }
   }, [doc])
   // 描いた字を、原文 html の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ）
@@ -130,8 +128,7 @@ function closestLink(node: Node): Element | null {
 // 枠 frame の中の物 box の、外の窓の中の位置（枠の位置と倍率で移す）
 function outerRect(frame: HTMLIFrameElement, box: Element | Range): { top: number; height: number } {
   const at = frame.getBoundingClientRect()
-  const inner = frame.contentWindow?.innerWidth ?? 0
-  const scale = inner > 0 ? at.width / inner : 1
+  const scale = iframeScale(frame)
   const r = box.getBoundingClientRect()
   return { top: at.top + r.top * scale, height: r.height * scale }
 }
