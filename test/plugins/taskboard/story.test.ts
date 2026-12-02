@@ -17,7 +17,6 @@ type Story = {
   id: string
   number: number
   name: string
-  prompt: string
   closed: boolean
   due?: string
   pos: { x: number; y: number }
@@ -86,15 +85,12 @@ test("ストーリーは 99 本まで（消した物も数える）", () => {
   expect(user("story-add", { project: project.id, name: "over" }).ok).toBe(false)
 })
 
-test("AI はストーリーを直す・閉じる・消すができるが、プロンプトは書けない", () => {
+test("AI はストーリーを直す・閉じる・消すができる", () => {
   const { ai, user, project, stories } = ready()
-  expect(ai("story-add", { project: project.id, name: "a", prompt: "p" }).ok).toBe(false)
-  user("story-add", { project: project.id, name: "a", prompt: "p", due: "2026-12-31" })
+  user("story-add", { project: project.id, name: "a", due: "2026-12-31" })
   const s = stories()[0] as Story
-  expect(s).toMatchObject({ prompt: "p", due: "2026-12-31", closed: false })
+  expect(s).toMatchObject({ due: "2026-12-31", closed: false })
   expect(ai("story-update", { name: "b", body: "x", due: "none" }, { record: s.id }).ok).toBe(true)
-  expect(ai("story-update", { prompt: "q" }, { record: s.id }).ok).toBe(false)
-  expect(ai("story-update", { prompt: "p" }, { record: s.id }).ok).toBe(true) // 変えなければよい
   for (const a of ["story-close", "story-remove"]) expect(ai(a, {}, { record: s.id }).ok).toBe(true)
   user("story-update", { due: "none" }, { record: s.id })
   expect(stories()[0]?.due).toBeUndefined()
