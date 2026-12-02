@@ -631,12 +631,23 @@ const lineupIds = (book: StageLineup): string[] => [
 export const referencesOf = (book: StageLineup | BookMeta): readonly ReferenceEntry[] =>
   (book.lineup as BookMeta["lineup"]).flatMap(e => (e.kind === "reference" ? [e] : []))
 
-// ブックかページの設定の項目（settings のフィールド）を変えた値: patch（項目の id → 値）の null の項目は消し、undefined の項目は変えない。
+// 設定の項目を消す（既定に戻す）印: withSettings の patch の、項目の値に置く
+export const RESET_SETTING: unique symbol = Symbol("reset setting")
+
+// アクションの引数の settings（AI や常駐とのやり取りは JSON なので、消す項目を null で書く）を、withSettings の patch にする（null を RESET_SETTING に）
+export const settingsFromArgs = (settings: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, v === null ? RESET_SETTING : v]))
+
+// withSettings の patch を、アクションの引数の settings にする（RESET_SETTING を null に。settingsFromArgs の逆）
+export const settingsToArgs = (patch: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === RESET_SETTING ? null : v]))
+
+// ブックかページの設定の項目（settings のフィールド）を変えた値: patch（項目の id → 値）の RESET_SETTING の項目は消し、undefined の項目は変えない。
 // 項目が 1 つも無くなれば settings のフィールドも消す
 export function withSettings<T extends object>(target: T, patch: Readonly<Record<string, unknown>>): T {
   const settings: Record<string, unknown> = { ...(target as { settings?: Record<string, unknown> }).settings }
   for (const [k, v] of Object.entries(patch)) {
-    if (v === null) delete settings[k]
+    if (v === RESET_SETTING) delete settings[k]
     else if (v !== undefined) settings[k] = v
   }
   const { settings: _old, ...rest } = target as T & { settings?: unknown }

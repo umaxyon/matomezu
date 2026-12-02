@@ -9,7 +9,7 @@ import type { ActionId } from "../../../core/catalog"
 import { NO_STAGE, NOTHING_OPENED, shownPageId } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
-import { useActions, useAllowed, useCoreCatalog, useStage } from "../../../ui/view-hooks"
+import { type PageActionId, useActions, useAllowed, useCoreCatalog, useStage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { useRevealHere } from "../stand/reveal-request"
@@ -74,7 +74,8 @@ function Row({ annotation: a, now }: { annotation: AiAnnotation; now: Date }) {
           name={text}
           action={withdraw.action}
           page={a.page}
-          onWithdraw={() => run(withdraw.action, withdraw.args(a.id), a.page)}
+          // 取消のアクションは種類の定義が文字で答える（listed.ts）ので、型で言えない（M-0354 の送信箱が入ってから型付きに合わせる）
+          onWithdraw={() => run(withdraw.action as PageActionId, withdraw.args(a.id) as never, a.page)}
         />
       )}
     </li>

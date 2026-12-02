@@ -14,6 +14,7 @@ import {
   ownTitlesOf,
   pagesIn,
   putPage,
+  settingsFromArgs,
   withSettings,
 } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -109,10 +110,7 @@ export function withNewPage<B extends StageLineup>(
   const written = writeFields(catalog, fresh, args.fields, "add", contentIdMaker(fresh, ctx.newId))
   if (!written) return null
   const next = settings
-    ? settleBook(
-        catalog,
-        putPage(placed, withSettings(written.page, settings.data as Record<string, unknown>) as ItemPage),
-      )
+    ? settleBook(catalog, putPage(placed, withSettings(written.page, settingsFromArgs(settings.data)) as ItemPage))
     : putPage(placed, written.page as ItemPage)
   const after = findPage(next, made.page)
   if (after === NO_PAGE || pageProblem(catalog, after.page)) return null

@@ -1,5 +1,5 @@
 // ページの設定の項目を当てる（page-update と pages-update が使う）
-import { withSettings } from "../../../core/book"
+import { settingsFromArgs, withSettings } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ItemPage } from "../../../core/placed"
 import { settingsPatchOf } from "../book-settings"
@@ -9,7 +9,7 @@ import { PAGE_PAPER_COLOR } from "./look"
 export function withPageSettings(catalog: CoreCatalog, page: ItemPage, settings: unknown): ItemPage | null {
   const patch = settingsPatchOf(catalog, page.type)?.safeParse(settings)
   if (!patch?.success) return null
-  const values = { ...(patch.data as Record<string, unknown>) }
+  const values = { ...settingsFromArgs(patch.data) }
   const paper = values[PAGE_PAPER_COLOR.id]
   if (typeof paper === "string") values[PAGE_PAPER_COLOR.id] = paper.toLowerCase()
   return withSettings(page, values)

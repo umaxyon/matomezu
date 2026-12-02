@@ -1,7 +1,7 @@
 // ページのタイプが選ぶ設定の項目（plugins/base/book-settings）と、それを受け付ける base のアクション pages-update・page-update・page-add
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { pagesOf, withSettings } from "../../../web/src/core/book"
+import { pagesOf, RESET_SETTING, settingsFromArgs, settingsToArgs, withSettings } from "../../../web/src/core/book"
 import type { Book } from "../../../web/src/core/schema/book"
 import { ownSettings, settingsArgs, settingsPatchOf } from "../../../web/src/plugins/base/book-settings"
 import { CORE_CATALOG, newStore } from "../../support"
@@ -14,9 +14,14 @@ test("選んだ項目を、変えるときに渡す形にする: どれも書か
   expect(patch.safeParse({ "@matomezu/line:line-route": "zigzag" }).success).toBe(false)
   expect(patch.safeParse({ c: 1 }).success).toBe(false)
   const before: object = { id: "p", settings: { a: "x", b: 1, c: true } }
-  expect(withSettings(before, { a: "y", b: null })).toEqual({ id: "p", settings: { a: "y", c: true } })
+  expect(withSettings(before, { a: "y", b: RESET_SETTING })).toEqual({ id: "p", settings: { a: "y", c: true } })
   // 項目が 1 つも無くなれば settings のフィールドも消す
-  expect(withSettings<object>({ id: "p", settings: { a: "x" } }, { a: null })).toEqual({ id: "p" })
+  expect(withSettings<object>({ id: "p", settings: { a: "x" } }, { a: RESET_SETTING })).toEqual({ id: "p" })
+})
+
+test("アクションの引数の settings の null（消す）と、withSettings の RESET_SETTING を読み替える", () => {
+  expect(settingsFromArgs({ a: "y", b: null })).toEqual({ a: "y", b: RESET_SETTING })
+  expect(settingsToArgs({ a: "y", b: RESET_SETTING })).toEqual({ a: "y", b: null })
 })
 
 test("AI に見せる page-update の settings の形に、項目の schema の説明が残る（意味は項目の持ち主が書く）", () => {
