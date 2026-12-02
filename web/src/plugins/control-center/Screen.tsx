@@ -4,7 +4,15 @@
 // 同じフッタを名指す画面どうしを替えても、フッタフレームは動かずに上だけが替わる。出している画面がコンテンツエリアの全部を覆う名乗り（AreaModal）の間は、フッタフレームも暗くして押せなくする。フッタフレームを出さない画面の間と、画面いっぱいを使う名乗りの間は、枠が出ていく（retreatOf）。
 // コンテンツエリアに出す画面は、このスクリーンの値として画面の場所に入る（CONTENT_AREA。値が無いか、その画面が置かれていなければプロジェクト。プロジェクトも無ければ並びの最初）
 import { type ReactNode, useRef } from "react"
-import { Slot, usePluginState, useSetPluginState, useSlotWidgetIds, useUiCatalog } from "../../plugin-api/ui"
+import type { CommandId } from "../../plugin-api"
+import {
+  Slot,
+  useCommand,
+  usePluginState,
+  useSetPluginState,
+  useSlotWidgetIds,
+  useUiCatalog,
+} from "../../plugin-api/ui"
 import { ControlCenterMaximizeScope, useControlCenterCovered, useControlCenterMaximized } from "../base/ui"
 import { CONTENT_AREA, PICKED } from "./control-center"
 import { kit } from "./kit"
@@ -56,20 +64,22 @@ export function ControlCenterScreen() {
           <Slot name={BELOW_PARTICIPANTS} props={{ picked: chosen }} />
         </div>
         <div className={styles.content} data-max={retreat.left}>
-          {areas.map(({ id, footer, View }) => (
-            <ScreenPane key={id} shown={id === current?.id} slideIn={switched.current}>
-              <ControlCenterMaximizeScope shown={id === current?.id}>
-                {footer !== undefined ? (
-                  <div className={styles.overRoom}>
-                    <div className={styles.aboveRoom} data-max={retreat.footer}>
-                      <View />
+          {areas.map(({ id, command, footer, View }) => (
+            <ShownArea key={id} command={command}>
+              <ScreenPane shown={id === current?.id} slideIn={switched.current}>
+                <ControlCenterMaximizeScope shown={id === current?.id}>
+                  {footer !== undefined ? (
+                    <div className={styles.overRoom}>
+                      <div className={styles.aboveRoom} data-max={retreat.footer}>
+                        <View />
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <View />
-                )}
-              </ControlCenterMaximizeScope>
-            </ScreenPane>
+                  ) : (
+                    <View />
+                  )}
+                </ControlCenterMaximizeScope>
+              </ScreenPane>
+            </ShownArea>
           ))}
           {Footer && (
             <div
@@ -88,4 +98,13 @@ export function ControlCenterScreen() {
       </div>
     </div>
   )
+}
+
+// 替えるコマンドのある画面は、そのコマンドを出さない窓（ビジターの窓の郵便箱）では描かない
+function ShownArea({ command, children }: { command: CommandId | undefined; children: ReactNode }) {
+  return command === undefined ? children : <ShownByCommand command={command}>{children}</ShownByCommand>
+}
+
+function ShownByCommand({ command, children }: { command: CommandId; children: ReactNode }) {
+  return useCommand(command).shown ? children : null
 }
