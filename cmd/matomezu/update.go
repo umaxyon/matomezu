@@ -82,7 +82,11 @@ func (c *updateCmd) Run() error {
 			return strings.TrimSpace(string(b)), err
 		},
 		pluginInstalled: func(ai, executable string) bool {
-			v, _, err := aiPluginFor(ai).installed(executable)
+			p, err := aiPluginFor(ai)
+			if err != nil {
+				return false
+			}
+			v, _, err := p.installed(executable)
 			return err == nil && v != ""
 		},
 		opencodeHasPlugin: opencodelaunch.Installed,
@@ -124,13 +128,16 @@ func (u updater) update(packageDir, from string) error {
 		return errors.New("other matomezu of other versions are found")
 	}
 	var failures []error
-	for _, name := range []string{"claude", "codex"} {
-		program := aiPluginFor(name).program
-		executable, err := u.findProgram(program)
-		if err != nil || !u.pluginInstalled(name, executable) {
+	for _, ai := range aiClients {
+		if !withPlugin(ai) {
 			continue
 		}
-		if err := u.run(self, "plugin", "install", name); err != nil {
+		program := ai.plugin().program
+		executable, err := u.findProgram(program)
+		if err != nil || !u.pluginInstalled(program, executable) {
+			continue
+		}
+		if err := u.run(self, "plugin", "install", program); err != nil {
 			failures = append(failures, fmt.Errorf("the plugin for %s: %w", program, err))
 		}
 	}

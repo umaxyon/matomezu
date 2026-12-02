@@ -3,12 +3,17 @@ package main
 // OpenCode のコマンド（matomezu opencode ...）。AI を問わない部分は clients.go
 
 import (
+	"bytes"
+	"os"
+
 	opencodelaunch "github.com/umaxyon/matomezu/clients/opencode/launch"
 )
 
 // opencodeCmd は、opencode のプラグインが呼ぶコマンドの組
 type opencodeCmd struct {
 	MCP     opencodeMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for opencode."`
+	Hook    opencodeHookCmd    `cmd:"" hook:"" help:"The turn hooks of opencode's plugin (the hook's JSON on stdin)."`
+	Watch   opencodeWatchCmd   `cmd:"" help:"Hand each wake notice for the conversations of an opencode server to the conversation (matomezu opencode deliver)."`
 	Deliver deliverOpencodeCmd `cmd:"" help:"Hand a wake notice to an opencode conversation through the opencode background server (opencode/service.json under XDG_STATE_HOME, ~/.local/state when unset), as an input that is not the user's (synthetic) marked as a wake notice: the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the server does not have that conversation, 1 when it failed."`
 }
 
@@ -21,4 +26,44 @@ type opencodeMCPCmd struct {
 func (c opencodeMCPCmd) Run() error {
 	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodelaunch.MetaSession, AdeWorkspace: adeWorkspaceName}
 	return m.Run()
+}
+
+// opencodeWatchCmd は、opencode のサーバーのプロセスに 1 つの watch（そのプロセスの会話への起こす知らせを、会話に渡す）
+type opencodeWatchCmd struct {
+	Host string `required:"" help:"Process id of the opencode server whose conversations get the notices."`
+}
+
+// Run は、起こす知らせを matomezu opencode deliver で opencode の会話に渡し続ける
+func (c opencodeWatchCmd) Run() error {
+	w := watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, opencodelaunch.DeliverArgs...)}
+	return w.Run()
+}
+
+type opencodeHookCmd struct {
+	Prompt opencodePromptCmd `cmd:"" help:"The start of a turn ({session_id, prompt} on stdin): tell matomezu the user talked, and print what to show the user, what to add for AI (with the notes that wait for AI) and the conversation's title as one JSON (talked --format split)."`
+	Model  opencodeModelCmd  `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
+}
+
+// opencodePromptCmd は、ターンの始まりのフック。--host は渡さない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
+type opencodePromptCmd struct {
+	Woken bool `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
+}
+
+// Run は、待つアノテーションを添えて、ターンの始まりを知らせる
+func (c opencodePromptCmd) Run(call partCall) error {
+	hook := stdinHook()
+	hook.Woken = c.Woken
+	hook.PartMismatch = call.newerPart()
+	var notes bytes.Buffer
+	writeAnnotations(&notes, hook.SessionID)
+	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI("api/ai/talked"))
+	return nil
+}
+
+type opencodeModelCmd struct{}
+
+// Run は、会話のモデルを知らせる（--host は opencodePromptCmd と同じ理由で渡さない）
+func (opencodeModelCmd) Run() error {
+	hookModel(stdinHook())
+	return nil
 }
