@@ -9,9 +9,10 @@
 import { useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import { enumValuesOf } from "../../../core/enum"
 import { screenOfStage } from "../../../core/window"
 import { NO_STAGE } from "../../../store/dialogs"
-import { useMessages } from "../../../ui/i18n"
+import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useScreenIdHere } from "../../../ui/screen-context"
@@ -46,10 +47,13 @@ import {
   type InboxShown,
   inboxFrom,
   inboxOf,
+  isOutboxTab,
   type MailboxTab,
   OUTBOX_LETTER_TAB,
-  unreadInTab,
+  shownSection,
+  unreadInSection,
 } from "./inbox"
+import { INBOX_SECTION } from "./inbox-section"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
@@ -78,12 +82,6 @@ const OLDER = (
     <path d="m6 3 5 5-5 5" />
   </svg>
 )
-const TABS: readonly { kind: MailboxTab; title: "Questions" | "Sender AI" | "Sender people" | "Mail outbox" }[] = [
-  { kind: "question", title: "Questions" },
-  { kind: "ai", title: "Sender AI" },
-  { kind: "user", title: "Sender people" },
-  { kind: OUTBOX_LETTER_TAB, title: "Mail outbox" },
-]
 const CHOICE_TITLES = {
   here: "Open",
   split: "Open in split",
@@ -95,8 +93,22 @@ const WINDOW_CHOICES: OpenChoices = { opens: ["here"], primary: "here" }
 
 export function MailboxView({ className }: { className?: string }) {
   const t = useMessages(kit)
+  const titleOf = useT()
+  const catalog = useCoreCatalog()
   const mailbox = useMailbox()
   const tab = usePluginState(kit, MAILBOX_TAB)
+  const outbox = isOutboxTab(tab)
+  // 区分のタブ（機能台帳に入った順）と、その後ろの送信箱のタブ
+  const tabs = [
+    ...enumValuesOf(catalog, INBOX_SECTION.id).map(v => ({
+      key: v.id,
+      tab: { section: v.id },
+      title: titleOf(v.title),
+      count: unreadInSection(catalog, mailbox, v.id),
+      on: !outbox && shownSection(catalog, tab.section) === v.id,
+    })),
+    { key: "outbox", tab: OUTBOX_LETTER_TAB, title: t("Mail outbox"), count: 0, on: outbox },
+  ]
   const setTab = useSetPluginState(kit, MAILBOX_TAB)
   const pickedState = usePluginState(kit, MAILBOX_PICKED)
   const setPicked = useSetPluginState(kit, MAILBOX_PICKED)
@@ -105,7 +117,7 @@ export function MailboxView({ className }: { className?: string }) {
   const participants = useParticipants()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
-  const rows = inboxOf(mailbox, tab)
+  const rows = outbox ? [] : inboxOf(catalog, mailbox, shownSection(catalog, tab.section))
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
   const picked = pickedState === NO_STATE ? undefined : rows.find(m => m.id === pickedState)
@@ -113,8 +125,8 @@ export function MailboxView({ className }: { className?: string }) {
     setPicked(m.id)
     if (!m.seenAt) perform(MAIL_SEEN.id, {}, { record: m.id })
   }
-  const switchTab = (kind: MailboxTab) => {
-    setTab(kind)
+  const switchTab = (next: MailboxTab) => {
+    setTab(next)
     setShown(FIRST_SHOWN)
     setChecked(new Set())
   }
@@ -145,25 +157,22 @@ export function MailboxView({ className }: { className?: string }) {
       data-key-scope={MAILBOX_SCOPE}
       tabIndex={-1}
     >
-      <section className={styles.inbox} aria-label={tab === OUTBOX_LETTER_TAB ? t("Mail outbox") : t("Inbox")}>
+      <section className={styles.inbox} aria-label={outbox ? t("Mail outbox") : t("Inbox")}>
         <div className={styles.head}>
           <div className={styles.tabs} role="tablist">
-            {TABS.map(({ kind, title }) => {
-              const count = kind === OUTBOX_LETTER_TAB ? 0 : unreadInTab(mailbox, kind)
-              return (
-                <button
-                  key={kind}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === kind}
-                  className={styles.tab}
-                  onClick={() => switchTab(kind)}
-                >
-                  {t(title)}
-                  {count > 0 && <span className={styles.count}>{count}</span>}
-                </button>
-              )
-            })}
+            {tabs.map(({ key, tab: next, title, count, on }) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={styles.tab}
+                onClick={() => switchTab(next)}
+              >
+                {title}
+                {count > 0 && <span className={styles.count}>{count}</span>}
+              </button>
+            ))}
           </div>
           <button
             type="button"
@@ -174,7 +183,7 @@ export function MailboxView({ className }: { className?: string }) {
             <WriteMailIcon />
             {t("Write")}
           </button>
-          {tab !== OUTBOX_LETTER_TAB && (
+          {!outbox && (
             <>
               <CheckAll
                 ids={shownRows.filter(m => removable.has(m.id)).map(m => m.id)}
@@ -185,7 +194,7 @@ export function MailboxView({ className }: { className?: string }) {
             </>
           )}
         </div>
-        {tab === OUTBOX_LETTER_TAB ? (
+        {outbox ? (
           <OutboxLetterRows />
         ) : rows.length === 0 ? (
           <p className={styles.empty}>{t("No mail")}</p>
@@ -206,7 +215,7 @@ export function MailboxView({ className }: { className?: string }) {
             ))}
           </ul>
         )}
-        {tab !== OUTBOX_LETTER_TAB && rows.length > INBOX_ROWS && (
+        {!outbox && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
             <IconButton small label={t("Newer mail")} disabled={from === 0} onClick={() => showFrom(from - INBOX_ROWS)}>
               {NEWER}
@@ -230,11 +239,7 @@ export function MailboxView({ className }: { className?: string }) {
         )}
       </section>
       <section className={styles.reader}>
-        {tab === OUTBOX_LETTER_TAB ? (
-          <OutboxLetterReader />
-        ) : (
-          picked && <Reader mail={picked} participants={participants} />
-        )}
+        {outbox ? <OutboxLetterReader /> : picked && <Reader mail={picked} participants={participants} />}
       </section>
     </section>
   )
