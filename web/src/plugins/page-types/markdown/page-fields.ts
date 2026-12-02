@@ -11,7 +11,7 @@ export function onlyPlace(text: string, find: string): number | null {
 }
 
 // 改行を \n にそろえた字
-export const toLf = (text: string): string => text.replace(/\r\n?/g, "\n")
+const toLf = (text: string): string => text.replace(/\r\n?/g, "\n")
 
 const TEXT = z.string().describe("The page's whole document, in Markdown, replacing what is there").optional()
 

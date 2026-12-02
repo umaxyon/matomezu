@@ -19,7 +19,7 @@ import type { SubjectDef } from "./subject"
 // 書庫ホーム・ゴミ箱・ほかのフォルダは入れない。フォルダの中身は id の並びで、ページの中身は入っていない）。
 // where の ids は、引数が名指す、ページの中の物の id（分からなければ無い）。entry は、書庫が対象のアクションが、そのページをエントリとしてどう変えるか（書庫の許可スコープの where）
 // backyardEntry は、そのページを入れているブックがバックヤードに直に在るときの、バックヤードの印と workKey
-export interface PagePermissionQuery {
+interface PagePermissionQuery {
   kind: "page"
   action: ActionDef
   page: PageMeta
@@ -39,7 +39,7 @@ export interface PageWhere {
 // where はその中の所（分からなければ無い）。一覧が対象のアクションは、変えるブックごとに問う。作るブックは、空のブックで問う（その id と名前は問うためだけの物で、頼らない）。
 // ページ・アノテーションが対象のアクションも、宛先のページが分からないときは、開いているブックをこれで問う
 // backyardEntry は、そのブックがバックヤードに直に在るときの、バックヤードの印と workKey（作るブックには無い）
-export interface FolderPermissionQuery {
+interface FolderPermissionQuery {
   kind: "folder"
   action: ActionDef
   folder: BookMeta
@@ -55,7 +55,7 @@ export interface BackyardEntries {
 }
 
 // レコードが指す、ほかのレコード（対象の定義の refers が答える）と、引いたレコード（無ければ none）
-export interface Ref {
+interface Ref {
   subject: string
   id: string
 }
@@ -64,7 +64,7 @@ export interface Referred extends Ref {
 }
 
 // レコード（対象の定義が足した種類のデータ）が対象のアクションの、行う前の問い: record は今のレコード（作るなら none）、refs はそのレコードが指すほかのレコード
-export interface RecordPermissionQuery {
+interface RecordPermissionQuery {
   kind: "record"
   action: ActionDef
   subject: string
@@ -81,13 +81,13 @@ export type PlaceFolder = HomeFolder | PlainFolder
 // （作るページのタイプがまだ決まっていなければ ANY_PAGE_TYPE）
 export type PlaceEntry = PlaceEntryKind & ({ id: string } | { made: "new" })
 // 置き場所の確かめが指すエントリ（在る物）
-export type PlacedEntry = PlaceEntryKind & { id: string }
+type PlacedEntry = PlaceEntryKind & { id: string }
 export type PlaceEntryKind = { kind: "page"; pageType: string } | { kind: Exclude<AnyEntryRef["kind"], "page"> }
 
 // 置き場所で問う（行う前）: 書庫が対象のアクションが、書庫のフォルダ（書庫ホーム・フォルダ）にエントリを入れる・作るとき、入れる先 into で問う（紙にアイテムを置く事ではない）。
 // into は入れる先のフォルダと、その上の書庫のフォルダの列（近い順。書庫ホームまで）。entry は動かす・写す物か、作る物。
 // 動かす先が今の直の入れ物と同じ（同じフォルダの中で並びを変えるだけ）なら問わない。引数から入れる先が言えなければ問わない（行った後の確かめが止める）
-export interface PlacePermissionQuery {
+interface PlacePermissionQuery {
   kind: "place"
   action: ActionDef
   into: readonly PlaceFolder[]
@@ -122,7 +122,7 @@ export interface PageChange {
 
 // フォルダの確かめ（行った後）: アクション action の前のブック before（無ければ一覧に新しく増えた）、後のブック after（無ければ一覧から無くなった）と、その変化。
 // どの対象のアクションでも、変わったブックごとに確かめる
-export interface FolderPermissionCheck {
+interface FolderPermissionCheck {
   kind: "folder"
   action: ActionDef
   before: Book | undefined
@@ -133,7 +133,7 @@ export interface FolderPermissionCheck {
 }
 
 // レコードが対象のアクションの、行った後の確かめ: before は前のレコード（作ったなら none）、after は後のレコード（消したなら removed）、refs は前後のレコードが指すほかのレコード
-export interface RecordPermissionCheck {
+interface RecordPermissionCheck {
   kind: "record"
   action: ActionDef
   subject: string

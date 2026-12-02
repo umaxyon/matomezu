@@ -2,6 +2,7 @@
 import { CONTROL_CENTER_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
+import { showProjectBoard } from "./helpers/taskboard"
 
 const PROJECT = "@matomezu/taskboard:project"
 
@@ -12,6 +13,7 @@ test("ボードの歯車でプロジェクト設定を開き、レーンを直�
     await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
+  await showProjectBoard(board)
   await board.getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
   await dialog.getByRole("tab", { name: "レーン" }).click()
@@ -101,6 +103,7 @@ test("プロジェクト設定でチケットサイズを変えると、ボー�
     args: { project: first.id, name: "大きさを見る", lane: lane.id },
   })
   const board = page.locator(`[data-board="${first.id}"]`)
+  await showProjectBoard(board)
   const card = board.locator("[data-card]").filter({ hasText: "大きさを見る" })
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
 
@@ -215,6 +218,7 @@ test("全般の「優先度を出す」「規模を出す」を切って保存�
   })
   expect(added.ok()).toBe(true)
   const board = page.locator(`[data-board="${first.id}"]`)
+  await showProjectBoard(board)
   const card = board.locator("[data-card]", { hasText: "優先度の確かめ" })
   await expect(card.getByTitle(/^優先度/)).toBeVisible()
   await expect(card.getByTitle("規模 M")).toBeVisible()

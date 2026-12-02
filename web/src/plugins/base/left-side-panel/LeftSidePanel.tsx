@@ -15,7 +15,7 @@ import styles from "./LeftSidePanel.module.css"
 import { LEFT_SIDE_PANEL } from "./slots"
 import { LEFT_SIDE_PANEL_STATE, type LeftSidePanelEntry, type LeftSidePanelHeld } from "./state"
 
-export const LEFT_SIDE_PANEL_WIDTH = 400 // 開いているときの幅（px。窓より広ければ窓の幅になる）
+const LEFT_SIDE_PANEL_WIDTH = 400 // 開いているときの幅（px。窓より広ければ窓の幅になる）
 
 export function LeftSidePanel() {
   const t = useMessages(kit)

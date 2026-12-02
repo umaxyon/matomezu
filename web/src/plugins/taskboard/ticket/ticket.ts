@@ -6,7 +6,7 @@
 import { z } from "zod"
 import { BY } from "../by"
 import { kit } from "../kit"
-import { inDoneLane, PROJECT, UNSORTED } from "../project"
+import { inDoneLane, PROJECT } from "../project"
 import { STORY, storyLabelIn } from "../story"
 import { leadOf } from "./current"
 import { storyTicketLabel, ticketLabel } from "./label"
@@ -109,5 +109,3 @@ function storyLabelOf(
 
 // チケットのレコードの形
 export type Ticket = z.output<typeof TICKET.record>
-
-export { UNSORTED }

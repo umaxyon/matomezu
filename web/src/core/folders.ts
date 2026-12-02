@@ -1,6 +1,8 @@
 // ページとフォルダの表: 世界と保存の単位。ページは 1 枚ずつ、フォルダは 1 つずつ持ち、フォルダが中身（エントリ）の id を順に持つ（ページは、自分の入っているフォルダを持たない）。
-// フォルダは、書庫ホーム（folderRole が "home"）か、ゴミ箱（"trash"）か、フォルダ（"folder"）か、ブック（"book"。エントリはページとバインダ）か、
-// バインダ（"binder"。1 つのタイプのページだけ）。書庫ホームとゴミ箱は、ただ 1 つずつで、どのフォルダにも入らない。そのほかのページとフォルダは、ちょうど 1 つのフォルダに入る。
+// フォルダは、書庫ホーム（folderRole が "home"）か、ゴミ箱（"trash"）か、読めない物のフォルダ（"unreadable"）か、バックヤード（"backyard"）か、フォルダ（"folder"）か、
+// ブック（"book"。エントリはページとバインダと参照エントリ）か、バインダ（"binder"。1 つのタイプのページだけ）。
+// 書庫ホーム・ゴミ箱・読めない物のフォルダ・バックヤードは書庫の一番上のフォルダで、どのフォルダにも入らない。そのほかのページとフォルダは、ちょうど 1 つのフォルダに入る。
+// 参照エントリはほかの所のページかバインダを指すだけで、書庫のエントリでない（どのフォルダにも入らず、ブックの並びの中に持つ）。
 
 import { z } from "zod"
 import type { ItemPage } from "./placed"
@@ -14,7 +16,7 @@ export interface PageRef {
   kind: "page"
   id: string
 }
-export interface BinderRef {
+interface BinderRef {
   kind: "binder"
   id: string
 }
@@ -23,7 +25,7 @@ export interface BookRef {
   kind: "book"
   id: string
 }
-export interface FolderRef {
+interface FolderRef {
   kind: "folder"
   id: string
 }
@@ -107,7 +109,7 @@ export const isUnreadableRole = (role: unknown): role is "unreadable" => role ==
 // バックヤード: 書庫の一番上のフォルダで、書庫の画面にも AI の一覧にも出ない（読めない物のフォルダと違い、中の物は書庫に入る）。ブックだけを持つ。
 // プラグインが定義（core/def/backyard.ts）で足し、行は印 backyard（その定義の id）を持つ。定義 1 つに行 1 つで、行の id は backyardIdOf で決まる。
 // 並びのエントリは、どのレコードの物か workKey を持ち、同じ並びの中で workKey は重ならない
-export interface BackyardFolder {
+interface BackyardFolder {
   folderRole: "backyard"
   id: string
   backyard: string
@@ -285,7 +287,7 @@ export type PageMetaRow = PageMeta & { readonly unheld: true }
 export const isHeld = (row: PageRow): row is AnyPage => !("unheld" in row)
 
 // ページメタのフィールドの名前（常駐も、ページメタだけを窓に送るとき、ホストのエンジンからこれを読んで使う）
-export const META_KEYS = Object.keys(PageSchema.shape) as (keyof PageMeta)[]
+const META_KEYS = Object.keys(PageSchema.shape) as (keyof PageMeta)[]
 // ページ row のページメタ（中身と、持っていない印を落とした物。同じページには同じ値を返す）
 const metaKept = new WeakMap<object, PageMeta>()
 export function pageMetaOf(row: PageMeta): PageMeta {

@@ -26,7 +26,7 @@ export const DATA_VIEW_TITLES = {
 // 棒と折れ線を重ねるときの、系列ごとの描き方
 export const SERIES_CHARTS = ["bar", "line"] as const
 // 系列: 値の列 1 つ。棒・折れ線の系列はどれも同じ縦軸 1 本に描く
-export const SeriesSchema = z.strictObject({
+const SeriesSchema = z.strictObject({
   column: z.string().min(1), // 値の列（数の列）の id
   chart: z.enum(SERIES_CHARTS).optional(), // 描き方（無ければ見た目に従う）
 })

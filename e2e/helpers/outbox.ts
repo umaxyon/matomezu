@@ -4,7 +4,7 @@ import { pickFromMenu } from "./stage-menu"
 
 export const leftPanel = (page: Page) => page.getByRole("complementary", { name: "左サイドパネル" })
 
-export async function openLeftPanel(page: Page) {
+async function openLeftPanel(page: Page) {
   await pickFromMenu(page, "左サイドパネルを開く")
   await expect(leftPanel(page)).toBeVisible()
 }

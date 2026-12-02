@@ -8,7 +8,7 @@
 // - 操作の応答: 利用者の操作（Event Timing の interactionId を持つ物）ごとの、押してから次の絵が出るまでの時間（INP が見る値）
 import type { Page } from "@playwright/test"
 
-export interface Probe {
+interface Probe {
   frames: number[] // 記録している間の 1 コマの時間（ms）
   longTasks: { start: number; duration: number }[]
   interactions: Record<number, number> // 記録している間の操作ごとの、押してから次の絵が出るまでの時間（ms）

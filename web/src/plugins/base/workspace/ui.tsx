@@ -11,7 +11,7 @@ import { WorkspaceView } from "./WorkspaceView"
 
 // ステージの列のスロットと、下の行のフッタメニューのスロット（どれも何も渡さない。置いたウィジェットは、描いている場所からステージを引く）
 export const STAGE_SLOTS = [STAGE_TOP, STAGE_BOTTOM, STAGE_BOTTOM_LEFT, STAGE_CORNER, ...FOOTER_MENU_SLOTS] as const
-// ステージのベーススロット: ステージの骨組み（根に置き、ステージの列を並べるウィジェット）が、列ごとに必ず開けるスロット
+// ステージのベーススロット: ステージの骨組み（ブックスクリーンのスロット BOOK_SCREEN に置き、ステージの列を並べるウィジェット）が、列ごとに必ず開けるスロット
 export const STAGE_BASE_SLOTS = [
   STAGE_TOP,
   STAGE_SIDE,

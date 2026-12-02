@@ -5,7 +5,7 @@
 export const PALETTE = ["primary", "secondary", "success", "warn", "danger", "muted"] as const
 export type PaletteName = (typeof PALETTE)[number]
 
-// コードの色の種類（コードの塊の色付け。マークダウンのテーマキー markdown-code-color-<種類> と、スキンの --skin-code-<種類> の名前になる）
+// コードの色の種類（コードの塊の色付け。スキンの --skin-code-<種類> の名前になり、コードを描くプラグインは、種類ごとのテーマキーの名前に使う）
 export const CODE_COLORS = [
   "comment",
   "keyword",

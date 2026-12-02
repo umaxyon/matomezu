@@ -2,7 +2,7 @@ package server
 
 import "net/http"
 
-// aiJoinRules は、クライアントの参加用 Skill が参加のたびに読む手順を返す。
+// aiJoinRules は、参加を頼む AI が参加のたびに読む手順を返す（MCP 公開ツール join_rules。AI ごとの部品の参加の Skill などが読ませる）。
 func (o Options) aiJoinRules(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, map[string]string{"rules": joinRules(o.Hub.Command())})
 }

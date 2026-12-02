@@ -13,13 +13,14 @@ import {
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
 import { ChoiceText, MultiChoices, useWideSearch, WIDE_SEARCH_LIMIT_MAX, type WideSearchModeProps } from "../../base/ui"
+import { SHOWN_BOARD } from "../board"
 import { orderedProjects, PRIORITIES, shownProjects, VOLUMES } from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
 import { CONTENT_AREA_STATE, CONTROL_CENTER_SCREEN, PROJECTS_AREA } from "../control-center-ids"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { STORY } from "../story"
-import { storiesOf, storyChoiceLabel } from "../story/shown"
+import { PROJECT_BOARD_SHOWN, storiesOf, storyChoiceLabel } from "../story/shown"
 import { TICKET } from "../ticket"
 import { HISTORY } from "../ticket-history"
 import { TICKET_FILTER } from "."
@@ -47,6 +48,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const search = useWideSearch()
   const filter = usePluginState(kit, TICKET_FILTER)
   const update = useUpdatePluginState(kit, TICKET_FILTER)
+  const updateShownBoards = useUpdatePluginState(kit, SHOWN_BOARD)
   const reset = useResetPluginState(kit, TICKET_FILTER)
   const allProjects = useRecords(PROJECT.id, { where: [] })
   const projects = orderedProjects(allProjects, [])
@@ -119,11 +121,19 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const matched = active ? filterTickets(tickets, f, stories) : []
   const count = isFiltering(f) ? filterTickets(tickets, f, stories).length : tickets.length
   // 絞りが有効になったら、コントロールセンターのコンテンツエリアをプロジェクトの表示（タスクボード）にする（書庫の表示なら引っ込む）。
-  // コントロールセンターのコードは読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む。同じ値なら何も起きない。開き直しただけでは頼まない
+  // コントロールセンターのコードは読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む。同じ値なら何も起きない。開き直しただけでは頼まない。
+  // ストーリーの地図を見せているタスクボードは、絞ったチケットが見えるよう、プロジェクトボードにする（ストーリーのボードはそのまま）
   const wasActive = useRef(active)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 絞りが有効になったときだけ見る
   useEffect(() => {
-    if (active && !wasActive.current)
+    if (active && !wasActive.current) {
       setPluginStateById(CONTENT_AREA_STATE, PROJECTS_AREA, { screenDef: CONTROL_CENTER_SCREEN })
+      updateShownBoards(now => {
+        const next = { ...now }
+        for (const id of allProjects.map(p => p.id)) if (next[id]?.kind !== "story") next[id] = PROJECT_BOARD_SHOWN
+        return next
+      })
+    }
     wasActive.current = active
   }, [active, setPluginStateById])
   // 絞りに合うチケットのプロジェクトと、選びで指したプロジェクトは、出すタスクボードに足す（利用者の設定。絞りを外しても戻さない）

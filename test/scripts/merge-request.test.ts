@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -55,6 +55,24 @@ test("並んでいる印を読み、プロセスの無い印（その結果と�
   expect(existsSync(join(dir, "1.result"))).toBe(true)
   expect(existsSync(join(dir, "2.result"))).toBe(false)
   expect(existsSync(join(dir, "2.log"))).toBe(false)
+})
+
+test("既定の生死の確かめは、コマンドに merge-request.ts を含む生きたプロセスの印を残す（/proc の無い macOS でも）", async () => {
+  const common = mkdtempSync(join(tmpdir(), "merge-request-"))
+  dirs.push(common)
+  const dir = requestsDir(common)
+  mkdirSync(dir, { recursive: true })
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)", "merge-request.ts"], { stdio: "ignore" })
+  try {
+    await new Promise(res => child.once("spawn", res))
+    const pid = child.pid ?? 0
+    writeFileSync(join(dir, `${pid}.json`), JSON.stringify(req({ pid })))
+    writeFileSync(join(dir, `${pid}.log`), "")
+    expect(queuedRequests(common).map(r => r.pid)).toEqual([pid])
+    expect(existsSync(join(dir, `${pid}.log`))).toBe(true)
+  } finally {
+    child.kill()
+  }
 })
 
 test("外された物には、重ねた main を添えて次にする事を返し、入った物には返さない", () => {

@@ -19,7 +19,7 @@ import { referredOf } from "../refs"
 import type { Book } from "../schema/book"
 
 // 認可ステップ p に渡す物: 機能台帳と、文脈 ctx の読み口から p が宣言した種類だけを読む読み口
-export const inputFor = (catalog: CoreCatalog, ctx: object, p: PermissionDef): PermissionInput => ({
+const inputFor = (catalog: CoreCatalog, ctx: object, p: PermissionDef): PermissionInput => ({
   catalog,
   read: readerOf(catalog, sourceIn(ctx), p.readsSubjects?.(catalog) ?? []),
 })

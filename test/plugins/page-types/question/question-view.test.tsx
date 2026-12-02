@@ -1,5 +1,5 @@
 // クエスチョンのビュー: 答えているシートがあれば、選択肢を押すと答えがシートに貯まり、［次へ］で次の問いへ、最後の問いのあとは答えを確かめる画面になる。
-// 答えていない問いは「答えていない」と出し、［キャンセル］でシートを閉じると、読むだけの画面に戻る。シートが無ければ「まだ問われていません」と出し、押せない
+// 答えていない問いは「答えていない」と出し、［答えずに閉じる］でシートを閉じると、読むだけの画面に戻る。シートが無ければ「まだ問われていません」と出し、押せない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
@@ -56,7 +56,7 @@ const answering = {
   s1: { id: "s1", book: "b1", binder: "q1", workroom: "r1", state: "answering", answers: {}, openedAt: AT },
 }
 
-test("選択肢を押すと答えがシートに貯まり、［次へ］で次の問い、最後の問いのあとは答えを確かめる画面。キャンセルで閉じる", () => {
+test("選択肢を押すと答えがシートに貯まり、［次へ］で次の問い、最後の問いのあとは答えを確かめる画面。［答えずに閉じる］で閉じる", () => {
   const { sheet } = setup(answering)
   expect(screen.getByText("一覧の列はどちらに？")).toBeTruthy()
   expect(screen.getByText("1 / 2")).toBeTruthy()
@@ -69,9 +69,9 @@ test("選択肢を押すと答えがシートに貯まり、［次へ］で次�
   expect(screen.getByText("答えを確かめる")).toBeTruthy()
   expect(screen.getByText("答えていない")).toBeTruthy()
   expect(screen.getByRole("button", { name: "サブミット" })).toBeTruthy()
-  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
+  fireEvent.click(screen.getByRole("button", { name: "答えずに閉じる" }))
   expect(sheet().state).toBe("cancelled")
-  expect(screen.getByText("キャンセルしました")).toBeTruthy()
+  expect(screen.getByText("答えずに閉じました")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
   expect(screen.queryByText("この物の名前は？")).toBeNull()
 })

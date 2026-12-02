@@ -20,7 +20,7 @@ export const SCREEN_REFUSED = "refused"
 
 // アクションの宛先。ブックが対象のアクションは、どのブックかを渡し、ページとページのアノテーションが対象のアクションは、どのページかを渡す（一覧と設定は 1 つしかないので渡さない）
 // （対象の定義が足した種類のアクションは、直す・消すなら 1 件を指し、作るなら指さない）
-export type PerformArgs<Id extends ActionId> =
+type PerformArgs<Id extends ActionId> =
   TargetOf<Id> extends "book"
     ? [args: ArgsOf<Id>, on: { book: string }]
     : TargetOf<Id> extends PageTarget
@@ -115,7 +115,7 @@ export type OpenTo =
   | { to: "binder"; binder: string; page?: string }
 
 // 画面の操作のうち、ほかのスクリーン・ステージを id で名指す物と、開いた 1 枚の id を返す開き方。プラグイン API には出さない（土台と base の決まったファイルが、素の操作として使う）
-export interface FrameActions {
+interface FrameActions {
   // スクリーンを 1 枚開いてカレントにし、開いた 1 枚の id を返す（開かなければ SCREEN_REFUSED）。ほかは openScreen と同じ
   openScreenId(def: string, props: unknown): string
   // ブックを窓に出し、出したステージの id を返す（無いブックなら何もせず NO_STAGE）。ほかは showBook と同じ
@@ -208,7 +208,7 @@ export interface BoundPlaceActions extends Omit<Bound<PlaceActions>, "command" |
 }
 
 // 場所に向ける操作の名前（PlaceActions に操作を足したら、ここにも書く。書き忘れは型の誤り）
-export const PLACE_ACTIONS: { readonly [K in keyof PlaceActions]: true } = {
+const PLACE_ACTIONS: { readonly [K in keyof PlaceActions]: true } = {
   command: true,
   openDialog: true,
   openContextMenu: true,
@@ -305,7 +305,7 @@ export interface ProbeActions {
 export interface Actions extends WindowActions, FrameActions, PlaceActions, ProbeActions {}
 
 // 窓に向ける操作の名前（WindowActions に操作を足したら、ここにも書く。書き忘れは型の誤り）。プラグインに渡す操作は、store の操作からこれと場所に向ける物だけを選ぶ
-export const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
+const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   perform: true,
   performById: true,
   performConfirmed: true,

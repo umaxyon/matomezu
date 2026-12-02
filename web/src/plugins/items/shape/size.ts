@@ -5,14 +5,14 @@ import { captionTextWidth, TEXT_LOOK } from "../../base"
 import { type Outline, SHAPE_RULES, type ShapeKind, SLANT } from "./outline"
 
 // 形の見た目の寸法（px）。ShapeView.module.css と同じ値にする
-export const SHAPE_LOOK = { border: 1, ...TEXT_LOOK } as const
+const SHAPE_LOOK = { border: 1, ...TEXT_LOOK } as const
 
 const L = SHAPE_LOOK
 // 一番低い高さ: 上下の枠と余白と、キャプション 1 行
 export const SHAPE_MIN: Size = { w: 64, h: 2 * (L.border + L.padY) + L.line }
 
 // 文字を置く幅（左右の端からの空き）: 形の幅 w のうち、文字を置ける幅の左右の余り
-export function textInset(kind: ShapeKind, w: number): number {
+function textInset(kind: ShapeKind, w: number): number {
   const rule = SHAPE_RULES[kind]
   return (w - w * rule.textRatio) / 2 + rule.inset
 }

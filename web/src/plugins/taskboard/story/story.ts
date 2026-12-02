@@ -2,17 +2,35 @@
 // 番号（number）はプロジェクトごとの連番で、使い回さない（番号の表の区切りがプロジェクトの id）。S01〜S99 の 2 桁までで、100 本目は足せない。
 // チケットはストーリーを id で 0 か 1 つ指す（消したときにチケットは書き換えず、読む側が「無いストーリーはストーリー無し」とする）。
 // 完了は持たず、チケットから数える。閉じる（closed）は利用者か AI が決め、閉じたストーリーには新しくチケットを入れられない（今入っている物はそのまま）。
-// 作業のレコードではない（担当・カレントワーク・ワーカーブックを持たない）
+// 作業のレコードではない（担当・カレントワーク・ワーカーブックを持たない）。
+// ストーリーの地図の上の位置（pos。格子の目）と、ストーリーの矢印の先（links。同じプロジェクトのストーリーの id）を持つ。矢印は見せるだけで、何も止めない。
+// 消したストーリーを指す矢印は、チケットと違い読み替えず、story-remove が同じ書き込みでほかのストーリーの links から外す
+// （チケットには錠があって外せない物があり、数も多いので読み替えている。ストーリーは錠が無く、1 つのプロジェクトで 99 本まで）
 import { z } from "zod"
 import { BY } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
+import { cellKey, STORY_MAP_COLUMNS, STORY_MAP_ROWS } from "./story-map"
 
 export const STORY_NAME_MAX = 30
 export const STORY_NUMBER_MAX = 99 // 番号は 2 桁まで（ストーリープレフィクスと合わせて 3 字の固定）
 // 期限: 日付だけ（YYYY-MM-DD）
-export const DUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const DUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 export const DUE = z.string().regex(DUE_PATTERN)
+
+// ストーリーの地図の格子の目（列 x・行 y）
+export const POS = z.strictObject({
+  x: z
+    .number()
+    .int()
+    .min(0)
+    .max(STORY_MAP_COLUMNS - 1),
+  y: z
+    .number()
+    .int()
+    .min(0)
+    .max(STORY_MAP_ROWS - 1),
+})
 
 const STORY_RECORD = z.strictObject({
   id: z.string().min(1),
@@ -23,6 +41,8 @@ const STORY_RECORD = z.strictObject({
   prompt: z.string(), // AI がそのストーリーのチケットをどう扱うかの指示（直せるのは利用者だけ）
   closed: z.boolean(),
   due: DUE.optional(), // 期限（無ければ持たない）
+  pos: POS, // ストーリーの地図の上の位置（格子の目。同じプロジェクトのストーリーと重ならない）
+  links: z.array(z.string().min(1)), // ストーリーの矢印の先（同じプロジェクトのほかのストーリーの id。重ねない）
   createdAt: z.string(),
   createdBy: BY,
   updatedAt: z.string(),
@@ -46,7 +66,7 @@ export const STORY = kit.defineSubject({
   id: "story",
   title: "story",
   aiDescription:
-    "A story: a group of tickets in a project, between the project and its tickets. It has the project's id, a number (counted for each project and never reused, 1 to 99; shown with the project's story prefix as two digits, such as S01), a name, a body (markdown: its aim and when it is done), a prompt (it tells you how to handle the tickets of the story; only the user changes it), closed (no ticket can be put into a closed story; the tickets in it stay), due (the date it is due, YYYY-MM-DD, when it has one) and who made it and when. A ticket belongs to no story or to one story of its project (the story of the ticket). A story has no lanes of its own: its tickets are on the lanes of the project. A story is not completed by itself: count its tickets in the done lane (read_records for tickets with where project and story). A closed story is left out of the list by default: the list says how many it left out.",
+    "A story: a group of tickets in a project, between the project and its tickets. It has the project's id, a number (counted for each project and never reused, 1 to 99; shown with the project's story prefix as two digits, such as S01), a name, a body (markdown: its aim and when it is done), a prompt (it tells you how to handle the tickets of the story; only the user changes it), closed (no ticket can be put into a closed story; the tickets in it stay), due (the date it is due, YYYY-MM-DD, when it has one), pos (its card's cell on the story map of the project: a grid of 12 columns x 0-11 and 9 rows y 0-8, one card in a cell), links (the ids of the stories of the same project its arrows point to on the story map; arrows only show an order or a relation and stop nothing) and who made it and when. A ticket belongs to no story or to one story of its project (the story of the ticket). A story has no lanes of its own: its tickets are on the lanes of the project. A story is not completed by itself: count its tickets in the done lane (read_records for tickets with where project and story). A closed story is left out of the list by default: the list says how many it left out.",
   record: STORY_RECORD,
   refers: s => [{ subject: PROJECT.id, id: s.project }],
   // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1
@@ -55,6 +75,7 @@ export const STORY = kit.defineSubject({
     number: { type: "number", of: s => s.number },
     name: { type: "text", of: s => s.name },
     closed: { type: "number", of: s => (s.closed ? 1 : 0) },
+    cell: { type: "text", of: s => cellKey(s.pos) }, // ストーリーの地図の目（例 3,1。同じプロジェクトで重なる目を断るのに使う）
   },
   numbered: true,
   aiOrder: s => s.number,

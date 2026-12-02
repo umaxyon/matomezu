@@ -200,8 +200,8 @@ export const PROPOSAL_SEND = kit.defineAction({
 })
 
 // 反映の断りの種類: 送ったあとに当たる物が変わった・無くなった（changed）、乗せた変更が断られた（refused）
-export const PROPOSAL_CHANGED = kit.name("proposal-changed")
-export const PROPOSAL_REFUSED = kit.name("proposal-refused")
+const PROPOSAL_CHANGED = kit.name("proposal-changed")
+const PROPOSAL_REFUSED = kit.name("proposal-refused")
 
 const ApplyArgs = z.strictObject({
   page: z.string().min(1).optional(),

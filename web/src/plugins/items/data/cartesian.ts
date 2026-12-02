@@ -28,7 +28,7 @@ export const CHART_LOOK = {
 const L = CHART_LOOK
 
 // 項目 1 つ（横軸の文字。shown なら描く。text は入る幅まで切った文字）
-export interface Category {
+interface Category {
   row: string
   label: string
   text: string
@@ -40,7 +40,7 @@ export interface Bar extends Rect {
   row: string
   value: number
 }
-export interface LinePoint {
+interface LinePoint {
   x: number
   y: number
   row: string
@@ -50,7 +50,7 @@ export interface Tick {
   pos: number // 値の軸の上の位置（縦の棒なら y、横の棒なら x）
   text: string
 }
-export interface LegendItem {
+interface LegendItem {
   series: number
   name: string
   x: number
@@ -111,7 +111,7 @@ export function evenShown(n: number, step: number): boolean[] {
 
 // 項目の文字の領域の大きさ（縦の棒なら高さ、横の棒なら幅）: labelSize があればそれを、無ければ 1 行（傾けるなら文字の斜めの高さを、高さの 4 割まで）、
 // 横の棒なら一番長い文字の幅を、幅の 35% まで。どれも 1 行から、枠の 6 割まで
-export function labelAreaSize(
+function labelAreaSize(
   props: Pick<DataProps, "labelSize">,
   horizontal: boolean,
   rotate: boolean,

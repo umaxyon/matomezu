@@ -2,10 +2,10 @@
 // 左から、地図（ミニマップと拡大縮小）・履歴（元に戻す・やり直す）・基本（ステージとブックの操作）・ブックの道具（ページのタイプごとに替わる、置くアイテムなど）。並べる順はこの順
 import { kit } from "../kit"
 
-export const FOOTER_MENU_MAP = kit.name("footer-menu-map")
-export const FOOTER_MENU_HISTORY = kit.name("footer-menu-history")
-export const FOOTER_MENU_BASICS = kit.name("footer-menu-basics")
-export const FOOTER_MENU_BOOK_TOOLS = kit.name("footer-menu-book-tools")
+const FOOTER_MENU_MAP = kit.name("footer-menu-map")
+const FOOTER_MENU_HISTORY = kit.name("footer-menu-history")
+const FOOTER_MENU_BASICS = kit.name("footer-menu-basics")
+const FOOTER_MENU_BOOK_TOOLS = kit.name("footer-menu-book-tools")
 export const FOOTER_MENU_SLOTS = [
   FOOTER_MENU_MAP,
   FOOTER_MENU_HISTORY,

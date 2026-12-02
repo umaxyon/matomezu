@@ -21,7 +21,7 @@ import { WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 export { WORKROOM, WORKROOM_NAME_MAX }
 
 // 受け入れていない要求の、いちばん多い数。超えたら、要求を断る
-export const PARTICIPANTS_LIMIT = 100
+const PARTICIPANTS_LIMIT = 100
 
 // ADE のワークスペースの名前（MCP が ADE に訊いて添えた物）
 const ADE_WORKSPACE = z
@@ -426,7 +426,6 @@ export {
   type ContextGauge,
   type ContextScale,
   contextGauge,
-  contextScaleOf,
   NO_CONTEXT_USE,
 } from "./context-gauge"
 export {

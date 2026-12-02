@@ -152,7 +152,7 @@ function workChangeText(
 }
 
 // afterSwitch の、AI への文（何をするかは作業のレコードとワーカーブックが言う）
-export const AFTER_SWITCH_TEXT: Record<AfterSwitch, string> = {
+const AFTER_SWITCH_TEXT: Record<AfterSwitch, string> = {
   start: "Start it now: what you are asked is in it.",
   wait: "Do not start it yet: wait for the user's instructions.",
 }

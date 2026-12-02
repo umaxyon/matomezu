@@ -20,7 +20,7 @@ const L = ART_LOOK
 export const minWidth = (p: Picture): number => Math.max(64, p.size.w + 2 * L.padX)
 
 // 置いたときの幅: キャプションが 1 行で見える幅（一番狭くて minWidth、広くて maxW）
-export const placedWidth = (p: Picture, caption: string): number =>
+const placedWidth = (p: Picture, caption: string): number =>
   Math.min(L.maxW, Math.max(minWidth(p), captionTextWidth(caption) + 2 * L.padX))
 
 // 幅 w でのキャプションの行

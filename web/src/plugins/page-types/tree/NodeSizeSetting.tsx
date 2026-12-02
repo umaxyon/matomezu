@@ -8,7 +8,7 @@ import { kit } from "./kit"
 import { DEFAULT_NODE_SIZE, NODE_SIZES, type NodeSize, sizeRule } from "./size"
 
 // 選び方の名前を引く関数
-export function useSizeName() {
+function useSizeName() {
   const t = useMessages(kit)
   return (size: NodeSize) => {
     const { mode, chars } = sizeRule(size)

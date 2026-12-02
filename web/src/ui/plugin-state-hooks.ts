@@ -112,9 +112,7 @@ export function useResetPluginState<D extends PluginStateDef<unknown>>(
 // ステージごとの宣言は、向け先のステージの値（向け先がステージでなければ false）。
 // 同じ値なら何も変わらず、ブラウザの履歴に積まない。ほかのプラグインのコードは読まず、id の文字と値だけで頼む（自分の宣言は useSetPluginState）。値は、表に書き足された宣言ならその型で縛る
 // 宣言の id Id に入れる値の型: 表（PluginStateTable）に書き足された宣言なら、その値の型。表に無い id は形を問わない（入れるときに土台が宣言の形で確かめる）
-export type StateValueById<Id extends string> = Id extends keyof PluginStateTable
-  ? StateOf<PluginStateTable[Id]>
-  : unknown
+type StateValueById<Id extends string> = Id extends keyof PluginStateTable ? StateOf<PluginStateTable[Id]> : unknown
 type SetById = <Id extends string>(id: Id, value: StateValueById<Id>, at?: { screenDef?: string }) => boolean
 export function useSetPluginStateById(): SetById {
   const { setPluginStateById } = useInstance()
