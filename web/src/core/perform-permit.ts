@@ -3,7 +3,7 @@
 import { pagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import { type ActionContext, type ActionDef, type Subjects, takesBook } from "./def/action"
-import type { Referred } from "./def/permission"
+import type { ReferredRecord } from "./def/permission"
 import {
   type AnyLibraryScope,
   type AnyPagePermissionScope,
@@ -35,7 +35,7 @@ import type { BinderOutsideBook, NotAllowed, PageAt, Refused } from "./perform"
 import { isRecordTarget } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
-import { referredOf } from "./refs"
+import { referredRecordsOf } from "./refs"
 import type { Book, BookMeta, StageLineup } from "./schema/book"
 
 // 宛先のページが、どのブックにも入っていない印
@@ -62,7 +62,7 @@ export function permits(
   const asking = (
     book: BookMeta | undefined,
     where: Where | undefined,
-    record?: { record: unknown; refs: readonly Referred[] },
+    record?: { record: unknown; refs: readonly ReferredRecord[] },
     page?: AskedPage,
     place?: AskedPlace,
   ) =>
@@ -83,7 +83,7 @@ export function permits(
     )
   const asked = (...at: Parameters<typeof asking>) => answerOf(asking(...at))
   if (isRecordTarget(ctx.catalog, action.target)) {
-    const refs = referredOf(ctx.catalog, action.target, subject, ctx.records ?? {}, sourceIn(ctx))
+    const refs = referredRecordsOf(ctx.catalog, action.target, subject, ctx.records ?? {}, sourceIn(ctx))
     if (refs === "unreadable") return { ok: false, reason: "not-allowed" }
     return asked(undefined, undefined, { record: subject, refs })
   }

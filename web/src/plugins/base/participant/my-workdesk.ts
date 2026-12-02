@@ -33,7 +33,7 @@ export interface MyWorkdesk {
 }
 
 // 作業机が答える、取り組んでいる作業のレコード: 種類 kind（read_records の kind）と id と、AI に呼ぶ名前 title
-export interface MyWork {
+interface MyWork {
   kind: string
   id: string
   title: string

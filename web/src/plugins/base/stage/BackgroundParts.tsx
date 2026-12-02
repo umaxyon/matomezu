@@ -9,7 +9,7 @@ import { usePage } from "../../../ui/view-hooks"
 import { settingValue } from "../book-settings"
 import { kit } from "../kit"
 import { BACKGROUND_PRINT, type BackgroundPrint } from "../print-preview/settings"
-import footer from "../utils/FooterButtons.module.css"
+import footer from "../utils/FooterMenuButtons.module.css"
 import styles from "./BackgroundParts.module.css"
 import { BACKGROUND_END, BACKGROUND_HIDE_CONTENT, BACKGROUND_PRINT_SET, BACKGROUND_TOGGLE } from "./background"
 

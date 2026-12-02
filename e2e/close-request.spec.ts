@@ -11,7 +11,7 @@ type Mail = { from: string; to?: unknown; visitedAt?: string }
 const NOW = "2026-12-01T00:00:00.000Z"
 
 // AI を 1 人参加させ、名前 name のワークルームに受け入れる。そのワークルームの id と、その AI として行うときのヘッダを返す
-async function member(page: Page, name: string) {
+async function participant(page: Page, name: string) {
   const joined = (await (
     await page.request.post("/api/ai/join", {
       headers: aiAuth(),
@@ -46,7 +46,7 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
   // ワークルーム「とじ」の AI が担当の、作業中のチケット。これがそのワークルームの今の作業になる
-  const { room, headers } = await member(page, "とじ")
+  const { room, headers } = await participant(page, "とじ")
   const added = await aiPerform(
     page,
     {
@@ -95,7 +95,7 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
     expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
-  const { room, headers } = await member(page, "ゆき")
+  const { room, headers } = await participant(page, "ゆき")
   const added = await aiPerform(
     page,
     {

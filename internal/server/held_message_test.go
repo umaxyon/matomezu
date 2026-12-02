@@ -82,7 +82,7 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
-	env := Envelope{ID: newEnvelopeID(), From: Address{Host: a.selfHostID(), Workroom: "s1"}, To: Address{Host: b.selfHostID(), Workroom: "s2"}, Text: "やあ", Sender: "ai"}
+	env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: "s2"}, Text: "やあ", Sender: "ai"}
 	if got := b.receiveEnvelope(env); !got.OK {
 		t.Fatalf("received = %+v", got)
 	}
@@ -105,7 +105,7 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	hold := func(to, text string, at time.Time) {
-		env := Envelope{ID: newEnvelopeID(), From: Address{Host: a.selfHostID(), Workroom: "s1"}, To: Address{Host: b.selfHostID(), Workroom: to}, Text: text, Sender: "ai"}
+		env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: to}, Text: text, Sender: "ai"}
 		a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, at, false)
 	}
 	hold("nobody", "誰も", time.Now())
@@ -176,7 +176,7 @@ func TestTheUserDropsAHeldMessage(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
 		t.Fatalf("sent = %+v", sent)
 	}
-	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: Address{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), false)
+	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), false)
 	rows := a.HostPeers().Paired[0].HeldMessages
 	if len(rows) != 1 || rows[0].From != "s1" || rows[0].To != "s2" || rows[0].Gist != "やあ" {
 		t.Fatalf("held = %+v", rows)
@@ -210,7 +210,7 @@ func TestAHeldMessageDroppedWhileResendingIsSettledOnce(t *testing.T) {
 		{"not yet", s1, MessageSent{Reason: "no-answer"}, true, true, "was not delivered (dropped: the user of this host dropped it)"},
 		{"sender left", "nobody", MessageSent{Reason: "no-answer"}, true, false, ""},
 	} {
-		env := Envelope{ID: newEnvelopeID(), From: Address{Host: a.selfHostID(), Workroom: "s1"}, To: Address{Host: b.selfHostID(), Workroom: "s2"}, Text: c.name, Sender: "ai"}
+		env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: "s2"}, Text: c.name, Sender: "ai"}
 		m := heldMessage{d: delivery{envelope: env, from: c.from, toHost: b.selfHostID(), host: lb}, heldAt: time.Now()}
 		hq := &heldQueue{items: []heldMessage{m}, sending: true, drop: &heldDrop{reason: "dropped", detail: "the user of this host dropped it"}}
 		q := &a.hostQueues
@@ -243,7 +243,7 @@ func TestHeldMessagesHaveALimit(t *testing.T) {
 	_, _, a, _ := pairedWorlds(t)
 	slowRetries(a)
 	unknown := strings.Repeat("c", 64) // ペアリングしていないホスト（送り直しても届かない）
-	d := delivery{envelope: Envelope{To: Address{Host: unknown, Workroom: "s2"}, Text: "x"}, toHost: unknown, host: "C"}
+	d := delivery{envelope: Envelope{To: WorkroomAddress{Host: unknown, Workroom: "s2"}, Text: "x"}, toHost: unknown, host: "C"}
 	for range heldMessagesMax {
 		d.envelope.ID = newEnvelopeID()
 		if sent, _ := a.addHeldMessage(d, time.Now(), false); !sent.OK {
@@ -272,7 +272,7 @@ func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
 		t.Fatalf("sent = %+v", sent)
 	}
-	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: Address{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), false)
+	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), false)
 	if n, rows := heldCount(a), a.HostPeers().Paired[0].HeldMessages; n != 2 || len(rows) != 1 {
 		t.Fatalf("held = %d, rows = %+v", n, rows)
 	}

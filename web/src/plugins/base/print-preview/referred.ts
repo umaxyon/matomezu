@@ -3,7 +3,7 @@
 import { findBinder, NO_BINDER } from "../../../core/book"
 import { outsideBinderIn } from "../../../core/folders-tree"
 import { type LibraryAndBooks, openablePage } from "../../../core/library"
-import { referredOf, UNSEEN } from "../../../core/references"
+import { targetInSight, UNSEEN } from "../../../core/references"
 import type { AnyPage, BinderEntry, LineupEntry } from "../../../core/schema/book"
 
 // 並び lineup の参照エントリを、指す先の物（ページかバインダ。中身ごと）に置き換えた並びと、置き換えたページの id → そのページを持つステージエントリの id と参照エントリの id。
@@ -19,7 +19,7 @@ export function referredLineup(
   const referred = new Map<string, ReferredPage>()
   const out = lineup.flatMap((e): (AnyPage | BinderEntry)[] => {
     if (e.kind !== "reference") return [e]
-    const found = referredOf(from, e)
+    const found = targetInSight(from, e)
     if (found === UNSEEN) return []
     const first = found.kind === "page" ? found.page.id : found.binder.lineup[0]?.id
     const at = first === undefined ? undefined : openablePage(from, first)
