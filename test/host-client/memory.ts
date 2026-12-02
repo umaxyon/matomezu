@@ -107,6 +107,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
       return { ok: true, asset: assets.length.toString(16).padStart(64, "0"), mime: bytes.type, width: 1, height: 1 }
     },
     assetUrl: id => `memory:${id}`,
+    assetType: async id => assets[Number.parseInt(id, 16) - 1]?.type || undefined,
     connect: instance => {
       connected = instance
       const stop = persist(instance, {

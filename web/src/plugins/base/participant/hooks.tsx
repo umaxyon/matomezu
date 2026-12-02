@@ -50,7 +50,7 @@ export const useParticipantLive = (): Readonly<Record<string, ParticipantLive>> 
 // 準備中でない参加者の id
 const useParticipantReady = (): readonly string[] => useMatomezuState(s => s.participantReady)
 
-// 受け手の参加者 receiver の承認待ちの最初の 1 通（無ければ undefined）
+// 送り先の参加者 receiver の承認待ちの最初の 1 通（無ければ undefined）
 export const usePendingMessageFor = (receiver: string): PendingMessage | undefined =>
   useMatomezuState(s => s.pendingMessages.find(m => m.receiver === receiver))
 

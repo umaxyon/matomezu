@@ -210,6 +210,7 @@ export {
   useOpenLeftSidePanel,
   useOpenRightSidePanel,
   useOpenSettings,
+  useOutboxLetterWritable,
   useOutermostOf,
   useOwnBookPages,
   usePageProblems,
@@ -247,6 +248,7 @@ export {
   WorkerBookPages,
   WorkRecordLink,
   type WorkroomActions,
+  WriteMailIcon,
   YouOrVisitor,
 } from "../plugins/base/ui"
 // プラグインに公開する共通の処理のうち見た目の物（base の utils/ui に書き出した物は、そのまま出る）

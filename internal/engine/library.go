@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 // BookWarning は warning のあるブック: ブックの id・warning の番号・warning の 1 行と、ブックごと読めないか（エンジンが決める。
@@ -29,13 +28,7 @@ func (e *Engine) CheckBooks(pages, folders []json.RawMessage) (out []BookWarning
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.check(string(b))), &out)
 	return out, err
 }
@@ -52,13 +45,7 @@ func (e *Engine) checked(bodies []json.RawMessage, check func(string) string, ou
 	if err != nil {
 		return err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return json.Unmarshal([]byte(check(string(b))), out)
 }
 
@@ -74,25 +61,13 @@ func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line s
 	if err != nil {
 		return "", err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return e.checkTree(string(b), string(ids)), nil
 }
 
 // SystemFolderTitles は、今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語）
 func (e *Engine) SystemFolderTitles() (titles map[string]string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.sysFolders()), &titles)
 	return titles, err
 }
@@ -150,28 +125,16 @@ func (e *Engine) SettleLibrary(pages, folders []json.RawMessage, settings json.R
 	if len(settings) == 0 {
 		settings = json.RawMessage("{}")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	err = json.Unmarshal([]byte(e.settle(string(p), string(f), string(settings), now)), &out)
 	return out, err
 }
 
 // SettleFailed は、書庫を整えるのに失敗した訳 reason（"engine"・"broken"・"write"）の warning W033 の 1 行
 func (e *Engine) SettleFailed(reason string) (line string, err error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	return e.settleFail(reason), nil
 }
 
@@ -196,13 +159,7 @@ func (e *Engine) MovedIfOff(ids []string, pages, folders []json.RawMessage, sett
 	if len(settings) == 0 {
 		settings = json.RawMessage("{}")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
+	defer e.lock(&err)()
 	var got struct {
 		Broken bool        `json:"broken"`
 		Moved  []MovedUnit `json:"moved"`
@@ -234,15 +191,9 @@ func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string, src Sou
 	if err != nil {
 		return out, false, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("engine: %v", r)
-		}
-	}()
 	var got struct {
 		Settled
 		None bool `json:"none"`

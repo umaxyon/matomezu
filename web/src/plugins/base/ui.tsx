@@ -36,6 +36,7 @@ import {
 import type { MailActionsProps, MailMarkProps } from "./mail/ui"
 import {
   MAIL_BOOKMARKS,
+  MAIL_DIALOG_VIEWS,
   MAIL_LAYER,
   MAIL_WATCH,
   MAILBOX_BUTTON,
@@ -199,6 +200,8 @@ export {
   type MailMarkTone,
   MailNotice,
   useMailboxScreen,
+  useOutboxLetterWritable,
+  WriteMailIcon,
 } from "./mail/ui"
 export {
   MARKDOWN_PANE_MODE_ICONS,
@@ -386,6 +389,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...SETTINGS_DIALOG_VIEWS,
     ...PARTICIPANT_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
+    ...MAIL_DIALOG_VIEWS,
   },
   settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,

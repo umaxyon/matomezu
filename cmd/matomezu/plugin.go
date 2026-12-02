@@ -13,8 +13,7 @@ import (
 
 	"github.com/gofrs/flock"
 
-	claudelaunch "github.com/umaxyon/matomezu/clients/claude-code/launch"
-	codexlaunch "github.com/umaxyon/matomezu/clients/codex/launch"
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
 type pluginCmd struct {
@@ -25,11 +24,14 @@ type pluginCmd struct {
 }
 
 type pluginInstallCmd struct {
-	AI string `arg:"" enum:"claude,codex" help:"The AI client: claude or codex."`
+	AI string `arg:"" enum:"claude,claude-code,codex" help:"The AI client: claude (or claude-code) or codex."`
 }
 
 func (c *pluginInstallCmd) Run() error {
-	client := aiPluginFor(c.AI)
+	client, err := aiPluginFor(c.AI)
+	if err != nil {
+		return err
+	}
 	executable, err := findProgram(client.program)
 	if err != nil {
 		return err
@@ -73,18 +75,22 @@ func withPluginLock(run func() error) error {
 }
 
 func (c pluginTarget) change(enabled bool) error {
-	switch c.AI {
-	case "", "claude", "claude-code", "codex":
-	default:
-		return fmt.Errorf("unknown AI client %q (claude or codex)", c.AI)
-	}
-	targets := []string{c.AI}
+	var targets []aiPlugin
 	if c.AI == "" {
-		targets = []string{"claude", "codex"}
+		for _, ai := range aiClients {
+			if withPlugin(ai) {
+				targets = append(targets, ai.plugin())
+			}
+		}
+	} else {
+		client, err := aiPluginFor(c.AI)
+		if err != nil {
+			return err
+		}
+		targets = []aiPlugin{client}
 	}
 	var failures []error
-	for _, target := range targets {
-		client := aiPluginFor(target)
+	for _, client := range targets {
 		if err := client.changeEnabled(enabled, c.AI != ""); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", client.program, err))
 		}
@@ -98,29 +104,6 @@ type aiPlugin struct {
 	status                                  func([]byte) (string, bool, error)
 	marketplacePath                         func([]byte) (string, bool, error)
 	setEnabled                              func(string, bool) error
-}
-
-func aiPluginFor(name string) aiPlugin {
-	if name == "codex" {
-		return aiPlugin{
-			name: "codex", program: "codex", manifest: codexlaunch.ManifestDir,
-			list: codexlaunch.ListPlugins, listMarketplaces: codexlaunch.ListMarketplaces,
-			install: codexlaunch.InstallPlugin, update: codexlaunch.InstallPlugin,
-			status: codexlaunch.PluginStatus, marketplacePath: codexlaunch.MarketplacePath,
-			setEnabled: func(executable string, enabled bool) error {
-				return codexlaunch.SetPluginEnabled(executable, enabled, os.Stderr)
-			},
-		}
-	}
-	return aiPlugin{
-		name: "claude-code", program: "claude", manifest: claudelaunch.ManifestDir,
-		list: claudelaunch.ListPlugins, listMarketplaces: claudelaunch.ListMarketplaces,
-		install: claudelaunch.InstallPlugin, update: claudelaunch.UpdatePlugin,
-		status: claudelaunch.PluginStatus, marketplacePath: claudelaunch.MarketplacePath,
-		setEnabled: func(executable string, enabled bool) error {
-			return runPluginCommand(executable, claudelaunch.SetEnabledArgs(enabled)...)
-		},
-	}
 }
 
 func (p aiPlugin) installed(executable string) (string, bool, error) {
@@ -227,7 +210,7 @@ func (p aiPlugin) installBundled(executable string) error {
 	}
 	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
 	if fromDesktop(executable) {
-		fmt.Println(claudelaunch.RestartDesktopMessage)
+		fmt.Println(claudeprogram.RestartDesktopMessage)
 	}
 	return nil
 }

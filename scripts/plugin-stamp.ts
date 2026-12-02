@@ -1,9 +1,9 @@
 // Claude Code のプラグインの写しに、中身の印を書く（開発の取り込みの merge-queue.ts と、リリースの包みの npm-pack.ts が使う。git の中のファイルには書かない）。
 // 動いている会話は、起動したときの hooks.json の行と .mcp.json の引数を持ち続けるので、話しかけのフックがその行の印を、今入っているプラグインの印と比べて、
-// 会話が読み込んだプラグインの古さを知る（clients/claude-code/launch/stamp.go）。
-// reload は /reload-plugins で入る分（monitors/ と launch/ のほかのファイルと、入れる本体の印 build）の印。.mcp.json の matomezu mcp の引数にも書くので、
+// 会話が読み込んだプラグインの古さを知る（clients/claude-code/program/stamp.go）。
+// reload は /reload-plugins で入る分（monitors/ と program/ のほかのファイルと、入れる本体の印 build）の印。.mcp.json の matomezu mcp の引数にも書くので、
 // 変われば /reload-plugins が MCP のプロセスを新しい本体で立て直す。restart は monitors/ の印（monitor は起動し直さないと入らない）。
-// launch/ は Go のパッケージで本体に組み込まれる（本体の変わりは build に入る）
+// program/ は Go のパッケージで本体に組み込まれる（本体の変わりは build に入る）
 import { createHash } from "node:crypto"
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -18,7 +18,7 @@ export interface PluginStamps {
 export const RELOAD_FLAG = "--reload-stamp"
 export const RESTART_FLAG = "--restart-stamp"
 // 印に入れない一番上のフォルダ（Go のパッケージ）と、restart の印に入れるフォルダ
-const SKIPPED = new Set(["launch"])
+const SKIPPED = new Set(["program"])
 const RESTART_DIRS = new Set(["monitors"])
 // 印を書くファイル（印を外した中身で数える）
 const HOOKS = "hooks/hooks.json"

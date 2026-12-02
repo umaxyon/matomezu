@@ -45,14 +45,14 @@ func remoteDelivery(to, id, text string) delivery {
 	}
 }
 
-// fromHost は、remoteDelivery の AI 間メッセージを受け手の行列に入れる
+// fromHost は、remoteDelivery の AI 間メッセージを送り先の参加者の行列に入れる
 func fromHost(hub *Hub, to, id, text string) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	hub.deliver(remoteDelivery(to, id, text))
 }
 
-// ほかのホストから届いた AI 間メッセージは受け手に届き、承認待ちが 1 件できる。承認すると受け手に利用者の頼みとして扱う知らせが流れ、承認待ちは消える。
+// ほかのホストから届いた AI 間メッセージは送り先の参加者に届き、承認待ちが 1 件できる。承認すると送り先の参加者に利用者の頼みとして扱う知らせが流れ、承認待ちは消える。
 // 2 度目の承認は not-pending
 func TestAIMessageWaitsForTheUsersApproval(t *testing.T) {
 	t.Parallel()
@@ -81,7 +81,7 @@ func TestAIMessageWaitsForTheUsersApproval(t *testing.T) {
 	}
 }
 
-// キャンセルは受け手に 1 通知らせ（送り手へは封筒で運ぶ。TestCancelReachesASenderOnAnotherHost）、AI ラリーの数をその組で 0 に戻す。利用者の頼みの印は付けない
+// キャンセルは送り先の参加者に 1 通知らせ（送り手へは封筒で運ぶ。TestCancelReachesASenderOnAnotherHost）、AI ラリーの数をその組で 0 に戻す。利用者の頼みの印は付けない
 func TestCancelNoticesTheReceiverAndResetsTheRally(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -113,7 +113,7 @@ func TestCancelNoticesTheReceiverAndResetsTheRally(t *testing.T) {
 	}
 }
 
-// 利用者が受け手の AI に話しかけても、承認待ちは残り、キャンセルの知らせは出ない（承認のつもりの話しかけもある）
+// 利用者が送り先の参加者の AI に話しかけても、承認待ちは残り、キャンセルの知らせは出ない（承認のつもりの話しかけもある）
 func TestUserTalkingKeepsThePending(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -128,7 +128,7 @@ func TestUserTalkingKeepsThePending(t *testing.T) {
 	}
 }
 
-// 受け手が参加者でなくなったら、承認待ちは知らせずに消える
+// 送り先の参加者が参加者でなくなったら、承認待ちは知らせずに消える
 func TestLeavingReceiverDropsThePendingSilently(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -222,7 +222,7 @@ func TestNoticesNameTheMessageByItsHead(t *testing.T) {
 	}
 }
 
-// 受け手 1 人の承認待ちは wakeQueueMax 件までで、超えたら古い物から捨てる（ほかの受け手の分は残る）
+// 送り先の参加者 1 人の承認待ちは wakeQueueMax 件までで、超えたら古い物から捨てる（ほかの送り先の参加者の分は残る）
 func TestPendingKeepsAtMostTheQueueSizePerReceiver(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -240,7 +240,7 @@ func TestPendingKeepsAtMostTheQueueSizePerReceiver(t *testing.T) {
 	}
 }
 
-// ほかのホストから届いた AI 間メッセージをキャンセルすると、受け手と、ほかのホストの送り手の両方に知らせる（送り手へは封筒で運ぶ）。
+// ほかのホストから届いた AI 間メッセージをキャンセルすると、送り先の参加者と、ほかのホストの送り手の両方に知らせる（送り手へは封筒で運ぶ）。
 // 画面に出す承認待ちは、送り手のワークルームの名前とホストエイリアスを持つ
 func TestCancelReachesASenderOnAnotherHost(t *testing.T) {
 	t.Parallel()
@@ -274,7 +274,7 @@ func TestCancelReachesASenderOnAnotherHost(t *testing.T) {
 	}
 }
 
-// 受け手が、ほかのホストの送り手へ返事を送ったら、承認待ちは知らせずに消える
+// 送り先の参加者が、ほかのホストの送り手へ返事を送ったら、承認待ちは知らせずに消える
 func TestReplyToAnotherHostDropsThePending(t *testing.T) {
 	t.Parallel()
 	crossesHosts(t)

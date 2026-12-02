@@ -62,3 +62,57 @@
 .envelope {
   position: relative;
 }
+/* 人から届いた郵便の［返信］（送り手の行の右の端） */
+.reply {
+  margin-left: auto;
+}
+/* 郵便に添えた画像の並びと、保存のボタン */
+.images {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+}
+/* 送信箱のレターの状態（送った・下書き） */
+.letterState {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--skin-border);
+  border-radius: 3px;
+  color: var(--skin-text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.letterState[data-state="draft"] {
+  border-color: var(--skin-warn);
+  color: var(--skin-warn);
+}
+/* 郵便箱の画面の［✉ 書く］（タブの並びの右） */
+.write {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--skin-accent);
+  color: var(--skin-on-accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.write svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.write:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.write:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

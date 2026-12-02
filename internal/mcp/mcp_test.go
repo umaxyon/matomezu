@@ -105,7 +105,7 @@ func talkOn(t *testing.T, api API, branch func() string, lines ...string) []map[
 func talkAt(t *testing.T, api API, branch func() string, joining Joining, lines ...string) []map[string]any {
 	t.Helper()
 	var out bytes.Buffer
-	if err := Serve(strings.NewReader(strings.Join(lines, "\n")+"\n"), &out, api, "v1", joining, branch, "4242", "WSL", "HS1", "", "", testMeta, ""); err != nil {
+	if err := Serve(strings.NewReader(strings.Join(lines, "\n")+"\n"), &out, api, Options{Version: "v1", Joining: joining, Branch: branch, Host: "4242", HostSpace: "WSL", HostSession: "HS1", Meta: testMeta}); err != nil {
 		t.Fatal(err)
 	}
 	var answers []map[string]any
@@ -124,7 +124,7 @@ func talkAt(t *testing.T, api API, branch func() string, joining Joining, lines 
 func TestInitializeAddsTheNoteToTheInstructions(t *testing.T) {
 	for _, note := range []string{"", "Not the development server."} {
 		var out bytes.Buffer
-		if err := Serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`+"\n"), &out, &fakeAPI{}, "v1", Joining{Env: "wsl-linux"}, func() string { return "" }, "4242", "", "", "", "", testMeta, note); err != nil {
+		if err := Serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`+"\n"), &out, &fakeAPI{}, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "" }, Host: "4242", Meta: testMeta, Note: note}); err != nil {
 			t.Fatal(err)
 		}
 		var a struct {
@@ -315,7 +315,7 @@ func TestBranchAndModelGoWithTheParticipantOrSessionAndHostAlways(t *testing.T) 
 	}
 	bare := &fakeAPI{answer: `{"ok":true}`}
 	var out bytes.Buffer
-	if err := Serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}}}`+"\n"), &out, bare, "v1", Joining{Env: "wsl-linux"}, func() string { return "main" }, "4242", "", "", "", "", testMeta, ""); err != nil {
+	if err := Serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}}}`+"\n"), &out, bare, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "main" }, Host: "4242", Meta: testMeta}); err != nil {
 		t.Fatal(err)
 	}
 	if h := bare.headers[0]; len(h) != 1 || h.Get("X-Matomezu-Host") != "4242" {
@@ -695,7 +695,7 @@ func TestTheSessionPidAndSpaceGoWhenSaid(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			api := &fakeAPI{answer: `{"ok":true,"participant":"p7"}`}
 			var out bytes.Buffer
-			if err := Serve(strings.NewReader(line+"\n"), &out, api, "v1", Joining{Env: "wsl-linux"}, func() string { return "" }, "4242", "", "HS1", c.pid, c.space, Meta{}, ""); err != nil {
+			if err := Serve(strings.NewReader(line+"\n"), &out, api, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "" }, Host: "4242", HostSession: "HS1", SessionPid: c.pid, PidSpace: c.space}); err != nil {
 				t.Fatal(err)
 			}
 			if h := api.headers[0]; h.Get("X-Matomezu-Session-Pid") != c.pid || h.Get("X-Matomezu-Session-Pid-Space") != c.space || h.Get("X-Matomezu-Host") != "4242" {

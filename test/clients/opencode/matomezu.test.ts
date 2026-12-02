@@ -12,15 +12,14 @@ import {
   wokenTurn,
 } from "../../../clients/opencode/matomezu"
 
-// 偽の子プロセス: run は呼ばれた引数と標準入力を残し、talked には answer を返す。spawn は立てた watch を残す
+// 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）には answer を返す。spawn は立てた watch を残す
 const fakeProcesses = (answer = "") => {
   const runs: { args: string[]; input?: string }[] = []
   const spawned: (WatchChild & { killed: number; args: string[] })[] = []
   const p: Processes = {
     run: async (_m, args, input) => {
       runs.push({ args, input })
-      if (args[0] === "annotations") return "NOTE"
-      return args[0] === "talked" ? answer : ""
+      return args.slice(0, 3).join(" ") === "opencode hook prompt" ? answer : ""
     },
     spawn: (_m, args) => {
       const child = {
@@ -70,15 +69,7 @@ describe("watch", () => {
     const stopA2 = startWatch(a, p)
     const stopB = startWatch(b, p)
     expect(spawned.length).toBe(2)
-    expect(spawned[0]?.args).toEqual([
-      "watch",
-      "--host",
-      String(process.pid),
-      "--",
-      "/w1/matomezu",
-      "opencode",
-      "deliver",
-    ])
+    expect(spawned[0]?.args).toEqual(["opencode", "watch", "--host", String(process.pid)])
     stopA1()
     stopA1()
     expect(spawned[0]?.killed).toBe(0)
@@ -115,13 +106,12 @@ describe("ターンの始まり", () => {
     const woken = fakeProcesses()
     const e = event({ matomezu: "wake" })
     await talked(session, m, say, e, woken.p)
-    expect(woken.runs.map(r => r.args[0])).toEqual(["annotations", "talked"])
-    expect(woken.runs[1]?.args).toEqual(["talked", "--context", "NOTE", "--format", "split", "--woken"])
-    expect(JSON.parse(woken.runs[1]?.input ?? "")).toEqual({ session_id: e.sessionID, prompt: "hi" })
+    expect(woken.runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--woken"]])
+    expect(JSON.parse(woken.runs[0]?.input ?? "")).toEqual({ session_id: e.sessionID, prompt: "hi" })
     for (const metadata of [undefined, { matomezu: "other" }, { other: "wake" }]) {
       const talk = fakeProcesses()
       await talked(session, m, say, event(metadata), talk.p)
-      expect(talk.runs[1]?.args).toEqual(["talked", "--context", "NOTE", "--format", "split"])
+      expect(talk.runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt"]])
     }
   })
 
@@ -171,11 +161,8 @@ describe("起こす知らせで始まったターン", () => {
     const e = { sessionID: id, messages: [wake(`msg_${id}`)], system }
     await wokenTurn(session, m, say, e, p)
     await wokenTurn(session, m, say, e, p)
-    expect(runs.map(r => r.args)).toEqual([
-      ["annotations", "--session", id],
-      ["talked", "--context", "NOTE", "--format", "split", "--woken"],
-    ])
-    expect(JSON.parse(runs[1]?.input ?? "")).toEqual({ session_id: id, prompt: "matomezu: the user accepted" })
+    expect(runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--woken"]])
+    expect(JSON.parse(runs[0]?.input ?? "")).toEqual({ session_id: id, prompt: "matomezu: the user accepted" })
     expect(calls).toEqual(["put matomezu You joined"])
     expect(system).toEqual([{ type: "text", text: "You joined" }])
   })
@@ -202,8 +189,8 @@ describe("モデル", () => {
     await sendModel(session, m, { sessionID: id, model }, p)
     await sendModel(session, m, { sessionID: id, model: { providerID: "opencode", id: "other" } }, p)
     expect(runs.map(r => [r.args, JSON.parse(r.input ?? "")])).toEqual([
-      [["model"], { session_id: id, model: "opencode/deepseek" }],
-      [["model"], { session_id: id, model: "opencode/other" }],
+      [["opencode", "hook", "model"], { session_id: id, model: "opencode/deepseek" }],
+      [["opencode", "hook", "model"], { session_id: id, model: "opencode/other" }],
     ])
   })
 })

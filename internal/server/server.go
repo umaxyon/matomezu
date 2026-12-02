@@ -40,7 +40,7 @@
 //	POST /api/message/approve・/api/message/cancel {"id"} ほかのホストから届いた承認待ちの AI 間メッセージを承認する・キャンセルする。{"ok"} か {"ok": false, "reason": "not-pending"}（pending_message.go）  … 画面から
 //	POST /api/screen/port     LAN の画面の入口のポートを取り直す（lan_screen.go の RepickScreenPort）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts.go の RepickHostPort）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（peers.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（hosts_wslproxy.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts.go の SetFirewall）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージを捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
 //	POST /api/hosts/pair      {"addr", "manual"} addr（番地:ポート）のホストにペアリングを頼み始める。様子は host-peers で知らせる。{"ok": true} か 409  … 画面から
@@ -84,7 +84,7 @@
 //	GET  /api/ai/join-rules  参加を頼む AI が読む手順。
 //	POST /api/ai/join        {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi"} 参加を頼む（参加者を作り、利用者に知らせる郵便を送る）。{"ok", "participant"} か弾いた理由（join.go）
 //	POST /api/ai/message     {"to", "host", "text"} AI 間メッセージを、ワークルーム to の参加者に送る（host はペアリングしたホストのホストエイリアス。受け取られるまで送り先の常駐が持つ）。{"ok", "queued"} か断った理由（message.go）
-//	GET  /api/ai/workrooms?host=  送れるワークルームの一覧。host が無ければ、このホストの一覧とペアリングしたホストのホストエイリアス、あればそのホストの写し（peer_rooms.go の aiWorkrooms）
+//	GET  /api/ai/workrooms?host=  送れるワークルームの一覧。host が無ければ、このホストの一覧とペアリングしたホストのホストエイリアス、あればそのホストの写し（ai_workrooms.go の aiWorkrooms）
 //	POST /api/ai/show        {"book", "page", "stage", "split"} 最後にフォーカスされた窓にブックを出す（Hub.Show）。
 //	                         窓が無ければブラウザで開き、つながるのを待ってから出す。{"ok", "opened"} か {"ok": false, "reason", "url"} を返す
 //
@@ -122,7 +122,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
@@ -778,185 +777,6 @@ func writeLog(out io.Writer, client string, lines []logLine) {
 	for _, l := range lines {
 		fmt.Fprintln(out, stamp(), "window", flat(client, 20), "at", flat(l.At, 40)+":", flat(l.Text, maxLogText))
 	}
-}
-
-func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
-	o.waitLatest()
-	awaiting := awaitingFor(o.Hub.workroomOfParticipant(participantOf(r)))
-	v := o.Hub.View()
-	var view map[string]json.RawMessage
-	if v == nil || json.Unmarshal(v, &view) != nil || view == nil {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("null"))
-		return
-	}
-	var entry stageEntry
-	_ = json.Unmarshal(view["entry"], &entry)
-	list, err := o.annotationsOf(entry.ID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	// コントロールセンターがカレントスクリーンの間は、見えている物が無いので、一番上に awaiting を置かない（hidden の中だけ）
-	if _, covered := view["hidden"]; !covered {
-		view["awaiting"], _ = json.Marshal(pick(list, awaiting))
-	}
-	// コントロールセンターがカレントスクリーンの間、後ろに隠れているブックスクリーンが開いているステージエントリの、AI の応えを待つ物も hidden に添える
-	if raw, ok := view["hidden"]; ok {
-		var hidden map[string]json.RawMessage
-		if json.Unmarshal(raw, &hidden) == nil && hidden != nil {
-			var hiddenEntry stageEntry
-			_ = json.Unmarshal(hidden["entry"], &hiddenEntry)
-			hiddenList, err := o.annotationsOf(hiddenEntry.ID)
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-			hidden["awaiting"], _ = json.Marshal(pick(hiddenList, awaiting))
-			view["hidden"], _ = json.Marshal(hidden)
-		}
-	}
-	writeJSON(w, view)
-}
-
-func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
-	awaiting := awaitingFor(o.Hub.workroomOfParticipant(participantOf(r)))
-	books := o.Hub.AIBooks()
-	warnings := o.Hub.BookWarnings()
-	annotations, err := o.Hub.AIAnnotations(nil)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	type head struct {
-		ID      string `json:"id"`
-		Title   string `json:"title"`
-		Version int64  `json:"version"`
-		Warning string `json:"warning,omitempty"`  // 読めるが、機能台帳に無いアイテムや設定の項目（W007 の 1 行。そのまま残っている）
-		Awaits  int    `json:"awaiting,omitempty"` // AI の応えを待つアノテーションの数
-	}
-	heads := make([]head, 0, len(books))
-	for _, b := range books {
-		// ブックの本文から読むのはブックの名前（title）だけ（ほかの項目は常駐が組む。本文に同じ名前のフィールドがあっても拾わない）
-		var body struct {
-			Title string `json:"title"`
-		}
-		_ = json.Unmarshal(b.Body, &body)
-		h := head{ID: b.ID, Title: body.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting))}
-		if n, ok := warnings[b.ID]; ok {
-			h.Warning = n.Warning
-		}
-		heads = append(heads, h)
-	}
-	writeJSON(w, map[string]any{"books": heads})
-}
-
-func (o Options) aiBook(w http.ResponseWriter, r *http.Request) {
-	b := o.Hub.Book(r.PathValue("id"))
-	if b == nil {
-		http.Error(w, "no such book", http.StatusNotFound)
-		return
-	}
-	list, err := o.annotationsOf(b.ID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if r.URL.Query().Get("outline") != "" {
-		writeJSON(w, map[string]any{"id": b.ID, "book": outlineBook(b.Body, o.Hub.PageVersion, o.Hub.Referred), "version": b.Version, "annotations": list})
-		return
-	}
-	placed, err := o.Hub.AIPlaced(b.Body)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	shown, err := o.Hub.AIBook(b.Body)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, map[string]any{"id": b.ID, "book": shown, "version": b.Version, "annotations": list, "placed": placed})
-}
-
-func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
-	// AI の頼みは、アクション 1 つ（action・args・on）か、順に行い全部通るか全部断られるアクションの並び（actions。aiwire.BulkMax まで）
-	var p struct {
-		Action     string              `json:"action"`
-		Args       json.RawMessage     `json:"args"`
-		On         *engine.On          `json:"on,omitempty"`
-		Actions    []engine.BulkAction `json:"actions,omitempty"`
-		TimeoutSec int                 `json:"timeoutSec,omitempty"`
-	}
-	if !readJSON(w, r, &p) {
-		return
-	}
-	bulk := performOne(p.Action, p.Args, p.On)
-	if len(p.Actions) > 0 {
-		if p.Action != "" || len(p.Actions) > aiwire.BulkMax {
-			writeJSON(w, Performed{OK: false, Reason: "bad-args", Detail: fmt.Sprintf("give action, or actions (1 to %d), not both", aiwire.BulkMax)})
-			return
-		}
-		bulk = Perform{Actions: aiBulkActions(p.Actions)}
-	}
-	bulk.By, bulk.Participant, bulk.TimeoutSec = "ai", participantOf(r), p.TimeoutSec
-	done, err := o.Hub.Perform(bulk)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if len(p.Actions) == 0 {
-		writeJSON(w, done)
-		return
-	}
-	// 並べて頼んだときだけ、アクションごとの結果と、断られたアクションの番号を添える
-	writeJSON(w, struct {
-		Performed
-		Results []json.RawMessage `json:"results,omitempty"`
-		At      *int              `json:"at,omitempty"`
-	}{done, done.Results, done.At})
-}
-
-// aiBulkActions は、AI が並べたアクションの、アクション・引数・宛先・fill だけ（画面の値の id・時点・言語は AI から受けない）
-func aiBulkActions(given []engine.BulkAction) []engine.BulkAction {
-	out := make([]engine.BulkAction, len(given))
-	for i, a := range given {
-		out[i] = engine.BulkAction{Action: a.Action, Args: a.Args, On: a.On, Fill: a.Fill}
-	}
-	return out
-}
-
-func (o Options) aiShow(w http.ResponseWriter, r *http.Request) {
-	var req Show
-	if !readJSON(w, r, &req) {
-		return
-	}
-	o.waitLatest()
-	if reason, detail := o.Hub.showRefusal(participantOf(r)); reason != "" {
-		writeJSON(w, map[string]any{"ok": false, "reason": reason, "detail": detail})
-		return
-	}
-	err := o.Hub.Show(req)
-	opened := false
-	if errors.Is(err, ErrNoWindow) && o.Open != nil {
-		if open := o.openScreen(); open != nil {
-			writeJSON(w, map[string]any{"ok": false, "reason": "no-browser", "detail": open.Error(), "url": o.URL})
-			return
-		}
-		wait := o.Wait
-		if wait == 0 {
-			wait = windowWait
-		}
-		opened = true
-		if o.Hub.WaitWindow(wait) {
-			err = o.Hub.Show(req)
-		}
-	}
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "reason": err.Error(), "url": o.URL})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true, "opened": opened})
 }
 
 // readJSON は本文を v に読む。読めなければ 400 を返して false
