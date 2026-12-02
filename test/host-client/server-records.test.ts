@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import type { Annotation } from "../../web/src/core/annotation"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import { serverClient } from "../../web/src/host-client/server"
+import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { newStore } from "../support"
 import { b1With, connected, dataOf, pageChangedOf } from "./fake-server"
 
@@ -123,7 +124,6 @@ test("読んでいる間に届いたレコード・番号・設定・アノテ�
     carried: () => undefined,
     now: () => 0,
   })
-  const ROOM = "@matomezu/base:workroom"
   const loading = host.load()
   listeners.get("hello")?.(JSON.stringify({ client: "c1" }))
   await Bun.sleep(0)
@@ -131,8 +131,8 @@ test("読んでいる間に届いたレコード・番号・設定・アノテ�
   listeners.get("changed")?.(
     JSON.stringify(
       quiet({
-        records: [{ subject: ROOM, id: "r1", record: { id: "r1" }, version: 1 }],
-        counters: { [ROOM]: { room: 2 } },
+        records: [{ subject: WORKROOM.id, id: "r1", record: { id: "r1" }, version: 1 }],
+        counters: { [WORKROOM.id]: { room: 2 } },
         settings: { a: 1 },
       }),
     ),
@@ -143,6 +143,6 @@ test("読んでいる間に届いたレコード・番号・設定・アノテ�
   expect(saved.settings).toEqual({ a: 1 })
   const store = newStore({ books: [], saved: saved.saved, observe: bulk => host.observe(bulk) })
   host.connect(store)
-  expect(Object.keys(store.state.getState().records[ROOM] ?? {})).toEqual(["r1"])
-  expect(store.state.getState().counters).toEqual({ [ROOM]: { room: 2 } })
+  expect(Object.keys(store.state.getState().records[WORKROOM.id] ?? {})).toEqual(["r1"])
+  expect(store.state.getState().counters).toEqual({ [WORKROOM.id]: { room: 2 } })
 })
