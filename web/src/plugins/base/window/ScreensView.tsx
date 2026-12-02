@@ -198,7 +198,7 @@ export function ScreensView() {
       {stageScreens.map(id => {
         const row = unmixing?.book === id ? unmixing.row : rowOf(id)
         return (
-          <BookScreen
+          <BookScreenView
             key={id}
             screen={id}
             current={looksMixed ? "book-screen" : currentKind}
@@ -230,7 +230,7 @@ export function ScreensView() {
             const row = rowOf(id)
             const shown = row !== null || (!splitting && id === top?.id)
             return (
-              <PlainScreen
+              <PlainScreenView
                 key={id}
                 screen={id}
                 top={id === top?.id}
@@ -247,7 +247,7 @@ export function ScreensView() {
             )
           })}
           {leaving.map(l => (
-            <PlainScreen
+            <PlainScreenView
               key={l.screen.id}
               screen={l.screen.id}
               closed={l.screen}
@@ -310,7 +310,7 @@ function useSlideFrames(
 
 // ブックスクリーン 1 枚。上下に分けた並びに新しく入る物（並びに入っていなかった物か新しく開いた物 fresh が、カレントスクリーンとして入る。currentInRow で入った瞬間を見分ける）は、
 // 並びのほかの物が縮み終えてから、右から滑り込む。並びの中で位置が替わるだけのときと、並びの外の物は滑らない。閉じると、右へ滑り出る
-function BookScreen({
+function BookScreenView({
   screen,
   current,
   shown,
@@ -434,7 +434,7 @@ function useSlideOutWhenClosed(
 // closed を渡すと、閉じたスクリーンを、位置を戻した形で描いた次のコマに右へ滑り出させる（最初から右に描くと、動かずに消える）。滑り出し終えたら onLeft を呼ぶ。
 // row があれば、上下に分けた並びの位置と高さで描く（無ければ、窓いっぱい）。重なりは layer。見えていない物は、操作も読み上げも受けない。
 // flash が増えると、枠を一瞬光らせて消す
-function PlainScreen({
+function PlainScreenView({
   screen,
   top,
   shown,

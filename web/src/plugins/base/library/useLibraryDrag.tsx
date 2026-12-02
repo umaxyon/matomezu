@@ -1,4 +1,4 @@
-// 書庫の画面のドラッグ（フック）: 行（ツリーの行・右の枠のアイコン。data-library-row と、それを持つフォルダ data-holder を名乗る）を掴んで、
+// 書庫の画面のドラッグ（フック）: 行（ツリーの行・中身の一覧のアイコン。data-library-row と、それを持つフォルダ data-holder を名乗る）を掴んで、
 // 行の間（その位置へ）・フォルダの行の上（中へ）・ゴミ箱の行（ゴミ箱へ）に落とす。4px 動かしてから始め、落とせる先でだけ aim を持つ。
 // 中をしまっているツリーの行の上で少し待つと、中を出す。Escape で取り消す。先に同じ名前の物が在れば、離したときに確かめる（asking）
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react"
@@ -28,7 +28,7 @@ const ROW = "[data-library-row]"
 const NO_ENTRY = "-" // ドラッグしていない間に問う、無いエントリ
 const UNFOLD_AFTER = 700 // 行の上で待つと中を出すまでの ms
 
-// 落とす所: ツリーか右の枠か zone（キーの範囲の名前）の、行 row の、上（中へ）・前・後ろ
+// 落とす所: ツリーか中身の一覧か zone（キーの範囲の名前）の、行 row の、上（中へ）・前・後ろ
 export interface Aim {
   zone: string
   row: string

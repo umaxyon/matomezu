@@ -5,7 +5,7 @@ import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from ".
 import { bookScreenUrl, expect, test } from "./fixtures"
 import { dropFiles } from "./helpers/files"
 import { openLibraryScreen } from "./helpers/library"
-import { panel } from "./helpers/note"
+import { rightSidePanel } from "./helpers/note"
 import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -103,8 +103,8 @@ test("画像のページの印刷は、画像を読み終えるまで印刷の�
   await home.getByRole("button", { name: "画像", exact: true }).dblclick()
   await page.getByRole("list", { name: "画像 の中身" }).getByRole("button", { name: "待つ", exact: true }).dblclick()
   await pickFromMenu(page, "印刷プレビュー")
-  await expect(panel(page)).toContainText("印刷プレビュー")
-  const print = panel(page).getByRole("button", { name: "印刷", exact: true })
+  await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
+  const print = rightSidePanel(page).getByRole("button", { name: "印刷", exact: true })
   await expect(page.locator("[data-sheet]")).toHaveCount(1)
   await expect(print).toBeDisabled()
   release()
