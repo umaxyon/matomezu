@@ -230,7 +230,7 @@ func (h *Hub) stopBeacon(e *hostEntrance) {
 	b := e.peers.beacon
 	e.peers.beacon = nil
 	e.peers.mu.Unlock()
-	e.status.WSLProxy, e.status.WSLProxyAddrs = "", nil
+	e.status.WSLProxy, e.status.WSLProxyAddrs, e.wslRecheck = "", nil, false
 	if b != nil {
 		go b.Close()
 	}
