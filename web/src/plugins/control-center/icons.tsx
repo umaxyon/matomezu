@@ -37,13 +37,6 @@ export const ClearIcon = () => (
   </LineIcon>
 )
 
-// ごみ箱（空室のワークルームを削除する）
-export const TrashIcon = () => (
-  <LineIcon size={16} stroke={1.7}>
-    <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" />
-  </LineIcon>
-)
-
 export const SearchIcon = () => (
   <LineIcon size={15}>
     <circle cx="10.5" cy="10.5" r="6" />

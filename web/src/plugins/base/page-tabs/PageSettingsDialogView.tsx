@@ -96,7 +96,7 @@ export function PageSettingsDialogView({ page: id, onClose, children, fields, dr
           PAGE_UPDATE.id,
           {
             title,
-            ...(changed ? { settings: settings.patch } : {}), // ページの設定の項目を持たないタイプは settings を受けない
+            ...(changed ? { settings: settings.args } : {}), // ページの設定の項目を持たないタイプは settings を受けない
             ...paper.patch,
             ...(fields ? { fields } : {}),
           },

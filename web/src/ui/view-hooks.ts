@@ -92,8 +92,13 @@ export function usePageById(id: string): ItemPage | typeof NO_PAGE {
   })
 }
 
-// 描くページのステージが開いている物の中の、ページ page のアイテム item（どの深さの子の形も。無いか、id が Id のアイテムでなければ NO_ITEM）
-export function useItem<Id extends ItemId>(page: string, item: string, id?: Id): PlacedOf<Id> | typeof NO_ITEM {
+// 描くページのステージが開いている物の中の、ページ page のアイテム item（どの深さの子の形も。無いか、id が Id のアイテムでなければ NO_ITEM）。
+// id には、同じダイアログで編集する何種類かのアイテムの id の並びも渡せる（並びのどれかのアイテムでなければ NO_ITEM）
+export function useItem<Id extends ItemId>(
+  page: string,
+  item: string,
+  id?: Id | readonly Id[],
+): PlacedOf<Id> | typeof NO_ITEM {
   const scope = useScope()
   return useMatomezuState(s => {
     const opened = openedOf(s, scope)
@@ -101,7 +106,8 @@ export function useItem<Id extends ItemId>(page: string, item: string, id?: Id):
     // ページのアイテムか、どの深さの子の形も
     const shape = p ? findShape(p, item) : NO_ITEM
     const found = p && (p.items?.find(i => i.id === item) ?? (shape === NO_ITEM ? undefined : shape.shape))
-    return found && (id === undefined || found.item === id) ? (found as unknown as PlacedOf<Id>) : NO_ITEM
+    const wanted = id === undefined || (typeof id === "string" ? [id] : id).some(i => i === found?.item)
+    return found && wanted ? (found as unknown as PlacedOf<Id>) : NO_ITEM
   })
 }
 
@@ -342,16 +348,21 @@ export function useUserSetting(id: string): unknown {
   return useMemo(() => userSetting(catalog, values, id), [catalog, values, id])
 }
 
+// ページかページのアノテーションが対象のアクションの id（usePerform で宛先のページを渡す物）
+export type PageActionId = { [K in ActionId]: TargetOf<K> extends PageTarget ? K : never }[ActionId]
+// usePerform が返す、アクションを行う関数: ページが対象のアクションは宛先のページ on を渡し、ほかのアクションは渡さない
+// （型引数のままの id でも、ページが対象のアクションだと言えれば on を渡せるよう、2 つの呼び方に分ける）
+export interface PerformInStage {
+  <Id extends PageActionId>(action: Id, args: ArgsOf<Id>, on: { page: string }): Performed<Id>
+  <Id extends Exclude<ActionId, PageActionId>>(action: Id, args: ArgsOf<Id>): Performed<Id>
+}
+
 // 向け先のステージが開いているステージエントリ（ブックか、ブックの外のページ・バインダ）にアクションを行う関数（ブック・ページ・アノテーションが対象でないアクションは、ブックを渡さずに行う）。データを変える入口はこれだけ。
 // ページとページのアノテーションが対象のアクションは、宛先のページを on に渡す（開いているブックのページか、開いているブックの外のページだけ。ほかのページなら no-page を返す）。
 // ブックが対象のアクションは、ブックかブックの外のバインダを開いたステージから、その id を宛先に行う（ブックにだけ行えるアクションをブックの外のバインダに行えば、perform が断る）。ブックの外のページを開いたステージからは行わず、no-book を返す。
 // 向け先が無い所（ステージの外で見るだけに描くページの中）からは行わず、no-book を返す。
 // 印刷プレビューの間のステージからは、ブックを変えるアクションを行わず print-preview を返す（core/stage.ts の stageBlocks）
-export function usePerform(): <Id extends ActionId>(
-  action: Id,
-  args: ArgsOf<Id>,
-  ...on: TargetOf<Id> extends PageTarget ? [on: { page: string }] : []
-) => Performed<Id> {
+export function usePerform(): PerformInStage {
   const at = useAt()
   const read = useReadState()
   const { perform } = useStoreActions()
