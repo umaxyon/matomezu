@@ -4,6 +4,7 @@
 
 export { MAIL_LETTER, MAIL_REMOVE, MAIL_SEEN, MAIL_SEND, MAIL_VISITED } from "./actions"
 export { IMAGE_VIEW_DIALOG, OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
+export { INBOX_AI, INBOX_SECTION, INBOX_SECTION_CHECK, INBOX_USER } from "./inbox-section"
 export {
   MAIL_RECEIVE,
   OUTBOX_LETTER,

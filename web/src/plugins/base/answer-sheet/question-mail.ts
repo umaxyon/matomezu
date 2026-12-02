@@ -2,6 +2,7 @@
 // 答えている途中の間は、利用者の答えを待つ（awaitsUser）。状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートを読んで決める（questionMailState）
 import { z } from "zod"
 import { kit } from "../kit"
+import { INBOX_SECTION } from "../mail/inbox-section"
 import type { Mail } from "../mail/mail"
 import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
@@ -11,12 +12,22 @@ const QuestionMailSchema = z.strictObject({
 })
 export type QuestionMailProps = z.output<typeof QuestionMailSchema>
 
+// 受信トレイの区分「質問」: クエスチョン郵便だけが入る
+export const INBOX_QUESTION = kit.defineEnumValue({
+  id: "inbox-question",
+  enum: INBOX_SECTION.id,
+  title: "Questions",
+  aiDescription: "Question mail: the questions an AI asked the user with an answer sheet.",
+  data: {},
+})
+
 export const QUESTION_MAIL = kit.defineMail({
   id: "question-mail",
   title: "Mail question",
   aiDescription:
     "A question mail: it comes to the user by itself when an answer sheet is opened (answer-sheet-open), pointing at the first page of the question. You do not send it.",
   props: QuestionMailSchema,
+  inboxSection: INBOX_QUESTION.id,
   aiBrief: (p: QuestionMailProps) => p.title,
   // 郵便箱の題は、クエスチョンの名前
   shown: { title: (p: QuestionMailProps) => p.title },

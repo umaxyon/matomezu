@@ -34,6 +34,7 @@ export const WARNINGS = {
   W033: "the library: the unreadable things could not be moved to or back from the unreadable folder ({reason}); while unreadable things stay in the library, actions on the library are refused",
   W034: "follow step of plugin {plugin}: what it watches, {kind}, is not in the catalog (not used)",
   W035: "added plugin in {dir}: it could not be read when the host started, so it is not added ({reason})",
+  W036: "mail {mail}: inboxSection names {section}, which is not an inbox section in the catalog (its mail goes in the section of its sender)",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS
