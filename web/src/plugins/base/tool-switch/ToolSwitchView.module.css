@@ -1,4 +1,5 @@
-/* 道具の切り替えのボタン。手前の絵の下に薄い色の丸を敷く（奥の控えより前、手前の絵より後ろ） */
+/* 道具の切り替えのボタン。手前の絵の下に強調の色の丸を敷く（奥の控えより前、手前の絵より後ろ）。
+   ステージの地はスキンと別の色（白い紙など）なので、丸は塗りつぶし、手前の絵は丸の上の色で描く */
 .wheel {
   position: relative;
   flex: none;
@@ -27,7 +28,8 @@
   height: 26px;
   margin: -13px 0 0 -13px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--skin-accent) 42%, transparent);
+  background: var(--skin-accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
   z-index: 6;
   pointer-events: none;
 }
@@ -51,6 +53,9 @@
   height: 2px;
   background: currentColor;
   transform: rotate(-45deg);
+}
+.icon[data-front="true"] {
+  color: var(--skin-on-accent);
 }
 .icon svg {
   width: 18px;
