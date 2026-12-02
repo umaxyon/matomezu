@@ -111,7 +111,7 @@ function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assis
     props: {
       ref: el,
       // ボタンの幅だけ、右の内側を空ける（字がボタンの下に入らない）
-      style: count > 0 ? { ...given.style, paddingInlineEnd: padEnd.current + width } : given.style,
+      style: count > 0 ? { ...given.style, paddingInlineEnd: padEnd.current + width + INSET } : given.style,
       onFocus: (e: FocusEvent<E>) => {
         if (!assist.focused) padEnd.current = Number.parseFloat(getComputedStyle(e.currentTarget).paddingInlineEnd) || 0
         assist.onFocus(e)
@@ -153,23 +153,49 @@ function useAssistedField<E extends FieldElement>(ref: Ref<E> | undefined, assis
 
 // 補助を開くボタン 1 つの幅（px）
 const BUTTON_WIDTH = 20
+// ボタンの並びと、入力Form の右の端（複数行なら上の端も）とのすき間（px）
+const INSET = 4
+// ボタンの並びの高さ（px）
+const BUTTONS_HEIGHT = 20
 
-// 入力Form の中の、枠とスクロールバーを除いた右の端と上の端（画面の上の位置）
+// ボタンの並びを置く所（画面の上の位置）: 入力Form の中の、枠とスクロールバーを除いた右の端から INSET 内側。
+// 1 行の入力Form は縦の真ん中、複数行は上の端から INSET 下
 const placeOf = (field: HTMLElement) => {
   const r = field.getBoundingClientRect()
-  return { right: r.left + field.clientLeft + field.clientWidth, top: r.top + field.clientTop, height: r.height }
+  const top = r.top + field.clientTop
+  return {
+    right: r.left + field.clientLeft + field.clientWidth - INSET,
+    top: field instanceof HTMLTextAreaElement ? top + INSET : top + (field.clientHeight - BUTTONS_HEIGHT) / 2,
+  }
 }
+const samePlace = (a: ReturnType<typeof placeOf>, b: ReturnType<typeof placeOf>) =>
+  a.right === b.right && a.top === b.top
 
-// 補助を開くボタンの並び（幅 width）: 入力Form の右の端の内側（スクロールバーの左。上寄せ）に、窓の上に重ねて出す。その入力Form の補助と名乗る
+// 補助を開くボタンの並び（幅 width）: 入力Form の右の端の内側（スクロールバーの左）に、窓の上に重ねて出す。その入力Form の補助と名乗る。
+// 入力Form とダイアログの大きさが変わったとき・スクロールと窓の大きさが変わったときに測り直す
 function AssistButtons({ target, width, children }: { target: TextTarget; width: number; children: ReactNode }) {
   const field = target.element
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(() => placeOf(field))
   useLayoutEffect(() => {
-    const move = () => setAt(placeOf(field))
+    const move = () => {
+      // 置く所は、層の原点からの位置。層（ダイアログ）が transform・translate などを持つと、窓に固定して置く物はその層を基準に置かれる。
+      // 原点は、置いた並びの窓の上の位置と style の差で測る
+      const el = box.current
+      const r = el?.getBoundingClientRect()
+      const origin =
+        el && r
+          ? { x: r.left - Number.parseFloat(el.style.left), y: r.top - Number.parseFloat(el.style.top) }
+          : { x: 0, y: 0 }
+      const p = placeOf(field)
+      const next = { right: p.right - origin.x, top: p.top - origin.y }
+      setAt(now => (samePlace(now, next) ? now : next))
+    }
     move()
     const observer = new ResizeObserver(move)
     observer.observe(field)
+    const layer = field.closest("dialog")
+    if (layer) observer.observe(layer)
     window.addEventListener("scroll", move, true)
     window.addEventListener("resize", move)
     const unbind = box.current ? bindAssistArea(box.current, target.key) : undefined
@@ -184,7 +210,7 @@ function AssistButtons({ target, width, children }: { target: TextTarget; width:
     <div
       ref={box}
       className={styles.buttons}
-      style={{ left: at.right - width, top: at.top, width, height: Math.min(at.height, 28) }}
+      style={{ left: at.right - width, top: at.top, width, height: BUTTONS_HEIGHT }}
     >
       {children}
     </div>,
