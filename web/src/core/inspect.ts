@@ -257,7 +257,9 @@ function typesAt(
 // 答え answer を決めたのが、所のステップ（ページのタイプとアクションの付く先）か
 export const decidedByPlace = (answer: Inspected<boolean>): boolean =>
   answer.decidedBy?.source === "pageType" ||
-  (answer.decidedBy?.source === "action" && answer.decidedBy.field !== "userOnly")
+  (answer.decidedBy?.source === "action" &&
+    answer.decidedBy.field !== "userOnly" &&
+    answer.decidedBy.field !== "visitorLocal")
 
 // 認可ステップへの行う前の問い: ページ・アノテーションが対象で、宛先のページが分かっていれば、そのページと、入れているフォルダの列で問う。
 // ほかは、ブックで問う
@@ -381,31 +383,31 @@ function action(
           : []
   if (isInStageEntry(def.target))
     return book
-      ? decide([known, userOnly, visitorLocal, participation, ...permitted, ...placeSteps(catalog, def, book, where)])
+      ? decide([known, visitorLocal, userOnly, participation, ...permitted, ...placeSteps(catalog, def, book, where)])
       : page
         ? decide([
             known,
-            userOnly,
             visitorLocal,
+            userOnly,
             participation,
             ...permitted,
             ...typeSteps(def, pageType(catalog, page.page.type)),
           ])
-        : decide([known, userOnly, visitorLocal, participation])
+        : decide([known, visitorLocal, userOnly, participation])
   const center = controlCenter === NO_CONTROL_CENTER ? undefined : catalog.controlCenters.get(controlCenter)
   if (!center)
     return decide([
       known,
-      userOnly,
       visitorLocal,
+      userOnly,
       participation,
       { from: { source: "controlCenter", id: null }, value: false },
     ])
   const items = userSettingSteps(catalog, def.target === "settings" ? (settings ?? []) : [], q.actor, center)
   return decide([
     known,
-    userOnly,
     visitorLocal,
+    userOnly,
     participation,
     ...items.userOnly,
     ...permitted,

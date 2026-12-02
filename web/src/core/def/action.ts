@@ -574,7 +574,7 @@ export interface ActionDef<
   receives?: T extends SubjectId ? Receives : never
   // レシーバーに送ってよいプラグイン（ReceivesFrom。省けば own）。receives を書いたアクションだけが書ける
   receivesFrom?: T extends SubjectId ? ReceivesFrom : never
-  // 画面の窓を開いて常駐につながったときに、その窓が利用者として 1 度行う。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
+  // 画面の窓を開いて常駐につながったときに、その窓の行う者として 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null
   // "runs" なら、印刷プレビューの間のステージからも行える（印刷プレビューの見せ方の設定を変えるアクションなど。無ければ、ブック・ページ・アノテーションが対象なら止める。core/stage.ts の stageBlocks）

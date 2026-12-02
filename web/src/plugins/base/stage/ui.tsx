@@ -5,6 +5,7 @@ import { kit } from "../kit"
 import { REFERENCE_CONTEXT } from "../page-tabs"
 import { ReferenceLayer } from "../references/ReferenceLayer"
 import { StandLayer } from "../stand/anchors"
+import { VisitorChip } from "../visitor/VisitorMarks"
 import { BOOK_LAYERS, SHEET_LAYERS, STAGE_BODY } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { BackgroundBand, BackgroundButton, BackgroundPrintControl } from "./BackgroundParts"
@@ -59,6 +60,12 @@ export const FOOTER_CLOSE_BUTTON = defineWidget({
   id: kit.name("footer-close-button"),
   slots: STAGE_SLOTS,
   view: FooterCloseButton,
+})
+// ビジターの窓の札（利用者の窓では何も描かない）
+export const VISITOR_CHIP = defineWidget({
+  id: kit.name("visitor-chip"),
+  slots: STAGE_SLOTS,
+  view: VisitorChip,
 })
 export const FOOTER_WIDEN_BUTTON = defineWidget({
   id: kit.name("footer-widen-button"),

@@ -91,14 +91,14 @@ func (e *Engine) VisitorSettings(settings json.RawMessage) (out json.RawMessage,
 	return json.RawMessage(e.visitorSet(string(settings))), nil
 }
 
-// VisitorShown は、今の機能台帳のうち、ビジターの窓に見せると名乗った物
+// VisitorShown は、常駐がビジターの窓に渡す前に削るのに使う物
 type VisitorShown struct {
-	Backyards   []string `json:"backyards"`   // 中を見せるバックヤードの定義の id
+	Hidden      []string `json:"hidden"`      // ビジターの窓に見せない書庫の id（中を見せると名乗らないバックヤードの行と、そこからゴミ箱か読めない物のフォルダへ移った物）
 	Annotations []string `json:"annotations"` // 見せるアノテーションの種類の id
 }
 
-// VisitorShown は、今の機能台帳の、ビジターの窓に見せると名乗った物
-func (e *Engine) VisitorShown() (shown VisitorShown, err error) {
+// VisitorShown は、一番上のフォルダの行 rows（バックヤード・ゴミ箱・読めない物のフォルダ）と今の機能台帳から決めた、ビジターの窓に渡す前に削るのに使う物
+func (e *Engine) VisitorShown(rows []json.RawMessage) (shown VisitorShown, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	defer func() {
@@ -106,7 +106,11 @@ func (e *Engine) VisitorShown() (shown VisitorShown, err error) {
 			err = fmt.Errorf("engine: %v", r)
 		}
 	}()
-	err = json.Unmarshal([]byte(e.visitorShown()), &shown)
+	in, err := json.Marshal(rows)
+	if err != nil {
+		return shown, err
+	}
+	err = json.Unmarshal([]byte(e.visitorShown(string(in))), &shown)
 	return shown, err
 }
 

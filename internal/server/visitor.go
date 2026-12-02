@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 
@@ -57,6 +58,8 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 			v = h.visitorRecords(v)
 		case "counters":
 			v = h.visitorCounters(v)
+		case "unreadableBooks":
+			v = h.visitorUnreadable(v)
 		}
 		if v == nil {
 			fmt.Fprintln(os.Stderr, stamp(), "left out", k, "for visitor windows")
@@ -67,15 +70,28 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 	return out
 }
 
-// loadVisitorShown は、ビジターの窓に見せると名乗った物を、今の機能台帳から読み直す（読めなければ、どのバックヤードの中もアノテーションも見せない。h.mu を持って呼ぶ）
+// hidesFromVisitors は、役 role の行が、ビジターの窓に見せない物を決める行（バックヤード・ゴミ箱・読めない物のフォルダ）か
+func hidesFromVisitors(role string) bool {
+	return role == storage.RoleBackyard || role == storage.RoleTrash || role == storage.RoleUnreadable
+}
+
+// loadVisitorShown は、ビジターの窓に見せない書庫の id と見せるアノテーションの種類を、一番上のフォルダの行と今の機能台帳から決め直す
+// （決められなければ、どのバックヤード・ゴミ箱・読めない物のフォルダの中も、どのアノテーションも見せない。h.mu を持って呼ぶ）
 func (h *Hub) loadVisitorShown() error {
-	h.visitorBackyards, h.visitorNotes = map[string]bool{}, map[string]bool{}
-	shown, err := h.engine.VisitorShown()
+	h.visitorHidden, h.visitorNotes = nil, map[string]bool{}
+	rows := []json.RawMessage{}
+	for _, id := range slices.Sorted(maps.Keys(h.folders)) {
+		if f := h.folders[id]; hidesFromVisitors(f.role) {
+			rows = append(rows, f.body)
+		}
+	}
+	shown, err := h.engine.VisitorShown(rows)
 	if err != nil {
 		return err
 	}
-	for _, b := range shown.Backyards {
-		h.visitorBackyards[b] = true
+	h.visitorHidden = make(map[string]bool, len(shown.Hidden))
+	for _, id := range shown.Hidden {
+		h.visitorHidden[id] = true
 	}
 	for _, a := range shown.Annotations {
 		h.visitorNotes[a] = true
@@ -83,10 +99,15 @@ func (h *Hub) loadVisitorShown() error {
 	return nil
 }
 
-// visitorSees は、エントリかフォルダ id を、ビジターの窓に見せるか: それ自身と上のフォルダに、中を見せると名乗らないバックヤード（定義の無い物も）が無いか（h.mu を持って呼ぶ）
+// visitorSees は、エントリかフォルダ id を、ビジターの窓に見せるか: それ自身と上のフォルダが、見せないと決めた物でないか
+// （決められていなければ、バックヤード・ゴミ箱・読めない物のフォルダの中は見せない。h.mu を持って呼ぶ）
 func (h *Hub) visitorSees(id string) bool {
 	for _, at := range append([]string{id}, h.foldersAbove(id)...) {
-		if f, ok := h.folders[at]; ok && f.role == storage.RoleBackyard && !h.visitorBackyards[f.backyard] {
+		if h.visitorHidden == nil {
+			if f, ok := h.folders[at]; ok && hidesFromVisitors(f.role) {
+				return false
+			}
+		} else if h.visitorHidden[at] {
 			return false
 		}
 	}
@@ -104,26 +125,83 @@ func (h *Hub) broadcastAllAbout(id, name string, v any) {
 }
 
 // visitorRows は、ページかフォルダの行（読み物の storage.Page・storage.Folder の並びか、知らせの {id, page か folder, version} の並び）の、ビジターの窓に渡す物。
-// 読み物は見せない行を除き、知らせは見せない行を消した知らせにする（見せない所へ移った行も、窓から消える。ほかの形なら nil。h.mu を持って呼ぶ）
+// 見せない行は除く。ただし、前にビジターの窓に渡した行（visitorHanded）が見せない所へ移ったか消えたなら、消した知らせにする（窓から消える）。
+// ゴミ箱と読めない物のフォルダの行は、並びから見せない物を除く（ほかの形なら nil。h.mu を持って呼ぶ）
 func (h *Hub) visitorRows(v any) any {
 	switch rows := v.(type) {
 	case []storage.Page:
-		return slices.DeleteFunc(slices.Clone(rows), func(p storage.Page) bool { return !h.visitorSees(p.ID) })
+		out := slices.DeleteFunc(slices.Clone(rows), func(p storage.Page) bool { return !h.visitorSees(p.ID) })
+		for _, p := range out {
+			h.visitorHanded[p.ID] = true
+		}
+		return out
 	case []storage.Folder:
-		return slices.DeleteFunc(slices.Clone(rows), func(f storage.Folder) bool { return !h.visitorSees(f.ID) })
+		out := []storage.Folder{}
+		for _, f := range rows {
+			if h.visitorSees(f.ID) {
+				h.visitorHanded[f.ID] = true
+				out = append(out, storage.Folder{ID: f.ID, Body: h.visitorLineup(f.Body), Version: f.Version})
+			}
+		}
+		return out
 	case []map[string]any:
 		out := make([]map[string]any, 0, len(rows))
 		for _, r := range rows {
 			id, _ := r["id"].(string)
-			if removed, _ := r["removed"].(bool); removed || h.visitorSees(id) {
+			removed, _ := r["removed"].(bool)
+			switch {
+			case !removed && h.visitorSees(id):
+				h.visitorHanded[id] = true
+				if body, ok := r["folder"].(json.RawMessage); ok {
+					r = map[string]any{"id": id, "folder": h.visitorLineup(body), "version": r["version"]}
+				}
 				out = append(out, r)
-				continue
+			case h.visitorHanded[id]:
+				delete(h.visitorHanded, id)
+				out = append(out, map[string]any{"id": id, "removed": true, "version": r["version"]})
 			}
-			out = append(out, map[string]any{"id": id, "removed": true, "version": r["version"]})
 		}
 		return out
 	}
 	return nil
+}
+
+// visitorLineup は、ゴミ箱か読めない物のフォルダの行 body の、並びから見せない物を除いた行（ほかの役の行と、読めない行はそのまま。h.mu を持って呼ぶ）
+func (h *Hub) visitorLineup(body json.RawMessage) json.RawMessage {
+	role := storage.RoleOf(body)
+	if role != storage.RoleTrash && role != storage.RoleUnreadable {
+		return body
+	}
+	var fields map[string]json.RawMessage
+	var lineup []json.RawMessage
+	if json.Unmarshal(body, &fields) != nil || json.Unmarshal(fields["lineup"], &lineup) != nil {
+		return body
+	}
+	shown := slices.DeleteFunc(slices.Clone(lineup), func(e json.RawMessage) bool {
+		_, id, ok := entryRef(role, e)
+		return !ok || !h.visitorSees(id)
+	})
+	if len(shown) == len(lineup) {
+		return body
+	}
+	fields["lineup"], _ = json.Marshal(shown)
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+// visitorUnreadable は、読めないブックの warning の並び（unreadableBooks）のうち、ビジターの窓に見せるブック（params の book）の物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorUnreadable(v any) any {
+	list, ok := v.([]map[string]any)
+	if !ok {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(list), func(w map[string]any) bool {
+		params, _ := w["params"].(map[string]string)
+		return !h.visitorSees(params["book"])
+	})
 }
 
 // visitorIDs は、id の並びのうち、ビジターの窓に見せる物（ほかの形なら nil。h.mu を持って呼ぶ）

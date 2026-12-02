@@ -90,6 +90,7 @@ import {
   REFERENCE_LAYER,
   STAGE_ICONS,
   STAND_LAYER,
+  VISITOR_CHIP,
 } from "./stage/ui"
 import { STARTUP_ERROR } from "./startup-error/ui"
 import { STOPPED_MARK } from "./stopped-mark/ui"
@@ -459,6 +460,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PAGE_TABS,
     PAGE_LIST,
     FOOTER_CLOSE_BUTTON,
+    VISITOR_CHIP,
     FOOTER_WIDEN_BUTTON,
     GENERAL_CATEGORY,
     KEYS_CATEGORY,
@@ -600,6 +602,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-list": typeof PAGE_LIST
     "@matomezu/base:footer-close-button": typeof FOOTER_CLOSE_BUTTON
     "@matomezu/base:footer-widen-button": typeof FOOTER_WIDEN_BUTTON
+    "@matomezu/base:visitor-chip": typeof VISITOR_CHIP
     "@matomezu/base:settings-general": typeof GENERAL_CATEGORY
     "@matomezu/base:settings-keys": typeof KEYS_CATEGORY
     "@matomezu/base:settings-plugins": typeof PLUGINS_CATEGORY

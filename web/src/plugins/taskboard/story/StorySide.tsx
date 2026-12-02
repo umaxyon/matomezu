@@ -42,8 +42,8 @@ export function StorySide({
   const { refused, check: done } = useStoryRefusal()
   const on = { record: story.id }
   const canUpdate = useAllowedOn(STORY_UPDATE.id, {}, on).ok
-  const canSwitch = useAllowedOn(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on).ok
-  const canRemove = useAllowedOn(STORY_REMOVE.id, {}, on).ok
+  const switching = useAllowedOn(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on)
+  const removing = useAllowedOn(STORY_REMOVE.id, {}, on)
 
   // 入力していない入力Formは、レコードの今の値にそろえる
   useEffect(() => {
@@ -84,13 +84,16 @@ export function StorySide({
     <aside className={styles.side} aria-label={t("Story")}>
       <div className={styles.sideHead}>
         <span className={styles.sideLabel}>{storyLabel(project.storyPrefix, story.number)}</span>
-        <ActionButton
-          pressed={story.closed}
-          disabled={!canSwitch}
-          onClick={() => done(actions.perform(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on))}
-        >
-          {t("Done")}
-        </ActionButton>
+        {/* ビジターの窓では、完了の切り替えも消すボタンも出さない */}
+        {switching.ok || !switching.hidden ? (
+          <ActionButton
+            pressed={story.closed}
+            disabled={!switching.ok}
+            onClick={() => done(actions.perform(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on))}
+          >
+            {t("Done")}
+          </ActionButton>
+        ) : null}
       </div>
       <Field label={t("Story name")}>
         {id => (
@@ -120,9 +123,11 @@ export function StorySide({
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
         <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton>
-        <ActionButton danger disabled={!canRemove} onClick={() => done(actions.perform(STORY_REMOVE.id, {}, on))}>
-          {t("Remove the story")}
-        </ActionButton>
+        {removing.ok || !removing.hidden ? (
+          <ActionButton danger disabled={!removing.ok} onClick={() => done(actions.perform(STORY_REMOVE.id, {}, on))}>
+            {t("Remove the story")}
+          </ActionButton>
+        ) : null}
       </div>
     </aside>
   )

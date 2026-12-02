@@ -32,8 +32,6 @@ type folderRow struct {
 	role    string
 	entries []string
 	refs    []string // ブックの並びの参照エントリが指す物の id（並びの順）
-	// backyard は、バックヤードの行の印（その定義の id。ほかの役の行は空）
-	backyard string
 }
 
 // isBook は、フォルダの行がブックか（storage.IsBookRole）
@@ -69,14 +67,6 @@ func entryRef(role string, entry json.RawMessage) (kind, id string, ok bool) {
 // newFolderRow は、フォルダの本文 body を覚える形にする
 func newFolderRow(body json.RawMessage, version int64) folderRow {
 	f := folderRow{row: row{body: body, version: version}, role: storage.RoleOf(body)}
-	if f.role == storage.RoleBackyard {
-		var yard struct {
-			Backyard string `json:"backyard"`
-		}
-		if json.Unmarshal(body, &yard) == nil {
-			f.backyard = yard.Backyard
-		}
-	}
 	for _, e := range lineupOf(body) {
 		if _, id, ok := entryRef(f.role, e); ok {
 			f.entries = append(f.entries, id)

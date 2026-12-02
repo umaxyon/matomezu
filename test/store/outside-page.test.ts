@@ -1,4 +1,4 @@
-import { USER } from "../../web/src/core/actor"
+import { USER, VISITOR } from "../../web/src/core/actor"
 // ブックの外のページを窓に出す（store の showOutsidePageStage）: 開く・そのページを変える・よその変更でゴミ箱に入ると閉じる
 
 import { expect, test } from "bun:test"
@@ -202,6 +202,24 @@ test("ロックしたブックの外のページでは、行うアクション�
   store.actions.perform("@matomezu/base:page-lock", {}, { page: "o1" })
   await Promise.resolve()
   expect(usable()).toBe(false)
+})
+
+test("ビジターの窓では、行うアクションにビジターの行えるアクション（visitorLocal）の無い道具は使えない（鳥の道具も）", () => {
+  const store = withOutside()
+  const stage = store.actions.showOutsidePageStage("o1")
+  const state = store.state.getState()
+  const on = askedOutermostOf(state, stageIn(state.window, stage)?.opened) ?? null
+  const catalog = store.catalog.core
+  const tools = [...catalog.tools.values()]
+  expect(tools.map(t => t.id)).toContain("@matomezu/base:bird")
+  for (const tool of tools) {
+    const performs = tool.performs ?? []
+    const local = performs.length === 0 || performs.some(a => catalog.actions.get(a)?.visitorLocal === true)
+    expect([tool.id, toolUsable(catalog, tool.id, on, "o1", sourceOf(state.records), VISITOR)]).toEqual([
+      tool.id,
+      local,
+    ])
+  }
 })
 
 test("ブックを開いているステージに、ブックの外のページを開ける。開けるブックの外のページでない・窓に無いステージなら何もしない", () => {

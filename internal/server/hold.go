@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 )
 
@@ -31,6 +32,9 @@ func (h *Hub) Hold(id string, entries []string) (pages []map[string]any, ok bool
 	for _, page := range slices.Sorted(maps.Keys(h.pages)) {
 		if h.holds(c, page) && (window || h.visitorSees(page)) {
 			r := h.pages[page]
+			if !window {
+				h.visitorHanded[page] = true
+			}
 			pages = append(pages, map[string]any{"id": page, "page": r.body, "version": r.version})
 		}
 	}
@@ -107,8 +111,19 @@ func (h *Hub) pageMeta(id string, body json.RawMessage) json.RawMessage {
 	return meta
 }
 
+// nothingIn は、知らせ event の項目が、どれも空の並びか表か
+func nothingIn(event map[string]any) bool {
+	for _, v := range event {
+		r := reflect.ValueOf(v)
+		if (r.Kind() != reflect.Slice && r.Kind() != reflect.Map) || r.Len() != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // broadcastChanged は、changed の知らせ event を、つながりごとに、中身を持たないページをページメタだけにして送る。
-// ビジターの窓には、ビジターの窓に送る物だけにして送る（visitor.go。h.mu を持って呼ぶ）
+// ビジターの窓には、ビジターの窓に送る物だけにして送る（visitor.go。送る物が残らなければ送らない。h.mu を持って呼ぶ）
 func (h *Hub) broadcastChanged(event map[string]any) {
 	var forVisitor map[string]any
 	for id, c := range h.conns {
@@ -116,6 +131,9 @@ func (h *Hub) broadcastChanged(event map[string]any) {
 		if _, window := h.clients[id]; !window {
 			if forVisitor == nil {
 				forVisitor = h.changedForVisitor(event)
+			}
+			if nothingIn(forVisitor) {
+				continue
 			}
 			from = forVisitor
 		}

@@ -73,7 +73,7 @@ type Engine struct {
 	lines         func(string) string
 	settings      func(string) string
 	visitorSet    func(string) string
-	visitorShown  func() string
+	visitorShown  func(string) string
 	notes         func(string) string
 	without       func(string, string) string
 	talk          func() string

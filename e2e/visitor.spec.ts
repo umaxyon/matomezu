@@ -16,7 +16,14 @@ test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、
 
   const v = await newVisitorPage()
   await v.goto(bookScreenUrl("b1", "p1"))
-  await expect(v.getByText("ビジター（見るだけ）")).toBeVisible()
+  // 札は下の行の右端、「□」のすぐ左
+  const chip = v.locator("[data-visitor-chip]")
+  await expect(chip).toHaveText("ビジター（見るだけ）")
+  const chipBox = await chip.boundingBox()
+  const widenBox = await v.locator("[data-footer-widen]").boundingBox()
+  const gap = widenBox!.x - (chipBox!.x + chipBox!.width)
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThan(24)
   const box = items(v).filter({ hasText: "受注" })
   await expect(box).toBeVisible()
 
