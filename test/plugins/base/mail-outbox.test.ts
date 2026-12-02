@@ -2,11 +2,13 @@
 // このレシーバーは、そのホストの利用者が送った 1 通を手紙の郵便にし（送り手のホスト fromHost）、ほかへは何も送らない（留守受けレシーバーなので）
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
+import { assetsInUse } from "../../../web/src/core/assets"
 import type { Received } from "../../../web/src/core/def/action"
 import { unattendedReceivers } from "../../../web/src/core/hosts"
 import { performIn } from "../../../web/src/core/perform-world"
+import { NO_SETTINGS } from "../../../web/src/core/settings"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { OUTBOX_SENT_MAX } from "../../../web/src/plugins/base/mail/letter-outbox"
+import { OUTBOX_SENT_MAX } from "../../../web/src/plugins/base/mail/outbox-letter"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, newStore } from "../../support"
 
@@ -125,8 +127,26 @@ test("郵便を受けるレシーバーは、ペアリングしたホストの�
 test("郵便を受けるレシーバーは、留守受けレシーバー。手紙の郵便とレターは、添えた画像を指す", () => {
   expect(unattendedReceivers(CORE_CATALOG)).toEqual([RECEIVE])
   const mailDef = CORE_CATALOG.subjects.get(MAIL)!
-  expect(mailDef.assetsOf?.({ mail: "@matomezu/base:letter", props: { images: [IMAGE] } })).toEqual([IMAGE])
-  expect(CORE_CATALOG.subjects.get(OUTBOX)!.assetsOf?.({ images: [IMAGE] })).toEqual([IMAGE])
+  const letter = { mail: "@matomezu/base:letter", props: { title: "t", body: "", images: [IMAGE] } }
+  expect(mailDef.assetsOf?.(letter, CORE_CATALOG)).toEqual([IMAGE])
+  expect(CORE_CATALOG.subjects.get(OUTBOX)!.assetsOf?.({ images: [IMAGE] }, CORE_CATALOG)).toEqual([IMAGE])
+})
+
+test("郵便が添えた画像は、どの種類でも種類の shown が答えた物を残す。機能台帳に無い種類の郵便があれば、数えきれていない（消さない）", () => {
+  const letterDef = CORE_CATALOG.mails.get("@matomezu/base:letter")!
+  const PHOTO = "@ex/p:photo"
+  const photo = {
+    ...letterDef,
+    id: PHOTO,
+    shown: { title: () => "p", images: (p: { images?: string[] }) => p.images ?? [] },
+  }
+  const catalog = { ...CORE_CATALOG, mails: new Map([...CORE_CATALOG.mails, [PHOTO, photo]]) }
+  const mail = (id: string, kind: string) => ({ id, mail: kind, props: { title: "t", body: "", images: [IMAGE] } })
+  expect(assetsInUse(catalog, [], NO_SETTINGS, { [MAIL]: { m1: mail("m1", PHOTO) } })).toEqual({
+    ids: [IMAGE],
+    sure: true,
+  })
+  expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, { [MAIL]: { m1: mail("m1", PHOTO) } }).sure).toBe(false)
 })
 
 test("送ったレターは OUTBOX_SENT_MAX 通まで残し、超えたら古い「送った」から消す。下書きは消さない", () => {

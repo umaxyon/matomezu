@@ -7,9 +7,9 @@ import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { freshId } from "../utils/ids"
 import { keyRowsIn } from "../utils/key-rows"
-import { letterImagesOf } from "./letter-images"
 import { checkMail, isRecordPlace, MAIL_ORDER_SCOPE, type Mail, MailSchema, mailsInOrder } from "./mail"
 import { ticketsOnRemoved } from "./removed"
+import { shownImagesOf } from "./shown"
 
 // 郵便のレコードの種類。AI は read_records で読む: 一覧は新しい順に 20 通（題と、種類・送り手・送り手が AI か人か・届いた時点・行き先・既読の 2 つ）、中身（props）は id を指して読む
 export const MAIL = kit.defineSubject({
@@ -21,8 +21,8 @@ export const MAIL = kit.defineSubject({
   record: MailSchema,
   // 郵便の種類が機能台帳にあり、その形にも合うか
   check: (record, catalog) => checkMail(catalog, record),
-  // 手紙が添えた画像（郵便を消せば、ほかから指されない画像は次の起動で消える）
-  assetsOf: letterImagesOf,
+  // 郵便が添えた画像（種類の shown が答える。郵便を消せば、ほかから指されない画像は次の起動で消える）
+  assetsOf: (record, catalog) => shownImagesOf(catalog, record),
   // 届いた順の番号、利用者が見た時点（見ていなければ無い）、行き先を見た時点（見ていなければ無い）、行き先のブックかレコードの id（行き先が無ければ無い）
   keys: {
     order: { type: "number", of: m => m.order },

@@ -16,10 +16,10 @@ import { kit } from "../kit"
 import { AvatarView } from "../settings/AvatarView"
 import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
-import { LetterImages } from "./LetterImages"
-import { OUTBOX_LETTER, OUTBOX_LETTER_KEEP, OUTBOX_LETTER_SEND, type OutboxLetter } from "./letter-outbox"
+import { ImageThumbs } from "./ImageThumbs"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 import styles from "./OutboxLetterWrite.module.css"
+import { OUTBOX_LETTER, OUTBOX_LETTER_KEEP, OUTBOX_LETTER_SEND, type OutboxLetter } from "./outbox-letter"
 
 const AVATAR = 18
 const FORM = "outbox-letter-write-form"
@@ -203,7 +203,7 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
           >
             <span className={styles.imagesTitle}>{t("Images (paste, drop or choose a file)")}</span>
             <div className={styles.imagesRow}>
-              <LetterImages images={images} onRemove={id => setImages(now => now.filter(i => i !== id))} />
+              <ImageThumbs images={images} onRemove={id => setImages(now => now.filter(i => i !== id))} />
               {images.length + putting < LETTER_IMAGES_MAX && (
                 <button type="button" className={styles.add} onClick={() => choose.current?.click()}>
                   {putting > 0 ? t("Adding…") : t("+ Add an image")}

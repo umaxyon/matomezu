@@ -124,8 +124,8 @@ export interface SubjectDef<
   writableBy?: readonly string[]
   numbered?: true // レコードに番号を振る種類。アクションは ctx.number(区切り)（writes に書いたアクションは ctx.numberOf(種類, 区切り)）で次の番号を受け取る（常駐が決める。区切りごとに連番で、使い回さない）
   // レコード 1 件が指すアセットの id（レコードがアセットを指す種類だけが書く。追加プラグインの種類も持てる。core/assets.ts）。
-  // 常駐が、指されないアセットを消すのに数える。レコードの形は読む前に確かめない（形の合わないレコードは投げてよい）
-  assetsOf?(record: unknown): readonly string[]
+  // 常駐が、指されないアセットを消すのに数える。レコードの形は読む前に確かめない（形の合わないレコードは投げてよい）。catalog は今の機能台帳
+  assetsOf?(record: unknown, catalog: CoreCatalog): readonly string[]
 }
 
 // AI に見せる種類か（aiBrief を書いた種類。read_records の一覧・アクションの一覧・断りの直し方に出す）
