@@ -17,7 +17,7 @@ import { freshId } from "../utils/ids"
 import { hasOpenedPage } from "../utils/opened-page"
 import { refusalMessage } from "../utils/refusal"
 import { expiryFrom, NOTE_EXPIRY } from "./expiry"
-import { NEW_NOTE } from "./panel-id"
+import { NEW_NOTE } from "./ids"
 
 // 伝える文（空白だけの文は書かない。画面の「付ける」「再送」も、これで押せるかを決める）
 const NoteTextSchema = z

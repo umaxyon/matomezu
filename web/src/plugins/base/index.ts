@@ -15,13 +15,13 @@ import {
 import {
   BOOK_SETTINGS,
   BOOK_SETTINGS_DIALOG,
-  BOOK_UPDATE,
   PAGE_PAPER_COLOR,
   PAGE_THEME,
   PAGES_UPDATE,
   THEME_TYPES_CHECK,
 } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
+import { BOOK_UPDATE } from "./book-settings"
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_MAIL,
@@ -372,7 +372,7 @@ import {
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
 export { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER, NO_ANSWER_SHEET } from "./answer-sheet"
-export { ASSET_ID, ASSET_MIME_TYPES } from "./assets"
+export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,
@@ -543,8 +543,6 @@ export {
 } from "./print-preview"
 export type { RightSidePanelOpen } from "./right-side-panel"
 export {
-  type PageFromFile,
-  type PutAsset,
   SCRAP_AREA_AI,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,

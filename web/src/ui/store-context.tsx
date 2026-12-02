@@ -4,12 +4,12 @@ import { createContext, type ReactNode, useContext, useMemo } from "react"
 import { useStore } from "zustand"
 import type { Actor } from "../core/actor"
 import type { NO_CONTROL_CENTER } from "../core/def/action"
-import { fail, matomezuError, problem } from "../core/errors"
+import { fail } from "../core/errors"
 import type { Warning } from "../core/warnings"
 import type { Actions } from "../store/actions"
-import type { Catalog, Plugin } from "../store/plugin"
+import type { Catalog } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
-import { checkLayout, type LayoutDef, STOPPED_SLOT, skipAbsent } from "./layout"
+import { type LayoutDef, STOPPED_SLOT, shownLayout } from "./layout"
 import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
@@ -23,23 +23,6 @@ interface MatomezuContext {
   warnings: readonly Warning[] // 画面の warning（UI マッピングを作るときに見つかった物と、UI マッピングで除いた物）
 }
 const Context = createContext<MatomezuContext | null>(null)
-
-// 画面に出す UI マッピング: 持ち主のプラグインが組み込まれていない物を除き（warning W010）、残りを確かめる。食い違いがあれば投げる（E210）
-export function shownLayout(
-  layout: LayoutDef,
-  plugins: readonly Plugin[],
-  ui: UiCatalog,
-): { layout: LayoutDef; warnings: Warning[] } {
-  const skipped = skipAbsent(layout, new Set(plugins.map(p => p.id)))
-  const commands = new Set(plugins.flatMap(p => (p.commands ?? []).map(c => c.id)))
-  const named = {
-    screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
-    screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
-  }
-  const problems = checkLayout(skipped.layout, ui, commands, named)
-  if (problems.length > 0) throw matomezuError(problem("E210", { layout: layout.id, count: problems.length }), problems)
-  return skipped
-}
 
 // 見た目を結んだプラグインだけで作ったインスタンスを、UI マッピングと一緒に置く（結んでいないプラグインがあれば型の誤り）。
 // UI マッピングは渡すたびに確かめ（知らないウィジェット・置けないスロット・インスタンスに無いコマンド）、変えればその場で組み直す。

@@ -2,7 +2,7 @@
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { defineLeftSidePanelTab } from "../left-side-panel/ui"
-import { SHEET_LAYERS } from "../workspace/slots"
+import { SHEET_LAYERS } from "../print-preview/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { SCRAP_CUT_DIALOG } from "."
 import { ScrapCutDialog } from "./ScrapCutDialog"

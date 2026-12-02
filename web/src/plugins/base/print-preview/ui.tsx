@@ -7,7 +7,7 @@ import { ChoiceText } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { RIGHT_SIDE_PANEL } from "../right-side-panel/slots"
 import { ChoiceSetting } from "../settings/ChoiceSetting"
-import { SHEET_LAYERS, STAGE_BODY } from "../workspace/slots"
+import { STAGE_BODY } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { PreviewScrollbars } from "./PreviewScrollbars"
 import { PrintCheckPanel } from "./PrintCheckPanel"
@@ -27,6 +27,7 @@ import {
   type SheetFlow,
   type SheetOrder,
 } from "./settings"
+import { SHEET_LAYERS } from "./slots"
 
 function FlowSetting(props: SettingControlProps<SheetFlow>) {
   const t = useMessages(kit)
