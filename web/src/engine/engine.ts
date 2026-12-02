@@ -266,10 +266,13 @@ const UI_EXPORTS = uiExports()
   records,
 ) => unlistedOf(assembled, subject, records)
 
-// 今の機能台帳の、ビジターの窓に見せると名乗った物（常駐が、ビジターの窓に渡す前に削るのに使う）: 中を見せるバックヤードの定義の id
+// 今の機能台帳の、ビジターの窓に見せると名乗った物（常駐が、ビジターの窓に渡す前に削るのに使う）: 中を見せるバックヤードの定義の id と、見せるアノテーションの種類の id
 ;(globalThis as { matomezuVisitorShown?: () => string }).matomezuVisitorShown = () =>
   JSON.stringify({
     backyards: [...assembled.catalog.core.backyards.values()].filter(b => b.shownToVisitors === true).map(b => b.id),
+    annotations: [...assembled.catalog.core.annotations.values()]
+      .filter(a => a.shownToVisitors === true)
+      .map(a => a.id),
   })
 
 // 今の機能台帳の、レコードの種類と索引キーの宣言（常駐が置き場所に伝える。索引キーは宣言の順）

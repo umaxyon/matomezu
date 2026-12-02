@@ -47,7 +47,9 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 			v = h.visitorRows(v)
 		case "books":
 			v = h.visitorIDs(v)
-		case "annotations", "touched":
+		case "annotations":
+			v = h.visitorAnnotations(v)
+		case "touched":
 			v = h.visitorByID(v)
 		case "settings":
 			v = h.visitorSettings(v)
@@ -65,15 +67,18 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 	return out
 }
 
-// loadVisitorShown は、ビジターの窓に見せると名乗った物を、今の機能台帳から読み直す（読めなければ、どのバックヤードの中も見せない。h.mu を持って呼ぶ）
+// loadVisitorShown は、ビジターの窓に見せると名乗った物を、今の機能台帳から読み直す（読めなければ、どのバックヤードの中もアノテーションも見せない。h.mu を持って呼ぶ）
 func (h *Hub) loadVisitorShown() error {
-	h.visitorBackyards = map[string]bool{}
+	h.visitorBackyards, h.visitorNotes = map[string]bool{}, map[string]bool{}
 	shown, err := h.engine.VisitorShown()
 	if err != nil {
 		return err
 	}
 	for _, b := range shown.Backyards {
 		h.visitorBackyards[b] = true
+	}
+	for _, a := range shown.Annotations {
+		h.visitorNotes[a] = true
 	}
 	return nil
 }
@@ -130,25 +135,77 @@ func (h *Hub) visitorIDs(v any) any {
 	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !h.visitorSees(id) })
 }
 
-// visitorByID は、id を鍵にした物（ページ id → アノテーションの並び、ブック id → 触った時刻）のうち、ビジターの窓に見せる id の物（ほかの形なら nil。h.mu を持って呼ぶ）
+// visitorByID は、ブック id → 触った時刻のうち、ビジターの窓に見せるブックの物（ほかの形なら nil。h.mu を持って呼ぶ）
 func (h *Hub) visitorByID(v any) any {
-	switch byID := v.(type) {
-	case map[string]json.RawMessage:
-		return visibleKeys(byID, h.visitorSees)
-	case map[string]string:
-		return visibleKeys(byID, h.visitorSees)
+	byID, ok := v.(map[string]string)
+	if !ok {
+		return nil
 	}
-	return nil
-}
-
-func visibleKeys[T any](in map[string]T, sees func(string) bool) map[string]T {
-	out := make(map[string]T, len(in))
-	for id, v := range in {
-		if sees(id) {
-			out[id] = v
+	out := make(map[string]string, len(byID))
+	for id, at := range byID {
+		if h.visitorSees(id) {
+			out[id] = at
 		}
 	}
 	return out
+}
+
+// visitorAnnotations は、ページ id → アノテーションの並びのうち、ビジターの窓に見せるページの、見せる種類の物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorAnnotations(v any) any {
+	byPage, ok := v.(map[string]json.RawMessage)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(byPage))
+	for page, list := range byPage {
+		if !h.visitorSees(page) {
+			continue
+		}
+		shown, ok := h.visitorNotesOf(list)
+		if !ok {
+			return nil
+		}
+		out[page] = shown
+	}
+	return out
+}
+
+// visitorNotesOf は、1 ページのアノテーションの並び list のうち、ビジターの窓に見せる種類の物（読めなければ ok が false。h.mu を持って呼ぶ）
+func (h *Hub) visitorNotesOf(list json.RawMessage) (json.RawMessage, bool) {
+	var all []json.RawMessage
+	if json.Unmarshal(list, &all) != nil {
+		return nil, false
+	}
+	shown := make([]json.RawMessage, 0, len(all))
+	for _, a := range all {
+		var head struct {
+			Annotation string `json:"annotation"`
+		}
+		if json.Unmarshal(a, &head) == nil && h.visitorNotes[head.Annotation] {
+			shown = append(shown, a)
+		}
+	}
+	if len(shown) == len(all) {
+		return list, true
+	}
+	out, err := json.Marshal(shown)
+	return out, err == nil
+}
+
+// broadcastAnnotations は、ページ page のアノテーションの並び list を、ビジターの窓も含めて全部のつながりに知らせる
+// （ビジターの窓には、見せるページなら、見せる種類の物だけ。h.mu を持って呼ぶ）
+func (h *Hub) broadcastAnnotations(page string, list json.RawMessage) {
+	shown, ok := json.RawMessage(nil), h.visitorSees(page)
+	if ok {
+		shown, ok = h.visitorNotesOf(list)
+	}
+	for cid, c := range h.conns {
+		if _, window := h.clients[cid]; window {
+			h.send(c, "annotations", map[string]any{"page": page, "annotations": list})
+		} else if ok {
+			h.send(c, "annotations", map[string]any{"page": page, "annotations": shown})
+		}
+	}
 }
 
 // visitorSettings は、利用者の設定のうち、値をビジターの窓に渡す項目（削れなければ nil。h.mu を持って呼ぶ）
