@@ -1,0 +1,59 @@
+package server
+
+// AI の perform（POST /api/ai/perform）: アクションか、アクションバルクを AI として行う
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
+)
+
+func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
+	// AI の頼みは、アクション 1 つ（action・args・on）か、順に行い全部通るか全部断られるアクションの並び（actions。aiwire.BulkMax まで）
+	var p struct {
+		Action     string              `json:"action"`
+		Args       json.RawMessage     `json:"args"`
+		On         *engine.On          `json:"on,omitempty"`
+		Actions    []engine.BulkAction `json:"actions,omitempty"`
+		TimeoutSec int                 `json:"timeoutSec,omitempty"`
+	}
+	if !readJSON(w, r, &p) {
+		return
+	}
+	bulk := performOne(p.Action, p.Args, p.On)
+	if len(p.Actions) > 0 {
+		if p.Action != "" || len(p.Actions) > aiwire.BulkMax {
+			writeJSON(w, Performed{OK: false, Reason: "bad-args", Detail: fmt.Sprintf("give action, or actions (1 to %d), not both", aiwire.BulkMax)})
+			return
+		}
+		bulk = Perform{Actions: aiBulkActions(p.Actions)}
+	}
+	bulk.By, bulk.Participant, bulk.TimeoutSec = "ai", participantOf(r), p.TimeoutSec
+	done, err := o.Hub.Perform(bulk)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if len(p.Actions) == 0 {
+		writeJSON(w, done)
+		return
+	}
+	// 並べて頼んだときだけ、アクションごとの結果と、断られたアクションの番号を添える
+	writeJSON(w, struct {
+		Performed
+		Results []json.RawMessage `json:"results,omitempty"`
+		At      *int              `json:"at,omitempty"`
+	}{done, done.Results, done.At})
+}
+
+// aiBulkActions は、AI が並べたアクションの、アクション・引数・宛先・fill だけ（画面の値の id・時点・言語は AI から受けない）
+func aiBulkActions(given []engine.BulkAction) []engine.BulkAction {
+	out := make([]engine.BulkAction, len(given))
+	for i, a := range given {
+		out[i] = engine.BulkAction{Action: a.Action, Args: a.Args, On: a.On, Fill: a.Fill}
+	}
+	return out
+}
