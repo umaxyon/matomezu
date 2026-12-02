@@ -216,6 +216,7 @@ import {
   REFERENCE_SOURCE,
 } from "./page-tabs"
 import {
+  AI_WRITTEN,
   BINDER_DUPLICATE,
   BINDER_MOVE,
   BINDER_REMOVE,
@@ -423,6 +424,7 @@ export {
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
 export {
+  AI_WRITTEN,
   addPageIn,
   CANNOT_WRITE,
   type NewPageArgs,
@@ -755,6 +757,7 @@ export const BASE = defineBuiltin(
       IN_WORKROOMS,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
+      AI_WRITTEN,
       RECIPIENT_PRESENT,
     ],
     annotations: [NOTE, MARK],
@@ -1101,6 +1104,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
+    "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
   }

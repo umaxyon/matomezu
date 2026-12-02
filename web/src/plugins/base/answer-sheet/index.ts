@@ -1,7 +1,8 @@
 // アンサーシート: クエスチョン（答えの形を書いたページのタイプのバインダ。AI が書く）に、利用者が答えを貯める入れ物。1 回問うごとに 1 件で、サブミットすると問うたワークルームへ答えが届く。
 // 開く answer-sheet-open（AI）・答える answer-sheet-answer（利用者）・サブミットかキャンセル answer-sheet-settle（利用者）・
 // 取り下げる answer-sheet-withdraw（問うた AI。利用者が答え始める前だけ）。答えている間のクエスチョンは、認可ステップ answering-binder が守る。
-// クエスチョンのページは AI だけが書く（利用者は作れず、名前・中身も変えられない。置き場所だけ動かせる）ことは、認可ステップ question-by-ai が守る（2 つの認可ステップは permission.ts）
+// クエスチョンのページは AI だけが書く（利用者は作れず、名前・中身も変えられない。置き場所だけ動かせる）。答えの形を書いたタイプは AI 書きのタイプ（pages/ai-written.ts）で、
+// 作る・中身を変えるは認可ステップ ai-written が、名前を変える・1 枚だけ消すは question-by-ai が守る（answering-binder と question-by-ai は permission.ts）
 import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
