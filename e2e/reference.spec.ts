@@ -141,7 +141,7 @@ test.describe("バインダを指す参照", () => {
   })
 })
 
-// 書庫を開き、ツリーで置いたブックを押して、右の枠にその中身を出す（ツリーの行の「開く／分割で開く」の吹き出しは閉じる）
+// 書庫を開き、ツリーで置いたブックを押して、中身の一覧にその中身を出す（ツリーの行の「開く／分割で開く」の吹き出しは閉じる）
 async function showPlacedBook(page: Page) {
   await page.goto("/")
   await openLibraryScreen(page)

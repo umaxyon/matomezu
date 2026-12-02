@@ -5,7 +5,7 @@ import { useReadState } from "../../../ui/store-context"
 import { Confirm } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import { useNameOf, useReadNaming } from "./hooks"
-import { NO_TITLE } from "./outline"
+import { NO_TITLE } from "./library-rows"
 import type { ClearingMove } from "./useLibraryDrag"
 
 export function SettingsClearConfirm({ clearing, onDone }: { clearing: ClearingMove; onDone(go: boolean): void }) {

@@ -30,7 +30,7 @@ import {
   UNCHANGED,
 } from "./restore"
 
-export const HISTORY_RESTORE = kit.defineAction({
+export const HISTORY_REVERT = kit.defineAction({
   id: "history-revert",
   userOnly: true,
   history: false,
@@ -193,7 +193,7 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
         : kind === "binder"
           ? pageToOpenInBinder(ctx.folders, step, to, id)
           : undefined
-    whenRestored(changes(args) ? a.perform(HISTORY_RESTORE.id, args) : undefined, result => {
+    whenRestored(changes(args) ? a.perform(HISTORY_REVERT.id, args) : undefined, result => {
       if (result && !result.ok && !isRevertUnchanged(result)) {
         const denied = result.reason === "denied" ? result : undefined
         const book = denied?.book ? booksOf(ctx)[denied.book]?.title : undefined
@@ -205,7 +205,7 @@ function restore(ctx: CommandContext, a: CommandActions, from: "undo" | "redo"):
         if (result.reason === "refused")
           dropClashing(a, opened.outermost.id, from, steps.slice(i + 1), s => {
             const next = argsOf(s)
-            return changes(next) ? tryPerformOf(a)(HISTORY_RESTORE.id, next) : undefined
+            return changes(next) ? tryPerformOf(a)(HISTORY_REVERT.id, next) : undefined
           })
         return
       }
@@ -223,7 +223,7 @@ const hasSteps = (ctx: CommandContext, from: "undo" | "redo"): boolean => ctx.hi
 export const UNDO = kit.defineCommand({
   id: "undo",
   title: "Undo",
-  performs: [HISTORY_RESTORE.id],
+  performs: [HISTORY_REVERT.id],
   whileSent: "waits",
   permissionScope: "book",
   run: (ctx, a) => restore(ctx, a, "undo"),
@@ -234,7 +234,7 @@ export const UNDO = kit.defineCommand({
 export const REDO = kit.defineCommand({
   id: "redo",
   title: "Redo",
-  performs: [HISTORY_RESTORE.id],
+  performs: [HISTORY_REVERT.id],
   whileSent: "waits",
   permissionScope: "book",
   run: (ctx, a) => restore(ctx, a, "redo"),

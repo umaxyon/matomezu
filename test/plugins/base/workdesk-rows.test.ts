@@ -24,7 +24,7 @@ import {
   shownFoldersOf,
   treeCurrentOf,
   treeRowsOf,
-} from "../../../web/src/plugins/base/library/outline"
+} from "../../../web/src/plugins/base/library/library-rows"
 import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import {
   deskBookRowId,

@@ -224,9 +224,9 @@ function unreadableOrder(items: readonly UnreadableItem[]): readonly UnreadableI
   return [...newestFirst(fits, i => i.ref.moved), ...items.filter(i => i.ref === BROKEN)]
 }
 
-// 書庫の画面の右の枠が見せている行の id（見せる順）: 開いているフォルダ opened がゴミ箱・読めない物のフォルダ（直下の物 unreadable）なら、その一覧の順、ほかは並びの順。
-// ビューと、右の枠で行を選ぶコマンドが、同じ順を使う
-export function paneIdsOf(
+// 書庫の画面の中身の一覧が見せている行の id（見せる順）: 開いているフォルダ opened がゴミ箱・読めない物のフォルダ（直下の物 unreadable）なら、その一覧の順、ほかは並びの順。
+// ビューと、中身の一覧で行を選ぶコマンドが、同じ順を使う
+export function contentIdsOf(
   folders: Folders,
   unreadable: readonly UnreadableItem[],
   opened: string,
@@ -335,7 +335,7 @@ export function unreadableRowsOf(
   })
 }
 
-// 行の中へ入れるか（右の枠にその中身を出せるか）: フォルダ・ブック・バインダで、表に在る物
+// 行の中へ入れるか（中身の一覧にその中身を出せるか）: フォルダ・ブック・バインダで、表に在る物
 export const holdsRows = (row: LibraryRow): boolean => row.kind !== "page" && row.readable && row.nothingIn !== true
 
 // 書庫の画面で開いているフォルダ: 値 folder のフォルダが在ればそれ、無ければ書庫ホーム。ゴミ箱の中のフォルダは開けないので、ゴミ箱。
@@ -384,7 +384,7 @@ function outsideBinderOver(folders: Folders, page: string): Folder | undefined {
   return above.some(f => f.folderRole === "book") ? undefined : near
 }
 
-// 開いている物 entry（ブック・ブックの外のバインダ・ブックの外のページ）の、書庫の画面の上の置き場所: 右の枠に出すフォルダ folder（作業机とその下の行の id も）、
+// 開いている物 entry（ブック・ブックの外のバインダ・ブックの外のページ）の、書庫の画面の上の置き場所: 中身の一覧に出すフォルダ folder（作業机とその下の行の id も）、
 // そこで選ぶ行 picked、パンくず path（folder までの id の列）。ブックの外のバインダの中のページは、そのバインダの行。
 // ワーカーブックは、それを映している作業机（desksOf が出す。2 つあれば先頭）の下のブックの行。作業机に映っていないバックヤードの中の物・ゴミ箱の中の物・書庫の表に無い物は NO_LIBRARY_PLACE
 export interface LibraryPlace {
@@ -487,7 +487,7 @@ export function bookOpenedFrom(
   return pagesIn(target.book) > 0 ? { book: target.book } : undefined
 }
 
-// 書庫の画面が、中身を並べて見せているフォルダ: 右の枠で開いているフォルダ opened（ゴミ箱を開いていればゴミ箱）と、ツリーで中を出しているフォルダ
+// 書庫の画面が、中身を並べて見せているフォルダ: 中身の一覧で開いているフォルダ opened（ゴミ箱を開いていればゴミ箱）と、ツリーで中を出しているフォルダ
 // （unfolded のうち、上のフォルダが全部 unfolded に在る物。ゴミ箱の中は、ツリーに出さない）
 // 作業机とその下の行は、実の物の id で答える（実の物の無い行は答えない）
 export function shownFoldersOf(
@@ -510,7 +510,7 @@ export function shownFoldersOf(
 // ツリーで中を出せる行か: 中へ入れる行で、ゴミ箱でない（ゴミ箱の中は、ツリーに出さない）。holds は、中へ入れる行か
 export const unfoldable = (id: string, holds: boolean): boolean => holds && id !== TRASH_ID && id !== UNREADABLE_ID
 
-// 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 右の枠に中身を出すフォルダ folder
+// 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 中身の一覧に中身を出すフォルダ folder
 // （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道を、今の now に足した物。足す物が無ければ now のまま）
 export function arrivedAt(
   folders: Folders,
@@ -572,7 +572,7 @@ export function tabStopOf(ids: readonly string[], want: string | undefined, fall
   return want !== undefined && ids.includes(want) ? want : fallback
 }
 
-// ツリーで今いる行: 中へ入れない行（ページなど）を選んでいればその行、ほかは、右の枠に中身を出しているフォルダ opened
+// ツリーで今いる行: 中へ入れない行（ページなど）を選んでいればその行、ほかは、中身の一覧に中身を出しているフォルダ opened
 export function treeCurrentOf(
   folders: Folders,
   opened: string,
