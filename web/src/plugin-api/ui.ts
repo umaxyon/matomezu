@@ -1,7 +1,7 @@
 // プラグイン API の見た目の側: 追加プラグインとビルトインプラグインが見た目を結ぶのに使ってよい名前を、土台（ui）から出し直すだけのクレート。
 // 外から読む入口は plugin-entry（matomezu/ui）。状態を丸ごと読むフックは出さない
 
-export { useCommand } from "../ui/commands"
+export { useCommand, useCommandsShown } from "../ui/commands"
 export type { ConnectorUi, ShapeMarks, ShapeScene } from "../ui/connector"
 export { KEEP_ALL, NO_HOVER, NO_POINT, NO_TARGET, ShapeMarksProvider, useShapeMarks } from "../ui/connector"
 export { useContextMenu } from "../ui/context-menu"

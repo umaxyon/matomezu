@@ -44,3 +44,15 @@ export function useCommand<Id extends CommandId>(id: Id, ...given: [arg?: Comman
     },
   }
 }
+
+// コマンド ids のそれぞれを、描いている場所で出すか（undefined は出す）。並びの数も中身も変わったときだけ描き直す
+export function useCommandsShown(ids: readonly (CommandId | undefined)[]): boolean[] {
+  const defs = useInstance()
+  const at = useAt()
+  const marks = useMatomezuState(s =>
+    ids
+      .map(id => (id === undefined || (at !== null && (commandLook(defs, s, at, id) & LOOK_SHOWN) !== 0) ? "1" : "0"))
+      .join(""),
+  )
+  return [...marks].map(m => m === "1")
+}
