@@ -85,6 +85,9 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
   const canEdit = allowed.ok && !locked
+  // ビジターの窓では、ロックの切り替えを出さない
+  const locking = useAllowedOn(TICKET_LOCK.id, {}, { record: id })
+  const lockHidden = !locking.ok && locking.hidden
   const markBodyEdited = useBodyUpdateLine(id)
   const working = useWorkingOn(ticket)
   // このチケットのワーカーブック（ページが在るときだけ「作業ブック」を押せる）
@@ -126,13 +129,15 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
         <div className={styles.ticket} data-folded={view.maximized} data-locked={locked}>
           <div className={styles.band}>
             <BackBar folded={view.maximized} />
-            <span className={styles.bandEnd}>
-              <LockToggle
-                locked={locked}
-                label={locked ? t("Unlock the ticket") : t("Lock the ticket")}
-                onChange={next => perform(next ? TICKET_LOCK.id : TICKET_UNLOCK.id, {}, { record: id })}
-              />
-            </span>
+            {!lockHidden && (
+              <span className={styles.bandEnd}>
+                <LockToggle
+                  locked={locked}
+                  label={locked ? t("Unlock the ticket") : t("Lock the ticket")}
+                  onChange={next => perform(next ? TICKET_LOCK.id : TICKET_UNLOCK.id, {}, { record: id })}
+                />
+              </span>
+            )}
           </div>
           <div className={styles.content} inert={view.maximized}>
             <div className={styles.head}>
