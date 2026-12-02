@@ -10,13 +10,13 @@ import { AREA_LOOK } from "../../web/src/plugins/items/data/areas"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
-import type { StoreOptions } from "../../web/src/store/state"
 import { definePluginUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { blocksOf } from "../boxes"
 import { drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
+import { renderScreen } from "../screen"
 import { savedRows, settleIn, showFirstBook } from "../support"
 
 const SKIN = "@matomezu/base:skin"
@@ -36,23 +36,6 @@ const tallWindow = () => {
   })) as unknown as typeof matchMedia
 }
 
-function renderBooksScreen(options: Omit<StoreOptions, "plugins"> = {}) {
-  const store = createMatomezu({
-    controlCenter: BUILTIN_CONTROL_CENTER,
-    books: SAMPLE_BOOKS,
-    lang: "ja",
-    ...options,
-    plugins: BUILTIN_UI,
-  })
-  showFirstBook(store)
-  render(
-    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <WindowRoot />
-    </MatomezuProvider>,
-  )
-  return store
-}
-
 const stages = () => screen.getAllByRole("region", { name: "ステージ" })
 
 // i 番目のステージの下の行のブックの名前のボタンを押してフッタメニューを出し、その中のボタンを返す（閉じたフッタメニューのボタンは見えない）
@@ -64,7 +47,7 @@ function fromMenu(name: string, i = 0): HTMLElement {
 }
 
 test("ステージに紙が 1 枚あり、下の行のフッタメニューにツールボックス（箱・リスト・データと、シェイプパネルを開く「形」）がある", () => {
-  renderBooksScreen()
+  renderScreen()
   expect(stages()).toHaveLength(1)
   expect(screen.getAllByRole("img", { name: "紙" })).toHaveLength(1)
   // フッタメニューは閉じているので、読み上げには出ていない
@@ -83,7 +66,7 @@ const lowerLibrary = () => screen.getAllByRole("list", { name: "書庫 の中身
 
 test("分割すると、右のステージは何も開いておらず、下に書庫のスクリーンが出る。もう一度押すと 1 つに戻る", () => {
   tallWindow()
-  renderBooksScreen()
+  renderScreen()
   expect(screen.queryByRole("button", { name: "画面を分割" })).toBeNull()
   fireEvent.click(fromMenu("画面を分割"))
   // 分割すると、同じボタンは「分割をやめる」になり、押されている見た目になる
@@ -97,7 +80,7 @@ test("分割すると、右のステージは何も開いておらず、下に�
 })
 
 test("下に出た書庫で 2 回押したブックを右で開き、右にそのブックのタブが出る", () => {
-  renderBooksScreen()
+  renderScreen()
   fireEvent.click(fromMenu("画面を分割"))
   fireEvent.doubleClick(within(lowerLibrary()).getByRole("button", { name: "残課題", hidden: true }))
   expect(screen.getAllByRole("img", { name: "紙" })).toHaveLength(2)
@@ -105,7 +88,7 @@ test("下に出た書庫で 2 回押したブックを右で開き、右にそ�
 })
 
 test("下に出た書庫で、ゴミ箱に入れられない行に Delete を押しても断るだけで、上のステージの紙で選んでいる物は消さない（書庫に焦点が移ると、書庫のスクリーンがカレントになる）", () => {
-  const store = renderBooksScreen()
+  const store = renderScreen()
   fireEvent.click(fromMenu("画面を分割"))
   const items = () => (pagesOf(store.state.getState().books.b1!)[0] as { items: readonly { id: string }[] }).items
   const left = screenOf(store.state.getState().window).stages[0]!.id
@@ -128,7 +111,7 @@ test("下に出た書庫で、ゴミ箱に入れられない行に Delete を押
 })
 
 test("書庫の右クリックのメニューで、ロックしたブックの行の「名前の変更…」「ゴミ箱に入れる」は、出たまま押せない。ロックしていないブックの行は押せる", () => {
-  const store = renderBooksScreen()
+  const store = renderScreen()
   const perform = store.actions.perform as (id: string, args: unknown, on?: unknown) => { ok: boolean }
   act(() => {
     expect(perform("@matomezu/base:book-lock", {}, { book: "b3" }).ok).toBe(true)
@@ -148,7 +131,7 @@ test("書庫の右クリックのメニューで、ロックしたブックの�
 })
 
 test("＋でページを作るダイアログが開き（紙は A 判とレター・タブロイド・16:9）、名前と紙を決めて作ると、そのタブが選ばれる。名前が空なら作れない", () => {
-  renderBooksScreen()
+  renderScreen()
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))
   const dialog = screen.getByRole("dialog", { name: /^新しい/ })
@@ -171,7 +154,7 @@ test("＋でページを作るダイアログが開き（紙は A 判とレタ�
 })
 
 test("言語を英語にすると、画面の文言が英語になり、＋で足すページの名前の案も英語になる", () => {
-  renderBooksScreen({ books: SAMPLE_BOOKS, lang: "en" })
+  renderScreen({ lang: "en" })
   fireEvent.click(screen.getByRole("button", { name: "Add page" }))
   // ＋のメニューの行は、機能台帳のページのタイプ（開いているページのタイプが先頭）
   expect(screen.getAllByRole("menuitem").map(m => m.textContent)[0]).toBe("Drawing")
@@ -186,7 +169,7 @@ test("言語を英語にすると、画面の文言が英語になり、＋で�
 
 test("分割すると、それぞれのステージの下の行の頭に閉じるボタンが出て、閉じると残りのステージだけになる", () => {
   tallWindow()
-  renderBooksScreen()
+  renderScreen()
   expect(screen.queryByRole("button", { name: "ステージを閉じる" })).toBeNull()
   fireEvent.click(fromMenu("画面を分割"))
   const footer = screen.getAllByRole("button", { name: "ステージを閉じる" })
@@ -200,7 +183,7 @@ test("分割すると、それぞれのステージの下の行の頭に閉じ�
 })
 
 test("分割すると、それぞれのステージの下の行の右端に □ が出て、押すとそのステージだけを広げ、もう一度で戻す", () => {
-  renderBooksScreen()
+  renderScreen()
   expect(screen.queryByRole("button", { name: "ステージを広げる" })).toBeNull()
   fireEvent.click(fromMenu("画面を分割"))
   const widen = screen.getAllByRole("button", { name: "ステージを広げる" })
@@ -221,7 +204,7 @@ test("分割すると、それぞれのステージの下の行の右端に □ 
 
 test("ステージを広げたまま分割をやめ、もう一度分割すると、どちらのステージも隠れない", () => {
   tallWindow()
-  renderBooksScreen()
+  renderScreen()
   fireEvent.click(fromMenu("画面を分割"))
   fireEvent.click(screen.getAllByRole("button", { name: "ステージを広げる" })[0]!)
   fireEvent.click(fromMenu("分割をやめる"))
@@ -231,7 +214,7 @@ test("ステージを広げたまま分割をやめ、もう一度分割する�
 })
 
 test("新しいブックのダイアログでブックを作ると、そのステージでページの無いブックが開き、ページを作ると最初のタブができる", () => {
-  const store = renderBooksScreen()
+  const store = renderScreen()
   // 起動したときのホストと同じく、書庫を整える（ダイアログは置くフォルダを言わずに作るので、ドキュメントが要る）
   act(() => void settleIn(store))
   act(() => store.actions.openDialog("s1", "@matomezu/base:book-new"))
@@ -272,7 +255,7 @@ test("新しいブックのダイアログでブックを作ると、そのス�
 })
 
 test("設定画面の「全体」で言語とスキンを変える", () => {
-  renderBooksScreen()
+  renderScreen()
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
   fireEvent.change(screen.getByLabelText("言語"), { target: { value: "matomezu:en" } })
   expect(screen.getByRole("tab", { name: "General" })).toBeTruthy()
@@ -281,7 +264,7 @@ test("設定画面の「全体」で言語とスキンを変える", () => {
 })
 
 test("インスタンスに無いスキンが設定に残っていても、自動のスキンで描く（data-skin を付けない）", () => {
-  const store = renderBooksScreen()
+  const store = renderScreen()
   act(() => {
     store.actions.perform("@matomezu/base:settings-set", { values: { [SKIN]: "@matomezu/base:light" } }).ok
   })
@@ -289,12 +272,12 @@ test("インスタンスに無いスキンが設定に残っていても、自�
   cleanup()
   // 外したスキンが設定に残っている状態から描く
   const kept = store.state.getState()
-  renderBooksScreen({ initial: { ...kept, settings: { ...kept.settings, [SKIN]: "removed-skin" } } })
+  renderScreen({ initial: { ...kept, settings: { ...kept.settings, [SKIN]: "removed-skin" } } })
   expect(document.documentElement.dataset.skin).toBeUndefined()
 })
 
 test("文字の変換中の Escape ではダイアログを閉じず、変換していない Escape で閉じる", () => {
-  const store = renderBooksScreen()
+  const store = renderScreen()
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))
   const name = within(screen.getByRole("dialog", { name: /^新しい/ })).getByRole("textbox")
@@ -310,18 +293,7 @@ test("メニューのボタンは、コマンドが押せないとき押せな�
     ...base,
     commands: base.commands.map(c => (c.id === "@matomezu/base:stage-split" ? { ...c, enabled: () => false } : c)),
   }
-  const store = createMatomezu({
-    controlCenter: BUILTIN_CONTROL_CENTER,
-    books: SAMPLE_BOOKS,
-    lang: "ja",
-    plugins: [locked, ...rest],
-  })
-  showFirstBook(store)
-  render(
-    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <WindowRoot />
-    </MatomezuProvider>,
-  )
+  renderScreen({ plugins: [locked, ...rest] })
   expect((fromMenu("画面を分割") as HTMLButtonElement).disabled).toBe(true)
 })
 
@@ -329,7 +301,7 @@ test("表に無い紙のページは、代わりの紙に「不明な紙」と�
   const book = testBook("x", "外した紙", [
     drawingPage("p1", { title: "ページ 1", paper: "b5", orientation: "portrait" }),
   ])
-  const store = renderBooksScreen({ books: [book] })
+  const store = renderScreen({ books: [book] })
   expect(screen.getAllByText("不明な紙")).toHaveLength(1)
   expect(store.state.getState().books.x).toEqual(book)
 })
@@ -338,7 +310,7 @@ test("スライドのページも、表に無い紙なら「不明な紙」の�
   const book = testBook("x", "外した紙", [
     testBinder("b1", "スライド", SLIDE, testPage(SLIDE, "p1", { title: "1", paper: "b5", orientation: "landscape" })),
   ])
-  renderBooksScreen({ books: [book] })
+  renderScreen({ books: [book] })
   expect(screen.getAllByText("不明な紙")).toHaveLength(1)
 })
 
@@ -346,7 +318,7 @@ test("紙を置かないプレゼンテーション（マークダウン）に�
   const book = testBook("x", "マークダウン", [
     testPage(MARKDOWN, "p1", { title: "1", paper: "b5", orientation: "portrait" }),
   ])
-  renderBooksScreen({ books: [book] })
+  renderScreen({ books: [book] })
   expect(screen.queryByText("不明な紙")).toBeNull()
 })
 
@@ -373,7 +345,7 @@ test("StrictMode で描いても、開いたダイアログは閉じない", asy
 })
 
 test("図面の画面を右クリックすると押した位置にメニュー（一番上にページ全体を収める・初めの位置に戻す・画面の分割・スクリーンを閉じる、区切り線の下に貼り付け、区切り線の下にスクラップを切り抜く・ページの設定・ブックの設定）が出て、設定を押すと閉じて設定のダイアログが開く", () => {
-  renderBooksScreen()
+  renderScreen()
   const paper = screen.getByRole("img", { name: "紙" })
   const notCanceled = fireEvent.contextMenu(paper, { clientX: 40, clientY: 50 })
   expect(notCanceled).toBe(false) // ブラウザのメニューは出さない
@@ -402,7 +374,7 @@ test("図面の画面を右クリックすると押した位置にメニュー�
 })
 
 test("ページの設定のダイアログの「ページを削除」は、確かめてからページを消す。やめれば消さない", () => {
-  const store = renderBooksScreen()
+  const store = renderScreen()
   const pages = () => pagesOf(store.state.getState().books.b1!).length
   const before = pages()
   const open = () => {
@@ -437,27 +409,14 @@ test("認可ステップがページの削除を止めていれば、ページ�
     }),
     {},
   )
-  const store = createMatomezu({
-    controlCenter: BUILTIN_CONTROL_CENTER,
-    books: SAMPLE_BOOKS,
-    lang: "ja",
-    plugins: BUILTIN_UI,
-    added: [keep],
-    partial: true,
-  })
-  showFirstBook(store)
-  render(
-    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <WindowRoot />
-    </MatomezuProvider>,
-  )
+  renderScreen({ added: [keep] })
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定" }))
   expect((screen.getByRole("button", { name: "ページを削除" }) as HTMLButtonElement).disabled).toBe(true)
 })
 
 test("右クリックのメニューは、外を押すか Escape で閉じる", () => {
-  renderBooksScreen()
+  renderScreen()
   const paper = screen.getByRole("img", { name: "紙" })
   fireEvent.contextMenu(paper)
   fireEvent.pointerDown(paper)
@@ -493,7 +452,7 @@ test("右クリックのメニューに出るコマンドが無ければ、メ�
 })
 
 test("ステージの上の行と下の行を右クリックしても、ブラウザのメニューを出さない", () => {
-  renderBooksScreen()
+  renderScreen()
   const tabs = screen.getByRole("tablist") // タブそのものの右クリックはページのメニュー（ページ一覧と同じ）。タブの列の何も無い所は、ブラウザのメニューを出さない
   expect(fireEvent.contextMenu(tabs)).toBe(false)
   const tool = screen.getByRole("button", { name: "選択ツール" })
@@ -509,7 +468,7 @@ test("読めないブックは読み込まない（データには手を付け�
   // 並びに同じ名前のページが 2 つあるブックは、並びの決まりを守らない（W006）
   const twins = testBook("x3", "双子", [drawingPage("q2", { title: "同じ" }), drawingPage("q3", { title: "同じ" })])
   const broken = { id: "x2", title: "壊れた図面", lineup: "?" }
-  const store = renderBooksScreen({ saved: savedRows([gone, twins, broken]) })
+  const store = renderScreen({ saved: savedRows([gone, twins, broken]) })
   expect(store.state.getState().books.x1).toBeUndefined()
   expect(store.state.getState().books.x3).toBeUndefined()
   expect(store.state.getState().unreadable.map(w => [w.code, w.params.book])).toEqual([
@@ -523,7 +482,7 @@ test("一部のプラグインが無いブックは開け、知らない形は�
   const book = testBook("u1", "星の残る図", [
     drawingPage("p1", { title: "P", items: [{ id: "s", item: "@foo/stars:star", x: 40, y: 40, props: {} }] }),
   ])
-  const store = renderBooksScreen({ books: [], saved: savedRows([book]) })
+  const store = renderScreen({ books: [], saved: savedRows([book]) })
   act(() => store.actions.openBook("s1", "u1"))
   const star = document.querySelector<HTMLElement>('[data-item="s"]')!
   expect(star.style.width).toBe("64px")
@@ -554,7 +513,7 @@ test("内包ボックスの子は親の中に描き、子に付いた線も描�
       ],
     }),
   ])
-  const store = renderBooksScreen({ books: [], saved: savedRows([book]) })
+  const store = renderScreen({ books: [], saved: savedRows([book]) })
   act(() => store.actions.openBook("s1", "n1"))
   const item = (id: string) => document.querySelector<HTMLElement>(`[data-item="${id}"]`)!
   expect(item("a").contains(item("b"))).toBe(true)
@@ -587,7 +546,7 @@ test("本文のあるデータを選ぶと本文の列の端につまみが出�
   const book = testBook("w1", "幅", [
     drawingPage("p1", { title: "P", items: [box("c", 40, "center"), box("l", 400, "left")] }),
   ])
-  const store = renderBooksScreen({ books: [], saved: savedRows([book]) })
+  const store = renderScreen({ books: [], saved: savedRows([book]) })
   act(() => store.actions.openBook("s1", "w1"))
   const item = (id: string) => document.querySelector<HTMLElement>(`[data-item="${id}"]`)!
   const grips = (id: string) =>
@@ -611,7 +570,7 @@ test("本文のあるデータを選ぶと本文の列の端につまみが出�
 })
 
 test("紙の右クリックのメニューの「画面を分割」で分割し、分割している間は同じ所に「ステージを閉じる」が出て、右クリックした側のステージを閉じる", () => {
-  renderBooksScreen()
+  renderScreen()
   fireEvent.contextMenu(screen.getAllByRole("img", { name: "紙" })[0]!, { clientX: 40, clientY: 50 })
   fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "画面を分割" }))
   expect(stages()).toHaveLength(2)
