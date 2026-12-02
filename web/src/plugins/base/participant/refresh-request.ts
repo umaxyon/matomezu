@@ -11,7 +11,7 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import { type RecordSource, readerOf } from "../../../core/record-source"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
-import { describeNewPage } from "../pages/page-add"
+import { CANNOT_WRITE, describeNewPage } from "../pages/page-add"
 import { readerIn, workRecordNameOf, workRecordNameReadsOf, workTitleOf } from "./activity"
 import { workerBookOf, workerBookReadsOf } from "./worker-book"
 import { PAGE_ARGS, withWorkerPage } from "./worker-page-add"
@@ -55,7 +55,8 @@ export const REFRESH_REQUEST = kit.defineAction({
       page,
       ctx,
     )
-    if (!done) return null
+    if (done === CANNOT_WRITE) return null
+    if ("declined" in done) return done
     const title =
       !target && workKey.subject === WORKROOM.id
         ? `your workroom ${own.title}`
