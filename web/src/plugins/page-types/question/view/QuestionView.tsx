@@ -1,6 +1,6 @@
 // クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
 // 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
-// 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［キャンセル］はこのクエスチョン全部をやめる。
+// 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［答えずに閉じる］はこのクエスチョン全部をやめる。
 // まだ問われていなければ、問いを読むだけで見せる。決着したら（送った・キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
 // （送ったら、クエスチョンの在るワーカーブックの作業のレコードへのリンク（base の WorkRecordLink）も。答えはチケットスクリーンで見る）。
 // 中身は読む幅の列（最大の幅で真ん中に寄せる）に描く。ビューが広ければ列の左に問いの並び、狭ければ上に進み具合の線を出す（CSS のコンテナクエリ）。
@@ -108,7 +108,7 @@ function Settled({ book, sheet }: { book: string; sheet: AnswerSheet }) {
     sheet.state === "submitted"
       ? t("Submitted")
       : sheet.state === "cancelled"
-        ? t("Cancelled")
+        ? t("Closed without answering")
         : t("Withdrawn by the AI")
   return (
     <div className={styles.settled} data-state={sheet.state}>
@@ -287,7 +287,7 @@ function Asked({
             danger
             onClick={() => actions.perform(SETTLE, { book, outcome: "cancelled" }, { record: open.id })}
           >
-            {t("Cancel")}
+            {t("Close without answering")}
           </ActionButton>
           <span className={styles.gap} />
           {at > 0 && <ActionButton onClick={() => go(at - 1)}>{t("Back")}</ActionButton>}
@@ -361,7 +361,7 @@ function Review({
       </div>
       <footer className={styles.buttons}>
         <ActionButton danger disabled={!canSettle} onClick={() => settle("cancelled")}>
-          {t("Cancel")}
+          {t("Close without answering")}
         </ActionButton>
         <span className={styles.gap} />
         <ActionButton onClick={back}>{t("Back")}</ActionButton>
