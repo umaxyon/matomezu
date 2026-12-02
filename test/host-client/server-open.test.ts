@@ -1,0 +1,131 @@
+// 常駐とつなぐホストクライアント（server.ts）: 常駐から読む: 知らせにつなぐ・断り、置いてあるブックと設定、追加プラグイン、読み直し（open.ts）
+import { expect, test } from "bun:test"
+import { rawBooksOf } from "../../web/src/core/folders-unreadable"
+import { openClient } from "../../web/src/host-client/open"
+import { NoServer, serverClient } from "../../web/src/host-client/server"
+import { SAMPLE_BOOKS } from "../sample-books"
+import { connected, dataOf, fakeServer } from "./fake-server"
+
+test("知らせにつながらなければ NoServer", async () => {
+  const s = fakeServer()
+  const loading = s.host.load()
+  s.fail()
+  await expect(loading).rejects.toBeInstanceOf(NoServer)
+})
+
+test("画面 cookie を持たないブラウザは、読めずに、画面 cookie が要ると分かる E402 になる（ほかの断りは NoServer）", async () => {
+  const s = fakeServer()
+  s.answer.read = () => 403
+  s.answer.data = "cookie-required"
+  const loading = s.host.load()
+  s.fail()
+  await expect(loading).rejects.toMatchObject({ code: "E402" })
+  s.answer.data = "forbidden"
+  const again = s.host.load()
+  s.fail()
+  await expect(again).rejects.toBeInstanceOf(NoServer)
+})
+
+test("常駐がこのブラウザを知らない（E402）なら、openClient は読まずに unknown-browser を返し、画面には何も描かない", async () => {
+  const s = fakeServer()
+  s.answer.read = () => 403
+  s.answer.data = "cookie-required"
+  const before = document.body.innerHTML
+  const opening = openClient(() => s.host)
+  s.fail()
+  expect(await opening).toEqual({ state: "unknown-browser" })
+  expect(document.body.innerHTML).toBe(before)
+})
+
+test("読むと、置いてあるブックと設定を返す", async () => {
+  const s = fakeServer({ ...dataOf([SAMPLE_BOOKS[0]!]), settings: { lang: "en" } })
+  const loading = s.host.load()
+  s.emit("hello", { client: "c1" })
+  const loaded = await loading
+  expect(rawBooksOf(loaded.saved.pages, loaded.saved.folders)).toEqual([SAMPLE_BOOKS[0]])
+  expect({ ...loaded, saved: undefined }).toEqual({
+    saved: undefined,
+    settings: { lang: "en" },
+    plugins: [],
+    failed: [],
+    disabled: [],
+    closures: {},
+  })
+})
+
+test("常駐が足した追加プラグインは、見た目の JS を読んで default で出したものを返し、CSS を読む。読み込めない物と、default で同じ id のプラグインを出さない物は外して理由を返す", async () => {
+  const styles: string[] = []
+  const imported: string[] = []
+  const listeners = new Map<string, (data: string) => void>()
+  const host = serverClient({
+    fetch: async () =>
+      new Response(
+        JSON.stringify({
+          pages: [],
+          folders: [],
+          settings: null,
+          plugins: [
+            { id: "a", version: "1.0.0", ui: "api/plugins/0/ui.js", css: "api/plugins/0/ui.css" },
+            { id: "b", version: "1.0.0", ui: "api/plugins/1/ui.js" },
+            { id: "c", version: "1.0.0", ui: "api/plugins/2/ui.js", css: "api/plugins/2/ui.css" },
+            { id: "d", version: "1.0.0", ui: "api/plugins/3/ui.js", css: "api/plugins/3/ui.css" },
+          ],
+        }),
+      ),
+    events: () => ({ on: (name, l) => listeners.set(name, l), onError: () => {}, close: () => {} }),
+    focused: () => false,
+    onFocus: () => () => {},
+    visible: () => true,
+    onVisible: () => () => {},
+    importModule: async url => {
+      imported.push(url)
+      if (url === "api/plugins/2/ui.js") throw new Error("broken")
+      // b は default を出さず、d は manifest と違う id を出す
+      if (url === "api/plugins/1/ui.js") return {}
+      if (url === "api/plugins/3/ui.js") return { default: { id: "other" } }
+      return { default: { id: "a" } }
+    },
+    addStyle: url => styles.push(url),
+    reload: () => {},
+    later: () => () => {},
+    newKey: () => "k",
+    carried: () => undefined,
+    now: () => 0,
+  })
+  const loading = host.load()
+  listeners.get("hello")?.(JSON.stringify({ client: "c1" }))
+  const loaded = await loading
+  // 読み込めない c と、default で同じ id のプラグインを出さない b・d は外して理由を返し、ほかは読む（外した物の CSS は足さない）
+  expect(loaded.plugins).toEqual([{ id: "a" }])
+  expect(loaded.failed).toMatchObject([
+    { id: "b", error: { code: "E316" } },
+    { id: "c", error: { message: "broken" } },
+    { id: "d", error: { code: "E316" } },
+  ])
+  expect(imported).toEqual(["api/plugins/0/ui.js", "api/plugins/1/ui.js", "api/plugins/2/ui.js", "api/plugins/3/ui.js"])
+  expect(styles).toEqual(["api/plugins/0/ui.css"])
+})
+
+test("追加プラグインが変わったと届いたら、画面を読み直す", async () => {
+  const { emit, reloads } = await connected()
+  expect(reloads()).toBe(0)
+  emit("plugins", { version: 1 })
+  expect(reloads()).toBe(1)
+})
+
+test("機能台帳が変わって読めない物が移った・戻ったと届いたら、その知らせを運んで読み直す。この窓が設定で無効にして移した物は運ばない", async () => {
+  const { emit, carries } = await connected()
+  const moved = [{ code: "W027", type: "ex2:flow", count: 2 }]
+  emit("plugins", { version: 1 })
+  emit("plugins", { version: 2, moved, returned: 1 })
+  emit("plugins", { version: 3, moved, by: "c1" })
+  emit("plugins", { version: 4, moved, returned: 1, by: "c1" })
+  emit("plugins", { version: 5, moved, by: "c2" })
+  expect(carries().map(c => (c === undefined ? c : JSON.parse(c)))).toEqual([
+    undefined,
+    { moved, returned: 1 },
+    undefined,
+    { moved: [], returned: 1 },
+    { moved, returned: 0 },
+  ])
+})
