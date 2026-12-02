@@ -21,6 +21,7 @@ declare module "../../../core/catalog" {
 // 言語: 言語パックの id（選んでいなければ、インスタンスを作ったときに決めた言語）
 export const LANG = kit.defineSetting({
   id: "lang",
+  shownToVisitors: true,
   title: "Language",
   schema: z.string().min(1),
   role: "lang",
@@ -30,6 +31,7 @@ export const LANG = kit.defineSetting({
 // 利用者名: コントロールセンターの「あなた」に出す名前。無ければ「あなた」。利用者だけが変える
 export const USER_NAME = kit.defineSetting({
   id: "user-name",
+  shownToVisitors: true,
   title: "User name",
   schema: z.string().max(40),
   role: "user-name", // 常駐が引き、ほかのホストに見せる
@@ -43,6 +45,7 @@ export const NO_AVATAR: unique symbol = Symbol("no avatar")
 // 無ければ既定の人の絵。利用者だけが変える（AI の読む設定にも出さない）。変えるのは全体設定の頭の行から開くダイアログ（ユーザー名と一緒に）
 export const AVATAR = kit.defineSetting({
   id: "avatar",
+  shownToVisitors: true,
   title: "Avatar",
   schema: ASSET_ID,
   role: "avatar", // 常駐が引き、ほかのホストに見せる
@@ -53,6 +56,7 @@ export const AVATAR = kit.defineSetting({
 // スキン: スキンの id か、OS の明暗に合わせる "auto"
 export const SKIN = kit.defineSetting({
   id: "skin",
+  shownToVisitors: true,
   title: "Skin",
   schema: z.string().min(1),
   default: "auto",

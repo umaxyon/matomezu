@@ -65,9 +65,6 @@
   box-sizing: border-box;
   padding: 4px 8px;
   border: 1px solid transparent;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .nameLabel[data-invalid="true"] {
   color: var(--skin-danger);

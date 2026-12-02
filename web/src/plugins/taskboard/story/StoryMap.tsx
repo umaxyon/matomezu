@@ -38,7 +38,7 @@ import {
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
 import { type SideShown, StorySide } from "./StorySide"
-import { arrowsOf, storyChoiceLabel, storyStateOf } from "./shown"
+import { arrowsOf, laneCountsOf, storyChoiceLabel, storyStateOf } from "./shown"
 import { type Story, storyLabel } from "./story"
 import { firstFreeCell, movableTo, storyIn } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
@@ -72,7 +72,8 @@ export function StoryMap({
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
   const face = useRef<HTMLDivElement>(null)
-  const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE }).ok
+  const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE })
+  const canAdd = adding.ok
   const ids = stories.map(s => s.id)
   const movable = useAllowedOnRecords(STORY_UPDATE.id, {}, ids)
   const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE }, ids)
@@ -256,11 +257,8 @@ export function StoryMap({
                 ) : null}
               </svg>
               {stories.map(s => {
-                const state = storyStateOf(
-                  s,
-                  tickets.filter(x => x.story === s.id),
-                  project,
-                )
+                const own = tickets.filter(x => x.story === s.id)
+                const state = storyStateOf(s, own, project)
                 return (
                   <StoryCard
                     key={s.id}
@@ -268,6 +266,7 @@ export function StoryMap({
                     name={`${storyChoiceLabel(project.storyPrefix, s)}${state === "in-progress" ? ` ${t("In progress")}` : ""}`}
                     story={s}
                     state={state}
+                    counts={state === "in-progress" ? laneCountsOf(own, project) : undefined}
                     selected={selected.kind === "story" && s.id === selected.id}
                     at={
                       moving?.key === s.id
@@ -320,10 +319,13 @@ export function StoryMap({
         </div>
       ) : null}
       <div className={styles.footer}>
-        <button type="button" className={styles.footerButton} disabled={!canAdd || !freeCell} onClick={add}>
-          <PlusIcon />
-          {t("Story")}
-        </button>
+        {/* ビジターの窓では出さない */}
+        {canAdd || !adding.hidden ? (
+          <button type="button" className={styles.footerButton} disabled={!canAdd || !freeCell} onClick={add}>
+            <PlusIcon />
+            {t("Story")}
+          </button>
+        ) : null}
         <button type="button" className={styles.footerButton} onClick={onShowProject}>
           {t("Project board")}
         </button>

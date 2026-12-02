@@ -13,6 +13,7 @@ import { type PageActionId, useActions, useAllowed, useCoreCatalog, useStage } f
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { useRevealHere } from "../stand/reveal-request"
+import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
 import { useOpenedAnnotations, usePerformOrToast } from "../utils/annotation-hooks"
@@ -65,7 +66,7 @@ function Row({ annotation: a, now }: { annotation: AiAnnotation; now: Date }) {
     <li className={rows.row} data-read={!a.awaits}>
       <button type="button" className={rows.open} onClick={() => go(a, listed?.def.open)}>
         <Icon annotation={a} />
-        <span className={rows.text}>{text}</span>
+        <OneLineText className={rows.text} text={text} />
         {!a.awaits && <span className={styles.read}>{t("Read")}</span>}
         {at && <time className={rows.time}>{shownTime(at, now)}</time>}
       </button>
@@ -94,8 +95,10 @@ function RowWithdraw({
   page: string
   onWithdraw: () => void
 }) {
-  const allowed = useAllowed(action as ActionId, { page }).ok
-  return <Withdraw name={name} allowed={allowed} onWithdraw={onWithdraw} />
+  const allowed = useAllowed(action as ActionId, { page })
+  // ビジターの窓では取り消せないので、ボタンを出さない
+  if (!allowed.ok && allowed.hidden) return null
+  return <Withdraw name={name} allowed={allowed.ok} onWithdraw={onWithdraw} />
 }
 
 // 行の左の絵: 種類ごとに、スロット annotation-icon に置いたウィジェットのうち、その種類の物が描く（無ければ点）

@@ -46,6 +46,12 @@ export interface HostClient {
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（GET /api/assets/{id}）
   assetUrl(id: string): string
+  // プラグイン plugin が配るファイル path を読む URL。ビルトインプラグインは、ビルドが画面の隣の files/<名前>/ に写した物。追加プラグインのファイルは配らない（NO_PLUGIN_FILE_URL）
+  pluginFileUrl(plugin: string, path: string): string
+  // プラグイン plugin が配る JSON のファイル path を読む（同じファイルは 1 度だけ読み、覚える）。配れなければ E423、読めなければ E424 を投げる（失敗は覚えない）
+  readPluginFile(plugin: string, path: string): Promise<unknown>
+  // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
+  assetType(id: string): Promise<string | undefined>
   // load が開いた知らせのつながりを閉じる（起動を止めた窓が connect の前に呼ぶ）。常駐はこの窓を、AI の view・show の向け先に数えなくなる。
   // 閉じたあとは「plugins」の知らせでも読み直さない。removeScreenPlugins は閉じたあとも使える
   closeEvents(): void
@@ -75,6 +81,7 @@ export interface HostClient {
   revokeBrowser(id: string): Promise<boolean>
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む（答えは知らせでも入る）。not-pending で断られても投げない（もう承認待ちでない）。常駐が断るか（200 でない）つながらなければ E415 を投げる
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>
+  role(): "user" | "visitor" // この窓を開いたブラウザの役（最初の hello で決まる。visitor はビジターの窓: 何も書けない。createMatomezu の actor を決める）
   visible(): boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。createMatomezu の visible に渡す）
 }
 

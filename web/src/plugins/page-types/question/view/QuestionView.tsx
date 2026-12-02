@@ -20,7 +20,7 @@ import {
   useShownPage,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
-import { ActionButton, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
+import { ActionButton, EmojiText, OneLineText, TextArea, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, scrapOf } from "../question"
@@ -162,7 +162,7 @@ function Outline({
                   <span className={styles.outlineMark} aria-hidden="true">
                     {done(p) ? "✓" : i + 1}
                   </span>
-                  <span className={styles.outlineTitle}>{p.title}</span>
+                  <OneLineText className={styles.outlineTitle} text={p.title} />
                 </button>
               </li>
             ))}
@@ -240,7 +240,9 @@ function Asked({
             {at + 1} / {binder.pages.length}
           </span>
         </header>
-        <h2 className={styles.title}>{page.title}</h2>
+        <h2 className={styles.title}>
+          <EmojiText text={page.title} />
+        </h2>
         <QuestionText className={styles.text} text={questionOf(page)} />
         {scrap && <Figure book={book} scrap={scrap} />}
         {choices && (
@@ -258,17 +260,21 @@ function Asked({
                   >
                     <span className={styles.mark} data-pick={choices.pick} aria-hidden="true" />
                     <span className={styles.label}>
-                      {o.label}
+                      <EmojiText text={o.label} />
                       {o.recommended && <span className={styles.badge}>★ {t("Recommended")}</span>}
                     </span>
-                    {o.description && <span className={styles.description}>{o.description}</span>}
+                    {o.description && (
+                      <span className={styles.description}>
+                        <EmojiText text={o.description} />
+                      </span>
+                    )}
                   </button>
                 </li>
               )
             })}
           </ul>
         )}
-        <textarea
+        <TextArea
           className={styles.write}
           aria-label={t("Other answer or note")}
           placeholder={t("Other answer or note")}
@@ -384,10 +390,10 @@ function Figure({ book, scrap }: { book: string; scrap: Scrap }) {
       <FittedScrap scrap={scrap} className={styles.scrap} />
       <figcaption className={styles.source}>
         {found === NO_PAGE ? (
-          <span className={styles.sourceFrom}>{t("The original page is gone")}</span>
+          <OneLineText className={styles.sourceFrom} text={t("The original page is gone")} />
         ) : (
           <>
-            <span className={styles.sourceFrom}>{t("From “{page}”", { page: found.page.title })}</span>
+            <OneLineText className={styles.sourceFrom} text={t("From “{page}”", { page: found.page.title })} />
             <button type="button" className={styles.sourceLink} onClick={choice.onClick}>
               {t("Open the original page")} →
             </button>

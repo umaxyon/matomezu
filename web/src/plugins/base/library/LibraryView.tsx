@@ -20,6 +20,8 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
+import { TextField } from "../text/TextField"
 import { SplitHandle } from "../utils/SplitHandle"
 import { ChooseBand } from "./ChooseBand"
 import {
@@ -287,7 +289,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                 else setQuery(typed.trim())
               }}
             >
-              <input
+              <TextField
                 className={controlClass}
                 aria-label={t("Search by name")}
                 placeholder={t("Search by name")}
@@ -372,14 +374,20 @@ export function LibraryView({ className }: { className?: string } = {}) {
                       </span>
                     </ActionButton>
                   )}
-                  <ActionButton raised disabled={!folderNew.enabled} onClick={() => folderNew.run({ folder: opened })}>
-                    <span className={styles.create}>
-                      <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
-                      {t("New folder")}
-                    </span>
-                  </ActionButton>
+                  {folderNew.shown && (
+                    <ActionButton
+                      raised
+                      disabled={!folderNew.enabled}
+                      onClick={() => folderNew.run({ folder: opened })}
+                    >
+                      <span className={styles.create}>
+                        <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
+                        {t("New folder")}
+                      </span>
+                    </ActionButton>
+                  )}
 
-                  {pageInto !== undefined && (
+                  {pageInto !== undefined && pageNew.shown && (
                     <span ref={addPage} onPointerDown={addPageMenu.pressed}>
                       <ActionButton
                         raised
@@ -571,7 +579,10 @@ function TreeNode({
               ) : (
                 <RowIcon row={row} className={styles.icon} open={open} />
               )}
-              <span className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}>{name}</span>
+              <OneLineText
+                className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+                text={name}
+              />
             </button>
           </div>
           {open && <TreeRows folder={row.id} depth={depth + 1} handlers={handlers} />}

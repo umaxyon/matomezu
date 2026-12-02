@@ -14,9 +14,11 @@
   border-right: 1px solid var(--skin-border);
 }
 /* 受信トレイの上: タブ「AI｜人」と、右の端にゴミ箱 */
+/* 狭いときは、タブを 1 つずつ折り返し、［書く］とボタンは次の行へ送る（文字を縦に割らない） */
 .head {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
@@ -33,7 +35,8 @@
 }
 .tabs {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   gap: 2px;
 }
 .tab {
@@ -47,6 +50,7 @@
   background: transparent;
   color: var(--skin-text-muted);
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .tab:hover {
@@ -144,11 +148,8 @@
 .from {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   color: var(--skin-text-muted);
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .time {
   flex: none;
@@ -157,10 +158,7 @@
 }
 .title {
   min-width: 0;
-  overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .row[data-read="false"] .title {
   font-weight: 600;
@@ -186,10 +184,7 @@
 }
 .senderName {
   min-width: 0;
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .sentAt {
   flex: none;

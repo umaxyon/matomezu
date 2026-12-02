@@ -47,11 +47,13 @@ const open = (scope: SearchOpen["scope"] | "keep", focus: SearchOpen["focus"]) =
 
 export const SEARCH_OPEN = kit.defineCommand({
   id: "search-open",
+  shownToVisitors: true,
   title: "Search in the page",
   ...open("page", "find"),
 })
 export const SEARCH_OPEN_BOOK = kit.defineCommand({
   id: "search-open-book",
+  shownToVisitors: true,
   title: "Search in the book",
   ...open("book", "find"),
   // ブックの外のページには、ブックの全部を探す範囲が無い
@@ -84,12 +86,14 @@ function step(ctx: CommandContext, a: CommandActions, direction: "forward" | "ba
 }
 export const SEARCH_NEXT = kit.defineCommand({
   id: "search-next",
+  shownToVisitors: true,
   title: "Next hit",
   run: (ctx, a) => step(ctx, a, "forward"),
   when: opened,
 })
 export const SEARCH_PREVIOUS = kit.defineCommand({
   id: "search-previous",
+  shownToVisitors: true,
   title: "Previous hit",
   run: (ctx, a) => step(ctx, a, "backward"),
   when: opened,
@@ -98,6 +102,7 @@ export const SEARCH_PREVIOUS = kit.defineCommand({
 // 閉じる。今の当たりは、ビューが選べるように searchPick に残す
 export const SEARCH_CLOSE = kit.defineCommand({
   id: "search-close",
+  shownToVisitors: true,
   title: "Close search",
   run: (ctx, a) => {
     const search = searchOf(ctx)

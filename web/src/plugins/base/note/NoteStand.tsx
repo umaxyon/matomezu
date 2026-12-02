@@ -32,6 +32,7 @@ import { BirdFaceView } from "../participant/BirdFaceView"
 import { useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
 import { Stand, StandAt } from "../stand/anchors"
+import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
 import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
 import { useEditLock } from "../utils/useEditLock"
@@ -92,7 +93,9 @@ function StandBox({
   writtenRef.current = written
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
-      if (!writtenRef.current && ref.current && !ref.current.contains(e.target as Node)) reset()
+      const at = e.target as Node
+      if (at instanceof Element && inTextAssist(at)) return
+      if (!writtenRef.current && ref.current && !ref.current.contains(at)) reset()
     }
     document.addEventListener("pointerdown", onPointerDown, true)
     return () => document.removeEventListener("pointerdown", onPointerDown, true)
@@ -246,8 +249,11 @@ function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annota
   const reset = useResetPluginState(kit, NOTE_STAND)
   const run = usePerformOrToast(kit.message("The note was refused"))
   const send = useCommand(NOTE_SEND.id)
-  const updatable = useAllowed(NOTE_UPDATE.id).ok
+  const update = useAllowed(NOTE_UPDATE.id)
+  const updatable = update.ok
   const removable = useAllowed(NOTE_REMOVE.id).ok
+  // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
+  const viewOnly = !update.ok && update.hidden
   const text = stand.text ?? props.text
   const edited = stand.text !== undefined
   useEditLock(stand.page, edited ? [id] : [])
@@ -258,32 +264,38 @@ function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annota
   return (
     <StandBox anchor={lastAnchor(anchors)} written={edited && text !== props.text} label={t("Note")}>
       <RecipientLine workroom={props.workroom} size={FACE} />
-      <GrowingText
-        value={text}
-        onChange={v => set({ ...stand, text: v })}
-        placeholder={t("Note…")}
-        label={t("Note")}
-        readOnly={!updatable}
-      />
-      <ExpiryNote props={props} />
-      <div className={form.buttons}>
-        <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
-          {t("Resend")}
-        </button>
-        {props.readAt === undefined && (
-          <button
-            type="button"
-            className={form.button}
-            disabled={!updatable}
-            onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
-          >
-            {t(props.bubble ? "Hide" : "Show")}
-          </button>
-        )}
-        <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
-          {t("Remove")}
-        </button>
-      </div>
+      {viewOnly ? (
+        <p className={styles.viewOnly}>{props.text}</p>
+      ) : (
+        <>
+          <GrowingText
+            value={text}
+            onChange={v => set({ ...stand, text: v })}
+            placeholder={t("Note…")}
+            label={t("Note")}
+            readOnly={!updatable}
+          />
+          <ExpiryNote props={props} />
+          <div className={form.buttons}>
+            <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
+              {t("Resend")}
+            </button>
+            {props.readAt === undefined && (
+              <button
+                type="button"
+                className={form.button}
+                disabled={!updatable}
+                onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
+              >
+                {t(props.bubble ? "Hide" : "Show")}
+              </button>
+            )}
+            <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
+              {t("Remove")}
+            </button>
+          </div>
+        </>
+      )}
     </StandBox>
   )
 }

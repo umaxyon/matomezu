@@ -50,6 +50,7 @@ export type NoteProps = z.output<typeof NoteSchema>
 export const NOTE = kit.defineAnnotation({
   id: "note",
   title: "Note",
+  shownToVisitors: true,
   aiDescription:
     "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (it stays, marked read; keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). talkedAt is when the user talked to AI after it was read; the note is removed when the user's note expiry has passed since then (unless it is set to never).",
   props: NoteSchema,
@@ -265,6 +266,7 @@ export const BIRD_TOOL = kit.defineTool({ id: "bird", title: "Bird tool", perfor
 // 付けた伝言 note を、ページ page のその伝言のそばのスタンドで開く（吹き出し・角の絵・送信トレイの行から）。同じ伝言を書き直している間は、書きかけを残す
 export const NOTE_OPEN = kit.defineCommand({
   id: "note-open",
+  shownToVisitors: true,
   title: "Open note",
   run: (ctx, a, args: { note: string; page: string }) => {
     const now = ctx.pluginState(NOTE_STAND)

@@ -72,10 +72,7 @@
   min-height: 22px;
 }
 .roomName {
-  overflow: hidden;
   color: var(--skin-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .activity {
   flex: none;
@@ -101,11 +98,8 @@
   cursor: pointer;
 }
 .name {
-  overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* ● つながっている・○ つながっていない */
 .dot {
@@ -121,13 +115,14 @@
   border-color: var(--skin-accent);
   background: var(--skin-accent);
 }
-/* フッタフレームの、ホストの詳しい所 */
+/* フッタフレームの、ホストの詳しい所。フッタフレームの高さは決まっているので、行が増えて収まらないときは中を縦にスクロールする（はみ出して下の行に重ねない） */
 .detail {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
   height: 100%;
+  overflow-y: auto;
 }
 .unpair {
   position: absolute;
@@ -140,11 +135,12 @@
   height: 24px;
   border-color: var(--skin-border-strong);
 }
-/* 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」 */
+/* 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」（下の「プラグインメッセージを許可する」と同じく 1 行に。収まらない幅では折り返す） */
 .requests {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
   font-size: 13px;
 }
 /* 「プラグインメッセージを許可する: ［いいえ｜はい］」（文言と選ぶボタンを 1 行に） */
@@ -258,7 +254,7 @@
   flex: none;
   gap: 3px;
   align-items: center;
-  margin-right: var(--panel-pad-x);
+  margin-right: 2px;
   padding: 2px 4px;
   border: 0;
   border-radius: 4px;
@@ -270,4 +266,26 @@
 }
 .held:hover {
   background: var(--skin-btn-hover);
+}
+
+/* そのホストの利用者へ郵便を書くボタン（行の右端） */
+.write {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-right: var(--panel-pad-x);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skin-text-muted);
+  cursor: pointer;
+}
+.write:hover:not(:disabled) {
+  background: var(--skin-btn-hover);
+  color: var(--skin-text);
+}
+.write:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

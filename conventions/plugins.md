@@ -52,6 +52,9 @@
 ## 見た目と差し替え
 
 - `definePluginUi` でビューを結ぶ。そのプラグインのプレゼンテーション・アイテム・ページの設定の項目とステージエントリが持つ設定の項目・ダイアログ・道具に、ビューやアイコンが無いと型の誤り。ページのタイプ・コマンド・列挙の値のアイコン（`pageTypeIcons`・`commandIcons`・`enumValueIcons`）と、利用者の設定の項目のビュー（`userSettingViews`）は書かなくてよい
+- 文字を打つ入力Form（type の無い・`text`・`search` の input と textarea）は、base の `TextField`・`TextArea` で描く（素の input・textarea を書かない。入力補助パネルと入力サジェストが付く）。外を押したら閉じる・書き終える所（その場の編集・パネル・スタンドなど）は、入力補助パネルと入力サジェストの中の押し（base の `inTextAssist`）を外に数えない
+- データから来る文字（紙の上の文字と、ブックや郵便から来る名前・題名など）は、base の `EmojiText` で描く（絵文字を絵文字セットの絵で描く。base の本文のビューは中で使う）。1 行で … で切るなら `OneLineText` で描き、… で切る CSS を呼ぶ側に書かない（中に字のほかの物を並べ、その並びの容器ごと切る所は除く）。メニュー・ボタンなど画面の文言は、OS の字のまま描く
+- プラグインが配るファイルは、base の `usePluginFileUrl`・`useReadPluginFile`・`useLoadedPluginFile` を通して読む
 - 利用者の設定の項目のビュー（`userSettingViews`）のうち、名前と入力Form の 1 行で描く物は、行を base の `SettingRow` で作る（名前の幅などを写さない）
 - ページの設定のダイアログを名指すタイプは、base の `PageSettingsDialogView` に自分の入力Form を足して作る（名前・紙・ロック・削除を写さない）
 - 後ろの操作を止めて重ねるモーダルは、窓の全体に重ねるなら base の確かめるモーダル（`Confirm` など）、スクリーンやコンテンツエリアのその所だけを覆うなら `AreaModal` で描く
@@ -64,6 +67,9 @@
 - 郵便の種類ごとの、郵便に答えるボタンは、スロット `@matomezu/base:mail-actions` に置くウィジェット（`defineMailActions`）にする。郵便に行き先があれば、行き先のボタンは base が並べ、種類のウィジェットは行き先のボタンを描かない。受信トレイの行の印は、スロット `@matomezu/base:mail-mark` に置くウィジェット（`defineMailMark`。印は自分で描く）にする
 - 横断検索のモードは、スロット `@matomezu/base:wide-search-modes` に置くウィジェット（`defineWideSearchMode`）にする
 - 種類ごとのレコードの開き方は、スロット `@matomezu/base:record-openers` に置くウィジェット（`defineRecordOpener`）で名乗る
+- 入力補助パネルは、スロット `@matomezu/base:text-assists` に置くウィジェット（`defineTextAssist`）にする。開くコマンドは、パネルを足すプラグインが自分のコマンドとして `textAssistCommand(パネルの id)` で作り、キーは範囲 `text` に置く
+- 入力サジェストは、スロット `@matomezu/base:text-suggesters` に置くウィジェット（`defineTextSuggester`）にする
+- 本文の装飾を付ける入力Form（`RichInput`）の装飾のボタン（太字・文字の色など）は、スロット `@matomezu/base:rich-bar` に置くウィジェットにする
 - 種類（対象の定義・郵便・アノテーションなど、定義が足す種類）ごとに何かを名乗るウィジェットは、ウィジェット定義の `forKind` にその種類を書く。名乗れるのは種類の持ち主のプラグインだけ（違えば台帳アセンブルの error）
 - ブックの見た目の重なりは、スロット `@matomezu/base:book-layers` に置くウィジェット（レイヤー）で描く。並べた順に下から重ねる。紙の座標で描くレイヤーは `PaperFrame` の中に描く。ページの `slide` のレイヤーは、ページの `items` のレイヤーの下に置く
 - 印刷区画 1 つの中（印刷プレビュー・印刷と、ステージの外でページを描く所）の重なりは、スロット `@matomezu/base:sheet-layers` に置くウィジェット（レイヤー）で描く。並べた順に下から重ねる。`printSheet` で描くページの中身も、`sheet-layers` の 1 つのレイヤー。ページの `slide` のレイヤーは、ページの `items` のレイヤーの下に置く

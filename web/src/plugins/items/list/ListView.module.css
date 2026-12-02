@@ -43,14 +43,11 @@
   box-sizing: border-box;
   height: 27px;
   padding: 4px 8px;
-  overflow: hidden;
   border-bottom: 1px solid transparent;
   background: color-mix(in srgb, var(--mount), var(--list-head-tint) var(--list-head-mix));
   color: color-mix(in srgb, var(--ink), #ffffff var(--list-head-ink));
   font-weight: 700;
   text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 /* 見出しのキャプションの寄せ */
 .head[data-align="left"] {
@@ -139,9 +136,6 @@
   min-width: 0;
 }
 .caption {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   font-weight: 700;
 }
 .text [data-align="left"] {

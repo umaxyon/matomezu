@@ -35,7 +35,7 @@ func commands(url string) [][]string {
 		return [][]string{{"rundll32", "url.dll,FileProtocolHandler", url}}
 	}
 	var cs [][]string
-	if isWSL() {
+	if OnWSL() {
 		// Windows 側のブラウザで開く。WSL の localhost は Windows から届く
 		cs = append(cs,
 			[]string{"wslview", url},
@@ -50,7 +50,7 @@ func commands(url string) [][]string {
 
 func reason() string {
 	switch {
-	case isWSL():
+	case OnWSL():
 		return "could not start a Windows browser from WSL (Windows interop may be unavailable)"
 	case os.Getenv("SSH_CONNECTION") != "":
 		return "running over SSH; the browser is on another machine"
@@ -64,13 +64,14 @@ func hasDisplay() bool {
 	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
 }
 
-func isWSL() bool {
+// OnWSL は、WSL の Linux の中で動いているか（ブラウザを Windows の側で開くのに使う。cmd/matomezu も環境の名前などに使う）
+func OnWSL() bool {
 	if runtime.GOOS != "linux" {
 		return false
 	}
 	if os.Getenv("WSL_DISTRO_NAME") != "" {
 		return true
 	}
-	b, _ := os.ReadFile("/proc/version")
-	return strings.Contains(strings.ToLower(string(b)), "microsoft")
+	v, err := os.ReadFile("/proc/sys/kernel/osrelease")
+	return err == nil && strings.Contains(strings.ToLower(string(v)), "microsoft")
 }

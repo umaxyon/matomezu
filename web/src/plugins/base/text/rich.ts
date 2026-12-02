@@ -5,6 +5,7 @@
 // 太字の字は太字の幅で測って折り返す（text.ts）。HTML としては描かず、描く側が区切り（Run）ごとに文字として描く
 import { splitId } from "../../../core/names"
 import { kit } from "../kit"
+import { graphemes } from "./graphemes"
 import { breakParagraph, charWidth, ELLIPSIS, type Font, SLACK } from "./text"
 
 // 同じ装飾の続き。color は文字の色の id（無ければ null）
@@ -46,7 +47,7 @@ interface Mark {
 }
 
 function parseParagraph(text: string): Styled {
-  const src = [...text]
+  const src = graphemes(text)
   const marks: Mark[] = []
   for (let i = 0; i < src.length; i++) {
     const ch = src[i]
@@ -163,7 +164,7 @@ export function oneLineRich(text: string, width: number, font: Font): RichLine {
   return clampRich(lines, 1, width, font)[0] ?? []
 }
 
-const runWidth = (r: Run, font: Font) => [...r.text].reduce((w, ch) => w + charWidth(ch, fontOf(font, r.bold)), 0)
+const runWidth = (r: Run, font: Font) => graphemes(r.text).reduce((w, ch) => w + charWidth(ch, fontOf(font, r.bold)), 0)
 
 // 1 行の幅（px。太字は太字の幅）
 export const richWidth = (line: RichLine, font: Font) => line.reduce((w, r) => w + runWidth(r, font), 0)
@@ -179,7 +180,7 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
   const pop = () => {
     const last = runs.at(-1)
     if (!last) return
-    last.text = [...last.text].slice(0, -1).join("")
+    last.text = graphemes(last.text).slice(0, -1).join("")
     if (last.text === "") runs.pop()
   }
   while (runs.length > 0 && total() + ellipsis() > width + SLACK) pop()
@@ -228,7 +229,7 @@ function stringifyLine(line: RichLine): string {
 
 // 区切りの字に \ を置く: \ は記号の字の前と区切りの終わり、* は隣が * か区切りの端、{ は色の記号の始まりに読めるとき、} は色の中
 function escaped(text: string, colored: boolean): string {
-  const src = [...text]
+  const src = graphemes(text)
   return src
     .map((ch, k) => {
       const prev = src[k - 1]

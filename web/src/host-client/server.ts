@@ -37,6 +37,7 @@ import type {
 } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
+import { builtinFileUrl, pluginFileReader } from "./plugin-files"
 import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
 import { createSendQueue, RETRY_MS } from "./send-queue"
 import {
@@ -242,9 +243,11 @@ export function serverClient(net: Net = browserNet): HostClient {
   let plugins: { id: string; version: string; ui: string; css?: string; disabled?: boolean }[] = []
   let closures: Record<string, string[]> = {} // 見た目を確かめる追加プラグインごとの依存先（常駐が決めた組。古い常駐は送らない）
   let client = ""
+  let role: "user" | "visitor" = "user" // 最初の hello が知らせた、このブラウザの画面 cookie の役
   let warnings: readonly Warning[] = [] // 画面が見つけた warning（つなぎ直すたびに知らせ直す）
+  // ビジターの窓は、常駐の、利用者の窓だけの口（warning・見ているもの）に送らない
   const tellWarnings = () => {
-    if (!client) return
+    if (!client || role === "visitor") return
     void net
       .fetch("api/warnings", {
         method: "POST",
@@ -265,6 +268,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     link: () => watch.link(),
     instance: () => instance,
     show: () => show(),
+    visitor: () => role === "visitor",
   })
   const { settle, pump, tellAIEditTickets, tellLog, logLine } = queue
   const watch = createLinkWatch({
@@ -477,6 +481,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       if (first) {
         build = hello.build
+        role = hello.role ?? "user"
         first.resolve()
         first = null
         return
@@ -820,6 +825,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       return ASSET_PAGES_ANSWER.parse(await res.json()).pages
     },
     visible: () => net.visible(),
+    role: () => role,
     putAsset: async bytes => {
       const res = await net
         .fetch("api/assets", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: bytes })
@@ -828,6 +834,12 @@ export function serverClient(net: Net = browserNet): HostClient {
       return ASSET_PUT.parse(await res.json())
     },
     assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
+    pluginFileUrl: builtinFileUrl,
+    readPluginFile: pluginFileReader(builtinFileUrl, url => net.fetch(url)),
+    assetType: async id => {
+      const res = await net.fetch(`api/assets/${encodeURIComponent(id)}`, { method: "HEAD" }).catch(() => null)
+      return res?.ok ? (res.headers.get("Content-Type") ?? undefined) : undefined
+    },
     search: async q => {
       const res = await net.fetch(`api/search?${wideSearchParams(q)}`)
       if (!res.ok) fail("E403", { status: `${res.status}` })
@@ -846,6 +858,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       let viewSeq = 0 // 知らせの番号（届く順が入れ替わっても、常駐が古い方を捨てられるように増やす）
       // 見ているものと、利用者が直している物（どちらかが変わったときと、フォーカスされたときに知らせる）
       const tell = (focused: boolean) => {
+        if (role === "visitor") return
         const state = next.state.getState()
         const now = JSON.stringify({
           view: viewOf(next.catalog.core, state),

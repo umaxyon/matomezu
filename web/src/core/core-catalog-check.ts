@@ -207,6 +207,8 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   // レシーバーは、レコードが対象のアクションだけ（型は never で防ぐが、動的に取り込むプラグインは型を通らない）
   for (const a of parts.actions)
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
+  for (const a of parts.actions)
+    if (a.unattended && a.receives !== "messages") problems.push(problem("E085", { id: a.id }))
   // アクションの writes は、台帳にある種類で、対象でない。書庫が対象のアクションの writes は、番号を振る種類でない（番号を受け取る口が無い。書ける種類かは mediatedProblems が見る）
   const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   for (const a of parts.actions) {
@@ -258,7 +260,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     // スパンを付けられるフィールドは、タイプが足す、文字列のフィールド（core/text-span.ts）
     for (const field of t.annotations?.texts ?? []) {
       const shape = t.fields?.[field]
-      if (!shape?.safeParse("x").success) problems.push(problem("E423", { id: t.id, field }))
+      if (!shape?.safeParse("x").success) problems.push(problem("E425", { id: t.id, field }))
     }
     for (const id of t.items.allowed)
       if (!items.has(id)) problems.push(problem("E008", { id: t.id, kind: "item", ref: id }))

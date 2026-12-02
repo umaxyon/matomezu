@@ -1,0 +1,484 @@
+package server
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// ビジターにも開く口は、何も書かず窓の様子にも関わらない読み取りの口だけ。ほかの画面の口は、ビジターの画面 cookie では visitor-refused で断る
+// （口は server.go の登録から読むので、口を足したら、ここに書き足さなくても確かめられる）
+func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
+	t.Parallel()
+	src, err := os.ReadFile("server.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := NewScreenCookies(nil, nil)
+	s := newServerWith(t, Options{Cookies: p})
+	code, _ := p.NewBrowserCode()
+	secret, ok := p.RedeemBrowserCode(code, Visit{})
+	if !ok {
+		t.Fatal("the visitor's code is not taken")
+	}
+	visitor := map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret}
+	var open []string
+	placeholder := regexp.MustCompile(`\{[a-z]+\}`)
+	for _, m := range regexp.MustCompile(`mux\.Handle\("(GET|POST) (/api/[^"]+)", o\.(screen|screenForVisitors)\(`).FindAllStringSubmatch(string(src), -1) {
+		method, path, wrap := m[1], placeholder.ReplaceAllString(m[2], "x"), m[3]
+		body := ""
+		if method == "POST" {
+			body = `{}`
+		}
+		if wrap == "screenForVisitors" {
+			open = append(open, m[1]+" "+m[2])
+			if path == "/api/events" {
+				continue // つながったまま返らない（つながることは TestAVisitorWindowIsNotAWindow が確かめる）
+			}
+			if code, body := send(t, method, s.URL+path, body, visitor); code == 403 {
+				t.Errorf("%s %s for a visitor = 403 %s", method, path, body)
+			}
+			continue
+		}
+		headers := visitor
+		if path == "/api/assets" {
+			headers = map[string]string{"Cookie": visitor["Cookie"], "Content-Type": octetStream}
+		}
+		if code, body := send(t, method, s.URL+path, body, headers); code != 403 || body != "visitor-refused" {
+			t.Errorf("%s %s for a visitor = %d %q; want 403 visitor-refused", method, path, code, body)
+		}
+	}
+	slices.Sort(open)
+	want := []string{"GET /api/assets/{id}", "GET /api/data", "GET /api/events", "GET /api/plugins/{n}/{file}", "GET /api/search", "POST /api/hold"}
+	if !slices.Equal(open, want) {
+		t.Errorf("routes open to visitors = %v; want %v", open, want)
+	}
+}
+
+// ビジターの窓は窓に数えない: hello で役を知らせ、ビジターの窓にも見せる物の知らせは届くが、承認待ちの AI 間メッセージは届かず、AI の view・show の先にも、窓の数にもならない
+func TestAVisitorWindowIsNotAWindow(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	if e := <-v.ch; e.name != "hello" || !strings.Contains(string(e.data), `"role":"visitor"`) {
+		t.Fatalf("hello = %s %s", e.name, e.data)
+	}
+	h.mu.Lock()
+	if h.window() != nil || h.latestPending() || len(h.clients) != 0 {
+		t.Error("a visitor window is a window for the AI's view and show")
+	}
+	h.mu.Unlock()
+	if !h.noWindow(time.Now().Add(time.Hour)) {
+		t.Error("a visitor window is counted as a window")
+	}
+	h.mu.Lock()
+	h.tellPendingHeld()
+	h.broadcastAll("touched", map[string]any{})
+	h.mu.Unlock()
+	if e := <-v.ch; e.name != "touched" {
+		t.Errorf("a visitor window got %s", e.name)
+	}
+}
+
+// 画面コードは、いつもビジターの役の鍵を渡す（本文に役を書いても変わらない）。鍵の上限は役ごと
+func TestTheBrowserCodeGivesAVisitorKey(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	s := newServerWith(t, Options{Cookies: p})
+	for _, body := range []string{`{}`, `{"role":"user"}`} {
+		code, got := send(t, "POST", s.URL+"/api/screen/code", body, nil)
+		var out struct {
+			Code string `json:"code"`
+		}
+		if code != 200 || json.Unmarshal([]byte(got), &out) != nil {
+			t.Fatalf("code for %s = %d %s", body, code, got)
+		}
+		secret, ok := p.RedeemBrowserCode(out.Code, Visit{})
+		if k, found := p.find(secret, Visit{}); !ok || !found || k.Role != CookieRoleVisitor {
+			t.Errorf("the key of a code for %s = %+v", body, k)
+		}
+	}
+	if maxCookieKeys[CookieRoleVisitor] != 100 || maxCookieKeys[CookieRoleUser] != 20 {
+		t.Errorf("max keys = %v", maxCookieKeys)
+	}
+}
+
+// ビジターの窓の読み物は、書庫・アノテーション・プラグインと、見せる種類のレコード・値を渡す設定の項目だけ。参加者の様子・ホスト・更新などは渡さない
+func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
+	t.Parallel()
+	p := NewScreenCookies(nil, nil)
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	s, hub := newServerOn(t, Options{Cookies: p}, store)
+	code, _ := p.NewBrowserCode()
+	secret, _ := p.RedeemBrowserCode(code, Visit{})
+	visitor := map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret}
+	read := func(headers map[string]string) map[string]json.RawMessage {
+		code, body := send(t, "GET", s.URL+"/api/data", "", headers)
+		var data map[string]json.RawMessage
+		if code != 200 || json.Unmarshal([]byte(body), &data) != nil {
+			t.Fatalf("data = %d %s", code, body)
+		}
+		return data
+	}
+	user, seen := read(nil), read(visitor)
+	for k := range seen {
+		if !slices.Contains(visitorDataKeys, k) {
+			t.Errorf("a visitor reads %s", k)
+		}
+	}
+	if _, ok := user["participantCalls"]; !ok {
+		t.Fatal("the user's data has no participantCalls; the test reads nothing hidden")
+	}
+	var records map[string]json.RawMessage
+	_ = json.Unmarshal(seen["records"], &records)
+	hub.mu.Lock()
+	for subject := range records {
+		if !hub.kinds[subject].Visitor {
+			t.Errorf("a visitor reads the records of %s", subject)
+		}
+	}
+	shownKinds := 0
+	for _, k := range hub.kinds {
+		if k.Visitor {
+			shownKinds++
+		}
+	}
+	hub.mu.Unlock()
+	if shownKinds == 0 || shownKinds == len(hub.kinds) {
+		t.Errorf("kinds shown to visitors = %d of %d", shownKinds, len(hub.kinds))
+	}
+	if string(seen["settings"]) != "{}" {
+		t.Errorf("settings: user %s, visitor %s", user["settings"], seen["settings"])
+	}
+}
+
+// ビジターの窓には、全部の窓への知らせ（参加者の様子など）は届かず、ビジターの窓にも見せる物の知らせ（broadcastAll）だけが届く
+func TestAVisitorWindowGetsOnlyWhatVisitorsSee(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	h.mu.Lock()
+	h.broadcast("participant-calls", map[string]any{})
+	h.broadcastAll("touched", map[string]any{})
+	// 見せる物の無い知らせは送らない
+	h.broadcastChanged(map[string]any{"pages": []map[string]any{}, "window": "c1",
+		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}})
+	h.broadcastChanged(map[string]any{"pages": []map[string]any{{"id": "p", "page": json.RawMessage(`{}`), "version": 1}}, "folders": []any{}, "books": []string{}, "window": "c1", "results": []any{},
+		"records": []map[string]any{{"subject": "@matomezu/base:mail", "id": "m", "record": json.RawMessage(`{}`)}}, "counters": map[string]map[string]int64{"@matomezu/base:mail": {"": 1}}})
+	h.mu.Unlock()
+	if e := <-v.ch; e.name != "touched" {
+		t.Fatalf("a visitor window got %s", e.name)
+	}
+	e := <-v.ch
+	var changed map[string]json.RawMessage
+	if e.name != "changed" || json.Unmarshal(e.data, &changed) != nil {
+		t.Fatalf("changed = %s %s", e.name, e.data)
+	}
+	if _, ok := changed["window"]; ok || string(changed["records"]) != "[]" || string(changed["counters"]) != "{}" {
+		t.Errorf("changed for a visitor = %s", e.data)
+	}
+}
+
+// 利用者が行った書き込み（ページの物・郵便・設定）の changed は、ビジターの窓には、ページと、値を渡す設定の項目だけが届く（郵便のレコードと、渡さない設定の項目は届かない）。
+// 読み物（GET /api/data）も同じに削る
+func TestAVisitorWindowSeesARealWriteTrimmed(t *testing.T) {
+	t.Parallel()
+	hub, _, c := bulkHub(t)
+	v := hub.JoinVisitor("k")
+	cleanup(t, func() { hub.Leave(v) })
+	<-v.ch // hello
+	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/paper:item-place", `{"item":"@matomezu/box:shape-nest-box","at":{"x":1,"y":2}}`, &engine.On{Page: "p1"}, "k1"),
+		step("@matomezu/base:mail-send", `{"from":"x","title":"t"}`, nil),
+		step("@matomezu/base:settings-set", `{"values":{"@matomezu/base:skin":"@matomezu/base:dark","@matomezu/base:keys":{"added":[],"removed":[]}}}`, nil),
+	}, Client: c.id, Seq: 1})
+	if err != nil || !done.OK {
+		t.Fatalf("perform = %+v, %v", done, err)
+	}
+	if own := drained(c); len(own) == 0 || !strings.Contains(string(own[0].data), "@matomezu/base:keys") {
+		t.Fatalf("the user's window got %v; the test hides nothing", own)
+	}
+	e := <-v.ch
+	var changed struct {
+		Pages    []struct{ ID string }      `json:"pages"`
+		Settings map[string]json.RawMessage `json:"settings"`
+		Records  []json.RawMessage          `json:"records"`
+		Client   string                     `json:"client"`
+	}
+	if e.name != "changed" || json.Unmarshal(e.data, &changed) != nil {
+		t.Fatalf("visitor got %s %s", e.name, e.data)
+	}
+	if len(changed.Pages) != 1 || changed.Pages[0].ID != "p1" || len(changed.Records) != 0 || changed.Client != "" ||
+		string(changed.Settings["@matomezu/base:skin"]) != `"@matomezu/base:dark"` || changed.Settings["@matomezu/base:keys"] != nil {
+		t.Fatalf("changed for a visitor = %s", e.data)
+	}
+	if len(drained(&client{conn: v})) != 0 {
+		t.Fatal("a visitor window got more than changed")
+	}
+	settings, _ := hub.Data()
+	data := hub.VisitorData(map[string]any{"settings": settings, "participantCalls": map[string]string{}})
+	shown, _ := data["settings"].(json.RawMessage)
+	if _, ok := data["participantCalls"]; ok || !strings.Contains(string(shown), "skin") || strings.Contains(string(shown), "keys") {
+		t.Fatalf("data for a visitor = %v %s", data, shown)
+	}
+}
+
+// ビジターに返すアセットは、見せる物（ページ・値を渡す設定の項目・見せる種類のレコード）が指す物だけ。見せない種類のレコードだけが指す物と、どこからも指されない物は返さない
+func TestAVisitorGetsOnlyTheAssetsOfWhatItSees(t *testing.T) {
+	t.Parallel()
+	h, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	asset := func(w int) string {
+		a, err := h.ImportAsset(rasterBytes(t, "png", w, 3))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Asset
+	}
+	avatar, peer, loose := asset(3), asset(4), asset(5)
+	args, _ := json.Marshal(map[string]any{"values": map[string]any{"@matomezu/base:avatar": avatar}})
+	if out, err := h.Perform(performOne("@matomezu/base:settings-set", args, nil)); err != nil || !out.OK {
+		t.Fatalf("settings-set: %v %+v", err, out)
+	}
+	const pairedHost = "@matomezu/network:paired-host"
+	h.mu.Lock()
+	if kind, ok := h.kinds[pairedHost]; !ok || kind.Visitor {
+		t.Fatalf("paired hosts: known %v, shown to visitors %v", ok, kind.Visitor)
+	}
+	if h.recordTables[pairedHost] == nil {
+		h.recordTables[pairedHost] = map[string]recordEntry{}
+	}
+	h.recordTables[pairedHost]["h1"] = recordEntry{body: json.RawMessage(`{"avatar":"` + peer + `"}`), version: 1}
+	h.mu.Unlock()
+	for id, want := range map[string]bool{avatar: true, peer: false, loose: false} {
+		if seen, err := h.VisitorSeesAsset(id); err != nil || seen != want {
+			t.Errorf("visitor sees %s = %v, %v; want %v", id, seen, err, want)
+		}
+	}
+}
+
+// 中を見せると名乗らないバックヤード（定義の無い物も）の行と中の物は、ビジターの窓に渡さない: 読み物からも変わりの知らせからも除き
+// （渡していない物は、消した知らせにもしない）、アノテーション・触った時刻・持つページにも数えない。中を見せると名乗ったバックヤード（チケット履歴）の中は渡す
+func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	h.mu.Lock()
+	yard := func(id, def string) {
+		h.folders[id] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"`+id+`","backyard":"`+def+`","lineup":[]}`), 1)
+	}
+	yard("hidden-yard", "@someone/else:secret")
+	yard("shown-yard", "@matomezu/base:tickets-history")
+	for book, at := range map[string]string{"hidden-book": "hidden-yard", "shown-book": "shown-yard"} {
+		h.folders[book] = newFolderRow(json.RawMessage(`{"folderRole":"book","id":"`+book+`","lineup":[]}`), 1)
+		h.places[book] = at
+	}
+	h.pages["hidden-page"] = row{body: json.RawMessage(`{"id":"hidden-page"}`), version: 1}
+	h.pages["shown-page"] = row{body: json.RawMessage(`{"id":"shown-page"}`), version: 1}
+	h.places["hidden-page"], h.places["shown-page"] = "hidden-book", "shown-book"
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
+	pages, folders := h.tables()
+	data := h.forVisitor(map[string]any{
+		"pages": pages, "folders": folders,
+		"annotations": map[string]json.RawMessage{"hidden-page": json.RawMessage(`[]`), "shown-page": json.RawMessage(`[]`)},
+		"touched":     map[string]string{"hidden-book": "t", "shown-book": "t"},
+	}, visitorDataKeys)
+	h.broadcastChanged(map[string]any{
+		"pages": []map[string]any{
+			{"id": "hidden-page", "page": json.RawMessage(`{}`), "version": 2},
+			{"id": "shown-page", "page": json.RawMessage(`{}`), "version": 2},
+			{"id": "gone", "removed": true, "version": 3},
+		},
+		"folders": []map[string]any{}, "books": []string{"hidden-book", "shown-book"},
+	})
+	h.touch("hidden-book", "9")
+	h.touch("shown-book", "9")
+	h.mu.Unlock()
+	ids := func(v any) []string {
+		out := []string{}
+		switch rows := v.(type) {
+		case []storage.Page:
+			for _, r := range rows {
+				out = append(out, r.ID)
+			}
+		case []storage.Folder:
+			for _, r := range rows {
+				out = append(out, r.ID)
+			}
+		case map[string]json.RawMessage:
+			for id := range rows {
+				out = append(out, id)
+			}
+		case map[string]string:
+			for id := range rows {
+				out = append(out, id)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	for k, want := range map[string]string{
+		"pages": "shown-page", "folders": "shown-book shown-yard", "annotations": "shown-page", "touched": "shown-book",
+	} {
+		if got := strings.Join(ids(data[k]), " "); !strings.HasSuffix(got, want) || strings.Contains(got, "hidden") {
+			t.Errorf("%s for a visitor = %s", k, got)
+		}
+	}
+	e := <-v.ch
+	var changed struct {
+		Pages []map[string]any `json:"pages"`
+		Books []string         `json:"books"`
+	}
+	if e.name != "changed" || json.Unmarshal(e.data, &changed) != nil {
+		t.Fatalf("visitor got %s %s", e.name, e.data)
+	}
+	if len(changed.Pages) != 1 || changed.Pages[0]["id"] != "shown-page" || changed.Pages[0]["removed"] != nil ||
+		!slices.Equal(changed.Books, []string{"shown-book"}) || strings.Contains(string(e.data), "hidden") || strings.Contains(string(e.data), "gone") {
+		t.Errorf("changed for a visitor = %s", e.data)
+	}
+	if e := <-v.ch; e.name != "touched" || !strings.Contains(string(e.data), "shown-book") {
+		t.Errorf("a visitor window got %s %s", e.name, e.data)
+	}
+	if extra := drained(&client{conn: v}); len(extra) != 0 {
+		t.Errorf("a visitor window also got %v", extra)
+	}
+	held, _ := h.Hold(v.id, []string{"hidden-book", "shown-book"})
+	if len(held) != 1 || held[0]["id"] != "shown-page" {
+		t.Errorf("held for a visitor = %v", held)
+	}
+}
+
+// ビジターの窓に渡したページが見せないバックヤードへ移ったら、消した知らせを 1 度だけ送る
+func TestAVisitorIsToldOnceWhenAPageItSawMovesIntoAnUnshownBackyard(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	h.mu.Lock()
+	h.folders["hidden-yard"] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"hidden-yard","backyard":"@someone/else:secret","lineup":[]}`), 1)
+	h.pages["p"] = row{body: json.RawMessage(`{"id":"p"}`), version: 1}
+	h.places["p"] = storage.HomeID
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
+	page := func(v int) map[string]any {
+		return map[string]any{"pages": []map[string]any{{"id": "p", "page": json.RawMessage(`{}`), "version": v}}}
+	}
+	h.broadcastChanged(page(2))
+	h.places["p"] = "hidden-yard"
+	h.broadcastChanged(page(3))
+	h.broadcastChanged(page(4))
+	h.mu.Unlock()
+	for i, want := range []string{`"page":{"unheld":true}`, `"removed":true`} {
+		if e := <-v.ch; e.name != "changed" || !strings.Contains(string(e.data), want) {
+			t.Errorf("change %d for a visitor = %s %s", i, e.name, e.data)
+		}
+	}
+	if extra := drained(&client{conn: v}); len(extra) != 0 {
+		t.Errorf("a visitor window also got %v", extra)
+	}
+}
+
+// ビジターの窓が 1 つも無い間に見せないバックヤードへ移った物は、あとで来たビジターの窓に、消した知らせとしても送らない
+func TestALaterVisitorIsNotToldOfWhatMovedIntoAnUnshownBackyardWhileNoVisitorWasThere(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	first := h.JoinVisitor("k")
+	<-first.ch // hello
+	h.mu.Lock()
+	h.folders["hidden-yard"] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"hidden-yard","backyard":"@someone/else:secret","lineup":[]}`), 1)
+	h.pages["p"] = row{body: json.RawMessage(`{"id":"p"}`), version: 1}
+	h.places["p"] = storage.HomeID
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
+	change := func(v int) {
+		h.broadcastChanged(map[string]any{"pages": []map[string]any{{"id": "p", "page": json.RawMessage(`{}`), "version": v}}})
+	}
+	change(2)
+	h.mu.Unlock()
+	h.Leave(first)
+	h.mu.Lock()
+	h.places["p"] = "hidden-yard"
+	change(3)
+	h.mu.Unlock()
+	later := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(later) })
+	<-later.ch // hello
+	h.mu.Lock()
+	change(4)
+	h.mu.Unlock()
+	if got := drained(&client{conn: later}); len(got) != 0 {
+		t.Errorf("a later visitor window got %v", got)
+	}
+}
+
+// 見せないバックヤードからゴミ箱か読めない物のフォルダへ移った物は、ビジターの窓に見せない（並びからも除く）
+func TestAVisitorDoesNotSeeWhatLeftAnUnshownBackyard(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.folders["hidden-yard"] = newFolderRow(json.RawMessage(`{"folderRole":"backyard","id":"hidden-yard","backyard":"@someone/else:secret","lineup":[]}`), 1)
+	h.folders[storage.TrashID] = newFolderRow(json.RawMessage(`{"folderRole":"trash","id":"`+storage.TrashID+`","lineup":[`+
+		`{"kind":"book","id":"secret-book","trashed":"t","from":["hidden-yard"]},{"kind":"book","id":"open-book","trashed":"t","from":["`+storage.HomeID+`"]}]}`), 1)
+	h.folders[storage.UnreadableID] = newFolderRow(json.RawMessage(`{"folderRole":"unreadable","id":"`+storage.UnreadableID+`","lineup":[`+
+		`{"entry":{"kind":"book","id":"lost-book","workKey":{"subject":"s","id":"r"}},"from":["hidden-yard"],"after":"none","code":"W027","moved":"t"}]}`), 1)
+	for _, id := range []string{"secret-book", "open-book"} {
+		h.folders[id] = newFolderRow(json.RawMessage(`{"folderRole":"book","id":"`+id+`","lineup":[]}`), 1)
+		h.places[id] = storage.TrashID
+	}
+	if err := h.loadVisitorShown(); err != nil {
+		t.Fatal(err)
+	}
+	_, folders := h.tables()
+	data, _ := json.Marshal(h.forVisitor(map[string]any{"folders": folders}, visitorDataKeys))
+	for _, hidden := range []string{"secret-book", "lost-book", "hidden-yard"} {
+		if strings.Contains(string(data), hidden) {
+			t.Errorf("a visitor window got %s: %s", hidden, data)
+		}
+	}
+	if !strings.Contains(string(data), "open-book") {
+		t.Errorf("a visitor window did not get open-book: %s", data)
+	}
+}
+
+// ビジターの窓には、見せると名乗った種類のアノテーション（伝言・マーク）だけを渡す（読み物も、アノテーションの知らせも）
+func TestAVisitorSeesOnlyTheAnnotationsShownToVisitors(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	list := json.RawMessage(`[{"id":"a1","annotation":"@matomezu/base:note","anchors":[],"props":{}},{"id":"a2","annotation":"@someone/else:secret","anchors":[],"props":{}}]`)
+	h.mu.Lock()
+	data := h.forVisitor(map[string]any{"annotations": map[string]json.RawMessage{"p": list}}, visitorDataKeys)
+	h.broadcastAnnotations("p", list)
+	h.mu.Unlock()
+	shown, _ := data["annotations"].(map[string]json.RawMessage)
+	if s := string(shown["p"]); !strings.Contains(s, "a1") || strings.Contains(s, "a2") {
+		t.Errorf("annotations for a visitor = %s", s)
+	}
+	if e := <-v.ch; e.name != "annotations" || !strings.Contains(string(e.data), "a1") || strings.Contains(string(e.data), "a2") {
+		t.Errorf("a visitor window got %s %s", e.name, e.data)
+	}
+}

@@ -11,6 +11,7 @@ import { useAllowedOn } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { type RestorePlan, replaceBlockedOf, restorePlanOf, SAME_TITLE } from "./entries"
 import { ENTRY_PURGE, ENTRY_RESTORE, TRASH_EMPTY } from "./entry-trash"
 import { HistoryButtons } from "./HistoryButtons"
@@ -42,7 +43,9 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
   const rows = useLibraryRows(TRASH_ROWS, trashRowsOf)
   const read = useReadState()
   const run = useLibraryPerform()
-  const emptiable = useAllowedOn(TRASH_EMPTY.id, {}).ok
+  const emptying = useAllowedOn(TRASH_EMPTY.id, {})
+  const emptiable = emptying.ok
+  const emptyHidden = !emptying.ok && emptying.hidden // ビジターの窓は空にできないので、ボタンを出さない
   const [asking, setAsking] = useState<Asking | null>(null)
   const [checking, setChecking] = useState(false)
   const nameOf = useNameOf()
@@ -115,13 +118,16 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
       head: t("Name"),
       width: "minmax(0, 2fr)",
       render: row => (
-        <span className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}>{nameOf(row)}</span>
+        <OneLineText
+          className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+          text={nameOf(row)}
+        />
       ),
     },
     {
       head: t("Returns to"),
       width: "minmax(0, 1fr)",
-      render: row => <span className={styles.place}>{nameOf({ id: row.into, title: row.place })}</span>,
+      render: row => <OneLineText className={styles.place} text={nameOf({ id: row.into, title: row.place })} />,
     },
     {
       head: t("Moved to trash"),
@@ -132,13 +138,15 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
   return (
     <>
       <div className={styles.tools}>
-        <ActionButton
-          danger
-          disabled={rows.length === 0 || !emptiable || checking}
-          onClick={() => void askPurge(trashRefsOf(read().folders), uses => setAsking({ about: "empty", uses }))}
-        >
-          {t("Empty trash")}
-        </ActionButton>
+        {!emptyHidden && (
+          <ActionButton
+            danger
+            disabled={rows.length === 0 || !emptiable || checking}
+            onClick={() => void askPurge(trashRefsOf(read().folders), uses => setAsking({ about: "empty", uses }))}
+          >
+            {t("Empty trash")}
+          </ActionButton>
+        )}
         <HistoryButtons />
       </div>
       {rows.length === 0 ? (
@@ -262,8 +270,12 @@ function TrashActions({
   onPurge(): void
 }) {
   const t = useMessages(kit)
-  const restorable = useAllowedOn(ENTRY_RESTORE.id, { entry: row.id, onConflict: "refuse" }).ok
-  const purgeable = useAllowedOn(ENTRY_PURGE.id, { entries: [row.id] }).ok
+  const restoring = useAllowedOn(ENTRY_RESTORE.id, { entry: row.id, onConflict: "refuse" })
+  const purging = useAllowedOn(ENTRY_PURGE.id, { entries: [row.id] })
+  const restorable = restoring.ok
+  const purgeable = purging.ok
+  // ビジターの窓は、戻すも消すも行えないので出さない
+  if (!restoring.ok && restoring.hidden && !purging.ok && purging.hidden) return null
   return (
     <>
       <ActionButton disabled={!restorable} onClick={onRestore}>

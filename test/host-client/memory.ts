@@ -7,6 +7,7 @@ import type { Settings } from "../../web/src/core/settings"
 import { NOT_INSIDE } from "../../web/src/core/unreadable"
 import type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../../web/src/core/wide-search"
 import type { HostClient } from "../../web/src/host-client/client"
+import { builtinFileUrl, pluginFileReader } from "../../web/src/host-client/plugin-files"
 import type { MatomezuInstance } from "../../web/src/store/state"
 import { worldRows } from "../support"
 import { persist } from "./persist"
@@ -99,6 +100,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
     askUpdate: async () => false, // 常駐を持たないので、頼む AI もいない
     answerMessage: async () => {}, // 常駐を持たないので、承認待ちの AI 間メッセージも無い
     visible: () => true,
+    role: () => "user",
     search: async q => searchIn(connected, q),
     // アセットのメモリ版: 置いた順の番号を 64 桁の 16 進にした id で持つ（中身は見分けず、大きさは 1×1）
     putAsset: async bytes => {
@@ -106,6 +108,10 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
       return { ok: true, asset: assets.length.toString(16).padStart(64, "0"), mime: bytes.type, width: 1, height: 1 }
     },
     assetUrl: id => `memory:${id}`,
+    pluginFileUrl: builtinFileUrl,
+    // ファイルを配らない（読むと E424）
+    readPluginFile: pluginFileReader(builtinFileUrl, async () => new Response(null, { status: 404 })),
+    assetType: async id => assets[Number.parseInt(id, 16) - 1]?.type || undefined,
     connect: instance => {
       connected = instance
       const stop = persist(instance, {

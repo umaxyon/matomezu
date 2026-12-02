@@ -29,7 +29,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/home"
-	"github.com/umaxyon/matomezu/internal/server"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
 type watchCmd struct {
@@ -182,7 +182,7 @@ func runningServer() *home.Server {
 func (c *watchCmd) query() string {
 	q := url.Values{"host": {c.Host}, "session": {c.Session}}
 	if c.Host != "" {
-		q.Set("hostSpace", server.ProcessSpace())
+		q.Set("hostSpace", process.Space())
 	}
 	if c.MaxLine > 0 {
 		q.Set("maxLine", strconv.Itoa(c.MaxLine))
@@ -204,7 +204,7 @@ func (c *watchCmd) alive() func() bool {
 	ancestors := ancestorsAlive()
 	printing := len(deliverCommand(c.Deliver)) == 0
 	return func() bool {
-		return ancestors() && (c.Host == "" || server.ProcessAlive(c.Host)) && (!printing || stdoutRead())
+		return ancestors() && (c.Host == "" || process.Alive(c.Host)) && (!printing || stdoutRead())
 	}
 }
 

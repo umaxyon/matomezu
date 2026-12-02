@@ -1,7 +1,7 @@
 // キーの受け口: 画面で押したキーを 1 か所で受け、store のキーバインドで引いてコマンドを行う（行ったらブラウザの動きを止める。
 // クリップボードを使うコマンドは止めず、続くブラウザのクリップボードのイベントで ホストクライアントのクリップボードの受け口（host-client/clipboard.ts） が行う）。
 // 日本語の変換中のキーは見ない。テキストFormの中では、Escape と 1 行のテキストFormの Enter だけを見る（ほかはテキストFormに任せる）。
-// ただし、テキストFormが自分で data-key-scope を名乗っていれば、その中のほかのキーは、その範囲だけで引く。
+// テキストFormの中のほかのキーは、テキストFormが自分で名乗った範囲（data-key-scope）と、その次に土台の範囲 text だけで引く（入力の補助を開くキーなど）。
 // 焦点のあるボタン・リンクの Space と Enter は、それを押す動きに任せる。ただし、ボタン・リンクが自分で data-key-scope を名乗っていれば、その上の Enter は、
 // その範囲だけで引く（行えたら押す動きを止める。引けなければ押す動きに任せる）。
 // 押した所の要素から外側へたどり、data-key-scope で名乗った範囲（プラグインの範囲）を狭いものから渡す
@@ -48,7 +48,7 @@ export function KeyListener() {
       const field = textField(target)
       if (field && !seenInText(key, field.lines)) {
         const own = field.el.getAttribute("data-key-scope")
-        if (own && pressKey(key, [own], "named") === true) e.preventDefault()
+        if (pressKey(key, own ? [own, "text"] : ["text"], "named") === true) e.preventDefault()
         return
       }
       // 焦点のあるボタン・リンクの Space と Enter は、それを押す動き（ブラウザ）に任せる。自分で範囲を名乗るボタン・リンクの Enter だけは、その範囲で引く

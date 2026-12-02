@@ -20,6 +20,7 @@ import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK, LOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
 import { PageProblemsView, usePageProblems } from "../page-tabs/PageProblems"
+import { TextField } from "../text/TextField"
 import { changeWithLock } from "../utils/lock"
 import { titleTaken } from "../utils/refusal"
 import { BOOK_UPDATE } from "."
@@ -82,7 +83,9 @@ export function BookSettingsDialog({ onClose }: DialogProps) {
     >
       <Form id={form} ready={ready} disabled={blocked} onSubmit={submit}>
         <Field label={t("Book name")}>
-          {fid => <input id={fid} className={controlClass} value={title} onChange={e => setTitle(e.target.value)} />}
+          {fid => (
+            <TextField id={fid} className={controlClass} value={title} onChange={e => setTitle(e.target.value)} />
+          )}
         </Field>
         {taken && <Problem>{t("The name is taken")}</Problem>}
         {settings.controls}

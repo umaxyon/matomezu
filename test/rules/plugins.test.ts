@@ -237,3 +237,20 @@ test("場所（ステージ・スクリーン）を id で名指すのは土台�
     .sort()
   expect(users).toEqual([...FRAMES].sort())
 })
+
+// 文字を打つ入力Form（type の無い・text・search の input と textarea）は、base の TextField・TextArea で描く（入力補助パネルと入力サジェストが付く）。
+// 見本のプラグインも同じ。TextField・TextArea そのものは除く
+test("文字を打つ入力Form は base の TextField・TextArea で描き、素の input・textarea を書かない", () => {
+  const typed = /(?<![-\w])type=(?:"([^"]*)"|\{)/
+  const raw = (text: string) =>
+    [...text.matchAll(/<(input|textarea)\b([^>]*?)\/?>/gs)].filter(m => {
+      if (m[1] === "textarea") return true
+      const t = typed.exec(m[2] ?? "")
+      return t === null || t[1] === "text" || t[1] === "search"
+    }).length
+  const files = [
+    ...sources.filter(f => f.rel.endsWith(".tsx")),
+    ...added.filter(f => f.rel.endsWith(".tsx")).map(f => ({ ...f, rel: `added/${f.rel}` })),
+  ]
+  expect(files.filter(f => f.rel !== "plugins/base/text/TextField.tsx" && raw(f.text) > 0).map(f => f.rel)).toEqual([])
+})

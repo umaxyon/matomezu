@@ -1,3 +1,4 @@
+import { USER } from "../web/src/core/actor"
 // プラグイン API の入口と、テストで組む入口 matomezu/testing が出す名前（値）の一覧と、プラグインに見せるステージ（StageView）とコマンドの run が受け取る文脈と操作（CommandActions）のフィールドの一覧と、base の入口の名前がプラグイン API にもあること。
 // 追加プラグインとの約束なので、足す・消すときはここも直して、わざと変えたと分かるようにする
 
@@ -140,6 +141,7 @@ test("matomezu が出す名前", () => {
     "NO_WORKER_BOOK",
     "NO_WORKROOM",
     "OTHER_HOST",
+    "OUTBOX_LETTER_WRITE_DIALOG",
     "PAGE_ITSELF",
     "PAGE_PAPER_COLOR",
     "PAGE_THEME",
@@ -148,6 +150,7 @@ test("matomezu が出す名前", () => {
     "PAIRED_HOST_REQUESTS",
     "PALETTE",
     "PAPER_IDS",
+    "PAYLOAD_ASSETS_MAX",
     "PLACE_LINES",
     "PLACE_OFFSET",
     "READS_ADMIN",
@@ -219,6 +222,8 @@ test("matomezu が出す名前", () => {
     "edgeScroll",
     "edgeSpeed",
     "elapsedOf",
+    "emojiFileName",
+    "emojiGlyph",
     "endInPlace",
     "enumValuesOf",
     "evenGap",
@@ -233,12 +238,14 @@ test("matomezu が出す名前", () => {
     "freeSpotIn",
     "freeTitle",
     "gapOf",
+    "graphemes",
     "growKindOf",
     "growOf",
     "grownArea",
     "hasOpenedPage",
     "inPaper",
     "inPlaceText",
+    "inTextAssist",
     "isAI",
     "isAdminActor",
     "isChosenAdminWorkroomIn",
@@ -256,6 +263,7 @@ test("matomezu が出す名前", () => {
     "lastAnchor",
     "latestAnswerSheet",
     "lineupOf",
+    "mayHaveEmoji",
     "minSize",
     "moveEntry",
     "newClash",
@@ -304,6 +312,7 @@ test("matomezu が出す名前", () => {
     "scrapScaleMin",
     "scrapSize",
     "scrapUsersOf",
+    "sectorPath",
     "settingOr",
     "settingValue",
     "settleChildren",
@@ -327,6 +336,7 @@ test("matomezu が出す名前", () => {
     "stretchOf",
     "stringifyRich",
     "survivesRenewedIds",
+    "textAssistCommand",
     "textColorId",
     "textColorRef",
     "textNew",
@@ -409,6 +419,8 @@ test("matomezu/ui が出す名前", () => {
     "DividerField",
     "DragGhost",
     "Elapsed",
+    "EmojiSvgText",
+    "EmojiText",
     "Field",
     "FolderIcon",
     "FolderOpenIcon",
@@ -444,6 +456,7 @@ test("matomezu/ui が出す名前", () => {
     "NOT_COMPOSING",
     "NOT_DRAGGING",
     "NOT_FAILED",
+    "NOT_LOADED",
     "NOT_MEASURED",
     "NOT_PRESSED",
     "NOT_TOLD",
@@ -467,12 +480,14 @@ test("matomezu/ui が出す名前", () => {
     "NO_MOTION",
     "NO_PAIRING",
     "NO_PERMISSION",
+    "NO_PLUGIN_FILE",
     "NO_POINT",
     "NO_PORT",
     "NO_RECORD_PARENT",
     "NO_RIGHT_SIDE_PANEL",
     "NO_SCREEN",
     "NO_SPAN",
+    "NO_SUGGESTIONS",
     "NO_SWATCHES",
     "NO_TARGET",
     "NO_THEME",
@@ -481,6 +496,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_WSL_PROXY",
     "Notice",
     "ON_THIS_MACHINE",
+    "OneLineText",
     "PAN_NOT_WATCHED",
     "PEER_UNKNOWN",
     "PageProblemsView",
@@ -515,7 +531,9 @@ test("matomezu/ui が出す名前", () => {
     "Stand",
     "Switch",
     "SwitchPanel",
+    "TextArea",
     "TextAround",
+    "TextField",
     "TextSettingControl",
     "Tip",
     "TitledArea",
@@ -527,6 +545,8 @@ test("matomezu/ui が出す名前", () => {
     "WIDE_SEARCH_OPENS",
     "WorkRecordLink",
     "WorkerBookPages",
+    "WriteMailIcon",
+    "YouOrVisitor",
     "belowOf",
     "controlClass",
     "defineAnnotationIcon",
@@ -539,6 +559,8 @@ test("matomezu/ui が出す名前", () => {
     "definePluginUi",
     "defineRecordOpener",
     "defineSettingsCategory",
+    "defineTextAssist",
+    "defineTextSuggester",
     "defineWideSearchMode",
     "defineWidget",
     "defineWorkspace",
@@ -575,10 +597,12 @@ test("matomezu/ui が出す名前", () => {
     "useBookWork",
     "useBrowserBack",
     "useBrowsersInUse",
+    "useChangeUserSettings",
     "useClickOrDouble",
     "useCloseLeftSidePanel",
     "useCloseRightSidePanel",
     "useCommand",
+    "useCommandsShown",
     "useContentAreaShown",
     "useContextGauge",
     "useContextMenu",
@@ -609,6 +633,7 @@ test("matomezu/ui が出す名前", () => {
     "useLatestPan",
     "useLayoutWarnings",
     "useLeftSidePanel",
+    "useLoadedPluginFile",
     "useMailboxScreen",
     "useMarkdownDocument",
     "useMarkdownRead",
@@ -621,6 +646,7 @@ test("matomezu/ui が出す名前", () => {
     "useOpenLeftSidePanel",
     "useOpenRightSidePanel",
     "useOpenSettings",
+    "useOutboxLetterWritable",
     "useOutermostOf",
     "useOutsideBinder",
     "useOwnBookPages",
@@ -633,9 +659,11 @@ test("matomezu/ui が出す名前", () => {
     "usePaperControls",
     "usePaperDrag",
     "usePerform",
+    "usePluginFileUrl",
     "usePluginState",
     "usePointerDrag",
     "usePrintHold",
+    "useReadPluginFile",
     "useReadPluginState",
     "useRecord",
     "useRecordEditLock",
@@ -758,7 +786,7 @@ test("コマンドの文脈とプラグインに見せるステージのフィ�
   for (const books of [undefined, []] as const) {
     const store = newStore(books === undefined ? {} : { books })
     const state = store.state.getState()
-    const ctx = commandContext(store.catalog.core, NO_CONTROL_CENTER, state, "s1", "@matomezu/base:stage-split")!
+    const ctx = commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")!
     // ブック・ページ・台帳・設定・フォルダの表は、プラグインのデータの形（任意のフィールドを持つ）なので、たどらない
     const skip = new Set<unknown>([ctx.catalog, ctx.book, ctx.page, ctx.outsideBinder, ctx.settings, ctx.folders])
     expect(noneAt(ctx, "ctx", skip)).toEqual([])
@@ -996,9 +1024,9 @@ test("コマンドに見せるステージは、プラグインに見せるス�
   const store = newStore()
   const state = store.state.getState()
   const stage = screenOf(state.window).stages.find(s => s.id === "s1")!
-  const tool = toolOf(store.catalog.core, screenOf(state.window), "s1", state)
+  const tool = toolOf(store.catalog.core, screenOf(state.window), "s1", state, USER)
   expect(
-    commandContext(store.catalog.core, NO_CONTROL_CENTER, state, "s1", "@matomezu/base:stage-split")?.stage,
+    commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")?.stage,
   ).toEqual(stageView(store.catalog.core, stage, tool))
 })
 
@@ -1009,6 +1037,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
       commandContext(
         store.catalog.core,
         NO_CONTROL_CENTER,
+        USER,
         store.state.getState(),
         "s1",
         "@matomezu/base:stage-split",
@@ -1036,12 +1065,13 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "settings",
     "stage",
     "toPaper",
+    "toolUsable",
   ])
 })
 
 test("コマンドの文脈の page は、開いているページ（ブックの並びの中のページと同じ物）", () => {
   const state = newStore().state.getState()
-  const ctx = commandContext(CORE_CATALOG, NO_CONTROL_CENTER, state, "s1", "@matomezu/base:stage-split")!
+  const ctx = commandContext(CORE_CATALOG, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")!
   const page = shownPageId(ctx.stage.opened)
   expect(page).not.toBe(NO_PAGE)
   expect(ctx.book).not.toBe(NO_BOOK)
@@ -1052,6 +1082,7 @@ test("何も開いていないステージのコマンドの文脈は、開い�
   const ctx = commandContext(
     CORE_CATALOG,
     NO_CONTROL_CENTER,
+    USER,
     newStore({ books: [] }).state.getState(),
     "s1",
     "@matomezu/base:stage-split",

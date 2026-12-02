@@ -1,17 +1,18 @@
 // ストーリーの地図で選んだ物の枠（ストーリーの地図の右）。
-// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・消す（ごみ箱のアイコン）。
+// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（レーンごとの枚数の円グラフと、完了の数）・［ボード表示］・消す（ごみ箱のアイコン）。
 // 未登録のストーリーカードなら: 名前・期限・本文・ストーリープロンプト・消す。
 // 入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, controlClass, Field, IconButton, Problem, TrashIcon } from "../../base/ui"
+import { ActionButton, controlClass, Field, IconButton, Problem, TextArea, TextField, TrashIcon } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
 import styles from "./StoryMap.module.css"
-import { finishable, progressOf, type StoryState, storyStateOf } from "./shown"
+import { StoryProgress } from "./StoryProgress"
+import { finishable, laneCountsOf, type StoryState, storyStateOf } from "./shown"
 import { STORY_NAME_MAX, type Story, storyLabel } from "./story"
 import type { Cell } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
@@ -57,8 +58,10 @@ export function StorySide({
   const on = { record: story?.id ?? NO_STORY }
   const canUpdate = useAllowedOn(STORY_UPDATE.id, {}, on).ok
   const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: values.name }).ok
-  const canSwitch = useAllowedOn(story?.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on).ok
-  const canRemove = useAllowedOn(STORY_REMOVE.id, {}, on).ok
+  const switching = useAllowedOn(story?.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on)
+  const removing = useAllowedOn(STORY_REMOVE.id, {}, on)
+  const canSwitch = switching.ok
+  const canRemove = removing.ok
   const canEdit = story ? canUpdate : canAdd
 
   // 入力していない入力Formは、レコードの今の値にそろえる
@@ -111,42 +114,45 @@ export function StorySide({
       <div className={styles.sideHead}>
         <span className={styles.sideLabel}>{story ? storyLabel(project.storyPrefix, story.number) : null}</span>
         {story ? (
-          <StoryStateHead project={project} story={story} tickets={tickets} canSwitch={canSwitch} check={done} />
+          <StoryStateHead
+            project={project}
+            story={story}
+            tickets={tickets}
+            canSwitch={canSwitch}
+            switchHidden={!canSwitch && switching.hidden === true}
+            check={done}
+          />
         ) : null}
       </div>
       <Field label={t("Story name")}>
         {id => (
-          <input
-            ref={nameInput}
-            id={id}
-            type="text"
-            className={controlClass}
-            maxLength={STORY_NAME_MAX}
-            {...field("name")}
-          />
+          <TextField ref={nameInput} id={id} className={controlClass} maxLength={STORY_NAME_MAX} {...field("name")} />
         )}
       </Field>
       <Field label={t("Due date")}>
         {id => <input id={id} type="date" className={controlClass} {...field("due")} />}
       </Field>
       <Field label={t("Story body")}>
-        {id => <textarea id={id} className={`${controlClass} ${styles.sideText}`} {...field("body")} />}
+        {id => <TextArea id={id} className={`${controlClass} ${styles.sideText}`} {...field("body")} />}
       </Field>
       <Field label={t("Story prompt")}>
-        {id => <textarea id={id} className={`${controlClass} ${styles.sideText}`} {...field("prompt")} />}
+        {id => <TextArea id={id} className={`${controlClass} ${styles.sideText}`} {...field("prompt")} />}
       </Field>
-      {story ? <Progress project={project} tickets={tickets} /> : null}
+      {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
         {story ? <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton> : <span />}
-        <IconButton
-          className={styles.removeButton}
-          label={t("Remove the story")}
-          disabled={story ? !canRemove : false}
-          onClick={remove}
-        >
-          <TrashIcon />
-        </IconButton>
+        {/* ビジターの窓では、終わらせる・再開・消すボタンを出さない */}
+        {canRemove || !removing.hidden ? (
+          <IconButton
+            className={styles.removeButton}
+            label={t("Remove the story")}
+            disabled={story ? !canRemove : false}
+            onClick={remove}
+          >
+            <TrashIcon />
+          </IconButton>
+        ) : null}
       </div>
     </aside>
   )
@@ -158,12 +164,14 @@ function StoryStateHead({
   story,
   tickets,
   canSwitch,
+  switchHidden,
   check: done,
 }: {
   project: Project
   story: Story
   tickets: readonly Ticket[]
   canSwitch: boolean
+  switchHidden: boolean // 押せるかの答えが「出さない」（ビジターの窓）
   check: ReturnType<typeof useStoryRefusal>["check"] // 断られたら枠の中に出す
 }) {
   const t = useMessages(kit)
@@ -175,7 +183,7 @@ function StoryStateHead({
       <span className={styles.stateLabel} data-state={state}>
         {t(STATE_TEXT[state])}
       </span>
-      {story.closed ? (
+      {switchHidden ? null : story.closed ? (
         <ActionButton disabled={!canSwitch} onClick={() => done(actions.perform(STORY_REOPEN.id, {}, on))}>
           {t("Reopen")}
         </ActionButton>
@@ -185,21 +193,5 @@ function StoryStateHead({
         </ActionButton>
       ) : null}
     </span>
-  )
-}
-
-// 進捗: 完了のレーンのチケットの数と全部の数（完了のレーンが無ければ全部の数）
-function Progress({ project, tickets }: { project: Project; tickets: readonly Ticket[] }) {
-  const t = useMessages(kit)
-  const p = progressOf(tickets, project.doneLane)
-  return (
-    <div className={styles.progress}>
-      <span>{t("Progress")}</span>
-      <span>
-        {p.done === undefined
-          ? t("Tickets {all}", { all: p.all })
-          : t("Done {done} / {all}", { done: p.done, all: p.all })}
-      </span>
-    </div>
   )
 }

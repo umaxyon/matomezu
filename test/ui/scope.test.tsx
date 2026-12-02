@@ -222,7 +222,7 @@ test("ステージの中に置いたステージの外で見るだけに描く�
   expect(seen.now).toEqual({
     stage: NO_STAGE,
     page: "px", // 読む物は、置いたページ
-    allowed: { ok: false, permission: NO_PERMISSION },
+    allowed: { ok: false, permission: NO_PERMISSION, hidden: false },
     done: { ok: false, reason: "no-book" },
     command: false,
     screenCommand: false,
@@ -286,7 +286,7 @@ test("ダイアログなどを開いた場所を置くと、中のフックは�
   expect(gone.now).toMatchObject({
     stage: NO_STAGE,
     page: undefined,
-    allowed: { ok: false, permission: NO_PERMISSION },
+    allowed: { ok: false, permission: NO_PERMISSION, hidden: false },
     done: { ok: false, reason: "no-book" },
     command: false,
     screenCommand: false,
@@ -353,7 +353,7 @@ test("何も置いていない窓の根では、ステージ・ブック・ペ�
     pan: NO_STAGE,
     unwatched: PAN_NOT_WATCHED,
     menu: NO_MENU_COMMAND,
-    allowed: { ok: false, permission: NO_PERMISSION },
+    allowed: { ok: false, permission: NO_PERMISSION, hidden: false },
   })
   expect(instance.state.getState().window.screens.length).toBeGreaterThan(0) // 窓にスクリーンはあるが、ここはその外
 })

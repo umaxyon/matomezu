@@ -15,7 +15,7 @@ var modules = Modules{
 	Engine: map[string][]string{"matomezu": matomezuExports},
 	UI: map[string][]string{
 		"matomezu":          matomezuExports,
-		"matomezu/ui":       {"usePerform", "usePageById", "useItem", "definePluginUi", "defineWidget", "Dialog", "useCommand", "useMessages", "useUserSetting"},
+		"matomezu/ui":       {"usePerform", "usePageById", "useItem", "definePluginUi", "defineWidget", "Dialog", "useCommand", "useMessages", "useUserSetting", "TextField"},
 		"react":             {"useState"},
 		"react/jsx-runtime": {"Fragment", "jsx", "jsxs"},
 	},

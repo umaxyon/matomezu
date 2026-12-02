@@ -1,13 +1,16 @@
 // 書庫の画面で読めない物のフォルダを開いている間の右の枠: 読めない物の一覧（種類のアイコン・名前・元の場所・読めない訳・移った日時。新しい順、形に合わない物は名前だけで最後）。
-// 選んだ行には「完全に消す」だけを出す（戻すのは、読めるようになれば常駐がする）。行は開けない・ドラッグできない。完全に消すのは、戻せないので確かめてから
+// 選んだ行には「完全に消す」だけを出す（戻すのは、読めるようになれば常駐がする。ビジターの窓では、常駐が断るので出さない）。行は開けない・ドラッグできない。完全に消すのは、戻せないので確かめてから
 
 import { useState } from "react"
+import { isVisitor } from "../../../core/actor"
 import { BROKEN } from "../../../core/folders"
 import { useMessages } from "../../../ui/i18n"
+import { useActor } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { OneLineText } from "../text/OneLineText"
 import { useLibraryRows, useNameOf, usePurgeUnreadable } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
@@ -29,6 +32,7 @@ export function UnreadableView({
   const rows = useLibraryRows(UNREADABLE_ROWS, (s, naming) => unreadableRowsOf(s.unreadableFolder, s, naming))
   const nameOf = useNameOf()
   const purge = usePurgeUnreadable()
+  const purgeable = !isVisitor(useActor())
   const { showToast } = useActions()
   const reasonOf = useReasonOf()
   const [purging, setPurging] = useState<UnreadableRow | null>(null)
@@ -43,23 +47,24 @@ export function UnreadableView({
     {
       head: t("Name"),
       width: "minmax(0, 2fr)",
-      render: row => <span className={`${styles.label} ${styles.unreadable}`}>{nameOf(row)}</span>,
+      render: row => <OneLineText className={`${styles.label} ${styles.unreadable}`} text={nameOf(row)} />,
     },
     {
       head: t("Was in"),
       width: "minmax(0, 1fr)",
       render: row =>
         row.shape === BROKEN ? null : (
-          <span className={styles.place}>
-            {row.place.trash ? t("Trash ({place})", { place: nameOf(row.place) }) : nameOf(row.place)}
-          </span>
+          <OneLineText
+            className={styles.place}
+            text={row.place.trash ? t("Trash ({place})", { place: nameOf(row.place) }) : nameOf(row.place)}
+          />
         ),
     },
     {
       head: t("Why it cannot be read"),
       width: "minmax(0, 1.5fr)",
       render: row =>
-        row.shape === BROKEN ? null : <span className={styles.place}>{reasonOf(row.code, row.type)}</span>,
+        row.shape === BROKEN ? null : <OneLineText className={styles.place} text={reasonOf(row.code, row.type)} />,
     },
     {
       head: t("Moved"),
@@ -78,11 +83,13 @@ export function UnreadableView({
           rows={rows}
           picked={picked}
           onPick={onPick}
-          actions={row => (
-            <ActionButton danger onClick={() => setPurging(row)}>
-              {t("Delete for good")}
-            </ActionButton>
-          )}
+          actions={row =>
+            purgeable && (
+              <ActionButton danger onClick={() => setPurging(row)}>
+                {t("Delete for good")}
+              </ActionButton>
+            )
+          }
         />
       )}
       {purging && (

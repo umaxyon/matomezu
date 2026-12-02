@@ -158,6 +158,7 @@ export const test = base.extend<
     reset: undefined
     withCookie: undefined
     newPage: () => Promise<Page>
+    newVisitorPage: () => Promise<Page>
   },
   HostOptions & { host: Host }
 >({
@@ -213,6 +214,20 @@ export const test = base.extend<
     await use(async () => {
       const context = await browser.newContext()
       await giveCookie(host, context)
+      const page = await context.newPage()
+      watched.push(watchStoppedViews(page))
+      await throttleCPU(page)
+      return startingAtFirstBook(page)
+    })
+    for (const check of watched) check()
+  },
+  // ビジターの画面 cookie を持つ別のブラウザで、ビジターの窓を開く
+  newVisitorPage: async ({ host, browser }, use) => {
+    const watched: (() => void)[] = []
+    await use(async () => {
+      const context = await browser.newContext()
+      const done = await context.request.get(`${host.url}/api/visitor-cookie-for-test`)
+      if (!done.ok()) throw new Error(`visitor-cookie-for-test: ${done.status()}`)
       const page = await context.newPage()
       watched.push(watchStoppedViews(page))
       await throttleCPU(page)

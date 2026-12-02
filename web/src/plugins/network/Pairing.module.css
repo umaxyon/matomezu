@@ -102,9 +102,6 @@
   min-width: 0;
 }
 .gist {
-  overflow: hidden;
   font-size: 12px;
   color: var(--skin-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

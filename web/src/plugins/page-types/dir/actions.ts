@@ -152,6 +152,7 @@ export const NODE_MOVE = kit.defineAction({
 export const FOLDER_CLOSE = kit.defineAction({
   id: "folder-close",
   attach: ON_DIRS,
+  visitorLocal: true,
   aiDescription:
     "Close a folder of a directory page (the root too), hiding its contents, or open it with closed false. Everyone sees it the same way. Returns nothing. Refused for a file, a node not in the page, or when opening it would not fit on the paper.",
   title: "Open or close folder",

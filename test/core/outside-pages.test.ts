@@ -335,17 +335,19 @@ test("ブックの外のバインダの中のページも、紙と向きをほ�
 test("開いている物がブックの外のページなら、ページが対象のアクションをそのページそのもので問い（タイプで決まり、ロックが止める）、ブックが対象のアクションは問わない", () => {
   const page = drawingPage("o1")
   const ask = (action: string, on: ItemPage) =>
-    inspect(CORE_CATALOG, actionQuery(CORE_CATALOG, action, outsideAsked({}, on), { ids: ["x"] }))
-  expect(actionQuery(CORE_CATALOG, "@matomezu/base:page-update", outsideAsked({}, page), { page: "o1" })).toMatchObject(
-    {
-      page: { page, folders: [] },
-    },
-  )
+    inspect(CORE_CATALOG, actionQuery(CORE_CATALOG, action, outsideAsked({}, on), USER, { ids: ["x"] }))
+  expect(
+    actionQuery(CORE_CATALOG, "@matomezu/base:page-update", outsideAsked({}, page), USER, { page: "o1" }),
+  ).toMatchObject({
+    page: { page, folders: [] },
+  })
   expect(ask("@matomezu/base:page-update", page).value).toBe(true)
   expect(deniedBy(ask("@matomezu/base:page-update", { ...page, locked: true } as ItemPage))).toBe(LOCK)
   // マークダウンのページに、紙に置くアクションは付かない
   expect(ask("@matomezu/paper:item-place", testPage(MARKDOWN, "m1", { title: "m" })).value).not.toBe(true)
-  expect(actionQuery(CORE_CATALOG, "@matomezu/base:book-update", outsideAsked({}, page))).not.toHaveProperty("page")
+  expect(actionQuery(CORE_CATALOG, "@matomezu/base:book-update", outsideAsked({}, page), USER)).not.toHaveProperty(
+    "page",
+  )
 })
 
 test("ゴミ箱に入れた物の中のページのアノテーションは消える（ブックの外のページ・ブックの外のバインダの中のページ・ブックのページ）。動かすだけでは消えない", () => {

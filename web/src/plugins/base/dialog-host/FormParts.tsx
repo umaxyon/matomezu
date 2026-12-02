@@ -2,6 +2,7 @@
 // 見た目の決まり（文字・余白・区分・ボタン）は Dialog.module.css の冒頭
 import { type MouseEvent, type ReactNode, useId } from "react"
 import { NO_HELP } from "../../../ui/plugin"
+import { OneLineText } from "../text/OneLineText"
 import { HelpButton } from "../utils/HelpButton"
 import styles from "./Dialog.module.css"
 
@@ -176,7 +177,7 @@ export function RowChoices<V extends string>(
         {...({ value: props.value, onChange: props.onChange, clearable: props.clearable } as ChoiceValue<V>)}
       >
         {o.icon}
-        <span className={styles.rowChoiceLabel}>{o.label}</span>
+        <OneLineText className={styles.rowChoiceLabel} text={o.label} />
         {o.aside}
       </ChoiceRow>
     ))

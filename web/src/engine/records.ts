@@ -139,6 +139,8 @@ export function kindsOf(of: Assembled): string {
       // AI に見せる種類か（aiBrief を書いた種類）と、その一覧の既定の並びと件数（aiList。索引キーで探す種類だけ）
       search: s.searchTexts !== undefined,
       ai: shownToAI(s),
+      // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
+      visitor: s.shownToVisitors === true,
       ...(shownToAI(s) && s.aiList && s.keys?.[s.aiList.order.key] ? { aiList: s.aiList } : {}),
       // 目次に載せない物がある種類の、載せない物の説明（aiListed。read_records の unlisted を受ける種類）
       ...(shownToAI(s) && s.aiListed ? { aiUnlisted: s.aiListed.unlisted } : {}),
