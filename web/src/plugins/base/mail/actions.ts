@@ -33,8 +33,12 @@ export const MAIL_LETTER = kit.defineMail({
     "A letter to the user: title, an optional body, optional images, and an optional place it points at (to: a book, a page in it, things on the page, or a record). The user opens it from their mailbox and moves to the place from it. A letter from a person of a paired host has no place.",
   props: LetterSchema,
   aiBrief: (p: LetterProps) => p.title,
-  // 一覧・しおり・郵便箱の画面に出す題と本文
-  shown: { title: (p: LetterProps) => p.title, body: (p: LetterProps) => p.body },
+  // 一覧・しおり・郵便箱の画面に出す題と本文と、郵便箱の画面に出す添えた画像
+  shown: {
+    title: (p: LetterProps) => p.title,
+    body: (p: LetterProps) => p.body,
+    images: (p: LetterProps) => p.images ?? [],
+  },
 })
 
 // 宛先の郵便（on の record）だけで行うアクションの引数

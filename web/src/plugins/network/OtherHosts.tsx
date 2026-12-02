@@ -20,7 +20,7 @@ import {
   type PeerLive,
   useAskHosts,
   useHostPeers,
-  useLetterWritable,
+  useOutboxLetterWritable,
   WriteMailIcon,
 } from "../base/ui"
 import { PICKED_STATE } from "./control-center-ids"
@@ -48,7 +48,7 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
   const t = useMessages(kit)
   const ask = useAskHosts()
   const { openDialog } = useActions()
-  const writable = useLetterWritable()
+  const writable = useOutboxLetterWritable()
   const setById = useSetPluginStateById()
   const records = useRecords(PAIRED_HOST.id, { where: [] })
   const rows = hostRows(records, pairedOf(useHostPeers()))
