@@ -241,6 +241,7 @@ export const PAPER_DELETE = kit.defineCommand({
 // 開いているページの、ページの形（子の形は除く）と、両端がどちらもページの形のつなぐものを全部選ぶ
 export const PAPER_SELECT_ALL = kit.defineCommand({
   id: "paper-select-all",
+  shownToVisitors: true,
   title: "Select all",
   run: (ctx, a) => {
     if (!hasOpenedPage(ctx)) return

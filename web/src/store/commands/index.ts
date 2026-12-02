@@ -1,6 +1,6 @@
 // インスタンスのコマンドを引き、呼ばれた場所の様子からコマンドを出すか・押せるかを決める操作
 
-import type { Actor } from "../../core/actor"
+import { type Actor, isVisitor } from "../../core/actor"
 import type { CommandId, CommandTable } from "../../core/catalog"
 import type { CoreCatalog } from "../../core/core-catalog"
 import type { NO_CONTROL_CENTER, Where } from "../../core/def/action"
@@ -207,6 +207,7 @@ export function called(defs: Defs, state: MatomezuState, at: string, id: Command
 
 function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
   const def = commandDef(defs, id)
+  if (isVisitor(defs.actor) && !def.shownToVisitors) return null
   if (def.from === "screen")
     return {
       def,

@@ -6,6 +6,7 @@ import { kit } from "../kit"
 
 export const TOOL_NEXT = kit.defineCommand({
   id: "tool-next",
+  shownToVisitors: true,
   title: "Switch tool",
   run: (ctx, a) => {
     const set = toolSetOf(ctx.catalog, ctx.stage)

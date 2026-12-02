@@ -29,6 +29,7 @@ export function dirAt(ctx: CommandContext) {
 // フォルダ folder を開け閉めする（開いていれば閉じ、閉じていれば開く）。開くと紙に入らず断られたら、トーストで知らせる
 export const FOLDER_TOGGLE = kit.defineCommand({
   id: "folder-toggle",
+  shownToVisitors: true,
   performs: [FOLDER_CLOSE.id],
   permissionScope: "opened-page",
   title: "Open or close folder",
@@ -96,6 +97,7 @@ const selected = (ctx: CommandContext) => {
 
 export const NODE_SELECT_MOVE = kit.defineCommand({
   id: "node-select-move",
+  shownToVisitors: true,
   title: "Move selection",
   run: (ctx, a, args: { to: "up" | "down" }) => {
     const s = selected(ctx)
@@ -107,6 +109,7 @@ export const NODE_SELECT_MOVE = kit.defineCommand({
 // 開いた中身のあるフォルダなら閉じ、ほかは親のフォルダを選ぶ（根ではそのまま）。閉じるアクションを行うので、ロックなどで止められていれば押せない
 export const NODE_LEFT = kit.defineCommand({
   id: "node-close-or-parent",
+  shownToVisitors: true,
   performs: [FOLDER_CLOSE.id],
   permissionScope: "opened-page",
   title: "Close or select parent",
@@ -124,6 +127,7 @@ export const NODE_LEFT = kit.defineCommand({
 // 閉じた中身のあるフォルダを選んでいれば開く（開くと紙に入らず断られたら、トーストで知らせる）
 export const FOLDER_OPEN = kit.defineCommand({
   id: "folder-open",
+  shownToVisitors: true,
   performs: [FOLDER_CLOSE.id],
   permissionScope: "opened-page",
   title: "Open folder",
@@ -142,6 +146,7 @@ export const FOLDER_OPEN = kit.defineCommand({
 
 export const NODE_SELECT_ROOT = kit.defineCommand({
   id: "node-select-root",
+  shownToVisitors: true,
   title: "Select root",
   run: (ctx, a) => {
     const dir = dirAt(ctx)

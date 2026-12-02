@@ -235,6 +235,7 @@ export const TELL_AI = kit.defineCommand({
 // 付けた伝言 note を、ページ page のその伝言のそばのスタンドで開く（吹き出し・角の絵・送信トレイの行から）。同じ伝言を書き直している間は、書きかけを残す
 export const NOTE_OPEN = kit.defineCommand({
   id: "note-open",
+  shownToVisitors: true,
   title: "Open note",
   run: (ctx, a, args: { note: string; page: string }) => {
     const now = ctx.pluginState(NOTE_STAND)

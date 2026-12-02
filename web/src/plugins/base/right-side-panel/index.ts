@@ -11,6 +11,7 @@ import { panelPageOf, RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "./
 // ステージはカレントにしない（開き方は useOpenRightSidePanelAt と同じ）。呼ばれたステージで何も開いていなければ出さない
 export const RIGHT_SIDE_PANEL_OPEN = kit.defineCommand({
   id: "right-side-panel-open",
+  shownToVisitors: true,
   title: "Open the right side panel",
   run: (ctx, a, open: Pick<RightSidePanelOpen, "widget" | "subject">) => {
     const opened = calledStageOf(ctx)?.opened
@@ -27,6 +28,7 @@ export const RIGHT_SIDE_PANEL_OPEN = kit.defineCommand({
 // 開いている右サイドパネルを閉じる（Esc。右サイドパネルの中にフォーカスがあるときと、ステージで Esc が使われなかったとき（置こうとしている物の取り消しが先））
 export const RIGHT_SIDE_PANEL_CLOSE = kit.defineCommand({
   id: "right-side-panel-close",
+  shownToVisitors: true,
   title: "Close the right side panel",
   run: (_ctx, a) => a.resetPluginState(RIGHT_SIDE_PANEL_STATE),
   when: ctx => ctx.pluginState(RIGHT_SIDE_PANEL_STATE) !== NO_STATE,

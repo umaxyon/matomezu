@@ -113,6 +113,7 @@ export const PAGE_NEW_IN_FOLDER = kit.defineScreenCommand({
 
 export const PAGE_OPEN = kit.defineCommand({
   id: "page-open",
+  shownToVisitors: true,
   title: "Open page",
   run: (_ctx, a, page: string) => a.openPage(page),
   when: ctx => ctx.book !== NO_BOOK || ctx.outsideBinder !== NO_OUTSIDE_BINDER,
@@ -122,6 +123,7 @@ export const PAGE_OPEN = kit.defineCommand({
 // 開いているブックのバインダを開く（中の最初のページ。空ならバインダ）
 export const BINDER_OPEN = kit.defineCommand({
   id: "binder-open",
+  shownToVisitors: true,
   title: "Open binder",
   run: (_ctx, a, binder: string) => a.openBinder(binder),
   when: ctx => ctx.book !== NO_BOOK,
@@ -131,6 +133,7 @@ export const BINDER_OPEN = kit.defineCommand({
 // 開いているブックの参照エントリ reference を開く（指す先がバインダなら、選んだページ chosen。無ければ最初のページ）
 export const REFERENCE_OPEN = kit.defineCommand({
   id: "reference-open",
+  shownToVisitors: true,
   title: "Open reference",
   run: (_ctx, a, { reference, chosen }: { reference: string; chosen?: string }) => a.openReference(reference, chosen),
   when: ctx => ctx.book !== NO_BOOK,
@@ -140,6 +143,7 @@ export const REFERENCE_OPEN = kit.defineCommand({
 // 参照エントリ reference の指す先を、それが在る所で開く（ページならそのページ、バインダなら今見せているページか、最初のページ。開ける所に無ければ何もしない）
 export const REFERENCE_SOURCE = kit.defineCommand({
   id: "reference-source",
+  shownToVisitors: true,
   title: "Go to source",
   run: (ctx, a, { reference }: { reference: string }) => {
     const ref = ctx.book === NO_BOOK ? undefined : findReference(ctx.book, reference)

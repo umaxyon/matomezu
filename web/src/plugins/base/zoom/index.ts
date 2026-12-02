@@ -77,6 +77,7 @@ export function moveHere(a: Pick<BoundPlaceActions, "zoomStage" | "panStageBy">,
 
 export const ZOOM_IN = kit.defineCommand({
   id: "zoom-in",
+  shownToVisitors: true,
   title: "Zoom in",
   run: (ctx, a, at: Point | null) => a.zoomStage(stepZoom(ctx.stage.zoom, 1), at ?? undefined),
   when: zoomable,
@@ -85,6 +86,7 @@ export const ZOOM_IN = kit.defineCommand({
 
 export const ZOOM_OUT = kit.defineCommand({
   id: "zoom-out",
+  shownToVisitors: true,
   title: "Zoom out",
   run: (ctx, a, at: Point | null) => a.zoomStage(stepZoom(ctx.stage.zoom, -1), at ?? undefined),
   when: zoomable,
@@ -94,6 +96,7 @@ export const ZOOM_OUT = kit.defineCommand({
 // ホイールの拡大縮小: 回した量 delta（下へ回すと正）に合わせて倍率をかける。表示領域の中の点 at（無ければ真ん中）の下の紙の点は動かさない
 export const ZOOM_WHEEL = kit.defineCommand({
   id: "zoom-wheel",
+  shownToVisitors: true,
   title: "Zoom",
   run: (ctx, a, wheel: { delta: number; at?: Point }) => a.zoomStage(wheelZoom(ctx.stage.zoom, wheel.delta), wheel.at),
   when: zoomable,
@@ -102,6 +105,7 @@ export const ZOOM_WHEEL = kit.defineCommand({
 // 開いたときの見え方に戻す（もうその見え方なら押せない）
 export const ZOOM_RESET = kit.defineCommand({
   id: "zoom-reset",
+  shownToVisitors: true,
   title: "Reset view",
   run: (_ctx, a) => a.resetStageView(),
   when: zoomable,
@@ -114,6 +118,7 @@ export const ZOOM_RESET = kit.defineCommand({
 // ページの紙全体を表示領域に収める（もう収めた見え方なら押せない）
 export const ZOOM_FIT = kit.defineCommand({
   id: "zoom-fit",
+  shownToVisitors: true,
   title: "Fit the page",
   run: (ctx, a) => {
     const stage = calledStageOf(ctx)
