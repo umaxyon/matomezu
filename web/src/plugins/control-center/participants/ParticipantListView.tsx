@@ -4,9 +4,9 @@
 // 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の物差しの 9 割以上で赤。量が分からなければ出さない）。
 // 選ぶのは、選んでいる物（PICKED）の 1 つ
 import { useState } from "react"
-import { NO_STATE } from "../../plugin-api"
-import { Slot, useMessages, usePluginState, useSetPluginState } from "../../plugin-api/ui"
-import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../base"
+import { NO_STATE } from "../../../plugin-api"
+import { Slot, useMessages, usePluginState, useSetPluginState } from "../../../plugin-api/ui"
+import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
 import {
   Band,
   CrownIcon,
@@ -17,14 +17,14 @@ import {
   useContextGauge,
   useRowSlide,
   useWorkroomRows,
-} from "../base/ui"
+} from "../../base/ui"
+import { PICKED, WORKROOM_KIND } from "../control-center"
+import { kit } from "../kit"
+import { WORKROOM_ROW_LINE } from "../slots"
+import text from "../text.module.css"
 import { Bird } from "./Bird"
-import { PICKED, WORKROOM_KIND } from "./control-center"
-import { kit } from "./kit"
 import styles from "./ParticipantListView.module.css"
 import { orderHeld, orderRows, type RowDetail, rowDetail } from "./rows"
-import { WORKROOM_ROW_LINE } from "./slots"
-import text from "./text.module.css"
 import { useSettledOrder } from "./useSettledOrder"
 
 export function ParticipantListView() {

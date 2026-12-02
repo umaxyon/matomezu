@@ -1,7 +1,7 @@
 // ワークルームの鳥（鳥の顔）。管理者の鳥は頭に金の王冠を重ねる。準備中の参加者の鳥は薄くする。
 // 参加済みで生きていない参加者の鳥は、目を閉じて薄くし、右上に眠っている吹き出し（zzz）を添える。空室は中が空の点線の丸。様子が分からなければ（ビジターの窓）何も出さない
-import type { WorkroomRow } from "../base"
-import { AdminCrown, BirdFaceView, useAliveNow } from "../base/ui"
+import type { WorkroomRow } from "../../base"
+import { AdminCrown, BirdFaceView, useAliveNow } from "../../base/ui"
 import styles from "./Bird.module.css"
 
 const BIRD_SIZE = 22

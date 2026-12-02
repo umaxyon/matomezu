@@ -1,6 +1,6 @@
 // 列の並びを、行が途中の様子に入った直後は前の並びで待つ（決めるのは rows.ts の settleOrder）。ここは覚えを持ち、待ち終わりに描き直すだけ
 import { useEffect, useRef, useState } from "react"
-import type { WorkroomRow } from "../base"
+import type { WorkroomRow } from "../../base"
 import { type Settling, settleOrder } from "./rows"
 
 export function useSettledOrder(ordered: readonly WorkroomRow[]): WorkroomRow[] {

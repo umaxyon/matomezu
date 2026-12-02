@@ -1,8 +1,8 @@
 // 左の列の最上段: 題（全体設定の歯車）・あなた・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
-import { type CommandId, type MessageKey, NO_NAME } from "../../plugin-api"
-import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../plugin-api/ui"
+import { type CommandId, type MessageKey, NO_NAME } from "../../../plugin-api"
+import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
 import {
   AvatarView,
   Band,
@@ -17,9 +17,9 @@ import {
   useUserName,
   useWideSearchPanel,
   YouOrVisitor,
-} from "../base/ui"
-import { SearchIcon } from "./icons"
-import { kit } from "./kit"
+} from "../../base/ui"
+import { SearchIcon } from "../icons"
+import { kit } from "../kit"
 import styles from "./UserPanel.module.css"
 
 // 巣箱のボタンのコマンドの id（別のプラグインの定義は id で選ぶ。絵を引くのに使う）

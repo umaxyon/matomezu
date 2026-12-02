@@ -11,15 +11,15 @@ import {
   useSetPluginState,
   useSlotWidgetIds,
   useUiCatalog,
-} from "../../plugin-api/ui"
-import { ControlCenterMaximizeScope, useControlCenterCovered, useControlCenterMaximized } from "../base/ui"
-import { CONTENT_AREA, PICKED } from "./control-center"
+} from "../../../plugin-api/ui"
+import { ControlCenterMaximizeScope, useControlCenterCovered, useControlCenterMaximized } from "../../base/ui"
+import { CONTENT_AREA, PICKED } from "../control-center"
+import { kit } from "../kit"
+import { ParticipantListView } from "../participants/ParticipantListView"
+import { BELOW_PARTICIPANTS, CONTENT_AREA_TILE, CONTENT_AREAS, FOOTER_FRAMES, PROJECTS_AREA, SIDE } from "../slots"
 import { footerOf, NO_FOOTER, namesPlacedFooter, retreatOf } from "./frame"
-import { kit } from "./kit"
-import { ParticipantListView } from "./ParticipantListView"
 import styles from "./Screen.module.css"
 import { ScreenPane } from "./ScreenPane"
-import { BELOW_PARTICIPANTS, CONTENT_AREA_TILE, CONTENT_AREAS, FOOTER_FRAMES, PROJECTS_AREA, SIDE } from "./slots"
 import { type ContentAreaButton, UserPanel } from "./UserPanel"
 
 export function ControlCenterScreen() {

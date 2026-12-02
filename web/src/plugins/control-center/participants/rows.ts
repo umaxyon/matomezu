@@ -1,6 +1,6 @@
 // 参加者の一覧の行の名前の下（見た目でない所で決める）: 準備中は（準備中）、空室と参加済みと様子の分からない行は スロット workroom-row-line に置かれたウィジェットが出す（どれかを渡す）
-import type { NO_STATE } from "../../plugin-api"
-import { NO_OCCUPANT, NOT_CALLED, NOT_REQUESTED, type WorkroomRow } from "../base"
+import type { NO_STATE } from "../../../plugin-api"
+import { NO_OCCUPANT, NOT_CALLED, NOT_REQUESTED, type WorkroomRow } from "../../base"
 
 export type RowDetail = "preparing" | { slot: RowOccupancy }
 // スロット workroom-row-line に渡す、行に人がいるか（unknown: 様子が分からない。ビジターの窓）

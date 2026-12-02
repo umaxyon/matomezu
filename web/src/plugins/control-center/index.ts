@@ -7,7 +7,7 @@ import {
   type LIBRARY_AREA_SHOW,
   type MAILBOX_AREA_SHOW,
   type PROJECTS_AREA_SHOW,
-} from "./commands"
+} from "./content-areas"
 import {
   CONTENT_AREA,
   CONTROL_CENTER,

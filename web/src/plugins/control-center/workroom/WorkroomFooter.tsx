@@ -1,12 +1,12 @@
 // フッタフレームに出す、選んでいる物の詳しい所（スロット footer-frames に置く。プロジェクトと郵便箱の画面が名指す）: ワークルームは WorkroomView が描き、
 // ほかの種類はスロット picked-detail のその種類の物が描く。選んでいる物は画面の場所に入るプラグイン状態 PICKED
-import { NO_RECORD, NO_STATE } from "../../plugin-api"
-import { NO_KIND, NO_KIND_VIEW, useKindView, usePluginState, useRecord } from "../../plugin-api/ui"
-import { useWorkroomRows } from "../base/ui"
-import { PICKED, type Picked, WORKROOM_KIND } from "./control-center"
-import { kit } from "./kit"
-import { pickedRow } from "./rows"
-import { PICKED_DETAIL } from "./slots"
+import { NO_RECORD, NO_STATE } from "../../../plugin-api"
+import { NO_KIND, NO_KIND_VIEW, useKindView, usePluginState, useRecord } from "../../../plugin-api/ui"
+import { useWorkroomRows } from "../../base/ui"
+import { PICKED, type Picked, WORKROOM_KIND } from "../control-center"
+import { kit } from "../kit"
+import { pickedRow } from "../participants/rows"
+import { PICKED_DETAIL } from "../slots"
 import { WorkroomView } from "./WorkroomView"
 
 export function WorkroomFooter() {

@@ -1,8 +1,8 @@
 // コントロールセンターのコンテンツエリアの画面を替えるコマンドとキー（郵便箱 M・書庫 B・プロジェクト P）。
 // 利用者パネルの画面のボタンと同じ事をする。コントロールセンターがカレントスクリーンの間だけ出す（キーの範囲は screen なので、ステージを並べるスクリーンでは効かない。テキストFormの中では、文字のキーはテキストFormに任せる）
-import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "./control-center"
-import { kit } from "./kit"
-import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "./slots"
+import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../control-center"
+import { kit } from "../kit"
+import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../slots"
 
 // コンテンツエリアを、画面 area（スロット content-areas に置いたウィジェットの id）に替えるコマンド（visitors はビジターの窓にも出すか）
 const showArea = <I extends string>(
