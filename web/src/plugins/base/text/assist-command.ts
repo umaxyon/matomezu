@@ -1,4 +1,4 @@
-// 入力の補助を開くコマンド: 焦点のある入力Form に、引数 assist の補助（スロット text-assists に置いたウィジェットの id）を開く（開いていれば閉じる）。
+// 入力補助パネルを開くコマンド: 焦点のある入力Form に、引数 assist の補助（スロット text-assists に置いたウィジェットの id）を開く（開いていれば閉じる）。
 // 補助を足すプラグインは、このコマンドに引数を付けたキーバインド（範囲 text）を書く
 import { z } from "zod"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -10,7 +10,7 @@ const assistArgs = z.strictObject({ assist: z.string().min(1) })
 
 export const TEXT_ASSIST_OPEN = kit.defineScreenCommand({
   id: "text-assist-open",
-  title: "Open input assist",
+  title: "Open input assist panel",
   run: (ctx, a, args: z.infer<typeof assistArgs>) => {
     const target = focusedTextTarget()
     const parsed = assistArgs.safeParse(args)

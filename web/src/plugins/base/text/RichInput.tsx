@@ -4,7 +4,7 @@
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
 // 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける。
 // newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）。
-// 入力の補助（assist.tsx）を TextField と同じに受ける（補助から見た入力Form（TextTarget）として名乗り、打つたびに候補を聞き、焦点が補助へ移っても onBlur を呼ばない。焦点の受け渡しは useTextAssist が持つ）。assists={false} なら受けない
+// 入力補助パネル（assist.tsx）を TextField と同じに受ける（補助から見た入力Form（TextTarget）として名乗り、打つたびに入力サジェストを聞き、焦点が補助へ移っても onBlur を呼ばない。焦点の受け渡しは useTextAssist が持つ）。assists={false} なら受けない
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -91,7 +91,7 @@ export function RichInput({
   onBlur?: () => void
   onPointerDown?: (e: PointerEvent<HTMLDivElement>) => void
   data?: Readonly<Record<`data-${string}`, string>> // 見た目を分ける data- の属性
-  assists?: boolean // 入力の補助を受けるか
+  assists?: boolean // 入力補助パネルを受けるか
 }) {
   const el = useRef<HTMLDivElement>(null)
   const colors = useTextColors()

@@ -1,6 +1,6 @@
 // 文字を打つ入力Form（テキストForm）: 1 行の TextField（input の text・search）と、複数行の TextArea（textarea）。
-// 受ける props は input・textarea のもの（value・onChange・ref など）で、そのまま渡す。足すのは入力の補助（assist.tsx）だけ:
-// 焦点がある間だけ右の端に補助を開くボタンを出し、打つたびに候補を聞き、入力Form を補助から見た入力Form（TextTarget）として名乗る。
+// 受ける props は input・textarea のもの（value・onChange・ref など）で、そのまま渡す。足すのは入力補助パネル（assist.tsx）だけ:
+// 焦点がある間だけ右の端に補助を開くボタンを出し、打つたびに入力サジェストを聞き、入力Form を補助から見た入力Form（TextTarget）として名乗る。
 // 焦点が補助へ移っても、呼ぶ側の onBlur は呼ばない（補助から外へ焦点が移ったときに呼ぶ）。assists={false} なら補助を出さない（補助のパネルの中の入力Form など）
 import {
   type FocusEvent,
