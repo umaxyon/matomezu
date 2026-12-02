@@ -9,12 +9,22 @@ export const storedBooks = async (request: APIRequestContext): Promise<any[]> =>
 export const storedBook = async (request: APIRequestContext, id: string) =>
   (await storedBooks(request)).find(b => b.id === id)
 
+// 置いてあるレコードのうち、種類 subject の物の全部を、レコードの id から引く形で
+// biome-ignore lint/suspicious/noExplicitAny: 読んだ JSON を、テストごとの形で読む
+export const storedRecordTable = async <R = any>(
+  request: APIRequestContext,
+  subject: string,
+): Promise<Record<string, R>> =>
+  ((await (await request.get("/api/data")).json()).records as Record<string, Record<string, R>>)[subject] ?? {}
+
 // 置いてあるレコードのうち、種類 subject の物の全部
 // biome-ignore lint/suspicious/noExplicitAny: 読んだ JSON を、テストごとの形で読む
 export const storedRecords = async <R = any>(request: APIRequestContext, subject: string): Promise<R[]> =>
-  Object.values(
-    ((await (await request.get("/api/data")).json()).records as Record<string, object>)[subject] ?? {},
-  ) as R[]
+  Object.values(await storedRecordTable<R>(request, subject))
+
+// 参加者 id ごとの、最後に呼ばれた時刻（呼ばれていない参加者は無い）
+export const storedParticipantCalls = async (request: APIRequestContext): Promise<Record<string, string>> =>
+  (await (await request.get("/api/data")).json()).participantCalls ?? {}
 
 // 置いてあるページ id の版（無ければ undefined。ページを変えるたびに 1 つ上がる）
 export const storedPageVersion = async (request: APIRequestContext, id: string): Promise<number | undefined> =>

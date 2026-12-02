@@ -15,7 +15,8 @@ import { defineCommand } from "../../web/src/store/commands/def"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog, defineDialogWith, type PageSettingsArgs } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
-import { BUILTIN_PARTS, showFirstBook } from "../support"
+import { DRAWING } from "../lineup"
+import { BUILTIN_PARTS, pageTypeOf, showFirstBook } from "../support"
 
 // テストのプラグイン。型（core/catalog.ts）は書き足さない（書き足すと、このプロジェクトの全部のインスタンスに要るものになる）ので、インスタンスは partial で作る
 const NOTE = definePageType({
@@ -197,7 +198,7 @@ describe("インスタンスを作る", () => {
     definePlugin({ id: "notes", pageTypes: [acting({ without: ["@matomezu/base:book-update"] })] })
     // ページをまとめて変えるアクションは、ページ 1 枚ごとに問うので書ける
     definePlugin({ id: "notes", pageTypes: [acting({ without: ["@matomezu/base:pages-update"] })] })
-    const drawing = BUILTIN_PARTS.pageTypes.find(t => t.id === "@matomezu/drawing:drawing")!
+    const drawing = pageTypeOf(DRAWING)
     const wrong = { ...drawing, actions: { without: ["@matomezu/base:book-update"] } }
     expect(
       checkCoreCatalog({

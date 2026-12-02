@@ -295,6 +295,17 @@ export function AnchorFrame({ anchor, className }: { anchor: Anchor; className: 
   )
 }
 
+// スタンドが指す物のうち、id のアンカーの物すべてに重ねる、指す物を示す枠（スパンは字の塗りで示すので、枠は付けない）
+export function AnchorFocus({ anchors }: { anchors: readonly Anchor[] }) {
+  return (
+    <>
+      {anchors.filter(isIdAnchor).map(id => (
+        <AnchorFrame key={id} anchor={id} className={styles.focus} />
+      ))}
+    </>
+  )
+}
+
 // edgePinned のスタンドのアンカーの上の辺が、見える所の外に出ている間に、中の物が受け取る物
 export interface StandAway {
   // スタンドの中の点 p（スタンドの左上から）を、アンカーを囲む Revealable の端から、続けて置ける範囲の端から、pad（既定はスタンドと端のすき間）の

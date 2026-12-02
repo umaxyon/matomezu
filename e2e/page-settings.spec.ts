@@ -1,12 +1,13 @@
-import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { footerMenu } from "./helpers/footer-menu"
 import { addFromTabs } from "./helpers/new-book"
-import { addBodyBox, addBox, onPaper } from "./helpers/paper"
+import { addBodyBox, addBox, items, onPaper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 test("ページの設定のダイアログでテーマと紙の色を選ぶと、確定の前から紙と中の箱に出る。キャンセルで戻り、確定でそのままになる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBodyBox(page)
   const paper = page.getByRole("img", { name: "紙" })
   const surface = page.locator("[data-paper-surface]") // 紙の白い面（紙の面のレイヤー）
@@ -39,7 +40,7 @@ test("ページの設定のダイアログでテーマと紙の色を選ぶと�
 test("紙の右クリックの「ブックの設定」で名前を変えると、ブックの名前のボタンの名前が変わる。空の間は確定できない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const trigger = page.locator('[data-book-name] button[aria-haspopup="menu"]').first()
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
@@ -58,7 +59,7 @@ test("紙の右クリックの「ブックの設定」で名前を変えると�
 test("紙の右クリックの「ページの設定」でページの名前を変えると、ページタブの名前が変わる。空の間は確定できない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const tab = page.getByRole("tab", { selected: true })
   const before = await tab.textContent()
   const empty = await onPaper(page, 900, 600)
@@ -78,7 +79,7 @@ test("紙の右クリックの「ページの設定」でページの名前を�
 test("「ページの設定」で紙を A3 にすると紙が大きくなる。形が入らない紙を選ぶと知らせを出して確定できない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 900, 120, "右")
   const surface = page.locator("[data-paper-surface]")
   const before = (await surface.boundingBox())!
@@ -100,9 +101,9 @@ test("「ページの設定」で紙を A3 にすると紙が大きくなる。�
 test("「ページの設定」で可変ページにして上下左右へ増やすと、上下左右に空きの印刷区画が出て、区切りの破線が引かれる（中身は 印刷区画 1 つ分ずつずれるが、箱は画面の同じ所のまま）。破線はフッタメニューのボタンで隠せる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 200, "元")
-  const origin = page.locator("[data-item]").filter({ hasText: "元" })
+  const origin = items(page).filter({ hasText: "元" })
   const before = (await origin.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
@@ -142,9 +143,9 @@ test("「ページの設定」で可変ページにして上下左右へ増や�
 test("上下左右へ増やす可変ページを開くと、左上の空きの印刷区画でなく中身の載った印刷区画の左上が見え、「初めの位置に戻す」もそこへ戻す。読み直すと、見ていた所のまま", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 200, "元")
-  const box = page.locator("[data-item]").filter({ hasText: "元" })
+  const box = items(page).filter({ hasText: "元" })
   const before = (await box.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })

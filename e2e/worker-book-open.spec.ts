@@ -1,74 +1,36 @@
 // ワーカーブックを開く口: 参加者一覧の行の、本を頭に付けたチケット番号の行と、書庫のワーカーブックの行と、チケットのナレッジの「作業ブック」。
 // ページが無い間は押せない。番号の行はクリックで「開く／分割で開く」を出し、分割で開くとコントロールセンターの下にブックスクリーンが入る。ダブルクリックは全画面で開く。
 // 窓が低いと、番号の行のクリックで全画面で開く。書庫の行はクリックで 2 択を出す。「作業ブック」はクリックで右を本文からページの一覧に替え（もう一度押しても閉じない）、ダブルクリックで全画面で開く
-import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { expect, test } from "./fixtures"
+import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
 import { expectHeadAligned } from "./helpers/book-name"
 import { openLibraryScreen } from "./helpers/library"
+import { animationsDone } from "./helpers/motion"
 import { onPaper } from "./helpers/paper"
+import { CONTROL_CENTER_URL, ticketUrl } from "./helpers/url"
 
 const NOW = "2026-11-23T00:00:00.000Z"
-
-async function perform(page: Page, action: string, args: object, on?: object) {
-  const res = await page.request.post("/api/perform", {
-    data: { actions: [{ action, args, ...(on ? { on } : {}), lang: "ja", now: NOW }] },
-  })
-  return (await res.json()) as { ok: boolean; result?: Record<string, string> }
-}
-
-// AI を 1 人参加させ、ワークルーム name に受け入れる（セッション id を運ぶ AI なので、受け入れた直後から準備中でない）。AI の入口に付けるヘッダを返す
-async function participant(page: Page, name: string) {
-  const joined = (await (
-    await page.request.post("/api/ai/join", {
-      headers: aiAuth(),
-      data: {
-        ai: "claude",
-        model: "opus-5",
-        env: "wsl-linux",
-        sessionName: name,
-        link: `link-${name}`,
-        sessionId: `s-${name}`,
-      },
-    })
-  ).json()) as { participant: string }
-  const made = await perform(page, "@matomezu/base:workroom-add", { name, bird: "buncho" })
-  await perform(
-    page,
-    "@matomezu/base:participant-accept",
-    { workroom: made.result?.workroom ?? "" },
-    { record: joined.participant },
-  )
-  return { ...aiAuth(), "X-Matomezu-Participant": joined.participant }
-}
-
-// 画面の動き（スクリーンや枠が入ってくるなど）が止まるのを待つ（見た目を撮る前）
-const settled = (page: Page) =>
-  expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.playState === "running").length)).toBe(0)
-
-// チケット ticket のチケットスクリーンを開いた場所の URL（後ろにコントロールセンター）
-const ticketUrl = (ticket: string) =>
-  `/?sc=${encodeURIComponent(
-    JSON.stringify({
-      s: [
-        { i: "c1", d: "@matomezu/control-center:screen" },
-        { i: "c3", d: "@matomezu/taskboard:ticket-screen", p: { ticket } },
-      ],
-      o: ["c1", "c3"],
-    }),
-  )}`
+// 利用者として行うアクションの、言葉と時刻
+const AT_NOW = { lang: "ja", now: NOW }
 
 test("チケットのワーカーブックは、ページが足されると参加者一覧の番号の行と「作業ブック」から開ける", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await perform(page, "@matomezu/taskboard:project-add", { prefix: "W-" })
-  const added = await perform(page, "@matomezu/taskboard:ticket-add", {
-    project: made.result?.project ?? "",
-    name: "資料を見る口",
-    body: "",
-  })
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "W-" }, undefined, AT_NOW)
+  const added = await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-add",
+    {
+      project: made.result?.project ?? "",
+      name: "資料を見る口",
+      body: "",
+    },
+    undefined,
+    AT_NOW,
+  )
   const ticket = added.result?.ticket ?? ""
-  const ai = await participant(page, "しらべ")
+  const ai = (await joinParticipant(page, "しらべ", { now: NOW })).headers
   const started = await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } },
@@ -98,7 +60,7 @@ test("チケットのワーカーブックは、ページが足されると参�
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(page.getByText("作業のメモ").first()).toBeVisible()
   await expect(line).toBeVisible()
-  await settled(page)
+  await animationsDone(page)
   await page.screenshot({ path: "test-results/worker-book-split.png" })
 
   // チケットのナレッジの「作業ブック」: クリックで右にページの一覧、ダブルクリックで全画面で開く
@@ -108,7 +70,7 @@ test("チケットのワーカーブックは、ページが足されると参�
   await history.click()
   const list = page.getByRole("region", { name: "作業ブック" })
   await expect(list.locator("[data-worker-page]")).toHaveText("作業のメモ")
-  await settled(page)
+  await animationsDone(page)
   await page.screenshot({ path: "test-results/worker-book-history.png" })
   await list.locator("[data-worker-page]").click()
   await expect(page.getByRole("menuitem", { name: "開く", exact: true })).toBeVisible()
@@ -133,7 +95,7 @@ test("ワーカーブックは、番号の行のダブルクリックで全画�
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   // チケットの無い AI のページは、ワークルーム自身のワーカーブックに入る
-  const ai = await participant(page, "ひま")
+  const ai = (await joinParticipant(page, "ひま", { now: NOW })).headers
   const added = await aiPerform(
     page,
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "空きのメモ" } },
@@ -172,13 +134,19 @@ test("書庫の検索は、チケットの番号と名前・ページの名前�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await perform(page, "@matomezu/taskboard:project-add", { prefix: "S-" })
-  const added = await perform(page, "@matomezu/taskboard:ticket-add", {
-    project: made.result?.project ?? "",
-    name: "検索で見つける",
-    body: "",
-  })
-  const ai = await participant(page, "さがし")
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "S-" }, undefined, AT_NOW)
+  const added = await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-add",
+    {
+      project: made.result?.project ?? "",
+      name: "検索で見つける",
+      body: "",
+    },
+    undefined,
+    AT_NOW,
+  )
+  const ai = (await joinParticipant(page, "さがし", { now: NOW })).headers
   await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: added.result?.ticket ?? "" } },
@@ -221,7 +189,7 @@ test("ワーカーブックの下の行は、名前の枠の中の名前の前�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const ai = await participant(page, "とり")
+  const ai = (await joinParticipant(page, "とり", { now: NOW })).headers
   const added = await aiPerform(
     page,
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "鳥のメモ" } },
@@ -248,13 +216,19 @@ test("チケットのワーカーブックのページの名前を、チケッ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await perform(page, "@matomezu/taskboard:project-add", { prefix: "N-" })
-  const added = await perform(page, "@matomezu/taskboard:ticket-add", {
-    project: made.result?.project ?? "",
-    name: "名前の写し",
-    body: "",
-  })
-  const ai = await participant(page, "なまえ")
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "N-" }, undefined, AT_NOW)
+  const added = await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-add",
+    {
+      project: made.result?.project ?? "",
+      name: "名前の写し",
+      body: "",
+    },
+    undefined,
+    AT_NOW,
+  )
+  const ai = (await joinParticipant(page, "なまえ", { now: NOW })).headers
   await aiPerform(
     page,
     { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: added.result?.ticket ?? "" } },
@@ -268,7 +242,7 @@ test("チケットのワーカーブックのページの名前を、チケッ�
   expect(page1, JSON.stringify(page1)).toMatchObject({ ok: true })
   await page.locator("[data-workroom]").filter({ hasText: "なまえ" }).locator("[data-current-line]").dblclick()
   await expect(page.getByText("メモ").first()).toBeVisible()
-  await settled(page)
+  await animationsDone(page)
   const empty = await onPaper(page, 300, 300)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()

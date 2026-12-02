@@ -1,10 +1,12 @@
 // 横断検索: コントロールセンターの虫メガネか Ctrl+Shift+F で左サイドパネルに開く。全文で打つと横断検索の当たりが並び、押すとチケットスクリーンが開く（パネルは開いたまま）。
 // チケットモードは、パネルを開いたままボードを絞り（書庫が前なら引っ込めてボードを出し）、閉じても絞ったままにして、ボードの上の印の × で戻す
-import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const PROJECT = "@matomezu/taskboard:project"
 type Project = { id: string; lanes: { kind: string; id: string }[] }
@@ -12,11 +14,10 @@ type Project = { id: string; lanes: { kind: string; id: string }[] }
 // 窓を低く（800px 未満）して、チケットスクリーンを全画面で開かせる（上下に分ける動きは ticket-split.spec.ts）
 test.use({ viewport: { width: 1280, height: 720 } })
 
-// 最初のプロジェクト（無ければ足す）のレーンに、題に word を含むチケットと、含まないチケットを足す
+// プロジェクトを足し（e2e の用意はレコードを空にする）、そのレーンに、題に word を含むチケットと、含まないチケットを足す
 async function setup(page: Page, word: string) {
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, PROJECT)).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Project>(page.request, PROJECT))[0]!
   const lane = first.lanes.find(l => l.kind === "lane")!.id
   const hit = await aiPerform(page, {
@@ -36,12 +37,10 @@ async function setupOnBoard(page: Page, word: string) {
   return made
 }
 
-const leftSidePanel = (page: Page) => page.locator("[data-left-side-panel]")
-
 test("虫メガネで左サイドパネルに横断検索が開き、全文で打つと横断検索の当たりが並び、押すとチケットスクリーンが開いてもパネルは開いたまま", async ({
   page,
 }) => {
-  const word = `ぜんぶん${Date.now()}`
+  const word = "ぜんぶん"
   const { hit } = await setup(page, word)
   const opener = page.getByRole("button", { name: "横断検索" })
   await opener.click()
@@ -78,7 +77,7 @@ test("コントロールセンターで Ctrl+Shift+F を押すと横断検索が
 })
 
 test("開き直すと、チケットモードが残した言葉が検索する言葉の入力に戻り、全部選ばれている", async ({ page }) => {
-  const word = `えらぶ${Date.now()}`
+  const word = "えらぶ"
   const { other } = await setupOnBoard(page, word)
   const words = leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" })
   // ボードが出るまでは、画面がキーを受けていない
@@ -101,7 +100,7 @@ test("チケットモードは、パネルを開いたままボードを絞り�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  const word = `ちけっと${Date.now()}`
+  const word = "ちけっと"
   const { hit, other } = await setupOnBoard(page, word)
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
   await page.getByRole("button", { name: "横断検索" }).click()
@@ -135,7 +134,7 @@ test("絞っている間だけ題の帯に押した状態のろうとが出て�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  const word = `ろうと${Date.now()}`
+  const word = "ろうと"
   const { hit, other } = await setupOnBoard(page, word)
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   await expect(indicator).toHaveCount(0)
@@ -156,7 +155,7 @@ test("パネルを開いたまま、ろうとや「検索中」の × で絞り�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  const word = `けす${Date.now()}`
+  const word = "けすことば"
   const { hit, other } = await setupOnBoard(page, word)
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   const mark = page.getByRole("status").filter({ hasText: "検索中" })
@@ -188,7 +187,7 @@ test("コンテンツエリアに書庫が出ていても、チケットモー�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  const word = `ばんごう${Date.now()}`
+  const word = "ばんごう"
   const { hit, label } = await setup(page, word)
   expect(label).toMatch(/\d{4}$/)
   // 利用者パネルの「書庫」のボタン（書庫の画面の中にも、同じ名前のツリーの行とパンくずが在る。利用者パネルが先）
@@ -207,7 +206,7 @@ test("コンテンツエリアに書庫が出ていても、チケットモー�
 test("全文モードで続けて別のチケットを開いても、スクリーンは積まず、ブラウザの履歴には積む。戻るで前のチケット、もう 1 回でコントロールセンターに戻る。当たった所は赤字になる", async ({
   page,
 }) => {
-  const word = `かさね${Date.now()}`
+  const word = "かさね"
   const { hit, other } = await setup(page, word)
   expect(other).not.toBe(hit)
   // 2 枚目のチケット（題にも word を入れる）

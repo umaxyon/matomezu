@@ -1,8 +1,11 @@
 // 参加: AI が join で参加を頼むと、参加要求のしおりが出る（郵便箱には出さない）。しおりのダイアログで断る・受け入れるを選べる。
 // 受け入れるは、ワークルームの名前・鳥・配色を決めるダイアログを開き、決めるとコントロールセンターの参加者リストに出る。断ると何も残さず、AI の次の呼び出しで断られたと分かる。
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
-import { aiAuth, BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { aiAuth, expect, type Page, test } from "./fixtures"
+import { userPerform } from "./helpers/ai"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { storedParticipantCalls, storedRecords, storedRecordTable } from "./helpers/stored"
+import { openFirstBook } from "./helpers/url"
 
 const JOINED = "ワークルームに入れます"
 const REQUEST = "AI エージェントから参加要求が届きました"
@@ -26,18 +29,17 @@ async function join(page: Page, link: string, sessionName = "", workroom = "", s
 
 // 参加者の表（要求が届いた順）。入っているワークルームの名前・鳥・配色を workroom・bird・palette に引き、要求中は希望の名前を workroom に置く
 async function participants(page: Page) {
-  const body = await (await page.request.get("/api/data")).json()
-  const rooms = (body.records?.["@matomezu/base:workroom"] ?? {}) as Record<
-    string,
-    { name: string; bird: string; palette?: string }
-  >
-  const people = Object.values(body.records?.["@matomezu/base:participant"] ?? {}) as {
+  const rooms = await storedRecordTable<{ name: string; bird: string; palette?: string }>(
+    page.request,
+    "@matomezu/base:workroom",
+  )
+  const people = await storedRecords<{
     id: string
     state: string
     workroom?: string
     wantedName?: string
     requestedAt: string
-  }[]
+  }>(page.request, "@matomezu/base:participant")
   return people
     .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt) || a.id.localeCompare(b.id))
     .map(p => {
@@ -75,7 +77,7 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const made = await join(page, "e2e-link-1", "sub4_work")
   const mail = await openRequest(page)
   await expect(mail.getByRole("button")).toHaveText(["断る", "受け入れる"])
@@ -129,7 +131,7 @@ test("セッション id を join で運ぶ AI（フックの無い AI）は、�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const made = await join(page, "e2e-link-20", "codex", "", "S-e2e-20")
   await openRequest(page).then(d => d.getByRole("button", { name: "受け入れる" }).click())
   await page.getByRole("dialog", { name: JOINED }).getByRole("button", { name: "受け入れる" }).click()
@@ -151,7 +153,7 @@ test("フックが知らせた会話のコンテキストの量は、参加者�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await join(page, "e2e-link-30", "context", "", "S-e2e-30")
   await openRequest(page).then(d => d.getByRole("button", { name: "受け入れる" }).click())
   await page.getByRole("dialog", { name: JOINED }).getByRole("button", { name: "受け入れる" }).click()
@@ -194,7 +196,7 @@ test("保留中の参加要求は参加者の一覧に出ず、一覧が空の�
 test("断るを押すとダイアログとしおりが消え、参加者の表から消える。AI は次の呼び出しで断られたと知る（1 度だけ）", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const made = await join(page, "e2e-link-3")
   const mail = await openRequest(page)
   await mail.getByRole("button", { name: "断る" }).click()
@@ -208,7 +210,7 @@ test("断るを押すとダイアログとしおりが消え、参加者の表�
 })
 
 test("参加要求のしおりは封筒で、郵便箱には出ず、受け入れるとしおりが消える", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await join(page, "e2e-link-4", "a")
   await expect(page.getByRole("button", { name: REQUEST }).locator("svg")).toBeVisible()
   await pickFromMenu(page, "郵便箱")
@@ -224,7 +226,7 @@ test("参加要求のしおりは封筒で、郵便箱には出ず、受け入�
 })
 
 test("参加要求のダイアログを Esc で閉じても、要求もしおりも残る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const made = await join(page, "e2e-link-14")
   const dialog = await openRequest(page)
   await page.keyboard.press("Escape")
@@ -234,7 +236,7 @@ test("参加要求のダイアログを Esc で閉じても、要求もしおり
 })
 
 test("生きている参加者と同じ名前は、受け入れのダイアログでその場で断る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const first = await join(page, "e2e-link-5", "同じ名前", "", "S-e2e-5")
   await openRequest(page).then(d => d.getByRole("button", { name: "受け入れる" }).click())
   await page.getByRole("dialog", { name: JOINED }).getByRole("button", { name: "受け入れる" }).click()
@@ -258,7 +260,7 @@ test("生きている参加者と同じ名前は、受け入れのダイアロ�
 test("受け入れのダイアログのキャンセルは要求を終え、しおりが消え、AI はキャンセルされたと知る。答えを待つ間の頼み直しは断り、キャンセルのあとの頼み直しは新しいしおりになる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const made = await join(page, "e2e-link-7", "x")
   expect(await join(page, "e2e-link-7", "x")).toMatchObject({ ok: false, reason: "already-requested" })
   await openRequest(page).then(d => d.getByRole("button", { name: "受け入れる" }).click())
@@ -298,7 +300,7 @@ async function openJoinDialog(page: Page) {
 test("生きていない参加者のワークルームの名前で頼むと、受け入れのダイアログは引き継ぐが選ばれ、確かめて引き継ぐと新しい持ち主に替わる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const old = await join(page, "e2e-link-8", "旧")
   await acceptAs(page, "ひよこ")
 
@@ -327,7 +329,7 @@ test("生きていない参加者のワークルームの名前で頼むと、�
 test("名前が生きていない参加者と同じなら、最後に引き継ぐか前のを破棄して新しく始めるかを選べ、破棄すると選んだ鳥で始まって前の参加者は消える", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const old = await join(page, "e2e-link-14", "旧")
   await acceptAs(page, "ひよこ")
   const next = await join(page, "e2e-link-15", "新")
@@ -349,7 +351,7 @@ test("名前が生きていない参加者と同じなら、最後に引き継�
 })
 
 test("頼まれた名前の参加要求を断ると、元の参加者はそのまま残る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const old = await join(page, "e2e-link-10", "旧")
   await acceptAs(page, "ひよこ")
   await join(page, "e2e-link-11", "新", "ひよこ")
@@ -360,7 +362,7 @@ test("頼まれた名前の参加要求を断ると、元の参加者はその�
 })
 
 test("生きている参加者のワークルームは引き継げない。断られ、要求も残らない", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const old = await join(page, "e2e-link-12", "旧", "", "S-e2e-12")
   await acceptAs(page, "ひよこ")
   await call(page, old.participant)
@@ -375,7 +377,7 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const first = await join(page, "e2e-link-order-1", "order-1", "", "S-order-1")
   await acceptAs(page, "あいう")
   const second = await join(page, "e2e-link-order-2", "order-2", "", "S-order-2")
@@ -386,20 +388,19 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
   await closeWelcome(page)
   await expect.poll(async () => (await participants(page)).filter(p => p.state === "joined").length).toBe(2)
   // 1 人目のワーカー（あいう）は受け入れで管理者になり、いつも先頭に出る。並びだけを見るため、管理者を置かない形にする
-  const noAdmin = await page.request.post("/api/perform", {
-    data: { actions: [{ action: "@matomezu/base:admin-set", args: { workroom: "none" }, on: { record: "admin" } }] },
-  })
-  expect(await noAdmin.json()).toMatchObject({ ok: true })
+  const noAdmin = await userPerform(page, "@matomezu/base:admin-set", { workroom: "none" }, { record: "admin" })
+  expect(noAdmin).toMatchObject({ ok: true })
   await pickFromMenu(page, "コントロールセンター")
   const names = () => page.locator("[data-workroom]").evaluateAll(els => els.map(e => e.textContent ?? ""))
   const order = async () => (await names()).map(t => (t.includes("あいう") ? "あいう" : "かきく"))
   // 常駐に残った時刻（呼ばれた時刻と参加した時刻の新しいほう）の新しい順。マシンの時計は合わせ直しで後ろへ戻ることがあり、
   // 戻った直後に残った時刻は前の時刻より古くなるので、画面の並びはコメントの並びでなく、この並びと比べる
   const byTimes = async () => {
-    const body = await (await page.request.get("/api/data")).json()
+    const joined = await storedRecordTable<{ joinedAt: string }>(page.request, "@matomezu/base:participant")
+    const calls = await storedParticipantCalls(page.request)
     const at = (p: { participant: string }) => {
-      const joinedAt = body.records["@matomezu/base:participant"][p.participant].joinedAt as string
-      const calledAt = body.participantCalls?.[p.participant] as string | undefined
+      const joinedAt = joined[p.participant]!.joinedAt
+      const calledAt = calls[p.participant]
       return Math.max(Date.parse(joinedAt), calledAt ? Date.parse(calledAt) : 0)
     }
     return at(first) > at(second) ? ["あいう", "かきく"] : ["かきく", "あいう"]
@@ -408,8 +409,7 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
     const [shown, recorded] = [await order(), await byTimes()]
     return shown.join() === recorded.join() ? "follows" : `shown ${shown}, by the times ${recorded}`
   }
-  const calledOf = async (p: { participant: string }) =>
-    (await (await page.request.get("/api/data")).json()).participantCalls?.[p.participant]
+  const calledOf = async (p: { participant: string }) => (await storedParticipantCalls(page.request))[p.participant]
   // あとから参加したほうが上
   await expect.poll(followsTimes).toBe("follows")
   // 先に参加したほうが呼ばれると、上へ来る

@@ -1,11 +1,12 @@
 // 内包: 選択の道具のドラッグで、箱を内包ボックスの中へ入れ、外へ出す
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList } from "./helpers/list"
-import { addBox, confirmBox } from "./helpers/paper"
+import { addBox, confirmBox, items } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 // キャプションの文字を含む形のうち、一番内側の形（親は子の文字も含むので、並びの最後）
-const item = (page: Page, caption: string) => page.locator("[data-item]").filter({ hasText: caption }).last()
+const item = (page: Page, caption: string) => items(page).filter({ hasText: caption }).last()
 
 // 形の左上の近くをつかんで、(dx, dy) だけドラッグする。離す前に、入る先の枠の出た形を返す
 async function drag(page: Page, caption: string, dx: number, dy: number) {
@@ -21,7 +22,7 @@ async function drag(page: Page, caption: string, dx: number, dy: number) {
 test("選択の道具で箱を内包ボックスの上へドラッグすると、入る先に枠が出て、離すとその中に入り、親のキャプションは子の上に出る。紙へドラッグすると外へ出る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 100, "親")
   await addBox(page, 500, 100, "子")
   await expect(page.locator('section[data-tool="@matomezu/base:select"]')).toHaveCount(1)
@@ -35,23 +36,23 @@ test("選択の道具で箱を内包ボックスの上へドラッグすると�
     parent.y + parent.height / 2 - child.y - 10,
   )
   expect(into).toBe(1)
-  await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
+  await expect(items(item(page, "親"))).toHaveCount(1)
   // 子を持つ親は、キャプションを真ん中ではなく子の上に置く（子に重ねない）
   const caption = (await item(page, "親").getByText("親", { exact: true }).boundingBox())!
   expect(caption.y + caption.height).toBeLessThanOrEqual((await item(page, "子").boundingBox())!.y)
   const out = await drag(page, "子", 0, 300)
   expect(out).toBe(0)
-  await expect(item(page, "親").locator("[data-item]")).toHaveCount(0)
+  await expect(items(item(page, "親"))).toHaveCount(0)
 })
 
 test("選択の道具で親をドラッグすると子もついて動き、子をドラッグすると親の中で子だけが動く", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 100, "親")
   await addBox(page, 500, 100, "子")
   const parent = (await item(page, "親").boundingBox())!
   const child = (await item(page, "子").boundingBox())!
   await drag(page, "子", parent.x + parent.width / 2 - child.x - 10, parent.y + parent.height / 2 - child.y - 10)
-  await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
+  await expect(items(item(page, "親"))).toHaveCount(1)
   await expect(page.locator('section[data-tool="@matomezu/base:select"]')).toHaveCount(1)
   const p0 = (await item(page, "親").boundingBox())!
   const c0 = (await item(page, "子").boundingBox())!
@@ -68,19 +69,19 @@ test("選択の道具で親をドラッグすると子もついて動き、子�
   const c2 = (await item(page, "子").boundingBox())!
   expect(Math.round(p2.x)).toBe(Math.round(p1.x))
   expect(Math.round(c2.x - c1.x)).toBeGreaterThan(0)
-  await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
+  await expect(items(item(page, "親"))).toHaveCount(1)
 })
 
 test("箱のバーの縦の位置で「下」を選ぶと、子を持つ親のブロックが子の下に出る。「上」で上に戻る。子がある間の「真ん中」は上に出る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 100, "親")
   await addBox(page, 500, 100, "子")
   const parent = (await item(page, "親").boundingBox())!
   const child = (await item(page, "子").boundingBox())!
   await drag(page, "子", parent.x + parent.width / 2 - child.x - 10, parent.y + parent.height / 2 - child.y - 10)
-  await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
+  await expect(items(item(page, "親"))).toHaveCount(1)
   const captionTop = async () => (await item(page, "親").getByText("親", { exact: true }).boundingBox())!.y
   const childTop = async () => (await item(page, "子").boundingBox())!.y
   const choose = async (name: string) => {
@@ -103,7 +104,7 @@ test("箱のバーの縦の位置で「下」を選ぶと、子を持つ親の�
 })
 
 test("箱の道具で内包ボックスの上へ持っていくと入る先に枠が出て、押すとその中に置く", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 100, 100, "親")
   const parent = (await item(page, "親").boundingBox())!
   await pickFooterMenuTool(page, "箱")
@@ -113,14 +114,14 @@ test("箱の道具で内包ボックスの上へ持っていくと入る先に�
   await expect(item(page, "親")).toHaveAttribute("data-drop-target", "true")
   await page.mouse.click(parent.x + parent.width / 2, parent.y + parent.height / 2)
   await confirmBox(page, "子")
-  await expect(item(page, "親").locator("[data-item]")).toHaveCount(1)
+  await expect(items(item(page, "親"))).toHaveCount(1)
   await expect(page.locator('[data-drop-target="true"]')).toHaveCount(0)
 })
 
 test("箱の道具でリストの上で押すと、リストは動かさずに、同じ親（ページ）の空きに置く。点線の影はその空きに出る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = await addList(page, "L")
   const before = (await list.boundingBox())!
   await pickFooterMenuTool(page, "箱")

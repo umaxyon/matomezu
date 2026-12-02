@@ -6,6 +6,7 @@ import { performIn, type World } from "../../web/src/core/perform-world"
 import { withCounters, withRecords } from "../../web/src/core/records"
 import "../../web/src/engine/engine"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { CURRENT_WORK } from "../../web/src/plugins/taskboard/current-work"
 import type { Project } from "../../web/src/plugins/taskboard/project"
 import { CORE_CATALOG } from "../support"
@@ -79,7 +80,7 @@ test("通れば、応じて変えたレコードが records に載り、notice �
     records: [
       { subject: T("ticket"), id: ticket },
       { subject: CURRENT_WORK.id, id: room, record: { id: room, ticket } },
-      { subject: "@matomezu/base:workroom", id: room, record: { work: { subject: T("ticket"), id: ticket } } },
+      { subject: WORKROOM.id, id: room, record: { work: { subject: T("ticket"), id: ticket } } },
     ],
   })
   expect(out.notice).toContain(`${CURRENT_WORK.id} ${room}`)

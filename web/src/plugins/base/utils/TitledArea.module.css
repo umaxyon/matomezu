@@ -18,3 +18,16 @@
   font-weight: 600;
   line-height: 16px;
 }
+/* center を置くとき: 左右を同じ幅に分け、center が帯の中ほどに来る（左が長いと右へ寄る） */
+.side {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 6px;
+}
+.center {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}

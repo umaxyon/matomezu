@@ -7,7 +7,7 @@ import { createMatomezu } from "../../web/src/store/create"
 import { assembleUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
-import { memoryClient } from "../host-client/memory"
+import { memoryClient } from "../memory-client"
 import { worldRows } from "../support"
 
 afterEach(cleanup)

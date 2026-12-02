@@ -11,10 +11,10 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { IN_WORKROOMS, WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import { worldOf } from "../../../web/src/store/world"
+import { DRAWING } from "../../lineup"
 import { CORE_CATALOG, newStore, sequence } from "../../support"
 
 const NOW = "2026-11-23T01:00:00.000Z"
-const DRAWING = "@matomezu/drawing:drawing"
 
 const ctxOf = (): Omit<ActionContext, "naming"> => ({
   catalog: CORE_CATALOG,

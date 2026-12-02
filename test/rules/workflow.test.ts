@@ -1,8 +1,10 @@
-// 「作業の進め方」の決まりを見張る: 単体のテストの置き場、e2e、テストの用意の手段
+// 「作業の進め方」の決まりを見張る: 単体のテストの置き場、e2e、テストの用意の手段、作り直す物（engine.js・字の幅の表）が古くないか
 import { describe, expect, test } from "bun:test"
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
 import { e2eEntries, e2eReads, e2eTrace } from "../../scripts/e2e-reads"
+import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
 // 単体のテストの置き場: test の直下は全体を見張るテストだけ。test/<クレート> はそのクレート（かその置き場の手伝い）を、test/plugins/<置き場> はそのプラグインを、test/scripts は scripts のスクリプトを、test/clients/<AI の名前> はその AI ごとの部品を読む
@@ -31,7 +33,7 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
       .filter(m => !typeOnly(m[1], m[2]!.trim()))
       .map(m => posix.normalize(posix.join(posix.dirname(rel), m[3]!)))
   const CRATE_DIRS = [...CRATES, "plugins"]
-  const ROOT_TESTS = ["engine.test.ts", "fonts.test.ts", "plugin-api.test.ts"]
+  const ROOT_TESTS = ["plugin-api.test.ts"]
   const bad = tests.flatMap(({ rel, text }) => {
     const parts = rel.split("/")
     if (parts.length === 1) return ROOT_TESTS.includes(rel) ? [] : [`${rel}: test の直下`]
@@ -64,6 +66,33 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
   expect(bad).toEqual([])
 })
 
+// 単体のテストの手伝い（test の下の .test でないファイル。見本と型の確かめの置き場は除く）は、使うテストの置き場に置き、いくつもの置き場のテストが読む物は test の直下に置く
+test("いくつもの置き場の単体のテストが読む手伝いのファイルは、test の直下に置く", () => {
+  const TEST = join(ROOT, "test")
+  const files = filesUnder(TEST)
+    .map(path => relative(TEST, path))
+    .filter(rel => !rel.startsWith("added-plugins/") && !rel.startsWith("type-checks/"))
+  const helpers = new Set(files.filter(rel => !/\.test\.tsx?$/.test(rel)))
+  // 拡張子を省いた読み込みの先を、手伝いのファイルに当てる
+  const helperOf = (target: string) => [".ts", ".tsx"].map(ext => target + ext).find(p => helpers.has(p))
+  const placesOf = new Map<string, Set<string>>() // 手伝いのファイル → 読むテストの置き場（test から見たフォルダ。直下は ""）
+  for (const rel of files.filter(r => /\.test\.tsx?$/.test(r))) {
+    const text = readFileSync(join(TEST, rel), "utf8")
+    for (const m of text.matchAll(/(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g)) {
+      const helper = helperOf(posix.normalize(posix.join(posix.dirname(rel), m[1]!)))
+      if (!helper) continue
+      const place = posix.dirname(rel) === "." ? "" : posix.dirname(rel)
+      placesOf.set(helper, (placesOf.get(helper) ?? new Set()).add(place))
+    }
+  }
+  // 見張りが空振りしていない（いくつもの置き場から読まれる手伝いがある）
+  expect([...placesOf.values()].some(places => places.size > 1)).toBe(true)
+  const bad = [...placesOf]
+    .filter(([helper, places]) => places.size > 1 && helper.includes("/"))
+    .map(([helper, places]) => `${helper}: ${[...places].sort().join(", ")}`)
+  expect(bad).toEqual([])
+})
+
 // e2e は web/src の値を読まない（画面とホストの外から確かめる）。型は読んでよい（import type はビルドで消える）。
 // e2e が相対で読む test/ のファイルも、その先まで同じに見る
 test("e2e は web/src の値を読まない（型は読んでよい。e2e が読む test/ のファイルが読む物も見る）", () => {
@@ -84,6 +113,12 @@ test("e2e は web/src の値を読まない（型は読んでよい。e2e が読
   expect(reached.has("test/lineup.ts")).toBe(true)
   expect(intoSrc.filter(i => i.typeOnly).length).toBeGreaterThan(0)
   expect(intoSrc.filter(i => !i.typeOnly).map(i => `${i.from}: ${i.to}`)).toEqual([])
+})
+
+// e2e は web/src の値を読まないので、画面と取り決めた値は e2e の側に写して持つ。写しが元とずれると、e2e の見張りが黙って空振りする
+test("e2e が写して持つ web/src の値は、元と同じ", () => {
+  const watch = readFileSync(join(ROOT, "e2e/helpers/watch.ts"), "utf8")
+  expect(watch).toContain(`const STOPPED_VIEW_LOG = ${JSON.stringify(STOPPED_VIEW_LOG)}`)
 })
 
 // 取り込みのキューは、差分が e2e の読まない物だけなら e2e を流さない。e2e が読む物は、相対の import とリポジトリからのパスの文字列を辿って決める（scripts/e2e-reads.ts）。
@@ -118,7 +153,7 @@ test("e2e は、決まった時間だけ待って先へ進まない（e2e/perf �
 
 // WebKit の e2e（playwright.webkit.config.ts）は @chromium のテストを外す。Chromium にしか無い道具（CDP・PDF・クリップボードの許可）と、
 // Chrome で撮った画像と比べるスクリーンショットを使うテストには、その tag が要る。e2e/helpers の中でそれらを使う関数を呼ぶテストも同じ。
-// e2e/fixtures.ts の CPU を遅くする所は、自分で Chromium のときだけ掛けるので見ない
+// e2e/helpers/watch.ts の CPU を遅くする所は、自分で Chromium のときだけ掛け、e2e/fixtures.ts だけが呼ぶ（テストは呼ばない）
 const CHROMIUM_ONLY = /\bnewCDPSession\(|\.pdf\(|\bgrantPermissions\(|\btoHaveScreenshot\(|\btoMatchSnapshot\(/
 const TEST_CALL = /^\s*test(?:\.(?:only|fixme|fail))?\(/gm
 test("Chromium にしか無い道具とスクリーンショットを使う e2e のテストには、tag @chromium を付ける", () => {
@@ -287,4 +322,53 @@ test("根の tsconfig が外すフォルダ（見本のほか）の tsconfig は
   )
   expect(configs.length).toBeGreaterThan(0)
   expect(configs.filter(c => !projects.includes(c))).toEqual([])
+})
+
+// ビルドと常駐: 常駐が埋め込む engine.js が、今のソースから作ったものと同じか（ソースを変えたら bun run build:engine）。エンジンの入口の振る舞いは test/engine/
+test("internal/engine/engine.js は web/src/engine/engine.ts から作り直したものと同じ", async () => {
+  const out = join(mkdtempSync(join(tmpdir(), "engine-")), "engine.js")
+  // package.json の build:engine と同じ組み方で、出す先だけ変える
+  const scripts = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts as Record<string, string>
+  const args = scripts["build:engine"]!.split(" ")
+  args[args.indexOf("--outfile") + 1] = out
+  // bun test が入れる NODE_ENV=test を組み方に混ぜない（production で組む）
+  const env = { ...process.env, NODE_ENV: "production" }
+  const build = Bun.spawn(args, { cwd: ROOT, env, stdout: "ignore", stderr: "inherit" })
+  expect(await build.exited).toBe(0)
+  expect(readFileSync(join(ROOT, "internal/engine/engine.js"), "utf8")).toBe(readFileSync(out, "utf8"))
+})
+
+// ビルドと常駐: 字の幅の表が、配るフォントから作り直したものと同じか（フォントの版を変えたら bun scripts/fonts.ts widths）。画面が先に読む字の範囲が、範囲の分け方に合っているか
+test("web/src/plugins/base/text/noto-sans-jp.ts は配るフォントから作り直したものと同じ", async () => {
+  const out = join(mkdtempSync(join(tmpdir(), "fonts-")), "noto-sans-jp.ts")
+  const run = Bun.spawn(["bun", "scripts/fonts.ts", "widths", out], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
+  expect(await run.exited).toBe(0)
+  expect(readFileSync(join(ROOT, "web/src/plugins/base/text/noto-sans-jp.ts"), "utf8")).toBe(readFileSync(out, "utf8"))
+})
+
+test("先に読む字（first.txt）は、1 字ずつ別の字の範囲に当たり、よく使う範囲（かなと latin）を含む", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fonts-"))
+  const run = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
+  expect(await run.exited).toBe(0)
+  const css = readFileSync(join(dir, "noto-sans-jp.css"), "utf8")
+  const faces = [...css.matchAll(/noto-sans-jp-\[?([0-9a-z]+)\]?-400-normal \*\/[^}]*unicode-range:([^;]*);/g)].map(
+    m => ({
+      name: m[1],
+      has: (p: number) =>
+        (m[2] ?? "").split(",").some(part => {
+          const [from, to] = part.trim().replace(/^U\+/i, "").split("-")
+          const start = Number.parseInt(from ?? "", 16)
+          return p >= start && p <= (to === undefined ? start : Number.parseInt(to, 16))
+        }),
+    }),
+  )
+  const hit = [...readFileSync(join(dir, "first.txt"), "utf8")].map(c => {
+    const p = c.codePointAt(0) ?? -1
+    return faces.filter(f => f.has(p)).map(f => f.name)
+  })
+  expect(hit.every(names => names.length === 1)).toBe(true)
+  const names = hit.map(n => n[0])
+  expect(new Set(names).size).toBe(names.length)
+  expect(names).toContain("119")
+  expect(names).toContain("latin")
 })

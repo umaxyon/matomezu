@@ -1,14 +1,15 @@
 // 絵文字: 紙の上の文字の絵文字は、選んだ絵文字セット（既定 Noto）の絵を 1em の箱に描く。字は箱の中にそのまま残る
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList, addRow } from "./helpers/list"
-import { rightSidePanel } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
 import { openGeneral } from "./helpers/settings"
+import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 test("リストの行のキャプションと本文の絵文字は Noto の絵で 1em に描き、字は残る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = await addList(page, "発表")
   await addRow(page, list, "準備 👍🏽", "当日 🎉")
   const row = list.getByRole("listitem")
@@ -25,11 +26,11 @@ test("リストの行のキャプションと本文の絵文字は Noto の絵�
 })
 
 test("グラフの項目の名前の絵文字は、透明に残した字の所に 1em の絵を重ねる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "データ")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
-  const data = page.locator("[data-item]").filter({ has: page.locator("[data-empty]") })
+  const data = items(page).filter({ has: page.locator("[data-empty]") })
   await data.dblclick()
   const dialog = page.getByRole("dialog", { name: "データの編集" })
   for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
@@ -61,9 +62,9 @@ test("絵文字の絵が読めなくても、字を見せて印刷を待たせ�
       w.printed++
     }
   })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "刷る 🎉")
-  const glyph = page.locator("[data-item]").getByText("🎉", { exact: true })
+  const glyph = items(page).getByText("🎉", { exact: true })
   await expect(glyph).toHaveCSS("background-image", "none")
   await expect(glyph).not.toHaveCSS("color", "rgba(0, 0, 0, 0)")
   await pickFromMenu(page, "印刷プレビュー")
@@ -77,7 +78,7 @@ test("絵文字の絵が読めなくても、字を見せて印刷を待たせ�
 
 // 箱を置き、そのブロックをダブルクリックして、字を消して書き始める（書く入力Formを返す）
 async function writeInBox(page: Page) {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "x")
   await items(page).locator("[data-block]").dblclick()
   const writer = page.getByLabel("ブロックを書く")
@@ -165,12 +166,11 @@ test("肌色を選ぶと、一覧の字をその肌色で書いて覚え、設�
 test("1 行の入力Form の 😀 は右の端の少し内側の縦の真ん中に出る。translate のあるダイアログでも、😀 とパネルは入力Form に付く", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFooterMenuTool(page, "データ")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
-  await page
-    .locator("[data-item]")
+  await items(page)
     .filter({ has: page.locator("[data-empty]") })
     .dblclick()
   const dialog = page.getByRole("dialog", { name: "データの編集" })
