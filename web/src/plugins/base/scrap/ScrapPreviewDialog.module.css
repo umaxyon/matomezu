@@ -1,0 +1,35 @@
+/* スクラップのプレビューのダイアログ: 真ん中の絵（置けるときは掴める）と、その下の手引きの 1 行 */
+.stage {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  outline: 1px solid var(--skin-border);
+  outline-offset: -1px;
+}
+.picture[data-grabs="true"] {
+  cursor: grab;
+  touch-action: none;
+}
+.scaled {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.hint {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--skin-text) 60%, transparent);
+}
+.grows {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

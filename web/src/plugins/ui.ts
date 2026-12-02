@@ -114,7 +114,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:footer-widen-button",
     ],
     "@matomezu/base:book-name-head": ["@matomezu/base:worker-birds", "@matomezu/base:book-place"],
-    "@matomezu/base:stage-corner": [],
+    "@matomezu/base:stage-corner": ["@matomezu/base:scrap-carry"],
     "@matomezu/base:footer-menu-map": ["@matomezu/base:footer-menu-minimap"],
     "@matomezu/base:footer-menu-history": ["@matomezu/base:history-buttons"],
     "@matomezu/base:footer-menu-basics": [
@@ -136,6 +136,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/network:settings",
       "@matomezu/base:settings-update",
     ],
+    "@matomezu/base:system-folder-view": ["@matomezu/base:scrap-tray-view"],
     "@matomezu/base:mail-actions": ["@matomezu/base:proposal-actions", "@matomezu/base:close-request-actions"],
     "@matomezu/base:mail-mark": [
       "@matomezu/base:proposal-mark",

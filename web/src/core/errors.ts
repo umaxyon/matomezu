@@ -108,6 +108,7 @@ export const ERRORS = {
   E138: "subject {id}: closeWorkAction is {ref}, which is not an action of the catalog aimed at {id}, or it lacks workClosed (a close request is settled as closed through workClosed)",
   E139: "screen {id}: showsRecord names the kind {kind}, which has no record opener (the owner of a kind a screen shows must add a record opener for it, so that a mail can open the record)",
   E140: "mail {id}: it cannot answer its images (its kind {kind} is not in the catalog, or its props do not fit the kind)",
+  E141: "widget {id}: it shows the system folder {folder} in place of its contents, but that system folder does not hold nothing (holdsNothing), so things put in it would not be seen",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

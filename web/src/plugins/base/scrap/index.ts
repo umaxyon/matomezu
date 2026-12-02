@@ -82,6 +82,7 @@ export const SCRAP_OPEN_ORIGINAL = kit.defineCommand({
   // スクラップフレームの形のときだけ出す
   accepts: (ctx, { item }) => scrapOf(ctx, item) !== null,
 })
+export { SCRAP_PREVIEW, SCRAP_PREVIEW_DIALOG, SCRAP_PREVIEW_STATES } from "./preview"
 export {
   SCRAP,
   SCRAP_AREA_AI,

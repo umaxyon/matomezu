@@ -248,6 +248,7 @@ export {
   useReadPluginFile,
   useRevealable,
   useRightSidePanel,
+  useScrapCarried,
   useScreenSplit,
   useSearchHits,
   useSearchPick,

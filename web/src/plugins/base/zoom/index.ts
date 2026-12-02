@@ -39,7 +39,7 @@ const fitZoom = (size: Size, view: Size, pad: number, max = ZOOM_MAX): number =>
 const zoomable = (ctx: CommandContext): boolean => paperOf(ctx.stage) !== NO_PAPER || ctx.stage.mode === "print-preview"
 
 // ページの紙全体（可変ページは、プレゼンテーションが知らせた広さ全体。印刷プレビューは並べた印刷区画の全体）を表示領域に収めた見え方: 収まる倍率（ZOOM_MIN～ZOOM_MAX）にして、紙を真ん中に置く。紙か表示領域が無ければそのまま
-function fitView(stage: Stage): Stage {
+export function fitView(stage: Stage): Stage {
   const paper = extentOf(stage)
   const view = stage.view
   if (!paper || !view) return stage
