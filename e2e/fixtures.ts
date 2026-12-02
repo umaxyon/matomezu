@@ -7,6 +7,7 @@ import { resolve } from "node:path"
 import { type BrowserContext, test as base, type Page } from "@playwright/test"
 import { SAMPLE_BOOKS } from "../test/sample-books"
 import { storedBooks } from "./helpers/stored"
+import { bookScreenUrl } from "./helpers/url"
 
 // test のほか（expect・Page など）は Playwright のまま
 export * from "@playwright/test"
@@ -50,29 +51,9 @@ export type HostOptions = { hostArgs: string[] }
 // テストごとの Playwright の option
 export type TestOptions = { enabledPlugins: readonly string[] }
 
-// 開いた直後（URL が無いとき）はコントロールセンターがカレントスクリーンになる。ブックスクリーンから始めるテストは BOOK_SCREEN_URL、コントロールセンターから始めるテストは CONTROL_CENTER_URL を開く
+// ブックスクリーンから始めるテストは BOOK_SCREEN_URL を開く
 // （BOOK_SCREEN_URL は startingAtFirstBook が置き換える印で、matomezu の場所ではない）
 export const BOOK_SCREEN_URL = "/?e2e=first-book"
-
-// ステージごとにブック book（null は何も開かないステージ）のページ page（無ければ開かない）を開き、カレントのステージを current にしたブックスクリーンが
-// カレントスクリーンになっている場所の URL（コントロールセンター c1 の後ろに、ブックスクリーン c2）
-export const stagesUrl = (stages: readonly { book: string | null; page?: string }[], current = 0): string =>
-  `/?sc=${encodeURIComponent(
-    JSON.stringify({
-      s: [
-        { i: "c1", d: "@matomezu/control-center:screen" },
-        {
-          i: "c2",
-          d: "@matomezu/base:book-screen",
-          g: { l: stages.map(({ book, page }) => ({ b: book, p: page, v: [1, 0, 0] })), c: current, r: 0.5 },
-        },
-      ],
-      o: ["c1", "c2"],
-    }),
-  )}`
-
-// ブック book（無ければ、何も開かないステージ）のページ page（無ければ開かない）を開いたブックスクリーンがカレントスクリーンになっている場所の URL
-export const bookScreenUrl = (book: string | null, page?: string): string => stagesUrl([{ book, page }])
 
 // page.goto(BOOK_SCREEN_URL) を、そのとき常駐に在る最初のブックを開いたブックスクリーンの URL へ行かせる（窓はブックスクリーン 0 枚で始まるため）
 export function startingAtFirstBook<P extends Page>(page: P): P {
@@ -84,36 +65,6 @@ export function startingAtFirstBook<P extends Page>(page: P): P {
   }) as Page["goto"]
   return page
 }
-export const CONTROL_CENTER_URL = "/"
-
-// URL に書かれた画面の場所（host-client/location.ts の sc の値。無ければ null）
-export interface UrlPlace {
-  s: { i: string; d: string; p?: unknown; t?: Record<string, unknown>; g?: { l: UrlStage[]; c: number; r: number } }[]
-  o: string[]
-  w?: Record<string, unknown>
-}
-export interface UrlStage {
-  b: string | null
-  p?: string
-  v: [number, number, number]
-  s?: Record<string, unknown>
-}
-export const urlPlace = (page: { url(): string }): UrlPlace | null =>
-  JSON.parse(new URL(page.url()).searchParams.get("sc") ?? "null")
-// URL の、カレントスクリーンの定義の id
-export const urlCurrentScreen = (page: { url(): string }): string | undefined => {
-  const place = urlPlace(page)
-  return place?.s.find(x => x.i === place.o.at(-1))?.d
-}
-// URL の、いちばん最近カレントにしたブックスクリーンのステージの並び（左から）
-export const urlStages = (page: { url(): string }): UrlStage[] => {
-  const place = urlPlace(page)
-  const recent = [...(place?.o ?? [])].reverse().find(id => place?.s.find(x => x.i === id)?.g)
-  return place?.s.find(x => x.i === recent)?.g?.l ?? []
-}
-export const CONTROL_CENTER_SCREEN_DEF = "@matomezu/control-center:screen"
-export const BOOK_SCREEN_DEF = "@matomezu/base:book-screen"
-
 // プラグインのビューが描くときに投げて止まった記録（web/src/ui/plugin-view-boundary.tsx の STOPPED_VIEW_LOG。e2e は web/src を読まない）が
 // 窓のコンソールに出たら、テストを落とす（止めても画面は動くので、見張らないと気づかない）
 const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"

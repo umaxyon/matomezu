@@ -1,9 +1,10 @@
 // チケットを上下に分けて開く（M-0120）: 窓が高ければ、カードを押すとコントロールセンターの下にチケットが入り、2 枚目は上に入る。
 // 広げると押した 1 枚だけを全画面にし、もう 1 枚は閉じる。窓が低くなれば、カレントの 1 枚を残して全画面に戻す
-import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = { id: string; lanes?: { kind: string; id: string }[] }
 

@@ -1,9 +1,10 @@
 // タスクボード: コントロールセンターの左の一覧でプロジェクトのタスクボードを出す・隠す、レーンにチケットのチケットカードが並ぶ、レーンの最大化と並べ方の一覧
-import { CONTROL_CENTER_URL, expect, joinedAiAuth, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = {
   id: string

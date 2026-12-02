@@ -1,9 +1,10 @@
 // チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
-import { aiAuth, CONTROL_CENTER_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiAuth, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
+import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketScreen } from "./helpers/url"
 
 // 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -12,16 +13,7 @@ const NOW = "2026-11-12T00:00:00.000Z"
 const TICKET = "@matomezu/taskboard:ticket"
 // チケット ticket のチケットスクリーンがカレントスクリーンになっている場所の URL（後ろにブックスクリーン c2 とコントロールセンター c1）
 const open = (ticket: string) =>
-  `/?sc=${encodeURIComponent(
-    JSON.stringify({
-      s: [
-        { i: "c1", d: "@matomezu/control-center:screen" },
-        { i: "c2", d: "@matomezu/base:book-screen", g: { l: [{ b: null, v: [1, 0, 0] }], c: 0, r: 0.5 } },
-        { i: "c3", d: "@matomezu/taskboard:ticket-screen", p: { ticket } },
-      ],
-      o: ["c2", "c1", "c3"],
-    }),
-  )}`
+  placeUrl([controlCenterScreen, bookScreen([{ book: null }]), ticketScreen(ticket)], ["c2", "c1", "c3"])
 
 async function perform(page: Page, action: string, args: object, on?: object) {
   const res = await page.request.post("/api/perform", {

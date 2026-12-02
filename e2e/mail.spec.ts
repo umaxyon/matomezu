@@ -1,22 +1,13 @@
 // 郵便: AI が手紙を送ると、フォーカスのある窓にマーキーが流れ、画面の上からしおりがぶら下がる。フッタの郵便箱のボタン（封筒）に未読の数が出る。
 // しおりか郵便箱のボタンで、ブックスクリーンの下の段に郵便箱のスクリーンが開く。受信トレイの行を選ぶと右に本文が見え（見たことになる）、「開く」などで行き先へ移る（行き先を見たことになる）。
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
-import {
-  BOOK_SCREEN_URL,
-  CONTROL_CENTER_URL,
-  expect,
-  joinedAiAuth,
-  type Page,
-  stagesUrl,
-  test,
-  urlPlace,
-  urlStages,
-} from "./fixtures"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinInNewWorkroom } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { addBox, items } from "./helpers/paper"
 import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
+import { CONTROL_CENTER_URL, stagesUrl, urlPlace, urlStages } from "./helpers/url"
 
 // 郵便箱の画面と、その受信トレイの行・選んだ郵便
 const mailboxPane = (page: Page) => page.getByRole("region", { name: "郵便箱" })

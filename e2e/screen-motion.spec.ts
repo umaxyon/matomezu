@@ -1,11 +1,12 @@
 // スクリーンの動き: 窓いっぱいに開くブックスクリーンは、ほかのスクリーンの上を右から滑り込む（後ろの物は動かない）。
 // 「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る
-import { BOOK_SCREEN_URL, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { motionAt, passesMidway, track } from "./helpers/motion"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const BOOK = "[data-over]:not([data-leaving])"
 const PLAIN = "section [data-top]"

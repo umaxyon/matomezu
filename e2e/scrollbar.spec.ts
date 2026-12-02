@@ -1,6 +1,7 @@
 // スクロールバーが幅を取る環境（Windows など）での見た目。ヘッドレスのブラウザは既定でスクロールバーを隠すので、隠さずに起動する
-import { BOOK_SCREEN_URL, CONTROL_CENTER_URL, expect, joinedAiAuth, test } from "./fixtures"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } })
 

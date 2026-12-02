@@ -1,21 +1,12 @@
 // 窓: コントロールセンターかブックスクリーンをカレントスクリーンにする。開いた直後はコントロールセンター。ブックスクリーンからはメニューで行き、書庫で開いているブックを開くと戻る。戻ってもブックスクリーンの中は残る。
 // カレントスクリーンを替えるのはブラウザの履歴に 1 つ積み、戻る・進むで戻る
-import {
-  BOOK_SCREEN_DEF,
-  BOOK_SCREEN_URL,
-  bookScreenUrl,
-  CONTROL_CENTER_SCREEN_DEF,
-  expect,
-  joinedAiAuth,
-  type Page,
-  test,
-  urlCurrentScreen,
-} from "./fixtures"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { onPaper, paper, settled } from "./helpers/paper"
 import { lowerLibrary, splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedTrashedAt } from "./helpers/stored"
+import { BOOK_SCREEN_DEF, bookScreenUrl, CONTROL_CENTER_SCREEN_DEF, urlCurrentScreen } from "./helpers/url"
 
 const center = (page: Page) => page.getByRole("heading", { name: "コントロールセンター" })
 

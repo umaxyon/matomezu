@@ -2,13 +2,14 @@
 // 名前が重なれば 1 件ずつ「番号を付ける・上書き・やめる」を聞く（上書きは、利用者だけのアクション page-create-over）。開いたページは画像を描く。「画像」の外の右クリックには出ない
 import type { Locator, Page } from "@playwright/test"
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { bookScreenUrl, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { dropFiles } from "./helpers/files"
 import { openLibraryScreen } from "./helpers/library"
 import { panel } from "./helpers/note"
 import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { bookScreenUrl } from "./helpers/url"
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",

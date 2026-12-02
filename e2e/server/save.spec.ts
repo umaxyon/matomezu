@@ -1,7 +1,7 @@
 import { drawingPage, testBook } from "../../test/lineup"
 import { SAMPLE_BOOKS } from "../../test/sample-books"
 import { pagesIn } from "../books"
-import { BOOK_SCREEN_URL, bookScreenUrl, expect, joinedAiAuth, type Page, test, urlStages } from "../fixtures"
+import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "../fixtures"
 import { aiPerform } from "../helpers/ai"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
@@ -9,6 +9,7 @@ import { noteStand, noteText, openTell, tellStand, writeNote } from "../helpers/
 import { addBox } from "../helpers/paper"
 import { openGeneral } from "../helpers/settings"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
+import { bookScreenUrl, urlStages } from "../helpers/url"
 
 // 常駐を空にして始め、テストごとに使うブックを置く
 test.use({ books: [] })

@@ -1,11 +1,12 @@
 // ワーカーブックを開く口: 参加者一覧の行の、本を頭に付けたチケット番号の行と、書庫のワーカーブックの行と、チケットのナレッジの「作業ブック」。
 // ページが無い間は押せない。番号の行はクリックで「開く／分割で開く」を出し、分割で開くとコントロールセンターの下にブックスクリーンが入る。ダブルクリックは全画面で開く。
 // 窓が低いと、番号の行のクリックで全画面で開く。書庫の行はクリックで 2 択を出す。「作業ブック」はクリックで右を本文からページの一覧に替え（もう一度押しても閉じない）、ダブルクリックで全画面で開く
-import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { aiAuth, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { expectHeadAligned } from "./helpers/book-name"
 import { openLibraryScreen } from "./helpers/library"
 import { onPaper } from "./helpers/paper"
+import { CONTROL_CENTER_URL, ticketUrl } from "./helpers/url"
 
 const NOW = "2026-11-23T00:00:00.000Z"
 
@@ -44,18 +45,6 @@ async function member(page: Page, name: string) {
 // 画面の動き（スクリーンや枠が入ってくるなど）が止まるのを待つ（見た目を撮る前）
 const settled = (page: Page) =>
   expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.playState === "running").length)).toBe(0)
-
-// チケット ticket のチケットスクリーンを開いた場所の URL（後ろにコントロールセンター）
-const ticketUrl = (ticket: string) =>
-  `/?sc=${encodeURIComponent(
-    JSON.stringify({
-      s: [
-        { i: "c1", d: "@matomezu/control-center:screen" },
-        { i: "c3", d: "@matomezu/taskboard:ticket-screen", p: { ticket } },
-      ],
-      o: ["c1", "c3"],
-    }),
-  )}`
 
 test("チケットのワーカーブックは、ページが足されると参加者一覧の番号の行と「作業ブック」から開ける", async ({
   page,

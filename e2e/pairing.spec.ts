@@ -3,8 +3,9 @@
 // ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。ペアリングしたホストの行には、相手のアバターを丸く描く（無ければ人の絵）。つながらないホストは、見出しの片付けのアイコンのダイアログで選んでまとめて解く。
 // ホストの詳しい所は、届いた指示を 1 行に並べ、フッタフレームに収まらないときは中をスクロールして、最後の行（プラグインメッセージの許可）を切らない。
 // 常駐どうしの受け入れは Go のテストが確かめる
-import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { openSettings, settingsDialog } from "./helpers/settings"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const NOW = "2026-11-23T00:00:00.000Z"
 

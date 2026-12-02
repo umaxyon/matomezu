@@ -1,9 +1,10 @@
 // クローズリクエスト: AI が今の作業（チケット）を閉じてよいか尋ねると、参加者リストのその AI の行の名前の横に封筒が点滅し、
 // 押すと開く吹き出しの［閉じてOK］でチケットが完了のレーンへ動く。閉じると封筒は消え、郵便は見たことになる（しおりも消える）。
 // 郵便の行き先はそのチケットで、吹き出しの行き先のボタンでチケットスクリーンが開く
-import { aiAuth, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { aiAuth, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Project = { id: string; doneLane: string; lanes: { kind: string; id: string; working?: boolean }[] }
 type Ticket = { id: string; lane: string }
