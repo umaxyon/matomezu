@@ -9,8 +9,8 @@ import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
 import { canConnect, linesOf, type PlacedLine } from "./placed"
-import type { Side } from "./route"
 import { perimeterAt, vertexAt } from "./route-ends"
+import type { Side } from "./route-shape"
 import { cornerAt, nearestCorner, perimeter, selfLoop } from "./selfloop"
 
 export const SIDES: readonly Side[] = ["t", "r", "b", "l"]

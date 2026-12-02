@@ -6,17 +6,10 @@ import type { MinimapMark, PortArea } from "../../base"
 import { captionBox } from "./caption"
 import { type Head, headDraw } from "./heads"
 import { BEND_MARGIN, type PlacedLine } from "./placed"
-import {
-  type EndMemory,
-  fewestRoute,
-  type Route,
-  type RouteInput,
-  type RouteShape,
-  route,
-  type Segment,
-  scopeObstacles,
-} from "./route"
+import { fewestRoute, type Route, route } from "./route"
+import { scopeObstacles } from "./route-avoid"
 import { alignedEnds, isAligned, perimeterAt, vertexAt } from "./route-ends"
+import type { EndMemory, RouteInput, RouteShape, Segment } from "./route-shape"
 import { selfLoop } from "./selfloop"
 import { keepApart, type Routed, separateEnds, splitVertices } from "./spread"
 

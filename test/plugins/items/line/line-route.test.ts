@@ -2,19 +2,17 @@
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/core/geom"
 import { nearestAt, pointAt, type Rect } from "../../../../web/src/plugins/items/line/geom"
+import { route, sideAt } from "../../../../web/src/plugins/items/line/route"
+import { routeCandidates, scopeObstacles } from "../../../../web/src/plugins/items/line/route-avoid"
+import { alignedEnds } from "../../../../web/src/plugins/items/line/route-ends"
 import {
   passes,
   type RouteInput,
   type RouteShape,
-  route,
-  routeCandidates,
-  scopeObstacles,
   segmentsOf,
   shapePoints,
-  sideAt,
   simplifyVia,
-} from "../../../../web/src/plugins/items/line/route"
-import { alignedEnds } from "../../../../web/src/plugins/items/line/route-ends"
+} from "../../../../web/src/plugins/items/line/route-shape"
 import { perimeter } from "../../../../web/src/plugins/items/line/selfloop"
 
 // a: 40〜160 × 40〜104（中心 100, 72）、b: 400〜520 × 300〜364（中心 460, 332）
