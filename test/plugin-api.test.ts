@@ -240,6 +240,7 @@ test("matomezu が出す名前", () => {
     "inPlaceText",
     "isAI",
     "isAdminActor",
+    "isChosenAdminWorkroomIn",
     "isLight",
     "isPairedHost",
     "isPaletteName",

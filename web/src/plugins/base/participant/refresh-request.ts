@@ -13,7 +13,6 @@ import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
 import { describeNewPage } from "../pages/page-add"
 import { readerIn, workRecordNameOf, workRecordNameReadsOf, workTitleOf } from "./activity"
-import { REFRESH_REQUEST_ID } from "./refresh-request-id"
 import { workerBookOf, workerBookReadsOf } from "./worker-book"
 import { PAGE_ARGS, withWorkerPage } from "./worker-page-add"
 import { WORKROOM, workroomIn } from "./workroom"
@@ -83,5 +82,5 @@ export function handoffDueIn(catalog: CoreCatalog, source: RecordSource, room: s
   const target = record.success ? record.data.handoffTarget : undefined
   if (!target || read.record(target.subject, target.id) === "none") return ""
   const title = workTitleOf(catalog, read, target)
-  return `You left ${title}. Before you stop, perform ${REFRESH_REQUEST_ID} with the handoff page of ${title} (its state: what you were asked, what you found, what is left); your conversation is cleared at the end of this turn. Do not start other work now.`
+  return `You left ${title}. Before you stop, perform ${REFRESH_REQUEST.id} with the handoff page of ${title} (its state: what you were asked, what you found, what is left); your conversation is cleared at the end of this turn. Do not start other work now.`
 }
