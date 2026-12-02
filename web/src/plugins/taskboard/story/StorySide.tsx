@@ -58,8 +58,10 @@ export function StorySide({
   const on = { record: story?.id ?? NO_STORY }
   const canUpdate = useAllowedOn(STORY_UPDATE.id, {}, on).ok
   const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: values.name }).ok
-  const canSwitch = useAllowedOn(story?.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on).ok
-  const canRemove = useAllowedOn(STORY_REMOVE.id, {}, on).ok
+  const switching = useAllowedOn(story?.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on)
+  const removing = useAllowedOn(STORY_REMOVE.id, {}, on)
+  const canSwitch = switching.ok
+  const canRemove = removing.ok
   const canEdit = story ? canUpdate : canAdd
 
   // 入力していない入力Formは、レコードの今の値にそろえる
@@ -112,7 +114,14 @@ export function StorySide({
       <div className={styles.sideHead}>
         <span className={styles.sideLabel}>{story ? storyLabel(project.storyPrefix, story.number) : null}</span>
         {story ? (
-          <StoryStateHead project={project} story={story} tickets={tickets} canSwitch={canSwitch} check={done} />
+          <StoryStateHead
+            project={project}
+            story={story}
+            tickets={tickets}
+            canSwitch={canSwitch}
+            switchHidden={!canSwitch && switching.hidden === true}
+            check={done}
+          />
         ) : null}
       </div>
       <Field label={t("Story name")}>
@@ -140,14 +149,17 @@ export function StorySide({
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
         {story ? <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton> : <span />}
-        <IconButton
-          className={styles.removeButton}
-          label={t("Remove the story")}
-          disabled={story ? !canRemove : false}
-          onClick={remove}
-        >
-          <TrashIcon />
-        </IconButton>
+        {/* ビジターの窓では、終わらせる・再開・消すボタンを出さない */}
+        {canRemove || !removing.hidden ? (
+          <IconButton
+            className={styles.removeButton}
+            label={t("Remove the story")}
+            disabled={story ? !canRemove : false}
+            onClick={remove}
+          >
+            <TrashIcon />
+          </IconButton>
+        ) : null}
       </div>
     </aside>
   )
@@ -159,12 +171,14 @@ function StoryStateHead({
   story,
   tickets,
   canSwitch,
+  switchHidden,
   check: done,
 }: {
   project: Project
   story: Story
   tickets: readonly Ticket[]
   canSwitch: boolean
+  switchHidden: boolean // 押せるかの答えが「出さない」（ビジターの窓）
   check: ReturnType<typeof useStoryRefusal>["check"] // 断られたら枠の中に出す
 }) {
   const t = useMessages(kit)
@@ -176,7 +190,7 @@ function StoryStateHead({
       <span className={styles.stateLabel} data-state={state}>
         {t(STATE_TEXT[state])}
       </span>
-      {story.closed ? (
+      {switchHidden ? null : story.closed ? (
         <ActionButton disabled={!canSwitch} onClick={() => done(actions.perform(STORY_REOPEN.id, {}, on))}>
           {t("Reopen")}
         </ActionButton>

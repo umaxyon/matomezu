@@ -6,7 +6,7 @@ import { sameData } from "../../../core/same"
 import { NO_PAGE, NO_PAGE_TYPE, NO_PLACING, NO_STAGE, shownType } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { useRecords } from "../../../ui/record-hooks"
-import { useCatalog, useMatomezuState } from "../../../ui/store-context"
+import { useCatalog, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useAllowedOn, usePage, useStage } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { kit } from "../kit"
@@ -14,6 +14,7 @@ import { useCloseLeftSidePanel, useLeftSidePanelShows, useToggleLeftSidePanel } 
 import type { LeftSidePanelEntry } from "../left-side-panel/state"
 import { useReadNaming } from "../library/hooks"
 import { paperSize } from "../place/grow"
+import { placesHere } from "../toolbox/toolbox"
 import { useCanPlace } from "../toolbox/use-can-place"
 import footer from "../utils/FooterButtons.module.css"
 import { refusalMessage } from "../utils/refusal"
@@ -126,10 +127,11 @@ function Row({ id, scrap }: { id: string; scrap: Scrap }) {
   )
 }
 
-// スクラップトレイを開くボタン（フッタメニューのツールボックスの並びに置く）: 置けるブックを開いているときだけ出し、押すとスクラップトレイだけを開く（もう一度押すと閉じる）
+// スクラップトレイを開くボタン（フッタメニューのツールボックスの並びに置く）: 置けるブックを開いているときだけ出し（ツールボックスと同じく、物を置くコマンドを呼べない窓〈ビジターの窓〉では出さない）、押すとスクラップトレイだけを開く（もう一度押すと閉じる）
 export function ScrapTrayButton() {
   const t = useMessages(kit)
-  const placeable = useScrapFrame() !== null
+  const places = placesHere(useInstance())
+  const placeable = useScrapFrame() !== null && places
   const pressed = useLeftSidePanelShows(scrapTrayEntries)
   const toggle = useToggleLeftSidePanel()
   if (!placeable) return null

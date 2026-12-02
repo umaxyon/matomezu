@@ -316,6 +316,7 @@ export const LIBRARY_REFERENCE_PLACE = kit.defineScreenCommand({
 // 名指した物が開けるときだけ出す（フォルダも）。参照エントリを置くために選んでいる間は、窓に出さず（openWhileChoosing）、右クリックのメニューにも出さない
 export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   id: "library-entry-open",
+  shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Open",
   run: (ctx, a, named: Named | undefined) => {
@@ -333,6 +334,7 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
 // 分割で開く: ブックとその中のページ・ワーカーブックを、呼ばれたスクリーンを起点に上下に分けて窓に出す（右クリックのメニューの「分割で開く」と Mod+Enter。窓が低ければ窓いっぱいに）
 export const LIBRARY_ENTRY_OPEN_SPLIT = kit.defineScreenCommand({
   id: "library-entry-open-split",
+  shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Open split",
   run: (ctx, a, named: Named | undefined) => {
@@ -636,6 +638,7 @@ function treeAt(ctx: ScreenCommandContext) {
 // ツリーで、上・下の行へ移る
 export const LIBRARY_TREE_MOVE = kit.defineScreenCommand({
   id: "library-tree-move",
+  shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Move in the tree",
   run: (ctx, a, { to }: { to: "up" | "down" }) => {
@@ -648,6 +651,7 @@ export const LIBRARY_TREE_MOVE = kit.defineScreenCommand({
 // ツリーで、中を出している行なら中をしまい、ほかは、それを持つフォルダの行へ移る
 export const LIBRARY_TREE_FOLD_OR_PARENT = kit.defineScreenCommand({
   id: "library-tree-fold-or-parent",
+  shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Fold or go to the parent",
   run: (ctx, a) => {
@@ -668,6 +672,7 @@ export const LIBRARY_TREE_FOLD_OR_PARENT = kit.defineScreenCommand({
 // ツリーで、中をしまっている行なら中を出し、中を出している行なら、その下の行へ移る
 export const LIBRARY_TREE_UNFOLD_OR_NEXT = kit.defineScreenCommand({
   id: "library-tree-unfold-or-next",
+  shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Unfold or go inside",
   run: (ctx, a) => {
@@ -683,6 +688,7 @@ export const LIBRARY_TREE_UNFOLD_OR_NEXT = kit.defineScreenCommand({
 // 右の枠で、選んでいる行の前・次の行か、上・下の段の行を選ぶ（選んでいなければ、最初の行）。行の順はビューと同じ paneIdsOf、段の列の数は、ビューが測った LIBRARY_COLUMNS
 export const LIBRARY_PICK_MOVE = kit.defineScreenCommand({
   id: "library-pick-move",
+  shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Pick the neighbour",
   run: (ctx, a, { to }: { to: PickTo }) => {

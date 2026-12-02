@@ -239,8 +239,11 @@ function NoteEditor({ stand, note }: { stand: NoteStandState; note: Annotation }
   const reset = useResetPluginState(kit, NOTE_STAND)
   const run = usePerformOrToast(kit.message("The note was refused"))
   const send = useCommand(NOTE_SEND.id)
-  const updatable = useAllowed(NOTE_UPDATE.id).ok
+  const update = useAllowed(NOTE_UPDATE.id)
+  const updatable = update.ok
   const removable = useAllowed(NOTE_REMOVE.id).ok
+  // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
+  const viewOnly = !update.ok && update.hidden
   const text = stand.text ?? props.text
   const edited = stand.text !== undefined
   useEditLock(stand.page, edited ? [id] : [])
@@ -251,32 +254,38 @@ function NoteEditor({ stand, note }: { stand: NoteStandState; note: Annotation }
   return (
     <StandBox anchor={lastAnchor(anchors)} written={edited && text !== props.text} label={t("Note")}>
       <RecipientLine workroom={props.workroom} size={FACE} />
-      <GrowingText
-        value={text}
-        onChange={v => set({ ...stand, text: v })}
-        placeholder={t("Note…")}
-        label={t("Note")}
-        readOnly={!updatable}
-      />
-      <ExpiryNote props={props} />
-      <div className={form.buttons}>
-        <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
-          {t("Resend")}
-        </button>
-        {props.readAt === undefined && (
-          <button
-            type="button"
-            className={form.button}
-            disabled={!updatable}
-            onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
-          >
-            {t(props.bubble ? "Hide" : "Show")}
-          </button>
-        )}
-        <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
-          {t("Remove")}
-        </button>
-      </div>
+      {viewOnly ? (
+        <p className={styles.viewOnly}>{props.text}</p>
+      ) : (
+        <>
+          <GrowingText
+            value={text}
+            onChange={v => set({ ...stand, text: v })}
+            placeholder={t("Note…")}
+            label={t("Note")}
+            readOnly={!updatable}
+          />
+          <ExpiryNote props={props} />
+          <div className={form.buttons}>
+            <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
+              {t("Resend")}
+            </button>
+            {props.readAt === undefined && (
+              <button
+                type="button"
+                className={form.button}
+                disabled={!updatable}
+                onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
+              >
+                {t(props.bubble ? "Hide" : "Show")}
+              </button>
+            )}
+            <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
+              {t("Remove")}
+            </button>
+          </div>
+        </>
+      )}
     </StandBox>
   )
 }

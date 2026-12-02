@@ -28,11 +28,11 @@ func TestNoWindowAfterTheGrace(t *testing.T) {
 			t.Errorf("%s: noWindow = %v, want %v", c.name, got, c.want)
 		}
 	}
-	w := h.Join()
+	w := h.Join("")
 	if h.noWindow(time.Now().Add(time.Hour)) {
 		t.Error("noWindow is true while a window is joined")
 	}
-	h.Leave(w)
+	h.Leave(w.conn)
 	if h.windowsGoneAt.Before(gone) || h.windowsGoneAt.Equal(gone) {
 		t.Error("the time the last window left is not kept")
 	}

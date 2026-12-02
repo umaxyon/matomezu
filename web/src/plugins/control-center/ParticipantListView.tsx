@@ -56,9 +56,11 @@ export function ParticipantListView() {
                 onClick={() => setPicked({ kind: WORKROOM_KIND, id: row.room.id })}
               />
               <div className={styles.face}>
-                <span className={styles.lead}>
-                  <Bird row={row} />
-                </span>
+                {row.state === "unknown" ? null : (
+                  <span className={styles.lead}>
+                    <Bird row={row} />
+                  </span>
+                )}
                 <span className={styles.who}>
                   <span className={styles.nameLine}>
                     <span className={styles.name}>{row.room.name}</span>
@@ -69,7 +71,7 @@ export function ParticipantListView() {
                   {kind !== "preparing" ? (
                     <Slot
                       name={WORKROOM_ROW_LINE}
-                      props={{ workroom: row.room.id, admin: row.admin, empty: kind === "empty" }}
+                      props={{ workroom: row.room.id, admin: row.admin, occupancy: kind.slot }}
                     />
                   ) : null}
                   <ContextGaugeView use={row.contextUse} />

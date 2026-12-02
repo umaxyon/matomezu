@@ -4,6 +4,7 @@ import { kit } from "../kit"
 
 export const MENU_CLOSE = kit.defineScreenCommand({
   id: "menu-close",
+  shownToVisitors: true,
   title: "Close menu",
   run: (_ctx, a) => a.closeContextMenu(),
   when: ctx => ctx.contextMenuOpen,

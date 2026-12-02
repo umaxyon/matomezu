@@ -15,6 +15,7 @@ declare module "../../../core/catalog" {
 // タブはステージの物を見せないので、見せるステージは無い（null）。定義に wideSearchToggle を書いたスクリーンでだけ出す
 export const WIDE_SEARCH_TOGGLE = kit.defineScreenCommand({
   id: "wide-search-toggle",
+  shownToVisitors: true,
   title: "Wide search",
   run: (_ctx, a) =>
     a.updatePluginState(LEFT_SIDE_PANEL_STATE, now => pressedLeftSidePanel(now, wideSearchEntries, null)),

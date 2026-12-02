@@ -45,6 +45,32 @@ func (e *Engine) AISettings(settings json.RawMessage) (out json.RawMessage, err 
 	return json.RawMessage(e.settings(string(settings))), nil
 }
 
+// VisitorSettings は、ビジターの窓に渡す設定: 残した設定 settings のうち、ビジターの窓に値を渡す項目（定義が名乗る）の値だけ（項目の id → 値）
+func (e *Engine) VisitorSettings(settings json.RawMessage) (out json.RawMessage, err error) {
+	if len(settings) == 0 || string(settings) == "null" {
+		settings = json.RawMessage("{}")
+	}
+	defer e.lock(&err)()
+	return json.RawMessage(e.visitorSet(string(settings))), nil
+}
+
+// VisitorShown は、常駐がビジターの窓に渡す前に削るのに使う物
+type VisitorShown struct {
+	Hidden      []string `json:"hidden"`      // ビジターの窓に見せない書庫の id（中を見せると名乗らないバックヤードの行と、そこからゴミ箱か読めない物のフォルダへ移った物）
+	Annotations []string `json:"annotations"` // 見せるアノテーションの種類の id
+}
+
+// VisitorShown は、一番上のフォルダの行 rows（バックヤード・ゴミ箱・読めない物のフォルダ）と今の機能台帳から決めた、ビジターの窓に渡す前に削るのに使う物
+func (e *Engine) VisitorShown(rows []json.RawMessage) (shown VisitorShown, err error) {
+	defer e.lock(&err)()
+	in, err := json.Marshal(rows)
+	if err != nil {
+		return shown, err
+	}
+	err = json.Unmarshal([]byte(e.visitorShown(string(in))), &shown)
+	return shown, err
+}
+
 // AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）
 func (e *Engine) AIPageOutline(page json.RawMessage) (out json.RawMessage, err error) {
 	defer e.lock(&err)()

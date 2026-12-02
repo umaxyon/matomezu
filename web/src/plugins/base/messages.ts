@@ -40,12 +40,14 @@ import { TOOLBOX_MESSAGES } from "./toolbox/messages"
 import { UPDATE_MESSAGES } from "./update/messages"
 import { joinMessages } from "./utils/join-messages"
 import { UTILS_MESSAGES } from "./utils/messages"
+import { VISITOR_MESSAGES } from "./visitor/messages"
 import { WIDE_SEARCH_MESSAGES } from "./wide-search/messages"
 import { WINDOW_MESSAGES } from "./window/messages"
 import { ZOOM_MESSAGES } from "./zoom/messages"
 
 export const BASE_MESSAGES = joinMessages(
   STAGE_MESSAGES,
+  VISITOR_MESSAGES,
   WINDOW_MESSAGES,
   TOOL_SWITCH_MESSAGES,
   TOOL_PICKER_MESSAGES,

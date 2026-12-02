@@ -1,0 +1,379 @@
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// ビジターの窓に渡す物: ビジターの窓（JoinVisitor でつないだつながり）には、見せると決めた物だけを渡す（並びに無い物は渡さない）。
+// 書庫（ページ・フォルダ）とアノテーションは、中を見せると名乗らないバックヤード（定義の shownToVisitors。定義の無い物も）の行と中の物を除いた物、プラグインは全部、
+// レコードは見せる種類（定義が shownToVisitors を書いた種類）だけ、
+// 利用者の設定は値を渡す項目（同じく定義が名乗る）だけ。参加者の様子・ホスト・更新・承認待ちの AI 間メッセージなどは渡さない。
+// 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastAll で送る物だけがビジターの窓に届く
+
+// visitorDataKeys は、ビジターの窓が読む GET /api/data の項目
+var visitorDataKeys = []string{"pages", "folders", "settings", "annotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}
+
+// visitorChangedKeys は、ビジターの窓に送る changed の項目（行った窓だけに要る物と、AI の変わりを知らせる物は渡さない）
+var visitorChangedKeys = []string{"pages", "folders", "books", "annotations", "records", "counters", "settings", "unreadableBooks"}
+
+// VisitorData は、GET /api/data の読み物 data から、ビジターの窓に渡す物だけにした物
+func (h *Hub) VisitorData(data map[string]any) map[string]any {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.forVisitor(data, visitorDataKeys)
+}
+
+// changedForVisitor は、changed の知らせ event の、ビジターの窓に送る物（h.mu を持って呼ぶ）
+func (h *Hub) changedForVisitor(event map[string]any) map[string]any {
+	return h.forVisitor(event, visitorChangedKeys)
+}
+
+// forVisitor は、読み物か知らせ data の、項目 keys だけを、見せる種類のレコードと値を渡す設定の項目だけにした物。
+// 削れない形の項目は渡さず、常駐のログに書く（ほかの項目は渡す。h.mu を持って呼ぶ）
+func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
+	out := make(map[string]any, len(keys))
+	for _, k := range keys {
+		v, ok := data[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "pages", "folders":
+			v = h.visitorRows(v)
+		case "books":
+			v = h.visitorIDs(v)
+		case "annotations":
+			v = h.visitorAnnotations(v)
+		case "touched":
+			v = h.visitorByID(v)
+		case "settings":
+			v = h.visitorSettings(v)
+		case "records":
+			v = h.visitorRecords(v)
+		case "counters":
+			v = h.visitorCounters(v)
+		case "unreadableBooks":
+			v = h.visitorUnreadable(v)
+		}
+		if v == nil {
+			fmt.Fprintln(os.Stderr, stamp(), "left out", k, "for visitor windows")
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// hidesFromVisitors は、役 role の行が、ビジターの窓に見せない物を決める行（バックヤード・ゴミ箱・読めない物のフォルダ）か
+func hidesFromVisitors(role string) bool {
+	return role == storage.RoleBackyard || role == storage.RoleTrash || role == storage.RoleUnreadable
+}
+
+// loadVisitorShown は、ビジターの窓に見せない書庫の id と見せるアノテーションの種類を、一番上のフォルダの行と今の機能台帳から決め直す
+// （決められなければ、どのバックヤード・ゴミ箱・読めない物のフォルダの中も、どのアノテーションも見せない。h.mu を持って呼ぶ）
+func (h *Hub) loadVisitorShown() error {
+	h.visitorHidden, h.visitorNotes = nil, map[string]bool{}
+	rows := []json.RawMessage{}
+	for _, id := range slices.Sorted(maps.Keys(h.folders)) {
+		if f := h.folders[id]; hidesFromVisitors(f.role) {
+			rows = append(rows, f.body)
+		}
+	}
+	shown, err := h.engine.VisitorShown(rows)
+	if err != nil {
+		return err
+	}
+	h.visitorHidden = make(map[string]bool, len(shown.Hidden))
+	for _, id := range shown.Hidden {
+		h.visitorHidden[id] = true
+	}
+	for _, a := range shown.Annotations {
+		h.visitorNotes[a] = true
+	}
+	return nil
+}
+
+// visitorSees は、エントリかフォルダ id を、ビジターの窓に見せるか: それ自身と上のフォルダが、見せないと決めた物でないか
+// （決められていなければ、バックヤード・ゴミ箱・読めない物のフォルダの中は見せない。h.mu を持って呼ぶ）
+func (h *Hub) visitorSees(id string) bool {
+	for _, at := range append([]string{id}, h.foldersAbove(id)...) {
+		if h.visitorHidden == nil {
+			if f, ok := h.folders[at]; ok && hidesFromVisitors(f.role) {
+				return false
+			}
+		} else if h.visitorHidden[at] {
+			return false
+		}
+	}
+	return true
+}
+
+// broadcastAllAbout は、エントリ id についての知らせを、ビジターの窓も含めて全部のつながりに知らせる（ビジターの窓には、id を見せるときだけ。h.mu を持って呼ぶ）
+func (h *Hub) broadcastAllAbout(id, name string, v any) {
+	sees := h.visitorSees(id)
+	for cid, c := range h.conns {
+		if _, window := h.clients[cid]; window || sees {
+			h.send(c, name, v)
+		}
+	}
+}
+
+// visitorRows は、ページかフォルダの行（読み物の storage.Page・storage.Folder の並びか、知らせの {id, page か folder, version} の並び）の、ビジターの窓に渡す物。
+// 見せない行は除く。ただし、前にビジターの窓に渡した行（visitorHanded）が見せない所へ移ったか消えたなら、消した知らせにする（窓から消える）。
+// ゴミ箱と読めない物のフォルダの行は、並びから見せない物を除く（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorRows(v any) any {
+	switch rows := v.(type) {
+	case []storage.Page:
+		out := slices.DeleteFunc(slices.Clone(rows), func(p storage.Page) bool { return !h.visitorSees(p.ID) })
+		for _, p := range out {
+			h.visitorHanded[p.ID] = true
+		}
+		return out
+	case []storage.Folder:
+		out := []storage.Folder{}
+		for _, f := range rows {
+			if h.visitorSees(f.ID) {
+				h.visitorHanded[f.ID] = true
+				out = append(out, storage.Folder{ID: f.ID, Body: h.visitorLineup(f.Body), Version: f.Version})
+			}
+		}
+		return out
+	case []map[string]any:
+		out := make([]map[string]any, 0, len(rows))
+		for _, r := range rows {
+			id, _ := r["id"].(string)
+			removed, _ := r["removed"].(bool)
+			switch {
+			case !removed && h.visitorSees(id):
+				h.visitorHanded[id] = true
+				if body, ok := r["folder"].(json.RawMessage); ok {
+					r = map[string]any{"id": id, "folder": h.visitorLineup(body), "version": r["version"]}
+				}
+				out = append(out, r)
+			case h.visitorHanded[id]:
+				delete(h.visitorHanded, id)
+				out = append(out, map[string]any{"id": id, "removed": true, "version": r["version"]})
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// visitorLineup は、ゴミ箱か読めない物のフォルダの行 body の、並びから見せない物を除いた行（ほかの役の行と、読めない行はそのまま。h.mu を持って呼ぶ）
+func (h *Hub) visitorLineup(body json.RawMessage) json.RawMessage {
+	role := storage.RoleOf(body)
+	if role != storage.RoleTrash && role != storage.RoleUnreadable {
+		return body
+	}
+	var fields map[string]json.RawMessage
+	var lineup []json.RawMessage
+	if json.Unmarshal(body, &fields) != nil || json.Unmarshal(fields["lineup"], &lineup) != nil {
+		return body
+	}
+	shown := slices.DeleteFunc(slices.Clone(lineup), func(e json.RawMessage) bool {
+		_, id, ok := entryRef(role, e)
+		return !ok || !h.visitorSees(id)
+	})
+	if len(shown) == len(lineup) {
+		return body
+	}
+	fields["lineup"], _ = json.Marshal(shown)
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+// visitorUnreadable は、読めないブックの warning の並び（unreadableBooks）のうち、ビジターの窓に見せるブック（params の book）の物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorUnreadable(v any) any {
+	list, ok := v.([]map[string]any)
+	if !ok {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(list), func(w map[string]any) bool {
+		params, _ := w["params"].(map[string]string)
+		return !h.visitorSees(params["book"])
+	})
+}
+
+// visitorIDs は、id の並びのうち、ビジターの窓に見せる物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorIDs(v any) any {
+	ids, ok := v.([]string)
+	if !ok {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !h.visitorSees(id) })
+}
+
+// visitorByID は、ブック id → 触った時刻のうち、ビジターの窓に見せるブックの物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorByID(v any) any {
+	byID, ok := v.(map[string]string)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]string, len(byID))
+	for id, at := range byID {
+		if h.visitorSees(id) {
+			out[id] = at
+		}
+	}
+	return out
+}
+
+// visitorAnnotations は、ページ id → アノテーションの並びのうち、ビジターの窓に見せるページの、見せる種類の物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorAnnotations(v any) any {
+	byPage, ok := v.(map[string]json.RawMessage)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(byPage))
+	for page, list := range byPage {
+		if !h.visitorSees(page) {
+			continue
+		}
+		shown, ok := h.visitorNotesOf(list)
+		if !ok {
+			return nil
+		}
+		out[page] = shown
+	}
+	return out
+}
+
+// visitorNotesOf は、1 ページのアノテーションの並び list のうち、ビジターの窓に見せる種類の物（読めなければ ok が false。h.mu を持って呼ぶ）
+func (h *Hub) visitorNotesOf(list json.RawMessage) (json.RawMessage, bool) {
+	var all []json.RawMessage
+	if json.Unmarshal(list, &all) != nil {
+		return nil, false
+	}
+	shown := make([]json.RawMessage, 0, len(all))
+	for _, a := range all {
+		var head struct {
+			Annotation string `json:"annotation"`
+		}
+		if json.Unmarshal(a, &head) == nil && h.visitorNotes[head.Annotation] {
+			shown = append(shown, a)
+		}
+	}
+	if len(shown) == len(all) {
+		return list, true
+	}
+	out, err := json.Marshal(shown)
+	return out, err == nil
+}
+
+// broadcastAnnotations は、ページ page のアノテーションの並び list を、ビジターの窓も含めて全部のつながりに知らせる
+// （ビジターの窓には、見せるページなら、見せる種類の物だけ。h.mu を持って呼ぶ）
+func (h *Hub) broadcastAnnotations(page string, list json.RawMessage) {
+	shown, ok := json.RawMessage(nil), h.visitorSees(page)
+	if ok {
+		shown, ok = h.visitorNotesOf(list)
+	}
+	for cid, c := range h.conns {
+		if _, window := h.clients[cid]; window {
+			h.send(c, "annotations", map[string]any{"page": page, "annotations": list})
+		} else if ok {
+			h.send(c, "annotations", map[string]any{"page": page, "annotations": shown})
+		}
+	}
+}
+
+// visitorSettings は、利用者の設定のうち、値をビジターの窓に渡す項目（削れなければ nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorSettings(v any) any {
+	raw, ok := v.(json.RawMessage)
+	if !ok {
+		return nil
+	}
+	shown, err := h.engine.VisitorSettings(raw)
+	if err != nil {
+		return nil
+	}
+	return shown
+}
+
+// visitorRecords は、レコード（読み物の種類 → id → レコード、か、知らせの {subject, id, record} の並び）のうち、ビジターの窓に見せる種類の物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorRecords(v any) any {
+	switch records := v.(type) {
+	case map[string]map[string]json.RawMessage:
+		out := map[string]map[string]json.RawMessage{}
+		for subject, table := range records {
+			if h.kinds[subject].Visitor {
+				out[subject] = table
+			}
+		}
+		return out
+	case []map[string]any:
+		out := []map[string]any{}
+		for _, r := range records {
+			if subject, _ := r["subject"].(string); h.kinds[subject].Visitor {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// visitorCounters は、番号（種類 → 区切り → 番号）のうち、ビジターの窓に見せる種類の物（ほかの形なら nil。h.mu を持って呼ぶ）
+func (h *Hub) visitorCounters(v any) any {
+	counters, ok := v.(map[string]map[string]int64)
+	if !ok {
+		return nil
+	}
+	out := map[string]map[string]int64{}
+	for subject, table := range counters {
+		if h.kinds[subject].Visitor {
+			out[subject] = table
+		}
+	}
+	return out
+}
+
+// VisitorSeesAsset は、アセット id を、ビジターに返してよいか: ビジターの窓に見せるどれかのページか、値を渡す設定の項目か、見せる種類のレコードが指すか。
+// 一度返してよいと分かった id は覚える（ビジターはもう見た物なので、指す物が消えても返す）。覚えていない id のときだけ数え直す
+func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.visitorAssets[id] {
+		return true, nil
+	}
+	bodies := make([]json.RawMessage, 0, len(h.pages))
+	for id, p := range h.pages {
+		if h.visitorSees(id) {
+			bodies = append(bodies, p.body)
+		}
+	}
+	records := map[string]map[string]json.RawMessage{}
+	for subject, table := range h.recordTables {
+		if !h.kinds[subject].Visitor {
+			continue
+		}
+		records[subject] = make(map[string]json.RawMessage, len(table))
+		for rid, r := range table {
+			records[subject][rid] = r.body
+		}
+	}
+	settings, err := h.engine.VisitorSettings(h.settings)
+	if err != nil {
+		return false, err
+	}
+	used, err := h.engine.AssetsInUse(bodies, settings, records)
+	if err != nil {
+		return false, err
+	}
+	if h.visitorAssets == nil {
+		h.visitorAssets = map[string]bool{}
+	}
+	for _, u := range used.IDs {
+		h.visitorAssets[u] = true
+	}
+	return h.visitorAssets[id], nil
+}

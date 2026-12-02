@@ -42,7 +42,9 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
   const rows = useLibraryRows(TRASH_ROWS, trashRowsOf)
   const read = useReadState()
   const run = useLibraryPerform()
-  const emptiable = useAllowedOn(TRASH_EMPTY.id, {}).ok
+  const emptying = useAllowedOn(TRASH_EMPTY.id, {})
+  const emptiable = emptying.ok
+  const emptyHidden = !emptying.ok && emptying.hidden // ビジターの窓は空にできないので、ボタンを出さない
   const [asking, setAsking] = useState<Asking | null>(null)
   const [checking, setChecking] = useState(false)
   const nameOf = useNameOf()
@@ -132,13 +134,15 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
   return (
     <>
       <div className={styles.tools}>
-        <ActionButton
-          danger
-          disabled={rows.length === 0 || !emptiable || checking}
-          onClick={() => void askPurge(trashRefsOf(read().folders), uses => setAsking({ about: "empty", uses }))}
-        >
-          {t("Empty trash")}
-        </ActionButton>
+        {!emptyHidden && (
+          <ActionButton
+            danger
+            disabled={rows.length === 0 || !emptiable || checking}
+            onClick={() => void askPurge(trashRefsOf(read().folders), uses => setAsking({ about: "empty", uses }))}
+          >
+            {t("Empty trash")}
+          </ActionButton>
+        )}
         <HistoryButtons />
       </div>
       {rows.length === 0 ? (
@@ -262,8 +266,12 @@ function TrashActions({
   onPurge(): void
 }) {
   const t = useMessages(kit)
-  const restorable = useAllowedOn(ENTRY_RESTORE.id, { entry: row.id, onConflict: "refuse" }).ok
-  const purgeable = useAllowedOn(ENTRY_PURGE.id, { entries: [row.id] }).ok
+  const restoring = useAllowedOn(ENTRY_RESTORE.id, { entry: row.id, onConflict: "refuse" })
+  const purging = useAllowedOn(ENTRY_PURGE.id, { entries: [row.id] })
+  const restorable = restoring.ok
+  const purgeable = purging.ok
+  // ビジターの窓は、戻すも消すも行えないので出さない
+  if (!restoring.ok && restoring.hidden && !purging.ok && purging.hidden) return null
   return (
     <>
       <ActionButton disabled={!restorable} onClick={onRestore}>

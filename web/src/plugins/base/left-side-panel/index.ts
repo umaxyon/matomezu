@@ -8,6 +8,7 @@ import { LEFT_SIDE_PANEL_STATE } from "./state"
 // 開いている左サイドパネルを閉じる（Esc。左サイドパネルの中にフォーカスがあるとき）
 export const LEFT_SIDE_PANEL_CLOSE = kit.defineScreenCommand({
   id: "left-side-panel-close",
+  shownToVisitors: true,
   title: "Close the left side panel",
   run: (_ctx, a) => a.resetPluginState(LEFT_SIDE_PANEL_STATE),
   when: ctx => ctx.pluginState(LEFT_SIDE_PANEL_STATE) !== NO_STATE,
