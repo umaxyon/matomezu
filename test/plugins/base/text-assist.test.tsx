@@ -1,5 +1,5 @@
 // 入力の補助（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（base のコマンド text-assist-open）で補助を開き、
-// パネルから挿した字はキャレットの所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、外を押して閉じたら呼ぶ。: の候補は ↓・Enter で選び、前の字を置き換える
+// パネルから挿した字はキャレットの所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、補助から外へ焦点が移ったら呼ぶ。: の候補は ↓・Enter で選び、前の字を置き換える
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -144,18 +144,54 @@ test("焦点がある間だけ右の端にボタンを出し、Mod+; でパネ�
   expect(blurs).toEqual([])
 })
 
-test("パネルの外を押して閉じたら、呼ばなかった onBlur を呼ぶ", () => {
+test("パネルの中から外へ焦点が移ったら（Tab・焦点を受ける物を押す）、パネルを閉じ、呼ばなかった onBlur を呼ぶ", () => {
   const { blurs, field } = setup()
   act(() => field.focus())
   fireEvent.click(screen.getByRole("button", { name: "笑顔" }))
   const search = screen.getByLabelText("探す")
   act(() => search.focus())
   expect(blurs).toEqual([])
-  const other = screen.getByRole("button", { name: "ほか" })
-  fireEvent.pointerDown(other)
-  act(() => other.focus())
+  act(() => screen.getByRole("button", { name: "ほか" }).focus())
   expect(screen.queryByLabelText("探す")).toBeNull()
   expect(blurs).toEqual(["ab"])
+})
+
+test("パネルの中から、何も焦点を受けない所を押して焦点が外れても、離れたと扱う", () => {
+  const { blurs, field } = setup()
+  act(() => field.focus())
+  fireEvent.click(screen.getByRole("button", { name: "笑顔" }))
+  const search = screen.getByLabelText("探す")
+  act(() => search.focus())
+  act(() => search.blur())
+  expect(screen.queryByLabelText("探す")).toBeNull()
+  expect(blurs).toEqual(["ab"])
+})
+
+test("パネルに焦点があるときに補助を開くボタンへ焦点が移っても離れたと扱わず、押すと閉じて入力Form に焦点を戻す", () => {
+  const { blurs, field } = setup()
+  act(() => field.focus())
+  const button = screen.getByRole("button", { name: "笑顔" })
+  fireEvent.click(button)
+  act(() => screen.getByLabelText("探す").focus())
+  act(() => button.focus())
+  expect(blurs).toEqual([])
+  expect(screen.getByLabelText("探す")).toBeTruthy()
+  act(() => screen.getByLabelText("探す").focus())
+  fireEvent.click(button)
+  expect(screen.queryByLabelText("探す")).toBeNull()
+  expect(document.activeElement).toBe(field)
+  expect(blurs).toEqual([])
+})
+
+test("text-assist-open は、もう一度行うと閉じる。焦点に入力Form が無ければ出さない", () => {
+  const { field } = setup()
+  fireEvent.keyDown(document.body, { key: ";", code: "Semicolon", ctrlKey: true })
+  expect(screen.queryByLabelText("探す")).toBeNull()
+  act(() => field.focus())
+  fireEvent.keyDown(field, { key: ";", code: "Semicolon", ctrlKey: true })
+  expect(screen.getByLabelText("探す")).toBeTruthy()
+  fireEvent.keyDown(field, { key: ";", code: "Semicolon", ctrlKey: true })
+  expect(screen.queryByLabelText("探す")).toBeNull()
 })
 
 test(": の候補は打つと書いている所の下に出し、↓ と Enter で選んだ行の字に前の字を置き換える。Escape で閉じ、キーバインドには渡さない", () => {
@@ -172,6 +208,19 @@ test(": の候補は打つと書いている所の下に出し、↓ と Enter �
   fireEvent.input(field, { target: { value: "ab😄:sm" } })
   expect(screen.getByRole("listbox")).toBeTruthy()
   fireEvent.keyDown(field, { key: "Escape" })
+  expect(screen.queryByRole("listbox")).toBeNull()
+})
+
+test("候補を出している間にキャレットを動かすと聞き直す（候補が無ければ閉じる）。並びの中の ↓ では閉じない", () => {
+  const { field } = setup()
+  act(() => field.focus())
+  fireEvent.input(field, { target: { value: "ab:sm" } })
+  expect(screen.getByRole("listbox")).toBeTruthy()
+  fireEvent.keyDown(field, { key: "ArrowDown" })
+  fireEvent.keyUp(field, { key: "ArrowDown" })
+  expect(screen.getAllByRole("option")[1]?.getAttribute("aria-selected")).toBe("true")
+  field.setSelectionRange(1, 1)
+  fireEvent.keyUp(field, { key: "ArrowLeft" })
   expect(screen.queryByRole("listbox")).toBeNull()
 })
 

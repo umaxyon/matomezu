@@ -1,7 +1,7 @@
 // 装飾のボックス: スロット rich-bar に置いたボタン（base は太字と、文字の色の丸・色なし）と、入力の補助を開くボタンを並べる。
 // ボタンは、入力Form target（RichInput）の選んだ範囲に装飾を付ける（もう付いていれば外す。範囲が無ければ、次に書く字に付ける。edit.ts）。
 // 押しても入力Form から焦点を外さない（その場の編集は焦点が外れると終わるため）。色の丸は効いている色（ステージが開いているページのテーマの色と、利用者の上書き）
-import { type CSSProperties, type RefObject, useEffect, useState } from "react"
+import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { defineWidget } from "../../../ui/layout"
 import { Slot } from "../../../ui/Slot"
@@ -12,6 +12,7 @@ import { RICH_BAR } from "./assist-slots"
 import type { Decoration } from "./edit"
 import styles from "./RichBar.module.css"
 import type { RichInputHandle } from "./RichInput"
+import { bindAssistArea } from "./text-target"
 import { useTextColors } from "./use-text-colors"
 
 // スロット rich-bar に置いたボタンが受け取る物: 入力Form の選んだ範囲に装飾 d を付ける関数
@@ -35,6 +36,12 @@ export function RichBar({
     const key = target.current?.textTarget?.key ?? null
     if (key !== fieldKey) setFieldKey(key)
   })
+  // 帯はその入力Form の補助と名乗る（押して焦点が移っても、入力Form を離れたと扱わない）
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = bar.current
+    return el && fieldKey !== null ? bindAssistArea(el, fieldKey) : undefined
+  }, [fieldKey])
   // 押しても焦点を移さない
   const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
     e.preventDefault()
@@ -42,6 +49,7 @@ export function RichBar({
   }
   return (
     <div
+      ref={bar}
       className={className ? `${styles.bar} ${className}` : styles.bar}
       style={style}
       role="toolbar"

@@ -1,8 +1,10 @@
 // 入力の補助: 入力Form（TextField・TextArea・RichInput）に、プラグインが補助（絵文字のパネルなど）と候補（: の候補など）を足す口と、入力Form の側でそれを描くフック。
 // 補助は、焦点がある間のボタン（TextField・TextArea の右の端と、装飾の帯）か、base のコマンド text-assist-open（キーバインドの引数で補助を選ぶ）で開き、入力Form の下にポップオーバーで出す。
 // 開いている補助は base のプラグイン状態 text-assist（窓に 1 つ）。候補は、打つたびに、書いている所の前の字を、置いた順に聞き、最初に返した物を書いている所のすぐ下に出す。
+// 焦点が入力Form から補助（ボタンの並び・パネル・候補の並び。どれもその入力Form の物と名乗る）へ移っても、入力Form を離れたと扱わない。
 // 候補を出している間の ↑・↓・Enter・Tab・Escape は、入力Form が直に受ける（キーバインドに渡さない）。日本語の変換中のキーは見ない
 import {
+  type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
@@ -85,22 +87,27 @@ const SUGGESTIONS_MAX = 6
 interface Shown extends Suggestions {
   at: DOMRect
   index: number
+  before: string // 聞いたときの前の字
 }
 
-// 入力Form の側で補助を描くフック。target は字を挿す先（まだ描いていなければ null）。
-// buttons は補助を開くボタンの並び（焦点がある間だけ、呼ぶ側が置く）、overlay は開いた補助と候補の並び（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
-// 呼ぶ側は、打つたびに refresh を、キーを押したら onKeyDown（受けたら true）を、焦点が外れるときは staysOn（補助へ移るなら true。そのときは離れたと扱わない）を呼ぶ。
-// 補助の外を押して閉じたら（焦点は入力Form に戻さない）onAway を呼ぶ（補助へ移ったときに離れたと扱わなかった入力Form が、ここで離れたと扱う）
-export function useTextAssist(
+// 入力Form の側で補助を描くフック。target は字を挿す先（まだ描いていなければ null）。焦点の受け渡しもここで持つ:
+// 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側の受け口 given は、焦点が入力Form と補助（名乗った所。text-target.ts）の外へ移ったときにだけ呼ぶ
+// （補助へ移って戻っても呼ばない。補助から外へ移ったら、そこで onBlur を呼んで補助を閉じる）。
+// buttons は補助を開くボタンの並び（呼ぶ側が焦点のある間に置く）、overlay は開いた補助と候補の並び（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
+// 呼ぶ側は、打つたびに refresh を、キャレットを動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ
+export function useTextAssist<E extends Element>(
   target: TextTarget | null,
-  onAway: () => void,
+  given: { onFocus?: (e: FocusEvent<E>) => void; onBlur?: (e: FocusEvent<E>) => void },
 ): {
+  focused: boolean
   buttons: ReactNode
   count: number // 補助を開くボタンの数
   overlay: ReactNode
   refresh: () => void
+  onCaret: () => void
   onKeyDown: (e: ReactKeyboardEvent) => boolean
-  staysOn: (next: EventTarget | null) => boolean
+  onFocus: (e: FocusEvent<E>) => void
+  onBlur: (e: FocusEvent<E>) => void
 } {
   const t = useMessages(kit)
   const assists = useAssists()
@@ -108,6 +115,10 @@ export function useTextAssist(
   const reset = useResetPluginState(kit, TEXT_ASSIST_STATE)
   const suggests = useRef(new Map<string, Suggest>())
   const [shown, setShown] = useState<Shown | null>(null)
+  const [focused, setFocused] = useState(false)
+  const deferred = useRef<FocusEvent<E> | null>(null) // 補助へ移ったので呼ばなかった onBlur の知らせ
+  const handlers = useRef(given)
+  handlers.current = given
   const key = target?.key
   const openHere = opened !== NO_STATE && opened.field === key ? assists.find(a => a.id === opened.assist) : undefined
 
@@ -121,15 +132,49 @@ export function useTextAssist(
     [reset],
   )
 
+  // 入力Form と補助の外へ焦点が移った（補助を閉じ、呼ばなかった onBlur があれば呼ぶ）
+  const leave = (e: FocusEvent<E> | null) => {
+    setFocused(false)
+    setShown(null)
+    if (openNow.current) reset()
+    const blurred = e ?? deferred.current
+    deferred.current = null
+    if (blurred) handlers.current.onBlur?.(blurred)
+  }
+  const onFocus = (e: FocusEvent<E>) => {
+    setFocused(true)
+    // 補助から戻ったときは、離れていないので知らせない
+    if (deferred.current) {
+      deferred.current = null
+      return
+    }
+    handlers.current.onFocus?.(e)
+  }
+  const onBlur = (e: FocusEvent<E>) => {
+    if (key !== undefined && staysWithTarget(key, e.relatedTarget)) {
+      deferred.current = e
+      return
+    }
+    leave(e)
+  }
+  // 補助（名乗った所）の中から、入力Form と補助の外へ焦点が移ったら離れる。何も焦点を受けない所を押したときは、移る先が無い（null）
+  const away = useRef((_next: EventTarget | null) => {})
+  away.current = next => {
+    const inside = target?.element.contains(next as Node | null) || (key !== undefined && staysWithTarget(key, next))
+    if (target && !inside) leave(null)
+  }
+  useEffect(() => {
+    if (!focused || key === undefined) return
+    const out = (e: globalThis.FocusEvent) => {
+      if (staysWithTarget(key, e.target)) away.current(e.relatedTarget)
+    }
+    document.addEventListener("focusout", out, true)
+    return () => document.removeEventListener("focusout", out, true)
+  }, [focused, key])
+
   const close = () => {
     reset()
     target?.element.focus()
-  }
-  const away = useRef(onAway)
-  away.current = onAway
-  const closeAway = () => {
-    reset()
-    if (target && !target.element.contains(document.activeElement)) away.current()
   }
   const choose = (s: Shown, item: Suggestion) => {
     setShown(null)
@@ -141,11 +186,15 @@ export function useTextAssist(
     for (const suggest of suggests.current.values()) {
       const found = suggest(before)
       if (found !== NO_SUGGESTIONS && found.items.length > 0) {
-        setShown({ ...found, items: found.items.slice(0, SUGGESTIONS_MAX), at: target.caretRect(), index: 0 })
+        setShown({ ...found, items: found.items.slice(0, SUGGESTIONS_MAX), at: target.caretRect(), index: 0, before })
         return
       }
     }
     setShown(null)
+  }
+  // キャレットが動いたら聞き直す（並びの中で動かしただけなら、前の字は変わらない）
+  const onCaret = () => {
+    if (shown && target && target.before() !== shown.before) refresh()
   }
   const onKeyDown = (e: ReactKeyboardEvent): boolean => {
     if (!shown || e.nativeEvent.isComposing || e.keyCode === 229) return false
@@ -159,13 +208,12 @@ export function useTextAssist(
     e.stopPropagation()
     return true
   }
-  const staysOn = (next: EventTarget | null) => key !== undefined && staysWithTarget(key, next)
 
   const buttons = key === undefined ? null : <TextAssistButtons fieldKey={key} />
 
   const overlay = (
     <>
-      <SuggesterHooks into={suggests.current} />
+      {focused ? <SuggesterHooks into={suggests.current} /> : null}
       {openHere && target ? (
         <AssistPopover
           key={openHere.id}
@@ -173,7 +221,6 @@ export function useTextAssist(
           target={target}
           assistKey={openHere.id}
           onClose={close}
-          onAway={closeAway}
         >
           <PluginViewBoundary origin={{ kind: TEXT_ASSISTS, id: openHere.id }} fallback={null}>
             <openHere.Panel target={target} close={close} />
@@ -186,12 +233,11 @@ export function useTextAssist(
           shown={shown}
           onPick={item => choose(shown, item)}
           onPoint={index => setShown({ ...shown, index })}
-          onClose={() => setShown(null)}
         />
       ) : null}
     </>
   )
-  return { buttons, count: assists.length, overlay, refresh, onKeyDown, staysOn }
+  return { focused, buttons, count: assists.length, overlay, refresh, onCaret, onKeyDown, onFocus, onBlur }
 }
 
 // 補助を開くボタンの並び（キー fieldKey の入力Form の補助を開け閉めする。押しても入力Form から焦点を外さない）。装飾の帯も、これを並べる
@@ -245,6 +291,7 @@ function SuggesterHooks({ into }: { into: Map<string, Suggest> }) {
   useLayoutEffect(() => {
     for (const id of into.keys()) if (!ids.includes(id)) into.delete(id)
   })
+  useLayoutEffect(() => () => into.clear(), [into])
   return ids.map(id => {
     const s = widgets.get(id)?.textSuggester
     return s ? (
@@ -263,20 +310,19 @@ function SuggesterHook({ id, use, into }: { id: string; use: () => Suggest; into
 // 窓の上に重ねる所（入力Form がモーダルのダイアログの中なら、その中。外に出すとダイアログの下に隠れる）
 const layerOf = (el: Element): Element => el.closest("dialog") ?? document.body
 
-// 開いた補助: 入力Form の下（入らなければ上）に出す。Escape で閉じて入力Form に焦点を戻す（中の物が Escape を受けたら閉じない）。外を押したら onAway で閉じる
+// 開いた補助: 入力Form の下（入らなければ上）に出す。Escape で閉じて入力Form に焦点を戻す（中の物が Escape を受けたら閉じない）。
+// 中に焦点があるまま消えるときは、入力Form に焦点を戻す
 function AssistPopover({
   label,
   target,
   assistKey,
   onClose,
-  onAway,
   children,
 }: {
   label: string
   target: TextTarget
   assistKey: string
   onClose: () => void
-  onAway: () => void
   children: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -284,20 +330,13 @@ function AssistPopover({
   const placed = usePlacedBubble(box, { x: r.left, y: r.bottom, above: r.top })
   const close = useRef(onClose)
   close.current = onClose
-  const away = useRef(onAway)
-  away.current = onAway
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current
     if (!el) return
     const unbind = bindAssistArea(el, target.key)
-    const outside = (e: PointerEvent) => {
-      const at = e.target as Node
-      if (!el.contains(at) && !target.element.contains(at) && !staysWithTarget(target.key, e.target)) away.current()
-    }
-    document.addEventListener("pointerdown", outside, true)
     return () => {
       unbind()
-      document.removeEventListener("pointerdown", outside, true)
+      if (el.contains(document.activeElement)) target.element.focus()
     }
   }, [target])
   return createPortal(
@@ -321,36 +360,23 @@ function AssistPopover({
   )
 }
 
-// 候補の並び: 書いている所のすぐ下（入らなければ上）。押しても入力Form から焦点を外さない
+// 候補の並び: 書いている所のすぐ下（入らなければ上）。押しても入力Form から焦点を外さない（焦点が外れたら閉じる）
 function SuggestionList({
   target,
   shown,
   onPick,
   onPoint,
-  onClose,
 }: {
   target: TextTarget
   shown: Shown
   onPick: (item: Suggestion) => void
   onPoint: (index: number) => void
-  onClose: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const placed = usePlacedBubble(box, { x: shown.at.left, y: shown.at.bottom, above: shown.at.top })
-  const close = useRef(onClose)
-  close.current = onClose
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current
-    if (!el) return
-    const unbind = bindAssistArea(el, target.key)
-    const outside = (e: PointerEvent) => {
-      if (!el.contains(e.target as Node)) close.current()
-    }
-    document.addEventListener("pointerdown", outside, true)
-    return () => {
-      unbind()
-      document.removeEventListener("pointerdown", outside, true)
-    }
+    return el ? bindAssistArea(el, target.key) : undefined
   }, [target])
   return createPortal(
     <div
