@@ -118,7 +118,7 @@ func (u updater) update(packageDir, from string) error {
 	// AI ごとの部品の行は PATH の matomezu を呼ぶ。版の違う matomezu がほかにもあれば、部品は入れない（新しい部品を古い本体が動かす組を作らない）。
 	// 全部を上げれば、最後に上げた物が、そろった版の部品を入れる
 	if found := u.versions(); len(found) > 1 {
-		fmt.Fprintln(u.out, "環境にバージョンの違うmatomezuが複数みつかりました。全てupdateしてください:")
+		fmt.Fprintln(u.out, "matomezu of different versions are found on this machine. Update all of them:")
 		for _, f := range found {
 			fmt.Fprintf(u.out, "  %s update   (%s)\n", f.path, f.version)
 		}

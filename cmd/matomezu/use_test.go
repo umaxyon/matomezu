@@ -222,7 +222,7 @@ func TestUseCounterpartRefusesWhenItUsesThisOS(t *testing.T) {
 	}
 }
 
-// 相手の常駐を使う保管庫では、update の立て直しと plugin-remove の止めは、その常駐に触らず、相手の OS のコマンドも動かさない
+// 相手の常駐を使う保管庫では、update の立て直しと plugin remove の止めは、その常駐に触らず、相手の OS のコマンドも動かさない
 func TestUpdateAndPluginRemoveLeaveTheCounterpart(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(home.EnvHome, dir)
