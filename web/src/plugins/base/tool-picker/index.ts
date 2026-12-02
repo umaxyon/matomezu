@@ -9,6 +9,7 @@ import { kit } from "../kit"
 
 export const TOOL_SET = kit.defineCommand({
   id: "tool-set",
+  shownToVisitors: true,
   title: "Set tool",
   run: (ctx, a, tool: ToolId) => {
     if (ctx.toolUsable(tool)) a.setTool(tool)
@@ -19,6 +20,7 @@ export const TOOL_SET = kit.defineCommand({
 // 開く所は画面が決める（最後のポインタの位置。ステージの外なら真ん中）
 export const TOOL_PICKER = kit.defineCommand({
   id: "tool-picker",
+  shownToVisitors: true,
   title: "Tool picker",
   run: (_ctx, a) => a.openPicker(null),
   when: ctx => paperOf(ctx.stage) !== NO_PAPER,
@@ -27,6 +29,7 @@ export const TOOL_PICKER = kit.defineCommand({
 // 開いているかは、呼ばれたステージの状態から読む（プラグイン API には出さない）
 export const TOOL_PICKER_CLOSE = kit.defineCommand({
   id: "tool-picker-close",
+  shownToVisitors: true,
   title: "Close tool picker",
   run: (_ctx, a) => a.closePicker(),
   when: ctx => (calledStageOf(ctx)?.picker ?? null) !== null,

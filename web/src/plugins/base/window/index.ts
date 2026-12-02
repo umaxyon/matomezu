@@ -37,6 +37,7 @@ const recent = (ctx: ScreenCommandContext, start: boolean): OpenScreen | undefin
 // 見ていれば、その前にカレントにしていたスクリーンへ戻す。コントロールセンターがカレントの間は、押された状態
 export const SCREEN_TOGGLE = kit.defineScreenCommand({
   id: "screen-toggle",
+  shownToVisitors: true,
   title: "Control center",
   run: (ctx, a) => {
     const to = recent(ctx, !atStart(ctx, current(ctx)))
@@ -57,6 +58,7 @@ const splitting = (ctx: ScreenCommandContext): boolean =>
 // 上下に分けている間、ステージを並べないスクリーンがカレントなら、Esc でブラウザの履歴を 1 つ戻す（最後に開いたスクリーンを引っ込める）
 export const SPLIT_BACK = kit.defineScreenCommand({
   id: "split-back",
+  shownToVisitors: true,
   title: "Close the last opened screen",
   run: (_ctx, a) => a.requestBack(),
   when: ctx => current(ctx)?.stages === false && splitting(ctx),
@@ -68,6 +70,7 @@ export const SPLIT_BACK = kit.defineScreenCommand({
 // 窓の最後の 1 枚は土台が閉じないので、出さない（ブックスクリーンは最初から開いているスクリーンでないので、ほかにスクリーンがあれば閉じられる）
 export const BOOK_SCREEN_CLOSE = kit.defineScreenCommand({
   id: "book-screen-close",
+  shownToVisitors: true,
   title: "Close screen",
   run: (ctx, a) => {
     const store = storeActionsOf(a)

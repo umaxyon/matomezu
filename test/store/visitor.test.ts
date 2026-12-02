@@ -1,7 +1,7 @@
 // ビジターの窓（actor がビジターの store）は、アクションを行えず、行えるかの問い（コマンドの押せるか）も、ビジターとして答える
 import { expect, test } from "bun:test"
 import { VISITOR } from "../../web/src/core/actor"
-import { isEnabled } from "../../web/src/store/commands"
+import { type CommandId, isEnabled, isShown } from "../../web/src/store/commands"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, worldRows } from "../support"
 
@@ -78,4 +78,28 @@ test("ビジターの窓の中だけで行った物は、常駐から読み直�
   expect(store.state.getState().books.b1).toBeUndefined()
   store.receive(world, [])
   expect(flowOf(store)).not.toBe("row")
+})
+
+test("ビジターの窓では、shownToVisitors を書いていないコマンドは、出さず押せない（キーからも呼べない）。書いたコマンドは出る", () => {
+  const visitor = newStore({ actor: VISITOR })
+  const state = visitor.state.getState()
+  const commands = [...visitor.catalog.store.commands.values()]
+  const hidden = commands.filter(c => !c.shownToVisitors)
+  expect(hidden.length).toBeGreaterThan(0)
+  for (const c of hidden)
+    for (const at of ["s1", ""]) {
+      expect([c.id, at, isShown(visitor, state, at, c.id as CommandId)]).toEqual([c.id, at, false])
+      expect([c.id, at, isEnabled(visitor, state, at, c.id as CommandId)]).toEqual([c.id, at, false])
+    }
+  expect(isShown(visitor, state, "s1", "@matomezu/base:zoom-in")).toBe(true)
+  const user = newStore()
+  expect(isShown(user, user.state.getState(), "s1", "@matomezu/base:page-new")).toBe(true)
+})
+
+test("shownToVisitors を書いたコマンドが行うアクションは、どれもその窓の中だけで行えるアクション（visitorLocal）", () => {
+  const store = newStore()
+  for (const c of store.catalog.store.commands.values())
+    if (c.shownToVisitors)
+      for (const action of c.performs ?? [])
+        expect([c.id, action, store.catalog.core.actions.get(action)?.visitorLocal]).toEqual([c.id, action, true])
 })

@@ -41,6 +41,7 @@ export const LIBRARY_SCREEN = kit.defineScreen({
 // 窓が低ければ、分けて並べる窓の決まりが書庫のスクリーンだけを窓いっぱいに見せる）。ほか（コントロールセンターなど）から呼べば、窓いっぱいに出す。開いていれば、新しく開かずにそれを使う
 export const LIBRARY_OPEN = kit.defineScreenCommand({
   id: "library-open",
+  shownToVisitors: true,
   title: "Open library",
   run: (ctx, a) => {
     openLibrary(ctx, a)
@@ -79,6 +80,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
 
 export const LIBRARY_PLACE_OPEN = kit.defineScreenCommand({
   id: "library-place-open",
+  shownToVisitors: true,
   readsSubjects: workdesksReadsOf,
   title: "Open the folder in the library",
   run: (ctx, a, args: z.infer<typeof placeArgs>) => {
@@ -138,6 +140,7 @@ const openLibrary = (ctx: ScreenCommandContext, a: CommandActions): string | typ
 // 書庫のスクリーンを閉じる（帯の閉じるボタン・書庫のスクリーンの外の操作。書庫の画面の中で Esc。コントロールセンターの書庫の画面からは出さない）
 export const LIBRARY_SCREEN_CLOSE = kit.defineScreenCommand({
   id: "library-screen-close",
+  shownToVisitors: true,
   title: "Close library",
   run: (ctx, a) => closeLibrary(storeActionsOf(a), screensOf(ctx), arrangementValueIn(ctx), calledScreenIdOf(ctx)),
   when: ctx => ctx.screen.def === LIBRARY_SCREEN.id,
@@ -146,6 +149,7 @@ export const LIBRARY_SCREEN_CLOSE = kit.defineScreenCommand({
 // ブックスクリーンと上下に並べている書庫のスクリーンを、窓いっぱいに広げる（帯の広げるボタン）
 export const LIBRARY_SCREEN_EXPAND = kit.defineScreenCommand({
   id: "library-screen-expand",
+  shownToVisitors: true,
   title: "Expand library",
   run: (ctx, a) => expandLibrary(storeActionsOf(a), screensOf(ctx), arrangementValueIn(ctx), calledScreenIdOf(ctx)),
   when: ctx => ctx.screen.def === LIBRARY_SCREEN.id,

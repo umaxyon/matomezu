@@ -100,6 +100,7 @@ export const PRINT_PREVIEW_UPDATE = kit.defineAction({
 // 印刷プレビューで、並べる向きと交わる辺（縦に並べるなら幅、横なら高さ）を表示領域に合わせる（開いたときもこの見え方。もうこの見え方なら押せない）
 export const PRINT_PREVIEW_FIT = kit.defineCommand({
   id: "print-preview-fit",
+  shownToVisitors: true,
   title: "Fit to width",
   run: (ctx, a) => {
     const stage = calledStageOf(ctx)
@@ -133,6 +134,7 @@ function openPreview(ctx: CommandContext, a: CommandActions) {
 
 export const PRINT_PREVIEW_OPEN = kit.defineCommand({
   id: "print-preview-open",
+  shownToVisitors: true,
   title: "Print preview",
   run: (ctx, a) => openPreview(ctx, a),
   when: ctx => previewedIn(ctx) !== null && ctx.stage.mode === "edit",
