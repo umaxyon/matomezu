@@ -2,12 +2,12 @@
 
 import { expect } from "bun:test"
 import { act } from "@testing-library/react"
-import { pagesOf } from "../../../../web/src/core/book"
-import { HOME_ID } from "../../../../web/src/core/folders"
-import type { Book } from "../../../../web/src/core/schema/book"
-import { screenOf } from "../../../../web/src/core/window"
-import { addPageIn, createBookIn } from "../../../../web/src/plugins/base"
-import { renderScreen } from "../../../screen"
+import { pagesOf } from "../web/src/core/book"
+import { HOME_ID } from "../web/src/core/folders"
+import type { Book } from "../web/src/core/schema/book"
+import { screenOf } from "../web/src/core/window"
+import { addPageIn, createBookIn } from "../web/src/plugins/base"
+import { renderScreen } from "./screen"
 
 // ブックを作り、フローチャートのページを 1 つ足して開く
 export function flowchart() {

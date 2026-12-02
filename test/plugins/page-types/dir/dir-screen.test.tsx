@@ -16,8 +16,8 @@ import {
   NODE_UPDATE,
   PATHS_ADD,
 } from "../../../../web/src/plugins/page-types/dir/actions"
+import { writeRich } from "../../../rich-input"
 import { renderScreen } from "../../../screen"
-import { writeRich } from "../../../ui/rich-input"
 
 afterEach(cleanup)
 

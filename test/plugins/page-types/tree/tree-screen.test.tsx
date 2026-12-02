@@ -19,8 +19,8 @@ import { BUILTIN_UI } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { pluginKit } from "../../../../web/src/store/kit"
 import { type AnyPluginUi, definePluginUi } from "../../../../web/src/ui/plugin"
+import { writeRich } from "../../../rich-input"
 import { renderScreen } from "../../../screen"
-import { writeRich } from "../../../ui/rich-input"
 
 afterEach(cleanup)
 
