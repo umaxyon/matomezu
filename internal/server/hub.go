@@ -121,6 +121,7 @@ type Hub struct {
 	conns            map[string]*conn                   // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
 	visitorAssets    map[string]bool                    // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
 	visitorBackyards map[string]bool                    // 中をビジターの窓に見せるバックヤードの定義の id（visitor.go。プラグインが変わると読み直す）
+	visitorNotes     map[string]bool                    // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
 	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	refusedNoWindow  bool                               // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）

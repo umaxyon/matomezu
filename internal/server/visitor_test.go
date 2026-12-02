@@ -359,3 +359,24 @@ func TestAVisitorDoesNotSeeTheInsideOfAnUnshownBackyard(t *testing.T) {
 		t.Errorf("held for a visitor = %v", held)
 	}
 }
+
+// ビジターの窓には、見せると名乗った種類のアノテーション（伝言・マーク）だけを渡す（読み物も、アノテーションの知らせも）
+func TestAVisitorSeesOnlyTheAnnotationsShownToVisitors(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	v := h.JoinVisitor("k")
+	cleanup(t, func() { h.Leave(v) })
+	<-v.ch // hello
+	list := json.RawMessage(`[{"id":"a1","annotation":"@matomezu/base:note","anchors":[],"props":{}},{"id":"a2","annotation":"@someone/else:secret","anchors":[],"props":{}}]`)
+	h.mu.Lock()
+	data := h.forVisitor(map[string]any{"annotations": map[string]json.RawMessage{"p": list}}, visitorDataKeys)
+	h.broadcastAnnotations("p", list)
+	h.mu.Unlock()
+	shown, _ := data["annotations"].(map[string]json.RawMessage)
+	if s := string(shown["p"]); !strings.Contains(s, "a1") || strings.Contains(s, "a2") {
+		t.Errorf("annotations for a visitor = %s", s)
+	}
+	if e := <-v.ch; e.name != "annotations" || !strings.Contains(string(e.data), "a1") || strings.Contains(string(e.data), "a2") {
+		t.Errorf("a visitor window got %s %s", e.name, e.data)
+	}
+}

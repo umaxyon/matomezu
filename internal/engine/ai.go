@@ -93,7 +93,8 @@ func (e *Engine) VisitorSettings(settings json.RawMessage) (out json.RawMessage,
 
 // VisitorShown は、今の機能台帳のうち、ビジターの窓に見せると名乗った物
 type VisitorShown struct {
-	Backyards []string `json:"backyards"` // 中を見せるバックヤードの定義の id
+	Backyards   []string `json:"backyards"`   // 中を見せるバックヤードの定義の id
+	Annotations []string `json:"annotations"` // 見せるアノテーションの種類の id
 }
 
 // VisitorShown は、今の機能台帳の、ビジターの窓に見せると名乗った物

@@ -19,6 +19,7 @@ export type MarkProps = z.output<typeof MarkSchema>
 export const MARK = kit.defineAnnotation({
   id: "mark",
   title: "Mark",
+  shownToVisitors: true,
   aiDescription:
     "A mark the user put on things of a page (anchors, the ids of things on that page), with no text; its actions take on.page, the page it is on (page in read_book, read_page and view): the user points at them. workroom is the id of the workroom it is sent to: it is drawn with that workroom's bird, only the AI in that workroom is told of it, and others are refused mark-read and mark-remove. addedAt is when the user put it on. readAt is when AI read it (none: unread): mark it read with mark-read. Once the talk about it is done, remove it with mark-remove.",
   props: MarkSchema,
