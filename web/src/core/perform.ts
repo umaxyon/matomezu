@@ -116,7 +116,7 @@ export type NotAllowed = {
 // 宛先のページが無い（ブックのどこにも無い・ゴミ箱のブックにある・2 冊にある）。detail は AI への説明に載る英語の文
 export type NoPage = { ok: false; reason: "no-page"; detail: string }
 // 引数が形に合わない。issues は zod が見つけた合わない所（AI への文は engine が作る）
-export type BadArgs = { ok: false; reason: "bad-args"; issues: readonly z.core.$ZodIssue[] }
+type BadArgs = { ok: false; reason: "bad-args"; issues: readonly z.core.$ZodIssue[] }
 export type Refused =
   | { ok: false; reason: Exclude<Refusal, "not-allowed" | "refused" | "bad-args"> }
   | BadArgs
