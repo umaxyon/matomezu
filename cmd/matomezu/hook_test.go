@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/internal/server"
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
 // fakeTalk は常駐の /api/ai/talked の代わり。link が L1 の参加者が、候補に L1 が来たらセッション S1 に結ばれ、そのときに 1 度だけ伝える
@@ -143,7 +144,7 @@ func TestModelHookSendsTheModel(t *testing.T) {
 		hook.Host = "100"
 		sendModel(hook, api)
 	}
-	space, _ := json.Marshal(server.ProcessSpace())
+	space, _ := json.Marshal(process.Space())
 	want := []string{
 		`{"host":"100","hostSpace":` + string(space) + `,"model":"claude-opus-5-5","sessionId":"S1"}`,
 		`{"host":"100","hostSpace":` + string(space) + `,"model":"claude-sonnet-5","sessionId":"S1"}`,
@@ -177,7 +178,7 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 		sendContextUse(hook, read, api)
 	}
 	sendContextUse(hookInput{SessionID: "S1"}, read, nil)
-	space, _ := json.Marshal(server.ProcessSpace())
+	space, _ := json.Marshal(process.Space())
 	want := []string{
 		`{"contextUse":{"used":120000,"aiScale":300000},"host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
 		`{"contextUse":"unknown","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
@@ -430,7 +431,7 @@ func TestTalkedCarriesTheHostSpace(t *testing.T) {
 		t.Fatalf("bodies = %v", f.bodies)
 	}
 	for _, b := range f.bodies {
-		if b["hostSpace"] != server.ProcessSpace() {
+		if b["hostSpace"] != process.Space() {
 			t.Errorf("body without the host space: %v", b)
 		}
 	}
@@ -441,7 +442,7 @@ func TestTalkedCarriesTheHostSpace(t *testing.T) {
 
 // 部品のほうが新しいとき、常駐が受けたなら常駐に任せ（1 度だけ伝えるのは常駐）、受けない古い常駐や常駐が無いときはフックが自分で AI に伝える
 func TestTalkedTellsThePartMismatchWhenTheServerDoesNot(t *testing.T) {
-	m := &server.PartMismatch{Program: "Claude Code", Exe: "/old/matomezu", Version: "0.3.1", Remove: "claude plugin uninstall matomezu@matomezu"}
+	m := &aiwire.PartMismatch{Program: "Claude Code", Exe: "/old/matomezu", Version: "0.3.1", Remove: "claude plugin uninstall matomezu@matomezu"}
 	var out bytes.Buffer
 	talked(&out, hookInput{SessionID: "S1", PartMismatch: m}, "", formatHook, nil)
 	if !strings.Contains(out.String(), "/old/matomezu update") {

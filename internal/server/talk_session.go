@@ -16,8 +16,11 @@ package server
 //	welcomes は、そのセッションの、受け入れ済みで伝えていない参加者（伝えたと印を付けて返す）。unbound は、そのセッションが誰にも結ばれておらず、結ばれていない参加者がいる（記録を調べる値打ちがある）
 
 import (
+	"net/http"
 	"strings"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // Welcome は、フックが利用者に伝える「参加しました」の 1 人分
@@ -277,4 +280,92 @@ func (h *Hub) WorkTitle(sessionID string) string {
 		return ""
 	}
 	return title
+}
+
+// aiWorkTitle は、セッションの作業名を答える（読むだけ。ターンの終わりのフックが、ADE のワークスペースの表示名に書くのに読む）
+func (o Options) aiWorkTitle(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SessionID string `json:"sessionId"`
+	}
+	if r.ContentLength != 0 && !readJSON(w, r, &req) {
+		return
+	}
+	writeJSON(w, map[string]string{"workTitle": o.Hub.WorkTitle(req.SessionID)})
+}
+
+// aiTalked は、AI のターンの始まりを受ける（AI のフックが知らせる。{"sessionId", "host", "candidates", "woken", "prompt"}）。
+// ターンの入力 prompt が通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら woken と同じ。candidates が無く woken でなければ利用者トリガートークのときに行うアクションを行い、入力が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと伝える文（wokenText）を添える。有れば会話のセッションの結びつけだけを行う
+func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SessionID  string   `json:"sessionId"`
+		Host       string   `json:"host"`
+		HostSpace  string   `json:"hostSpace"` // host が通じるプロセス id の範囲の印
+		Candidates []string `json:"candidates"`
+		Woken      bool     `json:"woken"`  // 裏の知らせで始まったターン（利用者トリガートークでない）
+		Prompt     string   `json:"prompt"` // ターンの入力
+		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
+		ChatThread string `json:"chatThread"`
+		// Refreshable は、AI のプログラムが会話を空にできると名乗った（その部品がリフレッシュリクエストを受けて空にする。refresh.go）
+		Refreshable bool `json:"refreshable"`
+		// PendingUpdate は、会話が読み込んだ AI ごとの部品が古いときの直し方（reload か restart。古くなければ無い）、Installed は今入っている部品の印（client_update.go）
+		PendingUpdate string `json:"pendingUpdate"`
+		Installed     string `json:"installed"`
+		// PartMismatch は、AI ごとの部品が、それを動かす matomezu より新しい事（part_mismatch.go。新しくなければ無い）
+		PartMismatch *aiwire.PartMismatch `json:"partMismatch"`
+	}
+	if r.ContentLength != 0 && !readJSON(w, r, &req) {
+		return
+	}
+	p := aiProgram{req.Host, req.HostSpace}
+	o.Hub.NoteLaterSession(req.SessionID, p)
+	lent := false
+	if len(req.Candidates) == 0 {
+		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		lent = o.Hub.WokenBy(req.Prompt)
+		if err := o.Hub.RefreshStarted(req.Prompt); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !req.Woken && !lent {
+			o.Hub.UserTalkedIn(req.SessionID)
+			if err := o.Hub.Talked(time.Now(), o.Hub.workroomOfSession(req.SessionID)); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+	}
+	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if err := o.Hub.NoteChatThread(req.SessionID, req.ChatThread); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if req.Refreshable && len(req.Candidates) == 0 {
+		if err := o.Hub.NoteRefreshable(req.SessionID); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if len(req.Candidates) == 0 {
+		if err := o.Hub.NoteClientUpdate(req.SessionID, req.PendingUpdate, req.Installed); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if req.PartMismatch != nil {
+			done.PartMismatchSeen = true
+			if told := o.Hub.NotePartMismatch(req.SessionID, *req.PartMismatch, !req.Woken && !lent); told != "" {
+				done.ForAI = strings.TrimSpace(done.ForAI + "\n" + told)
+			}
+		}
+	}
+	if lent {
+		done.ForAI = strings.TrimSpace(wokenText + "\n" + done.ForAI)
+	}
+	writeJSON(w, done)
 }
