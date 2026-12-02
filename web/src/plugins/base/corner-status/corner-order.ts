@@ -2,6 +2,7 @@
 // 物ごとに分け、コーナーステータスの並びで先の物が先、同じコーナーステータスなら at（ISO 8601 の時点）の新しい物が先、同じなら後に登録した物が先。
 // 並びは、利用者の設定の並び（今のインスタンスに無い物は飛ばす）のあとに、そこに無い物を既定の並び（スロット corner-statuses の並び）で足した物
 import { z } from "zod"
+import { type Anchor, anchorKey } from "../../../core/annotation"
 import { kit } from "../kit"
 
 // コーナーステータスの並び（id の並び。既定は空で、スロット corner-statuses の並びのまま）。今のインスタンスに無い id も残す（プラグインを戻せばまた効く）
@@ -14,7 +15,7 @@ export const CORNER_STATUS_ORDER = kit.defineSetting({
 
 // 角に出す物の登録（V は縁の印の型。並べ方は印を見ない）
 export interface CornerEntry<V = unknown> {
-  anchor: string // 角に出す物の id
+  anchor: Anchor // 角に出す物（物の id かスパン）
   status: string // コーナーステータス（スロット corner-statuses に置くウィジェットの id）
   at: string // 同じコーナーステータスの中の順（新しい方が先）
   pointer: V | null // 物が見える所の外にある間に縁に出す印（StandPointer など。無ければ null）
@@ -55,9 +56,9 @@ export function cornersByAnchor<V>(
 ): ReadonlyMap<string, readonly PlacedCorner<V>[]> {
   const groups = new Map<string, PlacedCorner<V>[]>()
   for (const [id, entry] of [...entries].sort(([, a], [, b]) => a.seq - b.seq)) {
-    const group = groups.get(entry.anchor) ?? []
+    const group = groups.get(anchorKey(entry.anchor)) ?? []
     group.push({ id, entry })
-    groups.set(entry.anchor, group)
+    groups.set(anchorKey(entry.anchor), group)
   }
   const rank = (status: string) => {
     const i = statuses.indexOf(status)

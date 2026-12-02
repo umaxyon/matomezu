@@ -8,7 +8,7 @@
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
-import { type Anchor, type Annotation, anchorKey, isIdAnchor } from "../../../core/annotation"
+import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
@@ -100,7 +100,7 @@ function StandBox({
     reset()
   }
   return (
-    <Stand anchor={anchorKey(anchor)} side="right" label={label}>
+    <Stand anchor={anchor} side="right" label={label}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Esc で閉じるだけ（書くのと押すのは中のテキストFormとボタン） */}
       <div ref={ref} className={styles.stand} onKeyDown={onKeyDown}>
         {children}
@@ -194,14 +194,7 @@ function RecipientBird({ anchor, room, landed }: { anchor: Anchor; room: Workroo
     update(now => (now !== NO_STATE && isNewNote(now) && now.landed !== room.id ? { ...now, landed: room.id } : now))
   }, [update, room.id])
   return (
-    <StandAt
-      anchor={anchorKey(anchor)}
-      side="edge"
-      span
-      edgePinned
-      label={t("Note for {name}", { name: room.name })}
-      through
-    >
+    <StandAt anchor={anchor} side="edge" span edgePinned label={t("Note for {name}", { name: room.name })} through>
       <BirdWalk
         bird={room.bird}
         palette={room.palette}

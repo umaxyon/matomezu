@@ -6,7 +6,7 @@
 // 押すと、囲む物の中のスクロールと紙をずらして付けた物を見せる
 
 import { useState } from "react"
-import { type Anchor, anchorKey } from "../../../core/annotation"
+import type { Anchor } from "../../../core/annotation"
 import { useMessages } from "../../../ui/i18n"
 import type { Bird } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
@@ -40,7 +40,7 @@ function MarkStand({ id, anchor, room }: { id: string; anchor: Anchor; room: Wor
   const remove = () => run(MARK_REMOVE.id, { mark: id })
   const awayLabel = t("Show {name}", { name: useAnchorName(anchor) })
   return (
-    <StandAt anchor={anchorKey(anchor)} side="edge" span edgePinned label={t("Mark")} through>
+    <StandAt anchor={anchor} side="edge" span edgePinned label={t("Mark")} through>
       <MarkBird
         bird={room.bird}
         palette={room.palette}

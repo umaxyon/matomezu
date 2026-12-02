@@ -6,7 +6,7 @@
 // 上の行・見出し・プレビューのペインの右クリックで、メニュー（pane-context。ページの設定・ブックの設定など）を開く。ソースのペインでは、文字の右クリックのままにする。
 // ソースのペインでは原文を書ける（SourcePane.tsx）。描いた文書は、ページの原文を読んで（base の parseMarkdown）、段落の中の改行 1 つを利用者の設定の項目のとおりに見せ（soft-break.ts）、ページの紙の幅で、枠を付けずに紙の色の面に描き、下へいくらでも伸びる。
 // 原文を読み直すのは、書くのを待たせないよう、画面とは別の処理の流れで読む（base の useMarkdownDocument）。ペインが紙より狭いときだけ、紙の幅のまま縮めて収める。両方のペインを並べている間は、ソースのペインをスクロールすると、描いた文書のペインがブロックごとに付いて行く（scroll-sync.ts）。
-import { type MouseEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type MouseEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type ItemPage, NO_PAGE, NO_STAGE, NOTHING_OPENED } from "../../../../plugin-api"
 import {
   useCommand,
@@ -24,6 +24,7 @@ import { type MarkdownDocument, paperSize, SOFT_BREAK, softBreakOf } from "../..
 import {
   DragGhost,
   MarkdownDocumentView,
+  NO_SPAN,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   SplitHandle,
@@ -31,6 +32,7 @@ import {
   useMarkdownDocument,
   useResize,
   useSearchHits,
+  useSpanHost,
 } from "../../../base/ui"
 import { PANE_LAYOUT_COMMANDS } from "../commands"
 import { kit } from "../kit"
@@ -56,7 +58,7 @@ import { followScroll, type PaneMarks } from "../scroll-sync"
 import { shrinkTo } from "../shrink"
 import styles from "./MarkdownView.module.css"
 import { SourcePane } from "./SourcePane"
-import { renderedRanges, scrollToRange } from "./search-ranges"
+import { renderedRanges, renderedSpan, scrollToRange } from "./search-ranges"
 import { usePaneSwap } from "./usePaneSwap"
 
 const TITLES = { source: "Source", rendered: "Preview" } as const
@@ -215,6 +217,19 @@ function Rendered({
     const current = search.current === "none" ? [] : renderedRanges(root, document.blocks, [search.current])
     setLit({ all: renderedRanges(root, document.blocks, search.hits), current })
   }, [search, document, ref])
+  // 描いた文書の字を、原文の text のスパンの持ち手にする（鳥の道具で字を選び、スタンドはその字のそばに立つ）
+  const host = useMemo(
+    () => ({
+      rangesOf: (span: { start: number; end: number }) => renderedRanges(ref.current, document.blocks, [span]),
+      spanOf: (range: Range) => {
+        const root = ref.current
+        const at = root && renderedSpan(root, document.blocks, range)
+        return at ? { field: "text", ...at } : NO_SPAN
+      },
+    }),
+    [document, ref],
+  )
+  const hostRef = useSpanHost("text", host)
   useHighlightRanges(SEARCH_HIGHLIGHT, lit.all)
   useHighlightRanges(SEARCH_CURRENT_HIGHLIGHT, lit.current)
   const currentAt = search.current === "none" ? "none" : `${search.current.start}`
@@ -231,7 +246,15 @@ function Rendered({
   const softBreak = softBreakOf(useUserSetting(SOFT_BREAK.id))
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
-    <div ref={ref} className={`${styles.scroll} ${styles.rendered}`} onScroll={onScroll} onContextMenu={onContextMenu}>
+    <div
+      ref={el => {
+        ref.current = el
+        hostRef(el)
+      }}
+      className={`${styles.scroll} ${styles.rendered}`}
+      onScroll={onScroll}
+      onContextMenu={onContextMenu}
+    >
       <article className={styles.document} style={width ? { width, zoom, minHeight: `${100 / zoom}%` } : undefined}>
         <MarkdownDocumentView document={document} softBreak={softBreak} />
       </article>

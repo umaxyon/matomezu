@@ -4,7 +4,7 @@
 // 種類が答えたコマンドがあれば行う（伝言なら、そばのスタンドで開く）。「取消」は確かめてから、種類が答えたアクションで消す
 
 import { useMemo } from "react"
-import { type AiAnnotation, type Annotation, anchorKey } from "../../../core/annotation"
+import type { AiAnnotation, Annotation } from "../../../core/annotation"
 import type { ActionId } from "../../../core/catalog"
 import { NO_STAGE, NOTHING_OPENED, shownPageId } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
@@ -117,7 +117,7 @@ function useGo(): (a: AiAnnotation, open: string | undefined) => void {
   const reveal = useRevealHere()
   return (a, open) => {
     if (a.page && shownPageId(opened) !== a.page) openPage(a.page)
-    reveal(a.anchors.map(anchorKey))
+    reveal(a.anchors)
     if (open) (command as (id: string, args: unknown) => boolean)(open, { note: a.id, page: a.page })
   }
 }

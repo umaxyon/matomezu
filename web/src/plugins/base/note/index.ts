@@ -217,7 +217,7 @@ export const TELL_AI = kit.defineCommand({
   id: "tell-ai",
   title: "Tell AI",
   performs: [NOTE_ADD.id, MARK_ADD.id],
-  run: (ctx, a, anchor: string) => {
+  run: (ctx, a, anchor: Anchor) => {
     if (ctx.page === NO_PAGE) return
     const page = ctx.page.id
     a.updatePluginState(NOTE_STAND, () => ({
