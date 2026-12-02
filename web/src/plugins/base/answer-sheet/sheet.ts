@@ -32,6 +32,8 @@ export const ANSWER_SHEET = kit.defineSubject({
     state: { type: "text", of: s => s.state },
     workroom: { type: "text", of: s => s.workroom },
   },
+  // ビジターの窓にも渡す（問いのページで、サブミットした答えを読むだけで見せる）
+  shownToVisitors: true,
   // クエスチョン（バインダ）が完全に消えたら、そのシートも core が同じ書き込みで消す
   boundEntry: "binder",
 })
