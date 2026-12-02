@@ -2,7 +2,7 @@
 // カードをクリックで選ぶと右にストーリーの枠、ドラッグで別の空いた目へ動かす（離したときに 1 回だけ直す）、ダブルクリックでそのストーリーのボード。
 // 選んだカードの右の縁の点から引いて別のカードで離すと矢印を足し、矢印をクリックで選んで Delete で外す。空いた所のドラッグで面をずらし、Ctrl+ホイールで拡大縮小。
 // 下の帯に、ストーリーを足す・プロジェクトボードへ・倍率（［−］100%［＋］）を置く。選びと倍率は、この窓の中だけ。
-// ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に新しいストーリー（この窓の中だけのカード。番号は振らない）を置いて選ぶ。
+// ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に未登録のストーリーカード（この窓の中だけ。番号は振らない）を置いて選ぶ。
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react"
@@ -44,10 +44,10 @@ import { firstFreeCell, movableTo, storyIn } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
 const NO_SELECTION = "none"
-// 選んでいる物: 無し・ストーリー・新しいストーリー（［＋ ストーリー］で置いた、まだ足していないカード）
-type Selection = { kind: "none" } | { kind: "story"; id: string } | { kind: "new-story" }
+// 選んでいる物: 無し・ストーリー・未登録のストーリーカード
+type Selection = { kind: "none" } | { kind: "story"; id: string } | { kind: "unregistered-card" }
 const NOTHING: Selection = { kind: "none" }
-const NEW_STORY: Selection = { kind: "new-story" }
+const UNREGISTERED_CARD: Selection = { kind: "unregistered-card" }
 const PROBE = "-" // 行えるかを問うときの名前・矢印の先（中身は、行えるかに関わらない）
 type Arrow = { from: string; to: string }
 
@@ -68,7 +68,7 @@ export function StoryMap({
   const actions = useActions()
   const [selected, setSelected] = useState<Selection>(NOTHING)
   const [arrow, setArrow] = useState<Arrow | typeof NO_SELECTION>(NO_SELECTION)
-  const [addedFromNew, setAddedFromNew] = useState<string>(NO_SELECTION) // 新しいストーリーから足したストーリー（枠を作り直さず、入力を続けさせる）
+  const [addedFromUnregistered, setAddedFromUnregistered] = useState<string>(NO_SELECTION) // 未登録のストーリーカードから足したストーリー（枠を作り直さず、入力を続けさせる）
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
   const face = useRef<HTMLDivElement>(null)
@@ -79,8 +79,8 @@ export function StoryMap({
   const unlinkable = useAllowedOnRecords(STORY_UNLINK.id, { target: PROBE }, ids)
   const { refused, check } = useStoryRefusal()
   const story = selected.kind === "story" ? stories.find(s => s.id === selected.id) : undefined
-  const newCell = firstFreeCell(stories.map(s => s.pos)) // 新しいストーリーを置く目（無ければ足せない）
-  const newStory = selected.kind === "new-story" && newCell ? newCell : undefined
+  const freeCell = firstFreeCell(stories.map(s => s.pos)) // 未登録のストーリーカードを置く目（無ければ足せない）
+  const unregisteredCard = selected.kind === "unregistered-card" && freeCell ? freeCell : undefined
 
   // 窓の座標を、倍率 1 の面の上の点に
   const toFace = (x: number, y: number) => {
@@ -160,7 +160,7 @@ export function StoryMap({
   }
 
   const add = () => {
-    setSelected(NEW_STORY)
+    setSelected(UNREGISTERED_CARD)
     setArrow(NO_SELECTION)
   }
   const select = (id: string) => {
@@ -184,8 +184,8 @@ export function StoryMap({
   const pct = Math.round(zoom * 100)
   const side: SideShown | undefined = story
     ? { kind: "story", story, tickets: tickets.filter(x => x.story === story.id) }
-    : newStory
-      ? { kind: "new-story", pos: newStory }
+    : unregisteredCard
+      ? { kind: "unregistered-card", pos: unregisteredCard }
       : undefined
 
   return (
@@ -282,11 +282,11 @@ export function StoryMap({
                   />
                 )
               })}
-              {newStory ? (
+              {unregisteredCard ? (
                 <div
                   className={styles.card}
-                  style={rectStyle(cardRect(newStory))}
-                  data-new-story={project.id}
+                  style={rectStyle(cardRect(unregisteredCard))}
+                  data-unregistered-card={project.id}
                   data-selected={true}
                 >
                   <span className={styles.cardLabel} />
@@ -298,12 +298,16 @@ export function StoryMap({
         </div>
         {side ? (
           <StorySide
-            key={side.kind === "new-story" || side.story.id === addedFromNew ? "new-story" : side.story.id}
+            key={
+              side.kind === "unregistered-card" || side.story.id === addedFromUnregistered
+                ? "unregistered-card"
+                : side.story.id
+            }
             project={project}
             shown={side}
             onShowBoard={() => story && onShowStory(story.id)}
             onAdded={id => {
-              setAddedFromNew(id)
+              setAddedFromUnregistered(id)
               setSelected({ kind: "story", id })
             }}
             onDiscard={() => setSelected(NOTHING)}
@@ -316,7 +320,7 @@ export function StoryMap({
         </div>
       ) : null}
       <div className={styles.footer}>
-        <button type="button" className={styles.footerButton} disabled={!canAdd || !newCell} onClick={add}>
+        <button type="button" className={styles.footerButton} disabled={!canAdd || !freeCell} onClick={add}>
           <PlusIcon />
           {t("Story")}
         </button>

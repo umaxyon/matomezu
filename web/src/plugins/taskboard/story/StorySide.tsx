@@ -1,7 +1,7 @@
 // ストーリーの地図で選んだ物の枠（ストーリーの地図の右）。
 // ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（完了のレーンのチケットの数と全部の数）・［ボード表示］・消す（ごみ箱のアイコン）。
-// 新しいストーリー（［＋ ストーリー］で置いた、まだ作っていないカード。番号は振らない）なら: 名前・期限・本文・ストーリープロンプト・消す。
-// 入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、新しいストーリーならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
+// 未登録のストーリーカードなら: 名前・期限・本文・ストーリープロンプト・消す。
+// 入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
@@ -25,10 +25,12 @@ const STATE_TEXT: Record<StoryState, "Not started" | "In progress" | "Finished">
   closed: "Finished",
 }
 const valuesOf = (s: Story): Values => ({ name: s.name, due: s.due ?? "", body: s.body, prompt: s.prompt })
-const NO_STORY = "-" // 新しいストーリーのとき、ストーリーに行うアクションを問う宛先（どのストーリーでもない）
+const NO_STORY = "-" // 未登録のストーリーカードのとき、ストーリーに行うアクションを問う宛先（どのストーリーでもない）
 
-// 枠に出す物: ストーリー（そのチケットと）か、新しいストーリー（置いた目）
-export type SideShown = { kind: "story"; story: Story; tickets: readonly Ticket[] } | { kind: "new-story"; pos: Cell }
+// 枠に出す物: ストーリー（そのチケットと）か、未登録のストーリーカード（置いた目）
+export type SideShown =
+  | { kind: "story"; story: Story; tickets: readonly Ticket[] }
+  | { kind: "unregistered-card"; pos: Cell }
 
 export function StorySide({
   project,
@@ -40,8 +42,8 @@ export function StorySide({
   project: Project
   shown: SideShown
   onShowBoard: () => void
-  onAdded: (story: string) => void // 新しいストーリーを足した
-  onDiscard: () => void // 新しいストーリーを消した
+  onAdded: (story: string) => void // 未登録のストーリーカードからストーリーを足した
+  onDiscard: () => void // 未登録のストーリーカードを消した
 }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -68,12 +70,12 @@ export function StorySide({
       return next
     })
   }, [story, editing])
-  const isNew = shown.kind === "new-story"
+  const isUnregistered = shown.kind === "unregistered-card"
   useEffect(() => {
-    if (isNew) nameInput.current?.select()
-  }, [isNew])
+    if (isUnregistered) nameInput.current?.select()
+  }, [isUnregistered])
 
-  // 入力Form k を離れた: 変わっていれば、ストーリーならその入力Formだけを直し、新しいストーリーならその値で足す
+  // 入力Form k を離れた: 変わっていれば、ストーリーならその入力Formだけを直し、未登録のストーリーカードならその値で足す
   const leave = (k: FieldKey) => {
     setEditing("none")
     const v = draft[k]

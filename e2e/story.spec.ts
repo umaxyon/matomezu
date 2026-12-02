@@ -1,6 +1,6 @@
 // ストーリー: タスクボードは、はじめにストーリーの地図を見せる。ストーリーカードをダブルクリックすると、そのストーリーのチケットだけのボードになり、
 // チケットカードの番号にストーリーの番号が付く。題の帯の［↑］で地図に戻り、地図の下の帯の［プロジェクトボード］で全部のチケットのボードになる。
-// 地図では、下の帯の［＋ ストーリー］で新しいストーリーを置き、右の枠の名前を変えて離れると足し（何も変えずに外せば足さず、番号も進まない）、
+// 地図では、下の帯の［＋ ストーリー］で未登録のストーリーカードを置き、右の枠の名前を変えて離れると足し（何も変えずに外せば足さず、番号も進まない）、
 // 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出す。カードを空いた目へドラッグすると 1 回だけ動き、
 // 選んだカードの右の点から別のカードへ引くと矢印を足し、矢印を選んで Delete で外す。チケットスクリーンでチケットのストーリーを選べる
 import type { Locator, Page } from "@playwright/test"
@@ -154,16 +154,16 @@ test("［＋ ストーリー］は名前を変えて離れるまで足さず、�
   const before = await storedRecords<Story>(page.request, STORY)
   const last = Math.max(...before.filter(s => s.name === "既存").map(s => s.number))
   const plus = board.getByRole("button", { name: "ストーリー", exact: true })
-  const drafted = board.locator("[data-new-story]")
+  const unregistered = board.locator("[data-unregistered-card]")
 
   // 置いただけでは足さない。ほかのカードを選ぶと消え、ごみ箱でも消える
   await plus.click()
-  await expect(drafted).toBeVisible()
+  await expect(unregistered).toBeVisible()
   await board.locator(`[data-story-card="${(await storyNamed(page, "既存"))!.id}"]`).click()
-  await expect(drafted).toHaveCount(0)
+  await expect(unregistered).toHaveCount(0)
   await plus.click()
   await board.getByRole("button", { name: "消す" }).click()
-  await expect(drafted).toHaveCount(0)
+  await expect(unregistered).toHaveCount(0)
   expect((await storedRecords<Story>(page.request, STORY)).length).toBe(before.length)
 
   // 名前を変えて離れると、次の番号で足す
