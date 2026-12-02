@@ -23,13 +23,14 @@ import { freeTitle } from "../../../core/entry-titles"
 import { translate } from "../../../core/i18n/i18n"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
-import { settingsArgs, settingsDeclined, settingsFromArgs, settingsPatchOf, settleBook } from "../book-settings"
+import { parsedPageSettings, settingsArgs, settingsFromArgs, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { growsValue } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
 import { addPage, type NewPage, type NewPageInto } from "../utils/lineup"
+import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
 import { fieldsArgs, writeFields } from "./page-fields"
-import { type PageProblem, pageProblem } from "./page-problems"
+import { pageProblem } from "./page-problems"
 import { canChoose, defaultPaper, paperChoices } from "./pages"
 
 // 足すページの引数（book-create も、最初のページに同じ引数を受ける）
@@ -93,16 +94,10 @@ export function withNewPage<B extends StageLineup>(
   const fallback = defaultPaper(catalog, book, type.id, place)
   const choice = { paper: args.paper ?? fallback.paper, orientation: args.orientation ?? fallback.orientation }
   const choices = paperChoices(catalog, book, type.id, place)
-  if (!canChoose(choices, choice))
-    return {
-      declined: `paper: ${choice.paper} ${choice.orientation} cannot be chosen here (papers: ${choices.papers.join(", ") || "none"}; orientations: ${choices.orientations.join(", ") || "none"})`,
-    }
+  if (!canChoose(choices, choice)) return paperDeclined(choice, choices)
   const grows = growsValue(catalog, type.id, args.grows ?? false)
-  if (grows === null)
-    return {
-      declined: `grows: ${String(args.grows)} cannot be chosen for ${type.id} pages (grows of the page type in actions)`,
-    }
-  const settings = args.settings === undefined ? undefined : parsedSettings(catalog, type.id, args.settings)
+  if (grows === null) return growsDeclined(type.id, args.grows ?? false)
+  const settings = args.settings === undefined ? undefined : parsedPageSettings(catalog, type.id, args.settings)
   if (settings && "declined" in settings) return settings
   // 名前は、同じブックかバインダの中で重ならない（渡した名前が重なれば、並びの決まりで断られる。渡さなければ、重ならない「（無題）」）
   const siblings = binder !== NO_BINDER ? pagesIn(book, binder.id) : args.into ? [] : lineupOf(book)
@@ -138,39 +133,23 @@ export function withNewPage<B extends StageLineup>(
   }
 }
 
-// タイプ type のページに渡した設定の項目 settings を、形で確かめた値（合わなければ、どの項目かを添えた断り）
-function parsedSettings(
-  catalog: CoreCatalog,
-  type: string,
-  settings: unknown,
-): { values: Readonly<Record<string, unknown>> } | Declined {
-  const patch = settingsPatchOf(catalog, type)
-  if (!patch) return { declined: `settings: ${type} pages have no settings` }
-  const parsed = patch.safeParse(settings)
-  return parsed.success
-    ? { values: parsed.data }
-    : settingsDeclined(parsed.error.issues, key => `settings.${key} is not a setting of ${type} pages`, "settings.")
-}
-
-// ページの問題 problem の、AI への断り（タイプが文を添えていれば、その英語の文）
-export const problemDeclined = (catalog: CoreCatalog, problem: PageProblem): Declined => ({
-  declined: problem.message
-    ? `the page would have a problem: ${translate(catalog.messages, "en", problem.message)}`
-    : "the page would have a problem its page type does not allow",
-})
-
-// 書けなかったこと（ページを足せない・ワーカーブックを変えられないなど。プラグイン API の関数が返す）
+// 書けなかったこと（ワーカーブックを変えられないなど。プラグイン API の関数が返す）
 export const CANNOT_WRITE = "cannot-write"
 
-// ブック book に、引数 args のページ（page-add と同じ引数）を足したブックと結果（足せなければ CANNOT_WRITE）。ほかのプラグインのアクションが、ページを作る道を page-add とそろえるのに使う
+// 書けなかったわけ（プラグイン API の関数が返す）: declined は AI への説明に載る英語の文。アクションの run は、そのまま断りとして返せる
+export interface NotWritten {
+  declined: string
+}
+
+// ブック book に、引数 args のページ（page-add と同じ引数）を足したブックと結果（足せなければ、わけ）。ほかのプラグインのアクションが、ページを作る道を page-add とそろえるのに使う
 export function pageAddedTo<B extends StageLineup>(
   catalog: CoreCatalog,
   book: B,
   args: NewPageArgs,
   ctx: { lang: string; newId: () => string },
-): { book: B; result: NewPageResult } | typeof CANNOT_WRITE {
+): { book: B; result: NewPageResult } | NotWritten {
   const done = withNewPage(catalog, book, args, ctx)
-  return "declined" in done ? CANNOT_WRITE : done
+  return "declined" in done ? { declined: done.declined } : done
 }
 
 // index が無ければ、フィールドを持たない形にする（exactOptionalPropertyTypes のため）

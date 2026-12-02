@@ -40,7 +40,7 @@ export const PAGES_UPDATE = kit.defineAction({
     const permitted = new Set(ctx.permittedPages)
     for (const page of targets) {
       const changed = permitted.has(page.id) ? withPageSettings(ctx.catalog, page, args.settings) : null
-      if (!changed) {
+      if (!changed || "declined" in changed) {
         skipped.push(page.id)
         continue
       }

@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test"
 import { HOME_ID } from "../../../web/src/core/folders"
 import type { StageLineup } from "../../../web/src/core/schema/book"
-import { type NewPageArgs, withNewPage } from "../../../web/src/plugins/base/pages/page-add"
+import { type NewPageArgs, pageAddedTo, withNewPage } from "../../../web/src/plugins/base/pages/page-add"
 import { delegatedDeclined } from "../../../web/src/plugins/base/utils/refusal"
 import { CORE_CATALOG, newStore } from "../../support"
 
@@ -79,4 +79,25 @@ test("page-update は、フィールドの誤りを detail で返す", () => {
   expect(store.actions.perform("@matomezu/base:page-update", { fields: { text: 1 } }, { page })).toMatchObject({
     detail: expect.stringMatching(/^fields\.text: /),
   })
+})
+
+test("プラグイン API の pageAddedTo は、足せないわけを declined だけの形で返す", () => {
+  expect(pageAddedTo(CORE_CATALOG, empty, { type: "@ex/none:none" }, ctx())).toEqual({
+    declined: "type: there is no page type @ex/none:none (pageTypes in actions)",
+  })
+})
+
+test("page-update は、紙・増やす向き・設定の誤りを detail で返す", () => {
+  const store = newStore()
+  const done = store.actions.perform("@matomezu/base:page-add", { type: MARKDOWN }, { book: "b1" })
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  const page = (done.result as { page: string }).page
+  const update = (args: Record<string, unknown>) => store.actions.perform("@matomezu/base:page-update", args, { page })
+  expect(update({ paper: "@ex/none:paper" })).toMatchObject({
+    detail: expect.stringMatching(/^paper: @ex\/none:paper /),
+  })
+  expect(update({ grows: "right" })).toMatchObject({
+    detail: `grows: right cannot be chosen for ${MARKDOWN} pages (grows of the page type in actions)`,
+  })
+  expect(update({ settings: { c: 1 } })).toMatchObject({ detail: `settings.c is not a setting of ${MARKDOWN} pages` })
 })
