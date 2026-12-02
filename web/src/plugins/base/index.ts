@@ -133,7 +133,7 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
-  LETTER_IMAGE_DIALOG,
+  IMAGE_VIEW_DIALOG,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
@@ -862,7 +862,7 @@ export const BASE = defineBuiltin(
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
       OUTBOX_LETTER_WRITE_DIALOG,
-      LETTER_IMAGE_DIALOG,
+      IMAGE_VIEW_DIALOG,
       PAGE_SETTINGS_DIALOG,
       BOOK_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
@@ -1293,7 +1293,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
-    "@matomezu/base:letter-image": typeof LETTER_IMAGE_DIALOG
+    "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG

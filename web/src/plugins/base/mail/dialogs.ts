@@ -8,6 +8,6 @@ export const OUTBOX_LETTER_WRITE_DIALOG = kit.defineDialogWith<{ addressee?: str
 })
 
 // 郵便に添えた画像を大きく見る（郵便の画像の並びの 1 枚を押すと開く）: 並び images の at 枚目から、前後へ送れる
-export const LETTER_IMAGE_DIALOG = kit.defineDialogWith<{ images: readonly string[]; at: number }>()({
-  id: "letter-image",
+export const IMAGE_VIEW_DIALOG = kit.defineDialogWith<{ images: readonly string[]; at: number }>()({
+  id: "image-view",
 })

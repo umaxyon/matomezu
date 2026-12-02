@@ -6,9 +6,9 @@ import { useAssetUrl } from "../assets/hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import styles from "./LetterImageDialog.module.css"
+import styles from "./ImageViewDialog.module.css"
 
-export function LetterImageDialog({ args, onClose }: DialogProps<{ images: readonly string[]; at: number }>) {
+export function ImageViewDialog({ args, onClose }: DialogProps<{ images: readonly string[]; at: number }>) {
   const t = useMessages(kit)
   const url = useAssetUrl()
   const [at, setAt] = useState(Math.min(Math.max(0, args.at), args.images.length - 1))
