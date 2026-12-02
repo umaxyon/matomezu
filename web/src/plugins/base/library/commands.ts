@@ -23,8 +23,7 @@ import {
   unreadableItemsIn,
 } from "../../../store/commands/def"
 import { BOOK_CREATE } from "../book-new/book-create"
-import { dropClashing, notRestored, whenRestored } from "../history"
-import { isRevertUnchanged } from "../history/restore"
+import { restoreSteps } from "../history"
 import { kit } from "../kit"
 import { type Workdesk, workdesksOf, workdesksReadsOf } from "../participant/workdesks"
 import { refusalMessage } from "../utils/refusal"
@@ -89,24 +88,10 @@ const ASKED_TITLE = "-"
 function restore(ctx: ScreenCommandContext, a: CommandActions, from: "undo" | "redo"): void {
   const to = from === "undo" ? "before" : "after"
   const steps = [...ctx.libraryHistory[from]].reverse()
-  // 新しい側から i 番目の書庫の履歴の段を置き直す（置き直しても何も変わらなければ動かして、次の書庫の履歴の段へ。常駐へ送ったなら、その答えで分ける）
-  const restoreAt = (i: number): void => {
-    const step = steps[i]
-    if (!step) return
-    whenRestored(a.perform(LIBRARY_REVERT.id, libraryRevertArgs(step, to)), result => {
-      if (result && !result.ok && !isRevertUnchanged(result)) {
-        notRestored(ctx, a, LIBRARY_HISTORY, from, result, { clash: kit.message("Clashes with other changes") })
-        if (result.reason === "refused")
-          dropClashing(a, LIBRARY_HISTORY, from, steps.slice(i + 1), s =>
-            tryPerformOf(a)(LIBRARY_REVERT.id, libraryRevertArgs(s, to)),
-          )
-        return
-      }
-      a.moveHistory(LIBRARY_HISTORY, from)
-      if (!result?.ok) restoreAt(i + 1)
-    })
-  }
-  restoreAt(0)
+  restoreSteps(ctx, a, LIBRARY_HISTORY, from, steps, {
+    perform: step => ({ done: a.perform(LIBRARY_REVERT.id, libraryRevertArgs(step, to)) }),
+    tries: s => tryPerformOf(a)(LIBRARY_REVERT.id, libraryRevertArgs(s, to)),
+  })
 }
 
 export const LIBRARY_UNDO = kit.defineScreenCommand({

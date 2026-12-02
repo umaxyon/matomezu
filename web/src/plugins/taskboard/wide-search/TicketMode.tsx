@@ -9,7 +9,6 @@ import {
   usePluginState,
   useRecords,
   useResetPluginState,
-  useSetPluginStateById,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
 import {
@@ -23,13 +22,13 @@ import {
 import { SHOWN_BOARD } from "../board"
 import { orderedProjects, PRIORITIES, shownProjects, VOLUMES } from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
-import { CONTENT_AREA_STATE, CONTROL_CENTER_SCREEN, PROJECTS_AREA } from "../control-center-ids"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { STORY } from "../story"
 import { PROJECT_BOARD_SHOWN, storiesOf, storyChoiceLabel } from "../story/shown"
 import { TICKET } from "../ticket"
 import { HISTORY } from "../ticket-history"
+import { useShowProjectsArea } from "../useShowProjectsArea"
 import { TICKET_FILTER } from "."
 import { FilterBanner } from "./FilterBanner"
 import { FilterChip } from "./FilterChip"
@@ -60,7 +59,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const allProjects = useRecords(PROJECT.id, { where: [] })
   const projects = orderedProjects(allProjects, [])
   const settings = useBoardSettings()
-  const setPluginStateById = useSetPluginStateById()
+  const showProjectsArea = useShowProjectsArea()
   const tickets = useRecords(TICKET.id, { where: [] })
   const stories = useRecords(STORY.id, { where: [] })
   const [failed, setFailed] = useState(false)
@@ -134,7 +133,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: 絞りが有効になったときだけ見る
   useEffect(() => {
     if (active && !wasActive.current) {
-      setPluginStateById(CONTENT_AREA_STATE, PROJECTS_AREA, { screenDef: CONTROL_CENTER_SCREEN })
+      showProjectsArea()
       updateShownBoards(now => {
         const next = { ...now }
         for (const id of allProjects.map(p => p.id)) if (next[id]?.kind !== "story") next[id] = PROJECT_BOARD_SHOWN
@@ -142,7 +141,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
       })
     }
     wasActive.current = active
-  }, [active, setPluginStateById])
+  }, [active, showProjectsArea])
   // 絞りに合うチケットのプロジェクトと、選びで指したプロジェクトは、出すタスクボードに足す（利用者の設定。絞りを外しても戻さない）
   const missing = [...new Set([...f.projects, ...matched.map(tk => tk.project)])].filter(
     id => allProjects.some(p => p.id === id && !p.closed) && !shownIds.includes(id),

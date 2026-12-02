@@ -1,5 +1,7 @@
 // 紙を急ぎ目になめらかにずらす: ずらす量 (dx, dy) を GLIDE_MS かけて、コマごとに少しずつずらす（始めは速く、終わりはゆっくり）。
 // 動きを減らす設定（prefers-reduced-motion）なら 1 度にずらす。動いている間にまた呼ぶか、ホイールを回すかポインタを押すと、前の動きはそこで止める
+import { reducedMotion } from "./reduced-motion"
+
 const GLIDE_MS = 180
 
 // コマを待つ口と今の時刻（テストでは差し替える）
@@ -12,7 +14,7 @@ export interface GlideClock {
 const browserClock: GlideClock = {
   frame: step => requestAnimationFrame(step),
   now: () => performance.now(),
-  still: () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+  still: reducedMotion,
 }
 
 let running: (() => void) | null = null // 動いているずらしを止める関数
