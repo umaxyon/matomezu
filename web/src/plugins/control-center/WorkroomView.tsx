@@ -4,10 +4,10 @@
 // 空室なら、名前と（空室）と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../plugin-api/ui"
 import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../base"
-import { CrownIcon, Elapsed, IconButton, Panel, Tip, useWorkroomActions } from "../base/ui"
+import { CrownIcon, Elapsed, IconButton, Panel, Tip, TrashIcon, useWorkroomActions } from "../base/ui"
 import { Bird } from "./Bird"
 import { type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
-import { ClearIcon, LeaveIcon, TrashIcon } from "./icons"
+import { ClearIcon, LeaveIcon } from "./icons"
 import { kit } from "./kit"
 import { lastAccessOf } from "./rows"
 import { PICKED_DETAIL, WORKROOM_COLUMNS } from "./slots"

@@ -1,6 +1,7 @@
 // ストーリーの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: プロジェクトのストーリーの並び・チケットのストーリー・選びの文字・
-// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印。
+// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印・ストーリーの様子。
 // 消したストーリーやほかのプロジェクトのストーリーを指しているチケットは書き換えず、ここで「ストーリー無し」と読み替える（チケットの番号の見せ方は ticket/story-label）
+import { inDoneLane, inWorkingLane } from "../project"
 import { type Story, storyLabel } from "./story"
 
 // プロジェクト project のストーリーを、番号の順に
@@ -56,4 +57,23 @@ export function progressOf(
   return doneLane === undefined
     ? { all: tickets.length }
     : { all: tickets.length, done: tickets.filter(t => t.lane === doneLane).length }
+}
+
+type LanesOf = { doneLane?: string | undefined; lanes: readonly { kind: string; id?: string; working?: true }[] }
+
+// ストーリーの様子: 閉じた・進行中（チケットが 1 枚でも作業中のレーンか完了のレーンにある）・開始前（ほか。チケットが無いときも）
+export type StoryState = "not-started" | "in-progress" | "closed"
+export function storyStateOf(story: Story, tickets: readonly { lane: string }[], project: LanesOf): StoryState {
+  if (story.closed) return "closed"
+  return tickets.some(t => inWorkingLane(project, t.lane) || inDoneLane(project, t.lane))
+    ? "in-progress"
+    : "not-started"
+}
+
+// 画面から閉じられるか（［終了させる］を出すか）: 閉じていず、チケットが 1 枚以上あって全部が完了のレーンにある。
+// 完了のレーンが無いプロジェクトでは、全部が完了かを決められないので、閉じていなければいつも
+export function finishable(story: Story, tickets: readonly { lane: string }[], project: LanesOf): boolean {
+  if (story.closed) return false
+  if (project.doneLane === undefined) return true
+  return tickets.length > 0 && tickets.every(t => inDoneLane(project, t.lane))
 }
