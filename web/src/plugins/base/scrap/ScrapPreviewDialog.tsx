@@ -12,7 +12,15 @@ import type { DialogProps } from "../../../ui/plugin"
 import { usePluginState, useResetPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useRecord } from "../../../ui/record-hooks"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
-import { useActions, useAllowedOn, usePage, useReadStage, useStageViewSize } from "../../../ui/view-hooks"
+import {
+  useActions,
+  useAllowed,
+  useAllowedOn,
+  usePage,
+  usePerform,
+  useReadStage,
+  useStageViewSize,
+} from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
@@ -41,7 +49,7 @@ export function ScrapPreviewDialog({ args, onClose }: DialogProps<ScrapPreviewAr
   return args.places ? (
     <PlaceDialog scrap={scrap} onClose={onClose} />
   ) : (
-    <LookDialog record={args.record} library={args.library} scrap={scrap} onClose={onClose} />
+    <LookDialog record={args.record} scrap={scrap} onClose={onClose} />
   )
 }
 
@@ -73,6 +81,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
   const readStage = useReadStage()
   const backToLibrary = useBackToLibrary()
   const actions = useActions()
+  const perform = usePerform()
   const frame = useScrapFrame()
   const canPlace = useCanPlace()
   const page = usePage()
@@ -104,7 +113,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
   }
   const backToScreen = () => {
     restoreView()
-    if (shown) backToLibrary(shown.library)
+    backToLibrary()
     reset()
     onClose()
   }
@@ -120,10 +129,11 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
     onClose()
   }
   const grows = page !== NO_PAGE && canGrow(catalog, page.type)
+  const updatable = useAllowed(PAGE_UPDATE.id, page === NO_PAGE ? undefined : { page: page.id }).ok
   const growing = page !== NO_PAGE && page.grows !== undefined
   const toggleGrows = () => {
     if (page === NO_PAGE) return
-    const done = actions.perform(PAGE_UPDATE.id, { grows: !growing }, { page: page.id })
+    const done = perform(PAGE_UPDATE.id, { grows: !growing }, { page: page.id })
     if (!done.ok)
       actions.showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Variable page")) })
   }
@@ -135,7 +145,13 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
       aside={
         grows ? (
           <label className={styles.grows}>
-            <input type="checkbox" checked={growing} onChange={toggleGrows} data-scrap-preview-grows />
+            <input
+              type="checkbox"
+              checked={growing}
+              disabled={!updatable}
+              onChange={toggleGrows}
+              data-scrap-preview-grows
+            />
             {t("Variable page")}
           </label>
         ) : undefined
@@ -154,17 +170,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
 }
 
 // 書庫のスクリーンで開く、見るだけのダイアログ
-function LookDialog({
-  record,
-  library,
-  scrap,
-  onClose,
-}: {
-  record: string
-  library: string
-  scrap: Scrap | null
-  onClose: () => void
-}) {
+function LookDialog({ record, scrap, onClose }: { record: string; scrap: Scrap | null; onClose: () => void }) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const openPage = useOpenPageInUpperRow()
@@ -175,7 +181,7 @@ function LookDialog({
   const [asking, setAsking] = useState(false)
   const openOriginal = () => {
     if (!scrap || outermost === null) return
-    openPage(library, outermost, scrap.page)
+    openPage(outermost, scrap.page)
     onClose()
   }
   const remove = () => {
