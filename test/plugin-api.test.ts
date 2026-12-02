@@ -160,6 +160,7 @@ test("matomezu が出す名前", () => {
     "SCRAP_AREA_AI",
     "SCRAP_SCALE_MAX",
     "SCRAP_SCALE_TOO_SMALL",
+    "SCREEN_TOGGLE",
     "SENT_TO_HOST",
     "SOFT_BREAK",
     "STRETCH_BOTH",

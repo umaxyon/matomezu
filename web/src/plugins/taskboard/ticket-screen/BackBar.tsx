@@ -4,8 +4,8 @@
 // チケットを 2 枚並べている（コントロールセンターが隠れている）間は、「広げる」の右に巣箱も出す（2 枚とも閉じて、コントロールセンターへ戻る）。
 // 左の枠を畳んでいる間（folded）は、細い列に収まるよう、戻るを絵だけにして、縦棒を外し、2 つを縦に並べる
 import { useBrowserBack, useMessages, useScreens, useUiCatalog } from "../../../plugin-api/ui"
+import { SCREEN_TOGGLE } from "../../base"
 import { IconButton, useScreenSplit, useShowControlCenter } from "../../base/ui"
-import { BIRDHOUSE_COMMAND } from "../control-center-ids"
 import { BackIcon, CloseRightIcon, ExpandIcon } from "../icons"
 import { kit } from "../kit"
 import { TICKET_SCREEN } from "."
@@ -16,7 +16,7 @@ export function BackBar({ folded = false }: { folded?: boolean }) {
   const { canGoBack, goBack } = useBrowserBack()
   const { close } = useScreens()
   const showCenter = useShowControlCenter()
-  const icon = useUiCatalog().commandIcons.get(BIRDHOUSE_COMMAND)
+  const icon = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const split = useScreenSplit()
   const toCenter = () => {
     close()

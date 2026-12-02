@@ -353,6 +353,7 @@ import {
   USER_EMOJI_SET,
   USER_TEXT_COLORS,
 } from "./text"
+
 import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
 import { HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
@@ -624,6 +625,8 @@ export {
 
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
+// 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
+export { SCREEN_TOGGLE } from "./window"
 
 export const BASE = defineBuiltin(
   kit.plugin({
