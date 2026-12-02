@@ -3,8 +3,11 @@
 // ほかのホストから届いた頼みは、しおりとダイアログに出て、断ると消える。ペアリングしたホストの行には、相手のアバターを丸く描く（無ければ人の絵）。つながらないホストは、見出しの片付けのアイコンのダイアログで選んでまとめて解く。
 // ホストの詳しい所は、届いた指示を 1 行に並べ、フッタフレームに収まらないときは中をスクロールして、最後の行（プラグインメッセージの許可）を切らない。
 // 常駐どうしの受け入れは Go のテストが確かめる
-import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
+import { userPerform } from "./helpers/ai"
 import { openSettings, settingsDialog } from "./helpers/settings"
+import { storedRecordTable } from "./helpers/stored"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const NOW = "2026-11-23T00:00:00.000Z"
 
@@ -43,24 +46,19 @@ test("待ち受けアドレスを手で入れて頼み、届かなければ「�
 
 test("ほかのホストから届いた頼みはしおりに出て、ダイアログで断ると消える", { tag: "@net" }, async ({ page }) => {
   await connectHosts(page)
-  await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/network:pairing-request-add",
-          args: {
-            hostId: "c".repeat(64),
-            name: "masa-mac",
-            userName: "masa",
-            addr: "192.168.11.30:7240",
-            code: "482913",
-          },
-          lang: "ja",
-          now: NOW,
-        },
-      ],
+  await userPerform(
+    page,
+    "@matomezu/network:pairing-request-add",
+    {
+      hostId: "c".repeat(64),
+      name: "masa-mac",
+      userName: "masa",
+      addr: "192.168.11.30:7240",
+      code: "482913",
     },
-  })
+    undefined,
+    { lang: "ja", now: NOW },
+  )
   const bookmark = page.getByRole("button", { name: "ほかのホストからつなぐ頼みが届きました" })
   await bookmark.click()
   const dialog = page.getByRole("dialog", { name: "ほかのホストからつなぐ頼みが届きました" })
@@ -74,23 +72,18 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   tag: "@net",
 }, async ({ page }) => {
   await connectHosts(page)
-  await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/network:paired-host-add",
-          args: {
-            hostId: "a1c9".repeat(16),
-            name: "win-lan",
-            userName: "taro",
-            addr: "192.168.11.20:7240",
-          },
-          lang: "ja",
-          now: NOW,
-        },
-      ],
+  await userPerform(
+    page,
+    "@matomezu/network:paired-host-add",
+    {
+      hostId: "a1c9".repeat(16),
+      name: "win-lan",
+      userName: "taro",
+      addr: "192.168.11.20:7240",
     },
-  })
+    undefined,
+    { lang: "ja", now: NOW },
+  )
   // 頼みとして受けるは常駐の記録に残り、読み直しても替わったまま
   await page.getByRole("button", { name: /^つながっていない ?taro$/ }).click()
   await page.getByRole("radio", { name: "ユーザーの指示: あなたの指示と同じに扱う" }).click({ force: true }) // 押してもすぐは替わらない（確かめのダイアログが先）ので check でなく click
@@ -131,18 +124,13 @@ test("つながらないホストを片付けるダイアログは、7 日より
   // つながっていないホストが無いうちは、片付けのアイコンは出ない
   await expect(page.getByRole("button", { name: "つながらないホストを片付ける" })).toBeHidden()
   const add = (hostId: string, userName: string, now: string) =>
-    page.request.post("/api/perform", {
-      data: {
-        actions: [
-          {
-            action: "@matomezu/network:paired-host-add",
-            args: { hostId, name: "box", userName: userName, addr: "192.0.2.1:7240" },
-            lang: "ja",
-            now,
-          },
-        ],
-      },
-    })
+    userPerform(
+      page,
+      "@matomezu/network:paired-host-add",
+      { hostId, name: "box", userName: userName, addr: "192.0.2.1:7240" },
+      undefined,
+      { lang: "ja", now },
+    )
   await add("a1c9".repeat(16), "old", "2026-11-01T00:00:00.000Z")
   await add("b2d8".repeat(16), "new", new Date().toISOString())
   await page.getByRole("button", { name: "つながらないホストを片付ける" }).click()
@@ -166,34 +154,23 @@ test("ペアリングしたホストの行に、常駐が受けた相手のア�
     ),
   })
   const { asset } = (await put.json()) as { asset: string }
-  await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/network:paired-host-add",
-          args: { hostId: "a1c9".repeat(16), name: "win-lan", userName: "taro", addr: "" },
-          lang: "ja",
-          now: NOW,
-        },
-      ],
-    },
-  })
-  const body = await (await page.request.get("/api/data")).json()
-  const id = Object.keys(body.records?.["@matomezu/network:paired-host"] ?? {})[0]
+  await userPerform(
+    page,
+    "@matomezu/network:paired-host-add",
+    { hostId: "a1c9".repeat(16), name: "win-lan", userName: "taro", addr: "" },
+    undefined,
+    { lang: "ja", now: NOW },
+  )
+  const id = Object.keys(await storedRecordTable(page.request, "@matomezu/network:paired-host"))[0]
   const row = page.getByRole("button", { name: /^つながっていない ?taro$/ })
   await expect(row.locator("img")).toHaveCount(0)
-  await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/network:paired-host-connected-mark",
-          args: { avatar: asset },
-          on: { record: id },
-          lang: "ja",
-        },
-      ],
-    },
-  })
+  await userPerform(
+    page,
+    "@matomezu/network:paired-host-connected-mark",
+    { avatar: asset },
+    { record: id },
+    { lang: "ja" },
+  )
   await expect(row.locator(`img[src='api/assets/${asset}']`)).toHaveCount(1)
 })
 
@@ -201,23 +178,18 @@ test("ホストの詳しい所は、届いた指示を 1 行に並べ、収ま�
   tag: "@net",
 }, async ({ page }) => {
   await connectHosts(page)
-  await page.request.post("/api/perform", {
-    data: {
-      actions: [
-        {
-          action: "@matomezu/network:paired-host-add",
-          args: {
-            hostId: "a1c9".repeat(16),
-            name: "teshimamasanobunoMacBook-Air.local",
-            userName: "mac_uma",
-            addr: "192.168.11.20:7240",
-          },
-          lang: "ja",
-          now: NOW,
-        },
-      ],
+  await userPerform(
+    page,
+    "@matomezu/network:paired-host-add",
+    {
+      hostId: "a1c9".repeat(16),
+      name: "teshimamasanobunoMacBook-Air.local",
+      userName: "mac_uma",
+      addr: "192.168.11.20:7240",
     },
-  })
+    undefined,
+    { lang: "ja", now: NOW },
+  )
   await page.getByRole("button", { name: /^つながっていない ?mac_uma$/ }).click()
   const head = page.getByText(/から届いた指示:$/)
   const allow = page.getByText("プラグインメッセージを許可する:")

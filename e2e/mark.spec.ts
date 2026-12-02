@@ -1,8 +1,9 @@
-import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { joinedAiIn } from "./helpers/ai"
 import { addList, addRow } from "./helpers/list"
 import { pointOut } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 const right = (box: { x: number; width: number } | null) => (box ? box.x + box.width : Number.NaN)
 
@@ -11,7 +12,7 @@ test("箱の右クリックの「AIに伝える」のスタンドの「示す」
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await pointOut(page, box)
@@ -38,7 +39,7 @@ test("1 つの箱のマークは 1 つで、別の送り先で示すと置き換
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await joinedAiIn(page, "梟の部屋", "fukurou")
@@ -66,7 +67,7 @@ test("箱の上の辺が画面の外に出ると、鳥はマークポインタ�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 900, height: 560 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   await pointOut(page, items(page).filter({ hasText: "一" }))
   const bird = page.getByRole("button", { name: "e2eへのマーク", exact: true })
@@ -94,7 +95,7 @@ test("リストの中のスクロールで行の上の辺が隠れると、鳥�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 560, height: 480 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = await addList(page, "多い")
   for (const n of [1, 2, 3, 4, 5]) await addRow(page, list, `行 ${n}`)
   const rows = list.locator("ul").locator("..")

@@ -1,6 +1,7 @@
 // スライドのバインダのページ一覧（ステージの左の縦の列）: サムネイルを並べ、押して開く・ドラッグで並べ替え・右クリックで ここに追加・複製・削除（確認つき）。ページタブには、バインダが 1 つのタブで出る
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
+import { openFirstBook } from "./helpers/url"
 
 const page3 = (id: string, title: string) =>
   withSlide(testPage(SLIDE, id, { title, paper: "@matomezu/base:ratio-16x9" }), [
@@ -26,7 +27,7 @@ test.use({
 test("ページ一覧はサムネイルを縦に並べ、ページタブにはバインダが 1 つのタブで出る。押したページが開く", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const list = page.locator("[data-page-list]")
   await expect(list).toBeVisible()
   await expect(page.getByRole("tab")).toHaveText(["スライド"])
@@ -40,7 +41,7 @@ test("ページ一覧はサムネイルを縦に並べ、ページタブには�
 })
 
 test("サムネイルをドラッグして並べ替える", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const pages = page.locator("[data-page-list] [data-page]")
   await expect(pages).toHaveCount(3)
   const from = (await pages.nth(0).boundingBox())!
@@ -54,7 +55,7 @@ test("サムネイルをドラッグして並べ替える", async ({ page }) => 
 })
 
 test("右クリックで、ここに追加・複製・削除ができる（削除は確認つき）", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const pages = page.locator("[data-page-list] [data-page]")
   await pages.nth(0).locator("button").click({ button: "right" })
   await page.getByRole("menuitem", { name: "ここに追加" }).click()
@@ -82,7 +83,7 @@ test.describe("ロック中のページ", () => {
   })
 
   test("ロック中のページには鍵の印が付き、右クリックの削除は灰色になる（複製は押せる）", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const pages = page.locator("[data-page-list] [data-page]")
     await expect(pages.nth(1).getByRole("img", { name: "ロック中" })).toBeVisible()
     await expect(pages.nth(0).getByRole("img", { name: "ロック中" })).toHaveCount(0)
@@ -108,7 +109,7 @@ test.describe("空のバインダ", () => {
   })
 
   test("ページ一覧の＋で、ダイアログ無しで「（無題）」のページを足せる", async ({ page }) => {
-    await page.goto(BOOK_SCREEN_URL)
+    await openFirstBook(page)
     const pages = page.locator("[data-page-list] [data-page]")
     await expect(pages).toHaveCount(0)
     await page.getByRole("navigation", { name: "ページ一覧" }).getByRole("button", { name: "ページを足す" }).click()
@@ -120,7 +121,7 @@ test.describe("空のバインダ", () => {
 test("スライドのタブの右クリックの「設定…」で紙のサイズを変えると、全部のサムネイルの形が変わる。「削除…」で確かめてから、スライドごと消える", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const thumbs = page.locator("[data-page-list] [data-page] button")
   await expect(thumbs).toHaveCount(3)
   const ratios = () =>

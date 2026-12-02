@@ -1,7 +1,8 @@
 // ツリーとディレクトリ構成図の背景の印刷: ブックの設定に「背景の印刷」が出て、「必ず」にすると背景だけの印刷区画も印刷プレビューに並ぶ
 import { DIR, TREE, testBook, testPage, withSlide } from "../test/lineup"
-import { BOOK_SCREEN_URL, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 const farEllipse = {
   id: "far",
@@ -48,7 +49,7 @@ for (const [name, make] of [
   test.describe(`${name}: 必ず`, () => {
     test.use({ books: [make("always")] })
     test("背景だけの印刷区画も印刷プレビューに並ぶ", async ({ page }) => {
-      await page.goto(BOOK_SCREEN_URL)
+      await openFirstBook(page)
       await pickFromMenu(page, "印刷プレビュー")
       expect(await page.locator("[data-sheet]").count()).toBeGreaterThan(1)
     })
@@ -57,7 +58,7 @@ for (const [name, make] of [
   test.describe(`${name}: 中身があれば`, () => {
     test.use({ books: [make()] })
     test("背景だけの印刷区画は並ばない", async ({ page }) => {
-      await page.goto(BOOK_SCREEN_URL)
+      await openFirstBook(page)
       await pickFromMenu(page, "印刷プレビュー")
       await expect(page.locator("[data-sheet]")).toHaveCount(1)
     })

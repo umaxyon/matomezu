@@ -1,33 +1,22 @@
 // スクリーンの動き: 窓いっぱいに開くブックスクリーンは、ほかのスクリーンの上を右から滑り込む（後ろの物は動かない）。
 // 「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る
-import { BOOK_SCREEN_URL, CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
-import { motionAt, passesMidway, track } from "./helpers/motion"
+import { animationsDone, motionAt, passesMidway, track } from "./helpers/motion"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
+import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 const BOOK = "[data-over]:not([data-leaving])"
 const PLAIN = "section [data-top]"
 
-// スクリーンの動きが止まるまで待つ（郵便を送ると流れるマーキー（role="status"）は、スクリーンの動きと関わらないので待たない）
-const settled = (page: Page) =>
-  expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter(a => a.playState === "running")
-            .filter(a => !((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[role="status"]'))
-            .length,
-      ),
-    )
-    .toBe(0)
+// 郵便を送ると流れるマーキー。スクリーンの動きと関わらないので、スクリーンの動きが止まるのを待つときは待たない
+const MARQUEE = '[role="status"]'
 
 test("「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
-  await settled(page)
+  await openFirstBook(page)
+  await animationsDone(page, MARQUEE)
   const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const menu = await fromMenu(page, "画面を分割")
   const [motion] = await Promise.all([track(page, { book: BOOK, plain: PLAIN }), menu.click()])
@@ -50,7 +39,7 @@ test("書庫のスクリーンからブックを開くと、ブックスクリ�
   await openLibraryScreen(page)
   const library = page.getByRole("list", { name: "書庫 の中身" })
   await expect(library).toBeVisible()
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   const width = await page.evaluate(() => innerWidth)
   const [motion] = await Promise.all([
     track(page, { book: BOOK, center: "section[data-held]" }),
@@ -59,7 +48,7 @@ test("書庫のスクリーンからブックを開くと、ブックスクリ�
   expect(passesMidway(motion, "book", "transform", b => b.left > 10 && b.left < width - 10)).toBe(true)
   // 滑り込む間、後ろ（コントロールセンターの側）は左に寄ったまま
   for (const f of motion.frames) if (f.book && f.book.left > 10 && f.center) expect(f.center.left).toBe(0)
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   await expect(library).toBeHidden()
 
   const [out] = await Promise.all([
@@ -67,7 +56,7 @@ test("書庫のスクリーンからブックを開くと、ブックスクリ�
     page.locator("[data-footer-close]").locator("visible=true").click(),
   ])
   expect(passesMidway(out, "leaving", "book-leave", l => l.left > 10 && l.left < width - 10)).toBe(true)
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   await expect(library).toBeVisible()
 })
 
@@ -84,7 +73,7 @@ test("窓いっぱいの書庫のスクリーンでは、ブックとページ�
   await expect(page.locator("[data-footer-close]").locator("visible=true")).toHaveCount(1)
 
   // 「画面を分割」の下の段の書庫では出さない（ダブルクリックで上の段に開く）
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await pickFromMenu(page, "画面を分割")
   const below = page.getByRole("list", { name: "書庫 の中身" })
   await below.getByRole("button", { name: "残課題" }).click()
@@ -134,11 +123,11 @@ test("ブックスクリーンの下の段の郵便箱を閉じると、郵便�
     .click()
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   // フッタの封筒で、下の段に郵便箱を出す
   await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   const height = await page.evaluate(() => innerHeight)
   const [{ frames }] = await Promise.all([
     track(page, {
@@ -175,10 +164,10 @@ async function bookOverMailbox(page: Page, titles: readonly string[]) {
     .click()
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   await pickFromMenu(page, "郵便箱")
   await expect(panes).toHaveCount(1)
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   return panes
 }
 
@@ -209,12 +198,12 @@ test("下の段の郵便箱から別のブックを開き、郵便箱を閉じ�
     .first()
     .click()
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   await page.getByRole("button", { name: "郵便箱を閉じる" }).filter({ visible: true }).click()
   await expect(panes).toHaveCount(0)
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   await page.getByRole("button", { name: "スクリーンを閉じる" }).filter({ visible: true }).first().click()
-  await settled(page)
+  await animationsDone(page, MARQUEE)
   await expect(page.locator(BOOK)).toHaveCount(0)
   await expect(
     page.getByRole("button", { name: "プロジェクト", exact: true }).filter({ visible: true }).first(),

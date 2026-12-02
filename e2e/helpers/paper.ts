@@ -6,7 +6,8 @@ import { stillBox } from "./motion"
 
 export const paper = (page: Page) => page.getByRole("img", { name: "紙" })
 
-export const items = (page: Page) => page.locator("[data-item]")
+// 紙に置いた物（scope の中の物）
+export const items = (scope: Page | Locator) => scope.locator("[data-item]")
 
 // e2e が既定で置く見本のブック（test/sample-books.ts）の図面のページの、A4 横の紙の幅
 const A4_LANDSCAPE_WIDTH = 1123

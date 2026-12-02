@@ -1,13 +1,15 @@
 // 画面の履歴: 置いた箱を Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直す。フッタメニューの元に戻す・やり直すのボタンも同じで、押してもフッタメニューは下がらない。
 // 画面に見えた AI の変更は、画面の履歴に届いた順の位置で入り、新しい方から戻る
-import { pageIn } from "./books"
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { pageIn } from "./helpers/books"
 import { footerMenuTool } from "./helpers/footer-menu"
 import { addFromTabs, newBook } from "./helpers/new-book"
 import { addBox, items } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 test("置いた箱を Ctrl+Z で元に戻すと消え、Ctrl+Shift+Z と Ctrl+Y でやり直すと戻る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "戻す箱")
   await expect(items(page)).toHaveCount(1)
   await page.keyboard.press("ControlOrMeta+z")
@@ -23,7 +25,7 @@ test("置いた箱を Ctrl+Z で元に戻すと消え、Ctrl+Shift+Z と Ctrl+Y 
 test("フッタメニューの元に戻す・やり直すのボタンで戻し、やり直せる。押してもフッタメニューは下がらず、続けて押せる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addBox(page, 200, 150, "1")
   await addBox(page, 200, 150, "2")
   await expect(items(page)).toHaveCount(2)
@@ -43,7 +45,7 @@ test("フッタメニューの元に戻す・やり直すのボタンで戻し�
 test("ツリーで＋で足して書いた節は、1 回の Ctrl+Z で消える。あとで書き直したのは、書き直しだけが 1 つの画面の履歴の段", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
   await add.getByRole("button", { name: "作る" }).click()
@@ -68,7 +70,7 @@ test("ツリーで＋で足して書いた節は、1 回の Ctrl+Z で消える�
 test("ページタブをドラッグして並べ替えられ、元に戻すで元の並びに、やり直すで動かした並びになる。タブの外で離すと動かさない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await addFromTabs(page)
   const dialog = page.getByRole("dialog", { name: /^新しい/ })
   await page.keyboard.press("Enter")
@@ -101,7 +103,7 @@ test("ページタブをドラッグして並べ替えられ、元に戻すで�
 // 窓をカレントスクリーンにし、AI が見る今のブックとページ（AI の口で読む）
 async function aiReady(page: Page) {
   const ai = await joinedAiAuth()
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())

@@ -1,13 +1,14 @@
 // 書庫のスクリーン: 「画面を分割」で、ブックスクリーンを左右に分けつつ窓の下半分に書庫のスクリーンを出し、選んだブックを右の空のステージに開く。
 // 選ばずに閉じる・書庫のスクリーンの外を押すと、空のステージも閉じて分割をやめる。ブラウザの戻る 1 回で、分ける前に戻る。窓が低いときは書庫のスクリーンだけを窓いっぱいに出す。
-import { BOOK_SCREEN_URL, bookScreenUrl, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 const library = (page: Page) => page.getByRole("list", { name: "書庫 の中身" })
 const stageNames = (page: Page) => page.locator('[data-book-name] button[aria-haspopup="menu"]').locator("visible=true")
 
 async function split(page: Page) {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await pickFromMenu(page, "画面を分割")
   await expect(library(page)).toBeVisible()
@@ -57,7 +58,7 @@ test("ブラウザの戻る 1 回で、分ける前に戻る", async ({ page }) 
 
 test("窓が低いときは、書庫のスクリーンだけを窓いっぱいに出し、選ぶと右のステージに開く", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await pickFromMenu(page, "画面を分割")
   await expect(library(page)).toBeVisible()
