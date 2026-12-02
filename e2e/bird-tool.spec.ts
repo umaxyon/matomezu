@@ -79,3 +79,55 @@ test("鳥の道具の間も、ホイールは下のリストの行の並びを�
   await expect.poll(() => rows.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
   expect(await paper.boundingBox()).toEqual(before)
 })
+
+test("鳥の道具で押したまま動かすと四角で囲み、全部入った物（入れ子なら一番外の物だけ）に付けるスタンドが出る。物の上から引き始めてもよい", async ({
+  page,
+}) => {
+  const ai = await joinedAiAuth()
+  await page.goto(BOOK_SCREEN_URL)
+  await addBox(page, 200, 150, "一")
+  await addBox(page, 420, 150, "二")
+  await addBox(page, 200, 400, "三")
+  await addBox(page, 450, 600, "四")
+  const at = await onPaper(page, 800, 800)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await pickTool(page, "鳥ツール")
+
+  // 「一」の上から「二」の右下まで囲む（「三」は入らない）
+  const one = (await items(page).filter({ hasText: "一" }).boundingBox())!
+  const two = (await items(page).filter({ hasText: "二" }).boundingBox())!
+  await page.mouse.move(one.x - 10, one.y - 10)
+  await page.mouse.down()
+  await page.mouse.move(two.x + two.width + 10, two.y + two.height + 10, { steps: 8 })
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(2)
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("この二つ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+
+  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as { page: string }
+  const read = (await (await page.request.get(`/api/ai/pages/${view.page}`, { headers: ai })).json()) as {
+    annotations: { anchors: string[] }[]
+    page: { items: { id: string }[] }
+  }
+  const idOf = (text: string) => read.page.items.find(i => JSON.stringify(i).includes(text))?.id
+  expect([...(read.annotations[0]?.anchors ?? [])].sort()).toEqual([idOf("一"), idOf("二")].sort())
+
+  // 物（「三」）の上から引き始めても、押した物を選ばずに囲む（「三」は全部は入らないので付かない）
+  const three = (await items(page).filter({ hasText: "三" }).boundingBox())!
+  const four = (await items(page).filter({ hasText: "四" }).boundingBox())!
+  await page.mouse.move(three.x + three.width - 3, three.y + three.height - 3)
+  await page.mouse.down()
+  await page.mouse.move(four.x + four.width + 10, four.y + four.height + 10, { steps: 8 })
+  await expect(page.locator("[data-anchor-frame]")).toHaveCount(1)
+  await page.mouse.up()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("四だけ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const again = (await (await page.request.get(`/api/ai/pages/${view.page}`, { headers: ai })).json()) as {
+    annotations: { anchors: string[] }[]
+  }
+  expect(again.annotations[1]?.anchors).toEqual([idOf("四")])
+})
