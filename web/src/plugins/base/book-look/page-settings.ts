@@ -1,8 +1,8 @@
 // ページの設定の項目を当てる（page-update と pages-update が使う）
-import { settingsFromArgs, withSettings } from "../../../core/book"
+import { withSettings } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ItemPage } from "../../../core/placed"
-import { settingsPatchOf } from "../book-settings"
+import { settingsFromArgs, settingsPatchOf } from "../book-settings"
 import { PAGE_PAPER_COLOR } from "./look"
 
 // ページ page に、ページの設定の項目 settings（そのタイプが選んだ項目だけ。null は消す）を当てたページ。形に合わない・選んでいない項目があれば null。紙の色は小文字にそろえる

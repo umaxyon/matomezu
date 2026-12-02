@@ -14,7 +14,6 @@ import {
   ownTitlesOf,
   pagesIn,
   putPage,
-  settingsFromArgs,
   withSettings,
 } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -23,7 +22,7 @@ import { freeTitle } from "../../../core/entries"
 import { translate } from "../../../core/i18n/i18n"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
-import { settingsArgs, settingsPatchOf, settleBook } from "../book-settings"
+import { settingsArgs, settingsFromArgs, settingsPatchOf, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { growsValue } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"

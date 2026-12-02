@@ -2,7 +2,7 @@
 // 変えた項目だけを、項目の id ごとの値（消すなら RESET_SETTING）にして下書きに重ね、アクション book-update・page-update の settings には args（消すなら null）を渡す
 
 import { useState } from "react"
-import { RESET_SETTING, settingsToArgs, withSettings } from "../../../core/book"
+import { RESET_SETTING, withSettings } from "../../../core/book"
 import { NOT_SET } from "../../../core/def/setting"
 import type { Book, Page } from "../../../core/schema/book"
 import { NO_PAGE } from "../../../core/stage"
@@ -11,7 +11,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { helpOf } from "../settings/SettingRow"
-import { outermostSettingDefs, ownSettings, settingDefs } from "."
+import { outermostSettingDefs, ownSettings, settingDefs, settingsToArgs } from "."
 
 // 変えた項目（項目の id → 値。消すなら RESET_SETTING）
 export type SettingsPatch = Readonly<Record<string, unknown>>
