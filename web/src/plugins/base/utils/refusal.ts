@@ -1,7 +1,7 @@
 // 断りの文言: アクションが断った結果を、利用者に伝える文言の鍵にする
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { TITLE_TAKEN } from "../../../core/entries"
+import { TITLE_TAKEN } from "../../../core/entry-titles"
 
 // 認可ステップが止めたならそのステップの名前、ほかの理由なら fallback（呼ぶ側がその操作で断られるわけを言う文言）
 export function refusalMessage(

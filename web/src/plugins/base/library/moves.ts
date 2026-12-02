@@ -3,18 +3,8 @@
 // 持てる種類か・中に在るか・名前の空け方は core の決まりを呼ぶ。名前の重なりを断る事・タイプごとのほかの決まり・ロックは、ここでは見ない
 
 import type { CoreCatalog } from "../../../core/core-catalog"
-import {
-  canHold,
-  freeTitle,
-  inBackyard,
-  isWithin,
-  type MoveRefusal,
-  type Naming,
-  placeOf,
-  removedEntry,
-  titleOf,
-  titlesIn,
-} from "../../../core/entries"
+import { canHold, inBackyard, isWithin, type MoveRefusal, placeOf, removedEntry } from "../../../core/entries"
+import { freeTitle, type Naming, titleOf, titlesIn } from "../../../core/entry-titles"
 import {
   type AnyEntryRef,
   type BinderFolder,

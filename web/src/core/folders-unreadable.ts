@@ -1,5 +1,5 @@
 // 置き場所から読んだままの行から、読めない物のフォルダとその中の物を外し（outsideUnreadable）、残りからブックの本文を組む（rawBooksOf）。
-// 書庫を整える（読めない物のフォルダへ移す・戻す）のは core/unreadable.ts
+// 書庫を整える（読めない物のフォルダへ移す・戻す）のは core/library-settle.ts
 
 import { BROKEN, isBookRole, isUnreadableRole, type UnreadableRef, UnreadableRefSchema } from "./folders"
 import { type Kept, sameParts } from "./folders-books"

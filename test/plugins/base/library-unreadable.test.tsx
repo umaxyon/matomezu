@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { HOME_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
-import { PURGED } from "../../../web/src/core/unreadable"
+import { PURGED } from "../../../web/src/core/library-settle"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { SHOW_UNREADABLE_FOLDER } from "../../../web/src/plugins/base/library/show-unreadable"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"

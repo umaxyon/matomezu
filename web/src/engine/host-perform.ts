@@ -3,7 +3,8 @@
 
 import { type Actor, actorOfWire, isAI, type WireActor, workroomOfActor } from "../core/actor"
 import { type Annotations, restoreAnnotations } from "../core/annotation"
-import { findPage, foundPage, pageById, pagesOf, readLibrary } from "../core/book"
+import { findPage, foundPage, pageById, pagesOf } from "../core/book"
+import { readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
 import {

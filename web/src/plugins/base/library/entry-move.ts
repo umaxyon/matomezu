@@ -4,7 +4,8 @@
 // 同じフォルダの中に同じ名前は置けない（土台が title-taken で断る）。entry-move の onConflict が number なら、番号を付けた名前にして入れる
 import { z } from "zod"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
-import { placeOf, retitled, titleOf } from "../../../core/entries"
+import { placeOf } from "../../../core/entries"
+import { retitled, titleOf } from "../../../core/entry-titles"
 import { kit } from "../kit"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { withDateFolder } from "./date-folder"

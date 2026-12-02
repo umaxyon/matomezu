@@ -1,7 +1,7 @@
 // 印刷プレビューで開いているステージエントリ（ステージで開いているブック・ブックの外のバインダ・ブックの外のページ 1 枚）の、
 // 並べるエントリと、印刷プレビューの設定の項目の値を持つ物、紙に入れる名前、右サイドパネルで切り替えるロック
 
-import { NO_NAME } from "../../../core/entries"
+import { NO_NAME } from "../../../core/entry-titles"
 import type { ItemPage } from "../../../core/placed"
 import type { AnyPage, BinderEntry, Book, LineupEntry } from "../../../core/schema/book"
 import { openedEntry } from "../../../core/stage"

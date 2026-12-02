@@ -4,7 +4,7 @@
 
 import { pagesOf } from "../../../core/book"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/action"
-import { NO_NAME } from "../../../core/entries"
+import { NO_NAME } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"
 import { foldersOver, inTrash } from "../../../core/folders-tree"
 import type { HistoryStep } from "../../../core/history"
