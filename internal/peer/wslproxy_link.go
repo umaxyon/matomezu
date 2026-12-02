@@ -414,6 +414,22 @@ func (l *WSLProxyLink) ask(wait time.Duration, line func(id int) wslToProxy) (ws
 	}
 }
 
+// beat は、wslBeatEvery ごとに WSLプロキシが生きているか確かめる（答えが来なければ ask が終わらせる）。終わったら戻る
+func (l *WSLProxyLink) beat(ctx context.Context) {
+	t := time.NewTicker(wslBeatEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if _, err := l.ask(WSLProxyAnswerWait, func(id int) wslToProxy { return wslToProxy{Beat: &wslBeat{ID: id}} }); err != nil {
+			return
+		}
+	}
+}
+
 // end は、答えない WSLプロキシを終わらせる: 止まった様子を知らせてから（閉じたあとは様子を知らせない）閉じ、すぐ終わらせる
 func (l *WSLProxyLink) end() {
 	l.setState(WSLProxyStopped, nil, nil)
@@ -465,6 +481,7 @@ func (l *WSLProxyLink) read(ctx context.Context, out io.Reader) {
 				l.setState(WSLProxyUpdateThis, nil, nil)
 			case m.Failed == "":
 				l.setState(WSLProxyNotListening, nil, nil)
+				go l.beat(ctx)
 				continue
 			default:
 				l.setState(WSLProxyListen, nil, nil)
@@ -481,6 +498,8 @@ func (l *WSLProxyLink) read(ctx context.Context, out io.Reader) {
 			l.answered(m.Firewall.ID, m)
 		case m.PortFree != nil:
 			l.answered(m.PortFree.ID, m)
+		case m.Beat != nil:
+			l.answered(m.Beat.ID, m)
 		case m.Sighting != nil:
 			l.sighted(m.Sighting)
 		}

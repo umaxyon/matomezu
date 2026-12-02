@@ -45,6 +45,15 @@ type heldDrop struct{ reason, detail string }
 // settingOff は、利用者が「ほかのホストとつなぐ」を切にしているので運べないと AI に言う文
 const settingOff = "this host does not connect to other hosts now (the user's setting is off)"
 
+// notOpen は、入口が開いていないので運べないと AI に言う文（h.mu を持たずに呼ぶ）。利用者の設定が入なら、開く途中か開けなかったと言い、訳を見る所を添える
+func (h *Hub) notOpen() string {
+	settings, _ := h.Data()
+	if s, err := h.engine.HostSettingsOf(settings); err == nil && s.Connect {
+		return "this host's entrance for other hosts is not open now, though the user's setting is on (it is starting, or it could not open); the user can see why in the network settings of the control center"
+	}
+	return settingOff
+}
+
 // heldMessage は、未配達のメッセージ 1 通と、持ち始めた時刻
 type heldMessage struct {
 	d      delivery
@@ -55,7 +64,7 @@ type heldMessage struct {
 // 届かず、あとで通り得るなら、未配達のメッセージとして持つ。そのホストに持っている物があれば、運ばずに後ろに並べる（h.mu を持たずに呼ぶ）
 func (h *Hub) carryOrHold(e *hostEntrance, d delivery, now time.Time) MessageSent {
 	if !h.HostStatus().Open {
-		return MessageSent{Reason: "host-closed", Detail: settingOff}
+		return MessageSent{Reason: "host-closed", Detail: h.notOpen()}
 	}
 	if sent, added := h.addHeldMessage(d, now, true); added {
 		return sent
