@@ -340,6 +340,7 @@ export {
   TextSettingControl,
   UserSettings,
   useAvatar,
+  useChangeUserSettings,
   useOpenSettings,
   useUserName,
   useUserNameGuard,

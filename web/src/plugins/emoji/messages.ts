@@ -18,6 +18,7 @@ export const EMOJI_MESSAGES = defineMessages({
   "Dark skin tone": { en: "Dark skin tone", ja: "暗い" },
   "Skin tone": { en: "Skin tone", ja: "肌色" },
   Search: { en: "Search", ja: "探す" },
+  "Search results": { en: "Search results", ja: "探した結果" },
   "Recently used": { en: "Recently used", ja: "最近使った物" },
   "Smileys & emotion": { en: "Smileys & emotion", ja: "顔と気持ち" },
   "People & body": { en: "People & body", ja: "人と体" },
@@ -30,4 +31,5 @@ export const EMOJI_MESSAGES = defineMessages({
   Flags: { en: "Flags", ja: "旗" },
   "Loading emoji": { en: "Loading emoji", ja: "絵文字を読んでいます" },
   "No emoji found": { en: "No emoji found", ja: "見つかりません" },
+  "Cannot read emoji": { en: "Cannot read emoji", ja: "絵文字を読めません" },
 })

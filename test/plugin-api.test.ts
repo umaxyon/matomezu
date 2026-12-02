@@ -591,6 +591,7 @@ test("matomezu/ui が出す名前", () => {
     "useBookWork",
     "useBrowserBack",
     "useBrowsersInUse",
+    "useChangeUserSettings",
     "useClickOrDouble",
     "useCloseLeftSidePanel",
     "useCloseRightSidePanel",
