@@ -12,7 +12,7 @@ export const PICKED_DETAIL = kit.name("picked-detail")
 export const PROJECTS = kit.name("projects")
 // ワークルームの枠に、情報の列の右に並べる列のウィジェットを置くスロット（カレントチケット・チケット履歴など）。選んでいるワークルームの id を受け取る
 export const WORKROOM_COLUMNS = kit.name("workroom-columns")
-// 参加者の一覧の、参加済みの行の下の 1 行に出すウィジェットを置くスロット（今のタスクなど）。その行のワークルームの id と、管理者かを受け取る
+// 参加者の一覧の、参加済みの行の下の 1 行に出すウィジェットを置くスロット（今のタスクなど）。その行のワークルームの id と、管理者かと、空室か（empty）を受け取る
 export const WORKROOM_ROW_LINE = kit.name("workroom-row-line")
 // コンテンツエリアに出す画面のウィジェットを置くスロット（プロジェクト・書庫・郵便箱など）。置いた順に、利用者パネルにボタンを並べる（ウィジェットの定義の content-area-tile）。
 // 出している 1 つだけが見え、ほかは描いたまま隠す（隠した物の中の、画面いっぱいを使う名乗りは数えない）。フッタフレームを出す画面はメインフレームに、出さない画面はコンテンツエリアの全部に描く。何も受け取らない
