@@ -178,7 +178,7 @@ func TestMessagesToOtherHostsAreRefused(t *testing.T) {
 	}
 	setHostSettings(t, a, `{"@matomezu/network:connect-hosts":false}`)
 	waitHost(t, a, func(s HostStatus) bool { return !s.Open })
-	if sent := sendTo(t, as.URL, s1, lb, "s2", "hi"); sent.OK || sent.Reason != "host-closed" {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "hi"); sent.OK || sent.Reason != "host-closed" || !strings.Contains(sent.Detail, "the user's setting is off") {
 		t.Fatalf("closed = %+v", sent)
 	}
 }
