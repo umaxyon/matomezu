@@ -3,7 +3,7 @@
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
 import { z } from "zod"
 import type { ItemPage } from "../../../plugin-api"
-import { DOCUMENT_THEME_TYPE, NO_ANSWER, PAPER_IDS } from "../../base"
+import { DOCUMENT_THEME_TYPE, NO_ANSWER, PAPER_IDS, type Scrap, ScrapSchema } from "../../base"
 import { CHOICES, pageFieldsInput, QUESTION_TEXT, type QuestionChoices } from "./fields"
 import { kit } from "./kit"
 
@@ -31,6 +31,16 @@ export const questionOf = (page: ItemPage): string => {
 export const answerIn = (answer: unknown): Answer => {
   const parsed = ANSWER.safeParse(answer)
   return parsed.success ? parsed.data : {}
+}
+
+// スクラップボックスの項目のうち、スクラップの物（スクラップボックスは枠線の項目も持つので、ほかの項目は捨てて確かめる）
+const BOXED_SCRAP = z.object(ScrapSchema.shape)
+
+// ページ page の図のスクラップ（スクラップボックスが無いか、形に合わなければ undefined）
+export const scrapOf = (page: ItemPage): Scrap | undefined => {
+  const box = (page.items ?? []).find(i => i.item === SCRAP_BOX)
+  const parsed = BOXED_SCRAP.safeParse(box?.props)
+  return parsed.success ? parsed.data : undefined
 }
 
 // ページ page の選択肢（無ければ undefined）

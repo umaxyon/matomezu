@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { checkBooks, findPage, holds, keepsPageTypes, NO_BINDER, NO_PAGE, pagesOf } from "../../web/src/core/book"
+import {
+  checkBooks,
+  findPage,
+  holds,
+  keepsPageTypes,
+  NO_BINDER,
+  NO_PAGE,
+  pagesOf,
+  RESET_SETTING,
+  withSettings,
+} from "../../web/src/core/book"
 import { resolvePaper } from "../../web/src/core/paper"
 import { PAPER_IDS } from "../../web/src/plugins/base"
 import { choosablePapers, defaultPaper, paperChoices } from "../../web/src/plugins/base/pages/pages"
@@ -189,4 +199,10 @@ describe("ページの紙を描く大きさ", () => {
     const empty = { ...CORE_CATALOG, papers: new Map(), parts: { ...CORE_CATALOG.parts, papers: [] } }
     expect(() => resolvePaper(empty, { paper: "b5", orientation: "landscape" })).toThrow("E131")
   })
+})
+
+test("withSettings は値を書き、RESET_SETTING の項目を消す。項目が 1 つも無くなれば settings のフィールドも消す", () => {
+  const before: object = { id: "p", settings: { a: "x", b: 1, c: true } }
+  expect(withSettings(before, { a: "y", b: RESET_SETTING })).toEqual({ id: "p", settings: { a: "y", c: true } })
+  expect(withSettings<object>({ id: "p", settings: { a: "x" } }, { a: RESET_SETTING })).toEqual({ id: "p" })
 })
