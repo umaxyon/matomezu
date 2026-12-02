@@ -175,7 +175,14 @@
 .sideButtons {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-top: auto;
+}
+
+/* ストーリーを消すごみ箱のアイコン */
+.removeButton,
+.removeButton:hover {
+  color: var(--skin-danger);
 }
 
 /* 地図の下の帯: ストーリーを足す・プロジェクトボードへ・倍率 */
