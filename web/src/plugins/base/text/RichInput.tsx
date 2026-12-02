@@ -4,7 +4,7 @@
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
 // 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける。
 // newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）。
-// 入力の補助（assist.tsx）を TextField と同じに受ける（字を挿す先として名乗り、打つたびに候補を聞き、焦点が補助へ移っても onBlur を呼ばない。焦点の受け渡しは useTextAssist が持つ）。assists={false} なら受けない
+// 入力の補助（assist.tsx）を TextField と同じに受ける（補助から見た入力Form（TextTarget）として名乗り、打つたびに候補を聞き、焦点が補助へ移っても onBlur を呼ばない。焦点の受け渡しは useTextAssist が持つ）。assists={false} なら受けない
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -37,7 +37,7 @@ import { useTextColors } from "./use-text-colors"
 // 変換中の字が無いときの値（変換中の字はどんな文字列にもなるので、文字列でない定数）
 export const NOT_COMPOSING: unique symbol = Symbol("not composing")
 
-// 装飾のボックス（RichBar）が入力Form に頼む口: 装飾を付ける・字を挿す先（補助を受けなければ null）
+// 装飾のボックス（RichBar）が入力Form に頼む物: 装飾を付ける・補助から見た入力Form（補助を受けなければ null）
 export interface RichInputHandle {
   decorate(d: Decoration): void
   readonly textTarget: TextTarget | null
@@ -201,7 +201,7 @@ export function RichInput({
     commit(insertChars(chars.current, sel.start, sel.end, text, s), { start: at, end: at }, sel)
   }
 
-  // 字を挿す先: 焦点が外れていれば、外れたときの選びに戻してから挿す。replaces は、前の字が replaces で終わるときだけ、それごと置き換える
+  // 補助から字を挿す: 焦点が外れていれば、外れたときの選びに戻してから挿す。replaces は、前の字が replaces で終わるときだけ、それごと置き換える
   const insertRef = useRef((_text: string, _replaces?: string) => {})
   insertRef.current = (text, replaces) => {
     const root = el.current

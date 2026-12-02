@@ -1,8 +1,8 @@
-// 入力の補助（絵文字のパネル・: の候補など）が字を挿す先: 文字を打つ入力Form（TextField・TextArea・RichInput）が、焦点を受けられる要素ごとに名乗る。
+// 入力の補助（絵文字のパネル・: の候補など）から見た入力Form: 文字を打つ入力Form（TextField・TextArea・RichInput）が、焦点を受けられる要素ごとに名乗る。
 // 名乗りは要素に付く表（WeakMap）に置き、画面の状態にしない（焦点と選びはブラウザが持つので、要素から引く）。
 // 補助のポップオーバー（パネル・候補）も、どの入力Form の物かを要素に付く表で名乗る。入力Form は、焦点がそこへ移っても離れたと扱わない（その場の編集を終えない）
 
-// 入力Form 1 つ（補助から見た口）
+// 入力の補助から見た入力Form 1 つ
 export interface TextTarget {
   readonly key: string // 入力Form を見分けるキー（開いている補助のプラグイン状態に書く。描き直しても変わらない）
   readonly element: HTMLElement

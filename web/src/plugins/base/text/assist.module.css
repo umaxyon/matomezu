@@ -1,4 +1,4 @@
-/* 補助を開くボタン（入力Form の右の端と、装飾の帯） */
+/* 補助を開くボタン（入力Form の右の端と、装飾のボックス） */
 .button {
   all: unset;
   box-sizing: border-box;

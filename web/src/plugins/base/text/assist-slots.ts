@@ -5,5 +5,5 @@ import { kit } from "../kit"
 export const TEXT_ASSISTS = kit.name("text-assists")
 // 書いている所の前の字から、候補を出す物を置くスロット（何も描かない。候補の並びは入力Form の側が描く）
 export const TEXT_SUGGESTERS = kit.name("text-suggesters")
-// 装飾の帯（RichBar）に並べるボタンのスロット（太字・文字の色も、ここに置く）
+// 装飾のボックス（RichBar）に並べるボタンのスロット（太字・文字の色も、ここに置く）
 export const RICH_BAR = kit.name("rich-bar")

@@ -1,5 +1,5 @@
-// 入力の補助: 入力Form（TextField・TextArea・RichInput）に、プラグインが補助（絵文字のパネルなど）と候補（: の候補など）を足す口と、入力Form の側でそれを描くフック。
-// 補助は、焦点がある間のボタン（TextField・TextArea の右の端と、装飾の帯）か、base のコマンド text-assist-open（キーバインドの引数で補助を選ぶ）で開き、入力Form の下にポップオーバーで出す。
+// 入力の補助: 入力Form（TextField・TextArea・RichInput）に、プラグインが補助（絵文字のパネルなど）と候補（: の候補など）を足す定義と、入力Form の側でそれを描くフック。
+// 補助は、焦点がある間のボタン（TextField・TextArea の右の端と、装飾のボックス）か、base のコマンド text-assist-open（キーバインドの引数で補助を選ぶ）で開き、入力Form の下にポップオーバーで出す。
 // 開いている補助は base のプラグイン状態 text-assist（窓に 1 つ）。候補は、打つたびに、書いている所の前の字を、置いた順に聞き、最初に返した物を書いている所のすぐ下に出す。
 // 焦点が入力Form から補助（ボタンの並び・パネル・候補の並び。どれもその入力Form の物と名乗る）へ移っても、入力Form を離れたと扱わない。
 // 候補を出している間の ↑・↓・Enter・Tab・Escape は、入力Form が直に受ける（キーバインドに渡さない）。日本語の変換中のキーは見ない
@@ -29,7 +29,7 @@ import { TEXT_ASSISTS, TEXT_SUGGESTERS } from "./assist-slots"
 import { TEXT_ASSIST_STATE } from "./assist-state"
 import { bindAssistArea, staysWithTarget, type TextTarget } from "./text-target"
 
-// 補助のパネルが受け取る物: 字を挿す先と、閉じる関数
+// 補助のパネルが受け取る物: 字を挿す入力Form と、閉じる関数
 export interface TextAssistPanelProps {
   target: TextTarget
   close: () => void
@@ -90,8 +90,8 @@ interface Shown extends Suggestions {
   before: string // 聞いたときの前の字
 }
 
-// 入力Form の側で補助を描くフック。target は字を挿す先（まだ描いていなければ null）。焦点の受け渡しもここで持つ:
-// 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側の受け口 given は、焦点が入力Form と補助（名乗った所。text-target.ts）の外へ移ったときにだけ呼ぶ
+// 入力Form の側で補助を描くフック。target は補助から見た入力Form（まだ描いていなければ null）。焦点の受け渡しもここで持つ:
+// 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側のハンドラ given は、焦点が入力Form と補助（名乗った所。text-target.ts）の外へ移ったときにだけ呼ぶ
 // （補助へ移って戻っても呼ばない。補助から外へ移ったら、そこで onBlur を呼んで補助を閉じる）。
 // buttons は補助を開くボタンの並び（呼ぶ側が焦点のある間に置く）、overlay は開いた補助と候補の並び（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
 // 呼ぶ側は、打つたびに refresh を、キャレットを動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ
@@ -240,7 +240,7 @@ export function useTextAssist<E extends Element>(
   return { focused, buttons, count: assists.length, overlay, refresh, onCaret, onKeyDown, onFocus, onBlur }
 }
 
-// 補助を開くボタンの並び（キー fieldKey の入力Form の補助を開け閉めする。押しても入力Form から焦点を外さない）。装飾の帯も、これを並べる
+// 補助を開くボタンの並び（キー fieldKey の入力Form の補助を開け閉めする。押しても入力Form から焦点を外さない）。装飾のボックスも、これを並べる
 // lead は、補助が 1 つでもあるときだけ前に置く物（区切りなど）
 export function TextAssistButtons({ fieldKey, lead }: { fieldKey: string; lead?: ReactNode }) {
   const t = useMessages(kit)
