@@ -261,7 +261,7 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		h.followReverse(e)
 	}
 	if !s.Connect {
-		go h.dropHeldMessagesIf(func(string) bool { return true }, "this host does not connect to other hosts now (the user's setting is off)")
+		go h.dropHeldMessagesIf(func(string) bool { return true }, settingOff)
 	}
 	if was.WSLProxy == peer.WSLProxyRunning && now.WSLProxy != peer.WSLProxyRunning {
 		h.tellPeers() // WSLプロキシの見つけたホストは消えている

@@ -314,8 +314,11 @@ func (h *Hub) sendableClause(names []string, readAll, none string) string {
 // pairedByLabel は、ホストエイリアス label のペアリングしたホストを引く。引けなければ target は nil で、AI への断り（host-closed・unknown-host）を返す
 func (h *Hub) pairedByLabel(label string) (*hostEntrance, *pairedHostRecord, MessageSent) {
 	e := h.entrance.Load()
-	if e == nil || !h.HostStatus().Open {
-		return nil, nil, MessageSent{Reason: "host-closed", Detail: "this host does not connect to other hosts now (the user's setting is off)"}
+	if e == nil {
+		return nil, nil, MessageSent{Reason: "host-closed", Detail: settingOff}
+	}
+	if !h.HostStatus().Open {
+		return nil, nil, MessageSent{Reason: "host-closed", Detail: h.notOpen()}
 	}
 	target, labels := e.peers.byLabel(label)
 	if target == nil {
