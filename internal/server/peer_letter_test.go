@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	outboxLetterSend   = "@matomezu/base:outbox-letter-send"
-	mailSubject  = "@matomezu/base:mail"
-	outboxLetter = "@matomezu/base:outbox-letter"
+	outboxLetterSend = "@matomezu/base:outbox-letter-send"
+	mailSubject      = "@matomezu/base:mail"
+	outboxLetter     = "@matomezu/base:outbox-letter"
 )
 
 // sendLetter は、a の窓の利用者が、ホスト to の利用者へ題 title と画像 images のレターを送り、レターの id を返す

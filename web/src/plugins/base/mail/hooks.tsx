@@ -120,4 +120,4 @@ export function useMailboxScreen(): { open: boolean; toggle: () => void; show: (
 }
 
 // 送信箱のレターを書けるか: 書くダイアログはレターを下書きに入れるか送るので、新しいレターを作れなければ開かない（［書く］・［返信］）
-export const useLetterWritable = (): boolean => useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: "", body: "" }).ok
+export const useOutboxLetterWritable = (): boolean => useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: "", body: "" }).ok

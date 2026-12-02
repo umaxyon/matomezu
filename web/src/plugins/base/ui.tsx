@@ -190,8 +190,8 @@ export {
   type MailMarkProps,
   type MailMarkTone,
   MailNotice,
-  useLetterWritable,
   useMailboxScreen,
+  useOutboxLetterWritable,
   WriteMailIcon,
 } from "./mail/ui"
 export {

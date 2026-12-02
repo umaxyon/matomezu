@@ -1,8 +1,8 @@
-// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左に受信トレイ（タブ「質問｜AI｜人」・全選択・消すボタン・届いた郵便の行）、右に選んだ郵便の本文と行き先のボタン。
+// 郵便箱の画面（郵便箱のスクリーンと、コントロールセンターのコンテンツエリアが描く）: 左にタブ（質問・AI・人と送信箱）と［書く］と、選んだタブの一覧（受信トレイは全選択・消すボタン・届いた郵便の行、送信箱はレターの行。LetterOutboxView）、右に選んだ郵便かレター。
 // 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする（mail-seen）。行の左のチェックボックスでチェックした郵便は、消すボタン（ゴミ箱の絵）から確かめてまとめて消す（同じアクションバルク）。消すボタンの左の全選択は、今の範囲の消せる郵便を全部チェックする（全部チェックしていれば全部外す）。
 // 受信トレイは INBOX_ROWS 通ずつ出し、下の帯で新しい方・古い方の範囲へ送る（範囲はこの見た目だけが持ち、履歴に積まない。外から選ばれた郵便が範囲の外なら、その範囲を出す）。
 // チェックはタブと範囲ごとで、タブか範囲を替えると外れる。選んでいる郵便とタブはスクリーンの範囲のプラグイン状態（今のタブに無い・消えた郵便は、選んでいないのと同じ）。
-// 右の郵便は、送り手の行（鳥・送り手・時刻）・題・区切り・本文・ボタンの並び。ボタンの並びは本文のすぐ下に置き、本文が長くて見える所を越えるときは見える所の下の端に留める。
+// 右の郵便は、送り手の行（鳥か、人の送り手ならアバターと［返信］・送り手・時刻）・題・区切り・本文・添えた画像と［保存］（種類の shown が答える）・ボタンの並び。ボタンの並びは本文のすぐ下に置き、本文が長くて見える所を越えるときは見える所の下の端に留める。
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
@@ -35,7 +35,7 @@ import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
 import { mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
-import { useLetterWritable, useMailbox, useShowMailPlaceAt } from "./hooks"
+import { useMailbox, useOutboxLetterWritable, useShowMailPlaceAt } from "./hooks"
 import {
   checkAllState,
   checkAllToggled,
@@ -50,7 +50,6 @@ import {
 } from "./inbox"
 import { LetterImages } from "./LetterImages"
 import { LetterOutboxReader, LetterOutboxRows } from "./LetterOutboxView"
-import { letterImagesOf } from "./letter-images"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
@@ -101,7 +100,7 @@ export function MailboxView({ className }: { className?: string }) {
   const pickedState = usePluginState(kit, MAILBOX_PICKED)
   const setPicked = useSetPluginState(kit, MAILBOX_PICKED)
   const { perform, openDialog } = useActions()
-  const writable = useLetterWritable()
+  const writable = useOutboxLetterWritable()
   const participants = useParticipants()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
@@ -364,10 +363,10 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
   const kindView = useKindView(MAIL_ACTIONS, mail.mail)
   const Actions = kindView === NO_KIND_VIEW ? undefined : kindView
   const { openDialog } = useActions()
-  const writable = useLetterWritable()
+  const writable = useOutboxLetterWritable()
   const bird = mailSenderBird(mail, participants)
   const person = usePersonSender(mail)
-  const images = letterImagesOf(mail)
+  const images = shown?.images ?? []
   return (
     <article className={styles.letter}>
       <p className={styles.sender}>

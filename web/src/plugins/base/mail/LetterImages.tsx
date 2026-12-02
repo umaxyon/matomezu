@@ -1,4 +1,4 @@
-// 手紙の画像の並び: 縮めた絵を横に並べる。届いた郵便では押すと大きく見る（LETTER_IMAGE_DIALOG）。書くダイアログでは右上の × で外す
+// 手紙と送信箱のレターの画像の並び: 縮めた絵を横に並べる。届いた郵便では押すと大きく見る（LETTER_IMAGE_DIALOG）。書くダイアログでは右上の × で外す
 import { useMessages } from "../../../ui/i18n"
 import { useActions } from "../../../ui/view-hooks"
 import { useAssetUrl } from "../assets/hooks"

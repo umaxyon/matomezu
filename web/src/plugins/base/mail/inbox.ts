@@ -1,4 +1,4 @@
-// 受信トレイ（郵便箱のスクリーンの左の、届いた郵便の一覧）の純粋な計算: タブ（質問・AI・人。送信箱のタブには郵便は無い）の行の並び、未読の数、↑↓で移した先の行、全選択
+// 受信トレイ（郵便箱の画面で、届いた郵便を並べる一覧）の純粋な計算: タブ（質問・AI・人。送信箱のタブには郵便は無い）の行の並び、未読の数、↑↓で移した先の行、全選択
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { QUESTION_MAIL } from "../answer-sheet/question-mail"
 import type { Mail, MailSenderKind } from "./mail"

@@ -17,16 +17,16 @@ import { AvatarView } from "../settings/AvatarView"
 import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
 import { LetterImages } from "./LetterImages"
-import styles from "./LetterWrite.module.css"
 import { OUTBOX_LETTER, OUTBOX_LETTER_KEEP, OUTBOX_LETTER_SEND, type OutboxLetter } from "./letter-outbox"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
+import styles from "./OutboxLetterWrite.module.css"
 
 const AVATAR = 18
 const FORM = "outbox-letter-write-form"
 
 const isImage = (f: File) => (ASSET_MIME_TYPES as readonly string[]).includes(f.type)
 
-export function LetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: string; draft?: string }>) {
+export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: string; draft?: string }>) {
   const t = useMessages(kit)
   const text = useT()
   const catalog = useCoreCatalog()
