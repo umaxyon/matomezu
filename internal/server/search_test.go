@@ -80,6 +80,40 @@ func TestAISearchesTickets(t *testing.T) {
 	}
 }
 
+// テストの用意の reset-for-test は、横断検索の探す文字も消す（消したレコードの当たりが総数に残らない）
+func TestResetForTestEmptiesTheSearchTexts(t *testing.T) {
+	t.Parallel()
+	s := newServer(t, nil)
+	ai := map[string]string{"Authorization": "Bearer secret"}
+	_, got := send(t, "GET", s.URL+"/api/ai/records?kind=@matomezu/taskboard:project", "", ai)
+	var list struct{ Records []struct{ ID string } }
+	if err := json.Unmarshal([]byte(got), &list); err != nil {
+		t.Fatal(err)
+	}
+	body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":"login page"},"lang":"ja","ids":["t1"],"now":"2026-11-12T00:00:00.000Z"}`, list.Records[0].ID)
+	if _, got := postPerform(t, s.URL, body); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %s", got)
+	}
+	total := func() int {
+		t.Helper()
+		code, got := send(t, "GET", s.URL+"/api/ai/search?term=login", "", ai)
+		var a searchAnswer
+		if code != 200 || json.Unmarshal([]byte(got), &a) != nil {
+			t.Fatalf("search = %d %s", code, got)
+		}
+		return a.Total
+	}
+	if n := total(); n != 1 {
+		t.Fatalf("before reset = %d", n)
+	}
+	if code, got := send(t, "POST", s.URL+"/api/reset-for-test", `{"books":[]}`, nil); code != 200 {
+		t.Fatalf("reset = %d %s", code, got)
+	}
+	if n := total(); n != 0 {
+		t.Fatalf("after reset = %d", n)
+	}
+}
+
 // 起動のたびに、置いてあるレコードの探す文字を入れ直す（探す文字の無い状態から、横断検索で当たるようになる）。チケット履歴の行は本文で横断検索の当たり、親のチケットを of で指す
 func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 	t.Parallel()

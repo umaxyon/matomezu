@@ -16,9 +16,8 @@ type Row = {
 test("一覧でタスクボードを出し入れし、レーンにチケットカードが並び、最大化と並べ方の一覧が動く", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  // 最初のプロジェクトが無ければ足す（常駐が初めて起動したときに作られる）
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  // e2e の用意はレコードを空にするので、プロジェクトを足す
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   expect(
@@ -100,8 +99,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   // 利用者が、そのレーンに作業中の印を付ける
@@ -124,7 +122,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   await expect(task).toContainText("なし")
   // 利用者が足した空のワークルームを主担当に、AI が自分のワークルームを 2 人目の担当にして、作業中のレーンへ入れると、現在のタスクにそのチケットが出る
   const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
-    name: `主担当${Date.now() % 1e6}`,
+    name: "主担当",
     bird: "inko",
   })
   const lead = roomAdded.result!.workroom
@@ -154,8 +152,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const marked = first.lanes!.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
@@ -168,7 +165,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   const ticket = added.result!.ticket!
   // 利用者が足した空のワークルームを担当にして、作業中のレーンへ入れる（そのワークルームのカレントチケットになる）
   const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
-    name: `照準${Date.now() % 1e6}`,
+    name: "照準",
     bird: "inko",
   })
   const room = roomAdded.result!.workroom
@@ -200,8 +197,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
 test("レーンのタイトル帯をドラッグすると、レーンが左右に入れ替わり、離す前は入るすき間に線が出る", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
   await showProjectBoard(board)
@@ -255,13 +251,10 @@ test("レーンのタイトル帯をドラッグすると、レーンが左右�
 test("一覧でプロジェクトをつまみで入れ替えても、チェックはプロジェクトに付いて行く", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length < 2)
-    expect(
-      (await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: { name: "二つ目", prefix: "SW-" } }))
-        .ok,
-    ).toBe(true)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  expect(
+    (await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: { name: "二つ目", prefix: "SW-" } })).ok,
+  ).toBe(true)
   const head = page.locator("button[aria-expanded]", { hasText: "プロジェクト" })
   if ((await head.getAttribute("aria-expanded")) === "false") await head.click()
   const rows = page.locator("li[data-project]")
@@ -302,8 +295,7 @@ test("完了のアクションで、チケットカードが完了のレーン�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Row>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]! as {
     id: string
     doneLane?: string
