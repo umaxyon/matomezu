@@ -13,6 +13,7 @@ import { LibraryArea } from "./LibraryArea"
 import { MailboxArea } from "./MailboxArea"
 import { ProjectsArea } from "./ProjectsArea"
 import { RefreshAskDialog } from "./RefreshAskDialog"
+import type { RowOccupancy } from "./rows"
 import { ControlCenterScreen } from "./Screen"
 import {
   BELOW_PARTICIPANTS,
@@ -118,7 +119,7 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:content-areas": Record<string, never> // コンテンツエリアに出す画面（何も受け取らない。出している 1 つのほかは描いたまま隠す）
     "@matomezu/control-center:footer-frames": Record<string, never> // フッタフレームの中身（何も受け取らない。出している画面が名指す 1 つを描く）
     "@matomezu/control-center:workroom-columns": { workroom: string } // ワークルームの枠の、情報の列の右に並べる列（選んでいるワークルームの id を受け取る）
-    "@matomezu/control-center:workroom-row-line": { workroom: string; admin: boolean; empty: boolean } // 参加者の一覧の、参加済みと空室の行の名前の下（その行のワークルームの id と、管理者か・空室かを受け取る。行は何行でもよい。中のボタンは押しを受け、ほかの所の押しは下の、行を選ぶボタンへ通る）
+    "@matomezu/control-center:workroom-row-line": { workroom: string; admin: boolean; occupancy: RowOccupancy } // 参加者の一覧の、参加済みと空室（と様子の分からない）行の名前の下（その行のワークルームの id と、管理者か・人がいるか（rows.ts の RowOccupancy）を受け取る。行は何行でもよい。中のボタンは押しを受け、ほかの所の押しは下の、行を選ぶボタンへ通る）
   }
   interface WidgetTable {
     "@matomezu/control-center:screen": typeof CONTROL_CENTER_SCREEN_WIDGET
