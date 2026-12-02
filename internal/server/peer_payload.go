@@ -307,7 +307,7 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 		return MessageSent{Reason: reasonRefused, Detail: "the reply is too large to send to host " + label}
 	}
 	sent, _ := h.carryEnvelope(e, c, hostID, label, base, env)
-	if sent.Reason == "no-answer" {
+	if sent.Reason == reasonNoAnswer {
 		sent.Detail += ", so do not send it again before you hear from that host"
 	}
 	return sent

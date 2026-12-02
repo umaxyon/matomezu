@@ -92,7 +92,7 @@ func (h *Hub) addHeldMessage(d delivery, now time.Time, behind bool) (sent Messa
 	}
 	if len(hq.items) >= heldMessagesMax {
 		q.mu.Unlock()
-		return MessageSent{Reason: "unreachable", Detail: fmt.Sprintf("host %s cannot be reached now, and more than %d messages to it wait to be sent again; the message was not sent", d.host, heldMessagesMax)}, true
+		return MessageSent{Reason: reasonUnreachable, Detail: fmt.Sprintf("host %s cannot be reached now, and more than %d messages to it wait to be sent again; the message was not sent", d.host, heldMessagesMax)}, true
 	}
 	hq.items = append(hq.items, heldMessage{d: d, heldAt: now})
 	if !hq.sending && hq.timer == nil {

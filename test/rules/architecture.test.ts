@@ -547,6 +547,8 @@ test("Go のホストどうしの入口（hosts_routes.go の mux.Handle）は�
     handler: m[2]!,
   }))
   expect(routes.length).toBeGreaterThan(0)
+  // 道の書き方が上の形から外れた口も、見張りから黙って漏れないようにする
+  expect(routes.length).toBe([...text.matchAll(/mux\.Handle(?:Func)?\(/g)].length)
   expect(routes.filter(r => !/^peer\.(Pinned|Unpinned)\(/.test(r.handler)).map(r => r.path)).toEqual([])
   expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual([`"POST"+peer.PairingPath`])
 })

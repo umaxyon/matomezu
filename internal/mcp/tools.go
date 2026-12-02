@@ -305,7 +305,7 @@ var tools = []tool{
 				path += "?" + q.Encode()
 			}
 			return api.Get(path)
-		}, nil, refusedAnswer),
+		}, nil, workroomsRefused),
 		true,
 	},
 }
@@ -322,6 +322,23 @@ var listWorkroomsSchema = map[string]any{
 }
 
 // refusedAnswer は、常駐の答えが {"ok": false, "reason", "detail"} なら、断った理由の 1 行
+// workroomsRefused は、list_workrooms の答えが断りなら、その AI に返す 1 行。断りは常駐が決めた物だけなので、
+// bad-args でも常駐の説明（detail）を添える（refusalText の bad-args の文は、アクションの args が合わないときの物）
+func workroomsRefused(out json.RawMessage) (string, bool) {
+	var r struct {
+		OK     *bool  `json:"ok"`
+		Reason string `json:"reason"`
+		Detail string `json:"detail"`
+	}
+	if json.Unmarshal(out, &r) != nil || r.OK == nil || *r.OK {
+		return "", false
+	}
+	if r.Detail != "" {
+		return r.Reason + ": " + r.Detail, true
+	}
+	return refusalText(r.Reason, ""), true
+}
+
 func refusedAnswer(out json.RawMessage) (string, bool) {
 	var r struct {
 		OK     *bool  `json:"ok"`
@@ -662,7 +679,6 @@ func show(api caller, args map[string]any) (string, bool) {
 }
 
 // refusalText は断った理由の、AI に返す 1 行。常駐が決めた理由のほかは、エンジンが添えた AI への説明（detail）を使う
-// （bad-args も、説明が添えてあればそれを使う。無いのはアクションの args が合わないとき）
 func refusalText(reason, detail string) string {
 	switch {
 	case reason == "open-on-screen":
@@ -670,7 +686,7 @@ func refusalText(reason, detail string) string {
 	case reason == "being-edited":
 		return "being-edited: the user is editing what this would change or remove (such as a note open on the screen), so nothing was changed; do it again later, " +
 			"or send the change to the user if actions offer a way (an action that carries actions for the user to apply)"
-	case reason == "bad-args" && detail == "":
+	case reason == "bad-args":
 		return "bad-args: the args do not fit the action"
 	case detail != "":
 		return reason + ": " + detail
