@@ -6,6 +6,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { CONTROL_CENTER_URL, expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
 
 type Project = { id: string; name: string; storyPrefix: string; lanes: { kind: string; id: string }[] }
@@ -25,6 +26,7 @@ const storyNamed = async (page: Page, name: string) =>
 
 // 掴んだ物の真ん中から (dx, dy) だけマウスで引いて離す
 async function dragBy(page: Page, target: Locator, dx: number, dy: number) {
+  await stillBox(target) // 開いた直後は面の置き場が動くことがある
   const box = (await target.boundingBox())!
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
