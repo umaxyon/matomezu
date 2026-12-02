@@ -32,6 +32,7 @@ export const MAIL_MESSAGES = defineMessages({
   "No addressee yet": { en: "No addressee yet", ja: "送り先なし" },
   "No title": { en: "(No title)", ja: "（題なし）" },
   "Letter title": { en: "Title", ja: "題" },
+  "Untitled letter": { en: "Untitled", ja: "無題" },
   "Mail outbox": { en: "Outbox", ja: "送信箱" },
   Write: { en: "Write", ja: "書く" },
   "Write mail": { en: "Write mail", ja: "郵便を書く" },
