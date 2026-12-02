@@ -64,6 +64,33 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
   expect(bad).toEqual([])
 })
 
+// 単体のテストの手伝い（test の下の .test でないファイル。見本と型の確かめの置き場は除く）は、使うテストの置き場に置き、いくつもの置き場のテストが読む物は test の直下に置く
+test("いくつもの置き場の単体のテストが読む手伝いのファイルは、test の直下に置く", () => {
+  const TEST = join(ROOT, "test")
+  const files = filesUnder(TEST)
+    .map(path => relative(TEST, path))
+    .filter(rel => !rel.startsWith("added-plugins/") && !rel.startsWith("type-checks/"))
+  const helpers = new Set(files.filter(rel => !/\.test\.tsx?$/.test(rel)))
+  // 拡張子を省いた読み込みの先を、手伝いのファイルに当てる
+  const helperOf = (target: string) => [".ts", ".tsx"].map(ext => target + ext).find(p => helpers.has(p))
+  const placesOf = new Map<string, Set<string>>() // 手伝いのファイル → 読むテストの置き場（test から見たフォルダ。直下は ""）
+  for (const rel of files.filter(r => /\.test\.tsx?$/.test(r))) {
+    const text = readFileSync(join(TEST, rel), "utf8")
+    for (const m of text.matchAll(/(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g)) {
+      const helper = helperOf(posix.normalize(posix.join(posix.dirname(rel), m[1]!)))
+      if (!helper) continue
+      const place = posix.dirname(rel) === "." ? "" : posix.dirname(rel)
+      placesOf.set(helper, (placesOf.get(helper) ?? new Set()).add(place))
+    }
+  }
+  // 見張りが空振りしていない（いくつもの置き場から読まれる手伝いがある）
+  expect([...placesOf.values()].some(places => places.size > 1)).toBe(true)
+  const bad = [...placesOf]
+    .filter(([helper, places]) => places.size > 1 && helper.includes("/"))
+    .map(([helper, places]) => `${helper}: ${[...places].sort().join(", ")}`)
+  expect(bad).toEqual([])
+})
+
 // e2e は web/src の値を読まない（画面とホストの外から確かめる）。型は読んでよい（import type はビルドで消える）。
 // e2e が相対で読む test/ のファイルも、その先まで同じに見る
 test("e2e は web/src の値を読まない（型は読んでよい。e2e が読む test/ のファイルが読む物も見る）", () => {
