@@ -1,13 +1,15 @@
 // チケット: タスクボードの 1 枚。1 枚が 1 件のレコードで、プロジェクトの id（project）を持つ。
 // 番号（number）はプロジェクトごとの連番で、使い回さない（番号の表の区切りがプロジェクトの id）。
 // レーン（lane。レーンの id か未分類）・タグ（tags。タグの id の並び。空ならタグなし）は id を書いたまま残し、読む側が「無い物は未分類・付いていない」とする。
-// タグは付けた順のまま持ち、見せるときはプロジェクトのタグの順に並べる（tagsOf）
+// タグは付けた順のまま持ち、見せるときはプロジェクトのタグの順に並べる（tagsOf）。
+// ストーリー（story。同じプロジェクトのストーリーの id）は 0 か 1 つで、無いストーリーを指していれば読む側が「ストーリー無し」とする（storyOf）
 import { z } from "zod"
 import { BY } from "../by"
 import { kit } from "../kit"
 import { inDoneLane, PROJECT, UNSORTED } from "../project"
+import { STORY, storyLabelIn } from "../story"
 import { leadOf } from "./current"
-import { ticketLabel } from "./label"
+import { storyTicketLabel, ticketLabel } from "./label"
 
 export const TICKET_NAME_MAX = 50
 export const PRIORITIES = ["lowest", "low", "medium", "high", "highest"] as const
@@ -31,6 +33,7 @@ const TICKET_RECORD = z.strictObject({
   updatedAt: z.string(),
   locked: z.literal(true).optional(), // ロックの印（base の lockable）
   tags: z.array(z.string().min(1)).refine(ids => new Set(ids).size === ids.length), // 付けたタグの id（付けた順。重ならない。消したタグの id は書いたまま残し、読む側が外す）
+  story: z.string().min(1).optional(), // ストーリーの id（無ければストーリー無し。消したストーリーの id は書いたまま残し、読む側が外す）
 })
 
 // 定義の中で使うレコードの型（TICKET から引くと、定義が自分を指す）
@@ -46,9 +49,10 @@ export const TICKET = kit.defineSubject({
   id: "ticket",
   title: "ticket",
   aiDescription:
-    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) is left out of the list by default: the list says how many it left out.",
+    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. story is the id of the story of the project the ticket belongs to (left out: no story; a story that is not there any more reads as no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) is left out of the list by default: the list says how many it left out.",
   record: TICKET_RECORD,
-  refers: t => [{ subject: PROJECT.id, id: t.project }],
+  // 先頭は属するプロジェクト（横断検索の当たりが開く先）。ストーリーはその次
+  refers: t => [{ subject: PROJECT.id, id: t.project }, ...(t.story ? [{ subject: STORY.id, id: t.story }] : [])],
   // プロジェクトのチケットを、レーンと担当の有無で探す（完了のレーンの確かめなど。担当の人数 assigned は、いない 0）。
   // lead は主担当のワークルームの id（担当がいなければ値なし）。ワークルームが当てられているチケットは assigned で担当のいるチケットを引いて絞る
   keys: {
@@ -57,6 +61,7 @@ export const TICKET = kit.defineSubject({
     assigned: { type: "number", of: t => t.assignees.length },
     lead: { type: "text", of: t => leadOf(t) },
     number: { type: "number", of: t => t.number }, // 番号（プロジェクトごとの連番。プロジェクトと合わせて 1 枚を引く）
+    story: { type: "text", of: t => t.story }, // ストーリーの id（ストーリー無しなら値なし。消したストーリーの id も残る）
   },
   numbered: true,
   lockable: true,
@@ -74,8 +79,9 @@ export const TICKET = kit.defineSubject({
   closeWorkAction: kit.name("ticket-complete"),
   workClosedReads: [PROJECT.id],
   workClosed: (record, read) => ticketDone(record as TicketRecord, read.record),
-  // 番号は、プロジェクトのプレフィクスを付けた見せ方（プロジェクトが読めなければプレフィクス無しの 4 桁）
-  aiBrief: (t, ctx) => `${labelOf(t, ctx.record)} ${t.name} [${[t.lane, ...t.tags].join(", ")}]`,
+  // 番号は、プロジェクトのプレフィクスを付けた見せ方（プロジェクトが読めなければプレフィクス無しの 4 桁）。ストーリーがあれば、その番号を頭に付ける
+  aiBrief: (t, ctx) =>
+    `${storyTicketLabel(storyLabelOf(t, ctx.record), labelOf(t, ctx.record))} ${t.name} [${[t.lane, ...t.tags].join(", ")}]`,
   // 作業のレコードの名前: 短く呼ぶ名前は番号、名前はチケットの名前
   workRecordNameReads: [PROJECT.id],
   workRecordName: (record, read) => {
@@ -88,6 +94,17 @@ export const TICKET = kit.defineSubject({
 function labelOf(t: { project: string; number: number }, record: (subject: string, id: string) => unknown): string {
   const project = record(PROJECT.id, t.project) as { prefix?: string } | "none"
   return ticketLabel(project === "none" ? "" : (project.prefix ?? ""), t.number)
+}
+
+// チケット t のストーリーの番号の見せ方（ストーリー無しか、ストーリーが読めなければ undefined。プロジェクトが読めなければプレフィクス無し）
+function storyLabelOf(
+  t: { project: string; story?: string | undefined },
+  record: (subject: string, id: string) => unknown,
+): string | undefined {
+  if (t.story === undefined) return undefined
+  const story = record(STORY.id, t.story) as { project: string; number: number } | "none"
+  if (story === "none" || story.project !== t.project) return undefined
+  return storyLabelIn(story, record)
 }
 
 // チケットのレコードの形

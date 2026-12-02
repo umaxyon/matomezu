@@ -35,6 +35,10 @@
   color: var(--skin-text);
   font: inherit;
 }
+/* セレクトFormは選択肢の幅に詰める（行より長ければ行の幅まで） */
+select.control {
+  flex: 0 1 auto;
+}
 .control:focus-visible {
   outline: 2px solid var(--skin-accent);
   outline-offset: 1px;

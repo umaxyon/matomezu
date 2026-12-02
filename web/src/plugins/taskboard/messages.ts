@@ -7,6 +7,7 @@ import { CURRENT_WORK_MESSAGES } from "./current-work/messages"
 import { PROJECT_MESSAGES } from "./project/messages"
 import { PROJECT_LIST_MESSAGES } from "./project-list/messages"
 import { PROJECT_SETTINGS_MESSAGES } from "./project-settings/messages"
+import { STORY_MESSAGES } from "./story/messages"
 import { TICKET_MESSAGES } from "./ticket/messages"
 import { TICKET_HISTORY_MESSAGES } from "./ticket-history/messages"
 import { TICKET_SCREEN_MESSAGES } from "./ticket-screen/messages"
@@ -15,6 +16,7 @@ import { WIDE_SEARCH_MESSAGES } from "./wide-search/messages"
 export const TASKBOARD_MESSAGES = joinMessages(
   COMPLETION_MESSAGES,
   PROJECT_MESSAGES,
+  STORY_MESSAGES,
   TICKET_MESSAGES,
   TICKET_HISTORY_MESSAGES,
   CURRENT_TICKET_MESSAGES,
