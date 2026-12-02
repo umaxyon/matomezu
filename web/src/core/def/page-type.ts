@@ -58,7 +58,8 @@ export interface PageTypeDef extends PageTypeExtras {
   // ページに持たせる設定の項目（holder が "page" の設定の定義の id。core/def/setting.ts）。base のアクション page-update が受け付ける
   settings?: readonly string[]
   // 使わせないアノテーションの種類の id（無ければ、どの種類も使える。core/def/annotation.ts）
-  annotations?: { without?: readonly AnnotationId[] }
+  // アノテーション: without は使わない種類、texts はスパン（core/text-span.ts）を付けられるフィールド（fields に在る、文字列のフィールド）
+  annotations?: { without?: readonly AnnotationId[]; texts?: readonly string[] }
   // ページが指すアセット（画像のバイト列。常駐がブックのデータとは別に持つ）の id。常駐が、どのページからも指されないアセットを消すのに数える（core/assets.ts）。AI の read_image が見せるアセットも、これで引く（1 つを指すページだけ見せる）。
   // アセットを指すタイプだけが書く。ページのほかにアセットを指してよい物は core/assets.ts
   assetsOf?(page: Page): readonly string[]

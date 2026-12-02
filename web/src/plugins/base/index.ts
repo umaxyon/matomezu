@@ -8,6 +8,7 @@ import {
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
+  INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
   QUESTION_TYPES,
@@ -134,6 +135,10 @@ import {
 import type {} from "./mail"
 import {
   IMAGE_VIEW_DIALOG,
+  INBOX_AI,
+  INBOX_SECTION,
+  INBOX_SECTION_CHECK,
+  INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_LETTER,
@@ -351,7 +356,7 @@ import {
   USER_TEXT_COLORS,
 } from "./text"
 import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
-import { HAND_TOOL, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
+import { HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
 import type {} from "./toolbox"
 import { TOOLBOX_CANCEL, TOOLBOX_KEYS } from "./toolbox"
@@ -737,12 +742,14 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
-    enums: [EMOJI_SET],
-    enumValues: [EMOJI_SET_NOTO],
+    enums: [EMOJI_SET, INBOX_SECTION],
+    // 受信トレイの区分は、この並びでタブに出る
+    enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
     tools: [SELECT_TOOL, HAND_TOOL, BIRD_TOOL],
+    toolSets: [SELECT_BIRD_TOOLS],
     permissions: [
       LOCK,
       WORKER_BOOK,
@@ -778,6 +785,7 @@ export const BASE = defineBuiltin(
       OPTION_TITLES_CHECK,
       THEME_TEXT_COLORS_CHECK,
       THEME_TYPES_CHECK,
+      INBOX_SECTION_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
@@ -995,9 +1003,13 @@ declare module "../../core/catalog" {
   }
   interface EnumTable {
     "@matomezu/base:emoji-set": typeof EMOJI_SET
+    "@matomezu/base:inbox-section": typeof INBOX_SECTION
   }
   interface EnumValueTable {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
+    "@matomezu/base:inbox-question": typeof INBOX_QUESTION
+    "@matomezu/base:inbox-ai": typeof INBOX_AI
+    "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
     "@matomezu/base:book-create": typeof BOOK_CREATE
@@ -1134,6 +1146,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:select": typeof SELECT_TOOL
     "@matomezu/base:hand": typeof HAND_TOOL
     "@matomezu/base:bird": typeof BIRD_TOOL
+  }
+  interface ToolSetTable {
+    "@matomezu/base:select-bird": typeof SELECT_BIRD_TOOLS
   }
   interface SkinTable {
     "@matomezu/base:dark": typeof DARK
