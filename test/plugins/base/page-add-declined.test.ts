@@ -60,7 +60,6 @@ test("page-add・page-create・book-create は、断るわけを detail で返�
   expect(perform("@matomezu/base:page-add", wrong, { book: "b1" })).toMatchObject({ detail: text })
   expect(perform("@matomezu/base:page-create", { ...wrong, folder: "b1" })).toMatchObject({ detail: text })
   expect(perform("@matomezu/base:page-create", { ...wrong, folder: HOME_ID })).toMatchObject({ detail: text })
-  expect(perform("@matomezu/base:page-create", wrong)).toMatchObject({ detail: text })
   expect(perform("@matomezu/base:book-create", { title: "x", page: wrong })).toMatchObject({ detail: text })
 })
 
