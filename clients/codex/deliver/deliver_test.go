@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -12,6 +13,18 @@ import (
 
 	"github.com/coder/websocket"
 )
+
+// socketDir は、ソケットを置く一時フォルダ（テストの終わりに消す）。t.TempDir はテストの名前を含み、
+// macOS ではソケットのパスの上限（104 バイト）を超えて bind が失敗するので、短い名前で作る
+func socketDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "mzd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
 
 // fakeAppServer は、会話 loaded を持つ偽の app-server を、ソケット socket で待ち受ける。turn/start で受けた物を started に入れる
 func fakeAppServer(t *testing.T, socket string, loaded func() []string, started chan<- map[string]any) {
@@ -62,7 +75,7 @@ func fakeAppServer(t *testing.T, socket string, loaded func() []string, started 
 
 // 会話を持つ app-server には turn/start の toolOutput で本文を渡し、持たない app-server とソケットの無い所は Absent
 func TestDeliver(t *testing.T) {
-	dir := t.TempDir()
+	dir := socketDir(t)
 	socket := filepath.Join(dir, "s.sock")
 	started := make(chan map[string]any, 1)
 	fakeAppServer(t, socket, func() []string { return []string{"T1"} }, started)
@@ -87,7 +100,7 @@ func TestDeliver(t *testing.T) {
 
 func TestDeliverWaitsForTheConversationToLoad(t *testing.T) {
 	t.Parallel()
-	socket := filepath.Join(t.TempDir(), "s.sock")
+	socket := filepath.Join(socketDir(t), "s.sock")
 	started := make(chan map[string]any, 2)
 	var checks atomic.Int32
 	fakeAppServer(t, socket, func() []string {
