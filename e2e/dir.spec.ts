@@ -1,16 +1,17 @@
 // ディレクトリ構成図のページ（@matomezu/dir）: キーで中身を足して名前を書き、行をドラッグして付け替え、▸・▾ で開け閉めする
-import { BOOK_SCREEN_URL, expect, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { imeCompose } from "./helpers/ime"
 import { keyLabel } from "./helpers/keys"
 import { newBook } from "./helpers/new-book"
 import { paper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 const rows = (page: Page) => paper(page).locator("[data-node]")
 const row = (page: Page, name: string) => rows(page).filter({ hasText: new RegExp(`^${name}$`) })
 
 // ブックを作り、根のフォルダ proj だけのディレクトリ構成図のページを作る
 async function dirBook(page: Page) {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "構成", "ディレクトリ構成図")
   await add.getByLabel("根のフォルダの名前").fill("proj")
   await add.getByRole("button", { name: "作る" }).click()

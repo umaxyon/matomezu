@@ -2,13 +2,13 @@
 // 名前が重なれば 1 件ずつ「番号を付ける・上書き・やめる」を聞く（上書きは、利用者だけのアクション page-create-over）。開いたページは画像を描く。「画像」の外の右クリックには出ない
 import type { Locator, Page } from "@playwright/test"
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
-import { bookScreenUrl, expect, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { dropFiles } from "./helpers/files"
 import { openLibraryScreen } from "./helpers/library"
-import { rightSidePanel } from "./helpers/note"
-import { leftPanel } from "./helpers/outbox"
 import { items, onPaper } from "./helpers/paper"
+import { leftSidePanel, rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { bookScreenUrl } from "./helpers/url"
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
@@ -150,7 +150,7 @@ test.describe("画像のページのスクラップ", () => {
     const tabs = (await page.locator("[data-page-tabs]").first().boundingBox())!
     await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
     await page.getByRole("button", { name: "スクラップトレイを開く" }).click()
-    const rows = leftPanel(page).locator("[data-scrap-row]")
+    const rows = leftSidePanel(page).locator("[data-scrap-row]")
     await expect(rows).toHaveCount(2) // 書庫から作った物と、切り抜いた物
     await rows.first().getByRole("button").first().click()
     const at = await onPaper(page, 250, 300)
@@ -268,7 +268,7 @@ test.describe("画像のファイルを落として置く", () => {
     const at = await onPaper(page, 100, 80)
     await page.mouse.click(at.x, at.y)
     await pasteFiles(page, [{ name: "写真.png", type: "image/png", bytes: PNG }])
-    const placed = layer.locator("[data-item]").filter({ has: page.locator('[data-scrap="shown"]') })
+    const placed = items(layer).filter({ has: page.locator('[data-scrap="shown"]') })
     await expect(placed).toHaveCount(1)
     const box = (await placed.boundingBox())!
     expect(Math.abs(box.x - at.x)).toBeLessThan(4)
@@ -280,7 +280,7 @@ test.describe("画像のファイルを落として置く", () => {
     const layer = page.locator("[data-slide-layer]")
     const at = await onPaper(page, 100, 80)
     await dropFiles(page, layer, at, [{ name: "写真.png", type: "image/png", bytes: PNG }])
-    const placed = layer.locator("[data-item]").filter({ has: page.locator('[data-scrap="shown"]') })
+    const placed = items(layer).filter({ has: page.locator('[data-scrap="shown"]') })
     await expect(placed).toHaveCount(1)
     const box = (await placed.boundingBox())!
     expect(Math.abs(box.x - at.x)).toBeLessThan(4)

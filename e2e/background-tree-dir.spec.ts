@@ -1,10 +1,11 @@
 // ツリーとディレクトリ構成図の背景: 背景編集モードで、背景の形を置ける。背景は紙の座標に敷かれ、中身（根の節・根の行）と同じ位置に載る
-import { BOOK_SCREEN_URL, expect, type Locator, type Page, test } from "./fixtures"
+import { expect, type Locator, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { newBook } from "./helpers/new-book"
-import { paper, settled } from "./helpers/paper"
+import { items, paper, settled } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
 
 // 背景編集モードに入り、楕円の道具で target の枠をなぞって置く。置いた楕円の枠を返す
 async function placeEllipseOver(page: Page, target: Locator) {
@@ -27,7 +28,7 @@ async function placeEllipseOver(page: Page, target: Locator) {
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(3)
 
 test("ツリー（根が中央で四方へ伸びる）: 背景編集モードで楕円を置くと、根の節の位置に重なる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByRole("radio", { name: "中央" }).check({ force: true })
   await add.getByLabel("根のキャプション").fill("根")
@@ -44,7 +45,7 @@ test("ツリー（根が中央で四方へ伸びる）: 背景編集モードで
 test("ディレクトリ構成図: 背景編集モードで楕円を置くと、根の行の位置に重なり、モードを出ても中身が動かない", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "構成", "ディレクトリ構成図")
   await add.getByLabel("根のフォルダの名前").fill("proj")
   await add.getByRole("button", { name: "作る" }).click()
@@ -62,7 +63,7 @@ test("ディレクトリ構成図: 背景編集モードで楕円を置くと、
 })
 
 test("ツリー: 背景編集モードで文字枠を置くと、そのまま文字を打てて、確定すると背景に文字が出る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
   await add.getByRole("button", { name: "作る" }).click()
@@ -83,7 +84,7 @@ test("ツリー: 背景編集モードで文字枠を置くと、そのまま文
 })
 
 test("文字枠を選ぶと、バーは回すつまみに重ならず、つまみを押せる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
   await add.getByRole("button", { name: "作る" }).click()
@@ -128,7 +129,7 @@ async function realDoubleClick(page: Page, x: number, y: number) {
 test("ツリーの背景編集モード: 確定した文字枠は、文字の上でも余白でも、選択の有無にかかわらず、実際のマウスの 2 回押しで再編集できる", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
   await add.getByRole("button", { name: "作る" }).click()
@@ -144,7 +145,7 @@ test("ツリーの背景編集モード: 確定した文字枠は、文字の上
   await page.mouse.up()
   await page.keyboard.type("組織図")
   await page.mouse.click(box.x + 500, box.y + 400) // 確定。選択も外れる
-  const item = page.locator("[data-item]").filter({ hasText: "組織図" })
+  const item = items(page).filter({ hasText: "組織図" })
   await expect(item).toBeVisible()
   const at = (await item.boundingBox())!
   // 未選択のまま、文字の上
@@ -158,7 +159,7 @@ test("ツリーの背景編集モード: 確定した文字枠は、文字の上
 })
 
 test("ディレクトリ構成図の背景編集モード: 確定した文字枠を実際のマウスの 2 回押しで再編集できる", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "構成", "ディレクトリ構成図")
   await add.getByLabel("根のフォルダの名前").fill("proj")
   await add.getByRole("button", { name: "作る" }).click()
@@ -174,7 +175,7 @@ test("ディレクトリ構成図の背景編集モード: 確定した文字枠
   await page.mouse.up()
   await page.keyboard.type("メモ")
   await page.mouse.click(box.x + 600, box.y + 500)
-  const item = page.locator("[data-item]").filter({ hasText: "メモ" })
+  const item = items(page).filter({ hasText: "メモ" })
   const at = (await item.boundingBox())!
   await realDoubleClick(page, at.x + 8, at.y + at.height / 2)
   await expect(page.locator("textarea")).toBeFocused()
@@ -184,7 +185,7 @@ test("ディレクトリ構成図の背景編集モード: 確定した文字枠
 test("ツリー: 背景編集モードに入ると節のフォーカスが外れてページ全体が収まり、出てもそのまま。節を選ぶとフォーカスが戻る", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
   await add.getByRole("button", { name: "作る" }).click()
@@ -228,7 +229,7 @@ test("ツリー: 背景編集モードに入ると節のフォーカスが外れ
 })
 
 test("ツリー: 背景編集モードを出たあとで離れた節を押すと、その節がステージの中央に来る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
   await add.getByRole("button", { name: "作る" }).click()

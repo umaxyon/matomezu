@@ -1,7 +1,8 @@
-import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { tellStand } from "./helpers/note"
 import { addBox, items, onPaper, zoomOf } from "./helpers/paper"
 import { switchTool } from "./helpers/tool-picker"
+import { openFirstBook } from "./helpers/url"
 
 // 始の箱の port の〇から、終の箱へ線を引く
 async function connect(page: Page, to: { x: number; y: number }, port: "r" | "b" = "r") {
@@ -47,7 +48,7 @@ async function markLine(page: Page, line: ReturnType<typeof page.locator>) {
 
 test("横向きの直線に付けた鳥は、線の上に立つ（動きを減らす設定では線の真ん中）", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const line = await connect(page, { x: 550, y: 150 })
   await markLine(page, line)
   const bird = page.getByRole("button", { name: "e2eへのマーク" })
@@ -60,7 +61,7 @@ test("横向きの直線に付けた鳥は、線の上に立つ（動きを減�
 
 test("折れ線に付けた鳥は、一番長い横の区間の上に立つ", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const line = await connect(page, { x: 550, y: 330 })
   await markLine(page, line)
   const bird = page.getByRole("button", { name: "e2eへのマーク" })
@@ -73,7 +74,7 @@ test("折れ線に付けた鳥は、一番長い横の区間の上に立つ", as
 })
 
 test("縦の直線に付けた鳥は、線の真ん中の周りを回る", async ({ page }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const line = await connect(page, { x: 150, y: 400 }, "b")
   await markLine(page, line)
   const bird = page.getByRole("button", { name: "e2eへのマーク" })
@@ -113,7 +114,7 @@ test("縦の直線に付けた鳥は、線の真ん中の周りを回る", async
 
 test("線に付けた鳥のスタンドの空き（鳥のいない所）は、その下の物のクリックを妨げない", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   const line = await connect(page, { x: 550, y: 330 })
   await addBox(page, 400, 100, "上")
   await markLine(page, line)

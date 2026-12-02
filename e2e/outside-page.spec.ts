@@ -1,21 +1,17 @@
 // ブックの外のページ（書庫ホームに直に置いたページ）を、ステージで開く
-import { BOOK_SCREEN_DEF, BOOK_SCREEN_URL, expect, stagesUrl, test, urlCurrentScreen, urlStages } from "./fixtures"
+import { drawingPage } from "../test/lineup"
+import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
 import { openLibraryScreen } from "./helpers/library"
-import { pointOut, rightSidePanel, writeNote } from "./helpers/note"
-import { leftPanel, openOutbox } from "./helpers/outbox"
+import { pointOut, writeNote } from "./helpers/note"
+import { openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
+import { leftSidePanel, rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { BOOK_SCREEN_DEF, openFirstBook, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
-const OUTSIDE = {
-  kind: "page",
-  id: "o1",
-  type: "@matomezu/drawing:drawing",
-  title: "ブックの外のページ",
-  paper: "@matomezu/base:a4",
-  orientation: "landscape",
-}
+const OUTSIDE = drawingPage("o1", { title: "ブックの外のページ" })
 
 test.use({ outsidePages: [OUTSIDE] })
 
@@ -41,7 +37,7 @@ test("書庫の画面でブックの外のページを 2 回押すと、新し�
 test("「画面を分割」で下に出た書庫のスクリーンでブックの外のページを 2 回押すと、右の空のステージに開き、書庫のスクリーンは引っ込む", async ({
   page,
 }) => {
-  await page.goto(BOOK_SCREEN_URL)
+  await openFirstBook(page)
   await page.bringToFront()
   await pickFromMenu(page, "画面を分割")
   const library = page.getByRole("list", { name: "書庫 の中身" })
@@ -96,7 +92,7 @@ test("ブックの外のページの物に付けた伝言とマークは、送�
   await writeNote(page, items(page).filter({ hasText: "一" }), "一つ目を見て")
   await pointOut(page, items(page).filter({ hasText: "二" }))
   await openOutbox(page)
-  const rows = leftPanel(page).getByRole("listitem")
+  const rows = leftSidePanel(page).getByRole("listitem")
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText("二")
   await expect(rows.nth(1)).toContainText("一つ目を見て")
