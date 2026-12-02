@@ -416,6 +416,7 @@ test("matomezu/ui が出す名前", () => {
     "ColorPicker",
     "Confirm",
     "ControlCenterMaximizeScope",
+    "CopyButton",
     "CrownIcon",
     "Dialog",
     "DividerField",
