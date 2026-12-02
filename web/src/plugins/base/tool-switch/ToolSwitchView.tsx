@@ -92,6 +92,7 @@ export function ToolSwitchView() {
           }}
           className={styles.icon}
           data-unusable={unusable.includes(id)}
+          data-front={id === tool}
           style={look(angle(i, order.indexOf(tool), order.length))}
         >
           {toolIcons.get(id)}
