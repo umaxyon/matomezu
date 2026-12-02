@@ -186,6 +186,10 @@ test("［＋ ストーリー］は名前を変えて離れるまで足さず、�
   await expect(card).toHaveAttribute("data-state", "in-progress")
   await expect(side.getByText("進行中")).toBeVisible()
   await expect(side.getByRole("button", { name: "終了させる" })).toHaveCount(0)
+  // 進捗: レーンごとの行と、進行中のカードの下の縁の棒
+  await expect(side.locator(`[data-lane-count="${lanes[1]!.id}"]`)).toContainText("1")
+  await expect(side.getByText("完了 0 / 1")).toBeVisible()
+  await expect(card.locator('[data-role="working"]')).toHaveCount(1)
   expect(
     (
       await aiPerform(page, {

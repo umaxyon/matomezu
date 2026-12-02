@@ -1,7 +1,8 @@
 // ストーリーの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: プロジェクトのストーリーの並び・チケットのストーリー・選びの文字・
-// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印・ストーリーの様子。
+// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印・ストーリーの進捗・ストーリーの様子。
 // 消したストーリーやほかのプロジェクトのストーリーを指しているチケットは書き換えず、ここで「ストーリー無し」と読み替える（チケットの番号の見せ方は ticket/story-label）
-import { inDoneLane, inWorkingLane } from "../project"
+import { sectorPath } from "../../base"
+import { inDoneLane, inWorkingLane, UNSORTED } from "../project"
 import { type Story, storyLabel } from "./story"
 
 // プロジェクト project のストーリーを、番号の順に
@@ -49,14 +50,63 @@ export function arrowsOf(stories: readonly Story[]): { from: Story; to: Story }[
   )
 }
 
-// ストーリーの進捗の数: 全部のチケットの数と、完了のレーン doneLane があれば、そのレーンのチケットの数
-export function progressOf(
-  tickets: readonly { lane: string }[],
-  doneLane: string | undefined,
-): { all: number; done?: number } {
-  return doneLane === undefined
-    ? { all: tickets.length }
-    : { all: tickets.length, done: tickets.filter(t => t.lane === doneLane).length }
+// ストーリーの進捗のレーンごとの枚数（円グラフの扇と地図のストーリーカードの棒）: レーンの並びの順に、チケットのある物だけ。
+// 未分類の行（隠していても）と、無いレーンを指すチケットは未分類に数える。役は色を決める: 作業中の印のレーン・完了のレーン・ほか。
+// 同じ役が並ぶと境目が見えないので、続く 2 つ目には alt を付ける（淡く描く）
+export type LaneRole = "working" | "done" | "other"
+export interface LaneCount {
+  key: string // レーンの id（未分類は unsorted）
+  name: string | undefined // レーンの名前（未分類は undefined）
+  role: LaneRole
+  count: number
+  alt: boolean
+}
+type LaneRows = {
+  doneLane?: string | undefined
+  lanes: readonly ({ kind: "lane"; id: string; name: string; working?: true } | { kind: "unsorted" })[]
+}
+export function laneCountsOf(tickets: readonly { lane: string }[], project: LaneRows): LaneCount[] {
+  const known = new Set(project.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])))
+  const counts = new Map<string, number>()
+  for (const t of tickets) {
+    const key = known.has(t.lane) ? t.lane : UNSORTED
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const out: LaneCount[] = []
+  for (const l of project.lanes) {
+    const key = l.kind === "lane" ? l.id : UNSORTED
+    const count = counts.get(key) ?? 0
+    if (count === 0) continue
+    const role: LaneRole =
+      l.kind === "lane" && inDoneLane(project, l.id) ? "done" : l.kind === "lane" && l.working ? "working" : "other"
+    const prev = out.at(-1)
+    out.push({
+      key,
+      name: l.kind === "lane" ? l.name : undefined,
+      role,
+      count,
+      alt: prev !== undefined && prev.role === role && !prev.alt,
+    })
+  }
+  return out
+}
+
+// 進捗の数: 全部のチケットの数と、完了のレーンがあれば、そのレーンのチケットの数
+export function progressOf(counts: readonly LaneCount[], doneLane: string | undefined): { all: number; done?: number } {
+  const all = counts.reduce((a, c) => a + c.count, 0)
+  if (doneLane === undefined) return { all }
+  return { all, done: counts.find(c => c.role === "done")?.count ?? 0 }
+}
+
+// 進捗の円グラフの扇: 半径 r の円に、レーンごとの枚数の扇を 12 時から右回りに（チケットが無ければ扇は無い）
+export function pieSlicesOf(counts: readonly LaneCount[], r: number): (LaneCount & { d: string })[] {
+  const all = counts.reduce((a, c) => a + c.count, 0)
+  let at = 0
+  return counts.map(c => {
+    const a0 = (at / all) * 2 * Math.PI
+    at += c.count
+    return { ...c, d: sectorPath(r, r, r, a0, (at / all) * 2 * Math.PI) }
+  })
 }
 
 type LanesOf = { doneLane?: string | undefined; lanes: readonly { kind: string; id?: string; working?: true }[] }
