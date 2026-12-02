@@ -1,4 +1,5 @@
-// Package server は matomezu の常駐の HTTP サーバー。127.0.0.1 だけで待つ。
+// Package server は matomezu の常駐の HTTP サーバー。下の口は 127.0.0.1 で待つ。
+// ほかに、利用者の設定で開く待ち受けが 2 つある: LAN の画面の入口（lan_screen.go。画面の口と画面のファイルだけを通す）と、ホストどうしの入口（hosts.go）。
 //
 //	/                     画面（ビルドした web/dist）。そのほかの API に当たらない道はファイルとして配る
 //	GET  /api/ping        {"version", "pid"} 立っているかの確認                                  … 要合言葉
@@ -32,6 +33,20 @@
 //	                      知らない窓なら 404。名乗った後の changed は、その中のページだけを中身ごと、ほかをページメタだけにする  … 画面から
 //	POST /api/asset-pages {"asset"} アセット asset を指すページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も。hold.go）。{"pages": [ページの id]}（中身は、窓が名乗って取る）。
 //	                      落としたファイルと同じアセットを指すページを、窓の持つ表でなく書庫の全部から引く。答えられなければ 500  … 画面から
+//	GET  /api/search      横断検索（search.go。GET /api/ai/search と同じ形で、載せない物を既定で含める）  … 画面から
+//	POST /api/assets      本文が画像のバイト列。アセットの置き場に入れ、{"ok", "asset", "mime", "width", "height"} か {"ok": false, "reason"}（assets.go）  … 画面から
+//	GET  /api/assets/{id} アセットの中身（ずっと使い回させる。assets.go）  … 画面から
+//	POST /api/page-users  {"ids"} ページ ids のそれぞれを使っている見える所のページ {"users": {id: [ページの id]}, "sure"}（書かない。core/page-users.ts）  … 画面から
+//	POST /api/message/approve・/api/message/cancel {"id"} ほかのホストから届いた承認待ちの AI 間メッセージを承認する・キャンセルする。{"ok"} か {"ok": false, "reason": "not-pending"}（pending_message.go）  … 画面から
+//	POST /api/screen/port     LAN の画面の入口のポートを取り直す（lan_screen.go の RepickScreenPort）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts.go の RepickHostPort）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（peers.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts.go の SetFirewall）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージを捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
+//	POST /api/hosts/pair      {"addr", "manual"} addr（番地:ポート）のホストにペアリングを頼み始める。様子は host-peers で知らせる。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/pair/end  頼んでいるペアリングをやめる。{"ok": true}  … 画面から
+//	POST /api/hosts/check     ペアリングしたホストとつながっているかを確かめ始める（ファイアウォールの規則も読み直す）。{"ok": true}  … 画面から
+//	POST /api/hosts/discover  mDNS で今すぐほかのホストを問う。{"ok": true}  … 画面から
 //
 // AI の入口（MCP。internal/mcp）は合言葉で通す:
 //
@@ -41,6 +56,9 @@
 //	GET  /api/ai/books  {"books": [{"id", "title", "version", "warning", "awaiting"}]}（warning は機能台帳に無い物の W007 の 1 行、awaiting は AI の応えを待つアノテーションの数）
 //	GET  /api/ai/books/{id}  {"id", "book", "version", "annotations", "placed"}（?outline=1 ならページの目次。ai_outline.go）
 //	GET  /api/ai/pages/{page}  {"entry", "folder", "page", "version", "annotations", "placed"}（entry はそのページのステージエントリ {"kind", "id"}（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの。?outline=1 でページの中の物の目次、?item=id でその物だけ。ai_outline.go）
+//	GET  /api/ai/pages/{page}/image  画像のページの画像を AI に渡す形で {"ok", "reason", "mime", "width", "height", "sentWidth", "sentHeight", "data" か "svg"}（MCP 公開ツール read_image。ai_image.go）
+//	GET  /api/ai/search      横断検索（search.go。AI に見せる種類だけを探し、載せない物を既定で除く）
+//	POST /api/ai/assets      本文が画像のバイト列。POST /api/assets と同じ（ワークルームに入った AI だけ。MCP 公開ツール import_image。assets.go）
 //	GET  /api/ai/folder[?folder=ID]  書庫ホーム（folder が無いとき）かフォルダかブックの外のバインダ 1 つの {"id", "kind", "title", "path", "lineup"}（書庫ホームからの道筋と、直下のエントリを 1 段だけ。folder が my-workdesk なら呼んだ AI の作業机。ai_folder.go）
 //	GET  /api/ai/records?kind=K[&id=ID | &ids=a&ids=b | &where.key=value&is.key=absent&limit=N&before=ID]  AI に見せる種類（対象の定義の aiBrief）のレコード（ai_records.go）。
 //	                      id はその 1 件の全文、ids は何件かの全文、どちらも無ければ一覧（索引キーで探す種類は {"kind","records","total","older"}）
@@ -61,7 +79,8 @@
 //	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse"} AI のフックがセッションの今のコンテキストの量と物差し（{"used", "aiScale"}、読めなければ "unknown"）を知らせる（context_use.go）。{} を返す
 //	GET  /api/ai/settings    AI が読む利用者の設定（項目の id → 値。engine.AISettings）
 //	GET  /api/ai/catalog?ids=a&ids=b  MCP 公開ツールの actions が返す物。ids が無ければ {"version", "index", "warnings"}（一覧の版と目次。warnings は今あるときだけ）、あれば ids の物の全文 {"version", 表の名前: [全文]..., "unknown"}
-//	POST /api/ai/perform     {"action", "args", "on"} アクションを利用者の言語で行い、{"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く）を返す
+//	POST /api/ai/perform     {"action", "args", "on"} か {"actions": [{"action", "args", "on", "fill"}]}（順に行い、全部通るか全部断る。aiwire.BulkMax まで）と、待つ秒数 "timeoutSec"。
+//	                         アクションを利用者の言語で行い、{"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く）を返す。actions のときは、アクションごとの結果 "results" と断られたアクションの番号 "at" も添える
 //	GET  /api/ai/join-rules  参加を頼む AI が読む手順。
 //	POST /api/ai/join        {"ai", "model", "env", "sessionName", "link", "sessionId", "workroom", "adeWorkspace", "aiUi"} 参加を頼む（参加者を作り、利用者に知らせる郵便を送る）。{"ok", "participant"} か弾いた理由（join.go）
 //	POST /api/ai/message     {"to", "host", "text"} AI 間メッセージを、ワークルーム to の参加者に送る（host はペアリングしたホストのホストエイリアス。受け取られるまで送り先の常駐が持つ）。{"ok", "queued"} か断った理由（message.go）
@@ -75,6 +94,13 @@
 //
 //	GET  /cookie?code=…  コードを 1 度だけ受け付け、鍵を cookie（HttpOnly）に置いて / へ戻す
 //	POST /api/open     （合言葉つき）cookie のコード付きでブラウザを開く。コードは返さない（matomezu open）
+//
+// 画面 cookie の無いブラウザ（LAN のほかのマシンなど）には、cookie を持つ画面が出す画面コードを打たせて渡す（screen_cookie.go）:
+//
+//	POST /cookie/code             {"code"} 画面コードを受け付けたら鍵を cookie に置いて {"ok": true}、違えば {"ok": false}（LAN の画面の入口でも通す）
+//	POST /api/screen/code         画面コードを出す {"code", "expiry"}  … 画面から
+//	GET  /api/screen/browsers     画面 cookie を持つブラウザの一覧 {"browsers"}  … 画面から
+//	POST /api/screen/browsers/revoke {"id"} そのブラウザの鍵を取り消す。{"ok"}（取り消したか）  … 画面から
 package server
 
 import (

@@ -6,10 +6,10 @@ import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
 
-// 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
 const PROJECT = "@matomezu/taskboard:project"
 type Project = { id: string; lanes: { kind: string; id: string }[] }
 
+// 窓を低く（800px 未満）して、チケットスクリーンを全画面で開かせる（上下に分ける動きは ticket-split.spec.ts）
 test.use({ viewport: { width: 1280, height: 720 } })
 
 // 最初のプロジェクト（無ければ足す）のレーンに、題に word を含むチケットと、含まないチケットを足す
