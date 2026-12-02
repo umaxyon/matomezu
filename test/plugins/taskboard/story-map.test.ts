@@ -10,6 +10,8 @@ import {
   cardRect,
   cellAt,
   fitView,
+  SIDE_W,
+  sideWidthAt,
   ZOOM_MAX,
   ZOOM_MIN,
 } from "../../../web/src/plugins/taskboard/story/map-geometry"
@@ -110,6 +112,12 @@ test("替えるとき、プロジェクトボードとストーリーのボー�
   expect(slideFrom(s1, STORY_MAP_SHOWN)).toBe("below")
   expect(slideFrom(s1, PROJECT_BOARD_SHOWN)).toBe("none")
   expect(slideFrom(s1, { kind: "story", story: "b" })).toBe("none")
+})
+
+test("右の枠の幅は、境目から右の端まで。狭すぎず、地図の側にも幅を残す", () => {
+  expect(sideWidthAt(1000 - SIDE_W, 1000)).toBe(SIDE_W)
+  expect(sideWidthAt(950, 1000)).toBe(260)
+  expect(sideWidthAt(10, 1000)).toBe(760)
 })
 
 test("全体を見せる: ストーリーのある目が全部収まる倍率（刻みに切り下げ、範囲の中）で、真ん中に置く。目が無ければ無い", () => {

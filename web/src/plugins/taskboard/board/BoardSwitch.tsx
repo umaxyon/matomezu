@@ -1,5 +1,5 @@
 // 題の帯の中ほどの、見せる物の切り替えのバッジ: 左の区画はプロジェクトボード（ストーリーのボードを見ている間は、そのストーリーの名前）、右の区画はストーリーの地図。
-// 今見ている物は文字で、移れる先はリンクで出す（ストーリーのボードからプロジェクトボードへは、ストーリーの地図を通る）
+// 区画ごとに 1 つのバッジで、今見ている物を色で目立たせ、ほかは押すとそれに移る（ストーリーのボードからプロジェクトボードへは、ストーリーの地図を通る）
 import { useMessages } from "../../../plugin-api/ui"
 import { OneLineText } from "../../base/ui"
 import { kit } from "../kit"
@@ -23,9 +23,6 @@ export function BoardSwitch({
       ) : (
         <Part text={t("Project board")} current={shown.kind === "project"} onShow={() => onShow(PROJECT_BOARD_SHOWN)} />
       )}
-      <span className={styles.divider} aria-hidden="true">
-        |
-      </span>
       <Part text={t("Story map (switch)")} current={shown.kind === "map"} onShow={() => onShow(STORY_MAP_SHOWN)} />
     </span>
   )
@@ -33,19 +30,19 @@ export function BoardSwitch({
 
 // 今見ている物: ストーリーの名前（データから来る文字）
 const Current = ({ text }: { text: string }) => (
-  <OneLineText className={styles.current} aria-current="true" data-board-name text={text} />
+  <OneLineText className={styles.badge} aria-current="true" data-board-name text={text} />
 )
 
-// プロジェクトボード・ストーリーの地図の区画（画面の文言）: 今見ている物なら文字、ほかはリンク
+// プロジェクトボード・ストーリーの地図の区画（画面の文言）: 今見ている物なら目立たせ、ほかは押せるバッジ
 function Part({ text, current, onShow }: { text: string; current: boolean; onShow: () => void }) {
   if (current)
     return (
-      <span className={styles.current} aria-current="true" data-board-name>
+      <span className={styles.badge} aria-current="true" data-board-name>
         {text}
       </span>
     )
   return (
-    <button type="button" className={styles.link} onClick={onShow}>
+    <button type="button" className={styles.badge} onClick={onShow}>
       {text}
     </button>
   )

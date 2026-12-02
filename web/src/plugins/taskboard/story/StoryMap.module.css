@@ -13,6 +13,14 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+/* 地図と右の枠の境目: つかんで右の枠の幅を変える */
+.sideSplitter {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 7px;
+  margin: 0 -4px 0 -3px;
+}
 .viewport {
   flex: 1 1 auto;
   min-width: 0;
@@ -152,7 +160,6 @@
   flex: none;
   flex-direction: column;
   gap: 8px;
-  width: 280px;
   padding: 8px;
   box-sizing: border-box;
   border-left: 1px solid var(--skin-border);
@@ -190,6 +197,37 @@
 .sideText {
   min-height: 72px;
   resize: vertical;
+}
+.sideBody {
+  min-height: 180px;
+  resize: vertical;
+}
+/* 期限: 名前・カレンダーのボタン・選んだ日を 1 行に（日付の入力は、ボタンの下に見えない形で置き、選びを開くだけに使う） */
+.dueName {
+  color: var(--skin-text-muted);
+}
+.due {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.duePicker {
+  position: relative;
+  display: inline-flex;
+}
+.dueInput {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.dueDate {
+  font-variant-numeric: tabular-nums;
 }
 /* 進捗: 上に完了の数、下に円グラフとレーンごとの行 */
 .progress {
