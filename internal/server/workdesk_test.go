@@ -106,7 +106,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 // チケットをカレントにすると、作業机はそのチケットのワーカーブックを映す（ワークルーム自身のブックは映らない。まだ無ければ空）
 func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	t.Parallel()
-	s, _ := joinWorld(t, joinStore(t))
+	s, hub := joinWorld(t, joinStore(t))
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	as := map[string]string{aiwire.ParticipantHeader: a}
@@ -145,6 +145,20 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	}
 	if ids := lineup(); len(ids) != 0 {
 		t.Fatalf("workdesk before the ticket's first page = %v", ids)
+	}
+	// ワーカーブックがまだ無くても、作業机と参加の文は取り組んでいるチケットを名指す
+	var work struct {
+		Work struct{ Kind, ID, Title string }
+	}
+	got, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+myWorkdeskFolder, "", as)
+	if json.Unmarshal([]byte(got), &work) != nil || work.Work.Kind != "@matomezu/taskboard:ticket" || work.Work.ID == "" || !strings.HasSuffix(work.Work.Title, " y") {
+		t.Fatalf("workdesk's work = %s", got)
+	}
+	hub.mu.Lock()
+	desk, _ := hub.myWorkdeskHeld(hub.actorOfParticipantHeld(a).Workroom)
+	hub.mu.Unlock()
+	if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `". `; !strings.HasPrefix(desk.ForAI, want) {
+		t.Fatalf("joined text = %q, want it to start with %q", desk.ForAI, want)
 	}
 	ticket := add()
 	if ids := lineup(); ticket == own || len(ids) != 1 || ids[0] != ticket {
