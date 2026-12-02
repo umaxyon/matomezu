@@ -4,7 +4,7 @@
 import type { SubjectId, SubjectTable } from "./catalog"
 import type { SubjectDef } from "./def/subject"
 
-export type KeyValue = string | number
+type KeyValue = string | number
 
 // 索引キーの値の組（キーの名前 → 値。値の無いキーは持たない）
 export type KeyValues = Readonly<Record<string, KeyValue>>
@@ -23,7 +23,7 @@ export interface Order<K extends string = string> {
 
 // 種類 S が宣言した索引キーの名前と値の型（対象の定義の keys から決まる。条件・並び・ctx.keys・useRecords の型に使う）
 type KeysDeclOf<S extends SubjectId> = SubjectTable[S] extends { keys?: infer K } ? NonNullable<K> : never
-export type KeyNameOf<S extends SubjectId> = keyof KeysDeclOf<S> & string
+type KeyNameOf<S extends SubjectId> = keyof KeysDeclOf<S> & string
 type KeyValueOf<S extends SubjectId, N extends KeyNameOf<S>> = KeysDeclOf<S>[N] extends { type: "number" }
   ? number
   : string

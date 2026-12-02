@@ -8,7 +8,7 @@ import { moved } from "../reorder/order"
 type Lane = z.output<typeof LANE>
 type Tag = z.output<typeof TAG>
 
-export interface NamedRow {
+interface NamedRow {
   key: string
   id?: string // データの id（無ければ保存で新しく入る）
   was?: string // 開いたときの名前（もうある行だけ）
@@ -20,7 +20,7 @@ export type LaneRow =
 type LaneCardSize = Lane["cardSize"]
 export type TagRow = NamedRow & Omit<Tag, "id" | "name">
 
-export const UNSORTED_KEY = UNSORTED // 未分類の行の鍵（どの行の鍵とも重ならない）
+const UNSORTED_KEY = UNSORTED // 未分類の行の鍵（どの行の鍵とも重ならない）
 
 // プロジェクトのレーンの並びを、行にする（未分類の行も並びの位置のまま入る）
 export const laneRowsOf = (project: Project): LaneRow[] =>

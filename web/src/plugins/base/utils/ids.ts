@@ -43,7 +43,7 @@ export function freshId(newId: () => string, taken: Iterable<string>): string {
 }
 
 // 値 value の中の id（どの深さのオブジェクトの id・from・to の文字列）を、表 renamed で新しい id に置き換えた写し（作りは変わらない。つなぐものの端も同じ表で付け替える）
-export function renamedIn<T>(value: T, renamed: ReadonlyMap<string, string>): T {
+function renamedIn<T>(value: T, renamed: ReadonlyMap<string, string>): T {
   if (Array.isArray(value)) return value.map(v => renamedIn(v, renamed)) as T
   if (typeof value !== "object" || value === null) return value
   return Object.fromEntries(

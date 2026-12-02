@@ -66,7 +66,7 @@ function chartsOf(page: ItemPage, ids: readonly string[]): string[][] {
 // 紙からはみ出すなら折り返して次の段へ。段の中のチャートは流れの始まりの側（下へなら上）をそろえ、段全体を紙の真ん中に置く。
 // setting はそのページで効いている設定の値（線の通り方を測るのに使う）。grows（可変ページ）なら、折り返しと真ん中は紙 1 枚（印刷区画 1 つ）で決め、
 // 段は下へいくらでも重ね、紙の幅より広いチャートは紙の端から置く（印刷区画が増える）
-export function alignedRects(
+function alignedRects(
   catalog: CoreCatalog,
   page: ItemPage,
   dir: FlowDirection,

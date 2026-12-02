@@ -144,13 +144,13 @@ export interface BrowserListed {
 
 // Windows のファイアウォールの規則の様子: allowed は規則がそろって効いている、absent は matomezu の規則が無い（許可していない）、
 // ineffective は許可しようとしたがつなげない（UAC が通らない・PC の設定で効かない など。理由は分けない）
-export type FirewallState = "allowed" | "absent" | "ineffective"
+type FirewallState = "allowed" | "absent" | "ineffective"
 
 // WSLプロキシ（NAT の WSL の常駐が Windows で立てる matomezu）の様子: starting は立てている（終わって立て直しを待つ間も）、
 // not-listening は版を確かめ合ったが Windows の LAN で待っていない（許可する前。規則は読み書きできる）、running は Windows の LAN で待っている、
 // unavailable は立たない（Windows に matomezu が無い・古い）、update-windows・update-this はやり取りの版が合わない（古い方を更新する）、
 // port-in-use は Windows でそのポートがほかに使われている、listen は Windows で待てない（そのほか）、stopped は版を確かめ合ったあとで終わり、立て直しも使い切った
-export type WslProxyState =
+type WslProxyState =
   | "starting"
   | "not-listening"
   | "running"
@@ -229,7 +229,7 @@ export interface FoundHost {
 }
 
 // 受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
-export interface PairingRequestLabel {
+interface PairingRequestLabel {
   request: string
   label: string
 }
@@ -314,7 +314,7 @@ export interface ContextUse {
 }
 
 // 編集ロックの 1 つ: within（ページの id か、ブックの id）の中の物 ids（ページなら、アイテムなどとそのページのアノテーションとページそのもの。ブックなら、バインダとブックそのもの）か、対象の種類 subject のレコード ids
-export type EditLock = { within: string; ids: readonly string[] } | { subject: string; ids: readonly string[] }
+type EditLock = { within: string; ids: readonly string[] } | { subject: string; ids: readonly string[] }
 
 // トースト: 画面に出して、しばらくすると消える知らせ。info は普通の知らせ、success はうまくいったことを知らせ、warn は断りを知らせ、error は失敗を知らせて直るまで出しておく
 // （時間では消えず、出した側か利用者が消す）。文言は鍵で持ち、画面が今の言語で出す。何が起きたかを message に、原因を detail に分けて書ける。
@@ -343,7 +343,7 @@ export interface ForeignChange {
   actionRows?: ForeignLibraryRows
 }
 // ページ・フォルダ 1 つの、前と後（常駐が知らせた値。無い側は none）
-export type RowSides = { before?: unknown; after?: unknown }
+type RowSides = { before?: unknown; after?: unknown }
 export interface ForeignLibraryRows {
   pages: Readonly<Record<string, RowSides>>
   folders: Readonly<Record<string, RowSides>>

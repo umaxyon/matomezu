@@ -18,11 +18,11 @@ export const PRINT_PREVIEW_SETTING_CHECK: CatalogCheckDef = catalog =>
     .map(d => problem("E129", { id: d.id }))
 
 // 印刷区画を並べる向き: column は上から下へ、row は左から右へ
-export const SheetFlowSchema = z.enum(["column", "row"]).describe("column: top to bottom; row: left to right")
+const SheetFlowSchema = z.enum(["column", "row"]).describe("column: top to bottom; row: left to right")
 export type SheetFlow = z.infer<typeof SheetFlowSchema>
 
 // 可変ページの印刷区画を数える順: across は左から右へ進んでから次の段へ、down は上から下へ進んでから次の列へ
-export const SheetOrderSchema = z
+const SheetOrderSchema = z
   .enum(["across", "down"])
   .describe(
     "the order of a variable page's print areas. across: left to right, then the next row; down: top to bottom, then the next column",
@@ -30,7 +30,7 @@ export const SheetOrderSchema = z
 export type SheetOrder = z.infer<typeof SheetOrderSchema>
 
 // 紙に入れるか
-export const ShownSchema = z
+const ShownSchema = z
   .enum(["shown", "hidden"])
   .describe('on each sheet (with both the book name and the page name, "book - page" at the top left)')
 
@@ -81,7 +81,7 @@ export const PRINT_PREVIEW_PAGE_NAME = kit.defineSetting({
 
 // 背景（ページの slide。背景を持つタイプのページ）を印刷に出すか（ページの設定の項目）。
 // auto は、中身の載った印刷区画にだけ背景を敷き（背景だけの印刷区画は並べない）、always は中身が無くてもそのページの全部の印刷区画に出し、never は背景を出さない
-export const BackgroundPrintSchema = z.enum(["auto", "always", "never"])
+const BackgroundPrintSchema = z.enum(["auto", "always", "never"])
 export type BackgroundPrint = z.infer<typeof BackgroundPrintSchema>
 
 export const BACKGROUND_PRINT = kit.defineSetting({

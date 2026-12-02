@@ -23,7 +23,7 @@ export const BOX_SIZE: Size = { w: 64, h: 64 } // 置いたときの一番小さ
 export const BOX_MIN: Size = { w: 64, h: HEAD } // 一番狭い幅と、一番低い高さ（1 行）
 
 // 箱の中の幅（枠と左右の余白の内側）
-export const boxInnerWidth = (w: number) => w - 2 * (L.border + L.padX)
+const boxInnerWidth = (w: number) => w - 2 * (L.border + L.padX)
 // ブロックの列の一番狭い幅（一番狭い箱の中の幅）
 const BLOCK_LEAST = boxInnerWidth(BOX_MIN.w)
 

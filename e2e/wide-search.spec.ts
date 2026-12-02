@@ -4,11 +4,12 @@ import { CONTROL_CENTER_URL, expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
+import { showProjectBoard } from "./helpers/taskboard"
 
-// 窓が低い（800px 未満）ときの、チケットスクリーンを全画面で開く動きを確かめる（上下に分ける動きは ticket-split.spec.ts）
 const PROJECT = "@matomezu/taskboard:project"
 type Project = { id: string; lanes: { kind: string; id: string }[] }
 
+// 窓を低く（800px 未満）して、チケットスクリーンを全画面で開かせる（上下に分ける動きは ticket-split.spec.ts）
 test.use({ viewport: { width: 1280, height: 720 } })
 
 // 最初のプロジェクト（無ければ足す）のレーンに、題に word を含むチケットと、含まないチケットを足す
@@ -27,6 +28,12 @@ async function setup(page: Page, word: string) {
     args: { project: first.id, name: "ほかのチケット", lane },
   })
   return { project: first.id, hit: hit.result!.ticket!, label: hit.result!.label!, other: other.result!.ticket! }
+}
+// setup のあと、プロジェクトボードを見せる（絞る前からチケットカードを見る物）
+async function setupOnBoard(page: Page, word: string) {
+  const made = await setup(page, word)
+  await showProjectBoard(page.locator(`[data-board="${made.project}"]`))
+  return made
 }
 
 const panel = (page: Page) => page.locator("[data-left-side-panel]")
@@ -72,7 +79,7 @@ test("コントロールセンターで Ctrl+Shift+F を押すと横断検索が
 
 test("開き直すと、チケットモードが残した言葉が検索する言葉の入力に戻り、全部選ばれている", async ({ page }) => {
   const word = `えらぶ${Date.now()}`
-  const { other } = await setup(page, word)
+  const { other } = await setupOnBoard(page, word)
   const words = panel(page).getByRole("textbox", { name: "検索する言葉" })
   // ボードが出るまでは、画面がキーを受けていない
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
@@ -95,7 +102,7 @@ test("チケットモードは、パネルを開いたままボードを絞り�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const word = `ちけっと${Date.now()}`
-  const { hit, other } = await setup(page, word)
+  const { hit, other } = await setupOnBoard(page, word)
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
   await page.getByRole("button", { name: "横断検索" }).click()
   const side = panel(page)
@@ -129,7 +136,7 @@ test("絞っている間だけ題の帯に押した状態のろうとが出て�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const word = `ろうと${Date.now()}`
-  const { hit, other } = await setup(page, word)
+  const { hit, other } = await setupOnBoard(page, word)
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   await expect(indicator).toHaveCount(0)
   await page.getByRole("button", { name: "横断検索" }).click()
@@ -150,7 +157,7 @@ test("パネルを開いたまま、ろうとや「検索中」の × で絞り�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const word = `けす${Date.now()}`
-  const { hit, other } = await setup(page, word)
+  const { hit, other } = await setupOnBoard(page, word)
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   const mark = page.getByRole("status").filter({ hasText: "検索中" })
   await page.getByRole("button", { name: "横断検索" }).click()

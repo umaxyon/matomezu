@@ -38,11 +38,7 @@ function useShownStage(): (entries: readonly LeftSidePanelEntry[], stage: string
 }
 
 // ステージ stage の物を見せて、タブの組 entries で左サイドパネルを開く関数（開くタブは tab。無ければ今のタブが組にあればそのまま、無ければ最初）
-export function useOpenLeftSidePanelAt(): (
-  stage: string,
-  entries: readonly LeftSidePanelEntry[],
-  tab?: string,
-) => void {
+function useOpenLeftSidePanelAt(): (stage: string, entries: readonly LeftSidePanelEntry[], tab?: string) => void {
   const update = useUpdatePluginState(kit, LEFT_SIDE_PANEL_STATE)
   const shown = useShownStage()
   return useCallback(
@@ -52,7 +48,7 @@ export function useOpenLeftSidePanelAt(): (
 }
 
 // 開くボタンを押したときの関数（ステージ stage の物を見せる）: 今と同じタブの組で同じステージなら閉じ、違えばそのタブの組に置き換える
-export function useToggleLeftSidePanelAt(): (stage: string, entries: readonly LeftSidePanelEntry[]) => void {
+function useToggleLeftSidePanelAt(): (stage: string, entries: readonly LeftSidePanelEntry[]) => void {
   const update = useUpdatePluginState(kit, LEFT_SIDE_PANEL_STATE)
   const shown = useShownStage()
   return useCallback(
@@ -62,7 +58,7 @@ export function useToggleLeftSidePanelAt(): (stage: string, entries: readonly Le
 }
 
 // 今、タブの組 entries を、ステージ stage の物を見せて開いているか
-export function useLeftSidePanelShowsAt(stage: string, entries: readonly LeftSidePanelEntry[]): boolean {
+function useLeftSidePanelShowsAt(stage: string, entries: readonly LeftSidePanelEntry[]): boolean {
   const now = usePluginState(kit, LEFT_SIDE_PANEL_STATE)
   return showsLeftSidePanel(now, entries, useShownStage()(entries, stage))
 }

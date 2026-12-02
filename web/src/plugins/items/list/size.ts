@@ -17,7 +17,7 @@ import {
 import type { ListRow } from "./list"
 
 // リストの見た目の寸法（px。どのテーマでも同じ）。ListView.module.css と同じ値にする。文字の寸法は形で共通（base の TEXT_LOOK）
-export const LIST_LOOK = {
+const LIST_LOOK = {
   border: 1,
   padX: TEXT_LOOK.padX, // 見出しの左右の余白
   padY: TEXT_LOOK.padY, // 見出しの上下の余白

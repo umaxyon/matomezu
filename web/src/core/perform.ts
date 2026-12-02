@@ -52,7 +52,7 @@ import type { Book, StageLineup } from "./schema/book"
 type ActionOf<Id extends ActionId> = ActionTable[Id]
 export type TargetOf<Id extends ActionId> = ActionOf<Id>["target"]
 // ページが対象のアクションを行うときに渡す対象: ページを持っているブックと、そのページの id（run が受けるのは、そのページだけ）
-export interface PageInBook {
+interface PageInBook {
   book: Book
   page: string
 }
@@ -76,7 +76,7 @@ export interface BinderOutsideBook {
 }
 // ページのアノテーションが対象のアクションを行うときに渡す対象: 宛先のページ（ブックの中か外）と、そのページのアノテーションの並び
 // （run が受けるのは、そのページと並び）
-export type AnnotationsAt = PageAt & { annotations: readonly Annotation[] }
+type AnnotationsAt = PageAt & { annotations: readonly Annotation[] }
 export type SubjectOf<Id extends ActionId> =
   TargetOf<Id> extends "page"
     ? PageAt
@@ -87,7 +87,7 @@ export type SubjectOf<Id extends ActionId> =
         : SubjectData<TargetOf<Id>>
 // 行った後の対象（ページが対象のアクションは、ページを替えたブックか、渡した対象 S がブックの外のページなら、そのページ。
 // ブックが対象のアクションは、渡した対象 S がブックの外のバインダなら、バインダを書き戻した書庫）
-export type NextOf<Id extends ActionId, S = SubjectOf<Id>> =
+type NextOf<Id extends ActionId, S = SubjectOf<Id>> =
   TargetOf<Id> extends "page"
     ? S extends PageOutsideBook
       ? ItemPage
@@ -103,7 +103,7 @@ export type ResultOf<Id extends ActionId> =
 
 // denied は認可ステップが止めたこと（permission はそのステップの id）。refused の detail・kind は、run が添えた断った理由の文と断りの種類（def/action.ts の Declined）。not-allowed で止めたのが利用者の設定の項目ごとのステップなら、
 // setting にその項目の id、because に理由（user-only は利用者だけが変える項目、fixed はコントロールセンターが変えさせない項目。参加のステップなら not-joined は参加が確定していない AI）
-export type Refusal = "unknown" | "not-allowed" | "bad-args" | "refused"
+type Refusal = "unknown" | "not-allowed" | "bad-args" | "refused"
 export type NotAllowed = {
   ok: false
   reason: "not-allowed"

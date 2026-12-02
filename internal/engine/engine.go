@@ -2,7 +2,7 @@
 //
 // engine.js は web/src/engine/engine.ts をまとめたもの（bun run build:engine。作り直して差分が無いことはテストが見張る）。
 // goja で動かす。goja の実行環境は同時に使えないので、1 つを鍵で守って順に使う。
-// 追加プラグインは、変換した JS（internal/plugin）を同じ実行環境で動かして受け取り、ビルトインプラグインに足して組み直す（Use）。
+// 追加プラグインは、変換した JS（internal/plugin）を同じ実行環境で動かして受け取り、ビルトインプラグインに足して組み直す（UseFor）。
 package engine
 
 import (
@@ -56,73 +56,73 @@ func PrintOf(b []byte) string {
 
 // Engine は読み込んだホストのエンジン（engine.js）
 type Engine struct {
-	mu           sync.Mutex
-	vm           *goja.Runtime
-	source       Source // 行っている間だけある、レコードを引く口（PerformWith）
-	kinds        func() string
-	aiRows       func(string, string) string
-	keysOf       func(string, string) string
-	searchOf     func(string, string) string
-	parentsOf    func(string, string) string
-	unlisted     func(string, string) string
-	perform      func(string) string
-	readAI       func() string
-	check        func(string) string
-	checkOutside func(string) string
-	checkTree    func(string, string) string
-	lines        func(string) string
-	settings     func(string) string
-	notes        func(string) string
-	without      func(string, string) string
-	talk         func() string
-	metaRow      func(string) string
-	join         func() string
-	end          func() string
-	hosts        func() string
-	unattended   func() string
-	alive        func(string, string, string, float64) bool
-	lapsesAt     func(string, string) float64
-	updateCheck  func(string) bool
-	hostSettings func(string) string
-	assetsInUse  func(string, string, string) string
-	assetPages   func(string, string) string
-	pageUsers    func(string, string, string) string
-	needs        func(string, string) string
-	roles        func() string
-	aiRecords    func(string, string, string, string) string
-	recordBooks  func(string, string, string) string
-	once         func() string
-	sysFolders   func() string
-	settle       func(string, string, string, string) string
-	movedIfOff   func(string, string, string, string, string) string
-	settleFail   func(string) string
-	purge        func(string, string, string) string
-	records      func(string) string
-	joinedMsg    func(string, string) string
-	workTitle    func(string, string, string) string
-	leftTitle    func(string, string) string
-	isAdmin      func(string) bool
-	myWorkdesk   func(string, string) string
-	handoffDue   func(string) string
-	activities   func(string) string
-	live         func(string, string, string, string) string
-	sentTo       func(string, string) string
-	forAI        func(string) string
-	briefs       func(string) string
-	placed       func(string) string
-	aiPage       func(string) string
-	pageOutline  func(string) string
-	pagePlaced   func(string) string
-	item         func(string, string) string
-	use          goja.Callable
-	disabledFor  goja.Callable
-	builtin      []string // ビルトインプラグインの id
-	enabled      func() string
-	disabled     []string
-	warned       []string // 定義の warning のあるプラグイン（今の組の物）
-	aiCatalog    json.RawMessage
-	modules      plugin.Modules
-	warnings     []string
+	mu            sync.Mutex
+	vm            *goja.Runtime
+	source        Source // 行っている間だけある、レコードを引く口（PerformWith）
+	kinds         func() string
+	aiRows        func(string, string) string
+	keysOf        func(string, string) string
+	searchOf      func(string, string) string
+	parentsOf     func(string, string) string
+	unlisted      func(string, string) string
+	perform       func(string) string
+	readAI        func() string
+	check         func(string) string
+	checkOutside  func(string) string
+	checkTree     func(string, string) string
+	lines         func(string) string
+	settings      func(string) string
+	notes         func(string) string
+	without       func(string, string) string
+	talk          func() string
+	metaRow       func(string) string
+	join          func() string
+	end           func() string
+	hosts         func() string
+	unattended    func() string
+	alive         func(string, string, string, float64) bool
+	lapsesAt      func(string, string) float64
+	updateCheck   func(string) bool
+	hostSettings  func(string) string
+	assetsInUse   func(string, string, string) string
+	assetPages    func(string, string) string
+	pageUsers     func(string, string, string) string
+	needs         func(string, string) string
+	roles         func() string
+	aiRecords     func(string, string, string, string) string
+	recordBooks   func(string, string, string) string
+	once          func() string
+	sysFolders    func() string
+	settle        func(string, string, string, string) string
+	movedIfOff    func(string, string, string, string, string) string
+	settleFail    func(string) string
+	purge         func(string, string, string) string
+	records       func(string) string
+	joinedMsg     func(string, string) string
+	workTitle     func(string, string, string) string
+	leftTitle     func(string, string) string
+	isChosenAdmin func(string) bool
+	myWorkdesk    func(string, string) string
+	handoffDue    func(string) string
+	activities    func(string) string
+	live          func(string, string, string, string) string
+	sentTo        func(string, string) string
+	forAI         func(string) string
+	briefs        func(string) string
+	placed        func(string) string
+	aiPage        func(string) string
+	pageOutline   func(string) string
+	pagePlaced    func(string) string
+	item          func(string, string) string
+	use           goja.Callable
+	disabledFor   goja.Callable
+	builtin       []string // ビルトインプラグインの id
+	enabled       func() string
+	disabled      []string
+	warned        []string // 定義の warning のあるプラグイン（今の組の物）
+	aiCatalog     json.RawMessage
+	modules       plugin.Modules
+	warnings      []string
 }
 
 // New はホストのエンジン（engine.js）を読み込む
@@ -235,7 +235,7 @@ func New() (*Engine, error) {
 		{"matomezuJoinedText", &e.joinedMsg},
 		{"matomezuWorkTitle", &e.workTitle},
 		{"matomezuLeftTitle", &e.leftTitle},
-		{"matomezuIsAdminWorkroom", &e.isAdmin},
+		{"matomezuIsChosenAdminWorkroom", &e.isChosenAdmin},
 		{"matomezuMyWorkdesk", &e.myWorkdesk},
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},

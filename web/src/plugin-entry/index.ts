@@ -136,6 +136,7 @@ export {
   growOf,
   inPaper,
   isAdminActor,
+  isChosenAdminWorkroomIn,
   itemAiPlaced,
   itemMinimapMarks,
   itemSize,

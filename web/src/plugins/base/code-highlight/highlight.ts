@@ -11,7 +11,7 @@ import { CODE_COLORS, type CodeColor } from "../../../core/color"
 refractor.register(zig)
 
 // 色の種類は core/color.ts（スキンの既定の値も同じ種類で持つ）
-export { CODE_COLORS, type CodeColor }
+export { CODE_COLORS }
 
 // 色付けした字のエントリ 1 つ（color が plain なら字の色のまま）
 export interface CodeSpan {

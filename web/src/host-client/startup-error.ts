@@ -38,4 +38,4 @@ export function pluginsNotAddedError(
 }
 
 // error を理由の文にする
-export const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))

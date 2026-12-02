@@ -9,7 +9,7 @@ export interface Box {
 }
 
 // probe の物で、CSS の transition（prop は動かす性質の名前）か animation（prop はその名前）が始まった・終わった知らせ（t は知らせの時刻）
-export interface MotionEvent<K extends string> {
+interface MotionEvent<K extends string> {
   probe: K
   kind: "start" | "end"
   prop: string

@@ -11,7 +11,7 @@ import { workRecordNameOf, workRecordNameReadsOf } from "./activity"
 import { WORKROOM } from "./workroom"
 
 // 名前 title が、短く呼ぶ名前 label で始まるか（すぐ後ろが数字なら、別の番号なので違う）
-export const startsWithLabel = (title: string, label: string): boolean =>
+const startsWithLabel = (title: string, label: string): boolean =>
   label !== "" && title.startsWith(label) && !/^[0-9]/.test(title.slice(label.length))
 
 // 確かめ c が、作業のレコードのワーカーブックのページに、その短く呼ぶ名前で始まる名前を付けていないか

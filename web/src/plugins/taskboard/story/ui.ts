@@ -1,3 +1,2 @@
-// ストーリーの見た目: タスクボードの題の帯の選びと、ストーリーのダイアログ
-export { StoryChooser } from "./StoryChooser"
-export { StoryDialog } from "./StoryDialog"
+// ストーリーの見た目: ストーリーの地図（ストーリーカード・ストーリーの矢印・右の枠・ストーリーの地図の下の帯）
+export { StoryMap } from "./StoryMap"

@@ -427,6 +427,7 @@ export {
   type FoundWorkerBook,
   handoffDueIn,
   isAdminActor,
+  isChosenAdminWorkroomIn,
   JOINED_MESSAGE,
   leftTitleIn,
   myWorkdeskIn,

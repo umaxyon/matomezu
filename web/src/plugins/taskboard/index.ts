@@ -1,6 +1,6 @@
 // タスクボードのプラグイン: プロジェクト（タスクボード 1 枚）・ストーリー・チケット・チケット履歴・カレントワークの対象の定義と、履歴の題の列挙、そのアクションと認可ステップ（閉じたプロジェクトを守る）、プロジェクト設定のダイアログ。
 import { defineBuiltin } from "../../plugin-api/builtin"
-import { BOARD_STORIES, CARD_VISIT, LANE_SORTS, MAXIMIZED, PROJECT_ORDER, SHOWN_PROJECTS } from "./board"
+import { CARD_VISIT, LANE_SORTS, MAXIMIZED, PROJECT_ORDER, SHOWN_BOARD, SHOWN_PROJECTS } from "./board"
 import { TICKET_COMPLETE } from "./completion"
 import {
   CURRENT_WORK,
@@ -14,7 +14,16 @@ import { kit } from "./kit"
 import { PROJECT, PROJECT_ADD, PROJECT_CLOSE, PROJECT_REOPEN, PROJECT_UPDATE } from "./project"
 import { LIST_OPEN } from "./project-list"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
-import { STORY, STORY_ADD, STORY_CLOSE, STORY_DIALOG, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./story"
+import {
+  STORY,
+  STORY_ADD,
+  STORY_CLOSE,
+  STORY_LINK,
+  STORY_REMOVE,
+  STORY_REOPEN,
+  STORY_UNLINK,
+  STORY_UPDATE,
+} from "./story"
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
 import {
   HISTORY,
@@ -43,6 +52,8 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       STORY_CLOSE,
       STORY_REOPEN,
       STORY_REMOVE,
+      STORY_LINK,
+      STORY_UNLINK,
       TICKET_ADD,
       TICKET_UPDATE,
       TICKET_REMOVE,
@@ -55,10 +66,10 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
     ],
     permissions: [CLOSED_PROJECT],
     followSteps: [FOLLOW_TICKETS, FOLLOW_PROJECT_LANES, NOTICE_OTHER_ASSIGNED],
-    dialogs: [PROJECT_SETTINGS_DIALOG, STORY_DIALOG],
+    dialogs: [PROJECT_SETTINGS_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
-    pluginStates: [LIST_OPEN, LANE_SORTS, MAXIMIZED, CARD_VISIT, BOARD_STORIES, TICKET_SCREEN_STATE, TICKET_FILTER],
+    pluginStates: [LIST_OPEN, LANE_SORTS, MAXIMIZED, CARD_VISIT, SHOWN_BOARD, TICKET_SCREEN_STATE, TICKET_FILTER],
   }),
 )
 
@@ -89,6 +100,8 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:story-close": typeof STORY_CLOSE
     "@matomezu/taskboard:story-reopen": typeof STORY_REOPEN
     "@matomezu/taskboard:story-remove": typeof STORY_REMOVE
+    "@matomezu/taskboard:story-link": typeof STORY_LINK
+    "@matomezu/taskboard:story-unlink": typeof STORY_UNLINK
     "@matomezu/taskboard:ticket-add": typeof TICKET_ADD
     "@matomezu/taskboard:ticket-update": typeof TICKET_UPDATE
     "@matomezu/taskboard:ticket-remove": typeof TICKET_REMOVE
@@ -108,7 +121,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:lane-sorts": typeof LANE_SORTS
     "@matomezu/taskboard:maximized": typeof MAXIMIZED
     "@matomezu/taskboard:card-visit": typeof CARD_VISIT
-    "@matomezu/taskboard:board-stories": typeof BOARD_STORIES
+    "@matomezu/taskboard:shown-board": typeof SHOWN_BOARD
     "@matomezu/taskboard:ticket-screen-state": typeof TICKET_SCREEN_STATE
     "@matomezu/taskboard:ticket-filter": typeof TICKET_FILTER
   }
@@ -120,7 +133,6 @@ declare module "../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_DIALOG
-    "@matomezu/taskboard:story-dialog": typeof STORY_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

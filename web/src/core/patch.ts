@@ -20,7 +20,7 @@ export type Patch =
   | { list: readonly ListPatch[] }
   | ({ list: readonly ListPatch[] } & ListOrder)
   | { text: { from: string; to: string } }
-export interface ListOrder {
+interface ListOrder {
   order: readonly string[]
   was: readonly string[]
   moved: readonly string[]

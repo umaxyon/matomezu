@@ -16,7 +16,7 @@ import { FileIcon } from "./FileIcon"
 import styles from "./PageTabs.module.css"
 
 // メニューに並べるタイプの id: 開いているページのタイプ first を先頭に、ほかは機能台帳の順
-export function typesToAdd(catalog: CoreCatalog, first: string | null): string[] {
+function typesToAdd(catalog: CoreCatalog, first: string | null): string[] {
   const all = [...catalog.pageTypes.keys()]
   return first !== null && all.includes(first) ? [first, ...all.filter(id => id !== first)] : all
 }

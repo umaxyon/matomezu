@@ -88,7 +88,7 @@ export function mailNumbered(ctx: ActionContext): ActionContext {
 }
 
 // 郵便箱に残す、いちばん多い数。超えたら、見た郵便のうち古い物から消す（見ていない郵便しか無ければ、古い物から）
-export const MAILBOX_LIMIT = 200
+const MAILBOX_LIMIT = 200
 
 // 郵便箱 mailbox（届いた順）を上限までにするために消す郵便の id（アクション 1 回で変えられる数を超えない）
 function overLimit(mailbox: readonly MailKeys[]): readonly string[] {

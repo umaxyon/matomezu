@@ -68,7 +68,7 @@ import {
 } from "./records"
 import {
   handoffDue,
-  isAdminWorkroom,
+  isChosenAdminWorkroom,
   joinedText,
   leftTitle,
   myWorkdesk,
@@ -394,9 +394,9 @@ const UI_EXPORTS = uiExports()
   workroom,
 ) => joinedText(assembled, settings, workroom)
 
-// ワークルーム（id）が、このホストの管理者のワークルームか（管理者の印が指す。常駐が、同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに読む。読み口を置いている間に呼ぶ）
-;(globalThis as { matomezuIsAdminWorkroom?: (workroom: string) => boolean }).matomezuIsAdminWorkroom = workroom =>
-  isAdminWorkroom(assembled, workroom)
+// ワークルーム（id）が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。受け入れで自動に付いた印は数えない。常駐が、同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに読む。読み口を置いている間に呼ぶ）
+;(globalThis as { matomezuIsChosenAdminWorkroom?: (workroom: string) => boolean }).matomezuIsChosenAdminWorkroom =
+  workroom => isChosenAdminWorkroom(assembled, workroom)
 
 // ワークルーム（id と名前）に参加している AI のセッションの作業名（利用者の設定が書くのを止めていれば off。常駐が、話しかけとターンの終わりのフックに答える）
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ

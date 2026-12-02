@@ -82,7 +82,7 @@ export function replaceAllArgs(
 }
 
 // 探す字や切り替えを変えたあとの今の当たり: 今の当たりの頭（無ければ開いているページ opened の頭）から先の最初の当たり（端からも探す。無ければ none）
-export function firstHitFrom(
+function firstHitFrom(
   pages: readonly { page: Page; hits: readonly SearchHit[] }[],
   current: SearchSpot | "none",
   opened: string,

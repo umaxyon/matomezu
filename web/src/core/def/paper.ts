@@ -16,7 +16,3 @@ export interface PaperDef extends PaperExtras {
   title: MessageKey
   size: Size
 }
-
-export function definePaper<const T extends PaperDef>(def: T): T {
-  return def
-}

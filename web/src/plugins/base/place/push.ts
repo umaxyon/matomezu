@@ -93,7 +93,7 @@ function spread(
 
 // sources の箱を、その四角に変えたとき（sources は動かさない）の、押したあとの全部の四角。
 // way は元と相手の組を押す向き（無ければ、変わる前の位置で離れていた方）
-export function push(
+function push(
   before: Rects,
   sources: Rects,
   paper: Size,

@@ -40,14 +40,14 @@ export const useWorkrooms = (): readonly Workroom[] =>
   useMatomezuState(useShallow(s => sorted<Workroom>(s.records[WORKROOM.id], "createdAt")))
 
 // 参加者の id → 最後に呼ばれた時刻
-export const useParticipantCalls = (): Readonly<Record<string, string>> => useMatomezuState(s => s.participantCalls)
+const useParticipantCalls = (): Readonly<Record<string, string>> => useMatomezuState(s => s.participantCalls)
 
 // 参加者の id → AI のフックが知らせたモデルと、MCP が添えた git のブランチ
 export const useParticipantLive = (): Readonly<Record<string, ParticipantLive>> =>
   useMatomezuState(s => s.participantLive)
 
 // 準備中でない参加者の id
-export const useParticipantReady = (): readonly string[] => useMatomezuState(s => s.participantReady)
+const useParticipantReady = (): readonly string[] => useMatomezuState(s => s.participantReady)
 
 // 送り先の参加者 receiver の承認待ちの最初の 1 通（無ければ undefined）
 export const usePendingMessageFor = (receiver: string): PendingMessage | undefined =>
@@ -119,7 +119,7 @@ export function useWorkroomRows(): readonly WorkroomRow[] {
 }
 
 // アクションを 1 件行う関数（useActions の perform）。成功なら ok が true で result を持ち、断られたら ok が false
-export type Do = (
+type Do = (
   id: string,
   args: object,
   on?: { record: string },

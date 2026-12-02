@@ -21,7 +21,7 @@ export type LibraryAsk = { book: BookMeta; where: Where } | { page: AskedPage } 
 type EntryAsk = { book: string; where: Where } | { page: AskedPage } | { place: AskedPlace }
 
 // 置き場所の問いと確かめに見せる、フォルダ id とその上の書庫のフォルダの列（近い順）。id が書庫のフォルダ（書庫ホーム・フォルダ）でないか、ゴミ箱の中なら none
-export function placeFoldersOf(folders: Folders, id: string): readonly PlaceFolder[] | "none" {
+function placeFoldersOf(folders: Folders, id: string): readonly PlaceFolder[] | "none" {
   const row = folders[id]
   if (!isPlaceFolder(row) || inTrash(folders, id)) return "none"
   const over = foldersOver(folders, id)
