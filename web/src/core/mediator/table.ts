@@ -43,7 +43,7 @@ export interface CatalogFollowStep {
 }
 
 // 台帳に並べた、ブック・ページを見るフォローステップ
-export interface CatalogEntryFollowStep {
+interface CatalogEntryFollowStep {
   plugin: string
   step: EntryFollowStepDef
 }

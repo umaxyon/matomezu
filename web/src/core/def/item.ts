@@ -7,7 +7,7 @@ import type { MessageKey } from "../i18n/i18n"
 import type { TokenDef } from "./theme"
 
 // アイテムが持つケイパビリティ（core/catalog.ts の CapabilityTable の名前）。土台とプラグインの処理が、アイテムに何ができるかを見るのに使う
-export type Capability = keyof CapabilityTable & string
+type Capability = keyof CapabilityTable & string
 
 interface ItemBase<Tt extends string = MessageKey> {
   id: string // 本当の id（「プラグインの id:名前」。例: @matomezu/box:shape-box）。データはこれで参照する
@@ -82,34 +82,3 @@ export type ItemDef = ShapeItemDef | ConnectorItemDef
 type ContentOf<C> = { [K in keyof C]?: C[K] extends z.ZodType ? z.output<C[K]> : never }
 export type ShapeDataOf<P extends z.ZodType, C = object> = ShapeData<z.output<P>> & ContentOf<C>
 export type ConnectorDataOf<P extends z.ZodType> = ConnectorData<z.output<P>>
-
-// 形の定義。置いたデータを受け取る関数は、項目（props）と中身（content）の形から型が決まる
-export function defineShape<
-  const Id extends string,
-  P extends z.ZodType,
-  const C extends Readonly<Record<string, z.ZodType>> = Record<never, never>,
-  const G extends { add?: string; edit?: string } = Record<never, never>,
->(
-  def: Omit<ShapeItemDef<ShapeDataOf<P, C>>, "id" | "props" | "content" | "kind" | "dialogs"> & {
-    id: Id
-    kind: "shape"
-    props: P
-    content?: C
-    dialogs?: G
-  },
-): Omit<ShapeItemDef<ShapeDataOf<P, C>>, "content" | "dialogs"> & {
-  id: Id
-  kind: "shape"
-  props: P
-  content?: C
-  dialogs?: G
-} {
-  return def
-}
-
-// つなぐものの定義
-export function defineConnector<const Id extends string, P extends z.ZodType>(
-  def: Omit<ConnectorItemDef<ConnectorDataOf<P>>, "id" | "props" | "kind"> & { id: Id; kind: "connector"; props: P },
-): ConnectorItemDef<ConnectorDataOf<P>> & { id: Id; kind: "connector"; props: P } {
-  return def
-}

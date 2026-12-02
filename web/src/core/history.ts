@@ -14,7 +14,7 @@ export interface RowChange<T> {
 }
 
 // 画面の履歴の段を作った物: この窓の利用者・AI・ほかの窓
-export type HistoryBy = "user" | "ai" | "window"
+type HistoryBy = "user" | "ai" | "window"
 
 // 画面の履歴の段: 変えたページとフォルダごとの前と後（足した物の前と、無くした物の後は "none"）。seq は、この窓で段を始めた順の番号
 // （利用者の段は始めたとき、AI とほかの窓の段は届いたときに振る。マシンの時計は合わせ直しで後ろへ戻ることがあるので、並びは時計で決めない）。

@@ -34,8 +34,8 @@ import { placedSchema } from "./placed"
 import { PageSchema } from "./schema/page"
 import type { Warning } from "./warnings"
 
-export type { ActionId, ItemId, PageTypeId, PaperId, SettingId, SkinId, ThemeId } from "./catalog"
-export type { CatalogFollowStep, IrreversibleTypeDef, PluginFollowStep } from "./mediator/assemble"
+export type { ItemId, PageTypeId } from "./catalog"
+export type { IrreversibleTypeDef } from "./mediator/assemble"
 
 // アイテムの、置いたものが持つ項目の型
 export type ItemProps<K extends ItemId> = z.infer<ItemTable[K]["props"]>

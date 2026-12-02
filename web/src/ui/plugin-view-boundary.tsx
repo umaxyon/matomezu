@@ -141,7 +141,7 @@ const InsideMark = createContext(false)
 
 // 止めた所の印（画面の部品の所に出す。図の中の形と線には出さない）: スロット stopped に置いたウィジェットに、止めた物を出したプラグインを渡して描く
 // （インスタンスの外と、印の中では何も出さない）
-export function StoppedMark({ plugin }: { plugin: string }) {
+function StoppedMark({ plugin }: { plugin: string }) {
   const marks = useContext(StoppedViewsContext)?.marks
   const inside = useContext(InsideMark)
   if (!marks || inside) return null

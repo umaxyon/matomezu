@@ -290,9 +290,9 @@ function judgeOutsideBinder(catalog: CoreCatalog, raw: Readonly<Record<string, u
 // ブックごと読めなければ、その訳: 読めない物を除いてもブックの形に合わない・行の無い物を指したまま組まれている W005／並びの決まりを守らない W006。
 // 読めれば、読めない物を除いたブックと、中の読めない物（ページ・バインダ。外側の 1 つだけ。バインダごと読めないバインダの中のページは数えない）
 // 同じ値は覚えておき、確かめ直さない（窓は知らせを受けるたびに書庫を読み直すが、変わらないブックの行は同じ値のまま）
-export type BookRead = { code: MovedCode } | { book: Book; inner: readonly Lost[] }
+type BookRead = { code: MovedCode } | { book: Book; inner: readonly Lost[] }
 const bookChecks = new WeakMap<CoreCatalog, WeakMap<object, BookRead>>()
-export function judgeBook(catalog: CoreCatalog, raw: unknown): BookRead {
+function judgeBook(catalog: CoreCatalog, raw: unknown): BookRead {
   if (typeof raw !== "object" || raw === null) return readBook(catalog, raw)
   const kept = keptFor(bookChecks, catalog)
   const hit = kept.get(raw)
@@ -700,11 +700,11 @@ export function typesAndPaperHold(catalog: CoreCatalog, binder: MetaBinder): boo
 }
 
 // ブックの外（書庫ホーム・ゴミ箱・フォルダの直下）に、バインダに入らずに置けるページか: まとまるタイプ（grouping が binder）でない
-export const pageHoldsOutside = (catalog: CoreCatalog, page: Pick<PageMeta, "type">): boolean =>
+const pageHoldsOutside = (catalog: CoreCatalog, page: Pick<PageMeta, "type">): boolean =>
   catalog.pageTypes.get(page.type)?.grouping !== "binder"
 
 // ブックの外のバインダの決まりを守っているか: バインダの決まり（binderHolds）を守り、空でない
-export const binderHoldsOutside = (catalog: CoreCatalog, binder: BinderEntry): boolean =>
+const binderHoldsOutside = (catalog: CoreCatalog, binder: BinderEntry): boolean =>
   binder.lineup.length > 0 && binderHolds(catalog, binder)
 
 // 書庫 next のうち、書庫 was から変わったフォルダとページの行に関わる所が、ブックの外（書庫ホーム・ゴミ箱・フォルダの直下。ゴミ箱の中も）の決まりを守っているか:
