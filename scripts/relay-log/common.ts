@@ -32,7 +32,7 @@ export function resultsOf(client: Client<unknown>, items: unknown[]): ResultSize
   )
 }
 
-export function addUsage(into: Usage, value: unknown, prefix = "") {
+function addUsage(into: Usage, value: unknown, prefix = "") {
   if (!value || typeof value !== "object") return
   for (const [k, v] of Object.entries(value)) {
     if (typeof v === "number") into[prefix + k] = v
