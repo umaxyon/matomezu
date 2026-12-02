@@ -41,12 +41,13 @@ const row = (state: WorkroomRow["state"], admin = false, id = "a"): WorkroomRow 
   pendingUpdate: "none",
 })
 
-test("一覧の下の 1 行は、空室と準備中だけ文字で出し、参加済みはスロットに任せる", () => {
-  expect(rowDetail(row("empty"))).toBe("empty")
-  expect(rowDetail(row("empty", true))).toBe("empty")
+test("一覧の下の 1 行は、準備中だけ文字で出し、ほかはスロットに人がいるか（様子が分からなければ unknown）を渡して任せる", () => {
+  expect(rowDetail(row("empty"))).toEqual({ slot: "empty" })
+  expect(rowDetail(row("empty", true))).toEqual({ slot: "empty" })
   expect(rowDetail(row("preparing"))).toBe("preparing")
-  expect(rowDetail(row("ready"))).toBe("slot")
-  expect(rowDetail(row("ready", true))).toBe("slot")
+  expect(rowDetail(row("ready"))).toEqual({ slot: "occupied" })
+  expect(rowDetail(row("ready", true))).toEqual({ slot: "occupied" })
+  expect(rowDetail(row("unknown"))).toEqual({ slot: "unknown" })
 })
 
 test("選んだワークルームは id で引き、無くなっていれば選んでいないのと同じ", () => {

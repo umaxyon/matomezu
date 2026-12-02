@@ -1,4 +1,5 @@
 // 参加者の一覧の、参加済みと空室の行の名前の下: 頭に本を付けたカレントチケットの番号の行と、その下にチケットの名前。無ければ本を付けた「（空き）」、空室なら「（空室）」（当てられているだけのチケットは出さない）。
+// 人がいるか分からない行（ビジターの窓）は、カレントチケットが無ければ何も出さない。
 // 本は、そのワークルームのワーカーブック（カレントチケットの物。空きならワークルーム自身の物）。番号の行ごと押せて、クリックで「開く／分割で開く」、ダブルクリックで全画面で開く。
 // ワーカーブックにページが無ければ、本を薄くして押せない（押しは下の、行を選ぶボタンへ通る）。
 // カレントチケットがあれば、番号の行の右隣に照準を付ける（押すと、ワークルームの枠の［ボードで見る］と同じく、ボードでそのワークルームの鳥を出す。押せなければ薄くして、押しは下へ通る）
@@ -12,11 +13,21 @@ import { ticketLabel } from "../ticket/label"
 import { useCurrentTickets } from "./useCurrentTickets"
 import styles from "./WorkroomColumns.module.css"
 
-export function WorkroomRowLine({ workroom, empty }: { workroom: string; admin: boolean; empty: boolean }) {
+export function WorkroomRowLine({
+  workroom,
+  occupancy,
+}: {
+  workroom: string
+  admin: boolean
+  occupancy: "empty" | "occupied" | "unknown"
+}) {
   const t = useMessages(kit)
   const { current } = useCurrentTickets(workroom)
   const found = useWorkroomWorkerBook(workroom)
-  const label = current ? ticketLabel(current.project.prefix, current.ticket.number) : t(empty ? "(empty)" : "(idle)")
+  if (!current && occupancy === "unknown") return null
+  const label = current
+    ? ticketLabel(current.project.prefix, current.ticket.number)
+    : t(occupancy === "empty" ? "(empty)" : "(idle)")
   return (
     <>
       <span className={styles.numberRow}>

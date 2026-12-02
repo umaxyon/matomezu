@@ -1,12 +1,14 @@
-// 参加者の一覧の行の名前の下（見た目でない所で決める）: 準備中は（準備中）、空室と参加済みは スロット workroom-row-line に置かれたウィジェットが出す（空室かを渡す）
+// 参加者の一覧の行の名前の下（見た目でない所で決める）: 準備中は（準備中）、空室と参加済みと様子の分からない行は スロット workroom-row-line に置かれたウィジェットが出す（どれかを渡す）
 import type { NO_STATE } from "../../plugin-api"
 import { NO_OCCUPANT, NOT_CALLED, NOT_REQUESTED, type WorkroomRow } from "../base"
 
-export type RowDetail = "empty" | "preparing" | "slot"
+export type RowDetail = "preparing" | { slot: RowOccupancy }
+// スロット workroom-row-line に渡す、行に人がいるか（unknown: 様子が分からない。ビジターの窓）
+export type RowOccupancy = "empty" | "occupied" | "unknown"
 
 export function rowDetail(row: WorkroomRow): RowDetail {
-  if (row.state === "empty") return "empty"
-  return row.state === "preparing" ? "preparing" : "slot"
+  if (row.state === "preparing") return "preparing"
+  return { slot: row.state === "ready" ? "occupied" : row.state }
 }
 
 // 選んでいるワークルームの行（選んだワークルームが無くなっていれば、選んでいないのと同じ）
@@ -32,6 +34,7 @@ const changedAtOf = (row: WorkroomRow): number | undefined => {
 
 const groupOf = (row: WorkroomRow): number => {
   if (row.admin) return 1
+  if (row.state === "unknown") return 4
   if (row.state === "empty") return row.requestedAt !== NOT_REQUESTED ? 3 : 4
   if (row.state === "preparing") return 3
   return row.activity === "idle" ? 3 : 2
