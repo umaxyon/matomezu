@@ -414,6 +414,27 @@ test("コントロールセンターの郵便箱は、下のワークルーム�
   expect(area.y + area.height).toBeLessThan(room.y)
 })
 
+test("受信トレイの上の［書く］・全選択・ゴミ箱は縦の中ほどがそろい（全選択の上下の空きは半端な px にならない）、［書く］と全選択の間は 12px 空く", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "題" } })
+  await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
+  const pane = mailboxPane(page).locator("visible=true")
+  const [write, all, trash] = await Promise.all(
+    [
+      pane.getByRole("button", { name: "書く" }),
+      pane.getByRole("checkbox", { name: "このページの郵便を全部チェック" }),
+      pane.getByRole("button", { name: "チェックした郵便を消す" }),
+    ].map(stillBox),
+  )
+  const middle = (b: { y: number; height: number }) => b.y + b.height / 2
+  expect(middle(all)).toBeCloseTo(middle(write), 1)
+  expect(middle(trash)).toBeCloseTo(middle(write), 1)
+  expect(Number.isInteger(all.y - write.y)).toBe(true)
+  expect(all.x - (write.x + write.width)).toBeCloseTo(12, 1)
+})
+
 test("AI がアンサーシートを開くとクエスチョン郵便が質問のタブに届き、行に「未開封」の印が出る。開くで最初の問いを見ると「回答中」になる。AI のタブには出ない", async ({
   page,
 }) => {
