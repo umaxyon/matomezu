@@ -42,7 +42,10 @@ const store = createMatomezu({
   aiEditTicket: change => client.reportAIEditTicket(change),
   visible: () => client.visible(),
   search: query => client.search(query),
-  pluginFilesHost: { url: (plugin, path) => client.pluginFileUrl(plugin, path) },
+  pluginFilesHost: {
+    url: (plugin, path) => client.pluginFileUrl(plugin, path),
+    read: (plugin, path) => client.readPluginFile(plugin, path),
+  },
   assetsHost: {
     put: bytes => client.putAsset(bytes),
     url: id => client.assetUrl(id),

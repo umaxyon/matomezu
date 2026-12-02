@@ -231,6 +231,7 @@ export {
   usePaperControls,
   usePluginFileUrl,
   usePrintHold,
+  useReadPluginFile,
   useRevealable,
   useRightSidePanel,
   useScreenSplit,

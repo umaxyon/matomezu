@@ -172,6 +172,8 @@ export const ERRORS = {
   E420: "the server could not tell which pages show the asset: {status}",
   E421: "this window has no server to ask about browsers",
   E422: "the server could not do {request} for browsers: {status}",
+  E423: "this window cannot read the file {path} of the plugin {plugin}",
+  E424: "could not read the file {path} of the plugin {plugin}: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

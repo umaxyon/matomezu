@@ -1499,6 +1499,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
     pluginFileUrl: (plugin, path) => options.pluginFilesHost?.url(plugin, path) ?? NO_PLUGIN_FILE_URL,
+    readPluginFile: (plugin, path) =>
+      options.pluginFilesHost?.read?.(plugin, path) ?? Promise.reject(matomezuError(problem("E423", { plugin, path }))),
     assetPages: async asset => {
       // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）
       const found = await options.assetsHost?.pages?.(asset).catch(() => undefined)
