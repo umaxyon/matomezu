@@ -84,7 +84,6 @@ export type Request = { branch: string; sha: string; worktree: string; pid: numb
 
 export const requestsDir = (common: string) => join(queueDir(common), "requests")
 
-// pid が使い回されたほかのプロセスを、並んでいると見ない
 // プロセス pid のコマンドの行（無ければ空）。Linux（WSL）は /proc から、/proc の無い macOS は ps で読む
 function commandOf(pid: number): string {
   if (existsSync("/proc")) {
@@ -97,6 +96,7 @@ function commandOf(pid: number): string {
   const r = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" })
   return r.status === 0 ? r.stdout : ""
 }
+// pid が使い回されたほかのプロセスを、並んでいると見ない
 const requesting = (pid: number) => commandOf(pid).includes("merge-request.ts")
 
 // 並んでいる印のファイル（<pid>.json）。同じ置き場の結果とログは印でない
