@@ -98,7 +98,7 @@ interface Shown extends Suggestions {
 // 入力Form は焦点の知らせを onFocus・onBlur に渡し、呼ぶ側のハンドラ given は、焦点が入力Form と補助（名乗った所。text-target.ts）の外へ移ったときにだけ呼ぶ
 // （補助へ移って戻っても呼ばない。補助から外へ移ったら、そこで onBlur を呼んで補助を閉じる）。
 // buttons は補助を開くボタンの並び（呼ぶ側が焦点のある間に置く）、overlay は開いた補助と入力サジェスト（窓の上に重ねる。呼ぶ側は描く物のどこかに置く）。
-// 呼ぶ側は、打つたびに refresh を、キャレットを動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ
+// 呼ぶ側は、打つたびに refresh を、書く所を動かしうるとき（keyup・pointerup）に onCaret を、キーを押したら onKeyDown（受けたら true）を呼ぶ
 export function useTextAssist<E extends Element>(
   target: TextTarget | null,
   given: { onFocus?: (e: FocusEvent<E>) => void; onBlur?: (e: FocusEvent<E>) => void },
@@ -214,7 +214,7 @@ export function useTextAssist<E extends Element>(
     const last = asked.current
     if (last && !last.found && target && target.before() === last.before) refresh()
   }
-  // キャレットが動いたら聞き直す（並びの中で動かしただけなら、前の字は変わらない）
+  // 書く所が動いたら聞き直す（並びの中で動かしただけなら、前の字は変わらない）
   const onCaret = () => {
     if (shown && target && target.before() !== shown.before) refresh()
   }
