@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import {
-  checkBooks,
   findPage,
   holds,
   keepsPageTypes,
@@ -10,6 +9,7 @@ import {
   RESET_SETTING,
   withSettings,
 } from "../../web/src/core/book"
+import { checkBooks } from "../../web/src/core/book-read"
 import { resolvePaper } from "../../web/src/core/paper"
 import { PAPER_IDS } from "../../web/src/plugins/base"
 import { choosablePapers, defaultPaper, paperChoices } from "../../web/src/plugins/base/pages/pages"

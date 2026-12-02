@@ -2,8 +2,9 @@
 // 画面の行い直し（store の receive）と常駐のエンジンが、ここの performBulk で行う（画面がその場で行うのは、アクション 1 つずつの performIn）
 
 import { type Annotations, withAnnotations } from "./annotation"
-import type { ActionContext, ActionOn, AIEditTicketChange, RefreshRequest, SentPayload } from "./def/action"
+import type { ActionContext, ActionOn, AIEditTicketChange, RefreshRequest } from "./def/action"
 import type { HostMessage } from "./def/follow-step"
+import type { SentPayload } from "./def/payload"
 import type { Folder, PageRow, TableChanges } from "./folders"
 import { withChanges } from "./folders-changes"
 import { type HistoryStep, type RowChange, rowChangesOf } from "./history"

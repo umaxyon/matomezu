@@ -1,6 +1,6 @@
 // 紙を急ぎ目になめらかにずらす: ずらす量 (dx, dy) を GLIDE_MS かけて、コマごとに少しずつずらす（始めは速く、終わりはゆっくり）。
 // 動きを減らす設定（prefers-reduced-motion）なら 1 度にずらす。動いている間にまた呼ぶか、ホイールを回すかポインタを押すと、前の動きはそこで止める
-import { reducedMotion } from "./reduced-motion"
+import { reducedMotion } from "../utils/reduced-motion"
 
 const GLIDE_MS = 180
 

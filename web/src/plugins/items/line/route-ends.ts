@@ -1,7 +1,7 @@
 // 線の端: 箱のふちの上の点の辺と割合、辺の真ん中（ひし形の頂点）、固定の端の位置、両端の整列。画面に依存しない純粋な関数
 import type { Point } from "../../../plugin-api"
 import { nearestAt, overlapSpan, pointAt, type Rect } from "./geom"
-import type { Axis, EndPlace, EndsAt, RouteInput, Side } from "./route"
+import type { Axis, EndPlace, EndsAt, RouteInput, Side } from "./route-shape"
 import { perimeter } from "./selfloop"
 
 export const axisOfSide = (side: Side): Axis => (side === "l" || side === "r" ? "horizontal" : "vertical")

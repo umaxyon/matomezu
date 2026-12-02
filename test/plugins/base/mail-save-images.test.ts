@@ -1,7 +1,7 @@
 // 届いた郵便の画像を保存するときに作るページ: 画像の種類を受けるプレゼンテーションを選び、その形でページを作る。名前は郵便の題のまま（拡張子のように「.」から後ろを落とさない）
 import { expect, test } from "bun:test"
+import type { PageFromFileDef } from "../../../web/src/plugins/base/assets/page-from-file"
 import { savedPage } from "../../../web/src/plugins/base/mail/SaveImages"
-import type { PageFromFileDef } from "../../../web/src/plugins/base/scrap/page-from-file"
 
 const makerFor = (type: string, mime: string): PageFromFileDef => ({
   type,

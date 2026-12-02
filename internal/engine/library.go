@@ -111,7 +111,7 @@ type Settled struct {
 
 // SettleLibrary は、置き場所の行の全部（pages・folders）で、書庫を今の機能台帳に合わせて整える行の変わり: 読めない物を読めない物のフォルダへ移し、読めるようになった物を在った所へ戻し、
 // 足りないシステムフォルダを足して、名前の重なりに番号を付ける
-// （名前は利用者の設定 settings の言語で比べる。移した時刻は now。core/unreadable.ts の settleLibrary）。
+// （名前は利用者の設定 settings の言語で比べる。移した時刻は now。core/library-settle.ts の settleLibrary）。
 // src はレコードを引く口（バックヤードに戻す物の workKey が指すレコードが在るかを見る。nil なら見ない）
 func (e *Engine) SettleLibrary(pages, folders []json.RawMessage, settings json.RawMessage, now string, src Source) (out Settled, err error) {
 	p, err := json.Marshal(append([]json.RawMessage{}, pages...))
@@ -180,7 +180,7 @@ type MovedUnit struct {
 }
 
 // PurgedRows は、読めない物のフォルダの直下の物 id を完全に消す行の変わり（その中の物の行も。ほかのフォルダも持つ行は消さない）と、そのあとの warning W032 の 1 行。
-// 直下に無ければ found が false（core/unreadable.ts の purgedRows）
+// 直下に無ければ found が false（core/library-settle.ts の purgedRows）
 // src はレコードを引く口（消えるエントリに結び付くレコードを引く。nil なら引かない）
 func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string, src Source) (out Settled, found bool, err error) {
 	p, err := json.Marshal(append([]json.RawMessage{}, pages...))

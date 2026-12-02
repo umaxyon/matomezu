@@ -20,8 +20,8 @@ import {
   usePageTheme,
   useSwatches,
 } from "../../base/ui"
-import { NO_LINE, SCRAP_BOX, SCRAP_LINE } from "."
 import { kit } from "./kit"
+import { NO_LINE, SCRAP_BOX, SCRAP_LINE } from "./scrap-box"
 
 type ScrapProps = ItemProps<typeof SCRAP_BOX.id>
 

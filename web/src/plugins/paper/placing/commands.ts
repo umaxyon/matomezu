@@ -36,7 +36,9 @@ import { kit } from "../kit"
 import { ITEM_MOVE, ITEM_PLACE, ITEM_REMOVE, ITEM_REPARENT, ITEM_RESIZE, ITEM_UPDATE, inPlaceOf } from "./actions"
 import { NO_FREE_SPOT } from "./crowd"
 import type { Came } from "./drag"
-import { leastPushReparent, nearestMove, nearestReparent, placeTarget, placingShape, stretchedBy } from "./items"
+import { nearestMove, stretchedBy } from "./items"
+import { placeTarget, placingShape } from "./place-target"
+import { leastPushReparent, nearestReparent } from "./reparent"
 
 // 形の定義 def が名指す追加と編集のダイアログ（定義が書いていないダイアログは NO_DIALOG）。受ける値が ShapeAddArgs・ShapeEditArgs であることは definePlugin が型で、
 // 名指したダイアログがあることは台帳アセンブルが確かめる。形の定義の dialogs は id の文字で、型の上で「その値を受けるダイアログ」とは書けないので、その確かめを根拠にここで言い張る
@@ -129,7 +131,7 @@ function placeItem(
   return true
 }
 
-// 置こうとしているアイテムを、ポインタの所に置く（置く先は items.ts の placeTarget: 子を持てる形の上ならその中、子を持てない形の上ならその親の中の空き）。
+// 置こうとしているアイテムを、ポインタの所に置く（置く先は place-target.ts の placeTarget: 子を持てる形の上ならその中、子を持てない形の上ならその親の中の空き）。
 // ほかの形とぶつかれば押す（crowd: push）。置けたら置くのをやめ、置いたアイテムを選ぶ。空きが無い・置けない（紙からはみ出す。押しても収まらない）ならトーストで知らせる（空きが無いのと、紙に収まらないのは別の文）。
 // 追加のダイアログのあるアイテム（箱・リスト）は、置くのをやめて追加のダイアログを開き、置き方（ShapeAddArgs の place。置く所を閉じ込める）を渡す。
 // ダイアログは中身を決めて place を呼び、断られれば閉じずにその文を出す

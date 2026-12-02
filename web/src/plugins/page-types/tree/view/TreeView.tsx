@@ -10,29 +10,15 @@
 // 子として入る節には点線の枠、兄弟の間に入る所には線を出す）。押している間は、選んだ節を真ん中に持ってこない（離してから）。
 // ドラッグの間は倍率を 100% にし、ポインタが端に近ければ紙をずらす（遠くの節にも落とせる）。終えたら編集の倍率に戻す。
 // 足す・書き換える・付け替えるのが紙に入らないので断られたら、トーストで知らせる
-import { Fragment, memo, type RefObject, useEffect, useMemo, useRef, useState } from "react"
-import {
-  NO_AREA,
-  NO_PAGE,
-  NO_PAPER,
-  NO_STAGE,
-  paperOf,
-  placement,
-  type Size,
-  type StageView,
-} from "../../../../plugin-api"
+import { Fragment, memo, type RefObject, useMemo, useRef, useState } from "react"
+import { NO_AREA, NO_PAGE, NO_PAPER, NO_STAGE, paperOf, type Size, type StageView } from "../../../../plugin-api"
 import {
   useActions,
   useAllowed,
-  useCommand,
   useContextMenu,
   useCoreCatalog,
-  useLatestPan,
   useMessages,
   usePerform,
-  usePluginState,
-  useResetPluginState,
-  useSetPluginState,
   useShownPage,
   useStage,
   useStageArea,
@@ -70,7 +56,6 @@ import {
   ADDED_EDIT,
   addArgs,
   CAPTION_EDIT,
-  centerShift,
   NODE_COLOR_PICK,
   nodeOf,
   type Plus,
@@ -83,18 +68,19 @@ import {
 import { GROW } from "../grow"
 import { TREE_DRAFT, TREE_EDIT_COMMIT, TREE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
-import { editorWidth, type LaidNode, marksNewlines } from "../layout"
+import { editorWidth, type LaidNode, laidArea, laidOrigin, laidPage, marksNewlines } from "../layout"
 import { LINE_SHAPE, treePath } from "../line-shape"
 import { treeRootOf } from "../node"
-import { laidArea, laidOrigin, laidPage } from "../print"
 import { NODE_SHAPE } from "../shape"
 import { NODE_SIZE } from "../size"
-import { TREE_FOCUS_RELEASED_STATE } from "../states"
 import { EDIT_TOOL } from "../tools"
 import { NODE_CONTEXT, NODE_FILL, TREE_CONTEXT, TREE_PAGE_SETTINGS_DIALOG } from "../tree"
 import { NodeColorStand } from "./NodeColorStand"
 import { nodePaint } from "./paint"
 import styles from "./TreeView.module.css"
+import { useCentered } from "./useCentered"
+import { useFocus } from "./useFocus"
+import { useToolZoom } from "./useToolZoom"
 
 export function TreeView() {
   const stage = useStage()
@@ -200,7 +186,7 @@ const Tree = memo(function Tree({
   const lineShape = settingValue(catalog, page ?? NO_HOLDER, LINE_SHAPE)
   // ページの増やす向き（可変ページでなければ NO_GROW）
   const growing = page ? growOf(catalog, page) : NO_GROW
-  // 印刷と同じ並べ方（print.ts の laidPage）で、書いている字を重ねた木を並べる
+  // 印刷と同じ並べ方（layout.ts の laidPage）で、書いている字を重ねた木を並べる
   const laid =
     page && shown
       ? laidPage(catalog, page, { setting: pageContext(catalog, page).setting, grow: growing }, shown)
@@ -407,106 +393,4 @@ export function NodeText({ node: n }: { node: LaidNode }) {
       )}
     </>
   )
-}
-
-// 節のフォーカスが付いているか。背景編集モードに入ると外し、ページ全体を収める（出ても外れたまま、見え方も変えない）。
-// 選びが空でなくなる（節を選ぶ）・節の書き換えを始める・ページが替わると、付いた状態に戻る
-function useFocus(stage: StageView, page: string | undefined): boolean {
-  const released = usePluginState(kit, TREE_FOCUS_RELEASED_STATE)
-  const writeFocus = useSetPluginState(kit, TREE_FOCUS_RELEASED_STATE)
-  const resetFocus = useResetPluginState(kit, TREE_FOCUS_RELEASED_STATE)
-  const fit = useCommand("@matomezu/base:zoom-fit")
-  const background = stage.edits === "slide"
-  const items = stage.edits === "items"
-  const selecting = stage.selection.length > 0
-  const editing = stage.editing !== "none"
-  const fitRef = useRef(fit)
-  fitRef.current = fit
-  const was = useRef(page)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: ページが替わったときだけ戻す
-  useEffect(() => {
-    if (was.current === page) return
-    was.current = page
-    resetFocus()
-  }, [page])
-  // ページを替えて入るとき（ページの右クリックのメニュー）は、替えたあとに外すので、この順
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 入ったときだけ外す
-  useEffect(() => {
-    if (!background) return
-    writeFocus(true)
-    fitRef.current.run()
-  }, [background])
-  useEffect(() => {
-    if (items && released && (selecting || editing)) resetFocus()
-  }, [items, released, selecting, editing, resetFocus])
-  return !released && !background
-}
-
-// 道具が替わったら（初めて描くときも）、道具の倍率にする（edit.ts の toolZoom）
-// （節のフォーカスを外している間は、見え方を変えない。付き直したら、道具の倍率にする）
-function useToolZoom(usingEdit: boolean, focused: boolean, zoomStage: (zoom: number) => void) {
-  useEffect(() => {
-    if (focused) zoomStage(toolZoom(usingEdit))
-  }, [usingEdit, focused, zoomStage])
-}
-
-// 紙の上の四角 rect（無ければ何もしない）の真ん中が、大きさ view のビューの真ん中に来るように紙をずらす（紙の端では、ずらせる所まで）。
-// 節のフォーカスが付き直したとき（rect が無い所から有る所に替わったとき）は、同じ描き直しで道具の倍率にする操作が出るので、
-// その倍率が反映された次の描き直しで中央に置く（倍率が替わると、見えている中心がずれるため）
-function useCentered(
-  stage: StageView,
-  rect: { x: number; y: number; w: number; h: number } | undefined,
-  view: Size | null,
-  panStageBy: (dx: number, dy: number) => void,
-) {
-  const latest = useRef(stage)
-  latest.current = stage
-  const latestPan = useLatestPan()
-  const { x, y, w, h } = rect ?? {}
-  const [regained, setRegained] = useState(0)
-  const waiting = useRef(false)
-  const zoomed = useRef(stage.zoom)
-  const timer = useRef(0)
-  const had = useRef(false)
-  const centerNow = useRef<() => void>(() => {})
-  centerNow.current = () => {
-    const pan = latestPan()
-    const at = pan === NO_STAGE ? NO_PAPER : placement({ ...latest.current, pan })
-    if (
-      x === undefined ||
-      y === undefined ||
-      w === undefined ||
-      h === undefined ||
-      !view?.w ||
-      !view.h ||
-      at === NO_PAPER
-    )
-      return
-    const shift = centerShift({ x, y, w, h }, view, at)
-    if (shift) panStageBy(shift.dx, shift.dy)
-  }
-  const isNone = rect === undefined
-  // 付き直したときだけ、倍率が反映された描き直しを待つ（道具の倍率が今と同じなら倍率は替わらないので、少し待って待つのをやめる）
-  useEffect(() => {
-    if (!isNone && !had.current) {
-      waiting.current = true
-      zoomed.current = latest.current.zoom
-      setRegained(n => n + 1)
-      timer.current = window.setTimeout(() => {
-        waiting.current = false
-      }, 300)
-    }
-    had.current = !isNone
-  }, [isNone])
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 位置が替わったときだけ中央に置く（倍率の操作では置き直さない）
-  useEffect(() => {
-    centerNow.current()
-  }, [x, y, w, h, view, panStageBy, latestPan, isNone])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 付き直したあとの描き直しと、倍率が替わったときに、中央に置く
-  useEffect(() => {
-    if (!waiting.current) return
-    centerNow.current()
-    if (latest.current.zoom !== zoomed.current) waiting.current = false
-  }, [regained, stage.zoom])
 }

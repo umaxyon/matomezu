@@ -1,4 +1,4 @@
-// 置こうとしている間の置き先: ポインタの所で押すと、どこへ置くか（placing/items.ts の placeTarget）。点線の影と、入る先の形の枠が読む
+// 置こうとしている間の置き先: ポインタの所で押すと、どこへ置くか（placing/place-target.ts の placeTarget）。点線の影と、入る先の形の枠が読む
 import { NO_PAGE, NO_PAPER, NO_PLACING, NO_STAGE, type Point, type Size } from "../../../plugin-api"
 import { useCoreCatalog, usePage, useStage, useToPaper } from "../../../plugin-api/ui"
 import { NO_SIZE, placedSize } from "../../base"

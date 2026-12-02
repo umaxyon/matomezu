@@ -1,12 +1,12 @@
 // 書庫の行のアイコン（種類ごと。ページは、そのタイプのプラグインが名乗ったアイコン）と、ツリーの開閉の印、書庫の履歴のコマンドのアイコン（ステージエントリの画面の履歴のコマンドと同じ絵）
 import type { EntryKind } from "../../../core/entries"
 import { useUiCatalog } from "../../../ui/store-context"
+import { asBird } from "../birds"
 import { REDO_ICON, UNDO_ICON } from "../history/icons"
 import { LockIcon } from "../lock/LockIcon"
 import { FileIcon } from "../page-tabs/FileIcon"
 import { ReferenceIcon } from "../page-tabs/ReferenceIcon"
 import { BirdFaceView } from "../participant/BirdFaceView"
-import { asBird } from "../participant/birds"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
 import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } from "../utils/folder-icons"
 import { icon } from "../utils/icon"

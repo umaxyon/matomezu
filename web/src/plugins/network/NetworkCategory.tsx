@@ -29,22 +29,11 @@ import {
   useUserNameGuard,
 } from "../base/ui"
 import { PORT_REPICK_DIALOG } from "./dialogs"
+import { shownHostKey } from "./hosts"
 import { kit } from "./kit"
 import { CopyButton, LanEntranceRows } from "./LanEntrance"
 import styles from "./NetworkCategory.module.css"
 import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
-
-// 鍵の印に見せる桁数（ホスト id の頭から）
-const SHOWN_DIGITS = 16
-
-// 鍵の印: ホスト id の頭 16 桁を大文字で 4 桁ずつ区切り、続きがあることを … で示す（例 7F3A 91C2 0B5E D4A8 …）
-export const shownHostKey = (hostId: string): string =>
-  `${(
-    hostId
-      .slice(0, SHOWN_DIGITS)
-      .toUpperCase()
-      .match(/.{1,4}/g) ?? []
-  ).join(" ")} …`
 
 export function NetworkCategory() {
   const t = useMessages(kit)

@@ -1,7 +1,8 @@
 // 子の形（ケイパビリティ nests の形が持つ shapes）: ページの形が受け付ける子と、子までたどる・探す・置き換える関数（core/placed.ts）・子を持つ形の大きさ（base の place/placed.ts）
 
 import { describe, expect, test } from "bun:test"
-import { checkBooks, pagesOf, restoreBooks } from "../../web/src/core/book"
+import { pagesOf } from "../../web/src/core/book"
+import { checkBooks, restoreBooks } from "../../web/src/core/book-read"
 import {
   findShape,
   type ItemPage,

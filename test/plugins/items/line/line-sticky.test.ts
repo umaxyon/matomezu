@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import type { Rect } from "../../../../web/src/core/geom"
 import { linePatch } from "../../../../web/src/plugins/items/line/edit"
 import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
-import type { EndMemory } from "../../../../web/src/plugins/items/line/route"
+import type { EndMemory } from "../../../../web/src/plugins/items/line/route-shape"
 import { type StickyScene, stickyMemory } from "../../../../web/src/plugins/items/line/sticky"
 
 const r = (x: number, y = 100): Rect => ({ x, y, w: 100, h: 64 })
