@@ -1,10 +1,11 @@
-// slide のレイヤーが描く物と、離したときに渡す値: ドラッグの途中の様子を重ねた形、複数を選んだときの全体の四角、選んだ 1 つ、
-// ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
+// slide のレイヤーが描く物と、押したときと離したときに決める物: 押した所から始めるドラッグ、ドラッグの途中の様子を重ねた形、
+// 複数を選んだときの全体の四角、選んだ 1 つ、ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect } from "../../../plugin-api"
 import { NO_SIZE, placedSize, stretchOf, writesSize } from "../../base"
 import {
   boundsOf,
   drawnRect,
+  type Grip,
   rectOf,
   rotationOf,
   round,
@@ -18,11 +19,13 @@ import {
 import {
   DEFAULT_FONT_SIZE,
   FREE_LINE,
+  linePointsOf,
   linePropsOf,
   MIN_SIZE,
   movedLineProps,
   ROTATES,
   STRAIGHT_LINE,
+  squarable,
   TEXT_FRAME,
 } from "./slide"
 
@@ -44,7 +47,7 @@ export interface Live {
 }
 
 // アイテム item の一番小さい大きさ（幅と高さの大きい方。定義に無ければ MIN_SIZE）
-export function minSizeOf(catalog: CoreCatalog, item: string): number {
+function minSizeOf(catalog: CoreCatalog, item: string): number {
   const def = catalog.items.get(item)
   return def?.kind === "shape" && def.min ? Math.max(def.min.w, def.min.h) : MIN_SIZE
 }
@@ -160,3 +163,156 @@ export const sizedShapes = (catalog: CoreCatalog, shapes: readonly PlacedShape[]
     const size = placedSize(catalog, s)
     return size === NO_SIZE ? s : { ...s, w: size.w, h: size.h }
   })
+
+// ドラッグの途中で持つ物（押したときに決まり、離すまで持つ）
+export type Drag =
+  | {
+      kind: "move"
+      pointer: number
+      items: readonly { id: string; rect: Rect }[]
+      start: Point
+      travelled: boolean
+      click: string // 押したアイテム（複数を選んでいて、動かさずに離したら、これだけを選ぶ）
+    }
+  | { kind: "dragFrame"; pointer: number; start: Point; base: readonly string[] }
+  | {
+      kind: "point"
+      pointer: number
+      start: Point
+      item: string
+      index: number
+      rect: Rect
+      rotation: number
+      points: readonly Point[] // 動かす前の点（枠の中の割合）
+      min: number
+    }
+  | {
+      kind: "grip"
+      pointer: number
+      item: string
+      start: Point
+      rect: Rect
+      rotation: number
+      grip: Grip
+      min: number
+      text: boolean
+      keep: "ratio" | "square" | "free" // 角を引くとき: ratio は比を保つ形（スクラップ）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）
+    }
+  | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
+  | { kind: "draw"; pointer: number; item: ItemId; start: Point }
+
+// 押した所: 紙の上の点 at と、置こうとしている形を置き始める点 placeAt（大きさが項目で決まる形は、ポインタから左上へ離した所）、
+// 押したつまみ grip（大きさのつまみの Grip）・線の点の番号 point・回すつまみ rotate・アイテム item・複数を選んだ全体の縁 groupEdge（どれも押していなければ null か false）と、
+// 選びに足す・外す押しか additive（Ctrl、Mac は Command）
+export interface Press {
+  pointer: number
+  at: Point
+  placeAt: Point
+  grip: Grip | null
+  point: number | null
+  rotate: boolean
+  item: string | null
+  groupEdge: boolean
+  additive: boolean
+}
+
+// 押したときの slide のレイヤーの様子: 置こうとしているアイテム placing（無ければ null）、描く形 shapes、選び selection、選んでいるアイテム chosen（重ねの順）と、
+// 1 つだけ選んでいるときのそれ selected、押せるコマンド（置く put・動かす moveTo・大きさを変える reshape・項目を変える set）
+export interface PressScene {
+  placing: ItemId | null
+  shapes: readonly PlacedShape[]
+  selection: readonly string[]
+  chosen: readonly PlacedShape[]
+  selected: PlacedShape | undefined
+  can: { put: boolean; moveTo: boolean; reshape: boolean; set: boolean }
+}
+
+// 押した所 press から、始めるドラッグ drag（始めないなら null）と、押したときに選ぶ物 select（選びを変えないなら無い）を決める。
+// 置こうとしている間は置く。選んだ 1 つのつまみ・線の点・回すつまみはその形を変え、アイテム（と複数を選んだ全体の縁）は選んで動かし、何も無い所からはドラッグ枠で選ぶ。
+// 選びに足す・外す押しでアイテムを押したら、選びを変えるだけ
+export function dragOnPress(
+  catalog: CoreCatalog,
+  press: Press,
+  scene: PressScene,
+): { drag: Drag | null; select?: readonly string[] } {
+  const { pointer, at } = press
+  const { selected, selection, chosen, can } = scene
+  if (scene.placing) {
+    if (!can.put) return { drag: null }
+    return { drag: { kind: "draw", pointer, item: scene.placing, start: press.placeAt } }
+  }
+  if (press.grip && selected && can.reshape)
+    return {
+      drag: {
+        kind: "grip",
+        pointer,
+        item: selected.id,
+        start: at,
+        rect: rectOf(selected),
+        rotation: rotationOf(selected),
+        grip: press.grip,
+        min: minSizeOf(catalog, selected.item),
+        text: selected.item === TEXT,
+        keep: stretchOf(catalog, selected.item) === "ratio" ? "ratio" : squarable(selected.item) ? "square" : "free",
+      },
+    }
+  if (press.point !== null && selected && can.reshape && can.set)
+    return {
+      drag: {
+        kind: "point",
+        pointer,
+        start: at,
+        item: selected.id,
+        index: press.point,
+        rect: rectOf(selected),
+        rotation: rotationOf(selected),
+        points: linePointsOf(selected.item, shapeProps(selected)),
+        min: minSizeOf(catalog, selected.item),
+      },
+    }
+  if (press.rotate && selected && can.set) {
+    const rect = rectOf(selected)
+    return {
+      drag: {
+        kind: "rotate",
+        pointer,
+        item: selected.id,
+        start: at,
+        center: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 },
+        rotation: rotationOf(selected),
+        rect,
+      },
+    }
+  }
+  const shape = press.item === null ? undefined : scene.shapes.find(s => s.id === press.item)
+  // 選びに足す・外す押し（図のページの選び方と同じ。base の modPressed）
+  if (shape && press.additive)
+    return {
+      drag: null,
+      select: selection.includes(shape.id) ? selection.filter(i => i !== shape.id) : [...selection, shape.id],
+    }
+  // 選んだ物の全体の縁を押したら、選んだ物を一緒に動かす
+  const grabbed = shape ?? (press.groupEdge && chosen.length > 1 ? chosen.at(-1) : undefined)
+  if (grabbed) {
+    const held = selection.includes(grabbed.id)
+    const select = held ? {} : { select: [grabbed.id] }
+    if (!can.moveTo) return { drag: null, ...select }
+    const group = held ? chosen : [grabbed]
+    return {
+      drag: {
+        kind: "move",
+        pointer,
+        items: group.map(s => ({ id: s.id, rect: rectOf(s) })),
+        start: at,
+        travelled: false,
+        click: grabbed.id,
+      },
+      ...select,
+    }
+  }
+  // 何も無い所からドラッグ枠（選びに足す押しなら、今の選びに足す）
+  return {
+    drag: { kind: "dragFrame", pointer, start: at, base: press.additive ? selection : [] },
+    ...(press.additive ? {} : { select: [] }),
+  }
+}
