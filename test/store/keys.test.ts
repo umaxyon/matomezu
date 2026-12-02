@@ -6,10 +6,18 @@ import { warningText } from "../../web/src/core/warnings"
 import { BUILTIN } from "../../web/src/plugins"
 import { defineCommand, defineScreenCommand } from "../../web/src/store/commands/def"
 import { createMatomezu } from "../../web/src/store/create"
-import { BASE_KEY_SCOPES, type DefaultKey, inspectKey, keyScopes, keysOf, keyTable } from "../../web/src/store/keys"
+import {
+  BASE_KEY_SCOPES,
+  type DefaultKey,
+  inspectKey,
+  keyScopes,
+  keysOf,
+  keyTable,
+  keyTargetOf,
+} from "../../web/src/store/keys"
 import { pluginKit } from "../../web/src/store/kit"
 import { definePlugin, warningsOf } from "../../web/src/store/plugin"
-import { newStore } from "../support"
+import { NO_BOOK_SCREEN, newStore } from "../support"
 
 const def = (key: string, command: string, plugin: string, builtin = false, scope = "stage"): DefaultKey => ({
   id: `${plugin}:${scope}-${key}`,
@@ -93,6 +101,37 @@ test("範囲は狭いものから引き、右クリックのメニュー・道�
   expect(keyScopes({ menu: false, dialog: true, center: true })).toEqual(["dialog"])
   // テキストFormが名乗った範囲だけで引くときは、ほかの範囲を見ない
   expect(keyScopes({ menu: false, dialog: false }, ["a:field"], "b:view", "named")).toEqual(["a:field"])
+})
+
+test("押したキーの宛先は、右クリックのメニューを開いた場所 → 道具のアイコンを開いたステージ → ダイアログを開いたステージ → カレントのステージ（ステージを持たないスクリーンなら、そのスクリーン）の順", () => {
+  const store = newStore()
+  const at = () => keyTargetOf(store.state.getState(), store.catalog.core)
+  const none = { menu: false, picker: false, dialog: false, center: false }
+  expect(at()).toEqual({ stage: "s1", open: none, shown: undefined })
+  store.actions.openDialog("s1", "@matomezu/base:book-settings")
+  expect(at()).toEqual({ stage: "s1", open: { ...none, dialog: true }, shown: undefined })
+  // ステージを持たないスクリーンで開いた右クリックのメニューは、ダイアログより先に、そのスクリーンに向ける
+  store.actions.openContextMenu("c1", "@matomezu/base:library-entry-context", { entry: "n1" }, { x: 0, y: 0 })
+  expect(at()).toEqual({ stage: "c1", open: { ...none, menu: true, dialog: true }, shown: undefined })
+  store.actions.closeContextMenu()
+  store.actions.closeDialog()
+  store.actions.openPicker("s1", null)
+  expect(at()).toEqual({ stage: "s1", open: { ...none, picker: true }, shown: undefined })
+  // カレントスクリーンがステージを並べないスクリーンなら、そのスクリーン
+  const bare = newStore({ bookScreen: NO_BOOK_SCREEN })
+  expect(keyTargetOf(bare.state.getState(), bare.catalog.core)).toEqual({
+    stage: "c1",
+    open: { ...none, center: true },
+    shown: undefined,
+  })
+})
+
+test("押したキーの宛先のステージが開いたページのプレゼンテーションが名乗ったキーの範囲を、shown に返す", () => {
+  const store = newStore()
+  const { pageTypes } = store.catalog.core
+  const presentation = pageTypes.get("@matomezu/drawing:drawing")?.presentation ?? ""
+  const presentations = new Map([[presentation, { keyScope: "b:view" }]]) as never
+  expect(keyTargetOf(store.state.getState(), { pageTypes, presentations }).shown).toBe("b:view")
 })
 
 test("押したキーは、当たった範囲のコマンドを行い、押せないコマンドなら外の範囲へは落とさない", () => {
