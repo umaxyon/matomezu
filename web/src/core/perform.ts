@@ -21,18 +21,20 @@ import {
   type Delegated,
   type DelegatedSubject,
   type Done,
-  isReceiverPayload,
   type OtherRecord,
+  type RefreshRequest,
+  type RunContext,
+  type SubjectData,
+  takesBook,
+} from "./def/action"
+import {
+  isReceiverPayload,
   PAYLOAD_ASSETS_MAX,
   type Payload,
   type ReceiverDestination,
   type Receives,
-  type RefreshRequest,
-  type RunContext,
   type SentPayload,
-  type SubjectData,
-  takesBook,
-} from "./def/action"
+} from "./def/payload"
 import type { BackyardEntries } from "./def/permission"
 import { IN_BACKYARD } from "./entries"
 import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./entry-titles"

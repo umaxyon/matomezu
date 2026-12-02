@@ -11,10 +11,10 @@ import {
   type AIEditTicketChange,
   type OtherRecord,
   type RefreshRequest,
-  type SentPayload,
   takesBook,
 } from "./def/action"
 import type { FollowedEntryChange, HostMessage } from "./def/follow-step"
+import type { SentPayload } from "./def/payload"
 import { shownToAI } from "./def/subject"
 import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entry-titles"
 import { fail } from "./errors"

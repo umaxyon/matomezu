@@ -7,15 +7,9 @@ import { findPage, foundPage, pageById, pagesOf } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
-import {
-  type ActionOn,
-  type AIEditTicketChange,
-  type Received,
-  type RefreshRequest,
-  type SentPayload,
-  stopsOnEditLock,
-} from "../core/def/action"
+import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
 import type { HostMessage } from "../core/def/follow-step"
+import type { Received, SentPayload } from "../core/def/payload"
 import { binnedBetween } from "../core/entries"
 import { type Library, NO_CHANGES, pageIn, type TableChanges } from "../core/folders"
 import { bookOf, libraryOf } from "../core/folders-books"
