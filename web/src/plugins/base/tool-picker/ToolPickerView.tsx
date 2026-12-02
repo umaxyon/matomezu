@@ -1,10 +1,10 @@
-// 道具のアイコンのビュー（ウィジェット tool-picker）: 紙のあるステージで右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
+// 道具のアイコンのビュー（ウィジェット tool-picker）: 道具の組のあるステージで右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
 // 利用者の設定の長押しの時間（hold.ts）で、そのステージの道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（core/stage.ts の picker）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと道具のアイコンは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
 // アイコンはポインタの位置から回りながら広がり、乗るとポインタの側に名前を出す。並びの外側（ポインタと反対の側）には、ミニマップ（base/minimap の MinimapView）と、
-// その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。入らなければ出さない。置き方は layout.ts）。
+// その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。紙の無いステージと、入らないときは出さない。置き方は layout.ts）。
 // 離れたかはアイコンとミニマップを合わせた枠から測る（ボタンを押している間は、離れても閉じない。四角をドラッグするため）。押し続けの途中の様子と最後のポインタの位置だけはビューに持つ
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
@@ -29,7 +29,7 @@ import { allStages } from "../utils/stages"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
 import { holdMsOf, TOOL_PICKER_HOLD } from "./hold"
-import { ICON, type Lay, leftPicker, pickerSlots } from "./layout"
+import { ICON, type Lay, leftPicker, NO_MAP, pickerSlots } from "./layout"
 import styles from "./ToolPickerView.module.css"
 
 const MOVE_SLOP = 5 // 長押しを取り消さない動きの遊び（px）
@@ -51,13 +51,14 @@ export function ToolPickerView() {
   const last = useRef<Point | null>(null)
   const press = useRef<Press | null>(null)
   const [ring, setRing] = useState<Point | null>(null)
-  // 長押しで開けるステージ（ブックスクリーンがカレントスクリーンで、紙があり、ダイアログも道具のアイコンも開いていない）。押したときに読むので ref に写す
+  // 長押しで開けるステージ（ブックスクリーンがカレントスクリーンで、道具の組があり、ダイアログも道具のアイコンも開いていない）。押したときに読むので ref に写す
+  const catalog = useCatalog().core
   const pressable = useMatomezuState(
     useShallow(s =>
       s.dialog !== null || !bookScreenCurrent(s.window) || allStages(s.window).some(st => st.picker !== null)
         ? []
         : screenOf(s.window)
-            .stages.filter(st => paperOf(st) !== NO_PAPER)
+            .stages.filter(st => toolSetOf(catalog, st) !== null)
             .map(st => st.id),
     ),
   )
@@ -189,7 +190,8 @@ function Picker({ last }: { last: { current: Point | null } }) {
       const inside = r && p && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
       at = inside ? p : r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }
     }
-    return { at, layout: pickerSlots(at, picks.length, MAP_CARD, { w: window.innerWidth, h: window.innerHeight }) }
+    const card = opened && paperOf(opened) !== NO_PAPER ? MAP_CARD : NO_MAP
+    return { at, layout: pickerSlots(at, picks.length, card, { w: window.innerWidth, h: window.innerHeight }) }
   }, [stage])
 
   useEffect(() => {

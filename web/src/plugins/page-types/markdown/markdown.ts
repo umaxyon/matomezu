@@ -1,6 +1,6 @@
 // マークダウンのページのタイプ: ページ 1 つが文書 1 つで、原文はページのフィールド text に Markdown の文字列のまま持つ。紙に置けるアイテムは無い。
 // プレゼンテーション（markdown）はステージに紙を置かず、ビューが原文と描いた文書のペインを並べて、ふつうにスクロールする。ページは紙を持ち（印刷で紙に切るときの幅と高さ）、
-// どのページもいつも可変ページで、下へ増やす。新しいページとページの設定のダイアログは base の物。原文は base の page-update で、丸ごとか 1 か所の置き換えで変える。道具は持たない。見た目（テーマと紙の色）は base の設定の項目で変えられ、描いた文書の色・字の大きさ・余白はテーマで差し替える（tokens.ts）
+// どのページもいつも可変ページで、下へ増やす。新しいページとページの設定のダイアログは base の物。原文は base の page-update で、丸ごとか 1 か所の置き換えで変える。道具は base の選択と鳥の組。見た目（テーマと紙の色）は base の設定の項目で変えられ、描いた文書の色・字の大きさ・余白はテーマで差し替える（tokens.ts）
 
 import { z } from "zod"
 import { DOCUMENT_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
@@ -49,6 +49,7 @@ export const MARKDOWN = kit.definePageType({
   theme: "@matomezu/base:standard",
   themeTypes: [DOCUMENT_THEME_TYPE], // 使えるテーマのテーマタイプ
   presentation: MARKDOWN_PRESENTATION.id,
+  tools: "@matomezu/base:select-bird",
   tokens: MARKDOWN_TOKENS, // 描いた文書の見た目（tokens.ts）
   settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id],
 })
