@@ -231,6 +231,7 @@ export {
   stretchOf,
   stringifyRich,
   TEXT_LOOK,
+  textAssistCommand,
   textColorId,
   textColorRef,
   textNew,

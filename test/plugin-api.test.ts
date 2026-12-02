@@ -329,6 +329,7 @@ test("matomezu が出す名前", () => {
     "stretchOf",
     "stringifyRich",
     "survivesRenewedIds",
+    "textAssistCommand",
     "textColorId",
     "textColorRef",
     "textNew",

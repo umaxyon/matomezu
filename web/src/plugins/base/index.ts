@@ -599,6 +599,7 @@ export {
   richWidth,
   stringifyRich,
   TEXT_LOOK,
+  textAssistCommand,
   textColorId,
   textColorRef,
   textNew,
