@@ -1,13 +1,25 @@
 // 文字の見た目: 装飾した本文を描くコンポーネント・装飾のボックス・本文の入力Form
 
+export {
+  defineTextAssist,
+  defineTextSuggester,
+  NO_SUGGESTIONS,
+  type Suggestion,
+  type Suggestions,
+  type TextAssist,
+  type TextAssistPanelProps,
+  type TextSuggester,
+} from "./assist"
 export { BlocksView } from "./BlocksView"
 export { BodyField, CaptionField, DividerField, type TextDraft } from "./CaptionBodyFields"
 export { CaptionBodyView } from "./CaptionBodyView"
 export { EmojiSvgText, EmojiText } from "./EmojiText"
 export { OneLineText } from "./OneLineText"
-export { RichBar } from "./RichBar"
+export { RICH_BAR_BOLD, RICH_BAR_COLORS, RichBar, type RichBarProps } from "./RichBar"
 export { RichBody } from "./RichBody"
 export { RichInput, type RichInputHandle } from "./RichInput"
 export { RichText } from "./RichText"
+export { TextArea, TextField } from "./TextField"
+export type { TextTarget } from "./text-target"
 export { useBodyGrips } from "./useBodyGrips"
 export { NO_WRITING, NOT_COMPOSING, useEndWhenBlocked, useInPlaceInput } from "./useInPlaceInput"

@@ -3,17 +3,21 @@
 // ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に。keepsPastedNewlines なら改行のまま）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
 // 範囲を選ばずに装飾のボックスを押すと、その所から次に書く字にその装飾を付ける。
-// newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）
+// newlineMarks の 1 行の入力Formは、字の改行を消さずに ↵ の印（書き換えられない 1 字）で見せる（Enter で改行は足さない）。
+// 入力の補助（assist.tsx）を TextField と同じに受ける（字を挿す先として名乗り、打つたびに候補を聞き、焦点が補助へ移っても onBlur を呼ばない）。assists={false} なら受けない
 import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type Ref,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react"
+import { useTextAssist } from "./assist"
 import {
   charsOf,
   type Decoration,
@@ -28,14 +32,16 @@ import {
 import styles from "./RichInput.module.css"
 import { NEWLINE_MARK } from "./rich"
 import { textColorVarName, textColorVars } from "./text-colors"
+import { bindTextTarget, newTextTargetKey, type TextTarget } from "./text-target"
 import { useTextColors } from "./use-text-colors"
 
 // 変換中の字が無いときの値（変換中の字はどんな文字列にもなるので、文字列でない定数）
 export const NOT_COMPOSING: unique symbol = Symbol("not composing")
 
-// 装飾のボックス（RichBar）が入力Form に頼む口
+// 装飾のボックス（RichBar）が入力Form に頼む口: 装飾を付ける・字を挿す先（補助を受けなければ null）
 export interface RichInputHandle {
   decorate(d: Decoration): void
+  readonly textTarget: TextTarget | null
 }
 
 interface Selection {
@@ -65,6 +71,7 @@ export function RichInput({
   onBlur,
   onPointerDown,
   data,
+  assists = true,
 }: {
   ref?: Ref<RichInputHandle>
   value: string
@@ -85,6 +92,7 @@ export function RichInput({
   onBlur?: () => void
   onPointerDown?: (e: PointerEvent<HTMLDivElement>) => void
   data?: Readonly<Record<`data-${string}`, string>> // 見た目を分ける data- の属性
+  assists?: boolean // 入力の補助を受けるか
 }) {
   const el = useRef<HTMLDivElement>(null)
   const colors = useTextColors()
@@ -98,6 +106,19 @@ export function RichInput({
   change.current = onChange
   const compose = useRef(onCompose)
   compose.current = onCompose
+  const kept = useRef<Selection | null>(null) // 焦点が外れたときの選び（補助から挿す所）
+  const [key] = useState(newTextTargetKey)
+  const [target, setTarget] = useState<TextTarget | null>(null)
+  const deferred = useRef(false) // 補助へ移ったので onBlur を呼んでいない
+  const blur = useRef(onBlur)
+  blur.current = onBlur
+  const leave = useCallback(() => {
+    deferred.current = false
+    blur.current?.()
+  }, [])
+  const assist = useTextAssist(assists ? target : null, leave)
+  const refresh = useRef(assist.refresh)
+  refresh.current = assist.refresh
 
   // 改行を ↵ の印で見せるか（1 行で newlineMarks のとき）
   const marks = !multiline && newlineMarks
@@ -185,7 +206,51 @@ export function RichInput({
     commit(insertChars(chars.current, sel.start, sel.end, text, s), { start: at, end: at }, sel)
   }
 
+  // 字を挿す先: 焦点が外れていれば、外れたときの選びに戻してから挿す。replaces は、前の字が replaces で終わるときだけ、それごと置き換える
+  const insertRef = useRef((_text: string, _replaces?: string) => {})
+  insertRef.current = (text, replaces) => {
+    const root = el.current
+    if (!root) return
+    // 選びが分からなければ末尾に挿す
+    const sel = (document.activeElement === root ? selectionOf(root) : kept.current) ?? {
+      start: chars.current.length,
+      end: chars.current.length,
+    }
+    root.focus()
+    const head = textOf(chars.current.slice(0, sel.start))
+    const back = replaces && head.endsWith(replaces) ? [...replaces].length : 0
+    select(root, { start: sel.start - back, end: sel.end })
+    kept.current = null
+    replace(text)
+  }
+  useLayoutEffect(() => {
+    const root = el.current
+    if (!root || !assists) return
+    const t: TextTarget = {
+      key,
+      element: root,
+      before: () => {
+        const sel = (document.activeElement === root ? selectionOf(root) : kept.current) ?? {
+          start: chars.current.length,
+          end: chars.current.length,
+        }
+        return textOf(chars.current.slice(0, sel.start))
+      },
+      insert: (text, replaces) => insertRef.current(text, replaces),
+      caretRect: () => {
+        const range = document.getSelection()?.rangeCount ? document.getSelection()?.getRangeAt(0) : undefined
+        const r = range && root.contains(range.startContainer) ? range.getBoundingClientRect() : undefined
+        if (r && (r.height > 0 || r.width > 0)) return r
+        const box = root.getBoundingClientRect()
+        return new DOMRect(box.left, box.top, 0, box.height)
+      },
+    }
+    setTarget(t)
+    return bindTextTarget(root, t)
+  }, [key, assists])
+
   useImperativeHandle(ref, () => ({
+    textTarget: assists ? target : null,
     decorate(d) {
       const sel = selectionOf(el.current)
       if (!sel) return
@@ -225,6 +290,7 @@ export function RichInput({
         return
       }
       sync(before.current)
+      refresh.current()
     }
     const onCompositionStart = () => {
       const sel = selectionOf(root)
@@ -236,6 +302,7 @@ export function RichInput({
       composing.current = false
       compose.current?.(NOT_COMPOSING)
       sync(before.current)
+      refresh.current()
     }
     const onPaste = (e: ClipboardEvent) => {
       e.preventDefault()
@@ -275,34 +342,52 @@ export function RichInput({
   })
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: 装飾を見たまま書くので、input・textarea ではなく contenteditable の textbox
-    <div
-      ref={el}
-      id={id}
-      role="textbox"
-      tabIndex={0}
-      aria-label={label}
-      aria-multiline={multiline}
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck={false}
-      className={className}
-      style={{ whiteSpace: multiline ? "pre-wrap" : "pre", ...(colors ? textColorVars(colors) : {}), ...style }}
-      onKeyDown={e => {
-        // 元に戻す・やり直しは自前の履歴で（描き直した字の並びはブラウザの履歴に無い）
-        const z = e.key.toLowerCase() === "z"
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && (z || e.key.toLowerCase() === "y")) {
-          e.preventDefault()
-          restore(z && !e.shiftKey ? "past" : "future")
-          return
-        }
-        onKeyDown?.(e)
-      }}
-      onFocus={onFocus}
-      onBlur={onBlur}
-      onPointerDown={onPointerDown}
-      {...data}
-    />
+    <>
+      {/* biome-ignore lint/a11y/useSemanticElements: 装飾を見たまま書くので、input・textarea ではなく contenteditable の textbox */}
+      <div
+        ref={el}
+        id={id}
+        role="textbox"
+        tabIndex={0}
+        aria-label={label}
+        aria-multiline={multiline}
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={false}
+        className={className}
+        style={{ whiteSpace: multiline ? "pre-wrap" : "pre", ...(colors ? textColorVars(colors) : {}), ...style }}
+        onKeyDown={e => {
+          // 元に戻す・やり直しは自前の履歴で（描き直した字の並びはブラウザの履歴に無い）
+          const z = e.key.toLowerCase() === "z"
+          if ((e.ctrlKey || e.metaKey) && !e.altKey && (z || e.key.toLowerCase() === "y")) {
+            e.preventDefault()
+            restore(z && !e.shiftKey ? "past" : "future")
+            return
+          }
+          if (assist.onKeyDown(e)) return
+          onKeyDown?.(e)
+        }}
+        onFocus={() => {
+          // 補助から戻ったときは、離れていないので知らせない
+          if (deferred.current) {
+            deferred.current = false
+            return
+          }
+          onFocus?.()
+        }}
+        onBlur={e => {
+          kept.current = selectionOf(e.currentTarget) ?? kept.current
+          if (assist.staysOn(e.relatedTarget)) {
+            deferred.current = true
+            return
+          }
+          onBlur?.()
+        }}
+        onPointerDown={onPointerDown}
+        {...data}
+      />
+      {assist.overlay}
+    </>
   )
 }
 

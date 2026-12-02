@@ -1,0 +1,207 @@
+// 入力の補助（base/text の assist.tsx・TextField.tsx・text-target.ts）: 焦点がある間の右の端のボタンと、範囲 text のキー（base のコマンド text-assist-open）で補助を開き、
+// パネルから挿した字はキャレットの所に入る。補助へ焦点が移っても呼ぶ側の onBlur は呼ばず、外を押して閉じたら呼ぶ。: の候補は ↓・Enter で選び、前の字を置き換える
+
+import { afterEach, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
+import { defineMessages } from "../../../web/src/core/i18n/messages"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { focusedTextTarget, NO_TEXT_TARGET, widenedBy } from "../../../web/src/plugins/base/text/text-target"
+import {
+  defineTextAssist,
+  defineTextSuggester,
+  NO_SUGGESTIONS,
+  RichInput,
+  type TextAssistPanelProps,
+  TextField,
+} from "../../../web/src/plugins/base/ui"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../web/src/store/create"
+import { pluginKit } from "../../../web/src/store/kit"
+import { KeyListener } from "../../../web/src/ui/keys"
+import { definePluginUi } from "../../../web/src/ui/plugin"
+import { MatomezuProvider } from "../../../web/src/ui/store-context"
+
+afterEach(cleanup)
+
+test("置き換える範囲は、前の字が replaces で終わるときだけ前へ広げる", () => {
+  expect(widenedBy({ start: 5, end: 5 }, "abc:sm", ":sm")).toEqual({ start: 2, end: 5 })
+  expect(widenedBy({ start: 5, end: 7 }, "abc:sm", ":sm")).toEqual({ start: 2, end: 7 })
+  expect(widenedBy({ start: 5, end: 5 }, "abc:sx", ":sm")).toEqual({ start: 5, end: 5 })
+  expect(widenedBy({ start: 5, end: 5 }, "abc:sm", undefined)).toEqual({ start: 5, end: 5 })
+})
+
+const kit = pluginKit("t", defineMessages({ Smile: { en: "Smile", ja: "笑顔" } }))
+const ASSIST = "t:smile"
+
+function SmilePanel({ target, close }: TextAssistPanelProps) {
+  return (
+    <div>
+      <input aria-label="探す" />
+      <button
+        type="button"
+        onClick={() => {
+          target.insert("😀")
+          close()
+        }}
+      >
+        笑顔を挿す
+      </button>
+    </div>
+  )
+}
+
+const plugin = kit.plugin({
+  keys: [
+    kit.defineKey({
+      id: "smile",
+      key: "Mod+;",
+      command: "@matomezu/base:text-assist-open",
+      scope: "text",
+      args: { assist: ASSIST },
+      title: "Smile",
+    }),
+  ],
+})
+const ui = definePluginUi(plugin, {
+  widgets: [
+    defineTextAssist({ id: ASSIST, title: "t:Smile" as never, Icon: () => "😀", Panel: SmilePanel }),
+    defineTextSuggester({
+      id: "t:colon",
+      useSuggest: () => before => {
+        const m = /:[a-z]{2,}$/.exec(before)
+        return m
+          ? {
+              replaces: m[0],
+              items: [
+                { id: "a", text: "😺", label: ":smiley_cat:" },
+                { id: "b", text: "😄", label: ":smile:" },
+              ],
+            }
+          : NO_SUGGESTIONS
+      },
+    }),
+  ],
+})
+// テストのウィジェットは表（WidgetTable）に無いので、型を通さずに置く
+const layout = {
+  ...DEFAULT_LAYOUT,
+  slots: {
+    ...DEFAULT_LAYOUT.slots,
+    "@matomezu/base:text-assists": [ASSIST],
+    "@matomezu/base:text-suggesters": ["t:colon"],
+  },
+}
+
+function Field({ blurs }: { blurs: string[] }) {
+  const [value, setValue] = useState("ab")
+  return (
+    <>
+      <TextField
+        aria-label="題名"
+        value={value}
+        onChange={e => setValue(e.target.value)}
+        onBlur={() => blurs.push(value)}
+      />
+      <button type="button">ほか</button>
+    </>
+  )
+}
+
+function setup() {
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+    plugins: [...BUILTIN_UI, ui],
+    partial: true,
+  })
+  const blurs: string[] = []
+  render(
+    <MatomezuProvider instance={store} layout={layout as never}>
+      <KeyListener />
+      <Field blurs={blurs} />
+    </MatomezuProvider>,
+  )
+  return { blurs, field: screen.getByLabelText("題名") as HTMLInputElement }
+}
+
+test("焦点がある間だけ右の端にボタンを出し、Mod+; でパネルを開く。挿すとキャレットの所に入り、パネルへ移っても onBlur は呼ばない", () => {
+  const { blurs, field } = setup()
+  expect(screen.queryByRole("button", { name: "笑顔" })).toBeNull()
+  act(() => field.focus())
+  expect(focusedTextTarget()).not.toBe(NO_TEXT_TARGET)
+  expect(screen.getByRole("button", { name: "笑顔" })).toBeTruthy()
+  field.setSelectionRange(1, 1)
+  fireEvent.keyDown(field, { key: ";", code: "Semicolon", ctrlKey: true })
+  const search = screen.getByLabelText("探す")
+  // 焦点がパネルへ移っても、離れたと扱わない
+  act(() => search.focus())
+  expect(blurs).toEqual([])
+  fireEvent.click(screen.getByRole("button", { name: "笑顔を挿す" }))
+  expect(field.value).toBe("a😀b")
+  expect(screen.queryByLabelText("探す")).toBeNull()
+  expect(document.activeElement).toBe(field)
+  expect(blurs).toEqual([])
+})
+
+test("パネルの外を押して閉じたら、呼ばなかった onBlur を呼ぶ", () => {
+  const { blurs, field } = setup()
+  act(() => field.focus())
+  fireEvent.click(screen.getByRole("button", { name: "笑顔" }))
+  const search = screen.getByLabelText("探す")
+  act(() => search.focus())
+  expect(blurs).toEqual([])
+  const other = screen.getByRole("button", { name: "ほか" })
+  fireEvent.pointerDown(other)
+  act(() => other.focus())
+  expect(screen.queryByLabelText("探す")).toBeNull()
+  expect(blurs).toEqual(["ab"])
+})
+
+test(": の候補は打つと書いている所の下に出し、↓ と Enter で選んだ行の字に前の字を置き換える。Escape で閉じ、キーバインドには渡さない", () => {
+  const { field } = setup()
+  act(() => field.focus())
+  fireEvent.input(field, { target: { value: "ab:sm" } })
+  field.setSelectionRange(5, 5)
+  fireEvent.input(field, { target: { value: "ab:sm" } })
+  expect(screen.getAllByRole("option").map(o => o.textContent)).toEqual([":smiley_cat:", ":smile:"])
+  fireEvent.keyDown(field, { key: "ArrowDown" })
+  fireEvent.keyDown(field, { key: "Enter" })
+  expect(field.value).toBe("ab😄")
+  expect(screen.queryByRole("listbox")).toBeNull()
+  fireEvent.input(field, { target: { value: "ab😄:sm" } })
+  expect(screen.getByRole("listbox")).toBeTruthy()
+  fireEvent.keyDown(field, { key: "Escape" })
+  expect(screen.queryByRole("listbox")).toBeNull()
+})
+
+function Rich({ blurs, values }: { blurs: string[]; values: string[] }) {
+  const [value, setValue] = useState("ab")
+  values.push(value)
+  return <RichInput label="本文" multiline value={value} onChange={setValue} onBlur={() => blurs.push(value)} />
+}
+
+test("見たまま編集の入力Form（RichInput）も、Mod+; でパネルを開き、挿した字を本文に入れる。パネルへ移っても onBlur は呼ばない", () => {
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+    plugins: [...BUILTIN_UI, ui],
+    partial: true,
+  })
+  const blurs: string[] = []
+  const values: string[] = []
+  render(
+    <MatomezuProvider instance={store} layout={layout as never}>
+      <KeyListener />
+      <Rich blurs={blurs} values={values} />
+    </MatomezuProvider>,
+  )
+  const box = screen.getByRole("textbox", { name: "本文" })
+  act(() => box.focus())
+  fireEvent.keyDown(box, { key: ";", code: "Semicolon", ctrlKey: true })
+  act(() => screen.getByLabelText("探す").focus())
+  expect(blurs).toEqual([])
+  fireEvent.click(screen.getByRole("button", { name: "笑顔を挿す" }))
+  expect(values.at(-1)).toContain("😀")
+  expect(blurs).toEqual([])
+})

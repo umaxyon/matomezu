@@ -177,7 +177,13 @@ export function BlockBar({
   const single = block.lines === "single"
   const decorate = useCommand(BOX_DECORATE_BLOCK.id)
   const whole = (decoration: Decoration) => decorate.run({ box, block: block.id, decoration })
-  const target = useRef({ decorate: whole })
+  // 字を挿す先は、書いている入力Form の物（書いていなければ無い）
+  const target = useRef<RichInputHandle>({
+    decorate: whole,
+    get textTarget() {
+      return editor?.current?.textTarget ?? null
+    },
+  })
   target.current.decorate = decoration => (editor?.current ? editor.current.decorate(decoration) : whole(decoration))
   return (
     <Stand anchor={block.id} side="above" label={t("Change block")}>

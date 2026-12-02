@@ -85,6 +85,7 @@ import {
 } from "./stage/ui"
 import { STARTUP_ERROR } from "./startup-error/ui"
 import { STOPPED_MARK } from "./stopped-mark/ui"
+import { RICH_BAR_BOLD, RICH_BAR_COLORS, type RichBarProps, type TextAssist, type TextSuggester } from "./text/ui"
 import { TOAST_HOST } from "./toast-host/ui"
 import { TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
@@ -330,8 +331,11 @@ export {
   CaptionBodyView,
   CaptionField,
   DividerField,
+  defineTextAssist,
+  defineTextSuggester,
   EmojiSvgText,
   EmojiText,
+  NO_SUGGESTIONS,
   NO_WRITING,
   NOT_COMPOSING,
   OneLineText,
@@ -340,7 +344,13 @@ export {
   RichInput,
   type RichInputHandle,
   RichText,
+  type Suggestion,
+  type Suggestions,
+  TextArea,
+  type TextAssistPanelProps,
   type TextDraft,
+  TextField,
+  type TextTarget,
   useBodyGrips,
   useEndWhenBlocked,
   useInPlaceInput,
@@ -423,6 +433,8 @@ export const BASE_UI = definePluginUi(BASE, {
     JOIN_REQUEST_BOOKMARKS,
     JOIN_REQUEST_WATCH,
     EDIT_LOCK,
+    RICH_BAR_BOLD,
+    RICH_BAR_COLORS,
     OPEN_GUIDE,
     STARTUP_ERROR,
     STOPPED_MARK,
@@ -487,6 +499,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-mark": MailMarkProps // 郵便箱の画面の受信トレイの行に添える、その種類の印
     "@matomezu/base:wide-search-modes": WideSearchModeProps // 横断検索のタブに並べるモード（入力の下のパネル）
     "@matomezu/base:record-openers": Record<string, never> // 種類ごとの、レコードの開き方（何も描かない。窓の根が開ける）
+    "@matomezu/base:text-assists": Record<string, never> // 入力Form に出す補助（何も描かない。窓の根が開ける）
+    "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から候補を出す物（何も描かない。窓の根が開ける）
+    "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>
@@ -518,6 +533,10 @@ declare module "../../core/catalog" {
     wideSearchMode?: { title: MessageKey }
     // レコードの開き方のスロットに置く物の、レコードを開く関数を返すフックと、その名前を画面の物から作る関数を返すフック（任意）。開く種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
     recordOpener?: RecordOpener
+    // 入力の補助のスロットに置く物の、ボタンの名前と絵とパネル（assist.tsx）
+    textAssist?: TextAssist
+    // 候補のスロットに置く物の、候補を返す関数を返すフック（assist.tsx）
+    textSuggester?: TextSuggester
     // コーナーステータスのスロットに置く物の名前（文言の鍵。設定画面の「コーナーステータスの並び」に出す）
     cornerStatus?: { title: MessageKey }
   }
@@ -558,6 +577,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:join-request-bookmarks": typeof JOIN_REQUEST_BOOKMARKS
     "@matomezu/base:join-request-watch": typeof JOIN_REQUEST_WATCH
     "@matomezu/base:edit-lock": typeof EDIT_LOCK
+    "@matomezu/base:rich-bar-bold": typeof RICH_BAR_BOLD
+    "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
     "@matomezu/base:startup-error": typeof STARTUP_ERROR
     "@matomezu/base:stopped-mark": typeof STOPPED_MARK
