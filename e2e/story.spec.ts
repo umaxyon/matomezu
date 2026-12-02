@@ -116,6 +116,49 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
     .toBe(true)
 })
 
+test("題の帯: 地図ではプロジェクト名と歯車だけ。ボードでは、歯車はプロジェクト名の隣、ボードの名前のバッヂと［↑］は帯の中ほど", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "決済")
+  const story = (await storyNamed(page, "決済"))!
+  const head = board.locator("h3").first()
+  const gear = board.getByRole("button", { name: "プロジェクト設定" })
+  const badge = board.locator("[data-board-name]")
+  const back = board.getByRole("button", { name: "ストーリーの地図に戻る" })
+  await expect(head).toHaveText(project.name)
+  await expect(gear).toBeVisible()
+  await expect(badge).toHaveCount(0)
+  await expect(back).toHaveCount(0)
+
+  for (const [enter, label] of [
+    [() => board.getByRole("button", { name: "プロジェクトボード" }).click(), "プロジェクトボード"],
+    [
+      () => board.locator(`[data-story-card="${story.id}"]`).dblclick(),
+      `${project.storyPrefix}${String(story.number).padStart(2, "0")} 決済`,
+    ],
+  ] as const) {
+    await enter()
+    await expect(head).toHaveText(project.name)
+    await expect(badge).toHaveText(label)
+    const [h, g, b, u, band] = await Promise.all([
+      head.boundingBox(),
+      gear.boundingBox(),
+      badge.boundingBox(),
+      back.boundingBox(),
+      head.locator("xpath=../..").boundingBox(),
+    ])
+    // 歯車は題のすぐ右、バッヂは帯の中ほど、［↑］はバッヂのすぐ右
+    expect(g!.x).toBeGreaterThan(h!.x + h!.width)
+    expect(g!.x - (h!.x + h!.width)).toBeLessThan(20)
+    expect(Math.abs(b!.x + b!.width / 2 - (band!.x + band!.width / 2))).toBeLessThan(60)
+    expect(u!.x).toBeGreaterThan(b!.x + b!.width)
+    expect(u!.x - (b!.x + b!.width)).toBeLessThan(20)
+    await back.click()
+    await expect(badge).toHaveCount(0)
+  }
+})
+
 test("ストーリーカードを空いた目へドラッグすると 1 回だけ動き、矢印を引いて Delete で外す", async ({ page }) => {
   const { project, board } = await ready(page)
   for (const name of ["地図A", "地図B"]) await addStory(page, project.id, name)
