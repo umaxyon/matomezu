@@ -6,7 +6,7 @@ import { NO_RECORD, RECORDS_MAX, type Records } from "../../../core/records"
 import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { freshId } from "../utils/ids"
-import { keyRowsIn } from "../utils/key-rows"
+import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { checkMail, isRecordPlace, MAIL_ORDER_SCOPE, type Mail, MailSchema, mailsInOrder } from "./mail"
 import { ticketsOnRemoved } from "./removed"
 import { shownImagesOf } from "./shown"
@@ -62,7 +62,7 @@ export function readsMailSender(actor: Actor): readonly RecordRead[] {
 function mailSender(ctx: ActionContext): Mail["sender"] {
   const roomId = workroomOfActor(ctx.actor)
   if (roomId === NO_WORKROOM) return undefined
-  const participants = keyRowsIn(ctx, PARTICIPANT.id).filter(
+  const participants = indexKeyRowsIn(ctx, PARTICIPANT.id).filter(
     ({ keys }) => keys.workroom === roomId && keys.state === "joined",
   )
   const room = WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[roomId])
@@ -130,7 +130,7 @@ export function mailAdded(
 } | null {
   const from = senderOf(ctx)
   if (!ctx.number || !from) return null
-  const mailbox: MailKeys[] = inOrder(keyRowsIn(ctx, MAIL.id), { key: "order", dir: "asc" }).map(m => ({
+  const mailbox: MailKeys[] = inOrder(indexKeyRowsIn(ctx, MAIL.id), { key: "order", dir: "asc" }).map(m => ({
     id: m.id,
     seen: m.keys.seenAt !== undefined,
   }))
