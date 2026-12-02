@@ -8,6 +8,7 @@ import {
   ICON,
   leftBox,
   leftPicker,
+  NO_MAP,
   type PickerLayout,
   pickerSlots,
 } from "../../../web/src/plugins/base/tool-picker/layout"
@@ -119,4 +120,12 @@ describe("離れたか", () => {
     expect(leftBox(box, "row", at, { x: 370, y: 150 })).toBe(false)
     expect(leftBox(box, "row", at, { x: 390, y: 150 })).toBe(true)
   })
+})
+
+test("紙の無いステージ（NO_MAP）では、ミニマップを置かずにアイコンだけを並べる", () => {
+  const view = { w: 1200, h: 800 }
+  const at = { x: 600, y: 400 }
+  const none = pickerSlots(at, 2, NO_MAP, view)
+  expect(none.map).toBeNull()
+  expect(none.slots).toEqual(pickerSlots(at, 2, { w: 0, h: 0 }, view).slots)
 })

@@ -6,11 +6,13 @@
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
-// 書いている間は、新しく書く伝言なら付ける先に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
+// 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
-import type { Annotation } from "../../../core/annotation"
+import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import type { ItemPage } from "../../../core/placed"
 import { NO_PAGE } from "../../../core/stage"
+import { GONE } from "../../../core/text-span"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import {
@@ -45,6 +47,7 @@ import {
   NOTE_UPDATE,
   type NoteProps,
   type NoteStandState,
+  newNoteAnchors,
   noteSendOf,
   shownRecipient,
 } from "."
@@ -68,8 +71,8 @@ export function NoteStand() {
     if (gone) reset()
   }, [gone, reset])
   if (stand === NO_STATE || !here) return null
-  if (isNewNote(stand)) return <NewNote stand={stand} />
-  return note ? <NoteEditor stand={stand} note={note} /> : null
+  if (isNewNote(stand)) return <NewNote stand={stand} page={page} />
+  return note ? <NoteEditor stand={stand} note={note} page={page} /> : null
 }
 
 // スタンドの箱: Esc で書きかけを捨てて閉じ、外を押すと、書きかけが無ければ（written が偽）閉じる
@@ -79,7 +82,7 @@ function StandBox({
   label,
   children,
 }: {
-  anchor: string
+  anchor: Anchor
   written: boolean
   label: string
   children: React.ReactNode
@@ -114,8 +117,9 @@ function StandBox({
 
 type NewNoteState = Extract<NoteStandState, { workroom: string }>
 
-// 新しく書く伝言: 送り先・文・示す・伝言
-function NewNote({ stand }: { stand: NewNoteState }) {
+// 新しく書く伝言: 送り先・文・示す・伝言。開いたページ page の字が選んだときから変わっていれば、スパンは今の字の位置に出し、
+// 選んだ字が無くなっていれば、選んだときの位置に出して、示すも伝言も押せない
+function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage }) {
   const t = useMessages(kit)
   const set = useSetPluginState(kit, NOTE_STAND)
   const setLast = useSetPluginState(kit, NOTE_LAST_RECIPIENT)
@@ -130,11 +134,14 @@ function NewNote({ stand }: { stand: NewNoteState }) {
   useEffect(() => {
     if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
   }, [recipient, stand, set])
-  useEditLock(stand.page, stand.anchors)
+  // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）
+  useEditLock(stand.page, [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : stand.page)))])
   const written = stand.text.trim() !== ""
-  const ready = noteSendOf(stand, undefined) !== null
+  const ready = noteSendOf(stand, undefined, page) !== null
+  const now = newNoteAnchors(stand, page)
+  const anchors = now === GONE ? stand.anchors : now
   const point = () => {
-    if (!run(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] })) return
+    if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] })) return
     setLast(recipient)
     reset()
   }
@@ -142,9 +149,9 @@ function NewNote({ stand }: { stand: NewNoteState }) {
   return (
     <>
       {room && (
-        <RecipientBird key={room.id} anchor={lastAnchor(stand.anchors)} room={room} landed={stand.landed === room.id} />
+        <RecipientBird key={room.id} anchor={lastAnchor(anchors)} room={room} landed={stand.landed === room.id} />
       )}
-      <StandBox anchor={lastAnchor(stand.anchors)} written={written} label={t("Tell AI")}>
+      <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
         {rows.length === 0 ? (
           <p className={styles.none} role="status">
             {t("No AI has joined")}
@@ -174,7 +181,7 @@ function NewNote({ stand }: { stand: NewNoteState }) {
           <button
             type="button"
             className={form.primary}
-            disabled={written || !markable || rows.length === 0}
+            disabled={written || !markable || rows.length === 0 || now === GONE}
             onClick={point}
           >
             {t("Point out")}
@@ -189,7 +196,7 @@ function NewNote({ stand }: { stand: NewNoteState }) {
 }
 
 // 選んでいる送り先 room の鳥: 付ける先 anchor の上の辺へ飛んできて歩く（landed なら飛ばずに降りた所から）。降りたら、新しく書く伝言の landed に覚える
-function RecipientBird({ anchor, room, landed }: { anchor: string; room: Workroom; landed: boolean }) {
+function RecipientBird({ anchor, room, landed }: { anchor: Anchor; room: Workroom; landed: boolean }) {
   const t = useMessages(kit)
   const update = useUpdatePluginState(kit, NOTE_STAND)
   const [arrival] = useState(landed ? ("none" as const) : ("fly" as const))
@@ -234,7 +241,7 @@ function Recipients({
 }
 
 // 付けた伝言: 文を直して再送する。隠す・表示と消すは押したときに変える。文を変えてから閉じるまで、伝言に編集ロックを掛ける
-function NoteEditor({ stand, note }: { stand: NoteStandState; note: Annotation }) {
+function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annotation; page: ItemPage }) {
   const { id, anchors } = note
   const props = note.props as NoteProps
   const t = useMessages(kit)
@@ -250,7 +257,7 @@ function NoteEditor({ stand, note }: { stand: NoteStandState; note: Annotation }
   const text = stand.text ?? props.text
   const edited = stand.text !== undefined
   useEditLock(stand.page, edited ? [id] : [])
-  const changed = updatable && send.enabled && noteSendOf(stand, note) !== null
+  const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   const remove = () => {
     if (run(NOTE_REMOVE.id, { note: id })) reset()
   }
