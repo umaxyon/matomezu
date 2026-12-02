@@ -12,7 +12,7 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
     en: "A question being answered stays as it is",
     ja: "答えている途中のクエスチョンは、そのまま置く",
   },
-  "Only an AI writes a question": { en: "Only an AI writes a question", ja: "クエスチョンは AI だけが書く" },
+  "Only an AI names a question": { en: "Only an AI names a question", ja: "クエスチョンの名前は AI だけが付ける" },
   "Mail question": { en: "Question mail", ja: "クエスチョン郵便" },
   "Question not opened": { en: "Not opened", ja: "未開封" },
   "Question answering": { en: "Answering", ja: "回答中" },
