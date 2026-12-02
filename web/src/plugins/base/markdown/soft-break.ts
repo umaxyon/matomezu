@@ -4,7 +4,7 @@
 import { z } from "zod"
 import { kit } from "../kit"
 
-export const SoftBreakSchema = z.enum(["line-break", "space"])
+const SoftBreakSchema = z.enum(["line-break", "space"])
 export type SoftBreak = z.infer<typeof SoftBreakSchema>
 
 export const SOFT_BREAK = kit.defineSetting({

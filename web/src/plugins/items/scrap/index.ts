@@ -24,7 +24,7 @@ const MIN = { w: 24, h: 24 }
 
 // 見る範囲 area で幅 w になる倍率（スクラップの倍率の取れる範囲に寄せる。見る範囲 × 倍率を切り上げた幅が w を超えないよう、小数 6 桁で切り捨てる。
 // 下限は見る範囲で決まる）
-export const scaleForWidth = (area: Scrap["area"], w: number): number =>
+const scaleForWidth = (area: Scrap["area"], w: number): number =>
   Math.min(
     Math.max(Math.floor((Math.floor(w) * 1e6) / area.w) / 1e6, Math.ceil(scrapScaleMin(area) * 1e6) / 1e6),
     SCRAP_SCALE_MAX,

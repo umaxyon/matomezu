@@ -4,7 +4,7 @@ import type { WorkroomRow } from "../base"
 import { AdminCrown, BirdFaceView, useAliveNow } from "../base/ui"
 import styles from "./Bird.module.css"
 
-export const BIRD_SIZE = 22
+const BIRD_SIZE = 22
 
 export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: number }) {
   const alive = useAliveNow(row)

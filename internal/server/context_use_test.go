@@ -99,14 +99,14 @@ func TestHeardContextsAreDroppedWhenOldOrTooMany(t *testing.T) {
 	_ = hub.HeardContextUse("S1", aiProgram{}, use, t0.Add(-time.Hour))
 	_ = hub.HeardContextUse("old", aiProgram{}, use, t0)
 	_ = hub.HeardContextUse("S0", aiProgram{}, use, t0.Add(heardContextKeep+time.Minute))
-	if _, ok := hub.heardContexts["old"]; ok {
+	if _, ok := hub.heardContexts.get("old"); ok {
 		t.Fatal("an old one was kept")
 	}
 	for i := 1; i <= heardContextsMax; i++ {
 		_ = hub.HeardContextUse("N"+strconv.Itoa(i), aiProgram{}, use, t0.Add(heardContextKeep+time.Duration(i+1)*time.Minute))
 	}
-	if _, ok := hub.heardContexts["S0"]; ok || len(hub.heardContexts) != heardContextsMax+1 {
-		t.Fatalf("kept %d, S0 kept: %v", len(hub.heardContexts), ok)
+	if _, ok := hub.heardContexts.get("S0"); ok || len(hub.heardContexts.byKey) != heardContextsMax+1 {
+		t.Fatalf("kept %d, S0 kept: %v", len(hub.heardContexts.byKey), ok)
 	}
 	if got := hub.ParticipantLive()[bound].ContextUse; got != use {
 		t.Fatalf("the bound session's use was dropped: %+v", got)

@@ -16,7 +16,7 @@ export interface OutputSheet extends SheetAt {
   labels: SheetLabels
 }
 
-export function PrintOutput({ sheets }: { stage: string; sheets: readonly OutputSheet[] }) {
+export function PrintOutput({ sheets }: { sheets: readonly OutputSheet[] }) {
   const style = usePageLookStyle() // 外の枠は開いているページの見た目。印刷区画の中は、印刷区画ごとのページの見た目（SheetFrame）
   return createPortal(
     <div className={styles.output} style={style} data-print-output={sheets.length} aria-hidden="true">

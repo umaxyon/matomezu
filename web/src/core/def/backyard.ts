@@ -12,7 +12,3 @@ export interface BackyardDef extends BackyardExtras {
   // 中の物をビジターの窓に見せるか（書いた物だけ。書かないバックヤードの行と中の物は、常駐がビジターの窓に渡さない）
   shownToVisitors?: true
 }
-
-export function defineBackyard<const Id extends string>(def: BackyardDef & { id: Id }): BackyardDef & { id: Id } {
-  return def
-}

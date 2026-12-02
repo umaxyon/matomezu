@@ -55,7 +55,7 @@ export function BookSettingsDialog({ onClose }: DialogProps) {
       () => perform(BOOK_LOCK.id, {}).ok,
       () => perform(BOOK_UNLOCK.id, {}).ok,
       () => {
-        const updated = perform(BOOK_UPDATE.id, { title, ...(changed ? { settings: settings.patch } : {}) })
+        const updated = perform(BOOK_UPDATE.id, { title, ...(changed ? { settings: settings.args } : {}) })
         setTaken(titleTaken(updated))
         return updated.ok
       },

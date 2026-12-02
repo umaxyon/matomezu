@@ -5,9 +5,13 @@
 import type { Actor } from "./actor"
 import type { ToolId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
+import { NO_CONTROL_CENTER } from "./def/action"
 import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail } from "./errors"
 import { type AskedOutermost, actionQuery, deniedBy, inspect, refusedToVisitor } from "./inspect"
+import type { LibraryAndBooks } from "./library"
+import { type RecordSource, SOURCE } from "./record-source"
+import type { Records } from "./records"
 import { NO_PAGE, openedPage, type Stage } from "./stage"
 
 // 組ごとの今の道具（替えたことの無い組は持たず、組の初めの道具を使う）。鍵は組の id、値は道具の id
@@ -37,19 +41,25 @@ export function toolIn(catalog: CoreCatalog, tools: Tools, set: string): ToolId 
   return order.find(id => id === tools[set]) ?? order[0] ?? fail("E114", { id: set })
 }
 
+// 道具を使えるかを決める物: 開けるブック・書庫と、認可ステップが readsSubjects で読むレコード（参加中の AI など）
+export type ToolWorld = LibraryAndBooks & { records: Records }
+
 // 道具を、開いている物 on（ブックか、ブックの外のページ。core/stage.ts の askedOutermostOf）のページ page で使えるか:
-// 行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える（何も開いていなければ使える）
+// 行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える（何も開いていなければ使える）。認可ステップには source のレコードを読ませる。
+// 道具が行うのはブック・ページ・アノテーションが対象のアクションなので、コントロールセンターは問わない
 export function toolUsable(
   catalog: CoreCatalog,
   tool: string,
   on: AskedOutermost | null,
   page: string | null,
+  source: RecordSource,
   actor: Actor,
 ): boolean {
   const performs = toolDef(catalog, tool).performs ?? []
   if (!on || performs.length === 0) return true
+  const asked = { controlCenter: NO_CONTROL_CENTER, [SOURCE]: source }
   return performs.some(action => {
-    const answer = inspect(catalog, actionQuery(catalog, action, on, actor, page ? { page } : undefined))
+    const answer = inspect(catalog, actionQuery(catalog, action, on, actor, page ? { page } : undefined), asked)
     return deniedBy(answer) === null && !refusedToVisitor(answer)
   })
 }

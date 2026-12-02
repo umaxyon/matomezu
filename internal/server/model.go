@@ -1,11 +1,11 @@
 package server
 
-// AI のモデルの知らせ: AI のフック（Claude Code の SessionStart と PostModelSwitch）が、会話のセッションのモデルを常駐に知らせる。
+// AI のモデルの知らせ: 会話が始まったときとモデルを替えたときの AI のフック（Claude Code の SessionStart と PostModelSwitch など。opencode はプラグインがモデルの呼び出しのときに）が、会話のセッションのモデルを常駐に知らせる。
 // そのセッション id が結ばれた参加者の記録にモデルを書き、窓に知らせる。まだ誰にも結ばれていなければ、セッション id ごとにメモリで覚えておき、
-// 結ばれたとき（join で MCP が運んだか、UserPromptSubmit のフックが結んだか、AI のプログラムのプロセス id で結び直したか）に参加者の記録へ移す。
+// 結ばれたとき（join で MCP が運んだか、ターンの始まりの AI のフックが結んだか、AI のプログラムのプロセス id で結び直したか）に参加者の記録へ移す。
 // host が添えてあれば、先に、同じAI のプログラムのプロセス id の参加者にそのセッション id を結び直す（talk_session.go の結び直しと同じ）。
 //
-//	POST /api/ai/model  {"sessionId", "model", "host"}  {} を返す
+//	POST /api/ai/model  {"sessionId", "model", "host", "hostSpace"}  {} を返す
 
 import (
 	"net/http"
@@ -65,24 +65,8 @@ func (h *Hub) HeardModel(sessionID, model string, p aiProgram, now time.Time) er
 
 // rememberModel は、誰にも結ばれていないセッション sessionID のモデルを覚える。古くなったものを捨て、上限を超えたら知らせた時点の古いものから捨てる（h.mu を持って呼ぶ）
 func (h *Hub) rememberModel(sessionID, model string, now time.Time) {
-	if h.heardModels == nil {
-		h.heardModels = map[string]heardModel{}
-	}
-	for id, m := range h.heardModels {
-		if now.Sub(m.at) > heardModelKeep {
-			delete(h.heardModels, id)
-		}
-	}
-	h.heardModels[sessionID] = heardModel{model: model, at: now}
-	for len(h.heardModels) > heardModelsMax {
-		oldest := ""
-		for id, m := range h.heardModels {
-			if oldest == "" || m.at.Before(h.heardModels[oldest].at) {
-				oldest = id
-			}
-		}
-		delete(h.heardModels, oldest)
-	}
+	h.heardModels.forgetIf(func(_ string, m heardModel) bool { return now.Sub(m.at) > heardModelKeep })
+	h.heardModels.keep(sessionID, heardModel{model: model, at: now}, heardModelsMax)
 }
 
 // aiModel は、AI のフックが知らせたセッションのモデルを受ける（{"sessionId", "model", "host", "hostSpace"}）

@@ -17,7 +17,7 @@ const WHEEL_RATE = 0.0015 // Ctrl+ホイールで、回した量 1 あたりに�
 const FIT_PAD = 24 // 全体を収めるときに、紙の周りに残す表示領域の余白（px）
 
 // 倍率を範囲に収め、1% 単位にする
-export const clampZoom = (zoom: number): number => Math.round(zoomInRange(zoom) * 100) / 100
+const clampZoom = (zoom: number): number => Math.round(zoomInRange(zoom) * 100) / 100
 
 // 倍率 zoom から、dir（1 で大きく、-1 で小さく）の向きの次の BUTTON_STEP の倍数（範囲の端ではそのまま）
 export function stepZoom(zoom: number, dir: 1 | -1): number {
@@ -30,7 +30,7 @@ export function stepZoom(zoom: number, dir: 1 | -1): number {
 export const wheelZoom = (zoom: number, delta: number): number => clampZoom(zoom * Math.exp(-delta * WHEEL_RATE))
 
 // 大きさ size（倍率 1 の px）の物が、表示領域 view に周りへ pad の余白を残して入る倍率（ZOOM_MIN～max。1% 単位）
-export const fitZoom = (size: Size, view: Size, pad: number, max = ZOOM_MAX): number =>
+const fitZoom = (size: Size, view: Size, pad: number, max = ZOOM_MAX): number =>
   Math.round(
     Math.min(max, Math.max(ZOOM_MIN, Math.min((view.w - 2 * pad) / size.w, (view.h - 2 * pad) / size.h))) * 100,
   ) / 100
@@ -39,7 +39,7 @@ export const fitZoom = (size: Size, view: Size, pad: number, max = ZOOM_MAX): nu
 const zoomable = (ctx: CommandContext): boolean => paperOf(ctx.stage) !== NO_PAPER || ctx.stage.mode === "print-preview"
 
 // ページの紙全体（可変ページは、プレゼンテーションが知らせた広さ全体。印刷プレビューは並べた印刷区画の全体）を表示領域に収めた見え方: 収まる倍率（ZOOM_MIN～ZOOM_MAX）にして、紙を真ん中に置く。紙か表示領域が無ければそのまま
-export function fitView(stage: Stage): Stage {
+function fitView(stage: Stage): Stage {
   const paper = extentOf(stage)
   const view = stage.view
   if (!paper || !view) return stage

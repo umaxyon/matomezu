@@ -4,8 +4,7 @@
 import type { Actor } from "../../../core/actor"
 import type { ToolId } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { LibraryAndBooks } from "../../../core/library"
-import { NO_TOOL, toolDef, toolSetOf, toolsIn } from "../../../core/tools"
+import { NO_TOOL, type ToolWorld, toolDef, toolSetOf, toolsIn } from "../../../core/tools"
 import { usableIn, type Workspace } from "../../../core/workspace"
 import { kit } from "../kit"
 
@@ -31,7 +30,7 @@ export function unusableTools(
   catalog: CoreCatalog,
   ws: Workspace,
   id: string,
-  from: LibraryAndBooks,
+  from: ToolWorld,
   actor: Actor,
 ): readonly ToolId[] {
   const stage = ws.stages.find(s => s.id === id)

@@ -27,7 +27,6 @@ import {
   outsideAsked,
   outsideBinderIn,
   outsideBinderMetaIn,
-  outsidePageIn,
   outsidePageMetaIn,
   type StageEntry,
 } from "./folders-tree"
@@ -57,10 +56,10 @@ export type Opened = OpenedNone | OpenedBinder | OpenedPage | OpenedReference
 interface OpenedBook {
   outermost: StageEntry // 開いているステージエントリ
 }
-export interface OpenedNone extends OpenedBook {
+interface OpenedNone extends OpenedBook {
   kind: "none"
 }
-export interface OpenedBinder extends OpenedBook {
+interface OpenedBinder extends OpenedBook {
   kind: "binder"
   binder: string // バインダの id
   type: PageTypeId
@@ -383,20 +382,6 @@ export function askedOutermostOf(
   if (!page) return undefined
   const asked = outsideAsked(from.folders, page)
   return binder ? { ...asked, binder } : asked
-}
-
-// ブックでないステージエントリ（ブックの外のページ・バインダ）を開いているときの、開いているページ（ブックを開いている・何も開いていない・もう無ければ undefined）
-export function openedOutside(
-  library: Library,
-  opened: Opened | typeof NOTHING_OPENED | undefined,
-): ItemPage | undefined {
-  if (opened === undefined || opened === NOTHING_OPENED || opened.kind !== "page") return undefined
-  const { kind, id } = opened.outermost
-  if (kind === "page") return outsidePageIn(library, id)
-  if (kind !== "binder") return undefined
-  return outsideBinderIn(library, id)?.lineup.some(p => p.id === opened.page)
-    ? pageIn(library.pages, opened.page)
-    : undefined
 }
 
 const entryOf = (book: Pick<Book, "id">): StageEntry => ({ kind: "book", id: book.id })

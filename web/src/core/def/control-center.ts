@@ -10,7 +10,3 @@ export interface ControlCenterDef extends ControlCenterExtras {
   // 利用者の設定の項目のうち変えさせない物の id（利用者にも AI にも。組織のコントロールセンターで決める）
   fixedUserSettings?: readonly string[]
 }
-
-export function defineControlCenter<const T extends ControlCenterDef>(def: T): T {
-  return def
-}

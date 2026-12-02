@@ -873,7 +873,7 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 	if got := entries(); got != "map[b1:library-home p1:b1]" {
 		t.Fatalf("entries after page-remove = %s", got)
 	}
-	if pages, _ := h.Tables(); len(pages) != 1 || pages[0].ID != "p1" {
+	if pages, _ := h.tablesForTest(); len(pages) != 1 || pages[0].ID != "p1" {
 		t.Fatalf("pages after page-remove = %+v", pages)
 	}
 }

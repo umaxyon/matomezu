@@ -41,7 +41,7 @@ export interface ScrapViewProps {
   zoom?: number // 枠を描く所の倍率（ステージの倍率など。中の物が画面の上で一定に描く線などに使う。無ければ 1）
 }
 
-export type ScrapState = "shown" | "none" | "loop" | "waiting"
+type ScrapState = "shown" | "none" | "loop" | "waiting"
 
 export function ScrapView({ scrap, zoom = 1 }: ScrapViewProps) {
   const { page: pageId, area, scale } = scrap

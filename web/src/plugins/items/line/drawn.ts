@@ -37,7 +37,7 @@ export interface DrawnLine {
 type Geometry = Pick<DrawnLine, "points" | "shape" | "segments" | "ends" | "memory">
 
 // 留まった形が一番よい形よりこれだけ以上折れ目が多ければ、留まるのをやめる（手を離したとき。2 だと、相手の端を動かさずに Z 字で結んだ形まで、離した瞬間にまっすぐへ戻ってしまう）
-export const LOOSEN_BENDS = 3
+const LOOSEN_BENDS = 3
 
 // 描き方の指定。memory は線ごとの、自由な端が前に描いた辺と位置（渡した線はその辺に留まる。折れ目 STICKY_BENDS まで）。
 // loose の線は、留まった形が一番よい形より LOOSEN_BENDS 以上折れ目が多ければ、留まらずに一番よい形で描く。

@@ -28,10 +28,12 @@ import {
   usePageTheme,
   useSwatches,
 } from "../../base/ui"
-import { ART_FILL, type PERSON } from "./art"
+import { ART_FILL, ARTS, type PERSON } from "./art"
 import { kit } from "./kit"
 
 type ArtProps = ItemProps<typeof PERSON.item.id>
+// 編集のダイアログが開く絵の id
+const ART_IDS = ARTS.map(a => a.item.id)
 
 // 絵を置く追加のダイアログ（どの絵を置くかは、開いた側が place に閉じ込める）
 export function AddArtDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
@@ -59,8 +61,8 @@ export function EditArtDialog({ args, onClose }: DialogProps<{ page: string; ite
   const catalog = useCoreCatalog()
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
-  const placed = useItem(args.page, args.item)
-  const start = placed === NO_ITEM ? undefined : (placed.props as ArtProps)
+  const placed = useItem(args.page, args.item, ART_IDS)
+  const start: ArtProps | undefined = placed === NO_ITEM ? undefined : placed.props
   const { previewDialog } = useActions()
   const perform = usePerform()
   const preview = useCallback(

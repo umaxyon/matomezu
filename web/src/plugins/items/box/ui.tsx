@@ -6,8 +6,8 @@ import { BoxView } from "./BoxView"
 import { BOX, BOX_EDIT_DIALOG, NEST_BOX } from "./box"
 import { BOX_ICON } from "./icons"
 
-export const BOX_ITEM_UI = { view: BoxView, icon: BOX_ICON }
-export const BOX_DIALOG_VIEWS = {
+const BOX_ITEM_UI = { view: BoxView, icon: BOX_ICON }
+const BOX_DIALOG_VIEWS = {
   [BOX_EDIT_DIALOG.id]: EditBoxDialog,
 }
 

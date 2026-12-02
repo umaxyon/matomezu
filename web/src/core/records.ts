@@ -24,9 +24,6 @@ export const REMOVED = "removed"
 // アクション 1 回が変えられるレコードの、いちばん多い数（宛先の 1 件も数える）
 export const RECORDS_MAX = 250
 
-// レコードを指す宛先
-export type OnRecord = { record: string }
-
 // 残しておいた番号の表（外から来る値。種類 → 区切り → 次の番号の形でなければ空）
 export function restoreCounters(saved: unknown): Counters {
   if (typeof saved !== "object" || saved === null || Array.isArray(saved)) return {}

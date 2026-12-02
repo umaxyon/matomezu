@@ -9,6 +9,7 @@ import type { CoreCatalog } from "./core-catalog"
 import { arrangementValueOf, NO_ARRANGEMENT_VALUE } from "./def/screen-arrangement"
 import { fail } from "./errors"
 import type { LibraryAndBooks } from "./library"
+import type { Records } from "./records"
 import { sameData } from "./same"
 import type { BinderMeta, Book, BookMeta, Page } from "./schema/book"
 import {
@@ -33,7 +34,7 @@ export interface OpenedScreen {
 // ステージを並べるスクリーン（ブックスクリーン）
 export type BookScreen = OpenedScreen & { stages: Workspace }
 
-// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。コントロールセンター・書庫のスクリーン・チケットスクリーンなど）
+// AI に見せる（view の current）、カレントスクリーンの種類: ステージを並べるスクリーン（book-screen）か、そうでないスクリーン（plain-screen。プラグインが足す、ステージを並べないスクリーン）
 export type CurrentKind = "plain-screen" | "book-screen"
 
 export interface WindowState {
@@ -46,7 +47,7 @@ export interface WindowState {
 }
 
 // 機能台帳にスクリーンアレンジメントの定義が無いときの値（見えているのは、カレントスクリーンだけ）
-export const NO_ARRANGEMENT = "none"
+const NO_ARRANGEMENT = "none"
 
 // 機能台帳にステージを並べるスクリーンの定義が無いときに、ステージの並びを持たせるスクリーンの定義の id（定義は無い）
 export const NO_SCREEN_DEF = "none"
@@ -174,12 +175,13 @@ export function closeScreen(win: WindowState, catalog: CoreCatalog, id: string):
   return { ...win, screens: win.screens.filter(s => s.id !== id), order: win.order.filter(x => x !== id) }
 }
 
-// 書庫が変わったときの窓（now は今の、ブックの一覧とページとフォルダの表。before は変わる前のそれら）: ブックスクリーンごとにステージを合わせ（workspace の followLibrary）、
+// 書庫が変わったときの窓（now は今の、ブックの一覧とページとフォルダの表。before は変わる前のそれら。records は今のレコード）: ブックスクリーンごとにステージを合わせ（workspace の followLibrary）、
 // ステージが 1 つも残らないブックスクリーンは閉じる（窓の最後の 1 枚なら、何も開いていないステージ 1 つで残す）
 export function followLibraryIn(
   win: WindowState,
   catalog: CoreCatalog,
   now: LibraryAndBooks,
+  records: Records,
   before?: LibraryAndBooks,
 ): WindowState {
   let next = win
@@ -189,7 +191,7 @@ export function followLibraryIn(
   })
   for (const s of win.screens) {
     if (!s.stages) continue
-    const ws = followLibrary(catalog, s.stages, now, before)
+    const ws = followLibrary(catalog, s.stages, now, records, before)
     if (ws === s.stages) continue
     if (ws !== NO_STAGES_LEFT) next = put(s.id, ws)
     else {

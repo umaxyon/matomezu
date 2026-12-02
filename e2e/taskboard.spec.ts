@@ -3,6 +3,7 @@ import { CONTROL_CENTER_URL, expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
+import { showProjectBoard } from "./helpers/taskboard"
 
 type Row = {
   id: string
@@ -38,6 +39,7 @@ test("一覧でタスクボードを出し入れし、レーンにチケット�
 
   // 何も選んでいなければ、最初のプロジェクトだけが出る
   const board = page.locator(`[data-board="${first.id}"]`)
+  await showProjectBoard(board)
   await expect(board).toBeVisible()
   const card = board.locator("[data-card]", { hasText: "最初のチケットカード" })
   await expect(card).toContainText("-0001")
@@ -192,8 +194,9 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   await expect(row).toContainText("照準の行き先")
   await openLibraryScreen(page)
   // プロジェクトの画面は、書庫の画面の間は描いたまま隠れている（inert）
+  // タスクボードはストーリーの地図を見せていて、チケットカードは無い。照準を押すとプロジェクトボードに替わる
   const card = page.locator(`[data-card="${ticket}"]`)
-  const pane = card.locator("xpath=ancestor::*[@data-shown][1]")
+  const pane = page.locator(`[data-board="${first.id}"]`).locator("xpath=ancestor::*[@data-shown][1]")
   await expect(pane).toHaveAttribute("data-shown", "false")
   await row.locator("[data-visit-mark]").click()
 
@@ -210,6 +213,7 @@ test("レーンのタイトル帯をドラッグすると、レーンが左右�
     expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
+  await showProjectBoard(board)
   // 入る動き（右から滑り込む）が終わって、位置が止まってから測る（動いている間の位置でつかむと、別の所を運ぶことになる）
   await expect(board).toHaveAttribute("data-state", "idle")
   const lanes = board.locator("[data-lane]")
@@ -323,6 +327,7 @@ test("完了のアクションで、チケットカードが完了のレーン�
   })
   const ticket = added.result?.ticket as string
   const board = page.locator(`[data-board="${first.id}"]`)
+  await showProjectBoard(board)
   await expect(board).toHaveAttribute("data-state", "idle")
   const card = board.locator("[data-card]", { hasText: "完了させるチケット" })
   await expect(card).toBeVisible()

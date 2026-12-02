@@ -238,7 +238,7 @@ function splitOpening(ctx: ScreenCommandContext, named?: Named): BookOpened | un
 }
 
 // 呼ばれた場所の書庫の画面で選んでいる物（選んでいない・続けられなければ undefined）
-export function choosingIn(ctx: ScreenCommandContext): Choosing | undefined {
+function choosingIn(ctx: ScreenCommandContext): Choosing | undefined {
   const now = ctx.pluginState(LIBRARY_CHOOSING)
   return choosingNow(ctx.folders, now === NO_STATE ? undefined : now)
 }

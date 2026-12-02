@@ -152,7 +152,7 @@ type Done = Extract<PerformedIn, { ok: true }>
 type NotDone = Exclude<PerformedIn, { ok: true }>
 
 // AI 編集チケットの変え方 1 つと、それを返したアクションの対象の種類（変え方は種類ごとに当てる）
-export interface BulkTicketChange {
+interface BulkTicketChange {
   subject: string
   change: AIEditTicketChange
 }
@@ -164,8 +164,6 @@ export const entersLibraryHistory = (action: { target: string; history?: false }
 // アクションバルクのうち、書庫の履歴に入るアクションが変えたページとフォルダごとの、前と後（最初のそのアクションの前の値と、それに、そのアクションたちの変えた分だけを
 // 行った値。同じ物をほかのアクションも変えていたら、その分は後の値に入らない）
 export type LibraryRows = Pick<HistoryStep, "pages" | "folders">
-
-export const NO_LIBRARY_ROWS: LibraryRows = { pages: {}, folders: {} }
 
 // 表 table の行 id を変えていない、前と後（無ければ none）
 function unchanged<T>(table: Readonly<Record<string, T>>, id: string): RowChange<T> {

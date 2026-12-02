@@ -6,7 +6,7 @@ import type { Book } from "../../../core/schema/book"
 
 // 値の中の、id を持つ物ごとの、自分の値（id → 値。中の id を持つ物は、その id だけにした値。中の物が変わっても自分の値は変わらず、
 // 中の物を足した・外した・並べ替えたなら変わる）
-export function ownValues(value: unknown): Map<string, unknown> {
+function ownValues(value: unknown): Map<string, unknown> {
   const all = new Map<string, unknown>()
   for (const [id, obj] of objectsById(value)) all.set(id, ownOf(obj, true))
   return all

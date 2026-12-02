@@ -137,12 +137,12 @@ test("開いているブックの中身をまだ持っていなくても、ス�
   const world = start()
   const ws = newWorkspace(CORE_CATALOG, libraryOf(world).B!)
   const unheld = start("b1")
-  expect(followLibrary(CORE_CATALOG, ws, { ...unheld, books: libraryOf(unheld) })).toBe(ws)
+  expect(followLibrary(CORE_CATALOG, ws, { ...unheld, books: libraryOf(unheld) }, {})).toBe(ws)
   const trashed = run(world, "entry-trash", { entry: "B" })
   if (!trashed.ok) throw new Error(JSON.stringify(trashed))
   const was = withChanges(world, trashed.changes!)
   const now = { ...was, pages: { ...was.pages, b1: pageMetaRowOf(was.pages.b1!) } }
-  expect(followLibrary(CORE_CATALOG, ws, { ...now, books: libraryOf(now) })).toBe(NO_STAGES_LEFT)
+  expect(followLibrary(CORE_CATALOG, ws, { ...now, books: libraryOf(now) }, {})).toBe(NO_STAGES_LEFT)
 })
 
 test("ブックメタは、中身を持っていないページが在っても組み、中身を持っているときと同じ値になる（ページの中身は入らない）", () => {

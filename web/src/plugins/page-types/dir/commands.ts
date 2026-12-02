@@ -56,7 +56,7 @@ const refused = (ctx: CommandContext, a: CommandActions, done: Parameters<typeof
   a.showToast(fitRefusal(ctx.catalog, done))
 
 // 足す所 at に、名前の空の kind を 1 つ足して選び、その場で名前を書き始める（閉じたフォルダの中なら先に開く。開けない・足せなければトーストで知らせる）
-export function addNode(ctx: CommandContext, a: CommandActions, at: AddAt, kind: Kind): void {
+function addNode(ctx: CommandContext, a: CommandActions, at: AddAt, kind: Kind): void {
   const dir = dirAt(ctx)
   if (!dir) return
   const on = { page: dir.page.id }

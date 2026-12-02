@@ -121,7 +121,7 @@ export const PEER_UNKNOWN = "unknown"
 
 // ほかのホストのワークルーム 1 つ（相手の一覧の写し）: 名前と作業の様子（作業中・空き。答える種類が相手に無ければ unknown）と、
 // そこにいる AI が生きているか（生きている・生きていない。相手が古い版で答えなければ unknown）
-export interface PeerWorkroom {
+interface PeerWorkroom {
   name: string
   activity: "working" | "idle" | typeof PEER_UNKNOWN
   alive: "alive" | "lapsed" | typeof PEER_UNKNOWN
@@ -149,7 +149,7 @@ export interface PeerLive {
 }
 
 // 未配達のメッセージ 1 通: 封筒の id・送り手と送り先のワークルームの名前・本文の頭・送った時刻（ISO 8601）
-export interface HeldMessage {
+interface HeldMessage {
   id: string
   from: string
   to: string
@@ -179,7 +179,7 @@ export interface FoundHost {
 }
 
 // プラグインに渡す、受け付け中のペアリングの頼み 1 つ（request は頼みのレコードの id）に出す名前（常駐が組む）
-export interface PairingRequestLabel {
+interface PairingRequestLabel {
   request: string
   label: string
 }

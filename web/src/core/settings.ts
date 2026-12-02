@@ -118,7 +118,7 @@ export function updateCheckOn(catalog: CoreCatalog, settings: Settings): boolean
 }
 
 // 参加者に、起こす知らせを渡せる matomezu watch がつながっているか（常駐だけが知り、画面は常駐から受ける）: reaches（つながっている）・none
-export const WAKE_REACH = ["reaches", "none"] as const
+const WAKE_REACH = ["reaches", "none"] as const
 export type WakeReach = (typeof WAKE_REACH)[number]
 
 // 参加者の、生きているかを決める様子: 最後に呼ばれた時刻 calledAt（無ければ呼ばれていない）と、起こす知らせを渡せる matomezu watch がつながっているか

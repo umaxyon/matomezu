@@ -6,6 +6,17 @@ import { BROKEN, MOVED_CODES } from "../core/folders"
 import type { PageUsers } from "../core/page-users"
 import { NOT_INSIDE } from "../core/unreadable"
 import { WARNINGS, type WarningCode } from "../core/warnings"
+import type {
+  BrowserCode,
+  BrowserListed,
+  Build,
+  EnabledPlugin,
+  HostPeers,
+  HostStatus,
+  PendingMessage,
+  PluginProblems,
+  UpdateStatus,
+} from "../store/state"
 
 const SHOW_AT = { stage: z.string().optional(), split: z.boolean().optional() }
 export const ShowSchema = z.discriminatedUnion("to", [
@@ -70,7 +81,7 @@ export const ASSET_PUT = z.discriminatedUnion("ok", [
 ]) satisfies z.ZodType<AssetPut>
 
 // 有効のプラグイン 1 つ（id と版）。GET api/data の enabledPlugins と、ペアリングしたホストの enabledPlugins
-const EnabledPluginSchema = z.object({ id: z.string(), version: z.string() })
+const EnabledPluginSchema = z.object({ id: z.string(), version: z.string() }) satisfies z.ZodType<EnabledPlugin>
 
 // 新しい版の確かめの結果（常駐の update.go の UpdateStatus）
 export const UpdateStatusSchema = z.object({
@@ -79,7 +90,7 @@ export const UpdateStatusSchema = z.object({
   latest: z.string().optional(),
   checkedAt: z.string().optional(),
   askedAt: z.string().optional(),
-})
+}) satisfies z.ZodType<UpdateStatus>
 const WSL_PROXY_STATES = z.enum([
   "starting",
   "not-listening",
@@ -114,9 +125,9 @@ export const HostStatusSchema = z.object({
       wslProxy: WSL_PROXY_STATES.optional(),
     })
     .optional(),
-})
+}) satisfies z.ZodType<HostStatus>
 // 画面コード（常駐の browserCodeAPI）
-export const BrowserCodeSchema = z.object({ code: z.string(), expiry: z.string() })
+export const BrowserCodeSchema = z.object({ code: z.string(), expiry: z.string() }) satisfies z.ZodType<BrowserCode>
 // 画面 cookie を持つブラウザの一覧（常駐の browsersAPI）
 export const BrowsersInUseSchema = z.object({
   browsers: z.array(
@@ -130,7 +141,7 @@ export const BrowsersInUseSchema = z.object({
         .boolean()
         .optional()
         .transform(v => v === true),
-    }),
+    }) satisfies z.ZodType<BrowserListed, unknown>,
   ),
 })
 // 取り消し・画面コードを打った答え（常駐の revokeBrowserAPI・giveCookieByBrowserCode）
@@ -189,11 +200,11 @@ export const HostPeersSchema = z.object({
       reason: z.string().optional(),
     })
     .optional(),
-})
+}) satisfies z.ZodType<HostPeers>
 // 参加者の会話の今のコンテキストの量と、AI の側の物差し（どちらもトークン。分からなければ常駐が省く）
 const CONTEXT_USE = z.object({ used: z.number(), aiScale: z.number().positive() })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
-export const WarningSchema = z.object({
+const WarningSchema = z.object({
   code: z.enum(Object.keys(WARNINGS) as [WarningCode, ...WarningCode[]]),
   plugin: z.string(),
   params: z.record(z.string(), z.string()),
@@ -242,7 +253,7 @@ export const DataSchema = z.object({
         )
         .optional(),
     })
-    .optional(),
+    .optional() satisfies z.ZodType<PluginProblems | undefined>,
   participantCalls: z.record(z.string(), z.string()).optional(),
   participantReady: z.array(z.string()).optional(),
   update: UpdateStatusSchema.optional(),
@@ -263,7 +274,11 @@ export const DataSchema = z.object({
     .optional(),
 })
 // build は常駐の版とデータの形の番号（移し替えの数）。build の無い hello もある
-export const BuildSchema = z.object({ version: z.string(), dataVersion: z.number().int(), web: z.string().optional() })
+const BuildSchema = z.object({
+  version: z.string(),
+  dataVersion: z.number().int(),
+  web: z.string().optional(),
+}) satisfies z.ZodType<Build>
 // role は画面 cookie の役（無ければ利用者。cookie を使わない口から開いた窓）
 export const HelloSchema = z.object({
   client: z.string(),
@@ -343,6 +358,6 @@ export const PENDING_MESSAGES = z.array(
     body: z.string(),
     at: z.string(),
   }),
-)
+) satisfies z.ZodType<readonly PendingMessage[]>
 // 承認・キャンセルの答え（not-pending なら ok が false。画面はどちらでも閉じる）
 export const MESSAGE_ANSWER = z.object({ ok: z.boolean(), reason: z.string().optional() })

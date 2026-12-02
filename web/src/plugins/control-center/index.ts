@@ -24,12 +24,6 @@ export {
   CONTENT_AREA,
   CONTROL_CENTER,
   CONTROL_CENTER_SCREEN,
-  LIBRARY_MAXIMIZED,
-  MAILBOX_MAXIMIZED,
-  PICKED,
-  type Picked,
-  REFRESH_ASK_DIALOG,
-  WORKROOM_LEAVE_DIALOG,
 } from "./control-center"
 
 export const CONTROL_CENTER_PLUGIN = defineBuiltin(

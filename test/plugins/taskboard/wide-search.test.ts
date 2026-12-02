@@ -9,6 +9,7 @@ import {
   isFiltering,
   isInitialChoice,
   NO_FILTER,
+  NO_STORY,
   NO_TAGS,
   numberedTicketIds,
   searchTerms,
@@ -41,7 +42,7 @@ const all = [
   ticket("c", { project: "p2", tags: ["bug"], volume: "m" }),
   ticket("d", { project: "p2", priority: "high", volume: "xl" }),
 ]
-const ids = (f: Parameters<typeof filterTickets>[1]) => filterTickets(all, f).map(t => t.id)
+const ids = (f: Parameters<typeof filterTickets>[1]) => filterTickets(all, f, []).map(t => t.id)
 
 test("当たりは、チケットの当たりは自分の id、履歴の当たりは親のチケットの id になり、重ならない", () => {
   const hit = (kind: string, id: string, of?: { kind: string; id: string }) => ({
@@ -75,7 +76,7 @@ test("絞りが無いか効いていなければ全部、言葉の当たりと�
   expect(ids({ ...NO_FILTER, tags: ["bug"] })).toEqual(["b", "c"])
   expect(ids({ ...NO_FILTER, tags: [NO_TAGS] })).toEqual(["a", "d"])
   expect(ids({ ...NO_FILTER, tags: [NO_TAGS, "bug"] })).toEqual(["a", "b", "c", "d"])
-  expect(filterTickets([ticket("e", { tags: ["x", "bug"] })], { ...NO_FILTER, tags: ["bug"] })).toHaveLength(1)
+  expect(filterTickets([ticket("e", { tags: ["x", "bug"] })], { ...NO_FILTER, tags: ["bug"] }, [])).toHaveLength(1)
   expect(ids({ ...NO_FILTER, priorities: ["high"] })).toEqual(["b", "d"])
   expect(ids({ ...NO_FILTER, projects: ["p2"], tags: ["bug"], priorities: ["medium"], hits: ["c", "d"] })).toEqual([
     "c",
@@ -84,6 +85,36 @@ test("絞りが無いか効いていなければ全部、言葉の当たりと�
   expect(isFiltering({ ...NO_FILTER, volumes: ["none"] })).toBe(true)
   expect(ids({ ...NO_FILTER, volumes: ["none"] })).toEqual(["a", "b"])
   expect(ids({ ...NO_FILTER, volumes: ["m", "xl"], priorities: ["high"] })).toEqual(["d"])
+})
+
+test("ストーリーの選びは、そのストーリーのチケットに当たる。ストーリー無しは、ストーリーの無いチケットと、無いストーリー・ほかのプロジェクトのストーリーを指すチケットに当たる", () => {
+  const story = (id: string, project: string) => ({
+    id,
+    project,
+    number: 1,
+    name: id,
+    body: "",
+    prompt: "",
+    closed: false,
+    pos: { x: 0, y: 0 },
+    links: [],
+    createdAt: "",
+    createdBy: { kind: "user" as const },
+    updatedAt: "",
+  })
+  const stories = [story("s1", "p1"), story("s2", "p2")]
+  const tickets = [
+    ticket("a", { story: "s1" }),
+    ticket("b"),
+    ticket("c", { story: "gone" }),
+    ticket("d", { story: "s2" }), // p1 のチケットが p2 のストーリーを指している
+  ]
+  const of = (chosen: string[]) => filterTickets(tickets, { ...NO_FILTER, stories: chosen }, stories).map(t => t.id)
+  expect(isFiltering({ ...NO_FILTER, stories: ["s1"] })).toBe(true)
+  expect(of(["s1"])).toEqual(["a"])
+  expect(of([NO_STORY])).toEqual(["b", "c", "d"])
+  expect(of([NO_STORY, "s1"])).toEqual(["a", "b", "c", "d"])
+  expect(isInitialChoice({ ...NO_FILTER, stories: ["s1"] }, [])).toBe(false)
 })
 
 test("選びは、押すと入り、もう一度押すと外れる", () => {

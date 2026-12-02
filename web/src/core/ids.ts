@@ -10,7 +10,7 @@ export function idMaker(newId: () => string, taken: Iterable<string>): () => str
 }
 
 // newId の値 raw から作る短い id（idMaker が振る形）
-export const shortId = (raw: string): string => raw.replace(/-/g, "").slice(0, 10)
+const shortId = (raw: string): string => raw.replace(/-/g, "").slice(0, 10)
 
 // newId のうち、そのままでも短い id にしても taken と重なる値と、先に返した値を飛ばす newId（taken は最初に振るときに 1 度だけ集める）。
 // 同じ newId の並びと同じ taken なら、同じ値を同じ順に返す

@@ -1,8 +1,8 @@
 // 設定の項目のコンポーネントの並び: ページの設定ならページのタイプが選んだ項目（ブックの外のページでも同じ）、ブックの設定ならブックが持つ項目（印刷プレビューのほかの組）ごとに、項目のビューのコンポーネントを出す（ビューの無い項目は出さない）。
-// 変えた項目だけを、項目の id ごとの値（消すなら null）にして、アクション book-update・page-update の settings に渡す
+// 変えた項目だけを、項目の id ごとの値（消すなら RESET_SETTING）にして下書きに重ね、アクション book-update・page-update の settings には args（消すなら null）を渡す
 
 import { useState } from "react"
-import { withSettings } from "../../../core/book"
+import { RESET_SETTING, withSettings } from "../../../core/book"
 import { NOT_SET } from "../../../core/def/setting"
 import type { Book, Page } from "../../../core/schema/book"
 import { NO_PAGE } from "../../../core/stage"
@@ -11,9 +11,9 @@ import { useMessages } from "../../../ui/i18n"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { helpOf } from "../settings/SettingRow"
-import { outermostSettingDefs, ownSettings, settingDefs } from "."
+import { outermostSettingDefs, ownSettings, settingDefs, settingsToArgs } from "."
 
-// 変えた項目（項目の id → 値。消すなら null）
+// 変えた項目（項目の id → 値。消すなら RESET_SETTING）
 export type SettingsPatch = Readonly<Record<string, unknown>>
 
 // 項目を持つ所: ページ（変えるページ。無ければ NO_PAGE）か、ステージエントリのブック（無ければ NO_BOOK）
@@ -40,7 +40,8 @@ export function useSettingControls(at: SettingsAt, only?: readonly string[]) {
     const view = ui.settingViews.get(def.id)
     if (!view) return []
     const own = ownSettings(holder)[def.id]
-    const value = def.id in patch ? (patch[def.id] ?? NOT_SET) : (own ?? NOT_SET)
+    const set = def.id in patch ? patch[def.id] : own
+    const value = set === undefined || set === RESET_SETTING ? NOT_SET : set
     const Control = view.control
     return [
       <Control
@@ -52,9 +53,9 @@ export function useSettingControls(at: SettingsAt, only?: readonly string[]) {
         inherited={def.default ?? NOT_SET}
         page={draftPage}
         onChange={(v: unknown) => setPatch(p => ({ ...p, [def.id]: v }))}
-        onReset={() => setPatch(p => ({ ...p, [def.id]: null }))}
+        onReset={() => setPatch(p => ({ ...p, [def.id]: RESET_SETTING }))}
       />,
     ]
   })
-  return { controls, patch }
+  return { controls, patch, args: settingsToArgs(patch) }
 }

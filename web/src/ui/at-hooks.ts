@@ -91,19 +91,6 @@ export function useResetPluginStateAt(kit: Owner, def: PluginStateDef<unknown>):
   )
 }
 
-// 複数のプラグイン状態の値を、1 回で書く関数。変え方は [宣言, 場所, 新しい値（NO_STATE なら消す）] の並び
-export function useSetPluginStatesAt(
-  kit: Owner,
-): (changes: readonly (readonly [def: PluginStateDef<unknown>, at: PluginPlace, value: unknown])[]) => void {
-  const { setPluginStates } = useInstance()
-  const id = kit.id
-  return useCallback(
-    changes =>
-      setPluginStates(changes.map(([def, at, value]) => [ownedPluginState(id, def).id, at, storedOf(value)] as const)),
-    [setPluginStates, id],
-  )
-}
-
 // プラグイン状態 def の、場所 at の値を、今の値から change が返す値にする関数
 export function useUpdatePluginStateAt<D extends PluginStateDef<unknown>>(
   kit: Owner,
