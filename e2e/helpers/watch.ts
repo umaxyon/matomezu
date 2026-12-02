@@ -1,7 +1,7 @@
 // e2e の窓（fixtures.ts が開く物）に掛ける見張りと重さ
 import type { Page } from "@playwright/test"
 
-// プラグインのビューが描くときに投げて止まった記録（web/src/ui/plugin-view-boundary.tsx の STOPPED_VIEW_LOG。e2e は web/src を読まない）が
+// プラグインのビューが描くときに投げて止まった記録（web/src/ui/plugin-view-boundary.tsx の STOPPED_VIEW_LOG の写し。e2e は web/src を読まない。写しが元と同じことはテストが見張る）が
 // 窓のコンソールに出たら、テストを落とす（止めても画面は動くので、見張らないと気づかない）
 const STOPPED_VIEW_LOG = "matomezu: a plugin's view stopped"
 
