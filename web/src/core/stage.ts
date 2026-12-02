@@ -19,16 +19,16 @@ import {
 } from "./book"
 import type { ItemId } from "./catalog"
 import type { CoreCatalog, PageTypeId } from "./core-catalog"
-import { isInStageEntry } from "./def/action"
+import { isInOutermost } from "./def/action"
 import { type EditList, slideIsBackground } from "./def/page-type"
 import { type Library, pageIn } from "./folders"
 import {
+  type Outermost,
   openableBookMetaIn,
   outsideAsked,
   outsideBinderIn,
   outsideBinderMetaIn,
   outsidePageMetaIn,
-  type StageEntry,
 } from "./folders-tree"
 import type { Point, Size } from "./geom"
 import type { AskedOutermost } from "./inspect"
@@ -54,7 +54,7 @@ import { clampPan, contentSize, paperOrigin } from "./viewport"
 // ページが入っているバインダは持たない（ブックから引く。core/book.ts の findPage）
 export type Opened = OpenedNone | OpenedBinder | OpenedPage | OpenedReference
 interface OpenedBook {
-  outermost: StageEntry // 開いているステージエントリ
+  outermost: Outermost // 開いているステージエントリ
 }
 interface OpenedNone extends OpenedBook {
   kind: "none"
@@ -100,7 +100,7 @@ export const NO_PAPER = "none"
 export const NO_PLACING = "none"
 
 // 開いている物のステージエントリ（何も開いていない・ステージが無ければ undefined）
-export const openedEntry = (opened: Opened | typeof NOTHING_OPENED | undefined): StageEntry | undefined =>
+export const openedEntry = (opened: Opened | typeof NOTHING_OPENED | undefined): Outermost | undefined =>
   opened === undefined || opened === NOTHING_OPENED ? undefined : opened.outermost
 
 // ページを開いていれば、その開いているもの（開いていなければ NO_PAGE）
@@ -258,7 +258,7 @@ export function stageBlocks(
   changes: "target" | "opened-entry" = "target",
 ): boolean {
   const def = catalog.actions.get(action)
-  const inEntry = changes === "opened-entry" || isInStageEntry(def?.target)
+  const inEntry = changes === "opened-entry" || isInOutermost(def?.target)
   return mode === "print-preview" && inEntry && def?.inPrintPreview !== "runs"
 }
 
@@ -384,10 +384,10 @@ export function askedOutermostOf(
   return binder ? { ...asked, binder } : asked
 }
 
-const entryOf = (book: Pick<Book, "id">): StageEntry => ({ kind: "book", id: book.id })
+const entryOf = (book: Pick<Book, "id">): Outermost => ({ kind: "book", id: book.id })
 
 // ステージエントリ outermost のページ page を開いた形（タイプ・紙・ずらした量はページから写す）
-function openedAt(catalog: CoreCatalog, outermost: StageEntry, page: Page): OpenedPage {
+function openedAt(catalog: CoreCatalog, outermost: Outermost, page: Page): OpenedPage {
   return {
     kind: "page",
     outermost,
@@ -556,7 +556,7 @@ export function followInto(catalog: CoreCatalog, stage: Stage, into: Book | Bind
   const binder = "kind" in into
   const found = binder ? into.lineup.find(p => p.id === o.page) : foundPage(findPage(into, o.page))
   if (!found) return stage
-  const outermost: StageEntry = binder ? { kind: "binder", id: into.id } : entryOf(into)
+  const outermost: Outermost = binder ? { kind: "binder", id: into.id } : entryOf(into)
   const opened = { ...openedAt(catalog, outermost, found), area: o.area }
   return selectionKept({ ...stage, opened }, found)
 }

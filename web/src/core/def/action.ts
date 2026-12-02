@@ -72,7 +72,7 @@ export type ActionOn = { book: string } | { page: string } | { record: string }
 export type PageTarget = "page" | "annotations"
 export const isOnPage = (target: ActionTarget | undefined): boolean => target === "page" || target === "annotations"
 // ステージエントリの中の物を変える対象か（ブック・ページ・ページのアノテーション。使えるかを、ページのタイプと認可ステップが、開いているステージエントリで決める）
-export const isInStageEntry = (target: ActionTarget | undefined): boolean => target === "book" || isOnPage(target)
+export const isInOutermost = (target: ActionTarget | undefined): boolean => target === "book" || isOnPage(target)
 
 // インスタンスにコントロールセンターが無いときの、controlCenter の値
 export const NO_CONTROL_CENTER = "none"
