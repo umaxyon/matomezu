@@ -46,6 +46,7 @@ import { UTILS_MESSAGES } from "./utils/messages"
 import { VISITOR_MESSAGES } from "./visitor/messages"
 import { WIDE_SEARCH_MESSAGES } from "./wide-search/messages"
 import { WINDOW_MESSAGES } from "./window/messages"
+import { WINDOW_IO_MESSAGES } from "./window-io/messages"
 import { ZOOM_MESSAGES } from "./zoom/messages"
 
 export const BASE_MESSAGES = joinMessages(
@@ -96,4 +97,5 @@ export const BASE_MESSAGES = joinMessages(
   STARTUP_ERROR_MESSAGES,
   STOPPED_MARK_MESSAGES,
   UPDATE_MESSAGES,
+  WINDOW_IO_MESSAGES,
 )

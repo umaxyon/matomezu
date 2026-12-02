@@ -85,7 +85,8 @@ type hostEntrance struct {
 	avatar       string           // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
 	wslRestarts  int              // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
 	wslRunning   time.Time        // WSLプロキシと最後に版を確かめ合った時刻
-	wslNoProxy   bool             // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、利用者の［立て直す］の間は持ち越す
+	wslNoProxy   bool             // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、確かめ直しと利用者の［立て直す］の間は持ち越す
+	wslRecheck   bool             // 版が合わない・立たない WSLプロキシを確かめ直すため、立て直している（答えが来るまで、窓に見せる様子は前の物のまま）
 	wslServed    *http.Server     // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
 	wslScreen    *http.Server     // 同じく、LAN の画面の入口
 	fwMu         sync.Mutex       // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）

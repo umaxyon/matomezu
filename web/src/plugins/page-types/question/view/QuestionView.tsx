@@ -1,4 +1,4 @@
-// クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
+// クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文・スニペット（写させる文と［コピー］）・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
 // 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［答えずに閉じる］はこのクエスチョン全部をやめる。
 // まだ問われていなければ、問いを読むだけで見せる。決着したら（送った・キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
@@ -23,12 +23,13 @@ import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, typ
 import { ActionButton, EmojiText, OneLineText, TextArea, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
-import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, scrapOf } from "../question"
+import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, scrapOf, snippetsOf } from "../question"
 import { answered } from "./answered"
 import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
+import { Snippets } from "./Snippets"
 
 // ページを開くコマンドと、アンサーシートに答えを書く・決着させるアクション（base）
 const PAGE_OPEN = "@matomezu/base:page-open"
@@ -244,6 +245,7 @@ function Asked({
           <EmojiText text={page.title} />
         </h2>
         <QuestionText className={styles.text} text={questionOf(page)} />
+        <Snippets snippets={snippetsOf(page)} />
         {scrap && <Figure book={book} scrap={scrap} />}
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
