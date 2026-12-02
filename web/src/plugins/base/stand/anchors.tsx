@@ -5,11 +5,11 @@
 // Revealable（リストの行の並びなど）の重なり）の外に出たら（StandAt の minRoom より、いつもの立ち位置から範囲の端までが狭いときも）寄せずに付いて行き、中の物は useStandAway で、縁に寄せる点と、その物を見せる
 // （囲む物の中のスクロールと、紙をずらしてアンカーを真ん中へ）関数を受け取る。
 // 線のように形を持つ物は、形の要素（SVG の polyline）を useAnchorShapeRef で同じ id に知らせる。スタンドの中の物は useStandShape で、形の点（スタンドの左上から）を受け取る。
-// スパン（ページのフィールドの字の所）に結び付く物のためには、ビューが字を描く要素をスパンの持ち手として知らせる（useSpanHost。描いた字と、その字の位置のスパン ⇔ Range の引き方）。
+// スパン（ページのフィールドの字の所）に結び付く物のためには、ビューが字を描く要素を字のアンカーとして知らせる（useAnchorTextRef。描いた字と、その字の位置のスパン ⇔ Range の引き方）。
 // 描いた字は、ページの今の字と違うことがある（読み直しを待つ間・書いている途中など）。位置はここで、今の字と描いた字の違いで写して照らす（選んだ字が今の字に無ければ、選べない）。
-// 持ち手は 1 つのフィールドにいくつもあってよく、立て方を名乗る: いつも立てる（always）か、乗せている間だけ立てる（hover）。スタンドは always の持ち手に立て、無ければ hover の持ち手に立てる。
-// スタンドは、スパンを指せばその字の Range のそばに立つ。持ち手の中は、鳥の道具で字を選べる（BirdToolLayer）。
-// アンカーの表（id → 要素、フィールド → スパンの持ち手）はステージごとに 1 つで、ステージのビューが渡す。ブックのデータにも画面の状態にも入れず、描いている間だけ持つ
+// 字のアンカーは 1 つのフィールドにいくつもあってよく、立て方を名乗る: いつも立てる（always）か、乗せている間だけ立てる（hover）。スタンドは always の字のアンカーに立て、無ければ hover の字のアンカーに立てる。
+// スタンドは、スパンを指せばその字の Range のそばに立つ。字のアンカーの中は、鳥の道具で字を選べる（BirdToolLayer）。
+// アンカーの表（id → 要素、フィールド → 字のアンカー）はステージごとに 1 つで、ステージのビューが渡す。ブックのデータにも画面の状態にも入れず、描いている間だけ持つ
 
 import {
   createContext,
@@ -37,10 +37,10 @@ import { KEEP_INSIDE } from "../utils/keep-inside"
 import { stageElement } from "../utils/stage-element"
 import { useOpenedPages } from "../utils/useOpenedPages"
 import { ZOOM_MS } from "../utils/useZoomMotion"
+import { type AnchorText, type HeldText, heldText, NO_SPAN } from "./anchor-text"
 import styles from "./anchors.module.css"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, revealablesAround } from "./revealable"
-import { type HeldHost, heldHost, NO_SPAN, type SpanHost } from "./span-host"
 import {
   intersectRect,
   pointInto,
@@ -56,13 +56,13 @@ import {
   unionRect,
 } from "./stand-place"
 
-// 持ち手を知らせた要素は、そのフィールドを属性に持つ（選んだ字から、持ち手を探すため）
-const SPAN_HOST_ATTR = "data-span-host"
+// 字のアンカーを知らせた要素は、そのフィールドを属性に持つ（選んだ字から、字のアンカーを探すため）
+const TEXT_ANCHOR_ATTR = "data-anchor-text"
 
-// ステージのアンカーの表: id → 要素、フィールド → スパンの持ち手の並びと、変わったときに知らせる先
+// ステージのアンカーの表: id → 要素、フィールド → 字のアンカーの並びと、変わったときに知らせる先
 interface Anchors {
-  addHost(field: string, host: HeldHost): () => void // 外す関数を返す
-  hosts(field: string): readonly HeldHost[]
+  addText(field: string, held: HeldText): () => void // 外す関数を返す
+  texts(field: string): readonly HeldText[]
   ref(id: string): (el: Element | null) => void // id のアンカーを付ける ref（id ごとに同じ関数なので、付け直しで描き直さない）
   shapeRef(id: string): (el: Element | null) => void // id のアンカーの形の要素を付ける ref
   element(id: string): Element | undefined
@@ -76,7 +76,7 @@ function newAnchors(): Anchors {
   const shapes = new Map<string, Element>()
   const refs = new Map<string, (el: Element | null) => void>()
   const shapeRefs = new Map<string, (el: Element | null) => void>()
-  const hosts = new Map<string, readonly HeldHost[]>()
+  const texts = new Map<string, readonly HeldText[]>()
   const listeners = new Set<() => void>()
   let version = 0
   const changed = () => {
@@ -84,19 +84,19 @@ function newAnchors(): Anchors {
     for (const l of listeners) l()
   }
   return {
-    addHost: (field, held) => {
-      hosts.set(field, [...(hosts.get(field) ?? []), held])
-      held.el.setAttribute(SPAN_HOST_ATTR, field)
+    addText: (field, held) => {
+      texts.set(field, [...(texts.get(field) ?? []), held])
+      held.el.setAttribute(TEXT_ANCHOR_ATTR, field)
       changed()
       return () => {
-        hosts.set(
+        texts.set(
           field,
-          (hosts.get(field) ?? []).filter(h => h !== held),
+          (texts.get(field) ?? []).filter(h => h !== held),
         )
         changed()
       }
     },
-    hosts: field => hosts.get(field) ?? [],
+    texts: field => texts.get(field) ?? [],
     ref: id => {
       let r = refs.get(id)
       if (!r) {
@@ -153,7 +153,7 @@ export function anchorElementIn(stage: string, id: string): { view: Element; el:
 interface Place {
   el: Element
   boxes: readonly (Element | Range)[]
-  hover: boolean // 乗せている間だけ立てる持ち手の上か
+  hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
 // アンカーの表 anchors の、結び付く物 anchor を描いた所（描いていなければ undefined）
@@ -162,16 +162,16 @@ function placeOf(anchors: Anchors, anchor: Anchor): Place | undefined {
     const el = anchors.element(anchor)
     return el && { el, boxes: [el], hover: false }
   }
-  const all = anchors.hosts(anchor.field)
-  const held = all.find(h => h.host.stands === "always") ?? all[0]
+  const all = anchors.texts(anchor.field)
+  const held = all.find(h => h.stands === "always") ?? all[0]
   const boxes = held ? rangesIn(held, anchor) : []
-  return held && boxes.length > 0 ? { el: held.el, boxes, hover: held.host.stands === "hover" } : undefined
+  return held && boxes.length > 0 ? { el: held.el, boxes, hover: held.stands === "hover" } : undefined
 }
 
-// 持ち手 held の上の、今の字の位置のスパン span の字を描いた所（描いた字に無ければ空）
-function rangesIn(held: HeldHost, span: TextSpan): readonly Range[] {
+// 字のアンカー held の上の、今の字の位置のスパン span の字を描いた所（描いた字に無ければ空）
+function rangesIn(held: HeldText, span: TextSpan): readonly Range[] {
   const drawn = held.toDrawn(span)
-  return drawn === GONE ? [] : held.host.rangesOf(drawn)
+  return drawn === GONE ? [] : held.rangesOf(drawn)
 }
 
 interface StandContext {
@@ -208,30 +208,30 @@ export function useAnchorShapeRef(): (id: string) => (el: Element | null) => voi
   return useCallback((id: string) => (anchors ? anchors.shapeRef(id) : NO_REF), [anchors])
 }
 
-// 描いているページのフィールド field の字を描くビューが、スパンの持ち手 host を知らせる。返した ref を字を描く要素に付ける
-// （描いている間。host かページの字が替われば知らせ直し、スタンドは測り直す）
-export function useSpanHost(field: string, host: SpanHost): (el: Element | null) => void {
+// 描いているページのフィールド field の字を描くビューが、字のアンカー drawn を知らせる。返した ref を字を描く要素に付ける
+// （描いている間。drawn かページの字が替われば知らせ直し、スタンドは測り直す）
+export function useAnchorTextRef(field: string, drawn: AnchorText): (el: Element | null) => void {
   const anchors = useContext(Context)?.anchors
   const page = usePage()
-  const now = page === NO_PAGE ? host.text : textField(page, field)
+  const now = page === NO_PAGE ? drawn.text : textField(page, field)
   const [el, setEl] = useState<Element | null>(null)
   useLayoutEffect(() => {
     if (!anchors || !el) return
-    return anchors.addHost(field, heldHost(el, host, now))
-  }, [anchors, field, el, host, now])
+    return anchors.addText(field, heldText(el, drawn, now))
+  }, [anchors, field, el, drawn, now])
   return setEl
 }
 
-// 選んだ字の Range を、スパンにする関数（持ち手の中の字でなければ null）
+// 選んだ字の Range を、スパンにする関数（字のアンカーの中の字でなければ null）
 export function useSpanOfRange(): (range: Range) => TextSpan | null {
   const anchors = useContext(Context)?.anchors
   return useCallback(
     (range: Range) => {
       const node = range.commonAncestorContainer
-      const el = (node instanceof Element ? node : node.parentElement)?.closest(`[${SPAN_HOST_ATTR}]`)
-      const field = el?.getAttribute(SPAN_HOST_ATTR)
-      const held = field ? anchors?.hosts(field).find(h => h.el === el) : undefined
-      const drawn = held ? held.host.spanOf(range) : NO_SPAN
+      const el = (node instanceof Element ? node : node.parentElement)?.closest(`[${TEXT_ANCHOR_ATTR}]`)
+      const field = el?.getAttribute(TEXT_ANCHOR_ATTR)
+      const held = field ? anchors?.texts(field).find(h => h.el === el) : undefined
+      const drawn = held ? held.spanOf(range) : NO_SPAN
       const span = held && drawn !== NO_SPAN ? held.toNow(drawn) : GONE
       return span === GONE ? null : span
     },
@@ -239,8 +239,8 @@ export function useSpanOfRange(): (range: Range) => TextSpan | null {
   )
 }
 
-// 要素 el が、スパンの持ち手の中か
-export const inSpanHost = (el: Element): boolean => el.closest(`[${SPAN_HOST_ATTR}]`) !== null
+// 要素 el が、字のアンカーの中か
+export const inAnchorText = (el: Element): boolean => el.closest(`[${TEXT_ANCHOR_ATTR}]`) !== null
 
 // スタンドのレイヤー（ウィジェット stand-layer）: スタンドを描く所。ポインタは、中のスタンドだけが受ける
 export function StandLayer() {
@@ -404,14 +404,14 @@ export function StandAt({
   )
 }
 
-// 乗せている間だけ立てる持ち手（hover）にだけ描いた物のスタンドで、ポインタがその字の上にもスタンドの上にも無いか（ほかの物は、いつも false）
+// 乗せている間だけ立てる字のアンカー（hover）にだけ描いた物のスタンドで、ポインタがその字の上にもスタンドの上にも無いか（ほかの物は、いつも false）
 function usePointerAway(
   ctx: StandContext | null,
   anchors: readonly Anchor[],
   stand: RefObject<HTMLDivElement | null>,
 ): boolean {
   const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 持ち手が知らせ直すたび（version）に見直す
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 字のアンカーが知らせ直すたび（version）に見直す
   const hoverOnly = useMemo(() => {
     const places = ctx ? anchors.map(a => placeOf(ctx.anchors, a)) : []
     return places.length > 0 && places.every(p => p?.hover)
@@ -439,14 +439,14 @@ function usePointerAway(
 // スパンの字を薄く塗る名前（CSS の ::highlight() で色を付ける。anchors.module.css）
 const SPAN_HIGHLIGHT = "matomezu-span"
 
-// スタンドが指すスパンの字を、そのフィールドの持ち手の全部（立て方を問わない）で薄く塗る（スタンドを立てていない間も）
+// スタンドが指すスパンの字を、そのフィールドの字のアンカーの全部（立て方を問わない）で薄く塗る（スタンドを立てていない間も）
 function useSpanTint(ctx: StandContext | null, anchors: readonly Anchor[]): void {
   const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 持ち手が知らせ直すたび（version）に引き直す
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 字のアンカーが知らせ直すたび（version）に引き直す
   const ranges = useMemo(
     () =>
       ctx
-        ? anchors.flatMap(a => (isIdAnchor(a) ? [] : ctx.anchors.hosts(a.field).flatMap(held => rangesIn(held, a))))
+        ? anchors.flatMap(a => (isIdAnchor(a) ? [] : ctx.anchors.texts(a.field).flatMap(held => rangesIn(held, a))))
         : [],
     [ctx, anchors, version],
   )

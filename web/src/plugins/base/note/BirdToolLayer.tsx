@@ -1,14 +1,14 @@
 // 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: ステージの道具が鳥の間だけ、ステージの中で押したのを、中の物より先に（capture で）受ける。
 // 中の物は押されず（選ぶ・動かす・書く・範囲で囲むのどれもしない）、押した物か、その外側で一番近い、アンカーの付いた物 1 つのそばに AI に伝えるスタンドを出す。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
-// スパンの持ち手（ビューが字を描く要素。useSpanHost）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
-// 選んだ字が無ければ（押しただけ）、持ち手の外と同じく押した物のそばに出す。
+// 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
+// 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない
 import { useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useStage } from "../../../ui/view-hooks"
-import { AnchorFrame, anchorOf, inSpanHost, useSpanOfRange } from "../stand/anchors"
+import { AnchorFrame, anchorOf, inAnchorText, useSpanOfRange } from "../stand/anchors"
 import { BIRD_TOOL, TELL_AI } from "."
 import styles from "./BirdToolLayer.module.css"
 
@@ -42,7 +42,7 @@ function Catcher() {
     const view = marker.current?.closest("[data-stage]")
     const held = styles.held
     if (!view || !held) return
-    // スパンの持ち手の中で押し始めた物（離すまで。持ち手の外で離しても、選んだ字を読む）
+    // 字のアンカーの中で押し始めた物（離すまで。字のアンカーの外で離しても、選んだ字を読む）
     let selecting: { anchor: string | null } | null = null
     const onPress = (e: Event) => {
       if (e instanceof MouseEvent && e.button !== 0) return
@@ -55,7 +55,7 @@ function Catcher() {
       const anchor = pressedAnchor(e.target)
       if (anchor === undefined) return
       e.stopPropagation()
-      if (e.target instanceof Element && inSpanHost(e.target)) {
+      if (e.target instanceof Element && inAnchorText(e.target)) {
         if (e.type === "pointerdown") selecting = { anchor }
         return
       }
@@ -63,7 +63,7 @@ function Catcher() {
       if (e.type !== "pointerdown") return
       if (anchor !== null && press.current.enabled) press.current.run(anchor)
     }
-    // スパンの持ち手の中で押して離したとき: 選んだ字のスパンか、無ければ押した物 anchor のそばに出す
+    // 字のアンカーの中で押して離したとき: 選んだ字のスパンか、無ければ押した物 anchor のそばに出す
     const pickText = (anchor: string | null) => {
       const selection = window.getSelection()
       const range = selection && !selection.isCollapsed ? selection.getRangeAt(0) : null
