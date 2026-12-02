@@ -353,7 +353,7 @@ func TestAIFindsAWorkroomBeyondTheOverview(t *testing.T) {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
 	for _, q := range []string{"?name=win_note&host=b", "?name=win_note&offset=0"} {
-		if got := read(q); !strings.Contains(got, `"reason":"bad-arguments"`) {
+		if got := read(q); !strings.Contains(got, `"reason":"bad-args"`) {
 			t.Fatalf("%s = %s", q, got)
 		}
 	}
