@@ -7,7 +7,7 @@ import { type Actor, isVisitor } from "../core/actor"
 import { withSettings } from "../core/book"
 import type { ActionId, CommandId, ItemId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
-import { type ActionOn, isInStageEntry, isOnPage, type PageTarget, type Where } from "../core/def/action"
+import { type ActionOn, isInOutermost, isOnPage, type PageTarget, type Where } from "../core/def/action"
 import { holdsContents } from "../core/folders-books"
 import type { Point, Size } from "../core/geom"
 import type { Lang } from "../core/i18n/i18n"
@@ -394,7 +394,7 @@ export function usePerform(): PerformInStage {
         if (at === null) return { ok: false, reason: "no-book" } // 向け先が無い所からは、何も行わない
         if (stageBlocks(catalog, mode, action)) return { ok: false, reason: "print-preview" }
         const target = catalog.actions.get(action)?.target
-        if (!isInStageEntry(target)) return loose(action, args)
+        if (!isInOutermost(target)) return loose(action, args)
         if (entry === undefined) return { ok: false, reason: "no-book" }
         // ブックが対象のアクションは、ブックの外のページを開いたステージからは行えない
         if (!isOnPage(target))

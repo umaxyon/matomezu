@@ -6,7 +6,7 @@
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folder, Library, PageRow } from "../../../core/folders"
-import { inTrash, NO_OUTERMOST, outermostOf, type StageEntry } from "../../../core/folders-tree"
+import { inTrash, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
 import type { ItemPage } from "../../../core/placed"
 import { openedEntry } from "../../../core/stage"
 import type { CommandActions, CommandContext } from "../../../store/commands/def"
@@ -93,7 +93,7 @@ export const PRINT_PREVIEW_UPDATE = kit.defineAction({
     if (!held) return null
     const next = withOutermostSettings(ctx.catalog, held, args.settings, "print-preview")
     if ("declined" in next) return next
-    return { next: withStageEntryRow(library, entry, next), result: null }
+    return { next: withOutermostRow(library, entry, next), result: null }
   },
 })
 
@@ -162,7 +162,7 @@ export { MEASURES_STATES, type PRINT_MEASURES } from "./measures-state"
 export { PRINT_PREVIEW_STATES, type PRINT_READY_STATE } from "./print-state"
 
 // ステージエントリ entry の行を row に替えた書庫
-function withStageEntryRow(library: Library, entry: StageEntry, row: PageRow | Folder): Library {
+function withOutermostRow(library: Library, entry: Outermost, row: PageRow | Folder): Library {
   return entry.kind === "page"
     ? { pages: { ...library.pages, [entry.id]: row as PageRow }, folders: library.folders }
     : { pages: library.pages, folders: { ...library.folders, [entry.id]: row as Folder } }

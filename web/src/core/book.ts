@@ -131,9 +131,9 @@ export function distinctBooks(books: readonly Book[]): { books: Book[]; warnings
 // （同じ値は覚えておき、読めるかの確かめとタイプの決まりの確かめを繰り返さない）
 // 覚えは形ごとに分ける（同じページの値が、ブックの外のページ 1 枚としても、ブックかバインダの中のページとしても確かめられる）
 const pageChecks = new WeakMap<CoreCatalog, WeakMap<object, AnyPage | UnreadableCode>>()
-const stageEntryPageChecks = new WeakMap<CoreCatalog, WeakMap<object, AnyPage | UnreadableCode>>()
-const pageChecksOf = (catalog: CoreCatalog, stageEntry = false) =>
-  keptFor(stageEntry ? stageEntryPageChecks : pageChecks, catalog)
+const outermostPageChecks = new WeakMap<CoreCatalog, WeakMap<object, AnyPage | UnreadableCode>>()
+const pageChecksOf = (catalog: CoreCatalog, asOutermost = false) =>
+  keptFor(asOutermost ? outermostPageChecks : pageChecks, catalog)
 
 // 機能台帳 catalog の覚え（無ければ作る。機能台帳を組み直すと、新しい台帳の覚えになる）
 function keptFor<T>(all: WeakMap<CoreCatalog, WeakMap<object, T>>, catalog: CoreCatalog): WeakMap<object, T> {
@@ -169,37 +169,37 @@ function wholeBook(catalog: CoreCatalog, saved: unknown): Book | null {
 }
 
 // ページ 1 枚 page が、機能台帳のそのタイプのページの形に合い、タイプの決まりと、つなぐものの定義の決まりを守っているか（ブックに入っていないページの確かめ）。
-// stageEntry は、ブックの外のページ 1 枚か（true なら、ステージエントリが持つ設定の項目の値も受ける形。ブックの外のバインダの中のページは false）
-export const pageSettles = (catalog: CoreCatalog, page: object, stageEntry: boolean): boolean =>
-  typeof pageRead(catalog, page, stageEntry) !== "string"
+// asOutermost は、ブックの外のページ 1 枚か（true なら、ステージエントリが持つ設定の項目の値も受ける形。ブックの外のバインダの中のページは false）
+export const pageSettles = (catalog: CoreCatalog, page: object, asOutermost: boolean): boolean =>
+  typeof pageRead(catalog, page, asOutermost) !== "string"
 
-// 残したページ 1 枚 page を、そのタイプのページの形で読んだページ（ブックに入っていないページを読む。読めなければ undefined）。stageEntry は pageSettles と同じ
-export function readablePage(catalog: CoreCatalog, page: object, stageEntry: boolean): AnyPage | undefined {
-  const read = pageRead(catalog, page, stageEntry)
+// 残したページ 1 枚 page を、そのタイプのページの形で読んだページ（ブックに入っていないページを読む。読めなければ undefined）。asOutermost は pageSettles と同じ
+export function readablePage(catalog: CoreCatalog, page: object, asOutermost: boolean): AnyPage | undefined {
+  const read = pageRead(catalog, page, asOutermost)
   return typeof read === "string" ? undefined : read
 }
 
-// 残したページ 1 枚 page が読めないときの訳の番号（読めれば null）。stageEntry は pageSettles と同じ
-export function unreadableCodeOf(catalog: CoreCatalog, page: object, stageEntry: boolean): UnreadableCode | null {
-  const read = pageRead(catalog, page, stageEntry)
+// 残したページ 1 枚 page が読めないときの訳の番号（読めれば null）。asOutermost は pageSettles と同じ
+export function unreadableCodeOf(catalog: CoreCatalog, page: object, asOutermost: boolean): UnreadableCode | null {
+  const read = pageRead(catalog, page, asOutermost)
   return typeof read === "string" ? read : null
 }
 
 // 残したページ 1 枚（形を確かめる前）を、そのタイプのページの形で読んだページ。読めなければ、その理由の warning の番号（覚えから引く）。
-// stageEntry が true なら、ブックの外のページ 1 枚の形で読む
-function pageRead(catalog: CoreCatalog, page: object, stageEntry = false): AnyPage | UnreadableCode {
-  const kept = pageChecksOf(catalog, stageEntry)
+// asOutermost が true なら、ブックの外のページ 1 枚の形で読む
+function pageRead(catalog: CoreCatalog, page: object, asOutermost = false): AnyPage | UnreadableCode {
+  const kept = pageChecksOf(catalog, asOutermost)
   const hit = kept.get(page)
   if (hit) return hit
-  const made = readPage(catalog, page, stageEntry)
+  const made = readPage(catalog, page, asOutermost)
   kept.set(page, made)
   return made
 }
 
-function readPage(catalog: CoreCatalog, page: object, stageEntry: boolean): AnyPage | UnreadableCode {
+function readPage(catalog: CoreCatalog, page: object, asOutermost: boolean): AnyPage | UnreadableCode {
   const type = (page as { type?: unknown }).type
   const def = typeof type === "string" ? catalog.pageTypes.get(type) : undefined
-  const schemas = stageEntry ? catalog.stageEntryPageSchemas : catalog.pageSchemas
+  const schemas = asOutermost ? catalog.outermostPageSchemas : catalog.pageSchemas
   const schema = typeof type === "string" ? schemas.get(type) : undefined
   const parsed = schema?.safeParse(page)
   if (!def || !parsed) return "W027"
@@ -228,21 +228,21 @@ const typeIn = (raw: Readonly<Record<string, unknown>>, key: "type" | "pageType"
 const judgePage = (
   catalog: CoreCatalog,
   raw: Readonly<Record<string, unknown>>,
-  stageEntry = false,
-): AnyPage | UnreadableCode => (raw.kind === "page" ? pageRead(catalog, raw, stageEntry) : "W028")
+  asOutermost = false,
+): AnyPage | UnreadableCode => (raw.kind === "page" ? pageRead(catalog, raw, asOutermost) : "W028")
 
 // 残したバインダ 1 つ raw（並びのエントリの形で、中のページは中身ごと。形を確かめる前）を今の機能台帳で読んだ物。
 // バインダごと読めなければ、その訳: 形に合わない W028・入れるタイプが機能台帳に無い W027・読めるページだけでバインダの決まりを守らない W029。
-// 読めれば、読めるページだけのバインダと、中の読めないページ。stageEntry は、ブックの外のバインダか（true なら、ステージエントリが持つ設定の項目の値を受ける。
+// 読めれば、読めるページだけのバインダと、中の読めないページ。asOutermost は、ブックの外のバインダか（true なら、ステージエントリが持つ設定の項目の値を受ける。
 // ブックの中のバインダは、機能台帳に在る設定の項目の値を持てば形に合わない）
 type BinderRead = { code: UnreadableCode; type?: string } | { binder: BinderEntry; inner: Lost[] }
-function judgeBinder(catalog: CoreCatalog, raw: Readonly<Record<string, unknown>>, stageEntry = false): BinderRead {
+function judgeBinder(catalog: CoreCatalog, raw: Readonly<Record<string, unknown>>, asOutermost = false): BinderRead {
   const pages = Array.isArray(raw.lineup) ? (raw.lineup as unknown[]) : undefined
   const { kind: _, ...fields } = raw
   const refs = pages?.map(p => (isRecord(p) && typeof p.id === "string" ? { kind: "page", id: p.id } : p))
   const row = binderFolderOf({ ...fields, folderRole: "binder", lineup: refs })
   if (!row || !pages?.every(isRecord)) return { code: "W028" }
-  const shape = stageEntry ? catalog.outermostSettingsSchema : catalog.innerBinderSettingsSchema
+  const shape = asOutermost ? catalog.outermostSettingsSchema : catalog.innerBinderSettingsSchema
   const settings = shape.safeParse(row.settings)
   if (!settings.success) return { code: "W028" }
   if (!catalog.pageTypes.has(row.pageType)) return { code: "W027", type: row.pageType }

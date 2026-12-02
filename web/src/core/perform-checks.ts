@@ -52,8 +52,8 @@ export function outsidePagesSettle(catalog: CoreCatalog, was: Library, next: Lib
   return Object.entries(next.pages).every(([id, page]) => {
     const before = was.pages[id]
     if (before === page || pagePlaceIn(next, id) !== "outside") return true
-    const stageEntry = permissionFoldersOf(next.folders, id).length === 0
-    return pageSettles(catalog, page, stageEntry)
+    const asOutermost = permissionFoldersOf(next.folders, id).length === 0
+    return pageSettles(catalog, page, asOutermost)
   })
 }
 

@@ -13,7 +13,7 @@ import {
   attachedTo,
   BASE_TARGETS,
   changesBookOnly,
-  isInStageEntry,
+  isInOutermost,
   isOnPage,
   NO_CONTROL_CENTER,
   type Where,
@@ -148,7 +148,7 @@ export function actionQuery(
 ): Query {
   const target = catalog.actions.get(action)?.target
   const base = { kind: "action" as const, action, actor }
-  if (on === undefined || !isInStageEntry(target)) return base
+  if (on === undefined || !isInOutermost(target)) return base
   if (target === "book" && !("book" in on)) return base
   return openedQuery(action, on, actor, where)
 }
@@ -381,7 +381,7 @@ function action(
               ctx,
             )
           : []
-  if (isInStageEntry(def.target))
+  if (isInOutermost(def.target))
     return book
       ? decide([known, visitorLocal, userOnly, participation, ...permitted, ...placeSteps(catalog, def, book, where)])
       : page
