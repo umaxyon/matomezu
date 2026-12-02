@@ -85,7 +85,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if done, ok := h.performed[p.Key]; ok && p.Key != "" {
+	if done, ok := h.performed.get(p.Key); ok && p.Key != "" {
 		h.ack(p, done)
 		return done, nil, nil
 	}
@@ -362,12 +362,7 @@ func (h *Hub) remember(key string, done Performed) {
 	if key == "" {
 		return
 	}
-	h.performed[key] = done
-	h.performedOrder = append(h.performedOrder, key)
-	if len(h.performedOrder) > performedKeys {
-		delete(h.performed, h.performedOrder[0])
-		h.performedOrder = h.performedOrder[1:]
-	}
+	h.performed.keep(key, done, performedKeys)
 }
 
 // actorOfHeld は、行う者を決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない

@@ -632,6 +632,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const sent: DoneAction = { action: id, args, ...(on ? { on } : {}), ids, lang: c.lang, now: c.now, today: c.today }
     const answer = catalog.actions.get(id)?.bulk === "alone" ? sendAlone(sent) : joinBulk(sent)
     const next: Partial<MatomezuState> = {}
+    // 書き込んだあとのレコード（道具を比べるときに読ませる）
+    const recordsNow = done.records ? withRecords(getState().records, done.records) : getState().records
     if (done.changes) {
       const tables = withChanges({ pages, folders }, done.changes)
       // アクションが自分で変えた分（フォローステップがバックヤードの中に行った分は画面の履歴に入れず、それが上書きした、まだ見ていない変更は捨てる。unseen.ts の addForeign と同じ）
@@ -646,7 +648,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       const irreversible = irreversibleRowsIn(catalog, rowChangesOf({ pages, folders }, done.changes)).length > 0
       if (irreversible) opened().irreversible = true
       if (target === "library" || target === "settings") {
-        next.window = followLibraryIn(window, catalog, { books: both.books, ...tables }, { books, pages, folders })
+        next.window = followLibraryIn(window, catalog, { books: both.books, ...tables }, recordsNow, {
+          books,
+          pages,
+          folders,
+        })
         // 画面の履歴に入れないアクション（戻す・やり直す・ゴミ箱から消すなど）と、戻せないタイプの物を作る・消す変わりが消した物は、
         // その前の値を画面の履歴の段に残さないので捨てる。
         // 設定が対象のアクションが変える書庫（言語を初めて選んで付けた番号）も、常駐が書庫を整えるときと同じく、画面の履歴に入れない
@@ -670,7 +676,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         else if (Object.keys(changesByCause({ pages, folders }, tables, done.changes)).length > 0)
           dropOverwritten({ pages, folders }, tables)
         // 変わったブック（参照エントリを同じ書き込みで外したほかのブックも）・ブックの外のページと、参照エントリが指す先に、全部のステージを合わせる
-        next.window = followLibraryIn(window, catalog, { books: both.books, ...tables }, { books, pages, folders })
+        next.window = followLibraryIn(window, catalog, { books: both.books, ...tables }, recordsNow, {
+          books,
+          pages,
+          folders,
+        })
       }
     }
     if (done.settings) {
@@ -678,7 +688,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       next.lang = langOf(catalog, done.settings, fallback)
     }
     if (done.annotations) next.annotations = withAnnotations(annotations, done.annotations)
-    if (done.records) next.records = withRecords(getState().records, done.records)
+    if (done.records) next.records = recordsNow
     if (done.counters) next.counters = withCounters(getState().counters, done.counters)
     return { ok: true, result: done.result, next, answer }
   }
@@ -1474,7 +1484,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ...(books === now.books ? {} : { books }),
         ...(tables.pages === now.pages && tables.folders === now.folders
           ? {}
-          : { window: followLibraryIn(now.window, catalog, { books, ...tables }, now) }),
+          : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
         ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
         ...(annotations === now.annotations ? {} : { annotations }),
         ...(records === now.records ? {} : { records }),

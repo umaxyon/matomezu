@@ -311,6 +311,8 @@ const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
   // 名前（モジュール:名前）→ 何を隠しているか
   "store/commands/def:tryPerformOf":
     "コマンドに渡した操作の中の、行わずに確かめる操作（base の元に戻す・やり直すだけに渡す）",
+  "store/commands/def:recordSourceOf":
+    "コマンドの文脈の、窓のレコード（道具を使えるかの問いに、レコードを読む認可ステップへ渡す。base の道具を替えるコマンドだけに渡す）",
   "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
   "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
 }
@@ -541,11 +543,14 @@ test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・scree
 // ホストどうしの入口は、ペアリングしたホストだけを通す（peer.Pinned）か、鍵を知らない相手も通す（peer.Unpinned）。Unpinned はペアリングの頼みの口 1 つだけ
 test("Go のホストどうしの入口（hosts_routes.go の mux.Handle）は、peer.Pinned か peer.Unpinned で包み、Unpinned はペアリングの頼みの口だけ", () => {
   const text = readFileSync(join(ROOT, "internal/server/hosts_routes.go"), "utf8")
-  const routes = [...text.matchAll(/mux\.Handle(?:Func)?\("([^"]*)",\s*(.*)$/gm)].map(m => ({
-    path: m[1]!,
+  // 口の道は "GET "+peer.HelloPath のように、メソッドと peer の定数（internal/peer/paths.go）を足して書く
+  const routes = [...text.matchAll(/mux\.Handle(?:Func)?\(("[^"]*"(?:\s*\+\s*peer\.\w+)?),\s*(.*)$/gm)].map(m => ({
+    path: m[1]!.replace(/\s/g, ""),
     handler: m[2]!,
   }))
   expect(routes.length).toBeGreaterThan(0)
+  // 道の書き方が上の形から外れた口も、見張りから黙って漏れないようにする
+  expect(routes.length).toBe([...text.matchAll(/mux\.Handle(?:Func)?\(/g)].length)
   expect(routes.filter(r => !/^peer\.(Pinned|Unpinned)\(/.test(r.handler)).map(r => r.path)).toEqual([])
-  expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual(["POST /peer/v1/pairing"])
+  expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual([`"POST"+peer.PairingPath`])
 })

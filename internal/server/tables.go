@@ -486,14 +486,7 @@ func (h *Hub) entryPuts(changed map[string]json.RawMessage, gone []string) []sto
 	return puts
 }
 
-// Tables は、全部のページとフォルダ（版つき。ゴミ箱の中の分も。id の順）
-func (h *Hub) Tables() ([]storage.Page, []storage.Folder) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.tables()
-}
-
-// ScreenRows は、窓が読む全部のページとフォルダ（Tables と同じ）と、そのときの読めないブック（unreadableBooks）を、ずれない組で返す。
+// ScreenRows は、窓が読む全部のページとフォルダ（tables と同じ）と、そのときの読めないブック（unreadableBooks）を、ずれない組で返す。
 // client が知っている窓なら、その窓が中身を持たないページをページメタだけにする（hold.go。名乗りと同じ排他で決める）。
 // client が空か知らない窓なら、全部を中身ごと
 func (h *Hub) ScreenRows(client string) ([]storage.Page, []storage.Folder, []map[string]any) {

@@ -34,7 +34,7 @@ type hostQueues struct {
 	retryFirst, retryMax time.Duration
 }
 
-// 届かなかった結果の理由（届かなかった結果の先へ渡す物は、このどれか）
+// 断りの理由のうち、ほかのホストとのやり取りと AI 間メッセージで使う物（届かなかった結果の先へ渡す物は、このどれか）
 const (
 	reasonNotAccepted = "not-accepted" // 受けるホストの利用者が、そのホストのプラグインメッセージを許可していない
 	reasonRefused     = "refused"
@@ -162,7 +162,7 @@ func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
 	host := env.From.Host
 	r, label, ok := e.peers.pairedRecord(host)
 	if !ok {
-		return MessageSent{Reason: "refused", Detail: "this host is not paired with the host that sent the payload"}
+		return MessageSent{Reason: reasonRefused, Detail: "this host is not paired with the host that sent the payload"}
 	}
 	if r.ReceiverPayloads != receiverPayloadsAccepted && !h.unattendedReceiver(env) {
 		return MessageSent{Reason: reasonNotAccepted, Detail: "the user of the receiving host does not take payloads to plugins from host " + label}
@@ -321,7 +321,7 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	}
 	c, base, ok := h.peerTarget(e, hostID)
 	if !ok {
-		return MessageSent{Reason: "unreachable", Detail: "where host " + label + " listens is not known yet; the reply was not sent"}
+		return MessageSent{Reason: reasonUnreachable, Detail: "where host " + label + " listens is not known yet; the reply was not sent"}
 	}
 	env := Envelope{
 		ID:        newEnvelopeID(),
@@ -333,10 +333,10 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 		InReplyTo: req.ReplyTo,
 	}
 	if len(mustJSON(env)) > envelopeBodyMax {
-		return MessageSent{Reason: "refused", Detail: "the reply is too large to send to host " + label}
+		return MessageSent{Reason: reasonRefused, Detail: "the reply is too large to send to host " + label}
 	}
 	sent, _ := h.carryEnvelope(e, c, hostID, label, base, env)
-	if sent.Reason == "no-answer" {
+	if sent.Reason == reasonNoAnswer {
 		sent.Detail += ", so do not send it again before you hear from that host"
 	}
 	return sent
@@ -350,7 +350,7 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 	r := pendingReceive{envelope: env.ID, args: env.Args, pairedHost: host, inReplyTo: env.InReplyTo,
 		from: engine.PayloadSender{Kind: "ai", Workroom: env.From.Workroom, HostID: host}}
 	h.mu.Lock()
-	if done, ok := h.performed[receiveKey("envelope", r)]; ok {
+	if done, ok := h.performed.get(receiveKey("envelope", r)); ok {
 		h.mu.Unlock()
 		return replySent(done)
 	}

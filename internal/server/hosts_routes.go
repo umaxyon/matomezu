@@ -11,17 +11,17 @@ import (
 
 func (h *Hub) hostsHandler(proto int) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("POST /peer/v1/pairing", peer.Unpinned(proto, h.pairing)) // peer.PairingPath
-	mux.Handle("GET /peer/v1/hello", peer.Pinned(proto, h.pairedHostOrWait, h.peerHello))
-	mux.Handle("POST /peer/v1/hello", peer.Pinned(proto, h.pairedHostOrWait, h.peerHelloChanged))
-	mux.Handle("GET /peer/v1/avatar", peer.Pinned(proto, h.pairedHostOrWait, h.peerAvatar))
-	mux.Handle("GET /peer/v1/assets/{id}", peer.Pinned(proto, h.pairedHostOrWait, h.peerAsset))
-	mux.Handle("POST /peer/v1/reverse", peer.Pinned(proto, h.pairedHostOrWait, h.peerReverse)) // peer.ReversePath
-	mux.Handle("POST /peer/v1/unpair", peer.Pinned(proto, h.pairedHostOrWait, h.peerUnpair))
-	mux.Handle("POST /peer/v1/message", peer.Pinned(proto, h.pairedHostOrWait, h.peerMessage))
-	mux.Handle("POST /peer/v1/workrooms", peer.Pinned(proto, h.pairedHostOrWait, h.peerRoomsPost))
-	mux.Handle("GET /peer/v1/workrooms", peer.Pinned(proto, h.pairedHostOrWait, h.peerRoomsGet))
-	mux.Handle("POST /peer/v1/plugins", peer.Pinned(proto, h.pairedHostOrWait, h.peerPluginsPost))
-	mux.Handle("GET /peer/v1/plugins", peer.Pinned(proto, h.pairedHostOrWait, h.peerPluginsGet))
+	mux.Handle("POST "+peer.PairingPath, peer.Unpinned(proto, h.pairing))
+	mux.Handle("GET "+peer.HelloPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerHello))
+	mux.Handle("POST "+peer.HelloPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerHelloChanged))
+	mux.Handle("GET "+peer.AvatarPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerAvatar))
+	mux.Handle("GET "+peer.AssetsPath+"{id}", peer.Pinned(proto, h.pairedHostOrWait, h.peerAsset))
+	mux.Handle("POST "+peer.ReversePath, peer.Pinned(proto, h.pairedHostOrWait, h.peerReverse))
+	mux.Handle("POST "+peer.UnpairPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerUnpair))
+	mux.Handle("POST "+peer.MessagePath, peer.Pinned(proto, h.pairedHostOrWait, h.peerMessage))
+	mux.Handle("POST "+peer.WorkroomsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerRoomsPost))
+	mux.Handle("GET "+peer.WorkroomsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerRoomsGet))
+	mux.Handle("POST "+peer.PluginsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerPluginsPost))
+	mux.Handle("GET "+peer.PluginsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerPluginsGet))
 	return mux
 }

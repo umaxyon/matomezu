@@ -78,9 +78,13 @@ test("ページタブの＋でディレクトリ構成図を選ぶとダイア�
   expect(rowNames()).toEqual(["proj"])
 })
 
-test("道具の組は鉛筆とハンド（初めは鉛筆）", () => {
+test("道具の組は鉛筆・ハンド・鳥（初めは鉛筆）", () => {
   const { store } = setup()
-  expect(toolsIn(store.catalog.core, "@matomezu/dir:dir")).toEqual(["@matomezu/dir:pencil", "@matomezu/base:hand"])
+  expect(toolsIn(store.catalog.core, "@matomezu/dir:dir")).toEqual([
+    "@matomezu/dir:pencil",
+    "@matomezu/base:hand",
+    "@matomezu/base:bird",
+  ])
 })
 
 test("行を上から並べ、中身のあるフォルダには ▸・▾ を出す。押すと閉じて中身の行を隠し、データに残す。ハンドでも押せる", () => {
@@ -284,7 +288,7 @@ test("行の右クリックでその行を選んでメニューを開く。並�
     within(screen.getByRole("menu"))
       .getAllByRole("menuitem")
       .map(m => m.textContent)
-  expect(items()).toEqual(["設定…", "昇順で並べる", "降順で並べる", "削除Delete", "AIに伝える"])
+  expect(items()).toEqual(["設定…", "昇順で並べる", "降順で並べる", "削除Delete"])
   fireEvent.keyDown(window, { key: "Escape" })
   fireEvent.contextMenu(row(ids.a))
   expect(items()).not.toContain("昇順で並べる")

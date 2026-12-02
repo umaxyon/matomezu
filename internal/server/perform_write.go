@@ -377,13 +377,3 @@ func (h *Hub) checkBook(id string) {
 	}
 	h.recordWarnings([]string{id}, found)
 }
-
-func compareStrings(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
-}

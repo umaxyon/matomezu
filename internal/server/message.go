@@ -135,18 +135,18 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	}
 	fromUser := fromHost == nil && (actor == nil || actor.Kind != "ai")
 	if fromUser && !sc.byWindow {
-		return nil, nil, &Performed{OK: false, Reason: "refused", Detail: "only the user on a screen or an AI whose request to join was accepted sends payloads"}
+		return nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: "only the user on a screen or an AI whose request to join was accepted sends payloads"}
 	}
 	if fromHost == nil && !fromUser && actor.Workroom == "" {
 		return nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
 	}
 	records, err := h.participantsHeld()
 	if err != nil {
-		return nil, nil, &Performed{OK: false, Reason: "refused", Detail: err.Error()}
+		return nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}
 	}
 	rooms, err := h.workroomsHeld()
 	if err != nil {
-		return nil, nil, &Performed{OK: false, Reason: "refused", Detail: err.Error()}
+		return nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}
 	}
 	occupant := h.occupants(records)
 	from, fromRoom, asUser := "", "", true
@@ -196,7 +196,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 				over = receivesMaxDetail(m.To.Receiver)
 			}
 			if over != "" {
-				if refused := unsent(Performed{OK: false, Reason: "hop-limit", Detail: over}); refused != nil {
+				if refused := unsent(Performed{OK: false, Reason: reasonHopLimit, Detail: over}); refused != nil {
 					return nil, nil, refused
 				}
 				continue
@@ -235,7 +235,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		room := roomIDByName(rooms, m.To.Workroom)
 		to := occupant[room]
 		if room == "" || (room == fromRoom && !sc.inReceiver) || to == "" || (m.To.Participant != "" && m.To.Participant != to) {
-			if refused := unsent(Performed{OK: false, Reason: "no-recipient", Detail: "no other AI has joined the workroom " + m.To.Workroom + " now, so the payload to it cannot be sent; nothing was changed"}); refused != nil {
+			if refused := unsent(Performed{OK: false, Reason: reasonNoRecipient, Detail: "no other AI has joined the workroom " + m.To.Workroom + " now, so the payload to it cannot be sent; nothing was changed"}); refused != nil {
 				return nil, nil, refused
 			}
 			continue
@@ -260,7 +260,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		if !fromUser && !d.unrallied && h.rallyOver(d, ahead[to]) {
 			h.rallyStop(d)
 			_, limit := rallyOf(d)
-			if refused := unsent(Performed{OK: false, Reason: "rally-limit", Detail: rallyStoppedDetail(m.To.Workroom, limit) + "; nothing was changed"}); refused != nil {
+			if refused := unsent(Performed{OK: false, Reason: reasonRallyLimit, Detail: rallyStoppedDetail(m.To.Workroom, limit) + "; nothing was changed"}); refused != nil {
 				return nil, nil, refused
 			}
 			continue
@@ -390,18 +390,10 @@ func (h *Hub) senderHeld(records []participantRecord, occupant map[string]string
 
 // markSeenHeld は、封筒の id を入れた物として覚え（seenEnvelopesMax 件まで。古い物から忘れる）、初めて見た id なら真を返す（h.mu を持って呼ぶ）
 func (h *Hub) markSeenHeld(id string) bool {
-	if h.seenEnvelopes == nil {
-		h.seenEnvelopes = map[string]bool{}
-	}
-	if h.seenEnvelopes[id] {
+	if _, seen := h.seenEnvelopes.get(id); seen {
 		return false
 	}
-	h.seenEnvelopes[id] = true
-	h.seenOrder = append(h.seenOrder, id)
-	if len(h.seenOrder) > seenEnvelopesMax {
-		delete(h.seenEnvelopes, h.seenOrder[0])
-		h.seenOrder = h.seenOrder[1:]
-	}
+	h.seenEnvelopes.keep(id, struct{}{}, seenEnvelopesMax)
 	return true
 }
 
@@ -409,7 +401,7 @@ func (h *Hub) markSeenHeld(id string) bool {
 // AI ラリーの上限を超える物は入れずに偽を返す（rally.go）（h.mu を持って呼ぶ）
 func (h *Hub) deliver(d delivery) bool {
 	e := d.envelope
-	if h.seenEnvelopes[e.ID] {
+	if _, seen := h.seenEnvelopes.get(e.ID); seen {
 		return true
 	}
 	if d.fromUser {
@@ -525,9 +517,12 @@ func (h *Hub) deliverHost(e hostEnvelope) {
 	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: hostLine(e.text)})
 }
 
+// noticeHead は、matomezu が AI に届ける文の頭（起こす知らせ・常駐メッセージ・キャンセルの知らせ・リフレッシュリクエストの文など）
+const noticeHead = "matomezu: "
+
 // hostLine は、常駐メッセージの届く 1 行。本文は JSON の文字列にして包む（本文の中の偽の知らせの行と見分けるため。本文はプラグインが書く）
 func hostLine(text string) string {
-	return "matomezu: " + quote(text)
+	return noticeHead + quote(text)
 }
 
 // noRecipientDetail は、名前 name のワークルームに AI がいないときの断りの句: このホストの送れる先 open（最近の数件と残りの数）と、
