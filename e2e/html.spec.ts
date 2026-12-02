@@ -3,6 +3,7 @@
 // 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出る
 import { testBook, testPage } from "../test/lineup"
 import { BOOK_SCREEN_URL, expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { afterFrames } from "./helpers/frames"
 import { noteText, tellStand } from "./helpers/note"
 import { switchTool } from "./helpers/tool-picker"
 
@@ -171,4 +172,22 @@ test("枠の中で押したキーも効く: Mod+F で検索を開き、当たり
   await page.mouse.move(box.x + 100, Math.max(box.y, 0) + 200)
   await page.mouse.wheel(0, 600)
   await expect.poll(async () => (await iframe.boundingBox())!.y).toBeLessThan(top - 300)
+})
+
+test("枠の中のリンクを引いても、HTML のドラッグを始めない", { tag: "@chromium" }, async ({ page }) => {
+  await page.goto(BOOK_SCREEN_URL)
+  const link = frameOf(page).getByRole("link", { name: "外へ" })
+  await expect(link).toBeVisible()
+  const from = (await link.boundingBox())!
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.setInterceptDrags", { enabled: true })
+  let dragged = 0
+  cdp.on("Input.dragIntercepted", () => {
+    dragged++
+  })
+  const at = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+  await dragSelect(page, at, { x: at.x + 60, y: at.y + 60 })
+  await afterFrames(page)
+  expect(dragged).toBe(0)
+  await cdp.detach()
 })
