@@ -42,6 +42,9 @@ type heldQueue struct {
 // heldDrop は、未配達のメッセージを捨てる理由
 type heldDrop struct{ reason, detail string }
 
+// settingOff は、利用者が「ほかのホストとつなぐ」を切にしているので運べないと AI に言う文
+const settingOff = "this host does not connect to other hosts now (the user's setting is off)"
+
 // heldMessage は、未配達のメッセージ 1 通と、持ち始めた時刻
 type heldMessage struct {
 	d      delivery
@@ -52,7 +55,7 @@ type heldMessage struct {
 // 届かず、あとで通り得るなら、未配達のメッセージとして持つ。そのホストに持っている物があれば、運ばずに後ろに並べる（h.mu を持たずに呼ぶ）
 func (h *Hub) carryOrHold(e *hostEntrance, d delivery, now time.Time) MessageSent {
 	if !h.HostStatus().Open {
-		return MessageSent{Reason: "host-closed", Detail: "this host does not connect to other hosts now (the user's setting is off)"}
+		return MessageSent{Reason: "host-closed", Detail: settingOff}
 	}
 	if sent, added := h.addHeldMessage(d, now, true); added {
 		return sent

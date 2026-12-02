@@ -55,6 +55,8 @@ type fakeWSLProxy struct {
 	listened  func(k int) string                  // 待ち始める k 回目（立て直しを通して 1 から）の失敗（"" なら待つ）
 	taken     func(port int) bool                 // Windows でほかに使われているポートか（nil なら全部空いている）
 	after     []string                            // 待ち始めたあとに返す行
+	// stuck は、立てた回数 n の物が、版だけ答えてあとの頼みに答えず、標準入力を閉じても終わらないか（WSL の側の中継が、Windows の側が消えても残ったとき。Kill で終わる）
+	stuck func(n int) bool
 	fw        *fakeFirewall
 	dropAllow atomic.Bool // 次の許可の頼みで、規則を作ってから答えずに終わる（UAC の途中で終わった代わり）
 	start     chan peer.WSLProxyStart
@@ -102,6 +104,10 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 			if end {
 				_ = outW.Close()
 			}
+			if f.stuck != nil && f.stuck(n) {
+				_, _ = io.Copy(io.Discard, inR)
+				return
+			}
 			go func() {
 				select {
 				case <-f.end:
@@ -136,7 +142,7 @@ func (f *fakeWSLProxy) launch() (peer.WSLProxyProcess, error) {
 		_ = outW.Close()
 		f.stopped <- struct{}{}
 	}()
-	return peer.WSLProxyProcess{Stdin: inW, Stdout: outR}, nil
+	return peer.WSLProxyProcess{Stdin: inW, Stdout: outR, Kill: func() { _ = outW.Close() }}, nil
 }
 
 func (f *fakeWSLProxy) answerListen(l proxyListen, write func(string)) {
@@ -554,6 +560,26 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	if err := h.RestartWSLProxy(); err == nil {
 		t.Fatal("a running WSL proxy was started again")
 	}
+}
+
+// 版を確かめ合ったあとで WSLプロキシが答えなくなり、終わりも来なければ、規則を読む頼みの時限で終わらせて立て直し、入口を開く（M-0362）
+func TestAWSLProxyThatDoesNotAnswerIsStartedAgain(t *testing.T) {
+	serial(t, "WSLプロキシの立て直しの間と答えの時限（パッケージの変数）を替える")
+	crossesHosts(t)
+	quickRestarts(t, 20*time.Millisecond)
+	was := peer.WSLProxyAnswerWait
+	peer.WSLProxyAnswerWait = 200 * time.Millisecond
+	cleanup(t, func() { peer.WSLProxyAnswerWait = was })
+	f := newFakeWSLProxy()
+	f.stuck = func(n int) bool { return n == 1 }
+	h := connectWSLHost(t, f)
+	f.started(t)
+	f.started(t) // 1 回目が答えず、時限で終わらせて立て直した
+	waitHost(t, h, func(s HostStatus) bool { return s.Firewall == firewall.Absent })
+	if err := h.SetFirewall(true); err != nil {
+		t.Fatal(err)
+	}
+	waitHost(t, h, func(s HostStatus) bool { return s.Open })
 }
 
 // Windows でポートが使われていたら、［別のポートにする］で規則を Windows でも空いている番号へ付け替え（UAC 1 回）、WSL の入口ごと別の番号で開き直して、
