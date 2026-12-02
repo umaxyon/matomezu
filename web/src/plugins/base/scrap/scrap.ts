@@ -74,6 +74,14 @@ export const SCRAP = kit.defineSubject({
   aiBrief: s => `${s.page} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
 })
 
+// スクラップトレイ: 書庫ホームのシステムフォルダ。中には物を置かず、書庫の画面で開くと、中身の代わりにスクラップ（SCRAP）のサムネイルを並べる
+export const SCRAP_TRAY = kit.defineSystemFolder({
+  id: "scrap-tray",
+  title: "Scrap tray",
+  holdsNothing: true,
+  aiDescription: `The scrap tray: the user's screen shows in it the scraps the user cut out of pages. Nothing can be put in it, and read_folder answers it empty: read the scraps with read_records (kind ${SCRAP.id}).`,
+})
+
 // スクラップを切り抜いてスクラップトレイに入れる。指すページがあるかは確かめない（描くときに無ければ、無いと見せる）
 export const SCRAP_CUT = kit.defineAction({
   id: "scrap-cut",

@@ -56,7 +56,7 @@ import {
   ENTRY_RESTORE,
   ENTRY_TRASH,
   FOLDER_CREATE,
-  IN_WORKROOMS,
+  HOLDS_NOTHING,
   LIBRARY_APPEARANCE,
   LIBRARY_BOOK_NEW,
   LIBRARY_CHOOSE_CANCEL,
@@ -296,6 +296,7 @@ import {
   SCRAP_FRAME_CHECK,
   SCRAP_OPEN_ORIGINAL,
   SCRAP_REMOVE,
+  SCRAP_TRAY,
 } from "./scrap"
 import {
   type SEARCH_AT_STATE,
@@ -751,13 +752,13 @@ export const BASE = defineBuiltin(
       LOCK,
       WORKER_BOOK,
       WORKER_PAGE_TITLE,
-      IN_WORKROOMS,
+      HOLDS_NOTHING,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
       RECIPIENT_PRESENT,
     ],
     annotations: [NOTE, MARK],
-    systemFolders: [DOCUMENTS, WORKROOMS],
+    systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
     backyards: [TICKETS_HISTORY],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
@@ -1101,7 +1102,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
-    "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
+    "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE
@@ -1110,6 +1111,7 @@ declare module "../../core/catalog" {
   interface SystemFolderTable {
     "@matomezu/base:documents": typeof DOCUMENTS
     "@matomezu/base:workrooms": typeof WORKROOMS
+    "@matomezu/base:scrap-tray": typeof SCRAP_TRAY
   }
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY

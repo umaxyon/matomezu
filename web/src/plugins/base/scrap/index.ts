@@ -89,6 +89,7 @@ export {
   SCRAP_REMOVE,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
+  SCRAP_TRAY,
   type Scrap,
   ScrapSchema,
   scrapAreaRange,
