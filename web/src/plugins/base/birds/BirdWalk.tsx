@@ -8,6 +8,7 @@ import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef,
 import type { Point } from "../../../core/geom"
 import { NOT_AWAY, useStandAway, useStandShape } from "../stand/anchors"
 import { STAND_MARGIN } from "../stand/stand-place"
+import { reducedMotion } from "../utils/reduced-motion"
 import type { Bird } from "."
 import styles from "./BirdWalk.module.css"
 import {
@@ -257,6 +258,6 @@ function offscreen(el: HTMLElement, land: Point | null): Point {
 }
 
 function useReducedMotion(): boolean {
-  const [reduced] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false)
+  const [reduced] = useState(reducedMotion)
   return reduced
 }

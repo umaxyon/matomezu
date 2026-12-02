@@ -10,7 +10,8 @@ import type { MessageKey } from "../i18n/i18n"
 import type { ItemPage } from "../placed"
 import type { RecordReader } from "../record-source"
 import type { Book, BookMeta } from "../schema/book"
-import type { ActionDef, EntryWhere, Where } from "./action"
+import type { ActionDef } from "./action"
+import type { EntryWhere, Where } from "./permission-scope"
 import type { SubjectDef } from "./subject"
 
 // ページで問う（行う前）: ページ・アノテーションが対象のアクションを、宛先のページ page（ページメタ。ページの中身は入らない）に行ってよいか。書庫が対象のアクションが、ブックの外のエントリ（ページ）を変えるときと、

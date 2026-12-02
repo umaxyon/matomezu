@@ -12,11 +12,12 @@ import type {
   WidgetId,
   WidgetTable,
 } from "../core/catalog"
-import { type Problem, problem } from "../core/errors"
+import { matomezuError, type Problem, problem } from "../core/errors"
 import { splitId } from "../core/names"
 import { type Warning, warning } from "../core/warnings"
 import type { CommandArgs } from "../store/commands"
 import type { Plugin } from "../store/plugin"
+import type { UiCatalog } from "./plugin"
 
 // 置けるスロットと、描くコンポーネント。置けるスロットは、どれも同じ値（props）を渡すものだけにする。
 // スロットとメニューを開けるのはウィジェットとプレゼンテーションのビューだけで、コンポーネントの中で描くスロット（<Slot>）とメニュー（useMenu）、
@@ -234,6 +235,23 @@ export function skipAbsent(
     anchorMenu,
   } as LayoutDef
   return { layout: warnings.length > 0 ? skipped : layout, warnings }
+}
+
+// 画面に出す UI マッピング: 持ち主のプラグインが組み込まれていない物を除き（warning W010）、残りを確かめる。食い違いがあれば投げる（E210）
+export function shownLayout(
+  layout: LayoutDef,
+  plugins: readonly Plugin[],
+  ui: UiCatalog,
+): { layout: LayoutDef; warnings: Warning[] } {
+  const skipped = skipAbsent(layout, new Set(plugins.map(p => p.id)))
+  const commands = new Set(plugins.flatMap(p => (p.commands ?? []).map(c => c.id)))
+  const named = {
+    screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
+    screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
+  }
+  const problems = checkLayout(skipped.layout, ui, commands, named)
+  if (problems.length > 0) throw matomezuError(problem("E210", { layout: layout.id, count: problems.length }), problems)
+  return skipped
 }
 
 export const menuCommands = (item: MenuItem): readonly MenuCommandId[] =>

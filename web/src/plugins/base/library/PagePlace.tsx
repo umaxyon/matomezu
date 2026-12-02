@@ -3,7 +3,7 @@
 // 入り切らなければ頭の側を省き、入っているフォルダの名前は残す。乗せると全部を出す。
 // ブックとブックの外のバインダには出さない（名前の枠の中の book-place が置き場所を開く）。書庫の上に置き場所の無い物と、何も開いていないステージにも出さない
 import { useShallow } from "zustand/react/shallow"
-import { namingOf } from "../../../core/entries"
+import { namingOf } from "../../../core/entry-titles"
 import { NO_PAGE } from "../../../core/stage"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { useCommand } from "../../../ui/commands"
@@ -17,7 +17,7 @@ import { OneLineText } from "../text/OneLineText"
 import { FolderIcon } from "../utils/folder-icons"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { useNameOf, useWorkdesks } from "./hooks"
-import { entryPlaceOf, folderTitleOf, NO_LIBRARY_PLACE } from "./library-rows"
+import { entryPlaceOf, folderTitleOf, NO_LIBRARY_PLACE } from "./open-target"
 import styles from "./PagePlace.module.css"
 import { LIBRARY_PLACE_OPEN } from "./screen"
 

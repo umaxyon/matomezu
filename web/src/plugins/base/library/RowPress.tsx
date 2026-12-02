@@ -15,7 +15,8 @@ import { useBookOpenChoice } from "../window/useBookOpenChoice"
 import { useScreenSplit } from "../window/useScreenSplit"
 import { LIBRARY_CHOOSE_PLACE } from "./commands"
 import { useChooseOf, useWorkdesks } from "./hooks"
-import { type BookOpened, bookOpenedFrom, type LibraryRow } from "./library-rows"
+import type { LibraryRow } from "./library-rows"
+import { type BookOpened, bookOpenedFrom } from "./open-target"
 import { LIBRARY_SCREEN } from "./screen"
 
 // 書庫の行 row を開くと出すブックとページ（bookOpenedFrom）と、ブックスクリーンと上下に並んでいるか（beside）。

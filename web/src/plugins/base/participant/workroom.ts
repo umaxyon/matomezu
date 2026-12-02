@@ -80,3 +80,51 @@ export const nameInUse = (rooms: readonly Workroom[], name: string): Workroom | 
   const trimmed = name.trim()
   return trimmed === "" ? undefined : rooms.find(r => r.name === trimmed)
 }
+
+// 受け入れのダイアログの選び方: new は新しく始める、takeover は引き継げるワークルームを一覧から選ぶ
+export type JoinMode = "new" | "takeover"
+
+// 受け入れのダイアログで OK を押したときに行う事: 引き継ぐワークルーム confirm を最後に確かめる（discardable なら、消して新しく始めるも選べる）か、
+// 新しく始める（START_NEW）か、何もしない（NO_SUBMIT。一覧から選んでいない）
+export const START_NEW = "start-new"
+export const NO_SUBMIT = "none"
+type JoinSubmit = { confirm: Workroom; discardable: boolean } | typeof START_NEW | typeof NO_SUBMIT
+
+// 受け入れのダイアログの判断: 選び方 mode・全部のワークルーム rooms・引き継げるワークルーム quiet・入れた名前 name・一覧で選んだワークルーム chosen と、
+// 新しく始める・引き継ぐ受け入れを行えるか（allowedNew・allowedAccept）から、
+// 名前が生きている参加者のワークルームに使われているか inUse・名前が引き継げるワークルームと同じならそのワークルーム sameQuiet・OK を押せるか ready・OK で行う事 submit
+interface JoinChoice {
+  inUse: boolean
+  sameQuiet: Workroom | undefined
+  ready: boolean
+  submit: JoinSubmit
+}
+export function joinChoice(input: {
+  mode: JoinMode
+  rooms: readonly Workroom[]
+  quiet: readonly Workroom[]
+  name: string
+  chosen: Workroom | undefined
+  allowedNew: boolean
+  allowedAccept: boolean
+}): JoinChoice {
+  const { mode, rooms, quiet, name, chosen, allowedNew, allowedAccept } = input
+  const trimmed = name.trim()
+  const sameName = nameInUse(rooms, name)
+  const quietSame = sameName !== undefined && quiet.some(r => r.id === sameName.id)
+  const inUse = sameName !== undefined && !quietSame
+  const sameQuiet = quietSame ? sameName : undefined
+  if (mode === "takeover")
+    return {
+      inUse,
+      sameQuiet,
+      ready: chosen !== undefined && allowedAccept,
+      submit: chosen ? { confirm: chosen, discardable: false } : NO_SUBMIT,
+    }
+  return {
+    inUse,
+    sameQuiet,
+    ready: trimmed !== "" && !inUse && allowedNew,
+    submit: sameQuiet ? { confirm: sameQuiet, discardable: true } : START_NEW,
+  }
+}

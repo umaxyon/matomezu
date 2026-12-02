@@ -1,5 +1,6 @@
 // base の見た目: 機能ごとのフォルダのダイアログ・ウィジェット・メニューのアイコンを集める。
 // 末尾で、骨組みが描くスロット・ウィジェット・メニューを core/catalog.ts に書き足す
+import "./motion/ui" // 画面の動きの長さを窓の全体に置く（全体に効く指定）
 import "./scrollbar/ui" // 窓の中の全部のスクロールバーを細くする（全体に効く指定）
 import type { Point } from "../../core/geom"
 import { definePluginUi } from "../../ui/plugin"
@@ -170,6 +171,7 @@ export {
   NO_THEME,
   type Swatches,
   useAligns,
+  useDialogPreview,
   useOutermostOf,
   usePageTheme,
   usePageThemes,

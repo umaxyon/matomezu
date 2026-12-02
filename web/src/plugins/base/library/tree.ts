@@ -1,0 +1,154 @@
+// 書庫の画面のツリー: ツリーに出ている行・中を出せる行・今いる行・Tab で止まる行と、開いているフォルダ・パンくず・行へ移ったときの書庫の画面の値
+
+import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
+import { foldersOver, inTrash } from "../../../core/folders-tree"
+import type { Workdesk } from "../participant/workdesks"
+import { entriesIn } from "../utils/entries-in"
+import { childrenOf, deskHolds } from "./library-rows"
+import {
+  deskBookRowId,
+  deskPathOf,
+  deskPlaceOf,
+  deskRowId,
+  GONE,
+  isDeskRow,
+  realOf,
+  workroomsFolderOf,
+} from "./workdesk-rows"
+
+// 書庫の画面で開いているフォルダ: 値 folder のフォルダが在ればそれ、無ければ書庫ホーム。ゴミ箱の中のフォルダは開けないので、ゴミ箱。
+// 読めない物のフォルダは、書庫の表に無くても開ける（ツリーに出していなくても、ツリーの下の「⚠ 読めない物」から開く）
+// 作業机とその下の行は、その行が今在れば、それ。無くなっていれば、残っている一番近い上の行（作業机も無ければ、ワークルームのフォルダ）
+export const openedFolderOf = (folders: Folders, folder: string, desks: readonly Workdesk[]): string =>
+  isDeskRow(folder)
+    ? openedDeskRow(folders, folder, desks)
+    : folder === UNREADABLE_ID
+      ? UNREADABLE_ID
+      : !folders[folder]
+        ? HOME_ID
+        : inTrash(folders, folder)
+          ? TRASH_ID
+          : folder
+
+function openedDeskRow(folders: Folders, folder: string, desks: readonly Workdesk[]): string {
+  const place = deskPlaceOf(desks, folders, folder)
+  if (place === undefined || place === GONE) return workroomsFolderOf(folders) ?? HOME_ID
+  if (deskHolds(folders, place)) return place.id
+  return place.at === "entry" ? deskBookRowId(place.desk.room) : deskRowId(place.desk.room)
+}
+
+// ツリーで中を出しているフォルダ: 値 unfolded が無ければ、書庫ホームだけ
+export const AT_FIRST: readonly string[] = [HOME_ID]
+
+// パンくず: 一番上（書庫ホームかゴミ箱）からフォルダ folder までの、フォルダの id の列
+// 作業机とその下の行なら、ワークルームのフォルダまでの道に、作業机からその行までを続ける
+export function pathTo(folders: Folders, folder: string, desks: readonly Workdesk[]): string[] {
+  const place = deskPlaceOf(desks, folders, folder)
+  const rooms = place === undefined ? undefined : workroomsFolderOf(folders)
+  if (place !== undefined && place !== GONE && rooms !== undefined)
+    return [...pathTo(folders, rooms, desks), ...deskPathOf(folders, place)]
+  return [
+    ...foldersOver(folders, folder)
+      .map(f => f.id)
+      .reverse(),
+    folder,
+  ]
+}
+
+// 書庫の画面が、中身を並べて見せているフォルダ: 中身の一覧で開いているフォルダ opened（ゴミ箱を開いていればゴミ箱）と、ツリーで中を出しているフォルダ
+// （unfolded のうち、上のフォルダが全部 unfolded に在る物。ゴミ箱の中は、ツリーに出さない）
+// 作業机とその下の行は、実の物の id で答える（実の物の無い行は答えない）
+export function shownFoldersOf(
+  folders: Folders,
+  opened: string,
+  unfolded: readonly string[],
+  desks: readonly Workdesk[],
+): string[] {
+  const open = new Set(unfolded)
+  const inTree = unfolded.filter(id =>
+    isDeskRow(id)
+      ? pathTo(folders, id, desks)
+          .slice(0, -1)
+          .every(f => open.has(f))
+      : id !== TRASH_ID && folders[id] !== undefined && foldersOver(folders, id).every(f => open.has(f.id)),
+  )
+  return [...new Set([opened, ...inTree].map(id => realOf(desks, folders, id)).filter(id => !isDeskRow(id)))]
+}
+
+// ツリーで中を出せる行か: 中へ入れる行で、ゴミ箱でない（ゴミ箱の中は、ツリーに出さない）。holds は、中へ入れる行か
+export const unfoldable = (id: string, holds: boolean): boolean => holds && id !== TRASH_ID && id !== UNREADABLE_ID
+
+// 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 中身の一覧に中身を出すフォルダ folder
+// （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道を、今の now に足した物。足す物が無ければ now のまま）
+export function arrivedAt(
+  folders: Folders,
+  row: { id: string; holder: string; holds: boolean },
+  now: readonly string[],
+  desks: readonly Workdesk[],
+): { folder: string; picked: string | undefined; unfolded: readonly string[] } {
+  const folder = row.holds ? row.id : row.holder
+  const over = row.holds ? pathTo(folders, folder, desks).slice(0, -1) : pathTo(folders, folder, desks)
+  const more = over.filter(id => !now.includes(id))
+  return {
+    folder,
+    picked: row.holds ? undefined : row.id,
+    unfolded: more.length === 0 ? now : [...now, ...more],
+  }
+}
+
+// ツリーに出ている行 1 つ: holder は行を持つフォルダ（一番上の行は、自分）、holds は中へ入れる行か（フォルダ・ブック・バインダで、表に在る物）、
+// unfolded は中を出しているか（中を出せない行: ページ・読めない物・ゴミ箱は NOT_UNFOLDABLE）
+export interface TreeRow {
+  id: string
+  holder: string
+  holds: boolean
+  unfolded: boolean | typeof NOT_UNFOLDABLE
+}
+export const NOT_UNFOLDABLE = "not-unfoldable"
+
+// ツリーの一番上に並ぶ行の id: 書庫ホームとゴミ箱と、読めない物のフォルダを出す設定 unreadableShown がオンなら読めない物のフォルダ
+const TOP_IDS: readonly string[] = [HOME_ID, TRASH_ID]
+const TOP_IDS_WITH_UNREADABLE: readonly string[] = [...TOP_IDS, UNREADABLE_ID]
+export const topIdsOf = (unreadableShown: boolean): readonly string[] =>
+  unreadableShown ? TOP_IDS_WITH_UNREADABLE : TOP_IDS
+
+// ツリーに出ている行（上から順）: 一番上の行（topIdsOf）と、中を出しているフォルダ unfolded の下の行
+// （ワークルームのフォルダの下は、作業机とその下の行。desks は作業机）
+export function treeRowsOf(
+  folders: Folders,
+  unfolded: readonly string[],
+  unreadableShown: boolean,
+  desks: readonly Workdesk[],
+): TreeRow[] {
+  const open = new Set(unfolded)
+  const under = (id: string, holder: string, holds: boolean): TreeRow[] => {
+    if (!unfoldable(id, holds)) return [{ id, holder, holds, unfolded: NOT_UNFOLDABLE }]
+    const shown = open.has(id)
+    if (!shown) return [{ id, holder, holds, unfolded: false }]
+    const projected = childrenOf(folders, id, desks)
+    const below = projected
+      ? projected.map(c => ({ id: c.id, holds: c.holds }))
+      : entriesIn(folders, id).map(r => ({ id: r.id, holds: r.kind !== "page" && folders[r.id] !== undefined }))
+    return [{ id, holder, holds, unfolded: true }, ...below.flatMap(c => under(c.id, id, c.holds))]
+  }
+  // 一番上の行は、表に行が無くても（何も入れた事のないゴミ箱）、中へ入れる
+  return topIdsOf(unreadableShown).flatMap(id => under(id, id, true))
+}
+
+// 行の並び ids のうち、Tab で止まる行: 止めたい行 want が並びに在ればそれ、無ければ fallback（言わなければ最初の行。並びが空なら undefined）
+export function tabStopOf(ids: readonly string[], want: string | undefined, fallback = ids[0]): string | undefined {
+  return want !== undefined && ids.includes(want) ? want : fallback
+}
+
+// ツリーで今いる行: 中へ入れない行（ページなど）を選んでいればその行、ほかは、中身の一覧に中身を出しているフォルダ opened
+export function treeCurrentOf(
+  folders: Folders,
+  opened: string,
+  picked: string | undefined,
+  desks: readonly Workdesk[],
+): string {
+  if (picked === undefined) return opened
+  const place = deskPlaceOf(desks, folders, picked)
+  const holds = place === undefined ? folders[picked] !== undefined : place !== GONE && deskHolds(folders, place)
+  return holds ? opened : picked
+}

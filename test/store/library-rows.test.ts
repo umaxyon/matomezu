@@ -1,7 +1,7 @@
 // 窓の書庫の表は、ホストの行を常駐のエンジンと同じ readLibrary で読んだ表: ブックの外のページ・バインダも表に入り、書庫が対象のアクションが窓でも通る
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
-import { readLibrary } from "../../web/src/core/book"
+import { readLibrary } from "../../web/src/core/book-read"
 import { HOME_ID, type HomeFolder, type PlainFolder, TRASH_ID } from "../../web/src/core/folders"
 import { withChanges } from "../../web/src/core/folders-changes"
 import { LIBRARY_HISTORY } from "../../web/src/core/history"

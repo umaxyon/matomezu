@@ -1,12 +1,12 @@
-// 一覧の行の「取消」（送信トレイと郵便箱が共に使う）: 押すと「取り消しますか？」の確かめに替わり、「取消」で onWithdraw、「やめる」で戻る。
+// 送信トレイの一覧の行の「取消」: 押すと「取り消しますか？」の確かめに替わり、「取消」で onWithdraw、「やめる」で戻る。
 // 行えないとき（allowed が false）は押せない。name は、読み上げで何を取り消すかを言う名前
 import { useState } from "react"
 import { useMessages } from "../../../ui/i18n"
-import { UTILS_TEXT } from "./messages"
-import styles from "./PanelRows.module.css"
+import { kit } from "../kit"
+import styles from "../utils/PanelRows.module.css"
 
 export function Withdraw({ name, allowed, onWithdraw }: { name: string; allowed: boolean; onWithdraw: () => void }) {
-  const t = useMessages(UTILS_TEXT)
+  const t = useMessages(kit)
   const [asking, setAsking] = useState(false)
   if (asking)
     return (
