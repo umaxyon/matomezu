@@ -40,6 +40,9 @@ func RunWSLProxy(in io.Reader, out io.Writer, fw WSLProxyFirewall) error {
 		if json.Unmarshal(lines.Bytes(), &l) != nil {
 			continue
 		}
+		if l.Beat != nil {
+			p.write(wslFromProxy{Beat: l.Beat})
+		}
 		if l.Listen != nil {
 			p.listen(*l.Listen)
 		}
