@@ -462,8 +462,13 @@ func quote(s string) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// newEnvelopeID は、封筒の id（uuid の形の乱数）
+// newEnvelopeID は、封筒の id
 func newEnvelopeID() string {
+	return newRandomID()
+}
+
+// newRandomID は、uuid の形の乱数（版 4）。封筒・参加者の id と、ほかのホストに見せるワークルームの一覧の epoch に使う
+func newRandomID() string {
 	var b [16]byte
 	_, _ = rand.Read(b[:])
 	b[6] = b[6]&0x0f | 0x40
