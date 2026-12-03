@@ -82,6 +82,7 @@ export const SCRAP_OPEN_ORIGINAL = kit.defineCommand({
   // スクラップフレームの形のときだけ出す
   accepts: (ctx, { item }) => scrapOf(ctx, item) !== null,
 })
+export { SCRAP_LOOK, SCRAP_LOOK_DIALOG, SCRAP_LOOK_STATES } from "./look"
 export {
   SCRAP,
   SCRAP_AREA_AI,
@@ -89,6 +90,7 @@ export {
   SCRAP_REMOVE,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
+  SCRAP_TRAY,
   type Scrap,
   ScrapSchema,
   scrapAreaRange,

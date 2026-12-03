@@ -1,5 +1,5 @@
 // スクラップ: ページの一部を、写さずに見せる参照。指すページの id・見る範囲・倍率だけを持ち、ページの中身は持たない。
-// スクラップトレイは、切り抜いて、まだ置いていないスクラップを集めておく所（対象の定義 scrap のレコード。利用者が消すまで残る）。
+// 切り抜いたスクラップは、対象の定義 scrap のレコード（置いても、利用者が消すまで残る）。スクラップトレイ（書庫のシステムフォルダ。物を置かせない）は、書庫の画面で中身の代わりにそれを並べる。
 // 置いたスクラップ（スクラップフレームのアイテムの項目）は、スクラップトレイのスクラップの値を写して持ち、スクラップトレイとはつながらない
 import { z } from "zod"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
@@ -61,7 +61,7 @@ export const scrapSize = (scrap: Pick<Scrap, "area" | "scale">): Size => ({
 export const SCRAP = kit.defineSubject({
   id: "scrap",
   title: "Scrap",
-  aiDescription: `A scrap in the user's scrap tray: a view cut out of a page (page: the page's id, area: ${SCRAP_AREA_AI}, scale: 1 is the same size), kept until the user places it on a page or removes it. Only the user cuts scraps out and removes them. Listed newest first.`,
+  aiDescription: `A scrap in the user's scrap tray: a view cut out of a page (page: the page's id, area: ${SCRAP_AREA_AI}, scale: 1 is the same size), kept until the user removes it (placing it on a page keeps it in the tray). Only the user cuts scraps out and removes them. Listed newest first.`,
   record: ScrapSchema.extend({ id: z.string().min(1), cutAt: z.string() }).refine(
     scrapScaleFits,
     SCRAP_SCALE_TOO_SMALL,
@@ -72,6 +72,14 @@ export const SCRAP = kit.defineSubject({
   },
   aiList: { order: { key: "cutAt", dir: "desc" }, limit: 20 },
   aiBrief: s => `${s.page} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
+})
+
+// スクラップトレイ: 書庫ホームのシステムフォルダ。中には物を置かず、書庫の画面で開くと、中身の代わりにスクラップ（SCRAP）のサムネイルを並べる
+export const SCRAP_TRAY = kit.defineSystemFolder({
+  id: "scrap-tray",
+  title: "Scrap tray",
+  holdsNothing: true,
+  aiDescription: `The scrap tray: the user's screen shows in it the scraps the user cut out of pages. Nothing can be put in it, and read_folder answers it empty: read the scraps with read_records (kind ${SCRAP.id}).`,
 })
 
 // スクラップを切り抜いてスクラップトレイに入れる。指すページがあるかは確かめない（描くときに無ければ、無いと見せる）

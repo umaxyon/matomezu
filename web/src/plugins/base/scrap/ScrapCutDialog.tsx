@@ -2,6 +2,7 @@
 import { useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { openablePage } from "../../../core/library"
+import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
@@ -9,20 +10,17 @@ import { useActions } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, Form } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useOpenLeftSidePanel } from "../left-side-panel/hooks"
+import { LIBRARY_SYSTEM_FOLDER_OPEN } from "../library/screen"
 import { refusalMessage } from "../utils/refusal"
 import { ScrapForm } from "./ScrapForm"
-import { scrapTrayEntries, useScrapFrame } from "./ScrapTray"
-import { SCRAP_CUT, type Scrap, wholePage } from "./scrap"
-import { SCRAP_TRAY_TAB_ID } from "./tab-id"
+import { SCRAP_CUT, SCRAP_TRAY, type Scrap, wholePage } from "./scrap"
 
-// 切り抜くダイアログ: 範囲は、はじめはページ全体（等倍）。決めるとスクラップトレイに入れ、スクラップトレイを開く
+// 切り抜くダイアログ: 範囲は、はじめはページ全体（等倍）。決めるとスクラップトレイに入れ、書庫をスクラップトレイで開く
 export function ScrapCutDialog({ args, onClose }: DialogProps<{ page: string }>) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const { perform, showToast } = useActions()
-  const openPanel = useOpenLeftSidePanel()
-  const placeable = useScrapFrame() !== null
+  const openTray = useCommand(LIBRARY_SYSTEM_FOLDER_OPEN.id, { systemFolder: SCRAP_TRAY.id })
   const start = useMatomezuState(
     useShallow(s => {
       const at = openablePage(s, args.page)
@@ -57,9 +55,8 @@ export function ScrapCutDialog({ args, onClose }: DialogProps<{ page: string }>)
             return
           }
           onClose()
-          // 置けるブックなら、スクラップトレイを開く。置けないブックでは、入れたことだけを知らせる
-          if (placeable) openPanel(scrapTrayEntries, SCRAP_TRAY_TAB_ID)
-          else showToast({ kind: "success", message: kit.message("Put in the scrap tray") })
+          // 書庫をスクラップトレイで開く（ブックスクリーンの下の行）
+          openTray.run({ systemFolder: SCRAP_TRAY.id })
         }}
       >
         {value && <ScrapForm value={value} onChange={setValue} />}
