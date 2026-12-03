@@ -50,6 +50,7 @@ func (h *Hub) Warnings() []string {
 			out = append(out, d.line)
 		}
 	}
+	out = append(out, h.failedLines()...)
 	if h.libraryWarning != "" {
 		out = append(out, h.libraryWarning)
 	}

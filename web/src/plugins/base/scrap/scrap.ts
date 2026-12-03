@@ -61,7 +61,7 @@ export const scrapSize = (scrap: Pick<Scrap, "area" | "scale">): Size => ({
 export const SCRAP = kit.defineSubject({
   id: "scrap",
   title: "Scrap",
-  aiDescription: `A scrap in the user's scrap tray: a view cut out of a page (page: the page's id, area: ${SCRAP_AREA_AI}, scale: 1 is the same size), kept until the user removes it (placing it on a page keeps it in the tray). Only the user cuts scraps out and removes them. Listed newest first.`,
+  aiDescription: `A scrap in the user's scrap tray: a view cut out of a page (page: the page's id, area: ${SCRAP_AREA_AI}, scale: 1 is the same size), kept until the user removes it (placing it on a page keeps it in the tray). Only the user cuts scraps out and removes them.`,
   record: ScrapSchema.extend({ id: z.string().min(1), cutAt: z.string() }).refine(
     scrapScaleFits,
     SCRAP_SCALE_TOO_SMALL,

@@ -68,6 +68,7 @@ export {
   useAllowedOnRecords,
   useBook,
   useBookById,
+  useClipPaste,
   useCoreCatalog,
   useFilePaste,
   useItem,

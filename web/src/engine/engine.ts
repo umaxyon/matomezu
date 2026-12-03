@@ -23,6 +23,7 @@ import {
   listedWorkroomsOf,
   participantLapsesAt,
   restoreSettings,
+  settingsWithPluginsOff,
   updateCheckOn,
   userNameOf,
   visitorSettings,
@@ -66,7 +67,6 @@ import {
   recordBooksOf,
   searchTextsOf,
   subjectRolesOf,
-  unlistedOf,
 } from "./records"
 import { joinedText, leftTitle, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
@@ -146,6 +146,19 @@ let lastAdded: readonly Plugin[] = []
       ids === undefined ? lastAdded.map(p => p.id) : (JSON.parse(ids) as string[]),
     ),
   ])
+
+// 設定 settings で、追加プラグイン ids（id の並びの JSON）を無効に戻した設定（uninstalled ならUI マッピングの差分からも消す。変わらなければ null）。常駐が書く
+;(
+  globalThis as { matomezuSettingsWithPluginsOff?: (settings: string, ids: string, uninstalled: boolean) => string }
+).matomezuSettingsWithPluginsOff = (settings, ids, uninstalled) =>
+  JSON.stringify(
+    settingsWithPluginsOff(
+      assembled.catalog.core,
+      restoreSettings(JSON.parse(settings)),
+      JSON.parse(ids) as string[],
+      uninstalled,
+    ) ?? null,
+  )
 
 // ビルトインプラグインの id（追加プラグインの依存先に書けない物）
 ;(globalThis as { matomezuBuiltinPlugins?: () => string }).matomezuBuiltinPlugins = () =>
@@ -252,12 +265,6 @@ const UI_EXPORTS = uiExports()
 // 種類 kind のレコード ids（JSON の並び）の id → AI に見せるバックヤードのブックの並び（read_records の全文に添える。folders は書庫のフォルダの行の全部〈JSON の並び〉）
 ;(globalThis as { matomezuRecordBooks?: (kind: string, ids: string, folders: string) => string }).matomezuRecordBooks =
   (kind, ids, folders) => recordBooksOf(assembled, kind, ids, folders)
-
-// 種類 subject のレコード records（JSON。id → レコード）のうち、一覧の既定の目次に載せない物の id の並び（core/ai-list.ts の isAIListed）。横断検索が、横断検索の当たりを分けるのに引く。指す先は、ホストの読み口から引く
-;(globalThis as { matomezuUnlistedOf?: (subject: string, records: string) => string }).matomezuUnlistedOf = (
-  subject,
-  records,
-) => unlistedOf(assembled, subject, records)
 
 // 今の機能台帳で、常駐がビジターの窓に渡す前に削るのに使う物（visitor.ts）: 一番上のフォルダの行 rows（JSON の並び。バックヤード・ゴミ箱・読めない物のフォルダ）から決めた、
 // ビジターの窓に見せない書庫の id と、見せるアノテーションの種類の id

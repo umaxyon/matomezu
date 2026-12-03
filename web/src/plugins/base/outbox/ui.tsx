@@ -38,6 +38,7 @@ export const OUTBOX = defineLeftSidePanelTab<typeof OUTBOX_TAB_ID>({
 // 送信トレイを開くボタン（フッタメニューに置く）: このステージの送信トレイを左サイドパネルに開き、開いていれば閉じる
 export const OUTBOX_BUTTON = defineWidget({
   id: kit.name("outbox-button"),
+  title: kit.message("Outbox"),
   slots: STAGE_SLOTS,
   opens: opensOf(OUTBOX),
   view: OutboxButton,

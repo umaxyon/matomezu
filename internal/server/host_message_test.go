@@ -24,12 +24,16 @@ func TestHostMessageWakesTheAssignedAI(t *testing.T) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
 	woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
-	if len(woke) != 1 || !strings.HasPrefix(woke[0], `matomezu: "Your current work is now`) {
+	if len(woke) != 1 || !strings.HasPrefix(woke[0], `matomezu (from plugin @matomezu/base): "Your current work is now`) {
 		t.Fatalf("wakes of すずめ = %q", woke)
 	}
 	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","assignees":["ひよこ"]}}`, map[string]string{aiwire.ParticipantHeader: a})
 	if !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add by AI = %s", got)
+	}
+	// 行った AI 自身には、結果の知らせで、起こす知らせと同じ出どころの頭を付けて渡す
+	if !strings.Contains(got, `matomezu (from plugin @matomezu/base): \"Your current work is now`) {
+		t.Fatalf("the notice of ひよこ = %s", got)
 	}
 	if woke := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); len(woke) != 0 {
 		t.Fatalf("wakes of ひよこ = %q", woke)

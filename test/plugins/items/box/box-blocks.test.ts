@@ -5,9 +5,10 @@ import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { GAP } from "../../../../web/src/plugins/base/place/push"
 import { blocksPlaceWidth } from "../../../../web/src/plugins/base/text/blocks"
+import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
 import { BOX_LOOK, headHeight } from "../../../../web/src/plugins/items/box/size"
 import { boxLabel, placeBox } from "../../../boxes"
-import { type newStore, sizedStore } from "../../../support"
+import { type newStore, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
 
 const ON = { page: "p1" }
 const page = (store: ReturnType<typeof newStore>) => pagesOf(store.state.getState().books.b1 as Book)[0]!
@@ -113,4 +114,19 @@ test("箱を置いてブロックを足すのは、画面の履歴の 1 つの�
   placeBox(store, { at: { x: 100, y: 100 } }, "見出し", ON)
   await Promise.resolve()
   expect(store.state.getState().history.b1?.undo).toHaveLength(1)
+})
+
+test("箱の文字は、全部のブロックの装飾を外した文字を改行でつなぐ", () => {
+  const box = {
+    id: "t",
+    item: "@matomezu/box:shape-box",
+    x: 0,
+    y: 0,
+    props: {},
+    blocks: [
+      { id: "k1", text: "**見出し**", align: "left" },
+      { id: "k2", text: "一行目\n{warn:二行目}", align: "left" },
+    ],
+  }
+  expect(shapesText(TEXT_CATALOG, [box])).toBe("見出し\n一行目\n二行目")
 })

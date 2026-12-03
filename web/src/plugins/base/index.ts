@@ -32,7 +32,6 @@ import {
   FOLLOW_CLOSE_REQUEST_SETTLED,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
-import { CORNER_STATUS_ORDER } from "./corner-status"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { kit } from "./kit"
@@ -333,6 +332,7 @@ import {
   SETTINGS_SET,
   SETTINGS_SET_COMMAND,
   SKIN,
+  UI_MAPPING_CHANGES,
   USER_NAME,
 } from "./settings"
 import {
@@ -609,6 +609,7 @@ export {
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,
+  blocksText,
   blockWidthAfter,
   bodyColumn,
   bodyHeight,
@@ -622,6 +623,7 @@ export {
   captionBodyHeight,
   captionBodyLabel,
   captionBodyLayout,
+  captionBodyText,
   captionTextWidth,
   clampLines,
   clampRich,
@@ -636,9 +638,11 @@ export {
   PLACE_LINES,
   parseRich,
   plainOf,
+  plainText,
   type RichLine,
   type Run,
   richWidth,
+  shapesText,
   stringifyRich,
   TEXT_LOOK,
   textAssistCommand,
@@ -763,8 +767,8 @@ export const BASE = defineBuiltin(
       PARTICIPANT_ALIVE,
       CONTEXT_SCALE,
       SESSION_RENAME,
-      CORNER_STATUS_ORDER,
       ENABLED_PLUGINS,
+      UI_MAPPING_CHANGES,
       SOFT_BREAK,
       SHOW_UNREADABLE_FOLDER,
       UPDATE_CHECK,
@@ -1028,8 +1032,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:avatar": typeof AVATAR
     "@matomezu/base:session-rename": typeof SESSION_RENAME
     "@matomezu/base:soft-break": typeof SOFT_BREAK
-    "@matomezu/base:corner-status-order": typeof CORNER_STATUS_ORDER
     "@matomezu/base:enabled-plugins": typeof ENABLED_PLUGINS
+    "@matomezu/base:ui-mapping-changes": typeof UI_MAPPING_CHANGES
     "@matomezu/base:show-unreadable-folder": typeof SHOW_UNREADABLE_FOLDER
     "@matomezu/base:skin": typeof SKIN
     "@matomezu/base:keys": typeof KEYS

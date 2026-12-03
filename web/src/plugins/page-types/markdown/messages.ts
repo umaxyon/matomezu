@@ -18,4 +18,5 @@ export const MARKDOWN_MESSAGES = defineMessages({
   "Number of spaces": { en: "Number of spaces", ja: "半角スペースの数" },
   Spaces: { en: "Spaces", ja: "半角スペース" },
   Tab: { en: "Tab", ja: "Tab" },
+  "Right-click: Markdown": { en: "Right-click: Markdown", ja: "マークダウンの右クリック" },
 })
