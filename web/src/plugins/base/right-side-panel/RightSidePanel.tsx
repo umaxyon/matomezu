@@ -6,8 +6,8 @@
 
 import { type ReactNode, useContext, useEffect, useRef } from "react"
 import { NO_STAGE } from "../../../core/stage"
-import { screenOf, stageIn, workspaceOf } from "../../../core/window"
-import { stageView, toolOf } from "../../../core/workspace"
+import { screenOf, stageIn, stageToolOf } from "../../../core/window"
+import { stageView } from "../../../core/workspace"
 import { useStageAt } from "../../../ui/at-hooks"
 import { useMessages } from "../../../ui/i18n"
 import { StageScope } from "../../../ui/scope"
@@ -59,7 +59,7 @@ export function RightSidePanel() {
       const target = e.target instanceof Element ? e.target : null
       if (!stage || !target) return
       const s = read()
-      const tool = toolOf(catalog, workspaceOf(s.window, stage), stage, s, actor)
+      const tool = stageToolOf(catalog, s.window, stage, s, actor)
       const inside = ref.current?.contains(target) ?? false
       const st = stageIn(s.window, stage)
       const pans = !!st && stageView(catalog, st, tool).pans // 紙をずらしているか（ずらす道具の間と、印刷プレビューの間）

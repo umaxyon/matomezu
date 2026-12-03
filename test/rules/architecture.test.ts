@@ -321,6 +321,8 @@ const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
   // 名前（モジュール:名前）→ 何を隠しているか
   "store/commands/def:tryPerformOf":
     "コマンドに渡した操作の中の、行わずに確かめる操作（base の元に戻す・やり直すだけに渡す）",
+  "store/commands/def:toolsOfContext":
+    "コマンドの文脈の中の、ステージを並べているスクリーンの今の道具（base の道具の切り替えが、使える道具の無いときに覚えている道具を読む）",
   "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
   "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
 }

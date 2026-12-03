@@ -11,8 +11,8 @@ import {
   storedOf,
 } from "../core/def/plugin-state"
 import { editingOf, NO_STAGE } from "../core/stage"
-import { stageIn, workspaceOf } from "../core/window"
-import { type StageView, stageView, toolOf } from "../core/workspace"
+import { stageIn, stageToolOf } from "../core/window"
+import { type StageView, stageView } from "../core/workspace"
 import type { PluginKit } from "../store/kit"
 import { ownedPluginState, type PluginPlace, placeAt, pluginValueOf } from "../store/plugin-state"
 import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } from "./store-context"
@@ -42,9 +42,7 @@ export function useStageAt(stage: string): StageView | typeof NO_STAGE {
         : null
     }),
   )
-  const tool = useMatomezuState(s =>
-    found ? toolOf(catalog, workspaceOf(s.window, found.id), found.id, s, actor) : null,
-  )
+  const tool = useMatomezuState(s => (found ? stageToolOf(catalog, s.window, found.id, s, actor) : null))
   return useMemo(() => (found ? stageView(catalog, found, tool) : NO_STAGE), [catalog, found, tool])
 }
 
