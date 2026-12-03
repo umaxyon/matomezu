@@ -654,6 +654,7 @@ test("matomezu/ui が出す名前", () => {
     "useFolderEntries",
     "useHasKindView",
     "useHighlightRanges",
+    "useHoldUnfinished",
     "useHostPeers",
     "useHostStatus",
     "useImportAsset",

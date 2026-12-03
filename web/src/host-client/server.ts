@@ -428,8 +428,10 @@ export function serverClient(net: Net = browserNet): HostClient {
   // つなぎ直したときに読み直し、読み直した世界の上に、まだ確かめられていないアクションを出して送り直す。
   // 読めなければ送り直しは先に済ませ、同じつながりのうちは少し待って読み直す（読めるまで、知らせで変わった物のほかは古いまま）
   // 窓を読み直す道（どの読み直しもここを通る）: 書きかけ置き場の書きかけと、知らせ notice を運ぶ
+  // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
+  let carriedIn: readonly Unfinished[] = []
   const reloadWindow = (notice?: UnreadableNotice) => {
-    const unfinished = instance?.unfinishedToCarry() ?? []
+    const unfinished = instance?.unfinishedToCarry() ?? carriedIn
     const carried: Partial<Carried> = { ...(notice ? { notice } : {}), ...(unfinished.length ? { unfinished } : {}) }
     net.reload(Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined)
   }
@@ -695,6 +697,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   return {
     load: async (): Promise<Loaded> => {
       const { notice, unfinished } = carriedOf(net.carried())
+      carriedIn = unfinished
       await listen()
       // 知らせにはつながったが読めなかったら、つながりを閉じる（読み直すときは新しく作る）
       await read().catch(e => {

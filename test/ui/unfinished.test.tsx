@@ -1,5 +1,6 @@
-// 書きかけを預けるフック useUnfinishedText: 保存した値と違う間だけ書きかけ置き場に預け、読み直した窓（運んだ書きかけで作ったインスタンス）で戻る。
-// 閉じたら外し、書いていない間に保存した値が変われば合わせる。値をほかの所に持つテキストForm（kept）には、描いたときに戻った書きかけを入れる
+// 書きかけを預けるフック: 保存した値と違う間だけ書きかけ置き場に預け、読み直した窓（運んだ書きかけで作ったインスタンス）で戻る。閉じたら外し、保存した値に追いついたら外す。
+// 書いていない間に保存した値が変われば合わせる。値をほかの所に持つテキストForm（useHoldUnfinished）には、描いたときに戻った書きかけを入れ、もう書いていれば入れない。
+// 同じテキストForm を 2 か所に描いて片方を閉じても、もう片方の書きかけは残る
 import { expect, test } from "bun:test"
 import { act, renderHook } from "@testing-library/react"
 import { type ReactNode, useState } from "react"
@@ -9,7 +10,7 @@ import { kit } from "../../web/src/plugins/base/kit"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
-import { useUnfinishedText } from "../../web/src/ui/unfinished-hooks"
+import { useHoldUnfinished, useUnfinishedText } from "../../web/src/ui/unfinished-hooks"
 
 function setup(unfinished?: readonly Unfinished[]) {
   const store = createMatomezu({
@@ -27,28 +28,27 @@ function setup(unfinished?: readonly Unfinished[]) {
 }
 
 const AT = { form: "letter" }
+const texts = (store: ReturnType<typeof setup>["store"]) => store.unfinishedToCarry().map(u => u.text)
 
-test("保存した値と違う間だけ預け、読み直した窓で戻る。閉じたら外す", () => {
-  const first = setup()
-  const hook = renderHook(({ saved }) => useUnfinishedText(kit, AT, saved), {
-    wrapper: first.wrapper,
-    initialProps: { saved: "" },
+for (const reactStrictMode of [false, true])
+  test(`保存した値と違う間だけ預け、読み直した窓で戻る。閉じたら外す${reactStrictMode ? "（StrictMode）" : ""}`, () => {
+    const first = setup()
+    const hook = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper: first.wrapper, reactStrictMode })
+    act(() => hook.result.current[1]("こんにち"))
+    const carried = first.store.unfinishedToCarry()
+    expect(carried).toEqual([{ plugin: kit.id, form: "letter", text: "こんにち", base: "" }])
+    act(() => hook.result.current[1](""))
+    expect(texts(first.store)).toEqual([])
+
+    const second = setup(carried)
+    const again = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper: second.wrapper, reactStrictMode })
+    expect(again.result.current[0]).toBe("こんにち")
+    expect(texts(second.store)).toEqual(["こんにち"])
+    again.unmount()
+    expect(texts(second.store)).toEqual([])
   })
-  act(() => hook.result.current[1]("こんにち"))
-  const carried = first.store.unfinishedToCarry()
-  expect(carried).toEqual([{ plugin: kit.id, form: "letter", text: "こんにち", base: "" }])
-  act(() => hook.result.current[1](""))
-  expect(first.store.unfinishedToCarry()).toEqual([])
 
-  const second = setup(carried)
-  const again = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper: second.wrapper })
-  expect(again.result.current[0]).toBe("こんにち")
-  expect(second.store.unfinishedToCarry().map(u => u.text)).toEqual(["こんにち"])
-  again.unmount()
-  expect(second.store.unfinishedToCarry()).toEqual([])
-})
-
-test("書いていない間に保存した値が変われば合わせ、書いている間は書いた値のまま。確定したら外す", () => {
+test("書いていない間に保存した値が変われば合わせ、書いている間は書いた値のまま。保存した値が追いついたら外し、そのあとは保存した値に合わせる", () => {
   const { store, wrapper } = setup()
   const hook = renderHook(({ saved }) => useUnfinishedText(kit, AT, saved), { wrapper, initialProps: { saved: "a" } })
   hook.rerender({ saved: "b" })
@@ -56,30 +56,51 @@ test("書いていない間に保存した値が変われば合わせ、書い�
   act(() => hook.result.current[1]("bc"))
   hook.rerender({ saved: "x" })
   expect(hook.result.current[0]).toBe("bc")
-  expect(store.unfinishedToCarry().map(u => [u.text, u.base])).toEqual([["bc", "b"]])
-  act(() => hook.result.current[2]())
-  expect(store.unfinishedToCarry()).toEqual([])
+  expect(texts(store)).toEqual(["bc"])
+  hook.rerender({ saved: "bc" })
+  expect(texts(store)).toEqual([])
+  hook.rerender({ saved: "y" })
+  expect(hook.result.current[0]).toBe("y")
+  expect(texts(store)).toEqual([])
 })
 
-test("値をほかの所に持つテキストForm には、描いたときに戻った書きかけを入れ、まだ書いた物があれば入れない", () => {
+test("値をほかの所に持つテキストForm には、描いたときに戻った書きかけを入れ、もう書いていれば入れない。保存した値が追いついたら外す", () => {
   const carried = [{ plugin: kit.id, form: "letter", text: "戻った", base: "" }]
-  const { wrapper } = setup(carried)
+  const restored = setup(carried)
   const hook = renderHook(
-    () => {
-      const [text, setText] = useState("")
-      return useUnfinishedText(kit, AT, "", { text, setText })
+    ({ saved }) => {
+      const [text, setText] = useState(saved)
+      useHoldUnfinished(kit, AT, saved, text, setText)
+      return text
     },
-    { wrapper },
+    { wrapper: restored.wrapper, initialProps: { saved: "" } },
   )
-  expect(hook.result.current[0]).toBe("戻った")
+  expect(hook.result.current).toBe("戻った")
+  expect(texts(restored.store)).toEqual(["戻った"])
+  hook.rerender({ saved: "戻った" })
+  expect(texts(restored.store)).toEqual([])
+
   const kept = setup(carried)
   const writing = renderHook(
     () => {
       const [text, setText] = useState("書いていた")
-      return useUnfinishedText(kit, AT, "", { text, setText })
+      useHoldUnfinished(kit, AT, "", text, setText)
+      return text
     },
     { wrapper: kept.wrapper },
   )
-  expect(writing.result.current[0]).toBe("書いていた")
-  expect(kept.store.unfinishedToCarry().map(u => u.text)).toEqual(["書いていた"])
+  expect(writing.result.current).toBe("書いていた")
+  expect(texts(kept.store)).toEqual(["書いていた"])
+})
+
+test("同じテキストForm を 2 か所に描いて片方を閉じても、もう片方の書きかけは残る", () => {
+  const { store, wrapper } = setup()
+  const one = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper })
+  const other = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper })
+  act(() => one.result.current[1]("一"))
+  act(() => other.result.current[1]("二"))
+  one.unmount()
+  expect(texts(store)).toEqual(["二"])
+  other.unmount()
+  expect(texts(store)).toEqual([])
 })

@@ -93,6 +93,7 @@ if (notAdded.length > 0) {
   await stopWith(root, STARTUP_ERROR_LAYOUT, {
     settings: loaded.settings,
     startupError: pluginsNotAddedError(notAdded, ids => client.removeScreenPlugins(ids)),
+    reloadWindow: () => client.reload(),
   })
 }
 const placed = placeAddedWithWarnings(DEFAULT_LAYOUT, store.plugins)
@@ -124,7 +125,7 @@ createRoot(root).render(
 async function stopWith(
   at: HTMLElement,
   layout: LayoutDef,
-  extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode"> = {},
+  extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode" | "reloadWindow"> = {},
 ): Promise<never> {
   const stopped = createMatomezu({
     plugins: BUILTIN_UI,

@@ -5,11 +5,11 @@
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
-import { useActions, useAllowedOn, useMessages, useUnfinishedText } from "../../../plugin-api/ui"
+import { useActions, useAllowedOn, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
 import { ActionButton, controlClass, Field, IconButton, Problem, TextArea, TextField, TrashIcon } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
-import type { Project } from "../project"
+import { PROJECT, type Project } from "../project"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
 import styles from "./StoryMap.module.css"
@@ -101,11 +101,17 @@ export function StorySide({
     if (id) onAdded(id)
   }
   // 本文は書きかけ置き場にも預ける（読み直したあと、同じストーリーを開くと戻る）
-  const [body, setBody] = useUnfinishedText(
+  useHoldUnfinished(
     kit,
-    { on: story ? { record: { kind: STORY.id, id: story.id } } : undefined, form: "body" },
+    story
+      ? { on: { record: { kind: STORY.id, id: story.id } }, form: "body" }
+      : {
+          on: { record: { kind: PROJECT.id, id: project.id } },
+          form: `new-story-body:${JSON.stringify(shown.kind === "unregistered-card" ? shown.pos : null)}`,
+        },
     values.body,
-    { text: draft.body, setText: body => setDraft(d => ({ ...d, body })) },
+    draft.body,
+    body => setDraft(d => ({ ...d, body })),
   )
   const field = (k: FieldKey) => ({
     value: draft[k],
@@ -148,15 +154,7 @@ export function StorySide({
         }}
       />
       <Field label={t("Story body")}>
-        {id => (
-          <TextArea
-            id={id}
-            className={`${controlClass} ${styles.sideBody}`}
-            {...field("body")}
-            value={body}
-            onChange={e => setBody(e.target.value)}
-          />
-        )}
+        {id => <TextArea id={id} className={`${controlClass} ${styles.sideBody}`} {...field("body")} />}
       </Field>
       {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
