@@ -113,5 +113,10 @@ export interface HostMessage {
   text: string
 }
 
+// 送る常駐メッセージ 1 通と、それを返したフォローステップのプラグイン plugin（土台が付ける。常駐は AI に届く行に出どころとして出す）
+export interface OwnedHostMessage extends HostMessage {
+  plugin: string
+}
+
 // 応じる側が変えるレコード 1 件（record は新しいレコードか、消すなら removed）
 export type FollowedRecord = Extract<OtherRecord<SubjectId>, { subject: SubjectId }>

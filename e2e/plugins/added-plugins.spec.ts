@@ -55,7 +55,7 @@ test.afterEach(async ({ context }) => {
 
 test("常駐が結んだ追加プラグインを画面に渡し、画面はその見た目の JS を読む", async ({ page }) => {
   expect((await data(page)).plugins).toEqual([
-    { id: "ex2", version: "1.0.0", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
+    { id: "ex2", version: "1.0.0", title: "Example 2", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
   ])
   await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toHaveAccessibleName("判断")
@@ -118,7 +118,8 @@ test("動いている常駐にプラグインを足すと、開いている画�
   await reloaded()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex3"])
-  await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/0/ui.js", "/api/plugins/1/ui.js"]) // 読み込みの順は決まらない
+  // 足した ex3 は無効なので、その見た目の JS は配られず、読まない
+  await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/0/ui.js"])
 
   await mark()
   const removed = await page.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id: "ex3" } })
