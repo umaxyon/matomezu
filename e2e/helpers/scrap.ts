@@ -1,4 +1,4 @@
-// スクラップトレイ（書庫のシステムフォルダ）を扱う物: 切り抜く・フッタのボタンで開く・サムネイル・プレビューから運んで置く
+// スクラップトレイ（書庫のシステムフォルダ）を扱う物: 切り抜く・フッタのボタンで開く・サムネイル・スクラップルックから運んで置く
 import { expect, type Page } from "@playwright/test"
 import { stillBox } from "./motion"
 import { onPaper } from "./paper"
@@ -35,15 +35,15 @@ export async function openScrapTray(page: Page) {
   await trayShown(page)
 }
 
-// 開いているプレビューのダイアログ（置ける形なら［スクリーンに戻る］がある）
-export const previewDialog = (page: Page) => page.getByRole("dialog")
+// 開いているスクラップルックのダイアログ（置ける形なら［スクリーンに戻る］がある）
+export const lookDialog = (page: Page) => page.getByRole("dialog")
 
-// プレビューの絵を掴み、画面の (x, y) へ運んで離す（掴むとダイアログが消える）
+// スクラップルックの絵を掴み、画面の (x, y) へ運んで離す（掴むとダイアログが消える）
 export async function carryTo(page: Page, to: { x: number; y: number }) {
-  const pic = (await previewDialog(page).locator("[data-scrap-preview-picture]").boundingBox())!
+  const pic = (await lookDialog(page).locator("[data-scrap-look-picture]").boundingBox())!
   await page.mouse.move(pic.x + pic.width / 2, pic.y + pic.height / 2)
   await page.mouse.down()
-  await expect(previewDialog(page)).toBeHidden()
+  await expect(lookDialog(page)).toBeHidden()
   await page.mouse.move(to.x, to.y, { steps: 6 })
   await page.mouse.up()
 }

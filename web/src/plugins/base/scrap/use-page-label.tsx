@@ -4,7 +4,7 @@ import { kit } from "../kit"
 import { useReadNaming } from "../library/hooks"
 import { pagePlaceOf } from "./page-place"
 
-// ページ page を「ブック名 › ページ名」と呼ぶ名前（開けなければ No Data）。スクラップトレイのサムネイルとプレビューの題
+// ページ page を「ブック名 › ページ名」と呼ぶ名前（開けなければ No Data）。スクラップトレイのサムネイルとスクラップルックの題
 export function usePageLabel(page: string | null): string {
   const t = useMessages(kit)
   const naming = useReadNaming()

@@ -1,11 +1,11 @@
 // スクラップ: 紙の右クリックの「スクラップを切り抜く」で、範囲（はじめはページ全体）を決めてスクラップトレイに入れると、書庫がスクラップトレイ（書庫のシステムフォルダ）で開き、サムネイルが並ぶ。
-// サムネイルを押すと、書庫が引っ込み、ページ全体を収める倍率になってプレビューのダイアログが開く。絵を掴んで紙の上で離すと、その値のスクラップボックスが置かれ、中に元のページの箱が見える。
-// 置いても、スクラップトレイには残る。置けないブックの上では、プレビューは見るだけ（元のページを開く・消す）。
+// サムネイルを押すと、書庫が引っ込み、ページ全体を収める倍率になってスクラップルックのダイアログが開く。絵を掴んで紙の上で離すと、その値のスクラップボックスが置かれ、中に元のページの箱が見える。
+// 置いても、スクラップトレイには残る。置けないブックの上では、スクラップルックは見るだけ（元のページを開く・消す）。
 // 置いたスクラップボックスをダブルクリックすると設定のダイアログが開き、枠線を切り替えられる。大きさは、四隅のつまみで比を保って変える
 import { drawingPage, MARKDOWN, SLIDE, TREE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { addBox, items, onPaper, paper } from "./helpers/paper"
-import { carryTo, cutWholePage, libraryTree, openScrapTray, previewDialog, thumbs } from "./helpers/scrap"
+import { carryTo, cutWholePage, libraryTree, lookDialog, openScrapTray, thumbs } from "./helpers/scrap"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 // ページの id はブックをまたいで重ならない（スクラップはページの id だけで指す）。共有の見本はどのブックも p1 なので、ここでは自分のブックを置く
@@ -13,7 +13,7 @@ test.use({
   books: [testBook("scrap-book", "まとめ図の構想", [drawingPage("scrap-page")])],
 })
 
-test("切り抜くと書庫がスクラップトレイで開き、サムネイルからプレビューを開いて紙へ運んで置ける。紙の外で離せばダイアログに戻り、置けたら倍率だけ戻る。置いてもスクラップトレイに残る。角のつまみで比を保って大きさを変えられ、ダブルクリックで枠線を直せる", async ({
+test("切り抜くと書庫がスクラップトレイで開き、サムネイルからスクラップルックを開いて紙へ運んで置ける。紙の外で離せばダイアログに戻り、置けたら倍率だけ戻る。置いてもスクラップトレイに残る。角のつまみで比を保って大きさを変えられ、ダブルクリックで枠線を直せる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -23,22 +23,22 @@ test("切り抜くと書庫がスクラップトレイで開き、サムネイ�
   await expect(thumbs(page)).toHaveCount(1)
   await expect(thumbs(page).first()).toContainText("まとめ図の構想 › ページ 1")
 
-  // サムネイルを押すと、書庫が引っ込み、置ける形のプレビューが開く
+  // サムネイルを押すと、書庫が引っ込み、置ける形のスクラップルックが開く
   const before = (await paper(page).boundingBox())!
   await thumbs(page).first().click()
-  await expect(previewDialog(page).getByRole("button", { name: "スクリーンに戻る" })).toBeVisible()
+  await expect(lookDialog(page).getByRole("button", { name: "スクリーンに戻る" })).toBeVisible()
   await expect(libraryTree(page)).toHaveCount(0)
 
   // 紙の外で離すと、ダイアログに戻る
   await carryTo(page, { x: 5, y: 5 })
-  await expect(previewDialog(page).getByRole("button", { name: "スクリーンに戻る" })).toBeVisible()
+  await expect(lookDialog(page).getByRole("button", { name: "スクリーンに戻る" })).toBeVisible()
 
   // 紙の上で離すと置かれる（中に元の箱の字が見える）。ダイアログは戻らず、倍率は開く前に戻り、書庫は引っ込んだまま
   await carryTo(page, await onPaper(page, 250, 300))
   const placed = items(page).filter({ has: page.locator('[data-scrap="shown"]') })
   await expect(placed).toHaveCount(1)
   await expect(placed).toContainText("元の箱")
-  await expect(previewDialog(page)).toHaveCount(0)
+  await expect(lookDialog(page)).toHaveCount(0)
   await expect.poll(async () => (await paper(page).boundingBox())!.width).toBeCloseTo(before.width, 0)
   await expect(libraryTree(page)).toHaveCount(0)
   // ページ全体の切り抜きは、紙の幅・高さの半分に収めて置かれる
@@ -80,7 +80,7 @@ test("切り抜くと書庫がスクラップトレイで開き、サムネイ�
   await expect(thumbs(page)).toHaveCount(1)
 })
 
-test("プレビューの［スクリーンに戻る］は書庫と倍率を戻し、［キャンセル］と Esc はブックに残って倍率だけを戻す。可変ページのトグルは押すとページを変える", async ({
+test("スクラップルックの［スクリーンに戻る］は書庫と倍率を戻し、［キャンセル］と Esc はブックに残って倍率だけを戻す。可変ページのトグルは押すとページを変える", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -90,25 +90,25 @@ test("プレビューの［スクリーンに戻る］は書庫と倍率を戻�
   const width = async () => (await paper(page).boundingBox())!.width
 
   await thumbs(page).first().click()
-  await previewDialog(page).getByRole("button", { name: "スクリーンに戻る" }).click()
-  await expect(previewDialog(page)).toHaveCount(0)
+  await lookDialog(page).getByRole("button", { name: "スクリーンに戻る" }).click()
+  await expect(lookDialog(page)).toHaveCount(0)
   await expect(libraryTree(page)).toBeVisible()
   await expect.poll(width).toBeCloseTo(before, 0)
 
   await thumbs(page).first().click()
-  await previewDialog(page).getByRole("button", { name: "キャンセル" }).click()
-  await expect(previewDialog(page)).toHaveCount(0)
+  await lookDialog(page).getByRole("button", { name: "キャンセル" }).click()
+  await expect(lookDialog(page)).toHaveCount(0)
   await expect(libraryTree(page)).toHaveCount(0)
   await expect.poll(width).toBeCloseTo(before, 0)
 
   await openScrapTray(page)
   await thumbs(page).first().click()
-  const grows = previewDialog(page).locator("[data-scrap-preview-grows]")
+  const grows = lookDialog(page).locator("[data-scrap-look-grows]")
   await expect(grows).not.toBeChecked()
   await grows.click()
   await expect(grows).toBeChecked()
   await page.keyboard.press("Escape")
-  await expect(previewDialog(page)).toHaveCount(0)
+  await expect(lookDialog(page)).toHaveCount(0)
   await expect(libraryTree(page)).toHaveCount(0)
 })
 
@@ -130,7 +130,7 @@ test.describe("マークダウンのページ", () => {
     ],
   })
 
-  test("ページタブの右クリックで切り抜くと、測ってから描いた文書が見え、置けないブックの上では見るだけのプレビューで、図面に置くと中に文書が見える", async ({
+  test("ページタブの右クリックで切り抜くと、測ってから描いた文書が見え、置けないブックの上では見るだけのスクラップルックで、図面に置くと中に文書が見える", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
@@ -145,9 +145,9 @@ test.describe("マークダウンのページ", () => {
     // 置けないブックでも、書庫はスクラップトレイで開く。スクラップトレイを開くボタンは出ない
     await expect(thumbs(page)).toHaveCount(1)
     await expect(page.locator("[data-scrap-tray-opener]")).toHaveCount(0)
-    // マークダウンには置けないので、プレビューは見るだけ
+    // マークダウンには置けないので、スクラップルックは見るだけ
     await thumbs(page).first().click()
-    const look = previewDialog(page)
+    const look = lookDialog(page)
     await expect(look.getByRole("button", { name: "元のページを開く" })).toBeVisible()
     await expect(look.getByRole("button", { name: "スクリーンに戻る" })).toHaveCount(0)
     await look.getByRole("button", { name: "閉じる" }).click()
@@ -165,7 +165,7 @@ test.describe("マークダウンのページ", () => {
     await page.getByRole("menu").getByRole("menuitem", { name: "元のページを開く" }).click()
     await expect(page.getByRole("tab", { name: "本文" })).toBeVisible()
 
-    // 置けないブックの上で書庫からスクラップトレイを開き、見るだけのプレビューでスクラップを消せる（置いた物はそのまま）
+    // 置けないブックの上で書庫からスクラップトレイを開き、見るだけのスクラップルックでスクラップを消せる（置いた物はそのまま）
     await page.getByRole("button", { name: "置き場所: 書庫" }).click()
     await libraryTree(page).first().waitFor()
     await page
@@ -173,7 +173,7 @@ test.describe("マークダウンのページ", () => {
       .getByRole("button", { name: "スクラップトレイ", exact: true })
       .dblclick()
     await thumbs(page).first().click()
-    await previewDialog(page).getByRole("button", { name: "スクラップを消す" }).click()
+    await lookDialog(page).getByRole("button", { name: "スクラップを消す" }).click()
     const confirm = page.getByRole("alertdialog", { name: "このスクラップをトレイから消しますか？" })
     await confirm.getByRole("button", { name: "スクラップを消す" }).click()
     await expect(thumbs(page)).toHaveCount(0)
@@ -230,10 +230,10 @@ test.describe("スライドに置くスクラップ", () => {
     await openScrapTray(page)
     await thumbs(page).first().click()
     // 運んでいる間は、紙と同じく、足す印のポインタと、ポインタから左上へ離した所に置く大きさの点線の箱。離すとその箱の所に置く
-    const pic = (await previewDialog(page).locator("[data-scrap-preview-picture]").boundingBox())!
+    const pic = (await lookDialog(page).locator("[data-scrap-look-picture]").boundingBox())!
     await page.mouse.move(pic.x + pic.width / 2, pic.y + pic.height / 2)
     await page.mouse.down()
-    await expect(previewDialog(page)).toBeHidden()
+    await expect(lookDialog(page)).toBeHidden()
     const at = await onPaper(page, 100, 80)
     await page.mouse.move(at.x, at.y, { steps: 6 })
     const layer = page.locator("[data-slide-layer]")
@@ -256,7 +256,7 @@ test.describe("スライドに置くスクラップ", () => {
     await expect(placed).toHaveCount(1)
     await expect(placed).toContainText("元の箱")
     await expect(ghost).toHaveCount(0)
-    await expect(previewDialog(page)).toHaveCount(0)
+    await expect(lookDialog(page)).toHaveCount(0)
     const box = (await placed.boundingBox())!
     const got = ratio(box, (await paper(page).boundingBox())!)
     expect(Math.abs(got.x - want.x)).toBeLessThan(0.01)

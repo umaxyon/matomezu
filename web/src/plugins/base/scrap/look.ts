@@ -1,4 +1,4 @@
-// スクラップのプレビュー: スクラップトレイ（書庫のシステムフォルダ）でサムネイルを押すと開くダイアログと、そこから置く間の、置く先のステージの状態。
+// スクラップルック: スクラップトレイ（書庫のシステムフォルダ）でサムネイルを押すと開くダイアログと、そこから置く間の、置く先のステージの状態。
 // 置けるのは、書庫のスクリーンと上下に並んだブックスクリーンのカレントのステージ（stageAboveLower）で、開いているページにスクラップフレームを置けるとき。
 // そのときは書庫を引っ込め（上の行を窓いっぱいに広げる）、置く先のページ全体を収める倍率にして、置く先のステージにダイアログを開く。
 // 掴むとダイアログを閉じて置こうとし（スクラップの大きさの点線の枠をポインタと一緒に運ぶ）、離した所が紙の上なら置く（carry.tsx）。置けなければダイアログに戻る。
@@ -7,20 +7,20 @@
 import { kit } from "../kit"
 import type { ViewAt } from "../zoom"
 
-// プレビューのダイアログ: スクラップのレコード record。places は、開いたステージに置けるか（false なら書庫のスクリーンに開き、見るだけ）
-export interface ScrapPreviewArgs {
+// スクラップルックのダイアログ: スクラップのレコード record。places は、開いたステージに置けるか（false なら書庫のスクリーンに開き、見るだけ）
+export interface ScrapLookArgs {
   record: string
   places: boolean
 }
-export const SCRAP_PREVIEW_DIALOG = kit.defineDialogWith<ScrapPreviewArgs>()({ id: "scrap-preview" })
+export const SCRAP_LOOK_DIALOG = kit.defineDialogWith<ScrapLookArgs>()({ id: "scrap-look" })
 
-// 置く先のステージの、プレビューを開いてから終えるまでの状態: スクラップのレコード record、開いた書庫のスクリーン library、開く前の見え方 back（置けたか、やめたら戻す）。
+// 置く先のステージの、スクラップルックを開いてから終えるまでの状態: スクラップのレコード record、開いた書庫のスクリーン library、開く前の見え方 back（置けたか、やめたら戻す）。
 // 掴んで運んでいる間は、ステージの「離したときに置く」印（toolbox/release.ts）も立てる
-export interface ScrapPreview {
+export interface ScrapLook {
   record: string
   library: string
   back: ViewAt
 }
-export const SCRAP_PREVIEW = kit.definePluginStateOf<ScrapPreview>()({ id: "scrap-preview", scope: "stage" })
+export const SCRAP_LOOK = kit.definePluginStateOf<ScrapLook>()({ id: "scrap-look", scope: "stage" })
 
-export const SCRAP_PREVIEW_STATES = [SCRAP_PREVIEW] as const
+export const SCRAP_LOOK_STATES = [SCRAP_LOOK] as const
