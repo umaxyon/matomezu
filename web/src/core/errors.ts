@@ -64,7 +64,7 @@ export const ERRORS = {
   E084: "action {id}: receivesFrom is only for an action that has receives",
   E085: "action {id}: unattended is only for an action that has receives messages",
   E086: "screen {id}: the tool set {set} names a tool that places items (places), but a screen has no paper to place them on",
-  E087: "screen {id}: usesTools is written without tools",
+  E087: "screen {id}: toolsOn is written without tools",
   E088: "screen {id}: unknown toolSet {set}",
   E089: "toolSet {id}: places {tool} is not one of its tools",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",

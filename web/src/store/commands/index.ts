@@ -29,7 +29,7 @@ import {
   type WindowState,
   workspaceOf,
 } from "../../core/window"
-import { stageView, toolOf, toolsOf } from "../../core/workspace"
+import { stageView } from "../../core/workspace"
 import { NO_DIALOG } from "../dialogs"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
@@ -163,12 +163,13 @@ export function commandContext(
   const entry = openedEntry(stage.opened)
   const workspace = workspaceOf(state.window, stageId)
   const screen = screenOfStage(state.window, stageId) ?? currentScreen(state.window)
+  const called = screenCommandContext(catalog, controlCenter, actor, state, stageId, command)
   return withUnreadableItems(
     withScreenFrame(
       withWorkspace(
         {
-          ...screenCommandContext(catalog, controlCenter, actor, state, stageId, command),
-          stage: stageView(catalog, stage, toolOf(catalog, toolsOf(screen), stage, state, actor)),
+          ...called,
+          stage: stageView(catalog, stage, called.tool === NO_TOOL ? null : called.tool),
           book,
           outsideBinder: (entry?.kind === "binder" && outsideBinderIn(state, entry.id)) || NO_OUTSIDE_BINDER,
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,

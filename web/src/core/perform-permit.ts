@@ -35,7 +35,7 @@ import type { BinderOutsideBook, NotAllowed, PageAt, RecordAnnotationsAt, Refuse
 import { isRecordTarget } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
-import { referredRecordsOf } from "./refs"
+import { annotationHolderAsked, referredRecordsOf } from "./refs"
 import type { Book, BookMeta, StageLineup } from "./schema/book"
 
 // 宛先のページが、どのブックにも入っていない印
@@ -85,9 +85,9 @@ export function permits(
   // レコードのアノテーションは、そのレコードの種類のレコードとして問う（行う前の問いだけ。レコードは変わらない）
   if (action.target === "annotations" && typeof subject === "object" && subject !== null && "holder" in subject) {
     const { holder } = subject as RecordAnnotationsAt
-    const refs = referredRecordsOf(ctx.catalog, holder.subject, holder.record, ctx.records ?? {}, sourceIn(ctx))
-    if (refs === "unreadable") return { ok: false, reason: "not-allowed" }
-    return asked(undefined, undefined, { record: holder.record, refs, subject: holder.subject })
+    const at = annotationHolderAsked(ctx.catalog, holder.subject, holder.record, ctx.records ?? {}, sourceIn(ctx))
+    if (at === "unreadable") return { ok: false, reason: "not-allowed" }
+    return asked(undefined, undefined, at)
   }
   if (isRecordTarget(ctx.catalog, action.target)) {
     const refs = referredRecordsOf(ctx.catalog, action.target, subject, ctx.records ?? {}, sourceIn(ctx))

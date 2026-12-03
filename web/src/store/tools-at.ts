@@ -1,12 +1,12 @@
 // 開いた所（ステージか、ステージを並べないスクリーン。store/dialogs.ts の openedAt）の道具: 道具の組と、今の道具と、道具を替えた窓。
-// ステージはページのタイプが名指す組（core/workspace.ts）、ステージを並べないスクリーンは定義が名指す組（core/tools.ts の screenToolSetOf）を使う
+// ステージはページのタイプが名指す組（core/workspace.ts）、ステージを並べないスクリーンは定義が名指す組（core/tools.ts の screenToolsOf）を使う
 import type { Actor } from "../core/actor"
 import type { ToolId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { stateRead } from "../core/def/plugin-state"
 import { splitId } from "../core/names"
 import { sourceOf } from "../core/record-source"
-import { hasTool, screenToolSetOf, screenToolUsable, toolSetOf, usableToolIn } from "../core/tools"
+import { hasTool, type ScreenTools, screenToolsOf, screenToolUsable, toolSetOf, usableToolIn } from "../core/tools"
 import { mapBookScreenOfStage, type OpenedScreen, stageIn, stageToolOf, type WindowState } from "../core/window"
 import { setTool, toolsOf, usableIn } from "../core/workspace"
 import { ownedPluginState, pluginValueOf } from "./plugin-state"
@@ -18,20 +18,28 @@ type ToolState = Pick<MatomezuState, "window" | "pluginValues">
 const plainScreen = (win: Pick<WindowState, "screens">, at: string): OpenedScreen | undefined =>
   win.screens.find(s => s.id === at && s.stages === undefined)
 
-// ステージを並べないスクリーン screen で今使う道具の組（定義の usesTools には、そのスクリーンの、定義の持ち主のプラグイン状態を読ませる）
-function plainToolSet(catalog: CoreCatalog, state: ToolState, screen: OpenedScreen): string | null {
+// ステージを並べないスクリーン screen で今使う道具（定義の toolsOn には、そのスクリーンの、定義の持ち主のプラグイン状態と、開いたときに渡された値を渡す）
+function plainTools(catalog: CoreCatalog, state: ToolState, screen: OpenedScreen): ScreenTools | null {
   const owner = splitId(screen.def).owner ?? ""
-  return screenToolSetOf(catalog, screen.def, def =>
-    stateRead(def, pluginValueOf(state.pluginValues, screen.id, ownedPluginState(owner, def))),
+  return screenToolsOf(
+    catalog,
+    screen.def,
+    def => stateRead(def, pluginValueOf(state.pluginValues, screen.id, ownedPluginState(owner, def))),
+    screen.props,
   )
+}
+
+// ステージを並べないスクリーン at の、今使う道具（無い所は null）
+export function plainToolsAt(catalog: CoreCatalog, state: ToolState, at: string): ScreenTools | null {
+  const screen = plainScreen(state.window, at)
+  return screen ? plainTools(catalog, state, screen) : null
 }
 
 // 開いた所 at で使う道具の組（道具を使わない所は null）
 export function toolSetAt(catalog: CoreCatalog, state: ToolState, at: string): string | null {
   const stage = stageIn(state.window, at)
   if (stage) return toolSetOf(catalog, stage)
-  const screen = plainScreen(state.window, at)
-  return screen ? plainToolSet(catalog, state, screen) : null
+  return plainToolsAt(catalog, state, at)?.set ?? null
 }
 
 type ToolWorldState = ToolState & Pick<MatomezuState, "books" | "pages" | "folders" | "records">
@@ -46,8 +54,10 @@ export function toolUsableAt(
 ): (tool: string) => boolean {
   const stage = stageIn(state.window, at)
   if (stage) return usableIn(catalog, stage, state, actor)
+  const tools = plainToolsAt(catalog, state, at)
+  if (!tools) return () => false
   const source = sourceOf(state.records)
-  return tool => screenToolUsable(catalog, tool, controlCenter, source, actor)
+  return tool => screenToolUsable(catalog, tool, tools.on, controlCenter, source, actor)
 }
 
 // 開いた所 at の今の道具（道具を使わない所や、使える道具が無ければ null）
@@ -60,9 +70,9 @@ export function toolAt(
 ): ToolId | null {
   if (stageIn(state.window, at)) return stageToolOf(catalog, state.window, at, state, actor)
   const screen = plainScreen(state.window, at)
-  const set = screen ? plainToolSet(catalog, state, screen) : null
-  if (!screen || !set) return null
-  return usableToolIn(catalog, toolsOf(screen), set, toolUsableAt(catalog, controlCenter, state, at, actor))
+  const tools = screen ? plainTools(catalog, state, screen) : null
+  if (!screen || !tools) return null
+  return usableToolIn(catalog, toolsOf(screen), tools.set, toolUsableAt(catalog, controlCenter, state, at, actor))
 }
 
 // 開いた所 at の道具の組の道具を tool に替えた窓（組に無い道具には替えない。ステージは workspace の setTool）
@@ -70,7 +80,7 @@ export function setToolAt(catalog: CoreCatalog, state: ToolState, at: string, to
   const win = state.window
   if (stageIn(win, at)) return mapBookScreenOfStage(win, at, s => setTool(catalog, s, at, tool))
   const screen = plainScreen(win, at)
-  const set = screen ? plainToolSet(catalog, state, screen) : null
+  const set = screen ? plainTools(catalog, state, screen)?.set : undefined
   if (!screen || !set || !hasTool(catalog, set, tool) || toolsOf(screen)[set] === tool) return win
   const next = { ...screen, tools: { ...toolsOf(screen), [set]: tool } }
   return { ...win, screens: win.screens.map(s => (s === screen ? next : s)) }

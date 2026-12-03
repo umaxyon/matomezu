@@ -237,7 +237,7 @@ const DEF_FIELDS = {
     stages: p,
     title: p,
     tools: p,
-    usesTools: p,
+    toolsOn: p,
   },
   screenArrangements: { id: p, title: p, aiDescription: p, value: p, shown: p, atStart: p, maxScreens: p },
   enums: { id: p, title: p, aiDescription: p, value: p },

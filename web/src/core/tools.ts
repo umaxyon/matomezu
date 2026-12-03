@@ -7,12 +7,14 @@ import type { ToolId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { NO_CONTROL_CENTER } from "./def/action"
 import type { PluginStateRead } from "./def/plugin-state"
+import type { ToolsOn } from "./def/screen-def"
 import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail } from "./errors"
-import { type AskedOutermost, actionQuery, deniedBy, inspect, refusedToVisitor } from "./inspect"
+import { type AskedOutermost, actionQuery, deniedBy, inspect, type Query, refusedToVisitor } from "./inspect"
 import type { LibraryAndBooks } from "./library"
 import { type RecordSource, SOURCE } from "./record-source"
-import type { Records } from "./records"
+import { NO_RECORD, type Records } from "./records"
+import { annotationHolderAsked } from "./refs"
 import { NO_PAGE, openedPage, type Stage } from "./stage"
 
 // 組ごとの今の道具（替えたことの無い組は持たず、組の初めの道具を使う）。鍵は組の id、値は道具の id
@@ -33,12 +35,28 @@ export function toolSetOf(catalog: CoreCatalog, stage: Pick<Stage, "opened">): s
   return page === NO_PAGE ? null : (pageType(catalog, page.type).tools ?? null)
 }
 
-// ステージを並べないスクリーン（定義 def）で今使う道具の組の id（定義が組を名指さないか、usesTools が今は使わないと答えれば null）。
+// ScreenTools の on の、定義が toolsOn を持たないときの値（どのアクションもコントロールセンターで問う）
+export const NO_TOOLS_ON = "none"
+
+// ステージを並べないスクリーンで今使う道具: 組と、使えるかを問うレコード（スクリーンの定義の toolsOn の答え）
+export interface ScreenTools {
+  set: string
+  on: ToolsOn | typeof NO_TOOLS_ON
+}
+
+// ステージを並べないスクリーン（定義 def、開いたときに渡された値 props）で今使う道具（定義が組を名指さないか、toolsOn が NO_RECORD と答えれば null）。
 // read は、そのスクリーンの、定義の持ち主のプラグイン状態を読む
-export function screenToolSetOf(catalog: CoreCatalog, def: string, read: PluginStateRead): string | null {
+export function screenToolsOf(
+  catalog: CoreCatalog,
+  def: string,
+  read: PluginStateRead,
+  props: unknown,
+): ScreenTools | null {
   const screen = catalog.screens.get(def)
   if (screen?.tools === undefined || screen.stages) return null
-  return (screen.usesTools?.(read) ?? true) ? screen.tools : null
+  if (!screen.toolsOn) return { set: screen.tools, on: NO_TOOLS_ON }
+  const on = screen.toolsOn(read, props as never)
+  return on === NO_RECORD ? null : { set: screen.tools, on }
 }
 
 // 組の道具（回す順。組の道具があることは台帳アセンブルが確かめるので、表の道具の id として返す）
@@ -87,11 +105,13 @@ export function usableToolIn(
   return usable(next) ? next : null
 }
 
-// 道具を、ステージを並べないスクリーンで使えるか: 行うアクションが無いか、どれかを、コントロールセンター controlCenter で認可ステップが止めず、
-// ビジターの窓なら行える（ステージから呼ぶコマンドと違い、開いている物が無いので、スクリーンから呼ぶコマンドと同じにコントロールセンターで問う）
+// 道具を、ステージを並べないスクリーンで使えるか: 行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える。
+// アノテーションが対象のアクションは、問うレコード on のアノテーションに行う物として問い（行うときと同じ形: core/refs.ts の annotationHolderAsked）、
+// ほかのアクションと、on が NO_TOOLS_ON のときは、スクリーンから呼ぶコマンドと同じにコントロールセンター controlCenter で問う
 export function screenToolUsable(
   catalog: CoreCatalog,
   tool: string,
+  on: ScreenTools["on"],
   controlCenter: string,
   source: RecordSource,
   actor: Actor,
@@ -99,8 +119,18 @@ export function screenToolUsable(
   const performs = toolDef(catalog, tool).performs ?? []
   if (performs.length === 0) return true
   const asked = { controlCenter, [SOURCE]: source }
+  const holder =
+    on === NO_TOOLS_ON
+      ? undefined
+      : annotationHolderAsked(catalog, on.kind, source.byId(on.kind, on.id) ?? NO_RECORD, {}, source)
   return performs.some(action => {
-    const answer = inspect(catalog, actionQuery(catalog, action, undefined, actor), asked)
+    const onRecord = holder !== undefined && catalog.actions.get(action)?.target === "annotations"
+    if (onRecord && holder === "unreadable") return false
+    const query: Query =
+      onRecord && holder !== "unreadable"
+        ? { kind: "action", action, actor, record: holder }
+        : actionQuery(catalog, action, undefined, actor)
+    const answer = inspect(catalog, query, asked)
     return deniedBy(answer) === null && !refusedToVisitor(answer)
   })
 }
