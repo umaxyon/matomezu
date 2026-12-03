@@ -13,6 +13,7 @@ package server
 //	                                              folder が "my-workdesk" なら、呼んだ AI のワークルームの作業机（kind "workdesk"。データに無い物。id は "my-workdesk"、title はワークルームの名前、
 //	                                              path は書庫ホーム・ワークルームのフォルダ・作業机、lineup はワーカーブック〈バックヤードの中のブック〉1 つか、まだ無ければ空。
 //	                                              作業中なら work に取り組んでいる作業のレコード {"kind", "id", "title"}）。
+//	                                              バックヤードの持ち主が中のブックを映すと名乗ったシステムフォルダ（shownUnder）を読めば、lineup にそのバックヤードの並びのブックを出す。
 //	                                              ワークルームのフォルダを読めば、lineup に呼んだ AI の作業机 {"kind": "workdesk", "id": "my-workdesk", "title"} を 1 つ出す。
 //	                                              参加が確定していない AI の "my-workdesk" は {"refused": 断りの 1 行（理由 not-joined）}
 
@@ -22,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"sort"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -92,7 +94,7 @@ func (h *Hub) folderTitle(body json.RawMessage) (title, systemFolder string) {
 	}
 	_ = json.Unmarshal(body, &row)
 	if row.SystemFolder != "" {
-		return h.systemFolderTitles[row.SystemFolder], row.SystemFolder
+		return h.systemFolders[row.SystemFolder].Title, row.SystemFolder
 	}
 	return row.Title, ""
 }
@@ -151,10 +153,48 @@ func (h *Hub) AIFolder(id, participant string) *AIFolder {
 			out.Lineup = append(out.Lineup, folderEntry{Kind: storage.KindBook, ID: e, Title: title})
 		}
 	}
+	if backyard := h.systemFolders[out.SystemFolder].Backyard; out.SystemFolder != "" && backyard != "" {
+		out.Lineup = append(out.Lineup, h.shownBackyardBooksHeld(backyard)...)
+	}
 	if room != "" && out.SystemFolder != "" {
 		if d, ok := h.myWorkdeskHeld(room); ok && d.Workrooms == id {
 			out.Lineup = append(out.Lineup, folderEntry{Kind: kindWorkdesk, ID: myWorkdeskFolder, Title: h.roomNameHeld(room)})
 		}
+	}
+	return out
+}
+
+// shownBackyardBooksHeld は、システムフォルダの下に映すバックヤードの行 backyard の、並びの順のブック（AI と CLI に見せない物・読めないブックは除く。h.mu を持って呼ぶ）
+func (h *Hub) shownBackyardBooksHeld(backyard string) []folderEntry {
+	out := []folderEntry{}
+	f, ok := h.folders[backyard]
+	if !ok || f.role != storage.RoleBackyard {
+		return out
+	}
+	for _, e := range f.entries {
+		if inner, ok := h.folders[e]; ok && inner.isBook() && !h.outOfSight(e) {
+			title, _, _ := rowHead(inner.body)
+			out = append(out, folderEntry{Kind: storage.KindBook, ID: e, Title: title})
+		}
+	}
+	return out
+}
+
+// ShownBackyardBooks は、システムフォルダの下に映す全部のバックヤードの、並びの順のブック（システムフォルダの印の順。AI の応えを待つ物が、
+// read_folder と同じく、映したブックのアノテーションも数えるため）
+func (h *Hub) ShownBackyardBooks() []folderEntry {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	marks := make([]string, 0, len(h.systemFolders))
+	for mark, f := range h.systemFolders {
+		if f.Backyard != "" {
+			marks = append(marks, mark)
+		}
+	}
+	sort.Strings(marks)
+	out := []folderEntry{}
+	for _, mark := range marks {
+		out = append(out, h.shownBackyardBooksHeld(h.systemFolders[mark].Backyard)...)
 	}
 	return out
 }

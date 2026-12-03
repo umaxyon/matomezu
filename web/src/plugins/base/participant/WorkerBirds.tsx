@@ -9,7 +9,7 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useBook } from "../../../ui/view-hooks"
 import { BOOK_NAME_HEAD } from "../book-name/head"
 import { kit } from "../kit"
-import { useWorkdesks } from "../library/hooks"
+import { useLibraryShown } from "../library/hooks"
 import { LIBRARY_PLACE_OPEN } from "../library/screen"
 import { BirdFaceView } from "./BirdFaceView"
 import { useWorkrooms } from "./hooks"
@@ -20,7 +20,7 @@ const FACE = 16
 
 // ブック book（無ければ空）を今の作業にしているワークルームの鳥
 export function useWorkerBirds(book: string | undefined): readonly WorkerBird[] {
-  const desks = useWorkdesks()
+  const { desks } = useLibraryShown()
   const rooms = useWorkrooms()
   const folders = useMatomezuState(s => s.folders)
   return useMemo(

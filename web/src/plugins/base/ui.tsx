@@ -264,6 +264,7 @@ export {
   defineRecordOpener,
   NO_RECORD_PARENT,
   RECORD_OPENERS,
+  RecordOpenButton,
   type RecordOpened,
   type RecordRef,
   useBookWork,

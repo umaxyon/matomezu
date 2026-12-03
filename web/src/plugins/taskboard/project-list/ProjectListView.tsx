@@ -37,7 +37,7 @@ export function ProjectListView() {
   }
   return (
     <Panel className={styles.accordion}>
-      <Band>
+      <Band folded={!open}>
         <button type="button" className={styles.head} aria-expanded={open} onClick={() => updateOpen(now => !now)}>
           <span className={styles.chevron}>
             <ChevronIcon size={14} />

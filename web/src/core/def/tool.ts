@@ -20,6 +20,6 @@ export interface ToolDef<Tt extends string = MessageKey> extends ToolExtras {
 export interface ToolSetDef extends ToolSetExtras {
   id: string
   tools: readonly string[]
-  // 組のうち、アイテムを置く道具（tools のどれか: E089。置こうとすると、この道具に替える）。ステージを並べないスクリーンが名指す組には書けない（置く紙が無い: E086）
+  // 組のうち、アイテムを置く道具（tools のどれか: E094。置こうとすると、この道具に替える）。ステージを並べないスクリーンが名指す組には書けない（置く紙が無い: E091）
   places?: string
 }

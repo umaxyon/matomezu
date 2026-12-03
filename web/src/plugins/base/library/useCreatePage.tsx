@@ -13,9 +13,9 @@ import { refusalMessage } from "../utils"
 import { whenAnswered } from "../utils/performed"
 import { titleTaken } from "../utils/refusal"
 import { PAGE_CREATE, PAGE_CREATE_OVER } from "./page-create"
+import { NOTHING_SHOWN } from "./shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "./state"
 import { openedFolderOf } from "./tree"
-import { NO_DESKS } from "./workdesk-rows"
 
 // replaces は、書庫ホーム・フォルダの直下で同じ名前の物を上書きするとき、消えると利用者が確かめた物の id（page-create-over の replaces）
 export type CreatePageArgs = ArgsOf<typeof PAGE_ADD.id> & { replaces?: string }
@@ -44,7 +44,7 @@ export function useCreatePage(): (folder: string, args: CreatePageArgs, then?: (
       const made = settled.result.binder ?? settled.result.page
       const { folders } = read()
       // 作業机の下には作れないので、作業机は渡さない
-      if (placeOf(folders, made)?.holder.id === openedFolderOf(folders, readOpened(), NO_DESKS)) pick(made)
+      if (placeOf(folders, made)?.holder.id === openedFolderOf(folders, readOpened(), NOTHING_SHOWN)) pick(made)
       then?.(true)
     })
   }

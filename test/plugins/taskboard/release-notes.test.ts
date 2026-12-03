@@ -1,0 +1,258 @@
+// リリースノート（タスクボード）: ticket-complete で完了したチケットは、リリースノートの未記入（releaseNote pending）になり、
+// 完了のレーンから出すと外れる。完了のレーンを付け替えて完了になったチケットは載らない
+import { expect, test } from "bun:test"
+import { type Actor, USER } from "../../../web/src/core/actor"
+import { backyardIdOf } from "../../../web/src/core/folders"
+import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { sourceOf } from "../../../web/src/core/record-source"
+import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { aiDrawnOfPage, NO_AI_DRAWN } from "../../../web/src/plugins/base"
+import { RELEASE_NOTES } from "../../../web/src/plugins/page-types/release-notes"
+import { localDateOf, localTimeOf } from "../../../web/src/plugins/page-types/release-notes/lines"
+import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
+import { FOLLOW_PROJECT_INFO } from "../../../web/src/plugins/taskboard/release-notes"
+import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
+import { CORE_CATALOG, libraryWith } from "../../support"
+
+const A = (id: string) => `@matomezu/taskboard:${id}`
+type Done = PerformedIn & {
+  result?: Record<string, unknown>
+  hostMessages?: readonly { workroom: string; text: string }[]
+}
+
+// 書いた物（行・レコード）を世界に重ねる
+const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
+  const next = { ...rows }
+  for (const [id, row] of Object.entries(changes ?? {})) {
+    if (row === REMOVED) delete next[id]
+    else next[id] = row as T
+  }
+  return next
+}
+
+export function board() {
+  const library = libraryWith([])
+  const yard = backyardIdOf(A("project-info"))
+  let w: World = {
+    pages: library.pages,
+    folders: {
+      ...library.folders,
+      [yard]: { folderRole: "backyard", id: yard, backyard: A("project-info"), lineup: [] },
+    },
+    settings: {},
+    annotations: {},
+    records: {},
+    counters: {},
+  }
+  let n = 0
+  const act = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
+    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
+      catalog: CORE_CATALOG,
+      controlCenter: BUILTIN_CONTROL_CENTER as never,
+      lang: "ja",
+      newId: () => `n${++n}`,
+      now: "2026-12-03T00:00:00.000Z",
+      today: "2026-12-03",
+      actor,
+    }) as Done
+    if (done.ok)
+      w = {
+        ...w,
+        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
+        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
+        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
+        counters: withCounters(w.counters, done.counters),
+      }
+    return done
+  }
+  const user = (action: string, args: unknown, on?: { record: string }) => act(USER, action, args, on)
+  user("project-add", {})
+  const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
+  const ticket = (args: Record<string, unknown> = {}) =>
+    user("ticket-add", { project: project().id, name: "t", ...args }).result?.ticket as string
+  const record = (id: string) => w.records[TICKET.id]?.[id] as { releaseNote?: unknown; lane: string }
+  const laneNamed = (name: string) =>
+    (project().lanes.find(l => l.kind === "lane" && l.name === name) as { id: string } | undefined)?.id as string
+  const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
+  return { act, user, room, ticket, project, record, laneNamed, world: () => w }
+}
+
+test("ticket-complete で完了すると未記入になり、完了のレーンから出すと外れる。索引キー releaseNote は状態", () => {
+  const b = board()
+  const t = b.ticket()
+  expect(b.record(t).releaseNote).toBeUndefined()
+  expect(b.user("ticket-complete", {}, { record: t }).ok).toBe(true)
+  expect(b.record(t).releaseNote).toEqual({ state: "pending" })
+  const key = CORE_CATALOG.subjects.get(TICKET.id)?.keys?.releaseNote
+  expect(key?.of(b.record(t) as never)).toBe("pending")
+  // 完了のレーンにいる間の直しでは残る
+  expect(b.user("ticket-update", { name: "z" }, { record: t }).ok).toBe(true)
+  expect(b.record(t).releaseNote).toEqual({ state: "pending" })
+  expect(b.user("ticket-update", { lane: b.laneNamed("未着手") }, { record: t }).ok).toBe(true)
+  expect(b.record(t).releaseNote).toBeUndefined()
+})
+
+test("完了のレーンを付け替えて完了になったチケットは、リリースノートに載らない", () => {
+  const b = board()
+  const t = b.ticket({ lane: "未着手" })
+  expect(b.user("project-update", { doneLane: b.laneNamed("未着手") }, { record: b.project().id }).ok).toBe(true)
+  expect(b.record(t).releaseNote).toBeUndefined()
+})
+
+const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
+const ADMIN_SET = "@matomezu/base:admin-set"
+// プロジェクト情報のバックヤードに在るブック（id → 名前とページのタイプ）
+const projectInfoBooks = (w: World) => {
+  const yard = Object.values(w.folders).find(
+    f => f.folderRole === "backyard" && (f as { backyard?: string }).backyard === A("project-info"),
+  )
+  return (yard?.lineup ?? []).map(r => {
+    const book = w.folders[r.id] as { title: string; lineup: readonly { id: string }[] } | undefined
+    return {
+      id: r.id,
+      title: book?.title,
+      types: (book?.lineup ?? []).map(p => (w.pages[p.id] as { type?: string } | undefined)?.type),
+    }
+  })
+}
+
+// release-note-write に渡す、記入済みの行
+const written = (text: string) => ({ state: "written", text })
+
+// チケットを 1 つ ticket-complete で完了にした板（管理者のワークルーム admin と、ほかのワークルーム other）
+function completed() {
+  const b = board()
+  const admin = b.room("admin")
+  const other = b.room("other")
+  expect(b.user(ADMIN_SET, { workroom: admin }).ok).toBe(true)
+  const t = b.ticket()
+  const done = b.user("ticket-complete", {}, { record: t })
+  return { ...b, admin, other, t, done }
+}
+
+test("完了で未記入になると、管理者のワークルームに 1 通だけ知らせる", () => {
+  const b = completed()
+  const texts = (b.done.hostMessages ?? []).map(m => [m.workroom, m.text])
+  expect(texts).toEqual([[b.admin, expect.stringContaining("its line of the release notes is not written yet")]])
+  // 未記入のままの直しでは、知らせない
+  const edited = b.user("ticket-update", { name: "z" }, { record: b.t })
+  expect(edited.hostMessages ?? []).toEqual([])
+})
+
+test("release-note-write は、最初の 1 行でプロジェクト情報のブックとリリースノートのページを作り、次からは同じブックに書く。空の文は断り、未記入に戻せる", () => {
+  const b = completed()
+  const first = b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できるようになった") })
+  expect(first.ok).toBe(true)
+  expect(b.record(b.t).releaseNote).toEqual({ state: "written", text: "できるようになった" })
+  const books = projectInfoBooks(b.world())
+  expect(books).toEqual([{ id: first.result?.book as string, title: b.project().name, types: [RELEASE_NOTES.id] }])
+  const t2 = b.ticket()
+  expect(b.user("ticket-complete", {}, { record: t2 }).ok).toBe(true)
+  const second = b.user("release-note-write", { ticket: t2, releaseNote: written("もう 1 つ") })
+  expect(second.result?.book).toBe(first.result?.book)
+  expect(projectInfoBooks(b.world())).toEqual(books)
+  expect(b.user("release-note-write", { ticket: t2, releaseNote: written("  ") })).toMatchObject({ ok: false })
+  expect(b.user("release-note-write", { ticket: t2, releaseNote: { state: "pending" } }).ok).toBe(true)
+  expect(b.record(t2).releaseNote).toEqual({ state: "pending" })
+})
+
+test("記入不要にすると、索引キー releaseNote は skipped になり、ブックを作らず、リリースノートの行に出ない。どの状態からどの状態へも移せる", () => {
+  const b = completed()
+  const skipped = b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } })
+  expect(skipped.ok).toBe(true)
+  expect(skipped.result).toEqual({})
+  expect(b.record(b.t).releaseNote).toEqual({ state: "skipped" })
+  const key = CORE_CATALOG.subjects.get(TICKET.id)?.keys?.releaseNote
+  expect(key?.of(b.record(b.t) as never)).toBe("skipped")
+  expect(projectInfoBooks(b.world())).toEqual([])
+  // 未記入に戻しても、ブックを作らない
+  expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "pending" } }).ok).toBe(true)
+  expect(b.record(b.t).releaseNote).toEqual({ state: "pending" })
+  expect(projectInfoBooks(b.world())).toEqual([])
+  // 記入済みから記入不要にすると、行が消える（ブックは残る）
+  const book = b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).result?.book as string
+  expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } }).ok).toBe(true)
+  const w = b.world()
+  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, { type: RELEASE_NOTES.id })
+  if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
+  expect(drawn.all).toEqual([])
+  expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("y") }).ok).toBe(true)
+  expect(b.record(b.t).releaseNote).toEqual({ state: "written", text: "y" })
+})
+
+test("release-note-write は、ticket-complete で完了していないチケットを断る", () => {
+  const b = completed()
+  const t = b.ticket()
+  expect(b.user("release-note-write", { ticket: t, releaseNote: written("x") })).toMatchObject({ ok: false })
+  expect(projectInfoBooks(b.world())).toEqual([])
+})
+
+test("リリースノートを書けるのは利用者と管理者の AI だけ。ほかの AI はチケットの行も（記入不要にする事も）、プロジェクト情報のブックも変えられない", () => {
+  const b = completed()
+  expect(b.act(ai(b.other), "release-note-write", { ticket: b.t, releaseNote: written("x") })).toMatchObject({
+    ok: false,
+    reason: "denied",
+  })
+  expect(b.act(ai(b.other), "release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } })).toMatchObject({
+    ok: false,
+    reason: "denied",
+  })
+  expect(b.record(b.t).releaseNote).toEqual({ state: "pending" })
+  expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("x") }).ok).toBe(true)
+  const book = projectInfoBooks(b.world())[0]?.id as string
+  expect(b.act(ai(b.other), "@matomezu/base:entry-rename", { entry: book, title: "y" })).toMatchObject({
+    ok: false,
+    reason: "denied",
+    permission: A("release-note-writers"),
+  })
+  // 管理者の AI が行の文を直すのは通る
+  expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("x2") }).ok).toBe(true)
+})
+
+test("プロジェクトの名前を変えるとブックの名前が変わり、プロジェクトが消えるとブックを完全に消す", () => {
+  const b = completed()
+  expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).ok).toBe(true)
+  expect(b.user("project-update", { name: "新しい名前" }, { record: b.project().id }).ok).toBe(true)
+  expect(projectInfoBooks(b.world()).map(x => x.title)).toEqual(["新しい名前"])
+  // プロジェクトを消すアクションは無いので、フォローステップに直に渡す
+  const id = b.project().id
+  expect(FOLLOW_PROJECT_INFO.follow({ id, before: b.project(), after: "removed" } as never, {} as never)).toEqual({
+    backyard: [{ backyard: A("project-info"), key: { subject: PROJECT.id, id }, does: "purge" }],
+  })
+})
+
+test("リリースノートのページは、利用者も消せない", () => {
+  const b = completed()
+  const book = b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).result?.book as string
+  const page = (b.world().folders[book] as { lineup: readonly { id: string }[] }).lineup[0]?.id as string
+  expect(b.user("@matomezu/base:page-remove", { page }, { book } as never)).toMatchObject({
+    ok: false,
+    permission: "@matomezu/release-notes:release-notes-stay",
+  })
+  expect(projectInfoBooks(b.world())[0]?.types).toEqual([RELEASE_NOTES.id])
+})
+
+test("AI に見せるリリースノートのページは、ビューと同じ日ごとの行を drawn に置き、目次は日付と数、item は日付でその日、行の id でその行", () => {
+  const b = completed()
+  const done = b.user("release-note-write", { ticket: b.t, releaseNote: written("できるようになった") })
+  const book = done.result?.book as string
+  const w = b.world()
+  const page = { type: RELEASE_NOTES.id }
+  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, page)
+  if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
+  const date = localDateOf("2026-12-03T00:00:00.000Z")
+  const id = `${b.t}:release-note`
+  const line = {
+    id,
+    time: localTimeOf("2026-12-03T00:00:00.000Z"),
+    label: expect.any(String),
+    text: "できるようになった",
+  }
+  expect(drawn.all).toEqual([{ date, lines: [line], groups: [] }])
+  expect(drawn.outline).toEqual([{ date, count: 1 }])
+  expect(drawn.items.get(id)).toEqual({ date, ...line })
+  expect(drawn.items.get(date)).toEqual({ date, lines: [line], groups: [] })
+  // バックヤードに無いブックのページは答えない
+  expect(aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, "nowhere", page)).toBe(NO_AI_DRAWN)
+})

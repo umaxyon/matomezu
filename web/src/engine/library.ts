@@ -4,7 +4,7 @@
 import { checkBooks, checkOutsidePages } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
 import { namingOf } from "../core/entry-titles"
-import { BROKEN, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
+import { BROKEN, backyardIdOf, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
 import { rowsHoldTree } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf, rowsById } from "../core/folders-unreadable"
 import { translate } from "../core/i18n/i18n"
@@ -14,6 +14,7 @@ import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
 import { unreadableOwners } from "../core/unreadable-owners"
 import { type Warning, warning, warningText } from "../core/warnings"
+import { shownBackyardsOf } from "../plugins/base"
 import { type Assembled, type Catalog, warningsOf } from "../store/plugin"
 import { KEPT, withKeptRows } from "./kept-rows"
 import { hostSource } from "./records"
@@ -52,11 +53,18 @@ export function checkLibraryLine(folders: string, pages: string): string {
     : warningText(warning("W030", "", {}))
 }
 
-// engine.ts の matomezuSystemFolderTitles の中身
-export function systemFolderTitlesOf(of: Assembled): string {
-  const { messages, systemFolders } = of.catalog.core
+// engine.ts の matomezuSystemFolders の中身: システムフォルダの定義の id ごとに、AI に見せる名前（英語）と、中に映すバックヤードの行の id（映さなければ書かない）
+export function systemFoldersOf(of: Assembled): string {
+  const catalog = of.catalog.core
+  const shown = shownBackyardsOf(catalog)
   return JSON.stringify(
-    Object.fromEntries([...systemFolders.values()].map(d => [d.id, translate(messages, "en", d.title)])),
+    Object.fromEntries(
+      [...catalog.systemFolders.values()].map(d => {
+        const backyard = shown.get(d.id)
+        const title = translate(catalog.messages, "en", d.title)
+        return [d.id, backyard === undefined ? { title } : { title, backyard: backyardIdOf(backyard) }]
+      }),
+    ),
   )
 }
 

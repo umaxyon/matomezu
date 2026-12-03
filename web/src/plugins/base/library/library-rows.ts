@@ -5,6 +5,7 @@ import { type Naming, rowTitle, titleOf } from "../../../core/entry-titles"
 import {
   type AnyEntryRef,
   BROKEN,
+  backyardIdOf,
   type Folders,
   HOME_ID,
   type Library,
@@ -24,6 +25,7 @@ import { entriesIn } from "../utils/entries-in"
 import { referenceLook } from "../utils/reference-look"
 import { restoreTargetOf } from "./entries"
 import { trashRefsOf } from "./moves"
+import { type LibraryShown, shownBackyardUnder } from "./shown-rows"
 import { WORKROOMS } from "./system-folders"
 import { type DeskPlace, deskBookRowId, deskEntryRowId, deskPlaceOf, deskRowId, GONE } from "./workdesk-rows"
 
@@ -91,14 +93,9 @@ function referenceRowOf(library: Library, r: ReferenceEntry): LibraryRow {
 }
 
 // フォルダ folder（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ。作業机とその下の行も）の直下の行（並びの順。フォルダが無ければ空）。
-// ワークルームのフォルダの直下は、作業机 desks
-export function rowsIn(
-  library: Library,
-  folder: string,
-  naming: Naming,
-  desks: readonly Workdesk[],
-): readonly LibraryRow[] {
-  const under = childrenOf(library.folders, folder, desks)
+// ワークルームのフォルダの直下は、作業机（shown.desks）。バックヤードを映すシステムフォルダの直下は、そのバックヤードの中のブック（shown.backyards）
+export function rowsIn(library: Library, folder: string, naming: Naming, shown: LibraryShown): readonly LibraryRow[] {
+  const under = childrenOf(library.folders, folder, shown)
   if (under === undefined) {
     const lineup = bookLineupOf(library.folders, folder)
     if (lineup.some(r => r.kind === "reference"))
@@ -109,7 +106,7 @@ export function rowsIn(
   return under.length === 0 ? NO_ROWS : under.map(c => c.row(library, naming))
 }
 
-// 作業机とその下の行 1 つ: id と種類と、中へ入れるか holds、描く行 row
+// 作業机とその下の行・映したバックヤードの中のブックの行 1 つ: id と種類と、中へ入れるか holds、描く行 row
 interface DeskChild {
   id: string
   kind: EntryKind
@@ -117,13 +114,13 @@ interface DeskChild {
   row(library: Library, naming: Naming): LibraryRow
 }
 
-// フォルダ folder の直下の、作業机とその下の行（ワークルームのフォルダなら作業机、作業机とその下の行なら、その下の行）。ほかのフォルダなら undefined
-export function childrenOf(
-  folders: Folders,
-  folder: string,
-  desks: readonly Workdesk[],
-): readonly DeskChild[] | undefined {
+// フォルダ folder の直下の、映す物の行（ワークルームのフォルダなら作業机、作業机とその下の行なら、その下の行、
+// バックヤードを映すシステムフォルダなら、そのバックヤードの中のブックを実の id のまま）。ほかのフォルダなら undefined
+export function childrenOf(folders: Folders, folder: string, shown: LibraryShown): readonly DeskChild[] | undefined {
+  const { desks } = shown
   if (systemFolderOf(folders[folder]) === WORKROOMS.id) return desks.map(deskChild)
+  const yard = shownBackyardUnder(shown, folders[folder])
+  if (yard !== undefined) return entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined) return undefined
   if (place === GONE) return []
@@ -137,6 +134,14 @@ export function childrenOf(
     row: (library, naming) => ({ ...rowOf(library, r, naming), id: deskEntryRowId(place.desk.room, r.id) }),
   }))
 }
+
+// 映したバックヤードの中の物 r の行（実の id のまま。表に行の無い物は中へ入れない）
+const shownChild = (folders: Folders, r: AnyEntryRef): DeskChild => ({
+  id: r.id,
+  kind: r.kind,
+  holds: r.kind !== "page" && folders[r.id] !== undefined,
+  row: (library, naming) => rowOf(library, r, naming),
+})
 
 const deskChild = (desk: Workdesk): DeskChild => ({
   id: deskRowId(desk.room),
@@ -219,11 +224,11 @@ export function contentIdsOf(
   folders: Folders,
   unreadable: readonly UnreadableItem[],
   opened: string,
-  desks: readonly Workdesk[],
+  shown: LibraryShown,
 ): readonly string[] {
   if (opened === TRASH_ID) return trashNewestFirst(trashRefsOf(folders)).map(r => r.id)
   if (opened === UNREADABLE_ID) return unreadableOrder(unreadable).map(i => i.id)
-  const under = childrenOf(folders, opened, desks)
+  const under = childrenOf(folders, opened, shown)
   if (under !== undefined) return under.map(c => c.id)
   // ブックは、参照エントリの行も並べる（rowsIn と同じ並び）
   const holder = folders[opened]

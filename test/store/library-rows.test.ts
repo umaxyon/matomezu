@@ -8,6 +8,7 @@ import { LIBRARY_HISTORY } from "../../web/src/core/history"
 import { performIn } from "../../web/src/core/perform-world"
 import { libraryRevertArgs } from "../../web/src/plugins/base/library/revert"
 import { foundRowsOf } from "../../web/src/plugins/base/library/search"
+import { NOTHING_SHOWN } from "../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_UNFOLDED } from "../../web/src/plugins/base/library/state"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, NAMING, NO_BOOK_SCREEN, newStore, savedRows, sequence, worldRows } from "../support"
@@ -121,14 +122,14 @@ test("窓で、ブックの外のページの名前を変え・ゴミ箱に入�
   expect(store.actions.perform("@matomezu/base:entry-rename", { entry: "x1", title: "外の新" }).ok).toBe(true)
   await Promise.resolve()
   expect(store.state.getState().pages.x1?.title).toBe("外の新")
-  const found = foundRowsOf(tablesOf(store), "外の新", NAMING).map(r => [r.id, r.holder])
+  const found = foundRowsOf(tablesOf(store), "外の新", NAMING, NOTHING_SHOWN).map(r => [r.id, r.holder])
   expect(found).toEqual([["x1", HOME_ID]])
-  expect(foundRowsOf(tablesOf(store), "一", NAMING).map(r => [r.id, r.holder])).toEqual([["y1", "lb"]])
-  expect(foundRowsOf(tablesOf(store), "束", NAMING).map(r => r.id)).toEqual(["lb"])
+  expect(foundRowsOf(tablesOf(store), "一", NAMING, NOTHING_SHOWN).map(r => [r.id, r.holder])).toEqual([["y1", "lb"]])
+  expect(foundRowsOf(tablesOf(store), "束", NAMING, NOTHING_SHOWN).map(r => r.id)).toEqual(["lb"])
   expect(store.actions.perform("@matomezu/base:entry-trash", { entry: "x1" }).ok).toBe(true)
   await Promise.resolve()
   expect(store.state.getState().folders[TRASH_ID]?.lineup.map(r => r.id)).toEqual(["x1"])
-  expect(foundRowsOf(tablesOf(store), "外の新", NAMING)).toEqual([])
+  expect(foundRowsOf(tablesOf(store), "外の新", NAMING, NOTHING_SHOWN)).toEqual([])
 })
 
 test("AI がブックの外のページを動かした変更は、まだ見ていない書庫の変更になり、書庫の画面が書庫ホームを見せたら書庫の履歴に入る", () => {

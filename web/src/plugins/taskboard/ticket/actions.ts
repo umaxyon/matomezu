@@ -326,7 +326,7 @@ function nextBody(
 export const TICKET_UPDATE = kit.defineAction({
   id: "ticket-update",
   title: "update ticket",
-  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line. When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
+  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line. When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
   target: TICKET.id,
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id],
@@ -380,10 +380,13 @@ export const TICKET_UPDATE = kit.defineAction({
         declined:
           "a ticket in the done lane has no assignees: take it out of the done lane first (change its lane), then assign",
       }
-    const { story: _story, ...rest } = now
+    // 完了のレーンから出すと、リリースノートの状態を外す（リリースノートに載るのは完了しているチケットだけ）
+    const leavesDone = lane !== undefined && inDoneLane(project, now.lane) && !inDoneLane(project, lane)
+    const { story: _story, releaseNote, ...rest } = now
     const nextStory = args.story === NO_STORY ? undefined : (story?.id ?? now.story)
     const next: Ticket = {
       ...rest,
+      ...(releaseNote === undefined || leavesDone ? {} : { releaseNote }),
       ...(nextStory === undefined ? {} : { story: nextStory }),
       ...(assignees === undefined ? {} : { assignees: assignees.ids }),
       ...(args.name === undefined ? {} : { name: args.name }),

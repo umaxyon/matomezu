@@ -4,7 +4,7 @@ import { placeOf } from "../../../core/entries"
 import type { Folders } from "../../../core/folders"
 import { holdsNewReference, referableIn, referableTarget } from "../../../core/references"
 import type { ReferenceEntry } from "../../../core/schema/book"
-import type { Workdesk } from "../participant/workdesks"
+import type { LibraryShown } from "./shown-rows"
 import { realOf } from "./workdesk-rows"
 
 // 書庫で参照エントリを置くために選んでいる間の物: ブック book に置く参照エントリの指す先を選ぶ（referred。ページタブの＋の「参照…」から）か、of を指す参照エントリを置くブックを選ぶ（book。書庫の右クリックの「参照を置く…」から）
@@ -23,10 +23,10 @@ export function chooseLookOf(
   folders: Folders,
   choosing: Choosing,
   id: string,
-  desks: readonly Workdesk[],
+  shown: LibraryShown,
 ): { chosen: { book: string; of: ReferenceEntry["of"] } | undefined; enters: boolean } {
-  const chosen = chosenBy(folders, choosing, id, desks)
-  const kind = placeOf(folders, realOf(desks, folders, id))?.ref.kind
+  const chosen = chosenBy(folders, choosing, id, shown)
+  const kind = placeOf(folders, realOf(shown.desks, folders, id))?.ref.kind
   return {
     chosen,
     enters: chosen === undefined && (kind === "folder" || (choosing.choose === "referred" && kind === "book")),
@@ -38,9 +38,9 @@ export function chosenBy(
   folders: Folders,
   choosing: Choosing,
   id: string,
-  desks: readonly Workdesk[],
+  shown: LibraryShown,
 ): { book: string; of: ReferenceEntry["of"] } | undefined {
-  const real = realOf(desks, folders, id)
+  const real = realOf(shown.desks, folders, id)
   const kind = placeOf(folders, real)?.ref.kind
   if (choosing.choose === "referred") {
     if (kind !== "page" && kind !== "binder") return undefined

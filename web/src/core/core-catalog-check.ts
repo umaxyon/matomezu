@@ -209,13 +209,11 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
   for (const a of parts.actions)
     if (a.unattended && a.receives !== "messages") problems.push(problem("E085", { id: a.id }))
-  // アクションの writes は、台帳にある種類で、対象でない。書庫が対象のアクションの writes は、番号を振る種類でない（番号を受け取る口が無い。書ける種類かは mediatedProblems が見る）
-  const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
+  // アクションの writes は、台帳にある種類で、対象でない（書ける種類かは mediatedProblems が見る）
   for (const a of parts.actions) {
     for (const ref of a.writes ?? []) {
       if (!subjects.has(ref)) problems.push(problem("E056", { id: a.id, ref }))
       else if (ref === a.target) problems.push(problem("E057", { id: a.id, target: a.target }))
-      else if (a.target === "library" && numbered.has(ref)) problems.push(problem("E059", { id: a.id, ref }))
     }
   }
   problems.push(...mediatedProblems(parts))
@@ -284,15 +282,15 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (s.tools.length === 0) problems.push(problem("E033", { id: s.id }))
     for (const tool of s.tools) if (!tools.has(tool)) problems.push(problem("E032", { id: s.id, tool }))
     if (s.places !== undefined && !s.tools.includes(s.places))
-      problems.push(problem("E089", { id: s.id, tool: s.places }))
+      problems.push(problem("E094", { id: s.id, tool: s.places }))
   }
   // ステージを並べないスクリーンの道具の組: 在る組で、置く道具を名指さない
   for (const d of parts.screens) {
-    if (d.toolsOn !== undefined && d.tools === undefined) problems.push(problem("E087", { id: d.id }))
+    if (d.toolsOn !== undefined && d.tools === undefined) problems.push(problem("E092", { id: d.id }))
     if (d.tools === undefined) continue
     const set = parts.toolSets.find(s => s.id === d.tools)
-    if (!set) problems.push(problem("E088", { id: d.id, set: d.tools }))
-    if (set?.places !== undefined) problems.push(problem("E086", { id: d.id, set: d.tools }))
+    if (!set) problems.push(problem("E093", { id: d.id, set: d.tools }))
+    if (set?.places !== undefined) problems.push(problem("E091", { id: d.id, set: d.tools }))
   }
   const defs = tokenDefs(parts)
   const declared = new Set<string>()

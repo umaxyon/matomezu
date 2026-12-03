@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -16,6 +17,14 @@ import (
 // documentsOf は、書庫ホームの直下のシステムフォルダ（起動したときに足す base のドキュメントとワークルーム）の行の id（並びの順）
 // ticketsHistoryYard は、base の tickets-history のバックヤードの行の id（起動したときに足す。一覧のアクションには、フォルダの全部の後ろに渡す）
 const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
+
+// builtinYards は、ビルトインが定義するバックヤードの行の id（base の tickets-history と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
+var builtinYards = []string{ticketsHistoryYard, "library-backyard-@matomezu/taskboard:project-info"}
+
+// endsWithYards は、フォルダの並び got が、ビルトインのバックヤードで終わるか
+func endsWithYards(got []string) bool {
+	return len(got) >= len(builtinYards) && slices.Equal(got[len(got)-len(builtinYards):], builtinYards)
+}
 
 func documentsOf(t *testing.T, h *Hub) []string {
 	t.Helper()
@@ -41,8 +50,8 @@ func documentsRef(t *testing.T, h *Hub) string {
 	return refs
 }
 
-// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・スクラップトレイ・ワークルーム、画像のプラグインの画像）
-const baseSystemFolders = 4
+// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・スクラップトレイ・ワークルーム、画像のプラグインの画像、タスクボードのプロジェクト情報）
+const baseSystemFolders = 5
 
 // systemFolderRow は、/api/data の folders の、システムフォルダの行 1 つ（中身の無い物）
 var systemFolderRow = regexp.MustCompile(`\{"id":"([^"]+)","folder":\{"folderRole":"folder","id":"[^"]+","systemFolder":"[^"]+","lineup":\[\]\},"version":\d+\},?`)
@@ -215,5 +224,150 @@ func TestAnUnreadableBookWithTheSystemFolderTitleMovesWithoutANumber(t *testing.
 	hub.mu.Unlock()
 	if !strings.Contains(body, `"title":"Documents"`) {
 		t.Fatalf("the unreadable book = %s", body)
+	}
+}
+
+// バックヤードの持ち主が中のブックを映すと名乗ったシステムフォルダ（taskboard のプロジェクト情報）を read_folder で読むと、そのバックヤードの並びのブックが出る。
+// list_books には出ない
+func TestReadFolderShowsTheBooksOfTheBackyardShownUnderTheSystemFolder(t *testing.T) {
+	t.Parallel()
+	store := libraryStore(t, false)
+	yard := "library-backyard-@matomezu/taskboard:project-info"
+	split, ok := storage.SplitBook(json.RawMessage(`{"id":"p1","title":"Alpha","lineup":[]}`), map[string]bool{})
+	if !ok {
+		t.Fatal("the book cannot be split")
+	}
+	b := storage.Batch{
+		Folders: []storage.RowWrite{{ID: yard, Body: json.RawMessage(`{"folderRole":"backyard","id":"` + yard + `","backyard":"@matomezu/taskboard:project-info","lineup":[{"kind":"book","id":"p1","workKey":{"subject":"@matomezu/taskboard:project","id":"k"}}]}`)}},
+		Entries: []storage.EntryPut{{ID: "p1", Folder: yard}},
+	}
+	for _, f := range split.Folders {
+		b.Folders = append(b.Folders, storage.RowWrite{ID: f.ID, Body: f.Body})
+	}
+	if err := store.Apply(b); err != nil {
+		t.Fatal(err)
+	}
+	_, hub := newServerOn(t, Options{}, store)
+	var info string
+	for _, e := range hub.AIFolder("", "").Lineup {
+		if e.SystemFolder == "@matomezu/taskboard:project-info" {
+			info = e.ID
+		}
+	}
+	got := hub.AIFolder(info, "")
+	if info == "" || got == nil || len(got.Lineup) != 1 || got.Lineup[0].ID != "p1" || got.Lineup[0].Kind != storage.KindBook || got.Lineup[0].Title != "Alpha" {
+		t.Fatalf("read_folder of the project info = %+v", got)
+	}
+	for _, b := range hub.AIBooks() {
+		if b.ID == "p1" {
+			t.Fatalf("list_books has the project's book: %+v", hub.AIBooks())
+		}
+	}
+}
+
+// 映したブックのアノテーションも、read_folder の待つ数と、AI の応えを待つ物（/api/ai/awaiting）に出る
+func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	yard := "library-backyard-@matomezu/taskboard:project-info"
+	split, ok := storage.SplitBook(json.RawMessage(`{"id":"p1","title":"Alpha","lineup":[{"kind":"page","id":"pg1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"r1","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"r1-b0","text":"A"}]}]}]}`), map[string]bool{})
+	if !ok {
+		t.Fatal("the book cannot be split")
+	}
+	b := storage.Batch{
+		Folders: []storage.RowWrite{{ID: yard, Body: json.RawMessage(`{"folderRole":"backyard","id":"` + yard + `","backyard":"@matomezu/taskboard:project-info","lineup":[{"kind":"book","id":"p1","workKey":{"subject":"@matomezu/taskboard:project","id":"k"}}]}`)}},
+		Entries: []storage.EntryPut{{ID: "p1", Folder: yard}},
+	}
+	for _, f := range split.Folders {
+		b.Folders = append(b.Folders, storage.RowWrite{ID: f.ID, Body: f.Body})
+	}
+	for _, p := range split.Pages {
+		b.Pages = append(b.Pages, storage.RowWrite{ID: p.ID, Body: p.Body})
+	}
+	for id, folder := range split.Entries {
+		b.Entries = append(b.Entries, storage.EntryPut{ID: id, Folder: folder})
+	}
+	if err := store.Apply(b); err != nil {
+		t.Fatal(err)
+	}
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	hub.mu.Lock()
+	room := hub.actorOfParticipantHeld(a).Workroom
+	hub.mu.Unlock()
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["r1"],"text":"x"},"on":{"page":"pg1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	var info string
+	for _, e := range hub.AIFolder("", "").Lineup {
+		if e.SystemFolder == "@matomezu/taskboard:project-info" {
+			info = e.ID
+		}
+	}
+	var folder struct {
+		Lineup []struct {
+			ID       string
+			Awaiting int
+		}
+	}
+	read, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+info, "", map[string]string{aiwire.ParticipantHeader: a})
+	if json.Unmarshal([]byte(read), &folder) != nil || len(folder.Lineup) != 1 || folder.Lineup[0].ID != "p1" || folder.Lineup[0].Awaiting != 1 {
+		t.Fatalf("read_folder of the project info = %s", read)
+	}
+	var awaiting struct {
+		Awaiting []struct{ Entry stageEntry }
+	}
+	got, _ := call(t, "GET", s.URL+"/api/ai/awaiting?session=SA", "", nil)
+	if json.Unmarshal([]byte(got), &awaiting) != nil || len(awaiting.Awaiting) != 1 || awaiting.Awaiting[0].Entry.ID != "p1" {
+		t.Fatalf("awaiting = %s", got)
+	}
+}
+
+// AI の read_page は、リリースノートのページに、ビューと同じ日ごとの行を drawn で添える（目次は日付と数、item は行の id で 1 行）
+func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	result := func(step string) json.RawMessage {
+		t.Helper()
+		_, got := postPerform(t, s.URL, step)
+		var done struct {
+			OK     bool
+			Result json.RawMessage
+		}
+		if json.Unmarshal([]byte(got), &done) != nil || !done.OK {
+			t.Fatalf("perform = %s", got)
+		}
+		return done.Result
+	}
+	var project struct{ Project string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	var ticket struct{ Ticket string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t"}}`), &ticket)
+	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + ticket.Ticket + `"}}`)
+	var written struct{ Book, Page string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+ticket.Ticket+`","releaseNote":{"state":"written","text":"できた"}}}`), &written)
+	if b := hub.Book(written.Book); b != nil {
+		for _, p := range pagesOfBook(b.Body) {
+			var head struct{ ID string }
+			_ = json.Unmarshal(p, &head)
+			written.Page = head.ID
+		}
+	}
+	if written.Page == "" {
+		t.Fatalf("release-note-write made no page: %+v", written)
+	}
+	read := func(query string) string {
+		t.Helper()
+		got, _ := call(t, "GET", s.URL+"/api/ai/pages/"+written.Page+query, "", nil)
+		return got
+	}
+	line := ticket.Ticket + ":release-note"
+	if got := read(""); !strings.Contains(got, `"drawn":[{"date":`) || !strings.Contains(got, `"id":"`+line+`"`) || !strings.Contains(got, `"text":"できた"`) {
+		t.Fatalf("read_page = %s", got)
+	}
+	if got := read("?outline=1"); !strings.Contains(got, `"count":1}`) || strings.Contains(got, "できた") {
+		t.Fatalf("read_page outline = %s", got)
+	}
+	if got := read("?item=" + line); !strings.Contains(got, `"text":"できた"`) {
+		t.Fatalf("read_page item = %s", got)
 	}
 }

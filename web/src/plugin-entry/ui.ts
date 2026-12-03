@@ -145,6 +145,7 @@ export {
   Problem,
   pairClass,
   RECORD_OPENERS,
+  RecordOpenButton,
   type RecordOpened,
   type RecordRef,
   type Revealable,
