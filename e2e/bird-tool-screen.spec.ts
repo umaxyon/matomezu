@@ -1,5 +1,5 @@
 // 道具を使うスクリーン（コントロールセンターのプロジェクトの所）の鳥の道具: 右の長押しの道具のアイコンから鳥ツールにし、チケットカードを押すと、
-// そのチケットに付ける伝言のスタンドが出て、付けた伝言はチケットカードのそばに出る。鳥の間も、Enter はチケットを開き、Space はスタンドを出す
+// そのチケットに付ける伝言のスタンドが出て、付けた伝言はチケットカードのそばに出る。鳥の間も、Enter はチケットを開き、Space はスタンドを出す。ストーリーの地図のストーリーカードも同じ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { noteStand, noteText, tellStand } from "./helpers/note"
@@ -74,4 +74,33 @@ test("鳥ツールの間も、チケットカードで Enter はチケットを�
   await page.keyboard.press("Enter")
   await expect(page.locator("[data-folded][data-locked]")).toBeVisible() // チケットスクリーン
   await expect(tellStand(page)).toHaveCount(0)
+})
+
+test("ストーリーの地図でも、鳥ツールでストーリーカードを押すか Space で、そのストーリーに付ける伝言のスタンドが出る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const name = "鳥で伝えるストーリー"
+  expect(
+    (await aiPerform(page, { action: "@matomezu/taskboard:story-add", args: { project: project.id, name } })).ok,
+  ).toBe(true)
+  const board = page.locator(`[data-board="${project.id}"]`)
+  const card = board.locator("[data-story-card]", { hasText: name })
+  await expect(card).toBeVisible()
+  const box = (await board.boundingBox())!
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
+  await card.click()
+  await expect(tellStand(page)).toBeVisible()
+  // 押しても選ばない
+  await expect(card).toHaveAttribute("aria-pressed", "false")
+  await page.keyboard.press("Escape")
+  await expect(tellStand(page)).toHaveCount(0)
+  await card.focus()
+  await page.keyboard.press("Space")
+  await expect(tellStand(page)).toBeVisible()
+  await expect(card).toHaveAttribute("aria-pressed", "false")
 })
