@@ -1,8 +1,8 @@
 // 鳥から戻る: 鳥の道具にする前の道具を、道具の組ごとに覚え（呼ばれた所のスクリーンごと。ステージなら、それを並べているブックスクリーン）、
-// コマンド bird-back でその道具に戻す（覚えた道具が組に無いか使えなければ、組の次の使える道具）。道具を替えるコマンド（tool-set・tool-next）が setToolKeeping で覚える
+// コマンド bird-back でその道具に戻す（覚えた道具が組に無いか使えなければ、鳥の次の使える道具）。道具を替えるコマンド（tool-set・tool-next）が setToolKeeping で覚える
 import type { ToolId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
-import { NO_TOOL, NO_TOOL_SET, nextTool } from "../../../core/tools"
+import { hasTool, NO_TOOL, NO_TOOL_SET, nextTool } from "../../../core/tools"
 import type { CommandActions, ScreenCommandContext } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { BIRD_TOOL } from "../note"
@@ -32,7 +32,10 @@ export function backFromBird(ctx: ScreenCommandContext, a: CommandActions): void
   const was = ctx.pluginState(TOOL_BEFORE_BIRD)
   const before = was === NO_STATE ? undefined : was[ctx.toolSet]
   a.setTool(
-    before !== undefined && before !== BIRD_TOOL.id && ctx.toolUsable(before)
+    before !== undefined &&
+      before !== BIRD_TOOL.id &&
+      hasTool(ctx.catalog, ctx.toolSet, before) &&
+      ctx.toolUsable(before)
       ? (before as ToolId)
       : nextTool(ctx.catalog, ctx.toolSet, BIRD_TOOL.id, ctx.toolUsable),
   )

@@ -106,6 +106,7 @@ export function screenCommandContext(
   const win = state.window
   const screen = screenOfStage(win, at) ?? win.screens.find(s => s.id === at) ?? currentScreen(win)
   const { settings, dialog, contextMenu } = state
+  let tool: ScreenCommandContext["tool"] | undefined
   const ctx: ScreenCommandContext = {
     catalog,
     controlCenter,
@@ -116,7 +117,11 @@ export function screenCommandContext(
     contextMenuOpen: contextMenu !== null,
     pickerOpen: state.picker !== null,
     toolSet: toolSetAt(catalog, state, at) ?? NO_TOOL_SET,
-    tool: toolAt(catalog, controlCenter, state, at, actor) ?? NO_TOOL,
+    // 今の道具は、読まれたときに 1 度だけ求める（使えるかを問うので、道具を読まないコマンドでは求めない）
+    get tool() {
+      tool ??= toolAt(catalog, controlCenter, state, at, actor) ?? NO_TOOL
+      return tool
+    },
     toolUsable: toolUsableAt(catalog, controlCenter, state, at, actor),
     libraryHistory: state.history[LIBRARY_HISTORY] ?? NO_HISTORY,
     folders: state.folders,

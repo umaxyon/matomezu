@@ -161,8 +161,8 @@ interface KeyTarget {
   shown: string | undefined
 }
 
-// 押したキーの宛先: 右クリックのメニューを開いた場所（ステージか、ステージを持たないスクリーン）・長押しの道具のアイコンを開いたステージ・ダイアログを開いたステージ。
-// 無ければ（ステージを持たずに開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを持たなければ、そのスクリーン）
+// 押したキーの宛先: 右クリックのメニューを開いた所（ステージか、ステージを並べないスクリーン）・道具のアイコンを開いた所・ダイアログを開いたステージ。
+// 無ければ（ステージを並べないスクリーンで開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを並べなければ、そのスクリーン）
 export function keyTargetOf(
   state: Pick<MatomezuState, "contextMenu" | "dialog" | "window" | "picker">,
   catalog: Pick<CoreCatalog, "pageTypes" | "presentations">,
