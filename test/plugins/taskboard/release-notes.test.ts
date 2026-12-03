@@ -201,7 +201,7 @@ test("リリースノートのページは、利用者も消せない", () => {
   expect(projectInfoBooks(b.world())[0]?.types).toEqual([RELEASE_NOTES.id])
 })
 
-test("AI に見せるリリースノートのページは、ビューと同じ日ごとの行を drawn に置き、目次は日付と数と id、item は 1 行", () => {
+test("AI に見せるリリースノートのページは、ビューと同じ日ごとの行を drawn に置き、目次は日付と数、item は日付でその日、行の id でその行", () => {
   const b = completed()
   const written = b.user("release-note-write", { ticket: b.t, text: "できるようになった" })
   const book = written.result?.book as string
@@ -218,8 +218,9 @@ test("AI に見せるリリースノートのページは、ビューと同じ�
     text: "できるようになった",
   }
   expect(drawn.all).toEqual([{ date, lines: [line], groups: [] }])
-  expect(drawn.outline).toEqual([{ date, count: 1, ids: [id] }])
+  expect(drawn.outline).toEqual([{ date, count: 1 }])
   expect(drawn.items.get(id)).toEqual({ date, ...line })
+  expect(drawn.items.get(date)).toEqual({ date, lines: [line], groups: [] })
   // バックヤードに無いブックのページは答えない
   expect(aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, "nowhere", page)).toBe(NO_AI_DRAWN)
 })

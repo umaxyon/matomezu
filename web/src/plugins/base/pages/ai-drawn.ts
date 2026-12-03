@@ -13,8 +13,10 @@ export interface AiDrawn {
   items: ReadonlyMap<string, unknown>
 }
 
-// ページのタイプの定義に書く物: バックヤードのエントリ entry で読むレコードの種類と、読み口 read で答える描く物
+// ページのタイプの定義に書く物: AI 向けの説明（英語。drawn の形と、目次と item の引き方。actions のページのタイプの行に出す）と、
+// バックヤードのエントリ entry で読むレコードの種類と、読み口 read で答える描く物
 export interface AiDrawnDef {
+  aiDescription: string
   readsOf(catalog: CoreCatalog, entry: BackyardEntry): readonly string[]
   drawnOf(catalog: CoreCatalog, entry: BackyardEntry, read: RecordReader): AiDrawn
 }

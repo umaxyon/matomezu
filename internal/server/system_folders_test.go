@@ -322,7 +322,7 @@ func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 	}
 }
 
-// AI の read_page は、リリースノートのページに、ビューと同じ日ごとの行を drawn で添える（目次は日付と数と id、item は 1 行）
+// AI の read_page は、リリースノートのページに、ビューと同じ日ごとの行を drawn で添える（目次は日付と数、item は行の id で 1 行）
 func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -364,7 +364,7 @@ func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
 	if got := read(""); !strings.Contains(got, `"drawn":[{"date":`) || !strings.Contains(got, `"id":"`+line+`"`) || !strings.Contains(got, `"text":"できた"`) {
 		t.Fatalf("read_page = %s", got)
 	}
-	if got := read("?outline=1"); !strings.Contains(got, `"count":1,"ids":["`+line+`"]`) || strings.Contains(got, "できた") {
+	if got := read("?outline=1"); !strings.Contains(got, `"count":1}`) || strings.Contains(got, "できた") {
 		t.Fatalf("read_page outline = %s", got)
 	}
 	if got := read("?item=" + line); !strings.Contains(got, `"text":"できた"`) {
