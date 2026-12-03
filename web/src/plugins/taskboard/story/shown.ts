@@ -44,6 +44,29 @@ export function shownBoardOf(remembered: ShownBoard | undefined, stories: readon
   return remembered
 }
 
+// プロジェクトごとの見せている物 now の、プロジェクト project を board にした物
+export const withShownBoard = (
+  now: Readonly<Record<string, ShownBoard>>,
+  project: string,
+  board: ShownBoard,
+): Readonly<Record<string, ShownBoard>> => ({ ...now, [project]: board })
+
+// 見せている物 shown（覚えていなければ undefined）に、ストーリー story のチケット（ストーリー無しは undefined）のカードが並ぶか
+export const boardShowsTicketOf = (shown: ShownBoard | undefined, story: string | undefined): boolean =>
+  shown?.kind === "project" || (shown?.kind === "story" && shown.story === story)
+
+// チケット ticket の右クリックで替える先の、そのストーリーのボード（stories はプロジェクトのストーリー、shown は今見せている物）。
+// ストーリー無し・無いストーリー・ほかのプロジェクトのストーリーと、もうそのストーリーのボードを見せているときは undefined
+export function storyBoardOf(
+  ticket: { project: string; story?: string | undefined },
+  stories: readonly Story[],
+  shown: ShownBoard,
+): ShownBoard | undefined {
+  const story = storyOf(ticket, stories)
+  if (story === undefined || (shown.kind === "story" && shown.story === story.id)) return undefined
+  return { kind: "story", story: story.id }
+}
+
 // ボード shown（ストーリーの地図でない物）に並べるチケット
 export function ticketsOfBoard<T extends { story?: string | undefined }>(
   tickets: readonly T[],

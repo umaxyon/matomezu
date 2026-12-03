@@ -118,6 +118,52 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
     .toBe(true)
 })
 
+test("プロジェクトボードのチケットカードの右クリックで、そのストーリーのボードに替わり、戻るでプロジェクトボードに戻る。替える先が無ければメニューは出ない", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  const lane = project.lanes.find(l => l.kind === "lane")!.id
+  await addStory(page, project.id, "右クリック")
+  const story = (await storyNamed(page, "右クリック"))!
+  for (const [name, args] of [
+    ["右クリックの中", { story: story.id }],
+    ["右クリックの外", {}],
+  ] as const)
+    expect(
+      (
+        await aiPerform(page, {
+          action: "@matomezu/taskboard:ticket-add",
+          args: { project: project.id, name, lane, ...args },
+        })
+      ).ok,
+    ).toBe(true)
+
+  await board.getByRole("button", { name: "プロジェクトボード" }).click()
+  const inside = board.locator("[data-card]", { hasText: "右クリックの中" })
+  const outside = board.locator("[data-card]", { hasText: "右クリックの外" })
+  const row = page.getByRole("menu").getByRole("menuitem", { name: "ストーリーのボード表示" })
+  const name = board.locator("[data-board-switch] [data-board-name]")
+
+  // ストーリーの無いチケットでは、メニューを開かない
+  await outside.click({ button: "right" })
+  await expect(page.getByRole("menu")).toHaveCount(0)
+
+  // ストーリーの中のチケットは、メニューの行でそのストーリーのボードへ（題の帯にストーリーの名前）
+  await inside.click({ button: "right" })
+  await row.click()
+  await expect(name).toHaveText(`${project.storyPrefix}${String(story.number).padStart(2, "0")} 右クリック`)
+  await expect(outside).toHaveCount(0)
+
+  // もうそのストーリーのボードを見ているので、メニューを開かない
+  await inside.click({ button: "right" })
+  await expect(page.getByRole("menu")).toHaveCount(0)
+
+  // 見せる物の替えは履歴に積むので、戻るでプロジェクトボード
+  await page.goBack()
+  await expect(name).toHaveText("プロジェクトボード")
+  await expect(outside).toBeVisible()
+})
+
 test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
   page,
 }) => {
