@@ -233,6 +233,8 @@ type Source interface {
 	Annotations() map[string]json.RawMessage
 	// RecordAnnotations は、種類 subject の id のレコードのアノテーションの並び（無ければ nil）
 	RecordAnnotations(subject, id string) json.RawMessage
+	// AllRecordAnnotations は、アノテーションの有るレコードの全部の並び。ワークルームが消えた書き込みでだけ引く
+	AllRecordAnnotations() []RecordAnnotations
 }
 
 // RecordAnnotations は Output の、レコード 1 件のアノテーションの並びの置き換え

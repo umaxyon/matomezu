@@ -70,6 +70,8 @@ export interface World extends Library {
   allAnnotations?: () => Annotations
   // レコードのアノテーションの読み口（無ければ、どのレコードにも無い）
   recordAnnotations?: RecordAnnotationsOf
+  // アノテーションの有るレコードの全部の読み口（無ければ、どのレコードにも無い）。ワークルームが消えた書き込みでだけ引く
+  allRecordAnnotations?: () => readonly RecordAnnotationsChange[]
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -199,14 +201,27 @@ function withRecordAnchorsGone(catalog: CoreCatalog, world: World, done: Perform
   return { ...done, recordAnnotations: [...kept, ...gone] }
 }
 
-// 行った結果 done のうち、無いワークルームを送り先にして足す・変えるアノテーション（種類の定義の recipient）があれば断る
+// 行った結果 done のうち、無いワークルームを送り先にして足す・変えるアノテーション（種類の定義の recipient。ページの物もレコードの物も）があれば断る
 function withRecipientsThere(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
-  if (!done.ok || !done.annotations) return done
+  if (!done.ok || (!done.annotations && !done.recordAnnotations)) return done
   const source = world.source ?? sourceOf(world.records)
-  return strayRecipients(catalog, source, world.annotations, done.annotations).length > 0
-    ? { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" }
-    : done
+  // レコードの物は、レコードの種類と id を 1 つの鍵にして、ページの物と同じに比べる
+  const changed = recordKeyed(done.recordAnnotations ?? [])
+  const before = Object.fromEntries(
+    (done.recordAnnotations ?? []).map(c => [recordKey(c), world.recordAnnotations?.(c.subject, c.id) ?? []]),
+  )
+  const stray =
+    strayRecipients(catalog, source, world.annotations, done.annotations ?? {}).length > 0 ||
+    strayRecipients(catalog, source, before, changed).length > 0
+  return stray ? { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" } : done
 }
+
+// レコードの種類と id の鍵
+const recordKey = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
+
+// レコードの並びの変わりを、鍵 → 並びにした物
+const recordKeyed = (list: readonly RecordAnnotationsChange[]): Annotations =>
+  Object.fromEntries(list.map(c => [recordKey(c), c.annotations]))
 
 // 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の recipient）を、どのページからも消す変わりを足した物。
 // 同じ書き込みで消し、認可ステップにも編集ロックにも止められない。done が同じ書き込みで変えたページのアノテーションは、その後の並びから消す
@@ -216,7 +231,25 @@ function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn)
   if (gone.size === 0) return done
   const all = { ...(world.allAnnotations?.() ?? world.annotations), ...world.annotations, ...done.annotations }
   const removed = workroomRemovals(catalog, all, room => gone.has(room))
-  return Object.keys(removed).length === 0 ? done : { ...done, annotations: { ...done.annotations, ...removed } }
+  // レコードの物も（done が同じ書き込みで変えたレコードの物は、その後の並びから）
+  const allRecords = [...(world.allRecordAnnotations?.() ?? []), ...(done.recordAnnotations ?? [])]
+  const keyed = new Map(allRecords.map(c => [recordKey(c), c]))
+  const removedOnRecords = Object.entries(
+    workroomRemovals(catalog, recordKeyed([...keyed.values()]), room => gone.has(room)),
+  ).flatMap(([key, annotations]) => {
+    const c = keyed.get(key)
+    return c ? [{ subject: c.subject, id: c.id, annotations }] : []
+  })
+  if (Object.keys(removed).length === 0 && removedOnRecords.length === 0) return done
+  const recordAnnotations = [
+    ...(done.recordAnnotations ?? []).filter(c => !removedOnRecords.some(r => recordKey(r) === recordKey(c))),
+    ...removedOnRecords,
+  ]
+  return {
+    ...done,
+    ...(Object.keys(removed).length > 0 ? { annotations: { ...done.annotations, ...removed } } : {}),
+    ...(recordAnnotations.length > 0 ? { recordAnnotations } : {}),
+  }
 }
 
 // 行った結果 done に、完全に消えたページ・フォルダ（バインダ・ブックも）に結び付くレコード（対象の定義の boundEntry）を消す変わりを足した物。

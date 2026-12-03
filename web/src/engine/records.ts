@@ -9,7 +9,7 @@ import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { readsOnlyNames } from "../core/perform-world"
-import type { RecordAnnotationsOf } from "../core/record-annotation"
+import type { RecordAnnotationsChange, RecordAnnotationsOf } from "../core/record-annotation"
 import { type Condition, type KeyValues, keyValuesOf } from "../core/record-keys"
 import { type RecordSource, sourceOf } from "../core/record-source"
 import { REMOVED, type RecordChange, restoreRecords } from "../core/records"
@@ -35,6 +35,25 @@ export function hostAnnotations(): (() => Annotations) | null {
 // ホストが置いた、レコード 1 件のアノテーションを引く口（常駐が行う間だけ答える。並びの JSON。無ければ空の文字）
 const hostRecordAnnotationsOf = globalThis as {
   matomezuHostRecordAnnotations?: (subject: string, id: string) => string
+}
+
+// ホストが置いた、アノテーションの有るレコードの全部を引く口（常駐が行う間だけ答える。{subject, id, annotations} の並びの JSON）
+const hostAllRecordAnnotationsOf = globalThis as { matomezuHostAllRecordAnnotations?: () => string }
+
+// アノテーションの有るレコードの全部の読み口（ホストが口を置いていなければ null。形の合わない物は restoreAnnotations が外す）
+export function hostAllRecordAnnotations(): (() => RecordAnnotationsChange[]) | null {
+  const all = hostAllRecordAnnotationsOf.matomezuHostAllRecordAnnotations
+  if (!all) return null
+  return () => {
+    const list = parseOr(all())
+    return Array.isArray(list)
+      ? list.flatMap(c =>
+          typeof c?.subject === "string" && typeof c?.id === "string"
+            ? [{ subject: c.subject, id: c.id, annotations: restoreAnnotations(c.annotations) }]
+            : [],
+        )
+      : []
+  }
 }
 
 // レコードのアノテーションの読み口（ホストが口を置いていなければ null。形の合わない物は restoreAnnotations が外す）
