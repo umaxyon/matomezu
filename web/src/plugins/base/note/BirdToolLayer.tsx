@@ -3,7 +3,7 @@
 // 押したまま少し動かすと（物の上からでもよい）、四角で囲み、全部入ったアンカーの付いた物（入れ子なら一番外の物だけ）に付けるスタンドを出す。囲んでいる間は、入る物に枠を重ねる。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
-// 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。
+// 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。キーで押したとき（キーから起きた click）も、押した物のそばに出す。
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない。
 // ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）
 import { useEffect, useRef, useState } from "react"
@@ -121,6 +121,11 @@ function Catcher() {
       const anchor = pressedAnchor(e.target)
       if (anchor === undefined) return
       e.stopPropagation()
+      // キーから起きた click（押していないので detail が 0。ボタンの Enter・Space など）は、押して離したのと同じに、その物のそばに出す
+      if (e.type === "click" && (e as MouseEvent).detail === 0) {
+        if (anchor !== null && press.current.enabled) press.current.run(anchor)
+        return
+      }
       const el = elementOf(e.target)
       if (el && inAnchorText(el)) {
         if (e.type === "pointerdown") selecting = { anchor, doc: el.ownerDocument }
