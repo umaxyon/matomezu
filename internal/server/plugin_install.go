@@ -142,14 +142,14 @@ func (h *Hub) UninstallPlugin(id string) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	batch := storage.Batch{}
-	if batch.Settings, err = h.settingsWithPluginsOff([]string{id}); err != nil {
-		return err
-	}
-	// 開発者のフォルダを読む同じ id の物が残るなら、その物のアノテーションは消さない（どの種類がそのプラグインの物かは id で決まるので、組み直す前に決めてよい）
+	// 開発者のフォルダを読む同じ id の物が残るなら、その物の有効の設定とアノテーションは消さない（どの種類がそのプラグインの物かは id で決まるので、組み直す前に決めてよい）
 	linked := slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return !b.Installed && b.Manifest.ID == id })
+	batch := storage.Batch{}
 	kept := map[string]json.RawMessage{}
 	if !linked {
+		if batch.Settings, err = h.settingsWithPluginsOff([]string{id}); err != nil {
+			return err
+		}
 		if kept, err = h.annotationsWithout(id); err != nil {
 			return err
 		}
@@ -158,7 +158,9 @@ func (h *Hub) UninstallPlugin(id string) error {
 	for _, page := range pages {
 		batch.Annotations = append(batch.Annotations, storage.PageBody{Page: page, Body: kept[page]})
 	}
-	if next := slices.DeleteFunc(slices.Clone(h.plugins), func(b *plugin.Bundle) bool { return b.Installed && b.Manifest.ID == id }); len(next) != len(h.plugins) {
+	next := slices.DeleteFunc(slices.Clone(h.plugins), func(b *plugin.Bundle) bool { return b.Installed && b.Manifest.ID == id })
+	reassembled := len(next) != len(h.plugins)
+	if reassembled {
 		if err := h.usePlugins(next, ""); err != nil {
 			return err
 		}
@@ -173,6 +175,12 @@ func (h *Hub) UninstallPlugin(id string) error {
 	}
 	for _, page := range pages {
 		h.applyAnnotations(page, kept[page])
+	}
+	// 組んでいなかった物（立つときに読めずに外した物）の設定だけを変えたときも、窓に設定を読み直させる
+	if !reassembled && batch.Settings != nil {
+		if err := h.usePlugins(h.plugins, ""); err != nil {
+			fmt.Fprintln(os.Stderr, "engine: could not reassemble the plugins:", err)
+		}
 	}
 	if err := h.checkAnnotations(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)
