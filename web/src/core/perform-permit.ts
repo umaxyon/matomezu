@@ -188,7 +188,7 @@ export function openedAnswer(
 ): Inspected<boolean> {
   const def = catalog.actions.get(action)
   const base = { ...actionQuery(catalog, action, on, ctx.actor, where), ...extra } as Query
-  if (!def || def.target !== "book" || !on || !("binder" in on)) return inspect(catalog, base, ctx)
+  if (def?.target !== "book" || !on || !("binder" in on)) return inspect(catalog, base, ctx)
   if (takesBook(def)) return { value: false, decidedBy: null, steps: [] }
   const ask = (page?: AskedPage) => inspect(catalog, (page ? { ...base, page } : base) as Query, ctx)
   return binderAnswer(def, binderAsksOf(catalog, on.binder, on.folders, where), ask).answer

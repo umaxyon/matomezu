@@ -50,6 +50,7 @@ const names = (m: object) => Object.keys(m).sort()
 test("matomezu が出す名前", () => {
   expect(names(api)).toEqual([
     "AFTER_SWITCH",
+    "AI_WRITTEN",
     "ANSWER_SHEET",
     "ANY_PAGE_TYPE",
     "ASSET_ID",
@@ -260,12 +261,15 @@ test("matomezu が出す名前", () => {
     "keepApart",
     "lastAnchor",
     "latestAnswerSheet",
+    "lineBreaks",
     "lineupOf",
+    "linkTarget",
     "mayHaveEmoji",
     "minSize",
     "moveEntry",
     "newClash",
     "nextItemId",
+    "occursOnce",
     "onlySelected",
     "openedPage",
     "pageAddedTo",
@@ -277,6 +281,7 @@ test("matomezu が出す名前", () => {
     "pagesOf",
     "paperOf",
     "paperSize",
+    "parseHtml",
     "parseMarkdown",
     "parseRich",
     "placeChild",
@@ -324,6 +329,7 @@ test("matomezu が出す名前", () => {
     "shownPageId",
     "shownRects",
     "shownType",
+    "shrinkTo",
     "siblingsOf",
     "sizedTo",
     "slideIsBackground",
@@ -353,10 +359,12 @@ test("matomezu が出す名前", () => {
     "tooClose",
     "translate",
     "unpinPage",
+    "visibleTextOf",
     "walkShapes",
     "whenAnswered",
     "whenPerformed",
     "wholeScrapOf",
+    "wholeTextFields",
     "widenForCaption",
     "withBackyardBook",
     "withSettings",
@@ -550,6 +558,7 @@ test("matomezu/ui が出す名前", () => {
     "WorkerBookPages",
     "WriteMailIcon",
     "YouOrVisitor",
+    "addStageIframe",
     "belowOf",
     "controlClass",
     "defineAnnotationIcon",
@@ -569,6 +578,7 @@ test("matomezu/ui が出す名前", () => {
     "defineWorkspace",
     "dividerClass",
     "highlightCode",
+    "iframeScale",
     "inTextAssist",
     "inlineClass",
     "markdownDocumentOnSkin",
@@ -752,7 +762,7 @@ type NoneKeys<T> = T extends unknown
   ? {
       [K in keyof T]-?: string extends K
         ? never
-        : {} extends Pick<T, K>
+        : Partial<Pick<T, K>> extends Pick<T, K>
           ? K
           : unknown extends T[K]
             ? never

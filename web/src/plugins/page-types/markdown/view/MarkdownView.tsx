@@ -20,7 +20,7 @@ import {
   useUiCatalog,
   useUserSetting,
 } from "../../../../plugin-api/ui"
-import { type MarkdownDocument, paperSize, SOFT_BREAK, softBreakOf } from "../../../base"
+import { type MarkdownDocument, paperSize, SOFT_BREAK, shrinkTo, softBreakOf } from "../../../base"
 import {
   DragGhost,
   MarkdownDocumentView,
@@ -55,7 +55,6 @@ import {
 } from "../panes"
 import { type PageScroll, positionOf, remember, SCROLL_STATE, type Scrolls } from "../scroll-memory"
 import { followScroll, type PaneMarks } from "../scroll-sync"
-import { shrinkTo } from "../shrink"
 import styles from "./MarkdownView.module.css"
 import { SourcePane } from "./SourcePane"
 import { renderedRanges, renderedSpan, scrollToRange } from "./search-ranges"

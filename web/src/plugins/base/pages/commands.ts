@@ -17,6 +17,7 @@ import { siblingsOf } from "../utils/lineup"
 import { hasOpenedPage } from "../utils/opened-page"
 import { whenPerformed } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
+import { isAiWritten } from "./ai-written"
 import { BINDER_DUPLICATE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 import { lineupIn, NO_LINEUP, showsPageDelete } from "./opened-lineup"
 import { PAGE_ADD } from "./page-add"
@@ -71,7 +72,7 @@ function pageDialog(catalog: CoreCatalog, type: string, of: "add" | "settings"):
   return pageType(catalog, type).dialogs?.[of] ?? (of === "add" ? NEW_PAGE_DIALOG.id : PAGE_SETTINGS_DIALOG.id)
 }
 
-// タイプ type のページを作るダイアログを開く（binder を書けば、そのバインダに足す）
+// タイプ type のページを作るダイアログを開く（binder を書けば、そのバインダに足す）。AI 書きのタイプは、利用者が作れないので出さない
 export const PAGE_NEW = kit.defineCommand({
   id: "page-new",
   performs: [PAGE_ADD.id],
@@ -82,9 +83,11 @@ export const PAGE_NEW = kit.defineCommand({
       a.openDialog(pageDialog(ctx.catalog, args.type, "add"), args)
   },
   when: ctx => ctx.book !== NO_BOOK,
+  // 引数を undefined と分かって問われる所もあるので、引数が無ければ受け付ける
+  accepts: (ctx, args) => !isAiWritten(ctx.catalog, (args as NewPageDialogArgs | undefined)?.type),
 })
 
-// タイプ type のページを、書庫のフォルダ folder（書庫ホーム・フォルダ・ブック・ブックの外のバインダ）に作るダイアログを開く
+// タイプ type のページを、書庫のフォルダ folder（書庫ホーム・フォルダ・ブック・ブックの外のバインダ）に作るダイアログを開く。AI 書きのタイプは出さない
 export const PAGE_NEW_IN_FOLDER = kit.defineScreenCommand({
   id: "page-new-in-folder",
   title: "New page",
@@ -94,6 +97,7 @@ export const PAGE_NEW_IN_FOLDER = kit.defineScreenCommand({
   },
   performsWith: (_ctx, args) => [{ action: PAGE_CREATE.id, args }],
   when: () => true,
+  accepts: (ctx, args) => !isAiWritten(ctx.catalog, (args as { type: string } | undefined)?.type),
 })
 
 export const PAGE_OPEN = kit.defineCommand({

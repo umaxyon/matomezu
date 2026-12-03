@@ -8,7 +8,7 @@ import (
 // 完了のレーンにあって完了の行を持つチケットだけを未記入にする。完了の行の無い物・完了のレーンに無い物・もう持つ物は変えない
 func TestReleaseNotePendingIsAdded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 57,
+	beforeMigration(t, path, 58,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:ticket', '[]')`,
 		`CREATE TABLE rec_2 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
 		`INSERT INTO rec_2 VALUES

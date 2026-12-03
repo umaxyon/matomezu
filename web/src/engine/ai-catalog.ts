@@ -1,6 +1,5 @@
 // MCP 公開ツールの actions の元になる物を、台帳アセンブルの結果（Assembled）の機能台帳から書き出す。台帳アセンブルの結果は、呼ぶたびに引数で受ける
 
-import { z } from "zod"
 import { PALETTE, PALETTE_MEANINGS } from "../core/color"
 import { slideIsBackground } from "../core/def/page-type"
 import { shownToAI } from "../core/def/subject"
@@ -8,6 +7,7 @@ import { translate } from "../core/i18n/i18n"
 import { settingSchema } from "../core/settings"
 import { growKindOf, textColorRef, themesFor } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
+import { aiSchema } from "./ai-schema"
 
 // MCP 公開ツールの actions の元になる物: 表ごとの全文（アクション・アイテム・設定などの args・props の JSON Schema まで）に、目次 index を添える。
 // 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く）を書き出したもの。名前は英語。
@@ -40,7 +40,7 @@ function aiTables(of: Assembled) {
         title: en(a.title),
         description: a.aiDescription,
         ...(a.receives ? { receives: a.receives } : {}),
-        args: z.toJSONSchema(a.describeArgs?.(catalog) ?? a.args, { io: "input", unrepresentable: "any" }),
+        args: aiSchema(a.describeArgs?.(catalog) ?? a.args),
       })),
     pageTypes: [...catalog.pageTypes.values()].map(t => ({
       id: t.id,
@@ -57,7 +57,7 @@ function aiTables(of: Assembled) {
       kind: i.kind, // shape は置く形、connector は 2 つの形をつなぐもの
       title: en(i.title),
       size: i.kind === "shape" ? i.size : null,
-      props: z.toJSONSchema(i.props, { io: "input", unrepresentable: "any" }),
+      props: aiSchema(i.props),
     })),
     // 利用者の設定の項目（settings-set で変え、read_settings で読む）
     settings: [...catalog.userSettings.values()]
@@ -65,21 +65,21 @@ function aiTables(of: Assembled) {
       .map(d => ({
         id: d.id,
         title: en(d.title),
-        schema: z.toJSONSchema(settingSchema(catalog, d, "user"), { io: "input", unrepresentable: "any" }),
+        schema: aiSchema(settingSchema(catalog, d, "user")),
       })),
     // アノテーションの種類（read_book・read_page の annotations と view の awaiting の annotation は、この id）
     annotations: [...catalog.annotations.values()].map(a => ({
       id: a.id,
       title: en(a.title),
       description: a.aiDescription,
-      props: z.toJSONSchema(a.props, { io: "input", unrepresentable: "any" }),
+      props: aiSchema(a.props),
     })),
     // 対象の定義（レコードの種類。アクションの target はこの id のとき、perform の on は { record: レコードの id }（作るときは on を書かない））
     subjects: [...catalog.subjects.values()].filter(shownToAI).map(s => ({
       id: s.id,
       title: en(s.title),
       description: s.aiDescription,
-      record: z.toJSONSchema(s.record, { io: "input", unrepresentable: "any" }),
+      record: aiSchema(s.record),
       // 一覧の既定の目次に載せない物（read_records の unlisted で include か only を付けると取れる）
       ...(s.aiListed ? { unlisted: s.aiListed.unlisted } : {}),
       // 索引キー（read_records の where に書ける名前と型。一覧の既定の並びを持つ種類だけが、索引キーで探す）
@@ -92,7 +92,7 @@ function aiTables(of: Assembled) {
       id: m.id,
       title: en(m.title),
       description: m.aiDescription,
-      props: z.toJSONSchema(m.props, { io: "input", unrepresentable: "any" }),
+      props: aiSchema(m.props),
     })),
     // システムフォルダ（read_folder の systemFolder は、この id）: 何を入れるフォルダか
     systemFolders: [...catalog.systemFolders.values()].map(f => ({

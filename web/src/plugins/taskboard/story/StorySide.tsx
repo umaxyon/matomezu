@@ -1,6 +1,6 @@
 // ストーリーの地図で選んだ物の枠（ストーリーの地図の右）。
-// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・ストーリープロンプト・進捗（レーンごとの枚数の円グラフと、完了の数）・［ボード表示］・消す（ごみ箱のアイコン）。
-// 未登録のストーリーカードなら: 名前・期限・本文・ストーリープロンプト・消す。
+// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・進捗（レーンごとの枚数の円グラフと、完了の数）・［ボード表示］・消す（ごみ箱のアイコン）。
+// 未登録のストーリーカードなら: 名前・期限・本文・消す。
 // 期限は、名前の横のカレンダーで選び、選んだ日を右に出す（選んだときに直す。消すのはカレンダーの側で）。
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
@@ -19,15 +19,15 @@ import { STORY_NAME_MAX, type Story, storyLabel } from "./story"
 import type { Cell } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
-type FieldKey = "name" | "due" | "body" | "prompt"
+type FieldKey = "name" | "due" | "body"
 type Values = Record<FieldKey, string>
-const FIELD_KEYS = ["name", "due", "body", "prompt"] as const
+const FIELD_KEYS = ["name", "due", "body"] as const
 const STATE_TEXT: Record<StoryState, "Not started" | "In progress" | "Finished"> = {
   "not-started": "Not started",
   "in-progress": "In progress",
   closed: "Finished",
 }
-const valuesOf = (s: Story): Values => ({ name: s.name, due: s.due ?? "", body: s.body, prompt: s.prompt })
+const valuesOf = (s: Story): Values => ({ name: s.name, due: s.due ?? "", body: s.body })
 const NO_STORY = "-" // 未登録のストーリーカードのとき、ストーリーに行うアクションを問う宛先（どのストーリーでもない）
 
 // 枠に出す物: ストーリー（そのチケットと）か、未登録のストーリーカード（置いた目）
@@ -55,7 +55,7 @@ export function StorySide({
   const nameInput = useRef<HTMLInputElement>(null)
   const story = shown.kind === "story" ? shown.story : undefined
   const tickets = shown.kind === "story" ? shown.tickets : []
-  const values: Values = story ? valuesOf(story) : { name: t("New story"), due: "", body: "", prompt: "" }
+  const values: Values = story ? valuesOf(story) : { name: t("New story"), due: "", body: "" }
   const [editing, setEditing] = useState<FieldKey | "none">("none")
   const [draft, setDraft] = useState<Values>(values)
   const { refused, check: done } = useStoryRefusal()
@@ -142,9 +142,6 @@ export function StorySide({
       />
       <Field label={t("Story body")}>
         {id => <TextArea id={id} className={`${controlClass} ${styles.sideBody}`} {...field("body")} />}
-      </Field>
-      <Field label={t("Story prompt")}>
-        {id => <TextArea id={id} className={`${controlClass} ${styles.sideText}`} {...field("prompt")} />}
       </Field>
       {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}

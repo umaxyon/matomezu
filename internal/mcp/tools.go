@@ -441,7 +441,7 @@ func narrowPage(args map[string]any) string {
 	return "call read_page with outline to see the items of the page (id, item, size), then with item to read them one at a time"
 }
 
-// dispatch は、引数をその MCP 公開ツールの inputSchema で確かめてから呼ぶ。合わなければ呼ばずに、合わない所とその inputSchema を返す（AI が 1 回で直せるように）
+// dispatch は、引数をその MCP 公開ツールの inputSchema で確かめてから呼ぶ。合わなければ呼ばずに、合わない所を返す（inputSchema は AI がもう持っている）
 func dispatch(c *conn, name string, raw json.RawMessage) (string, bool) {
 	args := map[string]any{}
 	if len(raw) > 0 {
@@ -457,7 +457,7 @@ func dispatch(c *conn, name string, raw json.RawMessage) (string, bool) {
 			continue
 		}
 		if problems := checkArguments(name, t.schema, args); len(problems) > 0 {
-			return "bad-args: " + strings.Join(problems, "; ") + "\nthe arguments of " + name + " (JSON Schema): " + schemaText(t.schema), false
+			return "bad-args: " + strings.Join(problems, "; "), false
 		}
 		return t.call(c, args)
 	}
@@ -472,8 +472,6 @@ func refusalText(reason, detail string) string {
 	case reason == "being-edited":
 		return "being-edited: the user is editing what this would change or remove (such as a note open on the screen), so nothing was changed; do it again later, " +
 			"or send the change to the user if actions offer a way (an action that carries actions for the user to apply)"
-	case reason == "bad-args":
-		return "bad-args: the args do not fit the action"
 	case detail != "":
 		return reason + ": " + detail
 	default:
