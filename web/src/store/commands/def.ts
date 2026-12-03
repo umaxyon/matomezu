@@ -28,7 +28,7 @@ import type { AskedOutermost } from "../../core/inspect"
 import type { Books } from "../../core/library"
 import type { ArgsOf } from "../../core/perform"
 import type { ItemPage } from "../../core/placed"
-import type { RecordAnnotationsOf } from "../../core/record-annotation"
+import type { RecordAnnotationsOf, RecordOn } from "../../core/record-annotation"
 import type { RecordReader } from "../../core/record-source"
 import type { BinderEntry, Book } from "../../core/schema/book"
 import type { Settings } from "../../core/settings"
@@ -117,7 +117,7 @@ export interface ScreenCommandContext {
   // コマンドを持つプラグインが宣言したプラグイン状態 def の今の値（スクリーンごとの宣言は呼ばれた場所のスクリーンの値、ステージごとの宣言は呼ばれた場所のステージの値。
   // 無ければ、既定を持つ宣言は既定、持たない宣言は NO_STATE。ほかのプラグインの宣言は E125。変えるのは run が受け取る updatePluginState と resetPluginState）
   pluginState: PluginStateRead
-  // コマンドの定義の readsSubjects に書いた種類のレコードを読む（ほかの種類は none と空。ステージから呼ぶコマンドは、どの種類も読まない）
+  // コマンドの定義の readsSubjects に書いた種類のレコードを読む（ほかの種類は none と空）
   read: RecordReader
   // readsSubjects に書いた種類のレコード id のアノテーション（ほかの種類は空）
   recordAnnotations: RecordAnnotationsOf
@@ -298,6 +298,8 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   // 追加プラグインが入れてほしいメニュー。動いている matomezu の画面が、既定の UI マッピングの末尾に足す（placeAdded）。引数と合うかは defineCommand の型（CommandPlace）が確かめる。
   // anchorMenu は、押した物にアンカーがあるときにどの右クリックのメニューにも足す項目（LayoutDef の anchorMenu）
   place?: { menus?: readonly MenuId[]; contextMenus?: readonly ContextMenuId[]; anchorMenu?: boolean }
+  // 文脈の read と recordAnnotations で読むレコードの種類（書かなければ、どの種類も読まない。スクリーンで呼ばれたときの定義 onScreen も同じ種類を読む）
+  readsSubjects?(catalog: CoreCatalog): readonly string[]
 }
 
 // ステージから呼ぶコマンド（defineCommand）。呼ばれた場所のステージとブックを受け取る
@@ -318,20 +320,15 @@ export interface StageCommandDef<A = undefined, Tt extends string = MessageKey> 
   accepts?(ctx: CommandContext, args: A): boolean
   // スクリーンで呼ばれたときの定義（ステージでない所から呼ばれたら、土台は when・run などをこちらで問う。持てば、スクリーンから呼ぶコマンドとしても数え、
   // スクリーンから呼ぶコマンドの範囲のキーにも置ける）。行えるのは、ブック・ページ・ページの物のアノテーションが対象でないアクションと、レコードのアノテーションだけ
-  onScreen?: ScreenSide<A>
+  onScreen?: OnScreen<A>
 }
 
-// ステージから呼ぶコマンドの、スクリーンで呼ばれたときの定義（id・題・行うアクションなどは、ステージの定義と同じ）
-export type ScreenSide<A> = Pick<
-  ScreenCommandDef<A>,
-  "readsSubjects" | "when" | "enabled" | "active" | "run" | "accepts" | "performsWith"
->
+// ステージから呼ぶコマンドの、スクリーンで呼ばれたときの定義（id・題・行うアクション・読むレコードの種類などは、ステージの定義と同じ）
+export type OnScreen<A> = Pick<ScreenCommandDef<A>, "when" | "enabled" | "active" | "run" | "accepts" | "performsWith">
 
 // スクリーンから呼ぶコマンド（defineScreenCommand）。ステージを持たないスクリーンからも呼べる（ステージ・ブックは受け取らない。ブック・ページ・アノテーションが対象のアクションは行わない）
 export interface ScreenCommandDef<A = undefined, Tt extends string = MessageKey> extends CommandDefBase<A, Tt> {
   from: "screen"
-  // 文脈の read で読むレコードの種類（書かなければ、どの種類も読まない）
-  readsSubjects?(catalog: CoreCatalog): readonly string[]
   when(ctx: ScreenCommandContext): boolean
   enabled?(ctx: ScreenCommandContext): boolean
   active?(ctx: ScreenCommandContext): boolean
@@ -357,7 +354,7 @@ type PerformedWith<Id extends ActionId = ActionId> =
       [K in NamedTarget<Id>]: { action: K; args: ArgsOf<K> }
     }[NamedTarget<Id>]
   | {
-      [K in AnnotationTarget<Id>]: { action: K; args: ArgsOf<K>; on: { subject: string; record: string } }
+      [K in AnnotationTarget<Id>]: { action: K; args: ArgsOf<K>; on: RecordOn }
     }[AnnotationTarget<Id>]
 // performsWith の、引数がまだ分からないときの答え
 export const UNKNOWN_PERFORMED = "unknown"
@@ -389,7 +386,7 @@ type Performs<P extends readonly ActionId[] | undefined, T extends string> = tru
 
 // 行うアクション P にブックかページが対象のものがあれば、許可スコープを必ず書く（defineCommand の型が求める）。
 // ページが対象のものがあれば、"book"（ページもアイテムも変えない）は書けない（どのページかを言わないので）
-export type CommandScopeRequired<P extends readonly ActionId[] | undefined, A = unknown> =
+type CommandScopeRequired<P extends readonly ActionId[] | undefined, A = unknown> =
   Performs<P, "page"> extends true
     ? { permissionScope: Exclude<CommandScope<A>, "book"> }
     : Performs<P, "book"> extends true
@@ -415,22 +412,41 @@ export type ScreenPerformsWith<P extends readonly ActionId[] | undefined, A> = {
 }
 
 // run の 3 つ目の引数の型から A を決め、id は書いた文字のまま残す（引数が無ければ A は undefined）。
-// 型は書いた順に決まるので、run は when より前に書く（後ろに書くと、引数のあるコマンドが型の誤りになる）
+// 型は書いた順に決まるので、run は when より前に書く（後ろに書くと、引数のあるコマンドが型の誤りになる）。
+// 2 つ目の引数 onScreen は、スクリーンで呼ばれたときの定義（定義の onScreen に入れて返す。渡せば返す型が onScreen を持つので、スクリーンから呼ぶコマンドの範囲のキーにも置ける。
+// performsWith が名乗れるのは、performs に書いたアクションだけ）。引数の数で呼び方を分ける（Parameters で読むのは onScreen の無い方なので後に書く）
 export function defineCommand<
   const Id extends string,
   A = undefined,
   const P extends readonly ActionId[] | undefined = undefined,
 >(
-  def: Omit<StageCommandDef<A>, "permissionScope" | "onScreen"> & {
-    id: Id
-    performs?: P
-    place?: CommandPlace<NoInfer<A>>
-  } & CommandScopeRequired<P, A>,
-  // スクリーンで呼ばれたときの定義（定義の onScreen に入れて返す。performsWith が名乗れるのは、performs に書いたアクションだけ）
-  onScreen?: Omit<ScreenSide<NoInfer<A>>, "performsWith"> & ScreenPerformsWith<P, NoInfer<A>>,
-): StageCommandDef<A> & { id: Id } {
-  return (onScreen === undefined ? def : { ...def, onScreen }) as StageCommandDef<A> & { id: Id }
+  def: StageCommandInput<Id, A, P>,
+  onScreen: OnScreenInput<A, P>,
+): StageCommandDef<A> & { id: Id; onScreen: OnScreen<A> }
+export function defineCommand<
+  const Id extends string,
+  A = undefined,
+  const P extends readonly ActionId[] | undefined = undefined,
+>(def: StageCommandInput<Id, A, P>): StageCommandDef<A> & { id: Id; onScreen?: undefined }
+export function defineCommand(def: object, onScreen?: object): object {
+  return onScreen === undefined ? def : { ...def, onScreen }
 }
+
+// defineCommand に書く定義（Tt は題の型）
+export type StageCommandInput<
+  Id extends string,
+  A,
+  P extends readonly ActionId[] | undefined,
+  Tt extends string = MessageKey,
+> = Omit<StageCommandDef<A, Tt>, "permissionScope" | "onScreen"> & {
+  id: Id
+  performs?: P
+  place?: CommandPlace<NoInfer<A>>
+} & CommandScopeRequired<P, A>
+
+// defineCommand に書く、スクリーンで呼ばれたときの定義
+export type OnScreenInput<A, P extends readonly ActionId[] | undefined> = Omit<OnScreen<NoInfer<A>>, "performsWith"> &
+  ScreenPerformsWith<P, NoInfer<A>>
 
 // スクリーンから呼ぶコマンドを書く（from は付けて返す）。行えるのは、ブック・ページ・アノテーションが対象でないアクションだけ（許可スコープは書かない）
 export function defineScreenCommand<

@@ -131,6 +131,7 @@ export {
   slideOf,
   walkShapes,
 } from "../core/placed"
+export type { RecordOn } from "../core/record-annotation"
 export type { RecordReader } from "../core/record-source"
 // レコードが無いときの値（useRecord・アクションの文脈の record）
 export { NO_RECORD } from "../core/records"

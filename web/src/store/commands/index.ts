@@ -178,6 +178,7 @@ export function commandContext(
   state: MatomezuState,
   stageId: string,
   command: string,
+  reads?: readonly string[],
 ): CommandContext | null {
   const stage = stageIn(state.window, stageId)
   if (!stage) return null
@@ -186,7 +187,7 @@ export function commandContext(
   const entry = openedEntry(stage.opened)
   const workspace = workspaceOf(state.window, stageId)
   const screen = screenOfStage(state.window, stageId) ?? currentScreen(state.window)
-  const called = screenCommandContext(catalog, controlCenter, actor, state, stageId, command)
+  const called = screenCommandContext(catalog, controlCenter, actor, state, stageId, command, reads)
   return withUnreadableItems(
     withScreenFrame(
       withWorkspace(
@@ -258,7 +259,15 @@ function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId 
       ),
       asked: askedOf(defs, state),
     }
-  const ctx = commandContext(defs.catalog.core, defs.controlCenter, defs.actor, state, at, id)
+  const ctx = commandContext(
+    defs.catalog.core,
+    defs.controlCenter,
+    defs.actor,
+    state,
+    at,
+    id,
+    def.readsSubjects?.(defs.catalog.core),
+  )
   if (ctx) return { def, ctx, asked: askedOf(defs, state) }
   // ステージでない所から呼ばれたら、スクリーンで呼ばれたときの定義で（無ければ呼べない）
   const side = screenSideOf(def)
@@ -272,7 +281,7 @@ function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId 
       state,
       at,
       id,
-      side.readsSubjects?.(defs.catalog.core),
+      def.readsSubjects?.(defs.catalog.core),
     ),
     asked: askedOf(defs, state),
   }

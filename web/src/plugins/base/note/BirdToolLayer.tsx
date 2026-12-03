@@ -9,7 +9,6 @@
 // レコードを名指したアンカーの付いた物なら、伝言はそのレコードに付ける。四角で囲んだ物にレコードを名指した物があれば、それが 1 つのレコードのときだけ、その物に付ける
 // （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
 import { useEffect, useRef, useState } from "react"
-import type { AnnotatedRecord } from "../../../core/record-annotation"
 import { openedAt } from "../../../store/dialogs"
 import { toolAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
@@ -27,7 +26,7 @@ import {
 } from "../stand/anchors"
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf, onStageIframes } from "../utils/iframes"
-import { BIRD_TOOL, type RecordAnchors, TELL_AI } from "."
+import { BIRD_TOOL, TELL_AI, tellArgOf } from "."
 import styles from "./BirdToolLayer.module.css"
 
 export function BirdToolLayer() {
@@ -68,21 +67,6 @@ const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): Screen
   right: Math.max(a.x, b.x),
   bottom: Math.max(a.y, b.y),
 })
-
-// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）
-function tellArgOf(
-  ids: readonly string[],
-  recordOf: (id: string) => AnnotatedRecord | undefined,
-): readonly string[] | RecordAnchors | null {
-  const recorded = ids.flatMap(id => {
-    const record = recordOf(id)
-    return record ? [{ id, record }] : []
-  })
-  const first = recorded[0]
-  if (!first) return ids
-  const same = recorded.every(r => r.record.subject === first.record.subject && r.record.id === first.record.id)
-  return same ? { anchors: recorded.map(r => r.id), record: first.record } : null
-}
 
 function Catcher() {
   const tell = useCommand(TELL_AI.id)

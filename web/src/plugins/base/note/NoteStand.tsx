@@ -13,7 +13,8 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { ItemPage } from "../../../core/placed"
-import { NO_PAGE, NO_STAGE } from "../../../core/stage"
+import type { RecordOn } from "../../../core/record-annotation"
+import { NO_PAGE } from "../../../core/stage"
 import { GONE } from "../../../core/text-span"
 import { currentStageOf } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
@@ -24,9 +25,8 @@ import {
   useSetPluginState,
   useUpdatePluginState,
 } from "../../../ui/plugin-state-hooks"
-import { useStageId } from "../../../ui/scope"
-import { useMatomezuState } from "../../../ui/store-context"
-import { type RecordOn, useAllowed, useAllowedOn, usePage, useUserSetting } from "../../../ui/view-hooks"
+import { useStageHere } from "../../../ui/scope"
+import { usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -39,8 +39,14 @@ import { NO_OCCUPANT } from "../participant/rows"
 import { AnchorFocus, Stand, StandAt, useAnchoredRecords } from "../stand/anchors"
 import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
-import { useAnnotationsOf, usePerformOrToast, useRecordAnnotationsOf } from "../utils/annotation-hooks"
-import { useEditLock, useRecordNoteEditLock } from "../utils/useEditLock"
+import {
+  isRecordTo,
+  useAnnotationAllowed,
+  useAnnotationsOf,
+  usePerformOrToast,
+  useRecordAnnotationsOf,
+} from "../utils/annotation-hooks"
+import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
 import {
   isNewNote,
@@ -55,6 +61,7 @@ import {
   type NoteStandState,
   newNoteAnchors,
   noteSendOf,
+  noteToOf,
   shownRecipient,
 } from "."
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
@@ -74,8 +81,7 @@ export function NoteStand() {
 
 // 描いている所が、スクリーンの中でスタンドを出す所か（ステージなら、そのスクリーンのカレントのステージだけ）
 function useStandsHere(): boolean {
-  const stage = useStageId()
-  return useMatomezuState(s => stage === NO_STAGE || s.window.screens.some(sc => currentStageOf(sc) === stage))
+  return useStageHere((stage, s) => stage === null || s.window.screens.some(sc => currentStageOf(sc) === stage.id))
 }
 
 // ページ page の伝言のスタンド
@@ -111,10 +117,6 @@ function useGone(gone: boolean) {
     if (gone) reset()
   }, [gone, reset])
 }
-
-// スタンドの伝言の宛先（ページの伝言なら、そのページの id）
-const toOf = (stand: NoteStandState): string | RecordOn =>
-  isRecordOn(stand.on) ? { subject: stand.on.subject, record: stand.on.record } : stand.on.page
 
 // スタンドの箱: Esc で書きかけを捨てて閉じ、外を押すと、書きかけが無ければ（written が偽）閉じる
 function StandBox({
@@ -170,18 +172,14 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const rows = useWorkroomRows().filter(r => r.participant !== NO_OCCUPANT)
   const occupied = rows.map(r => r.room.id)
   const recipient = shownRecipient(stand.workroom, occupied)
-  const to = toOf(stand)
-  const record = typeof to === "object" ? to : undefined
-  const pageMarkable = useAllowed(MARK_ADD.id).ok
-  const recordMarkable = useAllowedOn(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, record).ok
-  const markable = record ? recordMarkable : pageMarkable
+  const to = noteToOf(stand.on)
+  const markable = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, to).ok
   // 選んでいるものとして出す送り先を、送るコマンドが読む値に書いておく
   useEffect(() => {
     if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
   }, [recipient, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
-  const lockIn = record ? "" : (to as string)
-  useEditLock(lockIn, record ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : lockIn)))])
+  useAnnotationEditLock(to, isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))])
   const written = stand.text.trim() !== ""
   const ready = noteSendOf(stand, undefined, page) !== null
   const now = newNoteAnchors(stand, page)
@@ -304,21 +302,15 @@ function NoteEditor({
   const reset = useResetPluginState(kit, NOTE_STAND)
   const run = usePerformOrToast(kit.message("The note was refused"))
   const send = useCommand(NOTE_SEND.id)
-  const to = toOf(stand)
-  const record = typeof to === "object" ? to : undefined
-  const pageUpdate = useAllowed(NOTE_UPDATE.id)
-  const recordUpdate = useAllowedOn(NOTE_UPDATE.id, { note: id }, record)
-  const update = record ? recordUpdate : pageUpdate
+  const to = noteToOf(stand.on)
+  const update = useAnnotationAllowed(NOTE_UPDATE.id, { note: id }, to)
   const updatable = update.ok
-  const pageRemovable = useAllowed(NOTE_REMOVE.id).ok
-  const recordRemovable = useAllowedOn(NOTE_REMOVE.id, { note: id }, record).ok
-  const removable = record ? recordRemovable : pageRemovable
+  const removable = useAnnotationAllowed(NOTE_REMOVE.id, { note: id }, to).ok
   // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
   const viewOnly = !update.ok && update.hidden
   const text = stand.text ?? props.text
   const edited = stand.text !== undefined
-  useEditLock(record ? "" : (to as string), !record && edited ? [id] : [])
-  useRecordNoteEditLock(record?.subject ?? "", record?.record ?? "", record && edited ? [id] : [])
+  useAnnotationEditLock(to, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   const remove = () => {
     if (run(NOTE_REMOVE.id, { note: id }, to)) reset()

@@ -17,6 +17,7 @@ import { type ArgsOf, noPage, type TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
 import { permittedIn } from "../core/perform-world"
 import { findShape, type ItemPage, NO_ITEM, type PlacedOf } from "../core/placed"
+import type { RecordOn } from "../core/record-annotation"
 import { SOURCE, sourceOf } from "../core/record-source"
 import type { BinderEntry, Book } from "../core/schema/book"
 import { type Settings, userSetting } from "../core/settings"
@@ -384,23 +385,20 @@ export function useUserSetting(id: string): unknown {
 
 // ページかページのアノテーションが対象のアクションの id（usePerform で宛先のページを渡す物）
 export type PageActionId = { [K in ActionId]: TargetOf<K> extends PageTarget ? K : never }[ActionId]
-// レコードのアノテーションの宛先: 種類 subject のレコード record
-export interface RecordOn {
-  subject: string
-  record: string
-}
-
-// usePerform が返す、アクションを行う関数: ページが対象のアクションは宛先のページ on（アノテーションが対象なら、レコード RecordOn でもよい）を渡し、ほかのアクションは渡さない
-// （型引数のままの id でも、ページが対象のアクションだと言えれば on を渡せるよう、2 つの呼び方に分ける）
+// アノテーションが対象のアクションの id（usePerform で宛先にレコードも渡せる物）
+export type AnnotationActionId = { [K in ActionId]: TargetOf<K> extends "annotations" ? K : never }[ActionId]
+// usePerform が返す、アクションを行う関数: ページが対象のアクションは宛先のページ on を渡し、アノテーションが対象のアクションはレコード RecordOn も渡せ、ほかのアクションは渡さない
+// （型引数のままの id でも、ページが対象のアクションだと言えれば on を渡せるよう、呼び方を分ける）
 export interface PerformInStage {
-  <Id extends PageActionId>(action: Id, args: ArgsOf<Id>, on: { page: string } | RecordOn): Performed<Id>
+  <Id extends PageActionId>(action: Id, args: ArgsOf<Id>, on: { page: string }): Performed<Id>
+  <Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, on: RecordOn): Performed<Id>
   <Id extends Exclude<ActionId, PageActionId>>(action: Id, args: ArgsOf<Id>): Performed<Id>
 }
 
-// 向け先のステージが開いているステージエントリ（ブックか、ブックの外のページ・バインダ）にアクションを行う関数（ブック・ページ・アノテーションが対象でないアクションは、ブックを渡さずに行う）。データを変える入口はこれだけ。
+// アクションを行う関数。向け先のステージが開いているステージエントリ（ブックか、ブックの外のページ・バインダ）か、宛先に渡したレコードに行う（ブック・ページ・アノテーションが対象でないアクションは、ブックを渡さずに行う）。データを変える入口はこれだけ。
 // ページとページのアノテーションが対象のアクションは、宛先のページを on に渡す（開いているブックのページか、開いているブックの外のページだけ。ほかのページなら no-page を返す）。
 // ブックが対象のアクションは、ブックかブックの外のバインダを開いたステージから、その id を宛先に行う（ブックにだけ行えるアクションをブックの外のバインダに行えば、perform が断る）。ブックの外のページを開いたステージからは行わず、no-book を返す。
-// アノテーションが対象のアクションは、宛先にレコード（RecordOn）を渡せば、そのレコードのアノテーションに行う（ステージでない所からも。行えるかは perform が問う）。
+// アノテーションが対象のアクションは、宛先にレコード（RecordOn）を渡せば、そのレコードのアノテーションに行う（ステージでない所、道具を使うスクリーンからも。行えるかは perform が問う）。
 // 向け先が無い所（ステージの外で見るだけに描くページの中）からは行わず、no-book を返す。
 // 印刷プレビューの間のステージからは、ブックを変えるアクションを行わず print-preview を返す（core/stage.ts の stageBlocks）
 export function usePerform(): PerformInStage {

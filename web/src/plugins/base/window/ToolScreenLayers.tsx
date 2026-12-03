@@ -27,7 +27,7 @@ export function useToolScreenAround(
         return (
           <AnchorsProvider place={{ stage: NO_STAGE, screen }}>
             <CornersProvider>
-              {children}
+              <div className={styles.content}>{children}</div>
               <div className={styles.layers}>
                 <Slot name={SCREEN_LAYERS} props={{}} />
               </div>

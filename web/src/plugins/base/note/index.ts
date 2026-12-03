@@ -21,7 +21,7 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionOn } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { ItemPage } from "../../../core/placed"
-import { type AnnotatedRecord, recordAnnotationAllowed } from "../../../core/record-annotation"
+import { type AnnotatedRecord, type RecordOn, recordAnnotationAllowed } from "../../../core/record-annotation"
 import { GONE } from "../../../core/text-span"
 import { NO_TOOL_SET } from "../../../core/tools"
 import {
@@ -210,8 +210,10 @@ export const NOTE_REMOVE = kit.defineAction({
 export { NOTE_EXPIRY } from "./expiry"
 
 // スタンドの伝言が付く所: ページ page か、レコード（種類 subject の id record）
-export type NoteOn = { page: string } | { subject: string; record: string }
-export const isRecordOn = (on: NoteOn): on is { subject: string; record: string } => "record" in on
+export type NoteOn = { page: string } | RecordOn
+export const isRecordOn = (on: NoteOn): on is RecordOn => "record" in on
+// 伝言の宛先 on の、アノテーションの宛先（ページならその id）
+export const noteToOf = (on: NoteOn): string | RecordOn => (isRecordOn(on) ? on : on.page)
 // on を、アクションの宛先（perform の on）にした物
 const actionOnOf = (on: NoteOn): ActionOn => (isRecordOn(on) ? { subject: on.subject, record: on.record } : on)
 
@@ -254,6 +256,21 @@ export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
 }
+// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）
+export function tellArgOf(
+  ids: readonly string[],
+  recordOf: (id: string) => AnnotatedRecord | undefined,
+): readonly string[] | RecordAnchors | null {
+  const recorded = ids.flatMap(id => {
+    const record = recordOf(id)
+    return record ? [{ id, record }] : []
+  })
+  const first = recorded[0]
+  if (!first) return ids
+  const same = recorded.every(r => r.record.subject === first.record.subject && r.record.id === first.record.id)
+  return same ? { anchors: recorded.map(r => r.id), record: first.record } : null
+}
+
 type TellArg = Anchor | readonly Anchor[] | RecordAnchors
 const isRecordArg = (arg: TellArg | undefined): arg is RecordAnchors =>
   typeof arg === "object" && arg !== null && !Array.isArray(arg) && "record" in arg
@@ -390,7 +407,7 @@ function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, page
 const sendOnStage = (ctx: CommandContext) => sendIn(ctx, ctx.page, ctx.annotations)
 const sendOnScreen = (ctx: ScreenCommandContext) => sendIn(ctx, NO_PAGE, [])
 
-// 伝言を付けられるレコードの種類（スクリーンで送るときに、付けた伝言を読む）
+// 伝言を付けられるレコードの種類（送るときに、付けた伝言を読む）
 const noteSubjects = (catalog: CoreCatalog): readonly string[] =>
   [...catalog.subjects.keys()].filter(subject => recordAnnotationAllowed(catalog, subject, NOTE.id))
 
@@ -418,6 +435,7 @@ export const NOTE_SEND = kit.defineCommand(
     id: "note-send",
     title: "Send",
     performs: [NOTE_ADD.id, NOTE_UPDATE.id],
+    readsSubjects: noteSubjects,
     run: (ctx, a) => {
       const send = sendOnStage(ctx)
       if (send) sent(ctx, a, send, a.perform(send.action, send.args as never, send.on as never))
@@ -425,12 +443,23 @@ export const NOTE_SEND = kit.defineCommand(
     when: ctx => sendOnStage(ctx) !== null,
   },
   {
-    readsSubjects: noteSubjects,
     run: (ctx, a) => {
       const send = sendOnScreen(ctx)
       if (send) sent(ctx, a, send, a.perform(send.action, send.args as never, send.on as never))
     },
     when: ctx => sendOnScreen(ctx) !== null,
+    // 送る先のレコードで問う（スクリーンで送れるのはレコードの伝言だけ）
+    performsWith: ctx => {
+      const send = sendOnScreen(ctx)
+      const stand = ctx.pluginState(NOTE_STAND)
+      if (!send || stand === NO_STATE || !isRecordOn(stand.on)) return []
+      const on = stand.on
+      return [
+        send.action === NOTE_ADD.id
+          ? { action: send.action, args: send.args, on }
+          : { action: send.action, args: send.args, on },
+      ]
+    },
   },
 )
 

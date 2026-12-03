@@ -71,7 +71,7 @@ export const editLocksOf = (state: MatomezuState): Record<string, string[]> =>
 export const recordLocksOf = (state: MatomezuState): Record<string, string[]> =>
   groupLocks(state, l => ("subject" in l && !("record" in l) ? l.subject : undefined))
 
-// 利用者が直しているレコードのアノテーション（useRecordNoteEditLock）を、対象の種類の id → レコードの id → アノテーションの id の並びにまとめたもの（常駐はこれを変える AI のアクションを断り、期限でも消さない）
+// 利用者が直しているレコードのアノテーション（useAnnotationEditLock にレコードを渡した物）を、対象の種類の id → レコードの id → アノテーションの id の並びにまとめたもの（常駐はこれを変える AI のアクションを断り、期限でも消さない）
 export function recordNoteLocksOf(state: MatomezuState): Record<string, Record<string, string[]>> {
   const locks: Record<string, Record<string, string[]>> = {}
   for (const l of Object.values(state.editLocks)) {

@@ -35,6 +35,12 @@ export interface AnnotatedRecord {
   id: string
 }
 
+// レコードのアノテーションが対象のアクションの宛先（perform の on の、種類 subject のレコード record）
+export interface RecordOn {
+  subject: string
+  record: string
+}
+
 // 並び all を読む読み口
 export const recordAnnotationsIn =
   (all: RecordAnnotations): RecordAnnotationsOf =>

@@ -13,11 +13,11 @@
 // ページの伝言のほか、描いている所のアンカーが名指すレコードの伝言も、同じに出す
 import { createContext, type MouseEvent, type ReactNode, useContext } from "react"
 import type { Anchor, Anchors, Annotation } from "../../../core/annotation"
-import type { ArgsOf } from "../../../core/perform"
+import type { RecordOn } from "../../../core/record-annotation"
 import { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { type RecordOn, useAllowed, useAllowedOn, usePage } from "../../../ui/view-hooks"
+import { usePage } from "../../../ui/view-hooks"
 import { AtCorner, useAtCornerBubble } from "../corner-status/corner"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
@@ -28,7 +28,13 @@ import { facingY } from "../stand/stand-place"
 import { EmojiText } from "../text/EmojiText"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
-import { useAnnotationsOf, usePerformOrToast, useRecordAnnotationsOf } from "../utils/annotation-hooks"
+import {
+  isRecordTo,
+  useAnnotationAllowed,
+  useAnnotationsOf,
+  usePerformOrToast,
+  useRecordAnnotationsOf,
+} from "../utils/annotation-hooks"
 import { NOTE, NOTE_OPEN, NOTE_REMOVE, NOTE_UPDATE, type NoteProps } from "."
 import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./ids"
 import styles from "./NoteLayer.module.css"
@@ -86,18 +92,6 @@ function useNoteTo(): string | RecordOn | undefined {
   return to !== DRAWN_PAGE ? to : page === NO_PAGE ? undefined : page.id
 }
 
-// 描いている伝言のアクション action を引数 args で行えるか
-function useNoteAllowed<Id extends typeof NOTE_UPDATE.id | typeof NOTE_REMOVE.id>(
-  action: Id,
-  args: ArgsOf<Id>,
-): boolean {
-  const to = useNoteTo()
-  const record = typeof to === "object" ? to : undefined
-  const onPage = useAllowed(action).ok
-  const onRecord = useAllowedOn(action, args, record).ok
-  return record ? onRecord : onPage
-}
-
 // 伝言の吹き出し・絵・チェックを押したとき: そばの、AI に伝えるスタンドでその伝言を開く（コマンド note-open）。
 // 物を押したときと同じく、焦点は押した物に残さない（Esc でスタンドを閉じられるように）
 function useOpenNote(note: string) {
@@ -106,7 +100,7 @@ function useOpenNote(note: string) {
   return (e: MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur()
     if (to === undefined) return
-    openNote.run(typeof to === "string" ? { note, page: to } : { note, ...to })
+    openNote.run(isRecordTo(to) ? { note, ...to } : { note, page: to })
   }
 }
 
@@ -235,8 +229,8 @@ function useNoteAsks(note: string, kind: "hide" | "showOrRemove"): AskItem[] {
   const t = useMessages(kit)
   const run = usePerformOrToast(kit.message("The note was refused"))
   const to = useNoteTo()
-  const updatable = useNoteAllowed(NOTE_UPDATE.id, { note })
-  const removable = useNoteAllowed(NOTE_REMOVE.id, { note })
+  const updatable = useAnnotationAllowed(NOTE_UPDATE.id, { note }, to).ok
+  const removable = useAnnotationAllowed(NOTE_REMOVE.id, { note }, to).ok
   const bubble = (on: boolean): AskItem => ({
     question: t(on ? "Show" : "Hide"),
     onYes: () => run(NOTE_UPDATE.id, { note, bubble: on }, to),
