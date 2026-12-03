@@ -45,11 +45,11 @@ export interface HostClient {
   // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
   assetType(id: string): Promise<string | undefined>
   // load が開いた知らせのつながりを閉じる（起動を止めた窓が connect の前に呼ぶ）。常駐はこの窓を、AI の view・show の向け先に数えなくなる。
-  // 閉じたあとは「plugins」の知らせでも読み直さない。removeScreenPlugins は閉じたあとも使える
+  // 閉じたあとは「plugins」の知らせでも読み直さない。disableScreenPlugins は閉じたあとも使える
   closeEvents(): void
-  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストから外す（AI から外すのと同じ）。全部外せたら窓を読み直して removed、
-  // 外せなかった物があれば、その id と理由で止めて refused（それより前の物は外れたまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
-  removeScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsRemoved>
+  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（リンクした物も外さない）。全部無効にできたら窓を読み直して disabled、
+  // できなかった物があれば、その id と理由で止めて refused（それより前の物は無効のまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
+  disableScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsDisabled>
   // 入れた追加プラグイン id をアンインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E427 を投げる
   uninstallPlugin(id: string): Promise<Uninstalled>
   // 読めない物のフォルダの直下の物 id を完全に消すのを頼む（変わった行は知らせで入る）。常駐が断るか（200 でない）つながらなければ E407 を投げる
@@ -79,8 +79,8 @@ export interface HostClient {
   visible(): boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。createMatomezu の visible に渡す）
 }
 
-// removeScreenPlugins の答え
-export type ScreenPluginsRemoved =
-  | { state: "removed" }
+// disableScreenPlugins の答え
+export type ScreenPluginsDisabled =
+  | { state: "disabled" }
   | { state: "refused"; id: string; reason: string }
   | { state: "unreachable" }

@@ -107,16 +107,14 @@ func (h *Hub) InstallPlugin(src string) (string, error) {
 	return id, nil
 }
 
-// SetAsideFromScreen は、窓が組み込めなかった追加プラグイン id を退ける: 入れた物は無効に戻して組み直し（アノテーションは残す。利用者は直った版を入れてから有効にし直す）、
-// 開発者のフォルダを読む物は外す（UnlinkPlugin）
-func (h *Hub) SetAsideFromScreen(id string) error {
+// DisableFromScreen は、窓が組み込めなかった追加プラグイン id を、リンクした物もインストールした物も無効に戻して組み直す
+// （アノテーションは残す。利用者や開発者は直してから有効にし直す）。もう足していない id は errNoPlugin
+func (h *Hub) DisableFromScreen(id string) error {
 	h.mu.Lock()
-	i := slices.IndexFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id })
-	if i < 0 || !h.plugins[i].Installed {
-		h.mu.Unlock()
-		return h.UnlinkPlugin(id)
-	}
 	defer h.mu.Unlock()
+	if !slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id }) {
+		return fmt.Errorf("%w %q", errNoPlugin, id)
+	}
 	off, err := h.turnPluginsOff([]string{id})
 	if err != nil || !off {
 		return err

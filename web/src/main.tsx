@@ -91,7 +91,7 @@ if (notAdded.length > 0) {
   client.closeEvents()
   await stopWith(root, STARTUP_ERROR_LAYOUT, {
     settings: loaded.settings,
-    startupError: pluginsNotAddedError(notAdded, ids => client.removeScreenPlugins(ids)),
+    startupError: pluginsNotAddedError(notAdded, ids => client.disableScreenPlugins(ids)),
   })
 }
 const placed = placeAddedWithWarnings(DEFAULT_LAYOUT, store.plugins)

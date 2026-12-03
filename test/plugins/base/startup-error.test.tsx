@@ -34,7 +34,7 @@ function show(error: Omit<StartupError, "fix">) {
       <WindowRoot />
     </MatomezuProvider>,
   )
-  const button = () => screen.getByRole("button", { name: "外して開く" })
+  const button = () => screen.getByRole("button", { name: "無効にして開く" })
   const answerWith = async (outcome: StartupFixOutcome) => {
     await act(async () => answer(outcome))
   }
@@ -46,7 +46,7 @@ test("見出しと説明と、原因の名前と理由の文を全部と、補�
   expect(screen.getByRole("heading").textContent).toBe("matomezu を開けません")
   expect(screen.getByText("組み込めない追加プラグインがあります")).toBeTruthy()
   expect(
-    screen.getByText("外したプラグインのページは読めない物のフォルダへ移り、足し直すと元の所へ戻ります"),
+    screen.getByText("無効にしたプラグインのページは読めない物のフォルダへ移り、有効にし直すと元の所へ戻ります"),
   ).toBeTruthy()
   for (const c of causes) {
     expect(screen.getByText(c.name)).toBeTruthy()
@@ -54,14 +54,14 @@ test("見出しと説明と、原因の名前と理由の文を全部と、補�
   }
 })
 
-test("押している間は押せず、断られたら失敗の 2 行（外せませんでした・理由）を出し、一覧を残りに替えて、また押せる", async () => {
+test("押している間は押せず、断られたら失敗の 2 行（無効にできませんでした・理由）を出し、一覧を残りに替えて、また押せる", async () => {
   const { button, answerWith, asked } = show({ kind: "plugins-not-added", causes })
   fireEvent.click(button())
   expect((button() as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(button())
   expect(asked).toEqual([["ex2", "ex3"]])
   await answerWith({ state: "refused", reason: "busy", causes: causes.slice(1) })
-  expect(screen.getByRole("alert").textContent).toBe("外せませんでしたbusy")
+  expect(screen.getByRole("alert").textContent).toBe("無効にできませんでしたbusy")
   expect(screen.queryByText("ex2")).toBeNull()
   expect(screen.getByText("ex3")).toBeTruthy()
   expect((button() as HTMLButtonElement).disabled).toBe(false)
@@ -73,7 +73,7 @@ test("常駐につながらなければ、2 行目は「常駐につながりま
   const { button, answerWith } = show({ kind: "plugins-not-added", causes })
   fireEvent.click(button())
   await answerWith({ state: "unreachable" })
-  expect(screen.getByRole("alert").textContent).toBe("外せませんでした常駐につながりません")
+  expect(screen.getByRole("alert").textContent).toBe("無効にできませんでした常駐につながりません")
   expect(screen.getByText("ex2")).toBeTruthy()
 })
 

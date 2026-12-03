@@ -129,7 +129,7 @@ test("動いている常駐にプラグインを足すと、開いている画�
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })
 
-test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、窓は起動を止めて起動エラーの画面に id と理由を出し（AI の view の向け先に数えない）、［外して開く］でホストから外して開き直す", async ({
+test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、窓は起動を止めて起動エラーの画面に id と理由を出し（AI の view の向け先に数えない）、［無効にして開く］でホストで無効に戻して開き直す（リンクした物も外さない）", async ({
   page,
 }) => {
   // 星のビューを結んでいない ex3（ホストのエンジンでは台帳アセンブルでき、画面の見た目の台帳アセンブルで食い違う）
@@ -154,12 +154,17 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   // 知らせのつながりを閉じたので、常駐はこの窓を AI の view の向け先に数えない
   const ai = await joinedAiAuth()
   await expect.poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json()).toBeNull()
-  await page.getByRole("button", { name: "外して開く" }).click()
+  await page.getByRole("button", { name: "無効にして開く" }).click()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
-  expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
+  expect(
+    (await data(page)).plugins.map((p: { id: string; disabled?: boolean }) => [p.id, p.disabled === true]),
+  ).toEqual([
+    ["ex2", false],
+    ["ex3", true],
+  ])
 })
 
-test("起動エラーの画面で止めた窓が 2 枚あり、片方で外して開いたあとでも、もう片方の［外して開く］で開ける（もう外れているプラグインはホストが飛ばす）", async ({
+test("起動エラーの画面で止めた窓が 2 枚あり、片方で無効にして開いたあとでも、もう片方の［無効にして開く］で開ける（もう無効のプラグインはホストが飛ばす）", async ({
   page,
   newPage,
 }) => {
@@ -175,14 +180,14 @@ test("起動エラーの画面で止めた窓が 2 枚あり、片方で外し�
   const other = await newPage()
   await openFirstBook(other)
   await expect(stopped(other)).toBeVisible()
-  await other.getByRole("button", { name: "外して開く" }).click()
+  await other.getByRole("button", { name: "無効にして開く" }).click()
   await expect(stopped(other)).toHaveCount(0)
-  await page.getByRole("button", { name: "外して開く" }).click()
+  await page.getByRole("button", { name: "無効にして開く" }).click()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   await expect(page.getByRole("alert")).toHaveCount(0)
 })
 
-test("起動エラーの画面で外したプラグインのページを持つブックが在っても、開き直した窓で、関係ないフォルダの名前を変えられる（読めないブックで書庫のアクションが断られない）", async ({
+test("起動エラーの画面で無効にしたプラグインのページを持つブックが在っても、開き直した窓で、関係ないフォルダの名前を変えられる（読めないブックで書庫のアクションが断られない）", async ({
   page,
 }) => {
   const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
@@ -199,7 +204,7 @@ test("起動エラーの画面で外したプラグインのページを持つ�
   expect((await perform("@matomezu/base:page-add", { type: "ex3:board" }, { book: book.result.book })).ok).toBe(true)
   expect((await perform("@matomezu/base:folder-create", { title: "関係ない所", into: "library-home" })).ok).toBe(true)
   await page.goto("/")
-  await page.getByRole("button", { name: "外して開く" }).click()
+  await page.getByRole("button", { name: "無効にして開く" }).click()
   await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })

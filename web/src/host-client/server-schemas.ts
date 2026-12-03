@@ -31,8 +31,8 @@ export const ShowSchema = z.discriminatedUnion("to", [
   z.object({ to: z.literal("binder"), binder: z.string(), page: z.string().optional(), ...SHOW_AT }),
 ])
 
-// POST api/screen-plugins/remove の答え
-export const SCREEN_PLUGINS_REMOVED = z.union([
+// POST api/screen-plugins/disable の答え
+export const SCREEN_PLUGINS_DISABLED = z.union([
   z.object({ ok: z.literal(true) }),
   z.object({ ok: z.literal(false), id: z.string(), reason: z.string() }),
 ])
