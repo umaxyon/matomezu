@@ -10,12 +10,14 @@ import { StageMenuButtons } from "./StageMenuButtons"
 
 export const FOOTER_MENU_MINIMAP = defineWidget({
   id: kit.name("footer-menu-minimap"),
+  title: kit.message("Minimap"),
   slots: STAGE_SLOTS,
   view: FooterMenuMinimap,
 })
 
 export const STAGE_MENU_BUTTONS = defineWidget({
   id: kit.name("stage-menu-buttons"),
+  title: kit.message("Stage menu"),
   slots: STAGE_SLOTS,
   menus: [STAGE_MENU],
   view: StageMenuButtons,
@@ -23,6 +25,7 @@ export const STAGE_MENU_BUTTONS = defineWidget({
 
 export const HISTORY_BUTTONS = defineWidget({
   id: kit.name("history-buttons"),
+  title: kit.message("Undo and redo"),
   slots: STAGE_SLOTS,
   view: HistoryButtons,
 })

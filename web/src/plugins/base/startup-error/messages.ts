@@ -1,4 +1,4 @@
-// 起動エラーの画面の文言。見出しは止めた理由の種類によらず 1 つ、説明・ボタン・外せなかったときの 1 行目・補足は種類（StartupErrorKind）ごと
+// 起動エラーの画面の文言。見出しは止めた理由の種類によらず 1 つ、説明・ボタン・直せなかったときの 1 行目・補足は種類（StartupErrorKind）ごと
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const STARTUP_ERROR_MESSAGES = defineMessages({
@@ -7,11 +7,11 @@ export const STARTUP_ERROR_MESSAGES = defineMessages({
     en: "Some added plugins could not be added",
     ja: "組み込めない追加プラグインがあります",
   },
-  "Remove and open": { en: "Remove and open", ja: "外して開く" },
-  "Could not remove": { en: "Could not remove", ja: "外せませんでした" },
+  "Disable and open": { en: "Disable and open", ja: "無効にして開く" },
+  "Could not disable": { en: "Could not disable", ja: "無効にできませんでした" },
   "Cannot reach the matomezu server": { en: "Cannot reach the matomezu server", ja: "常駐につながりません" },
-  "Pages of removed plugins move to the unreadable folder, and come back when the plugins are added again": {
-    en: "Pages of removed plugins move to the unreadable folder, and come back when the plugins are added again",
-    ja: "外したプラグインのページは読めない物のフォルダへ移り、足し直すと元の所へ戻ります",
+  "Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again": {
+    en: "Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again",
+    ja: "無効にしたプラグインのページは読めない物のフォルダへ移り、有効にし直すと元の所へ戻ります",
   },
 })

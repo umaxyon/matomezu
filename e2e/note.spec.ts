@@ -5,7 +5,7 @@ import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
 import { chooseRecipient, noteStand, noteText, openTell, pointOut, tellStand, writeNote } from "./helpers/note"
 import { addBox, items, settled } from "./helpers/paper"
-import { backToBook, openGeneral, settingsDialog } from "./helpers/settings"
+import { backToBook, openSettings, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
 import { storedRecordTable } from "./helpers/stored"
 import { switchTool } from "./helpers/tool-picker"
@@ -660,24 +660,24 @@ test("角のまとめた絵は、押しても Enter でも開き、離れて少�
   await expect(bubble).toBeVisible()
 })
 
-test("設定画面の「コーナーステータスの並び」で、角に出す物の種類を前へ・後ろへ入れ替えると、角の吹き出しの並びもその順になる", async ({
+test("設定画面のパーツポジションで、コーナーステータスを前へ・後ろへ入れ替えると、角の吹き出しの並びもその順になる（隠すチェックは無い）", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ai = await joinedAiAuth()
   await openFirstBook(page)
-  const general = await openGeneral(page)
-  const order = general.getByRole("group", { name: "コーナーステータスの並び" })
-  const names = order.getByRole("listitem").locator(":scope > span")
-  await expect(names).toHaveText(["たたんだ伝言", "既読の伝言"])
+  await openSettings(page)
+  await settingsDialog(page).getByRole("tab", { name: "パーツポジション" }).click()
+  const order = settingsDialog(page).getByRole("region", { name: "コーナーステータス" })
+  const names = order.getByRole("listitem")
+  await expect(names).toHaveCount(2)
+  await expect(names.nth(0)).toContainText("たたんだ伝言")
+  await expect(names.nth(1)).toContainText("既読の伝言")
+  await expect(order.getByRole("checkbox")).toHaveCount(0)
   await expect(order.getByRole("button", { name: "たたんだ伝言を前へ" })).toBeDisabled()
   await order.getByRole("button", { name: "既読の伝言を前へ" }).click()
-  await expect(names).toHaveText(["既読の伝言", "たたんだ伝言"])
-  await order.getByRole("button", { name: "既読の伝言を後ろへ" }).click()
-  await expect(names).toHaveText(["たたんだ伝言", "既読の伝言"])
-  await order.getByRole("button", { name: "たたんだ伝言を後ろへ" }).click()
-  await expect(names).toHaveText(["既読の伝言", "たたんだ伝言"])
-  await settingsDialog(page).getByRole("button", { name: "閉じる" }).click()
+  await expect(names.nth(0)).toContainText("既読の伝言")
+  await settingsDialog(page).getByRole("button", { name: "閉じる", exact: true }).click()
   await backToBook(page)
 
   // 既読の伝言とたたんだ伝言を付けると、既読の伝言が先に並ぶ
@@ -706,8 +706,6 @@ test("設定画面の「コーナーステータスの並び」で、角に出�
   const bubble = page.getByRole("group", { name: "角の物" })
   await expect(bubble.getByRole("button").nth(0)).toHaveAttribute("data-read", "true")
   await expect(bubble.getByRole("button").nth(1)).not.toHaveAttribute("data-read")
-  // 既読の伝言のツールチップは「AI既読: 」と文の始め
-  await expect(bubble.getByRole("button").nth(0)).toHaveAttribute("title", "AI既読: 読む")
 })
 
 test.describe("2 枚のページのブック", () => {

@@ -4,8 +4,8 @@
 // aiBrief が指す先を読むのは、そのレコードの指す先（refers）だけ
 import { briefLine } from "./brief"
 import type { CoreCatalog } from "./core-catalog"
-import type { AIRecordContext, SubjectDef } from "./def/subject"
-import { keyValuesOf } from "./record-keys"
+import { type AIRecordContext, type SubjectDef, shownToAI } from "./def/subject"
+import { keyValuesOf, type Order } from "./record-keys"
 
 export type UnlistedMode = "hide" | "include" | "only"
 export const UNLISTED_MODES: readonly UnlistedMode[] = ["hide", "include", "only"]
@@ -74,4 +74,16 @@ export function listAIRecords(
 // 種類 def のレコード 1 件（形に合うもの）が、一覧の既定の目次に載るか（aiListed の unlistedKey に値が無い物が載る。aiListed を書かない種類は載る）
 export function isAIListed(def: Pick<SubjectDef, "keys" | "aiListed">, record: unknown): boolean {
   return def.aiListed === undefined || keyValuesOf(def, record)[def.aiListed.unlistedKey] === undefined
+}
+
+// 種類 def の一覧（read_records）の既定の並びと件数（list）と、載せない物だけの一覧の並びと件数（unlistedList。aiListed.list が無ければ list と同じ）。
+// 索引キーで探す種類（aiBrief と aiList を書き、並びの鍵が索引キーの種類）だけが持つ。常駐に渡す種類の表と、AI に見せる対象の定義が使う
+export function aiListsOf(def: SubjectDef): { list?: AIListOrder; unlistedList?: AIListOrder } {
+  if (!shownToAI(def) || !def.aiList || !def.keys?.[def.aiList.order.key]) return {}
+  return { list: def.aiList, ...(def.aiListed ? { unlistedList: def.aiListed.list ?? def.aiList } : {}) }
+}
+
+export interface AIListOrder {
+  order: Order
+  limit: number
 }

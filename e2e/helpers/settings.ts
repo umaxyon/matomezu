@@ -30,7 +30,7 @@ export async function openGeneral(page: Page) {
   return settingsDialog(page).getByRole("tabpanel", { name: "全体" })
 }
 
-// 設定画面の「プラグイン」で、追加プラグイン（id）を有効にする（足したときは無効で、有効にするまで画面に置かない）。有効にして設定画面を閉じる
+// 設定画面の「プラグイン」で、追加プラグイン（id）を確かめのダイアログを通して有効にする（足したときは無効で、有効にするまで画面に置かない）。有効にして設定画面を閉じる
 export async function enablePlugins(page: Page, ...ids: string[]) {
   await openSettings(page)
   const dialog = settingsDialog(page)
@@ -38,7 +38,13 @@ export async function enablePlugins(page: Page, ...ids: string[]) {
   // 有効にすると、ホストがエンジンを組み直し、画面は読み直される（読み直しが済むまで待つ）
   await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   for (const id of ids) {
-    await dialog.getByRole("checkbox", { name: id }).check()
+    // チェックを入れると確かめるので、［有効にする］で有効にする（チェックは有効にしてから入る）
+    await dialog.getByRole("checkbox", { name: id }).click()
+    await page
+      .getByRole("dialog")
+      .filter({ hasText: "を有効にしますか" })
+      .getByRole("button", { name: "有効にする" })
+      .click()
     await page.waitForFunction(() => !("notReloaded" in window))
     await page.evaluate(() => Object.assign(window, { notReloaded: true }))
     await openSettings(page)

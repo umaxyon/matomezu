@@ -136,6 +136,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:settings-general",
       "@matomezu/markdown:settings",
       "@matomezu/base:settings-keys",
+      "@matomezu/base:settings-arrangement",
       "@matomezu/base:settings-plugins",
       "@matomezu/network:settings",
       "@matomezu/base:settings-update",

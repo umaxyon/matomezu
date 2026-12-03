@@ -10,4 +10,5 @@ export const EX12_MESSAGES = defineMessages({
   addBooks: { en: "Add a book screen", ja: "ブックスクリーンを足す" },
   taller: { en: "Taller", ja: "高くする" },
   close: { en: "Close", ja: "閉じる" },
+  "Stack switch": { en: "Stack switch", ja: "並べ方の切り替え" },
 })

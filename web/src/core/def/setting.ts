@@ -20,6 +20,7 @@ export type SettingRole =
   | "keys"
   | "participant-alive"
   | "enabled-plugins"
+  | "ui-mapping-changes"
   | "update-check"
   | "connect-hosts"
   | "lan-screen"

@@ -14,14 +14,14 @@ import (
 )
 
 // 立つときに読めずに外した追加プラグインは、常駐が覚えて、画面の口（名乗った id とフォルダの名前）と AI の warning（W035。訳も）に出す。
-// 変換できない物（matomezu.json の版が形に合わない）と、組むと失敗する物の両方
+// 変換できない物（matomezu.json の版が形に合わない）は外す。入口のコードが失敗する物も、無効の間はコードを動かさないので外さず、無効で組む
 func TestDroppedPluginsAreRemembered(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "stamps")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"id":"@foo/stamps","version":"one","engine":"engine.ts","ui":"ui.tsx"}`
+	manifest := `{"id":"@foo/stamps","version":"one","title":"Stamps","pluginApi":"0.1.0","engine":"engine.ts","ui":"ui.tsx"}`
 	if err := os.WriteFile(filepath.Join(dir, plugin.ManifestFile), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	if buildErr == nil {
 		t.Fatal("a manifest with a bad version was built")
 	}
-	broken := &plugin.Bundle{Dir: "/plugins/broken", Manifest: plugin.Manifest{ID: "@foo/broken", Version: "1.0.0"}, Engine: `throw new Error("boom")`}
+	broken := &plugin.Bundle{Dir: "/plugins/broken", Manifest: plugin.Manifest{ID: "@foo/broken", Version: "1.0.0", Title: "Broken"}, Engine: `throw new Error("boom")`}
 	h, err := NewHub(joinStore(t), eng, broken)
 	if err != nil {
 		t.Fatal(err)
@@ -41,19 +41,19 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	h.NoteDropped(dir, buildErr)
 
 	got := h.PluginProblems()
-	want := []DroppedPlugin{{ID: "@foo/broken", Folder: "broken"}, {ID: "@foo/stamps", Folder: "stamps"}}
+	want := []DroppedPlugin{{ID: "@foo/stamps", Folder: "stamps"}}
 	if !slices.Equal(got.Dropped, want) {
 		t.Fatalf("dropped = %+v, want %+v", got.Dropped, want)
 	}
 	warnings := h.Warnings()
-	for _, w := range []struct{ id, reason string }{{"@foo/broken", "boom"}, {"@foo/stamps", "semver"}} {
+	for _, w := range []struct{ id, reason string }{{"@foo/stamps", "semver"}} {
 		if !slices.ContainsFunc(warnings, func(l string) bool {
 			return strings.HasPrefix(l, "W035 "+w.id+": added plugin in /") && strings.Contains(l, "could not be read when the host started") && strings.Contains(l, w.reason)
 		}) {
 			t.Fatalf("warnings = %v, want W035 for %s with %q", warnings, w.id, w.reason)
 		}
 	}
-	if files, _ := h.Plugins(); len(files) != 0 {
+	if files, _ := h.Plugins(); len(files) != 1 || files[0].ID != "@foo/broken" || !files[0].Disabled || files[0].UI != nil {
 		t.Fatalf("plugins = %+v", files)
 	}
 }
@@ -120,6 +120,7 @@ func TestDisabledPluginHasNoProblems(t *testing.T) {
 	if _, err := h.LinkPlugin("../../test/added-plugins/ex2"); err != nil {
 		t.Fatal(err)
 	}
+	turnOn(t, h, "ex2")
 	do := func(action, args string, on *engine.On) json.RawMessage {
 		t.Helper()
 		out, err := h.Perform(performOne(action, json.RawMessage(args), on))

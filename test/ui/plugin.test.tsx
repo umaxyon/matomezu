@@ -157,6 +157,29 @@ describe("見た目のプラグイン", () => {
     expect(assembleUi(BUILTIN_UI).enumValueIcons.has("@matomezu/drawing:node-icon")).toBe(true)
   })
 
+  test("並べ替え・隠せるスロットとメニューは自分の物だけ名乗れ、そこに置けるウィジェットは名前が要る。いつも出す物とビジターの窓にだけ描く物の印はビルトインプラグインだけ", () => {
+    const slots = (plugin: string, slot: string, title?: string) =>
+      definePluginUi(definePlugin({ id: plugin }), {
+        slots: [{ id: slot as never, title: "S" as never, arrange: "both" }],
+        widgets: [
+          defineWidget({ id: `${plugin}:w`, slots: [slot], ...(title ? { title } : {}), view: () => null } as never),
+        ],
+      })
+    const ui = assembleUi([...BUILTIN_UI, slots("arr", "arr:bar", "W")])
+    expect(ui.arrangeable.get("arr:bar")).toEqual({ kind: "slot", title: "S" as never, plugin: "arr", arrange: "both" })
+    expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "other:bar", "W")]))).toMatchObject({ code: "E301" })
+    expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "arr:bar")]))).toMatchObject({ code: "E331" })
+    const marked = definePluginUi(definePlugin({ id: "arr" }), {
+      widgets: [defineWidget({ id: "arr:w", slots: [], alwaysShown: true, view: () => null } as never)],
+    })
+    expect(thrown(() => assembleUi(BUILTIN_UI, [marked]))).toMatchObject({ code: "E330" })
+    expect(() => assembleUi([...BUILTIN_UI, marked])).not.toThrow()
+    const visitors = definePluginUi(definePlugin({ id: "arr" }), {
+      widgets: [defineWidget({ id: "arr:w", slots: [], visitorsOnly: true, view: () => null } as never)],
+    })
+    expect(thrown(() => assembleUi(BUILTIN_UI, [visitors]))).toMatchObject({ code: "E332" })
+  })
+
   test("種類の持ち主のプラグインだけが、その種類のレコードの開き方を名乗れる（持ち主が違えば E312、同じなら通る）", () => {
     const opener = (id: string, kind: string) =>
       defineRecordOpener({ id: id as never, kind, useOpen: () => () => "opened" as const })
@@ -252,7 +275,14 @@ describe("見た目のプラグイン", () => {
 
 test("ほかの追加プラグインのウィジェットを差し替える物は、それを依存先に書いていなければ、相手が入っていても組めない物にする（依存先に書けば組める。依存先の組が無い物は確かめない）", () => {
   const tabs = definePluginUi(definePlugin({ id: "tabs" }), {
-    widgets: [defineWidget({ id: "tabs:bar" as never, slots: ["@matomezu/base:stage-top"], view: () => null })],
+    widgets: [
+      defineWidget({
+        id: "tabs:bar" as never,
+        slots: ["@matomezu/base:stage-top"],
+        title: "Bar" as never,
+        view: () => null,
+      }),
+    ],
   })
   const skin = definePluginUi(definePlugin({ id: "skin" }), {
     // @ts-expect-error ほかの追加プラグインのウィジェットは、型に無い

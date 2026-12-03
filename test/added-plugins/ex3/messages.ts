@@ -11,4 +11,5 @@ export const EX3_MESSAGES = defineMessages({
   useMint: { en: "Use mint", ja: "ミントにする" },
   night: { en: "Night", ja: "夜" },
   square: { en: "Square", ja: "正方形" },
+  "Mint button": { en: "Mint button", ja: "ミントのボタン" },
 })

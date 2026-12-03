@@ -6,6 +6,7 @@ import type {
   ContextMenuTable,
   LayoutExtras,
   MenuId,
+  MessageKey,
   SlotId,
   SlotProps,
   WidgetExtras,
@@ -26,6 +27,12 @@ import type { UiCatalog } from "./plugin"
 export interface WidgetDef<S extends SlotId = SlotId> extends WidgetExtras {
   id: string // 本当の id（「プラグインの id:名前」。kit.name で作る）
   slots: readonly S[]
+  // 名前（パーツポジションの画面の行に出す）。並べ替え・隠せるスロット（ui/arrangement.ts の SlotDef）に置けるウィジェットは必ず書く（無ければ台帳アセンブルで E331）
+  title?: MessageKey
+  // いつも出す物: パーツポジションで隠させない（ビルトインプラグインだけが書ける。追加プラグインが書けば E330）
+  alwaysShown?: true
+  // ビジターの窓にだけ描く物（利用者の窓では何も描かない）: パーツポジションの画面に出さず、title も要らない（ビルトインプラグインだけが書ける。追加プラグインが書けば E332）
+  visitorsOnly?: true
   // 追加プラグインが置いてほしいスロット（slots のうち 1 つ）。動いている matomezu の画面が、既定の UI マッピングに足す（placeAdded）。
   // 置けるスロットが、自分のプラグインが定義したスクリーン（かスクリーンアレンジメント）1 つだけなら、書かなくてもそこに置く
   place?: NoInfer<S> | WidgetPlace<NoInfer<S>>
@@ -50,6 +57,9 @@ export type WidgetPlace<S extends SlotId = SlotId> = { slot: S } & (
 export interface AnyWidgetDef extends WidgetExtras {
   id: string
   slots: readonly SlotId[]
+  title?: MessageKey
+  alwaysShown?: true
+  visitorsOnly?: true
   place?: SlotId | WidgetPlace
   opens?: readonly SlotId[]
   forKind?: string

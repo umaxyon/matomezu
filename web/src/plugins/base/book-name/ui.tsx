@@ -9,6 +9,7 @@ import { BOOK_NAME_HEAD } from "./head"
 
 export const BOOK_NAME = defineWidget({
   id: kit.name("book-name"),
+  title: kit.message("Book title"),
   slots: STAGE_SLOTS,
   opens: [...FOOTER_MENU_SLOTS, BOOK_NAME_HEAD],
   view: BookName,

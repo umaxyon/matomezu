@@ -12,6 +12,7 @@ import { PageTabs } from "./PageTabs"
 
 export const PAGE_TABS = defineWidget({
   id: kit.name("page-tabs"),
+  title: kit.message("Page tabs"),
   slots: STAGE_SLOTS,
   contextMenus: [PAGE_CONTEXT, BINDER_CONTEXT, REFERENCE_CONTEXT, ADD_PAGE_MENU],
   view: PageTabs,
@@ -20,6 +21,7 @@ export const PAGE_TABS = defineWidget({
 // ページ一覧（ステージの左の列。バインダにまとまるタイプのページを開いている間だけ描く）。ページの右クリックでメニュー page-list-context
 export const PAGE_LIST = defineWidget({
   id: kit.name("page-list"),
+  title: kit.message("Page list"),
   slots: [STAGE_SIDE],
   contextMenus: [PAGE_LIST_CONTEXT],
   view: PageList,

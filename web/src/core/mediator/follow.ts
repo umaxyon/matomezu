@@ -7,7 +7,7 @@ import type {
   FollowedChange,
   FollowedEntryChange,
   FollowOut,
-  HostMessage,
+  OwnedHostMessage,
 } from "../def/follow-step"
 import { recordSettles } from "../perform-checks"
 import { overlaid, type RecordSource, readsFrom, SOURCE } from "../record-source"
@@ -24,7 +24,7 @@ export type Followed =
       records: readonly RecordChange[]
       followed: readonly { subject: string; id: string }[]
       backyard: readonly BackyardFollow[]
-      hostMessages: readonly HostMessage[]
+      hostMessages: readonly OwnedHostMessage[]
     }
   | { ok: false; reason: "refused"; detail: string }
   | { ok: false; reason: "denied"; permission: string }
@@ -49,7 +49,7 @@ export function followChanges(
   const latest = new Map<string, RecordChange>(changes.map(c => [keyOf(c.subject, c.id), c]))
   const followed = new Set<string>()
   const backyard: BackyardFollow[] = []
-  const hostMessages: HostMessage[] = []
+  const hostMessages: OwnedHostMessage[] = []
   const written = () => {
     const out: Record<string, Record<string, unknown>> = {}
     for (const c of latest.values()) out[c.subject] = { ...(out[c.subject] ?? {}), [c.id]: c.record }
@@ -94,7 +94,8 @@ export function followChanges(
         return refused(`names a book in the backyard ${b.backyard} with an empty name`)
       backyard.push(b)
     }
-    hostMessages.push(...(done.hostMessages ?? []))
+    // 出どころは土台が付ける（プラグインが返した物に plugin があっても使わない）
+    hostMessages.push(...(done.hostMessages ?? []).map(m => ({ workroom: m.workroom, text: m.text, plugin })))
     count.returned += out.length
     if (count.returned > RECORDS_MAX) return refused(`changes more than ${RECORDS_MAX} records`)
     const seen = new Set<string>()
