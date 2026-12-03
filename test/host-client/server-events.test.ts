@@ -18,7 +18,7 @@ import {
   removedOf,
 } from "./fake-server"
 
-test("読み直す前の窓が運んだ知らせと書きかけを、読んだ物に添える（形に合わない所は添えない）", async () => {
+test("読み直す前の窓が運んだ知らせと書きかけを、読んだ物に添え、つなぐ前に読み直すときは書きかけを運び直す（形に合わない所は添えない）", async () => {
   const notice = { moved: [{ code: "W027", type: "ex2:flow", count: 2 }], returned: 1 } as const
   const unfinished = [{ plugin: "ex", on: { page: "p1" }, form: "answer", text: "書きかけ", base: "" }]
   const server = fakeServer()
@@ -28,6 +28,9 @@ test("読み直す前の窓が運んだ知らせと書きかけを、読んだ�
   const loaded = await loading
   expect(loaded.unreadableNotice).toEqual(notice)
   expect(loaded.unfinished).toEqual(unfinished)
+  // インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、運ばれた書きかけを運び直す
+  server.host.reload()
+  expect(JSON.parse(server.carries().at(-1) ?? "{}").unfinished).toEqual(unfinished)
   const broken = fakeServer()
   broken.carry("{")
   const again = broken.host.load()

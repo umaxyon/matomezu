@@ -1,6 +1,8 @@
 // 常駐とつなぐホストクライアント（server.ts）: 常駐から読む: 知らせにつなぐ・断り、置いてあるブックと設定、追加プラグイン、読み直し（open.ts）
+
 import { expect, test } from "bun:test"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
+import type { Unfinished } from "../../web/src/core/unfinished"
 import { openClient } from "../../web/src/host-client/open"
 import { NoServer, serverClient } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
@@ -130,20 +132,30 @@ test("機能台帳が変わって読めない物が移った・戻ったと届�
   ])
 })
 
-test("どの読み直しも、書きかけ置き場の書きかけを運ぶ（向け先のページが無くなった物は運ばない）", async () => {
+test("どの読み直しも、書きかけ置き場の書きかけを運ぶ（持ち主のプラグインが無い物と、向け先のページ・ブック・レコードが無くなった物は運ばない）", async () => {
   const { store, emit, carries, host } = await connected()
-  const page = Object.keys(store.state.getState().pages)[0] ?? ""
-  store.holdUnfinished({ plugin: "ex", on: { page }, form: "a", text: "残る", base: "" })
-  store.holdUnfinished({ plugin: "ex", on: { page: "gone" }, form: "a", text: "消えた所", base: "" })
-  store.holdUnfinished({ plugin: "ex", form: "b", text: "向け先なし", base: "" })
+  const { pages, books } = store.state.getState()
+  const page = Object.keys(pages)[0] ?? ""
+  const book = Object.keys(books)[0] ?? ""
+  const owner = "@matomezu/base"
+  const hold = (on: Unfinished["on"], text: string, plugin = owner) =>
+    store.holdUnfinished({ plugin, ...(on ? { on } : {}), form: text, text, base: "" })
+  hold({ page }, "ページ")
+  hold({ book }, "ブック")
+  hold(undefined, "向け先なし")
+  hold({ page: "gone" }, "消えたページ")
+  hold({ book: "gone" }, "消えたブック")
+  hold({ record: { kind: "@matomezu/base:mail", id: "gone" } }, "消えたレコード")
+  hold(undefined, "無いプラグイン", "@ex/gone")
   emit("plugins", { version: 1 })
   host.reload()
   const texts = carries().map(c =>
     c === undefined ? [] : JSON.parse(c).unfinished.map((u: { text: string }) => u.text),
   )
   expect(page).not.toBe("")
+  expect(book).not.toBe("")
   expect(texts).toEqual([
-    ["残る", "向け先なし"],
-    ["残る", "向け先なし"],
+    ["ページ", "ブック", "向け先なし"],
+    ["ページ", "ブック", "向け先なし"],
   ])
 })

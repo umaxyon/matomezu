@@ -57,7 +57,7 @@ export {
 export type { EnabledPlugin, HostRequest } from "../ui/store-context"
 export { useLayoutWarnings } from "../ui/store-context"
 export { TokenScope, themeVars, useTokenScope } from "../ui/theme-vars"
-export { useUnfinishedText } from "../ui/unfinished-hooks"
+export { useHoldUnfinished, useUnfinishedText } from "../ui/unfinished-hooks"
 export type { PageActionId, PerformInStage } from "../ui/view-hooks"
 export {
   type Allowed,

@@ -1356,7 +1356,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ("page" in on && pages[on.page] !== undefined) ||
         ("book" in on && (books[on.book] !== undefined || trash[on.book] !== undefined)) ||
         ("record" in on && records[on.record.kind]?.[on.record.id] !== undefined)
-      return [...unfinished.values()].filter(u => there(u.on))
+      const owners = new Set(instance.plugins.map(p => p.id))
+      return [...unfinished.values()].filter(u => owners.has(u.plugin) && there(u.on))
     },
     setOffline: offline => {
       if (getState().offline !== offline) setState({ offline })

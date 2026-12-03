@@ -323,7 +323,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 書きかけを預ける（同じ鍵の物と入れ替える）・外す。書きかけを預けるフックだけが使う
   holdUnfinished(unfinished: Unfinished): void
   dropUnfinished(key: string): void
-  // 窓を読み直すときに運ぶ書きかけ（向け先のページ・ブック・レコードが無くなった物は除く）。ホストクライアントだけが使う
+  // 窓を読み直すときに運ぶ書きかけ（持ち主のプラグインが入っていない物と、向け先のページ・ブック・レコードが無くなった物は除く）。ホストクライアントだけが使う
   unfinishedToCarry(): readonly Unfinished[]
   // この窓が、最後にフォーカスされた窓か（lastWindow）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setLastWindow(last: boolean): void
