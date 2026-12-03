@@ -9,6 +9,7 @@ import {
   storeActionsOf,
 } from "../../../store/commands/def"
 import { kit } from "../kit"
+import { backFromBird, onBird } from "../tool-switch/bird-back"
 import { applySplitFrom } from "./apply-split"
 import { planClose, planCloseAll, shownSplit, splitOf } from "./split"
 
@@ -56,13 +57,22 @@ const splitting = (ctx: ScreenCommandContext): boolean =>
     { id: ctx.arrangement.id, value: arrangementValueIn(ctx) },
   ).length > 0
 
-// 上下に分けている間、ステージを並べないスクリーンがカレントなら、Esc でブラウザの履歴を 1 つ戻す（最後に開いたスクリーンを引っ込める）
+// 上下に分けている間、ステージを並べないスクリーンがカレントなら、ブラウザの履歴を 1 つ戻す（最後に開いたスクリーンを引っ込める。Escape は screen-cancel から）
 export const SPLIT_BACK = kit.defineScreenCommand({
   id: "split-back",
   shownToVisitors: true,
   title: "Close the last opened screen",
   run: (_ctx, a) => a.requestBack(),
   when: ctx => current(ctx)?.stages === false && splitting(ctx),
+})
+
+// ステージを並べないスクリーンの範囲の Escape: 鳥の道具なら鳥から戻るのを先に、そうでなければ split-back
+export const SCREEN_CANCEL = kit.defineScreenCommand({
+  id: "screen-cancel",
+  shownToVisitors: true,
+  title: "Back from bird tool, close the last opened screen",
+  run: (ctx, a) => (onBird(ctx) ? backFromBird(ctx, a) : a.requestBack()),
+  when: ctx => current(ctx)?.stages === false && (onBird(ctx) || splitting(ctx)),
 })
 
 // ブックスクリーンを閉じる（何も開いていないステージ 1 つだけのときのステージの真ん中のボタンと、下の行の頭の閉じる）。前にカレントだったスクリーンへ戻る。
@@ -87,9 +97,9 @@ export const BOOK_SCREEN_CLOSE = kit.defineScreenCommand({
 
 export const SPLIT_KEYS = [
   kit.defineKey({
-    id: "split-back-escape",
+    id: "screen-cancel-escape",
     key: "Escape",
-    command: SPLIT_BACK.id,
+    command: SCREEN_CANCEL.id,
     scope: "screen",
   }),
 ]

@@ -1069,8 +1069,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setPreviewArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setPreviewArea(s, area))),
     setReferenceArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setReferenceArea(s, area))),
     setTool: (at, tool) => withWindow(win => setToolAt(catalog, { ...getState(), window: win }, at, tool)),
-    togglePlacing: (id, item, props) =>
-      withWindow(win => mapBookScreenOfStage(win, id, s => togglePlacing(catalog, s, id, item, props))),
+    // ビジターの窓では置こうとしない（置けないので）
+    togglePlacing: (id, item, props) => {
+      if (visitorWindow) return
+      withWindow(win => mapBookScreenOfStage(win, id, s => togglePlacing(catalog, s, id, item, props)))
+    },
     stopPlacing: id => withStageScreen(id, ws => mapStage(ws, id, s => stopPlacing(s))),
     select: (id, ids) => withStageScreen(id, ws => mapStage(ws, id, s => select(s, ids))),
     setEditing: (id, editing) => withStageScreen(id, ws => mapStage(ws, id, s => setEditing(s, editing))),
