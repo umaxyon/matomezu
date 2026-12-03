@@ -1,4 +1,4 @@
-// スライドのコピー・切り取り・貼り付け・複製（plugins/items/slide の clip.ts と commands.ts）。土台の窓の写しとイベントの待ち方は test/plugins/paper/copy-paste.test.ts と test/core/clipboard.test.ts で見る
+// スライドのコピー・切り取り・貼り付け・複製（plugins/items/slide の clip.ts と commands.ts）。土台の matomezuクリップ置き場とイベントの待ち方は test/plugins/paper/copy-paste.test.ts と test/core/clipboard.test.ts で見る
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
@@ -51,7 +51,7 @@ const windowClip = (store: Store) => {
 }
 const selection = (store: Store) => screenOf(store.state.getState().window).stages[0]?.selection ?? []
 const at = (s: { x: number; y: number }) => ({ x: s.x, y: s.y })
-// 窓の写しを直に置く（ほかのプラグインの写しや、置けない形が混じった写しを作るため）
+// matomezuクリップ置き場に直に置く（ほかのプラグインの写しや、置けない形が混じった写しを作るため）
 const setWindowClip = (store: Store, kind: string, data: unknown) =>
   (store.state as unknown as { setState: (s: object) => void }).setState({ windowClip: { kind, data } })
 
@@ -86,7 +86,7 @@ test("貼る所が無ければ写したときの位置に、同じ物が同じ�
   ])
 })
 
-test("Ctrl+V（クリップボードのイベントの外）は、受けるレイヤーが無ければ窓の写しを写したときの位置に貼る", () => {
+test("Ctrl+V（クリップボードのイベントの外）は、受けるレイヤーが無ければ matomezuクリップ置き場の物を写したときの位置に貼る", () => {
   const store = ready()
   store.actions.select("s1", ["a"])
   command(store, "slide-copy")
@@ -120,7 +120,7 @@ test("ページのタイプが slide に置けない形が混じれば、何も�
   expect(store.state.getState().toasts).toHaveLength(1)
 })
 
-test("図面の写しが窓の写しなら、スライドの貼り付けは押せない", () => {
+test(" matomezuクリップ置き場の物が図面の写しなら、スライドの貼り付けは押せない", () => {
   const store = ready()
   store.actions.select("s1", ["a"])
   command(store, "slide-copy")
@@ -129,7 +129,7 @@ test("図面の写しが窓の写しなら、スライドの貼り付けは押�
   expect(slide(store)).toHaveLength(2)
 })
 
-test("複製は選んだ物を 16px 右下に貼り、窓の写しは変えない", () => {
+test("複製は選んだ物を 16px 右下に貼り、 matomezuクリップ置き場は変えない", () => {
   const store = ready()
   expect(command(store, "slide-duplicate")).toBe(false)
   store.actions.select("s1", ["b"])

@@ -112,7 +112,7 @@ export const SLIDE_DROP = kit.defineCommand({
 // クリップボードに書く写しの種類
 const CLIP_KIND = "clip"
 
-// 窓の写し（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
+// matomezuクリップ置き場の物（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
 function windowClipOf(ctx: Ctx): SlideClip | null {
   const clip = ctx.windowClip(CLIP_KIND)
   return clip === NO_CLIP_DATA ? null : (clip as SlideClip)
@@ -168,7 +168,7 @@ function pasteAt(ctx: Ctx, a: Actions, clip: SlideClip, at: Point | typeof NO_PA
 const selectedClip = (ctx: Ctx): SlideClip | null =>
   hasOpenedPage(ctx) ? slideClipOf(ctx.page, ctx.stage.selection) : null
 
-// 選んでいるアイテムを写しにする（窓の写しと OS のクリップボードに置く）。ブックは変えない
+// 選んでいるアイテムを写しにする（matomezuクリップ置き場と OS のクリップボードに置く）。ブックは変えない
 export const SLIDE_COPY = kit.defineCommand({
   id: "slide-copy",
   title: "Copy",
@@ -197,7 +197,7 @@ export const SLIDE_CUT = kit.defineCommand({
   when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
-// 窓の写しを、右クリックした所か、ビューが読んだポインタの所 pointer（表示領域の左上から）に貼る（紙の外か、pointer が無ければ写したときの位置に）
+// matomezuクリップ置き場の物を、右クリックした所か、ビューが読んだポインタの所 pointer（表示領域の左上から）に貼る（紙の外か、pointer が無ければ写したときの位置に）
 export const SLIDE_PASTE_AT = kit.defineCommand({
   id: "slide-paste-at",
   performs: [PLACE],
@@ -214,9 +214,9 @@ export const SLIDE_PASTE_AT = kit.defineCommand({
   enabled: ctx => windowClipOf(ctx) !== null,
 })
 
-// OS のクリップボードから貼る（キー）。slide の写しなら、確かめて窓の写しに置き、slide のレイヤーに渡す（レイヤーがポインタの所に slide-paste-at で貼る。
+// OS のクリップボードから貼る（キー）。slide の写しなら、確かめて matomezuクリップ置き場に置き、slide のレイヤーに渡す（レイヤーがポインタの所に slide-paste-at で貼る。
 // 受けるレイヤーが無ければ、写したときの位置に貼る）。ほかの常駐の写しはトーストで断る。写しが無くファイル（画像など）があれば、レイヤーに渡す（取り込んでスクラップを置く）。
-// クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、窓の写しを同じく貼る
+// クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、 matomezuクリップ置き場の物を同じく貼る
 export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
   id: "slide-paste-clipboard",
   performs: [PLACE],
@@ -240,7 +240,7 @@ export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// 選んでいるアイテムの複製: 写して、少し右下に貼る（窓の写しは変えない）
+// 選んでいるアイテムの複製: 写して、少し右下に貼る（matomezuクリップ置き場は変えない）
 export const SLIDE_DUPLICATE = kit.defineCommand({
   id: "slide-duplicate",
   performs: [PLACE],

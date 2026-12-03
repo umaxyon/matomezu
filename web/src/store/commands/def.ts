@@ -123,7 +123,7 @@ export interface CommandContext extends ScreenCommandContext {
   history: History // そのステージで開いているステージエントリ（ブックか、ブックの外のページ・バインダ）の、画面の履歴（何も開いていなければ空）
   annotations: readonly Annotation[] // 開いているページのアノテーション（読むだけ。ページを開いていなければ空）
   toPaper(p: Point): Point | typeof NO_PAPER // 表示領域の中の点（左上から）を、そのステージの今の紙の上の点に直す（紙が無ければ NO_PAPER）
-  // 窓の写し（core/clipboard.ts）のうち、コマンドを持つプラグインの種類 kind の物の中身（無ければ NO_CLIP_DATA。右クリックのメニューの貼り付けが読む）
+  // matomezuクリップ置き場（core/clipboard.ts）のうち、コマンドを持つプラグインの種類 kind の物の中身（無ければ NO_CLIP_DATA。右クリックのメニューの貼り付けが読む）
   windowClip(kind: string): unknown
 }
 
@@ -228,7 +228,7 @@ export interface CommandActions extends WindowActions, BoundPlaceActions {
   ): void
   // 同じく、def の値を消す（既定を持つ宣言は既定を、持たない宣言は NO_STATE を読むようになる）
   resetPluginState(def: PluginStateDef<unknown>): void
-  // クリップボード（clipboard を名乗るコマンドは、窓の写しに書き（write・keep）、クリップボードのイベントの中で呼ばれたときは OS のクリップボードも読み書きできる。窓の写しは文脈の windowClip で読む。名乗らないコマンドは NO_CLIPBOARD）
+  // クリップボード（clipboard を名乗るコマンドは、 matomezuクリップ置き場に書き（write・keep）、クリップボードのイベントの中で呼ばれたときは OS のクリップボードも読み書きできる。 matomezuクリップ置き場は文脈の windowClip で読む。名乗らないコマンドは NO_CLIPBOARD）
   clipboard: Clipboard
 }
 
