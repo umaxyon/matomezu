@@ -57,7 +57,7 @@ const markedIn = (world: World, mark: string): string => {
   return found.id
 }
 
-test("物を置かせないシステムフォルダ（ワークルーム・スクラップトレイ）には、フォルダ・ブック・ページを作れず、物を動かし入れられない（holds-nothing が止める）。ほかの所はこれまでどおり", () => {
+test("物を置かせないシステムフォルダ（ワークルーム・スクラップトレイ）には、フォルダ・ブック・ページを作れず、物を動かし入れられない（holds-nothing が止める）。ほかの所には作れ、動かし入れられる", () => {
   const world = prepared()
   const rows: [string, string, unknown, boolean][] = [WORKROOMS.id, SCRAP_TRAY.id].flatMap(mark => {
     const into = markedIn(world, mark)

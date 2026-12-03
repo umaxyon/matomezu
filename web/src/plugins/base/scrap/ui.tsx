@@ -1,4 +1,4 @@
-// スクラップの見た目の、base の側: 切り抜くダイアログ（ScrapCutDialog.tsx）・スクラップルックのダイアログ（ScrapLookDialog.tsx）・運ぶ間の見張り（carry.tsx）・スクラップトレイを開くフッタのボタン（ScrapTrayButton.tsx）・スクラップトレイのフォルダのビュー（ScrapTrayFolder.tsx）の定義
+// スクラップの見た目の、base の側: 切り抜くダイアログ（ScrapCutDialog.tsx）・スクラップルックのダイアログ（ScrapLookDialog.tsx）・運ぶ間の見張り（carry.tsx）・スクラップトレイを開くフッタのボタン（ScrapTrayButton.tsx）・スクラップトレイのフォルダのビュー（ScrapTrayView.tsx）の定義
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { defineSystemFolderView } from "../library/folder-view"
@@ -9,7 +9,7 @@ import { ScrapCarry } from "./carry"
 import { ScrapCutDialog } from "./ScrapCutDialog"
 import { ScrapLookDialog } from "./ScrapLookDialog"
 import { ScrapTrayButton } from "./ScrapTrayButton"
-import { ScrapTrayFolder } from "./ScrapTrayFolder"
+import { ScrapTrayView } from "./ScrapTrayView"
 
 export const SCRAP_DIALOG_VIEWS = {
   [SCRAP_CUT_DIALOG.id]: ScrapCutDialog,
@@ -21,7 +21,7 @@ export const SCRAP_TRAY_FOLDER_VIEW = defineSystemFolderView({
   id: kit.name("scrap-tray-view"),
   folder: SCRAP_TRAY.id,
   opens: [SHEET_LAYERS], // サムネイル（ScrapView）が、ページの中身のレイヤーを描く
-  view: ScrapTrayFolder,
+  view: ScrapTrayView,
 })
 
 // スクラップルックから掴んだスクラップを運んでいる間の、置く先のステージの見張り（何も描かない。carry.tsx）
