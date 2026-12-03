@@ -61,6 +61,7 @@ import { SettingsClearConfirm } from "./SettingsClearConfirm"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
 import { LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY, LIBRARY_TREE_WIDTH, LIBRARY_UNFOLDED } from "./state"
+import { holdsNothing } from "./system-folders"
 import { TrashView } from "./TrashView"
 import { arrivedAt, openedFolderOf, pathTo, tabStopOf, topIdsOf, treeCurrentOf, treeRowsOf, unfoldable } from "./tree"
 import { CONTENT_MIN_WIDTH, TREE_MIN_WIDTH, treeWidthAt } from "./tree-width"
@@ -123,12 +124,12 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const desks = useWorkdesks()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, desks))
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
-  const FolderView = useKindView(
-    SYSTEM_FOLDER_VIEW,
-    useMatomezuState(s => systemFolderOf(s.folders[opened]) ?? NO_KIND),
-  )
+  const openedMark = useMatomezuState(s => systemFolderOf(s.folders[opened]))
+  const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
   const path = useMatomezuState(useShallow(s => pathTo(s.folders, opened, desks)))
   const catalog = useCatalog().core
+  // 道具の行（作るボタンと元に戻す・やり直す）を出すか: ゴミ箱・読めない物のフォルダと、物を置かせないシステムフォルダでは、行を丸ごと隠す
+  const tools = opened !== TRASH_ID && opened !== UNREADABLE_ID && !holdsNothing(catalog, openedMark)
   const titles = useMatomezuState(
     useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), desks))),
   )
@@ -359,7 +360,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   </span>
                 ))}
               </nav>
-              {opened !== TRASH_ID && opened !== UNREADABLE_ID && FolderView === NO_KIND_VIEW && (
+              {tools && (
                 <div className={styles.tools}>
                   {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
                   {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}

@@ -32,7 +32,7 @@ export const WORKROOMS = kit.defineSystemFolder({
 })
 
 // システムフォルダの印 mark が、物を置かせない印を書いた定義か
-const holdsNothing = (catalog: CoreCatalog, mark: string | undefined): boolean =>
+export const holdsNothing = (catalog: CoreCatalog, mark: string | undefined): boolean =>
   mark !== undefined && catalog.systemFolders.get(mark)?.holdsNothing === true
 
 // 書庫のフォルダの列 over（近い順）の、どれかが物を置かせないシステムフォルダか
