@@ -2,17 +2,22 @@
 // （ステージのビューが開いたブックのレイヤーを包むのと同じ）。道具を使わないスクリーンは包まない
 import { type ComponentType, type ReactNode, useMemo } from "react"
 import { NO_STAGE } from "../../../core/stage"
+import type { OpenedScreen } from "../../../core/window"
 import { Slot } from "../../../ui/Slot"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { CornersProvider } from "../corner-status/corner"
 import { AnchorsProvider } from "../stand/anchors"
 import { SCREEN_LAYERS } from "./slots"
 
-// 開いたスクリーン screen を描く ScreenView に渡す around（道具を使わなければ undefined。screen が同じ間は同じコンポーネント）
-export function useToolScreenAround(screen: string): ComponentType<{ children: ReactNode }> | undefined {
+// 開いたスクリーン screen を描く ScreenView に渡す around（道具を使わなければ undefined。screen が同じ間は同じコンポーネント）。
+// closed は、もう閉じたスクリーンを描き続けるときの閉じたときの値（閉じても包みを外さず、中身を描き直さない）
+export function useToolScreenAround(
+  screen: string,
+  closed: OpenedScreen | undefined,
+): ComponentType<{ children: ReactNode }> | undefined {
   const catalog = useInstance().catalog.core
   const usesTools = useMatomezuState(s => {
-    const def = s.window.screens.find(x => x.id === screen)?.def
+    const def = s.window.screens.find(x => x.id === screen)?.def ?? closed?.def
     return def !== undefined && catalog.screens.get(def)?.tools !== undefined
   })
   const around = useMemo(

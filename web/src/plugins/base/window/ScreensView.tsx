@@ -472,7 +472,7 @@ function PlainScreenView({
   })
   const at = row ?? out
   const goal = !closed && out === null
-  const around = useToolScreenAround(screen)
+  const around = useToolScreenAround(screen, closed)
   const [entered, setEntered] = useState(closed ? true : !slides)
   // 縮むのを待つのは、滑り込む 1 回だけ（入ったあとの位置の変わりは待たない）
   const [waits, setWaits] = useState(late && slides)
