@@ -7,6 +7,7 @@ import { SHEET_LAYERS } from "../print-preview/slots"
 import { ReferenceLayer } from "../references/ReferenceLayer"
 import { StandLayer } from "../stand/anchors"
 import { VisitorChip } from "../visitor/VisitorMarks"
+import { SCREEN_LAYERS } from "../window/slots"
 import { STAGE_BODY } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { BackgroundBand, BackgroundButton, BackgroundPrintControl } from "./BackgroundParts"
@@ -37,7 +38,11 @@ export const REFERENCE_LAYER = defineWidget({
   view: ReferenceLayer,
   contextMenus: [REFERENCE_CONTEXT],
 })
-export const STAND_LAYER = defineWidget({ id: kit.name("stand-layer"), slots: [BOOK_LAYERS], view: StandLayer })
+export const STAND_LAYER = defineWidget({
+  id: kit.name("stand-layer"),
+  slots: [BOOK_LAYERS, SCREEN_LAYERS],
+  view: StandLayer,
+})
 export const PRINT_AREA_TOGGLE = defineWidget({
   id: kit.name("print-area-toggle"),
   slots: STAGE_SLOTS,
