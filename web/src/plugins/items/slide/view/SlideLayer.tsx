@@ -38,6 +38,7 @@ import {
   type FileDrop,
   modPressed,
   PaperFrame,
+  useClipPasteAt,
   useFileDrop,
   useFilePasteAt,
   usePlacesOnRelease,
@@ -46,7 +47,8 @@ import {
   SLIDE_DELETE,
   SLIDE_DROP,
   SLIDE_MOVE_TO,
-  SLIDE_PASTE_FILES,
+  SLIDE_PASTE_AT,
+  SLIDE_PASTE_CLIPBOARD,
   SLIDE_PUT,
   SLIDE_RESHAPE,
   SLIDE_SET,
@@ -76,7 +78,7 @@ import {
   spanOf,
   squaredEnd,
 } from "../rect"
-import { ADDED_EDIT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
+import { ADDED_EDIT, SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
 import { FREE_LINE, movedLineProps, STRAIGHT_LINE, squarable, TEXT_FRAME } from "../slide"
 import { useSlideItemView } from "./item-view"
 import { GRIPS, GroupSelection, type SelectedItem, Selection } from "./Selection"
@@ -117,6 +119,7 @@ function SlidePageView({
   const set = useCommand(SLIDE_SET.id)
   const remove = useCommand(SLIDE_DELETE.id)
   const openMenu = useContextMenu(SLIDE_ITEM_CONTEXT)
+  const openSlideMenu = useContextMenu(SLIDE_CONTEXT)
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const [live, setLive] = useState<Live | null>(null)
@@ -146,6 +149,11 @@ function SlidePageView({
     }
   }, [selected, setEditing])
 
+  // ポインタの位置を、レイヤー（表示領域）の左上からの点に（測れなければ null）
+  const localAt = (e: { clientX: number; clientY: number }): Point | null => {
+    const r = ref.current?.getBoundingClientRect()
+    return r ? { x: e.clientX - r.left, y: e.clientY - r.top } : null
+  }
   // ポインタの所（back は、そこから左上へ離す画面の px）の、紙の上の点
   const paperAt = (e: { clientX: number; clientY: number }, back: Point = { x: 0, y: 0 }): Point | null => {
     const el = ref.current
@@ -160,7 +168,14 @@ function SlidePageView({
     drop.run({ page: d.page, item: d.item as ItemId, props: d.props, at: d.at, shift: d.shift })
   const files = useFileDrop(e => paperAt(e) ?? NO_PAPER, placeFile)
   // Ctrl+V で貼ったファイルも、最後にポインタが在った所に置く（紙の外でも、はみ出て映らなくてもその所。ポインタが窓の中を動いていなければ、紙の左上に）
-  useFilePasteAt(SLIDE_PASTE_FILES.id, p => paperAt(p) ?? NO_PAPER, placeFile)
+  useFilePasteAt(SLIDE_PASTE_CLIPBOARD.id, p => paperAt(p) ?? NO_PAPER, placeFile)
+  // Ctrl+V で貼った写しは、最後にポインタが在った所に貼る（紙の外か、ポインタが窓の中を動いていなければ、写したときの位置に）
+  const pasteAt = useCommand(SLIDE_PASTE_AT.id)
+  useClipPasteAt(
+    SLIDE_PASTE_CLIPBOARD.id,
+    p => localAt(p) ?? NO_PAPER,
+    (_clip, at) => pasteAt.run(at === NO_PAPER ? {} : { pointer: at }),
+  )
   const finish = () => {
     drag.current = null
     setLive(null)
@@ -289,13 +304,18 @@ function SlidePageView({
     if (item === TEXT) typeNext.current = true
     put.run({ item, ...placed })
   }
-  // アイテムを右クリックしたら、そのアイテムを選んで（選んだ物の 1 つなら選びはそのまま）メニューを開く
+  // アイテムを右クリックしたら、そのアイテムを選んで（選んだ物の 1 つなら選びはそのまま）メニューを開く。操作を受けている間の空き所なら、slide の空き所のメニューを開く
   const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    const local = localAt(e)
+    const pointer = local ? { pointer: local } : {}
     const el = (e.target as Element).closest<HTMLElement>("[data-item]")
     const shape = el && shapes.find(s => s.id === el.dataset.item)
-    if (!shape) return
+    if (!shape) {
+      if (operable) openSlideMenu(e, pointer)
+      return
+    }
     if (!stage.selection.includes(shape.id)) select([shape.id])
-    openMenu(e, { item: shape.id })
+    openMenu(e, { item: shape.id, ...pointer })
   }
   const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     // 押したときにポインタを捕まえているので、イベントの対象はレイヤーになる。押した位置の一番上のアイテムを引く

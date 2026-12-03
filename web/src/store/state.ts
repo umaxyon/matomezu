@@ -6,7 +6,7 @@ import type { Address } from "../core/address"
 import type { Annotations } from "../core/annotation"
 import type { AssetPut } from "../core/assets"
 import type { ControlCenterId, MessageKey, SkinId } from "../core/catalog"
-import type { ClipboardUse, ClipTransfer } from "../core/clipboard"
+import { type ClipboardUse, type ClipTransfer, NO_WINDOW_CLIP, type WindowClip } from "../core/clipboard"
 import type { CoreCatalog } from "../core/core-catalog"
 import type { ActionOn } from "../core/def/action"
 import type { Folder, Folders, Library, PageRow, Pages } from "../core/folders"
@@ -57,6 +57,7 @@ export interface MatomezuState {
   dialog: OpenedDialog | null
   contextMenu: OpenedContextMenu | null
   toasts: readonly Toast[] // 出しているトースト（古い順）
+  windowClip: WindowClip | typeof NO_WINDOW_CLIP // matomezuクリップ置き場（core/clipboard.ts。読み込み直すと消える）
   // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空
   touched: Readonly<Record<string, string>>
   participantCalls: Readonly<Record<string, string>> // 参加者の id → 最後に呼ばれた時刻（常駐だけが持つ参加者の記録。ホストが知らせる。生きているかの判定に使う）
@@ -388,6 +389,7 @@ export function initialState(
     dialog: null,
     contextMenu: null,
     toasts: [],
+    windowClip: NO_WINDOW_CLIP,
     touched: {},
     participantCalls: {},
     participantReady: [],
