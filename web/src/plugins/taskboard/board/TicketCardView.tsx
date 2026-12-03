@@ -1,7 +1,7 @@
 // チケットのチケットカード（レーンの中の 1 枚）: 番号（プレフィクス＋番号。ストーリーがあればその番号と # を頭に付ける）・名前・タグのバッヂ・優先度の印と右下のチケットボリュームの分銅（プロジェクトの cardShows が出すときだけ。見積もっていないチケットボリュームは出さない）・右上に担当の鳥。
 // 大きさ（チケットサイズ）で形が変わる: large は名前とタグを折り返し（タグは 3 行まで）、medium は名前を 1 行で … で切りタグも 1 行、small は番号と名前の 1 行だけ（… で切る）。
 // タグはプロジェクトの順で、入らない分は「+N」
-// 押す（クリック・Enter・Space）とチケットスクリーンを開く（上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
+// 押す（クリック・Space）か Enter でチケットスクリーンを開く（鳥の道具の間は、押すとスタンドを出し、Enter は開く。上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
 // チケットカードには data-card（チケットの id）と、そのチケットのアンカー（チケットの id）を付ける
 import { memo } from "react"
 import { NO_STATE } from "../../../plugin-api"
@@ -68,8 +68,12 @@ export const TicketCardView = memo(function TicketCardView({
       onClick={show}
       onContextMenu={e => openMenu(e, { ticket: ticket.id })}
       onKeyDown={e => {
-        // ボタンと同じく、Enter と Space で押す（click を起こすので、鳥の道具の間は鳥の道具のレイヤーが受ける）
-        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+        if (e.target !== e.currentTarget) return
+        // Enter はいつもチケットスクリーンを開く。Space は押す（click を起こすので、鳥の道具の間は鳥の道具のレイヤーが受けてスタンドを出す）
+        if (e.key === "Enter") {
+          e.preventDefault()
+          show()
+        } else if (e.key === " ") {
           e.preventDefault()
           e.currentTarget.click()
         }
