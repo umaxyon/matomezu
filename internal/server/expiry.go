@@ -70,26 +70,9 @@ func (h *Hub) Expire(now time.Time) error {
 		return err
 	}
 	// レコードのアノテーション（窓で直している物を見分けないので、どれも期限で消す）
-	batch := storage.Batch{}
-	for key, body := range h.recordNotes {
-		kept, changed, err := h.engine.AnnotationsUnexpired(body, h.settings, at, nil)
-		if err != nil {
-			return err
-		}
-		if changed {
-			batch.RecordNotes = append(batch.RecordNotes, storage.RecordBody{Subject: key.Subject, Record: key.Record, Body: kept})
-		}
-	}
-	if len(batch.RecordNotes) == 0 {
-		return nil
-	}
-	if err := h.store.Apply(batch); err != nil {
-		return err
-	}
-	for _, r := range batch.RecordNotes {
-		h.holdRecordNotes(storage.RecordKey{Subject: r.Subject, Record: r.Record}, r.Body)
-	}
-	return nil
+	return h.sweepRecordNotes(func(body json.RawMessage) (json.RawMessage, bool, error) {
+		return h.engine.AnnotationsUnexpired(body, h.settings, at, nil)
+	})
 }
 
 // noWorkroom は、ワークルームに入っていない者のワークルーム（core/actor.ts の NO_WORKROOM と同じ値）
