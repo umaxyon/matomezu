@@ -1,4 +1,4 @@
-// 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: ステージの道具が鳥の間だけ、ステージの中で押したのを、中の物より先に（capture で）受ける。
+// 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: 開いた所（ステージか、道具を使うスクリーン）の道具が鳥の間だけ、その中で押したのを、中の物より先に（capture で）受ける。
 // 中の物は押されず（選ぶ・動かす・書く・範囲で囲むのどれもしない）、押して離した物か、その外側で一番近い、アンカーの付いた物 1 つのそばに AI に伝えるスタンドを出す。
 // 押したまま少し動かすと（物の上からでもよい）、四角で囲み、全部入ったアンカーの付いた物（入れ子なら一番外の物だけ）に付けるスタンドを出す。囲んでいる間は、入る物に枠を重ねる。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
@@ -7,19 +7,35 @@
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない。
 // ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）
 import { useEffect, useRef, useState } from "react"
-import { NO_STAGE } from "../../../core/stage"
+import { openedAt } from "../../../store/dialogs"
+import { toolAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
-import { useStage } from "../../../ui/view-hooks"
-import { AnchorFrame, anchorOf, anchorsInBox, inAnchorText, type ScreenBox, useSpanOfRange } from "../stand/anchors"
+import { useActor, useCatalog, useControlCenter, useMatomezuState } from "../../../ui/store-context"
+import {
+  AnchorFrame,
+  anchorOf,
+  anchorsInBox,
+  inAnchorText,
+  type ScreenBox,
+  useAnchorsPlace,
+  useSpanOfRange,
+} from "../stand/anchors"
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf, onStageIframes } from "../utils/iframes"
 import { BIRD_TOOL, TELL_AI } from "."
 import styles from "./BirdToolLayer.module.css"
 
 export function BirdToolLayer() {
-  const stage = useStage()
-  return stage !== NO_STAGE && stage.tool === BIRD_TOOL.id ? <Catcher /> : null
+  const place = useAnchorsPlace()
+  const catalog = useCatalog().core
+  const controlCenter = useControlCenter()
+  const actor = useActor()
+  const tool = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, openedAt(place), actor) : null))
+  return tool === BIRD_TOOL.id ? <Catcher /> : null
 }
+
+// 鳥の道具が押すのを受ける所（ステージのビューか、スクリーン）
+const VIEW = "[data-stage], [data-screen]"
 
 // 鳥の道具が受けない所（スタンドのレイヤーの中）
 const STAND_LAYER = "[data-stand-layer]"
@@ -58,7 +74,7 @@ function Catcher() {
   const spanOf = useRef(useSpanOfRange())
   spanOf.current = useSpanOfRange()
   useEffect(() => {
-    const view = marker.current?.closest("[data-stage]")
+    const view = marker.current?.closest(VIEW)
     const held = styles.held
     if (!view || !held) return
     // 字のアンカーの中で押し始めた物（離すまで。字のアンカーの外で離しても、選んだ字を読む）

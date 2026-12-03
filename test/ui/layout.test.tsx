@@ -108,6 +108,7 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:stage-side is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:stage-body is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:book-layers is not opened by any placed widget",
+      "E211 layout no-stages: slot @matomezu/base:screen-layers is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:sheet-layers is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:stage-bottom is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:book-name-head is not opened by any placed widget",
