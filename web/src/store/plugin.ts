@@ -96,6 +96,7 @@ export const PLAIN_STORE_FIELDS = {
     performs: true,
     permissionScope: true,
     place: true,
+    readsSubjects: true,
     run: true,
     shownToVisitors: true,
     title: true,

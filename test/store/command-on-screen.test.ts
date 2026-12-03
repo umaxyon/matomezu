@@ -41,13 +41,13 @@ function world(actor: Actor = USER) {
       shownToVisitors: true,
       performs: [NOTE_ADD],
       permissionScope: "opened-page",
+      readsSubjects: () => [PROJECT],
       run: (ctx, a, _note?: Note) => {
         a.updatePluginState(ran, () => `stage ${ctx.page === "none" ? "" : ctx.page.id}`)
       },
       when: () => true,
     },
     {
-      readsSubjects: () => [PROJECT],
       run: (ctx, a, note) => {
         const project = ctx.pluginState(shown)
         if (typeof project !== "string") return
@@ -100,7 +100,7 @@ function world(actor: Actor = USER) {
   return { m, at, project, lane, tellId: tell.id as string }
 }
 
-// コマンドを呼ぶ（試しのプラグインのコマンドは型の表に無いので、広げて呼ぶ）
+// コマンドを呼ぶ（試しのプラグインのコマンドは CommandId に無いので、広げて呼ぶ）
 const call = (m: ReturnType<typeof world>["m"], at: string, id: string, ...args: unknown[]): boolean =>
   (m.actions.command as unknown as (at: string, id: string, ...args: unknown[]) => boolean)(at, id, ...args)
 

@@ -1,7 +1,15 @@
-/* スクリーンのレイヤー（鳥の道具・スタンドなど）を、スクリーンの中身の上に重ねる箱。中身の物が持つ重なりの順（z-index）より上に置く。押すのは中の物だけが受ける */
+/* スクリーンの中身を包む箱: 中身の物の重なりの順（z-index）をこの中に閉じ、後に置くレイヤーが中身の上に来るようにする。
+   スクリーンの箱（縦に並べる flex）の中で、中身が伸びるのと同じに伸びる */
+.content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
+/* スクリーンのレイヤー（鳥の道具・スタンドなど）を、スクリーンの中身の上に重ねる箱。押すのは中の物だけが受ける */
 .layers {
   position: absolute;
   inset: 0;
-  z-index: 10;
   pointer-events: none;
 }
