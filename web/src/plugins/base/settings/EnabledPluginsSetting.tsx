@@ -50,7 +50,7 @@ interface Moving {
 }
 
 // アンインストールを確かめている事: 入れた追加プラグイン id（出す名前 plugin・id と版 version）をアンインストールすると、プラグイン stops（出す名前）が止まり、
-// moving が読めない物のフォルダへ移り、印 annotations 件が消える。on は今動いているか（画面を読み直す）
+// moving が読めない物のフォルダへ移り、印 annotations 件が消える
 interface Uninstalling {
   id: string
   plugin: string
@@ -58,7 +58,6 @@ interface Uninstalling {
   stops: readonly string[]
   moving: Moving
   annotations: number
-  on: boolean
 }
 
 // 確かめている事: 設定を next に変えると、moving が読めない物のフォルダへ移り、プラグイン stops（出す名前）が止まる
@@ -218,7 +217,6 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       stops: ifUninstalled.stops.map(labelOf),
       moving: movingOf(ifUninstalled.moved),
       annotations: ifUninstalled.annotations,
-      on: enabled.includes(id),
     })
   }
   const uninstall = async (id: string) => {
@@ -279,7 +277,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     ...placeLines(a),
     t("Enable it again and they go back where they were"),
   ]
-  // アンインストールの確かめの行（止まる物・移る物・消える印・読み直すか）
+  // アンインストールの確かめの行（止まる物・移る物・消える印・読み直すこと）
   const uninstallLines = (u: Uninstalling): string[] => [
     u.version,
     ...(u.stops.length > 0
@@ -304,7 +302,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           }),
         ]
       : []),
-    ...(u.on ? [t("Uninstalling it reloads the screen")] : []),
+    t("Uninstalling it reloads the screen"), // 有効でなくても、ホストは外したプラグインの組を窓に知らせ、窓は読み直す
   ]
   return (
     <Section title={label}>

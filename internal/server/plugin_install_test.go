@@ -228,6 +228,60 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	}
 }
 
+// 有効の設定とアノテーションの書き込みを断られたら、エンジン・設定・アノテーション・写した物のどれも変えない（入れたまま動き続け、窓にも知らせない）
+func TestUninstallChangesNothingWhenTheWriteIsRefused(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	notes := `[{"id":"c1","annotation":"ex2:sticky","anchors":["a"],"props":{}}]`
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
+		t.Fatal(err)
+	}
+	r := &refusing{Storage: store}
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(r, eng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	enablePlugins(t, h, `["ex2"]`)
+	cleanup(t, h.CloseAll)
+	c := h.Join("")
+	cleanup(t, func() { h.Leave(c.conn) })
+	<-c.ch // hello
+	r.fail = true
+	if err := h.UninstallPlugin("ex2"); err == nil {
+		t.Fatal("uninstalled while the write is refused")
+	}
+	if on, ids := pluginStates(h), enabledIDs(t, h); !on["ex2"] || !slices.Equal(ids, []string{"ex2"}) {
+		t.Fatalf("after a refused uninstall: on = %v, enabled = %v", on, ids)
+	}
+	if kept, err := store.Annotations(); err != nil || string(kept["p1"]) != notes {
+		t.Fatalf("annotations = %s, %v", kept["p1"], err)
+	}
+	if dirs, err := plugin.InstalledDirs(root); err != nil || !slices.Equal(dirs, []string{filepath.Join(root, "ex2")}) {
+		t.Fatalf("installed dirs = %v, %v", dirs, err)
+	}
+	if got := drained(c); len(got) != 0 {
+		t.Fatalf("told the windows: %v", got)
+	}
+	// 書けるようになれば外せる（作業用のフォルダは残らない）
+	r.fail = false
+	if err := h.UninstallPlugin("ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+		t.Fatalf("left in the vault: %v, %v", entries, err)
+	}
+}
+
 // 合わない物は写さずに断り、前に入れた物はそのまま
 func TestInstallRefusesAPluginThatDoesNotFit(t *testing.T) {
 	t.Parallel()
