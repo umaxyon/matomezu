@@ -425,11 +425,11 @@ export function defineCommand<
     id: Id
     performs?: P
     place?: CommandPlace<NoInfer<A>>
-    // スクリーンで呼ばれたときの定義（performsWith が名乗れるのは、performs に書いたアクションだけ）
-    onScreen?: Omit<ScreenSide<NoInfer<A>>, "performsWith"> & ScreenPerformsWith<P, NoInfer<A>>
   } & CommandScopeRequired<P, A>,
+  // スクリーンで呼ばれたときの定義（定義の onScreen に入れて返す。performsWith が名乗れるのは、performs に書いたアクションだけ）
+  onScreen?: Omit<ScreenSide<NoInfer<A>>, "performsWith"> & ScreenPerformsWith<P, NoInfer<A>>,
 ): StageCommandDef<A> & { id: Id } {
-  return def as StageCommandDef<A> & { id: Id }
+  return (onScreen === undefined ? def : { ...def, onScreen }) as StageCommandDef<A> & { id: Id }
 }
 
 // スクリーンから呼ぶコマンドを書く（from は付けて返す）。行えるのは、ブック・ページ・アノテーションが対象でないアクションだけ（許可スコープは書かない）

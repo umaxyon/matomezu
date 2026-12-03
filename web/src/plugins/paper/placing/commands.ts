@@ -2,6 +2,7 @@
 
 import {
   areaOf,
+  type CommandActions,
   type CommandContext,
   connectorsOf,
   findShape,
@@ -68,11 +69,10 @@ export function placeAt(toPaperAt: (p: Point) => Point | typeof NO_PAPER, pointe
   return toPaperAt({ x: pointer.x - PLACE_OFFSET.x, y: pointer.y - PLACE_OFFSET.y })
 }
 
-type PlaceRun = Parameters<Parameters<typeof kit.defineCommand>[0]["run"]>
 type Placing = { item: string; props: Readonly<Record<string, unknown>> | typeof NO_PROPS }
 
 // 置いたアイテム placed（アイテム item）を選ぶ。その場で書く形（紙の in-place を持つ形）なら、その場の編集の added を始める
-function choosePlaced(ctx: PlaceRun[0], a: PlaceRun[1], placed: string, item: string): void {
+function choosePlaced(ctx: CommandContext, a: CommandActions, placed: string, item: string): void {
   a.select([placed])
   const inPlace = inPlaceOf(ctx.catalog, item)
   if (inPlace) a.setEditing(inPlace.added)
@@ -80,8 +80,8 @@ function choosePlaced(ctx: PlaceRun[0], a: PlaceRun[1], placed: string, item: st
 
 // アイテム placing を、左上が紙の上の at に来るよう置く（point はポインタの指す紙の上の点で、どの形の中に入れるかを決める。PAPER_PLACE と PAPER_DROP の中身）。置けたら true（追加のダイアログを開いたときも true。置くのをやめるのは呼んだ側）
 function placeItem(
-  ctx: PlaceRun[0],
-  a: PlaceRun[1],
+  ctx: CommandContext,
+  a: CommandActions,
   at: Point | typeof NO_PAPER,
   point: Point | typeof NO_PAPER,
   placing: Placing,

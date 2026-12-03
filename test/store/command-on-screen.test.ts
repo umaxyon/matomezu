@@ -34,17 +34,19 @@ function world(actor: Actor = USER) {
     },
   })
   // ステージからは開いているページの名前を書き、スクリーンからは引数の伝言を見せているプロジェクトに付ける
-  const tell = kit.defineCommand({
-    id: "tell",
-    title: "Tell",
-    shownToVisitors: true,
-    performs: [NOTE_ADD],
-    permissionScope: "opened-page",
-    run: (ctx, a, _note?: Note) => {
-      a.updatePluginState(ran, () => `stage ${ctx.page === "none" ? "" : ctx.page.id}`)
+  const tell = kit.defineCommand(
+    {
+      id: "tell",
+      title: "Tell",
+      shownToVisitors: true,
+      performs: [NOTE_ADD],
+      permissionScope: "opened-page",
+      run: (ctx, a, _note?: Note) => {
+        a.updatePluginState(ran, () => `stage ${ctx.page === "none" ? "" : ctx.page.id}`)
+      },
+      when: () => true,
     },
-    when: () => true,
-    onScreen: {
+    {
       readsSubjects: () => [PROJECT],
       run: (ctx, a, note) => {
         const project = ctx.pluginState(shown)
@@ -64,7 +66,7 @@ function world(actor: Actor = USER) {
           : "unknown"
       },
     },
-  })
+  )
   const keys = kit.defineKeyScope({ id: "shelf-keys", title: "Tell", commandsFrom: "screen" })
   const m = createMatomezuInstance({
     plugins: BUILTIN,

@@ -72,6 +72,7 @@ interface Anchors {
   shapeRef(id: string): (el: Element | null) => void // id のアンカーの形の要素を付ける ref
   element(id: string): Element | undefined
   record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無ければ、ページの物）
+  records(): readonly AnnotatedRecord[] // アンカーが名指しているレコード（同じ物は 1 つ）
   shape(id: string): Element | undefined
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
@@ -113,11 +114,7 @@ function newAnchors(): Anchors {
             elements.set(id, el)
             el.setAttribute(ANCHOR_ATTR, id)
             if (how?.inBox === NOT_IN_BOX) el.setAttribute(NOT_IN_BOX_ATTR, "")
-            if (record) {
-              records.set(id, record)
-              el.setAttribute(ANCHOR_SUBJECT_ATTR, record.subject)
-              el.setAttribute(ANCHOR_RECORD_ATTR, record.id)
-            }
+            if (record) records.set(id, record)
           } else {
             elements.delete(id)
             records.delete(id)
@@ -142,6 +139,11 @@ function newAnchors(): Anchors {
     },
     element: id => elements.get(id),
     record: id => records.get(id),
+    records: () => {
+      const seen = new Map<string, AnnotatedRecord>()
+      for (const r of records.values()) seen.set(`${r.subject}\n${r.id}`, r)
+      return [...seen.values()]
+    },
     shape: id => shapes.get(id),
     subscribe: listener => {
       listeners.add(listener)
@@ -151,10 +153,8 @@ function newAnchors(): Anchors {
   }
 }
 
-// アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）。レコードを名指したら、その種類と id も
+// アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）
 const ANCHOR_ATTR = "data-anchor"
-const ANCHOR_SUBJECT_ATTR = "data-anchor-subject"
-const ANCHOR_RECORD_ATTR = "data-anchor-record"
 // 四角で囲んでも拾わないアンカーの要素の印
 const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
 
@@ -162,14 +162,6 @@ const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
 export const NOT_IN_BOX = "not-in-box"
 export interface AnchorHow {
   inBox?: typeof NOT_IN_BOX
-}
-
-// 要素 el か、その外側で一番近い、アンカーの付いた物が名指したレコード（アンカーが無いか、レコードを名指していなければ undefined）
-export function anchorRecordOf(el: Element | null): AnnotatedRecord | undefined {
-  const at = el?.closest(`[${ANCHOR_ATTR}]`)
-  const subject = at?.getAttribute(ANCHOR_SUBJECT_ATTR)
-  const id = at?.getAttribute(ANCHOR_RECORD_ATTR)
-  return subject && id ? { subject, id } : undefined
 }
 
 // 要素 el そのものにアンカーが付いているか
@@ -292,6 +284,39 @@ export function useAnchorRef(): (
 }
 
 // id のアンカーの形の要素（SVG の polyline）を付ける ref を返す関数。要素の点が、その物の形（アンカーを 1 つだけ指すスタンドが useStandShape で受け取る）
+// 描いている所のアンカーを付けたときに名指したレコードを引く関数（アンカーが無いか、レコードを名指していなければ undefined）
+export function useAnchorRecordOf(): (id: string) => AnnotatedRecord | undefined {
+  const anchors = useContext(Context)?.anchors
+  return useCallback((id: string) => anchors?.record(id), [anchors])
+}
+
+// 描いている所のアンカーが名指しているレコード（同じ物は 1 つ。アンカーが変わると描き直す）
+export function useAnchoredRecords(): readonly AnnotatedRecord[] {
+  const anchors = useContext(Context)?.anchors
+  const version = useSyncExternalStore(anchors?.subscribe ?? noSubscribe, anchors?.snapshot ?? zero)
+  const key = useMemo(
+    () =>
+      version >= 0 && anchors
+        ? anchors
+            .records()
+            .map(r => `${r.subject}\n${r.id}`)
+            .sort()
+            .join("\t")
+        : "",
+    [anchors, version],
+  )
+  return useMemo(
+    () =>
+      key === ""
+        ? []
+        : key.split("\t").map(k => {
+            const [subject = "", id = ""] = k.split("\n")
+            return { subject, id }
+          }),
+    [key],
+  )
+}
+
 export function useAnchorShapeRef(): (id: string) => (el: Element | null) => void {
   const anchors = useContext(Context)?.anchors
   return useCallback((id: string) => (anchors ? anchors.shapeRef(id) : NO_REF), [anchors])

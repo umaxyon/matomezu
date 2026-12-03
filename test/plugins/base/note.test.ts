@@ -9,7 +9,7 @@ import { pagesOf } from "../../../web/src/core/book"
 import { defineAction, NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
-import { stageToolOf } from "../../../web/src/core/window"
+import { screenOfStage, stageToolOf } from "../../../web/src/core/window"
 import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient } from "../../../web/src/plugins/base/note"
 import { expiryOutlook } from "../../../web/src/plugins/base/note/expiry"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
@@ -301,7 +301,7 @@ test("読まれた伝言が消えるまでの見込み: 利用者トリガート
 
 test("スタンドで送る物: 新しい伝言は文と送り先があれば付け、付けた伝言は文が変わったときだけ再送する", () => {
   const fresh = (text: string, workroom = "w") => ({
-    page: "p1",
+    on: { page: "p1" },
     note: NEW_NOTE,
     anchors: ["a", "b"] as Anchors,
     texts: {},
@@ -320,10 +320,10 @@ test("スタンドで送る物: 新しい伝言は文と送り先があれば付
     anchors: ["a"],
     props: { workroom: "w", text: "前", bubble: true, addedAt: "2026-11-21T00:00:00.000Z" },
   }
-  expect(noteSendOf({ page: "p1", note: "n1" }, note, MD)).toBeNull() // 書き直していない
-  expect(noteSendOf({ page: "p1", note: "n1", text: "前" }, note, MD)).toBeNull() // 何も変わらない
-  expect(noteSendOf({ page: "p1", note: "n1", text: "" }, note, MD)).toBeNull() // 空の文
-  expect(noteSendOf({ page: "p1", note: "n1", text: "後" }, note, MD)).toEqual({
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1" }, note, MD)).toBeNull() // 書き直していない
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1", text: "前" }, note, MD)).toBeNull() // 何も変わらない
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1", text: "" }, note, MD)).toBeNull() // 空の文
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1", text: "後" }, note, MD)).toEqual({
     action: "@matomezu/base:note-update",
     args: { note: "n1", text: "後" },
   })
@@ -331,7 +331,7 @@ test("スタンドで送る物: 新しい伝言は文と送り先があれば付
 
 test("新しい伝言のスパンは、選んだときから字が変われば今の字の位置で付け、選んだ字が無くなれば送れない", () => {
   const stand = {
-    page: "m",
+    on: { page: "m" },
     note: NEW_NOTE,
     anchors: [{ field: "text", start: 2, end: 4 }] as Anchors,
     texts: { text: "前 ここ 後" },
@@ -354,12 +354,13 @@ test("スタンドが選んでいるものとする送り先: 選んだワーク
   expect(shownRecipient("b", [])).toBe(NO_RECIPIENT)
 })
 
-test("「AIに伝える」は、ステージのプラグイン状態に、新しく書く伝言のスタンドを置く。選んでいる物があっても押した物だけに付ける", () => {
+test("「AIに伝える」は、スクリーンのプラグイン状態に、新しく書く伝言のスタンドを置く。選んでいる物があっても押した物だけに付ける", () => {
   const { store, a, b } = ready()
-  const stand = () => pluginValueOf(store.state.getState().pluginValues, "s1", NOTE_STAND)
+  const screen = screenOfStage(store.state.getState().window, "s1")?.id ?? ""
+  const stand = () => pluginValueOf(store.state.getState().pluginValues, screen, NOTE_STAND)
   store.actions.command("s1", "@matomezu/base:tool-set", "@matomezu/base:bird")
   expect(store.actions.command("s1", "@matomezu/base:tell-ai", a)).toBe(true)
-  expect(stand()).toEqual({ page: "p1", note: NEW_NOTE, anchors: [a], texts: {}, workroom: "", text: "" })
+  expect(stand()).toEqual({ on: { page: "p1" }, note: NEW_NOTE, anchors: [a], texts: {}, workroom: "", text: "" })
   store.actions.select("s1", [b, a])
   store.actions.command("s1", "@matomezu/base:tell-ai", a)
   expect(stand()).toMatchObject({ anchors: [a] })
@@ -381,9 +382,10 @@ test("参加中の AI がいなければ、鳥の道具は使えない（伝言�
 test("「AIに伝える」は、この窓で前に付けた伝言の送り先を選んでおく", () => {
   const { store, a, room } = ready()
   const other = joinedWorkroom(store, "X")
-  const stand = () => pluginValueOf(store.state.getState().pluginValues, "s1", NOTE_STAND)
+  const screen = screenOfStage(store.state.getState().window, "s1")?.id ?? ""
+  const stand = () => pluginValueOf(store.state.getState().pluginValues, screen, NOTE_STAND)
   store.actions.command("s1", "@matomezu/base:tell-ai", a)
-  store.setPluginState(NOTE_STAND.id, "s1", { ...(stand() as object), workroom: other, text: "見て" })
+  store.setPluginState(NOTE_STAND.id, screen, { ...(stand() as object), workroom: other, text: "見て" })
   expect(store.actions.command("s1", "@matomezu/base:note-send")).toBe(true)
   store.actions.command("s1", "@matomezu/base:tell-ai", a)
   expect(stand()).toMatchObject({ workroom: other })

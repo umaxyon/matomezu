@@ -1,4 +1,6 @@
-// AI に伝えるスタンド: ステージのプラグイン状態 NOTE_STAND を、付けた物の最後の 1 つのそばに出す（開いたページを出している間だけ。ほかのページでは隠し、書きかけは残す）。
+// AI に伝えるスタンド: スクリーンのプラグイン状態 NOTE_STAND を、付けた物の最後の 1 つのそばに出す。
+// ページの伝言は、そのページを出しているカレントのステージにだけ出す（ほかのページでは隠し、書きかけは残す）。
+// レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
 // 新しく書く伝言は、上に送り先（空室でないワークルームの鳥と名前の縦の並び。SHOWN_ROWS 行より多ければ並びの中で送り、選んだ行が見えるように開く）、
 // 文のテキストForm、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 空室でないワークルームが無ければ、送り先の代わりに知らせを出し、どちらも押せない。
@@ -6,13 +8,14 @@
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
-// 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
+// 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { ItemPage } from "../../../core/placed"
-import { NO_PAGE } from "../../../core/stage"
+import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE } from "../../../core/text-span"
+import { currentStageOf } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import {
@@ -21,7 +24,9 @@ import {
   useSetPluginState,
   useUpdatePluginState,
 } from "../../../ui/plugin-state-hooks"
-import { useAllowed, usePage, useUserSetting } from "../../../ui/view-hooks"
+import { useStageId } from "../../../ui/scope"
+import { useMatomezuState } from "../../../ui/store-context"
+import { type RecordOn, useAllowed, useAllowedOn, usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -31,14 +36,15 @@ import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
-import { AnchorFocus, Stand, StandAt } from "../stand/anchors"
+import { AnchorFocus, Stand, StandAt, useAnchoredRecords } from "../stand/anchors"
 import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
-import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
-import { useEditLock } from "../utils/useEditLock"
+import { useAnnotationsOf, usePerformOrToast, useRecordAnnotationsOf } from "../utils/annotation-hooks"
+import { useEditLock, useRecordNoteEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
 import {
   isNewNote,
+  isRecordOn,
   NOTE,
   NOTE_LAST_RECIPIENT,
   NOTE_REMOVE,
@@ -61,19 +67,54 @@ const FACE = 20 // 送り先の行の鳥の顔の大きさ
 
 export function NoteStand() {
   const stand = usePluginState(kit, NOTE_STAND)
+  if (stand === NO_STATE) return null
+  const on = stand.on
+  return isRecordOn(on) ? <RecordStand stand={stand} on={on} /> : <PageStand stand={stand} page={on.page} />
+}
+
+// 描いている所が、スクリーンの中でスタンドを出す所か（ステージなら、そのスクリーンのカレントのステージだけ）
+function useStandsHere(): boolean {
+  const stage = useStageId()
+  return useMatomezuState(s => stage === NO_STAGE || s.window.screens.some(sc => currentStageOf(sc) === stage))
+}
+
+// ページ page の伝言のスタンド
+function PageStand({ stand, page: on }: { stand: NoteStandState; page: string }) {
   const page = usePage()
   const notes = useAnnotationsOf(NOTE.id)
-  const reset = useResetPluginState(kit, NOTE_STAND)
-  const note = stand === NO_STATE ? undefined : notes.find(n => n.id === stand.note)
-  const here = stand !== NO_STATE && page !== NO_PAGE && page.id === stand.page
-  const gone = here && !isNewNote(stand) && !note
-  useEffect(() => {
-    if (gone) reset()
-  }, [gone, reset])
-  if (stand === NO_STATE || !here) return null
+  const current = useStandsHere()
+  const here = page !== NO_PAGE && page.id === on && current
+  const note = notes.find(n => n.id === stand.note)
+  useGone(here && !isNewNote(stand) && !note)
+  if (!here) return null
   if (isNewNote(stand)) return <NewNote stand={stand} page={page} />
   return note ? <NoteEditor stand={stand} note={note} page={page} /> : null
 }
+
+// レコード on の伝言のスタンド
+function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
+  const notes = useRecordAnnotationsOf(on.subject, on.record, NOTE.id)
+  const current = useStandsHere()
+  const anchored = useAnchoredRecords().some(r => r.subject === on.subject && r.id === on.record)
+  const here = anchored && current
+  const note = notes.find(n => n.id === stand.note)
+  useGone(here && !isNewNote(stand) && !note)
+  if (!here) return null
+  if (isNewNote(stand)) return <NewNote stand={stand} page={NO_PAGE} />
+  return note ? <NoteEditor stand={stand} note={note} page={NO_PAGE} /> : null
+}
+
+// 開いていた付けた伝言が無くなったら（gone）、黙って閉じる
+function useGone(gone: boolean) {
+  const reset = useResetPluginState(kit, NOTE_STAND)
+  useEffect(() => {
+    if (gone) reset()
+  }, [gone, reset])
+}
+
+// スタンドの伝言の宛先（ページの伝言なら、そのページの id）
+const toOf = (stand: NoteStandState): string | RecordOn =>
+  isRecordOn(stand.on) ? { subject: stand.on.subject, record: stand.on.record } : stand.on.page
 
 // スタンドの箱: Esc で書きかけを捨てて閉じ、外を押すと、書きかけが無ければ（written が偽）閉じる
 function StandBox({
@@ -118,8 +159,8 @@ function StandBox({
 type NewNoteState = Extract<NoteStandState, { workroom: string }>
 
 // 新しく書く伝言: 送り先・文・示す・伝言。開いたページ page の字が選んだときから変わっていれば、スパンは今の字の位置に出し、
-// 選んだ字が無くなっていれば、選んだときの位置に出して、示すも伝言も押せない
-function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage }) {
+// 選んだ字が無くなっていれば、選んだときの位置に出して、示すも伝言も押せない（レコードの伝言なら page は NO_PAGE）
+function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof NO_PAGE }) {
   const t = useMessages(kit)
   const set = useSetPluginState(kit, NOTE_STAND)
   const setLast = useSetPluginState(kit, NOTE_LAST_RECIPIENT)
@@ -129,19 +170,24 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage }) {
   const rows = useWorkroomRows().filter(r => r.participant !== NO_OCCUPANT)
   const occupied = rows.map(r => r.room.id)
   const recipient = shownRecipient(stand.workroom, occupied)
-  const markable = useAllowed(MARK_ADD.id).ok
+  const to = toOf(stand)
+  const record = typeof to === "object" ? to : undefined
+  const pageMarkable = useAllowed(MARK_ADD.id).ok
+  const recordMarkable = useAllowedOn(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, record).ok
+  const markable = record ? recordMarkable : pageMarkable
   // 選んでいるものとして出す送り先を、送るコマンドが読む値に書いておく
   useEffect(() => {
     if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
   }, [recipient, stand, set])
-  // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）
-  useEditLock(stand.page, [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : stand.page)))])
+  // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
+  const lockIn = record ? "" : (to as string)
+  useEditLock(lockIn, record ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : lockIn)))])
   const written = stand.text.trim() !== ""
   const ready = noteSendOf(stand, undefined, page) !== null
   const now = newNoteAnchors(stand, page)
   const anchors = now === GONE ? stand.anchors : now
   const point = () => {
-    if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] })) return
+    if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] }, to)) return
     setLast(recipient)
     reset()
   }
@@ -242,7 +288,15 @@ function Recipients({
 }
 
 // 付けた伝言: 文を直して再送する。隠す・表示と消すは押したときに変える。文を変えてから閉じるまで、伝言に編集ロックを掛ける
-function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annotation; page: ItemPage }) {
+function NoteEditor({
+  stand,
+  note,
+  page,
+}: {
+  stand: NoteStandState
+  note: Annotation
+  page: ItemPage | typeof NO_PAGE
+}) {
   const { id, anchors } = note
   const props = note.props as NoteProps
   const t = useMessages(kit)
@@ -250,17 +304,24 @@ function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annota
   const reset = useResetPluginState(kit, NOTE_STAND)
   const run = usePerformOrToast(kit.message("The note was refused"))
   const send = useCommand(NOTE_SEND.id)
-  const update = useAllowed(NOTE_UPDATE.id)
+  const to = toOf(stand)
+  const record = typeof to === "object" ? to : undefined
+  const pageUpdate = useAllowed(NOTE_UPDATE.id)
+  const recordUpdate = useAllowedOn(NOTE_UPDATE.id, { note: id }, record)
+  const update = record ? recordUpdate : pageUpdate
   const updatable = update.ok
-  const removable = useAllowed(NOTE_REMOVE.id).ok
+  const pageRemovable = useAllowed(NOTE_REMOVE.id).ok
+  const recordRemovable = useAllowedOn(NOTE_REMOVE.id, { note: id }, record).ok
+  const removable = record ? recordRemovable : pageRemovable
   // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
   const viewOnly = !update.ok && update.hidden
   const text = stand.text ?? props.text
   const edited = stand.text !== undefined
-  useEditLock(stand.page, edited ? [id] : [])
+  useEditLock(record ? "" : (to as string), !record && edited ? [id] : [])
+  useRecordNoteEditLock(record?.subject ?? "", record?.record ?? "", record && edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   const remove = () => {
-    if (run(NOTE_REMOVE.id, { note: id })) reset()
+    if (run(NOTE_REMOVE.id, { note: id }, to)) reset()
   }
   return (
     <>
@@ -288,7 +349,7 @@ function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annota
                   type="button"
                   className={form.button}
                   disabled={!updatable}
-                  onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble })}
+                  onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble }, to)}
                 >
                   {t(props.bubble ? "Hide" : "Show")}
                 </button>
