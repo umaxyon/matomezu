@@ -245,7 +245,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		if id == "" {
 			id = newEnvelopeID()
 		}
-		d := delivery{to: to, from: from, asUser: asUser && to != from, fromUser: fromUser, unrallied: to == from, reply: m.ReplyReceiver, plugin: m.Plugin, envelope: Envelope{
+		d := delivery{to: to, from: from, asUser: asUser && to != from, fromUser: fromUser, unrallied: to == from, reply: m.ReplyReceiver, plugin: m.Plugin, pinned: m.To.Participant != "", envelope: Envelope{
 			ID:     id,
 			From:   WorkroomAddress{Host: self, Workroom: roomName(rooms, fromRoom)},
 			To:     WorkroomAddress{Host: self, Workroom: m.To.Workroom},
@@ -377,6 +377,8 @@ type delivery struct {
 	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったときに行う届かなかった結果の先（peer_payload.go）
 	toHost string
 	failed *pendingReceive
+	// pinned は、送り先の参加者を名指した 1 通か（matomezu ペイロードの送り先の Participant。引き継いだ参加者へ移さない）
+	pinned bool
 }
 
 // senderHeld は、参加者 participant が送り手になれるなら、その参加者のレコード。なれなければ断る答え（h.mu を持って呼ぶ）
@@ -410,7 +412,7 @@ func (h *Hub) deliver(d delivery) bool {
 		h.rallyResetHeld(d.to)
 		head := userPayloadHead()
 		body := h.replyBody(d)
-		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true})
+		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true, envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned})
 		return true
 	}
 	if !d.unrallied && !h.rallyPasses(d) {
@@ -426,7 +428,12 @@ func (h *Hub) deliver(d delivery) bool {
 		head = remoteMessageHead(e.From.Workroom, d.host, d.asUser)
 	}
 	body := h.replyBody(d)
-	h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, peer: d.peer, asUser: d.asUser})
+	it := wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, peer: d.peer, asUser: d.asUser,
+		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, undelivered: e.Undelivered}
+	if e.Sender == "ai" {
+		it.from, it.fromRoom = d.from, e.From.Workroom
+	}
+	h.enqueueWake(it)
 	h.addPendingHeld(d)
 	return true
 }
