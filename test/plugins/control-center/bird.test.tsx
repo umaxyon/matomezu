@@ -41,8 +41,8 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   ...over,
 })
 
-// 鳥を描き、眠っているか（data-asleep と zz の吹き出し）
-function asleep(r: WorkroomRow): { marked: string | null; zzz: boolean } {
+// 鳥を描き、眠っているか（data-asleep と zz の吹き出し。会話が終わった × の吹き出しは ended）
+function asleep(r: WorkroomRow): { marked: string | null; zzz: boolean; ended?: true } {
   const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
   const { container } = render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
@@ -50,13 +50,29 @@ function asleep(r: WorkroomRow): { marked: string | null; zzz: boolean } {
     </MatomezuProvider>,
   )
   const wrap = container.querySelector("[data-asleep]")
-  return { marked: wrap?.getAttribute("data-asleep") ?? null, zzz: (wrap?.textContent ?? "").includes("zz") }
+  const text = wrap?.textContent ?? ""
+  return {
+    marked: wrap?.getAttribute("data-asleep") ?? null,
+    zzz: text.includes("zz"),
+    ...(text.includes("×") ? { ended: true as const } : {}),
+  }
 }
 
 test("参加済みで、呼ばれてから参加の有効時間を過ぎ、起こす知らせを渡せる matomezu watch も無ければ眠っている", () => {
   setSystemTime(new Date(NOW))
   expect(asleep(row({ calledAt: "2026-11-25T10:00:00.000Z" }))).toEqual({ marked: "true", zzz: true })
   expect(asleep(row({}))).toEqual({ marked: "true", zzz: true })
+})
+
+test("通り道が切れて戻らない（lost）鳥は、最近呼ばれていても眠っている。会話が終わった（ended）鳥は、zz でなく × の吹き出し", () => {
+  setSystemTime(new Date(NOW))
+  expect(asleep(row({ calledAt: "2026-11-25T11:50:00.000Z", wake: "lost" }))).toEqual({ marked: "true", zzz: true })
+  expect(asleep(row({ calledAt: "2026-11-25T11:50:00.000Z", wake: "ended" }))).toEqual({
+    marked: "true",
+    zzz: false,
+    ended: true,
+  })
+  expect(asleep(row({ state: "preparing", wake: "ended" }))).toEqual({ marked: "false", zzz: false })
 })
 
 test("最近呼ばれた・matomezu watch がつながっている・準備中の鳥は眠らない", () => {
