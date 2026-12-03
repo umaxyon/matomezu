@@ -1,8 +1,12 @@
 // 画面の字のドラッグ: 選んだ字の上を押して引いても、ブラウザの HTML のドラッグ（字のドラッグ）を始めず、押した所から字を選び直す。
-// 選んだ字は写せる。ダブルクリックは語を、トリプルクリックは段落を選ぶ。HTML のページの枠の中は html.spec.ts が確かめる
+// 選んだ字は写せる。ダブルクリックは語を、トリプルクリックは段落を選ぶ。HTML のページの枠の中は html.spec.ts が確かめる。
+// 入力Form の中で選んだ字は除き、ブラウザのとおり HTML のドラッグを始める
 import { testBook, testPage } from "../test/lineup"
+import { SAMPLE_BOOKS } from "../test/sample-books"
 import { expect, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
+import { addBox, items } from "./helpers/paper"
+import { selectText } from "./helpers/rich"
 import { countDrags, dragSelect } from "./helpers/text-drag"
 import { openFirstBook } from "./helpers/url"
 
@@ -58,6 +62,32 @@ test("プレビューのリンクを引いても、HTML のドラッグを始め
   await dragSelect(page, at, { x: at.x + 60, y: at.y + 60 })
   await afterFrames(page)
   expect(await dragged()).toBe(0)
+})
+
+test.describe("入力Form", () => {
+  test.use({ books: [SAMPLE_BOOKS[0]!] })
+
+  test("箱のブロックを書く入力Formで選んだ字を引くと、ブラウザのとおり HTML のドラッグを始める", {
+    tag: "@chromium",
+  }, async ({ page }) => {
+    await openFirstBook(page)
+    await addBox(page, 200, 150, "x")
+    await items(page).locator("[data-block]").dblclick()
+    const writer = page.getByLabel("ブロックを書く")
+    await expect(writer).toBeFocused()
+    await page.keyboard.press("ControlOrMeta+a")
+    await page.keyboard.type("会議を午後に移す")
+    await selectText(writer, 0, 5)
+    // 選んだ字の頭の上を押す
+    const at = await writer.evaluate(() => {
+      const r = document.getSelection()!.getRangeAt(0).getClientRects()[0]!
+      return { x: r.left + 2, y: r.top + r.height / 2 }
+    })
+    const dragged = await countDrags(page)
+    await dragSelect(page, at, { x: at.x + 80, y: at.y + 120 })
+    await afterFrames(page)
+    expect(await dragged()).toBeGreaterThan(0)
+  })
 })
 
 test("プレビューのダブルクリックは語を、続けてもう一度押すと段落を選ぶ", async ({ page }) => {
