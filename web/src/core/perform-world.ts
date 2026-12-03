@@ -1,6 +1,6 @@
 // 世界（World）から対象を選んでアクションを行い、変わった物だけの形にする。行う前の問い（permittedIn）も同じ対象の選び方で
 
-import { type Annotation, type Annotations, type PageAnnotations, prune } from "./annotation"
+import { type Annotation, type Annotations, type PageAnnotations, prune, type RecordAnnotations } from "./annotation"
 import { pagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import {
@@ -136,6 +136,7 @@ function unheldFor(
 ): readonly string[] {
   if (target === "library") return Object.values(world.pages).flatMap(p => (isHeld(p) ? [] : [p.id]))
   if (target === "book") return unheldIn(world, (on && "book" in on ? on.book : undefined) ?? "")
+  if (target === "annotations" && on && "record" in on) return []
   if (target === "page" || target === "annotations") {
     const page = (on && "page" in on ? on.page : undefined) ?? ""
     return unheldIn(world, bookIdOf(world.folders, page) ?? page)
@@ -238,6 +239,30 @@ function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<Perform
   return { ...done, records: [...records, ...removed.values()] }
 }
 
+// アノテーションが対象のアクション id を、on の種類 subject の record のレコードのアノテーションに行う（種類が受けなければ断る）
+function performOnRecord(
+  world: World,
+  on: { record: string; subject?: string },
+  id: string,
+  args: unknown,
+  ctx: ActionContext,
+): PerformedIn {
+  const { record: recordId, subject } = on
+  if (subject === undefined)
+    return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
+  if (!ctx.catalog.subjects.get(subject)?.annotations)
+    return { ok: false, reason: "refused", detail: `the records of ${subject} take no annotations` }
+  const record = (world.source ?? sourceOf(world.records)).byId(subject, recordId)
+  if (record === undefined) return noRecord(ctx.catalog, subject, recordId)
+  const annotations = world.recordAnnotations?.(subject, recordId) ?? []
+  const done = performById({ holder: { subject, id: recordId, record }, annotations }, id, args, ctx)
+  if (!done.ok) return done
+  const next = (done.next as RecordAnnotations).annotations
+  return next === annotations
+    ? { ok: true, result: done.result }
+    : { ok: true, result: done.result, recordAnnotations: [{ subject, id: recordId, annotations: next }] }
+}
+
 // performIn の本体（結び付くレコードを足す前）
 function performed(
   world: World,
@@ -250,6 +275,10 @@ function performed(
   const naming = namingOf(given.catalog, world.settings)
   const ctx: ActionContext = { ...given, naming, ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
+  // on の subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときだけ
+  if (on && "subject" in on && on.subject !== undefined && target !== "annotations")
+    return { ok: false, reason: "refused", detail: "on.subject is only for an annotation action on a record" }
+  if (target === "annotations" && on && "record" in on) return performOnRecord(world, on, id, args, ctx)
   const unheld = unheldFor(ctx.catalog, world, target, id, args, on)
   if (unheld.length > 0) return { ok: false, reason: "needs-rows", books: unheld }
   if (target !== undefined && isRecordTarget(ctx.catalog, target))

@@ -50,7 +50,7 @@ export const MARK_ADD = kit.defineAction({
   target: "annotations",
   userOnly: true,
   args: z.strictObject({ workroom: z.string().min(1), anchors: AnchorsArg }),
-  run: ({ page, annotations }, args, ctx) => {
+  run: ({ annotations, ...on }, args, ctx) => {
     const anchors = args.anchors
     // 付ける物から、ほかのマークを外す（付く物が無くなったマークは消す）
     const kept = annotations.flatMap(a => {
@@ -64,7 +64,7 @@ export const MARK_ADD = kit.defineAction({
     )
     const props: MarkProps = { workroom: args.workroom, addedAt: ctx.now }
     const mark: Annotation = { id, annotation: MARK.id, anchors, props }
-    return { next: { page, annotations: [...kept, mark] }, result: { mark: id } }
+    return { next: { ...on, annotations: [...kept, mark] }, result: { mark: id } }
   },
 })
 
@@ -76,13 +76,13 @@ export const MARK_READ = kit.defineAction({
   title: "Mark mark read",
   target: "annotations",
   args: ID_ARGS,
-  run: ({ page, annotations }, args, ctx) => {
+  run: ({ annotations, ...on }, args, ctx) => {
     const found = annotations.find(a => a.id === args.mark && isMark(a))
     if (!found || (found.props as MarkProps).readAt || !mayAnswer(found, ctx.actor)) return null
     const next = annotations.map(a =>
       a === found ? { ...a, props: { ...(a.props as MarkProps), readAt: ctx.now } } : a,
     )
-    return { next: { page, annotations: next }, result: {} }
+    return { next: { ...on, annotations: next }, result: {} }
   },
 })
 
@@ -94,9 +94,9 @@ export const MARK_REMOVE = kit.defineAction({
   title: "Remove mark",
   target: "annotations",
   args: ID_ARGS,
-  run: ({ page, annotations }, args, ctx) => {
+  run: ({ annotations, ...on }, args, ctx) => {
     const found = annotations.find(a => a.id === args.mark && isMark(a))
     if (!found || !mayAnswer(found, ctx.actor)) return null
-    return { next: { page, annotations: annotations.filter(a => a !== found) }, result: {} }
+    return { next: { ...on, annotations: annotations.filter(a => a !== found) }, result: {} }
   },
 })

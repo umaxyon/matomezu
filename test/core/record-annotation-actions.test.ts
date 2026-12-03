@@ -1,0 +1,122 @@
+// レコードのアノテーションに行うアクション: on に record と subject を書き、種類の対象の定義が答える物にだけ付き、ロック・閉じたプロジェクトでも付けられる
+import { expect, test } from "bun:test"
+import { USER } from "../../web/src/core/actor"
+import type { Annotation } from "../../web/src/core/annotation"
+import { performIn, type World } from "../../web/src/core/perform-world"
+import { recordAnnotationsIn } from "../../web/src/core/record-annotation"
+import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { CORE_CATALOG, joinedWorkroom, newStore } from "../support"
+
+const ADD = "@matomezu/base:note-add"
+const TICKET = "@matomezu/taskboard:ticket"
+const PROJECT = "@matomezu/taskboard:project"
+const ctx = { catalog: CORE_CATALOG, controlCenter: BUILTIN_CONTROL_CENTER as never, lang: "en" as const, actor: USER }
+const one = { newId: () => `n${Math.random()}`, now: "2026-12-03T00:00:00.000Z", today: "2026-12-03" }
+
+function ready() {
+  const store = newStore()
+  const room = joinedWorkroom(store)
+  const perform = store.actions.perform as unknown as (
+    id: string,
+    args: unknown,
+    on?: unknown,
+  ) => { ok: boolean; result: Record<string, string> }
+  const project = perform("@matomezu/taskboard:project-add", { name: "P", prefix: "P-" }).result.project as string
+  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "widget" }).result.ticket as string
+  const worldWith = (notes: Readonly<Record<string, Readonly<Record<string, readonly Annotation[]>>>> = {}): World => {
+    const s = store.state.getState()
+    return {
+      pages: {},
+      folders: {},
+      settings: s.settings,
+      annotations: {},
+      records: s.records,
+      counters: s.counters,
+      recordAnnotations: recordAnnotationsIn(notes),
+    }
+  }
+  return { store, perform, room, project, ticket, worldWith }
+}
+
+test("チケットそれ自身に伝言を付けると、そのチケットの並びの置き換えを返す", () => {
+  const { room, ticket, worldWith } = ready()
+  const done = performIn(
+    worldWith(),
+    ADD,
+    { workroom: room, anchors: [ticket], text: "見て" },
+    { record: ticket, subject: TICKET },
+    { ...ctx, ...one },
+  )
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  expect(done.recordAnnotations).toEqual([
+    {
+      subject: TICKET,
+      id: ticket,
+      annotations: [
+        {
+          id: expect.any(String),
+          annotation: "@matomezu/base:note",
+          anchors: [ticket],
+          props: expect.objectContaining({ workroom: room, text: "見て" }),
+        },
+      ],
+    },
+  ])
+})
+
+test("答えない id・スパン・種類を書かない record・受けない種類・アノテーションでないアクションの subject は断る", () => {
+  const { room, ticket, worldWith } = ready()
+  const add = (anchors: unknown, on: unknown) =>
+    performIn(worldWith(), ADD, { workroom: room, anchors, text: "x" }, on as never, { ...ctx, ...one }).ok
+  expect(add(["nothing"], { record: ticket, subject: TICKET })).toBe(false)
+  expect(add([{ field: "name", from: 0, to: 1 }], { record: ticket, subject: TICKET })).toBe(false)
+  expect(add([ticket], { record: ticket })).toBe(false)
+  expect(add([ticket], { record: ticket, subject: "@matomezu/base:workroom" })).toBe(false)
+  expect(add([ticket], { record: "nothing", subject: TICKET })).toBe(false)
+  const update = performIn(
+    worldWith(),
+    "@matomezu/taskboard:ticket-update",
+    { name: "x" },
+    { record: ticket, subject: TICKET },
+    { ...ctx, ...one },
+  )
+  expect(update.ok).toBe(false)
+})
+
+test("プロジェクトにはレーンに付き、閉じたプロジェクトにも付けられる", () => {
+  const { perform, room, project, worldWith, store } = ready()
+  const lane = (
+    (store.state.getState().records[PROJECT] ?? {})[project] as { lanes: { kind: string; id: string }[] }
+  ).lanes.find(l => l.kind === "lane")!.id
+  expect(perform("@matomezu/taskboard:project-close", {}, { record: project }).ok).toBe(true)
+  const on = { record: project, subject: PROJECT }
+  const add = (anchors: unknown) =>
+    performIn(worldWith(), ADD, { workroom: room, anchors, text: "x" }, on, { ...ctx, ...one }).ok
+  expect(add([lane])).toBe(true)
+  expect(add([project])).toBe(false)
+})
+
+test("参加中の AI がいなければ、レコードにも付けられない", () => {
+  const store = newStore()
+  const perform = store.actions.perform as unknown as (id: string, args: unknown) => { result: Record<string, string> }
+  const project = perform("@matomezu/taskboard:project-add", { name: "P", prefix: "P-" }).result.project as string
+  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "w" }).result.ticket as string
+  const room = perform("@matomezu/base:workroom-add", { name: "A", bird: "inko" }).result.workroom as string
+  const s = store.state.getState()
+  const world: World = {
+    pages: {},
+    folders: {},
+    settings: s.settings,
+    annotations: {},
+    records: s.records,
+    counters: s.counters,
+  }
+  const done = performIn(
+    world,
+    ADD,
+    { workroom: room, anchors: [ticket], text: "x" },
+    { record: ticket, subject: TICKET },
+    { ...ctx, ...one },
+  )
+  expect(done).toMatchObject({ ok: false, reason: "denied" })
+})
