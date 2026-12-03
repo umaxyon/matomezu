@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// 起きた事の再現: 送り先の参加者が受け取る前に、利用者が「続ける」で同じワークルームに別の参加者を入れると、待っていた AI 間メッセージはその参加者へ移る。
+// 送り先の参加者が受け取る前に、利用者が「続ける」で同じワークルームに別の参加者を入れると、待っていた AI 間メッセージはその参加者へ移る。
 // 送り手には何も知らせない。前の参加者だけに向けた物（参加の答え）は移らない
 func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 	t.Parallel()
