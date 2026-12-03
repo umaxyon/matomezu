@@ -162,7 +162,7 @@ export const ERRORS = {
   E402: "the server does not know this browser (run matomezu open in a terminal)",
   E403: "the server could not search: {status}",
   E404: "this window cannot write to the clipboard",
-  E405: "the server could not remove the plugins: {status}",
+  E405: "the server could not disable the plugins: {status}",
   E406: "this window has no server to ask about the unreadable folder",
   E407: "the server could not purge {id} from the unreadable folder: {status}",
   E408: "the server could not tell what would move to the unreadable folder: {status}",

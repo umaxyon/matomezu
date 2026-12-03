@@ -308,8 +308,8 @@ func TestAPluginThatCannotBeAssembledIsTurnedOffWithItsReason(t *testing.T) {
 	check("after turning it on again")
 }
 
-// 窓が組み込めなかった物を退けると、入れた物は無効に戻し（アノテーションと写した物は残す）、開発者のフォルダを読む物は外す
-func TestTheScreenSetsAnInstalledPluginAsideByTurningItOff(t *testing.T) {
+// 窓が組み込めなかった物は、入れた物もリンクした物も無効に戻す（アノテーションと写した物は残し、リンクした物も外さない）
+func TestTheScreenDisablesAnInstalledAndALinkedPlugin(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)
 	putBook(t, store, boxed)
@@ -331,7 +331,7 @@ func TestTheScreenSetsAnInstalledPluginAsideByTurningItOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	enablePlugins(t, h, `["ex2"]`)
-	if err := h.SetAsideFromScreen("ex2"); err != nil {
+	if err := h.DisableFromScreen("ex2"); err != nil {
 		t.Fatal(err)
 	}
 	if on, ids := pluginStates(h), enabledIDs(t, h); len(on) != 1 || on["ex2"] || len(ids) != 0 {
@@ -346,11 +346,12 @@ func TestTheScreenSetsAnInstalledPluginAsideByTurningItOff(t *testing.T) {
 	if _, err := h.LinkPlugin("../../test/added-plugins/ex13"); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.SetAsideFromScreen("ex13"); err != nil {
+	enablePlugins(t, h, `["ex13"]`)
+	if err := h.DisableFromScreen("ex13"); err != nil {
 		t.Fatal(err)
 	}
-	if on := pluginStates(h); len(on) != 1 {
-		t.Fatalf("after setting the linked one aside: %v", on)
+	if on := pluginStates(h); len(on) != 2 || on["ex13"] {
+		t.Fatalf("after disabling the linked one: %v", on)
 	}
 }
 

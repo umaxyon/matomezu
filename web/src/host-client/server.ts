@@ -61,7 +61,7 @@ import {
   PENDING_MESSAGES,
   PluginsSchema,
   PURGE_ANSWER,
-  SCREEN_PLUGINS_REMOVED,
+  SCREEN_PLUGINS_DISABLED,
   ShowSchema,
   TouchedSchema,
   UNINSTALL_ANSWER,
@@ -730,14 +730,14 @@ export function serverClient(net: Net = browserNet): HostClient {
       tellWarnings()
     },
     closeEvents: () => closeEvents(),
-    removeScreenPlugins: async ids => {
-      const res = await sendWrite("api/screen-plugins/remove", { ids })
+    disableScreenPlugins: async ids => {
+      const res = await sendWrite("api/screen-plugins/disable", { ids })
       if (!res) return { state: "unreachable" }
       if (!res.ok) fail("E405", { status: `${res.status}` })
-      const answer = SCREEN_PLUGINS_REMOVED.parse(await res.json())
+      const answer = SCREEN_PLUGINS_DISABLED.parse(await res.json())
       if (!answer.ok) return { state: "refused", id: answer.id, reason: answer.reason }
       net.reload()
-      return { state: "removed" }
+      return { state: "disabled" }
     },
     checkUpdate: async () => {
       const res = await net
