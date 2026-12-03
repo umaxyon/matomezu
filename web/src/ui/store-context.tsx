@@ -10,7 +10,7 @@ import type { Warning } from "../core/warnings"
 import type { Actions } from "../store/actions"
 import type { Catalog } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
-import { alwaysShownIds, mappingChangesOf, withMappingChanges } from "./arrangement"
+import { addedPlaces, alwaysShownIds, mappingChangesOf, withMappingChanges } from "./arrangement"
 import { type LayoutDef, STOPPED_SLOT, shownLayout } from "./layout"
 import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
@@ -45,9 +45,10 @@ export function MatomezuProvider({
   // 利用者の UI マッピングの差分（配置）を重ねる。設定が変わればその場で重ね直す
   const changesValue = useStore(instance.state, s => uiMappingChangesValue(instance.catalog.core, s.settings))
   const alwaysShown = useMemo(() => alwaysShownIds(instance.plugins, ui), [instance, ui])
+  const places = useMemo(() => addedPlaces(instance.added), [instance])
   const arranged = useMemo(
-    () => withMappingChanges(layout, mappingChangesOf(changesValue), ui.arrangeable, id => alwaysShown.has(id)),
-    [layout, changesValue, ui, alwaysShown],
+    () => withMappingChanges(layout, mappingChangesOf(changesValue), ui.arrangeable, id => alwaysShown.has(id), places),
+    [layout, changesValue, ui, alwaysShown, places],
   )
   const value = useMemo(() => {
     const shown = shownLayout(arranged, instance.plugins, ui)

@@ -16,6 +16,17 @@ test("利用者の並びのとおりに並べ、並びに無い物は今の並�
   expect(arrangedOrder([], ["a", "b"])).toEqual(["a", "b"])
 })
 
+test("並びに無い追加プラグインの物は、置いてほしいと書いた所に入れる（書いた物の前・後ろ。書いた物が無ければ並びの隣。どちらも無ければ末尾）", () => {
+  const places = new Map([
+    ["x", {}],
+    ["y", { before: "a" }],
+    ["z", { after: "gone" }],
+  ])
+  expect(arrangedOrder(["c", "a", "b"], ["a", "b", "c", "x"], places)).toEqual(["c", "a", "b", "x"])
+  expect(arrangedOrder(["c", "a", "b"], ["y", "a", "b", "c"], places)).toEqual(["c", "y", "a", "b"])
+  expect(arrangedOrder(["c", "a", "b"], ["a", "z", "b", "c"], places)).toEqual(["c", "a", "z", "b"])
+})
+
 test("設定の値から、形の合う所だけを読む", () => {
   expect(mappingChangesOf(null)).toEqual({})
   expect(mappingChangesOf([1])).toEqual({})
