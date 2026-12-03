@@ -31,7 +31,7 @@ import { ARRANGEMENT_CATEGORY } from "./categories"
 import { useCategoryFocus } from "./category-focus"
 import styles from "./EnabledPluginsSetting.module.css"
 import { droppedRowsOf, type RowProblems, rowProblemsOf, windowWarnedOf, withPluginEnabled } from "./enabled-plugins"
-import { usePluginTitle } from "./hooks"
+import { useIfUninstalled, usePluginTitle, useUninstallPlugin } from "./hooks"
 
 // 問題の 1 行: 文 text と、読めない物のフォルダを開くボタンを添えるか
 interface Problem {
@@ -82,7 +82,8 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const naming = useReadNaming()
   const nameOf = useNameOf()
   const { showToast } = useActions()
-  const instance = useInstance()
+  const ifUninstalledOf = useIfUninstalled()
+  const uninstallPlugin = useUninstallPlugin()
   // 保管庫フォルダに入れた追加プラグインの id
   const installed = useMatomezuState(s => s.hostPlugins?.installed)
   const [uninstalling, setUninstalling] = useState<Uninstalling | null>(null)
@@ -203,9 +204,9 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   }
   // 入れた追加プラグイン id（出す名前 plugin）のアンインストールを確かめる。止まる物・移る物・消える印をホストに数えてもらう
   const askUninstall = async (id: string, plugin: string) => {
-    let ifUninstalled: Awaited<ReturnType<typeof instance.ifUninstalled>>
+    let ifUninstalled: Awaited<ReturnType<typeof ifUninstalledOf>>
     try {
-      ifUninstalled = await instance.ifUninstalled(id)
+      ifUninstalled = await ifUninstalledOf(id)
     } catch {
       showToast({ kind: "warn", message: kit.message("Could not check what will move") })
       return
@@ -224,7 +225,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     const refused = () =>
       showToast({ kind: "warn", message: kit.message("Could not uninstall. Ask the AI for the reason") })
     try {
-      if ((await instance.uninstallPlugin(id)).state === "refused") refused()
+      if ((await uninstallPlugin(id)).state === "refused") refused()
     } catch {
       refused()
     }

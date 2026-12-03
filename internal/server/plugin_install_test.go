@@ -197,7 +197,7 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	}
 
 	enablePlugins(t, h, `["ex2"]`)
-	// 配置の設定からも、そのプラグインのスロットと置いた物を消す
+	// UI マッピングの差分からも、そのプラグインのスロットと置いた物を消す
 	mapping := `{"@matomezu/base:stage-bottom":{"order":["ex2:w","@matomezu/base:book-name"],"hidden":["ex2:w"]},"ex2:bar":{"order":["ex2:a"]}}`
 	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"@matomezu/base:ui-mapping-changes":`+mapping+`}}`), nil)); err != nil || !out.OK {
 		t.Fatalf("set the mapping changes: %v %v", out, err)

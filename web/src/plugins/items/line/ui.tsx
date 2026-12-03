@@ -19,7 +19,7 @@ const LINE_DIALOG_VIEWS = { [LINE_EDIT_DIALOG.id]: EditLineDialog }
 const LINE_SETTING_VIEWS = { [LINE_ROUTE.id]: { control: RouteSetting } }
 
 export const LINE_UI = definePluginUi(LINE_PLUGIN, {
-  // 利用者が配置で項目を隠せる右クリックのメニュー
+  // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [{ id: kit.name("line-context"), title: kit.message("Right-click: line") }],
   connectors: { [LINE.id]: LINE_CONNECTOR_UI },
   settingViews: LINE_SETTING_VIEWS,

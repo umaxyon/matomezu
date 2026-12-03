@@ -46,7 +46,7 @@ type Bundle struct {
 	UI       []byte // 画面で import() する JS（ES モジュール。ui.tsx から）
 	CSS      []byte // 画面で読む CSS（無ければ nil）
 	// Installed は、保管庫フォルダの plugins に入れた物（偽なら、開発者のフォルダを読む物。--plugin と POST /api/plugins）。
-	// 入れた物は、立つときに無効に戻さない（足した物は、立つときも含め、足すたびに無効に戻す）
+	// 入れた物は、立つときに無効に戻さない（リンクした物は、立つときも含め、足すたびに無効に戻す）
 	Installed bool
 }
 

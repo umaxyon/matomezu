@@ -1,7 +1,9 @@
 // 利用者の設定のフック
 import { type ReactNode, useState } from "react"
 import { NO_NAME } from "../../../core/entry-titles"
+import type { IfUninstalled } from "../../../core/library-settle"
 import { type Settings, userSetting } from "../../../core/settings"
+import type { Uninstalled } from "../../../store/host-state"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog, useInstance, useMatomezuState } from "../../../ui/store-context"
@@ -70,4 +72,14 @@ export function usePluginTitle(): (id: string) => string {
     const p = added.find(a => a.id === id)
     return p ? pluginLabel(p, t) : id
   }
+}
+
+// インストールした追加プラグイン id をアンインストールしたら変わる物（移る物・止まる物・消える印の数）を、書かずにホストに数えてもらう（ホストが無いか、頼めなければ投げる）
+export function useIfUninstalled(): (id: string) => Promise<IfUninstalled> {
+  return useInstance().ifUninstalled
+}
+
+// インストールした追加プラグイン id のアンインストールをホストに頼む（ホストが無いか、頼めなければ投げる）
+export function useUninstallPlugin(): (id: string) => Promise<Uninstalled> {
+  return useInstance().uninstallPlugin
 }
