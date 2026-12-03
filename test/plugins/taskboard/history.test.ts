@@ -251,20 +251,27 @@ test("作業中の印のあるレーンは完了のレーンにできず、作�
   expect(user("project-update", { doneLane: done }, { record: project }).ok).toBe(true)
 })
 
-test("完了のレーンを替えるときは、新しいレーンのチケットに担当がいれば断る。名前でも指せ、無いレーンは断る。レーンを消すと none になる", () => {
-  const { user, room, ticket, project, projectRecord, laneNamed } = completing()
-  const a = room("あ")
+test("完了のレーンは、前と後のレーンにチケットがいないときだけ替わる（担当の有無によらない。行を消すのも同じ）。名前でも指せ、無いレーンは断る。空の完了のレーンを消すと none になる", () => {
+  const { user, ticket, project, projectRecord, laneNamed } = completing()
   const todo = laneNamed("未着手")
-  user("ticket-update", { lane: todo, assignees: [a] }, { record: ticket })
+  const done = laneNamed("完了")
+  user("ticket-update", { lane: todo }, { record: ticket })
   const set = (doneLane: string) => user("project-update", { doneLane }, { record: project })
-  expect(set("未着手").ok).toBe(false) // 担当のいるチケットがある
-  user("ticket-update", { assignees: [] }, { record: ticket })
+  expect(set("未着手").ok).toBe(false) // 新しい完了のレーンに、担当のいないチケットがいる
   expect(set("nothing").ok).toBe(false)
+  user("ticket-update", { lane: "unsorted" }, { record: ticket })
   expect(set("未着手").ok).toBe(true)
   expect(projectRecord().doneLane).toBe(todo)
-  // 完了のレーンを並びから省くと、完了のレーンは none になる
-  const rest = projectRecord().lanes.filter(l => l.id !== todo)
-  expect(user("project-update", { lanes: rest }, { record: project }).ok).toBe(true)
+  // 前の完了のレーンにチケットがいる間は、ほかのレーン・none・行を消す、のどれでも替わらない
+  expect(user("ticket-complete", {}, { record: ticket }).ok).toBe(true)
+  const rest = () => projectRecord().lanes.filter(l => l.id !== todo)
+  expect(set(done).ok).toBe(false)
+  expect(set("none").ok).toBe(false)
+  expect(user("project-update", { lanes: rest() }, { record: project }).ok).toBe(false)
+  expect(projectRecord().doneLane).toBe(todo)
+  // 空の完了のレーンを並びから省くと、完了のレーンは none になる
+  user("ticket-update", { lane: "unsorted" }, { record: ticket })
+  expect(user("project-update", { lanes: rest() }, { record: project }).ok).toBe(true)
   expect(projectRecord().doneLane).toBeUndefined()
 })
 
