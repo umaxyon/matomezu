@@ -2,17 +2,29 @@
 // 位置と大きさは、プレゼンテーションが決めた紙の上の px で受け取る。置けたら置くのをやめ、置いたアイテムを選ぶ
 import {
   type ItemId,
+  NO_CLIP_DATA,
+  NO_CLIP_EVENT,
   NO_PAPER,
   NO_PLACING,
   NOTHING_OPENED,
+  OTHER_HOST,
   type Point,
   type Rect,
   SENT_TO_HOST,
   slideOf,
 } from "../../../plugin-api"
-import { hasOpenedPage, writesSize } from "../../base"
+import { hasOpenedPage, paperSize, slideOffsetOf, writesSize } from "../../base"
 
 import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
+import {
+  clipAt,
+  clipPlaceableOn,
+  clipShiftedOff,
+  PASTE_SHIFT,
+  type SlideClip,
+  slideClipOf,
+  slideClipOfData,
+} from "./clip"
 import { kit } from "./kit"
 import { type Order, orderSteps } from "./order"
 import { shapeProps } from "./rect"
@@ -97,15 +109,151 @@ export const SLIDE_DROP = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// OS のクリップボードのファイル（画像など）を、slide のレイヤーに渡す（キー。レイヤーが取り込んでスクラップを置く。ほかの物は貼らない）
-export const SLIDE_PASTE_FILES = kit.defineCommand({
-  id: "slide-paste-files",
+// クリップボードに書く写しの種類
+const CLIP_KIND = "clip"
+
+// 窓の写し（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
+function windowClipOf(ctx: Ctx): SlideClip | null {
+  const clip = ctx.windowClip(CLIP_KIND)
+  return clip === NO_CLIP_DATA ? null : (clip as SlideClip)
+}
+
+// 写し clip を、開いているページの slide に貼り、貼った物を選ぶ。全部の形を置けるか先に確かめ、置けなければ何も置かずにトーストで知らせる
+function pasteClip(ctx: Ctx, a: Actions, clip: SlideClip): void {
+  if (!hasOpenedPage(ctx)) return
+  const page = ctx.page
+  if (!clipPlaceableOn(ctx.catalog, page, clip)) {
+    a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
+    return
+  }
+  const placed: string[] = []
+  for (const s of clip.shapes) {
+    const done = a.perform(
+      PLACE,
+      {
+        item: s.item,
+        at: { x: s.x, y: s.y },
+        ...(writesSize(ctx.catalog, s.item) ? {} : { w: s.w, h: s.h }),
+        props: s.props as Record<string, unknown>,
+      },
+      { page: page.id },
+    )
+    if (!done.ok) {
+      a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
+      break
+    }
+    // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
+    if (done.result !== SENT_TO_HOST) placed.push(done.result.item)
+  }
+  if (placed.length > 0) a.select(placed)
+}
+
+// 写し clip を、全体の左上が at（slide の上の点）になるよう貼る。at が紙の外か NO_PAPER なら、写したときの位置に
+// （同じページに同じアイテムが同じ位置にあれば、無くなるまで右下へずらして）貼る
+function pasteAt(ctx: Ctx, a: Actions, clip: SlideClip, at: Point | typeof NO_PAPER): void {
+  if (!hasOpenedPage(ctx)) return
+  const page = ctx.page
+  const paper = paperSize(ctx.catalog, page)
+  const offset = slideOffsetOf(ctx.catalog, page)
+  const onPaper =
+    at !== NO_PAPER &&
+    at.x + offset.x >= 0 &&
+    at.y + offset.y >= 0 &&
+    at.x + offset.x <= paper.w &&
+    at.y + offset.y <= paper.h
+  pasteClip(ctx, a, onPaper ? clipAt(clip, at) : clipShiftedOff(page, clip))
+}
+
+// 選んでいる物の写し（無ければ null）
+const selectedClip = (ctx: Ctx): SlideClip | null =>
+  hasOpenedPage(ctx) ? slideClipOf(ctx.page, ctx.stage.selection) : null
+
+// 選んでいるアイテムを写しにする（窓の写しと OS のクリップボードに置く）。ブックは変えない
+export const SLIDE_COPY = kit.defineCommand({
+  id: "slide-copy",
+  title: "Copy",
+  clipboard: "copy",
+  run: (ctx, a) => {
+    const clip = selectedClip(ctx)
+    if (clip) a.clipboard.write(CLIP_KIND, clip)
+  },
+  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+})
+
+// 写してから消す（画面の履歴は 1 段）
+export const SLIDE_CUT = kit.defineCommand({
+  id: "slide-cut",
+  performs: [REMOVE],
+  permissionScope: "selection",
+  title: "Cut",
+  clipboard: "cut",
+  run: (ctx, a) => {
+    const clip = selectedClip(ctx)
+    if (!hasOpenedPage(ctx) || !clip) return
+    for (const s of clip.shapes) if (!a.perform(REMOVE, { item: s.id }, { page: ctx.page.id }).ok) return
+    a.clipboard.write(CLIP_KIND, clip)
+    a.select([])
+  },
+  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+})
+
+// 窓の写しを、右クリックした所か、ビューが読んだポインタの所 pointer（表示領域の左上から）に貼る（紙の外か、pointer が無ければ写したときの位置に）
+export const SLIDE_PASTE_AT = kit.defineCommand({
+  id: "slide-paste-at",
+  performs: [PLACE],
+  permissionScope: "opened-page",
+  title: "Paste",
+  run: (ctx, a, args: { pointer?: Point } = {}) => {
+    const clip = windowClipOf(ctx)
+    if (!clip || !hasOpenedPage(ctx)) return
+    const onPaper = args.pointer ? ctx.toPaper(args.pointer) : NO_PAPER
+    const offset = slideOffsetOf(ctx.catalog, ctx.page)
+    pasteAt(ctx, a, clip, onPaper === NO_PAPER ? NO_PAPER : { x: onPaper.x - offset.x, y: onPaper.y - offset.y })
+  },
+  when: hasOpenedPage,
+  enabled: ctx => windowClipOf(ctx) !== null,
+})
+
+// OS のクリップボードから貼る（キー）。slide の写しなら、確かめて窓の写しに置き、slide のレイヤーに渡す（レイヤーがポインタの所に slide-paste-at で貼る。
+// 受けるレイヤーが無ければ、写したときの位置に貼る）。ほかの常駐の写しはトーストで断る。写しが無くファイル（画像など）があれば、レイヤーに渡す（取り込んでスクラップを置く）。
+// クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、窓の写しを同じく貼る
+export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
+  id: "slide-paste-clipboard",
+  performs: [PLACE],
+  permissionScope: "opened-page",
   title: "Paste",
   clipboard: "paste",
-  run: (_ctx, a) => {
+  run: (ctx, a) => {
+    const data = a.clipboard.read(CLIP_KIND)
+    if (data === OTHER_HOST) {
+      a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
+      return
+    }
+    const clip = data === NO_CLIP_EVENT ? windowClipOf(ctx) : slideClipOfData(ctx.catalog, data)
+    if (clip) {
+      if (data !== NO_CLIP_EVENT) a.clipboard.keep(CLIP_KIND, clip)
+      if (!a.clipboard.passClip(clip)) pasteAt(ctx, a, clip, NO_PAPER)
+      return
+    }
     a.clipboard.passFiles()
   },
   when: hasOpenedPage,
+})
+
+// 選んでいるアイテムの複製: 写して、少し右下に貼る（窓の写しは変えない）
+export const SLIDE_DUPLICATE = kit.defineCommand({
+  id: "slide-duplicate",
+  performs: [PLACE],
+  permissionScope: "opened-page",
+  title: "Duplicate",
+  run: (ctx, a) => {
+    const clip = selectedClip(ctx)
+    if (!clip) return
+    const x = Math.min(...clip.shapes.map(s => s.x))
+    const y = Math.min(...clip.shapes.map(s => s.y))
+    pasteClip(ctx, a, clipAt(clip, { x: x + PASTE_SHIFT, y: y + PASTE_SHIFT }))
+  },
+  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // アイテムを、左上が at（紙の上）になるよう動かす（複数のアイテムを一度に。画面の履歴は 1 段）
@@ -255,7 +403,20 @@ export const SLIDE_KEYS = [
     scope: SLIDE_TEXT_KEY_SCOPE.id,
   }),
   kit.defineKey({ id: "slide-delete-delete", key: "Delete", command: SLIDE_DELETE.id, scope: SLIDE_KEY_SCOPE.id }),
-  kit.defineKey({ id: "slide-paste-mod-v", key: "Mod+V", command: SLIDE_PASTE_FILES.id, scope: SLIDE_KEY_SCOPE.id }),
+  kit.defineKey({ id: "slide-copy-mod-c", key: "Mod+C", command: SLIDE_COPY.id, scope: SLIDE_KEY_SCOPE.id }),
+  kit.defineKey({ id: "slide-cut-mod-x", key: "Mod+X", command: SLIDE_CUT.id, scope: SLIDE_KEY_SCOPE.id }),
+  kit.defineKey({
+    id: "slide-paste-mod-v",
+    key: "Mod+V",
+    command: SLIDE_PASTE_CLIPBOARD.id,
+    scope: SLIDE_KEY_SCOPE.id,
+  }),
+  kit.defineKey({
+    id: "slide-duplicate-mod-d",
+    key: "Mod+D",
+    command: SLIDE_DUPLICATE.id,
+    scope: SLIDE_KEY_SCOPE.id,
+  }),
   kit.defineKey({
     id: "slide-delete-backspace",
     key: "Backspace",

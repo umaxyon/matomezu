@@ -1,7 +1,9 @@
 // OS のクリップボードの、matomezu の写し: コマンドの定義が clipboard（"copy" | "cut" | "paste"）を名乗ると、土台はそのコマンドを、
 // キーを押した時ではなく、続いてブラウザが起こすクリップボードのイベント（copy・cut・paste）の中で行い、操作の clipboard でクリップボードを渡す。
 // 写しは独自の形式 CLIP_FORMAT 1 つに、どの常駐の物か（host）・どのプラグインの何か（kind。書いたプラグインの id が頭に付く）・中身（data）を包んで書く。
-// 読むときは、ほかの常駐の物なら OTHER_HOST、無いか形が違えば NO_CLIP_DATA。中身は古い版の窓や外のページからも来るので、読んだ側が形を確かめる
+// 読むときは、ほかの常駐の物なら OTHER_HOST、無いか形が違えば NO_CLIP_DATA、イベントの外なら NO_CLIP_EVENT。中身は古い版の窓や外のページからも来るので、読んだ側が形を確かめる。
+// 土台は、窓ごとに写し 1 つ（窓の写し。どのプラグインの何かと中身の組）も持つ: copy・cut を名乗るコマンドが書いた物と、コマンドが keep で置いた物。読み込み直すと消える。
+// 右クリックのメニューからはブラウザが独自の形式を読ませないので、メニューの貼り付けは窓の写しを貼る（コマンドの文脈の windowClip で読む）
 
 // 独自の形式（MIME の type）
 export const CLIP_FORMAT = "application/x-matomezu"
@@ -10,26 +12,42 @@ export const CLIP_FORMAT = "application/x-matomezu"
 export const NO_CLIP_DATA: unique symbol = Symbol("no clip data")
 // ほかの常駐の matomezu で写した物（画像などのページを指せないので、貼らない）
 export const OTHER_HOST: unique symbol = Symbol("other host")
+// クリップボードのイベントの外で読んだ（イベントを起こさないキーに替えたときなど。窓の写しを使う）
+export const NO_CLIP_EVENT: unique symbol = Symbol("no clip event")
 
 // コマンドが名乗る、クリップボードの使い方
 export type ClipboardUse = "copy" | "cut" | "paste"
 
 // コマンドの操作が渡す、クリップボード
 export interface Clipboard {
-  // 写しを書く（copy・cut のイベントの中だけ。ほかでは何もしない）。kind は自分のプラグインの中の名前
+  // 写しを書く: copy・cut を名乗るコマンドだけが、窓の写しに置き（イベントの外でも）、copy・cut のイベントの中なら OS のクリップボードにも書く。kind は自分のプラグインの中の名前
   write(kind: string, data: unknown): void
-  // 写しを読む（paste のイベントの中だけ）。中身か、NO_CLIP_DATA・OTHER_HOST
+  // 写しを読む（paste のイベントの中だけ）。中身か、NO_CLIP_DATA・OTHER_HOST（イベントの外なら NO_CLIP_EVENT）
   read(kind: string): unknown
+  // 読んで確かめた写しを、窓の写しに置く（OS のクリップボードには書かない。clipboard を名乗るコマンドだけ）
+  keep(kind: string, data: unknown): void
   // 貼ったファイル（paste のイベントの中だけ）を、コマンドを呼んだステージのビュー（ui の useFilePaste で受ける物）に渡す。ファイルか受ける物が無ければ false
   passFiles(): boolean
+  // 確かめた写し data を、コマンドを呼んだステージのビュー（ui の useClipPaste で受ける物。ポインタの所に貼るなど）に渡す。受ける物が無ければ false
+  passClip(data: unknown): boolean
 }
 
-// クリップボードのイベントの外で呼んだコマンドが受けるクリップボード
+// clipboard を名乗らないコマンドが受けるクリップボード（何も読み書きしない）
 export const NO_CLIPBOARD: Clipboard = {
   write: () => {},
-  read: () => NO_CLIP_DATA,
+  read: () => NO_CLIP_EVENT,
+  keep: () => {},
   passFiles: () => false,
+  passClip: () => false,
 }
+
+// 窓の写し: どのプラグインの何か（kind。書いたプラグインの id が頭に付く）と中身
+export interface WindowClip {
+  kind: string
+  data: unknown
+}
+// 窓の写しが無い
+export const NO_WINDOW_CLIP: unique symbol = Symbol("no window clip")
 
 // クリップボードのイベントが運ぶ物（ブラウザの DataTransfer の、使う所だけ）
 export interface ClipTransfer {
@@ -38,18 +56,34 @@ export interface ClipTransfer {
   readonly files: ArrayLike<File>
 }
 
-// イベントの運ぶ物 transfer を、常駐 host（窓の源）のプラグイン owner のクリップボードにする。passFiles は貼ったファイルをビューに渡す
+// イベントの外（OUTSIDE_EVENT）か、イベントの運ぶ物 transfer と常駐 host（窓の源）
+export const OUTSIDE_EVENT: unique symbol = Symbol("outside event")
+export type ClipEvent = typeof OUTSIDE_EVENT | { transfer: ClipTransfer; host: string }
+
+// clipboard（use）を名乗るプラグイン owner のコマンドが受けるクリップボード。event はイベントの外か運ぶ物、
+// toWindow は窓の写しに置く所、passFiles・passClip は呼んだステージのビューに渡す所
 export function clipboardOn(
-  transfer: ClipTransfer,
-  host: string,
+  event: ClipEvent,
   owner: string,
-  passFiles: (files: readonly File[]) => boolean,
+  use: ClipboardUse,
+  give: {
+    toWindow: (clip: WindowClip) => void
+    passFiles: (files: readonly File[]) => boolean
+    passClip: (data: unknown) => boolean
+  },
 ): Clipboard {
-  const files = Array.from(transfer.files)
+  const own = (kind: string) => `${owner}:${kind}`
+  const files = event === OUTSIDE_EVENT ? [] : Array.from(event.transfer.files)
   return {
-    write: (kind, data) => transfer.setData(CLIP_FORMAT, JSON.stringify({ host, kind: `${owner}:${kind}`, data })),
+    write: (kind, data) => {
+      if (use === "paste") return
+      give.toWindow({ kind: own(kind), data })
+      if (event !== OUTSIDE_EVENT)
+        event.transfer.setData(CLIP_FORMAT, JSON.stringify({ host: event.host, kind: own(kind), data }))
+    },
     read: kind => {
-      const text = transfer.getData(CLIP_FORMAT)
+      if (event === OUTSIDE_EVENT) return NO_CLIP_EVENT
+      const text = event.transfer.getData(CLIP_FORMAT)
       if (text === "") return NO_CLIP_DATA
       let wrapped: unknown
       try {
@@ -59,10 +93,16 @@ export function clipboardOn(
       }
       if (typeof wrapped !== "object" || wrapped === null || !("host" in wrapped) || !("kind" in wrapped))
         return NO_CLIP_DATA
-      if (wrapped.kind !== `${owner}:${kind}`) return NO_CLIP_DATA
-      if (wrapped.host !== host) return OTHER_HOST
+      if (wrapped.kind !== own(kind)) return NO_CLIP_DATA
+      if (wrapped.host !== event.host) return OTHER_HOST
       return "data" in wrapped ? wrapped.data : NO_CLIP_DATA
     },
-    passFiles: () => files.length > 0 && passFiles(files),
+    keep: (kind, data) => give.toWindow({ kind: own(kind), data }),
+    passFiles: () => files.length > 0 && give.passFiles(files),
+    passClip: data => give.passClip(data),
   }
 }
+
+// 窓の写し clip のうち、プラグイン owner の kind の物の中身（無ければ NO_CLIP_DATA）
+export const windowClipOf = (clip: WindowClip | typeof NO_WINDOW_CLIP, owner: string, kind: string): unknown =>
+  clip !== NO_WINDOW_CLIP && clip.kind === `${owner}:${kind}` ? clip.data : NO_CLIP_DATA

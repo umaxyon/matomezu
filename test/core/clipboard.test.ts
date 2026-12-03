@@ -11,7 +11,12 @@ const carried = (text?: string) => {
     files: [] as File[],
   }
 }
-const on = (t: ReturnType<typeof carried>, host = "h", owner = "@a/p") => clipboardOn(t, host, owner, () => false)
+const on = (t: ReturnType<typeof carried>, host = "h", owner = "@a/p") =>
+  clipboardOn({ transfer: t, host }, owner, "copy", {
+    toWindow: () => {},
+    passFiles: () => false,
+    passClip: () => false,
+  })
 
 test("書いた物は、同じ常駐・同じプラグインの同じ種類で読める。ほかの常駐なら OTHER_HOST", () => {
   const t = carried()

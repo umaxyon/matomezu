@@ -1,9 +1,17 @@
-// クリップボードを使うコマンドが、続くブラウザのクリップボードのイベントを待つ所: 待たせたコマンドを、イベントの中で行うか、来なければクリップボード無しで行う。
-// イベントの中で行っているコマンドに渡すクリップボードと、貼ったファイルを受けるビューも持つ。
+// クリップボードを使うコマンドが、続くブラウザのクリップボードのイベントを待つ所: 待たせたコマンドを、イベントの中で行うか、来なければイベントの外で行う（OS のクリップボードは読み書きせず、窓の写しだけを使う）。
+// イベントの中で行っているコマンドに渡すクリップボードと、貼ったファイル・写しを受けるビューも持つ。
 // インスタンスごとに 1 つ作る（createMatomezuInstance）。組み直しで差し替わる機能台帳は、呼ぶたびに getter から読む
 
 import type { CommandId } from "../core/catalog"
-import { type Clipboard, type ClipboardUse, type ClipTransfer, clipboardOn, NO_CLIPBOARD } from "../core/clipboard"
+import {
+  type Clipboard,
+  type ClipboardUse,
+  type ClipTransfer,
+  clipboardOn,
+  NO_CLIPBOARD,
+  OUTSIDE_EVENT,
+  type WindowClip,
+} from "../core/clipboard"
 import type { StoreCatalog } from "./plugin"
 import type { StoreOptions } from "./state"
 
@@ -19,13 +27,14 @@ interface Waiting {
 export function createClipboardWait(deps: {
   storeCatalog: () => StoreCatalog
   runCommand: (stage: string, id: CommandId, ...args: unknown[]) => boolean // コマンドを行う（イベントの中でも呼ぶ）
+  setWindowClip: (clip: WindowClip) => void // 窓の写しを置く
   options: Pick<StoreOptions, "requestCopyEvent" | "clipboardEventWaitMs">
 }) {
-  const { storeCatalog, runCommand, options } = deps
+  const { storeCatalog, runCommand, setWindowClip, options } = deps
   // クリップボードを使うコマンドの、続くブラウザのクリップボードのイベントを待っている物（キーを押した時か、メニューから copy を起こしてもらう時に置く）。
-  // イベントを待つのは、ホストクライアントが言う長さ（clipboardEventWaitMs。無ければ次のタイマーまで）。来なければ、そこでクリップボード無しで行う（窓の写しを使う）。
+  // イベントを待つのは、ホストクライアントが言う長さ（clipboardEventWaitMs。無ければ次のタイマーまで）。来なければ、そこでイベントの外で行う（窓の写しを使う）。
   // 行う時に待ちを空にするので、イベントが遅れて来ても 2 度は行わない。
-  // 待つ間にほかのコマンドやアクションを行うときは、先に待っている物をクリップボード無しで行う（押した順に行うため。Ctrl+C のすぐ後の Ctrl+V が、写す前に貼らないように）
+  // 待つ間にほかのコマンドやアクションを行うときは、先に待っている物をイベントの外で行う（押した順に行うため。Ctrl+C のすぐ後の Ctrl+V が、写す前に貼らないように）
   let waiting: Waiting | null = null
   const runWaiting = () => {
     const w = waiting
@@ -43,21 +52,29 @@ export function createClipboardWait(deps: {
   // 今行っている、クリップボードのイベントの中のコマンドに渡す物（イベントの外なら null）
   let inEvent: { transfer: ClipTransfer; host: string } | null = null
   const fileReceivers = new Map<string, (files: readonly File[]) => void>() // ステージと貼り付けのコマンドごとの、貼ったファイルを受けるビュー
+  const clipReceivers = new Map<string, (data: unknown) => void>() // ステージと貼り付けのコマンドごとの、確かめた写しを受けるビュー
   const receiverKey = (stage: string, command: string) => `${stage}\n${command}`
   const clipboardUseOf = (id: string): ClipboardUse | undefined => {
     const def = storeCatalog().commands.get(id)
     return def && def.from !== "screen" ? def.clipboard : undefined
   }
-  // ステージ stage で行うプラグイン owner のコマンド id に渡すクリップボード（イベントの外なら NO_CLIPBOARD）
-  const clipboardFor = (stage: string, id: string, owner: string): Clipboard =>
-    inEvent === null
-      ? NO_CLIPBOARD
-      : clipboardOn(inEvent.transfer, inEvent.host, owner, files => {
-          const receive = fileReceivers.get(receiverKey(stage, id))
-          if (!receive) return false
-          receive(files)
-          return true
-        })
+  // 受け口の表 receivers の、ステージ stage のコマンド id の受け口に value を渡す（無ければ false）
+  const passTo = <T>(receivers: Map<string, (value: T) => void>, stage: string, id: string, value: T): boolean => {
+    const receive = receivers.get(receiverKey(stage, id))
+    if (!receive) return false
+    receive(value)
+    return true
+  }
+  // ステージ stage で行うプラグイン owner のコマンド id に渡すクリップボード（clipboard を名乗らないコマンドは NO_CLIPBOARD。名乗るコマンドは、イベントの外でも窓の写しを読み書きする）
+  const clipboardFor = (stage: string, id: string, owner: string): Clipboard => {
+    const use = clipboardUseOf(id)
+    if (use === undefined) return NO_CLIPBOARD
+    return clipboardOn(inEvent ?? OUTSIDE_EVENT, owner, use, {
+      toWindow: setWindowClip,
+      passFiles: files => passTo(fileReceivers, stage, id, files),
+      passClip: data => passTo(clipReceivers, stage, id, data),
+    })
+  }
   // ブラウザのクリップボードのイベントで、待たせているコマンドを行う（インスタンスの clipboardEvent）
   const clipboardEvent = (use: ClipboardUse, transfer: ClipTransfer, host: string): boolean => {
     const w = waiting
@@ -72,7 +89,7 @@ export function createClipboardWait(deps: {
     }
   }
   // メニューなどから呼んだ copy・cut のコマンドを、ブラウザに起こしてもらった copy のイベントの中で行う（ステージ stage の id。args は引数、enabled はそのコマンドを押せるか）。
-  // イベントの外で、ブラウザに起こしてもらえるときだけ。押せなければ false、起きて行ったなら行えたかを、ほかは undefined を返す（呼ぶ側が、クリップボード無しで行う）
+  // イベントの外で、ブラウザに起こしてもらえるときだけ。押せなければ false、起きて行ったなら行えたかを、ほかは undefined を返す（呼ぶ側が、イベントの外で行う）
   const copyInEvent = (stage: string, id: CommandId, args: unknown[], enabled: () => boolean): boolean | undefined => {
     const use = clipboardUseOf(id)
     if ((use !== "copy" && use !== "cut") || inEvent !== null || !options.requestCopyEvent) return undefined
@@ -83,13 +100,27 @@ export function createClipboardWait(deps: {
     waiting = null
     return undefined
   }
-  // ステージ stage の貼り付けのコマンド command で貼ったファイルを、receive に渡す（返す関数で外す）
-  const receivePastedFiles = (stage: string, command: string, receive: (files: readonly File[]) => void) => {
-    const key = receiverKey(stage, command)
-    fileReceivers.set(key, receive)
-    return () => {
-      if (fileReceivers.get(key) === receive) fileReceivers.delete(key)
+  // 受け口の表 receivers に、ステージ stage の貼り付けのコマンド command の受け口 receive を置く（返す関数で外す）
+  const receiveIn =
+    <T>(receivers: Map<string, (value: T) => void>) =>
+    (stage: string, command: string, receive: (value: T) => void) => {
+      const key = receiverKey(stage, command)
+      receivers.set(key, receive)
+      return () => {
+        if (receivers.get(key) === receive) receivers.delete(key)
+      }
     }
+  // ステージ stage の貼り付けのコマンド command で貼ったファイル・確かめた写しを、receive に渡す（返す関数で外す）
+  const receivePastedFiles = receiveIn(fileReceivers)
+  const receivePastedClip = receiveIn(clipReceivers)
+  return {
+    wait,
+    runWaiting,
+    clipboardUseOf,
+    clipboardFor,
+    clipboardEvent,
+    copyInEvent,
+    receivePastedFiles,
+    receivePastedClip,
   }
-  return { wait, runWaiting, clipboardUseOf, clipboardFor, clipboardEvent, copyInEvent, receivePastedFiles }
 }

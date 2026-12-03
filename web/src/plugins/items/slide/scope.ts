@@ -17,5 +17,8 @@ export const TEXT_EDIT = kit.name("text-edit")
 // 置いたばかりの文字枠の文字の書き換え（書き終えた変更は、置いた変更と画面の履歴の 1 段にまとめる）
 export const ADDED_EDIT = kit.name("added-edit")
 
-// 描画シェイプの右クリックのメニュー（引数は右クリックしたアイテムの id）
+// 描画シェイプの右クリックのメニュー（引数は右クリックしたアイテムの id と、右クリックした所）
 export const SLIDE_ITEM_CONTEXT = kit.name("item-context")
+
+// slide の空き所の右クリックのメニュー（slide のレイヤーが操作を受ける間。引数は右クリックした所）
+export const SLIDE_CONTEXT = kit.name("slide-context")
