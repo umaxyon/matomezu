@@ -1,5 +1,5 @@
 // 道具のアイコンのビュー（ウィジェット tool-picker）: 道具の組のあるステージで右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
-// 利用者の設定の長押しの時間（hold.ts）で、そのステージの道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（core/stage.ts の picker）。
+// 利用者の設定の長押しの時間（hold.ts）で、そのステージの道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと道具のアイコンは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
@@ -12,7 +12,7 @@ import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import { NO_PAPER, NO_STAGE, paperOf } from "../../../core/stage"
 import { NO_TOOL, toolDef, toolSetOf, toolsIn } from "../../../core/tools"
-import { bookScreenCurrent, screenOf, workspaceOf } from "../../../core/window"
+import { bookScreenCurrent, screenOf, stageIn, workspaceOf } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
@@ -25,7 +25,6 @@ import { MINIMAP_SIZE } from "../minimap/geometry"
 import { MinimapView } from "../minimap/MinimapView"
 import { unusableTools } from "../tool-switch/tools"
 import { stageElement } from "../utils/stage-element"
-import { allStages } from "../utils/stages"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
 import { holdMsOf, TOOL_PICKER_HOLD } from "./hold"
@@ -55,7 +54,7 @@ export function ToolPickerView() {
   const catalog = useCatalog().core
   const pressable = useMatomezuState(
     useShallow(s =>
-      s.dialog !== null || !bookScreenCurrent(s.window) || allStages(s.window).some(st => st.picker !== null)
+      s.dialog !== null || !bookScreenCurrent(s.window) || s.picker !== null
         ? []
         : screenOf(s.window)
             .stages.filter(st => toolSetOf(catalog, st) !== null)
@@ -155,14 +154,17 @@ function Ring({ at, holdMs }: { at: Point; holdMs: number }) {
 
 // 道具のアイコンを開いているステージを、中の物の描いている場所にする（開いていなければ、窓のまま）
 function PickerScope({ children }: { children: ReactNode }) {
-  const opened = useMatomezuState(s => allStages(s.window).find(st => st.picker !== null)?.id)
+  const opened = useMatomezuState(s => (s.picker && s.picker.stage !== NO_STAGE ? s.picker.stage : undefined))
   return opened === undefined ? children : <StageScope stage={opened}>{children}</StageScope>
 }
 
 // 開いている道具のアイコン。出す所は開いたときの値（無ければ最後のポインタの位置。ステージの外なら真ん中）
 function Picker({ last }: { last: { current: Point | null } }) {
   const t = useMessages(kit)
-  const opened = useMatomezuState(s => allStages(s.window).find(st => st.picker !== null))
+  const asked = useMatomezuState(s => s.picker?.at ?? null)
+  const opened = useMatomezuState(s =>
+    s.picker && s.picker.stage !== NO_STAGE ? stageIn(s.window, s.picker.stage) : undefined,
+  )
   const catalog = useCatalog().core
   const actor = useActor()
   const toolIcons = useUiCatalog().toolIcons
@@ -180,7 +182,6 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const faces = useRef<(HTMLSpanElement | null)[]>([])
   const mapRef = useRef<HTMLDivElement>(null)
   const stage = opened?.id
-  const asked = opened?.picker?.at ?? null
   // biome-ignore lint/correctness/useExhaustiveDependencies: 出す所と並べ方は、開いたときに 1 度だけ決める
   const placed = useMemo(() => {
     if (!stage) return null

@@ -38,6 +38,7 @@ import type {
   UpdateStatus,
 } from "./host-state"
 import type { KeyTable } from "./keys"
+import type { OpenedPicker } from "./picker"
 import type { Assembled, Plugin } from "./plugin"
 import { NO_PLUGIN_STATES, type PluginPlace, type PluginValues } from "./plugin-state"
 
@@ -58,6 +59,7 @@ export interface MatomezuState {
   lang: Lang // 今の言語（設定の言語の項目が選んだ言語パックの言語。選んでいない・使えなければ、インスタンスを作ったときに決めた言語）
   dialog: OpenedDialog | null
   contextMenu: OpenedContextMenu | null
+  picker: OpenedPicker | null // 開いている道具のアイコン（store/picker.ts）
   toasts: readonly Toast[] // 出しているトースト（古い順）
   // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空
   touched: Readonly<Record<string, string>>
@@ -391,6 +393,7 @@ export function initialState(
     lang,
     dialog: null,
     contextMenu: null,
+    picker: null,
     toasts: [],
     touched: {},
     participantCalls: {},

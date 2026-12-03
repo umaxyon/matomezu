@@ -111,6 +111,7 @@ export function screenCommandContext(
     settings,
     dialog: dialog ?? NO_DIALOG,
     contextMenuOpen: contextMenu !== null,
+    pickerOpen: state.picker !== null,
     libraryHistory: state.history[LIBRARY_HISTORY] ?? NO_HISTORY,
     folders: state.folders,
     pageTitle: page => titleOf(state, "page", page, namingOf(catalog, settings)) ?? NO_NAME,
