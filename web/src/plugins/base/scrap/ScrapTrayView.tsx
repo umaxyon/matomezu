@@ -9,7 +9,7 @@ import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
 import { useCameNear } from "../utils/useCameNear"
 import { useOpenLook } from "./look-screens"
-import styles from "./ScrapTrayFolder.module.css"
+import styles from "./ScrapTrayView.module.css"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, type Scrap, scrapSize } from "./scrap"
 import { usePageLabel } from "./use-page-label"
@@ -20,7 +20,7 @@ const THUMB_H = 90
 // サムネイルの絵を描き始める、一覧の見える所からの近さ（px）: マス 2 行ぶんほど
 const NEAR_PX = 2 * THUMB_H
 
-export function ScrapTrayFolder() {
+export function ScrapTrayView() {
   const t = useMessages(kit)
   const scraps = useRecords(SCRAP.id, { where: [], order: { key: "cutAt", dir: "desc" } })
   // 開く関数は置く先のステージ（倍率など）が変わるたびに作り直るので、サムネイルには変わらない関数を渡し、押したときに今の物を呼ぶ
