@@ -1,5 +1,5 @@
 // タスクボードの中身（ストーリーの地図・プロジェクトボード・ストーリーのボード）を替えるとき、上下に滑らせる。向きは story/shown の slideFrom（見せる物の上下の並び）。
-// 滑らせる間だけ前の中身も置き、終わったら今の中身だけにする（前の中身の倍率や選びは残さない）。同じ段の間と、動きを減らす設定では滑らせない
+// 滑らせる間だけ前の中身も置き、終わったら今の中身だけにする（前の中身の倍率や選びは残さない）。同じ段の間（ストーリーのボードどうし）と、動きを減らす設定では滑らせない
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import { MOTION_MS, reducedMotion } from "../../base"
 import { type ShownBoard, type SlideFrom, shownKey, slideFrom } from "../story/shown"

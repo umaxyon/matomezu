@@ -24,10 +24,10 @@ export const STORY_MAP_SHOWN = { kind: "map" } as const
 export const PROJECT_BOARD_SHOWN = { kind: "project" } as const
 export type ShownBoard = typeof STORY_MAP_SHOWN | typeof PROJECT_BOARD_SHOWN | { kind: "story"; story: string }
 
-// 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボードとストーリーのボードは同じ段、ストーリーの地図はその下
-const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, story: 0, map: 1 }
+// 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボード・ストーリーのボード・ストーリーの地図の順
+const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, story: 1, map: 2 }
 
-// from から to に替えるとき、to がどちらから入ってくるか（同じ段の間は滑らせない）
+// from から to に替えるとき、to がどちらから入ってくるか（同じ段の間〈ストーリーのボードどうし〉は滑らせない）
 export type SlideFrom = "above" | "below" | "none"
 export function slideFrom(from: ShownBoard, to: ShownBoard): SlideFrom {
   const d = BOARD_ROWS[to.kind] - BOARD_ROWS[from.kind]
