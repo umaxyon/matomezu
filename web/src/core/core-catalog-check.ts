@@ -217,7 +217,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     }
   }
   problems.push(...mediatedProblems(parts))
-  for (const s of parts.subjects) if (s.aiListed?.list && !s.aiList) problems.push(problem("E092", { id: s.id }))
+  for (const s of parts.subjects) if (s.aiListed?.list && !s.aiList) problems.push(problem("E143", { id: s.id }))
   for (const s of parts.subjects) if (s.aiRow && !s.aiList) problems.push(problem("E076", { id: s.id }))
   for (const s of parts.subjects) if (s.aiOrder && s.aiList) problems.push(problem("E077", { id: s.id }))
   for (const c of parts.controlCenters) {
