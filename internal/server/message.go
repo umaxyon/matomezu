@@ -507,6 +507,7 @@ func (o Options) aiMessage(w http.ResponseWriter, r *http.Request) {
 type hostEnvelope struct {
 	participant string
 	text        string
+	plugin      string // 文を書いたプラグイン（AI に届く行に出どころとして出す）
 }
 
 // hostEnvelopes は、アクションバルクのフォローステップが返した常駐メッセージ messages の送り先を決める（h.mu を持って呼ぶ）。
@@ -526,22 +527,28 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) 
 		if to == "" || (actor != nil && actor.Kind == "ai" && actor.Workroom == m.Workroom) {
 			continue
 		}
-		out = append(out, hostEnvelope{participant: to, text: m.Text})
+		out = append(out, hostEnvelope{participant: to, text: m.Text, plugin: m.Plugin})
 	}
 	return out, nil
 }
 
 // deliverHost は、常駐メッセージ e を送り先の参加者の行列に入れる（h.mu を持って呼ぶ）
 func (h *Hub) deliverHost(e hostEnvelope) {
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: hostLine(e.text)})
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: pluginHostLine(e.plugin, e.text)})
 }
 
 // noticeHead は、matomezu が AI に届ける文の頭（aiwire.NoticeHead）
 const noticeHead = aiwire.NoticeHead
 
-// hostLine は、常駐メッセージの届く 1 行。本文は JSON の文字列にして包む（本文の中の偽の知らせの行と見分けるため。本文はプラグインが書く）
+// hostLine は、常駐が自分で書いた常駐メッセージの届く 1 行。本文は JSON の文字列にして包む（本文の中の偽の知らせの行と見分けるため）
 func hostLine(text string) string {
 	return noticeHead + quote(text)
+}
+
+// pluginHostLine は、プラグイン plugin のフォローステップが書いた常駐メッセージの届く 1 行。頭に出どころを付け（AI がプラグインの文を matomezu の指示と取り違えないため。
+// ビルトインプラグインも同じ）、本文は JSON の文字列にして包む
+func pluginHostLine(plugin, text string) string {
+	return "matomezu (from plugin " + plugin + "): " + quote(text)
 }
 
 // noRecipientDetail は、名前 name のワークルームに AI がいないときの断りの句: このホストの送れる先 open（最近の数件と残りの数）と、

@@ -5,6 +5,7 @@ import { pagesOf } from "../../../../web/src/core/book"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { paperSize } from "../../../../web/src/plugins/base"
+import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
 import { toolboxOf } from "../../../../web/src/plugins/base/toolbox/toolbox"
 import { DATA, DATA_MIN, DATA_SIZE } from "../../../../web/src/plugins/items/data/data"
 import {
@@ -18,7 +19,7 @@ import {
 } from "../../../../web/src/plugins/items/data/draft"
 import { ROW_HEIGHT, TABLE_LOOK, tableSize } from "../../../../web/src/plugins/items/data/size"
 import type { Table } from "../../../../web/src/plugins/items/data/table"
-import { CORE_CATALOG, sizedStore } from "../../../support"
+import { CORE_CATALOG, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
 
 const ready = () => sizedStore()
 type Store = ReturnType<typeof ready>
@@ -265,4 +266,22 @@ test("下書き: 足した数の列のセルは 0、数でない文字のセル�
   expect(retypeColumn(d, 0, "number")).toBeNull() // 空の文字は数でない
   expect(retypeColumn(setCell(d, 0, 0, "3"), 0, "number")).not.toBeNull()
   expect(removeColumn(removeColumn(d, 1), 0)).toEqual({ columns: [], rows: [] })
+})
+
+test("データの文字は、キャプションと本文と、列の名前の行と行ごとのセルをタブで区切った表", () => {
+  const data = {
+    id: "t",
+    item: DATA.id,
+    x: 0,
+    y: 0,
+    props: { caption: "件数", body: "" },
+    table: {
+      columns: [
+        { id: "c1", name: "月", type: "text" },
+        { id: "c2", name: "件", type: "number" },
+      ],
+      rows: [{ id: "r1", cells: ["12月", 5] }],
+    },
+  }
+  expect(shapesText(TEXT_CATALOG, [data])).toBe("件数\n月\t件\n12月\t5")
 })

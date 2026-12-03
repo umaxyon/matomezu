@@ -6,6 +6,7 @@ import type { Point } from "../../core/geom"
 import { definePluginUi } from "../../ui/plugin"
 import { BASE } from "."
 import { QUESTION_MAIL_MARK } from "./answer-sheet/ui"
+import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_SLOTS } from "./arranged/ui"
 import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
@@ -73,6 +74,7 @@ import {
 import { RECORD_OPENER_CHECK, type RecordOpener } from "./record-open/ui"
 import { SEARCH_DIALOG } from "./search/ui"
 import {
+  ARRANGEMENT_CATEGORY,
   GENERAL_CATEGORY,
   KEYS_CATEGORY,
   PLUGINS_CATEGORY,
@@ -253,6 +255,7 @@ export {
   WorkerBookPages,
   type WorkroomActions,
 } from "./participant/ui"
+export { useClipPasteAt } from "./place/ui"
 export {
   NOT_MEASURED,
   type PrintMeasured,
@@ -435,6 +438,9 @@ export const BASE_UI = definePluginUi(BASE, {
   },
   settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,
+  slots: ARRANGED_SLOTS,
+  menus: ARRANGED_MENUS,
+  contextMenus: ARRANGED_CONTEXT_MENUS,
   widgets: [
     WINDOW,
     SCREENS_WIDGET,
@@ -513,6 +519,7 @@ export const BASE_UI = definePluginUi(BASE, {
     FOOTER_WIDEN_BUTTON,
     GENERAL_CATEGORY,
     KEYS_CATEGORY,
+    ARRANGEMENT_CATEGORY,
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
@@ -584,8 +591,6 @@ declare module "../../core/catalog" {
     textAssist?: TextAssist
     // 入力サジェストのスロットに置く物の、入力サジェストを返す関数を返すフック（assist.tsx）
     textSuggester?: TextSuggester
-    // コーナーステータスのスロットに置く物の名前（文言の鍵。設定画面の「コーナーステータスの並び」に出す）
-    cornerStatus?: { title: MessageKey }
   }
   interface WidgetTable {
     "@matomezu/base:window": typeof WINDOW
@@ -665,6 +670,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:visitor-chip": typeof VISITOR_CHIP
     "@matomezu/base:settings-general": typeof GENERAL_CATEGORY
     "@matomezu/base:settings-keys": typeof KEYS_CATEGORY
+    "@matomezu/base:settings-arrangement": typeof ARRANGEMENT_CATEGORY
     "@matomezu/base:settings-plugins": typeof PLUGINS_CATEGORY
   }
   interface MenuTable {

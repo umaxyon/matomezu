@@ -71,16 +71,19 @@ test("担当に別のワークルームが入ったら、前からの担当へ�
   expect(assigned[0]?.text).toContain(s)
 })
 
-test("チケットの作業は、完了のレーンに入ったときだけ終わる（作ったときに完了のレーンでも。完了のレーンの中で動いても終わらない）", () => {
-  const project = { id: "p", doneLane: "done" }
-  const read = readerOf(CORE_CATALOG, sourceOf({ [PROJECT.id]: { p: project } }), [PROJECT.id])
-  const ticket = (lane: string) => ({ id: "t", project: "p", lane })
+test("チケットの作業は、閉じた時点（completedAt）を持ったときだけ終わる（完了のレーンの中で直しても終わらない）", () => {
+  const read = readerOf(CORE_CATALOG, sourceOf({}), [])
+  const ticket = (completedAt?: string) => ({
+    id: "t",
+    project: "p",
+    lane: "x",
+    ...(completedAt ? { completedAt } : {}),
+  })
   const ends = (before: unknown, after: unknown) => workEnded(CORE_CATALOG, read, TICKET.id, before, after)
-  expect(ends(ticket("todo"), ticket("done"))).toBe(true)
-  expect(ends("none", ticket("done"))).toBe(true)
-  expect(ends(ticket("done"), ticket("done"))).toBe(false)
-  expect(ends(ticket("todo"), ticket("doing"))).toBe(false)
-  expect(TICKET.workClosedReads).toEqual([PROJECT.id])
+  expect(ends(ticket(), ticket("2026-12-03T00:00:00.000Z"))).toBe(true)
+  expect(ends(ticket("2026-12-03T00:00:00.000Z"), ticket("2026-12-03T00:00:00.000Z"))).toBe(false)
+  expect(ends(ticket(), ticket())).toBe(false)
+  expect(TICKET.workClosedReads).toBeUndefined()
 })
 
 test("カレントチケットが終わり、担当で作業中のレーンに 2 枚以上残れば、その並びを知らせ、どれにするかを利用者に聞くように言う", () => {

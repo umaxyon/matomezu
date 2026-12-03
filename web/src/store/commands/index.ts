@@ -2,6 +2,7 @@
 
 import { type Actor, isVisitor } from "../../core/actor"
 import type { CommandId, CommandTable } from "../../core/catalog"
+import { windowClipOf } from "../../core/clipboard"
 import type { CoreCatalog } from "../../core/core-catalog"
 import type { NO_CONTROL_CENTER } from "../../core/def/action"
 import type { Where } from "../../core/def/permission-scope"
@@ -168,6 +169,7 @@ export function commandContext(
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
           history: (entry && state.history[entry.id]) || NO_HISTORY,
           annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
+          windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind),
         },
         workspace,
         stageId,

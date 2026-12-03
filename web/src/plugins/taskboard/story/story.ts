@@ -47,8 +47,6 @@ const STORY_RECORD = z.strictObject({
   updatedAt: z.string(),
 })
 
-type StoryRecord = z.output<typeof STORY_RECORD>
-
 // ストーリーの番号の見せ方: ストーリープレフィクスに、番号を 2 桁に 0 で埋めてつなぐ。例 S01
 export const storyLabel = (prefix: string, number: number): string => `${prefix}${String(number).padStart(2, "0")}`
 
@@ -69,21 +67,20 @@ export const STORY = kit.defineSubject({
     "A story: a group of tickets in a project, between the project and its tickets. It has the project's id, a number (counted for each project and never reused, 1 to 99; shown with the project's story prefix as two digits, such as S01), a name, a body (markdown: its aim and when it is done), closed (no ticket can be put into a closed story; the tickets in it stay), due (the date it is due, YYYY-MM-DD, when it has one), pos (its card's cell on the story map of the project: a grid of 12 columns x 0-11 and 9 rows y 0-8, one card in a cell), links (the ids of the stories of the same project its arrows point to on the story map; arrows only show an order or a relation and stop nothing) and who made it and when. A ticket belongs to no story or to one story of its project (the story of the ticket). A story has no lanes of its own: its tickets are on the lanes of the project. A story is not completed by itself: count its tickets in the done lane (read_records for tickets with where project and story). A closed story is left out of the list by default: the list says how many it left out.",
   record: STORY_RECORD,
   refers: s => [{ subject: PROJECT.id, id: s.project }],
-  // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1
+  // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1（開いていれば値なし）
   keys: {
     project: { type: "text", of: s => s.project },
     number: { type: "number", of: s => s.number },
     name: { type: "text", of: s => s.name },
-    closed: { type: "number", of: s => (s.closed ? 1 : 0) },
+    closed: { type: "number", of: s => (s.closed ? 1 : undefined) },
     cell: { type: "text", of: s => cellKey(s.pos) }, // ストーリーの地図の目（例 3,1。同じプロジェクトで重なる目を断るのに使う）
+    createdAt: { type: "text", of: s => s.createdAt }, // 作った時点（一覧の並び）
   },
   numbered: true,
-  aiOrder: s => s.number,
+  // 一覧は作った順に 100 件ずつ（閉じた物も溜まり、プロジェクトが増えるだけ増える。続きは before で取る）
+  aiList: { order: { key: "createdAt", dir: "asc" }, limit: 100 },
   aiBrief: (s, ctx) => `${storyLabelIn(s, ctx.record)} ${s.name}${s.closed ? " (closed)" : ""}`,
-  aiListed: {
-    when: (s: StoryRecord) => !s.closed,
-    unlisted: "closed stories (list them with unlisted include or only)",
-  },
+  aiListed: { unlistedKey: "closed", unlisted: "closed stories (list them with unlisted include or only)" },
 })
 
 // ストーリーのレコードの形

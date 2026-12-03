@@ -1,4 +1,4 @@
-// AI の一覧（read_records）の、種類の全部を読む道と、一覧の書き方の確かめ: 載せる物・載せない物（aiListed）・unlisted の 3 つの扱い・where（索引キーだけ）・数・指す先の読み・形に合わないレコード
+// AI の一覧（read_records）の、種類の全部を読む道と、一覧の書き方の確かめ: 載せる物・載せない物（aiListed の索引キーに値がある物）・unlisted の 3 つの扱い・where（索引キーだけ）・数・題の指す先の読み・形に合わないレコード
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { listAIRecords } from "../../web/src/core/ai-list"
@@ -6,11 +6,11 @@ import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import type { SubjectDef } from "../../web/src/core/def/subject"
 import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
 
-// 箱（done の箱に入った物は載せない）と、箱を指す物
-const box = (id: string, done: boolean) => ({ id, done })
+// 箱を指す物（済んだ物 done は載せない）
+const box = (id: string) => ({ id })
 const things = [
   { id: "t1", box: "b1", n: 1 },
-  { id: "t2", box: "b2", n: 2 },
+  { id: "t2", box: "b2", n: 2, done: "2026-12-01" },
   { id: "t3", box: "b1", n: 3 },
   { id: "t4", box: "gone", n: 4 },
 ]
@@ -18,28 +18,23 @@ const THING = {
   id: "@ex/ai:thing",
   title: "x",
   aiDescription: "a thing",
-  record: z.strictObject({ id: z.string(), box: z.string(), n: z.number() }),
+  record: z.strictObject({ id: z.string(), box: z.string(), n: z.number(), done: z.string().optional() }),
   refers: (t: { box: string }) => [{ subject: "@ex/ai:box", id: t.box }],
   keys: {
     box: { type: "text", of: (t: { box: string }) => t.box },
     n: { type: "number", of: (t: { n: number }) => t.n },
+    done: { type: "text", of: (t: { done?: string }) => t.done },
   },
   aiBrief: (t: { id: string; n: number }) => `${t.id} #${t.n}`,
   aiOrder: (t: { n: number }) => -t.n,
-  aiListed: {
-    when: (t: { box: string }, ctx: { record(s: string, id: string): unknown }) => {
-      const b = ctx.record("@ex/ai:box", t.box) as { done?: boolean } | "none"
-      return b === "none" || b.done !== true
-    },
-    unlisted: "things in a done box",
-  },
+  aiListed: { unlistedKey: "done", unlisted: "things done" },
 } as unknown as SubjectDef
-const boxes: Record<string, unknown> = { b1: box("b1", false), b2: box("b2", true) }
+const boxes: Record<string, unknown> = { b1: box("b1"), b2: box("b2") }
 const byId = (subject: string, id: string) => (subject === "@ex/ai:box" ? boxes[id] : undefined)
 const list = (mode: "hide" | "include" | "only", where: Record<string, string> = {}, records: unknown[] = things) =>
   listAIRecords(CORE_CATALOG, THING, records, where, mode, byId)
 
-test("既定（hide）は載せる物だけを、並びの鍵の順に返し、載せなかった数を添える。指す先が無い物は載せる", () => {
+test("既定（hide）は載せる物だけを、並びの鍵の順に返し、載せなかった数を添える", () => {
   const out = list("hide")
   expect(out.rows.map(r => r.id)).toEqual(["t4", "t3", "t1"])
   expect(out.rows[0]).toEqual({ id: "t4", brief: "t4 #4" })
@@ -70,23 +65,7 @@ test("where は索引キーの値と比べる（索引キーでない項目で�
   expect(list("include", { box: "b1" }, broken).rows.map(r => r.id)).toEqual(["t3", "t1"])
 })
 
-test("指す先は、そのレコードが指す先（refers）だけ読める。ほかの物は none", () => {
-  const seen: unknown[] = []
-  const peek = {
-    ...THING,
-    aiListed: {
-      unlisted: "x",
-      when: (_t: unknown, ctx: { record(s: string, id: string): unknown }) => {
-        seen.push(ctx.record("@ex/ai:box", "b1"), ctx.record("@ex/ai:box", "b2"), ctx.record("@ex/ai:other", "x"))
-        return true
-      },
-    },
-  } as unknown as SubjectDef
-  listAIRecords(CORE_CATALOG, peek, [things[0]], {}, "hide", byId)
-  expect(seen).toEqual([box("b1", false), "none", "none"]) // t1 が指すのは b1 だけ
-})
-
-test("題（aiBrief）も、指す先（refers）だけ読める。ほかの物は none", () => {
+test("題（aiBrief）は、指す先（refers）だけ読める。ほかの物は none", () => {
   const seen: unknown[] = []
   const peek = {
     ...THING,
@@ -96,7 +75,7 @@ test("題（aiBrief）も、指す先（refers）だけ読める。ほかの物�
     },
   } as unknown as SubjectDef
   listAIRecords(CORE_CATALOG, peek, [things[0]], {}, "hide", byId)
-  expect(seen).toEqual([box("b1", false), "none"])
+  expect(seen).toEqual([box("b1"), "none"]) // t1 が指すのは b1 だけ
 })
 
 test("形に合わないレコードは、載せる物として id だけの行で残す（only には出ない）。aiListed の無い種類は全部載せる", () => {
@@ -110,7 +89,7 @@ test("形に合わないレコードは、載せる物として id だけの行�
   expect(all.unlisted).toBe(0)
 })
 
-test("aiRow は aiList を書いた種類だけが書ける（無ければ E076）。aiList は aiListed とも aiOrder とも一緒に書けない（E061・E077）", () => {
+test("aiRow は aiList を書いた種類だけが書ける（無ければ E076）。aiList は aiOrder と一緒に書けない（E077）", () => {
   const rowed = BUILTIN_PARTS.subjects.find(s => s.aiRow !== undefined && s.aiList !== undefined)!
   const codesWith = (changed: SubjectDef) =>
     checkCoreCatalog({
@@ -119,6 +98,29 @@ test("aiRow は aiList を書いた種類だけが書ける（無ければ E076�
     } as never).map(p => p.code)
   expect(codesWith(rowed)).toEqual([])
   expect(codesWith({ ...rowed, aiList: undefined } as unknown as SubjectDef)).toEqual(["E076"])
-  expect(codesWith({ ...rowed, aiListed: THING.aiListed } as unknown as SubjectDef)).toEqual(["E061"])
   expect(codesWith({ ...rowed, aiOrder: () => 0 } as unknown as SubjectDef)).toEqual(["E077"])
+})
+
+test("一覧の並びの鍵・aiListed の鍵・載せない物の並びの鍵は、その種類の索引キー（無ければ E142）。載せない物の並び list は aiList の種類だけ（E143）", () => {
+  const listed = BUILTIN_PARTS.subjects.find(s => s.aiListed?.list !== undefined)!
+  const codesWith = (changed: SubjectDef) =>
+    checkCoreCatalog({
+      ...BUILTIN_PARTS,
+      subjects: BUILTIN_PARTS.subjects.map(s => (s === listed ? changed : s)),
+    } as never).map(p => p.code)
+  const aiListed = listed.aiListed!
+  expect(codesWith(listed)).toEqual([])
+  expect(codesWith({ ...listed, aiListed: { ...aiListed, unlistedKey: "nothing" } } as unknown as SubjectDef)).toEqual([
+    "E142",
+  ])
+  expect(
+    codesWith({
+      ...listed,
+      aiListed: { ...aiListed, list: { order: { key: "nothing", dir: "desc" }, limit: 1 } },
+    } as unknown as SubjectDef),
+  ).toEqual(["E142"])
+  expect(
+    codesWith({ ...listed, aiList: { order: { key: "nothing", dir: "asc" }, limit: 1 } } as unknown as SubjectDef),
+  ).toEqual(["E142"])
+  expect(codesWith({ ...listed, aiList: undefined, aiRow: undefined } as unknown as SubjectDef)).toEqual(["E143"])
 })

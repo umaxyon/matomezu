@@ -27,12 +27,14 @@ export const SCRAP_TRAY_FOLDER_VIEW = defineSystemFolderView({
 // スクラップルックから掴んだスクラップを運んでいる間の、置く先のステージの見張り（何も描かない。carry.tsx）
 export const SCRAP_CARRY = defineWidget({
   id: kit.name("scrap-carry"),
+  title: kit.message("Carried scrap"),
   slots: STAGE_SLOTS,
   view: ScrapCarry,
 })
 
 export const SCRAP_TRAY_BUTTON = defineWidget({
   id: kit.name("scrap-tray-button"),
+  title: kit.message("Scrap tray"),
   slots: STAGE_SLOTS,
   view: ScrapTrayButton,
 })

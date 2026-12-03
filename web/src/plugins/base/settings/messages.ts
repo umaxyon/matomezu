@@ -12,11 +12,9 @@ export const SETTINGS_MESSAGES = defineMessages({
   "This image cannot be used": { en: "This image cannot be used", ja: "この画像は使えません" },
   You: { en: "You", ja: "あなた" },
   "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
-  // コーナーステータスの並びの設定（CornerStatusOrderSetting.tsx）
-  "Move {name} up": { en: "Move {name} up", ja: "{name}を前へ" },
-  "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
   // 追加プラグインの有効・無効の設定（EnabledPluginsSetting.tsx）
   "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
+  "UI mapping changes": { en: "UI mapping changes", ja: "パーツポジションの変更" },
   "{id} v{version}": { en: "{id} v{version}", ja: "{id} v{version}" },
   "No added plugins": { en: "No plugins have been added", ja: "追加したプラグインはありません" },
   "⚠ An error occurred while drawing on this screen (it goes away when you reload)": {
@@ -47,6 +45,10 @@ export const SETTINGS_MESSAGES = defineMessages({
   "⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}": {
     en: "⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}",
     ja: "⚠ 動いていません: 依存先の {plugin} の版 v{version} が {range} に合いません",
+  },
+  "⚠ It could not be turned on. Tell its maker. Ask the AI for the reason": {
+    en: "⚠ It could not be turned on. Tell its maker. Ask the AI for the reason",
+    ja: "⚠ オンにできませんでした。作り手に伝えてください。理由は AI に聞いてください",
   },
   "⚠ Not working: its dependencies form a loop": {
     en: "⚠ Not working: its dependencies form a loop",
@@ -81,8 +83,52 @@ export const SETTINGS_MESSAGES = defineMessages({
   },
   "{count} more places": { en: "{count} more places", ja: "・ほか {count} か所" },
   Disable: { en: "Disable", ja: "無効にする" },
+  "Enable {plugin}?": { en: "Enable {plugin}?", ja: "{plugin} を有効にしますか" },
+  "This plugin runs with the same power as the matomezu screen. Enable only plugins you trust": {
+    en: "This plugin runs with the same power as the matomezu screen. Enable only plugins you trust",
+    ja: "このプラグインは matomezu の画面と同じ力で動きます。信頼できる物だけ有効にしてください",
+  },
+  "Enabling it reloads the screen": { en: "Enabling it reloads the screen", ja: "有効にすると画面を読み直します" },
+  Enable: { en: "Enable", ja: "有効にする" },
+  "Do not enable": { en: "Cancel", ja: "やめる" },
   "Could not check what will move": { en: "Could not check what will move", ja: "移る物を確かめられませんでした" },
+  "Uninstall from a plugin row": { en: "Uninstall", ja: "アンインストール" },
+  "Uninstall {plugin}?": { en: "Uninstall {plugin}?", ja: "{plugin} をアンインストールしますか" },
+  "{count} pages move to the unreadable folder": {
+    en: "{count} pages move to the unreadable folder",
+    ja: "ページ {count} 枚が読めない物のフォルダへ移ります",
+  },
+  "{count} items move to the unreadable folder": {
+    en: "{count} items move to the unreadable folder",
+    ja: "{count} 個の物が読めない物のフォルダへ移ります",
+  },
+  "Install and enable it again and they go back where they were": {
+    en: "Install and enable it again and they go back where they were",
+    ja: "入れ直して有効にすると、元の場所へ戻ります",
+  },
+  "{count} marks of this plugin are removed and do not come back when it is installed again": {
+    en: "{count} marks of this plugin are removed and do not come back when it is installed again",
+    ja: "このプラグインの印 {count} 件は消え、入れ直しても戻りません",
+  },
+  "Uninstalling it reloads the screen": { en: "Uninstalling it reloads the screen", ja: "画面を読み直します" },
+  Uninstall: { en: "Uninstall", ja: "アンインストールする" },
+  "Do not uninstall": { en: "Cancel", ja: "やめる" },
+  "Could not uninstall. Ask the AI for the reason": {
+    en: "Could not uninstall. Ask the AI for the reason",
+    ja: "アンインストールできませんでした。理由は AI に聞いてください",
+  },
   Plugins: { en: "Plugins", ja: "プラグイン" },
+  // パーツポジションの設定カテゴリ（ArrangementPane.tsx）
+  Arrangement: { en: "Arrangement", ja: "パーツポジション" },
+  "Only {plugin}'s": { en: "Only {plugin}'s", ja: "{plugin}の物だけ" },
+  "Show all places": { en: "Show all places", ja: "全部の区画を出す" },
+  "Show in Arrangement": { en: "Show in Arrangement", ja: "パーツポジションで見る" },
+  "Reset to default": { en: "Reset to default", ja: "既定に戻す" },
+  "Move {name} up": { en: "Move {name} up", ja: "{name}を前へ" },
+  "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
+  "Show {name} in its place": { en: "Show {name} in its place", ja: "{name}を出す" },
+  "(hidden)": { en: " (hidden)", ja: "（隠した）" },
+  "(cannot be hidden)": { en: " (cannot be hidden)", ja: "（隠せない）" },
   Language: { en: "Language", ja: "言語" },
   Skin: { en: "Skin", ja: "スキン" },
   "Shortcut keys": { en: "Shortcut keys", ja: "ショートカットキー" },

@@ -109,6 +109,7 @@ func TestSystemFoldersAreAddedAtStartAndWhenPluginsChange(t *testing.T) {
 	if _, err := again.LinkPlugin(dir); err != nil {
 		t.Fatal(err)
 	}
+	turnOn(t, again, "a")
 	now := documentsOf(t, again)
 	if len(now) != baseSystemFolders+1 || !slices.Equal(now[:baseSystemFolders], docs) || again.AIFolder("", "").Lineup[baseSystemFolders].Title != "Extra" {
 		t.Fatalf("after linking a plugin = %v %+v", now, again.AIFolder("", "").Lineup)
@@ -322,7 +323,7 @@ func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 	}
 }
 
-// AI の read_page は、リリースノートのページに、ビューと同じ日ごとの行を drawn で添える（目次は日付と数、item は行の id で 1 行）
+// AI の read_page は、リリースノートのページに、ビューと同じ日ごとの行を drawn で添える（目次は日と月ごとの数、item は行の id で 1 行）
 func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

@@ -64,7 +64,6 @@ type Engine struct {
 	keysOf        func(string, string) string
 	searchOf      func(string, string) string
 	parentsOf     func(string, string) string
-	unlisted      func(string, string) string
 	perform       func(string) string
 	readAI        func() string
 	check         func(string) string
@@ -76,6 +75,7 @@ type Engine struct {
 	visitorShown  func(string) string
 	notes         func(string) string
 	without       func(string, string) string
+	pluginsOff    func(string, string, bool) string
 	talk          func() string
 	metaRow       func(string) string
 	join          func() string
@@ -193,7 +193,6 @@ func New() (*Engine, error) {
 		{"matomezuKeysOf", &e.keysOf},
 		{"matomezuSearchTextsOf", &e.searchOf},
 		{"matomezuParentsOf", &e.parentsOf},
-		{"matomezuUnlistedOf", &e.unlisted},
 		{"matomezuPerform", &e.perform},
 		{"matomezuAiCatalog", &e.readAI},
 		{"matomezuCheckBooks", &e.check},
@@ -205,6 +204,7 @@ func New() (*Engine, error) {
 		{"matomezuVisitorShown", &e.visitorShown},
 		{"matomezuCheckAnnotations", &e.notes},
 		{"matomezuAnnotationsWithout", &e.without},
+		{"matomezuSettingsWithPluginsOff", &e.pluginsOff},
 		{"matomezuAiAnnotations", &e.forAI},
 		{"matomezuAiBriefs", &e.briefs},
 		{"matomezuAiPlaced", &e.placed},
@@ -305,13 +305,27 @@ func (e *Engine) Modules() plugin.Modules {
 }
 
 // UseFor は追加プラグインを動かして受け取り、ビルトインプラグインに足して組み直す。返すのはプラグインの id（bundles の順）。
-// settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインと alsoOff の物（依存先が足りない物）は、名乗りと文言だけで組む（無効のプラグイン。Disabled が id を返す）。nil なら全部有効。
+// settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインと alsoOff の物（依存先が足りない物）は、コードを動かさず id だけで組む（無効のプラグイン。Disabled が id を返す）。nil なら全部有効。
 // closures（追加プラグインの id から依存先の id。plugin.Closures）を渡すと、その物をビルトインプラグインと依存先だけで組めるかを先に確かめ、組めなければ E326（依存先に書いていない追加プラグインを名指している）。
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
 func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
 	defer e.lock(&err)()
+	off, err := e.offFor(bundles, settings, alsoOff)
+	if err != nil {
+		return nil, err
+	}
 	plugins := make([]any, 0, len(bundles))
 	for _, b := range bundles {
+		// 無効の物は、入口のコードを動かさない（ビルトインと同じ VM なので、動かせば無効の間も共通の物を書き換えられる）。名乗りは manifest から画面と常駐が出す
+		if slices.Contains(off, b.Manifest.ID) {
+			stand := e.vm.NewObject()
+			if err := stand.Set("id", b.Manifest.ID); err != nil {
+				return nil, err
+			}
+			plugins = append(plugins, stand)
+			ids = append(ids, b.Manifest.ID)
+			continue
+		}
 		// CommonJS の JS を module の中で動かし、default で出したものを受け取る
 		v, err := e.vm.RunScript(b.Dir, "(function(){var module={exports:{}};var exports=module.exports;\n"+b.Engine+"\n;return module.exports.default})()")
 		if err != nil {
@@ -371,6 +385,30 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 	return ids, nil
 }
 
+// offFor は、settings のとき無効で組む追加プラグインの id（利用者が有効にしていない物と alsoOff。settings が nil なら無し）。e.mu を持って呼ぶ
+func (e *Engine) offFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string) ([]string, error) {
+	if settings == nil {
+		return nil, nil
+	}
+	all := make([]string, len(bundles))
+	for i, b := range bundles {
+		all[i] = b.Manifest.ID
+	}
+	of, err := json.Marshal(all)
+	if err != nil {
+		return nil, err
+	}
+	res, err := e.disabledFor(goja.Undefined(), e.vm.ToValue(string(settings)), e.vm.ToValue(string(of)))
+	if err != nil {
+		return nil, err
+	}
+	var off []string
+	if err := json.Unmarshal([]byte(res.String()), &off); err != nil {
+		return nil, err
+	}
+	return append(off, alsoOff...), nil
+}
+
 // Warned は、今の組で定義の warning のあるプラグインの id
 func (e *Engine) Warned() []string {
 	e.mu.Lock()
@@ -416,6 +454,24 @@ func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []strin
 		return nil, err
 	}
 	return ids, nil
+}
+
+// SettingsWithPluginsOff は、利用者の設定 settings で追加プラグイン ids を無効に戻した設定（uninstalled なら、UI マッピングの差分からも ids の物を消す。
+// 変わらなければ nil。書くのは常駐）
+func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string, uninstalled bool) (out json.RawMessage, err error) {
+	if len(settings) == 0 {
+		settings = json.RawMessage("{}")
+	}
+	b, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	res := e.pluginsOff(string(settings), string(b), uninstalled)
+	if res == "null" {
+		return nil, nil
+	}
+	return json.RawMessage(res), nil
 }
 
 // Warnings は、最後に組み直したときの warning（止めるほどではない間違い。1 行ずつ）

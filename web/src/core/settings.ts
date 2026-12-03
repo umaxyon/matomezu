@@ -5,6 +5,7 @@ import type { CoreCatalog } from "./core-catalog"
 import type { SettingDef, SettingOwner, SettingRole } from "./def/setting"
 import type { Lang } from "./i18n/i18n"
 import { type KeyChanges, readKeyChanges } from "./keys"
+import { type MappingChanges, readMappingChanges, withoutPluginsIn } from "./ui-mapping-changes"
 
 export type Settings = Readonly<Record<string, unknown>>
 export const NO_SETTINGS: Settings = {}
@@ -71,6 +72,33 @@ export function disabledPluginsOf(
   const value = byRole(catalog, settings, "enabled-plugins")
   const enabled = new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [])
   return new Set(added.filter(id => !enabled.has(id)))
+}
+
+// 利用者の UI マッピングの差分: role が ui-mapping-changes の項目の値（形に合わない所は無いものとする。項目が無ければ空）
+export const uiMappingChangesOf = (catalog: CoreCatalog, settings: Settings): MappingChanges =>
+  readMappingChanges(byRole(catalog, settings, "ui-mapping-changes"))
+
+// 追加プラグイン ids を無効に戻した設定: role が enabled-plugins の項目の値から ids を外した物。uninstalled なら、role が ui-mapping-changes の項目の値からも
+// ids の持つスロット・メニューと、ids の物の id を消す（無効に戻すだけなら残す。有効に戻せばまた効く）。何も変わらなければ undefined。
+// 常駐が、入れ直した追加プラグイン（新しいコードは利用者がまだ許していない）・組めなかった追加プラグイン・アンインストールした追加プラグインに使う
+export function settingsWithPluginsOff(
+  catalog: CoreCatalog,
+  settings: Settings,
+  ids: readonly string[],
+  uninstalled = false,
+): Settings | undefined {
+  let out = settings
+  const enabled = catalog.roles.get("enabled-plugins")
+  const value = enabled ? userSetting(catalog, settings, enabled.id) : undefined
+  if (enabled && Array.isArray(value) && value.some(v => ids.includes(v)))
+    out = { ...out, [enabled.id]: value.filter(v => !ids.includes(v)) }
+  const mapping = catalog.roles.get("ui-mapping-changes")
+  if (uninstalled && mapping) {
+    const changes = uiMappingChangesOf(catalog, settings)
+    const kept = withoutPluginsIn(changes, ids)
+    if (JSON.stringify(kept) !== JSON.stringify(changes)) out = { ...out, [mapping.id]: kept }
+  }
+  return out === settings ? undefined : out
 }
 
 // ほかのホストとつなぐか: role が connect-hosts の項目の値が true（項目が無ければつながない）

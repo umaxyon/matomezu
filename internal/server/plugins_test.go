@@ -36,6 +36,7 @@ func TestPluginsGivenAtTheStartAreInTheFirstChecks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			b.Installed = true // 立つたびに無効に戻さない物
 			added = append(added, b)
 		}
 		h, err := NewHub(store, eng, added...)
