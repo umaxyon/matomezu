@@ -113,6 +113,7 @@ import {
   PAGE_CREATE,
   PAGE_CREATE_OVER,
   SHOW_UNREADABLE_FOLDER,
+  SHOWN_UNDER_CHECK,
   TICKETS_HISTORY,
   TRASH_EMPTY,
   UNREADABLE_NOTICE_CLOSED,
@@ -398,7 +399,12 @@ export {
   parseHtml,
   visibleTextOf,
 } from "./html"
-export { type BackyardBookEdit, MY_WORKDESK, withBackyardBook } from "./library"
+export {
+  type BackyardBookEdit,
+  MY_WORKDESK,
+  shownBackyardsOf,
+  withBackyardBook,
+} from "./library"
 export { PAPER_IDS } from "./looks"
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
@@ -799,6 +805,7 @@ export const BASE = defineBuiltin(
       THEME_TEXT_COLORS_CHECK,
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
+      SHOWN_UNDER_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],

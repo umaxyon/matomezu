@@ -44,7 +44,7 @@ export function FoundView({
   // 言葉を変えた（作り直した）・検索をやめたら外す
   // biome-ignore lint/correctness/useExhaustiveDependencies: 外すのは作り直したときと閉じたときだけ
   useEffect(() => () => resetOpens(), [])
-  const rows = useLibraryRows(`found:${query}`, (s, naming) => foundRowsOf(s, query, naming))
+  const rows = useLibraryRows(`found:${query}`, (s, naming, shown) => foundRowsOf(s, query, naming, shown))
   const workRows = useLibraryRows(`history:${query}`, (s, naming) =>
     workHistoryFoundOf(
       catalog,

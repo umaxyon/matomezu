@@ -177,6 +177,9 @@ export const ERRORS = {
   E423: "this window cannot read the file {path} of the plugin {plugin}",
   E424: "could not read the file {path} of the plugin {plugin}: {status}",
   E425: "pageType {id}: annotations.texts names {field}, which is not a string field in its fields",
+  E426: "backyard {id}: shownUnder is {folder}, which is not a system folder of the same plugin",
+  E427: "backyard {id}: shownUnder is {folder}, which backyard {other} names too",
+  E428: "backyard {id}: shownUnder is {folder}, but the backyard is not shownToVisitors (visitors would see an empty folder)",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

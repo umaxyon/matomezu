@@ -179,8 +179,8 @@ type Hub struct {
 	acts           int64             // 行ったアクションの数（changed の知らせの act の後ろ。1 回の Perform に 1 つの印）
 	actPrefix      string            // changed の知らせの act の前（起動ごとに違う値。起動し直しても、前の act と重ならない）
 	aiEditTickets  []AIEditTicket    // AI 編集チケットの全部（古い順。ai_edit_tickets.go）
-	// 今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語。read_folder の名前。起動したときとプラグインが変わったときに読み直す）
-	systemFolderTitles map[string]string
+	// 今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語）と中に映すバックヤードの行（read_folder の名前と中身。起動したときとプラグインが変わったときに読み直す）
+	systemFolders map[string]engine.SystemFolder
 	// AI ごとの部品が、それを動かす matomezu より新しいと AI に伝えたセッション → 伝えた食い違い（part_mismatch.go）
 	partMismatchTold map[string]string
 }
@@ -270,7 +270,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	if err := h.loadVisitorShown(); err != nil {
 		return nil, err
 	}
-	h.loadSystemFolderTitles()
+	h.loadSystemFolders()
 	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）。初めての起動のアクションは、整えた書庫で行う
 	h.settleLibrary(true)
 	h.runOnceActions()

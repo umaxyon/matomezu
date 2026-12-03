@@ -1,5 +1,6 @@
 // リリースノートのビュー: ページのブックの在るバックヤードの持ち主が答える行（lines.ts）を、日付（利用者の暦の日）の新しい順に縦に並べる。
-// 日の中は、まとまりの無い行を先に、続けてまとまり（ストーリー）の名前の下に字下げして並べる。行の頭に半券を描き、行を押すとそのレコード（チケット）を開く
+// 日の中は、まとまりの無い行を先に、続けてまとまり（ストーリー）の名前の下に字下げして並べる。行の頭に半券を描き、行を押すとそのレコード（チケット）を開く。
+// 行にはそのレコードの id でアンカーを付ける（鳥の道具で行を指して AI に伝えられる）
 import { useMemo } from "react"
 import { NO_BOOK } from "../../../../plugin-api"
 import {
@@ -10,7 +11,7 @@ import {
   useRecordReader,
   useShownBook,
 } from "../../../../plugin-api/ui"
-import { EmojiText, NO_RECORD_PARENT, RecordOpenButton } from "../../../base/ui"
+import { EmojiText, NO_RECORD_PARENT, RecordOpenButton, useAnchorRef } from "../../../base/ui"
 import { kit } from "../kit"
 import { daysOf, notesSourceOf, type ReleaseNoteLine } from "../lines"
 import { TicketStubIcon } from "../type-icon"
@@ -65,8 +66,9 @@ export function ReleaseNotesView() {
 }
 
 function Line({ line }: { line: ReleaseNoteLine }) {
+  const anchor = useAnchorRef()
   return (
-    <li>
+    <li ref={anchor(line.record.id)}>
       <RecordOpenButton
         to={{ kind: line.record.subject, id: line.record.id, of: NO_RECORD_PARENT }}
         className={styles.line}
