@@ -40,8 +40,8 @@ import { SCRAP, SCRAP_REMOVE, type Scrap, scrapSize, scrapToPlace } from "./scra
 import { usePageLabel } from "./use-page-label"
 
 // ダイアログの中の絵の大きさの上限（px）
-const PREVIEW_W = 560
-const PREVIEW_H = 400
+const LOOK_W = 560
+const LOOK_H = 400
 
 export function ScrapLookDialog({ args, onClose }: DialogProps<ScrapLookArgs>) {
   const found = useRecord(SCRAP.id, args.record)
@@ -56,7 +56,7 @@ export function ScrapLookDialog({ args, onClose }: DialogProps<ScrapLookArgs>) {
 // スクラップ scrap の絵を、上限に収まる倍率で描く（中を押せば onGrab）
 function Picture({ scrap, onGrab }: { scrap: Scrap; onGrab?: (e: React.PointerEvent) => void }) {
   const size = scrapSize(scrap)
-  const fit = Math.min(1, PREVIEW_W / size.w, PREVIEW_H / size.h)
+  const fit = Math.min(1, LOOK_W / size.w, LOOK_H / size.h)
   return (
     <div className={styles.stage}>
       <span
@@ -140,7 +140,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
   return (
     <Dialog
       title={label}
-      width={PREVIEW_W + 48}
+      width={LOOK_W + 48}
       onClose={cancel}
       aside={
         grows ? (
@@ -193,7 +193,7 @@ function LookDialog({ record, scrap, onClose }: { record: string; scrap: Scrap |
   return (
     <Dialog
       title={label}
-      width={PREVIEW_W + 48}
+      width={LOOK_W + 48}
       onClose={onClose}
       actions={
         <>
