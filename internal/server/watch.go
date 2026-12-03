@@ -107,6 +107,15 @@ type wakeItem struct {
 	lentPointer bool         // 貸したのが「届いた」だけの知らせか
 	notBefore   time.Time    // 失敗のあと、次に流せる時点
 	awaited     []awaitedRef // 送り先の AI の応えを待つ物の知らせの、知らせた時のアノテーション（wake_awaiting.go）
+	// ここから下は、AI 間メッセージ（と、それに付く承認・キャンセルの知らせ）の、送り手と送り先を引く値（leavers.go）
+	envelope string // 封筒の id
+	from     string // 同じホストの AI が送り手なら、その参加者の id
+	fromRoom string // 送り手のワークルームの名前（送り手が利用者なら空）
+	toRoom   string // 送り先のワークルームの名前
+	gist     string // 本文の頭（gistOf。送り手に捨てた事を知らせるときに、どの 1 通かを示す）
+	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
+	// undelivered は、送り手のホストが届かなかった結果の先を行う 1 通か（捨てた事は承認待ちの片付けが知らせる。pending_message.go）
+	undelivered bool
 }
 
 // WakeOut は、通り道に流す知らせ 1 つ
@@ -129,6 +138,7 @@ const (
 	wakeMessageApproved  = "message-approved"  // 承認待ちの AI 間メッセージを利用者が承認した（送り先の参加者に、利用者の頼みとして。pending_message.go）
 	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と送り先の参加者に。pending_message.go）
 	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
+	wakeDropped          = "dropped"           // 送り手の AI へ: 送った AI 間メッセージを、受け取られる前に捨てた（leavers.go）
 )
 
 // asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行と、利用者が画面で押した頼みの行）
@@ -396,8 +406,11 @@ func (h *Hub) enqueueWake(it wakeItem) {
 	h.wakeSeq++
 	it.seq = h.wakeSeq
 	q := append(h.wakeQueue[it.participant], it)
-	if len(q) > wakeQueueMax {
-		q = q[len(q)-wakeQueueMax:]
+	if over := len(q) - wakeQueueMax; over > 0 {
+		for _, gone := range q[:over] {
+			h.tellDroppedHeld(gone, dropOverflow)
+		}
+		q = q[over:]
 	}
 	h.wakeQueue[it.participant] = q
 	n := h.participantNotes[it.participant]
