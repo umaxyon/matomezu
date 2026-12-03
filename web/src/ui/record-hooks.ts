@@ -4,8 +4,8 @@ import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { SubjectId } from "../core/catalog"
 import type { RecordOf } from "../core/def/action"
-import { backyardEntryOf } from "../core/entries"
-import type { BackyardEntry } from "../core/folders"
+import { backyardBookOf, backyardEntryOf } from "../core/entries"
+import type { BackyardEntry, WorkKey } from "../core/folders"
 import { type Condition, type ConditionOf, inOrder, type Order, type OrderOf, unknownKey } from "../core/record-keys"
 import { find, type RecordReader, readerOf, sourceOf } from "../core/record-source"
 import { NO_RECORD } from "../core/records"
@@ -57,6 +57,12 @@ export const NO_BACKYARD_ENTRY = "none"
 // ブック book がバックヤードに直に在れば、そのバックヤードの印と workKey（無ければ NO_BACKYARD_ENTRY）
 export function useBackyardEntry(book: string): BackyardEntry | typeof NO_BACKYARD_ENTRY {
   return useMatomezuState(useShallow(s => backyardEntryOf(s.folders, book) ?? NO_BACKYARD_ENTRY))
+}
+
+// バックヤードの印 backyard の、workKey のブックの id（まだ無ければ NO_BACKYARD_BOOK）
+export const NO_BACKYARD_BOOK = "none"
+export function useBackyardBook(backyard: string, workKey: WorkKey): string | typeof NO_BACKYARD_BOOK {
+  return useMatomezuState(s => backyardBookOf(s, backyard, workKey) ?? NO_BACKYARD_BOOK)
 }
 
 // 種類 subjects のレコードを読む読み口（窓に在るレコードから。ほかの種類は none と空）
