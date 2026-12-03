@@ -8,6 +8,7 @@ import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { CornersProvider } from "../corner-status/corner"
 import { AnchorsProvider } from "../stand/anchors"
 import { SCREEN_LAYERS } from "./slots"
+import styles from "./ToolScreenLayers.module.css"
 
 // 開いたスクリーン screen を描く ScreenView に渡す around（道具を使わなければ undefined。screen が同じ間は同じコンポーネント）。
 // closed は、もう閉じたスクリーンを描き続けるときの閉じたときの値（閉じても包みを外さず、中身を描き直さない）
@@ -27,7 +28,9 @@ export function useToolScreenAround(
           <AnchorsProvider place={{ stage: NO_STAGE, screen }}>
             <CornersProvider>
               {children}
-              <Slot name={SCREEN_LAYERS} props={{}} />
+              <div className={styles.layers}>
+                <Slot name={SCREEN_LAYERS} props={{}} />
+              </div>
             </CornersProvider>
           </AnchorsProvider>
         )

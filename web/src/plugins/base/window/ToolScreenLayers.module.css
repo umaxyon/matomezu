@@ -1,0 +1,7 @@
+/* スクリーンのレイヤー（鳥の道具・スタンドなど）を、スクリーンの中身の上に重ねる箱。中身の物が持つ重なりの順（z-index）より上に置く。押すのは中の物だけが受ける */
+.layers {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
