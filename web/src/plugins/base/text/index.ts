@@ -16,6 +16,7 @@ export {
   blocksLabel,
   blocksLayout,
   blocksPlaceWidth,
+  blocksText,
   blockWidthAfter,
   type LaidBlock,
 } from "./blocks"
@@ -32,6 +33,7 @@ export {
   captionBodyHeight,
   captionBodyLabel,
   captionBodyLayout,
+  captionBodyText,
   FULL_WIDTH,
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
@@ -43,6 +45,7 @@ export {
   NEWLINE_MARK,
   parseRich,
   plainOf,
+  plainText,
   type RichLine,
   type Run,
   richWidth,
@@ -51,6 +54,7 @@ export {
   textColorRef,
   wrapRich,
 } from "./rich"
+export { shapesText } from "./shape-text"
 export type { Font, Weight } from "./text"
 export { clampLines, textWidth, wrap } from "./text"
 export {
