@@ -36,21 +36,21 @@ export function pagePlacedForAi(of: Assembled, page: string): string {
 // ホストへ渡す形: 答えないページは null
 const forGo = (placed: readonly AiPlaced[] | typeof NO_AI_PLACED) => (placed === NO_AI_PLACED ? null : placed)
 
-// ページの在る所: ページを持つブックの id（ブックの外のページなら空）と、書庫のバックヤードの行（JSON の並び）。ビューが描く物（drawn）を引くのに使う
-export interface PagePlace {
+// ページの在る所: ページを持つブックの id（ブックの外のページなら空）と、そのブックが直に在るバックヤードの行（JSON の並び。無ければ空）。ビューが描く物（drawn）を引くのに使う
+export interface PageWhere {
   book: string
   backyards: string
 }
 
 // 在る所 at のページ body の、ビューが描く物（base の aiDrawnOfPage。答えなければ NO_AI_DRAWN）。レコードは常駐の読み口から読む
-function drawnAt(of: Assembled, body: { type?: unknown }, at: PagePlace): AiDrawn | typeof NO_AI_DRAWN {
+function drawnAt(of: Assembled, body: { type?: unknown }, at: PageWhere): AiDrawn | typeof NO_AI_DRAWN {
   if (at.book === "" || typeof body.type !== "string") return NO_AI_DRAWN
   const { folders } = rowsLibraryOf(JSON.parse(at.backyards) as unknown[], {})
   return aiDrawnOfPage(of.catalog.core, hostSourceOrEmpty(), folders, at.book, { type: body.type })
 }
 
 // engine.ts の matomezuAiPage の中身: 背景を名前だけにし、ビューが描く物があれば drawn に置いたページ
-export function pageForAi(of: Assembled, page: string, at: PagePlace): string {
+export function pageForAi(of: Assembled, page: string, at: PageWhere): string {
   const shown = withoutSlide(of, page)
   const body = JSON.parse(shown) as { type?: unknown }
   const drawn = drawnAt(of, body, at)
@@ -73,19 +73,24 @@ function withoutSlide(of: Assembled, page: string): string {
   return JSON.stringify({ ...rest, background: { texts } })
 }
 
-// engine.ts の matomezuAiPageOutline の中身: AI に見せるページ（pageForAi。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま
-export function pageOutlineForAi(of: Assembled, page: string, at: PagePlace): string {
+// engine.ts の matomezuAiPageOutline の中身: AI に見せるページ（pageForAi。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にし、ビューが描く物があれば drawn にその目次を置いた物。ほかの項目はそのまま
+export function pageOutlineForAi(of: Assembled, page: string, at: PageWhere): string {
   const shown = withoutSlide(of, page)
   const body = JSON.parse(shown) as ItemPage
   const drawn = drawnAt(of, body, at)
-  if (drawn !== NO_AI_DRAWN) return JSON.stringify({ ...body, drawn: drawn.outline })
-  if (!("items" in body)) return shown
-  const items = pageItemsOf(body).map(i => ({ id: i.id, item: i.item, size: [...JSON.stringify(i)].length }))
-  return JSON.stringify({ ...body, items })
+  const outlined =
+    "items" in body
+      ? {
+          ...body,
+          items: pageItemsOf(body).map(i => ({ id: i.id, item: i.item, size: [...JSON.stringify(i)].length })),
+        }
+      : body
+  if (drawn !== NO_AI_DRAWN) return JSON.stringify({ ...outlined, drawn: drawn.outline })
+  return "items" in body ? JSON.stringify(outlined) : shown
 }
 
 // engine.ts の matomezuAiItem の中身: ページの中の物か、ビューが描く物の 1 つ（drawn の items）
-export function itemForAi(of: Assembled, page: string, id: string, at: PagePlace): string {
+export function itemForAi(of: Assembled, page: string, id: string, at: PageWhere): string {
   const body = JSON.parse(page) as ItemPage
   const drawn = drawnAt(of, body, at)
   const one = drawn === NO_AI_DRAWN ? undefined : drawn.items.get(id)

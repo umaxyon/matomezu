@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
 import { pagesOf } from "../../web/src/core/book"
+import { itemForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
 import { blocksOf } from "../boxes"
 import {
   DIR,
@@ -15,6 +16,7 @@ import {
   testPage,
   withSlide,
 } from "../lineup"
+import { CORE_CATALOG } from "../support"
 
 const engine = globalThis as unknown as {
   matomezuAiPlaced(book: string): string
@@ -81,4 +83,36 @@ test("背景を持つタイプのページは、背景の形を見せず、そ�
   expect(drawing.background).toEqual({ texts: ["社外秘"] })
   const slide = JSON.stringify(withSlide(testPage(SLIDE, "s1"), [text("t2")]))
   expect(engine.matomezuAiPage(slide, "", "[]")).toBe(slide)
+})
+
+test("items とビューが描く物（aiDrawn）を両方持つタイプの目次は、items も drawn も目次にする。item は描く物の id でも引ける", () => {
+  const drawing = CORE_CATALOG.pageTypes.get("@matomezu/drawing:drawing")
+  if (!drawing) throw new Error("no drawing type")
+  const aiDrawn = {
+    readsOf: () => [],
+    drawnOf: () => ({ all: ["全部"], outline: ["目次"], items: new Map([["d1", "1 つ"]]) }),
+  }
+  const core = {
+    ...CORE_CATALOG,
+    pageTypes: new Map([...CORE_CATALOG.pageTypes, [drawing.id, { ...drawing, aiDrawn }]]),
+  }
+  const of = { catalog: { core } } as never
+  const yard = {
+    folderRole: "backyard",
+    id: "y",
+    backyard: "x:y",
+    lineup: [{ kind: "book", id: "b1", workKey: { subject: "s", id: "1" } }],
+  }
+  const at = { book: "b1", backyards: JSON.stringify([yard]) }
+  const page = JSON.stringify({
+    id: "p1",
+    type: drawing.id,
+    items: [{ id: "i1", item: "@matomezu/drawing:box", x: 0, y: 0 }],
+  })
+  const outlined = JSON.parse(pageOutlineForAi(of, page, at))
+  expect(outlined.items).toEqual([{ id: "i1", item: "@matomezu/drawing:box", size: expect.any(Number) }])
+  expect(outlined.drawn).toEqual(["目次"])
+  expect(JSON.parse(itemForAi(of, page, "d1", at))).toEqual({ item: "1 つ", ids: ["d1"] })
+  // バックヤードに無いブックのページには置かない
+  expect(JSON.parse(pageOutlineForAi(of, page, { book: "b2", backyards: "[]" })).drawn).toBeUndefined()
 })

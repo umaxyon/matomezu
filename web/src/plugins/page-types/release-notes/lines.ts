@@ -31,7 +31,7 @@ declare module "../../../core/catalog" {
 }
 
 // 機能台帳 catalog で、バックヤード backyard のブックの行を答える物（無ければ undefined）
-export const notesSourceOf = (catalog: CoreCatalog, backyard: string): ReleaseNotesSource | undefined =>
+const notesSourceOf = (catalog: CoreCatalog, backyard: string): ReleaseNotesSource | undefined =>
   catalog.backyards.get(backyard)?.[NOTES]
 
 // 1 日の行のまとまり: 日付（YYYY-MM-DD）と、まとまりの無い行・まとまりごとの行

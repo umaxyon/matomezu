@@ -105,16 +105,40 @@ func (h *Hub) AIBriefs() (map[string]map[string]map[string]string, error) {
 	return out, nil
 }
 
-// pagePlace は、ブック book（ブックの外のページなら空）のページの在る所（engine.PagePlace。ビューが描く物を引くのに、バックヤードの行とレコードの読み口を添える）
-func (h *Hub) pagePlace(book string) engine.PagePlace {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return engine.PagePlace{Book: book, Backyards: h.backyardRows(), Src: recordSource{h}}
+// pageWhereHeld は、ブック book（ブックの外のページなら空）のページの在る所（engine.PageWhere。ビューが描く物を引くのに、
+// book がバックヤードに直に在ればそのバックヤードの行と、レコードの読み口を添える。h.mu を持って呼び、engine を呼ぶ間も持つ）
+func (h *Hub) pageWhereHeld(book string) engine.PageWhere {
+	rows := []json.RawMessage{}
+	if f, ok := h.folders[h.places[book]]; book != "" && ok && f.role == storage.RoleBackyard {
+		rows = append(rows, f.body)
+	}
+	return engine.PageWhere{Book: book, Backyards: rows, Src: recordSource{h}}
 }
 
 // AIPage は、ブック book（ブックの外のページなら空）の、AI に見せるページ（engine.AIPage。背景の図形の情報は見せず、ビューが描く物を drawn に置く）
 func (h *Hub) AIPage(page json.RawMessage, book string) (json.RawMessage, error) {
-	return h.engine.AIPage(page, h.pagePlace(book))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.engine.AIPage(page, h.pageWhereHeld(book))
+}
+
+// AIPageSizes は、ブック book のページの、AI の read_page が返す形の文字数を数える関数（read_book の目次の size。
+// バックヤードに直に在るブックだけ、ビューが描く物を足した形で数える。ほかは渡したページの文字数）
+func (h *Hub) AIPageSizes(book string) func(page json.RawMessage) int {
+	plain := func(page json.RawMessage) int { return len([]rune(string(page))) }
+	h.mu.Lock()
+	f, ok := h.folders[h.places[book]]
+	h.mu.Unlock()
+	if !ok || f.role != storage.RoleBackyard {
+		return plain
+	}
+	return func(page json.RawMessage) int {
+		shown, err := h.AIPage(page, book)
+		if err != nil {
+			return plain(page)
+		}
+		return plain(shown)
+	}
 }
 
 // AIBook は、AI に見せるブック id（本文 book）: 並びの全部のページ（バインダの中も）を AIPage に通す（読めない形のブックは、渡したまま返す）
@@ -123,7 +147,9 @@ func (h *Hub) AIBook(id string, book json.RawMessage) (json.RawMessage, error) {
 	if lineup == nil {
 		return book, nil
 	}
-	at := h.pagePlace(id)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	at := h.pageWhereHeld(id)
 	shown, err := mapLineup(lineup, func(page json.RawMessage) (json.RawMessage, error) { return h.engine.AIPage(page, at) }, nil)
 	if err != nil {
 		return nil, err
@@ -192,8 +218,8 @@ func (o Options) annotationsOf(entry string) ([]json.RawMessage, error) {
 	return []json.RawMessage{}, nil
 }
 
-// bookOfEntry は、ステージエントリ entry がブックならその id（ブックの外のページ・バインダなら空）
-func bookOfEntry(entry stageEntry) string {
+// bookIDOf は、ステージエントリ entry がブックならその id（ブックの外のページ・バインダなら空）
+func bookIDOf(entry stageEntry) string {
 	if entry.Kind == storage.KindBook {
 		return entry.ID
 	}
@@ -218,7 +244,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	}
 	onPage := pick(list, func(a aiAnnotation) bool { return a.Page != nil && *a.Page == want })
 	if r.URL.Query().Get("outline") != "" {
-		outlined, err := o.Hub.AIPageOutline(page, bookOfEntry(entry))
+		outlined, err := o.Hub.AIPageOutline(page, bookIDOf(entry))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -232,7 +258,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if item := r.URL.Query().Get("item"); item != "" {
-		found, ids, ok, err := o.Hub.AIItem(page, item, bookOfEntry(entry))
+		found, ids, ok, err := o.Hub.AIItem(page, item, bookIDOf(entry))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -256,7 +282,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem, "placed": inside})
 		return
 	}
-	shown, err := o.Hub.AIPage(page, bookOfEntry(entry))
+	shown, err := o.Hub.AIPage(page, bookIDOf(entry))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

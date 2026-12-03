@@ -2,7 +2,6 @@
 // 日の中は、まとまりの無い行を先に、続けてまとまり（ストーリー）の名前の下に字下げして並べる。行の頭に半券を描き、行を押すとそのレコード（チケット）を開く。
 // 行にはそのレコードの id でアンカーを付ける
 import { useMemo } from "react"
-import { NO_BOOK } from "../../../../plugin-api"
 import {
   NO_BACKYARD_ENTRY,
   useBackyardEntry,
@@ -21,7 +20,7 @@ const NO_READS: readonly string[] = []
 
 export function ReleaseNotesView() {
   const book = useShownBook()
-  const entry = useBackyardEntry(book === NO_BOOK ? "" : book.id)
+  const entry = useBackyardEntry(book)
   const catalog = useCoreCatalog()
   const read = useRecordReader(entry === NO_BACKYARD_ENTRY ? NO_READS : notesReadsOf(catalog, entry))
   const t = useMessages(kit)

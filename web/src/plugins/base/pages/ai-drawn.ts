@@ -27,7 +27,7 @@ declare module "../../../core/catalog" {
 }
 
 // ページの JSON で、描く物を置く名前
-export const AI_DRAWN_FIELD = "drawn"
+const AI_DRAWN_FIELD = "drawn"
 
 // 描く物を答えない（タイプが aiDrawn を持たない・ページのブックがバックヤードに直に無い）
 export const NO_AI_DRAWN = "none"
