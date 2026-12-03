@@ -31,7 +31,7 @@ export function useUnfinishedText(
       ? { key, saved, text: kept ? kept.text : saved, base: saved }
       : { key, saved, text: held.text, base: held.base }
   }
-  const [state, setState] = useState(start)
+  const [state, setHeld] = useState(start)
   let now = state
   if (now.key !== key) now = start()
   if (kept && kept.text !== now.text) now = { ...now, text: kept.text }
@@ -39,7 +39,7 @@ export function useUnfinishedText(
     const writing = now.text !== now.saved
     now = writing || kept ? { ...now, saved } : { ...now, saved, text: saved, base: saved }
   }
-  if (now !== state) setState(now)
+  if (now !== state) setHeld(now)
   const latest = useRef(now)
   latest.current = now
 
@@ -51,7 +51,7 @@ export function useUnfinishedText(
     const was = latest.current
     const next = { ...was, text, base: was.text === was.saved ? was.saved : was.base }
     latest.current = next
-    setState(next)
+    setHeld(next)
     hold(next)
     kept?.setText(text)
   }
@@ -63,7 +63,7 @@ export function useUnfinishedText(
     if (held !== NO_UNFINISHED && h.text === h.saved) {
       const next = { ...h, text: held.text, base: held.base }
       latest.current = next
-      setState(next)
+      setHeld(next)
       kept?.setText(held.text)
     }
     hold(latest.current)
