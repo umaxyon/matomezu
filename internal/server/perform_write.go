@@ -137,6 +137,9 @@ func (h *Hub) planWrites(out engine.Output, by, act, at string) (*writePlan, err
 	for page, body := range out.Annotations {
 		plan.batch.Annotations = append(plan.batch.Annotations, storage.PageBody{Page: page, Body: body})
 	}
+	for _, c := range out.RecordNotes {
+		plan.batch.RecordNotes = append(plan.batch.RecordNotes, storage.RecordBody{Subject: c.Subject, Record: c.ID, Body: c.Annotations})
+	}
 	// AI 編集チケットの変え方は順に当てる（同じブックの物は前の結果に重ねる。Key は、変え方を返したアクションの対象の種類の中で見分ける）。消えたブックを指す物は飛ばす
 	for _, c := range out.AIEditTickets {
 		if !has[c.Book] {
@@ -253,6 +256,15 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	annotations := map[string]json.RawMessage{}
 	for page, body := range out.Annotations {
 		annotations[page] = h.holdAnnotations(page, body)
+	}
+	for _, c := range out.RecordNotes {
+		key := storage.RecordKey{Subject: c.Subject, Record: c.ID}
+		var list []json.RawMessage
+		if json.Unmarshal(c.Annotations, &list) == nil && len(list) == 0 {
+			delete(h.recordNotes, key)
+		} else {
+			h.recordNotes[key] = c.Annotations
+		}
 	}
 	// 知らせに添える読めないブックが、この書き込みを確かめた後の物になるよう、完全に消したブックを忘れ、確かめてから知らせる
 	for _, id := range plan.removed {

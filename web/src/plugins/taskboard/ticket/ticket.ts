@@ -52,6 +52,8 @@ export const TICKET = kit.defineSubject({
   aiDescription:
     "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. story is the id of the story of the project the ticket belongs to (left out: no story; a story that is not there any more reads as no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) is left out of the list by default: the list says how many it left out. A ticket's line in the list ends with the names of its lane (unsorted for no lane; the id for a lane named unsorted) and its tags.",
   record: TICKET_RECORD,
+  // 伝言などは、チケットそれ自身に付く
+  annotations: { anchors: t => [t.id] },
   // 先頭は属するプロジェクト（横断検索の当たりが開く先）。ストーリーはその次
   refers: t => [{ subject: PROJECT.id, id: t.project }, ...(t.story ? [{ subject: STORY.id, id: t.story }] : [])],
   // プロジェクトのチケットを、レーンと担当の有無で探す（完了のレーンの確かめなど。担当の人数 assigned は、いない 0）。

@@ -359,6 +359,11 @@ func (s recordSource) Annotations() map[string]json.RawMessage {
 	return maps.Clone(s.h.annotations)
 }
 
+// RecordAnnotations は、レコード 1 件のアノテーション（h.mu を持って呼ばれる）
+func (s recordSource) RecordAnnotations(subject, id string) json.RawMessage {
+	return s.h.recordNotes[storage.RecordKey{Subject: subject, Record: id}]
+}
+
 // sourceCond は engine.js が渡す条件 1 つ（{key, eq}・{key, lt}・{key, gt}・{key, is}）
 type sourceCond struct {
 	Key string `json:"key"`

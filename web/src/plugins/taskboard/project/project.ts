@@ -143,6 +143,8 @@ export const PROJECT = kit.defineSubject({
     prefix: { type: "text", of: p => prefixKey(p.prefix) },
     storyPrefix: { type: "text", of: p => prefixKey(p.storyPrefix) },
   },
+  // 伝言などは、プロジェクトのレーンに付く（消したレーンの物は外れる）
+  annotations: { anchors: p => p.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])) },
   aiBrief: p => `${p.prefix} ${p.name}`,
   aiListed: { when: p => !p.closed, unlisted: "closed projects" },
   // チケットプレフィクスが変わったら、このプロジェクトのチケットの番号の見せ方が変わる（チケットのプロジェクトと番号は変わらないので、番号の見せ方が変わるのはここだけ。

@@ -10,6 +10,7 @@ import { withChanges } from "./folders-changes"
 import { type HistoryStep, type RowChange, rowChangesOf } from "./history"
 import { applyPatch, patchOf } from "./patch"
 import { type PerformedIn, performIn, type World } from "./perform-world"
+import type { RecordAnnotationsChange, RecordAnnotationsOf } from "./record-annotation"
 import { overlaid, sourceOf } from "./record-source"
 import { type Counters, REMOVED, type RecordChange, withCounters, withRecords } from "./records"
 import { sameData } from "./same"
@@ -191,6 +192,7 @@ export type PerformedBulk<R = never> =
       library?: LibraryRows
       settings?: Settings
       annotations?: Annotations
+      recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの、最後の並び（レコード 1 件に 1 つ）
       records?: readonly RecordChange[]
       counters?: Counters
       aiEditTickets?: readonly BulkTicketChange[]
@@ -213,6 +215,12 @@ const allAnnotationsOf =
   () =>
     withAnnotations(all(), changed)
 
+// レコードのアノテーションの読み口 of に、バルクの中で変えたレコードの並び changed を重ねた読み口
+const recordAnnotationsOver =
+  (of: RecordAnnotationsOf, changed: ReadonlyMap<string, RecordAnnotationsChange>): RecordAnnotationsOf =>
+  (subject, id) =>
+    changed.get(`${subject}\n${id}`)?.annotations ?? of(subject, id)
+
 // アクション 1 つを行った後に、そのアクションを断るかを問う所（常駐の編集ロックなど。before と after はそのアクションの前と後の世界）
 export type BulkCheck<R> = (i: number, before: World, after: World, done: Done) => R | undefined
 
@@ -232,6 +240,7 @@ export function performBulk<R extends { ok: false } = never>(
   let folders: Record<string, TableChanges["folders"][string]> = {}
   let settings: Settings | undefined
   let annotations: Annotations | undefined
+  const recordNotes = new Map<string, RecordAnnotationsChange>() // バルクの中で変えたレコードのアノテーション（種類と id → 最後の並び）
   let records: RecordChange[] = []
   let counters: Counters | undefined
   const tickets: BulkTicketChange[] = []
@@ -253,6 +262,9 @@ export function performBulk<R extends { ok: false } = never>(
         ...now,
         source: overlaid(ctx.catalog, base, written),
         ...(world.allAnnotations ? { allAnnotations: allAnnotationsOf(world.allAnnotations, annotations) } : {}),
+        ...(world.recordAnnotations
+          ? { recordAnnotations: recordAnnotationsOver(world.recordAnnotations, recordNotes) }
+          : {}),
       },
       step.action,
       resolved.args,
@@ -293,6 +305,7 @@ export function performBulk<R extends { ok: false } = never>(
     }
     if (done.settings) settings = done.settings
     if (done.annotations) annotations = { ...annotations, ...done.annotations }
+    for (const c of done.recordAnnotations ?? []) recordNotes.set(`${c.subject}\n${c.id}`, c)
     if (done.records) {
       for (const c of done.records)
         written = { ...written, [c.subject]: { ...(written[c.subject] ?? {}), [c.id]: c.record } }
@@ -343,6 +356,7 @@ export function performBulk<R extends { ok: false } = never>(
     ...(Object.keys(library.pages).length + Object.keys(library.folders).length > 0 ? { library } : {}),
     ...(settings ? { settings } : {}),
     ...(annotations ? { annotations } : {}),
+    ...(recordNotes.size > 0 ? { recordAnnotations: [...recordNotes.values()] } : {}),
     ...(keptRecords.length > 0 ? { records: keptRecords } : {}),
     ...(counters ? { counters } : {}),
     ...(tickets.length > 0 ? { aiEditTickets: tickets } : {}),

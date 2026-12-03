@@ -125,6 +125,7 @@ type Output struct {
 	FollowOnly    []string                    `json:"followOnly,omitempty"`   // そのうち、アクションが自分では変えなかった物の id（AI 編集チケットの見られていない物に入れない）
 	Settings      json.RawMessage             `json:"settings,omitempty"`
 	Annotations   map[string]json.RawMessage  `json:"annotations,omitempty"`
+	RecordNotes   []RecordAnnotations         `json:"recordAnnotations,omitempty"` // アノテーションが変わったレコードの新しい並び（空の並びなら全部無くなった。レコードと同じ 1 回の書き込みで）
 	Records       []RecordChange              `json:"records,omitempty"`       // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
 	Counters      map[string]map[string]int64 `json:"counters,omitempty"`      // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
 	Notice        string                      `json:"notice,omitempty"`        // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
@@ -228,6 +229,15 @@ type Source interface {
 	Find(subject string, where json.RawMessage, keysOnly bool) map[string]SourceFound
 	// 全部のページのアノテーション（ページの id → 並び。読めない物のフォルダの中のページも）。ワークルームが消えた書き込みでだけ引く
 	Annotations() map[string]json.RawMessage
+	// RecordAnnotations は、種類 subject の id のレコードのアノテーションの並び（無ければ nil）
+	RecordAnnotations(subject, id string) json.RawMessage
+}
+
+// RecordAnnotations は Output の、レコード 1 件のアノテーションの並びの置き換え
+type RecordAnnotations struct {
+	Subject     string          `json:"subject"`
+	ID          string          `json:"id"`
+	Annotations json.RawMessage `json:"annotations"`
 }
 
 // SourceFound は Source が探して見つけたレコード 1 件: 中身（keysOnly なら無い）と、置き場所が持っている索引キーの値

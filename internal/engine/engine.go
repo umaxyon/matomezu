@@ -183,6 +183,15 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、レコード 1 件のアノテーションを引く口（並びの JSON。無ければ、行っていない間と口を渡されていないときも、空の文字）
+	if err := vm.Set("matomezuHostRecordAnnotations", func(subject, id string) string {
+		if e.source == nil {
+			return ""
+		}
+		return string(e.source.RecordAnnotations(subject, id))
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js の関数を Go の関数として受け取る（JS の名前 → 受け先）
 	for _, f := range []struct {
 		name string

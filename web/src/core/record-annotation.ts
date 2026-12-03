@@ -25,15 +25,9 @@ export const recordAnnotationsIn =
     all[subject]?.[id] ?? []
 
 // 種類 subject のレコード record に結び付けられる物の id（種類がアノテーションを受けなければ空。消えたレコードも空）
-export function recordAnchorIds(catalog: CoreCatalog, subject: string, record: unknown): ReadonlySet<string> {
+function recordAnchorIds(catalog: CoreCatalog, subject: string, record: unknown): ReadonlySet<string> {
   const def = catalog.subjects.get(subject)?.annotations
   return def && record !== REMOVED ? new Set(def.anchors(record as never)) : new Set()
-}
-
-// 種類 subject のレコードで、種類 annotation のアノテーションを使えるか（種類が機能台帳にあり、対象の定義が受けて外していない）
-export const recordAnnotationAllowed = (catalog: CoreCatalog, subject: string, annotation: string): boolean => {
-  const def = catalog.subjects.get(subject)?.annotations
-  return def !== undefined && catalog.annotations.has(annotation) && !(def.without?.includes(annotation) ?? false)
 }
 
 // 結び付けられる物 ids に無い物を結び付く物から外し（スパンも外す）、結び付く物が全部無くなったアノテーションを消す（変わらなければ同じ並び）
