@@ -26,13 +26,14 @@ const ManifestFile = "matomezu.json"
 
 // Manifest は、コードを動かす前に読むプラグインの説明
 type Manifest struct {
-	ID      string `json:"id"`      // プラグインの id（engine の default の id と同じ）
-	Version string `json:"version"` // プラグインの版（semver 2.0.0 の形。頭に v を付けない）
-	Engine  string `json:"engine"`  // ホストのエンジンで動かす入口（フォルダからのパス）
-	UI      string `json:"ui"`      // 画面で読む入口（フォルダからのパス）
-	// 【ユーザー指示】作ったときのプラグイン API の版。プラグインを配ったあと、本体の版と合うかを確かめるためのフィールドで、外の作り手が書く約束（matomezu.json の形）の一部。
-	// 比べる相手のプラグイン API の版と、合わないときの扱いは決めていないので、ホストは読むだけで比べない。使う所が無くても、要らない物として消さない
-	PluginAPI string `json:"pluginApi,omitempty"`
+	ID          string `json:"id"`                    // プラグインの id（npm のパッケージ名の形。engine の default の id と同じ）
+	Version     string `json:"version"`               // プラグインの版（semver 2.0.0 の形。頭に v を付けない）
+	Title       string `json:"title"`                 // プラグインの名前（固有名なので言語ごとに持たない。無効の間もコードを動かさずに出せるよう、ここだけに書く）
+	Description string `json:"description,omitempty"` // プラグインの概要（名前と同じく、ここだけに書く）
+	Engine      string `json:"engine"`                // ホストのエンジンで動かす入口（フォルダからのパス）
+	UI          string `json:"ui"`                    // 画面で読む入口（フォルダからのパス）
+	// 作ったときのプラグイン API の版。ホストのプラグイン API の版が ^pluginApi を満たさなければ読まない（APIFits）
+	PluginAPI string `json:"pluginApi"`
 	// Dependencies は依存先プラグイン: 使うほかの追加プラグインの id と版の範囲（npm と同じ書き方。^1.2.0 など）
 	Dependencies map[string]string `json:"dependencies,omitempty"`
 }
@@ -97,6 +98,42 @@ func plausibleID(id string) bool {
 	return id != "" && len(id) <= 214 && !strings.ContainsFunc(id, func(r rune) bool { return r == ':' || unicode.IsSpace(r) || unicode.IsControl(r) })
 }
 
+// packageName は npm のパッケージ名の形（小文字・数字と - . _ ~。@<スコープ>/<名前> も）。小文字だけなので、大文字と小文字だけが違う 2 つの id は無い
+var packageName = regexp.MustCompile(`^(?:@[a-z0-9-~][a-z0-9-._~]*/)?[a-z0-9-~][a-z0-9-._~]*$`)
+
+// builtinScope は、ビルトインプラグインの id の頭（追加プラグインは名乗れない。AI はこの頭で matomezu の物と追加プラグインの物を見分ける）
+const builtinScope = "@matomezu/"
+
+// checkID は、追加プラグインの id が npm のパッケージ名の形で、プラグインの id の長さの上限（core/names.ts の PLUGIN_ID_MAX）以下で、ビルトインの頭でないかを確かめる
+func checkID(id string) error {
+	if len(id) > 214 || !packageName.MatchString(id) {
+		return fmt.Errorf("id %q is not an npm package name (lowercase letters, digits and - . _ ~, such as my-plugin or @me/my-plugin)", id)
+	}
+	if strings.HasPrefix(id, builtinScope) {
+		return fmt.Errorf("id %q starts with %s, which only built-in plugins use", id, builtinScope)
+	}
+	return nil
+}
+
+// APIFits は、プラグインが作ったときのプラグイン API の版 made で、ホストのプラグイン API の版 host を使えるか（host が ^made を満たすか。npm の caret と同じく、0.x の間は小さな版も同じでなければ合わない）
+func APIFits(made, host string) error {
+	if _, err := semver.StrictNewVersion(made); err != nil {
+		return fmt.Errorf("pluginApi %q is not a semver version (such as 0.1.2)", made)
+	}
+	c, err := semver.NewConstraint("^" + made)
+	if err != nil {
+		return err
+	}
+	v, err := semver.StrictNewVersion(host)
+	if err != nil {
+		return err
+	}
+	if !c.Check(v) {
+		return fmt.Errorf("pluginApi %s does not fit the plugin API %s of this matomezu (update the one that is older)", made, host)
+	}
+	return nil
+}
+
 // readManifest は dir の matomezu.json を読む。フィールドが足りない・知らないフィールドがある・入口がフォルダの外を指すなら error
 func readManifest(dir string) (Manifest, error) {
 	var m Manifest
@@ -110,13 +147,19 @@ func readManifest(dir string) (Manifest, error) {
 	if err := dec.Decode(&m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
-	for name, v := range map[string]string{"id": m.ID, "version": m.Version, "engine": m.Engine, "ui": m.UI} {
-		if v == "" {
-			return m, fmt.Errorf("plugin %s: %s needs %q", dir, ManifestFile, name)
+	for _, f := range []struct{ name, v string }{{"id", m.ID}, {"version", m.Version}, {"title", m.Title}, {"engine", m.Engine}, {"ui", m.UI}, {"pluginApi", m.PluginAPI}} {
+		if f.v == "" {
+			return m, fmt.Errorf("plugin %s: %s needs %q", dir, ManifestFile, f.name)
 		}
+	}
+	if err := checkID(m.ID); err != nil {
+		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
 	if _, err := semver.StrictNewVersion(m.Version); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: version %q is not a semver version (such as 1.2.0)", dir, ManifestFile, m.Version)
+	}
+	if err := APIFits(m.PluginAPI, APIVersion); err != nil {
+		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
 	if err := checkDependencies(m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)

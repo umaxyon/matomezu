@@ -292,7 +292,7 @@ func send(t *testing.T, method, url, body string, headers map[string]string) (in
 func pluginDir(t *testing.T, id string, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
-	files["matomezu.json"] = `{ "id": "` + id + `", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx" }`
+	files["matomezu.json"] = `{ "id": "` + id + `", "version": "1.0.0", "title": "` + id + `", "engine": "index.ts", "ui": "ui.tsx", "pluginApi": "0.1.0" }`
 	for name, text := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -347,7 +347,7 @@ func TestServesTheAddedPluginsToTheScreen(t *testing.T) {
 			t.Fatalf("link %s = %s", dir, got)
 		}
 	}
-	want := `"plugins":[{"id":"a","version":"1.0.0","ui":"api/plugins/0/ui.js?v=2","css":"api/plugins/0/ui.css?v=2"},{"id":"b","version":"1.0.0","ui":"api/plugins/1/ui.js?v=2"}]`
+	want := `"plugins":[{"id":"a","version":"1.0.0","title":"a","ui":"api/plugins/0/ui.js?v=2","css":"api/plugins/0/ui.css?v=2"},{"id":"b","version":"1.0.0","title":"b","ui":"api/plugins/1/ui.js?v=2"}]`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.Contains(body, want) {
 		t.Fatalf("data = %d %s", code, body)
 	}
@@ -2055,8 +2055,12 @@ func TestAddedPluginsAreOffUntilEnabled(t *testing.T) {
 	if got := next(t, screen); got != `plugins {"version":1}` {
 		t.Fatalf("event = %s", got)
 	}
-	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"id":"ex2","version":"1.0.0","ui":"api/plugins/0/ui.js?v=1","disabled":true`) {
+	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"id":"ex2","version":"1.0.0","title":"Example 2","disabled":true`) {
 		t.Fatalf("a plugin that was just added is not marked off: %s", body)
+	}
+	// 無効の物のコードは画面に配らない（画面と同じ権限で動くので、無効の間に動けば自分を有効にできる）
+	if code, _ := send(t, "GET", s.URL+"/api/plugins/0/ui.js", "", nil); code != http.StatusNotFound {
+		t.Fatalf("the ui of an off plugin = %d", code)
 	}
 	if c := catalog(); strings.Contains(c, `ex2:diamond`) {
 		t.Fatalf("an off plugin shows up in the AI catalog: %s", c)
@@ -2074,8 +2078,11 @@ func TestAddedPluginsAreOffUntilEnabled(t *testing.T) {
 	if c := catalog(); !strings.Contains(c, `ex2:diamond`) {
 		t.Fatalf("the enabled plugin is not in the AI catalog")
 	}
-	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); strings.Contains(body, `"disabled":true`) {
+	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); strings.Contains(body, `"disabled":true`) || !strings.Contains(body, `"ui":"api/plugins/0/ui.js?v=2"`) {
 		t.Fatalf("an enabled plugin is marked off: %s", body)
+	}
+	if code, _ := send(t, "GET", s.URL+"/api/plugins/0/ui.js", "", nil); code != http.StatusOK {
+		t.Fatalf("the ui of an enabled plugin = %d", code)
 	}
 	// 設定がほかの項目だけ変わっても、組み直さない
 	postPerform(t, s.URL, `{"action":"@matomezu/base:settings-set","args":{"values":{"@matomezu/base:skin":"@matomezu/base:dark"}},"lang":"ja","client":"c1","seq":2}`)

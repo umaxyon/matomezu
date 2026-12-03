@@ -153,6 +153,7 @@ export const ERRORS = {
   E326: "plugin {plugin}: it names definitions of an added plugin it does not have in dependencies (matomezu.json), so it cannot be assembled with only its dependencies",
   E327: "plugin {plugin}: only built-in plugins may have ui checks",
   E328: "plugin {plugin}: only built-in plugins may have receivers that take payloads unattended ({id})",
+  E329: "plugin {plugin}: an added plugin writes its title and description in matomezu.json, not in its code",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

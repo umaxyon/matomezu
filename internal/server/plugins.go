@@ -18,11 +18,13 @@ import (
 
 // PluginFiles は画面に配る追加プラグイン 1 つ
 type PluginFiles struct {
-	ID       string
-	Version  string // プラグインの版（matomezu.json の version）
-	UI       []byte // 画面で import() する JS（ES モジュール）
-	CSS      []byte // 無ければ nil
-	Disabled bool   // 利用者が有効にしていない（画面も、名乗りと文言だけで組む）
+	ID          string
+	Version     string // プラグインの版（matomezu.json の version）
+	Title       string // プラグインの名前（matomezu.json の title）
+	Description string // プラグインの概要（matomezu.json の description。無ければ空）
+	UI          []byte // 画面で import() する JS（ES モジュール。無効の物は nil で、画面に配らない）
+	CSS         []byte // 無ければ nil（無効の物も nil）
+	Disabled    bool   // 無効（画面も、コードを動かさず id だけで組む）
 }
 
 // startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。組めない物・ビルトインプラグインを依存先に書いた物と、
@@ -34,6 +36,10 @@ func (h *Hub) startPlugins(added []*plugin.Bundle) {
 	for _, b := range plugin.DependencyOrder(added) {
 		next := append(slices.Clone(used), b)
 		err := plugin.BuiltinDependency(b.Manifest, h.engine.Builtin)
+		// 同じ id の物は、無効でコードを動かさなくても台帳で重なるので、あとの物を足さない
+		if i := slices.IndexFunc(used, func(u *plugin.Bundle) bool { return u.Manifest.ID == b.Manifest.ID }); err == nil && i >= 0 {
+			err = fmt.Errorf("plugin %s has the same id %q as %s", b.Dir, b.Manifest.ID, used[i].Dir)
+		}
 		var nextUnmet map[string][]plugin.Unmet
 		if err == nil {
 			nextUnmet, err = h.useFor(next)
@@ -257,7 +263,12 @@ func (h *Hub) Plugins() ([]PluginFiles, int64) {
 	defer h.mu.Unlock()
 	files := make([]PluginFiles, len(h.plugins))
 	for i, b := range h.plugins {
-		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, UI: b.UI, CSS: b.CSS, Disabled: slices.Contains(h.disabled, b.Manifest.ID)}
+		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, Title: b.Manifest.Title, Description: b.Manifest.Description}
+		if slices.Contains(h.disabled, b.Manifest.ID) {
+			files[i].Disabled = true
+		} else {
+			files[i].UI, files[i].CSS = b.UI, b.CSS
+		}
 	}
 	return files, h.pluginsVersion
 }
