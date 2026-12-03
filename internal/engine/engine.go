@@ -76,7 +76,7 @@ type Engine struct {
 	visitorShown  func(string) string
 	notes         func(string) string
 	without       func(string, string) string
-	pluginsOff    func(string, string) string
+	pluginsOff    func(string, string, bool) string
 	talk          func() string
 	metaRow       func(string) string
 	join          func() string
@@ -458,8 +458,9 @@ func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []strin
 	return ids, nil
 }
 
-// SettingsWithPluginsOff は、利用者の設定 settings で追加プラグイン ids を無効に戻した設定（どれも有効でなければ nil。書くのは常駐）
-func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string) (out json.RawMessage, err error) {
+// SettingsWithPluginsOff は、利用者の設定 settings で追加プラグイン ids を無効に戻した設定（uninstalled なら、配置の設定からも ids の物を消す。
+// 変わらなければ nil。書くのは常駐）
+func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string, uninstalled bool) (out json.RawMessage, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("{}")
 	}
@@ -468,7 +469,7 @@ func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string) 
 		return nil, err
 	}
 	defer e.lock(&err)()
-	res := e.pluginsOff(string(settings), string(b))
+	res := e.pluginsOff(string(settings), string(b), uninstalled)
 	if res == "null" {
 		return nil, nil
 	}
