@@ -13,28 +13,21 @@ import {
 } from "../../../../plugin-api/ui"
 import { EmojiText, NO_RECORD_PARENT, RecordOpenButton, useAnchorRef } from "../../../base/ui"
 import { kit } from "../kit"
-import { daysOf, notesSourceOf, type ReleaseNoteLine } from "../lines"
+import { notesReadsOf, type ReleaseNoteLine, releaseNoteDaysOf } from "../lines"
 import { TicketStubIcon } from "../type-icon"
 import styles from "./ReleaseNotesView.module.css"
 
-// 時点 at の、利用者の暦の日付（YYYY-MM-DD）
-const localDate = (at: string): string => {
-  const d = new Date(at)
-  if (Number.isNaN(d.getTime())) return at.slice(0, 10)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+const NO_READS: readonly string[] = []
 
 export function ReleaseNotesView() {
   const book = useShownBook()
   const entry = useBackyardEntry(book === NO_BOOK ? "" : book.id)
   const catalog = useCoreCatalog()
-  const source = entry === NO_BACKYARD_ENTRY ? undefined : notesSourceOf(catalog, entry.backyard)
-  const read = useRecordReader(source?.reads ?? [])
+  const read = useRecordReader(entry === NO_BACKYARD_ENTRY ? NO_READS : notesReadsOf(catalog, entry))
   const t = useMessages(kit)
   const days = useMemo(
-    () => (entry === NO_BACKYARD_ENTRY || !source ? [] : daysOf(source.linesOf(entry.workKey, read), localDate)),
-    [entry, source, read],
+    () => (entry === NO_BACKYARD_ENTRY ? [] : releaseNoteDaysOf(catalog, entry, read)),
+    [entry, catalog, read],
   )
   return (
     <div className={styles.notes}>

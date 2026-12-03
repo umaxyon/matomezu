@@ -321,3 +321,52 @@ func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 		t.Fatalf("awaiting = %s", got)
 	}
 }
+
+// AI の read_page は、リリースノートのページに、ビューと同じ日ごとの行を drawn で添える（目次は日付と数と id、item は 1 行）
+func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	result := func(step string) json.RawMessage {
+		t.Helper()
+		_, got := postPerform(t, s.URL, step)
+		var done struct {
+			OK     bool
+			Result json.RawMessage
+		}
+		if json.Unmarshal([]byte(got), &done) != nil || !done.OK {
+			t.Fatalf("perform = %s", got)
+		}
+		return done.Result
+	}
+	var project struct{ Project string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	var ticket struct{ Ticket string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t"}}`), &ticket)
+	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + ticket.Ticket + `"}}`)
+	var written struct{ Book, Page string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+ticket.Ticket+`","text":"できた"}}`), &written)
+	if b := hub.Book(written.Book); b != nil {
+		for _, p := range pagesOfBook(b.Body) {
+			var head struct{ ID string }
+			_ = json.Unmarshal(p, &head)
+			written.Page = head.ID
+		}
+	}
+	if written.Page == "" {
+		t.Fatalf("release-note-write made no page: %+v", written)
+	}
+	read := func(query string) string {
+		t.Helper()
+		got, _ := call(t, "GET", s.URL+"/api/ai/pages/"+written.Page+query, "", nil)
+		return got
+	}
+	if got := read(""); !strings.Contains(got, `"drawn":[{"date":`) || !strings.Contains(got, `"id":"`+ticket.Ticket+`"`) || !strings.Contains(got, `"text":"できた"`) {
+		t.Fatalf("read_page = %s", got)
+	}
+	if got := read("?outline=1"); !strings.Contains(got, `"count":1,"ids":["`+ticket.Ticket+`"]`) || strings.Contains(got, "できた") {
+		t.Fatalf("read_page outline = %s", got)
+	}
+	if got := read("?item=" + ticket.Ticket); !strings.Contains(got, `"text":"できた"`) {
+		t.Fatalf("read_page item = %s", got)
+	}
+}

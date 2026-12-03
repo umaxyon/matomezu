@@ -1,5 +1,6 @@
 // アイテムを置く処理: 置く・押しのける・枠・伸びの処理を集める
 
+export { AI_DRAWN_CHECK, type AiDrawn, type AiDrawnDef, aiDrawnOfPage, NO_AI_DRAWN } from "./ai-drawn"
 export { type AiPlaced, aiPlacedOf, aiPlacedOfPage, itemAiPlaced, NO_AI_PLACED } from "./ai-placed"
 export type { Frame } from "./frame"
 export {

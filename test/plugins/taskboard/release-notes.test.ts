@@ -4,9 +4,12 @@ import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { sourceOf } from "../../../web/src/core/record-source"
 import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { aiDrawnOfPage, NO_AI_DRAWN } from "../../../web/src/plugins/base"
 import { RELEASE_NOTES } from "../../../web/src/plugins/page-types/release-notes"
+import { localDateOf, localTimeOf } from "../../../web/src/plugins/page-types/release-notes/lines"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { FOLLOW_PROJECT_INFO } from "../../../web/src/plugins/taskboard/release-notes"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
@@ -196,4 +199,26 @@ test("リリースノートのページは、利用者も消せない", () => {
     permission: "@matomezu/release-notes:release-notes-stay",
   })
   expect(projectInfoBooks(b.world())[0]?.types).toEqual([RELEASE_NOTES.id])
+})
+
+test("AI に見せるリリースノートのページは、ビューと同じ日ごとの行を drawn に置き、目次は日付と数と id、item は 1 行", () => {
+  const b = completed()
+  const written = b.user("release-note-write", { ticket: b.t, text: "できるようになった" })
+  const book = written.result?.book as string
+  const w = b.world()
+  const page = { type: RELEASE_NOTES.id }
+  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, page)
+  if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
+  const date = localDateOf("2026-12-03T00:00:00.000Z")
+  const line = {
+    id: b.t,
+    time: localTimeOf("2026-12-03T00:00:00.000Z"),
+    label: expect.any(String),
+    text: "できるようになった",
+  }
+  expect(drawn.all).toEqual([{ date, lines: [line], groups: [] }])
+  expect(drawn.outline).toEqual([{ date, count: 1, ids: [b.t] }])
+  expect(drawn.items.get(b.t)).toEqual({ date, ...line })
+  // バックヤードに無いブックのページは答えない
+  expect(aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, "nowhere", page)).toBe(NO_AI_DRAWN)
 })

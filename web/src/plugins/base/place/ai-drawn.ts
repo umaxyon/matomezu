@@ -1,0 +1,53 @@
+// AI に見せる、ビューが描く物（read_page・read_book のページの drawn）: ページのデータに無く、ページのブックが在るバックヤードと
+// レコードからビューが描く物（リリースノートの行など）を、ページのタイプが定義の aiDrawn で答える（無ければ添えない）
+import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
+import { backyardEntryOf } from "../../../core/entries"
+import { problem } from "../../../core/errors"
+import type { BackyardEntry, Folders } from "../../../core/folders"
+import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
+
+// ビューが描く物を AI に見せる形: 全部（all）・目次（outline。read_page の outline）・id で引く 1 つずつ（items。read_page の item）
+export interface AiDrawn {
+  all: unknown
+  outline: unknown
+  items: ReadonlyMap<string, unknown>
+}
+
+// ページのタイプの定義に書く物: バックヤードのエントリ entry で読むレコードの種類と、読み口 read で答える描く物
+export interface AiDrawnDef {
+  readsOf(catalog: CoreCatalog, entry: BackyardEntry): readonly string[]
+  drawnOf(catalog: CoreCatalog, entry: BackyardEntry, read: RecordReader): AiDrawn
+}
+
+declare module "../../../core/catalog" {
+  interface PageTypeExtras {
+    // ビューが描く物を AI に見せる（ページの JSON の drawn に置く）
+    aiDrawn?: AiDrawnDef
+  }
+}
+
+// ページの JSON で、描く物を置く名前
+export const AI_DRAWN_FIELD = "drawn"
+
+// 描く物を答えない（タイプが aiDrawn を持たない・ページのブックがバックヤードに直に無い）
+export const NO_AI_DRAWN = "none"
+
+// ブック book（バックヤードに直に在る物。folders は書庫のフォルダの表）のページ page の、ビューが描く物（答えなければ NO_AI_DRAWN）。レコードは source から読む
+export function aiDrawnOfPage(
+  catalog: CoreCatalog,
+  source: RecordSource,
+  folders: Folders,
+  book: string,
+  page: { type: string },
+): AiDrawn | typeof NO_AI_DRAWN {
+  const def = catalog.pageTypes.get(page.type)?.aiDrawn
+  const entry = def ? backyardEntryOf(folders, book) : undefined
+  if (!def || !entry) return NO_AI_DRAWN
+  return def.drawnOf(catalog, entry, readerOf(catalog, source, def.readsOf(catalog, entry)))
+}
+
+// aiDrawn を書いたタイプは、drawn という名前のフィールドを持たない（ページの JSON の drawn と重なるため）
+export const AI_DRAWN_CHECK: CatalogCheckDef = catalog =>
+  [...catalog.pageTypes.values()].flatMap(t =>
+    t.aiDrawn && t.fields && AI_DRAWN_FIELD in t.fields ? [problem("E090", { id: t.id })] : [],
+  )
