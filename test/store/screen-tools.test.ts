@@ -5,11 +5,14 @@ import { z } from "zod"
 import { type Actor, USER, VISITOR } from "../../web/src/core/actor"
 import { defineMessages } from "../../web/src/core/i18n/messages"
 import { NO_RECORD } from "../../web/src/core/records"
+import { NO_PLACING } from "../../web/src/core/stage"
+import { screenOf, stageToolOf } from "../../web/src/core/window"
+import { currentStage } from "../../web/src/core/workspace"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { NO_STAGE } from "../../web/src/store/dialogs"
 import { pluginKit } from "../../web/src/store/kit"
 import { createMatomezuInstance } from "../../web/src/store/store"
-import { joinedWorkroom } from "../support"
+import { joinedWorkroom, newStore } from "../support"
 
 const SET = "@matomezu/base:select-bird"
 const SELECT = "@matomezu/base:select"
@@ -124,4 +127,32 @@ test("ビジターの窓では、鳥を使えない", () => {
   expect(m.actions.command(at, "@matomezu/base:tool-picker")).toBe(true)
   m.actions.command(at, "@matomezu/base:tool-set", BIRD)
   expect(tools()?.[SET]).not.toBe(BIRD)
+})
+
+test("ステージの Escape: 置こうとしていれば置くのをやめるのが先、そうでなく鳥なら、鳥にする前の道具に戻す", () => {
+  const store = newStore()
+  joinedWorkroom(store)
+  const tool = () => stageToolOf(store.catalog.core, store.state.getState().window, "s1", store.state.getState(), USER)
+  const HAND = "@matomezu/base:hand"
+  store.actions.command("s1", "@matomezu/base:tool-set", BIRD)
+  expect(tool()).toBe(BIRD)
+  store.actions.togglePlacing("s1", "@matomezu/paper:rect" as never)
+  expect(store.actions.pressKey("Escape")).toBe(true)
+  expect(currentStage(screenOf(store.state.getState().window)).placing).toBe(NO_PLACING)
+  // 置こうとすると置く道具になる。そこから手のひら、鳥にして Escape なら、手のひらに戻る
+  store.actions.command("s1", "@matomezu/base:tool-set", HAND)
+  store.actions.command("s1", "@matomezu/base:tool-set", BIRD)
+  expect(store.actions.pressKey("Escape")).toBe(true)
+  expect(tool()).toBe(HAND)
+  // 鳥でなければ、Escape は効かない（ステージの範囲で受けない）
+  expect(store.actions.command("s1", "@matomezu/base:stage-cancel")).toBe(false)
+})
+
+test("スクリーンで鳥から戻る（覚えていなければ組の次の使える道具）", () => {
+  const { m, at, tools } = showing()
+  joinedWorkroom(m)
+  m.actions.command(at, "@matomezu/base:tool-set", BIRD)
+  expect(m.actions.command(at, "@matomezu/base:bird-back")).toBe(true)
+  expect(tools()?.[SET]).toBe(SELECT)
+  expect(m.actions.command(at, "@matomezu/base:bird-back")).toBe(false)
 })

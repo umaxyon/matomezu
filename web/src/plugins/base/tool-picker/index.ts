@@ -5,13 +5,14 @@
 import type { ToolId } from "../../../core/catalog"
 import { NO_TOOL_SET } from "../../../core/tools"
 import { kit } from "../kit"
+import { setToolKeeping } from "../tool-switch/bird-back"
 
 export const TOOL_SET = kit.defineScreenCommand({
   id: "tool-set",
   shownToVisitors: true,
   title: "Set tool",
   run: (ctx, a, tool: ToolId) => {
-    if (ctx.toolUsable(tool)) a.setTool(tool)
+    if (ctx.toolUsable(tool)) setToolKeeping(ctx, a, tool)
   },
   when: ctx => ctx.toolSet !== NO_TOOL_SET,
 })
