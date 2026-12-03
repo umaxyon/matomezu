@@ -9,24 +9,26 @@
 // 吹き出しか絵かチェックを押すと、そばの、AI に伝えるスタンド（NoteStand）にその伝言を出す（吹き出しを出すかのデータは変えない）。
 // 吹き出しにマウスかペンを乗せると、上に「隠す [はい]」を出し、はいでたたむ。角のたたんだ伝言の絵に乗せると「表示 [はい]　消す [はい]」を出し、
 // 表示で吹き出しに戻し、消すで伝言を消す（タッチでは出さず、スタンドのボタンを使う。既読のチェックには出さない。変えられないときは出さない）。
-// 吹き出しの色はスキンの bubble だけで、物や伝言の様子では変えない。AI に伝えるスタンドもこのレイヤーに出す
-import type { MouseEvent, ReactNode } from "react"
-import type { Anchor, Anchors } from "../../../core/annotation"
+// 吹き出しの色はスキンの bubble だけで、物や伝言の様子では変えない。AI に伝えるスタンドもこのレイヤーに出す。
+// ページの伝言のほか、描いている所のアンカーが名指すレコードの伝言も、同じに出す
+import { createContext, type MouseEvent, type ReactNode, useContext } from "react"
+import type { Anchor, Anchors, Annotation } from "../../../core/annotation"
+import type { ArgsOf } from "../../../core/perform"
 import { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useAllowed, usePage } from "../../../ui/view-hooks"
+import { type RecordOn, useAllowed, useAllowedOn, usePage } from "../../../ui/view-hooks"
 import { AtCorner, useAtCornerBubble } from "../corner-status/corner"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { Ask, type AskItem } from "../stand/Ask"
-import { NOT_AWAY, StandAt, useStandAway, useStandFacing } from "../stand/anchors"
+import { NOT_AWAY, StandAt, useAnchoredRecords, useStandAway, useStandFacing } from "../stand/anchors"
 import { StandPointer } from "../stand/StandPointer"
 import { facingY } from "../stand/stand-place"
 import { EmojiText } from "../text/EmojiText"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
-import { useAnnotationsOf, usePerformOrToast } from "../utils/annotation-hooks"
+import { useAnnotationsOf, usePerformOrToast, useRecordAnnotationsOf } from "../utils/annotation-hooks"
 import { NOTE, NOTE_OPEN, NOTE_REMOVE, NOTE_UPDATE, type NoteProps } from "."
 import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./ids"
 import styles from "./NoteLayer.module.css"
@@ -43,26 +45,68 @@ const TAIL_H = 16
 
 export function NoteLayer() {
   const notes = useAnnotationsOf(NOTE.id)
+  const records = useAnchoredRecords()
   return (
     <>
       <NoteStand />
-      {notes.map(n => {
-        const props = n.props as NoteProps
-        const Shown = props.readAt !== undefined ? ReadNote : props.bubble ? BubbleStand : FoldedNote
-        return <Shown key={n.id} id={n.id} anchors={n.anchors} props={props} />
-      })}
+      <Notes notes={notes} />
+      {records.map(r => (
+        <RecordNotes key={`${r.subject}\n${r.id}`} on={{ subject: r.subject, record: r.id }} />
+      ))}
     </>
   )
+}
+
+// 伝言の宛先: 描いているページ（DRAWN_PAGE）か、レコード
+const DRAWN_PAGE = "drawn-page"
+const NoteToContext = createContext<RecordOn | typeof DRAWN_PAGE>(DRAWN_PAGE)
+
+// レコード on の伝言（そのレコードを名指したアンカーのそばに出す）
+function RecordNotes({ on }: { on: RecordOn }) {
+  const notes = useRecordAnnotationsOf(on.subject, on.record, NOTE.id)
+  return (
+    <NoteToContext.Provider value={on}>
+      <Notes notes={notes} />
+    </NoteToContext.Provider>
+  )
+}
+
+function Notes({ notes }: { notes: readonly Annotation[] }) {
+  return notes.map(n => {
+    const props = n.props as NoteProps
+    const Shown = props.readAt !== undefined ? ReadNote : props.bubble ? BubbleStand : FoldedNote
+    return <Shown key={n.id} id={n.id} anchors={n.anchors} props={props} />
+  })
+}
+
+// 描いている伝言の宛先（描いているページなら、その id。ページを描いていなければ undefined）
+function useNoteTo(): string | RecordOn | undefined {
+  const to = useContext(NoteToContext)
+  const page = usePage()
+  return to !== DRAWN_PAGE ? to : page === NO_PAGE ? undefined : page.id
+}
+
+// 描いている伝言のアクション action を引数 args で行えるか
+function useNoteAllowed<Id extends typeof NOTE_UPDATE.id | typeof NOTE_REMOVE.id>(
+  action: Id,
+  args: ArgsOf<Id>,
+): boolean {
+  const to = useNoteTo()
+  const record = typeof to === "object" ? to : undefined
+  const onPage = useAllowed(action).ok
+  const onRecord = useAllowedOn(action, args, record).ok
+  return record ? onRecord : onPage
 }
 
 // 伝言の吹き出し・絵・チェックを押したとき: そばの、AI に伝えるスタンドでその伝言を開く（コマンド note-open）。
 // 物を押したときと同じく、焦点は押した物に残さない（Esc でスタンドを閉じられるように）
 function useOpenNote(note: string) {
   const openNote = useCommand(NOTE_OPEN.id)
-  const page = usePage()
+  const to = useNoteTo()
   return (e: MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur()
-    if (page !== NO_PAGE) openNote.run({ note, page: page.id })
+    if (to === undefined) return
+    openNote.run(typeof to === "string" ? { note, page: to } : { note, ...to })
   }
 }
 
@@ -190,14 +234,15 @@ function FoldedNote({ id, anchors, props }: NoteViewProps) {
 function useNoteAsks(note: string, kind: "hide" | "showOrRemove"): AskItem[] {
   const t = useMessages(kit)
   const run = usePerformOrToast(kit.message("The note was refused"))
-  const updatable = useAllowed(NOTE_UPDATE.id).ok
-  const removable = useAllowed(NOTE_REMOVE.id).ok
+  const to = useNoteTo()
+  const updatable = useNoteAllowed(NOTE_UPDATE.id, { note })
+  const removable = useNoteAllowed(NOTE_REMOVE.id, { note })
   const bubble = (on: boolean): AskItem => ({
     question: t(on ? "Show" : "Hide"),
-    onYes: () => run(NOTE_UPDATE.id, { note, bubble: on }),
+    onYes: () => run(NOTE_UPDATE.id, { note, bubble: on }, to),
     tone: "plain",
   })
-  const remove: AskItem = { question: t("Remove"), onYes: () => run(NOTE_REMOVE.id, { note }), tone: "danger" }
+  const remove: AskItem = { question: t("Remove"), onYes: () => run(NOTE_REMOVE.id, { note }, to), tone: "danger" }
   return kind === "hide"
     ? updatable
       ? [bubble(false)]

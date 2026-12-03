@@ -32,6 +32,7 @@ import type {
   ScreenCommandDef,
   ScreenPerforms,
   ScreenPerformsWith,
+  ScreenSide,
   StageCommandDef,
 } from "./commands/def"
 import type { DialogDef } from "./dialogs"
@@ -231,12 +232,22 @@ export interface PluginKit<P extends string, M extends MessageMap> {
 
   // run の 3 つ目の引数の型から A を決める（defineCommand と同じく、run は when より前に書く）
   defineCommand<const Id extends string, A = undefined, const Ps extends readonly ActionId[] | undefined = undefined>(
-    def: Omit<StageCommandDef<A, keyof M & string>, "permissionScope"> & {
+    def: Omit<StageCommandDef<A, keyof M & string>, "permissionScope" | "onScreen"> & {
       id: Id
       performs?: Ps
       place?: CommandPlace<NoInfer<A>>
     } & CommandScopeRequired<Ps, A>,
-  ): Omit<StageCommandDef<A>, "id"> & { id: Owned<P, Id> }
+  ): Omit<StageCommandDef<A>, "id" | "onScreen"> & { id: Owned<P, Id>; onScreen?: undefined }
+  // スクリーンで呼ばれたときの定義 onScreen も持つコマンド（定義の onScreen に入れて返す。返す型が onScreen を持つので、スクリーンから呼ぶコマンドの範囲のキーにも置ける）。
+  // onScreen の performsWith が名乗れるのは、performs に書いたアクションだけ
+  defineCommand<const Id extends string, A = undefined, const Ps extends readonly ActionId[] | undefined = undefined>(
+    def: Omit<StageCommandDef<A, keyof M & string>, "permissionScope" | "onScreen"> & {
+      id: Id
+      performs?: Ps
+      place?: CommandPlace<NoInfer<A>>
+    } & CommandScopeRequired<Ps, A>,
+    onScreen: Omit<ScreenSide<NoInfer<A>>, "performsWith"> & ScreenPerformsWith<Ps, NoInfer<A>>,
+  ): Omit<StageCommandDef<A>, "id" | "onScreen"> & { id: Owned<P, Id>; onScreen: ScreenSide<A> }
 
   // スクリーンから呼ぶコマンド（ステージを持たないスクリーンからも呼べる。ステージとブックは受け取らず、ブック・ページ・アノテーションが対象のアクションは行わない）
   defineScreenCommand<
@@ -388,7 +399,10 @@ export function pluginKit<const P extends string, const M extends MessageMap = R
     definePaper: place,
     defineTextColor: place,
     defineSkin: place,
-    defineCommand: place,
+    defineCommand: (def: { id: string }, onScreen?: object) => ({
+      ...place(def),
+      ...(onScreen === undefined ? {} : { onScreen }),
+    }),
     defineScreenCommand: (def: { id: string }) => ({ ...place(def), from: "screen" as const }),
     defineDialog: place,
     defineDialogWith: () => place,

@@ -46,8 +46,8 @@ type CommandsFromOf<S extends KeyScopeId> = S extends BaseKeyScope
       : never
     : never
 
-// コマンド C を置ける範囲: スクリーンから呼ぶコマンドはどの範囲にも、ステージで呼ぶコマンドは stage の範囲だけ
-type ScopeFor<C extends CommandId> = CommandTable[C] extends { from: "screen" }
+// コマンド C を置ける範囲: スクリーンから呼ぶコマンドと、スクリーンで呼ばれたときの定義（onScreen）を持つコマンドはどの範囲にも、ほかのステージで呼ぶコマンドは stage の範囲だけ
+type ScopeFor<C extends CommandId> = CommandTable[C] extends { from: "screen" } | { onScreen: object }
   ? KeyScopeId
   : { [S in KeyScopeId]: CommandsFromOf<S> extends "stage" ? S : never }[KeyScopeId]
 

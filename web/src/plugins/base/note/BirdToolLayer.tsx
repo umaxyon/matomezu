@@ -5,8 +5,11 @@
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。アンカーの付いた物そのものをキーで押したとき（キーから起きた click）も、その物のそばに出す。
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない。
-// ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）
+// ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）。
+// レコードを名指したアンカーの付いた物なら、伝言はそのレコードに付ける。四角で囲んだ物にレコードを名指した物があれば、それが 1 つのレコードのときだけ、その物に付ける
+// （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
 import { useEffect, useRef, useState } from "react"
+import type { AnnotatedRecord } from "../../../core/record-annotation"
 import { openedAt } from "../../../store/dialogs"
 import { toolAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
@@ -18,12 +21,13 @@ import {
   inAnchorText,
   isAnchored,
   type ScreenBox,
+  useAnchorRecordOf,
   useAnchorsPlace,
   useSpanOfRange,
 } from "../stand/anchors"
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf, onStageIframes } from "../utils/iframes"
-import { BIRD_TOOL, TELL_AI } from "."
+import { BIRD_TOOL, type RecordAnchors, TELL_AI } from "."
 import styles from "./BirdToolLayer.module.css"
 
 export function BirdToolLayer() {
@@ -65,8 +69,25 @@ const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): Screen
   bottom: Math.max(a.y, b.y),
 })
 
+// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）
+function tellArgOf(
+  ids: readonly string[],
+  recordOf: (id: string) => AnnotatedRecord | undefined,
+): readonly string[] | RecordAnchors | null {
+  const recorded = ids.flatMap(id => {
+    const record = recordOf(id)
+    return record ? [{ id, record }] : []
+  })
+  const first = recorded[0]
+  if (!first) return ids
+  const same = recorded.every(r => r.record.subject === first.record.subject && r.record.id === first.record.id)
+  return same ? { anchors: recorded.map(r => r.id), record: first.record } : null
+}
+
 function Catcher() {
   const tell = useCommand(TELL_AI.id)
+  const recordOf = useRef(useAnchorRecordOf())
+  recordOf.current = useAnchorRecordOf()
   const [hovered, setHovered] = useState<string | undefined>(undefined)
   const [boxed, setBoxed] = useState<{ box: ScreenBox; ids: readonly string[] } | undefined>(undefined)
   const marker = useRef<HTMLSpanElement>(null)
@@ -82,6 +103,12 @@ function Catcher() {
     let selecting: { anchor: string | null; doc: Document } | null = null
     // 字のアンカーの外で押し始めた所と物（離すまで）と、四角で囲んでいるか
     let pressing: { x: number; y: number; anchor: string | null; box: ScreenBox | null } | null = null
+    // 物 ids のそばに出す（1 つなら、レコードを名指した物でなければ id のまま渡す）
+    const tellAt = (ids: readonly string[]) => {
+      const arg = tellArgOf(ids, recordOf.current)
+      if (arg === null || !press.current.enabled) return
+      press.current.run(Array.isArray(arg) && arg.length === 1 ? (arg[0] as string) : arg)
+    }
     const onDrag = (e: PointerEvent) => {
       if (!pressing) return
       const far = Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > DRAG_FROM
@@ -95,11 +122,11 @@ function Catcher() {
       setBoxed(undefined)
       if (!was || !press.current.enabled) return
       if (!was.box) {
-        if (was.anchor !== null) press.current.run(was.anchor)
+        if (was.anchor !== null) tellAt([was.anchor])
         return
       }
       const ids = anchorsInBox(view, was.box)
-      if (ids.length > 0) press.current.run(ids)
+      if (ids.length > 0) tellAt(ids)
     }
     const onCancel = () => {
       pressing = null
@@ -125,7 +152,7 @@ function Catcher() {
       // アンカーの付いた物そのものに起きた、キーからの click（押していないので detail が 0。ボタンのように押せる物が Space で起こす）は、
       // 押して離したのと同じに、その物のそばに出す（中のボタンなどがキーで起こした click は受けない）
       if (e.type === "click" && (e as MouseEvent).detail === 0) {
-        if (anchor !== null && isAnchored(elementOf(e.target)) && press.current.enabled) press.current.run(anchor)
+        if (anchor !== null && isAnchored(elementOf(e.target))) tellAt([anchor])
         return
       }
       const el = elementOf(e.target)
@@ -145,8 +172,8 @@ function Catcher() {
       const range = selection && !selection.isCollapsed ? selection.getRangeAt(0) : null
       const span = range ? spanOf.current(range) : null
       if (span) selection?.removeAllRanges()
-      const at = span ?? anchor
-      if (at !== null && press.current.enabled) press.current.run(at)
+      if (span && press.current.enabled) press.current.run(span)
+      else if (!span && anchor !== null) tellAt([anchor])
     }
     const onMenu = (e: Event) => {
       if (!pressedAnchor(e.target)) return

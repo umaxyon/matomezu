@@ -1,6 +1,8 @@
 // 描画シェイプのコマンド: 画面の操作（置く・動かす・大きさを変える・項目を変える・消す）から、描画シェイプのアクション（slide プラグイン）を呼ぶ。
 // 位置と大きさは、プレゼンテーションが決めた紙の上の px で受け取る。置けたら置くのをやめ、置いたアイテムを選ぶ
 import {
+  type CommandActions,
+  type CommandContext,
   type ItemId,
   NO_PAPER,
   NO_PLACING,
@@ -25,9 +27,8 @@ const UPDATE = SLIDE_UPDATE.id
 const REMOVE = SLIDE_REMOVE.id
 const REORDER = SLIDE_REORDER.id
 
-type Run = Parameters<typeof kit.defineCommand>[0]["run"]
-type Ctx = Parameters<Run>[0]
-type Actions = Parameters<Run>[1]
+type Ctx = CommandContext
+type Actions = CommandActions
 
 // 開いているページの slide のアイテムの id（後ろから前への並び）
 function slideIds(ctx: Ctx): string[] {
