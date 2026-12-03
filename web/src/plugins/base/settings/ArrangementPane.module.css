@@ -74,3 +74,39 @@
   color: var(--skin-text-muted);
   font-size: 12px;
 }
+
+/* 「配置で見る」で絞っているときの上の札（プラグインの名前と、全部の区画に戻す ×） */
+.focus {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--skin-accent);
+  border-radius: 12px;
+  background: var(--skin-accent-subtle);
+  font-size: 12px;
+}
+.unfocus {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--skin-text);
+  cursor: pointer;
+}
+.unfocus:hover {
+  background: var(--skin-btn-hover);
+}
+/* 絞っているプラグインの行の印（左の色の帯と、持ち主の名前の色。帯は行の左の外に出し、中身はほかの行とそろえる） */
+.mine {
+  box-shadow: inset 3px 0 0 var(--skin-accent);
+  margin-left: -6px;
+  padding-left: 6px;
+}
+.mine .owner {
+  color: var(--skin-accent);
+}

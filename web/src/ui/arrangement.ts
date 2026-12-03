@@ -218,6 +218,13 @@ export function arrangementOf(
   })
 }
 
+// 配置の画面の行 id を足したプラグイン（ウィジェット・コマンド・サブメニューの id の持ち主。持ち主の無い id は null）
+export const rowOwner = (id: string): string | null => splitId(id).owner
+
+// 区画 sections のうち、プラグイン plugin の行がある物（「配置で見る」で絞る区画。無ければ、そのプラグインは配置に出る物を持たない）
+export const sectionsOwnedBy = (sections: readonly ArrangeSection[], plugin: string): ArrangeSection[] =>
+  sections.filter(section => section.rows.some(row => rowOwner(row.id) === plugin))
+
 // 区画 section の行 id を by（-1 で前、1 で後ろ）へ 1 つ動かした差分（今のインスタンスに無い id は並びの後ろに残す）。端なら変えない
 export function withMoved(changes: MappingChanges, section: ArrangeSection, id: string, by: -1 | 1): MappingChanges {
   const order = section.rows.map(r => r.id)

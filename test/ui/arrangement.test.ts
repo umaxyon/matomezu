@@ -7,6 +7,7 @@ import {
   alwaysShownIds,
   arrangedOrder,
   arrangementOf,
+  sectionsOwnedBy,
   withDefault,
   withHidden,
   withMappingChanges,
@@ -126,4 +127,21 @@ test("配置の画面の行は、差分の並びで並べ、隠した物も出�
   expect(withHidden(changes, "s", "b", false).s).toEqual({ order: ["gone", "c", "a"], hidden: ["gone2"] })
   expect(withHidden(changes, "s", "c", true).s?.hidden).toEqual(["b", "gone2", "c"])
   expect(withDefault(changes, "s")).toEqual({})
+})
+
+test("配置で見る: そのプラグインの行がある区画だけを、区画の中の全部の行ごと残す", () => {
+  const entry = (title: string): ArrangeableEntry =>
+    ({ kind: "slot", arrange: "both", title, plugin: "@matomezu/base" }) as ArrangeableEntry
+  const section = (id: string, rows: string[]): ArrangeSection => ({
+    id,
+    entry: entry(id),
+    rows: rows.map(row => ({ id: row, hidden: false, guarded: false })),
+  })
+  const sections = [
+    section("top", ["@matomezu/base:a", "@ex/mint:b"]),
+    section("bottom", ["@matomezu/base:c"]),
+    section("corner", ["@ex/mint:d"]),
+  ]
+  expect(sectionsOwnedBy(sections, "@ex/mint")).toEqual([sections[0], sections[2]] as ArrangeSection[])
+  expect(sectionsOwnedBy(sections, "@ex/other")).toEqual([])
 })

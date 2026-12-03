@@ -3,6 +3,7 @@
 // 行の概要の下に、そのプラグインの問題を 1 行ずつ出す（描く所が止まった・読めない物のフォルダにある物［開く］・定義の一部が効いていない。無効の行には常駐の数えた問題を出さない）。
 // 立つときに読めずに外した追加プラグインは、押せないスイッチの行にする（enabled-plugins.ts の droppedRowsOf）。
 // 有効にするときは、名前・id と版・概要と、画面と同じ力で動くことを出して確かめる（リンクした追加プラグインも。開発中を装って確かめを飛ばさせない）
+// 有効で、配置に出る物を持つ行には［配置で見る］を出し、押すと配置の設定カテゴリへ、そのプラグインの物がある区画だけに絞って移る。
 // 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す（リンクした物は CLI で外すので出さない）。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
 
@@ -10,6 +11,7 @@ import { useState } from "react"
 import { BROKEN } from "../../../core/folders"
 import { currentScreen } from "../../../core/window"
 import type { UnmetDependency } from "../../../store/host-state"
+import { sectionsOwnedBy } from "../../../ui/arrangement"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
@@ -24,6 +26,7 @@ import { type MovedPlace, movedPlacesOf } from "../library/library-rows"
 import { LIBRARY_SCREEN, LIBRARY_UNREADABLE_OPEN } from "../library/screen"
 import { settingOr } from "../utils/setting-or"
 import { usePutViewInside } from "../window/views-inside-hooks"
+import { useArrangementFocus, useArrangeSections } from "./arrangement-focus"
 import styles from "./EnabledPluginsSetting.module.css"
 import {
   droppedRowsOf,
@@ -88,6 +91,8 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   // 保管庫フォルダに入れた追加プラグインの id
   const installed = useMatomezuState(s => s.hostPlugins?.installed)
   const [uninstalling, setUninstalling] = useState<Uninstalling | null>(null)
+  const sections = useArrangeSections()
+  const focus = useArrangementFocus()
   const [asking, setAsking] = useState<Asking | null>(null)
   // 有効にするのを確かめている追加プラグインの id
   const [enabling, setEnabling] = useState<string | null>(null)
@@ -241,6 +246,22 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       refused()
     }
   }
+  // 行の［配置で見る］（有効で、配置に出る物を持つ物だけ。行のスイッチを押さない）
+  const arrangeButton = (id: string) =>
+    enabled.includes(id) && sectionsOwnedBy(sections, id).length > 0 ? (
+      <button
+        type="button"
+        className={styles.open}
+        aria-label={t("Show in Arrangement")}
+        onClick={e => {
+          e.preventDefault()
+          e.stopPropagation()
+          focus.show(id)
+        }}
+      >
+        {t("Show in Arrangement")}
+      </button>
+    ) : null
   // 行の［アンインストール］（行のスイッチを押さない。行の label の文を名前にしない）
   const uninstallButton = (id: string, plugin: string) => (
     <button
@@ -256,6 +277,17 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       {t("Uninstall from a plugin row")}
     </button>
   )
+  // 行のボタンの 1 行（［配置で見る］［アンインストール］。どちらも無ければ出さない）
+  const rowButtons = (id: string) => {
+    const arrange = arrangeButton(id)
+    const removable = installed?.includes(id) ?? false
+    return arrange || removable ? (
+      <span className={styles.buttons}>
+        {arrange}
+        {removable ? uninstallButton(id, labelOf(id)) : null}
+      </span>
+    ) : null
+  }
   // 在る所ごとの数の行
   const placeLines = (m: Moving): string[] =>
     shownPlaces(
@@ -322,9 +354,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
                 <small>{names[p.id]?.description}</small>
               </>
             ) : null}
-            {installed?.includes(p.id) ? (
-              <span className={styles.buttons}>{uninstallButton(p.id, labelOf(p.id))}</span>
-            ) : null}
+            {rowButtons(p.id)}
             {problemLines(problemsOf(p.id))}
           </span>
         </label>

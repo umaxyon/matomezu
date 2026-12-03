@@ -120,6 +120,9 @@ export const SETTINGS_MESSAGES = defineMessages({
   Plugins: { en: "Plugins", ja: "プラグイン" },
   // 配置の設定カテゴリ（ArrangementPane.tsx）
   Arrangement: { en: "Arrangement", ja: "配置" },
+  "Only {plugin}'s": { en: "Only {plugin}'s", ja: "{plugin}の物だけ" },
+  "Show all places": { en: "Show all places", ja: "全部の区画を出す" },
+  "Show in Arrangement": { en: "Show in Arrangement", ja: "配置で見る" },
   "Reset to default": { en: "Reset to default", ja: "既定に戻す" },
   "Move {name} up": { en: "Move {name} up", ja: "{name}を前へ" },
   "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
