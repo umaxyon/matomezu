@@ -19,6 +19,7 @@ import { fail, matomezuError, problem } from "../core/errors"
 import { BROKEN, namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
 import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/library-settle"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
+import type { LiveWake } from "../core/settings"
 import type { Warning } from "../core/warnings"
 import type {
   BrowserCode,
@@ -162,7 +163,7 @@ const browserNet: Net = {
 const liveOf = (v: {
   model?: string | undefined
   branch?: string | undefined
-  wake?: "reaches" | "lost" | "ended" | undefined
+  wake?: LiveWake | undefined
   contextUse?: ContextUse | undefined
   refreshable?: true | undefined
   pendingUpdate?: "restart" | undefined

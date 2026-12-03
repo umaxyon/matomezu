@@ -121,6 +121,8 @@ export function updateCheckOn(catalog: CoreCatalog, settings: Settings): boolean
 // lost（つながっていた通り道が切れて戻らない）・ended（会話が終わった。もう戻らない）。lost と ended は、時刻を見ずに生きていない
 export const WAKE_REACH = ["reaches", "none", "lost", "ended"] as const
 export type WakeReach = (typeof WAKE_REACH)[number]
+// 常駐が参加者の様子に載せる通り道の値（none は省いて送る）
+export type LiveWake = Exclude<WakeReach, "none">
 
 // 参加者の、生きているかを決める様子: 最後に呼ばれた時刻 calledAt（無ければ呼ばれていない）と、起こす知らせを渡せる matomezu watch がつながっているか
 export type ParticipantPresence = { calledAt: string | undefined; wake: WakeReach }

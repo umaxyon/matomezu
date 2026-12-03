@@ -38,7 +38,7 @@
   font-size: 6px;
   vertical-align: 1px;
 }
-/* 会話が終わった（退室させてよい）吹き出しの × は赤くする */
+/* 会話が終わった（もう戻らない）吹き出しの × は赤くする */
 .ended {
   padding: 0 2px;
   color: var(--skin-danger);

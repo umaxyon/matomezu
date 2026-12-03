@@ -117,6 +117,9 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 			n.Host, n.HostSpace = p.Host, p.Space
 		}
 		if says.SessionPid != "" {
+			if says.SessionPid != n.SessionPid || says.SessionPidSpace != n.SessionPidSpace {
+				n.Ended = false // 新しいプロセスを名乗った（会話を開き直した）
+			}
 			n.SessionPid, n.SessionPidSpace = says.SessionPid, says.SessionPidSpace
 		}
 		h.participantNotes[id] = n
