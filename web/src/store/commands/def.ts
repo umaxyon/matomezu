@@ -24,6 +24,7 @@ import type { RecordReader } from "../../core/record-source"
 import type { BinderEntry, Book } from "../../core/schema/book"
 import type { Settings } from "../../core/settings"
 import { NO_PAGE, NO_PAPER, NOTHING_OPENED, type Stage, shownPageId, toPaper } from "../../core/stage"
+import type { Tools } from "../../core/tools"
 import type { StageListed, WindowState } from "../../core/window"
 import type { StageView, Workspace } from "../../core/workspace"
 import type { Actions, BoundPlaceActions, ProbeActions, WindowActions } from "../actions"
@@ -173,12 +174,13 @@ const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 // コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・道具のアイコンなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）
-const workspaces = new WeakMap<CommandContext, { workspace: Workspace; stage: string; books: Books }>()
+const workspaces = new WeakMap<CommandContext, { workspace: Workspace; tools: Tools; stage: string; books: Books }>()
 
-// ctx に、ステージの並び workspace から紙の上の点を求める toPaper を足した、コマンドの文脈（books は、開けるブックの一覧）
+// ctx に、ステージの並び workspace から紙の上の点を求める toPaper を足した、コマンドの文脈（tools は、ステージを並べているスクリーンの今の道具。books は、開けるブックの一覧）
 export function withWorkspace(
   ctx: Omit<CommandContext, "toPaper">,
   workspace: Workspace,
+  tools: Tools,
   stageId: string,
   books: Books,
 ): CommandContext {
@@ -189,12 +191,14 @@ export function withWorkspace(
       return stage ? toPaper(stage, p) : NO_PAPER
     },
   }
-  workspaces.set(full, { workspace, stage: stageId, books })
+  workspaces.set(full, { workspace, tools, stage: stageId, books })
   return full
 }
 
 // コマンドの文脈 ctx の、ステージの並びと道具（withWorkspace が作った文脈だけが持つ。写した文脈は持たない）
 export const workspaceOf = (ctx: CommandContext): Workspace => workspaces.get(ctx)?.workspace ?? fail("E116")
+// コマンドの文脈 ctx の、ステージを並べているスクリーンの今の道具（withWorkspace が作った文脈だけが持つ）
+export const toolsOfContext = (ctx: CommandContext): Tools => workspaces.get(ctx)?.tools ?? fail("E116")
 
 // 文脈 ctx のステージで開いている物のうち、アクションを使えるかを問う相手（core/stage.ts の askedOutermostOf と同じ分け方: ブックか、ブックでないステージエントリなら開いているページ 1 枚。
 // どちらも開いていなければ undefined）

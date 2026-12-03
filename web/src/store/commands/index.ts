@@ -28,7 +28,7 @@ import {
   type WindowState,
   workspaceOf,
 } from "../../core/window"
-import { stageView, toolOf, usableIn } from "../../core/workspace"
+import { stageView, toolOf, toolsOf, usableIn } from "../../core/workspace"
 import { NO_DIALOG } from "../dialogs"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
@@ -161,7 +161,7 @@ export function commandContext(
       withWorkspace(
         {
           ...screenCommandContext(catalog, controlCenter, state, stageId, command),
-          stage: stageView(catalog, stage, toolOf(catalog, workspace, stageId, state, actor)),
+          stage: stageView(catalog, stage, toolOf(catalog, toolsOf(screen), stage, state, actor)),
           toolUsable: usableIn(catalog, stage, state, actor),
           book,
           outsideBinder: (entry?.kind === "binder" && outsideBinderIn(state, entry.id)) || NO_OUTSIDE_BINDER,
@@ -170,6 +170,7 @@ export function commandContext(
           annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
         },
         workspace,
+        toolsOf(screen),
         stageId,
         state.books,
       ),

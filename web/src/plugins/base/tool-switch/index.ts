@@ -1,6 +1,6 @@
 // 道具の切り替え: そのステージの道具を、道具の組の回す順（core/def/tool.ts の ToolSetDef）で次の使える道具へ替えるコマンド。道具の組のあるステージだけに出す
 import { NO_TOOL, nextTool, toolIn, toolSetOf } from "../../../core/tools"
-import { workspaceOf } from "../../../store/commands/def"
+import { toolsOfContext } from "../../../store/commands/def"
 import { kit } from "../kit"
 
 export const TOOL_NEXT = kit.defineCommand({
@@ -14,7 +14,7 @@ export const TOOL_NEXT = kit.defineCommand({
         nextTool(
           ctx.catalog,
           set,
-          ctx.stage.tool !== NO_TOOL ? ctx.stage.tool : toolIn(ctx.catalog, workspaceOf(ctx).tools, set),
+          ctx.stage.tool !== NO_TOOL ? ctx.stage.tool : toolIn(ctx.catalog, toolsOfContext(ctx), set),
           ctx.toolUsable,
         ),
       )

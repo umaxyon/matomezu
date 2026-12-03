@@ -9,8 +9,7 @@ import { pagesOf } from "../../../web/src/core/book"
 import { defineAction, NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
-import { workspaceOf } from "../../../web/src/core/window"
-import { toolOf } from "../../../web/src/core/workspace"
+import { stageToolOf } from "../../../web/src/core/window"
 import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient } from "../../../web/src/plugins/base/note"
 import { expiryOutlook } from "../../../web/src/plugins/base/note/expiry"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
@@ -370,7 +369,7 @@ test("参加中の AI がいなければ、鳥の道具は使えない（伝言�
   const store = newStore()
   const tool = () => {
     const state = store.state.getState()
-    return toolOf(store.catalog.core, workspaceOf(state.window, "s1"), "s1", state, USER)
+    return stageToolOf(store.catalog.core, state.window, "s1", state, USER)
   }
   store.actions.command("s1", "@matomezu/base:tool-set", "@matomezu/base:bird")
   expect(tool()).toBe("@matomezu/base:select")

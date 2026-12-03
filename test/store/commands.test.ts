@@ -6,8 +6,8 @@ import { defineMessages } from "../../web/src/core/i18n/messages"
 import type { Book } from "../../web/src/core/schema/book"
 import { NO_PAPER, NO_PLACING, NOTHING_OPENED, shownPageId } from "../../web/src/core/stage"
 import { NO_TOOL } from "../../web/src/core/tools"
-import { screenOf } from "../../web/src/core/window"
-import { stageView, toolOf } from "../../web/src/core/workspace"
+import { screenOf, stageToolOf } from "../../web/src/core/window"
+import { stageView } from "../../web/src/core/workspace"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { commandContext, isActive, isEnabled, isShown, screenCommandContext } from "../../web/src/store/commands"
 import { NO_BOOK, NO_PAGE, screensOf, updatePluginStateAtOf } from "../../web/src/store/commands/def"
@@ -328,7 +328,7 @@ test("コマンドに見せるステージは、プラグインに見せるス�
   const store = newStore()
   const state = store.state.getState()
   const stage = screenOf(state.window).stages.find(s => s.id === "s1")!
-  const tool = toolOf(store.catalog.core, screenOf(state.window), "s1", state, USER)
+  const tool = stageToolOf(store.catalog.core, state.window, "s1", state, USER)
   expect(
     commandContext(store.catalog.core, NO_CONTROL_CENTER, USER, state, "s1", "@matomezu/base:stage-split")?.stage,
   ).toEqual(stageView(store.catalog.core, stage, tool))
