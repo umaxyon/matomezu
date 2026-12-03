@@ -64,7 +64,7 @@ func write(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-const manifest = `{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx" }`
+const manifest = `{ "id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "ui": "ui.tsx", "pluginApi": "0.1.0" }`
 
 func TestRefusesImportsThatAreNotBorrowed(t *testing.T) {
 	// 借りる物が出していない名前は、見た目の側でも変換のときに断る
@@ -119,7 +119,7 @@ func TestNeedsBothEntries(t *testing.T) {
 
 func TestReadsTheEntriesFromTheManifest(t *testing.T) {
 	dir := write(t, map[string]string{
-		"matomezu.json": `{ "id": "x", "version": "1.0.0", "engine": "e.ts", "ui": "v.tsx", "pluginApi": "1.0.0", "dependencies": { "@a/parts": "^1.2.0" } }`,
+		"matomezu.json": `{ "id": "x", "version": "1.0.0", "title": "X", "description": "Does x", "engine": "e.ts", "ui": "v.tsx", "pluginApi": "0.1.0", "dependencies": { "@a/parts": "^1.2.0" } }`,
 		"e.ts":          "export default { id: \"x\" }\n",
 		"v.tsx":         "export default { id: \"x\" }\n",
 	})
@@ -127,7 +127,7 @@ func TestReadsTheEntriesFromTheManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Manifest{ID: "x", Version: "1.0.0", Engine: "e.ts", UI: "v.tsx", PluginAPI: "1.0.0", Dependencies: map[string]string{"@a/parts": "^1.2.0"}}
+	want := Manifest{ID: "x", Version: "1.0.0", Title: "X", Description: "Does x", Engine: "e.ts", UI: "v.tsx", PluginAPI: "0.1.0", Dependencies: map[string]string{"@a/parts": "^1.2.0"}}
 	if !reflect.DeepEqual(b.Manifest, want) || !strings.Contains(b.Engine, `id: "x"`) {
 		t.Fatalf("bundle = %+v", b)
 	}
@@ -137,7 +137,7 @@ func TestReadsTheEntriesFromTheManifest(t *testing.T) {
 func TestReadsASemverVersion(t *testing.T) {
 	for _, v := range []string{"0.1.0", "1.2.3-beta.1", "1.0.0+build.5", "2.0.0-rc.1+sha.abc"} {
 		files := map[string]string{
-			"matomezu.json": `{ "id": "x", "version": "` + v + `", "engine": "index.ts", "ui": "ui.tsx" }`,
+			"matomezu.json": `{ "id": "x", "version": "` + v + `", "title": "X", "engine": "index.ts", "ui": "ui.tsx", "pluginApi": "0.1.0" }`,
 			"index.ts":      "export default {}\n",
 			"ui.tsx":        "export default {}\n",
 		}
@@ -148,18 +148,25 @@ func TestReadsASemverVersion(t *testing.T) {
 }
 
 func TestRefusesAManifestThatDoesNotSayEnough(t *testing.T) {
+	const tail = `"engine": "index.ts", "ui": "ui.tsx", "pluginApi": "0.1.0"`
 	cases := map[string]string{
 		"": "no matomezu.json",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts" }`:                                                      `needs "ui"`,
-		`{ "id": "x", "engine": "index.ts", "ui": "ui.tsx" }`:                                                          `needs "version"`,
-		`{ "id": "x", "version": "v1.0.0", "engine": "index.ts", "ui": "ui.tsx" }`:                                     "not a semver version",
-		`{ "id": "x", "version": "1.0", "engine": "index.ts", "ui": "ui.tsx" }`:                                        "not a semver version",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "name": "X" }`:                         `unknown field "name"`,
-		`{ "id": "x", "version": "1.0.0", "engine": "../index.ts", "ui": "ui.tsx" }`:                                   "not a path inside the folder",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "x": "^1.0.0" } }`:   "depends on itself",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "a:b": "^1.0.0" } }`: "is not a plugin id",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "y": "hello" } }`:    "is not a version range",
-		`{ "id": "x", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "y": 1 } }`:          "cannot unmarshal",
+		`{ "id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "pluginApi": "0.1.0" }`:                    `needs "ui"`,
+		`{ "id": "x", "title": "X", ` + tail + ` }`:                                                                      `needs "version"`,
+		`{ "id": "x", "version": "1.0.0", ` + tail + ` }`:                                                                `needs "title"`,
+		`{ "id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "ui": "ui.tsx" }`:                          `needs "pluginApi"`,
+		`{ "id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "ui": "ui.tsx", "pluginApi": "0.2.0" }`:    "does not fit the plugin API",
+		`{ "id": "x", "version": "1.0.0", "title": "X", "engine": "index.ts", "ui": "ui.tsx", "pluginApi": "1.0" }`:      `pluginApi "1.0" is not a semver version`,
+		`{ "id": "My-Plugin", "version": "1.0.0", "title": "X", ` + tail + ` }`:                                          "is not an npm package name",
+		`{ "id": "@matomezu/x", "version": "1.0.0", "title": "X", ` + tail + ` }`:                                        "only built-in plugins use",
+		`{ "id": "x", "version": "v1.0.0", "title": "X", ` + tail + ` }`:                                                 "not a semver version",
+		`{ "id": "x", "version": "1.0", "title": "X", ` + tail + ` }`:                                                    "not a semver version",
+		`{ "id": "x", "version": "1.0.0", "title": "X", ` + tail + `, "name": "X" }`:                                     `unknown field "name"`,
+		`{ "id": "x", "version": "1.0.0", "title": "X", "engine": "../index.ts", "ui": "ui.tsx", "pluginApi": "0.1.0" }`: "not a path inside the folder",
+		`{ "id": "x", "version": "1.0.0", "title": "X", ` + tail + `, "dependencies": { "x": "^1.0.0" } }`:               "depends on itself",
+		`{ "id": "x", "version": "1.0.0", "title": "X", ` + tail + `, "dependencies": { "a:b": "^1.0.0" } }`:             "is not a plugin id",
+		`{ "id": "x", "version": "1.0.0", "title": "X", ` + tail + `, "dependencies": { "y": "hello" } }`:                "is not a version range",
+		`{ "id": "x", "version": "1.0.0", "title": "X", ` + tail + `, "dependencies": { "y": 1 } }`:                      "cannot unmarshal",
 	}
 	for text, want := range cases {
 		files := map[string]string{"index.ts": "export default {}\n", "ui.tsx": "export default {}\n"}
@@ -168,6 +175,27 @@ func TestRefusesAManifestThatDoesNotSayEnough(t *testing.T) {
 		}
 		if _, err := Build(write(t, files), modules); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: err = %v, want %q", text, err, want)
+		}
+	}
+}
+
+// プラグイン API の版は、ホストの版が ^pluginApi を満たすときだけ合う（0.x の間は小さな版も同じでなければ合わない）
+func TestAPIFits(t *testing.T) {
+	cases := []struct {
+		made, host string
+		fits       bool
+	}{
+		{"0.1.0", "0.1.2", true},
+		{"0.1.2", "0.1.2", true},
+		{"0.1.3", "0.1.2", false},
+		{"0.2.0", "0.1.2", false},
+		{"0.1.0", "0.2.0", false},
+		{"1.2.0", "1.5.0", true},
+		{"1.2.0", "2.0.0", false},
+	}
+	for _, c := range cases {
+		if err := APIFits(c.made, c.host); (err == nil) != c.fits {
+			t.Errorf("APIFits(%s, %s) = %v, want fits %v", c.made, c.host, err, c.fits)
 		}
 	}
 }

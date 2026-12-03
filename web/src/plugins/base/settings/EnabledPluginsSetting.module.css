@@ -1,4 +1,5 @@
-/* プラグインの行: 問題の行で縦に伸びても縮めない（設定の中身の所でスクロールする）。スイッチは名前の行にそろえる */
+/* プラグインの行: 問題の行で縦に伸びても縮めない（設定の中身の所でスクロールする）。スイッチは名前の行にそろえる。
+   右の列に、名前の label・ボタンの行・問題の行を縦に並べる（ボタンと問題の行は label の外） */
 .row {
   flex-shrink: 0;
   align-items: flex-start;
@@ -16,4 +17,16 @@
 .open {
   font: inherit;
   padding: 0 0.5em;
+}
+
+/* プラグインの行の、［パーツポジションで見る］［アンインストール］を並べる 1 行 */
+.buttons {
+  display: flex;
+  gap: 0.5em;
+  margin-top: 2px;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }

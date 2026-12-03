@@ -31,10 +31,16 @@ export const ShowSchema = z.discriminatedUnion("to", [
   z.object({ to: z.literal("binder"), binder: z.string(), page: z.string().optional(), ...SHOW_AT }),
 ])
 
-// POST api/screen-plugins/remove の答え
-export const SCREEN_PLUGINS_REMOVED = z.union([
+// POST api/screen-plugins/disable の答え
+export const SCREEN_PLUGINS_DISABLED = z.union([
   z.object({ ok: z.literal(true) }),
   z.object({ ok: z.literal(false), id: z.string(), reason: z.string() }),
+])
+
+// POST api/screen-plugins/uninstall の答え（断られたら、作り手向けの理由の文）
+export const UNINSTALL_ANSWER = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: z.string() }),
 ])
 
 export const PURGE_ANSWER = z.union([
@@ -63,6 +69,9 @@ export const MOVED_IF_OFF_ANSWER = z.union([
   }),
   z.object({ ok: z.literal(false), reason: z.literal(BROKEN), stops: z.array(z.string()).optional() }),
 ])
+
+// POST api/screen-plugins/if-uninstalled の答え（if-off の答えと、消えるアノテーションの数）
+export const IF_UNINSTALLED_ANSWER = z.intersection(MOVED_IF_OFF_ANSWER, z.object({ annotations: z.number().int() }))
 
 export const NoticeSchema = z.object({
   moved: z.array(z.object({ code: z.enum(MOVED_CODES), type: z.string().optional(), count: z.number().int() })),
@@ -222,9 +231,12 @@ export const DataSchema = z.object({
       z.object({
         id: z.string(),
         version: z.string(),
-        ui: z.string(),
+        title: z.string(),
+        description: z.string().optional(),
+        ui: z.string().optional(), // 無効の物には無い
         css: z.string().optional(),
         disabled: z.boolean().optional(),
+        installed: z.boolean().optional(), // 保管庫フォルダに入れた物（画面がアンインストールできる）
       }),
     )
     .optional(),
@@ -236,7 +248,7 @@ export const DataSchema = z.object({
   // 設定画面の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
   pluginProblems: z
     .object({
-      dropped: z.array(z.object({ id: z.string().optional(), folder: z.string() })),
+      dropped: z.array(z.object({ id: z.string().optional(), folder: z.string(), uninstall: z.string().optional() })),
       owners: z.record(z.string(), z.array(z.string())),
       warned: z.array(z.string()),
       // 依存先が足りないプラグインごとの、足りない依存先（常駐の plugin.Unmet）。古い常駐は送らない
@@ -253,6 +265,7 @@ export const DataSchema = z.object({
           ),
         )
         .optional(),
+      failed: z.record(z.string(), z.string()).optional(),
     })
     .optional() satisfies z.ZodType<PluginProblems | undefined>,
   participantCalls: z.record(z.string(), z.string()).optional(),

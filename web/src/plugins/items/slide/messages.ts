@@ -18,7 +18,14 @@ export const SLIDE_MESSAGES = defineMessages({
   Backward: { en: "Backward", ja: "1 つ後ろへ" },
   "To back": { en: "To back", ja: "最背面へ" },
   Delete: { en: "Delete", ja: "消す" },
+  Cut: { en: "Cut", ja: "切り取り" },
+  Copy: { en: "Copy", ja: "コピー" },
   Paste: { en: "Paste", ja: "貼り付け" },
+  Duplicate: { en: "Duplicate", ja: "複製" },
+  "It was copied in another matomezu": {
+    en: "It was copied in another matomezu",
+    ja: "ほかの matomezu でコピーした物は貼れません",
+  },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   "Slide text editing in place": { en: "Slide text editing in place", ja: "文字枠のその場の編集" },
   "Cannot place here": { en: "Cannot place here", ja: "ここには置けません" },
@@ -34,4 +41,5 @@ export const SLIDE_MESSAGES = defineMessages({
   Arrow: { en: "Arrow", ja: "矢印" },
   "Reorder on slide": { en: "Reorder on slide", ja: "スライドで重ねを変える" },
   "Remove from slide": { en: "Remove from slide", ja: "スライドから消す" },
+  "Right-click: slide item": { en: "Right-click: slide item", ja: "スライドのアイテムの右クリック" },
 })

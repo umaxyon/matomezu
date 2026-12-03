@@ -20,9 +20,9 @@ test("書いた定義の関数は pluginKit にあり、pluginKit の定義の�
 
 test("書いた見た目のフィールドは見た目の表にあり、見た目の表のフィールド（ウィジェットと、メニューが自分で出す行のほか）はどれもどこかの種類に書いてある", () => {
   const listed: string[] = [...new Set(Object.values(PART_UI).flatMap(p => [...p.views]))]
-  // presentationOwners は見た目でなく、プレゼンテーションのビューを出したプラグインの表
+  // presentationOwners は見た目でなく、プレゼンテーションのビューを出したプラグインの表。arrangeable は並べ替え・隠せる物の表
   const fields = Object.keys(assembleUi([])).filter(
-    k => k !== "widgets" && k !== "contextMenuRows" && k !== "presentationOwners",
+    k => k !== "widgets" && k !== "contextMenuRows" && k !== "presentationOwners" && k !== "arrangeable",
   )
   expect(listed.sort()).toEqual(fields.sort())
 })

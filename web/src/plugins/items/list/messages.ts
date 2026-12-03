@@ -39,4 +39,5 @@ export const LIST_MESSAGES = defineMessages({
   Color: { en: "Color", ja: "色" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
   "Page's theme": { en: "Page's theme", ja: "ページのテーマ" },
+  "Right-click: list row": { en: "Right-click: list row", ja: "リストの行の右クリック" },
 })

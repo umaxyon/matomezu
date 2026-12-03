@@ -69,9 +69,9 @@ test("準備中でない参加者の知らせは、同じ id を重ねて持た�
   expect(ready()).toEqual(["p1", "p2"])
 })
 
-// 画面だけの口 1 つを試すホストクライアント: path（既定は外す口 api/screen-plugins/remove）に answer を返し（null ならつながらない）、頼まれた本文と読み直した数を残す。
+// 画面だけの口 1 つを試すホストクライアント: path（既定は無効にする口 api/screen-plugins/disable）に answer を返し（null ならつながらない）、頼まれた本文と読み直した数を残す。
 // 常駐と同じく、JSON の本文でない書く頼みは 415 で断る（internal/server の sameOrigin）
-function removing(answer: { status: number; body: unknown } | null, path = "api/screen-plugins/remove") {
+function askingScreen(answer: { status: number; body: unknown } | null, path = "api/screen-plugins/disable") {
   const sent: unknown[] = []
   let reloads = 0
   const host = serverClient({
@@ -101,49 +101,52 @@ function removing(answer: { status: number; body: unknown } | null, path = "api/
   return { host, sent, reloads: () => reloads }
 }
 
-test("組み込めなかった追加プラグインを外すと頼み、全部外せたら窓を読み直して removed", async () => {
-  const { host, sent, reloads } = removing({ status: 200, body: { ok: true } })
-  expect(await host.removeScreenPlugins(["ex2", "ex3"])).toEqual({ state: "removed" })
+test("組み込めなかった追加プラグインを無効にすると頼み、全部できたら窓を読み直して disabled", async () => {
+  const { host, sent, reloads } = askingScreen({ status: 200, body: { ok: true } })
+  expect(await host.disableScreenPlugins(["ex2", "ex3"])).toEqual({ state: "disabled" })
   expect(sent).toEqual([{ ids: ["ex2", "ex3"] }])
   expect(reloads()).toBe(1)
 })
 
-test("外せなかった物があれば、その id と理由で refused（読み直さない）。つながらなければ unreachable、常駐が断れば E405", async () => {
-  const refused = removing({ status: 200, body: { ok: false, id: "ex3", reason: "busy" } })
-  expect(await refused.host.removeScreenPlugins(["ex2", "ex3"])).toEqual({
+test("無効にできなかった物があれば、その id と理由で refused（読み直さない）。つながらなければ unreachable、常駐が断れば E405", async () => {
+  const refused = askingScreen({ status: 200, body: { ok: false, id: "ex3", reason: "busy" } })
+  expect(await refused.host.disableScreenPlugins(["ex2", "ex3"])).toEqual({
     state: "refused",
     id: "ex3",
     reason: "busy",
   })
   expect(refused.reloads()).toBe(0)
-  expect(await removing(null).host.removeScreenPlugins(["ex2"])).toEqual({ state: "unreachable" })
-  await expect(removing({ status: 403, body: {} }).host.removeScreenPlugins(["ex2"])).rejects.toMatchObject({
+  expect(await askingScreen(null).host.disableScreenPlugins(["ex2"])).toEqual({ state: "unreachable" })
+  await expect(askingScreen({ status: 403, body: {} }).host.disableScreenPlugins(["ex2"])).rejects.toMatchObject({
     code: "E405",
   })
 })
 
 test("読めない物のフォルダの直下の物を完全に消すと頼み、直下に無ければ not-inside。常駐が断るか、つながらなければ E407", async () => {
-  const purged = removing({ status: 200, body: { ok: true } }, "api/unreadable/purge")
+  const purged = askingScreen({ status: 200, body: { ok: true } }, "api/unreadable/purge")
   expect(await purged.host.purgeUnreadable("p1")).toBe(PURGED)
   expect(purged.sent).toEqual([{ id: "p1" }])
   expect(purged.reloads()).toBe(0)
-  const away = removing({ status: 200, body: { ok: false, reason: "not-inside" } }, "api/unreadable/purge")
+  const away = askingScreen({ status: 200, body: { ok: false, reason: "not-inside" } }, "api/unreadable/purge")
   expect(await away.host.purgeUnreadable("p1")).toBe(NOT_INSIDE)
   for (const answer of [{ status: 403, body: {} }, null])
-    await expect(removing(answer, "api/unreadable/purge").host.purgeUnreadable("p1")).rejects.toMatchObject({
+    await expect(askingScreen(answer, "api/unreadable/purge").host.purgeUnreadable("p1")).rejects.toMatchObject({
       code: "E407",
     })
 })
 
 test("無効にしたら移る物を数えてもらい、移る物の並びか、読めない物のフォルダが形に合わなければ BROKEN。常駐が断るか、つながらなければ E408", async () => {
   const moved = { id: "p1", kind: "page", holder: "b1", code: "W027", type: "ex2:flow" } as const
-  const asked = removing({ status: 200, body: { ok: true, moved: [moved], stops: ["ex3"] } }, "api/unreadable/if-off")
+  const asked = askingScreen(
+    { status: 200, body: { ok: true, moved: [moved], stops: ["ex3"] } },
+    "api/unreadable/if-off",
+  )
   expect(await asked.host.movedIfOff(["ex2"])).toEqual({ moved: [moved], stops: ["ex3"] })
   expect(asked.sent).toEqual([{ ids: ["ex2"] }])
-  const broken = removing({ status: 200, body: { ok: false, reason: "broken" } }, "api/unreadable/if-off")
+  const broken = askingScreen({ status: 200, body: { ok: false, reason: "broken" } }, "api/unreadable/if-off")
   expect(await broken.host.movedIfOff(["ex2"])).toEqual({ moved: BROKEN, stops: [] })
   for (const answer of [{ status: 500, body: {} }, null])
-    await expect(removing(answer, "api/unreadable/if-off").host.movedIfOff(["ex2"])).rejects.toMatchObject({
+    await expect(askingScreen(answer, "api/unreadable/if-off").host.movedIfOff(["ex2"])).rejects.toMatchObject({
       code: "E408",
     })
 })
@@ -205,7 +208,7 @@ test("つなぎ直した常駐がデータの形も違えば、確かめられ�
   expect(s.performs().map(p => p.client)).toEqual(["c1"])
   // 読み込み直すまで、新しいアクションは断り、アクションでない書き込みの頼みも送らない
   expect(place(s.store)).toMatchObject({ ok: false, kind: "stale-build" })
-  expect(await s.host.removeScreenPlugins(["ex2"])).toEqual({ state: "unreachable" })
+  expect(await s.host.disableScreenPlugins(["ex2"])).toEqual({ state: "unreachable" })
 })
 
 test("つなぎ直した常駐が版もデータの形も同じで、配る画面の印だけ違えば、古い版の知らせを出し、アクションは捨てずに送り直す", async () => {
@@ -238,7 +241,7 @@ test("画面の印を片方の常駐しか持たなければ、画面の印は�
 
 test("新しい版を確かめる頼みは JSON の本文で送り、答えの結果を返す", async () => {
   const status = { state: "newer", version: "1.0.0", latest: "1.0.1", checkedAt: "2026-11-22T00:00:00Z" }
-  const { host, sent } = removing({ status: 200, body: status }, "api/update/check")
+  const { host, sent } = askingScreen({ status: 200, body: status }, "api/update/check")
   await host.checkUpdate()
   expect(sent).toEqual([{}])
 })
@@ -252,13 +255,18 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     ...dataOf([SAMPLE_BOOKS[0]!]),
     settings: null,
     plugins: [
-      { id: "ex1", version: "0.2.0", ui: "api/plugins/0/ui.js" },
-      { id: "ex2", version: "1.0.0-beta.1", ui: "api/plugins/1/ui.js", disabled: true },
+      { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/0/ui.js" },
+      { id: "ex2", version: "1.0.0-beta.1", title: "Example 2", disabled: true, installed: true },
     ],
     enabledPlugins: enabled,
   }
   const s = await connected(fakeServer(data))
-  expect(s.store.state.getState().hostPlugins).toEqual({ enabled, versions: { ex1: "0.2.0", ex2: "1.0.0-beta.1" } })
+  expect(s.store.state.getState().hostPlugins).toEqual({
+    enabled,
+    versions: { ex1: "0.2.0", ex2: "1.0.0-beta.1" },
+    names: { ex1: { title: "Example 1", description: "Says hello" }, ex2: { title: "Example 2" } },
+    installed: ["ex2"],
+  })
   const none = await connected()
   expect(none.store.state.getState().hostPlugins).toBeNull()
 })
@@ -282,12 +290,12 @@ test("ほかのホストの様子の知らせは store に入れ、頼みはそ�
   }
   s.emit("host-peers", peers)
   expect(s.store.state.getState().hostPeers).toEqual(peers as never)
-  const { host, sent } = removing({ status: 200, body: { ok: true } }, "api/hosts/pair")
+  const { host, sent } = askingScreen({ status: 200, body: { ok: true } }, "api/hosts/pair")
   await host.askHosts({ kind: "pair", addr: "192.168.11.20:7240", manual: true })
   expect(sent).toEqual([{ addr: "192.168.11.20:7240", manual: true }])
-  const refused = removing({ status: 409, body: {} }, "api/hosts/port")
+  const refused = askingScreen({ status: 409, body: {} }, "api/hosts/port")
   await expect(refused.host.askHosts({ kind: "repick-port" })).rejects.toThrow("E413")
-  const notStopped = removing({ status: 409, body: {} }, "api/hosts/wsl-proxy")
+  const notStopped = askingScreen({ status: 409, body: {} }, "api/hosts/wsl-proxy")
   await expect(notStopped.host.askHosts({ kind: "restart-wsl-proxy" })).rejects.toThrow("E413")
 })
 

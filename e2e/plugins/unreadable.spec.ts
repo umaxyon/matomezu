@@ -25,11 +25,19 @@ const markReload = (page: Page) => page.evaluate(() => Object.assign(window, { n
 const reloaded = (page: Page) => page.waitForFunction(() => !("notReloaded" in window))
 const notice = (page: Page) => page.getByRole("alertdialog")
 
-// 設定の「プラグイン」で ex2 のスイッチを押す
+// 設定の「プラグイン」で ex2 のスイッチを押す（有効にするときは、確かめのダイアログで有効にする）
 async function toggleEx2(page: Page) {
   await openSettings(page)
   await settingsDialog(page).getByRole("tab", { name: "プラグイン" }).click()
-  await settingsDialog(page).getByRole("checkbox", { name: /ex2/ }).click()
+  const box = settingsDialog(page).getByRole("checkbox", { name: /ex2/ })
+  const on = await box.isChecked()
+  await box.click()
+  if (!on)
+    await page
+      .getByRole("dialog")
+      .filter({ hasText: "を有効にしますか" })
+      .getByRole("button", { name: "有効にする" })
+      .click()
 }
 
 test("無効にする窓は移る物を確かめてから無効にし、ほかの窓は読み直したあと知らせのダイアログを出し、［見る］で読めない物のフォルダを開く。有効に戻すと、戻った知らせは［閉じる］だけ", async ({

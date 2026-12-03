@@ -4,7 +4,7 @@
 // テーマと色は編集のダイアログ（box-edit）で変える
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../plugin-api"
-import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
+import { type Block, BlockSchema, blocksLabel, blocksText, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { BOX_MIN, BOX_SIZE, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
 
@@ -110,6 +110,7 @@ const BOX_BASE = {
     const block = blocks.find(b => b.id === id)
     return blocksLabel(block ? [block] : blocks)
   },
+  textOf: (box: BoxShape) => blocksText(box.blocks ?? []), // 箱の文字は、全部のブロックの文字（base の textOf）
   tokens: [],
 } as const
 

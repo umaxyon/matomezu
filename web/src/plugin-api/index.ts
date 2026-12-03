@@ -34,7 +34,14 @@ export type {
   ThemeId,
   WidgetId,
 } from "../core/catalog"
-export { type Clipboard, type ClipboardUse, NO_CLIP_DATA, NO_CLIPBOARD, OTHER_HOST } from "../core/clipboard"
+export {
+  type Clipboard,
+  type ClipboardUse,
+  NO_CLIP_DATA,
+  NO_CLIP_EVENT,
+  NO_CLIPBOARD,
+  OTHER_HOST,
+} from "../core/clipboard"
 export { HEX, isLight, PALETTE } from "../core/color"
 export type { CoreCatalog, ItemProps } from "../core/core-catalog"
 export { pageType } from "../core/core-catalog"

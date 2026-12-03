@@ -23,23 +23,15 @@ import {
 import { createPortal } from "react-dom"
 import type { Anchor } from "../../../core/annotation"
 import type { MessageKey } from "../../../core/i18n/i18n"
-import { userSetting } from "../../../core/settings"
 import { useMessages } from "../../../ui/i18n"
 import { defineWidget } from "../../../ui/layout"
-import { useCatalog, useLayout, useUiCatalog } from "../../../ui/store-context"
-import { useSettings } from "../../../ui/view-hooks"
+import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { NOT_AWAY, StandAt, useStandAway } from "../stand/anchors"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import styles from "./corner.module.css"
-import {
-  CORNER_STATUS_ORDER,
-  cornersByAnchor,
-  type CornerEntry as Entry,
-  type PlacedCorner as Placed,
-  statusOrder,
-} from "./corner-order"
+import { cornersByAnchor, type CornerEntry as Entry, type PlacedCorner as Placed } from "./corner-order"
 
 type CornerEntry = Entry<ReactNode>
 type PlacedCorner = Placed<ReactNode>
@@ -48,8 +40,8 @@ type PlacedCorner = Placed<ReactNode>
 export const CORNER_STATUSES = kit.name("corner-statuses")
 export type CornerStatusProps = Record<string, never>
 
-// コーナーステータスのウィジェット: 名前 title（文言の鍵。設定画面の「コーナーステータスの並び」に出す）と、まとめた絵に重ねる、押せない絵 view。
-// 既定の並びは、スロット corner-statuses の並び。place は、追加プラグインが既定の UI マッピングに足してほしいとき（true なら末尾、before・after ならそのコーナーステータスの前・後ろ）
+// コーナーステータスのウィジェット: 名前 title（文言の鍵。パーツポジションの画面に出す）と、まとめた絵に重ねる、押せない絵 view。
+// 並びは、スロット corner-statuses の並び（利用者がパーツポジションで並べ替えられる）。place は、追加プラグインが既定の UI マッピングに足してほしいとき（true なら末尾、before・after ならそのコーナーステータスの前・後ろ）
 export const defineCornerStatus = <const Id extends string>(def: {
   id: Id
   title: MessageKey
@@ -60,26 +52,9 @@ export const defineCornerStatus = <const Id extends string>(def: {
     id: def.id,
     slots: [CORNER_STATUSES],
     ...(def.place ? { place: placeIn(CORNER_STATUSES, def.place) } : {}),
-    cornerStatus: { title: def.title },
+    title: def.title,
     view: def.view,
   })
-
-// コーナーステータスの並び（利用者の設定のあとに、そこに無い物をスロットの並びで）と、利用者の設定の値
-export function useCornerStatuses(): {
-  statuses: readonly string[]
-  chosen: readonly string[]
-  placed: readonly string[]
-} {
-  const placed: readonly string[] = useLayout().slots[CORNER_STATUSES] ?? []
-  const catalog = useCatalog().core
-  const { values } = useSettings()
-  const raw = userSetting(catalog, values, CORNER_STATUS_ORDER.id)
-  return useMemo(() => {
-    const parsed = CORNER_STATUS_ORDER.schema.safeParse(raw)
-    const chosen = parsed.success ? parsed.data : CORNER_STATUS_ORDER.default
-    return { statuses: statusOrder(chosen, placed), chosen, placed }
-  }, [raw, placed])
-}
 
 const LEAVE_GRACE = 400 // ポインタが離れてから吹き出しを閉じるまでの ms（吹き出しへ移る間に閉じないように）
 
@@ -203,7 +178,7 @@ const noSubscribe = () => () => {}
 function CornerStands({ corners }: { corners: Corners }) {
   const t = useMessages(kit)
   const entries = useSyncExternalStore(corners.subscribe, corners.entries, corners.entries)
-  const { statuses } = useCornerStatuses()
+  const statuses: readonly string[] = useLayout().slots[CORNER_STATUSES] ?? []
   const groups = useMemo(() => cornersByAnchor(entries, statuses), [entries, statuses])
   return (
     <>

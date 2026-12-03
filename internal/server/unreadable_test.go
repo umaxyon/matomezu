@@ -40,6 +40,7 @@ func serveStore(t *testing.T, path string) (*httptest.Server, *Hub) {
 	}
 	o := Options{Web: fstest.MapFS{"index.html": {Data: []byte("top")}}, Token: "secret", Version: "v1", Hub: hub, Cookies: NewScreenCookies(nil, nil)}
 	s := httptest.NewServer(withRoutesForTest(Handler(o), o))
+	testHubs.Store(s.URL, hub)
 	cookieTestBrowser(t, s, o.Cookies)
 	cleanup(t, func() {
 		s.Close()
@@ -487,9 +488,9 @@ func TestAFailedSettleWithAnUnreadableBookLeftRefusesActionsOnTheLibrary(t *test
 	}
 }
 
-// 止めた窓の［外して開く］が呼ぶ口: 画面 cookie の無い頼みは断り、ある頼みは追加プラグインを並びの順に外す（POST /api/plugins/remove と同じに、そのタイプのページは読めない物のフォルダへ移る）。
+// 止めた窓の［無効にして開く］が呼ぶ口: 画面 cookie の無い頼みは断り、ある頼みは追加プラグインを並びの順に無効に戻す（リンクした物も外さない。そのタイプのページは読めない物のフォルダへ移る）。
 // もう足していない id は飛ばして成功にする（ほかの窓や AI が先に外していても開ける）
-func TestTheScreenRemovesThePluginsItCouldNotAdd(t *testing.T) {
+func TestTheScreenDisablesThePluginsItCouldNotAdd(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	store, err := storage.OpenSQLite(path)
@@ -507,24 +508,25 @@ func TestTheScreenRemovesThePluginsItCouldNotAdd(t *testing.T) {
 	if got := link(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
-	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/remove", `{"ids":["ex2"]}`, map[string]string{"Cookie": ""}); code < 400 {
-		t.Fatalf("remove without the screen cookie = %d", code)
+	enablePlugins(t, h, `["ex2"]`)
+	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"ids":["ex2"]}`, map[string]string{"Cookie": ""}); code < 400 {
+		t.Fatalf("disable without the screen cookie = %d", code)
 	}
 	if got := unreadableRefs(t, h); len(got) != 0 {
-		t.Fatalf("the unreadable folder before removing = %v", got)
+		t.Fatalf("the unreadable folder before disabling = %v", got)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/remove", `{"ids":["ex2"]}`, nil); got != `{"ok":true}` {
-		t.Fatalf("remove = %s", got)
+	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"ids":["ex2"]}`, nil); got != `{"ok":true}` {
+		t.Fatalf("disable = %s", got)
 	}
-	if got := unreadableRefs(t, h); !slices.Equal(got, [][2]string{{"p1", "W027"}}) {
-		t.Fatalf("after removing ex2: unreadable %v", got)
+	if on, ids := pluginStates(h), enabledIDs(t, h); len(on) != 1 || on["ex2"] || len(ids) != 0 {
+		t.Fatalf("after disabling ex2: on = %v, enabled = %v", on, ids)
 	}
-	// もう足していない id は飛ばして成功にする（ほかの窓や AI が先に外した）。AI の口は今のまま断る
-	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/remove", `{"ids":["ex2"]}`, nil); got != `{"ok":true}` {
-		t.Fatalf("remove a plugin that is not there from a screen = %s", got)
+	if got := unreadableRefs(t, h); len(got) != 1 || got[0][0] != "p1" {
+		t.Fatalf("after disabling ex2: unreadable %v", got)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/plugins/remove", `{"id":"ex2"}`, writerAI(t, s.URL)); !strings.Contains(got, `no plugin \"ex2\"`) {
-		t.Fatalf("remove a plugin that is not there by the AI = %s", got)
+	// もう無効の物も、足していない id も飛ばして成功にする（ほかの窓や AI が先に外した）
+	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"ids":["ex2","ex9"]}`, nil); got != `{"ok":true}` {
+		t.Fatalf("disable plugins that are off or not there from a screen = %s", got)
 	}
 }
 
@@ -645,17 +647,20 @@ func TestThePluginsNoticeTellsWhatMovedAndWhatCameBack(t *testing.T) {
 	s, _ := serveStore(t, path)
 	screen := listen(t, s.URL)
 	next(t, screen) // hello
-	// 起動のときは読めない物が移ったが、足すと戻る（設定の変更でないので by は無い）
+	// 起動のときは読めない物が移った。足すと無効のままで、有効にすると戻る（設定の変更でないので by は無い）
 	link(t, s, "../../test/added-plugins/ex2")
-	if got := next(t, screen); got != `plugins {"returned":2,"version":1}` {
+	if got := next(t, screen); got != `plugins {"version":1}` {
 		t.Fatalf("event after adding = %s", got)
+	}
+	if got := next(t, screen); got != `plugins {"returned":2,"version":2}` {
+		t.Fatalf("event after turning it on = %s", got)
 	}
 	set := func(ids string, seq string) {
 		postPerform(t, s.URL, `{"action":"@matomezu/base:settings-set","args":{"values":{"`+enabledPluginsSetting+`":`+ids+`}},"lang":"ja","client":"c1","seq":`+seq+`}`)
 	}
 	set(`[]`, "1")
 	next(t, screen) // settings
-	if got := next(t, screen); got != `plugins {"by":"c1","moved":[{"code":"W027","type":"ex2:flow","count":2}],"version":2}` {
+	if got := next(t, screen); got != `plugins {"by":"c1","moved":[{"code":"W027","type":"ex2:flow","count":2}],"version":3}` {
 		t.Fatalf("event after turning it off = %s", got)
 	}
 }

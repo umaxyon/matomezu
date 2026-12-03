@@ -7,6 +7,7 @@ import { AddStarDialog, EditStarDialog, GridSetting, MintButton, STAR_ICON, Star
 
 export const EX3_MINT_BUTTON = defineWidget({
   id: kit.name("mint-button"),
+  title: kit.message("Mint button"),
   slots: ["@matomezu/base:stage-top", "@matomezu/base:stage-bottom"],
   place: "@matomezu/base:stage-bottom",
   view: MintButton,

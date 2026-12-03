@@ -6,7 +6,7 @@ import type { Address } from "../core/address"
 import type { Annotations } from "../core/annotation"
 import type { AssetPut } from "../core/assets"
 import type { ControlCenterId, MessageKey, SkinId } from "../core/catalog"
-import type { ClipboardUse, ClipTransfer } from "../core/clipboard"
+import { type ClipboardUse, type ClipTransfer, NO_WINDOW_CLIP, type WindowClip } from "../core/clipboard"
 import type { CoreCatalog } from "../core/core-catalog"
 import type { ActionOn } from "../core/def/action"
 import type { Folder, Folders, Library, PageRow, Pages } from "../core/folders"
@@ -14,7 +14,7 @@ import type { UnreadableItem } from "../core/folders-unreadable"
 import type { History, HistoryStep, RowChange } from "../core/history"
 import type { Lang, Params } from "../core/i18n/i18n"
 import { type Books, splitTrash } from "../core/library"
-import type { IfOff, Purged, UnreadableNotice } from "../core/library-settle"
+import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Written } from "../core/patch"
 import type { RecordAnnotations } from "../core/record-annotation"
@@ -35,6 +35,7 @@ import type {
   HostRequest,
   HostStatus,
   PendingMessage,
+  Uninstalled,
   UpdateStatus,
 } from "./host-state"
 import type { KeyTable } from "./keys"
@@ -61,6 +62,7 @@ export interface MatomezuState {
   contextMenu: OpenedContextMenu | null
   picker: OpenedPicker | null // 開いている道具のアイコン（store/picker.ts）
   toasts: readonly Toast[] // 出しているトースト（古い順）
+  windowClip: WindowClip | typeof NO_WINDOW_CLIP // matomezuクリップ置き場（core/clipboard.ts。読み込み直すと消える）
   // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空
   touched: Readonly<Record<string, string>>
   participantCalls: Readonly<Record<string, string>> // 参加者の id → 最後に呼ばれた時刻（常駐だけが持つ参加者の記録。ホストが知らせる。生きているかの判定に使う）
@@ -266,6 +268,12 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる物を、ホストに書かずに数えてもらう（core/library-settle.ts の IfOff）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   movedIfOff(ids: readonly string[]): Promise<IfOff>
+  // 入れた追加プラグイン id のアンインストールをホストに頼む（設定画面のプラグインの行から）。
+  // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
+  uninstallPlugin(id: string): Promise<Uninstalled>
+  // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、ホストに書かずに数えてもらう（アンインストールの確かめ）。
+  // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
+  ifUninstalled(id: string): Promise<IfUninstalled>
   // ページ ids のそれぞれを使っている見える所のページを、ホストに引いてもらう（書庫の全部のページを見るため。core/page-users.ts）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   pageUsers(ids: readonly string[]): Promise<PageUsers>
@@ -398,6 +406,7 @@ export function initialState(
     contextMenu: null,
     picker: null,
     toasts: [],
+    windowClip: NO_WINDOW_CLIP,
     touched: {},
     participantCalls: {},
     participantReady: [],
@@ -504,6 +513,11 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   unreadableHost?: {
     purge(id: string): Promise<Purged>
     movedIfOff(ids: readonly string[]): Promise<IfOff>
+  }
+  // 入れた追加プラグインのアンインストールと、その前の確かめをホストに頼む口。無ければ、頼むと投げる（E426）
+  uninstallHost?: {
+    uninstall(id: string): Promise<Uninstalled>
+    ifUninstalled(id: string): Promise<IfUninstalled>
   }
   // ページを使っている所をホストに引いてもらう口。無ければ、頼むと投げる（E418）
   pageUsers?: (ids: readonly string[]) => Promise<PageUsers>

@@ -3,11 +3,12 @@ import { pagesOf } from "../../../../web/src/core/book"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { plainOf } from "../../../../web/src/plugins/base/text/rich"
+import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
 import { BOX_LOOK } from "../../../../web/src/plugins/items/box/size"
 import type { ListRow } from "../../../../web/src/plugins/items/list/list"
 import { canCarry, dropPlace, shownOrder } from "../../../../web/src/plugins/items/list/rows"
 import { LIST_SIZE, linesFor, listLayout, rowHeight } from "../../../../web/src/plugins/items/list/size"
-import { type newStore, sizedStore } from "../../../support"
+import { type newStore, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
 
 const ready = () => sizedStore()
 const items = (store: ReturnType<typeof newStore>) => shapesOf(pagesOf(store.state.getState().books.b1 as Book)[0]!)
@@ -227,4 +228,21 @@ test("チェック済みを寄せたリストに落とすときは、その行�
   const unchecked = rows.filter(r => !r.checked)
   expect(dropPlace(unchecked, "first", true, above([]))).toEqual({ bar: { top: true } })
   expect(dropPlace(unchecked, "last", true, above([]))).toEqual({ bar: { after: "e" } })
+})
+
+test("リストの文字は、キャプションと、行ごとのキャプションと本文を改行でつなぐ（空の物は飛ばす）", () => {
+  const row = (id: string, caption: string, body: string) => ({
+    id,
+    item: "list.row",
+    props: { caption, body, rule: true, captionAlign: "left", bodyAlign: "left" },
+  })
+  const list = {
+    id: "t",
+    item: "@matomezu/list:shape-list",
+    x: 0,
+    y: 0,
+    props: { caption: "担当" },
+    children: [row("r1", "sub1", ""), row("r2", "sub3", "**スライド**")],
+  }
+  expect(shapesText(TEXT_CATALOG, [list])).toBe("担当\nsub1\nsub3\nスライド")
 })

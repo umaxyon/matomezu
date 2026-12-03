@@ -3,7 +3,7 @@
 
 import { type Annotations, withAnnotations } from "./annotation"
 import type { ActionContext, ActionOn, AIEditTicketChange, RefreshRequest } from "./def/action"
-import type { HostMessage } from "./def/follow-step"
+import type { OwnedHostMessage } from "./def/follow-step"
 import type { SentPayload } from "./def/payload"
 import type { Folder, PageRow, TableChanges } from "./folders"
 import { withChanges } from "./folders-changes"
@@ -205,7 +205,7 @@ export type PerformedBulk<R = never> =
       actionRows?: LibraryRows
       // そのうち、アクションの分だけを当てた値が前と同じ物の id（常駐は、AI 編集チケットの見られていない物に入れない）
       followOnly?: readonly string[]
-      hostMessages?: readonly HostMessage[]
+      hostMessages?: readonly OwnedHostMessage[]
     }
   | ((NotDone | R) & { at: number })
 
@@ -246,7 +246,7 @@ export function performBulk<R extends { ok: false } = never>(
   const tickets: BulkTicketChange[] = []
   const payloads: SentPayload[] = []
   let refresh: RefreshRequest | undefined
-  const hostMessages: HostMessage[] = []
+  const hostMessages: OwnedHostMessage[] = []
   const followed = new Map<string, { subject: string; id: string }>()
   // バルクの中のアクションが自分で変えたページ・フォルダの、バルクの前の値と、その変えた分だけを当てた値（joined）と、フォローステップが変えた id
   const ownPages: Record<string, RowChange<PageRow>> = {}

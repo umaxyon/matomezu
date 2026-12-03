@@ -380,13 +380,14 @@ export const TICKET_UPDATE = kit.defineAction({
         declined:
           "a ticket in the done lane has no assignees: take it out of the done lane first (change its lane), then assign",
       }
-    // 完了のレーンから出すと、リリースノートの状態を外す（リリースノートに載るのは完了しているチケットだけ）
+    // 完了のレーンから出すと、リリースノートの状態と閉じた時点を外す（どちらも完了しているチケットだけが持つ）
     const leavesDone = lane !== undefined && inDoneLane(project, now.lane) && !inDoneLane(project, lane)
-    const { story: _story, releaseNote, ...rest } = now
+    const { story: _story, releaseNote, completedAt, ...rest } = now
     const nextStory = args.story === NO_STORY ? undefined : (story?.id ?? now.story)
     const next: Ticket = {
       ...rest,
       ...(releaseNote === undefined || leavesDone ? {} : { releaseNote }),
+      ...(completedAt === undefined || leavesDone ? {} : { completedAt }),
       ...(nextStory === undefined ? {} : { story: nextStory }),
       ...(assignees === undefined ? {} : { assignees: assignees.ids }),
       ...(args.name === undefined ? {} : { name: args.name }),

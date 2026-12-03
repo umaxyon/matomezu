@@ -27,9 +27,9 @@ interface Texts {
 const TEXTS: Record<StartupErrorKind, Texts> = {
   "plugins-not-added": {
     lead: "Some added plugins could not be added",
-    fix: "Remove and open",
-    failed: "Could not remove",
-    note: "Pages of removed plugins move to the unreadable folder, and come back when the plugins are added again",
+    fix: "Disable and open",
+    failed: "Could not disable",
+    note: "Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again",
   },
 }
 

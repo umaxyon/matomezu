@@ -47,8 +47,6 @@ const STORY_RECORD = z.strictObject({
   updatedAt: z.string(),
 })
 
-type StoryRecord = z.output<typeof STORY_RECORD>
-
 // ストーリーの番号の見せ方: ストーリープレフィクスに、番号を 2 桁に 0 で埋めてつなぐ。例 S01
 export const storyLabel = (prefix: string, number: number): string => `${prefix}${String(number).padStart(2, "0")}`
 
@@ -71,21 +69,20 @@ export const STORY = kit.defineSubject({
   // 伝言などは、ストーリーそれ自身に付く
   annotations: { anchors: s => [s.id] },
   refers: s => [{ subject: PROJECT.id, id: s.project }],
-  // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1
+  // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1（開いていれば値なし）
   keys: {
     project: { type: "text", of: s => s.project },
     number: { type: "number", of: s => s.number },
     name: { type: "text", of: s => s.name },
-    closed: { type: "number", of: s => (s.closed ? 1 : 0) },
+    closed: { type: "number", of: s => (s.closed ? 1 : undefined) },
     cell: { type: "text", of: s => cellKey(s.pos) }, // ストーリーの地図の目（例 3,1。同じプロジェクトで重なる目を断るのに使う）
+    createdAt: { type: "text", of: s => s.createdAt }, // 作った時点（一覧の並び）
   },
   numbered: true,
-  aiOrder: s => s.number,
+  // 一覧は作った順に 100 件ずつ（閉じた物も溜まり、プロジェクトが増えるだけ増える。続きは before で取る）
+  aiList: { order: { key: "createdAt", dir: "asc" }, limit: 100 },
   aiBrief: (s, ctx) => `${storyLabelIn(s, ctx.record)} ${s.name}${s.closed ? " (closed)" : ""}`,
-  aiListed: {
-    when: (s: StoryRecord) => !s.closed,
-    unlisted: "closed stories (list them with unlisted include or only)",
-  },
+  aiListed: { unlistedKey: "closed", unlisted: "closed stories (list them with unlisted include or only)" },
 })
 
 // ストーリーのレコードの形

@@ -1,1 +1,8 @@
-{ "id": "ex3", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx" }
+{
+  "id": "ex3",
+  "version": "1.0.0",
+  "title": "Example 3",
+  "engine": "index.ts",
+  "ui": "ui.tsx",
+  "pluginApi": "0.1.0"
+}

@@ -56,6 +56,7 @@ import {
   HOLD_ANSWER,
   HostPeersSchema,
   HostStatusSchema,
+  IF_UNINSTALLED_ANSWER,
   MESSAGE_ANSWER,
   MOVED_IF_OFF_ANSWER,
   NoticeSchema,
@@ -68,9 +69,10 @@ import {
   PluginsSchema,
   PURGE_ANSWER,
   RecordAnnotationsSchema,
-  SCREEN_PLUGINS_REMOVED,
+  SCREEN_PLUGINS_DISABLED,
   ShowSchema,
   TouchedSchema,
+  UNINSTALL_ANSWER,
   UpdateStatusSchema,
 } from "./server-schemas"
 import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
@@ -244,7 +246,17 @@ export function serverClient(net: Net = browserNet): HostClient {
   let hostPlugins: HostPlugins | undefined // このホストのプラグインの版（読んだ物。常駐が組まなければ無い）
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
   let participantLive: Record<string, ParticipantLive> = {} // 参加者の id → 様子（モデル・ブランチ・起こす知らせの通り道・コンテキストの量・会話を空にできるという名乗り。どれも無い参加者は持たない）
-  let plugins: { id: string; version: string; ui: string; css?: string; disabled?: boolean }[] = []
+  // 無効の物には ui が無い（コードを読まない）
+  let plugins: {
+    id: string
+    version: string
+    title: string
+    description?: string
+    ui?: string
+    css?: string
+    disabled?: boolean
+    installed?: boolean
+  }[] = []
   let closures: Record<string, string[]> = {} // 見た目を確かめる追加プラグインごとの依存先（常駐が決めた組。古い常駐は送らない）
   let client = ""
   let role: "user" | "visitor" = "user" // 最初の hello が知らせた、このブラウザの画面 cookie の役
@@ -383,6 +395,10 @@ export function serverClient(net: Net = browserNet): HostClient {
       hostPlugins = {
         enabled: data.enabledPlugins,
         versions: Object.fromEntries(plugins.map(p => [p.id, p.version])),
+        names: Object.fromEntries(
+          plugins.map(p => [p.id, { title: p.title, ...(p.description ? { description: p.description } : {}) }]),
+        ),
+        installed: plugins.filter(p => p.installed).map(p => p.id),
         ...(data.pluginProblems ? { problems: data.pluginProblems } : {}),
       }
       instance?.setHostPlugins(hostPlugins)
@@ -700,6 +716,8 @@ export function serverClient(net: Net = browserNet): HostClient {
       // 1 つが読み込めなくても、ほかのプラグインとブックは読み、読み込めなかった物は理由と一緒に返す（読み込めた物だけ CSS も足す。画面の入口は、それが在れば起動を止める）
       const settled = await Promise.allSettled(
         plugins.map(async p => {
+          // 無効の物はコードを読まず、id だけで組む（画面と同じ権限で動くので、無効の間に動けば自分を有効にできる）
+          if (p.ui === undefined) return { id: p.id, ui: {} }
           const ui: unknown = (await net.importModule(p.ui)).default
           // default で、manifest と同じ id のプラグインを出していなければ、読み込めなかった物にする（ホストのエンジンと同じ確かめ）
           if (typeof ui !== "object" || ui === null || (ui as { id?: unknown }).id !== p.id)
@@ -737,14 +755,14 @@ export function serverClient(net: Net = browserNet): HostClient {
       tellWarnings()
     },
     closeEvents: () => closeEvents(),
-    removeScreenPlugins: async ids => {
-      const res = await sendWrite("api/screen-plugins/remove", { ids })
+    disableScreenPlugins: async ids => {
+      const res = await sendWrite("api/screen-plugins/disable", { ids })
       if (!res) return { state: "unreachable" }
       if (!res.ok) fail("E405", { status: `${res.status}` })
-      const answer = SCREEN_PLUGINS_REMOVED.parse(await res.json())
+      const answer = SCREEN_PLUGINS_DISABLED.parse(await res.json())
       if (!answer.ok) return { state: "refused", id: answer.id, reason: answer.reason }
       net.reload()
-      return { state: "removed" }
+      return { state: "disabled" }
     },
     checkUpdate: async () => {
       const res = await net
@@ -801,6 +819,22 @@ export function serverClient(net: Net = browserNet): HostClient {
         .catch(() => null)
       if (!res?.ok) fail("E415", { id, answer, status: res ? `${res.status}` : "no answer" })
       MESSAGE_ANSWER.parse(await res.json())
+    },
+    uninstallPlugin: async id => {
+      const res = await sendWrite("api/screen-plugins/uninstall", { id })
+      if (!res?.ok) fail("E427", { id, status: res ? `${res.status}` : "no answer" })
+      const answer = UNINSTALL_ANSWER.parse(await res.json())
+      return answer.ok ? { state: "uninstalled" } : { state: "refused", reason: answer.reason }
+    },
+    ifUninstalled: async id => {
+      const res = await sendWrite("api/screen-plugins/if-uninstalled", { id })
+      if (!res?.ok) fail("E428", { id, status: res ? `${res.status}` : "no answer" })
+      const answer = IF_UNINSTALLED_ANSWER.parse(await res.json())
+      return {
+        moved: answer.ok ? answer.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })) : BROKEN,
+        stops: answer.stops ?? [],
+        annotations: answer.annotations,
+      }
     },
     purgeUnreadable: async id => {
       const res = await sendWrite("api/unreadable/purge", { id })
