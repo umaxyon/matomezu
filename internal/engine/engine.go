@@ -110,6 +110,7 @@ type Engine struct {
 	live          func(string, string, string, string) string
 	sentTo        func(string, string) string
 	forAI         func(string) string
+	forAIRecords  func(string) string
 	briefs        func(string) string
 	placed        func(string) string
 	aiPage        func(string) string
@@ -215,6 +216,7 @@ func New() (*Engine, error) {
 		{"matomezuCheckAnnotations", &e.notes},
 		{"matomezuAnnotationsWithout", &e.without},
 		{"matomezuAiAnnotations", &e.forAI},
+		{"matomezuAiRecordAnnotations", &e.forAIRecords},
 		{"matomezuAiBriefs", &e.briefs},
 		{"matomezuAiPlaced", &e.placed},
 		{"matomezuAiPage", &e.aiPage},

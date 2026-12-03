@@ -198,7 +198,7 @@ function quoted(page: ItemPage, anchor: Anchor): AiAnchor {
 }
 
 // AI に知らせる 1 行の長さの上限（字。コードポイントで数える）
-const BRIEF_LIMIT = 40
+export const BRIEF_LIMIT = 40
 
 // 待っている物を AI に知らせる 1 行（種類の aiBrief）: アノテーションの id → 1 行。改行と続く空白は 1 つの空白にし、上限を超えたら切って「…」と全体の字数を添える。
 // 種類が aiBrief を持たない物・形が合わない物（props を種類に渡さない）・空の物は入れない

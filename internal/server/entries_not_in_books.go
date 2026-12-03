@@ -11,8 +11,9 @@ import (
 
 // stageEntry は、ステージエントリ（ブックか、ブックの外のページ・バインダ）を AI に指し示す形（{"kind", "id"}。kind は book・page・binder）
 type stageEntry struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
+	Kind    string `json:"kind"`
+	ID      string `json:"id"`
+	Subject string `json:"subject,omitempty"` // Kind が record のとき（待っている物の行で、アノテーションの付いたレコード）の、レコードの種類
 }
 
 // stageEntriesNotInBooks は、ブックの外のステージエントリ（書庫ホームかフォルダの直下に在るページとバインダ。ゴミ箱の中・読めない物は入れない）の全部

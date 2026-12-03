@@ -633,3 +633,43 @@ func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
 		t.Fatal("the hub still holds the annotations of the removed ticket")
 	}
 }
+
+func TestReadRecordsShowsTheAnnotationsOfARecord(t *testing.T) {
+	t.Parallel()
+	hub, store, c := bulkHub(t)
+	records, _ := hub.Records()
+	project := ""
+	for id := range records["@matomezu/taskboard:project"] {
+		project = id
+	}
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget"}`, nil, "t1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("add = %+v, %v", done, err)
+	}
+	note := json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["t1"],"props":{"text":"hi"}}]`)
+	key := storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}
+	if err := store.Apply(storage.Batch{RecordNotes: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
+		t.Fatal(err)
+	}
+	hub.recordNotes[key] = note
+	out, refusal, ok, err := hub.AIRecords(RecordsQuery{Kind: key.Subject, ID: "t1"})
+	if err != nil || !ok || refusal != "" {
+		t.Fatalf("read = %s, %q, %v, %v", out, refusal, ok, err)
+	}
+	var answer struct {
+		Annotations []struct {
+			ID     string `json:"id"`
+			Record struct {
+				Subject string `json:"subject"`
+				ID      string `json:"id"`
+			} `json:"record"`
+		} `json:"annotations"`
+	}
+	if err := json.Unmarshal(out, &answer); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.Annotations) != 1 || answer.Annotations[0].ID != "n1" || answer.Annotations[0].Record.Subject != key.Subject || answer.Annotations[0].Record.ID != "t1" {
+		t.Fatalf("annotations = %s", out)
+	}
+}
