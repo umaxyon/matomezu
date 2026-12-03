@@ -17,7 +17,7 @@ export const PRIORITY_DEFAULT = "medium"
 // チケットボリューム（規模）: 見積もった作業の重さの 5 段と、まだ見積もっていない none。重みの点数は持たない（数える側が段から決める）
 export const VOLUMES = ["none", "xs", "s", "m", "l", "xl"] as const
 export const VOLUME_DEFAULT = "none"
-export const RELEASE_NOTE_MAX = 100
+const RELEASE_NOTE_MAX = 100
 // リリースノートの状態: ticket-complete で完了したチケットだけが持つ。未記入（pending）か、書いた 1 行（written）か、記入不要（skipped: リリースノートに出さないと決めた）。
 // 完了のレーンから出すと外れる。release-note-write はこの形をそのまま受ける
 export const RELEASE_NOTE = z.union([
