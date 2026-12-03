@@ -439,3 +439,16 @@ test("道具の組に無い道具を並べたら E032、道具の無い組は E0
     "E033 toolSet @matomezu/paper:empty: has no tools",
   ])
 })
+
+test("スクリーンの道具の組: 無い組は E088、紙に置く道具を持つ組は E086、tools 無しの usesTools は E087", () => {
+  const screen = BUILTIN_PARTS.screens.find(s => !s.stages)!
+  const lost = { ...screen, id: "@ex/s:lost", tools: "@ex/s:none" }
+  const placing = { ...screen, id: "@ex/s:placing", tools: "@matomezu/paper:paper" }
+  const loose = { ...screen, id: "@ex/s:loose", usesTools: () => true }
+  const parts = { ...BUILTIN_PARTS, screens: [...BUILTIN_PARTS.screens, lost, placing, loose] } as never
+  expect(checkCoreCatalog(parts).map(problemText)).toEqual([
+    "E088 screen @ex/s:lost: unknown toolSet @ex/s:none",
+    "E086 screen @ex/s:placing: the tool set @matomezu/paper:paper has @matomezu/base:select, a tool that places items, but a screen has no paper to place them on",
+    "E087 screen @ex/s:loose: usesTools is written without tools",
+  ])
+})
