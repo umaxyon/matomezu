@@ -156,7 +156,7 @@ type Batch struct {
 	RemovedBooks  []string   // 消したブックの id（そのブックを開いた時刻を消す。ページとフォルダは Pages・Folders に Removed で並べる）
 	Settings      *UserBody
 	Annotations   []PageBody
-	RecordNotes   []RecordBody // レコードごとのアノテーションの並びの置き換え
+	RecordNotes   []RecordBody    // レコードごとのアノテーションの並びの置き換え
 	AIEditTickets json.RawMessage // AI 編集チケットの並びの全部（置き換える。空の並びなら消す。変えないなら nil）
 	Records       []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
 	SearchTexts   []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）

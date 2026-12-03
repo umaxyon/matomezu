@@ -85,9 +85,10 @@ test("答えない id・スパン・種類を書かない record・受けない�
 
 test("プロジェクトにはレーンに付き、閉じたプロジェクトにも付けられる", () => {
   const { perform, room, project, worldWith, store } = ready()
-  const lane = (
-    (store.state.getState().records[PROJECT] ?? {})[project] as { lanes: { kind: string; id: string }[] }
-  ).lanes.find(l => l.kind === "lane")!.id
+  const held = store.state.getState().records[PROJECT]?.[project] as
+    | { lanes: readonly { kind: string; id: string }[] }
+    | undefined
+  const lane = held?.lanes.find(l => l.kind === "lane")?.id ?? ""
   expect(perform("@matomezu/taskboard:project-close", {}, { record: project }).ok).toBe(true)
   const on = { record: project, subject: PROJECT }
   const add = (anchors: unknown) =>

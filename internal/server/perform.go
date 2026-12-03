@@ -246,6 +246,8 @@ func (h *Hub) performInputs(in *engine.Input) error {
 			yards = true
 		case step.On == nil:
 			all = true
+		case step.On.Subject != "":
+			// レコードのアノテーション: ブックは要らない（レコードとアノテーションは、エンジンが読み口から引く）
 		default:
 			// 宛先がページなら、そのページを持っているブック。ブックに入っていないページなら、そのページか、それを持つバインダ（entryNotInBook）。
 			// 置き場所にあるが、ゴミ箱の中に在るページ（ゴミ箱の中のブックのページも）は、何も足さない。
