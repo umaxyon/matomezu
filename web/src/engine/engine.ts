@@ -38,6 +38,7 @@ import { itemForAi, pageForAi, pageOutlineForAi, pagePlacedForAi, placedForAi } 
 import {
   aiAnnotationsOf,
   aiBriefsOf,
+  aiRecordAnnotationsOf,
   annotationsWithout,
   checkAnnotationLines,
   sentToRooms,
@@ -308,6 +309,10 @@ const UI_EXPORTS = uiExports()
 // ステージエントリとそのページごとのアノテーションの組ごとに、待っている物を AI に知らせる 1 行（annotationBriefs。ページの id → アノテーションの id → 1 行）を返す。読めないブックは空
 ;(globalThis as { matomezuAiBriefs?: (pairs: string) => string }).matomezuAiBriefs = pairs =>
   aiBriefsOf(assembled, pairs)
+
+// レコードとそのアノテーションの組（{subject, id, record, annotations} の並び）ごとに、AI に見せる並び（付いているレコードと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
+;(globalThis as { matomezuAiRecordAnnotations?: (items: string) => string }).matomezuAiRecordAnnotations = items =>
+  aiRecordAnnotationsOf(assembled, items)
 
 // ブックのページごとの、形の描いた位置と大きさ（base の aiPlacedOf。AI の read_page に添える）。読めないブックか、プレゼンテーションが答えなければ null
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)

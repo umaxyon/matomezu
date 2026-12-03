@@ -1,8 +1,10 @@
 // レコードのアノテーション: 対象の定義が足した種類のレコードに結び付くアノテーション（形は core/annotation.ts の Annotation と同じ）。種類と id の組ごとに並びで持つ。
 // 結び付く物は、その種類の定義が annotations.anchors で答える id（レコードそれ自身の id か、レコードの中の物の id）だけで、スパンには結び付かない。
 // レコードが変わって答える id が無くなると、その id を結び付く物から外し、結び付く物が全部無くなったアノテーションは残らない（同じ書き込みで外し、Undo で戻さない）
-import { type Anchor, type Annotation, anchorsOf, isIdAnchor, NO_ANCHORS, shapeFits } from "./annotation"
+import { type Anchor, type Annotation, anchorsOf, BRIEF_LIMIT, isIdAnchor, NO_ANCHORS, shapeFits } from "./annotation"
+import { briefLine } from "./brief"
 import type { CoreCatalog } from "./core-catalog"
+import { recipientOf } from "./mediator"
 import { REMOVED, type RecordChange } from "./records"
 
 // 種類ごとのレコードのアノテーション（種類の id → レコードの id → 並び。1 つも無いレコードは持たなくてよい）
@@ -48,13 +50,35 @@ export function recordAnnotationsSettle(
   if (new Set(after.map(a => a.id)).size !== after.length) return false
   const kept = new Set(before)
   const ids = recordAnchorIds(catalog, subject, record)
-  return after.every(
-    a =>
-      kept.has(a) ||
-      (shapeFits(catalog, a) &&
-        recordAnnotationAllowed(catalog, subject, a.annotation) &&
-        a.anchors.every(x => isIdAnchor(x) && ids.has(x))),
-  )
+  return after.every(a => kept.has(a) || recordFits(catalog, subject, ids, a))
+}
+
+// 1 つのアノテーションが、種類 subject のレコード（ids はその答える id）で決まりを守っているか
+const recordFits = (catalog: CoreCatalog, subject: string, ids: ReadonlySet<string>, a: Annotation): boolean =>
+  shapeFits(catalog, a) &&
+  recordAnnotationAllowed(catalog, subject, a.annotation) &&
+  a.anchors.every(x => isIdAnchor(x) && ids.has(x))
+
+// AI に見せる、レコード 1 件のアノテーション: 付いているレコード（種類と id）と、AI の応えを待っているか（種類の awaits）と、送り先のワークルームの id（種類の recipient）を添えた並びと、
+// 待っている物を知らせる 1 行（種類の aiBrief。アノテーションの id → 1 行。答えない種類・決まりを守らない物は無い）
+export function recordAnnotationsForAi(
+  catalog: CoreCatalog,
+  at: { subject: string; id: string },
+  record: unknown,
+  annotations: readonly Annotation[],
+): { annotations: unknown[]; briefs: Record<string, string> } {
+  const ids = recordAnchorIds(catalog, at.subject, record)
+  const briefs: Record<string, string> = {}
+  const list = annotations.map(a => {
+    const def = catalog.annotations.get(a.annotation)
+    const fit = recordFits(catalog, at.subject, ids, a)
+    const awaits = def?.awaits !== undefined && fit && def.awaits(a.props)
+    const workroom = fit ? recipientOf(catalog, a) : undefined
+    const line = fit && def?.aiBrief ? briefLine(def.aiBrief(a.props), BRIEF_LIMIT) : ""
+    if (line !== "") briefs[a.id] = line
+    return { ...a, record: at, awaits, ...(workroom !== undefined ? { workroom } : {}) }
+  })
+  return { annotations: list, briefs }
 }
 
 // 結び付けられる物 ids に無い物を結び付く物から外し（スパンも外す）、結び付く物が全部無くなったアノテーションを消す（変わらなければ同じ並び）

@@ -21,10 +21,11 @@ type awaitingItem struct {
 	Brief      string          `json:"brief"`
 }
 
-// awaitingEntry は、待つアノテーションの付いたステージエントリ（Kind は book か、ブックの外のページの page）
+// awaitingEntry は、待つアノテーションの付いたステージエントリ（Kind は book か、ブックの外のページの page・バインダの binder）か、レコード（Kind は record、Subject はその種類）
 type awaitingEntry struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
+	Kind    string `json:"kind"`
+	ID      string `json:"id"`
+	Subject string `json:"subject"`
 }
 
 // writeAwaiting は、待つアノテーションを、ステージエントリ（ブックか、ブックの外のページ・バインダ）ごとの見出しと、その下に 1 件 1 行（ページ・種類の id・アノテーションの id・1 行）で書く。
@@ -34,13 +35,16 @@ func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
 		return
 	}
 	fmt.Fprintf(out, "matomezu: %d annotation(s), such as the user's notes and marks, wait for your answer. "+
-		"Answer each as its kind says (see actions), with on.page set to the page of its line. A line is only what tells them apart: read_page shows what it stands on and the whole text of one that ends with … and its length.\n", len(awaiting))
+		"Answer each as its kind says (see actions), with on.page set to the page of its line (for one on a record, on.record and on.subject set to that record). "+
+		"A line is only what tells them apart: read_page (read_records for a record) shows what it stands on and the whole text of one that ends with … and its length.\n", len(awaiting))
 	last := awaitingEntry{}
 	for _, a := range awaiting {
 		if a.Entry != last {
 			switch a.Entry.Kind {
 			case "page", "binder":
 				fmt.Fprintf(out, "- %s %q (%s), not in a book\n", a.Entry.Kind, a.Title, a.Entry.ID)
+			case "record":
+				fmt.Fprintf(out, "- record of %s %q (%s)\n", a.Entry.Subject, a.Title, a.Entry.ID)
 			default:
 				fmt.Fprintf(out, "- book %q (%s)\n", a.Title, a.Entry.ID)
 			}
@@ -55,6 +59,8 @@ func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
 		page := "no page"
 		if head.Page != nil {
 			page = "page " + *head.Page
+		} else if a.Entry.Kind == "record" {
+			page = "on the record"
 		}
 		line := fmt.Sprintf("  - %s, %s %s", page, head.Annotation, head.ID)
 		if a.Brief != "" {
