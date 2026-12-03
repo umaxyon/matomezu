@@ -82,16 +82,6 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   for (const s of parts.subjects)
     if (s.boundEntry !== undefined && !(s.boundEntry in (s.keys ?? {})))
       problems.push(problem("E135", { id: s.id, key: s.boundEntry }))
-  // 一覧の並びの鍵と、載せない物を分ける鍵とその並びの鍵は、その種類の鍵
-  for (const s of parts.subjects) {
-    const named: [string, string | undefined][] = [
-      ["aiList.order.key", s.aiList?.order.key],
-      ["aiListed.unlistedKey", s.aiListed?.unlistedKey],
-      ["aiListed.list.order.key", s.aiListed?.list?.order.key],
-    ]
-    for (const [field, key] of named)
-      if (key !== undefined && !(key in (s.keys ?? {}))) problems.push(problem("E142", { id: s.id, field, key }))
-  }
   return problems
 }
 

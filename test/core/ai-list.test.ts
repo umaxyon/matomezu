@@ -1,11 +1,9 @@
 // AI の一覧（read_records）の、種類の全部を読む道と、一覧の書き方の確かめ: 載せる物・載せない物（aiListed の索引キーに値がある物）・unlisted の 3 つの扱い・where（索引キーだけ）・数・題の指す先の読み・形に合わないレコード
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { isAIListed, listAIRecords } from "../../web/src/core/ai-list"
+import { listAIRecords } from "../../web/src/core/ai-list"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import type { SubjectDef } from "../../web/src/core/def/subject"
-import { PROJECT } from "../../web/src/plugins/taskboard/project"
-import { STORY } from "../../web/src/plugins/taskboard/story"
 import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
 
 // 箱を指す物（済んだ物 done は載せない）
@@ -125,13 +123,4 @@ test("一覧の並びの鍵・aiListed の鍵・載せない物の並びの鍵�
     codesWith({ ...listed, aiList: { order: { key: "nothing", dir: "asc" }, limit: 1 } } as unknown as SubjectDef),
   ).toEqual(["E142"])
   expect(codesWith({ ...listed, aiList: undefined, aiRow: undefined } as unknown as SubjectDef)).toEqual(["E143"])
-})
-
-test("ストーリーとプロジェクトは、開いていれば載り、閉じていれば載らない（載せる物では closed の索引キーが値を返さない）", () => {
-  const story = { closed: false } as never
-  const project = { closed: false } as never
-  expect(isAIListed(STORY, story)).toBe(true)
-  expect(isAIListed(STORY, { closed: true } as never)).toBe(false)
-  expect(isAIListed(PROJECT, project)).toBe(true)
-  expect(isAIListed(PROJECT, { closed: true } as never)).toBe(false)
 })

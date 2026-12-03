@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { AI, type USER } from "../../../web/src/core/actor"
+import { isAIListed } from "../../../web/src/core/ai-list"
 import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
@@ -180,4 +181,13 @@ test("矢印は同じプロジェクトのほかのストーリーへ 1 本だ�
   expect(user("story-unlink", { target: b.id }, { record: a.id }).ok).toBe(true)
   expect(now(a.id).links).toEqual([])
   expect(user("story-unlink", { target: b.id }, { record: a.id }).ok).toBe(false)
+})
+
+test("ストーリーとプロジェクトは、開いていれば載り、閉じていれば載らない（載せる物では closed の索引キーが値を返さない）", () => {
+  const story = { closed: false } as never
+  const project = { closed: false } as never
+  expect(isAIListed(STORY, story)).toBe(true)
+  expect(isAIListed(STORY, { closed: true } as never)).toBe(false)
+  expect(isAIListed(PROJECT, project)).toBe(true)
+  expect(isAIListed(PROJECT, { closed: true } as never)).toBe(false)
 })

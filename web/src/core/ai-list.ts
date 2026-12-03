@@ -71,7 +71,7 @@ export function listAIRecords(
   }
 }
 
-// 種類 def のレコード 1 件（形に合うもの）が、一覧の既定の目次に載るか（aiListed の unlistedKey に値が無い物が載る。aiListed を書かない種類は載る）。横断検索の当たりを、一覧と同じ aiListed で分けるのに使う
+// 種類 def のレコード 1 件（形に合うもの）が、一覧の既定の目次に載るか（aiListed の unlistedKey に値が無い物が載る。aiListed を書かない種類は載る）
 export function isAIListed(def: Pick<SubjectDef, "keys" | "aiListed">, record: unknown): boolean {
   return def.aiListed === undefined || keyValuesOf(def, record)[def.aiListed.unlistedKey] === undefined
 }
