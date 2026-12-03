@@ -1,31 +1,31 @@
 // 道具のアイコン: ポインタのすぐ近くに道具のアイコンを並べて出し、押した道具にする（右ボタンの長押しか Space で開く）。
-// 道具を替えるコマンドと、開くコマンド（キーの既定は、ステージの範囲の Space）と、閉じるコマンド（キーの既定は、道具のアイコンが開いている間の範囲 picker の Escape と Space。
-// Space で開いた道具のアイコンは、もう一度 Space で閉じる）
+// 道具を替えるコマンドと、開くコマンド（キーの既定は、ステージの範囲と、ステージを並べないスクリーンの範囲の Space）と、閉じるコマンド（キーの既定は、道具のアイコンが開いている間の範囲 picker の Escape と Space。
+// Space で開いた道具のアイコンは、もう一度 Space で閉じる）。どれもスクリーンから呼ぶコマンドで、呼ばれた所（ステージか、ステージを並べないスクリーン）の道具の組に向ける
 
 import type { ToolId } from "../../../core/catalog"
-import { toolSetOf } from "../../../core/tools"
+import { NO_TOOL_SET } from "../../../core/tools"
 import { kit } from "../kit"
 
-export const TOOL_SET = kit.defineCommand({
+export const TOOL_SET = kit.defineScreenCommand({
   id: "tool-set",
   shownToVisitors: true,
   title: "Set tool",
   run: (ctx, a, tool: ToolId) => {
     if (ctx.toolUsable(tool)) a.setTool(tool)
   },
-  when: ctx => toolSetOf(ctx.catalog, ctx.stage) !== null,
+  when: ctx => ctx.toolSet !== NO_TOOL_SET,
 })
 
 // 開く所は画面が決める（最後のポインタの位置。ステージの外なら真ん中）
-export const TOOL_PICKER = kit.defineCommand({
+export const TOOL_PICKER = kit.defineScreenCommand({
   id: "tool-picker",
   shownToVisitors: true,
   title: "Tool picker",
   run: (_ctx, a) => a.openPicker(null),
-  when: ctx => toolSetOf(ctx.catalog, ctx.stage) !== null,
+  when: ctx => ctx.toolSet !== NO_TOOL_SET,
 })
 
-export const TOOL_PICKER_CLOSE = kit.defineCommand({
+export const TOOL_PICKER_CLOSE = kit.defineScreenCommand({
   id: "tool-picker-close",
   shownToVisitors: true,
   title: "Close tool picker",
@@ -35,6 +35,7 @@ export const TOOL_PICKER_CLOSE = kit.defineCommand({
 
 export const TOOL_PICKER_KEYS = [
   kit.defineKey({ id: "tool-picker-space", key: "Space", command: TOOL_PICKER.id, scope: "stage" }),
+  kit.defineKey({ id: "tool-picker-screen-space", key: "Space", command: TOOL_PICKER.id, scope: "screen" }),
   kit.defineKey({ id: "tool-picker-close-escape", key: "Escape", command: TOOL_PICKER_CLOSE.id, scope: "picker" }),
   kit.defineKey({ id: "tool-picker-close-space", key: "Space", command: TOOL_PICKER_CLOSE.id, scope: "picker" }),
 ]

@@ -61,6 +61,7 @@ describe("コマンドを出すかは、呼んだ場所の様子で決まる", (
     const ctx = screenCommandContext(
       store.catalog.core,
       store.controlCenter,
+      store.actor,
       state.getState(),
       center,
       "@matomezu/base:settings-open",
@@ -76,6 +77,7 @@ describe("コマンドを出すかは、呼んだ場所の様子で決まる", (
       screenCommandContext(
         store.catalog.core,
         store.controlCenter,
+        store.actor,
         state.getState(),
         "s1",
         "@matomezu/base:settings-open",

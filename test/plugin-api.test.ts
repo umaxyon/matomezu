@@ -1063,12 +1063,15 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "pageMeta",
     "pageOf",
     "pageTitle",
+    "pickerOpen",
     "pluginState",
     "read",
     "screen",
     "settings",
     "stage",
     "toPaper",
+    "tool",
+    "toolSet",
     "toolUsable",
   ])
 })

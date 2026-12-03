@@ -22,6 +22,7 @@ const setOf = (catalog: CoreCatalog, id: string): ToolSetDef => catalog.toolSets
 
 // ステージの見え方の tool の、道具が無い（ページのタイプが道具を使わない・使える道具が無い）ときの値
 export const NO_TOOL = "none"
+export const NO_TOOL_SET = "none" // 道具を使わない所の、道具の組
 
 // 道具の定義
 export const toolDef = (catalog: CoreCatalog, id: string): ToolDef => catalog.tools.get(id) ?? fail("E115", { id })

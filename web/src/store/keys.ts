@@ -32,7 +32,7 @@ export const BASE_KEY_SCOPES = {
   stage: { title: "Stage", commandsFrom: "stage" },
   dialog: { title: "While a dialog is open", commandsFrom: "screen" },
   menu: { title: "While a context menu is open", commandsFrom: "screen" },
-  picker: { title: "While the tool icons are open", commandsFrom: "stage" },
+  picker: { title: "While the tool icons are open", commandsFrom: "screen" },
   screen: { title: "Screens without stages", commandsFrom: "screen" },
   text: { title: "While writing text", commandsFrom: "screen" }, // テキストFormの中（テキストFormに任せたキーを、その要素の範囲の次に引く）
 } as const satisfies Readonly<Record<BaseKeyScope, { title: MessageKey; commandsFrom: KeyScopeCommandsFrom }>>
