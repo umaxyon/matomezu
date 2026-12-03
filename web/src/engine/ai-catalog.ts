@@ -51,6 +51,7 @@ function aiTables(of: Assembled) {
       // ページの slide（形だけの並び）に置けるアイテムと、その並びがページの背景か本体か（無ければ null）。read_page には、背景は有無と文字だけが見える（page.background.texts）
       slide: t.slide ? { items: t.slide.allowed, role: slideIsBackground(t) ? "background" : "body" } : null,
       themes: themesFor(catalog, t.id).map(th => th.id), // そのタイプのページと中の形に当てられるテーマ（テーマタイプの重なりは、ここで計算して出す）
+      ...(t.aiDrawn ? { drawn: t.aiDrawn.aiDescription } : {}), // read_page の drawn（ビューが描く物）の形と引き方
     })),
     items: [...catalog.items.values()].map(i => ({
       id: i.id,

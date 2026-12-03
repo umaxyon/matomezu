@@ -40,6 +40,16 @@ export function adminWorkroom(ctx: Pick<ActionContext, "records" | "keys">): str
   )
 }
 
+// 読み口 read（ADMIN_MARK と WORKROOM を読める物。認可ステップの input.read など）で、管理者のワークルームの id（決め方は adminWorkroom と同じ。無ければ NO_WORKROOM）
+export function adminWorkroomIn(read: RecordReader): string {
+  const mark = read.find(ADMIN_MARK.id, []).flatMap(m => {
+    const parsed = ADMIN_MARK.record.safeParse(m)
+    return parsed.success ? [parsed.data] : []
+  })[0]
+  if (!mark || mark.workroom === "none" || read.record(WORKROOM.id, mark.workroom) === "none") return NO_WORKROOM
+  return mark.workroom
+}
+
 // actor が、管理者のワークルーム（adminWorkroom）に入っている AI か。ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
 export function isAdminActor(actor: Actor, ctx: Pick<ActionContext, "records" | "keys">): boolean {
   const id = workroomOfActor(actor)

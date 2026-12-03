@@ -49,11 +49,12 @@ type outlinedReference struct {
 }
 
 // outlineBook は、ブックの本文の並び（lineup）の、ページを kind・id・title・type・size・version にした物（バインダは kind・id・title・pageType と中の並び。
-// 参照エントリは、指す先の名前・タイプと見えるかを添えた物。ほかの項目はそのまま）。version は、ページの id からその版を答え、referred は、参照エントリの指す先を答える
+// 参照エントリは、指す先の名前・タイプと見えるかを添えた物。ほかの項目はそのまま）。version は、ページの id からその版を答え、referred は、参照エントリの指す先を答え、size は、ページの AI が read_page で読む形の文字数を答える
 func outlineBook(
 	body json.RawMessage,
 	version func(page string) int64,
 	referred func(kind, id string) (Referred, bool),
+	size func(page json.RawMessage) int,
 ) json.RawMessage {
 	lineup := lineupOf(body)
 	if lineup == nil {
@@ -62,7 +63,7 @@ func outlineBook(
 	outlined, err := mapLineup(lineup, func(p json.RawMessage) (json.RawMessage, error) {
 		var page outlinedPage
 		_ = json.Unmarshal(p, &page)
-		page.Size = len([]rune(string(p)))
+		page.Size = size(p)
 		page.Version = version(page.ID)
 		return json.Marshal(page)
 	}, nil)

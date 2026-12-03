@@ -34,7 +34,14 @@ export type {
   ThemeId,
   WidgetId,
 } from "../core/catalog"
-export { type Clipboard, type ClipboardUse, NO_CLIP_DATA, NO_CLIPBOARD, OTHER_HOST } from "../core/clipboard"
+export {
+  type Clipboard,
+  type ClipboardUse,
+  NO_CLIP_DATA,
+  NO_CLIP_EVENT,
+  NO_CLIPBOARD,
+  OTHER_HOST,
+} from "../core/clipboard"
 export { HEX, isLight, PALETTE } from "../core/color"
 export type { CoreCatalog, ItemProps } from "../core/core-catalog"
 export { pageType } from "../core/core-catalog"
@@ -129,6 +136,7 @@ export {
   slideOf,
   walkShapes,
 } from "../core/placed"
+export type { RecordReader } from "../core/record-source"
 // レコードが無いときの値（useRecord・アクションの文脈の record）
 export { NO_RECORD } from "../core/records"
 export type { Book, StageLineup } from "../core/schema/book"

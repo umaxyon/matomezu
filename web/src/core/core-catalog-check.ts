@@ -209,13 +209,11 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
   for (const a of parts.actions)
     if (a.unattended && a.receives !== "messages") problems.push(problem("E085", { id: a.id }))
-  // アクションの writes は、台帳にある種類で、対象でない。書庫が対象のアクションの writes は、番号を振る種類でない（番号を受け取る口が無い。書ける種類かは mediatedProblems が見る）
-  const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
+  // アクションの writes は、台帳にある種類で、対象でない（書ける種類かは mediatedProblems が見る）
   for (const a of parts.actions) {
     for (const ref of a.writes ?? []) {
       if (!subjects.has(ref)) problems.push(problem("E056", { id: a.id, ref }))
       else if (ref === a.target) problems.push(problem("E057", { id: a.id, target: a.target }))
-      else if (a.target === "library" && numbered.has(ref)) problems.push(problem("E059", { id: a.id, ref }))
     }
   }
   problems.push(...mediatedProblems(parts))

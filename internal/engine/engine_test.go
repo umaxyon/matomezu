@@ -696,7 +696,7 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	if _, has := idx.Index.Mails[0]["props"]; !has {
 		t.Fatalf("a mail kind in the index is not whole: %v", idx.Index.Mails[0])
 	}
-	if len(raw) > 24000 || len(raw)*3 > len(e.AICatalogForTest()) {
+	if len(raw) > 25000 || len(raw)*3 > len(e.AICatalogForTest()) {
 		t.Fatalf("the index is %d characters of %d", len(raw), len(e.AICatalogForTest()))
 	}
 	if len(idx.Version) != 12 || idx.Version != strings.TrimSpace(idx.Version) {
@@ -816,7 +816,7 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 			`{"id":"s2","item":"@matomezu/slide:slide-ellipse","x":5,"y":6,"w":100,"h":60,"props":{"fill":"#f6c177","stroke":"#286983","width":3}}]}`
 	}
 	drawing := pageOf("@matomezu/drawing:drawing")
-	out, err := e.AIPage(json.RawMessage(drawing))
+	out, err := e.AIPage(json.RawMessage(drawing), PageWhere{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -830,7 +830,7 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 		t.Fatalf("AIPage = %s, %v", out, err)
 	}
 	slide := pageOf("@matomezu/slide-page:slide")
-	same, err := e.AIPage(json.RawMessage(slide))
+	same, err := e.AIPage(json.RawMessage(slide), PageWhere{})
 	if err != nil || string(same) != slide {
 		t.Fatalf("AIPage of a slide page = %s, %v", same, err)
 	}
@@ -841,7 +841,7 @@ func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
 	e := newEngine(t)
 	page := `{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
 		`{"id":"g1","item":"@matomezu/box:shape-group","x":0,"y":0,"w":200,"h":100,"props":{},"children":[{"id":"c1","item":"@matomezu/box:shape-box","x":1,"y":1,"w":50,"h":30,"props":{"text":"箱"}}]}]}`
-	out, err := e.AIPageOutline(json.RawMessage(page))
+	out, err := e.AIPageOutline(json.RawMessage(page), PageWhere{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -860,12 +860,12 @@ func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
 	// 背景を持つタイプのページは、目次でも背景の形を見せず、背景の文字だけにする（AIPage と同じ）
 	background := `{"kind":"page","id":"p3","type":"@matomezu/drawing:drawing","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","items":[],"slide":[` +
 		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}}]}`
-	hidden, err := e.AIPageOutline(json.RawMessage(background))
+	hidden, err := e.AIPageOutline(json.RawMessage(background), PageWhere{})
 	if err != nil || strings.Contains(string(hidden), `"slide"`) || !strings.Contains(string(hidden), "社外秘") {
 		t.Fatalf("AIPageOutline of a page with a background = %s, %v", hidden, err)
 	}
 	noItems := `{"kind":"page","id":"p2","type":"@matomezu/markdown:markdown","title":"M","text":"# M"}`
-	same, err := e.AIPageOutline(json.RawMessage(noItems))
+	same, err := e.AIPageOutline(json.RawMessage(noItems), PageWhere{})
 	if err != nil || string(same) != noItems {
 		t.Fatalf("AIPageOutline of a page without items = %s, %v", same, err)
 	}
