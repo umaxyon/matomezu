@@ -2,7 +2,15 @@
 // データを変えるのはアクションで、コマンドは store の操作（ステージ・ダイアログ・アクション）を呼ぶだけ
 
 import type { Annotation } from "../../core/annotation"
-import type { ActionId, ActionTable, CommandExtras, ContextMenuId, ContextMenuTable, MenuId } from "../../core/catalog"
+import type {
+  ActionId,
+  ActionTable,
+  CommandExtras,
+  ContextMenuId,
+  ContextMenuTable,
+  MenuId,
+  ToolId,
+} from "../../core/catalog"
 import type { Clipboard, ClipboardUse } from "../../core/clipboard"
 import type { CoreCatalog } from "../../core/core-catalog"
 import { ANY_PAGE_TYPE, type NO_CONTROL_CENTER } from "../../core/def/action"
@@ -24,7 +32,7 @@ import type { RecordReader } from "../../core/record-source"
 import type { BinderEntry, Book } from "../../core/schema/book"
 import type { Settings } from "../../core/settings"
 import { NO_PAGE, NO_PAPER, NOTHING_OPENED, type Stage, shownPageId, toPaper } from "../../core/stage"
-import type { Tools } from "../../core/tools"
+import type { NO_TOOL, NO_TOOL_SET } from "../../core/tools"
 import type { StageListed, WindowState } from "../../core/window"
 import type { StageView, Workspace } from "../../core/workspace"
 import type { Actions, BoundPlaceActions, ProbeActions, WindowActions } from "../actions"
@@ -96,6 +104,10 @@ export interface ScreenCommandContext {
   dialog: OpenedDialog | typeof NO_DIALOG // 開いているダイアログ（無ければ NO_DIALOG）
   contextMenuOpen: boolean // 右クリックのメニューを開いているか（右クリックされた物は、メニューの行が呼ぶ引数で受け取る: accepts と run）
   pickerOpen: boolean // 道具のアイコンを開いているか（窓に 1 つ）
+  // 呼ばれた所（ステージか、ステージを並べないスクリーン）で使う道具の組と今の道具（道具を使わない所は NO_TOOL_SET と NO_TOOL。今の道具は、使える道具が無ければ NO_TOOL）
+  toolSet: string | typeof NO_TOOL_SET
+  tool: ToolId | typeof NO_TOOL
+  toolUsable(tool: string): boolean // この窓が、呼ばれた所で道具 tool を使えるか（ステージなら開いている物のページで）
   libraryHistory: History // 書庫の履歴
   folders: Folders // 書庫のフォルダの表（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダの行と並び。読むだけ。ページの中身は pageOf で読む）
   pageTitle(page: string): string | typeof NO_NAME // ページ page の名前（名前の無いページ・表に無い物は NO_NAME）
@@ -118,7 +130,6 @@ export { NO_PAGE }
 // ステージから呼ぶコマンド（defineCommand）が受け取る、呼ばれた場所の様子
 export interface CommandContext extends ScreenCommandContext {
   stage: StageView // 呼ばれた場所のステージ（読むだけ。見た目の useStage と同じ）
-  toolUsable(tool: string): boolean // この窓が、そのステージで開いている物のページで、道具 tool を使えるか
   book: Book | typeof NO_BOOK // そのステージで開いているブック（開いている物がブックでなければ NO_BOOK）
   outsideBinder: BinderEntry | typeof NO_OUTSIDE_BINDER // そのステージで開いているブックの外のバインダ（中のページごと。開いている物がブックの外のバインダでなければ NO_OUTSIDE_BINDER）
   page: ItemPage | typeof NO_PAGE // そのステージで開いているページ（ブックの中でも外でも。ページを開いていなければ NO_PAGE）
@@ -175,13 +186,12 @@ const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 // コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・道具のアイコンなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）
-const workspaces = new WeakMap<CommandContext, { workspace: Workspace; tools: Tools; stage: string; books: Books }>()
+const workspaces = new WeakMap<CommandContext, { workspace: Workspace; stage: string; books: Books }>()
 
-// ctx に、ステージの並び workspace から紙の上の点を求める toPaper を足した、コマンドの文脈（tools は、ステージを並べているスクリーンの今の道具。books は、開けるブックの一覧）
+// ctx に、ステージの並び workspace から紙の上の点を求める toPaper を足した、コマンドの文脈（books は、開けるブックの一覧）
 export function withWorkspace(
   ctx: Omit<CommandContext, "toPaper">,
   workspace: Workspace,
-  tools: Tools,
   stageId: string,
   books: Books,
 ): CommandContext {
@@ -192,14 +202,12 @@ export function withWorkspace(
       return stage ? toPaper(stage, p) : NO_PAPER
     },
   }
-  workspaces.set(full, { workspace, tools, stage: stageId, books })
+  workspaces.set(full, { workspace, stage: stageId, books })
   return full
 }
 
 // コマンドの文脈 ctx の、ステージの並びと道具（withWorkspace が作った文脈だけが持つ。写した文脈は持たない）
 export const workspaceOf = (ctx: CommandContext): Workspace => workspaces.get(ctx)?.workspace ?? fail("E116")
-// コマンドの文脈 ctx の、ステージを並べているスクリーンの今の道具（withWorkspace が作った文脈だけが持つ）
-export const toolsOfContext = (ctx: CommandContext): Tools => workspaces.get(ctx)?.tools ?? fail("E116")
 
 // 文脈 ctx のステージで開いている物のうち、アクションを使えるかを問う相手（core/stage.ts の askedOutermostOf と同じ分け方: ブックか、ブックでないステージエントリなら開いているページ 1 枚。
 // どちらも開いていなければ undefined）

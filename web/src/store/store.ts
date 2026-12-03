@@ -86,7 +86,6 @@ import {
   MAX_STAGES,
   mapStage,
   moveDivider,
-  setTool,
   showBinder,
   showPage,
   showReference,
@@ -151,6 +150,7 @@ import {
   type ReadonlyStore,
   type StoreOptions,
 } from "./state"
+import { setToolAt } from "./tools-at"
 import { createUnseenChanges } from "./unseen"
 import { worldOf } from "./world"
 
@@ -1062,7 +1062,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     setPreviewArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setPreviewArea(s, area))),
     setReferenceArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setReferenceArea(s, area))),
-    setTool: (id, tool) => withWindow(win => mapBookScreenOfStage(win, id, s => setTool(catalog, s, id, tool))),
+    setTool: (at, tool) => withWindow(win => setToolAt(catalog, { ...getState(), window: win }, at, tool)),
     togglePlacing: (id, item, props) =>
       withWindow(win => mapBookScreenOfStage(win, id, s => togglePlacing(catalog, s, id, item, props))),
     stopPlacing: id => withStageScreen(id, ws => mapStage(ws, id, s => stopPlacing(s))),

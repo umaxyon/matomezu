@@ -18,6 +18,7 @@ import { openedAnswer } from "../../core/perform-permit"
 import { permittedIn } from "../../core/perform-world"
 import { readerOf, SOURCE, sourceOf, type WithSource } from "../../core/record-source"
 import { openedBook, openedEntry, shownPageId, stageBlocks } from "../../core/stage"
+import { NO_TOOL, NO_TOOL_SET } from "../../core/tools"
 import {
   currentScreen,
   currentStageOf,
@@ -28,11 +29,12 @@ import {
   type WindowState,
   workspaceOf,
 } from "../../core/window"
-import { stageView, toolOf, toolsOf, usableIn } from "../../core/workspace"
+import { stageView, toolOf, toolsOf } from "../../core/workspace"
 import { NO_DIALOG } from "../dialogs"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
 import type { MatomezuState } from "../state"
+import { toolAt, toolSetAt, toolUsableAt } from "../tools-at"
 import { worldOf } from "../world"
 import {
   askedIn,
@@ -95,6 +97,7 @@ export type Defs = Assembled & { readonly actor: Actor }
 export function screenCommandContext(
   catalog: CoreCatalog,
   controlCenter: string | typeof NO_CONTROL_CENTER,
+  actor: Actor,
   state: MatomezuState,
   at: string,
   command: string,
@@ -112,6 +115,9 @@ export function screenCommandContext(
     dialog: dialog ?? NO_DIALOG,
     contextMenuOpen: contextMenu !== null,
     pickerOpen: state.picker !== null,
+    toolSet: toolSetAt(catalog, state, at) ?? NO_TOOL_SET,
+    tool: toolAt(catalog, controlCenter, state, at, actor) ?? NO_TOOL,
+    toolUsable: toolUsableAt(catalog, controlCenter, state, at, actor),
     libraryHistory: state.history[LIBRARY_HISTORY] ?? NO_HISTORY,
     folders: state.folders,
     pageTitle: page => titleOf(state, "page", page, namingOf(catalog, settings)) ?? NO_NAME,
@@ -161,9 +167,8 @@ export function commandContext(
     withScreenFrame(
       withWorkspace(
         {
-          ...screenCommandContext(catalog, controlCenter, state, stageId, command),
+          ...screenCommandContext(catalog, controlCenter, actor, state, stageId, command),
           stage: stageView(catalog, stage, toolOf(catalog, toolsOf(screen), stage, state, actor)),
-          toolUsable: usableIn(catalog, stage, state, actor),
           book,
           outsideBinder: (entry?.kind === "binder" && outsideBinderIn(state, entry.id)) || NO_OUTSIDE_BINDER,
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
@@ -171,7 +176,6 @@ export function commandContext(
           annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
         },
         workspace,
-        toolsOf(screen),
         stageId,
         state.books,
       ),
@@ -222,6 +226,7 @@ function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId 
       ctx: screenCommandContext(
         defs.catalog.core,
         defs.controlCenter,
+        defs.actor,
         state,
         at,
         id,

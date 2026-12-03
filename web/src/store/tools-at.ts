@@ -8,7 +8,7 @@ import { splitId } from "../core/names"
 import { sourceOf } from "../core/record-source"
 import { hasTool, screenToolSetOf, screenToolUsable, toolSetOf, usableToolIn } from "../core/tools"
 import { mapBookScreenOfStage, type OpenedScreen, stageIn, stageToolOf, type WindowState } from "../core/window"
-import { setTool, toolsOf } from "../core/workspace"
+import { setTool, toolsOf, usableIn } from "../core/workspace"
 import { ownedPluginState, pluginValueOf } from "./plugin-state"
 import type { MatomezuState } from "./state"
 
@@ -34,11 +34,27 @@ export function toolSetAt(catalog: CoreCatalog, state: ToolState, at: string): s
   return screen ? plainToolSet(catalog, state, screen) : null
 }
 
-// 開いた所 at の今の道具（道具を使わない所や、使える道具が無ければ null）。ステージを並べないスクリーンでは、行うアクションをコントロールセンター controlCenter で問う
+type ToolWorldState = ToolState & Pick<MatomezuState, "books" | "pages" | "folders" | "records">
+
+// 開いた所 at で、行う者 actor が道具を使えるか（ステージは開いている物のページで問う。ステージを並べないスクリーンは、行うアクションをコントロールセンター controlCenter で問う）
+export function toolUsableAt(
+  catalog: CoreCatalog,
+  controlCenter: string,
+  state: ToolWorldState,
+  at: string,
+  actor: Actor,
+): (tool: string) => boolean {
+  const stage = stageIn(state.window, at)
+  if (stage) return usableIn(catalog, stage, state, actor)
+  const source = sourceOf(state.records)
+  return tool => screenToolUsable(catalog, tool, controlCenter, source, actor)
+}
+
+// 開いた所 at の今の道具（道具を使わない所や、使える道具が無ければ null）
 export function toolAt(
   catalog: CoreCatalog,
   controlCenter: string,
-  state: ToolState & Pick<MatomezuState, "books" | "pages" | "folders" | "records">,
+  state: ToolWorldState,
   at: string,
   actor: Actor,
 ): ToolId | null {
@@ -46,10 +62,7 @@ export function toolAt(
   const screen = plainScreen(state.window, at)
   const set = screen ? plainToolSet(catalog, state, screen) : null
   if (!screen || !set) return null
-  const source = sourceOf(state.records)
-  return usableToolIn(catalog, toolsOf(screen), set, tool =>
-    screenToolUsable(catalog, tool, controlCenter, source, actor),
-  )
+  return usableToolIn(catalog, toolsOf(screen), set, toolUsableAt(catalog, controlCenter, state, at, actor))
 }
 
 // 開いた所 at の道具の組の道具を tool に替えた窓（組に無い道具には替えない。ステージは workspace の setTool）
