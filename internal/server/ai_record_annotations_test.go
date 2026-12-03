@@ -31,12 +31,20 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 	}, Client: c.id, Seq: 2}); err != nil || !done.OK {
 		t.Fatalf("ticket = %+v, %v", done, err)
 	}
+	changed := watchEvents(hub, "changed")
 	add := `{"workroom":"` + room + `","anchors":["t1"],"text":"見て"}`
 	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/base:note-add", add, &engine.On{Record: "t1", Subject: "@matomezu/taskboard:ticket"}, "n1"),
 	}, Client: c.id, Seq: 3})
 	if err != nil || !done.OK {
 		t.Fatalf("note = %+v, %v", done, err)
+	}
+	// 伝言だけが変わる書き込みも、置き場所に書き、ほかの窓に知らせる
+	if all, _ := hub.store.RecordAnnotations(); len(all) != 1 {
+		t.Fatalf("stored = %v", all)
+	}
+	if got := strings.Join(changed(), "\n"); !strings.Contains(got, `"recordAnnotations":[{"subject":"@matomezu/taskboard:ticket","id":"t1"`) {
+		t.Fatalf("changed = %s", got)
 	}
 	awaiting := func() string {
 		_, got := send(t, "GET", s.URL+"/api/ai/awaiting?session=JS", "", ai)
