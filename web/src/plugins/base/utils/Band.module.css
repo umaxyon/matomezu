@@ -19,3 +19,8 @@
 .spread {
   justify-content: space-between;
 }
+.folded {
+  margin-bottom: calc(-1 * var(--panel-pad-y, 6px));
+  border-bottom-color: transparent;
+  border-radius: 7px;
+}
