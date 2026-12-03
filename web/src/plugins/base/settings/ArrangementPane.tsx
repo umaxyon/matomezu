@@ -3,16 +3,18 @@
 // 隠させない物（いつも出す物とそれを開く物）はチェックを出さない。並べ替え・隠せる区画は［既定に戻す］で差分を消す。
 // 変えるとコマンド settings-set で配置の項目を書く（コマンドが押せないか、コントロールセンターがこの項目を変えさせなければ、どれも押せない）
 import type { MessageKey } from "../../../core/i18n/i18n"
+import { splitId } from "../../../core/names"
 import type { MappingChanges } from "../../../core/ui-mapping-changes"
 import { type ArrangeSection, arrangementOf, withDefault, withHidden, withMoved } from "../../../ui/arrangement"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useArrangement, useCatalog, useInstance, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import { useArrangement, useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context"
 import { useAllowed } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import styles from "./ArrangementPane.module.css"
 import { SETTINGS_SET } from "./actions"
 import { SETTINGS_SET_COMMAND } from "./commands"
+import { pluginLabel } from "./enabled-plugins"
 import { UI_MAPPING_CHANGES } from "./ui-mapping-changes"
 
 export function ArrangementPane() {
@@ -20,7 +22,6 @@ export function ArrangementPane() {
   const catalog = useCatalog()
   const ui = useUiCatalog()
   const added = useInstance().added
-  const names = useMatomezuState(s => s.hostPlugins?.names)
   const { placed, changes, guarded, places } = useArrangement()
   const set = useCommand(SETTINGS_SET_COMMAND.id)
   // 書けるか: コマンドが押せ、コントロールセンターが配置の項目を変えさせないのでもない
@@ -32,10 +33,10 @@ export function ArrangementPane() {
     const key = section.entry.kind === "slot" ? ui.widgets.get(id)?.title : catalog.store.commands.get(id)?.title
     return key ? t(key as MessageKey) : id
   }
-  // 持ち主の名前: ビルトインプラグインは matomezu、追加プラグインは名乗った名前（無ければ id）
+  // 持ち主の名前: 追加プラグインは名乗った名前（無ければ id）、ビルトインプラグインは matomezu
   const ownerOf = (id: string) => {
-    const owner = id.slice(0, Math.max(id.indexOf(":"), 0))
-    return added.some(p => p.id === owner) ? (names?.[owner]?.title ?? owner) : "matomezu"
+    const owner = added.find(p => p.id === splitId(id).owner)
+    return owner ? pluginLabel(owner, t) : "matomezu"
   }
   return (
     <div className={styles.pane}>

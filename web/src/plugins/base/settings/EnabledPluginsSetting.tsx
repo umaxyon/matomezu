@@ -1,7 +1,8 @@
 // 追加プラグインの有効・無効（利用者の設定の項目 enabled-plugins）のビュー: 入れた追加プラグインごとの行に、有効のスイッチと、プラグインが名乗った名前（無ければ id）・id と版（v を付ける。常駐がまだ知らせていなければ出さない）・概要。
 // 無効にするとき、そのプラグインが無いと読めなくなる物が在れば、件数と在る所（ブック・フォルダごと。多ければ先頭の 5 か所と、ほかの数）を出して確かめる。
 // 行の概要の下に、そのプラグインの問題を 1 行ずつ出す（描く所が止まった・読めない物のフォルダにある物［開く］・定義の一部が効いていない。無効の行には常駐の数えた問題を出さない）。
-// 立つときに読めずに外した追加プラグインは、押せないスイッチの行にする（enabled-plugins.ts の droppedRowsOf）
+// 立つときに読めずに外した追加プラグインは、押せないスイッチの行にする（enabled-plugins.ts の droppedRowsOf）。
+// 有効にするときは、名前・id と版・概要と、画面と同じ力で動くことを出して確かめる（リンクした追加プラグインも。開発中を装って確かめを飛ばさせない）
 
 import { useState } from "react"
 import { BROKEN } from "../../../core/folders"
@@ -66,6 +67,8 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const nameOf = useNameOf()
   const { showToast } = useActions()
   const [asking, setAsking] = useState<Asking | null>(null)
+  // 有効にするのを確かめている追加プラグインの id
+  const [enabling, setEnabling] = useState<string | null>(null)
   // プラグインの問題（行の概要の下に 1 つずつ並べる）: この窓で描く所が止まった
   const stopped = useMatomezuState(s => s.stoppedPlugins)
   const hostProblems = useMatomezuState(s => s.hostPlugins?.problems)
@@ -164,7 +167,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   // （形に合わない読めない物のフォルダなら何も移らないので、0 件と同じ）
   const change = async (id: string, on: boolean) => {
     const next = withPluginEnabled(enabled, id, on)
-    if (on) return onChange(next)
+    if (on) return setEnabling(id)
     let ifOff: Awaited<ReturnType<typeof movedIfOff>>
     try {
       ifOff = await movedIfOff([id])
@@ -239,6 +242,25 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           </span>
         </label>
       ))}
+      {enabling !== null && (
+        <Confirm
+          message={t("Enable {plugin}?", { plugin: labelOf(enabling) })}
+          detail={[
+            versionOf(enabling, versions?.[enabling]),
+            ...(names?.[enabling]?.description ? [names[enabling]?.description as string] : []),
+            t("This plugin runs with the same power as the matomezu screen. Enable only plugins you trust"),
+            t("Enabling it reloads the screen"),
+          ]}
+          ok={t("Enable")}
+          cancel={t("Do not enable")}
+          onOk={() => {
+            const id = enabling
+            setEnabling(null)
+            onChange(withPluginEnabled(enabled, id, true))
+          }}
+          onCancel={() => setEnabling(null)}
+        />
+      )}
       {asking && (
         <Confirm
           message={t("Disable the plugin?")}

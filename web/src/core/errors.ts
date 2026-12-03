@@ -156,6 +156,7 @@ export const ERRORS = {
   E329: "plugin {plugin}: an added plugin writes its title and description in matomezu.json, not in its code",
   E330: "plugin {plugin}: only built-in plugins may mark {id} as always shown",
   E331: "plugin {plugin}: widget {id} can be put in the arrangeable slot {slot}, so it needs a title",
+  E332: "plugin {plugin}: only built-in plugins may mark {id} as drawn only in visitor windows",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -182,6 +183,8 @@ export const ERRORS = {
   E423: "this window cannot read the file {path} of the plugin {plugin}",
   E424: "could not read the file {path} of the plugin {plugin}: {status}",
   E425: "pageType {id}: annotations.texts names {field}, which is not a string field in its fields",
+  E426: "this window has no server to uninstall plugins",
+  E427: "the server could not uninstall the plugin {id}: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

@@ -6,7 +6,7 @@ import type { IfOff, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
-import type { BrowserCode, BrowserListed, HostRequest } from "../store/host-state"
+import type { BrowserCode, BrowserListed, HostRequest, Uninstalled } from "../store/host-state"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows, MatomezuInstance } from "../store/state"
 
 // 起動のときに読むもの
@@ -50,6 +50,8 @@ export interface HostClient {
   // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストから外す（AI から外すのと同じ）。全部外せたら窓を読み直して removed、
   // 外せなかった物があれば、その id と理由で止めて refused（それより前の物は外れたまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
   removeScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsRemoved>
+  // 入れた追加プラグイン id をアンインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E427 を投げる
+  uninstallPlugin(id: string): Promise<Uninstalled>
   // 読めない物のフォルダの直下の物 id を完全に消すのを頼む（変わった行は知らせで入る）。常駐が断るか（200 でない）つながらなければ E407 を投げる
   purgeUnreadable(id: string): Promise<Purged>
   // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E408 を投げる

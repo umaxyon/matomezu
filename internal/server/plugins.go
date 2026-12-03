@@ -26,6 +26,7 @@ type PluginFiles struct {
 	UI          []byte // 画面で import() する JS（ES モジュール。無効の物は nil で、画面に配らない）
 	CSS         []byte // 無ければ nil（無効の物も nil）
 	Disabled    bool   // 無効（画面も、コードを動かさず id だけで組む）
+	Installed   bool   // 保管庫フォルダの plugins に入れた物（偽なら、開発者のフォルダを読む物）
 }
 
 // startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。無効でも組めない物（同じ id の物など）・ビルトインプラグインを依存先に書いた物と、
@@ -387,7 +388,7 @@ func (h *Hub) Plugins() ([]PluginFiles, int64) {
 	defer h.mu.Unlock()
 	files := make([]PluginFiles, len(h.plugins))
 	for i, b := range h.plugins {
-		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, Title: b.Manifest.Title, Description: b.Manifest.Description}
+		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, Title: b.Manifest.Title, Description: b.Manifest.Description, Installed: b.Installed}
 		if slices.Contains(h.disabled, b.Manifest.ID) {
 			files[i].Disabled = true
 		} else {

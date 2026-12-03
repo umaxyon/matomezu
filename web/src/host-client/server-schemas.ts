@@ -37,6 +37,12 @@ export const SCREEN_PLUGINS_REMOVED = z.union([
   z.object({ ok: z.literal(false), id: z.string(), reason: z.string() }),
 ])
 
+// POST api/screen-plugins/uninstall の答え（断られたら、作り手向けの理由の文）
+export const UNINSTALL_ANSWER = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: z.string() }),
+])
+
 export const PURGE_ANSWER = z.union([
   z.object({ ok: z.literal(true) }),
   z.object({ ok: z.literal(false), reason: z.literal(NOT_INSIDE) }),
@@ -226,6 +232,7 @@ export const DataSchema = z.object({
         ui: z.string().optional(), // 無効の物には無い
         css: z.string().optional(),
         disabled: z.boolean().optional(),
+        installed: z.boolean().optional(), // 保管庫フォルダに入れた物（画面がアンインストールできる）
       }),
     )
     .optional(),

@@ -385,6 +385,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     for (const w of ui.widgets ?? []) {
       if (!isOwnedBy(p.id, w.id)) fail("E301", { plugin: p.id, kind: "widget", id: w.id })
       if (w.alwaysShown && !isBuiltin(p)) fail("E330", { plugin: p.id, id: w.id })
+      if (w.visitorsOnly && !isBuiltin(p)) fail("E332", { plugin: p.id, id: w.id })
       if (w.forKind !== undefined && !isOwnedBy(p.id, w.forKind))
         fail("E312", { plugin: p.id, id: w.id, kind: w.forKind })
       if (widgets.has(w.id)) fail("E001", { kind: "widget", id: w.id })

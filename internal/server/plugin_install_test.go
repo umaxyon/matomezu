@@ -394,3 +394,26 @@ func TestUninstallKeepsALinkedPluginWithTheSameID(t *testing.T) {
 		t.Fatalf("the copy is left: %v", err)
 	}
 }
+
+// 画面は、入れた追加プラグインに印を見て、画面の口でアンインストールする（画面 cookie の無い頼みは断る）
+func TestTheScreenUninstallsAnInstalledPlugin(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	s, h := serveStore(t, path)
+	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	if files, _ := h.Plugins(); len(files) != 1 || !files[0].Installed {
+		t.Fatalf("plugins = %+v", files)
+	}
+	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/uninstall", `{"id":"ex2"}`, map[string]string{"Cookie": ""}); code < 400 {
+		t.Fatalf("uninstall without the screen cookie = %d", code)
+	}
+	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/uninstall", `{"id":"ex2"}`, nil); got != `{"ok":true}` {
+		t.Fatalf("uninstall = %s", got)
+	}
+	if files, _ := h.Plugins(); len(files) != 0 {
+		t.Fatalf("plugins after uninstalling = %+v", files)
+	}
+}

@@ -253,7 +253,7 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     settings: null,
     plugins: [
       { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/0/ui.js" },
-      { id: "ex2", version: "1.0.0-beta.1", title: "Example 2", disabled: true },
+      { id: "ex2", version: "1.0.0-beta.1", title: "Example 2", disabled: true, installed: true },
     ],
     enabledPlugins: enabled,
   }
@@ -262,6 +262,7 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     enabled,
     versions: { ex1: "0.2.0", ex2: "1.0.0-beta.1" },
     names: { ex1: { title: "Example 1", description: "Says hello" }, ex2: { title: "Example 2" } },
+    installed: ["ex2"],
   })
   const none = await connected()
   expect(none.store.state.getState().hostPlugins).toBeNull()
