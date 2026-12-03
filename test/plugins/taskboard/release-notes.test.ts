@@ -71,26 +71,47 @@ export function board() {
   const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
   const ticket = (args: Record<string, unknown> = {}) =>
     user("ticket-add", { project: project().id, name: "t", ...args }).result?.ticket as string
-  const record = (id: string) => w.records[TICKET.id]?.[id] as { releaseNote?: unknown; lane: string }
+  const record = (id: string) =>
+    w.records[TICKET.id]?.[id] as { releaseNote?: unknown; completedAt?: string; lane: string }
   const laneNamed = (name: string) =>
     (project().lanes.find(l => l.kind === "lane" && l.name === name) as { id: string } | undefined)?.id as string
   const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
   return { act, user, room, ticket, project, record, laneNamed, world: () => w }
 }
 
-test("ticket-complete で完了すると未記入になり、完了のレーンから出すと外れる。索引キー releaseNote は状態", () => {
+test("リリースノートの状態と閉じた時点（completedAt）は、チケットが完了のレーンにある間だけ持つ: ticket-complete で付き（未記入）、完了のレーンにいる間の直しでは残り、出すと外れる", () => {
   const b = board()
   const t = b.ticket()
-  expect(b.record(t).releaseNote).toBeUndefined()
-  expect(b.user("ticket-complete", {}, { record: t }).ok).toBe(true)
-  expect(b.record(t).releaseNote).toEqual({ state: "pending" })
-  const key = CORE_CATALOG.subjects.get(TICKET.id)?.keys?.releaseNote
-  expect(key?.of(b.record(t) as never)).toBe("pending")
-  // 完了のレーンにいる間の直しでは残る
-  expect(b.user("ticket-update", { name: "z" }, { record: t }).ok).toBe(true)
-  expect(b.record(t).releaseNote).toEqual({ state: "pending" })
-  expect(b.user("ticket-update", { lane: b.laneNamed("未着手") }, { record: t }).ok).toBe(true)
-  expect(b.record(t).releaseNote).toBeUndefined()
+  const steps: [string, () => unknown][] = [
+    ["作った", () => {}],
+    ["レーンを変えた", () => b.user("ticket-update", { lane: b.laneNamed("未着手") }, { record: t })],
+    [
+      "完了のレーンに入れようとした（断る）",
+      () => b.user("ticket-update", { lane: b.project().doneLane }, { record: t }),
+    ],
+    ["完了した", () => b.user("ticket-complete", {}, { record: t })],
+    ["完了のレーンで直した", () => b.user("ticket-update", { name: "z" }, { record: t })],
+    ["完了のレーンから出した", () => b.user("ticket-update", { lane: b.laneNamed("未着手") }, { record: t })],
+    ["また完了した", () => b.user("ticket-complete", {}, { record: t })],
+  ]
+  const seen = steps.map(([name, step]) => {
+    step()
+    const r = b.record(t)
+    return { name, done: r.lane === b.project().doneLane, completed: r.completedAt !== undefined, note: r.releaseNote }
+  })
+  const pending = { state: "pending" }
+  expect(seen).toEqual([
+    { name: "作った", done: false, completed: false, note: undefined },
+    { name: "レーンを変えた", done: false, completed: false, note: undefined },
+    { name: "完了のレーンに入れようとした（断る）", done: false, completed: false, note: undefined },
+    { name: "完了した", done: true, completed: true, note: pending },
+    { name: "完了のレーンで直した", done: true, completed: true, note: pending },
+    { name: "完了のレーンから出した", done: false, completed: false, note: undefined },
+    { name: "また完了した", done: true, completed: true, note: pending },
+  ])
+  const keys = CORE_CATALOG.subjects.get(TICKET.id)?.keys
+  expect(keys?.releaseNote?.of(b.record(t) as never)).toBe("pending")
+  expect(keys?.completedAt?.of(b.record(t) as never)).toBe(b.record(t).completedAt)
 })
 
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })

@@ -64,7 +64,6 @@ type Engine struct {
 	keysOf        func(string, string) string
 	searchOf      func(string, string) string
 	parentsOf     func(string, string) string
-	unlisted      func(string, string) string
 	perform       func(string) string
 	readAI        func() string
 	check         func(string) string
@@ -194,7 +193,6 @@ func New() (*Engine, error) {
 		{"matomezuKeysOf", &e.keysOf},
 		{"matomezuSearchTextsOf", &e.searchOf},
 		{"matomezuParentsOf", &e.parentsOf},
-		{"matomezuUnlistedOf", &e.unlisted},
 		{"matomezuPerform", &e.perform},
 		{"matomezuAiCatalog", &e.readAI},
 		{"matomezuCheckBooks", &e.check},
