@@ -104,6 +104,7 @@ test("matomezu が出す名前", () => {
     "NO_BRANCH",
     "NO_CLIPBOARD",
     "NO_CLIP_DATA",
+    "NO_CLIP_EVENT",
     "NO_CONTEXT_USE",
     "NO_CONTROL_CENTER",
     "NO_DENIED_BY",
@@ -621,6 +622,8 @@ test("matomezu/ui が出す名前", () => {
     "useCameNear",
     "useChangeUserSettings",
     "useClickOrDouble",
+    "useClipPaste",
+    "useClipPasteAt",
     "useCloseLeftSidePanel",
     "useCloseRightSidePanel",
     "useCommand",
@@ -1081,6 +1084,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "stage",
     "toPaper",
     "toolUsable",
+    "windowClip",
   ])
 })
 
@@ -1171,6 +1175,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "openOutsidePage",
     "openScreenId",
     "openToStage",
+    "receivePastedClip",
     "receivePastedFiles",
     "showBookStage",
     "showOutsideBinderStage",

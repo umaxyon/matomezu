@@ -205,6 +205,7 @@ export {
   useBookWork,
   useBrowsersInUse,
   useChangeUserSettings,
+  useClipPasteAt,
   useCloseLeftSidePanel,
   useCloseRightSidePanel,
   useContentAreaShown,
