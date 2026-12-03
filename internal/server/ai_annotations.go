@@ -290,6 +290,10 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 	if id, title := o.Hub.MyWorkerBook(o.Hub.joinedOfSession(r.URL.Query().Get("session"))); id != "" {
 		add(stageEntry{Kind: storage.KindBook, ID: id}, title)
 	}
+	// システムフォルダの下に映すバックヤードのブック（read_folder が見せ、待つ数を添える物。バックヤードの中なので AIBooks に無い）も
+	for _, b := range o.Hub.ShownBackyardBooks() {
+		add(stageEntry{Kind: storage.KindBook, ID: b.ID}, b.Title)
+	}
 	entries, titles := o.Hub.StageEntriesNotInBooks()
 	for i, e := range entries {
 		add(e, titles[i])

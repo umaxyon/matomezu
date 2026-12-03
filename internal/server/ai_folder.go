@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"sort"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -175,6 +176,25 @@ func (h *Hub) shownBackyardBooksHeld(backyard string) []folderEntry {
 			title, _, _ := rowHead(inner.body)
 			out = append(out, folderEntry{Kind: storage.KindBook, ID: e, Title: title})
 		}
+	}
+	return out
+}
+
+// ShownBackyardBooks は、システムフォルダの下に映す全部のバックヤードの、並びの順のブック（システムフォルダの印の順。AI の応えを待つ物が、
+// read_folder と同じく、映したブックのアノテーションも数えるため）
+func (h *Hub) ShownBackyardBooks() []folderEntry {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	marks := make([]string, 0, len(h.systemFolders))
+	for mark, f := range h.systemFolders {
+		if f.Backyard != "" {
+			marks = append(marks, mark)
+		}
+	}
+	sort.Strings(marks)
+	out := []folderEntry{}
+	for _, mark := range marks {
+		out = append(out, h.shownBackyardBooksHeld(h.systemFolders[mark].Backyard)...)
 	}
 	return out
 }
