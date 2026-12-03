@@ -1,6 +1,6 @@
 // スクリーンのビュー: 開いているスクリーン 1 枚を、置いた所に描く。スクリーンアレンジメントのウィジェットが、見せたい所に置く（大きさ・余白・動きは、置いた側が決める）。
 // 描くのは、そのスクリーンの定義の id と同じ名前のスロットに置いたウィジェット。中のビューには、描いている場所のスクリーン（screen-context.tsx）を渡す。
-// 利用者が中を押すか、中にフォーカスが入ると、そのスクリーンをカレントスクリーンにする（キーが効く先が移る）。
+// 利用者が中を押すか、中にフォーカスが入ると、そのスクリーンをカレントスクリーンにする（キーが効く先が移る）。外側の要素に data-screen（開いた 1 枚の id）を付ける（押した所がどのスクリーンの中かを、ステージの data-stage と同じに引く）。
 // スクリーンを id で名指すので、スクリーンアレンジメントのウィジェットの中でだけ描ける（外なら E128）。描いたスクリーンの中は、スクリーンアレンジメントの外
 import { useCallback } from "react"
 import type { ScreenId } from "../core/catalog"
@@ -27,7 +27,7 @@ export function ScreenView({ screen, closed }: { screen: string; closed?: Opened
   }, [makeScreenCurrent, screen, live])
   if (!opened) return null
   return (
-    <div style={{ display: "contents" }} onPointerDownCapture={take} onFocusCapture={take}>
+    <div style={{ display: "contents" }} data-screen={opened.id} onPointerDownCapture={take} onFocusCapture={take}>
       <ArrangedProvider arranged={false}>
         <ScreenProvider screen={{ id: opened.id, def: opened.def, props: opened.props, shown, current }}>
           <Slot name={opened.def as ScreenId} props={{}} />

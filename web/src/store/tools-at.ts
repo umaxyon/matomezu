@@ -44,7 +44,8 @@ export function toolSetAt(catalog: CoreCatalog, state: ToolState, at: string): s
 
 type ToolWorldState = ToolState & Pick<MatomezuState, "books" | "pages" | "folders" | "records">
 
-// 開いた所 at で、行う者 actor が道具を使えるか（ステージは開いている物のページで問う。ステージを並べないスクリーンは、行うアクションをコントロールセンター controlCenter で問う）
+// 開いた所 at で、行う者 actor が道具を使えるか（ステージは開いている物のページで問う。ステージを並べないスクリーンは、アノテーションが対象のアクションを
+// 定義の toolsOn が答えるレコードのアノテーションとして、ほかをコントロールセンター controlCenter で問う: core/tools.ts の screenToolUsable）
 export function toolUsableAt(
   catalog: CoreCatalog,
   controlCenter: string,

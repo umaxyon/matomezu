@@ -1,5 +1,5 @@
-// 道具のアイコンのビュー（ウィジェット tool-picker）: 道具の組のあるステージで右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
-// 利用者の設定の長押しの時間（hold.ts）で、そのステージの道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
+// 道具のアイコンのビュー（ウィジェット tool-picker）: 道具の組のある所（ステージか、ステージを並べないスクリーン）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
+// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと道具のアイコンは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
@@ -12,7 +12,7 @@ import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import { NO_PAPER, NO_STAGE, paperOf } from "../../../core/stage"
 import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
-import { bookScreenCurrent, currentScreen, screenOf, shownScreens, stageIn } from "../../../core/window"
+import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
 import { openedAt } from "../../../store/dialogs"
 import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
@@ -25,7 +25,6 @@ import {
   useCatalog,
   useControlCenter,
   useMatomezuState,
-  useReadState,
   useStoreActions,
   useUiCatalog,
 } from "../../../ui/store-context"
@@ -46,7 +45,7 @@ const RING_SHOW = 120 // 輪を出し始めるまで（ふつうの右クリッ�
 // ミニマップの台の大きさ: 絵の枠に、台の内側の余白（6px）と線（1px）、拡大縮小の帯（上の間 6px と高さ 20px）を足す（ToolPickerView.module.css の .map と合わせる）
 const MAP_CARD = { w: MINIMAP_SIZE.w + 14, h: MINIMAP_SIZE.h + 14 + 26 }
 
-// 右ボタンの押し続け（stage は押したステージ。ステージの外なら NO_STAGE）
+// 右ボタンの押し続け（stage は押した所: ステージか、ステージを並べないスクリーン）
 interface Press {
   stage: string
   start: Point
@@ -60,7 +59,7 @@ export function ToolPickerView() {
   const press = useRef<Press | null>(null)
   const [ring, setRing] = useState<Point | null>(null)
   // 長押しで開ける所（ダイアログも道具のアイコンも開いていないときの、道具の組がある所）: ブックスクリーンがカレントスクリーンなら、そのステージ。
-  // ほかに、見せているステージを並べないスクリーン（ステージの外を押したら、押し終えたときのカレントスクリーン）。押したときに読むので ref に写す
+  // ほかに、見せているステージを並べないスクリーン。押したときに読むので ref に写す
   const catalog = useCatalog().core
   const pressable = useMatomezuState(
     useShallow(s => {
@@ -70,9 +69,6 @@ export function ToolPickerView() {
       return [...stages, ...plain].filter(at => toolSetAt(catalog, s, at) !== null)
     }),
   )
-  const currentRef = useRef<() => string>(() => "")
-  const read = useReadState()
-  currentRef.current = () => currentScreen(read().window).id
   const pressableRef = useRef(pressable)
   pressableRef.current = pressable
   const holdMs = holdMsOf(useUserSetting(TOOL_PICKER_HOLD.id))
@@ -90,20 +86,19 @@ export function ToolPickerView() {
       end()
       const target = e.target instanceof Element ? e.target : null
       if (!target || editableOf(target)) return
-      // ステージの中ならそのステージ、外なら押し終えたときのカレントスクリーン（ステージを並べないスクリーンを押すと、そのスクリーンがカレントになる）
-      const stage = target.closest("[data-stage]")?.getAttribute("data-stage") ?? NO_STAGE
-      const places = pressableRef.current
-      if (stage === NO_STAGE ? places.length === 0 : !places.includes(stage)) return
+      // ステージの中ならそのステージ、ほかはステージを並べないスクリーンの中ならそのスクリーン（どちらでもない所、サイドパネルなどでは開かない）
+      const stage =
+        target.closest("[data-stage]")?.getAttribute("data-stage") ??
+        target.closest("[data-screen]")?.getAttribute("data-screen")
+      if (!stage || !pressableRef.current.includes(stage)) return
       const at = { x: e.clientX, y: e.clientY }
       const timer = window.setTimeout(() => {
         const p = press.current
         if (!p || p.timer !== timer) return
         end()
-        const place = p.stage !== NO_STAGE ? p.stage : currentRef.current()
-        if (!pressableRef.current.includes(place)) return
         suppressContextMenu()
         closeContextMenu()
-        openPicker(place, p.at)
+        openPicker(p.stage, p.at)
       }, holdRef.current)
       press.current = { stage, start: at, at, timer }
       setRing(at)
