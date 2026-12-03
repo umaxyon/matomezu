@@ -172,6 +172,9 @@ export function anchorRecordOf(el: Element | null): AnnotatedRecord | undefined 
   return subject && id ? { subject, id } : undefined
 }
 
+// 要素 el そのものにアンカーが付いているか
+export const isAnchored = (el: Element | null | undefined): boolean => el?.hasAttribute(ANCHOR_ATTR) === true
+
 // 要素 el か、その外側で一番近い、アンカーの付いた物の id（無ければ undefined）
 export function anchorOf(el: Element | null): string | undefined {
   return el?.closest(`[${ANCHOR_ATTR}]`)?.getAttribute(ANCHOR_ATTR) ?? undefined
