@@ -238,7 +238,7 @@ func (h *Hub) settingsWithPluginsOff(ids []string) (*storage.UserBody, error) {
 	return &storage.UserBody{User: user, Body: body}, nil
 }
 
-// UnlinkPlugin は id の追加プラグインを外し、そのプラグインが足した種類のアノテーションを消す
+// UnlinkPlugin はリンクした id の追加プラグインを外し、そのプラグインが足した種類のアノテーションを消す
 // （外したプラグインの物はもう使わない。プラグインを入れずに起動したときや、版が変わって種類が無くなったときは消さずに warning にする）
 // errNoPlugin は、外すよう頼まれた id の追加プラグインを足していない
 var errNoPlugin = errors.New("no plugin")
@@ -246,6 +246,10 @@ var errNoPlugin = errors.New("no plugin")
 func (h *Hub) UnlinkPlugin(id string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	// インストールした物は外さない（matomezu 保管庫フォルダに残るので、立て直すとまた読み、アノテーションだけを失う）。アンインストールで消す
+	if slices.ContainsFunc(h.plugins, func(p *plugin.Bundle) bool { return p.Installed && p.Manifest.ID == id }) {
+		return fmt.Errorf("plugin %s is installed, so it is not removed here: uninstall it with matomezu uninstall-plugin %s", id, id)
+	}
 	next := slices.DeleteFunc(slices.Clone(h.plugins), func(p *plugin.Bundle) bool { return p.Manifest.ID == id })
 	if len(next) == len(h.plugins) {
 		return fmt.Errorf("%w %q", errNoPlugin, id)
