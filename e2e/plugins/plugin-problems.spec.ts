@@ -16,6 +16,9 @@ writeFileSync(
   JSON.stringify({ id: "ex17", version: "one", engine: "index.ts", ui: "ui.tsx" }),
 )
 
+// 設定の「プラグイン」の 1 行（スイッチと、名前の label・ボタン・問題の行を並べる箱）
+const PLUGIN_ROW = "div:has(> input[type=checkbox])"
+
 const page = (id: string, type: string) => ({
   kind: "page",
   id,
@@ -38,12 +41,12 @@ test("立つときに外した追加プラグインは、押せないスイッ�
   await openSettings(window)
   const dialog = settingsDialog(window)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
-  const row = dialog.locator("label", { has: window.getByText("ex17", { exact: true }) })
+  const row = dialog.locator(PLUGIN_ROW, { has: window.getByText("ex17", { exact: true }) })
   await expect(row.getByRole("checkbox")).toBeDisabled()
   await expect(row).toContainText("⚠ 起動のときに読めなかったので外しました")
   await expect(row).toContainText("⚠ このプラグインのページ 1 枚が読めない物のフォルダにあります")
   // 動いている ex2 の行には問題が出ない
-  await expect(dialog.locator("label", { hasText: "ex2" })).not.toContainText("⚠")
+  await expect(dialog.locator(PLUGIN_ROW, { hasText: "ex2" })).not.toContainText("⚠")
   await row.getByRole("button", { name: "開く" }).click()
   await expect(settingsDialog(window)).toBeHidden()
   await expect(window.getByText("stamp-p1")).toBeVisible()
@@ -54,7 +57,7 @@ test("依存先が入っていない追加プラグインは、スイッチを�
   await openSettings(window)
   const dialog = settingsDialog(window)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
-  const row = dialog.locator("label", { hasText: "ex14" })
+  const row = dialog.locator(PLUGIN_ROW, { hasText: "ex14" })
   await expect(row).not.toContainText("⚠")
   // 有効の設定が変わると、ホストがエンジンを組み直し、窓は読み直す（設定のダイアログは閉じる）ので、読み直しが済むまで待ってから開き直して見る
   await window.evaluate(() => Object.assign(globalThis, { notReloaded: true }))
@@ -68,7 +71,7 @@ test("依存先が入っていない追加プラグインは、スイッチを�
   await expect(dialog).toBeHidden()
   await openSettings(window)
   await settingsDialog(window).getByRole("tab", { name: "プラグイン" }).click()
-  await expect(settingsDialog(window).locator("label", { hasText: "ex14" })).toContainText(
+  await expect(settingsDialog(window).locator(PLUGIN_ROW, { hasText: "ex14" })).toContainText(
     "⚠ 動いていません: 依存先の ex9 が入っていません",
   )
 })

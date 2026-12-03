@@ -7,7 +7,7 @@
 // 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す（リンクした物は CLI で外すので出さない）。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { BROKEN } from "../../../core/folders"
 import { currentScreen } from "../../../core/window"
 import type { UnmetDependency } from "../../../store/host-state"
@@ -26,16 +26,12 @@ import { type MovedPlace, movedPlacesOf } from "../library/library-rows"
 import { LIBRARY_SCREEN, LIBRARY_UNREADABLE_OPEN } from "../library/screen"
 import { settingOr } from "../utils/setting-or"
 import { usePutViewInside } from "../window/views-inside-hooks"
-import { useArrangementFocus, useArrangeSections } from "./arrangement-focus"
+import { useArrangeSections } from "./arrangement-sections"
+import { ARRANGEMENT_CATEGORY } from "./categories"
+import { useCategoryFocus } from "./category-focus"
 import styles from "./EnabledPluginsSetting.module.css"
-import {
-  droppedRowsOf,
-  pluginLabel,
-  type RowProblems,
-  rowProblemsOf,
-  windowWarnedOf,
-  withPluginEnabled,
-} from "./enabled-plugins"
+import { droppedRowsOf, type RowProblems, rowProblemsOf, windowWarnedOf, withPluginEnabled } from "./enabled-plugins"
+import { usePluginTitle } from "./hooks"
 
 // 問題の 1 行: 文 text と、読めない物のフォルダを開くボタンを添えるか
 interface Problem {
@@ -91,8 +87,10 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   // 保管庫フォルダに入れた追加プラグインの id
   const installed = useMatomezuState(s => s.hostPlugins?.installed)
   const [uninstalling, setUninstalling] = useState<Uninstalling | null>(null)
+  // 行のスイッチと、名前の label を結ぶ id の頭（行の中のボタンと問題の行は label の外に置き、押してもスイッチを変えない）
+  const rowId = useId()
   const sections = useArrangeSections()
-  const focus = useArrangementFocus()
+  const focus = useCategoryFocus()
   const [asking, setAsking] = useState<Asking | null>(null)
   // 有効にするのを確かめている追加プラグインの id
   const [enabling, setEnabling] = useState<string | null>(null)
@@ -102,13 +100,8 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const unreadable = useMatomezuState(s => s.unreadableFolder)
   const layoutWarnings = useLayoutWarnings()
   const own = windowWarnedOf(layoutWarnings)
-  // 追加プラグイン id を出す名前（matomezu.json の名前。常駐がまだ知らせていなければ、入っている物の名前か id）
-  const labelOf = (id: string) => {
-    const named = names?.[id]?.title
-    if (named) return named
-    const p = added.find(a => a.id === id)
-    return p ? pluginLabel(p, t) : id
-  }
+  // 追加プラグイン id を出す名前
+  const labelOf = usePluginTitle()
   // 足りない依存先 1 つの行
   const unmetLine = (u: UnmetDependency): Problem => {
     const plugin = labelOf(u.dependency ?? "")
@@ -169,7 +162,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     putInside(current)
     runOpen()
   }
-  // 問題の行（ボタンは行のスイッチを押さない）
+  // 問題の行
   const problemLines = (problems: readonly Problem[]) =>
     problems.map(problem => (
       <small key={problem.text} className={styles.problem}>
@@ -177,15 +170,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         {problem.open ? (
           <>
             {" "}
-            <button
-              type="button"
-              className={styles.open}
-              onClick={e => {
-                e.preventDefault()
-                e.stopPropagation()
-                openUnreadable()
-              }}
-            >
+            <button type="button" className={styles.open} onClick={openUnreadable}>
               {t("Open the unreadable folder from a plugin row")}
             </button>
           </>
@@ -246,34 +231,16 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       refused()
     }
   }
-  // 行の［配置で見る］（有効で、配置に出る物を持つ物だけ。行のスイッチを押さない）
+  // 行の［配置で見る］（有効で、配置に出る物を持つ物だけ）
   const arrangeButton = (id: string) =>
     enabled.includes(id) && sectionsOwnedBy(sections, id).length > 0 ? (
-      <button
-        type="button"
-        className={styles.open}
-        aria-label={t("Show in Arrangement")}
-        onClick={e => {
-          e.preventDefault()
-          e.stopPropagation()
-          focus.show(id)
-        }}
-      >
+      <button type="button" className={styles.open} onClick={() => focus.open(ARRANGEMENT_CATEGORY.id, id)}>
         {t("Show in Arrangement")}
       </button>
     ) : null
-  // 行の［アンインストール］（行のスイッチを押さない。行の label の文を名前にしない）
+  // 行の［アンインストール］
   const uninstallButton = (id: string, plugin: string) => (
-    <button
-      type="button"
-      className={styles.open}
-      aria-label={t("Uninstall from a plugin row")}
-      onClick={e => {
-        e.preventDefault()
-        e.stopPropagation()
-        void askUninstall(id, plugin)
-      }}
-    >
+    <button type="button" className={styles.open} onClick={() => void askUninstall(id, plugin)}>
       {t("Uninstall from a plugin row")}
     </button>
   )
@@ -342,30 +309,39 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   return (
     <Section title={label}>
       {added.length === 0 && dropped.length === 0 ? <p>{t("No added plugins")}</p> : null}
-      {added.map(p => (
-        <label key={p.id} className={`${rowClass} ${styles.row}`}>
-          <input type="checkbox" checked={enabled.includes(p.id)} onChange={e => void change(p.id, e.target.checked)} />
-          <span>
-            {names?.[p.id] ? <strong>{names[p.id]?.title} </strong> : null}
-            <small>{versionOf(p.id, versions?.[p.id])}</small>
-            {names?.[p.id]?.description ? (
-              <>
-                <br />
-                <small>{names[p.id]?.description}</small>
-              </>
-            ) : null}
+      {added.map((p, i) => (
+        <div key={p.id} className={`${rowClass} ${styles.row}`}>
+          <input
+            id={`${rowId}-${i}`}
+            type="checkbox"
+            checked={enabled.includes(p.id)}
+            onChange={e => void change(p.id, e.target.checked)}
+          />
+          <div className={styles.body}>
+            <label htmlFor={`${rowId}-${i}`}>
+              {names?.[p.id] ? <strong>{names[p.id]?.title} </strong> : null}
+              <small>{versionOf(p.id, versions?.[p.id])}</small>
+              {names?.[p.id]?.description ? (
+                <>
+                  <br />
+                  <small>{names[p.id]?.description}</small>
+                </>
+              ) : null}
+            </label>
             {rowButtons(p.id)}
             {problemLines(problemsOf(p.id))}
-          </span>
-        </label>
+          </div>
+        </div>
       ))}
       {dropped.map((d, i) => (
         // 外した物は id が無いか重なりうるので、並びの順で見分ける
         // biome-ignore lint/suspicious/noArrayIndexKey: 外した物の並びは、窓を開いている間は変わらない
-        <label key={i} className={`${rowClass} ${styles.row}`}>
-          <input type="checkbox" checked={false} disabled />
-          <span>
-            <small>{d.folder === null ? d.name : t("{name} ({folder})", { name: d.name, folder: d.folder })}</small>
+        <div key={i} className={`${rowClass} ${styles.row}`}>
+          <input id={`${rowId}-dropped-${i}`} type="checkbox" checked={false} disabled />
+          <div className={styles.body}>
+            <label htmlFor={`${rowId}-dropped-${i}`}>
+              <small>{d.folder === null ? d.name : t("{name} ({folder})", { name: d.name, folder: d.folder })}</small>
+            </label>
             {d.uninstall !== null ? (
               <span className={styles.buttons}>{uninstallButton(d.uninstall, d.name)}</span>
             ) : null}
@@ -375,8 +351,8 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
                 ? []
                 : hostLines({ ...rowProblemsOf(d.counted, hostProblems, unreadable, []), warned: false })),
             ])}
-          </span>
-        </label>
+          </div>
+        </div>
       ))}
       {enabling !== null && (
         <Confirm

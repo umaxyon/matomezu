@@ -56,7 +56,7 @@ function openPlugins(
 
 test("設定の「プラグイン」に、足した追加プラグインがスイッチ付きで並び、入れると確かめてから有効の設定に残る", async () => {
   const { boxes, enabled } = openPlugins()
-  expect(boxes.map(b => b.closest("label")?.textContent)).toEqual(["@ex/frame"])
+  expect(boxes.map(b => b.parentElement?.textContent)).toEqual(["@ex/frame"])
   expect(boxes[0]?.checked).toBe(false) // 足したときは無効
   expect(enabled()).toEqual([])
   // 有効にする前に、画面と同じ力で動くことを出して確かめる。やめれば無効のまま
@@ -76,7 +76,7 @@ test("設定の「プラグイン」に、足した追加プラグインがス�
 
 test("常駐が知らせた版を、id のあとに v を付けて出す（知らせる前は出さない）", () => {
   const { store, boxes } = openPlugins()
-  const row = () => boxes[0]?.closest("label")?.textContent
+  const row = () => boxes[0]?.parentElement?.textContent
   expect(row()).toEqual("@ex/frame")
   act(() => store.setHostPlugins({ enabled: [], versions: { "@ex/frame": "1.2.0" }, names: {}, installed: [] }))
   expect(row()).toEqual("@ex/frame v1.2.0")
@@ -110,7 +110,7 @@ test("常駐が数えた問題を行の下に出し（無効の行には出さ�
   const rows = () =>
     within(panel())
       .getAllByRole("checkbox")
-      .map(b => b.closest("label")?.textContent)
+      .map(b => b.parentElement?.textContent)
   const problems = {
     dropped: [{ id: "@ex/frame", folder: "frame-old" }, { folder: "broken" }],
     owners: {},
@@ -139,7 +139,7 @@ test("無効にすると止まる依存元が在れば、移る物が無くて�
 
 test("足りない依存先の訳を、オンの行だけに出す", () => {
   const { store, boxes } = openPlugins()
-  const row = () => boxes[0]?.closest("label")?.textContent
+  const row = () => boxes[0]?.parentElement?.textContent
   const problems = {
     dropped: [],
     owners: {},
@@ -204,6 +204,7 @@ test("入れた物の行には状態に関わらず［アンインストール�
     "画面を読み直します",
   ])
     expect(within(ask).getByText(line)).toBeTruthy()
+  expect(boxes[0]?.checked).toBe(true) // ボタンは label の外なので、押してもスイッチは変わらない
   fireEvent.click(within(ask).getByRole("button", { name: "やめる", hidden: true }))
   expect(asked).toEqual([])
   // 立つときに外した入れた物は、アンインストールに渡す id で頼む。断られたらトースト

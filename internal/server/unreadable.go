@@ -130,69 +130,97 @@ func (h *Hub) PurgeUnreadable(id string) (bool, error) {
 // broken なら、読めない物のフォルダの行が形に合わず、何も移らない。組むのに時間が掛かるので、行と設定を写してから h.mu を離して組む
 func (h *Hub) MovedIfOff(ids []string) (moved []engine.MovedUnit, broken bool, stops []string, err error) {
 	h.mu.Lock()
-	pages, folders := h.allRows()
-	settings := h.settingsForPlugins()
-	unmet, err := h.unmetIfOff(h.plugins, ids)
-	running := map[string]bool{}
-	for _, b := range h.plugins {
-		running[b.Manifest.ID] = !slices.Contains(h.disabled, b.Manifest.ID)
-	}
+	ifOff, err := h.ifOffInputs(ids)
 	h.mu.Unlock()
 	if err != nil {
 		return nil, false, nil, err
 	}
-	off := slices.Clone(ids)
-	stops = []string{}
-	for _, id := range slices.Sorted(maps.Keys(unmet)) {
-		if slices.Contains(off, id) {
-			continue
-		}
-		off = append(off, id)
-		if running[id] {
-			stops = append(stops, id)
-		}
-	}
-	moved, broken, err = h.engine.MovedIfOff(off, pages, folders, settings, stamp())
-	return moved, broken, stops, err
+	return ifOff.count(h.engine)
 }
 
 // IfUninstalled は、画面が頼んだ、入れた追加プラグイン id をアンインストールしたら変わる物（書かない）: 読めない物のフォルダへ移る物と止まる物（MovedIfOff と同じ）と、
-// 消えるアノテーションの数（UninstallPlugin と同じく、そのプラグインが足した種類の物）。リンクした同じ id の物が残るなら、設定もアノテーションも変わらないので、どれも無い
+// 消えるアノテーションの数（UninstallPlugin が消す物と同じ道で数える）。リンクした同じ id の物が残るなら、設定もアノテーションも変わらないので、どれも無い。
+// 入れていない id は errNoPlugin（UninstallPlugin と同じく断る）。数える物は、1 回 h.mu を持つ間に写す
 func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, stops []string, annotations int, err error) {
+	root, err := h.installRoot()
+	if err != nil {
+		return nil, false, nil, 0, err
+	}
+	dir, err := plugin.InstallDir(root, id)
+	if err != nil {
+		return nil, false, nil, 0, err
+	}
+	if _, err := os.Stat(dir); err != nil {
+		return nil, false, nil, 0, fmt.Errorf("%w %q installed", errNoPlugin, id)
+	}
 	h.mu.Lock()
-	linked := slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return !b.Installed && b.Manifest.ID == id })
-	if !linked {
-		annotations, err = h.annotationsOf(id)
+	if h.linkedAs(id) {
+		h.mu.Unlock()
+		return nil, false, []string{}, 0, nil
+	}
+	kept, err := h.annotationsWithout(id)
+	if err == nil {
+		annotations, err = h.annotationsGone(kept)
+	}
+	var ifOff ifOffInputs
+	if err == nil {
+		ifOff, err = h.ifOffInputs([]string{id})
 	}
 	h.mu.Unlock()
-	if err != nil || linked {
-		return nil, false, []string{}, 0, err
+	if err != nil {
+		return nil, false, nil, 0, err
 	}
-	moved, broken, stops, err = h.MovedIfOff([]string{id})
+	moved, broken, stops, err = ifOff.count(h.engine)
 	return moved, broken, stops, annotations, err
 }
 
-// annotationsOf は、プラグイン id が足した種類のアノテーションの数（annotationsWithout が除く物。h.mu を持って呼ぶ）
-func (h *Hub) annotationsOf(id string) (int, error) {
-	count := 0
-	for _, body := range h.annotations {
-		without, changed, err := h.engine.AnnotationsWithout(id, body)
-		if err != nil {
-			return 0, err
-		}
-		if !changed {
-			continue
-		}
+// annotationsGone は、ページごとのアノテーションの並びを kept（annotationsWithout の物）にしたら消える数（h.mu を持って呼ぶ）
+func (h *Hub) annotationsGone(kept map[string]json.RawMessage) (int, error) {
+	gone := 0
+	for page, without := range kept {
 		var before, after []json.RawMessage
-		if err := json.Unmarshal(body, &before); err != nil {
+		if err := json.Unmarshal(h.annotations[page], &before); err != nil {
 			return 0, err
 		}
 		if err := json.Unmarshal(without, &after); err != nil {
 			return 0, err
 		}
-		count += len(before) - len(after)
+		gone += len(before) - len(after)
 	}
-	return count, nil
+	return gone, nil
+}
+
+// ifOffInputs は、追加プラグインを無効にしたら移る物を数えるのに、h.mu を持つ間に写した物: 行・設定・無効として数える id・止まる物
+type ifOffInputs struct {
+	pages, folders []json.RawMessage
+	settings       json.RawMessage
+	off, stops     []string
+}
+
+// ifOffInputs は、追加プラグイン ids を無効にしたら移る物を数える材料を写す（h.mu を持って呼ぶ）
+func (h *Hub) ifOffInputs(ids []string) (ifOffInputs, error) {
+	pages, folders := h.allRows()
+	unmet, err := h.unmetIfOff(h.plugins, ids)
+	if err != nil {
+		return ifOffInputs{}, err
+	}
+	in := ifOffInputs{pages: pages, folders: folders, settings: h.settingsForPlugins(), off: slices.Clone(ids), stops: []string{}}
+	for _, id := range slices.Sorted(maps.Keys(unmet)) {
+		if slices.Contains(in.off, id) {
+			continue
+		}
+		in.off = append(in.off, id)
+		if slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id }) && !slices.Contains(h.disabled, id) {
+			in.stops = append(in.stops, id)
+		}
+	}
+	return in, nil
+}
+
+// count は、写した材料で移る物を組んで数える（時間が掛かるので h.mu を持たずに呼ぶ）
+func (in ifOffInputs) count(e *engine.Engine) (moved []engine.MovedUnit, broken bool, stops []string, err error) {
+	moved, broken, err = e.MovedIfOff(in.off, in.pages, in.folders, in.settings, stamp())
+	return moved, broken, in.stops, err
 }
 
 // PageUsers は、画面が頼んだ、ページ ids のそれぞれを使っている見える所のページ（完全に消す前の確かめ。書かない）。
