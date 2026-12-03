@@ -6,6 +6,7 @@ import { Ex10Tabs } from "./views"
 
 export const EX10_TABS = defineWidget({
   id: kit.name("tabs"),
+  title: kit.message("Example tabs"),
   slots: ["@matomezu/base:stage-top"],
   place: "@matomezu/base:stage-top",
   view: Ex10Tabs,

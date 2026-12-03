@@ -40,6 +40,7 @@ export const REFERENCE_LAYER = defineWidget({
 export const STAND_LAYER = defineWidget({ id: kit.name("stand-layer"), slots: [BOOK_LAYERS], view: StandLayer })
 export const PRINT_AREA_TOGGLE = defineWidget({
   id: kit.name("print-area-toggle"),
+  title: kit.message("Print area display"),
   slots: STAGE_SLOTS,
   view: PrintAreaToggle,
 })
@@ -50,27 +51,34 @@ export const BACKGROUND_BAND = defineWidget({
 })
 export const BACKGROUND_BUTTON = defineWidget({
   id: kit.name("background-button"),
+  title: kit.message("Background button"),
   slots: STAGE_SLOTS,
   view: BackgroundButton,
 })
 export const BACKGROUND_PRINT_CONTROL = defineWidget({
   id: kit.name("background-print-control"),
+  title: kit.message("Background printing"),
   slots: STAGE_SLOTS,
   view: BackgroundPrintControl,
 })
 export const FOOTER_CLOSE_BUTTON = defineWidget({
   id: kit.name("footer-close-button"),
+  title: kit.message("Close button"),
   slots: STAGE_SLOTS,
   view: FooterCloseButton,
 })
 // ビジターの窓の札（利用者の窓では何も描かない）
 export const VISITOR_CHIP = defineWidget({
   id: kit.name("visitor-chip"),
+  visitorsOnly: true,
   slots: STAGE_SLOTS,
   view: VisitorChip,
 })
+// いつも出す物: 広げた・窓いっぱいの状態を戻す、目に見えるただ 1 つの道
 export const FOOTER_WIDEN_BUTTON = defineWidget({
   id: kit.name("footer-widen-button"),
+  title: kit.message("Widen button"),
+  alwaysShown: true,
   slots: STAGE_SLOTS,
   view: FooterWidenButton,
 })

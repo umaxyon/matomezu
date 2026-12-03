@@ -28,7 +28,8 @@ func newPlugin(folder, id string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "Wrote the plugin %s (%d files) in %s. Next:\n", id, len(written), folder)
-	// 常駐が立っていると start は --plugin を読まないので、止めてから立て直す
+	// 常駐が立っていると start は --plugin を読まないので、止めてから立て直す。足した物は無効なので、画面の設定で有効にする
 	fmt.Fprintf(out, "  cd %s\n  bun install\n  bun test\n  matomezu stop\n  matomezu start --plugin .\n", folder)
+	fmt.Fprintln(out, "Then turn it on in Settings > Plugins on the screen (each start turns it off again).")
 	return nil
 }

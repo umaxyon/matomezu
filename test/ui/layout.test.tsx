@@ -310,6 +310,7 @@ describe("取り込んだプラグインの置き場所", () => {
     widgets: [
       defineWidget({
         id: "p:ping",
+        title: "Ping" as never,
         slots: ["@matomezu/base:stage-top", "@matomezu/base:stage-bottom"],
         place: "@matomezu/base:stage-bottom",
         view: Ping,
@@ -516,6 +517,7 @@ describe("取り込むときの UI マッピングの確かめ", () => {
     widgets: [
       defineWidget({
         id: "r:ping",
+        title: "Ping" as never,
         slots: ["@matomezu/base:stage-bottom"],
         place: "@matomezu/base:stage-bottom",
         view: Ping,

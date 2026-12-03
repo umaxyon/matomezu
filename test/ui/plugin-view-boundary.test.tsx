@@ -237,8 +237,9 @@ describe("設定のプラグインの行", () => {
     )
     const warned = screen.getAllByText("⚠ この画面で、描くときにエラーが起きました（読み直すと消えます）")
     expect(warned.length).toBe(1)
-    expect(warned[0]!.closest("label")?.textContent).toContain("w")
-    expect(warned[0]!.closest("label")?.textContent).not.toContain("v ")
+    // 問題の行は、行の右の列（label の外）に並ぶので、その上の行全体の文を見る
+    expect(warned[0]!.parentElement?.parentElement?.textContent).toContain("w")
+    expect(warned[0]!.parentElement?.parentElement?.textContent).not.toContain("v ")
     takeStoppedViews()
   })
 
