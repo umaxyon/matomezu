@@ -182,6 +182,7 @@ func (h *Hub) postEnvelope(e *hostEntrance, c *http.Client, hostID, base string,
 	out := MessageSent{OK: sent.OK, Queued: sent.Queued, Reason: sent.Reason, Detail: sent.Detail}
 	if out.OK {
 		out.Delivers = aiwire.KnownDelivers(sent.Delivers) // 古い版の相手は、いつ渡るかを答えない
+		out.Alive = aliveOf(sent.Alive)                    // 古い版の相手は、生きているかを答えない
 	}
 	return out, nil
 }
