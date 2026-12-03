@@ -270,6 +270,14 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ストーリーからプロンプト（prompt）を外す（Go の移し替え。migrate_story_prompt.go）
 	`SELECT 1;`,
+	// アノテーションをレコードにも持つ（表 record_annotations。種類とレコードの id ごとの並び。レコードの id は種類の中でしか一意でない）
+	`CREATE TABLE record_annotations (
+		subject TEXT NOT NULL,
+		id TEXT NOT NULL,
+		body TEXT NOT NULL,
+		updated_at TEXT NOT NULL,
+		PRIMARY KEY (subject, id)
+	);`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う

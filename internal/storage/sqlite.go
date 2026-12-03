@@ -193,6 +193,11 @@ func (s *sqliteStorage) Apply(b Batch) error {
 				return err
 			}
 		}
+		for _, a := range b.RecordNotes {
+			if err := txPutRecordList(tx, a); err != nil {
+				return err
+			}
+		}
 		if b.AIEditTickets != nil {
 			if err := txPutTickets(tx, b.AIEditTickets); err != nil {
 				return err
@@ -354,6 +359,35 @@ func (s *sqliteStorage) Annotations() (map[string]json.RawMessage, error) {
 			return nil, err
 		}
 		all[page] = json.RawMessage(body)
+	}
+	return all, rows.Err()
+}
+
+// txPutRecordList は、表 record_annotations の、種類と id が a の行を置き換える（空の並びなら消す）
+func txPutRecordList(tx *sql.Tx, a RecordBody) error {
+	if empty(a.Body) {
+		_, err := tx.Exec(`DELETE FROM record_annotations WHERE subject = ? AND id = ?`, a.Subject, a.Record)
+		return err
+	}
+	_, err := tx.Exec(`INSERT INTO record_annotations (subject, id, body, updated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT(subject, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`,
+		a.Subject, a.Record, string(a.Body), now())
+	return err
+}
+
+func (s *sqliteStorage) RecordAnnotations() (map[RecordKey]json.RawMessage, error) {
+	rows, err := s.db.Query(`SELECT subject, id, body FROM record_annotations`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	all := map[RecordKey]json.RawMessage{}
+	for rows.Next() {
+		var subject, id, body string
+		if err := rows.Scan(&subject, &id, &body); err != nil {
+			return nil, err
+		}
+		all[RecordKey{subject, id}] = json.RawMessage(body)
 	}
 	return all, rows.Err()
 }
