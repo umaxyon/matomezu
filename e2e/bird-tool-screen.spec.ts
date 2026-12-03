@@ -1,0 +1,77 @@
+// 道具を使うスクリーン（コントロールセンターのプロジェクトの所）の鳥の道具: 右の長押しの道具のアイコンから鳥ツールにし、チケットカードを押すと、
+// そのチケットに付ける伝言のスタンドが出て、付けた伝言はチケットカードのそばに出る。鳥の間も、Enter はチケットを開き、Space はスタンドを出す
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiPerform } from "./helpers/ai"
+import { noteStand, noteText, tellStand } from "./helpers/note"
+import { storedRecords } from "./helpers/stored"
+import { showProjectBoard } from "./helpers/taskboard"
+import { picker, pickTool } from "./helpers/tool-picker"
+import { CONTROL_CENTER_URL } from "./helpers/url"
+
+type Row = { id: string; name: string; lanes?: { kind: string; id: string }[] }
+
+// プロジェクトとチケット 1 枚を足して、プロジェクトボードを出す
+async function boardWithTicket(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const lane = project.lanes!.find(l => l.kind === "lane")!.id
+  const name = "鳥で伝えるチケット"
+  const added = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: project.id, name, lane },
+  })
+  expect(added.ok).toBe(true)
+  const board = page.locator(`[data-board="${project.id}"]`)
+  await showProjectBoard(board)
+  const card = board.locator("[data-card]", { hasText: name })
+  await expect(card).toBeVisible()
+  return { board, card }
+}
+
+// 物の無い所 at で右ボタンを長押しし、道具のアイコンから鳥ツールにする
+async function pickBird(page: Page, at: { x: number; y: number }) {
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await expect(picker(page)).toHaveCount(0)
+}
+
+test("プロジェクトボードで鳥ツールにしてチケットカードを押すと、伝言のスタンドが出て、付けた伝言はチケットカードのそばに出て、押すと開く", async ({
+  page,
+}) => {
+  const { board, card } = await boardWithTicket(page)
+  const box = (await board.boundingBox())!
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
+  await card.click()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("ここを見て")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  // 吹き出しが、チケットカードの右に出る。押すと、その伝言を開いたスタンドが出る
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("ここを見て")
+  const at = (await card.boundingBox())!
+  expect((await bubble.boundingBox())!.x).toBeGreaterThan(at.x + at.width / 2)
+  await bubble.click()
+  await expect(noteText(noteStand(page))).toHaveValue("ここを見て")
+})
+
+test("鳥ツールの間も、チケットカードで Enter はチケットを開き、Space は伝言のスタンドを出す", async ({ page }) => {
+  const { board, card } = await boardWithTicket(page)
+  const box = (await board.boundingBox())!
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
+  await card.focus()
+  await page.keyboard.press("Space")
+  await expect(tellStand(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(tellStand(page)).toHaveCount(0)
+  await card.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.locator("[data-folded][data-locked]")).toBeVisible() // チケットスクリーン
+  await expect(tellStand(page)).toHaveCount(0)
+})
