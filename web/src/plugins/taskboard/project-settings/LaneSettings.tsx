@@ -32,7 +32,7 @@ export function LaneSettings({
   hides: boolean // 保存すると、消したレーンのチケットがボードに出なくなる
   done: string // 完了のレーンに選んだ行の鍵（無ければ none）
   onDone: (key: string) => void
-  doneBlocked: boolean // 完了のレーンに選んだ行に、担当のいるチケットがある（保存できない）
+  doneBlocked: boolean // 完了のレーンを変えようとしていて、前か後の完了のレーンにチケットがある（保存できない）
   count: boolean // レーンのタイトル帯にチケットの数を出す
   onCount: (on: boolean) => void
 }) {
@@ -95,7 +95,7 @@ export function LaneSettings({
         notes={[
           ...(repeated.size > 0 ? [t("The names repeat")] : []),
           ...(hides ? [t("Tickets moved to unsorted are not shown on the board")] : []),
-          ...(doneBlocked ? [t("The done lane has tickets with assignees: complete them first")] : []),
+          ...(doneBlocked ? [t("The done lane has tickets: move them to another lane first")] : []),
         ]}
         addLabel={t("Add a lane")}
         onAdd={() => setSelected(add({ kind: "lane", prompt: "", cardSize: INHERIT_CARD_SIZE, working: false }))}

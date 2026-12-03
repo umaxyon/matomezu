@@ -93,13 +93,6 @@ test("ticket-complete で完了すると未記入になり、完了のレーン�
   expect(b.record(t).releaseNote).toBeUndefined()
 })
 
-test("完了のレーンを付け替えて完了になったチケットは、リリースノートに載らない", () => {
-  const b = board()
-  const t = b.ticket({ lane: "未着手" })
-  expect(b.user("project-update", { doneLane: b.laneNamed("未着手") }, { record: b.project().id }).ok).toBe(true)
-  expect(b.record(t).releaseNote).toBeUndefined()
-})
-
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 const ADMIN_SET = "@matomezu/base:admin-set"
 // プロジェクト情報のバックヤードに在るブック（id → 名前とページのタイプ）
@@ -233,7 +226,7 @@ test("リリースノートのページは、利用者も消せない", () => {
   expect(projectInfoBooks(b.world())[0]?.types).toEqual([RELEASE_NOTES.id])
 })
 
-test("AI に見せるリリースノートのページは、ビューと同じ日ごとの行を drawn に置き、目次は日付と数、item は日付でその日、行の id でその行", () => {
+test("AI に見せるリリースノートのページは、ビューと同じ日ごとの行を drawn に置き、目次は日と月ごとの数、item は月でその月の日、日付でその日、行の id でその行", () => {
   const b = completed()
   const done = b.user("release-note-write", { ticket: b.t, releaseNote: written("できるようになった") })
   const book = done.result?.book as string
@@ -250,7 +243,8 @@ test("AI に見せるリリースノートのページは、ビューと同じ�
     text: "できるようになった",
   }
   expect(drawn.all).toEqual([{ date, lines: [line], groups: [] }])
-  expect(drawn.outline).toEqual([{ date, count: 1 }])
+  expect(drawn.outline).toEqual({ days: [{ date, count: 1 }], months: [{ month: date.slice(0, 7), count: 1 }] })
+  expect(drawn.items.get(date.slice(0, 7))).toEqual([{ date, count: 1 }])
   expect(drawn.items.get(id)).toEqual({ date, ...line })
   expect(drawn.items.get(date)).toEqual({ date, lines: [line], groups: [] })
   // バックヤードに無いブックのページは答えない

@@ -127,7 +127,7 @@ test("チケットの入ったレーンを消すと、未分類を表示しな�
   expect(hidesTickets(p, shown(false), [])).toBe(false)
 })
 
-test("完了のレーンは、名前のあるレーンの行から選ぶ。選んだ行の id（新しい行は名前）で指し、行が無ければ none。担当のいるチケットがあるレーンを新しく選ぶと保存できない", () => {
+test("完了のレーンは、名前のあるレーンの行から選ぶ。選んだ行の id（新しい行は名前）で指し、行が無ければ none。前か後の完了のレーンにチケットがいると、完了のレーンを替えられない", () => {
   const { project: current } = withProject()
   const project = current()
   const lanes = laneRowsOf(project)
@@ -138,11 +138,24 @@ test("完了のレーンは、名前のあるレーンの行から選ぶ。選�
   expect(doneLaneOf(added, "new-1")).toBe("見直し")
   expect(doneLaneOf(added, "gone")).toBe("none")
   expect(doneLaneOf(added, "unsorted")).toBe("none")
-  const tickets = [{ project: project.id, lane: first.id as string, assignees: ["r1"] }]
-  expect(doneLaneBlocked(project, added, first.key, tickets)).toBe(true)
-  expect(doneLaneBlocked(project, added, "new-1", tickets)).toBe(false)
-  expect(doneLaneBlocked(project, added, first.key, [{ ...tickets[0]!, assignees: [] }])).toBe(false)
-  expect(doneLaneBlocked({ ...project, doneLane: first.id as string }, added, first.key, tickets)).toBe(false)
+  const tickets = [{ project: project.id, lane: first.id as string }]
+  const { doneLane: _was, ...noDone } = project
+  expect(doneLaneBlocked(noDone, added, first.key, tickets)).toBe(true) // 新しい完了のレーンにチケットがいる
+  expect(doneLaneBlocked(noDone, added, "new-1", tickets)).toBe(false)
+  expect(doneLaneBlocked(noDone, added, first.key, [{ ...tickets[0]!, project: "other" }])).toBe(false)
+  const onFirst = { ...project, doneLane: first.id as string }
+  expect(doneLaneBlocked(onFirst, added, first.key, tickets)).toBe(false) // 替えない
+  expect(doneLaneBlocked(onFirst, added, "new-1", tickets)).toBe(true) // 前の完了のレーンにチケットがいる
+  expect(doneLaneBlocked(onFirst, added, "none", tickets)).toBe(true)
+  expect(
+    doneLaneBlocked(
+      onFirst,
+      added.filter(l => l.key !== first.key),
+      first.key,
+      tickets,
+    ),
+  ).toBe(true) // 行を消した
+  expect(doneLaneBlocked(onFirst, added, "new-1", [])).toBe(false)
 })
 
 test("行を完了のレーンにしようとしたとき、ほかの行が完了のレーンなら、その行の今の名前を返す（無いか自分なら null）", () => {
