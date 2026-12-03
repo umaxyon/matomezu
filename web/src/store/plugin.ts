@@ -90,6 +90,7 @@ export const PLAIN_STORE_FIELDS = {
   commands: {
     accepts: true,
     active: true,
+    alwaysShown: true,
     enabled: true,
     from: true,
     id: true,

@@ -154,6 +154,8 @@ export const ERRORS = {
   E327: "plugin {plugin}: only built-in plugins may have ui checks",
   E328: "plugin {plugin}: only built-in plugins may have receivers that take payloads unattended ({id})",
   E329: "plugin {plugin}: an added plugin writes its title and description in matomezu.json, not in its code",
+  E330: "plugin {plugin}: only built-in plugins may mark {id} as always shown",
+  E331: "plugin {plugin}: widget {id} can be put in the arrangeable slot {slot}, so it needs a title",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

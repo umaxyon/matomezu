@@ -59,7 +59,7 @@ func (h *Hub) InstallPlugin(src string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return "", err
 	}
-	// 写すのは . で始まる仮のフォルダ（立つときに読まない）。揃ってから入れ替える
+	// 写すのは . で始まる作業用のフォルダ（立つときに読まない）。揃ってから入れ替える
 	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".install-")
 	if err != nil {
 		return "", err

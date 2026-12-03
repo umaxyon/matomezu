@@ -73,6 +73,10 @@ export function disabledPluginsOf(
   return new Set(added.filter(id => !enabled.has(id)))
 }
 
+// 利用者の UI マッピングの差分: role が ui-mapping-changes の項目の値（形は読む側が確かめる。ui/arrangement.ts の mappingChangesOf）
+export const uiMappingChangesValue = (catalog: CoreCatalog, settings: Settings): unknown =>
+  byRole(catalog, settings, "ui-mapping-changes")
+
 // 追加プラグイン ids を無効に戻した設定: role が enabled-plugins の項目の値から ids を外した物（どれも有効でないか、項目が無ければ undefined）。
 // 常駐が、入れ直した追加プラグイン（新しいコードは利用者がまだ許していない）と外した追加プラグインに使う
 export function settingsWithPluginsOff(

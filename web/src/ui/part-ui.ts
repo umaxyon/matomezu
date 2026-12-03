@@ -5,8 +5,8 @@ import type { Part } from "../core/catalog"
 import type { PluginKit } from "../store/kit"
 import type { UiCatalog } from "./plugin"
 
-// 種類ごとの見た目のフィールド（ウィジェットと、メニューが自分で出す行は、種類に付かないので入れない）
-type ViewField = Exclude<keyof UiCatalog, "widgets" | "contextMenuRows">
+// 種類ごとの見た目のフィールド（ウィジェットと、メニューが自分で出す行と、並べ替え・隠せる物の表は、種類に付かないので入れない）
+type ViewField = Exclude<keyof UiCatalog, "widgets" | "contextMenuRows" | "arrangeable">
 type DefineName = Extract<keyof PluginKit<string, Record<never, never>>, `define${string}`>
 
 export interface PartUi {

@@ -17,6 +17,7 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
   // 追加プラグインの有効・無効の設定（EnabledPluginsSetting.tsx）
   "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
+  "UI mapping changes": { en: "UI mapping changes", ja: "配置の変更" },
   "{id} v{version}": { en: "{id} v{version}", ja: "{id} v{version}" },
   "No added plugins": { en: "No plugins have been added", ja: "追加したプラグインはありません" },
   "⚠ An error occurred while drawing on this screen (it goes away when you reload)": {
