@@ -98,19 +98,20 @@ export function doneElsewhereOf(lanes: readonly LaneRow[], doneKey: string, key:
   return other && other.key !== key ? other.name.trim() : null
 }
 
-// 完了のレーンに選んだ行に、担当のいるチケットがあるか（保存すると断られる。もう完了のレーンの行は、そのまま通る）
+// 完了のレーンを変えようとしていて、前か後の完了のレーンにチケットがいるか（保存すると断られる。完了のレーンを変えないときは、そのまま通る）。
+// 前の完了のレーンの行を消したときも、完了のレーンは無しに変わる
 export function doneLaneBlocked(
   project: Project,
   lanes: readonly LaneRow[],
   doneKey: string,
-  tickets: readonly { project: string; lane: string; assignees: readonly string[] }[],
+  tickets: readonly { project: string; lane: string }[],
 ): boolean {
-  const id = doneChoices(lanes).find(l => l.key === doneKey)?.id
-  return (
-    id !== undefined &&
-    id !== project.doneLane &&
-    tickets.some(t => t.project === project.id && t.lane === id && t.assignees.length > 0)
-  )
+  const row = doneChoices(lanes).find(l => l.key === doneKey)
+  const next = row ? row.id : NO_DONE_LANE // 新しい行は id が無く、チケットもいない
+  const was = project.doneLane ?? NO_DONE_LANE
+  if (next === was) return false
+  const used = new Set(tickets.filter(t => t.project === project.id).map(t => t.lane))
+  return [was, next].some(l => l !== undefined && l !== NO_DONE_LANE && used.has(l))
 }
 
 export function updateArgsOf(
