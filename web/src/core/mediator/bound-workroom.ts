@@ -61,28 +61,54 @@ export function strayRecipients(
   )
 }
 
-// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いているページ）
+// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いているページか、付いているレコード（ページは空））
 export interface Awaited {
   workroom: string
   page: string
+  record?: { subject: string; id: string }
   annotation: Annotation
 }
 
 // 変わったページの並び changed のうち、送り先を持ち、AI の応えを待っていて（種類の awaits）、前の並び before では待っていなかった物（新しく付けた・再送した物）
 export function newlyAwaiting(catalog: CoreCatalog, before: Annotations, changed: Annotations): Awaited[] {
+  return Object.entries(changed).flatMap(([page, list]) =>
+    newlyAwaitingIn(catalog, before[page], list).map(({ workroom, annotation }) => ({ workroom, page, annotation })),
+  )
+}
+
+// 変わったレコードの並び changed（前の並びは before で引く）のうち、newlyAwaiting と同じ物
+export function newlyAwaitingOnRecords(
+  catalog: CoreCatalog,
+  before: (subject: string, id: string) => readonly Annotation[],
+  changed: readonly { subject: string; id: string; annotations: readonly Annotation[] }[],
+): Awaited[] {
+  return changed.flatMap(c =>
+    newlyAwaitingIn(catalog, before(c.subject, c.id), c.annotations).map(({ workroom, annotation }) => ({
+      workroom,
+      page: "",
+      record: { subject: c.subject, id: c.id },
+      annotation,
+    })),
+  )
+}
+
+// 1 つの並び list のうち、送り先を持ち、AI の応えを待っていて、前の並び before では待っていなかった物
+function newlyAwaitingIn(
+  catalog: CoreCatalog,
+  before: readonly Annotation[] | undefined,
+  list: readonly Annotation[],
+): { workroom: string; annotation: Annotation }[] {
   const waits = (a: Annotation) => {
     const def = catalog.annotations.get(a.annotation)
     const parsed = def?.awaits ? def.props.safeParse(a.props) : undefined
     return parsed?.success === true && def?.awaits?.(parsed.data) === true
   }
-  return Object.entries(changed).flatMap(([page, list]) =>
-    list.flatMap(a => {
-      const workroom = recipientOf(catalog, a)
-      if (workroom === undefined || !waits(a)) return []
-      const was = before[page]?.find(b => b.id === a.id && b.annotation === a.annotation)
-      return was !== undefined && waits(was) && recipientOf(catalog, was) === workroom
-        ? []
-        : [{ workroom, page, annotation: a }]
-    }),
-  )
+  return list.flatMap(a => {
+    const workroom = recipientOf(catalog, a)
+    if (workroom === undefined || !waits(a)) return []
+    const was = before?.find(b => b.id === a.id && b.annotation === a.annotation)
+    return was !== undefined && waits(was) && recipientOf(catalog, was) === workroom
+      ? []
+      : [{ workroom, annotation: a }]
+  })
 }

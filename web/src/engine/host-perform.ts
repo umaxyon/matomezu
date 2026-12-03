@@ -17,7 +17,7 @@ import { createdOn, withChanges } from "../core/folders-changes"
 import { atOutsideBinderPlace, atOutsidePagePlace, bookIdOf, outsideBinderIn } from "../core/folders-tree"
 import { detectLang } from "../core/i18n/i18n"
 import { changedIn } from "../core/ids"
-import { type Awaited, newlyAwaiting, refusalOf } from "../core/mediator"
+import { type Awaited, newlyAwaiting, newlyAwaitingOnRecords, refusalOf } from "../core/mediator"
 import type { PerformedIn, World } from "../core/perform-world"
 import type { RecordAnnotationsChange } from "../core/record-annotation"
 import { type Counters, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
@@ -258,7 +258,12 @@ export function perform(of: Assembled, input: Input): Output {
     .filter(n => n !== null)
     .join(" ")
   const changes = done.changes ?? NO_CHANGES
-  const awaited = done.annotations ? newlyAwaiting(catalog, annotations, done.annotations) : []
+  const awaited = [
+    ...(done.annotations ? newlyAwaiting(catalog, annotations, done.annotations) : []),
+    ...(done.recordAnnotations
+      ? newlyAwaitingOnRecords(catalog, recordAnnotations ?? (() => []), done.recordAnnotations)
+      : []),
+  ]
   return {
     ok: true,
     result: done.results.at(-1),

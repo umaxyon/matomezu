@@ -315,6 +315,13 @@ func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionN
 // Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いているページ、アノテーション
 type Awaited struct {
 	Workroom   string          `json:"workroom"`
-	Page       string          `json:"page"`
+	Page       string          `json:"page"`             // 付いているページ（レコードに付いた物は空）
+	Record     *RecordRef      `json:"record,omitempty"` // 付いているレコード（ページに付いた物は無い）
 	Annotation json.RawMessage `json:"annotation"`
+}
+
+// RecordRef は、レコード 1 件の種類と id
+type RecordRef struct {
+	Subject string `json:"subject"`
+	ID      string `json:"id"`
 }

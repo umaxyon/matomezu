@@ -10,12 +10,14 @@ import (
 	"strconv"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// awaitedRef は、知らせたアノテーション 1 つ: 付いているページと、知らせた時の値
+// awaitedRef は、知らせたアノテーション 1 つ: 付いているページか、付いているレコード（record。ページに付いた物は無い）と、知らせた時の値
 type awaitedRef struct {
-	page string
-	body json.RawMessage
+	page   string
+	record *storage.RecordKey
+	body   json.RawMessage
 }
 
 // wakeOnAwaited は、送り先の AI の応えを新しく待つようになった物 awaited を、送り先のワークルームごとに 1 つの知らせにして、そこに入っている AI の行列に入れる（h.mu を持って呼ぶ）
@@ -29,7 +31,11 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 		if _, ok := rooms[a.Workroom]; !ok {
 			order = append(order, a.Workroom)
 		}
-		rooms[a.Workroom] = append(rooms[a.Workroom], awaitedRef{page: a.Page, body: a.Annotation})
+		ref := awaitedRef{page: a.Page, body: a.Annotation}
+		if a.Record != nil {
+			ref.record = &storage.RecordKey{Subject: a.Record.Subject, Record: a.Record.ID}
+		}
+		rooms[a.Workroom] = append(rooms[a.Workroom], ref)
 	}
 	occupants := map[string]string{}
 	for _, body := range h.recordsOfRole("participants") {
@@ -49,11 +55,15 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 	}
 }
 
-// awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページに無いか（h.mu を持って呼ぶ）
+// awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページ（レコード）に無いか（h.mu を持って呼ぶ）
 func (h *Hub) awaitedGone(refs []awaitedRef) bool {
 	for _, ref := range refs {
+		held := h.annotations[ref.page]
+		if ref.record != nil {
+			held = h.recordNotes[*ref.record]
+		}
 		var list []json.RawMessage
-		if json.Unmarshal(h.annotations[ref.page], &list) != nil {
+		if json.Unmarshal(held, &list) != nil {
 			continue
 		}
 		for _, a := range list {
