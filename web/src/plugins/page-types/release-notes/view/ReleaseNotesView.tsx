@@ -1,6 +1,6 @@
 // リリースノートのビュー: ページのブックの在るバックヤードの持ち主が答える行（lines.ts）を、日付（利用者の暦の日）の新しい順に縦に並べる。
 // 日の中は、まとまりの無い行を先に、続けてまとまり（ストーリー）の名前の下に字下げして並べる。行の頭に半券を描き、行を押すとそのレコード（チケット）を開く。
-// 行にはそのレコードの id でアンカーを付ける
+// 行には行の id でアンカーを付ける
 import { useMemo } from "react"
 import {
   NO_BACKYARD_ENTRY,
@@ -37,14 +37,14 @@ export function ReleaseNotesView() {
             <h2 className={styles.date}>{day.date.replaceAll("-", "/")}</h2>
             <ul className={styles.lines}>
               {day.loose.map(line => (
-                <Line key={line.record.id} line={line} />
+                <Line key={line.id} line={line} />
               ))}
               {day.groups.map(g => (
                 <li key={g.group.id} className={styles.group}>
                   <EmojiText text={g.group.name} />
                   <ul className={styles.lines}>
                     {g.lines.map(line => (
-                      <Line key={line.record.id} line={line} />
+                      <Line key={line.id} line={line} />
                     ))}
                   </ul>
                 </li>
@@ -60,7 +60,7 @@ export function ReleaseNotesView() {
 function Line({ line }: { line: ReleaseNoteLine }) {
   const anchor = useAnchorRef()
   return (
-    <li ref={anchor(line.record.id)}>
+    <li ref={anchor(line.id)}>
       <RecordOpenButton
         to={{ kind: line.record.subject, id: line.record.id, of: NO_RECORD_PARENT }}
         className={styles.line}

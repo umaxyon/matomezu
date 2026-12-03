@@ -3,8 +3,9 @@
 import type { BackyardEntry, CoreCatalog, RecordReader, WorkKey } from "../../../plugin-api"
 import { kit } from "./kit"
 
-// 行 1 つ: どのレコードの行か（押すとそのレコードを開く）・時点（日ごとに分けるのに使う）・番号などの短い見せ方（AI に見せる）・まとまり（ストーリーなど。無ければ NO_GROUP）・文
+// 行 1 つ: 行の id（行のアンカーと AI の read_page の item。行のレコードの id と別の文字列で、持ち主が決める）・どのレコードの行か（押すとそのレコードを開く）・時点（日ごとに分けるのに使う）・番号などの短い見せ方（AI に見せる）・まとまり（ストーリーなど。無ければ NO_GROUP）・文
 export interface ReleaseNoteLine {
+  id: string
   record: { subject: string; id: string }
   at: string
   label: string

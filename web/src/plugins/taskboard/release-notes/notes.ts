@@ -8,6 +8,9 @@ import { TICKET, type Ticket } from "../ticket"
 import { ticketLabel } from "../ticket/label"
 import { HISTORY, type HistoryRecord, TOPIC_COMPLETE } from "../ticket-history"
 
+// チケット ticket のリリースノートの行の id（行のアンカー。チケットそれ自身の id と分ける）
+const releaseNoteLineIdOf = (ticket: string) => `${ticket}:release-note`
+
 export const NOTES_READS: readonly string[] = [PROJECT.id, TICKET.id, HISTORY.id, STORY.id]
 
 // 読み口 read で、ブックの workKey key のプロジェクトの、リリースノートの行
@@ -30,6 +33,7 @@ export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
     const story = t.story === undefined ? "none" : (read.record(STORY.id, t.story) as Story | "none")
     return [
       {
+        id: releaseNoteLineIdOf(t.id),
         record: { subject: TICKET.id, id: t.id },
         // 完了の行はいつも在る（ticket-complete が同じ書き込みで足す）。読めないときは最終更新で代える
         at: done ?? t.updatedAt,

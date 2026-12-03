@@ -210,15 +210,16 @@ test("AI に見せるリリースノートのページは、ビューと同じ�
   const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, page)
   if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
   const date = localDateOf("2026-12-03T00:00:00.000Z")
+  const id = `${b.t}:release-note`
   const line = {
-    id: b.t,
+    id,
     time: localTimeOf("2026-12-03T00:00:00.000Z"),
     label: expect.any(String),
     text: "できるようになった",
   }
   expect(drawn.all).toEqual([{ date, lines: [line], groups: [] }])
-  expect(drawn.outline).toEqual([{ date, count: 1, ids: [b.t] }])
-  expect(drawn.items.get(b.t)).toEqual({ date, ...line })
+  expect(drawn.outline).toEqual([{ date, count: 1, ids: [id] }])
+  expect(drawn.items.get(id)).toEqual({ date, ...line })
   // バックヤードに無いブックのページは答えない
   expect(aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, "nowhere", page)).toBe(NO_AI_DRAWN)
 })
