@@ -136,13 +136,14 @@ test("ボードにチケットが並ぶのは、プロジェクトボードと�
   })
 })
 
-test("替えるとき、プロジェクトボードとストーリーのボードは上から、ストーリーの地図は下から入る。同じ段の間は滑らせない", () => {
+test("替えるとき、上の段（プロジェクトボード・ストーリーのボード・ストーリーの地図の順）へは上から、下の段へは下から入る。ストーリーのボードどうしは滑らせない", () => {
   const s1 = { kind: "story", story: "a" } as const
   expect(slideFrom(STORY_MAP_SHOWN, PROJECT_BOARD_SHOWN)).toBe("above")
   expect(slideFrom(STORY_MAP_SHOWN, s1)).toBe("above")
   expect(slideFrom(PROJECT_BOARD_SHOWN, STORY_MAP_SHOWN)).toBe("below")
   expect(slideFrom(s1, STORY_MAP_SHOWN)).toBe("below")
-  expect(slideFrom(s1, PROJECT_BOARD_SHOWN)).toBe("none")
+  expect(slideFrom(s1, PROJECT_BOARD_SHOWN)).toBe("above")
+  expect(slideFrom(PROJECT_BOARD_SHOWN, s1)).toBe("below")
   expect(slideFrom(s1, { kind: "story", story: "b" })).toBe("none")
 })
 
