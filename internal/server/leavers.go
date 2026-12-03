@@ -9,8 +9,10 @@ package server
 // ほかのホストなら送り手のホストへ POST /peer/v1/message-dropped で運び、そのホストが送り手のワークルームの AI に知らせる（答えは待たず、届かなければ知らせない）。
 // 届かなかった結果の先を書いた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせるので、ここでは知らせない
 //
-//	POST /peer/v1/message-dropped {"id", "from", "to", "gist", "why"}  {}。from は送り手のワークルーム（受けるホストの）、to は送り先のワークルーム（送るホストの）、
-//	  why は left（送り先の AI が受け取る前に外れた）か overflow（送り先に待つ知らせが多すぎた）。形の合わない物は 400
+// 運ぶのは封筒の id と訳だけで、知らせの文は送り手のホストが、運べた 1 通の控え（sentAway）から作る（ペアリングした相手が、こちらの AI への知らせに文を差し込めない）。
+// 控えに無い id（常駐を起動し直す前に送った物・古い物から忘れた物・ほかのホストへ送った物）は知らせない。知らせる相手は、送った参加者がまだ受け入れ済みのときだけその参加者
+//
+//	POST /peer/v1/message-dropped {"id", "why"}  {}。why は left（送り先の AI が受け取る前に外れた）か overflow（送り先に待つ知らせが多すぎた）。形の合わない物は 400
 
 import (
 	"bytes"
@@ -20,7 +22,6 @@ import (
 	"os"
 	"slices"
 	"time"
-	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/peer"
 )
@@ -169,7 +170,7 @@ func (h *Hub) tellDroppedHeld(it wakeItem, why string) {
 	}
 	logWake("%d (%s) for participant %s dropped (%s)", it.seq, it.kind, it.participant, why)
 	if it.peer != "" {
-		go h.sendDroppedToHost(it.peer, droppedNotice{ID: it.envelope, From: it.fromRoom, To: it.toRoom, Gist: it.gist, Why: why})
+		go h.sendDroppedToHost(it.peer, droppedNotice{ID: it.envelope, Why: why})
 		return
 	}
 	if it.from == "" || it.from == it.participant || !h.acceptedHeld(it.from) {
@@ -189,11 +190,27 @@ func (h *Hub) acceptedHeld(id string) bool {
 
 // droppedNotice は、ほかのホストの AI が送った AI 間メッセージを、受け取られる前に捨てた知らせ（送り手のホストへ運ぶ形）
 type droppedNotice struct {
-	ID   string `json:"id"`   // 捨てた封筒の id
-	From string `json:"from"` // 送り手のワークルームの名前（知らせを受けるホストの）
-	To   string `json:"to"`   // 送り先のワークルームの名前（知らせを送るホストの）
-	Gist string `json:"gist"` // 本文の頭
-	Why  string `json:"why"`  // dropLeft・dropOverflow
+	ID  string `json:"id"`  // 捨てた封筒の id
+	Why string `json:"why"` // dropLeft・dropOverflow
+}
+
+// sentAway は、ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（捨てたと知らされたときに、送り手に流す文を作る）
+type sentAway struct {
+	from string // 送り手の参加者 id
+	to   string // 送り先のワークルームの名前（送り先のホストの）
+	gist string // 本文の頭
+}
+
+// sentAwayKey は、ホスト hostID へ運んだ封筒 id の控えの鍵
+func sentAwayKey(hostID, id string) string { return hostID + ":" + id }
+
+// keepSentAwayHeld は、ほかのホストへ運べた 1 通 d が、AI が送り手の AI 間メッセージなら控えを持つ（h.mu を持って呼ぶ）
+func (h *Hub) keepSentAwayHeld(d delivery) {
+	e := d.envelope
+	if e.Sender != "ai" || d.from == "" || e.To.Workroom == "" || e.Cancel != "" {
+		return
+	}
+	h.sentAway.keep(sentAwayKey(d.toHost, e.ID), sentAway{from: d.from, to: e.To.Workroom, gist: gistOf(e.Text)}, seenEnvelopesMax)
 }
 
 // sendDroppedToHost は、ホスト hostID へ、捨てた知らせ n を運ぶ（答えは待たない。届かなければログに書くだけ。h.mu を持たずに呼ぶ）
@@ -220,7 +237,7 @@ func (h *Hub) peerDropped(w http.ResponseWriter, r *http.Request) {
 	fromHost, _ := peer.RequestHost(r)
 	var n droppedNotice
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, envelopeBodyMax)).Decode(&n); err != nil ||
-		n.ID == "" || len(n.ID) > envelopeIDMax || !fitsName(n.From) || !fitsName(n.To) || dropReason(n.Why) == "" || utf8.RuneCountInString(n.Gist) > gistMax+1 {
+		n.ID == "" || len(n.ID) > envelopeIDMax || dropReason(n.Why) == "" {
 		http.Error(w, "bad notice", http.StatusBadRequest)
 		return
 	}
@@ -228,26 +245,23 @@ func (h *Hub) peerDropped(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, struct{}{})
 }
 
-// receiveDropped は、ホスト fromHost から届いた、捨てた知らせ n を、送り手のワークルームに今いる参加者に流す（いなければ何もしない。同じ封筒の知らせは 1 度だけ）
+// receiveDropped は、ホスト fromHost から届いた、捨てた知らせ n を、控えにある送り手の参加者に流す（控えに無い・送り手が受け入れ済みでなければ何もしない。同じ封筒の知らせは 1 度だけ）
 func (h *Hub) receiveDropped(fromHost string, n droppedNotice) {
 	e := h.entrance.Load()
 	if e == nil {
 		return
 	}
 	label, _, _ := e.peers.labelOf(fromHost)
-	records, err := h.records()
-	if err != nil {
-		return
-	}
-	rooms, err := h.workrooms()
-	if err != nil {
-		return
-	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	to := h.occupants(records)[roomIDByName(rooms, n.From)]
-	if to == "" || !h.markSeenHeld("dropped:"+fromHost+":"+n.ID) {
+	key := sentAwayKey(fromHost, n.ID)
+	sent, ok := h.sentAway.get(key)
+	if !ok {
 		return
 	}
-	h.enqueueWake(wakeItem{participant: to, kind: wakeDropped, line: droppedLine(n.To, label, n.Gist, n.Why), peer: fromHost})
+	h.sentAway.forget(key)
+	if !h.acceptedHeld(sent.from) {
+		return
+	}
+	h.enqueueWake(wakeItem{participant: sent.from, kind: wakeDropped, line: droppedLine(sent.to, label, sent.gist, n.Why), peer: fromHost})
 }

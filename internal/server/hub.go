@@ -136,6 +136,7 @@ type Hub struct {
 	wakeLostAt       map[string]time.Time               // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	lentWakes        []string                           // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
 	seenEnvelopes    recent[struct{}]                   // 行列に入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
+	sentAway         recent[sentAway]                   // ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go）
 	replies          recent[replyWait]                  // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go）
 	rallies          map[rallyKey]int                   // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped   map[rallyKey]bool                  // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）

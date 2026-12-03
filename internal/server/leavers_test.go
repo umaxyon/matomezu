@@ -120,6 +120,20 @@ func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	if !strings.Contains(got, `your message to AI "s2" on host "`+lb+`" was dropped`) || !strings.Contains(got, "向こうへ") {
 		t.Fatalf("s1 was told %q", got)
 	}
+	// 送った控えに無い id・同じ id の 2 度目は、知らせない（相手は id と訳しか運ばず、文は控えから作る）
+	a.receiveDropped(b.selfHostID(), droppedNotice{ID: "forged", Why: dropLeft})
+	a.mu.Lock()
+	again := ""
+	for k := range a.sentAway.byKey {
+		again = k
+	}
+	a.mu.Unlock()
+	if again != "" {
+		t.Fatalf("the record was kept after telling: %q", again)
+	}
+	if got := noticeOf(t, as.URL, s1); got != "" {
+		t.Fatalf("s1 was told %q", got)
+	}
 }
 
 // send_message の答えは、受けたときに送り先の AI が生きていたかを添える（list_workrooms の alive と同じ）。ほかのホストへ送った物は、そのホストが答える
