@@ -18,18 +18,23 @@ import {
   removedOf,
 } from "./fake-server"
 
-test("読み直す前の窓が運んだ知らせを、読んだ物に添える（形に合わなければ添えない）", async () => {
+test("読み直す前の窓が運んだ知らせと書きかけを、読んだ物に添える（形に合わない所は添えない）", async () => {
   const notice = { moved: [{ code: "W027", type: "ex2:flow", count: 2 }], returned: 1 } as const
+  const unfinished = [{ plugin: "ex", on: { page: "p1" }, form: "answer", text: "書きかけ", base: "" }]
   const server = fakeServer()
-  server.carry(JSON.stringify(notice))
+  server.carry(JSON.stringify({ notice, unfinished: [...unfinished, { plugin: "ex", text: 1 }] }))
   const loading = server.host.load()
   server.emit("hello", { client: "c1" })
-  expect((await loading).unreadableNotice).toEqual(notice)
+  const loaded = await loading
+  expect(loaded.unreadableNotice).toEqual(notice)
+  expect(loaded.unfinished).toEqual(unfinished)
   const broken = fakeServer()
   broken.carry("{")
   const again = broken.host.load()
   broken.emit("hello", { client: "c1" })
-  expect((await again).unreadableNotice).toBeUndefined()
+  const read = await again
+  expect(read.unreadableNotice).toBeUndefined()
+  expect(read.unfinished).toBeUndefined()
 })
 
 test("同じ流れで行ったアクションは、振った id と並べて、1 つのアクションバルクとして、つながりの id と順の番号を添えて常駐に送る", async () => {

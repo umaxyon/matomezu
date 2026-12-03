@@ -112,6 +112,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
     // ファイルを配らない（読むと E424）
     readPluginFile: pluginFileReader(builtinFileUrl, async () => new Response(null, { status: 404 })),
     assetType: async id => assets[Number.parseInt(id, 16) - 1]?.type || undefined,
+    reload: () => {},
     connect: instance => {
       connected = instance
       const stop = persist(instance, {
