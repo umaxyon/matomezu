@@ -1,6 +1,6 @@
-// コピー・切り取り・貼り付け・複製のコマンド。写し（clip.ts の Clip）は、コピーと切り取りで土台のクリップボード（種類 clip）に書き、土台が窓の写しと OS のクリップボードに置く
-// （窓の写しはブック・ページをまたいで貼れ、読み込み直すと消える）。キーの貼り付け（Ctrl+V）は OS のクリップボードから貼り（別の窓でも、読み込み直したあとでも貼れる）、
-// 写しが無くファイル（画像など）があれば、紙のビューに渡す。右クリックのメニューの貼り付けは、窓の写しを貼る（ブラウザは、メニューからは OS のクリップボードの独自の形式を読ませない）。
+// コピー・切り取り・貼り付け・複製のコマンド。写し（clip.ts の Clip）は、コピーと切り取りで土台のクリップボード（種類 clip）に書き、土台が matomezuクリップ置き場と OS のクリップボードに置く
+// （matomezuクリップ置き場はブック・ページをまたいで貼れ、読み込み直すと消える）。キーの貼り付け（Ctrl+V）は OS のクリップボードから貼り（別の窓でも、読み込み直したあとでも貼れる）、
+// 写しが無くファイル（画像など）があれば、紙のビューに渡す。右クリックのメニューの貼り付けは、 matomezuクリップ置き場の物を貼る（ブラウザは、メニューからは OS のクリップボードの独自の形式を読ませない）。
 // 貼るときは、アクション item-paste に写しを渡す（選んだ物に応じて入れる先を決め、収まらなければ収まる一番近い所へ寄せる）
 
 import {
@@ -25,7 +25,7 @@ import { itemsSelected } from "./commands"
 // クリップボードに書く写しの種類
 const CLIP_KIND = "clip"
 
-// 窓の写し（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
+// matomezuクリップ置き場の物（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
 function clipIn(ctx: CommandContext): Clip | null {
   const clip = ctx.windowClip(CLIP_KIND)
   return clip === NO_CLIP_DATA ? null : (clip as Clip)
@@ -130,7 +130,7 @@ export const PAPER_CUT = kit.defineCommand({
   when: ctx => hasOpenedPage(ctx) && itemsSelected(ctx),
 })
 
-// 窓の写しを、選んでいる物で決めた所に貼る（写しが無ければ何もしない）
+// matomezuクリップ置き場の物を、選んでいる物で決めた所に貼る（写しが無ければ何もしない）
 const pasteWindowClip = (
   ctx: Parameters<(typeof PAPER_PASTE)["run"]>[0],
   a: Parameters<(typeof PAPER_PASTE)["run"]>[1],
@@ -139,7 +139,7 @@ const pasteWindowClip = (
   if (clip) pasteNearSelection(ctx, a, clip)
 }
 
-// 窓の写しを貼る（アイテムの右クリックのメニュー）。入れる先は選んでいる物で決める
+// matomezuクリップ置き場の物を貼る（アイテムの右クリックのメニュー）。入れる先は選んでいる物で決める
 export const PAPER_PASTE = kit.defineCommand({
   id: "paper-paste",
   performs: [ITEM_PASTE.id],
@@ -152,9 +152,9 @@ export const PAPER_PASTE = kit.defineCommand({
   enabled: ctx => clipIn(ctx) !== null,
 })
 
-// OS のクリップボードから貼る（キー）。matomezu の写しなら、確かめて窓の写しにも置き、選んでいる物で決めた所に貼る（ほかの常駐の写しは、トーストで断る）。
+// OS のクリップボードから貼る（キー）。matomezu の写しなら、確かめて matomezuクリップ置き場にも置き、選んでいる物で決めた所に貼る（ほかの常駐の写しは、トーストで断る）。
 // 写しが無くファイルがあれば、紙のビューに渡す（ビューが画像を取り込んでスクラップを置く）。
-// クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、窓の写しを貼る
+// クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、 matomezuクリップ置き場の物を貼る
 export const PAPER_PASTE_CLIPBOARD = kit.defineCommand({
   id: "paper-paste-clipboard",
   performs: [ITEM_PASTE.id],

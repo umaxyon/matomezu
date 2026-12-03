@@ -1,4 +1,4 @@
-// クリップボードを使うコマンドが、続くブラウザのクリップボードのイベントを待つ所: 待たせたコマンドを、イベントの中で行うか、来なければイベントの外で行う（OS のクリップボードは読み書きせず、窓の写しだけを使う）。
+// クリップボードを使うコマンドが、続くブラウザのクリップボードのイベントを待つ所: 待たせたコマンドを、イベントの中で行うか、来なければイベントの外で行う（OS のクリップボードは読み書きせず、 matomezuクリップ置き場だけを使う）。
 // イベントの中で行っているコマンドに渡すクリップボードと、貼ったファイル・写しを受けるビューも持つ。
 // インスタンスごとに 1 つ作る（createMatomezuInstance）。組み直しで差し替わる機能台帳は、呼ぶたびに getter から読む
 
@@ -27,12 +27,12 @@ interface Waiting {
 export function createClipboardWait(deps: {
   storeCatalog: () => StoreCatalog
   runCommand: (stage: string, id: CommandId, ...args: unknown[]) => boolean // コマンドを行う（イベントの中でも呼ぶ）
-  setWindowClip: (clip: WindowClip) => void // 窓の写しを置く
+  setWindowClip: (clip: WindowClip) => void // matomezuクリップ置き場に置く
   options: Pick<StoreOptions, "requestCopyEvent" | "clipboardEventWaitMs">
 }) {
   const { storeCatalog, runCommand, setWindowClip, options } = deps
   // クリップボードを使うコマンドの、続くブラウザのクリップボードのイベントを待っている物（キーを押した時か、メニューから copy を起こしてもらう時に置く）。
-  // イベントを待つのは、ホストクライアントが言う長さ（clipboardEventWaitMs。無ければ次のタイマーまで）。来なければ、そこでイベントの外で行う（窓の写しを使う）。
+  // イベントを待つのは、ホストクライアントが言う長さ（clipboardEventWaitMs。無ければ次のタイマーまで）。来なければ、そこでイベントの外で行う（matomezuクリップ置き場を使う）。
   // 行う時に待ちを空にするので、イベントが遅れて来ても 2 度は行わない。
   // 待つ間にほかのコマンドやアクションを行うときは、先に待っている物をイベントの外で行う（押した順に行うため。Ctrl+C のすぐ後の Ctrl+V が、写す前に貼らないように）
   let waiting: Waiting | null = null
@@ -65,7 +65,7 @@ export function createClipboardWait(deps: {
     receive(value)
     return true
   }
-  // ステージ stage で行うプラグイン owner のコマンド id に渡すクリップボード（clipboard を名乗らないコマンドは NO_CLIPBOARD。名乗るコマンドは、イベントの外でも窓の写しを読み書きする）
+  // ステージ stage で行うプラグイン owner のコマンド id に渡すクリップボード（clipboard を名乗らないコマンドは NO_CLIPBOARD。名乗るコマンドは、イベントの外でも matomezuクリップ置き場を読み書きする）
   const clipboardFor = (stage: string, id: string, owner: string): Clipboard => {
     const use = clipboardUseOf(id)
     if (use === undefined) return NO_CLIPBOARD
