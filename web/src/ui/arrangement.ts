@@ -4,34 +4,37 @@ import type { ContextMenuId, MenuId, MessageKey, SlotId } from "../core/catalog"
 import { splitId } from "../core/names"
 import type { MappingChange, MappingChanges } from "../core/ui-mapping-changes"
 import type { Plugin } from "../store/plugin"
-import type { LayoutDef, MenuItem } from "./layout"
+import type { AnyWidgetDef, LayoutDef, MenuItem } from "./layout"
 import { menuCommands, SEPARATOR, tidySeparators } from "./layout"
 import type { UiCatalog } from "./plugin"
 
-// 並べ替え・隠せるスロットの定義（並べ替えられる物だけ書く。そこに置けるウィジェットは title を名乗る）
+// 利用者に許す事: 並べ替えだけ（order）・隠すだけ（hide）・両方（both）
+type Arrange = "order" | "hide" | "both"
+
+// 利用者が並べ替え・隠せるスロットの定義（許す物だけ書く。そこに置けるウィジェットは title を名乗る）
 export interface SlotDef {
   id: SlotId
   title: MessageKey
-  arrangeable: true
+  arrange: Arrange
 }
-// 並べ替え・隠せるメニューの定義
+// 利用者が並べ替え・隠せるメニューの定義
 export interface MenuDef {
   id: MenuId
   title: MessageKey
-  arrangeable: true
+  arrange: Arrange
 }
-// 隠せる右クリックのメニューの定義（並べ替えない。区切り線の分け方は UI マッピングのまま）
+// 利用者が項目を隠せる右クリックのメニューの定義（並べ替えない。区切り線の分け方は UI マッピングのまま）
 export interface ContextMenuDef {
   id: ContextMenuId
   title: MessageKey
-  arrangeable: true
 }
 
-// 台帳に入れた、並べ替え・隠せる物 1 つ: 種類・名前・持ち主のプラグイン
+// 台帳に入れた、並べ替え・隠せる物 1 つ: 種類・名前・持ち主のプラグイン・許す事
 export interface ArrangeableEntry {
   kind: "slot" | "menu" | "contextMenu"
   title: MessageKey
   plugin: string
+  arrange: Arrange
 }
 
 // 追加プラグインが置いてほしいと書いた所: before・after の物の前・後ろか、どちらも無ければ末尾
@@ -98,22 +101,58 @@ export function alwaysShownIds(plugins: readonly Plugin[], ui: UiCatalog): Reado
   ])
 }
 
+// 隠させない物: いつも出す物 shown と、それを開く物（UI マッピング layout で、隠させない物を置いたスロットを opens に書くか、
+// 隠させない物を並べたメニューを menus に書くウィジェット widgets。開く物を開く物も同じ）。設定へ行く道のように、行き先にだけ印を付ければ途中も守る
+export function withOpeners(
+  layout: LayoutDef,
+  widgets: ReadonlyMap<string, AnyWidgetDef>,
+  shown: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const out = new Set(shown)
+  const slots = layout.slots as Readonly<Record<string, readonly string[]>>
+  const menus = layout.menus as Readonly<Record<string, readonly MenuItem[]>>
+  for (let grown = true; grown; ) {
+    grown = false
+    for (const w of widgets.values()) {
+      if (out.has(w.id)) continue
+      const opens =
+        (w.opens ?? []).some(s => (slots[s] ?? []).some(id => out.has(id))) ||
+        (w.menus ?? []).some(m => (menus[m] ?? []).flatMap(menuCommands).some(c => out.has(c)))
+      if (opens) {
+        out.add(w.id)
+        grown = true
+      }
+    }
+  }
+  return out
+}
+
 // UI マッピング layout に差分 changes を重ねる: arrangeable のスロットとメニューは並べ替えて隠し、右クリックのメニューは隠すだけ。
-// shown(id) が真の物（alwaysShown のウィジェットとコマンド）は隠さない。arrangeable でないスロット・メニューへの差分は使わない
+// いつも出す物 shown（alwaysShown のウィジェットとコマンド）とそれを開く物（withOpeners）は隠さない。並べ替え・隠せる物（arrangeable）でない所への差分と、
+// 許していない事（arrange）の差分は使わない
 export function withMappingChanges(
   layout: LayoutDef,
   changes: MappingChanges,
   arrangeable: ReadonlyMap<string, ArrangeableEntry>,
-  shown: (id: string) => boolean,
+  widgets: ReadonlyMap<string, AnyWidgetDef>,
+  shown: ReadonlySet<string>,
   places: ReadonlyMap<string, AddedPlace> = new Map(),
 ): LayoutDef {
   if (Object.keys(changes).length === 0) return layout
-  const kept = (change: MappingChange) => (id: string) => shown(id) || !(change.hidden ?? []).includes(id)
+  const protectedIds = withOpeners(layout, widgets, shown)
+  const kept = (change: MappingChange) => (id: string) => protectedIds.has(id) || !(change.hidden ?? []).includes(id)
   const slots = { ...layout.slots } as Record<string, readonly string[]>
   const menus = { ...layout.menus } as Record<string, readonly MenuItem[]>
   const contextMenus = { ...layout.contextMenus } as Record<string, readonly string[]>
-  for (const [id, change] of Object.entries(changes)) {
-    const kind = arrangeable.get(id)?.kind
+  for (const [id, given] of Object.entries(changes)) {
+    const entry = arrangeable.get(id)
+    if (!entry) continue
+    const kind = entry.kind
+    // 許していない事の差分は使わない
+    const change: MappingChange = {
+      ...(entry.arrange !== "hide" && given.order ? { order: given.order } : {}),
+      ...(entry.arrange !== "order" && given.hidden ? { hidden: given.hidden } : {}),
+    }
     if (kind === "slot" && slots[id])
       slots[id] = arrangedOrder(change.order ?? [], slots[id], places).filter(kept(change))
     if (kind === "menu" && menus[id]) {
@@ -122,7 +161,7 @@ export function withMappingChanges(
       const keep = kept(change)
       menus[id] = arrangedOrder(change.order ?? [], [...byKey.keys()], places).flatMap(key => {
         const item = byKey.get(key) as MenuItem
-        return menuCommands(item).some(shown) || keep(key) ? [item] : []
+        return menuCommands(item).some(c => protectedIds.has(c)) || keep(key) ? [item] : []
       })
     }
     if (kind === "contextMenu" && contextMenus[id]) {

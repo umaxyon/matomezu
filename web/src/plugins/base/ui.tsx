@@ -6,6 +6,7 @@ import type { Point } from "../../core/geom"
 import { definePluginUi } from "../../ui/plugin"
 import { BASE } from "."
 import { QUESTION_MAIL_MARK } from "./answer-sheet/ui"
+import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_SLOTS } from "./arranged/ui"
 import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
@@ -434,6 +435,9 @@ export const BASE_UI = definePluginUi(BASE, {
   },
   settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,
+  slots: ARRANGED_SLOTS,
+  menus: ARRANGED_MENUS,
+  contextMenus: ARRANGED_CONTEXT_MENUS,
   widgets: [
     WINDOW,
     SCREENS_WIDGET,

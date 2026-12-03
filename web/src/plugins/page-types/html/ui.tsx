@@ -2,10 +2,13 @@
 import { definePluginUi } from "../../../plugin-api/ui"
 import { HTML_PLUGIN } from "."
 import { HTML, HTML_PRESENTATION } from "./html"
+import { kit } from "./kit"
 import { HtmlIcon } from "./type-icon"
 import { HTML_VIEW } from "./view/ui"
 
 export const HTML_UI = definePluginUi(HTML_PLUGIN, {
+  // 利用者が配置で項目を隠せる右クリックのメニュー
+  contextMenus: [{ id: kit.name("page-context"), title: kit.message("Right-click: HTML") }],
   pageTypeIcons: { [HTML.id]: <HtmlIcon /> },
   presentationViews: { [HTML_PRESENTATION.id]: HTML_VIEW },
 })

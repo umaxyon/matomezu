@@ -5,6 +5,7 @@ import { TREE_PLUGIN } from "."
 import { GrowSetting } from "./GrowSetting"
 import { GROW } from "./grow"
 import { TREE_TOOL_ICONS } from "./icons"
+import { kit } from "./kit"
 import { LineShapeSetting } from "./LineShapeSetting"
 import { LINE_SHAPE } from "./line-shape"
 import { NewTreePageDialog } from "./NewTreePageDialog"
@@ -20,6 +21,11 @@ import { TreeIcon } from "./type-icon"
 import { TREE_VIEW } from "./view/ui"
 
 export const TREE_UI = definePluginUi(TREE_PLUGIN, {
+  // 利用者が配置で項目を隠せる右クリックのメニュー
+  contextMenus: [
+    { id: kit.name("tree-context"), title: kit.message("Right-click: tree") },
+    { id: kit.name("node-context"), title: kit.message("Right-click: tree node") },
+  ],
   pageTypeIcons: { [TREE.id]: <TreeIcon /> },
   enumValueIcons: { [TREE_NODE_ICON.id]: <TreeIcon /> },
   presentationViews: { [TREE_PRESENTATION.id]: TREE_VIEW },

@@ -20,6 +20,7 @@ export const EX12_PANEL_VIEW = defineWidget({
 
 export const EX12_SWITCH = defineWidget({
   id: kit.name("switch"),
+  title: kit.message("Stack switch"),
   slots: ["@matomezu/base:stage-top"],
   place: "@matomezu/base:stage-top",
   view: Ex12Switch,

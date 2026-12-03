@@ -379,7 +379,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
       for (const d of defs ?? []) {
         if (!isOwnedBy(p.id, d.id)) fail("E301", { plugin: p.id, kind, id: d.id })
         if (arrangeable.has(d.id)) fail("E001", { kind, id: d.id })
-        arrangeable.set(d.id, { kind, title: d.title, plugin: p.id })
+        arrangeable.set(d.id, { kind, title: d.title, plugin: p.id, arrange: "arrange" in d ? d.arrange : "hide" })
       }
     for (const c of p.commands ?? []) if (c.alwaysShown && !isBuiltin(p)) fail("E330", { plugin: p.id, id: c.id })
     for (const w of ui.widgets ?? []) {

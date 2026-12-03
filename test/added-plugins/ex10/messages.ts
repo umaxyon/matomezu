@@ -4,4 +4,5 @@ import { defineMessages } from "matomezu"
 export const EX10_MESSAGES = defineMessages({
   tabOne: { en: "Tab one", ja: "タブ 1" },
   tabTwo: { en: "Tab two", ja: "タブ 2" },
+  "Example tabs": { en: "Example tabs", ja: "試しのタブ" },
 })

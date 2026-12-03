@@ -5,6 +5,7 @@ import { BookIcon, BookOpenIcon, FolderIcon, FolderOpenIcon } from "../../base/u
 import { DIR_PLUGIN } from "."
 import { DIR, DIR_PRESENTATION, NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG } from "./dir"
 import { DIR_TOOL_ICONS } from "./icons"
+import { kit } from "./kit"
 import { NewDirPageDialog } from "./NewDirPageDialog"
 import { NodeSettingsDialog } from "./NodeSettingsDialog"
 import { NoteSetting } from "./NoteSetting"
@@ -14,6 +15,11 @@ import { NOTES } from "./notes"
 import { DIR_VIEW } from "./view/ui"
 
 export const DIR_UI = definePluginUi(DIR_PLUGIN, {
+  // 利用者が配置で項目を隠せる右クリックのメニュー
+  contextMenus: [
+    { id: kit.name("dir-context"), title: kit.message("Right-click: directory") },
+    { id: kit.name("node-context"), title: kit.message("Right-click: directory row") },
+  ],
   pageTypeIcons: { [DIR.id]: <DirectoryIcon /> },
   enumValueIcons: {
     [ICON_FOLDER.id]: { closed: <FolderIcon />, open: <FolderOpenIcon /> },

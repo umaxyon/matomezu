@@ -77,6 +77,7 @@ export const PROPOSAL_MARK = defineMailMark({
 // 郵便箱のボタン（フッタメニューに置く封筒）: 郵便箱のスクリーンを開け閉めする
 export const MAILBOX_BUTTON = defineWidget({
   id: kit.name("mailbox-button"),
+  title: kit.message("Mailbox"),
   slots: STAGE_SLOTS,
   view: MailboxButton,
 })
