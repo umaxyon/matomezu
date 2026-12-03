@@ -29,7 +29,7 @@ export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends strin
   // ステージを並べないスクリーンで使う道具の組（ページのタイプの tools と同じ。置く道具（places）を名指す組は名指せない: E086）
   tools?: ToolSetId
   // 道具を使えるかを問うレコード（種類と id）。道具が行うアクションのうち、アノテーションが対象の物はこのレコードのアノテーションとして問い、ほかはコントロールセンターで問う。
-  // 答えが NO_RECORD なら、今は道具を使わない。read は、聞かれたスクリーンの、持ち主のプラグイン状態を読む（shownLibraryAppearances と同じ）。props は、そのスクリーンを開いたときに渡された値。
+  // 答えが NO_RECORD なら、そのときは道具を使わない。read は、聞かれたスクリーンの、持ち主のプラグイン状態を読む（shownLibraryAppearances と同じ）。props は、そのスクリーンを開いたときに渡された値。
   // 無ければ、いつも道具を使い、どのアクションもコントロールセンターで問う（tools の無いスクリーンには書けない: E087）
   toolsOn?(read: PluginStateRead, props: z.output<P>): ToolsOn | typeof NO_RECORD
   maxOpen?: number // 開いたままにする枚数（1 以上。超えた分は、土台がカレントにしたのが古い物から閉じる。無ければ何枚でも）
