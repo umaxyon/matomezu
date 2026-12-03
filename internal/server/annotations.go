@@ -75,6 +75,16 @@ func (h *Hub) putAnnotationLists(lists map[string]json.RawMessage) error {
 	return nil
 }
 
+// holdRecordNotes は、書き終えたレコード key のアノテーションの並び body を持つ（空の並びなら忘れる。h.mu を持って呼ぶ）
+func (h *Hub) holdRecordNotes(key storage.RecordKey, body json.RawMessage) {
+	var list []json.RawMessage
+	if json.Unmarshal(body, &list) == nil && len(list) == 0 {
+		delete(h.recordNotes, key)
+		return
+	}
+	h.recordNotes[key] = body
+}
+
 // applyAnnotations は、書き終えたページ page のアノテーションの並びを持ち、窓に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) applyAnnotations(page string, body json.RawMessage) {
 	body = h.holdAnnotations(page, body)
