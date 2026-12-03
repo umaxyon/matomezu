@@ -32,7 +32,7 @@ test("行を書いたプロジェクトのブックを、ストーリーの地�
   ).toBe(true)
   const written = await userPerform(page, "@matomezu/taskboard:release-note-write", {
     ticket,
-    text: "行の文が出る",
+    releaseNote: { state: "written", text: "行の文が出る" },
   })
   expect(written.ok, JSON.stringify(written)).toBe(true)
 

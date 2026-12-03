@@ -344,7 +344,7 @@ func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
 	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t"}}`), &ticket)
 	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + ticket.Ticket + `"}}`)
 	var written struct{ Book, Page string }
-	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+ticket.Ticket+`","text":"できた"}}`), &written)
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+ticket.Ticket+`","releaseNote":{"state":"written","text":"できた"}}}`), &written)
 	if b := hub.Book(written.Book); b != nil {
 		for _, p := range pagesOfBook(b.Body) {
 			var head struct{ ID string }

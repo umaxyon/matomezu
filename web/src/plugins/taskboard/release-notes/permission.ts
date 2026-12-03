@@ -1,5 +1,5 @@
 // 認可ステップ release-note-writers: リリースノートを書けるのは、利用者と管理者のワークルームの AI だけ（ほかの AI は読むだけ）。
-// 止めるのは、プロジェクト情報のブックとその中のページを変える事と、チケットのリリースノートの文を書く・直す・未記入に戻す事。
+// 止めるのは、プロジェクト情報のブックとその中のページを変える事と、チケットのリリースノートの行を書く・直す・記入不要にする・未記入に戻す事。
 // 完了で未記入になる事と、完了のレーンから出して外れる事は止めない（ticket-complete・ticket-update は誰でも行える）。アノテーションはブックの中身ではないので止めない
 import { isUser, type PermissionInput, workroomOfActor } from "../../../plugin-api"
 
@@ -15,7 +15,7 @@ const writer = (actor: Actor, input: PermissionInput): boolean =>
 
 const inProjectInfo = (entry: { backyard: string } | undefined) => entry?.backyard === PROJECT_INFO.id
 
-// チケットの前 before から後 after への変わりが、リリースノートの文を書く・直す・未記入に戻す事か
+// チケットの前 before から後 after への変わりが、リリースノートの行を書く・直す・記入不要にする・未記入に戻す事か
 function writesNote(before: unknown, after: unknown): boolean {
   const noteOf = (r: unknown) =>
     typeof r === "object" && r !== null
