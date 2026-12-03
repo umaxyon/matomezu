@@ -81,6 +81,8 @@ type On struct {
 	Book   string `json:"book,omitempty"`
 	Page   string `json:"page,omitempty"`
 	Record string `json:"record,omitempty"`
+	// Subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときのレコードの種類（Record と一緒に。エンジンが確かめる）
+	Subject string `json:"subject,omitempty"`
 }
 
 // RecordChange は、アクションが変えたレコード 1 件。Record は新しいレコードか、消したなら "removed"（JSON の文字）
@@ -126,13 +128,13 @@ type Output struct {
 	Settings      json.RawMessage             `json:"settings,omitempty"`
 	Annotations   map[string]json.RawMessage  `json:"annotations,omitempty"`
 	RecordNotes   []RecordAnnotations         `json:"recordAnnotations,omitempty"` // アノテーションが変わったレコードの新しい並び（空の並びなら全部無くなった。レコードと同じ 1 回の書き込みで）
-	Records       []RecordChange              `json:"records,omitempty"`       // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
-	Counters      map[string]map[string]int64 `json:"counters,omitempty"`      // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
-	Notice        string                      `json:"notice,omitempty"`        // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
-	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"` // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
-	Payloads      []Payload                   `json:"payloads,omitempty"`      // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
-	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`  // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
-	Awaited       []Awaited                   `json:"awaited,omitempty"`       // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
+	Records       []RecordChange              `json:"records,omitempty"`           // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
+	Counters      map[string]map[string]int64 `json:"counters,omitempty"`          // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
+	Notice        string                      `json:"notice,omitempty"`            // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
+	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"`     // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
+	Payloads      []Payload                   `json:"payloads,omitempty"`          // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
+	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`      // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
+	Awaited       []Awaited                   `json:"awaited,omitempty"`           // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
 	// RefreshRequest は、書庫かレコードが対象のアクションが返したリフレッシュリクエスト（行ったのはワークルームに入っている AI。バルクに 1 つまで。常駐が、書き込めたら行った参加者に覚える）
 	RefreshRequest *RefreshRequest `json:"refreshRequest,omitempty"`
 	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
