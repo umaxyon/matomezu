@@ -5,6 +5,7 @@ import type { CommandId } from "../../../web/src/core/catalog"
 import { HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { holderForNewPage, pageFolderFor } from "../../../web/src/plugins/base/library/entries"
+import { LIBRARY_SYSTEM_FOLDER_OPEN } from "../../../web/src/plugins/base/library/screen"
 import {
   LIBRARY_COLUMNS,
   LIBRARY_FOLDER,
@@ -456,6 +457,19 @@ test("読めない物のフォルダを開く: 書庫を開き、検索してい
   expect(pluginValueOf(values, library, LIBRARY_FOLDER)).toBe(UNREADABLE_ID)
   expect(pluginValueOf(values, library, LIBRARY_PICKED)).toBeUndefined()
   expect(pluginValueOf(values, library, LIBRARY_QUERY)).toBeUndefined()
+})
+
+// 開いたあとに検索と選んでいる行を戻すのは、読めない物のフォルダを開くと同じ関数（上のテスト）
+test("システムフォルダを書庫で開く（library-system-folder-open）は、書庫に在る印のシステムフォルダだけを受ける", () => {
+  const tray = "@matomezu/base:scrap-tray"
+  const folders = {
+    [HOME_ID]: { folderRole: "home", id: HOME_ID, lineup: [{ kind: "folder", id: "st" }] },
+    st: { folderRole: "folder", id: "st", title: "スクラップトレイ", systemFolder: tray, lineup: [] },
+  }
+  const accepts = (args: unknown) => LIBRARY_SYSTEM_FOLDER_OPEN.accepts?.({ folders } as never, args as never)
+  expect(accepts({ systemFolder: tray })).toBe(true)
+  expect(accepts({ systemFolder: "t:none" })).toBe(false)
+  expect(accepts({})).toBe(false)
 })
 
 test("「新しいページ…」は、受け取った物（書庫ホーム・フォルダ・ブック・ブックの外のバインダ）を作る先に、タイプの一覧のメニューを押した位置に開く。ページの行には出さない", () => {

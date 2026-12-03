@@ -17,7 +17,6 @@ export const SCRAP_MESSAGES = defineMessages({
   "No Data": { en: "No Data", ja: "No Data" },
   "No scraps": { en: "No scraps", ja: "スクラップはありません" },
   "Open the scrap tray": { en: "Open the scrap tray", ja: "スクラップトレイを開く" },
-  "Put in the scrap tray": { en: "Put in the scrap tray", ja: "スクラップトレイに入れました" },
   "Remove this scrap from the tray?": {
     en: "Remove this scrap from the tray?",
     ja: "このスクラップをトレイから消しますか？",
@@ -26,5 +25,8 @@ export const SCRAP_MESSAGES = defineMessages({
     en: "Decide or cancel the changes first",
     ja: "先に、直した分を決めるかやめてください",
   },
+  "Back to the screen": { en: "Back to the screen", ja: "スクリーンに戻る" },
+  "Drag it onto the page": { en: "Drag it onto the page", ja: "ページへドラッグして置きます" },
+  Close: { en: "Close", ja: "閉じる" },
   "Does not fit on the paper at this size": { en: "Too large for the paper", ja: "紙に収まりません" },
 })

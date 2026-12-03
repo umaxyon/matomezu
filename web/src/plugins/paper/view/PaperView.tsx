@@ -62,7 +62,7 @@ import {
   roomOf,
   shownRects,
 } from "../../base"
-import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt } from "../../base/ui"
+import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt, usePlacesOnRelease } from "../../base/ui"
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
@@ -152,6 +152,12 @@ export function PaperView() {
     setBox(r)
     select(sweptSelection(sw.base, sweptItems(catalog, page, r), sw.mod))
   }
+  // 離したときに置く間（スクラップルックから掴んで運んでいる間など）は、離した所に置く（置けたかを見て終えるのは運ぶ側）
+  const onRelease = usePlacesOnRelease()
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (onRelease && placing && ref.current) place.run(local(e, ref.current))
+    endSweep(e)
+  }
   const endSweep = (e: PointerEvent<HTMLDivElement>) => {
     if (sweep.current?.pointer !== e.pointerId) return
     sweep.current = null
@@ -191,7 +197,7 @@ export function PaperView() {
       onPointerMove={onPointerMove}
       onPointerLeave={() => setPointer(null)}
       onPointerDown={onPointerDown}
-      onPointerUp={endSweep}
+      onPointerUp={onPointerUp}
       onPointerCancel={endSweep}
       onDragOver={files.onDragOver}
       onDrop={files.onDrop}

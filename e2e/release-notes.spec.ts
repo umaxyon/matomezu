@@ -45,6 +45,8 @@ test("行を書いたプロジェクトのブックを、ストーリーの地�
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "プロジェクト情報" }).dblclick()
   const info = page.getByRole("list", { name: "プロジェクト情報 の中身" })
   await expect(info.getByRole("button", { name: project.name })).toBeVisible()
+  // 物を置かせないシステムフォルダなので、作るボタンの行を出さない
+  await expect(page.getByRole("button", { name: "ブック新規作成" })).toHaveCount(0)
   await page.screenshot({ path: "test-results/release-notes-library.png" })
   await info.getByRole("button", { name: project.name }).dblclick()
   await expect(page.getByText("行の文が出る")).toBeVisible()

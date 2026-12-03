@@ -7,6 +7,7 @@ import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { namingOf } from "../../../core/entry-titles"
 import { HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
+import { systemFolderOf } from "../../../core/folders-tree"
 import { useCommand } from "../../../ui/commands"
 import { useContextMenu, useToggledMenu } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
@@ -16,6 +17,7 @@ import {
   useResetPluginState,
   useSetPluginState,
 } from "../../../ui/plugin-state-hooks"
+import { NO_KIND, NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
@@ -37,6 +39,7 @@ import {
 import { holderForNewPage } from "./entries"
 import { FoundView } from "./FoundView"
 import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
+import { SYSTEM_FOLDER_VIEW } from "./folder-view"
 import { HistoryButtons } from "./HistoryButtons"
 import { useChoosing, useKeepFocusIn, useLibraryRows, useLibraryShown, useNameOf } from "./hooks"
 import { CHEVRON, RowIcon, TRASH } from "./icons"
@@ -58,6 +61,7 @@ import { SettingsClearConfirm } from "./SettingsClearConfirm"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
 import { LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY, LIBRARY_TREE_WIDTH, LIBRARY_UNFOLDED } from "./state"
+import { holdsNothing } from "./system-folders"
 import { TrashView } from "./TrashView"
 import { arrivedAt, openedFolderOf, pathTo, tabStopOf, topIdsOf, treeCurrentOf, treeRowsOf, unfoldable } from "./tree"
 import { CONTENT_MIN_WIDTH, TREE_MIN_WIDTH, treeWidthAt } from "./tree-width"
@@ -119,8 +123,13 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   const libraryShown = useLibraryShown()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
+  // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
+  const openedMark = useMatomezuState(s => systemFolderOf(s.folders[opened]))
+  const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
   const path = useMatomezuState(useShallow(s => pathTo(s.folders, opened, libraryShown)))
   const catalog = useCatalog().core
+  // 道具の行（作るボタンと元に戻す・やり直す）を出すか: ゴミ箱・読めない物のフォルダと、物を置かせないシステムフォルダでは、行を丸ごと隠す
+  const showsTools = opened !== TRASH_ID && opened !== UNREADABLE_ID && !holdsNothing(catalog, openedMark)
   const titles = useMatomezuState(
     useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), libraryShown))),
   )
@@ -351,7 +360,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   </span>
                 ))}
               </nav>
-              {opened !== TRASH_ID && opened !== UNREADABLE_ID && (
+              {showsTools && (
                 <div className={styles.tools}>
                   {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
                   {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
@@ -396,7 +405,9 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   <HistoryButtons />
                 </div>
               )}
-              {opened === TRASH_ID ? (
+              {FolderView !== NO_KIND_VIEW ? (
+                <FolderView />
+              ) : opened === TRASH_ID ? (
                 <TrashView picked={picked} onPick={setPicked} />
               ) : opened === UNREADABLE_ID ? (
                 <UnreadableView picked={picked} onPick={setPicked} />

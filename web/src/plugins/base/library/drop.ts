@@ -19,7 +19,6 @@ import {
   sameTitled,
 } from "./entries"
 import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
-import { backyardsShownOf, shownBackyardUnder } from "./shown-rows"
 
 // 落とす先: フォルダ into の index 番目（掴んだ物を除いて数える。言わなければ末尾）か、ゴミ箱
 export type Drop = { to: "folder"; into: string; index?: number } | { to: "trash" }
@@ -48,8 +47,6 @@ const dropCheckIds = (library: Library): (() => string) => {
 export function droppable(catalog: CoreCatalog, library: Library, entry: string, drop: Drop): boolean {
   if (!draggable(library.folders, entry)) return false
   if (drop.to === "trash") return placedOutsideBooks(library.folders, entry) !== undefined
-  // バックヤードを映すシステムフォルダの中身は映した物なので、そこへは落とせない（落とした物が隠れる）
-  if (shownBackyardUnder(backyardsShownOf(catalog), library.folders[drop.into]) !== undefined) return false
   if (!movesInto(catalog, library, entry, drop.into)) return false
   const naming = namingIn(catalog, "en")
   const moved = movedWithBinders(catalog, library, entry, drop.into, drop.index, naming, dropCheckIds(library))
