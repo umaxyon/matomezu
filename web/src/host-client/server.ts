@@ -73,7 +73,7 @@ import {
   TouchedSchema,
   UpdateStatusSchema,
 } from "./server-schemas"
-import { editLocksOf, recordLocksOf, showIn, viewOf } from "./server-view"
+import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
 
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
@@ -884,6 +884,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           view: viewOf(next.catalog.core, state),
           editLocks: editLocksOf(state),
           recordLocks: recordLocksOf(state),
+          recordNoteLocks: recordNoteLocksOf(state),
         })
         if (now === told && !focused) return
         told = now

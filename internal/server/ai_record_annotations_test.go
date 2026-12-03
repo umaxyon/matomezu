@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -59,11 +60,45 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		t.Fatalf("notes = %+v", notes)
 	}
 	read := `{"action":"@matomezu/base:note-read","args":{"note":"` + notes[0].ID + `"},"on":{"record":"t1","subject":"@matomezu/taskboard:ticket"}}`
+	// 窓で利用者が直している間は、AI は変えられない（being-edited）
+	editing := hub.Join("")
+	lock := Locks{RecordNotes: map[string]map[string][]string{"@matomezu/taskboard:ticket": {"t1": {notes[0].ID}}}}
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, true, 1)
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"reason":"being-edited"`) {
+		t.Fatalf("note-read while editing = %s", got)
+	}
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, true, 2)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("note-read = %s", got)
 	}
 	if got := awaiting(); strings.Contains(got, `"record":`) {
 		t.Fatalf("after reading, awaiting = %s", got)
+	}
+	// 読まれたあとに話しかけると期限が数え始まり、過ぎると消える。窓で直している間は消さない
+	talked := time.Now()
+	if err := hub.Talked(talked, room); err != nil {
+		t.Fatal(err)
+	}
+	held := func() int {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		var now []struct{ ID string }
+		_ = json.Unmarshal(hub.recordNotes[storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}], &now)
+		return len(now)
+	}
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, true, 3)
+	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got := held(); got != 1 {
+		t.Fatalf("while editing, notes = %d", got)
+	}
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, true, 4)
+	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got := held(); got != 0 {
+		t.Fatalf("after the expiry, notes = %d", got)
 	}
 }
 

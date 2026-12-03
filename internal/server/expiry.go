@@ -69,9 +69,10 @@ func (h *Hub) Expire(now time.Time) error {
 	if err := h.putAnnotationLists(live); err != nil {
 		return err
 	}
-	// レコードのアノテーション（窓で直している物を見分けないので、どれも期限で消す）
-	return h.sweepRecordNotes(func(body json.RawMessage) (json.RawMessage, bool, error) {
-		return h.engine.AnnotationsUnexpired(body, h.settings, at, nil)
+	// レコードのアノテーション（窓で直している物は消さない）
+	watchedNotes := h.watchedRecordNotes()
+	return h.sweepRecordNotes(func(key storage.RecordKey, body json.RawMessage) (json.RawMessage, bool, error) {
+		return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedNotes[key.Subject][key.Record])
 	})
 }
 

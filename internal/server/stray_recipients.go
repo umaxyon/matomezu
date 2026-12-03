@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // dropStrayRecipients は、送り先のワークルームが無いアノテーションを、どのページとレコードからも消して知らせる（ワークルームの種類が無ければ何もしない。h.mu を持って呼ぶ）
@@ -29,7 +31,7 @@ func (h *Hub) dropStrayRecipients() error {
 	if err := h.putAnnotationLists(kept); err != nil {
 		return err
 	}
-	return h.sweepRecordNotes(func(body json.RawMessage) (json.RawMessage, bool, error) {
+	return h.sweepRecordNotes(func(_ storage.RecordKey, body json.RawMessage) (json.RawMessage, bool, error) {
 		return h.engine.AnnotationsSentTo(body, rooms)
 	})
 }

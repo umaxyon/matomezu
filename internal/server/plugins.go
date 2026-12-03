@@ -14,6 +14,7 @@ import (
 	"slices"
 
 	"github.com/umaxyon/matomezu/internal/plugin"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // PluginFiles は画面に配る追加プラグイン 1 つ
@@ -155,7 +156,7 @@ func (h *Hub) dropAnnotationsOf(id string) error {
 	if err := h.putAnnotationLists(kept); err != nil {
 		return err
 	}
-	if err := h.sweepRecordNotes(func(body json.RawMessage) (json.RawMessage, bool, error) {
+	if err := h.sweepRecordNotes(func(_ storage.RecordKey, body json.RawMessage) (json.RawMessage, bool, error) {
 		return h.engine.AnnotationsWithout(id, body)
 	}); err != nil {
 		return err

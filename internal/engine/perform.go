@@ -67,6 +67,8 @@ type Input struct {
 	Watched map[string][]string `json:"watched,omitempty"`
 	// WatchedRecords は、利用者が直しているレコード（対象の種類の id → レコードの id）。レコードが対象のアクションにも同じ決まりで効く
 	WatchedRecords map[string][]string `json:"watchedRecords,omitempty"`
+	// WatchedRecordNotes は、利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
+	WatchedRecordNotes map[string]map[string][]string `json:"watchedRecordNotes,omitempty"`
 }
 
 // Actor は頼んだ者。Kind は "user" か "ai"、Workroom は AI が入っているワークルームの id（空なら確定していない）
