@@ -7,7 +7,9 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -50,9 +52,31 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 			continue
 		}
 		refs := rooms[room]
-		line := "matomezu from the user " + asUserMark + ": the user left " + strconv.Itoa(len(refs)) + " note(s) or mark(s) for you on the screen; view shows them under awaiting"
+		line := "matomezu from the user " + asUserMark + ": the user left " + strconv.Itoa(len(refs)) + " note(s) or mark(s) for you on the screen; " + awaitedWhere(refs)
 		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: noticeLine(line), asUser: true, awaited: refs})
 	}
+}
+
+// awaitedWhere は、知らせる物 refs をどこで読むか（ページの物は view の awaiting、レコードの物は read_records でそのレコードを読む。AI に返す英語の文）
+func awaitedWhere(refs []awaitedRef) string {
+	onRecords, onPages := []string{}, false
+	for _, ref := range refs {
+		onPages = onPages || ref.record == nil
+		if ref.record != nil {
+			r := ref.record.Subject + " " + ref.record.Record
+			if !slices.Contains(onRecords, r) {
+				onRecords = append(onRecords, r)
+			}
+		}
+	}
+	if len(onRecords) == 0 {
+		return "view shows them under awaiting"
+	}
+	where := "read_records with the kind and id shows those on records (" + strings.Join(onRecords, ", ") + ")"
+	if onPages {
+		return "view shows those on pages under awaiting, and " + where
+	}
+	return where
 }
 
 // awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページ（レコード）に無いか（h.mu を持って呼ぶ）
