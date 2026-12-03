@@ -1,9 +1,11 @@
 // AI の一覧（read_records）の、種類の全部を読む道と、一覧の書き方の確かめ: 載せる物・載せない物（aiListed の索引キーに値がある物）・unlisted の 3 つの扱い・where（索引キーだけ）・数・題の指す先の読み・形に合わないレコード
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { listAIRecords } from "../../web/src/core/ai-list"
+import { isAIListed, listAIRecords } from "../../web/src/core/ai-list"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import type { SubjectDef } from "../../web/src/core/def/subject"
+import { PROJECT } from "../../web/src/plugins/taskboard/project"
+import { STORY } from "../../web/src/plugins/taskboard/story"
 import { BUILTIN_PARTS, CORE_CATALOG } from "../support"
 
 // 箱を指す物（済んだ物 done は載せない）
@@ -27,7 +29,7 @@ const THING = {
   },
   aiBrief: (t: { id: string; n: number }) => `${t.id} #${t.n}`,
   aiOrder: (t: { n: number }) => -t.n,
-  aiListed: { key: "done", unlisted: "things done" },
+  aiListed: { unlistedKey: "done", unlisted: "things done" },
 } as unknown as SubjectDef
 const boxes: Record<string, unknown> = { b1: box("b1"), b2: box("b2") }
 const byId = (subject: string, id: string) => (subject === "@ex/ai:box" ? boxes[id] : undefined)
@@ -101,7 +103,7 @@ test("aiRow は aiList を書いた種類だけが書ける（無ければ E076�
   expect(codesWith({ ...rowed, aiOrder: () => 0 } as unknown as SubjectDef)).toEqual(["E077"])
 })
 
-test("aiListed の鍵と、載せない物の並びの鍵は、その種類の索引キー（無ければ E142）。載せない物の並び list は aiList の種類だけ（E091）", () => {
+test("一覧の並びの鍵・aiListed の鍵・載せない物の並びの鍵は、その種類の索引キー（無ければ E142）。載せない物の並び list は aiList の種類だけ（E091）", () => {
   const listed = BUILTIN_PARTS.subjects.find(s => s.aiListed?.list !== undefined)!
   const codesWith = (changed: SubjectDef) =>
     checkCoreCatalog({
@@ -110,12 +112,26 @@ test("aiListed の鍵と、載せない物の並びの鍵は、その種類の�
     } as never).map(p => p.code)
   const aiListed = listed.aiListed!
   expect(codesWith(listed)).toEqual([])
-  expect(codesWith({ ...listed, aiListed: { ...aiListed, key: "nothing" } } as unknown as SubjectDef)).toEqual(["E142"])
+  expect(codesWith({ ...listed, aiListed: { ...aiListed, unlistedKey: "nothing" } } as unknown as SubjectDef)).toEqual([
+    "E142",
+  ])
   expect(
     codesWith({
       ...listed,
       aiListed: { ...aiListed, list: { order: { key: "nothing", dir: "desc" }, limit: 1 } },
     } as unknown as SubjectDef),
   ).toEqual(["E142"])
+  expect(
+    codesWith({ ...listed, aiList: { order: { key: "nothing", dir: "asc" }, limit: 1 } } as unknown as SubjectDef),
+  ).toEqual(["E142"])
   expect(codesWith({ ...listed, aiList: undefined, aiRow: undefined } as unknown as SubjectDef)).toEqual(["E091"])
+})
+
+test("ストーリーとプロジェクトは、開いていれば載り、閉じていれば載らない（載せる物では closed の索引キーが値を返さない）", () => {
+  const story = { closed: false } as never
+  const project = { closed: false } as never
+  expect(isAIListed(STORY, story)).toBe(true)
+  expect(isAIListed(STORY, { closed: true } as never)).toBe(false)
+  expect(isAIListed(PROJECT, project)).toBe(true)
+  expect(isAIListed(PROJECT, { closed: true } as never)).toBe(false)
 })

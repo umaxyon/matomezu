@@ -139,24 +139,21 @@ func (h *Hub) Search(q SearchQuery) (answer SearchAnswer, refusal string, err er
 	}
 	var keep func(kind, ref string) bool
 	if mode != "include" {
-		// 一覧と同じ考えで、載せない物（aiListed が決める。書かない種類は常に載る）を分ける
+		// 一覧と同じ考えで、載せない物（aiListed の索引キーに値がある物。書かない種類は常に載る）を分ける
 		unlisted := map[[2]string]bool{}
-		h.mu.Lock()
 		for _, f := range filters {
-			bodies := map[string]json.RawMessage{}
-			for id, e := range h.recordTables[f.Kind] {
-				bodies[id] = e.body
+			key := h.kinds[f.Kind].AIUnlistedKey
+			if key == "" {
+				continue
 			}
-			ids, err := h.engine.UnlistedOf(f.Kind, bodies, recordSource{h})
+			left, err := h.store.Find(f.Kind, storage.Query{KeysOnly: true, Where: []storage.Cond{{Key: key, Op: "present"}}})
 			if err != nil {
-				h.mu.Unlock()
 				return answer, "", err
 			}
-			for _, id := range ids {
-				unlisted[[2]string{f.Kind, id}] = true
+			for _, r := range left {
+				unlisted[[2]string{f.Kind, r.ID}] = true
 			}
 		}
-		h.mu.Unlock()
 		keep = func(kind, ref string) bool { return unlisted[[2]string{kind, ref}] == (mode == "only") }
 	}
 	found, err := h.store.Search(storage.SearchQuery{Terms: q.Terms, Kinds: filters, Limit: limit, Offset: q.Offset, Keep: keep})

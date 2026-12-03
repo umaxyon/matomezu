@@ -28,7 +28,7 @@ export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
       {
         id: releaseNoteLineIdOf(t.id),
         record: { subject: TICKET.id, id: t.id },
-        // 書いたチケットは完了しているので閉じた時点を持つ。無いときは最終更新で代える
+        // 書いたチケットは完了しているので閉じた時点を持つ（最終更新は、型の上で要るだけ）
         at: t.completedAt ?? t.updatedAt,
         label: ticketLabel(project.prefix, t.number),
         group:

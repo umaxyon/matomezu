@@ -197,17 +197,17 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 	}
 	// 載せる物は、載せない物を分ける索引キーに値の無い物（hide）、載せない物はある物（only）。hide のときは、条件に合う物のうち載せなかった数も数える
 	hidden := 0
-	if kind.AIListedKey != "" {
+	if kind.AIUnlistedKey != "" {
 		switch q.Unlisted {
 		case "", "hide":
-			left, err := h.store.Find(q.Kind, storage.Query{KeysOnly: true, Where: append(slices.Clone(find.Where), storage.Cond{Key: kind.AIListedKey, Op: "present"})})
+			left, err := h.store.Find(q.Kind, storage.Query{KeysOnly: true, Where: append(slices.Clone(find.Where), storage.Cond{Key: kind.AIUnlistedKey, Op: "present"})})
 			if err != nil {
 				return nil, "", false, err
 			}
 			hidden = len(left)
-			find.Where = append(find.Where, storage.Cond{Key: kind.AIListedKey, Op: "absent"})
+			find.Where = append(find.Where, storage.Cond{Key: kind.AIUnlistedKey, Op: "absent"})
 		case "only":
-			find.Where = append(find.Where, storage.Cond{Key: kind.AIListedKey, Op: "present"})
+			find.Where = append(find.Where, storage.Cond{Key: kind.AIUnlistedKey, Op: "present"})
 		}
 	}
 	found, err := h.store.Find(q.Kind, find)

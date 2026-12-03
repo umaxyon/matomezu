@@ -24,8 +24,8 @@ type Kind struct {
 	Visitor bool      `json:"visitor"`          // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
 	AIList  *AIList   `json:"aiList,omitempty"` // 一覧の既定の並びと件数（索引キーで探す種類だけ）
 	// 一覧の既定の目次に載せない物がある種類の、載せない物の説明（read_records の unlisted を受ける種類）と、載せない物を分ける索引キー（値がある物が載せない物）
-	AIUnlisted  string `json:"aiUnlisted,omitempty"`
-	AIListedKey string `json:"aiListedKey,omitempty"`
+	AIUnlisted    string `json:"aiUnlisted,omitempty"`
+	AIUnlistedKey string `json:"aiUnlistedKey,omitempty"`
 	// 索引キーで探す種類の、載せない物だけの一覧（unlisted: only）の並びと件数（無ければ AIList の物）
 	AIUnlistedList *AIList `json:"aiUnlistedList,omitempty"`
 }
@@ -101,20 +101,6 @@ func (e *Engine) ParentsOf(subject string, records map[string]json.RawMessage) (
 	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.parentsOf(subject, string(b))), &parents)
 	return parents, err
-}
-
-// UnlistedOf は、種類 subject のレコード records（id → レコード）のうち、一覧の既定の目次に載せない物の id（aiListed を書かない種類は、載せない物が無い）。
-// 指す先のレコードは src から引く（呼ぶ側が置き場所を止めておく）
-func (e *Engine) UnlistedOf(subject string, records map[string]json.RawMessage, src Source) (ids []string, err error) {
-	b, err := json.Marshal(records)
-	if err != nil {
-		return nil, err
-	}
-	defer e.lock(&err)()
-	e.source = src
-	defer func() { e.source = nil }()
-	err = json.Unmarshal([]byte(e.unlisted(subject, string(b))), &ids)
-	return ids, err
 }
 
 // CheckRecords はレコード（種類の id → id → レコード）を今の機能台帳で確かめ、効かないレコード（種類が無い・形が合わない）の warning の 1 行ずつを返す（データには手を付けない）
