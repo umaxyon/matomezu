@@ -5,6 +5,7 @@ import { pagesOf } from "../../../../web/src/core/book"
 import { NO_WINDOW_CLIP } from "../../../../web/src/core/clipboard"
 import { screenOf } from "../../../../web/src/core/window"
 import { CLIPBOARD_KEYS } from "../../../../web/src/host-client/window-io"
+import { plainText } from "../../../../web/src/plugins/base"
 import { clipAt, type SlideClip, slideClipOfData } from "../../../../web/src/plugins/items/slide/clip"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { CORE_CATALOG, newStore } from "../../../support"
@@ -168,4 +169,11 @@ test("キーのコピーは、写した物の文字を OS のクリップボー�
   }
   expect(store.clipboardEvent("copy", carried, "http://localhost:1")).toBe(true)
   expect(data.get("text/plain")).toBe("字")
+})
+
+test("文字枠の名前は、本文の装飾の記号に見える字も書いたとおりに読める", () => {
+  const def = CORE_CATALOG.items.get(TEXT)
+  const written = "**注意** {warn:x}\n2*3"
+  const name = def?.kind === "shape" ? (def.labelOf?.({ ...shape("t", TEXT, 0, 0, { text: written }) }, "t") ?? "") : ""
+  expect(plainText(name)).toBe(written)
 })

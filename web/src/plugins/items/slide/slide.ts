@@ -4,7 +4,7 @@
 // 線の点は、枠（幅と高さ）の中の割合（0 から 1）で持つ。枠を拡大すれば線も一緒に拡大する。
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import { z } from "zod"
-import { ColorSchema, type MinimapMark } from "../../base"
+import { ColorSchema, type MinimapMark, stringifyRich } from "../../base"
 import { kit } from "./kit"
 
 // slide に置ける形・slide の上で回せる形のケイパビリティ
@@ -142,7 +142,8 @@ export const TEXT_FRAME = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
-  labelOf: item => item.props.text, // 文字枠の名前は、書いた文字
+  // 文字枠の名前は、書いた文字（装飾を持たないので、本文の装飾の記号と読まれる字を逃がす。base の labelOf）
+  labelOf: item => stringifyRich(item.props.text.split("\n").map(text => [{ text, bold: false, color: null }])),
   textOf: item => item.props.text, // 文字枠の文字は、書いた文字（装飾を持たない。base の textOf）
 })
 
