@@ -34,7 +34,7 @@ func TestWriteAwaiting(t *testing.T) {
 		item("b2", "U", "c3", "", "x"),
 		item("o1", "O", "c4", "o1", ""),
 		item("n1", "N", "c5", "n1a", ""),
-		{Entry: awaitingEntry{Kind: "record", ID: "t1", Subject: "@matomezu/taskboard:ticket"}, Title: "M-1 widget", Brief: "y",
+		{Record: awaitingEntry{Kind: "@matomezu/taskboard:ticket", ID: "t1"}, Title: "M-1 widget", Brief: "y",
 			Annotation: json.RawMessage(`{"id":"c6","annotation":"@matomezu/base:note","anchors":["t1"],"props":{},"record":{"subject":"@matomezu/taskboard:ticket","id":"t1"},"awaits":true}`)},
 	})
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")

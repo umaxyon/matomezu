@@ -50,7 +50,7 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		_, got := send(t, "GET", s.URL+"/api/ai/awaiting?session=JS", "", ai)
 		return got
 	}
-	if got := awaiting(); !strings.Contains(got, `"entry":{"kind":"record","id":"t1","subject":"@matomezu/taskboard:ticket"}`) {
+	if got := awaiting(); !strings.Contains(got, `"record":{"kind":"@matomezu/taskboard:ticket","id":"t1"}`) {
 		t.Fatalf("awaiting = %s", got)
 	}
 	var notes []struct{ ID string }
@@ -62,7 +62,7 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("note-read = %s", got)
 	}
-	if got := awaiting(); strings.Contains(got, `"kind":"record"`) {
+	if got := awaiting(); strings.Contains(got, `"record":`) {
 		t.Fatalf("after reading, awaiting = %s", got)
 	}
 }

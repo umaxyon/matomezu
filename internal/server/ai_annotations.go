@@ -265,8 +265,14 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// 待つ物の付いた所: ステージエントリ（entry）か、レコード（record。view の records と同じく、kind はレコードの種類）のどちらか
+	type record struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	}
 	type item struct {
-		Entry      stageEntry      `json:"entry"`
+		Entry      *stageEntry     `json:"entry,omitempty"`
+		Record     *record         `json:"record,omitempty"`
 		Title      string          `json:"title"`
 		Annotation json.RawMessage `json:"annotation"`
 		Brief      string          `json:"brief,omitempty"`
@@ -279,7 +285,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 				Page string `json:"page"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Entry: entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
+			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
 		}
 	}
 	for _, b := range o.Hub.AIBooks() {
@@ -309,13 +315,13 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		if len(waiting) == 0 {
 			continue
 		}
-		entry, title := stageEntry{Kind: "record", ID: k.Record, Subject: k.Subject}, o.Hub.recordTitle(k)
+		on, title := &record{Kind: k.Subject, ID: k.Record}, o.Hub.recordTitle(k)
 		for _, a := range waiting {
 			var id struct {
 				ID string `json:"id"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Entry: entry, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
+			out = append(out, item{Record: on, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
 		}
 	}
 	undone, err := o.Hub.TellUndone()
