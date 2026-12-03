@@ -320,7 +320,7 @@ test("レーンの作業中の印を外すと、そのレーンのチケット�
   expect(work(b)).toBe("none")
   expect(user("project-update", { lanes: marked(true) }, { record: project }).ok).toBe(true)
   expect([work(a), work(b)]).toEqual([t1, t1])
-  // 完了のレーンを選ぶ確かめも、レーンを一緒に変えるときに効く（担当のいるチケットのレーンは断る）
+  // 完了のレーンを選ぶ確かめも、レーンを一緒に変えるときに効く（チケットのいるレーンは断る）
   expect(user("project-update", { lanes: marked(false), doneLane: doing }, { record: project }).ok).toBe(false)
 })
 
