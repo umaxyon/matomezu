@@ -164,12 +164,12 @@ interface KeyTarget {
 // 押したキーの宛先: 右クリックのメニューを開いた場所（ステージか、ステージを持たないスクリーン）・長押しの道具のアイコンを開いたステージ・ダイアログを開いたステージ。
 // 無ければ（ステージを持たずに開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを持たなければ、そのスクリーン）
 export function keyTargetOf(
-  state: Pick<MatomezuState, "contextMenu" | "dialog" | "window">,
+  state: Pick<MatomezuState, "contextMenu" | "dialog" | "window" | "picker">,
   catalog: Pick<CoreCatalog, "pageTypes" | "presentations">,
 ): KeyTarget {
   const { contextMenu, dialog, window } = state
-  // 長押しの道具のアイコンを開いているステージ（どのブックスクリーンのステージでも）
-  const picker = window.screens.flatMap(x => x.stages?.stages ?? []).find(st => st.picker !== null)?.id
+  // 道具のアイコンを開いた所（ステージか、ステージを並べないスクリーン）
+  const picker = state.picker ? openedAt(state.picker) : undefined
   const opener = dialog && dialog.stage !== NO_STAGE ? dialog.stage : undefined
   const current = currentScreen(window)
   const stage =

@@ -32,7 +32,6 @@ import { restoreCounters, restoreRecords, withCounters, withRecords } from "../c
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
 import {
-  closePicker,
   closePrintPreview,
   endBackground,
   NO_PAGE,
@@ -42,7 +41,6 @@ import {
   openedEntry,
   openOutsideBinder,
   openOutsidePage,
-  openPicker,
   openPrintPreview,
   panBy,
   previewEditing,
@@ -68,7 +66,6 @@ import {
   mapBookScreenOfStage,
   mapScreen,
   mapScreenOfStage,
-  mapScreens,
   NO_SCREEN_DEF,
   type OpenedScreen,
   openScreen,
@@ -126,6 +123,7 @@ import {
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
 import { createHistorySteps } from "./history-steps"
 import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
+import { pickerOpenedAt, pickerStays } from "./picker"
 import { assemble, type Plugin } from "./plugin"
 import {
   keptOutside,
@@ -346,9 +344,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // ステージ stage を並べているブックスクリーンのステージの並びに操作をかける（どのブックスクリーンのステージでも届く）
   const withStageScreen = (stage: string, change: (ws: Workspace) => Workspace) =>
     withWindow(win => mapScreenOfStage(win, stage, change))
-  // どのステージの道具のアイコンも閉じた窓
-  const pickersClosed = (win: WindowState) =>
-    mapScreens(win, ws => ws.stages.reduce((w, s) => mapStage(w, s.id, closePicker), ws))
   const withWindow = (change: (win: WindowState) => WindowState) => {
     const { window: win } = getState()
     const next = change(win)
@@ -550,7 +545,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 状態の差分を入れる（何も変わらなければ知らせない）。開いたステージが無くなったダイアログと右クリックのメニューは閉じ、そのステージごとのプラグイン状態は消す
   const commit = (next: Partial<MatomezuState>) => {
     if (Object.keys(next).length === 0) return
-    const { dialog, contextMenu } = getState()
+    const { dialog, contextMenu, picker } = getState()
     const stages = next.window?.screens.flatMap(s => s.stages?.stages ?? [])
     // 開いたステージ（ステージを持たずに開いたダイアログは、開いたスクリーン）が無くなったか
     const screensNow = next.window?.screens
@@ -571,6 +566,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       ...next,
       ...(gone(dialog) ? { dialog: null } : {}),
       ...(gone(contextMenu) ? { contextMenu: null } : {}),
+      ...(picker &&
+      (next.window || next.pluginValues) &&
+      !pickerStays(defs.catalog.core, { ...getState(), ...next }, picker)
+        ? { picker: null }
+        : {}),
       ...(fewer
         ? {
             pluginValues: {
@@ -808,9 +808,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     openContextMenu: (from, id, target, at, opens = "down") => {
       const place = placeOpenedFrom(from)
       if (!place) return
-      const { window: win } = getState()
-      const closed = pickersClosed(win)
-      commit({ contextMenu: { id, ...place, target, at, opens }, ...(closed === win ? {} : { window: closed }) })
+      commit({ contextMenu: { id, ...place, target, at, opens }, ...(getState().picker ? { picker: null } : {}) })
     },
     closeContextMenu: () => {
       if (getState().contextMenu) setState({ contextMenu: null })
@@ -1073,13 +1071,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     previewEditing: (id, draft) => withStageScreen(id, ws => mapStage(ws, id, s => previewEditing(s, draft))),
     // 道具のアイコンを開けたら、右クリックのメニューを閉じる（同時に開かない）
     openPicker: (id, at) => {
-      const { window: win, contextMenu } = getState()
-      const next = mapScreenOfStage(pickersClosed(win), id, ws => mapStage(ws, id, s => openPicker(s, at)))
-      if (next === win) return
-      const opened = (stageIn(next, id)?.picker ?? null) !== null
-      commit({ window: next, ...(opened && contextMenu ? { contextMenu: null } : {}) })
+      const place = placeOpenedFrom(id)
+      const picker = place && pickerOpenedAt(defs.catalog.core, getState(), place, at)
+      if (picker) commit({ picker, ...(getState().contextMenu ? { contextMenu: null } : {}) })
     },
-    closePicker: () => withWindow(pickersClosed),
+    closePicker: () => {
+      if (getState().picker) setState({ picker: null })
+    },
     continueStep,
     moveHistory,
     dropHistory,

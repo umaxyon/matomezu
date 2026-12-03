@@ -4,7 +4,6 @@
 
 import type { ToolId } from "../../../core/catalog"
 import { toolSetOf } from "../../../core/tools"
-import { calledStageOf } from "../../../store/commands/def"
 import { kit } from "../kit"
 
 export const TOOL_SET = kit.defineCommand({
@@ -26,13 +25,12 @@ export const TOOL_PICKER = kit.defineCommand({
   when: ctx => toolSetOf(ctx.catalog, ctx.stage) !== null,
 })
 
-// 開いているかは、呼ばれたステージの状態から読む（プラグイン API には出さない）
 export const TOOL_PICKER_CLOSE = kit.defineCommand({
   id: "tool-picker-close",
   shownToVisitors: true,
   title: "Close tool picker",
   run: (_ctx, a) => a.closePicker(),
-  when: ctx => (calledStageOf(ctx)?.picker ?? null) !== null,
+  when: ctx => ctx.pickerOpen,
 })
 
 export const TOOL_PICKER_KEYS = [
