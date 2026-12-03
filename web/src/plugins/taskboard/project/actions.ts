@@ -128,15 +128,15 @@ export const PROJECT_UPDATE = kit.defineAction({
   id: "project-update",
   title: "update project",
   aiDescription:
-    "Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while a ticket in that lane has assignees, and when that lane is a working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. A lane row with working: true is a working lane (any number of them); changing the working marks changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag.",
+    "Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while the old or the new done lane has tickets, also when the done lane's row is left out of lanes, and when that lane is a working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. A lane row with working: true is a working lane (any number of them); changing the working marks changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag.",
   target: PROJECT.id,
-  // 完了のレーンを選ぶときは、そのレーンのチケットに担当がいないかを確かめるために、プロジェクトのチケットの索引キーを読む
+  // 完了のレーンが変わりうるとき（doneLane か lanes があるとき）は、前と後の完了のレーンにチケットがいないかを確かめるために、プロジェクトのチケットの索引キーを読む
   // （project は ticket を読まない向きなので、id だけを書く）
   // （レーンの作業中の印が変わったときのカレントワークの直しは、プロジェクトの変わりに応じるフォローステップが行う）
   reads: (args, _actor, on) => [
     ...(args.prefix === undefined ? [] : readsPrefix(args.prefix)),
     ...(args.storyPrefix === undefined ? [] : readsPrefix(args.storyPrefix)),
-    ...(on === undefined || args.doneLane === undefined
+    ...(on === undefined || (args.doneLane === undefined && args.lanes === undefined)
       ? []
       : [{ subject: TICKET_ID, where: [{ key: "project" as const, eq: on }], keysOnly: true as const }]),
   ],
@@ -171,14 +171,15 @@ export const PROJECT_UPDATE = kit.defineAction({
     if (tags && !TAGS.safeParse(tags).success) return { declined: "the tag ids and names must not repeat" }
     const done = resolveDoneLane(now, args.doneLane, (lanes ?? now.lanes) as Project["lanes"])
     if ("declined" in done) return done
-    if (done.id !== (now.doneLane ?? NO_DONE_LANE) && done.id !== NO_DONE_LANE) {
-      // 新しい完了のレーンにいるチケットは、担当がいれば断る
-      const assigned = Object.values(ctx.keys?.[TICKET_ID] ?? {}).map(k => ({
-        lane: k.lane,
-        count: Number(k.assigned ?? 0),
-      }))
-      if (assigned.some(t => t.lane === done.id && t.count > 0))
-        return { declined: "tickets in that lane have assignees: complete them with ticket-complete first" }
+    const was = now.doneLane ?? NO_DONE_LANE
+    if (done.id !== was) {
+      // 完了のレーンは、前と後のレーンにチケットがいないときだけ変わる（完了のレーンへ入る道を ticket-complete だけにし、完了でなくなるチケットを作らない）
+      const lanesOfTickets = new Set(Object.values(ctx.keys?.[TICKET_ID] ?? {}).map(k => k.lane))
+      if ([was, done.id].some(l => l !== NO_DONE_LANE && lanesOfTickets.has(l)))
+        return {
+          declined:
+            "the done lane changes only while neither the old nor the new done lane has tickets: move them to another lane with ticket-update first",
+        }
     }
     if (done.id !== NO_DONE_LANE && inWorkingLane({ lanes: lanes ?? now.lanes }, done.id))
       return { declined: "the done lane cannot be a working lane: take the working mark off that lane first" }

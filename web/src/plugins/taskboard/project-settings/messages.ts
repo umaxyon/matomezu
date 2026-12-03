@@ -23,9 +23,9 @@ export const PROJECT_SETTINGS_MESSAGES = defineMessages({
   },
   "Change it": { en: "Change", ja: "変更する" },
   "Keep it": { en: "Keep", ja: "やめる" },
-  "The done lane has tickets with assignees: complete them first": {
-    en: "The done lane has tickets with assignees: complete them first",
-    ja: "完了のレーンに、担当のいるチケットがあります。先に完了にしてください",
+  "The done lane has tickets: move them to another lane first": {
+    en: "The done lane has tickets: move them to another lane first",
+    ja: "完了のレーンにチケットがあります。先に別のレーンへ移してください",
   },
   "Edit the name": { en: "Edit the name", ja: "名前を編集" },
   "Ticket tags": { en: "Ticket tags", ja: "チケットタグ" },
