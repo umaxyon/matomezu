@@ -2,7 +2,7 @@
 // 開いたら探す入力Formに焦点。探す入力Formの ↓ で一覧へ、一覧は ↑↓←→ でマスを動かし Enter で挿す（一番上の行の ↑ で探す入力Formへ）。Tab はふつうに焦点を送る
 import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { useMessages, useSettings } from "../../plugin-api/ui"
-import { EmojiText, NO_PLUGIN_FILE, NOT_LOADED, type TextAssistPanelProps, TextField } from "../base/ui"
+import { EmojiText, NO_PLUGIN_FILE, NOT_LOADED, type TextAssistPanelProps, TextField, useCameNear } from "../base/ui"
 import styles from "./EmojiPanel.module.css"
 import { type At, type Cell, COLUMNS, movedAt, NO_EMOJI, panelSections, type Section, TABS, TO_SEARCH } from "./grid"
 import { kit } from "./kit"
@@ -189,21 +189,8 @@ function EmojiPanelView({ target, close, table }: TextAssistPanelProps & { table
   )
 }
 
-// 節 el が一覧 list の見える所に近づいたか（一度近づいたらそのまま）。絵文字の絵は描くとすぐ読むので、近づくまでマスに絵を描かない
-function useNear(el: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>): boolean {
-  const [near, setNear] = useState(false)
-  useEffect(() => {
-    const target = el.current
-    if (near || target === null) return
-    const seen = new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && setNear(true), {
-      root: list.current,
-      rootMargin: "200px 0px",
-    })
-    seen.observe(target)
-    return () => seen.disconnect()
-  }, [el, list, near])
-  return near
-}
+// 節の絵を描き始める、一覧の見える所からの近さ（px）。絵文字の絵は描くとすぐ読むので、近づくまでマスに絵を描かない
+const NEAR_PX = 200
 
 // 一覧の節 1 つ: 見出しとマス。焦点を受けるのは位置 at のマスだけ（ほかのマスへは矢印のキーで動く）
 function SectionView({
@@ -228,7 +215,7 @@ function SectionView({
   const t = useMessages(kit)
   const { lang } = useSettings()
   const el = useRef<HTMLElement>(null)
-  const near = useNear(el, list)
+  const near = useCameNear(el, list, NEAR_PX)
   return (
     <section ref={el} className={styles.section} data-section={section.id} aria-label={t(section.title)}>
       <h3 className={styles.heading}>{t(section.title)}</h3>

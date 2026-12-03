@@ -175,13 +175,14 @@ func TestTheAIReadsAFolderOneLevelDeep(t *testing.T) {
 	s, hub := newServerOn(t, Options{}, store)
 	hub.mu.Lock()
 	home := hub.folders[storage.HomeID].entries
-	moved, docs, rooms, images := hub.inUnreadable("bx"), home[0], home[1], home[2]
+	moved, docs, scraps, rooms, images := hub.inUnreadable("bx"), home[0], home[1], home[2], home[3]
 	hub.mu.Unlock()
 	if !moved {
 		t.Fatal("the unreadable book bx is not in the unreadable folder")
 	}
 	lineup := `{"id":"library-home","kind":"home","path":[{"id":"library-home"}],"lineup":[` +
 		`{"kind":"folder","id":"` + docs + `","title":"Documents","systemFolder":"@matomezu/base:documents"},` +
+		`{"kind":"folder","id":"` + scraps + `","title":"Scrap tray","systemFolder":"@matomezu/base:scrap-tray"},` +
 		`{"kind":"folder","id":"` + rooms + `","title":"Workrooms","systemFolder":"@matomezu/base:workrooms"},` +
 		`{"kind":"folder","id":"` + images + `","title":"Images","systemFolder":"@matomezu/image:images"},` +
 		`{"kind":"folder","id":"d1","title":"D1"},{"kind":"page","id":"h1","title":"H1","type":"@matomezu/drawing:drawing"}]}`

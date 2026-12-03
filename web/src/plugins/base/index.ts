@@ -56,7 +56,7 @@ import {
   ENTRY_RESTORE,
   ENTRY_TRASH,
   FOLDER_CREATE,
-  IN_WORKROOMS,
+  HOLDS_NOTHING,
   LIBRARY_APPEARANCE,
   LIBRARY_BOOK_NEW,
   LIBRARY_CHOOSE_CANCEL,
@@ -101,6 +101,7 @@ import {
   LIBRARY_SCREEN_EXPAND,
   LIBRARY_SCREEN_KEY_SCOPE,
   LIBRARY_SCREEN_KEYS,
+  LIBRARY_SYSTEM_FOLDER_OPEN,
   LIBRARY_TREE_AROUND_KEY_SCOPE,
   LIBRARY_TREE_FOLD_OR_PARENT,
   LIBRARY_TREE_KEY_SCOPE,
@@ -295,8 +296,12 @@ import {
   SCRAP_CUT_COMMAND,
   SCRAP_CUT_DIALOG,
   SCRAP_FRAME_CHECK,
+  type SCRAP_LOOK,
+  SCRAP_LOOK_DIALOG,
+  SCRAP_LOOK_STATES,
   SCRAP_OPEN_ORIGINAL,
   SCRAP_REMOVE,
+  SCRAP_TRAY,
 } from "./scrap"
 import {
   type SEARCH_AT_STATE,
@@ -358,7 +363,7 @@ import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOO
 import { HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
 import type {} from "./toolbox"
-import { TOOLBOX_CANCEL, TOOLBOX_KEYS } from "./toolbox"
+import { PLACES_ON_RELEASE, TOOLBOX_CANCEL, TOOLBOX_KEYS } from "./toolbox"
 import { UPDATE_CHECK } from "./update"
 import { WIDE_SEARCH_KEYS, WIDE_SEARCH_MODE, WIDE_SEARCH_TOGGLE, WIDE_SEARCH_WORDS_KEY_SCOPE } from "./wide-search"
 import {
@@ -765,14 +770,14 @@ export const BASE = defineBuiltin(
       LOCK,
       WORKER_BOOK,
       WORKER_PAGE_TITLE,
-      IN_WORKROOMS,
+      HOLDS_NOTHING,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
       AI_WRITTEN,
       RECIPIENT_PRESENT,
     ],
     annotations: [NOTE, MARK],
-    systemFolders: [DOCUMENTS, WORKROOMS],
+    systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
     backyards: [TICKETS_HISTORY],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
@@ -866,6 +871,7 @@ export const BASE = defineBuiltin(
       LIBRARY_SCREEN_CLOSE,
       LIBRARY_UNREADABLE_OPEN,
       LIBRARY_PLACE_OPEN,
+      LIBRARY_SYSTEM_FOLDER_OPEN,
       LIBRARY_SCREEN_EXPAND,
       MAILBOX_OPEN,
       MAILBOX_PICK_MOVE,
@@ -901,6 +907,7 @@ export const BASE = defineBuiltin(
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
+      SCRAP_LOOK_DIALOG,
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
       PAGE_SETTINGS_DIALOG,
@@ -939,6 +946,8 @@ export const BASE = defineBuiltin(
       ...MEASURES_STATES,
       ...STAGE_STATES,
       ...MINIMAP_STATES,
+      ...SCRAP_LOOK_STATES,
+      PLACES_ON_RELEASE,
       ...MAIL_STATES,
       NOTE_LAST_RECIPIENT,
       NOTE_STAND,
@@ -1117,7 +1126,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
-    "@matomezu/base:in-workrooms": typeof IN_WORKROOMS
+    "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE
@@ -1126,6 +1135,7 @@ declare module "../../core/catalog" {
   interface SystemFolderTable {
     "@matomezu/base:documents": typeof DOCUMENTS
     "@matomezu/base:workrooms": typeof WORKROOMS
+    "@matomezu/base:scrap-tray": typeof SCRAP_TRAY
   }
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
@@ -1208,6 +1218,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
     "@matomezu/base:library-place-open": typeof LIBRARY_PLACE_OPEN
+    "@matomezu/base:library-system-folder-open": typeof LIBRARY_SYSTEM_FOLDER_OPEN
     "@matomezu/base:text-assist-open": typeof TEXT_ASSIST_OPEN
     "@matomezu/base:library-screen-expand": typeof LIBRARY_SCREEN_EXPAND
     "@matomezu/base:library-folder-new": typeof LIBRARY_FOLDER_NEW
@@ -1316,6 +1327,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:wide-stage": typeof WIDE_STAGE
     "@matomezu/base:print-areas-hidden": typeof PRINT_AREAS_HIDDEN
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
+    "@matomezu/base:scrap-look": typeof SCRAP_LOOK
+    "@matomezu/base:places-on-release": typeof PLACES_ON_RELEASE
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
@@ -1351,6 +1364,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-settings": typeof BINDER_SETTINGS_DIALOG
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
+    "@matomezu/base:scrap-look": typeof SCRAP_LOOK_DIALOG
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG

@@ -2,7 +2,7 @@
 import { SLIDE, testBinder, testPage } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
-import { leftSidePanel } from "./helpers/side-panel"
+import { thumbs } from "./helpers/scrap"
 import { BOOK_SCREEN_DEF, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
 const BINDER = testBinder(
@@ -75,7 +75,7 @@ test("ブックを名指さずページを名指す場所の URL は、そのペ
   await expect(list.getByRole("button", { name: "本題" })).toHaveAttribute("aria-current", "page")
 })
 
-test("ブックの外のバインダのページ一覧から切り抜くと、範囲を決めるダイアログにそのスライドが見え、スクラップトレイに入る（スライドにも置けるので、スクラップトレイが開く）", async ({
+test("ブックの外のバインダのページ一覧から切り抜くと、範囲を決めるダイアログにそのスライドが見え、スクラップトレイに入り、書庫がスクラップトレイで開く", async ({
   page,
 }) => {
   await page.goto(stagesUrl([{ book: null, page: "n1a" }]))
@@ -86,8 +86,8 @@ test("ブックの外のバインダのページ一覧から切り抜くと、�
   await expect(cut.locator("[data-scrap-area]")).toBeVisible()
   await cut.getByRole("button", { name: "トレイに入れる" }).click()
   await expect(cut).toBeHidden()
-  // 開いたスクラップトレイの行は、バインダの名前を前に付けてページを言う
-  await expect(leftSidePanel(page).locator("[data-scrap-row]")).toHaveText([/発表スライド › 本題/])
+  // 開いたスクラップトレイのサムネイルは、バインダの名前を前に付けてページを言う
+  await expect(thumbs(page)).toHaveText([/発表スライド › 本題/])
 })
 
 test("ブックの外のバインダの歯車は「スライドの設定」を開き、名前と向きを変えられる。削除は出ない", async ({ page }) => {

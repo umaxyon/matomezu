@@ -1,0 +1,58 @@
+/* スクラップトレイの一覧: 決まった大きさのサムネイルと 1 行の名前を、左から詰めて並べる */
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 132px);
+  gap: 12px;
+  align-content: start;
+  overflow: auto;
+}
+.cell {
+  min-width: 0;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pick:hover {
+  border-color: var(--skin-border);
+}
+.thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--skin-text) 4%, transparent);
+}
+.fitted {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  outline: 1px solid var(--skin-border);
+  outline-offset: -1px;
+}
+.scaled {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.label {
+  font-size: 12px;
+}
+.empty {
+  padding: 12px;
+  color: color-mix(in srgb, var(--skin-text) 60%, transparent);
+}

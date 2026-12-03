@@ -34,7 +34,14 @@ import {
   useToPaper,
 } from "../../../../plugin-api/ui"
 import { NO_SIZE, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
-import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt } from "../../../base/ui"
+import {
+  type FileDrop,
+  modPressed,
+  PaperFrame,
+  useFileDrop,
+  useFilePasteAt,
+  usePlacesOnRelease,
+} from "../../../base/ui"
 import {
   SLIDE_DELETE,
   SLIDE_DROP,
@@ -239,8 +246,15 @@ function SlidePageView({
       setDrawn(now => (d.item === FREE ? [...(now ?? [d.start]), at] : [d.start, end]))
     }
   }
+  // 離したときに置く間（スクラップルックから掴んで運んでいる間など）は、離した所に置く（紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にする。置けたかを見て終えるのは運ぶ側）
+  const onRelease = usePlacesOnRelease()
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
+    if (!d && onRelease && placing && stamp) {
+      const at = paperAt(e, PLACE_OFFSET)
+      if (at) placeDrawn(placing, [at])
+      return
+    }
     if (d?.pointer !== e.pointerId) return
     const l = live
     const points = drawn
