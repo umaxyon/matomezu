@@ -418,3 +418,70 @@ func TestTheScreenUninstallsAnInstalledPlugin(t *testing.T) {
 		t.Fatalf("plugins after uninstalling = %+v", files)
 	}
 }
+
+// アンインストールの確かめ: 画面の口は、そのプラグインが足した種類のアノテーションの数と、移る物・止まる物を書かずに答える。
+// リンクした同じ id の物が残るなら、アンインストールしても何も変わらないので、どれも無い
+func TestTheScreenAsksWhatUninstallingChanges(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBook(t, store, boxed)
+	notes := `[{"id":"c1","annotation":"ex2:sticky","anchors":["a"],"props":{}},{"id":"c2","annotation":"ex2:sticky","anchors":["a"],"props":{}}]`
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	s, h := serveStore(t, path)
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	enablePlugins(t, h, `["ex2"]`)
+	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/if-uninstalled", `{"id":"ex2"}`, map[string]string{"Cookie": ""}); code < 400 {
+		t.Fatalf("if-uninstalled without the screen cookie = %d", code)
+	}
+	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/if-uninstalled", `{"id":"ex2"}`, nil); got != `{"annotations":2,"moved":[],"ok":true,"stops":[]}` {
+		t.Fatalf("if-uninstalled = %s", got)
+	}
+	if on := pluginStates(h); !on["ex2"] {
+		t.Fatalf("asking changed the plugins: %v", on)
+	}
+	if _, err := h.LinkPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	if moved, _, stops, annotations, err := h.IfUninstalled("ex2"); err != nil || len(moved) != 0 || len(stops) != 0 || annotations != 0 {
+		t.Fatalf("with a linked one: moved %v, stops %v, annotations %d, %v", moved, stops, annotations, err)
+	}
+}
+
+// 立つときに読めずに外した、保管庫フォルダに入れた物は、アンインストールに渡す id（保管庫の中の名前）を画面に見せ、アンインストールすると行から消える。リンクした物には付けない
+func TestADroppedInstalledPluginCanBeUninstalled(t *testing.T) {
+	t.Parallel()
+	_, h := newServerOn(t, Options{}, joinStore(t))
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	dir := filepath.Join(root, "ex2")
+	if err := plugin.CopyProject(ex2Dir, dir); err != nil {
+		t.Fatal(err)
+	}
+	h.NoteDropped(dir, errors.New("boom"))
+	linked, err := filepath.Abs("../../test/added-plugins/ex13")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.NoteDropped(linked, errors.New("boom"))
+	got := h.PluginProblems().Dropped
+	if len(got) != 2 || got[0].Uninstall != "ex2" || got[1].Uninstall != "" {
+		t.Fatalf("dropped = %+v", got)
+	}
+	if err := h.UninstallPlugin("ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.PluginProblems().Dropped; len(got) != 1 || got[0].Folder != "ex13" {
+		t.Fatalf("dropped after uninstalling = %+v", got)
+	}
+}

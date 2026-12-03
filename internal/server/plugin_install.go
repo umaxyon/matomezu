@@ -174,8 +174,9 @@ func (h *Hub) UninstallPlugin(id string) error {
 	for _, page := range pages {
 		h.applyAnnotations(page, kept[page])
 	}
-	// 組んでいなかった物（立つときに読めずに外した物）の設定だけを変えたときも、窓に設定を読み直させる
-	if !reassembled && batch.Settings != nil {
+	h.dropped = slices.DeleteFunc(h.dropped, func(d droppedPlugin) bool { return d.dir == dir })
+	// 組んでいなかった物（立つときに読めずに外した物）を消したときも、窓に読み直させる（設定と、外した物の行が変わる）
+	if !reassembled {
 		if err := h.usePlugins(h.plugins, ""); err != nil {
 			fmt.Fprintln(os.Stderr, "engine: could not reassemble the plugins:", err)
 		}
@@ -183,6 +184,5 @@ func (h *Hub) UninstallPlugin(id string) error {
 	if err := h.checkAnnotations(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)
 	}
-	h.dropped = slices.DeleteFunc(h.dropped, func(d droppedPlugin) bool { return d.dir == dir })
 	return os.RemoveAll(dir)
 }

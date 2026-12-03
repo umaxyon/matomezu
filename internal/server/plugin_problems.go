@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
@@ -70,10 +71,12 @@ type PluginProblems struct {
 	Failed  map[string]string         `json:"failed"` // 利用者が有効にしたのに組めず、常駐が無効に戻したプラグインごとの訳（常駐が立て直すまで）
 }
 
-// DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）
+// DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）と、
+// 保管庫フォルダに入れた物なら、アンインストールに渡す id（保管庫の中のフォルダの名前。名乗った id が読めなくても、写したときの id。リンクした物は省く）
 type DroppedPlugin struct {
-	ID     string `json:"id,omitempty"`
-	Folder string `json:"folder"`
+	ID        string `json:"id,omitempty"`
+	Folder    string `json:"folder"`
+	Uninstall string `json:"uninstall,omitempty"`
 }
 
 // windowWarnedCodes は、窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット）
@@ -129,7 +132,7 @@ func (h *Hub) pluginProblems() PluginProblems {
 		return slices.Contains(h.disabled, id) && !unmet && !failed
 	}
 	for i, d := range h.dropped {
-		out.Dropped[i] = DroppedPlugin{ID: d.id, Folder: filepath.Base(d.dir)}
+		out.Dropped[i] = DroppedPlugin{ID: d.id, Folder: filepath.Base(d.dir), Uninstall: h.installedID(d.dir)}
 	}
 	for id, owners := range h.unreadableOwners {
 		if kept := slices.DeleteFunc(slices.Clone(owners), userOff); len(kept) > 0 {
@@ -156,4 +159,16 @@ func (h *Hub) PluginProblems() PluginProblems {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.pluginProblems()
+}
+
+// installedID は、保管庫フォルダの下のフォルダ dir の、入れたときの id（保管庫の中の名前。@scope/name も。保管庫の物でなければ空。h.mu を持って呼ぶ）
+func (h *Hub) installedID(dir string) string {
+	if h.pluginsDir == "" {
+		return ""
+	}
+	rel, err := filepath.Rel(h.pluginsDir, dir)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return ""
+	}
+	return filepath.ToSlash(rel)
 }

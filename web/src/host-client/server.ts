@@ -50,6 +50,7 @@ import {
   HOLD_ANSWER,
   HostPeersSchema,
   HostStatusSchema,
+  IF_UNINSTALLED_ANSWER,
   MESSAGE_ANSWER,
   MOVED_IF_OFF_ANSWER,
   NoticeSchema,
@@ -800,6 +801,16 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (!res?.ok) fail("E427", { id, status: res ? `${res.status}` : "no answer" })
       const answer = UNINSTALL_ANSWER.parse(await res.json())
       return answer.ok ? { state: "uninstalled" } : { state: "refused", reason: answer.reason }
+    },
+    ifUninstalled: async id => {
+      const res = await sendWrite("api/screen-plugins/if-uninstalled", { id })
+      if (!res?.ok) fail("E428", { id, status: res ? `${res.status}` : "no answer" })
+      const answer = IF_UNINSTALLED_ANSWER.parse(await res.json())
+      return {
+        moved: answer.ok ? answer.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })) : BROKEN,
+        stops: answer.stops ?? [],
+        annotations: answer.annotations,
+      }
     },
     purgeUnreadable: async id => {
       const res = await sendWrite("api/unreadable/purge", { id })

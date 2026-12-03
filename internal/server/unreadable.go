@@ -14,6 +14,7 @@ import (
 	"slices"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -153,6 +154,45 @@ func (h *Hub) MovedIfOff(ids []string) (moved []engine.MovedUnit, broken bool, s
 	}
 	moved, broken, err = h.engine.MovedIfOff(off, pages, folders, settings, stamp())
 	return moved, broken, stops, err
+}
+
+// IfUninstalled は、画面が頼んだ、入れた追加プラグイン id をアンインストールしたら変わる物（書かない）: 読めない物のフォルダへ移る物と止まる物（MovedIfOff と同じ）と、
+// 消えるアノテーションの数（UninstallPlugin と同じく、そのプラグインが足した種類の物）。リンクした同じ id の物が残るなら、設定もアノテーションも変わらないので、どれも無い
+func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, stops []string, annotations int, err error) {
+	h.mu.Lock()
+	linked := slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return !b.Installed && b.Manifest.ID == id })
+	if !linked {
+		annotations, err = h.annotationsOf(id)
+	}
+	h.mu.Unlock()
+	if err != nil || linked {
+		return nil, false, []string{}, 0, err
+	}
+	moved, broken, stops, err = h.MovedIfOff([]string{id})
+	return moved, broken, stops, annotations, err
+}
+
+// annotationsOf は、プラグイン id が足した種類のアノテーションの数（annotationsWithout が除く物。h.mu を持って呼ぶ）
+func (h *Hub) annotationsOf(id string) (int, error) {
+	count := 0
+	for _, body := range h.annotations {
+		without, changed, err := h.engine.AnnotationsWithout(id, body)
+		if err != nil {
+			return 0, err
+		}
+		if !changed {
+			continue
+		}
+		var before, after []json.RawMessage
+		if err := json.Unmarshal(body, &before); err != nil {
+			return 0, err
+		}
+		if err := json.Unmarshal(without, &after); err != nil {
+			return 0, err
+		}
+		count += len(before) - len(after)
+	}
+	return count, nil
 }
 
 // PageUsers は、画面が頼んだ、ページ ids のそれぞれを使っている見える所のページ（完全に消す前の確かめ。書かない）。

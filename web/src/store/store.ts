@@ -1202,8 +1202,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return await options.unreadableHost.movedIfOff(ids)
     },
     uninstallPlugin: async id => {
-      if (!options.uninstallPlugin) fail("E426")
-      return await options.uninstallPlugin(id)
+      if (!options.uninstallHost) fail("E426")
+      return await options.uninstallHost.uninstall(id)
+    },
+    ifUninstalled: async id => {
+      if (!options.uninstallHost) fail("E426")
+      return await options.uninstallHost.ifUninstalled(id)
     },
     pageUsers: async ids => {
       if (!options.pageUsers) fail("E418")

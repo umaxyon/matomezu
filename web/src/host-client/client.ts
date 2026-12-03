@@ -2,7 +2,7 @@
 // 実装は常駐に頼むもの（server.ts）。テストはメモリに持つもの（test/host-client/memory.ts）を使う
 
 import type { AssetPut } from "../core/assets"
-import type { IfOff, Purged, UnreadableNotice } from "../core/library-settle"
+import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
@@ -52,6 +52,8 @@ export interface HostClient {
   disableScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsDisabled>
   // 入れた追加プラグイン id をアンインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E427 を投げる
   uninstallPlugin(id: string): Promise<Uninstalled>
+  // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E428 を投げる
+  ifUninstalled(id: string): Promise<IfUninstalled>
   // 読めない物のフォルダの直下の物 id を完全に消すのを頼む（変わった行は知らせで入る）。常駐が断るか（200 でない）つながらなければ E407 を投げる
   purgeUnreadable(id: string): Promise<Purged>
   // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E408 を投げる

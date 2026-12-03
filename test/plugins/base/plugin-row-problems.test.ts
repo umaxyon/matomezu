@@ -9,7 +9,11 @@ const item = (id: string, kind: string): UnreadableItem =>
   ({ id, row: {}, ref: { entry: { kind, id }, code: "W027" } }) as unknown as UnreadableItem
 
 const PROBLEMS: PluginProblems = {
-  dropped: [{ id: "@foo/stamps", folder: "stamps-old" }, { folder: "broken" }, { id: "@foo/gone", folder: "gone" }],
+  dropped: [
+    { id: "@foo/stamps", folder: "stamps-old" },
+    { folder: "broken", uninstall: "broken" },
+    { id: "@foo/gone", folder: "gone" },
+  ],
   owners: { p1: ["@foo/stamps"], p2: ["@foo/stamps", "@foo/art"], b1: ["@foo/art"], purged: ["@foo/stamps"] },
   warned: ["@foo/art"],
 }
@@ -47,11 +51,11 @@ test("足りない依存先は、常駐が組んだ訳をそのまま行に渡�
   expect(rowProblemsOf("@foo/lane", { ...PROBLEMS, unmet: { "@foo/lane": unmet } }, [], []).unmet).toEqual(unmet)
 })
 
-test("外した行: 同じ id の行が動いていればフォルダの名前を添え、数はそちらの行に出す", () => {
+test("外した行: 同じ id の行が動いていればフォルダの名前を添え、数はそちらの行に出す。保管庫フォルダに入れた物はアンインストールに渡す id を持つ", () => {
   expect(droppedRowsOf(PROBLEMS, ["@foo/stamps"])).toEqual([
-    { name: "@foo/stamps", folder: "stamps-old", counted: null },
-    { name: "broken", folder: null, counted: null },
-    { name: "@foo/gone", folder: null, counted: "@foo/gone" },
+    { name: "@foo/stamps", folder: "stamps-old", counted: null, uninstall: null },
+    { name: "broken", folder: null, counted: null, uninstall: "broken" },
+    { name: "@foo/gone", folder: null, counted: "@foo/gone", uninstall: null },
   ])
 })
 
