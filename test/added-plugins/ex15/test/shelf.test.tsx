@@ -100,6 +100,7 @@ test("たなのフォルダは、組んだときから書庫ホームの先頭�
   const shelf = screen.getByRole("heading", { name: "たな" }).closest("section") as HTMLElement
   expect([...shelf.querySelectorAll("li")].slice(0, 5).map(li => li.textContent)).toEqual([
     "ドキュメント",
+    "スクラップトレイ",
     "ワークルーム",
     "画像",
     "プロジェクト情報",

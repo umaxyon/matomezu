@@ -13,4 +13,6 @@ export const TOOLBOX_KEYS = [
   kit.defineKey({ id: "toolbox-cancel-escape", key: "Escape", command: TOOLBOX_CANCEL.id, scope: "stage" }),
 ]
 
+export { PLACES_ON_RELEASE } from "./release"
+
 import type {} from "./toolbox"

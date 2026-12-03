@@ -16,7 +16,7 @@ test("プロジェクト情報のバックヤードは、同じ taskboard のシ
   expect(codes(CORE_CATALOG)).toEqual([])
 })
 
-test("shownUnder は、同じプラグインのシステムフォルダを、ほかのバックヤードと重ならずに名指し、バックヤードはビジターに見せる物。そうでなければ台帳アセンブルで E426〜E428", () => {
+test("shownUnder は、同じプラグインの、物を置かせないシステムフォルダを、ほかのバックヤードと重ならずに名指し、バックヤードはビジターに見せる物。そうでなければ台帳アセンブルで E426〜E429", () => {
   const other = "@matomezu/taskboard:other"
   expect(codes(withYards({ id: other, shownUnder: "@matomezu/base:documents", shownToVisitors: true }))).toEqual([
     "E426",
@@ -28,4 +28,7 @@ test("shownUnder は、同じプラグインのシステムフォルダを、ほ
     codes(withYards({ id: "@matomezu/taskboard:x", shownUnder: PROJECT_INFO_FOLDER.id, shownToVisitors: true })),
   ).toEqual(["E427"])
   expect(codes(withYards({ ...PROJECT_INFO, shownToVisitors: undefined } as never))).toEqual(["E428"])
+  const holding = { ...CORE_CATALOG, systemFolders: new Map(CORE_CATALOG.systemFolders) }
+  holding.systemFolders.set(PROJECT_INFO_FOLDER.id, { ...PROJECT_INFO_FOLDER, holdsNothing: undefined } as never)
+  expect(codes(holding)).toEqual(["E429"])
 })

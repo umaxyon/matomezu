@@ -6,6 +6,7 @@ import { NOTES_READS, releaseNoteLinesOf } from "./notes"
 export const PROJECT_INFO_FOLDER = kit.defineSystemFolder({
   id: "project-info",
   title: "Project info",
+  holdsNothing: true,
   aiDescription:
     "The project info folder: a book for each project, with its release notes (see release-note-write). Nothing can be put in it; its books cannot be moved, renamed or removed.",
 })

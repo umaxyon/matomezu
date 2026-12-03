@@ -12,7 +12,7 @@ import { draggable, droppable } from "../../../web/src/plugins/base/library/drop
 import { contentIdsOf, rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { entryPlaceOf, openTargetOf } from "../../../web/src/plugins/base/library/open-target"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
-import { backyardsShownOf, NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { libraryShownWithoutDesks, NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { pathTo, shownFoldersOf, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { PROJECT_INFO_FOLDER } from "../../../web/src/plugins/taskboard/release-notes/project-info"
 import { isShown } from "../../../web/src/store/commands"
@@ -69,7 +69,7 @@ function setup() {
   return { store, center, folders, book, info, page, other, shown, library: () => state.getState() }
 }
 
-const SHOWN = backyardsShownOf(CORE_CATALOG)
+const SHOWN = libraryShownWithoutDesks(CORE_CATALOG)
 const NAMING = namingOf(CORE_CATALOG, {})
 
 test("プロジェクト情報のシステムフォルダの直下に、映すバックヤードのブックを実の id のまま出す（映さなければ空）", () => {
@@ -100,8 +100,8 @@ test("書庫の検索は、映したブックとその中も探す", () => {
   expect(foundRowsOf(library(), "鳥の図鑑", NAMING, NOTHING_SHOWN)).toEqual([])
 })
 
-test("映したブックとその中の物は開くだけ: 掴めず、名前を変える・写す・ゴミ箱・消す・中に作るは出さない。システムフォルダへは落とせない", () => {
-  const { library, folders, info, book, page, other, shown } = setup()
+test("映したブックとその中の物は開くだけ: 掴めず、名前を変える・写す・ゴミ箱・消す・中に作るは出さない。映したブックへは落とせない", () => {
+  const { library, folders, book, page, other, shown } = setup()
   for (const id of [book, page]) {
     expect(draggable(folders(), id)).toBe(false)
     for (const command of [
@@ -116,7 +116,21 @@ test("映したブックとその中の物は開くだけ: 掴めず、名前を
     expect(shown("library-entry-open", { entry: id })).toBe(true)
   }
   expect(shown("library-page-new", { folder: book, pressed: { x: 0, y: 0 } })).toBe(false)
-  // 書庫ホームの直下のブックは掴めるが、プロジェクト情報のシステムフォルダへは落とせない
+  // 書庫ホームの直下のブックは掴めるが、映したブックへは落とせない（システムフォルダそのものへは、認可ステップ holds-nothing が断る）
   expect(draggable(folders(), other)).toBe(true)
-  expect(droppable(CORE_CATALOG, library(), other, { to: "folder", into: info })).toBe(false)
+  expect(droppable(CORE_CATALOG, library(), other, { to: "folder", into: book })).toBe(false)
+})
+
+test("AI も、プロジェクト情報のシステムフォルダと映したブックへは、物を動かせず作れない", () => {
+  const { store, info, book, other } = setup()
+  const perform = store.actions.perform as (id: string, args: unknown) => { ok: boolean }
+  const drawing = { type: "@matomezu/drawing:drawing" }
+  for (const into of [info, book]) {
+    expect([into, perform("@matomezu/base:entry-move", { entry: other, into }).ok]).toEqual([into, false])
+    expect([into, perform("@matomezu/base:book-create", { into, title: "入れる", page: drawing }).ok]).toEqual([
+      into,
+      false,
+    ])
+  }
+  expect(perform("@matomezu/base:folder-create", { into: info, title: "入れる" }).ok).toBe(false)
 })

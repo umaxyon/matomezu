@@ -30,7 +30,7 @@ export function libraryShownOf(catalog: Pick<CoreCatalog, "backyards">, desks: r
 }
 
 // 作業机を映さず、バックヤードだけを映す物（書庫の検索など、作業机の下を出さない所）
-export const backyardsShownOf = (catalog: Pick<CoreCatalog, "backyards">): LibraryShown =>
+export const libraryShownWithoutDesks = (catalog: Pick<CoreCatalog, "backyards">): LibraryShown =>
   libraryShownOf(catalog, NO_DESKS)
 
 // システムフォルダの行 row の下に映すバックヤードの印（映さなければ undefined）

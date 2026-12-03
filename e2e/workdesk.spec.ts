@@ -1,5 +1,5 @@
 // 書庫の画面の作業机: ワークルームのフォルダの下に、今参加者がいるワークルームの作業机（鳥の顔）、その下にワーカーブックを映す。
-// ワークルームのフォルダと作業机とその下では、作るボタンは出したまま押せない。ワーカーブックを開くと、ブックの画面に出る。ワーカーブックの設定には、ロックの鍵が無い
+// ワークルームのフォルダ（物を置かせないシステムフォルダ）では作るボタンの行を出さず、作業机とその下では作るボタンは出したまま押せない。ワーカーブックを開くと、ブックの画面に出る。ワーカーブックの設定には、ロックの鍵が無い
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
@@ -22,7 +22,7 @@ test("参加者がいるワークルームの作業机の下に、AI が足し�
   await expect(rooms.getByRole("button", { name: "e2e" })).toBeVisible()
   await expect(rooms.locator("img")).toHaveCount(1)
   for (const name of ["ブック新規作成", "フォルダ新規作成", "ページ新規作成"])
-    await expect(page.getByRole("button", { name })).toBeDisabled()
+    await expect(page.getByRole("button", { name })).toHaveCount(0)
 
   await rooms.getByRole("button", { name: "e2e" }).dblclick()
   const desk = page.getByRole("list", { name: "e2e の中身" })

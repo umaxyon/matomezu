@@ -3,7 +3,7 @@
 import { type Naming, titleOf } from "../../../core/entry-titles"
 import { HOME_ID, type Library } from "../../../core/folders"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
-import { type LibraryShown, NOTHING_SHOWN } from "./shown-rows"
+import type { LibraryShown } from "./shown-rows"
 
 // 見つかった行 1 つ: 行と、それを持つフォルダ holder と、置き場所 place（書庫ホームの下から holder までのフォルダの名前。書庫ホームの直下なら空。名前の無い物は NO_TITLE）
 export interface FoundRow extends LibraryRow {
@@ -17,8 +17,8 @@ export const NO_SEARCH = ""
 
 const NOTHING: readonly FoundRow[] = []
 
-// 探すのは、書庫の表の並びと、システムフォルダの下に映すバックヤードの中の物（shown の backyards）。
-// 作業机の下（ワーカーブック）は探さない（同じブックが 2 つの作業机に出うる）ので、shown の作業机は見ない
+// 探すのは、書庫の表の並びと、shown が映す物の中の物。作業机の下（ワーカーブック）は、同じブックが 2 つの作業机に出うるので、
+// 作業机を映さない shown（libraryShownWithoutDesks）を受ける
 export function foundRowsOf(
   library: Library,
   query: string | undefined,
@@ -28,9 +28,8 @@ export function foundRowsOf(
   const word = searchWord(query)
   if (word === NO_SEARCH) return NOTHING
   const found: FoundRow[] = []
-  const backyards = shown.desks === NOTHING_SHOWN.desks ? shown : { ...NOTHING_SHOWN, backyards: shown.backyards }
   const under = (holder: string, place: readonly string[]) => {
-    const rows = rowsIn(library, holder, naming, backyards)
+    const rows = rowsIn(library, holder, naming, shown)
     if (rows.length === 0) return
     for (const row of rows) {
       if (row.title.toLocaleLowerCase().includes(word)) found.push({ ...row, holder, place })

@@ -32,6 +32,7 @@ import {
   LibraryRemoveDialog,
   LibraryRenameDialog,
   PAGE_PLACE,
+  SYSTEM_FOLDER_VIEW_CHECK,
   UNREADABLE_NOTICE,
 } from "./library/ui"
 import type { MailActionsProps, MailMarkProps } from "./mail/ui"
@@ -192,6 +193,7 @@ export {
   useOpenLeftSidePanel,
 } from "./left-side-panel/ui"
 export {
+  defineSystemFolderView,
   type FolderEntry,
   LIBRARY_CONTEXT_MENUS,
   LibraryView,
@@ -268,7 +270,14 @@ export {
   useBookWork,
   WorkRecordLink,
 } from "./record-open/ui"
-export { type FileDrop, ScrapForm, ScrapView, type ScrapViewProps, useFileDrop, useFilePasteAt } from "./scrap/ui"
+export {
+  type FileDrop,
+  ScrapForm,
+  ScrapView,
+  type ScrapViewProps,
+  useFileDrop,
+  useFilePasteAt,
+} from "./scrap/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
   type AnchorText,
@@ -285,6 +294,7 @@ export {
   useRevealable,
   useStandAway,
 } from "./stand/ui"
+export { usePlacesOnRelease } from "./toolbox/ui"
 export {
   defineWideSearchMode,
   useWideSearch,
@@ -407,7 +417,7 @@ export {
 } from "./window/ui"
 export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
-import { SCRAP_DIALOG_VIEWS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_TAB } from "./scrap/ui"
+import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
   dialogViews: {
@@ -459,8 +469,9 @@ export const BASE_UI = definePluginUi(BASE, {
     MAILBOX_BUTTON,
     OUTBOX,
     OUTBOX_BUTTON,
-    SCRAP_TRAY_TAB,
     SCRAP_TRAY_BUTTON,
+    SCRAP_TRAY_FOLDER_VIEW,
+    SCRAP_CARRY,
     BOOKMARK_HOST,
     MAIL_BOOKMARKS,
     MAIL_WATCH,
@@ -505,7 +516,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
-  checks: [RECORD_OPENER_CHECK],
+  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
@@ -529,6 +540,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-add-page-menu": { folder: string } // ページを作る先のフォルダの id
   }
   interface SlotTable {
+    "@matomezu/base:system-folder-view": Record<string, never> // 書庫の画面で、システムフォルダの中身の代わりに出すビュー（そのシステムフォルダを名乗る物だけ。library/folder-view.tsx）
     "@matomezu/base:screen-footer": Record<string, never> // ステージを並べないスクリーンがカレントの間だけの下の行（何も受け取らない）
     "@matomezu/base:mail-actions": MailActionsProps // 郵便箱の画面の選んだ郵便の下に並べる、その種類のボタンなど
     "@matomezu/base:mail-mark": MailMarkProps // 郵便箱の画面の受信トレイの行に添える、その種類の印
@@ -605,8 +617,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-button": typeof MAILBOX_BUTTON
     "@matomezu/base:outbox": typeof OUTBOX
     "@matomezu/base:outbox-button": typeof OUTBOX_BUTTON
-    "@matomezu/base:scrap-tray": typeof SCRAP_TRAY_TAB
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON
+    "@matomezu/base:scrap-tray-view": typeof SCRAP_TRAY_FOLDER_VIEW
+    "@matomezu/base:scrap-carry": typeof SCRAP_CARRY
     "@matomezu/base:bookmark-host": typeof BOOKMARK_HOST
     "@matomezu/base:mail-bookmarks": typeof MAIL_BOOKMARKS
     "@matomezu/base:mail-watch": typeof MAIL_WATCH

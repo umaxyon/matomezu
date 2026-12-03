@@ -32,6 +32,7 @@ import {
   NOTHING_OPENED,
   openedEntry,
   openedPageById,
+  type Stage,
   shownPageId,
   stageBlocks,
   toPaper,
@@ -317,6 +318,21 @@ export function useToPaper(): (p: Point) => Point | typeof NO_PAPER {
     },
     [read, stage],
   )
+}
+
+// 向け先のステージの表示領域の大きさ（向け先がステージでない・まだ測っていなければ NO_STAGE）。紙をずらしただけでは描き直さない
+export function useStageViewSize(): Size | typeof NO_STAGE {
+  const stage = useStageId()
+  const w = useMatomezuState(s => (stage === NO_STAGE ? -1 : (stageIn(s.window, stage)?.view?.w ?? -1)))
+  const h = useMatomezuState(s => (stage === NO_STAGE ? -1 : (stageIn(s.window, stage)?.view?.h ?? -1)))
+  return useMemo(() => (w < 0 ? NO_STAGE : { w, h }), [w, h])
+}
+
+// 向け先のステージの今を読む関数（描き直さない。イベントや effect の中で読む）。向け先がステージでなければ NO_STAGE
+export function useReadStage(): () => Stage | typeof NO_STAGE {
+  const stage = useStageId()
+  const read = useReadState()
+  return useCallback(() => (stage === NO_STAGE ? NO_STAGE : (stageIn(read().window, stage) ?? NO_STAGE)), [read, stage])
 }
 
 // 向け先のステージの今の紙をずらす量を読む関数（描き直さない。押した所を紙の上の点に直すときなど、イベントや effect の中で読む）。向け先がステージでなければ NO_STAGE

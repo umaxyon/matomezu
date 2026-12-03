@@ -28,7 +28,7 @@ export function shownBackyardsOf(catalog: Pick<CoreCatalog, "backyards">): Shown
   return out
 }
 
-// shownUnder が、同じプラグインのシステムフォルダを、ほかのバックヤードと重ならずに名指し、バックヤードがビジターに見せる物か
+// shownUnder が、同じプラグインの、物を置かせない（holdsNothing）システムフォルダを、ほかのバックヤードと重ならずに名指し、バックヤードがビジターに見せる物か
 export const SHOWN_UNDER_CHECK: CatalogCheckDef = catalog => {
   const named = new Map<string, string>()
   return [...catalog.backyards.values()].flatMap(b => {
@@ -39,6 +39,7 @@ export const SHOWN_UNDER_CHECK: CatalogCheckDef = catalog => {
     const other = named.get(folder)
     if (other !== undefined) return [problem("E427", { id: b.id, folder, other })]
     named.set(folder, b.id)
+    if (catalog.systemFolders.get(folder)?.holdsNothing !== true) return [problem("E429", { id: b.id, folder })]
     return b.shownToVisitors === true ? [] : [problem("E428", { id: b.id, folder })]
   })
 }

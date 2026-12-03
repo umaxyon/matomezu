@@ -1,4 +1,4 @@
-// ワークルームのフォルダ（システムフォルダ）には、何も入れない・作らない: 認可ステップ in-workrooms が、置き場所の問い（行う前）と確かめ（行った後）で止める。
+// 物を置かせないシステムフォルダ（定義に holdsNothing を書いた物。ワークルームのフォルダなど）には、何も入れない・作らない: 認可ステップ holds-nothing が、置き場所の問い（行う前）と確かめ（行った後）で止める。
 // 置き場所の確かめを出すのは core（perform-library.ts の placeChecksBetween）
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
@@ -8,8 +8,10 @@ import { withSystemFolders } from "../../../web/src/core/entries"
 import { type Folder, HOME_ID, type Library, TRASH_ID } from "../../../web/src/core/folders"
 import { placeChecksBetween } from "../../../web/src/core/perform-library"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { readerOf } from "../../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { IN_WORKROOMS, WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
+import { DOCUMENTS, HOLDS_NOTHING, WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
+import { SCRAP_TRAY } from "../../../web/src/plugins/base/scrap/scrap"
 import { worldOf } from "../../../web/src/store/world"
 import { DRAWING } from "../../lineup"
 import { CORE_CATALOG, newStore, sequence } from "../../support"
@@ -28,7 +30,7 @@ const ctxOf = (): Omit<ActionContext, "naming"> => ({
 const run = (world: World, id: string, args: unknown = {}): PerformedIn =>
   performIn(world, `@matomezu/base:${id}`, args, undefined, ctxOf())
 
-// 書庫ホームにドキュメント（sf1）・ワークルーム（sf2）と、空のフォルダ f を足した世界
+// 書庫ホームにシステムフォルダ（ドキュメント・スクラップトレイ・ワークルーム。id は sf で始まる）と、空のフォルダ f を足した世界
 function prepared(): World {
   const { state } = newStore({ now: () => NOW })
   const start = worldOf(state.getState())
@@ -48,24 +50,36 @@ function prepared(): World {
   }
 }
 
-test("ワークルームのフォルダには、フォルダ・ブック・ページを作れず、物を動かし入れられない（in-workrooms が止める）。ほかの所はこれまでどおり", () => {
+// 世界 world の、印 mark のシステムフォルダの id
+const markedIn = (world: World, mark: string): string => {
+  const found = Object.values(world.folders).find(f => f.folderRole === "folder" && f.systemFolder === mark)
+  if (!found) throw new Error(`no ${mark}`)
+  return found.id
+}
+
+test("物を置かせないシステムフォルダ（ワークルーム・スクラップトレイ）には、フォルダ・ブック・ページを作れず、物を動かし入れられない（holds-nothing が止める）。ほかの所には作れ、動かし入れられる", () => {
   const world = prepared()
-  expect(world.folders.sf2).toMatchObject({ systemFolder: WORKROOMS.id })
-  const rows: [string, string, unknown, boolean][] = [
-    ["フォルダを作る", "folder-create", { title: "a", into: "sf2" }, false],
-    ["ブックを作る", "book-create", { title: "a", into: "sf2" }, false],
-    ["ページを作る", "page-create", { folder: "sf2", type: DRAWING }, false],
-    ["空のフォルダを動かし入れる", "entry-move", { entry: "f", into: "sf2" }, false],
-    ["ブックを動かし入れる", "entry-move", { entry: "b1", into: "sf2" }, false],
+  const rows: [string, string, unknown, boolean][] = [WORKROOMS.id, SCRAP_TRAY.id].flatMap(mark => {
+    const into = markedIn(world, mark)
+    return [
+      [`${mark}: フォルダを作る`, "folder-create", { title: "a", into }, false],
+      [`${mark}: ブックを作る`, "book-create", { title: "a", into }, false],
+      [`${mark}: ページを作る`, "page-create", { folder: into, type: DRAWING }, false],
+      [`${mark}: 空のフォルダを動かし入れる`, "entry-move", { entry: "f", into }, false],
+      [`${mark}: ブックを動かし入れる`, "entry-move", { entry: "b1", into }, false],
+    ] as [string, string, unknown, boolean][]
+  })
+  rows.push(
     ["フォルダ f の中にフォルダを作る", "folder-create", { title: "a", into: "f" }, true],
     ["ブックをフォルダ f へ動かす", "entry-move", { entry: "b1", into: "f" }, true],
-  ]
+    ["ドキュメントの中にフォルダを作る", "folder-create", { title: "a", into: markedIn(world, DOCUMENTS.id) }, true],
+  )
   for (const [what, id, args, ok] of rows) {
     const done = run(world, id, args)
     expect([what, done.ok, done.ok ? null : (done as { permission?: string }).permission]).toEqual([
       what,
       ok,
-      ok ? null : IN_WORKROOMS.id,
+      ok ? null : HOLDS_NOTHING.id,
     ])
   }
 })
@@ -75,14 +89,17 @@ test("行った後の確かめ: 直の入れ物の列のどれかがワークル
   const home = { folderRole: "home", id: HOME_ID, lineup: [] } as PlaceFolder
   const plain = { folderRole: "folder", id: "f", title: "f", lineup: [] } as PlaceFolder
   const check = (before: readonly PlaceFolder[] | "none", after: readonly PlaceFolder[] | "none") =>
-    IN_WORKROOMS.keeps?.({
-      kind: "place",
-      action: CORE_CATALOG.actions.get("@matomezu/base:entry-move")!,
-      entry: { kind: "folder", id: "x" },
-      before,
-      after,
-      actor: USER,
-    })
+    HOLDS_NOTHING.keeps?.(
+      {
+        kind: "place",
+        action: CORE_CATALOG.actions.get("@matomezu/base:entry-move")!,
+        entry: { kind: "folder", id: "x" },
+        before,
+        after,
+        actor: USER,
+      },
+      { catalog: CORE_CATALOG, read: readerOf(CORE_CATALOG, undefined, []) },
+    )
   expect(check([home], [rooms, home])).toBe(false)
   expect(check([home], [plain, rooms, home])).toBe(false)
   expect(check([rooms, home], [home])).toBe(true)
