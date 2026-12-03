@@ -93,7 +93,7 @@ func TestABuiltinDependencyIsRefused(t *testing.T) {
 	_, h := newServerOn(t, Options{}, joinStore(t))
 	dir := t.TempDir()
 	files := map[string]string{
-		plugin.ManifestFile: `{"id":"@t/lane","version":"1.0.0","engine":"index.ts","ui":"ui.tsx","dependencies":{"@matomezu/box":"*"}}`,
+		plugin.ManifestFile: `{"id":"@t/lane","version":"1.0.0","title":"Lane","pluginApi":"0.1.0","engine":"index.ts","ui":"ui.tsx","dependencies":{"@matomezu/box":"*"}}`,
 		"index.ts":          "export default { id: \"@t/lane\" }\n",
 		"ui.tsx":            "export default { id: \"@t/lane\" }\n",
 	}
@@ -134,8 +134,8 @@ func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
 	}
 }
 
-// 依存先に書いていない追加プラグインの定義を名指す物は、その追加プラグインが入っていても、立つときに外す（E326）。依存先に書けば入る
-func TestAPluginNamingAnUndeclaredPluginIsDropped(t *testing.T) {
+// 依存先に書いていない追加プラグインの定義を名指す物は、無効の間はコードを動かさないので組めるが、有効にしても組めず（E326）無効のまま。依存先に書けば有効で組む
+func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 	t.Parallel()
 	eng, err := engine.New()
 	if err != nil {
@@ -148,23 +148,29 @@ func TestAPluginNamingAnUndeclaredPluginIsDropped(t *testing.T) {
 		}
 		return b
 	}
+	enabled := func(bundles ...*plugin.Bundle) map[string]bool {
+		t.Helper()
+		h, err := NewHub(joinStore(t), eng, bundles...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex9","ex14"]}}`), nil)); err != nil || !out.OK {
+			t.Fatalf("enable = %+v, %v", out, err)
+		}
+		files, _ := h.Plugins()
+		on := map[string]bool{}
+		for _, f := range files {
+			on[f.ID] = !f.Disabled
+		}
+		return on
+	}
 	undeclared := build("ex14")
 	undeclared.Manifest.Dependencies = nil
-	h, err := NewHub(joinStore(t), eng, build("ex9"), undeclared)
-	if err != nil {
-		t.Fatal(err)
+	if on := enabled(build("ex9"), undeclared); len(on) != 2 || on["ex14"] {
+		t.Fatalf("undeclared: on = %v", on)
 	}
-	files, _ := h.Plugins()
-	dropped := h.PluginProblems().Dropped
-	if len(files) != 1 || files[0].ID != "ex9" || len(dropped) != 1 || dropped[0].ID != "ex14" {
-		t.Fatalf("plugins = %+v, dropped = %+v", files, dropped)
-	}
-	h, err = NewHub(joinStore(t), eng, build("ex9"), build("ex14"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if files, _ := h.Plugins(); len(files) != 2 || len(h.PluginProblems().Dropped) != 0 {
-		t.Fatalf("declared: plugins = %+v, dropped = %+v", files, h.PluginProblems().Dropped)
+	if on := enabled(build("ex9"), build("ex14")); !on["ex9"] || !on["ex14"] {
+		t.Fatalf("declared: on = %v", on)
 	}
 }
 

@@ -236,7 +236,16 @@ export function serverClient(net: Net = browserNet): HostClient {
   let hostPlugins: HostPlugins | undefined // このホストのプラグインの版（読んだ物。常駐が組まなければ無い）
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
   let participantLive: Record<string, ParticipantLive> = {} // 参加者の id → 様子（モデル・ブランチ・起こす知らせの通り道・コンテキストの量・会話を空にできるという名乗り。どれも無い参加者は持たない）
-  let plugins: { id: string; version: string; ui: string; css?: string; disabled?: boolean }[] = []
+  // 無効の物には ui が無い（コードを読まない）
+  let plugins: {
+    id: string
+    version: string
+    title: string
+    description?: string
+    ui?: string
+    css?: string
+    disabled?: boolean
+  }[] = []
   let closures: Record<string, string[]> = {} // 見た目を確かめる追加プラグインごとの依存先（常駐が決めた組。古い常駐は送らない）
   let client = ""
   let role: "user" | "visitor" = "user" // 最初の hello が知らせた、このブラウザの画面 cookie の役
@@ -373,6 +382,9 @@ export function serverClient(net: Net = browserNet): HostClient {
       hostPlugins = {
         enabled: data.enabledPlugins,
         versions: Object.fromEntries(plugins.map(p => [p.id, p.version])),
+        names: Object.fromEntries(
+          plugins.map(p => [p.id, { title: p.title, ...(p.description ? { description: p.description } : {}) }]),
+        ),
         ...(data.pluginProblems ? { problems: data.pluginProblems } : {}),
       }
       instance?.setHostPlugins(hostPlugins)
@@ -676,6 +688,8 @@ export function serverClient(net: Net = browserNet): HostClient {
       // 1 つが読み込めなくても、ほかのプラグインとブックは読み、読み込めなかった物は理由と一緒に返す（読み込めた物だけ CSS も足す。画面の入口は、それが在れば起動を止める）
       const settled = await Promise.allSettled(
         plugins.map(async p => {
+          // 無効の物はコードを読まず、id だけで組む（画面と同じ権限で動くので、無効の間に動けば自分を有効にできる）
+          if (p.ui === undefined) return { id: p.id, ui: {} }
           const ui: unknown = (await net.importModule(p.ui)).default
           // default で、manifest と同じ id のプラグインを出していなければ、読み込めなかった物にする（ホストのエンジンと同じ確かめ）
           if (typeof ui !== "object" || ui === null || (ui as { id?: unknown }).id !== p.id)

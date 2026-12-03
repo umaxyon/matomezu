@@ -252,13 +252,17 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     ...dataOf([SAMPLE_BOOKS[0]!]),
     settings: null,
     plugins: [
-      { id: "ex1", version: "0.2.0", ui: "api/plugins/0/ui.js" },
-      { id: "ex2", version: "1.0.0-beta.1", ui: "api/plugins/1/ui.js", disabled: true },
+      { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/0/ui.js" },
+      { id: "ex2", version: "1.0.0-beta.1", title: "Example 2", disabled: true },
     ],
     enabledPlugins: enabled,
   }
   const s = await connected(fakeServer(data))
-  expect(s.store.state.getState().hostPlugins).toEqual({ enabled, versions: { ex1: "0.2.0", ex2: "1.0.0-beta.1" } })
+  expect(s.store.state.getState().hostPlugins).toEqual({
+    enabled,
+    versions: { ex1: "0.2.0", ex2: "1.0.0-beta.1" },
+    names: { ex1: { title: "Example 1", description: "Says hello" }, ex2: { title: "Example 2" } },
+  })
   const none = await connected()
   expect(none.store.state.getState().hostPlugins).toBeNull()
 })

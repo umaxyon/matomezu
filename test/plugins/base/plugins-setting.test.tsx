@@ -57,7 +57,7 @@ test("常駐が知らせた版を、id のあとに v を付けて出す（知�
   const { store, boxes } = openPlugins()
   const row = () => boxes[0]?.closest("label")?.textContent
   expect(row()).toEqual("@ex/frame")
-  act(() => store.setHostPlugins({ enabled: [], versions: { "@ex/frame": "1.2.0" } }))
+  act(() => store.setHostPlugins({ enabled: [], versions: { "@ex/frame": "1.2.0" }, names: {} }))
   expect(row()).toEqual("@ex/frame v1.2.0")
 })
 
@@ -95,7 +95,7 @@ test("常駐が数えた問題を行の下に出し（無効の行には出さ�
     owners: {},
     warned: ["@ex/frame"],
   }
-  act(() => store.setHostPlugins({ enabled: [], versions: {}, problems }))
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, problems }))
   const removed =
     "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります"
   expect(rows()).toEqual(["@ex/frame", `@ex/frame（frame-old）${removed}`, `broken${removed}`])
@@ -130,7 +130,7 @@ test("足りない依存先の訳を、オンの行だけに出す", () => {
       ],
     },
   }
-  act(() => store.setHostPlugins({ enabled: [], versions: {}, problems }))
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, problems }))
   expect(row()).toEqual("@ex/frame")
   fireEvent.click(boxes[0] as HTMLInputElement)
   expect(row()).toEqual(

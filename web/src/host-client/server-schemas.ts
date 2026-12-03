@@ -221,7 +221,9 @@ export const DataSchema = z.object({
       z.object({
         id: z.string(),
         version: z.string(),
-        ui: z.string(),
+        title: z.string(),
+        description: z.string().optional(),
+        ui: z.string().optional(), // 無効の物には無い
         css: z.string().optional(),
         disabled: z.boolean().optional(),
       }),

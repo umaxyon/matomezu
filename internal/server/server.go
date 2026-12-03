@@ -369,17 +369,22 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		settings = json.RawMessage("null")
 	}
 	type plugin struct {
-		ID      string `json:"id"`
-		Version string `json:"version"` // プラグインの版（matomezu.json の version）
-		UI      string `json:"ui"`
-		CSS     string `json:"css,omitempty"`
-		// 利用者が有効にしていない追加プラグイン（画面も、名乗りと文言だけで組む）
+		ID          string `json:"id"`
+		Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
+		Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
+		Description string `json:"description,omitempty"` // プラグインの概要（matomezu.json の description）
+		UI          string `json:"ui,omitempty"`          // 無効の物には無い（画面はコードを読まない）
+		CSS         string `json:"css,omitempty"`
+		// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
 		Disabled bool `json:"disabled,omitempty"`
 	}
 	files, v := o.Hub.Plugins()
 	plugins := make([]plugin, len(files))
 	for i, p := range files {
-		plugins[i] = plugin{ID: p.ID, Version: p.Version, UI: fmt.Sprintf("api/plugins/%d/ui.js?v=%d", i, v), Disabled: p.Disabled}
+		plugins[i] = plugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled}
+		if p.UI != nil {
+			plugins[i].UI = fmt.Sprintf("api/plugins/%d/ui.js?v=%d", i, v)
+		}
 		if p.CSS != nil {
 			plugins[i].CSS = fmt.Sprintf("api/plugins/%d/ui.css?v=%d", i, v)
 		}
@@ -412,7 +417,7 @@ func (o Options) pluginFile(w http.ResponseWriter, r *http.Request) {
 	p := files[n]
 	w.Header().Set("Cache-Control", "no-cache")
 	switch {
-	case r.PathValue("file") == "ui.js":
+	case r.PathValue("file") == "ui.js" && p.UI != nil:
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		_, _ = w.Write(p.UI)
 	case r.PathValue("file") == "ui.css" && p.CSS != nil:

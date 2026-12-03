@@ -55,6 +55,8 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const added = useInstance().added
   const enabled = settingOr(value, NO_PLUGINS)
   const versions = useMatomezuState(s => s.hostPlugins?.versions)
+  // 追加プラグインの名前と概要（matomezu.json から。常駐がまだ知らせていなければ id だけ）
+  const names = useMatomezuState(s => s.hostPlugins?.names)
   // プラグイン id の行に出す id と版（版を常駐がまだ知らせていなければ id だけ）
   const versionOf = (id: string, version: string | undefined) =>
     version === undefined ? id : t("{id} v{version}", { id, version })
@@ -208,12 +210,12 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         <label key={p.id} className={`${rowClass} ${styles.row}`}>
           <input type="checkbox" checked={enabled.includes(p.id)} onChange={e => void change(p.id, e.target.checked)} />
           <span>
-            {p.title ? <strong>{t(p.title)} </strong> : null}
+            {names?.[p.id] ? <strong>{names[p.id]?.title} </strong> : null}
             <small>{versionOf(p.id, versions?.[p.id])}</small>
-            {p.description ? (
+            {names?.[p.id]?.description ? (
               <>
                 <br />
-                <small>{t(p.description)}</small>
+                <small>{names[p.id]?.description}</small>
               </>
             ) : null}
             {problemLines(problemsOf(p.id))}
