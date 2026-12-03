@@ -1,5 +1,5 @@
-// 題の帯の中ほどの、見せる物の切り替えのバッジ: 左の区画はプロジェクトボード（ストーリーのボードを見ている間は、そのストーリーの名前）、右の区画はストーリーの地図。
-// 区画ごとに 1 つのバッジで、今見ている物を色で目立たせ、ほかは押すとそれに移る（ストーリーのボードからプロジェクトボードへは、ストーリーの地図を通る）
+// 題の帯の中ほどの、見せる物の切り替えのバッジ: 左からプロジェクトボード・（ストーリーのボードを見ている間だけ）そのストーリーの名前・ストーリーの地図。
+// 今見ている物を色で目立たせ、ほかは押すとそれに移る
 import { useMessages } from "../../../plugin-api/ui"
 import { OneLineText } from "../../base/ui"
 import { kit } from "../kit"
@@ -12,17 +12,14 @@ export function BoardSwitch({
   onShow,
 }: {
   shown: ShownBoard
-  storyName: string // ストーリーのボードを見ている間の、左の区画の名前
+  storyName: string // ストーリーのボードを見ている間の、真ん中のバッジの名前
   onShow: (board: ShownBoard) => void
 }) {
   const t = useMessages(kit)
   return (
     <span className={styles.switch} data-board-switch>
-      {shown.kind === "story" ? (
-        <Current text={storyName} />
-      ) : (
-        <Part text={t("Project board")} current={shown.kind === "project"} onShow={() => onShow(PROJECT_BOARD_SHOWN)} />
-      )}
+      <Part text={t("Project board")} current={shown.kind === "project"} onShow={() => onShow(PROJECT_BOARD_SHOWN)} />
+      {shown.kind === "story" ? <Current text={storyName} /> : null}
       <Part text={t("Story map (switch)")} current={shown.kind === "map"} onShow={() => onShow(STORY_MAP_SHOWN)} />
     </span>
   )

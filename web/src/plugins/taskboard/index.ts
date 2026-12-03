@@ -4,10 +4,12 @@ import {
   CARD_VISIT,
   LANE_SORTS,
   MAXIMIZED,
+  PROJECT_BOARD_SHOW,
   PROJECT_ORDER,
   SHOWN_BOARD,
   SHOWN_PROJECTS,
   STORY_BOARD_SHOW,
+  STORY_MAP_SHOW,
 } from "./board"
 import { TICKET_COMPLETE } from "./completion"
 import {
@@ -81,7 +83,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
     ],
-    commands: [STORY_BOARD_SHOW],
+    commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
     followSteps: [
       FOLLOW_TICKETS,
@@ -140,7 +142,9 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:release-note-write": typeof RELEASE_NOTE_WRITE
   }
   interface CommandTable {
+    "@matomezu/taskboard:project-board-show": typeof PROJECT_BOARD_SHOW
     "@matomezu/taskboard:story-board-show": typeof STORY_BOARD_SHOW
+    "@matomezu/taskboard:story-map-show": typeof STORY_MAP_SHOW
   }
   interface UserSettingTable {
     "@matomezu/taskboard:project-order": typeof PROJECT_ORDER

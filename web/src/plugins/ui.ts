@@ -336,7 +336,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/slide:slide-delete",
     ],
     "@matomezu/list:row-context": ["@matomezu/list:list-edit-row", "-", "@matomezu/list:list-delete-row"],
-    "@matomezu/taskboard:ticket-context": ["@matomezu/taskboard:story-board-show"],
+    "@matomezu/taskboard:ticket-context": [
+      "@matomezu/taskboard:project-board-show",
+      "@matomezu/taskboard:story-board-show",
+      "@matomezu/taskboard:story-map-show",
+    ],
     "@matomezu/line:line-context": ["@matomezu/line:line-edit", "-", "@matomezu/paper:paper-delete"],
   },
 })

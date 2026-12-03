@@ -24,7 +24,7 @@ export const STORY_MAP_SHOWN = { kind: "map" } as const
 export const PROJECT_BOARD_SHOWN = { kind: "project" } as const
 export type ShownBoard = typeof STORY_MAP_SHOWN | typeof PROJECT_BOARD_SHOWN | { kind: "story"; story: string }
 
-// 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボードとストーリーのボードは同じ段（バッジの左の区画を分け合う）、ストーリーの地図はその下
+// 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボードとストーリーのボードは同じ段、ストーリーの地図はその下
 const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, story: 0, map: 1 }
 
 // from から to に替えるとき、to がどちらから入ってくるか（同じ段の間は滑らせない）
@@ -55,17 +55,18 @@ export const withShownBoard = (
 export const boardShowsTicketOf = (shown: ShownBoard | undefined, story: string | undefined): boolean =>
   shown?.kind === "project" || (shown?.kind === "story" && shown.story === story)
 
-// チケット ticket の右クリックで替える先の、そのストーリーのボード（stories はプロジェクトのストーリー、shown は今見せている物）。
-// ストーリー無し・無いストーリー・ほかのプロジェクトのストーリーと、もうそのストーリーのボードを見せているときは undefined
+// チケット ticket のストーリーのボード（ストーリー無し・無いストーリー・ほかのプロジェクトのストーリーは undefined。stories はプロジェクトのストーリー）
 export function storyBoardOf(
   ticket: { project: string; story?: string | undefined },
   stories: readonly Story[],
-  shown: ShownBoard,
 ): ShownBoard | undefined {
   const story = storyOf(ticket, stories)
-  if (story === undefined || (shown.kind === "story" && shown.story === story.id)) return undefined
-  return { kind: "story", story: story.id }
+  return story === undefined ? undefined : { kind: "story", story: story.id }
 }
+
+// チケットの右クリックで替える先 to（無ければ undefined）を、今見せている物 shown と比べて、替えられる物だけにする（もう見せている物は undefined）
+export const switchedBoard = (to: ShownBoard | undefined, shown: ShownBoard): ShownBoard | undefined =>
+  to === undefined || shownKey(to) === shownKey(shown) ? undefined : to
 
 // ボード shown（ストーリーの地図でない物）に並べるチケット
 export function ticketsOfBoard<T extends { story?: string | undefined }>(

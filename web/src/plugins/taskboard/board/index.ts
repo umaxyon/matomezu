@@ -1,12 +1,22 @@
 // タスクボードの画面の状態: レーンごとの並べ方とタスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）（この 2 つは画面の場所に入り、読み直しても残る）・
 // タスクボードとレーンの最大化・鳥のチケットカードへの立ち寄り（この 2 つは窓の中だけ。読み直すと消える）。
-// チケットカードの右クリックのメニュー（受け取るのは、右クリックしたチケットの id）と、その行のコマンド: チケットのストーリーのボードを見せる
+// チケットカードの右クリックのメニュー（受け取るのは、右クリックしたチケットの id）と、その行のコマンド: プロジェクトボード・チケットのストーリーのボード・ストーリーの地図を見せる
 import { z } from "zod"
 import type { ScreenCommandContext } from "../../../plugin-api"
 import { kit } from "../kit"
+import type { Story } from "../story"
 import { STORY } from "../story"
-import { type ShownBoard, shownBoardOf, storiesOf, storyBoardOf, withShownBoard } from "../story/shown"
-import { TICKET } from "../ticket"
+import {
+  PROJECT_BOARD_SHOWN,
+  type ShownBoard,
+  STORY_MAP_SHOWN,
+  shownBoardOf,
+  storiesOf,
+  storyBoardOf,
+  switchedBoard,
+  withShownBoard,
+} from "../story/shown"
+import { TICKET, type Ticket } from "../ticket"
 import type { Maximized } from "./maximize"
 import { SORT_KEYS } from "./sort"
 import type { CardVisit } from "./visit"
@@ -59,8 +69,12 @@ export const SHOWN_BOARD = kit.definePluginState({
 // チケットカードの右クリックのメニュー
 export const TICKET_CONTEXT = kit.name("ticket-context")
 
-// チケット ticket の、プロジェクトの id と、替える先のストーリーのボード（替えないなら undefined）
-function storyBoardFor(ctx: ScreenCommandContext, ticket: string): { project: string; board: ShownBoard } | undefined {
+// 右クリックしたチケット ticket の、プロジェクトの id と、board が出す替える先（もう見せている物と、替える先が無いときは undefined）
+function switchFor(
+  ctx: ScreenCommandContext,
+  ticket: string,
+  board: (ticket: Ticket, stories: readonly Story[]) => ShownBoard | undefined,
+): { project: string; board: ShownBoard } | undefined {
   const record = TICKET.record.safeParse(ctx.read.record(TICKET.id, ticket)).data
   if (record === undefined) return undefined
   const stories = storiesOf(
@@ -70,21 +84,31 @@ function storyBoardFor(ctx: ScreenCommandContext, ticket: string): { project: st
     record.project,
   )
   const shown = shownBoardOf(ctx.pluginState(SHOWN_BOARD)[record.project], stories)
-  const board = storyBoardOf(record, stories, shown)
-  return board === undefined ? undefined : { project: record.project, board }
+  const to = switchedBoard(board(record, stories), shown)
+  return to === undefined ? undefined : { project: record.project, board: to }
 }
 
-export const STORY_BOARD_SHOW = kit.defineScreenCommand({
-  id: "story-board-show",
-  title: "Show story board",
-  shownToVisitors: true, // 見せる物を替えるだけ
-  readsSubjects: () => [TICKET.id, STORY.id],
-  when: () => true,
-  accepts: (ctx, { ticket }: { ticket: string }) => storyBoardFor(ctx, ticket) !== undefined,
-  run: (ctx, a, { ticket }: { ticket: string }) => {
-    const to = storyBoardFor(ctx, ticket)
-    if (to) a.updatePluginState(SHOWN_BOARD, now => withShownBoard(now, to.project, to.board))
-  },
-})
+// チケットカードのメニューの、見せる物を替える行（今見せている物の行は出さない）
+const defineBoardShow = <Tt extends "Show story board" | "Show project board" | "Show story map">(
+  id: string,
+  title: Tt,
+  board: (ticket: Ticket, stories: readonly Story[]) => ShownBoard | undefined,
+) =>
+  kit.defineScreenCommand({
+    id,
+    title,
+    shownToVisitors: true, // 見せる物を替えるだけ
+    readsSubjects: () => [TICKET.id, STORY.id],
+    when: () => true,
+    accepts: (ctx, { ticket }: { ticket: string }) => switchFor(ctx, ticket, board) !== undefined,
+    run: (ctx, a, { ticket }: { ticket: string }) => {
+      const to = switchFor(ctx, ticket, board)
+      if (to) a.updatePluginState(SHOWN_BOARD, now => withShownBoard(now, to.project, to.board))
+    },
+  })
+
+export const PROJECT_BOARD_SHOW = defineBoardShow("project-board-show", "Show project board", () => PROJECT_BOARD_SHOWN)
+export const STORY_BOARD_SHOW = defineBoardShow("story-board-show", "Show story board", storyBoardOf)
+export const STORY_MAP_SHOW = defineBoardShow("story-map-show", "Show story map", () => STORY_MAP_SHOWN)
 
 export { PROJECT_ORDER, SHOWN_PROJECTS } from "./user-settings"
