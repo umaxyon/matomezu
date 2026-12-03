@@ -3,7 +3,7 @@
 // 本文の列は、本文の幅（bodyWidth）を書いていればその幅（キャプションの幅と、一番狭い列の幅より狭くはしない。中の幅より広ければ中いっぱい）で、
 // 置き場所はキャプションの寄せに倣う。寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（CaptionBodyView）はこの値のとおりに描く
 
-import { clampRich, type RichLine, wrapRich } from "./rich"
+import { clampRich, plainText, type RichLine, wrapRich } from "./rich"
 import { type Align, captionTextWidth, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
@@ -36,6 +36,13 @@ export interface CaptionBodyProps {
 // キャプションと本文の名前（物の名前を出す所が使う。base の labelOf）: キャプション、空白だけなら本文の最初の空でない行（どちらも無ければ空）
 export const captionBodyLabel = (props: Pick<CaptionBodyProps, "caption" | "body">): string =>
   props.caption.trim() !== "" ? props.caption : (props.body.split("\n").find(l => l.trim() !== "") ?? "")
+
+// キャプションと本文の文字（形の文字。base の textOf）: 装飾を外したキャプションと本文を、改行でつなぐ（空の物は飛ばす）
+export const captionBodyText = (props: Pick<CaptionBodyProps, "caption" | "body">): string =>
+  [props.caption, props.body]
+    .map(plainText)
+    .filter(t => t !== "")
+    .join("\n")
 
 // キャプションと本文が空か（キャプションも本文も無い。空白だけの文字は空とは見ない。描く側もそう見る）
 export const captionBodyEmpty = (props: Pick<CaptionBodyProps, "caption" | "body">): boolean =>
