@@ -70,7 +70,7 @@ export const FOOTER_CLOSE_BUTTON = defineWidget({
 // ビジターの窓の札（利用者の窓では何も描かない）
 export const VISITOR_CHIP = defineWidget({
   id: kit.name("visitor-chip"),
-  title: kit.message("Visitor chip"),
+  visitorsOnly: true,
   slots: STAGE_SLOTS,
   view: VisitorChip,
 })

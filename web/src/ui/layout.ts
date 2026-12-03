@@ -31,6 +31,8 @@ export interface WidgetDef<S extends SlotId = SlotId> extends WidgetExtras {
   title?: MessageKey
   // いつも出す物: 配置で隠させない（ビルトインプラグインだけが書ける。追加プラグインが書けば E330）
   alwaysShown?: true
+  // ビジターの窓にだけ描く物（利用者の窓では何も描かない）: 配置の画面に出さず、title も要らない
+  visitorsOnly?: true
   // 追加プラグインが置いてほしいスロット（slots のうち 1 つ）。動いている matomezu の画面が、既定の UI マッピングに足す（placeAdded）。
   // 置けるスロットが、自分のプラグインが定義したスクリーン（かスクリーンアレンジメント）1 つだけなら、書かなくてもそこに置く
   place?: NoInfer<S> | WidgetPlace<NoInfer<S>>
@@ -57,6 +59,7 @@ export interface AnyWidgetDef extends WidgetExtras {
   slots: readonly SlotId[]
   title?: MessageKey
   alwaysShown?: true
+  visitorsOnly?: true
   place?: SlotId | WidgetPlace
   opens?: readonly SlotId[]
   forKind?: string

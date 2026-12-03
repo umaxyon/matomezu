@@ -74,6 +74,7 @@ import {
 import { RECORD_OPENER_CHECK, type RecordOpener } from "./record-open/ui"
 import { SEARCH_DIALOG } from "./search/ui"
 import {
+  ARRANGEMENT_CATEGORY,
   GENERAL_CATEGORY,
   KEYS_CATEGORY,
   PLUGINS_CATEGORY,
@@ -516,6 +517,7 @@ export const BASE_UI = definePluginUi(BASE, {
     FOOTER_WIDEN_BUTTON,
     GENERAL_CATEGORY,
     KEYS_CATEGORY,
+    ARRANGEMENT_CATEGORY,
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
@@ -666,6 +668,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:visitor-chip": typeof VISITOR_CHIP
     "@matomezu/base:settings-general": typeof GENERAL_CATEGORY
     "@matomezu/base:settings-keys": typeof KEYS_CATEGORY
+    "@matomezu/base:settings-arrangement": typeof ARRANGEMENT_CATEGORY
     "@matomezu/base:settings-plugins": typeof PLUGINS_CATEGORY
   }
   interface MenuTable {

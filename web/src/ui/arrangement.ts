@@ -128,18 +128,16 @@ export function withOpeners(
 }
 
 // UI マッピング layout に差分 changes を重ねる: arrangeable のスロットとメニューは並べ替えて隠し、右クリックのメニューは隠すだけ。
-// いつも出す物 shown（alwaysShown のウィジェットとコマンド）とそれを開く物（withOpeners）は隠さない。並べ替え・隠せる物（arrangeable）でない所への差分と、
+// 隠させない物 protectedIds（いつも出す物とそれを開く物。withOpeners）は隠さない。並べ替え・隠せる物（arrangeable）でない所への差分と、
 // 許していない事（arrange）の差分は使わない
 export function withMappingChanges(
   layout: LayoutDef,
   changes: MappingChanges,
   arrangeable: ReadonlyMap<string, ArrangeableEntry>,
-  widgets: ReadonlyMap<string, AnyWidgetDef>,
-  shown: ReadonlySet<string>,
+  protectedIds: ReadonlySet<string>,
   places: ReadonlyMap<string, AddedPlace> = new Map(),
 ): LayoutDef {
   if (Object.keys(changes).length === 0) return layout
-  const protectedIds = withOpeners(layout, widgets, shown)
   const kept = (change: MappingChange) => (id: string) => protectedIds.has(id) || !(change.hidden ?? []).includes(id)
   const slots = { ...layout.slots } as Record<string, readonly string[]>
   const menus = { ...layout.menus } as Record<string, readonly MenuItem[]>
@@ -170,4 +168,77 @@ export function withMappingChanges(
     }
   }
   return { ...layout, slots, menus, contextMenus } as LayoutDef
+}
+
+// 配置の画面の行 1 つ: スロットのウィジェットかメニューのコマンド（either の組は先頭のコマンド）の id、隠したか、隠させない物か
+interface ArrangeRow {
+  id: string
+  hidden: boolean
+  guarded: boolean
+}
+// 配置の画面の区画 1 つ: スロットかメニューの id と、その定義と、今の並びの行（隠した物も）
+export interface ArrangeSection {
+  id: string
+  entry: ArrangeableEntry
+  rows: readonly ArrangeRow[]
+}
+
+// 配置の画面の区画: UI マッピング placed（差分を重ねる前）の、並べ替え・隠せる物ごとに、差分 changes の並びで並べた行。ビジターの窓にだけ描くウィジェット
+// （widgets の visitorsOnly）は出さない。置いた物の無い所は出さない
+export function arrangementOf(
+  placed: LayoutDef,
+  changes: MappingChanges,
+  arrangeable: ReadonlyMap<string, ArrangeableEntry>,
+  widgets: ReadonlyMap<string, AnyWidgetDef>,
+  protectedIds: ReadonlySet<string>,
+  places: ReadonlyMap<string, AddedPlace> = new Map(),
+): ArrangeSection[] {
+  const slots = placed.slots as Readonly<Record<string, readonly string[]>>
+  const menus = placed.menus as Readonly<Record<string, readonly MenuItem[]>>
+  const contextMenus = placed.contextMenus as Readonly<Record<string, readonly string[]>>
+  return [...arrangeable].flatMap(([id, entry]) => {
+    const items =
+      entry.kind === "slot"
+        ? (slots[id] ?? []).filter(w => !widgets.get(w)?.visitorsOnly)
+        : entry.kind === "menu"
+          ? (menus[id] ?? []).map(menuItemKey)
+          : (contextMenus[id] ?? []).filter(e => e !== SEPARATOR)
+    if (items.length === 0) return []
+    const change = changes[id] ?? {}
+    const order = entry.arrange === "hide" ? items : arrangedOrder(change.order ?? [], items, places)
+    const hidden = entry.arrange === "order" ? [] : (change.hidden ?? [])
+    const commandsOf = (key: string) =>
+      entry.kind === "menu" ? menuCommands((menus[id] ?? []).find(i => menuItemKey(i) === key) as MenuItem) : [key]
+    const rows = order.map(row => ({
+      id: row,
+      hidden: hidden.includes(row),
+      guarded: commandsOf(row).some(c => protectedIds.has(c)),
+    }))
+    return [{ id, entry, rows }]
+  })
+}
+
+// 区画 section の行 id を by（-1 で前、1 で後ろ）へ 1 つ動かした差分（今のインスタンスに無い id は並びの後ろに残す）。端なら変えない
+export function withMoved(changes: MappingChanges, section: ArrangeSection, id: string, by: -1 | 1): MappingChanges {
+  const order = section.rows.map(r => r.id)
+  const i = order.indexOf(id)
+  const j = i + by
+  if (i < 0 || j < 0 || j >= order.length) return changes
+  ;[order[i], order[j]] = [order[j] as string, order[i] as string]
+  const change = changes[section.id] ?? {}
+  const gone = (change.order ?? []).filter(o => !order.includes(o))
+  return { ...changes, [section.id]: { ...change, order: [...order, ...gone] } }
+}
+
+// 区画 sectionId の行 id を隠した・出した差分（今のインスタンスに無い id の隠しは残す）
+export function withHidden(changes: MappingChanges, sectionId: string, id: string, hidden: boolean): MappingChanges {
+  const change = changes[sectionId] ?? {}
+  const rest = (change.hidden ?? []).filter(h => h !== id)
+  return { ...changes, [sectionId]: { ...change, hidden: hidden ? [...rest, id] : rest } }
+}
+
+// 区画 sectionId を既定に戻した差分
+export function withDefault(changes: MappingChanges, sectionId: string): MappingChanges {
+  const { [sectionId]: _, ...rest } = changes
+  return rest
 }

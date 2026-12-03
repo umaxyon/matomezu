@@ -448,7 +448,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     }
   for (const w of widgets.values())
     for (const slot of w.slots)
-      if (arrangeable.get(slot)?.kind === "slot" && w.title === undefined)
+      if (arrangeable.get(slot)?.kind === "slot" && w.title === undefined && !w.visitorsOnly)
         fail("E331", { plugin: splitId(w.id).owner ?? "", id: w.id, slot })
   const built: UiCatalog = {
     presentationViews,
