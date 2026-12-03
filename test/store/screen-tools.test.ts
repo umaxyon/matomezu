@@ -85,13 +85,19 @@ test("Space で道具のアイコンを開き、Escape・Space で閉じる。�
   expect(m.state.getState().picker).toBeNull()
 })
 
-test("道具を替えるコマンドは、呼ばれたスクリーンの道具を替える。組に無い道具には替えず、組の無いスクリーンには出さない", () => {
+test("道具を替えるコマンドは、呼ばれたスクリーンの道具を替える。組に無い道具には替えず、道具を使わない所には出さない", () => {
   const { m, at, tools } = showing()
   expect(m.actions.command(at, "@matomezu/base:tool-set", SELECT)).toBe(true)
   expect(tools()).toEqual({ [SET]: SELECT })
   m.actions.command(at, "@matomezu/base:tool-set", "@matomezu/tree:edit" as never)
   expect(tools()).toEqual({ [SET]: SELECT })
+  // コントロールセンターは、プロジェクトの画面を出している間だけ道具を使う（使えるかはコントロールセンターで問う）
   const center = m.state.getState().window.screens.find(s => s.def === "@matomezu/control-center:screen")?.id ?? ""
+  m.actions.makeScreenCurrent(center)
+  expect(m.actions.command(center, "@matomezu/base:tool-picker")).toBe(true)
+  m.setPluginState("@matomezu/control-center:content-area", center, "@matomezu/control-center:library-area")
+  // 書庫を出すと、開いていた道具のアイコンも閉じる
+  expect(m.state.getState().picker).toBeNull()
   expect(m.actions.command(center, "@matomezu/base:tool-picker")).toBe(false)
   expect(m.actions.command(center, "@matomezu/base:tool-next")).toBe(false)
 })

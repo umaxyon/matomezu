@@ -92,6 +92,8 @@ export {
   type StateRead,
 } from "../core/def/plugin-state"
 export type { PresentationDef } from "../core/def/presentation"
+// スクリーンの定義の toolsOn が、レコードで問わずにコントロールセンターで問うときの答え
+export { TOOLS_ON_CONTROL_CENTER } from "../core/def/screen-def"
 export { NOT_SET, type SettingDef } from "../core/def/setting"
 export type { SkinDef } from "../core/def/skin"
 export type { SubjectDef } from "../core/def/subject"

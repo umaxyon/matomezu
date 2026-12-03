@@ -10,7 +10,7 @@ import {
   useRecordReader,
   useShownBook,
 } from "../../../../plugin-api/ui"
-import { EmojiText, NO_RECORD_PARENT, RecordOpenButton, useAnchorRef } from "../../../base/ui"
+import { EmojiText, NO_RECORD_PARENT, NOT_IN_BOX, RecordOpenButton, useAnchorRef } from "../../../base/ui"
 import { kit } from "../kit"
 import { notesReadsOf, type ReleaseNoteLine, releaseNoteDaysOf } from "../lines"
 import { TicketStubIcon } from "../type-icon"
@@ -60,7 +60,7 @@ export function ReleaseNotesView() {
 function Line({ line }: { line: ReleaseNoteLine }) {
   const anchor = useAnchorRef()
   return (
-    <li ref={anchor(line.id, { subject: line.record.subject, id: line.record.id })}>
+    <li ref={anchor(line.id, { subject: line.record.subject, id: line.record.id }, { inBox: NOT_IN_BOX })}>
       <RecordOpenButton
         to={{ kind: line.record.subject, id: line.record.id, of: NO_RECORD_PARENT }}
         className={styles.line}
