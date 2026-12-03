@@ -80,8 +80,10 @@ type MessageSent struct {
 	OK       bool   `json:"ok"`
 	Queued   bool   `json:"queued,omitempty"`
 	Delivers string `json:"delivers,omitempty"` // 受けたとき: aiwire.DeliversNow・aiwire.DeliversNextCall・aiwire.DeliversUnknown
-	Reason   string `json:"reason,omitempty"`
-	Detail   string `json:"detail,omitempty"`
+	// Alive は、受けたときに、送り先の AI が生きていたか（roomAlive・roomLapsed。ほかのホストが答えなければ roomUnknown。list_workrooms の alive と同じ）
+	Alive  string `json:"alive,omitempty"`
+	Reason string `json:"reason,omitempty"`
+	Detail string `json:"detail,omitempty"`
 	// Result は、返事を受けたレシーバーの結果（返事のときだけ）
 	Result json.RawMessage `json:"result,omitempty"`
 }
@@ -96,7 +98,11 @@ func (h *Hub) deliversTo(id string) string {
 
 // queuedFor は、参加者 id への AI 間メッセージを受けた答え（h.mu を持って呼ぶ）
 func (h *Hub) queuedFor(id string) MessageSent {
-	return MessageSent{OK: true, Queued: true, Delivers: h.deliversTo(id)}
+	alive := roomLapsed
+	if ok, err := h.engine.ParticipantAlive(h.settings, h.participantNotes[id].Called, h.wakeStateLocked(id, time.Now()), time.Now()); err == nil && ok {
+		alive = roomAlive
+	}
+	return MessageSent{OK: true, Queued: true, Delivers: h.deliversTo(id), Alive: alive}
 }
 
 // seenEnvelopesMax は、重なりを見分けるために覚えておく封筒の id の数

@@ -91,7 +91,7 @@ func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	noticeOf(t, as.URL, s1)
 	s2 := joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
-	if sent := sendTo(t, as.URL, s1, lb, "s2", "向こうへ"); !sent.OK {
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "向こうへ"); !sent.OK || sent.Alive != roomAlive && sent.Alive != roomLapsed {
 		t.Fatalf("sent = %+v", sent)
 	}
 	waitFor(t, "B queued it", func() bool {
@@ -107,5 +107,26 @@ func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	})
 	if !strings.Contains(got, `your message to AI "s2" on host "`+lb+`" was dropped`) || !strings.Contains(got, "向こうへ") {
 		t.Fatalf("s1 was told %q", got)
+	}
+}
+
+// send_message の答えは、受けたときに送り先の AI が生きていたかを添える（list_workrooms の alive と同じ）。ほかのホストへ送った物は、そのホストが答える
+func TestTheAnswerSaysWhetherTheRecipientIsAlive(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	to := joinedIn(t, s.URL, "LT", "200", "ST", "ひよこ")
+	sender := joinedIn(t, s.URL, "LS", "300", "SS", "すずめ")
+	hub.mu.Lock()
+	n := hub.participantNotes[to]
+	n.Called = ""
+	hub.participantNotes[to] = n
+	hub.mu.Unlock()
+	if sent, _ := sendMessage(t, s.URL, sender, "ひよこ", "眠っている?"); !sent.OK || sent.Alive != roomLapsed {
+		t.Fatalf("lapsed: %+v", sent)
+	}
+	line := hub.OpenWakesWith("200", "", "ST", WakeLimits{})
+	defer hub.CloseWakes(line)
+	if sent, _ := sendMessage(t, s.URL, sender, "ひよこ", "起きている?"); !sent.OK || sent.Alive != roomAlive {
+		t.Fatalf("alive: %+v", sent)
 	}
 }
