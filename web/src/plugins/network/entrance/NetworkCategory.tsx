@@ -20,6 +20,7 @@ import {
   NO_HOST_STATUS,
   NO_PORT,
   NO_WSL_PROXY,
+  NOT_BLOCKED,
   SettingRow,
   Switch,
   TextAround,
@@ -49,6 +50,7 @@ export function NetworkCategory() {
   const lanParts = (
     <>
       <WslProxyNote status={got} />
+      <MacFirewallNote status={got} />
       <FirewallSetting
         status={got}
         connect={on}
@@ -118,6 +120,25 @@ export function NetworkCategory() {
 // 取り消しを頼んでいる間は、待ち受けアドレスを出さない（もう受けないので、コピーさせない）。
 // 様子は、入にしている入口（connect はホストどうし、screen は画面）のポートのうち一番悪い物（効かない・許可していない・許可している の順）。どれかが許可されていなければ、許可を押し直せる
 type FirewallAsking = "allow" | "deny" | "none"
+
+// Mac のファイアウォールが matomezu を止めているとはっきり読めた間だけ、それと、システム設定での直し方を出す（切り替えは置かない。OS がコマンドからの書き換えを受け付けないため）
+function MacFirewallNote({ status }: { status: HostEntrance }) {
+  const t = useMessages(kit)
+  if (status.macFirewall === NOT_BLOCKED) return null
+  const fix =
+    status.macFirewall === "block-all"
+      ? t("In System Settings > Network > Firewall > Options, turn off Block all incoming connections")
+      : t("In System Settings > Network > Firewall > Options, set matomezu to Allow incoming connections")
+  return (
+    <div className={styles.rows}>
+      <SettingRow label={t("Firewall setting")} help={fix}>
+        <p className={styles.danger}>
+          {t("The macOS firewall stops connections to matomezu. Other hosts cannot reach it")}
+        </p>
+      </SettingRow>
+    </div>
+  )
+}
 
 function FirewallSetting({
   status,

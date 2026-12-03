@@ -469,6 +469,7 @@ test("matomezu/ui が出す名前", () => {
     "MultiChoices",
     "NOT_ASKED",
     "NOT_AWAY",
+    "NOT_BLOCKED",
     "NOT_CHECKED",
     "NOT_COMPOSING",
     "NOT_DRAGGING",

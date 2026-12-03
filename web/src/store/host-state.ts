@@ -14,6 +14,7 @@ export interface UpdateStatus {
 // open は入口が開いているか（port と、待ち受けアドレスの番地 addrs）、wsl は WSL で動いているか、failed は開こうとして開けなかったときの理由、
 // wslProxy は WSLプロキシの様子と wslProxyAddrs はその待ち受けアドレスの番地（NAT の WSL で入口が開いているときだけ）、
 // firewall は Windows のファイアウォールの規則の様子（Windows で直に動き、つなぐが入のときだけ。許可している間だけ入口を開く）、
+// macFirewall は Mac のファイアウォールが matomezu を止めている様子（止めているとはっきり読めて、LAN で待つ物が要る間だけ。blocked は matomezu の行が止めている、block-all はすべてブロック）、
 // connect は入口がどちらの「ほかのホストとつなぐ」に合わせ終えたか（無ければ切）
 // （port-in-use は覚えたポート port がほかに使われていた、listen はそのほか。覚えたポートは取り直さない。足してもらったファイアウォールの規則や相手が覚えた番号を壊さないため）
 export interface HostStatus {
@@ -28,6 +29,7 @@ export interface HostStatus {
   wslProxy?: WslProxyState
   wslProxyAddrs?: readonly string[]
   firewall?: FirewallState
+  macFirewall?: "blocked" | "block-all"
   connect?: boolean
   screen?: LanScreenStatus
 }
