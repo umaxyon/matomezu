@@ -5,6 +5,7 @@ import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
 import { noteText, tellStand } from "./helpers/note"
+import { countDrags, dragSelect } from "./helpers/text-drag"
 import { switchTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
@@ -47,19 +48,6 @@ async function wordEnds(page: Page, word: string) {
     throw new Error(`no ${word}`)
   }, word)
   return { from: { x: box.x + at.left + 1, y: box.y + at.y }, to: { x: box.x + at.right - 1, y: box.y + at.y } }
-}
-
-// 字を選ぶドラッグ（Playwright の mouse は、ボタンを押したまま動かすと、どの枠でもスクリプトを動かして待つ。スクリプトの動かない枠では止まるので、CDP で送る）
-async function dragSelect(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  const cdp = await page.context().newCDPSession(page)
-  const send = (type: "mouseMoved" | "mousePressed" | "mouseReleased", at: { x: number; y: number }, buttons: number) =>
-    cdp.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", buttons, clickCount: 1 })
-  await send("mouseMoved", from, 0)
-  await send("mousePressed", from, 1)
-  for (let i = 1; i <= 5; i++)
-    await send("mouseMoved", { x: from.x + ((to.x - from.x) * i) / 5, y: from.y + ((to.y - from.y) * i) / 5 }, 1)
-  await send("mouseReleased", to, 0)
-  await cdp.detach()
 }
 
 test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。スクリプトは動かず、外の画像も、同じオリジンの CSS と字も読まない", async ({
@@ -183,15 +171,29 @@ test("枠の中のリンクを引いても、HTML のドラッグを始めない
   const link = frameOf(page).getByRole("link", { name: "外へ" })
   await expect(link).toBeVisible()
   const from = (await link.boundingBox())!
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send("Input.setInterceptDrags", { enabled: true })
-  let dragged = 0
-  cdp.on("Input.dragIntercepted", () => {
-    dragged++
-  })
+  const dragged = await countDrags(page)
   const at = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
   await dragSelect(page, at, { x: at.x + 60, y: at.y + 60 })
   await afterFrames(page)
-  expect(dragged).toBe(0)
-  await cdp.detach()
+  expect(await dragged()).toBe(0)
+})
+
+test("枠の中で選んだ字を引いても、HTML のドラッグを始めず、押した所から字を選び直す", { tag: "@chromium" }, async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  const { from, to } = await wordEnds(page, "会議を")
+  await dragSelect(page, from, to)
+  const selected = () =>
+    page
+      .locator("iframe[title='説明']")
+      .evaluate((frame: HTMLIFrameElement) => String(frame.contentDocument!.getSelection()))
+  await expect.poll(selected).toBe("会議を")
+  const dragged = await countDrags(page)
+  const again = await wordEnds(page, "議を")
+  await dragSelect(page, again.from, again.to)
+  await afterFrames(page)
+  expect(await dragged()).toBe(0)
+  await expect.poll(selected).toBe("議を")
 })

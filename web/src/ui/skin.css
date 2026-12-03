@@ -2,6 +2,10 @@
 * {
   box-sizing: border-box;
 }
+/* リンク・画像を引いても HTML のドラッグを始めない（ドラッグはポインタのイベントで作る） */
+* {
+  -webkit-user-drag: none;
+}
 html,
 body,
 #root {
