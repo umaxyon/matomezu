@@ -89,6 +89,7 @@ test("items とビューが描く物（aiDrawn）を両方持つタイプの目�
   const drawing = CORE_CATALOG.pageTypes.get("@matomezu/drawing:drawing")
   if (!drawing) throw new Error("no drawing type")
   const aiDrawn = {
+    aiDescription: "d",
     readsOf: () => [],
     drawnOf: () => ({ all: ["全部"], outline: ["目次"], items: new Map([["d1", "1 つ"]]) }),
   }
