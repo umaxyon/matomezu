@@ -60,7 +60,7 @@ export function ReleaseNotesView() {
 function Line({ line }: { line: ReleaseNoteLine }) {
   const anchor = useAnchorRef()
   return (
-    <li ref={anchor(line.id)}>
+    <li ref={anchor(line.id, { subject: line.record.subject, id: line.record.id })}>
       <RecordOpenButton
         to={{ kind: line.record.subject, id: line.record.id, of: NO_RECORD_PARENT }}
         className={styles.line}
