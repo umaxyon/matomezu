@@ -9,7 +9,7 @@ import { type WorkRecordName, workRecordNameOf } from "../participant/activity"
 import { TICKETS_HISTORY } from "./backyards"
 import { type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./library-rows"
 import { backyardBooksOf } from "./moves"
-import { NO_DESKS } from "./workdesk-rows"
+import { NOTHING_SHOWN } from "./shown-rows"
 
 // 作業履歴の見つかった行 1 つ: 行 row（ブック・バインダ・ページ）と、その作業のレコードの名前 work と、押したときに開く行 opens
 // （ページの行とブックの行はその行、バインダの行は中の最初のページ。ページの無いバインダはそのバインダ）
@@ -42,8 +42,8 @@ export function workHistoryFoundOf(
     const bookRow = bookRowOf(library, book, naming)
     if (bookRow === undefined) continue
     if (has(work.label) || has(work.name)) found.push({ row: bookRow, work, opens: bookRow })
-    for (const row of rowsIn(library, book, naming, NO_DESKS)) {
-      const inside = row.kind === "binder" ? rowsIn(library, row.id, naming, NO_DESKS) : []
+    for (const row of rowsIn(library, book, naming, NOTHING_SHOWN)) {
+      const inside = row.kind === "binder" ? rowsIn(library, row.id, naming, NOTHING_SHOWN) : []
       if (has(row.title)) found.push({ row, work, opens: inside[0] ?? row })
       for (const page of inside) if (has(page.title)) found.push({ row: page, work, opens: page })
     }

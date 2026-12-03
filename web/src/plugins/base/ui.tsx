@@ -255,6 +255,7 @@ export {
   WorkerBookPages,
   type WorkroomActions,
 } from "./participant/ui"
+export { useClipPasteAt } from "./place/ui"
 export {
   NOT_MEASURED,
   type PrintMeasured,
@@ -266,6 +267,7 @@ export {
   defineRecordOpener,
   NO_RECORD_PARENT,
   RECORD_OPENERS,
+  RecordOpenButton,
   type RecordOpened,
   type RecordRef,
   useBookWork,

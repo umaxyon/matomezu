@@ -137,7 +137,9 @@ describe("UI マッピング", () => {
       "E213 layout no-stages: context menu @matomezu/base:binder-context is not opened by any placed widget or book view",
       "E213 layout no-stages: context menu @matomezu/base:reference-context is not opened by any placed widget or book view",
       "E213 layout no-stages: context menu @matomezu/base:page-list-context is not opened by any placed widget or book view",
+      "E213 layout no-stages: context menu @matomezu/slide:slide-context is not opened by any placed widget or book view",
       "E213 layout no-stages: context menu @matomezu/slide:item-context is not opened by any placed widget or book view",
+      "E213 layout no-stages: context menu @matomezu/taskboard:ticket-context is not opened by any placed widget or book view",
     ])
     // 中身を書かなければ、ステージの無い画面にできる
     const bare = defineLayout({ id: "bare", slots: { root: ["@matomezu/base:dialog-host"] }, menus: {} })

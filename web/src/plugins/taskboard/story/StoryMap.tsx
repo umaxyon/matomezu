@@ -21,6 +21,7 @@ import {
 import { FitIcon, MinusIcon, PlusIcon } from "../icons"
 import { kit } from "../kit"
 import type { Project } from "../project"
+import { ReleaseNotesButton } from "../release-notes/ReleaseNotesButton"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
 import {
@@ -364,6 +365,7 @@ export function StoryMap({
             {t("Story")}
           </button>
         ) : null}
+        <ReleaseNotesButton project={project.id} className={styles.footerButton} />
         <span className={styles.spacer} />
         <IconButton small label={t("Zoom out")} disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(z => zoomed(z, -1))}>
           <MinusIcon />

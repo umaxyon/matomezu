@@ -3,7 +3,7 @@
 // 落とした所に置く（大きさはスクラップトレイから置くのと同じく、紙の半分に収める）。どこに置くかは、落とされたビュー（紙・slide のレイヤー）が決める。
 // ファイルが何枚でも、1 枚ずつ作って、落とした所から右へ並べて置く
 
-import { type DragEvent, useEffect, useRef } from "react"
+import type { DragEvent } from "react"
 import type { CommandId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import type { ItemPage } from "../../../core/placed"
@@ -14,6 +14,7 @@ import { useActions, useFilePaste, usePage } from "../../../ui/view-hooks"
 import { NO_ASSET, useFileAsset, usePageFromAsset } from "../assets/file-asset"
 import { kit } from "../kit"
 import { paperSize } from "../place/grow"
+import { useLastPointer } from "../place/pointer-paste"
 import { useCanPlace } from "../toolbox/use-can-place"
 import { useScrapFrame } from "./frame"
 import { type Scrap, scrapSize, scrapToPlace, wholeScrapOf } from "./scrap"
@@ -63,16 +64,10 @@ export function useFilePasteAt(
   place: (drop: FileDrop) => void,
 ): void {
   const files = useFilePlace(place)
-  const last = useRef<{ clientX: number; clientY: number } | null>(null)
-  useEffect(() => {
-    const move = (e: PointerEvent) => {
-      last.current = { clientX: e.clientX, clientY: e.clientY }
-    }
-    document.addEventListener("pointermove", move, { capture: true })
-    return () => document.removeEventListener("pointermove", move, { capture: true })
-  }, [])
+  const pointer = useLastPointer()
   useFilePaste(command, pasted => {
-    if (files.ready) files.placeFiles(pasted, last.current ? atOf(last.current) : NO_PAPER)
+    const p = pointer()
+    if (files.ready) files.placeFiles(pasted, p ? atOf(p) : NO_PAPER)
   })
 }
 

@@ -113,6 +113,7 @@ import {
   PAGE_CREATE,
   PAGE_CREATE_OVER,
   SHOW_UNREADABLE_FOLDER,
+  SHOWN_UNDER_CHECK,
   TICKETS_HISTORY,
   TRASH_EMPTY,
   UNREADABLE_NOTICE_CLOSED,
@@ -193,6 +194,7 @@ import {
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
+  AI_DRAWN_CHECK,
   AI_WRITTEN,
   BINDER_DELETE,
   BINDER_DELETE_DIALOG,
@@ -403,7 +405,12 @@ export {
   parseHtml,
   visibleTextOf,
 } from "./html"
-export { MY_WORKDESK } from "./library"
+export {
+  type BackyardBookEdit,
+  MY_WORKDESK,
+  shownBackyardsOf,
+  withBackyardBook,
+} from "./library"
 export { PAPER_IDS } from "./looks"
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
@@ -437,10 +444,14 @@ export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
 export {
   AI_WRITTEN,
+  type AiDrawn,
+  type AiDrawnDef,
   addPageIn,
+  aiDrawnOfPage,
   CANNOT_WRITE,
   type NewPageArgs,
   type NewPageResult,
+  NO_AI_DRAWN,
   type NotWritten,
   occursOnce,
   type PageFieldsWay,
@@ -452,6 +463,7 @@ export {
   AFTER_SWITCH,
   type AfterSwitch,
   adminWorkroom,
+  adminWorkroomIn,
   aiUiText,
   type ContextGauge,
   type ContextScale,
@@ -803,6 +815,8 @@ export const BASE = defineBuiltin(
       THEME_TEXT_COLORS_CHECK,
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
+      SHOWN_UNDER_CHECK,
+      AI_DRAWN_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],

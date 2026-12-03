@@ -6,7 +6,7 @@ import { NO_RECORD } from "../../../plugin-api"
 import { useRecord, useRecords, useSetPluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
-import { PROJECT_BOARD_SHOWN } from "../story/shown"
+import { boardShowsTicketOf, PROJECT_BOARD_SHOWN, withShownBoard } from "../story/shown"
 import { TICKET } from "../ticket"
 import { useShowProjectsArea } from "../useShowProjectsArea"
 import { CARD_VISIT, SHOWN_BOARD } from "."
@@ -33,11 +33,9 @@ export function useBoardVisit(workroom: string, ticket: string, project: string)
     can: canVisit(shown, project, settings.canChange),
     visit: () => {
       showProjectsArea()
-      updateShownBoards(now => {
-        const shown = now[project]
-        if (shown?.kind === "project" || (shown?.kind === "story" && shown.story === story)) return now
-        return { ...now, [project]: PROJECT_BOARD_SHOWN }
-      })
+      updateShownBoards(now =>
+        boardShowsTicketOf(now[project], story) ? now : withShownBoard(now, project, PROJECT_BOARD_SHOWN),
+      )
       setVisit({ seq: Date.now(), ticket, workroom, phase: "seeking" })
     },
   }

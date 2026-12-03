@@ -16,7 +16,7 @@ import { EmojiText } from "../text/EmojiText"
 import { OneLineText } from "../text/OneLineText"
 import { FolderIcon } from "../utils/folder-icons"
 import { STAGE_SLOTS } from "../workspace/ui"
-import { useNameOf, useWorkdesks } from "./hooks"
+import { useLibraryShown, useNameOf } from "./hooks"
 import { entryPlaceOf, folderTitleOf, NO_LIBRARY_PLACE } from "./open-target"
 import styles from "./PagePlace.module.css"
 import { LIBRARY_PLACE_OPEN } from "./screen"
@@ -34,16 +34,16 @@ export function useOpenedPlace() {
   const tabbed = book !== NO_BOOK || binder !== NO_OUTSIDE_BINDER
   const catalog = useCatalog().core
   const nameOf = useNameOf()
-  const desks = useWorkdesks()
+  const shown = useLibraryShown()
   const open = useCommand(LIBRARY_PLACE_OPEN.id, entry === undefined ? undefined : { entry })
   const path = useMatomezuState(
     useShallow(s => {
-      const place = entry === undefined ? NO_LIBRARY_PLACE : entryPlaceOf(s.folders, entry, () => desks)
+      const place = entry === undefined ? NO_LIBRARY_PLACE : entryPlaceOf(s.folders, entry, () => shown)
       return place === NO_LIBRARY_PLACE ? NO_PATH : place.path
     }),
   )
   const titles = useMatomezuState(
-    useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), desks))),
+    useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), shown))),
   )
   if (entry === undefined || path.length === 0 || !open.shown) return undefined
   const place = path.map((id, i) => ({ id, title: titles[i] ?? "" }))

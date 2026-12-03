@@ -1,5 +1,6 @@
 // 書庫: ブックとフォルダの並び（エントリ）を作る・動かす・ゴミ箱へ入れるアクション、書庫のスクリーン、コマンドとキー、プラグイン状態、システムフォルダ
 
+export { type BackyardBookEdit, withBackyardBook } from "./backyard-book"
 export { TICKETS_HISTORY } from "./backyards"
 export {
   LIBRARY_BOOK_NEW,
@@ -58,6 +59,7 @@ export {
 } from "./screen"
 export { LIBRARY_SCREEN_KEY_SCOPE, LIBRARY_SCREEN_KEYS } from "./screen-keys"
 export { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
+export { SHOWN_UNDER_CHECK, shownBackyardsOf } from "./shown-under"
 export {
   LIBRARY_APPEARANCE,
   LIBRARY_CHOOSING,

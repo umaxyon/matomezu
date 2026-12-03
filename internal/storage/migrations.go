@@ -270,6 +270,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ストーリーからプロンプト（prompt）を外す（Go の移し替え。migrate_story_prompt.go）
 	`SELECT 1;`,
+	// ticket-complete で完了したチケット（完了のレーンにあり、完了の行を持つ物）を、リリースノートの未記入にする（Go の移し替え。migrate_release_note.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -308,6 +310,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	55: addStoryPrefix,
 	56: addStoryMapPlaces,
 	57: dropStoryPrompt,
+	58: addReleaseNotePending,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

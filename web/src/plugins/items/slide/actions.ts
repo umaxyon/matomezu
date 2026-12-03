@@ -29,13 +29,13 @@ const withSlide = (page: ItemPage, next: readonly Shape[]): ItemPage => ({
 })
 
 // 形が、そのアイテムの定義の形（項目・最小の大きさ）に合うか
-function fits(catalog: CoreCatalog, shape: Shape): boolean {
+export function fits(catalog: CoreCatalog, shape: Shape): boolean {
   const def = catalog.items.get(shape.item)
   return def?.kind === "shape" && shapeSchema(def).safeParse(shape).success
 }
 
 // アイテム item を、ページ page のタイプが slide に置けるか
-const placeableOn = (catalog: CoreCatalog, page: ItemPage, item: string): boolean =>
+export const placeableOn = (catalog: CoreCatalog, page: ItemPage, item: string): boolean =>
   pageType(catalog, page.type).slide?.allowed.includes(item) ?? false
 
 const round = (n: number): number => Math.round(n * 100) / 100

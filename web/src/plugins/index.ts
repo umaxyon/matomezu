@@ -18,6 +18,7 @@ import { HTML_PLUGIN } from "./page-types/html"
 import { IMAGE_PLUGIN } from "./page-types/image"
 import { MARKDOWN_PLUGIN } from "./page-types/markdown"
 import { QUESTION_PLUGIN } from "./page-types/question"
+import { RELEASE_NOTES_PLUGIN } from "./page-types/release-notes"
 import { SLIDE_PAGE_PLUGIN } from "./page-types/slide-page"
 import { TREE_PLUGIN } from "./page-types/tree"
 import { PAPER_PLUGIN } from "./paper"
@@ -44,6 +45,7 @@ export const BUILTIN = [
   QUESTION_PLUGIN,
   SLIDE_PAGE_PLUGIN,
   IMAGE_PLUGIN,
+  RELEASE_NOTES_PLUGIN,
   TASKBOARD_PLUGIN,
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,

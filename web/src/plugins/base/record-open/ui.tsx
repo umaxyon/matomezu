@@ -48,5 +48,6 @@ export {
   type RecordRef,
   useRecordOpener,
 } from "./hooks"
+export { RecordOpenButton } from "./RecordOpenButton"
 export { RECORD_OPENERS } from "./slots"
 export { useBookWork, WorkRecordLink } from "./WorkRecordLink"

@@ -18,11 +18,31 @@ func (e *Engine) AIPagePlaced(page json.RawMessage) (out json.RawMessage, err er
 	return json.RawMessage(e.pagePlaced(string(page))), nil
 }
 
+// PageWhere は、AI に見せるページの在る所: ページを持つブックの id（ブックの外のページなら空）と、そのブックが直に在るバックヤードの行（無ければ空）と、レコードを引く口。
+// バックヤードに直に在るブックのページの、ビューが描く物（drawn。リリースノートの行など）を、エンジンがバックヤードの行の workKey とレコードから引くのに使う
+type PageWhere struct {
+	Book      string
+	Backyards []json.RawMessage
+	Src       Source
+}
+
+// withWhere は、在る所 at の読み口を置き、バックヤードの行を JSON にして f を呼ぶ（e.mu を持って呼ぶ）
+func (e *Engine) withWhere(at PageWhere, f func(backyards string) string) (string, error) {
+	rows, err := json.Marshal(append([]json.RawMessage{}, at.Backyards...))
+	if err != nil {
+		return "", err
+	}
+	e.source = at.Src
+	defer func() { e.source = nil }()
+	return f(string(rows)), nil
+}
+
 // AIPage は、AI に見せるページ（read_page の page）を返す。背景を持つタイプのページは、背景の形（slide）の図形の情報を見せず、背景の文字だけを background に入れる。
-// ほかのページと、読めないページは、渡したまま返す
-func (e *Engine) AIPage(page json.RawMessage) (out json.RawMessage, err error) {
+// 在る所 at のブックがバックヤードに直に在り、タイプがビューの描く物を答えれば、それを drawn に置く。ほかのページと、読めないページは、渡したまま返す
+func (e *Engine) AIPage(page json.RawMessage, at PageWhere) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
-	return json.RawMessage(e.aiPage(string(page))), nil
+	shown, err := e.withWhere(at, func(backyards string) string { return e.aiPage(string(page), at.Book, backyards) })
+	return json.RawMessage(shown), err
 }
 
 // WarningLines は、窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする。
@@ -71,20 +91,26 @@ func (e *Engine) VisitorShown(rows []json.RawMessage) (shown VisitorShown, err e
 	return shown, err
 }
 
-// AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）
-func (e *Engine) AIPageOutline(page json.RawMessage) (out json.RawMessage, err error) {
+// AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）。
+// ビューが描く物があれば、drawn をその目次にする
+func (e *Engine) AIPageOutline(page json.RawMessage, at PageWhere) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
-	return json.RawMessage(e.pageOutline(string(page))), nil
+	shown, err := e.withWhere(at, func(backyards string) string { return e.pageOutline(string(page), at.Book, backyards) })
+	return json.RawMessage(shown), err
 }
 
-// AIItem は、ページ（JSON）の中の、どの深さの形も、つなぐものも、id で探した物（item）と、その物と子の形の id の全部（ids）。無ければ found が偽（core の探し方で探す）
-func (e *Engine) AIItem(page json.RawMessage, id string) (item json.RawMessage, ids []string, found bool, err error) {
+// AIItem は、ページ（JSON）の中の、どの深さの形も、つなぐものも、id で探した物（item）と、その物と子の形の id の全部（ids）。ビューが描く物の id なら、その 1 つ。無ければ found が偽（core の探し方で探す）
+func (e *Engine) AIItem(page json.RawMessage, id string, at PageWhere) (item json.RawMessage, ids []string, found bool, err error) {
 	defer e.lock(&err)()
 	var got *struct {
 		Item json.RawMessage `json:"item"`
 		IDs  []string        `json:"ids"`
 	}
-	if err := json.Unmarshal([]byte(e.item(string(page), id)), &got); err != nil {
+	answer, err := e.withWhere(at, func(backyards string) string { return e.item(string(page), id, at.Book, backyards) })
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if err := json.Unmarshal([]byte(answer), &got); err != nil {
 		return nil, nil, false, err
 	}
 	if got == nil {

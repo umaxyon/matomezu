@@ -24,10 +24,10 @@ export const STORY_MAP_SHOWN = { kind: "map" } as const
 export const PROJECT_BOARD_SHOWN = { kind: "project" } as const
 export type ShownBoard = typeof STORY_MAP_SHOWN | typeof PROJECT_BOARD_SHOWN | { kind: "story"; story: string }
 
-// 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボードとストーリーのボードは同じ段（バッジの左の区画を分け合う）、ストーリーの地図はその下
-const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, story: 0, map: 1 }
+// 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボード・ストーリーのボード・ストーリーの地図の順
+const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, story: 1, map: 2 }
 
-// from から to に替えるとき、to がどちらから入ってくるか（同じ段の間は滑らせない）
+// from から to に替えるとき、to がどちらから入ってくるか（同じ段の間〈ストーリーのボードどうし〉は滑らせない）
 export type SlideFrom = "above" | "below" | "none"
 export function slideFrom(from: ShownBoard, to: ShownBoard): SlideFrom {
   const d = BOARD_ROWS[to.kind] - BOARD_ROWS[from.kind]
@@ -43,6 +43,30 @@ export function shownBoardOf(remembered: ShownBoard | undefined, stories: readon
   if (remembered.kind === "story" && !stories.some(s => s.id === remembered.story)) return STORY_MAP_SHOWN
   return remembered
 }
+
+// プロジェクトごとの見せている物 now の、プロジェクト project を board にした物
+export const withShownBoard = (
+  now: Readonly<Record<string, ShownBoard>>,
+  project: string,
+  board: ShownBoard,
+): Readonly<Record<string, ShownBoard>> => ({ ...now, [project]: board })
+
+// 見せている物 shown（覚えていなければ undefined）に、ストーリー story のチケット（ストーリー無しは undefined）のカードが並ぶか
+export const boardShowsTicketOf = (shown: ShownBoard | undefined, story: string | undefined): boolean =>
+  shown?.kind === "project" || (shown?.kind === "story" && shown.story === story)
+
+// チケット ticket のストーリーのボード（ストーリー無し・無いストーリー・ほかのプロジェクトのストーリーは undefined。stories はプロジェクトのストーリー）
+export function storyBoardOf(
+  ticket: { project: string; story?: string | undefined },
+  stories: readonly Story[],
+): ShownBoard | undefined {
+  const story = storyOf(ticket, stories)
+  return story === undefined ? undefined : { kind: "story", story: story.id }
+}
+
+// チケットの右クリックで替える先 to（無ければ undefined）を、今見せている物 shown と比べて、替えられる物だけにする（もう見せている物は undefined）
+export const switchedBoard = (to: ShownBoard | undefined, shown: ShownBoard): ShownBoard | undefined =>
+  to === undefined || shownKey(to) === shownKey(shown) ? undefined : to
 
 // ボード shown（ストーリーの地図でない物）に並べるチケット
 export function ticketsOfBoard<T extends { story?: string | undefined }>(
