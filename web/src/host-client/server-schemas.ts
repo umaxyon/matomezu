@@ -214,7 +214,7 @@ export const DataSchema = z.object({
   folders: z.array(z.object({ id: z.string(), folder: z.unknown(), version: z.number().int() })),
   settings: z.unknown(),
   annotations: z.record(z.string(), z.unknown()).optional(),
-  recordAnnotations: z.unknown().optional(), // アノテーションの有るレコードの全部（[{subject, id, annotations}]。ビジターの窓には無い）
+  recordAnnotations: z.unknown().optional(), // アノテーションの有るレコードの全部（[{subject, id, annotations}]。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）
   records: z.unknown().optional(),
   counters: z.unknown().optional(),
   plugins: z

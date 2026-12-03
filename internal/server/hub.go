@@ -17,9 +17,9 @@ package server
 //	          client と seq は頼んだ窓とその番号（窓の外からなら空）。by は頼んだ物（"ai"・"window"・常駐が自分で行ったなら "host"）、act は 1 回の Perform の印、actions は行ったアクションの id の並び。
 //	          settings は変わったときだけ、新しい設定。annotations はアノテーションが変わったページの id → 新しい並び（空の並びなら全部無くなった）。
 //	          records は変えたレコード（郵便も。records.go）、counters は進めた番号の区切り（種類 → 区切り → 次の番号。進めたときだけ）。window は最後にフォーカスされた窓（無ければ空）。
-//	          recordAnnotations はアノテーションが変わったレコードの新しい並び（[{"subject", "id", "annotations"}]。空の並びなら全部無くなった。変わったときだけ。ビジターの窓には無い）
+//	          recordAnnotations はアノテーションが変わったレコードの新しい並び（[{"subject", "id", "annotations"}]。空の並びなら全部無くなった。変わったときだけ。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）
 //	annotations {"page", "annotations"} Perform の外でページのアノテーションが変わった（並びが空なら全部無くなった）
-//	record-annotations {"recordAnnotations"} Perform の外でレコードのアノテーションが変わった（changed の recordAnnotations と同じ形。利用者の窓だけ）
+//	record-annotations {"recordAnnotations"} Perform の外でレコードのアノテーションが変わった（changed の recordAnnotations と同じ形。ビジターの窓にも同じく絞って）
 //	ack       {"seq", "ok", "reason", "results"?, "library"?, "kind"?, "permission"?} 送った窓にだけ（results は行えたときの、アクションごとの結果。バルクの順。library は行えたときの、changed と同じ書庫の前と後。
 //	          kind と permission は断ったときの、断りの種類と止めた認可ステップ）。そのアクションバルクを行い終えた（断ったなら ok が false）。そのバルクの changed のあとに届く
 //	show      {"book", "page", "stage", "split"} 最後にフォーカスされた窓にだけ。そのブックを出す（Show）

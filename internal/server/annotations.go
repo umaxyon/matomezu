@@ -102,16 +102,20 @@ func (h *Hub) sweepRecordNotes(keep func(key storage.RecordKey, body json.RawMes
 	return nil
 }
 
-// broadcastRecordNotes は、アノテーションが変わったレコードの新しい並び changed を、利用者の窓だけに知らせる（ビジターの窓には送らない。h.mu を持って呼ぶ）
+// broadcastRecordNotes は、アノテーションが変わったレコードの新しい並び changed を、全部のつながりに知らせる
+// （ビジターの窓には、見せる種類のレコードの、見せる種類の物だけ。h.mu を持って呼ぶ）
 func (h *Hub) broadcastRecordNotes(changed []engine.RecordAnnotations) {
+	shown, _ := h.visitorRecordNotes(changed).([]engine.RecordAnnotations)
 	for cid, c := range h.conns {
 		if _, window := h.clients[cid]; window {
 			h.send(c, "record-annotations", map[string]any{"recordAnnotations": changed})
+		} else if len(shown) > 0 {
+			h.send(c, "record-annotations", map[string]any{"recordAnnotations": shown})
 		}
 	}
 }
 
-// RecordNotes は、アノテーションの有るレコードの全部（窓が読む。ビジターの窓には渡さない）
+// RecordNotes は、アノテーションの有るレコードの全部（窓が読む。ビジターの窓には VisitorData が見せる物だけにする）
 func (h *Hub) RecordNotes() []engine.RecordAnnotations {
 	h.mu.Lock()
 	defer h.mu.Unlock()
