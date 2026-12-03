@@ -117,9 +117,17 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 			n.Host, n.HostSpace = p.Host, p.Space
 		}
 		if says.SessionPid != "" {
+			if says.SessionPid != n.SessionPid || says.SessionPidSpace != n.SessionPidSpace {
+				n.Ended = false // 新しいプロセスを名乗った（会話を開き直した）
+			}
 			n.SessionPid, n.SessionPidSpace = says.SessionPid, says.SessionPidSpace
 		}
 		h.participantNotes[id] = n
+		// 呼ばれたので、切れた通り道で生きていないとはしない（時刻で決める）
+		if _, lost := h.wakeLostAt[id]; lost {
+			delete(h.wakeLostAt, id)
+			h.noteWakesLocked()
+		}
 		announceCall := now.Sub(before) >= callsAnnounceGap
 		if announceCall {
 			h.broadcast("participant-calls", map[string]any{"participant": id, "at": n.Called})

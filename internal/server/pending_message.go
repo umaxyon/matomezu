@@ -201,10 +201,10 @@ func (h *Hub) settlePendingHeld(gone []pendingMessage, approved bool) {
 	for _, p := range gone {
 		delete(h.rallies, p.rally)
 		if approved {
-			h.enqueueWake(wakeItem{participant: p.Receiver, kind: wakeMessageApproved, line: approvedLine(p), asUser: true})
+			h.enqueueWake(wakeItem{participant: p.Receiver, kind: wakeMessageApproved, line: approvedLine(p), asUser: true, envelope: p.ID})
 			continue
 		}
-		h.enqueueWake(wakeItem{participant: p.Receiver, kind: wakeMessageCancelled, line: cancelledReceiverLine(p)})
+		h.enqueueWake(wakeItem{participant: p.Receiver, kind: wakeMessageCancelled, line: cancelledReceiverLine(p), envelope: p.ID})
 		// 封筒は、常駐の鍵を放したところで運ぶ（ほかのホストの答えを、鍵を持ったまま待たない）
 		go h.sendCancelToHost(p)
 	}

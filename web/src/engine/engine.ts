@@ -27,6 +27,7 @@ import {
   updateCheckOn,
   userNameOf,
   visitorSettings,
+  WAKE_REACH,
 } from "../core/settings"
 import { warningText } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
@@ -385,7 +386,7 @@ const UI_EXPORTS = uiExports()
   isParticipantAlive(
     assembled.catalog.core,
     restoreSettings(JSON.parse(settings)),
-    { calledAt: calledAt || undefined, wake: wake === "reaches" ? "reaches" : "none" },
+    { calledAt: calledAt || undefined, wake: WAKE_REACH.find(w => w === wake) ?? "none" },
     nowMs,
   )
 

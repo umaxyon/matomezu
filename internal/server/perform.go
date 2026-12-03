@@ -184,8 +184,6 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	leaving, leavingRooms := h.leavingParticipants(out.Records)
 	h.applyWrites(plan, out, p, by, act)
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
-	h.dropGonePendingHeld()                    // 送り先の参加者が退室した承認待ちは、知らせずに消す（pending_message.go）
-	h.dropGoneRepliesHeld()                    // 受けた参加者が退室した、返事を待つ 1 通も消す（receiver.go）
 	var toHosts []delivery
 	for _, e := range envelopes {
 		if e.toHost != "" {
@@ -199,6 +197,10 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.deliverHost(e)
 	}
 	h.wakeOnParticipants(requested, cancelled)
+	// 外れた参加者の行列は、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちと返事を待つ 1 通は、知らせずに消す
+	h.settleLeaversHeld(leaving)
+	h.dropGonePendingHeld() // pending_message.go
+	h.dropGoneRepliesHeld() // receiver.go
 	if by == "window" {
 		h.wakeOnAwaited(out.Awaited)
 	}
