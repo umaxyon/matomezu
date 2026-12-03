@@ -134,7 +134,8 @@ func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
 	}
 }
 
-// 依存先に書いていない追加プラグインの定義を名指す物は、無効の間はコードを動かさないので組めるが、有効にしても組めず（E326）無効のまま。依存先に書けば有効で組む
+// 依存先に書いていない追加プラグインの定義を名指す物は、無効の間はコードを動かさないので組めるが、有効にしても組めず（E326）無効のまま訳を出す。
+// ほかの物は有効で組む。依存先に書けば有効で組む
 func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 	t.Parallel()
 	eng, err := engine.New()
@@ -148,6 +149,8 @@ func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 		}
 		return b
 	}
+	var failed map[string]string
+	var warnings string
 	enabled := func(bundles ...*plugin.Bundle) map[string]bool {
 		t.Helper()
 		h, err := NewHub(joinStore(t), eng, bundles...)
@@ -158,6 +161,8 @@ func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 			t.Fatalf("enable = %+v, %v", out, err)
 		}
 		files, _ := h.Plugins()
+		failed = h.PluginProblems().Failed
+		warnings = strings.Join(h.Warnings(), "\n")
 		on := map[string]bool{}
 		for _, f := range files {
 			on[f.ID] = !f.Disabled
@@ -166,11 +171,12 @@ func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 	}
 	undeclared := build("ex14")
 	undeclared.Manifest.Dependencies = nil
-	if on := enabled(build("ex9"), undeclared); len(on) != 2 || on["ex14"] {
-		t.Fatalf("undeclared: on = %v", on)
+	if on := enabled(build("ex9"), undeclared); len(on) != 2 || !on["ex9"] || on["ex14"] || len(failed) != 1 || !strings.Contains(failed["ex14"], "E326") ||
+		!strings.Contains(warnings, "W037 ex14: added plugin: the user turned it on, but it could not be assembled") {
+		t.Fatalf("undeclared: on = %v, failed = %v, warnings = %s", on, failed, warnings)
 	}
-	if on := enabled(build("ex9"), build("ex14")); !on["ex9"] || !on["ex14"] {
-		t.Fatalf("declared: on = %v", on)
+	if on := enabled(build("ex9"), build("ex14")); !on["ex9"] || !on["ex14"] || len(failed) != 0 || strings.Contains(warnings, "W037") {
+		t.Fatalf("declared: on = %v, failed = %v, warnings = %s", on, failed, warnings)
 	}
 }
 

@@ -23,6 +23,7 @@ import {
   listedWorkroomsOf,
   participantLapsesAt,
   restoreSettings,
+  settingsWithPluginsOff,
   updateCheckOn,
   userNameOf,
   visitorSettings,
@@ -145,6 +146,18 @@ let lastAdded: readonly Plugin[] = []
       ids === undefined ? lastAdded.map(p => p.id) : (JSON.parse(ids) as string[]),
     ),
   ])
+
+// 設定 settings で、追加プラグイン ids（id の並びの JSON）を無効に戻した設定（変わらなければ null）。常駐が書く
+;(
+  globalThis as { matomezuSettingsWithPluginsOff?: (settings: string, ids: string) => string }
+).matomezuSettingsWithPluginsOff = (settings, ids) =>
+  JSON.stringify(
+    settingsWithPluginsOff(
+      assembled.catalog.core,
+      restoreSettings(JSON.parse(settings)),
+      JSON.parse(ids) as string[],
+    ) ?? null,
+  )
 
 // ビルトインプラグインの id（追加プラグインの依存先に書けない物）
 ;(globalThis as { matomezuBuiltinPlugins?: () => string }).matomezuBuiltinPlugins = () =>

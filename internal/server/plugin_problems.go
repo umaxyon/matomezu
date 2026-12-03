@@ -1,6 +1,6 @@
 package server
 
-// プラグインごとの問題: 設定画面の追加プラグインの行に出す物（立つときに読めずに外した追加プラグイン・そのプラグインの定義のせいで読めない物の数・定義の warning のあるプラグイン）。
+// プラグインごとの問題: 設定画面の追加プラグインの行に出す物（立つときに読めずに外した追加プラグイン・有効にしたのに組めない物の訳・そのプラグインの定義のせいで読めない物の数・定義の warning のあるプラグイン）。
 // 外した物は立っている間ずっと成り立つので、warning W035 の 1 行と一緒に持つ（ログと AI の actions には、その 1 行が出る）。
 // 動いている常駐への入れ替えの失敗は、前の組が残る一度きりの出来事なので持たない（頼んだ相手に断りを返す）
 
@@ -67,6 +67,7 @@ type PluginProblems struct {
 	Owners  map[string][]string       `json:"owners"` // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
 	Warned  []string                  `json:"warned"` // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
 	Unmet   map[string][]plugin.Unmet `json:"unmet"`  // 依存先が足りないプラグインごとの、足りない依存先（依存先の id の順。輪は 1 つ）
+	Failed  map[string]string         `json:"failed"` // 利用者が有効にしたのに組めず、無効のままのプラグインごとの訳
 }
 
 // DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）
@@ -77,6 +78,26 @@ type DroppedPlugin struct {
 
 // windowWarnedCodes は、窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット）
 var windowWarnedCodes = []string{"W016", "W017"}
+
+// failedLines は、利用者が有効にしたのに組めない追加プラグインの warning W037 の 1 行ずつ（id の順。h.mu を持って呼ぶ）
+func (h *Hub) failedLines() []string {
+	if len(h.failed) == 0 {
+		return nil
+	}
+	var list []map[string]any
+	for _, id := range slices.Sorted(maps.Keys(h.failed)) {
+		list = append(list, map[string]any{"code": "W037", "plugin": id, "params": map[string]string{"reason": h.failed[id]}})
+	}
+	n, err := json.Marshal(list)
+	if err == nil {
+		var lines []string
+		if lines, err = h.engine.WarningLines(n); err == nil {
+			return lines
+		}
+	}
+	fmt.Fprintln(os.Stderr, "engine: could not write the warnings of the plugins that could not be assembled:", err)
+	return nil
+}
 
 // windowWarnedOf は、窓が送った warning（{code, plugin, params} の並び）のうち、定義の一部が効いていない物のプラグイン
 func windowWarnedOf(warnings json.RawMessage) []string {
@@ -98,10 +119,15 @@ func windowWarnedOf(warnings json.RawMessage) []string {
 
 // pluginProblems は、今のプラグインごとの問題（h.mu を持って呼ぶ）
 func (h *Hub) pluginProblems() PluginProblems {
-	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}, Unmet: map[string][]plugin.Unmet{}}
+	out := PluginProblems{Dropped: make([]DroppedPlugin, len(h.dropped)), Owners: map[string][]string{}, Warned: []string{}, Unmet: map[string][]plugin.Unmet{}, Failed: map[string]string{}}
 	maps.Copy(out.Unmet, h.unmet)
+	maps.Copy(out.Failed, h.failed)
 	// 利用者が無効にした物（無効で組んだ物のうち、依存先が足りない物でない物）
-	userOff := func(id string) bool { _, unmet := h.unmet[id]; return slices.Contains(h.disabled, id) && !unmet }
+	userOff := func(id string) bool {
+		_, unmet := h.unmet[id]
+		_, failed := h.failed[id]
+		return slices.Contains(h.disabled, id) && !unmet && !failed
+	}
 	for i, d := range h.dropped {
 		out.Dropped[i] = DroppedPlugin{ID: d.id, Folder: filepath.Base(d.dir)}
 	}

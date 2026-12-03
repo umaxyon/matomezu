@@ -98,7 +98,10 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     }
   }
   // 常駐が数えた問題の行（足りない依存先・読めない物のフォルダにある物・定義の一部が効いていない）
-  const hostLines = ({ unreadable: count, warned, unmet }: RowProblems): Problem[] => [
+  const hostLines = ({ unreadable: count, warned, unmet, failed }: RowProblems): Problem[] => [
+    ...(failed
+      ? [{ text: t("⚠ Not working: it could not be turned on. Tell its maker. Ask the AI for the reason") }]
+      : []),
     ...unmet.map(unmetLine),
     ...(count
       ? [

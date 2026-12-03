@@ -14,6 +14,7 @@ import (
 	"slices"
 
 	"github.com/umaxyon/matomezu/internal/plugin"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // PluginFiles は画面に配る追加プラグイン 1 つ
@@ -27,12 +28,23 @@ type PluginFiles struct {
 	Disabled    bool   // 無効（画面も、コードを動かさず id だけで組む）
 }
 
-// startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。組めない物・ビルトインプラグインを依存先に書いた物と、
-// 足すとブックを確かめられない物は足さずに、理由をログに書く。依存先が足りない物は、足したうえで無効で組む（その時点の組で決めるので、依存先が外れれば依存元は「入っていない」）。
+// startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。無効でも組めない物（同じ id の物など）・ビルトインプラグインを依存先に書いた物と、
+// 足すとブックを確かめられない物は足さずに、理由をログに書く。有効にしてあっても組めない物と依存先が足りない物は、足したうえで無効で組む（その時点の組で決めるので、依存先が外れれば依存元は「入っていない」）。
 // 書庫を読んだあと、書庫を整えて確かめる前に呼ぶ（まだ窓が無いので知らせない）
 func (h *Hub) startPlugins(added []*plugin.Bundle) {
+	// 開発者のフォルダを読む物は、立つたびに無効に戻す（前に有効にしたあとに、コードが変わっているかもしれない）
+	var linked []string
+	for _, b := range added {
+		if !b.Installed {
+			linked = append(linked, b.Manifest.ID)
+		}
+	}
+	if _, err := h.turnPluginsOff(linked); err != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not turn the linked plugins off:", err)
+	}
 	var used []*plugin.Bundle
 	var unmet map[string][]plugin.Unmet
+	var failed map[string]string
 	for _, b := range plugin.DependencyOrder(added) {
 		next := append(slices.Clone(used), b)
 		err := plugin.BuiltinDependency(b.Manifest, h.engine.Builtin)
@@ -41,24 +53,26 @@ func (h *Hub) startPlugins(added []*plugin.Bundle) {
 			err = fmt.Errorf("plugin %s has the same id %q as %s", b.Dir, b.Manifest.ID, used[i].Dir)
 		}
 		var nextUnmet map[string][]plugin.Unmet
+		var nextFailed map[string]string
 		if err == nil {
-			nextUnmet, err = h.useFor(next)
+			nextUnmet, nextFailed, err = h.useFor(next)
 		}
 		if err == nil {
 			_, err = h.engine.CheckBooks(h.rowsOf(h.order))
 		}
 		if err == nil {
-			used, unmet = next, nextUnmet
+			used, unmet, failed = next, nextUnmet, nextFailed
 			continue
 		}
 		fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", b.Dir, err)
 		h.noteDropped(b.Dir, b.Manifest.ID, err)
-		if _, back := h.useFor(used); back != nil {
+		if _, _, back := h.useFor(used); back != nil {
 			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
 		}
 	}
 	h.plugins = used
 	h.unmet = unmet
+	h.failed = failed
 	h.disabled = h.engine.Disabled()
 	if len(used) > 0 {
 		h.pluginsVersion++
@@ -68,13 +82,8 @@ func (h *Hub) startPlugins(added []*plugin.Bundle) {
 	}
 }
 
-// unmetFor は、追加プラグイン bundles を今の設定で組むときに、依存先が足りない物とその訳（利用者が無効にした物は入れない。plugin.Unsatisfied）。
+// unmetIfOff は、追加プラグイン bundles を今の設定で組むときに、ids の追加プラグインも無効だとしたときの、依存先が足りない物とその訳（利用者が無効にした物は入れない。plugin.Unsatisfied）。
 // 依存先が足りない物は、利用者が無効にした物と同じく無効で組む。ほかの所で無効の組を決めない（h.mu を持って呼ぶか、立つときに呼ぶ）
-func (h *Hub) unmetFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, error) {
-	return h.unmetIfOff(bundles, nil)
-}
-
-// unmetIfOff は、unmetFor に加えて ids の追加プラグインも利用者が無効にしたとしたときの、依存先が足りない物
 func (h *Hub) unmetIfOff(bundles []*plugin.Bundle, ids []string) (map[string][]plugin.Unmet, error) {
 	manifests := make([]plugin.Manifest, len(bundles))
 	all := make([]string, len(bundles))
@@ -89,20 +98,56 @@ func (h *Hub) unmetIfOff(bundles []*plugin.Bundle, ids []string) (map[string][]p
 }
 
 // useFor は、ホストのエンジンを追加プラグイン bundles で組み直す（依存先が足りない物も無効で組む。どの物も、ビルトインプラグインと依存先だけで組めるかを先に確かめる）。
-// 返すのは依存先が足りない物とその訳
-func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, error) {
-	unmet, err := h.unmetFor(bundles)
-	if err != nil {
-		return nil, err
-	}
+// 利用者が有効にしたのに組めない物は、依存先が先の順に 1 つずつ有効にして見つけ、無効のまま組む（ほかの物は組む）。依存先が組めなければ、依存元は依存先が足りない物になる。
+// 返すのは依存先が足りない物とその訳と、組めない物とその訳
+func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[string]string, error) {
 	manifests := make([]plugin.Manifest, len(bundles))
+	all := make([]string, len(bundles))
 	for i, b := range bundles {
-		manifests[i] = b.Manifest
+		manifests[i], all[i] = b.Manifest, b.Manifest.ID
 	}
-	if _, err := h.engine.UseFor(bundles, h.settingsForPlugins(), slices.Sorted(maps.Keys(unmet)), plugin.Closures(manifests)); err != nil {
-		return nil, err
+	closures := plugin.Closures(manifests)
+	try := func(off []string) (map[string][]plugin.Unmet, error) {
+		unmet, err := h.unmetIfOff(bundles, off)
+		if err != nil {
+			return nil, err
+		}
+		alsoOff := append(slices.Clone(off), slices.Collect(maps.Keys(unmet))...)
+		slices.Sort(alsoOff)
+		_, err = h.engine.UseFor(bundles, h.settingsForPlugins(), slices.Compact(alsoOff), closures)
+		return unmet, err
 	}
-	return unmet, nil
+	failed := map[string]string{}
+	unmet, err := try(nil)
+	if err == nil {
+		return unmet, failed, nil
+	}
+	userOff, offErr := h.engine.DisabledFor(h.settingsForPlugins(), all)
+	if offErr != nil {
+		return nil, nil, offErr
+	}
+	var on []string
+	for _, b := range plugin.DependencyOrder(bundles) {
+		if !slices.Contains(userOff, b.Manifest.ID) {
+			on = append(on, b.Manifest.ID)
+		}
+	}
+	if len(on) == 0 {
+		return nil, nil, err
+	}
+	for i, id := range on {
+		off := append(slices.Collect(maps.Keys(failed)), on[i+1:]...)
+		if _, err := try(off); err != nil {
+			failed[id] = err.Error()
+		}
+	}
+	if unmet, err = try(slices.Collect(maps.Keys(failed))); err != nil {
+		return nil, nil, err
+	}
+	for id := range unmet {
+		delete(failed, id)
+	}
+	return unmet, failed, nil
 }
 
 // LinkPlugin は開発者プロジェクトのフォルダを変換して足す。同じ id のものがあれば入れ替える。返すのはプラグインの id
@@ -116,6 +161,18 @@ func (h *Hub) LinkPlugin(dir string) (string, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return b.Manifest.ID, h.addPlugin(b)
+}
+
+// addPlugin は、変換した追加プラグイン b を足す（同じ id の物は入れ替える）。足す前に無効に戻す（新しいコードは、利用者がまだ有効にしていない。h.mu を持って呼ぶ）
+func (h *Hub) addPlugin(b *plugin.Bundle) error {
+	turnedOff := false
+	if b.Installed || !h.linkedStayOn {
+		var err error
+		if turnedOff, err = h.turnPluginsOff([]string{b.Manifest.ID}); err != nil {
+			return err
+		}
+	}
 	next := slices.Clone(h.plugins)
 	if i := slices.IndexFunc(next, func(p *plugin.Bundle) bool { return p.Manifest.ID == b.Manifest.ID }); i >= 0 {
 		next[i] = b
@@ -123,9 +180,41 @@ func (h *Hub) LinkPlugin(dir string) (string, error) {
 		next = append(next, b)
 	}
 	if err := h.usePlugins(next, ""); err != nil {
-		return "", err
+		// 無効に戻した設定に合わせて、前の組を組み直す（窓は設定を読み直す）
+		if turnedOff {
+			if back := h.usePlugins(h.plugins, ""); back != nil {
+				fmt.Fprintln(os.Stderr, "engine: could not reassemble the plugins:", back)
+			}
+		}
+		return err
 	}
-	return b.Manifest.ID, nil
+	return nil
+}
+
+// turnPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻して書き、書いたかを返す（どれも有効でなければ何もしない。窓には、このあとの組み直しの知らせで読み直させる。
+// h.mu を持って呼ぶか、立つときに呼ぶ）
+func (h *Hub) turnPluginsOff(ids []string) (bool, error) {
+	off, err := h.settingsWithPluginsOff(ids)
+	if err != nil || off == nil {
+		return false, err
+	}
+	if err := h.store.Apply(storage.Batch{Settings: off}); err != nil {
+		return false, err
+	}
+	h.settings = off.Body
+	return true, nil
+}
+
+// settingsWithPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻す書き込み（どれも有効でなければ nil）
+func (h *Hub) settingsWithPluginsOff(ids []string) (*storage.UserBody, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	body, err := h.engine.SettingsWithPluginsOff(h.settingsForPlugins(), ids)
+	if err != nil || body == nil {
+		return nil, err
+	}
+	return &storage.UserBody{User: user, Body: body}, nil
 }
 
 // UnlinkPlugin は id の追加プラグインを外し、そのプラグインが足した種類のアノテーションを消す
@@ -146,17 +235,11 @@ func (h *Hub) UnlinkPlugin(id string) error {
 	return h.dropAnnotationsOf(id)
 }
 
-// dropAnnotationsOf は、プラグイン id が足した種類のアノテーションを消して知らせる（どの種類がそのプラグインの物かはエンジンが決める。h.mu を持って呼ぶ）
+// dropAnnotationsOf は、プラグイン id が足した種類のアノテーションを消して知らせる（h.mu を持って呼ぶ）
 func (h *Hub) dropAnnotationsOf(id string) error {
-	kept := map[string]json.RawMessage{}
-	for page, body := range h.annotations {
-		without, changed, err := h.engine.AnnotationsWithout(id, body)
-		if err != nil {
-			return err
-		}
-		if changed {
-			kept[page] = without
-		}
+	kept, err := h.annotationsWithout(id)
+	if err != nil {
+		return err
 	}
 	if err := h.putAnnotationLists(kept); err != nil {
 		return err
@@ -164,19 +247,34 @@ func (h *Hub) dropAnnotationsOf(id string) error {
 	return h.checkAnnotations()
 }
 
+// annotationsWithout は、プラグイン id が足した種類のアノテーションを除いた並びの、変わるページの物（どの種類がそのプラグインの物かはエンジンが決める。h.mu を持って呼ぶ）
+func (h *Hub) annotationsWithout(id string) (map[string]json.RawMessage, error) {
+	kept := map[string]json.RawMessage{}
+	for page, body := range h.annotations {
+		without, changed, err := h.engine.AnnotationsWithout(id, body)
+		if err != nil {
+			return nil, err
+		}
+		if changed {
+			kept[page] = without
+		}
+	}
+	return kept, nil
+}
+
 // usePlugins はホストのエンジンを組み直し、窓に知らせる。by は、組み直しを起こした設定の変更を頼んだ窓（設定の変更でなければ空）。
 // 知らせ plugins には、読めない物のフォルダへ移した物（訳ごとの数）と戻した物の数と by を添える（窓は読み直したあとに知らせる。h.mu を持って呼ぶ）
 func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	next = plugin.DependencyOrder(next) // 足す・入れ替えるときも依存先を先に（画面は、この順に既定の UI マッピングへ足す）
 	before := h.engine.Warnings()
-	unmet, err := h.useFor(next)
+	unmet, failed, err := h.useFor(next)
 	if err != nil {
 		return err
 	}
 	// 今のプラグインでブックを確かめられるかを見る。確かめられなければ、エンジンを前の組に戻す（h.plugins と warning の一覧は前のまま）。
 	// warning の一覧に持つのは、読めない物を移したあと（移す物を 1 冊ずつの warning にしない）
 	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
-		if _, back := h.useFor(h.plugins); back != nil {
+		if _, _, back := h.useFor(h.plugins); back != nil {
 			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
 		}
 		return err
@@ -207,6 +305,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	h.plugins = next
 	h.unmet = unmet
+	h.failed = failed
 	h.disabled = h.engine.Disabled()
 	h.forgetDroppedOf(next)
 	// ビルトインプラグインの版（常駐の版）は動いている間は変わらないので、比べる物には入れない（同じ id で版だけ違う追加プラグインへの入れ替えも知らせる）
@@ -297,9 +396,16 @@ func (h *Hub) reusePluginsForSettings(by string) {
 	}
 	userOff, err := h.engine.DisabledFor(h.settingsForPlugins(), ids)
 	if err == nil {
+		// 組めなかった物は、利用者が無効にするまで組めないままと見る（ほかの設定が変わるたびに組み直さない）
+		var stillFailed []string
+		for id := range h.failed {
+			if !slices.Contains(userOff, id) {
+				stillFailed = append(stillFailed, id)
+			}
+		}
 		var unmet map[string][]plugin.Unmet
-		if unmet, err = h.unmetFor(h.plugins); err == nil {
-			now := append(userOff, slices.Collect(maps.Keys(unmet))...)
+		if unmet, err = h.unmetIfOff(h.plugins, stillFailed); err == nil {
+			now := append(append(userOff, stillFailed...), slices.Collect(maps.Keys(unmet))...)
 			if slices.Equal(sortedCopy(now), sortedCopy(h.disabled)) && reflect.DeepEqual(unmet, h.unmet) {
 				return
 			}

@@ -254,6 +254,7 @@ export const DataSchema = z.object({
           ),
         )
         .optional(),
+      failed: z.record(z.string(), z.string()).optional(),
     })
     .optional() satisfies z.ZodType<PluginProblems | undefined>,
   participantCalls: z.record(z.string(), z.string()).optional(),

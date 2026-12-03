@@ -121,7 +121,8 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 追加プラグインは、利用者が有効にするまで無効。このテストで足す見本は、はじめから有効にしておく（有効・無効の確かめは TestAddedPluginsAreOffUntilEnabled）
+	// 追加プラグインは、利用者が有効にするまで無効。このテストで足す見本は、はじめから有効にしておき、足しても無効に戻さない
+	// （有効・無効の確かめは TestAddedPluginsAreOffUntilEnabled、足すと無効に戻るのは TestAddingAPluginTurnsItOff）
 	if err := store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: json.RawMessage(`{"` + enabledPluginsSetting + `":["a","b","ex1","ex2","ex3","ex9","ex10","ex12","ex14"]}`)}}); err != nil {
 		t.Fatal(err)
 	}
@@ -129,6 +130,7 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
+	hub.linkedStayOn = true
 	o.Web, o.Token, o.Version, o.Hub = web, "secret", "v1", hub
 	if o.Cookies == nil {
 		o.Cookies = NewScreenCookies(nil, nil)
@@ -434,18 +436,33 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	}
 	next(t, screen) // changed
 
-	// 台帳アセンブルで食い違うものを足しても、前のまま動き続ける
+	// 台帳アセンブルで食い違うものを有効のまま足すと、それだけを無効で組み、組めない訳を行の問題に出す。直した物を足し直せば戻る
 	broken := copyDir(t, flow, func(name, text string) string {
 		return strings.ReplaceAll(text, `items: [DIAMOND]`, `items: [DIAMOND, DIAMOND]`)
 	})
-	if got := link(t, s, broken); !strings.Contains(got, `"ok":false`) {
+	if got := link(t, s, broken); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link a broken plugin = %s", got)
 	}
-	if c := entries("ex2:diamond"); !strings.Contains(c, `"w":123`) {
-		t.Fatalf("catalog after a refused plugin = %s", c)
+	if got := next(t, screen); !strings.HasPrefix(got, "plugins ") {
+		t.Fatalf("event after a broken plugin = %s", got)
+	}
+	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"failed":{"ex2":"`) || !strings.Contains(body, `"id":"ex2","version":"1.0.0","title":"Example 2","disabled":true`) {
+		t.Fatalf("data after a broken plugin = %s", body)
+	}
+	if c := entries("ex2:diamond"); strings.Contains(c, `"w":123`) {
+		t.Fatalf("catalog after a broken plugin = %s", c)
+	}
+	if got := link(t, s, changed); got != `{"id":"ex2","ok":true}` {
+		t.Fatalf("link the fixed plugin = %s", got)
+	}
+	if got := next(t, screen); !strings.HasPrefix(got, "plugins ") {
+		t.Fatalf("event after the fixed plugin = %s", got)
+	}
+	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"failed":{}`) {
+		t.Fatalf("data after the fixed plugin = %s", body)
 	}
 	if got := perform(place); !strings.Contains(got, `"ok":true`) {
-		t.Fatalf("place after a refused plugin = %s", got)
+		t.Fatalf("place after the fixed plugin = %s", got)
 	}
 	next(t, screen) // changed
 
@@ -454,7 +471,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("remove = %s", got)
 	}
 	// 知らせには、読めない物のフォルダへ移した物の訳ごとの数を添える
-	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","count":1}],"version":3}` {
+	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","count":1}],"version":5}` {
 		t.Fatalf("event = %s", got)
 	}
 	// 定義から消える（読めなくなったページは読めない物のフォルダへ移り、warning は件数と理由の番号の W032 だけ）
@@ -462,7 +479,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("catalog after removing = %s", c)
 	}
 	// 設定画面の追加プラグインの行に出す物: 外したプラグインのせいで読めない物の数
-	if _, got := send(t, "GET", s.URL+"/api/data", "", nil); !regexp.MustCompile(`"pluginProblems":\{"dropped":\[\],"owners":\{"[^"]+":\["ex2"\]\},"warned":\[\],"unmet":\{\}\}`).MatchString(got) {
+	if _, got := send(t, "GET", s.URL+"/api/data", "", nil); !regexp.MustCompile(`"pluginProblems":\{"dropped":\[\],"owners":\{"[^"]+":\["ex2"\]\},"warned":\[\],"unmet":\{\},"failed":\{\}\}`).MatchString(got) {
 		t.Fatalf("problems after removing = %s", got)
 	}
 	if got := perform(place); strings.Contains(got, `"ok":true`) {
@@ -482,7 +499,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	// 常駐が初めて起動したときに、最初のプロジェクトを 1 つ作る（runsOnceAtStart）
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
-		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{}},"plugins":[],"records":{"@matomezu/taskboard:project":{"`) ||
+		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"records":{"@matomezu/taskboard:project":{"`) ||
 		!strings.Contains(body, `},"settings":{"`+enabledPluginsSetting+`":[`) || !strings.HasSuffix(body, `]},"touched":{},"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
@@ -499,7 +516,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 		t.Fatalf("update = %d %s", code, body)
 	}
 	// 触れた時刻（touched）は書いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{}},"plugins":[],"records":{"@matomezu/taskboard:project":`
+	want := `{"annotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"records":{"@matomezu/taskboard:project":`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) || !strings.Contains(body, `"touched":{"b1":"`) {
 		t.Fatalf("data = %d %s", code, body)
 	}
@@ -521,7 +538,7 @@ func TestResetForTestLeavesOnlyTheGivenBooks(t *testing.T) {
 		return `{"id":"` + id + `","folder":{"folderRole":"book","id":"` + id + `","lineup":[],"title":"` + id + `"},"version":1}`
 	}
 	// 触れた時刻（touched）は置いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{}},"plugins":[],"records":{},"settings":null,"touched":{`
+	want := `{"annotations":{},"counters":{},"folders":[` + folder("b2") + `,` + folder("b3") + `,{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b3","kind":"book"},{"id":"b2","kind":"book"}]},"version":7},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":2},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":2}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"records":{},"settings":null,"touched":{`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) {
 		t.Fatalf("data = %d %s", code, body)
 	}

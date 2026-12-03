@@ -73,6 +73,19 @@ export function disabledPluginsOf(
   return new Set(added.filter(id => !enabled.has(id)))
 }
 
+// 追加プラグイン ids を無効に戻した設定: role が enabled-plugins の項目の値から ids を外した物（どれも有効でないか、項目が無ければ undefined）。
+// 常駐が、入れ直した追加プラグイン（新しいコードは利用者がまだ許していない）と外した追加プラグインに使う
+export function settingsWithPluginsOff(
+  catalog: CoreCatalog,
+  settings: Settings,
+  ids: readonly string[],
+): Settings | undefined {
+  const def = catalog.roles.get("enabled-plugins")
+  const value = def ? userSetting(catalog, settings, def.id) : undefined
+  if (!def || !Array.isArray(value) || !value.some(v => ids.includes(v))) return undefined
+  return { ...settings, [def.id]: value.filter(v => !ids.includes(v)) }
+}
+
 // ほかのホストとつなぐか: role が connect-hosts の項目の値が true（項目が無ければつながない）
 export function connectHostsOn(catalog: CoreCatalog, settings: Settings): boolean {
   return byRole(catalog, settings, "connect-hosts") === true

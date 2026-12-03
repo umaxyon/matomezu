@@ -48,6 +48,10 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ Not working: its dependency {plugin} is v{version}, which does not fit {range}",
     ja: "⚠ 動いていません: 依存先の {plugin} の版 v{version} が {range} に合いません",
   },
+  "⚠ Not working: it could not be turned on. Tell its maker. Ask the AI for the reason": {
+    en: "⚠ Not working: it could not be turned on. Tell its maker. Ask the AI for the reason",
+    ja: "⚠ 動いていません: オンにできませんでした。作り手に伝えてください。理由は AI に聞いてください",
+  },
   "⚠ Not working: its dependencies form a loop": {
     en: "⚠ Not working: its dependencies form a loop",
     ja: "⚠ 動いていません: 依存が輪になっています",

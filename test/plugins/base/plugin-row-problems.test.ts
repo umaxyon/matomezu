@@ -20,18 +20,26 @@ test("手元の読めない物のフォルダにある物だけ数え、全部�
     unreadable: { count: 2, pages: true },
     warned: false,
     unmet: [],
+    failed: false,
   })
   expect(rowProblemsOf("@foo/art", PROBLEMS, here, [])).toEqual({
     unreadable: { count: 2, pages: false },
     warned: true,
     unmet: [],
+    failed: false,
   })
   expect(rowProblemsOf("@foo/none", PROBLEMS, here, ["@foo/none"])).toEqual({
     unreadable: null,
     warned: true,
     unmet: [],
+    failed: false,
   })
-  expect(rowProblemsOf("@foo/stamps", undefined, here, [])).toEqual({ unreadable: null, warned: false, unmet: [] })
+  expect(rowProblemsOf("@foo/stamps", undefined, here, [])).toEqual({
+    unreadable: null,
+    warned: false,
+    unmet: [],
+    failed: false,
+  })
 })
 
 test("足りない依存先は、常駐が組んだ訳をそのまま行に渡す", () => {
@@ -45,4 +53,10 @@ test("外した行: 同じ id の行が動いていればフォルダの名前�
     { name: "broken", folder: null, counted: null },
     { name: "@foo/gone", folder: null, counted: "@foo/gone" },
   ])
+})
+
+test("有効にしたのに組めなかった物は、常駐が組んだ訳がある物だけ行に出す", () => {
+  const problems: PluginProblems = { ...PROBLEMS, failed: { "@foo/art": "E326 ..." } }
+  expect(rowProblemsOf("@foo/art", problems, [], []).failed).toBe(true)
+  expect(rowProblemsOf("@foo/stamps", problems, [], []).failed).toBe(false)
 })

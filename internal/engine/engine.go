@@ -76,6 +76,7 @@ type Engine struct {
 	visitorShown  func(string) string
 	notes         func(string) string
 	without       func(string, string) string
+	pluginsOff    func(string, string) string
 	talk          func() string
 	metaRow       func(string) string
 	join          func() string
@@ -205,6 +206,7 @@ func New() (*Engine, error) {
 		{"matomezuVisitorShown", &e.visitorShown},
 		{"matomezuCheckAnnotations", &e.notes},
 		{"matomezuAnnotationsWithout", &e.without},
+		{"matomezuSettingsWithPluginsOff", &e.pluginsOff},
 		{"matomezuAiAnnotations", &e.forAI},
 		{"matomezuAiBriefs", &e.briefs},
 		{"matomezuAiPlaced", &e.placed},
@@ -454,6 +456,23 @@ func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []strin
 		return nil, err
 	}
 	return ids, nil
+}
+
+// SettingsWithPluginsOff は、利用者の設定 settings で追加プラグイン ids を無効に戻した設定（どれも有効でなければ nil。書くのは常駐）
+func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string) (out json.RawMessage, err error) {
+	if len(settings) == 0 {
+		settings = json.RawMessage("{}")
+	}
+	b, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	res := e.pluginsOff(string(settings), string(b))
+	if res == "null" {
+		return nil, nil
+	}
+	return json.RawMessage(res), nil
 }
 
 // Warnings は、最後に組み直したときの warning（止めるほどではない間違い。1 行ずつ）

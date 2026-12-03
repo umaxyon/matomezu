@@ -1,0 +1,231 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/plugin"
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+const ex2Dir = "../../test/added-plugins/ex2"
+
+// pluginStates は、足した追加プラグインの id → 有効か
+func pluginStates(h *Hub) map[string]bool {
+	files, _ := h.Plugins()
+	on := map[string]bool{}
+	for _, f := range files {
+		on[f.ID] = !f.Disabled
+	}
+	return on
+}
+
+// enabledIDs は、利用者の設定の、有効にした追加プラグイン
+func enabledIDs(t *testing.T, h *Hub) []string {
+	t.Helper()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var s map[string][]string
+	if len(h.settings) > 0 && string(h.settings) != "null" {
+		if err := json.Unmarshal(h.settings, &s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return s[enabledPluginsSetting]
+}
+
+func enablePlugins(t *testing.T, h *Hub, ids string) {
+	t.Helper()
+	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":`+ids+`}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("enable %s = %+v, %v", ids, out, err)
+	}
+}
+
+// 有効の追加プラグインを足し直す（入れ替える）と、無効に戻す。新しいコードは、利用者が有効にし直すまで動かさない
+func TestAddingAPluginTurnsItOff(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(joinStore(t), eng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.LinkPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	enablePlugins(t, h, `["ex2"]`)
+	if on := pluginStates(h); !on["ex2"] {
+		t.Fatalf("after enabling: %v", on)
+	}
+	// 入口のコードが動けば組めない物に替えても、動かさないので組めない訳は出ない
+	throws := copyDir(t, ex2Dir, func(name, text string) string {
+		if name == "index.ts" {
+			return `throw new Error("the new code ran")` + "\n" + text
+		}
+		return text
+	})
+	if _, err := h.LinkPlugin(throws); err != nil {
+		t.Fatal(err)
+	}
+	if on, ids, failed := pluginStates(h), enabledIDs(t, h), h.PluginProblems().Failed; on["ex2"] || len(ids) != 0 || len(failed) != 0 {
+		t.Fatalf("after adding again: on = %v, enabled = %v, failed = %v", on, ids, failed)
+	}
+}
+
+// 立つときに、開発者のフォルダを読む物は無効に戻し、入れた物は有効のまま組む
+func TestLinkedPluginsAreTurnedOffAtTheStart(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := func(name string, installed bool) *plugin.Bundle {
+		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Installed = installed
+		return b
+	}
+	store := joinStore(t)
+	if err := store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: json.RawMessage(`{"` + enabledPluginsSetting + `":["ex2","ex13"]}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(store, eng, build("ex2", false), build("ex13", true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on, ids := pluginStates(h), enabledIDs(t, h); on["ex2"] || !on["ex13"] || !slices.Equal(ids, []string{"ex13"}) {
+		t.Fatalf("on = %v, enabled = %v", on, ids)
+	}
+	saved, err := store.Settings(user)
+	if err != nil || strings.Contains(string(saved), `"ex2"`) {
+		t.Fatalf("saved settings = %s, %v", saved, err)
+	}
+}
+
+// 入れると保管庫フォルダの plugins/<id> に写し（依存のパッケージと . で始まる物とシンボリックリンクは写さない）、無効で足す。入れ直すと無効に戻す。
+// 外すと、有効の設定と、そのプラグインの種類のアノテーションを消し、写した物を消す
+func TestInstallAndUninstallAPlugin(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	notes := `[{"id":"c1","annotation":"ex2:sticky","anchors":["a"],"props":{}},{"id":"c2","annotation":"@ex/notesx:sticky","anchors":["a"],"props":{}}]`
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
+		t.Fatal(err)
+	}
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(store, eng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.InstallPlugin(ex2Dir); !errors.Is(err, errCannotInstall) {
+		t.Fatalf("install without a vault = %v", err)
+	}
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	src := copyDir(t, ex2Dir, func(_, text string) string { return text })
+	for _, d := range []string{"node_modules/x", ".git"} {
+		if err := os.MkdirAll(filepath.Join(src, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(os.TempDir(), filepath.Join(src, "outside")); err != nil {
+		t.Fatal(err)
+	}
+	id, err := h.InstallPlugin(src)
+	if err != nil || id != "ex2" {
+		t.Fatalf("install = %q, %v", id, err)
+	}
+	dir := filepath.Join(root, "ex2")
+	for _, name := range []string{"node_modules", ".git", "outside"} {
+		if _, err := os.Lstat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Fatalf("%s was copied: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, plugin.ManifestFile)); err != nil {
+		t.Fatal(err)
+	}
+	if on := pluginStates(h); len(on) != 1 || on["ex2"] {
+		t.Fatalf("after installing: %v", on)
+	}
+	enablePlugins(t, h, `["ex2"]`)
+	if _, err := h.InstallPlugin(src); err != nil {
+		t.Fatal(err)
+	}
+	if on, ids := pluginStates(h), enabledIDs(t, h); on["ex2"] || len(ids) != 0 {
+		t.Fatalf("after installing again: on = %v, enabled = %v", on, ids)
+	}
+	// 写した物を読み、立つときに読む物と同じに足す
+	if dirs, err := plugin.InstalledDirs(root); err != nil || !slices.Equal(dirs, []string{dir}) {
+		t.Fatalf("installed dirs = %v, %v", dirs, err)
+	}
+
+	enablePlugins(t, h, `["ex2"]`)
+	if err := h.UninstallPlugin("ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("the copy is left: %v", err)
+	}
+	if on, ids := pluginStates(h), enabledIDs(t, h); len(on) != 0 || len(ids) != 0 {
+		t.Fatalf("after uninstalling: on = %v, enabled = %v", on, ids)
+	}
+	kept, err := store.Annotations()
+	if err != nil || string(kept["p1"]) != `[{"id":"c2","annotation":"@ex/notesx:sticky","anchors":["a"],"props":{}}]` {
+		t.Fatalf("annotations = %s, %v", kept["p1"], err)
+	}
+	if err := h.UninstallPlugin("ex2"); !errors.Is(err, errNoPlugin) {
+		t.Fatalf("uninstall again = %v", err)
+	}
+	for _, bad := range []string{"../x", "@matomezu/base", "A"} {
+		if err := h.UninstallPlugin(bad); err == nil || errors.Is(err, errNoPlugin) {
+			t.Fatalf("uninstall %q = %v", bad, err)
+		}
+	}
+}
+
+// 合わない物は写さずに断り、前に入れた物はそのまま
+func TestInstallRefusesAPluginThatDoesNotFit(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(joinStore(t), eng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	newer := copyDir(t, ex2Dir, func(name, text string) string {
+		if name == plugin.ManifestFile {
+			return strings.Replace(text, `"pluginApi": "0.1.0"`, `"pluginApi": "9.0.0"`, 1)
+		}
+		return text
+	})
+	if _, err := h.InstallPlugin(newer); err == nil || !strings.Contains(err.Error(), "does not fit the plugin API") {
+		t.Fatalf("install a plugin that does not fit = %v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "ex2" {
+		t.Fatalf("plugins folder = %v, %v", entries, err)
+	}
+	if b, err := plugin.Build(filepath.Join(root, "ex2"), eng.Modules()); err != nil || b.Manifest.PluginAPI != "0.1.0" {
+		t.Fatalf("the installed plugin = %+v, %v", b, err)
+	}
+}

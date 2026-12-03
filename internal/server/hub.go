@@ -153,6 +153,10 @@ type Hub struct {
 	pluginsVersion   int64                     // 追加プラグインが変わるたびに進む
 	disabled         []string                  // 無効で組んだ追加プラグインの id: 利用者が有効にしていない物と、依存先が足りない物（エンジンが無効で組んだ物）
 	unmet            map[string][]plugin.Unmet // 依存先が足りない追加プラグインごとの、足りない依存先（利用者が無効にした物は入れない。plugins.go）
+	failed           map[string]string         // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
+	pluginsDir       string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
+	installMu        sync.Mutex                // 入れる・外すを 1 つずつにする（写す間は h.mu を持たない）
+	linkedStayOn     bool                      // テストの用意だけが立てる: 開発者のフォルダの物を足しても無効に戻さない（足した見本を有効で使うテストのため）
 	enabled          []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
