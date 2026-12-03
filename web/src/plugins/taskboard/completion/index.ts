@@ -36,6 +36,7 @@ export const TICKET_COMPLETE = kit.defineAction({
       assignees: [],
       updatedAt: ctx.now,
       releaseNote: { state: "pending" as const },
+      completedAt: ctx.now,
     }
     return {
       next,

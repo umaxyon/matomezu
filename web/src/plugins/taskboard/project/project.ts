@@ -142,9 +142,10 @@ export const PROJECT = kit.defineSubject({
   keys: {
     prefix: { type: "text", of: p => prefixKey(p.prefix) },
     storyPrefix: { type: "text", of: p => prefixKey(p.storyPrefix) },
+    closed: { type: "number", of: p => (p.closed ? 1 : undefined) }, // 閉じていれば 1（開いていれば値なし）
   },
   aiBrief: p => `${p.prefix} ${p.name}`,
-  aiListed: { when: p => !p.closed, unlisted: "closed projects" },
+  aiListed: { key: "closed", unlisted: "closed projects" },
   // チケットプレフィクスが変わったら、このプロジェクトのチケットの番号の見せ方が変わる（チケットのプロジェクトと番号は変わらないので、番号の見せ方が変わるのはここだけ。
   // チケットの種類はこのファイルを読むので、id を名前で書く）
   workRecordsRenamedBy: (before, after) => {

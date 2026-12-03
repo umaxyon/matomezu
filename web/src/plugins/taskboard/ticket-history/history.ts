@@ -56,7 +56,7 @@ export const HISTORY = kit.defineSubject({
   shownToVisitors: true,
   title: "ticket history",
   aiDescription:
-    "One line of a ticket's history: the ticket's id, the topic (the id of a value of the enum history-topic), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added.",
+    "One line of a ticket's history: the ticket's id, the topic (the id of a value of the enum history-topic), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added. The list goes from the newest line, 20 at a time (go on with before), each line with its ticket and time: list a ticket's history with where ticket.",
   record: z.strictObject({
     id: z.string().min(1),
     ticket: z.string().min(1),
@@ -67,14 +67,18 @@ export const HISTORY = kit.defineSubject({
     released: z.array(z.string().min(1)).optional(), // 完了の行だけが持つ: 完了で担当を外した、ワークルームの id（担当と同じに、消したワークルームの id は書いたまま残し、読む側が外す）
   }),
   refers: h => [{ subject: TICKET.id, id: h.ticket }],
-  // 索引キー: どのチケットの行か・題（read_records の where が受けるのは索引キーだけ）
+  // 索引キー: どのチケットの行か・題・時点（read_records の where が受けるのは索引キーだけ）
   keys: {
     ticket: { type: "text", of: h => h.ticket },
     topic: { type: "text", of: h => h.topic },
+    at: { type: "text", of: h => h.at },
   },
   searchTexts: h => ({ body: h.text }),
-  aiOrder: h => Date.parse(h.at) || 0,
+  // 一覧は新しい順に 20 行ずつ（行は足すだけで増え続ける。続きは before で取る）
+  aiList: { order: { key: "at", dir: "desc" }, limit: 20 },
   aiBrief: h => `${h.topic}: ${h.text}`,
+  // 行には、どのチケットの行かと時点を添える（題で絞ったとき、どのチケットのいつの行かを見分けるのに）
+  aiRow: h => ({ ticket: h.ticket, at: h.at }),
 })
 
 export type HistoryRecord = z.output<typeof HISTORY.record>

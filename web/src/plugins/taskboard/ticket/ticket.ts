@@ -43,6 +43,7 @@ const TICKET_RECORD = z.strictObject({
   tags: z.array(z.string().min(1)).refine(ids => new Set(ids).size === ids.length), // 付けたタグの id（付けた順。重ならない。消したタグの id は書いたまま残し、読む側が外す）
   story: z.string().min(1).optional(), // ストーリーの id（無ければストーリー無し。消したストーリーの id は書いたまま残し、読む側が外す）
   releaseNote: RELEASE_NOTE.optional(), // リリースノートの状態（無ければリリースノートに載せない）
+  completedAt: z.string().optional(), // 閉じた時点（完了のレーンにあるチケットだけが持つ。ticket-complete が付け、完了のレーンから出すと外す）
 })
 
 // 定義の中で使うレコードの型（TICKET から引くと、定義が自分を指す）
@@ -59,7 +60,7 @@ export const TICKET = kit.defineSubject({
   shownToVisitors: true,
   title: "ticket",
   aiDescription:
-    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. story is the id of the story of the project the ticket belongs to (left out: no story; a story that is not there any more reads as no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) is left out of the list by default: the list says how many it left out. A ticket's line in the list ends with the names of its lane (unsorted for no lane; the id for a lane named unsorted) and its tags. releaseNote is the ticket's line of the release notes of its project: ticket-complete makes it pending (not written yet), release-note-write writes it (written, with its text) or marks it skipped (not shown in the release notes), and taking the ticket out of the done lane removes it; list the pending ones with where releaseNote pending (the index key releaseNote is pending, written or skipped).",
+    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. story is the id of the story of the project the ticket belongs to (left out: no story; a story that is not there any more reads as no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) has completedAt, the time it was completed (ticket-complete sets it; taking the ticket out of the done lane removes it). The list goes by number, 100 at a time (go on with before); completed tickets are left out of it by default (the list says how many it left out): list them with unlisted only, the last completed first, 20 at a time, each line with its completedAt. A ticket's line in the list ends with the names of its lane (unsorted for no lane; the id for a lane named unsorted) and its tags. releaseNote is the ticket's line of the release notes of its project: ticket-complete makes it pending (not written yet), release-note-write writes it (written, with its text) or marks it skipped (not shown in the release notes), and taking the ticket out of the done lane removes it; list the pending ones with where releaseNote pending (the index key releaseNote is pending, written or skipped).",
   record: TICKET_RECORD,
   // 先頭は属するプロジェクト（横断検索の当たりが開く先）。ストーリーはその次
   refers: t => [{ subject: PROJECT.id, id: t.project }, ...(t.story ? [{ subject: STORY.id, id: t.story }] : [])],
@@ -73,18 +74,23 @@ export const TICKET = kit.defineSubject({
     number: { type: "number", of: t => t.number }, // 番号（プロジェクトごとの連番。プロジェクトと合わせて 1 枚を引く）
     story: { type: "text", of: t => t.story }, // ストーリーの id（ストーリー無しなら値なし。消したストーリーの id も残る）
     releaseNote: { type: "text", of: t => t.releaseNote?.state }, // リリースノートの状態（pending・written・skipped。完了していないチケットは値なし）
+    completedAt: { type: "text", of: t => t.completedAt }, // 閉じた時点（完了していないチケットは値なし）
   },
   numbered: true,
   lockable: true,
   // 番号と名前が題（チケットプレフィクスは別のレコードなので入れない）、本文が本文
   searchTexts: t => ({ title: `${t.number} ${t.name}`, body: t.body }),
-  aiOrder: t => t.number,
-  // 完了のチケット（プロジェクトの完了のレーンにあるチケット）は、既定の目次に載せない（完了はたまる一方なので）。read_records の unlisted で取れる
+  // 一覧は番号の順に 100 件ずつ（続きは before で取る）
+  aiList: { order: { key: "number", dir: "asc" }, limit: 100 },
+  // 完了のチケット（閉じた時点を持つチケット）は、既定の目次に載せない（完了はたまる一方なので）。read_records の unlisted で、閉じた新しい順に取れる
   aiListed: {
-    when: (t, ctx) => !ticketDone(t, ctx.record),
+    key: "completedAt",
     unlisted:
-      "completed tickets (in the done lane of their project: list them with unlisted include or only, or with where project and lane)",
+      "completed tickets (in the done lane of their project: list them with unlisted only, the last completed first, or include)",
+    list: { order: { key: "completedAt", dir: "desc" }, limit: 20 },
   },
+  // 完了のチケットの行には、閉じた時点を添える（どこまで新しい物かを見分けるのに）
+  aiRow: t => (t.completedAt === undefined ? {} : { completedAt: t.completedAt }),
   // 作業が閉じているか（プロジェクトの完了のレーンにある。ほかのレーンから入るか、作ったときに完了のレーンにあると作業が終わる）と、
   // クローズリクエストの［閉じて OK］で行う、作業を閉じるアクション（completion/index.ts の TICKET_COMPLETE。そちらがこの種類を読むので名前で名指す）
   closeWorkAction: kit.name("ticket-complete"),
