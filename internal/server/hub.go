@@ -9,15 +9,17 @@ package server
 //
 //	hello     {"client", "build"} この接続の id と、常駐の版とデータの形と配る画面の印（{"version", "dataVersion", "web"?}。SetBuild の前は無い）。窓はアクションバルクにこの id と、自分で振った順の番号 seq を添えて送る
 //	changed   {"pages": [{"id", "page"（消したなら "removed": true）, "version"}], "folders": [{"id", "folder"（同じ）, "version"}], "books", "library"?, "actionRows"?, "client", "seq", "by", "act", "actions",
-//	          "settings"?, "annotations", "records": [{"subject", "id", "record"（消したなら "removed"）, "version"（消したなら 0）}], "counters"?, "window", "unreadableBooks", "results"}
+//	          "settings"?, "annotations", "records": [{"subject", "id", "record"（消したなら "removed"）, "version"（消したなら 0）}], "counters"?, "recordAnnotations"?, "window", "unreadableBooks", "results"}
 //	          results は行ったアクションごとの結果（バルクの順。送った窓が、先に行わなかったアクションの結果を受け取る）。unreadableBooks は、この書き込みを確かめた後の読めないブックの全部（/api/data と同じ。毎回、全部）。1 回の Perform が変えた物の全部（何か変わったときだけ 1 つ）。pages・folders は変えた・足した・消したページとフォルダ（書庫ホームとフォルダも）、
 //	          中身を持つ物を名乗った窓（POST /api/hold）には、その中に無いページを、ページメタだけの行（"page" がページメタと "unheld": true）にして送る。
 //	          books はそれらを持つブックの id（書庫ホームとフォルダは入らない）。library は、書庫の履歴に入るアクションが変えたページとフォルダごとの前と後（{"pages": {id: {"before", "after"}}, "folders": 同じ}。無い側は "none"）。送った窓は、先に行わなかったアクションを持つバルクの、書庫の履歴の段にする。
 //	          actionRows は、フォローステップがバックヤードの中で変えたページとフォルダごとの、バルクの前と、アクションが自分で変えた分だけを当てた後（library と同じ形）。窓は、その後の値までを、まだ見ていない変更にする。
 //	          client と seq は頼んだ窓とその番号（窓の外からなら空）。by は頼んだ物（"ai"・"window"・常駐が自分で行ったなら "host"）、act は 1 回の Perform の印、actions は行ったアクションの id の並び。
 //	          settings は変わったときだけ、新しい設定。annotations はアノテーションが変わったページの id → 新しい並び（空の並びなら全部無くなった）。
-//	          records は変えたレコード（郵便も。records.go）、counters は進めた番号の区切り（種類 → 区切り → 次の番号。進めたときだけ）。window は最後にフォーカスされた窓（無ければ空）
+//	          records は変えたレコード（郵便も。records.go）、counters は進めた番号の区切り（種類 → 区切り → 次の番号。進めたときだけ）。window は最後にフォーカスされた窓（無ければ空）。
+//	          recordAnnotations はアノテーションが変わったレコードの新しい並び（[{"subject", "id", "annotations"}]。空の並びなら全部無くなった。変わったときだけ。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）
 //	annotations {"page", "annotations"} Perform の外でページのアノテーションが変わった（並びが空なら全部無くなった）
+//	record-annotations {"recordAnnotations"} Perform の外でレコードのアノテーションが変わった（changed の recordAnnotations と同じ形。ビジターの窓にも同じく絞って）
 //	ack       {"seq", "ok", "reason", "results"?, "library"?, "kind"?, "permission"?} 送った窓にだけ（results は行えたときの、アクションごとの結果。バルクの順。library は行えたときの、changed と同じ書庫の前と後。
 //	          kind と permission は断ったときの、断りの種類と止めた認可ステップ）。そのアクションバルクを行い終えた（断ったなら ok が false）。そのバルクの changed のあとに届く
 //	show      {"book", "page", "stage", "split"} 最後にフォーカスされた窓にだけ。そのブックを出す（Show）
@@ -107,43 +109,44 @@ type Hub struct {
 	books            map[string]entry     // ブックの id → 組んだブック（pages と folders から組んだ物。変わったブックだけ組み直す）
 	order            []string             // ブックの id の並び（AI に見せる一覧の順。読んだ順に、足したブックを後ろへ）
 	settings         json.RawMessage
-	annotations      map[string]json.RawMessage         // ページの id → アノテーションの並び（1 つも無いページは持たない）
-	roles            map[string]string                  // 常駐が読む種類の役（participants・workrooms）→ 対象の定義の id（records.go）
-	recordTables     map[string]map[string]recordEntry  // 対象の定義が足した種類のレコード（種類の id → id → レコード。records.go）
-	kinds            map[string]engine.Kind             // 今のプラグインのレコードの種類（種類の id → 索引キーの宣言と、AI に見せる一覧の決まり。records.go の syncKinds）
-	counters         map[string]map[string]int64        // 番号を振る種類の、区切り → 次の番号（種類の id → 区切り → 次の番号。records.go）
-	participantNotes map[string]participantNote         // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
-	joinMu           sync.Mutex                         // 参加の頼みを 1 つずつ受ける（join.go）
-	rejoin           rejoinPasses                       // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
-	departures       []departure                        // 外れた・断られた・キャンセルされた参加者の、その会話にまだ伝えていない記録（古い順。departure.go。置き場所に残す）
-	heardModels      recent[heardModel]                 // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（heardModelsMax 件まで。model.go。残さない）
-	heardContexts    recent[heardContext]               // セッション id → フックが知らせた今のコンテキストの量（結ばれていない物は heardContextsMax 件まで。context_use.go。残さない）
-	clients          map[string]*client                 // 窓（window.go）
-	conns            map[string]*conn                   // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
-	visitorAssets    map[string]bool                    // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
-	visitorHanded    map[string]bool                    // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
-	visitorHidden    map[string]bool                    // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
-	visitorNotes     map[string]bool                    // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
-	windowsGoneAt    time.Time                          // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
-	refusedNoWindow  bool                               // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
-	wakeLines        map[*wakeLine]struct{}             // AI を起こす知らせの通り道（watch.go）
-	programSessions  map[startedProgram]programSessions // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。残さない）
-	wakeQueue        map[string][]wakeItem              // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）
-	wakeSeq          int64                              // 起こす知らせの番号の最後（watch.go）
-	wakeLineSeq      int64                              // 起こす知らせの通り道の番号の最後（watch.go）
-	wakeAbsent       map[string]map[int64]bool          // 参加者の id → その会話が無い（absent）と答えた起こす知らせの通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
-	wakeShown        map[string]string                  // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch.go の wakeStateLocked）
-	wakeLostAt       map[string]time.Time               // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
-	lentWakes        []string                           // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
-	seenEnvelopes    recent[struct{}]                   // 行列に入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
-	sentAway         recent[sentAway]                   // ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go）
-	replies          recent[replyWait]                  // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go）
-	rallies          map[rallyKey]int                   // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
-	ralliesStopped   map[rallyKey]bool                  // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
-	ralliesSent      map[rallySentKey]int               // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
-	approvalWaits    recent[pendingReceive]             // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（approvalWaitKey → その先。peer_payload.go）
-	hostQueues       hostQueues                         // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
-	pending          []pendingMessage                   // 承認待ちの AI 間メッセージ（届いた順。メモリだけ。pending_message.go）
+	annotations      map[string]json.RawMessage            // ページの id → アノテーションの並び（1 つも無いページは持たない）
+	recordNotes      map[storage.RecordKey]json.RawMessage // レコードの種類と id → アノテーションの並び（1 つも無いレコードは持たない）
+	roles            map[string]string                     // 常駐が読む種類の役（participants・workrooms）→ 対象の定義の id（records.go）
+	recordTables     map[string]map[string]recordEntry     // 対象の定義が足した種類のレコード（種類の id → id → レコード。records.go）
+	kinds            map[string]engine.Kind                // 今のプラグインのレコードの種類（種類の id → 索引キーの宣言と、AI に見せる一覧の決まり。records.go の syncKinds）
+	counters         map[string]map[string]int64           // 番号を振る種類の、区切り → 次の番号（種類の id → 区切り → 次の番号。records.go）
+	participantNotes map[string]participantNote            // 参加者の id → 常駐だけが持つ参加者の記録（join.go。結ぶのは join_session.go、呼ばれたのは join_calls.go）
+	joinMu           sync.Mutex                            // 参加の頼みを 1 つずつ受ける（join.go）
+	rejoin           rejoinPasses                          // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
+	departures       []departure                           // 外れた・断られた・キャンセルされた参加者の、その会話にまだ伝えていない記録（古い順。departure.go。置き場所に残す）
+	heardModels      recent[heardModel]                    // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（heardModelsMax 件まで。model.go。残さない）
+	heardContexts    recent[heardContext]                  // セッション id → フックが知らせた今のコンテキストの量（結ばれていない物は heardContextsMax 件まで。context_use.go。残さない）
+	clients          map[string]*client                    // 窓（window.go）
+	conns            map[string]*conn                      // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
+	visitorAssets    map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）
+	visitorHanded    map[string]bool                       // ビジターの窓に渡したページとフォルダの行の id（visitor.go。見せない所へ移るか消えたときだけ、消した知らせを送る。窓ごとでなく、ビジターの窓が 1 つも無くなると捨てる）
+	visitorHidden    map[string]bool                       // ビジターの窓に見せない書庫の id（visitor.go。一番上のフォルダの行かプラグインが変わると決め直す。決められなければ nil）
+	visitorNotes     map[string]bool                       // ビジターの窓に見せるアノテーションの種類の id（visitor.go。同じ）
+	windowsGoneAt    time.Time                             // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
+	refusedNoWindow  bool                                  // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
+	wakeLines        map[*wakeLine]struct{}                // AI を起こす知らせの通り道（watch.go）
+	programSessions  map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。残さない）
+	wakeQueue        map[string][]wakeItem                 // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）
+	wakeSeq          int64                                 // 起こす知らせの番号の最後（watch.go）
+	wakeLineSeq      int64                                 // 起こす知らせの通り道の番号の最後（watch.go）
+	wakeAbsent       map[string]map[int64]bool             // 参加者の id → その会話が無い（absent）と答えた起こす知らせの通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
+	wakeShown        map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch.go の wakeStateLocked）
+	wakeLostAt       map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
+	lentWakes        []string                              // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
+	seenEnvelopes    recent[struct{}]                      // 行列に入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
+	sentAway         recent[sentAway]                      // ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go）
+	replies          recent[replyWait]                     // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go）
+	rallies          map[rallyKey]int                      // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
+	ralliesStopped   map[rallyKey]bool                     // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
+	ralliesSent      map[rallySentKey]int                  // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
+	approvalWaits    recent[pendingReceive]                // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（approvalWaitKey → その先。peer_payload.go）
+	hostQueues       hostQueues                            // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
+	pending          []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。メモリだけ。pending_message.go）
 	next             int
 	actionNow        time.Time                 // 前に、時点の無いアクションに入れた時点（Perform。時計が後ろへ戻っても、これより後にする）
 	ticks            int64                     // フォーカスの順を振る数
@@ -228,6 +231,10 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	if err != nil {
 		return nil, err
 	}
+	recordNotes, err := store.RecordAnnotations()
+	if err != nil {
+		return nil, err
+	}
 	noteBody, err := store.ParticipantNotes(user)
 	if err != nil {
 		return nil, err
@@ -258,7 +265,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 			return nil, fmt.Errorf("the AI edit tickets cannot be read: %w", err)
 		}
 	}
-	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
+	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, recordNotes: recordNotes, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
 		return nil, err
 	}

@@ -170,8 +170,6 @@ export interface Stage {
   selection: readonly string[] // 選んでいる物の id（開いているページのアイテムや、ページのフィールドの中の物）
   // 選んでいる物を、今その場で何として編集しているかと、その下書き（選びが替わる・開くものが変わる・道具を替えると終わる）。編集していなければ "none"
   editing: StageEditing
-  // 開いている道具のアイコン（at は出す所の画面の座標。null なら画面が決める）
-  picker: { at: Point | null } | null
   // 初めの位置で表示領域の左上に置く紙の点（中身の載った印刷区画の左上。ビューが知らせる。開くたびに捨て、知らせるまでは null で紙の左上）
   start: Point | null
   // 開いてから、まだ利用者もコマンドも見え方を動かしておらず、初めの位置に合わせ終えていないか（start と広さが届いたら合わせて下ろす）
@@ -203,17 +201,15 @@ export function newStage(id: string, opened: Opened | typeof NOTHING_OPENED = NO
     placing: NO_PLACING,
     selection: NONE,
     editing: "none",
-    picker: null,
     start: null,
     starting: false,
   }
 }
 
-// 開くものが変わったときに、置こうとしているアイテムと選択を捨て（その場の編集も終える）、道具のアイコンを閉じる
+// 開くものが変わったときに、置こうとしているアイテムと選択を捨てる（その場の編集も終える。道具のアイコンは store が閉じる: store/picker.ts）
 function leave(stage: Stage): Stage {
-  if (stage.placing === NO_PLACING && stage.selection.length === 0 && stage.picker === null && stage.editing === "none")
-    return stage
-  return { ...stage, placing: NO_PLACING, selection: NONE, editing: "none", picker: null }
+  if (stage.placing === NO_PLACING && stage.selection.length === 0 && stage.editing === "none") return stage
+  return { ...stage, placing: NO_PLACING, selection: NONE, editing: "none" }
 }
 
 // ステージに出す紙の大きさ（ページを開いていないか、プレゼンテーションが紙を置かないなら NO_PAPER）
@@ -741,15 +737,6 @@ export function togglePlacing(stage: Stage, item: ItemId, props: Placing["props"
 
 export function stopPlacing(stage: Stage): Stage {
   return stage.placing === NO_PLACING ? stage : { ...stage, placing: NO_PLACING }
-}
-
-// 道具のアイコンを開く（ページを開いていなければ開かない。道具の組があるかは、呼ぶ側が台帳で確かめる）・閉じる
-export function openPicker(stage: Stage, at: Point | null): Stage {
-  return openedPage(stage.opened) !== NO_PAGE && !previewing(stage) ? { ...stage, picker: { at } } : stage
-}
-
-export function closePicker(stage: Stage): Stage {
-  return stage.picker === null ? stage : { ...stage, picker: null }
 }
 
 // 選ぶ物を替える（替われば、その場の編集は終える）

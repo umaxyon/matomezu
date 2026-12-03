@@ -32,7 +32,7 @@ export const BASE_KEY_SCOPES = {
   stage: { title: "Stage", commandsFrom: "stage" },
   dialog: { title: "While a dialog is open", commandsFrom: "screen" },
   menu: { title: "While a context menu is open", commandsFrom: "screen" },
-  picker: { title: "While the tool icons are open", commandsFrom: "stage" },
+  picker: { title: "While the tool icons are open", commandsFrom: "screen" },
   screen: { title: "Screens without stages", commandsFrom: "screen" },
   text: { title: "While writing text", commandsFrom: "screen" }, // テキストFormの中（テキストFormに任せたキーを、その要素の範囲の次に引く）
 } as const satisfies Readonly<Record<BaseKeyScope, { title: MessageKey; commandsFrom: KeyScopeCommandsFrom }>>
@@ -46,8 +46,8 @@ type CommandsFromOf<S extends KeyScopeId> = S extends BaseKeyScope
       : never
     : never
 
-// コマンド C を置ける範囲: スクリーンから呼ぶコマンドはどの範囲にも、ステージで呼ぶコマンドは stage の範囲だけ
-type ScopeFor<C extends CommandId> = CommandTable[C] extends { from: "screen" }
+// コマンド C を置ける範囲: スクリーンから呼ぶコマンドと、スクリーンで呼ばれたときの定義（onScreen）を持つコマンドはどの範囲にも、ほかのステージで呼ぶコマンドは stage の範囲だけ
+type ScopeFor<C extends CommandId> = CommandTable[C] extends { from: "screen" } | { onScreen: object }
   ? KeyScopeId
   : { [S in KeyScopeId]: CommandsFromOf<S> extends "stage" ? S : never }[KeyScopeId]
 
@@ -161,15 +161,15 @@ interface KeyTarget {
   shown: string | undefined
 }
 
-// 押したキーの宛先: 右クリックのメニューを開いた場所（ステージか、ステージを持たないスクリーン）・長押しの道具のアイコンを開いたステージ・ダイアログを開いたステージ。
-// 無ければ（ステージを持たずに開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを持たなければ、そのスクリーン）
+// 押したキーの宛先: 右クリックのメニューを開いた所（ステージか、ステージを並べないスクリーン）・道具のアイコンを開いた所・ダイアログを開いたステージ。
+// 無ければ（ステージを並べないスクリーンで開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを並べなければ、そのスクリーン）
 export function keyTargetOf(
-  state: Pick<MatomezuState, "contextMenu" | "dialog" | "window">,
+  state: Pick<MatomezuState, "contextMenu" | "dialog" | "window" | "picker">,
   catalog: Pick<CoreCatalog, "pageTypes" | "presentations">,
 ): KeyTarget {
   const { contextMenu, dialog, window } = state
-  // 長押しの道具のアイコンを開いているステージ（どのブックスクリーンのステージでも）
-  const picker = window.screens.flatMap(x => x.stages?.stages ?? []).find(st => st.picker !== null)?.id
+  // 道具のアイコンを開いた所（ステージか、ステージを並べないスクリーン）
+  const picker = state.picker ? openedAt(state.picker) : undefined
   const opener = dialog && dialog.stage !== NO_STAGE ? dialog.stage : undefined
   const current = currentScreen(window)
   const stage =

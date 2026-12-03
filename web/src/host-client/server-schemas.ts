@@ -227,6 +227,7 @@ export const DataSchema = z.object({
   folders: z.array(z.object({ id: z.string(), folder: z.unknown(), version: z.number().int() })),
   settings: z.unknown(),
   annotations: z.record(z.string(), z.unknown()).optional(),
+  recordAnnotations: z.unknown().optional(), // アノテーションの有るレコードの全部（[{subject, id, annotations}]。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）
   records: z.unknown().optional(),
   counters: z.unknown().optional(),
   plugins: z
@@ -330,6 +331,7 @@ export const ChangedSchema = z.object({
   actions: z.array(z.string()).optional(),
   settings: z.unknown().optional(),
   annotations: z.record(z.string(), z.unknown()).optional(),
+  recordAnnotations: z.unknown().optional(), // アノテーションが変わったレコードの新しい並び（[{subject, id, annotations}]）
   records: z.array(z.object({ subject: z.string(), id: z.string(), record: z.unknown() })).optional(),
   counters: z.record(z.string(), z.record(z.string(), z.number())).nullish(),
   window: z.string().optional(),
@@ -360,6 +362,8 @@ export const ParticipantLiveSchema = z.object({
 })
 export const TouchedSchema = z.object({ book: z.string(), at: z.string() })
 export const AnnotationsSchema = z.object({ page: z.string(), annotations: z.unknown() })
+// record-annotations の知らせ: Perform の外でアノテーションが変わったレコードの新しい並び
+export const RecordAnnotationsSchema = z.object({ recordAnnotations: z.unknown() })
 // 更新を頼んだ答え（ok が偽なら、そのワークルームに参加の確定した AI がいない）
 export const ASK_UPDATE_ANSWER = z.object({ ok: z.boolean() })
 

@@ -3,6 +3,7 @@
 export { type AnchorText, NO_CARET, NO_SPAN } from "./anchor-text"
 export {
   NOT_AWAY,
+  NOT_IN_BOX,
   Stand,
   type StandAway,
   useAnchorRef,

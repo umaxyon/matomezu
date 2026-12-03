@@ -49,7 +49,7 @@ export const BACKGROUND_EDIT = kit.defineCommand({
   when: ctx => !editingBackground(ctx) && hasBackground(ctx),
 })
 
-// 背景編集モードを出る（帯の「終了」。Escape は、何も置こうとしていなければ toolbox-cancel が同じことをする）
+// 背景編集モードを出る（帯の「終了」。Escape は、何も置こうとしていなければ stage-cancel が同じことをする）
 export const BACKGROUND_END = kit.defineCommand({
   id: "background-end",
   title: "End background editing",

@@ -144,6 +144,8 @@ export const PROJECT = kit.defineSubject({
     storyPrefix: { type: "text", of: p => prefixKey(p.storyPrefix) },
     closed: { type: "number", of: p => (p.closed ? 1 : undefined) }, // 閉じていれば 1（開いていれば値なし）
   },
+  // 伝言などは、プロジェクトのレーンに付く（消したレーンの物は外れる）
+  annotations: { anchors: p => p.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])) },
   aiBrief: p => `${p.prefix} ${p.name}`,
   // 一覧はチケットプレフィクスの順に 100 件ずつ（閉じた物も溜まる。続きは before で取る）
   aiList: { order: { key: "prefix", dir: "asc" }, limit: 100 },

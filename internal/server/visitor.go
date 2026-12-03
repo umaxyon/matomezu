@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -17,10 +18,10 @@ import (
 // 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastAll で送る物だけがビジターの窓に届く
 
 // visitorDataKeys は、ビジターの窓が読む GET /api/data の項目
-var visitorDataKeys = []string{"pages", "folders", "settings", "annotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}
+var visitorDataKeys = []string{"pages", "folders", "settings", "annotations", "recordAnnotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}
 
 // visitorChangedKeys は、ビジターの窓に送る changed の項目（行った窓だけに要る物と、AI の変わりを知らせる物は渡さない）
-var visitorChangedKeys = []string{"pages", "folders", "books", "annotations", "records", "counters", "settings", "unreadableBooks"}
+var visitorChangedKeys = []string{"pages", "folders", "books", "annotations", "recordAnnotations", "records", "counters", "settings", "unreadableBooks"}
 
 // VisitorData は、GET /api/data の読み物 data から、ビジターの窓に渡す物だけにした物
 func (h *Hub) VisitorData(data map[string]any) map[string]any {
@@ -50,6 +51,8 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 			v = h.visitorIDs(v)
 		case "annotations":
 			v = h.visitorAnnotations(v)
+		case "recordAnnotations":
+			v = h.visitorRecordNotes(v)
 		case "touched":
 			v = h.visitorByID(v)
 		case "settings":
@@ -268,6 +271,27 @@ func (h *Hub) visitorNotesOf(list json.RawMessage) (json.RawMessage, bool) {
 	}
 	out, err := json.Marshal(shown)
 	return out, err == nil
+}
+
+// visitorRecordNotes は、レコードのアノテーションの並び（[]engine.RecordAnnotations）のうち、ビジターの窓に見せる種類のレコードの、見せる種類の物
+// （ほかの形か読めなければ nil。知らせでは、見せる物が無くなったレコードも空の並びで残す。h.mu を持って呼ぶ）
+func (h *Hub) visitorRecordNotes(v any) any {
+	list, ok := v.([]engine.RecordAnnotations)
+	if !ok {
+		return nil
+	}
+	out := make([]engine.RecordAnnotations, 0, len(list))
+	for _, r := range list {
+		if !h.kinds[r.Subject].Visitor {
+			continue
+		}
+		shown, ok := h.visitorNotesOf(r.Annotations)
+		if !ok {
+			return nil
+		}
+		out = append(out, engine.RecordAnnotations{Subject: r.Subject, ID: r.ID, Annotations: shown})
+	}
+	return out
 }
 
 // broadcastAnnotations は、ページ page のアノテーションの並び list を、ビジターの窓も含めて全部のつながりに知らせる
