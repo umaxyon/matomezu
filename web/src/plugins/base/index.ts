@@ -459,7 +459,6 @@ export {
   pageFieldsWay,
   wholeTextFields,
 } from "./pages"
-// 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   AFTER_SWITCH,
   type AfterSwitch,
@@ -495,6 +494,7 @@ export {
   workroomActivitiesFrom,
   workTitleIn,
 } from "./participant"
+// 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, Stretch } from "./place"
 export {
   type AiPlaced,
