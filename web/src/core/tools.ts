@@ -118,7 +118,18 @@ export function screenToolUsable(
   actor: Actor,
 ): boolean {
   const performs = toolDef(catalog, tool).performs ?? []
-  if (performs.length === 0) return true
+  return performs.length === 0 || screenActionsUsable(catalog, performs, on, controlCenter, source, actor)
+}
+
+// アクション performs のどれかを、ステージを並べないスクリーンで行えるか（screenToolUsable の問い方。スクリーンから呼ぶコマンドが、押す前に引数が分からないときも使う）
+export function screenActionsUsable(
+  catalog: CoreCatalog,
+  performs: readonly string[],
+  on: ScreenTools["on"],
+  controlCenter: string,
+  source: RecordSource,
+  actor: Actor,
+): boolean {
   const asked = { controlCenter, [SOURCE]: source }
   const holder =
     on === NO_TOOLS_ON

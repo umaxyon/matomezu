@@ -751,6 +751,21 @@ export function permittedIn(
     const at = targetLineupIn(ctx.catalog, world, id, on, bookMetaOf)
     return at ? permitted(at, id, args, ctx) : { ok: false, reason: "no-book" }
   }
+  // レコードのアノテーションは、行うときと同じく、そのレコードのアノテーションに行う物として問う
+  if (target === "annotations" && on && "record" in on) {
+    const subject = "subject" in on ? on.subject : undefined
+    if (subject === undefined || !ctx.catalog.subjects.get(subject)?.annotations)
+      return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
+    const source = world.source ?? sourceOf(world.records)
+    const record = source.byId(subject, on.record)
+    if (record === undefined) return noRecord(ctx.catalog, subject, on.record)
+    const annotations = world.recordAnnotations?.(subject, on.record) ?? []
+    return permitted({ holder: { subject, id: on.record, record }, annotations }, id, args, {
+      ...ctx,
+      [SOURCE]: source,
+      records: {},
+    })
+  }
   if (target === "page" || target === "annotations") {
     const at = targetPageIn(world, on, bookMetaOf)
     if ("ok" in at) return at

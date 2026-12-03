@@ -18,7 +18,7 @@ import { openedAnswer } from "../../core/perform-permit"
 import { permittedIn } from "../../core/perform-world"
 import { readerOf, SOURCE, sourceOf, type WithSource } from "../../core/record-source"
 import { openedBook, openedEntry, shownPageId, stageBlocks } from "../../core/stage"
-import { NO_TOOL, NO_TOOL_SET } from "../../core/tools"
+import { NO_TOOL, NO_TOOL_SET, screenActionsUsable } from "../../core/tools"
 import {
   currentScreen,
   currentStageOf,
@@ -34,13 +34,14 @@ import { NO_DIALOG } from "../dialogs"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
 import type { MatomezuState } from "../state"
-import { toolAt, toolSetAt, toolUsableAt } from "../tools-at"
+import { plainToolsAt, toolAt, toolSetAt, toolUsableAt } from "../tools-at"
 import { worldOf } from "../world"
 import {
   askedIn,
   type CalledScreen,
   type CommandContext,
   type CommandDef,
+  calledScreenIdOf,
   commandScopeOf,
   NO_BOOK,
   NO_OUTSIDE_BINDER,
@@ -88,6 +89,21 @@ const openScreensOf = (win: WindowState): readonly OpenScreen[] =>
   win.order.flatMap(id => win.screens.filter(s => s.id === id).map(openScreenOf))
 
 const NO_SUBJECTS: readonly string[] = []
+const NONE: readonly never[] = []
+
+// ステージから呼ぶコマンド def の、スクリーンで呼ばれたときの定義（onScreen）を、スクリーンから呼ぶコマンドの定義の形にした物（定義ごとに 1 つ）
+const screenSides = new WeakMap<StageCommandDef<never>, ScreenCommandDef<never>>()
+function screenSideOf(def: StageCommandDef<never>): ScreenCommandDef<never> | undefined {
+  const side = def.onScreen
+  if (!side) return undefined
+  let made = screenSides.get(def)
+  if (!made) {
+    const { onScreen: _, permissionScope: __, denied: ___, clipboard: ____, when: _____, ...common } = def
+    made = { ...common, ...side, from: "screen" }
+    screenSides.set(def, made)
+  }
+  return made
+}
 
 // コマンドを問う相手: 台帳アセンブルしたものと、この窓で行う者（インスタンス）
 export type Defs = Assembled & { readonly actor: Actor }
@@ -139,6 +155,8 @@ export function screenCommandContext(
         ),
       ),
     read: readerOf(catalog, sourceOf(state.records), reads),
+    recordAnnotations: (subject, id) =>
+      reads.includes(subject) ? (state.recordAnnotations[subject]?.[id] ?? NONE) : NONE,
   }
   return withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder)
 }
@@ -241,7 +259,23 @@ function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId 
       asked: askedOf(defs, state),
     }
   const ctx = commandContext(defs.catalog.core, defs.controlCenter, defs.actor, state, at, id)
-  return ctx ? { def, ctx, asked: askedOf(defs, state) } : null
+  if (ctx) return { def, ctx, asked: askedOf(defs, state) }
+  // ステージでない所から呼ばれたら、スクリーンで呼ばれたときの定義で（無ければ呼べない）
+  const side = screenSideOf(def)
+  if (!side) return null
+  return {
+    def: side,
+    ctx: screenCommandContext(
+      defs.catalog.core,
+      defs.controlCenter,
+      defs.actor,
+      state,
+      at,
+      id,
+      side.readsSubjects?.(defs.catalog.core),
+    ),
+    asked: askedOf(defs, state),
+  }
 }
 
 // 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンター・この窓で行う者と、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
@@ -259,11 +293,15 @@ const ask = (c: Called, method: "when" | "enabled" | "active"): boolean | undefi
 
 // コマンドが行うアクション（performs）を、どれも許可スコープの所（ブック・ページ・アノテーションが対象でなければコントロールセンター）で使えるか（認可ステップは見ない）
 // answers は、同じ組・同じ引数で解いた答えを、出すかと押せるかで使い回す覚え（アクション → 答え）
+// （スクリーンで呼ばれたときのアノテーションが対象のアクションは、行うレコードで問うので、ここでは問わない: permitted）
 function performable(c: Called, arg?: unknown, answers?: Answers): boolean {
-  const on = "stage" in c.ctx ? askedIn(c.ctx) : undefined
+  const onStage = "stage" in c.ctx
+  const on = onStage ? askedIn(c.ctx as CommandContext) : undefined
   const where = whereOf(c, arg)
   return (c.def.performs ?? []).every(
-    action => withoutPermissions(answerOf(c.asked, action, on, where, answers)).value === true,
+    action =>
+      (!onStage && c.ctx.catalog.actions.get(action)?.target === "annotations") ||
+      withoutPermissions(answerOf(c.asked, action, on, where, answers)).value === true,
   )
 }
 
@@ -322,10 +360,16 @@ function permitted(c: Called, state: MatomezuState, given: Given, answers?: Answ
     if (named !== UNKNOWN_PERFORMED) {
       const world = worldOf(state)
       const as = { catalog: ctx.catalog, controlCenter: ctx.controlCenter, actor: asked.actor }
-      return named.every(n => permittedIn(world, n.action, n.args, undefined, as).ok)
+      return named.every(n => permittedIn(world, n.action, n.args, "on" in n ? n.on : undefined, as).ok)
     }
-    return actions.some(
-      action => inspect(ctx.catalog, actionQuery(ctx.catalog, action, undefined, asked.actor), asked).value === true,
+    // 引数が分からなければ、アノテーションが対象のアクションは、呼ばれたスクリーンが道具を使えるかを問うのと同じ所（定義の toolsOn の答え）で、
+    // ほかはコントロールセンターで問う。道具を使わないスクリーンでは、アノテーションが対象のアクションは行えない
+    const tools = plainToolsAt(ctx.catalog, state, calledScreenIdOf(ctx))
+    return actions.some(action =>
+      ctx.catalog.actions.get(action)?.target === "annotations"
+        ? tools !== null &&
+          screenActionsUsable(ctx.catalog, [action], tools.on, ctx.controlCenter, sourceOf(state.records), asked.actor)
+        : inspect(ctx.catalog, actionQuery(ctx.catalog, action, undefined, asked.actor), asked).value === true,
     )
   }
   const ctx = c.ctx

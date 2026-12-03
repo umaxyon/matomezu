@@ -404,7 +404,7 @@ function keyScopeCommands(scopes: readonly KeyScopeDef[]): ReadonlyMap<string, K
 function defaultKeys(
   plugins: readonly Plugin[],
   isBuiltin: (p: Plugin) => boolean,
-  commands: ReadonlyMap<string, Pick<CommandDef, "from">>,
+  commands: ReadonlyMap<string, Pick<CommandDef, "from"> & { onScreen?: unknown }>,
   scopes: ReadonlyMap<string, KeyScopeCommandsFrom>,
 ): { keys: DefaultKey[]; warnings: Warning[] } {
   const keys: DefaultKey[] = []
@@ -423,7 +423,7 @@ function defaultKeys(
       else if (!from && (isOwnedBy(p.id, k.scope) || !k.scope.includes(":")))
         problems.push(problem("E071", { key: k.key, scope: k.scope, command: k.command }))
       else if (!from) warnings.push(warning("W031", p.id, { key: k.key, scope: k.scope, command: k.command }))
-      else if (from === "screen" && command.from !== "screen")
+      else if (from === "screen" && command.from !== "screen" && command.onScreen === undefined)
         problems.push(problem("E073", { key: k.key, scope: k.scope, command: k.command }))
       else {
         const { id, title, ...binding } = k
