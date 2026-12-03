@@ -453,9 +453,6 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (l) participantLive[id] = l
     }
   }
-  // つなぎ直したときに読み直し、読み直した世界の上に、まだ確かめられていないアクションを出して送り直す。
-  // 読めなければ送り直しは先に済ませ、同じつながりのうちは少し待って読み直す（読めるまで、知らせで変わった物のほかは古いまま）
-  // 窓を読み直す道（どの読み直しもここを通る）: 書きかけ置き場の書きかけと、知らせ notice を運ぶ
   // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
   let carriedIn: readonly Unfinished[] = []
   let reloading = false
@@ -464,12 +461,15 @@ export function serverClient(net: Net = browserNet): HostClient {
     const carried: Partial<Carried> = { ...(notice ? { notice } : {}), ...(unfinished.length ? { unfinished } : {}) }
     return Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined
   }
+  // 窓を読み直す（書きかけ置き場の書きかけと、知らせ notice を運ぶ）
   const reloadWindow = (notice?: UnreadableNotice) => {
     reloading = true
     net.reload(carry(notice))
   }
   // 利用者が窓を離れるときも書きかけを運ぶ（matomezu が読み直すときは、もう運んだので運ばない）
   net.onLeave(() => (reloading ? undefined : carry()))
+  // つなぎ直したときに読み直し、読み直した世界の上に、まだ確かめられていないアクションを出して送り直す。
+  // 読めなければ送り直しは先に済ませ、同じつながりのうちは少し待って読み直す（読めるまで、知らせで変わった物のほかは古いまま）
   const reread = (at: number) => {
     void read().then(
       () => {
