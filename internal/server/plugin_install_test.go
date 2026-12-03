@@ -173,6 +173,10 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	if on, ids := pluginStates(h), enabledIDs(t, h); on["ex2"] || len(ids) != 0 {
 		t.Fatalf("after installing again: on = %v, enabled = %v", on, ids)
 	}
+	// 外す口では外さず、アンインストールを案内する
+	if err := h.UnlinkPlugin("ex2"); err == nil || !strings.Contains(err.Error(), "matomezu uninstall-plugin ex2") {
+		t.Fatalf("unlink an installed plugin = %v", err)
+	}
 	// 写した物を読み、立つときに読む物と同じに足す
 	if dirs, err := plugin.InstalledDirs(root); err != nil || !slices.Equal(dirs, []string{dir}) {
 		t.Fatalf("installed dirs = %v, %v", dirs, err)
