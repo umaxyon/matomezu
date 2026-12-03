@@ -2,9 +2,11 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
 import type { Annotation } from "../../web/src/core/annotation"
+import { bulkActionOf, performBulk } from "../../web/src/core/bulk"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { recordAnnotationsIn } from "../../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { worldOf } from "../../web/src/store/world"
 import { CORE_CATALOG, joinedWorkroom, newStore } from "../support"
 
 const ADD = "@matomezu/base:note-add"
@@ -160,4 +162,50 @@ test("画面で伝言を付けると、ストアのレコードのアノテー�
     [],
   )
   expect(store.state.getState().recordAnnotations).toEqual({})
+})
+
+test("レーンを外すと、そのレーンの伝言も外れる", () => {
+  const { store, room, project } = ready()
+  const perform = store.actions.perform as unknown as (id: string, args: unknown, on?: unknown) => { ok: boolean }
+  const held = store.state.getState().records[PROJECT]?.[project] as
+    | { lanes: { kind: string; id?: string }[] }
+    | undefined
+  const all = held?.lanes ?? []
+  const first = all.find(l => l.kind === "lane")?.id ?? ""
+  expect(perform(ADD, { workroom: room, anchors: [first], text: "x" }, { record: project, subject: PROJECT }).ok).toBe(
+    true,
+  )
+  expect(store.state.getState().recordAnnotations[PROJECT]?.[project]?.length).toBe(1)
+  // 最初のレーンだけを外す（ほかの行は、そのまま渡す）
+  const kept = all.filter(l => l.id !== first)
+  const updated = perform("@matomezu/taskboard:project-update", { lanes: kept }, { record: project })
+  expect(updated).toMatchObject({ ok: true })
+  expect(store.state.getState().recordAnnotations[PROJECT]?.[project]).toBeUndefined()
+})
+
+test("同じバルクで伝言を付けてからチケットを消すと、伝言は残らない", () => {
+  const { store, room, ticket } = ready()
+  const done = performBulk(
+    worldOf(store.state.getState()),
+    [
+      bulkActionOf(
+        {
+          action: ADD,
+          args: { workroom: room, anchors: [ticket], text: "x" },
+          on: { record: ticket, subject: TICKET },
+          ids: [],
+        },
+        () => "n1",
+        one.now,
+      ),
+      bulkActionOf(
+        { action: "@matomezu/taskboard:ticket-remove", args: {}, on: { record: ticket }, ids: [] },
+        () => "n2",
+        one.now,
+      ),
+    ],
+    { ...ctx },
+  )
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  expect(done.recordAnnotations).toEqual([{ subject: TICKET, id: ticket, annotations: [] }])
 })
