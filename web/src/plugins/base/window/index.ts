@@ -39,6 +39,7 @@ const recent = (ctx: ScreenCommandContext, start: boolean): OpenScreen | undefin
 export const SCREEN_TOGGLE = kit.defineScreenCommand({
   id: "screen-toggle",
   shownToVisitors: true,
+  alwaysShown: true, // 設定（配置を戻す画面）へ行く道の行き先。開く物も隠させない（ui/arrangement.ts の withOpeners）
   title: "Control center",
   run: (ctx, a) => {
     const to = recent(ctx, !atStart(ctx, current(ctx)))

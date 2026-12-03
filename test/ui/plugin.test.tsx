@@ -160,13 +160,13 @@ describe("見た目のプラグイン", () => {
   test("並べ替え・隠せるスロットとメニューは自分の物だけ名乗れ、そこに置けるウィジェットは名前が要る。いつも出す物の印はビルトインプラグインだけ", () => {
     const slots = (plugin: string, slot: string, title?: string) =>
       definePluginUi(definePlugin({ id: plugin }), {
-        slots: [{ id: slot as never, title: "S" as never, arrangeable: true }],
+        slots: [{ id: slot as never, title: "S" as never, arrange: "both" }],
         widgets: [
           defineWidget({ id: `${plugin}:w`, slots: [slot], ...(title ? { title } : {}), view: () => null } as never),
         ],
       })
     const ui = assembleUi([...BUILTIN_UI, slots("arr", "arr:bar", "W")])
-    expect(ui.arrangeable.get("arr:bar")).toEqual({ kind: "slot", title: "S" as never, plugin: "arr" })
+    expect(ui.arrangeable.get("arr:bar")).toEqual({ kind: "slot", title: "S" as never, plugin: "arr", arrange: "both" })
     expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "other:bar", "W")]))).toMatchObject({ code: "E301" })
     expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "arr:bar")]))).toMatchObject({ code: "E331" })
     const marked = definePluginUi(definePlugin({ id: "arr" }), {
@@ -271,7 +271,14 @@ describe("見た目のプラグイン", () => {
 
 test("ほかの追加プラグインのウィジェットを差し替える物は、それを依存先に書いていなければ、相手が入っていても組めない物にする（依存先に書けば組める。依存先の組が無い物は確かめない）", () => {
   const tabs = definePluginUi(definePlugin({ id: "tabs" }), {
-    widgets: [defineWidget({ id: "tabs:bar" as never, slots: ["@matomezu/base:stage-top"], view: () => null })],
+    widgets: [
+      defineWidget({
+        id: "tabs:bar" as never,
+        slots: ["@matomezu/base:stage-top"],
+        title: "Bar" as never,
+        view: () => null,
+      }),
+    ],
   })
   const skin = definePluginUi(definePlugin({ id: "skin" }), {
     // @ts-expect-error ほかの追加プラグインのウィジェットは、型に無い

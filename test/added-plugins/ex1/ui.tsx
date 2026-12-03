@@ -6,6 +6,7 @@ import { Ex1Buttons, HELLO_ICON, HelloDialog, InspectDialog, PageSettingsInstead
 
 export const EX1_BUTTONS = defineWidget({
   id: kit.name("buttons"),
+  title: kit.message("Example buttons"),
   slots: ["@matomezu/base:stage-top", "@matomezu/base:stage-bottom"],
   place: "@matomezu/base:stage-top",
   view: Ex1Buttons,

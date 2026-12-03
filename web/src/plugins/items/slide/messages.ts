@@ -34,4 +34,5 @@ export const SLIDE_MESSAGES = defineMessages({
   Arrow: { en: "Arrow", ja: "矢印" },
   "Reorder on slide": { en: "Reorder on slide", ja: "スライドで重ねを変える" },
   "Remove from slide": { en: "Remove from slide", ja: "スライドから消す" },
+  "Right-click: slide item": { en: "Right-click: slide item", ja: "スライドのアイテムの右クリック" },
 })
