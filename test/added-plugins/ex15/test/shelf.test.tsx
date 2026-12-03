@@ -98,7 +98,7 @@ test("たなのフォルダは、組んだときから書庫ホームの先頭�
     here.actions.openScreen("ex15:shelf-screen", {})
   })
   const shelf = screen.getByRole("heading", { name: "たな" }).closest("section") as HTMLElement
-  expect([...shelf.querySelectorAll("li")].slice(0, 5).map(li => li.textContent)).toEqual([
+  expect([...shelf.querySelectorAll("li")].slice(0, 6).map(li => li.textContent)).toEqual([
     "ドキュメント",
     "スクラップトレイ",
     "ワークルーム",

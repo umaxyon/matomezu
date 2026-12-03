@@ -51,7 +51,12 @@ test("一覧でタスクボードを出し入れし、レーンにチケット�
   // 一覧は最初は閉じていて、見出しで開く。チェックを外すとタスクボードが消え、入れるとまた出る
   const head = page.locator("button[aria-expanded]", { hasText: "プロジェクト" })
   await expect(head).toHaveAttribute("aria-expanded", "false")
+  // 閉じている間は、見出しの帯の下に線を引かない（枠の下端と二重にしない）。開くと引く
+  const band = head.locator("..")
+  const bandLine = () => band.evaluate(e => getComputedStyle(e).borderBottomColor)
+  await expect.poll(bandLine).toBe("rgba(0, 0, 0, 0)")
   await head.click()
+  await expect.poll(bandLine).not.toBe("rgba(0, 0, 0, 0)")
   const check = page.getByRole("checkbox", { name: first.name })
   await expect(check).toBeChecked()
   await check.uncheck()

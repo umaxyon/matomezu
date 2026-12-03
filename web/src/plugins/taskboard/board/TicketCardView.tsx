@@ -1,18 +1,18 @@
 // チケットのチケットカード（レーンの中の 1 枚）: 番号（プレフィクス＋番号。ストーリーがあればその番号と # を頭に付ける）・名前・タグのバッヂ・優先度の印と右下のチケットボリュームの分銅（プロジェクトの cardShows が出すときだけ。見積もっていないチケットボリュームは出さない）・右上に担当の鳥。
 // 大きさ（チケットサイズ）で形が変わる: large は名前とタグを折り返し（タグは 3 行まで）、medium は名前を 1 行で … で切りタグも 1 行、small は番号と名前の 1 行だけ（… で切る）。
 // タグはプロジェクトの順で、入らない分は「+N」
-// 押すとチケットスクリーンを開く（上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。上下に分けて見せているチケットのカードは色を付ける（data-open）。
+// 押すとチケットスクリーンを開く（上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
 // チケットカードには data-card（チケットの id）を付ける
 import { memo } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import { useMessages, usePluginState } from "../../../plugin-api/ui"
+import { useContextMenu, useMessages, usePluginState } from "../../../plugin-api/ui"
 import { EmojiText, OneLineText } from "../../base/ui"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { kit } from "../kit"
 import type { CardShows, CardSize } from "../project"
 import type { Ticket } from "../ticket"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
-import { CARD_VISIT } from "."
+import { CARD_VISIT, TICKET_CONTEXT } from "."
 import { AssigneeStack } from "./AssigneeStack"
 import { CardTags } from "./CardTags"
 import styles from "./LaneView.module.css"
@@ -46,6 +46,7 @@ export const TicketCardView = memo(function TicketCardView({
   assignees: readonly WorkroomRecord[]
 }) {
   const opener = useOpenTicket()
+  const openMenu = useContextMenu(TICKET_CONTEXT)
   const working = useWorkingOn(ticket)
   const visit = usePluginState(kit, CARD_VISIT)
   const lit = visit !== NO_STATE && visit.phase === "visiting" && visit.ticket === ticket.id
@@ -63,6 +64,7 @@ export const TicketCardView = memo(function TicketCardView({
       role="button"
       tabIndex={0}
       onClick={show}
+      onContextMenu={e => openMenu(e, { ticket: ticket.id })}
       onKeyDown={e => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault()

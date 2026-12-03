@@ -1,6 +1,14 @@
 // タスクボードのプラグイン: プロジェクト（タスクボード 1 枚）・ストーリー・チケット・チケット履歴・カレントワークの対象の定義と、履歴の題の列挙、そのアクションと認可ステップ（閉じたプロジェクトを守る）、プロジェクト設定のダイアログ。
 import { defineBuiltin } from "../../plugin-api/builtin"
-import { CARD_VISIT, LANE_SORTS, MAXIMIZED, PROJECT_ORDER, SHOWN_BOARD, SHOWN_PROJECTS } from "./board"
+import {
+  CARD_VISIT,
+  LANE_SORTS,
+  MAXIMIZED,
+  PROJECT_ORDER,
+  SHOWN_BOARD,
+  SHOWN_PROJECTS,
+  STORY_BOARD_SHOW,
+} from "./board"
 import { TICKET_COMPLETE } from "./completion"
 import {
   CURRENT_WORK,
@@ -73,6 +81,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
     ],
+    commands: [STORY_BOARD_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
     followSteps: [
       FOLLOW_TICKETS,
@@ -129,6 +138,9 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-start": typeof TICKET_START
     "@matomezu/taskboard:ticket-leave": typeof TICKET_LEAVE
     "@matomezu/taskboard:release-note-write": typeof RELEASE_NOTE_WRITE
+  }
+  interface CommandTable {
+    "@matomezu/taskboard:story-board-show": typeof STORY_BOARD_SHOW
   }
   interface UserSettingTable {
     "@matomezu/taskboard:project-order": typeof PROJECT_ORDER
