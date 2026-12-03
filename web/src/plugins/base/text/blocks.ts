@@ -13,6 +13,7 @@ import {
   oneLineRich,
   parseRich,
   plainOf,
+  plainText,
   type RichLine,
   type Run,
   richWidth,
@@ -63,6 +64,14 @@ export function blocksLabel(blocks: readonly BlockLook[]): string {
       if (plain.trim() !== "") return plain
     }
   return ""
+}
+
+// ブロックの並びの文字（形の文字。base の textOf）: どのブロックの文字も装飾を外し、ブロックの間を改行でつなぐ（空のブロックは飛ばす）
+export function blocksText(blocks: readonly BlockLook[]): string {
+  return blocks
+    .map(b => plainText(b.text))
+    .filter(t => t !== "")
+    .join("\n")
 }
 
 // 中の幅 inner の、ブロック b の列（幅が無いか、中より広ければ中いっぱい。least より狭くはしない）

@@ -388,3 +388,14 @@ test("イベントを待っている間に次のキーを押せば、待って�
   store.actions.pressKey("Escape", ["stage"])
   expect(shapesOf(page(store as never))).toHaveLength(2)
 })
+
+test("コピーは、写した形の文字を位置の順に空行で区切って、OS のクリップボードの text/plain にも書く", () => {
+  const from = readyClip()
+  const a = place(from as never, BOX, { at: { x: 0, y: 200 }, props: { caption: "下" } })
+  const b = place(from as never, BOX, { at: { x: 0, y: 0 }, props: { caption: "上" } })
+  from.actions.select("s1", [a, b])
+  from.actions.pressKey("Mod+C", ["stage"])
+  const carried = transfer()
+  from.clipboardEvent("copy", carried, HOST)
+  expect(carried.data.get("text/plain")).toBe("上\n\n下")
+})

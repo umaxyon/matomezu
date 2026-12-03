@@ -5,11 +5,11 @@
 // 置くときはダイアログを開かずに、表の無いまま置く。表は編集のダイアログ（data-edit）で書き換える
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../plugin-api"
-import { textProps } from "../../base"
+import { captionBodyText, textProps } from "../../base"
 import { captionWidthOf } from "./areas"
 import { settleAxes } from "./axes"
 import { kit } from "./kit"
-import { TableSchema } from "./table"
+import { type Table, TableSchema } from "./table"
 
 // 見た目: 表（table）・棒（bar）・折れ線（line）・円（pie）・散布図（scatter）
 export const DATA_VIEWS = ["table", "bar", "line", "pie", "scatter"] as const
@@ -215,6 +215,12 @@ export const DATA_TOKENS = [
   { id: kit.name("data-motion-pie"), value: "sweep", shades: "one" }, // sweep・pop・fade・none
 ] as const
 
+// 表の文字: 列の名前の行と、行ごとのセルを、タブで区切った行（表計算に貼ると表になる）
+const tableText = (table: Table): string =>
+  [table.columns.map(c => c.name), ...table.rows.map(r => r.cells.map(String))]
+    .map(cells => cells.join("\t"))
+    .join("\n")
+
 export const DATA = kit.defineShape({
   id: "shape-data",
   kind: "shape",
@@ -231,6 +237,9 @@ export const DATA = kit.defineShape({
   min: DATA_MIN,
   dialogs: { edit: DATA_EDIT_DIALOG.id },
   "@matomezu/paper:settle": data => ({ ...data, props: settleAxes(data.props, data.table) }),
+  // データの文字は、キャプションと本文と、表（base の textOf）
+  textOf: data =>
+    [captionBodyText(data.props), data.table ? tableText(data.table) : ""].filter(t => t !== "").join("\n"),
   survivesRenewedIds: false, // 軸が表の列・行の id を指すので、id を振り直す写しでは参照が切れる
   tokens: [],
 })

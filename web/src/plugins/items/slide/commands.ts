@@ -13,7 +13,7 @@ import {
   SENT_TO_HOST,
   slideOf,
 } from "../../../plugin-api"
-import { hasOpenedPage, paperSize, slideOffsetOf, writesSize } from "../../base"
+import { hasOpenedPage, paperSize, shapesText, slideOffsetOf, writesSize } from "../../base"
 
 import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
 import {
@@ -175,7 +175,7 @@ export const SLIDE_COPY = kit.defineCommand({
   clipboard: "copy",
   run: (ctx, a) => {
     const clip = selectedClip(ctx)
-    if (clip) a.clipboard.write(CLIP_KIND, clip)
+    if (clip) a.clipboard.write(CLIP_KIND, clip, shapesText(ctx.catalog, clip.shapes))
   },
   when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
@@ -191,7 +191,7 @@ export const SLIDE_CUT = kit.defineCommand({
     const clip = selectedClip(ctx)
     if (!hasOpenedPage(ctx) || !clip) return
     for (const s of clip.shapes) if (!a.perform(REMOVE, { item: s.id }, { page: ctx.page.id }).ok) return
-    a.clipboard.write(CLIP_KIND, clip)
+    a.clipboard.write(CLIP_KIND, clip, shapesText(ctx.catalog, clip.shapes))
     a.select([])
   },
   when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,

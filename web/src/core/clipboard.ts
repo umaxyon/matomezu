@@ -1,12 +1,15 @@
 // OS のクリップボードの、matomezu の写し: コマンドの定義が clipboard（"copy" | "cut" | "paste"）を名乗ると、土台はそのコマンドを、
 // キーを押した時ではなく、続いてブラウザが起こすクリップボードのイベント（copy・cut・paste）の中で行い、操作の clipboard でクリップボードを渡す。
-// 写しは独自の形式 CLIP_FORMAT 1 つに、どの常駐の物か（host）・どのプラグインの何か（kind。書いたプラグインの id が頭に付く）・中身（data）を包んで書く。
+// 写しは独自の形式 CLIP_FORMAT 1 つに、どの常駐の物か（host）・どのプラグインの何か（kind。書いたプラグインの id が頭に付く）・中身（data）を包んで書き、
+// 写した物の文字を text/plain にも書く（メモ帳などに貼れるように。文字が空なら書かない）。
 // 読むときは、ほかの常駐の物なら OTHER_HOST、無いか形が違えば NO_CLIP_DATA、イベントの外なら NO_CLIP_EVENT。中身は古い版の窓や外のページからも来るので、読んだ側が形を確かめる。
 // 土台は、窓ごとに写し 1 つ（matomezuクリップ置き場。どのプラグインの何かと中身の組）も持つ: copy・cut を名乗るコマンドが書いた物と、コマンドが keep で置いた物。読み込み直すと消える。
 // 右クリックのメニューからはブラウザが独自の形式を読ませないので、メニューの貼り付けは matomezuクリップ置き場の物を貼る（コマンドの文脈の windowClip で読む）
 
 // 独自の形式（MIME の type）
 export const CLIP_FORMAT = "application/x-matomezu"
+// 写した物の文字の形式
+export const TEXT_FORMAT = "text/plain"
 
 // 読んだ物が無い（クリップボードのイベントの外・matomezu の写しでない・種類が違う・形が違う）
 export const NO_CLIP_DATA: unique symbol = Symbol("no clip data")
@@ -20,8 +23,9 @@ export type ClipboardUse = "copy" | "cut" | "paste"
 
 // コマンドの操作が渡す、クリップボード
 export interface Clipboard {
-  // 写しを書く: copy・cut を名乗るコマンドだけが、 matomezuクリップ置き場に置き（イベントの外でも）、copy・cut のイベントの中なら OS のクリップボードにも書く。kind は自分のプラグインの中の名前
-  write(kind: string, data: unknown): void
+  // 写しを書く: copy・cut を名乗るコマンドだけが、 matomezuクリップ置き場に置き（イベントの外でも）、copy・cut のイベントの中なら OS のクリップボードにも書く。kind は自分のプラグインの中の名前。
+  // text は写した物の文字（装飾の無いただの文字）で、OS のクリップボードに書くときだけ text/plain として書く（空なら書かない。matomezuクリップ置き場には持たない）
+  write(kind: string, data: unknown, text: string): void
   // 写しを読む（paste のイベントの中だけ）。中身か、NO_CLIP_DATA・OTHER_HOST（イベントの外なら NO_CLIP_EVENT）
   read(kind: string): unknown
   // 読んで確かめた写しを、 matomezuクリップ置き場に置く（OS のクリップボードには書かない。clipboard を名乗るコマンドだけ）
@@ -75,11 +79,12 @@ export function clipboardOn(
   const own = (kind: string) => `${owner}:${kind}`
   const files = event === OUTSIDE_EVENT ? [] : Array.from(event.transfer.files)
   return {
-    write: (kind, data) => {
+    write: (kind, data, text) => {
       if (use === "paste") return
       give.toWindow({ kind: own(kind), data })
-      if (event !== OUTSIDE_EVENT)
-        event.transfer.setData(CLIP_FORMAT, JSON.stringify({ host: event.host, kind: own(kind), data }))
+      if (event === OUTSIDE_EVENT) return
+      event.transfer.setData(CLIP_FORMAT, JSON.stringify({ host: event.host, kind: own(kind), data }))
+      if (text !== "") event.transfer.setData(TEXT_FORMAT, text)
     },
     read: kind => {
       if (event === OUTSIDE_EVENT) return NO_CLIP_EVENT
