@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -261,5 +262,62 @@ func TestReadFolderShowsTheBooksOfTheBackyardShownUnderTheSystemFolder(t *testin
 		if b.ID == "p1" {
 			t.Fatalf("list_books has the project's book: %+v", hub.AIBooks())
 		}
+	}
+}
+
+// 映したブックのアノテーションも、read_folder の待つ数と、AI の応えを待つ物（/api/ai/awaiting）に出る
+func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	yard := "library-backyard-@matomezu/taskboard:project-info"
+	split, ok := storage.SplitBook(json.RawMessage(`{"id":"p1","title":"Alpha","lineup":[{"kind":"page","id":"pg1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"r1","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"r1-b0","text":"A"}]}]}]}`), map[string]bool{})
+	if !ok {
+		t.Fatal("the book cannot be split")
+	}
+	b := storage.Batch{
+		Folders: []storage.RowWrite{{ID: yard, Body: json.RawMessage(`{"folderRole":"backyard","id":"` + yard + `","backyard":"@matomezu/taskboard:project-info","lineup":[{"kind":"book","id":"p1","workKey":{"subject":"@matomezu/taskboard:project","id":"k"}}]}`)}},
+		Entries: []storage.EntryPut{{ID: "p1", Folder: yard}},
+	}
+	for _, f := range split.Folders {
+		b.Folders = append(b.Folders, storage.RowWrite{ID: f.ID, Body: f.Body})
+	}
+	for _, p := range split.Pages {
+		b.Pages = append(b.Pages, storage.RowWrite{ID: p.ID, Body: p.Body})
+	}
+	for id, folder := range split.Entries {
+		b.Entries = append(b.Entries, storage.EntryPut{ID: id, Folder: folder})
+	}
+	if err := store.Apply(b); err != nil {
+		t.Fatal(err)
+	}
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	hub.mu.Lock()
+	room := hub.actorOfParticipantHeld(a).Workroom
+	hub.mu.Unlock()
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["r1"],"text":"x"},"on":{"page":"pg1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	var info string
+	for _, e := range hub.AIFolder("", "").Lineup {
+		if e.SystemFolder == "@matomezu/taskboard:project-info" {
+			info = e.ID
+		}
+	}
+	var folder struct {
+		Lineup []struct {
+			ID       string
+			Awaiting int
+		}
+	}
+	read, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+info, "", map[string]string{aiwire.ParticipantHeader: a})
+	if json.Unmarshal([]byte(read), &folder) != nil || len(folder.Lineup) != 1 || folder.Lineup[0].ID != "p1" || folder.Lineup[0].Awaiting != 1 {
+		t.Fatalf("read_folder of the project info = %s", read)
+	}
+	var awaiting struct {
+		Awaiting []struct{ Entry stageEntry }
+	}
+	got, _ := call(t, "GET", s.URL+"/api/ai/awaiting?session=SA", "", nil)
+	if json.Unmarshal([]byte(got), &awaiting) != nil || len(awaiting.Awaiting) != 1 || awaiting.Awaiting[0].Entry.ID != "p1" {
+		t.Fatalf("awaiting = %s", got)
 	}
 }
