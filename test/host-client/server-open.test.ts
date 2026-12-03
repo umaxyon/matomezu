@@ -123,9 +123,27 @@ test("機能台帳が変わって読めない物が移った・戻ったと届�
   emit("plugins", { version: 5, moved, by: "c2" })
   expect(carries().map(c => (c === undefined ? c : JSON.parse(c)))).toEqual([
     undefined,
-    { moved, returned: 1 },
+    { notice: { moved, returned: 1 } },
     undefined,
-    { moved: [], returned: 1 },
-    { moved, returned: 0 },
+    { notice: { moved: [], returned: 1 } },
+    { notice: { moved, returned: 0 } },
+  ])
+})
+
+test("どの読み直しも、書きかけ置き場の書きかけを運ぶ（向け先のページが無くなった物は運ばない）", async () => {
+  const { store, emit, carries, host } = await connected()
+  const page = Object.keys(store.state.getState().pages)[0] ?? ""
+  store.holdUnfinished({ plugin: "ex", on: { page }, form: "a", text: "残る", base: "" })
+  store.holdUnfinished({ plugin: "ex", on: { page: "gone" }, form: "a", text: "消えた所", base: "" })
+  store.holdUnfinished({ plugin: "ex", form: "b", text: "向け先なし", base: "" })
+  emit("plugins", { version: 1 })
+  host.reload()
+  const texts = carries().map(c =>
+    c === undefined ? [] : JSON.parse(c).unfinished.map((u: { text: string }) => u.text),
+  )
+  expect(page).not.toBe("")
+  expect(texts).toEqual([
+    ["残る", "向け先なし"],
+    ["残る", "向け先なし"],
   ])
 })

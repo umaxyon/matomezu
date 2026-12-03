@@ -735,6 +735,7 @@ test("matomezu/ui が出す名前", () => {
     "useToPaper",
     "useTokenScope",
     "useUiCatalog",
+    "useUnfinishedText",
     "useUpdatePluginState",
     "useUpdateStatus",
     "useUserName",

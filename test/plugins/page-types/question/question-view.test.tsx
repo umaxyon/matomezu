@@ -2,6 +2,7 @@
 // 答えていない問いは「答えていない」と出し、［答えずに閉じる］でシートを閉じると、読むだけの画面に戻る。シートが無ければ「まだ問われていません」と出し、押せない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import type { Unfinished } from "../../../../web/src/core/unfinished"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET } from "../../../../web/src/plugins/base"
 import { QUESTION as QUESTION_TYPE } from "../../../../web/src/plugins/page-types/question/question"
@@ -37,12 +38,18 @@ const second = testPage(QUESTION, "p2", {
 } as never)
 const BOOK = testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, first, second)])
 
-function setup(sheets: Record<string, object>, book = BOOK, copyText?: (text: string) => Promise<void>) {
+function setup(
+  sheets: Record<string, object>,
+  book = BOOK,
+  copyText?: (text: string) => Promise<void>,
+  unfinished?: readonly Unfinished[],
+) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
     plugins: BUILTIN_UI,
     ...(copyText ? { copyText } : {}),
+    ...(unfinished ? { unfinished } : {}),
   })
   act(() => store.receive({ ...worldRows([book]), settings: {}, records: { [SHEET]: sheets } }, []))
   showFirstBook(store)
@@ -54,7 +61,7 @@ function setup(sheets: Record<string, object>, book = BOOK, copyText?: (text: st
   const sheet = () => store.state.getState().records[SHEET]?.s1 as { state: string; answers: Record<string, unknown> }
   const open = (binder: string) => act(() => store.actions.openDialog("s1", "@matomezu/base:binder-delete", { binder }))
   const openPage = (page: string) => act(() => store.actions.openDialog("s1", "@matomezu/base:page-delete", { page }))
-  return { sheet, open, openPage }
+  return { sheet, open, openPage, store }
 }
 
 const answering = {
@@ -79,6 +86,23 @@ test("選択肢を押すと答えがシートに貯まり、［次へ］で次�
   expect(screen.getByText("答えずに閉じました")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "次へ" })).toBeNull()
   expect(screen.queryByText("この物の名前は？")).toBeNull()
+})
+
+test("書いた文は書きかけ置き場にも預け、読み直した窓で戻る。戻った文は、焦点を当てずに［次へ］を押しても答えに入る", () => {
+  const before = setup(answering)
+  fireEvent.change(screen.getByRole("textbox", { name: "ほかの答え・補足" }), { target: { value: "左の上" } })
+  expect(before.sheet().answers).toEqual({})
+  const carried = before.store.unfinishedToCarry()
+  expect(carried.map(u => u.text)).toEqual(["左の上"])
+  cleanup()
+  const after = setup(answering, BOOK, undefined, carried)
+  expect((screen.getByRole("textbox", { name: "ほかの答え・補足" }) as HTMLTextAreaElement).value).toBe("左の上")
+  fireEvent.click(screen.getByRole("button", { name: /右/ }))
+  expect(after.sheet().answers).toEqual({ p1: { chosen: ["o2"], text: "左の上" } })
+  expect(after.store.unfinishedToCarry()).toEqual([])
+  fireEvent.change(screen.getByRole("textbox", { name: "ほかの答え・補足" }), { target: { value: "左の下" } })
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(after.sheet().answers).toEqual({ p1: { chosen: ["o2"], text: "左の下" } })
 })
 
 test("シートが無ければ「まだ問われていません」と出し、選択肢は押せない", () => {
