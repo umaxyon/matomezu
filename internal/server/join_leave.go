@@ -17,6 +17,11 @@ func (h *Hub) sessionEnded(id string) bool {
 	h.mu.Lock()
 	n := h.participantNotes[id]
 	h.mu.Unlock()
+	return sessionEndedNote(n)
+}
+
+// sessionEndedNote は、参加者の覚え n が名乗った、セッションと同じだけ生きるプロセスが終わっているか（sessionEnded）
+func sessionEndedNote(n participantNote) bool {
 	return n.SessionPid != "" && process.SpaceEnded(n.SessionPidSpace, process.Space(), n.SessionPid, process.Alive)
 }
 
@@ -64,5 +69,7 @@ func (h *Hub) SweepParticipants() error {
 			}
 		}
 	}
+	// 参加済みの参加者は外さず、会話が終わった（engine.WakeEnded）ことを窓に知らせる
+	h.recheckWakes()
 	return nil
 }

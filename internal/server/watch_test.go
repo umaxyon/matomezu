@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // windowPerform は、窓 c1 からアクションを行う（窓のアクションだけが AI を起こす）
@@ -319,5 +320,55 @@ func TestWakeWithoutHostReachesTheSession(t *testing.T) {
 	windowPerform(t, s.URL, "@matomezu/base:participant-decline", `{}`, participant)
 	if len(wakes(hub, line)) != 1 {
 		t.Fatal("the line of the session did not get the wake")
+	}
+}
+
+// つながっていた通り道が切れても、猶予のあいだは生きている。猶予を過ぎて戻らなければ lost で生きていない（時刻を見ない）。
+// 呼ばれたら lost を外して時刻で決め、通り道がつながり直せば reaches に戻る。最初からつながっていない参加者は lost にならない
+func TestWakeLostAfterTheGraceUntilCalledOrReconnected(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	b := joinedIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	c := joinedIn(t, s.URL, "LC", "300", "S3", "つばめ")
+	state := func(id string) string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return hub.wakeStateLocked(id, time.Now())
+	}
+	passGrace := func() {
+		hub.mu.Lock()
+		for id, at := range hub.wakeLostAt {
+			hub.wakeLostAt[id] = at.Add(-wakeLostGrace)
+		}
+		hub.mu.Unlock()
+		hub.recheckWakes()
+	}
+	line := hub.OpenWakesWith("200", "", "S1", WakeLimits{})
+	if got := state(b); got != engine.WakeReaches {
+		t.Fatalf("open: %s", got)
+	}
+	hub.CloseWakes(line)
+	if got := state(b); got != engine.WakeNone {
+		t.Fatalf("within the grace: %s", got)
+	}
+	passGrace()
+	if got := hub.ParticipantLive()[b].Wake; got != engine.WakeLost {
+		t.Fatalf("after the grace: %q", got)
+	}
+	if got := state(c); got != engine.WakeNone {
+		t.Fatalf("never reached: %s", got)
+	}
+	if alive, err := hub.alive(b, time.Now()); err != nil || alive {
+		t.Fatalf("alive = %v, %v", alive, err)
+	}
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: b})
+	if got := state(b); got != engine.WakeNone {
+		t.Fatalf("after a call: %s", got)
+	}
+	line = hub.OpenWakesWith("200", "", "S1", WakeLimits{})
+	defer hub.CloseWakes(line)
+	hub.CloseWakes(hub.OpenWakesWith("999", "", "S9", WakeLimits{})) // ほかの通り道が開け閉めしても変わらない
+	if got := state(b); got != engine.WakeReaches {
+		t.Fatalf("reconnected: %s", got)
 	}
 }

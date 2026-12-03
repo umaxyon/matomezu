@@ -18,6 +18,9 @@ import type {
 } from "../store/host-state"
 import type { Build } from "../store/state"
 
+// 参加者の様子の、起こす知らせの通り道（core/settings.ts の WAKE_REACH のうち none でない物。none は省いて送る）
+const LIVE_WAKE = z.enum(["reaches", "lost", "ended"])
+
 const SHOW_AT = { stage: z.string().optional(), split: z.boolean().optional() }
 export const ShowSchema = z.discriminatedUnion("to", [
   z.object({
@@ -265,7 +268,7 @@ export const DataSchema = z.object({
       z.object({
         model: z.string().optional(),
         branch: z.string().optional(),
-        wake: z.literal("reaches").optional(),
+        wake: LIVE_WAKE.optional(),
         contextUse: CONTEXT_USE.optional(),
         refreshable: z.literal(true).optional(),
         pendingUpdate: z.literal("restart").optional(),
@@ -336,7 +339,7 @@ export const ParticipantLiveSchema = z.object({
   participant: z.string(),
   model: z.string().optional(),
   branch: z.string().optional(),
-  wake: z.literal("reaches").optional(),
+  wake: LIVE_WAKE.optional(),
   contextUse: CONTEXT_USE.optional(),
   refreshable: z.literal(true).optional(),
   pendingUpdate: z.literal("restart").optional(),
