@@ -440,17 +440,17 @@ test("道具の組に無い道具を並べたら E032、道具の無い組は E0
   ])
 })
 
-test("スクリーンの道具の組: 無い組は E088、置く道具を名指す組は E086、tools 無しの usesTools は E087。選ぶ道具と鳥の組は名指せる", () => {
+test("スクリーンの道具の組: 無い組は E088、置く道具を名指す組は E086、tools 無しの toolsOn は E087。選ぶ道具と鳥の組は名指せる", () => {
   const screen = BUILTIN_PARTS.screens.find(s => !s.stages)!
   const lost = { ...screen, id: "@ex/s:lost", tools: "@ex/s:none" }
   const placing = { ...screen, id: "@ex/s:placing", tools: "@matomezu/paper:paper" }
-  const loose = { ...screen, id: "@ex/s:loose", usesTools: () => true }
+  const loose = { ...screen, id: "@ex/s:loose", toolsOn: () => "none" }
   const birds = { ...screen, id: "@ex/s:birds", tools: "@matomezu/base:select-bird" }
   const parts = { ...BUILTIN_PARTS, screens: [...BUILTIN_PARTS.screens, lost, placing, loose, birds] } as never
   expect(checkCoreCatalog(parts).map(problemText)).toEqual([
     "E088 screen @ex/s:lost: unknown toolSet @ex/s:none",
     "E086 screen @ex/s:placing: the tool set @matomezu/paper:paper names a tool that places items (places), but a screen has no paper to place them on",
-    "E087 screen @ex/s:loose: usesTools is written without tools",
+    "E087 screen @ex/s:loose: toolsOn is written without tools",
   ])
 })
 

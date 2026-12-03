@@ -25,3 +25,16 @@ export function referredRecordsOf(
   }
   return out
 }
+
+// レコードのアノテーションに行うアクションを問うときの、問うレコード: 種類 subject のレコード record（none・removed も）と、それが指す参照（引けなければ "unreadable"）。
+// 行うとき（core/perform-permit.ts）と、ステージを並べないスクリーンで道具を使えるか（core/tools.ts の screenToolUsable）が、同じ形で問う
+export function annotationHolderAsked(
+  catalog: CoreCatalog,
+  subject: string,
+  record: unknown,
+  reads: Records,
+  source?: RecordSource,
+): { record: unknown; refs: readonly ReferredRecord[]; subject: string } | "unreadable" {
+  const refs = referredRecordsOf(catalog, subject, record, reads, source)
+  return refs === "unreadable" ? refs : { record, refs, subject }
+}

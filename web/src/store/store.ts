@@ -615,10 +615,16 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // プラグイン状態の宣言 id の値を value にした値の組 values（plugin-state.ts の withPluginValueIn。今の台帳の宣言と今の窓で決める）
   const withPluginValue = (values: PluginValues, id: string, at: PluginPlace, value: unknown): PluginValues =>
     withPluginValueIn(defs.catalog.store.pluginStates, getState().window, values, id, at, value)
+  // プラグイン状態の値を next にする（開いた所が道具の組を使わなくなったら、道具のアイコンを閉じる: store/picker.ts）
+  const writePluginValues = (next: PluginValues) => {
+    const { picker } = getState()
+    const closes = picker && !pickerStays(defs.catalog.core, { ...getState(), pluginValues: next }, picker)
+    setState({ pluginValues: next, ...(closes ? { picker: null } : {}) })
+  }
   const setPluginStates = (changes: readonly (readonly [id: string, at: PluginPlace, value: unknown])[]) => {
     const now = getState().pluginValues
     const next = changes.reduce((v, [id, at, value]) => withPluginValue(v, id, at, value), now)
-    if (next !== now) setState({ pluginValues: next })
+    if (next !== now) writePluginValues(next)
   }
   const setPluginState = (id: string, at: PluginPlace, value: unknown) => setPluginStates([[id, at, value]])
   const setPluginStateById = (
@@ -703,7 +709,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const now = getState().pluginValues
         const next = working()
         pending.length = 0
-        if (next !== now) setState({ pluginValues: next })
+        if (next !== now) writePluginValues(next)
       }
       runs.push(flush)
       try {

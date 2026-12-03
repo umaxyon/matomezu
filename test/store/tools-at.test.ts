@@ -1,7 +1,8 @@
-// 開いた所の道具の組: ステージはページのタイプが、ステージを並べないスクリーンは定義が名指す組（usesTools が今使わないと答えれば無し）
+// 開いた所の道具の組: ステージはページのタイプが、ステージを並べないスクリーンは定義が名指す組（toolsOn が NO_RECORD と答えれば無し）
 import { expect, test } from "bun:test"
 import { type Actor, VISITOR } from "../../web/src/core/actor"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
+import { NO_RECORD } from "../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { recentPlainScreen } from "../../web/src/plugins/base/window/recent-plain"
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../web/src/plugins/control-center/control-center"
@@ -17,7 +18,10 @@ function withBoard(catalog: CoreCatalog): CoreCatalog {
   const def = {
     ...CONTROL_CENTER_SCREEN,
     tools: SET,
-    usesTools: (read: (d: typeof CONTENT_AREA) => unknown) => (read(CONTENT_AREA) ?? PROJECTS_AREA) === PROJECTS_AREA,
+    toolsOn: (read: (d: typeof CONTENT_AREA) => unknown) =>
+      (read(CONTENT_AREA) ?? PROJECTS_AREA) === PROJECTS_AREA
+        ? { kind: "@matomezu/taskboard:project", id: "p1" }
+        : NO_RECORD,
   }
   return { ...catalog, screens: new Map([...catalog.screens, [def.id, def as never]]) }
 }
@@ -34,7 +38,7 @@ test("開いた所の道具の組と、道具を替えた窓", () => {
   expect(at(center)).toBe(SET)
   expect(toolSetAt(CORE_CATALOG, store.state.getState(), center)).toBeNull()
   expect(at("nowhere")).toBeNull()
-  // usesTools が、そのスクリーンの持ち主のプラグイン状態から、今は使わないと答える
+  // toolsOn が、そのスクリーンの持ち主のプラグイン状態から、今は問うレコードが無いと答える
   store.setPluginState(CONTENT_AREA.id, center, LIBRARY_AREA)
   expect(at(center)).toBeNull()
   store.setPluginState(CONTENT_AREA.id, center, PROJECTS_AREA)
