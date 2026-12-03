@@ -5,7 +5,7 @@
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
-import { useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
+import { useActions, useAllowedOn, useMessages, useUnfinishedText } from "../../../plugin-api/ui"
 import { ActionButton, controlClass, Field, IconButton, Problem, TextArea, TextField, TrashIcon } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
@@ -15,7 +15,7 @@ import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from
 import styles from "./StoryMap.module.css"
 import { StoryProgress } from "./StoryProgress"
 import { finishable, laneCountsOf, type StoryState, storyStateOf } from "./shown"
-import { STORY_NAME_MAX, type Story, storyLabel } from "./story"
+import { STORY, STORY_NAME_MAX, type Story, storyLabel } from "./story"
 import type { Cell } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
@@ -100,6 +100,13 @@ export function StorySide({
     const id = added.ok ? (added.result as { story?: string } | undefined)?.story : undefined
     if (id) onAdded(id)
   }
+  // 本文は書きかけ置き場にも預ける（読み直したあと、同じストーリーを開くと戻る）
+  const [body, setBody] = useUnfinishedText(
+    kit,
+    { on: story ? { record: { kind: STORY.id, id: story.id } } : undefined, form: "body" },
+    values.body,
+    { text: draft.body, setText: body => setDraft(d => ({ ...d, body })) },
+  )
   const field = (k: FieldKey) => ({
     value: draft[k],
     disabled: !canEdit,
@@ -141,7 +148,15 @@ export function StorySide({
         }}
       />
       <Field label={t("Story body")}>
-        {id => <TextArea id={id} className={`${controlClass} ${styles.sideBody}`} {...field("body")} />}
+        {id => (
+          <TextArea
+            id={id}
+            className={`${controlClass} ${styles.sideBody}`}
+            {...field("body")}
+            value={body}
+            onChange={e => setBody(e.target.value)}
+          />
+        )}
       </Field>
       {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
