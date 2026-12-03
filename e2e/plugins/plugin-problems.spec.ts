@@ -58,7 +58,12 @@ test("依存先が入っていない追加プラグインは、スイッチを�
   await expect(row).not.toContainText("⚠")
   // 有効の設定が変わると、ホストがエンジンを組み直し、窓は読み直す（設定のダイアログは閉じる）ので、読み直しが済むまで待ってから開き直して見る
   await window.evaluate(() => Object.assign(globalThis, { notReloaded: true }))
-  await row.getByRole("checkbox").check()
+  await row.getByRole("checkbox").click()
+  await window
+    .getByRole("dialog")
+    .filter({ hasText: "を有効にしますか" })
+    .getByRole("button", { name: "有効にする" })
+    .click()
   await window.waitForFunction(() => !("notReloaded" in globalThis))
   await expect(dialog).toBeHidden()
   await openSettings(window)

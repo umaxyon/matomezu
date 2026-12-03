@@ -125,8 +125,12 @@ export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>
   names: Readonly<Record<string, PluginNaming>>
+  installed: readonly string[] // 保管庫フォルダに入れた追加プラグインの id（設定画面からアンインストールできる）
   problems?: PluginProblems
 }
+
+// アンインストールを頼んだ答え: uninstalled は外せた（窓はホストの知らせで読み直す）、refused は断られた理由の文
+export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason: string }
 
 // 設定画面の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
 // 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン・依存先が足りないプラグインごとの足りない依存先（利用者が無効にしたプラグインの物は入らない）

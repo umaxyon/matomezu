@@ -157,7 +157,7 @@ describe("見た目のプラグイン", () => {
     expect(assembleUi(BUILTIN_UI).enumValueIcons.has("@matomezu/drawing:node-icon")).toBe(true)
   })
 
-  test("並べ替え・隠せるスロットとメニューは自分の物だけ名乗れ、そこに置けるウィジェットは名前が要る。いつも出す物の印はビルトインプラグインだけ", () => {
+  test("並べ替え・隠せるスロットとメニューは自分の物だけ名乗れ、そこに置けるウィジェットは名前が要る。いつも出す物とビジターの窓にだけ描く物の印はビルトインプラグインだけ", () => {
     const slots = (plugin: string, slot: string, title?: string) =>
       definePluginUi(definePlugin({ id: plugin }), {
         slots: [{ id: slot as never, title: "S" as never, arrange: "both" }],
@@ -174,6 +174,10 @@ describe("見た目のプラグイン", () => {
     })
     expect(thrown(() => assembleUi(BUILTIN_UI, [marked]))).toMatchObject({ code: "E330" })
     expect(() => assembleUi([...BUILTIN_UI, marked])).not.toThrow()
+    const visitors = definePluginUi(definePlugin({ id: "arr" }), {
+      widgets: [defineWidget({ id: "arr:w", slots: [], visitorsOnly: true, view: () => null } as never)],
+    })
+    expect(thrown(() => assembleUi(BUILTIN_UI, [visitors]))).toMatchObject({ code: "E332" })
   })
 
   test("種類の持ち主のプラグインだけが、その種類のレコードの開き方を名乗れる（持ち主が違えば E312、同じなら通る）", () => {

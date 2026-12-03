@@ -83,6 +83,14 @@ export const SETTINGS_MESSAGES = defineMessages({
   },
   "{count} more places": { en: "{count} more places", ja: "・ほか {count} か所" },
   Disable: { en: "Disable", ja: "無効にする" },
+  "Enable {plugin}?": { en: "Enable {plugin}?", ja: "{plugin} を有効にしますか" },
+  "This plugin runs with the same power as the matomezu screen. Enable only plugins you trust": {
+    en: "This plugin runs with the same power as the matomezu screen. Enable only plugins you trust",
+    ja: "このプラグインは matomezu の画面と同じ力で動きます。信頼できる物だけ有効にしてください",
+  },
+  "Enabling it reloads the screen": { en: "Enabling it reloads the screen", ja: "有効にすると画面を読み直します" },
+  Enable: { en: "Enable", ja: "有効にする" },
+  "Do not enable": { en: "Cancel", ja: "やめる" },
   "Could not check what will move": { en: "Could not check what will move", ja: "移る物を確かめられませんでした" },
   Plugins: { en: "Plugins", ja: "プラグイン" },
   // 配置の設定カテゴリ（ArrangementPane.tsx）
