@@ -583,8 +583,6 @@ declare module "../../core/catalog" {
     textAssist?: TextAssist
     // 入力サジェストのスロットに置く物の、入力サジェストを返す関数を返すフック（assist.tsx）
     textSuggester?: TextSuggester
-    // コーナーステータスのスロットに置く物の名前（文言の鍵。設定画面の「コーナーステータスの並び」に出す）
-    cornerStatus?: { title: MessageKey }
   }
   interface WidgetTable {
     "@matomezu/base:window": typeof WINDOW
