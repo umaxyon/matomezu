@@ -146,10 +146,11 @@ export interface PluginKit<P extends string, M extends MessageMap> {
     def: T & { id: Id },
   ): Placed<T, Owned<P, Id>>
 
-  // 道具の組: tools はほかのプラグインの道具も並べられるので、本当の id で書く
+  // 道具の組: tools はほかのプラグインの道具も並べられるので、本当の id で書く。places（置く道具）は tools のどれか
   defineToolSet<const Id extends string, const T extends readonly string[]>(def: {
     id: Id
     tools: T
+    places?: T[number]
   }): ToolSetDef & { id: Owned<P, Id>; tools: T }
 
   definePermission<const Id extends string, const T extends Titled<PermissionDef, keyof M & string>>(
