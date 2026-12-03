@@ -87,6 +87,8 @@ export interface Net {
   // 画面を読み直す。carry を渡すと、読み直したあとの窓の carried が 1 回だけそれを返す（そのタブの sessionStorage に置く）
   reload(carry?: string): void
   carried(): string | undefined // 読み直す前の窓が reload に渡した物（読んだら消す。無ければ undefined）
+  // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）
+  onLeave(carry: () => string | undefined): void
   later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
   newKey(): string // アクションの一意の番号
   now(): number // 壁時計の時刻（ミリ秒。スリープの間も進む）
@@ -146,6 +148,16 @@ const browserNet: Net = {
   reload: carry => {
     if (carry !== undefined) sessionStorage.setItem(CARRY_KEY, carry)
     window.location.reload()
+  },
+  onLeave: carry => {
+    window.addEventListener("pagehide", () => {
+      const kept = carry()
+      if (kept !== undefined) sessionStorage.setItem(CARRY_KEY, kept)
+    })
+    // 戻る・進むで離れる前の窓がそのまま戻ったら、運ぶはずだった物は要らない
+    window.addEventListener("pageshow", e => {
+      if (e.persisted) sessionStorage.removeItem(CARRY_KEY)
+    })
   },
   carried: () => {
     const kept = sessionStorage.getItem(CARRY_KEY)
@@ -446,11 +458,18 @@ export function serverClient(net: Net = browserNet): HostClient {
   // 窓を読み直す道（どの読み直しもここを通る）: 書きかけ置き場の書きかけと、知らせ notice を運ぶ
   // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
   let carriedIn: readonly Unfinished[] = []
-  const reloadWindow = (notice?: UnreadableNotice) => {
+  let reloading = false
+  const carry = (notice?: UnreadableNotice) => {
     const unfinished = instance?.unfinishedToCarry() ?? carriedIn
     const carried: Partial<Carried> = { ...(notice ? { notice } : {}), ...(unfinished.length ? { unfinished } : {}) }
-    net.reload(Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined)
+    return Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined
   }
+  const reloadWindow = (notice?: UnreadableNotice) => {
+    reloading = true
+    net.reload(carry(notice))
+  }
+  // 利用者が窓を離れるときも書きかけを運ぶ（matomezu が読み直すときは、もう運んだので運ばない）
+  net.onLeave(() => (reloading ? undefined : carry()))
   const reread = (at: number) => {
     void read().then(
       () => {

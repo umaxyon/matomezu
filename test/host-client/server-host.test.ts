@@ -96,6 +96,7 @@ function askingScreen(answer: { status: number; body: unknown } | null, path = "
     later: () => () => {},
     newKey: () => "k",
     carried: () => undefined,
+    onLeave: () => {},
     now: () => 0,
   })
   return { host, sent, reloads: () => reloads }

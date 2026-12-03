@@ -80,6 +80,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
   let reloads = 0
   const carries: (string | undefined)[] = [] // 読み直すときに運んだ物（読み直すごと）
   let carried: string | undefined // 読み直す前の窓が運んだ物（読んだら消える）
+  let leave: () => string | undefined = () => undefined // 利用者が窓を離れるときに運ぶ物
   const events = (): Events => {
     const mine = new Map<string, (data: string) => void>()
     listeners = mine
@@ -149,6 +150,9 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
       reloads++
       carries.push(carry)
     },
+    onLeave: l => {
+      leave = l
+    },
     carried: () => {
       const kept = carried
       carried = undefined
@@ -202,6 +206,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     focus: () => focus(),
     reloads: () => reloads,
     carries: () => carries,
+    leave: () => leave(), // 利用者が窓を離れる（運ぶ物を返す）
     carry: (v: string) => {
       carried = v
     },
