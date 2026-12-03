@@ -68,7 +68,7 @@ const TEXT_ANCHOR_ATTR = "data-anchor-text"
 interface Anchors {
   addText(field: string, held: HeldText): () => void // 外す関数を返す
   texts(field: string): readonly HeldText[]
-  ref(id: string, record?: AnnotatedRecord): (el: Element | null) => void // id のアンカーを付ける ref（id とレコードごとに同じ関数なので、付け直しで描き直さない）
+  ref(id: string, record?: AnnotatedRecord, how?: AnchorHow): (el: Element | null) => void // id のアンカーを付ける ref（id・レコード・付け方ごとに同じ関数なので、付け直しで描き直さない）
   shapeRef(id: string): (el: Element | null) => void // id のアンカーの形の要素を付ける ref
   element(id: string): Element | undefined
   record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無ければ、ページの物）
@@ -104,14 +104,15 @@ function newAnchors(): Anchors {
       }
     },
     texts: field => texts.get(field) ?? [],
-    ref: (id, record) => {
-      const key = record ? `${id}\n${record.subject}\n${record.id}` : id
+    ref: (id, record, how) => {
+      const key = `${id}\n${record ? `${record.subject}\n${record.id}` : ""}\n${how?.inBox ?? ""}`
       let r = refs.get(key)
       if (!r) {
         r = el => {
           if (el) {
             elements.set(id, el)
             el.setAttribute(ANCHOR_ATTR, id)
+            if (how?.inBox === NOT_IN_BOX) el.setAttribute(NOT_IN_BOX_ATTR, "")
             if (record) {
               records.set(id, record)
               el.setAttribute(ANCHOR_SUBJECT_ATTR, record.subject)
@@ -154,6 +155,14 @@ function newAnchors(): Anchors {
 const ANCHOR_ATTR = "data-anchor"
 const ANCHOR_SUBJECT_ATTR = "data-anchor-subject"
 const ANCHOR_RECORD_ATTR = "data-anchor-record"
+// 四角で囲んでも拾わないアンカーの要素の印
+const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
+
+// アンカーの付け方: inBox が NOT_IN_BOX なら、鳥の道具で四角で囲んでも拾わない（押して 1 つずつ付ける）
+export const NOT_IN_BOX = "not-in-box"
+export interface AnchorHow {
+  inBox?: typeof NOT_IN_BOX
+}
 
 // 要素 el か、その外側で一番近い、アンカーの付いた物が名指したレコード（アンカーが無いか、レコードを名指していなければ undefined）
 export function anchorRecordOf(el: Element | null): AnnotatedRecord | undefined {
@@ -177,12 +186,12 @@ export interface ScreenBox {
 }
 
 // ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物の id（入れ子なら一番外の物だけ）。
-// 物を囲む Revealable（中のスクロールなど）で隠れた所は入らない。スタンドのレイヤーの中は除く
+// 物を囲む Revealable（中のスクロールなど）で隠れた所は入らない。スタンドのレイヤーの中と、四角で拾わない物（NOT_IN_BOX）は除く
 export function anchorsInBox(view: Element, box: ScreenBox): string[] {
   const within = (r: { left: number; top: number; right: number; bottom: number }, b: ScreenBox) =>
     r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
   const inside = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
-    if (el.closest("[data-stand-layer]")) return false
+    if (el.closest("[data-stand-layer]") || el.hasAttribute(NOT_IN_BOX_ATTR)) return false
     const r = el.getBoundingClientRect()
     if (r.width + r.height === 0 || !within(r, box)) return false
     return revealablesAround(el, view).every(at => {
@@ -265,11 +274,18 @@ function viewOf(ctx: StandContext): Element | null {
 }
 
 // id のアンカーを付ける ref を返す関数（アンカーの表の外では何もしない）。record を渡すと、その物はそのレコードの物（伝言などはレコードに付く。
-// id はそのレコードの種類の対象の定義が、アノテーションを付けられる物として答える id）。渡さなければ、ページの物
+// id はそのレコードの種類の対象の定義が、アノテーションを付けられる物として答える id）。渡さなければ、ページの物。how は付け方（AnchorHow）
 const NO_REF = () => {}
-export function useAnchorRef(): (id: string, record?: AnnotatedRecord) => (el: Element | null) => void {
+export function useAnchorRef(): (
+  id: string,
+  record?: AnnotatedRecord,
+  how?: AnchorHow,
+) => (el: Element | null) => void {
   const anchors = useContext(Context)?.anchors
-  return useCallback((id: string, record?: AnnotatedRecord) => (anchors ? anchors.ref(id, record) : NO_REF), [anchors])
+  return useCallback(
+    (id: string, record?: AnnotatedRecord, how?: AnchorHow) => (anchors ? anchors.ref(id, record, how) : NO_REF),
+    [anchors],
+  )
 }
 
 // id のアンカーの形の要素（SVG の polyline）を付ける ref を返す関数。要素の点が、その物の形（アンカーを 1 つだけ指すスタンドが useStandShape で受け取る）

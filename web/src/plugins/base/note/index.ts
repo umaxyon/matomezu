@@ -227,7 +227,7 @@ export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandStat
   stand.note === NEW_NOTE
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
-// 鳥の道具のレイヤーと、物の右クリックのメニューが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
+// 鳥の道具のレイヤーが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
 // ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
 const lastRecipient = (ctx: CommandContext): string => {
   const last = ctx.pluginState(NOTE_LAST_RECIPIENT)

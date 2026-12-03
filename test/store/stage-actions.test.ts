@@ -130,7 +130,8 @@ test("トーストは出した順に積み、id で消す（もう無い id な�
 })
 
 test("道具のアイコンは窓に 1 つ。開いたステージのページが替わる・印刷プレビューにする・道具の組の無い所では閉じる・開かない", () => {
-  const { state, actions } = sizedStore()
+  const store = sizedStore()
+  const { state, actions } = store
   actions.openPicker("s1", { x: 10, y: 20 })
   expect(state.getState().picker).toMatchObject({ stage: "s1", at: { x: 10, y: 20 } })
   // 開いたステージが別のブックを開く
@@ -142,8 +143,9 @@ test("道具のアイコンは窓に 1 つ。開いたステージのページ�
   expect(state.getState().picker).toBeNull()
   actions.openPicker("s1", null)
   expect(state.getState().picker).toBeNull()
-  // 道具の組を名指さないスクリーンでは開かない
+  // 道具を使わない所では開かない（コントロールセンターは、書庫を出している間は道具を使わない）
   const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
+  store.setPluginState("@matomezu/control-center:content-area", center, "@matomezu/control-center:library-area")
   actions.openPicker(center, null)
   expect(state.getState().picker).toBeNull()
 })

@@ -284,6 +284,7 @@ export {
   NO_CARET,
   NO_SPAN,
   NOT_AWAY,
+  NOT_IN_BOX,
   type Revealable,
   Stand,
   type StandAway,

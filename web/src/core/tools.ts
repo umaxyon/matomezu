@@ -7,7 +7,7 @@ import type { ToolId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { NO_CONTROL_CENTER } from "./def/action"
 import type { PluginStateRead } from "./def/plugin-state"
-import type { ToolsOn } from "./def/screen-def"
+import { TOOLS_ON_CONTROL_CENTER, type ToolsOn } from "./def/screen-def"
 import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail } from "./errors"
 import { type AskedOutermost, actionQuery, deniedBy, inspect, type Query, refusedToVisitor } from "./inspect"
@@ -56,7 +56,8 @@ export function screenToolsOf(
   if (screen?.tools === undefined || screen.stages) return null
   if (!screen.toolsOn) return { set: screen.tools, on: NO_TOOLS_ON }
   const on = screen.toolsOn(read, props as never)
-  return on === NO_RECORD ? null : { set: screen.tools, on }
+  if (on === NO_RECORD) return null
+  return { set: screen.tools, on: on === TOOLS_ON_CONTROL_CENTER ? NO_TOOLS_ON : on }
 }
 
 // 組の道具（回す順。組の道具があることは台帳アセンブルが確かめるので、表の道具の id として返す）
