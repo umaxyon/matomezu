@@ -246,7 +246,7 @@ function SlidePageView({
       setDrawn(now => (d.item === FREE ? [...(now ?? [d.start]), at] : [d.start, end]))
     }
   }
-  // 離したときに置く間（スクラップのプレビューから掴んで運んでいる間など）は、離した所に置く（紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にする。置けたかを見て終えるのは運ぶ側）
+  // 離したときに置く間（スクラップルックから掴んで運んでいる間など）は、離した所に置く（紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にする。置けたかを見て終えるのは運ぶ側）
   const onRelease = usePlacesOnRelease()
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current

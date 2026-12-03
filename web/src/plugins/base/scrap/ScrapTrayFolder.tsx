@@ -1,11 +1,11 @@
 // スクラップトレイ（書庫のシステムフォルダ）を書庫の画面で開いたときに、中身の代わりに出す一覧: 利用者が切り抜いたスクラップを、切り抜いた新しい順に、決まった大きさのサムネイルで並べる。
-// 押すとプレビューのダイアログを開く（preview.ts）。上下に並んだブックスクリーンのカレントのステージに置けるなら置く形で、置けなければ見るだけで
+// 押すとスクラップルックのダイアログを開く（look.ts）。上下に並んだブックスクリーンのカレントのステージに置けるなら置く形で、置けなければ見るだけで
 
 import { useMessages } from "../../../ui/i18n"
 import { useRecords } from "../../../ui/record-hooks"
 import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
-import { useOpenPreview } from "./preview-screens"
+import { useOpenLook } from "./look-screens"
 import styles from "./ScrapTrayFolder.module.css"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, type Scrap, scrapSize } from "./scrap"
@@ -18,7 +18,7 @@ const THUMB_H = 90
 export function ScrapTrayFolder() {
   const t = useMessages(kit)
   const scraps = useRecords(SCRAP.id, { where: [], order: { key: "cutAt", dir: "desc" } })
-  const open = useOpenPreview()
+  const open = useOpenLook()
   if (scraps.length === 0) return <p className={styles.empty}>{t("No scraps")}</p>
   return (
     <ul className={styles.grid} aria-label={t("Scrap tray")}>

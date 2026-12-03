@@ -1,4 +1,4 @@
-// スクラップのプレビューのダイアログ（preview.ts）。置けるとき（places）は、置く先のステージに開き、置く先のページ全体を収める倍率にする。
+// スクラップルックのダイアログ（look.ts）。置けるとき（places）は、置く先のステージに開き、置く先のページ全体を収める倍率にする。
 // スクラップを掴むとダイアログを閉じて置こうとする（離した所で置くのは carry.tsx）。［スクリーンに戻る］は置かずに書庫と倍率を戻し、［キャンセル］（Esc・外を押す）はブックに残って倍率だけを戻す。
 // 可変ページにできるタイプなら、可変ページかのトグルを出し、押したときにページを変える。
 // 置けないときは、書庫のスクリーンに開き、見るだけ（元のページを開く・消す・閉じる）
@@ -32,9 +32,9 @@ import { useCanPlace } from "../toolbox/use-can-place"
 import { refusalMessage } from "../utils/refusal"
 import { fitView, moveHere } from "../zoom"
 import { useScrapFrame } from "./frame"
-import { SCRAP_PREVIEW, type ScrapPreviewArgs } from "./preview"
-import { useBackToLibrary, useOpenPageInUpperRow } from "./preview-screens"
-import styles from "./ScrapPreviewDialog.module.css"
+import { SCRAP_LOOK, type ScrapLookArgs } from "./look"
+import { useBackToLibrary, useOpenPageInUpperRow } from "./look-screens"
+import styles from "./ScrapLookDialog.module.css"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, SCRAP_REMOVE, type Scrap, scrapSize, scrapToPlace } from "./scrap"
 import { usePageLabel } from "./use-page-label"
@@ -43,7 +43,7 @@ import { usePageLabel } from "./use-page-label"
 const PREVIEW_W = 560
 const PREVIEW_H = 400
 
-export function ScrapPreviewDialog({ args, onClose }: DialogProps<ScrapPreviewArgs>) {
+export function ScrapLookDialog({ args, onClose }: DialogProps<ScrapLookArgs>) {
   const found = useRecord(SCRAP.id, args.record)
   const scrap: Scrap | null = found === NO_RECORD ? null : { page: found.page, area: found.area, scale: found.scale }
   return args.places ? (
@@ -61,7 +61,7 @@ function Picture({ scrap, onGrab }: { scrap: Scrap; onGrab?: (e: React.PointerEv
     <div className={styles.stage}>
       <span
         className={styles.picture}
-        data-scrap-preview-picture
+        data-scrap-look-picture
         data-grabs={onGrab ? "true" : undefined}
         style={{ width: size.w * fit, height: size.h * fit }}
         onPointerDown={onGrab}
@@ -85,9 +85,9 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
   const frame = useScrapFrame()
   const canPlace = useCanPlace()
   const page = usePage()
-  const state = usePluginState(kit, SCRAP_PREVIEW)
+  const state = usePluginState(kit, SCRAP_LOOK)
   const setOnRelease = useSetPluginState(kit, PLACES_ON_RELEASE)
-  const reset = useResetPluginState(kit, SCRAP_PREVIEW)
+  const reset = useResetPluginState(kit, SCRAP_LOOK)
   const label = usePageLabel(scrap?.page ?? null)
   const shown = state === NO_STATE ? undefined : state
   // 置く先のページ全体を、表示領域に収める（書庫を引っ込めて表示領域が変わったときと、可変ページを変えたときにも収め直す）
@@ -150,7 +150,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
               checked={growing}
               disabled={!updatable}
               onChange={toggleGrows}
-              data-scrap-preview-grows
+              data-scrap-look-grows
             />
             {t("Variable page")}
           </label>

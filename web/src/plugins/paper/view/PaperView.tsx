@@ -152,7 +152,7 @@ export function PaperView() {
     setBox(r)
     select(sweptSelection(sw.base, sweptItems(catalog, page, r), sw.mod))
   }
-  // 離したときに置く間（スクラップのプレビューから掴んで運んでいる間など）は、離した所に置く（置けたかを見て終えるのは運ぶ側）
+  // 離したときに置く間（スクラップルックから掴んで運んでいる間など）は、離した所に置く（置けたかを見て終えるのは運ぶ側）
   const onRelease = usePlacesOnRelease()
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     if (onRelease && placing && ref.current) place.run(local(e, ref.current))
