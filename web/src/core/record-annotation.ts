@@ -29,6 +29,12 @@ export interface RecordAnnotationsChange {
 // レコードのアノテーションの読み口: 種類 subject の id のレコードの並び（無ければ空）
 export type RecordAnnotationsOf = (subject: string, id: string) => readonly Annotation[]
 
+// アノテーションを付けるレコード（種類の id と、レコードの id）
+export interface AnnotatedRecord {
+  subject: string
+  id: string
+}
+
 // 並び all を読む読み口
 export const recordAnnotationsIn =
   (all: RecordAnnotations): RecordAnnotationsOf =>

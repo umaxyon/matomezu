@@ -29,6 +29,7 @@ import {
 import { createPortal } from "react-dom"
 import { type Anchor, isIdAnchor, textField } from "../../../core/annotation"
 import type { Point, Rect, Size } from "../../../core/geom"
+import type { AnnotatedRecord } from "../../../core/record-annotation"
 import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE, type TextSpan } from "../../../core/text-span"
 import type { OpenedPlace } from "../../../store/dialogs"
@@ -67,9 +68,10 @@ const TEXT_ANCHOR_ATTR = "data-anchor-text"
 interface Anchors {
   addText(field: string, held: HeldText): () => void // 外す関数を返す
   texts(field: string): readonly HeldText[]
-  ref(id: string): (el: Element | null) => void // id のアンカーを付ける ref（id ごとに同じ関数なので、付け直しで描き直さない）
+  ref(id: string, record?: AnnotatedRecord): (el: Element | null) => void // id のアンカーを付ける ref（id とレコードごとに同じ関数なので、付け直しで描き直さない）
   shapeRef(id: string): (el: Element | null) => void // id のアンカーの形の要素を付ける ref
   element(id: string): Element | undefined
+  record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無ければ、ページの物）
   shape(id: string): Element | undefined
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
@@ -77,6 +79,7 @@ interface Anchors {
 
 function newAnchors(): Anchors {
   const elements = new Map<string, Element>()
+  const records = new Map<string, AnnotatedRecord>()
   const shapes = new Map<string, Element>()
   const refs = new Map<string, (el: Element | null) => void>()
   const shapeRefs = new Map<string, (el: Element | null) => void>()
@@ -101,17 +104,26 @@ function newAnchors(): Anchors {
       }
     },
     texts: field => texts.get(field) ?? [],
-    ref: id => {
-      let r = refs.get(id)
+    ref: (id, record) => {
+      const key = record ? `${id}\n${record.subject}\n${record.id}` : id
+      let r = refs.get(key)
       if (!r) {
         r = el => {
           if (el) {
             elements.set(id, el)
             el.setAttribute(ANCHOR_ATTR, id)
-          } else elements.delete(id)
+            if (record) {
+              records.set(id, record)
+              el.setAttribute(ANCHOR_SUBJECT_ATTR, record.subject)
+              el.setAttribute(ANCHOR_RECORD_ATTR, record.id)
+            }
+          } else {
+            elements.delete(id)
+            records.delete(id)
+          }
           changed()
         }
-        refs.set(id, r)
+        refs.set(key, r)
       }
       return r
     },
@@ -128,6 +140,7 @@ function newAnchors(): Anchors {
       return r
     },
     element: id => elements.get(id),
+    record: id => records.get(id),
     shape: id => shapes.get(id),
     subscribe: listener => {
       listeners.add(listener)
@@ -137,8 +150,18 @@ function newAnchors(): Anchors {
   }
 }
 
-// アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）
+// アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）。レコードを名指したら、その種類と id も
 const ANCHOR_ATTR = "data-anchor"
+const ANCHOR_SUBJECT_ATTR = "data-anchor-subject"
+const ANCHOR_RECORD_ATTR = "data-anchor-record"
+
+// 要素 el か、その外側で一番近い、アンカーの付いた物が名指したレコード（アンカーが無いか、レコードを名指していなければ undefined）
+export function anchorRecordOf(el: Element | null): AnnotatedRecord | undefined {
+  const at = el?.closest(`[${ANCHOR_ATTR}]`)
+  const subject = at?.getAttribute(ANCHOR_SUBJECT_ATTR)
+  const id = at?.getAttribute(ANCHOR_RECORD_ATTR)
+  return subject && id ? { subject, id } : undefined
+}
 
 // 要素 el か、その外側で一番近い、アンカーの付いた物の id（無ければ undefined）
 export function anchorOf(el: Element | null): string | undefined {
@@ -241,11 +264,12 @@ function viewOf(ctx: StandContext): Element | null {
   return ctx.layer instanceof HTMLElement ? ctx.layer.offsetParent : null
 }
 
-// id のアンカーを付ける ref を返す関数（アンカーの表の外では何もしない）
+// id のアンカーを付ける ref を返す関数（アンカーの表の外では何もしない）。record を渡すと、その物はそのレコードの物（伝言などはレコードに付く。
+// id はそのレコードの種類の対象の定義が、アノテーションを付けられる物として答える id）。渡さなければ、ページの物
 const NO_REF = () => {}
-export function useAnchorRef(): (id: string) => (el: Element | null) => void {
+export function useAnchorRef(): (id: string, record?: AnnotatedRecord) => (el: Element | null) => void {
   const anchors = useContext(Context)?.anchors
-  return useCallback((id: string) => (anchors ? anchors.ref(id) : NO_REF), [anchors])
+  return useCallback((id: string, record?: AnnotatedRecord) => (anchors ? anchors.ref(id, record) : NO_REF), [anchors])
 }
 
 // id のアンカーの形の要素（SVG の polyline）を付ける ref を返す関数。要素の点が、その物の形（アンカーを 1 つだけ指すスタンドが useStandShape で受け取る）
