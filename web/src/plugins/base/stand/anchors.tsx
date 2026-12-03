@@ -10,7 +10,8 @@
 // 字のアンカーは 1 つのフィールドにいくつもあってよく、立て方を名乗る: いつも立てる（always）か、乗せている間だけ立てる（hover）。スタンドは always の字のアンカーに立て、無ければ hover の字のアンカーに立てる。
 // スタンドは、スパンを指せばその字の Range のそばに立つ。字のアンカーの中は、鳥の道具で字を選べる（BirdToolLayer）。
 // 字を iframe の中に描くビューは、iframe の要素を字のアンカーにし、Range は iframe の文書の物を返す（位置は utils/iframes.ts の screenRect で、いちばん外の窓の位置にして測る）。
-// アンカーの表（id → 要素、フィールド → 字のアンカー）はステージごとに 1 つで、ステージのビューが渡す。ブックのデータにも画面の状態にも入れず、描いている間だけ持つ
+// アンカーの表（id → 要素、フィールド → 字のアンカー）は開いた所（ステージか、道具を使うスクリーン）ごとに 1 つで、ステージのビューか、スクリーンを描く所が渡す。
+// ブックのデータにも画面の状態にも入れず、描いている間だけ持つ。スクリーンでは、物を見せるのは中のスクロールで（紙をずらさない）、見せてと頼む口（送信トレイの行など）は無い
 
 import {
   createContext,
@@ -30,6 +31,7 @@ import { type Anchor, isIdAnchor, textField } from "../../../core/annotation"
 import type { Point, Rect, Size } from "../../../core/geom"
 import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE, type TextSpan } from "../../../core/text-span"
+import type { OpenedPlace } from "../../../store/dialogs"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
 import { anchorKey } from "../utils/anchors"
 import { useHighlightRanges } from "../utils/highlight-ranges"
@@ -207,24 +209,36 @@ function rangesIn(held: HeldText, span: TextSpan): readonly Range[] {
 }
 
 interface StandContext {
-  stage: string
+  place: OpenedPlace
   anchors: Anchors
   layer: HTMLDivElement | null
   setLayer: (el: HTMLDivElement | null) => void
 }
 const Context = createContext<StandContext | null>(null)
 
-// ステージのビューが、開いたブックのレイヤーを包む
-export function AnchorsProvider({ stage, children }: { stage: string; children: ReactNode }) {
+// ステージのビューが開いたブックのレイヤーを、スクリーンを描く所が道具を使うスクリーンとそのレイヤーを包む（place は開いた所）
+export function AnchorsProvider({ place, children }: { place: OpenedPlace; children: ReactNode }) {
   const anchors = useMemo(newAnchors, [])
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
-  const value = useMemo(() => ({ stage, anchors, layer, setLayer }), [stage, anchors, layer])
+  const { stage, screen } = place
+  const value = useMemo(() => ({ place: { stage, screen }, anchors, layer, setLayer }), [stage, screen, anchors, layer])
   return (
     <Context.Provider value={value}>
       {children}
-      <RevealRequested ctx={value} />
+      {stage !== NO_STAGE && <RevealRequested ctx={value} />}
     </Context.Provider>
   )
+}
+
+// アンカーの表の開いた所（アンカーの表の外なら null）
+export function useAnchorsPlace(): OpenedPlace | null {
+  return useContext(Context)?.place ?? null
+}
+
+// 開いた所の表示領域の要素（ステージならステージのビューの要素、スクリーンならスタンドのレイヤーを置いた箱。無ければ null）
+function viewOf(ctx: StandContext): Element | null {
+  if (ctx.place.stage !== NO_STAGE) return stageElement(ctx.place.stage)
+  return ctx.layer instanceof HTMLElement ? ctx.layer.offsetParent : null
 }
 
 // id のアンカーを付ける ref を返す関数（アンカーの表の外では何もしない）
@@ -522,7 +536,7 @@ function useAnchorList(anchor: Anchor | readonly Anchor[]): readonly Anchor[] {
 // （倍率は変えない。紙の端で、ずらせる所まで）。どれも描かれていなければ何もせず false
 function showAnchors(ctx: StandContext, ids: readonly Anchor[], panStageBy: (dx: number, dy: number) => void): boolean {
   const layer = ctx.layer
-  const view = stageElement(ctx.stage)
+  const view = viewOf(ctx)
   if (!layer || !view) return false
   const found = ids.flatMap(anchor => {
     const place = placeOf(ctx.anchors, anchor)
@@ -537,13 +551,13 @@ function showAnchors(ctx: StandContext, ids: readonly Anchor[], panStageBy: (dx:
 
 // 見せてと頼まれた物（ステージごとのプラグイン状態の revealing。送信トレイの行を押したときなど）を、描かれたら見せて、頼みを消す（ほかのページを開いたあとは、描かれるのを待つ）
 function RevealRequested({ ctx }: { ctx: StandContext }) {
-  const ids = useRevealRequest(ctx.stage)
+  const ids = useRevealRequest(ctx.place.stage)
   const clear = useClearRevealRequest()
   const { panStageBy } = useActions()
   const version = useSyncExternalStore(ctx.anchors.subscribe, ctx.anchors.snapshot)
   // biome-ignore lint/correctness/useExhaustiveDependencies: アンカーが描かれるたび（version）に見直す
   useEffect(() => {
-    if (ids && showAnchors(ctx, ids, panStageBy)) clear(ctx.stage)
+    if (ids && showAnchors(ctx, ids, panStageBy)) clear(ctx.place.stage)
   }, [ids, ctx, panStageBy, clear, version])
   return null
 }
@@ -572,7 +586,7 @@ function useAnchorRect(ctx: StandContext | null, ids: readonly Anchor[], clipped
     return measureIn(
       ctx.layer,
       ids.map(id => placeOf(ctx.anchors, id)),
-      clipped ? (stageElement(ctx.stage) ?? undefined) : undefined,
+      clipped ? (viewOf(ctx) ?? undefined) : undefined,
       ids.length === 1 && isIdAnchor(ids[0] as Anchor) ? ctx.anchors.shape(ids[0] as string) : undefined,
     )
   }, [ctx, ids, clipped])
