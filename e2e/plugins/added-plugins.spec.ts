@@ -488,7 +488,7 @@ test("ex12 のスクリーンアレンジメントに替えると、スクリー
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
 })
 
-test("入れた追加プラグインは、設定の行の［アンインストール］で、確かめてから外せる（押してもスイッチは変わらない）", async ({
+test("Plugins の行: 有効で配置に出る物を持つ物は［配置で見る］でその区画だけに絞った配置へ移り（× で全部に戻る）、入れた物は［アンインストール］で確かめてから外せる（どちらを押してもスイッチは変わらない）", async ({
   page,
 }) => {
   const installed = await page.request.post("/api/plugins/install", {
@@ -505,6 +505,20 @@ test("入れた追加プラグインは、設定の行の［アンインスト�
   // リンクした ex2 の行には出さない
   await expect(panel.getByRole("button", { name: "アンインストール" })).toHaveCount(1)
   const box = panel.getByRole("checkbox", { name: "Example 3" })
+  await expect(box).toBeChecked()
+  // ex3 はステージの下にウィジェットを置くので、その区画だけに絞り、ex3 の行に印を付ける。リンクした ex2 は配置に出る物を持たない
+  await expect(panel.getByRole("button", { name: "配置で見る" })).toHaveCount(1)
+  await panel.getByRole("button", { name: "配置で見る" }).click()
+  const arrangement = dialog.getByRole("tabpanel", { name: "配置" })
+  await expect(arrangement.getByText("Example 3の物だけ")).toBeVisible()
+  const regions = arrangement.getByRole("region")
+  await expect(regions).toHaveCount(1)
+  await expect(regions.getByRole("listitem").filter({ hasText: "Example 3" })).toHaveCount(1)
+  await expect(regions.getByRole("listitem").filter({ hasText: "matomezu" }).first()).toBeVisible() // 区画の中は全部の行を出す
+  await arrangement.getByRole("button", { name: "全部の区画を出す" }).click()
+  await expect(arrangement.getByText("Example 3の物だけ")).toHaveCount(0)
+  await expect.poll(async () => regions.count()).toBeGreaterThan(1)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
   await expect(box).toBeChecked()
   await panel.getByRole("button", { name: "アンインストール" }).click()
   const ask = page.getByRole("alertdialog", { name: "Example 3 をアンインストールしますか" })
