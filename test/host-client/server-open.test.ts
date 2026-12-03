@@ -139,7 +139,7 @@ test("どの読み直しも、書きかけ置き場の書きかけを運ぶ（�
   const book = Object.keys(books)[0] ?? ""
   const owner = "@matomezu/base"
   const hold = (on: Unfinished["on"], text: string, plugin = owner) =>
-    store.holdUnfinished({ plugin, ...(on ? { on } : {}), form: text, text, base: "" })
+    store.holdUnfinished({ plugin, ...(on ? { on } : {}), form: text, text })
   hold({ page }, "ページ")
   hold({ book }, "ブック")
   hold(undefined, "向け先なし")

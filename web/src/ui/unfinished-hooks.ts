@@ -37,7 +37,7 @@ export function useHoldUnfinished(
   // biome-ignore lint/correctness/useExhaustiveDependencies: 鍵・値・保存した値が変わったときだけ写す
   useEffect(() => {
     if (text === saved) return drop()
-    const held: Unfinished = { plugin: kit.id, ...(on ? { on } : {}), form, text, base: saved }
+    const held: Unfinished = { plugin: kit.id, ...(on ? { on } : {}), form, text }
     instance.holdUnfinished(held)
     mine.current = held
   }, [key, text, saved, instance])

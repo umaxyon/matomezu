@@ -10,7 +10,6 @@ export interface Unfinished {
   on?: UnfinishedOn
   form: string // テキストForm の名前（持ち主のプラグインと向け先の中で 1 つ）
   text: string // 書きかけ
-  base: string // 書き始めたときの、保存した値
 }
 
 // 戻す書きかけが無い
@@ -30,7 +29,6 @@ const UnfinishedSchema = z.object({
   on: OnSchema.optional(),
   form: z.string(),
   text: z.string(),
-  base: z.string(),
 })
 
 // 運ばれた物 read のうち、書きかけの形に合う物（合わない物は落とす）

@@ -36,7 +36,7 @@ for (const reactStrictMode of [false, true])
     const hook = renderHook(() => useUnfinishedText(kit, AT, ""), { wrapper: first.wrapper, reactStrictMode })
     act(() => hook.result.current[1]("こんにち"))
     const carried = first.store.unfinishedToCarry()
-    expect(carried).toEqual([{ plugin: kit.id, form: "letter", text: "こんにち", base: "" }])
+    expect(carried).toEqual([{ plugin: kit.id, form: "letter", text: "こんにち" }])
     act(() => hook.result.current[1](""))
     expect(texts(first.store)).toEqual([])
 
@@ -65,7 +65,7 @@ test("書いていない間に保存した値が変われば合わせ、書い�
 })
 
 test("値をほかの所に持つテキストForm には、描いたときに戻った書きかけを入れ、もう書いていれば入れない。保存した値が追いついたら外す", () => {
-  const carried = [{ plugin: kit.id, form: "letter", text: "戻った", base: "" }]
+  const carried = [{ plugin: kit.id, form: "letter", text: "戻った" }]
   const restored = setup(carried)
   const hook = renderHook(
     ({ saved }) => {

@@ -20,7 +20,7 @@ import {
 
 test("読み直す前の窓が運んだ知らせと書きかけを、読んだ物に添え、つなぐ前に読み直すときは書きかけを運び直す（形に合わない所は添えない）", async () => {
   const notice = { moved: [{ code: "W027", type: "ex2:flow", count: 2 }], returned: 1 } as const
-  const unfinished = [{ plugin: "ex", on: { page: "p1" }, form: "answer", text: "書きかけ", base: "" }]
+  const unfinished = [{ plugin: "ex", on: { page: "p1" }, form: "answer", text: "書きかけ" }]
   const server = fakeServer()
   server.carry(JSON.stringify({ notice, unfinished: [...unfinished, { plugin: "ex", text: 1 }] }))
   const loading = server.host.load()
