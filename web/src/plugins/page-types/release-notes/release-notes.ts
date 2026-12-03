@@ -19,7 +19,7 @@ export const RELEASE_NOTES = kit.definePageType({
   theme: "@matomezu/base:standard",
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: RELEASE_NOTES_PRESENTATION.id,
-  tools: "@matomezu/base:select-bird", // 鳥の道具で行（アンカーはレコードの id）を指して AI に伝える
+  tools: "@matomezu/base:select-bird",
   tokens: [],
   aiDrawn: RELEASE_NOTES_AI_DRAWN, // AI の read_page に、ビューと同じ日ごとの行を drawn で見せる
 })
