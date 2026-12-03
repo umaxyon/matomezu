@@ -11,19 +11,28 @@ import { useShallow } from "zustand/react/shallow"
 import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import { NO_PAPER, NO_STAGE, paperOf } from "../../../core/stage"
-import { NO_TOOL, toolDef, toolSetOf, toolsIn } from "../../../core/tools"
-import { bookScreenCurrent, screenOf, stageIn, workspaceOf } from "../../../core/window"
+import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
+import { bookScreenCurrent, currentScreen, screenOf, shownScreens, stageIn } from "../../../core/window"
+import { openedAt } from "../../../store/dialogs"
+import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
 import { useMessages } from "../../../ui/i18n"
-import { StageScope } from "../../../ui/scope"
-import { useActor, useCatalog, useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
-import { useStage, useUserSetting } from "../../../ui/view-hooks"
+import { ActsOnScope } from "../../../ui/scope"
+import {
+  useActor,
+  useCatalog,
+  useControlCenter,
+  useMatomezuState,
+  useReadState,
+  useStoreActions,
+  useUiCatalog,
+} from "../../../ui/store-context"
+import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { MINIMAP_SIZE } from "../minimap/geometry"
 import { MinimapView } from "../minimap/MinimapView"
-import { unusableTools } from "../tool-switch/tools"
 import { stageElement } from "../utils/stage-element"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
@@ -37,7 +46,7 @@ const RING_SHOW = 120 // 輪を出し始めるまで（ふつうの右クリッ�
 // ミニマップの台の大きさ: 絵の枠に、台の内側の余白（6px）と線（1px）、拡大縮小の帯（上の間 6px と高さ 20px）を足す（ToolPickerView.module.css の .map と合わせる）
 const MAP_CARD = { w: MINIMAP_SIZE.w + 14, h: MINIMAP_SIZE.h + 14 + 26 }
 
-// 右ボタンの押し続け
+// 右ボタンの押し続け（stage は押したステージ。ステージの外なら NO_STAGE）
 interface Press {
   stage: string
   start: Point
@@ -50,17 +59,20 @@ export function ToolPickerView() {
   const last = useRef<Point | null>(null)
   const press = useRef<Press | null>(null)
   const [ring, setRing] = useState<Point | null>(null)
-  // 長押しで開けるステージ（ブックスクリーンがカレントスクリーンで、道具の組があり、ダイアログも道具のアイコンも開いていない）。押したときに読むので ref に写す
+  // 長押しで開ける所（ダイアログも道具のアイコンも開いていないときの、道具の組がある所）: ブックスクリーンがカレントスクリーンなら、そのステージ。
+  // ほかに、見せているステージを並べないスクリーン（ステージの外を押したら、押し終えたときのカレントスクリーン）。押したときに読むので ref に写す
   const catalog = useCatalog().core
   const pressable = useMatomezuState(
-    useShallow(s =>
-      s.dialog !== null || !bookScreenCurrent(s.window) || s.picker !== null
-        ? []
-        : screenOf(s.window)
-            .stages.filter(st => toolSetOf(catalog, st) !== null)
-            .map(st => st.id),
-    ),
+    useShallow(s => {
+      if (s.dialog !== null || s.picker !== null) return []
+      const stages = bookScreenCurrent(s.window) ? screenOf(s.window).stages.map(st => st.id) : []
+      const plain = shownScreens(catalog, s.window).filter(id => s.window.screens.some(x => x.id === id && !x.stages))
+      return [...stages, ...plain].filter(at => toolSetAt(catalog, s, at) !== null)
+    }),
   )
+  const currentRef = useRef<() => string>(() => "")
+  const read = useReadState()
+  currentRef.current = () => currentScreen(read().window).id
   const pressableRef = useRef(pressable)
   pressableRef.current = pressable
   const holdMs = holdMsOf(useUserSetting(TOOL_PICKER_HOLD.id))
@@ -77,16 +89,21 @@ export function ToolPickerView() {
       if (e.button !== 2 || e.pointerType !== "mouse") return
       end()
       const target = e.target instanceof Element ? e.target : null
-      const stage = target?.closest("[data-stage]")?.getAttribute("data-stage")
-      if (!stage || editableOf(target) || !pressableRef.current.includes(stage)) return
+      if (!target || editableOf(target)) return
+      // ステージの中ならそのステージ、外なら押し終えたときのカレントスクリーン（ステージを並べないスクリーンを押すと、そのスクリーンがカレントになる）
+      const stage = target.closest("[data-stage]")?.getAttribute("data-stage") ?? NO_STAGE
+      const places = pressableRef.current
+      if (stage === NO_STAGE ? places.length === 0 : !places.includes(stage)) return
       const at = { x: e.clientX, y: e.clientY }
       const timer = window.setTimeout(() => {
         const p = press.current
         if (!p || p.timer !== timer) return
         end()
+        const place = p.stage !== NO_STAGE ? p.stage : currentRef.current()
+        if (!pressableRef.current.includes(place)) return
         suppressContextMenu()
         closeContextMenu()
-        openPicker(p.stage, p.at)
+        openPicker(place, p.at)
       }, holdRef.current)
       press.current = { stage, start: at, at, timer }
       setRing(at)
@@ -152,30 +169,34 @@ function Ring({ at, holdMs }: { at: Point; holdMs: number }) {
   )
 }
 
-// 道具のアイコンを開いているステージを、中の物の描いている場所にする（開いていなければ、窓のまま）
+// 道具のアイコンを開いた所（ステージか、ステージを並べないスクリーン）を、中の物の操作の向け先にする（開いていなければ、窓のまま）
 function PickerScope({ children }: { children: ReactNode }) {
-  const opened = useMatomezuState(s => (s.picker && s.picker.stage !== NO_STAGE ? s.picker.stage : undefined))
-  return opened === undefined ? children : <StageScope stage={opened}>{children}</StageScope>
+  const opened = useMatomezuState(s => (s.picker ? openedAt(s.picker) : undefined))
+  return opened === undefined ? children : <ActsOnScope at={opened}>{children}</ActsOnScope>
 }
 
-// 開いている道具のアイコン。出す所は開いたときの値（無ければ最後のポインタの位置。ステージの外なら真ん中）
+// 開いている道具のアイコン。出す所は開いたときの値（無ければ最後のポインタの位置。ステージの外なら真ん中。ステージを並べないスクリーンなら窓の真ん中）
 function Picker({ last }: { last: { current: Point | null } }) {
   const t = useMessages(kit)
   const asked = useMatomezuState(s => s.picker?.at ?? null)
+  const place = useMatomezuState(s => (s.picker ? openedAt(s.picker) : undefined))
+  // 開いたステージ（ステージを並べないスクリーンで開いたなら undefined）
   const opened = useMatomezuState(s =>
     s.picker && s.picker.stage !== NO_STAGE ? stageIn(s.window, s.picker.stage) : undefined,
   )
   const catalog = useCatalog().core
   const actor = useActor()
+  const controlCenter = useControlCenter()
   const toolIcons = useUiCatalog().toolIcons
-  const view = useStage()
-  const current = view === NO_STAGE ? NO_TOOL : view.tool
-  const set = opened ? toolSetOf(catalog, opened) : null
+  const set = useMatomezuState(s => (place ? toolSetAt(catalog, s, place) : null))
+  const current = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, place, actor) : null)) ?? NO_TOOL
   const picks: readonly ToolId[] = set ? toolsIn(catalog, set) : []
-  // 使えない道具（開いているページで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
-  const unusable = useMatomezuState(s =>
-    opened ? unusableTools(catalog, workspaceOf(s.window, opened.id), opened.id, s, actor).join("\n") : "",
-  ).split("\n")
+  // 使えない道具（ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
+  const unusable = useMatomezuState(s => {
+    if (!place) return ""
+    const usable = toolUsableAt(catalog, controlCenter, s, place, actor)
+    return picks.filter(tool => !usable(tool)).join("\n")
+  }).split("\n")
   const { closePicker } = useStoreActions()
   const setTool = useCommand(TOOL_SET.id)
   const [hover, setHover] = useState<number | null>(null)
@@ -184,17 +205,18 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const stage = opened?.id
   // biome-ignore lint/correctness/useExhaustiveDependencies: 出す所と並べ方は、開いたときに 1 度だけ決める
   const placed = useMemo(() => {
-    if (!stage) return null
+    if (!place) return null
     let at = asked
-    if (!at) {
+    if (!at && stage) {
       const r = stageElement(stage)?.getBoundingClientRect()
       const p = last.current
       const inside = r && p && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
       at = inside ? p : r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }
     }
+    if (!at) at = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     const card = opened && paperOf(opened) !== NO_PAPER ? MAP_CARD : NO_MAP
     return { at, layout: pickerSlots(at, picks.length, card, { w: window.innerWidth, h: window.innerHeight }) }
-  }, [stage])
+  }, [place])
 
   useEffect(() => {
     if (!placed) return
@@ -248,7 +270,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
       )
   }, [placed])
 
-  if (!opened || !placed) return null
+  if (!place || !placed) return null
   const { layout } = placed
   const pick = (tool: ToolId) => {
     closePicker()
