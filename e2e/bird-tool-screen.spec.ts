@@ -76,6 +76,27 @@ test("鳥ツールの間も、チケットカードで Enter はチケットを�
   await expect(tellStand(page)).toHaveCount(0)
 })
 
+test("チケットスクリーンでも、鳥ツールで頭の行（番号とタグ）を押すと、そのチケットに付ける伝言のスタンドが出て、付けた伝言の吹き出しが出る", async ({
+  page,
+}) => {
+  const { card } = await boardWithTicket(page)
+  await card.focus()
+  await page.keyboard.press("Enter")
+  const screen = page.getByRole("region", { name: "チケット" })
+  await expect(screen.locator("[data-anchor]")).toBeVisible()
+  const box = (await screen.boundingBox())!
+  // 画面に見えている所の下の端で長押しする（スクリーンは窓より下まで伸びる）
+  const bottom = Math.min(box.y + box.height, page.viewportSize()!.height)
+  await pickBird(page, { x: box.x + box.width / 4, y: bottom - 20 })
+  const head = screen.locator("[data-anchor]").first()
+  await head.click()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("画面から")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "伝言を開く" }).filter({ hasText: "画面から" }).first()).toBeVisible()
+})
+
 test("ストーリーの地図でも、鳥ツールでストーリーカードを押すか Space で、そのストーリーに付ける伝言のスタンドが出る", async ({
   page,
 }) => {
