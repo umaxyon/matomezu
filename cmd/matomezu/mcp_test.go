@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
 )
 
@@ -43,6 +44,23 @@ func TestCodexSessionEndsWith(t *testing.T) {
 	for _, c := range cases {
 		if got := codexSessionEndsWith(c.watch); got != c.want {
 			t.Fatalf("codexSessionEndsWith(%q) = %q, want %q", c.watch, got, c.want)
+		}
+	}
+}
+
+// Claude Code の本体はネイティブの版だけ program を名乗る。Desktop から起動されたら、本体を止めて立て直すので名乗らない
+func TestClaudeSessionEndsWith(t *testing.T) {
+	cases := []struct {
+		name, entrypoint, want string
+	}{
+		{"claude", "cli", "program"},
+		{"claude", "", "program"},
+		{"claude", "claude-desktop", ""},
+		{"node", "cli", ""},
+	}
+	for _, c := range cases {
+		if got := claudeprogram.SessionEndsWith(c.name, c.entrypoint); got != c.want {
+			t.Fatalf("SessionEndsWith(%q, %q) = %q, want %q", c.name, c.entrypoint, got, c.want)
 		}
 	}
 }

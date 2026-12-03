@@ -313,17 +313,13 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 				if s.State != stateJoined || s.Workroom != room.ID {
 					continue
 				}
-				// 居座っている参加者が名乗った、セッションと同じだけ生きるプロセスが居なくなっていれば、そのセッションは終わっている。退室させて、ワークルームを空ける
-				if h.sessionEnded(s.ID) {
-					if err := h.leaveEnded(s.ID); err != nil {
+				// 居座っている参加者が名乗った、セッションと同じだけ生きるプロセスが居なくなっていれば、そのセッションは終わっている。
+				// 退室させずに生きていない参加者と同じに扱い、引き継ぐか新しく始めるかを利用者が画面で選ぶ（引き継げば、待たせていた物が移る。leavers.go）
+				alive := false
+				if !h.sessionEnded(s.ID) {
+					if alive, err = h.alive(s.ID, time.Now()); err != nil {
 						return Joined{}, err
 					}
-					left = true
-					continue
-				}
-				alive, err := h.alive(s.ID, time.Now())
-				if err != nil {
-					return Joined{}, err
 				}
 				if alive {
 					return Joined{Reason: "workroom-in-use", Detail: "workroom " + req.Workroom + " already has a participant who is alive (a person or AI joined it recently); do not ask again, tell the user in the chat. A participant who keeps its participant id continues without joining again"}, nil
