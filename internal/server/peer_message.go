@@ -76,7 +76,8 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	return h.carryOrHold(e, d, now)
 }
 
-// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 送り先の参加者が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go。h.mu を持たずに呼ぶ）
+// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 送り先の参加者が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go）。
+// 送り先のホストが捨てたと知らせてきたときのために、控えを持つ（leavers.go。h.mu を持たずに呼ぶ）
 func (h *Hub) carried(d delivery) {
 	if d.from == "" || d.envelope.To.Workroom == "" {
 		return
@@ -85,6 +86,7 @@ func (h *Hub) carried(d delivery) {
 	h.dropRepliedHeld(func(p pendingMessage) bool {
 		return p.Receiver == d.from && p.SenderHost == d.toHost && p.SenderRoom == d.envelope.To.Workroom
 	})
+	h.keepSentAwayHeld(d)
 	h.mu.Unlock()
 }
 
@@ -182,6 +184,7 @@ func (h *Hub) postEnvelope(e *hostEntrance, c *http.Client, hostID, base string,
 	out := MessageSent{OK: sent.OK, Queued: sent.Queued, Reason: sent.Reason, Detail: sent.Detail}
 	if out.OK {
 		out.Delivers = aiwire.KnownDelivers(sent.Delivers) // 古い版の相手は、いつ渡るかを答えない
+		out.Alive = aliveOf(sent.Alive)                    // 古い版の相手は、生きているかを答えない
 	}
 	return out, nil
 }

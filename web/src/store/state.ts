@@ -19,7 +19,7 @@ import type { PageUsers } from "../core/page-users"
 import type { Written } from "../core/patch"
 import type { Counters, Records } from "../core/records"
 import type { Book } from "../core/schema/book"
-import type { Settings } from "../core/settings"
+import type { LiveWake, Settings } from "../core/settings"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import { newWindow, type WindowState } from "../core/window"
@@ -114,7 +114,7 @@ export interface StaleBuild {
 export interface ParticipantLive {
   readonly model?: string
   readonly branch?: string
-  readonly wake?: "reaches"
+  readonly wake?: LiveWake
   readonly contextUse?: ContextUse
   readonly refreshable?: true
   readonly pendingUpdate?: "restart"
