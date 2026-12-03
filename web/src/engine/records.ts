@@ -1,7 +1,7 @@
 // レコードを読む計算: ホストから引く読み口・変えたレコードに添える索引キーと横断検索の文字・AI に見せる一覧の行・種類の宣言。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
-import { isAIListed, listAIRecords, recordContext, UNLISTED_MODES } from "../core/ai-list"
+import { listAIRecords, recordContext, UNLISTED_MODES } from "../core/ai-list"
 import { type Annotations, restoreAllAnnotations } from "../core/annotation"
 import { briefLine } from "../core/brief"
 import type { CoreCatalog } from "../core/core-catalog"
@@ -119,19 +119,6 @@ export function recordBooksOf(of: Assembled, kind: string, ids: string, folders:
   return JSON.stringify(out)
 }
 
-// engine.ts の matomezuUnlistedOf の中身
-export function unlistedOf(of: Assembled, subject: string, records: string): string {
-  const def = of.catalog.core.subjects.get(subject)
-  const out: string[] = []
-  if (def) {
-    for (const [id, record] of Object.entries(parseOr(records) as Record<string, unknown>)) {
-      const listed = onRecord(def, record, data => isAIListed(def, data))
-      if (listed === false) out.push(id)
-    }
-  }
-  return JSON.stringify(out)
-}
-
 // engine.ts の matomezuKinds の中身
 export function kindsOf(of: Assembled): string {
   return JSON.stringify(
@@ -149,7 +136,7 @@ export function kindsOf(of: Assembled): string {
       ...(shownToAI(s) && s.aiListed
         ? {
             aiUnlisted: s.aiListed.unlisted,
-            aiListedKey: s.aiListed.key,
+            aiUnlistedKey: s.aiListed.unlistedKey,
             ...(s.aiList && s.aiListed.list ? { aiUnlistedList: s.aiListed.list } : {}),
           }
         : {}),

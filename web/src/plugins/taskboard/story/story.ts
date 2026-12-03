@@ -78,7 +78,7 @@ export const STORY = kit.defineSubject({
   numbered: true,
   aiOrder: s => s.number,
   aiBrief: (s, ctx) => `${storyLabelIn(s, ctx.record)} ${s.name}${s.closed ? " (closed)" : ""}`,
-  aiListed: { key: "closed", unlisted: "closed stories (list them with unlisted include or only)" },
+  aiListed: { unlistedKey: "closed", unlisted: "closed stories (list them with unlisted include or only)" },
 })
 
 // ストーリーのレコードの形
