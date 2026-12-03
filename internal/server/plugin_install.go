@@ -1,0 +1,166 @@
+package server
+
+// 入れた追加プラグイン: 保管庫フォルダの plugins に写した開発者プロジェクト（plugin/install.go）。常駐が立つたびに読む。
+// 入れる（入れ直すも）と、無効に戻して足す。外すと、写した物を消し、有効の設定とアノテーションから同じ書き込みで消す
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/umaxyon/matomezu/internal/plugin"
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// errCannotInstall は、入れる所（保管庫フォルダ）を持たない常駐
+var errCannotInstall = errors.New("this server has no vault folder to install plugins in")
+
+// SetPluginsDir は、入れた追加プラグインを置く保管庫フォルダの plugins を覚える（cmd が NewHub のあとに呼ぶ）
+func (h *Hub) SetPluginsDir(dir string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.pluginsDir = dir
+}
+
+func (h *Hub) installRoot() (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pluginsDir == "" {
+		return "", errCannotInstall
+	}
+	return h.pluginsDir, nil
+}
+
+// InstallPlugin は、開発者プロジェクトのフォルダ src を変換して確かめ、保管庫フォルダの plugins/<id> に写して足す（入れてあれば入れ替える）。
+// 無効に戻して足す（利用者が設定で有効にする）。足せなければ、前に入れた物に戻す。返すのはプラグインの id
+func (h *Hub) InstallPlugin(src string) (string, error) {
+	h.installMu.Lock()
+	defer h.installMu.Unlock()
+	root, err := h.installRoot()
+	if err != nil {
+		return "", err
+	}
+	first, err := plugin.Build(src, h.engine.Modules())
+	if err != nil {
+		return "", err
+	}
+	if err := plugin.BuiltinDependency(first.Manifest, h.engine.Builtin); err != nil {
+		return "", err
+	}
+	id := first.Manifest.ID
+	dir, err := plugin.InstallDir(root, id)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return "", err
+	}
+	// 写すのは . で始まる仮のフォルダ（立つときに読まない）。揃ってから入れ替える
+	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".install-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	copied := filepath.Join(tmp, "new")
+	if err := plugin.CopyProject(src, copied); err != nil {
+		return "", err
+	}
+	old := filepath.Join(tmp, "old")
+	hadOld := false
+	if _, err := os.Stat(dir); err == nil {
+		if err := os.Rename(dir, old); err != nil {
+			return "", err
+		}
+		hadOld = true
+	}
+	putBack := func() {
+		_ = os.RemoveAll(dir)
+		if hadOld {
+			if err := os.Rename(old, dir); err != nil {
+				fmt.Fprintln(os.Stderr, "plugin: could not put back the installed plugin", id, err)
+			}
+		}
+	}
+	if err := os.Rename(copied, dir); err != nil {
+		putBack()
+		return "", err
+	}
+	b, err := plugin.Build(dir, h.engine.Modules())
+	if err == nil && b.Manifest.ID != id {
+		err = fmt.Errorf("plugin %s: the copied project names %q, not %q", src, b.Manifest.ID, id)
+	}
+	if err != nil {
+		putBack()
+		return "", err
+	}
+	b.Installed = true
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.addPlugin(b); err != nil {
+		putBack()
+		return "", err
+	}
+	return id, nil
+}
+
+// UninstallPlugin は、入れた追加プラグイン id を外す: 有効の設定からと、そのプラグインが足した種類のアノテーションを 1 つの書き込みで消し、
+// 組み直してから写した物を消す（立つときに読めずに外した物も外せる）。開発者のフォルダを読む同じ id の物が足してあれば、それは外さない
+func (h *Hub) UninstallPlugin(id string) error {
+	h.installMu.Lock()
+	defer h.installMu.Unlock()
+	root, err := h.installRoot()
+	if err != nil {
+		return err
+	}
+	dir, err := plugin.InstallDir(root, id)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(dir); err != nil {
+		return fmt.Errorf("%w %q installed", errNoPlugin, id)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	batch := storage.Batch{}
+	if batch.Settings, err = h.settingsWithPluginsOff([]string{id}); err != nil {
+		return err
+	}
+	// 開発者のフォルダを読む同じ id の物が残るなら、その物のアノテーションは消さない
+	linked := slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return !b.Installed && b.Manifest.ID == id })
+	kept := map[string]json.RawMessage{}
+	if !linked {
+		if kept, err = h.annotationsWithout(id); err != nil {
+			return err
+		}
+	}
+	pages := slices.Sorted(maps.Keys(kept))
+	for _, page := range pages {
+		batch.Annotations = append(batch.Annotations, storage.PageBody{Page: page, Body: kept[page]})
+	}
+	if batch.Settings != nil || len(batch.Annotations) > 0 {
+		if err := h.store.Apply(batch); err != nil {
+			return err
+		}
+	}
+	if batch.Settings != nil {
+		h.settings = batch.Settings.Body
+	}
+	for _, page := range pages {
+		h.applyAnnotations(page, kept[page])
+	}
+	next := slices.DeleteFunc(slices.Clone(h.plugins), func(b *plugin.Bundle) bool { return b.Installed && b.Manifest.ID == id })
+	if len(next) != len(h.plugins) || batch.Settings != nil {
+		if err := h.usePlugins(next, ""); err != nil {
+			return err
+		}
+	}
+	if err := h.checkAnnotations(); err != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)
+	}
+	h.dropped = slices.DeleteFunc(h.dropped, func(d droppedPlugin) bool { return d.dir == dir })
+	return os.RemoveAll(dir)
+}

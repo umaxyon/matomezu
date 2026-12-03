@@ -45,6 +45,9 @@ type Bundle struct {
 	Engine   string // ホストのエンジンで動かす JS（CommonJS。index.ts から）
 	UI       []byte // 画面で import() する JS（ES モジュール。ui.tsx から）
 	CSS      []byte // 画面で読む CSS（無ければ nil）
+	// Installed は、保管庫フォルダの plugins に入れた物（偽なら、開発者のフォルダを読む物。--plugin と POST /api/plugins）。
+	// 入れた物は、立つときに無効に戻さない（足した物は、立つときも含め、足すたびに無効に戻す）
+	Installed bool
 }
 
 // Modules は借りる名前と、それぞれが出している名前。Engine はホストのエンジンの表、UI は画面の表
@@ -104,8 +107,8 @@ var packageName = regexp.MustCompile(`^(?:@[a-z0-9-~][a-z0-9-._~]*/)?[a-z0-9-~][
 // builtinScope は、ビルトインプラグインの id の頭（追加プラグインは名乗れない。AI はこの頭で matomezu の物と追加プラグインの物を見分ける）
 const builtinScope = "@matomezu/"
 
-// checkID は、追加プラグインの id が npm のパッケージ名の形で、プラグインの id の長さの上限（core/names.ts の PLUGIN_ID_MAX）以下で、ビルトインの頭でないかを確かめる
-func checkID(id string) error {
+// CheckID は、追加プラグインの id が npm のパッケージ名の形で、プラグインの id の長さの上限（core/names.ts の PLUGIN_ID_MAX）以下で、ビルトインの頭でないかを確かめる
+func CheckID(id string) error {
 	if len(id) > 214 || !packageName.MatchString(id) {
 		return fmt.Errorf("id %q is not an npm package name (lowercase letters, digits and - . _ ~, such as my-plugin or @me/my-plugin)", id)
 	}
@@ -152,7 +155,7 @@ func readManifest(dir string) (Manifest, error) {
 			return m, fmt.Errorf("plugin %s: %s needs %q", dir, ManifestFile, f.name)
 		}
 	}
-	if err := checkID(m.ID); err != nil {
+	if err := CheckID(m.ID); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
 	}
 	if _, err := semver.StrictNewVersion(m.Version); err != nil {

@@ -38,6 +38,7 @@ func serveStore(t *testing.T, path string) (*httptest.Server, *Hub) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	hub.linkedStayOn = true // 置き場所で有効にした見本を、足しても無効に戻さない
 	o := Options{Web: fstest.MapFS{"index.html": {Data: []byte("top")}}, Token: "secret", Version: "v1", Hub: hub, Cookies: NewScreenCookies(nil, nil)}
 	s := httptest.NewServer(withRoutesForTest(Handler(o), o))
 	cookieTestBrowser(t, s, o.Cookies)

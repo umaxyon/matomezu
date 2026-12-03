@@ -135,6 +135,8 @@ export interface PluginProblems {
   owners: Readonly<Record<string, readonly string[]>>
   warned: readonly string[]
   unmet?: Readonly<Record<string, readonly UnmetDependency[]>>
+  // 利用者が有効にしたのに組めず、無効のままのプラグインごとの訳（訳は AI の warning W037 に出す）
+  failed?: Readonly<Record<string, string>>
 }
 
 // 足りない依存先 1 つ: kind は訳（missing 足されていない・off 無効・version 版が範囲に合わない・cycle 依存が輪になっている）。
