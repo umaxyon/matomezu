@@ -4,7 +4,7 @@ import { backToBook, openSettings, settingsDialog } from "./helpers/settings"
 import { fromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
-test("配置でチェックを外すとフッタメニューから消え、行は残ってチェックを入れれば戻る。既定に戻すと差分が消える", async ({
+test("パーツポジションでチェックを外すとフッタメニューから消え、行は残ってチェックを入れれば戻る。既定に戻すと差分が消える", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -12,7 +12,7 @@ test("配置でチェックを外すとフッタメニューから消え、行�
   await fromMenu(page, "元に戻す")
   await openSettings(page)
   const dialog = settingsDialog(page)
-  await dialog.getByRole("tab", { name: "配置" }).click()
+  await dialog.getByRole("tab", { name: "パーツポジション" }).click()
   const history = dialog.getByRole("region", { name: "フッタメニュー: 履歴" })
   const show = history.getByRole("checkbox", { name: "元に戻す・やり直すを出す" })
   await show.uncheck()
@@ -30,14 +30,14 @@ test("配置でチェックを外すとフッタメニューから消え、行�
   await expect(undo).toHaveCount(0)
 
   await openSettings(page)
-  await dialog.getByRole("tab", { name: "配置" }).click()
+  await dialog.getByRole("tab", { name: "パーツポジション" }).click()
   await show.check()
   await dialog.getByRole("button", { name: "閉じる", exact: true }).click()
   await backToBook(page)
   await fromMenu(page, "元に戻す")
 
   await openSettings(page)
-  await dialog.getByRole("tab", { name: "配置" }).click()
+  await dialog.getByRole("tab", { name: "パーツポジション" }).click()
   const reset = history.getByRole("button", { name: "既定に戻す" })
   await expect(reset).toBeEnabled()
   await reset.click()

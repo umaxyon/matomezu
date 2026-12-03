@@ -40,8 +40,8 @@ type PlacedCorner = Placed<ReactNode>
 export const CORNER_STATUSES = kit.name("corner-statuses")
 export type CornerStatusProps = Record<string, never>
 
-// コーナーステータスのウィジェット: 名前 title（文言の鍵。配置の画面に出す）と、まとめた絵に重ねる、押せない絵 view。
-// 並びは、スロット corner-statuses の並び（利用者が配置で並べ替えられる）。place は、追加プラグインが既定の UI マッピングに足してほしいとき（true なら末尾、before・after ならそのコーナーステータスの前・後ろ）
+// コーナーステータスのウィジェット: 名前 title（文言の鍵。パーツポジションの画面に出す）と、まとめた絵に重ねる、押せない絵 view。
+// 並びは、スロット corner-statuses の並び（利用者がパーツポジションで並べ替えられる）。place は、追加プラグインが既定の UI マッピングに足してほしいとき（true なら末尾、before・after ならそのコーナーステータスの前・後ろ）
 export const defineCornerStatus = <const Id extends string>(def: {
   id: Id
   title: MessageKey

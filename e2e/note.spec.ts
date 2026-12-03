@@ -667,7 +667,7 @@ test("設定画面の「配置」で、コーナーステータスを前へ・�
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await openSettings(page)
-  await settingsDialog(page).getByRole("tab", { name: "配置" }).click()
+  await settingsDialog(page).getByRole("tab", { name: "パーツポジション" }).click()
   const order = settingsDialog(page).getByRole("region", { name: "コーナーステータス" })
   const names = order.getByRole("listitem")
   await expect(names).toHaveCount(2)

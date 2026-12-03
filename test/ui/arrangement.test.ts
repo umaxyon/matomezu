@@ -110,7 +110,7 @@ test("ビルトインの UI マッピングで、隠せる物を全部隠して�
   )
 })
 
-test("配置の画面の行は、差分の並びで並べ、隠した物も出す。1 つ動かす・隠す・既定に戻すとき、今のインスタンスに無い id は残す", () => {
+test("パーツポジションの画面の行は、差分の並びで並べ、隠した物も出す。1 つ動かす・隠す・既定に戻すとき、今のインスタンスに無い id は残す", () => {
   const changes = { s: { order: ["gone", "c", "a"], hidden: ["b", "gone2"] } }
   const sections = arrangementOf(layout, changes, arrangeable, new Map(), new Set(["a"]))
   const s = sections.find(x => x.id === "s")
@@ -129,7 +129,7 @@ test("配置の画面の行は、差分の並びで並べ、隠した物も出�
   expect(withDefault(changes, "s")).toEqual({})
 })
 
-test("配置で見る: そのプラグインの行がある区画だけを、区画の中の全部の行ごと残す", () => {
+test("パーツポジションで見る: そのプラグインの行がある区画だけを、区画の中の全部の行ごと残す", () => {
   const entry = (title: string): ArrangeableEntry =>
     ({ kind: "slot", arrange: "both", title, plugin: "@matomezu/base" }) as ArrangeableEntry
   const section = (id: string, rows: string[]): ArrangeSection => ({

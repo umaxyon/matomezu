@@ -1,4 +1,4 @@
-// 配置: 利用者が並べ替え・隠せるスロットとメニュー（定義が arrangeable と名乗る物）と、利用者の UI マッピングの差分（設定の role ui-mapping-changes）を、
+// パーツポジション: 利用者が並べ替え・隠せるスロットとメニュー（定義が arrangeable と名乗る物）と、利用者の UI マッピングの差分（設定の role ui-mapping-changes）を、
 // 既定の UI マッピング（追加プラグインの物を足した後）に重ねる所。差分はどんな値でも投げない（食い違う値で窓が止まると、設定を開いて戻せない）
 import type { ContextMenuId, MenuId, MessageKey, SlotId } from "../core/catalog"
 import { splitId } from "../core/names"
@@ -170,20 +170,20 @@ export function withMappingChanges(
   return { ...layout, slots, menus, contextMenus } as LayoutDef
 }
 
-// 配置の画面の行 1 つ: スロットのウィジェットかメニューのコマンド（either の組は先頭のコマンド）の id、隠したか、隠させない物か
+// パーツポジションの画面の行 1 つ: スロットのウィジェットかメニューのコマンド（either の組は先頭のコマンド）の id、隠したか、隠させない物か
 interface ArrangeRow {
   id: string
   hidden: boolean
   guarded: boolean
 }
-// 配置の画面の区画 1 つ: スロットかメニューの id と、その定義と、今の並びの行（隠した物も）
+// パーツポジションの画面の区画 1 つ: スロットかメニューの id と、その定義と、今の並びの行（隠した物も）
 export interface ArrangeSection {
   id: string
   entry: ArrangeableEntry
   rows: readonly ArrangeRow[]
 }
 
-// 配置の画面の区画: UI マッピング placed（差分を重ねる前）の、並べ替え・隠せる物ごとに、差分 changes の並びで並べた行。ビジターの窓にだけ描くウィジェット
+// パーツポジションの画面の区画: UI マッピング placed（差分を重ねる前）の、並べ替え・隠せる物ごとに、差分 changes の並びで並べた行。ビジターの窓にだけ描くウィジェット
 // （widgets の visitorsOnly）は出さない。置いた物の無い所は出さない
 export function arrangementOf(
   placed: LayoutDef,
@@ -218,10 +218,10 @@ export function arrangementOf(
   })
 }
 
-// 配置の画面の行 id を足したプラグイン（ウィジェット・コマンド・サブメニューの id の持ち主。持ち主の無い id は null）
+// パーツポジションの画面の行 id を足したプラグイン（ウィジェット・コマンド・サブメニューの id の持ち主。持ち主の無い id は null）
 export const rowOwner = (id: string): string | null => splitId(id).owner
 
-// 区画 sections のうち、プラグイン plugin の行がある物（「配置で見る」で絞る区画。無ければ、そのプラグインは配置に出る物を持たない）
+// 区画 sections のうち、プラグイン plugin の行がある物（「パーツポジションで見る」で絞る区画。無ければ、そのプラグインはパーツポジションに出る物を持たない）
 export const sectionsOwnedBy = (sections: readonly ArrangeSection[], plugin: string): ArrangeSection[] =>
   sections.filter(section => section.rows.some(row => rowOwner(row.id) === plugin))
 

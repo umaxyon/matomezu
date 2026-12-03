@@ -14,7 +14,7 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
   // 追加プラグインの有効・無効の設定（EnabledPluginsSetting.tsx）
   "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
-  "UI mapping changes": { en: "UI mapping changes", ja: "配置の変更" },
+  "UI mapping changes": { en: "UI mapping changes", ja: "パーツポジションの変更" },
   "{id} v{version}": { en: "{id} v{version}", ja: "{id} v{version}" },
   "No added plugins": { en: "No plugins have been added", ja: "追加したプラグインはありません" },
   "⚠ An error occurred while drawing on this screen (it goes away when you reload)": {
@@ -118,11 +118,11 @@ export const SETTINGS_MESSAGES = defineMessages({
     ja: "アンインストールできませんでした。理由は AI に聞いてください",
   },
   Plugins: { en: "Plugins", ja: "プラグイン" },
-  // 配置の設定カテゴリ（ArrangementPane.tsx）
-  Arrangement: { en: "Arrangement", ja: "配置" },
+  // パーツポジションの設定カテゴリ（ArrangementPane.tsx）
+  Arrangement: { en: "Arrangement", ja: "パーツポジション" },
   "Only {plugin}'s": { en: "Only {plugin}'s", ja: "{plugin}の物だけ" },
   "Show all places": { en: "Show all places", ja: "全部の区画を出す" },
-  "Show in Arrangement": { en: "Show in Arrangement", ja: "配置で見る" },
+  "Show in Arrangement": { en: "Show in Arrangement", ja: "パーツポジションで見る" },
   "Reset to default": { en: "Reset to default", ja: "既定に戻す" },
   "Move {name} up": { en: "Move {name} up", ja: "{name}を前へ" },
   "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
