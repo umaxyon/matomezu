@@ -54,6 +54,8 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   props: z.strictObject({}),
   atStart: true,
   wideSearchToggle: true,
+  // 選ぶ道具と鳥の道具（プロジェクトの画面で、チケットカードなどに鳥の道具で伝言を付ける。伝言はその物のレコードに付く）
+  tools: "@matomezu/base:select-bird",
   // 書庫の画面を出している間だけ、base の書庫（LibraryView）を見せている（プロジェクトの画面の間は、描いたまま隠している）
   libraryAppearances: ["@matomezu/base:library"],
   shownLibraryAppearances: read => (read(CONTENT_AREA) === LIBRARY_AREA ? ["@matomezu/base:library"] : []),
