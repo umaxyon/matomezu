@@ -1,7 +1,7 @@
-// 鳥から戻る（base の tool-switch/bird-back.ts）: 道具を替えるコマンドが鳥にする前の道具を覚え、ステージの Escape（stage-cancel）と bird-back がその道具に戻す
+// 鳥から戻る（base の tool-switch/bird-back.ts）: 道具を替えるコマンドが鳥にする前の道具を覚え、ステージの Escape（stage-cancel）・スクリーンの Escape（screen-cancel）と bird-back がその道具に戻す
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { USER } from "../../../web/src/core/actor"
+import { USER, VISITOR } from "../../../web/src/core/actor"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { NO_PLACING } from "../../../web/src/core/stage"
 import { screenOf, stageToolOf } from "../../../web/src/core/window"
@@ -73,4 +73,22 @@ test("鳥にする前の道具を、tool-next で鳥になったときも覚え�
   m.setPluginState(TOOL_BEFORE_BIRD.id, at, { [SET]: "@matomezu/tree:edit" })
   m.actions.command(at, BIRD_BACK.id)
   expect(tool()).toBe(SELECT)
+})
+
+test("スクリーンの Escape: 鳥なら鳥にする前の道具に戻るのが先。鳥でなく分けてもいなければ受けない", () => {
+  const { m, at, tool } = withThreeTools()
+  m.actions.command(at, "@matomezu/base:tool-set", HAND)
+  m.actions.command(at, "@matomezu/base:tool-set", BIRD)
+  const before = m.state.getState().backRequests
+  expect(m.actions.pressKey("Escape")).toBe(true)
+  expect(tool()).toBe(HAND)
+  expect(m.state.getState().backRequests).toBe(before)
+  expect(m.actions.command(at, "@matomezu/base:screen-cancel")).toBe(false)
+})
+
+test("ビジターの窓では置こうとしない（stage-cancel も受けない）", () => {
+  const store = newStore({ actor: VISITOR })
+  store.actions.togglePlacing("s1", "@matomezu/paper:rect" as never)
+  expect(currentStage(screenOf(store.state.getState().window)).placing).toBe(NO_PLACING)
+  expect(store.actions.command("s1", STAGE_CANCEL.id)).toBe(false)
 })
