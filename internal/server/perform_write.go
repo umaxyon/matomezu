@@ -258,13 +258,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 		annotations[page] = h.holdAnnotations(page, body)
 	}
 	for _, c := range out.RecordNotes {
-		key := storage.RecordKey{Subject: c.Subject, Record: c.ID}
-		var list []json.RawMessage
-		if json.Unmarshal(c.Annotations, &list) == nil && len(list) == 0 {
-			delete(h.recordNotes, key)
-		} else {
-			h.recordNotes[key] = c.Annotations
-		}
+		h.holdRecordNotes(storage.RecordKey{Subject: c.Subject, Record: c.ID}, c.Annotations)
 	}
 	// 知らせに添える読めないブックが、この書き込みを確かめた後の物になるよう、完全に消したブックを忘れ、確かめてから知らせる
 	for _, id := range plan.removed {
