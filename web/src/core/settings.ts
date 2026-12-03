@@ -5,7 +5,7 @@ import type { CoreCatalog } from "./core-catalog"
 import type { SettingDef, SettingOwner, SettingRole } from "./def/setting"
 import type { Lang } from "./i18n/i18n"
 import { type KeyChanges, readKeyChanges } from "./keys"
-import { splitId } from "./names"
+import { type MappingChanges, readMappingChanges, withoutPluginsIn } from "./ui-mapping-changes"
 
 export type Settings = Readonly<Record<string, unknown>>
 export const NO_SETTINGS: Settings = {}
@@ -74,9 +74,9 @@ export function disabledPluginsOf(
   return new Set(added.filter(id => !enabled.has(id)))
 }
 
-// 利用者の UI マッピングの差分: role が ui-mapping-changes の項目の値（形は読む側が確かめる。ui/arrangement.ts の mappingChangesOf）
-export const uiMappingChangesValue = (catalog: CoreCatalog, settings: Settings): unknown =>
-  byRole(catalog, settings, "ui-mapping-changes")
+// 利用者の UI マッピングの差分: role が ui-mapping-changes の項目の値（形に合わない所は無いものとする。項目が無ければ空）
+export const uiMappingChangesOf = (catalog: CoreCatalog, settings: Settings): MappingChanges =>
+  readMappingChanges(byRole(catalog, settings, "ui-mapping-changes"))
 
 // 追加プラグイン ids を無効に戻した設定: role が enabled-plugins の項目の値から ids を外した物。uninstalled なら、role が ui-mapping-changes の項目の値からも
 // ids の持つスロット・メニューと、ids の物の id を消す（無効に戻すだけなら残す。有効に戻せばまた効く）。何も変わらなければ undefined。
@@ -87,23 +87,16 @@ export function settingsWithPluginsOff(
   ids: readonly string[],
   uninstalled = false,
 ): Settings | undefined {
-  const theirs = (id: unknown) => typeof id === "string" && ids.includes(splitId(id).owner ?? "")
   let out = settings
   const enabled = catalog.roles.get("enabled-plugins")
   const value = enabled ? userSetting(catalog, settings, enabled.id) : undefined
   if (enabled && Array.isArray(value) && value.some(v => ids.includes(v)))
     out = { ...out, [enabled.id]: value.filter(v => !ids.includes(v)) }
   const mapping = catalog.roles.get("ui-mapping-changes")
-  const changes = mapping ? userSetting(catalog, settings, mapping.id) : undefined
-  if (uninstalled && mapping && typeof changes === "object" && changes !== null && !Array.isArray(changes)) {
-    const kept = Object.entries(changes as Record<string, unknown>).flatMap(([id, change]) => {
-      if (theirs(id)) return []
-      if (typeof change !== "object" || change === null) return [[id, change]]
-      const lists = Object.entries(change).map(([k, v]) => [k, Array.isArray(v) ? v.filter(e => !theirs(e)) : v])
-      return [[id, Object.fromEntries(lists)]]
-    })
-    if (JSON.stringify(Object.fromEntries(kept)) !== JSON.stringify(changes))
-      out = { ...out, [mapping.id]: Object.fromEntries(kept) }
+  if (uninstalled && mapping) {
+    const changes = uiMappingChangesOf(catalog, settings)
+    const kept = withoutPluginsIn(changes, ids)
+    if (JSON.stringify(kept) !== JSON.stringify(changes)) out = { ...out, [mapping.id]: kept }
   }
   return out === settings ? undefined : out
 }
