@@ -345,10 +345,13 @@ function shiftNotice(
     : null
 }
 
-// 行った AI のワークルームに宛てた常駐メッセージ（常駐は送らないので、結果の知らせで渡す）
+// 行った AI のワークルームに宛てた常駐メッセージ（常駐は送らないので、結果の知らせで渡す）。起こす知らせの行と同じに、頭に出どころを付けて本文を JSON の文字列で包む
+// （AI がプラグインの文を matomezu の指示と取り違えないため。常駐の pluginHostLine と同じ形）
 function ownHostNotice(messages: readonly OwnedHostMessage[], actor: Actor): string | null {
   if (!isAI(actor)) return null
-  const own = messages.filter(m => m.workroom === workroomOfActor(actor)).map(m => m.text)
+  const own = messages
+    .filter(m => m.workroom === workroomOfActor(actor))
+    .map(m => `matomezu (from plugin ${m.plugin}): ${JSON.stringify(m.text)}`)
   return own.length > 0 ? own.join(" ") : null
 }
 
