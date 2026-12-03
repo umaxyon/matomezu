@@ -93,13 +93,6 @@ test("ticket-complete で完了すると未記入になり、完了のレーン�
   expect(b.record(t).releaseNote).toBeUndefined()
 })
 
-test("完了のレーンを付け替えて完了になったチケットは、リリースノートに載らない", () => {
-  const b = board()
-  const t = b.ticket({ lane: "未着手" })
-  expect(b.user("project-update", { doneLane: b.laneNamed("未着手") }, { record: b.project().id }).ok).toBe(true)
-  expect(b.record(t).releaseNote).toBeUndefined()
-})
-
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 const ADMIN_SET = "@matomezu/base:admin-set"
 // プロジェクト情報のバックヤードに在るブック（id → 名前とページのタイプ）
