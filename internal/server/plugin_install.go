@@ -141,7 +141,7 @@ func (h *Hub) UninstallPlugin(id string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	// 開発者のフォルダを読む同じ id の物が残るなら、その物の有効の設定とアノテーションは消さない（どの種類がそのプラグインの物かは id で決まるので、組み直す前に決めてよい）
-	linked := slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return !b.Installed && b.Manifest.ID == id })
+	linked := h.linkedAs(id)
 	batch := storage.Batch{}
 	kept := map[string]json.RawMessage{}
 	if !linked {
@@ -185,4 +185,9 @@ func (h *Hub) UninstallPlugin(id string) error {
 		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)
 	}
 	return os.RemoveAll(dir)
+}
+
+// linkedAs は、開発者のフォルダを読む（リンクした）同じ id の追加プラグインが組まれているか（アンインストールしても、その物の設定とアノテーションは残る。h.mu を持って呼ぶ）
+func (h *Hub) linkedAs(id string) bool {
+	return slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return !b.Installed && b.Manifest.ID == id })
 }

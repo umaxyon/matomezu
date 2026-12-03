@@ -16,14 +16,15 @@ import {
 } from "../../../ui/arrangement"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useArrangement, useCatalog, useInstance, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import { useArrangement, useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context"
 import { useAllowed } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import styles from "./ArrangementPane.module.css"
 import { SETTINGS_SET } from "./actions"
-import { useArrangementFocus, useArrangeSections } from "./arrangement-focus"
+import { useArrangeSections } from "./arrangement-sections"
+import { useCategoryFocus } from "./category-focus"
 import { SETTINGS_SET_COMMAND } from "./commands"
-import { pluginLabel } from "./enabled-plugins"
+import { usePluginTitle } from "./hooks"
 import { UI_MAPPING_CHANGES } from "./ui-mapping-changes"
 
 export function ArrangementPane() {
@@ -32,23 +33,20 @@ export function ArrangementPane() {
   const ui = useUiCatalog()
   const added = useInstance().added
   const { changes } = useArrangement()
-  const names = useMatomezuState(s => s.hostPlugins?.names)
-  const focus = useArrangementFocus()
+  const focus = useCategoryFocus()
+  // 「配置で見る」で絞っているプラグイン（Plugins の行が渡す。無ければ null）
+  const plugin = focus.value
+  const pluginName = usePluginTitle()
   const set = useCommand(SETTINGS_SET_COMMAND.id)
   // 書けるか: コマンドが押せ、コントロールセンターが配置の項目を変えさせないのでもない
   const writable = useAllowed(SETTINGS_SET.id, { settings: [UI_MAPPING_CHANGES.id] }).ok && set.enabled
   const all = useArrangeSections()
-  const sections = focus.plugin === null ? all : sectionsOwnedBy(all, focus.plugin)
+  const sections = plugin === null ? all : sectionsOwnedBy(all, plugin)
   const write = (next: MappingChanges) => set.run({ [UI_MAPPING_CHANGES.id]: next })
   // 行の名前: スロットならウィジェットの名前、メニューならコマンドの名前
   const rowTitle = (section: ArrangeSection, id: string) => {
     const key = section.entry.kind === "slot" ? ui.widgets.get(id)?.title : catalog.store.commands.get(id)?.title
     return key ? t(key as MessageKey) : id
-  }
-  // 追加プラグイン id の名前（matomezu.json の名前。常駐がまだ知らせていなければ、名乗った名前か id）
-  const pluginName = (id: string) => {
-    const owner = added.find(p => p.id === id)
-    return names?.[id]?.title || (owner ? pluginLabel(owner, t) : id)
   }
   // 持ち主の名前: 追加プラグインはその名前、ビルトインプラグインは matomezu
   const ownerOf = (id: string) => {
@@ -57,9 +55,9 @@ export function ArrangementPane() {
   }
   return (
     <div className={styles.pane}>
-      {focus.plugin !== null ? (
+      {plugin !== null ? (
         <p className={styles.focus}>
-          <span>{t("Only {plugin}'s", { plugin: pluginName(focus.plugin) })}</span>
+          <span>{t("Only {plugin}'s", { plugin: pluginName(plugin) })}</span>
           <button type="button" className={styles.unfocus} aria-label={t("Show all places")} onClick={focus.clear}>
             ×
           </button>
@@ -91,7 +89,9 @@ export function ArrangementPane() {
                 return (
                   <li
                     key={row.id}
-                    className={rowOwner(row.id) === focus.plugin ? `${styles.row} ${styles.mine}` : styles.row}
+                    className={
+                      plugin !== null && rowOwner(row.id) === plugin ? `${styles.row} ${styles.mine}` : styles.row
+                    }
                   >
                     {orders ? (
                       <>

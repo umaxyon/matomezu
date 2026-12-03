@@ -420,7 +420,7 @@ func TestTheScreenUninstallsAnInstalledPlugin(t *testing.T) {
 }
 
 // アンインストールの確かめ: 画面の口は、そのプラグインが足した種類のアノテーションの数と、移る物・止まる物を書かずに答える。
-// リンクした同じ id の物が残るなら、アンインストールしても何も変わらないので、どれも無い
+// リンクした同じ id の物が残るなら、アンインストールしても何も変わらないので、どれも無い。入れていない id は断る
 func TestTheScreenAsksWhatUninstallingChanges(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
@@ -455,6 +455,10 @@ func TestTheScreenAsksWhatUninstallingChanges(t *testing.T) {
 	}
 	if moved, _, stops, annotations, err := h.IfUninstalled("ex2"); err != nil || len(moved) != 0 || len(stops) != 0 || annotations != 0 {
 		t.Fatalf("with a linked one: moved %v, stops %v, annotations %d, %v", moved, stops, annotations, err)
+	}
+	// 入れていない id は、アンインストールと同じく断る
+	if _, _, _, _, err := h.IfUninstalled("ex9"); !errors.Is(err, errNoPlugin) {
+		t.Fatalf("a plugin that is not installed: %v", err)
 	}
 }
 
