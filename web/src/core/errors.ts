@@ -62,6 +62,10 @@ export const ERRORS = {
   E083: "action {id}: receives is only for an action whose target is a subject",
   E084: "action {id}: receivesFrom is only for an action that has receives",
   E085: "action {id}: unattended is only for an action that has receives messages",
+  E086: "backyard {id}: shownUnder is {folder}, which is not a system folder of the same plugin",
+  E087: "backyard {id}: shownUnder is {folder}, which backyard {other} names too",
+  E088: "backyard {id}: shownUnder is {folder}, but the backyard is not shownToVisitors (visitors would see an empty folder)",
+  E089: "backyard {id}: shownUnder is {folder}, which does not hold nothing (holdsNothing), so things put in it would be hidden by the shown books",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",
   E063: 'action {id}: its permissionScope is "book" (no page named), so its attach cannot have {attach} (they depend on a page type)',
   E064: "setting {id}: a page or outermost setting needs holder (page or outermost)",
@@ -178,10 +182,6 @@ export const ERRORS = {
   E423: "this window cannot read the file {path} of the plugin {plugin}",
   E424: "could not read the file {path} of the plugin {plugin}: {status}",
   E425: "pageType {id}: annotations.texts names {field}, which is not a string field in its fields",
-  E426: "backyard {id}: shownUnder is {folder}, which is not a system folder of the same plugin",
-  E427: "backyard {id}: shownUnder is {folder}, which backyard {other} names too",
-  E428: "backyard {id}: shownUnder is {folder}, but the backyard is not shownToVisitors (visitors would see an empty folder)",
-  E429: "backyard {id}: shownUnder is {folder}, which does not hold nothing (holdsNothing), so things put in it would be hidden by the shown books",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

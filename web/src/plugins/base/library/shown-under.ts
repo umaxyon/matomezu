@@ -35,11 +35,11 @@ export const SHOWN_UNDER_CHECK: CatalogCheckDef = catalog => {
     const folder = b.shownUnder
     if (folder === undefined) return []
     if (!catalog.systemFolders.has(folder) || splitId(folder).owner !== splitId(b.id).owner)
-      return [problem("E426", { id: b.id, folder })]
+      return [problem("E086", { id: b.id, folder })]
     const other = named.get(folder)
-    if (other !== undefined) return [problem("E427", { id: b.id, folder, other })]
+    if (other !== undefined) return [problem("E087", { id: b.id, folder, other })]
     named.set(folder, b.id)
-    if (catalog.systemFolders.get(folder)?.holdsNothing !== true) return [problem("E429", { id: b.id, folder })]
-    return b.shownToVisitors === true ? [] : [problem("E428", { id: b.id, folder })]
+    if (catalog.systemFolders.get(folder)?.holdsNothing !== true) return [problem("E089", { id: b.id, folder })]
+    return b.shownToVisitors === true ? [] : [problem("E088", { id: b.id, folder })]
   })
 }
