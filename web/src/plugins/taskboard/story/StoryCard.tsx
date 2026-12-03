@@ -49,13 +49,15 @@ export function StoryCard({
   const t = useMessages(kit)
   const click = useClickOrDouble(onSelect, onOpen)
   const anchor = useAnchorRef()
+  // Enter はいつも開く。Space は押す（click を起こすので、選ぶ。鳥の道具の間は鳥の道具のレイヤーが受けてスタンドを出す）
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
     if (e.key === "Enter") {
       e.preventDefault()
       onOpen()
     } else if (e.key === " ") {
       e.preventDefault()
-      onSelect()
+      e.currentTarget.click()
     }
   }
   return (
