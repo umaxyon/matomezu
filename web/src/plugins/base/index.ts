@@ -32,7 +32,6 @@ import {
   FOLLOW_CLOSE_REQUEST_SETTLED,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
-import { CORNER_STATUS_ORDER } from "./corner-status"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { kit } from "./kit"
@@ -752,7 +751,6 @@ export const BASE = defineBuiltin(
       PARTICIPANT_ALIVE,
       CONTEXT_SCALE,
       SESSION_RENAME,
-      CORNER_STATUS_ORDER,
       ENABLED_PLUGINS,
       UI_MAPPING_CHANGES,
       SOFT_BREAK,
@@ -1016,7 +1014,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:avatar": typeof AVATAR
     "@matomezu/base:session-rename": typeof SESSION_RENAME
     "@matomezu/base:soft-break": typeof SOFT_BREAK
-    "@matomezu/base:corner-status-order": typeof CORNER_STATUS_ORDER
     "@matomezu/base:enabled-plugins": typeof ENABLED_PLUGINS
     "@matomezu/base:ui-mapping-changes": typeof UI_MAPPING_CHANGES
     "@matomezu/base:show-unreadable-folder": typeof SHOW_UNREADABLE_FOLDER

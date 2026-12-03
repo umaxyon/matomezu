@@ -12,9 +12,6 @@ export const SETTINGS_MESSAGES = defineMessages({
   "This image cannot be used": { en: "This image cannot be used", ja: "この画像は使えません" },
   You: { en: "You", ja: "あなた" },
   "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
-  // コーナーステータスの並びの設定（CornerStatusOrderSetting.tsx）
-  "Move {name} up": { en: "Move {name} up", ja: "{name}を前へ" },
-  "Move {name} down": { en: "Move {name} down", ja: "{name}を後ろへ" },
   // 追加プラグインの有効・無効の設定（EnabledPluginsSetting.tsx）
   "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
   "UI mapping changes": { en: "UI mapping changes", ja: "配置の変更" },
