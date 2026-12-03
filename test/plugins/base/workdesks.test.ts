@@ -7,6 +7,7 @@ import type { Records } from "../../../web/src/core/records"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { entryPlaceOf } from "../../../web/src/plugins/base/library/open-target"
 import { LIBRARY_PLACE_OPEN } from "../../../web/src/plugins/base/library/screen"
+import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_FOLDER, LIBRARY_UNFOLDED } from "../../../web/src/plugins/base/library/state"
 import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import { deskBookRowId, deskRowId, workdesksIn } from "../../../web/src/plugins/base/library/workdesk-rows"
@@ -193,7 +194,7 @@ test("置き場所を書庫で開く（library-place-open）: ワーカーブッ
   expect(subjects).toEqual([])
   expect(accepts("wb2")).toBe(true)
   expect(subjects).toContain(PARTICIPANT.id)
-  expect(entryPlaceOf(library, "wb2", () => desks(records()))).toMatchObject({
+  expect(entryPlaceOf(library, "wb2", () => ({ ...NOTHING_SHOWN, desks: desks(records()) }))).toMatchObject({
     folder: deskRowId("r2"),
     picked: deskBookRowId("r2"),
   })

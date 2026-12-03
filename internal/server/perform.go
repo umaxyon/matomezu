@@ -235,6 +235,7 @@ func (h *Hub) performInputs(in *engine.Input) error {
 		if len(step.Fill) > 0 {
 			all = true
 		}
+		h.counterInputs(in, needs)
 		switch {
 		case needs.Names:
 			names++

@@ -33,7 +33,15 @@ export {
 } from "../ui/plugin-state-hooks"
 export type { ViewOrigin } from "../ui/plugin-view-boundary"
 export { PluginViewBoundary } from "../ui/plugin-view-boundary"
-export { useRecord, useRecords } from "../ui/record-hooks"
+export {
+  NO_BACKYARD_BOOK,
+  NO_BACKYARD_ENTRY,
+  useBackyardBook,
+  useBackyardEntry,
+  useRecord,
+  useRecordReader,
+  useRecords,
+} from "../ui/record-hooks"
 export { ScreenView } from "../ui/ScreenView"
 export { KindSlot, NO_KIND, NO_KIND_VIEW, Slot, useHasKindView, useKindView, useSlotWidgetIds } from "../ui/Slot"
 export { NO_SCREEN } from "../ui/screen-context"

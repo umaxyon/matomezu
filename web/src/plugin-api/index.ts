@@ -129,6 +129,7 @@ export {
   slideOf,
   walkShapes,
 } from "../core/placed"
+export type { RecordReader } from "../core/record-source"
 // レコードが無いときの値（useRecord・アクションの文脈の record）
 export { NO_RECORD } from "../core/records"
 export type { Book, StageLineup } from "../core/schema/book"

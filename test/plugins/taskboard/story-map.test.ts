@@ -1,4 +1,4 @@
-// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端・全体を見せる倍率と位置、タスクボードが見せる物とそのチケット・替えるときの向き・矢印の組・進捗の数・ストーリーの様子と閉じられるか
+// ストーリーの地図の決め事: 空いた目・動かせる目・点のある目・矢印の両端・全体を見せる倍率と位置、タスクボードが見せる物とそのチケット・チケットの右クリックで替える先・ボードにチケットが並ぶか・替えるときの向き・矢印の組・進捗の数・ストーリーの様子と閉じられるか
 
 import { expect, test } from "bun:test"
 import {
@@ -17,6 +17,7 @@ import {
 } from "../../../web/src/plugins/taskboard/story/map-geometry"
 import {
   arrowsOf,
+  boardShowsTicketOf,
   finishable,
   laneCountsOf,
   PROJECT_BOARD_SHOWN,
@@ -26,8 +27,11 @@ import {
   type StoryState,
   shownBoardOf,
   slideFrom,
+  storyBoardOf,
   storyStateOf,
+  switchedBoard,
   ticketsOfBoard,
+  withShownBoard,
 } from "../../../web/src/plugins/taskboard/story/shown"
 import type { Story } from "../../../web/src/plugins/taskboard/story/story"
 import {
@@ -103,13 +107,43 @@ test("見せる物は、覚えていなければストーリーの地図。無�
   expect(ticketsOfBoard(tickets, PROJECT_BOARD_SHOWN).map(t => t.id)).toEqual(["1", "2"])
 })
 
-test("替えるとき、プロジェクトボードとストーリーのボードは上から、ストーリーの地図は下から入る。同じ段の間は滑らせない", () => {
+test("チケットの右クリックのストーリーのボードは、そのストーリーの物。ストーリー無し・無いストーリー・ほかのプロジェクトのストーリーは無い", () => {
+  const stories = [story("a", 0, 0), { ...story("other", 1, 0), project: "q" }]
+  expect(storyBoardOf({ project: "p", story: "a" }, stories)).toEqual({ kind: "story", story: "a" })
+  for (const s of [undefined, "gone", "other"])
+    expect(storyBoardOf({ project: "p", story: s }, stories)).toBeUndefined()
+})
+
+test("チケットの右クリックで替える先は、今見せている物でない物だけ", () => {
+  const a = { kind: "story", story: "a" } as const
+  expect(switchedBoard(PROJECT_BOARD_SHOWN, STORY_MAP_SHOWN)).toEqual(PROJECT_BOARD_SHOWN)
+  expect(switchedBoard(PROJECT_BOARD_SHOWN, PROJECT_BOARD_SHOWN)).toBeUndefined()
+  expect(switchedBoard(STORY_MAP_SHOWN, a)).toEqual(STORY_MAP_SHOWN)
+  expect(switchedBoard(a, { kind: "story", story: "b" })).toEqual(a)
+  expect(switchedBoard(a, a)).toBeUndefined()
+  expect(switchedBoard(undefined, PROJECT_BOARD_SHOWN)).toBeUndefined()
+})
+
+test("ボードにチケットが並ぶのは、プロジェクトボードとそのストーリーのボード。見せる物を替えても、ほかのプロジェクトの物は残る", () => {
+  expect(boardShowsTicketOf(PROJECT_BOARD_SHOWN, undefined)).toBe(true)
+  expect(boardShowsTicketOf({ kind: "story", story: "a" }, "a")).toBe(true)
+  expect(boardShowsTicketOf({ kind: "story", story: "a" }, undefined)).toBe(false)
+  expect(boardShowsTicketOf(STORY_MAP_SHOWN, "a")).toBe(false)
+  expect(boardShowsTicketOf(undefined, "a")).toBe(false)
+  expect(withShownBoard({ p: STORY_MAP_SHOWN, q: PROJECT_BOARD_SHOWN }, "p", { kind: "story", story: "a" })).toEqual({
+    p: { kind: "story", story: "a" },
+    q: PROJECT_BOARD_SHOWN,
+  })
+})
+
+test("替えるとき、上の段（プロジェクトボード・ストーリーのボード・ストーリーの地図の順）へは上から、下の段へは下から入る。ストーリーのボードどうしは滑らせない", () => {
   const s1 = { kind: "story", story: "a" } as const
   expect(slideFrom(STORY_MAP_SHOWN, PROJECT_BOARD_SHOWN)).toBe("above")
   expect(slideFrom(STORY_MAP_SHOWN, s1)).toBe("above")
   expect(slideFrom(PROJECT_BOARD_SHOWN, STORY_MAP_SHOWN)).toBe("below")
   expect(slideFrom(s1, STORY_MAP_SHOWN)).toBe("below")
-  expect(slideFrom(s1, PROJECT_BOARD_SHOWN)).toBe("none")
+  expect(slideFrom(s1, PROJECT_BOARD_SHOWN)).toBe("above")
+  expect(slideFrom(PROJECT_BOARD_SHOWN, s1)).toBe("below")
   expect(slideFrom(s1, { kind: "story", story: "b" })).toBe("none")
 })
 

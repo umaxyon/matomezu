@@ -85,7 +85,7 @@ export type PerformedIn =
       annotations?: Annotations
       recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの、新しい並び（レコードが変わって結び付く物が無くなったときも）
       records?: readonly RecordChange[] // レコードか書庫が対象のアクションで変わったレコード（レコードが対象なら宛先の 1 件が先で、ほかは run が返した順。1 つのトランザクションで当てる）
-      counters?: Counters // レコードが対象のアクションが進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）
+      counters?: Counters // レコードか書庫が対象のアクションが進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）
       aiEditTickets?: readonly AIEditTicketChange[] // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる）
       payloads?: readonly SentPayload[] // レコードが対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // 書庫かレコードが対象のアクションが返したリフレッシュリクエスト（常駐が、バルクが通ったら行った参加者に覚える）
@@ -349,10 +349,18 @@ function performed(
     const library: Library = { pages: world.pages, folders: world.folders }
     const subjects = ctx.catalog.actions.get(id)?.readsSubjects?.(ctx.catalog)
     const read = subjects ? readerOf(ctx.catalog, sourceIn(ctx), subjects) : undefined
-    const done = performById(library, id, args, read ? { ...ctx, record: read.record, find: read.find } : ctx)
+    const { numberOf, used } = numbering(world, ctx, id)
+    const done = performById(library, id, args, {
+      ...ctx,
+      ...(read ? { record: read.record, find: read.find } : {}),
+      ...numberOf,
+    })
     const changed = changedLibrary(naming, world, done)
     if (!changed.ok || !done.ok) return changed
-    return withOthersFollowed(world, ctx, id, changed, done.others ?? [])
+    const followed = withOthersFollowed(world, ctx, id, changed, done.others ?? [])
+    return followed.ok && (done.others ?? []).length > 0 && Object.keys(used).length > 0
+      ? { ...followed, counters: used }
+      : followed
   }
   const done = performById(world.settings, id, args, ctx)
   if (!done.ok) return done
@@ -487,6 +495,31 @@ function changedPage(
   }
 }
 
+// アクション id が番号を受け取る口: 種類 subject の区切り scope の次の番号（numberIn）と、writes に書いた番号を振る種類が在れば ctx に足す numberOf、
+// 進めた番号（used。種類の id → 区切り → 次の番号）。番号は世界 world の番号の表から進める
+function numbering(world: World, ctx: ActionContext, id: string) {
+  const written: readonly string[] = (ctx.catalog.actions.get(id)?.writes ?? []).filter(
+    s => ctx.catalog.subjects.get(s)?.numbered,
+  )
+  const used: Record<string, Record<string, number>> = {}
+  const numberIn = (subject: string, scope: string) => {
+    const now = used[subject] ?? {}
+    const n = now[scope] ?? world.counters[subject]?.[scope] ?? 1
+    used[subject] = { ...now, [scope]: n + 1 }
+    return n
+  }
+  const numberOf =
+    written.length > 0
+      ? {
+          numberOf: (subject: string, scope: string) => {
+            if (!written.includes(subject)) fail("E136", { id, subject })
+            return numberIn(subject, scope)
+          },
+        }
+      : {}
+  return { numberIn, numberOf, used }
+}
+
 // レコードが対象のアクションを行う: on の record のレコード（無ければ新しく作る）を渡し、宛先と、run が返したほかのレコード（同じ種類か writes の種類）を変えた結果を返す。
 // 作るレコードの id は今ある id と重ならない。readsBooks を書いたアクションには、引数が答えた id のブックだけを ctx.books に渡す
 function performRecord(
@@ -500,15 +533,7 @@ function performRecord(
   const source = world.source ?? sourceOf(world.records)
   const def = ctx.catalog.subjects.get(target)
   const action = ctx.catalog.actions.get(id)
-  // writes に書いた番号を振る種類と、進めた番号（種類の id → 区切り → 次の番号）
-  const written: readonly string[] = (action?.writes ?? []).filter(s => ctx.catalog.subjects.get(s)?.numbered)
-  const used: Record<string, Record<string, number>> = {}
-  const numberIn = (subject: string, scope: string) => {
-    const now = used[subject] ?? {}
-    const n = now[scope] ?? world.counters[subject]?.[scope] ?? 1
-    used[subject] = { ...now, [scope]: n + 1 }
-    return n
-  }
+  const { numberIn, numberOf, used } = numbering(world, ctx, id)
   const wanted = on && "record" in on ? on.record : undefined
   const now = wanted === undefined ? NO_RECORD : source.byId(target, wanted)
   if (now === undefined) return noRecord(ctx.catalog, target, wanted as string)
@@ -524,14 +549,7 @@ function performRecord(
     record: read.record,
     ...(action?.readsBooks ? { books: booksRead(world, action, args) } : {}),
     ...(def?.numbered ? { number: (scope: string) => numberIn(target, scope) } : {}),
-    ...(written.length > 0
-      ? {
-          numberOf: (subject: string, scope: string) => {
-            if (!written.includes(subject)) fail("E136", { id, subject })
-            return numberIn(subject, scope)
-          },
-        }
-      : {}),
+    ...numberOf,
   }
   const done = performById(now, id, args, withBase)
   if (!done.ok) return done

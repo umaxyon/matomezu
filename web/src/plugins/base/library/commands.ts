@@ -7,7 +7,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
-import { placeOf } from "../../../core/entries"
+import { inBackyard, placeOf } from "../../../core/entries"
 import { NO_NAME, namingOf, rowTitle } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"
 import { isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
@@ -24,7 +24,7 @@ import {
 import { BOOK_CREATE } from "../book-new/book-create"
 import { restoreSteps } from "../history"
 import { kit } from "../kit"
-import { type Workdesk, workdesksOf, workdesksReadsOf } from "../participant/workdesks"
+import { workdesksOf, workdesksReadsOf } from "../participant/workdesks"
 import { refusalMessage } from "../utils/refusal"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import {
@@ -55,6 +55,7 @@ import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-act
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
 import { unreadableShownIn } from "./show-unreadable"
+import { type LibraryShown, libraryShownOf } from "./shown-rows"
 import {
   LIBRARY_CHOOSING,
   LIBRARY_COLUMNS,
@@ -121,11 +122,12 @@ export const LIBRARY_CONTEXT_MENUS = [
 // 書庫の右クリックのメニューが受け取る物も、この形（pressed は、メニューを開いた画面の位置。続けてメニューを開くコマンドが使う）
 type Named = ({ entry: string } | { folder: string } | { at: "tree" } | { at: "found" }) & { pressed?: Point }
 
-// 作業机（コマンドは readsSubjects に workdesksReadsOf を書き、その種類を読む）
-const desksIn = (ctx: ScreenCommandContext): readonly Workdesk[] => workdesksOf(ctx.catalog, ctx.read, ctx.folders)
+// フォルダの下に映す物: 作業机（コマンドは readsSubjects に workdesksReadsOf を書き、その種類を読む）と、システムフォルダの下に映すバックヤード
+const shownIn = (ctx: ScreenCommandContext): LibraryShown =>
+  libraryShownOf(ctx.catalog, workdesksOf(ctx.catalog, ctx.read, ctx.folders))
 
 const openedIn = (ctx: ScreenCommandContext): string =>
-  openedFolderOf(ctx.folders, ctx.pluginState(LIBRARY_FOLDER), desksIn(ctx))
+  openedFolderOf(ctx.folders, ctx.pluginState(LIBRARY_FOLDER), shownIn(ctx))
 
 // 呼ばれた場所の書庫の画面で選んでいる行の id（選んでいなければ undefined）
 function pickedIn(ctx: ScreenCommandContext): string | undefined {
@@ -140,16 +142,19 @@ function entryOf(ctx: ScreenCommandContext, named?: Named): string | undefined {
   if ("entry" in named) return named.entry
   if ("folder" in named) return named.folder
   const found = named.at === "found" ? ctx.pluginState(LIBRARY_FOUND_PICKED) : NO_STATE
-  return found !== NO_STATE ? found : treeCurrentOf(ctx.folders, openedIn(ctx), picked, desksIn(ctx))
+  return found !== NO_STATE ? found : treeCurrentOf(ctx.folders, openedIn(ctx), picked, shownIn(ctx))
 }
 
 // コマンドが扱う、受け取ったエントリ（フォルダを受け取ったとき（何も無い所のメニュー）は、扱わない。そのフォルダは、右クリックした物でない）のうち、
 // in が扱うと答えた物: 名前を変える物はゴミ箱の外のどこに在っても（placedOutsideTrash）、ゴミ箱に入れる物は書庫ホームかフォルダの直下に在る物（placedOutsideBooks）、
 // 写す物はブックかバインダの中か、書庫ホームかフォルダの直下のページ・バインダ（duplicates）
 type Handles = (folders: Folders, entry: string, catalog: CoreCatalog) => unknown
+// バックヤードの中の物（システムフォルダの下に映したブックとその中の物）は、どれも扱わない（開くだけ）
 const handled = (ctx: ScreenCommandContext, handles: Handles, named?: Named): string | undefined => {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
-  return entry !== undefined && handles(ctx.folders, entry, ctx.catalog) ? entry : undefined
+  return entry !== undefined && !inBackyard(ctx.folders, entry) && handles(ctx.folders, entry, ctx.catalog)
+    ? entry
+    : undefined
 }
 
 // 名前を変える物: ゴミ箱の外のどこかに在る物（システムフォルダは名前を変えられない）
@@ -172,32 +177,36 @@ const handlesNamed = (handles: Handles) => findsNamed((ctx, named) => handled(ct
 // 新しいブック・フォルダを作る先のフォルダ: エントリを受け取ったら、それが書庫ホームかフォルダのとき、その中。
 // フォルダを受け取ったら（何も無い所のメニュー）、ボタンと同じに、それがブック・バインダなら、それを入れているフォルダ。
 // 作業机とその下の行なら、ボタンと同じにワークルームのフォルダ（作れないので、認可ステップに止められる）
+// バックヤードの中（システムフォルダの下に映したブックとその中）には作らない
 const holder = (ctx: ScreenCommandContext, named?: Named): string | undefined => {
-  if (named && "folder" in named) return holderForNew(ctx.folders, createdIn(ctx.folders, named.folder))
+  if (named && "folder" in named)
+    return inBackyard(ctx.folders, named.folder)
+      ? undefined
+      : holderForNew(ctx.folders, createdIn(ctx.folders, named.folder))
   const entry = entryOf(ctx, named)
   if (entry !== undefined && isDeskRow(entry)) return holderForNew(ctx.folders, createdIn(ctx.folders, entry))
-  return entry !== undefined && holdsEntries(ctx.folders, entry) ? entry : undefined
+  return entry !== undefined && !inBackyard(ctx.folders, entry) && holdsEntries(ctx.folders, entry) ? entry : undefined
 }
 
 // 開く行（行の id・種類・読めるか）。作業机とその下の行は、実の物の種類で開く（作業机・実の物が無い行は、フォルダとして）
 function openedRow(ctx: ScreenCommandContext, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
   if (entry === undefined) return undefined
-  const desks = desksIn(ctx)
-  const real = realOf(desks, ctx.folders, entry)
+  const shown = shownIn(ctx)
+  const real = realOf(shown.desks, ctx.folders, entry)
   const kind: RowKind | undefined =
     placeOf(ctx.folders, real)?.ref.kind ??
     (isDeskRow(entry) ? "folder" : bookOfReference(ctx.folders, entry) ? "reference" : undefined)
   if (kind === undefined) return undefined
   const readable = isDeskRow(entry) || kind === "page" || entry in ctx.folders
-  return { row: { id: entry, kind, readable }, desks }
+  return { row: { id: entry, kind, readable }, shown }
 }
 
 // 開く行き先（フォルダは中へ入る。表に行の無い物・ゴミ箱の中の物は開かない）
 function opening(ctx: ScreenCommandContext, named?: Named): Exclude<OpenTarget, typeof NOT_OPENED> | undefined {
   const found = openedRow(ctx, named)
   if (found === undefined) return undefined
-  const target = openTargetOf(ctx.folders, found.row, found.desks)
+  const target = openTargetOf(ctx.folders, found.row, found.shown)
   return target === NOT_OPENED ? undefined : target
 }
 
@@ -205,7 +214,7 @@ function opening(ctx: ScreenCommandContext, named?: Named): Exclude<OpenTarget, 
 function splitOpening(ctx: ScreenCommandContext, named?: Named): BookOpened | undefined {
   if (opensBeside(ctx) || choosingIn(ctx)) return undefined
   const found = openedRow(ctx, named)
-  return found === undefined ? undefined : bookOpenedFrom(ctx.folders, found.row, found.desks)
+  return found === undefined ? undefined : bookOpenedFrom(ctx.folders, found.row, found.shown)
 }
 
 // 呼ばれた場所の書庫の画面で選んでいる物（選んでいない・続けられなければ undefined）
@@ -217,7 +226,7 @@ function choosingIn(ctx: ScreenCommandContext): Choosing | undefined {
 // 選んでいる物 choosing での、扱う行の扱い（chooseLookOf。行が無ければ undefined）
 function lookIn(ctx: ScreenCommandContext, choosing: Choosing, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
-  return entry === undefined ? undefined : chooseLookOf(ctx.folders, choosing, entry, desksIn(ctx))
+  return entry === undefined ? undefined : chooseLookOf(ctx.folders, choosing, entry, shownIn(ctx))
 }
 
 // 選んでいる物 choosing で、扱う行を選んで置くときの置き先と指す先（選べない行なら undefined）
@@ -232,7 +241,7 @@ function openWhileChoosing(ctx: ScreenCommandContext, a: CommandActions, choosin
   }
   if (!look?.enters) return
   const found = openedRow(ctx, named)
-  const target = found === undefined ? NOT_OPENED : openTargetOf(ctx.folders, found.row, found.desks)
+  const target = found === undefined ? NOT_OPENED : openTargetOf(ctx.folders, found.row, found.shown)
   if (target === NOT_OPENED) return
   if (target.to === "folder") goTo(ctx, a, { id: target.folder, holder: target.folder, holds: true })
   else if (target.to === "book") goTo(ctx, a, { id: target.book, holder: target.book, holds: true })
@@ -262,7 +271,7 @@ function placeable(ctx: ScreenCommandContext, named?: Named): Choosing | undefin
   if (choosingIn(ctx)) return undefined
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
   if (entry === undefined) return undefined
-  const real = realOf(desksIn(ctx), ctx.folders, entry)
+  const real = realOf(shownIn(ctx).desks, ctx.folders, entry)
   const kind = placeOf(ctx.folders, real)?.ref.kind
   if (kind !== "page" && kind !== "binder") return undefined
   return referableTarget(ctx.folders, { kind, id: real }) ? { choose: "book", of: { kind, id: real } } : undefined
@@ -335,7 +344,7 @@ function sourceOf(ctx: ScreenCommandContext, reference: string): OpenTo | undefi
   if (choosingIn(ctx)) return undefined
   const ref = referenceEntryOf(ctx.folders, reference)
   if (ref?.kind !== "reference" || !inSight(ctx.folders, ref.of.id)) return undefined
-  const target = openTargetOf(ctx.folders, { id: ref.of.id, kind: ref.of.kind, readable: true }, desksIn(ctx))
+  const target = openTargetOf(ctx.folders, { id: ref.of.id, kind: ref.of.kind, readable: true }, shownIn(ctx))
   return target === NOT_OPENED || target.to === "folder" ? undefined : target
 }
 
@@ -377,11 +386,17 @@ export const LIBRARY_FOLDER_NEW = kit.defineScreenCommand({
 
 // 新しいページを作る先のフォルダ: エントリを受け取ったら、それが書庫ホーム・フォルダ・ブック・ブックの外のバインダのとき、その中。
 // フォルダを受け取ったら（何も無い所のメニュー）、ボタンと同じ（holderForNewPage）
+// バックヤードの中（システムフォルダの下に映したブックとその中）には作らない
 const pageHolder = (ctx: ScreenCommandContext, named?: Named): string | undefined => {
-  if (named && "folder" in named) return holderForNewPage(ctx.folders, createdIn(ctx.folders, named.folder))
+  if (named && "folder" in named)
+    return inBackyard(ctx.folders, named.folder)
+      ? undefined
+      : holderForNewPage(ctx.folders, createdIn(ctx.folders, named.folder))
   const entry = entryOf(ctx, named)
   if (entry !== undefined && isDeskRow(entry)) return holderForNewPage(ctx.folders, createdIn(ctx.folders, entry))
-  return entry !== undefined && holderForNewPage(ctx.folders, entry) === entry ? entry : undefined
+  return entry !== undefined && !inBackyard(ctx.folders, entry) && holderForNewPage(ctx.folders, entry) === entry
+    ? entry
+    : undefined
 }
 
 // ページのタイプの一覧のメニューを、右クリックのメニューを開いた位置 pressed に開く（位置を受け取らなければ開かない。選んだタイプのページを作るダイアログは、メニューの行が開く）
@@ -590,7 +605,7 @@ function goTo(
 ): void {
   if (!row) return
   const now = ctx.pluginState(LIBRARY_UNFOLDED)
-  const next = arrivedAt(ctx.folders, row, now, desksIn(ctx))
+  const next = arrivedAt(ctx.folders, row, now, shownIn(ctx))
   if (next.folder !== openedIn(ctx)) a.updatePluginState(LIBRARY_FOLDER, () => next.folder)
   a.updatePluginState(LIBRARY_PICKED, () => (next.picked === undefined ? NO_STATE : next.picked))
   if (next.unfolded !== now) a.updatePluginState(LIBRARY_UNFOLDED, () => next.unfolded)
@@ -600,9 +615,9 @@ function goTo(
 // 呼ばれた場所の書庫の画面のツリー: 出ている行 rows と、今いる行の位置 i（出ていなければ -1）と、中を出しているフォルダ unfolded
 function treeAt(ctx: ScreenCommandContext) {
   const unfolded = ctx.pluginState(LIBRARY_UNFOLDED)
-  const desks = desksIn(ctx)
-  const rows = treeRowsOf(ctx.folders, unfolded, unreadableShownIn(ctx.catalog, ctx.settings), desks)
-  const at = treeCurrentOf(ctx.folders, openedIn(ctx), pickedIn(ctx), desks)
+  const shown = shownIn(ctx)
+  const rows = treeRowsOf(ctx.folders, unfolded, unreadableShownIn(ctx.catalog, ctx.settings), shown)
+  const at = treeCurrentOf(ctx.folders, openedIn(ctx), pickedIn(ctx), shown)
   return { rows, unfolded, i: rows.findIndex(r => r.id === at) }
 }
 
@@ -663,7 +678,7 @@ export const LIBRARY_PICK_MOVE = kit.defineScreenCommand({
   readsSubjects: workdesksReadsOf,
   title: "Pick the neighbour",
   run: (ctx, a, { to }: { to: PickTo }) => {
-    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), desksIn(ctx))
+    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), shownIn(ctx))
     const picked = pickedIn(ctx)
     const i = picked === undefined ? -1 : ids.indexOf(picked)
     const next = i < 0 ? ids[0] : ids[pickedAfter(to, i, ids.length, ctx.pluginState(LIBRARY_COLUMNS))]

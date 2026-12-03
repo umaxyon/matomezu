@@ -118,6 +118,62 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
     .toBe(true)
 })
 
+test("チケットカードの右クリックで、見ていない物（プロジェクトボード・そのストーリーのボード・ストーリーマップ）に替わり、戻るで前に見ていた物に戻る", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  const lane = project.lanes.find(l => l.kind === "lane")!.id
+  await addStory(page, project.id, "右クリック")
+  const story = (await storyNamed(page, "右クリック"))!
+  for (const [name, args] of [
+    ["右クリックの中", { story: story.id }],
+    ["右クリックの外", {}],
+  ] as const)
+    expect(
+      (
+        await aiPerform(page, {
+          action: "@matomezu/taskboard:ticket-add",
+          args: { project: project.id, name, lane, ...args },
+        })
+      ).ok,
+    ).toBe(true)
+
+  await board.getByRole("button", { name: "プロジェクトボード" }).click()
+  const inside = board.locator("[data-card]", { hasText: "右クリックの中" })
+  const outside = board.locator("[data-card]", { hasText: "右クリックの外" })
+  const menu = page.getByRole("menu")
+  const rows = menu.getByRole("menuitem")
+  const name = board.locator("[data-board-switch] [data-board-name]")
+  const storyName = `${project.storyPrefix}${String(story.number).padStart(2, "0")} 右クリック`
+
+  // ストーリーの無いチケットは、見ていない物のうちストーリーマップだけ
+  await outside.click({ button: "right" })
+  await expect(rows).toHaveText(["ストーリーマップの表示"])
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+
+  // ストーリーの中のチケットは、ストーリーのボードとストーリーマップ。押すとそのストーリーのボードへ（題の帯にストーリーの名前）
+  await inside.click({ button: "right" })
+  await expect(rows).toHaveText(["ストーリーのボード表示", "ストーリーマップの表示"])
+  await rows.filter({ hasText: "ストーリーのボード表示" }).click()
+  await expect(name).toHaveText(storyName)
+  await expect(outside).toHaveCount(0)
+
+  // ストーリーのボードでは、プロジェクトボードとストーリーマップ。押すとプロジェクトボードへ
+  await inside.click({ button: "right" })
+  await expect(rows).toHaveText(["プロジェクトボードの表示", "ストーリーマップの表示"])
+  await rows.filter({ hasText: "プロジェクトボードの表示" }).click()
+  await expect(name).toHaveText("プロジェクトボード")
+
+  // 見せる物の替えは履歴に積むので、戻るでストーリーのボード。ストーリーマップの行でストーリーの地図へ
+  await page.goBack()
+  await expect(name).toHaveText(storyName)
+  await inside.click({ button: "right" })
+  await rows.filter({ hasText: "ストーリーマップの表示" }).click()
+  await expect(name).toHaveText("ストーリーマップ")
+  await expect(inside).toHaveCount(0)
+})
+
 test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
   page,
 }) => {
@@ -154,10 +210,14 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   await toMap.click()
   await expect(current).toHaveText("ストーリーマップ")
 
-  // ストーリーのボード: （ストーリーの名前｜リンクのストーリーマップ）。プロジェクトボードへはストーリーの地図を通る
+  // ストーリーのボード: （リンクのプロジェクトボード｜ストーリーの名前｜リンクのストーリーマップ）
   await board.locator(`[data-story-card="${story.id}"]`).dblclick()
   await expect(current).toHaveText(storyName)
-  await expect(toProject).toHaveCount(0)
+  await expect(badge.locator(":scope > *")).toHaveText(["プロジェクトボード", storyName, "ストーリーマップ"])
+  await toProject.click()
+  await expect(current).toHaveText("プロジェクトボード")
+  await page.goBack()
+  await expect(current).toHaveText(storyName)
   await toMap.click()
   await expect(current).toHaveText("ストーリーマップ")
 })

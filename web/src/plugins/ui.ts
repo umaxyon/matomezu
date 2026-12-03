@@ -19,6 +19,7 @@ import { HTML_UI } from "./page-types/html/ui"
 import { IMAGE_UI } from "./page-types/image/ui"
 import { MARKDOWN_UI } from "./page-types/markdown/ui"
 import { QUESTION_UI } from "./page-types/question/ui"
+import { RELEASE_NOTES_UI } from "./page-types/release-notes/ui"
 import { SLIDE_PAGE_UI } from "./page-types/slide-page/ui"
 import { TREE_UI } from "./page-types/tree/ui"
 import { PAPER_UI } from "./paper/ui"
@@ -45,6 +46,7 @@ export const BUILTIN_UI = [
   QUESTION_UI,
   SLIDE_PAGE_UI,
   IMAGE_UI,
+  RELEASE_NOTES_UI,
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,
@@ -334,6 +336,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/slide:slide-delete",
     ],
     "@matomezu/list:row-context": ["@matomezu/list:list-edit-row", "-", "@matomezu/list:list-delete-row"],
+    "@matomezu/taskboard:ticket-context": [
+      "@matomezu/taskboard:project-board-show",
+      "@matomezu/taskboard:story-board-show",
+      "@matomezu/taskboard:story-map-show",
+    ],
     "@matomezu/line:line-context": ["@matomezu/line:line-edit", "-", "@matomezu/paper:paper-delete"],
   },
 })

@@ -80,7 +80,7 @@ func (h *Hub) Records() (map[string]map[string]json.RawMessage, map[string]map[s
 	return records, counters
 }
 
-// recordInputs は、対象の種類 needs.Subject のアクション 1 つが要るレコードと番号の表を、エンジンへ渡す in に足す: 宛先のレコードと、番号を振る種類 needs.Counted の番号の表
+// recordInputs は、対象の種類 needs.Subject のアクション 1 つが要る宛先のレコードを、エンジンへ渡す in に足す
 // （バルクのアクションごとに呼び、和を取る。アクションがほかに読むレコードは、エンジンが読み口から引く）（h.mu を持って呼ぶ）
 func (h *Hub) recordInputs(in *engine.Input, needs engine.ActionNeeds, on *engine.On) {
 	if needs.Subject == "" {
@@ -96,6 +96,14 @@ func (h *Hub) recordInputs(in *engine.Input, needs engine.ActionNeeds, on *engin
 			}
 			in.Records[needs.Subject][on.Record] = e.body
 		}
+	}
+}
+
+// counterInputs は、アクション 1 つが番号を受け取る種類 needs.Counted（レコードか書庫が対象のアクション）の番号の表を、エンジンへ渡す in に足す
+// （バルクのアクションごとに呼び、和を取る）（h.mu を持って呼ぶ）
+func (h *Hub) counterInputs(in *engine.Input, needs engine.ActionNeeds) {
+	if len(needs.Counted) == 0 {
+		return
 	}
 	if in.Counters == nil {
 		in.Counters = map[string]map[string]int64{}

@@ -65,11 +65,17 @@ func (e *Engine) CheckLibrary(folders []json.RawMessage, pages []string) (line s
 	return e.checkTree(string(b), string(ids)), nil
 }
 
-// SystemFolderTitles は、今の機能台帳のシステムフォルダの定義の id → AI に見せる名前（英語）
-func (e *Engine) SystemFolderTitles() (titles map[string]string, err error) {
+// SystemFolder は、システムフォルダの定義 1 つの、AI に見せる名前（英語）と、中に映すバックヤードの行の id（映さなければ空）
+type SystemFolder struct {
+	Title    string `json:"title"`
+	Backyard string `json:"backyard,omitempty"`
+}
+
+// SystemFolders は、今の機能台帳のシステムフォルダの定義の id → その名前と映すバックヤード
+func (e *Engine) SystemFolders() (folders map[string]SystemFolder, err error) {
 	defer e.lock(&err)()
-	err = json.Unmarshal([]byte(e.sysFolders()), &titles)
-	return titles, err
+	err = json.Unmarshal([]byte(e.sysFolders()), &folders)
+	return folders, err
 }
 
 // Moved は、読めない物のフォルダへ移した物 1 つ（id と、理由の warning の番号と、無いタイプ。タイプは W027 のときだけ）

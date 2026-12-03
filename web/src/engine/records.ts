@@ -253,9 +253,10 @@ export function actionNeedsOf(of: Assembled, action: string, args: string): stri
     const parsed = def.args.safeParse(parseOr(args))
     return parsed.success ? [...(def.readsBooks as (args: unknown) => readonly string[])(parsed.data)] : []
   })()
-  // 番号の表を渡す種類: 対象の種類と writes の種類のうち、番号を振る物
-  const counted =
-    subject === null ? [] : [subject, ...(def?.writes ?? [])].filter(s => of.catalog.core.subjects.get(s)?.numbered)
+  // 番号の表を渡す種類: 対象の種類と writes の種類のうち、番号を振る物（書庫が対象のアクションは writes の種類だけ）
+  const counted = [...(subject === null ? [] : [subject]), ...(def?.writes ?? [])].filter(
+    s => of.catalog.core.subjects.get(s)?.numbered,
+  )
   return JSON.stringify({
     subject,
     books,

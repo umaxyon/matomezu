@@ -17,7 +17,7 @@ const FOREST = "#356650" // 07 ツナギドリ
 const INDIGO = "#303d73" // 08 ホンフクロウ
 const RED = "#b42332" // 消す・失敗（鳥の色とは別）
 const CREAM = "#f6f3ed"
-const CREAM_LINE = "#e3dbd2"
+const CREAM_LINE = "#c7bcae"
 
 export const MATOMEZU_THEME = kit.defineTheme({
   id: "matomezu",

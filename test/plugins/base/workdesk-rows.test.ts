@@ -19,6 +19,7 @@ import {
   NOT_OPENED,
   openTargetOf,
 } from "../../../web/src/plugins/base/library/open-target"
+import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import {
   arrivedAt,
@@ -28,13 +29,7 @@ import {
   treeCurrentOf,
   treeRowsOf,
 } from "../../../web/src/plugins/base/library/tree"
-import {
-  deskBookRowId,
-  deskEntryRowId,
-  deskRowId,
-  NO_DESKS,
-  realOf,
-} from "../../../web/src/plugins/base/library/workdesk-rows"
+import { deskBookRowId, deskEntryRowId, deskRowId, realOf } from "../../../web/src/plugins/base/library/workdesk-rows"
 import type { Workdesk } from "../../../web/src/plugins/base/participant/workdesks"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, NAMING, worldTablesOf } from "../../support"
@@ -73,39 +68,42 @@ const desk = (room: string, book: string | undefined, title = room): Workdesk =>
   book,
 })
 // r1 と r2 は同じブック wb を今の作業にし、r3 はブックがまだ無い
+const shownWith = (desks: readonly Workdesk[]) => ({ ...NOTHING_SHOWN, desks })
 const DESKS = [desk("r1", "wb"), desk("r2", "wb"), desk("r3", undefined)]
 const folders = () => library().folders
 
 test("ワークルームのフォルダの下に作業机、その下にワーカーブック（まだ無ければ、中の無い行）、その下に中の物を、作業机ごとの id で出す", () => {
   const l = library()
-  expect(rowsIn(l, "wr", NAMING, DESKS).map(r => [r.id, r.title, r.desk?.bird])).toEqual([
+  expect(rowsIn(l, "wr", NAMING, shownWith(DESKS)).map(r => [r.id, r.title, r.desk?.bird])).toEqual([
     [deskRowId("r1"), "r1", "suzume"],
     [deskRowId("r2"), "r2", "suzume"],
     [deskRowId("r3"), "r3", "suzume"],
   ])
-  expect(rowsIn(l, deskRowId("r1"), NAMING, DESKS)).toMatchObject([
+  expect(rowsIn(l, deskRowId("r1"), NAMING, shownWith(DESKS))).toMatchObject([
     { id: deskBookRowId("r1"), kind: "book", title: "M-0133" },
   ])
-  expect(rowsIn(l, deskRowId("r3"), NAMING, DESKS)).toMatchObject([
+  expect(rowsIn(l, deskRowId("r3"), NAMING, shownWith(DESKS))).toMatchObject([
     { id: deskBookRowId("r3"), title: "r3 の机", readable: true, nothingIn: true },
   ])
   // 同じ実のブックでも、作業机ごとに別の id
-  expect(rowsIn(l, deskBookRowId("r1"), NAMING, DESKS).map(r => r.id)).toEqual([
+  expect(rowsIn(l, deskBookRowId("r1"), NAMING, shownWith(DESKS)).map(r => r.id)).toEqual([
     deskEntryRowId("r1", "p1"),
     deskEntryRowId("r1", "n1"),
   ])
-  expect(rowsIn(l, deskBookRowId("r2"), NAMING, DESKS).map(r => r.id)).toEqual([
+  expect(rowsIn(l, deskBookRowId("r2"), NAMING, shownWith(DESKS)).map(r => r.id)).toEqual([
     deskEntryRowId("r2", "p1"),
     deskEntryRowId("r2", "n1"),
   ])
-  expect(rowsIn(l, deskEntryRowId("r1", "n1"), NAMING, DESKS).map(r => r.id)).toEqual([deskEntryRowId("r1", "s1")])
+  expect(rowsIn(l, deskEntryRowId("r1", "n1"), NAMING, shownWith(DESKS)).map(r => r.id)).toEqual([
+    deskEntryRowId("r1", "s1"),
+  ])
   // 作業机が無ければ、ワークルームのフォルダは空
-  expect(rowsIn(l, "wr", NAMING, NO_DESKS)).toEqual([])
+  expect(rowsIn(l, "wr", NAMING, NOTHING_SHOWN)).toEqual([])
 })
 
 test("パンくずと開く先は、実の物で決める（ブックがまだ無いワーカーブック・無くなった作業机は開かない）", () => {
   const f = folders()
-  expect(pathTo(f, deskEntryRowId("r2", "s1"), DESKS)).toEqual([
+  expect(pathTo(f, deskEntryRowId("r2", "s1"), shownWith(DESKS))).toEqual([
     HOME_ID,
     "wr",
     deskRowId("r2"),
@@ -114,7 +112,7 @@ test("パンくずと開く先は、実の物で決める（ブックがまだ�
     deskEntryRowId("r2", "s1"),
   ])
   const open = (id: string, kind: "folder" | "book" | "page" | "binder") =>
-    openTargetOf(f, { id, kind, readable: true }, DESKS)
+    openTargetOf(f, { id, kind, readable: true }, shownWith(DESKS))
   expect(open(deskRowId("r1"), "folder")).toEqual({ to: "folder", folder: deskRowId("r1") })
   expect(open(deskBookRowId("r1"), "book")).toEqual({ to: "book", book: "wb" })
   expect(open(deskEntryRowId("r1", "p1"), "page")).toEqual({ to: "book", book: "wb", page: "p1" })
@@ -126,21 +124,23 @@ test("パンくずと開く先は、実の物で決める（ブックがまだ�
 
 test("古い行 id は、残っている一番近い上の行に戻す: 作業が変わったら作業机のワーカーブック、作業机が無くなったらワークルームのフォルダ", () => {
   const f = folders()
-  expect(openedFolderOf(f, deskEntryRowId("r1", "n1"), DESKS)).toBe(deskEntryRowId("r1", "n1"))
+  expect(openedFolderOf(f, deskEntryRowId("r1", "n1"), shownWith(DESKS))).toBe(deskEntryRowId("r1", "n1"))
   // r1 の作業が wc に変わった: n1 は今のワーカーブックの中に無い
   const changed = [desk("r1", "wc"), desk("r2", "wb")]
-  expect(openedFolderOf(f, deskEntryRowId("r1", "n1"), changed)).toBe(deskBookRowId("r1"))
-  expect(rowsIn(library(), deskBookRowId("r1"), NAMING, changed).map(r => r.id)).toEqual([deskEntryRowId("r1", "p3")])
+  expect(openedFolderOf(f, deskEntryRowId("r1", "n1"), shownWith(changed))).toBe(deskBookRowId("r1"))
+  expect(rowsIn(library(), deskBookRowId("r1"), NAMING, shownWith(changed)).map(r => r.id)).toEqual([
+    deskEntryRowId("r1", "p3"),
+  ])
   // ブックがまだ無いワーカーブックは開けないので、作業机
-  expect(openedFolderOf(f, deskBookRowId("r3"), DESKS)).toBe(deskRowId("r3"))
+  expect(openedFolderOf(f, deskBookRowId("r3"), shownWith(DESKS))).toBe(deskRowId("r3"))
   // 作業机が無くなった
-  expect(openedFolderOf(f, deskBookRowId("r9"), DESKS)).toBe("wr")
+  expect(openedFolderOf(f, deskBookRowId("r9"), shownWith(DESKS))).toBe("wr")
 })
 
 test("ツリーは中を出した作業机とその下を並べ、見せているフォルダは実の id で答える。行へ移ると、作業机までの道を開く", () => {
   const f = folders()
   const unfolded = [HOME_ID, "wr", deskRowId("r1"), deskBookRowId("r1")]
-  expect(treeRowsOf(f, unfolded, false, DESKS).map(r => [r.id, r.holds, r.unfolded])).toEqual([
+  expect(treeRowsOf(f, unfolded, false, shownWith(DESKS)).map(r => [r.id, r.holds, r.unfolded])).toEqual([
     [HOME_ID, true, true],
     ["wr", true, true],
     [deskRowId("r1"), true, true],
@@ -151,14 +151,16 @@ test("ツリーは中を出した作業机とその下を並べ、見せてい�
     [deskRowId("r3"), true, false],
     ["library-trash", true, "not-unfoldable"],
   ])
-  expect(shownFoldersOf(f, deskEntryRowId("r1", "n1"), unfolded, DESKS)).toEqual(["n1", HOME_ID, "wr", "wb"])
-  expect(treeCurrentOf(f, deskBookRowId("r1"), deskEntryRowId("r1", "p1"), DESKS)).toBe(deskEntryRowId("r1", "p1"))
-  expect(treeCurrentOf(f, deskBookRowId("r1"), deskEntryRowId("r1", "n1"), DESKS)).toBe(deskBookRowId("r1"))
+  expect(shownFoldersOf(f, deskEntryRowId("r1", "n1"), unfolded, shownWith(DESKS))).toEqual(["n1", HOME_ID, "wr", "wb"])
+  expect(treeCurrentOf(f, deskBookRowId("r1"), deskEntryRowId("r1", "p1"), shownWith(DESKS))).toBe(
+    deskEntryRowId("r1", "p1"),
+  )
+  expect(treeCurrentOf(f, deskBookRowId("r1"), deskEntryRowId("r1", "n1"), shownWith(DESKS))).toBe(deskBookRowId("r1"))
   const arrived = arrivedAt(
     f,
     { id: deskEntryRowId("r2", "s1"), holder: deskEntryRowId("r2", "n1"), holds: false },
     [HOME_ID],
-    DESKS,
+    shownWith(DESKS),
   )
   expect(arrived).toEqual({
     folder: deskEntryRowId("r2", "n1"),
@@ -193,11 +195,11 @@ test("作業机の下の行の id は書庫の表に当たらないので、掴�
 
 test("ワーカーブックの書庫の上の置き場所は、それを映している作業机（2 つあれば先頭）の下のブックの行。作業机に映っていないワーカーブックには無い", () => {
   const f = folders()
-  expect(entryPlaceOf(f, "wb", () => DESKS)).toEqual({
+  expect(entryPlaceOf(f, "wb", () => shownWith(DESKS))).toEqual({
     folder: deskRowId("r1"),
     picked: deskBookRowId("r1"),
     path: [HOME_ID, "wr", deskRowId("r1")],
   })
-  expect(entryPlaceOf(f, "wc", () => DESKS)).toBe(NO_LIBRARY_PLACE)
-  expect(entryPlaceOf(f, "wb", () => NO_DESKS)).toBe(NO_LIBRARY_PLACE)
+  expect(entryPlaceOf(f, "wc", () => shownWith(DESKS))).toBe(NO_LIBRARY_PLACE)
+  expect(entryPlaceOf(f, "wb", () => NOTHING_SHOWN)).toBe(NO_LIBRARY_PLACE)
 })

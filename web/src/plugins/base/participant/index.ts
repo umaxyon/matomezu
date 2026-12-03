@@ -87,7 +87,14 @@ export const PARTICIPANT = kit.defineSubject({
 export const JOINED_MESSAGE = kit.message("Joined matomezu. Workroom name: {name}")
 
 export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom } from "./activity"
-export { ADMIN_MARK, adminWorkroom, isAdminActor, isChosenAdminWorkroomIn, READS_ADMIN } from "./admin-mark"
+export {
+  ADMIN_MARK,
+  adminWorkroom,
+  adminWorkroomIn,
+  isAdminActor,
+  isChosenAdminWorkroomIn,
+  READS_ADMIN,
+} from "./admin-mark"
 export { myWorkdeskIn } from "./my-workdesk"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"

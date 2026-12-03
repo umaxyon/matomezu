@@ -1,6 +1,16 @@
 // タスクボードのプラグイン: プロジェクト（タスクボード 1 枚）・ストーリー・チケット・チケット履歴・カレントワークの対象の定義と、履歴の題の列挙、そのアクションと認可ステップ（閉じたプロジェクトを守る）、プロジェクト設定のダイアログ。
 import { defineBuiltin } from "../../plugin-api/builtin"
-import { CARD_VISIT, LANE_SORTS, MAXIMIZED, PROJECT_ORDER, SHOWN_BOARD, SHOWN_PROJECTS } from "./board"
+import {
+  CARD_VISIT,
+  LANE_SORTS,
+  MAXIMIZED,
+  PROJECT_BOARD_SHOW,
+  PROJECT_ORDER,
+  SHOWN_BOARD,
+  SHOWN_PROJECTS,
+  STORY_BOARD_SHOW,
+  STORY_MAP_SHOW,
+} from "./board"
 import { TICKET_COMPLETE } from "./completion"
 import {
   CURRENT_WORK,
@@ -14,6 +24,14 @@ import { kit } from "./kit"
 import { PROJECT, PROJECT_ADD, PROJECT_CLOSE, PROJECT_REOPEN, PROJECT_UPDATE } from "./project"
 import { LIST_OPEN } from "./project-list"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
+import {
+  FOLLOW_PROJECT_INFO,
+  NOTICE_RELEASE_NOTE,
+  PROJECT_INFO,
+  PROJECT_INFO_FOLDER,
+  RELEASE_NOTE_WRITE,
+  RELEASE_NOTE_WRITERS,
+} from "./release-notes"
 import {
   STORY,
   STORY_ADD,
@@ -63,9 +81,19 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_COMPLETE,
       TICKET_START,
       TICKET_LEAVE,
+      RELEASE_NOTE_WRITE,
     ],
-    permissions: [CLOSED_PROJECT],
-    followSteps: [FOLLOW_TICKETS, FOLLOW_PROJECT_LANES, NOTICE_OTHER_ASSIGNED],
+    commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
+    permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
+    followSteps: [
+      FOLLOW_TICKETS,
+      FOLLOW_PROJECT_LANES,
+      NOTICE_OTHER_ASSIGNED,
+      FOLLOW_PROJECT_INFO,
+      NOTICE_RELEASE_NOTE,
+    ],
+    backyards: [PROJECT_INFO],
+    systemFolders: [PROJECT_INFO_FOLDER],
     dialogs: [PROJECT_SETTINGS_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
@@ -111,6 +139,12 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-complete": typeof TICKET_COMPLETE
     "@matomezu/taskboard:ticket-start": typeof TICKET_START
     "@matomezu/taskboard:ticket-leave": typeof TICKET_LEAVE
+    "@matomezu/taskboard:release-note-write": typeof RELEASE_NOTE_WRITE
+  }
+  interface CommandTable {
+    "@matomezu/taskboard:project-board-show": typeof PROJECT_BOARD_SHOW
+    "@matomezu/taskboard:story-board-show": typeof STORY_BOARD_SHOW
+    "@matomezu/taskboard:story-map-show": typeof STORY_MAP_SHOW
   }
   interface UserSettingTable {
     "@matomezu/taskboard:project-order": typeof PROJECT_ORDER
@@ -130,6 +164,13 @@ declare module "../../core/catalog" {
   }
   interface PermissionTable {
     "@matomezu/taskboard:closed-project": typeof CLOSED_PROJECT
+    "@matomezu/taskboard:release-note-writers": typeof RELEASE_NOTE_WRITERS
+  }
+  interface SystemFolderTable {
+    "@matomezu/taskboard:project-info": typeof PROJECT_INFO_FOLDER
+  }
+  interface BackyardTable {
+    "@matomezu/taskboard:project-info": typeof PROJECT_INFO
   }
   interface DialogTable {
     "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_DIALOG

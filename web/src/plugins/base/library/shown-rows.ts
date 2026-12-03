@@ -1,0 +1,66 @@
+// 書庫の画面がフォルダの下に映す物: ワークルームのフォルダの下の作業机（workdesk-rows.ts。行の id は作業机ごとに作る）と、
+// システムフォルダの下に映すバックヤードの中のブック（shown-under.ts。行は実の id のまま）。
+// 映したブックとその中の物は、画面の上ではそのシステムフォルダの下に在るとして、パンくず・ツリー・開いている所を出す（shownOver）
+import type { CoreCatalog } from "../../../core/core-catalog"
+import type { Folder, Folders } from "../../../core/folders"
+import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
+import type { Workdesk } from "../participant/workdesks"
+import { NO_SHOWN_BACKYARDS, type ShownBackyards, shownBackyardsOf } from "./shown-under"
+import { NO_DESKS } from "./workdesk-rows"
+
+// 書庫の画面がフォルダの下に映す物: 作業机 desks と、システムフォルダの印から映すバックヤードの印へ backyards
+export interface LibraryShown {
+  desks: readonly Workdesk[]
+  backyards: ShownBackyards
+}
+export const NOTHING_SHOWN: LibraryShown = { desks: NO_DESKS, backyards: NO_SHOWN_BACKYARDS }
+
+const shownKept = new WeakMap<readonly Workdesk[], WeakMap<ShownBackyards, LibraryShown>>()
+
+// 機能台帳 catalog の映すバックヤードと、作業机 desks（同じ desks と台帳なら同じ値）
+export function libraryShownOf(catalog: Pick<CoreCatalog, "backyards">, desks: readonly Workdesk[]): LibraryShown {
+  const backyards = shownBackyardsOf(catalog)
+  const byDesks = shownKept.get(desks) ?? new WeakMap<ShownBackyards, LibraryShown>()
+  shownKept.set(desks, byDesks)
+  const kept = byDesks.get(backyards)
+  if (kept) return kept
+  const made = { desks, backyards }
+  byDesks.set(backyards, made)
+  return made
+}
+
+// 作業机を映さず、バックヤードだけを映す物（書庫の検索など、作業机の下を出さない所）
+export const libraryShownWithoutDesks = (catalog: Pick<CoreCatalog, "backyards">): LibraryShown =>
+  libraryShownOf(catalog, NO_DESKS)
+
+// システムフォルダの行 row の下に映すバックヤードの印（映さなければ undefined）
+export const shownBackyardUnder = (shown: LibraryShown, row: Folder | undefined): string | undefined => {
+  const mark = systemFolderOf(row)
+  return mark === undefined ? undefined : shown.backyards.get(mark)
+}
+
+// バックヤードの印 backyard を映しているシステムフォルダの行（映していない・行が無ければ undefined）
+function folderShowing(folders: Folders, shown: LibraryShown, backyard: string): Folder | undefined {
+  for (const [mark, yard] of shown.backyards)
+    if (yard === backyard) return Object.values(folders).find(f => systemFolderOf(f) === mark)
+  return undefined
+}
+
+// 画面の上で、エントリ entry を入れているフォルダ（近い順）: foldersOver のうち、映しているバックヤードを、それを映すシステムフォルダとその上に置き換えた物。
+// 映していないバックヤードの中の物は foldersOver のまま
+export function shownOver(folders: Folders, entry: string, shown: LibraryShown): Folder[] {
+  const over = foldersOver(folders, entry)
+  if (shown.backyards.size === 0) return over
+  const at = over.findIndex(f => f.folderRole === "backyard")
+  const yard = over[at]
+  if (yard?.folderRole !== "backyard") return over
+  const folder = folderShowing(folders, shown, yard.backyard)
+  return folder === undefined ? over : [...over.slice(0, at), folder, ...foldersOver(folders, folder.id)]
+}
+
+// エントリ entry が、画面の上で映しているバックヤードの中の物か（映していないバックヤードの中の物は false）
+export const inShownBackyard = (folders: Folders, entry: string, shown: LibraryShown): boolean => {
+  if (shown.backyards.size === 0) return false
+  const yard = foldersOver(folders, entry).find(f => f.folderRole === "backyard")
+  return yard?.folderRole === "backyard" && folderShowing(folders, shown, yard.backyard) !== undefined
+}
