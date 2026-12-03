@@ -26,7 +26,7 @@ export {
   REFERENCE_OPEN,
   REFERENCE_SOURCE,
 } from "./commands"
-export { CANNOT_WRITE, type NewPageArgs, type NewPageResult, PAGE_ADD, pageAddedTo } from "./page-add"
+export { CANNOT_WRITE, type NewPageArgs, type NewPageResult, type NotWritten, PAGE_ADD, pageAddedTo } from "./page-add"
 export { PAGE_DUPLICATE } from "./page-duplicate"
 export { type PageFieldsWay, pageFieldsWay } from "./page-fields"
 export { PAGE_MOVE } from "./page-move"

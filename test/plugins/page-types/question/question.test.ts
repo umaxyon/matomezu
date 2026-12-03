@@ -242,11 +242,12 @@ test("クエスチョンのページは page-add では AI も作れず（作る
     { book: asked.book },
   )
   expect(added.ok).toBe(false)
-  // ページを作るほかのアクション（ワーカーブック・ブックの最初のページ）も、page-add をアクションデリゲートで行うので作れない
+  // ページを作るほかのアクション（ワーカーブック・ブックの最初のページ）も、page-add をアクションデリゲートで行うので作れず、AI にそう言う
   const page = { type: QUESTION, title: "問い", fields: { question: "?" }, into: { newBinder: "相談" } }
-  expect(act(ai, "@matomezu/base:worker-page-add", page).ok).toBe(false)
-  expect(act(ai, "@matomezu/base:book-create", { title: "ブック", into: HOME_ID, page }).ok).toBe(false)
-  expect(act(ai, "@matomezu/base:page-create", { folder: asked.book, ...page }).ok).toBe(false)
+  const notAllowed = { ok: false, detail: expect.stringContaining("page-add is not allowed here") }
+  expect(act(ai, "@matomezu/base:worker-page-add", page)).toMatchObject(notAllowed)
+  expect(act(ai, "@matomezu/base:book-create", { title: "ブック", into: HOME_ID, page })).toMatchObject(notAllowed)
+  expect(act(ai, "@matomezu/base:page-create", { folder: asked.book, ...page })).toMatchObject(notAllowed)
   // ブックの外（書庫ホームの直下）には、ページのタイプだけで問うて作らない
   const outside = { type: QUESTION, title: "問い", fields: { question: "?" }, into: { newBinder: "相談" } }
   expect(act(USER, "@matomezu/base:page-create", { folder: HOME_ID, ...outside })).toMatchObject({ ok: false })

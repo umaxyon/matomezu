@@ -5,6 +5,7 @@
 
 import { z } from "zod"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
+import type { Declined } from "../../../core/def/action"
 import type { Page } from "../../../core/schema/book"
 
 export type FieldsOf = "add" | "update"
@@ -48,23 +49,37 @@ function fieldsArgsOf(catalog: CoreCatalog, type: string, of: FieldsOf): z.ZodOb
   return (typeof args === "function" ? args(catalog) : args) ?? defaultArgs(catalog, type)
 }
 
-// 渡したフィールド fields を受けて書いたページと、受け方の返した結果（形に合わない・フィールドの無いタイプ・受け方が断れば null）
+// 渡したフィールド fields を受けて書いたページと、受け方の返した結果（形に合わない・フィールドの無いタイプ・受け方が断れば、どれかを添えた断り）
 export function writeFields<P extends Page>(
   catalog: CoreCatalog,
   page: P,
   fields: Readonly<Record<string, unknown>> | undefined,
   of: FieldsOf,
   makeId: () => string,
-): { page: P; result?: unknown } | null {
+): { page: P; result?: unknown } | Declined {
   if (fields === undefined) return { page }
-  const parsed = fieldsArgsOf(catalog, page.type, of)?.safeParse(fields)
-  if (!parsed?.success) return null
+  const args = fieldsArgsOf(catalog, page.type, of)
+  if (!args) return { declined: `fields: ${page.type} pages have no fields` }
+  const parsed = args.safeParse(fields)
+  if (!parsed.success) return fieldsDeclined(parsed.error.issues)
   const way = wayOf(catalog, page.type, of)
   if (!way) return { page: { ...page, ...parsed.data } }
   const written = way.write(page as Readonly<Record<string, unknown>>, parsed.data, makeId)
   const own = pageType(catalog, page.type).fields ?? {}
-  if (!written || !Object.keys(written.fields).every(k => k in own)) return null
+  if (!written || !Object.keys(written.fields).every(k => k in own))
+    return { declined: `fields: the ${page.type} page type did not take them` }
   return { page: { ...page, ...written.fields }, result: written.result }
+}
+
+// フィールドの形に合わなかった所 issues の、AI への断り
+function fieldsDeclined(issues: readonly z.core.$ZodIssue[]): Declined {
+  const reasons = issues.map(issue => {
+    const at = ["fields", ...issue.path.map(String)].join(".")
+    return issue.code === "unrecognized_keys"
+      ? `${at} does not take ${issue.keys.join(", ")}`
+      : `${at}: ${issue.message}`
+  })
+  return { declined: reasons.join("; ") }
 }
 
 // AI に見せる fields の形: フィールドを足したタイプごとの、作るとき・直すときに受ける形のどれか（説明にタイプの id）

@@ -300,12 +300,12 @@ describe("アクションの入口", () => {
     })
     expect(
       actions.perform("@matomezu/base:page-add", { type: "@matomezu/drawing:drawing", title: "" }, { book: "b1" }),
-    ).toEqual({
+    ).toMatchObject({
       ok: false,
       reason: "bad-args",
     })
     // ページのタイプで決まるアクションも、引数の形が違えば bad-args（所が出せないので、タイプでは断らない）、宛先のページが無ければ no-page
-    expect(untyped(actions).perform("@matomezu/line:line-connect", { from: 1 }, { page: "n2" })).toEqual({
+    expect(untyped(actions).perform("@matomezu/line:line-connect", { from: 1 }, { page: "n2" })).toMatchObject({
       ok: false,
       reason: "bad-args",
     })

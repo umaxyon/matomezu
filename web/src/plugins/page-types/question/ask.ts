@@ -5,7 +5,6 @@ import { z } from "zod"
 import { findPage, NO_PAGE, NO_WORKROOM, type Point, putPage, type Rect, workroomOfActor } from "../../../plugin-api"
 import {
   CANNOT_WRITE,
-  type NewPageResult,
   pageAddedTo,
   SCRAP_AREA_AI,
   type Scrap,
@@ -64,8 +63,7 @@ export const QUESTION_ASK = kit.defineAction({
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
-    let declined: string | null = null // 問いの図を断るときの、AI への断りの文（範囲が元のページからはみ出したとき・図が大きすぎるとき）
-    const done = withWorkerBook(library, room, ctx, book => {
+    const done = withWorkerBook<{ binder: string; pages: string[] }>(library, room, ctx, book => {
       let next = book
       let binder: string | undefined
       const pages: string[] = []
@@ -76,21 +74,18 @@ export const QUESTION_ASK = kit.defineAction({
           ...(q.choices ? { choices: q.choices } : {}),
           ...(q.snippets ? { snippets: q.snippets } : {}),
         }
-        const made: { book: typeof next; result: NewPageResult } | typeof CANNOT_WRITE = pageAddedTo(
-          ctx.catalog,
-          next,
-          { type: QUESTION.id, title: q.title, fields, into },
-          ctx,
-        )
-        if (made === CANNOT_WRITE) return CANNOT_WRITE
+        const made = pageAddedTo(ctx.catalog, next, { type: QUESTION.id, title: q.title, fields, into }, ctx)
+        if ("declined" in made) return made
         next = made.book
         binder ??= made.result.binder
         pages.push(made.result.page)
         if (q.scrap) {
           const source = findPage(next, q.scrap.page)
-          declined = source === NO_PAGE ? null : areaOutside(scrapAreaRange(ctx.catalog, source.page), q.scrap.area)
-          declined ??= figureTooLarge({ area: q.scrap.area, scale: q.scrap.scale ?? 1 })
-          if (declined !== null) return CANNOT_WRITE
+          // 範囲が元のページからはみ出したとき・図が大きすぎるときは、そう言って断る
+          const declined =
+            (source === NO_PAGE ? null : areaOutside(scrapAreaRange(ctx.catalog, source.page), q.scrap.area)) ??
+            figureTooLarge({ area: q.scrap.area, scale: q.scrap.scale ?? 1 })
+          if (declined !== null) return { declined }
           const found = findPage(next, made.result.page)
           if (found === NO_PAGE) return CANNOT_WRITE
           const props = { page: q.scrap.page, area: q.scrap.area, scale: q.scrap.scale ?? 1 }
@@ -99,8 +94,8 @@ export const QUESTION_ASK = kit.defineAction({
       }
       return binder === undefined ? CANNOT_WRITE : { book: next, result: { binder, pages } }
     })
-    if (declined !== null) return { declined }
     if (done === CANNOT_WRITE) return null
+    if ("declined" in done) return done
     return { next: done.next, result: { book: done.book, ...done.result } }
   },
 })
