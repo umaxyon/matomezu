@@ -17,3 +17,10 @@
   font: inherit;
   padding: 0 0.5em;
 }
+
+/* プラグインの行の、［配置で見る］［アンインストール］を並べる 1 行 */
+.buttons {
+  display: flex;
+  gap: 0.5em;
+  margin-top: 2px;
+}

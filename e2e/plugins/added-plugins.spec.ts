@@ -8,7 +8,7 @@ import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
 import { openNewBookDialog } from "../helpers/new-book"
 import { items } from "../helpers/paper"
-import { enablePlugins } from "../helpers/settings"
+import { enablePlugins, openSettings, settingsDialog } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
 import { bookScreenUrl, openFirstBook, urlPlace } from "../helpers/url"
@@ -49,8 +49,12 @@ const temps: string[] = []
 test.afterEach(async ({ context }) => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
   const { plugins } = await (await context.request.get("/api/data")).json()
-  for (const { id } of plugins as { id: string }[])
-    if (id !== "ex2") await context.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id } })
+  for (const { id, installed } of plugins as { id: string; installed?: boolean }[])
+    if (id !== "ex2")
+      await context.request.post(installed ? "/api/plugins/uninstall" : "/api/plugins/remove", {
+        headers: aiAuth(),
+        data: { id },
+      })
 })
 
 test("常駐が結んだ追加プラグインを画面に渡し、画面はその見た目の JS を読む", async ({ page }) => {
@@ -482,4 +486,35 @@ test("ex12 のスクリーンアレンジメントに替えると、スクリー
   await page.reload()
   await expect(page.locator("[data-ex12-row]")).toHaveCount(3)
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
+})
+
+test("入れた追加プラグインは、設定の行の［アンインストール］で、確かめてから外せる（押してもスイッチは変わらない）", async ({
+  page,
+}) => {
+  const installed = await page.request.post("/api/plugins/install", {
+    headers: aiAuth(),
+    data: { dir: resolve("test/added-plugins/ex3") },
+  })
+  expect(await installed.json()).toEqual({ ok: true, id: "ex3" })
+  await openFirstBook(page)
+  await enablePlugins(page, "ex3")
+  await openSettings(page)
+  const dialog = settingsDialog(page)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
+  const panel = dialog.getByRole("tabpanel", { name: "プラグイン" })
+  // リンクした ex2 の行には出さない
+  await expect(panel.getByRole("button", { name: "アンインストール" })).toHaveCount(1)
+  const box = panel.getByRole("checkbox", { name: "Example 3" })
+  await expect(box).toBeChecked()
+  await panel.getByRole("button", { name: "アンインストール" }).click()
+  const ask = page.getByRole("alertdialog", { name: "Example 3 をアンインストールしますか" })
+  await expect(ask).toContainText("ex3 v1.0.0")
+  await expect(ask).toContainText("画面を読み直します")
+  await ask.getByRole("button", { name: "やめる" }).click()
+  await expect(box).toBeChecked()
+  await page.evaluate(() => Object.assign(window, { notReloaded: true }))
+  await panel.getByRole("button", { name: "アンインストール" }).click()
+  await ask.getByRole("button", { name: "アンインストールする" }).click()
+  await page.waitForFunction(() => !("notReloaded" in window))
+  await expect.poll(async () => (await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })

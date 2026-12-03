@@ -185,6 +185,7 @@ export const ERRORS = {
   E425: "pageType {id}: annotations.texts names {field}, which is not a string field in its fields",
   E426: "this window has no server to uninstall plugins",
   E427: "the server could not uninstall the plugin {id}: {status}",
+  E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

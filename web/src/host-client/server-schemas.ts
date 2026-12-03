@@ -70,6 +70,9 @@ export const MOVED_IF_OFF_ANSWER = z.union([
   z.object({ ok: z.literal(false), reason: z.literal(BROKEN), stops: z.array(z.string()).optional() }),
 ])
 
+// POST api/screen-plugins/if-uninstalled の答え（if-off の答えと、消えるアノテーションの数）
+export const IF_UNINSTALLED_ANSWER = z.intersection(MOVED_IF_OFF_ANSWER, z.object({ annotations: z.number().int() }))
+
 export const NoticeSchema = z.object({
   moved: z.array(z.object({ code: z.enum(MOVED_CODES), type: z.string().optional(), count: z.number().int() })),
   returned: z.number().int(),
@@ -244,7 +247,7 @@ export const DataSchema = z.object({
   // 設定画面の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
   pluginProblems: z
     .object({
-      dropped: z.array(z.object({ id: z.string().optional(), folder: z.string() })),
+      dropped: z.array(z.object({ id: z.string().optional(), folder: z.string(), uninstall: z.string().optional() })),
       owners: z.record(z.string(), z.array(z.string())),
       warned: z.array(z.string()),
       // 依存先が足りないプラグインごとの、足りない依存先（常駐の plugin.Unmet）。古い常駐は送らない

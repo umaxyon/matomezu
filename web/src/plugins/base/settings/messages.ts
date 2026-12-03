@@ -92,6 +92,31 @@ export const SETTINGS_MESSAGES = defineMessages({
   Enable: { en: "Enable", ja: "有効にする" },
   "Do not enable": { en: "Cancel", ja: "やめる" },
   "Could not check what will move": { en: "Could not check what will move", ja: "移る物を確かめられませんでした" },
+  "Uninstall from a plugin row": { en: "Uninstall", ja: "アンインストール" },
+  "Uninstall {plugin}?": { en: "Uninstall {plugin}?", ja: "{plugin} をアンインストールしますか" },
+  "{count} pages move to the unreadable folder": {
+    en: "{count} pages move to the unreadable folder",
+    ja: "ページ {count} 枚が読めない物のフォルダへ移ります",
+  },
+  "{count} items move to the unreadable folder": {
+    en: "{count} items move to the unreadable folder",
+    ja: "{count} 個の物が読めない物のフォルダへ移ります",
+  },
+  "Install and enable it again and they go back where they were": {
+    en: "Install and enable it again and they go back where they were",
+    ja: "入れ直して有効にすると、元の場所へ戻ります",
+  },
+  "{count} marks of this plugin are removed and do not come back when it is installed again": {
+    en: "{count} marks of this plugin are removed and do not come back when it is installed again",
+    ja: "このプラグインの印 {count} 件は消え、入れ直しても戻りません",
+  },
+  "Uninstalling it reloads the screen": { en: "Uninstalling it reloads the screen", ja: "画面を読み直します" },
+  Uninstall: { en: "Uninstall", ja: "アンインストールする" },
+  "Do not uninstall": { en: "Cancel", ja: "やめる" },
+  "Could not uninstall. Ask the AI for the reason": {
+    en: "Could not uninstall. Ask the AI for the reason",
+    ja: "アンインストールできませんでした。理由は AI に聞いてください",
+  },
   Plugins: { en: "Plugins", ja: "プラグイン" },
   // 配置の設定カテゴリ（ArrangementPane.tsx）
   Arrangement: { en: "Arrangement", ja: "配置" },

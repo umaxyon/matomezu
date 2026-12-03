@@ -14,7 +14,7 @@ import type { UnreadableItem } from "../core/folders-unreadable"
 import type { History, HistoryStep, RowChange } from "../core/history"
 import type { Lang, Params } from "../core/i18n/i18n"
 import { type Books, splitTrash } from "../core/library"
-import type { IfOff, Purged, UnreadableNotice } from "../core/library-settle"
+import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Written } from "../core/patch"
 import type { Counters, Records } from "../core/records"
@@ -262,6 +262,9 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 入れた追加プラグイン id のアンインストールをホストに頼む（設定画面のプラグインの行から）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   uninstallPlugin(id: string): Promise<Uninstalled>
+  // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、ホストに書かずに数えてもらう（アンインストールの確かめ）。
+  // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
+  ifUninstalled(id: string): Promise<IfUninstalled>
   // ページ ids のそれぞれを使っている見える所のページを、ホストに引いてもらう（書庫の全部のページを見るため。core/page-users.ts）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   pageUsers(ids: readonly string[]): Promise<PageUsers>
@@ -499,8 +502,11 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     purge(id: string): Promise<Purged>
     movedIfOff(ids: readonly string[]): Promise<IfOff>
   }
-  // 入れた追加プラグインのアンインストールをホストに頼む口。無ければ、頼むと投げる（E426）
-  uninstallPlugin?: (id: string) => Promise<Uninstalled>
+  // 入れた追加プラグインのアンインストールと、その前の確かめをホストに頼む口。無ければ、頼むと投げる（E426）
+  uninstallHost?: {
+    uninstall(id: string): Promise<Uninstalled>
+    ifUninstalled(id: string): Promise<IfUninstalled>
+  }
   // ページを使っている所をホストに引いてもらう口。無ければ、頼むと投げる（E418）
   pageUsers?: (ids: readonly string[]) => Promise<PageUsers>
   setWindowTitle?: (title: string) => void // 窓のタイトルを替える。無ければ何もしない

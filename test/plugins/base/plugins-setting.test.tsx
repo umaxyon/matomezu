@@ -8,7 +8,9 @@ import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ENABLED_PLUGINS } from "../../../web/src/plugins/base/settings/enabled-plugins"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
+import type { Uninstalled } from "../../../web/src/store/host-state"
 import { pluginKit } from "../../../web/src/store/kit"
+import type { StoreOptions } from "../../../web/src/store/state"
 import { placeAdded } from "../../../web/src/ui/layout"
 import { definePluginUi } from "../../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
@@ -25,14 +27,19 @@ function enable(box: HTMLInputElement) {
   fireEvent.click(screen.getByRole("button", { name: "有効にする", hidden: true }))
 }
 
-// moved を移る物、stops を止まる物と答えるホストの口を持つ窓で、設定の「プラグイン」のタブを開く
-function openPlugins(moved: readonly MovedIfOff[] = [], stops: readonly string[] = []) {
+// moved を移る物、stops を止まる物と答えるホストの口（アンインストールの口は uninstallHost）を持つ窓で、設定の「プラグイン」のタブを開く
+function openPlugins(
+  moved: readonly MovedIfOff[] = [],
+  stops: readonly string[] = [],
+  uninstallHost?: StoreOptions["uninstallHost"],
+) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
     plugins: BUILTIN_UI,
     added: [EX],
     unreadableHost: { purge: async () => PURGED, movedIfOff: async () => ({ moved, stops }) },
+    ...(uninstallHost ? { uninstallHost } : {}),
   })
   render(
     <MatomezuProvider instance={store} layout={placeAdded(DEFAULT_LAYOUT, store.plugins)}>
@@ -150,4 +157,60 @@ test("足りない依存先の訳を、オンの行だけに出す", () => {
   expect(row()).toEqual(
     "@ex/frame⚠ 動いていません: 依存先の @ex/glue が入っていません⚠ 動いていません: 依存先の @ex/parts の版 v1.2.0 が ^2.0.0 に合いません",
   )
+})
+
+test("入れた物の行には状態に関わらず［アンインストール］を出し、止まる物・移る物・消える印・読み直すかを出して確かめ、断られたらトーストで知らせる", async () => {
+  const asked: string[] = []
+  let answer: Uninstalled = { state: "uninstalled" }
+  const { store, boxes } = openPlugins([], [], {
+    uninstall: async id => {
+      asked.push(id)
+      return answer
+    },
+    ifUninstalled: async () => ({
+      moved: [{ id: "p1", kind: "page", holder: "b1", code: "W027", type: "@ex/frame:flow" }],
+      stops: ["@ex/lane"],
+      annotations: 3,
+    }),
+  })
+  const panel = () => screen.getByRole("tabpanel", { name: "プラグイン" })
+  // リンクした物（installed に無い）には出さない
+  expect(within(panel()).queryByRole("button", { name: "アンインストール", hidden: true })).toBeNull()
+  const problems = {
+    dropped: [{ folder: "broken", uninstall: "broken" }, { folder: "linked" }],
+    owners: {},
+    warned: [],
+  }
+  act(() =>
+    store.setHostPlugins({
+      enabled: [],
+      versions: { "@ex/frame": "1.2.0" },
+      names: {},
+      installed: ["@ex/frame"],
+      problems,
+    }),
+  )
+  // 無効の入れた物と、立つときに外した入れた物に出す（外したリンクした物には出さない）
+  expect(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })).toHaveLength(2)
+  enable(boxes[0] as HTMLInputElement)
+  fireEvent.click(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })[0] as HTMLElement)
+  const ask = (await screen.findByText("@ex/frame をアンインストールしますか")).closest("dialog") as HTMLElement
+  for (const line of [
+    "@ex/frame v1.2.0",
+    "@ex/frame を使う次のプラグインも動かなくなります: @ex/lane",
+    "ページ 1 枚が読めない物のフォルダへ移ります",
+    "入れ直して有効にすると、元の場所へ戻ります",
+    "このプラグインの印 3 件は消え、入れ直しても戻りません",
+    "画面を読み直します",
+  ])
+    expect(within(ask).getByText(line)).toBeTruthy()
+  fireEvent.click(within(ask).getByRole("button", { name: "やめる", hidden: true }))
+  expect(asked).toEqual([])
+  // 立つときに外した入れた物は、アンインストールに渡す id で頼む。断られたらトースト
+  answer = { state: "refused", reason: "busy" }
+  fireEvent.click(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })[1] as HTMLElement)
+  await screen.findByText("broken をアンインストールしますか")
+  fireEvent.click(screen.getByRole("button", { name: "アンインストールする", hidden: true }))
+  await waitFor(() => expect(asked).toEqual(["broken"]))
+  expect(await screen.findByText("アンインストールできませんでした。理由は AI に聞いてください")).toBeTruthy()
 })

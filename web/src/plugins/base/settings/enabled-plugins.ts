@@ -62,21 +62,24 @@ export function rowProblemsOf(
 }
 
 // 立つときに読めずに外した追加プラグインの行 1 つ: 出す名前 name（名乗った id。無ければフォルダの名前）と、添えるフォルダの名前 folder
-// （id があって、同じ id の行がほかにあるときだけ。無ければ null）と、読めない物を数えるプラグインの id counted（同じ id の行が動いていれば、数はそちらの行に出すので null）
+// （id があって、同じ id の行がほかにあるときだけ。無ければ null）と、読めない物を数えるプラグインの id counted（同じ id の行が動いていれば、数はそちらの行に出すので null）と、
+// アンインストールに渡す id uninstall（保管庫フォルダに入れた物だけ。リンクした物は null）
 export interface DroppedRow {
   name: string
   folder: string | null
   counted: string | null
+  uninstall: string | null
 }
 
 // 外した追加プラグインの行（running は入れた追加プラグインの id。無効の物も）
 export function droppedRowsOf(problems: PluginProblems | undefined, running: readonly string[]): DroppedRow[] {
   const dropped = problems?.dropped ?? []
   return dropped.map(d => {
-    if (d.id === undefined) return { name: d.folder, folder: null, counted: null }
+    const uninstall = d.uninstall ?? null
+    if (d.id === undefined) return { name: d.folder, folder: null, counted: null, uninstall }
     const live = running.includes(d.id)
     const shared = live || dropped.filter(o => o.id === d.id).length > 1
-    return { name: d.id, folder: shared ? d.folder : null, counted: live ? null : d.id }
+    return { name: d.id, folder: shared ? d.folder : null, counted: live ? null : d.id, uninstall }
   })
 }
 
