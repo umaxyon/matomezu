@@ -6,12 +6,13 @@ import type { Actor } from "../core/actor"
 import type { NO_CONTROL_CENTER } from "../core/def/action"
 import { fail } from "../core/errors"
 import { uiMappingChangesOf } from "../core/settings"
+import type { MappingChanges } from "../core/ui-mapping-changes"
 import type { Warning } from "../core/warnings"
 import type { Actions } from "../store/actions"
 import type { Catalog } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
-import { addedPlaces, alwaysShownIds, withMappingChanges } from "./arrangement"
-import { type LayoutDef, STOPPED_SLOT, shownLayout } from "./layout"
+import { type AddedPlace, addedPlaces, alwaysShownIds, withMappingChanges, withOpeners } from "./arrangement"
+import { type LayoutDef, STOPPED_SLOT, shownLayout, skipAbsent } from "./layout"
 import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
@@ -21,7 +22,8 @@ export type { EnabledPlugin, HostRequest } from "../store/host-state"
 interface MatomezuContext {
   store: MatomezuInstance
   ui: UiCatalog
-  layout: LayoutDef // 組み込まれていないプラグインの物を除いた UI マッピング
+  layout: LayoutDef // 組み込まれていないプラグインの物を除き、利用者の UI マッピングの差分を重ねた UI マッピング
+  arrangement: Arrangement // 配置の画面が読む物
   warnings: readonly Warning[] // 画面の warning（UI マッピングを作るときに見つかった物と、UI マッピングで除いた物）
 }
 const Context = createContext<MatomezuContext | null>(null)
@@ -44,24 +46,24 @@ export function MatomezuProvider({
   const ui = useMemo(() => assembleUiOf(instance), [instance])
   // 利用者の UI マッピングの差分（配置）を重ねる。設定が変わればその場で重ね直す
   const settings = useStore(instance.state, s => s.settings)
-  const alwaysShown = useMemo(() => alwaysShownIds(instance.plugins, ui), [instance, ui])
-  const places = useMemo(() => addedPlaces(instance.added, ui), [instance, ui])
-  const arranged = useMemo(
-    () =>
-      withMappingChanges(
-        layout,
-        uiMappingChangesOf(instance.catalog.core, settings),
-        ui.arrangeable,
-        ui.widgets,
-        alwaysShown,
-        places,
-      ),
-    [layout, settings, ui, alwaysShown, places, instance.catalog.core],
+  const guarded = useMemo(
+    () => withOpeners(layout, ui.widgets, alwaysShownIds(instance.plugins, ui)),
+    [layout, instance, ui],
   )
+  const places = useMemo(() => addedPlaces(instance.added, ui), [instance, ui])
+  const changes = useMemo(() => uiMappingChangesOf(instance.catalog.core, settings), [instance, settings])
   const value = useMemo(() => {
+    const arranged = withMappingChanges(layout, changes, ui.arrangeable, guarded, places)
     const shown = shownLayout(arranged, instance.plugins, ui)
-    return { store: instance, ui, layout: shown.layout, warnings: [...warnings, ...shown.warnings] }
-  }, [instance, ui, arranged, warnings])
+    const placed = skipAbsent(layout, new Set(instance.plugins.map(p => p.id))).layout
+    return {
+      store: instance,
+      ui,
+      layout: shown.layout,
+      arrangement: { placed, changes, guarded, places },
+      warnings: [...warnings, ...shown.warnings],
+    }
+  }, [instance, ui, layout, changes, guarded, places, warnings])
   return (
     <Context.Provider value={value}>
       <StoppedViewsProvider instance={instance} ui={ui} layout={value.layout}>
@@ -150,4 +152,16 @@ export function useUiCatalog(): UiCatalog {
 
 export function useLayout(): LayoutDef {
   return useMatomezuContext().layout
+}
+
+// 配置の画面が読む物: 差分を重ねる前の UI マッピング placed（組み込まれていないプラグインの物は除く）、利用者の UI マッピングの差分 changes、
+// 隠させない物 guarded（withOpeners）、追加プラグインが置いてほしいと書いた所 places
+export interface Arrangement {
+  placed: LayoutDef
+  changes: MappingChanges
+  guarded: ReadonlySet<string>
+  places: ReadonlyMap<string, AddedPlace>
+}
+export function useArrangement(): Arrangement {
+  return useMatomezuContext().arrangement
 }

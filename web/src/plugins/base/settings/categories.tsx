@@ -6,11 +6,13 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
+import { ArrangementPane } from "./ArrangementPane"
 import { ENABLED_PLUGINS } from "./enabled-plugins"
 import { GeneralHead } from "./GeneralHead"
 import { KeysPane } from "./KeysPane"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
 import { UserSettings } from "./UserSettings"
+import { UI_MAPPING_CHANGES } from "./ui-mapping-changes"
 import { AVATAR, USER_NAME } from "./user-settings"
 
 // 設定カテゴリのウィジェット。settings は名指す利用者の設定の項目（「全体」に出さない）で、view を書かなければ UserSettings がそれを並べ、書けば view が中身を描く。
@@ -49,6 +51,14 @@ export const PLUGINS_CATEGORY = defineSettingsCategory({
   id: kit.name("settings-plugins"),
   title: kit.message("Plugins"),
   settings: [ENABLED_PLUGINS.id],
+})
+
+// 配置: 利用者が並べ替え・隠せるスロット・メニューと、項目を隠せる右クリックのメニュー（UI マッピングの差分）
+export const ARRANGEMENT_CATEGORY = defineSettingsCategory({
+  id: kit.name("settings-arrangement"),
+  title: kit.message("Arrangement"),
+  settings: [UI_MAPPING_CHANGES.id],
+  view: ArrangementPane,
 })
 
 export const KEYS_CATEGORY = defineSettingsCategory({

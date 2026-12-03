@@ -16,7 +16,6 @@ export const ARRANGED_MESSAGES = defineMessages({
   "Page tabs": { en: "Page tabs", ja: "ページタブ" },
   "Close button": { en: "Close button", ja: "閉じるボタン" },
   "Widen button": { en: "Widen button", ja: "広げるボタン" },
-  "Visitor chip": { en: "Visitor chip", ja: "ビジターの印" },
   "Tool switch": { en: "Tool switch", ja: "ツールの切り替え" },
   "Carried scrap": { en: "Carried scrap", ja: "運んでいるスクラップ" },
   "Undo and redo": { en: "Undo and redo", ja: "元に戻す・やり直す" },

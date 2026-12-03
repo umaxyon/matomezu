@@ -5,6 +5,7 @@ import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
 import { chooseRecipient, noteStand, noteText, openTell, pointOut, tellStand, writeNote } from "./helpers/note"
 import { addBox, items, settled } from "./helpers/paper"
+import { backToBook, openSettings, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
 import { storedRecordTable } from "./helpers/stored"
 import { switchTool } from "./helpers/tool-picker"
@@ -657,6 +658,54 @@ test("角のまとめた絵は、押しても Enter でも開き、離れて少�
   await expect(pointer).toHaveCount(0)
   await stacks.first().hover()
   await expect(bubble).toBeVisible()
+})
+
+test("設定画面の「配置」で、コーナーステータスを前へ・後ろへ入れ替えると、角の吹き出しの並びもその順になる（隠すチェックは無い）", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await openSettings(page)
+  await settingsDialog(page).getByRole("tab", { name: "配置" }).click()
+  const order = settingsDialog(page).getByRole("region", { name: "コーナーステータス" })
+  const names = order.getByRole("listitem")
+  await expect(names).toHaveCount(2)
+  await expect(names.nth(0)).toContainText("たたんだ伝言")
+  await expect(names.nth(1)).toContainText("既読の伝言")
+  await expect(order.getByRole("checkbox")).toHaveCount(0)
+  await expect(order.getByRole("button", { name: "たたんだ伝言を前へ" })).toBeDisabled()
+  await order.getByRole("button", { name: "既読の伝言を前へ" }).click()
+  await expect(names.nth(0)).toContainText("既読の伝言")
+  await settingsDialog(page).getByRole("button", { name: "閉じる", exact: true }).click()
+  await backToBook(page)
+
+  // 既読の伝言とたたんだ伝言を付けると、既読の伝言が先に並ぶ
+  await openFirstBook(page)
+  await expect
+    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
+    .toHaveProperty("stage")
+  const {
+    entry: { id: book },
+    page: shown,
+  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+    entry: { id: string }
+    page: string
+  }
+  await addBox(page, 200, 200, "並")
+  const box = items(page).filter({ hasText: "並" })
+  await writeNote(page, box, "読む")
+  const notes = (await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json()).annotations as {
+    id: string
+  }[]
+  for (const n of notes)
+    await aiPerform(page, { action: "@matomezu/base:note-read", args: { note: n.id }, on: { page: shown } }, ai)
+  await foldNote(page, box, "たたむ")
+  const stack = page.getByRole("button", { name: "角の 2 件を見る" })
+  await stack.hover()
+  const bubble = page.getByRole("group", { name: "角の物" })
+  await expect(bubble.getByRole("button").nth(0)).toHaveAttribute("data-read", "true")
+  await expect(bubble.getByRole("button").nth(1)).not.toHaveAttribute("data-read")
 })
 
 test.describe("2 枚のページのブック", () => {

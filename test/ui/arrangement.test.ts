@@ -3,9 +3,14 @@ import { BUILTIN } from "../../web/src/plugins"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import {
   type ArrangeableEntry,
+  type ArrangeSection,
   alwaysShownIds,
   arrangedOrder,
+  arrangementOf,
+  withDefault,
+  withHidden,
   withMappingChanges,
+  withMoved,
   withOpeners,
 } from "../../web/src/ui/arrangement"
 import { type AnyWidgetDef, type LayoutDef, menuCommands } from "../../web/src/ui/layout"
@@ -43,7 +48,6 @@ const arrangeable = new Map<string, ArrangeableEntry>([
   ["cm", { kind: "contextMenu", title: "CM" as never, plugin: "p", arrange: "hide" }],
   ["only", { kind: "slot", title: "O" as never, plugin: "p", arrange: "order" }],
 ])
-const noWidgets = new Map<string, AnyWidgetDef>()
 
 test("並べ替え・隠せるスロットとメニューは並べ替えて隠し、右クリックのメニューは隠すだけ。いつも出す物は隠さない。ほかのスロットへの差分と許していない事の差分は使わない", () => {
   const changed = withMappingChanges(
@@ -56,16 +60,15 @@ test("並べ替え・隠せるスロットとメニューは並べ替えて隠�
       only: { order: ["b", "a"], hidden: ["b"] },
     },
     arrangeable,
-    noWidgets,
     new Set(["a"]),
   )
   expect(changed.slots).toEqual({ s: ["c", "a"], fixed: ["a", "b"], only: ["b", "a"] } as never)
   expect(changed.menus).toEqual({ m: ["k4", "k1"] } as never)
   expect(changed.contextMenus).toEqual({ cm: ["k1", "-", "k4"] } as never)
   // either の組は、どれかのコマンドがいつも出す物なら隠さない
-  const either = withMappingChanges(layout, { m: { hidden: ["k2"] } }, arrangeable, noWidgets, new Set(["k3"]))
+  const either = withMappingChanges(layout, { m: { hidden: ["k2"] } }, arrangeable, new Set(["k3"]))
   expect(either.menus).toEqual({ m: ["k1", { either: ["k2", "k3"] }, "k4"] } as never)
-  expect(withMappingChanges(layout, {}, arrangeable, noWidgets, new Set())).toBe(layout)
+  expect(withMappingChanges(layout, {}, arrangeable, new Set())).toBe(layout)
 })
 
 test("いつも出す物を開く物（置いたスロットを開く・並べたメニューを開く）と、それを開く物も隠させない", () => {
@@ -92,7 +95,7 @@ test("ビルトインの UI マッピングで、隠せる物を全部隠して�
     }),
   )
   const shown = withOpeners(DEFAULT_LAYOUT, ui.widgets, alwaysShownIds(BUILTIN, ui))
-  const hidden = withMappingChanges(DEFAULT_LAYOUT, changes, ui.arrangeable, ui.widgets, shown)
+  const hidden = withMappingChanges(DEFAULT_LAYOUT, changes, ui.arrangeable, shown)
   const slots = hidden.slots as Record<string, readonly string[]>
   expect(slots["@matomezu/base:stage-bottom"]).toEqual([
     "@matomezu/base:book-name",
@@ -104,4 +107,23 @@ test("ビルトインの UI マッピングで、隠せる物を全部隠して�
   expect(slots["@matomezu/base:corner-statuses"]).toEqual(
     DEFAULT_LAYOUT.slots["@matomezu/base:corner-statuses"] as never,
   )
+})
+
+test("配置の画面の行は、差分の並びで並べ、隠した物も出す。1 つ動かす・隠す・既定に戻すとき、今のインスタンスに無い id は残す", () => {
+  const changes = { s: { order: ["gone", "c", "a"], hidden: ["b", "gone2"] } }
+  const sections = arrangementOf(layout, changes, arrangeable, new Map(), new Set(["a"]))
+  const s = sections.find(x => x.id === "s")
+  expect(s?.rows).toEqual([
+    { id: "c", hidden: false, guarded: false },
+    { id: "a", hidden: false, guarded: true },
+    { id: "b", hidden: true, guarded: false },
+  ])
+  expect(sections.find(x => x.id === "cm")?.rows.map(r => r.id)).toEqual(["k1", "k2", "k4"])
+  expect(sections.find(x => x.id === "m")?.rows.map(r => r.id)).toEqual(["k1", "k2", "k4"])
+  const section = s as ArrangeSection
+  expect(withMoved(changes, section, "b", -1).s).toEqual({ order: ["c", "b", "a", "gone"], hidden: ["b", "gone2"] })
+  expect(withMoved(changes, section, "c", -1)).toBe(changes)
+  expect(withHidden(changes, "s", "b", false).s).toEqual({ order: ["gone", "c", "a"], hidden: ["gone2"] })
+  expect(withHidden(changes, "s", "c", true).s?.hidden).toEqual(["b", "gone2", "c"])
+  expect(withDefault(changes, "s")).toEqual({})
 })
