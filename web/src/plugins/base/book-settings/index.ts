@@ -74,6 +74,20 @@ export function settingsPatchOf(catalog: CoreCatalog, type: string): z.ZodObject
   return defs.length > 0 ? settingsPatch(catalog, { pageType: type }, defs) : null
 }
 
+// タイプ type のページに渡した設定の項目 settings を、形で確かめた値（合わない・選んでいない項目があれば、どの項目かを添えた断り）
+export function parsedPageSettings(
+  catalog: CoreCatalog,
+  type: string,
+  settings: unknown,
+): { values: Readonly<Record<string, unknown>> } | Declined {
+  const patch = settingsPatchOf(catalog, type)
+  if (!patch) return { declined: `settings: ${type} pages have no settings` }
+  const parsed = patch.safeParse(settings)
+  return parsed.success
+    ? { values: parsed.data }
+    : settingsDeclined(parsed.error.issues, key => `settings.${key} is not a setting of ${type} pages`, "settings.")
+}
+
 // ステージエントリが持つ設定の項目（組 group の物）を変えるときに渡す形（項目が無ければ null）
 export function outermostSettingsPatch(catalog: CoreCatalog, group: SettingGroup = "general"): z.ZodObject | null {
   const defs = outermostSettingDefs(catalog, group)
@@ -168,10 +182,18 @@ export function withOutermostSettings<T extends object>(
 ): T | Declined {
   const parsed = (outermostSettingsPatch(catalog, group) ?? z.strictObject({})).safeParse(settings)
   if (parsed.success) return withSettings<T>(holder, settingsFromArgs(parsed.data))
-  const reasons = parsed.error.issues.map(issue =>
+  return settingsDeclined(
+    parsed.error.issues,
+    key => `${key} is not a setting this action changes${elsewhere(catalog, key, group)}`,
+  )
+}
+
+// 設定の項目の形に合わなかった所 issues の、AI への断り。知らない項目の文は unknown が作り、ほかは位置（前に at を付ける）と zod の文
+function settingsDeclined(issues: readonly z.core.$ZodIssue[], unknown: (key: string) => string, at = ""): Declined {
+  const reasons = issues.map(issue =>
     issue.code === "unrecognized_keys"
-      ? issue.keys.map(key => `${key} is not a setting this action changes${elsewhere(catalog, key, group)}`).join("; ")
-      : `${issue.path.map(String).join(".")}: ${issue.message}`,
+      ? issue.keys.map(unknown).join("; ")
+      : `${at}${issue.path.map(String).join(".")}: ${issue.message}`,
   )
   return { declined: reasons.join("; ") }
 }

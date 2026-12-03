@@ -53,9 +53,48 @@ test("a ticket's brief for the AI starts with its number as the board shows it: 
     updatedAt: "2026-01-01T00:00:00.000Z",
   })
   const withProject = (project: unknown) => ({ catalog: CORE_CATALOG, record: () => project })
-  expect(TICKET.aiBrief?.(ticket, withProject({ prefix: "M-" }))).toBe("M-0012 n [todo]")
-  expect(TICKET.aiBrief?.(ticket, withProject({ prefix: "" }))).toBe("0012 n [todo]")
+  const lanes = [{ kind: "lane", id: "todo", name: "やる" }]
+  expect(TICKET.aiBrief?.(ticket, withProject({ prefix: "M-", lanes, tags: [] }))).toBe("M-0012 n [やる]")
+  expect(TICKET.aiBrief?.(ticket, withProject({ prefix: "", lanes, tags: [] }))).toBe("0012 n [やる]")
   expect(TICKET.aiBrief?.(ticket, withProject("none"))).toBe("0012 n [todo]")
+})
+
+test("a ticket's brief for the AI shows its lane's and tags' names: unsorted for no lane, the id for a lane named unsorted, the tags in the project's order without removed ones", () => {
+  const ticket = TICKET.record.parse({
+    id: "t1",
+    project: "p1",
+    number: 12,
+    name: "n",
+    body: "",
+    lane: "l1",
+    tags: ["g2", "gone", "g1"],
+    priority: "medium",
+    volume: "none",
+    assignees: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    createdBy: { kind: "user" },
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  })
+  const withLanes = (lanes: unknown) => ({
+    catalog: CORE_CATALOG,
+    record: () => ({
+      prefix: "M-",
+      lanes,
+      tags: [
+        { id: "g1", name: "設計" },
+        { id: "g2", name: "急ぎ" },
+      ],
+    }),
+  })
+  expect(TICKET.aiBrief?.(ticket, withLanes([{ kind: "lane", id: "l1", name: "作業中" }]))).toBe(
+    "M-0012 n [作業中, 設計, 急ぎ]",
+  )
+  expect(TICKET.aiBrief?.(ticket, withLanes([{ kind: "unsorted", shown: true }]))).toBe(
+    "M-0012 n [unsorted, 設計, 急ぎ]",
+  )
+  expect(TICKET.aiBrief?.(ticket, withLanes([{ kind: "lane", id: "l1", name: "unsorted" }]))).toBe(
+    "M-0012 n [l1, 設計, 急ぎ]",
+  )
 })
 
 test("チケットの作業のレコードの名前: 短く呼ぶ名前はプレフィクスを付けた番号（プロジェクトが読めなければプレフィクス無し）、名前はチケットの名前", () => {

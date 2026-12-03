@@ -510,13 +510,13 @@ func TestActionsTakesIDsAndAsksForThoseEntries(t *testing.T) {
 	}
 }
 
-func TestABadArgsRefusalCarriesTheActionsArgsSchema(t *testing.T) {
-	api := &fakeAPI{answer: `{"ok":false,"reason":"bad-args"}`}
+// アクションの引数が合わない断りは、エンジンが書いた合わない所の文をそのまま返し、catalog を引き直さない
+func TestABadArgsRefusalCarriesTheEnginesDetail(t *testing.T) {
+	api := &fakeAPI{answer: `{"ok":false,"reason":"bad-args","detail":"item: Invalid input"}`}
 	got := talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"perform","arguments":{"action":"@matomezu/paper:item-place","args":{}}}}`)
 	r := got[0]["result"].(map[string]any)
-	text := r["content"].([]any)[0].(map[string]any)["text"].(string)
-	if r["isError"] != false || !strings.HasPrefix(text, "bad-args: the args do not fit the action\nthe args of @matomezu/paper:item-place (JSON Schema): ") {
-		t.Fatalf("call = %v", r)
+	if r["isError"] != false || textOf(got[0]) != "bad-args: item: Invalid input" || len(api.gets) != 0 {
+		t.Fatalf("call = %v, gets = %v", r, api.gets)
 	}
 }
 
@@ -590,11 +590,11 @@ func TestSearchAnswersOneLinePerMatch(t *testing.T) {
 	}
 }
 
-// MCP 公開ツールの引数は inputSchema で確かめ、合わなければ常駐を呼ばずに、合わない所と受ける名前、その MCP 公開ツールの inputSchema（description を外した物）を返す
+// MCP 公開ツールの引数は inputSchema で確かめ、合わなければ常駐を呼ばずに、合わない所と受ける名前を返す（inputSchema は添えない）
 func TestArgumentsThatDoNotFitTheToolAreRefusedWithoutCallingTheHost(t *testing.T) {
 	api := &fakeAPI{}
 	got := talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"actions","arguments":{"id":"x"}}}`)
-	want := "bad-args: actions does not take id (it takes ids)\nthe arguments of actions (JSON Schema): " + schemaText(actionsSchema)
+	want := "bad-args: actions does not take id (it takes ids)"
 	if r := got[0]["result"].(map[string]any); r["isError"] != false || textOf(got[0]) != want {
 		t.Fatalf("actions with id = %q", textOf(got[0]))
 	}

@@ -1,0 +1,68 @@
+// AI 書きのタイプ（pages/ai-written.ts）: AI でない者は、そのタイプのページを作れず、中身（タイプの fields）を変えられない。名前・設定を変える・写すはできる
+import { expect, test } from "bun:test"
+import { type Actor, USER } from "../../../web/src/core/actor"
+import type { CoreCatalog } from "../../../web/src/core/core-catalog"
+import { withChanges } from "../../../web/src/core/folders-changes"
+import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { AI_WRITTEN, isAiWritten } from "../../../web/src/plugins/base/pages"
+import { MARKDOWN, SLIDE, testBook, testPage } from "../../lineup"
+import { CORE_CATALOG, libraryWith } from "../../support"
+
+// マークダウンのタイプを AI 書きのタイプにした機能台帳
+const markdown = CORE_CATALOG.pageTypes.get(MARKDOWN)
+if (!markdown) throw new Error("no markdown")
+const CATALOG: CoreCatalog = {
+  ...CORE_CATALOG,
+  pageTypes: new Map(CORE_CATALOG.pageTypes).set(MARKDOWN, { ...markdown, aiWritten: true }),
+}
+const AI: Actor = { kind: "ai", workroom: { id: "r" } }
+
+function world() {
+  const library = libraryWith([testBook("b1", "B", [testPage(MARKDOWN, "m1", { title: "M", text: "# AI" })])])
+  let w: World = { ...library, settings: {}, annotations: {}, records: {}, counters: {} }
+  let n = 0
+  const act = (actor: Actor, action: string, args: unknown, on?: { book: string } | { page: string }) => {
+    const done = performIn(w, `@matomezu/base:${action}`, args, on, {
+      catalog: CATALOG,
+      controlCenter: BUILTIN_CONTROL_CENTER as never,
+      lang: "ja",
+      newId: () => `n${++n}`,
+      now: "2026-12-02T00:00:00.000Z",
+      today: "2026-12-02",
+      actor,
+    }) as PerformedIn
+    if (done.ok && done.changes) w = { ...w, ...withChanges(w, done.changes) }
+    return done
+  }
+  return { act }
+}
+
+const denied = { ok: false, reason: "denied", permission: AI_WRITTEN.id }
+
+test("AI でない者は AI 書きのタイプのページを作れない（ブックにも書庫にも）。AI は作れる", () => {
+  const { act } = world()
+  expect(act(USER, "page-add", { type: MARKDOWN, title: "足す" }, { book: "b1" })).toMatchObject(denied)
+  expect(act(USER, "page-create", { type: MARKDOWN, title: "外", folder: "library-home" })).toMatchObject(denied)
+  expect(act(AI, "page-add", { type: MARKDOWN, title: "足す" }, { book: "b1" }).ok).toBe(true)
+})
+
+test("AI でない者は中身を変えられない。名前・紙の色・写すはできる。AI は中身を変えられる", () => {
+  const { act } = world()
+  expect(act(USER, "page-update", { fields: { text: "利用者" } }, { page: "m1" })).toMatchObject(denied)
+  expect(act(USER, "page-update", { title: "改名" }, { page: "m1" }).ok).toBe(true)
+  expect(
+    act(USER, "page-update", { settings: { "@matomezu/base:page-paper-color": "#ffeedd" } }, { page: "m1" }).ok,
+  ).toBe(true)
+  expect(act(USER, "page-duplicate", { page: "m1" }, { book: "b1" }).ok).toBe(true)
+  expect(act(AI, "page-update", { fields: { text: "AI" } }, { page: "m1" }).ok).toBe(true)
+})
+
+test("答えの形を書いたタイプは、aiWritten を書かなくても AI 書きのタイプ", () => {
+  const slide = CORE_CATALOG.pageTypes.get(SLIDE)
+  if (!slide) throw new Error("no slide")
+  const withAnswer = { pageTypes: new Map([[SLIDE, { ...slide, answer: { schema: {} as never } }]]) }
+  expect(isAiWritten(withAnswer, SLIDE)).toBe(true)
+  expect(isAiWritten(CATALOG, MARKDOWN)).toBe(true)
+  expect(isAiWritten(CORE_CATALOG, MARKDOWN)).toBe(false)
+})

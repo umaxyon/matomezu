@@ -17,16 +17,18 @@ import {
   withSettings,
 } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
+import type { Declined } from "../../../core/def/action"
 import { GROW_CHOICES, ORIENTATIONS } from "../../../core/def/paper"
 import { freeTitle } from "../../../core/entry-titles"
 import { translate } from "../../../core/i18n/i18n"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
-import { settingsArgs, settingsFromArgs, settingsPatchOf, settleBook } from "../book-settings"
+import { parsedPageSettings, settingsArgs, settingsFromArgs, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { growsValue } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
 import { addPage, type NewPage, type NewPageInto } from "../utils/lineup"
+import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
 import { fieldsArgs, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
 import { canChoose, defaultPaper, paperChoices } from "./pages"
@@ -64,32 +66,39 @@ export interface NewPageResult {
 export const untitledAmong = (catalog: CoreCatalog, lang: string, taken: readonly string[]): string =>
   freeTitle(translate(catalog.messages, lang as never, kit.message("Untitled")), taken)
 
-// ブック book に、引数 args のページを足したブックと、足したページの id（と、フィールドの受け方の返した結果・新しく作ったバインダの id）。足せなければ null
+// ブック book に、引数 args のページを足したブックと、足したページの id（と、フィールドの受け方の返した結果・新しく作ったバインダの id）。足せなければ、わけを添えた断り
 export function withNewPage<B extends StageLineup>(
   catalog: CoreCatalog,
   book: B,
   args: NewPageArgs,
   ctx: { lang: string; newId: () => string },
-): { book: B; result: NewPageResult } | null {
+): { book: B; result: NewPageResult } | Declined {
   const type = catalog.pageTypes.get(args.type)
-  if (!type) return null
+  if (!type) return { declined: `type: there is no page type ${args.type} (pageTypes in actions)` }
   // 入れる所: まとまるタイプは into が要り、まとまらないタイプは into を書けない
-  if ((type.grouping === "binder") !== (args.into !== undefined)) return null
+  if (type.grouping === "binder" && args.into === undefined)
+    return { declined: `into: ${type.id} pages go in a binder, so into is needed` }
+  if (type.grouping !== "binder" && args.into !== undefined)
+    return { declined: `into: ${type.id} pages do not go in a binder, so into is not taken` }
   const binder = args.into && "binder" in args.into ? findBinder(book, args.into.binder) : NO_BINDER
-  if (args.into && "binder" in args.into && (binder === NO_BINDER || binder.pageType !== type.id)) return null
+  if (args.into && "binder" in args.into && binder === NO_BINDER)
+    return { declined: `into.binder: there is no binder ${args.into.binder} here` }
+  if (binder !== NO_BINDER && binder.pageType !== type.id)
+    return { declined: `into.binder: binder ${binder.id} holds ${binder.pageType} pages, not ${type.id} pages` }
   const size = binder !== NO_BINDER ? pagesIn(book, binder.id).length : args.into ? 0 : lineupOf(book).length
   const at = args.into && "newBinder" in args.into ? undefined : args.index
-  if (at !== undefined && at > size) return null
+  if (at !== undefined && at > size) return { declined: `index: past the end (at most ${size})` }
   if (args.into && "newBinder" in args.into && args.index !== undefined && args.index > lineupOf(book).length)
-    return null
+    return { declined: `index: past the end (at most ${lineupOf(book).length})` }
   const place = binder !== NO_BINDER ? { binder: binder.id } : args.into ? "new-binder" : "lineup"
   const fallback = defaultPaper(catalog, book, type.id, place)
   const choice = { paper: args.paper ?? fallback.paper, orientation: args.orientation ?? fallback.orientation }
-  if (!canChoose(paperChoices(catalog, book, type.id, place), choice)) return null
+  const choices = paperChoices(catalog, book, type.id, place)
+  if (!canChoose(choices, choice)) return paperDeclined(choice, choices)
   const grows = growsValue(catalog, type.id, args.grows ?? false)
-  if (grows === null) return null
-  const settings = args.settings === undefined ? null : settingsPatchOf(catalog, type.id)?.safeParse(args.settings)
-  if (settings === undefined || settings?.success === false) return null
+  if (grows === null) return growsDeclined(type.id, args.grows ?? false)
+  const settings = args.settings === undefined ? undefined : parsedPageSettings(catalog, type.id, args.settings)
+  if (settings && "declined" in settings) return settings
   // 名前は、同じブックかバインダの中で重ならない（渡した名前が重なれば、並びの決まりで断られる。渡さなければ、重ならない「（無題）」）
   const siblings = binder !== NO_BINDER ? pagesIn(book, binder.id) : args.into ? [] : lineupOf(book)
   const title = args.title ?? untitledAmong(catalog, ctx.lang, ownTitlesOf(siblings))
@@ -101,18 +110,19 @@ export function withNewPage<B extends StageLineup>(
         ? { binder: binder.id, ...indexOf(at) }
         : indexOf(at)
   const made = addPage(book, content, into, ctx.newId)
-  if (made === NO_BINDER) return null
-  const madeAt = findPage(made.book, made.page)
-  if (madeAt === NO_PAGE) return null
+  const madeAt = made === NO_BINDER ? NO_PAGE : findPage(made.book, made.page)
+  if (made === NO_BINDER || madeAt === NO_PAGE) return { declined: "the page could not be put there" }
   const fresh = madeAt.page
   const placed = made.book
   const written = writeFields(catalog, fresh, args.fields, "add", contentIdMaker(fresh, ctx.newId))
-  if (!written) return null
+  if ("declined" in written) return written
   const next = settings
-    ? settleBook(catalog, putPage(placed, withSettings(written.page, settingsFromArgs(settings.data)) as ItemPage))
+    ? settleBook(catalog, putPage(placed, withSettings(written.page, settingsFromArgs(settings.values)) as ItemPage))
     : putPage(placed, written.page as ItemPage)
   const after = findPage(next, made.page)
-  if (after === NO_PAGE || pageProblem(catalog, after.page)) return null
+  if (after === NO_PAGE) return { declined: "the page could not be put there" }
+  const problem = pageProblem(catalog, after.page)
+  if (problem) return problemDeclined(catalog, problem)
   return {
     book: next,
     result: {
@@ -123,17 +133,23 @@ export function withNewPage<B extends StageLineup>(
   }
 }
 
-// 書けなかったこと（ページを足せない・ワーカーブックを変えられないなど。プラグイン API の関数が返す）
+// 書けなかったこと（ワーカーブックを変えられないなど。プラグイン API の関数が返す）
 export const CANNOT_WRITE = "cannot-write"
 
-// ブック book に、引数 args のページ（page-add と同じ引数）を足したブックと結果（足せなければ CANNOT_WRITE）。ほかのプラグインのアクションが、ページを作る道を page-add とそろえるのに使う
+// 書けなかったわけ（プラグイン API の関数が返す）: declined は AI への説明に載る英語の文。アクションの run は、そのまま断りとして返せる
+export interface NotWritten {
+  declined: string
+}
+
+// ブック book に、引数 args のページ（page-add と同じ引数）を足したブックと結果（足せなければ、わけ）。ほかのプラグインのアクションが、ページを作る道を page-add とそろえるのに使う
 export function pageAddedTo<B extends StageLineup>(
   catalog: CoreCatalog,
   book: B,
   args: NewPageArgs,
   ctx: { lang: string; newId: () => string },
-): { book: B; result: NewPageResult } | typeof CANNOT_WRITE {
-  return withNewPage(catalog, book, args, ctx) ?? CANNOT_WRITE
+): { book: B; result: NewPageResult } | NotWritten {
+  const done = withNewPage(catalog, book, args, ctx)
+  return "declined" in done ? { declined: done.declined } : done
 }
 
 // index が無ければ、フィールドを持たない形にする（exactOptionalPropertyTypes のため）
@@ -151,6 +167,6 @@ export const PAGE_ADD = kit.defineAction({
   describeArgs: describeNewPage,
   run: (book, args, ctx) => {
     const done = withNewPage(ctx.catalog, book, args, ctx)
-    return done && { next: done.book, result: done.result }
+    return "declined" in done ? done : { next: done.book, result: done.result }
   },
 })

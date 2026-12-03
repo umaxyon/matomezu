@@ -6,6 +6,7 @@
 // 中の物が端に着いたら、手を止めて次に回したときから紙をずらす（wheel-chain.tsx）。
 // Ctrl+ホイール（Mac は Cmd も。ピンチも）は、回した量とポインタの位置をそのままコマンド zoom-wheel に渡す（倍率はコマンドが決める。
 // コマンドが出ているステージならブラウザの拡大は止める）
+// 知らせた iframe の文書でも、選んだ字の上の押しは外の文書と同じに扱う（字の HTML のドラッグを始めない）
 
 import { memo, type PointerEvent, useContext, useEffect, useRef, useState, type WheelEvent } from "react"
 import { NO_PAPER, NO_STAGE, NOTHING_OPENED, paperOf } from "../../../core/stage"
@@ -16,6 +17,7 @@ import { useMessages } from "../../../ui/i18n"
 import { Slot } from "../../../ui/Slot"
 import { useStageId } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useStoreActions } from "../../../ui/store-context"
+import { stopTextDrag } from "../../../ui/text-drag"
 import { useHoldsContents, useStage } from "../../../ui/view-hooks"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { CornersProvider } from "../corner-status/corner"
@@ -24,6 +26,7 @@ import { LIBRARY_OPEN } from "../library/screen"
 import { PrintPreviewView } from "../print-preview/PrintPreviewView"
 import { AnchorsProvider } from "../stand/anchors"
 import { keepsPan } from "../tool-switch/tools"
+import { onStageIframes } from "../utils/iframes"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { ScreenSlidingContext } from "../window/screen-sliding"
 import { ZOOM_WHEEL } from "../zoom"
@@ -64,6 +67,15 @@ function StageBody({ id }: { id: string }) {
   const wheel = useRef({ zoom: wheelZoom, keepsPan: keeps })
   wheel.current = { zoom: wheelZoom, keepsPan: keeps }
   const latch = useRef<WheelLatch | null>(null) // 一続きの回しで決めた、ホイールを受ける物
+  // 知らせた iframe の文書で、選んだ字の上を押したら選びを外す
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    return onStageIframes(el, doc => {
+      doc.addEventListener("pointerdown", stopTextDrag, true)
+      return () => doc.removeEventListener("pointerdown", stopTextDrag, true)
+    })
+  }, [])
   // ホイールを受ける物を決める（ブラウザの拡大と、紙をずらす回しで中の物がスクロールするのを止めるため、受け身でない受け取りで付ける）。
   // 紙をずらすのは React の onWheel（中のビューやスタンドが止めたホイールでは紙をずらさない）
   useEffect(() => {

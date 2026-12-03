@@ -5,7 +5,6 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
-	"net/url"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -115,15 +114,8 @@ func perform(api caller, args map[string]any) (string, bool) {
 	}
 	if !done.OK {
 		text := refusalText(done.Reason, done.Detail)
-		action, _ := args["action"].(string)
 		if len(bulk) > 0 && done.At != nil && *done.At >= 0 && *done.At < len(bulk) {
 			text = fmt.Sprintf("action %d: %s", *done.At, text)
-			if a, ok := bulk[*done.At].(map[string]any); ok {
-				action, _ = a["action"].(string)
-			}
-		}
-		if done.Reason == "bad-args" && action != "" {
-			text += argsSchemaOf(api, action)
 		}
 		return text, false
 	}
@@ -137,23 +129,6 @@ func perform(api caller, args map[string]any) (string, bool) {
 		return result + "\n" + done.Notice, false
 	}
 	return result, false
-}
-
-// argsSchemaOf は、引数が合わないと断ったアクションの引数の Schema（添えて、AI が 1 回で直せるように）。取れなければ空
-func argsSchemaOf(api caller, action string) string {
-	out, err := api.Get("api/ai/catalog?ids=" + url.QueryEscape(action))
-	if err != nil {
-		return ""
-	}
-	var got struct {
-		Actions []struct {
-			Args json.RawMessage `json:"args"`
-		} `json:"actions"`
-	}
-	if json.Unmarshal(out, &got) != nil || len(got.Actions) == 0 {
-		return ""
-	}
-	return "\nthe args of " + action + " (JSON Schema): " + string(got.Actions[0].Args)
 }
 
 func show(api caller, args map[string]any) (string, bool) {

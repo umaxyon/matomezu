@@ -253,6 +253,8 @@ test("スライドのバインダの中は紙と向きがそろう: 足すペー
   expect(run(book, PAGE_ADD.id, { type: SLIDE, into: { binder: "f1" }, paper: A4 })).toEqual({
     ok: false,
     reason: "refused",
+    detail:
+      "paper: @matomezu/base:a4 landscape cannot be chosen here (papers: @matomezu/base:ratio-16x9; orientations: landscape)",
   })
   expect(runOn(book, "s1", "@matomezu/base:page-update", { paper: A4 })).toEqual({
     ok: false,
