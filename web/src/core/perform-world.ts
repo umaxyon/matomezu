@@ -48,6 +48,7 @@ import { brokenIn } from "./perform-library"
 import { NOT_IN_BOOK, type PermitContext, type Permitted, permitted } from "./perform-permit"
 import { FOLDERS, type WithFolders } from "./permission-input"
 import type { ItemPage } from "./placed"
+import { type RecordAnnotationsChange, type RecordAnnotationsOf, recordAnchorsGone } from "./record-annotation"
 import { otherChanges } from "./record-changes"
 import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type WithSource } from "./record-source"
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
@@ -67,6 +68,8 @@ export interface World extends Library {
   // 全部のページのアノテーションの読み口（読めない物のフォルダの中のページも。無ければ annotations。ホストのエンジンは、要るページだけを annotations に持ち、
   // ほかは常駐から引く読み口を渡す）。ワークルームが消えた書き込みでだけ引く
   allAnnotations?: () => Annotations
+  // レコードのアノテーションの読み口（無ければ、どのレコードにも無い）
+  recordAnnotations?: RecordAnnotationsOf
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -78,6 +81,7 @@ export type PerformedIn =
       changes?: TableChanges
       settings?: Settings
       annotations?: Annotations
+      recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの、新しい並び（レコードが変わって結び付く物が無くなったときも）
       records?: readonly RecordChange[] // レコードか書庫が対象のアクションで変わったレコード（レコードが対象なら宛先の 1 件が先で、ほかは run が返した順。1 つのトランザクションで当てる）
       counters?: Counters // レコードが対象のアクションが進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）
       aiEditTickets?: readonly AIEditTicketChange[] // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる）
@@ -177,8 +181,21 @@ export function performIn(
 ): PerformedIn {
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
-  const bound = withBoundGone(given.catalog, world, done)
+  const bound = withRecordAnchorsGone(given.catalog, world, withBoundGone(given.catalog, world, done))
   return withWorkroomGone(given.catalog, world, withRecipientsThere(given.catalog, world, bound))
+}
+
+// 行った結果 done に、変わった・消えたレコードで結び付く物が無くなったアノテーションを外す変わりを足した物（同じ書き込みで外し、認可ステップにも編集ロックにも止められない）
+function withRecordAnchorsGone(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
+  if (!done.ok || !done.records || !world.recordAnnotations) return done
+  const changed = new Map((done.recordAnnotations ?? []).map(c => [`${c.subject}\n${c.id}`, c.annotations]))
+  const of: RecordAnnotationsOf = (subject, id) =>
+    changed.get(`${subject}\n${id}`) ?? world.recordAnnotations?.(subject, id) ?? []
+  const gone = recordAnchorsGone(catalog, of, done.records)
+  if (gone.length === 0) return done
+  const keys = new Set(gone.map(c => `${c.subject}\n${c.id}`))
+  const kept = (done.recordAnnotations ?? []).filter(c => !keys.has(`${c.subject}\n${c.id}`))
+  return { ...done, recordAnnotations: [...kept, ...gone] }
 }
 
 // 行った結果 done のうち、無いワークルームを送り先にして足す・変えるアノテーション（種類の定義の recipient）があれば断る
