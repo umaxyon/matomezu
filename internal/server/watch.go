@@ -292,23 +292,58 @@ func (h *Hub) wakeReachLocked(id string) string {
 	return engine.WakeNone
 }
 
-// noteWakesLocked は、起こす知らせを渡せる通り道がつながっているかの変わった参加者を窓に知らせ（participant-live）、自分のワークルームの一覧を作り直させる。
-// 消えた参加者と、届かなくなった（起こす先を結び直した）通り道の absent の印は消す（h.mu を持って呼ぶ）
+// wakeLostGrace は、つながっていた通り道が切れてから、戻らなければ生きていない（engine.WakeLost）とするまでの猶予。
+// watch は切れると数秒でつなぎ直し、常駐を立て直したときも全部の通り道を開き直すので、その間は眠らせない
+const wakeLostGrace = 10 * time.Second
+
+// wakeStateLocked は、参加者 id の起こす知らせの通り道の様子（engine.WakeEnded・WakeReaches・WakeLost・WakeNone）。
+// 会話が終わった（sessionEndedNote）なら、通り道より先に ended。生きているかは、これを engine.ParticipantAlive に渡して決める（h.mu を持って呼ぶ）
+func (h *Hub) wakeStateLocked(id string, now time.Time) string {
+	n := h.participantNotes[id]
+	if !n.ready() {
+		return engine.WakeNone
+	}
+	if sessionEndedNote(n) {
+		return engine.WakeEnded
+	}
+	if h.wakeReachLocked(id) == engine.WakeReaches {
+		return engine.WakeReaches
+	}
+	if at, ok := h.wakeLostAt[id]; ok && now.Sub(at) >= wakeLostGrace {
+		return engine.WakeLost
+	}
+	return engine.WakeNone
+}
+
+// noteWakesLocked は、起こす知らせの通り道の様子（wakeStateLocked）の変わった参加者を窓に知らせ（participant-live）、自分のワークルームの一覧を作り直させる。
+// つながっていた通り道が切れたら時点を覚え、猶予のあとにもう一度見る。消えた参加者と、届かなくなった（起こす先を結び直した）通り道の absent の印は消す（h.mu を持って呼ぶ）
 func (h *Hub) noteWakesLocked() {
 	h.dropStaleAbsentLocked()
+	now := time.Now()
 	changed := false
 	for id := range h.participantNotes {
 		reaches := h.wakeReachLocked(id) == engine.WakeReaches
-		if reaches == h.wakeShown[id] {
+		switch {
+		case reaches:
+			delete(h.wakeLostAt, id)
+		case h.wakeShown[id] == engine.WakeReaches:
+			if h.wakeLostAt == nil {
+				h.wakeLostAt = map[string]time.Time{}
+			}
+			h.wakeLostAt[id] = now
+			time.AfterFunc(wakeLostGrace, h.recheckWakes)
+		}
+		state := h.wakeStateLocked(id, now)
+		if state == h.wakeShown[id] || (state == engine.WakeNone && h.wakeShown[id] == "") {
 			continue
 		}
 		if h.wakeShown == nil {
-			h.wakeShown = map[string]bool{}
+			h.wakeShown = map[string]string{}
 		}
-		if reaches {
-			h.wakeShown[id] = true
-		} else {
+		if state == engine.WakeNone {
 			delete(h.wakeShown, id)
+		} else {
+			h.wakeShown[id] = state
 		}
 		h.announceLive(id)
 		changed = true
@@ -318,9 +353,21 @@ func (h *Hub) noteWakesLocked() {
 			delete(h.wakeShown, id)
 		}
 	}
+	for id := range h.wakeLostAt {
+		if _, ok := h.participantNotes[id]; !ok {
+			delete(h.wakeLostAt, id)
+		}
+	}
 	if changed {
 		h.kickRooms()
 	}
+}
+
+// recheckWakes は、通り道の様子を見直す（猶予が過ぎたときと、参加者の見回り。h.mu を持たずに呼ぶ）
+func (h *Hub) recheckWakes() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.noteWakesLocked()
 }
 
 // programSessionsLocked は、AI のプログラム p の後の会話の集まり（無ければ作る。上限を超えたら、開いた通り道の無いプログラムを古い順に忘れる。h.mu を持って呼ぶ）

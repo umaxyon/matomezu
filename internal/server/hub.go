@@ -132,7 +132,8 @@ type Hub struct {
 	wakeSeq          int64                              // 起こす知らせの番号の最後（watch.go）
 	wakeLineSeq      int64                              // 起こす知らせの通り道の番号の最後（watch.go）
 	wakeAbsent       map[string]map[int64]bool          // 参加者の id → その会話が無い（absent）と答えた起こす知らせの通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
-	wakeShown        map[string]bool                    // 窓に知らせた、起こす知らせの通り道がつながっている参加者の id（watch.go）
+	wakeShown        map[string]string                  // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch.go の wakeStateLocked）
+	wakeLostAt       map[string]time.Time               // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	lentWakes        []string                           // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
 	seenEnvelopes    recent[struct{}]                   // 行列に入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
 	replies          recent[replyWait]                  // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go）

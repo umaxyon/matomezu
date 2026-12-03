@@ -97,8 +97,8 @@ func (h *Hub) liveLocked(id string) participantLive {
 	n := h.participantNotes[id]
 	l := n.live()
 	l.ContextUse = h.contextOfLocked(n.SessionID)
-	if h.wakeReachLocked(id) == engine.WakeReaches {
-		l.Wake = engine.WakeReaches
+	if w := h.wakeStateLocked(id, time.Now()); w != engine.WakeNone {
+		l.Wake = w
 	}
 	return l
 }
@@ -315,11 +315,9 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 				}
 				// 居座っている参加者が名乗った、セッションと同じだけ生きるプロセスが居なくなっていれば、そのセッションは終わっている。
 				// 退室させずに生きていない参加者と同じに扱い、引き継ぐか新しく始めるかを利用者が画面で選ぶ（引き継げば、待たせていた物が移る。leavers.go）
-				alive := false
-				if !h.sessionEnded(s.ID) {
-					if alive, err = h.alive(s.ID, time.Now()); err != nil {
-						return Joined{}, err
-					}
+				alive, err := h.alive(s.ID, time.Now())
+				if err != nil {
+					return Joined{}, err
 				}
 				if alive {
 					return Joined{Reason: "workroom-in-use", Detail: "workroom " + req.Workroom + " already has a participant who is alive (a person or AI joined it recently); do not ask again, tell the user in the chat. A participant who keeps its participant id continues without joining again"}, nil
@@ -386,7 +384,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 func (h *Hub) alive(id string, now time.Time) (bool, error) {
 	settings, _ := h.Data()
 	h.mu.Lock()
-	called, wake := h.participantNotes[id].Called, h.wakeReachLocked(id)
+	called, wake := h.participantNotes[id].Called, h.wakeStateLocked(id, now)
 	h.mu.Unlock()
 	return h.engine.ParticipantAlive(settings, called, wake, now)
 }

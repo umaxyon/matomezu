@@ -112,7 +112,7 @@ export interface StaleBuild {
 export interface ParticipantLive {
   readonly model?: string
   readonly branch?: string
-  readonly wake?: "reaches"
+  readonly wake?: "reaches" | "lost" | "ended"
   readonly contextUse?: ContextUse
   readonly refreshable?: true
   readonly pendingUpdate?: "restart"

@@ -688,12 +688,16 @@ func TestJoinOffersTheRoomOfAParticipantWhoseSessionEnded(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s, _ := joinWorld(t, joinStore(t))
+			s, hub := joinWorld(t, joinStore(t))
 			got, _ := call(t, "POST", s.URL+"/api/ai/join", joinWith("L1", "", `,"sessionId":"S1"`), c.header(deadPid(t)))
 			var first Joined
 			_ = json.Unmarshal([]byte(got), &first)
 			acceptRoom(t, s.URL, first.Participant, "ひよこ")
 			call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: first.Participant}) // 呼ばれた: 生きている
+			// 画面の鳥も、続きの join と同じに決まる（会話が終わったなら、呼ばれたばかりでも ended で生きていない）
+			if ended := hub.ParticipantLive()[first.Participant].Wake == engine.WakeEnded; ended != c.frees {
+				t.Fatalf("live = %+v, want ended %v", hub.ParticipantLive()[first.Participant], c.frees)
+			}
 
 			second, _ := call(t, "POST", s.URL+"/api/ai/join", joinWith("L2", "", `,"workroom":"ひよこ"`), nil)
 			rows := table(t, s.URL)

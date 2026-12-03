@@ -117,8 +117,9 @@ export function updateCheckOn(catalog: CoreCatalog, settings: Settings): boolean
   return byRole(catalog, settings, "update-check") === true
 }
 
-// 参加者に、起こす知らせを渡せる matomezu watch がつながっているか（常駐だけが知り、画面は常駐から受ける）: reaches（つながっている）・none
-const WAKE_REACH = ["reaches", "none"] as const
+// 参加者に、起こす知らせを渡せる matomezu watch がつながっているか（常駐だけが知り、画面は常駐から受ける）: reaches（つながっている）・none（つながっていない。生きているかは時刻で決める）・
+// lost（つながっていた通り道が切れて戻らない）・ended（会話が終わった。もう戻らない）。lost と ended は、時刻を見ずに生きていない
+export const WAKE_REACH = ["reaches", "none", "lost", "ended"] as const
 export type WakeReach = (typeof WAKE_REACH)[number]
 
 // 参加者の、生きているかを決める様子: 最後に呼ばれた時刻 calledAt（無ければ呼ばれていない）と、起こす知らせを渡せる matomezu watch がつながっているか
@@ -132,6 +133,7 @@ export function isParticipantAlive(
   nowMs: number,
 ): boolean {
   if (presence.wake === "reaches") return true
+  if (presence.wake !== "none") return false
   const until = participantLapsesAt(catalog, settings, presence.calledAt)
   return until !== undefined && nowMs < until
 }

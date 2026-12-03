@@ -162,7 +162,7 @@ const browserNet: Net = {
 const liveOf = (v: {
   model?: string | undefined
   branch?: string | undefined
-  wake?: "reaches" | undefined
+  wake?: "reaches" | "lost" | "ended" | undefined
   contextUse?: ContextUse | undefined
   refreshable?: true | undefined
   pendingUpdate?: "restart" | undefined
