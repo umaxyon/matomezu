@@ -95,9 +95,7 @@ export function LaneSettings({
         notes={[
           ...(repeated.size > 0 ? [t("The names repeat")] : []),
           ...(hides ? [t("Tickets moved to unsorted are not shown on the board")] : []),
-          ...(doneBlocked
-            ? [t("The done lane cannot change while it has tickets: move them to another lane first")]
-            : []),
+          ...(doneBlocked ? [t("The done lane has tickets: move them to another lane first")] : []),
         ]}
         addLabel={t("Add a lane")}
         onAdd={() => setSelected(add({ kind: "lane", prompt: "", cardSize: INHERIT_CARD_SIZE, working: false }))}
