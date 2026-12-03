@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
+import { NO_WINDOW_CLIP } from "../../../web/src/core/clipboard"
 import { connectorsOf, type ItemPage, PAGE_ITSELF, shapesOf, walkShapes } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { screenOf } from "../../../web/src/core/window"
@@ -160,8 +161,10 @@ const selection = (store: ReturnType<typeof ready>) =>
 const toasts = (store: ReturnType<typeof ready>) => store.state.getState().toasts.length
 const command = (store: ReturnType<typeof ready>, id: string) =>
   (store.actions.command as (stage: string, id: string) => boolean)("s1", `@matomezu/paper:${id}`)
-const frameClip = (store: ReturnType<typeof ready>) =>
-  store.state.getState().pluginValues.window["@matomezu/paper:clip"] as Clip | undefined
+const frameClip = (store: ReturnType<typeof ready>) => {
+  const clip = store.state.getState().windowClip
+  return clip !== NO_WINDOW_CLIP && clip.kind === "@matomezu/paper:clip" ? (clip.data as Clip) : undefined
+}
 
 test("コピーは写しを置くだけでブックを変えない。選んでいなければコマンドは出ない。貼ると貼った形を選ぶ", () => {
   const store = ready()
@@ -269,7 +272,7 @@ test("キーのコピーはクリップボードのイベントを待って OS �
   expect(to.actions.pressKey("Mod+V", ["stage"])).toBe("waits")
   expect(to.clipboardEvent("paste", carried, HOST)).toBe(true)
   expect(shapesOf(page(to as never))).toHaveLength(1)
-  expect(frameClip(to)?.shapes).toHaveLength(1) // 窓の写しにも置く（右クリックの貼り付けで貼れる）
+  expect(frameClip(to)?.shapes).toHaveLength(1) // matomezuクリップ置き場にも置く（右クリックの貼り付けで貼れる）
 })
 
 test("ほかの常駐でコピーした物はトーストで断る。写しでない物にファイルがあれば、紙のビューに渡す", () => {
@@ -294,7 +297,7 @@ test("ほかの常駐でコピーした物はトーストで断る。写しで�
   stop()
 })
 
-test("待っているコピーは、イベントが来ないまま次のタイマーになったら、クリップボード無しで行う（窓の写しに置く）。遅れて来たイベントでは 2 度行わない", async () => {
+test("待っているコピーは、イベントが来ないまま次のタイマーになったら、イベントの外で行う（matomezuクリップ置き場に置く）。遅れて来たイベントでは 2 度行わない", async () => {
   const store = readyClip()
   store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
   expect(store.clipboardEvent("copy", transfer(), HOST)).toBe(false)
@@ -305,7 +308,7 @@ test("待っているコピーは、イベントが来ないまま次のタイ�
   expect(store.clipboardEvent("copy", transfer(), HOST)).toBe(false)
 })
 
-test("クリップボードのイベントの外で呼んだキーの貼り付け（イベントを起こさないキーに替えたとき）は、窓の写しを貼る", () => {
+test("クリップボードのイベントの外で呼んだキーの貼り付け（イベントを起こさないキーに替えたとき）は、 matomezuクリップ置き場の物を貼る", () => {
   const store = readyClip()
   store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
   expect(command(store, "paper-copy")).toBe(true)
@@ -333,7 +336,7 @@ test("イベントを起こさないキーに替えたコピーは、待たず�
   expect(store.actions.pressKey("Mod+V", ["stage"])).toBe(true)
 })
 
-test("メニューのコピーは、ブラウザに copy のイベントを起こしてもらってその中で OS のクリップボードに書く。起きなければクリップボード無しで行う", () => {
+test("メニューのコピーは、ブラウザに copy のイベントを起こしてもらってその中で OS のクリップボードに書く。起きなければイベントの外で行う", () => {
   const carried = transfer()
   let host: { clipboardEvent: Store["clipboardEvent"] } | null = null
   const store = sizedStore({ requestCopyEvent: () => host?.clipboardEvent("copy", carried, HOST) ?? false })
@@ -375,7 +378,7 @@ test("イベントが遅れて来るブラウザでも（Mac の Chrome は Comm
   expect(shapesOf(page(to as never))).toHaveLength(1)
 })
 
-test("イベントを待っている間に次のキーを押せば、待っていたコマンドを先にクリップボード無しで行う（イベントを起こさないブラウザでの Ctrl+C のすぐ後の Ctrl+V が、写した物を貼る）", () => {
+test("イベントを待っている間に次のキーを押せば、待っていたコマンドを先にイベントの外で行う（イベントを起こさないブラウザでの Ctrl+C のすぐ後の Ctrl+V が、写した物を貼る）", () => {
   const store = sizedStore({ clipboardEventOf: key => CLIPBOARD_KEYS[key], clipboardEventWaitMs: 1000 })
   store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
   store.actions.pressKey("Mod+C", ["stage"])
@@ -384,4 +387,15 @@ test("イベントを待っている間に次のキーを押せば、待って�
   expect(frameClip(store)?.shapes).toHaveLength(1)
   store.actions.pressKey("Escape", ["stage"])
   expect(shapesOf(page(store as never))).toHaveLength(2)
+})
+
+test("コピーは、写した形の文字を位置の順に空行で区切って、OS のクリップボードの text/plain にも書く", () => {
+  const from = readyClip()
+  const a = place(from as never, BOX, { at: { x: 0, y: 200 }, props: { caption: "下" } })
+  const b = place(from as never, BOX, { at: { x: 0, y: 0 }, props: { caption: "上" } })
+  from.actions.select("s1", [a, b])
+  from.actions.pressKey("Mod+C", ["stage"])
+  const carried = transfer()
+  from.clipboardEvent("copy", carried, HOST)
+  expect(carried.data.get("text/plain")).toBe("上\n\n下")
 })

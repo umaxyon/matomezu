@@ -141,6 +141,8 @@ interface FrameActions {
   splitStage(stage: string): string
   // ステージ stage のビューが、貼り付けのコマンド command で貼ったファイル（クリップボードの passFiles）を受ける。受けるのをやめる関数を返す
   receivePastedFiles(stage: string, command: string, receive: (files: readonly File[]) => void): () => void
+  // ステージ stage のビューが、貼り付けのコマンド command が確かめて渡した写し（クリップボードの passClip）を受ける。受けるのをやめる関数を返す
+  receivePastedClip(stage: string, command: string, receive: (data: unknown) => void): () => void
 }
 
 // 画面の操作のうち、場所（ステージの id。ダイアログとコマンドは、ステージを持たないスクリーンの id も）に向ける物。どれも第 1 引数が向ける場所。

@@ -1,1 +1,11 @@
-{ "id": "ex14", "version": "1.0.0", "engine": "index.ts", "ui": "ui.tsx", "dependencies": { "ex9": "^1.0.0" } }
+{
+  "id": "ex14",
+  "version": "1.0.0",
+  "title": "Example 14",
+  "engine": "index.ts",
+  "ui": "ui.tsx",
+  "dependencies": {
+    "ex9": "^1.0.0"
+  },
+  "pluginApi": "0.1.0"
+}

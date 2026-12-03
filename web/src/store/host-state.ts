@@ -112,21 +112,35 @@ export interface EnabledPlugin {
 }
 
 // このホストのプラグインの版: enabled は有効のプラグイン（ペアリングしたホストに伝える物と同じ）、versions は追加プラグインの id → 版（無効の物も）、
+// names は追加プラグインの id → 名乗り（matomezu.json の title・description。無効の物も）、
 // problems は設定画面の追加プラグインの行に出す問題（常駐が送らなければ無い）。
 // どれも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない（problems の読めない物は、手元の読めない物のフォルダにある物だけ数える）
+// 追加プラグインの名乗り（matomezu.json の title と description。追加プラグインはコードに名乗りを書かない）
+interface PluginNaming {
+  title: string
+  description?: string
+}
+
 export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>
+  names: Readonly<Record<string, PluginNaming>>
+  installed: readonly string[] // 保管庫フォルダに入れた追加プラグインの id（設定画面からアンインストールできる）
   problems?: PluginProblems
 }
+
+// アンインストールを頼んだ答え: uninstalled は外せた（窓はホストの知らせで読み直す）、refused は断られた理由の文
+export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason: string }
 
 // 設定画面の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
 // 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン・依存先が足りないプラグインごとの足りない依存先（利用者が無効にしたプラグインの物は入らない）
 export interface PluginProblems {
-  dropped: readonly { id?: string; folder: string }[]
+  dropped: readonly { id?: string; folder: string; uninstall?: string }[] // uninstall は、保管庫フォルダに入れた物の、アンインストールに渡す id
   owners: Readonly<Record<string, readonly string[]>>
   warned: readonly string[]
   unmet?: Readonly<Record<string, readonly UnmetDependency[]>>
+  // 利用者が有効にしたのに組めず、無効のままのプラグインごとの訳（訳は AI の warning W037 に出す）
+  failed?: Readonly<Record<string, string>>
 }
 
 // 足りない依存先 1 つ: kind は訳（missing 足されていない・off 無効・version 版が範囲に合わない・cycle 依存が輪になっている）。

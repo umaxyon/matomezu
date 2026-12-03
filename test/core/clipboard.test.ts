@@ -1,7 +1,15 @@
 // クリップボードの包み: 常駐とプラグインの種類で包んで書き、読むときに確かめる（core/clipboard.ts）
 
 import { expect, test } from "bun:test"
-import { CLIP_FORMAT, clipboardOn, NO_CLIP_DATA, OTHER_HOST } from "../../web/src/core/clipboard"
+import {
+  CLIP_FORMAT,
+  clipboardOn,
+  NO_CLIP_DATA,
+  OTHER_HOST,
+  OUTSIDE_EVENT,
+  TEXT_FORMAT,
+  type WindowClip,
+} from "../../web/src/core/clipboard"
 
 const carried = (text?: string) => {
   const data = new Map<string, string>(text === undefined ? [] : [[CLIP_FORMAT, text]])
@@ -11,21 +19,46 @@ const carried = (text?: string) => {
     files: [] as File[],
   }
 }
-const on = (t: ReturnType<typeof carried>, host = "h", owner = "@a/p") => clipboardOn(t, host, owner, () => false)
+const on = (t: ReturnType<typeof carried>, host = "h", owner = "@a/p") =>
+  clipboardOn({ transfer: t, host }, owner, "copy", {
+    toWindow: () => {},
+    passFiles: () => false,
+    passClip: () => false,
+  })
 
 test("書いた物は、同じ常駐・同じプラグインの同じ種類で読める。ほかの常駐なら OTHER_HOST", () => {
   const t = carried()
-  on(t).write("clip", { n: 1 })
+  on(t).write("clip", { n: 1 }, "")
   expect(on(t).read("clip")).toEqual({ n: 1 })
   expect(on(t, "other").read("clip")).toBe(OTHER_HOST)
 })
 
 test("種類の違い・ほかのプラグイン・壊れた JSON・data 無し・空は NO_CLIP_DATA", () => {
   const t = carried()
-  on(t).write("clip", 1)
+  on(t).write("clip", 1, "")
   expect(on(t).read("other")).toBe(NO_CLIP_DATA)
   expect(on(t, "h", "@b/q").read("clip")).toBe(NO_CLIP_DATA)
   expect(on(carried("{")).read("clip")).toBe(NO_CLIP_DATA)
   expect(on(carried(JSON.stringify({ host: "h", kind: "@a/p:clip" }))).read("clip")).toBe(NO_CLIP_DATA)
   expect(on(carried()).read("clip")).toBe(NO_CLIP_DATA)
+})
+
+test("写した物の文字は text/plain にも書き、空なら書かない", () => {
+  const t = carried()
+  on(t).write("clip", 1, "箱\n\nリスト")
+  expect(t.getData(TEXT_FORMAT)).toBe("箱\n\nリスト")
+  const empty = carried()
+  on(empty).write("clip", 1, "")
+  expect(empty.getData(TEXT_FORMAT)).toBe("")
+  expect(empty.getData(CLIP_FORMAT)).not.toBe("")
+})
+
+test("イベントの外では matomezuクリップ置き場に置くだけで、文字は持たない", () => {
+  const kept: WindowClip[] = []
+  clipboardOn(OUTSIDE_EVENT, "@a/p", "copy", {
+    toWindow: c => void kept.push(c),
+    passFiles: () => false,
+    passClip: () => false,
+  }).write("clip", 1, "箱")
+  expect(kept).toEqual([{ kind: "@a/p:clip", data: 1 }])
 })

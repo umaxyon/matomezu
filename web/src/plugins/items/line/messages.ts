@@ -58,4 +58,5 @@ export const LINE_MESSAGES = defineMessages({
   Suggestions: { en: "Suggestions", ja: "候補" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
   Settings: { en: "Settings", ja: "設定" },
+  "Right-click: line": { en: "Right-click: line", ja: "線の右クリック" },
 })

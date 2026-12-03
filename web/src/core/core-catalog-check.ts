@@ -217,9 +217,19 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     }
   }
   problems.push(...mediatedProblems(parts))
-  for (const s of parts.subjects) if (s.aiListed && s.aiList) problems.push(problem("E061", { id: s.id }))
+  for (const s of parts.subjects) if (s.aiListed?.list && !s.aiList) problems.push(problem("E143", { id: s.id }))
   for (const s of parts.subjects) if (s.aiRow && !s.aiList) problems.push(problem("E076", { id: s.id }))
   for (const s of parts.subjects) if (s.aiOrder && s.aiList) problems.push(problem("E077", { id: s.id }))
+  // 一覧の並びの鍵と、載せない物を分ける鍵とその並びの鍵は、その種類の鍵
+  for (const s of parts.subjects) {
+    const named: [string, string | undefined][] = [
+      ["aiList.order.key", s.aiList?.order.key],
+      ["aiListed.unlistedKey", s.aiListed?.unlistedKey],
+      ["aiListed.list.order.key", s.aiListed?.list?.order.key],
+    ]
+    for (const [field, key] of named)
+      if (key !== undefined && !(key in (s.keys ?? {}))) problems.push(problem("E142", { id: s.id, field, key }))
+  }
   for (const c of parts.controlCenters) {
     for (const id of c.actions) if (!actions.has(id)) problems.push(problem("E041", { id: c.id, ref: id }))
     for (const id of c.subjects === "all" ? [] : (c.subjects ?? []))

@@ -17,11 +17,12 @@ import type {
 import type { NOT_SET, SettingHolder } from "../core/def/setting"
 import { causedText, fail, matomezuError, type Problem, problem } from "../core/errors"
 import type { Size } from "../core/geom"
-import { isOwnedBy } from "../core/names"
+import { isOwnedBy, splitId } from "../core/names"
 import type { Page } from "../core/schema/book"
 import type { NO_PAGE } from "../core/stage"
 import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
+import type { ArrangeableEntry, ContextMenuDef, MenuDef, SlotDef } from "./arrangement"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
 import { guardMarked, guardNode, guardView, OnStopped, type ViewKind, type ViewOrigin } from "./plugin-view-boundary"
@@ -166,6 +167,10 @@ export type EnumValueIcon = ReactNode | { readonly closed: ReactNode; readonly o
 // contextMenuRows は自分のメニューが自分で出す行（機能台帳から決まる一覧など。UI マッピングのコマンドの並びの前に出る）
 export type UiParts<P> = PluginViews<P> & {
   widgets?: readonly AnyWidgetDef[]
+  // 利用者が並べ替え・隠せる自分のスロット・メニューと、隠せる自分の右クリックのメニュー（ui/arrangement.ts。並べ替えられる物だけ書く）
+  slots?: readonly SlotDef[]
+  menus?: readonly MenuDef[]
+  contextMenus?: readonly ContextMenuDef[]
   commandIcons?: { [id in IdsOf<P, "commands">]?: ReactNode }
   commandIconLooks?: { [id in IdsOf<P, "commands">]?: IconLook }
   pageTypeIcons?: { [id in IdsOf<P, "pageTypes">]?: ReactNode }
@@ -228,6 +233,7 @@ export interface UiCatalog {
   systemFolderIcons: ReadonlyMap<string, ReactNode>
   enumValueIcons: ReadonlyMap<string, EnumValueIcon>
   contextMenuRows: ReadonlyMap<string, (target: never) => readonly ContextMenuRow[]>
+  arrangeable: ReadonlyMap<string, ArrangeableEntry> // 並べ替え・隠せるスロット・メニューと、隠せる右クリックのメニュー（id → 種類・名前・持ち主）
 }
 
 interface LooseUi {
@@ -238,6 +244,9 @@ interface LooseUi {
   userSettingViews?: Record<string, UserSettingUi>
   dialogViews?: Record<string, AnyDialogView>
   widgets?: readonly AnyWidgetDef[]
+  slots?: readonly SlotDef[]
+  menus?: readonly MenuDef[]
+  contextMenus?: readonly ContextMenuDef[]
   commandIcons?: Record<string, ReactNode>
   commandIconLooks?: Record<string, IconLook>
   toolIcons?: Record<string, ReactNode>
@@ -318,6 +327,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
   const binderTypeIcons = new Map<string, ReactNode>()
   const systemFolderIcons = new Map<string, ReactNode>()
   const enumValueIcons = new Map<string, EnumValueIcon>()
+  const arrangeable = new Map<string, ArrangeableEntry>()
   const uis = plugins.map(p => {
     const ui = (p as Partial<AnyPluginUi>).ui as LooseUi | undefined
     if (!ui) return fail("E203", { plugin: p.id })
@@ -361,8 +371,21 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     }
     need("dialog", p.dialogs, ui.dialogViews, dialogViews, guardDialog)
     need("tool", p.tools, ui.toolIcons, toolIcons, (v, o) => guardNode(o, v))
+    for (const [kind, defs] of [
+      ["slot", ui.slots],
+      ["menu", ui.menus],
+      ["contextMenu", ui.contextMenus],
+    ] as const)
+      for (const d of defs ?? []) {
+        if (!isOwnedBy(p.id, d.id)) fail("E301", { plugin: p.id, kind, id: d.id })
+        if (arrangeable.has(d.id)) fail("E001", { kind, id: d.id })
+        arrangeable.set(d.id, { kind, title: d.title, plugin: p.id, arrange: "arrange" in d ? d.arrange : "hide" })
+      }
+    for (const c of p.commands ?? []) if (c.alwaysShown && !isBuiltin(p)) fail("E330", { plugin: p.id, id: c.id })
     for (const w of ui.widgets ?? []) {
       if (!isOwnedBy(p.id, w.id)) fail("E301", { plugin: p.id, kind: "widget", id: w.id })
+      if (w.alwaysShown && !isBuiltin(p)) fail("E330", { plugin: p.id, id: w.id })
+      if (w.visitorsOnly && !isBuiltin(p)) fail("E332", { plugin: p.id, id: w.id })
       if (w.forKind !== undefined && !isOwnedBy(p.id, w.forKind))
         fail("E312", { plugin: p.id, id: w.id, kind: w.forKind })
       if (widgets.has(w.id)) fail("E001", { kind: "widget", id: w.id })
@@ -424,6 +447,10 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
       overridden.add(`widget:${id}`)
       widgets.set(id, { ...w, view: guardMarked({ plugin: p.id, kind: "widget", id }, view) })
     }
+  for (const w of widgets.values())
+    for (const slot of w.slots)
+      if (arrangeable.get(slot)?.kind === "slot" && w.title === undefined && !w.visitorsOnly)
+        fail("E331", { plugin: splitId(w.id).owner ?? "", id: w.id, slot })
   const built: UiCatalog = {
     presentationViews,
     presentationOwners,
@@ -441,6 +468,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     systemFolderIcons,
     enumValueIcons,
     contextMenuRows,
+    arrangeable,
   }
   // ビルトインプラグインの見た目の台帳アセンブルのときの確かめ
   const problems = uis.flatMap(({ p, ui }) =>

@@ -606,12 +606,21 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   }
   let toasts = 0 // トーストの id の番号（出すたびに 1 つ進める）
   // クリップボードを使うコマンドが、続くブラウザのクリップボードのイベントを待つ所（clipboard-wait.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
-  const { wait, runWaiting, clipboardUseOf, clipboardFor, clipboardEvent, copyInEvent, receivePastedFiles } =
-    createClipboardWait({
-      storeCatalog: () => defs.catalog.store,
-      runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
-      options,
-    })
+  const {
+    wait,
+    runWaiting,
+    clipboardUseOf,
+    clipboardFor,
+    clipboardEvent,
+    copyInEvent,
+    receivePastedFiles,
+    receivePastedClip,
+  } = createClipboardWait({
+    storeCatalog: () => defs.catalog.store,
+    runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
+    setWindowClip: windowClip => setState({ windowClip }),
+    options,
+  })
   // プラグイン状態の宣言 id の値を value にした値の組 values（plugin-state.ts の withPluginValueIn。今の台帳の宣言と今の窓で決める）
   const withPluginValue = (values: PluginValues, id: string, at: PluginPlace, value: unknown): PluginValues =>
     withPluginValueIn(defs.catalog.store.pluginStates, getState().window, values, id, at, value)
@@ -755,7 +764,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         return true
       }
       dropHeld()
-      // メニューなどから呼んだ copy・cut: ブラウザに copy のイベントを起こしてもらい、その中で行う（起きなければ、クリップボード無しで下で行う）
+      // メニューなどから呼んだ copy・cut: ブラウザに copy のイベントを起こしてもらい、その中で行う（起きなければ、イベントの外で下で行う）
       const ran = copyInEvent(stage, id, args, () => {
         const state = getState()
         return called(defs, state, stage, id) !== null && isEnabled(defs, state, stage, id, args[0])
@@ -791,7 +800,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const { command, args } = hit.binding
         const given = args === undefined ? [] : [args]
         // クリップボードを使うコマンドは、ブラウザがそのキーで同じ種類のクリップボードのイベントを起こすなら、行わずに待たせる（その場で使えなければ、次の範囲の同じキーを探す）。
-        // イベントを起こさないキーに替えてあれば、下で、クリップボード無しでその場で行う
+        // イベントを起こさないキーに替えてあれば、下で、イベントの外でその場で行う
         const use = clipboardUseOf(command)
         const raised = options.clipboardEventOf?.(key)
         if (use !== undefined && raised !== undefined && (raised === "paste") === (use === "paste")) {
@@ -843,6 +852,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     openScreen: (def, props) => actions.openScreenId(def, props) !== SCREEN_REFUSED,
     receivePastedFiles,
+    receivePastedClip,
     showBookStage: (bookId, page) => {
       const book = openableBookMetaIn(getState(), bookId)
       if (!book) return NO_STAGE
@@ -1219,6 +1229,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     movedIfOff: async ids => {
       if (!options.unreadableHost) fail("E406")
       return await options.unreadableHost.movedIfOff(ids)
+    },
+    uninstallPlugin: async id => {
+      if (!options.uninstallHost) fail("E426")
+      return await options.uninstallHost.uninstall(id)
+    },
+    ifUninstalled: async id => {
+      if (!options.uninstallHost) fail("E426")
+      return await options.uninstallHost.ifUninstalled(id)
     },
     pageUsers: async ids => {
       if (!options.pageUsers) fail("E418")

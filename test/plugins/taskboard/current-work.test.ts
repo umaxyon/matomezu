@@ -320,7 +320,7 @@ test("レーンの作業中の印を外すと、そのレーンのチケット�
   expect(work(b)).toBe("none")
   expect(user("project-update", { lanes: marked(true) }, { record: project }).ok).toBe(true)
   expect([work(a), work(b)]).toEqual([t1, t1])
-  // 完了のレーンを選ぶ確かめも、レーンを一緒に変えるときに効く（担当のいるチケットのレーンは断る）
+  // 完了のレーンを選ぶ確かめも、レーンを一緒に変えるときに効く（チケットのいるレーンは断る）
   expect(user("project-update", { lanes: marked(false), doneLane: doing }, { record: project }).ok).toBe(false)
 })
 
@@ -431,8 +431,12 @@ test("今の作業が替わると、管理者のワークルームにも、替�
   expect(toAdmin(act(ai(admin), "ticket-start", {}, { record: t2 }))).toEqual([])
   // 管理者がいなければ送らない
   user("@matomezu/base:admin-set", { workroom: "none" }, { record: "admin" })
-  const none = user("ticket-complete", {}, { record: t3 }) as Done & { hostMessages?: { workroom: string }[] }
+  const none = user("ticket-complete", {}, { record: t3 }) as Done & {
+    hostMessages?: { workroom: string; plugin: string }[]
+  }
   expect(none.hostMessages?.map(m => m.workroom)).toEqual([a])
+  // 常駐メッセージには、返したフォローステップのプラグインを土台が付ける（AI に届く行の出どころ）
+  expect(none.hostMessages?.map(m => m.plugin)).toEqual(["@matomezu/base"])
 })
 
 test("作業が替わった知らせは、前のチケットの今を言う: 消した・完了した・担当から外れた・作業中のレーンに無い・まだカレントチケットになれる", () => {

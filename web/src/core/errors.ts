@@ -51,7 +51,6 @@ export const ERRORS = {
   E057: "action {id}: writes has the target {target} itself",
   E058: "action {id}: {ref} belongs to another plugin that does not allow it (writableBy)",
   E060: "action {id}: lockSwitch cannot have writes",
-  E061: "subject {id}: aiListed and aiList cannot be given together",
   E076: "subject {id}: aiRow needs aiList (it adds fields to the rows of that list)",
   E077: "subject {id}: aiOrder and aiList cannot be given together (aiList orders its list)",
   E078: "follow step of plugin {plugin}: it writes {ref}, which is not its own kind (a follow step writes only its plugin's kinds)",
@@ -117,6 +116,8 @@ export const ERRORS = {
   E139: "screen {id}: showsRecord names the kind {kind}, which has no record opener (the owner of a kind a screen shows must add a record opener for it, so that a mail can open the record)",
   E140: "mail {id}: it cannot answer its images (its kind {kind} is not in the catalog, or its props do not fit the kind)",
   E141: "widget {id}: it shows the system folder {folder} in place of its contents, but that system folder does not hold nothing (holdsNothing), so things put in it would not be seen",
+  E142: "subject {id}: {field} is {key}, which is not one of its keys",
+  E143: "subject {id}: aiListed has list, which needs aiList (it orders the list of the records left out)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -161,12 +162,16 @@ export const ERRORS = {
   E326: "plugin {plugin}: it names definitions of an added plugin it does not have in dependencies (matomezu.json), so it cannot be assembled with only its dependencies",
   E327: "plugin {plugin}: only built-in plugins may have ui checks",
   E328: "plugin {plugin}: only built-in plugins may have receivers that take payloads unattended ({id})",
+  E329: "plugin {plugin}: an added plugin writes its title and description in matomezu.json, not in its code",
+  E330: "plugin {plugin}: only built-in plugins may mark {id} as always shown",
+  E331: "plugin {plugin}: widget {id} can be put in the arrangeable slot {slot}, so it needs a title",
+  E332: "plugin {plugin}: only built-in plugins may mark {id} as drawn only in visitor windows",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
   E403: "the server could not search: {status}",
   E404: "this window cannot write to the clipboard",
-  E405: "the server could not remove the plugins: {status}",
+  E405: "the server could not disable the plugins: {status}",
   E406: "this window has no server to ask about the unreadable folder",
   E407: "the server could not purge {id} from the unreadable folder: {status}",
   E408: "the server could not tell what would move to the unreadable folder: {status}",
@@ -187,6 +192,9 @@ export const ERRORS = {
   E423: "this window cannot read the file {path} of the plugin {plugin}",
   E424: "could not read the file {path} of the plugin {plugin}: {status}",
   E425: "pageType {id}: annotations.texts names {field}, which is not a string field in its fields",
+  E426: "this window has no server to uninstall plugins",
+  E427: "the server could not uninstall the plugin {id}: {status}",
+  E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

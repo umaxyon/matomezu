@@ -271,6 +271,18 @@ export function useFilePaste(command: CommandId, receive: (files: readonly File[
   }, [receivePastedFiles, stage, command])
 }
 
+// 同じく、貼り付けのコマンド command が確かめて渡した写し（クリップボードの passClip）を受ける（ポインタの所に貼るなど。中身は、渡したコマンドが確かめた形）
+export function useClipPaste(command: CommandId, receive: (data: unknown) => void): void {
+  const stage = useStageId()
+  const { receivePastedClip } = useStoreActions()
+  const latest = useRef(receive)
+  latest.current = receive
+  useEffect(() => {
+    if (stage === NO_STAGE) return
+    return receivePastedClip(stage, command, data => latest.current(data))
+  }, [receivePastedClip, stage, command])
+}
+
 // プレゼンテーションのビューが、向け先のステージに描く広さ（可変ページで、印刷区画を並べた広さ）を知らせる。NO_AREA なら紙 1 枚。
 // 位置をデータに持たないプレゼンテーションは、描く中身を右・下へずらした量 origin（印刷区画の数）も知らせる（変わったら、ステージがパンを合わせる）。
 // 広さかずらした量が変わったときだけ知らせ、ビューが消えたら紙 1 枚に戻す。ずらす量の範囲・紙の枠・全体を収める倍率・ミニマップは、この広さで決まる。

@@ -1,10 +1,11 @@
 // 描画シェイプの見た目: アイテムごとのビューとアイコン
+import type { Point } from "../../../plugin-api"
 import { definePluginUi, defineWidget } from "../../../plugin-api/ui"
 import { SLIDE_PLUGIN } from "."
 import { ELLIPSE_ICON, FREE_LINE_ICON, RECTANGLE_ICON, STRAIGHT_LINE_ICON, TEXT_FRAME_ICON } from "./icons"
 import { kit } from "./kit"
 import { EllipseView, FreeLineView, RectangleView, StraightLineView, TextFrameView } from "./SlideItemViews"
-import { SLIDE_ITEM_CONTEXT } from "./scope"
+import { SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT } from "./scope"
 import { ELLIPSE, FREE_LINE, RECTANGLE, STRAIGHT_LINE, TEXT_FRAME } from "./slide"
 import { SlideLayer, SlideSheet } from "./view/ui"
 
@@ -12,7 +13,7 @@ import { SlideLayer, SlideSheet } from "./view/ui"
 const SLIDE_LAYER = defineWidget({
   id: kit.name("slide-layer"),
   slots: ["@matomezu/base:book-layers"],
-  contextMenus: [SLIDE_ITEM_CONTEXT],
+  contextMenus: [SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT],
   view: SlideLayer,
 })
 
@@ -24,6 +25,8 @@ const SLIDE_SHEET = defineWidget({
 })
 
 export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
+  // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
+  contextMenus: [{ id: kit.name("item-context"), title: kit.message("Right-click: slide item") }],
   items: {
     [TEXT_FRAME.id]: { view: TextFrameView, icon: TEXT_FRAME_ICON },
     [FREE_LINE.id]: { view: FreeLineView, icon: FREE_LINE_ICON },
@@ -36,7 +39,8 @@ export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
 
 declare module "../../../core/catalog" {
   interface ContextMenuTable {
-    "@matomezu/slide:item-context": { item: string } // 描画シェイプ（右クリックしたアイテムの id）
+    "@matomezu/slide:item-context": { item: string; pointer?: Point } // 描画シェイプ（右クリックしたアイテムの id と、右クリックした所。表示領域の左上から）
+    "@matomezu/slide:slide-context": { pointer?: Point } // slide の空き所（右クリックした所。表示領域の左上から）
   }
   interface WidgetTable {
     "@matomezu/slide:slide-layer": typeof SLIDE_LAYER

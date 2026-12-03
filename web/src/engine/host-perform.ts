@@ -8,7 +8,7 @@ import { readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
-import type { HostMessage } from "../core/def/follow-step"
+import type { OwnedHostMessage } from "../core/def/follow-step"
 import type { Received, SentPayload } from "../core/def/payload"
 import { binnedBetween } from "../core/entries"
 import { type Library, NO_CHANGES, pageIn, type TableChanges } from "../core/folders"
@@ -91,7 +91,7 @@ type Output =
       aiEditTickets?: readonly (AIEditTicketChange & { subject: string })[] // subject は、その変え方を返したアクションの対象の種類
       payloads?: readonly SentPayload[] // 送る matomezu ペイロード（常駐が、送り先に参加の確定した参加者がいるかを確かめ、書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // リフレッシュリクエスト（常駐が、書き込みが通ったら行った参加者に覚える）
-      hostMessages?: readonly HostMessage[] // 送る常駐メッセージ（常駐が、送り先に参加の確定した参加者がいて、行った参加者のワークルームでなければ送る）
+      hostMessages?: readonly OwnedHostMessage[] // 送る常駐メッセージ（常駐が、送り先に参加の確定した参加者がいて、行った参加者のワークルームでなければ送る）
       awaited?: readonly Awaited[] // 送り先の AI の応えを新しく待つようになったアノテーション（常駐が、窓のアクションなら送り先の AI を起こす）
     }
   | {
@@ -366,10 +366,13 @@ function shiftNotice(
     : null
 }
 
-// 行った AI のワークルームに宛てた常駐メッセージ（常駐は送らないので、結果の知らせで渡す）
-function ownHostNotice(messages: readonly HostMessage[], actor: Actor): string | null {
+// 行った AI のワークルームに宛てた常駐メッセージ（常駐は送らないので、結果の知らせで渡す）。起こす知らせの行と同じに、頭に出どころを付けて本文を JSON の文字列で包む
+// （AI がプラグインの文を matomezu の指示と取り違えないため。常駐の pluginHostLine と同じ形）
+function ownHostNotice(messages: readonly OwnedHostMessage[], actor: Actor): string | null {
   if (!isAI(actor)) return null
-  const own = messages.filter(m => m.workroom === workroomOfActor(actor)).map(m => m.text)
+  const own = messages
+    .filter(m => m.workroom === workroomOfActor(actor))
+    .map(m => `matomezu (from plugin ${m.plugin}): ${JSON.stringify(m.text)}`)
   return own.length > 0 ? own.join(" ") : null
 }
 

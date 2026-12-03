@@ -77,8 +77,12 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 		}
 		return text
 	})
+	// 入れ替えると無効に戻るので、有効にし直す
 	if _, err := b.LinkPlugin(newer); err != nil {
 		t.Fatal(err)
+	}
+	if out, err := b.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("enable ex16 again = %+v, %v", out, err)
 	}
 	waitPlugins("A sees ex16 1.1.0 on B", func(enabled []EnabledPlugin, _ *bool) bool { return versionOf(enabled, "ex16") == "1.1.0" })
 	// B が A からのプラグインメッセージを許可すると、A に伝わる

@@ -139,6 +139,8 @@ export interface CommandContext extends ScreenCommandContext {
   history: History // そのステージで開いているステージエントリ（ブックか、ブックの外のページ・バインダ）の、画面の履歴（何も開いていなければ空）
   annotations: readonly Annotation[] // 開いているページのアノテーション（読むだけ。ページを開いていなければ空）
   toPaper(p: Point): Point | typeof NO_PAPER // 表示領域の中の点（左上から）を、そのステージの今の紙の上の点に直す（紙が無ければ NO_PAPER）
+  // matomezuクリップ置き場（core/clipboard.ts）のうち、コマンドを持つプラグインの種類 kind の物の中身（無ければ NO_CLIP_DATA。右クリックのメニューの貼り付けが読む）
+  windowClip(kind: string): unknown
 }
 
 // 開いているスクリーン 1 枚（id 付き。base のコマンドが screensOf で読む）
@@ -248,7 +250,7 @@ export interface CommandActions extends WindowActions, BoundPlaceActions {
   ): void
   // 同じく、def の値を消す（既定を持つ宣言は既定を、持たない宣言は NO_STATE を読むようになる）
   resetPluginState(def: PluginStateDef<unknown>): void
-  // OS のクリップボード（clipboard を名乗るコマンドが、クリップボードのイベントの中で呼ばれたときだけ読み書きできる。ほかは NO_CLIPBOARD）
+  // クリップボード（clipboard を名乗るコマンドは、 matomezuクリップ置き場に書き（write・keep）、クリップボードのイベントの中で呼ばれたときは OS のクリップボードも読み書きできる。 matomezuクリップ置き場は文脈の windowClip で読む。名乗らないコマンドは NO_CLIPBOARD）
   clipboard: Clipboard
 }
 
@@ -304,6 +306,8 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   // 追加プラグインが入れてほしいメニュー。動いている matomezu の画面が、既定の UI マッピングの末尾に足す（placeAdded）。引数と合うかは defineCommand の型（CommandPlace）が確かめる。
   // anchorMenu は、押した物にアンカーがあるときにどの右クリックのメニューにも足す項目（LayoutDef の anchorMenu）
   place?: { menus?: readonly MenuId[]; contextMenus?: readonly ContextMenuId[]; anchorMenu?: boolean }
+  // いつも出す物: パーツポジション（利用者の UI マッピングの差分）で隠させない（ビルトインプラグインだけが書ける。ui/arrangement.ts）
+  alwaysShown?: true
   // 文脈の read と recordAnnotations で読むレコードの種類（書かなければ、どの種類も読まない。スクリーンで呼ばれたときの定義 onScreen も同じ種類を読む）
   readsSubjects?(catalog: CoreCatalog): readonly string[]
 }
@@ -315,7 +319,7 @@ export interface StageCommandDef<A = undefined, Tt extends string = MessageKey> 
   // 取り消しのように、行えなくても終えられるコマンドのため）。書かなければ、どれも止められると押せない。使えない（出さない）ことと印刷プレビューの間は変えない
   denied?: "runs"
   // クリップボードの使い方（core/clipboard.ts）。名乗れば、キーで呼んだときは、続くブラウザのクリップボードのイベントの中で行い、操作の clipboard で読み書きする。
-  // copy・cut はメニューから呼んでも、ホストクライアントにイベントを起こしてもらって同じ道で行う（起こせなければ、クリップボード無しで行う）
+  // copy・cut はメニューから呼んでも、ホストクライアントにイベントを起こしてもらって同じ道で行う（起こせなければ、イベントの外で行う）
   clipboard?: ClipboardUse
   when(ctx: CommandContext): boolean // 出すか
   enabled?(ctx: CommandContext): boolean // 押せるか。無ければ、出ていれば押せる

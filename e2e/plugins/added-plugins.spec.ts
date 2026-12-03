@@ -8,7 +8,7 @@ import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
 import { openNewBookDialog } from "../helpers/new-book"
 import { items } from "../helpers/paper"
-import { enablePlugins } from "../helpers/settings"
+import { enablePlugins, openSettings, settingsDialog } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
 import { bookScreenUrl, openFirstBook, urlPlace } from "../helpers/url"
@@ -49,13 +49,17 @@ const temps: string[] = []
 test.afterEach(async ({ context }) => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
   const { plugins } = await (await context.request.get("/api/data")).json()
-  for (const { id } of plugins as { id: string }[])
-    if (id !== "ex2") await context.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id } })
+  for (const { id, installed } of plugins as { id: string; installed?: boolean }[])
+    if (id !== "ex2")
+      await context.request.post(installed ? "/api/plugins/uninstall" : "/api/plugins/remove", {
+        headers: aiAuth(),
+        data: { id },
+      })
 })
 
 test("常駐が結んだ追加プラグインを画面に渡し、画面はその見た目の JS を読む", async ({ page }) => {
   expect((await data(page)).plugins).toEqual([
-    { id: "ex2", version: "1.0.0", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
+    { id: "ex2", version: "1.0.0", title: "Example 2", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
   ])
   await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toHaveAccessibleName("判断")
@@ -118,7 +122,8 @@ test("動いている常駐にプラグインを足すと、開いている画�
   await reloaded()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex3"])
-  await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/0/ui.js", "/api/plugins/1/ui.js"]) // 読み込みの順は決まらない
+  // 足した ex3 は無効なので、その見た目の JS は配られず、読まない
+  await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/0/ui.js"])
 
   await mark()
   const removed = await page.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id: "ex3" } })
@@ -128,7 +133,7 @@ test("動いている常駐にプラグインを足すと、開いている画�
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })
 
-test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、窓は起動を止めて起動エラーの画面に id と理由を出し（AI の view の向け先に数えない）、［外して開く］でホストから外して開き直す", async ({
+test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、窓は起動を止めて起動エラーの画面に id と理由を出し（AI の view の向け先に数えない）、［無効にして開く］でホストで無効に戻して開き直す（リンクした物も外さない）", async ({
   page,
 }) => {
   // 星のビューを結んでいない ex3（ホストのエンジンでは台帳アセンブルでき、画面の見た目の台帳アセンブルで食い違う）
@@ -153,12 +158,17 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   // 知らせのつながりを閉じたので、常駐はこの窓を AI の view の向け先に数えない
   const ai = await joinedAiAuth()
   await expect.poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json()).toBeNull()
-  await page.getByRole("button", { name: "外して開く" }).click()
+  await page.getByRole("button", { name: "無効にして開く" }).click()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
-  expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
+  expect(
+    (await data(page)).plugins.map((p: { id: string; disabled?: boolean }) => [p.id, p.disabled === true]),
+  ).toEqual([
+    ["ex2", false],
+    ["ex3", true],
+  ])
 })
 
-test("起動エラーの画面で止めた窓が 2 枚あり、片方で外して開いたあとでも、もう片方の［外して開く］で開ける（もう外れているプラグインはホストが飛ばす）", async ({
+test("起動エラーの画面で止めた窓が 2 枚あり、片方で無効にして開いたあとでも、もう片方の［無効にして開く］で開ける（もう無効のプラグインはホストが飛ばす）", async ({
   page,
   newPage,
 }) => {
@@ -174,14 +184,14 @@ test("起動エラーの画面で止めた窓が 2 枚あり、片方で外し�
   const other = await newPage()
   await openFirstBook(other)
   await expect(stopped(other)).toBeVisible()
-  await other.getByRole("button", { name: "外して開く" }).click()
+  await other.getByRole("button", { name: "無効にして開く" }).click()
   await expect(stopped(other)).toHaveCount(0)
-  await page.getByRole("button", { name: "外して開く" }).click()
+  await page.getByRole("button", { name: "無効にして開く" }).click()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   await expect(page.getByRole("alert")).toHaveCount(0)
 })
 
-test("起動エラーの画面で外したプラグインのページを持つブックが在っても、開き直した窓で、関係ないフォルダの名前を変えられる（読めないブックで書庫のアクションが断られない）", async ({
+test("起動エラーの画面で無効にしたプラグインのページを持つブックが在っても、開き直した窓で、関係ないフォルダの名前を変えられる（読めないブックで書庫のアクションが断られない）", async ({
   page,
 }) => {
   const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
@@ -198,7 +208,7 @@ test("起動エラーの画面で外したプラグインのページを持つ�
   expect((await perform("@matomezu/base:page-add", { type: "ex3:board" }, { book: book.result.book })).ok).toBe(true)
   expect((await perform("@matomezu/base:folder-create", { title: "関係ない所", into: "library-home" })).ok).toBe(true)
   await page.goto("/")
-  await page.getByRole("button", { name: "外して開く" }).click()
+  await page.getByRole("button", { name: "無効にして開く" }).click()
   await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
@@ -476,4 +486,47 @@ test("ex12 のスクリーンアレンジメントに替えると、スクリー
   await page.reload()
   await expect(page.locator("[data-ex12-row]")).toHaveCount(3)
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
+})
+
+test("Plugins の行: 有効でパーツポジションに出る物を持つ物は［パーツポジションで見る］でその区画だけに絞ったパーツポジションへ移り（× で全部に戻る）、入れた物は［アンインストール］で確かめてから外せる", async ({
+  page,
+}) => {
+  const installed = await page.request.post("/api/plugins/install", {
+    headers: aiAuth(),
+    data: { dir: resolve("test/added-plugins/ex3") },
+  })
+  expect(await installed.json()).toEqual({ ok: true, id: "ex3" })
+  await openFirstBook(page)
+  await enablePlugins(page, "ex3")
+  await openSettings(page)
+  const dialog = settingsDialog(page)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
+  const panel = dialog.getByRole("tabpanel", { name: "プラグイン" })
+  const box = panel.getByRole("checkbox", { name: "Example 3" })
+  await expect(box).toBeChecked()
+  // ex3 はステージの下にウィジェットを置くので、その区画だけに絞り、ex3 の行に印を付ける。リンクした ex2 はパーツポジションに出る物を持たない
+  await expect(panel.getByRole("button", { name: "パーツポジションで見る" })).toHaveCount(1)
+  await panel.getByRole("button", { name: "パーツポジションで見る" }).click()
+  const arrangement = dialog.getByRole("tabpanel", { name: "パーツポジション" })
+  await expect(arrangement.getByText("Example 3の物だけ")).toBeVisible()
+  const regions = arrangement.getByRole("region")
+  await expect(regions).toHaveCount(1)
+  await expect(regions.getByRole("listitem").filter({ hasText: "Example 3" })).toHaveCount(1)
+  await expect(regions.getByRole("listitem").filter({ hasText: "matomezu" }).first()).toBeVisible() // 区画の中は全部の行を出す
+  await arrangement.getByRole("button", { name: "全部の区画を出す" }).click()
+  await expect(arrangement.getByText("Example 3の物だけ")).toHaveCount(0)
+  await expect.poll(async () => regions.count()).toBeGreaterThan(1)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
+  await expect(box).toBeChecked()
+  await panel.getByRole("button", { name: "アンインストール" }).click()
+  const ask = page.getByRole("alertdialog", { name: "Example 3 をアンインストールしますか" })
+  await expect(ask).toContainText("ex3 v1.0.0")
+  await expect(ask).toContainText("画面を読み直します")
+  await ask.getByRole("button", { name: "やめる" }).click()
+  await expect(box).toBeChecked()
+  await page.evaluate(() => Object.assign(window, { notReloaded: true }))
+  await panel.getByRole("button", { name: "アンインストール" }).click()
+  await ask.getByRole("button", { name: "アンインストールする" }).click()
+  await page.waitForFunction(() => !("notReloaded" in window))
+  await expect.poll(async () => (await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })

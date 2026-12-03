@@ -1,6 +1,7 @@
 // 線の見た目: 形の並びを包むラインビューと形の上の〇（ui/connector.ts）、線の編集のダイアログ、線の既定の通り方の設定のコンポーネント
 import { type ConnectorUi, definePluginUi } from "../../../plugin-api/ui"
 import { LINE_PLUGIN } from "."
+import { kit } from "./kit"
 import { EditLineDialog } from "./LineDialog"
 import { LineView, PortOverlay } from "./LineView"
 import { LINE, LINE_EDIT_DIALOG, LINE_ROUTE } from "./line"
@@ -18,6 +19,8 @@ const LINE_DIALOG_VIEWS = { [LINE_EDIT_DIALOG.id]: EditLineDialog }
 const LINE_SETTING_VIEWS = { [LINE_ROUTE.id]: { control: RouteSetting } }
 
 export const LINE_UI = definePluginUi(LINE_PLUGIN, {
+  // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
+  contextMenus: [{ id: kit.name("line-context"), title: kit.message("Right-click: line") }],
   connectors: { [LINE.id]: LINE_CONNECTOR_UI },
   settingViews: LINE_SETTING_VIEWS,
   dialogViews: LINE_DIALOG_VIEWS,

@@ -13,7 +13,7 @@ import {
   type RefreshRequest,
   takesBook,
 } from "./def/action"
-import type { FollowedEntryChange, HostMessage } from "./def/follow-step"
+import type { FollowedEntryChange, OwnedHostMessage } from "./def/follow-step"
 import type { SentPayload } from "./def/payload"
 import { shownToAI } from "./def/subject"
 import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entry-titles"
@@ -97,7 +97,7 @@ export type PerformedIn =
       actionChanges?: TableChanges
       // フォローステップがバックヤードの中で変えたページとフォルダの id（アクションも変えた物を含む）
       followedRowIds?: readonly string[]
-      hostMessages?: readonly HostMessage[] // フォローステップが返した、送る常駐メッセージの並び（常駐がバルクの書き込みと一緒に送る）
+      hostMessages?: readonly OwnedHostMessage[] // フォローステップが返した、送る常駐メッセージの並び（常駐がバルクの書き込みと一緒に送る）
     }
   | Refused
   // 要る行が世界に無いか、中身を持っていない（常駐は、その行を足して行い直す）。books は、フォローステップがバックヤードの中に行う事の先のブックか、
@@ -585,7 +585,7 @@ type FollowedIn = {
   ok: true
   records: readonly RecordChange[]
   followed: readonly { subject: string; id: string }[]
-  hostMessages: readonly HostMessage[]
+  hostMessages: readonly OwnedHostMessage[]
   changes?: TableChanges
   annotations: Annotations
   followedRows: readonly string[]

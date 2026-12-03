@@ -272,8 +272,10 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ticket-complete で完了したチケット（完了のレーンにあり、完了の行を持つ物）を、リリースノートの未記入にする（Go の移し替え。migrate_release_note.go）
 	`SELECT 1;`,
+	// 完了のレーンにあるチケットに、閉じた時点（completedAt）を足す（Go の移し替え。migrate_completed_at.go）
+	`SELECT 1;`,
 	// アノテーションをレコードにも持つ（表 record_annotations。種類とレコードの id ごとの並び。レコードの id は種類の中でしか一意でない）
-	`CREATE TABLE record_annotations (
+	`CREATE TABLE IF NOT EXISTS record_annotations (
 		subject TEXT NOT NULL,
 		id TEXT NOT NULL,
 		body TEXT NOT NULL,
@@ -319,6 +321,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	56: addStoryMapPlaces,
 	57: dropStoryPrompt,
 	58: addReleaseNotePending,
+	59: addCompletedAt,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

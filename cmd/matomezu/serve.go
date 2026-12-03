@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -114,11 +115,21 @@ func (c *serveCmd) Run() error {
 		err error
 	}
 	var dropped []notBuilt
-	for _, dir := range c.Plugin {
+	// 開発者のフォルダを読む物（--plugin）を先に、保管庫フォルダに入れた物を後に読む（同じ id なら、先の物を足して後の物を外す）
+	installed, err := plugin.InstalledDirs(h.PluginsDir())
+	if err != nil {
+		return err
+	}
+	for i, dir := range append(slices.Clone(c.Plugin), installed...) {
 		b, err := plugin.Build(dir, eng.Modules())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
 			dropped = append(dropped, notBuilt{dir, err})
+			continue
+		}
+		b.Installed = i >= len(c.Plugin)
+		if b.Installed && slices.ContainsFunc(added, func(l *plugin.Bundle) bool { return l.Manifest.ID == b.Manifest.ID }) {
+			fmt.Fprintf(os.Stderr, "plugin %s is not added: --plugin adds %s\n", dir, b.Manifest.ID)
 			continue
 		}
 		added = append(added, b)
@@ -130,6 +141,7 @@ func (c *serveCmd) Run() error {
 	for _, d := range dropped {
 		hub.NoteDropped(d.dir, d.err)
 	}
+	hub.SetPluginsDir(h.PluginsDir())
 	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS)})
 	hub.SetCommand(typedName("matomezu"))
 	// 新しい版を、立ったときと 1 日ごとに確かめる（利用者の設定が許せば。開発の版は確かめない）

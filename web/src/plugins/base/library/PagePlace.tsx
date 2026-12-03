@@ -82,6 +82,7 @@ function PagePlace() {
 
 export const PAGE_PLACE = defineWidget({
   id: kit.name("page-place"),
+  title: kit.message("Page place"),
   slots: STAGE_SLOTS,
   view: PagePlace,
 })
