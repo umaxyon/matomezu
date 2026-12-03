@@ -14,7 +14,14 @@ import { PROJECT } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { useOpenProjectSettings } from "../project-settings/useOpenProjectSettings"
 import { STORY } from "../story"
-import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, ticketsOfBoard } from "../story/shown"
+import {
+  type ShownBoard,
+  shownBoardOf,
+  storiesOf,
+  storyChoiceLabel,
+  ticketsOfBoard,
+  withShownBoard,
+} from "../story/shown"
 import { StoryMap } from "../story/ui"
 import { TICKET } from "../ticket"
 import { TICKET_FILTER } from "../wide-search"
@@ -61,7 +68,7 @@ export function TaskboardView() {
         const hidden = maximized !== NO_STATE && maximized.board !== project.id
         const projectStories = storiesOf(stories, project.id)
         const shown = shownBoardOf(shownBoards[project.id], projectStories)
-        const show = (board: ShownBoard) => updateShownBoards(now => ({ ...now, [project.id]: board }))
+        const show = (board: ShownBoard) => updateShownBoards(now => withShownBoard(now, project.id, board))
         const shownStory = shown.kind === "story" ? projectStories.find(s => s.id === shown.story) : undefined
         const laneMax = maximized !== NO_STATE && maximized.board === project.id ? maximized.lane : undefined
         return (

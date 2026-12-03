@@ -25,6 +25,9 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
 })
 
 declare module "../../core/catalog" {
+  interface ContextMenuTable {
+    "@matomezu/taskboard:ticket-context": { ticket: string } // タスクボードのチケットカード（右クリックしたチケットの id）
+  }
   interface SlotTable {
     "@matomezu/taskboard:plugin-frames": { project: string } // プロジェクトのレーンの右に並べる、プラグインフレーム（そのボードのプロジェクトの id を受け取る）
   }
