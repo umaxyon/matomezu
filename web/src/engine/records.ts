@@ -2,13 +2,14 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { isAIListed, listAIRecords, recordContext, UNLISTED_MODES } from "../core/ai-list"
-import { type Annotations, restoreAllAnnotations } from "../core/annotation"
+import { type Annotations, restoreAllAnnotations, restoreAnnotations } from "../core/annotation"
 import { briefLine } from "../core/brief"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { readsOnlyNames } from "../core/perform-world"
+import type { RecordAnnotationsOf } from "../core/record-annotation"
 import { type Condition, type KeyValues, keyValuesOf } from "../core/record-keys"
 import { type RecordSource, sourceOf } from "../core/record-source"
 import { REMOVED, type RecordChange, restoreRecords } from "../core/records"
@@ -29,6 +30,17 @@ const hostAnnotationsOf = globalThis as { matomezuHostAnnotations?: () => string
 export function hostAnnotations(): (() => Annotations) | null {
   const all = hostAnnotationsOf.matomezuHostAnnotations
   return all ? () => restoreAllAnnotations(parseOr(all())) : null
+}
+
+// ホストが置いた、レコード 1 件のアノテーションを引く口（常駐が行う間だけ答える。並びの JSON。無ければ空の文字）
+const hostRecordAnnotationsOf = globalThis as {
+  matomezuHostRecordAnnotations?: (subject: string, id: string) => string
+}
+
+// レコードのアノテーションの読み口（ホストが口を置いていなければ null。形の合わない物は restoreAnnotations が外す）
+export function hostRecordAnnotations(): RecordAnnotationsOf | null {
+  const one = hostRecordAnnotationsOf.matomezuHostRecordAnnotations
+  return one ? (subject, id) => restoreAnnotations(parseOr(one(subject, id))) : null
 }
 
 type HostFound = Readonly<Record<string, { record?: unknown; keys?: KeyValues }>>

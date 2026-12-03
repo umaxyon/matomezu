@@ -600,3 +600,36 @@ func (h *Hub) tablesForTest() ([]storage.Page, []storage.Folder) {
 	defer h.mu.Unlock()
 	return h.tables()
 }
+
+// レコードを消すと、そのレコードのアノテーションも同じ書き込みで消える（置き場所からもハブからも）
+func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
+	t.Parallel()
+	hub, store, c := bulkHub(t)
+	records, _ := hub.Records()
+	project := ""
+	for id := range records["@matomezu/taskboard:project"] {
+		project = id
+	}
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget"}`, nil, "t1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("add = %+v, %v", done, err)
+	}
+	note := json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["t1"],"props":{"text":"hi"}}]`)
+	key := storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}
+	if err := store.Apply(storage.Batch{RecordNotes: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
+		t.Fatal(err)
+	}
+	hub.recordNotes[key] = note
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:ticket-remove", `{}`, &engine.On{Record: "t1"}),
+	}, Client: c.id, Seq: 2}); err != nil || !done.OK {
+		t.Fatalf("remove = %+v, %v", done, err)
+	}
+	if all, _ := store.RecordAnnotations(); len(all) != 0 {
+		t.Fatalf("stored = %v", all)
+	}
+	if _, ok := hub.recordNotes[key]; ok {
+		t.Fatal("the hub still holds the annotations of the removed ticket")
+	}
+}

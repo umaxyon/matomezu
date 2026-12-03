@@ -19,13 +19,14 @@ import { detectLang } from "../core/i18n/i18n"
 import { changedIn } from "../core/ids"
 import { type Awaited, newlyAwaiting, refusalOf } from "../core/mediator"
 import type { PerformedIn, World } from "../core/perform-world"
+import type { RecordAnnotationsChange } from "../core/record-annotation"
 import { type Counters, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
-import { hostAnnotations, hostSource, withKeys } from "./records"
+import { hostAnnotations, hostRecordAnnotations, hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
 // 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
@@ -81,6 +82,7 @@ type Output =
       trashing: readonly string[]
       settings?: unknown
       annotations?: Annotations
+      recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの新しい並び（空なら全部無くなった）
       records?: readonly RecordChange[] // 変わったレコード（消したなら record は removed）
       counters?: Counters
       notice?: string
@@ -184,6 +186,7 @@ export function perform(of: Assembled, input: Input): Output {
   const source = hostSource(records)
   const tables = read.library
   const allAnnotations = hostAnnotations()
+  const recordAnnotations = hostRecordAnnotations()
   const world = {
     ...tables,
     settings,
@@ -192,6 +195,7 @@ export function perform(of: Assembled, input: Input): Output {
     counters,
     ...(source ? { source } : {}),
     ...(allAnnotations ? { allAnnotations } : {}),
+    ...(recordAnnotations ? { recordAnnotations } : {}),
   }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()
@@ -269,6 +273,7 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.followOnly ? { followOnly: done.followOnly } : {}),
     ...(done.settings ? { settings: done.settings } : {}),
     ...(done.annotations ? { annotations: done.annotations } : {}),
+    ...(done.recordAnnotations ? { recordAnnotations: done.recordAnnotations } : {}),
     ...(awaited.length > 0 ? { awaited } : {}),
     ...(done.records ? { records: done.records.map(c => withKeys(catalog, c)) } : {}),
     ...(done.counters ? { counters: done.counters } : {}),
