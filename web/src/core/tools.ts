@@ -1,11 +1,12 @@
-// 道具（core/def/tool.ts）の組と、今の道具。今の道具は組ごとに窓の状態（Workspace の tools）が持つので、
-// 同じ組を使うステージどうしは、開いているブックやそのタイプが違っても同じ道具になる。
+// 道具（core/def/tool.ts）の組と、今の道具。今の道具は組ごとにスクリーン（core/window.ts の OpenedScreen の tools）が持つので、
+// 同じ組を使うステージどうしは、開いているブックやそのタイプが違っても同じ道具になる。道具の組は、ステージではページのタイプが、ステージを並べないスクリーンではスクリーンの定義が名指す。
 // 道具の行うアクション（performs）がどれも認可ステップに止められるステージでは、その道具は使えず、組の使える道具を使う（覚えている道具は変えない）
 
 import type { Actor } from "./actor"
 import type { ToolId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { NO_CONTROL_CENTER } from "./def/action"
+import type { PluginStateRead } from "./def/plugin-state"
 import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail } from "./errors"
 import { type AskedOutermost, actionQuery, deniedBy, inspect, refusedToVisitor } from "./inspect"
@@ -29,6 +30,14 @@ export const toolDef = (catalog: CoreCatalog, id: string): ToolDef => catalog.to
 export function toolSetOf(catalog: CoreCatalog, stage: Pick<Stage, "opened">): string | null {
   const page = openedPage(stage.opened)
   return page === NO_PAGE ? null : (pageType(catalog, page.type).tools ?? null)
+}
+
+// ステージを並べないスクリーン（定義 def）で今使う道具の組の id（定義が組を名指さないか、usesTools が今は使わないと答えれば null）。
+// read は、そのスクリーンの、定義の持ち主のプラグイン状態を読む
+export function screenToolSetOf(catalog: CoreCatalog, def: string, read: PluginStateRead): string | null {
+  const screen = catalog.screens.get(def)
+  if (screen?.tools === undefined || screen.stages) return null
+  return (screen.usesTools?.(read) ?? true) ? screen.tools : null
 }
 
 // 組の道具（回す順。組の道具があることは台帳アセンブルが確かめるので、表の道具の id として返す）
@@ -60,6 +69,37 @@ export function toolUsable(
   const asked = { controlCenter: NO_CONTROL_CENTER, [SOURCE]: source }
   return performs.some(action => {
     const answer = inspect(catalog, actionQuery(catalog, action, on, actor, page ? { page } : undefined), asked)
+    return deniedBy(answer) === null && !refusedToVisitor(answer)
+  })
+}
+
+// 組 set の今の道具: tools が覚えている道具を usable が使えるとしなければ、組の回す順で次の使える道具（どれも使えなければ null）
+export function usableToolIn(
+  catalog: CoreCatalog,
+  tools: Tools,
+  set: string,
+  usable: (tool: ToolId) => boolean,
+): ToolId | null {
+  const tool = toolIn(catalog, tools, set)
+  if (usable(tool)) return tool
+  const next = nextTool(catalog, set, tool, usable)
+  return usable(next) ? next : null
+}
+
+// 道具を、ステージを並べないスクリーンで使えるか: 行うアクションが無いか、どれかを、コントロールセンター controlCenter で認可ステップが止めず、
+// ビジターの窓なら行える（ステージから呼ぶコマンドと違い、開いている物が無いので、スクリーンから呼ぶコマンドと同じにコントロールセンターで問う）
+export function screenToolUsable(
+  catalog: CoreCatalog,
+  tool: string,
+  controlCenter: string,
+  source: RecordSource,
+  actor: Actor,
+): boolean {
+  const performs = toolDef(catalog, tool).performs ?? []
+  if (performs.length === 0) return true
+  const asked = { controlCenter, [SOURCE]: source }
+  return performs.some(action => {
+    const answer = inspect(catalog, actionQuery(catalog, action, undefined, actor), asked)
     return deniedBy(answer) === null && !refusedToVisitor(answer)
   })
 }

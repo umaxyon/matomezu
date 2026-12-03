@@ -45,7 +45,6 @@ import {
 import {
   hasTool,
   NO_TOOL,
-  nextTool,
   placingTool,
   type Tools,
   type ToolWorld,
@@ -53,6 +52,7 @@ import {
   toolIn,
   toolSetOf,
   toolUsable,
+  usableToolIn,
 } from "./tools"
 
 // 横に並べる。share は分割したときの左のステージの幅の割合（分割をやめても覚えていて、次に分割したときもその割合で分ける）
@@ -154,12 +154,7 @@ export function focus(ws: Workspace, id: string): Workspace {
 // 組の回す順で次の使える道具（どれも使えなければ null）
 export function toolOf(catalog: CoreCatalog, tools: Tools, stage: Stage, from: ToolWorld, actor: Actor): ToolId | null {
   const set = toolSetOf(catalog, stage)
-  if (!set) return null
-  const usable = usableIn(catalog, stage, from, actor)
-  const tool = toolIn(catalog, tools, set)
-  if (usable(tool)) return tool
-  const next = nextTool(catalog, set, tool, usable)
-  return usable(next) ? next : null
+  return set ? usableToolIn(catalog, tools, set, usableIn(catalog, stage, from, actor)) : null
 }
 
 // ステージで行う者 actor が道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
