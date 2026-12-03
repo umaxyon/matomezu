@@ -212,7 +212,7 @@ const FRAMES = [
   "right-side-panel/hooks.tsx",
   "scrap/ScrapForm.tsx",
   "scrap/ScrapView.tsx",
-  "scrap/preview-screens.tsx",
+  "scrap/look-screens.tsx",
   "search/SearchDialog.tsx",
   "stage/StageView.tsx",
   "stage/index.ts",
