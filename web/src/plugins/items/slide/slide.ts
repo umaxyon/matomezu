@@ -143,6 +143,7 @@ export const TEXT_FRAME = kit.defineShape({
   size: TEXT_FRAME_SIZE,
   min: MIN,
   labelOf: item => item.props.text, // 文字枠の名前は、書いた文字
+  textOf: item => item.props.text, // 文字枠の文字は、書いた文字（装飾を持たない。base の textOf）
 })
 
 // 枠 r の中の割合の点 p の、紙の上の点

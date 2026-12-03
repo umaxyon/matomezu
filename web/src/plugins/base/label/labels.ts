@@ -5,14 +5,14 @@ import { connectorsOf, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import { spanFits } from "../../../core/text-span"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
-import { parseRich, plainOf } from "../text/rich"
+import { plainText } from "../text/rich"
 
 export type AnchorLabel = { text: string } | { title: string }
 
 // 本文の書き方の名前から、装飾を外した 1 行（空白だけなら null）
 function plain(text: string | null | undefined): { text: string } | null {
   if (typeof text !== "string") return null
-  const line = parseRich(text).map(plainOf).join(" ").trim()
+  const line = plainText(text).replaceAll("\n", " ").trim()
   return line === "" ? null : { text: line }
 }
 

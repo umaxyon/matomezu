@@ -199,6 +199,9 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
 // 区切りの並びの文字だけ（記号を外したもの）
 export const plainOf = (line: RichLine) => line.map(r => r.text).join("")
 
+// 本文から装飾を外した、ただの文字（改行は残す）
+export const plainText = (text: string): string => parseRich(text).map(plainOf).join("\n")
+
 // 区切りの並びを、本文の文字列に戻す（parseRich の逆。読み直すと同じ区切りになる）。太字の記号を外に、色の記号を中に書き、
 // 記号と読まれる字の前に \ を置く（読み直して記号にならない字には置かない）
 export function stringifyRich(lines: readonly RichLine[]): string {

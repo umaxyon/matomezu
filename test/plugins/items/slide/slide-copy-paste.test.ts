@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { NO_WINDOW_CLIP } from "../../../../web/src/core/clipboard"
 import { screenOf } from "../../../../web/src/core/window"
+import { CLIPBOARD_KEYS } from "../../../../web/src/host-client/window-io"
 import { clipAt, type SlideClip, slideClipOfData } from "../../../../web/src/plugins/items/slide/clip"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { CORE_CATALOG, newStore } from "../../../support"
@@ -153,4 +154,18 @@ test("ポインタの所に貼る位置は、写した物全体の左上を合�
     { x: 50, y: 60 },
     { x: 240, y: 140 },
   ])
+})
+
+test("キーのコピーは、写した物の文字を OS のクリップボードの text/plain にも書く（文字の無い物は飛ばす）", () => {
+  const store = newStore({ books: [slideBook()], clipboardEventOf: key => CLIPBOARD_KEYS[key] })
+  store.actions.select("s1", ["a", "b"])
+  expect(store.actions.pressKey("Mod+C", ["@matomezu/slide:slide"])).toBe("waits")
+  const data = new Map<string, string>()
+  const carried = {
+    getData: (f: string) => data.get(f) ?? "",
+    setData: (f: string, v: string) => void data.set(f, v),
+    files: [],
+  }
+  expect(store.clipboardEvent("copy", carried, "http://localhost:1")).toBe(true)
+  expect(data.get("text/plain")).toBe("字")
 })
