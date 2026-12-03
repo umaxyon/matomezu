@@ -331,6 +331,7 @@ import {
   SETTINGS_SET,
   SETTINGS_SET_COMMAND,
   SKIN,
+  UI_MAPPING_CHANGES,
   USER_NAME,
 } from "./settings"
 import {
@@ -753,6 +754,7 @@ export const BASE = defineBuiltin(
       SESSION_RENAME,
       CORNER_STATUS_ORDER,
       ENABLED_PLUGINS,
+      UI_MAPPING_CHANGES,
       SOFT_BREAK,
       SHOW_UNREADABLE_FOLDER,
       UPDATE_CHECK,
@@ -1016,6 +1018,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:soft-break": typeof SOFT_BREAK
     "@matomezu/base:corner-status-order": typeof CORNER_STATUS_ORDER
     "@matomezu/base:enabled-plugins": typeof ENABLED_PLUGINS
+    "@matomezu/base:ui-mapping-changes": typeof UI_MAPPING_CHANGES
     "@matomezu/base:show-unreadable-folder": typeof SHOW_UNREADABLE_FOLDER
     "@matomezu/base:skin": typeof SKIN
     "@matomezu/base:keys": typeof KEYS

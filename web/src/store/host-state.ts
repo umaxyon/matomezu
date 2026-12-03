@@ -116,7 +116,7 @@ export interface EnabledPlugin {
 // problems は設定画面の追加プラグインの行に出す問題（常駐が送らなければ無い）。
 // どれも、プラグインが変われば窓を読み直すので、窓を開いている間は変わらない（problems の読めない物は、手元の読めない物のフォルダにある物だけ数える）
 // 追加プラグインの名乗り（matomezu.json の title と description。追加プラグインはコードに名乗りを書かない）
-export interface PluginNaming {
+interface PluginNaming {
   title: string
   description?: string
 }

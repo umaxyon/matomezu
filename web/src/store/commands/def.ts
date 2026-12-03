@@ -282,6 +282,8 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   // 追加プラグインが入れてほしいメニュー。動いている matomezu の画面が、既定の UI マッピングの末尾に足す（placeAdded）。引数と合うかは defineCommand の型（CommandPlace）が確かめる。
   // anchorMenu は、押した物にアンカーがあるときにどの右クリックのメニューにも足す項目（LayoutDef の anchorMenu）
   place?: { menus?: readonly MenuId[]; contextMenus?: readonly ContextMenuId[]; anchorMenu?: boolean }
+  // いつも出す物: 配置（利用者の UI マッピングの差分）で隠させない（ビルトインプラグインだけが書ける。ui/arrangement.ts）
+  alwaysShown?: true
 }
 
 // ステージから呼ぶコマンド（defineCommand）。呼ばれた場所のステージとブックを受け取る
