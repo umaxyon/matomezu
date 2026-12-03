@@ -109,14 +109,14 @@ export const NOTE_ADD = kit.defineAction({
     text: TEXT,
     bubble: z.boolean().optional(),
   }),
-  run: ({ page, annotations }, args, ctx) => {
+  run: ({ annotations, ...on }, args, ctx) => {
     const id = freshId(
       ctx.newId,
       annotations.map(a => a.id),
     )
     const props: NoteProps = { workroom: args.workroom, text: args.text, bubble: args.bubble ?? true, addedAt: ctx.now }
     const note: Annotation = { id, annotation: NOTE.id, anchors: args.anchors, props }
-    return { next: { page, annotations: [...annotations, note] }, result: { note: id } }
+    return { next: { ...on, annotations: [...annotations, note] }, result: { note: id } }
   },
 })
 
@@ -133,14 +133,14 @@ export const NOTE_UPDATE = kit.defineAction({
     text: TEXT.optional(),
     bubble: z.boolean().optional(),
   }),
-  run: ({ page, annotations }, { note, ...change }) => {
+  run: ({ annotations, ...on }, { note, ...change }) => {
     const next = changeNote(annotations, note, p => {
       const changed = { ...p, ...change }
       if (changed.text === p.text) return changed.bubble === p.bubble ? null : changed
       const { readAt: _, talkedAt: __, ...unread } = changed
       return unread
     })
-    return next ? { next: { page, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 
@@ -152,11 +152,11 @@ export const NOTE_READ = kit.defineAction({
   title: "Mark note read",
   target: "annotations",
   args: ID_ARGS,
-  run: ({ page, annotations }, args, ctx) => {
+  run: ({ annotations, ...on }, args, ctx) => {
     const props = noteIn(annotations, args.note)
     if (!props || props.readAt || (isAI(ctx.actor) && props.workroom !== workroomOfActor(ctx.actor))) return null
     const next = changeNote(annotations, args.note, p => ({ ...p, readAt: ctx.now }))
-    return next ? { next: { page, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 
@@ -171,7 +171,7 @@ export const NOTE_TALKED = kit.defineAction({
   userOnly: true,
   runsWhenUserTalks: true,
   args: z.strictObject({}),
-  run: ({ page, annotations }, _args, ctx) => {
+  run: ({ annotations, ...on }, _args, ctx) => {
     let changed = false
     const next = annotations.map(a => {
       if (a.annotation !== NOTE.id) return a
@@ -180,7 +180,7 @@ export const NOTE_TALKED = kit.defineAction({
       changed = true
       return { ...a, props: { ...p, talkedAt: ctx.now } }
     })
-    return changed ? { next: { page, annotations: next }, result: {} } : null
+    return changed ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 
@@ -192,9 +192,9 @@ export const NOTE_REMOVE = kit.defineAction({
   target: "annotations",
   userOnly: true,
   args: ID_ARGS,
-  run: ({ page, annotations }, args) => {
+  run: ({ annotations, ...on }, args) => {
     const next = withoutNote(annotations, args.note)
-    return next ? { next: { page, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 export { NOTE_EXPIRY } from "./expiry"
