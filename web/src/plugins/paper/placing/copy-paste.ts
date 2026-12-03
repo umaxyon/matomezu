@@ -1,4 +1,4 @@
-// コピー・切り取り・貼り付け・複製のコマンド。写し（clip.ts の Clip）は、コピーと切り取りで土台のクリップボード（種類 clip）に書き、土台が matomezuクリップ置き場と OS のクリップボードに置く
+// コピー・切り取り・貼り付け・複製のコマンド。写し（clip.ts の Clip）は、コピーと切り取りで土台のクリップボード（種類 clip）に書き、土台が matomezuクリップ置き場と OS のクリップボードに置く（写した形の文字も、base の shapesText で添える）
 // （matomezuクリップ置き場はブック・ページをまたいで貼れ、読み込み直すと消える）。キーの貼り付け（Ctrl+V）は OS のクリップボードから貼り（別の窓でも、読み込み直したあとでも貼れる）、
 // 写しが無くファイル（画像など）があれば、紙のビューに渡す。右クリックのメニューの貼り付けは、 matomezuクリップ置き場の物を貼る（ブラウザは、メニューからは OS のクリップボードの独自の形式を読ませない）。
 // 貼るときは、アクション item-paste に写しを渡す（選んだ物に応じて入れる先を決め、収まらなければ収まる一番近い所へ寄せる）
@@ -16,7 +16,16 @@ import {
   type ShapeParent,
   walkShapes,
 } from "../../../plugin-api"
-import { hasOpenedPage, NO_SHAPE_DEF, NO_SIZE, placedSize, refusalMessage, shapeDefOf, whenPerformed } from "../../base"
+import {
+  hasOpenedPage,
+  NO_SHAPE_DEF,
+  NO_SIZE,
+  placedSize,
+  refusalMessage,
+  shapeDefOf,
+  shapesText,
+  whenPerformed,
+} from "../../base"
 import { kit } from "../kit"
 import { ITEM_PASTE, ITEM_REMOVE } from "./actions"
 import { type Clip, clipOf, clipOfData, nearestPaste } from "./clip"
@@ -105,7 +114,7 @@ export const PAPER_COPY = kit.defineCommand({
   clipboard: "copy",
   run: (ctx, a) => {
     const clip = copiedClip(ctx, a)
-    if (clip) a.clipboard.write(CLIP_KIND, clip)
+    if (clip) a.clipboard.write(CLIP_KIND, clip, shapesText(ctx.catalog, clip.shapes))
   },
   // 形を選んでいるときだけ出す（選んでいなければ、ブラウザ自身のコピーを塞がない）
   when: ctx => hasOpenedPage(ctx) && itemsSelected(ctx) && ctx.page.items !== undefined,
@@ -124,7 +133,7 @@ export const PAPER_CUT = kit.defineCommand({
     if (!hasOpenedPage(ctx) || !clip) return
     const done = a.perform(ITEM_REMOVE.id, { items: [...selection] }, { page: ctx.page.id })
     if (!done.ok) return
-    a.clipboard.write(CLIP_KIND, clip)
+    a.clipboard.write(CLIP_KIND, clip, shapesText(ctx.catalog, clip.shapes))
     a.select([])
   },
   when: ctx => hasOpenedPage(ctx) && itemsSelected(ctx),
