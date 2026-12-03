@@ -56,7 +56,7 @@ export const HISTORY = kit.defineSubject({
   shownToVisitors: true,
   title: "ticket history",
   aiDescription:
-    "One line of a ticket's history: the ticket's id, the topic (the id of a value of the enum history-topic), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added. The list goes from the newest line, 20 at a time (go on with before), each line with its ticket and time: list a ticket's history with where ticket.",
+    "One line of a ticket's history: the ticket's id, the topic (the id of a value of the enum history-topic), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added. Each line of the list has its ticket and time: list a ticket's history with where ticket.",
   record: z.strictObject({
     id: z.string().min(1),
     ticket: z.string().min(1),

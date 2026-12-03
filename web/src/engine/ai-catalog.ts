@@ -1,8 +1,9 @@
 // MCP 公開ツールの actions の元になる物を、台帳アセンブルの結果（Assembled）の機能台帳から書き出す。台帳アセンブルの結果は、呼ぶたびに引数で受ける
 
+import { type AIListOrder, aiListsOf } from "../core/ai-list"
 import { PALETTE, PALETTE_MEANINGS } from "../core/color"
 import { slideIsBackground } from "../core/def/page-type"
-import { shownToAI } from "../core/def/subject"
+import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { translate } from "../core/i18n/i18n"
 import { settingSchema } from "../core/settings"
 import { growKindOf, textColorRef, themesFor } from "../plugins/base"
@@ -79,7 +80,7 @@ function aiTables(of: Assembled) {
     subjects: [...catalog.subjects.values()].filter(shownToAI).map(s => ({
       id: s.id,
       title: en(s.title),
-      description: s.aiDescription,
+      description: s.aiDescription + listSentence(s),
       record: aiSchema(s.record),
       // 一覧の既定の目次に載せない物（read_records の unlisted で include か only を付けると取れる）
       ...(s.aiListed ? { unlisted: s.aiListed.unlisted } : {}),
@@ -113,4 +114,20 @@ function aiTables(of: Assembled) {
       meaning: c.aiDescription,
     })),
   }
+}
+
+// 種類の説明の後ろに付ける、一覧（read_records）の既定の並びと件数の文（索引キーで探す種類だけ。載せない物だけの一覧の並びが違えば、それも）
+function listSentence(def: SubjectDef): string {
+  const { list, unlistedList } = aiListsOf(def)
+  if (!list) return ""
+  const by = (l: AIListOrder) =>
+    `by ${l.order.key} ${l.order.dir === "asc" ? "ascending" : "descending"}, ${l.limit} at a time`
+  const unlisted =
+    unlistedList &&
+    (unlistedList.order.key !== list.order.key ||
+      unlistedList.order.dir !== list.order.dir ||
+      unlistedList.limit !== list.limit)
+      ? ` With unlisted only, it lists ${by(unlistedList)}.`
+      : ""
+  return ` The list goes ${by(list)}.${unlisted}`
 }
