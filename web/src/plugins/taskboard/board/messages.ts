@@ -4,7 +4,10 @@ import { defineMessages } from "../../../plugin-api"
 export const BOARD_MESSAGES = defineMessages({
   "project order": { en: "Project order", ja: "プロジェクトの並び" },
   "No projects": { en: "No projects", ja: "プロジェクトはありません" },
-  "Show story board": { en: "Show story board", ja: "ストーリーのボード表示" }, // チケットカードの右クリックのメニュー
+  // チケットカードの右クリックのメニュー
+  "Show project board": { en: "Show project board", ja: "プロジェクトボードの表示" },
+  "Show story board": { en: "Show story board", ja: "ストーリーのボード表示" },
+  "Show story map": { en: "Show story map", ja: "ストーリーマップの表示" },
   Maximize: { en: "Maximize", ja: "最大化" },
   "Restore size": { en: "Restore size", ja: "元の大きさに戻す" },
   "Sort cards": { en: "Sort cards", ja: "並べ方" },

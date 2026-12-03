@@ -29,6 +29,7 @@ import {
   slideFrom,
   storyBoardOf,
   storyStateOf,
+  switchedBoard,
   ticketsOfBoard,
   withShownBoard,
 } from "../../../web/src/plugins/taskboard/story/shown"
@@ -106,17 +107,21 @@ test("見せる物は、覚えていなければストーリーの地図。無�
   expect(ticketsOfBoard(tickets, PROJECT_BOARD_SHOWN).map(t => t.id)).toEqual(["1", "2"])
 })
 
-test("チケットの右クリックで替える先は、そのストーリーのボード。ストーリー無し・無いストーリー・ほかのプロジェクトのストーリー・もう見ているときは無い", () => {
+test("チケットの右クリックのストーリーのボードは、そのストーリーの物。ストーリー無し・無いストーリー・ほかのプロジェクトのストーリーは無い", () => {
   const stories = [story("a", 0, 0), { ...story("other", 1, 0), project: "q" }]
-  const cases: [string | undefined, Parameters<typeof storyBoardOf>[2], ReturnType<typeof storyBoardOf>][] = [
-    ["a", PROJECT_BOARD_SHOWN, { kind: "story", story: "a" }],
-    ["a", { kind: "story", story: "b" }, { kind: "story", story: "a" }],
-    [undefined, PROJECT_BOARD_SHOWN, undefined],
-    ["gone", PROJECT_BOARD_SHOWN, undefined],
-    ["other", PROJECT_BOARD_SHOWN, undefined],
-    ["a", { kind: "story", story: "a" }, undefined],
-  ]
-  for (const [s, shown, to] of cases) expect(storyBoardOf({ project: "p", story: s }, stories, shown)).toEqual(to)
+  expect(storyBoardOf({ project: "p", story: "a" }, stories)).toEqual({ kind: "story", story: "a" })
+  for (const s of [undefined, "gone", "other"])
+    expect(storyBoardOf({ project: "p", story: s }, stories)).toBeUndefined()
+})
+
+test("チケットの右クリックで替える先は、今見せている物でない物だけ", () => {
+  const a = { kind: "story", story: "a" } as const
+  expect(switchedBoard(PROJECT_BOARD_SHOWN, STORY_MAP_SHOWN)).toEqual(PROJECT_BOARD_SHOWN)
+  expect(switchedBoard(PROJECT_BOARD_SHOWN, PROJECT_BOARD_SHOWN)).toBeUndefined()
+  expect(switchedBoard(STORY_MAP_SHOWN, a)).toEqual(STORY_MAP_SHOWN)
+  expect(switchedBoard(a, { kind: "story", story: "b" })).toEqual(a)
+  expect(switchedBoard(a, a)).toBeUndefined()
+  expect(switchedBoard(undefined, PROJECT_BOARD_SHOWN)).toBeUndefined()
 })
 
 test("ボードにチケットが並ぶのは、プロジェクトボードとそのストーリーのボード。見せる物を替えても、ほかのプロジェクトの物は残る", () => {
