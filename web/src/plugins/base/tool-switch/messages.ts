@@ -5,4 +5,5 @@ export const TOOL_SWITCH_MESSAGES = defineMessages({
   "Switch tool": { en: "Switch tool", ja: "ツールを切り替える" },
   "Select tool": { en: "Select tool", ja: "選択ツール" },
   "Hand tool": { en: "Hand tool", ja: "ハンドツール" },
+  "Back from bird tool": { en: "Back from bird tool", ja: "鳥から戻る" },
 })
