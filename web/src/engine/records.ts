@@ -1,7 +1,7 @@
 // レコードを読む計算: ホストから引く読み口・変えたレコードに添える索引キーと横断検索の文字・AI に見せる一覧の行・種類の宣言。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
-import { listAIRecords, recordContext, UNLISTED_MODES } from "../core/ai-list"
+import { aiListsOf, listAIRecords, recordContext, UNLISTED_MODES } from "../core/ai-list"
 import { type Annotations, restoreAllAnnotations } from "../core/annotation"
 import { briefLine } from "../core/brief"
 import type { CoreCatalog } from "../core/core-catalog"
@@ -122,25 +122,25 @@ export function recordBooksOf(of: Assembled, kind: string, ids: string, folders:
 // engine.ts の matomezuKinds の中身
 export function kindsOf(of: Assembled): string {
   return JSON.stringify(
-    [...of.catalog.core.subjects.values()].map(s => ({
-      subject: s.id,
-      keys: Object.entries(s.keys ?? {}).map(([name, key]) => ({ name, type: key.type })),
-      // AI に見せる種類か（aiBrief を書いた種類）と、その一覧の既定の並びと件数（aiList。索引キーで探す種類だけ）
-      search: s.searchTexts !== undefined,
-      ai: shownToAI(s),
-      // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
-      visitor: s.shownToVisitors === true,
-      ...(shownToAI(s) && s.aiList && s.keys?.[s.aiList.order.key] ? { aiList: s.aiList } : {}),
-      // 目次に載せない物がある種類の、載せない物の説明と、載せない物を分ける索引キー（aiListed。read_records の unlisted を受ける種類）。
-      // 索引キーで探す種類は、載せない物だけの一覧の並びと件数も（書かなければ aiList の物）
-      ...(shownToAI(s) && s.aiListed
-        ? {
-            aiUnlisted: s.aiListed.unlisted,
-            aiUnlistedKey: s.aiListed.unlistedKey,
-            ...(s.aiList && s.aiListed.list ? { aiUnlistedList: s.aiListed.list } : {}),
-          }
-        : {}),
-    })),
+    [...of.catalog.core.subjects.values()].map(s => {
+      const { list, unlistedList } = aiListsOf(s)
+      return {
+        subject: s.id,
+        keys: Object.entries(s.keys ?? {}).map(([name, key]) => ({ name, type: key.type })),
+        // AI に見せる種類か（aiBrief を書いた種類）
+        search: s.searchTexts !== undefined,
+        ai: shownToAI(s),
+        // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
+        visitor: s.shownToVisitors === true,
+        // 目次に載せない物がある種類の、載せない物の説明と、載せない物を分ける索引キー（aiListed。read_records の unlisted を受ける種類）
+        ...(shownToAI(s) && s.aiListed
+          ? { aiUnlisted: s.aiListed.unlisted, aiUnlistedKey: s.aiListed.unlistedKey }
+          : {}),
+        // 索引キーで探す種類の、一覧の既定の並びと件数と、載せない物だけの一覧の並びと件数
+        ...(list ? { aiList: list } : {}),
+        ...(unlistedList ? { aiUnlistedList: unlistedList } : {}),
+      }
+    }),
   )
 }
 
