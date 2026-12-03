@@ -64,6 +64,7 @@ type participantNote struct {
 	WakeSession     string        `json:"wakeSession,omitempty"`     // 送り先エッジのセッション id（join の頼みに MCP が添えた、AI のプログラムが MCP を立てたときの物。プロセスが替わるとフックが移す。followHost。watch.go）
 	SessionPid      string        `json:"sessionPid,omitempty"`      // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（居なくなったら退室。名乗った呼び出しが書き、送り先エッジを移すときに消す）
 	SessionPidSpace string        `json:"sessionPidSpace,omitempty"` // そのプロセス id が通じる範囲の印（常駐の印と同じときだけ、居るかを確かめる）
+	Ended           bool          `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch.go の wakeStateLocked）
 	Refreshable     bool          `json:"refreshable,omitempty"`     // 結んだ会話の AI のプログラムが、会話を空にできると名乗った（話しかけのフックが添える。refresh.go）
 	RefreshDue      string        `json:"refreshDue,omitempty"`      // 受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
 	RefreshLent     string        `json:"refreshLent,omitempty"`     // 部品に渡した RefreshDue（空にしたあとの会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
@@ -319,6 +320,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 				if err != nil {
 					return Joined{}, err
 				}
+				h.recheckWakes() // 会話が終わったと今見たなら、鳥にもすぐ出す
 				if alive {
 					return Joined{Reason: "workroom-in-use", Detail: "workroom " + req.Workroom + " already has a participant who is alive (a person or AI joined it recently); do not ask again, tell the user in the chat. A participant who keeps its participant id continues without joining again"}, nil
 				}
@@ -380,13 +382,17 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	return Joined{OK: true, Participant: result.Participant}, h.settleNotes()
 }
 
-// alive は、受け入れ済みの参加者 id が、時点 now で生きているか（起こす知らせを渡せる通り道がつながっているか、最後に呼ばれてから、利用者の設定の参加の有効時間以内）
+// alive は、受け入れ済みの参加者 id が、時点 now で生きているか（aliveLocked）
 func (h *Hub) alive(id string, now time.Time) (bool, error) {
-	settings, _ := h.Data()
 	h.mu.Lock()
-	called, wake := h.participantNotes[id].Called, h.wakeStateLocked(id, now)
-	h.mu.Unlock()
-	return h.engine.ParticipantAlive(settings, called, wake, now)
+	defer h.mu.Unlock()
+	return h.aliveLocked(id, now)
+}
+
+// aliveLocked は、受け入れ済みの参加者 id が、時点 now で生きているか: 通り道の様子（wakeStateLocked）が reaches か、
+// none で最後に呼ばれてから利用者の設定の参加の有効時間以内。lost・ended なら生きていない（h.mu を持って呼ぶ）
+func (h *Hub) aliveLocked(id string, now time.Time) (bool, error) {
+	return h.engine.ParticipantAlive(h.settings, h.participantNotes[id].Called, h.wakeStateLocked(id, now), now)
 }
 
 // dropIfEnded は、要求中の参加者 s のセッションが終わっていれば、知らせずに消す（セッションが終わったときに行うアクションで）。waiting は、消さずに答えを待っているか

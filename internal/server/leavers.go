@@ -65,7 +65,7 @@ func movable(it wakeItem, moved map[string]bool) bool {
 }
 
 // settleLeaversHeld は、アクションが消した参加者 leaving（消す前の中身）の行列を片付ける: 同じワークルームに入った参加者がいれば移せる物を移し、ほかは捨てる。
-// 要求中だった参加者の行列（参加の答え）は、その会話に伝えるまで残す。通り道に貸している物は、結果を待つ（渡せなければ stale で捨てる）（h.mu を持って呼ぶ）
+// 要求中だった参加者の行列（参加の答え）は、その会話に伝えるまで残す。通り道に貸している物は、結果を待つ（渡せずに戻ったら dropReturnedHeld で捨てる）（h.mu を持って呼ぶ）
 func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 	if len(leaving) == 0 {
 		return
@@ -137,6 +137,28 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 	}
 	if pendingMoved {
 		h.tellPendingHeld()
+	}
+}
+
+// dropReturnedHeld は、外れた参加者 id の行列に残っていた（外れたときに通り道に貸していた）知らせのうち、渡せずに戻った物を捨てて、送り手に知らせる。
+// 参加者がまだ受け入れ済みなら何もしない（h.mu を持って呼ぶ）
+func (h *Hub) dropReturnedHeld(id string) {
+	q := h.wakeQueue[id]
+	if len(q) == 0 || h.acceptedHeld(id) {
+		return
+	}
+	var kept []wakeItem
+	for _, it := range q {
+		if it.lentTo != 0 {
+			kept = append(kept, it)
+			continue
+		}
+		h.tellDroppedHeld(it, dropLeft)
+	}
+	if len(kept) == 0 {
+		delete(h.wakeQueue, id)
+	} else {
+		h.wakeQueue[id] = kept
 	}
 }
 

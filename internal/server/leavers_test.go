@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 // 起きた事の再現: 送り先の参加者が受け取る前に、利用者が「続ける」で同じワークルームに別の参加者を入れると、待っていた AI 間メッセージはその参加者へ移る。
 // 送り手には何も知らせない。前の参加者だけに向けた物（参加の答え）は移らない
 func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 	t.Parallel()
-	s, _ := joinWorld(t, joinStore(t))
+	s, hub := joinWorld(t, joinStore(t))
 	room := newRoom(t, s.URL, "ひよこ")
 	old := joinedWith(t, s.URL, "L1", "S1", room, "")
 	sender := joinedIn(t, s.URL, "LS", "300", "SS", "すずめ")
@@ -21,7 +22,18 @@ func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 	if sent, _ := sendMessage(t, s.URL, sender, "ひよこ", "二つ目"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
+	// 前の参加者だけに向けた物（参加の答え）は移らない
+	hub.mu.Lock()
+	hub.enqueueWake(wakeItem{participant: old, kind: wakeAccepted, line: "matomezu: joined as 前の答え"})
+	hub.mu.Unlock()
 	next := joinedWith(t, s.URL, "L2", "S2", room, old)
+	hub.mu.Lock()
+	for _, it := range hub.wakeQueue[next] {
+		if strings.Contains(it.line, "前の答え") {
+			t.Errorf("moved: %+v", it)
+		}
+	}
+	hub.mu.Unlock()
 	got := noticeOf(t, s.URL, next)
 	first, second := strings.Index(got, "一つ目"), strings.Index(got, "二つ目")
 	if first < 0 || second < first {
@@ -129,4 +141,62 @@ func TestTheAnswerSaysWhetherTheRecipientIsAlive(t *testing.T) {
 	if sent, _ := sendMessage(t, s.URL, sender, "ひよこ", "起きている?"); !sent.OK || sent.Alive != roomAlive {
 		t.Fatalf("alive: %+v", sent)
 	}
+}
+
+// lendMessage は、通り道 l に、本文 text を含む知らせが貸されるまで流し（ほかの知らせは渡せたと返す）、その知らせを返す
+func lendMessage(t *testing.T, hub *Hub, l *wakeLine, text string) WakeOut {
+	t.Helper()
+	for {
+		it, ok := hub.nextWake(l, time.Now())
+		if !ok {
+			t.Fatalf("%q was not lent", text)
+		}
+		if strings.Contains(it.Text, text) {
+			return it
+		}
+		hub.AckWake(l.id, it.ID, WakeDelivered, time.Now())
+	}
+}
+
+// 外れたときに通り道に貸していた 1 通は、結果を待つ。渡せずに戻ったら捨てて送り手に知らせる。行列の上限で押し出した 1 通が貸している最中なら、渡せたかもしれないので知らせない
+func TestALentMessageIsSettledWhenItComesBack(t *testing.T) {
+	t.Parallel()
+	t.Run("it comes back after the recipient left", func(t *testing.T) {
+		t.Parallel()
+		s, hub := joinWorld(t, joinStore(t))
+		old := joinedIn(t, s.URL, "LO", "200", "S1", "ひよこ")
+		sender := joinedIn(t, s.URL, "LS", "300", "SS", "すずめ")
+		noticeOf(t, s.URL, sender)
+		line := hub.OpenWakesWith("200", "", "S1", WakeLimits{})
+		defer hub.CloseWakes(line)
+		sendMessage(t, s.URL, sender, "ひよこ", "貸した 1 通")
+		it := lendMessage(t, hub, line, "貸した 1 通")
+		userDoes(t, hub, "@matomezu/base:participant-remove", old)
+		if got := noticeOf(t, s.URL, sender); strings.Contains(got, "dropped") {
+			t.Fatalf("told while lent: %q", got)
+		}
+		hub.AckWake(line.id, it.ID, WakeFailed, time.Now())
+		if got := noticeOf(t, s.URL, sender); !strings.Contains(got, "was dropped") || !strings.Contains(got, "貸した 1 通") {
+			t.Fatalf("the sender was told %q", got)
+		}
+	})
+	t.Run("it is pushed out of the queue while lent", func(t *testing.T) {
+		t.Parallel()
+		s, hub := joinWorld(t, joinStore(t))
+		to := joinedIn(t, s.URL, "LO", "200", "S1", "ひよこ")
+		sender := joinedIn(t, s.URL, "LS", "300", "SS", "すずめ")
+		noticeOf(t, s.URL, sender)
+		line := hub.OpenWakesWith("200", "", "S1", WakeLimits{})
+		defer hub.CloseWakes(line)
+		sendMessage(t, s.URL, sender, "ひよこ", "貸した 1 通")
+		lendMessage(t, hub, line, "貸した 1 通")
+		hub.mu.Lock()
+		for range wakeQueueMax {
+			hub.enqueueWake(wakeItem{participant: to, kind: wakeHost, line: "matomezu: host"})
+		}
+		hub.mu.Unlock()
+		if got := noticeOf(t, s.URL, sender); strings.Contains(got, "dropped") {
+			t.Fatalf("told while lent: %q", got)
+		}
+	})
 }

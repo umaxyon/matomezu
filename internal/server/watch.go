@@ -211,7 +211,7 @@ func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 		}
 		n.Host, n.HostSpace = w.program.Host, w.program.Space
 		n.WakeHost, n.WakeHostSpace, n.WakeSession = w.program.Host, w.program.Space, w.session
-		n.SessionPid, n.SessionPidSpace = "", ""
+		n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
 		h.participantNotes[s.ID] = n
 		logWake("participant %s is reached at host %q, space %q, session %q (line %d)", s.ID, w.program.Host, w.program.Space, w.session, w.id)
 		changed = true
@@ -238,11 +238,16 @@ func (h *Hub) closeWakesLocked(w *wakeLine) {
 	}
 	defer h.noteWakesLocked()
 	for id, q := range h.wakeQueue {
+		returned := false
 		for i := range q {
 			if q[i].lentTo == w.id {
 				q[i].lentTo = 0
+				returned = true
 				h.signalWakes(id)
 			}
+		}
+		if returned {
+			h.dropReturnedHeld(id)
 		}
 	}
 }
@@ -303,7 +308,13 @@ func (h *Hub) wakeStateLocked(id string, now time.Time) string {
 	if !n.ready() {
 		return engine.WakeNone
 	}
+	if n.Ended {
+		return engine.WakeEnded
+	}
 	if sessionEndedNote(n) {
+		// 一度終わったと見たら覚える（同じプロセス id が別のプロセスに使い回されても戻らない。新しいプロセスを名乗ったら消す）
+		n.Ended = true
+		h.participantNotes[id] = n
 		return engine.WakeEnded
 	}
 	if h.wakeReachLocked(id) == engine.WakeReaches {
@@ -455,7 +466,9 @@ func (h *Hub) enqueueWake(it wakeItem) {
 	q := append(h.wakeQueue[it.participant], it)
 	if over := len(q) - wakeQueueMax; over > 0 {
 		for _, gone := range q[:over] {
-			h.tellDroppedHeld(gone, dropOverflow)
+			if gone.lentTo == 0 { // 通り道に貸している物は、渡せたかもしれないので知らせない
+				h.tellDroppedHeld(gone, dropOverflow)
+			}
 		}
 		q = q[over:]
 	}
@@ -614,6 +627,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 			} else {
 				h.wakeQueue[participant] = q
 			}
+			h.dropReturnedHeld(participant)
 			h.signalWakes(participant)
 			return
 		}

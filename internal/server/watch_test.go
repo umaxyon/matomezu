@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/process"
 )
 
 // windowPerform は、窓 c1 からアクションを行う（窓のアクションだけが AI を起こす）
@@ -370,5 +373,29 @@ func TestWakeLostAfterTheGraceUntilCalledOrReconnected(t *testing.T) {
 	hub.CloseWakes(hub.OpenWakesWith("999", "", "S9", WakeLimits{})) // ほかの通り道が開け閉めしても変わらない
 	if got := state(b); got != engine.WakeReaches {
 		t.Fatalf("reconnected: %s", got)
+	}
+}
+
+// 会話が終わったと一度見たら、同じプロセス id が生きて見えても ended のまま（id の使い回しで戻らない）。新しいプロセスを名乗って呼ばれたら外れる
+func TestEndedStaysUntilANewProcessIsNamed(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	b := joinedIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	dead, me := deadPid(t), strconv.Itoa(os.Getpid())
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: b, aiwire.SessionPidHeader: dead, aiwire.SessionPidSpaceHeader: process.Space()})
+	if got := hub.ParticipantLive()[b].Wake; got != engine.WakeEnded {
+		t.Fatalf("ended: %q", got)
+	}
+	hub.mu.Lock()
+	n := hub.participantNotes[b]
+	n.SessionPid = me // 同じ id が、生きている別のプロセスに使い回された
+	hub.participantNotes[b] = n
+	hub.mu.Unlock()
+	if got := hub.ParticipantLive()[b].Wake; got != engine.WakeEnded {
+		t.Fatalf("the pid was reused: %q", got)
+	}
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: b, aiwire.SessionPidHeader: me, aiwire.SessionPidSpaceHeader: "elsewhere"})
+	if got := hub.ParticipantLive()[b].Wake; got == engine.WakeEnded {
+		t.Fatalf("a new process was named: %q", got)
 	}
 }

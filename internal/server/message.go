@@ -99,7 +99,7 @@ func (h *Hub) deliversTo(id string) string {
 // queuedFor は、参加者 id への AI 間メッセージを受けた答え（h.mu を持って呼ぶ）
 func (h *Hub) queuedFor(id string) MessageSent {
 	alive := roomLapsed
-	if ok, err := h.engine.ParticipantAlive(h.settings, h.participantNotes[id].Called, h.wakeStateLocked(id, time.Now()), time.Now()); err == nil && ok {
+	if ok, err := h.aliveLocked(id, time.Now()); err == nil && ok {
 		alive = roomAlive
 	}
 	return MessageSent{OK: true, Queued: true, Delivers: h.deliversTo(id), Alive: alive}
