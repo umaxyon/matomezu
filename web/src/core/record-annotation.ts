@@ -1,7 +1,16 @@
 // レコードのアノテーション: 対象の定義が足した種類のレコードに結び付くアノテーション（形は core/annotation.ts の Annotation と同じ）。種類と id の組ごとに並びで持つ。
 // 結び付く物は、その種類の定義が annotations.anchors で答える id（レコードそれ自身の id か、レコードの中の物の id）だけで、スパンには結び付かない。
 // レコードが変わって答える id が無くなると、その id を結び付く物から外し、結び付く物が全部無くなったアノテーションは残らない（同じ書き込みで外し、Undo で戻さない）
-import { type Anchor, type Annotation, anchorsOf, BRIEF_LIMIT, isIdAnchor, NO_ANCHORS, shapeFits } from "./annotation"
+import {
+  type Anchor,
+  type Annotation,
+  anchorsOf,
+  BRIEF_LIMIT,
+  isIdAnchor,
+  NO_ANCHORS,
+  restoreAnnotations,
+  shapeFits,
+} from "./annotation"
 import { briefLine } from "./brief"
 import type { CoreCatalog } from "./core-catalog"
 import { recipientOf } from "./mediator"
@@ -25,6 +34,38 @@ export const recordAnnotationsIn =
   (all: RecordAnnotations): RecordAnnotationsOf =>
   (subject, id) =>
     all[subject]?.[id] ?? []
+
+// 並び all に、変わったレコードの並び changed を入れた物（空の並びのレコードは持たない。変わりが無ければ all のまま）
+export function withRecordAnnotations(
+  all: RecordAnnotations,
+  changed: readonly RecordAnnotationsChange[] | undefined,
+): RecordAnnotations {
+  if (!changed || changed.length === 0) return all
+  const next: Record<string, Record<string, readonly Annotation[]>> = { ...all }
+  for (const c of changed) {
+    const { [c.id]: _, ...rest } = next[c.subject] ?? {}
+    const of = c.annotations.length > 0 ? { ...rest, [c.id]: c.annotations } : rest
+    if (Object.keys(of).length > 0) next[c.subject] = of
+    else delete next[c.subject]
+  }
+  return next
+}
+
+// 外から来たレコードごとの並び（[{subject, id, annotations}]）。形の合わない物は外す
+export const restoreRecordAnnotationsChanges = (saved: unknown): RecordAnnotationsChange[] =>
+  Array.isArray(saved)
+    ? saved.flatMap(c =>
+        typeof c?.subject === "string" && typeof c?.id === "string"
+          ? [{ subject: c.subject, id: c.id, annotations: restoreAnnotations(c.annotations) }]
+          : [],
+      )
+    : []
+
+// 並び all の全部を、レコードごとの並びにした物（アノテーションの有るレコードだけ）
+export const recordAnnotationsList = (all: RecordAnnotations): RecordAnnotationsChange[] =>
+  Object.entries(all).flatMap(([subject, byId]) =>
+    Object.entries(byId).flatMap(([id, annotations]) => (annotations.length > 0 ? [{ subject, id, annotations }] : [])),
+  )
 
 // 種類 subject のレコード record に結び付けられる物の id（種類がアノテーションを受けなければ空。消えたレコードも空）
 function recordAnchorIds(catalog: CoreCatalog, subject: string, record: unknown): ReadonlySet<string> {

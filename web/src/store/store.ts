@@ -27,6 +27,7 @@ import { openablePage, openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform"
 import { performIn } from "../core/perform-world"
 import type { ItemPage } from "../core/placed"
+import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
@@ -478,6 +479,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       next.lang = langOf(catalog, done.settings, fallback)
     }
     if (done.annotations) next.annotations = withAnnotations(annotations, done.annotations)
+    if (done.recordAnnotations)
+      next.recordAnnotations = withRecordAnnotations(getState().recordAnnotations, done.recordAnnotations)
     if (done.records) next.records = recordsNow
     if (done.counters) next.counters = withCounters(getState().counters, done.counters)
     return { ok: true, result: done.result, next, answer }
@@ -1100,6 +1103,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       addForeign(change, tables)
       let settings = restoreSettings(world.settings)
       let annotations = restoreAllAnnotations(world.annotations)
+      let recordAnnotations =
+        world.recordAnnotations === undefined
+          ? getState().recordAnnotations
+          : withRecordAnnotations({}, restoreRecordAnnotationsChanges(world.recordAnnotations))
       let records = world.records === undefined ? getState().records : restoreRecords(world.records)
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
       const refusedLocal = new Set<DoneBulk>()
@@ -1109,7 +1116,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const again = (steps: readonly DoneAction[]) => {
           try {
             return performBulk(
-              { ...tables, settings, annotations, records, counters },
+              worldOf({ ...tables, settings, annotations, recordAnnotations, records, counters }),
               steps.map(done => bulkActionOf(done, newId, done.now, done.lang)),
               { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor },
             )
@@ -1129,11 +1136,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         if (next.records) records = withRecords(records, next.records)
         counters = withCounters(counters, next.counters)
         annotations = withAnnotations(annotations, next.annotations)
+        recordAnnotations = withRecordAnnotations(recordAnnotations, next.recordAnnotations)
       }
       if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
       if (sameData(settings, now.settings)) settings = now.settings
       if (sameData(annotations, now.annotations)) annotations = now.annotations
+      if (sameData(recordAnnotations, now.recordAnnotations)) recordAnnotations = now.recordAnnotations
       if (sameData(records, now.records)) records = now.records
       if (sameData(counters, now.counters)) counters = now.counters
       const unreadable = sameData(found.warnings, now.unreadable) ? now.unreadable : found.warnings
@@ -1162,6 +1171,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
           : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
         ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
         ...(annotations === now.annotations ? {} : { annotations }),
+        ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
         ...(records === now.records ? {} : { records }),
         ...(counters === now.counters ? {} : { counters }),
         ...(unreadable === now.unreadable ? {} : { unreadable }),

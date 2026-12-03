@@ -326,6 +326,10 @@ func (h *Hub) changedEvent(pages, folders, records []map[string]any, annotations
 	if len(out.Counters) > 0 {
 		event["counters"] = out.Counters
 	}
+	// レコードのアノテーション（ビジターの窓には渡さない: visitorChangedKeys に無い）
+	if len(out.RecordNotes) > 0 {
+		event["recordAnnotations"] = out.RecordNotes
+	}
 	return event
 }
 
