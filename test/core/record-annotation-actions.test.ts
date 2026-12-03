@@ -121,3 +121,22 @@ test("参加中の AI がいなければ、レコードにも付けられない"
   )
   expect(done).toMatchObject({ ok: false, reason: "denied" })
 })
+
+test("ワークルームが消えると、そこへ送ったレコードの伝言も同じ書き込みで消える", () => {
+  const { perform, room, ticket, worldWith } = ready()
+  const empty = perform("@matomezu/base:workroom-add", { name: "空き", bird: "inko" }).result.workroom as string
+  const note = (id: string, workroom: string): Annotation => ({
+    id,
+    annotation: "@matomezu/base:note",
+    anchors: [ticket],
+    props: { workroom, text: "x", bubble: true, addedAt: one.now },
+  })
+  const notes = { [TICKET]: { [ticket]: [note("a", empty), note("b", room)] } }
+  const world = {
+    ...worldWith(notes),
+    allRecordAnnotations: () => [{ subject: TICKET, id: ticket, annotations: notes[TICKET][ticket] }],
+  }
+  const done = performIn(world, "@matomezu/base:workroom-remove", {}, { record: empty }, { ...ctx, ...one })
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  expect(done.recordAnnotations).toEqual([{ subject: TICKET, id: ticket, annotations: [note("b", room)] }])
+})

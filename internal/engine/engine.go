@@ -193,6 +193,19 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、アノテーションの有るレコードの全部を引く口（{subject, id, annotations} の並びの JSON。行っていない間と、口を渡されていないときは、空の並び）
+	if err := vm.Set("matomezuHostAllRecordAnnotations", func() string {
+		if e.source == nil {
+			return "[]"
+		}
+		b, err := json.Marshal(e.source.AllRecordAnnotations())
+		if err != nil {
+			return "[]"
+		}
+		return string(b)
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js の関数を Go の関数として受け取る（JS の名前 → 受け先）
 	for _, f := range []struct {
 		name string

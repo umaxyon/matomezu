@@ -26,7 +26,7 @@ import { langOf, restoreSettings } from "../core/settings"
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
-import { hostAnnotations, hostRecordAnnotations, hostSource, withKeys } from "./records"
+import { hostAllRecordAnnotations, hostAnnotations, hostRecordAnnotations, hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
 // 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
@@ -187,6 +187,7 @@ export function perform(of: Assembled, input: Input): Output {
   const tables = read.library
   const allAnnotations = hostAnnotations()
   const recordAnnotations = hostRecordAnnotations()
+  const allRecordAnnotations = hostAllRecordAnnotations()
   const world = {
     ...tables,
     settings,
@@ -196,6 +197,7 @@ export function perform(of: Assembled, input: Input): Output {
     ...(source ? { source } : {}),
     ...(allAnnotations ? { allAnnotations } : {}),
     ...(recordAnnotations ? { recordAnnotations } : {}),
+    ...(allRecordAnnotations ? { allRecordAnnotations } : {}),
   }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()
