@@ -458,7 +458,7 @@ func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []strin
 	return ids, nil
 }
 
-// SettingsWithPluginsOff は、利用者の設定 settings で追加プラグイン ids を無効に戻した設定（uninstalled なら、配置の設定からも ids の物を消す。
+// SettingsWithPluginsOff は、利用者の設定 settings で追加プラグイン ids を無効に戻した設定（uninstalled なら、UI マッピングの差分からも ids の物を消す。
 // 変わらなければ nil。書くのは常駐）
 func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string, uninstalled bool) (out json.RawMessage, err error) {
 	if len(settings) == 0 {

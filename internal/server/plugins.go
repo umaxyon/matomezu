@@ -227,7 +227,7 @@ func (h *Hub) noteFailed(bundles []*plugin.Bundle, failed map[string]string) {
 	h.failed = failed
 }
 
-// settingsWithPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻す書き込み（uninstalled なら配置の設定からも消す。変わらなければ nil）
+// settingsWithPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻す書き込み（uninstalled ならUI マッピングの差分からも消す。変わらなければ nil）
 func (h *Hub) settingsWithPluginsOff(ids []string, uninstalled bool) (*storage.UserBody, error) {
 	if len(ids) == 0 {
 		return nil, nil

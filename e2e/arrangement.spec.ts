@@ -1,4 +1,4 @@
-// 設定画面の「配置」: フッタメニューの物を隠す・出す・既定に戻す。隠させない物にはチェックが無い
+// 設定画面のパーツポジション: フッタメニューの物を隠す・出す・既定に戻す。隠させない物にはチェックが無い
 import { expect, test } from "./fixtures"
 import { backToBook, openSettings, settingsDialog } from "./helpers/settings"
 import { fromMenu } from "./helpers/stage-menu"

@@ -660,7 +660,7 @@ test("角のまとめた絵は、押しても Enter でも開き、離れて少�
   await expect(bubble).toBeVisible()
 })
 
-test("設定画面の「配置」で、コーナーステータスを前へ・後ろへ入れ替えると、角の吹き出しの並びもその順になる（隠すチェックは無い）", async ({
+test("設定画面のパーツポジションで、コーナーステータスを前へ・後ろへ入れ替えると、角の吹き出しの並びもその順になる（隠すチェックは無い）", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
