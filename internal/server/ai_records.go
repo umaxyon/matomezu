@@ -64,8 +64,8 @@ func hiddenKindRefusal(kind string) string {
 // AIRecords は、AI に見せる種類のレコードを、取り方 q で返す。refusal は取り方が合わないときの断る理由（AI に返す英語の文）。
 // 全文（ID・IDs）には、AI に見せるバックヤードのそのレコードの物のブックを books に添える（在る物だけ。IDs はレコードの id ごと）。
 // AI に見せない種類は refusal で断り（hiddenKindRefusal）、無い種類・無いレコード（ID のとき）は ok が false。
-// 一覧の既定の並びを持つ種類（aiList）は、置き場所の索引キーで探して並べ、返す件数だけ中身を読む（{"kind","records","total","older"}。
-// total は条件に合う全部の数、older は返した中で最後の物より後ろの数）。持たない種類は、全部を読んでエンジンが並べる（100 行まで。{"kind","records","total"}）
+// 一覧の既定の並びを持つ種類（aiList）は、置き場所の索引キーで探して並べ、返す件数だけ中身を読む（{"kind","records","total","older","unlisted"}。
+// total は条件に合う全部の数、older は返した中で最後の物より後ろの数、unlisted は hide のとき載せなかった数で、0 なら省く）。持たない種類は、全部を読んでエンジンが並べる（100 行まで。{"kind","records","total"}）
 func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok bool, err error) {
 	h.mu.Lock()
 	kind, known := h.kinds[q.Kind]
@@ -154,7 +154,12 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		}
 		return h.aiRecordsOfAll(q.Kind, where, q.Unlisted)
 	}
-	limit := kind.AIList.Limit
+	// 載せない物だけの一覧は、種類がその並びと件数を決めていればそれで（無ければ既定の物）
+	list := kind.AIList
+	if q.Unlisted == "only" && kind.AIUnlistedList != nil {
+		list = kind.AIUnlistedList
+	}
+	limit := list.Limit
 	if q.Limit != "" {
 		n, err := strconv.Atoi(q.Limit)
 		if err != nil || n < 1 || n > aiRecordsMax {
@@ -163,7 +168,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		limit = n
 	}
 	keys := keyIndexOf(kind)
-	find := storage.Query{KeysOnly: true, Order: &storage.Order{Key: kind.AIList.Order.Key, Desc: kind.AIList.Order.Dir == "desc"}}
+	find := storage.Query{KeysOnly: true, Order: &storage.Order{Key: list.Order.Key, Desc: list.Order.Dir == "desc"}}
 	for _, name := range slices.Sorted(maps.Keys(q.Where)) {
 		typ, refusal := keys.typeOf(name, "this kind")
 		if refusal != "" {
@@ -189,6 +194,21 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 			return nil, refusal, true, nil
 		}
 		find.Where = append(find.Where, cond)
+	}
+	// 載せる物は、載せない物を分ける索引キーに値の無い物（hide）、載せない物はある物（only）。hide のときは、条件に合う物のうち載せなかった数も数える
+	hidden := 0
+	if kind.AIUnlistedKey != "" {
+		switch q.Unlisted {
+		case "", "hide":
+			left, err := h.store.Find(q.Kind, storage.Query{KeysOnly: true, Where: append(slices.Clone(find.Where), storage.Cond{Key: kind.AIUnlistedKey, Op: "present"})})
+			if err != nil {
+				return nil, "", false, err
+			}
+			hidden = len(left)
+			find.Where = append(find.Where, storage.Cond{Key: kind.AIUnlistedKey, Op: "absent"})
+		case "only":
+			find.Where = append(find.Where, storage.Cond{Key: kind.AIUnlistedKey, Op: "present"})
+		}
 	}
 	found, err := h.store.Find(q.Kind, find)
 	if err != nil {
@@ -237,7 +257,11 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 	if rows == nil {
 		rows = []json.RawMessage{}
 	}
-	out, err = json.Marshal(map[string]any{"kind": q.Kind, "records": rows, "total": total, "older": len(found) - len(page)})
+	answer := map[string]any{"kind": q.Kind, "records": rows, "total": total, "older": len(found) - len(page)}
+	if hidden > 0 {
+		answer["unlisted"] = hidden
+	}
+	out, err = json.Marshal(answer)
 	return out, "", err == nil, err
 }
 

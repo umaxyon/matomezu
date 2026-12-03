@@ -66,7 +66,6 @@ import {
   recordBooksOf,
   searchTextsOf,
   subjectRolesOf,
-  unlistedOf,
 } from "./records"
 import { joinedText, leftTitle, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
@@ -265,12 +264,6 @@ const UI_EXPORTS = uiExports()
 // 種類 kind のレコード ids（JSON の並び）の id → AI に見せるバックヤードのブックの並び（read_records の全文に添える。folders は書庫のフォルダの行の全部〈JSON の並び〉）
 ;(globalThis as { matomezuRecordBooks?: (kind: string, ids: string, folders: string) => string }).matomezuRecordBooks =
   (kind, ids, folders) => recordBooksOf(assembled, kind, ids, folders)
-
-// 種類 subject のレコード records（JSON。id → レコード）のうち、一覧の既定の目次に載せない物の id の並び（core/ai-list.ts の isAIListed）。横断検索が、横断検索の当たりを分けるのに引く。指す先は、ホストの読み口から引く
-;(globalThis as { matomezuUnlistedOf?: (subject: string, records: string) => string }).matomezuUnlistedOf = (
-  subject,
-  records,
-) => unlistedOf(assembled, subject, records)
 
 // 今の機能台帳で、常駐がビジターの窓に渡す前に削るのに使う物（visitor.ts）: 一番上のフォルダの行 rows（JSON の並び。バックヤード・ゴミ箱・読めない物のフォルダ）から決めた、
 // ビジターの窓に見せない書庫の id と、見せるアノテーションの種類の id
