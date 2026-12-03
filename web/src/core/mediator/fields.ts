@@ -236,6 +236,8 @@ const DEF_FIELDS = {
     shownToVisitors: p,
     stages: p,
     title: p,
+    tools: p,
+    usesTools: p,
   },
   screenArrangements: { id: p, title: p, aiDescription: p, value: p, shown: p, atStart: p, maxScreens: p },
   enums: { id: p, title: p, aiDescription: p, value: p },
