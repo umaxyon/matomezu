@@ -1,4 +1,4 @@
-// 配置の画面に出す、base のスロット・メニュー・右クリックのメニューとウィジェットの名前（arranged/ui.ts と各ウィジェットの title）
+// パーツポジションの画面に出す、base のスロット・メニュー・右クリックのメニューとウィジェットの名前（arranged/ui.ts と各ウィジェットの title）
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const ARRANGED_MESSAGES = defineMessages({

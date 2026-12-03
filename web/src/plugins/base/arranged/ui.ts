@@ -1,4 +1,4 @@
-// base の、利用者が配置で並べ替え・隠せるスロット・メニューと、項目を隠せる右クリックのメニュー（ui/arrangement.ts）。
+// base の、利用者がパーツポジションで並べ替え・隠せるスロット・メニューと、項目を隠せる右クリックのメニュー（ui/arrangement.ts）。
 // コーナーステータスは並べ替えだけ（隠すと、たたんだ伝言を開く道が無くなる）
 import type { ContextMenuDef, MenuDef, SlotDef } from "../../../ui/arrangement"
 import { kit } from "../kit"

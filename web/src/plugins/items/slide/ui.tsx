@@ -24,7 +24,7 @@ const SLIDE_SHEET = defineWidget({
 })
 
 export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
-  // 利用者が配置で項目を隠せる右クリックのメニュー
+  // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [{ id: kit.name("item-context"), title: kit.message("Right-click: slide item") }],
   items: {
     [TEXT_FRAME.id]: { view: TextFrameView, icon: TEXT_FRAME_ICON },

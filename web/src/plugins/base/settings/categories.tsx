@@ -53,7 +53,7 @@ export const PLUGINS_CATEGORY = defineSettingsCategory({
   settings: [ENABLED_PLUGINS.id],
 })
 
-// 配置: 利用者が並べ替え・隠せるスロット・メニューと、項目を隠せる右クリックのメニュー（UI マッピングの差分）
+// パーツポジション: 利用者が並べ替え・隠せるスロット・メニューと、項目を隠せる右クリックのメニュー（UI マッピングの差分）
 export const ARRANGEMENT_CATEGORY = defineSettingsCategory({
   id: kit.name("settings-arrangement"),
   title: kit.message("Arrangement"),

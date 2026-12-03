@@ -3,7 +3,7 @@
 // 行の概要の下に、そのプラグインの問題を 1 行ずつ出す（描く所が止まった・読めない物のフォルダにある物［開く］・定義の一部が効いていない。無効の行には常駐の数えた問題を出さない）。
 // 立つときに読めずに外した追加プラグインは、押せないスイッチの行にする（enabled-plugins.ts の droppedRowsOf）。
 // 有効にするときは、名前・id と版・概要と、画面と同じ力で動くことを出して確かめる（リンクした追加プラグインも。開発中を装って確かめを飛ばさせない）
-// 有効で、配置に出る物を持つ行には［配置で見る］を出し、押すと配置の設定カテゴリへ、そのプラグインの物がある区画だけに絞って移る。
+// 有効で、パーツポジションに出る物を持つ行には［パーツポジションで見る］を出し、押すとパーツポジションの設定カテゴリへ、そのプラグインの物がある区画だけに絞って移る。
 // 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す（リンクした物は CLI で外すので出さない）。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
 
@@ -229,7 +229,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       refused()
     }
   }
-  // 行の［配置で見る］（有効で、配置に出る物を持つ物だけ）
+  // 行の［パーツポジションで見る］（有効で、パーツポジションに出る物を持つ物だけ）
   const arrangeButton = (id: string) =>
     enabled.includes(id) && sectionsOwnedBy(sections, id).length > 0 ? (
       <button type="button" className={styles.open} onClick={() => focus.open(ARRANGEMENT_CATEGORY.id, id)}>
@@ -242,7 +242,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       {t("Uninstall from a plugin row")}
     </button>
   )
-  // 行のボタンの 1 行（［配置で見る］［アンインストール］。どちらも無ければ出さない）
+  // 行のボタンの 1 行（［パーツポジションで見る］［アンインストール］。どちらも無ければ出さない）
   const rowButtons = (id: string) => {
     const arrange = arrangeButton(id)
     const removable = installed?.includes(id) ?? false

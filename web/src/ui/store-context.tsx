@@ -23,7 +23,7 @@ interface MatomezuContext {
   store: MatomezuInstance
   ui: UiCatalog
   layout: LayoutDef // 組み込まれていないプラグインの物を除き、利用者の UI マッピングの差分を重ねた UI マッピング
-  arrangement: Arrangement // 配置の画面が読む物
+  arrangement: Arrangement // パーツポジションの画面が読む物
   warnings: readonly Warning[] // 画面の warning（UI マッピングを作るときに見つかった物と、UI マッピングで除いた物）
 }
 const Context = createContext<MatomezuContext | null>(null)
@@ -44,7 +44,7 @@ export function MatomezuProvider({
   children: ReactNode
 }) {
   const ui = useMemo(() => assembleUiOf(instance), [instance])
-  // 利用者の UI マッピングの差分（配置）を重ねる。設定が変わればその場で重ね直す
+  // 利用者の UI マッピングの差分（パーツポジション）を重ねる。設定が変わればその場で重ね直す
   const settings = useStore(instance.state, s => s.settings)
   const guarded = useMemo(
     () => withOpeners(layout, ui.widgets, alwaysShownIds(instance.plugins, ui)),
@@ -154,7 +154,7 @@ export function useLayout(): LayoutDef {
   return useMatomezuContext().layout
 }
 
-// 配置の画面が読む物: 差分を重ねる前の UI マッピング placed（組み込まれていないプラグインの物は除く）、利用者の UI マッピングの差分 changes、
+// パーツポジションの画面が読む物: 差分を重ねる前の UI マッピング placed（組み込まれていないプラグインの物は除く）、利用者の UI マッピングの差分 changes、
 // 隠させない物 guarded（withOpeners）、追加プラグインが置いてほしいと書いた所 places
 export interface Arrangement {
   placed: LayoutDef

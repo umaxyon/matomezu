@@ -1,8 +1,8 @@
-// 設定画面の配置の設定カテゴリの中身: 利用者が並べ替え・隠せるスロットとメニュー、項目を隠せる右クリックのメニューを、区画ごとに見出しを付けて縦に並べる。
+// 設定画面のパーツポジションの設定カテゴリの中身: 利用者が並べ替え・隠せるスロットとメニュー、項目を隠せる右クリックのメニューを、区画ごとに見出しを付けて縦に並べる。
 // 行は今の並びで、隠した物も出す（チェックを入れれば戻る）。並べ替えを許す区画は ↑↓ で 1 つずつ動かし、隠すのを許す区画はチェックで出す・隠す。
 // 隠させない物（いつも出す物とそれを開く物）はチェックを出さない。並べ替え・隠せる区画は［既定に戻す］で差分を消す。
-// 変えるとコマンド settings-set で配置の項目を書く（コマンドが押せないか、コントロールセンターがこの項目を変えさせなければ、どれも押せない）。
-// 「配置で見る」で絞っているときは、そのプラグインの行がある区画だけを出し（区画の中は全部の行。↑↓ の動きが変わらない）、そのプラグインの行に印を付け、
+// 変えるとコマンド settings-set でパーツポジションの項目を書く（コマンドが押せないか、コントロールセンターがこの項目を変えさせなければ、どれも押せない）。
+// 「パーツポジションで見る」で絞っているときは、そのプラグインの行がある区画だけを出し（区画の中は全部の行。↑↓ の動きが変わらない）、そのプラグインの行に印を付け、
 // 上の札の × で全部の区画に戻す
 import type { MessageKey } from "../../../core/i18n/i18n"
 import type { MappingChanges } from "../../../core/ui-mapping-changes"
@@ -34,11 +34,11 @@ export function ArrangementPane() {
   const added = useInstance().added
   const { changes } = useArrangement()
   const focus = useCategoryFocus()
-  // 「配置で見る」で絞っているプラグイン（Plugins の行が渡す。無ければ null）
+  // 「パーツポジションで見る」で絞っているプラグイン（Plugins の行が渡す。無ければ null）
   const plugin = focus.value
   const pluginName = usePluginTitle()
   const set = useCommand(SETTINGS_SET_COMMAND.id)
-  // 書けるか: コマンドが押せ、コントロールセンターが配置の項目を変えさせないのでもない
+  // 書けるか: コマンドが押せ、コントロールセンターがパーツポジションの項目を変えさせないのでもない
   const writable = useAllowed(SETTINGS_SET.id, { settings: [UI_MAPPING_CHANGES.id] }).ok && set.enabled
   const all = useArrangeSections()
   const sections = plugin === null ? all : sectionsOwnedBy(all, plugin)

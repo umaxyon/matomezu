@@ -15,7 +15,7 @@ import { NOTES } from "./notes"
 import { DIR_VIEW } from "./view/ui"
 
 export const DIR_UI = definePluginUi(DIR_PLUGIN, {
-  // 利用者が配置で項目を隠せる右クリックのメニュー
+  // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [
     { id: kit.name("dir-context"), title: kit.message("Right-click: directory") },
     { id: kit.name("node-context"), title: kit.message("Right-click: directory row") },

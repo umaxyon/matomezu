@@ -1,6 +1,6 @@
 // 物の右上の角に出すコーナーステータス（corner.tsx）の並べ方。
 // 物ごとに分け、コーナーステータスの並びで先の物が先、同じコーナーステータスなら at（ISO 8601 の時点）の新しい物が先、同じなら後に登録した物が先。
-// 並びは、UI マッピングのスロット corner-statuses の並び（利用者が配置で並べ替えた後）
+// 並びは、UI マッピングのスロット corner-statuses の並び（利用者がパーツポジションで並べ替えた後）
 import type { Anchor } from "../../../core/annotation"
 import { anchorKey } from "../utils/anchors"
 

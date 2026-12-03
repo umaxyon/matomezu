@@ -7,7 +7,7 @@ import { QuestionIcon } from "./type-icon"
 import { QUESTION_VIEW } from "./view/ui"
 
 export const QUESTION_UI = definePluginUi(QUESTION_PLUGIN, {
-  // 利用者が配置で項目を隠せる右クリックのメニュー
+  // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [{ id: kit.name("question-context"), title: kit.message("Right-click: question") }],
   pageTypeIcons: { [QUESTION.id]: <QuestionIcon /> },
   presentationViews: { [QUESTION_PRESENTATION.id]: QUESTION_VIEW },
