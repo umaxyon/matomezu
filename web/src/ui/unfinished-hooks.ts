@@ -1,5 +1,5 @@
 // 書きかけを預けるフック（matomezu/ui）: 利用者が自由に書き、確定するまで保存しないテキストForm の値を、書きかけ置き場（core/unfinished.ts）に預ける。
-// matomezu が窓を読み直しても、同じテキストForm（持ち主のプラグイン・向け先・名前が同じ）を描くと戻る。戻った値はテキストForm に入れるだけで、アクションは行わない
+// 窓を読み直しても（matomezu でも、利用者がブラウザででも）、同じテキストForm（持ち主のプラグイン・向け先・名前が同じ）を描くと戻る。戻った値はテキストForm に入れるだけで、アクションは行わない
 import { useEffect, useRef, useState } from "react"
 import { NO_UNFINISHED, type Unfinished, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
 import type { Owner } from "./at-hooks"

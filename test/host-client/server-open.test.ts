@@ -92,6 +92,7 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
     later: () => () => {},
     newKey: () => "k",
     carried: () => undefined,
+    onLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()
@@ -158,4 +159,13 @@ test("どの読み直しも、書きかけ置き場の書きかけを運ぶ（�
     ["ページ", "ブック", "向け先なし"],
     ["ページ", "ブック", "向け先なし"],
   ])
+})
+
+test("利用者が窓を離れるときも書きかけを運び、matomezu が読み直したあとに離れるときは運ばない（もう運んだ）", async () => {
+  const { store, host, leave } = await connected()
+  expect(leave()).toBeUndefined()
+  store.holdUnfinished({ plugin: "@matomezu/base", form: "letter", text: "書きかけ" })
+  expect(JSON.parse(leave() ?? "{}").unfinished.map((u: { text: string }) => u.text)).toEqual(["書きかけ"])
+  host.reload()
+  expect(leave()).toBeUndefined()
 })
