@@ -2,14 +2,14 @@
 // クリックで選び、ダブルクリック（キーなら Enter）でそのストーリーのボード。動かせるなら掴んで動かせ、矢印を引けるなら、選んでいる間は右の縁に矢印を引く点を出す
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { useClickOrDouble } from "../../base/ui"
+import { useAnchorRef, useClickOrDouble } from "../../base/ui"
 import { RunnerIcon } from "../icons"
 import { kit } from "../kit"
 import type { Rect } from "./map-geometry"
 import styles from "./StoryMap.module.css"
 import { StoryProgressBar } from "./StoryProgress"
 import type { LaneCount, StoryState } from "./shown"
-import type { Story } from "./story"
+import { STORY, type Story } from "./story"
 
 type DragHandlers = {
   onPointerDown: (e: PointerEvent<HTMLElement>) => void
@@ -48,6 +48,7 @@ export function StoryCard({
 }) {
   const t = useMessages(kit)
   const click = useClickOrDouble(onSelect, onOpen)
+  const anchor = useAnchorRef()
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Enter") {
       e.preventDefault()
@@ -60,6 +61,7 @@ export function StoryCard({
   return (
     // biome-ignore lint/a11y/useSemanticElements: 中に矢印を引く点（ボタン）を持つので、button にできない
     <div
+      ref={anchor(story.id, { subject: STORY.id, id: story.id })}
       role="button"
       tabIndex={0}
       className={styles.card}
