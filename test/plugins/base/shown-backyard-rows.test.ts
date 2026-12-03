@@ -54,7 +54,10 @@ function setup() {
   const project = (perform(T("project-add"), { name: "鳥の図鑑" }).result as { project: string }).project
   const ticket = (perform(T("ticket-add"), { project, name: "t" }).result as { ticket: string }).ticket
   expect(perform(T("ticket-complete"), {}, { record: ticket }).ok).toBe(true)
-  const written = perform(T("release-note-write"), { ticket, text: "できるようになった" })
+  const written = perform(T("release-note-write"), {
+    ticket,
+    releaseNote: { state: "written", text: "できるようになった" },
+  })
   expect(written.ok).toBe(true)
   const book = (written.result as { book: string }).book
   const folders = () => state.getState().folders
