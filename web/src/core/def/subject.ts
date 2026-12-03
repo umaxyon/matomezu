@@ -109,7 +109,7 @@ export interface SubjectDef<
   // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // 一覧の既定の目次に載せない物: 索引キー unlistedKey（keys に宣言した物。E142。載せる物では値を返さない）に値があるレコード（中身を開けずに分ける）と、載せない物が何か（unlisted。英語。actions の対象の定義で AI に見せる）。
-  // 載せない物は、read_records の unlisted で取れる。list は、載せない物だけの一覧（unlisted: only）の並びと件数（aiList を書いた種類だけが書ける。E091。無ければ aiList の物）
+  // 載せない物は、read_records の unlisted で取れる。list は、載せない物だけの一覧（unlisted: only）の並びと件数（aiList を書いた種類だけが書ける。E092。無ければ aiList の物）
   aiListed?: {
     unlistedKey: keyof Ks & string
     unlisted: string
