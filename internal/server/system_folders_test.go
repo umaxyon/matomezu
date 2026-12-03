@@ -360,13 +360,14 @@ func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
 		got, _ := call(t, "GET", s.URL+"/api/ai/pages/"+written.Page+query, "", nil)
 		return got
 	}
-	if got := read(""); !strings.Contains(got, `"drawn":[{"date":`) || !strings.Contains(got, `"id":"`+ticket.Ticket+`"`) || !strings.Contains(got, `"text":"できた"`) {
+	line := ticket.Ticket + ":release-note"
+	if got := read(""); !strings.Contains(got, `"drawn":[{"date":`) || !strings.Contains(got, `"id":"`+line+`"`) || !strings.Contains(got, `"text":"できた"`) {
 		t.Fatalf("read_page = %s", got)
 	}
-	if got := read("?outline=1"); !strings.Contains(got, `"count":1,"ids":["`+ticket.Ticket+`"]`) || strings.Contains(got, "できた") {
+	if got := read("?outline=1"); !strings.Contains(got, `"count":1,"ids":["`+line+`"]`) || strings.Contains(got, "できた") {
 		t.Fatalf("read_page outline = %s", got)
 	}
-	if got := read("?item=" + ticket.Ticket); !strings.Contains(got, `"text":"できた"`) {
+	if got := read("?item=" + line); !strings.Contains(got, `"text":"できた"`) {
 		t.Fatalf("read_page item = %s", got)
 	}
 }

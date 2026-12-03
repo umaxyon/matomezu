@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { daysOf, NO_GROUP, type ReleaseNoteLine } from "../../../../web/src/plugins/page-types/release-notes/lines"
 
 const line = (id: string, at: string, group: ReleaseNoteLine["group"] = NO_GROUP): ReleaseNoteLine => ({
+  id: `${id}:line`,
   record: { subject: "@matomezu/taskboard:ticket", id },
   at,
   label: id,
