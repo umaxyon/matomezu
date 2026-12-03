@@ -1,8 +1,10 @@
 // 配置: 利用者が並べ替え・隠せるスロットとメニュー（定義が arrangeable と名乗る物）と、利用者の UI マッピングの差分（設定の role ui-mapping-changes）を、
 // 既定の UI マッピング（追加プラグインの物を足した後）に重ねる所。差分はどんな値でも投げない（食い違う値で窓が止まると、設定を開いて戻せない）
 import type { ContextMenuId, MenuId, MessageKey, SlotId } from "../core/catalog"
+import { splitId } from "../core/names"
+import type { MappingChange, MappingChanges } from "../core/ui-mapping-changes"
 import type { Plugin } from "../store/plugin"
-import type { AnyWidgetDef, LayoutDef, MenuItem } from "./layout"
+import type { LayoutDef, MenuItem } from "./layout"
 import { menuCommands, SEPARATOR, tidySeparators } from "./layout"
 import type { UiCatalog } from "./plugin"
 
@@ -30,28 +32,6 @@ export interface ArrangeableEntry {
   kind: "slot" | "menu" | "contextMenu"
   title: MessageKey
   plugin: string
-}
-
-// 利用者の UI マッピングの差分: スロットかメニューの id → 並び（order。今のインスタンスに無い id も残す）と隠す物（hidden）。メニューの either の組は、先頭のコマンドの id で呼ぶ
-interface MappingChange {
-  order?: readonly string[]
-  hidden?: readonly string[]
-}
-export type MappingChanges = Readonly<Record<string, MappingChange>>
-
-// 設定の値 value から読める差分だけを取る（形に合わない所は無いものとする）
-export function mappingChangesOf(value: unknown): MappingChanges {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return {}
-  const ids = (v: unknown): readonly string[] | undefined =>
-    Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : undefined
-  const out: Record<string, MappingChange> = {}
-  for (const [id, change] of Object.entries(value)) {
-    if (typeof change !== "object" || change === null) continue
-    const order = ids((change as { order?: unknown }).order)
-    const hidden = ids((change as { hidden?: unknown }).hidden)
-    out[id] = { ...(order ? { order } : {}), ...(hidden ? { hidden } : {}) }
-  }
-  return out
 }
 
 // 追加プラグインが置いてほしいと書いた所: before・after の物の前・後ろか、どちらも無ければ末尾
@@ -89,22 +69,21 @@ export function arrangedOrder(
   return out
 }
 
-// 追加プラグイン added が置いてほしいと書いた所: ウィジェットは place の before・after（スロットだけなら末尾）、メニューに足すコマンドは末尾
-export function addedPlaces(added: readonly Plugin[]): ReadonlyMap<string, AddedPlace> {
+// 追加プラグイン added が置いてほしいと書いた所: ウィジェット（見た目の台帳 ui から引く）は place の before・after（スロットだけなら末尾）、メニューに足すコマンドは末尾
+export function addedPlaces(added: readonly Plugin[], ui: UiCatalog): ReadonlyMap<string, AddedPlace> {
+  const ids = new Set(added.map(p => p.id))
   const places = new Map<string, AddedPlace>()
-  for (const p of added) {
-    for (const w of (p as { ui?: { widgets?: readonly AnyWidgetDef[] } }).ui?.widgets ?? []) {
-      if (w.place === undefined) continue
-      const place = w.place as string | { before?: string; after?: string }
-      places.set(
-        w.id,
-        typeof place === "string"
-          ? {}
-          : { ...(place.before ? { before: place.before } : {}), ...(place.after ? { after: place.after } : {}) },
-      )
-    }
-    for (const c of p.commands ?? []) if (c.place?.menus?.length) places.set(c.id, {})
+  for (const w of ui.widgets.values()) {
+    if (w.place === undefined || !ids.has(splitId(w.id).owner ?? "")) continue
+    const place = w.place
+    places.set(
+      w.id,
+      typeof place === "string"
+        ? {}
+        : { ...(place.before ? { before: place.before } : {}), ...(place.after ? { after: place.after } : {}) },
+    )
   }
+  for (const p of added) for (const c of p.commands ?? []) if (c.place?.menus?.length) places.set(c.id, {})
   return places
 }
 

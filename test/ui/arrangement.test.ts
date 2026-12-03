@@ -1,15 +1,10 @@
 import { expect, test } from "bun:test"
-import {
-  type ArrangeableEntry,
-  arrangedOrder,
-  mappingChangesOf,
-  withMappingChanges,
-} from "../../web/src/ui/arrangement"
+import { type ArrangeableEntry, arrangedOrder, withMappingChanges } from "../../web/src/ui/arrangement"
 import type { LayoutDef } from "../../web/src/ui/layout"
 
 test("利用者の並びのとおりに並べ、並びに無い物は今の並びですぐ前にある物の後ろに入れる（前が無ければ先頭）。並びにだけある物は使わない", () => {
   expect(arrangedOrder(["c", "a", "b"], ["a", "b", "c"])).toEqual(["c", "a", "b"])
-  // 足した x は、置いてほしいと書いた a の後ろ（隠した物の後ろでも同じ）
+  // 並びに無い x は、今の並びですぐ前にある a の後ろ
   expect(arrangedOrder(["c", "a", "b"], ["a", "x", "b", "c"])).toEqual(["c", "a", "x", "b"])
   expect(arrangedOrder(["b", "a"], ["y", "a", "b"])).toEqual(["y", "b", "a"])
   expect(arrangedOrder(["gone", "b", "b", "a"], ["a", "b"])).toEqual(["b", "a"])
@@ -25,12 +20,6 @@ test("並びに無い追加プラグインの物は、置いてほしいと書�
   expect(arrangedOrder(["c", "a", "b"], ["a", "b", "c", "x"], places)).toEqual(["c", "a", "b", "x"])
   expect(arrangedOrder(["c", "a", "b"], ["y", "a", "b", "c"], places)).toEqual(["c", "y", "a", "b"])
   expect(arrangedOrder(["c", "a", "b"], ["a", "z", "b", "c"], places)).toEqual(["c", "a", "z", "b"])
-})
-
-test("設定の値から、形の合う所だけを読む", () => {
-  expect(mappingChangesOf(null)).toEqual({})
-  expect(mappingChangesOf([1])).toEqual({})
-  expect(mappingChangesOf({ s: { order: ["a", 1], hidden: "x" }, t: 3 })).toEqual({ s: { order: ["a"] } })
 })
 
 const layout = {
