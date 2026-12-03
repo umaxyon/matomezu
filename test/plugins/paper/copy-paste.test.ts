@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
+import { NO_WINDOW_CLIP } from "../../../web/src/core/clipboard"
 import { connectorsOf, type ItemPage, PAGE_ITSELF, shapesOf, walkShapes } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { screenOf } from "../../../web/src/core/window"
@@ -160,8 +161,10 @@ const selection = (store: ReturnType<typeof ready>) =>
 const toasts = (store: ReturnType<typeof ready>) => store.state.getState().toasts.length
 const command = (store: ReturnType<typeof ready>, id: string) =>
   (store.actions.command as (stage: string, id: string) => boolean)("s1", `@matomezu/paper:${id}`)
-const frameClip = (store: ReturnType<typeof ready>) =>
-  store.state.getState().pluginValues.window["@matomezu/paper:clip"] as Clip | undefined
+const frameClip = (store: ReturnType<typeof ready>) => {
+  const clip = store.state.getState().windowClip
+  return clip !== NO_WINDOW_CLIP && clip.kind === "@matomezu/paper:clip" ? (clip.data as Clip) : undefined
+}
 
 test("コピーは写しを置くだけでブックを変えない。選んでいなければコマンドは出ない。貼ると貼った形を選ぶ", () => {
   const store = ready()
