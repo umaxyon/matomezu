@@ -104,7 +104,7 @@ export interface ScreenCommandContext {
   settings: Settings
   dialog: OpenedDialog | typeof NO_DIALOG // 開いているダイアログ（無ければ NO_DIALOG）
   contextMenuOpen: boolean // 右クリックのメニューを開いているか（右クリックされた物は、メニューの行が呼ぶ引数で受け取る: accepts と run）
-  pickerOpen: boolean // 道具のアイコンを開いているか（窓に 1 つ）
+  readonly [PICKER_OPEN]: boolean // 道具のアイコンを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが pickerOpenOf で読む）
   // 呼ばれた所（ステージか、ステージを並べないスクリーン）で使う道具の組と今の道具（道具を使わない所は NO_TOOL_SET と NO_TOOL。今の道具は、使える道具が無ければ NO_TOOL）
   toolSet: string | typeof NO_TOOL_SET
   tool: ToolId | typeof NO_TOOL
@@ -225,6 +225,12 @@ export function askedIn(ctx: CommandContext): AskedOutermost | undefined {
 
 // コマンドの文脈 ctx の、開けるブックの一覧（プラグイン API の文脈には出さない。base のコマンドが、開いていないブックの名前を読む）
 export const booksOf = (ctx: CommandContext): Books => workspaces.get(ctx)?.books ?? {}
+
+// 文脈が持つ、道具のアイコンを開いているか（土台が書く。読むのは pickerOpenOf）
+export const PICKER_OPEN = Symbol("picker-open")
+
+// コマンドの文脈 ctx で、道具のアイコンを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが読む）
+export const pickerOpenOf = (ctx: ScreenCommandContext): boolean => ctx[PICKER_OPEN]
 
 // コマンドの文脈 ctx の、呼ばれたステージの中の状態（表示領域の大きさ・ずらす量など。プラグイン API の文脈には出さない。base のコマンドが読む）
 export function calledStageOf(ctx: CommandContext): Stage | undefined {
