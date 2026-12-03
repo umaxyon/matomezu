@@ -103,7 +103,7 @@ test("aiRow は aiList を書いた種類だけが書ける（無ければ E076�
   expect(codesWith({ ...rowed, aiOrder: () => 0 } as unknown as SubjectDef)).toEqual(["E077"])
 })
 
-test("一覧の並びの鍵・aiListed の鍵・載せない物の並びの鍵は、その種類の索引キー（無ければ E142）。載せない物の並び list は aiList の種類だけ（E091）", () => {
+test("一覧の並びの鍵・aiListed の鍵・載せない物の並びの鍵は、その種類の索引キー（無ければ E142）。載せない物の並び list は aiList の種類だけ（E092）", () => {
   const listed = BUILTIN_PARTS.subjects.find(s => s.aiListed?.list !== undefined)!
   const codesWith = (changed: SubjectDef) =>
     checkCoreCatalog({
@@ -124,7 +124,7 @@ test("一覧の並びの鍵・aiListed の鍵・載せない物の並びの鍵�
   expect(
     codesWith({ ...listed, aiList: { order: { key: "nothing", dir: "asc" }, limit: 1 } } as unknown as SubjectDef),
   ).toEqual(["E142"])
-  expect(codesWith({ ...listed, aiList: undefined, aiRow: undefined } as unknown as SubjectDef)).toEqual(["E091"])
+  expect(codesWith({ ...listed, aiList: undefined, aiRow: undefined } as unknown as SubjectDef)).toEqual(["E092"])
 })
 
 test("ストーリーとプロジェクトは、開いていれば載り、閉じていれば載らない（載せる物では closed の索引キーが値を返さない）", () => {

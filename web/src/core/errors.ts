@@ -66,7 +66,7 @@ export const ERRORS = {
   E088: "backyard {id}: shownUnder is {folder}, but the backyard is not shownToVisitors (visitors would see an empty folder)",
   E089: "backyard {id}: shownUnder is {folder}, which does not hold nothing (holdsNothing), so things put in it would be hidden by the shown books",
   E090: "page type {id}: it has aiDrawn, so it cannot have a field named drawn (the page given to the AI puts what the view draws there)",
-  E091: "subject {id}: aiListed has list, which needs aiList (it orders the list of the records left out)",
+  E092: "subject {id}: aiListed has list, which needs aiList (it orders the list of the records left out)",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",
   E063: 'action {id}: its permissionScope is "book" (no page named), so its attach cannot have {attach} (they depend on a page type)',
   E064: "setting {id}: a page or outermost setting needs holder (page or outermost)",
