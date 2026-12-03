@@ -4,6 +4,7 @@
 
 import type { ToolId } from "../../../core/catalog"
 import { NO_TOOL_SET } from "../../../core/tools"
+import { pickerOpenOf } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { setToolKeeping } from "../tool-switch/bird-back"
 
@@ -31,7 +32,7 @@ export const TOOL_PICKER_CLOSE = kit.defineScreenCommand({
   shownToVisitors: true,
   title: "Close tool picker",
   run: (_ctx, a) => a.closePicker(),
-  when: ctx => ctx.pickerOpen,
+  when: ctx => pickerOpenOf(ctx),
 })
 
 export const TOOL_PICKER_KEYS = [

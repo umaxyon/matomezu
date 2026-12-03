@@ -47,6 +47,7 @@ import {
   NO_OUTSIDE_BINDER,
   NO_PAGE,
   type OpenScreen,
+  PICKER_OPEN,
   type ScreenCommandContext,
   type ScreenCommandDef,
   type ScreenFrame,
@@ -131,7 +132,7 @@ export function screenCommandContext(
     settings,
     dialog: dialog ?? NO_DIALOG,
     contextMenuOpen: contextMenu !== null,
-    pickerOpen: state.picker !== null,
+    [PICKER_OPEN]: state.picker !== null,
     toolSet: toolSetAt(catalog, state, at) ?? NO_TOOL_SET,
     // 今の道具は、読まれたときに 1 度だけ求める（使えるかを問うので、道具を読まないコマンドでは求めない）
     get tool() {
