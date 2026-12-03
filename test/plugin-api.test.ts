@@ -1079,6 +1079,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "pickerOpen",
     "pluginState",
     "read",
+    "recordAnnotations",
     "screen",
     "settings",
     "stage",
