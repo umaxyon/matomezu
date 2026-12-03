@@ -122,8 +122,9 @@ func (h *Hub) DisableFromScreen(id string) error {
 	return h.usePlugins(h.plugins, "")
 }
 
-// UninstallPlugin は、入れた追加プラグイン id を外す: 組み直してから、有効の設定からと、そのプラグインが足した種類のアノテーションを 1 つの書き込みで消し、
-// 写した物を消す（組み直せなければ何も変えない。立つときに読めずに外した物も外せる）。開発者のフォルダを読む同じ id の物が足してあれば、それは外さない
+// UninstallPlugin は、入れた追加プラグイン id を外す（立つときに読めずに外した物も外せる）。開発者のフォルダを読む同じ id の物が足してあれば、それは外さない。
+// 順は、写した物を保管庫の中の . で始まる作業用のフォルダへ移す → 組んで確かめる → 有効の設定からと、そのプラグインが足した種類のアノテーションを 1 つの書き込みで消す
+// → 差し替えて窓に知らせる → 作業用のフォルダを消す。書き込みまでに断られたら、エンジンとフォルダを戻し、何も変えない
 func (h *Hub) UninstallPlugin(id string) error {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
@@ -138,17 +139,37 @@ func (h *Hub) UninstallPlugin(id string) error {
 	if _, err := os.Stat(dir); err != nil {
 		return fmt.Errorf("%w %q installed", errNoPlugin, id)
 	}
+	// 作業用のフォルダ（立つときに読まない）へ移しておく。消すのは書き込みが済んでから
+	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".uninstall-")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := os.RemoveAll(tmp); err != nil {
+			fmt.Fprintln(os.Stderr, "plugin: could not remove the uninstalled plugin", id, err)
+		}
+	}()
+	aside := filepath.Join(tmp, "old")
+	if err := os.Rename(dir, aside); err != nil {
+		return err
+	}
+	putBack := func() {
+		if err := os.Rename(aside, dir); err != nil {
+			fmt.Fprintln(os.Stderr, "plugin: could not put back the installed plugin", id, err)
+		}
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	// 開発者のフォルダを読む同じ id の物が残るなら、その物の有効の設定とアノテーションは消さない（どの種類がそのプラグインの物かは id で決まるので、組み直す前に決めてよい）
-	linked := h.linkedAs(id)
 	batch := storage.Batch{}
 	kept := map[string]json.RawMessage{}
-	if !linked {
+	if !h.linkedAs(id) {
 		if batch.Settings, err = h.settingsWithPluginsOff([]string{id}, true); err != nil {
+			putBack()
 			return err
 		}
 		if kept, err = h.annotationsWithout(id); err != nil {
+			putBack()
 			return err
 		}
 	}
@@ -156,15 +177,16 @@ func (h *Hub) UninstallPlugin(id string) error {
 	for _, page := range pages {
 		batch.Annotations = append(batch.Annotations, storage.PageBody{Page: page, Body: kept[page]})
 	}
-	next := slices.DeleteFunc(slices.Clone(h.plugins), func(b *plugin.Bundle) bool { return b.Installed && b.Manifest.ID == id })
-	reassembled := len(next) != len(h.plugins)
-	if reassembled {
-		if err := h.usePlugins(next, ""); err != nil {
-			return err
-		}
+	// 組んでいなかった物（立つときに読めずに外した物）を消すときも組み直して、窓に読み直させる（設定と、外した物の行が変わる）
+	a, err := h.assemblePlugins(slices.DeleteFunc(slices.Clone(h.plugins), func(b *plugin.Bundle) bool { return b.Installed && b.Manifest.ID == id }))
+	if err != nil {
+		putBack()
+		return err
 	}
 	if batch.Settings != nil || len(batch.Annotations) > 0 {
 		if err := h.store.Apply(batch); err != nil {
+			h.unassemble()
+			putBack()
 			return err
 		}
 	}
@@ -175,16 +197,8 @@ func (h *Hub) UninstallPlugin(id string) error {
 		h.applyAnnotations(page, kept[page])
 	}
 	h.dropped = slices.DeleteFunc(h.dropped, func(d droppedPlugin) bool { return d.dir == dir })
-	// 組んでいなかった物（立つときに読めずに外した物）を消したときも、窓に読み直させる（設定と、外した物の行が変わる）
-	if !reassembled {
-		if err := h.usePlugins(h.plugins, ""); err != nil {
-			fmt.Fprintln(os.Stderr, "engine: could not reassemble the plugins:", err)
-		}
-	}
-	if err := h.checkAnnotations(); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)
-	}
-	return os.RemoveAll(dir)
+	h.useAssembled(a, "")
+	return nil
 }
 
 // linkedAs は、開発者のフォルダを読む（リンクした）同じ id の追加プラグインが組まれているか（アンインストールしても、その物の設定とアノテーションは残る。h.mu を持って呼ぶ）

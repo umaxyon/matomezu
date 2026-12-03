@@ -291,20 +291,49 @@ func (h *Hub) annotationsWithout(id string) (map[string]json.RawMessage, error) 
 // usePlugins はホストのエンジンを組み直し、窓に知らせる。by は、組み直しを起こした設定の変更を頼んだ窓（設定の変更でなければ空）。
 // 知らせ plugins には、読めない物のフォルダへ移した物（訳ごとの数）と戻した物の数と by を添える（窓は読み直したあとに知らせる。h.mu を持って呼ぶ）
 func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
+	a, err := h.assemblePlugins(next)
+	if err != nil {
+		return err
+	}
+	h.useAssembled(a, by)
+	return nil
+}
+
+// assembled は、assemblePlugins で組んで確かめた、まだ差し替えていないプラグインの組
+type assembled struct {
+	next   []*plugin.Bundle
+	unmet  map[string][]plugin.Unmet
+	failed map[string]string
+	before []string // 組む前の定義の warning
+}
+
+// assemblePlugins は、エンジンを next の組にして、今のブックを確かめられるかを見る（確かめられなければ、エンジンを前の組に戻して error）。
+// h.plugins と窓はまだ前のまま。続けて useAssembled で差し替えて知らせるか、unassemble でエンジンを前の組に戻す（h.mu を持って呼ぶ）
+func (h *Hub) assemblePlugins(next []*plugin.Bundle) (assembled, error) {
 	next = plugin.DependencyOrder(next) // 足す・入れ替えるときも依存先を先に（画面は、この順に既定の UI マッピングへ足す）
 	before := h.engine.Warnings()
 	unmet, failed, err := h.useFor(next)
 	if err != nil {
-		return err
+		return assembled{}, err
 	}
-	// 今のプラグインでブックを確かめられるかを見る。確かめられなければ、エンジンを前の組に戻す（h.plugins と warning の一覧は前のまま）。
 	// warning の一覧に持つのは、読めない物を移したあと（移す物を 1 冊ずつの warning にしない）
 	if _, err := h.engine.CheckBooks(h.rowsOf(h.order)); err != nil {
-		if _, _, back := h.useFor(h.plugins); back != nil {
-			fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
-		}
-		return err
+		h.unassemble()
+		return assembled{}, err
 	}
+	return assembled{next: next, unmet: unmet, failed: failed, before: before}, nil
+}
+
+// unassemble は、assemblePlugins で組んだエンジンを、h.plugins の組に戻す（h.mu を持って呼ぶ）
+func (h *Hub) unassemble() {
+	if _, _, back := h.useFor(h.plugins); back != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not go back to the previous plugins:", back)
+	}
+}
+
+// useAssembled は、assemblePlugins で組んだ物に h.plugins を差し替え、読めない物を移して、窓に知らせる（h.mu を持って呼ぶ）
+func (h *Hub) useAssembled(a assembled, by string) {
+	next, unmet, failed, before := a.next, a.unmet, a.failed, a.before
 	if err := h.checkAnnotations(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)
 	}
@@ -357,7 +386,6 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 		told["by"] = by
 	}
 	h.broadcastAll("plugins", told)
-	return nil
 }
 
 // enabledLocked は、有効のプラグイン ids の id と版: 追加プラグインは matomezu.json の version、ビルトインプラグインは builtin（h.mu を持って呼ぶ）

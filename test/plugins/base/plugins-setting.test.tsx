@@ -159,7 +159,7 @@ test("足りない依存先の訳を、オンの行だけに出す", () => {
   )
 })
 
-test("入れた物の行には状態に関わらず［アンインストール］を出し、止まる物・移る物・消える印・読み直すかを出して確かめ、断られたらトーストで知らせる", async () => {
+test("入れた物の行には状態に関わらず［アンインストール］を出し、止まる物・移る物・消える印・画面を読み直すことを出して確かめ、断られたらトーストで知らせる", async () => {
   const asked: string[] = []
   let answer: Uninstalled = { state: "uninstalled" }
   const { store, boxes } = openPlugins([], [], {
@@ -210,7 +210,9 @@ test("入れた物の行には状態に関わらず［アンインストール�
   // 立つときに外した入れた物は、アンインストールに渡す id で頼む。断られたらトースト
   answer = { state: "refused", reason: "busy" }
   fireEvent.click(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })[1] as HTMLElement)
-  await screen.findByText("broken をアンインストールしますか")
+  // 有効でない物も、外すと画面を読み直す
+  expect(await screen.findByText("broken をアンインストールしますか")).toBeTruthy()
+  expect(screen.getByText("画面を読み直します")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "アンインストールする", hidden: true }))
   await waitFor(() => expect(asked).toEqual(["broken"]))
   expect(await screen.findByText("アンインストールできませんでした。理由は AI に聞いてください")).toBeTruthy()
