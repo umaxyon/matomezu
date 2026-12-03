@@ -14,7 +14,7 @@ import { BOOK_SCREEN_DEF } from "../window"
 import { useBookOpenChoice } from "../window/useBookOpenChoice"
 import { useScreenSplit } from "../window/useScreenSplit"
 import { LIBRARY_CHOOSE_PLACE } from "./commands"
-import { useChooseOf, useWorkdesks } from "./hooks"
+import { useChooseOf, useLibraryShown } from "./hooks"
 import type { LibraryRow } from "./library-rows"
 import { type BookOpened, bookOpenedFrom } from "./open-target"
 import { LIBRARY_SCREEN } from "./screen"
@@ -24,11 +24,11 @@ import { LIBRARY_SCREEN } from "./screen"
 function useBookOpenedFrom(
   row: Pick<LibraryRow, "id" | "kind" | "readable">,
 ): { opens: BookOpened; beside: boolean } | undefined {
-  const desks = useWorkdesks()
+  const shown = useLibraryShown()
   const split = useScreenSplit()
   const beside = split.inSplit && split.defs.includes(BOOK_SCREEN_DEF.id)
   const pending = beside && split.here.def === LIBRARY_SCREEN.id
-  const opens = useMatomezuState(useShallow(s => (pending ? undefined : bookOpenedFrom(s.folders, row, desks))))
+  const opens = useMatomezuState(useShallow(s => (pending ? undefined : bookOpenedFrom(s.folders, row, shown))))
   return useMemo(() => (opens === undefined ? undefined : { opens, beside }), [opens, beside])
 }
 

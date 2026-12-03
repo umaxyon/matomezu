@@ -58,6 +58,7 @@ export {
 } from "./screen"
 export { LIBRARY_SCREEN_KEY_SCOPE, LIBRARY_SCREEN_KEYS } from "./screen-keys"
 export { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
+export { NO_SHOWN_BACKYARDS, SHOWN_UNDER_CHECK, type ShownBackyards, shownBackyardsOf } from "./shown-under"
 export {
   LIBRARY_APPEARANCE,
   LIBRARY_CHOOSING,

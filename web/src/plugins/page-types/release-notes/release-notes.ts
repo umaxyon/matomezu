@@ -18,5 +18,6 @@ export const RELEASE_NOTES = kit.definePageType({
   theme: "@matomezu/base:standard",
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: RELEASE_NOTES_PRESENTATION.id,
+  tools: "@matomezu/base:select-bird", // 鳥の道具で行（アンカーはレコードの id）を指して AI に伝える
   tokens: [],
 })

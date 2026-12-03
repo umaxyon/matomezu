@@ -38,7 +38,7 @@ import { holderForNewPage } from "./entries"
 import { FoundView } from "./FoundView"
 import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
 import { HistoryButtons } from "./HistoryButtons"
-import { useChoosing, useKeepFocusIn, useLibraryRows, useNameOf, useWorkdesks } from "./hooks"
+import { useChoosing, useKeepFocusIn, useLibraryRows, useLibraryShown, useNameOf } from "./hooks"
 import { CHEVRON, RowIcon, TRASH } from "./icons"
 import {
   LIBRARY_CONTENTS_AROUND_SCOPE,
@@ -80,7 +80,7 @@ const TOPS_WITH_UNREADABLE = topRowsOf(true)
 
 // フォルダ folder の直下の行
 const useRowsIn = (folder: string): readonly LibraryRow[] =>
-  useLibraryRows(folder, (s, naming, desks) => rowsIn(s, folder, naming, desks))
+  useLibraryRows(folder, (s, naming, shown) => rowsIn(s, folder, naming, shown))
 
 interface Handlers {
   opened: string
@@ -117,12 +117,12 @@ export function LibraryView({ className }: { className?: string } = {}) {
     (id: string | undefined) => (id === undefined ? resetPicked() : setPickedState(id)),
     [setPickedState, resetPicked],
   )
-  const desks = useWorkdesks()
-  const opened = useMatomezuState(s => openedFolderOf(s.folders, value, desks))
-  const path = useMatomezuState(useShallow(s => pathTo(s.folders, opened, desks)))
+  const libraryShown = useLibraryShown()
+  const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
+  const path = useMatomezuState(useShallow(s => pathTo(s.folders, opened, libraryShown)))
   const catalog = useCatalog().core
   const titles = useMatomezuState(
-    useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), desks))),
+    useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), libraryShown))),
   )
   const rows = useRowsIn(opened)
   const unreadableShown = useUserSetting(SHOW_UNREADABLE_FOLDER.id) === true
@@ -147,7 +147,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const shown = new Set(unfolded)
   // 行へ移る: 開くフォルダ・選ぶ行・ツリーで中を出すフォルダを置き直す
   const arrive = (row: { id: string; holder: string; holds: boolean }) => {
-    const next = arrivedAt(read().folders, row, unfolded, desks)
+    const next = arrivedAt(read().folders, row, unfolded, libraryShown)
     if (next.folder !== opened) setFolder(next.folder)
     setPicked(next.picked)
     if (next.unfolded !== unfolded) setUnfolded([...next.unfolded])
@@ -187,11 +187,11 @@ export function LibraryView({ className }: { className?: string } = {}) {
     if (!now.includes(id) && read().folders[id] !== undefined && id !== TRASH_ID) setUnfolded([...now, id])
   })
   // Tab で止まる行: ツリーは今いる行（出ていなければ書庫ホーム）、中身の一覧は選んでいる行（無ければ最初の行）
-  const current = useMatomezuState(st => treeCurrentOf(st.folders, opened, picked, desks))
+  const current = useMatomezuState(st => treeCurrentOf(st.folders, opened, picked, libraryShown))
   const treeStop = useMatomezuState(
     st =>
       tabStopOf(
-        treeRowsOf(st.folders, unfolded, unreadableShown, desks).map(r => r.id),
+        treeRowsOf(st.folders, unfolded, unreadableShown, libraryShown).map(r => r.id),
         current,
         HOME_ID,
       ) ?? HOME_ID,

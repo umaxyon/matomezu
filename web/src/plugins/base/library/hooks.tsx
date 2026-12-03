@@ -13,26 +13,26 @@ import { useMessages } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
-import type { Workdesk } from "../participant/workdesks"
 import { inTextAssist } from "../text/text-target"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
+import { type LibraryShown, libraryShownOf, NOTHING_SHOWN } from "./shown-rows"
 import { LIBRARY_CHOOSING } from "./state"
-import { NO_DESKS, workdesksIn } from "./workdesk-rows"
+import { workdesksIn } from "./workdesk-rows"
 
-// 書庫の表から rowsOf で出した行（名前は、利用者の設定の言語で引く naming で引く。読めない物のフォルダの直下の物 unreadableFolder と、レコード records と、作業机 desks も読める）。
-// 表と設定と読めない物のフォルダとレコードと作業机が変わっても、行の中身が同じなら同じ値のまま（ページの中身が変わるたびに描き直さない）。
+// 書庫の表から rowsOf で出した行（名前は、利用者の設定の言語で引く naming で引く。読めない物のフォルダの直下の物 unreadableFolder と、レコード records と、フォルダの下に映す物 shown も読める）。
+// 表と設定と読めない物のフォルダとレコードと映す物が変わっても、行の中身が同じなら同じ値のまま（ページの中身が変わるたびに描き直さない）。
 // key は、rowsOf が何の行を出すかを分ける値（フォルダの id など。変わったら出し直す）
 export function useLibraryRows<R>(
   key: string,
   rowsOf: (
     library: Library & Pick<MatomezuState, "unreadableFolder" | "records">,
     naming: Naming,
-    desks: readonly Workdesk[],
+    shown: LibraryShown,
   ) => readonly R[],
 ): readonly R[] {
   const catalog = useCatalog().core
-  const desks = useWorkdesks()
+  const shown = useLibraryShown()
   const kept = useRef<{
     key: string
     pages: unknown
@@ -40,7 +40,7 @@ export function useLibraryRows<R>(
     settings: unknown
     unreadableFolder: unknown
     records: unknown
-    desks: unknown
+    shown: unknown
     rows: readonly R[]
   } | null>(null)
   return useMatomezuState(s => {
@@ -52,10 +52,10 @@ export function useLibraryRows<R>(
       was.settings === s.settings &&
       was.unreadableFolder === s.unreadableFolder &&
       was.records === s.records &&
-      was.desks === desks
+      was.shown === shown
     )
       return was.rows
-    const next = rowsOf(s, namingOf(catalog, s.settings), desks)
+    const next = rowsOf(s, namingOf(catalog, s.settings), shown)
     const rows = was && sameData(was.rows, next) ? was.rows : next
     kept.current = {
       key,
@@ -64,7 +64,7 @@ export function useLibraryRows<R>(
       settings: s.settings,
       unreadableFolder: s.unreadableFolder,
       records: s.records,
-      desks,
+      shown,
       rows,
     }
     return rows
@@ -83,23 +83,24 @@ export function useChooseOf(
   row: Pick<LibraryRow, "id" | "kind">,
 ): { choosing: Choosing; chosen: boolean; faded: boolean } | undefined {
   const choosing = useChoosing()
-  const desks = useWorkdesks()
+  const shown = useLibraryShown()
   const look = useMatomezuState(s => {
     if (choosing === undefined) return 0
-    const { chosen, enters } = chooseLookOf(s.folders, choosing, row.id, desks)
+    const { chosen, enters } = chooseLookOf(s.folders, choosing, row.id, shown)
     return chosen ? 1 : enters ? 2 : 3
   })
   if (choosing === undefined) return undefined
   return { choosing, chosen: look === 1, faded: look === 3 }
 }
 
-// 作業机（ワークルームのフォルダの下に映す物。中身が同じなら同じ値のまま）
-export function useWorkdesks(): readonly Workdesk[] {
+// フォルダの下に映す物: 作業机（ワークルームのフォルダの下。中身が同じなら同じ値のまま）と、システムフォルダの下に映すバックヤード
+export function useLibraryShown(): LibraryShown {
   const catalog = useCatalog().core
-  const kept = useRef<readonly Workdesk[]>(NO_DESKS)
+  const kept = useRef<LibraryShown>(NOTHING_SHOWN)
   return useMatomezuState(s => {
     const next = workdesksIn(catalog, s)
-    if (!sameData(kept.current, next)) kept.current = next
+    // 同じ作業机と機能台帳なら、libraryShownOf は同じ値を返す
+    kept.current = libraryShownOf(catalog, sameData(kept.current.desks, next) ? kept.current.desks : next)
     return kept.current
   })
 }
@@ -124,7 +125,7 @@ export const NO_FOLDER = "none"
 // フォルダ folder（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ）の直下のエントリ（並びの順。フォルダの中を問うので、作業机と参照エントリは出さない）。フォルダが無ければ NO_FOLDER
 export function useFolderEntries(folder: string): readonly FolderEntry[] | typeof NO_FOLDER {
   const entries = useLibraryRows(folder, (s, naming) =>
-    rowsIn(s, folder, naming, NO_DESKS).flatMap((r): FolderEntry[] =>
+    rowsIn(s, folder, naming, NOTHING_SHOWN).flatMap((r): FolderEntry[] =>
       r.kind === "reference" ? [] : [{ id: r.id, kind: r.kind, name: r.title }],
     ),
   )

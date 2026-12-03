@@ -237,6 +237,7 @@ export {
   shapeThemeFits,
   sheetShapes,
   sheetsOfShape,
+  shownBackyardsOf,
   shownRects,
   sizedTo,
   slideOffsetOf,

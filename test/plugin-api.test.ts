@@ -326,6 +326,7 @@ test("matomezu が出す名前", () => {
     "shapesOf",
     "sheetShapes",
     "sheetsOfShape",
+    "shownBackyardsOf",
     "shownPageId",
     "shownRects",
     "shownType",

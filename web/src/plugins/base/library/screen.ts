@@ -26,6 +26,7 @@ import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from
 import { splitOf } from "../window/split"
 import { choosingNow } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
+import { libraryShownOf } from "./shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
@@ -76,7 +77,9 @@ const placeArgs = z.strictObject({ entry: z.string().min(1) })
 const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeof NO_LIBRARY_PLACE => {
   const parsed = placeArgs.safeParse(args)
   return parsed.success
-    ? entryPlaceOf(ctx.folders, parsed.data.entry, () => workdesksOf(ctx.catalog, ctx.read, ctx.folders))
+    ? entryPlaceOf(ctx.folders, parsed.data.entry, () =>
+        libraryShownOf(ctx.catalog, workdesksOf(ctx.catalog, ctx.read, ctx.folders)),
+      )
     : NO_LIBRARY_PLACE
 }
 

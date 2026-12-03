@@ -225,3 +225,41 @@ func TestAnUnreadableBookWithTheSystemFolderTitleMovesWithoutANumber(t *testing.
 		t.Fatalf("the unreadable book = %s", body)
 	}
 }
+
+// バックヤードの持ち主が中のブックを映すと名乗ったシステムフォルダ（taskboard のプロジェクト情報）を read_folder で読むと、そのバックヤードの並びのブックが出る。
+// list_books には出ない
+func TestReadFolderShowsTheBooksOfTheBackyardShownUnderTheSystemFolder(t *testing.T) {
+	t.Parallel()
+	store := libraryStore(t, false)
+	yard := "library-backyard-@matomezu/taskboard:project-info"
+	split, ok := storage.SplitBook(json.RawMessage(`{"id":"p1","title":"Alpha","lineup":[]}`), map[string]bool{})
+	if !ok {
+		t.Fatal("the book cannot be split")
+	}
+	b := storage.Batch{
+		Folders: []storage.RowWrite{{ID: yard, Body: json.RawMessage(`{"folderRole":"backyard","id":"` + yard + `","backyard":"@matomezu/taskboard:project-info","lineup":[{"kind":"book","id":"p1","workKey":{"subject":"@matomezu/taskboard:project","id":"k"}}]}`)}},
+		Entries: []storage.EntryPut{{ID: "p1", Folder: yard}},
+	}
+	for _, f := range split.Folders {
+		b.Folders = append(b.Folders, storage.RowWrite{ID: f.ID, Body: f.Body})
+	}
+	if err := store.Apply(b); err != nil {
+		t.Fatal(err)
+	}
+	_, hub := newServerOn(t, Options{}, store)
+	var info string
+	for _, e := range hub.AIFolder("", "").Lineup {
+		if e.SystemFolder == "@matomezu/taskboard:project-info" {
+			info = e.ID
+		}
+	}
+	got := hub.AIFolder(info, "")
+	if info == "" || got == nil || len(got.Lineup) != 1 || got.Lineup[0].ID != "p1" || got.Lineup[0].Kind != storage.KindBook || got.Lineup[0].Title != "Alpha" {
+		t.Fatalf("read_folder of the project info = %+v", got)
+	}
+	for _, b := range hub.AIBooks() {
+		if b.ID == "p1" {
+			t.Fatalf("list_books has the project's book: %+v", hub.AIBooks())
+		}
+	}
+}

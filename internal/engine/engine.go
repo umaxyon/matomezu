@@ -227,7 +227,7 @@ func New() (*Engine, error) {
 		{"matomezuPageUsers", &e.pageUsers},
 		{"matomezuCheckRecords", &e.records},
 		{"matomezuRunOnceActions", &e.once},
-		{"matomezuSystemFolderTitles", &e.sysFolders},
+		{"matomezuSystemFolders", &e.sysFolders},
 		{"matomezuSettleLibrary", &e.settle},
 		{"matomezuSettleFailed", &e.settleFail},
 		{"matomezuMovedIfOff", &e.movedIfOff},

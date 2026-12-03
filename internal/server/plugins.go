@@ -208,7 +208,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 		h.enabled = enabled
 		h.tellPluginsChanged(nil)
 	}
-	h.loadSystemFolderTitles()
+	h.loadSystemFolders()
 	// 読めない物を移し、読めるようになった物を戻す（窓は plugins の知らせで読み直すので、窓には知らせない）。そのあとのブックを確かめ直す
 	moved, returned := h.settleLibrary(true)
 	if err := h.checkBooksAndOutsidePages(); err != nil {
@@ -317,12 +317,12 @@ func (h *Hub) settingsForPlugins() json.RawMessage {
 	return h.settings
 }
 
-// loadSystemFolderTitles は、今の機能台帳のシステムフォルダの名前（英語）を読み直す（h.mu を持って呼ぶか、起動の途中で呼ぶ）
-func (h *Hub) loadSystemFolderTitles() {
-	titles, err := h.engine.SystemFolderTitles()
+// loadSystemFolders は、今の機能台帳のシステムフォルダの名前（英語）と映すバックヤードを読み直す（h.mu を持って呼ぶか、起動の途中で呼ぶ）
+func (h *Hub) loadSystemFolders() {
+	folders, err := h.engine.SystemFolders()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not read the titles of the system folders:", err)
 		return
 	}
-	h.systemFolderTitles = titles
+	h.systemFolders = folders
 }

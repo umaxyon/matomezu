@@ -1,7 +1,7 @@
 // 書庫の画面のドラッグで落とす先: 落とせるか・行の間へ落とすときの位置・名前が重なるときに確かめる事を、動かすアクション（entry-move・entry-move-over）と同じ読み方で出す
 import { outsideHolds } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { placeOf } from "../../../core/entries"
+import { inBackyard, placeOf } from "../../../core/entries"
 import { type Naming, namingIn, titleOf } from "../../../core/entry-titles"
 import type { AnyEntryRef, Folders, Library } from "../../../core/folders"
 import { systemFolderOf, treeHolds } from "../../../core/folders-tree"
@@ -19,13 +19,17 @@ import {
   sameTitled,
 } from "./entries"
 import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
+import { backyardsShownOf, shownBackyardUnder } from "./shown-rows"
 
 // 落とす先: フォルダ into の index 番目（掴んだ物を除いて数える。言わなければ末尾）か、ゴミ箱
 export type Drop = { to: "folder"; into: string; index?: number } | { to: "trash" }
 
-// 掴める物か: 動かすアクションが扱う物（ゴミ箱の外に在る物。ブックの中のページ・バインダも）。システムフォルダは動かせないので掴めない
+// 掴める物か: 動かすアクションが扱う物（ゴミ箱の外に在る物。ブックの中のページ・バインダも）。システムフォルダは動かせないので掴めない。
+// バックヤードの中の物（システムフォルダの下に映したブックとその中の物）も、開くだけなので掴めない
 export const draggable = (folders: Folders, entry: string): boolean =>
-  placedOutsideTrash(folders, entry) !== undefined && systemFolderOf(folders[entry]) === undefined
+  placedOutsideTrash(folders, entry) !== undefined &&
+  systemFolderOf(folders[entry]) === undefined &&
+  !inBackyard(folders, entry)
 
 // 落とせるかを読むときに、作るバインダに振る id の頭（読むだけで、書庫には残さない）。振るのは、頭に 0 から順の番号を足した id（書庫に在る id と重なれば、次の番号）
 const DROP_CHECK_BINDER_ID = "library-drop"
@@ -44,6 +48,8 @@ const dropCheckIds = (library: Library): (() => string) => {
 export function droppable(catalog: CoreCatalog, library: Library, entry: string, drop: Drop): boolean {
   if (!draggable(library.folders, entry)) return false
   if (drop.to === "trash") return placedOutsideBooks(library.folders, entry) !== undefined
+  // バックヤードを映すシステムフォルダの中身は映した物なので、そこへは落とせない（落とした物が隠れる）
+  if (shownBackyardUnder(backyardsShownOf(catalog), library.folders[drop.into]) !== undefined) return false
   if (!movesInto(catalog, library, entry, drop.into)) return false
   const naming = namingIn(catalog, "en")
   const moved = movedWithBinders(catalog, library, entry, drop.into, drop.index, naming, dropCheckIds(library))
