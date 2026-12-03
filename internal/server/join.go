@@ -339,18 +339,23 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	if done, ok, err := h.joinByPass(req, ids, roomID, occupant); ok || err != nil {
 		return done, err
 	}
+	wanted := req.Workroom // 続きを頼むワークルームの名前（同じセッション名の、会話の終わった参加者のワークルームのときもある）
 	if !continuing && req.Participant == "" && req.SessionName != "" {
 		for _, s := range records {
 			if !s.sitting() || s.AI != req.AI || s.Env != req.Env || s.SessionName != req.SessionName {
 				continue
 			}
 			if s.State != stateRequested {
-				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、/clear のあと join し直したときなど）、退室させて頼み直しにする。
+				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、/clear のあと join し直したときなど）、
+				// 退室させずに、その参加者のワークルームの続きの要求にする（利用者が画面で引き継ぐか新しく始めるかを選ぶ）。
 				// 「参加済み」と答えると、頼んだ会話は参加の id を受け取れず、前の参加者も使えないまま止まる
-				if h.sessionEnded(s.ID) {
-					if err := h.leaveEnded(s.ID); err != nil {
+				if h.wakeState(s.ID) == engine.WakeEnded {
+					h.recheckWakes()
+					rooms, err := h.workrooms()
+					if err != nil {
 						return Joined{}, err
 					}
+					wanted = roomName(rooms, s.Workroom)
 					continue
 				}
 				return alreadyJoined(s), nil
@@ -364,8 +369,8 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	if workspace != "" {
 		args["adeWorkspace"] = workspace
 	}
-	if req.Workroom != "" {
-		args["wantedName"] = req.Workroom
+	if wanted != "" {
+		args["wantedName"] = wanted
 	}
 	made, err := h.performAs(ids.Participant, args)
 	if err != nil || !made.OK {

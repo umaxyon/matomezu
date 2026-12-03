@@ -301,6 +301,13 @@ func (h *Hub) wakeReachLocked(id string) string {
 // watch は切れると数秒でつなぎ直し、常駐を立て直したときも全部の通り道を開き直すので、その間は眠らせない
 const wakeLostGrace = 10 * time.Second
 
+// wakeState は、参加者 id の起こす知らせの通り道の様子（wakeStateLocked）
+func (h *Hub) wakeState(id string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.wakeStateLocked(id, time.Now())
+}
+
 // wakeStateLocked は、参加者 id の起こす知らせの通り道の様子（engine.WakeEnded・WakeReaches・WakeLost・WakeNone）。
 // 会話が終わった（sessionEndedNote）なら、通り道より先に ended。生きているかは、これを engine.ParticipantAlive に渡して決める（h.mu を持って呼ぶ）
 func (h *Hub) wakeStateLocked(id string, now time.Time) string {
