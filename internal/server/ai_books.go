@@ -59,7 +59,7 @@ func (o Options) aiBook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	shown, err := o.Hub.AIBook(b.Body)
+	shown, err := o.Hub.AIBook(b.ID, b.Body)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

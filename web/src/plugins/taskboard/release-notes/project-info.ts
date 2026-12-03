@@ -8,7 +8,9 @@ export const PROJECT_INFO_FOLDER = kit.defineSystemFolder({
   title: "Project info",
   holdsNothing: true,
   aiDescription:
-    "The project info folder: a book for each project, with its release notes (see release-note-write). Nothing can be put in it; its books cannot be moved, renamed or removed.",
+    "The project info folder: a book for each project, with its release notes (see release-note-write). Nothing can be put in it; its books cannot be moved, renamed or removed. " +
+    "read_page of a release notes page gives its lines in drawn, by day (the host's date, newest first): [{date, lines, groups: [{name, lines}]}], " +
+    "a line being {id (the ticket's id), time, label, text}. With outline, drawn is [{date, count, ids}]; with item (a line's id), that one line.",
 })
 
 // 中のブックのリリースノートのページの行は、そのプロジェクトのチケットから答える（notes.ts）

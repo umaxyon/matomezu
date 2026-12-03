@@ -19,7 +19,7 @@ import {
 const engine = globalThis as unknown as {
   matomezuAiPlaced(book: string): string
   matomezuAiPagePlaced(page: string): string
-  matomezuAiPage(page: string): string
+  matomezuAiPage(page: string, book: string, backyards: string): string
 }
 const BOX = "@matomezu/box:shape-nest-box"
 const box = (id: string, x: number, shapes: object[] = []) => ({
@@ -72,13 +72,13 @@ test("読めないページの placed は null、AI に見せるページは渡�
   const broken = JSON.stringify({ ...drawingPage("x"), items: 1 })
   expect(engine.matomezuAiPagePlaced(broken)).toBe("null")
   expect(engine.matomezuAiPagePlaced(JSON.stringify({ id: "x", type: "nope" }))).toBe("null")
-  expect(engine.matomezuAiPage(broken)).toBe(broken)
+  expect(engine.matomezuAiPage(broken, "", "[]")).toBe(broken)
 })
 
 test("背景を持つタイプのページは、背景の形を見せず、その文字だけを background に入れる（スライドのページはそのまま）", () => {
-  const drawing = JSON.parse(engine.matomezuAiPage(JSON.stringify(pagesOf(book)[1])))
+  const drawing = JSON.parse(engine.matomezuAiPage(JSON.stringify(pagesOf(book)[1]), "", "[]"))
   expect(drawing.slide).toBeUndefined()
   expect(drawing.background).toEqual({ texts: ["社外秘"] })
   const slide = JSON.stringify(withSlide(testPage(SLIDE, "s1"), [text("t2")]))
-  expect(engine.matomezuAiPage(slide)).toBe(slide)
+  expect(engine.matomezuAiPage(slide, "", "[]")).toBe(slide)
 })

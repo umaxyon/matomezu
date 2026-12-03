@@ -264,7 +264,7 @@ import {
   WORKROOM_REMOVE,
   WORKROOM_UPDATE,
 } from "./participant"
-import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+import { AI_DRAWN_CHECK, FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 import {
   BACKGROUND_PRINT,
   MEASURES_STATES,
@@ -492,8 +492,11 @@ export {
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, Stretch } from "./place"
 export {
+  type AiDrawn,
+  type AiDrawnDef,
   type AiPlaced,
   adaptPage,
+  aiDrawnOfPage,
   aiPlacedOf,
   aiPlacedOfPage,
   alignPadding,
@@ -523,6 +526,7 @@ export {
   LEN,
   minSize,
   NEST_PADDING,
+  NO_AI_DRAWN,
   NO_AI_PLACED,
   NO_EXTENT,
   NO_FRAME,
@@ -811,6 +815,7 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
+      AI_DRAWN_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],

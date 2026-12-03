@@ -316,16 +316,24 @@ const UI_EXPORTS = uiExports()
   pagePlacedForAi(assembled, page)
 
 // AI に見せるページ（read_page の page）: 背景を持つタイプのページの slide（背景の形）は、図形の情報（位置・大きさ・形の種類など）を見せず、
-// 背景があることと、背景の形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順）だけを background に入れる。背景を持たないタイプと、背景の無いページはそのまま返す
-;(globalThis as { matomezuAiPage?: (page: string) => string }).matomezuAiPage = page => pageForAi(assembled, page)
+// 背景があることと、背景の形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順）だけを background に入れる。背景を持たないタイプと、背景の無いページはそのまま返す。
+// ページを持つブック book（ブックの外なら空）がバックヤードに直に在り、タイプが aiDrawn を持てば、ビューが描く物を drawn に置く（backyards は書庫のバックヤードの行。レコードは常駐が読み口を置いている間に読む）
+;(globalThis as { matomezuAiPage?: (page: string, book: string, backyards: string) => string }).matomezuAiPage = (
+  page,
+  book,
+  backyards,
+) => pageForAi(assembled, page, { book, backyards })
 
-// AI の read_page の目次（outline）: AI に見せるページ（背景は名前だけ。matomezuAiPage）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま
-;(globalThis as { matomezuAiPageOutline?: (page: string) => string }).matomezuAiPageOutline = page =>
-  pageOutlineForAi(assembled, page)
+// AI の read_page の目次（outline）: AI に見せるページ（背景は名前だけ。matomezuAiPage）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま。
+// ビューが描く物があれば、drawn をその目次（aiDrawn の outline）にする
+;(
+  globalThis as { matomezuAiPageOutline?: (page: string, book: string, backyards: string) => string }
+).matomezuAiPageOutline = (page, book, backyards) => pageOutlineForAi(assembled, page, { book, backyards })
 
-// ページ page（JSON）の中の、どの深さの形も、つなぐものも、id で探した物と、その物と子の形の id の全部（AI の read_page の item）。無ければ null
-;(globalThis as { matomezuAiItem?: (page: string, id: string) => string }).matomezuAiItem = (page, id) =>
-  itemForAi(page, id)
+// ページ page（JSON）の中の、どの深さの形も、つなぐものも、id で探した物と、その物と子の形の id の全部（AI の read_page の item。ビューが描く物の id なら、その 1 つ）。無ければ null
+;(
+  globalThis as { matomezuAiItem?: (page: string, id: string, book: string, backyards: string) => string }
+).matomezuAiItem = (page, id, book, backyards) => itemForAi(assembled, page, id, { book, backyards })
 
 // アノテーションの並びから、プラグイン plugin が足した種類（種類の id の持ち主が plugin）の物を除く（利用者がプラグインを外したときに常駐が消す）
 ;(globalThis as { matomezuAnnotationsWithout?: (plugin: string, list: string) => string }).matomezuAnnotationsWithout =

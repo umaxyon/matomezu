@@ -1,6 +1,6 @@
 // リリースノートの行: リリースノートのページの行は、ページのデータでなく、ページのブックが在るバックヤードの持ち主のプラグインが、
 // バックヤードの拡張ポイント notes（このプラグインが書き足す）で、ブックの workKey と読み口から答える。ビューと AI の read_page が同じ行を並べる
-import type { CoreCatalog, RecordReader, WorkKey } from "../../../plugin-api"
+import type { BackyardEntry, CoreCatalog, RecordReader, WorkKey } from "../../../plugin-api"
 import { kit } from "./kit"
 
 // 行 1 つ: どのレコードの行か（押すとそのレコードを開く）・時点（日ごとに分けるのに使う）・番号などの短い見せ方（AI に見せる）・まとまり（ストーリーなど。無ければ NO_GROUP）・文
@@ -67,4 +67,29 @@ export function daysOf(lines: readonly ReleaseNoteLine[], dateOf: (at: string) =
           .map(g => ({ group: { id: g.group.id, name: g.group.name }, lines: g.lines })),
       }
     })
+}
+
+const pad = (n: number) => String(n).padStart(2, "0")
+
+// 時点 at の、このコンピュータの暦の日付（YYYY-MM-DD。画面は利用者の、AI に見せるのはホストの）
+export const localDateOf = (at: string): string => {
+  const d = new Date(at)
+  if (Number.isNaN(d.getTime())) return at.slice(0, 10)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// 時点 at の、このコンピュータの時刻（HH:MM）
+export const localTimeOf = (at: string): string => {
+  const d = new Date(at)
+  return Number.isNaN(d.getTime()) ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+// バックヤードのエントリ entry のブックの行を読むのに要る、レコードの種類（持ち主が答えなければ空）
+export const notesReadsOf = (catalog: CoreCatalog, entry: BackyardEntry): readonly string[] =>
+  notesSourceOf(catalog, entry.backyard)?.reads ?? []
+
+// バックヤードのエントリ entry のブックの、日ごとの行（ビューと AI の read_page が同じ物を並べる。持ち主が答えなければ空）
+export function releaseNoteDaysOf(catalog: CoreCatalog, entry: BackyardEntry, read: RecordReader): ReleaseNoteDay[] {
+  const source = notesSourceOf(catalog, entry.backyard)
+  return source ? daysOf(source.linesOf(entry.workKey, read), localDateOf) : []
 }

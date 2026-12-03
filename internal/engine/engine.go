@@ -112,10 +112,10 @@ type Engine struct {
 	forAI         func(string) string
 	briefs        func(string) string
 	placed        func(string) string
-	aiPage        func(string) string
-	pageOutline   func(string) string
+	aiPage        func(string, string, string) string
+	pageOutline   func(string, string, string) string
 	pagePlaced    func(string) string
-	item          func(string, string) string
+	item          func(string, string, string, string) string
 	use           goja.Callable
 	disabledFor   goja.Callable
 	builtin       []string // ビルトインプラグインの id
