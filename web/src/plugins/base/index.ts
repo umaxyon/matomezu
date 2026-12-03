@@ -436,6 +436,7 @@ export {
   CANNOT_WRITE,
   type NewPageArgs,
   type NewPageResult,
+  type NotWritten,
   occursOnce,
   type PageFieldsWay,
   pageAddedTo,
