@@ -209,6 +209,7 @@ const DEF_FIELDS = {
     aiListed: p,
     aiOrder: p,
     aiRow: p,
+    annotations: p,
     assetsOf: p,
     boundEntry: m,
     check: p,
