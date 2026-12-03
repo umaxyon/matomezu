@@ -1,15 +1,18 @@
 // 利用者の設定のフック
 import { type ReactNode, useState } from "react"
 import { NO_NAME } from "../../../core/entry-titles"
+import type { IfUninstalled } from "../../../core/library-settle"
 import { type Settings, userSetting } from "../../../core/settings"
+import type { Uninstalled } from "../../../store/host-state"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useCatalog } from "../../../ui/store-context"
+import { useCatalog, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useAllowed, useSettings } from "../../../ui/view-hooks"
 import { Notice } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import { SETTINGS_SET } from "./actions"
 import { SETTINGS_SET_COMMAND } from "./commands"
+import { pluginLabel } from "./enabled-plugins"
 import { AVATAR, lacksUserName, NO_AVATAR, USER_NAME } from "./user-settings"
 
 // 利用者名（設定カテゴリ「全体」の項目「ユーザー名」の、空でない値。無ければ NO_NAME で、出す側が「あなた」と出す）
@@ -56,4 +59,27 @@ export function useChangeUserSettings(ids: readonly string[]): { canChange: bool
       if (canChange) command.run(patch)
     },
   }
+}
+
+// 追加プラグイン id を出す名前を引く関数（matomezu.json の名前。常駐がまだ知らせていなければ、入っている物の名前か id）
+export function usePluginTitle(): (id: string) => string {
+  const t = useMessages(kit)
+  const added = useInstance().added
+  const names = useMatomezuState(s => s.hostPlugins?.names)
+  return id => {
+    const named = names?.[id]?.title
+    if (named) return named
+    const p = added.find(a => a.id === id)
+    return p ? pluginLabel(p, t) : id
+  }
+}
+
+// インストールした追加プラグイン id をアンインストールしたら変わる物（移る物・止まる物・消える印の数）を、書かずにホストに数えてもらう（ホストが無いか、頼めなければ投げる）
+export function useIfUninstalled(): (id: string) => Promise<IfUninstalled> {
+  return useInstance().ifUninstalled
+}
+
+// インストールした追加プラグイン id のアンインストールをホストに頼む（ホストが無いか、頼めなければ投げる）
+export function useUninstallPlugin(): (id: string) => Promise<Uninstalled> {
+  return useInstance().uninstallPlugin
 }

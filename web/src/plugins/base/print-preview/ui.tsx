@@ -76,6 +76,7 @@ export const PRINT_PREVIEW_SETTING_VIEWS = {
 
 export const PRINT_PREVIEW_BUTTON = defineWidget({
   id: kit.name("print-preview-button"),
+  title: kit.message("Print preview"),
   slots: STAGE_SLOTS,
   view: PrintPreviewButton,
 })

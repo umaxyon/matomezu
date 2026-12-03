@@ -1,7 +1,7 @@
 // 追加プラグインを組めずに起動を止めた窓の、起動エラーの画面の原因の集め方と直す手: 出している物をホストに外させ、途中で断られたら残りに減らす
 import { expect, test } from "bun:test"
 import { matomezuError, problem } from "../../web/src/core/errors"
-import type { ScreenPluginsRemoved } from "../../web/src/host-client/client"
+import type { ScreenPluginsDisabled } from "../../web/src/host-client/client"
 import { pluginsNotAdded, pluginsNotAddedError } from "../../web/src/host-client/startup-error"
 
 const causes = [
@@ -11,21 +11,21 @@ const causes = [
 ]
 
 // 答えを順に返し、頼まれた ids を残す
-function host(...answers: (ScreenPluginsRemoved | Error)[]) {
+function host(...answers: (ScreenPluginsDisabled | Error)[]) {
   const asked: (readonly string[])[] = []
-  const remove = async (ids: readonly string[]) => {
+  const disable = async (ids: readonly string[]) => {
     asked.push(ids)
     const next = answers.shift()
     if (!next) throw new Error("no answer")
     if (next instanceof Error) throw next
     return next
   }
-  return { asked, remove }
+  return { asked, disable }
 }
 
-test("全部外せたら fixed", async () => {
-  const { asked, remove } = host({ state: "removed" })
-  const error = pluginsNotAddedError(causes, remove)
+test("全部無効にできたら fixed", async () => {
+  const { asked, disable } = host({ state: "disabled" })
+  const error = pluginsNotAddedError(causes, disable)
   expect(error.kind).toBe("plugins-not-added")
   expect(error.causes).toEqual(causes)
   expect(await error.fix(causes)).toEqual({ state: "fixed" })
@@ -33,8 +33,8 @@ test("全部外せたら fixed", async () => {
 })
 
 test("途中で断られたら、断られた物から後ろを残りにする（画面は残りを出し、また押すと残りだけを頼む）", async () => {
-  const { asked, remove } = host({ state: "refused", id: "ex2", reason: "locked" }, { state: "removed" })
-  const error = pluginsNotAddedError(causes, remove)
+  const { asked, disable } = host({ state: "refused", id: "ex2", reason: "locked" }, { state: "disabled" })
+  const error = pluginsNotAddedError(causes, disable)
   expect(await error.fix(causes)).toEqual({ state: "refused", reason: "locked", causes: causes.slice(1) })
   expect(await error.fix(causes.slice(1))).toEqual({ state: "fixed" })
   expect(asked).toEqual([
@@ -44,8 +44,8 @@ test("途中で断られたら、断られた物から後ろを残りにする�
 })
 
 test("常駐につながらなければ unreachable で、原因はそのまま（また押すと全部を頼む）", async () => {
-  const { asked, remove } = host({ state: "unreachable" }, { state: "removed" })
-  const error = pluginsNotAddedError(causes, remove)
+  const { asked, disable } = host({ state: "unreachable" }, { state: "disabled" })
+  const error = pluginsNotAddedError(causes, disable)
   expect(await error.fix(causes)).toEqual({ state: "unreachable" })
   await error.fix(causes)
   expect(asked).toEqual([
@@ -55,11 +55,11 @@ test("常駐につながらなければ unreachable で、原因はそのまま�
 })
 
 test("常駐が断った（E405 などを投げた）ら、その error の文を理由に refused、原因はそのまま", async () => {
-  const { remove } = host(new Error("E405 the server could not remove the plugins: 500"))
-  const error = pluginsNotAddedError(causes, remove)
+  const { disable } = host(new Error("E405 the server could not disable the plugins: 500"))
+  const error = pluginsNotAddedError(causes, disable)
   expect(await error.fix(causes)).toEqual({
     state: "refused",
-    reason: "E405 the server could not remove the plugins: 500",
+    reason: "E405 the server could not disable the plugins: 500",
     causes,
   })
 })

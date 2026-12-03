@@ -1,10 +1,12 @@
 // 設定画面の中身: 左に設定カテゴリの一覧（UI マッピングがスロット settings-categories に置いたウィジェット。題名は定義の settingsCategory.title）、右に選んだ設定カテゴリのウィジェットの中身。
 // 押した設定カテゴリに右の中身が切り替わる（選んでいる設定カテゴリは画面の中で持ち、UI マッピングから無くなれば先頭の設定カテゴリ）。
-// ダイアログに頼らないので、ほかの置き場にもそのまま置ける（要素の id は置いた所ごとに振る）。設定を書くコマンドは stage で行う
+// ダイアログに頼らないので、ほかの置き場にもそのまま置ける（要素の id は置いた所ごとに振る）。設定を書くコマンドは stage で行う。
+// 設定カテゴリへの絞り込み（category-focus.tsx）も画面の中で持ち、出している設定カテゴリにだけ渡す（一覧で設定カテゴリを選び直せば消える）
 import { type ReactNode, useState } from "react"
 import { useT } from "../../../ui/i18n"
 import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { SideTabs } from "../utils/SideTabs"
+import { CategoryFocusProvider } from "./category-focus"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
 
 // initial は、初めに選んでおく設定カテゴリのウィジェットの id（無ければ先頭）
@@ -17,11 +19,29 @@ export function SettingsScreen({ initial }: { initial?: string } = {}) {
     return def?.settingsCategory && View ? [{ id, title: t(def.settingsCategory.title), View }] : []
   })
   const [current, setCurrent] = useState<string | undefined>(initial)
+  const [focused, setFocused] = useState<{ category: string; value: string } | null>(null)
   const shown = categories.find(s => s.id === current) ?? categories[0]
   if (!shown) return null
+  const focus = {
+    value: focused?.category === shown.id ? focused.value : null,
+    open: (category: string, value: string) => {
+      setFocused({ category, value })
+      setCurrent(category)
+    },
+    clear: () => setFocused(null),
+  }
   return (
-    <SideTabs tabs={categories} selected={shown.id} onSelect={setCurrent}>
-      <shown.View />
-    </SideTabs>
+    <CategoryFocusProvider value={focus}>
+      <SideTabs
+        tabs={categories}
+        selected={shown.id}
+        onSelect={id => {
+          setFocused(null)
+          setCurrent(id)
+        }}
+      >
+        <shown.View />
+      </SideTabs>
+    </CategoryFocusProvider>
   )
 }

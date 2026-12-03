@@ -4,6 +4,11 @@ import { kit } from "../kit"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { ToolSwitchView } from "./ToolSwitchView"
 
-export const TOOL_SWITCH = defineWidget({ id: kit.name("tool-switch"), slots: STAGE_SLOTS, view: ToolSwitchView })
+export const TOOL_SWITCH = defineWidget({
+  id: kit.name("tool-switch"),
+  title: kit.message("Tool switch"),
+  slots: STAGE_SLOTS,
+  view: ToolSwitchView,
+})
 
 export { TOOL_ICONS } from "./icons"
