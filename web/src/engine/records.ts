@@ -122,11 +122,10 @@ export function recordBooksOf(of: Assembled, kind: string, ids: string, folders:
 // engine.ts の matomezuUnlistedOf の中身
 export function unlistedOf(of: Assembled, subject: string, records: string): string {
   const def = of.catalog.core.subjects.get(subject)
-  const source = hostSource({})
   const out: string[] = []
   if (def) {
     for (const [id, record] of Object.entries(parseOr(records) as Record<string, unknown>)) {
-      const listed = onRecord(def, record, data => isAIListed(of.catalog.core, def, data, (s, i) => source?.byId(s, i)))
+      const listed = onRecord(def, record, data => isAIListed(def, data))
       if (listed === false) out.push(id)
     }
   }
@@ -145,8 +144,15 @@ export function kindsOf(of: Assembled): string {
       // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
       visitor: s.shownToVisitors === true,
       ...(shownToAI(s) && s.aiList && s.keys?.[s.aiList.order.key] ? { aiList: s.aiList } : {}),
-      // 目次に載せない物がある種類の、載せない物の説明（aiListed。read_records の unlisted を受ける種類）
-      ...(shownToAI(s) && s.aiListed ? { aiUnlisted: s.aiListed.unlisted } : {}),
+      // 目次に載せない物がある種類の、載せない物の説明と、載せない物を分ける索引キー（aiListed。read_records の unlisted を受ける種類）。
+      // 索引キーで探す種類は、載せない物だけの一覧の並びと件数も（書かなければ aiList の物）
+      ...(shownToAI(s) && s.aiListed
+        ? {
+            aiUnlisted: s.aiListed.unlisted,
+            aiListedKey: s.aiListed.key,
+            ...(s.aiList && s.aiListed.list ? { aiUnlistedList: s.aiListed.list } : {}),
+          }
+        : {}),
     })),
   )
 }

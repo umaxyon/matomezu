@@ -1,7 +1,7 @@
-// AI の一覧（read_records）の、種類の全部を読む道の 1 回分: 種類のレコードのうち、where（索引キー = 値。索引キーでない名前は、呼ぶ側が断る）に合う物を、目次に載せる物と載せない物（対象の定義の aiListed）に分け、
+// AI の一覧（read_records）の、種類の全部を読む道の 1 回分: 種類のレコードのうち、where（索引キー = 値。索引キーでない名前は、呼ぶ側が断る）に合う物を、目次に載せる物と載せない物（対象の定義の aiListed。索引キーの値で分ける）に分け、
 // 引数 unlisted（hide は載せる物だけ・include は全部・only は載せない物だけ）の物を、並びの鍵（aiOrder。無ければ id）の順に 1 行ずつ（id と題 aiBrief）返す。
 // hide のときは、載せなかった数（where に合う物のうち）も返す。形に合わないレコードは、載せる物として id だけの行で残す（数と続きが食い違わないように）。
-// aiBrief と aiListed が指す先を読むのは、そのレコードの指す先（refers）だけ
+// aiBrief が指す先を読むのは、そのレコードの指す先（refers）だけ
 import { briefLine } from "./brief"
 import type { CoreCatalog } from "./core-catalog"
 import type { AIRecordContext, SubjectDef } from "./def/subject"
@@ -15,7 +15,7 @@ export interface AIListRow {
   brief: string
 }
 
-// 種類 def のレコード record が aiBrief・aiListed に渡す口（指す先 refers だけ byId で引く。無ければ none）
+// 種類 def のレコード record が aiBrief に渡す口（指す先 refers だけ byId で引く。無ければ none）
 export function recordContext(
   catalog: CoreCatalog,
   def: SubjectDef,
@@ -56,12 +56,11 @@ export function listAIRecords(
     }
     if (!fits(parsed.data)) continue
     const record = parsed.data as never
-    const ctx = recordContext(catalog, def, record, byId)
     entries.push({
       id: (parsed.data as { id: string }).id,
       order: def.aiOrder?.(record) ?? 0,
-      brief: briefLine(def.aiBrief?.(record, ctx) ?? "", 120),
-      listed: def.aiListed?.when(record, ctx) !== false,
+      brief: briefLine(def.aiBrief?.(record, recordContext(catalog, def, record, byId)) ?? "", 120),
+      listed: isAIListed(def, record),
     })
   }
   const shown = entries.filter(e => (mode === "hide" ? e.listed : mode === "only" ? !e.listed : true))
@@ -72,12 +71,7 @@ export function listAIRecords(
   }
 }
 
-// 種類 def のレコード 1 件（形に合うもの）が、一覧の既定の目次に載るか（aiListed を書かない種類は載る）。横断検索の当たりを、一覧と同じ aiListed で分けるのに使う
-export function isAIListed(
-  catalog: CoreCatalog,
-  def: SubjectDef,
-  record: unknown,
-  byId: (subject: string, id: string) => unknown | undefined,
-): boolean {
-  return def.aiListed?.when(record as never, recordContext(catalog, def, record, byId)) !== false
+// 種類 def のレコード 1 件（形に合うもの）が、一覧の既定の目次に載るか（aiListed の鍵に値が無い物が載る。aiListed を書かない種類は載る）。横断検索の当たりを、一覧と同じ aiListed で分けるのに使う
+export function isAIListed(def: Pick<SubjectDef, "keys" | "aiListed">, record: unknown): boolean {
+  return def.aiListed === undefined || keyValuesOf(def, record)[def.aiListed.key] === undefined
 }

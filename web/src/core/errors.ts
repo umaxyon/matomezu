@@ -51,7 +51,6 @@ export const ERRORS = {
   E057: "action {id}: writes has the target {target} itself",
   E058: "action {id}: {ref} belongs to another plugin that does not allow it (writableBy)",
   E060: "action {id}: lockSwitch cannot have writes",
-  E061: "subject {id}: aiListed and aiList cannot be given together",
   E076: "subject {id}: aiRow needs aiList (it adds fields to the rows of that list)",
   E077: "subject {id}: aiOrder and aiList cannot be given together (aiList orders its list)",
   E078: "follow step of plugin {plugin}: it writes {ref}, which is not its own kind (a follow step writes only its plugin's kinds)",
@@ -67,6 +66,7 @@ export const ERRORS = {
   E088: "backyard {id}: shownUnder is {folder}, but the backyard is not shownToVisitors (visitors would see an empty folder)",
   E089: "backyard {id}: shownUnder is {folder}, which does not hold nothing (holdsNothing), so things put in it would be hidden by the shown books",
   E090: "page type {id}: it has aiDrawn, so it cannot have a field named drawn (the page given to the AI puts what the view draws there)",
+  E091: "subject {id}: aiListed has list, which needs aiList (it orders the list of the records left out)",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",
   E063: 'action {id}: its permissionScope is "book" (no page named), so its attach cannot have {attach} (they depend on a page type)',
   E064: "setting {id}: a page or outermost setting needs holder (page or outermost)",
@@ -113,6 +113,7 @@ export const ERRORS = {
   E139: "screen {id}: showsRecord names the kind {kind}, which has no record opener (the owner of a kind a screen shows must add a record opener for it, so that a mail can open the record)",
   E140: "mail {id}: it cannot answer its images (its kind {kind} is not in the catalog, or its props do not fit the kind)",
   E141: "widget {id}: it shows the system folder {folder} in place of its contents, but that system folder does not hold nothing (holdsNothing), so things put in it would not be seen",
+  E142: "subject {id}: aiListed is keyed by {key}, which is not one of its keys",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

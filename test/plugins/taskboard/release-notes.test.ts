@@ -71,7 +71,8 @@ export function board() {
   const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
   const ticket = (args: Record<string, unknown> = {}) =>
     user("ticket-add", { project: project().id, name: "t", ...args }).result?.ticket as string
-  const record = (id: string) => w.records[TICKET.id]?.[id] as { releaseNote?: unknown; lane: string }
+  const record = (id: string) =>
+    w.records[TICKET.id]?.[id] as { releaseNote?: unknown; completedAt?: string; lane: string }
   const laneNamed = (name: string) =>
     (project().lanes.find(l => l.kind === "lane" && l.name === name) as { id: string } | undefined)?.id as string
   const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
@@ -91,6 +92,33 @@ test("ticket-complete で完了すると未記入になり、完了のレーン�
   expect(b.record(t).releaseNote).toEqual({ state: "pending" })
   expect(b.user("ticket-update", { lane: b.laneNamed("未着手") }, { record: t }).ok).toBe(true)
   expect(b.record(t).releaseNote).toBeUndefined()
+})
+
+test("閉じた時点（completedAt）は、チケットが完了のレーンにある間だけ持つ: レーンを変えるどのアクションのあとも、完了のレーンにある事と持つ事が揃う", () => {
+  const b = board()
+  const t = b.ticket()
+  const done = () => b.record(t).lane === b.project().doneLane
+  const steps: [string, () => unknown][] = [
+    ["作った", () => {}],
+    ["始めた", () => b.user("ticket-start", { workroom: b.room("w") }, { record: t })],
+    ["レーンを変えた", () => b.user("ticket-update", { lane: b.laneNamed("未着手") }, { record: t })],
+    [
+      "完了のレーンに入れようとした（断る）",
+      () => b.user("ticket-update", { lane: b.project().doneLane }, { record: t }),
+    ],
+    ["完了した", () => b.user("ticket-complete", {}, { record: t })],
+    ["完了のレーンで直した", () => b.user("ticket-update", { name: "z" }, { record: t })],
+    ["完了のレーンから出した", () => b.user("ticket-update", { lane: b.laneNamed("未着手") }, { record: t })],
+    ["また完了した", () => b.user("ticket-complete", {}, { record: t })],
+  ]
+  const seen = steps.map(([name, step]) => {
+    step()
+    return [name, done(), b.record(t).completedAt !== undefined]
+  })
+  expect(seen).toEqual(steps.map(([name], i) => [name, seen[i]![1], seen[i]![1]]))
+  expect(seen.filter(([, d]) => d).map(([name]) => name)).toEqual(["完了した", "完了のレーンで直した", "また完了した"])
+  const key = CORE_CATALOG.subjects.get(TICKET.id)?.keys?.completedAt
+  expect(key?.of(b.record(t) as never)).toBe(b.record(t).completedAt)
 })
 
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
