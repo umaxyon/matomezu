@@ -38,9 +38,9 @@ func serveStore(t *testing.T, path string) (*httptest.Server, *Hub) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hub.linkedStayOn = true // 置き場所で有効にした見本を、足しても無効に戻さない
 	o := Options{Web: fstest.MapFS{"index.html": {Data: []byte("top")}}, Token: "secret", Version: "v1", Hub: hub, Cookies: NewScreenCookies(nil, nil)}
 	s := httptest.NewServer(withRoutesForTest(Handler(o), o))
+	testHubs.Store(s.URL, hub)
 	cookieTestBrowser(t, s, o.Cookies)
 	cleanup(t, func() {
 		s.Close()
@@ -646,17 +646,20 @@ func TestThePluginsNoticeTellsWhatMovedAndWhatCameBack(t *testing.T) {
 	s, _ := serveStore(t, path)
 	screen := listen(t, s.URL)
 	next(t, screen) // hello
-	// 起動のときは読めない物が移ったが、足すと戻る（設定の変更でないので by は無い）
+	// 起動のときは読めない物が移った。足すと無効のままで、有効にすると戻る（設定の変更でないので by は無い）
 	link(t, s, "../../test/added-plugins/ex2")
-	if got := next(t, screen); got != `plugins {"returned":2,"version":1}` {
+	if got := next(t, screen); got != `plugins {"version":1}` {
 		t.Fatalf("event after adding = %s", got)
+	}
+	if got := next(t, screen); got != `plugins {"returned":2,"version":2}` {
+		t.Fatalf("event after turning it on = %s", got)
 	}
 	set := func(ids string, seq string) {
 		postPerform(t, s.URL, `{"action":"@matomezu/base:settings-set","args":{"values":{"`+enabledPluginsSetting+`":`+ids+`}},"lang":"ja","client":"c1","seq":`+seq+`}`)
 	}
 	set(`[]`, "1")
 	next(t, screen) // settings
-	if got := next(t, screen); got != `plugins {"by":"c1","moved":[{"code":"W027","type":"ex2:flow","count":2}],"version":2}` {
+	if got := next(t, screen); got != `plugins {"by":"c1","moved":[{"code":"W027","type":"ex2:flow","count":2}],"version":3}` {
 		t.Fatalf("event after turning it off = %s", got)
 	}
 }

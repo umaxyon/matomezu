@@ -121,16 +121,10 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 追加プラグインは、利用者が有効にするまで無効。このテストで足す見本は、はじめから有効にしておき、足しても無効に戻さない
-	// （有効・無効の確かめは TestAddedPluginsAreOffUntilEnabled、足すと無効に戻るのは TestAddingAPluginTurnsItOff）
-	if err := store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: json.RawMessage(`{"` + enabledPluginsSetting + `":["a","b","ex1","ex2","ex3","ex9","ex10","ex12","ex14"]}`)}}); err != nil {
-		t.Fatal(err)
-	}
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hub.linkedStayOn = true
 	o.Web, o.Token, o.Version, o.Hub = web, "secret", "v1", hub
 	if o.Cookies == nil {
 		o.Cookies = NewScreenCookies(nil, nil)
@@ -138,6 +132,7 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 	s := httptest.NewUnstartedServer(withRoutesForTest(Handler(o), o))
 	s.Config.RegisterOnShutdown(hub.CloseAll)
 	s.Start()
+	testHubs.Store(s.URL, hub)
 	cookieTestBrowser(t, s, o.Cookies)
 	cleanup(t, hub.CloseAll)
 	cleanup(t, s.Close)
@@ -332,10 +327,51 @@ func copyDir(t *testing.T, from string, change func(name, text string) string) s
 
 var ai = map[string]string{"Authorization": "Bearer secret"}
 
+// testHubs は、テストが立てた常駐の URL → その Hub（link が有効にするため）
+var testHubs sync.Map
+
+// turnOn は、利用者が追加プラグイン id を有効にしたことにする（設定を書き、組み直す）
+func turnOn(t *testing.T, h *Hub, id string) {
+	t.Helper()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	values := map[string]json.RawMessage{}
+	if len(h.settings) > 0 && string(h.settings) != "null" {
+		if err := json.Unmarshal(h.settings, &values); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var ids []string
+	if v, ok := values[enabledPluginsSetting]; ok {
+		if err := json.Unmarshal(v, &ids); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if slices.Contains(ids, id) {
+		return
+	}
+	values[enabledPluginsSetting], _ = json.Marshal(append(ids, id))
+	body, _ := json.Marshal(values)
+	if err := h.store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: body}}); err != nil {
+		t.Fatal(err)
+	}
+	h.settings = body
+	h.reusePluginsForSettings("")
+}
+
+// link は、常駐の口で開発者のフォルダ dir を足し、足した物を利用者が有効にしたことにする（足すと無効に戻るので。
+// 有効・無効の確かめは TestAddedPluginsAreOffUntilEnabled、足すと無効に戻るのは TestAddingAPluginTurnsItOff）。
+// 窓には、足した知らせと有効にした知らせの 2 つの plugins が届く
 func link(t *testing.T, s *httptest.Server, dir string) string {
 	t.Helper()
 	body, _ := json.Marshal(map[string]string{"dir": dir})
 	_, got := send(t, "POST", s.URL+"/api/plugins", string(body), ai)
+	var out struct{ ID string }
+	if json.Unmarshal([]byte(got), &out) == nil && out.ID != "" {
+		if h, ok := testHubs.Load(s.URL); ok {
+			turnOn(t, h.(*Hub), out.ID)
+		}
+	}
 	return got
 }
 
@@ -349,7 +385,7 @@ func TestServesTheAddedPluginsToTheScreen(t *testing.T) {
 			t.Fatalf("link %s = %s", dir, got)
 		}
 	}
-	want := `"plugins":[{"id":"a","version":"1.0.0","title":"a","ui":"api/plugins/0/ui.js?v=2","css":"api/plugins/0/ui.css?v=2"},{"id":"b","version":"1.0.0","title":"b","ui":"api/plugins/1/ui.js?v=2"}]`
+	want := `"plugins":[{"id":"a","version":"1.0.0","title":"a","ui":"api/plugins/0/ui.js?v=4","css":"api/plugins/0/ui.css?v=4"},{"id":"b","version":"1.0.0","title":"b","ui":"api/plugins/1/ui.js?v=4"}]`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.Contains(body, want) {
 		t.Fatalf("data = %d %s", code, body)
 	}
@@ -384,14 +420,21 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		return got
 	}
 	flow := "../../test/added-plugins/ex2"
+	// 足して有効にすると、画面に足した知らせと有効にした知らせの 2 つが届く
+	twoPlugins := func(what string) {
+		t.Helper()
+		for range 2 {
+			if got := next(t, screen); !strings.HasPrefix(got, "plugins ") {
+				t.Fatalf("event after %s = %s", what, got)
+			}
+		}
+	}
 
 	// 足す: 画面に知らせ、そのタイプのブックを作れる
 	if got := link(t, s, flow); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
-	if got := next(t, screen); got != `plugins {"version":1}` {
-		t.Fatalf("event = %s", got)
-	}
+	twoPlugins("linking")
 	made := perform(`{"action":"@matomezu/base:book-create","args":{"title":"F"}}`)
 	if !strings.Contains(made, `"ok":true`) {
 		t.Fatalf("@matomezu/base:book-create = %s", made)
@@ -425,9 +468,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if got := link(t, s, changed); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("replace = %s", got)
 	}
-	if got := next(t, screen); got != `plugins {"version":2}` {
-		t.Fatalf("event = %s", got)
-	}
+	twoPlugins("replacing")
 	if c := entries("ex2:diamond"); !strings.Contains(c, `"w":123`) || strings.Count(c, `"id":"ex2:diamond"`) != 1 {
 		t.Fatalf("catalog after replacing = %s", c)
 	}
@@ -436,17 +477,16 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	}
 	next(t, screen) // changed
 
-	// 台帳アセンブルで食い違うものを有効のまま足すと、それだけを無効で組み、組めない訳を行の問題に出す。直した物を足し直せば戻る
+	// 台帳アセンブルで食い違うものを足して有効にすると、それだけを無効に戻して組み、組めない訳を行の問題に出す。直した物を足し直して有効にすれば戻る
 	broken := copyDir(t, flow, func(name, text string) string {
 		return strings.ReplaceAll(text, `items: [DIAMOND]`, `items: [DIAMOND, DIAMOND]`)
 	})
 	if got := link(t, s, broken); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link a broken plugin = %s", got)
 	}
-	if got := next(t, screen); !strings.HasPrefix(got, "plugins ") {
-		t.Fatalf("event after a broken plugin = %s", got)
-	}
-	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"failed":{"ex2":"`) || !strings.Contains(body, `"id":"ex2","version":"1.0.0","title":"Example 2","disabled":true`) {
+	twoPlugins("a broken plugin")
+	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"failed":{"ex2":"`) || !strings.Contains(body, `"id":"ex2","version":"1.0.0","title":"Example 2","disabled":true`) ||
+		!strings.Contains(body, `"settings":{"`+enabledPluginsSetting+`":[]`) {
 		t.Fatalf("data after a broken plugin = %s", body)
 	}
 	if c := entries("ex2:diamond"); strings.Contains(c, `"w":123`) {
@@ -455,9 +495,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if got := link(t, s, changed); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link the fixed plugin = %s", got)
 	}
-	if got := next(t, screen); !strings.HasPrefix(got, "plugins ") {
-		t.Fatalf("event after the fixed plugin = %s", got)
-	}
+	twoPlugins("the fixed plugin")
 	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"failed":{}`) {
 		t.Fatalf("data after the fixed plugin = %s", body)
 	}
@@ -471,7 +509,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("remove = %s", got)
 	}
 	// 知らせには、読めない物のフォルダへ移した物の訳ごとの数を添える
-	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","count":1}],"version":5}` {
+	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","count":1}],"version":9}` {
 		t.Fatalf("event = %s", got)
 	}
 	// 定義から消える（読めなくなったページは読めない物のフォルダへ移り、warning は件数と理由の番号の W032 だけ）
@@ -500,7 +538,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
 		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"records":{"@matomezu/taskboard:project":{"`) ||
-		!strings.Contains(body, `},"settings":{"`+enabledPluginsSetting+`":[`) || !strings.HasSuffix(body, `]},"touched":{},"unreadableBooks":[]}`) {
+		!strings.HasSuffix(body, `},"settings":null,"touched":{},"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
 	book := func(title string) string {
@@ -1866,7 +1904,8 @@ func TestRecordsOfAnAddedSubject(t *testing.T) {
 	if got := link(t, s, "../../test/added-plugins/ex9"); got != `{"id":"ex9","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
-	next(t, screen) // plugins
+	next(t, screen) // plugins (linked)
+	next(t, screen) // plugins (turned on)
 	perform := func(body string) string {
 		_, got := send(t, "POST", s.URL+"/api/ai/perform", body, ai)
 		return got
@@ -1915,7 +1954,8 @@ func TestRecordBeingEditedStopsAIActions(t *testing.T) {
 	if got := link(t, s, "../../test/added-plugins/ex9"); got != `{"id":"ex9","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
-	next(t, screen) // plugins
+	next(t, screen) // plugins (linked)
+	next(t, screen) // plugins (turned on)
 	perform := func(body string) string {
 		_, got := send(t, "POST", s.URL+"/api/ai/perform", body, ai)
 		return got

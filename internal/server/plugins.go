@@ -72,7 +72,7 @@ func (h *Hub) startPlugins(added []*plugin.Bundle) {
 	}
 	h.plugins = used
 	h.unmet = unmet
-	h.failed = failed
+	h.noteFailed(used, failed)
 	h.disabled = h.engine.Disabled()
 	if len(used) > 0 {
 		h.pluginsVersion++
@@ -166,12 +166,10 @@ func (h *Hub) LinkPlugin(dir string) (string, error) {
 
 // addPlugin は、変換した追加プラグイン b を足す（同じ id の物は入れ替える）。足す前に無効に戻す（新しいコードは、利用者がまだ有効にしていない。h.mu を持って呼ぶ）
 func (h *Hub) addPlugin(b *plugin.Bundle) error {
-	turnedOff := false
-	if b.Installed || !h.linkedStayOn {
-		var err error
-		if turnedOff, err = h.turnPluginsOff([]string{b.Manifest.ID}); err != nil {
-			return err
-		}
+	delete(h.failed, b.Manifest.ID) // 前のコードが組めなかった訳は、新しいコードには当たらない
+	turnedOff, err := h.turnPluginsOff([]string{b.Manifest.ID})
+	if err != nil {
+		return err
 	}
 	next := slices.Clone(h.plugins)
 	if i := slices.IndexFunc(next, func(p *plugin.Bundle) bool { return p.Manifest.ID == b.Manifest.ID }); i >= 0 {
@@ -203,6 +201,29 @@ func (h *Hub) turnPluginsOff(ids []string) (bool, error) {
 	}
 	h.settings = off.Body
 	return true, nil
+}
+
+// noteFailed は、追加プラグイン bundles で組んだときに、利用者が有効にしたのに組めなかった物 failed を、利用者の設定で無効に戻して覚える。
+// 前に組めなかった物は、利用者が無効のままにしている間は訳を覚えておく（行に出す。常駐が立て直すと消える。h.mu を持って呼ぶか、立つときに呼ぶ）
+func (h *Hub) noteFailed(bundles []*plugin.Bundle, failed map[string]string) {
+	if failed == nil {
+		failed = map[string]string{}
+	}
+	if _, err := h.turnPluginsOff(slices.Sorted(maps.Keys(failed))); err != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not turn the plugins that could not be assembled off:", err)
+	}
+	ids := make([]string, len(bundles))
+	for i, b := range bundles {
+		ids[i] = b.Manifest.ID
+	}
+	if userOff, err := h.engine.DisabledFor(h.settingsForPlugins(), ids); err == nil {
+		for id, why := range h.failed {
+			if _, now := failed[id]; !now && slices.Contains(userOff, id) {
+				failed[id] = why
+			}
+		}
+	}
+	h.failed = failed
 }
 
 // settingsWithPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻す書き込み（どれも有効でなければ nil）
@@ -305,7 +326,7 @@ func (h *Hub) usePlugins(next []*plugin.Bundle, by string) error {
 	}
 	h.plugins = next
 	h.unmet = unmet
-	h.failed = failed
+	h.noteFailed(next, failed)
 	h.disabled = h.engine.Disabled()
 	h.forgetDroppedOf(next)
 	// ビルトインプラグインの版（常駐の版）は動いている間は変わらないので、比べる物には入れない（同じ id で版だけ違う追加プラグインへの入れ替えも知らせる）
@@ -396,16 +417,10 @@ func (h *Hub) reusePluginsForSettings(by string) {
 	}
 	userOff, err := h.engine.DisabledFor(h.settingsForPlugins(), ids)
 	if err == nil {
-		// 組めなかった物は、利用者が無効にするまで組めないままと見る（ほかの設定が変わるたびに組み直さない）
-		var stillFailed []string
-		for id := range h.failed {
-			if !slices.Contains(userOff, id) {
-				stillFailed = append(stillFailed, id)
-			}
-		}
+		// 組めなかった物は無効に戻してあるので、利用者が有効にし直せば組み直して確かめる
 		var unmet map[string][]plugin.Unmet
-		if unmet, err = h.unmetIfOff(h.plugins, stillFailed); err == nil {
-			now := append(append(userOff, stillFailed...), slices.Collect(maps.Keys(unmet))...)
+		if unmet, err = h.unmetIfOff(h.plugins, nil); err == nil {
+			now := append(slices.Clone(userOff), slices.Collect(maps.Keys(unmet))...)
 			if slices.Equal(sortedCopy(now), sortedCopy(h.disabled)) && reflect.DeepEqual(unmet, h.unmet) {
 				return
 			}

@@ -67,7 +67,7 @@ type PluginProblems struct {
 	Owners  map[string][]string       `json:"owners"` // 読めない物のフォルダの直下の物の id → 読めない原因の定義のプラグイン（窓は手元の読めない物のフォルダの物を数える）
 	Warned  []string                  `json:"warned"` // 定義の warning（台帳アセンブルと窓が見つけた物）のあるプラグイン
 	Unmet   map[string][]plugin.Unmet `json:"unmet"`  // 依存先が足りないプラグインごとの、足りない依存先（依存先の id の順。輪は 1 つ）
-	Failed  map[string]string         `json:"failed"` // 利用者が有効にしたのに組めず、無効のままのプラグインごとの訳
+	Failed  map[string]string         `json:"failed"` // 利用者が有効にしたのに組めず、常駐が無効に戻したプラグインごとの訳（常駐が立て直すまで）
 }
 
 // DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）

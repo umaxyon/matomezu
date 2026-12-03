@@ -107,8 +107,25 @@ func (h *Hub) InstallPlugin(src string) (string, error) {
 	return id, nil
 }
 
-// UninstallPlugin は、入れた追加プラグイン id を外す: 有効の設定からと、そのプラグインが足した種類のアノテーションを 1 つの書き込みで消し、
-// 組み直してから写した物を消す（立つときに読めずに外した物も外せる）。開発者のフォルダを読む同じ id の物が足してあれば、それは外さない
+// SetAsideFromScreen は、窓が組み込めなかった追加プラグイン id を退ける: 入れた物は無効に戻して組み直し（アノテーションは残す。利用者は直った版を入れてから有効にし直す）、
+// 開発者のフォルダを読む物は外す（UnlinkPlugin）
+func (h *Hub) SetAsideFromScreen(id string) error {
+	h.mu.Lock()
+	i := slices.IndexFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id })
+	if i < 0 || !h.plugins[i].Installed {
+		h.mu.Unlock()
+		return h.UnlinkPlugin(id)
+	}
+	defer h.mu.Unlock()
+	off, err := h.turnPluginsOff([]string{id})
+	if err != nil || !off {
+		return err
+	}
+	return h.usePlugins(h.plugins, "")
+}
+
+// UninstallPlugin は、入れた追加プラグイン id を外す: 組み直してから、有効の設定からと、そのプラグインが足した種類のアノテーションを 1 つの書き込みで消し、
+// 写した物を消す（組み直せなければ何も変えない。立つときに読めずに外した物も外せる）。開発者のフォルダを読む同じ id の物が足してあれば、それは外さない
 func (h *Hub) UninstallPlugin(id string) error {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
@@ -129,7 +146,7 @@ func (h *Hub) UninstallPlugin(id string) error {
 	if batch.Settings, err = h.settingsWithPluginsOff([]string{id}); err != nil {
 		return err
 	}
-	// 開発者のフォルダを読む同じ id の物が残るなら、その物のアノテーションは消さない
+	// 開発者のフォルダを読む同じ id の物が残るなら、その物のアノテーションは消さない（どの種類がそのプラグインの物かは id で決まるので、組み直す前に決めてよい）
 	linked := slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return !b.Installed && b.Manifest.ID == id })
 	kept := map[string]json.RawMessage{}
 	if !linked {
@@ -141,6 +158,11 @@ func (h *Hub) UninstallPlugin(id string) error {
 	for _, page := range pages {
 		batch.Annotations = append(batch.Annotations, storage.PageBody{Page: page, Body: kept[page]})
 	}
+	if next := slices.DeleteFunc(slices.Clone(h.plugins), func(b *plugin.Bundle) bool { return b.Installed && b.Manifest.ID == id }); len(next) != len(h.plugins) {
+		if err := h.usePlugins(next, ""); err != nil {
+			return err
+		}
+	}
 	if batch.Settings != nil || len(batch.Annotations) > 0 {
 		if err := h.store.Apply(batch); err != nil {
 			return err
@@ -151,12 +173,6 @@ func (h *Hub) UninstallPlugin(id string) error {
 	}
 	for _, page := range pages {
 		h.applyAnnotations(page, kept[page])
-	}
-	next := slices.DeleteFunc(slices.Clone(h.plugins), func(b *plugin.Bundle) bool { return b.Installed && b.Manifest.ID == id })
-	if len(next) != len(h.plugins) || batch.Settings != nil {
-		if err := h.usePlugins(next, ""); err != nil {
-			return err
-		}
 	}
 	if err := h.checkAnnotations(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the annotations:", err)

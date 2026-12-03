@@ -120,6 +120,7 @@ func TestDisabledPluginHasNoProblems(t *testing.T) {
 	if _, err := h.LinkPlugin("../../test/added-plugins/ex2"); err != nil {
 		t.Fatal(err)
 	}
+	turnOn(t, h, "ex2")
 	do := func(action, args string, on *engine.On) json.RawMessage {
 		t.Helper()
 		out, err := h.Perform(performOne(action, json.RawMessage(args), on))
