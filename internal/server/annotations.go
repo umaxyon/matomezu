@@ -93,10 +93,29 @@ func (h *Hub) sweepRecordNotes(keep func(body json.RawMessage) (json.RawMessage,
 	if err := h.store.Apply(batch); err != nil {
 		return err
 	}
+	changed := make([]engine.RecordAnnotations, 0, len(batch.RecordNotes))
 	for _, r := range batch.RecordNotes {
 		h.holdRecordNotes(storage.RecordKey{Subject: r.Subject, Record: r.Record}, r.Body)
+		changed = append(changed, engine.RecordAnnotations{Subject: r.Subject, ID: r.Record, Annotations: r.Body})
 	}
+	h.broadcastRecordNotes(changed)
 	return nil
+}
+
+// broadcastRecordNotes は、アノテーションが変わったレコードの新しい並び changed を、利用者の窓だけに知らせる（ビジターの窓には送らない。h.mu を持って呼ぶ）
+func (h *Hub) broadcastRecordNotes(changed []engine.RecordAnnotations) {
+	for cid, c := range h.conns {
+		if _, window := h.clients[cid]; window {
+			h.send(c, "record-annotations", map[string]any{"recordAnnotations": changed})
+		}
+	}
+}
+
+// RecordNotes は、アノテーションの有るレコードの全部（窓が読む。ビジターの窓には渡さない）
+func (h *Hub) RecordNotes() []engine.RecordAnnotations {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return recordSource{h}.AllRecordAnnotations()
 }
 
 // holdRecordNotes は、書き終えたレコード key のアノテーションの並び body を持つ（空の並びなら忘れる。h.mu を持って呼ぶ）

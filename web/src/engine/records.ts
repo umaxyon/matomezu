@@ -9,7 +9,11 @@ import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { readsOnlyNames } from "../core/perform-world"
-import type { RecordAnnotationsChange, RecordAnnotationsOf } from "../core/record-annotation"
+import {
+  type RecordAnnotationsChange,
+  type RecordAnnotationsOf,
+  restoreRecordAnnotationsChanges,
+} from "../core/record-annotation"
 import { type Condition, type KeyValues, keyValuesOf } from "../core/record-keys"
 import { type RecordSource, sourceOf } from "../core/record-source"
 import { REMOVED, type RecordChange, restoreRecords } from "../core/records"
@@ -44,16 +48,7 @@ const hostAllRecordAnnotationsOf = globalThis as { matomezuHostAllRecordAnnotati
 export function hostAllRecordAnnotations(): (() => RecordAnnotationsChange[]) | null {
   const all = hostAllRecordAnnotationsOf.matomezuHostAllRecordAnnotations
   if (!all) return null
-  return () => {
-    const list = parseOr(all())
-    return Array.isArray(list)
-      ? list.flatMap(c =>
-          typeof c?.subject === "string" && typeof c?.id === "string"
-            ? [{ subject: c.subject, id: c.id, annotations: restoreAnnotations(c.annotations) }]
-            : [],
-        )
-      : []
-  }
+  return () => restoreRecordAnnotationsChanges(parseOr(all()))
 }
 
 // レコードのアノテーションの読み口（ホストが口を置いていなければ null。形の合わない物は restoreAnnotations が外す）

@@ -134,9 +134,30 @@ test("ワークルームが消えると、そこへ送ったレコードの伝�
   const notes = { [TICKET]: { [ticket]: [note("a", empty), note("b", room)] } }
   const world = {
     ...worldWith(notes),
-    allRecordAnnotations: () => [{ subject: TICKET, id: ticket, annotations: notes[TICKET][ticket] }],
+    allRecordAnnotations: () => [{ subject: TICKET, id: ticket, annotations: notes[TICKET][ticket] ?? [] }],
   }
   const done = performIn(world, "@matomezu/base:workroom-remove", {}, { record: empty }, { ...ctx, ...one })
   if (!done.ok) throw new Error(JSON.stringify(done))
   expect(done.recordAnnotations).toEqual([{ subject: TICKET, id: ticket, annotations: [note("b", room)] }])
+})
+
+test("画面で伝言を付けると、ストアのレコードのアノテーションに入り、常駐から受けた並びで入れ替わる", () => {
+  const { store, room, ticket } = ready()
+  const perform = store.actions.perform as unknown as (id: string, args: unknown, on?: unknown) => { ok: boolean }
+  expect(
+    perform(ADD, { workroom: room, anchors: [ticket], text: "見て" }, { record: ticket, subject: TICKET }).ok,
+  ).toBe(true)
+  expect(store.state.getState().recordAnnotations[TICKET]?.[ticket]?.length).toBe(1)
+  const s = store.state.getState()
+  store.receive(
+    {
+      pages: Object.values(s.pages),
+      folders: Object.values(s.folders),
+      settings: s.settings,
+      records: s.records,
+      recordAnnotations: [],
+    } as never,
+    [],
+  )
+  expect(store.state.getState().recordAnnotations).toEqual({})
 })
