@@ -100,6 +100,7 @@ func TestSystemFoldersAreAddedAtStartAndWhenPluginsChange(t *testing.T) {
 	if _, err := again.LinkPlugin(dir); err != nil {
 		t.Fatal(err)
 	}
+	turnOn(t, again, "a")
 	now := documentsOf(t, again)
 	if len(now) != baseSystemFolders+1 || !slices.Equal(now[:baseSystemFolders], docs) || again.AIFolder("", "").Lineup[baseSystemFolders].Title != "Extra" {
 		t.Fatalf("after linking a plugin = %v %+v", now, again.AIFolder("", "").Lineup)

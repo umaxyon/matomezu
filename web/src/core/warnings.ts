@@ -35,7 +35,7 @@ export const WARNINGS = {
   W034: "follow step of plugin {plugin}: what it watches, {kind}, is not in the catalog (not used)",
   W035: "added plugin in {dir}: it could not be read when the host started, so it is not added ({reason})",
   W036: "mail {mail}: inboxSection names {section}, which is not an inbox section in the catalog (its mail goes in the section of its sender)",
-  W037: "added plugin: the user turned it on, but it could not be assembled, so it stays off ({reason})",
+  W037: "added plugin: the user turned it on, but it could not be assembled, so matomezu turned it off ({reason})",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

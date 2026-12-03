@@ -30,7 +30,7 @@ export const pluginLabel = (p: Pick<Plugin, "id" | "title">, t: (key: MessageKey
   p.title ? t(p.title) : p.id
 
 // 追加プラグインの行 1 つに出す問題: unreadable は、そのプラグインの定義のせいで読めない、読めない物のフォルダの直下の物の数（pages は全部がページか。無ければ出さない）、
-// warned は、定義の一部が効いていないか、unmet は足りない依存先（依存先の id の順）、failed は、有効にしたのに組めず無効のままか
+// warned は、定義の一部が効いていないか、unmet は足りない依存先（依存先の id の順）、failed は、利用者が有効にしたのに組めず、常駐が無効に戻したか（常駐が立て直すまで）
 export interface RowProblems {
   unreadable: { count: number; pages: boolean } | null
   warned: boolean

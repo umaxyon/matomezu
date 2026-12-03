@@ -31,13 +31,19 @@ func enabledIDs(t *testing.T, h *Hub) []string {
 	t.Helper()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	var s map[string][]string
+	var s map[string]json.RawMessage
+	var ids []string
 	if len(h.settings) > 0 && string(h.settings) != "null" {
 		if err := json.Unmarshal(h.settings, &s); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return s[enabledPluginsSetting]
+	if v, ok := s[enabledPluginsSetting]; ok {
+		if err := json.Unmarshal(v, &ids); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ids
 }
 
 func enablePlugins(t *testing.T, h *Hub, ids string) {
@@ -227,5 +233,97 @@ func TestInstallRefusesAPluginThatDoesNotFit(t *testing.T) {
 	}
 	if b, err := plugin.Build(filepath.Join(root, "ex2"), eng.Modules()); err != nil || b.Manifest.PluginAPI != "0.1.0" {
 		t.Fatalf("the installed plugin = %+v, %v", b, err)
+	}
+}
+
+// 利用者が有効にしたのに組めない物は、立つときも有効の設定から外し（無効のまま）、訳を行の問題と W037 に出す。利用者が有効にし直せば、組み直して確かめる
+func TestAPluginThatCannotBeAssembledIsTurnedOffWithItsReason(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := func(name string) *plugin.Bundle {
+		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Installed = true
+		return b
+	}
+	undeclared := build("ex14") // ex9 の種類を書くが、依存先に書いていない（E326）
+	undeclared.Manifest.Dependencies = nil
+	store := joinStore(t)
+	if err := store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: json.RawMessage(`{"` + enabledPluginsSetting + `":["ex9","ex14"]}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(store, eng, build("ex9"), undeclared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string) {
+		t.Helper()
+		on, ids, failed := pluginStates(h), enabledIDs(t, h), h.PluginProblems().Failed
+		if !on["ex9"] || on["ex14"] || !slices.Equal(ids, []string{"ex9"}) || !strings.Contains(failed["ex14"], "E326") ||
+			!slices.ContainsFunc(h.Warnings(), func(l string) bool { return strings.HasPrefix(l, "W037 ex14") }) {
+			t.Fatalf("%s: on = %v, enabled = %v, failed = %v", when, on, ids, failed)
+		}
+	}
+	check("at the start")
+	if saved, err := store.Settings(user); err != nil || strings.Contains(string(saved), `"ex14"`) {
+		t.Fatalf("saved settings = %s, %v", saved, err)
+	}
+	// ほかの設定が変わっても訳は残る
+	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"@matomezu/base:skin":"@matomezu/base:dark"}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("settings-set = %+v, %v", out, err)
+	}
+	check("after another setting")
+	enablePlugins(t, h, `["ex9","ex14"]`)
+	check("after turning it on again")
+}
+
+// 窓が組み込めなかった物を退けると、入れた物は無効に戻し（アノテーションと写した物は残す）、開発者のフォルダを読む物は外す
+func TestTheScreenSetsAnInstalledPluginAsideByTurningItOff(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	notes := `[{"id":"c1","annotation":"ex2:sticky","anchors":["a"],"props":{}}]`
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
+		t.Fatal(err)
+	}
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(store, eng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "plugins")
+	h.SetPluginsDir(root)
+	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	enablePlugins(t, h, `["ex2"]`)
+	if err := h.SetAsideFromScreen("ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if on, ids := pluginStates(h), enabledIDs(t, h); len(on) != 1 || on["ex2"] || len(ids) != 0 {
+		t.Fatalf("after setting it aside: on = %v, enabled = %v", on, ids)
+	}
+	if kept, err := store.Annotations(); err != nil || string(kept["p1"]) != notes {
+		t.Fatalf("annotations = %s, %v", kept["p1"], err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "ex2")); err != nil {
+		t.Fatalf("the copy is gone: %v", err)
+	}
+	if _, err := h.LinkPlugin("../../test/added-plugins/ex13"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.SetAsideFromScreen("ex13"); err != nil {
+		t.Fatal(err)
+	}
+	if on := pluginStates(h); len(on) != 1 {
+		t.Fatalf("after setting the linked one aside: %v", on)
 	}
 }
