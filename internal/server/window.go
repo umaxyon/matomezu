@@ -39,6 +39,8 @@ type client struct {
 	held        []string            // いまその窓のブックスクリーンが開いているステージエントリ（ブックと、ブックの外のページの id。ページとフォルダの id は世界の中で重ならないので、id だけで持つ。隠れている物も含む。trash.go。AI はゴミ箱に入れられない）
 	editLocks   map[string][]string // 利用者がその窓で直している物（ページかブックの id → その中の物の id の並び。editlock.go）
 	recordLocks map[string][]string // 利用者がその窓で直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
+	// 利用者がその窓で直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id の並び。editlock.go）
+	recordNoteLocks map[string]map[string][]string
 }
 
 // Join は、画面 cookie の鍵のハッシュが owner のブラウザの窓をつなぎ、知らせの通り道を返す。最初の知らせは hello
@@ -122,9 +124,9 @@ func (h *Hub) noWindow(now time.Time) bool {
 	return len(h.clients) == 0 && now.Sub(h.windowsGoneAt) >= windowGrace
 }
 
-// SetView は、窓が見ているものと、利用者が直している物 editLocks（ページかブックの id → その中の物の id の並び）を覚える（seq が受けたものより古ければ覚えない）。
+// SetView は、窓が見ているものと、利用者が直している物 locks を覚える（seq が受けたものより古ければ覚えない）。
 // focused なら、その窓がいちばん新しくフォーカスされた窓になる
-func (h *Hub) SetView(clientID string, view json.RawMessage, editLocks, recordLocks map[string][]string, focused bool, seq int64) bool {
+func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, focused bool, seq int64) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	c, ok := h.clients[clientID]
@@ -137,8 +139,9 @@ func (h *Hub) SetView(clientID string, view json.RawMessage, editLocks, recordLo
 		c.viewSeq = seq
 	}
 	if !stale {
-		c.editLocks = editLocks
-		c.recordLocks = recordLocks
+		c.editLocks = locks.Edit
+		c.recordLocks = locks.Records
+		c.recordNoteLocks = locks.RecordNotes
 	}
 	if len(view) > 0 && !stale {
 		c.view = view

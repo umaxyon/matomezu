@@ -29,3 +29,16 @@ export function useRecordEditLock(subject: string, ids: readonly string[]): void
   }, [setEditLock, key, subject, joined])
   useEffect(() => () => setEditLock(key, null), [setEditLock, key])
 }
+
+// レコードのアノテーションの編集ロックを掛けるフック: 描いている間、対象の種類 subject のレコード record のアノテーション ids を、利用者が直している物として常駐に知らせる（useEditLock のレコードのアノテーション版。
+// 常駐は、それを変えるか消す AI のアクションと lockedForUser のアクションを断り、期限でも消さない）。ids が空なら掛けず、描かなくなったら外す
+export function useRecordNoteEditLock(subject: string, record: string, ids: readonly string[]): void {
+  const { setEditLock } = useInstance()
+  const key = useId()
+  const joined = ids.join(" ")
+  // biome-ignore lint/correctness/useExhaustiveDependencies: アノテーションの並びは joined で比べる
+  useEffect(() => {
+    setEditLock(key, ids.length > 0 ? { subject, record, ids: [...ids] } : null)
+  }, [setEditLock, key, subject, record, joined])
+  useEffect(() => () => setEditLock(key, null), [setEditLock, key])
+}

@@ -76,10 +76,10 @@ func (h *Hub) putAnnotationLists(lists map[string]json.RawMessage) error {
 }
 
 // sweepRecordNotes は、アノテーションの有るレコードごとに、並びを keep で絞り、変わった物を 1 回の書き込みで書いて持つ（h.mu を持って呼ぶ）
-func (h *Hub) sweepRecordNotes(keep func(body json.RawMessage) (json.RawMessage, bool, error)) error {
+func (h *Hub) sweepRecordNotes(keep func(key storage.RecordKey, body json.RawMessage) (json.RawMessage, bool, error)) error {
 	batch := storage.Batch{}
 	for key, body := range h.recordNotes {
-		kept, changed, err := keep(body)
+		kept, changed, err := keep(key, body)
 		if err != nil {
 			return err
 		}

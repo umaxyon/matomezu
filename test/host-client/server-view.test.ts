@@ -21,14 +21,41 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
   })
   const views = () => s.sent.filter(x => x.url === "api/view")
   expect(views()).toEqual([
-    { url: "api/view", client: "c1", view: view([]), editLocks: {}, recordLocks: {}, focused: true, seq: 1 },
+    {
+      url: "api/view",
+      client: "c1",
+      view: view([]),
+      editLocks: {},
+      recordLocks: {},
+      recordNoteLocks: {},
+      focused: true,
+      seq: 1,
+    },
   ])
   s.store.actions.select("s1", ["x"])
   s.store.actions.resizeStage("s1", { w: 100, h: 100 })
   s.focus()
   expect(views().slice(1)).toEqual([
-    { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: false, seq: 2 },
-    { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: true, seq: 3 },
+    {
+      url: "api/view",
+      client: "c1",
+      view: view(["x"]),
+      editLocks: {},
+      recordLocks: {},
+      recordNoteLocks: {},
+      focused: false,
+      seq: 2,
+    },
+    {
+      url: "api/view",
+      client: "c1",
+      view: view(["x"]),
+      editLocks: {},
+      recordLocks: {},
+      recordNoteLocks: {},
+      focused: true,
+      seq: 3,
+    },
   ])
 })
 

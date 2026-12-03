@@ -97,6 +97,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	in.Watched = h.watched()
 	in.WatchedRecords = h.watchedRecords()
+	in.WatchedRecordNotes = h.watchedRecordNotes()
 	out, err := h.engine.PerformWith(in, recordSource{h})
 	// フォローステップがバックヤードの中に行う事の先のブックか、ブックが新しく置いた参照エントリの指す先を渡していなければ、その行を足して行い直す
 	// （どちらもアクションのあとに決まるので、先には渡せない。1 回ごとに足りない物が減るので、ブックの数で止まる）。足せる行が無ければ断る

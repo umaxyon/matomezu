@@ -62,12 +62,14 @@ export interface Input {
   received?: Received // レシーバーを、届いた 1 通から行うときの、その 1 通（常駐が入れる。バルクはそのレシーバー 1 つ）
   watched?: Readonly<Record<string, readonly string[]>> // 利用者が直している物（ページかブックの id → その中の物の id。編集ロック）
   watchedRecords?: Readonly<Record<string, readonly string[]>> // 利用者が直しているレコード（対象の種類の id → レコードの id。編集ロック）
+  // 利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id。編集ロック）
+  watchedRecordNotes?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>
 }
 
 // 返すもの。aiEditTickets はレコードが対象のアクションが返した AI 編集チケットの変え方の並び、pages と folders は変わった・足した・無くなったページとフォルダ（無くなった物は removed）、
 // created はそのうち新しく足した物の id（常駐が、世界のどこにも無い id かを確かめる）、books は変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックと、ゴミ箱に出入りしたブックも）、trashing は新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ・バインダ）の id、annotations はアノテーションが変わったページの id → 新しい並び（空なら全部無くなった）、
 // records は変わったレコードの並び（1 つのトランザクションで書く）、counters は進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）。
-// AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードを変えるか消すなら、何も変えずに being-edited で断る。
+// AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードか watchedRecordNotes のレコードのアノテーションを変えるか消すなら、何も変えずに being-edited で断る。
 // 断ったら、detail に AI への説明（MCP 公開ツールが理由に添えて AI に返す）。認可ステップが止めたら（denied）、permission にそのステップの id
 type Output =
   | {
@@ -223,7 +225,14 @@ export function perform(of: Assembled, input: Input): Output {
         return { ok: false as const, reason: "being-edited" as const }
       if (!stopsOnEditLock(catalog.actions.get(input.actions[i]?.action ?? ""), actor)) return undefined
       const editedRecord = (one.records ?? []).some(edited)
-      return editedRecord || touchedIn(before, after, one.annotations, input.watched).length > 0
+      const editedNotes = (one.recordAnnotations ?? []).some(c => {
+        const list = input.watchedRecordNotes?.[c.subject]?.[c.id] ?? []
+        return (
+          list.length > 0 &&
+          changedIn(before.recordAnnotations?.(c.subject, c.id) ?? [], c.annotations, list).length > 0
+        )
+      })
+      return editedRecord || editedNotes || touchedIn(before, after, one.annotations, input.watched).length > 0
         ? { ok: false as const, reason: "being-edited" as const }
         : undefined
     },
