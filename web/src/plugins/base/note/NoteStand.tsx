@@ -21,6 +21,7 @@ import {
   useSetPluginState,
   useUpdatePluginState,
 } from "../../../ui/plugin-state-hooks"
+import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { useAllowed, usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
@@ -136,7 +137,12 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage }) {
   }, [recipient, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）
   useEditLock(stand.page, [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : stand.page)))])
-  const written = stand.text.trim() !== ""
+  // 文は書きかけ置き場にも預ける（読み直したあと、同じページで新しい伝言を書き始めると戻る）
+  const [text, setText] = useUnfinishedText(kit, { on: { page: stand.page }, form: "new-note" }, "", {
+    text: stand.text,
+    setText: text => set({ ...stand, text }),
+  })
+  const written = text.trim() !== ""
   const ready = noteSendOf(stand, undefined, page) !== null
   const now = newNoteAnchors(stand, page)
   const anchors = now === GONE ? stand.anchors : now
@@ -171,13 +177,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage }) {
             }))}
           />
         )}
-        <GrowingText
-          value={stand.text}
-          onChange={text => set({ ...stand, text })}
-          placeholder={t("Note…")}
-          label={t("Note")}
-          autoFocus
-        />
+        <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
         <div className={form.buttons}>
           <button
             type="button"
@@ -255,7 +255,11 @@ function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annota
   const removable = useAllowed(NOTE_REMOVE.id).ok
   // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
   const viewOnly = !update.ok && update.hidden
-  const text = stand.text ?? props.text
+  // 直している文は書きかけ置き場にも預ける（読み直したあと、同じ伝言を開くと戻る）
+  const [text, setText] = useUnfinishedText(kit, { on: { page: stand.page }, form: `note:${id}` }, props.text, {
+    text: stand.text ?? props.text,
+    setText: v => set({ ...stand, text: v }),
+  })
   const edited = stand.text !== undefined
   useEditLock(stand.page, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
@@ -273,7 +277,7 @@ function NoteEditor({ stand, note, page }: { stand: NoteStandState; note: Annota
           <>
             <GrowingText
               value={text}
-              onChange={v => set({ ...stand, text: v })}
+              onChange={setText}
               placeholder={t("Note…")}
               label={t("Note")}
               readOnly={!updatable}
