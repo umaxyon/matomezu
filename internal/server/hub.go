@@ -401,12 +401,16 @@ func (h *Hub) AISettings() (json.RawMessage, error) {
 
 // AIPageOutline は、ブック book（ブックの外のページなら空）のページの、AI の read_page の目次: ページの items を、物ごとの id・item・size にした物（engine.AIPageOutline）
 func (h *Hub) AIPageOutline(page json.RawMessage, book string) (json.RawMessage, error) {
-	return h.engine.AIPageOutline(page, h.pagePlace(book))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.engine.AIPageOutline(page, h.pageWhereHeld(book))
 }
 
 // AIItem は、ブック book（ブックの外のページなら空）のページの中の、id の物とその物と子の形の id の全部（engine.AIItem。ビューが描く物の 1 つも）
 func (h *Hub) AIItem(page json.RawMessage, id, book string) (json.RawMessage, []string, bool, error) {
-	return h.engine.AIItem(page, id, h.pagePlace(book))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.engine.AIItem(page, id, h.pageWhereHeld(book))
 }
 
 // AICatalog は MCP 公開ツールの actions が返す物。ids が無ければ一覧の版と目次（今の warning を添える）、あれば ids の物の全文（engine.AICatalogIndex・AICatalogEntries）

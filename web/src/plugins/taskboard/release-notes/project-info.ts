@@ -1,5 +1,5 @@
 // プロジェクト情報: プロジェクトごとのブックを置くバックヤード project-info（workKey はプロジェクト。名前はプロジェクトの名前）と、
-// そのブックを書庫の画面と AI の read_folder に映すシステムフォルダ（shownUnder。list_books には出さない）。ブックの中にはリリースノートのページを置く（あとでほかの情報のページも置ける）
+// そのブックを書庫の画面と AI の read_folder に映すシステムフォルダ（shownUnder。list_books には出さない）。ブックの中にはリリースノートのページを置く
 import { kit } from "../kit"
 import { NOTES_READS, releaseNoteLinesOf } from "./notes"
 

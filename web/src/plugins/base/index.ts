@@ -195,6 +195,7 @@ import {
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
+  AI_DRAWN_CHECK,
   AI_WRITTEN,
   BINDER_DELETE,
   BINDER_DELETE_DIALOG,
@@ -264,7 +265,7 @@ import {
   WORKROOM_REMOVE,
   WORKROOM_UPDATE,
 } from "./participant"
-import { AI_DRAWN_CHECK, FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 import {
   BACKGROUND_PRINT,
   MEASURES_STATES,
@@ -443,10 +444,14 @@ export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
 export {
   AI_WRITTEN,
+  type AiDrawn,
+  type AiDrawnDef,
   addPageIn,
+  aiDrawnOfPage,
   CANNOT_WRITE,
   type NewPageArgs,
   type NewPageResult,
+  NO_AI_DRAWN,
   type NotWritten,
   occursOnce,
   type PageFieldsWay,
@@ -454,6 +459,7 @@ export {
   pageFieldsWay,
   wholeTextFields,
 } from "./pages"
+// 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   AFTER_SWITCH,
   type AfterSwitch,
@@ -489,14 +495,10 @@ export {
   workroomActivitiesFrom,
   workTitleIn,
 } from "./participant"
-// 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, Stretch } from "./place"
 export {
-  type AiDrawn,
-  type AiDrawnDef,
   type AiPlaced,
   adaptPage,
-  aiDrawnOfPage,
   aiPlacedOf,
   aiPlacedOfPage,
   alignPadding,
@@ -526,7 +528,6 @@ export {
   LEN,
   minSize,
   NEST_PADDING,
-  NO_AI_DRAWN,
   NO_AI_PLACED,
   NO_EXTENT,
   NO_FRAME,
