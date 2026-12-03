@@ -129,7 +129,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const path = useMatomezuState(useShallow(s => pathTo(s.folders, opened, desks)))
   const catalog = useCatalog().core
   // 道具の行（作るボタンと元に戻す・やり直す）を出すか: ゴミ箱・読めない物のフォルダと、物を置かせないシステムフォルダでは、行を丸ごと隠す
-  const tools = opened !== TRASH_ID && opened !== UNREADABLE_ID && !holdsNothing(catalog, openedMark)
+  const showsTools = opened !== TRASH_ID && opened !== UNREADABLE_ID && !holdsNothing(catalog, openedMark)
   const titles = useMatomezuState(
     useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), desks))),
   )
@@ -360,7 +360,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   </span>
                 ))}
               </nav>
-              {tools && (
+              {showsTools && (
                 <div className={styles.tools}>
                   {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
                   {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
