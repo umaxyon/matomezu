@@ -57,6 +57,7 @@ const store = createMatomezu({
   ...(loaded.unreadableNotice ? { unreadableNotice: loaded.unreadableNotice } : {}),
   unreadableHost: { purge: id => client.purgeUnreadable(id), movedIfOff: ids => client.movedIfOff(ids) },
   pageUsers: ids => client.pageUsers(ids),
+  uninstallHost: { uninstall: id => client.uninstallPlugin(id), ifUninstalled: id => client.ifUninstalled(id) },
   updateHost: { check: () => client.checkUpdate(), ask: workroom => client.askUpdate(workroom) },
   hostsHost: { ask: request => client.askHosts(request) },
   browsersHost: {
@@ -92,7 +93,7 @@ if (notAdded.length > 0) {
   client.closeEvents()
   await stopWith(root, STARTUP_ERROR_LAYOUT, {
     settings: loaded.settings,
-    startupError: pluginsNotAddedError(notAdded, ids => client.removeScreenPlugins(ids)),
+    startupError: pluginsNotAddedError(notAdded, ids => client.disableScreenPlugins(ids)),
     reloadWindow: () => client.reload(),
   })
 }

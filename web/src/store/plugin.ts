@@ -90,6 +90,7 @@ export const PLAIN_STORE_FIELDS = {
   commands: {
     accepts: true,
     active: true,
+    alwaysShown: true,
     enabled: true,
     from: true,
     id: true,
@@ -118,8 +119,8 @@ export const PLAIN_STORE_FIELDS = {
 
 export type Plugin = PluginParts & {
   id: string // npm のパッケージ名。足す物の id は、どれも「この id:名前」（pluginKit が頭を付ける。core/names.ts）
-  title?: MessageKey // プラグインの名前（自分の文言の鍵。設定の「プラグイン」に出る。無ければ id）
-  description?: MessageKey // プラグインの概要（自分の文言の鍵。設定の「プラグイン」で名前の下に出る）
+  title?: MessageKey // プラグインの名前（自分の文言の鍵。ビルトインプラグインだけ。追加プラグインは matomezu.json に書き、ここに書けば E329）
+  description?: MessageKey // プラグインの概要（自分の文言の鍵。ビルトインプラグインだけ。追加プラグインは E329）
 }
 
 // プラグインが持つ、その種類の id
@@ -199,17 +200,10 @@ type TypeActionsCheck<P> = [WrongTypeActions<P>] extends [never]
         string]: "ブック自身だけを変えるアクション（許可スコープが book）は、ページのタイプの actions に書けない"
     }
 
-// 無効にしたプラグイン: 名乗り（id・名前・概要）と文言だけを残し、定義の部品は全部外した物（組むのは名乗りと文言だけなので、アクション・種類・キーなどは台帳に入らない）。
+// 無効にしたプラグイン: id だけを残し、定義の部品は全部外した物（アクション・種類・キー・文言などは台帳に入らない。名乗りは matomezu.json から常駐が出す）。
 // 外す（組み込みから除く）のとは違い、プラグインは組み込まれたまま、設定の「プラグイン」に並ぶ
 // 無効の印を付ける（台帳アセンブルが読み、機能台帳の disabledPlugins に記す）
-export const withoutParts = <P extends Plugin>(p: P): Plugin =>
-  ({
-    id: p.id,
-    ...(p.title ? { title: p.title } : {}),
-    ...(p.description ? { description: p.description } : {}),
-    ...(p.messages ? { messages: p.messages } : {}),
-    [DISABLED]: true,
-  }) as Plugin
+export const withoutParts = <P extends Plugin>(p: P): Plugin => ({ id: p.id, [DISABLED]: true }) as Plugin
 
 // 無効の印（withoutParts だけが付ける。見た目の側で広げ直しても残るよう、プラグインのフィールドに置く）
 const DISABLED = Symbol("disabled")
@@ -271,6 +265,8 @@ export function assemble(
   for (const p of plugins) {
     if (p.id.length > PLUGIN_ID_MAX) fail("E323", { plugin: p.id, max: PLUGIN_ID_MAX })
     if (p.checks !== undefined && !isBuiltin(p)) fail("E308", { plugin: p.id })
+    // 追加プラグインの名乗りは matomezu.json だけに書く（無効の間はコードを動かさないので、名乗りをコードに書くと 2 か所になる）
+    if ((p.title !== undefined || p.description !== undefined) && !isBuiltin(p)) fail("E329", { plugin: p.id })
     const breach = builtinOnlyBreach(p, isBuiltin(p))
     if (breach) fail(breach, { plugin: p.id })
     if (p.controlCenters !== undefined && !isBuiltin(p)) fail("E311", { plugin: p.id })

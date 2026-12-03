@@ -285,6 +285,11 @@ test("プラグインの id は 214 字まで（E323。ビルトインプラグ�
   expect(() => assemble(BUILTIN, [{ id: `@matomezu/${"a".repeat(205)}` }])).toThrow(/E323|longer than 214/)
 })
 
+test("追加プラグインはコードに名乗り（title・description）を書けない（matomezu.json に書く。E329）", () => {
+  expect(() => assemble(BUILTIN, [{ id: "extra", title: "extra:Name" } as unknown as Plugin])).toThrow(/E329/)
+  expect(() => assemble(BUILTIN, [{ id: "extra", description: "extra:About" } as unknown as Plugin])).toThrow(/E329/)
+})
+
 test("追加プラグインは台帳アセンブルのときの確かめを持てない（E308）", () => {
   expect(() => assemble(BUILTIN, [{ id: "extra", checks: [() => []] }])).toThrow(/E308|only built-in/)
 })

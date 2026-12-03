@@ -146,6 +146,7 @@ type RefreshRequest struct {
 type HostMessage struct {
 	Workroom string `json:"workroom"`
 	Text     string `json:"text"`
+	Plugin   string `json:"plugin"` // 返したフォローステップのプラグイン（土台が付ける）
 }
 
 // Destination は、matomezu ペイロードの送り先: ホスト HostID（空ならこのホスト）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、

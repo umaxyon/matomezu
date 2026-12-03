@@ -16,4 +16,5 @@ export const IMAGE_MESSAGES = defineMessages({
     ja: "取り込める画像ではありません（PNG・JPEG・GIF・WebP・SVG）",
   },
   "The server could not take it": { en: "The server could not take it", ja: "常駐が受け取れませんでした" },
+  "Right-click: image": { en: "Right-click: image", ja: "画像の右クリック" },
 })

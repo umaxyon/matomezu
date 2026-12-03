@@ -93,7 +93,7 @@ export interface SubjectDef<
 > extends SubjectExtras {
   id: string // 本当の id（例: @matomezu/example:note）
   title: Tt
-  aiDescription: string // AI 向けの説明（英語。MCP の actions の subjects で見せる。何のレコードで、AI がどう行うか）
+  aiDescription: string // AI 向けの説明（英語。MCP の actions の subjects で見せる。何のレコードで、AI がどう行うか。一覧の並びと件数は actions の対象の定義に出るので書かない）
   record: R // レコード 1 件の形。id（文字）を持つ
   // このレコードが指す、ほかのレコード（種類の id と id。レコードの中を読むのはこの定義だけ）。認可ステップが、行った後の実際のレコードの参照で守るのに使う（指す先は core が読むので、アクションの reads に書かなくてよい）。先頭は、そのレコードが属するレコード（チケット履歴ならチケット）。横断検索の当たりは、それも探せる種類のときだけ添える
   refers?(record: z.output<R>): readonly { subject: string; id: string }[]
@@ -108,7 +108,7 @@ export interface SubjectDef<
   boundEntry?: keyof Ks & string
   // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
-  // 一覧の既定の目次に載せない物: 索引キー unlistedKey（keys に宣言した物。E142。載せる物では値を返さない）に値があるレコード（中身を開けずに分ける）と、載せない物が何か（unlisted。英語。actions の対象の定義で AI に見せる）。
+  // 一覧の既定の目次に載せない物: 索引キー unlistedKey（keys に宣言した物。E142。載せる物では値を返さない）に値があるレコード（中身を開けずに分ける）と、載せない物が何か（unlisted。英語。actions の対象の定義で AI に見せる。並びと件数は書かない）。
   // 載せない物は、read_records の unlisted で取れる。list は、載せない物だけの一覧（unlisted: only）の並びと件数（aiList を書いた種類だけが書ける。E143。無ければ aiList の物）
   aiListed?: {
     unlistedKey: keyof Ks & string
