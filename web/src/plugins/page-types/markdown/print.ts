@@ -40,14 +40,6 @@ export function isImageBlock(block: MarkdownBlock): boolean {
   return images.length === 1 && rest.every(c => c.kind === "break" || (c.kind === "text" && c.value.trim() === ""))
 }
 
-// ブロックの中で、行の途中で切ってよい所: 中の四角（字の行や、中の要素の箱。ブロックの上端からでなく、同じ座標）のどれにもまたがれていない、
-// 四角の下端（切り上げて px）。ブロックの下端 bottom より上の物だけ（上から順）
-export function lineBreaks(rects: readonly { top: number; bottom: number }[], bottom: number): number[] {
-  const ends = new Set(rects.map(r => Math.ceil(r.bottom)).filter(y => y < bottom - 1))
-  // 切り上げで隣の行に 1px 未満入るのは、またがれているとみない
-  return [...ends].filter(y => rects.every(r => !(r.top < y - 1 && r.bottom > y + 1))).sort((a, b) => a - b)
-}
-
 // 測ったブロック blocks を、高さ height の枠ごとに切る。
 // - 入る所まで並べ、入らないブロックから次の枠にする（次の枠は、そのブロックの上端から。前のブロックとの間の空きは持ち越さない）。
 // - 入らないブロックに、今の枠に入る切ってよい所があれば、入る一番下の所で切り、続きを次の枠の頭にする。

@@ -15,6 +15,7 @@ import { NETWORK_UI } from "./network/ui"
 import { DIR_UI } from "./page-types/dir/ui"
 import { DRAWING_UI } from "./page-types/drawing/ui"
 import { FLOWCHART_UI } from "./page-types/flowchart/ui"
+import { HTML_UI } from "./page-types/html/ui"
 import { IMAGE_UI } from "./page-types/image/ui"
 import { MARKDOWN_UI } from "./page-types/markdown/ui"
 import { QUESTION_UI } from "./page-types/question/ui"
@@ -40,6 +41,7 @@ export const BUILTIN_UI = [
   TREE_UI,
   DIR_UI,
   MARKDOWN_UI,
+  HTML_UI,
   QUESTION_UI,
   SLIDE_PAGE_UI,
   IMAGE_UI,
@@ -230,6 +232,15 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:stage-split",
       "@matomezu/base:stage-close",
       "@matomezu/base:book-screen-close",
+    ],
+    "@matomezu/html:page-context": [
+      "@matomezu/base:stage-split",
+      "@matomezu/base:stage-close",
+      "@matomezu/base:book-screen-close",
+      "-",
+      "@matomezu/base:scrap-cut",
+      "@matomezu/base:page-settings",
+      "@matomezu/base:book-settings",
     ],
     "@matomezu/markdown:pane-context": [
       "@matomezu/base:stage-split",

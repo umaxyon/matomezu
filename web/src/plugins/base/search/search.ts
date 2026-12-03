@@ -4,10 +4,10 @@ import type { Page } from "../../../core/schema/book"
 import { findAll, replaceAll, replaceOne, type SearchHit, type SearchQuery } from "./find"
 import type { SearchOpen, SearchSpot } from "./state"
 
-// プレゼンテーションのフィールド search の値（base が拡張ポイントに書き足す）: ページの探す原文と、原文 before を after にする page-update の fields
+// プレゼンテーションのフィールド search の値（base が拡張ポイントに書き足す）: ページの探す字と、字 before を after にする page-update の fields（無ければ置き換えない）
 export interface SearchableDef {
   textOf(page: Page): string
-  edit(page: Page, before: string, after: string): Readonly<Record<string, unknown>>
+  edit?(page: Page, before: string, after: string): Readonly<Record<string, unknown>> // 無ければ、そのプレゼンテーションのページの当たりは置き換えない
 }
 
 declare module "../../../core/catalog" {
@@ -75,7 +75,7 @@ export function replaceAllArgs(
   replacement: string,
 ): { page: string; fields: Readonly<Record<string, unknown>> } | "none" {
   const searchable = searchableOf(catalog, page)
-  if (searchable === "none") return "none"
+  if (searchable === "none" || !searchable.edit) return "none"
   const before = searchable.textOf(page)
   const after = replaceAll(before, query, replacement)
   return after === before ? "none" : { page: page.id, fields: searchable.edit(page, before, after) }
@@ -142,7 +142,7 @@ export function changedSearch(
 }
 
 // 今の当たりを置き換える: page-update の引数と、置き換えたあとの次の当たり（置き換えた字の後ろから先。置き換えた字の中は探さない）。
-// 今の当たりが無いか、もう当たりでなければ、置き換えずに次の当たりへ移る（args が none）
+// 今の当たりが無いか、もう当たりでないか、置き換えないページの当たりなら、置き換えずに次の当たりへ移る（args が none）
 export function replaceOneStep(
   catalog: CoreCatalog,
   within: readonly Page[],
@@ -160,8 +160,8 @@ export function replaceOneStep(
     return { args: "none", next: stepHit(pages, from, "forward", search.wrap) }
   }
   const before = searchable.textOf(page)
-  const after = replaceOne(before, search.query, cur, search.replacement)
-  if (after === before)
+  const after = searchable.edit ? replaceOne(before, search.query, cur, search.replacement) : before
+  if (after === before || !searchable.edit)
     return { args: "none", next: stepHit(pages, { page: cur.page, at: cur.end }, "forward", search.wrap) }
   const found = findAll(after, search.query)
   const replaced = pages.map(p =>

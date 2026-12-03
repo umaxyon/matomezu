@@ -1,5 +1,6 @@
 // アンサーシートの認可ステップ: 答えている間のクエスチョンを、ブックから無くさせず、AI にも中を変えさせない（answering-binder）。
-// 答えの形を書いたタイプのページ（クエスチョン）は AI だけが書く。利用者は作れず、名前・中身も変えられず、1 枚だけ消すこともできない（question-by-ai）
+// 答えの形を書いたタイプのページ（クエスチョン）は、AI でない者が名前を変えられず、1 枚だけ消すこともできない（question-by-ai）。
+// 作る・中身を変えるのを止めるのは、AI 書きのタイプの認可ステップ（pages/ai-written.ts。答えの形を書いたタイプは AI 書きのタイプ）
 import { isAI } from "../../../core/actor"
 import { bindersOf, findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -44,25 +45,24 @@ export const ANSWERING_BINDER = kit.definePermission({
   keeps: keepsAnswering,
 })
 
-// タイプ type が答えの形を書いているか（そのタイプのページは AI だけが書く）
+// タイプ type が答えの形を書いているか
 const takesAnswers = (catalog: CoreCatalog, type: string | undefined): boolean =>
   type !== undefined && catalog.pageTypes.get(type)?.answer !== undefined
 
 // ページを 1 枚消すアクション（バインダの中のページも名指せる物）
 const REMOVES_ONE: ReadonlySet<string> = new Set([PAGE_REMOVE.id, ENTRY_REMOVE.id])
 
-// 行う前: 利用者が、答えの形を書いたタイプのページを作る・中身を変える・名前を変える・1 枚だけ消すか（置き場所を変える・バインダごと消すなら止めない）
+// 行う前: AI でない者が、答えの形を書いたタイプのページの名前を変える・1 枚だけ消すか（置き場所を変える・バインダごと消すなら止めない）。
+// ページが対象のアクション（page-update）は、名前と中身を 1 つで変えるので、行う前にはまとめて止める
 
 function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean {
   if (q.kind === "record" || isAI(q.actor)) return false
-  if (q.kind === "place")
-    return q.entry.kind === "page" && "made" in q.entry && takesAnswers(input.catalog, q.entry.pageType)
+  if (q.kind === "place") return false
   // アノテーション（伝言・マーク）は、クエスチョンのページにも付けられる
   if (q.kind === "page")
     return q.action.target !== "annotations" && takesAnswers(input.catalog, q.page.type) && q.where?.entry !== "place"
   const where = q.where
   if (!where) return false
-  if (where.creates !== undefined && takesAnswers(input.catalog, where.creates)) return true
   // クエスチョンのページを 1 枚だけ消す（ブックの page-remove と、書庫の entry-remove）は止める。バインダごとなら消せる
   if (REMOVES_ONE.has(q.action.id)) {
     const named = [...(where.page !== undefined ? [where.page] : []), ...(where.entries ?? [])]
@@ -84,12 +84,12 @@ function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean
   })
 }
 
-// 行った後: 利用者が、答えの形を書いたタイプのページの名前・中身を変えて（ほかの所から動かしてきた物も）いないか、そのページをバインダから 1 枚だけ消していないか、
+// 行った後: AI でない者が、答えの形を書いたタイプのページの名前を変えて（ほかの所から動かしてきた物も）いないか、そのページをバインダから 1 枚だけ消していないか、
 // そのタイプのバインダの名前を変えていないか
 function keepsUserQuestion(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind === "record" || c.kind === "place" || isAI(c.actor)) return true
   const rewritten = (p: { change: string; fields: readonly string[]; items: readonly string[] }) =>
-    (p.change === "changed" || p.change === "movedIn") && (p.fields.length > 0 || p.items.length > 0)
+    (p.change === "changed" || p.change === "movedIn") && p.fields.includes("title")
   if (c.kind === "page") return !(c.after && takesAnswers(input.catalog, c.after.type) && rewritten(c.change))
   const after = c.after
   if (!after) return true
@@ -120,9 +120,9 @@ function keepsUserQuestion(c: PermissionCheck, input: PermissionInput): boolean 
 
 export const QUESTION_BY_AI = kit.definePermission({
   id: "question-by-ai",
-  title: "Only an AI writes a question",
+  title: "Only an AI names a question",
   aiDescription:
-    "pages whose page type takes answers (question pages) are written only by an AI: the user cannot make them, change their names and contents, or remove one of them by itself (only the whole question), only move them",
+    "pages whose page type takes answers (question pages) keep the names an AI gave them: the user cannot change their names or remove one of them by itself (only the whole question), only move them",
   denies: deniesUserQuestion,
   keeps: keepsUserQuestion,
 })

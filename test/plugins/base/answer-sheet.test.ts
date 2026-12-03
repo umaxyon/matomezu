@@ -22,6 +22,7 @@ import {
 import { QUESTION_MAIL, questionMailState } from "../../../web/src/plugins/base/answer-sheet/question-mail"
 import { mailsInOrder } from "../../../web/src/plugins/base/mail/mail"
 import { MAIL } from "../../../web/src/plugins/base/mail/subject"
+import { AI_WRITTEN } from "../../../web/src/plugins/base/pages"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -285,8 +286,10 @@ test("答えの形を書いたタイプのページは、利用者が作れず�
   const add = (actor: Actor) =>
     act(actor, "page-add", { type: SLIDE, title: "足す", into: { binder: "q" } }, { book: "b1" })
   const denied = { ok: false, reason: "denied", permission: QUESTION_BY_AI.id }
-  expect(add(USER)).toMatchObject(denied)
-  expect(act(USER, "page-add", { type: SLIDE, into: { newBinder: "新" } }, { book: "b1" })).toMatchObject(denied)
+  // 作るのは AI 書きのタイプの認可ステップが止める（答えの形を書いたタイプは AI 書きのタイプ）
+  const notMade = { ok: false, reason: "denied", permission: AI_WRITTEN.id }
+  expect(add(USER)).toMatchObject(notMade)
+  expect(act(USER, "page-add", { type: SLIDE, into: { newBinder: "新" } }, { book: "b1" })).toMatchObject(notMade)
   expect(act(USER, "page-update", { title: "利用者" }, { page: "q1" })).toMatchObject(denied)
   expect(act(USER, "binder-update", { binder: "q", title: "改名" }, { book: "b1" })).toMatchObject(denied)
   expect(act(USER, "page-remove", { page: "q2" }, { book: "b1" })).toMatchObject(denied)

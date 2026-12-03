@@ -194,6 +194,7 @@ import {
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
+  AI_WRITTEN,
   BINDER_DELETE,
   BINDER_DELETE_DIALOG,
   BINDER_DUPLICATE,
@@ -393,6 +394,15 @@ export {
 export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
+// HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
+export {
+  type HtmlDocument,
+  type HtmlElement,
+  type HtmlNode,
+  type HtmlText,
+  parseHtml,
+  visibleTextOf,
+} from "./html"
 export { MY_WORKDESK } from "./library"
 export { PAPER_IDS } from "./looks"
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
@@ -426,13 +436,17 @@ export {
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
 export type { PageProblem } from "./pages"
 export {
+  AI_WRITTEN,
   addPageIn,
   CANNOT_WRITE,
   type NewPageArgs,
   type NewPageResult,
+  type NotWritten,
+  occursOnce,
   type PageFieldsWay,
   pageAddedTo,
   pageFieldsWay,
+  wholeTextFields,
 } from "./pages"
 export {
   AFTER_SWITCH,
@@ -759,6 +773,7 @@ export const BASE = defineBuiltin(
       HOLDS_NOTHING,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
+      AI_WRITTEN,
       RECIPIENT_PRESENT,
     ],
     annotations: [NOTE, MARK],
@@ -1109,6 +1124,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
+    "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
   }

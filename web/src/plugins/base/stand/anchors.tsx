@@ -9,6 +9,7 @@
 // 描いた字は、ページの今の字と違うことがある（読み直しを待つ間・書いている途中など）。位置はここで、今の字と描いた字の違いで写して照らす（選んだ字が今の字に無ければ、選べない）。
 // 字のアンカーは 1 つのフィールドにいくつもあってよく、立て方を名乗る: いつも立てる（always）か、乗せている間だけ立てる（hover）。スタンドは always の字のアンカーに立て、無ければ hover の字のアンカーに立てる。
 // スタンドは、スパンを指せばその字の Range のそばに立つ。字のアンカーの中は、鳥の道具で字を選べる（BirdToolLayer）。
+// 字を iframe の中に描くビューは、iframe の要素を字のアンカーにし、Range は iframe の文書の物を返す（位置は utils/iframes.ts の screenRect で、いちばん外の窓の位置にして測る）。
 // アンカーの表（id → 要素、フィールド → 字のアンカー）はステージごとに 1 つで、ステージのビューが渡す。ブックのデータにも画面の状態にも入れず、描いている間だけ持つ
 
 import {
@@ -32,6 +33,7 @@ import { GONE, type TextSpan } from "../../../core/text-span"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
 import { anchorKey } from "../utils/anchors"
 import { useHighlightRanges } from "../utils/highlight-ranges"
+import { closestOut, type ScreenRect, screenRect } from "../utils/iframes"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { stageElement } from "../utils/stage-element"
 import { useOpenedPages } from "../utils/useOpenedPages"
@@ -257,8 +259,7 @@ export function useSpanOfRange(): (range: Range) => TextSpan | null {
   const anchors = useContext(Context)?.anchors
   return useCallback(
     (range: Range) => {
-      const node = range.commonAncestorContainer
-      const el = (node instanceof Element ? node : node.parentElement)?.closest(`[${TEXT_ANCHOR_ATTR}]`)
+      const el = closestOut(range.commonAncestorContainer, `[${TEXT_ANCHOR_ATTR}]`)
       const field = el?.getAttribute(TEXT_ANCHOR_ATTR)
       const held = field ? anchors?.texts(field).find(h => h.el === el) : undefined
       const drawn = held ? held.spanOf(range) : NO_SPAN
@@ -269,8 +270,8 @@ export function useSpanOfRange(): (range: Range) => TextSpan | null {
   )
 }
 
-// 要素 el が、字のアンカーの中か
-export const inAnchorText = (el: Element): boolean => el.closest(`[${TEXT_ANCHOR_ATTR}]`) !== null
+// 要素 el が、字のアンカーの中か（字のアンカーが枠なら、枠の文書の中も）
+export const inAnchorText = (el: Element): boolean => closestOut(el, `[${TEXT_ANCHOR_ATTR}]`) !== null
 
 // スタンドのレイヤー（ウィジェット stand-layer）: スタンドを描く所。ポインタは、中のスタンドだけが受ける
 export function StandLayer() {
@@ -636,8 +637,8 @@ function measureIn(
   if (found.length === 0) return null
   const els = found.map(p => p.el)
   const base = layer.getBoundingClientRect()
-  const local = (r: DOMRect): Rect => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
-  const rect = unionRect(found.flatMap(p => p.boxes.map(b => local(b.getBoundingClientRect()))))
+  const local = (r: ScreenRect): Rect => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
+  const rect = unionRect(found.flatMap(p => p.boxes.map(b => local(screenRect(b)))))
   const path = shape ? shapePath(shape, base) : null
   const area = { w: layer.clientWidth, h: layer.clientHeight }
   if (!outer) return { rect, clip: null, path, area }

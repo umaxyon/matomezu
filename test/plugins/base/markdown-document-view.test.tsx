@@ -3,7 +3,6 @@ import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render } from "@testing-library/react"
 import { parseMarkdown, type SoftBreak, softBreakOf } from "../../../web/src/plugins/base"
 import { blockKeys } from "../../../web/src/plugins/base/markdown/block-keys"
-import { linkTarget } from "../../../web/src/plugins/base/markdown/link-target"
 import { MarkdownDocumentView } from "../../../web/src/plugins/base/ui"
 
 afterEach(cleanup)
@@ -61,14 +60,6 @@ test("生の HTML は、描かずに改行を保った文字で見せる", () =>
   const c = draw("<div>\n<b>a</b>\n</div>\n")
   expect(c.querySelector("b")).toBeNull()
   expect(c.querySelector("pre")?.textContent).toBe("<div>\n<b>a</b>\n</div>")
-})
-
-test("行き先: # はフラグメントの %xx を戻し、http・https・mailto だけを開く", () => {
-  expect(linkTarget("#%E8%A6%8B")).toEqual({ kind: "fragment", fragment: "見" })
-  expect(linkTarget("#%E8")).toEqual({ kind: "fragment", fragment: "%E8" })
-  expect(linkTarget("HTTPS://x.test")).toEqual({ kind: "open", url: "HTTPS://x.test" })
-  expect(linkTarget("data:text/html,x")).toEqual({ kind: "none" })
-  expect(linkTarget("")).toEqual({ kind: "none" })
 })
 
 test("いちばん外のブロックの名前は、原文の中の位置によらず中身と、同じ中身の何番目か", () => {
