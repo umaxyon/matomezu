@@ -440,15 +440,24 @@ test("道具の組に無い道具を並べたら E032、道具の無い組は E0
   ])
 })
 
-test("スクリーンの道具の組: 無い組は E088、紙に置く道具を持つ組は E086、tools 無しの usesTools は E087", () => {
+test("スクリーンの道具の組: 無い組は E088、置く道具を名指す組は E086、tools 無しの usesTools は E087。選ぶ道具と鳥の組は名指せる", () => {
   const screen = BUILTIN_PARTS.screens.find(s => !s.stages)!
   const lost = { ...screen, id: "@ex/s:lost", tools: "@ex/s:none" }
   const placing = { ...screen, id: "@ex/s:placing", tools: "@matomezu/paper:paper" }
   const loose = { ...screen, id: "@ex/s:loose", usesTools: () => true }
-  const parts = { ...BUILTIN_PARTS, screens: [...BUILTIN_PARTS.screens, lost, placing, loose] } as never
+  const birds = { ...screen, id: "@ex/s:birds", tools: "@matomezu/base:select-bird" }
+  const parts = { ...BUILTIN_PARTS, screens: [...BUILTIN_PARTS.screens, lost, placing, loose, birds] } as never
   expect(checkCoreCatalog(parts).map(problemText)).toEqual([
     "E088 screen @ex/s:lost: unknown toolSet @ex/s:none",
-    "E086 screen @ex/s:placing: the tool set @matomezu/paper:paper has @matomezu/base:select, a tool that places items, but a screen has no paper to place them on",
+    "E086 screen @ex/s:placing: the tool set @matomezu/paper:paper names a tool that places items (places), but a screen has no paper to place them on",
     "E087 screen @ex/s:loose: usesTools is written without tools",
+  ])
+})
+
+test("道具の組の places は、その組の道具のどれか（E089）", () => {
+  const stray = { id: "@ex/s:stray", tools: ["@matomezu/base:hand"], places: "@matomezu/base:select" }
+  const parts = { ...BUILTIN_PARTS, toolSets: [...BUILTIN_PARTS.toolSets, stray] } as never
+  expect(checkCoreCatalog(parts).map(problemText)).toEqual([
+    "E089 toolSet @ex/s:stray: places @matomezu/base:select is not one of its tools",
   ])
 })

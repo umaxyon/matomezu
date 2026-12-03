@@ -19,7 +19,7 @@ export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends strin
   // libraryAppearances のうち、今見せている物の id（描いたまま隠している物は含めない）。read は、聞かれたスクリーンの、持ち主のプラグイン状態を読む
   // （ほかのプラグインの宣言は E125）。無ければ、libraryAppearances を全部、いつも見せている
   shownLibraryAppearances?(read: PluginStateRead): readonly string[]
-  // ステージを並べないスクリーンで使う道具の組（ページのタイプの tools と同じ。紙に置く道具（places）を持つ組は名指せない: E086）
+  // ステージを並べないスクリーンで使う道具の組（ページのタイプの tools と同じ。置く道具（places）を名指す組は名指せない: E086）
   tools?: ToolSetId
   // 今その組を使うか。read は、聞かれたスクリーンの、持ち主のプラグイン状態を読む（shownLibraryAppearances と同じ）。無ければ、いつも使う（tools の無いスクリーンには書けない: E087）
   usesTools?(read: PluginStateRead): boolean

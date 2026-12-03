@@ -125,4 +125,4 @@ export const hasTool = (catalog: CoreCatalog, set: string, tool: string): boolea
 
 // 組のアイテムを置く道具（無ければ null）
 export const placingTool = (catalog: CoreCatalog, set: string): ToolId | null =>
-  toolsIn(catalog, set).find(id => catalog.tools.get(id)?.places === true) ?? null
+  (catalog.toolSets.get(set)?.places as ToolId | undefined) ?? null
