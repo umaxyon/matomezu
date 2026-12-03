@@ -147,15 +147,16 @@ let lastAdded: readonly Plugin[] = []
     ),
   ])
 
-// 設定 settings で、追加プラグイン ids（id の並びの JSON）を無効に戻した設定（変わらなければ null）。常駐が書く
+// 設定 settings で、追加プラグイン ids（id の並びの JSON）を無効に戻した設定（uninstalled なら配置からも消す。変わらなければ null）。常駐が書く
 ;(
-  globalThis as { matomezuSettingsWithPluginsOff?: (settings: string, ids: string) => string }
-).matomezuSettingsWithPluginsOff = (settings, ids) =>
+  globalThis as { matomezuSettingsWithPluginsOff?: (settings: string, ids: string, uninstalled: boolean) => string }
+).matomezuSettingsWithPluginsOff = (settings, ids, uninstalled) =>
   JSON.stringify(
     settingsWithPluginsOff(
       assembled.catalog.core,
       restoreSettings(JSON.parse(settings)),
       JSON.parse(ids) as string[],
+      uninstalled,
     ) ?? null,
   )
 

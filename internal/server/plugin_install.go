@@ -147,7 +147,7 @@ func (h *Hub) UninstallPlugin(id string) error {
 	batch := storage.Batch{}
 	kept := map[string]json.RawMessage{}
 	if !linked {
-		if batch.Settings, err = h.settingsWithPluginsOff([]string{id}); err != nil {
+		if batch.Settings, err = h.settingsWithPluginsOff([]string{id}, true); err != nil {
 			return err
 		}
 		if kept, err = h.annotationsWithout(id); err != nil {

@@ -46,6 +46,20 @@ func enabledIDs(t *testing.T, h *Hub) []string {
 	return ids
 }
 
+// settingOf は利用者の設定の項目 id の値（JSON。無ければ空）
+func settingOf(t *testing.T, h *Hub, id string) string {
+	t.Helper()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var s map[string]json.RawMessage
+	if len(h.settings) > 0 && string(h.settings) != "null" {
+		if err := json.Unmarshal(h.settings, &s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return string(s[id])
+}
+
 func enablePlugins(t *testing.T, h *Hub, ids string) {
 	t.Helper()
 	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":`+ids+`}}`), nil)); err != nil || !out.OK {
@@ -183,8 +197,16 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	}
 
 	enablePlugins(t, h, `["ex2"]`)
+	// 配置の設定からも、そのプラグインのスロットと置いた物を消す
+	mapping := `{"@matomezu/base:stage-bottom":{"order":["ex2:w","@matomezu/base:book-name"],"hidden":["ex2:w"]},"ex2:bar":{"order":["ex2:a"]}}`
+	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"@matomezu/base:ui-mapping-changes":`+mapping+`}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("set the mapping changes: %v %v", out, err)
+	}
 	if err := h.UninstallPlugin("ex2"); err != nil {
 		t.Fatal(err)
+	}
+	if got := settingOf(t, h, "@matomezu/base:ui-mapping-changes"); got != `{"@matomezu/base:stage-bottom":{"order":["@matomezu/base:book-name"],"hidden":[]}}` {
+		t.Fatalf("mapping changes after uninstalling = %s", got)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatalf("the copy is left: %v", err)

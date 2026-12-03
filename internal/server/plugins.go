@@ -192,7 +192,7 @@ func (h *Hub) addPlugin(b *plugin.Bundle) error {
 // turnPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻して書き、書いたかを返す（どれも有効でなければ何もしない。窓には、このあとの組み直しの知らせで読み直させる。
 // h.mu を持って呼ぶか、立つときに呼ぶ）
 func (h *Hub) turnPluginsOff(ids []string) (bool, error) {
-	off, err := h.settingsWithPluginsOff(ids)
+	off, err := h.settingsWithPluginsOff(ids, false)
 	if err != nil || off == nil {
 		return false, err
 	}
@@ -226,12 +226,12 @@ func (h *Hub) noteFailed(bundles []*plugin.Bundle, failed map[string]string) {
 	h.failed = failed
 }
 
-// settingsWithPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻す書き込み（どれも有効でなければ nil）
-func (h *Hub) settingsWithPluginsOff(ids []string) (*storage.UserBody, error) {
+// settingsWithPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻す書き込み（uninstalled なら配置の設定からも消す。変わらなければ nil）
+func (h *Hub) settingsWithPluginsOff(ids []string, uninstalled bool) (*storage.UserBody, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	body, err := h.engine.SettingsWithPluginsOff(h.settingsForPlugins(), ids)
+	body, err := h.engine.SettingsWithPluginsOff(h.settingsForPlugins(), ids, uninstalled)
 	if err != nil || body == nil {
 		return nil, err
 	}
