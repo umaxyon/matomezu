@@ -46,10 +46,11 @@ export const RELEASE_NOTE_WRITE = kit.defineAction({
           { type: RELEASE_NOTES_TYPE, title: say(kit.message("Release notes")) },
           ctx,
         )
-        return made === CANNOT_WRITE ? CANNOT_WRITE : { book: made.book, result: {} }
+        return "declined" in made ? made : { book: made.book, result: {} }
       },
     )
     if (done === CANNOT_WRITE) return null
+    if ("declined" in done) return done
     const releaseNote =
       args.text === "" ? { state: "pending" as const } : { state: "written" as const, text: args.text }
     return {

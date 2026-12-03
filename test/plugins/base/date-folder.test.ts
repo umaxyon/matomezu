@@ -82,6 +82,11 @@ test("page-create は、フォルダを言えばそこに入れ、入れた先�
     reason: "bad-args",
   })
   expect(refusal(libraryWith([]), "page-create", { type: DRAWING })).toEqual({ ok: false, reason: "refused" })
+  // 日付フォルダに作るページを page-add が断れば、そのわけを返す
+  expect(refusal(withDocuments(), "page-create", { type: DRAWING, settings: { c: 1 } })).toMatchObject({
+    ok: false,
+    detail: `settings.c is not a setting of ${DRAWING} pages`,
+  })
 })
 
 test("日付フォルダは名前で引く: 名前を変えた・よそへ動かした・ゴミ箱へ入れたフォルダには入れず、新しく作る", () => {

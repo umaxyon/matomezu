@@ -2,6 +2,7 @@
 
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
+import type { Declined } from "../../../core/def/action"
 import { GROW_CHOICES, ORIENTATIONS } from "../../../core/def/paper"
 import type { ItemPage } from "../../../core/placed"
 import { withPageSettings } from "../book-look/page-settings"
@@ -9,6 +10,7 @@ import { settingsArgs, tidyPage } from "../book-settings"
 import { kit } from "../kit"
 import { growsValue, withGrows } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
+import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
 import { fieldsArgs, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
 import { canChoose, typePaperChoices } from "./pages"
@@ -44,26 +46,28 @@ export const PAGE_UPDATE = kit.defineAction({
   permissionScope: "page",
   run: (found, args, ctx) => {
     const written = writeFields(ctx.catalog, found, args.fields, "update", contentIdMaker(found, ctx.newId))
-    if (!written) return null
+    if ("declined" in written) return written
     const papered = withPaper(ctx.catalog, written.page, args)
-    if (!papered) return null
+    if ("declined" in papered) return papered
     const page = { ...papered, ...(args.title === undefined ? {} : { title: args.title }) }
     const result = written.result === undefined ? {} : { fields: written.result }
     const set = args.settings === undefined ? page : withPageSettings(ctx.catalog, page, args.settings)
-    if (!set) return null
+    if ("declined" in set) return set
     const next = args.settings === undefined ? page : tidyPage(ctx.catalog, set)
-    if (pageProblem(ctx.catalog, next)) return null
+    const problem = pageProblem(ctx.catalog, next)
+    if (problem) return problemDeclined(ctx.catalog, problem)
     return { next, result }
   },
 })
 
-// ページ page の紙・向き・可変ページかを args のとおりにしたもの（どれも渡さなければ page のまま）。選べない紙・向き・増やす向き、可変ページを作れないタイプなら null
-function withPaper(catalog: CoreCatalog, page: ItemPage, args: z.infer<typeof ARGS>): ItemPage | null {
+// ページ page の紙・向き・可変ページかを args のとおりにしたもの（どれも渡さなければ page のまま）。選べない紙・向き・増やす向き、可変ページを作れないタイプなら、どれかを添えた断り
+function withPaper(catalog: CoreCatalog, page: ItemPage, args: z.infer<typeof ARGS>): ItemPage | Declined {
   if (args.paper === undefined && args.orientation === undefined && args.grows === undefined) return page
   const choice = { paper: args.paper ?? page.paper, orientation: args.orientation ?? page.orientation }
-  if (!canChoose(typePaperChoices(catalog, page.type), choice)) return null
+  const choices = typePaperChoices(catalog, page.type)
+  if (!canChoose(choices, choice)) return paperDeclined(choice, choices)
   const grows = args.grows === undefined ? page.grows : growsValue(catalog, page.type, args.grows)
-  if (grows === null) return null
+  if (grows === null) return growsDeclined(page.type, args.grows ?? false)
   // 中身のずらしと、形が紙に入るかの確かめは、ノーマライズステップ（variable-pages.ts）がする
   return withGrows({ ...page, ...choice }, grows)
 }

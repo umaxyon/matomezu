@@ -6,7 +6,7 @@
 import { z } from "zod"
 import { BY } from "../by"
 import { kit } from "../kit"
-import { inDoneLane, PROJECT } from "../project"
+import { inDoneLane, PROJECT, type Project, UNSORTED } from "../project"
 import { STORY, storyLabelIn } from "../story"
 import { leadOf } from "./current"
 import { storyTicketLabel, ticketLabel } from "./label"
@@ -57,7 +57,7 @@ export const TICKET = kit.defineSubject({
   shownToVisitors: true,
   title: "ticket",
   aiDescription:
-    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. story is the id of the story of the project the ticket belongs to (left out: no story; a story that is not there any more reads as no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) is left out of the list by default: the list says how many it left out. releaseNote is the ticket's line of the release notes of its project: ticket-complete makes it pending (not written yet), release-note-write writes it (written, with its text), and taking the ticket out of the done lane removes it; list the pending ones with where releaseNote pending (the index key releaseNote is pending or written).",
+    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. story is the id of the story of the project the ticket belongs to (left out: no story; a story that is not there any more reads as no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) is left out of the list by default: the list says how many it left out. A ticket's line in the list ends with the names of its lane (unsorted for no lane; the id for a lane named unsorted) and its tags. releaseNote is the ticket's line of the release notes of its project: ticket-complete makes it pending (not written yet), release-note-write writes it (written, with its text), and taking the ticket out of the done lane removes it; list the pending ones with where releaseNote pending (the index key releaseNote is pending or written).",
   record: TICKET_RECORD,
   // 先頭は属するプロジェクト（横断検索の当たりが開く先）。ストーリーはその次
   refers: t => [{ subject: PROJECT.id, id: t.project }, ...(t.story ? [{ subject: STORY.id, id: t.story }] : [])],
@@ -89,8 +89,9 @@ export const TICKET = kit.defineSubject({
   workClosedReads: [PROJECT.id],
   workClosed: (record, read) => ticketDone(record as TicketRecord, read.record),
   // 番号は、プロジェクトのプレフィクスを付けた見せ方（プロジェクトが読めなければプレフィクス無しの 4 桁）。ストーリーがあれば、その番号を頭に付ける
+  // 括弧の中はレーンとタグの名前（AI が id を読み比べずに済むように）
   aiBrief: (t, ctx) =>
-    `${storyTicketLabel(storyLabelOf(t, ctx.record), labelOf(t, ctx.record))} ${t.name} [${[t.lane, ...t.tags].join(", ")}]`,
+    `${storyTicketLabel(storyLabelOf(t, ctx.record), labelOf(t, ctx.record))} ${t.name} [${placeOf(t, ctx.record).join(", ")}]`,
   // 作業のレコードの名前: 短く呼ぶ名前は番号、名前はチケットの名前
   workRecordNameReads: [PROJECT.id],
   workRecordName: (record, read) => {
@@ -98,6 +99,16 @@ export const TICKET = kit.defineSubject({
     return { label: labelOf(t, read.record), name: t.name }
   },
 })
+
+// チケット t のレーンとタグの、AI に見せる名前（レーンが先。無いレーンと未分類は unsorted、名前が unsorted のレーンは id。無いタグは外し、プロジェクトのタグの順）。
+// プロジェクトが読めなければ id のまま
+function placeOf(t: TicketRecord, record: (subject: string, id: string) => unknown): string[] {
+  const project = record(PROJECT.id, t.project) as Project | "none"
+  if (project === "none") return [t.lane, ...t.tags]
+  const lane = project.lanes.find(l => l.kind === "lane" && l.id === t.lane)
+  const laneName = lane?.kind !== "lane" ? UNSORTED : lane.name === UNSORTED ? lane.id : lane.name
+  return [laneName, ...project.tags.filter(g => t.tags.includes(g.id)).map(g => g.name)]
+}
 
 // チケット t の番号の見せ方（プロジェクトのプレフィクスを付ける。record でプロジェクトが読めなければプレフィクス無し）
 function labelOf(t: { project: string; number: number }, record: (subject: string, id: string) => unknown): string {

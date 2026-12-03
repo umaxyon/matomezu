@@ -9,7 +9,15 @@ import { kit } from "../kit"
 import { type BackyardBookEdit, withBackyardBook } from "../library/backyard-book"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { MY_WORKDESK } from "../library/system-folders"
-import { CANNOT_WRITE, describeNewPage, NEW_PAGE_ARGS, type NewPageResult, PAGE_ADD } from "../pages/page-add"
+import {
+  CANNOT_WRITE,
+  describeNewPage,
+  NEW_PAGE_ARGS,
+  type NewPageResult,
+  type NotWritten,
+  PAGE_ADD,
+} from "../pages/page-add"
+import { delegatedDeclined } from "../utils/refusal"
 import { readerIn } from "./activity"
 import { workerBookOf, workerBookReadsOf } from "./worker-book"
 
@@ -34,36 +42,40 @@ export const WORKER_PAGE_ADD = kit.defineAction({
     const room = workroom ?? workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
     const { workKey, title } = workerBookOf(ctx.catalog, readerIn(ctx), room)
-    return withWorkerPage(library, workKey, title, page, ctx)
+    const done = withWorkerPage(library, workKey, title, page, ctx)
+    return done === CANNOT_WRITE ? null : done
   },
 })
 
-// 書庫 library の、workKey が workKey のワーカーブック（無ければ名前 title で同じ書き込みで作る）の最後に、ページ page を足す（page-add をアクションデリゲートで行う。足せなければ null）
+// 書庫 library の、workKey が workKey のワーカーブック（無ければ名前 title で同じ書き込みで作る）の最後に、ページ page を足す（page-add をアクションデリゲートで行う。
+// 足せなければ、page-add が断ったわけか CANNOT_WRITE）
 export function withWorkerPage(
   library: Library,
   workKey: WorkKey,
   title: string,
   page: z.output<typeof PAGE_ARGS>,
   ctx: RunContext,
-): { next: Library; result: NewPageResult & { book: string } } | null {
-  const done = editWorkerBook(library, workKey, title, ctx, book => {
+): { next: Library; result: NewPageResult & { book: string } } | NotWritten | typeof CANNOT_WRITE {
+  const done = editWorkerBook<NewPageResult>(library, workKey, title, ctx, book => {
     const added = ctx.delegate.perform(book, PAGE_ADD.id, page)
-    return added.ok ? { book: added.next, result: added.result as NewPageResult } : CANNOT_WRITE
+    if (added.ok) return { book: added.next, result: added.result as NewPageResult }
+    return { declined: delegatedDeclined(added, PAGE_ADD.id).declined }
   })
-  return done === CANNOT_WRITE ? null : { next: done.next, result: { book: done.book, ...done.result } }
+  if (done === CANNOT_WRITE || "declined" in done) return done
+  return { next: done.next, result: { book: done.book, ...done.result } }
 }
 
-// ワーカーブックを変える edit: ブック book を変えたブックと、アクションに返す結果（変えられなければ CANNOT_WRITE）
+// ワーカーブックを変える edit: ブック book を変えたブックと、アクションに返す結果（変えられなければ、わけか CANNOT_WRITE）
 export type WorkerBookEdit<R> = BackyardBookEdit<R>
 
 // 書庫 library の、ワークルーム room のワーカーブック（今の作業のブック。無ければ、そのブックの名前と workKey を付けて同じ書き込みで作る）を edit で変えた書庫と、
-// そのブックの id と edit の結果（edit が断る・作るブックが空なら CANNOT_WRITE）。読む物はアクションの readsSubjects に workerBookReadsOf を書く
+// そのブックの id と edit の結果（edit が断ればそのわけか CANNOT_WRITE。作るブックが空なら CANNOT_WRITE）。読む物はアクションの readsSubjects に workerBookReadsOf を書く
 export function withWorkerBook<R>(
   library: Library,
   room: string,
   ctx: ActionContext,
   edit: WorkerBookEdit<R>,
-): { next: Library; book: string; result: R } | typeof CANNOT_WRITE {
+): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE {
   const { workKey, title } = workerBookOf(ctx.catalog, readerIn(ctx), room)
   return editWorkerBook(library, workKey, title, ctx, edit)
 }
@@ -75,5 +87,5 @@ const editWorkerBook = <R>(
   title: string,
   ctx: ActionContext,
   edit: WorkerBookEdit<R>,
-): { next: Library; book: string; result: R } | typeof CANNOT_WRITE =>
+): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE =>
   withBackyardBook(library, TICKETS_HISTORY.id, workKey, title, ctx, edit)

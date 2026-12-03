@@ -14,6 +14,7 @@ import { NETWORK_PLUGIN } from "./network"
 import { DIR_PLUGIN } from "./page-types/dir"
 import { DRAWING_PLUGIN } from "./page-types/drawing"
 import { FLOWCHART_PLUGIN } from "./page-types/flowchart"
+import { HTML_PLUGIN } from "./page-types/html"
 import { IMAGE_PLUGIN } from "./page-types/image"
 import { MARKDOWN_PLUGIN } from "./page-types/markdown"
 import { QUESTION_PLUGIN } from "./page-types/question"
@@ -40,6 +41,7 @@ export const BUILTIN = [
   TREE_PLUGIN,
   DIR_PLUGIN,
   MARKDOWN_PLUGIN,
+  HTML_PLUGIN,
   QUESTION_PLUGIN,
   SLIDE_PAGE_PLUGIN,
   IMAGE_PLUGIN,

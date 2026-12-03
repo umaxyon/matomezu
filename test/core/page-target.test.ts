@@ -200,7 +200,7 @@ test("使えるかは宛先のページのタイプで決まり、ロックは�
   // ブックのロック
   expect(act({ ...book, locked: true }, "p1", ADD, {})).toEqual({ ok: false, reason: "denied", permission: LOCK })
   // 引数が形に合わなければ bad-args（認可ステップが止めるなら、そちらが先）
-  expect(act(book, "p1", RETITLE, { item: 1 })).toEqual({ ok: false, reason: "bad-args" })
+  expect(act(book, "p1", RETITLE, { item: 1 })).toMatchObject({ ok: false, reason: "bad-args" })
   expect(act(book, "p2", RETITLE, { item: 1 })).toEqual({ ok: false, reason: "denied", permission: LOCK })
 })
 

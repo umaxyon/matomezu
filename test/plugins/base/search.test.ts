@@ -2,7 +2,13 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
 import { findAll, replaceAll, replaceOne, type SearchQuery } from "../../../web/src/plugins/base/search/find"
-import { changedSearch, replaceOneStep, searchCount, stepHit } from "../../../web/src/plugins/base/search/search"
+import {
+  changedSearch,
+  replaceAllArgs,
+  replaceOneStep,
+  searchCount,
+  stepHit,
+} from "../../../web/src/plugins/base/search/search"
 import type { SearchOpen } from "../../../web/src/plugins/base/search/state"
 import { MARKDOWN, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
@@ -135,4 +141,19 @@ test("1 つ置換のあとの次の当たりは、長さの違う置き換えで
   expect(grow.next).toEqual({ page: "p1", start: 3, end: 4 })
   const none = replaceOneStep(CORE_CATALOG, pagesOf(b), open("none", { query: q("cat"), scope: "page" }), "p1")
   expect(none).toEqual({ args: "none", next: { page: "p1", start: 0, end: 3 } })
+})
+
+test("置き換えを持たない検索のページ（edit の無い SearchableDef。HTML のページ）は、1 つ置換で替えずに次の当たりへ進み、全部置換でも替えない", () => {
+  const html = testPage("@matomezu/html:html", "h1", { title: "h1", orientation: "portrait", html: "<p>cat cat</p>" })
+  const b = testBook("b", "b", [html, page("p2", "cat")])
+  const step = replaceOneStep(
+    CORE_CATALOG,
+    pagesOf(b),
+    open({ page: "h1", start: 0, end: 3 }, { query: q("cat"), replacement: "x" }),
+    "h1",
+  )
+  expect(step).toEqual({ args: "none", next: { page: "h1", start: 4, end: 7 } })
+  expect(replaceAllArgs(CORE_CATALOG, html, q("cat"), "x")).toBe("none")
+  // 置き換えるページは替える
+  expect(replaceAllArgs(CORE_CATALOG, pagesOf(b)[1]!, q("cat"), "x")).not.toBe("none")
 })

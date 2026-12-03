@@ -77,6 +77,7 @@ export const pluginRoot = (rel: string) => {
 export const LIBRARY_READERS: Record<string, readonly string[]> = {
   "plugins/base/markdown/parse.ts": ["mdast", "mdast-util-from-markdown", "mdast-util-gfm", "micromark-extension-gfm"],
   "plugins/base/code-highlight/highlight.ts": ["hast", "refractor", "refractor/zig"],
+  "plugins/base/html/parse.ts": ["parse5"],
 }
 export const baseAllowed = (rel: string) => (t: string) =>
   (isView(rel) ? t === "ui" || ALLOWED.ui!(t) : t === "core" || t === "store" || t === "zod") ||

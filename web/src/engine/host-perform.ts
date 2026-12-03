@@ -23,6 +23,7 @@ import { type Counters, type RecordChange, restoreCounters, restoreRecords } fro
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
 import type { Assembled } from "../store/plugin"
+import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
 import { hostAnnotations, hostSource, withKeys } from "./records"
 import { type RowChange, rowChanges } from "./wire"
@@ -117,9 +118,20 @@ const AI_REFUSALS: Record<Exclude<PerformedIn, { ok: true }>["reason"], string> 
   "needs-rows": "matomezu could not read what the action changes; try again",
 }
 
-// 断りに、AI への説明を添える
-function refusal(catalog: CoreCatalog, done: Exclude<PerformedIn, { ok: true }>): Extract<Output, { ok: false }> {
+// 断りに、AI への説明を添える（action は断られたアクションの id）
+function refusal(
+  catalog: CoreCatalog,
+  done: Exclude<PerformedIn, { ok: true }>,
+  action: string | undefined,
+): Extract<Output, { ok: false }> {
   if (done.reason === "needs-rows") return { ok: false, reason: done.reason, needs: done.books }
+  const def = action === undefined ? undefined : catalog.actions.get(action)
+  if (done.reason === "bad-args" && def)
+    return {
+      ok: false,
+      reason: done.reason,
+      detail: badArgsText(aiSchema(def.describeArgs?.(catalog) ?? def.args), done.issues),
+    }
   if ("permission" in done)
     return {
       ...done,
@@ -212,7 +224,9 @@ export function perform(of: Assembled, input: Input): Output {
   )
   if (!done.ok)
     return {
-      ...(done.reason === "being-edited" ? { ok: false, reason: done.reason } : refusal(catalog, done)),
+      ...(done.reason === "being-edited"
+        ? { ok: false, reason: done.reason }
+        : refusal(catalog, done, input.actions[done.at]?.action)),
       at: done.at,
     }
   // 変わったブック（組み直した値）と、無くなったブック

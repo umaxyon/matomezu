@@ -234,11 +234,11 @@ describe("アクションを行う", () => {
   })
 
   test("名前が空のページとブックは断る", () => {
-    expect(perform(book, "@matomezu/base:page-add", { type: DRAWING, title: "  " }, ctx)).toEqual({
+    expect(perform(book, "@matomezu/base:page-add", { type: DRAWING, title: "  " }, ctx)).toMatchObject({
       ok: false,
       reason: "bad-args",
     })
-    expect(perform(library, "@matomezu/base:book-create", { into: HOME_ID, title: "" }, ctx)).toEqual({
+    expect(perform(library, "@matomezu/base:book-create", { into: HOME_ID, title: "" }, ctx)).toMatchObject({
       ok: false,
       reason: "bad-args",
     })
@@ -344,6 +344,7 @@ describe("機能台帳ごとに別の世界", () => {
     expect(perform(book, "@matomezu/base:page-add", { type: "notes" }, ctxOf(CORE_CATALOG))).toEqual({
       ok: false,
       reason: "refused",
+      detail: "type: there is no page type notes (pageTypes in actions)",
     })
   })
 })

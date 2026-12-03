@@ -33,6 +33,7 @@ test("コントロールセンターへ行き、書庫で開いているブッ�
   await expect(center(page)).toBeHidden()
   await splitWith(page, "画面の構成")
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(2)
+  await expect(page.getByRole("tablist").nth(1)).toHaveAttribute("aria-label", "画面の構成")
   await pickFromMenu(page, "コントロールセンター")
   await expect(center(page)).toBeVisible()
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(0)

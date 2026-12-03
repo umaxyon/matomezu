@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -194,32 +193,6 @@ func describe(schema map[string]any) string {
 		return "an integer"
 	}
 	return "a value"
-}
-
-// schemaText は、誤りの文に添える inputSchema（description を外した JSON）
-func schemaText(schema map[string]any) string {
-	b, _ := json.Marshal(withoutDescriptions(schema))
-	return string(b)
-}
-
-func withoutDescriptions(v any) any {
-	switch value := v.(type) {
-	case map[string]any:
-		out := map[string]any{}
-		for k, x := range value {
-			if k != "description" {
-				out[k] = withoutDescriptions(x)
-			}
-		}
-		return out
-	case []any:
-		out := make([]any, len(value))
-		for i, x := range value {
-			out[i] = withoutDescriptions(x)
-		}
-		return out
-	}
-	return v
 }
 
 // strs は、スキーマの文字列の並び（required・enum）を読む
