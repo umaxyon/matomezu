@@ -112,7 +112,7 @@ const systemFolderRowOf = (ctx: ScreenCommandContext, args: unknown): string | u
 
 export const LIBRARY_SYSTEM_FOLDER_OPEN = kit.defineScreenCommand({
   id: "library-system-folder-open",
-  title: "Open the folder in the library",
+  title: "Open a system folder in the library",
   run: (ctx, a, args: z.infer<typeof systemFolderArgs>) => {
     const folder = systemFolderRowOf(ctx, args)
     if (folder !== undefined) openLibraryAt(ctx, a, folder)
