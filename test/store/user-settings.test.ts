@@ -18,6 +18,7 @@ import {
   participantLapsesAt,
   skinOf,
   userSetting,
+  type WakeReach,
 } from "../../web/src/core/settings"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { PAIRED_HOST } from "../../web/src/plugins/network"
@@ -150,9 +151,9 @@ test("参加者が生きているとする長さは、role が participant-alive
   expect(participantAliveMs(CORE_CATALOG, { "@matomezu/base:participant-alive": "7" })).toBe(60 * 60_000)
 })
 
-test("参加者が生きているかは、起こす知らせを渡せる matomezu watch がつながっているか、最後に呼ばれた時刻から有効時間の設定以内。呼ばれていない・読めない時刻・形に合わない設定は既定の 60 分で決まる", () => {
+test("参加者が生きているかは、起こす知らせを渡せる matomezu watch がつながっているか、最後に呼ばれた時刻から有効時間の設定以内。通り道が切れて戻らない（lost）・会話が終わった（ended）なら時刻を見ずに生きていない。呼ばれていない・読めない時刻・形に合わない設定は既定の 60 分で決まる", () => {
   const now = Date.parse("2026-11-08T10:00:00.000Z")
-  const alive = (calledAt: string | undefined, settings = {}, wake: "reaches" | "none" = "none") =>
+  const alive = (calledAt: string | undefined, settings = {}, wake: WakeReach = "none") =>
     isParticipantAlive(CORE_CATALOG, settings, { calledAt, wake }, now)
   expect(alive(undefined)).toBe(false)
   expect(alive("not a time")).toBe(false)
@@ -162,6 +163,8 @@ test("参加者が生きているかは、起こす知らせを渡せる matomez
   expect(alive("2026-11-08T09:30:00.000Z", { "@matomezu/base:participant-alive": "7" })).toBe(true)
   expect(alive("2026-11-08T08:30:00.000Z", {}, "reaches")).toBe(true)
   expect(alive(undefined, {}, "reaches")).toBe(true)
+  expect(alive("2026-11-08T09:59:00.000Z", {}, "lost")).toBe(false)
+  expect(alive("2026-11-08T09:59:00.000Z", {}, "ended")).toBe(false)
   expect(participantLapsesAt(CORE_CATALOG, {}, "2026-11-08T09:30:00.000Z")).toBe(Date.parse("2026-11-08T10:30:00.000Z"))
   expect(participantLapsesAt(CORE_CATALOG, {}, undefined)).toBeUndefined()
 })

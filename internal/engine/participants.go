@@ -41,7 +41,7 @@ func (e *Engine) JoinedText(settings json.RawMessage, workroom string) (text str
 }
 
 // ParticipantAlive は、参加者が時点 now で生きているか（最後に呼ばれた時刻 calledAt は RFC 3339 の文字。空なら呼ばれていない。
-// wake は、起こす知らせを渡せる matomezu watch がつながっているか（WakeReaches・WakeNone）。利用者の設定 settings の参加の有効時間で決まる）
+// wake は、起こす知らせを渡せる matomezu watch がつながっているか（WakeReaches・WakeNone・WakeLost・WakeEnded）。利用者の設定 settings の参加の有効時間で決まる）
 func (e *Engine) ParticipantAlive(settings json.RawMessage, calledAt, wake string, now time.Time) (alive bool, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
@@ -63,10 +63,12 @@ func (e *Engine) ParticipantLapsesAt(settings json.RawMessage, calledAt string) 
 	return time.UnixMilli(int64(ms)), true, nil
 }
 
-// 起こす知らせを渡せる matomezu watch がつながっているか（core/settings.ts の WAKE_REACH）
+// 起こす知らせを渡せる matomezu watch がつながっているか（core/settings.ts の WAKE_REACH）。lost と ended は、時刻を見ずに生きていない
 const (
 	WakeReaches = "reaches"
 	WakeNone    = "none"
+	WakeLost    = "lost"  // つながっていた通り道が切れて、戻らないまま猶予が過ぎた（そのあと呼ばれていない）
+	WakeEnded   = "ended" // セッションと同じだけ生きると名乗ったプロセスが終わった（会話が終わった。もう戻らない）
 )
 
 // WorkTitle は、ワークルーム（id と名前 name）に参加している AI のセッションに書く名前。利用者の設定 settings が書き換えを止めていれば、書かない（ok が false）。

@@ -234,7 +234,7 @@ func (h *Hub) roomsNow(at time.Time) (roomList, error) {
 		if p == "" {
 			continue
 		}
-		called, wake := h.participantNotes[p].Called, h.wakeReachLocked(p)
+		called, wake := h.participantNotes[p].Called, h.wakeStateLocked(p, at)
 		alive, err := h.engine.ParticipantAlive(settings, called, wake, at)
 		if err != nil {
 			return roomList{}, err
@@ -242,7 +242,7 @@ func (h *Hub) roomsNow(at time.Time) (roomList, error) {
 		st := roomState{activity[r.ID], roomLapsed}
 		if alive {
 			st.alive = roomAlive
-			if wake != engine.WakeReaches {
+			if wake == engine.WakeNone { // 時刻で生きているときだけ、切れ目を待つ
 				lapses, ok, err := h.engine.ParticipantLapsesAt(settings, called)
 				if err != nil {
 					return roomList{}, err
