@@ -1,25 +1,45 @@
-// 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: ステージの道具が鳥の間だけ、ステージの中で押したのを、中の物より先に（capture で）受ける。
+// 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: 開いた所（ステージか、道具を使うスクリーン）の道具が鳥の間だけ、その中で押したのを、中の物より先に（capture で）受ける。
 // 中の物は押されず（選ぶ・動かす・書く・範囲で囲むのどれもしない）、押して離した物か、その外側で一番近い、アンカーの付いた物 1 つのそばに AI に伝えるスタンドを出す。
 // 押したまま少し動かすと（物の上からでもよい）、四角で囲み、全部入ったアンカーの付いた物（入れ子なら一番外の物だけ）に付けるスタンドを出す。囲んでいる間は、入る物に枠を重ねる。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
-// 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。
+// 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。アンカーの付いた物そのものをキーで押したとき（キーから起きた click）も、その物のそばに出す。
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・道具のアイコンを出すのは、いつもどおり）。何も描かない。
-// ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）
+// ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）。
+// レコードを名指したアンカーの付いた物なら、伝言はそのレコードに付ける。四角で囲んだ物にレコードを名指した物があれば、それが 1 つのレコードのときだけ、その物に付ける
+// （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
 import { useEffect, useRef, useState } from "react"
-import { NO_STAGE } from "../../../core/stage"
+import { openedAt } from "../../../store/dialogs"
+import { toolAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
-import { useStage } from "../../../ui/view-hooks"
-import { AnchorFrame, anchorOf, anchorsInBox, inAnchorText, type ScreenBox, useSpanOfRange } from "../stand/anchors"
+import { useActor, useCatalog, useControlCenter, useMatomezuState } from "../../../ui/store-context"
+import {
+  AnchorFrame,
+  anchorOf,
+  anchorsInBox,
+  inAnchorText,
+  isAnchored,
+  type ScreenBox,
+  useAnchorRecordOf,
+  useAnchorsPlace,
+  useSpanOfRange,
+} from "../stand/anchors"
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf, onStageIframes } from "../utils/iframes"
-import { BIRD_TOOL, TELL_AI } from "."
+import { BIRD_TOOL, TELL_AI, tellArgOf } from "."
 import styles from "./BirdToolLayer.module.css"
 
 export function BirdToolLayer() {
-  const stage = useStage()
-  return stage !== NO_STAGE && stage.tool === BIRD_TOOL.id ? <Catcher /> : null
+  const place = useAnchorsPlace()
+  const catalog = useCatalog().core
+  const controlCenter = useControlCenter()
+  const actor = useActor()
+  const tool = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, openedAt(place), actor) : null))
+  return tool === BIRD_TOOL.id ? <Catcher /> : null
 }
+
+// 鳥の道具が押すのを受ける所（ステージのビューか、スクリーン）
+const VIEW = "[data-stage], [data-screen]"
 
 // 鳥の道具が受けない所（スタンドのレイヤーの中）
 const STAND_LAYER = "[data-stand-layer]"
@@ -50,6 +70,8 @@ const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): Screen
 
 function Catcher() {
   const tell = useCommand(TELL_AI.id)
+  const recordOf = useRef(useAnchorRecordOf())
+  recordOf.current = useAnchorRecordOf()
   const [hovered, setHovered] = useState<string | undefined>(undefined)
   const [boxed, setBoxed] = useState<{ box: ScreenBox; ids: readonly string[] } | undefined>(undefined)
   const marker = useRef<HTMLSpanElement>(null)
@@ -58,13 +80,19 @@ function Catcher() {
   const spanOf = useRef(useSpanOfRange())
   spanOf.current = useSpanOfRange()
   useEffect(() => {
-    const view = marker.current?.closest("[data-stage]")
+    const view = marker.current?.closest(VIEW)
     const held = styles.held
     if (!view || !held) return
     // 字のアンカーの中で押し始めた物（離すまで。字のアンカーの外で離しても、選んだ字を読む）
     let selecting: { anchor: string | null; doc: Document } | null = null
     // 字のアンカーの外で押し始めた所と物（離すまで）と、四角で囲んでいるか
     let pressing: { x: number; y: number; anchor: string | null; box: ScreenBox | null } | null = null
+    // 物 ids のそばに出す（1 つなら、レコードを名指した物でなければ id のまま渡す）
+    const tellAt = (ids: readonly string[]) => {
+      const arg = tellArgOf(ids, recordOf.current)
+      if (arg === null || !press.current.enabled) return
+      press.current.run(Array.isArray(arg) && arg.length === 1 ? (arg[0] as string) : arg)
+    }
     const onDrag = (e: PointerEvent) => {
       if (!pressing) return
       const far = Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > DRAG_FROM
@@ -78,11 +106,11 @@ function Catcher() {
       setBoxed(undefined)
       if (!was || !press.current.enabled) return
       if (!was.box) {
-        if (was.anchor !== null) press.current.run(was.anchor)
+        if (was.anchor !== null) tellAt([was.anchor])
         return
       }
       const ids = anchorsInBox(view, was.box)
-      if (ids.length > 0) press.current.run(ids)
+      if (ids.length > 0) tellAt(ids)
     }
     const onCancel = () => {
       pressing = null
@@ -105,6 +133,12 @@ function Catcher() {
       const anchor = pressedAnchor(e.target)
       if (anchor === undefined) return
       e.stopPropagation()
+      // アンカーの付いた物そのものに起きた、キーからの click（押していないので detail が 0。ボタンのように押せる物が Space で起こす）は、
+      // 押して離したのと同じに、その物のそばに出す（中のボタンなどがキーで起こした click は受けない）
+      if (e.type === "click" && (e as MouseEvent).detail === 0) {
+        if (anchor !== null && isAnchored(elementOf(e.target))) tellAt([anchor])
+        return
+      }
       const el = elementOf(e.target)
       if (el && inAnchorText(el)) {
         if (e.type === "pointerdown") selecting = { anchor, doc: el.ownerDocument }
@@ -122,8 +156,8 @@ function Catcher() {
       const range = selection && !selection.isCollapsed ? selection.getRangeAt(0) : null
       const span = range ? spanOf.current(range) : null
       if (span) selection?.removeAllRanges()
-      const at = span ?? anchor
-      if (at !== null && press.current.enabled) press.current.run(at)
+      if (span && press.current.enabled) press.current.run(span)
+      else if (!span && anchor !== null) tellAt([anchor])
     }
     const onMenu = (e: Event) => {
       if (!pressedAnchor(e.target)) return

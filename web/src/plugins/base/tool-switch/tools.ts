@@ -22,7 +22,7 @@ export const keepsPan = (catalog: CoreCatalog, tool: string): boolean =>
 export const panningTool = (catalog: CoreCatalog, set: string): ToolId | null =>
   toolsIn(catalog, set).find(id => toolDef(catalog, id).pans === true) ?? null
 
-export const SELECT_TOOL = kit.defineTool({ id: "select", title: "Select tool", places: true })
+export const SELECT_TOOL = kit.defineTool({ id: "select", title: "Select tool" })
 export const HAND_TOOL = kit.defineTool({ id: "hand", title: "Hand tool", pans: true })
 
 // ステージ id の道具の組の、行う者 actor が使えない道具（回す順）

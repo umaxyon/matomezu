@@ -287,6 +287,7 @@ export {
   NO_CARET,
   NO_SPAN,
   NOT_AWAY,
+  NOT_IN_BOX,
   type Revealable,
   Stand,
   type StandAway,
@@ -560,6 +561,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>
     "@matomezu/base:book-layers": Record<string, never>
+    "@matomezu/base:screen-layers": Record<string, never> // 道具を使うスクリーンの中身に重ねるレイヤー
     "@matomezu/base:sheet-layers": PrintSheetProps // 印刷区画 1 つの中のレイヤー
     "@matomezu/base:stage-bottom": Record<string, never>
     "@matomezu/base:stage-bottom-left": Record<string, never>

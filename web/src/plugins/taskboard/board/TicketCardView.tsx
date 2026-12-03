@@ -1,16 +1,16 @@
 // チケットのチケットカード（レーンの中の 1 枚）: 番号（プレフィクス＋番号。ストーリーがあればその番号と # を頭に付ける）・名前・タグのバッヂ・優先度の印と右下のチケットボリュームの分銅（プロジェクトの cardShows が出すときだけ。見積もっていないチケットボリュームは出さない）・右上に担当の鳥。
 // 大きさ（チケットサイズ）で形が変わる: large は名前とタグを折り返し（タグは 3 行まで）、medium は名前を 1 行で … で切りタグも 1 行、small は番号と名前の 1 行だけ（… で切る）。
 // タグはプロジェクトの順で、入らない分は「+N」
-// 押すとチケットスクリーンを開く（上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
-// チケットカードには data-card（チケットの id）を付ける
+// 押す（クリック・Space）か Enter でチケットスクリーンを開く（鳥の道具の間は、押すとスタンドを出し、Enter は開く。上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
+// チケットカードには data-card（チケットの id）と、そのチケットのアンカー（チケットの id）を付ける
 import { memo } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useContextMenu, useMessages, usePluginState } from "../../../plugin-api/ui"
-import { EmojiText, OneLineText } from "../../base/ui"
+import { EmojiText, OneLineText, useAnchorRef } from "../../base/ui"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { kit } from "../kit"
 import type { CardShows, CardSize } from "../project"
-import type { Ticket } from "../ticket"
+import { TICKET, type Ticket } from "../ticket"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
 import { CARD_VISIT, TICKET_CONTEXT } from "."
 import { AssigneeStack } from "./AssigneeStack"
@@ -46,6 +46,7 @@ export const TicketCardView = memo(function TicketCardView({
   assignees: readonly WorkroomRecord[]
 }) {
   const opener = useOpenTicket()
+  const anchor = useAnchorRef()
   const openMenu = useContextMenu(TICKET_CONTEXT)
   const working = useWorkingOn(ticket)
   const visit = usePluginState(kit, CARD_VISIT)
@@ -55,6 +56,7 @@ export const TicketCardView = memo(function TicketCardView({
   return (
     // biome-ignore lint/a11y/useSemanticElements: 中に担当の鳥など押せる物を持つので、button にはできない
     <div
+      ref={anchor(ticket.id, { subject: TICKET.id, id: ticket.id })}
       className={styles.card}
       data-card={ticket.id}
       data-size={size}
@@ -66,9 +68,14 @@ export const TicketCardView = memo(function TicketCardView({
       onClick={show}
       onContextMenu={e => openMenu(e, { ticket: ticket.id })}
       onKeyDown={e => {
-        if (e.key === "Enter" || e.key === " ") {
+        if (e.target !== e.currentTarget) return
+        // Enter はいつもチケットスクリーンを開く。Space は押す（click を起こすので、鳥の道具の間は鳥の道具のレイヤーが受けてスタンドを出す）
+        if (e.key === "Enter") {
           e.preventDefault()
           show()
+        } else if (e.key === " ") {
+          e.preventDefault()
+          e.currentTarget.click()
         }
       }}
     >

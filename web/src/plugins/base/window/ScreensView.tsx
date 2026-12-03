@@ -26,6 +26,7 @@ import { ScreenSlidingContext } from "./screen-sliding"
 import { SLIDE_MS } from "./slide"
 import { SCREEN_FOOTER } from "./slots"
 import { SCREEN_FLASH, SPLIT_ROWS } from "./split"
+import { useToolScreenAround } from "./ToolScreenLayers"
 import { splitIn, useTallEnough, wideIn } from "./useScreenSplit"
 
 const NO_ROWS: readonly string[] = []
@@ -471,6 +472,7 @@ function PlainScreenView({
   })
   const at = row ?? out
   const goal = !closed && out === null
+  const around = useToolScreenAround(screen, closed)
   const [entered, setEntered] = useState(closed ? true : !slides)
   // 縮むのを待つのは、滑り込む 1 回だけ（入ったあとの位置の変わりは待たない）
   const [waits, setWaits] = useState(late && slides)
@@ -511,7 +513,7 @@ function PlainScreenView({
       onTransitionEnd={slidOut}
       onTransitionCancel={slidOut}
     >
-      <ScreenView screen={screen} {...(closed ? { closed } : {})} />
+      <ScreenView screen={screen} {...(closed ? { closed } : {})} {...(around ? { around } : {})} />
       {flash > 0 ? <span key={flash} className={styles.flash} aria-hidden="true" /> : null}
     </div>
   )

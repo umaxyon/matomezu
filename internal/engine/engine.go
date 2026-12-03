@@ -110,6 +110,7 @@ type Engine struct {
 	live          func(string, string, string, string) string
 	sentTo        func(string, string) string
 	forAI         func(string) string
+	forAIRecords  func(string) string
 	briefs        func(string) string
 	placed        func(string) string
 	aiPage        func(string, string, string) string
@@ -183,6 +184,28 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、レコード 1 件のアノテーションを引く口（並びの JSON。無ければ、行っていない間と口を渡されていないときも、空の文字）
+	if err := vm.Set("matomezuHostRecordAnnotations", func(subject, id string) string {
+		if e.source == nil {
+			return ""
+		}
+		return string(e.source.RecordAnnotations(subject, id))
+	}); err != nil {
+		return nil, err
+	}
+	// engine.js が行っている間に、アノテーションの有るレコードの全部を引く口（{subject, id, annotations} の並びの JSON。行っていない間と、口を渡されていないときは、空の並び）
+	if err := vm.Set("matomezuHostAllRecordAnnotations", func() string {
+		if e.source == nil {
+			return "[]"
+		}
+		b, err := json.Marshal(e.source.AllRecordAnnotations())
+		if err != nil {
+			return "[]"
+		}
+		return string(b)
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js の関数を Go の関数として受け取る（JS の名前 → 受け先）
 	for _, f := range []struct {
 		name string
@@ -206,6 +229,7 @@ func New() (*Engine, error) {
 		{"matomezuAnnotationsWithout", &e.without},
 		{"matomezuSettingsWithPluginsOff", &e.pluginsOff},
 		{"matomezuAiAnnotations", &e.forAI},
+		{"matomezuAiRecordAnnotations", &e.forAIRecords},
 		{"matomezuAiBriefs", &e.briefs},
 		{"matomezuAiPlaced", &e.placed},
 		{"matomezuAiPage", &e.aiPage},

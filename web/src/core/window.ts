@@ -5,6 +5,8 @@
 // ステージの番号は窓で一意に振る（issued。どのスクリーンのステージでも、閉じたステージの番号も使い回さない）。
 // 操作はデータを書き換えず、新しい値を返す（変わらなければ同じものを使い回す）
 
+import type { Actor } from "./actor"
+import type { ToolId } from "./catalog"
 import type { CoreCatalog } from "./core-catalog"
 import { arrangementValueOf, NO_ARRANGEMENT_VALUE } from "./def/screen-arrangement"
 import { fail } from "./errors"
@@ -21,7 +23,18 @@ import {
   openOutsidePage,
   type Stage,
 } from "./stage"
-import { emptied, focus, followLibrary, mapStage, NO_STAGES_LEFT, newWorkspace, type Workspace } from "./workspace"
+import type { Tools, ToolWorld } from "./tools"
+import {
+  emptied,
+  focus,
+  followLibrary,
+  mapStage,
+  NO_STAGES_LEFT,
+  newWorkspace,
+  toolOf,
+  toolsOf,
+  type Workspace,
+} from "./workspace"
 
 // 開いているスクリーン 1 枚
 export interface OpenedScreen {
@@ -29,6 +42,7 @@ export interface OpenedScreen {
   def: string // スクリーンの定義の id
   props: unknown // 開くときに渡された値（定義の props の形）
   stages?: Workspace // ステージを並べるスクリーンの中（ステージの並び）
+  tools?: Tools // 道具の組ごとの今の道具（core/tools.ts。無ければ、どの組もまだ替えていない）
 }
 
 // ステージを並べるスクリーン（ブックスクリーン）
@@ -141,12 +155,35 @@ export function mapScreen(win: WindowState, change: (ws: Workspace) => Workspace
 
 // ステージ stage を並べているブックスクリーンに操作をかける（そのステージが無ければ・変わらなければ同じ窓を返す）
 export function mapScreenOfStage(win: WindowState, stage: string, change: (ws: Workspace) => Workspace): WindowState {
+  return mapBookScreenOfStage(win, stage, s => {
+    const next = change(s.stages)
+    return next === s.stages ? s : { ...s, stages: next }
+  })
+}
+
+// ステージ stage を並べているブックスクリーン（今の道具も）を change で変えた窓（そのステージが無ければ、そのまま）
+export function mapBookScreenOfStage(
+  win: WindowState,
+  stage: string,
+  change: (screen: BookScreen) => BookScreen,
+): WindowState {
   const was = screenOfStage(win, stage)
   if (!was) return win
-  const next = change(was.stages)
-  return next === was.stages
-    ? win
-    : { ...win, screens: win.screens.map(s => (s.id === was.id ? { ...s, stages: next } : s)) }
+  const next = change(was)
+  return next === was ? win : { ...win, screens: win.screens.map(s => (s.id === was.id ? next : s)) }
+}
+
+// ステージ stage の今の道具（workspace の toolOf。そのステージを並べているスクリーンの今の道具で引く。無いステージは null）
+export function stageToolOf(
+  catalog: CoreCatalog,
+  win: Pick<WindowState, "screens">,
+  stage: string,
+  from: ToolWorld,
+  actor: Actor,
+): ToolId | null {
+  const screen = screenOfStage(win, stage)
+  const found = screen?.stages.stages.find(s => s.id === stage)
+  return screen && found ? toolOf(catalog, toolsOf(screen), found, from, actor) : null
 }
 
 // 全部のブックスクリーンに操作をかける（ブックが変わったときなど、後ろのブックスクリーンも合わせる）。変わらなければ同じ窓を返す
@@ -191,7 +228,7 @@ export function followLibraryIn(
   })
   for (const s of win.screens) {
     if (!s.stages) continue
-    const ws = followLibrary(catalog, s.stages, now, records, before)
+    const ws = followLibrary(catalog, s.stages, toolsOf(s), now, records, before)
     if (ws === s.stages) continue
     if (ws !== NO_STAGES_LEFT) next = put(s.id, ws)
     else {

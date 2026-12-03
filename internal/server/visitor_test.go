@@ -482,3 +482,45 @@ func TestAVisitorSeesOnlyTheAnnotationsShownToVisitors(t *testing.T) {
 		t.Errorf("a visitor window got %s %s", e.name, e.data)
 	}
 }
+
+// レコードのアノテーションは、ビジターの窓には、見せる種類のレコードの、見せる種類の物だけを渡す（知らせでは、見せる物が無くなったレコードも空の並びで残す）
+func TestAVisitorGetsTheRecordNotesItSees(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	shownKind, hiddenKind := "", ""
+	for id, k := range h.kinds {
+		if k.Visitor && shownKind == "" {
+			shownKind = id
+		} else if !k.Visitor && hiddenKind == "" {
+			hiddenKind = id
+		}
+	}
+	note := ""
+	for id, shown := range h.visitorNotes {
+		if shown {
+			note = id
+			break
+		}
+	}
+	if shownKind == "" || hiddenKind == "" || note == "" {
+		t.Fatalf("kinds %q %q, note %q: the test hides nothing", shownKind, hiddenKind, note)
+	}
+	list := func(kinds ...string) json.RawMessage {
+		rows := make([]string, len(kinds))
+		for i, k := range kinds {
+			rows[i] = `{"id":"a` + string(rune('0'+i)) + `","annotation":"` + k + `"}`
+		}
+		return json.RawMessage("[" + strings.Join(rows, ",") + "]")
+	}
+	got, _ := h.visitorRecordNotes([]engine.RecordAnnotations{
+		{Subject: shownKind, ID: "r1", Annotations: list(note, "x:hidden")},
+		{Subject: hiddenKind, ID: "r2", Annotations: list(note)},
+		{Subject: shownKind, ID: "r3", Annotations: list("x:hidden")},
+	}).([]engine.RecordAnnotations)
+	if len(got) != 2 || got[0].ID != "r1" || string(got[0].Annotations) != string(list(note)) ||
+		got[1].ID != "r3" || string(got[1].Annotations) != "[]" {
+		t.Fatalf("record notes for a visitor = %+v", got)
+	}
+}

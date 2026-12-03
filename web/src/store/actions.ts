@@ -180,8 +180,8 @@ export interface PlaceActions {
   endBackground(id: string): void // そのステージの背景編集モードを終える
   setPreviewArea(id: string, area: Size): void // 印刷プレビューで並べた広さ（プレゼンテーションが知らせる）
   setReferenceArea(id: string, area: Size | null): void // 開いた参照エントリを描いた広さ（描く側が知らせる。描く物が無ければ null）
-  // そのステージが使う道具の組の道具を替える（同じ組を使うステージが全部替わり、置こうとしていたアイテムは取り消す）
-  setTool(stage: string, tool: ToolId): void
+  // 開いた所 at（ステージか、ステージを並べないスクリーン）が使う道具の組の道具を替える（ステージなら、同じスクリーンで同じ組を使うステージが全部替わり、置こうとしていたアイテムは取り消す）
+  setTool(at: string, tool: ToolId): void
   // そのステージでアイテムを置こうとする（同じものなら取り消す）。props は置くときに渡す項目の値（無ければアイテムの既定）
   togglePlacing(stage: string, item: ItemId, props?: Readonly<Record<string, unknown>>): void
   stopPlacing(stage: string): void
