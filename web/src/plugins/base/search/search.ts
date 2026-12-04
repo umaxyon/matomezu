@@ -1,14 +1,18 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { pageType } from "../../../core/core-catalog"
 import type { Page } from "../../../core/schema/book"
+import { plainText, richEdits } from "../text/rich"
 import { findAll, replacedText, replaceOne, type SearchHit, type SearchQuery } from "./find"
 import type { SearchOpen, SearchSpot } from "./state"
 
 // 探す文字の切れ端: ページの中の、続けて探す文字の 1 まとまり（当たりは切れ端をまたがない）。piece はページの中で一意な名前で、
 // 置き換えたあとも同じ物を指すように、プレゼンテーションが形・行・節の id やフィールドの名前から作る
+// marks は文字の書き方: none はただの字、rich は base の本文の装飾（**太字**・{色:文字}）を含む字（探すのは記号を外した字で、
+// 当たりの位置も記号を外した字の中。替え方は base が本文の中の位置に戻して渡し、記号をまたぐ当たりは替えない）
 export interface SearchPiece {
   piece: string
   text: string
+  marks: "none" | "rich"
 }
 
 // 切れ端の文字の [start, end) を text に替える
@@ -42,12 +46,17 @@ const withEdits = (text: string, edits: readonly SearchEdit[]): string => {
   return out + text.slice(last)
 }
 
-// 切れ端 piece（文字 text）の替え方 edits
-const pieceEdits = (piece: string, text: string, edits: readonly SearchEdit[]): PieceEdits => ({
-  piece,
-  edits,
-  after: withEdits(text, edits),
-})
+// 切れ端 p の探す字（装飾を含む字なら、記号を外した字）
+const searchedText = (p: SearchPiece): string => (p.marks === "rich" ? plainText(p.text) : p.text)
+
+// 切れ端 p の、探す字の中の替え方 edits を、切れ端の字の中の替え方にした物（装飾の記号をまたぐなど、替えると見える字が替え方のとおりにならなければ none）
+function pieceEdits(p: SearchPiece, edits: readonly SearchEdit[]): PieceEdits | "none" {
+  if (p.marks === "none") return { piece: p.piece, edits, after: withEdits(p.text, edits) }
+  const mapped = richEdits(p.text, edits)
+  if (mapped === "none") return "none"
+  const after = withEdits(p.text, mapped)
+  return plainText(after) === withEdits(plainText(p.text), edits) ? { piece: p.piece, edits: mapped, after } : "none"
+}
 
 // プレゼンテーションのフィールド search の値（base が拡張ポイントに書き足す）: ページの探す文字の切れ端の並び（ページの中の順）と、切れ端を替えるアクション
 export interface SearchableDef {
@@ -90,8 +99,9 @@ export interface PageHits {
 function pageHits(searchable: SearchableDef, catalog: CoreCatalog, page: Page, query: SearchQuery) {
   const pieces = searchable.piecesOf(page, catalog)
   const hits: PieceHit[] = []
-  for (const { piece, text } of pieces) {
-    const found = findAll(text, query)
+  for (const p of pieces) {
+    const { piece } = p
+    const found = findAll(searchedText(p), query)
     if (found.kind === "bad-pattern") return "bad-pattern"
     hits.push(...found.hits.map(h => ({ piece, ...h })))
   }
@@ -161,11 +171,11 @@ export function stepHit(
   return next ? { page: next.p.page.id, piece: next.hit.piece, start: next.hit.start, end: next.hit.end } : "none"
 }
 
-// ページ page の切れ端 piece の文字（無ければ none）
-function pieceText(catalog: CoreCatalog, page: Page, piece: string): string | "none" {
+// ページ page の切れ端 piece（無ければ none）
+function pieceOf(catalog: CoreCatalog, page: Page, piece: string): SearchPiece | "none" {
   const searchable = searchableOf(catalog, page)
   if (searchable === "none") return "none"
-  return searchable.piecesOf(page, catalog).find(p => p.piece === piece)?.text ?? "none"
+  return searchable.piecesOf(page, catalog).find(p => p.piece === piece) ?? "none"
 }
 
 // 切れ端の文字 text の当たり hits を replacement に置き換える替え方（替えられない当たりは除く。当たりでなくなった物も除く）
@@ -185,10 +195,11 @@ export function replaceable(
   replacement: string,
 ): boolean {
   const searchable = searchableOf(catalog, page)
-  const text = pieceText(catalog, page, hit.piece)
-  if (searchable === "none" || !searchable.replaceIn || text === "none") return false
-  const edits = editsOf(text, query, [hit], replacement)
-  return edits.length === 1 && searchable.replaceIn(page, pieceEdits(hit.piece, text, edits), catalog) !== "none"
+  const piece = pieceOf(catalog, page, hit.piece)
+  if (searchable === "none" || !searchable.replaceIn || piece === "none") return false
+  const edits = editsOf(searchedText(piece), query, [hit], replacement)
+  const mapped = edits.length === 1 ? pieceEdits(piece, edits) : "none"
+  return mapped !== "none" && searchable.replaceIn(page, mapped, catalog) !== "none"
 }
 
 // ページ page の当たり（only なら、その 1 つだけ）を replacement に置き換えるアクションの並び（切れ端ごとに 1 つと、その中で替える当たりの数 count。
@@ -203,17 +214,20 @@ export function replaceChanges(
   const searchable = searchableOf(catalog, page)
   if (searchable === "none" || !searchable.replaceIn) return []
   const replaceIn = searchable.replaceIn
-  return searchable.piecesOf(page, catalog).flatMap(({ piece, text }) => {
-    if (only && only.piece !== piece) return []
+  return searchable.piecesOf(page, catalog).flatMap(p => {
+    if (only && only.piece !== p.piece) return []
+    const text = searchedText(p)
     const found = findAll(text, query)
     if (found.kind !== "hits") return []
     const hits = only ? found.hits.filter(h => h.start === only.start && h.end === only.end) : found.hits
     // 1 つずつ替えられるかを確かめ、替えられる物だけをまとめて替える
-    const edits = editsOf(text, query, hits, replacement).filter(
-      e => replaceIn(page, pieceEdits(piece, text, [e]), catalog) !== "none",
-    )
-    if (edits.length === 0) return []
-    const change = replaceIn(page, pieceEdits(piece, text, edits), catalog)
+    const edits = editsOf(text, query, hits, replacement).filter(e => {
+      const one = pieceEdits(p, [e])
+      return one !== "none" && replaceIn(page, one, catalog) !== "none"
+    })
+    const mapped = edits.length === 0 ? "none" : pieceEdits(p, edits)
+    if (mapped === "none") return []
+    const change = replaceIn(page, mapped, catalog)
     return change === "none" ? [] : [{ ...change, count: edits.length }]
   })
 }
@@ -289,14 +303,15 @@ export function replaceOneStep(
   if (pages === "bad-pattern") return { replace: "none", next: "none" }
   const cur = liveCurrent(pages, search.current)
   const page = cur === "none" ? undefined : within.find(p => p.id === cur.page)
-  const text = cur === "none" || !page ? "none" : pieceText(catalog, page, cur.piece)
-  if (cur === "none" || !page || text === "none") {
+  const piece = cur === "none" || !page ? "none" : pieceOf(catalog, page, cur.piece)
+  if (cur === "none" || !page || piece === "none") {
     const from: SearchFrom =
       search.current === "none" ? { page: opened, piece: "none", at: 0 } : spotFrom(search.current, "start")
     return { replace: "none", next: stepHit(pages, from, "forward", search.wrap) }
   }
   if (!replaceable(catalog, page, search.query, cur, search.replacement))
     return { replace: "none", next: stepHit(pages, spotFrom(cur, "end"), "forward", search.wrap) }
+  const text = searchedText(piece)
   // 置き換えたあとの切れ端の文字で当たりを探し直し、置き換えた字の後ろから先へ進む
   const after = replaceOne(text, search.query, cur, search.replacement)
   const found = findAll(after, search.query)

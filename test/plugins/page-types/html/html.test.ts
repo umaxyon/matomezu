@@ -34,7 +34,9 @@ test("ページを足すメニュー・ここにページを足すに、HTML の
 
 test("検索が探すのは見える字（base の visibleTextOf）", () => {
   const page = testPage(HTML.id, "h1", { html: "<title>T</title><p>a &amp; b</p>" })
-  expect(HTML_PRESENTATION.search?.piecesOf(page as never, CORE_CATALOG)).toEqual([{ piece: "html", text: "a & b" }])
+  expect(HTML_PRESENTATION.search?.piecesOf(page as never, CORE_CATALOG)).toEqual([
+    { piece: "html", text: "a & b", marks: "none" },
+  ])
 })
 
 test("枠に組んだ字と原文の位置を行き来する（実体参照の字は参照の全体。見えない字は選ばない）", () => {

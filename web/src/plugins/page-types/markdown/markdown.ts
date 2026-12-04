@@ -17,7 +17,7 @@ export const MARKDOWN_PRESENTATION = kit.definePresentation({
   id: "markdown",
   paper: false,
   search: {
-    piecesOf: page => [{ piece: "text", text: sourceOf(page) }],
+    piecesOf: page => [{ piece: "text", text: sourceOf(page), marks: "none" }],
     replaceIn: (page, { after }) => {
       const before = sourceOf(page)
       const edit = sourceEdit(before, after, before)
