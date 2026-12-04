@@ -28,7 +28,6 @@ import {
   NO_DRAFT,
   NO_GROW,
   NO_HOLDER,
-  ownerOfPiece,
   pageContext,
   refusalMessage,
   settingValue,
@@ -49,7 +48,7 @@ import {
   usePageTheme,
   usePaperDrag,
   useResize,
-  useSearchOwners,
+  useSearchLit,
   useSwatches,
 } from "../../../base/ui"
 import { NODE_ADD, NODE_MOVE, NODE_UPDATE } from "../actions"
@@ -202,7 +201,7 @@ const Tree = memo(function Tree({
   useToolZoom(usingEdit, focused, zoomStage)
   useCentered(stage, usingEdit && focused && drag.state === NOT_PRESSED ? at : undefined, view, panStageBy)
   // 検索の当たりのある節を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの節を選ぶ）
-  const search = useSearchOwners(page?.id ?? "", ownerOfPiece, node => select([node]))
+  const litOf = useSearchLit(page?.id ?? NO_PAGE)
   if (!page || !root || !laid || !selected) return null
   const tree = root
   const pageId = page.id
@@ -252,7 +251,7 @@ const Tree = memo(function Tree({
           data-root={n.id === tree.id}
           data-shape={n.id === tree.id ? "box" : shape}
           data-selected={usingEdit && focused && n.id === selected}
-          data-search={n.id === search.current ? "current" : search.hits.has(n.id) ? "hit" : undefined}
+          data-search={litOf(n.id)}
           data-dragging={moving?.has(n.id) === true}
           data-drop={drop?.mark.kind === "into" && drop.mark.node === n.id}
           style={{ left: n.x, top: n.y, width: n.w, height: n.h, ...nodePaint(n.color) }}

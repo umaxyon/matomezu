@@ -5,7 +5,7 @@
 // キャプションの札は選べるときに押せ、押すと線を選んでドラッグを始める。端が吸い付いた点（snap）には輪を出す
 import type { MouseEvent, PointerEvent } from "react"
 import type { Point } from "../../../plugin-api"
-import { EmojiText, useAnchorRef, useAnchorShapeRef } from "../../base/ui"
+import { EmojiText, type SearchLit, useAnchorRef, useAnchorShapeRef } from "../../base/ui"
 import styles from "./DrawnLinesView.module.css"
 import type { DrawnLine } from "./drawn"
 
@@ -19,7 +19,7 @@ interface Props {
   onPointerDown(e: PointerEvent<SVGGElement>, id: string): void
   onDoubleClick(id: string): void
   onContextMenu(e: MouseEvent<SVGGElement>, id: string): void
-  found: { hits: ReadonlySet<string>; current: string | "none" } // 検索の当たりのある線と今の当たりの線（キャプションに枠を付ける）
+  litOf: (line: string) => SearchLit // 線の検索の当たりの光り方（キャプションに枠を付ける）
   editing: string | null // つまむ印を出す線
   snap: Point | null
   drag: {
@@ -35,7 +35,7 @@ interface Props {
 export function DrawnLinesView({
   lines,
   selection,
-  found,
+  litOf,
   selectable,
   onPointerDown,
   onDoubleClick,
@@ -76,11 +76,7 @@ export function DrawnLinesView({
               height={l.caption.box.h}
             >
               <div className={styles.labelBox}>
-                <span
-                  data-search={l.id === found.current ? "current" : found.hits.has(l.id) ? "hit" : undefined}
-                  onPointerDown={e => drag.caption(e, l.id)}
-                  {...follow}
-                >
+                <span data-search={litOf(l.id)} onPointerDown={e => drag.caption(e, l.id)} {...follow}>
                   <EmojiText text={l.caption.text} />
                 </span>
               </div>

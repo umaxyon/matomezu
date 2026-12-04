@@ -15,6 +15,7 @@ const piecesOfNode = (node: DirNode): SearchPiece[] => [
 ]
 
 export const DIR_SEARCH: SearchableDef = {
+  byOwner: true,
   piecesOf: page => {
     const root = dirRootOf(page)
     return root ? piecesOfNode(root) : []

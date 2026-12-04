@@ -5,6 +5,7 @@ import { NODE_UPDATE } from "./actions"
 import { type TreeNode, treeRootOf } from "./node"
 
 export const TREE_SEARCH: SearchableDef = {
+  byOwner: true,
   piecesOf: page => {
     const root = treeRootOf(page)
     if (!root) return []

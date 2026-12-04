@@ -2,16 +2,17 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { type CommandActions, type CommandContext, NO_BOOK, NO_PAGE } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { hasOpenedPage, openedPagesOf } from "../utils/opened-page"
-import { hitsIn, replaceable, replaceOneStep, type SearchFrom, searchableOf, spotFrom, stepHit } from "./search"
 import {
-  NEW_SEARCH,
-  SEARCH_PICK_STATE,
-  SEARCH_STATE,
-  type SearchOpen,
-  type SearchSpot,
-  searchHere,
-  searchOf,
-} from "./state"
+  hitsIn,
+  ownerOfPiece,
+  replaceable,
+  replaceOneStep,
+  type SearchFrom,
+  searchableOf,
+  spotFrom,
+  stepHit,
+} from "./search"
+import { NEW_SEARCH, SEARCH_PICK_STATE, SEARCH_STATE, type SearchOpen, searchHere, searchOf } from "./state"
 import { TEXT_REPLACE } from "./text-replace"
 
 // 開いているページの id（ページを開いていなければ NO_PAGE）
@@ -96,7 +97,7 @@ export const SEARCH_PREVIOUS = kit.defineCommand({
   when: opened,
 })
 
-// 閉じる。今の当たりは、ビューが選べるように searchPick に残す
+// 閉じる。今の当たりは、ビューが選べるように searchPick に残す。当たりを物ごとに光らせるページ（byOwner）なら、今の当たりの物を選ぶ
 export const SEARCH_CLOSE = kit.defineCommand({
   id: "search-close",
   shownToVisitors: true,
@@ -105,10 +106,11 @@ export const SEARCH_CLOSE = kit.defineCommand({
     const search = searchOf(ctx)
     a.resetPluginState(SEARCH_STATE)
     if (search === NO_STATE || search.current === "none") return
-    a.updatePluginState(SEARCH_PICK_STATE, now => ({
-      ...(search.current as SearchSpot),
-      n: (now === NO_STATE ? 0 : now.n) + 1,
-    }))
+    const cur = search.current
+    a.updatePluginState(SEARCH_PICK_STATE, now => ({ ...cur, n: (now === NO_STATE ? 0 : now.n) + 1 }))
+    const page = within(ctx).find(p => p.id === cur.page)
+    const searchable = searchableOf(ctx.catalog, page)
+    if (cur.page === hereId(ctx) && searchable !== "none" && searchable.byOwner) a.select([ownerOfPiece(cur.piece)])
   },
   when: opened,
 })

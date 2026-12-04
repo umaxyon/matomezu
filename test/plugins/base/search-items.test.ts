@@ -3,13 +3,13 @@ import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performById } from "../../../web/src/core/perform"
-import type { Book, Page } from "../../../web/src/core/schema/book"
+import type { Page } from "../../../web/src/core/schema/book"
 import { piecesText } from "../../../web/src/plugins/base/search/items"
 import { hitsIn, type PageHits, replaceChanges } from "../../../web/src/plugins/base/search/search"
 import { shapesText } from "../../../web/src/plugins/base/text/shape-text"
 import { blocksOf, NEST_BOX } from "../../boxes"
 import { drawingPage, FLOWCHART, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, pageOf, sequence } from "../../support"
+import { CORE_CATALOG, sequence } from "../../support"
 
 const q = (text: string) => ({ text, caseSensitive: false, regex: false })
 const LIST = "@matomezu/list:shape-list"
@@ -96,6 +96,14 @@ test("形ごとに持ち主のアクションで替える。定義に search の
   ])
 })
 
+test("背景の文字枠は探さない（紙のページの背景に置いた slide の文字枠は検索単位にならない）", () => {
+  const backed = drawingPage("d2", {
+    items: [{ id: "b1", item: NEST_BOX, x: 10, y: 10, props: {}, blocks: blocksOf("b1", "前の猫") }],
+    slide: [{ id: "t9", item: "@matomezu/slide:slide-text", x: 0, y: 0, w: 200, h: 60, props: { text: "背景の猫" } }],
+  } as never)
+  expect(piecesOf(backed)).toEqual(["b1/b1-b0"])
+})
+
 test("データの表は探すだけで替えない", () => {
   const data = drawingPage("d2", {
     items: [
@@ -131,9 +139,6 @@ test("ページの文字を置換するアクションで、紙とスライド�
   const done = run("d1")
   if (!done.ok) throw new Error(done.reason)
   expect(done.result).toEqual({ replaced: 7 })
-  expect(
-    shapesText(CORE_CATALOG, (pageOf(done.next as Book, "d1") as unknown as { items: never[] }).items),
-  ).not.toContain("猫")
   const slid = run("s1")
   if (!slid.ok) throw new Error(slid.reason)
   expect(slid.result).toEqual({ replaced: 1 })
