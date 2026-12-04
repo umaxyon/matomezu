@@ -711,6 +711,43 @@ function useAnchorRect(ctx: StandContext | null, ids: readonly Anchor[], clipped
     }
     return () => watch.disconnect()
   }, [ctx, ids, version])
+  // アンカーの物か、それを囲む要素の動き（CSS のアニメーションとトランジション。コントロールセンターで出す方に替わった画面が上から滑り込むなど）:
+  // 動いている間はコマごとに、止まったらもう一度測る（動きの途中で描かれたスタンドが、途中の位置に残らない）。
+  // 描いたときにもう動いていた物も追う（隠れていた画面が見えて物がアンカーを知らせるのは、滑り込み始めたあと）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: アンカーの表が変わるたびに見張り直す
+  useEffect(() => {
+    if (!ctx || typeof document.getAnimations !== "function") return
+    const els = ids.flatMap(id => placeOf(ctx.anchors, id)?.el ?? [])
+    if (els.length === 0) return
+    const moves = (a: Animation) => {
+      const target = a.effect instanceof KeyframeEffect ? a.effect.target : null
+      return a.playState === "running" && target !== null && els.some(el => target.contains(el))
+    }
+    let frame = 0
+    const follow = () => {
+      if (frame !== 0) return
+      const step = () => {
+        setTick(n => n + 1)
+        frame = document.getAnimations().some(moves) ? requestAnimationFrame(step) : 0
+      }
+      if (document.getAnimations().some(moves)) frame = requestAnimationFrame(step)
+    }
+    const ended = (e: Event) => {
+      if (e.target instanceof Element && els.some(el => (e.target as Element).contains(el))) setTick(n => n + 1)
+    }
+    follow()
+    window.addEventListener("animationstart", follow, true)
+    window.addEventListener("transitionstart", follow, true)
+    window.addEventListener("animationend", ended, true)
+    window.addEventListener("transitionend", ended, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("animationstart", follow, true)
+      window.removeEventListener("transitionstart", follow, true)
+      window.removeEventListener("animationend", ended, true)
+      window.removeEventListener("transitionend", ended, true)
+    }
+  }, [ctx, ids, version])
   return measured
 }
 
