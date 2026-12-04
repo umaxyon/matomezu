@@ -25,6 +25,7 @@ import {
 } from "../project"
 import { projectOf } from "../project/actions"
 import { STORY, storyLabel } from "../story"
+import { createRow, HISTORY_SUBJECT, moveRow } from "../ticket-history/rows"
 import { ticketLabel } from "./label"
 import { type Candidate, type Resolved, resolve } from "./resolve"
 import { PRIORITIES, PRIORITY_DEFAULT, TICKET, TICKET_NAME_MAX, type Ticket, VOLUME_DEFAULT, VOLUMES } from "./ticket"
@@ -224,7 +225,7 @@ export const TICKET_ADD = kit.defineAction({
   title: "add ticket",
   aiDescription: `Add a ticket to the project (its id). name is up to 50 characters, body is markdown. lane is a lane of the project by its id or name (left out or the word unsorted: unsorted, but the first working lane, if any, when assignees are given), tags are enabled tags of the project by their ids or names (left out or empty: no tag; no tag twice), story is a story of the project that is not closed, by its id, its label (such as S01) or its name (left out: no story), assignees are the workrooms by their ids or names, in order (the first is the lead; no workroom twice), priority is lowest, low, medium (the default), high or highest, volume (how much work it is) is xs, s, m, l or xl, or none (the default: not estimated yet). The done lane of the project cannot be chosen (tickets get there with ticket-complete). A lane that is named like the word unsorted is pointed at by its id. A refusal for a name that is not there lists the names and ids to choose from. Read the prompts of the lanes and the tags of the project (read_records) and follow them. When adding a ticket, also read the stories of the project that are not closed (read_records, with their bodies) and give story the one whose aim, told in its body, the ticket serves; when none fits, leave story out. Refused when the project is closed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). Returns the ticket's id and number, the number with the prefix of the project as label (such as M-0001), and the lane, the tags, the story and the assignees as the ids they were taken for. ${MAKE_CURRENT_TEXT}`,
   target: TICKET.id,
-  writes: [CURRENT_WORK.id],
+  writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   reads: (args, actor) => [
     { subject: PROJECT.id, id: args.project },
     ...(args.story === undefined ? [] : [readsStories(args.project)]),
@@ -285,9 +286,10 @@ export const TICKET_ADD = kit.defineAction({
       ...(story === undefined ? {} : { story: story.id }),
     }
     const messages = assignedMessages(ctx.actor, [], ticket.assignees, ticket, project, workroomsOf(ctx), made.rooms)
+    const created = createRow({ id: ctx.newId(), ticket: id, at: ctx.now, by: createdBy }, ticket)
     return {
       next: ticket,
-      ...(others.length > 0 ? { others } : {}),
+      others: [...others, created],
       ...(messages.length > 0 ? { payloads: messages } : {}),
       result: {
         ticket: ticket.id,
@@ -329,11 +331,12 @@ export const TICKET_UPDATE = kit.defineAction({
   aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line. When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
   target: TICKET.id,
   // プロジェクトは、チケットが指す先なので書かない
-  writes: [CURRENT_WORK.id],
-  reads: args => [
+  writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
+  reads: (args, actor) => [
     ...(args.story === undefined || args.story === NO_STORY ? [] : [readsStories()]),
     ...(args.assignees?.length || args.makeCurrent || args.waitingAssignees ? [READS_WORKROOM_KEYS] : []),
     ...(args.makeCurrent || args.waitingAssignees ? [READS_ADMIN, READS_CURRENT_WORK] : []),
+    ...readsBy(actor),
   ],
   args: zod.strictObject({
     name: zod.string().trim().min(1).max(TICKET_NAME_MAX).optional(),
@@ -414,9 +417,14 @@ export const TICKET_UPDATE = kit.defineAction({
       workroomsOf(ctx),
       made.rooms,
     )
+    // レーンか担当が変わったら、移動の行を 1 行（書いた者を写せないときは、行を書く変更だけを断る）
+    const by = byOf(ctx.actor, ctx)
+    const moved = moveRow({ id: ctx.newId(), ticket: now.id, at: ctx.now, by: by ?? { kind: "user" } }, now, next)
+    if (moved && !by) return { declined: "the workroom of the AI is not there" }
+    const writes = moved ? [...others, moved] : others
     return {
       next: { ...next, updatedAt: ctx.now },
-      ...(others.length > 0 ? { others } : {}),
+      ...(writes.length > 0 ? { others: writes } : {}),
       ...(messages.length > 0 ? { payloads: messages } : {}),
       result: {},
     }

@@ -3,11 +3,11 @@
 // 起票はチケット履歴の行にせず、チケットの createdAt・createdBy から見せる
 import { z } from "zod"
 import { PALETTE } from "../../../plugin-api"
-import { BY } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { TICKET } from "../ticket"
 import { completedTicketsText } from "./completed"
+import { HISTORY_RECORD } from "./rows"
 
 export const HISTORY_TOPIC = kit.defineEnum({
   id: "history-topic",
@@ -52,16 +52,6 @@ export const TOPIC_COMPLETE = kit.defineEnumValue({
   data: { color: "success", textless: true },
 })
 
-const HISTORY_RECORD = z.strictObject({
-  id: z.string().min(1),
-  ticket: z.string().min(1),
-  topic: z.string().min(1),
-  text: z.string(), // 文を持たなくてよい題（data.textless）の行だけ空にできる（行う側が確かめる）
-  at: z.string(),
-  by: BY,
-  released: z.array(z.string().min(1)).optional(), // 完了の行だけが持つ: 完了で担当を外した、ワークルームの id（担当と同じに、消したワークルームの id は書いたまま残し、読む側が外す）
-})
-
 export const HISTORY = kit.defineSubject({
   id: "ticket-history",
   shownToVisitors: true,
@@ -89,8 +79,6 @@ export const HISTORY = kit.defineSubject({
       }),
     ),
 })
-
-export type HistoryRecord = z.output<typeof HISTORY_RECORD>
 
 // チケット履歴の行を新しい順に（同じ時点なら id の降順）。画面ごとに並べ方を変えず、ここで 1 つに決める
 export const newestFirst = <T extends { at: string; id: string }>(rows: readonly T[]): T[] =>
