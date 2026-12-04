@@ -13,7 +13,7 @@ import {
   withWorkerBook,
   workerBookReadsOf,
 } from "../../base"
-import { NEW_CHOICES, QUESTION_TEXT_INPUT, QUESTION_TITLE_INPUT, SNIPPETS } from "./fields"
+import { DETAIL_INPUT, NEW_CHOICES, QUESTION_TEXT_INPUT, QUESTION_TITLE_INPUT, SNIPPETS } from "./fields"
 import { kit } from "./kit"
 import { QUESTION, SCRAP_BOX } from "./question"
 
@@ -40,13 +40,7 @@ const QUESTION_ARGS = z.strictObject({
   question: QUESTION_TEXT_INPUT,
   choices: NEW_CHOICES.optional(),
   snippets: SNIPPETS.optional(),
-  detail: z
-    .string()
-    .min(1)
-    .describe(
-      "The id of a page of your worker book with a longer explanation (such as a markdown page; write it first, in the same call too, filling detail): a link to it is shown under the question",
-    )
-    .optional(),
+  detail: DETAIL_INPUT.optional(),
   scrap: SCRAP.optional(),
 })
 
@@ -61,7 +55,7 @@ const JOINED_HINT = `Whenever you ask the user something (anything about your cu
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). detail points at a page of your worker book with a longer explanation (refused when your worker book has no such page). A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices, snippets, detail), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). It is refused when a question's detail is not a page of your worker book. A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices, snippets, detail), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",

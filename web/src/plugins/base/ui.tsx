@@ -231,12 +231,12 @@ export {
 export { KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
 export {
-  FileIcon,
   NO_LINEUP,
   PageProblemsView,
   PageSettingsDialogView,
   type PageSettingsDialogViewProps,
   type PaperValue,
+  pageTypeIconOf,
   useNewPage,
   usePageProblems,
   usePaperControls,

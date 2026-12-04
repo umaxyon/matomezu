@@ -190,13 +190,8 @@
 .text {
   margin: 0;
 }
-/* 問いの文の最後のブロックの下は空けない（まわりの並びが間を取る） */
-.text [data-markdown-document] > :last-child {
-  margin-bottom: 0;
-}
-/* 問いの題と文は、ドラッグで選んで写せる（ステージは字を選ばせない） */
-.title,
-.text {
+/* 問いの題は、ドラッグで選んで写せる（ステージは字を選ばせない。問いの文は QuestionText） */
+.title {
   -webkit-user-select: text;
   user-select: text;
 }

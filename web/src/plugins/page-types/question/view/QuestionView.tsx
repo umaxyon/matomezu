@@ -25,8 +25,8 @@ import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, typ
 import {
   ActionButton,
   EmojiText,
-  FileIcon,
   OneLineText,
+  pageTypeIconOf,
   TextArea,
   useBookOpenChoice,
   WorkRecordLink,
@@ -424,9 +424,7 @@ function Review({
 // 問いの図と、その元のページ（同じブック book の、図を取ったページ）。元のページを押すと「開く／分割で開く」を選ぶ。元のページが無くなっていれば、押せない
 function Figure({ book, scrap }: { book: string; scrap: Scrap }) {
   const t = useMessages(kit)
-  const shown = useShownBook()
-  const found = shown === NO_BOOK ? NO_PAGE : findPage(shown, scrap.page)
-  const choice = useBookOpenChoice({ book, page: scrap.page })
+  const { found, choice } = useOpenablePage(book, scrap.page)
   return (
     <figure className={styles.figure}>
       <FittedScrap scrap={scrap} className={styles.scrap} />
@@ -435,7 +433,7 @@ function Figure({ book, scrap }: { book: string; scrap: Scrap }) {
           <OneLineText className={styles.sourceFrom} text={t("The original page is gone")} />
         ) : (
           <>
-            <OneLineText className={styles.sourceFrom} text={t("From “{page}”", { page: found.page.title })} />
+            <OneLineText className={styles.sourceFrom} text={t("From “{page}”", { page: found.title })} />
             <button type="button" className={styles.sourceLink} onClick={choice.onClick}>
               {t("Open the original page")} →
             </button>
@@ -447,21 +445,33 @@ function Figure({ book, scrap }: { book: string; scrap: Scrap }) {
   )
 }
 
+// 見ているブックのページ page（無ければ NO_PAGE）と、それを開く選び方（図の元のページと説明のページ）
+function useOpenablePage(
+  book: string,
+  page: string,
+): {
+  found: ItemPage | typeof NO_PAGE
+  choice: ReturnType<typeof useBookOpenChoice>
+} {
+  const shown = useShownBook()
+  const at = shown === NO_BOOK ? NO_PAGE : findPage(shown, page)
+  const choice = useBookOpenChoice({ book, page })
+  return { found: at === NO_PAGE ? NO_PAGE : at.page, choice }
+}
+
 // 説明のページを開くリンク: ページのタイプのアイコンと題を札にして出す（押すと開く）。そのページが無ければ、無いと出す
 function Detail({ book, page }: { book: string; page: string }) {
   const t = useMessages(kit)
-  const shown = useShownBook()
-  const found = shown === NO_BOOK ? NO_PAGE : findPage(shown, page)
-  const icon = useUiCatalog().pageTypeIcons.get(found === NO_PAGE ? "" : found.page.type)
-  const choice = useBookOpenChoice({ book, page })
+  const ui = useUiCatalog()
+  const { found, choice } = useOpenablePage(book, page)
   if (found === NO_PAGE) return <p className={styles.detailGone}>{t("The explanation page is gone")}</p>
   return (
     <>
       <button type="button" className={styles.detail} onClick={choice.onClick}>
-        <span className={styles.detailIcon}>{icon ?? <FileIcon />}</span>
+        <span className={styles.detailIcon}>{pageTypeIconOf(ui, found.type)}</span>
         <span className={styles.detailText}>
           <span className={styles.detailLead}>{t("More in")}</span>
-          <OneLineText className={styles.detailTitle} text={found.page.title} />
+          <OneLineText className={styles.detailTitle} text={found.title} />
         </span>
         <span className={styles.detailArrow} aria-hidden="true">
           →

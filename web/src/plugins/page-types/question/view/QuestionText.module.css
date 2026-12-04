@@ -1,0 +1,9 @@
+/* 問いの文の最後のブロックの下は空けない（まわりの並びが間を取る） */
+.text [data-markdown-document] > :last-child {
+  margin-bottom: 0;
+}
+/* ドラッグで選んで写せる（ステージは字を選ばせない） */
+.text {
+  -webkit-user-select: text;
+  user-select: text;
+}
