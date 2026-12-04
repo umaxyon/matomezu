@@ -54,6 +54,12 @@
 .slot[data-state="enter"] > .board {
   transition: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .board {
+    transition: none;
+  }
+}
 
 .lanes {
   display: flex;
