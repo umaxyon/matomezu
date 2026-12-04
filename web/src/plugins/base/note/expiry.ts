@@ -21,7 +21,7 @@ export const NOTE_EXPIRY = kit.defineSetting({
 })
 
 // 会話の時点 talkedAt から、伝言期限 choice（設定の値。形に合わなければ既定）が過ぎる時点（消さないなら null）
-export function expiryFrom(talkedAt: string, choice: unknown): string | null {
+function expiryFrom(talkedAt: string, choice: unknown): string | null {
   const parsed = NOTE_EXPIRY.schema.safeParse(choice)
   const value = parsed.success ? parsed.data : NOTE_EXPIRY.default
   if (value === "never") return null
