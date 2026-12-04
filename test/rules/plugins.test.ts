@@ -7,6 +7,7 @@ import {
   ADDED,
   added,
   crateOf,
+  filesEnding,
   folders,
   isView,
   named,
@@ -75,7 +76,8 @@ test("見た目を結ぶ（definePluginUi）のは、プラグインの ui だ�
   expect(offenders).toEqual([])
 })
 
-// ui は JSX があるときだけ ui.tsx（plugins の「プラグインの中の形」）。ts として変換できる ui.tsx は、JSX が無い
+// ui は JSX があるときだけ ui.tsx（plugins の「プラグインの中の形」。追加プラグインの見本と scaffold の雛形も）。ts として変換できる ui.tsx は、JSX が無い
+const SCAFFOLD = join(ROOT, "internal/plugin/scaffold")
 const AS_TS = new Bun.Transpiler({ loader: "ts" })
 const parsesAsTs = (text: string) => {
   try {
@@ -85,12 +87,19 @@ const parsesAsTs = (text: string) => {
     return false
   }
 }
-test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts）", () => {
-  const offenders = sources
-    .filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
-    .filter(f => parsesAsTs(f.text))
-    .map(f => f.rel)
+test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。追加プラグインの見本と scaffold の雛形も）", () => {
+  const builtin = sources.filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
+  const samples = added
+    .filter(f => basename(f.rel) === "ui.tsx")
+    .map(f => ({ ...f, rel: `test/added-plugins/${f.rel}` }))
+  const scaffold = filesEnding(SCAFFOLD, "ui.tsx.tmpl").map(path => ({
+    rel: relative(ROOT, path),
+    text: readFileSync(path, "utf8"),
+  }))
+  const offenders = [...builtin, ...samples, ...scaffold].filter(f => parsesAsTs(f.text)).map(f => f.rel)
   expect(offenders).toEqual([])
+  // 雛形の入口は ui.tsx か ui.ts（テストが名前を見落とさないように）
+  expect(readdirSync(SCAFFOLD).filter(n => /^ui\.tsx?\.tmpl$/.test(n))).toHaveLength(1)
 })
 
 // base の utils は、どの機能にも属さない共通の処理の置き場なので、base の utils の外のファイルを読まない。base の機能のフォルダも、直下のファイルも、kit も（kit は base の全部の文言を読むので、機能のフォルダにつながる）（plugins の「プラグインどうしの関係」）
