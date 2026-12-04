@@ -1,7 +1,7 @@
 // コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と右の領域（プロジェクト・書庫）。
 // コンテンツエリアに出す画面を替えると履歴に積まれ、戻れる。郵便箱はコンテンツエリアの画面の 1 つで、歯車は設定画面を開く。ワークルームは選ぶと枠に出て、王冠で管理者にし、退室で空室にするか消し、丸い矢印でコンテキストをクリアする指示を AI に送る
 import { aiAuth, expect, type Page, test } from "./fixtures"
-import { joinParticipant } from "./helpers/ai"
+import { aiPerform, joinInNewWorkroom, joinParticipant } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -143,6 +143,21 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
   await page.getByRole("dialog", { name: "退室" }).getByRole("button", { name: "部屋を削除する" }).click()
   await expect(row(page, "sub_b")).toHaveCount(0)
   await expect(rows(page)).toHaveCount(0)
+})
+
+test("退室の確かめに、ワークルーム自身のワーカーブックの消えるノートの行とページの数が出る", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  const { headers } = await joinInNewWorkroom(page, { name: "sub_c", bird: "inko" })
+  const added = await aiPerform(
+    page,
+    { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "メモ" } },
+    headers,
+  )
+  expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
+  await row(page, "sub_c").getByRole("button", { name: "sub_c", exact: true }).click()
+  await roomPanel(page).getByRole("button", { name: "退室" }).click()
+  await expect(page.getByRole("dialog", { name: "退室" })).toContainText("消えるノートの行: 0　消えるページ: 1")
 })
 
 test("枠の右下の、退室の左の丸い矢印はどの参加者にも出て、押すと確かめのダイアログが開く。会話を空にできると名乗った参加者には送れ、AI に指示が届く。名乗っていない参加者では送るを押せない", async ({
