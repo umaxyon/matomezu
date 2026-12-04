@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -22,7 +23,10 @@ func TestStartingDropsAnnotationsSentToNoWorkroom(t *testing.T) {
 	}
 	gone := `{"id":"m1","annotation":"@matomezu/base:mark","anchors":["a"],"props":{"workroom":"gone","addedAt":"2026-11-02T00:00:00.000Z"}}`
 	list := `[` + note("c1", "r1") + `,` + note("c2", "gone") + `,` + gone + `,{"id":"s1","annotation":"@ex/notes:sticky","anchors":["a"],"props":{}}]`
-	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}}); err != nil {
+	// レコードの伝言も同じ
+	onRecord := `[` + note("c3", "r1") + `,` + note("c4", "gone") + `]`
+	ticket := storage.RecordBody{Subject: "@matomezu/taskboard:ticket", Record: "t1", Body: json.RawMessage(onRecord)}
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}, RecordNotes: []storage.RecordBody{ticket}}); err != nil {
 		t.Fatal(err)
 	}
 	eng, err := engine.New()
@@ -42,5 +46,15 @@ func TestStartingDropsAnnotationsSentToNoWorkroom(t *testing.T) {
 	}
 	if got := string(kept["p1"]); !strings.Contains(got, `"id":"c1"`) || !strings.Contains(got, `"id":"s1"`) || strings.Contains(got, `"id":"c2"`) || strings.Contains(got, `"id":"m1"`) {
 		t.Fatalf("stored = %s", got)
+	}
+	notes, err := store.RecordAnnotations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(notes); !strings.Contains(got, `"id":"c3"`) || strings.Contains(got, `"id":"c4"`) {
+		t.Fatalf("stored on the record = %s", got)
+	}
+	if got := string(h.recordNotes[storage.RecordKey{Subject: ticket.Subject, Record: "t1"}]); strings.Contains(got, `"id":"c4"`) {
+		t.Fatalf("held on the record = %s", got)
 	}
 }

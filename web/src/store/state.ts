@@ -17,9 +17,10 @@ import { type Books, splitTrash } from "../core/library"
 import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
 import type { Written } from "../core/patch"
+import type { RecordAnnotations } from "../core/record-annotation"
 import type { Counters, Records } from "../core/records"
 import type { Book } from "../core/schema/book"
-import type { Settings } from "../core/settings"
+import type { LiveWake, Settings } from "../core/settings"
 import type { NO_UNFINISHED, Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
@@ -39,6 +40,7 @@ import type {
   UpdateStatus,
 } from "./host-state"
 import type { KeyTable } from "./keys"
+import type { OpenedPicker } from "./picker"
 import type { Assembled, Plugin } from "./plugin"
 import { NO_PLUGIN_STATES, type PluginPlace, type PluginValues } from "./plugin-state"
 
@@ -53,11 +55,13 @@ export interface MatomezuState {
   window: WindowState // 窓の、開いているスクリーンとカレントにした順・スクリーンアレンジメント（core/window.ts）
   settings: Settings
   annotations: Annotations // ページの id → そのページのアノテーション（core/annotation.ts。1 つも無いページは持たない）
+  recordAnnotations: RecordAnnotations // レコードのアノテーション（core/record-annotation.ts。種類の id → id → 並び。1 つも無いレコードは持たない）
   records: Records // 対象の定義が足した種類ごとのレコード（core/records.ts。種類の id → id → レコード）
   counters: Counters // 番号を振る種類ごとの、区切りごとの次の番号（core/records.ts）
   lang: Lang // 今の言語（設定の言語の項目が選んだ言語パックの言語。選んでいない・使えなければ、インスタンスを作ったときに決めた言語）
   dialog: OpenedDialog | null
   contextMenu: OpenedContextMenu | null
+  picker: OpenedPicker | null // 開いている道具のアイコン（store/picker.ts）
   toasts: readonly Toast[] // 出しているトースト（古い順）
   windowClip: WindowClip | typeof NO_WINDOW_CLIP // matomezuクリップ置き場（core/clipboard.ts。読み込み直すと消える）
   // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空
@@ -115,7 +119,7 @@ export interface StaleBuild {
 export interface ParticipantLive {
   readonly model?: string
   readonly branch?: string
-  readonly wake?: "reaches"
+  readonly wake?: LiveWake
   readonly contextUse?: ContextUse
   readonly refreshable?: true
   readonly pendingUpdate?: "restart"
@@ -128,7 +132,10 @@ export interface ContextUse {
 }
 
 // 編集ロックの 1 つ: within（ページの id か、ブックの id）の中の物 ids（ページなら、アイテムなどとそのページのアノテーションとページそのもの。ブックなら、バインダとブックそのもの）か、対象の種類 subject のレコード ids
-type EditLock = { within: string; ids: readonly string[] } | { subject: string; ids: readonly string[] }
+type EditLock =
+  | { within: string; ids: readonly string[] }
+  | { subject: string; ids: readonly string[] }
+  | { subject: string; record: string; ids: readonly string[] }
 
 // トースト: 画面に出して、しばらくすると消える知らせ。info は普通の知らせ、success はうまくいったことを知らせ、warn は断りを知らせ、error は失敗を知らせて直るまで出しておく
 // （時間では消えず、出した側か利用者が消す）。文言は鍵で持ち、画面が今の言語で出す。何が起きたかを message に、原因を detail に分けて書ける。
@@ -217,6 +224,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       // pages と folders は、置き場所から読んだままのページとフォルダ（書庫は、ここから読んで確かめる）
       settings: unknown
       annotations?: unknown
+      recordAnnotations?: unknown // アノテーションの有るレコードの全部（[{subject, id, annotations}]）
       records?: unknown
       counters?: unknown
       touched?: Readonly<Record<string, string>>
@@ -399,11 +407,13 @@ export function initialState(
     window: newWindow(catalog),
     settings,
     annotations: {},
+    recordAnnotations: {},
     records: {},
     counters: {},
     lang,
     dialog: null,
     contextMenu: null,
+    picker: null,
     toasts: [],
     windowClip: NO_WINDOW_CLIP,
     touched: {},

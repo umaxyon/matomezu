@@ -72,6 +72,7 @@ export const SORT_TOOL = kit.defineTool({ id: "sort", title: "sortTool" })
 export const SHELF_TOOLS = kit.defineToolSet({
   id: "shelf-tools",
   tools: ["@matomezu/base:select", kit.name("sort"), "@matomezu/base:hand"],
+  places: "@matomezu/base:select",
 })
 
 // 棚の図: タイルとビルトインの箱を置くタイプ

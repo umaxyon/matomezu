@@ -61,12 +61,14 @@ type Input struct {
 	Received *Received `json:"received,omitempty"`
 	// TalkedWorkroom は、利用者トリガートークのときに行うときだけの、話した AI のワークルームの id（入っていなければ "none"）
 	TalkedWorkroom string `json:"talkedWorkroom,omitempty"`
-	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。超えたら打ち切って断る
+	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。走った時間がこれを超えたら打ち切って断る
 	TimeoutSec int `json:"-"`
 	// Watched は、利用者が直している物（ブックの id → 物の id。編集ロック）。AI のアクションと lockedForUser のアクションが変えるか消すなら、エンジンが being-edited で断る
 	Watched map[string][]string `json:"watched,omitempty"`
 	// WatchedRecords は、利用者が直しているレコード（対象の種類の id → レコードの id）。レコードが対象のアクションにも同じ決まりで効く
 	WatchedRecords map[string][]string `json:"watchedRecords,omitempty"`
+	// WatchedRecordNotes は、利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
+	WatchedRecordNotes map[string]map[string][]string `json:"watchedRecordNotes,omitempty"`
 }
 
 // Actor は頼んだ者。Kind は "user" か "ai"、Workroom は AI が入っているワークルームの id（空なら確定していない）
@@ -81,6 +83,8 @@ type On struct {
 	Book   string `json:"book,omitempty"`
 	Page   string `json:"page,omitempty"`
 	Record string `json:"record,omitempty"`
+	// Subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときのレコードの種類（Record と一緒に。エンジンが確かめる）
+	Subject string `json:"subject,omitempty"`
 }
 
 // RecordChange は、アクションが変えたレコード 1 件。Record は新しいレコードか、消したなら "removed"（JSON の文字）
@@ -125,13 +129,14 @@ type Output struct {
 	FollowOnly    []string                    `json:"followOnly,omitempty"`   // そのうち、アクションが自分では変えなかった物の id（AI 編集チケットの見られていない物に入れない）
 	Settings      json.RawMessage             `json:"settings,omitempty"`
 	Annotations   map[string]json.RawMessage  `json:"annotations,omitempty"`
-	Records       []RecordChange              `json:"records,omitempty"`       // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
-	Counters      map[string]map[string]int64 `json:"counters,omitempty"`      // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
-	Notice        string                      `json:"notice,omitempty"`        // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
-	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"` // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
-	Payloads      []Payload                   `json:"payloads,omitempty"`      // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
-	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`  // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
-	Awaited       []Awaited                   `json:"awaited,omitempty"`       // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
+	RecordNotes   []RecordAnnotations         `json:"recordAnnotations,omitempty"` // アノテーションが変わったレコードの新しい並び（空の並びなら全部無くなった。レコードと同じ 1 回の書き込みで）
+	Records       []RecordChange              `json:"records,omitempty"`           // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
+	Counters      map[string]map[string]int64 `json:"counters,omitempty"`          // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
+	Notice        string                      `json:"notice,omitempty"`            // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
+	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"`     // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
+	Payloads      []Payload                   `json:"payloads,omitempty"`          // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
+	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`      // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
+	Awaited       []Awaited                   `json:"awaited,omitempty"`           // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
 	// RefreshRequest は、書庫かレコードが対象のアクションが返したリフレッシュリクエスト（行ったのはワークルームに入っている AI。バルクに 1 つまで。常駐が、書き込めたら行った参加者に覚える）
 	RefreshRequest *RefreshRequest `json:"refreshRequest,omitempty"`
 	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
@@ -212,13 +217,52 @@ type AIEditTicketChange struct {
 	Cause   string   `json:"cause,omitempty"`
 }
 
-// DefaultTimeoutSec と MaxTimeoutSec は、アクションを待つ秒数の標準と上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
-const (
-	DefaultTimeoutSec = 5
-	MaxTimeoutSec     = 60
-)
+// MaxTimeoutSec は、アクションを待つ秒数の上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
+const MaxTimeoutSec = 60
 
-// Perform はアクションを行う。in.TimeoutSec の間に終わらなければ、打ち切って断る（変更は反映しない）
+// DefaultTimeoutSec は、アクションを待つ秒数の標準（in.TimeoutSec が 0 のとき）
+const DefaultTimeoutSec = 5
+
+// runTick は、アクションが走った時間を数える刻み
+const runTick = 100 * time.Millisecond
+
+// runTickMax は、1 回の刻みで走った時間に足す上限。刻みが大きく遅れたのは、プロセスが丸ごと止まっていた（スリープ・VM の一時停止・重い負荷）からなので、その間は数えない
+const runTickMax = 250 * time.Millisecond
+
+// runStep は、前の刻みから実時間で gap 過ぎたときに、走った時間に足す分
+func runStep(gap time.Duration) time.Duration { return min(gap, runTickMax) }
+
+// interruptAfterRun は、走った時間（プロセスが丸ごと止まった間を除く）が limit を超えたら vm を打ち切る見張りを始め、止める関数を返す。
+// 止める関数は見張りが終わるのを待つので、そのあとに打ち切りが届く事は無い
+func interruptAfterRun(vm *goja.Runtime, limit time.Duration) (stop func()) {
+	quit, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(runTick)
+		defer tick.Stop()
+		last, ran := time.Now(), time.Duration(0)
+		for {
+			select {
+			case <-quit:
+				return
+			case <-tick.C:
+				now := time.Now()
+				ran += runStep(now.Sub(last))
+				last = now
+				if ran >= limit {
+					vm.Interrupt("timeout")
+					return
+				}
+			}
+		}
+	}()
+	return func() {
+		close(quit)
+		<-done
+	}
+}
+
+// Perform はアクションを行う。走った時間（プロセスが丸ごと止まった間を除く）が in.TimeoutSec を超えたら、打ち切って断る（変更は反映しない）
 func (e *Engine) Perform(in Input) (out Output, err error) { return e.PerformWith(in, nil) }
 
 // Source は、アクションを行っている間にエンジンがレコードを引く口: 種類 subject の id の 1 件（無ければ false）と、
@@ -229,6 +273,17 @@ type Source interface {
 	Find(subject string, where json.RawMessage, keysOnly bool) map[string]SourceFound
 	// 全部のページのアノテーション（ページの id → 並び。読めない物のフォルダの中のページも）。ワークルームが消えた書き込みでだけ引く
 	Annotations() map[string]json.RawMessage
+	// RecordAnnotations は、種類 subject の id のレコードのアノテーションの並び（無ければ nil）
+	RecordAnnotations(subject, id string) json.RawMessage
+	// AllRecordAnnotations は、アノテーションの有るレコードの全部の並び。ワークルームが消えた書き込みでだけ引く
+	AllRecordAnnotations() []RecordAnnotations
+}
+
+// RecordAnnotations は Output の、レコード 1 件のアノテーションの並びの置き換え
+type RecordAnnotations struct {
+	Subject     string          `json:"subject"`
+	ID          string          `json:"id"`
+	Annotations json.RawMessage `json:"annotations"`
 }
 
 // SourceFound は Source が探して見つけたレコード 1 件: 中身（keysOnly なら無い）と、置き場所が持っている索引キーの値
@@ -255,16 +310,16 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 	defer e.mu.Unlock()
 	e.source = src
 	defer func() { e.source = nil }()
-	timer := time.AfterFunc(time.Duration(seconds)*time.Second, func() { e.vm.Interrupt("timeout") })
+	stop := interruptAfterRun(e.vm, time.Duration(seconds)*time.Second)
 	defer func() {
-		timer.Stop()
+		stop()
 		e.vm.ClearInterrupt()
 	}()
 	defer func() {
 		if r := recover(); r != nil {
 			var stopped *goja.InterruptedError
 			if re, ok := r.(error); ok && errors.As(re, &stopped) {
-				out, err = Output{OK: false, Reason: "refused", Detail: fmt.Sprintf("timed out after %d seconds; nothing was changed (timeoutSec up to %d lets a heavy action take longer)", seconds, MaxTimeoutSec)}, nil
+				out, err = Output{OK: false, Reason: "refused", Detail: fmt.Sprintf("timed out after %d seconds; nothing was changed", seconds)}, nil
 				return
 			}
 			err = fmt.Errorf("engine: %v", r)
@@ -304,6 +359,13 @@ func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionN
 // Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いているページ、アノテーション
 type Awaited struct {
 	Workroom   string          `json:"workroom"`
-	Page       string          `json:"page"`
+	Page       string          `json:"page"`             // 付いているページ（レコードに付いた物は空）
+	Record     *RecordRef      `json:"record,omitempty"` // 付いているレコード（ページに付いた物は無い）
 	Annotation json.RawMessage `json:"annotation"`
+}
+
+// RecordRef は、レコード 1 件の種類と id
+type RecordRef struct {
+	Subject string `json:"subject"`
+	ID      string `json:"id"`
 }

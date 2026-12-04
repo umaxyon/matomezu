@@ -174,6 +174,8 @@ export const LOCK = kit.definePermission({
   // 変える所が分からないアクションは、ページのロックでは止めない（行った後の keeps が止める）。ページを含むブックの全部を変えるなら、どれかのページがロック中で止める。
   // アノテーションは図の中身ではないので止めない
   denies: q => {
+    // アノテーションは中身ではないので止めない（ロックしたレコードのアノテーションも）
+    if (q.action.target === "annotations") return false
     if (q.kind === "record")
       return (
         q.def.lockable === true &&
@@ -182,7 +184,7 @@ export const LOCK = kit.definePermission({
         !q.action.lockSwitch
       )
     // 置き場所はロックで止めない（ロックした物も、動かせる）
-    if (q.kind === "place" || q.action.target === "annotations") return false
+    if (q.kind === "place") return false
     // バックヤードのブックとその中のページは、利用者もロックできない
     if (q.backyardEntry && LOCKS.includes(q.action.id)) return true
     if (q.kind === "page") {

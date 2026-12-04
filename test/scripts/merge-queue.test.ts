@@ -13,6 +13,7 @@ import {
   candidateOf,
   collect,
   describePlan,
+  e2eStep,
   errorLines,
   type Failure,
   FULL_RUN,
@@ -44,6 +45,7 @@ import {
   type Steps,
   stack,
   stepsFor,
+  stoppedNote,
   succeeded,
   summary,
   testAll,
@@ -846,4 +848,14 @@ test("一緒に流した頼みには、そのブランチの行き先と作り�
   })
   expect(reportFor(report, [{ name: "feat/a", sha: "1" }]).regenerated).toEqual([{ name: "feat/a", sha: "1" }])
   expect(reportFor(report, [{ name: "feat/c", sha: "9" }]).outcomes.map(o => o.kind)).toEqual(["main-side"])
+})
+
+test("e2e の落ちに、はじめの回で止まった所を添える。表に無い落ちには何も添えない", () => {
+  const stopped = { "shape-panel.spec.ts:15": "Click @ e2e/helpers/stage-menu.ts:50" }
+  expect(stoppedNote("shape-panel.spec.ts:15", stopped)).toBe("（止まった所 Click @ e2e/helpers/stage-menu.ts:50）")
+  expect(stoppedNote("smoke.spec.ts:300", stopped)).toBe("")
+})
+
+test("キューの e2e は --reporter を付けず、playwright.config.ts のレポーター（止まった所を書く物）で流す", () => {
+  for (const net of [true, false]) expect(e2eStep({ net }).cmd.some(a => a.startsWith("--reporter"))).toBe(false)
 })

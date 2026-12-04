@@ -107,7 +107,8 @@ test("読んでいる間に届いた新しい版の知らせは、読んだ古�
   expect(rawBooksOf(saved.pages, saved.folders)).toEqual([b1With("new")])
 })
 
-test("読んでいる間に届いたレコード・番号・設定・アノテーションの知らせは、読んだ世界の上に当て直し、消さない", async () => {
+// 読み込みを始め、名乗った所で止めたホストクライアント（answer で読んだ世界を返す。listeners で知らせを送る）
+async function reading() {
   let answer = (_: Response) => {}
   const listeners = new Map<string, (data: string) => void>()
   const host = serverClient({
@@ -129,6 +130,11 @@ test("読んでいる間に届いたレコード・番号・設定・アノテ�
   const loading = host.load()
   listeners.get("hello")?.(JSON.stringify({ client: "c1" }))
   await Bun.sleep(0)
+  return { host, listeners, loading, answer: (r: Response) => answer(r) }
+}
+
+test("読んでいる間に届いたレコード・番号・設定・アノテーションの知らせは、読んだ世界の上に当て直し、消さない", async () => {
+  const { host, listeners, loading, answer } = await reading()
   // 読んだ世界より後に足されたレコード（読んだ世界には無い）
   listeners.get("changed")?.(
     JSON.stringify(
@@ -147,4 +153,26 @@ test("読んでいる間に届いたレコード・番号・設定・アノテ�
   host.connect(store)
   expect(Object.keys(store.state.getState().records[WORKROOM.id] ?? {})).toEqual(["r1"])
   expect(store.state.getState().counters).toEqual({ [WORKROOM.id]: { room: 2 } })
+})
+
+test("読んでいる間に届いたホストの様子とほかのホストの様子の知らせは、読んだ古い物で消さない", async () => {
+  const { host, listeners, loading, answer } = await reading()
+  const peers = (label: string) => ({
+    paired: [{ hostId: "h1", label, userLabel: "", state: "connected" }],
+    found: [],
+    requests: [],
+  })
+  listeners.get("host-peers")?.(JSON.stringify(peers("新しい")))
+  const status = (name: string) => ({ hostId: "me", name, osHostName: "me", open: true })
+  listeners.get("host-status")?.(JSON.stringify(status("新しい名前")))
+  answer(
+    new Response(
+      JSON.stringify({ ...dataOf([b1With()]), settings: null, host: status("古い名前"), hostPeers: peers("古い") }),
+    ),
+  )
+  const saved = await loading
+  const store = newStore({ books: [], saved: saved.saved, observe: bulk => host.observe(bulk) })
+  host.connect(store)
+  expect(store.state.getState().hostPeers?.paired[0]?.label).toBe("新しい")
+  expect(store.state.getState().hostStatus?.name).toBe("新しい名前")
 })

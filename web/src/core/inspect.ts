@@ -29,6 +29,7 @@ import { idsIn } from "./ids"
 import type { KeyBinding } from "./keys"
 import { permissionSteps } from "./mediator"
 import { backyardEntryIn, type WithFolders } from "./permission-input"
+import { recordAnnotationAllowed } from "./record-annotation"
 import type { WithSource } from "./record-source"
 import type { BinderMeta, BookMeta } from "./schema/book"
 
@@ -36,6 +37,7 @@ import type { BinderMeta, BookMeta } from "./schema/book"
 export type Source =
   | { source: "catalog"; table: "actions" | "pageTypes"; id: string } // 表にその定義があるか
   | { source: "pageType"; id: string; field: "actions.without" | "actions.add" } // ページのタイプが外す・足すアクション
+  | { source: "subject"; id: string; field: "annotations" } // レコードの種類の対象の定義が、アクションの付く先のアノテーションを受けるか
   | { source: "action"; id: string; field: "attach"; pageType: string } // アクションの付く先が、そのタイプのページに当てはまるか
   | { source: "action"; id: string; field: "attach.books" | "attach.pages" } // アクションが、どのブック・どのページにも付くか（ページを名指さないとき）
   | { source: "action"; id: string; field: "run" } // 名指した所がブックに無い: ここでは止めず、行う側（run）が断る
@@ -78,7 +80,7 @@ export type Query =
       where?: Where
       actor: Actor
       // レコードが対象のアクションの宛先のレコード（作るなら none）と、そのレコードが指すほかのレコード。認可ステップは record があるときに見る
-      record?: { record: unknown; refs: readonly ReferredRecord[] }
+      record?: { record: unknown; refs: readonly ReferredRecord[]; subject?: string } // subject はレコードの種類（無ければアクションの対象。レコードのアノテーションに行うアクションは、そのレコードの種類）
       // ブックの中でなく、ページそのもので問うときのページ（ブックの外のページか、ブックの外のバインダの中のページか、作るページ）。認可ステップには kind "page" で問い、
       // ブック・ページ・アノテーションが対象のアクションを使えるかは、そのページのタイプで決める
       page?: AskedPage
@@ -172,6 +174,18 @@ export function openedQuery(action: string, on: AskedOutermost, actor: Actor, wh
 export const decide = <V>(steps: Step<V>[]): Inspected<V> => {
   const hit = steps.find(s => s.value !== null)
   return { value: hit?.value ?? null, decidedBy: hit?.from ?? null, steps }
+}
+
+// レコードのアノテーションに行うアクションを使えるかのステップ: レコードの種類の対象の定義がアノテーションを受け（annotations）、アクションの付く先の種類を外していない
+function recordSteps(catalog: CoreCatalog, def: ActionDef, record: { subject?: string }): Step<boolean>[] {
+  const subject = record.subject ?? def.target
+  const attached = def.attach?.annotations ?? []
+  return [
+    {
+      from: { source: "subject", id: subject, field: "annotations" },
+      value: attached.length > 0 && attached.every(a => recordAnnotationAllowed(catalog, subject, a)),
+    },
+  ]
 }
 
 // タイプ type でアクションを使えるかのステップ: タイプが外す（without）→ タイプが足す（add）→ アクションの付く先（attach）
@@ -366,14 +380,14 @@ function action(
             { kind: "page", action: def, ...page, page: pageMetaOf(page.page), actor: q.actor },
             ctx,
           )
-        : record && catalog.subjects.has(def.target)
+        : record && catalog.subjects.has(record.subject ?? def.target)
           ? permissionSteps(
               catalog,
               {
                 kind: "record",
                 action: def,
-                subject: def.target,
-                def: catalog.subjects.get(def.target) as SubjectDef,
+                subject: record.subject ?? def.target,
+                def: catalog.subjects.get(record.subject ?? def.target) as SubjectDef,
                 record: record.record,
                 refs: record.refs,
                 actor: q.actor,
@@ -393,7 +407,9 @@ function action(
             ...permitted,
             ...typeSteps(def, pageType(catalog, page.page.type)),
           ])
-        : decide([known, visitorLocal, userOnly, participation])
+        : record
+          ? decide([known, visitorLocal, userOnly, participation, ...permitted, ...recordSteps(catalog, def, record)])
+          : decide([known, visitorLocal, userOnly, participation])
   const center = controlCenter === NO_CONTROL_CENTER ? undefined : catalog.controlCenters.get(controlCenter)
   if (!center)
     return decide([

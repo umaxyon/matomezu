@@ -62,12 +62,13 @@ type participantNote struct {
 	WakeHost        string        `json:"wakeHost,omitempty"`        // 送り先エッジの AI のプログラムのプロセス id（join の頼みに MCP が添え、プロセスが替わるとフックが移す。followHost。結び直しには使わない。watch.go）
 	WakeHostSpace   string        `json:"wakeHostSpace,omitempty"`   // WakeHost が通じる範囲の印（WakeHost と一緒に書く。分からなければ空）
 	WakeSession     string        `json:"wakeSession,omitempty"`     // 送り先エッジのセッション id（join の頼みに MCP が添えた、AI のプログラムが MCP を立てたときの物。プロセスが替わるとフックが移す。followHost。watch.go）
-	SessionPid      string        `json:"sessionPid,omitempty"`      // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（居なくなったら退室。名乗った呼び出しが書き、送り先エッジを移すときに消す）
+	SessionPid      string        `json:"sessionPid,omitempty"`      // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（居なくなったらセッションが終わった。名乗った呼び出しが書き、送り先エッジを移すときに消す）
 	SessionPidSpace string        `json:"sessionPidSpace,omitempty"` // そのプロセス id が通じる範囲の印（常駐の印と同じときだけ、居るかを確かめる）
 	Refreshable     bool          `json:"refreshable,omitempty"`     // 結んだ会話の AI のプログラムが、会話を空にできると名乗った（話しかけのフックが添える。refresh.go）
 	RefreshDue      string        `json:"refreshDue,omitempty"`      // 受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
 	RefreshLent     string        `json:"refreshLent,omitempty"`     // 部品に渡した RefreshDue（空にしたあとの会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
 	ClientUpdate    *clientUpdate `json:"clientUpdate,omitempty"`    // 結んだ会話の AI ごとの部品が古いときの様子（古くなければ無い。話しかけのフックが届くたびに置き換える。client_update.go）
+	Ended           bool          `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch.go の wakeStateLocked）
 }
 
 // live は、窓に知らせる参加者の様子（モデルとブランチと、会話を空にできると名乗ったかと、起動し直さないと部品の更新が入らないか。空は省く）
@@ -97,8 +98,8 @@ func (h *Hub) liveLocked(id string) participantLive {
 	n := h.participantNotes[id]
 	l := n.live()
 	l.ContextUse = h.contextOfLocked(n.SessionID)
-	if h.wakeReachLocked(id) == engine.WakeReaches {
-		l.Wake = engine.WakeReaches
+	if w := h.wakeStateLocked(id, time.Now()); w != engine.WakeNone {
+		l.Wake = w
 	}
 	return l
 }
@@ -313,18 +314,13 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 				if s.State != stateJoined || s.Workroom != room.ID {
 					continue
 				}
-				// 居座っている参加者が名乗った、セッションと同じだけ生きるプロセスが居なくなっていれば、そのセッションは終わっている。退室させて、ワークルームを空ける
-				if h.sessionEnded(s.ID) {
-					if err := h.leaveEnded(s.ID); err != nil {
-						return Joined{}, err
-					}
-					left = true
-					continue
-				}
+				// 居座っている参加者が名乗った、セッションと同じだけ生きるプロセスが居なくなっていれば、そのセッションは終わっている。
+				// 退室させずに生きていない参加者と同じに扱い、引き継ぐか新しく始めるかを利用者が画面で選ぶ（引き継げば、待たせていた物が移る。leavers.go）
 				alive, err := h.alive(s.ID, time.Now())
 				if err != nil {
 					return Joined{}, err
 				}
+				h.recheckWakes() // 会話が終わったと今見たなら、鳥にもすぐ出す
 				if alive {
 					return Joined{Reason: "workroom-in-use", Detail: "workroom " + req.Workroom + " already has a participant who is alive (a person or AI joined it recently); do not ask again, tell the user in the chat. A participant who keeps its participant id continues without joining again"}, nil
 				}
@@ -343,18 +339,23 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	if done, ok, err := h.joinByPass(req, ids, roomID, occupant); ok || err != nil {
 		return done, err
 	}
+	wanted := req.Workroom // 続きを頼むワークルームの名前（同じセッション名の、会話の終わった参加者のワークルームのときもある）
 	if !continuing && req.Participant == "" && req.SessionName != "" {
 		for _, s := range records {
 			if !s.sitting() || s.AI != req.AI || s.Env != req.Env || s.SessionName != req.SessionName {
 				continue
 			}
 			if s.State != stateRequested {
-				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、/clear のあと join し直したときなど）、退室させて頼み直しにする。
+				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、/clear のあと join し直したときなど）、
+				// 退室させずに、その参加者のワークルームの続きの要求にする（利用者が画面で引き継ぐか新しく始めるかを選ぶ）。
 				// 「参加済み」と答えると、頼んだ会話は参加の id を受け取れず、前の参加者も使えないまま止まる
-				if h.sessionEnded(s.ID) {
-					if err := h.leaveEnded(s.ID); err != nil {
+				if h.wakeState(s.ID) == engine.WakeEnded {
+					h.recheckWakes()
+					rooms, err := h.workrooms()
+					if err != nil {
 						return Joined{}, err
 					}
+					wanted = roomName(rooms, s.Workroom)
 					continue
 				}
 				return alreadyJoined(s), nil
@@ -368,8 +369,8 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	if workspace != "" {
 		args["adeWorkspace"] = workspace
 	}
-	if req.Workroom != "" {
-		args["wantedName"] = req.Workroom
+	if wanted != "" {
+		args["wantedName"] = wanted
 	}
 	made, err := h.performAs(ids.Participant, args)
 	if err != nil || !made.OK {
@@ -386,13 +387,17 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	return Joined{OK: true, Participant: result.Participant}, h.settleNotes()
 }
 
-// alive は、受け入れ済みの参加者 id が、時点 now で生きているか（起こす知らせを渡せる通り道がつながっているか、最後に呼ばれてから、利用者の設定の参加の有効時間以内）
+// alive は、受け入れ済みの参加者 id が、時点 now で生きているか（aliveLocked）
 func (h *Hub) alive(id string, now time.Time) (bool, error) {
-	settings, _ := h.Data()
 	h.mu.Lock()
-	called, wake := h.participantNotes[id].Called, h.wakeReachLocked(id)
-	h.mu.Unlock()
-	return h.engine.ParticipantAlive(settings, called, wake, now)
+	defer h.mu.Unlock()
+	return h.aliveLocked(id, now)
+}
+
+// aliveLocked は、受け入れ済みの参加者 id が、時点 now で生きているか: 通り道の様子（wakeStateLocked）が reaches か、
+// none で最後に呼ばれてから利用者の設定の参加の有効時間以内。lost・ended なら生きていない（h.mu を持って呼ぶ）
+func (h *Hub) aliveLocked(id string, now time.Time) (bool, error) {
+	return h.engine.ParticipantAlive(h.settings, h.participantNotes[id].Called, h.wakeStateLocked(id, now), now)
 }
 
 // dropIfEnded は、要求中の参加者 s のセッションが終わっていれば、知らせずに消す（セッションが終わったときに行うアクションで）。waiting は、消さずに答えを待っているか

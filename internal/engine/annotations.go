@@ -140,3 +140,30 @@ func AnnotatedPage(page json.RawMessage, annotations map[string]json.RawMessage)
 func AnnotatedBinder(pages []json.RawMessage, annotations map[string]json.RawMessage) Annotated {
 	return Annotated{Kind: "binder", Pages: pages, Annotations: annotations}
 }
+
+// RecordAnnotated は、AI に見せるレコード 1 件とそのアノテーションの並び
+type RecordAnnotated struct {
+	Subject     string          `json:"subject"`
+	ID          string          `json:"id"`
+	Record      json.RawMessage `json:"record"`
+	Annotations json.RawMessage `json:"annotations"`
+}
+
+// AIRecordNotes は、レコード 1 件の、AI に見せるアノテーションの並び（付いているレコード・awaits・送り先を添えた物）と、待っている物を知らせる 1 行（アノテーションの id → 1 行）
+type AIRecordNotes struct {
+	Annotations []json.RawMessage `json:"annotations"`
+	Briefs      map[string]string `json:"briefs"`
+}
+
+// AIRecordAnnotations は、レコードとそのアノテーションの組ごとに、AI に見せる並びと 1 行を返す（並びは items と同じ順）
+func (e *Engine) AIRecordAnnotations(items []RecordAnnotated) (out []AIRecordNotes, err error) {
+	b, err := json.Marshal(items)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	if err := json.Unmarshal([]byte(e.forAIRecords(string(b))), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

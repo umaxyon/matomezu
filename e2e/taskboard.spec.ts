@@ -3,7 +3,7 @@ import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
-import { showProjectBoard } from "./helpers/taskboard"
+import { boardEntered, showProjectBoard } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = {
@@ -206,8 +206,7 @@ test("レーンのタイトル帯をドラッグすると、レーンが左右�
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
   await showProjectBoard(board)
-  // 入る動き（右から滑り込む）が終わって、位置が止まってから測る（動いている間の位置でつかむと、別の所を運ぶことになる）
-  await expect(board).toHaveAttribute("data-state", "idle")
+  await boardEntered(board) // 動いている間の位置でつかむと、別の所を運ぶことになる
   const lanes = board.locator("[data-lane]")
   const ids = async () => lanes.evaluateAll(els => els.map(e => e.getAttribute("data-lane")))
   const before = await ids()
@@ -219,18 +218,6 @@ test("レーンのタイトル帯をドラッグすると、レーンが左右�
 
   // つかんで先頭のレーンの上へ運ぶと、先頭の手前（左の辺）に印が出て、離すと入れ替わる
   const handle = lanes.nth(1).locator("> div").first()
-  let last = ""
-  await expect
-    .poll(
-      async () => {
-        const now = JSON.stringify([await handle.boundingBox(), await lanes.nth(0).boundingBox()])
-        const same = now === last
-        last = now
-        return same
-      },
-      { intervals: [100] },
-    )
-    .toBe(true)
   const from = (await handle.boundingBox())!
   const over = (await lanes.nth(0).boundingBox())!
   await page.mouse.move(from.x + 40, from.y + 6)
@@ -316,7 +303,7 @@ test("完了のアクションで、チケットカードが完了のレーン�
   const ticket = added.result?.ticket as string
   const board = page.locator(`[data-board="${first.id}"]`)
   await showProjectBoard(board)
-  await expect(board).toHaveAttribute("data-state", "idle")
+  await boardEntered(board)
   const card = board.locator("[data-card]", { hasText: "完了させるチケット" })
   await expect(card).toBeVisible()
   // ほかの道で完了のレーンへは入れない

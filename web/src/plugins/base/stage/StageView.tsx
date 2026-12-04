@@ -16,6 +16,7 @@ import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { Slot } from "../../../ui/Slot"
 import { useStageId } from "../../../ui/scope"
+import { NO_SCREEN, useScreenIdHere } from "../../../ui/screen-context"
 import { useCatalog, useMatomezuState, useStoreActions } from "../../../ui/store-context"
 import { stopTextDrag } from "../../../ui/text-drag"
 import { useHoldsContents, useStage } from "../../../ui/view-hooks"
@@ -185,12 +186,13 @@ function EmptyStage({ stage }: { stage: string }) {
 // 印刷プレビューの間は、レイヤーを描かず印刷プレビューのビューだけを描く（ページの座標で描くレイヤーが、並べた印刷区画の上のずれた所に出ないように）
 function BookContent({ stage, previewing }: { stage: string; previewing: boolean }) {
   const style = usePageLookStyle() // 開いているページのテーマの値・文字の色の値・タイプのプラグインのテーマキー（ページを開いていなければ空）
+  const screen = useScreenIdHere() ?? NO_SCREEN
   return (
     <div className={styles.book} style={style}>
       {previewing ? (
         <PrintPreviewView />
       ) : (
-        <AnchorsProvider stage={stage}>
+        <AnchorsProvider place={{ stage, screen }}>
           <CornersProvider>
             <Slot name={BOOK_LAYERS} props={{}} />
           </CornersProvider>

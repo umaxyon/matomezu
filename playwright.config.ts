@@ -1,12 +1,18 @@
 // 実際のブラウザのテスト。bun run e2e。本番向けにビルドした画面（e2e/.dist）を、ワーカーごとに立てる常駐（matomezu serve）が配る（e2e/fixtures.ts）。
 // 追加プラグインを取り込む画面（e2e/plugins/）は、見本のプラグインのフォルダを結んだ常駐で確かめる
+import { resolve } from "node:path"
 import { defineConfig, devices } from "@playwright/test"
 import type { HostOptions, TestOptions } from "./e2e/fixtures"
 
 export default defineConfig<TestOptions, HostOptions>({
   testDir: "e2e",
   outputDir: "e2e/.results",
-  reporter: [["list"]],
+  // 止まった所を書くレポーターを、手元とキューで同じに掛ける。json の報告はファイルを頼まれたとき（取り込みのキュー）だけ足す
+  reporter: [
+    ["list"],
+    [resolve("scripts/e2e-stopped-at.ts")],
+    ...(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE ? [["json"] as ["json"]] : []),
+  ],
   globalSetup: "./e2e/global-setup.ts",
   use: {
     ...devices["Desktop Chrome"],
@@ -18,7 +24,12 @@ export default defineConfig<TestOptions, HostOptions>({
     {
       name: "plugins",
       testMatch: "plugins/**",
-      use: { hostArgs: ["--plugin", "test/added-plugins/ex2"], enabledPlugins: ["ex2"] },
+      // 言語を選んだ状態で始める
+      use: {
+        hostArgs: ["--plugin", "test/added-plugins/ex2"],
+        enabledPlugins: ["ex2"],
+        settings: { "@matomezu/base:lang": "matomezu:ja" },
+      },
     },
   ],
 })

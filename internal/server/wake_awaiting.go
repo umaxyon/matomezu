@@ -7,15 +7,19 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// awaitedRef は、知らせたアノテーション 1 つ: 付いているページと、知らせた時の値
+// awaitedRef は、知らせたアノテーション 1 つ: 付いているページか、付いているレコード（record。ページに付いた物は無い）と、知らせた時の値
 type awaitedRef struct {
-	page string
-	body json.RawMessage
+	page   string
+	record *storage.RecordKey
+	body   json.RawMessage
 }
 
 // wakeOnAwaited は、送り先の AI の応えを新しく待つようになった物 awaited を、送り先のワークルームごとに 1 つの知らせにして、そこに入っている AI の行列に入れる（h.mu を持って呼ぶ）
@@ -29,7 +33,11 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 		if _, ok := rooms[a.Workroom]; !ok {
 			order = append(order, a.Workroom)
 		}
-		rooms[a.Workroom] = append(rooms[a.Workroom], awaitedRef{page: a.Page, body: a.Annotation})
+		ref := awaitedRef{page: a.Page, body: a.Annotation}
+		if a.Record != nil {
+			ref.record = &storage.RecordKey{Subject: a.Record.Subject, Record: a.Record.ID}
+		}
+		rooms[a.Workroom] = append(rooms[a.Workroom], ref)
 	}
 	occupants := map[string]string{}
 	for _, body := range h.recordsOfRole("participants") {
@@ -44,16 +52,42 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 			continue
 		}
 		refs := rooms[room]
-		line := "matomezu from the user " + asUserMark + ": the user left " + strconv.Itoa(len(refs)) + " note(s) or mark(s) for you on the screen; view shows them under awaiting"
+		line := "matomezu from the user " + asUserMark + ": the user left " + strconv.Itoa(len(refs)) + " note(s) or mark(s) for you on the screen; " + awaitedWhere(refs)
 		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: noticeLine(line), asUser: true, awaited: refs})
 	}
 }
 
-// awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページに無いか（h.mu を持って呼ぶ）
+// awaitedWhere は、知らせる物 refs をどこで読むか（ページの物は view の awaiting、レコードの物は read_records でそのレコードを読む。AI に返す英語の文）
+func awaitedWhere(refs []awaitedRef) string {
+	onRecords, onPages := []string{}, false
+	for _, ref := range refs {
+		onPages = onPages || ref.record == nil
+		if ref.record != nil {
+			r := ref.record.Subject + " " + ref.record.Record
+			if !slices.Contains(onRecords, r) {
+				onRecords = append(onRecords, r)
+			}
+		}
+	}
+	if len(onRecords) == 0 {
+		return "view shows them under awaiting"
+	}
+	where := "read_records with the kind and id shows those on records (" + strings.Join(onRecords, ", ") + ")"
+	if onPages {
+		return "view shows those on pages under awaiting, and " + where
+	}
+	return where
+}
+
+// awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページ（レコード）に無いか（h.mu を持って呼ぶ）
 func (h *Hub) awaitedGone(refs []awaitedRef) bool {
 	for _, ref := range refs {
+		held := h.annotations[ref.page]
+		if ref.record != nil {
+			held = h.recordNotes[*ref.record]
+		}
 		var list []json.RawMessage
-		if json.Unmarshal(h.annotations[ref.page], &list) != nil {
+		if json.Unmarshal(held, &list) != nil {
 			continue
 		}
 		for _, a := range list {

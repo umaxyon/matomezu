@@ -12,11 +12,12 @@ import (
 // performOnSchema は perform の on の形（アクション 1 つでも、actions の 1 つでも同じ）
 var performOnSchema = map[string]any{
 	"type":        "object",
-	"description": "What the action is done on: the book, for an action whose target is book (or a binder that is not in a book, to add, duplicate, move, remove or change the pages in it); the page, for an action whose target is page or annotations (the page's id alone; no book: for annotations, the page the annotation is on); the record, for an action whose target is a subject listed in actions (subjects). Leave on out to make a new record.",
+	"description": "What the action is done on: the book, for an action whose target is book (or a binder that is not in a book, to add, duplicate, move, remove or change the pages in it); the page, for an action whose target is page or annotations (the page's id alone; no book: for annotations, the page the annotation is on); the record and its subject, for an action whose target is annotations when the annotation is on a record (read_records answers a record's annotations); the record, for an action whose target is a subject listed in actions (subjects). Leave on out to make a new record.",
 	"properties": map[string]any{
-		"book":   map[string]any{"type": "string", "description": "The book's id, or the id of a binder that is not in a book (see read_folder)."},
-		"page":   map[string]any{"type": "string", "description": "The page's id (see read_book or view)."},
-		"record": map[string]any{"type": "string", "description": "The record's id."},
+		"book":    map[string]any{"type": "string", "description": "The book's id, or the id of a binder that is not in a book (see read_folder)."},
+		"page":    map[string]any{"type": "string", "description": "The page's id (see read_book or view)."},
+		"record":  map[string]any{"type": "string", "description": "The record's id."},
+		"subject": map[string]any{"type": "string", "description": "With record, for an annotation action on a record's annotations (such as a note on a ticket): the record's subject id. Only for annotation actions."},
 	},
 	"additionalProperties": false,
 }

@@ -18,7 +18,14 @@ import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
 import { BROKEN, namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
 import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/library-settle"
+import {
+  type RecordAnnotations,
+  recordAnnotationsList,
+  restoreRecordAnnotationsChanges,
+  withRecordAnnotations,
+} from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
+import type { LiveWake } from "../core/settings"
 import { type Unfinished, unfinishedOf } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type {
@@ -63,13 +70,14 @@ import {
   PENDING_MESSAGES,
   PluginsSchema,
   PURGE_ANSWER,
+  RecordAnnotationsSchema,
   SCREEN_PLUGINS_DISABLED,
   ShowSchema,
   TouchedSchema,
   UNINSTALL_ANSWER,
   UpdateStatusSchema,
 } from "./server-schemas"
-import { editLocksOf, recordLocksOf, showIn, viewOf } from "./server-view"
+import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
 
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
@@ -180,7 +188,7 @@ export const reloadStoppedWindow = (): void => browserNet.reload()
 const liveOf = (v: {
   model?: string | undefined
   branch?: string | undefined
-  wake?: "reaches" | undefined
+  wake?: LiveWake | undefined
   contextUse?: ContextUse | undefined
   refreshable?: true | undefined
   pendingUpdate?: "restart" | undefined
@@ -261,6 +269,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let settings: unknown
   let unreadableBooks: readonly Warning[] | undefined // 常駐が読めないと決めたブック（読んだか知らされた物。行と組で store に渡す）
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
+  let recordAnnotations: RecordAnnotations = {} // 種類の id → レコードの id → アノテーションの並び
   let records: unknown = {} // 対象の定義が足した種類のレコード（種類の id → id → レコード）
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
   let touched: Record<string, string> = {} // ブックの id → 触れた（開いたか書いた）時刻
@@ -331,6 +340,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         ...(unreadableBooks ? { unreadableBooks } : {}),
         settings,
         annotations,
+        recordAnnotations: recordAnnotationsList(recordAnnotations),
         records,
         counters,
         touched,
@@ -347,7 +357,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     return Array.isArray(list) && list.length === 0 ? rest : { ...rest, [page]: list }
   }
   // 読んでいる間に届いた知らせ（読むごとに 1 つ）: ids は知らせで変わった・消えたページとフォルダの id、
-  // replays は版を比べずに当てる物（設定・アノテーション・レコード・番号）を当てる処理で、読んだ世界の上に届いた順に当て直す
+  // replays は版を比べずに当てる物（設定・アノテーション・レコード・番号・ホストとほかのホストの様子）を当てる処理で、読んだ世界の上に届いた順に当て直す
   interface During {
     ids: Set<string>
     replays: (() => void)[]
@@ -410,8 +420,17 @@ export function serverClient(net: Net = browserNet): HostClient {
     settings = data.settings ?? undefined
     if (data.unreadableBooks) unreadableBooks = data.unreadableBooks
     annotations = data.annotations ?? {}
+    recordAnnotations = withRecordAnnotations({}, restoreRecordAnnotationsChanges(data.recordAnnotations))
     records = data.records ?? {}
     counters = data.counters ?? {}
+    if (data.host) {
+      hostStatus = data.host
+      instance?.setHostStatus(data.host)
+    }
+    if (data.hostPeers) {
+      hostPeers = data.hostPeers
+      instance?.setHostPeers(data.hostPeers)
+    }
     for (const replay of replays) replay()
     plugins = data.plugins ?? []
     closures = data.pluginClosures ?? {}
@@ -437,14 +456,6 @@ export function serverClient(net: Net = browserNet): HostClient {
     if (data.update) {
       updateStatus = data.update
       instance?.setUpdateStatus(data.update)
-    }
-    if (data.host) {
-      hostStatus = data.host
-      instance?.setHostStatus(data.host)
-    }
-    if (data.hostPeers) {
-      hostPeers = data.hostPeers
-      instance?.setHostPeers(data.hostPeers)
     }
     // 参加者の様子は、読んだ物で全部を入れ替える
     participantLive = {}
@@ -608,6 +619,10 @@ export function serverClient(net: Net = browserNet): HostClient {
         if (e.unreadableBooks) unreadableBooks = e.unreadableBooks
         if (e.settings !== undefined) settings = e.settings
         for (const [page, list] of Object.entries(e.annotations ?? {})) annotations = withPageAnnotations(page, list)
+        recordAnnotations = withRecordAnnotations(
+          recordAnnotations,
+          restoreRecordAnnotationsChanges(e.recordAnnotations),
+        )
         if (e.records && e.records.length > 0) records = withRecords(restoreRecords(records), e.records)
         if (e.counters) counters = withCounters(restoreCounters(counters), e.counters)
       })
@@ -640,21 +655,37 @@ export function serverClient(net: Net = browserNet): HostClient {
       instance?.setUpdateStatus(updateStatus)
     })
     on("host-status", data => {
-      hostStatus = HostStatusSchema.parse(JSON.parse(data))
-      instance?.setHostStatus(hostStatus)
+      const status = HostStatusSchema.parse(JSON.parse(data))
+      noticed(() => {
+        hostStatus = status
+        instance?.setHostStatus(status)
+      })
     })
     on("pending-messages", data => {
       pendingMessages = PENDING_MESSAGES.parse(JSON.parse(data))
       instance?.setPendingMessages(pendingMessages)
     })
     on("host-peers", data => {
-      hostPeers = HostPeersSchema.parse(JSON.parse(data))
-      instance?.setHostPeers(hostPeers)
+      const peers = HostPeersSchema.parse(JSON.parse(data))
+      noticed(() => {
+        hostPeers = peers
+        instance?.setHostPeers(peers)
+      })
     })
     on("annotations", data => {
       const e = AnnotationsSchema.parse(JSON.parse(data))
       noticed(() => {
         annotations = withPageAnnotations(e.page, e.annotations)
+      })
+      show()
+    })
+    on("record-annotations", data => {
+      const e = RecordAnnotationsSchema.parse(JSON.parse(data))
+      noticed(() => {
+        recordAnnotations = withRecordAnnotations(
+          recordAnnotations,
+          restoreRecordAnnotationsChanges(e.recordAnnotations),
+        )
       })
       show()
     })
@@ -946,17 +977,26 @@ export function serverClient(net: Net = browserNet): HostClient {
           view: viewOf(next.catalog.core, state),
           editLocks: editLocksOf(state),
           recordLocks: recordLocksOf(state),
+          recordNoteLocks: recordNoteLocksOf(state),
         })
         if (now === told && !focused) return
         told = now
         viewSeq += 1
+        // 送れなかったら（常駐がまだこのつながりを知らないときも）、知らせていないことにして、次に変わったときと次の hello で送り直す
+        // （送らないままだと、利用者が直している物を常駐が知らず、AI の変更を断らない）
+        const failed = () => {
+          if (told === now) told = ""
+        }
         void net
           .fetch("api/view", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ client, ...JSON.parse(now), focused, seq: viewSeq }),
           })
-          .catch(() => {})
+          .then(res => {
+            if (!res.ok) failed()
+          })
+          .catch(failed)
       }
       tell(net.focused())
       // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り、
