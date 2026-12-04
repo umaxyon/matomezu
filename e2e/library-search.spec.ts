@@ -23,7 +23,7 @@ test("書庫の検索は、名前に言葉を含む物を中身の一覧に並�
   await openLibraryScreen(page)
   const field = page.getByRole("textbox", { name: "名前で検索" })
   const found = page.getByRole("list", { name: "見つかった物" })
-  // 検索の見出し（流れる知らせも status なので、見出しの文で選ぶ）
+  // 検索の見出し（トーストも status なので、見出しの文で選ぶ）
   const head = page.getByRole("status").filter({ hasText: "を含む名前" })
   await field.fill("検索の試し")
   await page.keyboard.press("Enter")
