@@ -1,4 +1,4 @@
-// 入力補助パネルのスロットの名前（base の ui.tsx で、core/catalog.ts の表に書き足す）。窓の根（ウィジェット window）が開ける
+// 入力補助パネルのスロットの名前（base の ui で、core/catalog.ts の表に書き足す）。窓の根（ウィジェット window）が開ける
 import { kit } from "../kit"
 
 // 入力Form に出す補助（絵文字のパネルなど）を名乗る物を置くスロット（何も描かない。ボタンとパネルは入力Form の側が描く）

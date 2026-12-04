@@ -4,7 +4,7 @@
 import { useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { moved } from "../../base"
-import { Grip, ModalForm, Problem, TextField, useGripDrag } from "../../base/ui"
+import { Grip, ModalForm, OneLineText, Problem, TextField, useGripDrag } from "../../base/ui"
 import styles from "./DataDialog.module.css"
 import { applyColumns, type ColumnPlan } from "./draft"
 import { type GridState, withColumns } from "./grid"
@@ -45,7 +45,7 @@ export function ColumnsModal({
         return from && to ? moved(p, from, to) : p
       }),
     order,
-    key => plan.find(r => String(r.key) === key)?.name ?? "",
+    key => <OneLineText text={plan.find(r => String(r.key) === key)?.name ?? ""} />,
   )
   const edit = (key: number, change: Partial<ColumnPlan>) => {
     setPlan(p => p.map(r => (r.key === key ? { ...r, ...change } : r)))

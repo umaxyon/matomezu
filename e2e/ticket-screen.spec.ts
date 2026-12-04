@@ -576,7 +576,7 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
 })
 
-test("クエスチョンの図の「元のページを開く」で「分割で開く」を選ぶと、同じブックのステージを分けて、右に元のページを開く", async ({
+test("クエスチョンの図の「元のページを開く」で「分割で開く」を選ぶと、同じブックのステージを分けて、右に元のページを開く。もう分けていれば右を替える", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -602,6 +602,16 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
     ai,
   )
   const figure = (drawn.result as { page: string }).page
+  const explained = await aiPerform(
+    page,
+    {
+      action: "@matomezu/base:page-add",
+      args: { type: "@matomezu/markdown:markdown", title: "案の説明", fields: { text: "# 案の中身" } },
+      on: { book },
+    },
+    ai,
+  )
+  const detail = (explained.result as { page: string }).page
   const asked = await aiPerform(
     page,
     {
@@ -609,7 +619,12 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
       args: {
         title: "配置の相談",
         questions: [
-          { title: "一覧の列", question: "どちらに？", scrap: { page: figure, area: { x: 0, y: 0, w: 780, h: 390 } } },
+          {
+            title: "一覧の列",
+            question: "どちらに？",
+            detail,
+            scrap: { page: figure, area: { x: 0, y: 0, w: 780, h: 390 } },
+          },
         ],
       },
     },
@@ -639,6 +654,12 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
   await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
   await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
   await expect(page.getByRole("button", { name: "ソースだけ" })).toBeVisible()
+  // もう分けているときに説明のページを「分割で開く」と、ステージは足さずに右のステージをそのページに替える
+  await page.getByRole("button", { name: /案の説明/ }).click()
+  await page.getByRole("menuitem", { name: "分割で開く" }).click()
+  await expect(page.getByRole("heading", { name: "案の中身" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
 })
 
 test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {

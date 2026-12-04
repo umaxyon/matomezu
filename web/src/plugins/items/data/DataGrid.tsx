@@ -91,7 +91,7 @@ export function DataGrid({
     if (entered !== "none") {
       const at = el.selectionStart ?? el.value.length
       const done = pasteInCell(el.value, at, el.selectionEnd ?? at, e.clipboardData.getData("text/plain"))
-      set(typed(grid, done.text.slice(0, MAX_CELL_CHARS)))
+      set(typed(grid, done.text))
       requestAnimationFrame(() => el.setSelectionRange(done.caret, done.caret))
       return
     }

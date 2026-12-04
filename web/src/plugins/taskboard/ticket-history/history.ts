@@ -5,7 +5,9 @@ import { z } from "zod"
 import { PALETTE } from "../../../plugin-api"
 import { BY } from "../by"
 import { kit } from "../kit"
+import { PROJECT } from "../project"
 import { TICKET } from "../ticket"
+import { completedTicketsText } from "./completed"
 
 export const HISTORY_TOPIC = kit.defineEnum({
   id: "history-topic",
@@ -51,21 +53,23 @@ export const TOPIC_COMPLETE = kit.defineEnumValue({
   data: { color: "success", textless: true },
 })
 
+const HISTORY_RECORD = z.strictObject({
+  id: z.string().min(1),
+  ticket: z.string().min(1),
+  topic: z.string().min(1),
+  text: z.string(), // 文を持たなくてよい題（data.textless）の行だけ空にできる（行う側が確かめる）
+  at: z.string(),
+  by: BY,
+  released: z.array(z.string().min(1)).optional(), // 完了の行だけが持つ: 完了で担当を外した、ワークルームの id（担当と同じに、消したワークルームの id は書いたまま残し、読む側が外す）
+})
+
 export const HISTORY = kit.defineSubject({
   id: "ticket-history",
   shownToVisitors: true,
   title: "ticket history",
   aiDescription:
     "One line of a ticket's history: the ticket's id, the topic (the id of a value of the enum history-topic), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added. Each line of the list has its ticket and time: list a ticket's history with where ticket.",
-  record: z.strictObject({
-    id: z.string().min(1),
-    ticket: z.string().min(1),
-    topic: z.string().min(1),
-    text: z.string(), // 文を持たなくてよい題（data.textless）の行だけ空にできる（行う側が確かめる）
-    at: z.string(),
-    by: BY,
-    released: z.array(z.string().min(1)).optional(), // 完了の行だけが持つ: 完了で担当を外した、ワークルームの id（担当と同じに、消したワークルームの id は書いたまま残し、読む側が外す）
-  }),
+  record: HISTORY_RECORD,
   refers: h => [{ subject: TICKET.id, id: h.ticket }],
   // 索引キー: どのチケットの行か・題・時点（read_records の where が受けるのは索引キーだけ）
   keys: {
@@ -79,9 +83,20 @@ export const HISTORY = kit.defineSubject({
   aiBrief: h => `${h.topic}: ${h.text}`,
   // 行には、どのチケットの行かと時点を添える（題で絞ったとき、どのチケットのいつの行かを見分けるのに）
   aiRow: h => ({ ticket: h.ticket, at: h.at }),
+  // 参加した AI に、そのワークルームが片付けたチケットを添える（完了の行から引く。完了は担当を外すので、担当からは引けない）
+  aiJoinedWorkroomReads: [kit.name("ticket-history"), TICKET.id, PROJECT.id],
+  aiJoinedWorkroom: (workroom, read) =>
+    completedTicketsText(
+      workroom,
+      read,
+      read.find(kit.name("ticket-history"), [{ key: "topic", eq: TOPIC_COMPLETE.id }]).flatMap(r => {
+        const row = HISTORY_RECORD.safeParse(r)
+        return row.success ? [row.data] : []
+      }),
+    ),
 })
 
-export type HistoryRecord = z.output<typeof HISTORY.record>
+export type HistoryRecord = z.output<typeof HISTORY_RECORD>
 
 // チケット履歴の行を新しい順に（同じ時点なら id の降順）。画面ごとに並べ方を変えず、ここで 1 つに決める
 export const newestFirst = <T extends { at: string; id: string }>(rows: readonly T[]): T[] =>

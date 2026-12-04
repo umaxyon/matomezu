@@ -1,4 +1,4 @@
-// 右サイドパネルのスロットとキーの範囲の名前（base の ui.tsx・index.ts で、core/catalog.ts の表に書き足す）。
+// 右サイドパネルのスロットとキーの範囲の名前（base の ui・index.ts で、core/catalog.ts の表に書き足す）。
 // スロットには何も渡さない。置いたウィジェットは、開いている中身が自分のときだけ描く
 import { kit } from "../kit"
 

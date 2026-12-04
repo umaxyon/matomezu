@@ -7,6 +7,7 @@ import {
   ADDED,
   added,
   crateOf,
+  filesEnding,
   folders,
   isView,
   named,
@@ -50,7 +51,7 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
   expect(bad).toEqual([])
 })
 
-// プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui.tsx（plugins の「プラグインの中の形」）
+// プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui（plugins の「プラグインの中の形」）
 test("プラグインが機能台帳に足す定義（kit.define…）は、見た目でないファイルにだけ書く", () => {
   const offenders = sources
     .filter(f => crateOf(f.rel) === "plugins" && (f.rel.endsWith(".tsx") || f.rel.endsWith("/ui.ts")))
@@ -67,12 +68,38 @@ test("プラグインの文言の表（defineMessages）は、messages.ts にだ
   expect(offenders).toEqual([])
 })
 
-test("見た目を結ぶ（definePluginUi）のは、プラグインの ui.tsx だけ", () => {
+test("見た目を結ぶ（definePluginUi）のは、プラグインの ui だけ", () => {
   const offenders = sources
     .filter(f => crateOf(f.rel) === "plugins" && !/\/ui\.tsx?$/.test(f.rel))
     .filter(f => /\bdefinePluginUi\(/.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
+})
+
+// ui は JSX があるときだけ ui.tsx（plugins の「プラグインの中の形」。追加プラグインの見本と scaffold の雛形も）。ts として変換できる ui.tsx は、JSX が無い
+const SCAFFOLD = join(ROOT, "internal/plugin/scaffold")
+const AS_TS = new Bun.Transpiler({ loader: "ts" })
+const parsesAsTs = (text: string) => {
+  try {
+    AS_TS.transformSync(text)
+    return true
+  } catch {
+    return false
+  }
+}
+test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。追加プラグインの見本と scaffold の雛形も）", () => {
+  const builtin = sources.filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
+  const samples = added
+    .filter(f => basename(f.rel) === "ui.tsx")
+    .map(f => ({ ...f, rel: `test/added-plugins/${f.rel}` }))
+  const scaffold = filesEnding(SCAFFOLD, "ui.tsx.tmpl").map(path => ({
+    rel: relative(ROOT, path),
+    text: readFileSync(path, "utf8"),
+  }))
+  const offenders = [...builtin, ...samples, ...scaffold].filter(f => parsesAsTs(f.text)).map(f => f.rel)
+  expect(offenders).toEqual([])
+  // 雛形の入口は ui.tsx か ui.ts（テストが名前を見落とさないように）
+  expect(readdirSync(SCAFFOLD).filter(n => /^ui\.tsx?\.tmpl$/.test(n))).toHaveLength(1)
 })
 
 // base の utils は、どの機能にも属さない共通の処理の置き場なので、base の utils の外のファイルを読まない。base の機能のフォルダも、直下のファイルも、kit も（kit は base の全部の文言を読むので、機能のフォルダにつながる）（plugins の「プラグインどうしの関係」）
@@ -88,7 +115,7 @@ test("base の utils は、base の utils の外のファイルを読まない",
   expect(offenders).toEqual([])
 })
 
-// プラグインの index.ts・ui.tsx（ui.ts）・messages.ts は、機能のフォルダの同じ役割のファイル（ui は、見た目を結ぶ定義の index も）だけを読み、フォルダの奥のファイルを直に読まない。
+// プラグインの index.ts・ui・messages.ts は、機能のフォルダの同じ役割のファイル（ui は、見た目を結ぶ定義の index も）だけを読み、フォルダの奥のファイルを直に読まない。
 // フォルダの中は、そのフォルダが組み直してよい。base の utils は機能のフォルダでないので除く（plugins の「プラグインの中の形」）
 const ENTRY_READS: Record<string, readonly string[]> = {
   "index.ts": ["index"],

@@ -309,7 +309,7 @@ function Away({ pointer, children }: { pointer: ReactNode; children: ReactNode }
   return useStandAway() !== NOT_AWAY ? pointer : children
 }
 
-// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
+// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。鳥の顔の列と文字の列を分け、折り返した行も文字の列の頭にそろえる。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
 function BubbleButton({
   text,
   workroom,
@@ -329,9 +329,13 @@ function BubbleButton({
       aria-label={t("Open note")}
       onClick={onClick}
     >
-      <span>
-        <RecipientFace workroom={workroom} size={BUBBLE_FACE} />
-        <EmojiText text={clampChars(text, BUBBLE_CHARS)} />
+      <span className={styles.head}>
+        <span className={styles.faceColumn}>
+          <RecipientFace workroom={workroom} size={BUBBLE_FACE} />
+        </span>
+        <span className={styles.textColumn} data-note-bubble-text>
+          <EmojiText text={clampChars(text, BUBBLE_CHARS)} />
+        </span>
       </span>
       <BubbleTail />
     </button>

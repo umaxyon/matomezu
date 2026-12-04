@@ -32,6 +32,10 @@ export const STORY_MESSAGES = defineMessages({
   Progress: { en: "Progress", ja: "進捗" },
   "Done {done} / {all}": { en: "Done {done} / {all}", ja: "完了 {done} / {all}" },
   "Tickets {all}": { en: "Tickets {all}", ja: "チケット {all}" },
+  "A card is in the way of the arrow": {
+    en: "A card is in the way of the arrow",
+    ja: "間にカードがあるので引けません",
+  },
   "The story could not be changed": {
     en: "The story could not be changed (it may have been changed elsewhere)",
     ja: "ストーリーを直せませんでした（ほかで直されたかもしれません）",

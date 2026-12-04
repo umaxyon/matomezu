@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,11 +42,15 @@ type CallerSays struct {
 	SessionPid      string // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（空なら変えない）
 	SessionPidSpace string // そのプロセス id が通じる範囲の印
 	Model           string // 呼び出しが運んだモデル（空なら変えない）
+	JoinedMax       int    // 呼び出しの返事に添えられる、参加を伝える文の字数の上限（MCP が名乗る。0 は上限なし）
 }
 
 // callerSays は、呼び出しのヘッダから MCP が添えたものを読む
 func callerSays(header http.Header) CallerSays {
 	says := CallerSays{Host: header.Get(aiwire.HostHeader), HostSpace: header.Get(aiwire.HostSpaceHeader), SessionPid: header.Get(aiwire.SessionPidHeader), SessionPidSpace: header.Get(aiwire.SessionPidSpaceHeader)}
+	if n, err := strconv.Atoi(header.Get(aiwire.JoinedMaxHeader)); err == nil && n > 0 {
+		says.JoinedMax = n
+	}
 	if v := header.Get(aiwire.ModelHeader); v != "" {
 		if m, err := url.QueryUnescape(v); err == nil {
 			says.Model = m
@@ -151,7 +156,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 				h.participantNotes[id] = n
 				return strings.Join(notices, "\n")
 			}
-			notices = append([]string{h.joinedTextHeld(s, rooms)}, notices...)
+			notices = append([]string{h.joinedTextHeld(s, rooms, says.JoinedMax)}, notices...)
 		}
 		h.participantNotes[id] = n
 		return strings.Join(notices, "\n")

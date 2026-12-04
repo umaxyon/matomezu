@@ -1,4 +1,4 @@
-// アセット（画像のバイト列。ホストがブックのデータとは別に、中身の sha256 を id にして持つ）を、ホストに置く・読む口のフック（base の ui.tsx が出す）
+// アセット（画像のバイト列。ホストがブックのデータとは別に、中身の sha256 を id にして持つ）を、ホストに置く・読む口のフック（base の ui が出す）
 import { useMemo, useSyncExternalStore } from "react"
 import { type AssetPut, NO_PLUGIN_FILE_URL } from "../../../core/assets"
 import { matomezuError, problem } from "../../../core/errors"

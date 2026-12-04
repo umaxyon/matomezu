@@ -28,7 +28,8 @@ export function workerBookIn(
 // ワークルームのフォルダの id（無ければ undefined）、ワーカーブックの id（まだ無ければ undefined）とそのページの数、
 // ワーカーブックが作業のブックなら、ワークルーム自身のブックの id own（作業中でないか、まだ無ければ undefined。作業机でワーカーブックの下に出す）、
 // 作業中なら取り組んでいる作業のレコード work（空きか、作業を答える種類が無ければ undefined）、
-// 参加の文に足す英語の文 forAi（作業中なら、頭にその作業の名前と読み方。空きのワークルームなら、aiWorkroomIdle の文も。アクションの aiJoinedHint の文も）
+// 参加の文に足す英語の文 forAi（作業中なら、頭にその作業の名前と読み方。空きのワークルームなら、aiWorkroomIdle の文も。アクションの aiJoinedHint の文も。
+// ワークルーム自身のブックの事は、参加のときだけ組む joinedBriefingIn が続けて言う）
 export interface MyWorkdesk {
   workrooms: string | undefined
   book: string | undefined
@@ -57,9 +58,10 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
   const where =
     book === undefined
       ? `${working ? "The worker book of your current work" : "Your worker book"} has no pages yet: add one with ${WORKER_PAGE_ADD.id}.`
-      : `Your worker book (the book of your current work) is ${book}, with ${pages} page${pages === 1 ? "" : "s"}: read it with read_book.`
-  // 作業中は、作業机のワーカーブックの下にワークルーム自身のブックも在る
-  const ownText = own === undefined ? "" : ` Your workroom's own book ${own} stays below it on your workdesk.`
+      : working
+        ? `Your worker book (the book of your current work) is ${book}, with ${pages} page${pages === 1 ? "" : "s"}: read it with read_book.`
+        : // 作業が無い間は、ワーカーブックはワークルーム自身のブック（中身は joinedBriefingIn が続けて言う）
+          `Your worker book (the book of your current work) is your workroom's own book ${book}.`
   const myWork: MyWork | undefined = working && {
     kind: working.subject,
     id: working.id,
@@ -76,6 +78,6 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
     pages,
     own,
     work: myWork,
-    forAi: `${current}${where}${ownText}${idle} It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "${MY_WORKDESK}" shows it. ${WRITE_IN_WORKER_BOOK}${hints}`,
+    forAi: `${current}${where}${idle} It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "${MY_WORKDESK}" shows it. ${WRITE_IN_WORKER_BOOK}${hints}`,
   }
 }

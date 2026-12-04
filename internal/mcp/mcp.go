@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -60,6 +61,7 @@ type conn struct {
 	pidSpace     string            // sessionPid が通じる範囲の印（sessionPid を名乗るとき）
 	meta         Meta              // _meta のセッション id とモデルの置き場所
 	note         string            // AI に渡す説明の後ろに足す文（空なら足さない）
+	joinedMax    int               // 呼び出しの返事に添える、参加を伝える文の字数の上限（0 は上限なし）
 	participants map[string]string // join の返事で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
 	sessionID    string            // いま処理している呼び出しの _meta にあったセッション id
 	model        string            // いま処理している呼び出しの _meta にあったモデル（無ければ空）
@@ -81,6 +83,9 @@ func (c *conn) header() http.Header {
 	}
 	if c.hostSession != "" {
 		h.Set(aiwire.HostSessionHeader, c.hostSession)
+	}
+	if c.joinedMax > 0 {
+		h.Set(aiwire.JoinedMaxHeader, strconv.Itoa(c.joinedMax))
 	}
 	// 参加の id が無くても、セッション id を添えれば、常駐がそれに結ばれた参加者を引く（MCP が起動し直されたとき）ので、ブランチとモデルも添える
 	p := c.participant()
@@ -175,11 +180,12 @@ type Options struct {
 	SessionPid, PidSpace string
 	Meta                 Meta   // 呼び出しの _meta のどこにセッション id とモデルがあるか
 	Note                 string // AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
+	JoinedMax            int    // 呼び出しの返事に添える、参加を伝える文の字数の上限（常駐に名乗る。0 は上限なし）
 }
 
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
 func Serve(in io.Reader, out io.Writer, api API, o Options) error {
-	c := &conn{api: api, version: o.Version, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, participants: map[string]string{}}
+	c := &conn{api: api, version: o.Version, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {
