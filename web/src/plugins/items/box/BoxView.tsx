@@ -54,12 +54,15 @@ interface Press {
   selects: boolean
 }
 
+// 選んでいる 1 つが、この箱でもそのブロックでもないとき
+const NOT_OWN: unique symbol = Symbol("not own")
+
 // 箱のビュー: 向け先のステージから、自分の箱の分だけを選んで読み、本体に渡す
 export function BoxView(view: ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }>) {
   const { id, content } = view
   const blocks = [...(content.blocks ?? []).map(b => b.id), NEW_BLOCK_ID]
   const own = new Set([id, ...blocks])
-  const stage = useStagePick(at => {
+  const stage = useStagePick<Pick<BodyProps, "picked" | "onlyOwn" | "only" | "editing" | "pans">>(at => {
     const selection = at === NO_STAGE ? NO_SELECTION : at.selection
     const only = selection.length === 1 ? selection[0] : undefined
     return {
@@ -81,8 +84,6 @@ export function BoxView(view: ItemViewProps<BoxProps, { readonly blocks?: readon
 }
 
 const NO_SELECTION: readonly string[] = []
-// 選んでいる 1 つが、この箱でもそのブロックでもないとき
-const NOT_OWN = ""
 
 type BoxCommands = {
   startWrite(): void // 選んでいる 1 つのブロックを書き始める（BOX_WRITE_START）
@@ -92,7 +93,7 @@ type BoxCommands = {
 interface BodyProps extends ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }> {
   picked: string // 選んでいる物のうち、この箱とそのブロック（改行でつないだ物）
   onlyOwn: boolean // 選んでいる物が、この箱とそのブロックだけか（何かを選んでいるとき。Mod を押さずに押せばブロックを選ぶ。select.ts の selectsBlock）
-  only: string // 1 つだけ選んでいる物が、この箱かそのブロックなら、その id（でなければ NOT_OWN）
+  only: string | typeof NOT_OWN // 1 つだけ選んでいる物が、この箱かそのブロックなら、その id（でなければ NOT_OWN）
   editing: string // ステージのその場の編集
   pans: boolean
   commands: BoxCommands

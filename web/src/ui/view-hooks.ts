@@ -258,6 +258,15 @@ export function useStagePick<T>(pick: (at: StageView | typeof NO_STAGE) => T): T
   return useMatomezuState(useSettledPick(s => pick(stageViewIn(catalog, s, stage, actor))))
 }
 
+// 向け先のステージ（StageView。向け先がステージでなければ NO_STAGE）を読む関数（描き直さない。押したときの選択を読むときなど、イベントの中で読む）
+export function useReadStageView(): () => StageView | typeof NO_STAGE {
+  const stage = useStageId()
+  const catalog = useCatalog().core
+  const actor = useActor()
+  const read = useReadState()
+  return useCallback(() => stageViewIn(catalog, read(), stage, actor), [catalog, read, stage, actor])
+}
+
 // ステージ stage が開いている物の中身を、窓が全部持っているか（何も開いていない・無いステージなら持っているとする）。持つまで、ステージは中身を描かない
 export function useHoldsContents(stage: string): boolean {
   return useMatomezuState(s => {
