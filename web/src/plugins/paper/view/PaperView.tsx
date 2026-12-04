@@ -12,15 +12,19 @@
 // アイテムを 1 つだけ選んでいて、そのアイテムの大きさを変えられるなら、四辺と四隅をつかんで大きさを変えられる（印は出さず、ポインタの形だけが変わる。
 // 辺はその辺だけ、角は 2 つの辺を動かす。離したときに paper-resize。つかんで動かしている間は、ほかのアイテムを薄くする）。
 // 編集のダイアログで選んだ値（下書き）は、決める前から箱に重ねて描く。下書きを重ねた形は、形の整え（settle）を通して描く（placing/draft.ts。子を動かす整えも、決める前から見える）。
-// ブックで使えるつなぐもの（線など）は、そのビュー（ui/connector.ts）で形の並びを包み、形ごとに重ねるコンポーネントを形の上に出す。つなぐもののビューには今の形の様子だけを渡す。
+// ブックで使えるつなぐもの（線など）は、そのビュー（ui/connector.ts）で形の並びを包み、形ごとに重ねるコンポーネントを形の上に出す。つなぐもののビューには今の形の様子だけを渡す
+// （形ごとに重ねるコンポーネントには形の id だけを渡し、形の様子は ShapeSceneProvider で渡す）。
+// 形は形ごとに描き直す（PaperItem.tsx）: 形ごとに描く値を決めて渡し、受け口は同じ物のまま渡す。
 // ドラッグの途中の動いた量と、点線の箱のポインタの位置だけはビューに持つ。
 // 紙をずらしても、ずらすのは紙の枠だけで、アイテムは描き直さない（紙をずらす量を読むのは紙の枠と点線の箱だけ）
 
 import { memo, type PointerEvent, type ReactNode, useCallback, useMemo, useRef, useState } from "react"
 import {
   areaOf,
+  findShape,
   type ItemPage,
   NO_AREA,
+  NO_ITEM,
   NO_PAGE,
   NO_PAPER,
   NO_PLACING,
@@ -37,6 +41,7 @@ import {
   NO_HOVER,
   NO_POINT,
   type ShapeScene,
+  ShapeSceneProvider,
   TokenScope,
   useActions,
   useCommand,
@@ -62,7 +67,17 @@ import {
   roomOf,
   shownRects,
 } from "../../base"
-import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt, usePlacesOnRelease } from "../../base/ui"
+import {
+  type FileDrop,
+  modPressed,
+  PaperFrame,
+  useFileDrop,
+  useFilePasteAt,
+  usePlacesOnRelease,
+  useSearchLit,
+  useSearchOpen,
+  useStableHandlers,
+} from "../../base/ui"
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
@@ -80,7 +95,14 @@ import {
 import { inPlaceOf } from "../placing/actions"
 import { settledDraft } from "../placing/draft"
 import { shownShape, slidShapes } from "../placing/shown"
-import { Item } from "./PaperItem"
+import {
+  Item,
+  type ItemHandlers,
+  ItemHandlersContext,
+  type ItemOverlay,
+  ItemOverlaysContext,
+  type ItemState,
+} from "./PaperItem"
 import styles from "./PaperView.module.css"
 import { type LocalOf, useItemDrag } from "./use-item-drag"
 import { type Placing, usePlaceTarget } from "./use-place-target"
@@ -299,6 +321,9 @@ function PageItems({
   const edit = useCommand(PAPER_EDIT.id)
   const openMenu = useContextMenu(ITEM_CONTEXT)
   const { select } = useActions()
+  // 検索の当たりのある形を光らせる（今の当たりは濃く。線のキャプションは線のビューが光らせる）
+  const litOf = useSearchLit(page.id)
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選びの枠と大きさを変える印を出さない
   const pans = stage.pans
   const [hover, setHover] = useState<string | typeof NO_HOVER>(NO_HOVER) // ポインタを乗せている形
   const area = areaOf(stage)
@@ -327,63 +352,75 @@ function PageItems({
     localOf,
   }
 
-  // 形 1 つと、その中の子の形（子は親の左上からの位置で、親の中に描く）
   // 離すと入る先とその祖先（ドラッグ中も薄くしない）と、動かしている形の祖先（手前に出す）
   const { holding, lifting } = dragHolders(page, target, into, dragged)
-  const render = (item: PlacedShape, shift: Point | null): ReactNode => (
-    <Item
-      key={item.id}
-      zoom={stage.zoom}
-      item={item}
-      onHover={on => setHover(h => (on ? item.id : h === item.id ? NO_HOVER : h))}
-      overlays={connectors.flatMap(c => {
-        const Overlay = c.overlay
-        return Overlay
-          ? [
-              <TokenScope key={c.id} def={c.id}>
-                <Overlay scene={scene} id={item.id} />
-              </TokenScope>,
-            ]
-          : []
-      })}
-      nested={(item.shapes ?? []).map(c => {
-        const shape = shown(c as PlacedShape)
-        return render(shape, shiftOf(shape))
-      })}
-      stretchable={
-        selectable && onlySelected(stage.selection, item.id) && minSize(catalog, item) !== NO_SIZE && resizable
-      }
-      onStretch={{
-        down: (e, edges) => startStretch(e, item.id, edges),
-        move: moveStretch,
-        up: e => endStretch(e, true),
-        cancel: e => endStretch(e, false),
-      }}
-      selected={stage.selection.includes(item.id)}
-      dropTarget={target === item.id || into === item.id}
-      holdsDropTarget={holding.has(item.id)}
-      holdsDragged={lifting.has(item.id)}
-      shift={shift}
-      dragged={dragged}
-      resizing={resizing}
-      onPointerDown={e => onPointerDown(e, item.id)}
-      onPointerMove={onPointerMove}
-      onPointerUp={e => endDrag(e, true)}
-      onPointerCancel={e => endDrag(e, false)}
-      onDoubleClick={() => {
-        if (pans || stage.placing !== NO_PLACING) return
-        select([item.id])
-        // その場で書く形は、ダブルクリックでダイアログを開かない
-        if (!inPlaceOf(catalog, item.item)) edit.run({ item: item.id })
-      }}
-      onContextMenu={e => {
-        if (stage.placing !== NO_PLACING) return
-        if (!stage.selection.includes(item.id)) select([item.id])
-        openMenu(e, { item: item.id })
-      }}
-    />
+  // 形 1 つを描く値と、その中の子の形の値（子は親の左上からの位置で、親の中に描く）
+  const stateOf = (item: PlacedShape, shift: Point | null): ItemState => ({
+    item,
+    shift,
+    selected: !searching && stage.selection.includes(item.id),
+    found: litOf(item.id),
+    dropTarget: target === item.id || into === item.id,
+    holdsDropTarget: holding.has(item.id),
+    holdsDragged: lifting.has(item.id),
+    stretchable:
+      !searching &&
+      selectable &&
+      onlySelected(stage.selection, item.id) &&
+      minSize(catalog, item) !== NO_SIZE &&
+      resizable,
+    children: (item.shapes ?? []).map(c => {
+      const shape = shown(c as PlacedShape)
+      return stateOf(shape, shiftOf(shape))
+    }),
+  })
+  const handlers = useStableHandlers<ItemHandlers>({
+    hover: (id, on) => setHover(h => (on ? id : h === id ? NO_HOVER : h)),
+    pointerDown: (e, id) => onPointerDown(e, id),
+    pointerMove: onPointerMove,
+    pointerUp: e => endDrag(e, true),
+    pointerCancel: e => endDrag(e, false),
+    doubleClick: id => {
+      if (pans || stage.placing !== NO_PLACING) return
+      select([id])
+      // その場で書く形は、ダブルクリックでダイアログを開かない
+      const found = findShape(page, id)
+      if (found !== NO_ITEM && !inPlaceOf(catalog, found.shape.item)) edit.run({ item: id })
+    },
+    contextMenu: (e, id) => {
+      if (stage.placing !== NO_PLACING) return
+      if (!stage.selection.includes(id)) select([id])
+      openMenu(e, { item: id })
+    },
+    stretchDown: (e, id, edges) => startStretch(e, id, edges),
+    stretchMove: moveStretch,
+    stretchUp: e => endStretch(e, true),
+    stretchCancel: e => endStretch(e, false),
+  })
+  // 形の上に重ねるつなぐもののビューの物（ページに置けるつなぐものが変わらなければ同じ物）。形の id しか受けないので memo で包み、
+  // 形の見た目が変わって形を描き直しても描き直さない（形の様子は useShapeScene で、選んだ分が変わったときだけ読み直す）
+  const overlayIds = connectors.flatMap(c => (c.overlay ? [c.id] : [])).join("\n")
+  const overlays = useMemo<readonly ItemOverlay[]>(
+    () =>
+      overlayIds === ""
+        ? []
+        : overlayIds.split("\n").flatMap(id => {
+            const Overlay = ui.connectors.get(id)?.overlay
+            return Overlay ? [{ id, Overlay: memo(Overlay) }] : []
+          }),
+    [overlayIds, ui],
   )
-  const items = shapes.map(({ item, shift }) => render(item, shift))
+  const items = (
+    <ItemHandlersContext.Provider value={handlers}>
+      <ItemOverlaysContext.Provider value={overlays}>
+        <ShapeSceneProvider value={scene}>
+          {shapes.map(({ item, shift }) => (
+            <Item key={item.id} state={stateOf(item, shift)} zoom={stage.zoom} dragged={dragged} resizing={resizing} />
+          ))}
+        </ShapeSceneProvider>
+      </ItemOverlaysContext.Provider>
+    </ItemHandlersContext.Provider>
+  )
   return connectors.reduceRight<ReactNode>((inner, c) => {
     const View = c.view
     return (

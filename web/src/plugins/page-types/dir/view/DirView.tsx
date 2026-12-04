@@ -38,10 +38,13 @@ import {
   RichInput,
   type RichInputHandle,
   RichText,
+  type SearchLit,
   Tip,
   useAnchorRef,
   useInPlaceInput,
   usePaperDrag,
+  useSearchLit,
+  useSearchOpen,
 } from "../../../base/ui"
 import { NODE_MOVE, NODE_UPDATE } from "../actions"
 import { FILE_ADD, FOLDER_ADD, FOLDER_TOGGLE, fitRefusal, KIND_PICK, NAME_EDIT } from "../commands"
@@ -139,6 +142,9 @@ const Rows = memo(function Rows({
       : null
   // 可変ページなら、行と説明が入るだけ右と下へ並べた印刷区画に空きを足した広さを、ステージに知らせる
   useStageArea(growing !== NO_GROW && laid ? laidArea(paper, growing, laid, true).size : NO_AREA)
+  // 検索の当たりのある行を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの行を選ぶ）
+  const litOf = useSearchLit(page?.id ?? NO_PAGE)
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選びの枠を出さない
   if (!page || !root || !shown || !laid || selected === undefined) return null
   const dir = root
   const { rows, lines, notes, divider } = laid
@@ -181,9 +187,10 @@ const Rows = memo(function Rows({
           key={r.id}
           row={r}
           toggle={toggle}
-          selected={usingPencil && r.id === selected}
+          selected={!searching && usingPencil && r.id === selected}
           dragged={moving?.has(r.id) === true}
           dropInto={drop?.mark.kind === "into" && drop.mark.node === r.id}
+          found={litOf(r.id)}
           onPointerDown={e => {
             if (e.button !== 0 || !usingPencil) return
             settle()
@@ -256,7 +263,7 @@ const Rows = memo(function Rows({
               key={`note-${r.id}`}
               className={styles.note}
               data-note={r.id}
-              data-selected={usingPencil && r.id === selected}
+              data-selected={!searching && usingPencil && r.id === selected}
               style={{ left: notes.x, top: r.y, maxWidth: notes.w, height: r.h }}
             >
               <RichText line={r.note} />
@@ -421,6 +428,7 @@ function Row({
   selected,
   dragged,
   dropInto,
+  found,
   onPointerDown,
   onDoubleClick,
   onContextMenu,
@@ -430,6 +438,7 @@ function Row({
   selected: boolean
   dragged: boolean
   dropInto: boolean
+  found: SearchLit // 検索の当たりの光り方
   onPointerDown: (e: PointerEvent<HTMLDivElement>) => void
   onDoubleClick: () => void
   onContextMenu: (e: MouseEvent<HTMLDivElement>) => void
@@ -447,6 +456,7 @@ function Row({
         data-selected={selected}
         data-dragging={dragged}
         data-drop={dropInto}
+        data-search={found}
         style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
         onPointerDown={onPointerDown}
         onDoubleClick={onDoubleClick}

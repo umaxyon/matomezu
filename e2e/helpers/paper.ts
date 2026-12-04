@@ -66,3 +66,16 @@ export async function addBodyBox(page: Page) {
   await page.getByRole("button", { name: "＋文追加" }).click()
   await confirmBox(page, BODY)
 }
+
+// 箱 from の右の〇から、箱 to の左の辺の近くへ引く
+export async function drawLine(page: Page, from: string, to: string) {
+  const a = items(page).filter({ hasText: from })
+  const b = (await items(page).filter({ hasText: to }).boundingBox())!
+  const s = (await a.boundingBox())!
+  await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2)
+  const r = (await a.locator('[data-port="r"]').boundingBox())!
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 10, b.y + b.height / 2, { steps: 5 })
+  await page.mouse.up()
+}

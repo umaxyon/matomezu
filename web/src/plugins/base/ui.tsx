@@ -351,11 +351,13 @@ export {
   useOpenRightSidePanel,
   useRightSidePanel,
 } from "./right-side-panel/ui"
-export type { SearchHit } from "./search/ui"
+export type { PieceHit, SearchHit, SearchLit } from "./search/ui"
 export {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   useSearchHits,
+  useSearchLit,
+  useSearchOpen,
   useSearchPick,
 } from "./search/ui"
 export {

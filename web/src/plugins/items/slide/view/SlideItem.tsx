@@ -2,7 +2,7 @@
 // 操作を受けるレイヤー（SlideLayer）は edit を渡す: アイテムに操作の印（data-item）とアンカーを付け、文字枠は書き換え中ならテキストForm にする。
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { PlacedOf, PlacedShape, Rect } from "../../../../plugin-api"
-import { TextArea, useAnchorRef, useEndWhenBlocked } from "../../../base/ui"
+import { type SearchLit, TextArea, useAnchorRef, useEndWhenBlocked } from "../../../base/ui"
 import { SLIDE_SET } from "../commands"
 import { fittedRect, rotationOf } from "../rect"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
@@ -15,6 +15,7 @@ import styles from "./SlideLayer.module.css"
 
 export interface SlideItemEdit {
   editing: boolean
+  found: SearchLit // 検索の当たりの光り方
   // 書き換えを決める。text は書いた文字、grown は書いている間に文字に合わせた枠（変えなかったら null）。やめるのはコマンド（Escape）
   onCommit: (text: string, grown: Rect | null) => void
 }
@@ -40,6 +41,7 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
       ref={edit ? anchor(shape.id) : undefined}
       item={edit ? shape.id : undefined}
       cursor={edit ? undefined : "default"}
+      found={edit?.found}
     >
       {edit && editing && shape.item === TEXT_FRAME.id ? (
         <TextEditor shape={shape} onGrow={setGrown} onCommit={text => edit.onCommit(text, grown)} />

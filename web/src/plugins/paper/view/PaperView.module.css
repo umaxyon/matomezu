@@ -57,6 +57,13 @@
   outline: 2px solid var(--theme-accent);
   outline-offset: 2px;
 }
+/* 検索の当たりのある形（今の当たりは濃く。色は base の --search-hit・--search-current） */
+.item[data-search="hit"] {
+  box-shadow: 0 0 0 4px var(--search-hit);
+}
+.item[data-search="current"] {
+  box-shadow: 0 0 0 4px var(--search-current);
+}
 /* ドラッグで、離すと入る先の形 */
 .item[data-drop-target="true"] {
   outline: 2px dashed var(--theme-accent);

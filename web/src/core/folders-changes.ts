@@ -3,7 +3,7 @@
 import { type BookRef, type Folder, isOpenRole, type Library, type TableChanges } from "./folders"
 import { tablesOf } from "./folders-books"
 import { REMOVED } from "./records"
-import { sameData } from "./same"
+import { dataSettledOn, sameData } from "./same"
 import type { Book } from "./schema/book"
 
 // 変わり changes（ブックを足す・消す）に、置き場所の書き込みを足した変わり: 足したブックのうち、変わりがどのフォルダにも入れていない物は書庫ホームの末尾に入れ、
@@ -56,13 +56,14 @@ export function rowChanges(was: Library, now: Library): TableChanges {
   return { pages: changed(was.pages, now.pages), folders: changed(was.folders, now.folders) }
 }
 
-// 表 next を、今の表 now に寄せる: 中身の同じページ・フォルダは今の値を使い（組んだブックも同じ値のままになり、描き直しを減らす）、全部同じなら now を返す
+// 表 next を、今の表 now に寄せる: 中身の同じページ・フォルダは今の値を使い（組んだブックも同じ値のままになり、描き直しを減らす）、全部同じなら now を返す。
+// 中身の変わったページ・フォルダも、値の同じ所（変わっていないアイテムなど）は今の値を使う（core/same.ts の dataSettledOn）
 export function settledOn(next: Library, now: Library): Library {
   const settled = <T>(a: Readonly<Record<string, T>>, b: Readonly<Record<string, T>>) => {
     const kept: Record<string, T> = {}
     for (const [id, v] of Object.entries(a)) {
       const old = b[id]
-      kept[id] = old !== undefined && old !== v && sameData(old, v) ? old : v
+      kept[id] = old !== undefined && old !== v ? dataSettledOn(v, old) : v
     }
     const same =
       Object.keys(kept).length === Object.keys(b).length && Object.entries(kept).every(([id, v]) => b[id] === v)
