@@ -106,6 +106,8 @@ type hookInput struct {
 	Update updateReport `json:"-"`
 	// PartMismatch は、AI ごとの部品が、それを動かすこの matomezu より新しい事（話しかけに添える。常駐が受けなければ、フックが自分で AI に伝える。新しくなければ nil）
 	PartMismatch *aiwire.PartMismatch `json:"-"`
+	// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（話しかけに添えて名乗る。常駐が収める。0 は上限なし）
+	JoinedMax int `json:"-"`
 }
 
 // updateReport は、会話が読み込んだ AI ごとの部品（プラグイン）が、今入っている物より古いかの知らせ。
@@ -253,6 +255,9 @@ func askTalked(hook hookInput, api hookAPI) talkReply {
 	}
 	if hook.Refreshable {
 		first["refreshable"] = true
+	}
+	if hook.JoinedMax > 0 {
+		first["joinedMax"] = hook.JoinedMax
 	}
 	if hook.Update.Fix != "" {
 		first["pendingUpdate"] = hook.Update.Fix

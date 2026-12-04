@@ -4,6 +4,7 @@
 // aiJoinedPage を書いたページの id と字数の一覧も添える
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
+import { translate } from "../../../core/i18n/i18n"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import type { Book } from "../../../core/schema/book"
 import type { Workroom } from "."
@@ -115,7 +116,11 @@ export function joinedBriefingIn(
   if (own) units.push(...ownBookUnits(catalog, inputs, own))
   for (const s of catalog.subjects.values()) {
     const text = s.aiJoinedWorkroom?.(room, readerOf(catalog, inputs.source, s.aiJoinedWorkroomReads ?? []))
-    if (text) units.push({ full: text, short: leftOut(`What ${s.title} tells`, lengthOf(text)) })
+    if (text)
+      units.push({
+        full: text,
+        short: leftOut(`What ${translate(catalog.messages, "en", s.title)} tells`, lengthOf(text)),
+      })
   }
   if (admin) {
     const rooms = workroomsText(catalog, inputs)

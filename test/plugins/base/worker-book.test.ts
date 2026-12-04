@@ -329,6 +329,17 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     if (!long.ok) throw new Error("refused")
     expect(long.refreshRequest?.text).toContain("read it with read_page")
     expect(long.refreshRequest?.text).not.toContain("x".repeat(5000))
+    // 本文を答えないタイプ（ツリー）の引継ぎページは、フィールドの文字列を並べずに read_page で読ませる
+    const tree = performIn(
+      { ...yardWorld(), records: { [WORKROOM.id]: { r1: room("r1") } } as never },
+      "@matomezu/base:refresh-request",
+      { type: "@matomezu/tree:tree", title: "Handoff", fields: { root: { caption: "節の名前" } } },
+      undefined,
+      yardCtx({ kind: "ai", workroom: { id: "r1" } }),
+    )
+    if (!tree.ok) throw new Error("refused")
+    expect(tree.refreshRequest?.text).toContain("read it with read_page")
+    expect(tree.refreshRequest?.text).not.toContain("節の名前")
   })
 
   test("作業を替えた者が始めると決めていたら（afterSwitch が start）、空にしたあとは待たずに今の作業を始めろと言い、afterSwitch も外す。wait なら利用者の指示を待たせる", () => {

@@ -409,9 +409,10 @@ func TestTalkedBindsTheSessionByLinkAndWelcomesOnce(t *testing.T) {
 	if ready := hub.ParticipantReady(); len(ready) != 0 {
 		t.Fatalf("ready while preparing = %v", ready)
 	}
-	r := talk(`{"sessionId":"S9"}`)
+	// フックが名乗った字数の上限に収める（収まらない分は、ノートの中身を落として id と字数と read_page だけにする）
+	r := talk(`{"sessionId":"S9","joinedMax":1}`)
 	if len(r.Welcomes) != 1 || r.Welcomes[0].Workroom != "ひよこ" || !strings.HasPrefix(r.Welcomes[0].ForAI, "You joined matomezu. Workroom name: ひよこ\n"+joinedAllowText+"\nYour worker book ") ||
-		!strings.Contains(r.Welcomes[0].Message, "ひよこ") {
+		!strings.Contains(r.Welcomes[0].Message, "ひよこ") || !strings.Contains(r.Welcomes[0].ForAI, "has 0 characters: read it with read_page.") || strings.Contains(r.Welcomes[0].ForAI, "no lines.") {
 		t.Fatalf("welcome = %+v", r)
 	}
 	if r := talk(`{"sessionId":"S9"}`); len(r.Welcomes) != 0 {
@@ -463,8 +464,10 @@ func TestTalkedDoesNotWelcomeWhatMCPToldFirst(t *testing.T) {
 	var joined Joined
 	_ = json.Unmarshal([]byte(got), &joined)
 	acceptRoom(t, s.URL, joined.Participant, "ひよこ")
-	if _, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: joined.Participant}); h.Get(aiwire.NoticeHeader) == "" {
-		t.Fatal("MCP did not tell")
+	// MCP が名乗った字数の上限に収める（収まらない分は、ノートの中身を落として id と字数と read_page だけにする）
+	_, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: joined.Participant, aiwire.JoinedMaxHeader: "1"})
+	if text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader)); !strings.HasPrefix(text, "You joined matomezu.") || !strings.Contains(text, "has 0 characters: read it with read_page.") || strings.Contains(text, "no lines.") {
+		t.Fatalf("MCP told = %q", text)
 	}
 	// join のときに添えられたセッション id（S1）でターンを始める
 	out, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"S1"}`, nil)
