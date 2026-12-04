@@ -25,7 +25,7 @@ import { useBoardSettings } from "../board/useBoardSettings"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { STORY } from "../story"
-import { PROJECT_BOARD_SHOWN, storiesOf, storyChoiceLabel } from "../story/shown"
+import { PROJECT_BOARD_SHOWN, storiesOf, storyChoiceLabel, withTicketsShown } from "../story/shown"
 import { TICKET } from "../ticket"
 import { HISTORY } from "../ticket-history"
 import { useShowProjectsArea } from "../useShowProjectsArea"
@@ -128,7 +128,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const count = isFiltering(f) ? filterTickets(tickets, f, stories).length : tickets.length
   // 絞りが有効になったら、コントロールセンターのコンテンツエリアをプロジェクトの表示（タスクボード）にする（書庫の表示なら引っ込む）。
   // コントロールセンターのコードは読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む。同じ値なら何も起きない。開き直しただけでは頼まない。
-  // ストーリーの地図を見せているタスクボードは、絞ったチケットが見えるよう、プロジェクトボードにする（ストーリーのボードはそのまま）
+  // ストーリーの地図を見せているタスクボードは、絞ったチケットが見えるよう、プロジェクトボードにする（ストーリーのボードは、下の絞りの条件が変わったときに見る）
   const wasActive = useRef(active)
   // biome-ignore lint/correctness/useExhaustiveDependencies: 絞りが有効になったときだけ見る
   useEffect(() => {
@@ -142,6 +142,16 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
     }
     wasActive.current = active
   }, [active, showProjectsArea])
+  // 利用者が絞りの条件を変えるたびに、絞りに合うチケットのどれかが並ばないストーリーのボードを、プロジェクトボードにする（絞りを外しても戻さない）。
+  // チケットが変わっただけ（AI の書き込みなど）では替えない。開き直しただけでも替えない
+  const condition = active ? JSON.stringify(filter) : ""
+  const prevCondition = useRef(condition)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 絞りの条件が変わったときだけ見る
+  useEffect(() => {
+    if (condition !== "" && condition !== prevCondition.current)
+      updateShownBoards(now => withTicketsShown(now, matched))
+    prevCondition.current = condition
+  }, [condition])
   // 絞りに合うチケットのプロジェクトと、選びで指したプロジェクトは、出すタスクボードに足す（利用者の設定。絞りを外しても戻さない）
   const missing = [...new Set([...f.projects, ...matched.map(tk => tk.project)])].filter(
     id => allProjects.some(p => p.id === id && !p.closed) && !shownIds.includes(id),
