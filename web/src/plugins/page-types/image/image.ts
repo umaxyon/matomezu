@@ -38,7 +38,7 @@ export const IMAGE_PRESENTATION = kit.definePresentation({
   scrapSpace: (_catalog, page) => imageSizeOf(page),
 })
 
-// ビューが開く右クリックのメニュー: 紙の画面（ui で core/catalog.ts に書き足す）
+// ビューが開く右クリックのメニュー: 紙の画面（このプラグインの ui で core/catalog.ts に書き足す）
 export const IMAGE_CONTEXT = kit.name("image-context")
 
 // 画像を取り込むダイアログ（受けたフォルダに、選んだファイルを 1 枚 1 ページで取り込む。base の新しいページの値を受ける）

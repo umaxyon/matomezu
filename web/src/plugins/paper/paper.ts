@@ -10,6 +10,6 @@ export const PAPER = kit.definePresentation({
   seen: seenOnPaper, // AI とほかの窓の変更は、変えた形の頭が見えたら見えたとする
 })
 
-// 紙のビューが開く右クリックのメニュー: 紙の画面と、置いたアイテム（ui で core/catalog.ts に書き足す）
+// 紙のビューが開く右クリックのメニュー: 紙の画面と、置いたアイテム（このプラグインの ui で core/catalog.ts に書き足す）
 export const PAPER_CONTEXT = kit.name("paper-context")
 export const ITEM_CONTEXT = kit.name("item-context")
