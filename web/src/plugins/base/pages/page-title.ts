@@ -1,5 +1,5 @@
 // AI が書くページの名前の決まり: ページのタイプは、名前を受ける形（pageTitleInput。字数の上限など）を名乗れる。
-// AI がページを作る・名前を変えるとき（page-add・page-update）は、その形で確かめ、合わなければ形の文で断る。利用者が付ける名前と、ページのデータの形には効かない（形より長い名前のページも読める）
+// AI がページを作る・名前を変えるとき（page-add・page-update・entry-rename）は、その形で確かめ、合わなければ形の文で断る。利用者が付ける名前と、ページのデータの形には効かない（形より長い名前のページも読める）
 import type { z } from "zod"
 import { type Actor, isAI } from "../../../core/actor"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"

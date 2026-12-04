@@ -121,7 +121,7 @@ export const QUESTION = kit.definePageType({
   title: "Question",
   grouping: "binder", // バインダがクエスチョン（問うたびにアンサーシートが 1 件できる）
   pageFieldsInput,
-  pageTitleInput: QUESTION_TITLE_INPUT, // AI が付ける問いの名前は短い見出しに（question-ask・page-add・page-update）
+  pageTitleInput: QUESTION_TITLE_INPUT, // AI が付ける問いの名前は短い見出しに（question-ask・page-update・entry-rename）
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:a4", orientation: "portrait" },
   fields: {
     question: QUESTION_TEXT.describe("The question"),
