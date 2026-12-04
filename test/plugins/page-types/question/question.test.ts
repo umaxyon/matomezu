@@ -379,7 +379,7 @@ test("AI が書く問いの文・問いの名前・選択肢の説明は、字�
   expect(said(update("い".repeat(MAX_QUESTION_LENGTH + 1)))).toContain("worker-page-add")
 })
 
-test("上限より長い問いの文・選択肢の説明を持つ、前からあるクエスチョンのページも、ページの形に合う（読めない物にならない）", () => {
+test("上限より長い問いの文・選択肢の説明を持つクエスチョンのページも、ページの形に合う（読めない物にならない）", () => {
   expect(QUESTION_TYPE.fields.question.safeParse("あ".repeat(1000)).success).toBe(true)
   const choices = {
     pick: "one",

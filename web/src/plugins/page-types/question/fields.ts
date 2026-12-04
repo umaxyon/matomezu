@@ -1,7 +1,7 @@
 // クエスチョンのページのフィールド: 質問文 question と、選択肢 choices（無ければ自由入力だけ。pick は択一 one か複数 many）。選択肢は id で指し、推しの印は recommended。
 // 作るときも直すときも、選択肢は id なしで受けて振り直す（答えているクエスチョンは AI が変えられないので、id を保たなくてよい）。
 // 長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
-// 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い、前からあるページも読める）。字数は字（コードポイント）で数える
+// 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い問いの文を持つページも読める）。字数は字（コードポイント）で数える
 import { z } from "zod"
 import { type PageFieldsWay, pageFieldsWay } from "../../base"
 
@@ -13,7 +13,7 @@ export const MAX_CHOICE_DESCRIPTION_LENGTH = 150
 const upTo = (schema: z.ZodString, max: number, message: string) =>
   schema.refine(t => [...t].length <= max, `${message} (at most ${max} characters)`)
 const MOVE_TO_DETAIL =
-  "put a long explanation in a page of your worker book (worker-page-add) and point to it with detail"
+  "put a long explanation in a page of your worker book (@matomezu/base:worker-page-add) and point to it with detail"
 
 const LABEL = z.string().trim().min(1)
 
