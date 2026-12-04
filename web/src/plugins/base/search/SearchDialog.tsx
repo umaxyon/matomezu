@@ -18,6 +18,7 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useBook, useCoreCatalog, usePage, useStage } from "../../../ui/view-hooks"
 import { controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { useRevealHere } from "../stand/reveal-request"
 import { TextField } from "../text/TextField"
 import { DRAG_START } from "../utils/drag"
 import { stagePageId } from "../utils/opened-page"
@@ -31,7 +32,7 @@ import {
   SEARCH_REPLACE_ONE,
 } from "./index"
 import styles from "./SearchDialog.module.css"
-import { changedSearch, searchableOf, searchCount } from "./search"
+import { changedSearch, ownerOfPiece, searchableOf, searchCount } from "./search"
 import { SEARCH_AT_STATE, SEARCH_STATE, type SearchOpen } from "./state"
 import { useReadSearchHere, useSearchHere } from "./useSearchHere"
 
@@ -83,6 +84,22 @@ function SearchDialog({ stage }: { stage: string }) {
     el?.focus()
     el?.select()
   }, [openedN, focus])
+  // 当たりを物ごとに光らせるページ（byOwner）なら、今の当たりが替わるたびに、その物を見える所へ寄せる（ほかのページなら、開いて描かれてから）
+  const reveal = useRevealHere()
+  const cur = search === NO_STATE ? "none" : search.current
+  const revealed = (() => {
+    if (cur === "none") return "none"
+    const searchable = searchableOf(
+      catalog,
+      within.find(p => p.id === cur.page),
+    )
+    return searchable !== "none" && searchable.byOwner ? ownerOfPiece(cur.piece) : "none"
+  })()
+  const currentAt = cur === "none" ? "none" : `${cur.page}:${cur.piece}:${cur.start}`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 今の当たりが替わったときだけ寄せる（描き直しでは動かさない）
+  useEffect(() => {
+    if (revealed !== "none") reveal([revealed])
+  }, [currentAt])
   if (page === NO_PAGE) return null
   const s = searchableOf(catalog, page)
   if (search === NO_STATE || s === "none") return null
