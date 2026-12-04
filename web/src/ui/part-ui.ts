@@ -39,7 +39,7 @@ export const PART_UI = {
   textColors: { views: [], define: ["defineTextColor"] },
   skins: { views: [], define: ["defineSkin"] },
   commands: { views: ["commandIcons", "commandIconLooks"], define: ["defineCommand", "defineScreenCommand"] },
-  dialogs: { views: ["dialogViews"], define: ["defineDialog", "defineDialogWith"] },
+  dialogs: { views: ["dialogViews", "dialogContextMenus"], define: ["defineDialog", "defineDialogWith"] },
   keyScopes: { views: [], define: ["defineKeyScope"] },
   pluginStates: { views: [], define: ["definePluginState", "definePluginStateOf"] },
   libraryAppearances: { views: [], define: ["defineLibraryAppearance"] },

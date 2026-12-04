@@ -321,6 +321,15 @@ func TestBranchAndModelGoWithTheParticipantOrSessionAndHostAlways(t *testing.T) 
 	if h := bare.headers[0]; len(h) != 1 || h.Get("X-Matomezu-Host") != "4242" {
 		t.Fatalf("a call with neither = %v", h)
 	}
+	// 参加を伝える文の字数の上限は、名乗ったときだけ、いつも添える
+	limited := &fakeAPI{answer: `{"ok":true}`}
+	out.Reset()
+	if err := Serve(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}}}`+"\n"), &out, limited, Options{Version: "v1", Branch: func() string { return "main" }, Meta: testMeta, JoinedMax: 9000}); err != nil {
+		t.Fatal(err)
+	}
+	if h := limited.headers[0]; h.Get("X-Matomezu-Joined-Max") != "9000" {
+		t.Fatalf("a call with the limit = %v", h)
+	}
 }
 
 // _meta のセッション id は sessionId（無ければ threadId、無ければ渡された置き場所を順に）、モデルは渡された置き場所から読む

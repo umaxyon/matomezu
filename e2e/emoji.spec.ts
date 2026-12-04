@@ -1,5 +1,6 @@
 // 絵文字: 紙の上の文字の絵文字は、選んだ絵文字セット（既定 Noto）の絵を 1em の箱に描く。字は箱の中にそのまま残る
 import { expect, type Page, test } from "./fixtures"
+import { cellAt, setColumns, typeCells } from "./helpers/data-grid"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList, addRow } from "./helpers/list"
 import { addBox, items } from "./helpers/paper"
@@ -33,13 +34,14 @@ test("グラフの項目の名前の絵文字は、透明に残した字の所�
   const data = items(page).filter({ has: page.locator("[data-empty]") })
   await data.dblclick()
   const dialog = page.getByRole("dialog", { name: "データの編集" })
-  for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
-  await dialog.getByLabel("列の名前").nth(0).fill("花")
-  await dialog.getByLabel("列の型").nth(0).selectOption("text")
-  await dialog.getByLabel("列の名前").nth(1).fill("数")
-  for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "＋ 行を足す" }).click()
-  const cells = dialog.locator("tbody input")
-  for (const [i, v] of ["桜 🌸", "3", "梅", "5"].entries()) await cells.nth(i).fill(v)
+  await setColumns(page, dialog, [
+    ["花", "text"],
+    ["数", "number"],
+  ])
+  await typeCells(page, dialog, [
+    ["桜 🌸", "3"],
+    ["梅", "5"],
+  ])
   await dialog.getByLabel("見た目").selectOption("bar")
   await dialog.getByRole("button", { name: "確定" }).click()
   const categories = page.getByRole("img", { name: "棒グラフ" }).locator("[data-categories]")
@@ -174,13 +176,15 @@ test("1 行の入力Form の絵文字のボタンは右の端の少し内側の�
     .filter({ has: page.locator("[data-empty]") })
     .dblclick()
   const dialog = page.getByRole("dialog", { name: "データの編集" })
-  await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
+  await setColumns(page, dialog, [["花", "text"]])
   // translate のあるダイアログ（窓に固定して置く物は、そのダイアログを基準に置かれる）
   await dialog.evaluate(d => {
     ;(d as HTMLElement).style.translate = "60px 30px"
   })
-  const field = dialog.getByLabel("列の名前").first()
-  await field.focus()
+  // 格子のセルに F2 で入った入力Form（ダイアログの中の最後の入力Form）
+  await cellAt(dialog, 0, 0).click()
+  await page.keyboard.press("F2")
+  const field = dialog.getByLabel("データのセル")
   // 入力Form の補助のボタンの並びはダイアログの最後に置く（前のは装飾の帯の絵文字のボタン）
   const button = dialog.getByRole("button", { name: "絵文字", exact: true }).last()
   const sits = async () => {

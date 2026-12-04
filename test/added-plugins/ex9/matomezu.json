@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "title": "Example 9",
   "engine": "index.ts",
-  "ui": "ui.tsx",
+  "ui": "ui.ts",
   "pluginApi": "0.1.0"
 }

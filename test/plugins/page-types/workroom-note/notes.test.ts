@@ -2,10 +2,11 @@
 // 字数の上限は書いたあとに超えて増えるときだけ断り、消すこと・超えたノートから移すこと・縮める直しは通す。書けるのはそのワークルームの AI と利用者。ページは消せない
 import { describe, expect, test } from "bun:test"
 import { type Actor, USER } from "../../../../web/src/core/actor"
+import { bookOf } from "../../../../web/src/core/folders-books"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import { sourceOf } from "../../../../web/src/core/record-source"
 import { REMOVED, withRecords } from "../../../../web/src/core/records"
-import { aiDrawnOfPage, NO_AI_DRAWN } from "../../../../web/src/plugins/base"
+import { aiDrawnOfPage, joinedBriefingIn, NO_AI_DRAWN } from "../../../../web/src/plugins/base"
 import { WORKROOM } from "../../../../web/src/plugins/base/participant/workroom"
 import { NOTE_LINE, type NoteLine } from "../../../../web/src/plugins/page-types/workroom-note/line"
 import { WORKROOM_NOTE } from "../../../../web/src/plugins/page-types/workroom-note/note"
@@ -239,5 +240,92 @@ describe("ノートのページ", () => {
     expect(all.characters).toBe(5)
     expect(all.lines.map(l => l.text)).toEqual(["新しい", "古い"])
     expect(all.lines.every(l => l.daysAgo >= 0)).toBe(true)
+  })
+})
+
+describe("参加した AI に渡す文（joinedBriefingIn）", () => {
+  const brief = (w: World, room: string, admin = false, settings: Record<string, unknown> = {}, budget?: number) =>
+    joinedBriefingIn(
+      CORE_CATALOG,
+      {
+        source: sourceOf(w.records),
+        folders: w.folders,
+        bookOf: id => bookOf({ pages: w.pages, folders: w.folders }, id),
+        setting: id => settings[id],
+        now: new Date("2026-12-04T12:00:00"),
+      },
+      room,
+      admin,
+      budget,
+    )
+
+  test("ノート 2 枚は行の id と日数を添えて中身ごと、ほかのページは名前と id で渡し、言い直さないよう添える", () => {
+    const n = notes()
+    n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "答え待ち" }, "2026-12-01T09:00:00")
+    n.act(ai("r1"), "note-line-add", { kind: "operations", text: "Mac は眠ると届かない" }, "2026-12-04T09:00:00")
+    const w = n.world()
+    const text = brief(w, "r1")
+    const ids = n.pagesIn("b1")
+    const [workLine] = n.lines().filter(l => l.text === "答え待ち")
+    expect(text).toContain("Your workroom's own book is b1")
+    expect(text).toContain(`page ${ids.workroom}, 4 of 3000 characters`)
+    expect(text).toContain(`[${workLine!.id}] 3 days ago: 答え待ち`)
+    expect(text).toContain("today: Mac は眠ると届かない")
+    expect(text).toMatch(/Its other pages: "[^"]+" \(p1\)\./)
+    expect(text).toContain("do not repeat it to the user")
+    // 書き方の説明は 1 度だけ指す
+    expect(text.split("as note-line-add tells").length).toBe(2)
+  })
+
+  test("上限を超えたノートは、中身でなく id と字数だけを渡す", () => {
+    const n = notes()
+    n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "x".repeat(300) })
+    const text = brief(n.world(), "r1", false, { [WORKROOM_NOTE_LIMIT.id]: 200 })
+    expect(text).toContain(
+      `(page ${n.pagesIn("b1").workroom}) has 300 characters, over its limit of 200: read it with read_page.`,
+    )
+    expect(text).not.toContain("x".repeat(300))
+  })
+
+  test("管理者のワークルームには、各ワークルームの作業とノートの id と字数の一覧を添える", () => {
+    const n = notes()
+    n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "abc" })
+    const w = n.world()
+    const rooms = {
+      r1: { id: "r1", name: "sub1", bird: "suzume", createdAt: "2026-12-01T00:00:00.000Z" },
+    }
+    const withRooms: World = { ...w, records: { ...w.records, [WORKROOM.id]: rooms } }
+    const ids = n.pagesIn("b1")
+    expect(brief(withRooms, "r1", false)).not.toContain("as the administrator")
+    const text = brief(withRooms, "r1", true)
+    expect(text).toContain("for you as the administrator")
+    expect(text).toContain(`- sub1: `)
+    expect(text).toContain(`${ids.workroom} (3 characters)`)
+    expect(text).toContain(`${ids.operations} (0 characters)`)
+  })
+
+  test("字数が上限に収まらなければ、長いノートから中身を落として id と字数と read_page だけにする", () => {
+    const n = notes()
+    n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "w".repeat(1000) })
+    n.act(ai("r1"), "note-line-add", { kind: "operations", text: "o".repeat(600) })
+    const w = n.world()
+    const ids = n.pagesIn("b1")
+    const full = brief(w, "r1")
+    expect(full).toContain("w".repeat(1000))
+    // 作業のノートを落とせば収まる
+    const one = brief(w, "r1", false, {}, full.length - 500)
+    expect([...one].length).toBeLessThanOrEqual(full.length - 500)
+    expect(one).toContain(`(page ${ids.workroom}) has 1000 characters: read it with read_page.`)
+    expect(one).not.toContain("w".repeat(1000))
+    expect(one).toContain("o".repeat(600))
+    // 両方を落とす
+    const both = brief(w, "r1", false, {}, full.length - 1200)
+    expect(both).not.toContain("o".repeat(600))
+    expect(both).toContain(`(page ${ids.operations}) has 600 characters: read it with read_page.`)
+    expect(both).toContain("do not repeat it to the user")
+  })
+
+  test("ワークルーム自身のブックが無く、添える物も無ければ空", () => {
+    expect(brief(notes().world(), "r9")).toBe("")
   })
 })

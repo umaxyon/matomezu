@@ -5,11 +5,12 @@
 import { type ComponentType, type ReactNode, useCallback } from "react"
 import type { ScreenId } from "../core/catalog"
 import { fail } from "../core/errors"
-import { currentScreen, type OpenedScreen, shownScreens } from "../core/window"
+import type { OpenedScreen } from "../core/window"
 import { ArrangedProvider, useArranged } from "./arranged-context"
+import { useOpenedScreen } from "./opened-place"
 import { Slot } from "./Slot"
 import { ScreenProvider } from "./screen-context"
-import { useInstance, useMatomezuState, useStoreActions } from "./store-context"
+import { useStoreActions } from "./store-context"
 
 // closed を渡すと、もう閉じたスクリーンを、閉じたときの値で描く（閉じる動きの間だけ描き続けるのに使う。カレントスクリーンにはしない）。
 // around を渡すと、スクリーンの中身を、描いている場所のスクリーンの中でそのコンポーネントに包んで描く（スクリーンアレンジメントが、中身に重ねる物を足す）
@@ -22,13 +23,11 @@ export function ScreenView({
   closed?: OpenedScreen
   around?: ComponentType<{ children: ReactNode }>
 }) {
-  const catalog = useInstance().catalog.core
-  const liveDef = useMatomezuState(s => s.window.screens.find(x => x.id === screen)?.def)
-  const liveProps = useMatomezuState(s => s.window.screens.find(x => x.id === screen)?.props)
-  const live = liveDef !== undefined
-  const opened = liveDef !== undefined ? { id: screen, def: liveDef, props: liveProps } : closed
-  const current = useMatomezuState(s => currentScreen(s.window).id === screen)
-  const shown = useMatomezuState(s => shownScreens(catalog, s.window).includes(screen))
+  const liveScreen = useOpenedScreen(screen)
+  const live = liveScreen !== undefined
+  // 閉じたスクリーンは、見えておらず、カレントスクリーンでもない
+  const opened =
+    liveScreen ?? (closed && { id: closed.id, def: closed.def, props: closed.props, shown: false, current: false })
   const { makeScreenCurrent } = useStoreActions()
   if (!useArranged()) fail("E128", { name: "ScreenView" })
   const take = useCallback(() => {
@@ -38,7 +37,7 @@ export function ScreenView({
   return (
     <div style={{ display: "contents" }} data-screen={opened.id} onPointerDownCapture={take} onFocusCapture={take}>
       <ArrangedProvider arranged={false}>
-        <ScreenProvider screen={{ id: opened.id, def: opened.def, props: opened.props, shown, current }}>
+        <ScreenProvider screen={opened}>
           {Around ? (
             <Around>
               <Slot name={opened.def as ScreenId} props={{}} />

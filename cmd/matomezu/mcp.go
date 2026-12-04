@@ -22,6 +22,7 @@ type mcpCmd struct {
 	Resident        bool     `help:"With a deliver command: start it once and keep it running (as watch --resident)."`
 	SessionEndsWith string   `enum:"program,mcp," default:"" help:"Say which process lives as long as this session, so that when it is gone the session has ended and matomezu may remove the participant: program is the AI's program (when it runs this one session only), mcp is this MCP's own process (or the entry that started it). Leave it out when neither can be said."`
 	MetaSession     []string `name:"meta-session" help:"Where in a tool call's _meta the AI program puts its session id (a JSON Pointer such as /ai.opencode~1sessionID), looked at after /sessionId and /threadId. Repeat for more."`
+	JoinedMax       int      `name:"joined-max" help:"The longest text that tells the AI it joined matomezu, which comes with a call's answer (characters). matomezu leaves out the largest parts of it to fit, naming them so that the AI reads them. 0 for no limit."`
 	MetaModel       string   `name:"meta-model" help:"Where in a tool call's _meta the AI program puts its model (a JSON Pointer such as /x-codex-turn-metadata/model)."`
 	Deliver         []string `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each wake notice to the AI, as watch does with it. The MCP then also watches for the notices of its host program while it runs (for an AI program that has no background monitor)."`
 	// Session は、AI のプログラムが立てたときのセッション id（常駐への呼び出しに添える）。claude-code mcp だけが Claude Code の環境変数から入れる
@@ -66,6 +67,7 @@ func (c *mcpCmd) Run() error {
 		SessionPid:  sessionPid(c.SessionEndsWith, host),
 		PidSpace:    sessionPidSpace(c.SessionEndsWith),
 		Meta:        mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},
+		JoinedMax:   c.JoinedMax,
 		Note:        joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
 	})
 }

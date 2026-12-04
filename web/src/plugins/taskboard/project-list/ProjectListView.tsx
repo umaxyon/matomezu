@@ -1,14 +1,12 @@
 // コントロールセンターの左の列に置くプロジェクトの一覧: 見出しを押して開閉（最初は閉じている）。行ごとに、左のつまみのドラッグで並べ替え・タスクボードを出すチェック・名前。
 // 並びと出しているタスクボードは利用者の設定。変えさせない設定のときは、つまみもチェックも押せない
 import { useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
-import { Band, ChevronIcon, Panel, useRowSlide } from "../../base/ui"
+import { moved } from "../../base"
+import { Band, ChevronIcon, Grip, Panel, useGripDrag, useRowSlide } from "../../base/ui"
 import { orderedProjects, shownProjects } from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
-import { Grip } from "../reorder/Grip"
-import { moved } from "../reorder/order"
-import { useGripDrag } from "../reorder/useGripDrag"
 import { LIST_OPEN } from "."
 import styles from "./ProjectListView.module.css"
 

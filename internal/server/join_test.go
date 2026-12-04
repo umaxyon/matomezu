@@ -236,13 +236,21 @@ func TestParticipantCallsAreNotedAndJoinedIsToldOnce(t *testing.T) {
 		t.Fatalf("a notice without the participant's id = %q", h.Get(aiwire.NoticeHeader))
 	}
 	// ワークルームを作ったときに現れたワークルーム自身のブック（ノートのページ 2 枚）
-	own, _ := hub.MyWorkerBook(joined.Participant)
+	own := ""
+	if books := hub.MyWorkerBooks(joined.Participant); len(books) == 1 {
+		own = books[0].ID
+	}
 	_, h := call(t, "GET", s.URL+"/api/ai/books", "", id)
-	if text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader)); own == "" || text != "You joined matomezu. Workroom name: ひよこ\n"+joinedAllowText+"\n"+
-		`Your worker book (the book of your current work) is `+own+`, with 2 pages: read it with read_book. It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "my-workdesk" shows it. `+
-		`To write to the user about your current work (to consult), add a page to your worker book with worker-page-add instead of making a book with book-create. `+
-		`When you have finished your current work, ask the user whether it may be closed with @matomezu/base:close-request-open, not with a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. `+
-		`Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with @matomezu/question:question-ask and an answer sheet, not with your AI program's own tool for asking the user.` {
+	// 参加の文に続けて、ワークルーム自身のブックのノートの中身を渡す（joinedBriefingHeld）
+	text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))
+	head := "You joined matomezu. Workroom name: ひよこ\n" + joinedAllowText + "\n" +
+		`Your worker book (the book of your current work) is your workroom's own book ` + own + `. It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "my-workdesk" shows it. ` +
+		`To write to the user about your current work (to consult), add a page to your worker book with worker-page-add instead of making a book with book-create. ` +
+		`When you have finished your current work, ask the user whether it may be closed with @matomezu/base:close-request-open, not with a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. ` +
+		`Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with @matomezu/question:question-ask and an answer sheet, not with your AI program's own tool for asking the user.` +
+		"\nYour workroom's own book is " + own + " (always on your workdesk, below the book of your current work when you have one).\n"
+	if own == "" || !strings.HasPrefix(text, head) || !strings.Contains(text, "(kind workroom, page ") || !strings.Contains(text, "0 of 2000 characters): no lines.") ||
+		!strings.HasSuffix(text, "do not repeat it to the user.") || strings.Count(text, "You joined matomezu") != 1 {
 		t.Fatalf("notice = %q", text)
 	}
 	hub.mu.Lock()
@@ -404,9 +412,10 @@ func TestTalkedBindsTheSessionByLinkAndWelcomesOnce(t *testing.T) {
 	if ready := hub.ParticipantReady(); len(ready) != 0 {
 		t.Fatalf("ready while preparing = %v", ready)
 	}
-	r := talk(`{"sessionId":"S9"}`)
+	// フックが名乗った字数の上限に収める（収まらない分は、ノートの中身を落として id と字数と read_page だけにする）
+	r := talk(`{"sessionId":"S9","joinedMax":1}`)
 	if len(r.Welcomes) != 1 || r.Welcomes[0].Workroom != "ひよこ" || !strings.HasPrefix(r.Welcomes[0].ForAI, "You joined matomezu. Workroom name: ひよこ\n"+joinedAllowText+"\nYour worker book ") ||
-		!strings.Contains(r.Welcomes[0].Message, "ひよこ") {
+		!strings.Contains(r.Welcomes[0].Message, "ひよこ") || !strings.Contains(r.Welcomes[0].ForAI, "has 0 characters: read it with read_page.") || strings.Contains(r.Welcomes[0].ForAI, "no lines.") {
 		t.Fatalf("welcome = %+v", r)
 	}
 	if r := talk(`{"sessionId":"S9"}`); len(r.Welcomes) != 0 {
@@ -458,8 +467,10 @@ func TestTalkedDoesNotWelcomeWhatMCPToldFirst(t *testing.T) {
 	var joined Joined
 	_ = json.Unmarshal([]byte(got), &joined)
 	acceptRoom(t, s.URL, joined.Participant, "ひよこ")
-	if _, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: joined.Participant}); h.Get(aiwire.NoticeHeader) == "" {
-		t.Fatal("MCP did not tell")
+	// MCP が名乗った字数の上限に収める（収まらない分は、ノートの中身を落として id と字数と read_page だけにする）
+	_, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: joined.Participant, aiwire.JoinedMaxHeader: "1"})
+	if text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader)); !strings.HasPrefix(text, "You joined matomezu.") || !strings.Contains(text, "has 0 characters: read it with read_page.") || strings.Contains(text, "no lines.") {
+		t.Fatalf("MCP told = %q", text)
 	}
 	// join のときに添えられたセッション id（S1）でターンを始める
 	out, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"S1"}`, nil)

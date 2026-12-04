@@ -1,5 +1,5 @@
 // base（ほかのプラグインが読んでよいプラグイン）: ステージ（分割・閉じる）・道具の切り替え（回転ボタンと、長押しで出すアイコン）・置くのの取り消し・ダイアログと右クリックのメニューを閉じる・ブックを開く・ページ・紙・利用者の設定（言語・スキン・キーバインド・文字の色）・標準のテーマ・スキン（ダーク・ライト）と、その既定のキーバインド。
-// 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（ui.tsx）がここのコマンドを呼ぶ
+// 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（base の ui）がここのコマンドを呼ぶ
 import { defineBuiltin } from "../../store/plugin"
 import {
   ANSWER_SHEET,
@@ -467,6 +467,7 @@ export {
 export {
   AFTER_SWITCH,
   type AfterSwitch,
+  type AiJoinedPage,
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
@@ -479,6 +480,7 @@ export {
   isChosenAdminWorkroomIn,
   isWorkroomPage,
   JOINED_MESSAGE,
+  joinedBriefingIn,
   leftTitleIn,
   myWorkdeskIn,
   NO_AI_UI,
@@ -492,6 +494,7 @@ export {
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
+  WORKER_BOOK_OWNER,
   type WorkerBookEdit,
   type WorkroomPage,
   type WorkroomRow,

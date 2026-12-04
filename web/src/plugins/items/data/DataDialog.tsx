@@ -1,51 +1,58 @@
-// データの編集のダイアログ: 表の格子をその場で書き換え、確定で表を丸ごと入れ替える（アクション data-set）。
-// 見出しの行で列の名前と型（数・文字）を選び、列を足す・消す。行は最後に足し、左の × で消す。数の列に数でない文字を書いたセルは赤くし、確定を押せない。
+// データの編集のダイアログ: 表を表計算のように書き換え（DataGrid）、確定で表を丸ごと入れ替える（アクション data-set）。書き換えている下書きと選んだセルは、スクリーンのプラグイン状態 DATA_GRID
+// （grid.ts。開くときに今の表から作り、閉じるときに消す）。列の名前・型・足し消し・並べ替えは、格子の上の「列の設定…」か列の名前のダブルクリックで開く列の設定（ColumnsModal）で変える。
 // 上でキャプション・本文と文字の置き場所（TextFields）、見た目（表・棒・折れ線・円・散布図）と軸（AxesFields）を選ぶ。軸の列は下書きの列から選ぶ。
-// 文字の列を数の列に変えられるのは、どのセルも数として読めるときだけ。置けない（紙からはみ出すなど）ときは閉じずに理由を出す
-import { useId, useState } from "react"
-import { NO_ITEM, type UnfinishedOn } from "../../../plugin-api"
-import { type DialogProps, useHoldUnfinished, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
-import { ActionButton, Dialog, Form, Problem, TextField } from "../../base/ui"
+// 数の列に数でない文字や空（空を 0 にしない列）のセルがあれば、確定を押せない。置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
+// 書き換えたあとに格子で Escape を押すと、捨てて閉じるかを確かめる
+import { useEffect, useId, useState } from "react"
+import { NO_ITEM, NO_STATE, type UnfinishedOn } from "../../../plugin-api"
+import {
+  type DialogProps,
+  useHoldUnfinished,
+  useItem,
+  useMessages,
+  usePerform,
+  usePluginState,
+  useResetPluginState,
+  useSetPluginState,
+} from "../../../plugin-api/ui"
+import { ActionButton, Confirm, Dialog, Form, Problem } from "../../base/ui"
 import { AxesFields } from "./AxesFields"
 import { DATA_SET } from "./actions"
+import { ColumnsModal } from "./ColumnsModal"
 import styles from "./DataDialog.module.css"
-import { DATA } from "./data"
-import {
-  type AxesDraft,
-  addColumn,
-  addRow,
-  axesForText,
-  axesOk,
-  axesProps,
-  axesWithout,
-  axesWithoutRow,
-  cellOk,
-  type Draft,
-  draftArgs,
-  removeColumn,
-  removeRow,
-  renameColumn,
-  retypeColumn,
-  setCell,
-  toAxesDraft,
-  toDraft,
-  togglePicked,
-} from "./draft"
+import { DataGrid } from "./DataGrid"
+import { DATA, type DataTextDraft } from "./data"
+import { addRow, axesOk, axesProps, draftArgs, toAxesDraft, toDraft } from "./draft"
+import { DATA_GRID, edited, type GridState, startGrid } from "./grid"
 import { kit } from "./kit"
-import { type DataTextDraft, TextFields } from "./TextFields"
-import { type ColumnType, MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS } from "./table"
+import { TextFields } from "./TextFields"
+import { MAX_ROWS } from "./table"
 
 export function EditDataDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
   const placed = useItem(args.page, args.item, DATA.id)
   const perform = usePerform()
-  if (placed === NO_ITEM) return null
+  const grid = usePluginState(kit, DATA_GRID)
+  const set = useSetPluginState(kit, DATA_GRID)
+  const reset = useResetPluginState(kit, DATA_GRID)
+  const fresh = grid !== NO_STATE && grid.item === args.item
+  // 開いたら、開いたときの表から下書きを作り（開いている間の表の変わりで、書き換えている下書きを置き直さない）、閉じたら消す
+  const [start] = useState(() =>
+    placed === NO_ITEM
+      ? null
+      : startGrid(args.item, toDraft(placed.table), toAxesDraft(placed.props, placed.table), textDraftOf(placed.props)),
+  )
+  useEffect(() => {
+    if (start) set(start)
+  }, [start, set])
+  useEffect(() => () => reset(), [reset])
+  if (placed === NO_ITEM || !fresh) return null
   // 表と一緒に、見た目・文字・軸を書く（表の見た目なら、大きさが表と文字に合う。軸は列と行の位置で書く）
-  const save = (d: Draft, a: AxesDraft, text: DataTextDraft) => {
-    const set = draftArgs(d)
-    if (!set) return false
+  const save = (g: GridState) => {
+    const setArgs = draftArgs(g.draft)
+    if (!setArgs) return false
     const done = perform(
       DATA_SET.id,
-      { item: args.item, ...set, props: { ...text, ...axesProps(a) } },
+      { item: args.item, ...setArgs, props: { ...g.text, ...axesProps(g.axes) } },
       { page: args.page },
     )
     if (done.ok) onClose()
@@ -53,9 +60,9 @@ export function EditDataDialog({ args, onClose }: DialogProps<{ page: string; it
   }
   return (
     <DataDialog
-      start={toDraft(placed.table)}
-      startAxes={toAxesDraft(placed.props, placed.table)}
-      startText={textDraftOf(placed.props)}
+      grid={grid}
+      set={set}
+      startBody={placed.props.body ?? ""}
       body={{ on: { page: args.page }, form: `${args.item}:body` }}
       onSubmit={save}
       onClose={onClose}
@@ -74,47 +81,36 @@ const textDraftOf = (p: DataTextDraft): DataTextDraft => ({
 })
 
 function DataDialog({
-  start,
-  startAxes,
-  startText,
+  grid,
+  set,
+  startBody,
   body,
   onSubmit,
   onClose,
 }: {
-  start: Draft
-  startAxes: AxesDraft
-  startText: DataTextDraft
+  grid: GridState
+  set: (g: GridState) => void
+  startBody: string
   body: { on: UnfinishedOn; form: string } // 本文を書きかけ置き場に預ける所（窓を読み直したあと、同じダイアログを開くと戻る）
-  onSubmit: (d: Draft, a: AxesDraft, text: DataTextDraft) => boolean // 決められたか
+  onSubmit: (g: GridState) => boolean // 決められたか
   onClose: () => void
 }) {
   const t = useMessages(kit)
   const form = useId()
-  const [draft, setDraft] = useState(start)
-  const [axes, setAxes] = useState(startAxes)
-  const [text, setText] = useState(startText)
-  useHoldUnfinished(kit, body, startText.body ?? "", text.body ?? "", restored =>
-    setText(t => ({ ...t, body: restored })),
-  )
-  const [problem, setProblem] = useState<"fit" | "type" | null>(null)
-  const change = (next: Draft, nextAxes = axes) => {
-    setDraft(next)
-    setAxes(nextAxes)
-    setProblem(null)
+  const [problem, setProblem] = useState(false) // 紙に収まらず決められなかった
+  const [columnsOpen, setColumnsOpen] = useState(false)
+  const { draft, axes, text } = grid
+  const change = (next: Parameters<typeof edited>[1]) => {
+    set(edited(grid, next))
+    setProblem(false)
   }
-  const retype = (col: number, type: ColumnType) => {
-    const next = retypeColumn(draft, col, type)
-    if (next) change(next, type === "text" ? axesForText(axes, col) : axes)
-    else setProblem("type")
-  }
-  // 行ごとに項目の文字を出すかの印（棒と折れ線で、選んだ行だけを出すとき）
-  const picking = (axes.view === "bar" || axes.view === "line") && axes.skip === "picked"
+  useHoldUnfinished(kit, body, startBody, text.body ?? "", restored => change({ text: { ...text, body: restored } }))
   // 列が無ければ表は無いので、軸は見ない
   const ok = draftArgs(draft) !== null && (draft.columns.length === 0 || axesOk(axes, draft))
   return (
     <Dialog
       title={t("Edit data")}
-      width={560}
+      width={760}
       onClose={onClose}
       actions={
         <>
@@ -125,118 +121,39 @@ function DataDialog({
         </>
       }
     >
-      <Form id={form} ready={ok} onSubmit={() => setProblem(onSubmit(draft, axes, text) ? null : "fit")}>
-        <TextFields text={text} onChange={setText} />
-        <AxesFields draft={draft} axes={axes} onChange={setAxes} />
-        <div className={styles.grid}>
-          <table>
-            <thead>
-              <tr>
-                <th />
-                {draft.columns.map((c, i) => (
-                  <th key={c.id ?? `new-${i}`}>
-                    <div className={styles.head}>
-                      <TextField
-                        className={styles.input}
-                        size={1}
-                        aria-label={t("Column name")}
-                        value={c.name}
-                        onChange={e => change(renameColumn(draft, i, e.target.value))}
-                      />
-                      <div className={styles.headRow}>
-                        <select
-                          className={styles.input}
-                          aria-label={t("Column type")}
-                          value={c.type}
-                          onChange={e => retype(i, e.target.value as ColumnType)}
-                        >
-                          <option value="number">{t("Number")}</option>
-                          <option value="text">{t("Text")}</option>
-                        </select>
-                        <button
-                          type="button"
-                          className={styles.remove}
-                          aria-label={t("Remove column")}
-                          onClick={() => change(removeColumn(draft, i), axesWithout(axes, i))}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    </div>
-                  </th>
-                ))}
-                <th>
-                  <button
-                    type="button"
-                    className={styles.add}
-                    disabled={draft.columns.length >= MAX_COLUMNS}
-                    onClick={() => change(addColumn(draft, t("Column {n}", { n: draft.columns.length + 1 })))}
-                  >
-                    ＋ {t("Add column")}
-                  </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {draft.rows.map((r, row) => (
-                <tr key={r.id ?? `new-${row}`}>
-                  <td>
-                    <button
-                      type="button"
-                      className={styles.remove}
-                      aria-label={t("Remove row")}
-                      onClick={() => change(removeRow(draft, row), axesWithoutRow(axes, row))}
-                    >
-                      ×
-                    </button>
-                    {picking && (
-                      <input
-                        type="checkbox"
-                        aria-label={t("Show label")}
-                        checked={axes.picked.includes(row)}
-                        onChange={() => setAxes(togglePicked(axes, row))}
-                      />
-                    )}
-                  </td>
-                  {r.cells.map((text, col) => {
-                    const type = draft.columns[col]?.type ?? "text"
-                    const bad = !cellOk(type, text)
-                    return (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: セルは列の順の並び
-                      <td key={col}>
-                        <TextField
-                          className={styles.input}
-                          size={1}
-                          data-type={type}
-                          aria-invalid={bad}
-                          title={bad ? t("Not a number") : undefined}
-                          maxLength={MAX_CELL_CHARS}
-                          value={text}
-                          onChange={e => change(setCell(draft, row, col, e.target.value))}
-                        />
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <Form id={form} ready={ok} onSubmit={() => setProblem(!onSubmit(grid))}>
+        <TextFields text={text} onChange={next => change({ text: next })} />
+        <AxesFields draft={draft} axes={axes} onChange={next => change({ axes: next })} />
+        <div className={styles.toolbar}>
+          <button type="button" className={styles.add} onClick={() => setColumnsOpen(true)}>
+            {t("Column settings…")}
+          </button>
         </div>
-        {draft.columns.length > 0 && (
+        <DataGrid grid={grid} set={set} onColumns={() => setColumnsOpen(true)} />
+        {draft.columns.length > 0 && draft.rows.length === 0 && (
           <div className={styles.footer}>
             <button
               type="button"
               className={styles.add}
               disabled={draft.rows.length >= MAX_ROWS}
-              onClick={() => change(addRow(draft))}
+              onClick={() => change({ draft: addRow(draft) })}
             >
               ＋ {t("Add row")}
             </button>
           </div>
         )}
-        {problem === "type" && <Problem>{t("Some cells are not numbers")}</Problem>}
-        {problem === "fit" && <Problem>{t("Does not fit on the paper")}</Problem>}
+        {problem && <Problem>{t("Does not fit on the paper")}</Problem>}
       </Form>
+      {columnsOpen && <ColumnsModal grid={grid} set={set} onClose={() => setColumnsOpen(false)} />}
+      {grid.closing && (
+        <Confirm
+          message={t("Discard changes and close?")}
+          ok={t("Discard")}
+          cancel={t("Keep")}
+          onOk={onClose}
+          onCancel={() => set({ ...grid, closing: false })}
+        />
+      )}
     </Dialog>
   )
 }

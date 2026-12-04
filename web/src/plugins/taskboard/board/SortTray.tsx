@@ -2,10 +2,9 @@
 // 行の左のつまみのドラッグで項目の順を変え、上の項目から順に比べる（例: タグを上・優先度の降順を下にすると、タグごとの優先度の降順）。外を押すか Esc で閉じる
 import { useEffect, useRef } from "react"
 import { useMessages } from "../../../plugin-api/ui"
+import { moved } from "../../base"
+import { Grip, useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
-import { Grip } from "../reorder/Grip"
-import { moved } from "../reorder/order"
-import { useGripDrag } from "../reorder/useGripDrag"
 import styles from "./SortTray.module.css"
 import type { SortKey, SortRule, SortRules } from "./sort"
 

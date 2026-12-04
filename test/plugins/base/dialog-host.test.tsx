@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
+import { screenOfStage } from "../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { Dialog } from "../../../web/src/plugins/base/dialog-host/Dialog"
 import { DialogHost } from "../../../web/src/plugins/base/dialog-host/DialogHost"
@@ -14,6 +15,7 @@ import { definePlugin } from "../../../web/src/store/plugin"
 import { definePluginUi } from "../../../web/src/ui/plugin"
 import { usePluginState, useSetPluginState } from "../../../web/src/ui/plugin-state-hooks"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
+import { showFirstBook } from "../../support"
 
 afterEach(cleanup)
 
@@ -72,4 +74,26 @@ test("ダイアログに結んだビューの外で Dialog を描くと E137 で
   } finally {
     console.error = quiet
   }
+})
+
+test("ステージから開いたダイアログは、そのステージを並べているスクリーンの範囲のプラグイン状態を読み書きする", () => {
+  const instance = createMatomezu({
+    plugins: BUILTIN_UI,
+    added: [probe],
+    partial: true,
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+  })
+  render(
+    <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
+      <DialogHost />
+    </MatomezuProvider>,
+  )
+  act(() => showFirstBook(instance))
+  const holder = screenOfStage(instance.state.getState().window, "s1")!.id
+  act(() => instance.actions.openDialog("s1", "probe:show" as never, undefined as never))
+  expect(instance.state.getState().dialog).toMatchObject({ stage: "s1", screen: holder })
+  fireEvent.click(screen.getByRole("button", { name: "picked none" }))
+  expect(instance.state.getState().pluginValues.screens[holder]).toEqual({ "probe:picked": "b" })
+  expect(screen.getByRole("button", { name: "picked b" })).toBeTruthy()
 })

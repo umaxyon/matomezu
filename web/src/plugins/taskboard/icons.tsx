@@ -1,12 +1,6 @@
 // タスクボードの画面で使う線画のアイコン（SVG。色は currentColor、大きさは各アイコンが決める）
 import { LineIcon } from "../base/ui"
 
-export const GripIcon = () => (
-  <LineIcon size={14} stroke={0}>
-    {[9, 15].flatMap(x => [6, 12, 18].map(y => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" fill="currentColor" />))}
-  </LineIcon>
-)
-
 export const MaximizeIcon = () => (
   <LineIcon size={16}>
     <rect x="5" y="5" width="14" height="14" rx="1.5" />

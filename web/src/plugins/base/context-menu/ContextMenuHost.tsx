@@ -2,10 +2,12 @@
 // UI マッピングに書いたそのメニューのコマンドの並びで描く（区切り線も）。出ていないコマンドは並べず、押せないものは押せない見た目にする。出るコマンドが無ければ閉じる。
 // 外を押す・閉じるキー（キーバインドの menu-close。既定は Escape と Space）・窓の大きさが変わると閉じ（窓から離れただけでは閉じない）、
 // 項目を押すと閉じてから、右クリックされた物を渡してコマンドを呼ぶ。項目の横には、そのコマンドのキーを添える。
-// 中の項目の描いている場所は、メニューを開いた場所（ui/scope.tsx）。
-// 押した物にアンカーが付いていれば、どのメニューにも、区切り線のあとに UI マッピングの anchorMenu のコマンドを足し、押した物のアンカーの id を渡す
+// 中の項目は、メニューを開いた場所の中で描く（ui/opened-place.tsx）。
+// 押した物にアンカーが付いていれば、どのメニューにも、区切り線のあとに UI マッピングの anchorMenu のコマンドを足し、押した物のアンカーの id を渡す。
+// 開いたときにモーダルのダイアログが開いていれば、メニューはいちばん上のその中に描き（外に描くとダイアログの下に隠れて押せない）、閉じたら焦点を開く前の所へ戻す
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import type { ContextMenuId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { Point } from "../../../core/geom"
@@ -16,13 +18,14 @@ import { useAnchorMenuItems, useContextMenuItems } from "../../../ui/context-men
 import { useMessages } from "../../../ui/i18n"
 import { useKeyLabel } from "../../../ui/keys"
 import { type AnchorMenuCommandId, type ContextMenuCommandId, SEPARATOR } from "../../../ui/layout"
+import { InOpenedPlace } from "../../../ui/opened-place"
 import type { ContextMenuRow } from "../../../ui/plugin"
 import { useReadPluginState } from "../../../ui/plugin-state-hooks"
 import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
-import { ActsOnScope } from "../../../ui/scope"
 import { useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { fitInside } from "../utils/fit"
+import { topModal, useLayerOrigin } from "../utils/layer"
 import { useAnchorContextMenu } from "./anchor-context"
 import styles from "./ContextMenuHost.module.css"
 import { MenuRow } from "./MenuRow"
@@ -34,14 +37,44 @@ export function ContextMenuHost() {
   useAnchorContextMenu()
   const menu = useMatomezuState(s => s.contextMenu)
   if (!menu) return null
+  const key = `${menu.id}:${openedAt(menu)}:${menu.at.x}:${menu.at.y}`
   return (
-    <ActsOnScope at={openedAt(menu)}>
-      <ContextMenu key={`${menu.id}:${openedAt(menu)}:${menu.at.x}:${menu.at.y}`} menu={menu} />
-    </ActsOnScope>
+    <InOpenedPlace place={menu}>
+      <Opened key={key} menu={menu} />
+    </InOpenedPlace>
   )
 }
 
-function ContextMenu({ menu }: { menu: OpenedContextMenu }) {
+// 開いたメニュー: 開いたときにモーダルのダイアログが開いていれば、その中に描く
+function Opened({ menu }: { menu: OpenedContextMenu }) {
+  const [dialog] = useState(topModal)
+  return dialog ? <InDialog dialog={dialog} menu={menu} /> : <ContextMenu menu={menu} />
+}
+
+// ダイアログ dialog の中に描くメニュー: ダイアログの中の、窓に固定して置く物の原点の分だけずらし、閉じたら、開く前に焦点のあった所へ焦点を戻す（焦点がメニューの中か、どこにも無ければ）
+function InDialog({ dialog, menu }: { dialog: HTMLDialogElement; menu: OpenedContextMenu }) {
+  const origin = useLayerOrigin(dialog)
+  const [before] = useState(() => document.activeElement)
+  useEffect(
+    () => () => {
+      // メニューの行が消えて焦点が落ちたら戻す（押した行のコマンドが焦点を動かしたなら、そのまま）。消えるのを待ってから確かめる
+      queueMicrotask(() => {
+        const now = document.activeElement
+        if (before instanceof HTMLElement && before.isConnected && (!now || now === document.body)) before.focus()
+      })
+    },
+    [before],
+  )
+  return createPortal(<ContextMenu menu={menu} origin={origin} />, dialog)
+}
+
+function ContextMenu({
+  menu,
+  origin = { x: 0, y: 0 },
+}: {
+  menu: OpenedContextMenu
+  origin?: { x: number; y: number }
+}) {
   const { closeContextMenu } = useStoreActions()
   const items = useContextMenuItems(openedAt(menu), menu.id as ContextMenuId, menu.target)
   const t = useMessages(kit)
@@ -88,7 +121,13 @@ function ContextMenu({ menu }: { menu: OpenedContextMenu }) {
   }, [])
   if (empty) return null
   return (
-    <div ref={ref} className={styles.menu} role="menu" aria-label={t("Menu")} style={{ left: at.x, top: at.y }}>
+    <div
+      ref={ref}
+      className={styles.menu}
+      role="menu"
+      aria-label={t("Menu")}
+      style={{ left: at.x - origin.x, top: at.y - origin.y }}
+    >
       {ownShown && (
         <PluginViewBoundary origin={{ kind: "contextMenuRows", id: menu.id }} fallback={<OnStopped run={stopOwn} />}>
           <OwnRows rows={own} menu={menu} />

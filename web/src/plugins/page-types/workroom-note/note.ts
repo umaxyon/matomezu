@@ -4,6 +4,7 @@
 import { z } from "zod"
 import { DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay } from "../../base"
 import { NOTE_AI_DRAWN } from "./ai-drawn"
+import { NOTE_AI_JOINED } from "./ai-joined"
 import { kit } from "./kit"
 
 // ノートの区分: ワークルームノート（今の状況・やりかけ・待っている事）と運用ノート（長く効く進め方・環境の決まり）
@@ -41,6 +42,7 @@ export const WORKROOM_NOTE = kit.definePageType({
   ],
   workroomPageLines: kit.message("Workroom note lines"),
   aiDrawn: NOTE_AI_DRAWN, // AI の read_page に、ビューと同じ行を drawn で見せる
+  aiJoinedPage: NOTE_AI_JOINED, // 参加した AI に、行を中身ごと渡す
 })
 
 // ページ page（ページの JSON）のノートの区分（このタイプのページでなければ undefined）

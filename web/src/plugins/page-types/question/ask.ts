@@ -1,4 +1,4 @@
-// 利用者に問う question-ask（AI だけ）: 問うた AI のワーカーブックに、クエスチョン（クエスチョンのページのバインダ）を 1 回で作る（ワーカーブックが無ければ同じ書き込みで作る）。
+// 利用者に問う question-ask（AI だけ）: 問うた AI のワーカーブック（引数 owner でワークルーム自身のブックも選べる）に、クエスチョン（クエスチョンのページのバインダ）を 1 回で作る（ワーカーブックが無ければ同じ書き込みで作る）。
 // 問いは 5 つまで。長い説明は、同じワーカーブックのほかのページに書かせ、問いごとに説明のページ（detail）で指す。図は、同じワーカーブックのほかのページ（図面など）の一部を、問いごとに 1 つのスクラップボックスで映す（映すだけなので、図を直すときは元のページを直す）。
 // 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる
 import { z } from "zod"
@@ -10,7 +10,9 @@ import {
   type Scrap,
   scrapAreaRange,
   scrapSize,
+  WORKER_BOOK_OWNER,
   withWorkerBook,
+  withWorkroomBook,
   workerBookReadsOf,
 } from "../../base"
 import { DETAIL_INPUT, NEW_CHOICES, QUESTION_TEXT_INPUT, QUESTION_TITLE_INPUT, SNIPPETS } from "./fields"
@@ -25,7 +27,7 @@ const FIGURE_MAX = { w: FIGURE_WIDTH * 2, h: FIGURE_WIDTH * 1.5 }
 
 const SCRAP = z
   .strictObject({
-    page: z.string().min(1).describe("The id of the page to show a part of (draw it first, in your worker book)"),
+    page: z.string().min(1).describe("The id of the page to show a part of (draw it first, in the same worker book)"),
     area: z
       .strictObject({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
       .describe(SCRAP_AREA_AI),
@@ -47,6 +49,7 @@ const QUESTION_ARGS = z.strictObject({
 const ARGS = z.strictObject({
   title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
   questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
+  owner: WORKER_BOOK_OWNER,
 })
 
 // 参加した AI に、参加を伝える文で先に伝える（base の aiJoinedHint）: 利用者に問うときは、いつもこのアクションとアンサーシートで問う
@@ -55,7 +58,7 @@ const JOINED_HINT = `Whenever you ask the user something (anything about your cu
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book, made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). It is refused when a question's detail is not a page of your worker book. A figure (scrap) shows a part of another page of your worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices, snippets, detail), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book (owner chooses which), made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). It is refused when a question's detail is not a page of that worker book. A figure (scrap) shows a part of another page of that worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices, snippets, detail), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",
@@ -64,7 +67,8 @@ export const QUESTION_ASK = kit.defineAction({
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
-    const done = withWorkerBook<{ binder: string; pages: string[] }>(library, room, ctx, book => {
+    const withBook = args.owner === "workroom" ? withWorkroomBook : withWorkerBook
+    const done = withBook<{ binder: string; pages: string[] }>(library, room, ctx, book => {
       let next = book
       let binder: string | undefined
       const pages: string[] = []
@@ -72,7 +76,7 @@ export const QUESTION_ASK = kit.defineAction({
         const into = binder === undefined ? { newBinder: args.title } : { binder }
         // 説明のページが、このワーカーブックに無ければ断る
         if (q.detail !== undefined && findPage(next, q.detail) === NO_PAGE)
-          return { declined: `detail ${q.detail} is not a page of your worker book` }
+          return { declined: `detail ${q.detail} is not a page of that worker book` }
         const fields = {
           question: q.question,
           ...(q.choices ? { choices: q.choices } : {}),
