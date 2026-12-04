@@ -24,7 +24,12 @@ export default defineConfig<TestOptions, HostOptions>({
     {
       name: "plugins",
       testMatch: "plugins/**",
-      use: { hostArgs: ["--plugin", "test/added-plugins/ex2"], enabledPlugins: ["ex2"] },
+      // 言語を選んだ状態で始める
+      use: {
+        hostArgs: ["--plugin", "test/added-plugins/ex2"],
+        enabledPlugins: ["ex2"],
+        settings: { "@matomezu/base:lang": "matomezu:ja" },
+      },
     },
   ],
 })
