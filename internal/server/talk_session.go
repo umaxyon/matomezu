@@ -22,6 +22,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -70,15 +71,20 @@ func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord) string
 	if d, ok := h.myWorkdeskHeld(s.Workroom); ok && d.ForAI != "" {
 		text += "\n" + d.ForAI
 	}
-	if b := h.joinedBriefingHeld(s.Workroom); b != "" {
+	// 前の会話から移したときは頭に carriedText が付くので、それも数えて収める
+	if b := h.joinedBriefingHeld(s.Workroom, joinedTextMax-utf8.RuneCountInString(carriedText+"\n"+text+"\n")); b != "" {
 		text += "\n" + b
 	}
 	return text
 }
 
+// joinedTextMax は、参加を伝える文の全体の字数の上限。AI のプログラムのフックが 1 つの値に受ける字数（Claude Code は 10,000 字で、
+// 超えると先頭の 2,000 字しか AI に届かない）から、知らせの頭などの余裕を引いた物
+const joinedTextMax = 9000
+
 // joinedBriefingHeld は、ワークルーム room の AI に、参加を伝える文に続けて渡す文（engine.JoinedBriefing。ワークルーム自身のワーカーブックのノートなど）。
-// ワークルームに入っていない・エンジンが答えなければ空（h.mu を持って呼ぶ）
-func (h *Hub) joinedBriefingHeld(room string) string {
+// budget はこの文に使える字数。ワークルームに入っていない・エンジンが答えなければ空（h.mu を持って呼ぶ）
+func (h *Hub) joinedBriefingHeld(room string, budget int) string {
 	if room == "" {
 		return ""
 	}
@@ -89,7 +95,7 @@ func (h *Hub) joinedBriefingHeld(room string) string {
 		}
 		return e.body, true
 	}
-	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), recordSource{h}, bookOf)
+	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), recordSource{h}, bookOf)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "could not tell the workroom", room, "what its own book holds:", err)
 		return ""

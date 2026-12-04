@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -110,6 +111,22 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 				t.Fatalf("joined text = %q, want %q", text, want)
 			}
 		}
+	}
+
+	// 参加の文の全体は上限に収める: 字数が足りなければ、ノートは中身を落として id と字数と read_page だけにする
+	long := strings.Repeat("あ", 2000)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/workroom-note:note-line-add","args":{"kind":"workroom","text":"`+long+`"}}`, as); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("note-line-add = %s", got)
+	}
+	hub.mu.Lock()
+	full := hub.joinedBriefingHeld(room, joinedTextMax)
+	short := hub.joinedBriefingHeld(room, 1000)
+	hub.mu.Unlock()
+	if !strings.Contains(full, long) {
+		t.Fatalf("briefing within the limit = %q", full)
+	}
+	if strings.Contains(short, long) || !strings.Contains(short, "has 2000 characters: read it with read_page.") || utf8.RuneCountInString(short) > 1000 {
+		t.Fatalf("briefing over the budget = %q", short)
 	}
 }
 
