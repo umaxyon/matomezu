@@ -8,19 +8,21 @@ import type { Story } from "../story"
 import type { Ticket } from "../ticket"
 import { LaneView } from "./LaneView"
 import { laneKeyOf, movedLanes } from "./lane-order"
-import { lanesOf, type WorkroomRecord } from "./shown"
+import type { LaneInfo, WorkroomRecord } from "./shown"
 import { PLUGIN_FRAMES } from "./slots"
 import styles from "./TaskboardView.module.css"
 
 export function BoardLanes({
   project,
+  lanes,
   byLane,
   workrooms,
   stories,
-  laneMax,
+  laneMax: maxLane,
   onToggleMaximize,
 }: {
   project: Project
+  lanes: readonly LaneInfo[] // 出すレーン（shown.ts の lanesOf）
   byLane: Readonly<Record<string, Ticket[]>>
   workrooms: readonly WorkroomRecord[]
   stories: readonly Story[] // プロジェクトのストーリー（チケットの番号の頭に付ける）
@@ -29,8 +31,8 @@ export function BoardLanes({
 }) {
   const t = useMessages(kit)
   const actions = useActions()
+  const laneMax = lanes.some(l => l.id === maxLane) ? maxLane : undefined // 出ていないレーンの最大化は無いものとする（最大化を解くまでの間）
   const canMove = useAllowedOn(PROJECT_UPDATE.id, {}, { record: project.id }).ok && laneMax === undefined
-  const lanes = lanesOf(project)
   const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
     (dragging, over) => {
       actions.perform(PROJECT_UPDATE.id, { lanes: movedLanes(project.lanes, dragging, over) }, { record: project.id })

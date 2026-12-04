@@ -197,6 +197,37 @@ test("絞っている間だけ題の帯に押した状態のろうとが出て�
   await expect(indicator).toHaveCount(0)
 })
 
+test("隠している未分類のチケットも、絞りに合えば未分類のレーンが並びの位置に出て見え、絞りを解くと消える。出た未分類を最大化したまま解くと、レーンの最大化だけが解ける", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const word = "みぶんるい"
+  const { project } = await setupOnBoard(page, word)
+  const hidden = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project, name: `${word}のチケット`, lane: "unsorted" },
+  })
+  const card = page.locator(`[data-card="${hidden.result!.ticket!}"]`)
+  const board = page.locator(`[data-board="${project}"]`)
+  const unsorted = board.locator('[data-lane="unsorted"]')
+  // 未分類は隠している（プロジェクトの既定）
+  await expect(unsorted).toHaveCount(0)
+  await page.getByRole("button", { name: "横断検索" }).click()
+  await leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" }).fill(word)
+  await expect(card).toBeVisible()
+  await expect(unsorted).toBeVisible()
+  // 未分類は並びの最後（既定の並び）
+  await expect(board.locator("[data-lane]").last()).toHaveAttribute("data-lane", "unsorted")
+  await page.keyboard.press("Escape")
+  // 出た未分類を最大化したまま絞りを解くと、未分類は消え、ほかのレーンはたたまれない（タスクボードの最大化は残る）
+  await unsorted.getByRole("button", { name: "最大化" }).click()
+  await expect(unsorted).toHaveAttribute("data-max", "true")
+  await board.getByRole("button", { name: "絞り込み中（押すと解除）" }).click()
+  await expect(unsorted).toHaveCount(0)
+  await expect(board.locator('[data-lane][data-folded="true"]')).toHaveCount(0)
+  await expect(board.locator("[data-lane]").first()).toBeVisible()
+})
+
 test("パネルを開いたまま、ろうとや「検索中」の × で絞りを解くと入力の言葉も消え、言葉を消して選びが初めのままなら絞りも解ける", async ({
   page,
 }) => {

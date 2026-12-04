@@ -23,19 +23,22 @@ export function shownProjects(ordered: readonly Project[], shown: readonly strin
   return ordered.filter(p => shown.includes(p.id))
 }
 
-// タスクボードに出すレーン（設定の並びのとおり。未分類は「未分類を表示する」がオンのときだけ）
+// タスクボードに出すレーン（設定の並びのとおり。未分類は「未分類を表示する」がオンのときと、絞りに合うチケットが未分類にあるとき）
 export interface LaneInfo {
   id: string // レーンの id（未分類は UNSORTED）
   name: string | null // レーンの名前（未分類は null で、画面が文言を出す）
 }
 
-export function lanesOf(project: Project): LaneInfo[] {
+// matched は絞りに合うチケットをレーンごとに分けた物（ticketsByLane。絞っていないときは渡さない）。
+// 「未分類を表示する」はプロジェクトのデータなので書き換えず、絞りの間だけ未分類を出す
+export function lanesOf(project: Project, matched?: Readonly<Record<string, readonly Ticket[]>>): LaneInfo[] {
+  const unsorted = (matched?.[UNSORTED]?.length ?? 0) > 0
   return project.lanes.flatMap((l): LaneInfo[] =>
-    l.kind === "lane" ? [{ id: l.id, name: l.name }] : l.shown ? [{ id: UNSORTED, name: null }] : [],
+    l.kind === "lane" ? [{ id: l.id, name: l.name }] : l.shown || unsorted ? [{ id: UNSORTED, name: null }] : [],
   )
 }
 
-// プロジェクトのチケットを、レーンの id ごとに分ける（レーンの並びに無いレーンのチケットは未分類。未分類が出ていなければ、その分は出ない）
+// プロジェクトのチケットを、レーンの id ごとに分ける（レーンの並びに無いレーンのチケットは未分類。未分類のレーンを出すかは lanesOf が決める）
 export function ticketsByLane(tickets: readonly Ticket[], project: Project): Readonly<Record<string, Ticket[]>> {
   const laneIds = new Set(project.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])))
   const out: Record<string, Ticket[]> = {}
