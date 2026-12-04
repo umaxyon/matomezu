@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "./fixtures"
-import { addBox, items, onPaper, zoomOf } from "./helpers/paper"
+import { expect, test } from "./fixtures"
+import { addBox, drawLine, items, onPaper, zoomOf } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
 test("選択の道具で、選んでいない箱にポインタを乗せると四辺に〇が出る。〇から相手の箱へドラッグして離すと、終点に矢印の付いた線が引かれる。何も無い所や Escape では引かない", async ({
@@ -108,19 +108,6 @@ test("〇から同じ箱へ戻して離すと、自分に戻る線が引かれ�
   await expect(line).toHaveCount(1)
   expect((await line.locator("polyline").last().getAttribute("points"))!.split(" ").length).toBeGreaterThan(8)
 })
-
-// 箱 from の右の〇から、箱 to の左の辺の近くへ引く
-async function drawLine(page: Page, from: string, to: string) {
-  const a = items(page).filter({ hasText: from })
-  const b = (await items(page).filter({ hasText: to }).boundingBox())!
-  const s = (await a.boundingBox())!
-  await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2)
-  const r = (await a.locator('[data-port="r"]').boundingBox())!
-  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(b.x + 10, b.y + b.height / 2, { steps: 5 })
-  await page.mouse.up()
-}
 
 test("ロック中のページでは、箱にポインタを乗せても線を引く〇が出ず、選んだ線の両端に丸が出ない", async ({ page }) => {
   await openFirstBook(page)

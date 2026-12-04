@@ -26,6 +26,13 @@
   transform-origin: 50% 50%;
   cursor: move;
 }
+/* 検索の当たりのある形（今の当たりは濃く。色は base の --search-hit・--search-current） */
+.item[data-search="hit"] {
+  box-shadow: 0 0 0 4px var(--search-hit);
+}
+.item[data-search="current"] {
+  box-shadow: 0 0 0 4px var(--search-current);
+}
 .layer[data-active="true"] .item {
   pointer-events: auto;
 }

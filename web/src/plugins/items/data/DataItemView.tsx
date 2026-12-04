@@ -7,7 +7,7 @@
 // データにテーマ（theme）を当てていれば、そのテーマのデータのテーマキーで描く。ページのタイプが使えないテーマならページのテーマのまま
 import { type ReactNode, useState } from "react"
 import { type ItemProps, NO_PAGE } from "../../../plugin-api"
-import { type ItemViewProps, useMessages, usePerform, useStage } from "../../../plugin-api/ui"
+import { type ItemViewProps, useMessages, usePerform, useStagePick } from "../../../plugin-api/ui"
 import { FULL_WIDTH, stagePageId } from "../../base"
 import { CaptionBodyView, EmojiText, NO_THEME, useBodyGrips, useThemeVars } from "../../base/ui"
 import { areasOf } from "./areas"
@@ -24,8 +24,7 @@ type DataProps = ItemProps<typeof DATA.id>
 export function DataItemView({ props, content, size, id }: ItemViewProps<DataProps, { readonly table?: Table }>) {
   const t = useMessages(kit)
   const vars = useThemeVars(props.theme ?? NO_THEME, DATA_TOKENS)
-  const at = useStage()
-  const page = stagePageId(at)
+  const page = useStagePick(at => stagePageId(at))
   const perform = usePerform()
   const grips = useBodyGrips(id, "@matomezu/paper:item-update")
   const table = content.table

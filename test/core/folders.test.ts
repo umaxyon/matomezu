@@ -121,7 +121,7 @@ test("ページを入れているフォルダの列は近い順（バインダ �
   expect(bookIdOf(folders, "x1")).toBe("b2")
 })
 
-test("知らされた表は、中身の同じページ・フォルダを今の値に寄せる。全部同じなら今の表のまま", () => {
+test("知らされた表は、中身の同じページ・フォルダを今の値に寄せる。中身の変わったページも、変わらないアイテムは今の値。全部同じなら今の表のまま", () => {
   const now = tablesOf([book, other])
   const again = tablesOf([JSON.parse(JSON.stringify(book)) as Book, JSON.parse(JSON.stringify(other)) as Book])
   expect(settledOn(again, now)).toBe(now)
@@ -130,6 +130,17 @@ test("知らされた表は、中身の同じページ・フォルダを今の�
   expect(settled.pages).toBe(now.pages)
   expect(settled.folders.b1).toBe(now.folders.b1)
   expect(settled.folders.b2).not.toBe(now.folders.b2)
+  // p1 に箱を 1 つ足しても、前からの箱 a は今の値のまま
+  const p1 = again.pages.p1 as unknown as { items: object[] }
+  const added = settledOn(
+    { ...again, pages: { ...again.pages, p1: { ...p1, items: [...p1.items, box("b")] } as never } },
+    now,
+  )
+  const items = (p: unknown) => (p as { items: object[] }).items
+  expect(added.pages.p1).not.toBe(now.pages.p1)
+  expect(items(added.pages.p1)).toHaveLength(2)
+  expect(items(added.pages.p1)[0]).toBe(items(now.pages.p1)[0])
+  expect(added.pages.s1).toBe(now.pages.s1)
 })
 
 test("新しく足すページの id が、世界のほかのブックにもう在れば断る（ページは、ちょうど 1 つのフォルダに入る）", () => {

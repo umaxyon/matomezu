@@ -15,7 +15,7 @@ import {
   useState,
 } from "react"
 import { NO_STAGE } from "../../../core/stage"
-import { useStage } from "../../../ui/view-hooks"
+import { useReadStage } from "../../../ui/view-hooks"
 import { toPaperDelta } from "../utils/paper-delta"
 import styles from "./BlocksView.module.css"
 import { type BlockLook, blockSides, blocksLayout, blockWidthAfter } from "./blocks"
@@ -51,7 +51,8 @@ export function BlocksView({
   onWidth?: (block: string, width: number | typeof FULL_WIDTH) => void
   editor?: { block: string; node: ReactNode } // 行の代わりに node を描くブロック
 }) {
-  const at = useStage()
+  // ステージは、つまみを動かしたときに倍率だけを読む（選んだ物が変わっても、並びを描き直さない）
+  const readStage = useReadStage()
   // 列の端をつかんでいるドラッグ（ブロック・つかんだ側・画面の上の始めの x）と、そのブロックの今の幅（動かしていなければ null）
   const grab = useRef<{ pointer: number; block: string; side: "left" | "right"; start: number } | null>(null)
   const [dragged, setDragged] = useState<{ block: string; width: number | typeof FULL_WIDTH } | null>(null)
@@ -61,10 +62,12 @@ export function BlocksView({
       )
     : blocks
   const laid = blocksLayout(shown, inner, least, maxH)
-  const widthAt = (b: BlockLook, side: "left" | "right", clientX: number, start: number) =>
-    at === NO_STAGE
+  const widthAt = (b: BlockLook, side: "left" | "right", clientX: number, start: number) => {
+    const at = readStage()
+    return at === NO_STAGE
       ? FULL_WIDTH
       : blockWidthAfter(b, inner, least, side, toPaperDelta(at, { x: clientX - start, y: 0 }).x)
+  }
   const grip = (b: BlockLook, side: "left" | "right") => ({
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return
