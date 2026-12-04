@@ -4,7 +4,7 @@
 // テーマと色は編集のダイアログ（box-edit）で変える
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../plugin-api"
-import { type Block, BlockSchema, blocksLabel, blocksText, ColorSchema, NEST_PADDING } from "../../base"
+import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { BOX_MIN, BOX_SIZE, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
 
@@ -110,7 +110,14 @@ const BOX_BASE = {
     const block = blocks.find(b => b.id === id)
     return blocksLabel(block ? [block] : blocks)
   },
-  textOf: (box: BoxShape) => blocksText(box.blocks ?? []), // 箱の文字は、全部のブロックの文字（base の textOf）
+  // 箱の文字は、ブロックごとに探して、そのブロックを替える（base の検索。base の textOf もこれから作る）
+  search: {
+    piecesOf: (box: BoxShape) => (box.blocks ?? []).map(b => ({ piece: b.id, text: b.text, marks: "rich" as const })),
+    replaceIn: (box: BoxShape & { id: string }, { piece, after }: { piece: string; after: string }) => ({
+      action: kit.name("block-update"),
+      args: { box: box.id, block: piece, props: { text: after } },
+    }),
+  },
   tokens: [],
 } as const
 

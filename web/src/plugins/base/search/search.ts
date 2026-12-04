@@ -5,7 +5,7 @@ import { plainText, richEdits } from "../text/rich"
 import { findAll, replacedText, replaceOne, type SearchHit, type SearchQuery } from "./find"
 import type { SearchOpen, SearchSpot } from "./state"
 
-// 探す文字の切れ端: ページの中の、続けて探す文字の 1 まとまり（当たりは切れ端をまたがない）。piece はページの中で一意な名前で、
+// 探す文字の検索単位: ページの中の、続けて探す文字の 1 まとまり（当たりは検索単位をまたがない）。piece はページの中で一意な名前で、
 // 置き換えたあとも同じ物を指すように、プレゼンテーションが形・行・節の id やフィールドの名前から作る
 // marks は文字の書き方: none はただの字、rich は base の本文の装飾（**太字**・{色:文字}）を含む字（探すのは記号を外した字で、
 // 当たりの位置も記号を外した字の中。替え方は base が本文の中の位置に戻して渡し、記号をまたぐ当たりは替えない）
@@ -15,14 +15,14 @@ export interface SearchPiece {
   marks: "none" | "rich"
 }
 
-// 切れ端の文字の [start, end) を text に替える
+// 検索単位の文字の [start, end) を text に替える
 export interface SearchEdit {
   start: number
   end: number
   text: string
 }
 
-// 切れ端 piece の替え方: 替え方の並び edits（重ならず、頭の順）と、それを当てた後の切れ端の文字 after
+// 検索単位 piece の替え方: 替え方の並び edits（重ならず、頭の順）と、それを当てた後の検索単位の文字 after
 export interface PieceEdits {
   piece: string
   edits: readonly SearchEdit[]
@@ -35,9 +35,9 @@ export interface SearchChange {
   args: unknown
 }
 
-// ページの中の物（節・行・アイテムなど。id は「/」を含まない）ごとに文字を持つページの、切れ端の名前: 物の id と、物の中の切れ端の名前 inner を「/」でつなぐ
+// ページの中の物（節・行・アイテムなど。id は「/」を含まない）ごとに文字を持つページの、検索単位の名前: 物の id と、物の中の検索単位の名前 inner を「/」でつなぐ
 export const ownedPiece = (owner: string, inner: string): string => `${owner}/${inner}`
-// 切れ端の名前の、物の id（最初の「/」まで）と、物の中の切れ端の名前（そのあと）
+// 検索単位の名前の、物の id（最初の「/」まで）と、物の中の検索単位の名前（そのあと）
 export const ownerOfPiece = (piece: string): string => piece.slice(0, piece.indexOf("/"))
 export const innerOfPiece = (piece: string): string => piece.slice(piece.indexOf("/") + 1)
 
@@ -52,10 +52,10 @@ const withEdits = (text: string, edits: readonly SearchEdit[]): string => {
   return out + text.slice(last)
 }
 
-// 切れ端 p の探す字（装飾を含む字なら、記号を外した字）
+// 検索単位 p の探す字（装飾を含む字なら、記号を外した字）
 const searchedText = (p: SearchPiece): string => (p.marks === "rich" ? plainText(p.text) : p.text)
 
-// 切れ端 p の、探す字の中の替え方 edits を、切れ端の字の中の替え方にした物（装飾の記号をまたぐなど、替えると見える字が替え方のとおりにならなければ none）
+// 検索単位 p の、探す字の中の替え方 edits を、検索単位の字の中の替え方にした物（装飾の記号をまたぐなど、替えると見える字が替え方のとおりにならなければ none）
 function pieceEdits(p: SearchPiece, edits: readonly SearchEdit[]): PieceEdits | "none" {
   if (p.marks === "none") return { piece: p.piece, edits, after: withEdits(p.text, edits) }
   const mapped = richEdits(p.text, edits)
@@ -64,10 +64,10 @@ function pieceEdits(p: SearchPiece, edits: readonly SearchEdit[]): PieceEdits | 
   return plainText(after) === withEdits(plainText(p.text), edits) ? { piece: p.piece, edits: mapped, after } : "none"
 }
 
-// プレゼンテーションのフィールド search の値（base が拡張ポイントに書き足す）: ページの探す文字の切れ端の並び（ページの中の順）と、切れ端を替えるアクション
+// プレゼンテーションのフィールド search の値（base が拡張ポイントに書き足す）: ページの探す文字の検索単位の並び（ページの中の順）と、検索単位を替えるアクション
 export interface SearchableDef {
   piecesOf(page: Page, catalog: CoreCatalog): readonly SearchPiece[]
-  // 切れ端の替え方 edits のアクション。替えられない替え方があれば（装飾の記号をまたぐなど）none。
+  // 検索単位の替え方 edits のアクション。替えられない替え方があれば（装飾の記号をまたぐなど）none。
   // 無ければ、そのプレゼンテーションのページの当たりは置き換えない
   replaceIn?(page: Page, edits: PieceEdits, catalog: CoreCatalog): SearchChange | "none"
 }
@@ -89,12 +89,12 @@ export function searchableOf(
   return (presentation ? catalog.presentations.get(presentation)?.search : undefined) ?? "none"
 }
 
-// 切れ端の中の当たり
+// 検索単位の中の当たり
 export interface PieceHit extends SearchHit {
   piece: string
 }
 
-// ページ 1 枚の当たり: 切れ端の並び pieces（ページの中の順の名前）と、切れ端の順・頭の順の当たり
+// ページ 1 枚の当たり: 検索単位の並び pieces（ページの中の順の名前）と、検索単位の順・頭の順の当たり
 export interface PageHits {
   page: Page
   pieces: readonly string[]
@@ -135,7 +135,7 @@ export function hitsIn(
   return out
 }
 
-// 探す所: ページ page の、切れ端 piece の位置 at（piece が none なら、ページの頭か〈at が 0〉終わり〈at が Infinity〉）
+// 探す所: ページ page の、検索単位 piece の位置 at（piece が none なら、ページの頭か〈at が 0〉終わり〈at が Infinity〉）
 export interface SearchFrom {
   page: string
   piece: string | "none"
@@ -149,7 +149,7 @@ export const spotFrom = (spot: SearchSpot, at: "start" | "end" | "after-start"):
   at: at === "start" ? spot.start : at === "end" ? spot.end : spot.start + 1,
 })
 
-// 当たり hit が、ページの中の所 from より後ろ（at 以上）か。from の切れ端がページに無ければ、ページの頭（at が 0）か終わりとして比べる
+// 当たり hit が、ページの中の所 from より後ろ（at 以上）か。from の検索単位がページに無ければ、ページの頭（at が 0）か終わりとして比べる
 function after(p: PageHits, hit: PieceHit, from: SearchFrom): boolean {
   const mine = p.pieces.indexOf(hit.piece)
   const theirs = from.piece === "none" ? -1 : p.pieces.indexOf(from.piece)
@@ -177,14 +177,14 @@ export function stepHit(
   return next ? { page: next.p.page.id, piece: next.hit.piece, start: next.hit.start, end: next.hit.end } : "none"
 }
 
-// ページ page の切れ端 piece（無ければ none）
+// ページ page の検索単位 piece（無ければ none）
 function pieceOf(catalog: CoreCatalog, page: Page, piece: string): SearchPiece | "none" {
   const searchable = searchableOf(catalog, page)
   if (searchable === "none") return "none"
   return searchable.piecesOf(page, catalog).find(p => p.piece === piece) ?? "none"
 }
 
-// 切れ端の文字 text の当たり hits を replacement に置き換える替え方（替えられない当たりは除く。当たりでなくなった物も除く）
+// 検索単位の文字 text の当たり hits を replacement に置き換える替え方（替えられない当たりは除く。当たりでなくなった物も除く）
 function editsOf(text: string, query: SearchQuery, hits: readonly SearchHit[], replacement: string): SearchEdit[] {
   return hits.flatMap(hit => {
     const to = replacedText(text, query, hit, replacement)
@@ -192,7 +192,7 @@ function editsOf(text: string, query: SearchQuery, hits: readonly SearchHit[], r
   })
 }
 
-// ページ page の当たり hit（切れ端 piece の [start, end)）を、置き換えられるか（置き換えを持たないプレゼンテーションか、装飾をまたぐなどで替えられなければ false）
+// ページ page の当たり hit（検索単位 piece の [start, end)）を、置き換えられるか（置き換えを持たないプレゼンテーションか、装飾をまたぐなどで替えられなければ false）
 export function replaceable(
   catalog: CoreCatalog,
   page: Page,
@@ -208,8 +208,8 @@ export function replaceable(
   return mapped !== "none" && searchable.replaceIn(page, mapped, catalog) !== "none"
 }
 
-// ページ page の当たり（only なら、その 1 つだけ）を replacement に置き換えるアクションの並び（切れ端ごとに 1 つと、その中で替える当たりの数 count。
-// 置き換えられない当たりは飛ばす）。どれも元のページの値から作る（切れ端どうしは別の物なので、前の替え方が後の切れ端の文字を変えない）
+// ページ page の当たり（only なら、その 1 つだけ）を replacement に置き換えるアクションの並び（検索単位ごとに 1 つと、その中で替える当たりの数 count。
+// 置き換えられない当たりは飛ばす）。どれも元のページの値から作る（検索単位どうしは別の物なので、前の替え方が後の検索単位の文字を変えない）
 export function replaceChanges(
   catalog: CoreCatalog,
   page: Page,
@@ -318,7 +318,7 @@ export function replaceOneStep(
   if (!replaceable(catalog, page, search.query, cur, search.replacement))
     return { replace: "none", next: stepHit(pages, spotFrom(cur, "end"), "forward", search.wrap) }
   const text = searchedText(piece)
-  // 置き換えたあとの切れ端の文字で当たりを探し直し、置き換えた字の後ろから先へ進む
+  // 置き換えたあとの検索単位の文字で当たりを探し直し、置き換えた字の後ろから先へ進む
   const after = replaceOne(text, search.query, cur, search.replacement)
   const found = findAll(after, search.query)
   const replaced = pages.map(p =>

@@ -144,7 +144,11 @@ export const TEXT_FRAME = kit.defineShape({
   min: MIN,
   // 文字枠の名前は、書いた文字（装飾を持たないので、本文の装飾の記号と読まれる字を逃がす。base の labelOf）
   labelOf: item => stringifyRich(item.props.text.split("\n").map(text => [{ text, bold: false, color: null }])),
-  textOf: item => item.props.text, // 文字枠の文字は、書いた文字（装飾を持たない。base の textOf）
+  // 文字枠の文字は、書いた文字（装飾を持たない。base の検索。base の textOf もこれから作る）
+  search: {
+    piecesOf: item => [{ piece: "text", text: item.props.text, marks: "none" as const }],
+    replaceIn: (item, { after }, propsChange) => propsChange(item.id, { text: after }),
+  },
 })
 
 // 枠 r の中の割合の点 p の、紙の上の点

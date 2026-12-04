@@ -1,5 +1,5 @@
 // ディレクトリ構成図のページの検索（base の検索の search）: 探すのは、根から上から下の行の順に、中身の名前と説明。閉じたフォルダの中は見えないので探さない。
-// 切れ端の名前は「中身の id/フィールド」。替えるのは node-update（根も）
+// 検索単位の名前は「中身の id/フィールド」。替えるのは node-update（根も）
 import { innerOfPiece, ownedPiece, ownerOfPiece, type SearchableDef, type SearchPiece } from "../../base"
 import { NODE_UPDATE } from "./actions"
 import { type DirFolder, dirRootOf } from "./node"

@@ -12,7 +12,7 @@ const ARGS = z.strictObject({
   caseSensitive: z.boolean().optional(), // 大文字小文字を区別する（無ければ区別しない）
   regex: z.boolean().optional(), // 正規表現として読む（無ければ字のまま）
   replacement: z.string(), // 置き換える字（正規表現なら $1 などを使える）
-  // 置き換える当たり 1 つ（検索ダイアログの今の当たり: 切れ端 piece の [start, end)）。無ければ、ページの当たりの全部
+  // 置き換える当たり 1 つ（検索ダイアログの今の当たり: 検索単位 piece の [start, end)）。無ければ、ページの当たりの全部
   hit: z.strictObject({ piece: z.string(), start: z.number().int().min(0), end: z.number().int().min(0) }).optional(),
 })
 

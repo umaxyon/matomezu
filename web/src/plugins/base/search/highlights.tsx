@@ -16,7 +16,7 @@ import { SEARCH_PICK_STATE, SEARCH_STATE } from "./state"
 export const SEARCH_HIGHLIGHT = "matomezu-search"
 export const SEARCH_CURRENT_HIGHLIGHT = "matomezu-search-current"
 
-// 描いている場所のステージのページ page で、光らせる当たり（検索ダイアログを閉じていれば無い）と今の当たり（このページに無ければ none）。当たりは切れ端の名前を添える
+// 描いている場所のステージのページ page で、光らせる当たり（検索ダイアログを閉じていれば無い）と今の当たり（このページに無ければ none）。当たりは検索単位の名前を添える
 export function useSearchHits(page: string): { hits: readonly PieceHit[]; current: PieceHit | "none" } {
   const catalog = useCoreCatalog()
   const shown = usePageById(page)
@@ -50,7 +50,7 @@ export function useSearchPick(page: string, pick: (hit: PieceHit) => void): void
   }, [picked, page])
 }
 
-// 当たりを物（形・節・行など、アンカーを付けて描いた物）ごとに光らせるビューの部品: ページ page の当たりのある物の id（切れ端の名前から ownerOf で引く）と、
+// 当たりを物（形・節・行など、アンカーを付けて描いた物）ごとに光らせるビューの部品: ページ page の当たりのある物の id（検索単位の名前から ownerOf で引く）と、
 // 今の当たりの物（無ければ none）。今の当たりが替わったら、その物を見える所へ寄せ、検索ダイアログを閉じたら、今の当たりの物を pick に渡す
 export function useSearchOwners(
   page: string,

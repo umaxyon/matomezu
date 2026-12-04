@@ -237,6 +237,23 @@ export const DATA = kit.defineShape({
   min: DATA_MIN,
   dialogs: { edit: DATA_EDIT_DIALOG.id },
   "@matomezu/paper:settle": data => ({ ...data, props: settleAxes(data.props, data.table) }),
+  // 探すのは、キャプションと本文（置いた並びの項目を替えるアクションで替える）と、表の列の名前とセル（探すだけ。base の検索）
+  search: {
+    piecesOf: data => [
+      { piece: "caption", text: data.props.caption, marks: "rich" as const },
+      { piece: "body", text: data.props.body, marks: "rich" as const },
+      ...(data.table?.columns ?? []).map(c => ({ piece: `column/${c.id}`, text: c.name, marks: "none" as const })),
+      ...(data.table?.rows ?? []).flatMap(r =>
+        r.cells.map((cell, i) => ({
+          piece: `cell/${r.id}/${data.table?.columns[i]?.id ?? i}`,
+          text: String(cell),
+          marks: "none" as const,
+        })),
+      ),
+    ],
+    replaceIn: (data, { piece, after }, propsChange) =>
+      piece === "caption" || piece === "body" ? propsChange(data.id, { [piece]: after }) : "none",
+  },
   // データの文字は、キャプションと本文と、表（base の textOf）
   textOf: data =>
     [captionBodyText(data.props), data.table ? tableText(data.table) : ""].filter(t => t !== "").join("\n"),

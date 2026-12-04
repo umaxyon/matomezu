@@ -264,6 +264,7 @@ test("matomezu が出す名前", () => {
     "itemAiPlaced",
     "itemMinimapMarks",
     "itemSize",
+    "itemsSearch",
     "joinMessages",
     "keepApart",
     "lastAnchor",
