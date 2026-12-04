@@ -320,6 +320,7 @@ test("matomezu が出す名前", () => {
     "roomOf",
     "scrapAreaRange",
     "scrapScaleFits",
+    "scrapScaleForWidth",
     "scrapScaleMin",
     "scrapSize",
     "scrapUsersOf",

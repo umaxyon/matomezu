@@ -7,6 +7,7 @@ import { scrapFrameIn } from "../../../web/src/plugins/base/scrap"
 import {
   SCRAP,
   scrapScaleFits,
+  scrapScaleForWidth,
   scrapScaleMin,
   scrapSize,
   scrapToPlace,
@@ -106,4 +107,26 @@ test("倍率の下限は見る範囲で決まる: 置いた短い辺が 24px に
   const scrap = (scale: number) => ({ page: "p", area: { x: 0, y: 0, w: 4000, h: 2400 }, scale })
   expect(scrapScaleFits(scrap(0.01))).toBe(true)
   expect(scrapScaleFits(scrap(0.009))).toBe(false)
+})
+
+test("幅から倍率: 切り上げた幅が渡した幅を超えないよう 6 桁で切り捨て、下限と上限に寄せる", () => {
+  const area = { x: 0, y: 0, w: 300, h: 100 }
+  // 300 × 0.333333 を切り上げると 100
+  expect(scrapScaleForWidth(area, 100)).toBe(0.333333)
+  expect(scrapSize({ area, scale: scrapScaleForWidth(area, 100) }).w).toBe(100)
+  // 小数の幅は切り捨ててから
+  expect(scrapScaleForWidth(area, 150.9)).toBe(0.5)
+  // 下限: 短い辺 100 が 24px になる倍率
+  expect(scrapScaleForWidth(area, 1)).toBe(0.24)
+  // 上限
+  expect(scrapScaleForWidth(area, 5000)).toBe(4)
+})
+
+test("幅から倍率: 紙を渡せば、紙の幅と高さのどちらにも収まる倍率より上げない（下限は割らない）", () => {
+  // 幅で決まる: 紙 600×1000 に 300×100 は 2 倍まで
+  expect(scrapScaleForWidth({ w: 300, h: 100 }, 5000, { w: 600, h: 1000 })).toBe(2)
+  // 高さで決まる: 紙 1000×150 に 300×100 は 1.5 倍まで
+  expect(scrapScaleForWidth({ w: 300, h: 100 }, 5000, { w: 1000, h: 150 })).toBe(1.5)
+  // 紙に収まる倍率が下限より小さければ、下限
+  expect(scrapScaleForWidth({ w: 1000, h: 100 }, 5000, { w: 200, h: 200 })).toBe(0.24)
 })
