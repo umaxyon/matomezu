@@ -346,6 +346,12 @@ test("ticket-add は、レーン・タグ・担当を名前でも指せ、担当
   expect(refused.detail).toContain(`- 作業中 (${doing?.id}): `)
   expect(refused.detail).not.toContain(`${done?.id}`)
   expect(refused.detail).toContain("\n- unsorted")
+  // prompt の改行は空白にして 1 レーン 1 行に保つ
+  const p = projects()[0] as Project
+  const lanes = p.lanes.map(l => (l.kind === "lane" && l.id === todo?.id ? { ...l, prompt: "一行目\n  二行目" } : l))
+  expect(user("project-update", { lanes }, { record: p.id }).ok).toBe(true)
+  const again = user("ticket-add", { project: p.id, name: "b", lane: "nothing" }) as unknown as { detail: string }
+  expect(again.detail).toContain(`- 未着手 (${todo?.id}): 一行目 二行目\n`)
   // lane を省くと断る
   expect(user("ticket-add", { project: made.result.project, name: "c" }).ok).toBe(false)
   expect(projects()).toHaveLength(1)

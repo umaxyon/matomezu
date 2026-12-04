@@ -8,6 +8,7 @@ import { laneKeyOf, movedLanes } from "../../../web/src/plugins/taskboard/board/
 import {
   maximizedAmong,
   released,
+  shownLaneMax,
   toggleBoard,
   toggleLane,
   withoutGoneLane,
@@ -193,6 +194,11 @@ test("タスクボードの最大化は 1 つだけ。レーンを最大化す�
   expect(withoutGoneLane(kept, "a", ["x"])).toBe(kept)
   expect(withoutGoneLane(kept, "b", [])).toBe(kept)
   expect(withoutGoneLane(NO_STATE, "a", [])).toBe(NO_STATE)
+  // ふつうのレーンが 0 本でも解ける
+  expect(withoutGoneLane(kept, "a", [])).toEqual({ board: "a" })
+  expect(shownLaneMax("x", ["x"])).toBe("x")
+  expect(shownLaneMax("x", ["y"])).toBeUndefined()
+  expect(shownLaneMax(undefined, ["x"])).toBeUndefined()
 })
 
 test("チケット履歴は新しい順", () => {
