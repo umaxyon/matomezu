@@ -297,7 +297,7 @@ func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 	hub.mu.Lock()
 	room := hub.actorOfParticipantHeld(a).Workroom
 	hub.mu.Unlock()
-	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["r1"],"text":"x"},"on":{"page":"pg1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["r1"],"text":"x","removeOnRead":false},"on":{"page":"pg1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	var info string
 	for _, e := range hub.AIFolder("", "").Lineup {
 		if e.SystemFolder == "@matomezu/taskboard:project-info" {

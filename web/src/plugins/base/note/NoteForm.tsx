@@ -4,7 +4,7 @@ import { TextArea } from "../text/TextField"
 import { NOTE_TEXT_KEY_SCOPE } from "."
 import styles from "./NoteForm.module.css"
 
-// 文のテキストForm: 幅は置いた所の幅で折り返し、4 行の高さから、書いた分だけ下へ伸びる。名乗る範囲 NOTE_TEXT_KEY_SCOPE の Mod+Enter で送る（コマンド note-send）
+// 文のテキストForm: 幅は置いた所の幅で折り返し、5 行の高さから、書いた分だけ下へ伸びる。名乗る範囲 NOTE_TEXT_KEY_SCOPE の Mod+Enter で送る（コマンド note-send）
 export function GrowingText({
   value,
   onChange,
@@ -45,7 +45,7 @@ export function GrowingText({
     <TextArea
       ref={ref}
       className={styles.text}
-      rows={4}
+      rows={5}
       readOnly={readOnly}
       value={value}
       placeholder={placeholder}

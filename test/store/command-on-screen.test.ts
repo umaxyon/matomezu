@@ -15,7 +15,7 @@ const PROJECT = "@matomezu/taskboard:project"
 const NOTE_ADD = "@matomezu/base:note-add"
 
 type Perform = (id: string, args: unknown, on?: { record: string }) => { ok: boolean; result: Record<string, string> }
-type Note = { workroom: string; anchors: string[]; text: string }
+type Note = { workroom: string; anchors: string[]; text: string; removeOnRead: false }
 
 function world(actor: Actor = USER) {
   const kit = pluginKit("k", defineMessages({ Shelf: { en: "Shelf", ja: "たな" }, Tell: { en: "Tell", ja: "伝える" } }))
@@ -112,7 +112,7 @@ test("同じ id を、ステージからはステージの定義で、スクリ�
   const stageId = "s1"
   expect(call(m, stageId, tellId)).toBe(true)
   expect(String(ranOf(m, "k:ran"))).toStartWith("stage ")
-  const note = { workroom: room, anchors: [lane], text: "見て" }
+  const note = { workroom: room, anchors: [lane], text: "見て", removeOnRead: false }
   expect(call(m, at, tellId, note)).toBe(true)
   // 文脈は呼んだときの物なので、読めるのは付ける前のアノテーション
   expect(ranOf(m, "k:ran")).toBe("screen true 0")

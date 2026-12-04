@@ -137,7 +137,7 @@ test("entry-move: スライドをバインダの外へ出しても、アノテ�
   expect(
     store.actions.perform(
       "@matomezu/base:note-add",
-      { workroom: joinedWorkroom(store), anchors: [item], text: "見て" },
+      { workroom: joinedWorkroom(store), anchors: [item], text: "見て", removeOnRead: false },
       { page: s.page },
     ).ok,
   ).toBe(true)
@@ -180,7 +180,7 @@ test("entry-move: ブックのページをフォルダ・書庫ホームへ出�
   expect(
     store.actions.perform(
       "@matomezu/base:note-add",
-      { workroom: joinedWorkroom(store), anchors: [item], text: "見て" },
+      { workroom: joinedWorkroom(store), anchors: [item], text: "見て", removeOnRead: false },
       { page: "p1" },
     ).ok,
   ).toBe(true)
