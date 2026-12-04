@@ -202,7 +202,7 @@ export function preparePrompt(workroom: string, relaunch: boolean): string {
 }
 
 // clear で出直したあとに頼む文。参加は続いているので join させない
-export function continuePrompt(workroom: string): string {
+export function continuePrompt(): string {
   return "参加の文のノートから続けて（matomezu の参加は続いているので join しない）"
 }
 
@@ -561,7 +561,7 @@ async function clearAndContinue(
     release()
   }
   const askedAt = Date.now()
-  await send(handle, continuePrompt(workroom))
+  await send(handle, continuePrompt())
   log("ノートから続けるよう頼んだ")
   const told = () => {
     const now = latestTranscript(cwd)

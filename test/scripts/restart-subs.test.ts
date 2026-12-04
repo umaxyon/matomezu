@@ -209,8 +209,8 @@ test("出直しの準備の頼みは型で言い分け、clear のあとの頼�
   expect(preparePrompt("sub4_work", false)).not.toBe(preparePrompt("sub4_work", true))
   for (const relaunch of [false, true])
     expect(preparePrompt("sub4_work", relaunch).split("\n").at(-1)).toContain(READY_MARK)
-  expect(continuePrompt("sub4_work")).toContain("join しない")
-  expect(continuePrompt("sub4_work")).not.toContain("link")
+  expect(continuePrompt()).toContain("join しない")
+  expect(continuePrompt()).not.toContain("link")
 })
 
 test("clear のあとにフックが伝えたワークルームは、since より後の、前の会話から移した知らせだけで読む", () => {
