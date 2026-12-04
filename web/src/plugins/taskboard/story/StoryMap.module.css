@@ -56,7 +56,7 @@
 }
 .arrow {
   stroke: var(--skin-text-muted);
-  stroke-width: 1.6;
+  stroke-width: 1.2;
   fill: none;
 }
 .head {
@@ -64,11 +64,12 @@
 }
 [data-selected="true"] > .arrow {
   stroke: var(--skin-accent);
-  stroke-width: 2.4;
+  stroke-width: 1.8;
 }
 /* 矢印を押しやすくする、見えない太い線 */
 .arrowHit {
   stroke: transparent;
+  fill: none;
   stroke-width: 12;
   pointer-events: stroke;
   cursor: pointer;

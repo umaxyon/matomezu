@@ -1,4 +1,4 @@
-// 横断検索の見た目: モードを名乗る関数、タブ、base が名乗る「全文」のモード（当たりの開き方は、レコードの開き方。record-open/ui.tsx）
+// 横断検索の見た目: モードを名乗る関数、タブ、base が名乗る「全文」のモード（当たりの開き方は、レコードの開き方。record-open/ui）
 
 import type { ReactNode } from "react"
 import type { MessageKey } from "../../../core/i18n/i18n"

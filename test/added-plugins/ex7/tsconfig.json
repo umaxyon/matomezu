@@ -9,7 +9,7 @@
       "matomezu/testing": ["../../../web/src/testing/index.ts"],
       "matomezu/catalog": ["../../../web/src/core/catalog.ts"],
       "ex6-spec": ["../ex6-spec/index.ts"],
-      "ex6/ui": ["../ex6/ui.tsx"]
+      "ex6/ui": ["../ex6/ui.ts"]
     }
   },
   "include": ["../../../web/src/css.d.ts", "."]
