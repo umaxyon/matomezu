@@ -17,17 +17,24 @@ export async function zoomOf(page: Page) {
   return (await paper(page).boundingBox())!.width / A4_LANDSCAPE_WIDTH
 }
 
-// 物 at（既定は紙）が止まるのを待つ（続けて測った位置と大きさが同じになるまで）
+// 物 at（既定は紙）が止まるのを待つ（続けて測った位置と大きさが同じになるまで）。止まらなければ、測った位置と大きさを
+// 順に添えて落ちる（行き来しているのか、遅れて動き続けたのかを分ける）
 export async function settled(page: Page, at: Locator = paper(page)) {
   let last = ""
-  await expect
-    .poll(async () => {
-      const now = JSON.stringify(await at.boundingBox())
-      const same = now === last
-      last = now
-      return same
-    })
-    .toBe(true)
+  const seen: string[] = []
+  try {
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await at.boundingBox())
+        seen.push(now)
+        const same = now === last
+        last = now
+        return same
+      })
+      .toBe(true)
+  } catch (e) {
+    throw new Error(`settled: did not stop; boxes measured in order:\n${seen.join("\n")}`, { cause: e })
+  }
 }
 
 // 紙の左上から (x, y) の画面の座標
