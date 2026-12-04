@@ -189,6 +189,7 @@
 }
 .stateLabel[data-state="in-progress"] {
   border-color: var(--skin-accent);
+  color: var(--skin-accent);
 }
 .stateLabel[data-state="closed"] {
   border-color: var(--skin-success);

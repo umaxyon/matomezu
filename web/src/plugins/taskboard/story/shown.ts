@@ -1,9 +1,11 @@
 // ストーリーの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: プロジェクトのストーリーの並び・チケットのストーリー・選びの文字・
-// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印・ストーリーの進捗・ストーリーの様子。
+// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印とその線・ストーリーの進捗・ストーリーの様子。
 // 消したストーリーやほかのプロジェクトのストーリーを指しているチケットは書き換えず、ここで「ストーリー無し」と読み替える（チケットの番号の見せ方は ticket/story-label）
 import { sectorPath } from "../../base"
 import { inDoneLane, inWorkingLane, UNSORTED } from "../project"
+import { arrowRoute, nearRoute, type Point } from "./map-geometry"
 import { type Story, storyLabel } from "./story"
+import { arrowShape } from "./story-map"
 
 // プロジェクト project のストーリーを、番号の順に
 export const storiesOf = (stories: readonly Story[], project: string): Story[] =>
@@ -98,6 +100,43 @@ export function arrowsOf(stories: readonly Story[]): { from: Story; to: Story }[
     }),
   )
 }
+
+// ストーリーの地図に描く矢印の線: 両向きは 1 本の線の両端に矢じり（both、arrows は 2 本）。
+// カードに塞がれた矢印は無い（story-add・story-update が外す）ので描かない
+export interface ArrowLine {
+  key: string
+  both: boolean
+  arrows: { from: string; to: string }[]
+  points: Point[]
+}
+export function arrowLinesOf(stories: readonly Story[]): ArrowLine[] {
+  const cells = stories.map(s => s.pos)
+  return arrowsOf(stories).flatMap(({ from, to }) => {
+    const both = to.links.includes(from.id)
+    if (both && from.id > to.id) return []
+    const shape = arrowShape(from.pos, to.pos, cells)
+    if (shape === undefined) return []
+    const arrows = both
+      ? [
+          { from: from.id, to: to.id },
+          { from: to.id, to: from.id },
+        ]
+      : [{ from: from.id, to: to.id }]
+    return [{ key: `${from.id}>${to.id}`, both, arrows, points: arrowRoute(from.pos, to.pos, shape) }]
+  })
+}
+
+// 面の上の点 p を押したときに選ぶ矢印: そこから tol 以内を通る線の矢印のうち、外せる物（元のストーリーが unlinkable にある）全部
+export const arrowsAt = (
+  lines: readonly ArrowLine[],
+  p: Point,
+  tol: number,
+  unlinkable: ReadonlySet<string>,
+): { from: string; to: string }[] =>
+  lines
+    .filter(l => nearRoute(l.points, p, tol))
+    .flatMap(l => l.arrows)
+    .filter(a => unlinkable.has(a.from))
 
 // ストーリーの進捗のレーンごとの枚数（円グラフの扇と地図のストーリーカードの棒）: レーンの並びの順に、チケットのある物だけ。
 // 未分類の行（隠していても）と、無いレーンを指すチケットは未分類に数える。役は色を決める: 作業中の印のレーン・完了のレーン・ほか。
