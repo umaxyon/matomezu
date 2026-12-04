@@ -95,6 +95,7 @@ export {
   ScrapSchema,
   scrapAreaRange,
   scrapScaleFits,
+  scrapScaleForWidth,
   scrapScaleMin,
   scrapSize,
   wholeScrapOf,
