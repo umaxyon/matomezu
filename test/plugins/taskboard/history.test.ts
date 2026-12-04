@@ -1,4 +1,4 @@
-// チケットのロック・担当・担当に入ったときの知らせ・履歴（タスクボード）。書いた者はアクターから写し、履歴の題は列挙 history-topic の値
+// チケットのロック・担当・担当に入ったときの知らせ・履歴（タスクボード）。書いた者はアクターから写し、履歴の題は taskboard の題の表の id
 
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
@@ -6,7 +6,7 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
-import { HISTORY, HISTORY_TOPIC } from "../../../web/src/plugins/taskboard/ticket-history"
+import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG, newStore } from "../../support"
 
 const LOG = "ticket-history-add"
@@ -139,15 +139,10 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
   expect(byUser.payloads).toBeUndefined()
 })
 
-test("履歴の題は列挙 history-topic の値（状況・プラン・本文更新・完了。利用者への質問は題でなくクエスチョン）。値の data は色の役割で、本文更新と完了だけ文を持たない（textless）", () => {
-  const values = [...CORE_CATALOG.enumValues.values()].filter(v => v.enum === HISTORY_TOPIC.id)
-  expect(values.map(v => v.id)).toEqual([A("topic-status"), A("topic-plan"), A("topic-body"), A("topic-complete")])
-  expect(values.map(v => v.data)).toEqual([
-    { color: "primary" },
-    { color: "secondary" },
-    { color: "muted", textless: true },
-    { color: "success", textless: true },
-  ])
+test("利用者が書ける題は本文更新・状況・プランだけ。操作の中で書く題（起票・完了など）は書けない", () => {
+  const { user, ticket } = ready()
+  for (const topic of ["topic-create", "topic-start", "topic-move", "topic-complete", "topic-close-ask"])
+    expect(user(A(LOG), { ticket, topic: A(topic), text: "x" }).ok).toBe(false)
 })
 
 test("本文更新の題は文を持たなくてよい。ほかの題は文が空だと断る", () => {

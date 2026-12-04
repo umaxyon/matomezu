@@ -1,63 +1,17 @@
-// チケット履歴: チケット 1 枚についての、書いた者・時点・題（完了・本文の更新など）・本文の 1 行。1 行が 1 件のレコードで、足すだけ（直す・消すアクションは無い）。
-// 題（topic）は列挙 history-topic の値の id で、ほかのプラグインが足せる。値が列挙から無くなっても、行は残る（読む側が扱う）。
-// 起票はチケット履歴の行にせず、チケットの createdAt・createdBy から見せる
-import { z } from "zod"
-import { PALETTE } from "../../../plugin-api"
+// チケット履歴: チケット 1 枚についての、書いた者・時点・題（起票・取りかかり・完了・本文の更新など）・文の 1 行。1 行が 1 件のレコードで、足すだけ（直す・消すアクションは無い）。
+// 人が見るための物で、AI には見せない（aiBrief を持たない）。行の多くはチケットのアクションが操作の中で書く（rows.ts）。題は taskboard の題の表（rows.ts の TOPICS）の id
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { TICKET } from "../ticket"
 import { completedTicketsText } from "./completed"
-import { HISTORY_RECORD } from "./rows"
-
-export const HISTORY_TOPIC = kit.defineEnum({
-  id: "history-topic",
-  title: "history topic",
-  aiDescription: "The topics of the lines of a ticket's history (what happened to the ticket, such as its completion).",
-  value: z.strictObject({ color: z.enum(PALETTE), textless: z.boolean().optional() }), // 題を描く色の役割と、行に文を持たなくてよいか（持たない題の行の文は、見せる側が題から決める）
-})
-
-// 列挙 history-topic の値の data の形
-export type TopicData = z.output<typeof HISTORY_TOPIC.value>
-
-export const TOPIC_STATUS = kit.defineEnumValue({
-  id: "topic-status",
-  enum: HISTORY_TOPIC.id,
-  title: "topic status",
-  aiDescription: "A report of how the work stands.",
-  data: { color: "primary" },
-})
-export const TOPIC_PLAN = kit.defineEnumValue({
-  id: "topic-plan",
-  enum: HISTORY_TOPIC.id,
-  title: "topic plan",
-  aiDescription: "A plan: what will be done and how, before doing it.",
-  data: { color: "secondary" },
-})
-
-export const TOPIC_BODY = kit.defineEnumValue({
-  id: "topic-body",
-  enum: HISTORY_TOPIC.id,
-  title: "topic body",
-  aiDescription:
-    "The body of the ticket was rewritten (written without text when the user leaves the ticket after changing the body).",
-  data: { color: "muted", textless: true },
-})
-
-export const TOPIC_COMPLETE = kit.defineEnumValue({
-  id: "topic-complete",
-  enum: HISTORY_TOPIC.id,
-  title: "topic complete",
-  aiDescription:
-    "The ticket was completed (written without text by ticket-complete, with the assignees it released in released).",
-  data: { color: "success", textless: true },
-})
+import { HISTORY_RECORD, TOPIC } from "./rows"
 
 export const HISTORY = kit.defineSubject({
   id: "ticket-history",
   shownToVisitors: true,
   title: "ticket history",
   aiDescription:
-    "One line of a ticket's history: the ticket's id, the topic (the id of a value of the enum history-topic), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added.",
+    "One line of a ticket's history: the ticket's id, the topic (such as filed, started, moved or completed, with the workrooms and lanes it names), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added.",
   record: HISTORY_RECORD,
   refers: h => [{ subject: TICKET.id, id: h.ticket }],
   // 索引キー: どのチケットの行か・題・時点（画面が useRecords の where で絞る）
@@ -73,7 +27,7 @@ export const HISTORY = kit.defineSubject({
     completedTicketsText(
       workroom,
       read,
-      read.find(kit.name("ticket-history"), [{ key: "topic", eq: TOPIC_COMPLETE.id }]).flatMap(r => {
+      read.find(kit.name("ticket-history"), [{ key: "topic", eq: TOPIC.complete }]).flatMap(r => {
         const row = HISTORY_RECORD.safeParse(r)
         return row.success ? [row.data] : []
       }),

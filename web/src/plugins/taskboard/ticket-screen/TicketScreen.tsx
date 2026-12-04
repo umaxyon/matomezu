@@ -50,7 +50,7 @@ import { TicketHistoryTimeline } from "./TicketHistoryTimeline"
 import styles from "./TicketScreen.module.css"
 import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
 import { useBodyUpdateLine } from "./useBodyUpdateLine"
-import { historyRows, whenOf } from "./view"
+import { historyRows, laneNamesOf, whenOf } from "./view"
 
 // ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
 const NO_WORK_BOOK_ID = ""
@@ -78,7 +78,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const t = useMessages(kit)
   const id = ticket.id
   const project = useRecord(PROJECT.id, ticket.project)
-  const lines = useRecords(HISTORY.id, { where: [] })
+  const lines = useRecords(HISTORY.id, { where: [{ key: "ticket", eq: ticket.id }] })
   const workrooms = useRecords(WORKROOM_SUBJECT, { where: [] })
   const workroomNames = useMemo(() => Object.fromEntries(workrooms.map(w => [w.id, w.name])), [workrooms])
   const birdOf = (room: string): By | undefined => {
@@ -128,6 +128,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const tagChoices =
     project !== NO_RECORD ? project.tags.filter(tag => tag.enabled && !ticket.tags.includes(tag.id)) : []
   const rows = historyRows(ticket, lines)
+  const laneNames = laneNamesOf(project !== NO_RECORD ? [project] : [])
   const bubbles = sheetBubbles(sheets, workBook)
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
   const shownBinder = shown && workBook !== NO_BOOK ? findBinder(workBook, shown.sheet.binder) : NO_BINDER
@@ -239,6 +240,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 openSheet={view.sheet}
                 onOpenSheet={sheet => set({ sheet })}
                 workroomNames={workroomNames}
+                laneNames={laneNames}
                 birdOf={birdOf}
               />
             </div>

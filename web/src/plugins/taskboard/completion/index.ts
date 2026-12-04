@@ -9,7 +9,7 @@ import { kit } from "../kit"
 import { inDoneLane } from "../project"
 import { projectOf } from "../project/actions"
 import { TICKET } from "../ticket"
-import { HISTORY, TOPIC_COMPLETE } from "../ticket-history"
+import { HISTORY, TOPIC } from "../ticket-history"
 
 export const TICKET_COMPLETE = kit.defineAction({
   id: "ticket-complete",
@@ -47,7 +47,7 @@ export const TICKET_COMPLETE = kit.defineAction({
           record: {
             id: historyId,
             ticket: now.id,
-            topic: TOPIC_COMPLETE.id,
+            topic: TOPIC.complete,
             text: "",
             at: ctx.now,
             by,

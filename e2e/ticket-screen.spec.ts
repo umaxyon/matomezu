@@ -78,8 +78,8 @@ test("URL でチケットを開くと、チケットの枠と本文が右から�
       : -1
   })
   expect(gap).toBe(0)
-  // チケット履歴: 起票の行・状況（行は押せない）
-  await expect(screen.getByText("チケットを起票しました")).toBeVisible()
+  // チケット履歴: 起票の行（置いたレーンと担当）・状況（行は押せない）
+  await expect(screen.getByText("未分類、担当なし")).toBeVisible()
   await expect(screen.getByText("調べています")).toBeVisible()
   await expect(screen.getByRole("button", { name: "調べています" })).toHaveCount(0)
   // 帯の巣箱（コントロールセンターへ）で閉じる

@@ -43,24 +43,13 @@ import {
   STORY_UPDATE,
 } from "./story"
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
-import {
-  FOLLOW_CLOSE_ASK,
-  HISTORY,
-  HISTORY_TOPIC,
-  TICKET_HISTORY_ADD,
-  TOPIC_BODY,
-  TOPIC_COMPLETE,
-  TOPIC_PLAN,
-  TOPIC_STATUS,
-} from "./ticket-history"
+import { FOLLOW_CLOSE_ASK, HISTORY, TICKET_HISTORY_ADD } from "./ticket-history"
 import { TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
 import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
   kit.plugin({
     subjects: [PROJECT, STORY, TICKET, HISTORY, CURRENT_WORK],
-    enums: [HISTORY_TOPIC],
-    enumValues: [TOPIC_STATUS, TOPIC_PLAN, TOPIC_BODY, TOPIC_COMPLETE],
     actions: [
       PROJECT_ADD,
       PROJECT_UPDATE,
@@ -110,15 +99,6 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket": typeof TICKET
     "@matomezu/taskboard:ticket-history": typeof HISTORY
     "@matomezu/taskboard:current-work": typeof CURRENT_WORK
-  }
-  interface EnumTable {
-    "@matomezu/taskboard:history-topic": typeof HISTORY_TOPIC
-  }
-  interface EnumValueTable {
-    "@matomezu/taskboard:topic-status": typeof TOPIC_STATUS
-    "@matomezu/taskboard:topic-plan": typeof TOPIC_PLAN
-    "@matomezu/taskboard:topic-body": typeof TOPIC_BODY
-    "@matomezu/taskboard:topic-complete": typeof TOPIC_COMPLETE
   }
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD

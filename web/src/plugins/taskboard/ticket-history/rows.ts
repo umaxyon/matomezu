@@ -1,8 +1,10 @@
 // チケット履歴の行を組む純な関数と、行の形。チケットのアクション（ticket/actions・current-work/actions）が、操作の中で 1 回に 1 行を書くのに使う。
 // チケットの定義（../ticket）を読まない葉のモジュール（ticket/actions から読むので、history.ts を通すと輪になる）
 import { z } from "zod"
+import type { PALETTE } from "../../../plugin-api"
 import { BY, type By } from "../by"
 import { kit } from "../kit"
+import type { TICKET_HISTORY_MESSAGES } from "./messages"
 
 export const HISTORY_SUBJECT = kit.name("ticket-history")
 
@@ -18,6 +20,23 @@ export const TOPIC = {
   move: kit.name("topic-move"),
   closeAsk: kit.name("topic-close-ask"),
 } as const
+
+// 題の表: 題の id → 描く色の役割と名前（文言のキー）。taskboard だけが持ち、ほかのプラグインは足せない。表に無い題の行は、色を付けず id の終わりを名前にする
+export interface TopicLook {
+  color: (typeof PALETTE)[number]
+  name: keyof typeof TICKET_HISTORY_MESSAGES
+}
+export const TOPICS: Readonly<Record<string, TopicLook>> = {
+  [TOPIC.status]: { color: "primary", name: "topic status" },
+  [TOPIC.plan]: { color: "secondary", name: "topic plan" },
+  [TOPIC.body]: { color: "muted", name: "topic body" },
+  [TOPIC.complete]: { color: "success", name: "topic complete" },
+  [TOPIC.create]: { color: "success", name: "topic create" },
+  [TOPIC.start]: { color: "primary", name: "topic start" },
+  [TOPIC.leave]: { color: "muted", name: "topic leave" },
+  [TOPIC.move]: { color: "primary", name: "topic move" },
+  [TOPIC.closeAsk]: { color: "success", name: "topic close ask" },
+}
 
 const IDS = z.array(z.string().min(1))
 const LANES = z.strictObject({ from: z.string().min(1), to: z.string().min(1) })
