@@ -163,7 +163,7 @@ test("肌色を選ぶと、一覧の字をその肌色で書いて覚え、設�
   await expect(tone.locator("option")).toHaveCount(6)
 })
 
-test("1 行の入力Form の 😀 は右の端の少し内側の縦の真ん中に出る。translate のあるダイアログでも、😀 とパネルは入力Form に付く", async ({
+test("1 行の入力Form の絵文字のボタンは右の端の少し内側の縦の真ん中に出る。translate のあるダイアログでも、ボタンとパネルは入力Form に付く", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -181,7 +181,7 @@ test("1 行の入力Form の 😀 は右の端の少し内側の縦の真ん中�
   })
   const field = dialog.getByLabel("列の名前").first()
   await field.focus()
-  // 入力Form の補助のボタンの並びはダイアログの最後に置く（前のは装飾の帯の 😀）
+  // 入力Form の補助のボタンの並びはダイアログの最後に置く（前のは装飾の帯の絵文字のボタン）
   const button = dialog.getByRole("button", { name: "絵文字", exact: true }).last()
   const sits = async () => {
     const f = (await field.boundingBox())!
