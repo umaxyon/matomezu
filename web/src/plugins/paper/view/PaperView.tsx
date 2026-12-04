@@ -71,6 +71,7 @@ import {
   type FileDrop,
   modPressed,
   PaperFrame,
+  useClipPasteAt,
   useFileDrop,
   useFilePasteAt,
   usePlacesOnRelease,
@@ -85,6 +86,7 @@ import {
   lifted,
   PAPER_DROP,
   PAPER_EDIT,
+  PAPER_PASTE_AT,
   PAPER_PASTE_CLIPBOARD,
   PAPER_PLACE,
   pastedAt,
@@ -148,10 +150,13 @@ export function PaperView() {
     drop.run({ page: d.page, item: d.item, props: d.props, pointer: d.at, shift: d.shift })
   const files = useFileDrop(e => local(e, e.currentTarget), placeFile)
   // Ctrl+V で貼ったファイルも、最後にポインタが在った所に置く（紙の上でなければ、最初の空きに）
-  useFilePasteAt(
-    PAPER_PASTE_CLIPBOARD.id,
-    p => (ref.current && stage !== NO_STAGE ? pastedAt(stage, toPaperAt, local(p, ref.current)) : NO_PAPER),
-    placeFile,
+  const pastedPointer = (p: { clientX: number; clientY: number }) =>
+    ref.current && stage !== NO_STAGE ? pastedAt(stage, toPaperAt, local(p, ref.current)) : NO_PAPER
+  useFilePasteAt(PAPER_PASTE_CLIPBOARD.id, pastedPointer, placeFile)
+  // 何も選ばずに Ctrl+V で貼った写しも、最後にポインタが在った所に貼る（紙の上でなければ、最初の空きに）
+  const pasteAtPointer = useCommand(PAPER_PASTE_AT.id)
+  useClipPasteAt(PAPER_PASTE_CLIPBOARD.id, pastedPointer, (_clip, at) =>
+    pasteAtPointer.run(at === NO_PAPER ? {} : { pointer: at }),
   )
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {

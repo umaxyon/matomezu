@@ -43,7 +43,7 @@ export function workerBookTitleOf(catalog: CoreCatalog, read: RecordReader, key:
   return workRecordNameOf(catalog, read, key)?.label ?? key.id
 }
 
-// ワーカーブックがまだ無い（初めてページを足すときに作る）
+// ワーカーブックがまだ無い（作業のブックは初めてページを足すときに作る。ワークルーム自身のブックは、ワークルームを作ったときに、名乗ったページを入れて作る）
 export const NO_WORKER_BOOK = "no-worker-book"
 
 // 在るワーカーブック: 実のブックの id book と、その中のページの id pages（バインダの中も。並びの順）

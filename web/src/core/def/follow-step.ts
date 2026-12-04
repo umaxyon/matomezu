@@ -7,7 +7,7 @@
 import type { SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { BookFolder, WorkKey } from "../folders"
-import type { AnyPage } from "../schema/book"
+import type { AnyPage, Book } from "../schema/book"
 import type { ActionContext, OtherRecord, RecordOf, RecordRead } from "./action"
 
 // 応じる変わり 1 つ: 種類 subject の id のレコードが、before（作ったなら none）から after（消したなら removed）に変わった
@@ -19,7 +19,7 @@ export interface FollowedChange<W extends SubjectId = SubjectId> {
 }
 
 // 応じる側が受ける文脈: きっかけのアクションの時点・日付・id の振り方と、読む物（reads が答えた物）。行った者は渡さない（行った者で結果を変えない）
-export type FollowContext = Pick<ActionContext, "lang" | "now" | "today" | "newId"> &
+export type FollowContext = Pick<ActionContext, "lang" | "now" | "today" | "newId" | "naming"> &
   Required<Pick<ActionContext, "records" | "keys">> & {
     catalog: CoreCatalog
     // 読む物に書いた種類のレコードを id で 1 件読む（無ければ none）
@@ -101,10 +101,12 @@ export interface FollowOut {
 
 // バックヤード backyard の中の、workKey が key のブックに行う事: そのブックを完全に消す（purge。ゴミ箱にも元に戻すにも入れない）か、
 // そのブックのページのアノテーションを全部消す（clear-annotations）か、そのブックの名前を title にする（retitle。1 字以上。今と同じなら変えない）。
-// そのブックが無ければ何もしない
+// そのブックが無ければ何もしない。
+// make は逆に、そのブックが無ければ book（名前は 1 字以上・ページを 1 枚以上持つ。id は newId で振った物）をバックヤードに置き、在れば何もしない（何度行っても同じ結果）
 export type BackyardFollow =
   | { backyard: string; key: WorkKey; does: "purge" | "clear-annotations" }
   | { backyard: string; key: WorkKey; does: "retitle"; title: string }
+  | { backyard: string; key: WorkKey; does: "make"; book: Book }
 
 // 常駐メッセージ 1 通: 送り先のワークルームの id と文（AI に見せる英語）。送り手は常駐で、行った者に関わらず送る。
 // 常駐は、アクションバルクが通ったときだけ送り、送り先に参加の確定した参加者がいないときと、送り先が行った参加者のワークルームのときは送らない
