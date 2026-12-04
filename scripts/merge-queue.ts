@@ -81,8 +81,9 @@ export function git(dir: string, ...args: string[]): string {
 export const commonDir = (dir: string) => resolve(dir, git(dir, "rev-parse", "--git-common-dir"))
 // キューのログ・HISTORY・merge-request.ts の印の置き場
 export const queueDir = (common: string) => join(common, "merge-queue")
-// merge-request.ts が並んでいる印（requestsDir の下の <pid>.json）。pid は merge-request.ts のプロセス
-export type Request = { branch: string; sha: string; worktree: string; pid: number; at: string }
+// merge-request.ts が並んでいる印（requestsDir の下の <pid>.json）。pid は merge-request.ts のプロセス、
+// queuePid はそれが起こしたキュー（merge-queue.ts）のプロセス。起こす前の印には無い
+export type Request = { branch: string; sha: string; worktree: string; pid: number; at: string; queuePid?: number }
 
 export const requestsDir = (common: string) => join(queueDir(common), "requests")
 
@@ -98,14 +99,20 @@ function commandOf(pid: number): string {
   const r = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" })
   return r.status === 0 ? r.stdout : ""
 }
+// 頼み r の起こしたキューが流れているか。pid が使い回されたほかのプロセス（ほかの頼みのキューも）と取り違えないよう、
+// コマンドの行にその頼みの結果のファイルがあるかで見る
+export const queueRunning = (common: string, r: Request) =>
+  r.queuePid !== undefined && commandOf(r.queuePid).includes(resultOf(common, r.pid))
+// merge-request.ts が止められても、起こしたキューが流れている間は並んでいると見る。
 // pid が使い回されたほかのプロセスを、並んでいると見ない
-const requesting = (pid: number) => commandOf(pid).includes("merge-request.ts")
+const requesting = (common: string, r: Request) =>
+  commandOf(r.pid).includes("merge-request.ts") || queueRunning(common, r)
 
 // 並んでいる印のファイル（<pid>.json）。同じ置き場の結果とログは印でない
 const MARK = /^\d+\.json$/
 
 // 並んでいる頼み。プロセスの無い印は消す
-export function queuedRequests(common: string, isAlive = requesting): Request[] {
+export function queuedRequests(common: string, isAlive = (r: Request) => requesting(common, r)): Request[] {
   const dir = requestsDir(common)
   if (!existsSync(dir)) return []
   return readdirSync(dir)
@@ -114,7 +121,7 @@ export function queuedRequests(common: string, isAlive = requesting): Request[] 
       const path = join(dir, f)
       try {
         const r = JSON.parse(readFileSync(path, "utf8")) as Request
-        if (isAlive(r.pid)) return [r]
+        if (isAlive(r)) return [r]
       } catch {}
       for (const leftover of [path, path.replace(/\.json$/, ".result"), path.replace(/\.json$/, ".log")])
         rmSync(leftover, { force: true })
