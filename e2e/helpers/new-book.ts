@@ -15,15 +15,18 @@ export async function newBook(page: Page, title: string, type: string) {
   // 下の書庫のスクリーンが右へ出ていき終えてから、ブックスクリーンが伸びる（伸びる前に開いたメニューは、伸びると閉じる）
   await expect(page.getByRole("region", { name: "書庫" })).toHaveCount(0)
   await stillBox(page.getByRole("region", { name: "ステージ" }))
-  // 重いときは、止まって見えたあとに伸びてメニューが閉じることがある。出るまで＋を押し直す（閉じている間に押すので、開いたメニューを閉じはしない）
+  // 重いときは、止まって見えたあとに伸びてメニューが閉じることがある（行を押す前にも閉じる）。ダイアログが開くまで、＋を押し直して行を押す
+  // （閉じている間に＋を押すので、開いたメニューを閉じはしない。ダイアログが開いたら押し直さない）
   const add = page.getByRole("button", { name: "ページを足す" })
   const row = page.getByRole("menu").getByRole("menuitem", { name: type, exact: true })
+  const opened = page.getByRole("dialog", { name: /^新しい/ })
   await expect(async () => {
+    if (await opened.isVisible()) return
     if (!(await row.isVisible())) await add.click()
-    await expect(row).toBeVisible({ timeout: 1_000 })
+    await row.click({ timeout: 1_000 })
+    await expect(opened).toBeVisible({ timeout: 1_000 })
   }).toPass()
-  await row.click()
-  return page.getByRole("dialog", { name: /^新しい/ })
+  return opened
 }
 
 // 見えている「ブック新規作成」を押し、新しいブックのダイアログの名前の入力Form に焦点が来るまで待って、ダイアログを返す
