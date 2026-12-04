@@ -924,13 +924,21 @@ export function serverClient(net: Net = browserNet): HostClient {
         if (now === told && !focused) return
         told = now
         viewSeq += 1
+        // 送れなかったら（常駐がまだこのつながりを知らないときも）、知らせていないことにして、次に変わったときと次の hello で送り直す
+        // （送らないままだと、利用者が直している物を常駐が知らず、AI の変更を断らない）
+        const failed = () => {
+          if (told === now) told = ""
+        }
         void net
           .fetch("api/view", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ client, ...JSON.parse(now), focused, seq: viewSeq }),
           })
-          .catch(() => {})
+          .then(res => {
+            if (!res.ok) failed()
+          })
+          .catch(failed)
       }
       tell(net.focused())
       // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り、
