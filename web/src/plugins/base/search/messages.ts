@@ -11,6 +11,7 @@ export const SEARCH_MESSAGES = defineMessages({
   "Close search": { en: "Close search", ja: "検索を閉じる" },
   "Replace one": { en: "Replace", ja: "1 つ置換" },
   "Replace all": { en: "Replace all", ja: "全部置換" },
+  "Replace text": { en: "Replace text", ja: "ページの文字を置換" },
   Find: { en: "Find", ja: "探す" },
   "Replace with": { en: "Replace", ja: "置換" },
   "Match case": { en: "Match case", ja: "大文字小文字を区別" },

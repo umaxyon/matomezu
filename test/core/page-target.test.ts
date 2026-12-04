@@ -9,6 +9,7 @@ import { bookOf, tablesOf } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
 import { idMaker, idsIn } from "../../web/src/core/ids"
 import { perform, performById, runAction } from "../../web/src/core/perform"
+import { NOT_IN_BOOK } from "../../web/src/core/perform-permit"
 import { performIn, permittedIn } from "../../web/src/core/perform-world"
 import type { ItemPage } from "../../web/src/core/placed"
 import type { Book } from "../../web/src/core/schema/book"
@@ -97,6 +98,24 @@ const delegating = defineAction({
   },
 })
 
+// 自分のページそのもの（held）に、アクションデリゲートでアクションを行う（ページが対象。断られたら、そのわけで断る）
+const DELEGATING_HERE = "test:delegating-here"
+const delegatingHere = defineAction({
+  id: DELEGATING_HERE,
+  title: "@matomezu/base:Change pages",
+  aiDescription: "",
+  target: "page",
+  attach: { pages: true },
+  permissionScope: "page",
+  args: z.strictObject({ action: z.string().default(ADD), args: z.unknown().default({}) }),
+  run: (page, args, ctx) => {
+    const allowed = ctx.delegate.allows({ held: page }, args.action, args.args)
+    const done = ctx.delegate.perform({ held: page }, args.action, args.args)
+    if (!done.ok) return { declined: done.reason }
+    return { next: done.next, result: { allowed, newIds: done.newIds } }
+  },
+})
+
 // ほかのレコードも変える（アクションデリゲートでは断られる）
 const OTHERS = "test:others"
 const others = defineAction({
@@ -135,6 +154,7 @@ const catalog = {
     [RENAME, rename],
     [SWAP, swap],
     [DELEGATING, delegating],
+    [DELEGATING_HERE, delegatingHere],
     [OTHERS, others],
     [PEEK, peek],
   ]),
@@ -241,6 +261,26 @@ test("アクションデリゲートは、ページのタイプと付く先で�
     reason: "denied",
     permission: LOCK,
   })
+})
+
+test("ページが対象のアクションは、受けたページそのものにアクションデリゲートで行える（ブックの外のページも）。使えるかはそのページのタイプで問う", () => {
+  const outside = (page: ItemPage, args: unknown) =>
+    runAction(delegatingHere as never, { book: NOT_IN_BOOK, page: page.id, held: page, folders: [] }, args, {
+      ...ctxOf(sequence()),
+      naming: undefined as never,
+    })
+  const drawing = pageOf(book, "p1") as ItemPage
+  const done = outside(drawing, { action: ADD, args: {} })
+  if (!done || "declined" in done) throw new Error("declined")
+  expect(done.result).toEqual({ allowed: true, newIds: 1 })
+  expect((done.next as ItemPage).items).toHaveLength(2)
+  // 文書のページには箱を置けない。ページが対象でないアクションは行えない
+  expect(outside(pageOf(book, "m1") as ItemPage, { action: ADD, args: {} })).toEqual({ declined: "not-allowed" })
+  expect(outside(drawing, { action: DELEGATING, args: { page: "p1" } })).toEqual({ declined: "unknown" })
+  // ブックの中のページでも、同じページへ戻る
+  const inBook = act(book, "p1", DELEGATING_HERE, {})
+  if (!inBook.ok) throw new Error(inBook.reason)
+  expect(itemsOf(inBook.next as Book, "p1")).toHaveLength(2)
 })
 
 test("run が振る id は、そのページの中の id と重ならない（重なる値を飛ばす。同じ値の並びなら同じ id）。ほかのページの id とは重なってよい", () => {

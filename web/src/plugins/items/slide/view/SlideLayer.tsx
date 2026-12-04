@@ -42,6 +42,8 @@ import {
   useFileDrop,
   useFilePasteAt,
   usePlacesOnRelease,
+  useSearchLit,
+  useSearchOpen,
 } from "../../../base/ui"
 import {
   SLIDE_DELETE,
@@ -131,6 +133,9 @@ function SlidePageView({
   const shapes = page === NO_PAGE ? [] : sizedShapes(catalog, slideOf(page))
   // 位置をデータに持たないプレゼンテーション（ツリー）が、可変ページで中身をずらした量。slide の形は、データの座標のまま、この分ずらして描く
   const offset = page === NO_PAGE ? { x: 0, y: 0 } : slideOffsetOf(catalog, page)
+  // 検索の当たりのある形を光らせる（今の当たりは濃く。背景の文字枠は検索単位にならないので光らない）
+  const litOf = useSearchLit(page === NO_PAGE ? NO_PAGE : page.id)
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選びの枠を出さない
   const chosen = shapes.filter(s => stage.selection.includes(s.id)) // 選んでいるアイテム（重ねの順）
   const selected = chosen.length === 1 && stage.selection.length === 1 ? chosen[0] : undefined
   const placing =
@@ -369,6 +374,7 @@ function SlidePageView({
                 zoom={stage.zoom}
                 edit={{
                   editing: editing === shape.id,
+                  found: litOf(shape.id),
                   onCommit: (text, grown) => {
                     if (stage.editing === ADDED_EDIT && stage.opened !== NOTHING_OPENED)
                       continueStep(stage.opened.outermost.id)
@@ -396,8 +402,10 @@ function SlidePageView({
           </div>
         </div>
         <div className={styles.shifted} style={{ left: offset.x, top: offset.y }}>
-          {operable && item && !placing && <Selection item={item} hidden={editing !== null} />}
-          {operable && group && !placing && <GroupSelection rect={group.rect} subjects={group.subjects} />}
+          {operable && item && !placing && !searching && <Selection item={item} hidden={editing !== null} />}
+          {operable && group && !placing && !searching && (
+            <GroupSelection rect={group.rect} subjects={group.subjects} />
+          )}
           {dragFrame && (
             <div
               className={styles.dragFrame}

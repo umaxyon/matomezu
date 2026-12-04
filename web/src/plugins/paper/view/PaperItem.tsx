@@ -21,7 +21,7 @@ import {
   useUiCatalog,
 } from "../../../plugin-api/ui"
 import { type Edges, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, stretchOf } from "../../base"
-import { useAnchorRef } from "../../base/ui"
+import { type SearchLit, useAnchorRef } from "../../base/ui"
 import { dragLook } from "../placing/shown"
 import styles from "./PaperView.module.css"
 
@@ -40,6 +40,7 @@ export interface ItemState {
   item: PlacedShape // 描く形（下書き・大きさを変えている途中を重ねたもの）
   shift: Point | null // ドラッグ中にずらして描く量（紙の上）
   selected: boolean
+  found: SearchLit // 検索の当たりの光り方
   dropTarget: boolean // ドラッグで離すと入る先か、置こうとしている間に押すと入る先か
   holdsDropTarget: boolean // 離すと入る先か、その祖先か（薄くしない）
   holdsDragged: boolean // ドラッグで動かしている形の祖先か（薄くせず、手前に出す。動かしている形が兄弟の形の下にもぐらないよう）
@@ -83,6 +84,7 @@ function sameItemState(a: ItemState, b: ItemState): boolean {
     (a.item === b.item &&
       sameShift(a.shift, b.shift) &&
       a.selected === b.selected &&
+      a.found === b.found &&
       a.dropTarget === b.dropTarget &&
       a.holdsDropTarget === b.holdsDropTarget &&
       a.holdsDragged === b.holdsDragged &&
@@ -176,6 +178,7 @@ const ItemBody = memo(
         onPointerEnter={() => handlers?.hover(id, true)}
         onPointerLeave={() => handlers?.hover(id, false)}
         data-selected={state.selected}
+        data-search={state.found}
         data-drop-target={state.dropTarget}
         data-look={look}
         data-holds-dragged={state.holdsDragged}

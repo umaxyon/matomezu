@@ -6,7 +6,7 @@
 // 線は 1 本ごとに、描く値（点の並び・端の形・キャプションなど）と選び方が変わったときだけ描き直す
 import { createContext, type MouseEvent, memo, type PointerEvent, useContext } from "react"
 import type { Point } from "../../../plugin-api"
-import { EmojiText, useAnchorRef, useAnchorShapeRef, useStableHandlers } from "../../base/ui"
+import { EmojiText, type SearchLit, useAnchorRef, useAnchorShapeRef, useStableHandlers } from "../../base/ui"
 import styles from "./DrawnLinesView.module.css"
 import type { DrawnLine } from "./drawn"
 
@@ -34,6 +34,7 @@ interface Props {
   onPointerDown(e: PointerEvent<SVGGElement>, id: string): void
   onDoubleClick(id: string): void
   onContextMenu(e: MouseEvent<SVGGElement>, id: string): void
+  litOf: (line: string) => SearchLit // 線の検索の当たりの光り方（キャプションに枠を付ける）
   editing: string | null // つまむ印を出す線
   snap: Point | null
   drag: {
@@ -49,6 +50,7 @@ interface Props {
 export function DrawnLinesView({
   lines,
   selection,
+  litOf,
   selectable,
   onPointerDown,
   onDoubleClick,
@@ -74,7 +76,7 @@ export function DrawnLinesView({
     <HandlersContext.Provider value={handlers}>
       <svg className={styles.lines} data-selectable={selectable} aria-hidden="true">
         {ordered.map(l => (
-          <Line key={l.id} line={l} selected={selection.includes(l.id)} editing={editing === l.id} />
+          <Line key={l.id} line={l} selected={selection.includes(l.id)} lit={litOf(l.id)} editing={editing === l.id} />
         ))}
         {snap && <circle className={styles.snap} cx={snap.x} cy={snap.y} r={9} />}
       </svg>
@@ -112,11 +114,12 @@ function sameLine(a: DrawnLine, b: DrawnLine): boolean {
 interface LineProps {
   line: DrawnLine
   selected: boolean
+  lit: SearchLit // 検索の当たりの光り方
   editing: boolean // つまむ印を出すか
 }
 
 const Line = memo(
-  function Line({ line: l, selected, editing }: LineProps) {
+  function Line({ line: l, selected, lit, editing }: LineProps) {
     const h = useContext(HandlersContext) as Handlers
     const follow = { onPointerMove: h.move, onPointerUp: h.up, onPointerCancel: h.cancel }
     const anchor = useAnchorRef() // 線にアンカーを付ける（そばにスタンドを立てられる）
@@ -145,7 +148,7 @@ const Line = memo(
             height={l.caption.box.h}
           >
             <div className={styles.labelBox}>
-              <span onPointerDown={e => h.caption(e, l.id)} {...follow}>
+              <span data-search={lit} onPointerDown={e => h.caption(e, l.id)} {...follow}>
                 <EmojiText text={l.caption.text} />
               </span>
             </div>
@@ -191,5 +194,5 @@ const Line = memo(
       </g>
     )
   },
-  (a, b) => a.selected === b.selected && a.editing === b.editing && sameLine(a.line, b.line),
+  (a, b) => a.selected === b.selected && a.lit === b.lit && a.editing === b.editing && sameLine(a.line, b.line),
 )
