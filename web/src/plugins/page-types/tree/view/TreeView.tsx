@@ -28,6 +28,7 @@ import {
   NO_DRAFT,
   NO_GROW,
   NO_HOLDER,
+  ownerOfPiece,
   pageContext,
   refusalMessage,
   settingValue,
@@ -72,7 +73,6 @@ import { kit } from "../kit"
 import { editorWidth, type LaidNode, laidArea, laidOrigin, laidPage, marksNewlines } from "../layout"
 import { LINE_SHAPE, treePath } from "../line-shape"
 import { treeRootOf } from "../node"
-import { nodeOfPiece } from "../search"
 import { NODE_SHAPE } from "../shape"
 import { NODE_SIZE } from "../size"
 import { EDIT_TOOL } from "../tools"
@@ -202,7 +202,7 @@ const Tree = memo(function Tree({
   useToolZoom(usingEdit, focused, zoomStage)
   useCentered(stage, usingEdit && focused && drag.state === NOT_PRESSED ? at : undefined, view, panStageBy)
   // 検索の当たりのある節を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの節を選ぶ）
-  const search = useSearchOwners(page?.id ?? "", nodeOfPiece, node => select([node]))
+  const search = useSearchOwners(page?.id ?? "", ownerOfPiece, node => select([node]))
   if (!page || !root || !laid || !selected) return null
   const tree = root
   const pageId = page.id

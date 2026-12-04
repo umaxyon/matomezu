@@ -35,6 +35,12 @@ export interface SearchChange {
   args: unknown
 }
 
+// ページの中の物（節・行・アイテムなど。id は「/」を含まない）ごとに文字を持つページの、切れ端の名前: 物の id と、物の中の切れ端の名前 inner を「/」でつなぐ
+export const ownedPiece = (owner: string, inner: string): string => `${owner}/${inner}`
+// 切れ端の名前の、物の id（最初の「/」まで）と、物の中の切れ端の名前（そのあと）
+export const ownerOfPiece = (piece: string): string => piece.slice(0, piece.indexOf("/"))
+export const innerOfPiece = (piece: string): string => piece.slice(piece.indexOf("/") + 1)
+
 // 文字 text に替え方 edits（重ならず、頭の順）を当てた文字
 const withEdits = (text: string, edits: readonly SearchEdit[]): string => {
   let out = ""
