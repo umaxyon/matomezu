@@ -11,7 +11,7 @@ import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
-import { browserCodeRedeemer } from "./host-client/server"
+import { browserCodeRedeemer, reloadStoppedWindow } from "./host-client/server"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
@@ -68,6 +68,8 @@ const store = createMatomezu({
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
   log: (text, ...more) => client.log(text, ...more),
   ...browserWindowIo(),
+  reloadWindow: () => client.reload(),
+  ...(loaded.unfinished ? { unfinished: loaded.unfinished } : {}),
 })
 // 取り込んだ追加プラグインは、matomezu 本体の core/catalog.ts の型に入らないので、型では確かめず、台帳アセンブルで確かめる（見た目と、置いた UI マッピングも）。
 // 読み込めないもの・台帳アセンブルで食い違うもの・UI マッピングが食い違うものが 1 つでもあれば、起動を止めて起動エラーの画面を出す
@@ -92,6 +94,7 @@ if (notAdded.length > 0) {
   await stopWith(root, STARTUP_ERROR_LAYOUT, {
     settings: loaded.settings,
     startupError: pluginsNotAddedError(notAdded, ids => client.disableScreenPlugins(ids)),
+    reloadWindow: () => client.reload(),
   })
 }
 const placed = placeAddedWithWarnings(DEFAULT_LAYOUT, store.plugins)
@@ -123,9 +126,15 @@ createRoot(root).render(
 async function stopWith(
   at: HTMLElement,
   layout: LayoutDef,
-  extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode"> = {},
+  extra: Pick<StoreOptions, "settings" | "startupError" | "redeemCode" | "reloadWindow"> = {},
 ): Promise<never> {
-  const stopped = createMatomezu({ plugins: BUILTIN_UI, lang: navigator.languages, ...browserWindowIo(), ...extra })
+  const stopped = createMatomezu({
+    plugins: BUILTIN_UI,
+    lang: navigator.languages,
+    ...browserWindowIo(),
+    reloadWindow: reloadStoppedWindow,
+    ...extra,
+  })
   createRoot(at).render(
     <StrictMode>
       <MatomezuProvider instance={stopped} layout={layout} warnings={[]}>
