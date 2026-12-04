@@ -7,6 +7,7 @@ import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permissi
 import { placeOf } from "../../../core/entries"
 import { retitled, titleOf } from "../../../core/entry-titles"
 import { kit } from "../kit"
+import { titleDeclined } from "../pages/page-title"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { withDateFolder } from "./date-folder"
 import {
@@ -130,7 +131,7 @@ export const ENTRY_MOVE_OVER = kit.defineAction({
 export const ENTRY_RENAME = kit.defineAction({
   id: "entry-rename",
   aiDescription:
-    "Rename an entry of the library (a book, a folder, a page or a binder; in a book or not): entry is its id (not in the trash), title the new name. Refused (title-taken) when its folder, book or binder already has an entry with that title; not allowed for a locked book, or a locked page or a page in a locked book.",
+    "Rename an entry of the library (a book, a folder, a page or a binder; in a book or not): entry is its id (not in the trash), title the new name. Refused (title-taken) when its folder, book or binder already has an entry with that title, or when a page's page type limits the title an AI gives (refused with how); not allowed for a locked book, or a locked page or a page in a locked book.",
   title: "Rename",
   target: "library",
   permissionScope: { entry: "entry", where: "title" },
@@ -138,6 +139,9 @@ export const ENTRY_RENAME = kit.defineAction({
   run: (library, args, ctx) => {
     const place = placedOutsideTrash(library.folders, args.entry)
     if (!place) return null
+    const page = library.pages[args.entry]
+    const refused = page?.kind === "page" && titleDeclined(ctx.catalog, ctx.actor, page.type, args.title)
+    if (refused) return refused
     const next = retitled(library, place.ref.kind, args.entry, args.title, ctx.naming)
     return !next || next === library ? null : { next, result: {} }
   },

@@ -231,7 +231,9 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
   const checked = (subject: DelegatedSubject, id: string, args: unknown) => {
     const action: ActionDef | undefined = ctx.catalog.actions.get(id)
     if (!action || !DELEGATED_TARGETS.includes(action.target)) return { ok: false as const, reason: "unknown" as const }
-    if (action.target === "page") {
+    // ページそのものには、ページが対象のアクションだけを行える
+    if ("held" in subject && action.target !== "page") return { ok: false as const, reason: "unknown" as const }
+    if (action.target === "page" && !("held" in subject)) {
       const at = subject as { book: StageLineup; page: string }
       if (findPage(at.book, at.page) === NO_PAGE) return { ok: false as const, reason: "no-page" as const }
     }
@@ -251,7 +253,10 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
         newIds++
         return inner.newId()
       }
-      const ran = runAction(c.action, subject, c.args, { ...inner, newId: counted })
+      // ページそのものは、ブックの外のページとして行う（行った後の値は、返ったページ）
+      const at =
+        "held" in subject ? { book: NOT_IN_BOOK, page: subject.held.id, held: subject.held, folders: [] } : subject
+      const ran = runAction(c.action, at, c.args, { ...inner, newId: counted })
       if (!ran) return { ok: false, reason: "refused" }
       if ("declined" in ran) return { ok: false, reason: "refused", declined: ran }
       if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }

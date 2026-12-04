@@ -99,10 +99,10 @@
   align-items: center;
   gap: 4px;
 }
-/* 当たりを光らせる色（CSS Custom Highlight API。名前は highlights.tsx。色はページの中身の明暗に合わせて、ページのテーマの強調の色を薄くした物） */
+/* 当たりを光らせる色（CSS Custom Highlight API。名前は highlights.tsx。色は base がページを描く所に置く --search-hit・--search-current。ページの外の字は、代わりの色） */
 :global(::highlight(matomezu-search)) {
-  background-color: color-mix(in srgb, var(--theme-accent, #f2c94c) 32%, transparent);
+  background-color: var(--search-hit, color-mix(in srgb, #f2c94c 32%, transparent));
 }
 :global(::highlight(matomezu-search-current)) {
-  background-color: color-mix(in srgb, var(--theme-accent, #f2994a) 70%, transparent);
+  background-color: var(--search-current, color-mix(in srgb, #f2994a 70%, transparent));
 }

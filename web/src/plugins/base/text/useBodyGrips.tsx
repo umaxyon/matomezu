@@ -3,11 +3,12 @@
 
 import type { ActionId } from "../../../core/catalog"
 import { NO_STAGE } from "../../../core/stage"
-import { useAllowed, useStage } from "../../../ui/view-hooks"
+import { useAllowed, useStagePick } from "../../../ui/view-hooks"
 import { onlySelected } from "../utils/selection"
 
 export function useBodyGrips(id: string, action: ActionId): boolean {
-  const at = useStage()
+  // ステージからは出すかの真偽だけを読む（ほかの物の選択が変わっても描き直さない）
+  const shown = useStagePick(at => at !== NO_STAGE && !at.pans && onlySelected(at.selection, id))
   const allowed = useAllowed(action, { ids: [id] }).ok
-  return allowed && at !== NO_STAGE && !at.pans && onlySelected(at.selection, id)
+  return allowed && shown
 }

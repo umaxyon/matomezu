@@ -1,16 +1,43 @@
 // クエスチョンのページのフィールド: 質問文 question と、選択肢 choices（無ければ自由入力だけ。pick は択一 one か複数 many）。選択肢は id で指し、推しの印は recommended。
-// 作るときも直すときも、選択肢は id なしで受けて振り直す（答えているクエスチョンは AI が変えられないので、id を保たなくてよい）
+// 作るときも直すときも、選択肢は id なしで受けて振り直す（答えているクエスチョンは AI が変えられないので、id を保たなくてよい）。
+// 長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
+// 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い問いの文を持つページも読める）。字数は字（コードポイント）で数える
 import { z } from "zod"
 import { type PageFieldsWay, pageFieldsWay } from "../../base"
 
+export const MAX_QUESTION_LENGTH = 300
+export const MAX_QUESTION_TITLE_LENGTH = 60
+export const MAX_CHOICE_DESCRIPTION_LENGTH = 150
+
+// 字数 max までを受ける形（超えたら、AI への断りの文 message）
+const upTo = (schema: z.ZodString, max: number, message: string) =>
+  schema.refine(t => [...t].length <= max, `${message} (at most ${max} characters)`)
+const MOVE_TO_DETAIL =
+  "put a long explanation in a page of your worker book (@matomezu/base:worker-page-add) and point to it with detail"
+
 const LABEL = z.string().trim().min(1)
 
-const NEW_OPTION = z.strictObject({
+// 問いの名前（問いの見出し）を受ける形（question-ask と、ページのタイプの pageTitleInput）
+export const QUESTION_TITLE_INPUT = upTo(
+  z.string().trim().min(1),
+  MAX_QUESTION_TITLE_LENGTH,
+  "the title is too long: keep it a short heading and write the rest in the question",
+)
+
+// 選択肢の形（ページのデータ）。AI が書くときは、説明の字数を絞った NEW_OPTION で受ける
+const OPTION_SHAPE = {
   label: LABEL.describe("The choice as the user reads it"),
   description: z.string().trim().min(1).describe("What choosing it means").optional(),
   recommended: z
     .literal(true)
     .describe("Mark the choice you recommend (do not write (Recommended) in the label)")
+    .optional(),
+}
+
+const NEW_OPTION = z.strictObject({
+  ...OPTION_SHAPE,
+  description: upTo(z.string().trim().min(1), MAX_CHOICE_DESCRIPTION_LENGTH, `too long: ${MOVE_TO_DETAIL}`)
+    .describe("What choosing it means")
     .optional(),
 })
 
@@ -27,6 +54,17 @@ export const NEW_CHOICES = z
   .describe("The choices (without them, the user only writes an answer). A box to write in is always there too")
 
 export const QUESTION_TEXT = z.string().trim().min(1)
+
+// 問いの文を受ける形
+export const QUESTION_TEXT_INPUT = upTo(QUESTION_TEXT, MAX_QUESTION_LENGTH, `too long: ${MOVE_TO_DETAIL}`).describe(
+  `The question, in Markdown, at most ${MAX_QUESTION_LENGTH} characters (${MOVE_TO_DETAIL})`,
+)
+
+// 説明のページ: 同じワーカーブックのページの id
+export const DETAIL = z.string().min(1)
+export const DETAIL_INPUT = DETAIL.describe(
+  "The id of a page of your worker book with a longer explanation (such as a markdown page; write it first, in the same call too, filling detail): a link to it is shown under the question",
+)
 
 export const MAX_SNIPPETS = 5
 
@@ -46,7 +84,7 @@ export const SNIPPETS = z
   .describe(`Texts for the user to copy (such as a command), each in a box with a Copy button, ${MAX_SNIPPETS} at most`)
 export type QuestionSnippets = z.output<typeof SNIPPETS>
 
-const OPTION = NEW_OPTION.extend({ id: z.string().min(1) })
+const OPTION = z.strictObject({ ...OPTION_SHAPE, id: z.string().min(1) })
 
 export const CHOICES = z
   .strictObject({ pick: z.enum(["one", "many"]), options: z.array(OPTION).min(2) })
@@ -59,14 +97,20 @@ const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => str
   options: choices.options.map(o => ({ id: makeId(), ...o })),
 })
 
-// 作るときも直すときも、質問文と選択肢とスニペットを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets を null にすると外す）
+// 作るときも直すときも、質問文と選択肢とスニペットと説明のページを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets・detail を null にすると外す）
 const write = (
-  input: { question?: string; choices?: z.output<typeof NEW_CHOICES> | null; snippets?: QuestionSnippets | null },
+  input: {
+    question?: string
+    choices?: z.output<typeof NEW_CHOICES> | null
+    snippets?: QuestionSnippets | null
+    detail?: string | null
+  },
   makeId: () => string,
 ) => ({
   fields: {
     ...(input.question === undefined ? {} : { question: input.question }),
     ...(input.snippets === undefined ? {} : { snippets: input.snippets ?? undefined }),
+    ...(input.detail === undefined ? {} : { detail: input.detail ?? undefined }),
     ...(input.choices === undefined
       ? {}
       : { choices: input.choices === null ? undefined : choicesWithIds(input.choices, makeId) }),
@@ -76,19 +120,23 @@ const write = (
 export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
   add: pageFieldsWay({
     args: z.strictObject({
-      question: QUESTION_TEXT.describe("The question"),
+      question: QUESTION_TEXT_INPUT,
       choices: NEW_CHOICES.optional(),
       snippets: SNIPPETS.optional(),
+      detail: DETAIL_INPUT.optional(),
     }),
     write: (_page, input, makeId) => write(input, makeId),
   }),
   update: pageFieldsWay({
     args: z.strictObject({
-      question: QUESTION_TEXT.describe("The question").optional(),
+      question: QUESTION_TEXT_INPUT.optional(),
       choices: NEW_CHOICES.nullable()
         .describe("The choices, replacing them (new ids are given); null removes them")
         .optional(),
       snippets: SNIPPETS.nullable().describe("The snippets, replacing them; null removes them").optional(),
+      detail: DETAIL.nullable()
+        .describe("The id of a page of your worker book with a longer explanation, replacing it; null removes it")
+        .optional(),
     }),
     write: (_page, input, makeId) => write(input, makeId),
   }),
