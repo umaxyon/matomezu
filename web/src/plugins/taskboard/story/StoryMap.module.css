@@ -69,6 +69,7 @@
 /* 矢印を押しやすくする、見えない太い線 */
 .arrowHit {
   stroke: transparent;
+  fill: none;
   stroke-width: 12;
   pointer-events: stroke;
   cursor: pointer;
@@ -188,7 +189,6 @@
 }
 .stateLabel[data-state="in-progress"] {
   border-color: var(--skin-accent);
-  color: var(--skin-accent);
 }
 .stateLabel[data-state="closed"] {
   border-color: var(--skin-success);
