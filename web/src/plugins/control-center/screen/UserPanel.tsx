@@ -106,7 +106,7 @@ export function UserPanel({
             }
           />
         </div>
-        <ToolSwitch framed />
+        <ToolSwitchFrame />
       </div>
       <div className={styles.tiles}>
         {tiles.map(tile =>
@@ -140,5 +140,14 @@ function TileButton({ tile }: { tile: Tile }) {
         {tile.icon}
       </button>
     </Tip>
+  )
+}
+
+// あなたの枠の横の道具の切り替え（コントロールセンターが道具を使う間だけ。あなたの枠と同じ高さと枠で囲む）
+function ToolSwitchFrame() {
+  return (
+    <div className={styles.tools}>
+      <ToolSwitch fill />
+    </div>
   )
 }
