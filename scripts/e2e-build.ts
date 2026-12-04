@@ -4,6 +4,7 @@
 import { rmSync, writeFileSync } from "node:fs"
 import { BODY_FONT, bodyPieces, TEXT_WIDTHS_FILE } from "../e2e/text-widths"
 import { textWidth } from "../web/src/plugins/base"
+import { goBuild } from "./go-build"
 import { webBuild } from "./web-build"
 
 const run = async (cmd: string[]) => {
@@ -15,5 +16,6 @@ rmSync("e2e/.dist", { recursive: true, force: true })
 await run(webBuild("e2e/.dist", "production"))
 await run(["bun", "scripts/fonts.ts", "copy", "e2e/.dist/fonts"])
 await run(["bun", "scripts/emoji.ts", "copy", "e2e/.dist"])
-await run(["go", "build", "-tags", "e2e", "-o", "e2e/.matomezu", "./cmd/matomezu"])
+const built = await goBuild({ out: "e2e/.matomezu", tags: ["e2e"] })
+if (built !== 0) process.exit(built)
 writeFileSync(TEXT_WIDTHS_FILE, JSON.stringify(Object.fromEntries(bodyPieces().map(t => [t, textWidth(t, BODY_FONT)]))))
