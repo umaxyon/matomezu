@@ -67,12 +67,30 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* 横の並び（道具が 2 つ）: 今の道具の絵の下に丸を敷き、もう一方は輪の控えのように小さく薄く横に控えさせる。替えると大きさと濃さが入れ替わる */
+/* 横の並び（道具が 2 つ）: 今の道具の絵の下に丸を敷き、もう一方は輪の控えのように小さく薄く横に控えさせる。
+   替えると、丸が横へ動き、絵は大きさと濃さを入れ替える。丸の位置は、並び（26px と 14px の絵と、間の 1px）の左端から測る */
 .switch[data-ring="false"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 1px;
+}
+.switch[data-ring="false"]::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 20.5px);
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 50%;
+  background: var(--skin-accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 200ms ease;
+  pointer-events: none;
+}
+.switch[data-front-at="1"]::before {
+  transform: translateX(15px);
 }
 .switch[data-ring="false"] .icon {
   position: relative;
@@ -81,16 +99,15 @@
   place-items: center;
   width: 14px;
   height: 26px;
-  border-radius: 13px;
   opacity: 0.3;
   transition:
-    width 200ms,
-    opacity 200ms,
-    background-color 200ms;
+    width 200ms ease,
+    opacity 200ms ease,
+    color 200ms ease;
 }
 .switch[data-ring="false"] .icon svg {
   transform: scale(0.7);
-  transition: transform 200ms;
+  transition: transform 200ms ease;
 }
 .switch[data-ring="false"] .icon[data-unusable="true"]::after {
   left: 50%;
@@ -100,13 +117,12 @@
 .switch[data-ring="false"] .icon[data-front="true"] {
   width: 26px;
   opacity: 1;
-  background: var(--skin-accent);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
 }
 .switch[data-ring="false"] .icon[data-front="true"] svg {
   transform: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .switch[data-ring="false"]::before,
   .switch[data-ring="false"] .icon,
   .switch[data-ring="false"] .icon svg {
     transition: none;
