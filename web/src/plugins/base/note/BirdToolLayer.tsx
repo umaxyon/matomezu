@@ -177,13 +177,24 @@ function Catcher() {
       }
     }
     const unlisten = listen(view)
-    const unlistenFrames = onStageIframes(view, listen)
+    view.classList.add(held)
+    // 枠の文書にはステージの CSS が届かないので、同じカーソルを鳥の間だけ使う
+    const cursor = getComputedStyle(view).cursor
+    const unlistenFrames = onStageIframes(view, doc => {
+      const style = doc.createElement("style")
+      style.textContent = `html, html * { cursor: ${cursor} !important }`
+      doc.head.append(style)
+      const stop = listen(doc)
+      return () => {
+        stop()
+        style.remove()
+      }
+    })
     view.addEventListener("pointerleave", onLeave)
     // 囲んでいる間は、ステージの外へ動かしても・離しても受ける
     document.addEventListener("pointermove", onDrag, true)
     document.addEventListener("pointerup", onRelease)
     document.addEventListener("pointercancel", onCancel)
-    view.classList.add(held)
     return () => {
       document.removeEventListener("pointermove", onDrag, true)
       document.removeEventListener("pointerup", onRelease)

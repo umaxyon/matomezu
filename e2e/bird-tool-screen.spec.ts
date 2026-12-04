@@ -51,11 +51,13 @@ test("プロジェクトボードで Space を押すと、道具のアイコン�
   await page.keyboard.press("Space")
   await expect(picker(page)).toBeVisible()
   const bird = picker(page).getByRole("button", { name: "鳥ツール" })
+  await expect(bird.locator("svg")).toHaveCSS("width", "28px")
   const b = (await bird.boundingBox())!
   expect(Math.hypot(b.x + b.width / 2 - at.x, b.y + b.height / 2 - at.y)).toBeLessThan(120)
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 })
   await bird.click()
   await expect(picker(page)).toHaveCount(0)
+  await expect(card).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
   await card.click()
   await expect(tellStand(page)).toBeVisible()
 })
