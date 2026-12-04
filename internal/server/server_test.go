@@ -660,12 +660,12 @@ func listen(t *testing.T, url string) <-chan string {
 	return lines
 }
 
-// next は次の知らせ（ブックに触れた時刻の知らせ touched と、keepAlive ごとの keep は飛ばす。touched は nextTouched で、keep は nextAny で読む）
+// next は次の知らせ（ブックに触れた時刻の知らせ touched と、keepAlive ごとの keep と、AI の呼び出しが callsAnnounceGap 空いたときの participant-calls は飛ばす。touched は nextTouched で、ほかは nextAny で読む）
 func next(t *testing.T, lines <-chan string) string {
 	t.Helper()
 	for {
 		l := nextAny(t, lines)
-		if !strings.HasPrefix(l, "touched ") && l != "keep {}" {
+		if !strings.HasPrefix(l, "touched ") && l != "keep {}" && !strings.HasPrefix(l, "participant-calls ") {
 			return l
 		}
 	}
