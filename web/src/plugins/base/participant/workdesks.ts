@@ -104,6 +104,24 @@ export function ownBookContentsOf(
   return { lines: [...counts].map(([name, count]) => ({ name, count })), pages: found.pages.length - kept.size }
 }
 
+// 消える物 ownBookContentsOf を、名前と数を交互に並べ最後にページの数を置いた平らな並びにした物（画面が描き直すかを、並びの中身で比べるため）
+export function ownBookContentsFlatOf(
+  catalog: CoreCatalog,
+  s: { folders: Folders; pages: Pages; records: Records },
+  room: string,
+): readonly (MessageKey | number)[] {
+  const c = ownBookContentsOf(catalog, s, room)
+  return [...c.lines.flatMap(l => [l.name, l.count]), c.pages]
+}
+
+// 平らな並び flat（ownBookContentsFlatOf）から戻した消える物（どの数も 0 なら、消える物が無いので undefined）
+export function ownBookContentsFrom(flat: readonly (MessageKey | number)[]): OwnBookContents | undefined {
+  const pages = flat[flat.length - 1] as number
+  const lines: { name: MessageKey; count: number }[] = []
+  for (let i = 0; i + 1 < flat.length; i += 2) lines.push({ name: flat[i] as MessageKey, count: flat[i + 1] as number })
+  return pages > 0 || lines.some(l => l.count > 0) ? { lines, pages } : undefined
+}
+
 // ブック book を今の作業にしているワークルームの鳥（ブックスクリーンの下の行のタイトルの頭に出す）: ワークルーム自身のワーカーブックなら、そのワークルーム
 // （参加者がいなくても、ワークルームのレコード rooms から）。ほかのワーカーブックなら、それを映している作業机 desks のワークルーム（desks の順）。
 // ワーカーブックでなければ空

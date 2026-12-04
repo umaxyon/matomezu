@@ -17,7 +17,8 @@ declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // ワークルーム自身のワーカーブックにいつも置くページ（1 つにつき 1 枚）
     workroomPages?: readonly WorkroomPage[]
-    // そのページに結び付くレコード（ノートの行など）を、まとめて呼ぶ名前（ワークルーム自身のワーカーブックが消えるときに、消える数に添える）
+    // そのページに結び付くレコード（対象の定義の boundEntry。ノートの行など）を持つタイプが書く、それをまとめて呼ぶ名前
+    // （ワークルームを消す・引き継がずに入り直す確かめに、消える数と出す。無ければレコードの種類の名前）
     workroomPageLines?: MessageKey
   }
 }

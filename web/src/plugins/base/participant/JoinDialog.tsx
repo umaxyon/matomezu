@@ -23,7 +23,7 @@ import { BirdFaceView } from "./BirdFaceView"
 import { PARTICIPANT_WELCOME_DIALOG } from "./dialogs"
 import { useIsAlive, useParticipantLive, useParticipants, usePresenceOf, useWorkrooms } from "./hooks"
 import { shownModel } from "./live"
-import { OwnBookRemoved } from "./OwnBookRemoved"
+import { OwnBookContentsView } from "./OwnBookContentsView"
 import styles from "./Participant.module.css"
 import { type JoinMode, joinChoice, NO_SUBMIT, occupantOf, START_NEW, takeable } from "./workroom"
 
@@ -121,7 +121,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
           )}
         </p>
         {/* 引き継がずに入り直すと、前のワークルーム自身のワーカーブックが完全に消える */}
-        {discardable ? <OwnBookRemoved room={target.id} className={styles.paletteName} /> : null}
+        {discardable ? <OwnBookContentsView room={target.id} className={styles.paletteName} /> : null}
         <div className={styles.buttons}>
           <ActionButton onClick={() => setConfirming(undefined)}>{t("Back")}</ActionButton>
           {discardable && (

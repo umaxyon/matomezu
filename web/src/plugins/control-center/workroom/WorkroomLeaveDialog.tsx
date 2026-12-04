@@ -4,7 +4,14 @@ import { useEffect } from "react"
 import type { DialogProps } from "../../../plugin-api/ui"
 import { useMessages } from "../../../plugin-api/ui"
 import { NO_OCCUPANT } from "../../base"
-import { ActionButton, Dialog, EmojiText, OwnBookRemoved, useWorkroomActions, useWorkroomRows } from "../../base/ui"
+import {
+  ActionButton,
+  Dialog,
+  EmojiText,
+  OwnBookContentsView,
+  useWorkroomActions,
+  useWorkroomRows,
+} from "../../base/ui"
 import { kit } from "../kit"
 import { Bird } from "../participants/Bird"
 import styles from "./WorkroomLeaveDialog.module.css"
@@ -38,7 +45,7 @@ export function WorkroomLeaveDialog({ args, onClose }: DialogProps<{ workroom: s
           <p>{t("No AI can continue")}</p>
         </div>
       ) : null}
-      <OwnBookRemoved room={args.workroom} className={styles.text} />
+      <OwnBookContentsView room={args.workroom} className={styles.text} />
       <div className={styles.buttons}>
         <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
         {occupant === undefined ? null : (

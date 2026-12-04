@@ -48,6 +48,6 @@ export {
   useWorkroomWorkerBook,
   type WorkroomActions,
 } from "./hooks"
-export { OwnBookRemoved } from "./OwnBookRemoved"
+export { OwnBookContentsView } from "./OwnBookContentsView"
 export { PendingBalloon } from "./PendingBalloon"
 export { WorkerBookPages } from "./WorkerBookPages"
