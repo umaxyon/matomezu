@@ -1,6 +1,8 @@
 // 常駐とつなぐホストクライアント（server.ts）: 常駐から読む: 知らせにつなぐ・断り、置いてあるブックと設定、追加プラグイン、読み直し（open.ts）
+
 import { expect, test } from "bun:test"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
+import type { Unfinished } from "../../web/src/core/unfinished"
 import { openClient } from "../../web/src/host-client/open"
 import { NoServer, serverClient } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
@@ -90,6 +92,7 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
     later: () => () => {},
     newKey: () => "k",
     carried: () => undefined,
+    onLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()
@@ -123,9 +126,46 @@ test("機能台帳が変わって読めない物が移った・戻ったと届�
   emit("plugins", { version: 5, moved, by: "c2" })
   expect(carries().map(c => (c === undefined ? c : JSON.parse(c)))).toEqual([
     undefined,
-    { moved, returned: 1 },
+    { notice: { moved, returned: 1 } },
     undefined,
-    { moved: [], returned: 1 },
-    { moved, returned: 0 },
+    { notice: { moved: [], returned: 1 } },
+    { notice: { moved, returned: 0 } },
   ])
+})
+
+test("どの読み直しも、書きかけ置き場の書きかけを運ぶ（持ち主のプラグインが無い物と、向け先のページ・ブック・レコードが無くなった物は運ばない）", async () => {
+  const { store, emit, carries, host } = await connected()
+  const { pages, books } = store.state.getState()
+  const page = Object.keys(pages)[0] ?? ""
+  const book = Object.keys(books)[0] ?? ""
+  const owner = "@matomezu/base"
+  const hold = (on: Unfinished["on"], text: string, plugin = owner) =>
+    store.holdUnfinished({ plugin, ...(on ? { on } : {}), form: text, text })
+  hold({ page }, "ページ")
+  hold({ book }, "ブック")
+  hold(undefined, "向け先なし")
+  hold({ page: "gone" }, "消えたページ")
+  hold({ book: "gone" }, "消えたブック")
+  hold({ record: { kind: "@matomezu/base:mail", id: "gone" } }, "消えたレコード")
+  hold(undefined, "無いプラグイン", "@ex/gone")
+  emit("plugins", { version: 1 })
+  host.reload()
+  const texts = carries().map(c =>
+    c === undefined ? [] : JSON.parse(c).unfinished.map((u: { text: string }) => u.text),
+  )
+  expect(page).not.toBe("")
+  expect(book).not.toBe("")
+  expect(texts).toEqual([
+    ["ページ", "ブック", "向け先なし"],
+    ["ページ", "ブック", "向け先なし"],
+  ])
+})
+
+test("利用者が窓を離れるときも書きかけを運び、matomezu が読み直したあとに離れるときは運ばない（もう運んだ）", async () => {
+  const { store, host, leave } = await connected()
+  expect(leave()).toBeUndefined()
+  store.holdUnfinished({ plugin: "@matomezu/base", form: "letter", text: "書きかけ" })
+  expect(JSON.parse(leave() ?? "{}").unfinished.map((u: { text: string }) => u.text)).toEqual(["書きかけ"])
+  host.reload()
+  expect(leave()).toBeUndefined()
 })
