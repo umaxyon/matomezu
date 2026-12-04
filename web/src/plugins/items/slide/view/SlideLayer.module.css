@@ -26,6 +26,13 @@
   transform-origin: 50% 50%;
   cursor: move;
 }
+/* 検索の当たりのある形（今の当たりは濃く。色は base の検索の当たりと同じく、強調の色を薄くした物） */
+.item[data-search="hit"] {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-accent) 32%, transparent);
+}
+.item[data-search="current"] {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-accent) 70%, transparent);
+}
 .layer[data-active="true"] .item {
   pointer-events: auto;
 }

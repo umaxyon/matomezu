@@ -19,6 +19,7 @@ interface Props {
   onPointerDown(e: PointerEvent<SVGGElement>, id: string): void
   onDoubleClick(id: string): void
   onContextMenu(e: MouseEvent<SVGGElement>, id: string): void
+  found: { hits: ReadonlySet<string>; current: string | "none" } // 検索の当たりのある線と今の当たりの線（キャプションに枠を付ける）
   editing: string | null // つまむ印を出す線
   snap: Point | null
   drag: {
@@ -34,6 +35,7 @@ interface Props {
 export function DrawnLinesView({
   lines,
   selection,
+  found,
   selectable,
   onPointerDown,
   onDoubleClick,
@@ -74,7 +76,11 @@ export function DrawnLinesView({
               height={l.caption.box.h}
             >
               <div className={styles.labelBox}>
-                <span onPointerDown={e => drag.caption(e, l.id)} {...follow}>
+                <span
+                  data-search={l.id === found.current ? "current" : found.hits.has(l.id) ? "hit" : undefined}
+                  onPointerDown={e => drag.caption(e, l.id)}
+                  {...follow}
+                >
                   <EmojiText text={l.caption.text} />
                 </span>
               </div>

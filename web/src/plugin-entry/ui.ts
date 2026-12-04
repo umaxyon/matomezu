@@ -257,6 +257,7 @@ export {
   useRightSidePanel,
   useScreenSplit,
   useSearchHits,
+  useSearchLit,
   useSearchOwners,
   useSearchPick,
   useSettingControls,

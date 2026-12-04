@@ -50,20 +50,32 @@ export function useSearchPick(page: string, pick: (hit: PieceHit) => void): void
   }, [picked, page])
 }
 
-// 当たりを物（形・節・行など、アンカーを付けて描いた物）ごとに光らせるビューの部品: ページ page の当たりのある物の id（検索単位の名前から ownerOf で引く）と、
-// 今の当たりの物（無ければ none）。今の当たりが替わったら、その物を見える所へ寄せ、検索ダイアログを閉じたら、今の当たりの物を pick に渡す
-export function useSearchOwners(
+// 当たりを物（形・節・行・線など、アンカーを付けて描いた物）ごとに光らせるビューの部品: ページ page の当たりのある物の id（検索単位の名前から ownerOf で引く）と、
+// 今の当たりの物（無ければ none）。読むだけで、寄せも選びもしない（ページのビューの中の、物の一部を描くビュー〈線など〉が使う）
+export function useSearchLit(
   page: string,
   ownerOf: (piece: string) => string,
-  pick: (owner: string) => void,
-): { hits: ReadonlySet<string>; current: string | "none" } {
+): { hits: ReadonlySet<string>; current: string | "none"; at: string | "none" } {
   const found = useSearchHits(page)
-  const reveal = useRevealHere()
   const of = useRef(ownerOf)
   of.current = ownerOf
   const hits = useMemo(() => new Set(found.hits.map(h => of.current(h.piece))), [found.hits])
   const current = found.current === "none" ? "none" : ownerOf(found.current.piece)
   const at = found.current === "none" ? "none" : `${found.current.piece}:${found.current.start}`
+  return { hits, current, at }
+}
+
+// useSearchLit に加えて、今の当たりが替わったらその物を見える所へ寄せ、検索ダイアログを閉じたら今の当たりの物を pick に渡す。
+// 1 つのページで呼ぶのは、ページを描くビューの 1 か所だけ（寄せと選びが重ならないように）
+export function useSearchOwners(
+  page: string,
+  ownerOf: (piece: string) => string,
+  pick: (owner: string) => void,
+): { hits: ReadonlySet<string>; current: string | "none" } {
+  const { hits, current, at } = useSearchLit(page, ownerOf)
+  const reveal = useRevealHere()
+  const of = useRef(ownerOf)
+  of.current = ownerOf
   // biome-ignore lint/correctness/useExhaustiveDependencies: 今の当たりが替わったときだけ寄せる（描き直しでは動かさない）
   useEffect(() => {
     if (current !== "none") reveal([current])

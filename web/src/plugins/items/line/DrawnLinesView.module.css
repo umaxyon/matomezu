@@ -64,6 +64,15 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+/* 検索の当たりのあるキャプション（今の当たりは濃く。色は base の検索の当たりと同じく、強調の色を薄くした物） */
+.labelBox > span[data-search="hit"] {
+  border-radius: 3px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 32%, transparent);
+}
+.labelBox > span[data-search="current"] {
+  border-radius: 3px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 70%, transparent);
+}
 .lines[data-selectable="true"] .labelBox > span {
   pointer-events: auto;
   cursor: pointer;

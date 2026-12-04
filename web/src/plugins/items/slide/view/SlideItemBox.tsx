@@ -10,6 +10,7 @@ export function SlideItemBox({
   ref,
   item,
   cursor,
+  found,
   children,
 }: {
   rect: Rect
@@ -19,12 +20,14 @@ export function SlideItemBox({
   ref?: Ref<HTMLDivElement>
   item?: string // data-item に出すアイテムの id（操作を受ける箱だけ）
   cursor?: CSSProperties["cursor"]
+  found?: "current" | "hit" // 検索の当たり（今の当たりか、そのほかの当たり）がある箱か
   children: ReactNode
 }) {
   return (
     <div
       ref={ref}
       data-item={item}
+      data-search={found}
       className={className}
       style={{
         ...tokens,
