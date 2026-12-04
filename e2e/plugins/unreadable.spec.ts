@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "../fixtures"
+import { untilReloaded } from "../helpers/reload"
 import { openSettings, settingsDialog } from "../helpers/settings"
 import { openFirstBook } from "../helpers/url"
 
@@ -21,8 +22,6 @@ const flow = {
 }
 test.use({ books: [flow] })
 
-const markReload = (page: Page) => page.evaluate(() => Object.assign(window, { notReloaded: true }))
-const reloaded = (page: Page) => page.waitForFunction(() => !("notReloaded" in window))
 const notice = (page: Page) => page.getByRole("alertdialog")
 
 // 設定の「プラグイン」で ex2 のスイッチを押す（有効にするときは、確かめのダイアログで有効にする）
@@ -54,11 +53,7 @@ test("無効にする窓は移る物を確かめてから無効にし、ほか�
   await expect(ask.getByText("プラグインを無効にしますか？")).toBeVisible()
   await expect(ask.getByText("ページ 1 枚")).toBeVisible()
   await expect(ask.getByText("・ブック「フロー」 1 枚")).toBeVisible()
-  await markReload(page)
-  await markReload(other)
-  await ask.getByRole("button", { name: "無効にする" }).click()
-  await reloaded(page)
-  await reloaded(other)
+  await untilReloaded([page, other], () => ask.getByRole("button", { name: "無効にする" }).click())
 
   // 自分で無効にした窓には知らせを出さず、書庫のツリーの下に ⚠ の行だけ
   await expect(notice(page)).toHaveCount(0)
@@ -80,9 +75,7 @@ test("無効にする窓は移る物を確かめてから無効にし、ほか�
   await expect(other.getByRole("button", { name: "⚠ 読めない物 1 件" })).toBeVisible()
 
   // 有効に戻すと、元の所へ戻る。ほかの窓の知らせは［閉じる］だけ
-  await markReload(other)
-  await toggleEx2(page)
-  await reloaded(other)
+  await untilReloaded(other, () => toggleEx2(page))
   const back = notice(other)
   await expect(back.getByText("読めるようになった物が 1 件戻りました")).toBeVisible()
   await expect(back.getByRole("button", { name: "見る" })).toHaveCount(0)

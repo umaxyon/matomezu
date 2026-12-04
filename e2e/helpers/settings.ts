@@ -1,5 +1,6 @@
 // 設定画面: コントロールセンターの「全体設定」で開いたダイアログと、その「全体」の中身
 import { expect, type Locator, type Page } from "@playwright/test"
+import { untilReloaded } from "./reload"
 import { menuOf, menuTrigger, pickFromMenu } from "./stage-menu"
 
 export const settingsDialog = (page: Page) => page.getByRole("dialog", { name: "設定" })
@@ -35,18 +36,17 @@ export async function enablePlugins(page: Page, ...ids: string[]) {
   await openSettings(page)
   const dialog = settingsDialog(page)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
-  // 有効にすると、ホストがエンジンを組み直し、画面は読み直される（読み直しが済むまで待つ）
-  await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   for (const id of ids) {
-    // チェックを入れると確かめるので、［有効にする］で有効にする（チェックは有効にしてから入る）
-    await dialog.getByRole("checkbox", { name: id }).click()
-    await page
-      .getByRole("dialog")
-      .filter({ hasText: "を有効にしますか" })
-      .getByRole("button", { name: "有効にする" })
-      .click()
-    await page.waitForFunction(() => !("notReloaded" in window))
-    await page.evaluate(() => Object.assign(window, { notReloaded: true }))
+    // チェックを入れると確かめるので、［有効にする］で有効にする（チェックは有効にしてから入る）。
+    // 有効にすると、ホストがエンジンを組み直し、画面は読み直される（読み直しが済むまで待つ）
+    await untilReloaded(page, async () => {
+      await dialog.getByRole("checkbox", { name: id }).click()
+      await page
+        .getByRole("dialog")
+        .filter({ hasText: "を有効にしますか" })
+        .getByRole("button", { name: "有効にする" })
+        .click()
+    })
     await openSettings(page)
     await dialog.getByRole("tab", { name: "プラグイン" }).click()
   }

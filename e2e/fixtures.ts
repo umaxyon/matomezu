@@ -48,7 +48,7 @@ export const joinedAiAuth = async () => {
 // ワーカーごとの Playwright の option（playwright.config.ts の use で渡す）
 export type HostOptions = { hostArgs: string[] }
 // テストごとの Playwright の option
-export type TestOptions = { enabledPlugins: readonly string[] }
+export type TestOptions = { enabledPlugins: readonly string[]; settings: Readonly<Record<string, unknown>> }
 
 // 常駐 host の画面 cookie を受け取るコード（テストの用意の口でもらう。本物の /cookie に渡すと、1 度だけ画面 cookie を受け取れる）
 export const cookieCode = async (host: Host): Promise<string> => {
@@ -72,6 +72,7 @@ export const test = base.extend<
     books: readonly object[]
     outsidePages: readonly object[]
     enabledPlugins: readonly string[]
+    settings: Readonly<Record<string, unknown>>
     reset: undefined
     withCookie: undefined
     newPage: () => Promise<Page>
@@ -83,6 +84,8 @@ export const test = base.extend<
   hostArgs: [[], { option: true, scope: "worker" }],
   // 有効にしておく追加プラグインの id（足した追加プラグインは、利用者が有効にするまで無効）
   enabledPlugins: [[], { option: true }],
+  // テストが始まるときの利用者の設定（有効の並びは enabledPlugins で置く）
+  settings: [{}, { option: true }],
   host: [
     async ({ hostArgs }, use, info) => {
       const home = homeOf(info.workerIndex)
@@ -159,11 +162,11 @@ export const test = base.extend<
     check()
   },
   reset: [
-    async ({ host, books, outsidePages, enabledPlugins }, use) => {
+    async ({ host, books, outsidePages, settings, enabledPlugins }, use) => {
       const done = await fetch(`${host.url}/api/reset-for-test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ books, outsidePages, enabledPlugins }),
+        body: JSON.stringify({ books, outsidePages, settings, enabledPlugins }),
       })
       if (!done.ok) throw new Error(`reset-for-test: ${done.status} ${await done.text()}`)
       await use(undefined)
