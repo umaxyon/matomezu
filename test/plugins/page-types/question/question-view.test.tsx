@@ -185,3 +185,24 @@ test("スニペットは、見出し（あれば）と文を文字どおりに�
   expect(copied).toEqual([line])
   expect(screen.getByRole("button", { name: "コピーしました" })).toBeTruthy()
 })
+
+test("説明のページ（detail）があれば、問いの文の下に「詳しくは」とそのページの題の札が出る。指す先が無ければ「説明のページは在りません」", () => {
+  const explained = testPage(QUESTION, "p1", {
+    title: "配置",
+    orientation: "portrait",
+    question: "どちらに？",
+    detail: "m1",
+  } as never)
+  const note = testPage("@matomezu/markdown:markdown", "m1", { title: "前提の説明", text: "# 前提" } as never)
+  setup({}, testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, explained), note]))
+  expect(screen.getByRole("button", { name: /詳しくは\s*前提の説明/ })).toBeTruthy()
+  cleanup()
+  const gone = testPage(QUESTION, "p1", {
+    title: "配置",
+    orientation: "portrait",
+    question: "どちらに？",
+    detail: "nowhere",
+  } as never)
+  setup({}, testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, gone)]))
+  expect(screen.getByText("説明のページは在りません")).toBeTruthy()
+})

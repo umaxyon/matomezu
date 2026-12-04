@@ -19,7 +19,9 @@ import {
 } from "../pages/page-add"
 import { delegatedDeclined } from "../utils/refusal"
 import { readerIn } from "./activity"
-import { workerBookOf, workerBookReadsOf } from "./worker-book"
+import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-book"
+import { WORKROOM } from "./workroom"
+import { withWorkroomPages } from "./workroom-pages"
 
 export const PAGE_ARGS = NEW_PAGE_ARGS.omit({ index: true })
 const ARGS = PAGE_ARGS.extend({ workroom: z.string().min(1).optional() })
@@ -30,7 +32,7 @@ export const WRITE_IN_WORKER_BOOK =
 
 export const WORKER_PAGE_ADD = kit.defineAction({
   id: "worker-page-add",
-  aiDescription: `Add a page at the end of your worker book (read_folder with folder "${MY_WORKDESK}" shows it). The same arguments as page-add (without index). The book is made with its first page when it does not exist yet. A page whose name starts with the book's name is refused (worker-page-title), and so is a page type that leaves page-add out. Returns the book's id and what page-add returns. Write down the page's id to find it again. Refused (worker-book) when workroom names another workroom.`,
+  aiDescription: `Add a page at the end of your worker book (read_folder with folder "${MY_WORKDESK}" shows it). The same arguments as page-add (without index). The book of a work is made with the page when it does not exist yet. A page whose name starts with the book's name is refused (worker-page-title), and so is a page type that leaves page-add out. Returns the book's id and what page-add returns. Write down the page's id to find it again. Refused (worker-book) when workroom names another workroom.`,
   title: "Add a page to the worker book",
   target: "library",
   permissionScope: "unknown",
@@ -80,7 +82,19 @@ export function withWorkerBook<R>(
   return editWorkerBook(library, workKey, title, ctx, edit)
 }
 
-// ワーカーブック（tickets-history の workKey のブック）を edit で変える
+// 書庫 library の、ワークルーム room 自身のワーカーブック（作業中でも、今の作業のブックでなくこちら。無ければ同じ書き込みで作る）を edit で変えた書庫と、
+// そのブックの id と edit の結果。読む物はアクションの readsSubjects に workerBookReadsOf を書く
+export function withWorkroomBook<R>(
+  library: Library,
+  room: string,
+  ctx: ActionContext,
+  edit: WorkerBookEdit<R>,
+): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE {
+  const workKey = { subject: WORKROOM.id, id: room }
+  return editWorkerBook(library, workKey, workerBookTitleOf(ctx.catalog, readerIn(ctx), workKey), ctx, edit)
+}
+
+// ワーカーブック（tickets-history の workKey のブック）を edit で変える。ワークルーム自身のブックなら、タイプが名乗ったページ（workroomPages）の欠けた物を先に足す
 const editWorkerBook = <R>(
   library: Library,
   workKey: WorkKey,
@@ -88,4 +102,16 @@ const editWorkerBook = <R>(
   ctx: ActionContext,
   edit: WorkerBookEdit<R>,
 ): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE =>
-  withBackyardBook(library, TICKETS_HISTORY.id, workKey, title, ctx, edit)
+  withBackyardBook(
+    library,
+    TICKETS_HISTORY.id,
+    workKey,
+    title,
+    ctx,
+    workKey.subject !== WORKROOM.id
+      ? edit
+      : book => {
+          const ensured = withWorkroomPages(book, ctx)
+          return "declined" in ensured ? ensured : edit(ensured)
+        },
+  )

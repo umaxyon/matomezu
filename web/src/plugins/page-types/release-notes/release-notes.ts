@@ -1,6 +1,6 @@
 // リリースノートのページのタイプ: ページはフィールドもアイテムも持たず、行はページのブックの在るバックヤードの持ち主が答える（lines.ts）。
 // プレゼンテーションはステージに紙を置かず、ビューが日付ごとの行を縦に並べる。いつも可変ページで、下へ増やす。
-// ページを作るのは、バックヤードの持ち主のアクション（タスクボードの release-note-write）で、ページを足す一覧には出さない。ページを消すことは認可ステップ release-notes-stay が止める
+// ページを作るのは、バックヤードの持ち主のアクション（タスクボードの release-note-write）で、ページを足す一覧には出さない。ページを消すことは base の認可ステップ page-stays が止める（stays）
 import { DOCUMENT_THEME_TYPE, PAPER_IDS } from "../../base"
 import { RELEASE_NOTES_AI_DRAWN } from "./ai-drawn"
 import { kit } from "./kit"
@@ -21,5 +21,6 @@ export const RELEASE_NOTES = kit.definePageType({
   presentation: RELEASE_NOTES_PRESENTATION.id,
   tools: "@matomezu/base:select-bird",
   tokens: [],
+  stays: true,
   aiDrawn: RELEASE_NOTES_AI_DRAWN, // AI の read_page に、ビューと同じ日ごとの行を drawn で見せる
 })

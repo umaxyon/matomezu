@@ -273,6 +273,8 @@ test("ブックスクリーンの紙の右クリックのメニューの「画�
   await line.click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
   await animationsDone(page)
+  // ワークルーム自身のワーカーブックは、ノートのページ（紙の無いページ）2 枚から始まる。足したページを開く
+  await page.getByRole("tab", { name: "あおのメモ" }).click()
   await page
     .getByRole("img", { name: "紙" })
     .locator("visible=true")

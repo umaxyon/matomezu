@@ -1,4 +1,4 @@
-// 図面のコピー・貼り付け: 選んだ箱を Ctrl+C で写して Ctrl+V で貼ると、同じ箱が増えて貼った箱が選ばれる。Ctrl+Z で 1 段戻る。右クリックのメニューにも出る。
+// 図面のコピー・貼り付け: 選んだ箱を Ctrl+C で写して Ctrl+V で貼ると、同じ箱が増えて貼った箱が選ばれる（何も選んでいなければポインタの所に貼る）。Ctrl+Z で 1 段戻る。右クリックのメニューにも出る。
 // 写しは OS のクリップボードにも書くので、別のタブの Ctrl+V でも貼れる
 import { expect, test } from "./fixtures"
 import { addBox, items, onPaper } from "./helpers/paper"
@@ -60,4 +60,19 @@ test("箱を Ctrl+X で切り取って、Ctrl+V で貼る", async ({ page }) => 
   await expect(items(page)).toHaveCount(0)
   await page.keyboard.press("ControlOrMeta+v")
   await expect(items(page)).toHaveCount(1)
+})
+
+test("何も選ばずに Ctrl+V で貼ると、左上でなくポインタの所に貼る", async ({ page }) => {
+  await openFirstBook(page)
+  await addBox(page, 100, 150) // 置いた箱は選んだまま
+  await page.keyboard.press("ControlOrMeta+c")
+  const empty = await onPaper(page, 500, 400)
+  await page.mouse.click(empty.x, empty.y) // 何も無い所を押して選択を外す
+  await expect(page.locator('[data-item][data-selected="true"]')).toHaveCount(0)
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(items(page)).toHaveCount(2)
+  const pasted = (await page.locator('[data-item][data-selected="true"]').boundingBox())!
+  // 貼った箱の左上が、ポインタの所に来る
+  expect(Math.abs(pasted.x - empty.x)).toBeLessThan(4)
+  expect(Math.abs(pasted.y - empty.y)).toBeLessThan(4)
 })

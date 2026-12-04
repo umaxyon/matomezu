@@ -32,3 +32,37 @@ export function movableTo(stories: readonly { id: string; pos: Cell }[], id: str
   const s = stories.find(x => x.id === id)
   return s !== undefined && !sameCell(s.pos, cell) && storyIn(stories, cell) === undefined
 }
+
+// ストーリーの矢印の形（折れ目は 2 つまで。カードの上は通らない）: 同じ行か列で間が空いていれば straight、
+// 隣の列なら列の間で折れる step、離れた列なら元から縦に出て先へ横に入る down-first、だめなら横に出て縦に入る side-first。
+// どれも通れなければ undefined（引けない）。taken はカードのある目
+export type ArrowShape = "straight" | "step" | "down-first" | "side-first"
+export function arrowShape(from: Cell, to: Cell, taken: readonly Cell[]): ArrowShape | undefined {
+  const free = (cells: Cell[]) => !cells.some(c => taken.some(t => sameCell(t, c)))
+  // a の次から b まで（b を含む）の番号
+  const span = (a: number, b: number) =>
+    Array.from({ length: Math.abs(b - a) }, (_, i) => a + Math.sign(b - a) * (i + 1))
+  const inColumn = (x: number, ys: number[]) => ys.map(y => ({ x, y }))
+  const inRow = (y: number, xs: number[]) => xs.map(x => ({ x, y }))
+  const before = (ns: number[]) => ns.slice(0, -1) // 先の目を除く
+  if (from.x === to.x) return free(inColumn(from.x, before(span(from.y, to.y)))) ? "straight" : undefined
+  if (from.y === to.y) return free(inRow(from.y, before(span(from.x, to.x)))) ? "straight" : undefined
+  if (Math.abs(to.x - from.x) === 1) return "step"
+  // L 字: 角の目も通る
+  if (free([...inColumn(from.x, span(from.y, to.y)), ...inRow(to.y, before(span(from.x, to.x)))])) return "down-first"
+  if (free([...inRow(from.y, span(from.x, to.x)), ...inColumn(to.x, before(span(from.y, to.y)))])) return "side-first"
+  return undefined
+}
+
+// ストーリー stories の矢印のうち、カードに塞がれて引けない物（カードを動かした・足したあとに外す）
+export function blockedArrows(
+  stories: readonly { id: string; pos: Cell; links: readonly string[] }[],
+): { from: string; to: string }[] {
+  const cells = stories.map(s => s.pos)
+  return stories.flatMap(s =>
+    s.links.flatMap(id => {
+      const t = stories.find(x => x.id === id)
+      return t && arrowShape(s.pos, t.pos, cells) === undefined ? [{ from: s.id, to: id }] : []
+    }),
+  )
+}

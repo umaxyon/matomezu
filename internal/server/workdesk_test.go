@@ -36,10 +36,12 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		return f
 	}
 
+	// ワークルームを作ったときに、ワークルーム自身のブック（ノートのページ 2 枚）が現れる
 	empty := read(myWorkdeskFolder, as)
-	if empty.ID != myWorkdeskFolder || empty.Kind != kindWorkdesk || empty.Title != "ひよこ" || len(empty.Lineup) != 0 ||
+	if empty.ID != myWorkdeskFolder || empty.Kind != kindWorkdesk || empty.Title != "ひよこ" || len(empty.Lineup) != 1 ||
+		empty.Lineup[0].Kind != "book" || empty.Lineup[0].Title != "ひよこ" ||
 		len(empty.Path) != 3 || empty.Path[1].SystemFolder != "@matomezu/base:workrooms" || empty.Path[2].ID != myWorkdeskFolder {
-		t.Fatalf("workdesk without a worker book = %+v", empty)
+		t.Fatalf("workdesk of a new workroom = %+v", empty)
 	}
 	if rooms := read(empty.Path[1].ID, as); len(rooms.Lineup) != 1 || rooms.Lineup[0] != (entry{Kind: kindWorkdesk, ID: myWorkdeskFolder, Title: "ひよこ"}) {
 		t.Fatalf("workrooms folder = %+v", rooms)
@@ -72,7 +74,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	}
 	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x","removeOnRead":false},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	desk := read(myWorkdeskFolder, as)
-	if len(desk.Lineup) != 1 || desk.Lineup[0].Kind != "book" || desk.Lineup[0].ID != added.Result.Book || desk.Lineup[0].Title != "ひよこ" || desk.Lineup[0].Awaiting != 1 {
+	if len(desk.Lineup) != 1 || desk.Lineup[0].Kind != "book" || desk.Lineup[0].ID != added.Result.Book || desk.Lineup[0].ID != empty.Lineup[0].ID || desk.Lineup[0].Title != "ひよこ" || desk.Lineup[0].Awaiting != 1 {
 		t.Fatalf("workdesk with a worker book = %+v", desk)
 	}
 
@@ -97,13 +99,14 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		hub.mu.Lock()
 		text := hub.joinedTextHeld(r, nil)
 		hub.mu.Unlock()
-		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 1 page: read it with read_book.") {
+		// ワークルーム自身のワーカーブックには、足したページのほかにノートのページ 2 枚（workroom-note の workroomPages）が在る
+		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 3 pages: read it with read_book.") {
 			t.Fatalf("joined text = %q", text)
 		}
 	}
 }
 
-// チケットをカレントにすると、作業机はそのチケットのワーカーブックを映す（ワークルーム自身のブックは映らない。まだ無ければ空）
+// チケットをカレントにすると、作業机はそのチケットのワーカーブックを上に、ワークルーム自身のブックを下に映す（チケットのブックがまだ無ければ、ワークルーム自身のブックだけ）
 func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -146,8 +149,8 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","assignees":["ひよこ"]}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}
-	if ids := lineup(); len(ids) != 0 {
-		t.Fatalf("workdesk before the ticket's first page = %v", ids)
+	if ids := lineup(); len(ids) != 1 || ids[0] != own {
+		t.Fatalf("workdesk before the ticket's first page = %v, want the own book %s", ids, own)
 	}
 	// ワーカーブックがまだ無くても、作業机と参加の文は取り組んでいるチケットを名指す
 	var work struct {
@@ -173,13 +176,20 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `".`; !strings.Contains(text, want) {
 			t.Fatalf("joined text = %q, want %q", text, want)
 		}
+		if want := "Your workroom's own book " + own + " stays below it on your workdesk."; !strings.Contains(text, want) {
+			t.Fatalf("joined text = %q, want %q", text, want)
+		}
 	}
 	if !found {
 		t.Fatalf("participant %s is not in the records", a)
 	}
 	ticket := add()
-	if ids := lineup(); ticket == own || len(ids) != 1 || ids[0] != ticket {
-		t.Fatalf("workdesk = %v, want the ticket's book %s (own book %s)", ids, ticket, own)
+	if ids := lineup(); ticket == own || len(ids) != 2 || ids[0] != ticket || ids[1] != own {
+		t.Fatalf("workdesk = %v, want the ticket's book %s and then the own book %s", ids, ticket, own)
+	}
+	// 答え待ちの数え方などが引くワーカーブックは、チケットのブック
+	if id, _ := hub.MyWorkerBook(a); id != ticket {
+		t.Fatalf("MyWorkerBook = %s, want %s", id, ticket)
 	}
 }
 

@@ -16,8 +16,20 @@ import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base
 import { MAIL } from "../../../../web/src/plugins/base/mail"
 import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
-import { MAX_SNIPPETS } from "../../../../web/src/plugins/page-types/question/fields"
-import { SCRAP_BOX, scrapOf, snippetsOf } from "../../../../web/src/plugins/page-types/question/question"
+import {
+  CHOICES,
+  MAX_CHOICE_DESCRIPTION_LENGTH,
+  MAX_QUESTION_LENGTH,
+  MAX_QUESTION_TITLE_LENGTH,
+  MAX_SNIPPETS,
+} from "../../../../web/src/plugins/page-types/question/fields"
+import {
+  detailOf,
+  QUESTION as QUESTION_TYPE,
+  SCRAP_BOX,
+  scrapOf,
+  snippetsOf,
+} from "../../../../web/src/plugins/page-types/question/question"
 import { yardWorld } from "../../../backyard"
 import { CORE_CATALOG, sequence } from "../../../support"
 
@@ -343,4 +355,86 @@ test("図のスクラップは、スクラップボックスの項目のうち�
   expect(scrapOf(page({ ...scrap, line: "#ff0000" }))).toEqual(scrap)
   expect(scrapOf(page({ ...scrap, scale: -1 }))).toBeUndefined()
   expect(scrapOf({ id: "p", type: QUESTION } as unknown as ItemPage)).toBeUndefined()
+})
+
+test("AI が書く問いの文・問いの名前・選択肢の説明は、字数（絵文字も 1 字）の上限までを受け、超えれば長い説明はワーカーブックのページにと断る。page-update も同じ", () => {
+  const { act, ai } = world()
+  let n = 0
+  const ask = (q: Record<string, unknown>) => act(ai, ASK, { title: `相談 ${n++}`, questions: [{ ...NAME, ...q }] })
+  const said = (done: Done) => JSON.stringify(done)
+  expect(ask({ question: "😀".repeat(MAX_QUESTION_LENGTH) }).ok).toBe(true)
+  const long = ask({ question: "あ".repeat(MAX_QUESTION_LENGTH + 1) })
+  expect(long.ok).toBe(false)
+  expect(said(long)).toContain("worker-page-add")
+  expect(ask({ title: "題".repeat(MAX_QUESTION_TITLE_LENGTH) }).ok).toBe(true)
+  expect(ask({ title: "題".repeat(MAX_QUESTION_TITLE_LENGTH + 1) }).ok).toBe(false)
+  const described = (n: number) =>
+    ask({ choices: { pick: "one", options: [{ label: "左", description: "説".repeat(n) }, { label: "右" }] } })
+  expect(described(MAX_CHOICE_DESCRIPTION_LENGTH).ok).toBe(true)
+  expect(said(described(MAX_CHOICE_DESCRIPTION_LENGTH + 1))).toContain("worker-page-add")
+  const asked = ask({}).result as { pages: [string] }
+  const update = (question: string) =>
+    act(ai, "@matomezu/base:page-update", { fields: { question } }, { page: asked.pages[0] })
+  expect(update("い".repeat(MAX_QUESTION_LENGTH)).ok).toBe(true)
+  expect(said(update("い".repeat(MAX_QUESTION_LENGTH + 1)))).toContain("worker-page-add")
+})
+
+test("問いの名前の上限は、AI が page-update・entry-rename で名前を変えるときにも効く", () => {
+  const { act, ai } = world()
+  const long = "題".repeat(MAX_QUESTION_TITLE_LENGTH + 1)
+  const asked = act(ai, ASK, { title: "名前の相談", questions: [NAME] }).result as { pages: [string] }
+  const rename = (who: Actor, title: string) =>
+    act(who, "@matomezu/base:page-update", { title }, { page: asked.pages[0] })
+  const refused = rename(ai, long)
+  expect(refused.ok).toBe(false)
+  expect(JSON.stringify(refused)).toContain("title:")
+  expect(rename(ai, "題".repeat(MAX_QUESTION_TITLE_LENGTH)).ok).toBe(true)
+  const renamed = act(ai, "@matomezu/base:entry-rename", { entry: asked.pages[0], title: long })
+  expect(renamed.ok).toBe(false)
+  expect(JSON.stringify(renamed)).toContain("title:")
+})
+
+test("上限より長い問いの文・選択肢の説明を持つクエスチョンのページも、ページの形に合う（読めない物にならない）", () => {
+  expect(QUESTION_TYPE.fields.question.safeParse("あ".repeat(1000)).success).toBe(true)
+  const choices = {
+    pick: "one",
+    options: [
+      { id: "o1", label: "左", description: "説".repeat(500) },
+      { id: "o2", label: "右" },
+    ],
+  }
+  expect(CHOICES.safeParse(choices).success).toBe(true)
+})
+
+test("説明のページ（detail）は、同じワーカーブックのページを指す。無いページは断り、page-update で替え、null で外す", () => {
+  const { bulk, act, ai, book } = world()
+  const done = bulk(ai, [
+    { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/markdown:markdown", title: "前提" } },
+    {
+      action: ASK,
+      args: { title: "相談", questions: [{ ...NAME, detail: "x" }] },
+      fill: [{ into: "args.questions.0.detail", result: 0, path: "page" }],
+    },
+  ])
+  expect(done.ok).toBe(true)
+  const [made, asked] = (done as unknown as { results: [{ page: string }, { book: string; pages: [string] }] }).results
+  const page = () => {
+    const found = findPage(book(asked.book), asked.pages[0])
+    if (found === NO_PAGE) throw new Error("no page")
+    return found.page
+  }
+  expect(detailOf(page())).toBe(made.page)
+  expect(act(ai, ASK, { title: "無い", questions: [{ ...NAME, detail: "nowhere" }] })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("is not a page of your worker book"),
+  })
+  const update = (detail: unknown) =>
+    act(ai, "@matomezu/base:page-update", { fields: { detail } }, { page: asked.pages[0] })
+  expect(update(made.page).ok).toBe(true)
+  const other = act(ai, "@matomezu/base:worker-page-add", { type: "@matomezu/markdown:markdown", title: "別の前提" })
+  const otherPage = (other.result as { page: string }).page
+  expect(update(otherPage).ok).toBe(true)
+  expect(detailOf(page())).toBe(otherPage)
+  expect(update(null).ok).toBe(true)
+  expect(detailOf(page())).toBeUndefined()
 })

@@ -70,6 +70,8 @@ export const ERRORS = {
   E092: "screen {id}: toolsOn is written without tools",
   E093: "screen {id}: unknown toolSet {set}",
   E094: "toolSet {id}: places {tool} is not one of its tools",
+  E095: "action {id}: searchReplace is written without attach.items (the items whose search pieces it replaces)",
+  E096: "action {id}: searchReplace for item {item}, which {first} already replaces (one action per item)",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",
   E063: 'action {id}: its permissionScope is "book" (no page named), so its attach cannot have {attach} (they depend on a page type)',
   E064: "setting {id}: a page or outermost setting needs holder (page or outermost)",

@@ -15,11 +15,11 @@ const HTML_FIELD =
   "When printed, it is cut into sheets between lines; CSS break-before / break-after: page starts a new sheet there, and break-inside: avoid keeps an element on one sheet when it fits"
 
 // HTML のプレゼンテーション: ステージに紙を置かない。
-// 探せる（base の検索）: 探すのは描いた文書の見える字（head と style の中は除く）。置き換えはしない（AI 書きのタイプ）
+// 探せる（base の検索）: 探すのは描いた文書の見える字（head と style の中は除く。検索単位は 1 つ）。置き換えはしない（AI 書きのタイプ）
 export const HTML_PRESENTATION = kit.definePresentation({
   id: "html",
   paper: false,
-  search: { textOf: page => visibleTextOf(parseHtml(htmlOf(page))).text },
+  search: { piecesOf: page => [{ piece: "html", text: visibleTextOf(parseHtml(htmlOf(page))).text, marks: "none" }] },
 })
 
 // ビューが開く右クリックのメニュー（このプラグインの ui で core/catalog.ts に書き足す）
