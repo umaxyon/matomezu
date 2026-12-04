@@ -185,6 +185,14 @@ describe("UI マッピング", () => {
     ])
   })
 
+  test("ダイアログのビューが開くと名乗った右クリックのメニュー（dialogContextMenus）は、開くメニューと数える", () => {
+    expect(ui.dialogContextMenus.get("@matomezu/data:data-edit")).toEqual(["@matomezu/data:row-context"])
+    const without = { ...ui, dialogContextMenus: new Map() }
+    expect(checkLayout(DEFAULT_LAYOUT, without, commands, screens).map(problemText)).toEqual([
+      "E213 layout default: context menu @matomezu/data:row-context is not opened by any placed widget or book view",
+    ])
+  })
+
   test("anchorMenu のインスタンスに無いコマンドは error。置けるのは引数の無いコマンドとアンカーの id を引数に取れるコマンドだけ", () => {
     const bad = { ...DEFAULT_LAYOUT, id: "bad", anchorMenu: ["drawing.nope"] } as unknown as LayoutDef
     expect(checkLayout(bad, ui, commands, screens).map(problemText)).toEqual([

@@ -1,6 +1,6 @@
 // スクリーンアレンジメント「上下に分ける」: 見えているスクリーンと、分けた並びの変わり（開く・閉じる・広げる）
 import { expect, test } from "bun:test"
-import { applySplitFrom, showBookSplit } from "../../../web/src/plugins/base/window/apply-split"
+import { applySplitFrom, otherStageOf, showBookSplit } from "../../../web/src/plugins/base/window/apply-split"
 import {
   bookSplitWay,
   planAt,
@@ -168,4 +168,13 @@ test("分割で開く（showBookSplit）: 起点の下に入れ、もう並び�
   expect(
     fresh.state.getState().window.screens.find(s => s.id === fresh.state.getState().window.order.at(-1))?.stages,
   ).toBeTruthy()
+})
+
+test("otherStageOf は同じブックスクリーンに並べたもう片方のステージ（並べていなければ無い）", () => {
+  const { actions, state } = newStore()
+  expect(otherStageOf(state.getState().window, "s1")).toBeUndefined()
+  actions.splitStage("s1")
+  expect(otherStageOf(state.getState().window, "s1")).toBe("s2")
+  expect(otherStageOf(state.getState().window, "s2")).toBe("s1")
+  expect(otherStageOf(state.getState().window, "no-such")).toBeUndefined()
 })

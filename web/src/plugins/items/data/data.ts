@@ -118,6 +118,8 @@ export const DataPropsSchema = z.strictObject({
     ),
 })
 export type DataProps = z.infer<typeof DataPropsSchema>
+// 編集のダイアログで書き換える、文字の領域の項目
+export type DataTextDraft = Pick<DataProps, "caption" | "rule" | "body" | "captionAlign" | "bodyAlign" | "textAt">
 
 // 編集のダイアログ。開いたステージのブックの、ページ page のデータ item の表を書き換える
 export const DATA_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "data-edit", edits: a => [a.item] })
@@ -216,7 +218,7 @@ export const DATA_TOKENS = [
 ] as const
 
 // 表の文字: 列の名前の行と、行ごとのセルを、タブで区切った行（表計算に貼ると表になる）
-const tableText = (table: Table): string =>
+export const tableText = (table: Table): string =>
   [table.columns.map(c => c.name), ...table.rows.map(r => r.cells.map(String))]
     .map(cells => cells.join("\t"))
     .join("\n")
