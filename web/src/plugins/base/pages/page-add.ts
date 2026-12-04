@@ -31,6 +31,7 @@ import { addPage, type NewPage, type NewPageInto } from "../utils/lineup"
 import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
 import { fieldsArgs, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
+import { titleDeclined } from "./page-title"
 import { canChoose, defaultPaper, paperChoices } from "./pages"
 
 // 足すページの引数（book-create も、最初のページに同じ引数を受ける）
@@ -166,6 +167,8 @@ export const PAGE_ADD = kit.defineAction({
   args: NEW_PAGE_ARGS,
   describeArgs: describeNewPage,
   run: (book, args, ctx) => {
+    const refused = titleDeclined(ctx.catalog, ctx.actor, args.type, args.title)
+    if (refused) return refused
     const done = withNewPage(ctx.catalog, book, args, ctx)
     return "declined" in done ? done : { next: done.book, result: done.result }
   },

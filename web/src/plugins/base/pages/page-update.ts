@@ -13,6 +13,7 @@ import { contentIdMaker } from "../utils/ids"
 import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
 import { fieldsArgs, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
+import { titleDeclined } from "./page-title"
 import { canChoose, typePaperChoices } from "./pages"
 
 const ARGS = z.strictObject({
@@ -45,6 +46,8 @@ export const PAGE_UPDATE = kit.defineAction({
     }),
   permissionScope: "page",
   run: (found, args, ctx) => {
+    const refused = titleDeclined(ctx.catalog, ctx.actor, found.type, args.title)
+    if (refused) return refused
     const written = writeFields(ctx.catalog, found, args.fields, "update", contentIdMaker(found, ctx.newId))
     if ("declined" in written) return written
     const papered = withPaper(ctx.catalog, written.page, args)
