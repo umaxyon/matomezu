@@ -689,3 +689,40 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
   expect((await userPerform(page, "@matomezu/base:binder-remove", { binder }, { book }, AT_NOW)).ok).toBe(true)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)
 })
+
+test("ワークルームの枠の履歴に、そのワークルームが問うたクエスチョンの吹き出しが出て、押すとチケットスクリーンが開き、右にそのクエスチョンが出る", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const { room, headers: ai } = await joinParticipant(page, "たずね", { now: NOW })
+  expect(
+    await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai),
+  ).toMatchObject({ ok: true })
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "枠からの相談", questions: [{ title: "名前", question: "この物の名前は？" }] },
+    },
+    ai,
+  )
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, binder } = asked.result as { book: string; binder: string }
+  expect(
+    await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai),
+  ).toMatchObject({ ok: true })
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // 行の真ん中には郵便とチケットの番号のボタンがあるので、左上を押す
+  await page
+    .locator(`[data-workroom="${room}"]`)
+    .getByRole("button", { name: "たずね" })
+    .click({ position: { x: 4, y: 4 } })
+  await expect(page.locator("[data-workroom-panel]")).toBeVisible()
+  const history = page.locator('[data-column="history"]')
+  await expect(history).toContainText("取りかかり")
+  await history.getByRole("button", { name: "「枠からの相談」 答えています" }).click()
+  await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+  await expect(page.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()
+})
