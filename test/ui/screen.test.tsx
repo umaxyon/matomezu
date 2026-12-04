@@ -455,7 +455,9 @@ test("ステージの上の行と下の行を右クリックしても、ブラ�
   renderScreen()
   const tabs = screen.getByRole("tablist") // タブそのものの右クリックはページのメニュー（ページ一覧と同じ）。タブの列の何も無い所は、ブラウザのメニューを出さない
   expect(fireEvent.contextMenu(tabs)).toBe(false)
-  const tool = screen.getByRole("button", { name: "選択ツール" })
+  // コントロールセンターの道具の切り替えも後ろに描かれているので、ステージを並べたスクリーンの物を押す
+  const bookScreen = screen.getByLabelText("ステージ").closest<HTMLElement>("[data-screen]")!
+  const tool = within(bookScreen).getByRole("button", { name: "選択ツール" })
   expect(fireEvent.contextMenu(tool)).toBe(false)
   expect(screen.queryByRole("menu")).toBeNull()
 })
