@@ -3,10 +3,12 @@
 
 import { rowsLibraryOf } from "../core/folders-tree"
 import { readerOf } from "../core/record-source"
-import { restoreSettings } from "../core/settings"
+import type { Book } from "../core/schema/book"
+import { restoreSettings, userSetting } from "../core/settings"
 import {
   handoffDueIn,
   isChosenAdminWorkroomIn,
+  joinedBriefingIn,
   myWorkdeskIn,
   READS_ADMIN,
   workroomActivitiesFrom,
@@ -14,6 +16,7 @@ import {
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { hostSourceOrEmpty } from "./records"
+import { parseOr } from "./wire"
 
 // engine.ts の matomezuIsChosenAdminWorkroom の中身: ワークルーム（id）が、利用者が選んだ管理者のワークルームか（isChosenAdminWorkroomIn）
 export function isChosenAdminWorkroom(of: Assembled, workroom: string): boolean {
@@ -42,4 +45,38 @@ export function handoffDue(of: Assembled, workroom: string): string {
 // engine.ts の matomezuWorkroomActivities の中身: ワークルームの id の並び workrooms（JSON）それぞれの作業の様子（id → working・idle・unknown の JSON）
 export function workroomActivities(of: Assembled, workrooms: string): string {
   return JSON.stringify(workroomActivitiesFrom(of.catalog.core, hostSourceOrEmpty(), JSON.parse(workrooms) as string[]))
+}
+
+// ホストが置いた、書庫のブックを引く口（常駐が参加の文を組む間だけ答える。組んだブックの JSON。無ければ空の文字）
+const hostBookOf = globalThis as { matomezuHostBook?: (id: string) => string }
+
+// engine.ts の matomezuJoinedBriefing の中身: ワークルーム workroom の AI に、参加を伝える文に続けて渡す文（joinedBriefingIn。無ければ空）。
+// folders は書庫のフォルダの行の全部、budget はこの文に使える字数。ブックは常駐が置いた口から引く
+export function joinedBriefing(
+  of: Assembled,
+  settings: string,
+  workroom: string,
+  folders: string,
+  budget: number,
+): string {
+  const catalog = of.catalog.core
+  const source = hostSourceOrEmpty()
+  const { folders: table } = rowsLibraryOf(JSON.parse(folders) as unknown[], {})
+  // 設定がまだ無い（空の文字）ときは、どの項目も既定
+  const restored = restoreSettings((parseOr(settings) ?? {}) as Parameters<typeof restoreSettings>[0])
+  const book = hostBookOf.matomezuHostBook
+  const admin = isChosenAdminWorkroomIn(readerOf(catalog, source, [READS_ADMIN.subject]), workroom)
+  return joinedBriefingIn(
+    catalog,
+    {
+      source,
+      folders: table,
+      bookOf: id => (book ? ((parseOr(book(id)) as Book | undefined) ?? undefined) : undefined),
+      setting: id => userSetting(catalog, restored, id),
+      now: new Date(),
+    },
+    workroom,
+    admin,
+    budget,
+  )
 }

@@ -60,6 +60,8 @@ type promptClient struct {
 	update updateReport
 	// mismatch は、部品が、それを動かすこの matomezu より新しい事（partCall.newerPart。新しくない・分からないなら nil）
 	mismatch *aiwire.PartMismatch
+	// joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（その AI の事情。0 は上限なし）
+	joinedMax int
 }
 
 // hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（c は AI のプログラムごとの事情）
@@ -75,6 +77,7 @@ func hookPrompt(c promptClient) {
 	hook.Refreshable = c.refreshable
 	hook.Update = c.update
 	hook.PartMismatch = c.mismatch
+	hook.JoinedMax = c.joinedMax
 	talked(os.Stdout, hook, notes.String(), formatHook, runningAPI("api/ai/talked"))
 }
 

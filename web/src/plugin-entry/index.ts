@@ -13,6 +13,7 @@ export type {
   AiDrawn,
   AiDrawnDef,
   AiDrawnPage,
+  AiJoinedPage,
   AnswerSheet,
   Axis,
   BackyardBookEdit,
