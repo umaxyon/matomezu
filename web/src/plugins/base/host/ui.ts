@@ -27,11 +27,11 @@ export const NO_WSL_PROXY = "none"
 // ファイアウォールの規則を matomezu が作らないとき（Windows で直に動いていない・つなぐが切）の値
 export const NO_FIREWALL = "none"
 // Mac のファイアウォールが matomezu を止めていない（止めているとはっきり読めない・Mac でない・LAN で待つ物が要らない）ときの値
-export const NOT_BLOCKED = "none"
+export const MAC_FIREWALL_NOT_BLOCKING = "none"
 
 // プラグインに渡す、ホストどうしの入口の様子（ホストが渡す HostStatus の、無い物を名前の付いた値にした物。
 // 待ち受けアドレスの番地 addrs は無ければ空、wsl は WSL で動いていなければ false、WSLプロキシの番地 wslProxyAddrs は無ければ空、
-// firewall は Windows のファイアウォールの規則の様子か NO_FIREWALL、macFirewall は Mac のファイアウォールが matomezu を止めている様子か NOT_BLOCKED、
+// firewall は Windows のファイアウォールの規則の様子か NO_FIREWALL、macFirewall は Mac のファイアウォールが matomezu を止めている様子か MAC_FIREWALL_NOT_BLOCKING、
 // connect は入口が合わせ終えた「ほかのホストとつなぐ」）
 export interface HostEntrance {
   hostId: string
@@ -45,7 +45,7 @@ export interface HostEntrance {
   wslProxy: NonNullable<HostStatus["wslProxy"]> | typeof NO_WSL_PROXY
   wslProxyAddrs: readonly string[]
   firewall: NonNullable<HostStatus["firewall"]> | typeof NO_FIREWALL
-  macFirewall: NonNullable<HostStatus["macFirewall"]> | typeof NOT_BLOCKED
+  macFirewall: NonNullable<HostStatus["macFirewall"]> | typeof MAC_FIREWALL_NOT_BLOCKING
   connect: boolean
   lan: LanEntrance
 }
@@ -74,7 +74,7 @@ const entranceOf = (s: HostStatus): HostEntrance => ({
   wslProxy: s.wslProxy ?? NO_WSL_PROXY,
   wslProxyAddrs: s.wslProxyAddrs ?? [],
   firewall: s.firewall ?? NO_FIREWALL,
-  macFirewall: s.macFirewall ?? NOT_BLOCKED,
+  macFirewall: s.macFirewall ?? MAC_FIREWALL_NOT_BLOCKING,
   connect: s.connect === true,
   lan: {
     open: s.screen?.open === true,

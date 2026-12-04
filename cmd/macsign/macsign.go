@@ -1,4 +1,4 @@
-// 署名を作る所（Size・sign）は、Go の cmd/internal/codesign（go1.27.4）を元に書いた。その許諾文:
+// 署名を作る所（sigSize・sign）は、Go の cmd/internal/codesign（go1.27.4）を元に書いた。その許諾文:
 //
 // Copyright 2020 The Go Authors. All rights reserved.
 //
@@ -96,11 +96,11 @@ func resignFile(path, id string) error {
 	if err != nil {
 		return err
 	}
-	signed, err := Resign(b, id)
+	signed, err := resign(b, id)
 	if err != nil {
 		return err
 	}
-	if got, ok := Ident(signed); !ok || got != id {
+	if got, ok := ident(signed); !ok || got != id {
 		return fmt.Errorf("signed with %q, not %q", got, id)
 	}
 	info, err := os.Stat(path)
@@ -125,8 +125,8 @@ func resignFile(path, id string) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// Size は、中身の大きさ codeSize の物を識別子 id で署名したときの署名の大きさ
-func Size(codeSize int64, id string) int64 {
+// sigSize は、中身の大きさ codeSize の物を識別子 id で署名したときの署名の大きさ
+func sigSize(codeSize int64, id string) int64 {
 	nhashes := (codeSize + pageSize - 1) / pageSize
 	hashOff := int64(codeDirectorySize) + int64(len(id)+1)
 	return int64(superBlobSize+blobSize) + hashOff + nhashes*hashSize
@@ -138,7 +138,7 @@ func sign(data []byte, id string, textOff, textSize int64, isMain bool) []byte {
 	nhashes := (codeSize + pageSize - 1) / pageSize
 	idOff := int64(codeDirectorySize)
 	hashOff := idOff + int64(len(id)+1)
-	sz := Size(codeSize, id)
+	sz := sigSize(codeSize, id)
 	var flags uint64
 	if isMain {
 		flags = csExecsegMainBinary
@@ -180,9 +180,9 @@ func sign(data []byte, id string, textOff, textSize int64, isMain bool) []byte {
 	return out
 }
 
-// Resign は、Go のリンカが作った 64 ビットの Mach-O の実行ファイル b（arm64 は ad-hoc 署名つき、amd64 は署名なし）を、
+// resign は、Go のリンカが作った 64 ビットの Mach-O の実行ファイル b（arm64 は ad-hoc 署名つき、amd64 は署名なし）を、
 // 識別子 id で署名した物を返す（b は変えない）
-func Resign(b []byte, id string) ([]byte, error) {
+func resign(b []byte, id string) ([]byte, error) {
 	f, err := macho.NewFile(bytes.NewReader(b))
 	if err != nil {
 		return nil, err
@@ -245,7 +245,7 @@ func Resign(b []byte, id string) ([]byte, error) {
 		if dataOff > int64(len(b)) || dataOff < leOff {
 			return nil, fmt.Errorf("the code signature is at %d, outside the file", dataOff)
 		}
-		out = make([]byte, dataOff, dataOff+Size(dataOff, id))
+		out = make([]byte, dataOff, dataOff+sigSize(dataOff, id))
 		copy(out, b[:dataOff])
 	} else {
 		// 署名なし: __LINKEDIT がファイルの終わりまでであることと、ロードコマンドの後ろに LC_CODE_SIGNATURE の入る空きがあることを確かめる
@@ -262,7 +262,7 @@ func Resign(b []byte, id string) ([]byte, error) {
 			return nil, errors.New("no room for LC_CODE_SIGNATURE after the load commands")
 		}
 		dataOff = (leEnd + signatureAlign - 1) / signatureAlign * signatureAlign
-		out = make([]byte, dataOff, dataOff+Size(dataOff, id))
+		out = make([]byte, dataOff, dataOff+sigSize(dataOff, id))
 		copy(out, b)
 		order.PutUint32(out[sigCmd:], lcCodeSignature)
 		order.PutUint32(out[sigCmd+4:], linkeditDataSize)
@@ -270,7 +270,7 @@ func Resign(b []byte, id string) ([]byte, error) {
 		order.PutUint32(out[16:], f.Ncmd+1)
 		order.PutUint32(out[20:], order.Uint32(b[20:])+linkeditDataSize)
 	}
-	size := Size(dataOff, id)
+	size := sigSize(dataOff, id)
 	order.PutUint32(out[sigCmd+12:], uint32(size))
 	leFileSize := uint64(dataOff + size - leOff)
 	order.PutUint64(out[linkedit+48:], leFileSize)
@@ -290,8 +290,8 @@ func allZero(b []byte) bool {
 	return true
 }
 
-// Ident は、ad-hoc 署名した 64 ビットの Mach-O の実行ファイル b の署名の識別子（読めなければ偽）
-func Ident(b []byte) (string, bool) {
+// ident は、ad-hoc 署名した 64 ビットの Mach-O の実行ファイル b の署名の識別子（読めなければ偽）
+func ident(b []byte) (string, bool) {
 	f, err := macho.NewFile(bytes.NewReader(b))
 	if err != nil {
 		return "", false

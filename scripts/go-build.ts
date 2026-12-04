@@ -1,7 +1,7 @@
 // 本体の実行ファイル（./cmd/matomezu）を作る go build。リリース（npm-pack.ts）・開発の常駐（dev.ts）・取り込みのキュー（merge-queue.ts）・e2e（e2e-build.ts）が使う。
 // cgo を使わない（CGO_ENABLED=0）。作る先の OS と CPU は goos・goarch（無ければ環境の GOOS・GOARCH か、go の既定）。
 // 作る先が Mac なら、署名の識別子を matomezu に付け直す（cmd/macsign。規約「構造とクレート」の「ホストとブラウザとのやり取り」）。付け直せなければビルドの失敗にする
-export const MAC_IDENTIFIER = "matomezu"
+const MAC_IDENTIFIER = "matomezu"
 
 export type GoBuild = {
   out: string
@@ -19,7 +19,7 @@ export type GoBuild = {
   stdio?: "inherit" | "ignore"
 }
 
-export const goBuildArgs = (o: GoBuild) => [
+const goBuildArgs = (o: GoBuild) => [
   "go",
   "build",
   ...(o.trimpath ? ["-trimpath"] : []),
@@ -31,14 +31,14 @@ export const goBuildArgs = (o: GoBuild) => [
   "./cmd/matomezu",
 ]
 
-export const goBuildEnv = (o: GoBuild): Record<string, string> => ({
+const goBuildEnv = (o: GoBuild): Record<string, string> => ({
   CGO_ENABLED: "0",
   ...(o.goos ? { GOOS: o.goos } : {}),
   ...(o.goarch ? { GOARCH: o.goarch } : {}),
 })
 
 /** 付け直しの道具を流すコマンド。道具はこの機械の上で動くので、作る先の GOOS・GOARCH を渡さない */
-export const macSignArgs = (out: string) => ["go", "run", "./cmd/macsign", "-id", MAC_IDENTIFIER, out]
+const macSignArgs = (out: string) => ["go", "run", "./cmd/macsign", "-id", MAC_IDENTIFIER, out]
 
 const hostEnv = () => {
   const { GOOS: _goos, GOARCH: _goarch, ...env } = process.env
