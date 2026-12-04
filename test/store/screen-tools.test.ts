@@ -115,7 +115,7 @@ test("鳥は、見せているレコードに伝言を付けられるときだ�
   // 行うときも同じ答え: 見せているプロジェクトのレーンに伝言を付けられる
   const held = m.state.getState().records[PROJECT]?.[project] as { lanes: { kind: string; id?: string }[] } | undefined
   const lane = held?.lanes.find(l => l.kind === "lane")?.id ?? ""
-  const note = { workroom: room, anchors: [lane], text: "見て" }
+  const note = { workroom: room, anchors: [lane], text: "見て", removeOnRead: false }
   const on = { record: project, subject: PROJECT } as never
   expect(perform("@matomezu/base:note-add", note, on).ok).toBe(true)
   expect(perform("@matomezu/taskboard:project-close", {}, { record: project }).ok).toBe(true)

@@ -44,7 +44,13 @@ function ready() {
 test("伝言とマークを外したタイプのページには、伝言もマークも付けられない", () => {
   const { store, page } = ready()
   const on = { page }
-  expect(store.actions.perform("@matomezu/base:note-add", { workroom: "w", anchors: ["x"], text: "x" }, on)).toEqual({
+  expect(
+    store.actions.perform(
+      "@matomezu/base:note-add",
+      { workroom: "w", anchors: ["x"], text: "x", removeOnRead: false },
+      on,
+    ),
+  ).toEqual({
     ok: false,
     reason: "not-allowed",
   })

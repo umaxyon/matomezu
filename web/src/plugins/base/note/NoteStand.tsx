@@ -2,11 +2,11 @@
 // ページの伝言は、そのページを出しているカレントのステージにだけ出す（ほかのページでは隠し、書きかけは残す）。
 // レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
 // 新しく書く伝言は、上に送り先（空室でないワークルームの鳥と名前の縦の並び。SHOWN_ROWS 行より多ければ並びの中で送り、選んだ行が見えるように開く）、
-// 文のテキストForm、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
+// 文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 空室でないワークルームが無ければ、送り先の代わりに知らせを出し、どちらも押せない。
 // 選んでいる送り先の鳥が、付ける先の最後の 1 つへ飛んできて上の辺を歩く（選び直すと前の鳥は消えて新しい鳥が飛んでくる。降りた送り先は landed に覚え、ほかのページから戻っても飛ばない）。
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
-// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
+// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
@@ -26,6 +26,7 @@ import {
   useUpdatePluginState,
 } from "../../../ui/plugin-state-hooks"
 import { useStageHere } from "../../../ui/scope"
+import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
 import { usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
@@ -63,6 +64,7 @@ import {
   noteSendOf,
   noteToOf,
   shownRecipient,
+  unfinishedOnOf,
 } from "."
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { GrowingText } from "./NoteForm"
@@ -180,7 +182,11 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   }, [recipient, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
   useAnnotationEditLock(to, isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))])
-  const written = stand.text.trim() !== ""
+  // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
+  const text = stand.text
+  const setText = (text: string) => set({ ...stand, text })
+  useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: "new-note" }, "", text, setText)
+  const written = text.trim() !== ""
   const ready = noteSendOf(stand, undefined, page) !== null
   const now = newNoteAnchors(stand, page)
   const anchors = now === GONE ? stand.anchors : now
@@ -215,25 +221,31 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             }))}
           />
         )}
-        <GrowingText
-          value={stand.text}
-          onChange={text => set({ ...stand, text })}
-          placeholder={t("Note…")}
-          label={t("Note")}
-          autoFocus
-        />
-        <div className={form.buttons}>
-          <button
-            type="button"
-            className={form.primary}
-            disabled={written || !markable || rows.length === 0 || now === GONE}
-            onClick={point}
-          >
-            {t("Point out")}
-          </button>
-          <button type="button" className={form.primary} disabled={!ready || !send.enabled} onClick={() => send.run()}>
-            {t("Send note")}
-          </button>
+        <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
+        <div className={styles.foot}>
+          <RemoveOnRead
+            checked={stand.removeOnRead}
+            disabled={!written}
+            onChange={removeOnRead => set({ ...stand, removeOnRead })}
+          />
+          <div className={form.buttons}>
+            <button
+              type="button"
+              className={form.primary}
+              disabled={written || !markable || rows.length === 0 || now === GONE}
+              onClick={point}
+            >
+              {t("Point out")}
+            </button>
+            <button
+              type="button"
+              className={form.primary}
+              disabled={!ready || !send.enabled}
+              onClick={() => send.run()}
+            >
+              {t("Send note")}
+            </button>
+          </div>
         </div>
       </StandBox>
     </>
@@ -308,7 +320,10 @@ function NoteEditor({
   const removable = useAnnotationAllowed(NOTE_REMOVE.id, { note: id }, to).ok
   // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
   const viewOnly = !update.ok && update.hidden
+  // 直している文は書きかけ置き場にも預ける（読み直したあと、同じ伝言を開くと戻る）
   const text = stand.text ?? props.text
+  const setText = (v: string) => set({ ...stand, text: v })
+  useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: `note:${id}` }, props.text, text, setText)
   const edited = stand.text !== undefined
   useAnnotationEditLock(to, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
@@ -326,29 +341,36 @@ function NoteEditor({
           <>
             <GrowingText
               value={text}
-              onChange={v => set({ ...stand, text: v })}
+              onChange={setText}
               placeholder={t("Note…")}
               label={t("Note")}
               readOnly={!updatable}
             />
             <ExpiryNote props={props} />
-            <div className={form.buttons}>
-              <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
-                {t("Resend")}
-              </button>
-              {props.readAt === undefined && (
-                <button
-                  type="button"
-                  className={form.button}
-                  disabled={!updatable}
-                  onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble }, to)}
-                >
-                  {t(props.bubble ? "Hide" : "Show")}
+            <div className={styles.foot}>
+              <RemoveOnRead
+                checked={props.removeOnRead}
+                disabled={!updatable}
+                onChange={removeOnRead => run(NOTE_UPDATE.id, { note: id, removeOnRead }, to)}
+              />
+              <div className={form.buttons}>
+                <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
+                  {t("Resend")}
                 </button>
-              )}
-              <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
-                {t("Remove")}
-              </button>
+                {props.readAt === undefined && (
+                  <button
+                    type="button"
+                    className={form.button}
+                    disabled={!updatable}
+                    onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble }, to)}
+                  >
+                    {t(props.bubble ? "Hide" : "Show")}
+                  </button>
+                )}
+                <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
+                  {t("Remove")}
+                </button>
+              </div>
             </div>
           </>
         )}
@@ -357,7 +379,26 @@ function NoteEditor({
   )
 }
 
-// 読まれた伝言が消えるまでの見込み（まだ利用者トリガートークが無ければ、利用者トリガートークからの時間。数え始めたら残りで、30 秒ごとに見直す。消さない設定なら出さない）
+// 「読んだら消す」のチェックボックス
+function RemoveOnRead({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const t = useMessages(kit)
+  return (
+    <label className={styles.removeOnRead}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
+      {t("Remove when read")}
+    </label>
+  )
+}
+
+// 読まれた伝言が消えるまでの見込み（読んだら消す伝言なら、まもなく消える。ほかは、まだ利用者トリガートークが無ければ利用者トリガートークからの時間。数え始めたら残りで、30 秒ごとに見直す。消さない設定なら出さない）
 function ExpiryNote({ props }: { props: NoteProps }) {
   const t = useMessages(kit)
   const choice = useUserSetting(NOTE_EXPIRY.id)

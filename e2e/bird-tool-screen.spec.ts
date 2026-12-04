@@ -41,6 +41,25 @@ async function pickBird(page: Page, at: { x: number; y: number }) {
   await expect(picker(page)).toHaveCount(0)
 }
 
+test("プロジェクトボードで Space を押すと、道具のアイコンがポインタの近くに出て、アイコンまで動いて押せる", async ({
+  page,
+}) => {
+  const { board, card } = await boardWithTicket(page)
+  const box = await boardEntered(board)
+  const at = { x: box.x + box.width - 60, y: box.y + box.height - 60 }
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press("Space")
+  await expect(picker(page)).toBeVisible()
+  const bird = picker(page).getByRole("button", { name: "鳥ツール" })
+  const b = (await bird.boundingBox())!
+  expect(Math.hypot(b.x + b.width / 2 - at.x, b.y + b.height / 2 - at.y)).toBeLessThan(120)
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 })
+  await bird.click()
+  await expect(picker(page)).toHaveCount(0)
+  await card.click()
+  await expect(tellStand(page)).toBeVisible()
+})
+
 test("プロジェクトボードで鳥ツールにしてチケットカードを押すと、伝言のスタンドが出て、付けた伝言はチケットカードのそばに出て、押すと開く", async ({
   page,
 }) => {

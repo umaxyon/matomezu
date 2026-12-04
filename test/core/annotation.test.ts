@@ -35,7 +35,7 @@ const note = (id: string, props: object): Annotation => ({
   id,
   annotation: "@matomezu/base:note",
   anchors: ["a"],
-  props: { workroom: "w", ...props },
+  props: { workroom: "w", removeOnRead: false, ...props },
 })
 const GOOD = note("c1", { text: "x", bubble: true, addedAt: "t" })
 const BAD = note("c2", { ask: "later" })
@@ -147,6 +147,24 @@ test("伝言は、会話の時点から伝言期限（利用者の設定。既�
   expect(
     unexpired(CORE_CATALOG, list, { "@matomezu/base:note-expiry": "0" }, "2026-11-05T00:00:01.000Z").map(a => a.id),
   ).toEqual(["c7"])
+})
+
+test("読んだら消す伝言は、読まれた時点で残らない（伝言期限の設定に依らない）。読まれていない物と直している物は残る", () => {
+  const read = note("c8", {
+    text: "x",
+    bubble: true,
+    addedAt: "t",
+    readAt: "2026-11-05T00:00:00.000Z",
+    removeOnRead: true,
+  })
+  const unread = note("c9", { text: "x", bubble: true, addedAt: "t", removeOnRead: true })
+  const list = [read, unread]
+  expect(unexpired(CORE_CATALOG, list, {}, "2026-11-04T23:59:59.000Z")).toBe(list)
+  expect(unexpired(CORE_CATALOG, list, {}, "2026-11-05T00:00:00.000Z").map(a => a.id)).toEqual(["c9"])
+  expect(
+    unexpired(CORE_CATALOG, list, { "@matomezu/base:note-expiry": "never" }, "2026-11-05T00:00:01.000Z").map(a => a.id),
+  ).toEqual(["c9"])
+  expect(unexpired(CORE_CATALOG, list, {}, "2026-11-05T00:00:01.000Z", new Set(["c8"]))).toBe(list)
 })
 
 test("タイプの混ざるブックでは、付いているページのタイプで使えるかが決まる。ほかのページの物には結び付けられない", () => {
