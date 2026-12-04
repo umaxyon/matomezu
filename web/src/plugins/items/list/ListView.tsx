@@ -25,7 +25,8 @@ import {
   useContextMenu,
   useCoreCatalog,
   useMessages,
-  useStage,
+  useReadStage,
+  useStagePick,
 } from "../../../plugin-api/ui"
 import { DRAG_START, resolveTokens, toPaperDelta } from "../../base"
 import { GhostArea, modPressed, NO_THEME, OneLineText, useAnchorRef, useRevealable, useThemeVars } from "../../base/ui"
@@ -126,8 +127,9 @@ export function ListView({
       if (e.button !== 0 || pans) return
       // 選び方は rows.ts の rowPress。ほかの物を Mod で選んでいれば、リストを押したことにして紙へ渡す（行はリストに置き換わる）
       const mod = modPressed(e)
+      const at = readStage()
       const next = rowPress(
-        selection,
+        at === NO_STAGE ? [] : at.selection,
         rows.map(r => r.id),
         row.id,
         { mod },
@@ -164,18 +166,25 @@ export function ListView({
     onPointerCancel: () => endCarry(false),
   })
   const { select } = useActions()
-  const at = useStage()
-  const selection = at === NO_STAGE ? [] : at.selection
+  // ステージからは、選んでいる自分の行・紙をずらす道具の間か・倍率だけを読む（ほかの物の選択が変わっても描き直さない）。押したときの選び方は、そのときの選択で決める
+  const picked = useStagePick(at => ({
+    own: at === NO_STAGE ? [] : at.selection.filter(s => rows.some(r => r.id === s)),
+    pans: at !== NO_STAGE && at.pans,
+    zoom: at === NO_STAGE ? null : at.zoom,
+  }))
+  const readStage = useReadStage()
+  const selection = picked.own
   // 紙をずらす道具（ハンドなど）の間は、行を運ぶことも行の高さを変えることも、ダブルクリックで行の編集を開くこともしない（つまみも出さない）
-  const pans = at !== NO_STAGE && at.pans
+  const pans = picked.pans
   const stretch = useRef<Stretch | null>(null)
   const [moved, setMoved] = useState(0) // 行の高さを変えているドラッグの、画面の上で動いた量
   const layout = listLayout(rows, size.w, props.checklist)
   // 高さを変えている途中の行は、一番近い行数の高さで描く
   const heightOf = (row: string, height: number) => {
     const st = stretch.current
-    if (!st || st.row !== row || at === NO_STAGE) return height
-    return rowHeight(linesFor(st.height + toPaperDelta(at, { x: 0, y: moved }).y))
+    const paperZoom = picked.zoom
+    if (!st || st.row !== row || paperZoom === null) return height
+    return rowHeight(linesFor(st.height + toPaperDelta({ zoom: paperZoom }, { x: 0, y: moved }).y))
   }
   const grip = (row: string, height: number) => ({
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {

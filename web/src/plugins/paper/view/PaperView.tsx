@@ -95,11 +95,11 @@ import { settledDraft } from "../placing/draft"
 import { shownShape, slidShapes } from "../placing/shown"
 import {
   Item,
-  type ItemHooks,
-  ItemHooksContext,
+  type ItemHandlers,
+  ItemHandlersContext,
   type ItemOverlay,
   ItemOverlaysContext,
-  type ShapeState,
+  type ItemState,
 } from "./PaperItem"
 import styles from "./PaperView.module.css"
 import { type LocalOf, useItemDrag } from "./use-item-drag"
@@ -350,7 +350,7 @@ function PageItems({
   // 離すと入る先とその祖先（ドラッグ中も薄くしない）と、動かしている形の祖先（手前に出す）
   const { holding, lifting } = dragHolders(page, target, into, dragged)
   // 形 1 つを描く値と、その中の子の形の値（子は親の左上からの位置で、親の中に描く）
-  const stateOf = (item: PlacedShape, shift: Point | null): ShapeState => ({
+  const stateOf = (item: PlacedShape, shift: Point | null): ItemState => ({
     item,
     shift,
     selected: stage.selection.includes(item.id),
@@ -364,7 +364,7 @@ function PageItems({
       return stateOf(shape, shiftOf(shape))
     }),
   })
-  const hooks = useStableHandlers<ItemHooks>({
+  const handlers = useStableHandlers<ItemHandlers>({
     hover: (id, on) => setHover(h => (on ? id : h === id ? NO_HOVER : h)),
     pointerDown: (e, id) => onPointerDown(e, id),
     pointerMove: onPointerMove,
@@ -387,7 +387,8 @@ function PageItems({
     stretchUp: e => endStretch(e, true),
     stretchCancel: e => endStretch(e, false),
   })
-  // 形の上に重ねるつなぐもののビューの物（ページに置けるつなぐものが変わらなければ同じ物）
+  // 形の上に重ねるつなぐもののビューの物（ページに置けるつなぐものが変わらなければ同じ物）。形の id しか受けないので memo で包み、
+  // 形の見た目が変わって形を描き直しても描き直さない（形の様子は useShapeScene で、選んだ分が変わったときだけ読み直す）
   const overlayIds = connectors.flatMap(c => (c.overlay ? [c.id] : [])).join("\n")
   const overlays = useMemo<readonly ItemOverlay[]>(
     () =>
@@ -395,12 +396,12 @@ function PageItems({
         ? []
         : overlayIds.split("\n").flatMap(id => {
             const Overlay = ui.connectors.get(id)?.overlay
-            return Overlay ? [{ id, Overlay }] : []
+            return Overlay ? [{ id, Overlay: memo(Overlay) }] : []
           }),
     [overlayIds, ui],
   )
   const items = (
-    <ItemHooksContext.Provider value={hooks}>
+    <ItemHandlersContext.Provider value={handlers}>
       <ItemOverlaysContext.Provider value={overlays}>
         <ShapeSceneProvider value={scene}>
           {shapes.map(({ item, shift }) => (
@@ -408,7 +409,7 @@ function PageItems({
           ))}
         </ShapeSceneProvider>
       </ItemOverlaysContext.Provider>
-    </ItemHooksContext.Provider>
+    </ItemHandlersContext.Provider>
   )
   return connectors.reduceRight<ReactNode>((inner, c) => {
     const View = c.view

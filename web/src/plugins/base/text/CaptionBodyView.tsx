@@ -4,7 +4,7 @@
 // （中いっぱいになれば null。変わっていなければ呼ばない）。区切り線の色は lineColor（CSS の値）
 import { type CSSProperties, type PointerEvent, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
-import { useStage } from "../../../ui/view-hooks"
+import { useReadStage } from "../../../ui/view-hooks"
 import { toPaperDelta } from "../utils/paper-delta"
 import styles from "./CaptionBodyView.module.css"
 import { bodySides, bodyWidthAfter, type CaptionBodyProps, captionBodyLayout, FULL_WIDTH } from "./caption-body"
@@ -28,7 +28,8 @@ export function CaptionBodyView({
   lineColor: string
   onBodyWidth: (width: number | typeof FULL_WIDTH) => void
 }) {
-  const at = useStage()
+  // ステージは、つまみを動かしたときに倍率だけを読む（選んだ物が変わっても、本文を描き直さない）
+  const readStage = useReadStage()
   // 本文の列の端をつかんでいるドラッグ（つかんだ側と、画面の上の始めの x）と、今の本文の幅（動かしていなければ undefined。中いっぱいなら FULL_WIDTH）
   const grab = useRef<{ pointer: number; side: "left" | "right"; start: number } | null>(null)
   const [dragged, setDragged] = useState<number | typeof FULL_WIDTH | undefined>(undefined)
@@ -38,6 +39,7 @@ export function CaptionBodyView({
   const hasBody = body.length > 0
   // 本文の幅（中いっぱいなら FULL_WIDTH。本文の幅を消す）
   const widthAt = (side: "left" | "right", clientX: number, start: number) => {
+    const at = readStage()
     if (at === NO_STAGE) return FULL_WIDTH
     return bodyWidthAfter(props, inner, least, side, toPaperDelta(at, { x: clientX - start, y: 0 }).x)
   }

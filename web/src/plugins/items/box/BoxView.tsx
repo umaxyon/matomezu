@@ -20,7 +20,7 @@ import {
   usePage,
   usePluginState,
   useResetPluginState,
-  useStage,
+  useStagePick,
 } from "../../../plugin-api/ui"
 import { type Block, DRAG_START, FULL_WIDTH } from "../../base"
 import {
@@ -54,32 +54,30 @@ interface Press {
   selects: boolean
 }
 
-// 箱のビュー: 向け先のステージから、自分の箱の分だけを読んで本体に渡す
+// 箱のビュー: 向け先のステージから、自分の箱の分だけを選んで読み、本体に渡す
 export function BoxView(view: ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }>) {
   const { id, content } = view
-  const at = useStage()
-  const selection = at === NO_STAGE ? NO_SELECTION : at.selection
   const blocks = [...(content.blocks ?? []).map(b => b.id), NEW_BLOCK_ID]
   const own = new Set([id, ...blocks])
-  const only = selection.length === 1 ? selection[0] : undefined
-  // 押せるかが選んでいる物で変わるコマンドは、ここで読み、本体には同じ受け口のまま渡す
+  const stage = useStagePick(at => {
+    const selection = at === NO_STAGE ? NO_SELECTION : at.selection
+    const only = selection.length === 1 ? selection[0] : undefined
+    return {
+      picked: selection.filter(s => own.has(s)).join("\n"),
+      onlyOwn: selectsBlock(selection, id, blocks, false),
+      only: only !== undefined && own.has(only) ? only : NOT_OWN,
+      editing: at === NO_STAGE ? "none" : at.editing,
+      pans: at !== NO_STAGE && at.pans,
+    }
+  })
+  // 押せるかが選んでいる物で変わるコマンドは、ここで読み、本体には同じ受け口のまま渡す（選んでいる物が変わると、ここは描き直す）
   const start = useCommand(BOX_WRITE_START.id)
   const setAddLook = useCommand(BOX_SET_ADD_LOOK.id)
   const commands = useStableHandlers<BoxCommands>({
     startWrite: () => start.run(),
     setAddLook: (look: Partial<BlockBarLook>) => setAddLook.run({ box: id, look }),
   })
-  return (
-    <BoxBody
-      {...view}
-      commands={commands}
-      picked={selection.filter(s => own.has(s)).join("\n")}
-      onlyOwn={selectsBlock(selection, id, blocks, false)}
-      only={only !== undefined && own.has(only) ? only : NOT_OWN}
-      editing={at === NO_STAGE ? "none" : at.editing}
-      pans={at !== NO_STAGE && at.pans}
-    />
-  )
+  return <BoxBody {...view} commands={commands} {...stage} />
 }
 
 const NO_SELECTION: readonly string[] = []

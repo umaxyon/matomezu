@@ -21,7 +21,7 @@ const idOf = (v: unknown): string | undefined =>
 
 // データ next を、前のデータ old に寄せる: 値の同じ所は old の物をそのまま使う（どの深さでも。描き直しを、値の変わった所だけにする）。
 // 全部同じなら old を返す。並びの中の id を持つ物は id で、ほかは位置で組ませる。undefined のフィールドは無いのと同じ
-export function sharedData<T>(old: unknown, next: T): T {
+export function dataSettledOn<T>(next: T, old: unknown): T {
   if (old === next || typeof old !== "object" || typeof next !== "object" || old === null || next === null) return next
   if (Array.isArray(next) || Array.isArray(old)) {
     if (!Array.isArray(next) || !Array.isArray(old)) return next
@@ -32,7 +32,7 @@ export function sharedData<T>(old: unknown, next: T): T {
     }
     const out = next.map((v, i) => {
       const id = idOf(v)
-      return sharedData(id !== undefined ? byId.get(id) : old[i], v)
+      return dataSettledOn(v, id !== undefined ? byId.get(id) : old[i])
     })
     return (out.length === old.length && out.every((v, i) => v === old[i]) ? old : out) as T
   }
@@ -41,7 +41,7 @@ export function sharedData<T>(old: unknown, next: T): T {
   const out: Record<string, unknown> = {}
   let same = true
   for (const k of Object.keys(n)) {
-    const v = sharedData(o[k], n[k])
+    const v = dataSettledOn(n[k], o[k])
     out[k] = v
     if (v !== o[k]) same = false
   }
