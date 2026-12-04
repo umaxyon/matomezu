@@ -2,7 +2,7 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const WORKROOM_NOTE_MESSAGES = defineMessages({
-  "Workroom notes": { en: "Workroom notes", ja: "ワークルームのノート" },
+  "Workroom notebooks": { en: "Workroom notebooks", ja: "ワークルームのノート" },
   "Notes each workroom keeps across sessions: what is going on, and how to work here": {
     en: "Notes each workroom keeps across sessions: what is going on, and how to work here",
     ja: "ワークルームがセッションをまたいで持つノート（今の状況と、ここでの進め方）",
@@ -10,7 +10,7 @@ export const WORKROOM_NOTE_MESSAGES = defineMessages({
   "Workroom note page": { en: "Workroom note", ja: "ワークルームのノート" },
   "Workroom note": { en: "Workroom note", ja: "ワークルームノート" },
   "Operations note": { en: "Operations note", ja: "運用ノート" },
-  "Note line": { en: "Note line", ja: "ノートの行" },
+  "Workroom note line": { en: "Line of a workroom note or operations note", ja: "ノートの行" },
   "Workroom note writers": { en: "Workroom note writers", ja: "ワークルームのノートを書ける者" },
   "Workroom note limit (characters)": {
     en: "Workroom note limit (characters)",
@@ -33,7 +33,7 @@ export const WORKROOM_NOTE_MESSAGES = defineMessages({
   Cancel: { en: "Cancel", ja: "キャンセル" },
   Save: { en: "Save", ja: "保存" },
   "Could not write the line": { en: "Could not write the line", ja: "行を書けませんでした" },
-  "add note line": { en: "Add note line", ja: "ノートの行を足す" },
-  "update note line": { en: "Update note line", ja: "ノートの行を直す" },
-  "remove note line": { en: "Remove note line", ja: "ノートの行を消す" },
+  "add workroom note line": { en: "Add a line to a workroom note or operations note", ja: "ノートの行を足す" },
+  "update workroom note line": { en: "Update a line of a workroom note or operations note", ja: "ノートの行を直す" },
+  "remove workroom note line": { en: "Remove a line of a workroom note or operations note", ja: "ノートの行を消す" },
 })

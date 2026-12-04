@@ -712,6 +712,11 @@ function booksRead(world: World, action: ActionDef, args: unknown): Books {
 }
 
 // 認可ステップが読む、世界 world のレコードの読み口と書庫のフォルダ（アクションの文脈に、core の中だけで引く鍵で持たせる）
+const inputsOf = (world: World): WithSource & WithFolders => ({
+  [SOURCE]: world.source ?? sourceOf(world.records),
+  [FOLDERS]: world.folders,
+})
+
 // アクション id が readsSettings に書いた利用者の設定の項目を、世界の利用者の設定 settings から読む口（書いていなければ無し）
 function settingIn(catalog: CoreCatalog, settings: Settings, id: string): Pick<ActionContext, "setting"> {
   const reads = catalog.actions.get(id)?.readsSettings
@@ -720,11 +725,6 @@ function settingIn(catalog: CoreCatalog, settings: Settings, id: string): Pick<A
     setting: (setting: string) => (reads.includes(setting) ? userSetting(catalog, settings, setting) : undefined),
   }
 }
-
-const inputsOf = (world: World): WithSource & WithFolders => ({
-  [SOURCE]: world.source ?? sourceOf(world.records),
-  [FOLDERS]: world.folders,
-})
 
 // ブックが対象のアクション action（id）の宛先（on の book）: ブックか、ブックの外のバインダ（そのバインダの id と、それを持っている書庫）。
 // 無いか、ゴミ箱の中の物か、ブックの中のバインダか、ブックにだけ行えるアクション（takesBook）にバインダを名指したなら null。performIn と permittedIn で同じ決まりを使う

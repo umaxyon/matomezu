@@ -13,7 +13,7 @@ import {
 } from "../../../plugin-api"
 import { CANNOT_WRITE, isWorkroomPage, withWorkroomBook, workerBookReadsOf } from "../../base"
 import { kit } from "./kit"
-import { charsOf, linesOfPage, NOTE_LINE, type NoteLine, noteCharsOf } from "./line"
+import { charsOf, linesOfPage, NOTE_LINE, type NoteLine, overLimitOf } from "./line"
 import { NOTE_KIND, type NoteKind, noteKindOf, WORKROOM_NOTE } from "./note"
 import { LIMIT_SETTINGS, limitOf } from "./settings"
 
@@ -25,19 +25,21 @@ const OLDEST_SHOWN = 5
 
 // 3 つのアクションの説明に 1 回だけ書く、どちらのノートに何を書くか
 const NOTES_GUIDE =
-  "Each workroom has two notes on pages of its own worker book, kept across sessions so that the next AI in the workroom can go on: " +
+  "Each workroom has two workroom notebooks on pages of its own worker book, kept across sessions so that the next AI in the workroom can go on: " +
   "the workroom note (kind workroom) is the state now: what is half done, what you wait for and from whom, what to do next; " +
   "the operations note (kind operations) is what stays true for a long time: how to work here, the environment and its traps. " +
   "Do not write a ticket's matters here: write them in the ticket's history and worker book, so that they stay with the ticket. " +
   "Keep lines short, one fact each. When a line of the workroom note will matter for long, move it to the operations note (note-line-update with kind); remove lines that no longer hold. " +
-  "Each line shows how many days ago it was written or changed. A note has a limit of characters (the user's settings): a write that makes a note longer than its limit is refused, with the oldest lines' ids; remove or move lines first."
+  "Each line shows how many days ago it was written or changed. Each of the two has a limit of characters (the user's settings): a write that makes a workroom note or operations note longer than its limit is refused, with the oldest lines' ids; remove or move lines first."
 
 // 行う者 actor が書くワークルーム（利用者は引数 given で名指す。AI は自分のワークルームだけ）
 function roomOf(ctx: ActionContext, given: string | undefined): string | Declined {
-  if (isUser(ctx.actor)) return given ?? { declined: "name the workroom whose note to write (workroom)" }
+  if (isUser(ctx.actor))
+    return given ?? { declined: "name the workroom whose workroom note or operations note to write (workroom)" }
   const own = workroomOfActor(ctx.actor)
   if (own === NO_WORKROOM) return { declined: "join a workroom first" }
-  if (given !== undefined && given !== own) return { declined: "you can write only your own workroom's notes" }
+  if (given !== undefined && given !== own)
+    return { declined: "you can write only your own workroom's workroom note and operations note" }
   return own
 }
 
@@ -45,10 +47,12 @@ function roomOf(ctx: ActionContext, given: string | undefined): string | Decline
 function notePageIn(library: Library, room: string, kind: NoteKind, ctx: ActionContext) {
   return withWorkroomBook<string>(library, room, ctx, book => {
     const page = (pagesOf(book) as readonly Readonly<Record<string, unknown>>[]).find(p =>
-      isWorkroomPage(p, WORKROOM_NOTE.id, { note: kind }),
+      isWorkroomPage(p, WORKROOM_NOTE.id, { which: kind }),
     )
     const id = page?.id
-    return typeof id === "string" ? { book, result: id } : { declined: "the note page could not be made" }
+    return typeof id === "string"
+      ? { book, result: id }
+      : { declined: "the page of the workroom note or operations note could not be made" }
   })
 }
 
@@ -60,16 +64,15 @@ function overLimit(
   changed: NoteLine,
 ): Declined | undefined {
   const limit = limitOf(kind, ctx.setting?.(LIMIT_SETTINGS[kind]))
-  const before = noteCharsOf(lines)
-  const after = noteCharsOf([...lines.filter(l => l.id !== changed.id), changed])
-  if (after <= limit || after <= before) return undefined
+  const { before, after, refused } = overLimitOf(lines, changed, limit)
+  if (!refused) return undefined
   const oldest = [...lines]
     .reverse()
     .slice(0, OLDEST_SHOWN)
     .map(l => `${l.id} (${charsOf(l.text)})`)
   return {
     declined:
-      `the ${kind} note would have ${after} characters, over its limit of ${limit} (it has ${before} now): remove or move lines first` +
+      `the ${kind === "workroom" ? "workroom note" : "operations note"} would have ${after} characters, over its limit of ${limit} (it has ${before} now): remove or move lines first` +
       (oldest.length > 0 ? `; the oldest lines (characters): ${oldest.join(", ")}` : ""),
     kind: OVER_LIMIT,
   }
@@ -93,8 +96,8 @@ const READS_SETTINGS = Object.values(LIMIT_SETTINGS)
 
 export const NOTE_LINE_ADD = kit.defineAction({
   id: "note-line-add",
-  title: "add note line",
-  aiDescription: `Add a line text to your workroom's note of kind. ${NOTES_GUIDE} Returns the line's id.`,
+  title: "add workroom note line",
+  aiDescription: `Add a line text to your workroom's workroom note (kind workroom) or operations note (kind operations). ${NOTES_GUIDE} Returns the line's id.`,
   target: "library",
   permissionScope: "unknown",
   readsSubjects: READS,
@@ -103,7 +106,7 @@ export const NOTE_LINE_ADD = kit.defineAction({
   args: z.strictObject({
     kind: NOTE_KIND,
     text: z.string().trim().min(1),
-    workroom: z.string().min(1).optional().describe("Only the user names it; an AI writes its own workroom's notes"),
+    workroom: z.string().min(1).optional().describe("Only the user names it; an AI writes its own workroom's"),
   }),
   run: (library, args, ctx) => {
     const room = roomOf(ctx, args.workroom)
@@ -124,8 +127,8 @@ export const NOTE_LINE_ADD = kit.defineAction({
 
 export const NOTE_LINE_UPDATE = kit.defineAction({
   id: "note-line-update",
-  title: "update note line",
-  aiDescription: `Change the line (its id) of a workroom note: text replaces its text, kind moves it to the note of that kind. The line is dated again. ${NOTES_GUIDE}`,
+  title: "update workroom note line",
+  aiDescription: `Change the line (its id) of a workroom note or operations note: text replaces its text, kind moves it to the workroom note (workroom) or the operations note (operations). The line is dated again. ${NOTES_GUIDE}`,
   target: "library",
   permissionScope: "unknown",
   readsSubjects: READS,
@@ -138,7 +141,7 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
   }),
   run: (library, args, ctx) => {
     const line = lineOf(ctx, args.line)
-    if (!line) return { declined: `no such note line: ${args.line}` }
+    if (!line) return { declined: `no such line of a workroom note or operations note: ${args.line}` }
     const room = roomOf(ctx, line.workroom)
     if (typeof room !== "string") return room
     const to = args.kind === undefined ? { next: library, page: line.page } : moveTo(library, room, args.kind, ctx)
@@ -160,8 +163,8 @@ function moveTo(library: Library, room: string, kind: NoteKind, ctx: ActionConte
 
 export const NOTE_LINE_REMOVE = kit.defineAction({
   id: "note-line-remove",
-  title: "remove note line",
-  aiDescription: `Remove the line (its id) from a workroom note. ${NOTES_GUIDE}`,
+  title: "remove workroom note line",
+  aiDescription: `Remove the line (its id) from a workroom note or operations note. ${NOTES_GUIDE}`,
   target: "library",
   permissionScope: "unknown",
   readsSubjects: READS,
@@ -169,7 +172,7 @@ export const NOTE_LINE_REMOVE = kit.defineAction({
   args: z.strictObject({ line: z.string().min(1) }),
   run: (library, args, ctx) => {
     const line = lineOf(ctx, args.line)
-    if (!line) return { declined: `no such note line: ${args.line}` }
+    if (!line) return { declined: `no such line of a workroom note or operations note: ${args.line}` }
     const room = roomOf(ctx, line.workroom)
     if (typeof room !== "string") return room
     return { next: library, others: [{ subject: NOTE_LINE.id, id: line.id, record: "removed" }], result: {} }

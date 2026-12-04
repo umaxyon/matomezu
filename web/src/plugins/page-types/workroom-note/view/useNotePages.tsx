@@ -10,7 +10,7 @@ export function useNotePages(book: string): Partial<Record<NoteKind, string>> {
     if (shown === NO_BOOK) return {}
     const found: Partial<Record<NoteKind, string>> = {}
     for (const page of pagesOf(shown)) {
-      const kind = noteKindOf(page as { type?: unknown; note?: unknown })
+      const kind = noteKindOf(page as { type?: unknown; which?: unknown })
       if (kind && found[kind] === undefined) found[kind] = page.id
     }
     return found

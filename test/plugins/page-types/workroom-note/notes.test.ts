@@ -52,8 +52,8 @@ function notes(settings: Record<string, unknown> = {}) {
     const lineup = (w.folders[book] as { lineup: readonly { id: string }[] } | undefined)?.lineup ?? []
     return Object.fromEntries(
       lineup.flatMap(e => {
-        const p = w.pages[e.id] as { type?: string; note?: string } | undefined
-        return p?.type === WORKROOM_NOTE.id ? [[p.note, e.id]] : []
+        const p = w.pages[e.id] as { type?: string; which?: string } | undefined
+        return p?.type === WORKROOM_NOTE.id ? [[p.which, e.id]] : []
       }),
     ) as Record<string, string>
   }
@@ -166,7 +166,7 @@ describe("ノートのページ", () => {
     const renamed = performIn(
       n.world(),
       "@matomezu/base:page-update",
-      { page, fields: { note: "operations" } },
+      { page, fields: { which: "operations" } },
       { book: "b1" },
       yardCtx(USER),
     )

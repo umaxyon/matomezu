@@ -10,7 +10,7 @@ import { OPERATIONS_NOTE_LIMIT, WORKROOM_NOTE_LIMIT } from "./settings"
 
 export const WORKROOM_NOTE_PLUGIN = defineBuiltin(
   kit.plugin({
-    title: "Workroom notes",
+    title: "Workroom notebooks",
     description: "Notes each workroom keeps across sessions: what is going on, and how to work here",
     pageTypes: [WORKROOM_NOTE],
     presentations: [NOTE_PRESENTATION],
