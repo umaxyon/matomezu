@@ -21,6 +21,7 @@ import { QUESTION_PLUGIN } from "./page-types/question"
 import { RELEASE_NOTES_PLUGIN } from "./page-types/release-notes"
 import { SLIDE_PAGE_PLUGIN } from "./page-types/slide-page"
 import { TREE_PLUGIN } from "./page-types/tree"
+import { WORKROOM_NOTE_PLUGIN } from "./page-types/workroom-note"
 import { PAPER_PLUGIN } from "./paper"
 import { TASKBOARD_PLUGIN } from "./taskboard"
 
@@ -46,6 +47,7 @@ export const BUILTIN = [
   SLIDE_PAGE_PLUGIN,
   IMAGE_PLUGIN,
   RELEASE_NOTES_PLUGIN,
+  WORKROOM_NOTE_PLUGIN,
   TASKBOARD_PLUGIN,
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,

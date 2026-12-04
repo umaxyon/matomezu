@@ -1,0 +1,34 @@
+// ノートの字数の上限（利用者の設定の項目）: 行を足す・直す・移すとき、書いたあとのノートの字数がこれを超えれば断る（消すことと、超えたノートから移すことは断らない）
+import { z } from "zod"
+import { kit } from "./kit"
+import type { NoteKind } from "./note"
+
+const LIMIT = z.number().int().min(200).max(50_000)
+// 区分ごとの既定の上限
+const DEFAULT_LIMITS: Readonly<Record<NoteKind, number>> = { workroom: 3000, operations: 2000 }
+
+export const WORKROOM_NOTE_LIMIT = kit.defineSetting({
+  id: "workroom-note-limit",
+  title: "Workroom note limit (characters)",
+  schema: LIMIT,
+  default: DEFAULT_LIMITS.workroom,
+})
+
+export const OPERATIONS_NOTE_LIMIT = kit.defineSetting({
+  id: "operations-note-limit",
+  title: "Operations note limit (characters)",
+  schema: LIMIT,
+  default: DEFAULT_LIMITS.operations,
+})
+
+// 区分ごとの上限の項目
+export const LIMIT_SETTINGS: Readonly<Record<NoteKind, string>> = {
+  workroom: WORKROOM_NOTE_LIMIT.id,
+  operations: OPERATIONS_NOTE_LIMIT.id,
+}
+
+// 区分 kind の上限（読んだ値 value が形に合わなければ既定）
+export function limitOf(kind: NoteKind, value: unknown): number {
+  const parsed = LIMIT.safeParse(value)
+  return parsed.success ? parsed.data : DEFAULT_LIMITS[kind]
+}

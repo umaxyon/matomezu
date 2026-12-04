@@ -13,12 +13,15 @@ export interface AiDrawn {
   items: ReadonlyMap<string, unknown>
 }
 
+// 描く物を答えるときに渡すページ: ページの id とタイプと、タイプが足したフィールド（ページの JSON のまま）
+export type AiDrawnPage = Readonly<Record<string, unknown>> & { id: string; type: string }
+
 // ページのタイプの定義に書く物: AI 向けの説明（英語。drawn の形と、目次と item の引き方。actions のページのタイプの行に出す）と、
-// バックヤードのエントリ entry で読むレコードの種類と、読み口 read で答える描く物
+// バックヤードのエントリ entry のページ page で読むレコードの種類と、読み口 read で答える描く物
 export interface AiDrawnDef {
   aiDescription: string
-  readsOf(catalog: CoreCatalog, entry: BackyardEntry): readonly string[]
-  drawnOf(catalog: CoreCatalog, entry: BackyardEntry, read: RecordReader): AiDrawn
+  readsOf(catalog: CoreCatalog, entry: BackyardEntry, page: AiDrawnPage): readonly string[]
+  drawnOf(catalog: CoreCatalog, entry: BackyardEntry, read: RecordReader, page: AiDrawnPage): AiDrawn
 }
 
 declare module "../../../core/catalog" {
@@ -40,12 +43,12 @@ export function aiDrawnOfPage(
   source: RecordSource,
   folders: Folders,
   book: string,
-  page: { type: string },
+  page: AiDrawnPage,
 ): AiDrawn | typeof NO_AI_DRAWN {
   const def = catalog.pageTypes.get(page.type)?.aiDrawn
   const entry = def ? backyardEntryOf(folders, book) : undefined
   if (!def || !entry) return NO_AI_DRAWN
-  return def.drawnOf(catalog, entry, readerOf(catalog, source, def.readsOf(catalog, entry)))
+  return def.drawnOf(catalog, entry, readerOf(catalog, source, def.readsOf(catalog, entry, page)), page)
 }
 
 // aiDrawn を書いたタイプは、drawn という名前のフィールドを持たない（ページの JSON の drawn と重なるため）
