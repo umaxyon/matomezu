@@ -32,8 +32,8 @@ export const PAGE_DIALOG_VIEWS = {
   [PAGE_SETTINGS_DIALOG.id]: PageSettingsDialog,
 }
 
-export { FileIcon } from "./FileIcon"
 export { PageProblemsView, usePageProblems } from "./PageProblems"
 export { PageSettingsDialogView, type PageSettingsDialogViewProps } from "./PageSettingsDialogView"
 export { type PaperValue, usePaperControls } from "./PaperControls"
+export { pageTypeIconOf } from "./page-type-icon"
 export { NO_LINEUP, useNewPage } from "./useNewPage"

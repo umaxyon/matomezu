@@ -415,6 +415,11 @@ test("説明のページ（detail）は、同じワーカーブックのペー�
   })
   const update = (detail: unknown) =>
     act(ai, "@matomezu/base:page-update", { fields: { detail } }, { page: asked.pages[0] })
+  expect(update(made.page).ok).toBe(true)
+  const other = act(ai, "@matomezu/base:worker-page-add", { type: "@matomezu/markdown:markdown", title: "別の前提" })
+  const otherPage = (other.result as { page: string }).page
+  expect(update(otherPage).ok).toBe(true)
+  expect(detailOf(page())).toBe(otherPage)
   expect(update(null).ok).toBe(true)
   expect(detailOf(page())).toBeUndefined()
 })
