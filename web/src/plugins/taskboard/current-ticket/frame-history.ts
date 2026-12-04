@@ -12,6 +12,6 @@ export function workroomTimeline(
   hasTicket: (ticket: string) => boolean,
 ): TimelineEntry[] {
   const rows = newestFirst(lines.filter(l => hasTicket(l.ticket) && rowWorkrooms(l).includes(workroom)))
-  const asked = bubbles.filter(b => b.ticket !== undefined && hasTicket(b.ticket))
+  const asked = bubbles.filter(b => hasTicket(b.ticket))
   return timelineOf(rows, asked).slice(0, FRAME_LIMIT)
 }

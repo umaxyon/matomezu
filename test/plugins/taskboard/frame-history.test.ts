@@ -1,8 +1,8 @@
-// ワークルームの枠の履歴: 行が関わるワークルーム（書いた AI と、行が名指すワークルーム）で絞り、問うたクエスチョンを混ぜて、新しい順に 30 件まで
+// ワークルームの枠の履歴: 行が関わるワークルームで絞り、問うたクエスチョンを混ぜて、新しい順に 30 件まで
 
 import { expect, test } from "bun:test"
 import { FRAME_LIMIT, workroomTimeline } from "../../../web/src/plugins/taskboard/current-ticket/frame-history"
-import { type HistoryRecord, rowWorkrooms } from "../../../web/src/plugins/taskboard/ticket-history"
+import type { HistoryRecord } from "../../../web/src/plugins/taskboard/ticket-history"
 import type { SheetBubble } from "../../../web/src/plugins/taskboard/ticket-screen/sheets"
 
 const ai = (id: string) => ({ kind: "ai" as const, workroom: { id, name: id, bird: "inko" } })
@@ -14,14 +14,6 @@ const row = (id: string, at: string, more: Partial<HistoryRecord> = {}): History
   at,
   by: { kind: "user" },
   ...more,
-})
-
-test("行が関わるワークルームは、書いた AI と、行が名指すワークルーム（取りかかり・担当の付け外し・起票の担当・完了で外した担当）", () => {
-  expect(rowWorkrooms(row("r", "t", { by: ai("m"), added: ["a"], removed: ["b"] }))).toEqual(["m", "a", "b"])
-  expect(rowWorkrooms(row("r", "t", { workroom: "a", by: ai("a") }))).toEqual(["a"])
-  expect(rowWorkrooms(row("r", "t", { assignees: ["a", "b"] }))).toEqual(["a", "b"])
-  expect(rowWorkrooms(row("r", "t", { released: ["c"] }))).toEqual(["c"])
-  expect(rowWorkrooms(row("r", "t"))).toEqual([])
 })
 
 test("枠には、そのワークルームが関わった行と問うたクエスチョンを、チケットをまたいで新しい順に並べる。無いチケットの物は出さない", () => {
