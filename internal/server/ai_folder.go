@@ -228,11 +228,23 @@ func (h *Hub) myWorkdeskFolderHeld(room string) *AIFolder {
 		out.Path = append(out.Path, step)
 	}
 	out.Path = append(out.Path, folderStep{ID: myWorkdeskFolder, Title: name})
-	if b, ok := h.folders[d.Book]; ok && b.isBook() && !h.outOfSight(d.Book) && !h.bookWarnings[d.Book].Unreadable {
-		title, _, _ := rowHead(b.body)
-		out.Lineup = append(out.Lineup, folderEntry{Kind: storage.KindBook, ID: d.Book, Title: title})
+	// ワーカーブックが上、作業中ならワークルーム自身のブックがその下
+	for _, id := range []string{d.Book, d.Own} {
+		if e, ok := h.deskBookHeld(id); ok {
+			out.Lineup = append(out.Lineup, e)
+		}
 	}
 	return out
+}
+
+// deskBookHeld は、作業机に出すブック id の行（無い・ブックでない・AI に見せない物なら ok が false。h.mu を持って呼ぶ）
+func (h *Hub) deskBookHeld(id string) (folderEntry, bool) {
+	b, ok := h.folders[id]
+	if !ok || !b.isBook() || h.outOfSight(id) || h.bookWarnings[id].Unreadable {
+		return folderEntry{}, false
+	}
+	title, _, _ := rowHead(b.body)
+	return folderEntry{Kind: storage.KindBook, ID: id, Title: title}, true
 }
 
 // MyWorkerBook は、参加者 participant のワークルームのワーカーブックの id と名前（ワークルームに入っていないか、まだ無い・AI に見せない物なら空）
@@ -243,11 +255,15 @@ func (h *Hub) MyWorkerBook(participant string) (id, title string) {
 	if room == "" {
 		return "", ""
 	}
-	d := h.myWorkdeskFolderHeld(room)
-	if d == nil || len(d.Lineup) == 0 {
+	d, ok := h.myWorkdeskHeld(room)
+	if !ok {
 		return "", ""
 	}
-	return d.Lineup[0].ID, d.Lineup[0].Title
+	e, ok := h.deskBookHeld(d.Book)
+	if !ok {
+		return "", ""
+	}
+	return e.ID, e.Title
 }
 
 // myWorkdeskHeld は、ワークルーム room の作業机（engine.MyWorkdesk。base が決める）。エンジンが答えなければ ok が false（h.mu を持って呼ぶ）

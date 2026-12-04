@@ -222,6 +222,7 @@ import {
   PAGE_SETTINGS,
   PAGE_SETTINGS_DIALOG,
   PAGE_SETTINGS_OF,
+  PAGE_STAYS,
   PAGE_UPDATE,
   REFERENCE_ADD,
   REFERENCE_DELETE,
@@ -317,9 +318,11 @@ import {
   type SEARCH_PICK_STATE,
   type SEARCH_PREVIOUS,
   type SEARCH_REPLACE_ALL,
+  SEARCH_REPLACE_CHECK,
   type SEARCH_REPLACE_ONE,
   type SEARCH_STATE,
   SEARCH_STATES,
+  TEXT_REPLACE,
 } from "./search"
 import {
   AVATAR,
@@ -447,6 +450,7 @@ export {
   AI_WRITTEN,
   type AiDrawn,
   type AiDrawnDef,
+  type AiDrawnPage,
   addPageIn,
   aiDrawnOfPage,
   CANNOT_WRITE,
@@ -473,6 +477,7 @@ export {
   handoffDueIn,
   isAdminActor,
   isChosenAdminWorkroomIn,
+  isWorkroomPage,
   JOINED_MESSAGE,
   leftTitleIn,
   myWorkdeskIn,
@@ -488,9 +493,11 @@ export {
   READS_ADMIN,
   READS_WORKROOM_KEYS,
   type WorkerBookEdit,
+  type WorkroomPage,
   type WorkroomRow,
   type WorkroomState,
   withWorkerBook,
+  withWorkroomBook,
   workerBookReadsOf,
   workroomActivitiesFrom,
   workTitleIn,
@@ -591,7 +598,8 @@ export {
   scrapUsersOf,
   wholeScrapOf,
 } from "./scrap"
-export type { SearchableDef } from "./search"
+export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
+export { type ItemSearchDef, innerOfPiece, itemsSearch, ownedPiece, ownerOfPiece, type PropsChange } from "./search"
 export { NO_AVATAR } from "./settings"
 export type { Font, Weight } from "./text"
 export {
@@ -668,6 +676,7 @@ export const BASE = defineBuiltin(
     actions: [
       PAGE_ADD,
       PAGE_UPDATE,
+      TEXT_REPLACE,
       PAGE_MOVE,
       PAGE_DUPLICATE,
       BINDER_UPDATE,
@@ -793,6 +802,7 @@ export const BASE = defineBuiltin(
       QUESTION_BY_AI,
       AI_WRITTEN,
       RECIPIENT_PRESENT,
+      PAGE_STAYS,
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
@@ -823,6 +833,7 @@ export const BASE = defineBuiltin(
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
       AI_DRAWN_CHECK,
+      SEARCH_REPLACE_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
@@ -1062,6 +1073,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-add": typeof PAGE_ADD
     "@matomezu/base:book-update": typeof BOOK_UPDATE
     "@matomezu/base:page-update": typeof PAGE_UPDATE
+    "@matomezu/base:text-replace": typeof TEXT_REPLACE
     "@matomezu/base:page-move": typeof PAGE_MOVE
     "@matomezu/base:page-duplicate": typeof PAGE_DUPLICATE
     "@matomezu/base:binder-update": typeof BINDER_UPDATE
@@ -1144,6 +1156,7 @@ declare module "../../core/catalog" {
   interface PermissionTable {
     "@matomezu/base:lock": typeof LOCK
     "@matomezu/base:worker-book": typeof WORKER_BOOK
+    "@matomezu/base:page-stays": typeof PAGE_STAYS
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI

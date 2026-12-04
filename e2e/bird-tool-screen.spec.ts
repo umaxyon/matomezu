@@ -80,6 +80,32 @@ test("プロジェクトボードで鳥ツールにしてチケットカード�
   await expect(noteText(noteStand(page))).toHaveValue("ここを見て")
 })
 
+test("郵便箱に替えるとチケットカードの伝言の吹き出しは消え、プロジェクトに戻ると、滑り込み終えたカードのそばに出る（開いたスタンドと同じ高さ）", async ({
+  page,
+}) => {
+  const { board, card } = await boardWithTicket(page)
+  const box = await boardEntered(board)
+  await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
+  await card.click()
+  await noteText(tellStand(page)).fill("戻っても同じ所")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toBeVisible()
+  // 郵便箱の画面の間は、後ろに描いたままのボードのカードの吹き出しを出さない
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  await expect(bubble).toHaveCount(0)
+  // 戻ると、滑り込みの途中の位置に残らず、カードの右の、開いたスタンドと同じ高さに出る
+  await page.getByLabel("プロジェクト", { exact: true }).click()
+  await expect(bubble).toBeVisible()
+  await bubble.click()
+  await expect(noteStand(page)).toBeVisible()
+  const opened = (await noteStand(page).boundingBox())!
+  const stand = page.locator("[data-stand]", { has: bubble })
+  await expect.poll(async () => Math.abs((await stand.boundingBox())!.y - opened.y)).toBeLessThan(1)
+})
+
 test("鳥ツールの間も、チケットカードで Enter はチケットを開き、Space は伝言のスタンドを出す", async ({ page }) => {
   const { board, card } = await boardWithTicket(page)
   const box = await boardEntered(board) // 入る間に測ると、ボードの外を押す

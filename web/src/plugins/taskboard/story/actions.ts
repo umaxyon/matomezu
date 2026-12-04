@@ -7,9 +7,10 @@ import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { projectOf } from "../project/actions"
 import { DUE, POS, STORY, STORY_NAME_MAX, STORY_NUMBER_MAX, type Story, storyLabel } from "./story"
-import { type Cell, cellKey, firstFreeCell } from "./story-map"
+import { arrowShape, blockedArrows, type Cell, cellKey, firstFreeCell } from "./story-map"
 
 const NO_DUE = "none" // 期限を外すときの、story-update の due の値
+const ARROW_BLOCKED = "a card is in the way of the arrow: move the cards so that the arrow can run across and down"
 const CELL_TAKEN = "another story of the project is in that cell of the story map: choose an empty cell"
 
 // 読んだストーリーの索引キー（ctx.keys）から、プロジェクト project のストーリー（except のほか）が使っている目
@@ -26,14 +27,40 @@ function takenCells(
 }
 const taken = (cells: readonly Cell[], c: Cell) => cells.some(t => cellKey(t) === cellKey(c))
 
+// 読んだストーリー（ctx.records）のうち、プロジェクト project の物
+const storiesOf = (records: Readonly<Record<string, unknown>> | undefined, project: string): Story[] =>
+  Object.values(records ?? {}).filter((s): s is Story => (s as Story).project === project)
+
+// カードの置き場が変わったあとの stories で、カードに塞がれた矢印を外す。返すのは宛先のストーリー self（外したあと）と、直すほかのストーリー
+function unblocked(
+  stories: readonly Story[],
+  self: Story,
+  now: string,
+): { self: Story; others: { id: string; record: Story }[] } {
+  const blocked = blockedArrows(stories)
+  const cut = (s: Story): Story | undefined => {
+    const gone = blocked.filter(b => b.from === s.id).map(b => b.to)
+    return gone.length === 0 ? undefined : { ...s, links: s.links.filter(l => !gone.includes(l)), updatedAt: now }
+  }
+  return {
+    self: cut(self) ?? self,
+    others: stories.flatMap(s => {
+      if (s.id === self.id) return []
+      const next = cut(s)
+      return next ? [{ id: s.id, record: next }] : []
+    }),
+  }
+}
+
 export const STORY_ADD = kit.defineAction({
   id: "story-add",
   title: "add story",
-  aiDescription: `Add a story to the project (its id). name is up to ${STORY_NAME_MAX} characters, body is markdown (its aim and when it is done), due is the date it is due (YYYY-MM-DD; left out: none). pos is its card's cell on the story map (left out: the first empty cell from the top left, row by row; refused when another story of the project is in it). A project has at most ${STORY_NUMBER_MAX} stories, counted with the removed ones (numbers are never reused). Refused when the project is closed. Returns the story's id and number, and the number with the story prefix of the project as label (such as S01).`,
+  aiDescription: `Add a story to the project (its id). name is up to ${STORY_NAME_MAX} characters, body is markdown (its aim and when it is done), due is the date it is due (YYYY-MM-DD; left out: none). pos is its card's cell on the story map (left out: the first empty cell from the top left, row by row; refused when another story of the project is in it). Arrows of other stories that the card now stands in the way of are taken off (an arrow never runs over a card). A project has at most ${STORY_NUMBER_MAX} stories, counted with the removed ones (numbers are never reused). Refused when the project is closed. Returns the story's id and number, and the number with the story prefix of the project as label (such as S01).`,
   target: STORY.id,
   reads: (args, actor) => [
     { subject: PROJECT.id, id: args.project },
-    { subject: STORY.id, where: [{ key: "project", eq: args.project }], keysOnly: true },
+    // 置いたカードに塞がれる矢印を外すので、プロジェクトのストーリーを全部読む
+    { subject: STORY.id, where: [{ key: "project", eq: args.project }] },
     ...readsBy(actor),
   ],
   args: zod.strictObject({
@@ -51,7 +78,8 @@ export const STORY_ADD = kit.defineAction({
     const number = ctx.number(project.id)
     if (number > STORY_NUMBER_MAX)
       return { declined: `the project has had ${STORY_NUMBER_MAX} stories already: no story can be added to it` }
-    const cells = takenCells(ctx.keys?.[STORY.id], project.id)
+    const stories = storiesOf(ctx.records?.[STORY.id], project.id)
+    const cells = stories.map(s => s.pos)
     if (args.pos !== undefined && taken(cells, args.pos)) return { declined: CELL_TAKEN }
     const pos = args.pos ?? firstFreeCell(cells)
     if (pos === undefined) return { declined: "the story map of the project has no empty cell" }
@@ -71,9 +99,11 @@ export const STORY_ADD = kit.defineAction({
       createdBy,
       updatedAt: ctx.now,
     }
+    const { others } = unblocked([...stories, story], story, ctx.now)
     return {
       next: story,
       result: { story: story.id, number, label: storyLabel(project.storyPrefix, number) },
+      others,
     }
   },
 })
@@ -82,10 +112,10 @@ export const STORY_UPDATE = kit.defineAction({
   id: "story-update",
   title: "update story",
   aiDescription:
-    "Change the name, the body, the due date (due: YYYY-MM-DD, or none to take it off) or the cell of its card on the story map (pos; refused when another story of the project is in it) of the story named by on.record. The project and the number of a story do not change. The time of the last change moves only when something changed.",
+    "Change the name, the body, the due date (due: YYYY-MM-DD, or none to take it off) or the cell of its card on the story map (pos; refused when another story of the project is in it; the arrows, its own and other stories', that can no longer be drawn without running over a card are taken off) of the story named by on.record. The project and the number of a story do not change. The time of the last change moves only when something changed.",
   target: STORY.id,
-  // 位置を変えるときだけ、ほかのストーリーの目を読む（プロジェクトは宛先のストーリーで決まるので、全部の索引キーを読んで絞る）
-  reads: args => (args.pos === undefined ? [] : [{ subject: STORY.id, where: [], keysOnly: true }]),
+  // 位置を変えるときだけ、ほかのストーリーを読む（塞がれた矢印を外す。プロジェクトは宛先のストーリーで決まるので、全部を読んで絞る）
+  reads: args => (args.pos === undefined ? [] : [{ subject: STORY.id, where: [] }]),
   args: zod.strictObject({
     name: zod.string().trim().min(1).max(STORY_NAME_MAX).optional(),
     body: zod.string().optional(),
@@ -94,7 +124,15 @@ export const STORY_UPDATE = kit.defineAction({
   }),
   run: (now, args, ctx) => {
     if (now === "none") return null
-    if (args.pos !== undefined && taken(takenCells(ctx.keys?.[STORY.id], now.project, now.id), args.pos))
+    const others =
+      args.pos === undefined ? [] : storiesOf(ctx.records?.[STORY.id], now.project).filter(s => s.id !== now.id)
+    if (
+      args.pos !== undefined &&
+      taken(
+        others.map(s => s.pos),
+        args.pos,
+      )
+    )
       return { declined: CELL_TAKEN }
     const { due: _was, ...kept } = now
     const due = args.due === undefined ? now.due : args.due === NO_DUE ? undefined : args.due
@@ -106,7 +144,10 @@ export const STORY_UPDATE = kit.defineAction({
       ...(args.pos === undefined ? {} : { pos: args.pos }),
     }
     const changed = JSON.stringify(next) !== JSON.stringify(now)
-    return { next: changed ? { ...next, updatedAt: ctx.now } : now, result: {} }
+    const written = changed ? { ...next, updatedAt: ctx.now } : now
+    if (args.pos === undefined || !changed) return { next: written, result: {} }
+    const after = unblocked([...others, written], written, ctx.now)
+    return { next: after.self, result: {}, others: after.others }
   },
 })
 
@@ -167,15 +208,22 @@ export const STORY_LINK = kit.defineAction({
   id: "story-link",
   title: "link story",
   aiDescription:
-    "Draw an arrow on the story map from the story named by on.record to the story target (another story of the same project). An arrow only shows an order or a relation: it stops nothing. Two stories have at most one arrow each way.",
+    "Draw an arrow on the story map from the story named by on.record to the story target (another story of the same project). An arrow only shows an order or a relation: it stops nothing. Two stories have at most one arrow each way. An arrow runs only across and down (in a straight line, bent once between two neighbouring columns, or in an L) and never over a card: refused when another card is in the way (move the cards first).",
   target: STORY.id,
-  reads: args => [{ subject: STORY.id, id: args.target }],
+  // 間を塞ぐカードを見るので、ほかのストーリーの目も読む（プロジェクトは宛先のストーリーで決まるので、全部の索引キーを読んで絞る）
+  reads: args => [
+    { subject: STORY.id, id: args.target },
+    { subject: STORY.id, where: [], keysOnly: true },
+  ],
   args: zod.strictObject({ target: zod.string().min(1) }),
   run: (now, args, ctx) => {
     if (now === "none") return null
     if (args.target === now.id) return { declined: "an arrow cannot point to its own story" }
-    if (!targetOf(now, args.target, ctx)) return { declined: "target is not a story of the same project" }
+    const target = targetOf(now, args.target, ctx)
+    if (!target) return { declined: "target is not a story of the same project" }
     if (now.links.includes(args.target)) return null
+    if (arrowShape(now.pos, target.pos, takenCells(ctx.keys?.[STORY.id], now.project)) === undefined)
+      return { declined: ARROW_BLOCKED }
     return { next: { ...now, links: [...now.links, args.target], updatedAt: ctx.now }, result: {} }
   },
 })

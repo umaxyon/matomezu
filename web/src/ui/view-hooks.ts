@@ -51,7 +51,8 @@ import {
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../store/commands/def"
 import { NO_DIALOG_PREVIEW } from "../store/dialogs"
 import { worldOf } from "../store/world"
-import { useStageAt } from "./at-hooks"
+import { stageViewIn, useStageAt } from "./at-hooks"
+import { useSettledPick } from "./pick-store"
 import type { UiCatalog } from "./plugin"
 import { bookOf, openedOf, outsideBinderOf, pageOf, useAt, useScope, useStageId } from "./scope"
 import {
@@ -246,6 +247,24 @@ export function useAllowedOnRecords<Id extends ActionId>(
 // 向け先のステージ（読むだけ。向け先がステージでなければ NO_STAGE。ステージの外で見るだけに描くページの中でも NO_STAGE）。紙をずらしただけでは描き直さない
 export function useStage(): StageView | typeof NO_STAGE {
   return useStageAt(useStageId())
+}
+
+// 向け先のステージ（StageView。向け先がステージでなければ NO_STAGE）から pick で選んだ分。選んだ分が値で前と同じなら描き直さない
+// （紙に置いた形のビューが、自分の形を選んでいるかなど、要る分だけを読む）
+export function useStagePick<T>(pick: (at: StageView | typeof NO_STAGE) => T): T {
+  const stage = useStageId()
+  const catalog = useCatalog().core
+  const actor = useActor()
+  return useMatomezuState(useSettledPick(s => pick(stageViewIn(catalog, s, stage, actor))))
+}
+
+// 向け先のステージ（StageView。向け先がステージでなければ NO_STAGE）を読む関数（描き直さない。押したときの選択を読むときなど、イベントの中で読む）
+export function useReadStageView(): () => StageView | typeof NO_STAGE {
+  const stage = useStageId()
+  const catalog = useCatalog().core
+  const actor = useActor()
+  const read = useReadState()
+  return useCallback(() => stageViewIn(catalog, read(), stage, actor), [catalog, read, stage, actor])
 }
 
 // ステージ stage が開いている物の中身を、窓が全部持っているか（何も開いていない・無いステージなら持っているとする）。持つまで、ステージは中身を描かない

@@ -1,7 +1,7 @@
 // リストの行のアクション: 行を足す・変える・消す・チェックする・高さ（本文を見せる行数）を書き換える・動かす（並べ替えと、同じページの別のリストへ）。行の中身の形は RowPropsSchema（書かなかった項目は既定）
 
 import { z } from "zod"
-import { nextItemId, textNew, textPatch } from "../../base"
+import { innerOfPiece, nextItemId, ownerOfPiece, textNew, textPatch } from "../../base"
 import { kit } from "./kit"
 import { ROW_ITEM, type RowProps, RowPropsSchema } from "./list"
 import { findList, rowsOf, withList, withRowLines } from "./rows"
@@ -54,6 +54,13 @@ export const ROW_UPDATE = kit.defineAction({
     props: RowPatchSchema,
   }),
   permissionScope: { item: "list" },
+  // 検索の置換は、当たりの行（検索単位の名前は「行の id/caption か body」）のその項目を替える（base の検索）
+  searchReplace: (list, { piece, after }) => {
+    const field = innerOfPiece(piece)
+    return field === "caption" || field === "body"
+      ? { list: list.id, row: ownerOfPiece(piece), props: { [field]: after } }
+      : "none"
+  },
   run: (page, args) => {
     const list = findList(page, args.list)
     const now = list && rowsOf(list).find(r => r.id === args.row)
