@@ -36,7 +36,7 @@ import { cornersByAnchor, type CornerEntry as Entry, type PlacedCorner as Placed
 type CornerEntry = Entry<ReactNode>
 type PlacedCorner = Placed<ReactNode>
 
-// コーナーステータスのスロットの名前（base の ui.tsx で、core/catalog.ts の表に書き足す）。置いたウィジェットは、まとめた絵に重ねる絵を描く（20px 四方に収める）
+// コーナーステータスのスロットの名前（base の ui で、core/catalog.ts の表に書き足す）。置いたウィジェットは、まとめた絵に重ねる絵を描く（20px 四方に収める）
 export const CORNER_STATUSES = kit.name("corner-statuses")
 export type CornerStatusProps = Record<string, never>
 

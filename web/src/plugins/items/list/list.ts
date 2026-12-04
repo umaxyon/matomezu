@@ -178,5 +178,5 @@ export const ROW_EDIT_DIALOG = kit.defineDialogWith<{ page: string; list: string
   id: "row-edit",
   edits: a => [a.row],
 })
-// 行の右クリックのメニュー（ui.tsx で core/catalog.ts に書き足す）
+// 行の右クリックのメニュー（ui で core/catalog.ts に書き足す）
 export const ROW_CONTEXT = kit.name("row-context")
