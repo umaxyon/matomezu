@@ -1,7 +1,10 @@
 // 原文の中を探す（base/search/find.ts・search.ts）: 当たり・置き換え・次と前・数・今の当たりの選び直し
 import { expect, test } from "bun:test"
+import { USER } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
-import { findAll, replaceAll, replaceOne, type SearchQuery } from "../../../web/src/plugins/base/search/find"
+import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
+import { performById } from "../../../web/src/core/perform"
+import { findAll, replaceOne, type SearchQuery } from "../../../web/src/plugins/base/search/find"
 import {
   changedSearch,
   replaceChanges,
@@ -11,7 +14,7 @@ import {
 } from "../../../web/src/plugins/base/search/search"
 import type { SearchOpen } from "../../../web/src/plugins/base/search/state"
 import { MARKDOWN, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG, sequence } from "../../support"
 
 const q = (text: string, opts: Partial<SearchQuery> = {}): SearchQuery => ({
   text,
@@ -55,11 +58,30 @@ test("1 つ置換は、同じ字が何か所あってもその当たりだけを
 })
 
 test("全部置換は当たりを全部替える（正規表現の $1 も）", () => {
-  expect(replaceAll("Cat cat CAT", q("cat"), "dog")).toBe("dog dog dog")
-  expect(replaceAll("a1 b2", q("(\\w)(\\d)", { regex: true }), "$2$1")).toBe("1a 2b")
-  expect(replaceAll("abc", q("(", { regex: true }), "x")).toBe("abc")
+  const ctx = {
+    catalog: CORE_CATALOG,
+    controlCenter: NO_CONTROL_CENTER,
+    lang: "en" as const,
+    newId: sequence(),
+    now: "2026-01-01T00:00:00.000Z",
+    today: "2026-01-01",
+    actor: USER,
+  }
+  const after = (text: string, find: string, replacement: string, regex = false) => {
+    const book = testBook("b", "b", [testPage(MARKDOWN, "m", { title: "m", orientation: "portrait", text })])
+    const done = performById(
+      { book, page: "m" },
+      "@matomezu/base:text-replace",
+      { find, replacement, regex },
+      ctx as never,
+    )
+    return done.ok ? (pagesOf(done.next as never)[0] as unknown as { text: string }).text : text
+  }
+  expect(after("Cat cat CAT", "cat", "dog")).toBe("dog dog dog")
+  expect(after("a1 b2", "(\\w)(\\d)", "$2$1", true)).toBe("1a 2b")
+  expect(after("abc", "(", "x", true)).toBe("abc")
   // 先読みは元の原文を見る（替えたあとの字を見ない）
-  expect(replaceAll("aaa", q("a(?=a)", { regex: true }), "b")).toBe("bba")
+  expect(after("aaa", "a(?=a)", "b", true)).toBe("bba")
 })
 
 const page = (id: string, text: string) => testPage(MARKDOWN, id, { title: id, orientation: "portrait", text })
