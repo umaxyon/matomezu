@@ -43,16 +43,20 @@ interface Linking {
   link: ReturnType<typeof useLinkDrag>
   portsOf(id: string): readonly Side[]
 }
-// 〇が読む、最後に描いたラインビューの Linking（描く前は null）。〇は自分の形の分（portsLook）が変わったときだけ描き直し、押した・動かしたときは最後の Linking で受ける
-const LinkingContext = createContext<PickStore<Linking | null> | null>(null)
+// まだ描いていないラインビューの Linking・〇を出さない形の〇の出し方
+const NOT_DRAWN: unique symbol = Symbol("not drawn")
+const NO_PORTS: unique symbol = Symbol("no ports")
+// 〇が読む、最後に描いたラインビューの Linking（描く前は NOT_DRAWN）。〇は自分の形の分（portsLook）が変わったときだけ描き直し、押した・動かしたときは最後の Linking で受ける
+// ラインビューの外の〇は、まだ描いていない Linking を読む（何も出さない）
+const LinkingContext = createContext(new PickStore<Linking | typeof NOT_DRAWN>(NOT_DRAWN))
 const NO_SELECTION: readonly string[] = []
 const NONE_RELEASED: ReadonlySet<string> = new Set()
 
-// 形 id の〇の出し方（出す辺・内側へ寄せる量・引いているか）。〇を出さないなら null（引いているかが変わっても描き直さない）
-function portsLook(linking: Linking | null, id: string) {
-  if (!linking) return null
+// 形 id の〇の出し方（出す辺・内側へ寄せる量・引いているか）。〇を出さないなら NO_PORTS（引いているかが変わっても描き直さない）
+function portsLook(linking: Linking | typeof NOT_DRAWN, id: string) {
+  if (linking === NOT_DRAWN) return NO_PORTS
   const sides = linking.portsOf(id)
-  if (sides.length === 0) return null
+  if (sides.length === 0) return NO_PORTS
   const area = linking.areas.get(id)
   const shape = linking.scene.rects.get(id)
   const inset = area && shape ? { x: area.x - shape.x, y: area.y - shape.y } : { x: 0, y: 0 }
@@ -141,7 +145,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   const zoom = scene.zoom
 
   // 描き終えたら、〇に最後の Linking を知らせる（自分の形の分が変わった〇だけが描き直す）
-  const [store] = useState(() => new PickStore<Linking | null>(null))
+  const [store] = useState(() => new PickStore<Linking | typeof NOT_DRAWN>(NOT_DRAWN))
   useLayoutEffect(() => {
     store.publish({ scene, areas: rects, link: linkDrag, portsOf })
   })
@@ -209,9 +213,9 @@ export function useReleasedOnce(released: ReadonlySet<string>): ReadonlySet<stri
 
 // 形 1 つの上の、線を引く〇
 export function PortOverlay({ id }: { id: string }) {
-  const store = useContext(LinkingContext) ?? NO_LINKING
+  const store = useContext(LinkingContext)
   const look = usePick(store, linking => portsLook(linking, id))
-  if (!look) return null
+  if (look === NO_PORTS) return null
   // 押す・動かす・離すは、そのときの最後の Linking で受ける（〇を出しているなら、もう描いている）
   const now = () => store.latest as Linking
   return (
@@ -230,6 +234,3 @@ export function PortOverlay({ id }: { id: string }) {
     />
   )
 }
-
-// ラインビューの外の〇（何も出さない）
-const NO_LINKING = new PickStore<Linking | null>(null)

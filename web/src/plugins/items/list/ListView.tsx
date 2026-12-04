@@ -25,7 +25,7 @@ import {
   useContextMenu,
   useCoreCatalog,
   useMessages,
-  useReadStage,
+  useReadStageView,
   useStagePick,
 } from "../../../plugin-api/ui"
 import { DRAG_START, resolveTokens, toPaperDelta } from "../../base"
@@ -170,9 +170,9 @@ export function ListView({
   const picked = useStagePick(at => ({
     own: at === NO_STAGE ? [] : at.selection.filter(s => rows.some(r => r.id === s)),
     pans: at !== NO_STAGE && at.pans,
-    zoom: at === NO_STAGE ? null : at.zoom,
+    zoom: at === NO_STAGE ? NO_STAGE : at.zoom,
   }))
-  const readStage = useReadStage()
+  const readStage = useReadStageView()
   const selection = picked.own
   // 紙をずらす道具（ハンドなど）の間は、行を運ぶことも行の高さを変えることも、ダブルクリックで行の編集を開くこともしない（つまみも出さない）
   const pans = picked.pans
@@ -183,7 +183,7 @@ export function ListView({
   const heightOf = (row: string, height: number) => {
     const st = stretch.current
     const paperZoom = picked.zoom
-    if (!st || st.row !== row || paperZoom === null) return height
+    if (!st || st.row !== row || typeof paperZoom !== "number") return height
     return rowHeight(linesFor(st.height + toPaperDelta({ zoom: paperZoom }, { x: 0, y: moved }).y))
   }
   const grip = (row: string, height: number) => ({

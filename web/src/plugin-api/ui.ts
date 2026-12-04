@@ -89,7 +89,7 @@ export {
   usePage,
   usePageById,
   usePerform,
-  useReadStage,
+  useReadStageView,
   useSettings,
   useShownBook,
   useShownPage,
