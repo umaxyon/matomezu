@@ -433,7 +433,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           late={
             waiting.late
               ? {
-                  message: t("It is taking longer than usual. Close this and check the plugin row"),
+                  lines: [t("It is taking longer than usual"), t("Close this and check the plugin row")],
                   action: t("Close the wait"),
                   onAction: () => setWaiting(null),
                 }

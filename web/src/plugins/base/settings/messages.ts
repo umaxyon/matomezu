@@ -95,10 +95,12 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Disabling {plugin}…": { en: "Disabling {plugin}…", ja: "{plugin} を無効にしています…" },
   "Uninstalling {plugin}…": { en: "Uninstalling {plugin}…", ja: "{plugin} をアンインストールしています…" },
   "The screen reloads when it is done": { en: "The screen reloads when it is done", ja: "終わると画面を読み直します" },
-  "It is taking longer than usual. Close this and check the plugin row": {
-    en: "It is taking longer than usual. Close this and check the plugin row",
-    ja: "いつもより時間がかかっています。閉じて、プラグインの行を確かめてください",
+  "It is taking longer than usual": { en: "It is taking longer than usual", ja: "いつもより時間がかかっています" },
+  "Close this and check the plugin row": {
+    en: "Close this and check the plugin row",
+    ja: "閉じて、プラグインの行を確かめてください",
   },
+
   "Close the wait": { en: "Close", ja: "閉じる" },
   "Do not enable": { en: "Cancel", ja: "やめる" },
   "Could not check what will move": { en: "Could not check what will move", ja: "移る物を確かめられませんでした" },

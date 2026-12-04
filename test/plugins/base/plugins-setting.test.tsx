@@ -91,11 +91,8 @@ test("変えてから長く画面が読み直されなければ、待つモー�
     act(() => jest.advanceTimersByTime(19_000))
     expect(within(wait() as HTMLElement).queryByRole("button", { hidden: true })).toBeNull()
     act(() => jest.advanceTimersByTime(1_000))
-    expect(
-      within(wait() as HTMLElement).getByText(
-        "いつもより時間がかかっています。閉じて、プラグインの行を確かめてください",
-      ),
-    ).toBeTruthy()
+    expect(within(wait() as HTMLElement).getByText("いつもより時間がかかっています")).toBeTruthy()
+    expect(within(wait() as HTMLElement).getByText("閉じて、プラグインの行を確かめてください")).toBeTruthy()
     fireEvent.click(within(wait() as HTMLElement).getByRole("button", { name: "閉じる", hidden: true }))
     expect(wait()).toBeNull()
   } finally {
