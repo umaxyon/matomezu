@@ -688,7 +688,7 @@ func TestTalkAndExpiryReachTheNotesOfARecord(t *testing.T) {
 	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
 		t.Fatalf("add = %+v, %v", done, err)
 	}
-	note := json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["t1"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","readAt":"2026-11-05T00:01:00.000Z"}}]`)
+	note := json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["t1"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","removeOnRead":false,"readAt":"2026-11-05T00:01:00.000Z"}}]`)
 	key := storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}
 	if err := store.Apply(storage.Batch{RecordNotes: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
 		t.Fatal(err)

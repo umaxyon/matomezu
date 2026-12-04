@@ -20,7 +20,7 @@ const note = (id: string, anchor: string, addedAt: string): Annotation => ({
   id,
   annotation: "@matomezu/base:note",
   anchors: [anchor],
-  props: { workroom: "w", text: id, bubble: true, addedAt },
+  props: { workroom: "w", text: id, bubble: true, addedAt, removeOnRead: false },
 })
 
 test("ページの順にまとめ、ページの中は付けた時点の新しい順に並べる", () => {
