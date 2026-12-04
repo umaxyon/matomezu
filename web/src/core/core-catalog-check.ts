@@ -291,6 +291,16 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   for (const s of parts.toolSets) {
     if (s.tools.length === 0) problems.push(problem("E033", { id: s.id }))
     for (const tool of s.tools) if (!tools.has(tool)) problems.push(problem("E032", { id: s.id, tool }))
+    if (s.places !== undefined && !s.tools.includes(s.places))
+      problems.push(problem("E094", { id: s.id, tool: s.places }))
+  }
+  // ステージを並べないスクリーンの道具の組: 在る組で、置く道具を名指さない
+  for (const d of parts.screens) {
+    if (d.toolsOn !== undefined && d.tools === undefined) problems.push(problem("E092", { id: d.id }))
+    if (d.tools === undefined) continue
+    const set = parts.toolSets.find(s => s.id === d.tools)
+    if (!set) problems.push(problem("E093", { id: d.id, set: d.tools }))
+    if (set?.places !== undefined) problems.push(problem("E091", { id: d.id, set: d.tools }))
   }
   const defs = tokenDefs(parts)
   const declared = new Set<string>()

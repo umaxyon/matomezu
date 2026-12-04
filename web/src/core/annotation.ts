@@ -46,6 +46,15 @@ export interface PageAnnotations {
   annotations: readonly Annotation[]
 }
 
+// アクションの対象 annotations が、レコードのアノテーションに行うときに受けて返すもの: レコードの種類と id（アクションは変えない）と、そのアノテーションの並び
+export interface RecordAnnotations {
+  record: { subject: string; id: string }
+  annotations: readonly Annotation[]
+}
+
+// アクションの対象 annotations が受けて返すもの: ページか、レコードのアノテーション（宛先 on が page か、record と subject か）
+export type AnnotationsOn = PageAnnotations | RecordAnnotations
+
 // ページごとのアノテーション（ページの id → 並び。1 つも無いページは持たなくてよい）
 export type Annotations = Readonly<Record<string, readonly Annotation[]>>
 
@@ -114,10 +123,14 @@ const annotationAllowed = (catalog: CoreCatalog, type: string, id: string): bool
 // 1 つのアノテーションが決まりを守っているか: 形が合い、種類の形に合い、結び付く物がどれもページ page の中（ids はその中の物の id。スパンは、タイプが名乗ったフィールドの、
 // 空でない所で、サロゲートペアの途中で切れていない）にあり、そのページのタイプが種類を使える
 export function fits(catalog: CoreCatalog, page: ItemPage, ids: ReadonlySet<string>, a: Annotation): boolean {
-  if (!AnnotationSchema.safeParse(a).success) return false
-  const def = catalog.annotations.get(a.annotation)
-  if (!def?.props.safeParse(a.props).success) return false
+  if (!shapeFits(catalog, a)) return false
   return annotationAllowed(catalog, page.type, a.annotation) && a.anchors.every(x => anchorFits(catalog, page, ids, x))
+}
+
+// アノテーション a が形に合い、種類が機能台帳にあって、種類の形（props）に合うか
+export function shapeFits(catalog: CoreCatalog, a: Annotation): boolean {
+  if (!AnnotationSchema.safeParse(a).success) return false
+  return catalog.annotations.get(a.annotation)?.props.safeParse(a.props).success ?? false
 }
 
 // アクションが返した並び after が決まりを守っているか: id が重ならず、前の並び before から足した・変えた物はどれも決まりを守る。
@@ -185,7 +198,7 @@ function quoted(page: ItemPage, anchor: Anchor): AiAnchor {
 }
 
 // AI に知らせる 1 行の長さの上限（字。コードポイントで数える）
-const BRIEF_LIMIT = 40
+export const BRIEF_LIMIT = 40
 
 // 待っている物を AI に知らせる 1 行（種類の aiBrief）: アノテーションの id → 1 行。改行と続く空白は 1 つの空白にし、上限を超えたら切って「…」と全体の字数を添える。
 // 種類が aiBrief を持たない物・形が合わない物（props を種類に渡さない）・空の物は入れない

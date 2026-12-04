@@ -4,11 +4,8 @@
 import type { RecordReader, WorkKey } from "../../../plugin-api"
 import { PROJECT, type Project } from "../project"
 import { STORY, type Story } from "../story"
-import { TICKET, type Ticket } from "../ticket"
+import { releaseNoteLineIdOf, TICKET, type Ticket } from "../ticket"
 import { ticketLabel } from "../ticket/label"
-
-// チケット ticket のリリースノートの行の id（行のアンカー。チケットそれ自身の id と分ける）
-const releaseNoteLineIdOf = (ticket: string) => `${ticket}:release-note`
 
 export const NOTES_READS: readonly string[] = [PROJECT.id, TICKET.id, STORY.id]
 

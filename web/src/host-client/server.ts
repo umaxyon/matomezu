@@ -18,7 +18,14 @@ import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
 import { BROKEN, namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
 import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/library-settle"
+import {
+  type RecordAnnotations,
+  recordAnnotationsList,
+  restoreRecordAnnotationsChanges,
+  withRecordAnnotations,
+} from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
+import type { LiveWake } from "../core/settings"
 import type { Warning } from "../core/warnings"
 import type {
   BrowserCode,
@@ -62,13 +69,14 @@ import {
   PENDING_MESSAGES,
   PluginsSchema,
   PURGE_ANSWER,
+  RecordAnnotationsSchema,
   SCREEN_PLUGINS_DISABLED,
   ShowSchema,
   TouchedSchema,
   UNINSTALL_ANSWER,
   UpdateStatusSchema,
 } from "./server-schemas"
-import { editLocksOf, recordLocksOf, showIn, viewOf } from "./server-view"
+import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
 
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
@@ -164,7 +172,7 @@ const browserNet: Net = {
 const liveOf = (v: {
   model?: string | undefined
   branch?: string | undefined
-  wake?: "reaches" | undefined
+  wake?: LiveWake | undefined
   contextUse?: ContextUse | undefined
   refreshable?: true | undefined
   pendingUpdate?: "restart" | undefined
@@ -227,6 +235,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let settings: unknown
   let unreadableBooks: readonly Warning[] | undefined // 常駐が読めないと決めたブック（読んだか知らされた物。行と組で store に渡す）
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
+  let recordAnnotations: RecordAnnotations = {} // 種類の id → レコードの id → アノテーションの並び
   let records: unknown = {} // 対象の定義が足した種類のレコード（種類の id → id → レコード）
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
   let touched: Record<string, string> = {} // ブックの id → 触れた（開いたか書いた）時刻
@@ -297,6 +306,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         ...(unreadableBooks ? { unreadableBooks } : {}),
         settings,
         annotations,
+        recordAnnotations: recordAnnotationsList(recordAnnotations),
         records,
         counters,
         touched,
@@ -376,6 +386,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     settings = data.settings ?? undefined
     if (data.unreadableBooks) unreadableBooks = data.unreadableBooks
     annotations = data.annotations ?? {}
+    recordAnnotations = withRecordAnnotations({}, restoreRecordAnnotationsChanges(data.recordAnnotations))
     records = data.records ?? {}
     counters = data.counters ?? {}
     for (const replay of replays) replay()
@@ -559,6 +570,10 @@ export function serverClient(net: Net = browserNet): HostClient {
         if (e.unreadableBooks) unreadableBooks = e.unreadableBooks
         if (e.settings !== undefined) settings = e.settings
         for (const [page, list] of Object.entries(e.annotations ?? {})) annotations = withPageAnnotations(page, list)
+        recordAnnotations = withRecordAnnotations(
+          recordAnnotations,
+          restoreRecordAnnotationsChanges(e.recordAnnotations),
+        )
         if (e.records && e.records.length > 0) records = withRecords(restoreRecords(records), e.records)
         if (e.counters) counters = withCounters(restoreCounters(counters), e.counters)
       })
@@ -606,6 +621,16 @@ export function serverClient(net: Net = browserNet): HostClient {
       const e = AnnotationsSchema.parse(JSON.parse(data))
       noticed(() => {
         annotations = withPageAnnotations(e.page, e.annotations)
+      })
+      show()
+    })
+    on("record-annotations", data => {
+      const e = RecordAnnotationsSchema.parse(JSON.parse(data))
+      noticed(() => {
+        recordAnnotations = withRecordAnnotations(
+          recordAnnotations,
+          restoreRecordAnnotationsChanges(e.recordAnnotations),
+        )
       })
       show()
     })
@@ -894,6 +919,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           view: viewOf(next.catalog.core, state),
           editLocks: editLocksOf(state),
           recordLocks: recordLocksOf(state),
+          recordNoteLocks: recordNoteLocksOf(state),
         })
         if (now === told && !focused) return
         told = now

@@ -20,7 +20,12 @@ export const CLOSED_PROJECT = kit.definePermission({
   aiDescription:
     "the project is closed; no ticket or story can be added to it and the project cannot be changed until it is reopened (project-reopen)",
   // 行う前: 閉じたプロジェクトを、開け直すほかで変えようとしている
-  denies: q => q.kind === "record" && q.subject === PROJECT.id && closed(q.record) && q.action.id !== PROJECT_REOPEN.id,
+  denies: q =>
+    q.kind === "record" &&
+    q.subject === PROJECT.id &&
+    q.action.target !== "annotations" &&
+    closed(q.record) &&
+    q.action.id !== PROJECT_REOPEN.id,
   keeps: c => {
     if (c.kind !== "record") return true
     if (c.subject === PROJECT.id) return !(closed(c.before) && closed(c.after))

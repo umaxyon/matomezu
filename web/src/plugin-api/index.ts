@@ -99,6 +99,8 @@ export {
   type StateRead,
 } from "../core/def/plugin-state"
 export type { PresentationDef } from "../core/def/presentation"
+// スクリーンの定義の toolsOn が、レコードで問わずにコントロールセンターで問うときの答え
+export { TOOLS_ON_CONTROL_CENTER } from "../core/def/screen-def"
 export { NOT_SET, type SettingDef } from "../core/def/setting"
 export type { SkinDef } from "../core/def/skin"
 export type { SubjectDef } from "../core/def/subject"
@@ -136,6 +138,7 @@ export {
   slideOf,
   walkShapes,
 } from "../core/placed"
+export type { RecordOn } from "../core/record-annotation"
 export type { RecordReader } from "../core/record-source"
 // レコードが無いときの値（useRecord・アクションの文脈の record）
 export { NO_RECORD } from "../core/records"
@@ -167,7 +170,7 @@ export { NO_TOOL } from "../core/tools"
 export type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../core/wide-search"
 export type { StageView } from "../core/workspace"
 export { KEY_WAITS, NO_DENIED_BY, NO_REFUSAL_KIND, SENT_TO_HOST } from "../store/actions"
-export type { CalledScreen, CommandContext, ScreenCommandContext } from "../store/commands/def"
+export type { CalledScreen, CommandActions, CommandContext, ScreenCommandContext } from "../store/commands/def"
 export { NO_BOOK, NO_OUTSIDE_BINDER, NO_PAGE } from "../store/commands/def"
 export type { NewPageDialogArgs, PageSettingsArgs } from "../store/dialogs"
 export { NO_DIALOG, NO_DIALOG_PREVIEW } from "../store/dialogs"

@@ -49,6 +49,7 @@ import { homedir, tmpdir } from "node:os"
 import { dirname, join, posix, relative, resolve, sep } from "node:path"
 import { e2eReads } from "./e2e-reads"
 import { stampPlugin } from "./plugin-stamp"
+import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
 
 export type Candidate = { name: string; sha: string }
 // why は作り直せなかったときのログ
@@ -402,7 +403,8 @@ export function pushMain(main: string): { ok: true } | { ok: false; why: string 
 
 // ---- テストの結果を読む ----
 
-export type Failure = { step: string; where: string; title: string }
+// note は落ちに添える一言（e2e の落ちた時の遅れと重かった所）
+export type Failure = { step: string; where: string; title: string; note?: string }
 // rerun は落ちたテストを流し直した結果（流し直さなかったら none）
 export type StepResult = {
   step: string
@@ -692,6 +694,7 @@ const STEPS: Steps = {
 }
 
 export async function testAll(queue: string, logs: string, plan: Plan, steps: Steps = STEPS): Promise<StepResult[]> {
+  keepEarlier(logs)
   mkdirSync(logs, { recursive: true })
   writeFileSync(join(logs, "plan.json"), JSON.stringify(plan))
   if ((await run(steps.install, queue, join(logs, "install.log"))) !== 0)
@@ -706,16 +709,64 @@ export async function testAll(queue: string, logs: string, plan: Plan, steps: St
     ]
   const results: StepResult[] = []
   for (const s of steps.light) results.push(await runStep(s, queue, logs))
-  if (!(plan.e2e && results.every(r => r.ok))) return [...results, await runStep(steps.go(plan), queue, logs)]
-  const stop = new AbortController()
-  const e2e = runStep(steps.e2e(plan), queue, logs, stop.signal)
-  const go = await runStep(steps.go(plan), queue, logs)
-  if (!go.ok) {
-    stop.abort()
-    await e2e
-    return [...results, go]
+  const stopRecord = startLoadRecord(join(logs, LOAD_LOG), worktreesOf(queue))
+  try {
+    if (!(plan.e2e && results.every(r => r.ok))) return [...results, await runStep(steps.go(plan), queue, logs)]
+    const stop = new AbortController()
+    const e2e = runStep(steps.e2e(plan), queue, logs, stop.signal)
+    const go = await runStep(steps.go(plan), queue, logs)
+    if (!go.ok) {
+      stop.abort()
+      await e2e
+      return [...results, go]
+    }
+    return [...results, go, withLoadNotes(await e2e, logs)]
+  } finally {
+    stopRecord()
   }
-  return [...results, go, await e2e]
+}
+
+const LOAD_LOG = "load.log"
+
+// 同じ置き場で前に流した回（同じ sha を流し直した回）の跡は、上書きせずに earlier-<時刻> へ移す
+function keepEarlier(logs: string): void {
+  if (!existsSync(logs)) return
+  const files = readdirSync(logs).filter(f => !f.startsWith("earlier-"))
+  if (files.length === 0) return
+  const to = join(logs, `earlier-${new Date().toISOString().replace(/[:.]/g, "-")}`)
+  mkdirSync(to)
+  for (const f of files) renameSync(join(logs, f), join(to, f))
+}
+
+function worktreesOf(dir: string): string[] {
+  try {
+    return execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: dir, encoding: "utf8" })
+      .split("\n")
+      .filter(l => l.startsWith("worktree "))
+      .map(l => l.slice("worktree ".length))
+  } catch {
+    return []
+  }
+}
+
+// e2e の落ちに、落ちた時の遅れと重かった worktree を添える（はじめの回の報告と、ログの置き場の下の前の回で測る）
+function withLoadNotes(r: StepResult, logs: string): StepResult {
+  if (r.failures.length === 0) return r
+  try {
+    const first = join(logs, "e2e.first.json")
+    const run = ranOf(existsSync(first) ? readFileSync(first, "utf8") : readPwJson(logs))
+    const base = medians(pastRuns(dirname(logs)))
+    const samples = readSamples(join(logs, LOAD_LOG))
+    return {
+      ...r,
+      failures: r.failures.map(f => {
+        const note = loadNote(f.where, run, base, samples)
+        return note === "" ? f : { ...f, note }
+      }),
+    }
+  } catch {
+    return r
+  }
 }
 
 // ---- 取り込み ----
@@ -962,7 +1013,9 @@ const whyOf = (results: StepResult[]) =>
   results
     .filter(r => !r.ok)
     .flatMap(r =>
-      r.failures.length > 0 ? r.failures.map(f => describe(f) + RERUN_NOTE[r.rerun]) : [`${r.step}: ${r.log}`],
+      r.failures.length > 0
+        ? r.failures.map(f => describe(f) + RERUN_NOTE[r.rerun] + (f.note ?? ""))
+        : [`${r.step}: ${r.log}`],
     )
 
 // ブランチごとの行き先。failed の base は重ねた main、logs はそのテストのログの置き場。

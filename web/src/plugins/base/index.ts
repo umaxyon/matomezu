@@ -362,10 +362,10 @@ import {
   USER_TEXT_COLORS,
 } from "./text"
 import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
-import { HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_NEXT } from "./tool-switch"
+import { BIRD_BACK, HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_BEFORE_BIRD, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
 import type {} from "./toolbox"
-import { PLACES_ON_RELEASE, TOOLBOX_CANCEL, TOOLBOX_KEYS } from "./toolbox"
+import { PLACES_ON_RELEASE, STAGE_CANCEL, TOOLBOX_KEYS } from "./toolbox"
 import { UPDATE_CHECK } from "./update"
 import { WIDE_SEARCH_KEYS, WIDE_SEARCH_MODE, WIDE_SEARCH_TOGGLE, WIDE_SEARCH_WORDS_KEY_SCOPE } from "./wide-search"
 import {
@@ -374,6 +374,7 @@ import {
   COVERERS,
   MAXIMIZERS,
   ONE_SCREEN,
+  SCREEN_CANCEL,
   SCREEN_FLASH,
   SCREEN_TOGGLE,
   SPLIT_BACK,
@@ -832,6 +833,7 @@ export const BASE = defineBuiltin(
       SCREEN_TOGGLE,
       BOOK_SCREEN_CLOSE,
       SPLIT_BACK,
+      SCREEN_CANCEL,
       STAGE_SPLIT,
       STAGE_UNSPLIT,
       STAGE_CLOSE,
@@ -850,7 +852,8 @@ export const BASE = defineBuiltin(
       ZOOM_RESET,
       ZOOM_FIT,
       ZOOM_WHEEL,
-      TOOLBOX_CANCEL,
+      STAGE_CANCEL,
+      BIRD_BACK,
       DIALOG_SUBMIT,
       DIALOG_CLOSE,
       MENU_CLOSE,
@@ -943,6 +946,7 @@ export const BASE = defineBuiltin(
     ],
     libraryAppearances: [LIBRARY_APPEARANCE],
     pluginStates: [
+      TOOL_BEFORE_BIRD,
       ...SEARCH_STATES,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
@@ -1254,6 +1258,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:screen-toggle": typeof SCREEN_TOGGLE
     "@matomezu/base:book-screen-close": typeof BOOK_SCREEN_CLOSE
     "@matomezu/base:split-back": typeof SPLIT_BACK
+    "@matomezu/base:screen-cancel": typeof SCREEN_CANCEL
     "@matomezu/base:stage-split": typeof STAGE_SPLIT
     "@matomezu/base:stage-unsplit": typeof STAGE_UNSPLIT
     "@matomezu/base:stage-close": typeof STAGE_CLOSE
@@ -1272,7 +1277,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:zoom-reset": typeof ZOOM_RESET
     "@matomezu/base:zoom-fit": typeof ZOOM_FIT
     "@matomezu/base:zoom-wheel": typeof ZOOM_WHEEL
-    "@matomezu/base:toolbox-cancel": typeof TOOLBOX_CANCEL
+    "@matomezu/base:stage-cancel": typeof STAGE_CANCEL
+    "@matomezu/base:bird-back": typeof BIRD_BACK
     "@matomezu/base:dialog-submit": typeof DIALOG_SUBMIT
     "@matomezu/base:dialog-close": typeof DIALOG_CLOSE
     "@matomezu/base:menu-close": typeof MENU_CLOSE
@@ -1343,6 +1349,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:print-measures": typeof PRINT_MEASURES
     "@matomezu/base:content-hidden": typeof CONTENT_HIDDEN
     "@matomezu/base:wide-stage": typeof WIDE_STAGE
+    "@matomezu/base:tool-before-bird": typeof TOOL_BEFORE_BIRD
     "@matomezu/base:print-areas-hidden": typeof PRINT_AREAS_HIDDEN
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
     "@matomezu/base:scrap-look": typeof SCRAP_LOOK

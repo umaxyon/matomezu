@@ -10,6 +10,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { type ProposalProps, proposalChanged } from "../../../web/src/plugins/base/mail/proposal"
+import { worldOf } from "../../../web/src/store/world"
 import { boxLabel, placeBox, renameArgs } from "../../boxes"
 import { CORE_CATALOG, newStore } from "../../support"
 
@@ -239,7 +240,7 @@ test("上限で反映していない提案が消えると、送ったアクシ�
   ]
   const done = performIn(
     {
-      ...s,
+      ...worldOf(s),
       records: { ...s.records, [MAIL.id]: Object.fromEntries(mails.map(m => [m.id, m])) },
       counters: { [MAIL.id]: { mail: 202 } },
     } as never,
@@ -277,7 +278,7 @@ test("利用者が消すと、反映していない提案だけが removed（cau
     mailRecord("letter", 3, LETTER, { title: "手紙", body: "" }),
     mailRecord("open", 4, PROPOSAL, proposalProps("b1")),
   ]
-  const world = { ...s, records: { ...s.records, [MAIL.id]: Object.fromEntries(mails.map(m => [m.id, m])) } }
+  const world = { ...worldOf(s), records: { ...s.records, [MAIL.id]: Object.fromEntries(mails.map(m => [m.id, m])) } }
   const remove = (id: string) =>
     performIn(
       world as never,
