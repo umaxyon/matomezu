@@ -161,9 +161,17 @@ export const PAPER_PASTE = kit.defineCommand({
   enabled: ctx => clipIn(ctx) !== null,
 })
 
-// OS のクリップボードから貼る（キー）。matomezu の写しなら、確かめて matomezuクリップ置き場にも置き、選んでいる物で決めた所に貼る（ほかの常駐の写しは、トーストで断る）。
+// キーで貼る: 選んでいる物で貼る先が決まればそこに貼る。決まらなければ（何も選んでいない・2 つ以上選んでいる）紙のビューに渡し、ビューが最後にポインタが在った所に
+// paper-paste-at で貼る（受けるビューが無ければ、ページの最初の空きに貼る）
+function pasteByKey(ctx: CommandContext, a: Parameters<(typeof PAPER_PASTE)["run"]>[1], clip: Clip): void {
+  const where = targetOf(ctx, clip)
+  if (where.parent === PAGE_ITSELF && where.at === undefined && a.clipboard.passClip(clip)) return
+  pasteNearSelection(ctx, a, clip)
+}
+
+// OS のクリップボードから貼る（キー）。matomezu の写しなら、確かめて matomezuクリップ置き場にも置き、pasteByKey で貼る（ほかの常駐の写しは、トーストで断る）。
 // 写しが無くファイルがあれば、紙のビューに渡す（ビューが画像を取り込んでスクラップを置く）。
-// クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、 matomezuクリップ置き場の物を貼る
+// クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、 matomezuクリップ置き場の物を同じく貼る
 export const PAPER_PASTE_CLIPBOARD = kit.defineCommand({
   id: "paper-paste-clipboard",
   performs: [ITEM_PASTE.id],
@@ -173,7 +181,8 @@ export const PAPER_PASTE_CLIPBOARD = kit.defineCommand({
   run: (ctx, a) => {
     const data = a.clipboard.read(CLIP_KIND)
     if (data === NO_CLIP_EVENT) {
-      pasteWindowClip(ctx, a)
+      const clip = clipIn(ctx)
+      if (clip) pasteByKey(ctx, a, clip)
       return
     }
     if (data === OTHER_HOST) {
@@ -183,7 +192,7 @@ export const PAPER_PASTE_CLIPBOARD = kit.defineCommand({
     const clip = data === NO_CLIP_DATA ? null : clipOfData(ctx.catalog, data)
     if (clip) {
       a.clipboard.keep(CLIP_KIND, clip)
-      pasteNearSelection(ctx, a, clip)
+      pasteByKey(ctx, a, clip)
       return
     }
     a.clipboard.passFiles()
@@ -191,7 +200,8 @@ export const PAPER_PASTE_CLIPBOARD = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// 紙の右クリックのメニューから、右クリックした所へ写しを貼る
+// 紙の右クリックのメニューから右クリックした所へ、またはキーで貼った写しをビューが読んだポインタの所 pointer（表示領域の左上から）へ写しを貼る
+// （pointer が無いか紙の外なら、最初の空きに）
 export const PAPER_PASTE_AT = kit.defineCommand({
   id: "paper-paste-at",
   performs: [ITEM_PASTE.id],
