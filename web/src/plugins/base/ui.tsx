@@ -220,6 +220,7 @@ export {
   WriteMailIcon,
 } from "./mail/ui"
 export {
+  CompactMarkdown,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   type MarkdownRead,
@@ -235,6 +236,7 @@ export {
   PageSettingsDialogView,
   type PageSettingsDialogViewProps,
   type PaperValue,
+  pageTypeIconOf,
   useNewPage,
   usePageProblems,
   usePaperControls,
@@ -351,11 +353,13 @@ export {
   useOpenRightSidePanel,
   useRightSidePanel,
 } from "./right-side-panel/ui"
-export type { SearchHit } from "./search/ui"
+export type { PieceHit, SearchHit, SearchLit } from "./search/ui"
 export {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   useSearchHits,
+  useSearchLit,
+  useSearchOpen,
   useSearchPick,
 } from "./search/ui"
 export {

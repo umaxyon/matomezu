@@ -1,7 +1,7 @@
 // 道具の切り替えのボタン: 描いた所（ステージか、道具を使うスクリーン。ui/scope.tsx の useAt）の道具の組の道具を並べ、押すとコマンド tool-next を呼ぶ。
 // 道具が 3 つ以上なら輪に並べ、今の道具を手前に大きく、残りを奥に小さく薄く、少し下げて控えさせる（3 つなら左右の奥に）。
 // 右が次（押すと来る）、左が前。道具が変わると、輪を近い向きへ 1 つ分回して入れ替える。
-// 道具が 2 つなら横に並べ、今の道具の下に丸を敷く。道具を使わない所では描かない。
+// 道具が 2 つなら横に並べ、今の道具の下に丸を敷く。道具が変わると、丸が横へ動き、絵は大きさと濃さを入れ替える。道具を使わない所では描かない。
 // fill なら、置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描く）
 
 import { useEffect, useRef } from "react"
@@ -85,6 +85,7 @@ export function ToolSwitch({ fill = false }: { fill?: boolean }) {
       type="button"
       className={styles.switch}
       data-ring={ring}
+      data-front-at={ring ? undefined : order.indexOf(tool)}
       data-fill={fill}
       aria-label={name}
       title={name}

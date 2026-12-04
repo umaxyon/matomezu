@@ -41,6 +41,7 @@ import { KEEP_INSIDE } from "../utils/keep-inside"
 import { stageElement } from "../utils/stage-element"
 import { useOpenedPages } from "../utils/useOpenedPages"
 import { ZOOM_MS } from "../utils/useZoomMotion"
+import { useFrameShown } from "../window/maximize"
 import { type AnchorText, type HeldText, heldText, NO_CARET, NO_SPAN } from "./anchor-text"
 import styles from "./anchors.module.css"
 import { glidePan } from "./glide-pan"
@@ -101,6 +102,7 @@ function newAnchors(): Anchors {
           field,
           (texts.get(field) ?? []).filter(h => h !== held),
         )
+        if (!(texts.get(field) ?? []).some(h => h.el === held.el)) held.el.removeAttribute(TEXT_ANCHOR_ATTR)
         changed()
       }
     },
@@ -109,13 +111,19 @@ function newAnchors(): Anchors {
       const key = `${id}\n${record ? `${record.subject}\n${record.id}` : ""}\n${how?.inBox ?? ""}`
       let r = refs.get(key)
       if (!r) {
+        let held: Element | null = null
         r = el => {
           if (el) {
+            held = el
             elements.set(id, el)
             el.setAttribute(ANCHOR_ATTR, id)
             if (how?.inBox === NOT_IN_BOX) el.setAttribute(NOT_IN_BOX_ATTR, "")
             if (record) records.set(id, record)
           } else {
+            // 外した要素（描いたまま隠した中身の物など）は、押した物や四角で囲んだ物としても拾わない
+            held?.removeAttribute(ANCHOR_ATTR)
+            held?.removeAttribute(NOT_IN_BOX_ATTR)
+            held = null
             elements.delete(id)
             records.delete(id)
           }
@@ -268,7 +276,15 @@ function viewOf(ctx: StandContext): Element | null {
   return ctx.layer instanceof HTMLElement ? ctx.layer.offsetParent : null
 }
 
-// id のアンカーを付ける ref を返す関数（アンカーの表の外では何もしない）。record を渡すと、その物はそのレコードの物（伝言などはレコードに付く。
+// 物を描く所がアンカーを知らせる先のアンカーの表（表の外と、枠が描いたまま隠している中身の中では undefined で、知らせない。
+// 隠した中身の物も大きさを持ったまま後ろに描かれているので、知らせるとスタンドが見えている中身の上に立つ。
+// 隠れていた中身が見えるようになれば ref が替わって知らせ、隠れれば ref が替わって外す）
+function useDrawnAnchors(): Anchors | undefined {
+  const anchors = useContext(Context)?.anchors
+  return useFrameShown() ? anchors : undefined
+}
+
+// id のアンカーを付ける ref を返す関数（アンカーの表の外と、枠が描いたまま隠している中身の中では何もしない）。record を渡すと、その物はそのレコードの物（伝言などはレコードに付く。
 // id はそのレコードの種類の対象の定義が、アノテーションを付けられる物として答える id）。渡さなければ、ページの物。how は付け方（AnchorHow）
 const NO_REF = () => {}
 export function useAnchorRef(): (
@@ -276,7 +292,7 @@ export function useAnchorRef(): (
   record?: AnnotatedRecord,
   how?: AnchorHow,
 ) => (el: Element | null) => void {
-  const anchors = useContext(Context)?.anchors
+  const anchors = useDrawnAnchors()
   return useCallback(
     (id: string, record?: AnnotatedRecord, how?: AnchorHow) => (anchors ? anchors.ref(id, record, how) : NO_REF),
     [anchors],
@@ -318,14 +334,14 @@ export function useAnchoredRecords(): readonly AnnotatedRecord[] {
 }
 
 export function useAnchorShapeRef(): (id: string) => (el: Element | null) => void {
-  const anchors = useContext(Context)?.anchors
+  const anchors = useDrawnAnchors()
   return useCallback((id: string) => (anchors ? anchors.shapeRef(id) : NO_REF), [anchors])
 }
 
 // 描いているページのフィールド field の字を描くビューが、字のアンカー drawn を知らせる。返した ref を字を描く要素に付ける
 // （描いている間。drawn かページの字が替われば知らせ直し、スタンドは測り直す）
 export function useAnchorTextRef(field: string, drawn: AnchorText): (el: Element | null) => void {
-  const anchors = useContext(Context)?.anchors
+  const anchors = useDrawnAnchors()
   const page = usePage()
   const now = page === NO_PAGE ? drawn.text : textField(page, field)
   const [el, setEl] = useState<Element | null>(null)
@@ -694,6 +710,43 @@ function useAnchorRect(ctx: StandContext | null, ids: readonly Anchor[], clipped
       if (place) watch.observe(place.el)
     }
     return () => watch.disconnect()
+  }, [ctx, ids, version])
+  // アンカーの物か、それを囲む要素の動き（CSS のアニメーションとトランジション。コントロールセンターで出す方に替わった画面が上から滑り込むなど）:
+  // 動いている間はコマごとに、止まったらもう一度測る（動きの途中で描かれたスタンドが、途中の位置に残らない）。
+  // 描いたときにもう動いていた物も追う（隠れていた画面が見えて物がアンカーを知らせるのは、滑り込み始めたあと）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: アンカーの表が変わるたびに見張り直す
+  useEffect(() => {
+    if (!ctx || typeof document.getAnimations !== "function") return
+    const els = ids.flatMap(id => placeOf(ctx.anchors, id)?.el ?? [])
+    if (els.length === 0) return
+    const moves = (a: Animation) => {
+      const target = a.effect instanceof KeyframeEffect ? a.effect.target : null
+      return a.playState === "running" && target !== null && els.some(el => target.contains(el))
+    }
+    let frame = 0
+    const follow = () => {
+      if (frame !== 0) return
+      const step = () => {
+        setTick(n => n + 1)
+        frame = document.getAnimations().some(moves) ? requestAnimationFrame(step) : 0
+      }
+      if (document.getAnimations().some(moves)) frame = requestAnimationFrame(step)
+    }
+    const ended = (e: Event) => {
+      if (e.target instanceof Element && els.some(el => (e.target as Element).contains(el))) setTick(n => n + 1)
+    }
+    follow()
+    window.addEventListener("animationstart", follow, true)
+    window.addEventListener("transitionstart", follow, true)
+    window.addEventListener("animationend", ended, true)
+    window.addEventListener("transitionend", ended, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("animationstart", follow, true)
+      window.removeEventListener("transitionstart", follow, true)
+      window.removeEventListener("animationend", ended, true)
+      window.removeEventListener("transitionend", ended, true)
+    }
   }, [ctx, ids, version])
   return measured
 }

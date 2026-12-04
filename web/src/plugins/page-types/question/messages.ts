@@ -37,5 +37,7 @@ export const QUESTION_MESSAGES = defineMessages({
   "From “{page}”": { en: "From “{page}”", ja: "「{page}」から" },
   "Open the original page": { en: "Open the original page", ja: "元のページを開く" },
   "The original page is gone": { en: "The original page is gone", ja: "元のページは在りません" },
+  "More in": { en: "More in", ja: "詳しくは" },
+  "The explanation page is gone": { en: "The explanation page is gone", ja: "説明のページは在りません" },
   "Right-click: question": { en: "Right-click: question", ja: "クエスチョンの右クリック" },
 })

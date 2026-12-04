@@ -3,12 +3,23 @@
 
 export { useCommand, useCommandsShown } from "../ui/commands"
 export type { ConnectorUi, ShapeMarks, ShapeScene } from "../ui/connector"
-export { KEEP_ALL, NO_HOVER, NO_POINT, NO_TARGET, ShapeMarksProvider, useShapeMarks } from "../ui/connector"
+export {
+  KEEP_ALL,
+  NO_HOVER,
+  NO_POINT,
+  NO_SCENE,
+  NO_TARGET,
+  ShapeMarksProvider,
+  ShapeSceneProvider,
+  useShapeMarks,
+  useShapeScene,
+} from "../ui/connector"
 export { useContextMenu } from "../ui/context-menu"
 export { useMessages, useT } from "../ui/i18n"
 export type { ContextMenuEntry, LayoutDef, MenuItem, WidgetDef, WidgetPlace } from "../ui/layout"
 export { defineLayout, defineWidget, SEPARATOR } from "../ui/layout"
 export { NO_MENU_COMMAND, useMenu, useMenuCommand } from "../ui/menu"
+export { PickStore, usePick } from "../ui/pick-store"
 export type {
   ContextMenuRow,
   ContextMenuRows,
@@ -78,12 +89,14 @@ export {
   usePage,
   usePageById,
   usePerform,
+  useReadStageView,
   useSettings,
   useShownBook,
   useShownPage,
   useStage,
   useStageArea,
   useStagePan,
+  useStagePick,
   useToPaper,
   useUiCatalog,
   useUserSetting,

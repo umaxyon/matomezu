@@ -82,6 +82,8 @@ export const LINE_UPDATE = kit.defineAction({
     props: LinePatchSchema,
   }),
   permissionScope: { item: "line" },
+  // 検索の置換は、キャプション（線の検索単位はキャプションだけ）を替える（base の検索）
+  searchReplace: (line, { after }) => ({ line: line.id, props: { caption: after } }),
   run: (page, args, ctx) => {
     const now = linesOf(page).find(l => l.id === args.line)
     if (!now) return null
