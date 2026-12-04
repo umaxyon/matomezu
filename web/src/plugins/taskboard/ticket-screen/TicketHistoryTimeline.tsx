@@ -198,12 +198,14 @@ function useRowText(
   })
 }
 
-// 1 行だけの見せ方（ワークルームの枠の「最新」）: 題のバッヂと、1 行で切った起きた事
+// 1 行だけの見せ方（ワークルームの枠の「最新」）: 頭の字 lead・題のバッヂと、1 行で切った起きた事
 export function HistoryLine({
+  lead,
   row,
   workroomNames,
   laneNames,
 }: {
+  lead: ReactNode
   row: HistoryRow
   workroomNames: Readonly<Record<string, string>>
   laneNames: Readonly<Record<string, string>>
@@ -211,6 +213,7 @@ export function HistoryLine({
   const { text } = useRowText(row, workroomNames, laneNames)
   return (
     <span className={styles.line}>
+      <span className={styles.lead}>{lead}</span>
       <TopicBadge topic={row.topic} />
       <OneLineText text={text} />
     </span>

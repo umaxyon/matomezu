@@ -44,8 +44,12 @@ export function WorkroomColumns({ workroom }: { workroom: string }) {
               <VisitButton workroom={workroom} ticket={current.ticket.id} project={current.project.id} />
               {latest ? (
                 <p className={styles.note}>
-                  {t("Latest")}:{" "}
-                  <HistoryLine row={latest} workroomNames={names.workroomNames} laneNames={names.laneNames} />
+                  <HistoryLine
+                    lead={`${t("Latest")}:`}
+                    row={latest}
+                    workroomNames={names.workroomNames}
+                    laneNames={names.laneNames}
+                  />
                 </p>
               ) : null}
             </>
