@@ -183,6 +183,36 @@ test("矢印は同じプロジェクトのほかのストーリーへ 1 本だ�
   expect(user("story-unlink", { target: b.id }, { record: a.id }).ok).toBe(false)
 })
 
+test("矢印はカードの上を通らない: 間にカードがあれば引けず（AI も）、カードを動かす・足すと塞がれた矢印は同じ書き込みで外れる", () => {
+  const { ai, user, project, stories } = ready()
+  const at = (name: string, x: number, y: number) => user("story-add", { project: project.id, name, pos: { x, y } })
+  at("g", 0, 0)
+  at("h", 0, 1)
+  at("j", 0, 2)
+  at("k", 1, 0)
+  const s = (name: string) => stories().find(x => x.name === name) as Story
+  expect(user("story-link", { target: s("j").id }, { record: s("g").id }).ok).toBe(false) // h が間にある
+  expect(ai("story-link", { target: s("j").id }, { record: s("g").id }).ok).toBe(false)
+  expect(user("story-update", { pos: { x: 2, y: 1 } }, { record: s("h").id }).ok).toBe(true)
+  expect(user("story-link", { target: s("j").id }, { record: s("g").id }).ok).toBe(true)
+  expect(user("story-link", { target: s("g").id }, { record: s("j").id }).ok).toBe(true)
+  expect(user("story-link", { target: s("k").id }, { record: s("g").id }).ok).toBe(true)
+  // h を g と j の間へ戻すと、g→j と j→g が外れ、g→k は残る
+  expect(user("story-update", { pos: { x: 0, y: 1 } }, { record: s("h").id }).ok).toBe(true)
+  expect(s("g").links).toEqual([s("k").id])
+  expect(s("j").links).toEqual([])
+  // 動かした物の矢印も見る: k を同じ行の 3 つ右へ（間は空いている）は残り、h の下へ動かした j への矢印は外れる
+  expect(user("story-update", { pos: { x: 3, y: 0 } }, { record: s("k").id }).ok).toBe(true)
+  expect(s("g").links).toEqual([s("k").id])
+  expect(user("story-link", { target: s("j").id }, { record: s("h").id }).ok).toBe(true)
+  expect(user("story-update", { pos: { x: 0, y: 3 } }, { record: s("j").id }).ok).toBe(true) // h の真下の 2 つ下（間は空き）
+  expect(s("h").links).toEqual([s("j").id])
+  at("m", 1, 0) // 足したカードが g→k を塞ぐ
+  expect(s("g").links).toEqual([])
+  at("n", 0, 2) // 足したカードが h→j を塞ぐ
+  expect(s("h").links).toEqual([])
+})
+
 test("ストーリーとプロジェクトは、開いていれば載り、閉じていれば載らない（載せる物では closed の索引キーが値を返さない）", () => {
   const story = { closed: false } as never
   const project = { closed: false } as never

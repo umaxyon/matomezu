@@ -297,6 +297,46 @@ test("ほかの常駐でコピーした物はトーストで断る。写しで�
   stop()
 })
 
+test("何も選ばずにキーで貼ると、写しを紙のビューに渡す（ビューがポインタの所に paper-paste-at で貼る）。選んでいれば渡さずその隣に、受けるビューが無ければ最初の空きに貼る", () => {
+  const from = readyClip()
+  const a = place(from as never, BOX, { at: { x: 0, y: 0 } })
+  from.actions.select("s1", [a])
+  from.actions.pressKey("Mod+C", ["stage"])
+  const carried = transfer()
+  from.clipboardEvent("copy", carried, HOST)
+
+  const to = readyClip()
+  const got: unknown[] = []
+  const stop = to.actions.receivePastedClip("s1", "@matomezu/paper:paper-paste-clipboard", clip => got.push(clip))
+  to.actions.pressKey("Mod+V", ["stage"])
+  expect(to.clipboardEvent("paste", carried, HOST)).toBe(true)
+  expect(got).toHaveLength(1)
+  expect(shapesOf(page(to as never))).toHaveLength(0) // 貼るのはビュー
+  ;(to.actions.command as (stage: string, id: string, args: object) => boolean)(
+    "s1",
+    "@matomezu/paper:paper-paste-at",
+    { pointer: { x: 300, y: 200 } },
+  )
+  const [made] = selection(to)
+  expect(made).toBeDefined()
+  const at = shapeOf(page(to as never), made as string).at
+  expect(at.x).toBeGreaterThan(0)
+  expect(at.y).toBeGreaterThan(0)
+
+  // 1 つ選んでいれば、ビューに渡さずその隣に貼る
+  to.actions.pressKey("Mod+V", ["stage"])
+  to.clipboardEvent("paste", carried, HOST)
+  expect(got).toHaveLength(1)
+  expect(shapesOf(page(to as never))).toHaveLength(2)
+
+  // 受けるビューが無ければ、何も選んでいなくても最初の空きに貼る
+  stop()
+  to.actions.select("s1", [])
+  to.actions.pressKey("Mod+V", ["stage"])
+  to.clipboardEvent("paste", carried, HOST)
+  expect(shapesOf(page(to as never))).toHaveLength(3)
+})
+
 test("待っているコピーは、イベントが来ないまま次のタイマーになったら、イベントの外で行う（matomezuクリップ置き場に置く）。遅れて来たイベントでは 2 度行わない", async () => {
   const store = readyClip()
   store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])

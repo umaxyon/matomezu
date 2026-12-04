@@ -17,7 +17,7 @@ func TestScaffoldWritesProjectWithIDAndAPIVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(written)
-	want := []string{".gitignore", "bunfig.toml", "index.ts", "matomezu.json", "messages.ts", "package.json", "test/plugin.test.ts", "tsconfig.json", "ui.tsx"}
+	want := []string{".gitignore", "bunfig.toml", "index.ts", "matomezu.json", "messages.ts", "package.json", "test/plugin.test.ts", "tsconfig.json", "ui.ts"}
 	if !slices.Equal(written, want) {
 		t.Fatalf("written %v, want %v", written, want)
 	}
