@@ -20,6 +20,8 @@ const (
 	SessionPidSpaceHeader = "X-Matomezu-Session-Pid-Space"
 	// ModelHeader は、MCP が、呼び出しが運んだモデルを添えるヘッダ（値は URL エンコード。参加の id と一緒に、呼び出しの _meta にモデルがあったときだけ）
 	ModelHeader = "X-Matomezu-Model"
+	// JoinedMaxHeader は、MCP が、呼び出しの返事に添える参加を伝える文の字数の上限を添えるヘッダ（AI のプログラムが名乗った値。0 か無ければ上限なし）
+	JoinedMaxHeader = "X-Matomezu-Joined-Max"
 	// WorkTitleHeader は、ホストが、呼び出しの参加者のセッション名に書く作業名を返すヘッダ（値は URL エンコード。書かないなら無い。
 	// 呼び出しを終えたあとの作業名。MCP は、変わったら ADE のワークスペースの表示名に書く）
 	WorkTitleHeader = "X-Matomezu-Work-Title"

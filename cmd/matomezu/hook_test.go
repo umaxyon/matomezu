@@ -112,7 +112,13 @@ func TestTalkedSendsTheChatThread(t *testing.T) {
 	}
 	bodies = nil
 	talked(&out, hookInput{SessionID: "S2", Thread: func(string, string) string { return "" }}, "", formatHook, api)
-	if len(bodies) != 1 || bodies[0]["chatThread"] != nil {
+	if len(bodies) != 1 || bodies[0]["chatThread"] != nil || bodies[0]["joinedMax"] != nil {
+		t.Fatalf("calls = %v", bodies)
+	}
+	// 参加を伝える文の字数の上限は、名乗ったときだけ添える
+	bodies = nil
+	talked(&out, hookInput{SessionID: "S2", JoinedMax: 9000}, "", formatHook, api)
+	if len(bodies) != 1 || bodies[0]["joinedMax"] != float64(9000) {
 		t.Fatalf("calls = %v", bodies)
 	}
 }
