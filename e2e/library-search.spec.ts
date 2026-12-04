@@ -23,9 +23,11 @@ test("書庫の検索は、名前に言葉を含む物を中身の一覧に並�
   await openLibraryScreen(page)
   const field = page.getByRole("textbox", { name: "名前で検索" })
   const found = page.getByRole("list", { name: "見つかった物" })
+  // 検索の見出し（流れる知らせも status なので、見出しの文で選ぶ）
+  const head = page.getByRole("status").filter({ hasText: "を含む名前" })
   await field.fill("検索の試し")
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("status")).toHaveText("「検索の試し」を含む名前: 2 件")
+  await expect(head).toHaveText("「検索の試し」を含む名前: 2 件")
   await expect(found.getByRole("button")).toHaveText([/検索の試しの所/, /検索の試しの帳面.*検索の試しの所/])
   // 行を押すと、ツリーのその行が出て、今いる行になる
   await found.getByRole("button", { name: /検索の試しの帳面/ }).click()
@@ -36,7 +38,7 @@ test("書庫の検索は、名前に言葉を含む物を中身の一覧に並�
   )
   await expect(found.getByRole("button", { name: /検索の試しの帳面/ })).toHaveAttribute("aria-pressed", "true")
   // 結果の枠の何も無い所を押すと、結果の選んだ行だけが外れる（ツリーの今いる行はそのまま）
-  await page.getByRole("status").click()
+  await head.click()
   await expect(found.locator('[aria-pressed="true"]')).toHaveCount(0)
   await expect(tree.getByRole("button", { name: "検索の試しの帳面", exact: true })).toHaveAttribute(
     "aria-current",
@@ -45,7 +47,7 @@ test("書庫の検索は、名前に言葉を含む物を中身の一覧に並�
   // 見つからない言葉
   await field.fill("どこにも無い名前")
   await page.getByRole("button", { name: "検索", exact: true }).click()
-  await expect(page.getByRole("status")).toHaveText("「どこにも無い名前」を含む名前はありません")
+  await expect(head).toHaveText("「どこにも無い名前」を含む名前はありません")
   // 入力Formを空にすると、元の表示（開いているフォルダの中身）に戻る
   await field.fill("")
   await expect(found).toHaveCount(0)
@@ -66,7 +68,7 @@ test("書庫の検索は、名前に言葉を含む物を中身の一覧に並�
   // 検索し直して、ツリーのフォルダの行を押しても、検索をやめてその中身を出す
   await field.fill("検索の試し")
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("status")).toHaveText("「検索の試し」を含む名前: 2 件")
+  await expect(head).toHaveText("「検索の試し」を含む名前: 2 件")
   await tree.getByRole("button", { name: "書庫", exact: true }).click()
   await expect(found).toHaveCount(0)
   await expect(field).toHaveValue("")
