@@ -104,6 +104,7 @@ test("鳥の道具で字を選ぶと、その字のそばにスタンドが出�
   await openFirstBook(page)
   await expect(frameOf(page).getByText("午後")).toBeVisible()
   await switchTool(page, "@matomezu/base:bird")
+  await expect(frameOf(page).getByText("午後")).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
   const { from, to } = await wordEnds(page, "会議を")
   await dragSelect(page, from, to)
   await expect(tellStand(page)).toBeVisible()
