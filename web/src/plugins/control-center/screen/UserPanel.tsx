@@ -1,4 +1,4 @@
-// 左の列の最上段: 題（全体設定の歯車）・あなた・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
+// 左の列の最上段: 題（全体設定の歯車）・あなたとその横の道具の切り替え（コントロールセンターが道具を使う間だけ）・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
 import { type CommandId, type MessageKey, NO_NAME } from "../../../plugin-api"
@@ -12,6 +12,7 @@ import {
   NO_UPDATE_STATUS,
   Panel,
   Tip,
+  ToolSwitch,
   useAvatar,
   useOpenSettings,
   useUpdateStatus,
@@ -93,16 +94,19 @@ export function UserPanel({
           </IconButton>
         )}
       </Band>
-      <div className={styles.me}>
-        <YouOrVisitor
-          nameClass={styles.meName}
-          you={
-            <>
-              <AvatarView asset={avatar} size={32} />
-              <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
-            </>
-          }
-        />
+      <div className={styles.meRow}>
+        <div className={styles.me}>
+          <YouOrVisitor
+            nameClass={styles.meName}
+            you={
+              <>
+                <AvatarView asset={avatar} size={32} />
+                <span className={styles.meName}>{userName === NO_NAME ? t("You") : userName}</span>
+              </>
+            }
+          />
+        </div>
+        <ToolSwitch framed />
       </div>
       <div className={styles.tiles}>
         {tiles.map(tile =>
