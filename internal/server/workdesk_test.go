@@ -98,7 +98,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 			continue
 		}
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil)
+		text := hub.joinedTextHeld(r, nil, 0)
 		hub.mu.Unlock()
 		// 作業が無い間のワーカーブックはワークルーム自身のブックで、その中身（ノートのページ 2 枚と、足したページの名前と id）が続く
 		for _, want := range []string{
@@ -113,20 +113,25 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		}
 	}
 
-	// 参加の文の全体は上限に収める: 字数が足りなければ、ノートは中身を落として id と字数と read_page だけにする
+	// 参加の文の全体は、AI のプログラムが名乗った上限に収める: 字数が足りなければ、ノートは中身を落として id と字数と read_page だけにする
 	long := strings.Repeat("あ", 2000)
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/workroom-note:note-line-add","args":{"kind":"workroom","text":"`+long+`"}}`, as); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("note-line-add = %s", got)
 	}
-	hub.mu.Lock()
-	full := hub.joinedBriefingHeld(room, joinedTextMax)
-	short := hub.joinedBriefingHeld(room, 1000)
-	hub.mu.Unlock()
-	if !strings.Contains(full, long) {
-		t.Fatalf("briefing within the limit = %q", full)
-	}
-	if strings.Contains(short, long) || !strings.Contains(short, "has 2000 characters: read it with read_page.") || utf8.RuneCountInString(short) > 1000 {
-		t.Fatalf("briefing over the budget = %q", short)
+	for _, r := range records {
+		if r.ID != a {
+			continue
+		}
+		hub.mu.Lock()
+		full := hub.joinedTextHeld(r, nil, 0)
+		short := hub.joinedTextHeld(r, nil, 2500)
+		hub.mu.Unlock()
+		if !strings.Contains(full, long) {
+			t.Fatalf("joined text without a limit = %q", full)
+		}
+		if strings.Contains(short, long) || !strings.Contains(short, "has 2000 characters: read it with read_page.") || utf8.RuneCountInString(carriedText+"\n"+short) > 2500 {
+			t.Fatalf("joined text within 2500 characters = %q", short)
+		}
 	}
 }
 
@@ -195,7 +200,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		}
 		found = true
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil)
+		text := hub.joinedTextHeld(r, nil, 0)
 		hub.mu.Unlock()
 		if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `".`; !strings.Contains(text, want) {
 			t.Fatalf("joined text = %q, want %q", text, want)

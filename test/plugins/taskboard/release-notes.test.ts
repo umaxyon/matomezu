@@ -4,12 +4,13 @@ import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Annotation } from "../../../web/src/core/annotation"
 import { backyardIdOf } from "../../../web/src/core/folders"
+import { translate } from "../../../web/src/core/i18n/i18n"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { aiDrawnOfPage, NO_AI_DRAWN } from "../../../web/src/plugins/base"
+import { aiDrawnOfPage, joinedBriefingIn, NO_AI_DRAWN } from "../../../web/src/plugins/base"
 import { RELEASE_NOTES } from "../../../web/src/plugins/page-types/release-notes"
 import { localDateOf, localTimeOf } from "../../../web/src/plugins/page-types/release-notes/lines"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
@@ -331,4 +332,33 @@ test("担当から外れて完了したチケットを、新しい順に 5 件�
   expect(text).not.toContain('"theirs"')
   expect(text).toContain('"t5" (2026-12-03): できた')
   expect(say("nobody")).toBeUndefined()
+})
+
+test("参加の文の字数が足りなければ、片付けたチケットの一覧は、対象の名前（文言の鍵でなく英語の訳）と字数だけにする", () => {
+  const b = board()
+  const mine = b.room("mine")
+  const t = b.ticket({ name: "t0", assignees: [mine] })
+  expect(b.user("ticket-complete", {}, { record: t }).ok).toBe(true)
+  const w = b.world()
+  const brief = (budget: number) =>
+    joinedBriefingIn(
+      CORE_CATALOG,
+      {
+        source: sourceOf(w.records),
+        folders: w.folders,
+        bookOf: () => undefined,
+        setting: () => undefined,
+        now: new Date(),
+      },
+      mine,
+      false,
+      budget,
+    )
+  expect(brief(10_000)).toContain('"t0"')
+  const short = brief(0)
+  const title = translate(CORE_CATALOG.messages, "en", HISTORY.title)
+  expect(title).not.toBe(HISTORY.title)
+  expect(short).toContain(`(What ${title} tells: `)
+  expect(short).not.toContain(HISTORY.title)
+  expect(short).not.toContain('"t0"')
 })
