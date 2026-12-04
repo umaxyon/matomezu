@@ -196,7 +196,7 @@ export function Blocking({
 }
 
 // 待つモーダル: 文 message と行 detail の上に回る輪を出し、閉じさせずに待たせる（Escape も外側も効かない）。
-// 待ちが長引いたら（late を渡したら）、その文の行と、閉じるボタン 1 つを出す（終わらなかったときに戻れるように）
+// 待ちが長引いたら（late を渡したら）、その行 lines と、閉じるボタン 1 つを出す（終わらなかったときに戻れるように）
 export function Waiting({
   message,
   detail,
@@ -204,13 +204,13 @@ export function Waiting({
 }: {
   message: string
   detail?: readonly string[]
-  late?: { message: string; action: string; onAction: () => void }
+  late?: { lines: readonly string[]; action: string; onAction: () => void }
 }) {
   const keep = useRef<HTMLButtonElement>(null)
   return (
     <ModalFrame
       message={message}
-      detail={late ? [...(detail ?? []), late.message] : detail}
+      detail={late ? [...(detail ?? []), ...late.lines] : detail}
       content={<span className={styles.spinner} role="status" aria-label={message} />}
       focus={keep}
     >
