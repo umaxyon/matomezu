@@ -27,7 +27,7 @@ import {
   useStage,
   useStageArea,
 } from "../../../../plugin-api/ui"
-import { growOf, NO_DRAFT, NO_GROW, pageContext } from "../../../base"
+import { growOf, NO_DRAFT, NO_GROW, ownerOfPiece, pageContext } from "../../../base"
 import {
   FolderIcon,
   NO_WRITING,
@@ -63,7 +63,6 @@ import { editorWidth, ICON, type LaidRow, laidArea, laidPage, nameLeft } from ".
 import { dirRootOf } from "../node"
 import { NodeIcon } from "../node-icon"
 import { FileIcon } from "../node-icons"
-import { nodeOfPiece } from "../search"
 import { PENCIL_TOOL } from "../tools"
 import styles from "./DirView.module.css"
 
@@ -142,7 +141,7 @@ const Rows = memo(function Rows({
   // 可変ページなら、行と説明が入るだけ右と下へ並べた印刷区画に空きを足した広さを、ステージに知らせる
   useStageArea(growing !== NO_GROW && laid ? laidArea(paper, growing, laid, true).size : NO_AREA)
   // 検索の当たりのある行を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの行を選ぶ）
-  const search = useSearchOwners(page?.id ?? "", nodeOfPiece, node => select([node]))
+  const search = useSearchOwners(page?.id ?? "", ownerOfPiece, node => select([node]))
   if (!page || !root || !shown || !laid || selected === undefined) return null
   const dir = root
   const { rows, lines, notes, divider } = laid

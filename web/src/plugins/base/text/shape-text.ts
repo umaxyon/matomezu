@@ -27,7 +27,7 @@ function ownText(catalog: CoreCatalog, shape: ShapeData): string {
 }
 
 // 同じ親の中の形 shapes を、上から下・横に並んだ物は左から右の順にする。行は、縦の範囲が今の行の範囲に重なる間は同じ行
-function inReadingOrder(catalog: CoreCatalog, shapes: readonly ShapeData[]): ShapeData[] {
+export function inReadingOrder(catalog: CoreCatalog, shapes: readonly ShapeData[]): ShapeData[] {
   const boxes = shapes.map(shape => {
     const size = placedSize(catalog, shape as PlacedShape)
     return { shape, top: shape.y, bottom: shape.y + (size === NO_SIZE ? 0 : size.h) }
