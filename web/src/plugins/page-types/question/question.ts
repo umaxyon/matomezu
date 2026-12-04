@@ -1,11 +1,19 @@
 // クエスチョンのページのタイプ: クエスチョンのページ 1 枚が 1 つの質問で、いつもクエスチョン（このタイプのバインダ）に入る。AI だけが書く（答えの形を書いたタイプは base の AI 書きのタイプで、作る・中身を変えるは認可ステップ ai-written が、名前を変える・1 枚だけ消すは question-by-ai が守る）。
-// 名前が問いの見出し、フィールドが質問文と選択肢とスニペット（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
+// 名前が問いの見出し、フィールドが質問文（マークダウン）と選択肢とスニペットと説明のページ（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
 import { z } from "zod"
 import type { ItemPage } from "../../../plugin-api"
-import { DOCUMENT_THEME_TYPE, NO_ANSWER, PAPER_IDS, type Scrap, ScrapSchema } from "../../base"
+import {
+  DOCUMENT_THEME_TYPE,
+  MARKDOWN_DOCUMENT_TOKENS,
+  NO_ANSWER,
+  PAPER_IDS,
+  type Scrap,
+  ScrapSchema,
+} from "../../base"
 import {
   CHOICES,
+  DETAIL,
   pageFieldsInput,
   QUESTION_TEXT,
   type QuestionChoices,
@@ -49,6 +57,21 @@ export const scrapOf = (page: ItemPage): Scrap | undefined => {
   const parsed = BOXED_SCRAP.safeParse(box?.props)
   return parsed.success ? parsed.data : undefined
 }
+
+// ページ page の説明のページの id（無ければ undefined）
+export const detailOf = (page: ItemPage): string | undefined => {
+  const parsed = DETAIL.safeParse((page as { detail?: unknown }).detail)
+  return parsed.success ? parsed.data : undefined
+}
+
+// 問いの文（マークダウンの文書）のテーマキー: base の並びの字の大きさと行の高さだけを、問いの画面の既定に替える
+const QUESTION_TOKENS = MARKDOWN_DOCUMENT_TOKENS.map(t =>
+  t.id === "markdown-font-size"
+    ? { ...t, value: "15px" }
+    : t.id === "markdown-line-height"
+      ? { ...t, value: "1.8" }
+      : t,
+)
 
 // ページ page の選択肢（無ければ undefined）
 export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
@@ -102,6 +125,7 @@ export const QUESTION = kit.definePageType({
     question: QUESTION_TEXT.describe("The question"),
     choices: CHOICES.describe("The choices, each with its id (none: the user only writes an answer)").optional(),
     snippets: SNIPPETS.optional(),
+    detail: DETAIL.describe("The id of a page of the worker book with a longer explanation").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
   holds,
@@ -109,6 +133,6 @@ export const QUESTION = kit.definePageType({
   theme: "@matomezu/base:standard",
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: QUESTION_PRESENTATION.id,
-  tokens: [],
+  tokens: QUESTION_TOKENS,
   answer: { schema: ANSWER, problem: (_catalog, page, answer) => answerProblem(page, answer), aiAnswer },
 })

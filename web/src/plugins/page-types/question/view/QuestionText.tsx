@@ -1,21 +1,20 @@
-// クエスチョンの質問文を描く: AI が改行を文字どおりの \n（バックスラッシュと n）で書くことがあるので、本当の改行と同じに <br/> で改行して見せる
-import { Fragment } from "react"
-import { EmojiText } from "../../../base/ui"
+// クエスチョンの質問文: マークダウンで描き、字を選べる（ドラッグで写せる）。AI が改行を文字どおりの \n（バックスラッシュと n）で書くことがあるので、読む前に本当の改行にする。
+// ページの上（問いの画面）はページのタイプのテーマキーで描き、ページの外（チケットスクリーンの答えの枠）は onSkin でスキンの値で描く
+import { CompactMarkdown } from "../../../base/ui"
 
-// 文 text を行に分ける（本当の改行と、文字どおりの \n で）
-export const questionLines = (text: string): string[] => text.split(/\r?\n|\\n/)
+// 文 text の、文字どおりの \n を本当の改行にした物
+export const questionMarkdown = (text: string): string => text.replace(/\\n/g, "\n")
 
-export function QuestionText({ text, className }: { text: string; className?: string }) {
-  const lines = questionLines(text)
-  return (
-    <p className={className}>
-      {lines.map((line, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: 行は文から作り直すだけで、並べ替えない
-        <Fragment key={i}>
-          {i > 0 && <br />}
-          <EmojiText text={line} />
-        </Fragment>
-      ))}
-    </p>
-  )
+export function QuestionText({
+  text,
+  of,
+  onSkin,
+  className,
+}: {
+  text: string
+  of: string
+  onSkin?: boolean
+  className?: string
+}) {
+  return <CompactMarkdown className={className} text={questionMarkdown(text)} of={of} onSkin={onSkin} />
 }

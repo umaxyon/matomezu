@@ -1,4 +1,4 @@
-// クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文・スニペット（写させる文と［コピー］）・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
+// クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文（マークダウン）・説明のページを開くリンク（ページのタイプのアイコンと題の札）・スニペット（写させる文と［コピー］）・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
 // 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［答えずに閉じる］はこのクエスチョン全部をやめる。
 // まだ問われていなければ、問いを読むだけで見せる。決着したら（送った・キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
@@ -18,13 +18,31 @@ import {
   useRecords,
   useShownBook,
   useShownPage,
+  useUiCatalog,
   useUnfinishedText,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
-import { ActionButton, EmojiText, OneLineText, TextArea, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
+import {
+  ActionButton,
+  EmojiText,
+  FileIcon,
+  OneLineText,
+  TextArea,
+  useBookOpenChoice,
+  WorkRecordLink,
+} from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
-import { type Answer, answerIn, choicesOf, QUESTION_CONTEXT, questionOf, scrapOf, snippetsOf } from "../question"
+import {
+  type Answer,
+  answerIn,
+  choicesOf,
+  detailOf,
+  QUESTION_CONTEXT,
+  questionOf,
+  scrapOf,
+  snippetsOf,
+} from "../question"
 import { answered } from "./answered"
 import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
@@ -220,6 +238,7 @@ function Asked({
   const answer = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
   const choices = choicesOf(page)
   const scrap = scrapOf(page)
+  const detail = detailOf(page)
   const at = binder.pages.findIndex(p => p.id === page.id)
   const last = at === binder.pages.length - 1
   // 書いた文は書きかけ置き場にも預ける（読み直しても戻る。戻った文は、焦点を外すか次へ進むと答えに入る）
@@ -259,7 +278,8 @@ function Asked({
         <h2 className={styles.title}>
           <EmojiText text={page.title} />
         </h2>
-        <QuestionText className={styles.text} text={questionOf(page)} />
+        <QuestionText className={styles.text} text={questionOf(page)} of={page.id} />
+        {detail !== undefined && <Detail book={book} page={detail} />}
         <Snippets snippets={snippetsOf(page)} />
         {scrap && <Figure book={book} scrap={scrap} />}
         {choices && (
@@ -424,5 +444,30 @@ function Figure({ book, scrap }: { book: string; scrap: Scrap }) {
         )}
       </figcaption>
     </figure>
+  )
+}
+
+// 説明のページを開くリンク: ページのタイプのアイコンと題を札にして出す（押すと開く）。そのページが無ければ、無いと出す
+function Detail({ book, page }: { book: string; page: string }) {
+  const t = useMessages(kit)
+  const shown = useShownBook()
+  const found = shown === NO_BOOK ? NO_PAGE : findPage(shown, page)
+  const icon = useUiCatalog().pageTypeIcons.get(found === NO_PAGE ? "" : found.page.type)
+  const choice = useBookOpenChoice({ book, page })
+  if (found === NO_PAGE) return <p className={styles.detailGone}>{t("The explanation page is gone")}</p>
+  return (
+    <>
+      <button type="button" className={styles.detail} onClick={choice.onClick}>
+        <span className={styles.detailIcon}>{icon ?? <FileIcon />}</span>
+        <span className={styles.detailText}>
+          <span className={styles.detailLead}>{t("More in")}</span>
+          <OneLineText className={styles.detailTitle} text={found.page.title} />
+        </span>
+        <span className={styles.detailArrow} aria-hidden="true">
+          →
+        </span>
+      </button>
+      {choice.bubble}
+    </>
   )
 }
