@@ -379,7 +379,7 @@ test("AI が書く問いの文・問いの名前・選択肢の説明は、字�
   expect(said(update("い".repeat(MAX_QUESTION_LENGTH + 1)))).toContain("worker-page-add")
 })
 
-test("問いの名前の上限は、AI が page-update で名前を変えるときにも効く", () => {
+test("問いの名前の上限は、AI が page-update・entry-rename で名前を変えるときにも効く", () => {
   const { act, ai } = world()
   const long = "題".repeat(MAX_QUESTION_TITLE_LENGTH + 1)
   const asked = act(ai, ASK, { title: "名前の相談", questions: [NAME] }).result as { pages: [string] }
@@ -389,6 +389,9 @@ test("問いの名前の上限は、AI が page-update で名前を変えると�
   expect(refused.ok).toBe(false)
   expect(JSON.stringify(refused)).toContain("title:")
   expect(rename(ai, "題".repeat(MAX_QUESTION_TITLE_LENGTH)).ok).toBe(true)
+  const renamed = act(ai, "@matomezu/base:entry-rename", { entry: asked.pages[0], title: long })
+  expect(renamed.ok).toBe(false)
+  expect(JSON.stringify(renamed)).toContain("title:")
 })
 
 test("上限より長い問いの文・選択肢の説明を持つクエスチョンのページも、ページの形に合う（読めない物にならない）", () => {
