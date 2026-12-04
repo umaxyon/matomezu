@@ -591,6 +591,8 @@ export type Step = {
 }
 
 const pwJson = (logs: string, step: string) => join(logs, `${step}.json`)
+// e2e の止まった所（scripts/e2e-stopped-at.ts が、落ちたテストの「ファイル:行」から止まった所の 1 行を引く形で書く）
+const stoppedJson = (logs: string, step: string) => join(logs, `${step}.stopped-at.json`)
 const readPwJson = (logs: string) => (existsSync(pwJson(logs, "e2e")) ? readFileSync(pwJson(logs, "e2e"), "utf8") : "")
 
 // 軽い順。どれも通ったときだけ go と同時に E2E を流す
@@ -633,7 +635,8 @@ const goStep = (plan: Pick<Plan, "net">): Step => ({
 })
 
 const e2eStep = (plan: Pick<Plan, "net">): Step => {
-  const cmd = ["bunx", "playwright", "test", "--reporter=list,json", ...(plan.net ? [] : ["--grep-invert", NET_TAG])]
+  // レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足る
+  const cmd = ["bunx", "playwright", "test", ...(plan.net ? [] : ["--grep-invert", NET_TAG])]
   return {
     step: "e2e",
     cmd,
@@ -644,10 +647,12 @@ const e2eStep = (plan: Pick<Plan, "net">): Step => {
       const results = join(queue, "e2e", ".results")
       if (existsSync(results)) cpSync(results, join(logs, "e2e.results"), { recursive: true })
       if (existsSync(pwJson(logs, "e2e"))) copyFileSync(pwJson(logs, "e2e"), pwJson(logs, "e2e.first"))
+      if (existsSync(stoppedJson(logs, "e2e"))) copyFileSync(stoppedJson(logs, "e2e"), stoppedJson(logs, "e2e.first"))
     },
     env: logs => ({
       PLAYWRIGHT_JSON_OUTPUT_FILE: pwJson(logs, "e2e"),
       PLAYWRIGHT_JSON_OUTPUT_NAME: pwJson(logs, "e2e"),
+      MATOMEZU_E2E_STOPPED_AT: stoppedJson(logs, "e2e"),
     }),
   }
 }
@@ -749,7 +754,7 @@ function worktreesOf(dir: string): string[] {
   }
 }
 
-// e2e の落ちに、落ちた時の遅れと重かった worktree を添える（はじめの回の報告と、ログの置き場の下の前の回で測る）
+// e2e の落ちに、落ちた時の遅れと重かった worktree（はじめの回の報告と、ログの置き場の下の前の回で測る）と、はじめの回で止まった所を添える
 function withLoadNotes(r: StepResult, logs: string): StepResult {
   if (r.failures.length === 0) return r
   try {
@@ -757,10 +762,11 @@ function withLoadNotes(r: StepResult, logs: string): StepResult {
     const run = ranOf(existsSync(first) ? readFileSync(first, "utf8") : readPwJson(logs))
     const base = medians(pastRuns(dirname(logs)))
     const samples = readSamples(join(logs, LOAD_LOG))
+    const stopped = readStopped(logs)
     return {
       ...r,
       failures: r.failures.map(f => {
-        const note = loadNote(f.where, run, base, samples)
+        const note = loadNote(f.where, run, base, samples) + stoppedNote(f.where, stopped)
         return note === "" ? f : { ...f, note }
       }),
     }
@@ -768,6 +774,21 @@ function withLoadNotes(r: StepResult, logs: string): StepResult {
     return r
   }
 }
+
+// はじめの回の、落ちたテストの「ファイル:行」から止まった所の 1 行を引く表（無ければ空）
+function readStopped(logs: string): Record<string, string> {
+  const first = stoppedJson(logs, "e2e.first")
+  const file = existsSync(first) ? first : stoppedJson(logs, "e2e")
+  try {
+    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+// 落ちた所 where の、止まった所の一言（表に無ければ空）
+export const stoppedNote = (where: string, stopped: Record<string, string>): string =>
+  stopped[where] === undefined ? "" : `（止まった所 ${stopped[where]}）`
 
 // ---- 取り込み ----
 

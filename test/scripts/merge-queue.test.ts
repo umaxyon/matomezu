@@ -44,6 +44,7 @@ import {
   type Steps,
   stack,
   stepsFor,
+  stoppedNote,
   succeeded,
   summary,
   testAll,
@@ -846,4 +847,10 @@ test("一緒に流した頼みには、そのブランチの行き先と作り�
   })
   expect(reportFor(report, [{ name: "feat/a", sha: "1" }]).regenerated).toEqual([{ name: "feat/a", sha: "1" }])
   expect(reportFor(report, [{ name: "feat/c", sha: "9" }]).outcomes.map(o => o.kind)).toEqual(["main-side"])
+})
+
+test("e2e の落ちに、はじめの回で止まった所を添える。表に無い落ちには何も添えない", () => {
+  const stopped = { "shape-panel.spec.ts:15": "Click @ e2e/helpers/stage-menu.ts:50" }
+  expect(stoppedNote("shape-panel.spec.ts:15", stopped)).toBe("（止まった所 Click @ e2e/helpers/stage-menu.ts:50）")
+  expect(stoppedNote("smoke.spec.ts:300", stopped)).toBe("")
 })
