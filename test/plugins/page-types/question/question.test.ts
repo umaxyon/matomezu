@@ -454,7 +454,7 @@ test("owner を省けば今の作業のブックに、workroom ならワーク�
   const workBook = work.result?.book as string
   const ownBook = own.result?.book as string
   expect(workBook).not.toBe(ownBook)
-  // ワークルーム自身のブックは、ノートのページ 2 枚と並ぶ
+  // owner work は今の作業のブック
   expect(act(ai, ASK, { title: "続き", questions: [NAME], owner: "work" }).result?.book).toBe(workBook)
   // 説明のページは、選んだブックのページでなければ断る
   const page = act(ai, "@matomezu/base:worker-page-add", {
