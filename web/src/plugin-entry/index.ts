@@ -235,6 +235,7 @@ export {
   STRETCH_BOTH,
   scrapAreaRange,
   scrapScaleFits,
+  scrapScaleForWidth,
   scrapScaleMin,
   scrapSize,
   scrapUsersOf,
