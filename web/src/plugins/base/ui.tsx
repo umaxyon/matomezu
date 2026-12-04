@@ -220,6 +220,7 @@ export {
   WriteMailIcon,
 } from "./mail/ui"
 export {
+  CompactMarkdown,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   type MarkdownRead,
@@ -230,6 +231,7 @@ export {
 export { KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
 export {
+  FileIcon,
   NO_LINEUP,
   PageProblemsView,
   PageSettingsDialogView,
