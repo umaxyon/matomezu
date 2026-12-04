@@ -17,13 +17,17 @@
 .title {
   font-weight: bold;
 }
+/* 問いの題は、ドラッグで選んで写せる（問いの文は QuestionText） */
+.title {
+  -webkit-user-select: text;
+  user-select: text;
+}
 .none {
   font-size: 12px;
   color: var(--skin-text-muted);
 }
 .text {
   margin: 0;
-  white-space: pre-wrap;
 }
 .choices {
   list-style: none;

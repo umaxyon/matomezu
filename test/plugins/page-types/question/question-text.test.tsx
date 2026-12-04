@@ -1,22 +1,34 @@
-// クエスチョンの質問文: 本当の改行も、文字どおりの \n（バックスラッシュと n）も、<br/> で改行して見せる
+// クエスチョンの質問文: マークダウンで描く。文字どおりの \n（バックスラッシュと n）は、読む前に本当の改行にする
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
-import { QuestionText, questionLines } from "../../../../web/src/plugins/page-types/question/view/QuestionText"
+import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { QuestionText, questionMarkdown } from "../../../../web/src/plugins/page-types/question/view/QuestionText"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../../web/src/store/create"
+import { MatomezuProvider } from "../../../../web/src/ui/store-context"
 
 afterEach(cleanup)
 
-test("文字どおりの \\n と本当の改行で行に分ける", () => {
-  expect(questionLines("たとえば次のような時です。\\n・このホストの AI と")).toEqual([
-    "たとえば次のような時です。",
-    "・このホストの AI と",
-  ])
-  expect(questionLines("一行目\n二行目\r\n三行目")).toEqual(["一行目", "二行目", "三行目"])
-  expect(questionLines("改行の無い文")).toEqual(["改行の無い文"])
+function show(text: string) {
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
+  return render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <QuestionText text={text} of="p1" />
+    </MatomezuProvider>,
+  )
+}
+
+test("文字どおりの \\n は本当の改行にし、本当の改行はそのまま", () => {
+  expect(questionMarkdown("たとえば次のような時です。\\n・このホストの AI と")).toBe(
+    "たとえば次のような時です。\n・このホストの AI と",
+  )
+  expect(questionMarkdown("一行目\n二行目")).toBe("一行目\n二行目")
 })
 
-test("行の間に <br/> を挟み、\\n の文字は出さない", () => {
-  const { container } = render(<QuestionText text={"一行目\\n二行目\\n三行目"} />)
-  const p = container.querySelector("p")
-  expect(p?.querySelectorAll("br").length).toBe(2)
-  expect(p?.textContent).toBe("一行目二行目三行目")
+test("**太字** は太字に、箇条書きはリストに描き、\\n の文字は出さない", () => {
+  const { container } = show("どちらに**しますか**。\\n\\n- 左\\n- 右")
+  expect(container.querySelector("strong")?.textContent).toBe("しますか")
+  expect(container.querySelectorAll("li").length).toBe(2)
+  expect(container.textContent).not.toContain("\\n")
+  expect(container.textContent).not.toContain("**")
 })

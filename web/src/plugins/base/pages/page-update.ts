@@ -13,6 +13,7 @@ import { contentIdMaker } from "../utils/ids"
 import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
 import { fieldsArgs, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
+import { titleDeclined } from "./page-title"
 import { canChoose, typePaperChoices } from "./pages"
 
 const ARGS = z.strictObject({
@@ -34,7 +35,7 @@ export const PAGE_UPDATE = kit.defineAction({
   id: "page-update",
   attach: { pages: true },
   aiDescription:
-    "Change a page: title (not empty), paper and orientation (among the page type's; refused if the page's shapes would not fit), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id). Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
+    "Change a page: title (not empty; its page type may limit the title an AI gives, refused with how), paper and orientation (among the page type's; refused if the page's shapes would not fit), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id). Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
   title: "Update page",
   target: "page",
   args: ARGS,
@@ -45,6 +46,8 @@ export const PAGE_UPDATE = kit.defineAction({
     }),
   permissionScope: "page",
   run: (found, args, ctx) => {
+    const refused = titleDeclined(ctx.catalog, ctx.actor, found.type, args.title)
+    if (refused) return refused
     const written = writeFields(ctx.catalog, found, args.fields, "update", contentIdMaker(found, ctx.newId))
     if ("declined" in written) return written
     const papered = withPaper(ctx.catalog, written.page, args)

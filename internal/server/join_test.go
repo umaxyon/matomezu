@@ -235,9 +235,11 @@ func TestParticipantCallsAreNotedAndJoinedIsToldOnce(t *testing.T) {
 	if _, h := call(t, "GET", s.URL+"/api/ai/books", "", nil); h.Get(aiwire.NoticeHeader) != "" {
 		t.Fatalf("a notice without the participant's id = %q", h.Get(aiwire.NoticeHeader))
 	}
+	// ワークルームを作ったときに現れたワークルーム自身のブック（ノートのページ 2 枚）
+	own, _ := hub.MyWorkerBook(joined.Participant)
 	_, h := call(t, "GET", s.URL+"/api/ai/books", "", id)
-	if text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader)); text != "You joined matomezu. Workroom name: ひよこ\n"+joinedAllowText+"\n"+
-		`Your worker book has no pages yet: add one with @matomezu/base:worker-page-add. It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "my-workdesk" shows it. `+
+	if text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader)); own == "" || text != "You joined matomezu. Workroom name: ひよこ\n"+joinedAllowText+"\n"+
+		`Your worker book (the book of your current work) is `+own+`, with 2 pages: read it with read_book. It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "my-workdesk" shows it. `+
 		`To write to the user about your current work (to consult), add a page to your worker book with worker-page-add instead of making a book with book-create. `+
 		`When you have finished your current work, ask the user whether it may be closed with @matomezu/base:close-request-open, not with a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. `+
 		`Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with @matomezu/question:question-ask and an answer sheet, not with your AI program's own tool for asking the user.` {

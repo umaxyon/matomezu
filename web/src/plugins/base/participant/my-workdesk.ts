@@ -8,26 +8,32 @@ import { aiWorkroomIdleIn, aiWorkroomIdleReadsOf, readWorkRecordText, workroomWo
 import { aiJoinedHintsIn } from "./ai-joined-hint"
 import { type FoundWorkerBook, foundWorkerBookOf, NO_WORKER_BOOK, workerBookOf, workerBookReadsOf } from "./worker-book"
 import { WORKER_PAGE_ADD, WRITE_IN_WORKER_BOOK } from "./worker-page-add"
+import { WORKROOM } from "./workroom"
 
-// ワークルーム room のワーカーブックの名前 title と、在るワーカーブック found（まだ無ければ NO_WORKER_BOOK）。read は workerBookReadsOf の種類を読める読み口
+// ワークルーム room のワーカーブックの名前 title と、在るワーカーブック found（まだ無ければ NO_WORKER_BOOK）と、
+// ワーカーブックが作業のブックなら、在るワークルーム自身のブックの id own（ほかは undefined）。read は workerBookReadsOf の種類を読める読み口
 export function workerBookIn(
   catalog: CoreCatalog,
   read: RecordReader,
   folders: Folders,
   room: string,
-): { title: string; found: FoundWorkerBook | typeof NO_WORKER_BOOK } {
+): { title: string; found: FoundWorkerBook | typeof NO_WORKER_BOOK; own: string | undefined } {
   const { workKey, title } = workerBookOf(catalog, read, room)
-  return { title, found: foundWorkerBookOf(folders, workKey) }
+  const own =
+    workKey.subject === WORKROOM.id ? NO_WORKER_BOOK : foundWorkerBookOf(folders, { subject: WORKROOM.id, id: room })
+  return { title, found: foundWorkerBookOf(folders, workKey), own: own === NO_WORKER_BOOK ? undefined : own.book }
 }
 
 // 呼んだ AI のワークルーム room の作業机（ホストのエンジンが読む。AI の read_folder と参加の文に出す）:
 // ワークルームのフォルダの id（無ければ undefined）、ワーカーブックの id（まだ無ければ undefined）とそのページの数、
+// ワーカーブックが作業のブックなら、ワークルーム自身のブックの id own（作業中でないか、まだ無ければ undefined。作業机でワーカーブックの下に出す）、
 // 作業中なら取り組んでいる作業のレコード work（空きか、作業を答える種類が無ければ undefined）、
 // 参加の文に足す英語の文 forAi（作業中なら、頭にその作業の名前と読み方。空きのワークルームなら、aiWorkroomIdle の文も。アクションの aiJoinedHint の文も）
 export interface MyWorkdesk {
   workrooms: string | undefined
   book: string | undefined
   pages: number
+  own: string | undefined
   work: MyWork | undefined
   forAi: string
 }
@@ -42,16 +48,18 @@ interface MyWork {
 // 常駐の読み口 source と書庫の表 folders から、ワークルーム room の MyWorkdesk
 export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders: Folders, room: string): MyWorkdesk {
   const read = readerOf(catalog, source, [...workerBookReadsOf(catalog), ...aiWorkroomIdleReadsOf(catalog)])
-  const { found } = workerBookIn(catalog, read, folders, room)
+  const { found, own } = workerBookIn(catalog, read, folders, room)
   const workrooms = Object.values(folders).find(f => systemFolderOf(f) === WORKROOMS.id)?.id
   const book = found === NO_WORKER_BOOK ? undefined : found.book
   const pages = found === NO_WORKER_BOOK ? 0 : found.pages.length
-  const where =
-    book === undefined
-      ? `Your worker book has no pages yet: add one with ${WORKER_PAGE_ADD.id}.`
-      : `Your worker book (the book of your current work) is ${book}, with ${pages} page${pages === 1 ? "" : "s"}: read it with read_book.`
   const work = workroomWorkIn(catalog, read, room)
   const working = work !== "unknown" && work.kind === "working" ? work.key : undefined
+  const where =
+    book === undefined
+      ? `${working ? "The worker book of your current work" : "Your worker book"} has no pages yet: add one with ${WORKER_PAGE_ADD.id}.`
+      : `Your worker book (the book of your current work) is ${book}, with ${pages} page${pages === 1 ? "" : "s"}: read it with read_book.`
+  // 作業中は、作業机のワーカーブックの下にワークルーム自身のブックも在る
+  const ownText = own === undefined ? "" : ` Your workroom's own book ${own} stays below it on your workdesk.`
   const myWork: MyWork | undefined = working && {
     kind: working.subject,
     id: working.id,
@@ -66,7 +74,8 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
     workrooms,
     book,
     pages,
+    own,
     work: myWork,
-    forAi: `${current}${where}${idle} It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "${MY_WORKDESK}" shows it. ${WRITE_IN_WORKER_BOOK}${hints}`,
+    forAi: `${current}${where}${ownText}${idle} It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "${MY_WORKDESK}" shows it. ${WRITE_IN_WORKER_BOOK}${hints}`,
   }
 }

@@ -5,6 +5,7 @@ import { asBird } from "../birds"
 import { REDO_ICON, UNDO_ICON } from "../history/icons"
 import { LockIcon } from "../lock/LockIcon"
 import { FileIcon } from "../pages/FileIcon"
+import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ReferenceIcon } from "../pages/ReferenceIcon"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
@@ -78,7 +79,7 @@ export function RowIcon({
   ) : row.kind === "page" ? (
     typed
   ) : row.kind === "reference" ? (
-    <ReferenceIcon icon={(row.referenceBinder ? (binderIcon ?? typed) : typed) ?? <FileIcon />} />
+    <ReferenceIcon icon={(row.referenceBinder ? binderIcon : undefined) ?? pageTypeIconOf(ui, row.type)} />
   ) : undefined
   return (
     <span className={picture === undefined ? className : `${className} ${styles.typed}`}>

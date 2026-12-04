@@ -120,10 +120,11 @@ func (e *Engine) WorkroomActivities(workrooms []string, src Source) (out map[str
 }
 
 // MyWorkdesk は、AI のワークルームの作業机（base の myWorkdeskIn）: ワークルームのフォルダの id（無ければ空）、ワーカーブックの id（まだ無ければ空）、
-// 作業中なら取り組んでいる作業のレコード（空きなら nil）、参加の文に足す英語の文
+// ワーカーブックが作業のブックなら、ワークルーム自身のブックの id（ほかは空）、作業中なら取り組んでいる作業のレコード（空きなら nil）、参加の文に足す英語の文
 type MyWorkdesk struct {
 	Workrooms string  `json:"workrooms"`
 	Book      string  `json:"book"`
+	Own       string  `json:"own"`
 	Work      *MyWork `json:"work"`
 	ForAI     string  `json:"forAi"`
 }
