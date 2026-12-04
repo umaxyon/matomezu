@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// ページとレコードの伝言に removeOnRead: false を足す。もう持つ伝言と、伝言でないアノテーションは変えない
+// ページとレコードの伝言に removeOnRead: false を足す（キーの並びは変えない）。もう持つ伝言と、伝言でないアノテーションは変えない
 func TestNoteRemoveOnReadIsAdded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 61,
@@ -17,9 +17,9 @@ func TestNoteRemoveOnReadIsAdded(t *testing.T) {
 	)
 	db := open(t, path).(*sqliteStorage).db
 	want := map[string]string{
-		`SELECT body FROM page_annotations WHERE page = 'p1'`: `[{"anchors":["a"],"annotation":"@matomezu/base:note","id":"n1","props":{"addedAt":"t","bubble":true,"removeOnRead":false,"text":"x","workroom":"w"}},{"anchors":["a"],"annotation":"@matomezu/base:mark","id":"m1","props":{"workroom":"w","addedAt":"t"}}]`,
+		`SELECT body FROM page_annotations WHERE page = 'p1'`: `[{"id":"n1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"w","text":"x","bubble":true,"addedAt":"t","removeOnRead":false}},{"id":"m1","annotation":"@matomezu/base:mark","anchors":["a"],"props":{"workroom":"w","addedAt":"t"}}]`,
 		`SELECT body FROM page_annotations WHERE page = 'p2'`: `[{"id":"n2","annotation":"@matomezu/base:note","anchors":["a"],"props":{"removeOnRead":true}}]`,
-		`SELECT body FROM record_annotations WHERE id = 't1'`: `[{"anchors":["a"],"annotation":"@matomezu/base:note","id":"n3","props":{"removeOnRead":false,"text":"y"}}]`,
+		`SELECT body FROM record_annotations WHERE id = 't1'`: `[{"id":"n3","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"y","removeOnRead":false}}]`,
 	}
 	for q, w := range want {
 		var b string
