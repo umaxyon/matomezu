@@ -82,7 +82,7 @@ test("AI が伝言を読むと、上からマーキーが下りて「AIが伝言
     page: string
   }
   await addBox(page, 200, 150, "一")
-  await writeNote(page, items(page).filter({ hasText: "一" }), "読んで")
+  await writeNote(page, items(page).filter({ hasText: "一" }), "読んで", undefined, true)
   await openOutbox(page)
   const row = leftSidePanel(page).getByRole("listitem")
   await expect(row).toContainText("読んで")

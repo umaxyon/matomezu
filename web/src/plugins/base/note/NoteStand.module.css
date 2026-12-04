@@ -13,10 +13,10 @@
   font-size: 12px;
   line-height: 1.5;
 }
-/* 送り先の縦の並び: 5 行（行の高さ 28px と行の間 2px）より多ければ、並びの中で送る。
-   送れると気づけるよう、溝とつまみを全体の細いバー（base/scrollbar）より濃く出す */
+/* 送り先の縦の並び: 3 行半（行の高さ 28px と行の間 2px）より多ければ、並びの中で送る。4 行目の上半分が覗いて、送れると分かる。
+   溝とつまみも、全体の細いバー（base/scrollbar）より濃く出す */
 .recipients {
-  max-height: calc(28px * 5 + 2px * 4);
+  max-height: calc(28px * 3.5 + 2px * 3);
   overflow-y: auto;
 }
 .recipients::-webkit-scrollbar-track {
@@ -56,4 +56,21 @@
   max-width: 320px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* 下の行: 左に「読んだら消す」、右にボタン */
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.removeOnRead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.removeOnRead:has(input:disabled) {
+  color: var(--skin-text-muted);
+  cursor: default;
 }

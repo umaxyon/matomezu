@@ -79,7 +79,7 @@ const spanNote = (id: string, span: TextSpan): Annotation => ({
   id,
   annotation: "@matomezu/base:note",
   anchors: [span],
-  props: { workroom: "w", text: "x", bubble: true, addedAt: "t" },
+  props: { workroom: "w", text: "x", bubble: true, addedAt: "t", removeOnRead: false },
 })
 
 test("prune はスパンを写し、字が全部消えた物を消す。変わらなければ同じ並び", () => {

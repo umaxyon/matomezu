@@ -315,7 +315,7 @@ test("ロックしたブックの外のページは、ページが対象のア�
   const noted = performIn(
     { ...w, records: { ...w.records, ...records } },
     "@matomezu/base:note-add",
-    { workroom: "r1", anchors: ["a"], text: "見て" },
+    { workroom: "r1", anchors: ["a"], text: "見て", removeOnRead: false },
     { page: "x2" },
     libraryCtx(),
   )

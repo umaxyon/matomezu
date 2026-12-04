@@ -282,6 +282,8 @@ var migrations = []string{
 		updated_at TEXT NOT NULL,
 		PRIMARY KEY (subject, id)
 	);`,
+	// 伝言に、読んだら消すか（removeOnRead）を足す（Go の移し替え。migrate_note_remove_on_read.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -322,6 +324,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	57: dropStoryPrompt,
 	58: addReleaseNotePending,
 	59: addCompletedAt,
+	61: addNoteRemoveOnRead,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）
