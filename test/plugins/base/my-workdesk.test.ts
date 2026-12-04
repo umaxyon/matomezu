@@ -1,4 +1,5 @@
-// 呼んだ AI の作業机（participant/my-workdesk.ts）: ワークルームのフォルダとワーカーブックを引き、ページの数はバインダの中も数え、参加の文はページの数で言い分ける
+// 呼んだ AI の作業机（participant/my-workdesk.ts）: ワークルームのフォルダとワーカーブックを引き、ページの数はバインダの中も数え、
+// 作業が無い間の参加の文は、ワーカーブックがワークルーム自身のブックだと言う（中身は joinedBriefingIn が続けて言う）
 import { expect, test } from "bun:test"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { backyardIdOf, type Folder, type Folders } from "../../../web/src/core/folders"
@@ -53,11 +54,11 @@ const deskOf = (room: string) => myWorkdeskIn(CORE_CATALOG, sourceOf(records), f
 
 test("ワーカーブックのページの数は、バインダの中のページも数える", () => {
   expect(deskOf("r1")).toMatchObject({ workrooms: "wf", book: "b1", pages: 3 })
-  expect(deskOf("r1").forAi).toContain("is b1, with 3 pages: read it with read_book.")
+  expect(deskOf("r1").forAi).toContain("is your workroom's own book b1.")
 })
 
-test("参加の文は、ページが 1 枚なら単数で、ブックが無ければページを足すアクションを伝える", () => {
-  expect(deskOf("r2").forAi).toContain("is b2, with 1 page: read it with read_book.")
+test("参加の文は、ブックが無ければページを足すアクションを伝える", () => {
+  expect(deskOf("r2").forAi).toContain("is your workroom's own book b2.")
   expect(deskOf("r3")).toMatchObject({ workrooms: "wf", book: undefined, pages: 0 })
   expect(deskOf("r3").forAi).toContain("has no pages yet: add one with @matomezu/base:worker-page-add.")
   expect(deskOf("r3").forAi).toContain(`read_folder with folder "${MY_WORKDESK}"`)

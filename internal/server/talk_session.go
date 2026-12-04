@@ -16,7 +16,10 @@ package server
 //	welcomes は、そのセッションの、受け入れ済みで伝えていない参加者（伝えたと印を付けて返す）。unbound は、そのセッションが誰にも結ばれておらず、結ばれていない参加者がいる（記録を調べる値打ちがある）
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -66,6 +69,30 @@ func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord) string
 	text := joinedText(roomName(rooms, s.Workroom))
 	if d, ok := h.myWorkdeskHeld(s.Workroom); ok && d.ForAI != "" {
 		text += "\n" + d.ForAI
+	}
+	if b := h.joinedBriefingHeld(s.Workroom); b != "" {
+		text += "\n" + b
+	}
+	return text
+}
+
+// joinedBriefingHeld は、ワークルーム room の AI に、参加を伝える文に続けて渡す文（engine.JoinedBriefing。ワークルーム自身のワーカーブックのノートなど）。
+// ワークルームに入っていない・エンジンが答えなければ空（h.mu を持って呼ぶ）
+func (h *Hub) joinedBriefingHeld(room string) string {
+	if room == "" {
+		return ""
+	}
+	bookOf := func(id string) (json.RawMessage, bool) {
+		e, ok := h.books[id]
+		if !ok || h.outOfSight(id) {
+			return nil, false
+		}
+		return e.body, true
+	}
+	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), recordSource{h}, bookOf)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "could not tell the workroom", room, "what its own book holds:", err)
+		return ""
 	}
 	return text
 }

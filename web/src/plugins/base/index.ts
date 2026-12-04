@@ -467,6 +467,7 @@ export {
 export {
   AFTER_SWITCH,
   type AfterSwitch,
+  type AiJoinedPage,
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
@@ -479,6 +480,7 @@ export {
   isChosenAdminWorkroomIn,
   isWorkroomPage,
   JOINED_MESSAGE,
+  joinedBriefingIn,
   leftTitleIn,
   myWorkdeskIn,
   NO_AI_UI,

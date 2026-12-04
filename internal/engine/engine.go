@@ -58,7 +58,8 @@ func PrintOf(b []byte) string {
 type Engine struct {
 	mu            sync.Mutex
 	vm            *goja.Runtime
-	source        Source // 行っている間だけある、レコードを引く口（PerformWith）
+	source        Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
+	bookOf        func(id string) (json.RawMessage, bool) // 参加の文を組む間だけある、書庫のブック（組んだ物）を引く口（JoinedBriefing）
 	kinds         func() string
 	aiRows        func(string, string) string
 	keysOf        func(string, string) string
@@ -105,6 +106,7 @@ type Engine struct {
 	leftTitle     func(string, string) string
 	isChosenAdmin func(string) bool
 	myWorkdesk    func(string, string) string
+	briefing      func(string, string, string) string
 	handoffDue    func(string) string
 	activities    func(string) string
 	live          func(string, string, string, string) string
@@ -148,6 +150,19 @@ func New() (*Engine, error) {
 			return ""
 		}
 		body, ok := e.source.Record(subject, id)
+		if !ok {
+			return ""
+		}
+		return string(body)
+	}); err != nil {
+		return nil, err
+	}
+	// engine.js が参加の文を組んでいる間に書庫のブックを引く口（組んだブックの JSON。組んでいない間と、無いブックは空の文字）
+	if err := vm.Set("matomezuHostBook", func(id string) string {
+		if e.bookOf == nil {
+			return ""
+		}
+		body, ok := e.bookOf(id)
 		if !ok {
 			return ""
 		}
@@ -265,6 +280,7 @@ func New() (*Engine, error) {
 		{"matomezuLeftTitle", &e.leftTitle},
 		{"matomezuIsChosenAdminWorkroom", &e.isChosenAdmin},
 		{"matomezuMyWorkdesk", &e.myWorkdesk},
+		{"matomezuJoinedBriefing", &e.briefing},
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},
 		{"matomezuUnexpired", &e.live},

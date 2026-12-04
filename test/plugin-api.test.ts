@@ -1229,6 +1229,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "workTitleIn",
     "leftTitleIn",
     "myWorkdeskIn",
+    "joinedBriefingIn",
     "handoffDueIn",
     "workroomActivitiesFrom",
   ]

@@ -1,0 +1,161 @@
+// 参加した AI に、参加を伝える文に続けて渡す、ワークルーム自身のワーカーブックの中身（参加のときと、前の会話から移したときだけ常駐が引く。read_folder では引かない）:
+// タイプの定義の aiJoinedPage を書いたページはその文を（上限を超えていれば id と字数だけ）、ほかのページとバインダは名前と id を。
+// 対象の定義の aiJoinedWorkroom の文（そのワークルームが片付けた作業など）も続ける。管理者のワークルームには、各ワークルームの作業と、
+// aiJoinedPage を書いたページの id と字数の一覧も添える
+import type { CoreCatalog } from "../../../core/core-catalog"
+import type { Folders } from "../../../core/folders"
+import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
+import type { Book } from "../../../core/schema/book"
+import type { Workroom } from "."
+import { workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf, workTitleOf } from "./activity"
+import { foundWorkerBookOf, NO_WORKER_BOOK } from "./worker-book"
+import { WORKROOM } from "./workroom"
+
+// 参加を伝える文に、ページを中身ごと入れるタイプが書く物
+export interface AiJoinedPage {
+  // このタイプのページの前に 1 度だけ添える英語の文（書き方の説明がどのアクションに在るか、など。無くてよい）
+  hint?: string
+  // textOf が読むレコードの種類と、利用者の設定の項目
+  reads: readonly string[]
+  readsSettings?: readonly string[]
+  // ページ page（ページの JSON）の、AI に渡す英語の文と、その字数と上限（字数が上限を超えれば、文の代わりに id と字数だけを渡す）。
+  // read は reads の種類だけを読める読み口、setting は readsSettings の項目だけを読む口、now は今の時点
+  textOf(
+    page: Readonly<Record<string, unknown>>,
+    read: RecordReader,
+    setting: (id: string) => unknown,
+    now: Date,
+  ): { text: string; characters: number; limit: number }
+}
+
+declare module "../../../core/catalog" {
+  interface PageTypeExtras {
+    // 参加した AI に、ワークルーム自身のワーカーブックのこのタイプのページを中身ごと渡す（無ければ名前と id だけ）
+    aiJoinedPage?: AiJoinedPage
+  }
+  interface SubjectExtras {
+    // 参加した AI に、ワークルーム workroom について添える英語の文（そのワークルームが片付けた作業など。無ければ undefined）。
+    // read は aiJoinedWorkroomReads の種類だけを読める読み口
+    aiJoinedWorkroom?(workroom: string, read: RecordReader): string | undefined
+    aiJoinedWorkroomReads?: readonly string[]
+  }
+}
+
+// 参加の文を組むのに読むレコードの種類と、書庫のブックを引く口
+export interface JoinedInputs {
+  source: RecordSource
+  folders: Folders
+  // 書庫のブック id の中身（無いか読めなければ undefined）
+  bookOf: (id: string) => Book | undefined
+  // 利用者の設定の項目 id の値
+  setting: (id: string) => unknown
+  now: Date
+}
+
+type PageJson = Readonly<Record<string, unknown>>
+
+// ワークルーム room 自身のワーカーブック（無ければ undefined）
+function ownBookOf(inputs: JoinedInputs, room: string): { id: string; book: Book } | undefined {
+  const found = foundWorkerBookOf(inputs.folders, { subject: WORKROOM.id, id: room })
+  if (found === NO_WORKER_BOOK) return undefined
+  const book = inputs.bookOf(found.book)
+  return book ? { id: found.book, book } : undefined
+}
+
+// ページ page を aiJoinedPage で描いた物（そのタイプが書いていなければ undefined）
+function joinedPageOf(catalog: CoreCatalog, inputs: JoinedInputs, page: PageJson) {
+  const def = typeof page.type === "string" ? catalog.pageTypes.get(page.type)?.aiJoinedPage : undefined
+  if (!def) return undefined
+  const settings = def.readsSettings ?? []
+  const read = readerOf(catalog, inputs.source, def.reads)
+  const setting = (id: string) => (settings.includes(id) ? inputs.setting(id) : undefined)
+  return { def, ...def.textOf(page, read, setting, inputs.now) }
+}
+
+const titleOf = (e: { title?: unknown }) => (typeof e.title === "string" ? e.title : "")
+
+// ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）
+export function joinedBriefingIn(catalog: CoreCatalog, inputs: JoinedInputs, room: string, admin: boolean): string {
+  const parts: string[] = []
+  const own = ownBookOf(inputs, room)
+  if (own) parts.push(ownBookText(catalog, inputs, own))
+  for (const s of catalog.subjects.values()) {
+    const text = s.aiJoinedWorkroom?.(room, readerOf(catalog, inputs.source, s.aiJoinedWorkroomReads ?? []))
+    if (text) parts.push(text)
+  }
+  if (admin) {
+    const rooms = workroomsText(catalog, inputs)
+    if (rooms) parts.push(rooms)
+  }
+  if (parts.length === 0) return ""
+  return `${parts.join("\n")}\nAll of this is already in your context: do not read it again, and do not repeat it to the user.`
+}
+
+// ワークルーム自身のワーカーブック own の文: 中身ごと渡すページと、ほかのページ・バインダの名前と id
+function ownBookText(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: string; book: Book }): string {
+  const lines = [
+    `Your workroom's own book is ${own.id} (always on your workdesk, below the book of your current work when you have one).`,
+  ]
+  const hinted = new Set<AiJoinedPage>()
+  const others: string[] = []
+  for (const entry of own.book.lineup as readonly PageJson[]) {
+    if (entry.kind === "binder") {
+      others.push(`binder "${titleOf(entry)}" (${entry.id})`)
+      continue
+    }
+    if (entry.kind !== "page") continue
+    const joined = joinedPageOf(catalog, inputs, entry)
+    if (!joined) {
+      others.push(`"${titleOf(entry)}" (${entry.id})`)
+      continue
+    }
+    if (joined.def.hint && !hinted.has(joined.def)) {
+      hinted.add(joined.def)
+      lines.push(joined.def.hint)
+    }
+    lines.push(
+      joined.characters > joined.limit
+        ? `${titleOf(entry)} (page ${entry.id}) has ${joined.characters} characters, over its limit of ${joined.limit}: read it with read_page.`
+        : joined.text,
+    )
+  }
+  if (others.length > 0) lines.push(`Its other pages: ${others.join(", ")}.`)
+  return lines.join("\n")
+}
+
+// 管理者のワークルームに添える、各ワークルームの作業と、aiJoinedPage を書いたページの id と字数の一覧（ワークルームが無ければ空）
+function workroomsText(catalog: CoreCatalog, inputs: JoinedInputs): string {
+  const read = readerOf(catalog, inputs.source, [
+    WORKROOM.id,
+    ...workroomWorkReadsOf(catalog),
+    ...workRecordNameReadsOf(catalog),
+  ])
+  const rooms = read.find(WORKROOM.id, []).flatMap(r => {
+    const room = WORKROOM.record.safeParse(r)
+    return room.success ? [room.data] : []
+  })
+  if (rooms.length === 0) return ""
+  const lines = rooms
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(room => `- ${room.name}: ${workText(catalog, read, room)}${notesText(catalog, inputs, room)}`)
+  return `The workrooms, for you as the administrator (read a workroom's pages with read_page when you need them):\n${lines.join("\n")}`
+}
+
+// ワークルーム room の作業の句
+function workText(catalog: CoreCatalog, read: RecordReader, room: Workroom): string {
+  const work = workroomWorkIn(catalog, read, room.id)
+  if (work === "unknown") return "work unknown"
+  return work.kind === "working" ? `working on ${workTitleOf(catalog, read, work.key)}` : "no current work"
+}
+
+// ワークルーム room 自身のワーカーブックの、aiJoinedPage を書いたページの名前・id・字数の句（無ければ空）
+function notesText(catalog: CoreCatalog, inputs: JoinedInputs, room: Workroom): string {
+  const own = ownBookOf(inputs, room.id)
+  if (!own) return ""
+  const pages = (own.book.lineup as readonly PageJson[]).flatMap(entry => {
+    if (entry.kind !== "page") return []
+    const joined = joinedPageOf(catalog, inputs, entry)
+    return joined ? [`${titleOf(entry)} ${entry.id} (${joined.characters} characters)`] : []
+  })
+  return pages.length > 0 ? `; ${pages.join(", ")}` : ""
+}

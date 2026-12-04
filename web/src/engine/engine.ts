@@ -71,7 +71,14 @@ import {
 } from "./records"
 import { joinedText, leftTitle, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
-import { handoffDue, isChosenAdminWorkroom, myWorkdesk, workroomActivities, workTitle } from "./workrooms"
+import {
+  handoffDue,
+  isChosenAdminWorkroom,
+  joinedBriefing,
+  myWorkdesk,
+  workroomActivities,
+  workTitle,
+} from "./workrooms"
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
@@ -445,6 +452,12 @@ const UI_EXPORTS = uiExports()
   workroom,
   folders,
 ) => myWorkdesk(assembled, workroom, folders)
+
+// 参加した AI に、参加を伝える文に続けて渡す文（ワークルーム自身のワーカーブックのノートなど。folders は書庫のフォルダの行の全部〈JSON の並び〉）。
+// レコードとブックは、常駐が読み口を置いている間に呼ぶ
+;(
+  globalThis as { matomezuJoinedBriefing?: (settings: string, workroom: string, folders: string) => string }
+).matomezuJoinedBriefing = (settings, workroom, folders) => joinedBriefing(assembled, settings, workroom, folders)
 
 // ワークルームの AI が、ターンを終える前に書く引継ぎページの頼み（引継ぎ対象チケットが無ければ空。常駐が、ターンの終わりのフックに答える）。
 // 引継ぎ対象チケットはレコードから決まるので、常駐が読み口を置いている間に呼ぶ
