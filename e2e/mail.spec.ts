@@ -425,7 +425,7 @@ test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい�
   await expect(pane.getByRole("button", { name: "古い郵便" })).toBeDisabled()
 })
 
-test("コントロールセンターの郵便箱は、下のワークルームの枠との間を空けて止まり、受信トレイの下の帯が見える", async ({
+test("コントロールセンターの郵便箱は、下のワークルームの枠との間を空けて止まり、受信トレイの下の帯が見える。帯の題と何通目までかの数は字として選ばせない", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -435,6 +435,9 @@ test("コントロールセンターの郵便箱は、下のワークルーム�
   const pane = mailboxPane(page).locator("visible=true")
   const band = pane.getByText("1–30 / 35")
   await expect(band).toBeVisible()
+  // 帯の題と、何通目までかの数は、字として選ばせない
+  await expect(page.getByRole("heading", { name: "郵便箱" }).filter({ visible: true })).toHaveCSS("user-select", "none")
+  await expect(band).toHaveCSS("user-select", "none")
   const room = await stillBox(page.locator("[data-workroom-panel]"))
   const area = await stillBox(pane.locator("xpath=ancestor::section[1]").last())
   const shown = await stillBox(band)
