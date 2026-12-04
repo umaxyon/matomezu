@@ -142,7 +142,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
     }
     wasActive.current = active
   }, [active, showProjectsArea])
-  // 利用者が絞りの条件を変えるたびに、絞りに合うチケットのどれかが並ばないストーリーのボードを、プロジェクトボードにする（絞りを外しても戻さない）。
+  // 利用者が絞りの条件を変えるたびに、絞りに合うチケットのどれかが並ばないボード（ストーリーのボード・ストーリーの地図）を、プロジェクトボードにする（絞りを外しても戻さない）。
   // チケットが変わっただけ（AI の書き込みなど）では替えない。開き直しただけでも替えない
   const condition = active ? JSON.stringify(filter) : ""
   const prevCondition = useRef(condition)
