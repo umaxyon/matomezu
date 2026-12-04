@@ -281,6 +281,25 @@ func TestAnnotationsPerPage(t *testing.T) {
 	}
 }
 
+// レコードのアノテーションは種類と id の組ごとに持つ（同じ id でも種類が違えば別）。空の並びを書くと消える
+func TestAnnotationsPerRecord(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "data.db"))
+	for _, subject := range []string{"a:ticket", "a:work"} {
+		if err := s.Apply(Batch{RecordNotes: []RecordBody{{Subject: subject, Record: "r1", Body: json.RawMessage(`[{"id":"c"}]`)}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if all, _ := s.RecordAnnotations(); len(all) != 2 || string(all[RecordKey{"a:ticket", "r1"}]) != `[{"id":"c"}]` {
+		t.Fatalf("record annotations = %v", all)
+	}
+	if err := s.Apply(Batch{RecordNotes: []RecordBody{{Subject: "a:ticket", Record: "r1", Body: json.RawMessage(`[]`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	if all, _ := s.RecordAnnotations(); len(all) != 1 || string(all[RecordKey{"a:work", "r1"}]) != `[{"id":"c"}]` {
+		t.Fatalf("record annotations after clearing = %v", all)
+	}
+}
+
 // ゴミ箱に入れた時刻の列（trashed_at）を持っていた置き場所は、そのブックを、その時刻でゴミ箱の並びに入れる
 func TestTrashedAtMovesIntoTheTrash(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
@@ -1060,6 +1079,7 @@ func TestLostBundledByBookIsDropped(t *testing.T) {
 			{"key":"m1","book":"b1","at":"t4","failed":true,"told":true}]', 'x')`,
 		`DROP TABLE assets`, // 版 31 より後に足した表
 		`DROP TABLE departures`,
+		`DROP TABLE record_annotations`,
 		fmt.Sprintf(`PRAGMA user_version = %d`, 31),
 	} {
 		if _, err := first.(*sqliteStorage).db.Exec(q); err != nil {

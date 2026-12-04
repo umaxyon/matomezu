@@ -2,8 +2,10 @@
 // 完了のレーンから出すと外れる。完了のレーンを付け替えて完了になったチケットは載らない
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
+import type { Annotation } from "../../../web/src/core/annotation"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
 import { sourceOf } from "../../../web/src/core/record-source"
 import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
@@ -45,8 +47,11 @@ export function board() {
     records: {},
     counters: {},
   }
+  // レコードのアノテーション（種類 → id → 並び）
+  let notes: Record<string, Record<string, readonly Annotation[]>> = {}
   let n = 0
-  const act = (actor: Actor, action: string, args: unknown, on?: { record: string }) => {
+  const act = (actor: Actor, action: string, args: unknown, on?: { record: string; subject?: string }) => {
+    w = { ...w, recordAnnotations: recordAnnotationsIn(notes) }
     const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
       catalog: CORE_CATALOG,
       controlCenter: BUILTIN_CONTROL_CENTER as never,
@@ -64,6 +69,9 @@ export function board() {
         ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
         counters: withCounters(w.counters, done.counters),
       }
+    if (done.ok)
+      for (const r of done.recordAnnotations ?? [])
+        notes = { ...notes, [r.subject]: { ...notes[r.subject], [r.id]: r.annotations } }
     return done
   }
   const user = (action: string, args: unknown, on?: { record: string }) => act(USER, action, args, on)
@@ -76,7 +84,8 @@ export function board() {
   const laneNamed = (name: string) =>
     (project().lanes.find(l => l.kind === "lane" && l.name === name) as { id: string } | undefined)?.id as string
   const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
-  return { act, user, room, ticket, project, record, laneNamed, world: () => w }
+  const notesOf = (subject: string, id: string) => notes[subject]?.[id] ?? []
+  return { act, user, room, ticket, project, record, laneNamed, notesOf, world: () => w }
 }
 
 test("リリースノートの状態と閉じた時点（completedAt）は、チケットが完了のレーンにある間だけ持つ: ticket-complete で付き（未記入）、完了のレーンにいる間の直しでは残り、出すと外れる", () => {
@@ -270,4 +279,32 @@ test("AI に見せるリリースノートのページは、ビューと同じ�
   expect(drawn.items.get(date)).toEqual({ date, lines: [line], groups: [] })
   // バックヤードに無いブックのページは答えない
   expect(aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, "nowhere", page)).toBe(NO_AI_DRAWN)
+})
+
+test("リリースノートの行に付けた伝言は、行が在る間（文を書いた間）だけ付き、行が消えると外れる", () => {
+  const b = completed()
+  // 送り先の居る事（参加中の AI が要る）
+  const who = b.user("@matomezu/base:participant-request", {
+    ai: "claude",
+    model: "opus",
+    env: "wsl",
+    sessionName: "a",
+    link: "l",
+  }).result?.participant as string
+  expect(b.user("@matomezu/base:participant-accept", { workroom: b.admin }, { record: who }).ok).toBe(true)
+  const line = `${b.t}:release-note`
+  const on = { record: b.t, subject: TICKET.id }
+  const add = (anchor: string) =>
+    b.user("@matomezu/base:note-add", { workroom: b.admin, anchors: [anchor], text: "x" }, on).ok
+  expect(add(line)).toBe(false)
+  expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("できる") }).ok).toBe(true)
+  expect(add(line)).toBe(true)
+  expect(add(b.t)).toBe(true)
+  const anchors = () => b.notesOf(TICKET.id, b.t).map(a => a.anchors)
+  expect(anchors()).toEqual([[line], [b.t]])
+  // 書き直しでは残り、載せないにすると行の物だけ外れる
+  expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("できた") }).ok).toBe(true)
+  expect(anchors()).toEqual([[line], [b.t]])
+  expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } }).ok).toBe(true)
+  expect(anchors()).toEqual([[b.t]])
 })

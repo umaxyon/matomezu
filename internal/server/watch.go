@@ -107,6 +107,15 @@ type wakeItem struct {
 	lentPointer bool         // 貸したのが「届いた」だけの知らせか
 	notBefore   time.Time    // 失敗のあと、次に流せる時点
 	awaited     []awaitedRef // 送り先の AI の応えを待つ物の知らせの、知らせた時のアノテーション（wake_awaiting.go）
+	// ここから下は、AI 間メッセージ（と、それに付く承認・キャンセルの知らせ）の、送り手と送り先を引く値（leavers.go）
+	envelope string // 封筒の id
+	from     string // 同じホストの AI が送り手なら、その参加者の id
+	fromRoom string // 送り手のワークルームの名前（送り手が利用者なら空）
+	toRoom   string // 送り先のワークルームの名前
+	gist     string // 本文の頭（gistOf。送り手に捨てた事を知らせるときに、どの 1 通かを示す）
+	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
+	// undelivered は、送り手のホストが届かなかった結果の先を行う 1 通か（捨てた事は承認待ちの片付けが知らせる。pending_message.go）
+	undelivered bool
 }
 
 // WakeOut は、通り道に流す知らせ 1 つ
@@ -129,6 +138,7 @@ const (
 	wakeMessageApproved  = "message-approved"  // 承認待ちの AI 間メッセージを利用者が承認した（送り先の参加者に、利用者の頼みとして。pending_message.go）
 	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と送り先の参加者に。pending_message.go）
 	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
+	wakeDropped          = "dropped"           // 送り手の AI へ: 送った AI 間メッセージを、受け取られる前に捨てた（leavers.go）
 )
 
 // asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行と、利用者が画面で押した頼みの行）
@@ -201,7 +211,7 @@ func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 		}
 		n.Host, n.HostSpace = w.program.Host, w.program.Space
 		n.WakeHost, n.WakeHostSpace, n.WakeSession = w.program.Host, w.program.Space, w.session
-		n.SessionPid, n.SessionPidSpace = "", ""
+		n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
 		h.participantNotes[s.ID] = n
 		logWake("participant %s is reached at host %q, space %q, session %q (line %d)", s.ID, w.program.Host, w.program.Space, w.session, w.id)
 		changed = true
@@ -228,11 +238,16 @@ func (h *Hub) closeWakesLocked(w *wakeLine) {
 	}
 	defer h.noteWakesLocked()
 	for id, q := range h.wakeQueue {
+		returned := false
 		for i := range q {
 			if q[i].lentTo == w.id {
 				q[i].lentTo = 0
+				returned = true
 				h.signalWakes(id)
 			}
+		}
+		if returned {
+			h.dropReturnedHeld(id)
 		}
 	}
 }
@@ -282,23 +297,71 @@ func (h *Hub) wakeReachLocked(id string) string {
 	return engine.WakeNone
 }
 
-// noteWakesLocked は、起こす知らせを渡せる通り道がつながっているかの変わった参加者を窓に知らせ（participant-live）、自分のワークルームの一覧を作り直させる。
-// 消えた参加者と、届かなくなった（起こす先を結び直した）通り道の absent の印は消す（h.mu を持って呼ぶ）
+// wakeLostGrace は、つながっていた通り道が切れてから、戻らなければ生きていない（engine.WakeLost）とするまでの猶予。
+// watch は切れると数秒でつなぎ直し、常駐を立て直したときも全部の通り道を開き直すので、その間は眠らせない
+const wakeLostGrace = 10 * time.Second
+
+// wakeState は、参加者 id の起こす知らせの通り道の様子（wakeStateLocked）
+func (h *Hub) wakeState(id string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.wakeStateLocked(id, time.Now())
+}
+
+// wakeStateLocked は、参加者 id の起こす知らせの通り道の様子（engine.WakeEnded・WakeReaches・WakeLost・WakeNone）。
+// 会話が終わった（sessionEndedNote）なら、通り道より先に ended。生きているかは、これを engine.ParticipantAlive に渡して決める（h.mu を持って呼ぶ）
+func (h *Hub) wakeStateLocked(id string, now time.Time) string {
+	n := h.participantNotes[id]
+	if !n.ready() {
+		return engine.WakeNone
+	}
+	if n.Ended {
+		return engine.WakeEnded
+	}
+	if sessionEndedNote(n) {
+		// 一度終わったと見たら覚える（同じプロセス id が別のプロセスに使い回されても戻らない。新しいプロセスを名乗ったら消す）
+		n.Ended = true
+		h.participantNotes[id] = n
+		return engine.WakeEnded
+	}
+	if h.wakeReachLocked(id) == engine.WakeReaches {
+		return engine.WakeReaches
+	}
+	if at, ok := h.wakeLostAt[id]; ok && now.Sub(at) >= wakeLostGrace {
+		return engine.WakeLost
+	}
+	return engine.WakeNone
+}
+
+// noteWakesLocked は、起こす知らせの通り道の様子（wakeStateLocked）の変わった参加者を窓に知らせ（participant-live）、自分のワークルームの一覧を作り直させる。
+// つながっていた通り道が切れたら時点を覚え、猶予のあとにもう一度見る。消えた参加者と、届かなくなった（起こす先を結び直した）通り道の absent の印は消す（h.mu を持って呼ぶ）
 func (h *Hub) noteWakesLocked() {
 	h.dropStaleAbsentLocked()
+	now := time.Now()
 	changed := false
 	for id := range h.participantNotes {
 		reaches := h.wakeReachLocked(id) == engine.WakeReaches
-		if reaches == h.wakeShown[id] {
+		switch {
+		case reaches:
+			delete(h.wakeLostAt, id)
+		case h.wakeShown[id] == engine.WakeReaches:
+			if h.wakeLostAt == nil {
+				h.wakeLostAt = map[string]time.Time{}
+			}
+			h.wakeLostAt[id] = now
+			time.AfterFunc(wakeLostGrace, h.recheckWakes)
+		}
+		state := h.wakeStateLocked(id, now)
+		if state == h.wakeShown[id] || (state == engine.WakeNone && h.wakeShown[id] == "") {
 			continue
 		}
 		if h.wakeShown == nil {
-			h.wakeShown = map[string]bool{}
+			h.wakeShown = map[string]string{}
 		}
-		if reaches {
-			h.wakeShown[id] = true
-		} else {
+		if state == engine.WakeNone {
 			delete(h.wakeShown, id)
+		} else {
+			h.wakeShown[id] = state
 		}
 		h.announceLive(id)
 		changed = true
@@ -308,9 +371,21 @@ func (h *Hub) noteWakesLocked() {
 			delete(h.wakeShown, id)
 		}
 	}
+	for id := range h.wakeLostAt {
+		if _, ok := h.participantNotes[id]; !ok {
+			delete(h.wakeLostAt, id)
+		}
+	}
 	if changed {
 		h.kickRooms()
 	}
+}
+
+// recheckWakes は、通り道の様子を見直す（猶予が過ぎたときと、参加者の見回り。h.mu を持たずに呼ぶ）
+func (h *Hub) recheckWakes() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.noteWakesLocked()
 }
 
 // programSessionsLocked は、AI のプログラム p の後の会話の集まり（無ければ作る。上限を超えたら、開いた通り道の無いプログラムを古い順に忘れる。h.mu を持って呼ぶ）
@@ -396,8 +471,13 @@ func (h *Hub) enqueueWake(it wakeItem) {
 	h.wakeSeq++
 	it.seq = h.wakeSeq
 	q := append(h.wakeQueue[it.participant], it)
-	if len(q) > wakeQueueMax {
-		q = q[len(q)-wakeQueueMax:]
+	if over := len(q) - wakeQueueMax; over > 0 {
+		for _, gone := range q[:over] {
+			if gone.lentTo == 0 { // 通り道に貸している物は、渡せたかもしれないので知らせない
+				h.tellDroppedHeld(gone, dropOverflow)
+			}
+		}
+		q = q[over:]
 	}
 	h.wakeQueue[it.participant] = q
 	n := h.participantNotes[it.participant]
@@ -554,6 +634,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 			} else {
 				h.wakeQueue[participant] = q
 			}
+			h.dropReturnedHeld(participant)
 			h.signalWakes(participant)
 			return
 		}

@@ -10,6 +10,7 @@ import {
   BASE_KEY_SCOPES,
   type DefaultKey,
   inspectKey,
+  type KeyDef,
   keyScopes,
   keysOf,
   keyTable,
@@ -303,4 +304,13 @@ test("つなぎ直した常駐が別の版の間は、どのキーも効かな�
   })
   expect(store.actions.pressKey("Mod+Z")).toBe(false)
   expect(store.state.getState().books.b1).toMatchObject({ lineup: [{ items: [{ id: "n1" }] }] })
+})
+
+test("スクリーンから呼ぶコマンドの範囲のキーに置けるのは、スクリーンから呼ぶコマンドと onScreen を持つコマンドだけ（型を確かめるだけ）", () => {
+  const typeOnly = (): KeyDef[] => [
+    { id: "a", key: "Enter", command: "@matomezu/base:note-send", scope: "@matomezu/base:note-text" },
+    // @ts-expect-error stage-split は onScreen を持たないので、スクリーンから呼ぶコマンドの範囲には置けない
+    { id: "b", key: "Enter", command: "@matomezu/base:stage-split", scope: "@matomezu/base:note-text" },
+  ]
+  expect(typeOnly).toBeFunction()
 })

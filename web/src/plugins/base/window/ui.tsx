@@ -5,7 +5,7 @@ import { RECORD_OPENERS } from "../record-open/slots"
 import { RICH_BAR, TEXT_ASSISTS, TEXT_SUGGESTERS } from "../text/assist-slots"
 import { ONE_SCREEN } from "."
 import { ScreensView } from "./ScreensView"
-import { SCREEN_FOOTER } from "./slots"
+import { SCREEN_FOOTER, SCREEN_LAYERS } from "./slots"
 import { SPLIT_ROWS } from "./split"
 import { WindowView } from "./WindowView"
 
@@ -22,7 +22,7 @@ export const WINDOW = defineWidget({
 export const SCREENS_WIDGET = defineWidget({
   id: kit.name("screens-view"),
   slots: [ONE_SCREEN.id, SPLIT_ROWS.id],
-  opens: [SCREEN_FOOTER],
+  opens: [SCREEN_FOOTER, SCREEN_LAYERS],
   screens: true,
   view: ScreensView,
 })

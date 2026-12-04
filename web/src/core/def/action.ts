@@ -3,7 +3,7 @@
 
 import type { z } from "zod"
 import { type Actor, isUser } from "../actor"
-import type { PageAnnotations } from "../annotation"
+import type { AnnotationsOn } from "../annotation"
 import type { ActionExtras, SubjectId, SubjectTable } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { Naming } from "../entry-titles"
@@ -31,13 +31,13 @@ import type {
 
 // 対象ごとの、アクションが受け取って返すデータ。library は書庫（ページの行と、フォルダの行。core/folders.ts）、settings は利用者の設定で、
 // この 2 つのアクションを使えるかはコントロールセンターが決める。page はページ 1 枚（その中身だけを変える。並びとほかのページは変えない）。
-// annotations はページ 1 枚のアノテーション（core/annotation.ts）で、使えるかは page と同じくそのページのタイプが決める
+// annotations はページ 1 枚か、レコード 1 件のアノテーション（core/annotation.ts）で、使えるかは、ページなら page と同じくそのページのタイプが、レコードならその種類の対象の定義（annotations）が決める
 export interface Subjects {
   library: Library
   book: Book
   page: ItemPage
   settings: Settings
-  annotations: PageAnnotations
+  annotations: AnnotationsOn
 }
 
 // 土台が持つ対象の名前（対象の定義が足した種類は、その id が対象の名前になる）
@@ -76,8 +76,9 @@ export type RecordRead = {
   [S in SubjectId]: { subject: S; id: string } | { subject: S; where: readonly ConditionOf<S>[]; keysOnly?: true }
 }[SubjectId]
 
-// アクションの宛先: ブックの id か、ページの id か、レコード（対象の定義が足した種類のデータ）の id
-export type ActionOn = { book: string } | { page: string } | { record: string }
+// アクションの宛先: ブックの id か、ページの id か、レコード（対象の定義が足した種類のデータ）の id。
+// subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときのレコードの種類（record と一緒に書く。ほかの対象のアクションでは書かない）
+export type ActionOn = { book: string } | { page: string } | { record: string; subject?: string }
 
 // 宛先のページ（on.page）を要る対象か（ページと、ページのアノテーション）
 export type PageTarget = "page" | "annotations"

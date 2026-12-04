@@ -4,4 +4,5 @@ import { kit } from "./kit"
 export const SLIDE_TOOLS = kit.defineToolSet({
   id: "slide",
   tools: ["@matomezu/base:select", "@matomezu/base:hand", "@matomezu/base:bird"],
+  places: "@matomezu/base:select",
 })
