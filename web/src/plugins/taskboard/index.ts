@@ -44,6 +44,7 @@ import {
 } from "./story"
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
 import {
+  FOLLOW_CLOSE_ASK,
   HISTORY,
   HISTORY_TOPIC,
   TICKET_HISTORY_ADD,
@@ -91,6 +92,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       NOTICE_OTHER_ASSIGNED,
       FOLLOW_PROJECT_INFO,
       NOTICE_RELEASE_NOTE,
+      FOLLOW_CLOSE_ASK,
     ],
     backyards: [PROJECT_INFO],
     systemFolders: [PROJECT_INFO_FOLDER],
