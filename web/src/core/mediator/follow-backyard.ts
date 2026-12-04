@@ -2,8 +2,10 @@
 import type { Annotation, Annotations } from "../annotation"
 import type { BackyardFollow } from "../def/follow-step"
 import { backyardBookOf, removedEntry, rowsWithin } from "../entries"
-import type { Library, TableChanges } from "../folders"
+import { backyardIdOf, type Library, type TableChanges, type WorkKey } from "../folders"
+import { recordsOf } from "../folders-books"
 import { noChanges, rowChanges } from "../folders-changes"
+import type { Book } from "../schema/book"
 
 // 当てた結果: 書庫の変わり changes（無ければ無い）と、アノテーションが変わったページの id → 新しい並び（消したなら空）。
 // 当てるブックの行を持っていなければ、その id の並び needs（常駐が、そのブックの行を足して行い直す）
@@ -11,7 +13,7 @@ export type BackyardFollowed =
   | { ok: true; changes?: TableChanges; annotations: Annotations }
   | { ok: false; needs: readonly string[] }
 
-// 書庫 library とアノテーション annotations に、バックヤードの中に行う事 does を順に当てる。バックヤードの行かブックが無い物は、何もしない
+// 書庫 library とアノテーション annotations に、バックヤードの中に行う事 does を順に当てる。バックヤードの行かブックが無い物は、何もしない（make はブックが在る物を）
 export function followedInBackyard(
   library: Library,
   annotations: Annotations,
@@ -25,6 +27,10 @@ export function followedInBackyard(
   }
   for (const d of does) {
     const book = backyardBookOf(now, d.backyard, d.key)
+    if (d.does === "make") {
+      if (book === undefined) now = withMade(now, d.backyard, d.key, d.book)
+      continue
+    }
     if (book === undefined) continue
     if (!(book in now.folders)) {
       needs.push(book)
@@ -44,4 +50,21 @@ export function followedInBackyard(
   if (needs.length > 0) return { ok: false, needs: [...new Set(needs)] }
   const changes = now === library ? undefined : rowChanges(library, now)
   return { ok: true, ...(changes && !noChanges(changes) ? { changes } : {}), annotations: changed }
+}
+
+// 書庫 library の、バックヤード backyard（行が無ければ library のまま）の並びの末尾に、workKey key で、まだどこにも無いブック book を置いた書庫
+// （ブックかその中の物の id がもう表に在れば library のまま）
+function withMade(library: Library, backyard: string, key: WorkKey, book: Book): Library {
+  const row = library.folders[backyardIdOf(backyard)]
+  if (row?.folderRole !== "backyard") return library
+  const rows = recordsOf(book)
+  if (rows.folders.some(f => f.id in library.folders) || rows.pages.some(p => p.id in library.pages)) return library
+  return {
+    pages: { ...library.pages, ...Object.fromEntries(rows.pages.map(p => [p.id, p])) },
+    folders: {
+      ...library.folders,
+      ...Object.fromEntries(rows.folders.map(f => [f.id, f])),
+      [row.id]: { ...row, lineup: [...row.lineup, { kind: "book", id: book.id, workKey: key }] },
+    },
+  }
 }

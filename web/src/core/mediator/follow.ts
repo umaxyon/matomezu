@@ -63,6 +63,7 @@ export function followChanges(
       fctx: {
         catalog: ctx.catalog,
         lang: ctx.lang,
+        naming: ctx.naming,
         now: ctx.now,
         today: ctx.today,
         newId: ctx.newId,
@@ -90,8 +91,10 @@ export function followChanges(
     for (const b of done.backyard ?? []) {
       if (!(step.backyards ?? []).includes(b.backyard))
         return refused(`writes in the backyard ${b.backyard}, which it does not write in`)
-      if (b.does === "retitle" && b.title === "")
+      if ((b.does === "retitle" && b.title === "") || (b.does === "make" && b.book.title === ""))
         return refused(`names a book in the backyard ${b.backyard} with an empty name`)
+      if (b.does === "make" && b.book.lineup.length === 0)
+        return refused(`makes an empty book in the backyard ${b.backyard}`)
       backyard.push(b)
     }
     // 出どころは土台が付ける（プラグインが返した物に plugin があっても使わない）

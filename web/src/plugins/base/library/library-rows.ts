@@ -124,14 +124,18 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined) return undefined
   if (place === GONE) return []
-  if (place.at === "desk") return [bookChild(place.desk)]
+  if (place.at === "desk")
+    return [bookChild(place.desk), ...(place.desk.own ? [ownChild(place.desk, place.desk.own)] : [])]
   const real = place.real
   if (real === undefined || place.id !== folder) return []
   return entriesIn(folders, real).map(r => ({
-    id: deskEntryRowId(place.desk.room, r.id),
+    id: deskEntryRowId(place.desk.room, r.id, place.which),
     kind: r.kind,
     holds: r.kind !== "page" && folders[r.id] !== undefined,
-    row: (library, naming) => ({ ...rowOf(library, r, naming), id: deskEntryRowId(place.desk.room, r.id) }),
+    row: (library, naming) => ({
+      ...rowOf(library, r, naming),
+      id: deskEntryRowId(place.desk.room, r.id, place.which),
+    }),
   }))
 }
 
@@ -170,6 +174,21 @@ const bookChild = (desk: Workdesk): DeskChild => ({
     readable: true,
     locked: false,
     ...(desk.book === undefined ? { nothingIn: true as const } : {}),
+  }),
+})
+
+// 作業中に、ワーカーブックの下に映すワークルーム自身のブック own の行
+const ownChild = (desk: Workdesk, own: string): DeskChild => ({
+  id: deskBookRowId(desk.room, "own"),
+  kind: "book",
+  holds: true,
+  row: (library, naming) => ({
+    kind: "book",
+    id: deskBookRowId(desk.room, "own"),
+    title: titleOf(library, "book", own, naming) || desk.title,
+    type: NO_TYPE,
+    readable: true,
+    locked: false,
   }),
 })
 
