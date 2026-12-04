@@ -4,7 +4,7 @@
 
 import type { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
-import { type Annotation, annotationsSettle, type PageAnnotations } from "./annotation"
+import { type Annotation, annotationsSettle, type PageAnnotations, type RecordAnnotations } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
 import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, putPage } from "./book"
 import { pageSettles } from "./book-read"
@@ -49,6 +49,7 @@ import { backyardBreach, brokenIn, normalizedLibrary, systemFoldersKept } from "
 import { type Denied, delegateAllows, NOT_IN_BOOK, permits } from "./perform-permit"
 import { backyardEntryIn } from "./permission-input"
 import type { ItemPage } from "./placed"
+import { recordAnnotationsSettle } from "./record-annotation"
 import { recordChanges } from "./record-changes"
 import type { Book, StageLineup } from "./schema/book"
 
@@ -80,11 +81,19 @@ export interface BinderOutsideBook {
 // ページのアノテーションが対象のアクションを行うときに渡す対象: 宛先のページ（ブックの中か外）と、そのページのアノテーションの並び
 // （run が受けるのは、そのページと並び）
 type AnnotationsAt = PageAt & { annotations: readonly Annotation[] }
+// レコードのアノテーションが対象のアクションを行うときに渡す対象: 宛先のレコード（種類と id と、今のレコード）と、そのアノテーションの並び
+// （run が受けるのは、種類と id と並び）
+export type RecordAnnotationsAt = {
+  holder: { subject: string; id: string; record: unknown }
+  annotations: readonly Annotation[]
+}
+const onRecord = (subject: unknown): subject is RecordAnnotationsAt =>
+  typeof subject === "object" && subject !== null && "holder" in subject
 export type SubjectOf<Id extends ActionId> =
   TargetOf<Id> extends "page"
     ? PageAt
     : TargetOf<Id> extends "annotations"
-      ? AnnotationsAt
+      ? AnnotationsAt | RecordAnnotationsAt
       : TargetOf<Id> extends "book"
         ? Book | BinderOutsideBook
         : SubjectData<TargetOf<Id>>
@@ -180,6 +189,11 @@ export function runAction(
   if (action.target === "library")
     return run(subject, args, { ...ctx, newId: skipping(ctx.newId, () => rowIdsIn(subject as Library)) })
   if (action.target !== "page" && action.target !== "annotations") return run(subject, args, ctx)
+  if (onRecord(subject)) {
+    const record = { subject: subject.holder.subject, id: subject.holder.id }
+    const ran = run({ record, annotations: subject.annotations }, args, ctx)
+    return ran && !("declined" in ran) && (ran.next as RecordAnnotations).record !== record ? null : ran
+  }
   const at = subject as PageAt
   const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findPage(at.book, at.page))
   if (!page) return null
@@ -279,6 +293,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
       reason: "refused",
       detail: `${id} does not receive payloads from the plugin ${ctx.received.plugin}`,
     }
+  if (action.target === "annotations" && onRecord(subject))
+    return performOnRecord(action, subject, args, ctx) as Performed<ActionId>
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
     if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
@@ -475,6 +491,30 @@ function performOutsideBinder(
   const refusal = libraryRefusal(ctx, action, at.library, next)
   if (refusal) return refusal
   return { ok: true, next: next as never, result: ran.result as never }
+}
+
+// レコードのアノテーション at に、アノテーションが対象のアクション action を引数 args で行う（perform の、宛先がレコードのときの道）。
+// 使えるかと認可ステップは、そのレコード（種類はレコードの種類）で問い、返した並びを、レコードの答える id で確かめる（レコードは変わらないので、行った後の認可ステップの確かめは無い）
+function performOnRecord(
+  action: ActionDef,
+  at: RecordAnnotationsAt,
+  args: unknown,
+  ctx: ActionContext,
+): Performed<ActionId> {
+  const parsed = action.args.safeParse(args)
+  const permitted = permits(ctx, action, at, parsed)
+  if (!permitted.ok) return permitted
+  if (!parsed.success) return badArgs(parsed.error)
+  const ran = runAction(action, at, parsed.data, ctx)
+  if (!ran) return { ok: false, reason: "refused" }
+  if ("declined" in ran)
+    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+  if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }
+  const { annotations } = ran.next as RecordAnnotations
+  const { subject, record } = at.holder
+  if (!recordAnnotationsSettle(ctx.catalog, subject, record, at.annotations, annotations))
+    return { ok: false, reason: "refused" }
+  return { ok: true, next: ran.next as never, result: ran.result as never }
 }
 
 // ブックの外のページ at に、ページかアノテーションが対象のアクション action を引数 args で行う（perform の、宛先がブックの外のページのときの道）。

@@ -8,6 +8,7 @@ import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
 import { openNewBookDialog } from "../helpers/new-book"
 import { items } from "../helpers/paper"
+import { untilReloaded } from "../helpers/reload"
 import { enablePlugins, openSettings, settingsDialog } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
@@ -111,24 +112,22 @@ test("動いている常駐にプラグインを足すと、開いている画�
 }) => {
   await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
-  const mark = () => page.evaluate(() => Object.assign(window, { notReloaded: true }))
-  const reloaded = () => page.waitForFunction(() => !("notReloaded" in window))
-  await mark()
-  const linked = await page.request.post("/api/plugins", {
-    headers: aiAuth(),
-    data: { dir: resolve("test/added-plugins/ex3") },
+  await untilReloaded(page, async () => {
+    const linked = await page.request.post("/api/plugins", {
+      headers: aiAuth(),
+      data: { dir: resolve("test/added-plugins/ex3") },
+    })
+    expect(await linked.json()).toEqual({ ok: true, id: "ex3" })
   })
-  expect(await linked.json()).toEqual({ ok: true, id: "ex3" })
-  await reloaded()
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex3"])
   // 足した ex3 は無効なので、その見た目の JS は配られず、読まない
   await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/0/ui.js"])
 
-  await mark()
-  const removed = await page.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id: "ex3" } })
-  expect(await removed.json()).toEqual({ ok: true })
-  await reloaded()
+  await untilReloaded(page, async () => {
+    const removed = await page.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id: "ex3" } })
+    expect(await removed.json()).toEqual({ ok: true })
+  })
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })
@@ -158,7 +157,7 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   // 知らせのつながりを閉じたので、常駐はこの窓を AI の view の向け先に数えない
   const ai = await joinedAiAuth()
   await expect.poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json()).toBeNull()
-  await page.getByRole("button", { name: "無効にして開く" }).click()
+  await untilReloaded(page, () => page.getByRole("button", { name: "無効にして開く" }).click())
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect(
     (await data(page)).plugins.map((p: { id: string; disabled?: boolean }) => [p.id, p.disabled === true]),
@@ -184,9 +183,9 @@ test("起動エラーの画面で止めた窓が 2 枚あり、片方で無効�
   const other = await newPage()
   await openFirstBook(other)
   await expect(stopped(other)).toBeVisible()
-  await other.getByRole("button", { name: "無効にして開く" }).click()
+  await untilReloaded(other, () => other.getByRole("button", { name: "無効にして開く" }).click())
   await expect(stopped(other)).toHaveCount(0)
-  await page.getByRole("button", { name: "無効にして開く" }).click()
+  await untilReloaded(page, () => page.getByRole("button", { name: "無効にして開く" }).click())
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   await expect(page.getByRole("alert")).toHaveCount(0)
 })
@@ -208,7 +207,7 @@ test("起動エラーの画面で無効にしたプラグインのページを�
   expect((await perform("@matomezu/base:page-add", { type: "ex3:board" }, { book: book.result.book })).ok).toBe(true)
   expect((await perform("@matomezu/base:folder-create", { title: "関係ない所", into: "library-home" })).ok).toBe(true)
   await page.goto("/")
-  await page.getByRole("button", { name: "無効にして開く" }).click()
+  await untilReloaded(page, () => page.getByRole("button", { name: "無効にして開く" }).click())
   await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
@@ -225,14 +224,13 @@ test("取り込んだプラグインが置いてほしいと書いたウィジ�
 }) => {
   await openFirstBook(page)
   await expect(page.getByRole("button", { name: "あいさつする" })).toHaveCount(0)
-  const mark = () => page.evaluate(() => Object.assign(window, { notReloaded: true }))
-  await mark()
-  const linked = await page.request.post("/api/plugins", {
-    headers: aiAuth(),
-    data: { dir: resolve("test/added-plugins/ex1") },
+  await untilReloaded(page, async () => {
+    const linked = await page.request.post("/api/plugins", {
+      headers: aiAuth(),
+      data: { dir: resolve("test/added-plugins/ex1") },
+    })
+    expect(await linked.json()).toEqual({ ok: true, id: "ex1" })
   })
-  expect(await linked.json()).toEqual({ ok: true, id: "ex1" })
-  await page.waitForFunction(() => !("notReloaded" in window))
   // 足したときは無効なので、有効にするまで置かない
   await expect(page.getByRole("button", { name: "あいさつする" })).toHaveCount(0)
   await enablePlugins(page, "ex1")
@@ -502,7 +500,7 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
   const dialog = settingsDialog(page)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
   const panel = dialog.getByRole("tabpanel", { name: "プラグイン" })
-  const box = panel.getByRole("checkbox", { name: "Example 3" })
+  const box = panel.getByRole("switch", { name: /Example 3/ })
   await expect(box).toBeChecked()
   // ex3 はステージの下にウィジェットを置くので、その区画だけに絞り、ex3 の行に印を付ける。リンクした ex2 はパーツポジションに出る物を持たない
   await expect(panel.getByRole("button", { name: "パーツポジションで見る" })).toHaveCount(1)
@@ -524,9 +522,9 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
   await expect(ask).toContainText("画面を読み直します")
   await ask.getByRole("button", { name: "やめる" }).click()
   await expect(box).toBeChecked()
-  await page.evaluate(() => Object.assign(window, { notReloaded: true }))
-  await panel.getByRole("button", { name: "アンインストール" }).click()
-  await ask.getByRole("button", { name: "アンインストールする" }).click()
-  await page.waitForFunction(() => !("notReloaded" in window))
+  await untilReloaded(page, async () => {
+    await panel.getByRole("button", { name: "アンインストール" }).click()
+    await ask.getByRole("button", { name: "アンインストールする" }).click()
+  })
   await expect.poll(async () => (await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })

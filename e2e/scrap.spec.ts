@@ -80,6 +80,62 @@ test("切り抜くと書庫がスクラップトレイで開き、サムネイ�
   await expect(thumbs(page)).toHaveCount(1)
 })
 
+// スクラップルックの絵の大きさ（紙に対する比。ダイアログの間と置いたあとで倍率が違うので、紙の幅で割って比べる）
+async function lookRatio(page: import("@playwright/test").Page) {
+  const pic = (await lookDialog(page).locator("[data-scrap-look-picture]").boundingBox())!
+  return pic.width / (await paper(page).boundingBox())!.width
+}
+
+// スクラップルックの角のつまみ corner を (dx, dy) 引く
+async function pullGrip(page: import("@playwright/test").Page, corner: string, dx: number, dy: number) {
+  const grip = (await lookDialog(page).locator(`[data-scrap-look-grip="${corner}"]`).boundingBox())!
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + grip.width / 2 + dx, grip.y + grip.height / 2 + dy, { steps: 4 })
+  await page.mouse.up()
+}
+
+test("スクラップルックの角のつまみで置く大きさを変えると、絵は置いたときに見える大きさで、置くとその大きさで置かれる。紙より大きくはならない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "元の箱")
+  await cutWholePage(page)
+  await thumbs(page).first().click()
+  await expect(lookDialog(page).getByRole("button", { name: "スクリーンに戻る" })).toBeVisible()
+
+  // 開いた時は紙の半分。右下の角を内へ引くと、比を保って小さくなる
+  const opened = await lookRatio(page)
+  expect(opened).toBeCloseTo(0.5, 1)
+  await pullGrip(page, "1,1", -30, -5)
+  await expect.poll(() => lookRatio(page)).toBeLessThan(opened - 0.05)
+  const pic = (await lookDialog(page).locator("[data-scrap-look-picture]").boundingBox())!
+  const ratio = await lookRatio(page)
+
+  // 置くと、ダイアログで見えていた紙に対する大きさで置かれ、比も保つ
+  await carryTo(page, await onPaper(page, 250, 300))
+  const placed = items(page).filter({ has: page.locator('[data-scrap="shown"]') })
+  await expect(placed).toHaveCount(1)
+  await expect
+    .poll(async () => (await placed.boundingBox())!.width / (await paper(page).boundingBox())!.width)
+    .toBeCloseTo(ratio, 2)
+  const box = (await placed.boundingBox())!
+  expect(Math.abs(box.width / box.height - pic.width / pic.height)).toBeLessThan(0.02)
+
+  // もう一度開いて外へ大きく引くと、紙の大きさで止まる（開き直すと、紙の半分に戻っている）
+  await openScrapTray(page)
+  await thumbs(page).first().click()
+  await expect(lookDialog(page).getByRole("button", { name: "スクリーンに戻る" })).toBeVisible()
+  expect(await lookRatio(page)).toBeCloseTo(0.5, 1)
+  // 紙の大きさはダイアログに収まらないので縮めて見せ、その割合を添える
+  await pullGrip(page, "1,1", 400, 400)
+  const shrunk = lookDialog(page).locator("[data-scrap-look-shrunk]")
+  await expect(shrunk).toBeVisible()
+  const percent = Number((await shrunk.textContent())!.match(/(\d+)%/)![1])
+  expect((await lookRatio(page)) / (percent / 100)).toBeCloseTo(1, 1)
+})
+
 test("スクラップルックの［スクリーンに戻る］は書庫と倍率を戻し、［キャンセル］と Esc はブックに残って倍率だけを戻す。可変ページのトグルは押すとページを変える", async ({
   page,
 }) => {

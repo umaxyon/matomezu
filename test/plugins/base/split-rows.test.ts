@@ -101,6 +101,9 @@ test("分けている間の Esc（最後に開いたスクリーンを閉じる�
   const before = read().backRequests
   expect(store.actions.command(ticket, "@matomezu/base:split-back")).toBe(true)
   expect(read().backRequests).toBe(before + 1)
+  // Escape（screen-cancel）も、鳥の道具でなければ同じ
+  expect(store.actions.command(ticket, "@matomezu/base:screen-cancel")).toBe(true)
+  expect(read().backRequests).toBe(before + 2)
 })
 
 test("並びの index 番目を開いた物に替える（そこにあった物は外れ、開いたまま）", () => {

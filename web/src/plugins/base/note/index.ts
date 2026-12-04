@@ -3,7 +3,8 @@
 // AI が読んだかは readAt（AI が読んだ時点）で持ち、利用者が文か付ける先を変えると未読に戻る。
 // 読まれたあと、利用者トリガートークがあると会話の時点 talkedAt を持ち、そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
 // ロック中のブックにも付けられる（ロックはアノテーションを止めない）
-// 鳥の道具が呼ぶコマンド tell-ai（押した物・選んだ字・囲んだ物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ
+// 鳥の道具が呼ぶコマンド tell-ai（押した物・選んだ字・囲んだ物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ。
+// 3 つのコマンド（tell-ai・note-open・note-send）は、道具を使うスクリーンでも呼べ、そこではレコードの伝言を扱う
 
 import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
@@ -16,10 +17,20 @@ import {
   NO_ANCHORS,
   textField,
 } from "../../../core/annotation"
+import type { CoreCatalog } from "../../../core/core-catalog"
+import type { ActionOn } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { ItemPage } from "../../../core/placed"
+import { type AnnotatedRecord, type RecordOn, recordAnnotationAllowed } from "../../../core/record-annotation"
 import { GONE } from "../../../core/text-span"
-import { type CommandContext, NO_PAGE } from "../../../store/commands/def"
+import { NO_TOOL_SET } from "../../../core/tools"
+import type { UnfinishedOn } from "../../../core/unfinished"
+import {
+  type CommandActions,
+  type CommandContext,
+  NO_PAGE,
+  type ScreenCommandContext,
+} from "../../../store/commands/def"
 import { kit } from "../kit"
 import { MARK_ADD } from "../mark"
 import { carrySpan } from "../stand/anchor-text"
@@ -109,14 +120,14 @@ export const NOTE_ADD = kit.defineAction({
     text: TEXT,
     bubble: z.boolean().optional(),
   }),
-  run: ({ page, annotations }, args, ctx) => {
+  run: ({ annotations, ...on }, args, ctx) => {
     const id = freshId(
       ctx.newId,
       annotations.map(a => a.id),
     )
     const props: NoteProps = { workroom: args.workroom, text: args.text, bubble: args.bubble ?? true, addedAt: ctx.now }
     const note: Annotation = { id, annotation: NOTE.id, anchors: args.anchors, props }
-    return { next: { page, annotations: [...annotations, note] }, result: { note: id } }
+    return { next: { ...on, annotations: [...annotations, note] }, result: { note: id } }
   },
 })
 
@@ -133,14 +144,14 @@ export const NOTE_UPDATE = kit.defineAction({
     text: TEXT.optional(),
     bubble: z.boolean().optional(),
   }),
-  run: ({ page, annotations }, { note, ...change }) => {
+  run: ({ annotations, ...on }, { note, ...change }) => {
     const next = changeNote(annotations, note, p => {
       const changed = { ...p, ...change }
       if (changed.text === p.text) return changed.bubble === p.bubble ? null : changed
       const { readAt: _, talkedAt: __, ...unread } = changed
       return unread
     })
-    return next ? { next: { page, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 
@@ -152,11 +163,11 @@ export const NOTE_READ = kit.defineAction({
   title: "Mark note read",
   target: "annotations",
   args: ID_ARGS,
-  run: ({ page, annotations }, args, ctx) => {
+  run: ({ annotations, ...on }, args, ctx) => {
     const props = noteIn(annotations, args.note)
     if (!props || props.readAt || (isAI(ctx.actor) && props.workroom !== workroomOfActor(ctx.actor))) return null
     const next = changeNote(annotations, args.note, p => ({ ...p, readAt: ctx.now }))
-    return next ? { next: { page, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 
@@ -171,7 +182,7 @@ export const NOTE_TALKED = kit.defineAction({
   userOnly: true,
   runsWhenUserTalks: true,
   args: z.strictObject({}),
-  run: ({ page, annotations }, _args, ctx) => {
+  run: ({ annotations, ...on }, _args, ctx) => {
     let changed = false
     const next = annotations.map(a => {
       if (a.annotation !== NOTE.id) return a
@@ -180,7 +191,7 @@ export const NOTE_TALKED = kit.defineAction({
       changed = true
       return { ...a, props: { ...p, talkedAt: ctx.now } }
     })
-    return changed ? { next: { page, annotations: next }, result: {} } : null
+    return changed ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 
@@ -192,20 +203,31 @@ export const NOTE_REMOVE = kit.defineAction({
   target: "annotations",
   userOnly: true,
   args: ID_ARGS,
-  run: ({ page, annotations }, args) => {
+  run: ({ annotations, ...on }, args) => {
     const next = withoutNote(annotations, args.note)
-    return next ? { next: { page, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : null
   },
 })
 export { NOTE_EXPIRY } from "./expiry"
 
-// 近くのスタンドで書いている伝言（ステージごと。ブックのデータには入れない）: 開いたページ page と、何を開いているか note。
+// スタンドの伝言が付く所: ページ page か、レコード（種類 subject の id record）
+export type NoteOn = { page: string } | RecordOn
+export const isRecordOn = (on: NoteOn): on is RecordOn => "record" in on
+// 伝言の宛先 on の、アノテーションの宛先（ページならその id）
+export const noteToOf = (on: NoteOn): string | RecordOn => (isRecordOn(on) ? on : on.page)
+// 伝言の書きかけの向け先（伝言を付けるページかレコード）
+export const unfinishedOnOf = (on: NoteOn): UnfinishedOn =>
+  isRecordOn(on) ? { record: { kind: on.subject, id: on.record } } : { page: on.page }
+// on を、アクションの宛先（perform の on）にした物
+const actionOnOf = (on: NoteOn): ActionOn => (isRecordOn(on) ? { subject: on.subject, record: on.record } : on)
+
+// 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
 // 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text と、
 // スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
 // 付けた伝言は、書き直している文 text（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
-export type NoteStandState =
+// （同じページを 2 つのステージで開いていれば、カレントのステージに出す）
+export type NoteStandState = { on: NoteOn } & (
   | {
-      page: string
       note: typeof NEW_NOTE
       anchors: Anchors
       texts: Readonly<Record<string, string>>
@@ -213,8 +235,9 @@ export type NoteStandState =
       text: string
       landed?: string
     }
-  | { page: string; note: string; text?: string }
-export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "stage" })
+  | { note: string; text?: string }
+)
+export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "screen" })
 
 // 送り先をまだ選んでいない値（スタンドが、選べる行の先頭を選んでいるものとして出す）
 export const NO_RECIPIENT = ""
@@ -226,72 +249,131 @@ export const NOTE_LAST_RECIPIENT = kit.definePluginStateOf<string>()({ id: "note
 export const isNewNote = (stand: NoteStandState): stand is Extract<NoteStandState, { note: typeof NEW_NOTE }> =>
   stand.note === NEW_NOTE
 
-// 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
-// 鳥の道具のレイヤーと、物の右クリックのメニューが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）
 // ctx の窓で前に選んだ送り先（無ければ NO_RECIPIENT）
-const lastRecipient = (ctx: CommandContext): string => {
+const lastRecipient = (ctx: ScreenCommandContext): string => {
   const last = ctx.pluginState(NOTE_LAST_RECIPIENT)
   return last === NO_STATE ? NO_RECIPIENT : last
 }
 
-export const TELL_AI = kit.defineCommand({
-  id: "tell-ai",
-  title: "Tell AI",
-  performs: [NOTE_ADD.id, MARK_ADD.id],
-  run: (ctx, a, anchor: Anchor | readonly Anchor[]) => {
-    if (ctx.page === NO_PAGE) return
-    const page = ctx.page.id
-    const anchors = anchorsOf(Array.isArray(anchor) ? [...(anchor as readonly Anchor[])] : [anchor as Anchor])
-    if (anchors === NO_ANCHORS) return
-    const opened = ctx.page
-    const texts = Object.fromEntries(
-      anchors.flatMap(x => (isIdAnchor(x) ? [] : [[x.field, textField(opened, x.field)]])),
-    )
-    a.updatePluginState(NOTE_STAND, () => ({
-      page,
-      note: NEW_NOTE,
-      anchors,
-      texts,
-      workroom: lastRecipient(ctx),
-      text: "",
-    }))
+// 鳥の道具が、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）
+export interface RecordAnchors {
+  anchors: readonly string[]
+  record: AnnotatedRecord
+}
+// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）
+export function tellArgOf(
+  ids: readonly string[],
+  recordOf: (id: string) => AnnotatedRecord | undefined,
+): readonly string[] | RecordAnchors | null {
+  const recorded = ids.flatMap(id => {
+    const record = recordOf(id)
+    return record ? [{ id, record }] : []
+  })
+  const first = recorded[0]
+  if (!first) return ids
+  const same = recorded.every(r => r.record.subject === first.record.subject && r.record.id === first.record.id)
+  return same ? { anchors: recorded.map(r => r.id), record: first.record } : null
+}
+
+type TellArg = Anchor | readonly Anchor[] | RecordAnchors
+const isRecordArg = (arg: TellArg | undefined): arg is RecordAnchors =>
+  typeof arg === "object" && arg !== null && !Array.isArray(arg) && "record" in arg
+
+// レコードに付ける、新しく書く伝言のスタンド（付ける物が無ければ undefined）
+function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStandState | undefined {
+  const anchors = anchorsOf([...arg.anchors])
+  if (anchors === NO_ANCHORS) return undefined
+  const on = { subject: arg.record.subject, record: arg.record.id }
+  return { on, note: NEW_NOTE, anchors, texts: {}, workroom: lastRecipient(ctx), text: "" }
+}
+
+// 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
+// 鳥の道具のレイヤーが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）。
+// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付く。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
+export const TELL_AI = kit.defineCommand(
+  {
+    id: "tell-ai",
+    title: "Tell AI",
+    performs: [NOTE_ADD.id, MARK_ADD.id],
+    run: (ctx, a, arg: TellArg) => {
+      if (ctx.page === NO_PAGE) return
+      if (isRecordArg(arg)) {
+        const stand = newRecordStand(ctx, arg)
+        if (stand) a.updatePluginState(NOTE_STAND, () => stand)
+        return
+      }
+      const page = ctx.page.id
+      const anchors = anchorsOf(Array.isArray(arg) ? [...(arg as readonly Anchor[])] : [arg as Anchor])
+      if (anchors === NO_ANCHORS) return
+      const opened = ctx.page
+      const texts = Object.fromEntries(
+        anchors.flatMap(x => (isIdAnchor(x) ? [] : [[x.field, textField(opened, x.field)]])),
+      )
+      a.updatePluginState(NOTE_STAND, () => ({
+        on: { page },
+        note: NEW_NOTE,
+        anchors,
+        texts,
+        workroom: lastRecipient(ctx),
+        text: "",
+      }))
+    },
+    when: hasOpenedPage,
   },
-  when: hasOpenedPage,
-})
+  {
+    run: (ctx, a, arg) => {
+      const stand = isRecordArg(arg) ? newRecordStand(ctx, arg) : undefined
+      if (stand) a.updatePluginState(NOTE_STAND, () => stand)
+    },
+    when: ctx => ctx.toolSet !== NO_TOOL_SET,
+    accepts: (_ctx, arg) => isRecordArg(arg),
+  },
+)
 
 // 鳥の道具: 押した物 1 つ（字なら選んだ字、四角で囲めば囲んだ物）のそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
-// 組に入れるのは、道具を使うプレゼンテーションのプラグイン。伝言もマークも付けられなければ使えない
+// 組に入れるのは、道具を使うプレゼンテーションのプラグインと、道具を使うスクリーン。伝言もマークも付けられなければ使えない
 export const BIRD_TOOL = kit.defineTool({ id: "bird", title: "Bird tool", performs: [NOTE_ADD.id, MARK_ADD.id] })
 
-// 付けた伝言 note を、ページ page のその伝言のそばのスタンドで開く（吹き出し・角の絵・送信トレイの行から）。同じ伝言を書き直している間は、書きかけを残す
-export const NOTE_OPEN = kit.defineCommand({
-  id: "note-open",
-  shownToVisitors: true,
-  title: "Open note",
-  run: (ctx, a, args: { note: string; page: string }) => {
-    const now = ctx.pluginState(NOTE_STAND)
-    if (now !== NO_STATE && now.note === args.note) return
-    a.updatePluginState(NOTE_STAND, () => ({ page: args.page, note: args.note }))
+// 付けた伝言 note を、その伝言のそばのスタンドで開く（吹き出し・角の絵から）。page か subject と record は、伝言の付く所。同じ伝言を書き直している間は、書きかけを残す
+type OpenArg = { note: string } & NoteOn
+const openNote = (ctx: ScreenCommandContext, a: CommandActions, args: OpenArg) => {
+  const now = ctx.pluginState(NOTE_STAND)
+  if (now !== NO_STATE && now.note === args.note) return
+  const { note, ...on } = args
+  a.updatePluginState(NOTE_STAND, () => ({ on, note }))
+}
+export const NOTE_OPEN = kit.defineCommand(
+  {
+    id: "note-open",
+    shownToVisitors: true,
+    title: "Open note",
+    run: (ctx, a, args: OpenArg) => openNote(ctx, a, args),
+    when: hasOpenedPage,
   },
-  when: hasOpenedPage,
-})
+  {
+    run: (ctx, a, args) => {
+      if (isRecordOn(args)) openNote(ctx, a, args)
+    },
+    when: ctx => ctx.toolSet !== NO_TOOL_SET,
+  },
+)
 
-// 新しく書く伝言 stand の付ける先を、ページ page の今の字の位置にした物（選んだときから字が変わっていればスパンを写す。選んだ字が無くなっていれば GONE）
-export function newNoteAnchors(stand: NewNoteState, page: ItemPage): Anchors | typeof GONE {
+// 新しく書く伝言 stand の付ける先を、ページ page の今の字の位置にした物（選んだときから字が変わっていればスパンを写す。選んだ字が無くなっているか、ページが無ければ GONE）
+export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_PAGE): Anchors | typeof GONE {
   const now = stand.anchors.map(x =>
-    isIdAnchor(x) ? x : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
+    isIdAnchor(x) ? x : page === NO_PAGE ? GONE : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
   )
   return now.includes(GONE) ? GONE : (now as Anchors)
 }
 
 type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
 
-// スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ。
+// スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ（レコードの伝言なら NO_PAGE でよい）。
 // 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて変わったら再送する
 export function noteSendOf(
   stand: NoteStandState,
   note: Annotation | undefined,
-  page: ItemPage,
+  page: ItemPage | typeof NO_PAGE,
 ):
   | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: Anchor[]; text: string } }
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
@@ -313,36 +395,80 @@ export function noteSendOf(
 export const shownRecipient = (workroom: string, occupied: readonly string[]): string =>
   occupied.includes(workroom) ? workroom : (occupied[0] ?? NO_RECIPIENT)
 
-// ctx のステージのスタンドで書いている伝言を、送るときの物（開いたページを出していないか、送れなければ null）
-function sendIn(ctx: CommandContext) {
+// ctx のスクリーンのスタンドで書いている伝言を、送るときの物と宛先（送れなければ null）。page は呼ばれたステージで開いているページ（スクリーンなら NO_PAGE）、
+// pageNotes はそのページのアノテーション。ページの伝言は、そのページを開いているステージからだけ送る
+function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, pageNotes: readonly Annotation[]) {
   const stand = ctx.pluginState(NOTE_STAND)
-  if (stand === NO_STATE || ctx.page === NO_PAGE || ctx.page.id !== stand.page) return null
-  const note = ctx.annotations.find(a => a.id === stand.note && a.annotation === NOTE.id)
+  if (stand === NO_STATE) return null
+  const on = stand.on
+  if (!isRecordOn(on) && (page === NO_PAGE || page.id !== on.page)) return null
+  const notes = isRecordOn(on) ? ctx.recordAnnotations(on.subject, on.record) : pageNotes
+  const note = notes.find(a => a.id === stand.note && a.annotation === NOTE.id)
   if (!note && !isNewNote(stand)) return null
-  return noteSendOf(stand, note, ctx.page)
+  const send = noteSendOf(stand, note, page)
+  return send ? { ...send, on: actionOnOf(on) } : null
+}
+const sendOnStage = (ctx: CommandContext) => sendIn(ctx, ctx.page, ctx.annotations)
+const sendOnScreen = (ctx: ScreenCommandContext) => sendIn(ctx, NO_PAGE, [])
+
+// 伝言を付けられるレコードの種類（送るときに、付けた伝言を読む）
+const noteSubjects = (catalog: CoreCatalog): readonly string[] =>
+  [...catalog.subjects.keys()].filter(subject => recordAnnotationAllowed(catalog, subject, NOTE.id))
+
+// 送ったあと: 付けたなら送り先を覚え、スタンドを閉じる。断られたらトーストで知らせる
+function sent(
+  ctx: ScreenCommandContext,
+  a: CommandActions,
+  send: NonNullable<ReturnType<typeof sendIn>>,
+  done: { ok: boolean },
+) {
+  if (!done.ok) {
+    a.showToast({
+      kind: "warn",
+      message: refusalMessage(ctx.catalog, done as never, kit.message("The note was refused")),
+    })
+    return
+  }
+  if (send.action === NOTE_ADD.id) a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
+  a.resetPluginState(NOTE_STAND)
 }
 
 // スタンドで書いている伝言を送る（新しく書く伝言は付け、付けた伝言は再送する）。送れたら閉じ、断られたらトーストで知らせる
-export const NOTE_SEND = kit.defineCommand({
-  id: "note-send",
-  title: "Send",
-  performs: [NOTE_ADD.id, NOTE_UPDATE.id],
-  run: (ctx, a) => {
-    const send = sendIn(ctx)
-    if (!send || ctx.page === NO_PAGE) return
-    const done = a.perform(send.action, send.args as never, { page: ctx.page.id })
-    if (!done.ok) {
-      a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("The note was refused")) })
-      return
-    }
-    if (send.action === NOTE_ADD.id) a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
-    a.resetPluginState(NOTE_STAND)
+export const NOTE_SEND = kit.defineCommand(
+  {
+    id: "note-send",
+    title: "Send",
+    performs: [NOTE_ADD.id, NOTE_UPDATE.id],
+    readsSubjects: noteSubjects,
+    run: (ctx, a) => {
+      const send = sendOnStage(ctx)
+      if (send) sent(ctx, a, send, a.perform(send.action, send.args as never, send.on as never))
+    },
+    when: ctx => sendOnStage(ctx) !== null,
   },
-  when: ctx => sendIn(ctx) !== null,
-})
+  {
+    run: (ctx, a) => {
+      const send = sendOnScreen(ctx)
+      if (send) sent(ctx, a, send, a.perform(send.action, send.args as never, send.on as never))
+    },
+    when: ctx => sendOnScreen(ctx) !== null,
+    // 送る先のレコードで問う（スクリーンで送れるのはレコードの伝言だけ）
+    performsWith: ctx => {
+      const send = sendOnScreen(ctx)
+      const stand = ctx.pluginState(NOTE_STAND)
+      if (!send || stand === NO_STATE || !isRecordOn(stand.on)) return []
+      const on = stand.on
+      return [
+        send.action === NOTE_ADD.id
+          ? { action: send.action, args: send.args, on }
+          : { action: send.action, args: send.args, on },
+      ]
+    },
+  },
+)
 
 // 伝言のテキストForm が名乗る範囲（送るキーをここに置く）
-export const NOTE_TEXT_KEY_SCOPE = kit.defineKeyScope({ id: "note-text", title: "Note text", commandsFrom: "stage" })
+export const NOTE_TEXT_KEY_SCOPE = kit.defineKeyScope({ id: "note-text", title: "Note text", commandsFrom: "screen" })
 
 export const NOTE_KEYS = [
   kit.defineKey({ id: "note-send-mod-enter", key: "Mod+Enter", command: NOTE_SEND.id, scope: NOTE_TEXT_KEY_SCOPE.id }),

@@ -17,11 +17,16 @@ func (h *Hub) sessionEnded(id string) bool {
 	h.mu.Lock()
 	n := h.participantNotes[id]
 	h.mu.Unlock()
+	return sessionEndedNote(n)
+}
+
+// sessionEndedNote は、参加者の覚え n が名乗った、セッションと同じだけ生きるプロセスが終わっているか（sessionEnded）
+func sessionEndedNote(n participantNote) bool {
 	return n.SessionPid != "" && process.SpaceEnded(n.SessionPidSpace, process.Space(), n.SessionPid, process.Alive)
 }
 
 // leaveEnded は、セッションが終わった参加者 id を、利用者として退室させる（ワークルームは空室で残る。アクションは定義が役 runsWhenAIEnds で名乗る）。
-// 起こす知らせの行列は、送り先が参加者でなくなったので捨てられる（watch.go の stale）
+// 起こす知らせの行列は、退室させたアクションのあとに片付ける（leavers.go の settleLeaversHeld）
 func (h *Hub) leaveEnded(id string) error {
 	return h.leave(id, "its session ended")
 }
@@ -64,5 +69,7 @@ func (h *Hub) SweepParticipants() error {
 			}
 		}
 	}
+	// 参加済みの参加者は外さず、会話が終わった（engine.WakeEnded）ことを窓に知らせる
+	h.recheckWakes()
 	return nil
 }

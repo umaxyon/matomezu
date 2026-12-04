@@ -532,3 +532,25 @@ textarea.control {
   width: 1px;
   background: var(--skin-border);
 }
+
+/* 待つモーダル（Waiting）の回る輪 */
+.spinner {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 0.5em auto;
+  border: 3px solid var(--skin-border);
+  border-top-color: var(--skin-accent);
+  border-radius: 50%;
+  animation: waiting-spin 0.8s linear infinite;
+}
+@keyframes waiting-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

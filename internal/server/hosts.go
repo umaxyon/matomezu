@@ -40,6 +40,8 @@ type HostConfig struct {
 	Firewall firewall.Rules
 	// IPv4 は、IPv4 だけで待つ（Windows で直に待つとき。規則は IPv4 の相手で絞るため）
 	IPv4 bool
+	// MacFirewall は、Mac のファイアウォールが matomezu を止めているかを読む物（Mac のときだけ。ほかは nil）。許可を待たずに開き、止めていると読めたら窓に見せる
+	MacFirewall func() firewall.MacState
 }
 
 // HostFailed は、入口を開こうとして開けなかった理由
@@ -66,6 +68,8 @@ type HostStatus struct {
 	Screen        LANScreenStatus    `json:"screen"` // LAN の画面の入口の様子（lan_screen.go）
 	// Firewall は、ファイアウォールの規則の様子（規則を読み書きでき、つなぐが入のときだけ）
 	Firewall firewall.State `json:"firewall,omitempty"`
+	// MacFirewall は、Mac のファイアウォールが matomezu を止めている様子（止めているとはっきり読めて、LAN で待つ物が要る間だけ）
+	MacFirewall firewall.MacState `json:"macFirewall,omitempty"`
 	// Connect は、入口がどちらの「ほかのホストとつなぐ」に合わせ終えたか（画面は、設定と違う間、待つ印を出す。Windows では規則を読み終えるまで）
 	Connect bool `json:"connect,omitempty"`
 }
@@ -78,27 +82,29 @@ type hostEntrance struct {
 	ln           net.Listener // srv が受けている所
 	status       HostStatus
 	kick         chan struct{}
-	done         chan struct{}    // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
-	closed       bool             // CloseHostEntrance のあとは開かない
-	peers        *peerState       // ペアリングとペアリングしたホストの様子（peer_state.go）
-	user         string           // mDNS で知らせている利用者名
-	avatar       string           // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
-	wslRestarts  int              // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
-	wslRunning   time.Time        // WSLプロキシと最後に版を確かめ合った時刻
-	wslNoProxy   bool             // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、確かめ直しと利用者の［立て直す］の間は持ち越す
-	wslRecheck   bool             // 版が合わない・立たない WSLプロキシを確かめ直すため、立て直している（答えが来るまで、窓に見せる様子は前の物のまま）
-	wslServed    *http.Server     // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
-	wslScreen    *http.Server     // 同じく、LAN の画面の入口
-	fwMu         sync.Mutex       // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
-	fwFailed     bool             // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
-	fwState      firewall.State   // 最後に読んで決めた、ホストどうしの入口のポートの規則の様子（"" はまだ読んでいない）。開け閉めはこれを使い、読み直すのは要るときだけ
-	fwScreen     firewall.State   // 同じく、LAN の画面の入口のポートの規則の様子（LAN の画面の入口を用意していなければ ""）
-	fwReread     bool             // 次の開け閉めで規則を読み直す（画面がネットワークを開いたとき）
-	fwGen        uint64           // 規則を変えるたびに進める。変える前に始めた読みが、変えたあとの様子を上書きしないため
-	lan          atomic.Bool      // ほかのホストへ頼みに行ってよいか（つなぐが入で、規則を見るときは許可している間。開け閉めが決める）
-	screenConfig *LANScreenConfig // LAN の画面の入口の用意（SetLANScreen の前は nil）
-	screen       *lanScreen       // 開いている LAN の画面の入口（閉じていれば nil）
-	proto        atomic.Int64     // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
+	done         chan struct{}     // CloseHostEntrance が閉じる（開け閉めの goroutine を止める）
+	closed       bool              // CloseHostEntrance のあとは開かない
+	peers        *peerState        // ペアリングとペアリングしたホストの様子（peer_state.go）
+	user         string            // mDNS で知らせている利用者名
+	avatar       string            // ペアリングしたホストに見せているアバター（アセットの id。無ければ空）
+	wslRestarts  int               // WSLプロキシが終わって続けて立て直した回数（つなぐを切ったとき・［立て直す］・しばらく動いたあとで数え直す）
+	wslRunning   time.Time         // WSLプロキシと最後に版を確かめ合った時刻
+	wslNoProxy   bool              // WSLプロキシが立たないと分かった（Windows に matomezu が無い・版が合わない）。つなぐを入れて分かるまでは偽。版を確かめ合ったら偽に戻し、確かめ直しと利用者の［立て直す］の間は持ち越す
+	wslRecheck   bool              // 版が合わない・立たない WSLプロキシを確かめ直すため、立て直している（答えが来るまで、窓に見せる様子は前の物のまま）
+	wslServed    *http.Server      // WSLプロキシに待ち始めるよう頼んだときの入口（入口を開き直したら頼み直す）
+	wslScreen    *http.Server      // 同じく、LAN の画面の入口
+	fwMu         sync.Mutex        // 規則を変える操作を 1 つずつにする（UAC を重ねて出さない）
+	fwFailed     bool              // 直前に許可しようとして（付け替えも）、規則がそろわなかった（常駐だけが持つ。次に許可・取り消しを試すまで）
+	fwState      firewall.State    // 最後に読んで決めた、ホストどうしの入口のポートの規則の様子（"" はまだ読んでいない）。開け閉めはこれを使い、読み直すのは要るときだけ
+	fwScreen     firewall.State    // 同じく、LAN の画面の入口のポートの規則の様子（LAN の画面の入口を用意していなければ ""）
+	fwReread     bool              // 次の開け閉めで規則を読み直す（画面がネットワークを開いたとき）
+	fwGen        uint64            // 規則を変えるたびに進める。変える前に始めた読みが、変えたあとの様子を上書きしないため
+	macRead      bool              // Mac のファイアウォールを読んだ（LAN で待つ物が要らなくなるか、画面がネットワークを開いたら偽に戻して読み直す）
+	macState     firewall.MacState // 最後に読んだ Mac のファイアウォールの様子
+	lan          atomic.Bool       // ほかのホストへ頼みに行ってよいか（つなぐが入で、規則を見るときは許可している間。開け閉めが決める）
+	screenConfig *LANScreenConfig  // LAN の画面の入口の用意（SetLANScreen の前は nil）
+	screen       *lanScreen        // 開いている LAN の画面の入口（閉じていれば nil）
+	proto        atomic.Int64      // 常駐間通信プロトコルの版（peer.Protocol。版の違う常駐を組むテストだけが、閉じているあいだに替える。閉じたあとも、裏で頼む goroutine が読む）
 }
 
 // SetHostEntrance は、ホストどうしの入口の用意を渡し、設定に合わせて開け閉めし始める（立ったときに 1 度、SetBuild のあとに呼ぶ。相手に答えるビルトインプラグインの版は常駐の版）
@@ -208,6 +214,7 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 	if lan {
 		e.refreshFirewall()
 	}
+	e.refreshMacFirewall(lan)
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
@@ -221,6 +228,10 @@ func (h *Hub) applyHostEntrance(e *hostEntrance) {
 		fw = e.fwState
 	}
 	e.status.Firewall = fw
+	e.status.MacFirewall = ""
+	if lan {
+		e.status.MacFirewall = e.macState
+	}
 	gated := e.gated()
 	allowed := !gated || e.fwState == firewall.Allowed
 	// 規則を読み終えるまで（WSLプロキシが版を確かめ合うまでも）、画面は待つ印を出す
@@ -452,13 +463,35 @@ func (h *Hub) lostWSLProxy(e *hostEntrance, errs ...error) bool {
 // rereadFirewall は、次の開け閉めで規則を読み直すよう知らせる（待たない）
 func (h *Hub) rereadFirewall() {
 	e := h.entrance.Load()
-	if e == nil || (e.config.Firewall == nil && e.config.WSLProxy == nil) {
+	if e == nil || (e.config.Firewall == nil && e.config.WSLProxy == nil && e.config.MacFirewall == nil) {
 		return
 	}
 	e.mu.Lock()
 	e.fwReread = true
+	e.macRead = false
 	e.mu.Unlock()
 	h.kickHostEntrance()
+}
+
+// refreshMacFirewall は、Mac のファイアウォールを読めて、LAN で待つ物が要り、まだ読んでいなければ（読み直しを頼まれていれば）、読んで様子を覚える（e.mu を持たずに呼ぶ）
+func (e *hostEntrance) refreshMacFirewall(lan bool) {
+	read := e.config.MacFirewall
+	e.mu.Lock()
+	if read == nil || !lan {
+		e.macRead, e.macState = false, ""
+		e.mu.Unlock()
+		return
+	}
+	need := !e.macRead
+	e.macRead = true
+	e.mu.Unlock()
+	if !need {
+		return
+	}
+	st := read()
+	e.mu.Lock()
+	e.macState = st
+	e.mu.Unlock()
 }
 
 // refreshFirewall は、規則を読み書きでき、まだ読んでいないか読み直しを頼まれていれば、規則を読んで様子を覚える（e.mu を持たずに呼ぶ。読むのに 1〜2 秒かかる）。

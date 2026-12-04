@@ -27,7 +27,7 @@ func (h *Hub) noteJoinHost(id string, req JoinRequest) {
 		logWake("participant %s is reached at host %q, session %q (join)", id, req.Host, req.HostSession)
 	}
 	if req.SessionPid != "" {
-		n.SessionPid, n.SessionPidSpace = req.SessionPid, req.SessionPidSpace
+		n.SessionPid, n.SessionPidSpace, n.Ended = req.SessionPid, req.SessionPidSpace, false
 	}
 	h.participantNotes[id] = n
 	h.noteWakesLocked()
@@ -167,7 +167,7 @@ func (h *Hub) followHost(id, sessionID string, p aiProgram, moved bool) {
 	}
 	n.Host, n.HostSpace = p.Host, p.Space
 	n.WakeHost, n.WakeHostSpace, n.WakeSession = p.Host, p.Space, sessionID
-	n.SessionPid, n.SessionPidSpace = "", ""
+	n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
 	h.participantNotes[id] = n
 	logWake("participant %s is reached at host %q, space %q, session %q (hook)", id, p.Host, p.Space, sessionID)
 	h.noteWakesLocked()

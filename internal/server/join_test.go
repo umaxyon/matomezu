@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -654,10 +655,11 @@ func deadPid(t *testing.T) string {
 	return strconv.Itoa(cmd.ProcessState.Pid())
 }
 
-// セッションと同じだけ生きるプロセスを名乗った参加者のワークルームに、同じ名前で join すると、そのプロセスが居なくなっていれば、その参加者は退室して（ワークルームは空室になり）join が通る。
+// セッションと同じだけ生きるプロセスを名乗った参加者のワークルームに、同じ名前で join すると、そのプロセスが居なくなっていれば、その参加者を生きていない参加者と同じに扱い
+// （退室させず、呼ばれたばかりでも）、そのワークルームの続きの要求として通る。
 // 名乗っていない・範囲の印が違う・プロセスが居る参加者のワークルームには、生きているあいだ workroom-in-use で断る。
 // 名乗るプロセスは AI のプログラム（Host と同じ pid）でも、MCP 自身（Host と別の pid）でもよく、常駐は名乗られた pid だけを見る
-func TestJoinFreesTheRoomOfAParticipantWhoseSessionEnded(t *testing.T) {
+func TestJoinOffersTheRoomOfAParticipantWhoseSessionEnded(t *testing.T) {
 	t.Parallel()
 	me := strconv.Itoa(os.Getpid())
 	cases := []struct {
@@ -686,12 +688,16 @@ func TestJoinFreesTheRoomOfAParticipantWhoseSessionEnded(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s, _ := joinWorld(t, joinStore(t))
+			s, hub := joinWorld(t, joinStore(t))
 			got, _ := call(t, "POST", s.URL+"/api/ai/join", joinWith("L1", "", `,"sessionId":"S1"`), c.header(deadPid(t)))
 			var first Joined
 			_ = json.Unmarshal([]byte(got), &first)
 			acceptRoom(t, s.URL, first.Participant, "ひよこ")
 			call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: first.Participant}) // 呼ばれた: 生きている
+			// 画面の鳥も、続きの join と同じに決まる（会話が終わったなら、呼ばれたばかりでも ended で生きていない）
+			if ended := hub.ParticipantLive()[first.Participant].Wake == engine.WakeEnded; ended != c.frees {
+				t.Fatalf("live = %+v, want ended %v", hub.ParticipantLive()[first.Participant], c.frees)
+			}
 
 			second, _ := call(t, "POST", s.URL+"/api/ai/join", joinWith("L2", "", `,"workroom":"ひよこ"`), nil)
 			rows := table(t, s.URL)
@@ -705,19 +711,19 @@ func TestJoinFreesTheRoomOfAParticipantWhoseSessionEnded(t *testing.T) {
 			if json.Unmarshal([]byte(second), &made) != nil || !made.OK || made.Participant == first.Participant {
 				t.Fatalf("join = %s", second)
 			}
+			// 終わった会話の参加者は退室させず、新しい要求のそばに残る（引き継ぐかは利用者が画面で選ぶ）
+			states := map[string]tableRow{}
 			for _, r := range rows {
-				if r.ID == first.Participant {
-					t.Fatalf("the participant of the ended session is still in the table: %+v", rows)
-				}
+				states[r.ID] = r
 			}
-			if len(rows) != 1 || rows[0].State != "requested" || rows[0].WantedName != "ひよこ" {
+			if len(rows) != 2 || states[first.Participant].State != "joined" || states[made.Participant].State != "requested" || states[made.Participant].WantedName != "ひよこ" {
 				t.Fatalf("participants = %+v", rows)
 			}
 		})
 	}
 }
 
-// セッションの終わった参加者を退室させた join は、退室した参加者を「参加済み」と答えない（同じセッション名でも、新しい参加者の要求になる）。
+// セッションの終わった参加者のワークルームへの join は、その参加者を「参加済み」と答えない（同じセッション名でも、新しい参加者の要求になる）。
 // 同じ link の頼み直しは、同じ会話が続けて頼んだもの（resume で MCP が替わったなど）なので、退室させずに同じ参加者のまま答える
 func TestJoinAfterAnEndedSessionLeftDoesNotAnswerWithIt(t *testing.T) {
 	t.Parallel()
@@ -745,11 +751,15 @@ func TestJoinAfterAnEndedSessionLeftDoesNotAnswerWithIt(t *testing.T) {
 				t.Fatalf("join = %s", second)
 			}
 			rows := table(t, s.URL)
-			want := "requested"
-			if c.same {
-				want = "joined"
+			states := map[string]string{}
+			for _, r := range rows {
+				states[r.ID] = r.State
 			}
-			if len(rows) != 1 || rows[0].ID != made.Participant || rows[0].State != want {
+			want := map[string]string{first.Participant: "joined"}
+			if !c.same {
+				want[made.Participant] = "requested"
+			}
+			if !maps.Equal(states, want) {
 				t.Fatalf("participants = %+v", rows)
 			}
 		})

@@ -1,6 +1,7 @@
 // store の窓とステージの操作（知らせ・ずらす量・分割・右クリックのメニュー・道具のアイコン・トースト）と、インスタンスだけが持つ receive
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../web/src/core/catalog"
+import { shownPageId } from "../../web/src/core/stage"
 import { screenOf, screenOfStage } from "../../web/src/core/window"
 import { currentStage } from "../../web/src/core/workspace"
 import { isShown } from "../../web/src/store/commands"
@@ -67,7 +68,7 @@ test("右クリックのメニューは 1 つだけ出し、開いたステー�
 
 test("右クリックのメニューと道具のアイコンは同時に開かない。Escape と Space は、開いている方を閉じる", () => {
   const { state, actions } = sizedStore()
-  const picking = () => currentStage(screenOf(state.getState().window)).picker
+  const picking = () => state.getState().picker
   actions.openPicker("s1", null)
   expect(picking()).not.toBeNull()
   actions.openContextMenu("s1", "@matomezu/paper:paper-context", {}, { x: 10, y: 20 })
@@ -126,4 +127,25 @@ test("トーストは出した順に積み、id で消す（もう無い id な�
   actions.showToast({ kind: "info", form: "marquee", message: "@matomezu/flowchart:Auto align" })
   // @ts-expect-error 断りの知らせはマーキーにできない
   actions.showToast({ kind: "warn", form: "marquee", message: "@matomezu/flowchart:Auto align" })
+})
+
+test("道具のアイコンは窓に 1 つ。開いたステージのページが替わる・印刷プレビューにする・道具の組の無い所では閉じる・開かない", () => {
+  const store = sizedStore()
+  const { state, actions } = store
+  actions.openPicker("s1", { x: 10, y: 20 })
+  expect(state.getState().picker).toMatchObject({ stage: "s1", at: { x: 10, y: 20 } })
+  // 開いたステージが別のブックを開く
+  actions.openBook("s1", "b2")
+  expect(shownPageId(currentStage(screenOf(state.getState().window)).opened)).toBe("b2-p1")
+  expect(state.getState().picker).toBeNull()
+  actions.openPicker("s1", null)
+  actions.openPrintPreview("s1")
+  expect(state.getState().picker).toBeNull()
+  actions.openPicker("s1", null)
+  expect(state.getState().picker).toBeNull()
+  // 道具を使わない所では開かない（コントロールセンターは、書庫を出している間は道具を使わない）
+  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
+  store.setPluginState("@matomezu/control-center:content-area", center, "@matomezu/control-center:library-area")
+  actions.openPicker(center, null)
+  expect(state.getState().picker).toBeNull()
 })

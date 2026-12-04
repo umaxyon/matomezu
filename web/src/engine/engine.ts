@@ -27,6 +27,7 @@ import {
   updateCheckOn,
   userNameOf,
   visitorSettings,
+  WAKE_REACH,
 } from "../core/settings"
 import { warningText } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
@@ -39,6 +40,7 @@ import { itemForAi, pageForAi, pageOutlineForAi, pagePlacedForAi, placedForAi } 
 import {
   aiAnnotationsOf,
   aiBriefsOf,
+  aiRecordAnnotationsOf,
   annotationsWithout,
   checkAnnotationLines,
   sentToRooms,
@@ -315,6 +317,10 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuAiBriefs?: (pairs: string) => string }).matomezuAiBriefs = pairs =>
   aiBriefsOf(assembled, pairs)
 
+// レコードとそのアノテーションの組（{subject, id, record, annotations} の並び）ごとに、AI に見せる並び（付いているレコードと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
+;(globalThis as { matomezuAiRecordAnnotations?: (items: string) => string }).matomezuAiRecordAnnotations = items =>
+  aiRecordAnnotationsOf(assembled, items)
+
 // ブックのページごとの、形の描いた位置と大きさ（base の aiPlacedOf。AI の read_page に添える）。読めないブックか、プレゼンテーションが答えなければ null
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)
 
@@ -380,7 +386,7 @@ const UI_EXPORTS = uiExports()
   isParticipantAlive(
     assembled.catalog.core,
     restoreSettings(JSON.parse(settings)),
-    { calledAt: calledAt || undefined, wake: wake === "reaches" ? "reaches" : "none" },
+    { calledAt: calledAt || undefined, wake: WAKE_REACH.find(w => w === wake) ?? "none" },
     nowMs,
   )
 

@@ -67,7 +67,8 @@ type claudeMCPCmd struct {
 
 // Run は、Claude Code の MCP を出す
 func (claudeMCPCmd) Run() error {
-	c := claudeMCP(sessionEndsWith(claudeprogram.SessionEndsWith))
+	entrypoint := os.Getenv(claudeprogram.EntrypointEnv)
+	c := claudeMCP(sessionEndsWith(func(name string) string { return claudeprogram.SessionEndsWith(name, entrypoint) }))
 	if root := claudeDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}

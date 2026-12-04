@@ -27,11 +27,11 @@ import { openablePage, openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform"
 import { performIn } from "../core/perform-world"
 import type { ItemPage } from "../core/placed"
+import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
 import {
-  closePicker,
   closePrintPreview,
   endBackground,
   NO_PAGE,
@@ -41,7 +41,6 @@ import {
   openedEntry,
   openOutsideBinder,
   openOutsidePage,
-  openPicker,
   openPrintPreview,
   panBy,
   previewEditing,
@@ -65,9 +64,9 @@ import {
   followLibraryIn,
   issueStage,
   makeCurrent,
+  mapBookScreenOfStage,
   mapScreen,
   mapScreenOfStage,
-  mapScreens,
   NO_SCREEN_DEF,
   type OpenedScreen,
   openScreen,
@@ -88,7 +87,6 @@ import {
   MAX_STAGES,
   mapStage,
   moveDivider,
-  setTool,
   showBinder,
   showPage,
   showReference,
@@ -125,6 +123,7 @@ import {
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
 import { createHistorySteps } from "./history-steps"
 import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
+import { pickerOpenedAt, pickerStays } from "./picker"
 import { assemble, type Plugin } from "./plugin"
 import {
   keptOutside,
@@ -152,6 +151,7 @@ import {
   type ReadonlyStore,
   type StoreOptions,
 } from "./state"
+import { setToolAt } from "./tools-at"
 import { createUnseenChanges } from "./unseen"
 import { worldOf } from "./world"
 
@@ -347,9 +347,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // ステージ stage を並べているブックスクリーンのステージの並びに操作をかける（どのブックスクリーンのステージでも届く）
   const withStageScreen = (stage: string, change: (ws: Workspace) => Workspace) =>
     withWindow(win => mapScreenOfStage(win, stage, change))
-  // どのステージの道具のアイコンも閉じた窓
-  const pickersClosed = (win: WindowState) =>
-    mapScreens(win, ws => ws.stages.reduce((w, s) => mapStage(w, s.id, closePicker), ws))
   const withWindow = (change: (win: WindowState) => WindowState) => {
     const { window: win } = getState()
     const next = change(win)
@@ -481,6 +478,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       next.lang = langOf(catalog, done.settings, fallback)
     }
     if (done.annotations) next.annotations = withAnnotations(annotations, done.annotations)
+    if (done.recordAnnotations)
+      next.recordAnnotations = withRecordAnnotations(getState().recordAnnotations, done.recordAnnotations)
     if (done.records) next.records = recordsNow
     if (done.counters) next.counters = withCounters(getState().counters, done.counters)
     return { ok: true, result: done.result, next, answer }
@@ -549,7 +548,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 状態の差分を入れる（何も変わらなければ知らせない）。開いたステージが無くなったダイアログと右クリックのメニューは閉じ、そのステージごとのプラグイン状態は消す
   const commit = (next: Partial<MatomezuState>) => {
     if (Object.keys(next).length === 0) return
-    const { dialog, contextMenu } = getState()
+    const { dialog, contextMenu, picker } = getState()
     const stages = next.window?.screens.flatMap(s => s.stages?.stages ?? [])
     // 開いたステージ（ステージを持たずに開いたダイアログは、開いたスクリーン）が無くなったか
     const screensNow = next.window?.screens
@@ -570,6 +569,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       ...next,
       ...(gone(dialog) ? { dialog: null } : {}),
       ...(gone(contextMenu) ? { contextMenu: null } : {}),
+      ...(picker &&
+      (next.window || next.pluginValues) &&
+      !pickerStays(defs.catalog.core, { ...getState(), ...next }, picker)
+        ? { picker: null }
+        : {}),
       ...(fewer
         ? {
             pluginValues: {
@@ -623,10 +627,16 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // プラグイン状態の宣言 id の値を value にした値の組 values（plugin-state.ts の withPluginValueIn。今の台帳の宣言と今の窓で決める）
   const withPluginValue = (values: PluginValues, id: string, at: PluginPlace, value: unknown): PluginValues =>
     withPluginValueIn(defs.catalog.store.pluginStates, getState().window, values, id, at, value)
+  // プラグイン状態の値を next にする（開いた所が道具の組を使わなくなったら、道具のアイコンを閉じる: store/picker.ts）
+  const writePluginValues = (next: PluginValues) => {
+    const { picker } = getState()
+    const closes = picker && !pickerStays(defs.catalog.core, { ...getState(), pluginValues: next }, picker)
+    setState({ pluginValues: next, ...(closes ? { picker: null } : {}) })
+  }
   const setPluginStates = (changes: readonly (readonly [id: string, at: PluginPlace, value: unknown])[]) => {
     const now = getState().pluginValues
     const next = changes.reduce((v, [id, at, value]) => withPluginValue(v, id, at, value), now)
-    if (next !== now) setState({ pluginValues: next })
+    if (next !== now) writePluginValues(next)
   }
   const setPluginState = (id: string, at: PluginPlace, value: unknown) => setPluginStates([[id, at, value]])
   const setPluginStateById = (
@@ -711,7 +721,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const now = getState().pluginValues
         const next = working()
         pending.length = 0
-        if (next !== now) setState({ pluginValues: next })
+        if (next !== now) writePluginValues(next)
       }
       runs.push(flush)
       try {
@@ -816,9 +826,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     openContextMenu: (from, id, target, at, opens = "down") => {
       const place = placeOpenedFrom(from)
       if (!place) return
-      const { window: win } = getState()
-      const closed = pickersClosed(win)
-      commit({ contextMenu: { id, ...place, target, at, opens }, ...(closed === win ? {} : { window: closed }) })
+      commit({ contextMenu: { id, ...place, target, at, opens }, ...(getState().picker ? { picker: null } : {}) })
     },
     closeContextMenu: () => {
       if (getState().contextMenu) setState({ contextMenu: null })
@@ -1073,21 +1081,25 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     setPreviewArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setPreviewArea(s, area))),
     setReferenceArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setReferenceArea(s, area))),
-    setTool: (id, tool) => withStageScreen(id, ws => setTool(catalog, ws, id, tool)),
-    togglePlacing: (id, item, props) => withStageScreen(id, ws => togglePlacing(catalog, ws, id, item, props)),
+    setTool: (at, tool) => withWindow(win => setToolAt(catalog, { ...getState(), window: win }, at, tool)),
+    // ビジターの窓では置こうとしない（置けないので）
+    togglePlacing: (id, item, props) => {
+      if (visitorWindow) return
+      withWindow(win => mapBookScreenOfStage(win, id, s => togglePlacing(catalog, s, id, item, props)))
+    },
     stopPlacing: id => withStageScreen(id, ws => mapStage(ws, id, s => stopPlacing(s))),
     select: (id, ids) => withStageScreen(id, ws => mapStage(ws, id, s => select(s, ids))),
     setEditing: (id, editing) => withStageScreen(id, ws => mapStage(ws, id, s => setEditing(s, editing))),
     previewEditing: (id, draft) => withStageScreen(id, ws => mapStage(ws, id, s => previewEditing(s, draft))),
     // 道具のアイコンを開けたら、右クリックのメニューを閉じる（同時に開かない）
     openPicker: (id, at) => {
-      const { window: win, contextMenu } = getState()
-      const next = mapScreenOfStage(pickersClosed(win), id, ws => mapStage(ws, id, s => openPicker(s, at)))
-      if (next === win) return
-      const opened = (stageIn(next, id)?.picker ?? null) !== null
-      commit({ window: next, ...(opened && contextMenu ? { contextMenu: null } : {}) })
+      const place = placeOpenedFrom(id)
+      const picker = place && pickerOpenedAt(defs.catalog.core, getState(), place, at)
+      if (picker) commit({ picker, ...(getState().contextMenu ? { contextMenu: null } : {}) })
     },
-    closePicker: () => withWindow(pickersClosed),
+    closePicker: () => {
+      if (getState().picker) setState({ picker: null })
+    },
     continueStep,
     moveHistory,
     dropHistory,
@@ -1113,6 +1125,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       addForeign(change, tables)
       let settings = restoreSettings(world.settings)
       let annotations = restoreAllAnnotations(world.annotations)
+      let recordAnnotations =
+        world.recordAnnotations === undefined
+          ? getState().recordAnnotations
+          : withRecordAnnotations({}, restoreRecordAnnotationsChanges(world.recordAnnotations))
       let records = world.records === undefined ? getState().records : restoreRecords(world.records)
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
       const refusedLocal = new Set<DoneBulk>()
@@ -1122,7 +1138,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const again = (steps: readonly DoneAction[]) => {
           try {
             return performBulk(
-              { ...tables, settings, annotations, records, counters },
+              worldOf({ ...tables, settings, annotations, recordAnnotations, records, counters }),
               steps.map(done => bulkActionOf(done, newId, done.now, done.lang)),
               { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor },
             )
@@ -1142,11 +1158,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         if (next.records) records = withRecords(records, next.records)
         counters = withCounters(counters, next.counters)
         annotations = withAnnotations(annotations, next.annotations)
+        recordAnnotations = withRecordAnnotations(recordAnnotations, next.recordAnnotations)
       }
       if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
       if (sameData(settings, now.settings)) settings = now.settings
       if (sameData(annotations, now.annotations)) annotations = now.annotations
+      if (sameData(recordAnnotations, now.recordAnnotations)) recordAnnotations = now.recordAnnotations
       if (sameData(records, now.records)) records = now.records
       if (sameData(counters, now.counters)) counters = now.counters
       const unreadable = sameData(found.warnings, now.unreadable) ? now.unreadable : found.warnings
@@ -1175,6 +1193,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
           : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
         ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
         ...(annotations === now.annotations ? {} : { annotations }),
+        ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
         ...(records === now.records ? {} : { records }),
         ...(counters === now.counters ? {} : { counters }),
         ...(unreadable === now.unreadable ? {} : { unreadable }),
