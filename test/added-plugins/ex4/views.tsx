@@ -47,6 +47,6 @@ export function RelationView({ scene, children }: { scene: ShapeScene; children:
   )
 }
 
-export function RelationPort({ id }: { scene: ShapeScene; id: string }) {
+export function RelationPort({ id }: { id: string }) {
   return <span data-ex4-port={id} style={{ position: "absolute", right: -3, top: -3, width: 6, height: 6 }} />
 }

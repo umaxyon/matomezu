@@ -1,8 +1,25 @@
 // 紙のビューに置いたアイテム 1 つ: 結んだビューで描き（ビューの無いアイテムは枠だけ）、ドラッグ中の見た目・子の形・つなぐもののビューが重ねる物・大きさを変えるつかむ所を添える。
-// ポインタの操作は、押した所の一番内側の形だけが受ける
-import { createContext, type MouseEvent, type PointerEvent, type ReactNode, useContext } from "react"
+// ポインタの操作は、押した所の一番内側の形だけが受ける。
+// 形ごとに描き直す: 紙のビューが形ごとに決めた値（ShapeState）と、つなぐもののビューの求め（ShapeMarks）のうち自分の形の分が変わったときだけ描き直す。
+// 受け口と重ねる物は、紙のビューが同じ物のまま渡す（ItemHooks）
+import {
+  type ComponentType,
+  createContext,
+  type MouseEvent,
+  memo,
+  type PointerEvent,
+  type ReactNode,
+  useContext,
+} from "react"
 import type { CoreCatalog, PlacedShape, Point } from "../../../plugin-api"
-import { type ItemViewProps, useCoreCatalog, useShapeMarks, useTokenScope, useUiCatalog } from "../../../plugin-api/ui"
+import {
+  type ItemViewProps,
+  TokenScope,
+  useCoreCatalog,
+  useShapeMarks,
+  useTokenScope,
+  useUiCatalog,
+} from "../../../plugin-api/ui"
 import { type Edges, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, stretchOf } from "../../base"
 import { useAnchorRef } from "../../base/ui"
 import { dragLook } from "../placing/shown"
@@ -18,52 +35,68 @@ function contentOf(catalog: CoreCatalog, item: PlacedShape): Readonly<Record<str
   return Object.fromEntries(fields.map(k => [k, (item as Record<string, unknown>)[k]]))
 }
 
-interface ItemProps {
-  zoom: number // ステージの今の倍率（形のビューに渡す）
-  item: PlacedShape
-  onHover(on: boolean): void
-  overlays: ReactNode // つなぐもののビューが形の上に重ねるコンポーネント
-  nested: ReactNode // 子の形（形の中に描く）
-  stretchable: boolean // 四辺と四隅をつかんで大きさを変えられるか
-  onStretch: {
-    down(e: PointerEvent<HTMLDivElement>, edges: Edges): void
-    move(e: PointerEvent<HTMLDivElement>): void
-    up(e: PointerEvent<HTMLDivElement>): void
-    cancel(e: PointerEvent<HTMLDivElement>): void
-  }
+// 形 1 つを描く値（紙のビューが形ごとに決める。子の形の分も）。描き直すかは、この値を値で比べて決める
+export interface ShapeState {
+  item: PlacedShape // 描く形（下書き・大きさを変えている途中を重ねたもの）
+  shift: Point | null // ドラッグ中にずらして描く量（紙の上）
   selected: boolean
   dropTarget: boolean // ドラッグで離すと入る先か、置こうとしている間に押すと入る先か
   holdsDropTarget: boolean // 離すと入る先か、その祖先か（薄くしない）
   holdsDragged: boolean // ドラッグで動かしている形の祖先か（薄くせず、手前に出す。動かしている形が兄弟の形の下にもぐらないよう）
-  shift: Point | null // ドラッグ中にずらして描く量（紙の上）
-  dragged: readonly string[] // ドラッグで動かしているアイテム
-  resizing: string | null // 大きさを変えているアイテム
-  onPointerDown(e: PointerEvent<HTMLDivElement>): void
-  onPointerMove(e: PointerEvent<HTMLDivElement>): void
-  onPointerUp(e: PointerEvent<HTMLDivElement>): void
-  onPointerCancel(e: PointerEvent<HTMLDivElement>): void
-  onDoubleClick(e: MouseEvent<HTMLDivElement>): void
-  onContextMenu(e: MouseEvent<HTMLDivElement>): void
+  stretchable: boolean // 四辺と四隅をつかんで大きさを変えられるか
+  children: readonly ShapeState[] // 子の形（形の中に描く）
 }
+
+// 紙のビューが形に渡す受け口（形の id を引数で受ける）と、形の上に重ねるつなぐもののビューの物。紙のビューは同じ物のまま渡す
+export type ItemHooks = {
+  hover(id: string, on: boolean): void
+  pointerDown(e: PointerEvent<HTMLDivElement>, id: string): void
+  pointerMove(e: PointerEvent<HTMLDivElement>): void
+  pointerUp(e: PointerEvent<HTMLDivElement>): void
+  pointerCancel(e: PointerEvent<HTMLDivElement>): void
+  doubleClick(id: string): void
+  contextMenu(e: MouseEvent<HTMLDivElement>, id: string): void
+  stretchDown(e: PointerEvent<HTMLDivElement>, id: string, edges: Edges): void
+  stretchMove(e: PointerEvent<HTMLDivElement>): void
+  stretchUp(e: PointerEvent<HTMLDivElement>): void
+  stretchCancel(e: PointerEvent<HTMLDivElement>): void
+}
+export interface ItemOverlay {
+  id: string // つなぐものの定義の id
+  Overlay: ComponentType<{ id: string }>
+}
+export const ItemHooksContext = createContext<ItemHooks | null>(null)
+export const ItemOverlaysContext = createContext<readonly ItemOverlay[]>([])
+
+interface ItemProps {
+  state: ShapeState
+  zoom: number // ステージの今の倍率（形のビューに渡す）
+  dragged: readonly string[] // ドラッグで動かしているアイテム（動かしていなければ同じ空の並び）
+  resizing: string | null // 大きさを変えているアイテム
+}
+
+const sameShift = (a: Point | null, b: Point | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y)
+// 形を描く値が同じか（子の形の分も）
+export function sameShapeState(a: ShapeState, b: ShapeState): boolean {
+  return (
+    a === b ||
+    (a.item === b.item &&
+      sameShift(a.shift, b.shift) &&
+      a.selected === b.selected &&
+      a.dropTarget === b.dropTarget &&
+      a.holdsDropTarget === b.holdsDropTarget &&
+      a.holdsDragged === b.holdsDragged &&
+      a.stretchable === b.stretchable &&
+      a.children.length === b.children.length &&
+      a.children.every((c, i) => sameShapeState(c, b.children[i] as ShapeState)))
+  )
+}
+const sameItemProps = (a: ItemProps, b: ItemProps) =>
+  a.zoom === b.zoom && a.dragged === b.dragged && a.resizing === b.resizing && sameShapeState(a.state, b.state)
 
 // ポインタの操作を受けるのは、押した所の一番内側の形だけ（子の形の上の操作は、親の形に渡さない）
 const innermost = (e: { target: EventTarget; currentTarget: Element }) =>
   (e.target as Element).closest("[data-item]") === e.currentTarget
-function ownHandlers(
-  handlers: Pick<
-    ItemProps,
-    "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onDoubleClick" | "onContextMenu"
-  >,
-) {
-  return Object.fromEntries(
-    Object.entries(handlers).map(([k, f]) => [
-      k,
-      (e: PointerEvent<HTMLDivElement> & MouseEvent<HTMLDivElement>) => {
-        if (innermost(e)) (f as (e: unknown) => void)(e)
-      },
-    ]),
-  ) as typeof handlers
-}
 
 // 大きさを変えるためにつかめる所: 四辺と四隅（角は 2 つの辺を動かす。幅だけを変えられる形は左右の辺だけ）
 const GRIPS: readonly { at: string; edges: Edges }[] = [
@@ -77,96 +110,135 @@ const GRIPS: readonly { at: string; edges: Edges }[] = [
   { at: "bottom-right", edges: { x: "right", y: "bottom" } },
 ]
 
-// 置いたアイテム 1 つ。結んだビューで描き、ビューの無いアイテムは枠だけを描く
-export function Item({
-  zoom,
-  item,
-  onHover,
-  overlays,
-  nested,
-  stretchable,
-  onStretch,
-  selected,
-  dropTarget,
-  holdsDropTarget,
-  holdsDragged,
-  shift,
-  dragged,
-  resizing,
-  ...handlers
-}: ItemProps) {
-  const catalog = useCoreCatalog()
+// 置いたアイテム 1 つ。つなぐもののビューの求めと、祖先の見た目から、自分の形の見た目だけを決めて渡す（求めが変わっても、自分の形の分が同じなら本体は描き直さない）
+export const Item = memo(function Item({ state, zoom, dragged, resizing }: ItemProps) {
   const marks = useShapeMarks()
-  const anchor = useAnchorRef() // アイテムにアンカーを付ける（そばにスタンドを立てられる）
-  const lookAbove = useContext(LookAbove)
-  const look = dragLook(item.id, {
+  const above = useContext(LookAbove)
+  const id = state.item.id
+  const look = dragLook(id, {
     keep: marks.keep,
     dragged,
     resizing,
-    above: lookAbove,
-    holds: holdsDropTarget || holdsDragged,
+    above,
+    holds: state.holdsDropTarget || state.holdsDragged,
   })
+  return (
+    <ItemBody
+      state={state}
+      zoom={zoom}
+      dragged={dragged}
+      resizing={resizing}
+      look={look}
+      target={marks.target === id}
+      lookAbove={above}
+    />
+  )
+}, sameItemProps)
+
+interface BodyProps extends ItemProps {
+  look: ReturnType<typeof dragLook>
+  target: boolean // つなぐもののビューが相手として強調する形か
+  lookAbove: boolean
+}
+
+// 置いたアイテム 1 つの本体。結んだビューで描き、ビューの無いアイテムは枠だけを描く
+const ItemBody = memo(
+  function ItemBody({ state, zoom, dragged, resizing, look, target, lookAbove }: BodyProps) {
+    const catalog = useCoreCatalog()
+    const hooks = useContext(ItemHooksContext)
+    const overlays = useContext(ItemOverlaysContext)
+    const anchor = useAnchorRef() // アイテムにアンカーを付ける（そばにスタンドを立てられる）
+    const { item, shift } = state
+    const id = item.id
+    const size = placedSize(catalog, item)
+    const tokens = useTokenScope(item.item) // そのアイテムのプラグインのテーマキー（--<名前>）
+    // 幅だけを変えられる形（base の stretch）は左右の辺だけ、比を保つ形は角だけをつかめる
+    const stretch = stretchOf(catalog, item.item)
+    const grips =
+      stretch === "width"
+        ? GRIPS.filter(g => !g.edges.y)
+        : stretch === "ratio"
+          ? GRIPS.filter(g => g.edges.x && g.edges.y)
+          : GRIPS
+    const own =
+      <E extends PointerEvent<HTMLDivElement> | MouseEvent<HTMLDivElement>>(f: (e: E) => void) =>
+      (e: E) => {
+        if (innermost(e)) f(e)
+      }
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: 形を選ぶ・動かすのはポインタの操作で、キーの操作はメニューとコマンドが受ける
+      <div
+        ref={anchor(id)}
+        data-item={id}
+        data-shape
+        data-target={target}
+        className={styles.item}
+        onPointerEnter={() => hooks?.hover(id, true)}
+        onPointerLeave={() => hooks?.hover(id, false)}
+        data-selected={state.selected}
+        data-drop-target={state.dropTarget}
+        data-look={look}
+        data-holds-dragged={state.holdsDragged}
+        style={{
+          left: item.x,
+          top: item.y,
+          width: size !== NO_SIZE ? size.w : undefined,
+          height: size !== NO_SIZE ? size.h : undefined,
+          transform: shift ? `translate(${shift.x}px, ${shift.y}px)` : undefined,
+          ...tokens,
+        }}
+        onPointerDown={own(e => hooks?.pointerDown(e, id))}
+        onPointerMove={own(e => hooks?.pointerMove(e))}
+        onPointerUp={own(e => hooks?.pointerUp(e))}
+        onPointerCancel={own(e => hooks?.pointerCancel(e))}
+        onDoubleClick={own(() => hooks?.doubleClick(id))}
+        onContextMenu={own(e => hooks?.contextMenu(e, id))}
+      >
+        <ShapeView item={item} zoom={zoom} />
+        <LookAbove.Provider value={lookAbove || look !== undefined}>
+          {state.children.map(c => (
+            <Item key={c.item.id} state={c} zoom={zoom} dragged={dragged} resizing={resizing} />
+          ))}
+        </LookAbove.Provider>
+        {overlays.map(({ id: def, Overlay }) => (
+          <TokenScope key={def} def={def}>
+            <Overlay id={id} />
+          </TokenScope>
+        ))}
+        {state.stretchable &&
+          grips.map(g => (
+            <div
+              key={g.at}
+              className={styles.grip}
+              data-grip={g.at}
+              onPointerDown={e => hooks?.stretchDown(e, id, g.edges)}
+              onPointerMove={e => hooks?.stretchMove(e)}
+              onPointerUp={e => hooks?.stretchUp(e)}
+              onPointerCancel={e => hooks?.stretchCancel(e)}
+            />
+          ))}
+      </div>
+    )
+  },
+  (a, b) => sameItemProps(a, b) && a.look === b.look && a.target === b.target && a.lookAbove === b.lookAbove,
+)
+
+// 形のビュー（形のプラグインのビュー）。形（同じ物なら同じ値）と倍率が変わらなければ描き直さない（ドラッグ中の見た目や選んだかが変わっても、形の枠だけを描き直す）
+const ShapeView = memo(function ShapeView({ item, zoom }: { item: PlacedShape; zoom: number }) {
+  const catalog = useCoreCatalog()
   const ui = useUiCatalog().items.get(item.item)
   const size = placedSize(catalog, item)
   const View = ui?.view as ((p: ItemViewProps<PlacedShape["props"]>) => ReactNode) | undefined
-  const tokens = useTokenScope(item.item) // そのアイテムのプラグインのテーマキー（--<名前>）
-  // 幅だけを変えられる形（base の stretch）は左右の辺だけ、比を保つ形は角だけをつかめる
-  const stretch = stretchOf(catalog, item.item)
-  const grips =
-    stretch === "width"
-      ? GRIPS.filter(g => !g.edges.y)
-      : stretch === "ratio"
-        ? GRIPS.filter(g => g.edges.x && g.edges.y)
-        : GRIPS
-  return (
-    <div
-      ref={anchor(item.id)}
-      data-item={item.id}
-      data-shape
-      data-target={marks.target === item.id}
-      className={styles.item}
-      onPointerEnter={() => onHover(true)}
-      onPointerLeave={() => onHover(false)}
-      data-selected={selected}
-      data-drop-target={dropTarget}
-      data-look={look}
-      data-holds-dragged={holdsDragged}
-      style={{
-        left: item.x,
-        top: item.y,
-        width: size !== NO_SIZE ? size.w : undefined,
-        height: size !== NO_SIZE ? size.h : undefined,
-        transform: shift ? `translate(${shift.x}px, ${shift.y}px)` : undefined,
-        ...tokens,
-      }}
-      {...ownHandlers(handlers)}
-    >
-      {View && size !== NO_SIZE ? (
-        <View
-          props={item.props}
-          size={size}
-          id={item.id}
-          content={contentOf(catalog, item)}
-          zoom={zoom}
-          hasChildren={(item.shapes?.length ?? 0) > 0}
-        />
-      ) : (
-        <div className={styles.unknownItem} />
-      )}
-      <LookAbove.Provider value={lookAbove || look !== undefined}>{nested}</LookAbove.Provider>
-      {overlays}
-      {stretchable &&
-        grips.map(g => (
-          <div
-            key={g.at}
-            className={styles.grip}
-            data-grip={g.at}
-            onPointerDown={e => onStretch.down(e, g.edges)}
-            onPointerMove={onStretch.move}
-            onPointerUp={onStretch.up}
-            onPointerCancel={onStretch.cancel}
-          />
-        ))}
-    </div>
+  return View && size !== NO_SIZE ? (
+    <View
+      props={item.props}
+      size={size}
+      id={item.id}
+      content={contentOf(catalog, item)}
+      zoom={zoom}
+      hasChildren={(item.shapes?.length ?? 0) > 0}
+    />
+  ) : (
+    <div className={styles.unknownItem} />
   )
-}
+})
