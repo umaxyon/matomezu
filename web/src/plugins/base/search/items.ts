@@ -6,8 +6,8 @@ import type { PlacedItem } from "../../../core/placed"
 import { connectorDef, isShape } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
+import { inReadingOrder } from "../place/reading-order"
 import { plainText } from "../text/rich"
-import { inReadingOrder } from "../text/shape-text"
 import {
   innerOfPiece,
   ownedPiece,

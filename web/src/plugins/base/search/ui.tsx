@@ -10,6 +10,7 @@ export {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   useSearchHits,
+  useSearchLit,
   useSearchOwners,
   useSearchPick,
 } from "./highlights"

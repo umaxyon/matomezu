@@ -17,8 +17,8 @@ import {
   useCoreCatalog,
   useStage,
 } from "../../../plugin-api/ui"
-import { type PortArea, portAreasOf, toggledSelection } from "../../base"
-import { KEEP_DRAWN, modPressed, useDrawnMinimap } from "../../base/ui"
+import { ownerOfPiece, type PortArea, portAreasOf, toggledSelection } from "../../base"
+import { KEEP_DRAWN, modPressed, useDrawnMinimap, useSearchLit } from "../../base/ui"
 import { LINE_EDIT } from "./commands"
 import { PORT_OUT, portAt, SIDES, targetsFrom } from "./connect"
 import { DrawnLinesView } from "./DrawnLinesView"
@@ -49,6 +49,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   // 選んでいる物と、置こうとしている物は、向け先のステージから読む（ステージの外で描くときは、どちらも無い）
   const stage = useStage()
   const selection = stage === NO_STAGE ? NO_SELECTION : stage.selection
+  const found = useSearchLit(page.id, ownerOfPiece) // 検索の当たりのある線（寄せと選びは紙のビューが行う）
   const placing = stage === NO_STAGE ? NO_PLACING : stage.placing
   // 線は形のつながる範囲（つなぎ口で縮めた四角）につなぐ
   const rects = portAreasOf(catalog, page, scene.rects)
@@ -130,6 +131,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
         <DrawnLinesView
           lines={lines}
           selection={selection}
+          found={found}
           selectable={selectable}
           onPointerDown={(e, id) => {
             if (e.button !== 0 || !selectable) return

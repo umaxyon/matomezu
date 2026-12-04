@@ -2,8 +2,8 @@
 // いくつもの形の文字は、紙の上の位置の順（上から下、縦の範囲が重なって横に並んだ物は左から右）に、空行で区切って並べる。子の形は親の文字のあとに、同じ並べ方で続ける
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
-import type { PlacedShape } from "../../../core/placed"
-import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "../place/placed"
+import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
+import { inReadingOrder } from "../place/reading-order"
 import { piecesText, shapePieces } from "../search/items"
 
 declare module "../../../core/catalog" {
@@ -23,28 +23,6 @@ function ownText(catalog: CoreCatalog, shape: ShapeData): string {
   if (def === NO_SHAPE_DEF) return ""
   if (def.textOf) return def.textOf(shape)
   return piecesText(shapePieces(catalog, shape))
-}
-
-// 同じ親の中の形 shapes を、上から下・横に並んだ物は左から右の順にする。行は、縦の範囲が今の行の範囲に重なる間は同じ行
-export function inReadingOrder(catalog: CoreCatalog, shapes: readonly ShapeData[]): ShapeData[] {
-  const boxes = shapes.map(shape => {
-    const size = placedSize(catalog, shape as PlacedShape)
-    return { shape, top: shape.y, bottom: shape.y + (size === NO_SIZE ? 0 : size.h) }
-  })
-  boxes.sort((a, b) => a.top - b.top || a.shape.x - b.shape.x)
-  const rows: (typeof boxes)[] = []
-  let bottom = Number.NEGATIVE_INFINITY
-  for (const box of boxes) {
-    const row = rows.at(-1)
-    if (row && box.top < bottom) {
-      row.push(box)
-      bottom = Math.max(bottom, box.bottom)
-    } else {
-      rows.push([box])
-      bottom = box.bottom
-    }
-  }
-  return rows.flatMap(row => row.sort((a, b) => a.shape.x - b.shape.x || a.top - b.top).map(b => b.shape))
 }
 
 // 形の並び shapes（同じ親の中の物。x・y はその親から）とその子の形の文字を、位置の順に空行で区切ってつなぐ（文字の無い形は飛ばす）

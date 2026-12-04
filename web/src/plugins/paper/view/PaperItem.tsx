@@ -32,6 +32,7 @@ interface ItemProps {
     cancel(e: PointerEvent<HTMLDivElement>): void
   }
   selected: boolean
+  found: "current" | "hit" | undefined // 検索の当たり（今の当たりか、そのほかの当たり）がある形か
   dropTarget: boolean // ドラッグで離すと入る先か、置こうとしている間に押すと入る先か
   holdsDropTarget: boolean // 離すと入る先か、その祖先か（薄くしない）
   holdsDragged: boolean // ドラッグで動かしている形の祖先か（薄くせず、手前に出す。動かしている形が兄弟の形の下にもぐらないよう）
@@ -87,6 +88,7 @@ export function Item({
   stretchable,
   onStretch,
   selected,
+  found,
   dropTarget,
   holdsDropTarget,
   holdsDragged,
@@ -128,6 +130,7 @@ export function Item({
       onPointerEnter={() => onHover(true)}
       onPointerLeave={() => onHover(false)}
       data-selected={selected}
+      data-search={found}
       data-drop-target={dropTarget}
       data-look={look}
       data-holds-dragged={holdsDragged}

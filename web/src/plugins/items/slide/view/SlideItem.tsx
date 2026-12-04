@@ -15,6 +15,7 @@ import styles from "./SlideLayer.module.css"
 
 export interface SlideItemEdit {
   editing: boolean
+  found: "current" | "hit" | undefined // 検索の当たり（今の当たりか、そのほかの当たり）があるか
   // 書き換えを決める。text は書いた文字、grown は書いている間に文字に合わせた枠（変えなかったら null）。やめるのはコマンド（Escape）
   onCommit: (text: string, grown: Rect | null) => void
 }
@@ -40,6 +41,7 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
       ref={edit ? anchor(shape.id) : undefined}
       item={edit ? shape.id : undefined}
       cursor={edit ? undefined : "default"}
+      found={edit?.found}
     >
       {edit && editing && shape.item === TEXT_FRAME.id ? (
         <TextEditor shape={shape} onGrow={setGrown} onCommit={text => edit.onCommit(text, grown)} />

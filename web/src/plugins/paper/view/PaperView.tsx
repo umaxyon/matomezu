@@ -59,10 +59,19 @@ import {
   NO_GROW,
   NO_SIZE,
   onlySelected,
+  ownerOfPiece,
   roomOf,
   shownRects,
 } from "../../base"
-import { type FileDrop, modPressed, PaperFrame, useFileDrop, useFilePasteAt, usePlacesOnRelease } from "../../base/ui"
+import {
+  type FileDrop,
+  modPressed,
+  PaperFrame,
+  useFileDrop,
+  useFilePasteAt,
+  usePlacesOnRelease,
+  useSearchOwners,
+} from "../../base/ui"
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
 import {
@@ -299,6 +308,8 @@ function PageItems({
   const edit = useCommand(PAPER_EDIT.id)
   const openMenu = useContextMenu(ITEM_CONTEXT)
   const { select } = useActions()
+  // 検索の当たりのある形を光らせる（今の当たりは濃く。線のキャプションは線のビューが光らせる）。検索ダイアログを閉じたら、今の当たりの形か線を選ぶ
+  const search = useSearchOwners(page.id, ownerOfPiece, id => select([id]))
   const pans = stage.pans
   const [hover, setHover] = useState<string | typeof NO_HOVER>(NO_HOVER) // ポインタを乗せている形
   const area = areaOf(stage)
@@ -360,6 +371,7 @@ function PageItems({
         cancel: e => endStretch(e, false),
       }}
       selected={stage.selection.includes(item.id)}
+      found={item.id === search.current ? "current" : search.hits.has(item.id) ? "hit" : undefined}
       dropTarget={target === item.id || into === item.id}
       holdsDropTarget={holding.has(item.id)}
       holdsDragged={lifting.has(item.id)}
