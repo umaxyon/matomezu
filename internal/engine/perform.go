@@ -61,7 +61,7 @@ type Input struct {
 	Received *Received `json:"received,omitempty"`
 	// TalkedWorkroom は、利用者トリガートークのときに行うときだけの、話した AI のワークルームの id（入っていなければ "none"）
 	TalkedWorkroom string `json:"talkedWorkroom,omitempty"`
-	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。超えたら打ち切って断る
+	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。走った時間がこれを超えたら打ち切って断る
 	TimeoutSec int `json:"-"`
 	// Watched は、利用者が直している物（ブックの id → 物の id。編集ロック）。AI のアクションと lockedForUser のアクションが変えるか消すなら、エンジンが being-edited で断る
 	Watched map[string][]string `json:"watched,omitempty"`
@@ -220,10 +220,49 @@ type AIEditTicketChange struct {
 // MaxTimeoutSec は、アクションを待つ秒数の上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
 const MaxTimeoutSec = 60
 
-// DefaultTimeoutSec は、アクションを待つ秒数の標準（in.TimeoutSec が 0 のとき）。実時間で数えるので、internal/server のテストは TestMain で長くし、マシン全体が止まった間の時間切れで揺れないようにする
-var DefaultTimeoutSec = 5
+// DefaultTimeoutSec は、アクションを待つ秒数の標準（in.TimeoutSec が 0 のとき）
+const DefaultTimeoutSec = 5
 
-// Perform はアクションを行う。in.TimeoutSec の間に終わらなければ、打ち切って断る（変更は反映しない）
+// runTick は、アクションが走った時間を数える刻み
+const runTick = 100 * time.Millisecond
+
+// runTickMax は、1 回の刻みで走った時間に足す上限。刻みが大きく遅れたのは、プロセスが丸ごと止まっていた（スリープ・VM の一時停止・重い負荷）からなので、その間は数えない
+const runTickMax = 250 * time.Millisecond
+
+// runStep は、前の刻みから実時間で gap 過ぎたときに、走った時間に足す分
+func runStep(gap time.Duration) time.Duration { return min(gap, runTickMax) }
+
+// interruptAfterRun は、走った時間（プロセスが丸ごと止まった間を除く）が limit を超えたら vm を打ち切る見張りを始め、止める関数を返す。
+// 止める関数は見張りが終わるのを待つので、そのあとに打ち切りが届く事は無い
+func interruptAfterRun(vm *goja.Runtime, limit time.Duration) (stop func()) {
+	quit, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(runTick)
+		defer tick.Stop()
+		last, ran := time.Now(), time.Duration(0)
+		for {
+			select {
+			case <-quit:
+				return
+			case <-tick.C:
+				now := time.Now()
+				ran += runStep(now.Sub(last))
+				last = now
+				if ran >= limit {
+					vm.Interrupt("timeout")
+					return
+				}
+			}
+		}
+	}()
+	return func() {
+		close(quit)
+		<-done
+	}
+}
+
+// Perform はアクションを行う。走った時間（プロセスが丸ごと止まった間を除く）が in.TimeoutSec を超えたら、打ち切って断る（変更は反映しない）
 func (e *Engine) Perform(in Input) (out Output, err error) { return e.PerformWith(in, nil) }
 
 // Source は、アクションを行っている間にエンジンがレコードを引く口: 種類 subject の id の 1 件（無ければ false）と、
@@ -271,16 +310,16 @@ func (e *Engine) PerformWith(in Input, src Source) (out Output, err error) {
 	defer e.mu.Unlock()
 	e.source = src
 	defer func() { e.source = nil }()
-	timer := time.AfterFunc(time.Duration(seconds)*time.Second, func() { e.vm.Interrupt("timeout") })
+	stop := interruptAfterRun(e.vm, time.Duration(seconds)*time.Second)
 	defer func() {
-		timer.Stop()
+		stop()
 		e.vm.ClearInterrupt()
 	}()
 	defer func() {
 		if r := recover(); r != nil {
 			var stopped *goja.InterruptedError
 			if re, ok := r.(error); ok && errors.As(re, &stopped) {
-				out, err = Output{OK: false, Reason: "refused", Detail: fmt.Sprintf("timed out after %d seconds; nothing was changed (timeoutSec up to %d lets a heavy action take longer)", seconds, MaxTimeoutSec)}, nil
+				out, err = Output{OK: false, Reason: "refused", Detail: fmt.Sprintf("timed out after %d seconds; nothing was changed", seconds)}, nil
 				return
 			}
 			err = fmt.Errorf("engine: %v", r)

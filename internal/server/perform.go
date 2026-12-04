@@ -115,6 +115,9 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	if !out.OK {
 		if out.At != nil && *out.At >= 0 && *out.At < len(p.Actions) {
 			fmt.Fprintf(os.Stderr, "%s refused at the action %d of %d (%s): %s\n", stamp(), *out.At, len(p.Actions), p.Actions[*out.At].Action, out.Reason)
+		} else if len(p.Actions) > 0 {
+			// どのアクションでもない断り（時間切れなど）も残す。レシーバー宛ての 1 通は、断られると送り手に返らない
+			fmt.Fprintf(os.Stderr, "%s refused the %d actions from %s: %s %s\n", stamp(), len(p.Actions), p.Actions[0].Action, out.Reason, out.Detail)
 		}
 		h.remember(p.Key, done)
 		h.ack(p, done)
