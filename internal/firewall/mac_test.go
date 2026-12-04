@@ -90,9 +90,9 @@ func TestSameMacApp(t *testing.T) {
 		{"/a/matomezu", "matomezu", true},
 		{"/b/tool", "a.out", true}, // 識別子が同じほかの Go の道具の行も、matomezu を止める
 		{"/c/other", "matomezu", false},
-		{"/gone/0.0.0/matomezu", "matomezu", true}, // もう無い場所はファイル名で見る
+		{"/gone/0.0.0/matomezu", "matomezu", false}, // もう無い場所は、名前が matomezu でも分からないので同じとしない
 		{"/gone/tool", "matomezu", false},
-		{"/a/matomezu", "", true}, // 自分の識別子が読めなければファイル名で見る
+		{"/a/matomezu", "", false}, // 自分の識別子が読めなければ同じとしない
 	} {
 		if got := SameMacApp(c.path, c.self, identOf); got != c.want {
 			t.Errorf("%s (self %q): got %v", c.path, c.self, got)
