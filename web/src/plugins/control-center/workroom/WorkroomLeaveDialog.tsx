@@ -4,7 +4,7 @@ import { useEffect } from "react"
 import type { DialogProps } from "../../../plugin-api/ui"
 import { useMessages } from "../../../plugin-api/ui"
 import { NO_OCCUPANT } from "../../base"
-import { ActionButton, Dialog, EmojiText, useOwnBookContents, useWorkroomActions, useWorkroomRows } from "../../base/ui"
+import { ActionButton, Dialog, EmojiText, OwnBookRemoved, useWorkroomActions, useWorkroomRows } from "../../base/ui"
 import { kit } from "../kit"
 import { Bird } from "../participants/Bird"
 import styles from "./WorkroomLeaveDialog.module.css"
@@ -14,8 +14,6 @@ export function WorkroomLeaveDialog({ args, onClose }: DialogProps<{ workroom: s
   const row = useWorkroomRows().find(r => r.room.id === args.workroom)
   const rooms = useWorkroomActions()
   const occupant = row && row.participant !== NO_OCCUPANT ? row.participant.id : undefined
-  // ワークルームを消すと、ワークルーム自身のワーカーブックが完全に消える
-  const removed = useOwnBookContents(args.workroom)
   const gone = !row
   useEffect(() => {
     if (gone) onClose()
@@ -24,6 +22,7 @@ export function WorkroomLeaveDialog({ args, onClose }: DialogProps<{ workroom: s
   const done = (ok: boolean) => {
     if (ok) onClose()
   }
+  // ワークルームを消すと、ワークルーム自身のワーカーブックが完全に消える
   return (
     <Dialog title={occupant === undefined ? t("Delete the room") : t("Leave")} width={440} onClose={onClose}>
       <p className={styles.text}>
@@ -39,11 +38,7 @@ export function WorkroomLeaveDialog({ args, onClose }: DialogProps<{ workroom: s
           <p>{t("No AI can continue")}</p>
         </div>
       ) : null}
-      {removed.lines > 0 || removed.pages > 0 ? (
-        <p className={styles.text}>
-          {t("Lines and pages to be removed: {lines} {pages}", { lines: removed.lines, pages: removed.pages })}
-        </p>
-      ) : null}
+      <OwnBookRemoved room={args.workroom} className={styles.text} />
       <div className={styles.buttons}>
         <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
         {occupant === undefined ? null : (

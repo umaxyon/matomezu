@@ -11,6 +11,7 @@ export const WORKROOM_NOTE_MESSAGES = defineMessages({
   "Workroom note": { en: "Workroom note", ja: "ワークルームノート" },
   "Operations note": { en: "Operations note", ja: "運用ノート" },
   "Workroom note line": { en: "Line of a workroom note or operations note", ja: "ノートの行" },
+  "Workroom note lines": { en: "Lines of the workroom's notes", ja: "ノートの行" },
   "Workroom note writers": { en: "Workroom note writers", ja: "ワークルームのノートを書ける者" },
   "Workroom note limit (characters)": {
     en: "Workroom note limit (characters)",

@@ -18,6 +18,7 @@ import { roomKey, YARD, yardCtx, yardWorld } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
+// ワークルーム自身のワーカーブックを書くと、欠けていたノートのページ 2 枚（workroomPages）が、同じ書き込みでブックの先頭に足される
 // ワークルーム自身のワーカーブックを書くと、欠けていたノートのページ 2 枚（workroomPages）が、書いた物より先に足される
 const NOTE_PAGES = [expect.any(String), expect.any(String)]
 
@@ -206,7 +207,7 @@ describe("ワーカーブックにページを足す（worker-page-add）", () =
     const done = add(ai("r1"))
     expect(done).toMatchObject({ ok: true, result: { book: "b1" } })
     const page = (done as { result: { page: string } }).result.page
-    expect(foldersOf(done).b1?.lineup.map(r => r.id)).toEqual(["p1", ...NOTE_PAGES, page])
+    expect(foldersOf(done).b1?.lineup.map(r => r.id)).toEqual([...NOTE_PAGES, "p1", page])
   })
 
   test("ブックが無ければ、ワークルームの名前で作り、workKey を付けてバックヤードの最後に置く（書庫ホームには入れない）", () => {
@@ -305,7 +306,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     const done = ask()
     expect(done.ok).toBe(true)
     const added = lineupOf(done)
-    expect(added).toEqual(["p1", ...NOTE_PAGES, expect.any(String)])
+    expect(added).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
     if (!done.ok) return
     expect(done.refreshRequest?.text).toContain(`page "${added?.at(-1)}" in book "b1"`)
     expect(done.refreshRequest?.text).toContain('read_folder with folder "my-workdesk"')
@@ -357,7 +358,7 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
   test("引継ぎ対象チケットが無ければ、今の作業のワーカーブックに引継ぎページを足し、ワークルームのレコードは変えない", () => {
     const done = askOnWork(true)
     expect(done.ok).toBe(true)
-    expect(lineupOf(done)).toEqual(["p1", ...NOTE_PAGES, expect.any(String)])
+    expect(lineupOf(done)).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
     if (!done.ok) return
     expect(done.records ?? []).toEqual([])
     expect(done.refreshRequest?.text).toContain('in book "b1"')
@@ -377,14 +378,14 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
       undefined,
       yardCtx({ kind: "ai", workroom: { id: "r2" } }),
     )
-    expect(lineupOf(done)).toEqual(["p1", ...NOTE_PAGES, expect.any(String)])
+    expect(lineupOf(done)).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
     if (!done.ok) throw new Error("refused")
     expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2", { work: roomKey("r2") }) }])
   })
 
   test("引継ぎ対象チケットも今の作業も無ければ、ワークルーム自身のワーカーブックに書き、文はワークルームの名前で呼ぶ", () => {
     const done = askOnWork(false)
-    expect(lineupOf(done)).toEqual(["p1", ...NOTE_PAGES, expect.any(String)])
+    expect(lineupOf(done)).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
     if (!done.ok) throw new Error("refused")
     expect(done.records ?? []).toEqual([])
     expect(done.refreshRequest?.text).toContain("The handoff page of your workroom r1 is page")

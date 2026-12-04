@@ -52,7 +52,7 @@ export const WORK_SUBJECTS_CHECK: CatalogCheckDef = catalog =>
       : [],
   )
 
-// ワークルームを作ったら（前から在るワークルームでブックが無ければ、そのワークルームが変わったときに）、そのワークルーム自身のブックを、
+// ワークルームを作ったら（ワークルーム自身のブックが無いワークルームが変わったときも）、そのワークルーム自身のブックを、
 // タイプが名乗ったページ（workroomPages）を入れて作る（名乗ったタイプが無ければ作らない。在れば変えない）。
 // ワークルームが消えたら、そのブックを完全に消す（チケットのブックは残る）。名前が変わったら、そのブックの名前を直す
 export const FOLLOW_WORKROOM_BOOK: FollowStepDef<typeof WORKROOM.id> = {

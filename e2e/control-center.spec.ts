@@ -128,6 +128,8 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
   await expect(removing).toContainText("戻せません。")
   await expect(removing).toContainText("次の AI は引き継げなくなります。")
   await expect(removing.getByRole("button", { name: "部屋を出る" })).toHaveCount(0)
+  // ワークルーム自身のワーカーブックに、ノートの行もほかのページも無ければ、消える数の行は出ない
+  await expect(removing).not.toContainText("消えるノートの行")
   await removing.getByRole("button", { name: "キャンセル" }).click()
   await expect(removing).toHaveCount(0)
   await expect(row(page, "sub_a")).toContainText("（空室）")

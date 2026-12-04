@@ -149,8 +149,18 @@ test("ワークルーム自身のワーカーブックの消える物: ノート
   const records = {
     [NOTE_LINE.id]: { l1: line("l1", "wn"), l2: line("l2", "wn"), l3: line("l3", "gone") },
   } as unknown as Records
-  expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records }, "r1")).toEqual({ lines: 2, pages: 2 })
-  expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records }, "r2")).toEqual({ lines: 0, pages: 0 })
+  // 行の名前は、ノートのページのタイプが名乗った名前（workroomPageLines）
+  const name = WORKROOM_NOTE.workroomPageLines
+  expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records }, "r1")).toEqual({
+    lines: [{ name, count: 2 }],
+    pages: 2,
+  })
+  // ノートのページに行が無くても、その名前を 0 で出す
+  expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records: {} }, "r1")).toEqual({
+    lines: [{ name, count: 0 }],
+    pages: 2,
+  })
+  expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records }, "r2")).toEqual({ lines: [], pages: 0 })
 })
 
 test("ワーカーブックの鳥: ワークルーム自身のブックはそのワークルーム（参加者がいなくても）、作業のブックはそれを映している作業机のワークルーム、ほかのブックは無し", () => {
