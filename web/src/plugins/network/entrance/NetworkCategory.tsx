@@ -16,11 +16,11 @@ import {
   CopyButton,
   HelpButton,
   type HostEntrance,
+  MAC_FIREWALL_NOT_BLOCKING,
   NO_FIREWALL,
   NO_HOST_STATUS,
   NO_PORT,
   NO_WSL_PROXY,
-  NOT_BLOCKED,
   SettingRow,
   Switch,
   TextAround,
@@ -124,7 +124,7 @@ type FirewallAsking = "allow" | "deny" | "none"
 // Mac のファイアウォールが matomezu を止めているとはっきり読めた間だけ、それと、システム設定での直し方を出す（切り替えは置かない。OS がコマンドからの書き換えを受け付けないため）
 function MacFirewallNote({ status }: { status: HostEntrance }) {
   const t = useMessages(kit)
-  if (status.macFirewall === NOT_BLOCKED) return null
+  if (status.macFirewall === MAC_FIREWALL_NOT_BLOCKING) return null
   const fix =
     status.macFirewall === "block-all"
       ? t("In System Settings > Network > Firewall > Options, turn off Block all incoming connections")

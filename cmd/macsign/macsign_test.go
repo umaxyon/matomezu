@@ -39,32 +39,34 @@ func TestResign(t *testing.T) {
 			t.Parallel()
 			b := buildDarwin(t, arch)
 			if arch == "arm64" {
-				if id, ok := Ident(b); !ok || id != "a.out" {
+				if id, ok := ident(b); !ok || id != "a.out" {
 					t.Fatalf("the linker signed with %q", id)
 				}
-				same, err := Resign(b, "a.out")
+				same, err := resign(b, "a.out")
 				if err != nil {
 					t.Fatal(err)
 				}
 				if !bytes.Equal(same, b) {
 					t.Fatal("signing again with the same identifier changed the file")
 				}
-			} else if _, ok := Ident(b); ok {
+			} else if _, ok := ident(b); ok {
 				t.Fatal("the linker signed an amd64 file")
 			}
-			got, err := Resign(b, "matomezu")
+			got, err := resign(b, "matomezu")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if id, ok := Ident(got); !ok || id != "matomezu" {
+			if id, ok := ident(got); !ok || id != "matomezu" {
 				t.Fatalf("signed with %q", id)
 			}
-			again, err := Resign(got, "matomezu")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(again, got) {
-				t.Fatal("signing a signed file again with the same identifier changed it")
+			if arch == "amd64" { // 足した署名を、もう一度書き直す道
+				again, err := resign(got, "matomezu")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(again, got) {
+					t.Fatal("signing a signed file again with the same identifier changed it")
+				}
 			}
 			if runtime.GOOS != "darwin" {
 				return
@@ -104,7 +106,7 @@ func TestResignFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id, ok := Ident(b); !ok || id != "matomezu" {
+	if id, ok := ident(b); !ok || id != "matomezu" {
 		t.Fatalf("signed with %q", id)
 	}
 	info, err := os.Stat(exe)
@@ -123,7 +125,7 @@ func TestResignFile(t *testing.T) {
 // Mach-O でない物は付け直さない
 func TestResignRefusesWhatItCannotSign(t *testing.T) {
 	t.Parallel()
-	if _, err := Resign([]byte("not a mach-o"), "matomezu"); err == nil {
+	if _, err := resign([]byte("not a mach-o"), "matomezu"); err == nil {
 		t.Fatal("signed something that is not a Mach-O file")
 	}
 }
