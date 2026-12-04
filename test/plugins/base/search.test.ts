@@ -4,7 +4,7 @@ import { pagesOf } from "../../../web/src/core/book"
 import { findAll, replaceAll, replaceOne, type SearchQuery } from "../../../web/src/plugins/base/search/find"
 import {
   changedSearch,
-  replaceAllArgs,
+  replaceChanges,
   replaceOneStep,
   searchCount,
   stepHit,
@@ -66,7 +66,8 @@ const page = (id: string, text: string) => testPage(MARKDOWN, id, { title: id, o
 const pagesOfTexts = (texts: readonly string[], query: SearchQuery) =>
   texts.map((t, i) => {
     const found = findAll(t, query)
-    return { page: page(`p${i + 1}`, t), hits: found.kind === "hits" ? found.hits : [] }
+    const hits = found.kind === "hits" ? found.hits.map(h => ({ piece: "text", ...h })) : []
+    return { page: page(`p${i + 1}`, t), pieces: ["text"], hits }
   })
 const book = (texts: readonly string[]) =>
   testBook(
@@ -87,11 +88,26 @@ const open = (current: SearchOpen["current"], more: Partial<SearchOpen> = {}): S
 
 test("次・前はページをまたいで進み・戻り、ブックの端では回るか止まる", () => {
   const pages = pagesOfTexts(["x", "", "ax"], q("x"))
-  expect(stepHit(pages, { page: "p1", at: 1 }, "forward", true)).toEqual({ page: "p3", start: 1, end: 2 })
-  expect(stepHit(pages, { page: "p3", at: 1 }, "backward", true)).toEqual({ page: "p1", start: 0, end: 1 })
-  expect(stepHit(pages, { page: "p3", at: 2 }, "forward", false)).toBe("none")
-  expect(stepHit(pages, { page: "p3", at: 2 }, "forward", true)).toEqual({ page: "p1", start: 0, end: 1 })
-  expect(stepHit(pages, { page: "p1", at: 0 }, "backward", false)).toBe("none")
+  expect(stepHit(pages, { page: "p1", piece: "text", at: 1 }, "forward", true)).toEqual({
+    page: "p3",
+    piece: "text",
+    start: 1,
+    end: 2,
+  })
+  expect(stepHit(pages, { page: "p3", piece: "text", at: 1 }, "backward", true)).toEqual({
+    page: "p1",
+    piece: "text",
+    start: 0,
+    end: 1,
+  })
+  expect(stepHit(pages, { page: "p3", piece: "text", at: 2 }, "forward", false)).toBe("none")
+  expect(stepHit(pages, { page: "p3", piece: "text", at: 2 }, "forward", true)).toEqual({
+    page: "p1",
+    piece: "text",
+    start: 0,
+    end: 1,
+  })
+  expect(stepHit(pages, { page: "p1", piece: "text", at: 0 }, "backward", false)).toBe("none")
 })
 
 test("探す字を変えると、今の当たりの頭から先の最初の当たりを選び直す。数は今の当たりの番号とページ", () => {
@@ -99,11 +115,11 @@ test("探す字を変えると、今の当たりの頭から先の最初の当�
   const changed = changedSearch(
     CORE_CATALOG,
     pagesOf(b),
-    open({ page: "p1", start: 3, end: 5 }),
+    open({ page: "p1", piece: "text", start: 3, end: 5 }),
     { query: q("ab") },
     "p1",
   )
-  expect(changed.current).toEqual({ page: "p1", start: 3, end: 5 })
+  expect(changed.current).toEqual({ page: "p1", piece: "text", start: 3, end: 5 })
   expect(searchCount(CORE_CATALOG, pagesOf(b), changed, "p1")).toEqual({
     kind: "count",
     at: 2,
@@ -112,7 +128,12 @@ test("探す字を変えると、今の当たりの頭から先の最初の当�
   })
   // 当たりでなくなった今の当たりは数えない
   expect(
-    searchCount(CORE_CATALOG, pagesOf(b), { ...changed, current: { page: "p1", start: 1, end: 3 } }, "p1"),
+    searchCount(
+      CORE_CATALOG,
+      pagesOf(b),
+      { ...changed, current: { page: "p1", piece: "text", start: 1, end: 3 } },
+      "p1",
+    ),
   ).toMatchObject({
     at: 0,
   })
@@ -126,34 +147,36 @@ test("1 つ置換のあとの次の当たりは、長さの違う置き換えで
   const step = replaceOneStep(
     CORE_CATALOG,
     pagesOf(b),
-    open({ page: "p1", start: 0, end: 3 }, { query: q("cat"), replacement: "x", scope: "page" }),
+    open({ page: "p1", piece: "text", start: 0, end: 3 }, { query: q("cat"), replacement: "x", scope: "page" }),
     "p1",
   )
-  expect(step.next).toEqual({ page: "p1", start: 2, end: 5 })
-  expect(step.args).not.toBe("none")
+  expect(step.next).toEqual({ page: "p1", piece: "text", start: 2, end: 5 })
+  expect(step.replace).toEqual({ page: "p1", piece: "text", start: 0, end: 3 })
   // 置き換えた字が探す字を含んでも、その中は探さない
   const grow = replaceOneStep(
     CORE_CATALOG,
     pagesOf(book(["a a"])),
-    open({ page: "p1", start: 0, end: 1 }, { query: q("a"), replacement: "aa", scope: "page" }),
+    open({ page: "p1", piece: "text", start: 0, end: 1 }, { query: q("a"), replacement: "aa", scope: "page" }),
     "p1",
   )
-  expect(grow.next).toEqual({ page: "p1", start: 3, end: 4 })
+  expect(grow.next).toEqual({ page: "p1", piece: "text", start: 3, end: 4 })
   const none = replaceOneStep(CORE_CATALOG, pagesOf(b), open("none", { query: q("cat"), scope: "page" }), "p1")
-  expect(none).toEqual({ args: "none", next: { page: "p1", start: 0, end: 3 } })
+  expect(none).toEqual({ replace: "none", next: { page: "p1", piece: "text", start: 0, end: 3 } })
 })
 
-test("置き換えを持たない検索のページ（edit の無い SearchableDef。HTML のページ）は、1 つ置換で替えずに次の当たりへ進み、全部置換でも替えない", () => {
+test("置き換えを持たない検索のページ（replaceIn の無い SearchableDef。HTML のページ）は、1 つ置換で替えずに次の当たりへ進み、全部置換でも替えない", () => {
   const html = testPage("@matomezu/html:html", "h1", { title: "h1", orientation: "portrait", html: "<p>cat cat</p>" })
   const b = testBook("b", "b", [html, page("p2", "cat")])
   const step = replaceOneStep(
     CORE_CATALOG,
     pagesOf(b),
-    open({ page: "h1", start: 0, end: 3 }, { query: q("cat"), replacement: "x" }),
+    open({ page: "h1", piece: "html", start: 0, end: 3 }, { query: q("cat"), replacement: "x" }),
     "h1",
   )
-  expect(step).toEqual({ args: "none", next: { page: "h1", start: 4, end: 7 } })
-  expect(replaceAllArgs(CORE_CATALOG, html, q("cat"), "x")).toBe("none")
+  expect(step).toEqual({ replace: "none", next: { page: "h1", piece: "html", start: 4, end: 7 } })
+  expect(replaceChanges(CORE_CATALOG, html, q("cat"), "x")).toEqual([])
   // 置き換えるページは替える
-  expect(replaceAllArgs(CORE_CATALOG, pagesOf(b)[1]!, q("cat"), "x")).not.toBe("none")
+  expect(replaceChanges(CORE_CATALOG, pagesOf(b)[1]!, q("cat"), "x")).toEqual([
+    { action: "@matomezu/base:page-update", args: { fields: { find: "cat", replace: "x" } }, count: 1 },
+  ])
 })

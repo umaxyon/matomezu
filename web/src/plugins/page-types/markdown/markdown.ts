@@ -11,18 +11,26 @@ import { MARKDOWN_TOKENS } from "./tokens"
 
 // マークダウンのプレゼンテーション: ステージに紙を置かない
 // 印刷区画の数と切り方は、描いて測ってから決める（プレゼンテーションのビューの printMeasure。view/MarkdownPrint.tsx）
-// 原文を探せる（base の検索）: 探すのはページの原文で、置き換えは変わった所だけの find・replace で送る（ほかの変更と重ならない。原文が空なら丸ごと）
+// 原文を探せる（base の検索）: 探すのはページの原文（切れ端はフィールド text の 1 つ）で、置き換えは base の page-update に、変わった所だけの find・replace で送る
+// （ほかの変更と重ならない。原文が空なら丸ごと）
 export const MARKDOWN_PRESENTATION = kit.definePresentation({
   id: "markdown",
   paper: false,
   search: {
-    textOf: page => ("text" in page && typeof page.text === "string" ? page.text : ""),
-    edit: (_page, before, after) => {
+    piecesOf: page => [{ piece: "text", text: sourceOf(page) }],
+    replaceIn: (page, { after }) => {
+      const before = sourceOf(page)
       const edit = sourceEdit(before, after, before)
-      return edit.kind === "send" ? edit.fields : { text: after }
+      return {
+        action: "@matomezu/base:page-update",
+        args: { fields: edit.kind === "send" ? edit.fields : { text: after } },
+      }
     },
   },
 })
+
+// ページの原文（無ければ空）
+const sourceOf = (page: object): string => ("text" in page && typeof page.text === "string" ? page.text : "")
 
 // ソースのペインのテキストFormが名乗るキーの範囲（その中で押したキーは、この範囲だけで引く）
 export const SOURCE_KEY_SCOPE = kit.defineKeyScope({ id: "source", title: "Source", commandsFrom: "stage" })

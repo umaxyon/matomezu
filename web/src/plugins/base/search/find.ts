@@ -37,7 +37,7 @@ export function findAll(source: string, query: SearchQuery): Found {
 
 // 原文 source の当たり hit を置き換える字（hit が当たりでなければ none）。正規表現なら replacement に $1 などを使え、
 // 式は原文全体に当てる（前後の字の条件を正しく効かせる）。正規表現でなければ replacement は字のまま
-function replacedText(source: string, query: SearchQuery, hit: SearchHit, replacement: string): string | "none" {
+export function replacedText(source: string, query: SearchQuery, hit: SearchHit, replacement: string): string | "none" {
   const pattern = patternOf(query)
   if (pattern === "bad-pattern") return "none"
   const sticky = new RegExp(pattern.source, `${pattern.flags.replace("g", "")}y`)

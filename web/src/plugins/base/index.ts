@@ -320,6 +320,7 @@ import {
   type SEARCH_REPLACE_ONE,
   type SEARCH_STATE,
   SEARCH_STATES,
+  TEXT_REPLACE,
 } from "./search"
 import {
   AVATAR,
@@ -591,7 +592,7 @@ export {
   scrapUsersOf,
   wholeScrapOf,
 } from "./scrap"
-export type { SearchableDef } from "./search"
+export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
 export { NO_AVATAR } from "./settings"
 export type { Font, Weight } from "./text"
 export {
@@ -668,6 +669,7 @@ export const BASE = defineBuiltin(
     actions: [
       PAGE_ADD,
       PAGE_UPDATE,
+      TEXT_REPLACE,
       PAGE_MOVE,
       PAGE_DUPLICATE,
       BINDER_UPDATE,
@@ -1062,6 +1064,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-add": typeof PAGE_ADD
     "@matomezu/base:book-update": typeof BOOK_UPDATE
     "@matomezu/base:page-update": typeof PAGE_UPDATE
+    "@matomezu/base:text-replace": typeof TEXT_REPLACE
     "@matomezu/base:page-move": typeof PAGE_MOVE
     "@matomezu/base:page-duplicate": typeof PAGE_DUPLICATE
     "@matomezu/base:binder-update": typeof BINDER_UPDATE
