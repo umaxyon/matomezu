@@ -9,13 +9,14 @@ import { REFRESH_REQUEST } from "./refresh-request"
 import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-book"
 import { WORKROOM } from "./workroom"
 
-// 利用者でない行う者 actor がアクション action で、バックヤードのブック entry を書けるか: tickets-history のブックなら、自分のワークルームのワーカーブック（workKey が同じ）だけ。
-// リフレッシュリクエストのアクション（refresh-request）は、自分のワークルームの引継ぎ対象チケット（ワークルームのレコードの handoffTarget）のワーカーブックにも書ける（引継ぎページ）。
+// 利用者でない行う者 actor がアクション action で、バックヤードのブック entry を書けるか: tickets-history のブックなら、自分のワークルームのワーカーブック（workKey が同じ）と、
+// 作業中でも自分のワークルーム自身のワーカーブックだけ。リフレッシュリクエストのアクション（refresh-request）は、自分のワークルームの引継ぎ対象チケット（ワークルームのレコードの handoffTarget）のワーカーブックにも書ける（引継ぎページ）。
 // ほかのバックヤードのブックと、利用者は止めない
 function writable(input: PermissionInput, actor: Actor, action: string, entry: BackyardEntry | undefined): boolean {
   if (!entry || entry.backyard !== TICKETS_HISTORY.id || isUser(actor)) return true
   const room = workroomOfActor(actor)
   if (room === NO_WORKROOM) return false
+  if (sameWorkKey({ subject: WORKROOM.id, id: room }, entry.workKey)) return true
   if (sameWorkKey(workerBookOf(input.catalog, input.read, room).workKey, entry.workKey)) return true
   if (action !== REFRESH_REQUEST.id) return false
   const record = WORKROOM.record.safeParse(input.read.record(WORKROOM.id, room))
@@ -30,7 +31,7 @@ export const WORKER_BOOK = kit.definePermission({
   id: "worker-book",
   title: "Another workroom's worker book",
   aiDescription:
-    "the book is the worker book of another workroom's current work (or of a work no workroom has now); you can read it and answer its notes and marks, but only the AI whose current work it is, and the user, can change it (the AI whose workroom had that work just before can add its handoff page with refresh-request)",
+    "the book is the worker book of another workroom's current work (or of a work no workroom has now, or another workroom's own book); you can read it and answer its notes and marks, but only the AI whose current work it is (or whose workroom it is), and the user, can change it (the AI whose workroom had that work just before can add its handoff page with refresh-request)",
   readsSubjects: workerBookReadsOf,
   denies: (q, input) =>
     (q.kind === "page" || q.kind === "folder") &&

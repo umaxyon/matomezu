@@ -1,7 +1,7 @@
 // ページとバインダ: ブックの並びのページとバインダを足す・動かす・消す・変える・複製するアクションと、参照エントリを置く・消すアクションと、ページのフィールド・ページの問題・可変ページのノーマライズステップ。
 // ページ・バインダ・参照エントリを作る・開く・変える・消すコマンドと、そのダイアログ（commands.ts）。ページタブとページ一覧は page-tabs/
 export { addPageIn } from "./add-page"
-export { AI_DRAWN_CHECK, type AiDrawn, type AiDrawnDef, aiDrawnOfPage, NO_AI_DRAWN } from "./ai-drawn"
+export { AI_DRAWN_CHECK, type AiDrawn, type AiDrawnDef, type AiDrawnPage, aiDrawnOfPage, NO_AI_DRAWN } from "./ai-drawn"
 export { AI_WRITTEN, isAiWritten } from "./ai-written"
 export { BINDER_DUPLICATE, BINDER_MOVE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 export {
@@ -35,5 +35,6 @@ export type { PageProblem } from "./page-problems"
 export { PAGE_REMOVE } from "./page-remove"
 export { PAGE_UPDATE } from "./page-update"
 export { REFERENCE_ADD, REFERENCE_MOVE, REFERENCE_REMOVE } from "./references"
+export { PAGE_STAYS } from "./stays"
 export { occursOnce, wholeTextFields } from "./text-fields"
 export { VARIABLE_PAGES } from "./variable-pages"

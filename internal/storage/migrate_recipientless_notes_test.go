@@ -11,7 +11,7 @@ func TestRecipientlessNotesAreDropped(t *testing.T) {
 	beforeMigration(t, path, 54,
 		`INSERT INTO page_annotations VALUES
 			('p1', '[{"id":"a","annotation":"@matomezu/base:note","anchors":["x"],"props":{"text":"t"}},`+
-			`{"id":"b","annotation":"@matomezu/base:note","anchors":["x"],"props":{"text":"t","workroom":"w1"}},`+
+			`{"id":"b","annotation":"@matomezu/base:note","anchors":["x"],"props":{"text":"t","workroom":"w1","removeOnRead":false}},`+
 			`{"id":"c","annotation":"@ex/tag:tag","anchors":["x"],"props":{}}]', 'x'),
 			('p2', '[{"id":"d","annotation":"@matomezu/base:mark","anchors":["x"],"props":{"kind":"look"}}]', 'x')`,
 	)
@@ -20,7 +20,7 @@ func TestRecipientlessNotesAreDropped(t *testing.T) {
 	if err := db.QueryRow(`SELECT body FROM page_annotations WHERE page = 'p1'`).Scan(&body); err != nil {
 		t.Fatal(err)
 	}
-	want := `[{"id":"b","annotation":"@matomezu/base:note","anchors":["x"],"props":{"text":"t","workroom":"w1"}},{"id":"c","annotation":"@ex/tag:tag","anchors":["x"],"props":{}}]`
+	want := `[{"id":"b","annotation":"@matomezu/base:note","anchors":["x"],"props":{"text":"t","workroom":"w1","removeOnRead":false}},{"id":"c","annotation":"@ex/tag:tag","anchors":["x"],"props":{}}]`
 	if body != want {
 		t.Errorf("p1 = %s, want %s", body, want)
 	}

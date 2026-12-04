@@ -70,7 +70,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	if json.Unmarshal([]byte(got), &added) != nil || !added.OK || added.Result.Book == "" || added.Result.Fields.Root.ID == "" {
 		t.Fatalf("worker-page-add = %s", got)
 	}
-	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x"},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x","removeOnRead":false},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	desk := read(myWorkdeskFolder, as)
 	if len(desk.Lineup) != 1 || desk.Lineup[0].Kind != "book" || desk.Lineup[0].ID != added.Result.Book || desk.Lineup[0].Title != "ひよこ" || desk.Lineup[0].Awaiting != 1 {
 		t.Fatalf("workdesk with a worker book = %+v", desk)
@@ -97,7 +97,8 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		hub.mu.Lock()
 		text := hub.joinedTextHeld(r, nil)
 		hub.mu.Unlock()
-		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 1 page: read it with read_book.") {
+		// ワークルーム自身のワーカーブックには、足したページのほかにノートのページ 2 枚（workroom-note の workroomPages）が在る
+		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 3 pages: read it with read_book.") {
 			t.Fatalf("joined text = %q", text)
 		}
 	}

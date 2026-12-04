@@ -45,7 +45,7 @@ test("チケットそれ自身に伝言を付けると、そのチケットの�
   const done = performIn(
     worldWith(),
     ADD,
-    { workroom: room, anchors: [ticket], text: "見て" },
+    { workroom: room, anchors: [ticket], text: "見て", removeOnRead: false },
     { record: ticket, subject: TICKET },
     { ...ctx, ...one },
   )
@@ -94,7 +94,7 @@ test("プロジェクトにはレーンに付き、閉じたプロジェクト�
   expect(perform("@matomezu/taskboard:project-close", {}, { record: project }).ok).toBe(true)
   const on = { record: project, subject: PROJECT }
   const add = (anchors: unknown) =>
-    performIn(worldWith(), ADD, { workroom: room, anchors, text: "x" }, on, { ...ctx, ...one }).ok
+    performIn(worldWith(), ADD, { workroom: room, anchors, text: "x", removeOnRead: false }, on, { ...ctx, ...one }).ok
   expect(add([lane])).toBe(true)
   expect(add([project])).toBe(false)
 })
@@ -117,7 +117,7 @@ test("参加中の AI がいなければ、レコードにも付けられない"
   const done = performIn(
     world,
     ADD,
-    { workroom: room, anchors: [ticket], text: "x" },
+    { workroom: room, anchors: [ticket], text: "x", removeOnRead: false },
     { record: ticket, subject: TICKET },
     { ...ctx, ...one },
   )
@@ -131,7 +131,7 @@ test("ワークルームが消えると、そこへ送ったレコードの伝�
     id,
     annotation: "@matomezu/base:note",
     anchors: [ticket],
-    props: { workroom, text: "x", bubble: true, addedAt: one.now },
+    props: { workroom, text: "x", bubble: true, addedAt: one.now, removeOnRead: false },
   })
   const notes = { [TICKET]: { [ticket]: [note("a", empty), note("b", room)] } }
   const world = {
@@ -147,7 +147,11 @@ test("画面で伝言を付けると、ストアのレコードのアノテー�
   const { store, room, ticket } = ready()
   const perform = store.actions.perform as unknown as (id: string, args: unknown, on?: unknown) => { ok: boolean }
   expect(
-    perform(ADD, { workroom: room, anchors: [ticket], text: "見て" }, { record: ticket, subject: TICKET }).ok,
+    perform(
+      ADD,
+      { workroom: room, anchors: [ticket], text: "見て", removeOnRead: false },
+      { record: ticket, subject: TICKET },
+    ).ok,
   ).toBe(true)
   expect(store.state.getState().recordAnnotations[TICKET]?.[ticket]?.length).toBe(1)
   const s = store.state.getState()
@@ -172,9 +176,13 @@ test("レーンを外すと、そのレーンの伝言も外れる", () => {
     | undefined
   const all = held?.lanes ?? []
   const first = all.find(l => l.kind === "lane")?.id ?? ""
-  expect(perform(ADD, { workroom: room, anchors: [first], text: "x" }, { record: project, subject: PROJECT }).ok).toBe(
-    true,
-  )
+  expect(
+    perform(
+      ADD,
+      { workroom: room, anchors: [first], text: "x", removeOnRead: false },
+      { record: project, subject: PROJECT },
+    ).ok,
+  ).toBe(true)
   expect(store.state.getState().recordAnnotations[PROJECT]?.[project]?.length).toBe(1)
   // 最初のレーンだけを外す（ほかの行は、そのまま渡す）
   const kept = all.filter(l => l.id !== first)
@@ -191,7 +199,7 @@ test("同じバルクで伝言を付けてからチケットを消すと、伝�
       bulkActionOf(
         {
           action: ADD,
-          args: { workroom: room, anchors: [ticket], text: "x" },
+          args: { workroom: room, anchors: [ticket], text: "x", removeOnRead: false },
           on: { record: ticket, subject: TICKET },
           ids: [],
         },
