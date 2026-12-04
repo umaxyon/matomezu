@@ -6,12 +6,12 @@ import { SearchDialogHost } from "./SearchDialog"
 export const SEARCH_DIALOG = defineWidget({ id: kit.name("search-dialog"), slots: ["root"], view: SearchDialogHost })
 
 export type { SearchHit } from "./find"
+export type { SearchLit } from "./highlights"
 export {
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   useSearchHits,
   useSearchLit,
-  useSearchOwners,
   useSearchPick,
 } from "./highlights"
 export type { PieceHit } from "./search"

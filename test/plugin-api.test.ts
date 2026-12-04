@@ -722,7 +722,6 @@ test("matomezu/ui が出す名前", () => {
     "useScreens",
     "useSearchHits",
     "useSearchLit",
-    "useSearchOwners",
     "useSearchPick",
     "useSetPluginState",
     "useSetPluginStateById",

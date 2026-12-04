@@ -27,7 +27,7 @@ import {
   useStage,
   useStageArea,
 } from "../../../../plugin-api/ui"
-import { growOf, NO_DRAFT, NO_GROW, ownerOfPiece, pageContext } from "../../../base"
+import { growOf, NO_DRAFT, NO_GROW, pageContext } from "../../../base"
 import {
   FolderIcon,
   NO_WRITING,
@@ -38,11 +38,12 @@ import {
   RichInput,
   type RichInputHandle,
   RichText,
+  type SearchLit,
   Tip,
   useAnchorRef,
   useInPlaceInput,
   usePaperDrag,
-  useSearchOwners,
+  useSearchLit,
 } from "../../../base/ui"
 import { NODE_MOVE, NODE_UPDATE } from "../actions"
 import { FILE_ADD, FOLDER_ADD, FOLDER_TOGGLE, fitRefusal, KIND_PICK, NAME_EDIT } from "../commands"
@@ -141,7 +142,7 @@ const Rows = memo(function Rows({
   // 可変ページなら、行と説明が入るだけ右と下へ並べた印刷区画に空きを足した広さを、ステージに知らせる
   useStageArea(growing !== NO_GROW && laid ? laidArea(paper, growing, laid, true).size : NO_AREA)
   // 検索の当たりのある行を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの行を選ぶ）
-  const search = useSearchOwners(page?.id ?? "", ownerOfPiece, node => select([node]))
+  const litOf = useSearchLit(page?.id ?? NO_PAGE)
   if (!page || !root || !shown || !laid || selected === undefined) return null
   const dir = root
   const { rows, lines, notes, divider } = laid
@@ -187,7 +188,7 @@ const Rows = memo(function Rows({
           selected={usingPencil && r.id === selected}
           dragged={moving?.has(r.id) === true}
           dropInto={drop?.mark.kind === "into" && drop.mark.node === r.id}
-          found={r.id === search.current ? "current" : search.hits.has(r.id) ? "hit" : undefined}
+          found={litOf(r.id)}
           onPointerDown={e => {
             if (e.button !== 0 || !usingPencil) return
             settle()
@@ -435,7 +436,7 @@ function Row({
   selected: boolean
   dragged: boolean
   dropInto: boolean
-  found: "current" | "hit" | undefined // 検索の当たり（今の当たりか、そのほかの当たり）がある行か
+  found: SearchLit // 検索の当たりの光り方
   onPointerDown: (e: PointerEvent<HTMLDivElement>) => void
   onDoubleClick: () => void
   onContextMenu: (e: MouseEvent<HTMLDivElement>) => void

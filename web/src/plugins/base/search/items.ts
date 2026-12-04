@@ -96,6 +96,7 @@ export function itemsSearch(
   propsChange: PropsChange,
 ): Required<SearchableDef> {
   return {
+    byOwner: true,
     piecesOf: (page: Page, catalog: CoreCatalog) =>
       inOrder(catalog, itemsOf(page)).flatMap(item => {
         const search = itemSearchOf(catalog, item)

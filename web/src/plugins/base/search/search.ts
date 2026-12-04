@@ -70,6 +70,9 @@ export interface SearchableDef {
   // 検索単位の替え方 edits のアクション。替えられない替え方があれば（装飾の記号をまたぐなど）none。
   // 無ければ、そのプレゼンテーションのページの当たりは置き換えない
   replaceIn?(page: Page, edits: PieceEdits, catalog: CoreCatalog): SearchChange | "none"
+  // 検索単位の名前を ownedPiece（物の id/物の中の名前）で付け、当たりを物ごとに光らせるか（ページのビューが useSearchLit で物を光らせ、
+  // base が今の当たりの物を見える所へ寄せ、検索ダイアログを閉じたらその物を選ぶ）。無ければ、ビューが文字の範囲を光らせる（useSearchHits・useSearchPick）
+  byOwner?: true
 }
 
 declare module "../../../core/catalog" {

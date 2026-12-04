@@ -33,7 +33,7 @@ import {
   useStage,
   useToPaper,
 } from "../../../../plugin-api/ui"
-import { NO_SIZE, ownerOfPiece, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
+import { NO_SIZE, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
 import {
   type FileDrop,
   modPressed,
@@ -42,7 +42,7 @@ import {
   useFileDrop,
   useFilePasteAt,
   usePlacesOnRelease,
-  useSearchOwners,
+  useSearchLit,
 } from "../../../base/ui"
 import {
   SLIDE_DELETE,
@@ -98,19 +98,15 @@ export function SlideLayer() {
   if (stage === NO_STAGE || opened === NO_PAGE || !slide) return null
   // slide がページの本体のタイプは、紙の何も無い所の押しも受ける（選びを外す）。背景のタイプは、背景編集モードの間だけ操作を受ける（ふだんは描くだけ）
   const body = !slideIsBackground(pageType(catalog, opened.type))
-  return (
-    <SlidePageView stage={stage} searched={body} operable={body || stage.edits === "slide"} placeable={slide.allowed} />
-  )
+  return <SlidePageView stage={stage} operable={body || stage.edits === "slide"} placeable={slide.allowed} />
 }
 
 function SlidePageView({
   stage,
   operable,
   placeable,
-  searched,
 }: {
   stage: StageView
-  searched: boolean // 検索の当たりを光らせるか（slide がページの本体のタイプ。背景は探さない）
   operable: boolean // 操作を受けるか（本体のタイプはいつも。背景のタイプは背景編集モードの間だけ）
   placeable: readonly string[]
 }) {
@@ -136,8 +132,8 @@ function SlidePageView({
   const shapes = page === NO_PAGE ? [] : sizedShapes(catalog, slideOf(page))
   // 位置をデータに持たないプレゼンテーション（ツリー）が、可変ページで中身をずらした量。slide の形は、データの座標のまま、この分ずらして描く
   const offset = page === NO_PAGE ? { x: 0, y: 0 } : slideOffsetOf(catalog, page)
-  // 検索の当たりのある形を光らせる（今の当たりは濃く）。検索ダイアログを閉じたら、今の当たりの形を選ぶ
-  const search = useSearchOwners(searched && page !== NO_PAGE ? page.id : "", ownerOfPiece, id => select([id]))
+  // 検索の当たりのある形を光らせる（今の当たりは濃く。背景の文字枠は検索単位にならないので光らない）
+  const litOf = useSearchLit(page === NO_PAGE ? NO_PAGE : page.id)
   const chosen = shapes.filter(s => stage.selection.includes(s.id)) // 選んでいるアイテム（重ねの順）
   const selected = chosen.length === 1 && stage.selection.length === 1 ? chosen[0] : undefined
   const placing =
@@ -376,7 +372,7 @@ function SlidePageView({
                 zoom={stage.zoom}
                 edit={{
                   editing: editing === shape.id,
-                  found: shape.id === search.current ? "current" : search.hits.has(shape.id) ? "hit" : undefined,
+                  found: litOf(shape.id),
                   onCommit: (text, grown) => {
                     if (stage.editing === ADDED_EDIT && stage.opened !== NOTHING_OPENED)
                       continueStep(stage.opened.outermost.id)

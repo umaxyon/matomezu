@@ -4,7 +4,7 @@ import { createContext, type MouseEvent, type PointerEvent, type ReactNode, useC
 import type { CoreCatalog, PlacedShape, Point } from "../../../plugin-api"
 import { type ItemViewProps, useCoreCatalog, useShapeMarks, useTokenScope, useUiCatalog } from "../../../plugin-api/ui"
 import { type Edges, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, stretchOf } from "../../base"
-import { useAnchorRef } from "../../base/ui"
+import { type SearchLit, useAnchorRef } from "../../base/ui"
 import { dragLook } from "../placing/shown"
 import styles from "./PaperView.module.css"
 
@@ -32,7 +32,7 @@ interface ItemProps {
     cancel(e: PointerEvent<HTMLDivElement>): void
   }
   selected: boolean
-  found: "current" | "hit" | undefined // 検索の当たり（今の当たりか、そのほかの当たり）がある形か
+  found: SearchLit // 検索の当たりの光り方
   dropTarget: boolean // ドラッグで離すと入る先か、置こうとしている間に押すと入る先か
   holdsDropTarget: boolean // 離すと入る先か、その祖先か（薄くしない）
   holdsDragged: boolean // ドラッグで動かしている形の祖先か（薄くせず、手前に出す。動かしている形が兄弟の形の下にもぐらないよう）

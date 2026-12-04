@@ -1,6 +1,7 @@
 // 描画シェイプ 1 つを描く箱: 紙の上の位置と大きさ rect に、回転 rotation（度）で置き、中身 children を描く（ステージの紙の上と、刷る紙とで同じ形）
 import type { CSSProperties, ReactNode, Ref } from "react"
 import type { Rect } from "../../../../plugin-api"
+import type { SearchLit } from "../../../base/ui"
 
 export function SlideItemBox({
   rect,
@@ -20,7 +21,7 @@ export function SlideItemBox({
   ref?: Ref<HTMLDivElement>
   item?: string // data-item に出すアイテムの id（操作を受ける箱だけ）
   cursor?: CSSProperties["cursor"]
-  found?: "current" | "hit" // 検索の当たり（今の当たりか、そのほかの当たり）がある箱か
+  found?: SearchLit // 検索の当たりの光り方（操作を受ける箱だけ）
   children: ReactNode
 }) {
   return (
