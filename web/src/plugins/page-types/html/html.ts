@@ -19,7 +19,7 @@ const HTML_FIELD =
 export const HTML_PRESENTATION = kit.definePresentation({
   id: "html",
   paper: false,
-  search: { piecesOf: page => [{ piece: "html", text: visibleTextOf(parseHtml(htmlOf(page))).text }] },
+  search: { piecesOf: page => [{ piece: "html", text: visibleTextOf(parseHtml(htmlOf(page))).text, marks: "none" }] },
 })
 
 // ビューが開く右クリックのメニュー（ui.tsx で core/catalog.ts に書き足す）

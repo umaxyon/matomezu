@@ -42,6 +42,7 @@ import {
   useAnchorRef,
   useInPlaceInput,
   usePaperDrag,
+  useSearchOwners,
 } from "../../../base/ui"
 import { NODE_MOVE, NODE_UPDATE } from "../actions"
 import { FILE_ADD, FOLDER_ADD, FOLDER_TOGGLE, fitRefusal, KIND_PICK, NAME_EDIT } from "../commands"
@@ -62,6 +63,7 @@ import { editorWidth, ICON, type LaidRow, laidArea, laidPage, nameLeft } from ".
 import { dirRootOf } from "../node"
 import { NodeIcon } from "../node-icon"
 import { FileIcon } from "../node-icons"
+import { nodeOfPiece } from "../search"
 import { PENCIL_TOOL } from "../tools"
 import styles from "./DirView.module.css"
 
@@ -139,6 +141,8 @@ const Rows = memo(function Rows({
       : null
   // 可変ページなら、行と説明が入るだけ右と下へ並べた印刷区画に空きを足した広さを、ステージに知らせる
   useStageArea(growing !== NO_GROW && laid ? laidArea(paper, growing, laid, true).size : NO_AREA)
+  // 検索の当たりのある行を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの行を選ぶ）
+  const search = useSearchOwners(page?.id ?? "", nodeOfPiece, node => select([node]))
   if (!page || !root || !shown || !laid || selected === undefined) return null
   const dir = root
   const { rows, lines, notes, divider } = laid
@@ -184,6 +188,7 @@ const Rows = memo(function Rows({
           selected={usingPencil && r.id === selected}
           dragged={moving?.has(r.id) === true}
           dropInto={drop?.mark.kind === "into" && drop.mark.node === r.id}
+          found={r.id === search.current ? "current" : search.hits.has(r.id) ? "hit" : undefined}
           onPointerDown={e => {
             if (e.button !== 0 || !usingPencil) return
             settle()
@@ -421,6 +426,7 @@ function Row({
   selected,
   dragged,
   dropInto,
+  found,
   onPointerDown,
   onDoubleClick,
   onContextMenu,
@@ -430,6 +436,7 @@ function Row({
   selected: boolean
   dragged: boolean
   dropInto: boolean
+  found: "current" | "hit" | undefined // 検索の当たり（今の当たりか、そのほかの当たり）がある行か
   onPointerDown: (e: PointerEvent<HTMLDivElement>) => void
   onDoubleClick: () => void
   onContextMenu: (e: MouseEvent<HTMLDivElement>) => void
@@ -447,6 +454,7 @@ function Row({
         data-selected={selected}
         data-dragging={dragged}
         data-drop={dropInto}
+        data-search={found}
         style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
         onPointerDown={onPointerDown}
         onDoubleClick={onDoubleClick}

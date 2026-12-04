@@ -219,6 +219,15 @@
 .row[data-dragging="true"] {
   opacity: 0.35;
 }
+/* 検索の当たりのある行（今の当たりは濃く。色は base の検索の当たりと同じく、強調の色を薄くした物） */
+.row[data-search="hit"] {
+  border-radius: 4px;
+  outline: 3px solid color-mix(in srgb, var(--theme-accent) 32%, transparent);
+}
+.row[data-search="current"] {
+  border-radius: 4px;
+  outline: 3px solid color-mix(in srgb, var(--theme-accent) 70%, transparent);
+}
 .row[data-drop="true"] {
   border-radius: 4px;
   outline: 2px dashed var(--theme-accent);

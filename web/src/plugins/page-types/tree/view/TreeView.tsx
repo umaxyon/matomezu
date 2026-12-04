@@ -48,6 +48,7 @@ import {
   usePageTheme,
   usePaperDrag,
   useResize,
+  useSearchOwners,
   useSwatches,
 } from "../../../base/ui"
 import { NODE_ADD, NODE_MOVE, NODE_UPDATE } from "../actions"
@@ -71,6 +72,7 @@ import { kit } from "../kit"
 import { editorWidth, type LaidNode, laidArea, laidOrigin, laidPage, marksNewlines } from "../layout"
 import { LINE_SHAPE, treePath } from "../line-shape"
 import { treeRootOf } from "../node"
+import { nodeOfPiece } from "../search"
 import { NODE_SHAPE } from "../shape"
 import { NODE_SIZE } from "../size"
 import { EDIT_TOOL } from "../tools"
@@ -199,6 +201,8 @@ const Tree = memo(function Tree({
   const focused = useFocus(stage, page?.id)
   useToolZoom(usingEdit, focused, zoomStage)
   useCentered(stage, usingEdit && focused && drag.state === NOT_PRESSED ? at : undefined, view, panStageBy)
+  // 検索の当たりのある節を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの節を選ぶ）
+  const search = useSearchOwners(page?.id ?? "", nodeOfPiece, node => select([node]))
   if (!page || !root || !laid || !selected) return null
   const tree = root
   const pageId = page.id
@@ -248,6 +252,7 @@ const Tree = memo(function Tree({
           data-root={n.id === tree.id}
           data-shape={n.id === tree.id ? "box" : shape}
           data-selected={usingEdit && focused && n.id === selected}
+          data-search={n.id === search.current ? "current" : search.hits.has(n.id) ? "hit" : undefined}
           data-dragging={moving?.has(n.id) === true}
           data-drop={drop?.mark.kind === "into" && drop.mark.node === n.id}
           style={{ left: n.x, top: n.y, width: n.w, height: n.h, ...nodePaint(n.color) }}

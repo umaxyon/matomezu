@@ -717,6 +717,7 @@ test("matomezu/ui が出す名前", () => {
     "useScreenSplit",
     "useScreens",
     "useSearchHits",
+    "useSearchOwners",
     "useSearchPick",
     "useSetPluginState",
     "useSetPluginStateById",
