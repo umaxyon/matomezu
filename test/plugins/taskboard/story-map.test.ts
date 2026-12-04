@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import {
-  arrowEnds,
+  arrowRoute,
   CARD_H,
   CARD_W,
   CELL_H,
@@ -10,6 +10,7 @@ import {
   cardRect,
   cellAt,
   fitView,
+  nearRoute,
   SIDE_W,
   sideWidthAt,
   ZOOM_MAX,
@@ -35,6 +36,9 @@ import {
 } from "../../../web/src/plugins/taskboard/story/shown"
 import type { Story } from "../../../web/src/plugins/taskboard/story/story"
 import {
+  arrowShape,
+  blockedArrows,
+  type Cell,
   firstFreeCell,
   movableTo,
   STORY_MAP_COLUMNS,
@@ -83,17 +87,59 @@ test("動かせるのは、今と違う、ほかのストーリーのいない�
   expect(movableTo(stories, "none", { x: 2, y: 0 })).toBe(false)
 })
 
-test("点のある目は面の中に収め、カードは目の真ん中。矢印は縁から縁へ", () => {
+test("点のある目は面の中に収め、カードは目の真ん中", () => {
   expect(cellAt(CELL_W * 2 + 1, CELL_H + 1)).toEqual({ x: 2, y: 1 })
   expect(cellAt(-10, 1e6)).toEqual({ x: 0, y: STORY_MAP_ROWS - 1 })
   const r = cardRect({ x: 1, y: 0 })
   expect(r).toEqual({ x: CELL_W + (CELL_W - CARD_W) / 2, y: (CELL_H - CARD_H) / 2, w: CARD_W, h: CARD_H })
-  // 右隣の目へ: 元の右の縁から、先の左の縁まで
-  const e = arrowEnds({ x: 0, y: 0 }, { x: 1, y: 0 })
+})
+
+test("矢印の形: 同じ行か列はまっすぐ、隣の列は列の間で折れ、離れた列は L 字。カードの上は通らず、通れなければ引けない", () => {
+  const at = (x: number, y: number) => ({ x, y })
+  const cases: [string, Cell, Cell, Cell[], string | undefined][] = [
+    ["右の隣", at(0, 0), at(1, 0), [], "straight"],
+    ["真下", at(0, 0), at(0, 2), [], "straight"],
+    ["同じ行で間にカード", at(0, 0), at(2, 0), [at(1, 0)], undefined],
+    ["同じ列で間にカード", at(0, 0), at(0, 2), [at(0, 1)], undefined],
+    ["隣の列の 1 行下", at(0, 0), at(1, 1), [], "step"],
+    ["左の隣の列の 2 行上", at(3, 2), at(2, 0), [at(3, 1)], "step"],
+    ["離れた列は元の下から", at(0, 0), at(2, 1), [at(1, 0)], "down-first"],
+    ["下が塞がれば元の横から", at(0, 0), at(2, 1), [at(0, 1)], "side-first"],
+    ["どちらも塞がれば引けない", at(0, 0), at(2, 1), [at(0, 1), at(1, 0)], undefined],
+  ]
+  for (const [name, from, to, others, shape] of cases)
+    expect([name, arrowShape(from, to, [from, to, ...others])]).toEqual([name, shape])
+})
+
+test("矢印の道筋: 縁から縁へ。隣の列は 2 つの列の間の真ん中で折れ、L 字は元の下から出て先の横へ入る", () => {
   const a = cardRect({ x: 0, y: 0 })
-  expect(e.x1).toBeCloseTo(a.x + a.w)
-  expect(e.x2).toBeCloseTo(r.x)
-  expect(e.y1).toBeCloseTo(e.y2)
+  const b = cardRect({ x: 1, y: 1 })
+  const c = cardRect({ x: 2, y: 1 })
+  const ay = a.y + a.h / 2
+  const by = b.y + b.h / 2
+  expect(arrowRoute({ x: 0, y: 0 }, { x: 1, y: 0 }, "straight")).toEqual([
+    { x: a.x + a.w, y: ay },
+    { x: CELL_W + (CELL_W - CARD_W) / 2, y: ay },
+  ])
+  expect(arrowRoute({ x: 0, y: 0 }, { x: 1, y: 1 }, "step")).toEqual([
+    { x: a.x + a.w, y: ay },
+    { x: CELL_W, y: ay },
+    { x: CELL_W, y: by },
+    { x: b.x, y: by },
+  ])
+  expect(arrowRoute({ x: 0, y: 0 }, { x: 2, y: 1 }, "down-first")).toEqual([
+    { x: a.x + a.w / 2, y: a.y + a.h },
+    { x: a.x + a.w / 2, y: by },
+    { x: c.x, y: by },
+  ])
+  const route = arrowRoute({ x: 0, y: 0 }, { x: 1, y: 1 }, "step")
+  expect(nearRoute(route, { x: CELL_W + 4, y: (ay + by) / 2 }, 6)).toBe(true)
+  expect(nearRoute(route, { x: CELL_W + 20, y: (ay + by) / 2 }, 6)).toBe(false)
+})
+
+test("カードに塞がれた矢印を見つける（カードを動かした・足したあとに外す物）", () => {
+  const stories = [story("g", 0, 0, ["j", "k"]), story("h", 0, 1), story("j", 0, 2), story("k", 1, 0)]
+  expect(blockedArrows(stories)).toEqual([{ from: "g", to: "j" }])
 })
 
 test("見せる物は、覚えていなければストーリーの地図。無くなったストーリーのボードもストーリーの地図", () => {

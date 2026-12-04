@@ -25,8 +25,7 @@ import { ReleaseNotesButton } from "../release-notes/ReleaseNotesButton"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
 import {
-  ARROW_SHIFT,
-  arrowEnds,
+  arrowRoute,
   CARD_H,
   CARD_W,
   cardRect,
@@ -35,6 +34,7 @@ import {
   FACE_H,
   FACE_W,
   fitView,
+  nearRoute,
   SIDE_W,
   sideWidthAt,
   ZOOM_MAX,
@@ -46,7 +46,7 @@ import styles from "./StoryMap.module.css"
 import { type SideShown, StorySide } from "./StorySide"
 import { arrowsOf, laneCountsOf, storyChoiceLabel, storyStateOf } from "./shown"
 import { type Story, storyLabel } from "./story"
-import { firstFreeCell, movableTo, storyIn } from "./story-map"
+import { arrowShape, firstFreeCell, movableTo, storyIn } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
 const NO_SELECTION = "none"
@@ -56,6 +56,8 @@ const NOTHING: Selection = { kind: "none" }
 const UNREGISTERED_CARD: Selection = { kind: "unregistered-card" }
 const PROBE = "-" // 行えるかを問うときの名前・矢印の先（中身は、行えるかに関わらない）
 type Arrow = { from: string; to: string }
+const NO_ARROWS: readonly Arrow[] = []
+const HIT = 6 // 矢印を押したとみなす、線からの距離
 
 export function StoryMap({
   project,
@@ -71,7 +73,7 @@ export function StoryMap({
   const t = useMessages(kit)
   const actions = useActions()
   const [selected, setSelected] = useState<Selection>(NOTHING)
-  const [arrow, setArrow] = useState<Arrow | typeof NO_SELECTION>(NO_SELECTION)
+  const [picked, setPicked] = useState<readonly Arrow[]>(NO_ARROWS) // 選んだ矢印（押した所を通る物を全部）
   const [addedFromUnregistered, setAddedFromUnregistered] = useState<string>(NO_SELECTION) // 未登録のストーリーカードから足したストーリー（枠を作り直さず、入力を続けさせる）
   const [zoom, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
@@ -85,7 +87,7 @@ export function StoryMap({
   const movable = useAllowedOnRecords(STORY_UPDATE.id, {}, ids)
   const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE }, ids)
   const unlinkable = useAllowedOnRecords(STORY_UNLINK.id, { target: PROBE }, ids)
-  const { refused, check } = useStoryRefusal()
+  const { refused, check, say } = useStoryRefusal()
   const story = selected.kind === "story" ? stories.find(s => s.id === selected.id) : undefined
   const freeCell = firstFreeCell(stories.map(s => s.pos)) // 未登録のストーリーカードを置く目（無ければ足せない）
   const unregisteredCard = selected.kind === "unregistered-card" && freeCell ? freeCell : undefined
@@ -114,7 +116,16 @@ export function StoryMap({
   const link = usePointerDrag<string>(d => {
     const p = toFace(d.x, d.y)
     const target = storyIn(stories, cellAt(p.x, p.y))
-    if (!target || target.id === d.key) return
+    const from = stories.find(s => s.id === d.key)
+    if (!target || !from || target.id === d.key) return
+    if (
+      arrowShape(
+        from.pos,
+        target.pos,
+        stories.map(s => s.pos),
+      ) === undefined
+    )
+      return say(kit.message("A card is in the way of the arrow"))
     check(actions.perform(STORY_LINK.id, { target: target.id }, { record: d.key }))
   }, edge)
 
@@ -179,7 +190,7 @@ export function StoryMap({
     onPointerUp: () => {
       if (pan.current && !pan.current.moved) {
         setSelected(NOTHING)
-        setArrow(NO_SELECTION)
+        setPicked(NO_ARROWS)
       }
       pan.current = null
     },
@@ -190,21 +201,48 @@ export function StoryMap({
 
   const add = () => {
     setSelected(UNREGISTERED_CARD)
-    setArrow(NO_SELECTION)
+    setPicked(NO_ARROWS)
   }
   const select = (id: string) => {
     setSelected({ kind: "story", id })
-    setArrow(NO_SELECTION)
+    setPicked(NO_ARROWS)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.key === "Delete" || e.key === "Backspace") && arrow !== NO_SELECTION) {
+    if ((e.key === "Delete" || e.key === "Backspace") && picked.length > 0) {
       e.preventDefault()
-      check(actions.perform(STORY_UNLINK.id, { target: arrow.to }, { record: arrow.from }))
-      setArrow(NO_SELECTION)
+      for (const a of picked) check(actions.perform(STORY_UNLINK.id, { target: a.to }, { record: a.from }))
+      setPicked(NO_ARROWS)
     }
   }
 
-  const arrows = arrowsOf(stories)
+  // 矢印の線: 両向きは 1 本の両端に矢じり。カードに塞がれた矢印は無い（story-update・story-add が外す）ので描かない
+  const cells = stories.map(s => s.pos)
+  const lines = arrowsOf(stories).flatMap(({ from, to }) => {
+    const both = to.links.includes(from.id)
+    if (both && from.id > to.id) return []
+    const shape = arrowShape(from.pos, to.pos, cells)
+    if (shape === undefined) return []
+    const arrows = both
+      ? [
+          { from: from.id, to: to.id },
+          { from: to.id, to: from.id },
+        ]
+      : [{ from: from.id, to: to.id }]
+    return [{ key: `${from.id}>${to.id}`, both, arrows, points: arrowRoute(from.pos, to.pos, shape) }]
+  })
+  const isPicked = (a: Arrow) => picked.some(p => p.from === a.from && p.to === a.to)
+  // 押した所を通る矢印を全部選ぶ（外せるストーリーの物だけ）
+  const pickAt = (x: number, y: number) => {
+    const p = toFace(x, y)
+    setPicked(
+      lines
+        .filter(l => nearRoute(l.points, p, HIT))
+        .flatMap(l => l.arrows)
+        .filter(a => unlinkable.has(a.from)),
+    )
+    setSelected(NOTHING)
+    viewport.current?.focus()
+  }
   const moving = move.drag === NOT_DRAGGING ? undefined : move.drag
   const linking = link.drag === NOT_DRAGGING ? undefined : link.drag
   const movingTo = moving ? dropCell(moving) : undefined
@@ -253,29 +291,31 @@ export function StoryMap({
                     <path d="M0 0L10 5L0 10z" className={styles.head} />
                   </marker>
                 </defs>
-                {arrows.map(({ from, to }) => {
-                  const both = to.links.includes(from.id)
-                  const e = arrowEnds(from.pos, to.pos, both ? ARROW_SHIFT : 0)
-                  const on = arrow !== NO_SELECTION && arrow.from === from.id && arrow.to === to.id
-                  return (
-                    <g key={`${from.id}>${to.id}`} data-story-arrow={`${from.id}>${to.id}`} data-selected={on}>
-                      <line {...e} className={styles.arrow} markerEnd={`url(#story-arrow-${project.id})`} />
-                      {unlinkable.has(from.id) ? (
-                        // biome-ignore lint/a11y/noStaticElementInteractions: 矢印はポインタで選ぶ（キーでは選ばない。AI は story-unlink で外せる）
-                        <line
-                          {...e}
-                          className={styles.arrowHit}
-                          onPointerDown={ev => ev.stopPropagation()}
-                          onClick={() => {
-                            setArrow({ from: from.id, to: to.id })
-                            setSelected(NOTHING)
-                            viewport.current?.focus()
-                          }}
+                {[...lines]
+                  .sort((a, b) => Number(a.arrows.some(isPicked)) - Number(b.arrows.some(isPicked)))
+                  .map(l => {
+                    const d = l.points.map(p => `${p.x},${p.y}`).join(" ")
+                    const head = `url(#story-arrow-${project.id})`
+                    return (
+                      <g key={l.key} data-story-arrow={l.key} data-selected={l.arrows.some(isPicked)}>
+                        <polyline
+                          points={d}
+                          className={styles.arrow}
+                          markerEnd={head}
+                          {...(l.both ? { markerStart: head } : {})}
                         />
-                      ) : null}
-                    </g>
-                  )
-                })}
+                        {l.arrows.some(a => unlinkable.has(a.from)) ? (
+                          // biome-ignore lint/a11y/noStaticElementInteractions: 矢印はポインタで選ぶ（キーでは選ばない。AI は story-unlink で外せる）
+                          <polyline
+                            points={d}
+                            className={styles.arrowHit}
+                            onPointerDown={ev => ev.stopPropagation()}
+                            onClick={ev => pickAt(ev.clientX, ev.clientY)}
+                          />
+                        ) : null}
+                      </g>
+                    )
+                  })}
                 {linkFrom && linkTo ? (
                   <line
                     {...lineTo(edgeToward(cardRect(linkFrom.pos), linkTo), linkTo)}
