@@ -86,12 +86,12 @@ test("格子は表計算のように打てる: 矢印・Enter・Tab で動き、
   ])
   // 足した行の数のセルは、空を 0 にする列では 0 で始まる
   await expect(dialog.locator("tbody td")).toHaveText(["", "0", "0"])
-  // 貼り付け: 選んだセルから右下へ。列より右は捨て、下にはみ出す行は足す。引用符で囲んだセルも読む
+  // 貼り付け: 選んだセルから右下へ、下にはみ出す行は足す（読み方の細かな場合は draft-grid.test.ts）
   await cellAt(dialog, 0, 1).click()
   const input = dialog.getByLabel("データのセル")
   await input.evaluate(el => {
     const clip = new DataTransfer()
-    clip.setData("text/plain", '1\t2\tx\n3\t"4"\n')
+    clip.setData("text/plain", "1\t2\n3\t4")
     el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clip, bubbles: true, cancelable: true }))
   })
   await expect(dialog.locator("tbody tr")).toHaveCount(2)

@@ -1,16 +1,25 @@
 // データの編集の格子: 書き換えている下書き（表・軸・文字）と、選んだセル・入り方を、スクリーンのプラグイン状態 DATA_GRID に置き（ダイアログのビューが描き、セルの文字を書く）、
 // 選んだセルの入力Form が名乗るキーの範囲 DATA_GRID_KEY_SCOPE のキーで、選んだセルを動かす・入る・決める・戻す。
-// セルは 2 つの状態: 選んだだけ（矢印・Tab・Enter で動く）と、入った（そのセルだけ書ける）。入り方は、打って入った（typed。矢印で決めて移る）と、F2 で入った（f2。矢印は文字の中を動く）。
+// セルは 2 つの状態: 選んだだけ（矢印・Tab・Enter で動く）と、入った（そのセルだけ書ける）。入り方は、打って入った（typed。矢印で決めて移る）と、今の文字のまま入った（edit。F2・ダブルクリック。矢印は文字の中を動く）。
 // 最後の行で Enter・Tab を押すと行を足す。選んだセルの Delete は中を消す。入っている間の Escape は入る前の文字に戻し、入っていないときの Escape は、書き換えていれば閉じる前に確かめ、
 // 書き換えていなければダイアログを閉じる（土台の dialog の範囲の Escape に任せる）。Mod+Enter でダイアログを決める
 import { NO_DIALOG, NO_STATE, type ScreenCommandContext } from "../../../plugin-api"
 import { DATA_EDIT_DIALOG, type DataTextDraft } from "./data"
-import { type AxesDraft, axesWithoutRow, axesWithRow, type Draft, insertRow, removeRow, setCell } from "./draft"
+import {
+  type AxesDraft,
+  axesWithoutRow,
+  axesWithRow,
+  type Draft,
+  insertRow,
+  removeRow,
+  setCell,
+  togglePicked,
+} from "./draft"
 import { kit } from "./kit"
 import { MAX_ROWS } from "./table"
 
-// 入り方: 入っていない・打って入った・F2 で入った
-type Entered = "none" | "typed" | "f2"
+// 入り方: 入っていない・打って入った・今の文字のまま入った
+type Entered = "none" | "typed" | "edit"
 
 export interface GridState {
   item: string // 書き換えているデータの id
@@ -59,6 +68,23 @@ export const selectCell = (g: GridState, row: number, col: number): GridState =>
   entered: "none",
   closing: false,
 })
+
+// 下書き（表・軸・文字）を書き換えた
+export const edited = (g: GridState, next: Partial<Pick<GridState, "draft" | "axes" | "text">>): GridState => ({
+  ...g,
+  ...next,
+  changed: true,
+})
+
+// 行 row の項目の文字を出すかを入れ替える
+export const withPicked = (g: GridState, row: number): GridState => edited(g, { axes: togglePicked(g.axes, row) })
+
+// 列の設定を当てはめた表と軸にする（列があれば、足した行に打てるよう行を 1 つは持つ。選んだセルは表の中に収める）
+export function withColumns(g: GridState, applied: { draft: Draft; axes: AxesDraft }): GridState {
+  const { draft, axes } = applied
+  const rows = draft.columns.length > 0 && draft.rows.length === 0 ? insertRow(draft, 0) : draft
+  return selectCell(edited(g, { draft: rows, axes }), g.cell.row, g.cell.col)
+}
 
 // 行の位置 at に空の行を挿す（後ろの行の印と、選んだセルを 1 つ下げる。MAX_ROWS なら挿さない）
 export function withRowAt(g: GridState, at: number): GridState {
@@ -114,7 +140,7 @@ export function typed(g: GridState, text: string): GridState {
 }
 
 // 選んだセルに、今の文字のまま入る（F2・ダブルクリック）
-export const enterCell = (g: GridState): GridState => ({ ...g, entered: "f2", before: cellTextOf(g) })
+export const enterCell = (g: GridState): GridState => ({ ...g, entered: "edit", before: cellTextOf(g) })
 
 type Run = (g: GridState) => GridState
 
@@ -139,18 +165,20 @@ function gridCommand(
   })
 }
 
-const notF2 = (g: GridState) => g.entered !== "f2"
+const notEditing = (g: GridState) => g.entered !== "edit"
 const always = () => true
 const outside = (g: GridState) => g.entered === "none"
 
-export const DATA_GRID_UP = gridCommand("grid-up", "Cell above", notF2, g => selectCell(g, g.cell.row - 1, g.cell.col))
-export const DATA_GRID_DOWN = gridCommand("grid-down", "Cell below", notF2, g =>
+export const DATA_GRID_UP = gridCommand("grid-up", "Cell above", notEditing, g =>
+  selectCell(g, g.cell.row - 1, g.cell.col),
+)
+export const DATA_GRID_DOWN = gridCommand("grid-down", "Cell below", notEditing, g =>
   selectCell(g, g.cell.row + 1, g.cell.col),
 )
-export const DATA_GRID_LEFT = gridCommand("grid-left", "Cell to the left", notF2, g =>
+export const DATA_GRID_LEFT = gridCommand("grid-left", "Cell to the left", notEditing, g =>
   selectCell(g, g.cell.row, g.cell.col - 1),
 )
-export const DATA_GRID_RIGHT = gridCommand("grid-right", "Cell to the right", notF2, g =>
+export const DATA_GRID_RIGHT = gridCommand("grid-right", "Cell to the right", notEditing, g =>
   selectCell(g, g.cell.row, g.cell.col + 1),
 )
 export const DATA_GRID_NEXT = gridCommand("grid-next", "Next cell", always, g => moveNext(g, false))
@@ -161,10 +189,10 @@ export const DATA_GRID_PREVIOUS = gridCommand(
   g => g.cell.row > 0 || g.cell.col > 0,
   g => moveNext(g, true),
 )
-export const DATA_GRID_ENTER_DOWN = gridCommand("grid-enter-down", "Confirm and go down", always, g =>
+export const DATA_GRID_COMMIT_DOWN = gridCommand("grid-commit-down", "Confirm and go down", always, g =>
   moveDown(g, false),
 )
-export const DATA_GRID_ENTER_UP = gridCommand("grid-enter-up", "Confirm and go up", always, g => moveDown(g, true))
+export const DATA_GRID_COMMIT_UP = gridCommand("grid-commit-up", "Confirm and go up", always, g => moveDown(g, true))
 export const DATA_GRID_EDIT = gridCommand("grid-edit", "Edit cell", outside, enterCell)
 export const DATA_GRID_CLEAR = gridCommand("grid-clear", "Clear cell", outside, g => ({
   ...g,
@@ -181,14 +209,6 @@ export const DATA_GRID_CANCEL = gridCommand(
       ? { ...g, draft: setCell(g.draft, g.cell.row, g.cell.col, g.before), entered: "none" }
       : { ...g, closing: true },
 )
-
-// ダイアログを決める（格子の中の Mod+Enter）
-export const DATA_GRID_SUBMIT = kit.defineScreenCommand({
-  id: "grid-submit",
-  title: "Confirm dialog",
-  run: (_ctx, a) => a.submitDialog(),
-  when: ctx => gridOf(ctx) !== null,
-})
 
 // 行番号の右クリックのメニュー（引数は右クリックした行の位置）
 export const DATA_ROW_CONTEXT = kit.name("row-context")
@@ -233,12 +253,11 @@ export const DATA_GRID_COMMANDS = [
   DATA_GRID_RIGHT,
   DATA_GRID_NEXT,
   DATA_GRID_PREVIOUS,
-  DATA_GRID_ENTER_DOWN,
-  DATA_GRID_ENTER_UP,
+  DATA_GRID_COMMIT_DOWN,
+  DATA_GRID_COMMIT_UP,
   DATA_GRID_EDIT,
   DATA_GRID_CLEAR,
   DATA_GRID_CANCEL,
-  DATA_GRID_SUBMIT,
   DATA_ROW_ADD_ABOVE,
   DATA_ROW_ADD_BELOW,
   DATA_ROW_REMOVE,
@@ -254,10 +273,11 @@ export const DATA_GRID_KEYS = [
   key("grid-right-arrow", "ArrowRight", DATA_GRID_RIGHT.id),
   key("grid-next-tab", "Tab", DATA_GRID_NEXT.id),
   key("grid-previous-shift-tab", "Shift+Tab", DATA_GRID_PREVIOUS.id),
-  key("grid-enter-down-enter", "Enter", DATA_GRID_ENTER_DOWN.id),
-  key("grid-enter-up-shift-enter", "Shift+Enter", DATA_GRID_ENTER_UP.id),
+  key("grid-commit-down-enter", "Enter", DATA_GRID_COMMIT_DOWN.id),
+  key("grid-commit-up-shift-enter", "Shift+Enter", DATA_GRID_COMMIT_UP.id),
   key("grid-edit-f2", "F2", DATA_GRID_EDIT.id),
   key("grid-clear-delete", "Delete", DATA_GRID_CLEAR.id),
   key("grid-cancel-escape", "Escape", DATA_GRID_CANCEL.id),
-  key("grid-submit-mod-enter", "Mod+Enter", DATA_GRID_SUBMIT.id),
+  // ダイアログを決める（base のコマンド）
+  key("grid-submit-mod-enter", "Mod+Enter", "@matomezu/base:dialog-submit"),
 ]

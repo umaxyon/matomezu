@@ -52,27 +52,6 @@ export const cellOk = (c: DraftColumn | undefined, text: string): boolean =>
 // どのセルも、列の型で確定できるか
 const draftOk = (d: Draft): boolean => d.rows.every(r => r.cells.every((text, i) => cellOk(d.columns[i], text)))
 
-export function addColumn(d: Draft, name: string): Draft {
-  const column: DraftColumn = { name, type: "number" }
-  return {
-    columns: [...d.columns, column],
-    rows: d.rows.map(r => ({ ...r, cells: [...r.cells, blank(column)] })),
-  }
-}
-
-export function removeColumn(d: Draft, col: number): Draft {
-  const columns = d.columns.filter((_, i) => i !== col)
-  // 列が無くなれば、行も無くす（列の無い表は持たない）
-  if (columns.length === 0) return { columns, rows: [] }
-  return { columns, rows: d.rows.map(r => ({ ...r, cells: r.cells.filter((_, i) => i !== col) })) }
-}
-
-// 列の型を変える。文字の列を数の列にできるのは、どのセルも数として読めるときだけ（できなければ null）
-export function retypeColumn(d: Draft, col: number, type: ColumnType): Draft | null {
-  if (type === "number" && !d.rows.every(r => parseNumber(r.cells[col] ?? "") !== null)) return null
-  return { ...d, columns: d.columns.map((c, i) => (i === col ? { ...c, type } : c)) }
-}
-
 export function addRow(d: Draft): Draft {
   return insertRow(d, d.rows.length)
 }
@@ -165,19 +144,6 @@ export const togglePicked = (a: AxesDraft, row: number): AxesDraft => ({
   picked: a.picked.includes(row) ? a.picked.filter(i => i !== row) : [...a.picked, row].sort((x, y) => x - y),
 })
 
-// 列を消したときの軸（消した列を名指す軸を外し、後ろの列の位置を詰める）
-export function axesWithout(a: AxesDraft, col: number): AxesDraft {
-  const shift = (i: number | null) => (i === null || i === col ? null : i > col ? i - 1 : i)
-  return {
-    ...a,
-    x: shift(a.x),
-    values: a.values.flatMap(i => (i === col ? [] : [shift(i) as number])),
-    charts: a.charts.filter((_, j) => a.values[j] !== col),
-    label: shift(a.label),
-    sortBy: shift(a.sortBy),
-  }
-}
-
 // 軸が見た目に足りているか（表なら軸は要らない。散布図の X と値は数の列）
 export function axesOk(a: AxesDraft, d: Draft): boolean {
   if (a.view === "table") return true
@@ -222,9 +188,6 @@ export function toggleValue(a: AxesDraft, col: number): AxesDraft {
   if (a.values.length >= MAX_SERIES) return a
   return { ...a, values: [...a.values, col], charts: [...a.charts, undefined] }
 }
-
-// 列 col を文字の列にしたときの軸（値の列から外す）
-export const axesForText = (a: AxesDraft, col: number): AxesDraft => (a.values.includes(col) ? toggleValue(a, col) : a)
 
 // 見た目を view にした軸。グラフで、軸が無いか見た目に合わない（散布図の X が文字の列）なら、既定の列を選び直す
 // （x は 1 列目、散布図なら値でない最初の数の列。値は x でない最初の数の列。x も値も無いときは、axes.ts の settleAxes と同じ既定）

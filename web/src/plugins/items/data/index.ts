@@ -8,17 +8,16 @@ import {
   type DATA_GRID_CANCEL,
   type DATA_GRID_CLEAR,
   DATA_GRID_COMMANDS,
+  type DATA_GRID_COMMIT_DOWN,
+  type DATA_GRID_COMMIT_UP,
   type DATA_GRID_DOWN,
   type DATA_GRID_EDIT,
-  type DATA_GRID_ENTER_DOWN,
-  type DATA_GRID_ENTER_UP,
   DATA_GRID_KEY_SCOPE,
   DATA_GRID_KEYS,
   type DATA_GRID_LEFT,
   type DATA_GRID_NEXT,
   type DATA_GRID_PREVIOUS,
   type DATA_GRID_RIGHT,
-  type DATA_GRID_SUBMIT,
   type DATA_GRID_UP,
   type DATA_ROW_ADD_ABOVE,
   type DATA_ROW_ADD_BELOW,
@@ -58,12 +57,11 @@ declare module "../../../core/catalog" {
     "@matomezu/data:grid-right": typeof DATA_GRID_RIGHT
     "@matomezu/data:grid-next": typeof DATA_GRID_NEXT
     "@matomezu/data:grid-previous": typeof DATA_GRID_PREVIOUS
-    "@matomezu/data:grid-enter-down": typeof DATA_GRID_ENTER_DOWN
-    "@matomezu/data:grid-enter-up": typeof DATA_GRID_ENTER_UP
+    "@matomezu/data:grid-commit-down": typeof DATA_GRID_COMMIT_DOWN
+    "@matomezu/data:grid-commit-up": typeof DATA_GRID_COMMIT_UP
     "@matomezu/data:grid-edit": typeof DATA_GRID_EDIT
     "@matomezu/data:grid-clear": typeof DATA_GRID_CLEAR
     "@matomezu/data:grid-cancel": typeof DATA_GRID_CANCEL
-    "@matomezu/data:grid-submit": typeof DATA_GRID_SUBMIT
     "@matomezu/data:row-add-above": typeof DATA_ROW_ADD_ABOVE
     "@matomezu/data:row-add-below": typeof DATA_ROW_ADD_BELOW
     "@matomezu/data:row-remove": typeof DATA_ROW_REMOVE
