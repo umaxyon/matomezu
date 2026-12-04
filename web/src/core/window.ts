@@ -377,6 +377,11 @@ export function screenOfStage(win: Pick<WindowState, "screens">, id: string): Bo
   return win.screens.find((s): s is BookScreen => s.stages?.stages.some(st => st.id === id) === true)
 }
 
+// ステージ stage と同じブックスクリーンに並べた、もう片方のステージの id（並べていなければ undefined）
+export function otherStageOf(win: Pick<WindowState, "screens">, stage: string): string | undefined {
+  return screenOfStage(win, stage)?.stages.stages.find(st => st.id !== stage)?.id
+}
+
 // ステージ stage を並べているブックスクリーンの中（ステージの並び。そのステージが無ければ、いちばん最近カレントにしたブックスクリーンの中）
 export function workspaceOf(win: Pick<WindowState, "screens" | "order">, stage: string): Workspace {
   return screenOfStage(win, stage)?.stages ?? screenOf(win)

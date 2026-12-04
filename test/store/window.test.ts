@@ -13,6 +13,7 @@ import {
   makeCurrent,
   newWindow,
   openScreen,
+  otherStageOf,
   recentBookScreen,
   screenOf,
   shownBookScreens,
@@ -45,6 +46,15 @@ test("splitStage は足したステージの id を返し、もう足せなけ�
   expect(actions.splitStage("s1")).toBe("s2")
   expect(actions.splitStage("s1")).toBe(NO_STAGE)
   expect(actions.splitStage("no-such")).toBe(NO_STAGE)
+})
+
+test("otherStageOf は同じブックスクリーンに並べたもう片方のステージ（並べていなければ無い）", () => {
+  const { actions, state } = newStore()
+  expect(otherStageOf(state.getState().window, "s1")).toBeUndefined()
+  actions.splitStage("s1")
+  expect(otherStageOf(state.getState().window, "s1")).toBe("s2")
+  expect(otherStageOf(state.getState().window, "s2")).toBe("s1")
+  expect(otherStageOf(state.getState().window, "no-such")).toBeUndefined()
 })
 
 // ブックスクリーンを 1 枚（何も開かないステージ s1）開いた窓（c1 がコントロールセンター、c2 がブックスクリーン）
