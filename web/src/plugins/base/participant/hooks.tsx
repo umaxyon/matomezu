@@ -2,6 +2,7 @@
 import { useCallback, useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
+import { backyardEntryOf } from "../../../core/entries"
 import type { WorkKey } from "../../../core/folders"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
@@ -11,6 +12,7 @@ import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { TICKETS_HISTORY } from "../library/backyards"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import {
@@ -209,4 +211,37 @@ export function useWorkroomWorkerBook(room: string): FoundWorkerBook | typeof NO
 export function useContextGauge(use: ContextUse | typeof NO_CONTEXT_USE): ContextGauge | typeof NO_CONTEXT_USE {
   const scale = contextScaleOf(useUserSetting(CONTEXT_SCALE.id))
   return useMemo(() => contextGauge(use, scale), [use, scale])
+}
+
+// アンサーシートの置き場: ワーカーブックに在るシートの、そのブックの作業のレコード（work）と、クエスチョン（バインダ）の名前（title）。
+// ワーカーブックに無いシート・クエスチョンが無くなったシートは入れない。ブックの中身を持たずに引ける（フォルダの表から）
+interface SheetPlace {
+  work: WorkKey
+  title: string
+}
+export function useSheetPlaces(
+  sheets: readonly { id: string; book: string; binder: string }[],
+): ReadonlyMap<string, SheetPlace> {
+  // シートごとに [シートの id, 作業の種類, 作業の id, 名前] を平たく並べる（文字だけなので、浅く比べて描き直しを決められる）
+  const flat = useMatomezuState(
+    useShallow(s =>
+      sheets.flatMap(sheet => {
+        const binder = s.folders[sheet.binder]
+        if (binder?.folderRole !== "binder") return []
+        const entry = backyardEntryOf(s.folders, sheet.book)
+        return entry?.backyard === TICKETS_HISTORY.id
+          ? [sheet.id, entry.workKey.subject, entry.workKey.id, binder.title]
+          : []
+      }),
+    ),
+  )
+  return useMemo(() => {
+    const out = new Map<string, SheetPlace>()
+    for (let i = 0; i + 3 < flat.length; i += 4)
+      out.set(flat[i] as string, {
+        work: { subject: flat[i + 1] as string, id: flat[i + 2] as string },
+        title: flat[i + 3] as string,
+      })
+    return out
+  }, [flat])
 }

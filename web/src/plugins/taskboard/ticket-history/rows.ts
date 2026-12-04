@@ -1,5 +1,5 @@
 // チケット履歴の行を組む純な関数と、行の形。チケットのアクション（ticket/actions・current-work/actions）が、操作の中で 1 回に 1 行を書くのに使う。
-// チケットの定義（../ticket）を読まない葉のモジュール（ticket/actions から読むので、history.ts を通すと輪になる）
+// チケットの定義（../ticket）を読まない葉のモジュール（ticket/actions から読むので、チケット履歴の定義を通すと輪になる）
 import { z } from "zod"
 import type { PALETTE } from "../../../plugin-api"
 import { BY, type By } from "../by"

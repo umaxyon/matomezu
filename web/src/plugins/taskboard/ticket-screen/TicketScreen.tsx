@@ -3,7 +3,7 @@
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
 import { useEffect, useMemo, useState } from "react"
-import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, pagesIn } from "../../../plugin-api"
+import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, NO_STATE, pagesIn } from "../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
@@ -12,6 +12,7 @@ import {
   usePluginState,
   useRecord,
   useRecords,
+  useResetPluginState,
   useScreen,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
@@ -38,7 +39,7 @@ import { assigneesOf } from "../ticket/assignees"
 import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { HISTORY } from "../ticket-history"
-import { knowledgePatch, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
+import { knowledgePatch, SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
 import { AssigneeBirds } from "./AssigneeBirds"
 import { BackBar } from "./BackBar"
 import { OpenChoiceHost } from "./OpenChoice"
@@ -91,6 +92,15 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const update = useUpdatePluginState(kit, TICKET_SCREEN_STATE)
   const view = viewOf(now, id)
   const set = (patch: Partial<TicketScreenState>) => update(cur => ({ ...viewOf(cur, id), ...patch }))
+  // ワークルームの枠の吹き出しから頼まれたクエスチョンが、このチケットの物なら、右に出して頼みを消す
+  const toOpen = usePluginState(kit, SHEET_TO_OPEN)
+  const clearToOpen = useResetPluginState(kit, SHEET_TO_OPEN)
+  const askedSheet = toOpen !== NO_STATE && toOpen.ticket === id ? toOpen.sheet : undefined
+  useEffect(() => {
+    if (askedSheet === undefined) return
+    update(cur => ({ ...viewOf(cur, id), sheet: askedSheet }))
+    clearToOpen()
+  }, [askedSheet, id, update, clearToOpen])
   const [editing, setEditing] = useState(false) // 名前の入力か本文の編集にフォーカスがある間
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥の道具で押すと、伝言はチケットに付く）

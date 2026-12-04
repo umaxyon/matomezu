@@ -44,7 +44,7 @@ import {
 } from "./story"
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
 import { FOLLOW_CLOSE_ASK, HISTORY, TICKET_HISTORY_ADD } from "./ticket-history"
-import { TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
+import { SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
 import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
@@ -88,7 +88,16 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
     dialogs: [PROJECT_SETTINGS_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
-    pluginStates: [LIST_OPEN, LANE_SORTS, MAXIMIZED, CARD_VISIT, SHOWN_BOARD, TICKET_SCREEN_STATE, TICKET_FILTER],
+    pluginStates: [
+      LIST_OPEN,
+      LANE_SORTS,
+      MAXIMIZED,
+      CARD_VISIT,
+      SHOWN_BOARD,
+      TICKET_SCREEN_STATE,
+      SHEET_TO_OPEN,
+      TICKET_FILTER,
+    ],
   }),
 )
 
@@ -139,6 +148,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:card-visit": typeof CARD_VISIT
     "@matomezu/taskboard:shown-board": typeof SHOWN_BOARD
     "@matomezu/taskboard:ticket-screen-state": typeof TICKET_SCREEN_STATE
+    "@matomezu/taskboard:ticket-sheet-to-open": typeof SHEET_TO_OPEN
     "@matomezu/taskboard:ticket-filter": typeof TICKET_FILTER
   }
   interface ScreenTable {

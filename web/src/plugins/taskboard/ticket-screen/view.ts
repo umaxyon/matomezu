@@ -4,7 +4,7 @@ import type { Ticket } from "../ticket"
 import { type HistoryRecord, newestFirst, TOPIC, TOPICS } from "../ticket-history"
 
 // 名前の並びを、言語 lang の言い方でつないだ文字
-export const namesLine = (names: readonly string[], lang: string): string =>
+const namesLine = (names: readonly string[], lang: string): string =>
   new Intl.ListFormat(lang, { type: "unit", style: "narrow" }).format(names)
 
 // 題 topic の色の役割（題の表の color）。表に無い題は undefined（色を付けない）
@@ -33,7 +33,7 @@ export interface RowLook {
   lane: (id: string) => string
   topicName: string
 }
-export type RowMessage =
+type RowMessage =
   | "Filed this ticket"
   | "{lane}, assignees {names}"
   | "{lane}, no assignees"

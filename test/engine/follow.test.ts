@@ -77,12 +77,24 @@ test("通れば、応じて変えたレコードが records に載り、notice �
   const { out, room, ticket } = move()
   expect(out).toMatchObject({
     ok: true,
-    records: [
-      { subject: T("ticket"), id: ticket },
-      { subject: CURRENT_WORK.id, id: room, record: { id: room, ticket } },
-      { subject: WORKROOM.id, id: room, record: { work: { subject: T("ticket"), id: ticket } } },
-    ],
   })
+  // 移したチケット・ワークルームのカレントワークとワークルームの作業（チケット履歴の移動の行もある）
+  expect(out.records).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ subject: T("ticket"), id: ticket }),
+      expect.objectContaining({
+        subject: CURRENT_WORK.id,
+        id: room,
+        record: expect.objectContaining({ id: room, ticket }),
+      }),
+      expect.objectContaining({
+        subject: WORKROOM.id,
+        id: room,
+        record: expect.objectContaining({ work: { subject: T("ticket"), id: ticket } }),
+      }),
+      expect.objectContaining({ subject: T("ticket-history") }),
+    ]),
+  )
   expect(out.notice).toContain(`${CURRENT_WORK.id} ${room}`)
 })
 
