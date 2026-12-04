@@ -101,6 +101,7 @@ test("〇は形の様子から選んだ分（関係線の端か）が変わっ�
   // 形ごとの、〇と同じ分（関係線の端か）を選んで読む物を描いた回数
   const drawn = new Map<string, number>()
   const Port = EX4_UI.ui.connectors["ex4:relation"].overlay
+  if (!Port) throw new Error("関係線の〇が無い")
   const Counted = ({ id }: { id: string }) => {
     useShapeScene(
       scene =>
