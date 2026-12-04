@@ -1,5 +1,5 @@
 // 送信トレイに並べる物の答え: アノテーションの種類の定義に、base が拡張ポイントで書き足すフィールド listed（書かなくてよい）。
-// 行の絵は、見た目の側で、スロット annotation-icon に置くウィジェット（defineAnnotationIcon。ui）が描く
+// 行の絵は、見た目の側で、スロット annotation-icon に置くウィジェット（defineAnnotationIcon。base の ui）が描く
 import type { Annotation } from "../../../core/annotation"
 import type { CoreCatalog } from "../../../core/core-catalog"
 

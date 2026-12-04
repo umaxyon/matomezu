@@ -44,10 +44,10 @@ export const TREE_PAGE_SETTINGS_DIALOG = kit.defineDialogWith<PageSettingsArgs>(
 // ツリーのページを作るダイアログ（ページ名・伸びる向き・根のキャプション）
 export const NEW_TREE_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new" })
 
-// ツリーのビューが開く右クリックのメニュー: 紙の画面（ui で core/catalog.ts に書き足す）
+// ツリーのビューが開く右クリックのメニュー: 紙の画面（このプラグインの ui で core/catalog.ts に書き足す）
 export const TREE_CONTEXT = kit.name("tree-context")
 
-// 節の右クリックのメニュー（右クリックした節を選んでから開く。ui で core/catalog.ts に書き足す）
+// 節の右クリックのメニュー（右クリックした節を選んでから開く。このプラグインの ui で core/catalog.ts に書き足す）
 export const NODE_CONTEXT = kit.name("node-context")
 
 // 子の節の大きさの選び方を変えるダイアログ（開いたステージのブックの、ページ page の節 node）

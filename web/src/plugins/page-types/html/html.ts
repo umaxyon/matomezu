@@ -22,7 +22,7 @@ export const HTML_PRESENTATION = kit.definePresentation({
   search: { textOf: page => visibleTextOf(parseHtml(htmlOf(page))).text },
 })
 
-// ビューが開く右クリックのメニュー（ui で core/catalog.ts に書き足す）
+// ビューが開く右クリックのメニュー（このプラグインの ui で core/catalog.ts に書き足す）
 export const PAGE_CONTEXT = kit.name("page-context")
 
 // ページの原文（無ければ空）
