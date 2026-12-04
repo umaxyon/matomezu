@@ -24,6 +24,7 @@ const NewColumnSchema = z.strictObject({
   id: z.string().min(1).optional(),
   name: z.string(),
   type: z.enum(COLUMN_TYPES),
+  emptyAsZero: z.boolean().optional(),
 })
 const NewRowSchema = z.strictObject({ id: z.string().min(1).optional(), cells: z.array(CellSchema) })
 
@@ -106,7 +107,7 @@ export const DATA_SET = kit.defineAction({
   id: "data-set",
   attach: { items: [DATA.id] },
   aiDescription:
-    "Replace the whole table of a data item (@matomezu/data:shape-data). Each column has a name and a type, number or text; each row has one cell per column, in column order: a finite number in a number column, a string in a text column. No cell may be empty: write 0 where a number is missing. A table has at most 30 columns and 1000 rows, and a text cell at most 200 characters. A column or row given with the id of one in the table now keeps that id (and what refers to it); one without an id gets a new id. While the item shows the table (view table), it is resized to show the whole table, up to the paper's edge, pushing the items it would come too close to (when they cannot move, it keeps its size); a column is as wide as its longest text and a row is one line high. With no columns, the table is removed and the item shows No Data. props, when given, changes the item's look, text and axes together with the table, as @matomezu/paper:item-update does (only the props given; null removes one), except that x, series columns, label and sortBy are positions (from 0) in columns and picked are positions in rows, so a new column or row can be named before it has an id; outside the table view, a caption that grows widens the item to show it. It is refused when a row's cells do not fit the columns, when an id is not in the table now, or when props names a position that is not there or does not fit the item. Axes naming a column that is gone or no longer a number column are dropped. Returns the ids of the columns and rows, in order. read_page shows the table in the item's table field.",
+    "Replace the whole table of a data item (@matomezu/data:shape-data). Each column has a name and a type, number or text; each row has one cell per column, in column order: a finite number in a number column, a string in a text column. No cell may be empty: write 0 where a number is missing. A number column may have emptyAsZero false: the user's data editing dialog then refuses an empty cell in it instead of reading it as 0 (without it, an empty cell is read as 0; a text column drops it). A table has at most 30 columns and 1000 rows, and a text cell at most 200 characters. A column or row given with the id of one in the table now keeps that id (and what refers to it); one without an id gets a new id. While the item shows the table (view table), it is resized to show the whole table, up to the paper's edge, pushing the items it would come too close to (when they cannot move, it keeps its size); a column is as wide as its longest text and a row is one line high. With no columns, the table is removed and the item shows No Data. props, when given, changes the item's look, text and axes together with the table, as @matomezu/paper:item-update does (only the props given; null removes one), except that x, series columns, label and sortBy are positions (from 0) in columns and picked are positions in rows, so a new column or row can be named before it has an id; outside the table view, a caption that grows widens the item to show it. It is refused when a row's cells do not fit the columns, when an id is not in the table now, or when props names a position that is not there or does not fit the item. Axes naming a column that is gone or no longer a number column are dropped. Returns the ids of the columns and rows, in order. read_page shows the table in the item's table field.",
   title: "Set data",
   target: "page",
   args: z.strictObject({
@@ -139,7 +140,12 @@ export const DATA_SET = kit.defineAction({
     if (!args.rows.every(r => cellsFit(args.columns, r.cells))) return null
     const newId = contentIdMaker(page, ctx.newId)
     const table = TableSchema.safeParse({
-      columns: args.columns.map(c => ({ id: c.id ?? newId(), name: c.name, type: c.type })),
+      columns: args.columns.map(c => ({
+        id: c.id ?? newId(),
+        name: c.name,
+        type: c.type,
+        ...(c.type === "number" && c.emptyAsZero === false ? { emptyAsZero: false as const } : {}),
+      })),
       rows: args.rows.map(r => ({ id: r.id ?? newId(), cells: r.cells })),
     })
     if (!table.success) return null
