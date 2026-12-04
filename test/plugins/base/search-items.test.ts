@@ -4,7 +4,7 @@ import { USER } from "../../../web/src/core/actor"
 import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performById } from "../../../web/src/core/perform"
 import type { Page } from "../../../web/src/core/schema/book"
-import { piecesText } from "../../../web/src/plugins/base/search/items"
+import { piecesText, SEARCH_REPLACE_CHECK } from "../../../web/src/plugins/base/search/items"
 import { hitsIn, type PageHits, replaceChanges } from "../../../web/src/plugins/base/search/search"
 import { shapesText } from "../../../web/src/plugins/base/text/shape-text"
 import { blocksOf, NEST_BOX } from "../../boxes"
@@ -142,4 +142,37 @@ test("ページの文字を置換するアクションで、紙とスライド�
   const slid = run("s1")
   if (!slid.ok) throw new Error(slid.reason)
   expect(slid.result).toEqual({ replaced: 1 })
+})
+
+test("ページのタイプが外したアクションの searchReplace では替えない（その検索単位は置き換えない）", () => {
+  const type = CORE_CATALOG.pageTypes.get(drawing.type)!
+  const catalog = {
+    ...CORE_CATALOG,
+    pageTypes: new Map([
+      ...CORE_CATALOG.pageTypes,
+      [drawing.type, { ...type, actions: { ...type.actions, without: ["@matomezu/list:row-update"] } }],
+    ]),
+  } as typeof CORE_CATALOG
+  expect(replaceChanges(catalog, drawing, q("黒猫"), "黒犬")).toEqual([])
+  // 項目の値（リストのキャプション）は、プレゼンテーションのアクションで替える
+  expect(replaceChanges(catalog, drawing, q("猫の一覧"), "犬").map(c => c.action)).toEqual([
+    "@matomezu/paper:item-update",
+  ])
+})
+
+test("searchReplace は 1 つのアイテムに 1 つのアクションまでで、付く先 attach の items が要る（台帳アセンブルのときの確かめ）", () => {
+  expect(SEARCH_REPLACE_CHECK(CORE_CATALOG)).toEqual([])
+  const update = CORE_CATALOG.actions.get("@matomezu/line:line-update")!
+  const catalog = {
+    ...CORE_CATALOG,
+    actions: new Map([
+      ...CORE_CATALOG.actions,
+      ["@ex/a:twice", { ...update, id: "@ex/a:twice" }],
+      ["@ex/a:nowhere", { ...update, id: "@ex/a:nowhere", attach: { pages: true } }],
+    ]),
+  } as typeof CORE_CATALOG
+  expect(SEARCH_REPLACE_CHECK(catalog).map(p => [p.code, p.params.id])).toEqual([
+    ["E095", "@ex/a:nowhere"],
+    ["E096", "@ex/a:twice"],
+  ])
 })

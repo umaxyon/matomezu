@@ -110,13 +110,9 @@ const BOX_BASE = {
     const block = blocks.find(b => b.id === id)
     return blocksLabel(block ? [block] : blocks)
   },
-  // 箱の文字は、ブロックごとに探して、そのブロックを替える（base の検索。base の textOf もこれから作る）
+  // 箱の文字は、ブロックごとに探す（base の検索。base の textOf もこれから作る。替えるのは block-update の searchReplace）
   search: {
     piecesOf: (box: BoxShape) => (box.blocks ?? []).map(b => ({ piece: b.id, text: b.text, marks: "rich" as const })),
-    replaceIn: (box: BoxShape & { id: string }, { piece, after }: { piece: string; after: string }) => ({
-      action: kit.name("block-update"),
-      args: { box: box.id, block: piece, props: { text: after } },
-    }),
   },
   tokens: [],
 } as const
