@@ -6,17 +6,17 @@
 //   --no-relay: claude-relay.sh を通さず claude を直に起動する。次に付けずに起動し直せば中継に戻る
 //   <サブ> は sub4（sub4_work の略）・sub4_work・main_manager などのワークルーム名、モデルを指定するなら sub6:claude-fable-5-2（無ければ最後の会話のモデル）
 // サブごとに並行して、次の順に進める。どこかで止まったサブは、そこで止めて理由を出す
-//   1. 出直しの準備（引き継ぎを書き、未コミットを残さない）を頼み、手が空くのを待つ
+//   1. 出直しの準備（ノートを直し、未コミットを残さない）を頼み、手が空くのを待つ
 //   2. 最後の返事が READY_MARK で終わり、追跡するファイルに変更が無ければ、取り込みのキューのロックを取る。
 //      ロックは /reload-plugins と /mcp reconnect を送り終えるまで持つ（キューが入れたあとに常駐とプラグインのキャッシュを作り直している間に出直さない）。
 //      その worktree がキューに並んでいれば（merge-request.ts の印）、はじめとロックを取ったあとに止める（待っている結果がサブに届かなくなる）
 //   clear で出直す型
-//   3a. /clear・/reload-plugins・/mcp reconnect を送り、引き継ぎを読むよう頼む（continuePrompt）。参加者は前の会話から新しい会話に移る（join し直さない）
+//   3a. /clear・/reload-plugins・/mcp reconnect を送り、ノートから続けるよう頼む（continuePrompt）。参加者は前の会話から新しい会話に移る（join し直さない）
 //   4a. そのターンのフックが、前の会話から同じワークルームの参加者を移したと伝えたか（CARRIED）を BOUND_WAIT_MS まで待つ。伝えなければ止める
 //       （新しく join した知らせでは通さない。移せなかったときに join し直させない）
 //   起動し直す型
 //   3b. /exit を送り、claude が終わるのを待つ。scripts/claude-relay.sh --model <モデル> を送り（--env があれば KEY=VAL を前に付け、--no-relay なら claude を直に）、
-//      起動した claude の引数と環境変数がそのとおりかを確かめ（違えば止める）、/reload-plugins と /mcp reconnect を送り、引き継ぎを読んで join するよう頼む。
+//      起動した claude の引数と環境変数がそのとおりかを確かめ（違えば止める）、/reload-plugins と /mcp reconnect を送り、join してノートから続けるよう頼む。
 //      join の合言葉（link）はここで作り、開発の常駐に前もって承認させておく（画面で受け入れずに入る。開発用の口 /api/dev/rejoin-pass）
 //   4b. join が参加者 id を返したら、手が空くのを待ち、ターンの始まりのフックが参加を伝えたか（セッションと参加者を結んだか）を BOUND_WAIT_MS まで待つ。
 //      合言葉の受け入れの起こす知らせで、watch がターンを始めるはず。伝えなければ、もう一言（CONFIRM_PROMPT）送る。結ぶのはそのフックなので、
@@ -195,19 +195,19 @@ export function preparePrompt(workroom: string, relaunch: boolean): string {
     relaunch
       ? `再起動の準備をしてください（main_manager がまとめて再起動します。あなたは ${workroom} のまま同じ worktree で起動し直されます）。`
       : `出直しの準備をしてください（main_manager が会話を空にして出直させます。あなたは ${workroom} のまま同じ worktree で続けます）。`,
-    `- 記憶フォルダの ${workroom.replace(/_work$/, "")} の引き継ぎのノートを、今の状態と次にやる事に書き直す`,
+    "- ワークルームノートと運用ノートを、今の状態と次にやる事に直す（チケットの事はチケットとワーカーブックへ）",
     "- 未コミットの変更を残さない。区切りでなく残すしかないときは、コミットせずに理由を書いて終える",
     `- 終わったら、最後の行に「${READY_MARK}」とだけ書く。準備できないときは最後の行に「${NG_MARK}: <理由>」と書く`,
   ].join("\n")
 }
 
 // clear で出直したあとに頼む文。参加は続いているので join させない
-export function continuePrompt(workroom: string): string {
-  return `${workroom.replace(/_work$/, "")} の handoff よんで（matomezu の参加は続いているので join しない）`
+export function continuePrompt(): string {
+  return "参加の文のノートから続けて（matomezu の参加は続いているので join しない）"
 }
 
 export function rejoinPrompt(workroom: string, link: string): string {
-  return `${workroom.replace(/_work$/, "")} の handoff よんで join（ワークルーム ${workroom}、link は ${link} をそのまま使う）`
+  return `join してノートから続けて（ワークルーム ${workroom}、link は ${link} をそのまま使う）`
 }
 
 // claude-relay.sh に渡し、起動した claude がそのまま受けるはずの引数
@@ -521,7 +521,7 @@ async function relaunchAndRejoin(
   await passRejoin(cwd, workroom, link)
   const joinAskedAt = Date.now()
   await send(handle, rejoinPrompt(workroom, link))
-  log("引き継ぎを読んで join するよう頼んだ（前もって承認した合言葉で）")
+  log("join してノートから続けるよう頼んだ（前もって承認した合言葉で）")
   await until("join の参加者 id", 600_000, () => {
     const now = latestTranscript(cwd)
     return now ? joinedSince(readFileSync(now, "utf8"), joinAskedAt) : false
@@ -540,7 +540,7 @@ async function relaunchAndRejoin(
   }
 }
 
-// clear で出直す型: /clear で会話を空にし、引き継ぎを読むよう頼む。サーバーが /clear で置き換えた会話の参加者を新しい会話に移すので、join し直さない。
+// clear で出直す型: /clear で会話を空にし、ノートから続けるよう頼む。サーバーが /clear で置き換えた会話の参加者を新しい会話に移すので、join し直さない。
 // 移ったことは、頼んだターンのフックが伝える「参加しました」のワークルーム名で確かめる
 async function clearAndContinue(
   handle: string,
@@ -561,8 +561,8 @@ async function clearAndContinue(
     release()
   }
   const askedAt = Date.now()
-  await send(handle, continuePrompt(workroom))
-  log("引き継ぎを読むよう頼んだ")
+  await send(handle, continuePrompt())
+  log("ノートから続けるよう頼んだ")
   const told = () => {
     const now = latestTranscript(cwd)
     return now ? carriedWorkroomSince(readFileSync(now, "utf8"), askedAt) : undefined
