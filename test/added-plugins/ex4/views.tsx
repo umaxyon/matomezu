@@ -1,7 +1,16 @@
 // 関係線のビューと〇: 関係線を点線で描き、ポインタを乗せた形と関係のある形のほかを薄くするよう求める（ShapeMarks）。
-// 〇は形ごとに右上の小さな点（引く操作は持たない。ビルトインの線の〇と重なるかを見るため）
+// 〇は形ごとに右上の小さな点（引く操作は持たない。ビルトインの線の〇と重なるかを見るため）。関係線の端の形の〇は data-ex4-related を持つ
+// （形の様子から、自分の形が関係線の端かだけを選んで読む。ポインタを乗せる形が変わっても描き直さない）
 import { connectorsOf } from "matomezu"
-import { KEEP_ALL, NO_HOVER, NO_TARGET, ShapeMarksProvider, type ShapeScene } from "matomezu/ui"
+import {
+  KEEP_ALL,
+  NO_HOVER,
+  NO_SCENE,
+  NO_TARGET,
+  ShapeMarksProvider,
+  type ShapeScene,
+  useShapeScene,
+} from "matomezu/ui"
 import type { ReactNode } from "react"
 import { RELATION } from "./relation"
 
@@ -48,5 +57,14 @@ export function RelationView({ scene, children }: { scene: ShapeScene; children:
 }
 
 export function RelationPort({ id }: { id: string }) {
-  return <span data-ex4-port={id} style={{ position: "absolute", right: -3, top: -3, width: 6, height: 6 }} />
+  const related = useShapeScene(
+    scene => scene !== NO_SCENE && relationsIn(scene).some(r => r.from === id || r.to === id),
+  )
+  return (
+    <span
+      data-ex4-port={id}
+      data-ex4-related={related || undefined}
+      style={{ position: "absolute", right: -3, top: -3, width: 6, height: 6 }}
+    />
+  )
 }

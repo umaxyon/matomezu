@@ -19,6 +19,7 @@ export { useMessages, useT } from "../ui/i18n"
 export type { ContextMenuEntry, LayoutDef, MenuItem, WidgetDef, WidgetPlace } from "../ui/layout"
 export { defineLayout, defineWidget, SEPARATOR } from "../ui/layout"
 export { NO_MENU_COMMAND, useMenu, useMenuCommand } from "../ui/menu"
+export { PickStore, usePick } from "../ui/pick-store"
 export type {
   ContextMenuRow,
   ContextMenuRows,
@@ -88,12 +89,14 @@ export {
   usePage,
   usePageById,
   usePerform,
+  useReadStage,
   useSettings,
   useShownBook,
   useShownPage,
   useStage,
   useStageArea,
   useStagePan,
+  useStagePick,
   useToPaper,
   useUiCatalog,
   useUserSetting,

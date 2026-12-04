@@ -3,7 +3,7 @@
 // 離したらアクション item-update で labelSize を書く。書き換えが止められていれば出さない
 import { type PointerEvent, useRef } from "react"
 import { NO_PAGE, NO_STAGE, type Size } from "../../../plugin-api"
-import { useAllowed, useMessages, usePerform, useStage } from "../../../plugin-api/ui"
+import { useAllowed, useMessages, usePerform, useStagePick } from "../../../plugin-api/ui"
 import { onlySelected, stagePageId, toPaperDelta } from "../../base"
 import styles from "./ChartView.module.css"
 import { type CartesianLayout, CHART_LOOK, labelAreaOf, labelSizeAfter } from "./cartesian"
@@ -21,16 +21,18 @@ export function LabelGrip({
   onDrag: (labelSize: number | undefined) => void // ドラッグの間の大きさ（離せば undefined）
 }) {
   const t = useMessages(kit)
-  const at = useStage()
-  const page = stagePageId(at)
+  // ステージからは、開いたページと倍率と、出すか（1 つだけ選んでいて、紙をずらす道具の間でない）だけを読む（ほかの物の選択が変わっても描き直さない）
+  const page = useStagePick(at => stagePageId(at))
+  const zoom = useStagePick(at => (at === NO_STAGE ? 1 : at.zoom))
+  const shown = useStagePick(at => at !== NO_STAGE && !at.pans && onlySelected(at.selection, id))
   const perform = usePerform()
   const allowed = useAllowed("@matomezu/paper:item-update", { ids: [id] }).ok
   // つかんだポインタと、つかんだ所と、つかんだときの領域の大きさ
   const grab = useRef<{ pointer: number; x: number; y: number; start: number } | null>(null)
-  if (!allowed || at === NO_STAGE || at.pans || !onlySelected(at.selection, id)) return null
+  if (!allowed || !shown) return null
   // つかんだときの大きさを、つかんだ所から動かした量だけ広げた大きさ（縦の棒なら上へ、横の棒なら右へ動かすと広がる）
   const sizeAt = (e: PointerEvent, g: { x: number; y: number; start: number }) => {
-    const d = toPaperDelta(at, { x: e.clientX - g.x, y: e.clientY - g.y })
+    const d = toPaperDelta({ zoom }, { x: e.clientX - g.x, y: e.clientY - g.y })
     return labelSizeAfter(g.start, c.horizontal, size, c.horizontal ? d.x : -d.y)
   }
   const { labelArea: a, horizontal } = c
