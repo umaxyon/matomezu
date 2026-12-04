@@ -104,7 +104,13 @@ export { leftTitleIn, SESSION_RENAME, workTitleIn } from "./work-title"
 export { type FoundWorkerBook, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
 export { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK, WORK_SUBJECTS_CHECK } from "./worker-book-follow"
 export { WORKER_BOOK } from "./worker-book-permission"
-export { WORKER_PAGE_ADD, type WorkerBookEdit, withWorkerBook, withWorkroomBook } from "./worker-page-add"
+export {
+  WORKER_BOOK_OWNER,
+  WORKER_PAGE_ADD,
+  type WorkerBookEdit,
+  withWorkerBook,
+  withWorkroomBook,
+} from "./worker-page-add"
 export { WORKER_PAGE_TITLE } from "./worker-page-title"
 export { isWorkroomPage, type WorkroomPage } from "./workroom-pages"
 

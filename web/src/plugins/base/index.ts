@@ -494,6 +494,7 @@ export {
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
+  WORKER_BOOK_OWNER,
   type WorkerBookEdit,
   type WorkroomPage,
   type WorkroomRow,

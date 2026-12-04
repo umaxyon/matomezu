@@ -169,6 +169,7 @@ test("matomezu が出す名前", () => {
     "TOOLS_ON_CONTROL_CENTER",
     "TRASH_ID",
     "UNDELIVERED_ARGS",
+    "WORKER_BOOK_OWNER",
     "actionsOfPage",
     "adaptPage",
     "addBinder",

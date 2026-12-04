@@ -219,9 +219,32 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	if ids := lineup(); ticket == own || len(ids) != 2 || ids[0] != ticket || ids[1] != own {
 		t.Fatalf("workdesk = %v, want the ticket's book %s and then the own book %s", ids, ticket, own)
 	}
-	// 答え待ちの数え方などが引くワーカーブックは、チケットのブック
-	if id, _ := hub.MyWorkerBook(a); id != ticket {
-		t.Fatalf("MyWorkerBook = %s, want %s", id, ticket)
+	// 答え待ちの数え方が引くワーカーブックは、チケットのブックとワークルーム自身のブック
+	if books := hub.MyWorkerBooks(a); len(books) != 2 || books[0].ID != ticket || books[1].ID != own {
+		t.Fatalf("MyWorkerBooks = %v, want %s and %s", books, ticket, own)
+	}
+	// 作業中も、owner workroom で書いたワークルーム自身のブックの伝言は、その AI の答え待ちに数える
+	got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/tree:tree","title":"manage","fields":{"root":{"caption":"r"}},"owner":"workroom"}}`, as)
+	var added struct {
+		OK     bool
+		Result struct {
+			Book, Page string
+			Fields     struct{ Root struct{ ID string } }
+		}
+	}
+	if json.Unmarshal([]byte(got), &added) != nil || !added.OK || added.Result.Book != own {
+		t.Fatalf("worker-page-add with owner workroom = %s", got)
+	}
+	hub.mu.Lock()
+	room := hub.actorOfParticipantHeld(a).Workroom
+	hub.mu.Unlock()
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x","removeOnRead":false},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	got, _ = call(t, "GET", s.URL+"/api/ai/awaiting?session=SA", "", nil)
+	var awaiting struct {
+		Awaiting []struct{ Entry stageEntry }
+	}
+	if json.Unmarshal([]byte(got), &awaiting) != nil || len(awaiting.Awaiting) != 1 || awaiting.Awaiting[0].Entry.ID != own {
+		t.Fatalf("awaiting on the own book while working = %s", got)
 	}
 }
 

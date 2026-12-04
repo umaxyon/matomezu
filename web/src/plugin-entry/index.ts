@@ -283,6 +283,7 @@ export {
   tooClose,
   unpinPage,
   visibleTextOf,
+  WORKER_BOOK_OWNER,
   wholeScrapOf,
   wholeTextFields,
   widenForCaption,
