@@ -1,5 +1,6 @@
 // 確かめるモーダルと知らせるモーダル: ダイアログかスクリーンの上に重ねて出し、文（message。detail が在れば、その下に訳などの行）を見せる
 // （store のダイアログは 1 つだけなので、使う側のビューの中に置く）。Confirm は、する・やめるのボタンで答えを受ける。Notice は、閉じるのボタンだけ。Blocking は閉じず、ボタン 1 つだけ。
+// Waiting は、回る輪を出して閉じさせずに待たせる（長引いたら閉じるボタンを出す）。
 // ModalForm は、文の代わりに題名と入力Formなどの中身を持ち、決める・やめるのボタンで答えを受ける。
 // 開くと「やめる」（Notice は「閉じる」）に焦点を当てる。Escape と外側を押すとやめる（閉じる）、Enter は焦点のあるボタン。出している間、どのキーも下のダイアログとスクリーンのキーバインドには渡さない
 import {
@@ -190,6 +191,34 @@ export function Blocking({
       <button ref={keep} type="button" className={styles.submit} onClick={onAction}>
         {action}
       </button>
+    </ModalFrame>
+  )
+}
+
+// 待つモーダル: 文 message と行 detail の上に回る輪を出し、閉じさせずに待たせる（Escape も外側も効かない）。
+// 待ちが長引いたら（late を渡したら）、その行 lines と、閉じるボタン 1 つを出す（終わらなかったときに戻れるように）
+export function Waiting({
+  message,
+  detail,
+  late,
+}: {
+  message: string
+  detail?: readonly string[]
+  late?: { lines: readonly string[]; action: string; onAction: () => void }
+}) {
+  const keep = useRef<HTMLButtonElement>(null)
+  return (
+    <ModalFrame
+      message={message}
+      detail={late ? [...(detail ?? []), ...late.lines] : detail}
+      content={<span className={styles.spinner} role="status" aria-label={message} />}
+      focus={keep}
+    >
+      {late ? (
+        <button ref={keep} type="button" className={styles.submit} onClick={late.onAction}>
+          {late.action}
+        </button>
+      ) : null}
     </ModalFrame>
   )
 }

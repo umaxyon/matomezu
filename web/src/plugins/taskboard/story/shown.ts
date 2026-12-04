@@ -52,8 +52,20 @@ export const withShownBoard = (
 ): Readonly<Record<string, ShownBoard>> => ({ ...now, [project]: board })
 
 // 見せている物 shown（覚えていなければ undefined）に、ストーリー story のチケット（ストーリー無しは undefined）のカードが並ぶか
-export const boardShowsTicketOf = (shown: ShownBoard | undefined, story: string | undefined): boolean =>
+const boardShowsTicketOf = (shown: ShownBoard | undefined, story: string | undefined): boolean =>
   shown?.kind === "project" || (shown?.kind === "story" && shown.story === story)
+
+// プロジェクトごとの見せている物 now の、チケット tickets のどれかのカードが並ばないプロジェクトを、プロジェクトボードにした物（チケットの無いプロジェクトは触らない）
+export function withTicketsShown(
+  now: Readonly<Record<string, ShownBoard>>,
+  tickets: readonly { project: string; story?: string | undefined }[],
+): Readonly<Record<string, ShownBoard>> {
+  const hidden = tickets.filter(t => !boardShowsTicketOf(now[t.project], t.story)).map(t => t.project)
+  if (hidden.length === 0) return now
+  const next = { ...now }
+  for (const project of hidden) next[project] = PROJECT_BOARD_SHOWN
+  return next
+}
 
 // チケット ticket のストーリーのボード（ストーリー無し・無いストーリー・ほかのプロジェクトのストーリーは undefined。stories はプロジェクトのストーリー）
 export function storyBoardOf(

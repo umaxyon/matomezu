@@ -43,11 +43,12 @@ export const removedOf = (book: Book) => ({
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、
 // read は読まれたときの答えの status、log はログを送られたときの答えの status、data は読まれたときに返す世界。待ち（later）は tick で進める。
 // 知らせのつながりは、つなぐたびに新しく作り（opened は作った数、closed は閉じた数）、emit と fail は最後に作ったつながりに送る
-// answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）。answer.assetPages は、アセットを指すページを頼まれたときの答え
+// answer.view は見ているものを知らされたときの答えの status（null は送れない）。answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）。answer.assetPages は、アセットを指すページを頼まれたときの答え
 export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: null }) {
   const sent: Record<string, unknown>[] = []
   const answer: {
     perform: () => number | null
+    view: () => number | null
     read: () => number
     log: () => number
     tickets: () => number | null
@@ -57,6 +58,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     data: unknown
   } = {
     perform: () => 200,
+    view: () => 200,
     read: () => 200,
     log: () => 200,
     tickets: () => 200,
@@ -124,6 +126,11 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
       }
       if (url === "api/ai-edit-tickets") {
         const status = answer.tickets()
+        if (status === null) throw new TypeError("Failed to fetch")
+        return new Response("{}", { status })
+      }
+      if (url === "api/view") {
+        const status = answer.view()
         if (status === null) throw new TypeError("Failed to fetch")
         return new Response("{}", { status })
       }
