@@ -55,29 +55,22 @@ function ready() {
 }
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 
-test("履歴の行を足すと、書いた者（アクターの写し）と時点が付く。題は列挙の値だけ。履歴を書いても、チケットの最終更新は動かない", () => {
-  const { as, table, room, ticket, user } = ready()
-  const id = room("ひよこ")
+test("利用者が履歴の行を足すと、書いた者と時点が付く。題は列挙の値だけ。履歴を書いても、チケットの最終更新は動かない", () => {
+  const { table, ticket, user } = ready()
   const before = (table(TICKET.id)[0] as { updatedAt: string }).updatedAt
-  expect(as(ai(id), LOG, { ticket, topic: A("topic-status"), text: "進んでいます" }).ok).toBe(true)
-  expect(as(ai(id), LOG, { ticket, topic: "nothing", text: "x" }).ok).toBe(false)
-  expect(as(ai(id), LOG, { ticket: "nothing", topic: A("topic-plan"), text: "x" }).ok).toBe(false)
+  expect(user(A(LOG), { ticket, topic: "nothing", text: "x" }).ok).toBe(false)
+  expect(user(A(LOG), { ticket: "nothing", topic: A("topic-plan"), text: "x" }).ok).toBe(false)
   expect(user(A(LOG), { ticket, topic: A("topic-plan"), text: "こう進めます" }).ok).toBe(true)
   const lines = table(HISTORY.id)
-  expect(lines).toHaveLength(1) // as() は store に写さないので、利用者の 1 行だけが入る
+  expect(lines).toHaveLength(1)
   expect(lines[0]).toMatchObject({ ticket, topic: A("topic-plan"), by: { kind: "user" } })
   expect((table(TICKET.id)[0] as { updatedAt: string }).updatedAt).toBe(before)
 })
 
-test("AI の行の by は、入っているワークルームの名前・鳥の写し。ワークルームが無い AI は断る", () => {
+test("AI は履歴の行を足せない（チケット履歴は人が見るための物）", () => {
   const { as, room, ticket } = ready()
   const id = room("ひよこ")
-  const done = as(ai(id), LOG, { ticket, topic: A("topic-plan"), text: "計画" })
-  expect(done.records?.[0]?.record).toMatchObject({
-    by: { kind: "ai", workroom: { id, name: "ひよこ", bird: "inko" } },
-    at: "2026-11-12T00:00:00.000Z",
-  })
-  expect(as(ai("nothing"), LOG, { ticket, topic: A("topic-plan"), text: "計画" }).ok).toBe(false)
+  expect(as(ai(id), LOG, { ticket, topic: A("topic-status"), text: "進んでいます" })).toMatchObject({ ok: false })
 })
 
 test("起票した者はチケットに残る。担当は、あるワークルームだけを重ねずに付けられ、同じ並びなら最終更新は動かない", () => {

@@ -114,7 +114,7 @@ func TestResetForTestEmptiesTheSearchTexts(t *testing.T) {
 	}
 }
 
-// 起動のたびに、置いてあるレコードの探す文字を入れ直す（探す文字の無い状態から、横断検索で当たるようになる）。チケット履歴の行は本文で横断検索の当たり、親のチケットを of で指す
+// 起動のたびに、置いてあるレコードの探す文字を入れ直す（探す文字の無い状態から、横断検索で当たるようになる）。チケット履歴の行は本文で画面の横断検索の当たり、親のチケットを of で指す
 func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 	t.Parallel()
 	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
@@ -138,37 +138,31 @@ func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, hub.CloseAll)
+	// AI の口はチケット履歴を探さない（AI に見せない種類）。何に当たったかの名前は付けない
 	a, refusal, err := hub.Search(SearchQuery{Terms: []string{"cartridge", "toner"}})
-	if err != nil || refusal != "" || a.Total != 2 {
+	if err != nil || refusal != "" || a.Total != 1 || a.Hits[0].Kind != ticket || a.Hits[0].Of != nil || a.Hits[0].Label != "" {
 		t.Fatalf("search = %+v, %q, %v", a, refusal, err)
 	}
-	byKind := map[string]string{}
-	for _, h := range a.Hits {
-		byKind[h.Kind] = h.ID
-		if h.Kind == ticket && h.Of != nil { // 親のプロジェクトは探せる種類でないので付けない
-			t.Fatalf("ticket hit has of: %+v", h)
-		}
-		if h.Kind == history && (h.Part != "body" || h.Of == nil || h.Of.Kind != ticket || h.Of.ID != "t1" || !strings.Contains(h.Brief, "topic-status")) {
-			t.Fatalf("history hit = %+v", h)
-		}
-	}
-	if byKind[ticket] != "t1" || byKind[history] != "h1" {
-		t.Fatalf("hits = %+v", a.Hits)
-	}
-	for _, h := range a.Hits {
-		if h.Label != "" {
-			t.Fatalf("the AI side has a label: %+v", h)
-		}
-	}
-	// 画面の口は、何に当たったかの名前を付ける（チケットは題、チケット履歴の横断検索の当たりは親のチケットの題）
+	// 画面の口は、チケット履歴も探し、何に当たったかの名前を付ける（チケットは題、チケット履歴の横断検索の当たりは親のチケットの題）
 	screen, _, err := hub.Search(SearchQuery{Terms: []string{"cartridge", "toner"}, Screen: true})
 	if err != nil || screen.Total != 2 {
 		t.Fatalf("screen = %+v, %v", screen, err)
 	}
+	byKind := map[string]string{}
 	for _, h := range screen.Hits {
+		byKind[h.Kind] = h.ID
 		if h.Label != "3 Printer" {
 			t.Fatalf("label = %+v", h)
 		}
+		if h.Kind == ticket && h.Of != nil { // 親のプロジェクトは探せる種類でないので付けない
+			t.Fatalf("ticket hit has of: %+v", h)
+		}
+		if h.Kind == history && (h.Part != "body" || h.Of == nil || h.Of.Kind != ticket || h.Of.ID != "t1" || h.Brief != "") { // brief は aiBrief の無い種類では空
+			t.Fatalf("history hit = %+v", h)
+		}
+	}
+	if byKind[ticket] != "t1" || byKind[history] != "h1" {
+		t.Fatalf("hits = %+v", screen.Hits)
 	}
 	// 3 字までの数字は題の一部（番号）に当たる
 	if a, _, _ := hub.Search(SearchQuery{Terms: []string{"3"}}); a.Total != 1 || a.Hits[0].Part != "title" {
@@ -216,12 +210,13 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 		slices.Sort(out)
 		return strings.Join(out, ",")
 	}
+	// AI の口はチケット履歴を探さない（AI に見せない種類）
 	a := find("/api/ai/search", "")
-	if a.Total != 3 || a.Unlisted != 1 || ids(a) != "h1,h2,t2" {
+	if a.Total != 1 || a.Unlisted != 1 || ids(a) != "t2" {
 		t.Fatalf("default = %+v", a)
 	}
 	a = find("/api/ai/search", "unlisted=include")
-	if a.Total != 4 || a.Unlisted != 0 {
+	if a.Total != 2 || a.Unlisted != 0 {
 		t.Fatalf("include = %+v", a)
 	}
 	a = find("/api/ai/search", "unlisted=only")

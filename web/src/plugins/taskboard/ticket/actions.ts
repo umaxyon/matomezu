@@ -442,7 +442,7 @@ export const TICKET_LOCK = kit.defineAction({
   id: "ticket-lock",
   title: "lock ticket",
   aiDescription:
-    "Lock the ticket named by on.record: while locked it cannot be changed or removed (only the user can unlock it). Lines of its history can still be added.",
+    "Lock the ticket named by on.record: while locked it cannot be changed or removed (only the user can unlock it).",
   lockSwitch: true,
   target: TICKET.id,
   args: zod.strictObject({}),
