@@ -42,12 +42,12 @@ export {
   useAliveNow,
   useAskRefresh,
   useContextGauge,
-  useOwnBookPages,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,
   useWorkroomWorkerBook,
   type WorkroomActions,
 } from "./hooks"
+export { OwnBookContentsView } from "./OwnBookContentsView"
 export { PendingBalloon } from "./PendingBalloon"
 export { WorkerBookPages } from "./WorkerBookPages"

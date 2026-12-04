@@ -36,10 +36,11 @@ export function entryPlaceOf(
 ): LibraryPlace | typeof NO_LIBRARY_PLACE {
   // 映す物はバックヤードの中にあるので、映す物はバックヤードの中の物のときだけ出す
   const shown = inBackyard(folders, entry) ? shownOf() : NOTHING_SHOWN
-  const desk = shown.desks.find(d => d.book === entry)
+  const desk = shown.desks.find(d => d.book === entry || d.own === entry)
   if (desk !== undefined) {
     const folder = deskRowId(desk.room)
-    return { folder, picked: deskBookRowId(desk.room), path: pathTo(folders, folder, shown) }
+    const picked = deskBookRowId(desk.room, desk.book === entry ? "work" : "own")
+    return { folder, picked, path: pathTo(folders, folder, shown) }
   }
   if ((inBackyard(folders, entry) && !inShownBackyard(folders, entry, shown)) || inTrash(folders, entry))
     return NO_LIBRARY_PLACE
