@@ -31,3 +31,11 @@ export const maximizedAmong = (
 // 最大化しているタスクボードの id（していなければ NO_STATE）
 export const maximizedBoard = (now: Maximized | typeof NO_STATE): string | typeof NO_STATE =>
   now === NO_STATE ? NO_STATE : now.board
+
+// タスクボード board の出ているレーン lanes に、最大化しているレーンが無くなったら（絞りで出した未分類が絞りを外して消えたなど）、レーンの最大化だけを解く（タスクボードの最大化は残す）
+export const withoutGoneLane = (
+  now: Maximized | typeof NO_STATE,
+  board: string,
+  lanes: readonly string[],
+): Maximized | typeof NO_STATE =>
+  now !== NO_STATE && now.board === board && now.lane !== undefined && !lanes.includes(now.lane) ? { board } : now
