@@ -25,7 +25,6 @@ import { ReleaseNotesButton } from "../release-notes/ReleaseNotesButton"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
 import {
-  arrowRoute,
   CARD_H,
   CARD_W,
   cardRect,
@@ -34,7 +33,6 @@ import {
   FACE_H,
   FACE_W,
   fitView,
-  nearRoute,
   SIDE_W,
   sideWidthAt,
   ZOOM_MAX,
@@ -44,7 +42,7 @@ import {
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
 import { type SideShown, StorySide } from "./StorySide"
-import { arrowsOf, laneCountsOf, storyChoiceLabel, storyStateOf } from "./shown"
+import { arrowLinesOf, arrowsAt, laneCountsOf, storyChoiceLabel, storyStateOf } from "./shown"
 import { type Story, storyLabel } from "./story"
 import { arrowShape, firstFreeCell, movableTo, storyIn } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
@@ -215,31 +213,11 @@ export function StoryMap({
     }
   }
 
-  // 矢印の線: 両向きは 1 本の両端に矢じり。カードに塞がれた矢印は無い（story-update・story-add が外す）ので描かない
-  const cells = stories.map(s => s.pos)
-  const lines = arrowsOf(stories).flatMap(({ from, to }) => {
-    const both = to.links.includes(from.id)
-    if (both && from.id > to.id) return []
-    const shape = arrowShape(from.pos, to.pos, cells)
-    if (shape === undefined) return []
-    const arrows = both
-      ? [
-          { from: from.id, to: to.id },
-          { from: to.id, to: from.id },
-        ]
-      : [{ from: from.id, to: to.id }]
-    return [{ key: `${from.id}>${to.id}`, both, arrows, points: arrowRoute(from.pos, to.pos, shape) }]
-  })
+  const lines = arrowLinesOf(stories)
   const isPicked = (a: Arrow) => picked.some(p => p.from === a.from && p.to === a.to)
   // 押した所を通る矢印を全部選ぶ（外せるストーリーの物だけ）
   const pickAt = (x: number, y: number) => {
-    const p = toFace(x, y)
-    setPicked(
-      lines
-        .filter(l => nearRoute(l.points, p, HIT))
-        .flatMap(l => l.arrows)
-        .filter(a => unlinkable.has(a.from)),
-    )
+    setPicked(arrowsAt(lines, toFace(x, y), HIT, unlinkable))
     setSelected(NOTHING)
     viewport.current?.focus()
   }

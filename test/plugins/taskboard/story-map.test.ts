@@ -17,6 +17,8 @@ import {
   ZOOM_MIN,
 } from "../../../web/src/plugins/taskboard/story/map-geometry"
 import {
+  arrowLinesOf,
+  arrowsAt,
   arrowsOf,
   finishable,
   laneCountsOf,
@@ -135,6 +137,32 @@ test("矢印の道筋: 縁から縁へ。隣の列は 2 つの列の間の真ん
   const route = arrowRoute({ x: 0, y: 0 }, { x: 1, y: 1 }, "step")
   expect(nearRoute(route, { x: CELL_W + 4, y: (ay + by) / 2 }, 6)).toBe(true)
   expect(nearRoute(route, { x: CELL_W + 20, y: (ay + by) / 2 }, 6)).toBe(false)
+})
+
+test("地図の線: 両向きは 1 本で両端に矢じり、塞がれた矢印は描かない。押した所を通る線の、外せる矢印を全部選ぶ", () => {
+  // a→b・b→a（両向き）、a→c と d→c は c の左の列の間で合流、e→f は g に塞がれる
+  const stories = [
+    story("a", 0, 0, ["b", "c"]),
+    story("b", 0, 1, ["a"]),
+    story("c", 1, 2),
+    story("d", 0, 3, ["c"]),
+    story("e", 3, 0, ["f"]),
+    story("g", 3, 1),
+    story("f", 3, 2),
+  ]
+  const lines = arrowLinesOf(stories)
+  expect(lines.map(l => [l.key, l.both, l.arrows.length])).toEqual([
+    ["a>b", true, 2],
+    ["a>c", false, 1],
+    ["d>c", false, 1],
+  ])
+  // c の左の列の間（x = CELL_W）の、c の行の高さ: a→c と d→c の両方が通る
+  const merge = { x: CELL_W, y: 2 * CELL_H + CELL_H / 2 }
+  expect(arrowsAt(lines, merge, 6, new Set(["a", "d"]))).toEqual([
+    { from: "a", to: "c" },
+    { from: "d", to: "c" },
+  ])
+  expect(arrowsAt(lines, merge, 6, new Set(["d"]))).toEqual([{ from: "d", to: "c" }])
 })
 
 test("カードに塞がれた矢印を見つける（カードを動かした・足したあとに外す物）", () => {
