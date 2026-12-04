@@ -1,7 +1,8 @@
 // 伝言: 利用者がブックの物に付けて AI に伝える文の、アノテーションの種類（core/def/annotation.ts）。付ける・変える・消すのは利用者だけ（userOnly）で、AI は読んだと知らせるだけ。
 // 返事は書かない。文の無い印はマーク（mark/）。
 // AI が読んだかは readAt（AI が読んだ時点）で持ち、利用者が文か付ける先を変えると未読に戻る。
-// 読まれたあと、利用者トリガートークがあると会話の時点 talkedAt を持ち、そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
+// 読んだら消す伝言（removeOnRead）は、読まれた時点で期限が来て消える。ほかは、読まれたあと利用者トリガートークがあると会話の時点 talkedAt を持ち、
+// そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
 // ロック中のブックにも付けられる（ロックはアノテーションを止めない）
 // 鳥の道具が呼ぶコマンド tell-ai（押した物・選んだ字・囲んだ物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ。
 // 3 つのコマンド（tell-ai・note-open・note-send）は、道具を使うスクリーンでも呼べ、そこではレコードの伝言を扱う
@@ -38,7 +39,7 @@ import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 import { hasOpenedPage } from "../utils/opened-page"
 import { refusalMessage } from "../utils/refusal"
-import { expiryFrom, NOTE_EXPIRY } from "./expiry"
+import { NOTE_EXPIRY, noteExpiresAt } from "./expiry"
 import { NEW_NOTE } from "./ids"
 
 // 伝える文（空白だけの文は書かない。画面の「付ける」「再送」も、これで押せるかを決める）
@@ -55,6 +56,7 @@ const NoteSchema = z.strictObject({
   addedAt: z.string(), // 付けた時点
   readAt: z.string().optional(), // AI が読んだ時点（無ければ未読）
   talkedAt: z.string().optional(), // 読まれたあと、利用者トリガートークがあった時点（無ければ、まだ無い）
+  removeOnRead: z.boolean(), // 読まれたら消すか（消さなければ、伝言期限で消える）
 })
 export type NoteProps = z.output<typeof NoteSchema>
 
@@ -63,12 +65,12 @@ export const NOTE = kit.defineAnnotation({
   title: "Note",
   shownToVisitors: true,
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (it stays, marked read; keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). talkedAt is when the user talked to AI after it was read; the note is removed when the user's note expiry has passed since then (unless it is set to never).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). removeOnRead true: the note is removed once it is read. Otherwise it stays, marked read: talkedAt is when the user talked to AI after it was read, and the note is removed when the user's note expiry has passed since then (unless it is set to never).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
   recipient: p => p.workroom,
   aiBrief: p => p.text, // 利用者の文（長ければ core が切る）
-  expiresAt: (p, setting) => (p.talkedAt ? expiryFrom(p.talkedAt, setting(NOTE_EXPIRY.id)) : null),
+  expiresAt: (p, setting) => noteExpiresAt(p, setting(NOTE_EXPIRY.id)),
   // 送信トレイでは文を出し、取消で消し、押すとそばのスタンドで開く
   listed: {
     addedAt: (p: NoteProps) => p.addedAt,
@@ -110,7 +112,7 @@ export const NOTE_ADD = kit.defineAction({
   id: "note-add",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. Returns the new note's id.",
+    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. removeOnRead: whether it is removed once it is read. Returns the new note's id.",
   title: "Add note",
   target: "annotations",
   userOnly: true,
@@ -119,13 +121,20 @@ export const NOTE_ADD = kit.defineAction({
     anchors: AnchorsArg,
     text: TEXT,
     bubble: z.boolean().optional(),
+    removeOnRead: z.boolean(),
   }),
   run: ({ annotations, ...on }, args, ctx) => {
     const id = freshId(
       ctx.newId,
       annotations.map(a => a.id),
     )
-    const props: NoteProps = { workroom: args.workroom, text: args.text, bubble: args.bubble ?? true, addedAt: ctx.now }
+    const props: NoteProps = {
+      workroom: args.workroom,
+      text: args.text,
+      bubble: args.bubble ?? true,
+      addedAt: ctx.now,
+      removeOnRead: args.removeOnRead,
+    }
     const note: Annotation = { id, annotation: NOTE.id, anchors: args.anchors, props }
     return { next: { ...on, annotations: [...annotations, note] }, result: { note: id } }
   },
@@ -135,7 +144,7 @@ export const NOTE_UPDATE = kit.defineAction({
   id: "note-update",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Change a note's text or whether it shows a bubble (only the user). Changing the text makes it unread again (sent again). Refused if nothing changes.",
+    "Change a note's text, whether it shows a bubble or whether it is removed once it is read (only the user). Changing the text makes it unread again (sent again). Refused if nothing changes.",
   title: "Change note",
   target: "annotations",
   userOnly: true,
@@ -143,11 +152,13 @@ export const NOTE_UPDATE = kit.defineAction({
     note: z.string().min(1),
     text: TEXT.optional(),
     bubble: z.boolean().optional(),
+    removeOnRead: z.boolean().optional(),
   }),
   run: ({ annotations, ...on }, { note, ...change }) => {
     const next = changeNote(annotations, note, p => {
       const changed = { ...p, ...change }
-      if (changed.text === p.text) return changed.bubble === p.bubble ? null : changed
+      if (changed.text === p.text)
+        return changed.bubble === p.bubble && changed.removeOnRead === p.removeOnRead ? null : changed
       const { readAt: _, talkedAt: __, ...unread } = changed
       return unread
     })
@@ -171,7 +182,7 @@ export const NOTE_READ = kit.defineAction({
   },
 })
 
-// 利用者トリガートークのとき（matomezu が行う）: 話した AI のワークルームに送った伝言のうち、読まれていて、まだ会話の時点の無い物に、会話の時点を付ける（そこから伝言期限が数え始まる）
+// 利用者トリガートークのとき（matomezu が行う）: 話した AI のワークルームに送った伝言のうち、読まれていて、読んだら消す物でなく、まだ会話の時点の無い物に、会話の時点を付ける（そこから伝言期限が数え始まる）
 export const NOTE_TALKED = kit.defineAction({
   id: "note-talked",
   attach: { annotations: [NOTE.id] },
@@ -187,7 +198,7 @@ export const NOTE_TALKED = kit.defineAction({
     const next = annotations.map(a => {
       if (a.annotation !== NOTE.id) return a
       const p = a.props as NoteProps
-      if (!p.readAt || p.talkedAt || p.workroom !== ctx.talkedWorkroom) return a
+      if (!p.readAt || p.talkedAt || p.removeOnRead || p.workroom !== ctx.talkedWorkroom) return a
       changed = true
       return { ...a, props: { ...p, talkedAt: ctx.now } }
     })
@@ -222,7 +233,8 @@ export const unfinishedOnOf = (on: NoteOn): UnfinishedOn =>
 const actionOnOf = (on: NoteOn): ActionOn => (isRecordOn(on) ? { subject: on.subject, record: on.record } : on)
 
 // 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
-// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text と、
+// 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
+// 読んだら消すか removeOnRead（開いたときはいつもオン）と、
 // スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
 // 付けた伝言は、書き直している文 text（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
 // （同じページを 2 つのステージで開いていれば、カレントのステージに出す）
@@ -233,6 +245,7 @@ export type NoteStandState = { on: NoteOn } & (
       texts: Readonly<Record<string, string>>
       workroom: string
       text: string
+      removeOnRead: boolean
       landed?: string
     }
   | { note: string; text?: string }
@@ -284,7 +297,7 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
   const anchors = anchorsOf([...arg.anchors])
   if (anchors === NO_ANCHORS) return undefined
   const on = { subject: arg.record.subject, record: arg.record.id }
-  return { on, note: NEW_NOTE, anchors, texts: {}, workroom: lastRecipient(ctx), text: "" }
+  return { on, note: NEW_NOTE, anchors, texts: {}, workroom: lastRecipient(ctx), text: "", removeOnRead: true }
 }
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
@@ -316,6 +329,7 @@ export const TELL_AI = kit.defineCommand(
         texts,
         workroom: lastRecipient(ctx),
         text: "",
+        removeOnRead: true,
       }))
     },
     when: hasOpenedPage,
@@ -375,14 +389,17 @@ export function noteSendOf(
   note: Annotation | undefined,
   page: ItemPage | typeof NO_PAGE,
 ):
-  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: Anchor[]; text: string } }
+  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: Anchor[]; text: string; removeOnRead: boolean } }
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
   | null {
   if (isNewNote(stand)) {
     if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
     const anchors = newNoteAnchors(stand, page)
     if (anchors === GONE) return null
-    return { action: NOTE_ADD.id, args: { workroom: stand.workroom, anchors: [...anchors], text: stand.text } }
+    return {
+      action: NOTE_ADD.id,
+      args: { workroom: stand.workroom, anchors: [...anchors], text: stand.text, removeOnRead: stand.removeOnRead },
+    }
   }
   if (!note || stand.text === undefined || !NoteTextSchema.safeParse(stand.text).success) return null
   return stand.text === (note.props as NoteProps).text

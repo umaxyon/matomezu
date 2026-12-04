@@ -33,11 +33,16 @@ export async function chooseRecipient(page: Page, name: string) {
   await expect(recipients.getByRole("radio", { name })).toBeChecked()
 }
 
-// 物 target のスタンドで文 text を書き、「伝言」で付ける（付けるとスタンドは閉じ、道具を前の物に戻す）。to を渡せば、その名前の送り先を選んでから
-export async function writeNote(page: Page, target: Locator, text: string, to?: string) {
+// スタンド stand の「読んだら消す」のチェックボックス
+export const removeOnRead = (stand: Locator) => stand.getByRole("checkbox", { name: "読んだら消す", exact: true })
+
+// 物 target のスタンドで文 text を書き、「伝言」で付ける（付けるとスタンドは閉じ、道具を前の物に戻す）。to を渡せば、その名前の送り先を選んでから。
+// kept なら「読んだら消す」を外して付ける（AI が読んだあとも残る）
+export async function writeNote(page: Page, target: Locator, text: string, to?: string, kept = false) {
   const was = await openTell(page, target)
   if (to) await chooseRecipient(page, to)
   await noteText(tellStand(page)).fill(text)
+  if (kept) await removeOnRead(tellStand(page)).uncheck()
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(tellStand(page)).toHaveCount(0)
   await switchTool(page, was)

@@ -33,7 +33,7 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		t.Fatalf("ticket = %+v, %v", done, err)
 	}
 	changed := watchEvents(hub, "changed")
-	add := `{"workroom":"` + room + `","anchors":["t1"],"text":"見て"}`
+	add := `{"workroom":"` + room + `","anchors":["t1"],"text":"見て","removeOnRead":false}`
 	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/base:note-add", add, &engine.On{Record: "t1", Subject: "@matomezu/taskboard:ticket"}, "n1"),
 	}, Client: c.id, Seq: 3})

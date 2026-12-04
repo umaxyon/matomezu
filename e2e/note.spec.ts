@@ -3,7 +3,16 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
-import { chooseRecipient, noteStand, noteText, openTell, pointOut, tellStand, writeNote } from "./helpers/note"
+import {
+  chooseRecipient,
+  noteStand,
+  noteText,
+  openTell,
+  pointOut,
+  removeOnRead,
+  tellStand,
+  writeNote,
+} from "./helpers/note"
 import { addBox, items, settled } from "./helpers/paper"
 import { backToBook, openSettings, settingsDialog } from "./helpers/settings"
 import { splitWith } from "./helpers/split"
@@ -56,6 +65,61 @@ test("箱の右クリックの「AIに伝える」で箱のそばにスタンド
   await expect(notesShown(page)).toHaveCount(0)
 })
 
+test("「読んだら消す」は開くとオンで、文が空の間は押せない。付けた伝言のスタンドで外し・付け直せ、オンの伝言は AI が読むと消える", async ({
+  page,
+}) => {
+  await page.clock.install()
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await page.bringToFront()
+  await expect
+    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
+    .toHaveProperty("stage")
+  const {
+    entry: { id: book },
+    page: shown,
+  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+    entry: { id: string }
+    page: string
+  }
+  const stored = async () =>
+    (
+      (await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json()).annotations as {
+        id: string
+        props: { removeOnRead: boolean }
+      }[]
+    )[0]
+  await addBox(page, 200, 150, "一")
+  const box = items(page).filter({ hasText: "一" })
+  const was = await openTell(page, box)
+  const check = removeOnRead(tellStand(page))
+  await expect(check).toBeChecked()
+  await expect(check).toBeDisabled()
+  await noteText(tellStand(page)).fill("読んだら消して")
+  await expect(check).toBeEnabled()
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await switchTool(page, was)
+  expect((await stored())?.props.removeOnRead).toBe(true)
+  // 付けた伝言のスタンドで外すと、すぐ変わる。付け直せる
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await bubble.click()
+  const editing = removeOnRead(noteStand(page))
+  await expect(editing).toBeChecked()
+  await editing.uncheck()
+  await expect.poll(async () => (await stored())?.props.removeOnRead).toBe(false)
+  await editing.check()
+  await expect.poll(async () => (await stored())?.props.removeOnRead).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect(noteStand(page)).toHaveCount(0)
+  // AI が読むと既読の知らせが出て、期限を見直すと消える
+  const note = (await stored())!.id
+  await aiPerform(page, { action: "@matomezu/base:note-read", args: { note }, on: { page: shown } }, ai)
+  await expect(page.getByRole("status").filter({ hasText: "AIが伝言を読みました" })).toBeVisible()
+  await page.clock.runFor(61_000)
+  await expect(notesShown(page)).toHaveCount(0)
+})
+
 test("スタンドの文のテキストFormで Ctrl+Enter（Mac は Cmd+Enter）を押すと、書いていれば付け、付けた伝言は文を変えていれば再送する", async ({
   page,
 }) => {
@@ -93,7 +157,7 @@ test("送り先の並びは参加中の AI のワークルームの名前で、�
   await expect(recipients).toContainText("東の部屋")
   await expect(recipients).toContainText("西の部屋")
   await page.keyboard.press("Escape")
-  await writeNote(page, box, "西へ", "西の部屋")
+  await writeNote(page, box, "西へ", "西の部屋", true)
   const view = (await (await page.request.get("/api/ai/view", { headers: west })).json()) as {
     entry: { id: string }
     page: string
@@ -446,7 +510,7 @@ test("読まれていない伝言は、箱の上の辺が画面の外に出る�
     page: string
   }
   await addBox(page, 200, 150, "一")
-  await writeNote(page, items(page).filter({ hasText: "一" }), "読んで")
+  await writeNote(page, items(page).filter({ hasText: "一" }), "読んで", undefined, true)
   const bubble = page.getByRole("button", { name: "伝言を開く" })
   await expect(bubble).toHaveText("読んで")
   const stage = (await page.locator("[data-stage]").boundingBox())!
@@ -502,7 +566,7 @@ test("リストの行に付けた AI が読んだ伝言も、リストが画面�
   }
   const list = await addList(page, "行のリスト")
   await addRow(page, list, "行 1")
-  await writeNote(page, list.getByRole("listitem").first(), "読んで")
+  await writeNote(page, list.getByRole("listitem").first(), "読んで", undefined, true)
   const note = (
     (await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json()).annotations as { id: string }[]
   )[0]!.id
@@ -527,7 +591,7 @@ test("リストの行に付けた AI が読んだ伝言も、リストが画面�
 })
 
 async function foldNote(page: Page, target: ReturnType<typeof items>, text: string) {
-  await writeNote(page, target, text)
+  await writeNote(page, target, text, undefined, true)
   await page.getByRole("button", { name: "伝言を開く" }).filter({ hasText: text }).click()
   await noteStand(page).getByRole("button", { name: "隠す" }).click()
   await page.keyboard.press("Escape")
@@ -564,12 +628,12 @@ test("物の角に 2 つ以上あれば、先頭の 2 つを重ねた絵にま�
       await aiPerform(page, { action: "@matomezu/base:note-read", args: { note: n.id }, on: { page: shown } }, ai)
   }
   // 1 つだけなら、まとめずにその絵（既読のチェック）
-  await writeNote(page, two, "古い")
+  await writeNote(page, two, "古い", undefined, true)
   await readAll()
   await expect(page.locator("[data-read]")).toHaveCount(1)
   await expect(page.locator("[data-corner-count]")).toHaveCount(0)
   // 既読の伝言をもう 1 つと、たたんだ未読の伝言を足すと 3 つ
-  await writeNote(page, two, "新しい")
+  await writeNote(page, two, "新しい", undefined, true)
   await readAll()
   await foldNote(page, two, "たたむ")
   const stack = page.getByRole("button", { name: "角の 3 件を見る" })
@@ -694,7 +758,7 @@ test("設定画面のパーツポジションで、コーナーステータス�
   }
   await addBox(page, 200, 200, "並")
   const box = items(page).filter({ hasText: "並" })
-  await writeNote(page, box, "読む")
+  await writeNote(page, box, "読む", undefined, true)
   const notes = (await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json()).annotations as {
     id: string
   }[]
