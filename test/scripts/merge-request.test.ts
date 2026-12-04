@@ -3,8 +3,16 @@ import { execFileSync, spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { git, HISTORY, queueDir, queuedRequests, type Request, requestsDir } from "../../scripts/merge-queue"
-import { CASES, casesStep, enterDirect, nextStep, refusal, type Situation } from "../../scripts/merge-request"
+import { git, HISTORY, queueDir, queuedRequests, type Request, requestsDir, resultOf } from "../../scripts/merge-queue"
+import {
+  CASES,
+  casesStep,
+  enterDirect,
+  nextStep,
+  refusal,
+  type Situation,
+  spawnDetached,
+} from "../../scripts/merge-request"
 
 // main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
 const noFlock = !Bun.which("flock")
@@ -48,7 +56,7 @@ test("並んでいる印を読み、プロセスの無い印（その結果と�
   writeFileSync(join(dir, "1.result"), "{}")
   writeFileSync(join(dir, "2.result"), "{}")
   writeFileSync(join(dir, "2.log"), "")
-  expect(queuedRequests(common, pid => pid === 1).map(r => r.pid)).toEqual([1])
+  expect(queuedRequests(common, r => r.pid === 1).map(r => r.pid)).toEqual([1])
   expect(existsSync(join(dir, "2.json"))).toBe(false)
   expect(existsSync(join(dir, "3.json"))).toBe(false)
   expect(existsSync(join(dir, "1.log"))).toBe(true)
@@ -73,6 +81,49 @@ test("既定の生死の確かめは、コマンドに merge-request.ts を含�
   } finally {
     child.kill()
   }
+})
+
+test("既定の生死の確かめは、merge-request.ts が止められても、起こしたキューがその頼みの結果のファイルで流れている間は印を残し、両方無ければ消す", async () => {
+  const common = mkdtempSync(join(tmpdir(), "merge-request-"))
+  dirs.push(common)
+  const dir = requestsDir(common)
+  mkdirSync(dir, { recursive: true })
+  // 頼み 1 の結果のファイルで流れるキュー
+  const queue = spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)", "--result", resultOf(common, 1)], {
+    stdio: "ignore",
+  })
+  try {
+    await new Promise(res => queue.once("spawn", res))
+    const queuePid = queue.pid ?? 0
+    // 頼み 2 の印が同じプロセスを指しても（pid の使い回し）、頼み 2 の結果のファイルでないので並んでいると見ない
+    writeFileSync(join(dir, "1.json"), JSON.stringify(req({ pid: 1, queuePid })))
+    writeFileSync(join(dir, "2.json"), JSON.stringify(req({ pid: 2, queuePid })))
+    writeFileSync(join(dir, "1.log"), "")
+    expect(queuedRequests(common).map(r => r.pid)).toEqual([1])
+    expect(existsSync(join(dir, "1.log"))).toBe(true)
+    expect(existsSync(join(dir, "2.json"))).toBe(false)
+  } finally {
+    queue.kill()
+  }
+  await new Promise(res => queue.once("exit", res))
+  expect(queuedRequests(common)).toEqual([])
+  expect(existsSync(join(dir, "1.json"))).toBe(false)
+  expect(existsSync(join(dir, "1.log"))).toBe(false)
+})
+
+test("spawnDetached は、すぐ終わる sh の起こした孫として流し、孫の pid を返して出力をログに書く", async () => {
+  const d = mkdtempSync(join(tmpdir(), "merge-request-"))
+  dirs.push(d)
+  const log = join(d, "out.log")
+  const pid = await spawnDetached(process.execPath, ["-e", "console.log('queue', process.ppid)"], d, log)
+  expect(pid).toBeGreaterThan(0)
+  expect(pid).not.toBe(process.pid)
+  // 孫が書き終えるのを待つ（/proc の無い macOS でも）
+  for (let i = 0; i < 100 && !readFileSync(log, "utf8").includes("queue"); i++) await Bun.sleep(20)
+  const [said, ppid] = readFileSync(log, "utf8").trim().split(" ")
+  expect(said).toBe("queue")
+  // このテストのプロセスの子でない
+  expect(Number(ppid)).not.toBe(process.pid)
 })
 
 test("外された物には、重ねた main を添えて次にする事を返し、入った物には返さない", () => {

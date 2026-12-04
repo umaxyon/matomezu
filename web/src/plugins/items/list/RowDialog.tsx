@@ -4,8 +4,15 @@
 // 編集だけに「行を削除」があり、押すと確かめずに行を消して閉じる（row-remove）
 
 import { useCallback, useEffect, useId, useState } from "react"
-import { type MessageKey, NO_DIALOG_PREVIEW, NO_ITEM, NO_OUTERMOST } from "../../../plugin-api"
-import { type DialogProps, useActions, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
+import { type MessageKey, NO_DIALOG_PREVIEW, NO_ITEM, NO_OUTERMOST, type UnfinishedOn } from "../../../plugin-api"
+import {
+  type DialogProps,
+  useActions,
+  useHoldUnfinished,
+  useItem,
+  useMessages,
+  usePerform,
+} from "../../../plugin-api/ui"
 import {
   ActionButton,
   BodyField,
@@ -36,6 +43,7 @@ export function AddRowDialog({ args, onClose }: DialogProps<{ page: string; list
       title={kit.message("Add row")}
       submit={kit.message("Add")}
       start={EMPTY}
+      body={{ on: { page: args.page }, form: `${args.list}:new-row:body` }}
       ready={outermost !== NO_OUTERMOST}
       onSubmit={add}
       onClose={onClose}
@@ -77,6 +85,7 @@ export function EditRowDialog({ args, onClose }: DialogProps<{ page: string; lis
   return (
     <RowDialog
       title={kit.message("Edit row")}
+      body={{ on: { page: args.page }, form: `${args.list}:${args.row}:body` }}
       submit={kit.message("OK")}
       start={start}
       ready
@@ -92,6 +101,7 @@ function RowDialog({
   title,
   submit,
   start,
+  body,
   ready,
   onSubmit,
   onPreview,
@@ -101,6 +111,7 @@ function RowDialog({
   title: MessageKey
   submit: MessageKey
   start: Text
+  body: { on: UnfinishedOn; form: string } // 本文を書きかけ置き場に預ける所（窓を読み直したあと、同じダイアログを開くと戻る）
   ready: boolean
   onSubmit: (props: Text) => void
   onPreview?: (text: Text | null) => void // 書き換えた（元の値に戻せば null。無ければ見せない）
@@ -116,6 +127,7 @@ function RowDialog({
     captionAlign: start.captionAlign,
     bodyAlign: start.bodyAlign,
   }) // 編集では start に行のチェックも入っているので、文字の項目だけを取る
+  useHoldUnfinished(kit, body, start.body ?? "", text.body ?? "", restored => setText(t => ({ ...t, body: restored })))
   const changed =
     text.caption !== start.caption ||
     text.body !== start.body ||

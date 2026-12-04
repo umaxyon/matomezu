@@ -409,7 +409,7 @@ test("付けた伝言をスタンドで開いて文を直している間は、AI
   })
   const box = await placeBox(perform, added.result.page as string, 100, "一")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
-  await writeNote(page, page.locator(`[data-item="${box}"]`), "見てほしい")
+  await writeNote(page, page.locator(`[data-item="${box}"]`), "見てほしい", undefined, true)
   const note = async () =>
     (
       (await (await page.request.get(`/api/ai/books/${result.book}`, { headers: ai })).json()).annotations as {

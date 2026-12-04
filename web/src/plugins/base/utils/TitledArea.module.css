@@ -17,6 +17,9 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 16px;
+  /* 帯の題は読むだけの見出しなので、ドラッグで選ばせない */
+  -webkit-user-select: none;
+  user-select: none;
 }
 /* center を置くとき: 左右を同じ幅に分け、center が帯の中ほどに来る（左が長いと右へ寄る） */
 .side {

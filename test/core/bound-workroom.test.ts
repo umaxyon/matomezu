@@ -127,7 +127,7 @@ describe("起こす物（newlyAwaiting）は、送り先を持ち、前の並び
     id: "n",
     annotation: "@matomezu/base:note",
     anchors: ["x"],
-    props: { workroom: "w", text: "x", bubble: true, addedAt: "t", ...props },
+    props: { workroom: "w", text: "x", bubble: true, addedAt: "t", removeOnRead: false, ...props },
   })
   const mark: Annotation = {
     id: "m",

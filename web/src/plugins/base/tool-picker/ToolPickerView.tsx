@@ -170,7 +170,7 @@ function PickerScope({ children }: { children: ReactNode }) {
   return opened === undefined ? children : <ActsOnScope at={opened}>{children}</ActsOnScope>
 }
 
-// 開いている道具のアイコン。出す所は開いたときの値（無ければ最後のポインタの位置。ステージの外なら真ん中。ステージを並べないスクリーンなら窓の真ん中）
+// 開いている道具のアイコン。出す所は開いたときの値（無ければ最後のポインタの位置。ステージの外なら真ん中。ステージを並べないスクリーンなら最後のポインタの位置で、無ければ窓の真ん中）
 function Picker({ last }: { last: { current: Point | null } }) {
   const t = useMessages(kit)
   const asked = useMatomezuState(s => s.picker?.at ?? null)
@@ -208,7 +208,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
       const inside = r && p && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
       at = inside ? p : r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }
     }
-    if (!at) at = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+    if (!at) at = last.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     const card = opened && paperOf(opened) !== NO_PAPER ? MAP_CARD : NO_MAP
     return { at, layout: pickerSlots(at, picks.length, card, { w: window.innerWidth, h: window.innerHeight }) }
   }, [place])

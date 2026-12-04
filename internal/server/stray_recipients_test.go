@@ -19,7 +19,7 @@ func TestStartingDropsAnnotationsSentToNoWorkroom(t *testing.T) {
 	putBook(t, store, boxed)
 	putRoom(t, store, "r1")
 	note := func(id, room string) string {
-		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
+		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false}}`
 	}
 	gone := `{"id":"m1","annotation":"@matomezu/base:mark","anchors":["a"],"props":{"workroom":"gone","addedAt":"2026-11-02T00:00:00.000Z"}}`
 	list := `[` + note("c1", "r1") + `,` + note("c2", "gone") + `,` + gone + `,{"id":"s1","annotation":"@ex/notes:sticky","anchors":["a"],"props":{}}]`
