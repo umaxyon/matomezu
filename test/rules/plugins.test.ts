@@ -50,7 +50,7 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
   expect(bad).toEqual([])
 })
 
-// プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui.tsx（plugins の「プラグインの中の形」）
+// プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui（plugins の「プラグインの中の形」）
 test("プラグインが機能台帳に足す定義（kit.define…）は、見た目でないファイルにだけ書く", () => {
   const offenders = sources
     .filter(f => crateOf(f.rel) === "plugins" && (f.rel.endsWith(".tsx") || f.rel.endsWith("/ui.ts")))
@@ -67,7 +67,7 @@ test("プラグインの文言の表（defineMessages）は、messages.ts にだ
   expect(offenders).toEqual([])
 })
 
-test("見た目を結ぶ（definePluginUi）のは、プラグインの ui.tsx だけ", () => {
+test("見た目を結ぶ（definePluginUi）のは、プラグインの ui だけ", () => {
   const offenders = sources
     .filter(f => crateOf(f.rel) === "plugins" && !/\/ui\.tsx?$/.test(f.rel))
     .filter(f => /\bdefinePluginUi\(/.test(f.text))
@@ -88,7 +88,7 @@ test("base の utils は、base の utils の外のファイルを読まない",
   expect(offenders).toEqual([])
 })
 
-// プラグインの index.ts・ui.tsx（ui.ts）・messages.ts は、機能のフォルダの同じ役割のファイル（ui は、見た目を結ぶ定義の index も）だけを読み、フォルダの奥のファイルを直に読まない。
+// プラグインの index.ts・ui・messages.ts は、機能のフォルダの同じ役割のファイル（ui は、見た目を結ぶ定義の index も）だけを読み、フォルダの奥のファイルを直に読まない。
 // フォルダの中は、そのフォルダが組み直してよい。base の utils は機能のフォルダでないので除く（plugins の「プラグインの中の形」）
 const ENTRY_READS: Record<string, readonly string[]> = {
   "index.ts": ["index"],

@@ -2,7 +2,7 @@
 import { textAssistCommand } from "../base"
 import { kit } from "./kit"
 
-// 入力補助パネルのウィジェットの id（ui.tsx の defineTextAssist と同じ）
+// 入力補助パネルのウィジェットの id（ui の defineTextAssist と同じ）
 export const PANEL = kit.name("panel")
 
 export const PANEL_OPEN = kit.defineScreenCommand({

@@ -1,4 +1,4 @@
-// コントロールセンターが開くスロットの名前（control-center の ui.tsx で、core/catalog.ts の SlotTable に書き足す）。
+// コントロールセンターが開くスロットの名前（control-center の ui で、core/catalog.ts の SlotTable に書き足す）。
 // ほかのプラグインは、ここを読まず id で選ぶ
 import { kit } from "./kit"
 
@@ -21,7 +21,7 @@ export const CONTENT_AREAS = kit.name("content-areas")
 export const PROJECTS_AREA = kit.name("projects-area")
 export const LIBRARY_AREA = kit.name("library-area")
 export const MAILBOX_AREA = kit.name("mailbox-area")
-// スロット content-areas に置くウィジェットの定義に書き足すフィールドの名前（WidgetExtras。中身は ui.tsx の ContentAreaTile）
+// スロット content-areas に置くウィジェットの定義に書き足すフィールドの名前（WidgetExtras。中身は ui の ContentAreaTile）
 export const CONTENT_AREA_TILE = kit.name("content-area-tile")
 // フッタフレームの中身のウィジェットを置くスロット。コンテンツエリアに出している画面の定義の footer が名指す 1 つを描く。何も受け取らない
 export const FOOTER_FRAMES = kit.name("footer-frames")
