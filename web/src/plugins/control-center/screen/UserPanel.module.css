@@ -42,15 +42,34 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+/* あなたの枠と、その横の道具の切り替え（高さはあなたの枠に揃う） */
+.meRow {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
 .me {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
   padding: 6px 8px;
   border: 1px solid var(--skin-border);
   border-radius: 8px;
   background: var(--skin-surface-raised);
+}
+.tools {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface-raised);
+}
+/* 道具を使わない間は切り替えを描かないので、空の枠も出さない */
+.tools:empty {
+  display: none;
 }
 .meName {
   font-size: 14px;
