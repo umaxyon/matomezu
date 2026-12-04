@@ -35,8 +35,9 @@ function markdownStore(texts: readonly string[]) {
   return { store, book, pages, search, setQuery }
 }
 
-test("探せないブック（図面）では検索のコマンドを出さず、マークダウンでは出す", () => {
+test("探せるページの無いブック（ページが無い）では検索のコマンドを出さず、マークダウンでは出す", () => {
   const plain = newStore()
+  createBookIn(plain, "s1", { into: HOME_ID, title: "空" })
   expect(isShown(plain, plain.state.getState(), "s1", "@matomezu/base:search-open")).toBe(false)
   const { store } = markdownStore(["a"])
   expect(isShown(store, store.state.getState(), "s1", "@matomezu/base:search-open")).toBe(true)

@@ -593,7 +593,7 @@ export {
   wholeScrapOf,
 } from "./scrap"
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
-export { innerOfPiece, ownedPiece, ownerOfPiece } from "./search"
+export { type ItemSearchDef, innerOfPiece, itemsSearch, ownedPiece, ownerOfPiece, type PropsChange } from "./search"
 export { NO_AVATAR } from "./settings"
 export type { Font, Weight } from "./text"
 export {

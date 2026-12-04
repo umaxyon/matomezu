@@ -11,7 +11,7 @@ import { MARKDOWN_TOKENS } from "./tokens"
 
 // マークダウンのプレゼンテーション: ステージに紙を置かない
 // 印刷区画の数と切り方は、描いて測ってから決める（プレゼンテーションのビューの printMeasure。view/MarkdownPrint.tsx）
-// 原文を探せる（base の検索）: 探すのはページの原文（切れ端はフィールド text の 1 つ）で、置き換えは base の page-update に、変わった所だけの find・replace で送る
+// 原文を探せる（base の検索）: 探すのはページの原文（検索単位はフィールド text の 1 つ）で、置き換えは base の page-update に、変わった所だけの find・replace で送る
 // （ほかの変更と重ならない。原文が空なら丸ごと）
 export const MARKDOWN_PRESENTATION = kit.definePresentation({
   id: "markdown",

@@ -9,7 +9,7 @@
 // 置くときは追加のダイアログ（list-add）、設定は編集のダイアログ（list-edit）。行は行の追加（row-add）・編集（row-edit）のダイアログで中身を決める
 import { z } from "zod"
 import type { ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
-import { AlignSchema, ColorSchema, captionBodyLabel, captionBodyText, plainText, textProps } from "../../base"
+import { AlignSchema, ColorSchema, captionBodyLabel, textProps } from "../../base"
 import { kit } from "./kit"
 import { LIST_MIN, LIST_SIZE, listCaptionWidth, MAX_ROW_LINES, placedListWidth } from "./size"
 
@@ -73,11 +73,21 @@ export const LIST = kit.defineShape({
     const row = list.children?.find(r => r.id === id)
     return row ? captionBodyLabel(row.props) : list.props.caption
   },
-  // リストの文字は、キャプションと、行ごとのキャプションと本文（base の textOf）
-  textOf: list =>
-    [plainText(list.props.caption), ...(list.children ?? []).map(r => captionBodyText(r.props))]
-      .filter(t => t !== "")
-      .join("\n"),
+  // リストの文字は、キャプションと、行ごとのキャプションと本文（base の検索。base の textOf もこれから作る）。キャプションは置いた並びの項目を替えるアクションで、行は row-update で替える
+  search: {
+    piecesOf: list => [
+      { piece: "caption", text: list.props.caption, marks: "rich" as const },
+      ...(list.children ?? []).flatMap(r => [
+        { piece: `${r.id}/caption`, text: r.props.caption, marks: "rich" as const },
+        { piece: `${r.id}/body`, text: r.props.body, marks: "rich" as const },
+      ]),
+    ],
+    replaceIn: (list, { piece, after }, propsChange) => {
+      if (piece === "caption") return propsChange(list.id, { caption: after })
+      const [row, field] = piece.split("/")
+      return { action: kit.name("row-update"), args: { list: list.id, row, props: { [field as string]: after } } }
+    },
+  },
   "@matomezu/paper:settle": settleChecks,
   dialogs: { add: LIST_ADD_DIALOG.id, edit: LIST_EDIT_DIALOG.id },
   props: z
