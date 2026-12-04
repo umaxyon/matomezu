@@ -15,7 +15,6 @@ export const DATA_MESSAGES = defineMessages({
   Number: { en: "Number", ja: "数" },
   Text: { en: "Text", ja: "文字" },
   "Column {n}": { en: "Column {n}", ja: "列 {n}" },
-  "Not a number": { en: "Not a number", ja: "数ではありません" },
   "Some cells are not numbers": { en: "Some cells are not numbers", ja: "数でないセルがあります" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
   Table: { en: "Table", ja: "表" },
@@ -70,7 +69,6 @@ export const DATA_MESSAGES = defineMessages({
   "Edit cell": { en: "Edit cell", ja: "セルを書き換える" },
   "Clear cell": { en: "Clear cell", ja: "セルを空にする" },
   "Cancel cell": { en: "Cancel cell", ja: "セルの書き換えをやめる" },
-  "Confirm dialog": { en: "Confirm dialog", ja: "ダイアログを決める" },
   "Add row above": { en: "Add row above", ja: "上に行を足す" },
   "Add row below": { en: "Add row below", ja: "下に行を足す" },
   "Right-click: data row": { en: "Right-click: data row", ja: "右クリック: データの行" },
@@ -81,6 +79,4 @@ export const DATA_MESSAGES = defineMessages({
   "Discard changes and close?": { en: "Discard changes and close?", ja: "書き換えを捨てて閉じますか？" },
   Discard: { en: "Discard", ja: "捨てる" },
   Keep: { en: "Keep editing", ja: "続ける" },
-  "Row {n}": { en: "Row {n}", ja: "行 {n}" },
-  Empty: { en: "Empty", ja: "空です" },
 })

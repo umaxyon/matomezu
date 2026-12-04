@@ -18,8 +18,17 @@ import {
 import { useContextMenu, useMessages } from "../../../plugin-api/ui"
 import { OneLineText, TextField } from "../../base/ui"
 import styles from "./DataDialog.module.css"
-import { cellOk, type DraftColumn, parseTsv, pasteCells, togglePicked } from "./draft"
-import { DATA_GRID_KEY_SCOPE, DATA_ROW_CONTEXT, enterCell, type GridState, selectCell, typed } from "./grid"
+import { cellOk, type DraftColumn, parseTsv, pasteCells } from "./draft"
+import {
+  DATA_GRID_KEY_SCOPE,
+  DATA_ROW_CONTEXT,
+  edited,
+  enterCell,
+  type GridState,
+  selectCell,
+  typed,
+  withPicked,
+} from "./grid"
 import { kit } from "./kit"
 import { MAX_CELL_CHARS } from "./table"
 
@@ -40,8 +49,7 @@ export function DataGrid({
   latest.current = grid
   const pick = useCallback(
     (i: number) => {
-      const g = latest.current
-      set({ ...g, axes: togglePicked(g.axes, i), changed: true })
+      set(withPicked(latest.current, i))
     },
     [set],
   )
@@ -64,7 +72,7 @@ export function DataGrid({
   // F2・ダブルクリックで入ったら、書く所を末尾に
   useEffect(() => {
     const el = input.current
-    if (el && entered === "f2") el.setSelectionRange(el.value.length, el.value.length)
+    if (el && entered === "edit") el.setSelectionRange(el.value.length, el.value.length)
   }, [entered])
   if (draft.columns.length === 0) return <div className={styles.grid} />
   // セルか行番号を押したら、そのセル（行番号なら行の今の列）を選んで入力Form に焦点を当てる
@@ -81,7 +89,7 @@ export function DataGrid({
     if (entered !== "none") return
     e.preventDefault()
     const done = pasteCells(draft, cell, parseTsv(e.clipboardData.getData("text/plain")))
-    if (done.rows > 0) set({ ...grid, draft: done.draft, changed: true })
+    if (done.rows > 0) set(edited(grid, { draft: done.draft }))
   }
   return (
     <div className={styles.grid} onPointerDown={press}>

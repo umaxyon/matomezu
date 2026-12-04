@@ -8,15 +8,7 @@ import { paperSize } from "../../../../web/src/plugins/base"
 import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
 import { toolboxOf } from "../../../../web/src/plugins/base/toolbox/toolbox"
 import { DATA, DATA_MIN, DATA_SIZE } from "../../../../web/src/plugins/items/data/data"
-import {
-  addColumn,
-  addRow,
-  draftArgs,
-  removeColumn,
-  retypeColumn,
-  setCell,
-  toDraft,
-} from "../../../../web/src/plugins/items/data/draft"
+import { addRow, type Draft, draftArgs, setCell } from "../../../../web/src/plugins/items/data/draft"
 import { ROW_HEIGHT, TABLE_LOOK, tableSize } from "../../../../web/src/plugins/items/data/size"
 import type { Table } from "../../../../web/src/plugins/items/data/table"
 import { CORE_CATALOG, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
@@ -245,12 +237,15 @@ test("編集のダイアログの確定（表と見た目と軸の data-set 1 �
   expect(at(store, "n1")).toEqual(before)
 })
 
-test("下書き: 足した数の列のセルは 0、数でない文字のセルがあれば確定できず、文字の列を数の列にできるのはどのセルも数のときだけ", () => {
-  let d = toDraft(undefined)
-  d = addColumn(d, "月")
-  d = retypeColumn(d, 0, "text")!
+test("下書き: 足した行の数の列のセルは 0、数でない文字のセルがあれば確定できない", () => {
+  let d: Draft = {
+    columns: [
+      { name: "月", type: "text" },
+      { name: "売上", type: "number" },
+    ],
+    rows: [],
+  }
   d = addRow(d)
-  d = addColumn(d, "売上")
   expect(d.rows[0]!.cells).toEqual(["", "0"])
   expect(draftArgs(d)).toEqual({
     columns: [
@@ -263,9 +258,6 @@ test("下書き: 足した数の列のセルは 0、数でない文字のセル�
   expect(draftArgs(d)).toBeNull()
   d = setCell(d, 0, 1, " 12.5 ")
   expect(draftArgs(d)!.rows[0]!.cells).toEqual(["", 12.5])
-  expect(retypeColumn(d, 0, "number")).toBeNull() // 空の文字は数でない
-  expect(retypeColumn(setCell(d, 0, 0, "3"), 0, "number")).not.toBeNull()
-  expect(removeColumn(removeColumn(d, 1), 0)).toEqual({ columns: [], rows: [] })
 })
 
 test("データの文字は、キャプションと本文と、列の名前の行と行ごとのセルをタブで区切った表", () => {

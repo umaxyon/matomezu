@@ -5,8 +5,8 @@ import { type PointerEvent, useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { ModalForm, Problem, TextField } from "../../base/ui"
 import styles from "./DataDialog.module.css"
-import { applyColumns, type ColumnPlan, insertRow } from "./draft"
-import { type GridState, selectCell } from "./grid"
+import { applyColumns, type ColumnPlan } from "./draft"
+import { type GridState, withColumns } from "./grid"
 import { kit } from "./kit"
 import { type ColumnType, MAX_COLUMNS } from "./table"
 
@@ -48,9 +48,7 @@ export function ColumnsModal({
       setBad(plan[done]?.key ?? null)
       return
     }
-    // 列があれば、行を 1 つは持つ（足した行に打てるように）
-    const draft = done.draft.columns.length > 0 && done.draft.rows.length === 0 ? insertRow(done.draft, 0) : done.draft
-    set(selectCell({ ...grid, draft, axes: done.axes, changed: true }, grid.cell.row, grid.cell.col))
+    set(withColumns(grid, done))
     onClose()
   }
   // つまみを押して上下に動かすと、動いた行の数だけ列を動かす

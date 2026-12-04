@@ -23,7 +23,7 @@ import styles from "./DataDialog.module.css"
 import { DataGrid } from "./DataGrid"
 import { DATA, type DataTextDraft } from "./data"
 import { addRow, axesOk, axesProps, draftArgs, toAxesDraft, toDraft } from "./draft"
-import { DATA_GRID, type GridState, startGrid } from "./grid"
+import { DATA_GRID, edited, type GridState, startGrid } from "./grid"
 import { kit } from "./kit"
 import { TextFields } from "./TextFields"
 import { MAX_ROWS } from "./table"
@@ -100,8 +100,8 @@ function DataDialog({
   const [problem, setProblem] = useState(false) // 紙に収まらず決められなかった
   const [columnsOpen, setColumnsOpen] = useState(false)
   const { draft, axes, text } = grid
-  const change = (next: Partial<GridState>) => {
-    set({ ...grid, ...next, changed: true })
+  const change = (next: Parameters<typeof edited>[1]) => {
+    set(edited(grid, next))
     setProblem(false)
   }
   useHoldUnfinished(kit, body, startBody, text.body ?? "", restored => change({ text: { ...text, body: restored } }))
