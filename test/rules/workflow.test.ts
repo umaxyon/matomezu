@@ -239,8 +239,29 @@ describe("テストの用意の手段", () => {
       ...readdirSync(ROOT).filter(f => /^playwright.*\.ts$/.test(f)),
     ]
     expect(
-      places.filter(p => /-tags[\s"',=]+[\w,\s"']*\be2e\b/.test(readFileSync(join(ROOT, p), "utf8"))).sort(),
+      places
+        .filter(p => {
+          const text = readFileSync(join(ROOT, p), "utf8")
+          // go build の引数（-tags e2e）と、scripts/go-build.ts に渡す形（tags: ["e2e"]）
+          return /-tags[\s"',=]+[\w,\s"']*\be2e\b/.test(text) || /\btags:\s*\[[^\]]*["']e2e["']/.test(text)
+        })
+        .sort(),
     ).toEqual(["scripts/e2e-build.ts"])
+  })
+
+  // Mac の実行ファイルは、どのビルドでも署名の識別子を matomezu にする（規約「構造とクレート」の「ホストとブラウザとのやり取り」）。
+  // 付け直しは scripts/go-build.ts の中なので、本体を作る go build はそこだけに書く
+  test("go build を流すのは scripts/go-build.ts だけ", () => {
+    const places = [
+      ...filesUnder(join(ROOT, "scripts")).map(p => relative(ROOT, p)),
+      ...filesUnder(join(ROOT, "e2e")).map(p => relative(ROOT, p)),
+      ...readdirSync(ROOT).filter(f => /^playwright.*\.ts$/.test(f)),
+    ].filter(p => /\.(ts|js|mjs)$/.test(p))
+    // コマンドの引数の並び（"go", "build" や "go", ["build"）
+    const spawned = places.filter(p => /["']go["']\s*,\s*\[?\s*["']build["']/.test(readFileSync(join(ROOT, p), "utf8")))
+    expect(spawned.sort()).toEqual(["scripts/go-build.ts"])
+    const scripts: Record<string, string> = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts ?? {}
+    expect(Object.entries(scripts).filter(([, cmd]) => /\bgo\s+build\b/.test(cmd))).toEqual([])
   })
 
   test("e2e のファイルと、同じクレートの Go のテストのファイルの両方にある関数は、同じ中身にする（go test はタグを付けずに流す）", () => {

@@ -485,3 +485,53 @@ test("参加者リストの封筒の吹き出しの［開く］でクエスチ�
   const sent = (await mailbox(page)).find(m => m.brief === "封筒の相談")
   expect(sent).toMatchObject({ seenAt: expect.any(String), visitedAt: expect.any(String) })
 })
+
+test("プロジェクトの一覧を開いたまま、コントロールセンターから開いたブックでしおりを押すと、上の行のブックの横に一覧が透けて出ない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" })
+  const project = (made.result as { project: string }).project
+  const head = page.locator("[aria-expanded]", { hasText: "プロジェクト" }).first()
+  await head.click()
+  await expect(head).toHaveAttribute("aria-expanded", "true")
+  const row = page.locator(`[data-project="${project}"]`)
+  await expect(row).toBeVisible()
+  const { headers: ai } = await joinInNewWorkroom(page, { name: "問う部屋", bird: "inko" })
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "透けの相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
+    },
+    ai,
+  )
+  const { book, binder } = asked.result as { book: string; binder: string }
+  await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  await page.getByRole("listitem").filter({ hasText: "問う部屋" }).locator("[data-mail-notice]").click()
+  await page.getByRole("dialog", { name: "答えを待つ郵便" }).getByRole("button", { name: "開く", exact: true }).click()
+  await expect(page.getByText("一覧の列はどちらに？")).toBeVisible()
+  await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "あとの知らせ" } }, ai)
+  await page.getByRole("button", { name: "あとの知らせ", exact: true }).click()
+  await expect(letter(page)).toContainText("あとの知らせ")
+  // 一覧の行のチェックの在った所は無地（隠したコントロールセンターの中の物は、透けて出ない。操作は受けないので、点に当たる物でなく描かれた色で確かめる）
+  const box = await row.getByRole("checkbox").boundingBox()
+  expect(box).not.toBeNull()
+  const shot = (await page.screenshot({ clip: box! })).toString("base64")
+  const colors = await page.evaluate(async png => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext("2d")!
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    const seen = new Set<number>()
+    for (let i = 0; i < data.length; i += 4) seen.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!)
+    return seen.size
+  }, shot)
+  expect(colors).toBe(1)
+})

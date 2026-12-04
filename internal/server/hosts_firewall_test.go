@@ -304,3 +304,48 @@ func TestNothingGoesToPairedHostsWhileNotConnecting(t *testing.T) {
 		t.Fatal("goes to the paired host while not connecting")
 	}
 }
+
+// Mac のファイアウォールは、許可を待たずに開き、止めていると読めた間だけ様子に載せる。読むのは、LAN で待つ物が要るようになったときと、画面がネットワークを開いたとき（CheckPeers）だけ。つなぐが切なら載せない
+func TestTheHostEntranceShowsWhenTheMacFirewallBlocks(t *testing.T) {
+	t.Parallel()
+	crossesHosts(t)
+	h := emptyHub(t)
+	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	state, reads := firewall.MacBlocked, 0
+	read := func() firewall.MacState {
+		mu.Lock()
+		defer mu.Unlock()
+		reads++
+		return state
+	}
+	h.SetBuild(Build{Version: "dev"})
+	h.SetHostEntrance(HostConfig{Identity: id, OSHostName: "mac", Loopback: true, MacFirewall: read})
+	cleanup(t, h.CloseHostEntrance)
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
+	if s := waitHost(t, h, func(s HostStatus) bool { return s.Open }); s.MacFirewall != firewall.MacBlocked || s.Firewall != "" {
+		t.Fatalf("blocked = %+v", s)
+	}
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u","@matomezu/network:host-name":"x"}`)
+	waitHost(t, h, func(s HostStatus) bool { return s.Name == "x" })
+	mu.Lock()
+	if reads != 1 {
+		t.Fatalf("%d reads before the screen opens the network", reads)
+	}
+	state = ""
+	mu.Unlock()
+	h.CheckPeers()
+	waitHost(t, h, func(s HostStatus) bool { return s.MacFirewall == "" && s.Open })
+	mu.Lock()
+	state = firewall.MacBlockAll
+	mu.Unlock()
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":false}`)
+	waitHost(t, h, func(s HostStatus) bool { return !s.Open })
+	setHostSettings(t, h, `{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"u"}`)
+	if s := waitHost(t, h, func(s HostStatus) bool { return s.MacFirewall != "" }); s.MacFirewall != firewall.MacBlockAll {
+		t.Fatalf("read again after turning on = %+v", s)
+	}
+}

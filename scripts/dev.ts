@@ -7,6 +7,7 @@
 // 画面のビルドのスクリプトが変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
 import { renameSync, rmSync } from "node:fs"
 import { followFor, printsOf, sameBytes } from "./dev-follow"
+import { goBuild as goBuildWith } from "./go-build"
 import { webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
@@ -17,8 +18,7 @@ const inherit = { stdout: "inherit", stderr: "inherit" } as const
 const say = (line: string) => console.log(`[dev] ${line}`)
 
 // コミット番号を埋め込まない（埋め込むと HEAD が動くたびに中身が変わり、毎回常駐を立て直す）
-const goBuild = (out: string) =>
-  Bun.spawn(["go", "build", "-buildvcs=false", "-o", out, "./cmd/matomezu"], inherit).exited
+const goBuild = (out: string) => goBuildWith({ out, vcs: false })
 const copyFonts = async () => {
   const fonts = await Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
   return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist"], inherit).exited
