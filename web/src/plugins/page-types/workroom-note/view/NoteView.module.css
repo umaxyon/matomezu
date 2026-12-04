@@ -1,0 +1,119 @@
+/* ステージいっぱいの入れ物（中を上下にスクロールする） */
+.notes {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  cursor: default;
+}
+/* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（リリースノートと同じ） */
+.column {
+  box-sizing: border-box;
+  max-width: 880px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px 28px 32px;
+  border-inline: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+  background: var(--theme-paper);
+}
+/* 頭: 名前と、右に「字数 / 上限」 */
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+}
+.title {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.count,
+.ago {
+  color: color-mix(in srgb, var(--theme-text) 55%, transparent);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.over {
+  color: var(--skin-danger);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.empty {
+  color: color-mix(in srgb, var(--theme-text) 60%, transparent);
+}
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 行 1 つ: 文・日数・（乗ったときだけ）直す・消す */
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 4px;
+}
+.line:hover {
+  background: color-mix(in srgb, var(--theme-text) 6%, transparent);
+}
+.text {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.buttons {
+  display: flex;
+  gap: 2px;
+  visibility: hidden;
+}
+.line:hover .buttons,
+.line:focus-within .buttons {
+  visibility: visible;
+}
+.buttons button,
+.add {
+  padding: 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.buttons button:hover,
+.add:hover {
+  background: color-mix(in srgb, var(--theme-text) 10%, transparent);
+}
+.add {
+  margin-top: 10px;
+  color: var(--theme-accent);
+}
+/* 行を書くダイアログ */
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.error {
+  margin: 6px 0 0;
+  color: var(--skin-danger);
+  font-size: 0.9em;
+}
+.dialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
