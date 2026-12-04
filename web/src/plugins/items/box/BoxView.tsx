@@ -7,9 +7,10 @@
 // 一番下に足すブロックを書いている間は、箱のバーの代わりに、そのブロックのバーを出す。
 // ブロックにはアンカーを付ける（そばにスタンドを立て、伝言やマークを付けられる）。押すと並びに焦点が入り、選んだブロックを Delete・Backspace で消せる。
 // ブロックをダブルクリックするか、選んで Enter を押すと、そのブロックをその場で書く（in-place.ts。書いている間は、そのブロックの行の代わりに BlockWriter を描く）。
-// ＋文追加と、箱を置いたときは、一番下に足すブロックを書く。書き終えたら並びに焦点を戻す（続けて Enter で書ける）
+// ＋文追加と、箱を置いたときは、一番下に足すブロックを書く。書き終えたら並びに焦点を戻す（続けて Enter で書ける）。
+// 箱は、選んでいる物とその場の編集のうち自分の箱の分が変わったときだけ描き直す（ほかの箱を選んでも描き直さない）
 
-import { type CSSProperties, type PointerEvent, useEffect, useRef } from "react"
+import { type CSSProperties, memo, type PointerEvent, useEffect, useRef } from "react"
 import { findShape, type ItemProps, NO_ITEM, NO_PAGE, NO_STAGE, NO_STATE } from "../../../plugin-api"
 import {
   type ItemViewProps,
@@ -22,7 +23,15 @@ import {
   useStage,
 } from "../../../plugin-api/ui"
 import { type Block, DRAG_START, FULL_WIDTH } from "../../base"
-import { BlocksView, modPressed, NO_THEME, type RichInputHandle, useAnchorRef, useThemeVars } from "../../base/ui"
+import {
+  BlocksView,
+  modPressed,
+  NO_THEME,
+  type RichInputHandle,
+  useAnchorRef,
+  useStableHandlers,
+  useThemeVars,
+} from "../../base/ui"
 import { writingDraft } from "./actions"
 import { BlockWriter, NEW_BLOCK_ID, newBlockOf } from "./BlockWriter"
 import { BlockBar, BoxBar } from "./BoxBars"
@@ -45,32 +54,79 @@ interface Press {
   selects: boolean
 }
 
-export function BoxView({
+// 箱のビュー: 向け先のステージから、自分の箱の分だけを読んで本体に渡す
+export function BoxView(view: ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }>) {
+  const { id, content } = view
+  const at = useStage()
+  const selection = at === NO_STAGE ? NO_SELECTION : at.selection
+  const blocks = [...(content.blocks ?? []).map(b => b.id), NEW_BLOCK_ID]
+  const own = new Set([id, ...blocks])
+  const only = selection.length === 1 ? selection[0] : undefined
+  // 押せるかが選んでいる物で変わるコマンドは、ここで読み、本体には同じ受け口のまま渡す
+  const start = useCommand(BOX_WRITE_START.id)
+  const setAddLook = useCommand(BOX_SET_ADD_LOOK.id)
+  const commands = useStableHandlers<BoxCommands>({
+    startWrite: () => start.run(),
+    setAddLook: (look: Partial<BlockBarLook>) => setAddLook.run({ box: id, look }),
+  })
+  return (
+    <BoxBody
+      {...view}
+      commands={commands}
+      picked={selection.filter(s => own.has(s)).join("\n")}
+      onlyOwn={selectsBlock(selection, id, blocks, false)}
+      only={only !== undefined && own.has(only) ? only : NOT_OWN}
+      editing={at === NO_STAGE ? "none" : at.editing}
+      pans={at !== NO_STAGE && at.pans}
+    />
+  )
+}
+
+const NO_SELECTION: readonly string[] = []
+// 選んでいる 1 つが、この箱でもそのブロックでもないとき
+const NOT_OWN = ""
+
+type BoxCommands = {
+  startWrite(): void // 選んでいる 1 つのブロックを書き始める（BOX_WRITE_START）
+  setAddLook(look: Partial<BlockBarLook>): void // 足すブロックの見え方を替える（BOX_SET_ADD_LOOK）
+}
+
+interface BodyProps extends ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }> {
+  picked: string // 選んでいる物のうち、この箱とそのブロック（改行でつないだ物）
+  onlyOwn: boolean // 選んでいる物が、この箱とそのブロックだけか（何かを選んでいるとき。Mod を押さずに押せばブロックを選ぶ。select.ts の selectsBlock）
+  only: string // 1 つだけ選んでいる物が、この箱かそのブロックなら、その id（でなければ NOT_OWN）
+  editing: string // ステージのその場の編集
+  pans: boolean
+  commands: BoxCommands
+}
+
+const BoxBody = memo(function BoxBody({
   id,
   props,
   content,
   size,
   hasChildren,
-}: ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }>) {
+  picked,
+  onlyOwn,
+  only: onlyId,
+  editing,
+  pans,
+  commands,
+}: BodyProps) {
   const stored = content.blocks ?? []
   const theme = props.theme
   const vars = useThemeVars(theme ?? NO_THEME, BOX_TOKENS)
   const anchor = useAnchorRef()
   const { select } = useActions()
-  const at = useStage()
-  const selection = at === NO_STAGE ? [] : at.selection
-  const pans = at !== NO_STAGE && at.pans
+  const selected = new Set(picked === "" ? [] : picked.split("\n"))
   const press = useRef<Press | null>(null)
   const setBlock = useCommand(BOX_SET_BLOCK.id)
-  const start = useCommand(BOX_WRITE_START.id)
-  const only = selection.length === 1 ? selection[0] : undefined
-  const editing = at === NO_STAGE ? "none" : at.editing
+  const only = onlyId === NOT_OWN ? undefined : onlyId
   // その場で書いているブロック（今あるブロックか、一番下に足すブロック。書いていなければ undefined）
   const adding = only === id && (editing === ADDED_WRITE || editing === PLACED_WRITE)
   const writing = editing === BLOCK_WRITE && stored.some(b => b.id === only) ? only : adding ? NEW_BLOCK_ID : undefined
   // 足すブロックの見え方（書いていない間に残っていれば消す）
   const addLook = usePluginState(kit, BOX_ADD_LOOK)
-  const setAddLook = useCommand(BOX_SET_ADD_LOOK.id)
   const resetAddLook = useResetPluginState(kit, BOX_ADD_LOOK)
   const { align, lines } = addLookOf(addLook, id)
   const staleLook = !adding && addLook !== NO_STATE && addLook.box === id
@@ -79,17 +135,7 @@ export function BoxView({
   }, [staleLook, resetAddLook])
   // 足すブロックは、書き始めから 1 行ぶんの場所をとる（下書きに空のブロックを足して箱を伸ばす。伸ばすまで、足すブロックの書く入力Formは描かれない。
   // そのあとの下書きは BlockWriter が作る）
-  const catalog = useCoreCatalog()
-  const page = usePage()
-  const { previewEditing } = useActions()
   const drafted = stored.some(b => b.id === NEW_BLOCK_ID)
-  useEffect(() => {
-    if (!adding || drafted || page === NO_PAGE) return
-    const now = findShape(page, id)
-    const committed = now === NO_ITEM ? [] : ((now.shape as { blocks?: readonly Block[] }).blocks ?? [])
-    const draft = writingDraft(catalog, page, id, [...committed, newBlockOf("", { align, lines })])
-    if (draft) previewEditing(draft)
-  }, [adding, drafted, page, catalog, id, align, lines, previewEditing])
   // 下書きが届くまでも、一番下に描く
   const blocks =
     adding && !stored.some(b => b.id === NEW_BLOCK_ID) ? [...stored, newBlockOf("", { align, lines })] : stored
@@ -105,10 +151,9 @@ export function BoxView({
       if (!now || now === document.body) list.current?.focus()
     }
   }, [writing])
-  const ids = blocks.map(b => b.id)
   const blockAttrs = (block: string) => ({
     ref: anchor(block),
-    "data-selected": selection.includes(block),
+    "data-selected": selected.has(block),
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
       press.current =
         e.button === 0 && !pans
@@ -116,7 +161,7 @@ export function BoxView({
               pointer: e.pointerId,
               x: e.clientX,
               y: e.clientY,
-              selects: selectsBlock(selection, id, ids, modPressed(e)),
+              selects: !modPressed(e) && onlyOwn,
             }
           : null
     },
@@ -131,7 +176,7 @@ export function BoxView({
       e.stopPropagation()
       if (pans || block === writing) return
       select([block])
-      start.run()
+      commands.startWrite()
     },
   })
   const vAlign = vAlignOf(props.vAlign, blocks, hasChildren)
@@ -139,6 +184,7 @@ export function BoxView({
   const chosen = adding ? blocks.find(b => b.id === NEW_BLOCK_ID) : stored.find(b => b.id === only)
   return (
     <div className={styles.frame} style={vars} data-theme={theme}>
+      {adding && !drafted && <AddingDraft box={id} align={align} lines={lines} />}
       <div
         className={styles.box}
         style={paintVars(props.color) as CSSProperties}
@@ -173,11 +219,26 @@ export function BoxView({
           {...(writing === chosen.id ? { editor } : {})}
           {...(adding
             ? {
-                onLook: (to: Partial<BlockBarLook>) => setAddLook.run({ box: id, look: to }),
+                onLook: commands.setAddLook,
               }
             : {})}
         />
       )}
     </div>
   )
+})
+
+// 足すブロックの下書きを、書き始めに 1 度だけ作る（足すブロックを書き始めた箱だけが、ページを読む）
+function AddingDraft({ box, align, lines }: { box: string; align: Block["align"]; lines: Block["lines"] }) {
+  const catalog = useCoreCatalog()
+  const page = usePage()
+  const { previewEditing } = useActions()
+  useEffect(() => {
+    if (page === NO_PAGE) return
+    const now = findShape(page, box)
+    const committed = now === NO_ITEM ? [] : ((now.shape as { blocks?: readonly Block[] }).blocks ?? [])
+    const draft = writingDraft(catalog, page, box, [...committed, newBlockOf("", { align, lines })])
+    if (draft) previewEditing(draft)
+  }, [page, catalog, box, align, lines, previewEditing])
+  return null
 }

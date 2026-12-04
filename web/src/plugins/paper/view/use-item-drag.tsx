@@ -32,6 +32,9 @@ import {
 } from "../placing"
 import { shiftedBy } from "../placing/shown"
 
+// ドラッグしていないときの、動かしているアイテム（いつも同じ物。形の描き直しの引き金にしない）
+const NOT_DRAGGED: readonly string[] = []
+
 // localOf はポインタの位置を、紙のビューの左上から見た位置にする
 export type LocalOf = (e: PointerEvent<Element>) => Point | typeof NO_POINT
 
@@ -137,7 +140,7 @@ export function useItemDrag(stage: StageView, page: ItemPage, opened: boolean, l
   }
   const shift = moved && toPaperDelta(stage, moved)
   const d = drag.current
-  const dragged = shift && d ? d.items : []
+  const dragged = shift && d ? d.items : NOT_DRAGGED
   const plan =
     shift && opened && d?.items.length === 1 && d.dropInto === STAY
       ? dragging(catalog, page, d.items[0] as string, shift, d.came)

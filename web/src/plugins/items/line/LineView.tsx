@@ -2,8 +2,17 @@
 // 線は描いている形の四角（下書き・ドラッグでずらした所も）から道筋を決めて描く（drawn.ts の drawLines）。自由な端は前に描いた辺に留まる（sticky.ts）。
 // 選択の道具で線を押すと線を選び（Mod を押していれば選択に足す・外す）、ダブルクリックで線の編集のダイアログ（line-edit）、右クリックで線を選んで線のメニュー（line-context）を開く。
 // 1 本だけ選んだ線は、端・途中の区間・キャプションの札をドラッグしてじかに直せる（useLineEdit.ts）。
-// 形にポインタを乗せると四辺に〇を出し（PortOverlay）、〇から引くドラッグ（useLinkDrag.ts）の間は、引ける相手と引き始めた形のほかを薄くする
-import { createContext, type ReactNode, useContext, useLayoutEffect, useRef } from "react"
+// 形にポインタを乗せると四辺に〇を出し（PortOverlay）、〇から引くドラッグ（useLinkDrag.ts）の間は、引ける相手と引き始めた形のほかを薄くする。
+// 〇は形ごとに、自分の形の〇の出し方が変わったときだけ描き直す（ラインビューが描き直しても、ほかの形の〇は描き直さない）
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { NO_PLACING, NO_STAGE } from "../../../plugin-api"
 import {
   KEEP_ALL,
@@ -40,8 +49,35 @@ interface Linking {
   link: ReturnType<typeof useLinkDrag>
   portsOf(id: string): readonly Side[]
 }
-const LinkingContext = createContext<Linking | null>(null)
+// 〇が読む、最後に描いたラインビューの Linking。〇は自分の形の分（portKey）が変わったときだけ描き直し、押した・動かしたときは最後の Linking で受ける
+class LinkingStore {
+  latest: Linking | null = null
+  private listeners = new Set<() => void>()
+  subscribe = (f: () => void) => {
+    this.listeners.add(f)
+    return () => {
+      this.listeners.delete(f)
+    }
+  }
+  publish(linking: Linking) {
+    this.latest = linking
+    for (const f of this.listeners) f()
+  }
+}
+const LinkingContext = createContext<LinkingStore | null>(null)
 const NO_SELECTION: readonly string[] = []
+const NONE_RELEASED: ReadonlySet<string> = new Set()
+
+// 形 id の〇の出し方（出す辺・内側へ寄せる量・引いているか）を 1 つの文字にした物（同じなら〇を描き直さない）
+function portKey(linking: Linking | null, id: string): string {
+  if (!linking) return ""
+  const area = linking.areas.get(id)
+  const shape = linking.scene.rects.get(id)
+  const inset = area && shape ? { x: area.x - shape.x, y: area.y - shape.y } : { x: 0, y: 0 }
+  const sides = linking.portsOf(id)
+  // 〇を出さない形は、引いているかが変わっても描き直さない
+  return sides.length === 0 ? "[]" : JSON.stringify([sides, inset, linking.link.link !== null])
+}
 
 export function LineView({ scene, children }: { scene: ShapeScene; children: ReactNode }) {
   const { page, localOf } = scene
@@ -63,10 +99,16 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   const memo = useRef(new Map<string, EndMemory>())
   const cache = useRef<LineCache>(newLineCache())
   const drawnRects = useRef<ReadonlyMap<string, Rect>>(new Map())
-  // 離したあとに付け替えを見る線: 離したばかりの形につながる線
+  // 離したあとに付け替えを見る線: 離したばかりの形につながる線。離したばかりの形は 1 回の描画だけ見る（前に描いたときと同じ物なら、もう見た物として空にする。
+  // ラインビューだけが描き直すときは、形を並べるビューが前に渡した物がそのまま来るため）
+  const seenReleased = useRef<ReadonlySet<string> | null>(null)
+  const released = scene.released === seenReleased.current ? NONE_RELEASED : scene.released
+  useLayoutEffect(() => {
+    seenReleased.current = scene.released
+  })
   const settle = new Set(
     linesOf(scene.page)
-      .filter(l => scene.released.has(l.from) || scene.released.has(l.to))
+      .filter(l => released.has(l.from) || released.has(l.to))
       .map(l => l.id),
   )
   // ダイアログの下書きは、プレゼンテーションが渡すページ（下書きを重ねたページ）にもう入っている。じかに直しているドラッグの線は、その途中の項目で描く
@@ -123,9 +165,15 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   const from = l && rects.get(l.from)
   const zoom = scene.zoom
 
+  // 描き終えたら、〇に最後の Linking を知らせる（自分の形の分が変わった〇だけが描き直す）
+  const [store] = useState(() => new LinkingStore())
+  useLayoutEffect(() => {
+    store.publish({ scene, areas: rects, link: linkDrag, portsOf })
+  })
+
   return (
     <ShapeMarksProvider value={marks}>
-      <LinkingContext.Provider value={{ scene, areas: rects, link: linkDrag, portsOf }}>
+      <LinkingContext.Provider value={store}>
         {children}
         <DrawnLinesView
           lines={lines}
@@ -175,23 +223,30 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
 }
 
 // 形 1 つの上の、線を引く〇
-export function PortOverlay({ id }: { scene: ShapeScene; id: string }) {
-  const linking = useContext(LinkingContext)
-  if (!linking) return null
-  const { scene, areas, link, portsOf } = linking
-  const area = areas.get(id)
-  const shape = scene.rects.get(id)
+export function PortOverlay({ id }: { id: string }) {
+  const store = useContext(LinkingContext)
+  const subscribe = store?.subscribe ?? noSubscribe
+  const key = useSyncExternalStore(subscribe, () => portKey(store?.latest ?? null, id))
+  const linking = store?.latest
+  if (!store || !linking || key === "" || key === "[]") return null
+  const [sides, inset, active] = JSON.parse(key) as [Side[], { x: number; y: number }, boolean]
+  // 押す・動かす・離すは、そのときの最後の Linking で受ける
+  const now = () => store.latest as Linking
   return (
     <Ports
-      sides={portsOf(id)}
-      inset={area && shape ? { x: area.x - shape.x, y: area.y - shape.y } : { x: 0, y: 0 }}
-      active={link.link !== null}
+      sides={sides}
+      inset={inset}
+      active={active}
       onStart={(e, side) => {
+        const { scene, areas, link } = now()
+        const area = areas.get(id)
         if (area) link.start(e, scene.page, area, id, side)
       }}
-      onPointerMove={link.move}
-      onPointerUp={e => link.end(e, true)}
-      onPointerCancel={e => link.end(e, false)}
+      onPointerMove={e => now().link.move(e)}
+      onPointerUp={e => now().link.end(e, true)}
+      onPointerCancel={e => now().link.end(e, false)}
     />
   )
 }
+
+const noSubscribe = () => () => {}
