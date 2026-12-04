@@ -75,6 +75,24 @@ test("見た目を結ぶ（definePluginUi）のは、プラグインの ui だ�
   expect(offenders).toEqual([])
 })
 
+// ui は JSX があるときだけ ui.tsx（plugins の「プラグインの中の形」）。ts として変換できる ui.tsx は、JSX が無い
+const AS_TS = new Bun.Transpiler({ loader: "ts" })
+const parsesAsTs = (text: string) => {
+  try {
+    AS_TS.transformSync(text)
+    return true
+  } catch {
+    return false
+  }
+}
+test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts）", () => {
+  const offenders = sources
+    .filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
+    .filter(f => parsesAsTs(f.text))
+    .map(f => f.rel)
+  expect(offenders).toEqual([])
+})
+
 // base の utils は、どの機能にも属さない共通の処理の置き場なので、base の utils の外のファイルを読まない。base の機能のフォルダも、直下のファイルも、kit も（kit は base の全部の文言を読むので、機能のフォルダにつながる）（plugins の「プラグインどうしの関係」）
 test("base の utils は、base の utils の外のファイルを読まない", () => {
   const utils = sources.filter(f => f.rel.startsWith("plugins/base/utils/"))
