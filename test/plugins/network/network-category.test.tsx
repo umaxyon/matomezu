@@ -357,3 +357,30 @@ test("Windows で直に動くときは、つなぐの下にファイアウォー
   expect(deny().checked).toBe(true)
   expect(allow().disabled).toBe(false)
 })
+
+test("Mac のファイアウォールが matomezu を止めていると読めた間だけ、ファイアウォール設定の行に赤い 1 行を出し、(?) にシステム設定での直し方を出す。切り替えは出さない", () => {
+  const { panel, setStatus } = openNetwork()
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ホストとつなぐ" }))
+  const stopped = "macOS のファイアウォールが matomezu への接続を止めています。ほかのホストから届きません"
+  setStatus({ open: true, port: 41234, addrs: ["192.168.1.10"], connect: true })
+  expect(within(panel()).queryByText(stopped)).toBeNull()
+  expect(within(panel()).queryByText("ファイアウォール設定")).toBeNull()
+  setStatus({ open: true, port: 41234, addrs: ["192.168.1.10"], connect: true, macFirewall: "blocked" })
+  expect(within(panel()).getByText(stopped)).toBeTruthy()
+  expect(within(panel()).queryByRole("radio", { name: "matomezu を許可する" })).toBeNull()
+  const help = () => within(panel()).getByRole("button", { name: "ファイアウォール設定" })
+  fireEvent.click(help())
+  expect(
+    screen.getByText(
+      "システム設定 → ネットワーク → ファイアウォール → オプション で、matomezu を「受け入れる接続を許可」にしてください",
+    ),
+  ).toBeTruthy()
+  fireEvent.click(help())
+  setStatus({ open: true, port: 41234, addrs: ["192.168.1.10"], connect: true, macFirewall: "block-all" })
+  fireEvent.click(help())
+  expect(
+    screen.getByText(
+      "システム設定 → ネットワーク → ファイアウォール → オプション で、「外部からの接続をすべてブロック」を切にしてください",
+    ),
+  ).toBeTruthy()
+})

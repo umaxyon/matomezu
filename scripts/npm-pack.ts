@@ -18,6 +18,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { goBuild } from "./go-build"
 import {
   binEntry,
   exeName,
@@ -66,21 +67,15 @@ await run(["bun", "run", "build"])
 for (const t of targets) {
   const dir = join(out, `cli-${t.os}-${t.cpu}`)
   mkdirSync(join(dir, "bin"), { recursive: true })
-  await run(
-    [
-      "go",
-      "build",
-      "-trimpath",
-      "-tags",
-      "embed",
-      "-ldflags",
-      `-s -w -X main.version=${version}`,
-      "-o",
-      join(dir, "bin", exeName(t)),
-      "./cmd/matomezu",
-    ],
-    { CGO_ENABLED: "0", GOOS: t.goos, GOARCH: t.goarch },
-  )
+  const built = await goBuild({
+    out: join(dir, "bin", exeName(t)),
+    trimpath: true,
+    tags: ["embed"],
+    ldflags: `-s -w -X main.version=${version}`,
+    goos: t.goos,
+    goarch: t.goarch,
+  })
+  if (built !== 0) process.exit(built)
   writeJson(join(dir, "package.json"), platformPackageJson(t, version))
 }
 /** cpSync の filter: Go のパッケージのフォルダ（.go のファイルを持つ）とその中を写さない */

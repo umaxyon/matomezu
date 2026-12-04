@@ -322,6 +322,7 @@ export {
   type HostPairing,
   type HostPeers,
   type LanEntrance,
+  MAC_FIREWALL_NOT_BLOCKING,
   NO_FIREWALL,
   NO_HOST_PEERS,
   NO_HOST_STATUS,
