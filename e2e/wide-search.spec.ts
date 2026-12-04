@@ -130,6 +130,52 @@ test("チケットモードは、パネルを開いたままボードを絞り�
   await expect(indicator).toHaveCount(0)
 })
 
+test("ストーリーのボードを見ている間に、そのストーリーに無いチケットで絞ると、プロジェクトボードになって当たりのカードが見える。絞りの条件を変えるたびに見直す", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { project } = await setup(page, "すとーりー")
+  const lane = (await storedRecords<Project>(page.request, PROJECT))
+    .find(p => p.id === project)!
+    .lanes.find(l => l.kind === "lane")!.id
+  for (const name of ["ストーリーA", "ストーリーB"])
+    expect((await aiPerform(page, { action: "@matomezu/taskboard:story-add", args: { project, name } })).ok).toBe(true)
+  const stories = await storedRecords<{ id: string; name: string }>(page.request, "@matomezu/taskboard:story")
+  const storyOf = (name: string) => stories.find(s => s.name === name)!.id
+  for (const [name, args] of [
+    ["えーの中", { story: storyOf("ストーリーA") }],
+    ["びーの中", { story: storyOf("ストーリーB") }],
+    ["どこにも無い", {}],
+  ] as const)
+    expect(
+      (await aiPerform(page, { action: "@matomezu/taskboard:ticket-add", args: { project, name, lane, ...args } })).ok,
+    ).toBe(true)
+  const board = page.locator(`[data-board="${project}"]`)
+  const shown = board.locator("[data-board-switch] [data-board-name]")
+  const card = (name: string) => board.locator("[data-card]", { hasText: name })
+  const toStoryBoard = async (name: string) => {
+    await card(name).click({ button: "right" })
+    await page.getByRole("menuitem", { name: "ストーリーのボード表示" }).click()
+    await expect(shown).toContainText(name === "えーの中" ? "ストーリーA" : "ストーリーB")
+  }
+  await showProjectBoard(board)
+  await toStoryBoard("えーの中")
+
+  // ストーリー A のボードで、ストーリー B のチケットに当てると、プロジェクトボードになる
+  await page.getByRole("button", { name: "横断検索" }).click()
+  const words = leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" })
+  await words.fill("びーの中")
+  await expect(shown).toHaveText("プロジェクトボード")
+  await expect(card("びーの中")).toBeVisible()
+  await expect(card("えーの中")).toHaveCount(0)
+
+  // 自分でストーリー B のボードに替えたあと、言葉を替えてストーリー無しのチケットに当てると、またプロジェクトボードになる
+  await toStoryBoard("びーの中")
+  await words.fill("どこにも無い")
+  await expect(shown).toHaveText("プロジェクトボード")
+  await expect(card("どこにも無い")).toBeVisible()
+})
+
 test("絞っている間だけ題の帯に押した状態のろうとが出て、押すと絞りが解ける（パネルを閉じたままでよい）", async ({
   page,
 }) => {

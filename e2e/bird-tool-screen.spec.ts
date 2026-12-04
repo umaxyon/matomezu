@@ -4,7 +4,7 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { noteStand, noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
-import { showProjectBoard } from "./helpers/taskboard"
+import { boardEntered, showProjectBoard } from "./helpers/taskboard"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -45,7 +45,7 @@ test("プロジェクトボードで鳥ツールにしてチケットカード�
   page,
 }) => {
   const { board, card } = await boardWithTicket(page)
-  const box = (await board.boundingBox())!
+  const box = await boardEntered(board) // 入る間に測ると、ボードの外を押す
   await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
   await card.click()
   await expect(tellStand(page)).toBeVisible()
@@ -63,7 +63,7 @@ test("プロジェクトボードで鳥ツールにしてチケットカード�
 
 test("鳥ツールの間も、チケットカードで Enter はチケットを開き、Space は伝言のスタンドを出す", async ({ page }) => {
   const { board, card } = await boardWithTicket(page)
-  const box = (await board.boundingBox())!
+  const box = await boardEntered(board) // 入る間に測ると、ボードの外を押す
   await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
   await card.focus()
   await page.keyboard.press("Space")
@@ -112,7 +112,7 @@ test("ストーリーの地図でも、鳥ツールでストーリーカード�
   const board = page.locator(`[data-board="${project.id}"]`)
   const card = board.locator("[data-story-card]", { hasText: name })
   await expect(card).toBeVisible()
-  const box = (await board.boundingBox())!
+  const box = await boardEntered(board) // 入る間に測ると、ボードの外を押す
   await pickBird(page, { x: box.x + box.width - 20, y: box.y + box.height - 20 })
   await card.click()
   await expect(tellStand(page)).toBeVisible()

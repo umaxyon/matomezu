@@ -17,7 +17,6 @@ import {
 } from "../../../web/src/plugins/taskboard/story/map-geometry"
 import {
   arrowsOf,
-  boardShowsTicketOf,
   finishable,
   laneCountsOf,
   PROJECT_BOARD_SHOWN,
@@ -32,6 +31,7 @@ import {
   switchedBoard,
   ticketsOfBoard,
   withShownBoard,
+  withTicketsShown,
 } from "../../../web/src/plugins/taskboard/story/shown"
 import type { Story } from "../../../web/src/plugins/taskboard/story/story"
 import {
@@ -124,14 +124,28 @@ test("チケットの右クリックで替える先は、今見せている物�
   expect(switchedBoard(undefined, PROJECT_BOARD_SHOWN)).toBeUndefined()
 })
 
-test("ボードにチケットが並ぶのは、プロジェクトボードとそのストーリーのボード。見せる物を替えても、ほかのプロジェクトの物は残る", () => {
-  expect(boardShowsTicketOf(PROJECT_BOARD_SHOWN, undefined)).toBe(true)
-  expect(boardShowsTicketOf({ kind: "story", story: "a" }, "a")).toBe(true)
-  expect(boardShowsTicketOf({ kind: "story", story: "a" }, undefined)).toBe(false)
-  expect(boardShowsTicketOf(STORY_MAP_SHOWN, "a")).toBe(false)
-  expect(boardShowsTicketOf(undefined, "a")).toBe(false)
-  expect(withShownBoard({ p: STORY_MAP_SHOWN, q: PROJECT_BOARD_SHOWN }, "p", { kind: "story", story: "a" })).toEqual({
-    p: { kind: "story", story: "a" },
+test("チケットのカードが並ばないプロジェクトだけをプロジェクトボードにする（並ぶのはプロジェクトボードとそのストーリーのボード）。チケットの無いプロジェクトは触らない", () => {
+  const a = { kind: "story", story: "a" } as const
+  const now = { p: a, q: STORY_MAP_SHOWN, r: a }
+  // 同じストーリーのボード・プロジェクトボードには並ぶので、そのまま
+  expect(withTicketsShown(now, [{ project: "p", story: "a" }])).toBe(now)
+  expect(withTicketsShown({ p: PROJECT_BOARD_SHOWN }, [{ project: "p" }])).toEqual({ p: PROJECT_BOARD_SHOWN })
+  // 別のストーリー・ストーリー無しのチケットは、ストーリーのボードに並ばない（1 つでも並ばなければ替える）
+  expect(
+    withTicketsShown(now, [
+      { project: "p", story: "a" },
+      { project: "p", story: "b" },
+    ]),
+  ).toEqual({
+    ...now,
+    p: PROJECT_BOARD_SHOWN,
+  })
+  expect(withTicketsShown(now, [{ project: "r" }])).toEqual({ ...now, r: PROJECT_BOARD_SHOWN })
+  // ストーリーの地図・覚えていないプロジェクトにも並ばない
+  expect(withTicketsShown(now, [{ project: "q", story: "a" }])).toEqual({ ...now, q: PROJECT_BOARD_SHOWN })
+  expect(withTicketsShown(now, [{ project: "s", story: "a" }])).toEqual({ ...now, s: PROJECT_BOARD_SHOWN })
+  expect(withShownBoard({ p: STORY_MAP_SHOWN, q: PROJECT_BOARD_SHOWN }, "p", a)).toEqual({
+    p: a,
     q: PROJECT_BOARD_SHOWN,
   })
 })
