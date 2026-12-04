@@ -459,6 +459,7 @@ test("matomezu/ui が出す名前", () => {
     "LibraryView",
     "LineIcon",
     "LockToggle",
+    "MAC_FIREWALL_NOT_BLOCKING",
     "MAIL_ACTIONS",
     "MAIL_MARK",
     "MARKDOWN_PANE_MODE_ICONS",

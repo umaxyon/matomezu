@@ -57,7 +57,7 @@ func (h *Hub) peerUnpair(w http.ResponseWriter, r *http.Request) {
 }
 
 // CheckPeers は、ペアリングしたホストみなとつながっているかを確かめ始める（待たない）。
-// Windows のファイアウォールの規則も読み直す（利用者が Windows の設定画面で変えたかもしれないので、画面がネットワークを開いたとき）
+// Windows のファイアウォールの規則と Mac のファイアウォールも読み直す（利用者が OS の設定画面で変えたかもしれないので、画面がネットワークを開いたとき）
 func (h *Hub) CheckPeers() {
 	h.rereadFirewall()
 	h.checkPeersAgain()
