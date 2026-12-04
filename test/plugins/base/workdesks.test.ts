@@ -1,7 +1,7 @@
 // 作業机（participant/workdesks.ts）: 今参加者がいるワークルームだけを、管理者が先・ほかは受け入れた順に並べ、ワーカーブックの実のブックを workKey で引く
 import { expect, test } from "bun:test"
 import type { PluginStateRead } from "../../../web/src/core/def/plugin-state"
-import { backyardIdOf, type Folder, type Folders, HOME_ID } from "../../../web/src/core/folders"
+import { backyardIdOf, type Folder, type Folders, HOME_ID, type Pages } from "../../../web/src/core/folders"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
@@ -13,13 +13,16 @@ import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import { deskBookRowId, deskRowId, workdesksIn } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { ADMIN_MARK, PARTICIPANT } from "../../../web/src/plugins/base/participant"
 import {
-  ownBookPagesOf,
+  ownBookContentsOf,
   type Workdesk,
   workdesksOf,
   workdesksReadsOf,
   workerBirdsOf,
 } from "../../../web/src/plugins/base/participant/workdesks"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
+import { NOTE_LINE } from "../../../web/src/plugins/page-types/workroom-note/line"
+import { WORKROOM_NOTE } from "../../../web/src/plugins/page-types/workroom-note/note"
+import { drawingPage, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
 const room = (id: string, name: string) => ({ id, name, bird: "suzume", createdAt: `2026-11-0${id.length}T00:00:00Z` })
@@ -112,7 +115,7 @@ test("書庫アピアランスは、宣言した種類のレコードから作�
   expect(shown(deskBookRowId("r2"), {} as Records)).not.toContain("wb2")
 })
 
-test("ワークルーム自身のワーカーブックのページの数（バインダーの中も数える。ブックが無ければ 0）", () => {
+test("ワークルーム自身のワーカーブックの消える物: ノートのページに結んだ行の数と、ほかのページの数（バインダーの中も数える。ブックが無ければどちらも 0）", () => {
   const YARD = backyardIdOf(TICKETS_HISTORY.id)
   const folders = {
     [YARD]: {
@@ -131,13 +134,23 @@ test("ワークルーム自身のワーカーブックのページの数（バ�
       lineup: [
         { kind: "page", id: "p1" },
         { kind: "binder", id: "d1" },
+        { kind: "page", id: "wn" },
       ],
     },
     d1: { folderRole: "binder", id: "d1", title: "d", lineup: [{ kind: "page", id: "p2" }] },
     tk: { folderRole: "book", id: "tk", title: "tk", lineup: [{ kind: "page", id: "p3" }] },
   } as unknown as Folders
-  expect(ownBookPagesOf(folders, "r1")).toBe(2)
-  expect(ownBookPagesOf(folders, "r2")).toBe(0)
+  const pages = {
+    p1: drawingPage("p1"),
+    p2: drawingPage("p2"),
+    wn: { ...testPage(WORKROOM_NOTE.id, "wn"), which: "workroom" },
+  } as unknown as Pages
+  const line = (id: string, page: string) => ({ id, workroom: "r1", page, text: "x", at: "2026-12-01T00:00:00.000Z" })
+  const records = {
+    [NOTE_LINE.id]: { l1: line("l1", "wn"), l2: line("l2", "wn"), l3: line("l3", "gone") },
+  } as unknown as Records
+  expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records }, "r1")).toEqual({ lines: 2, pages: 2 })
+  expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records }, "r2")).toEqual({ lines: 0, pages: 0 })
 })
 
 test("ワーカーブックの鳥: ワークルーム自身のブックはそのワークルーム（参加者がいなくても）、作業のブックはそれを映している作業机のワークルーム、ほかのブックは無し", () => {
@@ -148,6 +161,7 @@ test("ワーカーブックの鳥: ワークルーム自身のブックはその
     palette: "p",
     bookTitle: "",
     book,
+    own: undefined,
   })
   const yard = {
     ...folders,
