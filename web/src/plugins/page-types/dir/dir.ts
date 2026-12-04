@@ -38,7 +38,7 @@ export const DIR_PRESENTATION = kit.definePresentation({
 // ディレクトリ構成図のページを作るダイアログ（ページ名・根のフォルダの名前）
 export const NEW_DIR_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new" })
 
-// ビューが開く右クリックのメニュー: 紙の画面と、行（右クリックした行を選んでから開く）（ui.tsx で core/catalog.ts に書き足す）
+// ビューが開く右クリックのメニュー: 紙の画面と、行（右クリックした行を選んでから開く）（このプラグインの ui で core/catalog.ts に書き足す）
 export const DIR_CONTEXT = kit.name("dir-context")
 export const NODE_CONTEXT = kit.name("node-context")
 

@@ -311,7 +311,7 @@ test("ストーリーカードを空いた目へドラッグすると 1 回だ�
 
   // 矢印を選んで Delete で外す
   const arrow = board.locator(`[data-story-arrow="${a.id}>${b.id}"]`)
-  await arrow.locator("line").last().click({ force: true })
+  await arrow.locator("polyline").last().click({ force: true })
   await expect(arrow).toHaveAttribute("data-selected", "true")
   await page.keyboard.press("Delete")
   await expect.poll(async () => (await storyNamed(page, "地図A"))?.links).toEqual([])

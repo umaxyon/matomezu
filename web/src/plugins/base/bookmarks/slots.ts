@@ -1,4 +1,4 @@
-// しおりのスロットの名前と、渡す物（base の ui.tsx で、core/catalog.ts の表に書き足す）
+// しおりのスロットの名前と、渡す物（base の ui で、core/catalog.ts の表に書き足す）
 
 import { kit } from "../kit"
 

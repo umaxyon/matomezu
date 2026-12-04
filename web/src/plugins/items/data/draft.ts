@@ -271,10 +271,11 @@ export function applyColumns(
 }
 
 // 入っているセルに貼る文字: 文字 text の from から to までを貼った文字 pasted に替え、タブと改行は空白にする（セルにタブを入れると、表の文字のタブ区切りが崩れる）。
-// 貼ったあとの文字と、貼った物の後ろの位置
+// 貼ったあとの文字（MAX_CELL_CHARS 字まで）と、貼った物の後ろの位置
 export function pasteInCell(text: string, from: number, to: number, pasted: string): { text: string; caret: number } {
   const plain = pasted.replace(/\r\n|[\t\r\n]/g, " ")
-  return { text: text.slice(0, from) + plain + text.slice(to), caret: from + plain.length }
+  const done = (text.slice(0, from) + plain + text.slice(to)).slice(0, MAX_CELL_CHARS)
+  return { text: done, caret: Math.min(from + plain.length, done.length) }
 }
 
 // タブ区切りの文字（表計算からコピーした物）を、行ごとのセルの並びに読む。ダブルクオートで囲んだセルは、中の改行・タブと "" （" 1 つ）をそのまま読む。

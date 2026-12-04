@@ -16,7 +16,7 @@ import {
   pasteCells,
   pasteInCell,
 } from "../../../../web/src/plugins/items/data/draft"
-import { MAX_ROWS } from "../../../../web/src/plugins/items/data/table"
+import { MAX_CELL_CHARS, MAX_ROWS } from "../../../../web/src/plugins/items/data/table"
 
 const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
   view: "bar",
@@ -181,4 +181,6 @@ test("貼り付けは選んだセルから右下へ: 列より右は捨て、下
 test("入っているセルに貼ると、選んだ所を替え、タブと改行は空白になる", () => {
   expect(pasteInCell("abcd", 1, 3, "x\ty\r\nz")).toEqual({ text: "ax y zd", caret: 6 })
   expect(pasteInCell("ab", 2, 2, "c")).toEqual({ text: "abc", caret: 3 })
+  const long = pasteInCell("ab", 1, 1, "x".repeat(MAX_CELL_CHARS))
+  expect([long.text.length, long.caret]).toEqual([MAX_CELL_CHARS, MAX_CELL_CHARS])
 })

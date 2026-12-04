@@ -35,7 +35,7 @@ const sourceOf = (page: object): string => ("text" in page && typeof page.text =
 // ソースのペインのテキストFormが名乗るキーの範囲（その中で押したキーは、この範囲だけで引く）
 export const SOURCE_KEY_SCOPE = kit.defineKeyScope({ id: "source", title: "Source", commandsFrom: "stage" })
 
-// ビューが開く右クリックのメニュー: ペインのタブ（右クリックしたペインを受け取る）（ui.tsx で core/catalog.ts に書き足す）
+// ビューが開く右クリックのメニュー: ペインのタブ（右クリックしたペインを受け取る）（このプラグインの ui で core/catalog.ts に書き足す）
 export const PANE_CONTEXT = kit.name("pane-context")
 
 export const MARKDOWN = kit.definePageType({
@@ -45,6 +45,7 @@ export const MARKDOWN = kit.definePageType({
   duplicatesPages: true, // ページの中の物は id を指す項目を持たないので、ページを複製できる
   grouping: "none",
   pageFieldsInput, // 直すときは、原文を丸ごとか、1 か所だけ置き換えて受ける
+  aiHandoffBody: fields => (typeof fields.text === "string" ? fields.text : undefined), // 引継ぎページなら、原文をそのまま渡す
   grow: { always: { up: false, down: true, left: false, right: false } }, // いつも可変ページで、下へ増やす（base の拡張ポイント）
   paper: {
     allowed: PAPER_IDS,

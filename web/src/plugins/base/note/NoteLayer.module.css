@@ -21,6 +21,22 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+/* 吹き出しの頭: 左に鳥の顔の列、右に文字の列。折り返した行も文字の列の頭にそろえ、鳥の顔の下は空ける */
+.head {
+  display: flex;
+  align-items: flex-start;
+}
+/* 鳥の顔の列: 高さを 1 行目にそろえ、顔をその中ほどに置く */
+.faceColumn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1.5em;
+}
+.textColumn {
+  flex: 1;
+  min-width: 0;
+}
 /* たたんだ伝言の絵（物の右上の角） */
 .folded {
   display: grid;

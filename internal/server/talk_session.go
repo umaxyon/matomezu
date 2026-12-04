@@ -7,7 +7,8 @@ package server
 // host（AI のプログラムのプロセス id）が添えてあれば、先に、同じプロセス id の参加者にそのセッション id を結び直す（Claude Code の /clear のあとなど、
 // 会話のセッション id は変わるが、MCP とフックの親の AI のプログラムのプロセスは変わらない。新しい会話の記録には link が無いので、記録からは結べない）。
 //
-//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread"}
+//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "joinedMax"}
+//	  joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。無ければ上限なし。joinedTextHeld）
 //	  chatThread は、この会話を動かすチャットスレッドの id（分かる AI だけ。どちらの形でも、結ばれた参加者に覚える。NoteChatThread）
 //	  candidates が無い: ターンが始まった。先に参加者をこのセッションへ移し（CarrySession）、
 //	  woken でなければ利用者トリガートークのときに行うアクションを行い、{"welcomes", "unbound", "forAi", "workTitle"} を返す（workTitle は作業名。WorkTitle）
@@ -16,9 +17,14 @@ package server
 //	welcomes は、そのセッションの、受け入れ済みで伝えていない参加者（伝えたと印を付けて返す）。unbound は、そのセッションが誰にも結ばれておらず、結ばれていない参加者がいる（記録を調べる値打ちがある）
 
 import (
+	"encoding/json"
+	"fmt"
+	"math"
 	"net/http"
+	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -61,11 +67,41 @@ func joinedText(workroom string) string {
 }
 
 // joinedTextHeld は、受け入れ済みの参加者 s に参加を伝える英語の文（ワークルームの名前は rooms から引く）。
-// ワークルームに入っていれば、その作業机（ワーカーブック）の文を続ける（エンジンが答えなければ続けない）。h.mu を持って呼ぶ
-func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord) string {
+// ワークルームに入っていれば、その作業机（ワーカーブック）の文と、ワークルーム自身のワーカーブックの中身などを続ける（エンジンが答えなければ続けない）。
+// limit は、AI のプログラムが名乗った、この文の全体の字数の上限（0 は上限なし）。続ける中身を、収まるよう長い物から落とす。h.mu を持って呼ぶ
+func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit int) string {
 	text := joinedText(roomName(rooms, s.Workroom))
 	if d, ok := h.myWorkdeskHeld(s.Workroom); ok && d.ForAI != "" {
 		text += "\n" + d.ForAI
+	}
+	budget := math.MaxInt32
+	if limit > 0 {
+		// 前の会話から移したときは頭に carriedText が付くので、それも数えて収める
+		budget = limit - utf8.RuneCountInString(carriedText+"\n"+text+"\n")
+	}
+	if b := h.joinedBriefingHeld(s.Workroom, budget); b != "" {
+		text += "\n" + b
+	}
+	return text
+}
+
+// joinedBriefingHeld は、ワークルーム room の AI に、参加を伝える文に続けて渡す文（engine.JoinedBriefing。ワークルーム自身のワーカーブックのノートなど）。
+// budget はこの文に使える字数。ワークルームに入っていない・エンジンが答えなければ空（h.mu を持って呼ぶ）
+func (h *Hub) joinedBriefingHeld(room string, budget int) string {
+	if room == "" {
+		return ""
+	}
+	bookOf := func(id string) (json.RawMessage, bool) {
+		e, ok := h.books[id]
+		if !ok || h.outOfSight(id) {
+			return nil, false
+		}
+		return e.body, true
+	}
+	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), recordSource{h}, bookOf)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "could not tell the workroom", room, "what its own book holds:", err)
+		return ""
 	}
 	return text
 }
@@ -86,7 +122,7 @@ func (h *Hub) userJoinedText(w Welcome) string {
 
 // TalkedBy は、セッション sessionID のターンの始まりについての答え。先にAI のプログラムのプロセス id host の参加者に結び直し、candidates があれば、link が合う参加者にセッション id を結ぶ。
 // sessionID が空なら、結びつけも知らせもしない
-func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string) (SessionTalk, error) {
+func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joinedMax int) (SessionTalk, error) {
 	if sessionID == "" {
 		return SessionTalk{Welcomes: []Welcome{}}, nil
 	}
@@ -125,7 +161,7 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string) (Sess
 				h.participantNotes[s.ID] = n
 				changed = true
 				carriedIDs = append(carriedIDs, s.ID)
-				carried = append(carried, carriedText+"\n"+h.joinedTextHeld(s, rooms))
+				carried = append(carried, carriedText+"\n"+h.joinedTextHeld(s, rooms, joinedMax))
 			}
 			if s.accepted() && !n.Told {
 				n.Told = true
@@ -134,7 +170,7 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string) (Sess
 				h.participantNotes[s.ID] = n
 				changed = true
 				toldIDs = append(toldIDs, s.ID)
-				told = append(told, Welcome{Participant: s.ID, ForAI: h.joinedTextHeld(s, rooms), Workroom: roomName(rooms, s.Workroom)})
+				told = append(told, Welcome{Participant: s.ID, ForAI: h.joinedTextHeld(s, rooms, joinedMax), Workroom: roomName(rooms, s.Workroom)})
 			}
 		}
 	}
@@ -312,6 +348,8 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		Installed     string `json:"installed"`
 		// PartMismatch は、AI ごとの部品が、それを動かす matomezu より新しい事（aiwire.PartMismatch。伝えるかは part_mismatch.go。新しくなければ無い）
 		PartMismatch *aiwire.PartMismatch `json:"partMismatch"`
+		// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。0 か無ければ上限なし）
+		JoinedMax int `json:"joinedMax"`
 	}
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
@@ -337,7 +375,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates)
+	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates, req.JoinedMax)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
