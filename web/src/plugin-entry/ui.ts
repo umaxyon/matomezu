@@ -259,6 +259,7 @@ export {
   useScreenSplit,
   useSearchHits,
   useSearchLit,
+  useSearchOpen,
   useSearchPick,
   useSettingControls,
   useShowBook,

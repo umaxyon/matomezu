@@ -64,14 +64,14 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-/* 検索の当たりのあるキャプション（今の当たりは濃く。色は base の検索の当たりと同じく、強調の色を薄くした物） */
+/* 検索の当たりのあるキャプション（今の当たりは濃く。色は base の --search-hit・--search-current） */
 .labelBox > span[data-search="hit"] {
   border-radius: 3px;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 32%, transparent);
+  box-shadow: 0 0 0 3px var(--search-hit);
 }
 .labelBox > span[data-search="current"] {
   border-radius: 3px;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 70%, transparent);
+  box-shadow: 0 0 0 3px var(--search-current);
 }
 .lines[data-selectable="true"] .labelBox > span {
   pointer-events: auto;

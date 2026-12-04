@@ -357,6 +357,7 @@ export {
   SEARCH_HIGHLIGHT,
   useSearchHits,
   useSearchLit,
+  useSearchOpen,
   useSearchPick,
 } from "./search/ui"
 export {

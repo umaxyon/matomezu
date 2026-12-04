@@ -63,3 +63,9 @@ export function useSearchLit(page: string): (owner: string) => SearchLit {
     [current, hits],
   )
 }
+
+// 描いている場所のステージで検索ダイアログを開いているか。開いている間、物ごとに光らせるビューは選びの枠を出さない
+// （当たりの光りと重なって、今の当たりより目立つため。閉じると今の当たりの物を選ぶので、開いている間の選びは見せなくてよい）
+export function useSearchOpen(): boolean {
+  return usePluginState(kit, SEARCH_STATE) !== NO_STATE
+}

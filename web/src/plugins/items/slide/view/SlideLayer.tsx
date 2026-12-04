@@ -43,6 +43,7 @@ import {
   useFilePasteAt,
   usePlacesOnRelease,
   useSearchLit,
+  useSearchOpen,
 } from "../../../base/ui"
 import {
   SLIDE_DELETE,
@@ -134,6 +135,7 @@ function SlidePageView({
   const offset = page === NO_PAGE ? { x: 0, y: 0 } : slideOffsetOf(catalog, page)
   // 検索の当たりのある形を光らせる（今の当たりは濃く。背景の文字枠は検索単位にならないので光らない）
   const litOf = useSearchLit(page === NO_PAGE ? NO_PAGE : page.id)
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選びの枠を出さない
   const chosen = shapes.filter(s => stage.selection.includes(s.id)) // 選んでいるアイテム（重ねの順）
   const selected = chosen.length === 1 && stage.selection.length === 1 ? chosen[0] : undefined
   const placing =
@@ -400,8 +402,10 @@ function SlidePageView({
           </div>
         </div>
         <div className={styles.shifted} style={{ left: offset.x, top: offset.y }}>
-          {operable && item && !placing && <Selection item={item} hidden={editing !== null} />}
-          {operable && group && !placing && <GroupSelection rect={group.rect} subjects={group.subjects} />}
+          {operable && item && !placing && !searching && <Selection item={item} hidden={editing !== null} />}
+          {operable && group && !placing && !searching && (
+            <GroupSelection rect={group.rect} subjects={group.subjects} />
+          )}
           {dragFrame && (
             <div
               className={styles.dragFrame}
