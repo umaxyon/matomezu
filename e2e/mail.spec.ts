@@ -8,6 +8,7 @@ import { stillBox } from "./helpers/motion"
 import { addBox, items } from "./helpers/paper"
 import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
+import { dragSelect } from "./helpers/text-drag"
 import { CONTROL_CENTER_URL, openFirstBook, stagesUrl, urlPlace, urlStages } from "./helpers/url"
 
 // 郵便箱の画面の受信トレイの行
@@ -189,6 +190,33 @@ test("フッタの封筒で郵便箱を開け閉めし、受信トレイの中�
   await expect(mailboxPane(page)).toBeVisible()
   await pickFromMenu(page, "郵便箱")
   await expect(mailboxPane(page)).toHaveCount(0)
+})
+
+test("郵便箱のタブ・［書く］・受信トレイの行は、なぞっても字として選ばれない。開いた手紙の題と本文は選べる", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await ready(page)
+  await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "題の字", body: "本文の字" } })
+  await pickFromMenu(page, "郵便箱")
+  await rows(page).first().getByRole("button").click()
+  await expect(letter(page).getByRole("heading", { name: "題の字" })).toBeVisible()
+  const selected = () => page.evaluate(() => String(document.getSelection()))
+  const tab = mailboxPane(page).getByRole("tab").first()
+  const tabBox = (await tab.boundingBox())!
+  const inbox = (await mailboxPane(page).getByRole("list").boundingBox())!
+  // 受信トレイの下の空いた所から、タブの左上の外までなぞる
+  await dragSelect(page, { x: inbox.x + 4, y: inbox.y + inbox.height - 4 }, { x: tabBox.x - 2, y: tabBox.y - 2 })
+  const picked = await selected()
+  expect(picked).not.toContain(await tab.innerText())
+  expect(picked).not.toContain("題の字")
+  const subject = letter(page).getByRole("heading", { name: "題の字" })
+  const box = (await subject.boundingBox())!
+  await dragSelect(
+    page,
+    { x: box.x + 1, y: box.y + box.height / 2 },
+    { x: box.x + box.width - 1, y: box.y + box.height / 2 },
+  )
+  await expect.poll(selected).toContain("題の字")
 })
 
 test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退室でもしおりの色を保つ。郵便箱の行にも参加済みの送り手の鳥を出し、退室すると出さない", async ({
