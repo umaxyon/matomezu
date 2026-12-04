@@ -197,7 +197,7 @@ test("記入不要にすると、索引キー releaseNote は skipped になり�
   const book = b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).result?.book as string
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } }).ok).toBe(true)
   const w = b.world()
-  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, { type: RELEASE_NOTES.id })
+  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, { id: "p", type: RELEASE_NOTES.id })
   if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
   expect(drawn.all).toEqual([])
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("y") }).ok).toBe(true)
@@ -251,7 +251,7 @@ test("リリースノートのページは、利用者も消せない", () => {
   const page = (b.world().folders[book] as { lineup: readonly { id: string }[] }).lineup[0]?.id as string
   expect(b.user("@matomezu/base:page-remove", { page }, { book } as never)).toMatchObject({
     ok: false,
-    permission: "@matomezu/release-notes:release-notes-stay",
+    permission: "@matomezu/base:page-stays",
   })
   expect(projectInfoBooks(b.world())[0]?.types).toEqual([RELEASE_NOTES.id])
 })
@@ -261,7 +261,7 @@ test("AI に見せるリリースノートのページは、ビューと同じ�
   const done = b.user("release-note-write", { ticket: b.t, releaseNote: written("できるようになった") })
   const book = done.result?.book as string
   const w = b.world()
-  const page = { type: RELEASE_NOTES.id }
+  const page = { id: "p", type: RELEASE_NOTES.id }
   const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, page)
   if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
   const date = localDateOf("2026-12-03T00:00:00.000Z")
