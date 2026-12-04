@@ -6,6 +6,7 @@ import { type PerformedIn, performIn, type World } from "../../../../web/src/cor
 import { sourceOf } from "../../../../web/src/core/record-source"
 import { REMOVED, withRecords } from "../../../../web/src/core/records"
 import { aiDrawnOfPage, NO_AI_DRAWN } from "../../../../web/src/plugins/base"
+import { WORKROOM } from "../../../../web/src/plugins/base/participant/workroom"
 import { NOTE_LINE, type NoteLine } from "../../../../web/src/plugins/page-types/workroom-note/line"
 import { WORKROOM_NOTE } from "../../../../web/src/plugins/page-types/workroom-note/note"
 import { WORKROOM_NOTE_LIMIT } from "../../../../web/src/plugins/page-types/workroom-note/settings"
@@ -103,6 +104,38 @@ describe("行を足す（note-line-add）", () => {
     // 書いてもページは増えない
     expect(n.act(ai(room), "note-line-add", { kind: "workroom", text: "x" }).ok).toBe(true)
     expect(n.pagesIn(book)).toEqual(pages)
+  })
+
+  test("ブックの無い前から在るワークルームは、ワークルームが変わったときにブックとノートのページが現れ、在るブックは変えない", () => {
+    const w: World = {
+      ...yardWorld(),
+      records: {
+        [WORKROOM.id]: {
+          r1: { id: "r1", name: "r1", bird: "inko", createdAt: "t" },
+          r2: { id: "r2", name: "r2", bird: "inko", createdAt: "t" },
+        },
+      },
+    }
+    const update = (room: string) =>
+      performIn(
+        w,
+        "@matomezu/base:workroom-update",
+        { name: `${room}x`, bird: "inko" },
+        { record: room },
+        {
+          ...yardCtx(USER),
+          newId: sequence("u"),
+        },
+      ) as Extract<PerformedIn, { ok: true }>
+    const made = update("r2")
+    expect(made.ok).toBe(true)
+    const yard = made.changes?.folders[YARD] as { lineup: readonly { id: string; workKey: { id: string } }[] }
+    const book = yard.lineup.find(e => e.workKey.id === "r2")?.id ?? ""
+    expect(made.changes?.folders[book]).toMatchObject({ folderRole: "book", title: "r2x" })
+    // r1 のブック b1 は在るので、名前だけ直す
+    const kept = update("r1")
+    expect(kept.changes?.folders[YARD]).toBeUndefined()
+    expect(kept.changes?.folders.b1).toMatchObject({ title: "r1x" })
   })
 
   test("AI はほかのワークルームのノートを名指せず、利用者はワークルームを名指して書く", () => {

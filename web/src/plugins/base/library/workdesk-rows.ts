@@ -44,8 +44,7 @@ export const deskEntryRowId = (room: string, real: string, which: DeskBook = "wo
   `${deskRowId(room)}${which === "own" ? OWN_IN : IN}${real}`
 
 // 作業机 desk の、which のブックの実の id（まだ無い・映さなければ undefined）
-export const deskBookOf = (desk: Workdesk, which: DeskBook): string | undefined =>
-  which === "own" ? desk.own : desk.book
+const deskBookOf = (desk: Workdesk, which: DeskBook): string | undefined => (which === "own" ? desk.own : desk.book)
 
 // 行の id が作業机とその下の行か（作業机が今在るかは問わない）
 export const isDeskRow = (id: string): boolean => id.startsWith(PREFIX)

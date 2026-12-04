@@ -52,7 +52,8 @@ export const WORK_SUBJECTS_CHECK: CatalogCheckDef = catalog =>
       : [],
   )
 
-// ワークルームを作ったら、そのワークルーム自身のブックを、タイプが名乗ったページ（workroomPages）を入れて作る（名乗ったタイプが無ければ作らない。在れば変えない）。
+// ワークルームを作ったら（前から在るワークルームでブックが無ければ、そのワークルームが変わったときに）、そのワークルーム自身のブックを、
+// タイプが名乗ったページ（workroomPages）を入れて作る（名乗ったタイプが無ければ作らない。在れば変えない）。
 // ワークルームが消えたら、そのブックを完全に消す（チケットのブックは残る）。名前が変わったら、そのブックの名前を直す
 export const FOLLOW_WORKROOM_BOOK: FollowStepDef<typeof WORKROOM.id> = {
   watches: WORKROOM.id,
@@ -60,24 +61,14 @@ export const FOLLOW_WORKROOM_BOOK: FollowStepDef<typeof WORKROOM.id> = {
   backyards: [TICKETS_HISTORY.id],
   follow: (change, ctx) => {
     if (change.after === "removed") return purgedOn(change as FollowedChange)
-    if (change.before === "none") {
-      const book = withWorkroomPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, ctx)
-      if ("declined" in book || book.lineup.length === 0) return {}
-      return {
-        backyard: [{ backyard: TICKETS_HISTORY.id, key: { subject: WORKROOM.id, id: change.id }, does: "make", book }],
-      }
-    }
-    if (change.before.name === change.after.name) return {}
-    return {
-      backyard: [
-        {
-          backyard: TICKETS_HISTORY.id,
-          key: { subject: WORKROOM.id, id: change.id },
-          does: "retitle",
-          title: change.after.name,
-        },
-      ],
-    }
+    const key = { subject: WORKROOM.id, id: change.id }
+    const backyard: BackyardFollow[] = []
+    const book = withWorkroomPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, ctx)
+    if (!("declined" in book) && book.lineup.length > 0)
+      backyard.push({ backyard: TICKETS_HISTORY.id, key, does: "make", book })
+    if (change.before !== "none" && change.before.name !== change.after.name)
+      backyard.push({ backyard: TICKETS_HISTORY.id, key, does: "retitle", title: change.after.name })
+    return backyard.length > 0 ? { backyard } : {}
   },
 }
 
