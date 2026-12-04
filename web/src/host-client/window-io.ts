@@ -1,4 +1,4 @@
-// 画面がブラウザの窓に頼む物のうち、インスタンスに渡す口: クリップボードに文字を書く・窓のタイトルを読む・替える・窓を読み込み直す・
+// 画面がブラウザの窓に頼む物のうち、インスタンスに渡す口: クリップボードに文字を書く・窓のタイトルを読む・替える・
 // 利用者が端末で打つ matomezu の名前（常駐が index.html の meta に書く。Windows で npm の .cmd なら matomezu.cmd。画面 cookie が無くても読める）。
 // クリップボードの無い窓（安全でない所から開いたなど）には、書く口を渡さない（インスタンスは E404 で断る）
 import type { ClipboardUse } from "../core/clipboard"
@@ -13,7 +13,6 @@ export interface WindowIo {
   clipboardEventWaitMs?: number
   setWindowTitle: (title: string) => void
   windowTitle: () => string
-  reloadWindow: () => void
   command?: string
 }
 
@@ -31,7 +30,6 @@ export function browserWindowIo(): WindowIo {
       document.title = title
     },
     windowTitle: () => document.title,
-    reloadWindow: () => window.location.reload(),
   }
 }
 

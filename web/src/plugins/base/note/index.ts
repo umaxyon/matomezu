@@ -25,6 +25,7 @@ import type { ItemPage } from "../../../core/placed"
 import { type AnnotatedRecord, type RecordOn, recordAnnotationAllowed } from "../../../core/record-annotation"
 import { GONE } from "../../../core/text-span"
 import { NO_TOOL_SET } from "../../../core/tools"
+import type { UnfinishedOn } from "../../../core/unfinished"
 import {
   type CommandActions,
   type CommandContext,
@@ -225,6 +226,9 @@ export type NoteOn = { page: string } | RecordOn
 export const isRecordOn = (on: NoteOn): on is RecordOn => "record" in on
 // 伝言の宛先 on の、アノテーションの宛先（ページならその id）
 export const noteToOf = (on: NoteOn): string | RecordOn => (isRecordOn(on) ? on : on.page)
+// 伝言の書きかけの向け先（伝言を付けるページかレコード）
+export const unfinishedOnOf = (on: NoteOn): UnfinishedOn =>
+  isRecordOn(on) ? { record: { kind: on.subject, id: on.record } } : { page: on.page }
 // on を、アクションの宛先（perform の on）にした物
 const actionOnOf = (on: NoteOn): ActionOn => (isRecordOn(on) ? { subject: on.subject, record: on.record } : on)
 

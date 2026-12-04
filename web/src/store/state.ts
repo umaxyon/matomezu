@@ -21,6 +21,7 @@ import type { RecordAnnotations } from "../core/record-annotation"
 import type { Counters, Records } from "../core/records"
 import type { Book } from "../core/schema/book"
 import type { LiveWake, Settings } from "../core/settings"
+import type { NO_UNFINISHED, Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import { newWindow, type WindowState } from "../core/window"
@@ -329,8 +330,16 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   checkUpdate(): Promise<void>
   // ワークルーム workroom（id）の AI に、版を上げるよう頼むのをホストに頼む。そこに参加の確定した AI がいなければ false。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   askUpdate(workroom: string): Promise<boolean>
-  // 窓を読み込み直す（画面の場所は URL に残る）
+  // 窓を読み込み直す（画面の場所は URL に残る。書きかけ置き場の書きかけはホストクライアントが運ぶ）
   reloadWindow(): void
+  // 書きかけ置き場（core/unfinished.ts）の、鍵 key（unfinishedKey）の書きかけ（無ければ NO_UNFINISHED）。描き直しを起こさない（打つたびに描き直さないため）。
+  // 書きかけを預けるフック（ui/unfinished-hooks.ts）だけが使う（プラグインに渡す actions には入れない）
+  unfinished(key: string): Unfinished | typeof NO_UNFINISHED
+  // 書きかけを預ける（同じ鍵の物と入れ替える）・外す。書きかけを預けるフックだけが使う
+  holdUnfinished(unfinished: Unfinished): void
+  dropUnfinished(key: string): void
+  // 窓を読み直すときに運ぶ書きかけ（持ち主のプラグインが入っていない物と、向け先のページ・ブック・レコードが無くなった物は除く）。ホストクライアントだけが使う
+  unfinishedToCarry(): readonly Unfinished[]
   // この窓が、最後にフォーカスされた窓か（lastWindow）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setLastWindow(last: boolean): void
   // この窓の中に戻る先があるか（canGoBack）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
@@ -527,6 +536,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   startupError?: StartupError // 起動エラーの画面に出す物（起動を止めた窓だけが渡す）
   log?: (text: string, ...more: unknown[]) => void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す。無ければコンソールにだけ出す
   unreadableNotice?: UnreadableNotice // 窓を開く前に知らされた、読めない物のフォルダへ移った・戻った物（ホストクライアントが運んだ物）
+  unfinished?: readonly Unfinished[] // 読み直す前の窓の書きかけ置き場にあった書きかけ（ホストクライアントが運んだ物）
 }
 
 export type BooksAndTrash = { books: Books; trash: Books }

@@ -1,11 +1,12 @@
 // 人へ郵便を書くダイアログ: 受け手（ペアリングしたホストの利用者。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚）。
 // 画像は足したときにアセットの置き場に置き、レターはその id を持つ。［送る］で送信箱のレターを送る（下書きから開いたら、その下書きを直して送る）。
 // 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない。送った事も送信箱の状態で見せる）。
-// ［キャンセル］・Esc で閉じると、書いた物があれば送信箱に下書きで入れる
+// ［キャンセル］・Esc で閉じると、書いた物があれば送信箱に下書きで入れる。題と本文は書きかけ置き場にも預け、窓を読み直したあとに同じダイアログを開くと戻る
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react"
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
+import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { useImportAsset } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
@@ -39,8 +40,10 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
     args.draft === undefined ? undefined : (s.records[OUTBOX_LETTER.id]?.[args.draft] as OutboxLetter | undefined),
   )
   const [to, setTo] = useState<string | typeof NO_CHOICE>(draft?.addressee ?? args.addressee ?? NO_CHOICE)
-  const [title, setTitle] = useState(draft?.title ?? "")
-  const [body, setBody] = useState(draft?.body ?? "")
+  // 題と本文は書きかけ置き場にも預ける（読み直したあと、同じ郵便を書くダイアログを開くと戻る）
+  const on = draft ? { record: { kind: OUTBOX_LETTER.id, id: draft.id } } : undefined
+  const [title, setTitle] = useUnfinishedText(kit, { ...(on ? { on } : {}), form: "title" }, draft?.title ?? "")
+  const [body, setBody] = useUnfinishedText(kit, { ...(on ? { on } : {}), form: "body" }, draft?.body ?? "")
   const [images, setImages] = useState<readonly string[]>(draft?.images ?? [])
   const [putting, setPutting] = useState(0) // 置き場に置いている最中の画像の数
   const [problem, setProblem] = useState<string | null>(null)
