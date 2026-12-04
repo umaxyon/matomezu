@@ -29,7 +29,7 @@ const notice = (page: Page) => page.getByRole("alertdialog")
 async function toggleEx2(page: Page) {
   await openSettings(page)
   await settingsDialog(page).getByRole("tab", { name: "プラグイン" }).click()
-  const box = settingsDialog(page).getByRole("checkbox", { name: /ex2/ })
+  const box = settingsDialog(page).getByRole("switch", { name: /ex2/ })
   const on = await box.isChecked()
   await box.click()
   if (!on)
@@ -51,7 +51,7 @@ test("無効にする窓は移る物を確かめてから無効にし、ほか�
 
   await toggleEx2(page)
   const ask = notice(page)
-  await expect(ask.getByText("プラグインを無効にしますか？")).toBeVisible()
+  await expect(ask.getByText(/を無効にしますか？$/)).toBeVisible()
   await expect(ask.getByText("ページ 1 枚")).toBeVisible()
   await expect(ask.getByText("・ブック「フロー」 1 枚")).toBeVisible()
   await markReload(page)
