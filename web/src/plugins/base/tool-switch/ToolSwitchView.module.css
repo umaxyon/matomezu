@@ -94,16 +94,12 @@
 .switch[data-ring="false"] .icon[data-front="false"] {
   opacity: 0.45;
 }
-/* 枠に入れる: 親の高さに合わせ、コントロールセンターの「あなた」の枠と同じ角丸の枠で囲む */
-.switch[data-framed="true"] {
+/* 置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描く） */
+.switch[data-fill="true"] {
+  flex: 1;
+  align-self: stretch;
   width: auto;
   height: auto;
-  align-self: stretch;
   padding: 0 8px;
-  border: 1px solid var(--skin-border);
-  border-radius: 8px;
-  background: var(--skin-surface-raised);
-}
-.switch[data-framed="true"]:hover {
-  background: var(--skin-btn-hover);
+  border-radius: 0;
 }

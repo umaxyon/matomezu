@@ -217,8 +217,9 @@ test("プロジェクトの画面の間は、あなたの枠の横に選択と�
   const tools = page.locator("button[data-tool]")
   await expect(tools).toHaveAttribute("data-tool", "@matomezu/base:select")
   await expect(tools).toHaveAccessibleName("選択ツール")
-  const me = (await tools.locator("xpath=preceding-sibling::div[1]").boundingBox())!
-  const box = (await tools.boundingBox())!
+  const frame = tools.locator("xpath=..")
+  const me = (await frame.locator("xpath=preceding-sibling::div[1]").boundingBox())!
+  const box = (await frame.boundingBox())!
   expect(Math.abs(box.height - me.height)).toBeLessThan(1)
   expect(Math.abs(box.y - me.y)).toBeLessThan(1)
   await tools.click()
@@ -227,6 +228,9 @@ test("プロジェクトの画面の間は、あなたの枠の横に選択と�
   await expect(tools).toHaveAttribute("data-tool", "@matomezu/base:select")
   await page.getByRole("button", { name: "郵便箱", exact: true }).click()
   await expect(tools).toHaveCount(0)
+  // 空の枠も出さず、あなたの枠が広がる
+  const meWide = (await page.getByText("あなた", { exact: true }).locator("xpath=..").boundingBox())!
+  expect(meWide.width).toBeGreaterThan(me.width + box.width)
   await page.locator('button[aria-label="プロジェクト"]').click()
   await expect(tools).toHaveCount(1)
 })
