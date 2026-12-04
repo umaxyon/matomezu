@@ -4,13 +4,14 @@ import { defineTextAssist, defineTextSuggester } from "../base/ui"
 import { EMOJI_PLUGIN } from "."
 import { PANEL } from "./commands"
 import { EmojiPanel } from "./EmojiPanel"
+import { SmileIcon } from "./icons"
 import { kit } from "./kit"
 import { useEmojiSuggest } from "./suggest"
 
 const EMOJI_PANEL = defineTextAssist({
   id: PANEL,
   title: kit.message("Emoji"),
-  Icon: () => "😀",
+  Icon: SmileIcon,
   Panel: EmojiPanel,
 })
 

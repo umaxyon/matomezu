@@ -9,11 +9,13 @@
   border-radius: 3px;
   font-size: 13px;
   line-height: 1;
+  color: var(--skin-text-muted);
   cursor: pointer;
 }
 .button:hover,
 .button[aria-pressed="true"] {
   background: var(--skin-btn-hover);
+  color: var(--skin-text);
 }
 /* 開いた補助と入力サジェスト: 窓の上に重ねる吹き出し（見た目はほかの吹き出しと同じ） */
 .popover,

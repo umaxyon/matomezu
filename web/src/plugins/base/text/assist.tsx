@@ -36,7 +36,7 @@ export interface TextAssistPanelProps {
   target: TextTarget
   close: () => void
 }
-// 補助 1 つ: ボタンの名前（文言の鍵）・絵・パネル
+// 補助 1 つ: ボタンの名前（文言の鍵）・絵・パネル。絵を currentColor で描くと、ボタンの文字の色に合う
 export interface TextAssist {
   title: MessageKey
   Icon: () => ReactNode

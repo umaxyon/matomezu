@@ -103,6 +103,7 @@ func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
 		var err error
 		done, more, err = h.performOnce(receivePerform(r.to, r.args, r.participant, r.pairedHost, c, receiveKey("envelope", r)))
 		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s the envelope %s was not received by %s: %v\n", stamp(), r.envelope, r.to.Receiver, err)
 			done = Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}
 		}
 	}

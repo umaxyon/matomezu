@@ -81,18 +81,19 @@ func booksForTest(o Options) http.HandlerFunc {
 	}
 }
 
-// resetForTest は、POST /api/reset-for-test（{books, enabledPlugins}。置いてある物を全部消し、books を並びの順に置く。足した追加プラグインのうち enabledPlugins の物だけを有効にする。アクションも認可も通さない、テストの用意だけの入口）の処理
+// resetForTest は、POST /api/reset-for-test（{books, outsidePages, settings, enabledPlugins}。置いてある物を全部消し、books を並びの順に置く。利用者の設定を settings にし、足した追加プラグインのうち enabledPlugins の物だけを有効にする。アクションも認可も通さない、テストの用意だけの入口）の処理
 func resetForTest(o Options) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			Books          []json.RawMessage `json:"books"`
-			OutsidePages   []json.RawMessage `json:"outsidePages"`
-			EnabledPlugins []string          `json:"enabledPlugins"`
+			Books          []json.RawMessage          `json:"books"`
+			OutsidePages   []json.RawMessage          `json:"outsidePages"`
+			Settings       map[string]json.RawMessage `json:"settings"`
+			EnabledPlugins []string                   `json:"enabledPlugins"`
 		}
 		if !readJSON(w, r, &req) {
 			return
 		}
-		if err := o.Hub.resetForTest(req.Books, req.OutsidePages, req.EnabledPlugins); err != nil {
+		if err := o.Hub.resetForTest(req.Books, req.OutsidePages, req.Settings, req.EnabledPlugins); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -123,8 +124,8 @@ func (h *Hub) putBookForTest(id string, body json.RawMessage, base int64) (versi
 	return version, conflict, err
 }
 
-// resetForTest は、置き場所と世界を空にしてから books を置く（置き場所のブック・開いた時刻・アノテーション・設定・レコード（郵便も）も消す。つないでいる窓と追加プラグインはそのまま。窓には知らせないので、テストは開き直す）
-func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, enabledPlugins []string) error {
+// resetForTest は、置き場所と世界を空にしてから books を置く（置き場所のブック・開いた時刻・アノテーション・レコード（郵便も）も消し、利用者の設定は settings に enabledPlugins の有効の並びを重ねた物にする。つないでいる窓と追加プラグインはそのまま。窓には知らせないので、テストは開き直す）
+func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, settingsFor map[string]json.RawMessage, enabledPlugins []string) error {
 	ids := make([]string, len(books))
 	for i, body := range books {
 		var head struct {
@@ -140,10 +141,12 @@ func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, enabledPlugins
 	if err := h.clearBooksForTest(); err != nil {
 		return err
 	}
-	settings := json.RawMessage("null")
 	if len(enabledPlugins) > 0 {
-		list, _ := json.Marshal(enabledPlugins)
-		settings = json.RawMessage(`{"` + enabledPluginsSetting + `":` + string(list) + `}`)
+		settingsFor = withEnabledPlugins(settingsFor, enabledPlugins)
+	}
+	settings, _ := json.Marshal(settingsFor)
+	if len(settingsFor) == 0 {
+		settings = json.RawMessage("null")
 	}
 	if err := h.store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: settings}}); err != nil {
 		return err
@@ -155,7 +158,7 @@ func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, enabledPlugins
 		return err
 	}
 	h.settings = nil
-	if len(enabledPlugins) > 0 {
+	if len(settingsFor) > 0 {
 		h.settings = settings
 	}
 	h.reusePluginsForSettings("")
@@ -323,18 +326,34 @@ func enablePluginsForTest(o Options) http.HandlerFunc {
 	}
 }
 
-// enablePluginsForTest は、足した追加プラグインのうち ids の物だけを有効にする設定を残し、エンジンを組み直す
+// enablePluginsForTest は、利用者の設定のほかの項目は残し、有効の並びだけを、足した追加プラグインのうち ids の物にして、エンジンを組み直す
 func (h *Hub) enablePluginsForTest(ids []string) error {
-	list, _ := json.Marshal(ids)
-	settings := json.RawMessage(`{"` + enabledPluginsSetting + `":` + string(list) + `}`)
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	now := map[string]json.RawMessage{}
+	if len(h.settings) > 0 {
+		if err := json.Unmarshal(h.settings, &now); err != nil {
+			return err
+		}
+	}
+	settings, _ := json.Marshal(withEnabledPlugins(now, ids))
 	if err := h.store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: settings}}); err != nil {
 		return err
 	}
 	h.settings = settings
 	h.reusePluginsForSettings("")
 	return nil
+}
+
+// withEnabledPlugins は、利用者の設定 settings の有効の並びを ids にした物を返す（settings は変えない）
+func withEnabledPlugins(settings map[string]json.RawMessage, ids []string) map[string]json.RawMessage {
+	next := maps.Clone(settings)
+	if next == nil {
+		next = map[string]json.RawMessage{}
+	}
+	list, _ := json.Marshal(ids)
+	next[enabledPluginsSetting] = list
+	return next
 }
 
 // enabledPluginsSetting は、有効にした追加プラグインの id の並びを持つ利用者の設定の項目（テストの用意が書くのに使う。エンジンが role で読む）

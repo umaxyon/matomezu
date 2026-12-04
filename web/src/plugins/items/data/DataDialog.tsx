@@ -3,8 +3,8 @@
 // 上でキャプション・本文と文字の置き場所（TextFields）、見た目（表・棒・折れ線・円・散布図）と軸（AxesFields）を選ぶ。軸の列は下書きの列から選ぶ。
 // 文字の列を数の列に変えられるのは、どのセルも数として読めるときだけ。置けない（紙からはみ出すなど）ときは閉じずに理由を出す
 import { useId, useState } from "react"
-import { NO_ITEM } from "../../../plugin-api"
-import { type DialogProps, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
+import { NO_ITEM, type UnfinishedOn } from "../../../plugin-api"
+import { type DialogProps, useHoldUnfinished, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
 import { ActionButton, Dialog, Form, Problem, TextField } from "../../base/ui"
 import { AxesFields } from "./AxesFields"
 import { DATA_SET } from "./actions"
@@ -56,6 +56,7 @@ export function EditDataDialog({ args, onClose }: DialogProps<{ page: string; it
       start={toDraft(placed.table)}
       startAxes={toAxesDraft(placed.props, placed.table)}
       startText={textDraftOf(placed.props)}
+      body={{ on: { page: args.page }, form: `${args.item}:body` }}
       onSubmit={save}
       onClose={onClose}
     />
@@ -76,12 +77,14 @@ function DataDialog({
   start,
   startAxes,
   startText,
+  body,
   onSubmit,
   onClose,
 }: {
   start: Draft
   startAxes: AxesDraft
   startText: DataTextDraft
+  body: { on: UnfinishedOn; form: string } // 本文を書きかけ置き場に預ける所（窓を読み直したあと、同じダイアログを開くと戻る）
   onSubmit: (d: Draft, a: AxesDraft, text: DataTextDraft) => boolean // 決められたか
   onClose: () => void
 }) {
@@ -90,6 +93,9 @@ function DataDialog({
   const [draft, setDraft] = useState(start)
   const [axes, setAxes] = useState(startAxes)
   const [text, setText] = useState(startText)
+  useHoldUnfinished(kit, body, startText.body ?? "", text.body ?? "", restored =>
+    setText(t => ({ ...t, body: restored })),
+  )
   const [problem, setProblem] = useState<"fit" | "type" | null>(null)
   const change = (next: Draft, nextAxes = axes) => {
     setDraft(next)

@@ -26,6 +26,7 @@ import {
   useUpdatePluginState,
 } from "../../../ui/plugin-state-hooks"
 import { useStageHere } from "../../../ui/scope"
+import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
 import { usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
@@ -63,6 +64,7 @@ import {
   noteSendOf,
   noteToOf,
   shownRecipient,
+  unfinishedOnOf,
 } from "."
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { GrowingText } from "./NoteForm"
@@ -180,7 +182,11 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   }, [recipient, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
   useAnnotationEditLock(to, isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))])
-  const written = stand.text.trim() !== ""
+  // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
+  const text = stand.text
+  const setText = (text: string) => set({ ...stand, text })
+  useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: "new-note" }, "", text, setText)
+  const written = text.trim() !== ""
   const ready = noteSendOf(stand, undefined, page) !== null
   const now = newNoteAnchors(stand, page)
   const anchors = now === GONE ? stand.anchors : now
@@ -215,13 +221,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             }))}
           />
         )}
-        <GrowingText
-          value={stand.text}
-          onChange={text => set({ ...stand, text })}
-          placeholder={t("Note…")}
-          label={t("Note")}
-          autoFocus
-        />
+        <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
         <div className={form.buttons}>
           <button
             type="button"
@@ -308,7 +308,10 @@ function NoteEditor({
   const removable = useAnnotationAllowed(NOTE_REMOVE.id, { note: id }, to).ok
   // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
   const viewOnly = !update.ok && update.hidden
+  // 直している文は書きかけ置き場にも預ける（読み直したあと、同じ伝言を開くと戻る）
   const text = stand.text ?? props.text
+  const setText = (v: string) => set({ ...stand, text: v })
+  useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: `note:${id}` }, props.text, text, setText)
   const edited = stand.text !== undefined
   useAnnotationEditLock(to, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
@@ -326,7 +329,7 @@ function NoteEditor({
           <>
             <GrowingText
               value={text}
-              onChange={v => set({ ...stand, text: v })}
+              onChange={setText}
               placeholder={t("Note…")}
               label={t("Note")}
               readOnly={!updatable}

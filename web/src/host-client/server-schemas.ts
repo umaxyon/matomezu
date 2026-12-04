@@ -127,6 +127,7 @@ export const HostStatusSchema = z.object({
   wslProxy: WSL_PROXY_STATES.optional(),
   wslProxyAddrs: z.array(z.string()).optional(),
   firewall: z.enum(["allowed", "absent", "ineffective"]).optional(),
+  macFirewall: z.enum(["blocked", "block-all"]).optional(),
   connect: z.boolean().optional(),
   screen: z
     .object({
