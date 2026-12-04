@@ -1,17 +1,15 @@
-// データの編集の列の設定: データの編集の上に重ねるモーダル（base の ModalForm）。列ごとの行に、並べ替えのつまみ（⋮⋮。上下にドラッグ）・名前・型・（数の列だけ）空を 0 にするか・消す ×、
+// データの編集の列の設定: データの編集の上に重ねるモーダル（base の ModalForm）。列ごとの行に、並べ替えのつまみ（上下にドラッグ。base の useGripDrag）・名前・型・（数の列だけ）空を 0 にするか・消す ×、
 // 下に「＋ 列を足す」。決めると、編集中の下書きに当てはめる（draft.ts の applyColumns。ブックに書くのはデータの編集の確定）。
-// 文字の列を数の列にするのは、どのセルも数として読めるときだけ（読めなければ、その列に理由を出して決めない）。並べ替えの途中の位置はこのビューに持つ
-import { type PointerEvent, useRef, useState } from "react"
+// 文字の列を数の列にするのは、どのセルも数として読めるときだけ（読めなければ、その列に理由を出して決めない）
+import { useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { ModalForm, Problem, TextField } from "../../base/ui"
+import { moved } from "../../base"
+import { Grip, ModalForm, Problem, TextField, useGripDrag } from "../../base/ui"
 import styles from "./DataDialog.module.css"
 import { applyColumns, type ColumnPlan } from "./draft"
 import { type GridState, withColumns } from "./grid"
 import { kit } from "./kit"
 import { type ColumnType, MAX_COLUMNS } from "./table"
-
-// 列の設定の行の高さ（ドラッグで動いた行の数を、動いた量から数える）
-const ROW_HEIGHT = 36
 
 // 並べている列 1 つ（key は並べ替えの間も変わらない、このモーダルの中の名前）
 type PlanRow = ColumnPlan & { key: number }
@@ -33,11 +31,22 @@ export function ColumnsModal({
       from: i,
       name: c.name,
       type: c.type,
-      ...(c.emptyAsZero === false ? { emptyAsZero: false as const } : {}),
+      ...(c.required === true ? { required: true as const } : {}),
     })),
   )
   const [bad, setBad] = useState<number | null>(null) // 数の列にできなかった列の key
-  const [drag, setDrag] = useState<{ key: number; startY: number; from: number } | null>(null)
+  // つまみのドラッグで、離した行の位置へ動かす（行の名前は key の文字）
+  const order = plan.map(r => String(r.key))
+  const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
+    (dragging, over) =>
+      setPlan(p => {
+        const from = p.find(r => String(r.key) === dragging)
+        const to = p.find(r => String(r.key) === over)
+        return from && to ? moved(p, from, to) : p
+      }),
+    order,
+    key => plan.find(r => String(r.key) === key)?.name ?? "",
+  )
   const edit = (key: number, change: Partial<ColumnPlan>) => {
     setPlan(p => p.map(r => (r.key === key ? { ...r, ...change } : r)))
     if (key === bad) setBad(null)
@@ -51,42 +60,12 @@ export function ColumnsModal({
     set(withColumns(grid, done))
     onClose()
   }
-  // つまみを押して上下に動かすと、動いた行の数だけ列を動かす
-  const grab = (e: PointerEvent<HTMLElement>, key: number) => {
-    if (e.button !== 0) return
-    e.preventDefault()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    setDrag({ key, startY: e.clientY, from: plan.findIndex(r => r.key === key) })
-  }
-  const move = (e: PointerEvent<HTMLElement>) => {
-    if (!drag) return
-    const to = Math.max(0, Math.min(plan.length - 1, drag.from + Math.round((e.clientY - drag.startY) / ROW_HEIGHT)))
-    const at = plan.findIndex(r => r.key === drag.key)
-    if (to === at) return
-    setPlan(p => {
-      const moving = p[at]
-      if (!moving) return p
-      const rest = p.filter((_, i) => i !== at)
-      return [...rest.slice(0, to), moving, ...rest.slice(to)]
-    })
-  }
   return (
     <ModalForm title={t("Column settings")} ok={t("OK")} cancel={t("Cancel")} ready onOk={ok} onCancel={onClose}>
       <ul className={styles.columns}>
         {plan.map(r => (
-          <li key={r.key} data-dragging={drag?.key === r.key}>
-            <button
-              type="button"
-              className={styles.grip}
-              tabIndex={-1}
-              aria-label={t("Move column")}
-              onPointerDown={e => grab(e, r.key)}
-              onPointerMove={move}
-              onPointerUp={() => setDrag(null)}
-              onPointerCancel={() => setDrag(null)}
-            >
-              ⋮⋮
-            </button>
+          <li key={r.key} className={markClass} {...dragRowProps(String(r.key))}>
+            <Grip {...gripProps(String(r.key))} />
             <TextField
               className={styles.columnName}
               aria-label={t("Column name")}
@@ -104,12 +83,12 @@ export function ColumnsModal({
             <label className={styles.zero} data-hidden={r.type !== "number"}>
               <input
                 type="checkbox"
-                checked={r.emptyAsZero !== false}
+                checked={r.required !== true}
                 disabled={r.type !== "number"}
                 onChange={e => {
-                  const { emptyAsZero: _, ...rest } = r
+                  const { required: _, ...rest } = r
                   setPlan(p =>
-                    p.map(x => (x.key === r.key ? (e.target.checked ? rest : { ...rest, emptyAsZero: false }) : x)),
+                    p.map(x => (x.key === r.key ? (e.target.checked ? rest : { ...rest, required: true }) : x)),
                   )
                 }}
               />
@@ -127,6 +106,7 @@ export function ColumnsModal({
           </li>
         ))}
       </ul>
+      {ghost}
       <button
         type="button"
         className={styles.add}

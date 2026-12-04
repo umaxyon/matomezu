@@ -163,15 +163,6 @@
 .columns li > :last-child:not(button) {
   grid-column: 2 / -1;
 }
-.grip {
-  padding: 4px;
-  border: none;
-  background: none;
-  color: var(--skin-text-muted);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
 .columnName {
   box-sizing: border-box;
   width: 100%;

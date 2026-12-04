@@ -52,6 +52,16 @@ test("置いたデータは表を持たず、見た目は表で、置いたと�
   expect(data.table).toBeUndefined()
 })
 
+test("data-set: 空を許さない（required）は数の列で残り、文字の列や true でない値は断る", () => {
+  const store = ready()
+  place(store)
+  const required = { name: "売上", type: "number", required: true }
+  expect(set(store, { ...MONTHS, columns: [MONTHS.columns[0], required] }).ok).toBe(true)
+  expect((at(store, "n1").table as { columns: unknown[] }).columns[1]).toMatchObject(required)
+  expect(set(store, { ...MONTHS, columns: [{ ...MONTHS.columns[0], required: true }, required] }).ok).toBe(false)
+  expect(set(store, { ...MONTHS, columns: [MONTHS.columns[0], { ...required, required: false }] }).ok).toBe(false)
+})
+
 test("data-set は表を丸ごと入れ替え、列と行に id を振って返す。id を書いた列と行は、その id を保つ", () => {
   const store = ready()
   place(store)

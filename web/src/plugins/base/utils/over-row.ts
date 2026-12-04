@@ -1,5 +1,5 @@
 // つまみのドラッグで、ポインタの所の行を決める（純粋）
-import { within } from "../../base"
+import { within } from "./drag"
 
 interface Box {
   left: number

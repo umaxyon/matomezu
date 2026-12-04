@@ -75,7 +75,6 @@ export const DATA_MESSAGES = defineMessages({
   "Column settings": { en: "Column settings", ja: "列の設定" },
   "Column settings…": { en: "Column settings…", ja: "列の設定…" },
   "Empty is 0": { en: "Empty is 0", ja: "空を 0 にする" },
-  "Move column": { en: "Move column", ja: "列を動かす" },
   "Discard changes and close?": { en: "Discard changes and close?", ja: "書き換えを捨てて閉じますか？" },
   Discard: { en: "Discard", ja: "捨てる" },
   Keep: { en: "Keep editing", ja: "続ける" },

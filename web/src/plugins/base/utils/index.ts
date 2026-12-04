@@ -25,6 +25,7 @@ export {
 export { type LinkTarget, linkTarget } from "./link-target"
 export { changeWithLock } from "./lock"
 export { MOTION_MS } from "./motion-ms"
+export { moved } from "./moved"
 export { hasOpenedPage, stagePageId } from "./opened-page"
 export { actionsOfPage } from "./page-actions"
 export { toPaperDelta } from "./paper-delta"
