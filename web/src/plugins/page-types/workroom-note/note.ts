@@ -39,6 +39,7 @@ export const WORKROOM_NOTE = kit.definePageType({
     { title: kit.message("Workroom note"), fields: { which: "workroom" } },
     { title: kit.message("Operations note"), fields: { which: "operations" } },
   ],
+  workroomPageLines: kit.message("Workroom note lines"),
   aiDrawn: NOTE_AI_DRAWN, // AI の read_page に、ビューと同じ行を drawn で見せる
 })
 

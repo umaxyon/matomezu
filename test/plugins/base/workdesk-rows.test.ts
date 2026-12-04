@@ -59,13 +59,14 @@ const library = (): Library => {
   } as Folder
   return { pages: t.pages, folders: { ...t.folders, [YARD]: yard } }
 }
-const desk = (room: string, book: string | undefined, title = room): Workdesk => ({
+const desk = (room: string, book: string | undefined, title = room, own?: string): Workdesk => ({
   room,
   title,
   bird: "suzume",
   palette: "p",
   bookTitle: `${title} の机`,
   book,
+  own,
 })
 // r1 と r2 は同じブック wb を今の作業にし、r3 はブックがまだ無い
 const shownWith = (desks: readonly Workdesk[]) => ({ ...NOTHING_SHOWN, desks })
@@ -99,6 +100,32 @@ test("ワークルームのフォルダの下に作業机、その下にワー�
   ])
   // 作業机が無ければ、ワークルームのフォルダは空
   expect(rowsIn(l, "wr", NAMING, NOTHING_SHOWN)).toEqual([])
+})
+
+test("作業中の作業机は、ワーカーブックの下にワークルーム自身のブックも出し、その中の物は別の id で出す。映さなくなった行は作業机に戻す", () => {
+  const l = library()
+  const working = [desk("r1", "wb", "r1", "wc")]
+  expect(rowsIn(l, deskRowId("r1"), NAMING, shownWith(working))).toMatchObject([
+    { id: deskBookRowId("r1"), kind: "book", title: "M-0133" },
+    { id: deskBookRowId("r1", "own"), kind: "book", title: "M-0126" },
+  ])
+  expect(rowsIn(l, deskBookRowId("r1", "own"), NAMING, shownWith(working)).map(r => r.id)).toEqual([
+    deskEntryRowId("r1", "p3", "own"),
+  ])
+  const f = folders()
+  expect(pathTo(f, deskEntryRowId("r1", "p3", "own"), shownWith(working))).toEqual([
+    HOME_ID,
+    "wr",
+    deskRowId("r1"),
+    deskBookRowId("r1", "own"),
+    deskEntryRowId("r1", "p3", "own"),
+  ])
+  const open = (id: string, kind: "book" | "page") => openTargetOf(f, { id, kind, readable: true }, shownWith(working))
+  expect(open(deskBookRowId("r1", "own"), "book")).toEqual({ to: "book", book: "wc" })
+  expect(open(deskEntryRowId("r1", "p3", "own"), "page")).toEqual({ to: "book", book: "wc", page: "p3" })
+  expect(entryPlaceOf(f, "wc", () => shownWith(working))).toMatchObject({ picked: deskBookRowId("r1", "own") })
+  // 作業が終わってワークルーム自身のブックがワーカーブックになれば、下の行は作業机に戻す
+  expect(openedFolderOf(f, deskEntryRowId("r1", "p3", "own"), shownWith(DESKS))).toBe(deskRowId("r1"))
 })
 
 test("パンくずと開く先は、実の物で決める（ブックがまだ無いワーカーブック・無くなった作業机は開かない）", () => {

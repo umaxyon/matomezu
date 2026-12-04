@@ -220,6 +220,7 @@ export {
   WriteMailIcon,
 } from "./mail/ui"
 export {
+  CompactMarkdown,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   type MarkdownRead,
@@ -235,6 +236,7 @@ export {
   PageSettingsDialogView,
   type PageSettingsDialogViewProps,
   type PaperValue,
+  pageTypeIconOf,
   useNewPage,
   usePageProblems,
   usePaperControls,
@@ -243,11 +245,11 @@ export {
   AdminCrown,
   BirdFaceView,
   CrownIcon,
+  OwnBookContentsView,
   PendingBalloon,
   useAliveNow,
   useAskRefresh,
   useContextGauge,
-  useOwnBookPages,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,

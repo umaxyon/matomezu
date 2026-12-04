@@ -28,6 +28,7 @@ import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
 import { BINDER_OPEN, PAGE_OPEN, REFERENCE_OPEN } from "../pages"
 import { FileIcon } from "../pages/FileIcon"
+import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ReferenceIcon } from "../pages/ReferenceIcon"
 import { EmojiText } from "../text/EmojiText"
 import { DragGhost } from "../utils/DragGhost"
@@ -118,7 +119,7 @@ export function PageTabs() {
       {lineup.map(e => {
         const look = shownOf(e, { pages, folders })
         const binderIcon = look?.kind === "binder" ? binderTypeIcons.get(look.type) : undefined
-        const icon = binderIcon ?? (look && pageTypeIcons.get(look.type)) ?? <FileIcon />
+        const icon = binderIcon ?? (look ? pageTypeIconOf({ pageTypeIcons }, look.type) : <FileIcon />)
         return (
           <span key={e.id} className={styles.slot} ref={tabDrag.slot(e.id)} data-carried={drag?.id === e.id}>
             <button
