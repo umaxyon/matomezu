@@ -53,7 +53,8 @@ function board() {
       l.kind === "lane" && (l.working === true) === working && l.id !== projectRecord().doneLane ? [l.id] : [],
     )[0] as string
   const add = (args: Record<string, unknown> = {}) =>
-    (user("ticket-add", { project, name: "t", ...args }) as Done & { result: { ticket: string } }).result.ticket
+    (user("ticket-add", { project, name: "t", lane: "unsorted", ...args }) as Done & { result: { ticket: string } })
+      .result.ticket
   const ask = (workroom: string) =>
     act(ai(workroom), "@matomezu/base:close-request-open", { title: "T-0001 済み", body: "main に入りました" })
   const request = (id: string) => w.records[CLOSE_REQUEST.id]?.[id] as CloseRequest

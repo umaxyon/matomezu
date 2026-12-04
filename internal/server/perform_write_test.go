@@ -416,7 +416,7 @@ func TestABulkActsOnARecordItAdded(t *testing.T) {
 		project = id
 	}
 	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
-		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget"}`, nil, "t1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 		step("@matomezu/taskboard:ticket-complete", `{}`, &engine.On{Record: "t1"}, "h1"),
 	}, Client: c.id, Seq: 1})
 	if err != nil || !done.OK || store.applied != 1 {
@@ -612,7 +612,7 @@ func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
 		project = id
 	}
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
-		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget"}`, nil, "t1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
 		t.Fatalf("add = %+v, %v", done, err)
 	}
@@ -644,7 +644,7 @@ func TestReadRecordsShowsTheAnnotationsOfARecord(t *testing.T) {
 		project = id
 	}
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
-		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget"}`, nil, "t1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
 		t.Fatalf("add = %+v, %v", done, err)
 	}
@@ -684,7 +684,7 @@ func TestTalkAndExpiryReachTheNotesOfARecord(t *testing.T) {
 		project = id
 	}
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
-		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget"}`, nil, "t1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
 		t.Fatalf("add = %+v, %v", done, err)
 	}

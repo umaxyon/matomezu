@@ -40,8 +40,8 @@ function setup() {
   }
   const project = (prefix: string) => act(A("project-add"), { prefix }).result?.project as string
   const [p1, p2] = [project("T-"), project("U-")]
-  const t1 = act(A("ticket-add"), { project: p1, name: "a" }).result?.ticket as string
-  const t2 = act(A("ticket-add"), { project: p2, name: "b" }).result?.ticket as string
+  const t1 = act(A("ticket-add"), { project: p1, name: "a", lane: "unsorted" }).result?.ticket as string
+  const t2 = act(A("ticket-add"), { project: p2, name: "b", lane: "unsorted" }).result?.ticket as string
   const room = act("@matomezu/base:workroom-add", { name: "sub9", bird: "inko" }).result?.workroom as string
   const library = libraryWith([
     testBook("b1", "T-0001", [drawingPage("b1-p"), drawingPage("b1-old", { title: "T-0001 前からの物" })]),

@@ -26,7 +26,7 @@ import {
 import { projectOf } from "../project/actions"
 import { STORY, storyLabel } from "../story"
 import { ticketLabel } from "./label"
-import { type Candidate, type Resolved, resolve } from "./resolve"
+import { type Candidate, list, type Resolved, resolve } from "./resolve"
 import { PRIORITIES, PRIORITY_DEFAULT, TICKET, TICKET_NAME_MAX, type Ticket, VOLUME_DEFAULT, VOLUMES } from "./ticket"
 
 // アクションが読んだチケット（reads が id で答えた物）
@@ -38,9 +38,19 @@ const lanesOf = (project: Project): Candidate[] =>
   project.lanes.flatMap(l => (l.kind === "lane" ? [{ id: l.id, name: l.name }] : []))
 const tagCandidates = (project: Project): Candidate[] => project.tags.map(t => ({ id: t.id, name: t.name }))
 
+// 選べるレーンの文（断りに添える）: 1 レーン 1 行に「名前 (id): prompt」（prompt が空なら「名前 (id)」）、最後に unsorted。完了のレーンは選べないので並べない
+function laneChoices(project: Project): string {
+  const lines = project.lanes.flatMap(l =>
+    l.kind === "lane" && l.id !== project.doneLane
+      ? [`- ${l.name} (${l.id})${l.prompt.trim() === "" ? "" : `: ${l.prompt.trim().replace(/\s*\n\s*/g, " ")}`}`]
+      : [],
+  )
+  return `choose one of these lanes (name (id): prompt), or ${UNSORTED}:\n${[...lines, `- ${UNSORTED}`].join("\n")}`
+}
+
 // レーン ref（id か名前。未分類は予約の unsorted）を id に決める。今のレーン current と同じ id ならそのまま通す（消したレーンのままでもよい）
 const pickLane = (project: Project, ref: string, current?: string): Resolved =>
-  ref === current ? { id: ref } : resolve(ref, lanesOf(project), "lane", UNSORTED)
+  ref === current ? { id: ref } : resolve(ref, lanesOf(project), "lane", UNSORTED, laneChoices(project))
 
 // 並び refs（id か名前）を id の並びに決める。今の並び current にある id はそのまま通す（消した物のままでもよい）。ほかは pick で 1 つずつ決め、同じ物を 2 回は断る（twice は断りの文）
 function pickAll(
@@ -65,7 +75,7 @@ const pickTags = (project: Project, refs: readonly string[], current: readonly s
     current,
     ref => {
       const enabled = tagCandidates({ ...project, tags: project.tags.filter(t => t.enabled) })
-      const found = resolve(ref, tagCandidates(project), "tag", undefined, enabled)
+      const found = resolve(ref, tagCandidates(project), "tag", undefined, list(enabled))
       if ("declined" in found) return found
       return current.includes(found.id) || enabled.some(t => t.id === found.id)
         ? found
@@ -158,7 +168,7 @@ function makeCurrentFor(
     return { declined: "makeCurrent is only for the administrator's AI and the user: ask the administrator" }
   if (added.length === 0) return { declined: "makeCurrent needs a workroom newly added to the assignees" }
   if (given && !inWorkingLane(project, lane) && !inDoneLane(project, lane))
-    return { declined: "with makeCurrent, give a working lane or leave lane out" }
+    return { declined: "with makeCurrent, the lane given must be a working lane" }
   const working = laneToWorkOn(project, lane)
   if (typeof working !== "string") return working
   return { lane: working, rooms: added }
@@ -222,7 +232,7 @@ function laneForNewAssignees(
 export const TICKET_ADD = kit.defineAction({
   id: "ticket-add",
   title: "add ticket",
-  aiDescription: `Add a ticket to the project (its id). name is up to 50 characters, body is markdown. lane is a lane of the project by its id or name (left out or the word unsorted: unsorted, but the first working lane, if any, when assignees are given), tags are enabled tags of the project by their ids or names (left out or empty: no tag; no tag twice), story is a story of the project that is not closed, by its id, its label (such as S01) or its name (left out: no story), assignees are the workrooms by their ids or names, in order (the first is the lead; no workroom twice), priority is lowest, low, medium (the default), high or highest, volume (how much work it is) is xs, s, m, l or xl, or none (the default: not estimated yet). The done lane of the project cannot be chosen (tickets get there with ticket-complete). A lane that is named like the word unsorted is pointed at by its id. A refusal for a name that is not there lists the names and ids to choose from. Read the prompts of the lanes and the tags of the project (read_records) and follow them. When adding a ticket, also read the stories of the project that are not closed (read_records, with their bodies) and give story the one whose aim, told in its body, the ticket serves; when none fits, leave story out. Refused when the project is closed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). Returns the ticket's id and number, the number with the prefix of the project as label (such as M-0001), and the lane, the tags, the story and the assignees as the ids they were taken for. ${MAKE_CURRENT_TEXT}`,
+  aiDescription: `Add a ticket to the project (its id). name is up to 50 characters, body is markdown. lane is a lane of the project by its id or name, or the word unsorted, tags are enabled tags of the project by their ids or names (left out or empty: no tag; no tag twice), story is a story of the project that is not closed, by its id, its label (such as S01) or its name (left out: no story), assignees are the workrooms by their ids or names, in order (the first is the lead; no workroom twice), priority is lowest, low, medium (the default), high or highest, volume (how much work it is) is xs, s, m, l or xl, or none (the default: not estimated yet). The done lane of the project cannot be chosen (tickets get there with ticket-complete). A lane that is named like the word unsorted is pointed at by its id. A refusal for a name that is not there lists the names and ids to choose from (for a lane, also its prompt). Read the prompts of the lanes and the tags of the project (read_records) and follow them. When adding a ticket, also read the stories of the project that are not closed (read_records, with their bodies) and give story the one whose aim, told in its body, the ticket serves; when none fits, leave story out. Refused when the project is closed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). Returns the ticket's id and number, the number with the prefix of the project as label (such as M-0001), and the lane, the tags, the story and the assignees as the ids they were taken for. ${MAKE_CURRENT_TEXT}`,
   target: TICKET.id,
   writes: [CURRENT_WORK.id],
   reads: (args, actor) => [
@@ -236,7 +246,7 @@ export const TICKET_ADD = kit.defineAction({
     project: zod.string().min(1),
     name: zod.string().trim().min(1).max(TICKET_NAME_MAX),
     body: zod.string().optional(),
-    lane: zod.string().min(1).optional(),
+    lane: zod.string().min(1),
     tags: zod.array(zod.string().min(1)).optional(),
     story: zod.string().min(1).optional(),
     assignees: zod.array(zod.string().min(1)).optional(),
@@ -249,7 +259,7 @@ export const TICKET_ADD = kit.defineAction({
     if (now !== "none") return null
     const project = projectOf(ctx, args.project)
     if (!project) return { declined: "the project is not there" }
-    const picked = pickLane(project, args.lane ?? UNSORTED)
+    const picked = pickLane(project, args.lane)
     if ("declined" in picked) return picked
     if (inDoneLane(project, picked.id)) return { declined: DONE_LANE_REFUSAL }
     const tags = pickTags(project, args.tags ?? [], [])
@@ -258,9 +268,8 @@ export const TICKET_ADD = kit.defineAction({
     if (story && "declined" in story) return story
     const assignees = pickAssignees(ctx, args.assignees ?? [], [])
     if ("declined" in assignees) return assignees
-    const assumed = args.lane === undefined ? laneForNewAssignees(project, picked.id, [], assignees.ids) : picked.id
     const id = ctx.newId()
-    const made = makeCurrentFor(args.makeCurrent, ctx, project, assumed, args.lane !== undefined, assignees.ids)
+    const made = makeCurrentFor(args.makeCurrent, ctx, project, picked.id, true, assignees.ids)
     if ("declined" in made) return made
     const others = currentWorkWritesFor(ctx, id, args.waitingAssignees, assignees.ids, made.rooms)
     if ("declined" in others) return others
