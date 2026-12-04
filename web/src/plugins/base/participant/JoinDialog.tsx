@@ -21,7 +21,14 @@ import { useNow } from "../utils/useNow"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
 import { BirdFaceView } from "./BirdFaceView"
 import { PARTICIPANT_WELCOME_DIALOG } from "./dialogs"
-import { useIsAlive, useOwnBookPages, useParticipantLive, useParticipants, usePresenceOf, useWorkrooms } from "./hooks"
+import {
+  useIsAlive,
+  useOwnBookContents,
+  useParticipantLive,
+  useParticipants,
+  usePresenceOf,
+  useWorkrooms,
+} from "./hooks"
 import { shownModel } from "./live"
 import styles from "./Participant.module.css"
 import { type JoinMode, joinChoice, NO_SUBMIT, occupantOf, START_NEW, takeable } from "./workroom"
@@ -55,7 +62,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   // 確かめている途中の、引き継ぐワークルーム（無ければ、まだ確かめていない）
   const [confirming, setConfirming] = useState<{ target: Workroom; discardable: boolean } | undefined>(undefined)
   // 引き継がずに入り直すと、前のワークルーム自身のワーカーブックが完全に消える
-  const discardedPages = useOwnBookPages(confirming?.target.id ?? "")
+  const discarded = useOwnBookContents(confirming?.target.id ?? "")
   const [name, setName] = useState(first?.wantedName ?? first?.sessionName ?? "")
   const [bird, setBird] = useState<Bird>(BIRD_IDS[0])
   const [palette, setPalette] = useState<string | undefined>(undefined)
@@ -121,8 +128,10 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
               : "Taking over keeps its name, bird and palette.",
           )}
         </p>
-        {discardable && discardedPages > 0 ? (
-          <p className={styles.paletteName}>{t("Pages to be removed: {n}", { n: discardedPages })}</p>
+        {discardable && (discarded.lines > 0 || discarded.pages > 0) ? (
+          <p className={styles.paletteName}>
+            {t("Lines and pages to be removed: {lines} {pages}", { lines: discarded.lines, pages: discarded.pages })}
+          </p>
         ) : null}
         <div className={styles.buttons}>
           <ActionButton onClick={() => setConfirming(undefined)}>{t("Back")}</ActionButton>

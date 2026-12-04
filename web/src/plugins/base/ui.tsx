@@ -247,7 +247,7 @@ export {
   useAliveNow,
   useAskRefresh,
   useContextGauge,
-  useOwnBookPages,
+  useOwnBookContents,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,

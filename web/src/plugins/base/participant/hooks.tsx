@@ -27,7 +27,7 @@ import { workroomActivityOf } from "./activity"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
 import { adminRoomOf, type WorkroomRow, workroomRows } from "./rows"
-import { ownBookPagesOf } from "./workdesks"
+import { type OwnBookContents, ownBookContentsOf } from "./workdesks"
 import { type FoundWorkerBook, foundWorkerBookOf, NO_WORKER_BOOK, workerBookOf, workerBookReadsOf } from "./worker-book"
 import { NOT_CALLED, type Presence } from "./workroom"
 
@@ -175,9 +175,10 @@ export function useAskRefresh(): (room: string, participant: string) => Promise<
   )
 }
 
-// ワークルーム room 自身のワーカーブックのページの数（ワークルームを消す・引き継がずに入り直すと消える。ブックが無ければ 0）
-export function useOwnBookPages(room: string): number {
-  return useMatomezuState(s => ownBookPagesOf(s.folders, room))
+// ワークルーム room 自身のワーカーブックの中の消える物（ノートの行などと、ほかのページの数。ワークルームを消す・引き継がずに入り直すと消える。ブックが無ければどちらも 0）
+export function useOwnBookContents(room: string): OwnBookContents {
+  const catalog = useCoreCatalog()
+  return useMatomezuState(useShallow(s => ownBookContentsOf(catalog, s, room)))
 }
 
 const NO_PAGES: readonly string[] = []

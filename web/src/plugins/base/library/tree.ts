@@ -34,7 +34,7 @@ function openedDeskRow(folders: Folders, folder: string, desks: LibraryShown["de
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined || place === GONE) return workroomsFolderOf(folders) ?? HOME_ID
   if (deskHolds(folders, place)) return place.id
-  return place.at === "entry" ? deskBookRowId(place.desk.room) : deskRowId(place.desk.room)
+  return place.at === "entry" ? deskBookRowId(place.desk.room, place.which) : deskRowId(place.desk.room)
 }
 
 // ツリーで中を出しているフォルダ: 値 unfolded が無ければ、書庫ホームだけ

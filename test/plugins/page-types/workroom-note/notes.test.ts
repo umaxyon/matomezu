@@ -89,6 +89,22 @@ describe("行を足す（note-line-add）", () => {
     expect(Object.keys(n.pagesIn(book)).sort()).toEqual(["operations", "workroom"])
   })
 
+  test("ワークルームを作ると、同じ書き込みでそのワークルーム自身のブックとノートのページ 2 枚が現れる（利用者の言語の名前で）", () => {
+    const n = notes({ "@matomezu/base:lang": "matomezu:ja" })
+    const done = n.act(USER, "@matomezu/base:workroom-add", { name: "新しい部屋", bird: "inko" })
+    expect(done.ok).toBe(true)
+    const room = done.result?.workroom as string
+    const made = (n.world().folders[YARD] as { lineup: readonly { id: string; workKey: { id: string } }[] }).lineup
+    const book = made.find(e => e.workKey.id === room)?.id ?? ""
+    expect((n.world().folders[book] as { title?: string } | undefined)?.title).toBe("新しい部屋")
+    const pages = n.pagesIn(book)
+    expect(Object.keys(pages).sort()).toEqual(["operations", "workroom"])
+    expect((n.world().pages[pages.workroom!] as { title?: string }).title).toBe("ワークルームノート")
+    // 書いてもページは増えない
+    expect(n.act(ai(room), "note-line-add", { kind: "workroom", text: "x" }).ok).toBe(true)
+    expect(n.pagesIn(book)).toEqual(pages)
+  })
+
   test("AI はほかのワークルームのノートを名指せず、利用者はワークルームを名指して書く", () => {
     const n = notes()
     expect(n.act(ai("r2"), "note-line-add", { kind: "workroom", text: "x", workroom: "r1" })).toMatchObject({

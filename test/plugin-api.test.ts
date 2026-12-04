@@ -687,7 +687,7 @@ test("matomezu/ui が出す名前", () => {
     "useOutboxLetterWritable",
     "useOutermostOf",
     "useOutsideBinder",
-    "useOwnBookPages",
+    "useOwnBookContents",
     "usePage",
     "usePageById",
     "usePageProblems",

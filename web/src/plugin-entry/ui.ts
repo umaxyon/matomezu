@@ -243,7 +243,7 @@ export {
   useOpenSettings,
   useOutboxLetterWritable,
   useOutermostOf,
-  useOwnBookPages,
+  useOwnBookContents,
   usePageProblems,
   usePageTheme,
   usePageThemes,

@@ -1,9 +1,11 @@
-// 作業机: 書庫の画面が、ワークルームのフォルダの下に映す、今参加者がいるワークルームごとの行。その下にワーカーブック（workerBookOf が引く、tickets-history の中の実のブック）を映す。
+// 作業机: 書庫の画面が、ワークルームのフォルダの下に映す、今参加者がいるワークルームごとの行。その下にワーカーブック（workerBookOf が引く、tickets-history の中の実のブック）を映し、
+// 作業中なら、その下にワークルーム自身のブック（在れば）も映す。
 // データには書かない（書庫の画面が、ワークルームと参加者のレコードと書庫の表から出す）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { backyardEntryOf } from "../../../core/entries"
-import type { Folders } from "../../../core/folders"
+import type { Folders, Pages } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
+import type { Records } from "../../../core/records"
 import type { Bird } from "../birds"
 import { originalPalette } from "../birds/colors"
 import { TICKETS_HISTORY } from "../library/backyards"
@@ -12,8 +14,10 @@ import { workerBookIn } from "./my-workdesk"
 import { adminRoomOf } from "./rows"
 import { foundWorkerBookOf, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
 import { WORKROOM, workroomIn } from "./workroom"
+import { isWorkroomPage } from "./workroom-pages"
 
-// 作業机 1 つ: ワークルーム room の id・名前 title・鳥 bird と配色 palette、ワーカーブックの名前 bookTitle と、実のブックの id book（まだ無ければ undefined）
+// 作業机 1 つ: ワークルーム room の id・名前 title・鳥 bird と配色 palette、ワーカーブックの名前 bookTitle と、実のブックの id book（まだ無ければ undefined）、
+// 作業中なら、ワークルーム自身のブックの id own（作業中でないか、まだ無ければ undefined。そのときワーカーブックがワークルーム自身のブック）
 export interface Workdesk {
   room: string
   title: string
@@ -21,6 +25,7 @@ export interface Workdesk {
   palette: string
   bookTitle: string
   book: string | undefined
+  own: string | undefined
 }
 
 // 作業机を出すのに読むレコードの種類（ワーカーブックを引くのに読む物と、参加者・管理者の印）
@@ -46,7 +51,7 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
   const admin = adminRoomOf(read.record(ADMIN_MARK.id, "admin") as { workroom: string } | undefined, rooms)
   const ordered = [...rooms.filter(r => r.id === admin), ...rooms.filter(r => r.id !== admin)]
   return [...new Map(ordered.map(r => [r.id, r])).values()].map(room => {
-    const { title, found } = workerBookIn(catalog, read, folders, room.id)
+    const { title, found, own } = workerBookIn(catalog, read, folders, room.id)
     return {
       room: room.id,
       title: room.name,
@@ -54,15 +59,41 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
       palette: room.palette ?? originalPalette(room.bird),
       bookTitle: title,
       book: found === NO_WORKER_BOOK ? undefined : found.book,
+      own,
     }
   })
 }
 
-// ワークルーム room 自身のワーカーブック（tickets-history の中の、workKey がそのワークルームのブック）のページの数（ブックが無ければ 0）。
+// ワークルーム room 自身のワーカーブック（tickets-history の中の、workKey がそのワークルームのブック）の中の消える物: タイプが名乗ってブックにいつも置くページ
+// （workroomPages）に結び付くレコード（対象の定義の boundEntry。ノートの行など）の数 lines と、ほかのページの数 pages（ブックが無ければどちらも 0）。
 // ワークルームを消す・引き継がずに入り直すと、このブックは完全に消える
-export function ownBookPagesOf(folders: Folders, room: string): number {
-  const found = foundWorkerBookOf(folders, { subject: WORKROOM.id, id: room })
-  return found === NO_WORKER_BOOK ? 0 : found.pages.length
+export interface OwnBookContents {
+  lines: number
+  pages: number
+}
+
+export function ownBookContentsOf(
+  catalog: CoreCatalog,
+  s: { folders: Folders; pages: Pages; records: Records },
+  room: string,
+): OwnBookContents {
+  const found = foundWorkerBookOf(s.folders, { subject: WORKROOM.id, id: room })
+  if (found === NO_WORKER_BOOK) return { lines: 0, pages: 0 }
+  const kept = new Set(
+    found.pages.filter(id => {
+      const page = s.pages[id] as Readonly<Record<string, unknown>> | undefined
+      const type = page && catalog.pageTypes.get(page.type as string)
+      return !!page && !!type?.workroomPages?.some(w => isWorkroomPage(page, type.id, w.fields))
+    }),
+  )
+  let lines = 0
+  for (const subject of catalog.subjects.values()) {
+    const key = subject.boundEntry
+    if (key === undefined) continue
+    for (const r of Object.values(s.records[subject.id] ?? {}))
+      if (kept.has((r as Readonly<Record<string, unknown>>)[key] as string)) lines++
+  }
+  return { lines, pages: found.pages.length - kept.size }
 }
 
 // ブック book を今の作業にしているワークルームの鳥（ブックスクリーンの下の行のタイトルの頭に出す）: ワークルーム自身のワーカーブックなら、そのワークルーム

@@ -261,7 +261,8 @@ func TestAIEditTicketsLeaveOutTheLibrary(t *testing.T) {
 	if len(last.Unseen) == 0 || slices.Contains(last.Unseen, storage.HomeID) {
 		t.Fatalf("tickets = %+v", hub.aiEditTickets)
 	}
-	if slices.Contains(hub.order, storage.HomeID) || len(hub.order) != 3 {
+	// 書庫の 2 冊と、作ったブックと、参加した AI のワークルーム自身のブック
+	if slices.Contains(hub.order, storage.HomeID) || len(hub.order) != 4 {
 		t.Fatalf("order = %v", hub.order)
 	}
 	if _, ok := hub.touched[storage.HomeID]; ok {
