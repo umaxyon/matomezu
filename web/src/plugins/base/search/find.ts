@@ -55,17 +55,3 @@ export function replaceOne(source: string, query: SearchQuery, hit: SearchHit, r
   const text = replacedText(source, query, hit, replacement)
   return text === "none" ? source : source.slice(0, hit.start) + text + source.slice(hit.end)
 }
-
-// 当たりを全部 replacement に置き換えた原文（幅 0 の当たりは替えない）。どの当たりの置き換える字も元の原文から作る（先読みなどが、替えたあとの字を見ない）
-export function replaceAll(source: string, query: SearchQuery, replacement: string): string {
-  const found = findAll(source, query)
-  if (found.kind !== "hits") return source
-  let out = ""
-  let last = 0
-  for (const hit of found.hits) {
-    const text = replacedText(source, query, hit, replacement)
-    out += source.slice(last, hit.start) + (text === "none" ? source.slice(hit.start, hit.end) : text)
-    last = hit.end
-  }
-  return out + source.slice(last)
-}
