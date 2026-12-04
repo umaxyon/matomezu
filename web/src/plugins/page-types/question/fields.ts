@@ -13,7 +13,7 @@ export const MAX_CHOICE_DESCRIPTION_LENGTH = 150
 const upTo = (schema: z.ZodString, max: number, message: string) =>
   schema.refine(t => [...t].length <= max, `${message} (at most ${max} characters)`)
 const MOVE_TO_DETAIL =
-  "put a long explanation in a page of your worker book (@matomezu/base:worker-page-add) and point to it with detail"
+  "put a long explanation in a page of the same worker book (@matomezu/base:worker-page-add, with the same owner) and point to it with detail"
 
 const LABEL = z.string().trim().min(1)
 
@@ -63,7 +63,7 @@ export const QUESTION_TEXT_INPUT = upTo(QUESTION_TEXT, MAX_QUESTION_LENGTH, `too
 // 説明のページ: 同じワーカーブックのページの id
 export const DETAIL = z.string().min(1)
 export const DETAIL_INPUT = DETAIL.describe(
-  "The id of a page of your worker book with a longer explanation (such as a markdown page; write it first, in the same call too, filling detail): a link to it is shown under the question",
+  "The id of a page of the same worker book with a longer explanation (such as a markdown page; write it first, in the same call too, filling detail): a link to it is shown under the question",
 )
 
 export const MAX_SNIPPETS = 5
@@ -135,7 +135,7 @@ export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
         .optional(),
       snippets: SNIPPETS.nullable().describe("The snippets, replacing them; null removes them").optional(),
       detail: DETAIL.nullable()
-        .describe("The id of a page of your worker book with a longer explanation, replacing it; null removes it")
+        .describe("The id of a page of the same worker book with a longer explanation, replacing it; null removes it")
         .optional(),
     }),
     write: (_page, input, makeId) => write(input, makeId),

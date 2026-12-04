@@ -236,7 +236,10 @@ func TestParticipantCallsAreNotedAndJoinedIsToldOnce(t *testing.T) {
 		t.Fatalf("a notice without the participant's id = %q", h.Get(aiwire.NoticeHeader))
 	}
 	// ワークルームを作ったときに現れたワークルーム自身のブック（ノートのページ 2 枚）
-	own, _ := hub.MyWorkerBook(joined.Participant)
+	own := ""
+	if books := hub.MyWorkerBooks(joined.Participant); len(books) == 1 {
+		own = books[0].ID
+	}
 	_, h := call(t, "GET", s.URL+"/api/ai/books", "", id)
 	// 参加の文に続けて、ワークルーム自身のブックのノートの中身を渡す（joinedBriefingHeld）
 	text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))

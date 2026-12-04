@@ -334,9 +334,9 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		title, _, _ := rowHead(b.Body)
 		add(stageEntry{Kind: storage.KindBook, ID: b.ID}, title)
 	}
-	// 聞いた会話のセッション（session。フックが渡す）の AI のワーカーブック（バックヤードの中なので AIBooks に無い）も
-	if id, title := o.Hub.MyWorkerBook(o.Hub.joinedOfSession(r.URL.Query().Get("session"))); id != "" {
-		add(stageEntry{Kind: storage.KindBook, ID: id}, title)
+	// 聞いた会話のセッション（session。フックが渡す）の AI の作業机のワーカーブック（今の作業のブックと、作業中ならワークルーム自身のブック。バックヤードの中なので AIBooks に無い）も
+	for _, b := range o.Hub.MyWorkerBooks(o.Hub.joinedOfSession(r.URL.Query().Get("session"))) {
+		add(stageEntry{Kind: storage.KindBook, ID: b.ID}, b.Title)
 	}
 	// システムフォルダの下に映すバックヤードのブック（read_folder が見せ、待つ数を添える物。バックヤードの中なので AIBooks に無い）も
 	for _, b := range o.Hub.ShownBackyardBooks() {
