@@ -8,6 +8,7 @@ import type { Story } from "../story"
 import type { Ticket } from "../ticket"
 import { LaneView } from "./LaneView"
 import { laneKeyOf, movedLanes } from "./lane-order"
+import { shownLaneMax } from "./maximize"
 import type { LaneInfo, WorkroomRecord } from "./shown"
 import { PLUGIN_FRAMES } from "./slots"
 import styles from "./TaskboardView.module.css"
@@ -18,7 +19,7 @@ export function BoardLanes({
   byLane,
   workrooms,
   stories,
-  laneMax: maxLane,
+  laneMax,
   onToggleMaximize,
 }: {
   project: Project
@@ -31,8 +32,11 @@ export function BoardLanes({
 }) {
   const t = useMessages(kit)
   const actions = useActions()
-  const laneMax = lanes.some(l => l.id === maxLane) ? maxLane : undefined // 出ていないレーンの最大化は無いものとする（最大化を解くまでの間）
-  const canMove = useAllowedOn(PROJECT_UPDATE.id, {}, { record: project.id }).ok && laneMax === undefined
+  const maxLane = shownLaneMax(
+    laneMax,
+    lanes.map(l => l.id),
+  ) // 出ていないレーンの最大化は無いものとする（TaskboardView が解くまでの間）
+  const canMove = useAllowedOn(PROJECT_UPDATE.id, {}, { record: project.id }).ok && maxLane === undefined
   const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
     (dragging, over) => {
       actions.perform(PROJECT_UPDATE.id, { lanes: movedLanes(project.lanes, dragging, over) }, { record: project.id })
@@ -42,7 +46,7 @@ export function BoardLanes({
     "x",
   )
   return (
-    <div className={styles.lanes} data-lane-max={laneMax !== undefined}>
+    <div className={styles.lanes} data-lane-max={maxLane !== undefined}>
       {lanes.map(lane => (
         <LaneView
           key={lane.id}
@@ -51,8 +55,8 @@ export function BoardLanes({
           tickets={byLane[lane.id] ?? []}
           workrooms={workrooms}
           stories={stories}
-          maximized={laneMax === lane.id}
-          folded={laneMax !== undefined && laneMax !== lane.id}
+          maximized={maxLane === lane.id}
+          folded={maxLane !== undefined && maxLane !== lane.id}
           onToggleMaximize={() => onToggleMaximize(lane.id)}
           drag={canMove ? { rowProps: dragRowProps(lane.id), gripProps: gripProps(lane.id), markClass } : undefined}
         />

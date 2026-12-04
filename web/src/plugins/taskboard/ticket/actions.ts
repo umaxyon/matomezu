@@ -26,7 +26,7 @@ import {
 import { projectOf } from "../project/actions"
 import { STORY, storyLabel } from "../story"
 import { ticketLabel } from "./label"
-import { type Candidate, list, type Resolved, resolve } from "./resolve"
+import { type Candidate, namesAndIds, type Resolved, resolve } from "./resolve"
 import { PRIORITIES, PRIORITY_DEFAULT, TICKET, TICKET_NAME_MAX, type Ticket, VOLUME_DEFAULT, VOLUMES } from "./ticket"
 
 // アクションが読んだチケット（reads が id で答えた物）
@@ -45,7 +45,7 @@ function laneChoices(project: Project): string {
       ? [`- ${l.name} (${l.id})${l.prompt.trim() === "" ? "" : `: ${l.prompt.trim().replace(/\s*\n\s*/g, " ")}`}`]
       : [],
   )
-  return `choose one of these lanes (name (id): prompt), or ${UNSORTED}:\n${[...lines, `- ${UNSORTED}`].join("\n")}`
+  return `choose one of these lanes (name (id): prompt):\n${[...lines, `- ${UNSORTED}`].join("\n")}`
 }
 
 // レーン ref（id か名前。未分類は予約の unsorted）を id に決める。今のレーン current と同じ id ならそのまま通す（消したレーンのままでもよい）
@@ -75,7 +75,7 @@ const pickTags = (project: Project, refs: readonly string[], current: readonly s
     current,
     ref => {
       const enabled = tagCandidates({ ...project, tags: project.tags.filter(t => t.enabled) })
-      const found = resolve(ref, tagCandidates(project), "tag", undefined, list(enabled))
+      const found = resolve(ref, tagCandidates(project), "tag", undefined, namesAndIds(enabled))
       if ("declined" in found) return found
       return current.includes(found.id) || enabled.some(t => t.id === found.id)
         ? found
@@ -151,24 +151,24 @@ const MAKE_CURRENT_ARG = zod.literal(true).optional()
 // 待機指定するワークルーム（担当のうち、このチケットがカレントワークになったら AI が利用者の指示を待つ物。id か名前）
 const WAITING_ARG = zod.array(zod.string().min(1)).optional()
 const MAKE_CURRENT_TEXT =
-  "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent, the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
+  "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent and lane left out (ticket-update), the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
 
 // makeCurrent のときの、レーンと、カレントワークをこのチケットにするワークルーム（指定が無ければ lane のまま、ワークルームは無し）。
-// lane は指定が無いときのレーン、given は引数でレーンを指したか、added は担当に新しく入れたワークルーム
+// lane は指定が無いときのレーン、notWorking は引数でレーンを指したときの、作業中のレーンでないときの断りの文（指していなければ undefined）、added は担当に新しく入れたワークルーム
 function makeCurrentFor(
   makeCurrent: true | undefined,
   ctx: Records & Pick<ActionContext, "actor">,
   project: Project,
   lane: string,
-  given: boolean,
+  notWorking: string | undefined,
   added: readonly string[],
 ): { lane: string; rooms: readonly string[] } | { declined: string } {
   if (makeCurrent === undefined) return { lane, rooms: [] }
   if (!isUser(ctx.actor) && !isAdminActor(ctx.actor, ctx))
     return { declined: "makeCurrent is only for the administrator's AI and the user: ask the administrator" }
   if (added.length === 0) return { declined: "makeCurrent needs a workroom newly added to the assignees" }
-  if (given && !inWorkingLane(project, lane) && !inDoneLane(project, lane))
-    return { declined: "with makeCurrent, the lane given must be a working lane" }
+  if (notWorking !== undefined && !inWorkingLane(project, lane) && !inDoneLane(project, lane))
+    return { declined: notWorking }
   const working = laneToWorkOn(project, lane)
   if (typeof working !== "string") return working
   return { lane: working, rooms: added }
@@ -269,7 +269,14 @@ export const TICKET_ADD = kit.defineAction({
     const assignees = pickAssignees(ctx, args.assignees ?? [], [])
     if ("declined" in assignees) return assignees
     const id = ctx.newId()
-    const made = makeCurrentFor(args.makeCurrent, ctx, project, picked.id, true, assignees.ids)
+    const made = makeCurrentFor(
+      args.makeCurrent,
+      ctx,
+      project,
+      picked.id,
+      "with makeCurrent, give a working lane",
+      assignees.ids,
+    )
     if ("declined" in made) return made
     const others = currentWorkWritesFor(ctx, id, args.waitingAssignees, assignees.ids, made.rooms)
     if ("declined" in others) return others
@@ -381,7 +388,14 @@ export const TICKET_UPDATE = kit.defineAction({
     const added = (assignees?.ids ?? []).filter(w => !now.assignees.includes(w))
     const assumed =
       picked?.id ?? (assignees ? laneForNewAssignees(project, now.lane, now.assignees, assignees.ids) : undefined)
-    const made = makeCurrentFor(args.makeCurrent, ctx, project, assumed ?? now.lane, picked !== undefined, added)
+    const made = makeCurrentFor(
+      args.makeCurrent,
+      ctx,
+      project,
+      assumed ?? now.lane,
+      picked === undefined ? undefined : "with makeCurrent, give a working lane or leave lane out",
+      added,
+    )
     if ("declined" in made) return made
     const lane = args.makeCurrent ? made.lane : assumed
     if (assignees && assignees.ids.length > 0 && inDoneLane(project, lane ?? now.lane))

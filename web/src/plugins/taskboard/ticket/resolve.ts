@@ -10,7 +10,7 @@ export interface Candidate {
 
 export type Resolved = { id: string } | { declined: string }
 
-export const list = (candidates: readonly Candidate[]) =>
+export const namesAndIds = (candidates: readonly Candidate[]) =>
   candidates.length === 0 ? "there is none" : `choose ${candidates.map(c => `${c.name} (${c.id})`).join(", ")}`
 
 // ref を candidates から決める。reserved は予約語（そのまま id として通す。同じ名前の物は id で指す）。what は断りの文に使う名前（lane・tag・workroom）。
@@ -20,7 +20,7 @@ export function resolve(
   candidates: readonly Candidate[],
   what: string,
   reserved?: string,
-  choices: string = list(candidates),
+  choices: string = namesAndIds(candidates),
 ): Resolved {
   if (reserved !== undefined && ref === reserved) return { id: reserved }
   const byId = candidates.find(c => c.id === ref)
