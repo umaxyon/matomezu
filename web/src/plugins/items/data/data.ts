@@ -251,8 +251,7 @@ export const DATA = kit.defineShape({
         })),
       ),
     ],
-    replaceIn: (data, { piece, after }, propsChange) =>
-      piece === "caption" || piece === "body" ? propsChange(data.id, { [piece]: after }) : "none",
+    props: ["caption", "body"],
   },
   // データの文字は、キャプションと本文と、表（base の textOf）。search から作る既定の文字はセルを 1 つずつ並べるので、表は表の形（tableText）で並べるために書く
   textOf: data =>

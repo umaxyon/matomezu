@@ -147,7 +147,7 @@ export const TEXT_FRAME = kit.defineShape({
   // 文字枠の文字は、書いた文字（装飾を持たない。base の検索。base の textOf もこれから作る）
   search: {
     piecesOf: item => [{ piece: "text", text: item.props.text, marks: "none" as const }],
-    replaceIn: (item, { after }, propsChange) => propsChange(item.id, { text: after }),
+    props: ["text"],
   },
 })
 

@@ -63,14 +63,10 @@ export const LINE = kit.defineConnector({
   title: "Line",
   capabilities: [],
   labelOf: line => line.props.caption ?? "", // 名前はキャプション（base の labelOf）
-  // 探すのはキャプション（装飾を読まない。base の検索）で、line-update で替える
+  // 探すのはキャプション（装飾を読まない。base の検索）で、line-update の searchReplace で替える
   search: {
     piecesOf: line =>
       line.props.caption ? [{ piece: "caption", text: line.props.caption, marks: "none" as const }] : [],
-    replaceIn: (line, { after }) => ({
-      action: kit.name("line-update"),
-      args: { line: line.id, props: { caption: after } },
-    }),
   },
   toolbox: false,
   props: z.strictObject(optional(lineFields())),
