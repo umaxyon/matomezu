@@ -16,6 +16,9 @@
   height: 36px;
   padding: 0 8px;
   border-bottom: 1px solid var(--skin-border);
+  /* 帯の題は読むだけの見出しなので、ドラッグで選ばせない */
+  -webkit-user-select: none;
+  user-select: none;
 }
 .title {
   flex: 1;
